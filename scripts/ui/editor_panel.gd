@@ -57,13 +57,21 @@ const TIPS: Dictionary = {
 	"cat": "Пройтись котиком: проверить лапками (C)",
 	"play": "Играть: обычная игра на этой карте",
 	"menu": "Меню: сохранить, выйти (Esc)",
-	"area_fill": "Залить рамку выбранным блоком (Enter)",
-	"area_clear": "Очистить рамку: блоки, постройки, обшивку (Delete)",
+	"area_fill": "Залить рамку тем, что в палитре: блоком, постройкой, семечком (Enter)",
+	"area_clear": "Очистить рамку: блоки, постройки, воду, обшивку, деревья (Delete)",
+	"area_copy": "Рамку — в наброски: потом её можно поставить где угодно (Ctrl+C)",
 	"area_drop": "Снять рамку (Esc)",
+	"sk_flip": "Набросок зеркально (F)",
+	"sk_rename": "Дать наброску другое имя",
+	"sk_delete": "Убрать набросок из альбома",
 }
-## Плашка над рамкой области (#1524): ширина кнопок «Залить» и «Очистить», зазор до рамки, px.
-const AREA_BTN_W: float = 132.0
+## Плашка над рамкой области (#1524): зазор до рамки, px. Ширина кнопок — по надписи.
 const AREA_GAP: float = 10.0
+## Кнопки набросков под вкладкой «Наброски» (#1659): высота, px.
+const SK_BTN: float = 30.0
+const SK_BTN_TOUCH: float = 40.0
+## «Удалить» набросок — нажать дважды за столько секунд.
+const DELETE_SEC: float = 3.0
 
 ## Редактор, который панель показывает (MapEditor; без типа — как player у HUD).
 var editor = null
@@ -100,6 +108,14 @@ var _map_fresh: bool = false
 ## Цвет блока на карте мира по его номеру: считается один раз (DB.tile_color — это match).
 var _map_cols: Dictionary = {}
 var _map_cols_atlas: Texture2D = null
+## Как назвать набросок (#1659): окно и какой набросок называют (0 — никакой); fresh — только
+## что скопирован (тогда и «Как есть» говорит, куда он лёг).
+var _name_box: SketchNameBox = null
+var _name_for: int = 0
+var _name_fresh: bool = false
+## «Удалить» нажали один раз: какой набросок и до какого времени ждём второго нажатия.
+var _del_id: int = 0
+var _del_until: float = 0.0
 
 
 func _ready() -> void:
@@ -141,7 +157,7 @@ func _ensure_layout() -> void:
 		return
 	var sel: Rect2 = editor.selection_screen_rect()
 	var sig: int = hash([size, UI.touch_on, tab, scroll, collapsed, int(editor.tool), UI.safe_insets(UI.canvas()),
-			Rect2i(Vector2i(sel.position), Vector2i(sel.size))])
+			Rect2i(Vector2i(sel.position), Vector2i(sel.size)), Sketches.version, EditorPalette.to_pair(editor.brush())])
 	if sig == _lay_sig:
 		return
 	_lay_sig = sig
@@ -197,6 +213,12 @@ func _layout() -> void:
 	for i in MapEditor.QUICK:
 		_quick.append(Rect2(qx + q * float(i) + 1.0, qy + 1.0, q - 2.0, q - 2.0))
 	_quick_plate = Rect2(qx - 3.0, qy - 3.0, qw + 6.0, q + 6.0)
+	# Набросок в кисти (#1659): рядом с быстрым рядом — «⇆», зеркально. Справа не влезает — слева.
+	if int(editor.tool) == MapEditor.Tool.BRUSH and EditorPalette.is_sketch(editor.brush()):
+		var fx: float = _quick_plate.end.x + GAP + 3.0
+		if fx + b > x1:
+			fx = _quick_plate.position.x - GAP - 3.0 - b
+		_place_row([["sk_flip", b]], fx, qy + q - b, b)
 	# Карта мира — справа под рядом кнопок.
 	var mw: float = minf(MAP_W, (x1 - x0) * 0.42)
 	var mh: float = floorf(mw * float(World.H) / float(World.W))
@@ -206,20 +228,46 @@ func _layout() -> void:
 	_layout_area_bar(s, x0, x1, top, qy, b)
 
 
-## Плашка над рамкой области (#1524): «Залить», «Очистить», «✕». Встаёт над рамкой по её середине,
-## не выходит за экран; над рамкой места нет — под ней. Рамки нет — плашки нет.
+## Плашка над рамкой области (#1524, #1659): «Залить», «Очистить», «В наброски», «✕». Встаёт над
+## рамкой по её середине, не выходит за экран; над рамкой места нет — под ней. Узко (телефон
+## стоя) — в два ряда. Рамки нет — плашки нет.
 func _layout_area_bar(s: float, x0: float, x1: float, top: float, bottom: float, b: float) -> void:
 	var sel: Rect2 = editor.selection_screen_rect()
 	if not sel.has_area():
 		return
 	var r: Rect2 = Rect2(sel.position / s, sel.size / s)
-	var row: Array = [["area_fill", AREA_BTN_W], ["area_clear", AREA_BTN_W], ["area_drop", b]]
-	var w: float = _row_width(row)
-	var x: float = clampf(r.get_center().x - w * 0.5, x0, maxf(x0, x1 - w))
-	var y: float = r.position.y - AREA_GAP - b
+	var rows: Array = [[["area_fill", _area_btn_w("area_fill", b)], ["area_clear", _area_btn_w("area_clear", b)],
+			["area_copy", _area_btn_w("area_copy", b)], ["area_drop", b]]]
+	if _row_width(rows[0]) > x1 - x0:
+		rows = [[rows[0][0], rows[0][1]], [rows[0][2], rows[0][3]]]
+	var h: float = float(rows.size()) * (b + GAP + 4.0) - GAP - 4.0
+	var y: float = r.position.y - AREA_GAP - h
 	if y < top:
-		y = minf(r.end.y + AREA_GAP, bottom - AREA_GAP - b)
-	_place_row(row, x, maxf(top, y), b)
+		y = minf(r.end.y + AREA_GAP, bottom - AREA_GAP - h)
+	y = maxf(top, y)
+	for row in rows:
+		var w: float = _row_width(row)
+		var x: float = clampf(r.get_center().x - w * 0.5, x0, maxf(x0, x1 - w))
+		_place_row(row, x, y, b)
+		y += b + GAP + 4.0
+
+
+## Ширина кнопки плашки рамки: значок и слово.
+func _area_btn_w(id: String, b: float) -> float:
+	var font: Font = ThemeDB.fallback_font
+	var word: String = _area_word(id)
+	return ceilf(b + 12.0 + font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x)
+
+
+func _area_word(id: String) -> String:
+	match id:
+		"area_fill":
+			return tr("Залить", "рамка области")
+		"area_clear":
+			return tr("Очистить", "рамка области")
+		"area_copy":
+			return tr("В наброски", "рамка области")
+	return ""
 
 
 func _row_width(row: Array) -> float:
@@ -264,8 +312,14 @@ func _layout_palette(x: float, top: float, bottom: float) -> void:
 	var gy: float = ty + TAB * float(tab_rows) + 4.0
 	var name_h: float = 22.0
 	var list: Array = EditorPalette.brushes(tab)
+	# «Наброски» (#1659): у выбранного наброска под списком — «Имя» и «Удалить»; пустая вкладка —
+	# три ряда под подсказку, как туда попасть.
+	var sk: bool = tab == EditorPalette.TAB_SKETCHES
+	var sk_h: float = SK_BTN_TOUCH if UI.touch_on else SK_BTN
+	var acts: bool = sk and EditorPalette.is_sketch(editor.brush())
+	var act_h: float = sk_h + 6.0 if acts else 0.0
 	_rows_all = int(ceil(float(list.size()) / float(PAL_COLS)))
-	_rows_vis = clampi(int(floorf((bottom - gy - name_h - PAD) / cell)), 1, maxi(1, _rows_all))
+	_rows_vis = clampi(int(floorf((bottom - gy - name_h - PAD - act_h) / cell)), 1, maxi(3 if sk else 1, _rows_all))
 	scroll = clampi(scroll, 0, maxi(0, _rows_all - _rows_vis))
 	for k in _rows_vis * PAL_COLS:
 		var i: int = k + scroll * PAL_COLS
@@ -273,7 +327,12 @@ func _layout_palette(x: float, top: float, bottom: float) -> void:
 			break
 		_cells.append({"b": list[i], "r": Rect2(x + PAD + cell * float(k % PAL_COLS) + 1.0,
 				gy + cell * float(k / PAL_COLS) + 1.0, cell - 2.0, cell - 2.0)})
-	_pal = Rect2(x, top, w, gy + cell * float(_rows_vis) + name_h + PAD - top)
+	if acts:
+		var ay: float = gy + cell * float(_rows_vis) + 4.0
+		var bw: float = floorf((w - 2.0 * PAD - GAP) * 0.5)
+		_btns.append({"id": "sk_rename", "r": Rect2(x + PAD, ay, bw, sk_h)})
+		_btns.append({"id": "sk_delete", "r": Rect2(x + PAD + bw + GAP, ay, bw, sk_h)})
+	_pal = Rect2(x, top, w, gy + cell * float(_rows_vis) + act_h + name_h + PAD - top)
 
 
 # ------------------------------------------------------------------ УКАЗАТЕЛЬ
@@ -391,7 +450,8 @@ func open_tab(id: String) -> void:
 ## Взять кисть из палитры.
 func pick(b: Dictionary) -> void:
 	editor.pick(b)
-	Game.notify(tr("Кисть: %s.") % EditorPalette.name_of(b), MapEditor.C_NOTE)
+	if not EditorPalette.is_sketch(b):
+		Game.notify(tr("Кисть: %s.") % EditorPalette.name_of(b), MapEditor.C_NOTE)   # про набросок скажет редактор
 	if UI.touch_on:
 		collapsed = true   # палец выбрал — палитра не закрывает карту
 
@@ -399,6 +459,99 @@ func pick(b: Dictionary) -> void:
 func _map_jump(p: Vector2) -> void:
 	var k: Vector2 = ((p - _map.position) / _map.size).clamp(Vector2.ZERO, Vector2.ONE)
 	editor.jump_to(Vector2(k.x * float(World.W * World.TILE), k.y * float(World.H * World.TILE)))
+
+
+# ------------------------------------------------------------------ НАБРОСКИ (#1659)
+
+## Набросок id только что лёг в альбом (MapEditor.area_copy): палитра — на вкладке «Наброски»,
+## и сразу спросить имя.
+func sketch_saved(id: int) -> void:
+	open_tab(EditorPalette.TAB_SKETCHES)
+	_lay_sig = 0
+	ask_name(id, true)
+
+
+## Спросить имя наброска id: в строке — нынешнее, выделено. fresh — только что скопирован.
+func ask_name(id: int, fresh: bool) -> void:
+	var s: Dictionary = Sketches.find(id)
+	if s.is_empty():
+		return
+	if _name_box == null:
+		_name_box = SketchNameBox.new()
+		add_child(_name_box)
+		_name_box.done.connect(_on_name_done)
+		_name_box.cancelled.connect(_on_name_cancelled)
+	_name_for = id
+	_name_fresh = fresh
+	_name_box.open(tr("Набросок в альбоме. Как его назвать?") if fresh else tr("Новое имя наброска"), String(s["title"]))
+
+
+## Окно имени открыто: мир ждёт (UI.blocking), буквы — строке (UI.typing).
+func naming() -> bool:
+	return _name_box != null and _name_box.visible
+
+
+## Esc и «Назад» на телефоне: имя остаётся прежним.
+func cancel_name() -> void:
+	if naming():
+		_name_box.cancel()
+
+
+## Записать имя (сценарии: как Enter в строке).
+func submit_name(text: String) -> void:
+	if naming():
+		_name_box.submit(text)
+
+
+func _on_name_done(text: String) -> void:
+	var id: int = _name_for
+	_name_for = 0
+	Sketches.rename(id, text)
+	_said_name(id)
+
+
+func _on_name_cancelled() -> void:
+	var id: int = _name_for
+	_name_for = 0
+	_said_name(id)
+
+
+## Что сказать, когда имя записано или оставлено.
+func _said_name(id: int) -> void:
+	var s: Dictionary = Sketches.find(id)
+	_lay_sig = 0
+	if s.is_empty():
+		return
+	if _name_fresh and UI.touch_on:
+		Game.notify(Tr.pack("Набросок «%s» — в палитре, во вкладке «Наброски». Тапни его и отпусти палец на карте — встанет.",
+				[String(s["title"])]), MapEditor.C_NOTE)
+	elif _name_fresh:
+		Game.notify(Tr.pack("Набросок «%s» — в палитре, во вкладке «Наброски». Выбери его и кликни по карте — встанет.",
+				[String(s["title"])]), MapEditor.C_NOTE)
+	else:
+		Game.notify(Tr.pack("Набросок теперь называется «%s».", [String(s["title"])]), MapEditor.C_NOTE)
+
+
+## «Удалить»: первое нажатие — спросить, второе за DELETE_SEC — убрать из альбома.
+func delete_sketch(id: int) -> void:
+	var s: Dictionary = Sketches.find(id)
+	if s.is_empty():
+		return
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	if _del_id != id or now > _del_until:
+		_del_id = id
+		_del_until = now + DELETE_SEC
+		Game.notify(Tr.pack("Нажми «Удалить» ещё раз — набросок «%s» уйдёт из альбома.", [String(s["title"])]), MapEditor.C_DENY)
+		return
+	_del_id = 0
+	var title: String = String(s["title"])
+	Sketches.remove(id)
+	# Кисть и ячейки быстрого ряда с этим наброском — пустые.
+	for i in editor.quick.size():
+		if EditorPalette.is_sketch(editor.quick[i]) and int(editor.quick[i]["id"]) == id:
+			editor.quick[i] = {}
+	_lay_sig = 0
+	Game.notify(Tr.pack("Набросок «%s» убран из альбома.", [title]), MapEditor.C_NOTE)
 
 
 ## Кнопка ряда по id (её же жмёт сценарий).
@@ -437,8 +590,18 @@ func press(id: String) -> void:
 			editor.area_fill()
 		"area_clear":
 			editor.area_clear()
+		"area_copy":
+			editor.area_copy()
 		"area_drop":
 			editor.area_drop()
+		"sk_flip":
+			editor.flip_sketch()
+		"sk_rename":
+			if EditorPalette.is_sketch(editor.brush()):
+				ask_name(int(editor.brush()["id"]), false)
+		"sk_delete":
+			if EditorPalette.is_sketch(editor.brush()):
+				delete_sketch(int(editor.brush()["id"]))
 
 
 ## Прямоугольник кнопки ряда на экране, px холста (сценарии и съёмка); нет кнопки — пустой.
@@ -494,7 +657,7 @@ func _signature() -> int:
 	return hash([_lay_sig, int(editor.tool), editor.sizes, int(editor.density), editor.quick, int(editor.quick_sel),
 			hot, hot_brush, notes, editor.can_undo(), editor.can_redo(), editor.hover, editor.stamp.is_empty(),
 			Vector2i(vr.position / 8.0), Vector2i(vr.size / 8.0), Game.clock_mode, Game.is_night(), UI.blocking(),
-			_tabs.size(), _cells.size()])
+			_tabs.size(), _cells.size(), Sketches.version, editor.sketch_flip, naming()])
 
 
 ## Карта мира: по MAP_COLS_PER_FRAME столбцов за кадр, круг за треть секунды.
@@ -541,10 +704,15 @@ func _draw() -> void:
 	for r in _plates:
 		draw_rect(r, C_PLATE)
 	for e in _btns:
-		if not String(e["id"]).begins_with("area_"):
-			_draw_button(String(e["id"]), e["r"], font, fs)
+		var bid: String = String(e["id"])
+		if not bid.begins_with("area_") and not bid.begins_with("sk_"):
+			_draw_button(bid, e["r"], font, fs)
 	_draw_palette(font, fs)
 	_draw_quick(font, fs)
+	# Кнопки набросков — поверх палитры и быстрого ряда (#1659).
+	for e in _btns:
+		if String(e["id"]).begins_with("sk_"):
+			_draw_button(String(e["id"]), e["r"], font, fs)
 	_draw_map()
 	# Плашка рамки области — поверх палитры и карты: рамку могли протянуть и под ними.
 	for e in _btns:
@@ -565,6 +733,8 @@ func _is_on(id: String) -> bool:
 			return not editor.stamp.is_empty()
 		"clock":
 			return Game.clock_stopped()
+		"sk_flip":
+			return bool(editor.sketch_flip)
 	return false
 
 
@@ -669,9 +839,28 @@ func _draw_button(id: String, r: Rect2, font: Font, fs: int) -> void:
 			_glyph_tool(MapEditor.Tool.ERASER, o, k * 0.8, ink)
 			draw_string(font, Vector2(o.x + 14.0, c.y + 6.0), tr("Очистить", "рамка области"), HORIZONTAL_ALIGNMENT_LEFT,
 					r.end.x - o.x - 18.0, UI.FONT["body"], ink)
+		"area_copy":
+			# Альбом набросков и слово.
+			var icon: Rect2 = Rect2(r.position + Vector2(6.0, 6.0), Vector2(r.size.y - 12.0, r.size.y - 12.0))
+			draw_texture_rect(EditorPalette.book_icon(), icon, false)
+			draw_string(font, Vector2(icon.end.x + 6.0, c.y + 6.0), _area_word(id), HORIZONTAL_ALIGNMENT_LEFT,
+					r.end.x - icon.end.x - 10.0, UI.FONT["body"], ink)
 		"area_drop":
 			for sx in [-1.0, 1.0]:
 				draw_line(c + Vector2(-7.0 * sx, -7.0) * k, c + Vector2(7.0 * sx, 7.0) * k, ink, 3.0 * k)
+		"sk_flip":
+			# Две стрелки навстречу и черта между ними: «⇆», зеркало.
+			draw_rect(Rect2(c + Vector2(-1.0, -11.0) * k, Vector2(2.0, 22.0) * k), ink)
+			for sx in [-1.0, 1.0]:
+				var tip: Vector2 = c + Vector2(float(sx) * 11.0, 0.0) * k
+				draw_line(c + Vector2(float(sx) * 4.0, 0.0) * k, tip, ink, 2.5 * k)
+				draw_colored_polygon(PackedVector2Array([tip + Vector2(float(sx) * 2.0, 0.0) * k,
+						tip + Vector2(-float(sx) * 4.0, -4.5) * k, tip + Vector2(-float(sx) * 4.0, 4.5) * k]), ink)
+		"sk_rename", "sk_delete":
+			var word: String = tr("Имя", "набросок") if id == "sk_rename" else tr("Удалить", "набросок")
+			var armed: bool = id == "sk_delete" and _del_id != 0 and float(Time.get_ticks_msec()) * 0.001 <= _del_until
+			draw_string(font, Vector2(r.position.x, c.y + 5.0), word, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs,
+					MapEditor.C_DENY if armed else ink)
 
 
 ## Значок инструмента: кисть, ластик, область, сеятель, рука.
@@ -725,13 +914,17 @@ func _draw_palette(font: Font, fs: int) -> void:
 		var b: Dictionary = e["b"]
 		var sel: bool = EditorPalette.same(b, cur)
 		draw_rect(r, C_CELL.lightened(0.12) if EditorPalette.same(b, hot_brush) else C_CELL)
-		var tex: Texture2D = EditorPalette.icon_of(b)
-		if tex != null:
-			draw_texture_rect(tex, r.grow(-4.0), false)
+		_draw_icon(b, r.grow(-4.0))
 		if EditorPalette.is_dna_seed(b):
 			_dna_badge(r)
 		if sel:
 			draw_rect(r, C_ON, false, 2.0)
+	if tab == EditorPalette.TAB_SKETCHES and _cells.is_empty():
+		# Пустой альбом: как туда попасть.
+		var hint: String = tr("Пусто. Выдели кусок карты инструментом «Область» и нажми «В наброски» — он появится тут.")
+		var top_y: float = _pal.position.y + PAD + TAB * float(ceili(float(_tabs.size()) / float(TAB_COLS))) + 10.0
+		draw_multiline_string(font, Vector2(_pal.position.x + PAD, top_y + float(fs)), hint, HORIZONTAL_ALIGNMENT_LEFT,
+				_pal.size.x - 2.0 * PAD, fs, 5, C_DIM)
 	# Полоса прокрутки и имя: что под курсором, иначе — название вкладки.
 	if _rows_all > _rows_vis and not _cells.is_empty():
 		var first: Rect2 = _cells[0]["r"]
@@ -743,10 +936,17 @@ func _draw_palette(font: Font, fs: int) -> void:
 	for t in _tabs:
 		if String(t["id"]) == tab:
 			title = String(t["name"])
-	if not hot_brush.is_empty():
-		title = EditorPalette.name_of(hot_brush)
+	var named: Dictionary = hot_brush
+	if named.is_empty() and tab == EditorPalette.TAB_SKETCHES and EditorPalette.is_sketch(cur):
+		named = cur   # во вкладке набросков — имя и размер выбранного
+	if not named.is_empty():
+		title = EditorPalette.name_of(named)
+		if EditorPalette.is_sketch(named):
+			var s: Dictionary = Sketches.find(int(named["id"]))
+			if not s.is_empty():
+				title = "%s · %d × %d" % [String(s["title"]), int(s["w"]), int(s["h"])]
 	draw_string(font, Vector2(_pal.position.x + PAD, _pal.end.y - 9.0), title, HORIZONTAL_ALIGNMENT_LEFT,
-			_pal.size.x - 2.0 * PAD, fs, C_LINE if not hot_brush.is_empty() else C_DIM)
+			_pal.size.x - 2.0 * PAD, fs, C_LINE if not named.is_empty() else C_DIM)
 
 
 func _draw_quick(font: Font, fs: int) -> void:
@@ -757,9 +957,7 @@ func _draw_quick(font: Font, fs: int) -> void:
 		var sel: bool = i == int(editor.quick_sel)
 		draw_rect(r, C_CELL)
 		if not b.is_empty():
-			var tex: Texture2D = EditorPalette.icon_of(b)
-			if tex != null:
-				draw_texture_rect(tex, r.grow(-4.0), false)
+			_draw_icon(b, r.grow(-4.0))
 			if EditorPalette.is_dna_seed(b):
 				_dna_badge(r)
 		if not UI.touch_on:
@@ -771,6 +969,22 @@ func _draw_quick(font: Font, fs: int) -> void:
 	var at: Vector2 = Vector2(floorf((size.x - w) * 0.5), _quick_plate.position.y - 8.0)
 	draw_rect(Rect2(at + Vector2(-6.0, -15.0), Vector2(w + 12.0, 20.0)), C_PLATE)
 	draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_LINE)
+
+
+## Значок кисти в ячейке: набросок — его картинка без искажения (по середине ячейки), остальное —
+## на всю ячейку.
+func _draw_icon(b: Dictionary, r: Rect2) -> void:
+	var tex: Texture2D = EditorPalette.icon_of(b)
+	if tex == null:
+		return
+	if not EditorPalette.is_sketch(b) or int(b.get("id", 0)) <= 0:
+		draw_texture_rect(tex, r, false)
+		return
+	var ts: Vector2 = Vector2(tex.get_size())
+	var k: float = minf(r.size.x / maxf(1.0, ts.x), r.size.y / maxf(1.0, ts.y))
+	var fit: Vector2 = ts * k
+	draw_rect(r, Color(0.06, 0.07, 0.1, 0.9))
+	draw_texture_rect(tex, Rect2(r.position + (r.size - fit) * 0.5, fit), false)
 
 
 ## Значок кисти «с твоей ДНК» (#955): квадратик главного цвета нашивки строителя в углу ячейки;
@@ -797,7 +1011,8 @@ func status_line() -> String:
 	else:
 		var t: int = int(editor.tool)
 		var head: String = tr(MapEditor.TOOL_NAMES[t])
-		if t != MapEditor.Tool.HAND and t != MapEditor.Tool.AREA:
+		var sketch: bool = t == MapEditor.Tool.BRUSH and EditorPalette.is_sketch(editor.brush())
+		if t != MapEditor.Tool.HAND and t != MapEditor.Tool.AREA and not sketch:
 			head += " %d×%d" % [int(editor.size()), int(editor.size())]
 		if t == MapEditor.Tool.SEED:
 			head += ", %s" % tr(MapEditor.DENSITY_NAMES[int(editor.density)])
@@ -805,6 +1020,8 @@ func status_line() -> String:
 		var b: Dictionary = editor.brush()
 		if t != MapEditor.Tool.ERASER and t != MapEditor.Tool.HAND:
 			parts.append(EditorPalette.name_of(b) if not b.is_empty() else tr("кисть пуста"))
+		if sketch:
+			parts.append(tr("отпусти палец — встанет") if UI.touch_on else tr("клик — поставить, F — зеркально"))
 	var c: Vector2i = editor.hover
 	if c != MapEditor.NO_CELL and World.in_bounds(c.x, c.y):
 		var what: String = ""

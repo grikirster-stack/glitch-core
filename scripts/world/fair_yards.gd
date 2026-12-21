@@ -21,6 +21,11 @@ const FISHER_TREES := [-6, -9]
 const TRADER_GARDEN := [[-5, "sakura"], [-2, "bush"]]
 ## Чаша пруда Снежка: стенки в этих столбцах от копилки, дно — в ряду FLOOR; выросший пруд — на ряд ниже.
 const BOWL := Vector2i(3, 12)
+## Снежок растёт второй раз (NeighborFair._grow_rivals): сундук и почтовая площадка на настиле левее
+## копилки, мимо его яблонь (FISHER_TREES): ракета берёт товар из сундука не дальше
+## Balance.WORK_CHEST_CELLS.
+const FISHER_STORE := Vector2i(-5, 0)
+const FISHER_PAD := Vector2i(-11, 0)
 const FLOOR := 4
 const MARGIN := 22
 var lots: Dictionary = {}
@@ -180,6 +185,13 @@ func establish() -> bool:
 	Workplace.stow(box, Biomes.local_item(World.biome, IDs.I.APPLE), 30)
 	Workplace.stow(box, IDs.I.COAL, 4)
 	_machine("Mail", market + PAD, TRADER_UID)
+	# Первую посылку Ириска отправила накануне: ракета уже в пути и вернётся с оплатой на первом
+	# рассвете ярмарки. Раньше площадка в первый день только заводила заказы, ракета улетала на
+	# следующем рассвете, и первые смены у Ириски выходило 0 очков — прилавок давал две рыбки при
+	# двух зарплатах; в таблице она выглядела сломанной, а вызвать её было лёгкой победой (зонд
+	# ярмарки, #1516). Посылка — из её стартового запаса, по обычным заказам края.
+	Mail.dawn(TRADER_UID, Game.day_number - 1, box)
+	Mail.dawn(TRADER_UID, Game.day_number, box)
 	var stall: Stall = _machine("Stall", market + SHOP, TRADER_UID)
 	stall.seller.follow_stall()
 	_hire(stall.seller, 1)
@@ -269,6 +281,59 @@ func grow_pond() -> bool:
 	return true
 
 
+## Сколько раз Снежок вырос (NeighborFair._grow_rivals): 0 — как в начале, 1 — пруд больше (grow_pond),
+## 2 — ещё и почта (grow_mail). Видно и клиенту — по клеткам и постройкам мира.
+func fisher_level() -> int:
+	if not pond_deep():
+		return 0
+	return 2 if World.machines.get(lots[FISHER] + FISHER_PAD) is MailPad else 1
+
+
+## Снежок растёт второй раз: у края настила встают сундук и почтовая площадка. Урожай яблонь он носит
+## в сундук сам на рассвете (upkeep), уголь покупает из своей копилки, как Ириска, — ракета возит урожай
+## по заказам края. Работника не нанимает: прилавок с продавцом и сборщиком прибавлял ему 1,8 очка за
+## смену из 19,5 — две новые зарплаты съедали выручку; прилавок рядом с почтой забирал у ракеты урожай,
+## и она не летала вовсе. Почта с урожаем, который он носит сам, — 19,5 → 22,5 (neighbor_economy,
+## #1516). Место занято — ничего не ставим и пробуем на следующем рассвете. true — поставил.
+func grow_mail() -> bool:
+	if not Net.is_authority() or fisher_level() != 1:
+		return false
+	var lake: Vector2i = lots[FISHER]
+	for d in [FISHER_STORE, FISHER_PAD]:
+		var c: Vector2i = lake + d
+		if World.get_tile_v(c) != IDs.T.AIR or World.machines.has(c):
+			return false
+	var box: Chest = _machine("Chest", lake + FISHER_STORE, FISHER_UID)
+	var pad = _machine("Mail", lake + FISHER_PAD, FISHER_UID)
+	if box == null or pad == null:
+		return false
+	Workplace.stow(box, IDs.I.COAL, 4)
+	_harvest_fisher(box)
+	Workers.forget_places()
+	return true
+
+
+## Снежок с почтой сам снимает урожай своих яблонь и несёт в сундук у почты — то, что не ушло на корм
+## пруду. Дерево отдаёт по два плода за раз (Game.plant_take); места в сундуке нет — остаток висит.
+func _harvest_fisher(box: Chest) -> void:
+	var changed: bool = false
+	for i in World.plants.size():
+		if orchard_at(World.plants[i]) != FISHER:
+			continue
+		for _guard in 16:
+			var got: Array = Game.plant_take(i)
+			if int(got[1]) <= 0:
+				break
+			changed = true
+			var left: int = Workplace.stow(box, int(got[0]), int(got[1]))
+			if left > 0:
+				Game.flora[i] = int(Game.flora[i]) + left
+				Game._flora_dirty = true
+				break
+	if changed:
+		InvOps.chest_changed(box)
+
+
 ## Ириска выросла: на месте вишни её сада растёт дерево (grow_shop). Видно и клиенту — по растениям мира.
 func shop_grown() -> bool:
 	if not lots.has(TRADER):
@@ -322,11 +387,25 @@ func upkeep() -> void:
 	var water: Dictionary = Fishery.body_at(lake + POND)
 	# Подкармливает, когда рыбы меньше трёх четвертей пруда: девять из двенадцати, двенадцать из
 	# шестнадцати у выросшего.
+	var store: Chest = World.machines.get(lake + FISHER_STORE) if fisher_level() >= 2 else null
 	if not water.is_empty() and Fishery.count(water) < int(water["cap"]) * 3 / 4 and float(water["fed"]) <= 0.0:
 		for i in World.plants.size():
 			if orchard_at(World.plants[i]) == FISHER and int(Game.plant_take(i)[1]) > 0:
 				water["fed"] = Balance.POND_FEED_TIME
 				break
+		# С почтой урожай уже в сундуке (_harvest_fisher): на деревьях пусто — корм берёт оттуда.
+		if float(water["fed"]) <= 0.0 and store != null:
+			var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
+			if Stall.chest_count(store, fruit) > 0:
+				Stall.chest_take(store, fruit, 1)
+				water["fed"] = Balance.POND_FEED_TIME
+	# Снежок с почтой (второй шаг роста): урожай — в сундук у почты, уголь на старт — из своей копилки.
+	if store != null:
+		_harvest_fisher(store)
+		var fisher_bank: FishPail = World.machines.get(lake)
+		if fisher_bank != null and fisher_bank.fish > 3 and Stall.chest_count(store, IDs.I.COAL) < Balance.MAIL_FUEL:
+			if Workplace.stow(store, IDs.I.COAL, 4) == 0:
+				fisher_bank.take(1)
 	var market: Vector2i = lots[TRADER]
 	var box: Chest = World.machines.get(market + STORE)
 	var bank: FishPail = World.machines.get(market)

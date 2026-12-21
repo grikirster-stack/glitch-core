@@ -384,6 +384,8 @@ func _to_pail(st: Dictionary) -> void:
 	if held > 0:
 		st["till"] = held - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, held, true)
 	Mail.settle_till(owner_uid, st)
+	if bool(st["away"]) and int(st["till"]) < held:
+		Game.fair.mail_view_changed(owner_uid)
 
 
 # ------------------------------------------------------------------ ИГРОК
@@ -407,6 +409,8 @@ func interact(p) -> void:
 		st["till"] = 0
 		Mail.settle_till(owner_uid, st)
 		till = int(st["till"])
+		if bool(st["away"]):
+			Game.fair.mail_view_changed(owner_uid)
 		_sound("coin", -8.0, 1.1)
 		p.tell(Tr.pack("Из почтового ящика — в кошелёк: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()
@@ -445,8 +449,9 @@ func info_packs() -> Array:
 			parts.append(Tr.word("Давно не возили — платят больше."))
 		elif (int(o[4]) & OF_DOWN) != 0:
 			parts.append(Tr.word("Возили недавно — платят меньше."))
-		# Заказ зелья края (ADR-029 § 20): зелье — только из котла, своими лапами.
-		if Mail.is_potion_order(o):
+		# Заказ зелья края (ADR-029 § 20): зелье — только из котла, своими лапами. Когда зелья уже лежат
+		# в сундуке, напоминание лишнее (агентский прогон Т2, #908).
+		if Mail.is_potion_order(o) and (int(o[4]) & OF_READY) == 0:
 			parts.append(Tr.word("Зелье варят в котле: рецепт этого края уже найден."))
 		if Mail.is_world(String(o[0])):
 			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))

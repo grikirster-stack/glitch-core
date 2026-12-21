@@ -2,6 +2,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## mp_fair_server: ярмарка на выделенном сервере (--server, docs/server.md). У сервера своего
 ## героя нет — оба участника клиенты, как на наших мирах созвездия. `mp_neighbor_fair` проверяет
 ## ярмарку там, где хост играет сам: запись, вызов и налёт от клиента к клиенту он не видит.
+##  * двор клиента впервые сам принёс три рыбки — на рассвете сервер говорит ему строку о ярмарке,
+##    у кнопки «Включить ярмарку» в журнале клиента подпись (ярмарку видно новичку, #1516);
 ##  * сам сервер в ярмарку не записывается; первая запись клиента заводит дворы Снежка и Ириски,
 ##    и рыбак Снежка уже на месте;
 ##  * оба клиента видят четыре двора; вызов и согласие идут между двумя клиентами;
@@ -12,10 +14,13 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * сервер в созвездии: клиенты видят в журнале лучшие дворы ярмарки соседнего мира;
 ##  * Борис проиграл вражду Снежку — флажок Снежка оба клиента видят на вывеске его двора, флажок
 ##    Ани — над её копилкой; вернувшийся Борис видит их сразу;
+##  * у Ани три смены вровень со Снежком — на рассвете сервера Снежок зовёт её сам: строка в ленте
+##    клиента, в журнале «Отклонить»; Аня отклоняет — вражды нет (сосед вызывает сам, #1516);
 ##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина, второй ночью
 ##    уносит из его копилки три рыбки в свою;
-##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс; книги ярмарки — в файле
-##    мира сервера, в общем снимке входа их нет.
+##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс, а в ленте — строку о налёте
+##    и начавшейся вражде (сам он о налёте не слышал); книги ярмарки — в файле мира сервера, в общем
+##    снимке входа их нет.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const CONNECT_WAIT: float = 90.0
@@ -42,6 +47,21 @@ func run_host() -> void:
 	var ghost: Player = scene.get("player") as Player
 	ok("сам сервер в ярмарку не записывается", ghost != null and ghost.server_ghost
 			and not Game.fair.command(ghost, Fair.Act.JOIN)["ok"] and not Game.fair.has_members())
+	# Ярмарку видно новичку (#1516): двор Ани впервые сам принёс три рыбки — итог смены на рассвете
+	# сервер говорит ей вместе со строкой о ярмарке, один раз.
+	var first: Player = hero_of(0)
+	var first_uid: int = WormPets.uid_of(first)
+	Game.farm[first_uid] = Farm.fresh()
+	Farm.note(first_uid, "fish", 3)
+	Game.shift_in_scenario = true
+	Game.day_number += 1
+	Game._farm_tell(Game._farm_shifts())
+	var again: Array = Game._farm_shifts().filter(func(said: Array) -> bool:
+		return Tr.shown(String(said[1])).contains("Твой двор зарабатывает сам"))
+	ok("двор клиента впервые сам принёс три рыбки — сервер сказал ему о ярмарке, отметил это и не повторяет",
+			Farm.state(first_uid)["fair_told"] and again.is_empty())
+	Game.shift_in_scenario = false
+	await barrier("told")
 	await barrier("in")
 	await barrier("joined")
 	var anya: Player = hero_of(0)
@@ -99,6 +119,20 @@ func run_host() -> void:
 			and Game.fair.world_flags() == {Chest.owner_tag(Fair.Sites.FISHER_UID): 1, Chest.owner_tag(uid_a): 1},
 			str(Game.fair.world_flags()))
 	await barrier("bot_feud")
+	# Сосед вызывает сам (#1516): у Ани и Снежка по три смены вровень — на рассвете Снежок зовёт её.
+	_even_with_snow(id_a, id_b)
+	Game.fair.record(uid_a, "fish", 5)
+	Game.fair.record(uid_a, "pay", 1)
+	Game.fair.record(Fair.Sites.FISHER_UID, "fish", 5)
+	Game.fair.record(Fair.Sites.FISHER_UID, "pay", 1)
+	_next_day()
+	ok("на рассвете сервера Снежок позвал Аню на вражду, Бориса — нет", Game.fair.view(anya).get("phase") == Fair.Phase.OFFER
+			and Game.fair.view(anya).get("target") == Fair.ANGLER and Game.fair.view(anya).get("called", false)
+			and Game.fair.view(boris).get("phase") == Fair.Phase.FREE, str(Game.fair.view(anya).get("history")))
+	await barrier("bot_called")
+	await barrier("bot_declined")
+	ok("Аня отклонила вызов Снежка: вражды нет, флажков не прибавилось", Game.fair.view(anya).get("phase") == Fair.Phase.FREE
+			and Game.fair.view(anya).get("result") == Fair.Result.NONE and Game.fair.view(anya).get("flags") == 1)
 	await barrier("raid_opted")
 	_next_day()
 	# Копилка Бориса с девятью рыбками и пустая копилка Ани рядом.
@@ -167,6 +201,22 @@ func _realm_off() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(REALM_DIR))
 
 
+## Аня и Снежок вровень: у обоих по две смены 18, Аня свободна и без передышки; Борис и Ириска
+## далеко — им сосед не позвонит.
+func _even_with_snow(id_a: int, id_b: int) -> void:
+	var yards: Dictionary = Game.fair._yards
+	var anya: Dictionary = yards[id_a]
+	anya["history"] = [18, 18]
+	anya["phase"] = Fair.Phase.FREE
+	anya["target"] = 0
+	anya["result"] = Fair.Result.NONE
+	for key in ["calm", "called", "beat"]:
+		anya.erase(key)
+	yards[id_b]["history"] = [0, 0]
+	yards[Fair.ANGLER]["history"] = [18, 18]
+	yards[Fair.MERCHANT]["history"] = [45, 45]
+
+
 func _next_day() -> void:
 	Game.day_number += 1
 	Game.fair.dawn(Game.day_number)
@@ -186,6 +236,16 @@ func run_client(i: int) -> void:
 	if is_rejoin():
 		await _return()
 		return
+	if i == 0:
+		ok("клиенту — строка о ярмарке: двор зарабатывает сам", await wait_until(func() -> bool:
+			return notes_with("Твой двор зарабатывает сам") >= 1, 10.0))
+	UI.journal.open()
+	UI.journal.show_page(JournalPanel.PAGE_FARM)
+	UI.journal.refresh_board()
+	ok("до записи у «Включить ярмарку» в журнале клиента подпись", UI.journal._block("rivalry_invite").has_area()
+			and UI.journal._block("rivalry_toggle").has_area())
+	UI.journal.close()
+	await barrier("told")
 	await barrier("in")
 	ok("до записи таблицы нет", Game.fair.view(player).is_empty())
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.JOIN})
@@ -237,6 +297,16 @@ func run_client(i: int) -> void:
 			return notes_with("Вражда проиграна") >= 1 and notes_with("Флажок — сопернику") >= 1, 6.0))
 	else:
 		ok("свой флажок клиент видит по метке хозяина", Game.fair.flags_of(Chest.owner_tag(int(Net.local_profile.get("uid", 0)))) == 1)
+	await barrier("bot_called")
+	if i == 0:
+		ok("Ане — вызов Снежка: строка в ленте, в журнале «Снежок вызывает тебя на вражду.» и «Отклонить»",
+				await wait_until(_snow_called, 10.0), _peace_name(Fair.ANGLER))
+		InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.PEACE, "target": Fair.ANGLER})
+		ok("Аня отклонила вызов", await _seen("phase", Fair.Phase.FREE))
+	else:
+		ok("Борису сосед не звонил", Game.fair.view(player).get("phase") == Fair.Phase.FREE
+				and notes_with("вызывает тебя на вражду") == 0)
+	await barrier("bot_declined")
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 1})
 	ok("клиент разрешил налёты у себя: включатся с рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
 	await barrier("raid_opted")
@@ -270,6 +340,9 @@ func _return() -> void:
 	ok("в таблице — кто и сколько унёс, вражда началась и у хозяина", await _seen("taken", 3)
 			and String(Game.fair.view(player).get("raider", "")) == "Аня" and await _seen("phase", Fair.Phase.READY),
 			"%s · %s" % [str(Game.fair.view(player).get("raider")), str(Game.fair.view(player).get("taken"))])
+	ok("вернувшемуся — строка в ленте: налёт, кто и сколько унёс, идёт вражда — один раз", await wait_until(func() -> bool:
+		return notes_with("Пока тебя не было — налёт · Аня · из копилки унесено 3. Идёт вражда") == 1, 10.0),
+		"строк о налёте %d" % notes_with("Пока тебя не было — налёт"))
 	ok("вернувшемуся видны флажки: над копилкой Ани один, на вывеске Снежка один", await wait_until(func() -> bool:
 		return _pail_wins(false) == 1 and _pail_wins(true) == 0 and _sign_wins() == 1, 8.0),
 		"у Ани %d, у Снежка %d" % [_pail_wins(false), _sign_wins()])
@@ -288,6 +361,31 @@ func _rival_id() -> int:
 		if int(row["id"]) > Fair.MERCHANT and int(row["id"]) != mine:
 			return int(row["id"])
 	return 0
+
+
+## Вызов Снежка дошёл до клиента: строка в ленте, открытый вызов в таблице, в журнале — кто зовёт и
+## «Отклонить».
+func _snow_called() -> bool:
+	return notes_with("Снежок вызывает тебя на вражду!") >= 1 and Game.fair.view(player).get("called", false) \
+			and _board_text_has("Снежок вызывает тебя на вражду.") and _peace_name(Fair.ANGLER) == "Отклонить"
+
+
+func _board_text_has(part: String) -> bool:
+	for section in FarmBoard.build(player).get("sections", []):
+		for row in section["rows"]:
+			if String(row["text"]).contains(part):
+				return true
+	return false
+
+
+## Подпись кнопки мира с соперником target в журнале клиента: «Отклонить», «Отменить» или «Помириться».
+func _peace_name(target: int) -> String:
+	for section in FarmBoard.build(player).get("sections", []):
+		for row in section["rows"]:
+			var action: Dictionary = row.get("action", {})
+			if int(action.get("act", -1)) == Fair.Act.PEACE and int(action.get("target", -1)) == target:
+				return String(row["name"])
+	return ""
 
 
 func _board_name_has(part: String) -> bool:

@@ -11,7 +11,11 @@ name: CI
 #    секунд. Страницы и их сборщик проверяет свой прогон — .github/workflows/pages.yml,
 #    карточку магазина (папка store/) — .github/workflows/card.yml.
 #    Адрес сайта (tools/store/site.json) — уже игра: его сверяет проверка меню.
-#  * Новый коммит в PR отменяет прогон прежнего.
+#  * Новый коммит в PR отменяет прогон прежнего. На main прогоны идут очередью: один идёт, один
+#    ждёт — самый свежий; промежуточные коммиты пачки слияний не гоняются, их код проверяет
+#    следующий прогон. У аккаунта лимит GitHub Free — 20 заданий одновременно, а в прогоне их
+#    18: лишний прогон main ставит в очередь чужие PR (замер 20.12.2026 в #1516: раннеры
+#    были заняты целиком 5,5 часа, задания ждали старта до 17–23 минут).
 #  * Сценарии идут с --fixed-fps 60: кадр игры — ровно 1/60 с игрового времени, без
 #    ожидания часов стены. Ожидания сценариев считаются по игровому времени
 #    (ScenarioRunner.sim_time), поэтому проверки те же, а прогон — в разы короче.
@@ -26,8 +30,8 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GODOT_VERSION: 4.7.2-stable
@@ -38,6 +42,10 @@ jobs:
     name: Что изменилось
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     outputs:
       game: ${{ steps.diff.outputs.game }}
     steps:
@@ -54,8 +62,20 @@ jobs:
           if [ -n "$PR" ]; then
             files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename') || files=""
           else
+            # На main промежуточные коммиты пропускаются (очередь, concurrency выше), поэтому
+            # сравниваем не с прошлым коммитом, а с последним, у которого CI на main зелёный:
+            # правка игры в пропущенном или красном коммите не спрячется за коммитом «только
+            # документы». Список прогонов не получен — сравниваем с прошлым коммитом, как раньше.
+            base=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty') || base=""
+            if [ -n "$base" ]; then
+              echo "сравниваю с последним коммитом, у которого CI на main зелёный: $base"
+            else
+              echo "список прогонов не получен — сравниваю с прошлым коммитом $BEFORE"
+              base="$BEFORE"
+            fi
             # Сравнение отдаёт не больше 300 файлов: больше — считаем, что игра затронута.
-            files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq '.files[].filename') || files=""
+            files=$(gh api "repos/$REPO/compare/$base...$AFTER" --jq '.files[].filename') || files=""
             [ "$(echo "$files" | wc -l)" -ge 300 ] && files=""
           fi
           if [ -n "$files" ]; then

@@ -585,6 +585,18 @@ static func expected_route_payment(st: Dictionary) -> int:
 	return mini(earning, Balance.MAIL_TILL - int(st["till"]))
 
 
+## Оплата рейса на следующий рассвет и сколько войдёт при нынешнем заполнении ящика.
+## Уже вернувшиеся рейсы и доплаты не часть нового рейса. Перевод в копилку может дать
+## больше места, но в пробе его не обещаем. Заказы на земле ещё не оплачиваются завтра.
+static func scheduled_return(st: Dictionary, day: int) -> Vector2i:
+	if not bool(st.get("away", false)) or int(st.get("day", -1)) != day:
+		return Vector2i.ZERO
+	var due: int = int(st["due"])
+	var room: int = maxi(0, Balance.MAIL_TILL - int(st["till"]) - int(st["waiting"]))
+	room = maxi(0, room - int(st["barter_waiting"]))
+	return Vector2i(due, mini(due, room))
+
+
 ## Положить заработанное в ящик, когда есть место. Рыбки рейса считаются при зачислении,
 ## а разовая доплата другого мира по-прежнему не входит в зачёт. Перевод и выдача повторно не считаются.
 static func settle_till(uid: int, st: Dictionary) -> void:
@@ -601,6 +613,8 @@ static func settle_till(uid: int, st: Dictionary) -> void:
 	if route > 0:
 		Farm.note(uid, "mail", route)
 		Game.fair.record(uid, "mail", route)
+	elif bool(st["away"]):
+		Game.fair.mail_view_changed(uid)
 
 
 ## Рассвет на почтовой площадке игрока uid (хост): ракета возвращается с рыбой и письмом,
@@ -636,6 +650,7 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 		st["from"] = []
 	settle_till(uid, st)
 	res["waiting"] = st["waiting"]
+
 	# 2. Старт со вчерашними заказами. При полном ящике не тратим даже топливо.
 	var delivered: Dictionary = {}
 	var orders: Array = st["orders"]
@@ -701,4 +716,6 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 		st["potion"] = day
 	st["orders"] = fresh_orders
 	st["day"] = day
+	if int(res["back"]) >= 0 or bool(st["away"]):
+		Game.fair.mail_view_changed(uid)
 	return res

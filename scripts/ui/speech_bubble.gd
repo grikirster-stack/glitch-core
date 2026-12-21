@@ -9,6 +9,8 @@ const LINE_H: float = 8.0
 const FADE: float = 0.4
 ## Секунд, за которые облачко вырастает из хвостика (с небольшим перелётом).
 const GROW: float = 0.2
+## Сколько экранных пикселей плашка держится от края экрана (screen_shift).
+const SCREEN_EDGE: float = 4.0
 const C_EDGE: Color = Color(0.16, 0.12, 0.16)
 const C_PAPER: Color = Color(1.0, 0.97, 0.9)
 const C_INK: Color = Color(0.2, 0.14, 0.18)
@@ -63,12 +65,15 @@ static func draw(canvas: CanvasItem, lines: PackedStringArray, bottom: float, al
 		return
 	var font: Font = ThemeDB.fallback_font
 	var r: Rect2 = rect(lines, bottom)
+	# Говорящий у края кадра — плашка сдвигается внутрь, хвостик остаётся над ним.
+	var shift: float = Motion.px(screen_shift(canvas, r))
+	r.position.x += shift
 	var paper: Rect2 = r
 	if grow < 1.0:
 		# Рост от хвостика: низ плашки на месте, размер — целыми пикселями.
 		var s: float = lerpf(0.3, 1.0, Motion.back(grow))
 		var size: Vector2 = Vector2(Motion.px(r.size.x * s), Motion.px(r.size.y * s))
-		paper = Rect2(Motion.px(-size.x * 0.5), bottom - size.y, size.x, size.y)
+		paper = Rect2(Motion.px(-size.x * 0.5 + shift * s), bottom - size.y, size.x, size.y)
 	canvas.draw_rect(paper.grow(1.0), Color(C_EDGE, alpha))
 	canvas.draw_rect(paper, Color(C_PAPER, alpha))
 	canvas.draw_rect(Rect2(-1.0, paper.end.y, 3.0, 2.0), Color(C_PAPER, alpha))
@@ -77,3 +82,25 @@ static func draw(canvas: CanvasItem, lines: PackedStringArray, bottom: float, al
 	for k in lines.size():
 		canvas.draw_string(font, Vector2(r.position.x + 3.0, r.position.y + 2.0 + LINE_H * float(k + 1) - 1.0),
 				lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(C_INK, alpha))
+
+
+## На сколько px узла сдвинуть плашку r (координаты узла canvas), чтобы она не уходила за край
+## экрана: облачко соседа у края кадра обрезалось (агентский прогон сундука соседа, #908). Хвостик
+## (x от −1 до 2) остаётся под плашкой — сдвиг не больше половины её ширины без поля.
+static func screen_shift(canvas: CanvasItem, r: Rect2) -> float:
+	if canvas == null or not canvas.is_inside_tree():
+		return 0.0
+	var xf: Transform2D = canvas.get_global_transform_with_canvas()
+	var scale: float = xf.get_scale().x
+	if scale <= 0.0:
+		return 0.0
+	var view: Rect2 = canvas.get_viewport_rect()
+	var left: float = (xf * r.position).x
+	var right: float = (xf * r.end).x
+	var shift: float = 0.0
+	if left < view.position.x + SCREEN_EDGE:
+		shift = (view.position.x + SCREEN_EDGE - left) / scale
+	elif right > view.end.x - SCREEN_EDGE:
+		shift = (view.end.x - SCREEN_EDGE - right) / scale
+	var room: float = maxf(0.0, r.size.x * 0.5 - 4.0)
+	return clampf(shift, -room, room)

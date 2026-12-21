@@ -8,6 +8,8 @@ extends ScenarioBase
 
 const FILE: String = "res://worlds/star_garden.json"
 var _seed0: int = 0
+## Блоки площадки, которую расчистила _make_lane: [клетка, блок].
+var _lane_saved: Array = []
 
 
 func run() -> void:
@@ -16,6 +18,7 @@ func run() -> void:
 	var plain_hash: int = hash(World.tiles)
 	var plain_name: String = Village.npc_name(0)
 	var jump0: float = await _jump_height()
+	_restore_lane()
 	var src: String = FileAccess.get_file_as_string(FILE)
 	var r: Dictionary = WorldPack.parse(src)
 	ok("файл мира разобран без ошибок", bool(r["ok"]) and (r["errors"] as Array).is_empty(), str(r["errors"]))
@@ -64,6 +67,7 @@ func run() -> void:
 	var jump1: float = await _jump_height()
 	ok("слабая гравитация: прыжок выше", jump1 > jump0 * 1.4, "%.0f px против %.0f" % [jump1, jump0])
 	await _fall_and_jelly(jelly)
+	_restore_lane()
 	# Тот же файл и сид — тот же мир.
 	var h1: int = hash(World.tiles)
 	_make()
@@ -156,7 +160,39 @@ func _flat_lane() -> Vector2i:
 						break
 			if good:
 				return Vector2i(x0, g)
-	return Vector2i(-1, -1)
+	return _make_lane(c)
+
+
+## Ровного места у спавна нет (сид 6007: «Звёздный сад» в горбах и шляпках на 200 клеток в обе
+## стороны) — площадку расчищаем сами: проверки тут про гравитацию и падение, а не про рельеф.
+## Та же клетка при каждом вызове: поверхность мира (World.surface) расчистка не меняет. Прежние
+## блоки помнит _lane_saved: после проверок их возвращает _restore_lane («тот же сид — тот же мир»).
+func _make_lane(c: int) -> Vector2i:
+	var x0: int = clampi(c + 22, 4, World.W - 17)
+	var g: int = World.surface[x0]
+	var box: Rect2i = Rect2i(x0, g - 15, 12, 19)
+	if _lane_saved.is_empty():
+		for x in range(box.position.x, box.end.x):
+			for y in range(box.position.y, box.end.y):
+				_lane_saved.append([Vector2i(x, y), World.get_tile(x, y)])
+	for m in World.machines.keys():
+		if box.has_point(m):
+			remove_machine(m)
+	for p in World.plants:
+		if is_instance_valid(p) and box.grow(2).has_point(World.world_to_cell((p as Plant).global_position)):
+			(p as Plant).alive = false
+	clear_box(box.position, 12, 15)
+	for x in range(x0, x0 + 12):
+		World.set_tile(x, g, IDs.T.GRASS)
+		for y in range(g + 1, g + 4):
+			World.set_tile(x, y, IDs.T.DIRT)
+	return Vector2i(x0, g)
+
+
+func _restore_lane() -> void:
+	for e in _lane_saved:
+		World.set_tile((e[0] as Vector2i).x, (e[0] as Vector2i).y, int(e[1]))
+	_lane_saved.clear()
 
 
 func _make() -> void:
