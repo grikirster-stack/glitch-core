@@ -12162,8 +12162,12 @@ msgid "Тень бросила рыбки: %s — снова в копилке."
 msgstr "The shadow dropped the fish: %s — back in the fish bank."
 
 #: scripts/machines/fish_pail.gd
-msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит."
-msgstr "A shadow is stealing fish from the fish bank! Chase it off with a pulse, a siren or the guard's bell and it will drop them."
+msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном сторожа, — и она их бросит."
+msgstr "A shadow is stealing fish from the fish bank! Chase it off with a pulse, a siren, a blast or the guard's bell and it will drop them."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень таскает рыбки из копилки! Плюхни на неё сверху — и она их бросит."
+msgstr "A shadow is stealing fish from the fish bank! Splash it from above and it will drop them."
 
 #: scripts/machines/fish_pail.gd
 msgid "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."

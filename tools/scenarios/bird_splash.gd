@@ -223,10 +223,53 @@ func _thief() -> void:
 	ok("воровка убегает, хозяину сказано про рыбки", shade.state == Phantom.St.FLEE and note_has("Тень бросила рыбки")
 			and BirdSplash.saved_at(shade) is Vector2, str(note_texts()))
 	shade.queue_free()
+	_pail_hint(pail)
 	remove_machine(pail.cell)
 	Game.time_of_day = time0
 	await wait(0.15)
 	ok("тень рассеялась — её пятна тоже нет", BirdSplash.current().marks.is_empty())
+
+
+## Копилка подсказывает, чем отбить рыбки (FishPail.rob, #1516): котику — импульс, сирена, взрыв и
+## сторож; птичке импульс недоступен — ей про плюх. Стал птичкой после первой кражи ночи — про
+## плюх сказано всё равно, но один раз за ночь.
+func _pail_hint(pail: FishPail) -> void:
+	const BIRD_LINE: String = "Плюхни на неё сверху"
+	pail.robbed = 0
+	pail.robbed_day = -1
+	pail._bird_told_day = -1
+	UI.hud.clear_notes()
+	var fish0: int = pail.fish
+	var first: bool = pail.rob()
+	ok("первая кража ночи, хозяин — котик: про импульс, сирену, взрыв и сторожа, не про плюх", first and pail.fish == fish0 - 1
+			and note_has("импульсом, сиреной, взрывом или звоном сторожа") and not note_has(BIRD_LINE), str(note_texts()))
+	player.bird_begin()
+	UI.hud.clear_notes()
+	var second: bool = pail.rob()
+	ok("стал птичкой после первой кражи — копилка говорит про плюх", second and player.bird_splash_mode()
+			and note_has(BIRD_LINE) and not note_has("импульсом"), str(note_texts()))
+	UI.hud.clear_notes()
+	var third: bool = pail.rob()
+	ok("про плюх — один раз за ночь: третья кража без строки", third and not note_has("Тень таскает рыбки"), str(note_texts()))
+	pail.robbed = 0
+	pail.robbed_day = -1
+	pail._bird_told_day = -1
+	UI.hud.clear_notes()
+	var bird_first: bool = pail.rob()
+	ok("первая кража ночи, хозяин уже птичка: сразу про плюх, без импульса", bird_first and note_has(BIRD_LINE)
+			and not note_has("импульсом"), str(note_texts()))
+	player.bird_end()
+	Farm.note(WormPets.uid_of(player), "lost", -4)
+	var wide: PackedStringArray = []
+	var language: String = Tr.language()
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		for line in [FishPail.ROB_HINT, FishPail.ROB_HINT_BIRD]:
+			var shown: String = Tr.shown(line)
+			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
+				wide.append("%s: %s" % [lang, shown])
+	Tr.set_language(language, false)
+	ok("обе подсказки копилки переведены и влезают в ленту на шести языках", wide.is_empty(), ", ".join(wide))
 
 
 ## Клякса на вывеске двора соседа по ярмарке: сосед ворчит строкой, не чаще раза в восемь секунд.

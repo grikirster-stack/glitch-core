@@ -5,8 +5,9 @@ extends ScenarioBase
 ##  * одна тень уносит не больше SHADE_FISH_CARRY рыбок, из одной копилки за ночь — не больше
 ##    PAIL_NIGHT_LOSS;
 ##  * хозяину сказано, что делать; кража записана в книгу рыбок графой «тени»;
-##  * прогнал тень (сирена, звон сторожа, импульс героя) или рассеял — она бросает рыбки:
-##    они снова в копилке, запись в книге убавляется; копилки уже нет — рыбки хозяину в кошелёк;
+##  * прогнал тень (сирена, звон сторожа, импульс героя, взрывная волна заряда) или рассеял — она
+##    бросает рыбки: они снова в копилке, запись в книге убавляется; копилки уже нет — рыбки
+##    хозяину в кошелёк;
 ##  * тень с добычей — воришка: на котика не нападает, а убегает от него, но медленнее котика —
 ##    догнал, импульс — рыбки снова в копилке;
 ##  * сторож у копилки возвращает унесённое своим звоном;
@@ -32,6 +33,7 @@ func run() -> void:
 	await _steal()
 	await _give_back()
 	await _impulse()
+	await _blast()
 	await _runs_away()
 	await _killed()
 	await _guard()
@@ -80,7 +82,8 @@ func _steal() -> void:
 	ok("тень вытащила рыбку: в копилке на одну меньше, запись в книге — «тени»", one and pail.fish == 9 and _lost() == 1
 			and FarmBoard.led_line(Farm.ledger_of(player), "now").contains("потери в копилках −1"),
 			FarmBoard.led_line(Farm.ledger_of(player), "now"))
-	ok("хозяину сказано, как её прогнать", note_has("Тень таскает рыбки из копилки") and note_has("сторожа"))
+	ok("хозяину сказано, как её прогнать: импульс, сирена, взрыв, сторож", note_has("Тень таскает рыбки из копилки")
+			and note_has("импульсом, сиреной, взрывом или звоном сторожа"), str(note_texts()))
 	ok("пакет сети несёт «тень с добычей»", (int(shade.net_row()["flags"]) & NetCodec.PHF_LOOT) != 0)
 	shade._drain_t = 0.1
 	var two: bool = await wait_until(func() -> bool: return shade.loot_fish == Balance.SHADE_FISH_CARRY, 3.0)
@@ -126,6 +129,28 @@ func _impulse() -> void:
 			and shade.loot_fish == 0 and pail.fish == fish_mid + 1 and _lost() == 0 and shade.stun > 0.0,
 			"в копилке %d → %d, в книге %d" % [fish_mid, pail.fish, _lost()])
 	player.global_position = from
+	await _clear_shades()
+
+
+## Взрывная волна заряда рядом с тенью (Blast.wave): игра обещает «прогони её — … взрывом…» —
+## тень бросает рыбки и бежит, как от сирены (разбор зарядов и плюха, #1516). Героя на время
+## волны уводим: толчок ему в этой проверке не нужен.
+func _blast() -> void:
+	var pail: FishPail = _pail()
+	var shade: Phantom = await _shade_at(pail)
+	var one: bool = await wait_until(func() -> bool: return shade.loot_fish == 1, 3.0)
+	var fish_mid: int = pail.fish
+	var from: Vector2 = player.global_position
+	player.global_position = pail.global_position + Vector2(-960.0, 0.0)
+	UI.hud.clear_notes()
+	var center: Vector2i = World.world_to_cell(shade.global_position) + Vector2i(Balance.DYNAMITE_RADIUS, 0)
+	Blast.wave(center, Balance.DYNAMITE_RADIUS, false)
+	player.global_position = from
+	player.vel = Vector2.ZERO
+	ok("взрывная волна динамита: тень бросила рыбку и бежит — рыбка снова в копилке, запись в книге убавилась", one
+			and shade.loot_fish == 0 and pail.fish == fish_mid + 1 and _lost() == 0
+			and int(shade.state) == Phantom.St.FLEE and note_has("Тень бросила рыбки"),
+			"в копилке %d → %d, в книге %d, тень %d" % [fish_mid, pail.fish, _lost(), int(shade.state)])
 	await _clear_shades()
 
 
