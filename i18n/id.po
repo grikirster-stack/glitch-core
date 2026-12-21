@@ -22472,6 +22472,10 @@ msgid " (бот, рыбак)"
 msgstr " (bot pemancing)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта)"
+msgstr " (bot pemancing, pos)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (bot pemancing, kolam lebih besar)"
 
@@ -24507,6 +24511,10 @@ msgstr "Dekati celengan tetangga dalam jarak tiga petak."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Kapas tak menyerah: kolamnya diperdalam dan pohon apel kedua ditanam — kini pemancingnya dapat lebih banyak."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
+msgstr "Kapas tak menyerah: ia membangun landasan pos — panennya ia bawa sendiri ke peti, lalu roket mengantarnya sesuai pesanan."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."

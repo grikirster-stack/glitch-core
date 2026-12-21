@@ -10,8 +10,12 @@ extends ScenarioBase
 ##  * две закрытые смены подряд впереди — Снежок углубляет пруд (шестнадцать мест) и сажает
 ##    вторую яблоню; всем участникам строка, в журнале — «пруд больше»;
 ##  * под чашей что-то лежит — не строит и чужого не трогает, пробует на следующем рассвете;
-##  * подкармливает пруд, когда рыбы меньше трёх четвертей; растёт один раз, после загрузки
+##  * подкармливает пруд, когда рыбы меньше трёх четвертей; пруд растёт один раз, после загрузки
 ##    мира — тоже; сад Ириски — тоже один раз;
+##  * Снежок растёт и второй раз: ещё две смены впереди — почта и сундук у края настила (на месте
+##    почты камень — не строит и камень не трогает); урожай яблонь он сам носит в сундук, уголь
+##    покупает из копилки, на пустых яблонях кормит пруд яблоком из сундука; в журнале — «почта»;
+##    после загрузки мира — так же, дальше не растёт;
 ##  * строки о росте влезают в ленту на шести языках.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
@@ -78,16 +82,15 @@ func run() -> void:
 	ok("подкармливает выросший пруд, когда рыбы меньше двенадцати из шестнадцати", float(water["fed"]) > 0.0)
 	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))
 	ok("мир с выросшим Снежком загрузился", Save.apply(saved) and Game.fair.sites.pond_deep() and _cap() == 16)
-	for i in 3:
-		_shift(true)
-	ok("растёт один раз: дно не опускается дальше", World.get_tile_v(_lake + Vector2i(6, Fair.Sites.FLOOR + 1)) == IDs.T.PLANKS
+	await _grows_further()
+	ok("пруд растёт один раз: дно не опускается дальше", World.get_tile_v(_lake + Vector2i(6, Fair.Sites.FLOOR + 1)) == IDs.T.PLANKS
 			and World.get_tile_v(_lake + Vector2i(6, Fair.Sites.FLOOR + 2)) == IDs.T.AIR and _trees() == 2)
 	ok("сад Ириски — тоже один раз и после загрузки мира", Game.fair.sites.shop_grown() and _trees(Fair.MERCHANT) == 5)
 	var wide: PackedStringArray = []
 	var language: String = Tr.language()
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
-		for line in [GROWN, SHOP_GROWN]:
+		for line in [SHOP_GROWN] + Fair.FISHER_GROWS:
 			var shown: String = Tr.shown(Tr.word(line))
 			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
 				wide.append("%s: %s" % [lang, shown])
@@ -101,6 +104,82 @@ func run() -> void:
 func _dawn() -> void:
 	Game.time_of_day = Balance.NIGHT_END - 0.0005
 	Game.advance_clock(0.001)
+
+
+## Снежок растёт второй раз (#1516): почта с урожаем, который он носит сам.
+func _grows_further() -> void:
+	var sites = Game.fair.sites
+	var pad_cell: Vector2i = _lake + Fair.Sites.FISHER_PAD
+	var store_cell: Vector2i = _lake + Fair.Sites.FISHER_STORE
+	UI.hud.clear_notes()
+	World.set_tile(pad_cell.x, pad_cell.y, IDs.T.STONE)
+	_shift(true)
+	_shift(true)
+	ok("ещё две смены впереди, но на месте почты камень — Снежок не строит и камень не трогает",
+			sites.fisher_level() == 1 and World.get_tile_v(pad_cell) == IDs.T.STONE and not note_has("поставил почту")
+			and not World.machines.has(store_cell), "шаг %d" % sites.fisher_level())
+	World.set_tile(pad_cell.x, pad_cell.y, IDs.T.AIR)
+	_shift(true)
+	var pad = World.machines.get(pad_cell)
+	var store = World.machines.get(store_cell)
+	ok("камень убрали — Снежок поставил почту и сундук у края настила", sites.fisher_level() == 2 and pad is MailPad
+			and store is Chest and int(pad.owner_uid) == Fair.Sites.FISHER_UID and bool(store.permanent) and bool(pad.permanent)
+			and _behind() == 0, "шаг %d" % sites.fisher_level())
+	ok("участнику сказано, в журнале — «почта»", note_has("поставил почту") and _board_name_has("почта"))
+	ok("почта и сундук — двор Снежка: забрать их нельзя", World.is_protected(pad_cell) and World.is_protected(store_cell))
+	if not store is Chest:
+		return
+	# Урожай: на яблонях Снежка зреют плоды — на рассвете они в сундуке у почты; уголь — из копилки.
+	var fruit: int = _fisher_fruit()
+	var bank: FishPail = World.machines.get(_lake)
+	_ripen(true)
+	Stall.chest_take(store, IDs.I.COAL, Stall.chest_count(store, IDs.I.COAL))
+	bank.fish = 10
+	var fruit_before: int = Stall.chest_count(store, fruit)
+	sites.upkeep()
+	ok("на рассвете Снежок сам носит урожай яблонь в сундук у почты", Stall.chest_count(store, fruit) > fruit_before
+			and _fruit_left() == 0, "в сундуке %d (было %d), на яблонях %d" % [Stall.chest_count(store, fruit), fruit_before, _fruit_left()])
+	ok("уголь на старт ракеты покупает из своей копилки", Stall.chest_count(store, IDs.I.COAL) >= Balance.MAIL_FUEL
+			and bank.fish == 9, "угля %d, в копилке %d" % [Stall.chest_count(store, IDs.I.COAL), bank.fish])
+	var water: Dictionary = Fishery.body_at(_lake + Fair.Sites.POND)
+	water["fish"] = 9.0
+	water["fed"] = 0.0
+	_ripen(false)
+	var apples: int = Stall.chest_count(store, fruit)
+	sites.upkeep()
+	ok("на яблонях пусто — пруд кормится яблоком из сундука", float(water["fed"]) > 0.0
+			and Stall.chest_count(store, fruit) == apples - 1, "в сундуке %d (было %d)" % [Stall.chest_count(store, fruit), apples])
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))
+	ok("мир со Снежком с почтой загрузился", Save.apply(saved) and sites.fisher_level() == 2
+			and World.machines.get(pad_cell) is MailPad and World.machines.get(store_cell) is Chest)
+	var count: int = World.machines.size()
+	for i in 3:
+		_shift(true)
+	ok("дальше Снежок не растёт: новых построек нет", World.machines.size() == count and sites.fisher_level() == 2,
+			"построек %d, было %d" % [World.machines.size(), count])
+
+
+## Плод яблонь Снежка (в другом краю на их месте растёт местное дерево).
+func _fisher_fruit() -> int:
+	for tree in World.plants:
+		if is_instance_valid(tree) and tree.alive and Game.fair.sites.orchard_at(tree) == Fair.ANGLER:
+			return int(Plant.info(tree.kind)["item"])
+	return Biomes.local_item(World.biome, IDs.I.APPLE)
+
+
+## Плоды на яблонях Снежка: full — дозрели все, иначе — ни одного.
+func _ripen(full: bool) -> void:
+	for i in World.plants.size():
+		if is_instance_valid(World.plants[i]) and Game.fair.sites.orchard_at(World.plants[i]) == Fair.ANGLER:
+			Game.flora[i] = int(Plant.info(World.plants[i].kind)["max"]) if full else 0
+
+
+func _fruit_left() -> int:
+	var n: int = 0
+	for i in World.plants.size():
+		if is_instance_valid(World.plants[i]) and Game.fair.sites.orchard_at(World.plants[i]) == Fair.ANGLER:
+			n += int(Game.flora[i])
+	return n
 
 
 ## Смена: у Снежка пять рыбок и зарплата (18 очков); игрок либо впереди (30 очков), либо ни с чем.
