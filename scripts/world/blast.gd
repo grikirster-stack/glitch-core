@@ -266,8 +266,13 @@ static func refusal_pack(center: Vector2i, r: int, uid: int) -> String:
 	var height: int = keep_out(depth(r))
 	# Для широкой волны не закрываем глубокую шахту только потому, что высоко над ней город.
 	var area := Rect2i(center - Vector2i(reach, height), Vector2i(reach * 2 + 1, height * 2 + 1))
+	# Двор соседа по ярмарке: его клетки взрыв не трогает, поэтому запас — одна клетка за кольцом,
+	# а не BLAST_GUARD. Взрывать рядом со двором можно, сам двор цел.
+	var lot_reach: int = r + 1 + Balance.BLAST_LOT_GUARD
+	var lot_height: int = depth(r) + 1 + Balance.BLAST_LOT_GUARD
+	var near := Rect2i(center - Vector2i(lot_reach, lot_height), Vector2i(lot_reach * 2 + 1, lot_height * 2 + 1))
 	for site in Game.fair.sites.lots.values():
-		if Rect2i(site - Vector2i(12, 5), Vector2i(25, 10)).intersects(area):
+		if Rect2i(site - Vector2i(12, 5), Vector2i(25, 10)).intersects(near):
 			return Tr.word("Рядом чужие постройки: здесь взрывать нельзя.")
 	for rect in World.protected_rects:
 		if (rect as Rect2i).intersects(area):

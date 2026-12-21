@@ -1041,6 +1041,7 @@ func _refusals() -> void:
 	World.protected_rects.append_array(rects)
 	ok("у Большого дерева взрывать нельзя, а за запасом от него — можно", World.yard_stands() and tree_said == NO_YARD
 			and beside_said == NO_YARD and away_said == "", "у дерева «%s», рядом «%s», дальше «%s»" % [tree_said, beside_said, away_said])
+	_lot_refusals(r)
 	# Герой у лагеря ставит динамит: не ставится, вещь осталась в лапе, причина сказана.
 	var floor_y: int = stand_in_corridor(2)
 	var hand: int = empty_slot()
@@ -1066,6 +1067,37 @@ func _refusals() -> void:
 	await wait(0.1)
 	ok("заряд у Большого дерева не загорается — и герой слышит почему", not charge.lit() and _notes("взрывать нельзя") == said0 + 1)
 	remove_machine(spot)
+
+
+## Двор соседа по ярмарке (плейтест 21.12): в самом дворе и вплотную взрывать нельзя, а в шести
+## клетках от края — можно (запас — одна клетка за кольцом, Balance.BLAST_LOT_GUARD); клетки
+## двора взрыв не берёт. Двор — подставной, вдали от домов, лагеря и настоящих дворов.
+func _lot_refusals(r: int) -> void:
+	var lots: Dictionary = Game.fair.sites.lots
+	var anchor := Vector2i(-1, -1)
+	for x in range(World.W / 2 + 120, World.W - 40, 7):
+		var at := Vector2i(x, World.surface[x] - 1)
+		var clear: bool = Blast.refusal_pack(at, r + 40, 0) == ""
+		for site in lots.values():
+			clear = clear and absi((site as Vector2i).x - x) > 80
+		if anchor.x < 0 and clear:
+			anchor = at
+	if anchor.x < 0:
+		ok("нашлось место для подставного двора соседа", false)
+		return
+	Game.fair.sites.lots = {1: anchor}
+	var edge: int = anchor.x + 12
+	var inside: String = Tr.shown(Blast.refusal_pack(anchor + Vector2i(3, 0), r, 0))
+	var close: String = Tr.shown(Blast.refusal_pack(Vector2i(edge + r + 1 + Balance.BLAST_LOT_GUARD, anchor.y), r, 0))
+	var beside: String = Tr.shown(Blast.refusal_pack(Vector2i(edge + r + 2 + Balance.BLAST_LOT_GUARD, anchor.y), r, 0))
+	# Клетку двора взрыв не берёт (World.is_protected — её обходят все шаги взрыва), клетку за краем
+	# двора — берёт. Проверяем защиту, а не породу: рельеф под подставным двором у сидов разный.
+	var kept: bool = World.is_protected(Vector2i(anchor.x + 1, anchor.y + 2)) \
+			and not World.is_protected(Vector2i(edge + 1, anchor.y + 2))
+	Game.fair.sites.lots = lots
+	ok("у двора соседа: во дворе и вплотную нельзя, в шести клетках от края — можно, клетки двора взрыв не берёт",
+			inside == NO_FOREIGN and close == NO_FOREIGN and beside == "" and kept,
+			"во дворе «%s», вплотную «%s», рядом «%s»" % [inside, close, beside])
 
 
 # ------------------------------------------------------------------ ВЫДЕЛЕННЫЙ СЕРВЕР
