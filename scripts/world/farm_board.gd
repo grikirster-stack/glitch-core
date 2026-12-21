@@ -948,8 +948,14 @@ static func _rivalry_route(places: Array) -> Dictionary:
 		elif rod.worker > 0 and rod.paid_day != Game.day_number and rod.why == Workplace.Why.NO_PAY \
 				and not rod.pay_ready():
 			advice = Tr.s("Положи рыбок в копилку на смену.")
-		elif rod.worker > 0 and rod.why == Workplace.Why.CHEST_FULL and FishPail.room_of(rod.owner_uid) <= 0:
-			advice = Tr.s("Освободи место в копилке для улова.")
+		elif rod.worker > 0 and FishPail.room_of(rod.owner_uid) <= 0:
+			# Копилки полны — рыбаку некуда сдать улов. Днём удочка говорит это сама (Why.CHEST_FULL), а
+			# вечером и ночью рыбак спит, и совет откатывался на «подкорми рыбу» при полном пруде — как раз
+			# когда игрок читает итог смены с нулём очков (зонд ярмарки, декабрь 2026). Дорога — к копилке:
+			# рыбок забирают там.
+			var bank: FishPail = rod.linked_pail()
+			return _row(IDs.I.FISH_PAIL, Tr.s("Копилка"), Tr.s("Освободи место в копилке для улова."), Mark.INFO, "",
+					bank.cell if bank != null else rod.cell)
 		elif rod.fish_n == 0:
 			advice = Tr.s("Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда.")
 		elif rod.worker <= 0 and Workers.pool_size(rod) == 0:

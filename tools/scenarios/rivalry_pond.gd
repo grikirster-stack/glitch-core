@@ -302,6 +302,21 @@ func _pond_advice() -> void:
 	remove_machine(second.cell)
 	ok("у одного рыбака нет предупреждения о конкуренции за тот же пруд",
 			not _has_text("Рыбаки делят один запас") and _has_text("Подкорми рыбу"))
+	# Копилка полна, а рыбак ещё не сходил с уловом (вечер, ночь, утро до первой ходки): удочка не
+	# сказала «копилка полна», но совет всё равно — освободить копилку, и дорога к ней, а не «подкорми
+	# рыбу» при полном пруде. Итог смены с нулём очков игрок читает как раз на рассвете.
+	var fish_before: int = _pail.fish
+	var why_before_full: int = _rod.why
+	_pail.fish = Balance.PAIL_CAP
+	_rod.why = Workplace.Why.NONE
+	var to_bank: Dictionary = FarmBoard._rivalry_route(FarmBoard.own(player)["places"])
+	ok("копилка полна, рыбак ещё не ходил: совет — освободить копилку, дорога — к ней",
+			_has_text("Освободи место в копилке для улова") and not _has_text("Подкорми рыбу")
+			and to_bank.get("cell") == _pail.cell, "дорога к %s, копилка %s" % [to_bank.get("cell"), _pail.cell])
+	_pail.fish = fish_before
+	_rod.why = why_before_full
+	ok("освободили копилку — снова совет про пруд", _has_text("Подкорми рыбу")
+			and not _has_text("Освободи место в копилке"))
 	var slot: int = player.inv.selected
 	var before: ItemStack = player.inv.slots[slot]
 	player.inv.slots[slot] = ItemStack.new(IDs.I.APPLE, 1)
