@@ -24629,6 +24629,26 @@ msgid "Вражда началась · %s. Первый раунд — сего
 msgstr "Duel dimulai · %s. Ronde pertama adalah giliran hari ini: poin dibandingkan saat fajar."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Tantangan dibatalkan · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Tantangan ditolak · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "Duel selesai · %s tidak lagi ikut bazar. Tak ada yang dapat bendera."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "Duel berakhir damai · %s. Tak ada yang dapat bendera."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Tantangan tidak dijawab · %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Bazar berubah. Lihat jurnal."
 

@@ -24652,6 +24652,26 @@ msgid "Вражда началась · %s. Первый раунд — сего
 msgstr "The feud has begun · %s. Today’s shift is round one: scores are compared at dawn."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Challenge withdrawn · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Challenge declined · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "The feud is over · %s has left the fair. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "The feud ended in peace · %s. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Challenge went unanswered · %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "The fair has changed. Check your journal."
 
