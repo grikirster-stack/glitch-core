@@ -3914,6 +3914,8 @@ var blast_glances: int = 0
 ## Взгляд на взрыв: куда смотрим и сколько секунд уже смотрим (меньше нуля — не смотрим).
 var _glance_at: Vector2 = Vector2.ZERO
 var _glance_t: float = -1.0
+## Взгляд на широкий взрыв: камера ещё и отъезжает до самого дальнего зума (ViewZoom.MIN).
+var _glance_wide: bool = false
 var blast_soft_landings: int = 0
 ## Сколько секунд после толчка герой летит сам: трение и руль назад к взрыву его не гасят.
 const BLAST_FLY: float = 0.3
@@ -5193,7 +5195,10 @@ func _update_shake(dt: float) -> void:
 ## Герой остаётся в кадре, управление не отбирается. Дальше GLANCE_REACH полуэкранов взрыв
 ## не показываем: туда камера героя не дотянется. В режиме «Меньше глитча и мерцания»
 ## камера не двигается.
-func blast_glance(at: Vector2) -> void:
+## wide — широкая волна своей игры (159 клеток): воронка шире экрана, и камера на время
+## взгляда ещё отъезжает до самого дальнего зума (ViewZoom.MIN), а потом возвращается к зуму
+## игрока. Иначе на телефоне в кадре был гриб и край воронки, а не она сама.
+func blast_glance(at: Vector2, wide: bool = false) -> void:
 	if camera == null or not _net_view() or dead or GlitchFx.calm or indoors():
 		return
 	var half: Vector2 = _view_half()
@@ -5202,6 +5207,7 @@ func blast_glance(at: Vector2) -> void:
 		return
 	_glance_at = at
 	_glance_t = 0.0
+	_glance_wide = wide and view_zoom != null
 	blast_glances += 1
 
 
@@ -5219,17 +5225,30 @@ func _glance_offset(dt: float) -> Vector2:
 	var total: float = GLANCE_IN + GLANCE_HOLD + GLANCE_OUT
 	if camera == null or GlitchFx.calm or dead or _glance_t >= total:
 		_glance_t = -1.0
+		_glance_zoom(0.0)
+		_glance_wide = false
 		return Vector2.ZERO
 	var k: float = 1.0
 	if _glance_t < GLANCE_IN:
 		k = smoothstep(0.0, GLANCE_IN, _glance_t)
 	elif _glance_t > GLANCE_IN + GLANCE_HOLD:
 		k = 1.0 - smoothstep(GLANCE_IN + GLANCE_HOLD, total, _glance_t)
+	_glance_zoom(k)
 	var half: Vector2 = _view_half()
 	var want: Vector2 = (_glance_at - global_position) * GLANCE_SHARE
 	want.x = clampf(want.x, -half.x * GLANCE_EDGE, half.x * GLANCE_EDGE)
 	want.y = clampf(want.y, -half.y * GLANCE_EDGE, half.y * GLANCE_EDGE)
 	return want * k
+
+
+## Отъезд камеры при взгляде на широкий взрыв: k — доля пути (0 — зум игрока, 1 — самый
+## дальний ViewZoom.MIN). Зум по степенной шкале, как в показе двора: отъезд на глаз ровный.
+## Игрок уже смотрит издалека — отъезжать некуда.
+func _glance_zoom(k: float) -> void:
+	if not _glance_wide or view_zoom == null:
+		return
+	var far: float = minf(1.0, ViewZoom.MIN / maxf(view_zoom.current, 0.01))
+	view_zoom.set_wide(pow(far, k))
 
 
 ## Звук шага: фаза шага — каждый переход через PI в walk_anim.

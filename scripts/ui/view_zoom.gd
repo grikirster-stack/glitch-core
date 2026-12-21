@@ -56,6 +56,9 @@ var _save_t: float = -1.0
 var wheel_zoom: bool = false
 ## Недокрученный шаг трекпада: прокрутка идёт долями, ячейка меняется на целом шаге.
 var _slot_acc: float = 0.0
+## Отъезд камеры на время взгляда на широкий атомный взрыв (Player.blast_glance): множитель к
+## зуму игрока, 1 — отъезда нет. Зум игрока (target, current) и профиль он не меняет.
+var wide: float = 1.0
 ## Показ двора: секунд с начала (< 0 — показа нет) и куда смотрит камера в его начале —
 ## сдвиг от героя, px мира.
 var _intro_t: float = -1.0
@@ -120,6 +123,15 @@ func _end_intro() -> void:
 		return
 	_intro_t = -1.0
 	position.x = 0.0
+
+
+## Отъезд камеры: множитель f к зуму игрока (меньше 1 — дальше). Ставит взгляд на взрыв.
+func set_wide(f: float) -> void:
+	if is_equal_approx(f, wide):
+		return
+	wide = f
+	if _intro_t < 0.0:
+		_apply()
 
 
 ## Сразу зум z, без доводки (щипок: зум идёт за пальцами).
@@ -230,7 +242,7 @@ func _exit_tree() -> void:
 
 func _apply() -> void:
 	if camera != null:
-		camera.zoom = Vector2(current, current)
+		camera.zoom = Vector2(current * wide, current * wide)
 		_frame_player(get_viewport().get_visible_rect().size)
 
 
