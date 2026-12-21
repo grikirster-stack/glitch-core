@@ -9,12 +9,23 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * пустой сундук Ани при ней тоже не унести — это замок сундука (Ф1);
 ##  * своё зеркало Борис снимает, как раньше, и ставит его вплотную к зеркалу Ани: строить рядом
 ##    можно, сервер помнит, что новое зеркало его;
-##  * Аня снимает своё зеркало и свой сундук.
+##  * клиент знает заранее, что постройка чужая (метка хоста в записи постройки, net_keeper):
+##    у Бориса у зеркала Ани нет «[X] — забрать» и кнопки «Забрать», у своего — есть; отказ
+##    по [X] и по удержанию E приходит один раз — от хоста, клиент его не повторяет;
+##  * у Ани её зеркало с той же меткой — её собственное: «Забрать» есть;
+##  * Аня делит хозяйство с Борисом (Ф2) — у него на экране «Забрать» у её зеркала появляется,
+##    перестала делить — пропадает;
+##  * Аня снимает своё зеркало и свой сундук;
+##  * зеркало котика, которого нет в мире: пока срок не вышел — у Бориса оно чужое (без ника);
+##    срок вышел — хост присылает запись заново, без метки, и «Забрать» есть.
 ## Без хозяйки, срок и общее хозяйство — в одиночном сценарии farm_guard.
 
 const WAIT: float = 12.0
 const JOIN_WAIT: float = 100.0
 const GUARD: String = "Это постройка котика Аня: забрать её может только он."
+const GUARD_NAMELESS: String = "Это чужая постройка: забрать её может только хозяин."
+## uid котика, который поставил зеркало и ушёл (его нет среди клиентов).
+const GHOST: int = 7731
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -76,14 +87,41 @@ func run_host() -> void:
 	ok("хост: Борис поставил зеркало вплотную к зеркалу Ани — сервер помнит, что оно его", placed is Mirror
 			and placed.placed_by == boris and World.machines.get(hers_c) == hers,
 			"поставил %d" % (placed.placed_by if placed != null else -1))
+	ok("хост: Аня делит хозяйство с Борисом", bool(NetLapse.set_friend(p0, Chest.owner_tag(boris), true)["ok"])
+			and not NetLapse.dismantle_barred(hers, p1))
+	await barrier("friend_on")
+	await barrier("friend_seen")
+	NetLapse.set_friend(p0, Chest.owner_tag(boris), false)
+	ok("хост: Аня больше не делит — зеркало снова охраняется от Бориса", NetLapse.dismantle_barred(hers, p1))
+	await barrier("friend_off")
+	await barrier("friend_gone")
 	await barrier("anna_done")
 	ok("хост: Аня сняла своё зеркало и свой сундук", World.machines.get(hers_c) == null and World.machines.get(chest_c) == null
 			and p0.inv.count_of(mirror_item) >= 1 and p0.inv.count_of(MachineBase.machine_item_id("Chest")) >= 1)
 	if placed != null and is_instance_valid(placed):
 		placed.dismantle()
+	# Зеркало котика, которого нет в мире: срок не вышел — охраняется, вышел — ничьё.
+	var ghost_c: Vector2i = at + Vector2i(7, 0)
+	MachineBase.place_machine("Mirror", ghost_c)
+	var ghost: MachineBase = World.machines.get(ghost_c) as MachineBase
+	if ghost != null:
+		ghost.placed_by = GHOST
+		NetLapse.seen[GHOST] = Away.now()
+	ok("хост: зеркало ушедшего котика поставлено, срок не вышел — Борису его не снять", ghost != null
+			and NetLapse.dismantle_barred(ghost, p1))
+	share_put("ghost", ghost_c)
+	await barrier("ghost")
+	await barrier("ghost_seen")
+	NetLapse.seen[GHOST] = Away.now() - NetLapse.term() - NetLapse.DAY_SEC
+	NetLapse.sweep()
+	ok("хост: срок вышел — зеркало ничьё", ghost != null and not NetLapse.dismantle_barred(ghost, p1))
+	await barrier("ghost_free")
+	await barrier("ghost_done")
+	if ghost != null and is_instance_valid(ghost):
+		ghost.dismantle()
 	NetLapse.reset()
 	await barrier("done")
-	share_clear(["plan"])
+	share_clear(["plan", "ghost"])
 	finish()
 
 
@@ -104,6 +142,12 @@ func run_client(i: int) -> void:
 		await _anna(plan)
 	else:
 		await _boris(plan)
+	await barrier("ghost")
+	if i == 1:
+		await _ghost()
+	else:
+		for step in ["ghost_seen", "ghost_free", "ghost_done"]:
+			await barrier(step)
 	await barrier("done")
 	finish()
 
@@ -116,12 +160,22 @@ static func _built(plan: Dictionary) -> bool:
 
 func _boris(plan: Dictionary) -> void:
 	var hers_c: Vector2i = plan["hers"]
+	var hers: MachineBase = World.machines.get(hers_c) as MachineBase
+	var his: MachineBase = World.machines.get(plan["his"]) as MachineBase
 	var mirror_item: int = MachineBase.machine_item_id("Mirror")
 	player.inv.selected = empty_slot()
+	# Клиент знает заранее (метка хоста в записи постройки): у чужого зеркала «Забрать» не предлагает.
+	ok("c1: зеркало Ани с меткой хоста — «Забрать» у него нет заранее, у своего зеркала есть",
+			await wait_until(func() -> bool: return hers.net_keeper >= 0, WAIT) and hers.net_keeper_nick == "Аня"
+			and Tr.shown(hers.pickup_denied_for(player)) == GUARD and not UI.hud._can_show_pickup(hers)
+			and his.pickup_denied_for(player) == "" and UI.hud._can_show_pickup(his),
+			"метка %d «%s», отказ «%s»" % [hers.net_keeper, hers.net_keeper_nick, Tr.shown(hers.pickup_denied_for(player))])
 	await wait(0.2)
 	await _press_x(World.cell_to_world(hers_c))
 	ok("c1: [X] у зеркала Ани — отказ словами с её ником, зеркало на месте", await wait_until(func() -> bool:
 		return notes_with(GUARD) >= 1, WAIT) and World.machines.get(hers_c) is Mirror, str(notes.slice(-3)))
+	await wait(1.0)
+	ok("c1: отказ — один раз: его говорит хост, клиент не повторяет", notes_with(GUARD) == 1, str(notes.slice(-4)))
 	await barrier("x_done")
 	# Удержание E: у клиента копится, как у своего, — отказ приходит от хоста по концу удержания.
 	aim(World.cell_to_world(hers_c))
@@ -132,6 +186,8 @@ func _boris(plan: Dictionary) -> void:
 	clear_input()
 	ok("c1: удержание E у зеркала Ани — по концу отказ словами, зеркало на месте", await wait_until(func() -> bool:
 		return notes_with(GUARD) >= 2, WAIT) and World.machines.get(hers_c) is Mirror, str(notes.slice(-3)))
+	await wait(1.0)
+	ok("c1: и этот отказ — один раз", notes_with(GUARD) == 2, str(notes.slice(-4)))
 	await barrier("e_done")
 	await _press_x(World.cell_to_world(plan["chest"]))
 	ok("c1: пустой сундук Ани при ней не унести — замок сундука (Ф1)", await wait_until(func() -> bool:
@@ -144,11 +200,44 @@ func _boris(plan: Dictionary) -> void:
 	await barrier("own_done")
 	ok("c1: зеркало встало вплотную к зеркалу Ани", await _place(mirror_item, plan["near"]))
 	await barrier("near_done")
+	await barrier("friend_on")
+	ok("c1: Аня делит с ним хозяйство — у её зеркала «Забрать» есть", await wait_until(func() -> bool:
+		return hers.pickup_denied_for(player) == "" and UI.hud._can_show_pickup(hers), WAIT),
+			"делит %s" % NetLapse.shares_with_me(hers.net_keeper))
+	await barrier("friend_seen")
+	await barrier("friend_off")
+	ok("c1: перестала делить — «Забрать» у её зеркала снова нет", await wait_until(func() -> bool:
+		return hers.pickup_denied_for(player) != "" and not UI.hud._can_show_pickup(hers), WAIT))
+	await barrier("friend_gone")
 	await barrier("anna_done")
 
 
+## Зеркало котика, которого нет в мире: пока срок не вышел — чужое, вышел — хост прислал запись
+## заново, без метки.
+func _ghost() -> void:
+	await wait_until(func() -> bool: return share_get("ghost") is Vector2i, WAIT)
+	var ghost_c = share_get("ghost")
+	var got: bool = ghost_c is Vector2i and await wait_until(func() -> bool:
+		return World.machines.get(ghost_c) is Mirror and (World.machines.get(ghost_c) as MachineBase).net_keeper >= 0, WAIT)
+	var ghost: MachineBase = World.machines.get(ghost_c) as MachineBase if ghost_c is Vector2i else null
+	ok("c1: зеркало ушедшего котика — чужое, отказ без ника", got and ghost != null
+			and Tr.shown(ghost.pickup_denied_for(player)) == GUARD_NAMELESS and not UI.hud._can_show_pickup(ghost),
+			Tr.shown(ghost.pickup_denied_for(player)) if ghost != null else "нет зеркала")
+	await barrier("ghost_seen")
+	await barrier("ghost_free")
+	var freed: bool = ghost != null and await wait_until(func() -> bool:
+		return is_instance_valid(ghost) and ghost.net_keeper < 0 and ghost.pickup_denied_for(player) == "", WAIT)
+	ok("c1: срок вышел — запись пришла заново, без метки: «Забрать» есть", freed and UI.hud._can_show_pickup(ghost),
+			"метка %d" % (ghost.net_keeper if ghost != null else -2))
+	await barrier("ghost_done")
+
+
 func _anna(plan: Dictionary) -> void:
-	for step in ["x_done", "e_done", "chest_done", "own_done", "near_done"]:
+	var hers: MachineBase = World.machines.get(plan["hers"]) as MachineBase
+	ok("c0: у Ани её зеркало с той же меткой — своё: «Забрать» есть", await wait_until(func() -> bool:
+		return hers.net_keeper >= 0, WAIT) and hers.pickup_denied_for(player) == "" and UI.hud._can_show_pickup(hers),
+			"метка %d" % hers.net_keeper)
+	for step in ["x_done", "e_done", "chest_done", "own_done", "near_done", "friend_on", "friend_seen", "friend_off", "friend_gone"]:
 		await barrier(step)
 	var mirror_item: int = MachineBase.machine_item_id("Mirror")
 	var chest_item: int = MachineBase.machine_item_id("Chest")

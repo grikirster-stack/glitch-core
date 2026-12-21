@@ -9521,6 +9521,10 @@ func _place_lianas() -> void:
 
 
 ## Сколько клеток лианы i висит сейчас (0 — опору выкопали).
+## Лиана-дорога Мурграда держится за своё дерево (_liana_anchor) и висит на всю длину: блок,
+## поставленный у неё на пути, её не обрезает — в его клетке лианы просто нет (liana_runs).
+## Раньше доска в кроне сакуры у таблички обрезала лиану в нору разведчика целиком, и нора
+## становилась ловушкой на четырнадцать клеток (отзыв владельца, декабрь 2026).
 func liana_len(i: int) -> int:
 	if i < 0 or i >= lianas.size():
 		return 0
@@ -9531,6 +9535,7 @@ func liana_len(i: int) -> int:
 	if anchor != null:
 		if not is_instance_valid(anchor) or not bool(anchor.alive):
 			return 0
+		return l.z
 	else:
 		var above: int = get_tile(l.x, l.y - 1)
 		if above != IDs.T.LEAVES and above != IDs.T.FOLIAGE and not DB.tile_solid(above):
@@ -9539,14 +9544,38 @@ func liana_len(i: int) -> int:
 	# свечника (их и забрать нельзя), открытую дверь, решётку, воду. Кончается на первой твёрдой
 	# клетке. Раньше она кончалась на первой не пустой: вниз котик сквозь шляпку проходил, а
 	# вверх лианы уже не было (отзыв владельца, декабрь 2026).
-	var open: PackedByteArray = _open_tbl
 	var n: int = 0
-	while n < l.z:
-		var t: int = get_tile(l.x, l.y + n)
-		if t != IDs.T.AIR and (t < 0 or t >= open.size() or open[t] == 0):
-			break
+	while n < l.z and _liana_open(l.x, l.y + n):
 		n += 1
 	return n
+
+
+## Клетка, где лиана есть: проходима для котика.
+func _liana_open(x: int, y: int) -> bool:
+	var t: int = get_tile(x, y)
+	return t == IDs.T.AIR or (t >= 0 and t < _open_tbl.size() and _open_tbl[t] != 0)
+
+
+## Видимые куски лианы i: (сдвиг от верха, сколько клеток). У дикой — один кусок, у лианы-дороги
+## куски между блоками, поставленными у неё на пути.
+func liana_runs(i: int) -> Array[Vector2i]:
+	var runs: Array[Vector2i] = []
+	var n: int = liana_len(i)
+	if n <= 0:
+		return runs
+	if _liana_anchor.get(i) == null:
+		runs.append(Vector2i(0, n))
+		return runs
+	var l: Vector3i = lianas[i]
+	var from: int = -1
+	for k in n + 1:
+		var open: bool = k < n and _liana_open(l.x, l.y + k)
+		if open and from < 0:
+			from = k
+		elif not open and from >= 0:
+			runs.append(Vector2i(from, k - from))
+			from = -1
+	return runs
 
 
 ## В точке p (мировые px) висит лиана — за неё можно держаться.
@@ -9555,7 +9584,7 @@ func liana_at(p: Vector2) -> bool:
 	var i: int = int(_liana_cells.get(c, -1))
 	if i < 0:
 		return false
-	return c.y - (lianas[i] as Vector3i).y < liana_len(i)
+	return c.y - (lianas[i] as Vector3i).y < liana_len(i) and _liana_open(c.x, c.y)
 
 
 ## Самая широкая рамка растения (Plant.HIT) от ствола в сторону, px, с запасом.

@@ -35,10 +35,9 @@ func _draw() -> void:
 		var top: float = float(l.y) * t
 		if top > view.end.y or top + float(l.z) * t < view.position.y:
 			continue
-		var n: int = World.liana_len(i)
-		if n <= 0:
-			continue
-		_vine(Vector2(x, top), n, i)
+		# Лиана-дорога висит кусками между блоками, поставленными у неё на пути (World.liana_runs).
+		for run: Vector2i in World.liana_runs(i):
+			_vine(Vector2(x, top + float(run.x) * t), run.y, i)
 
 
 ## Одна лиана по рисункам детей: звенья PixelFlora (стебель, листва в три тона;

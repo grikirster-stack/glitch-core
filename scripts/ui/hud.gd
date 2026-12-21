@@ -1606,6 +1606,9 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(HINT_WORM_FEED) % [int(tg["node"].get("hearts")), Balance.PET_HEARTS]
 	if kind == player.ET_PLANT:
 		var pl = tg["node"]
+		# Дерево держит лиану-дорогу (no_chop): рубить его нельзя — и не зовём (отзыв владельца:
+		# подсказка «ЛКМ — срубить», а на клик — «Сакура держит лиану»).
+		var chop_tail: String = "" if bool(pl.get("no_chop")) else tr(HINT_CHOP_TAIL)
 		if not bool(pl.call("grown")):
 			return tr(HINT_GROWING) % [tr(pl.plant_name()), int(round(float(pl.call("growth")) * 100.0))]
 		var tap: bool = bool(Plant.info(String(pl.kind)).get("tap", false))
@@ -1614,19 +1617,19 @@ func _hint_for(_pos: Vector2) -> String:
 			if not ssel.is_empty() and ssel.id == IDs.I.SEED_SPRUCE:
 				return tr(HINT_SQUIRREL)
 			if Game.flora_at(int(tg.get("plant", 0))) > 0:
-				return tr(HINT_SQUIRREL_SHAKE) + tr(HINT_CHOP_TAIL)
+				return tr(HINT_SQUIRREL_SHAKE) + chop_tail
 		# Колоски и гнездо пыхтунов (docs/cats.md): свои слова; гнездо к тому же не рубят.
 		var own: Dictionary = Plant.info(String(pl.kind))
 		if own.has("hint"):
-			var tail: String = "" if bool(own.get("fixed", false)) else tr(HINT_CHOP_TAIL)
+			var tail: String = "" if bool(own.get("fixed", false)) else chop_tail
 			if Game.flora_at(int(tg.get("plant", 0))) <= 0:
 				return HINT_PLANT_WAIT % [tr(pl.plant_name()), tr(String(own.get("wait", "")))] + tail
 			return HINT_PLANT_PICK % tr(String(own["hint"])) + tail
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
-			return tr(HINT_SAP if tap else HINT_RIPENING) % tr(pl.plant_name()) + tr(HINT_CHOP_TAIL)
+			return tr(HINT_SAP if tap else HINT_RIPENING) % tr(pl.plant_name()) + chop_tail
 		if tap:
-			return tr(HINT_TAP) % tr(pl.plant_name()) + tr(HINT_CHOP_TAIL)
-		return (tr(HINT_PICK) if String(pl.kind) == "bush" else tr(HINT_SHAKE) % tr(pl.plant_name())) + tr(HINT_CHOP_TAIL)
+			return tr(HINT_TAP) % tr(pl.plant_name()) + chop_tail
+		return (tr(HINT_PICK) if String(pl.kind) == "bush" else tr(HINT_SHAKE) % tr(pl.plant_name())) + chop_tail
 	if kind == player.ET_REPAIR:
 		return tr(HINT_REPAIR)
 	if kind == player.ET_LOAD:
