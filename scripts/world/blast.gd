@@ -986,7 +986,8 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 		var weight_sum: float = 0.0
 		for k in range(inner + 1, r + 1):
 			weight_sum += sin(PI * float(k - inner) / float(r - inner + 1))
-		var placed: Array[Vector2i] = []
+		var stacks: Dictionary[int, Array] = {}
+		var tops: Dictionary[int, int] = {}
 		var carry: float = 0.0
 		for k in range(inner + 1, r + 1):
 			var x: int = center.x + side * k
@@ -994,12 +995,20 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 			var height: int = floori(carry)
 			carry -= float(height)
 			var top: int = _ground_top(x, center, ry)
-			if height <= 0 or top < 0 or _column_kept(x, top, 1, guards):
+			if top < 0 or _column_kept(x, top, 1, guards):
 				continue
+			tops[x] = top
+			stacks[x] = []
 			for j in height:
 				var c := Vector2i(x, top - 1 - j)
 				if World.get_tile_v(c) != IDs.T.AIR or not _landing_open(c, guards):
 					break
+				stacks[x].append(c)
+				tops[x] = c.y
+		_settle_rim(stacks, tops, guards)
+		var placed: Array[Vector2i] = []
+		for k in range(inner + 1, r + 1):
+			for c: Vector2i in stacks.get(center.x + side * k, []):
 				placed.append(c)
 		# Сверх предела пустоты чаша не углубляется: возвращаем самые глубокие её клетки (низ
 		# столбца), так столбцы остаются сплошными.
@@ -1027,6 +1036,33 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 			changes[placed[i]] = source.z
 			moves.append(Vector3i(source.y * World.W + source.x, placed[i].y * World.W + placed[i].x, source.z))
 	return {"changes": changes, "moves": moves}
+
+
+## Вал оседает насыпью: блок вала, торчащий над соседним столбцом вала на две клетки и больше,
+## съезжает на него. На склоне вал ложился на гребень холма столбиком — «башенкой» в два-три
+## блока (сетевая бомба, сид 31337). Двигаются только блоки вала, природный рельеф стоит.
+## stacks — столбец → его блоки вала снизу вверх; tops — столбец → верхняя твёрдая строка.
+static func _settle_rim(stacks: Dictionary[int, Array], tops: Dictionary[int, int], guards: Dictionary) -> void:
+	for _pass in 12:
+		var moved: bool = false
+		for x: int in stacks:
+			var pile: Array = stacks[x]
+			if pile.is_empty():
+				continue
+			for nx in [x - 1, x + 1]:
+				if not tops.has(nx) or int(tops[nx]) - int(tops[x]) < 2:
+					continue
+				var to := Vector2i(nx, int(tops[nx]) - 1)
+				if World.get_tile_v(to) != IDs.T.AIR or not _landing_open(to, guards):
+					continue
+				pile.pop_back()
+				tops[x] = int(tops[x]) + 1
+				(stacks[nx] as Array).append(to)
+				tops[nx] = to.y
+				moved = true
+				break
+		if not moved:
+			return
 
 
 ## Верхняя твёрдая клетка столбца x в пределах волны: с запасом над рельефом (там мог лечь вал
