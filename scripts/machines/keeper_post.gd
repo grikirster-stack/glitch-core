@@ -2016,7 +2016,22 @@ func _tell_back(uid: int, kept: Dictionary, laid: Dictionary = {}) -> void:
 		hero.tell(Tr.pack("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».",
 				[list_pack(kept)]), C_MINE)
 	if not laid.is_empty():
-		hero.tell(Tr.pack("Твои блоки с постройки соседа лежат у его таблички: %s.", [list_pack(laid)]), C_MINE)
+		if _hero_at_plaque(hero):
+			hero.tell(Tr.pack("Твои блоки с постройки соседа вернулись тебе в рюкзак: %s.", [list_pack(laid)]), C_MINE)
+		else:
+			hero.tell(Tr.pack("Твои блоки с постройки соседа лежат у его таблички: %s.", [list_pack(laid)]), C_MINE)
+
+
+## Герой стоит у таблички, и место в рюкзаке есть: выставленное тут же прыгнет ему в лапы
+## (ItemEntity.magnet_dist). Тогда «лежит у таблички» разошлось бы с тем, что он видит (#908).
+## Запас в четверть — вещь падает не точно в середину таблички.
+func _hero_at_plaque(hero) -> bool:
+	if not (hero is Node2D) or not is_instance_valid(hero):
+		return false
+	var inv = hero.get("inv")
+	if inv is Inventory and (inv as Inventory).is_full():
+		return false
+	return (hero as Node2D).global_position.distance_to(global_position) <= ItemEntity.magnet_dist(hero) * 0.75
 
 
 ## Живой герой с таким uid, который может услышать строку (null — его нет в мире).
@@ -2067,7 +2082,9 @@ func _junk_out() -> void:
 			continue
 		changed = true
 		var hero: Node = _hero_by(int(who))
-		if hero != null:
+		if hero != null and _hero_at_plaque(hero):
+			hero.tell(Tr.pack("Соседу это не пригодится — вернулось тебе в рюкзак: %s.", [list_pack(laid)]), C_MINE)
+		elif hero != null:
 			hero.tell(Tr.pack("Соседу это не пригодится — лежит у его таблички: %s.", [list_pack(laid)]), C_MINE)
 	if changed:
 		InvOps.chest_changed(box)
