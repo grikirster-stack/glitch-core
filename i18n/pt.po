@@ -18928,6 +18928,10 @@ msgid "Включить ярмарку"
 msgstr "Entrar na feira"
 
 #: scripts/ui/journal_panel.gd
+msgid "Кто больше рыбок за смену — ты или соседи?"
+msgstr "Quem ganha mais peixes por turno, você ou os vizinhos?"
+
+#: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"
 msgstr "Você cultivou as oito flores: o herbário está completo!"
 
@@ -24558,6 +24562,10 @@ msgstr "Floquinho não desiste: montou uma plataforma de correio — ele mesmo l
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "Você recebeu um desafio na feira! Responda no diário da fazenda antes do amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
+msgstr "Sua fazenda já ganha sozinha! Dispute com os vizinhos (J → “Fazenda” → “Entrar na feira”)."
 
 #: scripts/world/neighbor_fair.gd
 msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."

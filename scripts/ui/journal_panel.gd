@@ -944,6 +944,13 @@ func _layout_farm(top: float, bottom: float) -> void:
 		_blk["rivalry_toggle"] = Rect2(area.end.x - toggle_w, area.position.y, toggle_w, toggle_h)
 		var reserved: float = toggle_h + 6.0
 		var strip_w: float = area.size.x - toggle_w - 8.0
+		# До записи — подпись слева от кнопки: что это за ярмарка (_draw_rivalry_toggle). Две строки
+		# выше кнопки компьютера — строки доски сдвигаются вниз.
+		if not bool(board["rivalry_enabled"]) and Game.fair.available() and strip_w > 0.0:
+			var invite_lines: int = mini(2, _wrap_lines(Tr.s(FAIR_INVITE), strip_w))
+			var invite_h: float = maxf(toggle_h, float(invite_lines) * _line_h() + 2.0)
+			_blk["rivalry_invite"] = Rect2(area.position.x, area.position.y, strip_w, invite_h)
+			reserved = maxf(reserved, invite_h + 6.0)
 		if board.has("rivalry_practice"):
 			var practice_w: float = minf(FARM_PRACTICE_TOGGLE_W, strip_w)
 			_blk["rivalry_practice"] = Rect2(area.position.x + strip_w - practice_w, area.position.y, practice_w, toggle_h)
@@ -1161,10 +1168,11 @@ func _draw_farm(font: Font) -> void:
 				Color(0.6, 0.62, 0.68))
 
 
-## Единственное упоминание ярмарки до включения; карточка HUD от этого не меняется.
+## Кнопка ярмарки и, до записи, подпись к ней; карточка HUD от этого не меняется.
 func _draw_rivalry_toggle(font: Font) -> void:
 	if not _blk.has("rivalry_toggle"):
 		return
+	_draw_rivalry_invite(font)
 	var label: String = Tr.s("Выключить ярмарку") if bool(board["rivalry_enabled"]) else Tr.s("Включить ярмарку")
 	if Game.fair.available() and board["rivalry_enabled"]:
 		label = Tr.s("Выйти и сбросить")
@@ -1172,6 +1180,24 @@ func _draw_rivalry_toggle(font: Font) -> void:
 	if _blk.has("rivalry_practice"):
 		var mode: String = Tr.s("С рекордом") if bool(board["rivalry_practice"]) else Tr.s("Со Снежком")
 		_draw_rivalry_button(font, _blk["rivalry_practice"], mode)
+
+
+## Подпись к «Включить ярмарку» (ADR-034, «Если хочется просто строить»): раньше кнопка была
+## единственным словом о ярмарке, без объяснения, что это, — и на наших серверах ярмарку не нашёл
+## никто (обзор соперничества, #1516). До двух строк у правого края, вплотную к кнопке.
+const FAIR_INVITE: String = "Кто больше рыбок за смену — ты или соседи?"   # i18n: таблица
+
+
+func _draw_rivalry_invite(font: Font) -> void:
+	if not _blk.has("rivalry_invite"):
+		return
+	var rect: Rect2 = _blk["rivalry_invite"]
+	var fs: int = UI.FONT["small"]
+	var text: String = Tr.s(FAIR_INVITE)
+	var lines: int = mini(2, _wrap_lines(text, rect.size.x))
+	var top: float = rect.get_center().y - _line_h() * float(lines) * 0.5
+	draw_multiline_string(font, Vector2(rect.position.x, top + font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_RIGHT,
+			rect.size.x, fs, 2, Color(0.62, 0.65, 0.72))
 
 
 func _draw_rivalry_button(font: Font, rect: Rect2, label: String) -> void:

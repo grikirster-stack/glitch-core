@@ -548,6 +548,10 @@ func _farm_shifts() -> Array:
 		var line: String = Farm.shift_line(day_number - 1, r, MailPad.short_of(uid))
 		if line != "":
 			out.append([h, line, RECORD_COLOR if bool(r["record"]) else SHIFT_COLOR])
+		# Двор впервые сам принёс рыбки — один раз строка о ярмарке (NeighborFair.invite_line).
+		var invite: String = fair.invite_line(h, r)
+		if invite != "":
+			out.append([h, invite, SHIFT_COLOR])
 	return out
 
 

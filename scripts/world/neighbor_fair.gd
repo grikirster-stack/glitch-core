@@ -428,6 +428,28 @@ func has_members() -> bool:
 	return not _members.is_empty()
 
 
+## Ярмарку видно новичку (ADR-034, «Если хочется просто строить»). Раньше о ярмарке говорила только
+## кнопка «Включить ярмарку» в журнале, без слова, что это, — и на наших серверах её не нашёл никто
+## (обзор соперничества, #1516). Теперь один раз в мире, на рассвете после первой смены, когда двор
+## сам принёс три рыбки (рыбак, прилавок или почта — Farm.close_day), хозяину — строка о ярмарке.
+## Отметка — в состоянии его хозяйства (Farm, «fair_told»), в файле мира. Участнику ярмарки, в
+## мастерской, в главах и в отдельной пробе строки нет. "" — сказать нечего.
+func invite_line(hero, shift: Dictionary) -> String:
+	if not Net.is_authority() or not available() or not is_instance_valid(hero) or hero.server_ghost:
+		return ""
+	var uid: int = WormPets.uid_of(hero)
+	if uid < 0 or _members.has(uid) or Sites.bot_id(uid) != 0 or not Game.farm.has(uid):
+		return ""
+	var st: Dictionary = Farm.state(uid)
+	var was: Array = shift.get("was", [])
+	if st.get("fair_told", false) or was.size() < Farm.LED_KEYS.size():
+		return ""
+	if int(was[Farm.LED_STALL]) + int(was[Farm.LED_MAIL]) + int(was[Farm.LED_FISH]) < FOCUS_MIN:
+		return ""
+	st["fair_told"] = true
+	return Tr.word("Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»).")
+
+
 func _cancel_raids(id: int) -> void:
 	for uid in _raiding.keys():
 		if _members.get(uid) == id or _raiding[uid]["target"] == id:
