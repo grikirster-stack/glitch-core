@@ -206,12 +206,14 @@ func _check_trap(owner: Guest, third: Guest) -> void:
 ## взрывался впустую, двор оставался открыт. Теперь кого датчик хозяйки видел, пока горел фитиль
 ## от луча, тому двор закрыт до рассвета — достала его волна или нет.
 func _check_scare(id: int, bank: FishPail, base: Vector2i, third: Guest) -> void:
-	# Схема «Охрана двора» из тетради схем, настоящими постройками: огонёк светит вправо в датчик
-	# «ЧУЖОЙ», за датчиком на луче — заряд.
+	# Схема «Охрана двора» из тетради схем, как в тетради: огонёк (ночью — на угле) светит вправо
+	# в датчик «ЧУЖОЙ», за датчиком на луче — заряд. Луч огонька тонкий («только логика»): фитиль
+	# он поджигает, как и луч горелки.
 	var far: Vector2 = bank.global_position + Vector2(40.0 * World.TILE, 0.0)
 	player.global_position = far
 	third.global_position = far
-	var burner: Burner = put_burner(base + Vector2i(2, 0), IDs.I.COAL, 0)
+	var burner: Ember = put_machine("Ember", base + Vector2i(2, 0), 0) as Ember
+	burner.add_coal(1)
 	var sensor: BeamSensor = put_machine("Sensor", base + Vector2i(4, 0), BeamSensor.MODE_STRANGER) as BeamSensor
 	sensor.placed_by = RIVAL
 	var charge: Dynamite = put_machine("Dynamite", base + Vector2i(6, 0), 0) as Dynamite
@@ -222,7 +224,7 @@ func _check_scare(id: int, bank: FishPail, base: Vector2i, third: Guest) -> void
 	# Налётчик подошёл со стороны огонька на край круга датчика: до заряда — девять клеток.
 	player.global_position = sensor.global_position + Vector2(-(Balance.SENSOR_RANGE - 1.0) * World.TILE, 0.0)
 	_scheme_step(burner, sensor, charge)
-	ok("датчик «ЧУЖОЙ» хозяйки заметил налётчика, луч огонька зажёг фитиль", sensor.on and charge.lit() and charge.by_beam,
+	ok("датчик «ЧУЖОЙ» хозяйки заметил налётчика, тонкий луч огонька на угле зажёг фитиль", burner.lit() and not burner.sunny and sensor.on and charge.lit() and charge.by_beam,
 			"датчик %s, фитиль %s, от луча %s" % [str(sensor.on), str(charge.lit()), str(charge.by_beam)])
 	# Услышал шипение и отбежал.
 	player.global_position = far
@@ -245,7 +247,7 @@ func _check_scare(id: int, bank: FishPail, base: Vector2i, third: Guest) -> void
 
 ## Один оборот схемы без кадров: огонёк горит, датчик проверяет круг, лучи перестроены, заряд
 ## видит свой луч.
-func _scheme_step(burner: Burner, sensor: BeamSensor, charge: Dynamite) -> void:
+func _scheme_step(burner: Ember, sensor: BeamSensor, charge: Dynamite) -> void:
 	burner._process(0.1)
 	sensor._check_t = 0.0
 	sensor._process(0.016)
