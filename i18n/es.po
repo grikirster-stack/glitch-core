@@ -6489,8 +6489,8 @@ msgid "Лучи"
 msgstr "Rayos"
 
 #: scripts/core/craft_cats.gd
-msgid "Места для работников, ящик заказа, копилка, прилавок, удочка, почта, мука и печка"
-msgstr "Sitios de trabajo, caja de pedidos, alcancía, puesto, caña de pescar, correo, harina y horno"
+msgid "Места для работников, сундук, ящик заказа, копилка, прилавок, удочка, почта, мука и печка"
+msgstr "Sitios de trabajo, cofre, caja de pedidos, alcancía, puesto, caña de pescar, correo, harina y horno"
 
 #: scripts/core/craft_cats.gd
 msgid "Нора, кормушка, ящик червя и снаряжение червя"

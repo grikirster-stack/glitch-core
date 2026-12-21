@@ -6489,8 +6489,8 @@ msgid "Лучи"
 msgstr "Işınlar"
 
 #: scripts/core/craft_cats.gd
-msgid "Места для работников, ящик заказа, копилка, прилавок, удочка, почта, мука и печка"
-msgstr "İş yerleri, sipariş kutusu, kumbara, tezgâh, olta, posta, un ve fırın"
+msgid "Места для работников, сундук, ящик заказа, копилка, прилавок, удочка, почта, мука и печка"
+msgstr "İş yerleri, sandık, sipariş kutusu, kumbara, tezgâh, olta, posta, un ve fırın"
 
 #: scripts/core/craft_cats.gd
 msgid "Нора, кормушка, ящик червя и снаряжение червя"

@@ -228,7 +228,7 @@ static func crafts_table() -> String:
 	for c in range(1, CraftCats.COUNT):
 		var made: PackedStringArray = []
 		for r in DB.recipes:
-			if CraftCats.of(int(r["out"])) == c:
+			if CraftCats.in_cat(int(r["out"]), c):
 				made.append(DB.item_name(int(r["out"])).to_lower())
 		rows.append("| <img src=\"%s\" width=\"32\" alt=\"\"> | %s | %s | %d | %s |" % [
 				icon_path(int(CraftCats.ICONS[c])).trim_prefix("docs/"), String(CraftCats.NAMES[c]),
