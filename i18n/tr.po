@@ -22493,6 +22493,10 @@ msgid " (бот, рыбак)"
 msgstr " (balıkçı bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта)"
+msgstr " (balıkçı bot, posta)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (balıkçı bot, daha büyük gölet)"
 
@@ -24546,6 +24550,10 @@ msgstr "Komşunun kumbarasına üç kare kadar yaklaş."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı dikti — balıkçısı artık daha çok tutuyor."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
+msgstr "Kartopu pes etmiyor: bir posta rampası kurdu — hasadını sandığa kendisi taşıyor, roket de onu siparişlere götürüyor."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
