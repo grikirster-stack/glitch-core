@@ -48,7 +48,8 @@ static var count: int = 0
 static var _spans: Dictionary[int, Vector2i] = {}
 ## Что волна перемешивает (_shock_mix): природная порода и мягкие руды. Крепкое (жилы кристалла,
 ## обсидиан), постройки и блоки игроков стоят на месте.
-const MIXABLE: Array[int] = [IDs.T.STONE, IDs.T.SANDSTONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND,
+## Трава и мох стоят: зелёный верх в глубине выглядел бы ошибкой (уплотнённые — уже камень и мешаются).
+const MIXABLE: Array[int] = [IDs.T.STONE, IDs.T.SANDSTONE, IDs.T.DIRT, IDs.T.SAND,
 		IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.SULFUR_ORE, IDs.T.SCRAP_ORE, IDs.T.FOSSIL]
 ## Столбики породы под клетками под охраной в последнем проломе (_pedestals). Осыпь их не
 ## трогает: над пещерной щелью столбик осел бы на клетку, а клетка под охраной осталась бы
@@ -609,8 +610,11 @@ static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Di
 		if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h:
 			continue
 		var was: int = tiles[c.y * w + c.x]
-		# Перемешиваем только то, что после уплотнения так и осталось породой.
-		if mixable[was] == 0 or changes.get(c, was) != dense[was]:
+		# Перемешиваем породу — нетронутую и уплотнённую. Что стало другим (пролом, находки,
+		# лава), стоит. Раньше нетронутая земля не мешалась вовсе: под землёй бурый слой стоял
+		# как был, и перемешивание было видно только в камне, который и так пёстрый.
+		var now: int = changes.get(c, was)
+		if mixable[was] == 0 or (now != was and now != dense[was]):
 			continue
 		if guards.has(c) or _pedestal.has(c) or World.machines.has(c) or (not Game.creative and World.is_protected(c)):
 			continue
@@ -701,7 +705,7 @@ static func _tidy_loose(c: Vector2i, guards: Dictionary, changes: Dictionary[Vec
 	var tid: int = _blast_tile(c, changes)
 	if not DB.tile_solid(tid) or not (soft_tile(tid) or LOOSE_HARD.has(tid)):
 		return false
-	if not MIXABLE.has(tid) and not changes.has(c):
+	if not MIXABLE.has(tid) and not MELTABLE.has(tid) and not changes.has(c):
 		return false
 	return not guards.has(c) and not _pedestal.has(c) and not World.machines.has(c) \
 			and (Game.creative or not World.is_protected(c)) and _dry_edge(c)

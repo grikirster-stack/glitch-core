@@ -905,12 +905,13 @@ func _surface_crater() -> void:
 			"оторвано %d, открыто столбцов %d, глубже рельефа на %d" % [int(res.get("broken", 0)), cut.size(), deepest])
 	ok("над воронкой ничего не висит (кроме клеток под охраной и у воды): жилы и порода осыпались на дно", hanging == 0,
 			"висит %d %s" % [hanging, str(hung)])
-	var spent: int = int(res.get("bowl_void", 0)) + int(res.get("broken", 0)) + int(res.get("pressed", 0))
+	# broken — все оторванные блоки пролома, и легшие в завал, и спрессованные на дне.
+	var spent: int = int(res.get("bowl_void", 0)) + int(res.get("broken", 0))
 	ok("волна выбросила чашу на вал, и пустота чаши с проломом — в общем пределе",
 			int(res.get("bowl", 0)) > int(res.get("rim", 0)) and int(res.get("rim", 0)) > 0
 			and int(res.get("bowl_void", -1)) > 0 and spent <= Blast.rock_cap(r),
 			"вынуто %d, на вал %d, пустота чаши %d + пролом %d из %d" % [int(res.get("bowl", 0)), int(res.get("rim", 0)),
-					int(res.get("bowl_void", 0)), int(res.get("broken", 0)) + int(res.get("pressed", 0)), Blast.rock_cap(r)])
+					int(res.get("bowl_void", 0)), int(res.get("broken", 0)), Blast.rock_cap(r)])
 	var snap: Dictionary = Save.decode(Save.encode(Save.gather()))
 	var old: Dictionary = snap.duplicate(true)
 	(old["world"] as Dictionary).erase("sky_cut")
