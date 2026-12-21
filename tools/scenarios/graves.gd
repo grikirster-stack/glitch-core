@@ -196,6 +196,10 @@ func _lane() -> Vector2i:
 		var g: int = World.surface[x]
 		if bad or World.get_tile(x, g) != IDs.T.GRASS or World.get_tile(x, g - 1) != IDs.T.AIR or g > World.SEA_LEVEL - 2:
 			continue
+		# Соседние столбцы той же высоты: у могилки котик встаёт сбоку (п. 7), и с обрыва рядом он
+		# падал ниже, дальше досягаемости E (сид 2718: слева от могилки земля на три клетки ниже).
+		if World.surface[x - 1] != g or World.surface[x + 1] != g:
+			continue
 		return Vector2i(x, g)
 	return Vector2i(-1, -1)
 
