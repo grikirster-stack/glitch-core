@@ -18928,6 +18928,10 @@ msgid "Включить ярмарку"
 msgstr "Panayıra katıl"
 
 #: scripts/ui/journal_panel.gd
+msgid "Кто больше рыбок за смену — ты или соседи?"
+msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı?"
+
+#: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"
 msgstr "Sekiz çiçeğin hepsini yetiştirdin: herbaryum tamam!"
 
@@ -24570,6 +24574,10 @@ msgstr "Kartopu pes etmiyor: bir posta rampası kurdu — hasadını sandığa k
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "Panayırda sana meydan okundu! Şafaktan önce çiftlik defterinden yanıt ver."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
+msgstr "Çiftliğin kendi kendine kazanıyor! Komşularınla yarış (J → “Çiftlik” → “Panayıra katıl”)."
 
 #: scripts/world/neighbor_fair.gd
 msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."

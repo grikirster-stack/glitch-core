@@ -18928,6 +18928,10 @@ msgid "Включить ярмарку"
 msgstr "Join the fair"
 
 #: scripts/ui/journal_panel.gd
+msgid "Кто больше рыбок за смену — ты или соседи?"
+msgstr "Who earns more fish per shift — you or your neighbors?"
+
+#: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"
 msgstr "You grew all eight flowers: the herbarium is complete!"
 
@@ -24570,6 +24574,10 @@ msgstr "Snowball isn’t giving up: he built a mail pad — he carries his harve
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "You have a challenge at the fair! Reply in your farm journal before dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
+msgstr "Your farm earns on its own! Compete with your neighbors (J → “Farm” → “Join the fair”)."
 
 #: scripts/world/neighbor_fair.gd
 msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."

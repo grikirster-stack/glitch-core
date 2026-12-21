@@ -92,7 +92,7 @@ static var _led_sent: Dictionary = {}
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
 			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh(),
-			"best": 0, "goods": {}, "gone": []}
+			"best": 0, "goods": {}, "gone": [], "fair_told": false}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -122,6 +122,7 @@ static func clean(v) -> Dictionary:
 	out["best"] = clampi(int(v.get("best", 0)), 0, 9999)   # файл до рекорда — рекорда ещё нет
 	out["goods"] = _clean_goods(v.get("goods"))   # файл до книги товаров — книга пустая
 	out["gone"] = _clean_gone(v.get("gone"))   # файл до итога смены — никто не уходил
+	out["fair_told"] = v.get("fair_told") is bool and v["fair_told"]   # строка о ярмарке (NeighborFair.invite_line)
 	return out
 
 
