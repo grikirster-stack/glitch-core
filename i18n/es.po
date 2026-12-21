@@ -23021,6 +23021,14 @@ msgid "Последний налёт · день %d · %s · из копилки
 msgstr "Último asalto · día %d · %s sacó %d de la alcancía."
 
 #: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Una trampa también protege: el plano «Defensa de la granja» del cuaderno. Su explosión frena el asalto hasta el amanecer."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Saltó la trampa · día %d · %s · asalto frenado."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Acerca la alcancía o abre un paso."
 
@@ -24553,6 +24561,18 @@ msgstr "Un guardia vigila la alcancía."
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт сорвался."
 msgstr "Asalto interrumpido."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "Una trampa te ahuyentó: no puedes asaltar esta granja hasta el amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "¡Una trampa! La explosión frenó tu asalto. Esta granja queda cerrada para ti hasta el amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Mientras no estabas, saltó tu trampa · %s · asalto frenado."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."

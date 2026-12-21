@@ -23021,6 +23021,14 @@ msgid "Последний налёт · день %d · %s · из копилки
 msgstr "Último saque · dia %d · %s tirou %d do cofrinho."
 
 #: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Uma armadilha também protege: o projeto “Defesa da fazenda” do caderno. A explosão barra o saque até o amanhecer."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Armadilha disparou · dia %d · %s · saque interrompido."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Coloque o cofrinho mais perto ou abra uma passagem."
 
@@ -24553,6 +24561,18 @@ msgstr "Um guarda vigia o cofrinho."
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт сорвался."
 msgstr "Saque interrompido."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "Uma armadilha espantou você: não dá para saquear esta fazenda até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "Uma armadilha! A explosão interrompeu o saque. Esta fazenda fica fechada para você até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Enquanto você estava fora, a armadilha disparou · %s · saque interrompido."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."

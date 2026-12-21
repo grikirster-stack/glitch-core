@@ -23021,6 +23021,14 @@ msgid "Последний налёт · день %d · %s · из копилки
 msgstr "Son baskın · %d. gün · %s kumbaradan %d aldı."
 
 #: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Tuzak da korur: plan defterindeki “Çiftlik savunması”. Patlaması baskını şafağa kadar durdurur."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Tuzak çalıştı · %d. gün · %s · baskın bozuldu."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Kumbarayı yaklaştır ya da bir geçit aç."
 
@@ -24553,6 +24561,18 @@ msgstr "Kumbarayı bekçi koruyor."
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт сорвался."
 msgstr "Baskın yarıda kaldı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "Tuzak seni kaçırdı: şafağa kadar bu çiftliğe baskın yapamazsın."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "Tuzak! Patlama baskını bozdu. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Sen yokken tuzak çalıştı · %s · baskın bozuldu."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."

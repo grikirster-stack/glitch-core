@@ -23021,6 +23021,14 @@ msgid "Последний налёт · день %d · %s · из копилки
 msgstr "Last raid · day %d · %s took %d from your bank."
 
 #: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "A trap protects too — the “Farm guard” blueprint in the notebook: its blast stops a raid until dawn."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Trap went off · day %d · %s · raid stopped."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Move the fish bank closer or clear a path."
 
@@ -24553,6 +24561,18 @@ msgstr "A guard is watching the bank."
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт сорвался."
 msgstr "Raid interrupted."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "A trap scared you off: you can't raid this farm until dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "A trap! The blast stopped your raid. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "While you were away — your trap went off · %s · raid stopped."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."
