@@ -199,6 +199,21 @@ func _round_math() -> void:
 			and Fair.round_plan([6, 6, 6, 0], 0, 60, 2, Fair.ALL_LANES, true)["added"].is_empty()
 			and Fair.round_plan([0, 0, 0, 0], 0, 0, 0, 0, true)["added"] == [0, 0, 0])
 
+	var mail_mix := [4, 2, 0, 2]
+	ok("одна заработанная рыбка почты сокращает новый план с трёх рыбок продавца до двух",
+			Fair.round_plan_with_mail(mail_mix, 0, 24, 2, Fair.STALL_LANE, false, 0)["added"] == [0, 3, 0]
+			and Fair.round_plan_with_mail(mail_mix, 0, 24, 2, Fair.STALL_LANE, false, 1)
+			== {"added": [0, 2, 0], "tie": false, "mail": 1} and mail_mix == [4, 2, 0, 2])
+	ok("из остатка засчитывается только место до потолка, лишний сбор не рекомендуем",
+			Fair.round_plan_with_mail([6, 6, 5, 0], 0, 57, 2, 0, false, 20)
+			== {"added": [0, 0, 0], "tie": false, "mail": 1}
+			and not Fair.round_plan_with_mail([6, 6, 6, 0], 0, 60, 2, 0, false, 20).has("mail")
+			and not Fair.round_plan_with_mail([6, 6, 5, 0], 0, 54, 2, 0, false, 20).has("mail"))
+	ok("почта может удержать победу ничьей, но не обещает победу в равном раунде",
+			Fair.round_plan_with_mail(mail_mix, 0, 21, 0, 0, true, 1)
+			== {"added": [0, 0, 0], "tie": false, "mail": 1}
+			and Fair.round_plan_with_mail(mail_mix, 0, 21, 0, 0, false, 1)["added"].is_empty())
+
 
 func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 	var room := [maxi(0, 6 - int(cash[0])), maxi(0, 6 - int(cash[1])), maxi(0, 6 - int(cash[2]))]
@@ -296,7 +311,7 @@ func _rank_phone(journal: JournalPanel) -> void:
 			missing.is_empty(), ", ".join(missing))
 
 
-func _phone_hints(journal: JournalPanel, captions: Callable) -> PackedStringArray:
+func _phone_hints(journal: JournalPanel, captions: Callable, allow_routes: bool = false) -> PackedStringArray:
 	var previous_language: String = Tr.language()
 	var previous_touch: bool = UI.touch_on
 	var previous_canvas: Vector2 = UI.force_canvas
@@ -313,7 +328,7 @@ func _phone_hints(journal: JournalPanel, captions: Callable) -> PackedStringArra
 			Tr.set_language(language, false)
 			journal.refresh_board()
 			for caption in captions.call():
-				if not _hint_fits(journal, caption):
+				if not _hint_fits(journal, caption, allow_routes):
 					failures.append("%s, %s: %s" % [str(screen), language, caption])
 	Tr.set_language(previous_language, false)
 	UI.touch_on = previous_touch
@@ -388,6 +403,7 @@ func _round_journal(journal: JournalPanel, uid: int) -> void:
 ## Игрок отстаёт на три очка. У него есть прилавок, но рыбу с пруда больше не достать.
 func _round_routes(journal: JournalPanel, uid: int) -> void:
 	var saved: Dictionary = Game.fair.save_state()
+	var saved_farm: Dictionary = Farm.state(uid).duplicate(true)
 	var fixture: Dictionary = saved.duplicate(true)
 	for yard in fixture["yards"]:
 		if int(yard["id"]) == Fair.ANGLER:
@@ -463,29 +479,64 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	result = Game.fair.view(player)
 	ok("выручка с прилавка выиграла раунд 24–21 только на рассвете", result["wins"] == 1
 			and result["rounds"] == 1 and result["history"].back() == 24 and _board_has("Ориентир раунда: 21 очк."))
-	# Пруд и прилавок уже упёрлись в зачётный потолок. Осталось понять, когда поможет почта.
+	# Пруд и прилавок уже упёрлись в зачётный потолок. Почта может перевесить тай-брейк.
 	fixture["day"] = Game.day_number
-	saved["day"] = Game.day_number
 	for yard in fixture["yards"]:
 		if int(yard["id"]) == Fair.ANGLER:
 			yard["history"] = [42]
+			yard["cash"] = [6, 0, 6, 0]
 		elif int(yard["id"]) > Fair.MERCHANT:
 			yard["cash"] = [6, 6, 0, 0]
 	Game.fair.restore(fixture)
-	var mail_tip: String = "Новые посылки оплатят не в эту смену."
-	missing = _phone_hints(journal, func() -> Array:
-		return [Tr.s("Пока это цель на бумаге: пруда и прилавка не хватает."), "%s +1" % Tr.s("Почта")])
-	ok("новая посылка не входит в план текущей смены, цель видна в шести языках",
-			_board_has("Пока это цель на бумаге:") and _board_has("Для раунда ещё рыбки: Почта +1.")
-			and _board_has(mail_tip) and missing.is_empty(), ", ".join(missing))
+	Game.farm[uid] = Farm.fresh()
 	var mail: Dictionary = Mail.state(uid)
-	mail["waiting"] = 1
-	mail["till"] = 0
-	Mail.settle_till(uid, mail)
-	ok("старая почтовая выплата учитывается сразу и убирает цель на бумаге",
-			Game.fair.view(player)["cash"][2] == 1 and _board_has("Сейчас хватит, если соперник повторит")
+	mail["day"] = Game.day_number - 1
+	mail["away"] = true
+	mail["due"] = 1
+	mail["till"] = Balance.MAIL_TILL
+	mail["barter_waiting"] = 2
+	var mail_tip: String = "Новые посылки оплатят не в эту смену."
+	var pickup_tip: String = "Забери рыбок из ящика: до 1 за вернувшиеся рейсы пойдут в зачёт."
+	ok("рейс в пути и доплата другого мира не появляются в доступной выручке",
+			_board_has("Пока это цель на бумаге:") and _board_has("Для раунда ещё рыбки: Почта +1.")
+			and _board_has(mail_tip) and not _board_has(pickup_tip) and not Game.fair.view(player).has("mail_waiting"))
+	missing = _phone_hints(journal, func() -> Array:
+		return [Tr.s("Пока это цель на бумаге: доступной выручки не хватает."), "%s +1" % Tr.s("Почта")])
+	ok("предел доступной выручки виден на телефоне на шести языках", missing.is_empty(), ", ".join(missing))
+	var arrival: Dictionary = Mail.dawn(uid, Game.day_number, [box])
+	ok("вернувшийся рейс ждёт места, журнал ведёт к почте, но сохраняет текущие 42 очка",
+			int(arrival["back"]) == 1 and int(arrival["waiting"]) == 1 and _board_has(pickup_tip)
+			and _board_has("После выдачи рыбок хватит, если соперник повторит очки и бонус.")
+			and _board_has("Прогноз: 42 очк.") and Game.fair.view(player)["cash"][2] == 0
 			and not _board_has("Пока это цель на бумаге:"))
+	pad.why = MailPad.Why.SPARE
+	ok("нерабочая площадка не даёт маршрута за отложенной оплатой", not _board_has(pickup_tip)
+			and _board_has("Пока это цель на бумаге:"))
+	pad.why = MailPad.Why.READY
+	missing = _phone_hints(journal, func() -> Array:
+		return [Tr.s("Забери рыбок из ящика: до %d за вернувшиеся рейсы пойдут в зачёт.") % 1,
+				Tr.s("После выдачи рыбок хватит, если соперник повторит очки и бонус.")], true)
+	ok("новый маршрут и условие видны на телефоне при 150 % в двух положениях на шести языках",
+			missing.is_empty(), ", ".join(missing))
+	Game.help_hidden = true
+	ok("тап по почтовому совету ведёт к своей ракете", _tap_fair_route(journal, pickup_tip, pad.cell))
+	Game.help_hidden = help_hidden
+	var conserved: int = int(mail["till"]) + int(mail["waiting"]) + int(mail["barter_waiting"])
+	pad.interact(player)
+	ok("сбор освободил ящик: зачислен рейс, доплата хранится отдельно от счёта, раунд ещё не закрыт",
+			conserved == Balance.MAIL_TILL + int(mail["till"]) and int(mail["till"]) == 3
+			and Game.fair.view(player)["cash"][2] == 1 and Game.fair.view(player)["rounds"] == 0
+			and _board_has("Прогноз: 45 очк.") and _board_has("Сейчас хватит, если соперник повторит")
+			and not _board_has(pickup_tip))
+	pad.interact(player)
+	ok("повторный сбор не удваивает зачёт", int(mail["till"]) == 0 and Game.fair.view(player)["cash"][2] == 1)
+	_fair_dawn()
+	result = Game.fair.view(player)
+	ok("на рассвете вернувшаяся оплата принесла победу 45–42 без новых продаж или улова",
+			result["wins"] == 1 and result["rounds"] == 1 and result["history"].back() == 45)
+	saved["day"] = Game.day_number
 	Game.fair.restore(saved)
+	Game.farm[uid] = saved_farm
 	for machine in [shop, box, rod, pad]:
 		remove_machine(machine.cell)
 
@@ -769,7 +820,7 @@ func _action_fits(journal: JournalPanel, act: int, target: int) -> bool:
 	return false
 
 
-func _hint_fits(journal: JournalPanel, plan: String) -> bool:
+func _hint_fits(journal: JournalPanel, plan: String, allow_routes: bool) -> bool:
 	journal.farm_scroll = 0
 	journal.farm_placed()
 	for scroll in range(journal.farm_max_scroll() + 1):
@@ -779,6 +830,10 @@ func _hint_fits(journal: JournalPanel, plan: String) -> bool:
 			var rect: Rect2 = placed["rect"]
 			if line["kind"] == "hint" and String(line["row"]["text"]).contains(plan):
 				return journal._block("rows").grow(0.5).encloses(rect)
+			if allow_routes and line["kind"] == "row" and String(line["row"]["text"]).contains(plan):
+				var need: int = 0 if int(line["lines"]) <= 0 else journal._wrap_lines(FarmBoard.row_text(line["row"]),
+						rect.size.x - JournalPanel.FARM_TEXT_X - 4.0)
+				return need <= 3 and journal._block("rows").grow(0.5).encloses(rect)
 	return false
 
 

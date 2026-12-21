@@ -184,6 +184,24 @@ static func round_plan(cash: Array, focus: int, rival_points: int, rival_focus: 
 	return {"added": strict, "tie": false}
 
 
+## Сравниваем два плана: с уже заработанной почтой и без неё. Улов и продажи —
+## новые выплаты, а почта здесь только оплата завершённых рейсов. cash не меняем.
+static func round_plan_with_mail(cash: Array, focus: int, rival_points: int, rival_focus: int,
+		lane_mask: int, draw_enough: bool, waiting: int) -> Dictionary:
+	var plan: Dictionary = round_plan(cash, focus, rival_points, rival_focus, lane_mask, draw_enough)
+	var queued: int = mini(waiting, maxi(0, INCOME_CAP - int(cash[2])))
+	if queued <= 0 or plan["added"] == [0, 0, 0]:
+		return plan
+	var after_mail: Array = cash.duplicate()
+	after_mail[2] += queued
+	var with_mail: Dictionary = round_plan(after_mail, focus, rival_points, rival_focus, lane_mask, draw_enough)
+	if not with_mail["added"].is_empty() and (plan["added"].is_empty() \
+			or _total(with_mail["added"]) < _total(plan["added"])):
+		with_mail["mail"] = queued
+		return with_mail
+	return plan
+
+
 func record(uid: int, lane: String, amount: int) -> void:
 	if amount <= 0 or _members.is_empty() or not Net.is_authority() or not available():
 		return
@@ -196,6 +214,12 @@ func record(uid: int, lane: String, amount: int) -> void:
 	var cash: Array = _yards[id]["cash"]
 	cash[i] = mini(9999, int(cash[i]) + amount)
 	_dirty = true
+
+
+## Если полный ящик не принял ничего, record не вызовется, но подсказку надо обновить.
+func mail_waiting_changed(uid: int) -> void:
+	if Net.is_host() and _members.has(uid):
+		_dirty = true
 
 
 func runs_shop(uid: int) -> bool:
@@ -698,6 +722,11 @@ func view(hero) -> Dictionary:
 	var me: Dictionary = _yards[id].duplicate(true)
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
+	# Только в личной таблице, только оплата уже вернувшихся рейсов. Не меняет книгу двора.
+	var mail: Dictionary = Game.farm.get(uid, {}).get("mail", {})
+	var waiting: int = clampi(int(mail.get("waiting", 0)), 0, INCOME_CAP)
+	if waiting > 0:
+		me["mail_waiting"] = waiting
 	var rows: Array = []
 	var has_room: bool = Net.is_host() and me["raid_mode"] == RaidMode.ON and _nearest(uid, hero, true) != null
 	for y in _yards.values():
@@ -884,6 +913,9 @@ func apply_view(data: Dictionary) -> void:
 	if not _valid(data) or not data.get("rows") is Array or data["rows"].size() > MAX_YARDS:
 		return
 	if not data.get("invited") is bool or not data.get("traded") is bool:
+		return
+	var waiting: Variant = data.get("mail_waiting", 0)
+	if not waiting is int or waiting < 0 or waiting > INCOME_CAP:
 		return
 	for row in data["rows"]:
 		if not row is Dictionary or not row.get("id") is int or not row.get("nick") is String \
