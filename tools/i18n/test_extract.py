@@ -300,5 +300,53 @@ class CaseTest(unittest.TestCase):
         self.assertEqual(extract.case_problems(extract.ROOT), [])
 
 
+class WorldTest(unittest.TestCase):
+    """Текст файла мира (worlds/*.json) для игрока — в каталог (WORLD_FIELDS)."""
+
+    SOURCE = """{
+      "title": "Тихая поляна", "author": "Мур-Глитч", "description": "Описание в игре не показывают.",
+      "blocks": [{"key": "tile", "name": "Розовый кафель"}],
+      "cards": [{"name": "Лестница", "tape": "шаг шаг кругом"}],
+      "structures": [{"name": "Беседка", "legend": {"C": {"state": {"tape": "шаг жди"}}}}],
+      "lore": {"intro": [" Это поляна. "], "chapters": [{"title": "Глава", "text": "Текст главы."}]},
+      "npcs": [{"i": 0, "name": "Брат Уголёк", "role": "монах", "hello": "Привет!", "thanks": "Спасибо!"}],
+      "keeper": {"name": "Попрыгун", "keeps": ["Беседка"], "patches": ["сердечко"], "prompt": "Ты добрый котик.",
+                 "areas": [{"name": "Старт"}],
+                 "phrases": {"hello": ["Привет, {nick}!", "Заходи."], "done": ["Готово.", "OK"]}}
+    }"""
+
+    def texts(self, source: str) -> list[str]:
+        return [item.text for item in extract.scan_world("worlds/x.json", source)]
+
+    def test_player_fields_are_collected_as_tables(self):
+        found = extract.scan_world("worlds/x.json", self.SOURCE)
+        self.assertEqual({item.status for item in found}, {"table"})
+        self.assertEqual({item.path for item in found}, {"worlds/x.json"})
+        self.assertEqual([item.text for item in found], [
+            "Тихая поляна", "Розовый кафель", "Лестница", "Беседка", "Попрыгун", "Привет, {nick}!", "Заходи.", "Готово.",
+            "Это поляна.", "Глава", "Текст главы.", "Брат Уголёк", "монах", "Привет!", "Спасибо!"])
+
+    def test_keys_and_model_text_stay_out(self):
+        texts = self.texts(self.SOURCE)
+        for skipped in ["Мур-Глитч", "Описание в игре не показывают.", "шаг шаг кругом", "шаг жди", "сердечко",
+                        "Ты добрый котик.", "Старт", "OK"]:
+            self.assertNotIn(skipped, texts)
+
+    def test_repeats_and_broken_files(self):
+        twice = '{"title": "Мир", "structures": [{"name": "Мир"}, {"name": "Мир"}]}'
+        self.assertEqual(self.texts(twice), ["Мир"])
+        self.assertEqual(self.texts("{не json"), [])
+        self.assertEqual(self.texts('["список", "а не объект"]'), [])
+
+    def test_lines_point_into_the_file(self):
+        found = extract.scan_world("worlds/x.json", '{\n  "title": "Мир",\n  "keeper": {\n    "name": "Сосед"\n  }\n}')
+        self.assertEqual([(item.text, item.line) for item in found], [("Мир", 2), ("Сосед", 4)])
+
+    def test_project_worlds_reach_the_catalog(self):
+        catalog = extract.catalog_of(extract.scan_project(extract.ROOT))
+        self.assertIn(("", "Привет, {nick}! Я Пончик. Котолёт в порту возит в другие миры — загляни на доску."), catalog)
+        self.assertIn("worlds/murgrad.json", catalog[("", "Навес у порта")].refs)
+
+
 if __name__ == "__main__":
     unittest.main()

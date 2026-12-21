@@ -335,7 +335,7 @@ func _intro_notify() -> void:
 		return
 	if WorldPack.active() and not WorldPack.intro().is_empty():
 		# Свой мир сервера: своё вступление вместо истории Мурры.
-		Game.notify(tr("Мир «%s»") % WorldPack.title(), Color(1.0, 0.9, 0.55))
+		Game.notify(tr("Мир «%s»") % WorldPack.shown_title(), Color(1.0, 0.9, 0.55))
 		for line in WorldPack.intro():
 			Game.notify(String(line), Color(0.8, 0.9, 1.0))
 		return

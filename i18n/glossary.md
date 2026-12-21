@@ -192,6 +192,31 @@
 Тянучка — Chewy, Кексик — Cupcake, Пружинка — Springy, Мармелад — Gummy. Украшения норы: цветы у входа —
 flowers at the entrance, фонарик — lantern, флажок — flag, табличка с сердечком — sign with a heart.
 
+## Наши миры: соседи, постройки, слова
+
+Текст файлов `worlds/*.json` лежит в том же каталоге: `tools/i18n/extract.py` собирает его сам
+(ADR-013, этап Л2т). Соседа зовут так же, как тёзку-работника или червя, — каталог общий.
+
+| По-русски | English | Español | Português | Indonesia | Türkçe |
+|---|---|---|---|---|---|
+| Попрыгун | Hopper | Saltarín | Pula-Pula | Si Loncat | Zıpzıp |
+| Винтик, Пончик, Снежок | Sprocket, Donut, Snowball | Piñón, Buñuelo, Copito | Parafuso, Sonho, Floquinho | Baut, Donat, Kapas | Vida, Lokma, Kartopu |
+| Поляна Попрыгуна | Hopper's Glade | Claro de Saltarín | Clareira do Pula-Pula | Padang Si Loncat | Zıpzıp'ın Çayırı |
+| Звёздный сад | Star Garden | Jardín Estelar | Jardim Estelar | Taman Bintang | Yıldız Bahçesi |
+| батут, беседка | trampoline, gazebo | cama elástica, cenador | trampolim, gazebo | trampolin, gazebo | trambolin, çardak |
+| табличка соседа | sign | cartel | placa | papan nama | tabela |
+| порт котолётов | catcopter port | puerto de gatocópteros | porto dos gatocópteros | pelabuhan kucingkopter | kedikopter limanı |
+| штука (у Винтика) | gadget | invento | engenhoca | alat | alet |
+| трасса, выкат | run, run-out | pista, zona de frenado | pista, área de frenagem | lintasan, area pengereman | pist, duruş alanı |
+| звёздная пыль | stardust | polvo de estrellas | poeira estelar | debu bintang | yıldız tozu |
+| кафель, плитка (блоки) | tile, slab | azulejo, baldosa | azulejo, ladrilho | keramik, ubin | fayans, karo |
+| лунный камень | moonstone | piedra lunar | pedra da lua | batu bulan | ay taşı |
+| желе, медузы | jelly, jellyfish | gelatina, medusas | gelatina, águas-vivas | jeli, ubur-ubur | jöle, denizanaları |
+| монах, настоятельница | monk, abbess | monje, abadesa | monge, abadessa | biarawan, kepala biara | keşiş, başrahibe |
+
+Команды ленты в тексте главы — теми же словами, что на клетках пульта: «шаг, кругом, жди» —
+«step, turn, wait». Сосед говорит о себе без рода там, где язык это позволяет; где нет — в мужском.
+
 ## Как пишем по-испански
 
 Перевод — `i18n/es.po` (этап Л4а, [#830](https://github.com/grikirster-stack/glitch-core/issues/830)).

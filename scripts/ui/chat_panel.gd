@@ -127,7 +127,9 @@ func refresh() -> void:
 			continue
 		var msg: Dictionary = chat.history[at]
 		var label: Label = slot["label"]
-		label.text = "%s: %s" % [msg["nick"], msg["text"]]
+		# Сосед по миру (слот −1): имя из файла мира — на языке игрока; ник игрока — как есть.
+		var who: String = WorldPack.shown(String(msg["nick"])) if int(msg["slot"]) < 0 else String(msg["nick"])
+		label.text = "%s: %s" % [who, msg["text"]]
 		label.add_theme_color_override("font_color", NetChat.C_OWN if bool(msg["own"]) else NetChat.C_CHAT)
 		var mute: Button = slot["mute"]
 		mute.visible = not bool(msg["own"])

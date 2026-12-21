@@ -212,14 +212,14 @@ static func world_keeper(wid: String) -> String:
 ## Кому везут: «Снегу», «Миру «Поляна Попрыгуна»».
 static func to_text(from: String) -> String:
 	if is_world(from):
-		return Tr.s("Миру «%s»") % world_name(world_id(from))
+		return Tr.s("Миру «%s»") % WorldPack.shown(world_name(world_id(from)))
 	return String(TO.get(from, ""))
 
 
 ## Откуда письмо: «Снега», «мира «Поляна Попрыгуна»».
 static func from_text(from: String) -> String:
 	if is_world(from):
-		return Tr.s("мира «%s»") % world_name(world_id(from))
+		return Tr.s("мира «%s»") % WorldPack.shown(world_name(world_id(from)))
 	return String(FROM.get(from, ""))
 
 
@@ -227,14 +227,14 @@ static func from_text(from: String) -> String:
 ## своим названием как есть.
 static func to_word(from: String) -> String:
 	if is_world(from):
-		return Tr.pack("Миру «%s»", [world_name(world_id(from))])
+		return Tr.pack("Миру «%s»", [Tr.word(world_name(world_id(from)))])
 	return Tr.word(String(TO.get(from, "")))
 
 
 ## Откуда письмо — для Tr.pack (from_text).
 static func from_word(from: String) -> String:
 	if is_world(from):
-		return Tr.pack("мира «%s»", [world_name(world_id(from))])
+		return Tr.pack("мира «%s»", [Tr.word(world_name(world_id(from)))])
 	return Tr.word(String(FROM.get(from, "")))
 
 
@@ -249,14 +249,15 @@ static func biome_of(from: String) -> String:
 static func world_letter(wid: String, n: int) -> String:
 	var keeper: String = world_keeper(wid)
 	var line: String = Tr.s(String(WORLD_LETTERS[posmod(n, WORLD_LETTERS.size())]))
-	return line.replace("{keeper}", keeper if keeper != "" else Tr.s("Сосед"))
+	return line.replace("{keeper}", WorldPack.shown(keeper) if keeper != "" else Tr.s("Сосед"))
 
 
-## То же для Tr.pack: письмо переведёт тот, кому строку покажут, имя соседа — как есть.
+## То же для Tr.pack: письмо и имя соседа переведёт тот, кому строку покажут (соседей наших миров
+## зовут по каталогу, имя из чужого файла мира — как есть).
 static func world_letter_word(wid: String, n: int) -> String:
 	var keeper: String = world_keeper(wid)
 	return Tr.pack(String(WORLD_LETTERS[posmod(n, WORLD_LETTERS.size())]),
-			{"keeper": keeper if keeper != "" else Tr.word("Сосед")})
+			{"keeper": Tr.word(keeper) if keeper != "" else Tr.word("Сосед")})
 
 
 ## Заказ дня от мира созвездия ([] — сегодня такого нет): из того, чего ждут соседи живых миров

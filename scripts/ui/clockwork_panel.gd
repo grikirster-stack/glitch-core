@@ -975,6 +975,9 @@ func card_info() -> String:
 	if code_shown and last_code != "":
 		return tr("Код: %s") % last_code
 	var by: String = String(card.get("by", ""))
+	# Карту файла мира подписал сосед: его имя — на языке игрока. Ник игрока — как есть.
+	if by != "" and by == String(WorldPack.keeper().get("name", "")):
+		by = WorldPack.shown(by)
 	return "%s%s: %s" % [ClockworkCards.title(card, card_sel + 1), (" · " + by) if by != "" else "", ClockworkCards.shown_text(card)]
 
 

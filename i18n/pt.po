@@ -25842,3 +25842,585 @@ msgstr "Minhoca selvagem"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "A terra está tremendo perto da caixa da minhoca! Uma minhoca selvagem está vindo: ponha uma lanterna perto ou espante-a."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, заходи! Ленту у пульта можно переписать — жми E."
+msgstr "{nick}, entre! Dá para reescrever a fita no console — aperte E."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, смотри: новое изобретение. Сейчас соберу!"
+msgstr "{nick}, olha: uma invenção nova. Já vou montar!"
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, смотри: строю «{thing}»!"
+msgstr "{nick}, olha: estou construindo “{thing}”!"
+
+#: worlds/clockwork_yard.json
+msgid "Ага, тут не так. Чиню!"
+msgstr "Ahá, isto aqui está errado. Vou consertar!"
+
+#: worlds/clockwork_yard.json
+msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
+msgstr "Na mochila estão seu console, sua brasa e sua placa: monte sua própria engenhoca ao lado."
+
+#: worlds/clockwork_yard.json
+msgid "Винтик любит всё, что ходит само. Заводному котику он пишет ленту из команд: шаг, кругом, жди. Луч огонька в пульт — это «пуск». Плитка под котиком пропускает луч, только пока он дома: поэтому, пока котик в пути, второй раз его не пустить."
+msgstr "O Parafuso adora tudo o que anda sozinho. Para o gatinho de corda ele escreve uma fita de comandos: passo, vire, espere. O raio de uma brasa no console é o “iniciar”. A placa embaixo do gatinho só deixa o raio passar enquanto ele está em casa: por isso, enquanto o gatinho está a caminho, não dá para iniciá-lo de novo."
+
+#: worlds/clockwork_yard.json
+msgid "Встань на плитку у пушки — заводной котик сам съездит и запустит салют."
+msgstr "Pise na placa perto do canhão — o gatinho de corda vai sozinho e solta os fogos."
+
+#: worlds/clockwork_yard.json
+msgid "Готово. Заводи!"
+msgstr "Pronto. Pode dar corda!"
+
+#: worlds/clockwork_yard.json
+msgid "Деталей не хватает, а таких мне самому не добыть."
+msgstr "Faltam peças, e essas eu não consigo arranjar sozinho."
+
+#: worlds/clockwork_yard.json
+msgid "До стены и назад"
+msgstr "Até a parede e de volta"
+
+#: worlds/clockwork_yard.json
+msgid "Дошил нашивку. Свою можно вышить в ателье — оно в главном меню."
+msgstr "Terminei meu emblema. Dá para bordar o seu no Ateliê — fica no menu principal."
+
+#: worlds/clockwork_yard.json
+msgid "Как собрать такое же"
+msgstr "Como montar um igual"
+
+#: worlds/clockwork_yard.json
+msgid "Кто-то перекрутил мою штуку. Сейчас настрою."
+msgstr "Alguém deu corda demais na minha engenhoca. Já vou ajustar."
+
+#: worlds/clockwork_yard.json
+msgid "Ленту у пульта можно переписать: нажми E. Винтик потом вернёт свою."
+msgstr "Dá para reescrever a fita no console: aperte E. Depois o Parafuso põe a dele de volta."
+
+#: worlds/clockwork_yard.json
+msgid "Лишнее — в сундук. Заберёшь, если твоё."
+msgstr "O que sobra vai para o baú. Se for seu, pegue."
+
+#: worlds/clockwork_yard.json
+#: worlds/murgrad.json
+msgid "Огоньку нужен уголь. Несу!"
+msgstr "A brasa precisa de carvão. Estou levando!"
+
+#: worlds/clockwork_yard.json
+msgid "Огонёк светит в плитку, за плиткой — пульт. Встанешь на плитку — луч дойдёт до пульта, и котик поедет. В конце пути — вторая плитка: котик встанет на неё, и другой огонёк достанет до салютницы. Ночью огоньку нужен уголь."
+msgstr "Uma brasa ilumina uma placa, e atrás da placa fica o console. Pise na placa — o raio chega ao console e o gatinho parte. No fim do caminho há outra placa: o gatinho pisa nela, e outra brasa alcança o lançador de fogos. À noite, a brasa precisa de carvão."
+
+#: worlds/clockwork_yard.json
+msgid "Положишь детали в мой сундук — соберу."
+msgstr "Ponha peças no meu baú — e eu monto."
+
+#: worlds/clockwork_yard.json
+msgid "Привет, {nick}! Я Винтик. Встань на плитку у пушки — котик сам запустит салют."
+msgstr "Oi, {nick}! Eu sou o Parafuso. Pise na placa perto do canhão — o gatinho solta os fogos sozinho."
+
+#: worlds/clockwork_yard.json
+msgid "Придумал новую штуку — «{thing}». Сейчас соберу!"
+msgstr "Inventei uma engenhoca nova — “{thing}”. Já vou montar!"
+
+#: worlds/clockwork_yard.json
+msgid "Салютная пушка"
+msgstr "Canhão de fogos"
+
+#: worlds/clockwork_yard.json
+msgid "Смотри, {nick}, какая у меня нашивка — шестерёнка!"
+msgstr "Olha, {nick}, que emblema eu tenho — uma engrenagem!"
+
+#: worlds/clockwork_yard.json
+msgid "Тикает как надо!"
+msgstr "Fazendo tique-taque direitinho!"
+
+#: worlds/clockwork_yard.json
+msgid "Часовой"
+msgstr "Sentinela"
+
+#: worlds/clockwork_yard.json
+msgid "Шарманка"
+msgstr "Realejo"
+
+#: worlds/clockwork_yard.json
+msgid "Эврика! Собираю новую штуку."
+msgstr "Eureca! Estou montando uma engenhoca nova."
+
+#: worlds/clockwork_yard.json
+msgid "Эстафета"
+msgstr "Revezamento"
+
+#: worlds/clockwork_yard.json
+msgid "Это двор Винтика. Заводных котиков он собрал сам."
+msgstr "Este é o pátio do Parafuso. Os gatinhos de corda, ele mesmo montou."
+
+#: worlds/clockwork_yard.json
+msgid "Это не моя деталь. Уберу в сундук."
+msgstr "Esta peça não é minha. Vou guardar no baú."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Батут"
+msgstr "Trampolim"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Беседка"
+msgstr "Gazebo"
+
+#: worlds/keeper_glade.json
+msgid "Блоки кончились, а таких мне самому не добыть."
+msgstr "Os blocos acabaram, e esses eu não consigo arranjar sozinho."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Вот, как новенькое!"
+msgstr "Pronto, novinho em folha!"
+
+#: worlds/keeper_glade.json
+msgid "Заходи в беседку. Сломаешь — починю, не беда."
+msgstr "Entre no gazebo. Se quebrar, eu conserto, tudo bem."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Кто-то тут разобрал. Чиню!"
+msgstr "Alguém desmontou isto aqui. Vou consertar!"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Лишний блок. Сложу к себе — заберёшь, если твой."
+msgstr "Um bloco sobrando. Guardo comigo — se for seu, pegue."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Ой, дырка! Сейчас залатаю."
+msgstr "Opa, um buraco! Já vou remendar."
+
+#: worlds/keeper_glade.json
+msgid "Положишь блоков в мой сундук — починю быстрее."
+msgstr "Ponha blocos no meu baú — e eu conserto mais rápido."
+
+#: worlds/keeper_glade.json
+msgid "Поляна Попрыгуна"
+msgstr "Clareira do Pula-Pula"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Попрыгун"
+msgstr "Pula-Pula"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Порядок. Можно прыгать."
+msgstr "Tudo em ordem. Pode pular."
+
+#: worlds/keeper_glade.json
+msgid "Привет, {nick}! Я Попрыгун. Батут — мой, прыгай сколько хочешь."
+msgstr "Oi, {nick}! Eu sou o Pula-Pula. O trampolim é meu — pule o quanto quiser."
+
+#: worlds/keeper_glade.json
+msgid "Сломай блок беседки и посмотри: Попрыгун возьмёт такой же из своего сундука, придёт и поставит."
+msgstr "Quebre um bloco do gazebo e veja: o Pula-Pula pega um igual no baú dele, vem e coloca no lugar."
+
+#: worlds/keeper_glade.json
+msgid "Справа за батутом — порт котолётов. Билет кладут в сундук у доски склада."
+msgstr "À direita, depois do trampolim, fica o porto dos gatocópteros. A passagem vai no baú perto do quadro do armazém."
+
+#: worlds/keeper_glade.json
+msgid "У каждого мира есть тот, кто помнит, каким этот мир должен быть. Попрыгун помнит беседку и батут до последнего блока. Остальная поляна — твоя: строй что хочешь."
+msgstr "Cada mundo tem alguém que lembra como aquele mundo deve ser. O Pula-Pula lembra do gazebo e do trampolim até o último bloco. O resto da clareira é seu: construa o que quiser."
+
+#: worlds/keeper_glade.json
+msgid "Хочешь помочь — положи блоки в сундук у его таблички. Починит быстрее."
+msgstr "Quer ajudar? Ponha blocos no baú perto da placa dele. Ele conserta mais rápido."
+
+#: worlds/keeper_glade.json
+msgid "Это поляна Попрыгуна. Беседку и батут он держит в порядке сам."
+msgstr "Esta é a clareira do Pula-Pula. Ele mesmo mantém o gazebo e o trampolim em ordem."
+
+#: worlds/kosmosklon.json
+msgid "E у опоры — позвать гондолу, E у кабины — сесть. Верхний и нижний ряды идут вдоль горы."
+msgstr "E no poste chama a gôndola, E na cabine para subir. As linhas de cima e de baixo acompanham a montanha."
+
+#: worlds/kosmosklon.json
+msgid "{nick}, с горы — влево и вниз! Обратно привезёт гондола."
+msgstr "{nick}, montanha abaixo — para a esquerda e para baixo! A gôndola traz você de volta."
+
+#: worlds/kosmosklon.json
+msgid "Аметистовое стекло"
+msgstr "Vidro ametista"
+
+#: worlds/kosmosklon.json
+msgid "Блок на трассе — уберу, а то кто-нибудь врежется."
+msgstr "Um bloco na pista — vou tirar, senão alguém bate nele."
+
+#: worlds/kosmosklon.json
+msgid "Готово!"
+msgstr "Pronto!"
+
+#: worlds/kosmosklon.json
+msgid "Держи A: весь спуск идёт влево, до лавовой пещеры. Небольшие трамплины и длинный выкат перед концом."
+msgstr "Segure A: a descida inteira vai para a esquerda, até a caverna de lava. Há rampas pequenas e uma longa área de frenagem antes do fim."
+
+#: worlds/kosmosklon.json
+msgid "Держи направление влево. После каждого трамплина трасса продолжается, а у лавовых пещер есть ровный выкат, чтобы успеть затормозить."
+msgstr "Siga sempre para a esquerda. Depois de cada rampa a pista continua, e perto das cavernas de lava há um trecho plano para dar tempo de frear."
+
+#: worlds/kosmosklon.json
+msgid "Золотой фонарь"
+msgstr "Lanterna dourada"
+
+#: worlds/kosmosklon.json
+msgid "Лишнее со склона — в сундук."
+msgstr "O que sobra na encosta vai para o baú."
+
+#: worlds/kosmosklon.json
+msgid "Лунное стекло"
+msgstr "Vidro lunar"
+
+#: worlds/kosmosklon.json
+msgid "Маска в снегу"
+msgstr "Uma máscara na neve"
+
+#: worlds/kosmosklon.json
+msgid "На воздушной сцене нажми E у синего огонька, чтобы запустить «Марш снежной орбиты»."
+msgstr "No palco aéreo, aperte E perto da brasa azul para iniciar a “Marcha da Órbita Nevada”."
+
+#: worlds/kosmosklon.json
+msgid "На трассе яма. Сейчас заровняю."
+msgstr "Tem um buraco na pista. Já vou alisar."
+
+#: worlds/kosmosklon.json
+msgid "Положишь снега в мой сундук — заровняю."
+msgstr "Ponha neve no meu baú — e eu aliso."
+
+#: worlds/kosmosklon.json
+msgid "Привет, {nick}! Я Снежок. Старт — наверху справа, лыжи у тебя в хотбаре."
+msgstr "Oi, {nick}! Eu sou o Floquinho. A largada fica lá em cima, à direita, e os esquis estão na sua barra rápida."
+
+#: worlds/kosmosklon.json
+msgid "Розовый мрамор"
+msgstr "Mármore rosa"
+
+#: worlds/kosmosklon.json
+msgid "Склон разрыли. Чиню!"
+msgstr "Cavaram a encosta. Vou consertar!"
+
+#: worlds/kosmosklon.json
+msgid "Снег кончился, а взять его негде."
+msgstr "A neve acabou, e não tem onde arranjar mais."
+
+#: worlds/kosmosklon.json
+msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
+msgstr "A largada fica na borda superior direita do mapa. Os esquis e a prancha estão na barra rápida; o aluguel e um baú ficam ao lado."
+
+#: worlds/kosmosklon.json
+msgid "Трасса гладкая. Катись!"
+msgstr "A pista está lisinha. Pode descer!"
+
+#: worlds/kosmosklon.json
+msgid "У меня есть задумка для снежной поляны. Загляни к моему посту!"
+msgstr "Tenho uma ideia para a clareira nevada. Passe no meu posto!"
+
+#: worlds/kosmosklon.json
+msgid "У финиша остаётся светиться маска, которую выложили из розового и фиолетового стекла. Под ней проходит дорога к учебной трассе."
+msgstr "Perto da chegada continua brilhando uma máscara feita de vidro rosa e roxo. Embaixo dela passa o caminho para a pista de treino."
+
+#: worlds/kosmosklon.json
+msgid "Четыре трамплина"
+msgstr "Quatro rampas"
+
+#: worlds/murgrad.json
+msgid "{nick}, гляди, что я затеял! Строю."
+msgstr "{nick}, olha o que eu estou aprontando! Estou construindo."
+
+#: worlds/murgrad.json
+msgid "{nick}, гляди: строю «{thing}»."
+msgstr "{nick}, veja: estou construindo “{thing}”."
+
+#: worlds/murgrad.json
+msgid "{nick}, с возвращением! Под навесом у порта можно переждать ночь."
+msgstr "{nick}, que bom que você voltou! Embaixo do abrigo do porto dá para esperar a noite passar."
+
+#: worlds/murgrad.json
+msgid "Вот так лучше."
+msgstr "Assim está melhor."
+
+#: worlds/murgrad.json
+msgid "Готово. Порт в порядке."
+msgstr "Pronto. O porto está em ordem."
+
+#: worlds/murgrad.json
+msgid "К празднику ставлю новое — «{thing}»!"
+msgstr "Para a festa estou montando uma novidade — “{thing}”!"
+
+#: worlds/murgrad.json
+msgid "Лишнее сложу к себе."
+msgstr "O que sobrar eu guardo comigo."
+
+#: worlds/murgrad.json
+msgid "Навес у порта"
+msgstr "Abrigo do porto"
+
+#: worlds/murgrad.json
+msgid "Непорядок у порта. Чиню!"
+msgstr "Tem bagunça no porto. Vou consertar!"
+
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
+msgid "Положишь блоков в мой сундук — дострою."
+msgstr "Ponha blocos no meu baú — e eu termino de construir."
+
+#: worlds/murgrad.json
+msgid "Праздничная пушка"
+msgstr "Canhão de festa"
+
+#: worlds/murgrad.json
+msgid "Привет, {nick}! Я Пончик. Котолёт в порту возит в другие миры — загляни на доску."
+msgstr "Oi, {nick}! Eu sou o Sonho. O gatocóptero do porto leva a outros mundos — dê uma olhada no quadro."
+
+#: worlds/murgrad.json
+msgid "Придумал кое-что новенькое для гостей. Сейчас построю!"
+msgstr "Inventei uma novidade para as visitas. Já vou construir!"
+
+#: worlds/murgrad.json
+msgid "Тут разобрали. Сейчас поправлю."
+msgstr "Desmontaram isto aqui. Já vou arrumar."
+
+#: worlds/murgrad.json
+msgid "Фонарная аллея"
+msgstr "Alameda das lanternas"
+
+#: worlds/murgrad.json
+msgid "Чужой блок на площадке. Уберу в сундук — заберёшь."
+msgstr "Tem um bloco de outra pessoa no canteiro. Vou guardar no baú — depois você pega."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, гляди — строю новую штуку!"
+msgstr "{nick}, olha — estou construindo uma coisa nova!"
+
+#: worlds/rubber_forest.json
+msgid "{nick}, заходи в беседку. Сломаешь — починю, не беда."
+msgstr "{nick}, entre no gazebo. Se quebrar, eu conserto, tudo bem."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, смотри: строю «{thing}»."
+msgstr "{nick}, olha: estou construindo “{thing}”."
+
+#: worlds/rubber_forest.json
+msgid "Большой батут"
+msgstr "Trampolim grande"
+
+#: worlds/rubber_forest.json
+msgid "Котолёт в порту возит в другие миры — загляни на доску."
+msgstr "O gatocóptero do porto leva a outros mundos — dê uma olhada no quadro."
+
+#: worlds/rubber_forest.json
+msgid "На резине герой отскакивает: чем выше упал — тем выше подлетел."
+msgstr "Na borracha você quica: quanto mais alta a queda, mais alto o pulo."
+
+#: worlds/rubber_forest.json
+msgid "Ой, что я придумал! Сейчас построю."
+msgstr "Opa, que ideia eu tive! Já vou construir."
+
+#: worlds/rubber_forest.json
+msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Раз в пару смен он строит новый батут."
+msgstr "O Pula-Pula forra de borracha tudo o que alcança. Ele cozinha a borracha com seiva de seringueira e enxofre — a receita está na seção “Blocos”. A cada dois dias ele constrói um trampolim novo."
+
+#: worlds/rubber_forest.json
+msgid "Привет, {nick}! Я Попрыгун. Батут — общий, прыгай сколько хочешь."
+msgstr "Oi, {nick}! Eu sou o Pula-Pula. O trampolim é de todos — pule o quanto quiser."
+
+#: worlds/rubber_forest.json
+msgid "Придумал новое — «{thing}». Сейчас обложу резиной!"
+msgstr "Inventei uma novidade — “{thing}”. Já vou forrar de borracha!"
+
+#: worlds/rubber_forest.json
+msgid "Резиновая горка"
+msgstr "Escorregador de borracha"
+
+#: worlds/rubber_forest.json
+msgid "Сломаешь что-нибудь — Попрыгун починит. Остальной лес — твой: строй что хочешь."
+msgstr "Se você quebrar alguma coisa, o Pula-Pula conserta. O resto da floresta é seu: construa o que quiser."
+
+#: worlds/rubber_forest.json
+msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
+msgstr "Esta é a floresta do Pula-Pula. O trampolim é de todos: pule o quanto quiser."
+
+#: worlds/star_garden.json
+msgid "Арка-пончик"
+msgstr "Arco-rosquinha"
+
+#: worlds/star_garden.json
+msgid "Арка-пончик 2"
+msgstr "Arco-rosquinha 2"
+
+#: worlds/star_garden.json
+msgid "Белый кафель"
+msgstr "Azulejo branco"
+
+#: worlds/star_garden.json
+msgid "Брат Уголёк"
+msgstr "Irmão Carvãozinho"
+
+#: worlds/star_garden.json
+msgid "В зеркале блеснула новая звезда — это ты!"
+msgstr "Uma estrela nova brilhou no espelho — é você!"
+
+#: worlds/star_garden.json
+msgid "Глубоко внизу светится лунный камень. Из него и угля получаются оранжевые фонари — такие висят в коридорах арок."
+msgstr "Lá no fundo brilha a pedra da lua. Com ela e carvão se fazem lanternas laranja — das que ficam penduradas nos corredores dos arcos."
+
+#: worlds/star_garden.json
+msgid "Голубая плитка"
+msgstr "Ladrilho azul-claro"
+
+#: worlds/star_garden.json
+msgid "Гравитация тут слабая: прыгай высоко, падать не больно."
+msgstr "Aqui a gravidade é fraca: pule alto, cair não dói."
+
+#: worlds/star_garden.json
+msgid "Днём Мур-Луна дремлет в небе, ночью её глаза светятся."
+msgstr "De dia a Mur-Lua cochila no céu; à noite os olhos dela brilham."
+
+#: worlds/star_garden.json
+msgid "Дом-голова"
+msgstr "Casa-cabeça"
+
+#: worlds/star_garden.json
+msgid "Зал звёздной пыли"
+msgstr "Salão da poeira estelar"
+
+#: worlds/star_garden.json
+msgid "Звездочёт Луми"
+msgstr "Astrônomo Lumi"
+
+#: worlds/star_garden.json
+msgid "Звездочёт Луми полирует зеркало, в котором видны другие миры. Ему нужны стекло, лунный камень и кристаллы."
+msgstr "O astrônomo Lumi dá polimento num espelho que mostra outros mundos. Ele precisa de vidro, pedra da lua e cristais."
+
+#: worlds/star_garden.json
+msgid "Звёздная пыль"
+msgstr "Poeira estelar"
+
+#: worlds/star_garden.json
+msgid "Звёздное желе"
+msgstr "Gelatina estelar"
+
+#: worlds/star_garden.json
+msgid "Звёздное зеркало"
+msgstr "O espelho estelar"
+
+#: worlds/star_garden.json
+msgid "Звёздные медузы похожи на прыгучее желе. Из цветов и звёздной пыли можно сварить своё желе и строить батуты."
+msgstr "As águas-vivas estelares parecem gelatina que quica. Com flores e poeira estelar dá para cozinhar sua própria gelatina e construir trampolins."
+
+#: worlds/star_garden.json
+msgid "Звёздный сад"
+msgstr "Jardim Estelar"
+
+#: worlds/star_garden.json
+msgid "Звёздный сад — остров среди планет, где всегда видно звёзды."
+msgstr "O Jardim Estelar é uma ilha entre os planetas onde sempre se veem as estrelas."
+
+#: worlds/star_garden.json
+msgid "Кафель"
+msgstr "Azulejo"
+
+#: worlds/star_garden.json
+msgid "Колыбельная Луны"
+msgstr "A canção de ninar da Lua"
+
+#: worlds/star_garden.json
+msgid "Котики-монахи в оранжевых плащах ждут помощи — подойди и нажми E."
+msgstr "Os gatinhos monges de capa laranja esperam ajuda — chegue perto e aperte E."
+
+#: worlds/star_garden.json
+msgid "Луна улыбается во сне. Держи — это от всего сада."
+msgstr "A Lua está sorrindo enquanto dorme. Tome — é de todo o jardim."
+
+#: worlds/star_garden.json
+msgid "Лунный камень"
+msgstr "Pedra da lua"
+
+#: worlds/star_garden.json
+msgid "Медузы"
+msgstr "Águas-vivas"
+
+#: worlds/star_garden.json
+msgid "Моё звёздное зеркало показывает другие миры! Помоги отполировать его."
+msgstr "Meu espelho estelar mostra outros mundos! Me ajude a dar polimento nele."
+
+#: worlds/star_garden.json
+msgid "Мур-Луна"
+msgstr "Mur-Lua"
+
+#: worlds/star_garden.json
+msgid "Мур-Луна засыпает под колыбельную из звёздной пыли. Если пыль кончается, Луна ворочается, и в саду становится темно. Монахи собирают пыль в пещерах под кафелем."
+msgstr "A Mur-Lua adormece com uma canção de ninar feita de poeira estelar. Se a poeira acaba, a Lua fica se revirando, e o jardim escurece. Os monges recolhem poeira nas cavernas embaixo dos azulejos."
+
+#: worlds/star_garden.json
+msgid "Мы, коты в оранжевых плащах, бережём сад. Под кафелем спит звёздная пыль."
+msgstr "Nós, os gatos de capa laranja, cuidamos do jardim. Embaixo dos azulejos dorme a poeira estelar."
+
+#: worlds/star_garden.json
+msgid "Настоятельница Мурлыка"
+msgstr "Abadessa Ronrom"
+
+#: worlds/star_garden.json
+msgid "Не бегай по бассейнам. Не дразни звёздных медуз. Желе можно — оно прыгучее. Если упал с террасы — не страшно: сад держит котиков мягко."
+msgstr "Não corra pelas piscinas. Não provoque as águas-vivas estelares. Gelatina pode — ela quica. Se cair de um terraço, tudo bem: o jardim segura os gatinhos com delicadeza."
+
+#: worlds/star_garden.json
+msgid "Ночные тени"
+msgstr "Sombras da noite"
+
+#: worlds/star_garden.json
+msgid "Обсерватория Луми"
+msgstr "Observatório do Lumi"
+
+#: worlds/star_garden.json
+msgid "Оранжевый фонарь"
+msgstr "Lanterna laranja"
+
+#: worlds/star_garden.json
+msgid "Первый дом сада построили в виде головы: рот — дверь, язык — прыгучая горка. Говорят, дом улыбается, когда в нём гости."
+msgstr "A primeira casa do jardim foi construída em forma de cabeça: a boca é a porta, a língua é um escorregador que quica. Dizem que a casa sorri quando recebe visitas."
+
+#: worlds/star_garden.json
+msgid "Правила сада"
+msgstr "Regras do jardim"
+
+#: worlds/star_garden.json
+msgid "Розовый кафель"
+msgstr "Azulejo rosa"
+
+#: worlds/star_garden.json
+msgid "Розовый кафель делают из камня и песка, белый — из камня и стекла. Чем больше кафеля, тем ярче сад видят с соседних планет."
+msgstr "O azulejo rosa é feito de pedra e areia; o branco, de pedra e vidro. Quanto mais azulejo, mais brilhante o jardim aparece para os planetas vizinhos."
+
+#: worlds/star_garden.json
+msgid "Тени в саду редкие и робкие — сад светится. Но фонари всё равно стоит зажечь: так спокойнее спать."
+msgstr "No jardim as sombras são raras e tímidas — o jardim brilha. Mesmo assim vale acender as lanternas: assim se dorme mais tranquilo."
+
+#: worlds/star_garden.json
+msgid "Терраса с бассейном"
+msgstr "Terraço com piscina"
+
+#: worlds/star_garden.json
+msgid "Тише, котёнок… Мур-Луна спит. Принеси звёздной пыли — сложим ей колыбельную."
+msgstr "Psiu, filhote… A Mur-Lua está dormindo. Traga poeira estelar — vamos fazer uma canção de ninar para ela."
+
+#: worlds/star_garden.json
+msgid "Тёмно-синие жилы с искрами — это звёздная пыль. Четыре горсти пыли спекаются в кристалл глитча. Монахи меняют пыль на фонари."
+msgstr "Os veios azul-escuros com faíscas são poeira estelar. Quatro punhados de poeira se fundem num cristal glitch. Os monges trocam poeira por lanternas."
+
+#: worlds/star_garden.json
+msgid "монах-хранитель"
+msgstr "monge guardião"
+
+#: worlds/star_garden.json
+msgid "старшая монахиня"
+msgstr "monja superiora"

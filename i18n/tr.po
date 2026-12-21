@@ -25842,3 +25842,585 @@ msgstr "Yabani solucan"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Solucan kutusunun yanında yer sarsılıyor! Yabani bir solucan geliyor: yanına fener koy ya da onu kov."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, заходи! Ленту у пульта можно переписать — жми E."
+msgstr "{nick}, gel! Konsoldaki şeridi yeniden yazabilirsin — E'ye bas."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, смотри: новое изобретение. Сейчас соберу!"
+msgstr "{nick}, bak: yeni bir icat. Hemen kuruyorum!"
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, смотри: строю «{thing}»!"
+msgstr "{nick}, bak: “{thing}” kuruyorum!"
+
+#: worlds/clockwork_yard.json
+msgid "Ага, тут не так. Чиню!"
+msgstr "Hah, burası olmamış. Onarıyorum!"
+
+#: worlds/clockwork_yard.json
+msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
+msgstr "Çantanda kendi konsolun, korun ve plakan var: yanına kendi aletini kur."
+
+#: worlds/clockwork_yard.json
+msgid "Винтик любит всё, что ходит само. Заводному котику он пишет ленту из команд: шаг, кругом, жди. Луч огонька в пульт — это «пуск». Плитка под котиком пропускает луч, только пока он дома: поэтому, пока котик в пути, второй раз его не пустить."
+msgstr "Vida kendi kendine yürüyen her şeyi sever. Kurmalı kediye komutlardan bir şerit yazar: adım, dön, bekle. Konsola gelen kor ışını “başlat” demektir. Kedinin altındaki plaka, ışını yalnızca kedi evdeyken geçirir: bu yüzden kedi yoldayken onu ikinci kez başlatamazsın."
+
+#: worlds/clockwork_yard.json
+msgid "Встань на плитку у пушки — заводной котик сам съездит и запустит салют."
+msgstr "Topun yanındaki plakaya bas — kurmalı kedi kendi gidip havai fişeği atar."
+
+#: worlds/clockwork_yard.json
+msgid "Готово. Заводи!"
+msgstr "Hazır. Kur bakalım!"
+
+#: worlds/clockwork_yard.json
+msgid "Деталей не хватает, а таких мне самому не добыть."
+msgstr "Parça yetmiyor, bunları da kendim bulamam."
+
+#: worlds/clockwork_yard.json
+msgid "До стены и назад"
+msgstr "Duvara kadar ve geri"
+
+#: worlds/clockwork_yard.json
+msgid "Дошил нашивку. Свою можно вышить в ателье — оно в главном меню."
+msgstr "Armamı bitirdim. Kendininkini Terzihane'de işleyebilirsin — ana menüde."
+
+#: worlds/clockwork_yard.json
+msgid "Как собрать такое же"
+msgstr "Aynısı nasıl kurulur"
+
+#: worlds/clockwork_yard.json
+msgid "Кто-то перекрутил мою штуку. Сейчас настрою."
+msgstr "Biri aletimi fazla kurmuş. Hemen ayarlıyorum."
+
+#: worlds/clockwork_yard.json
+msgid "Ленту у пульта можно переписать: нажми E. Винтик потом вернёт свою."
+msgstr "Konsoldaki şeridi yeniden yazabilirsin: E'ye bas. Vida sonra kendi şeridini geri koyar."
+
+#: worlds/clockwork_yard.json
+msgid "Лишнее — в сундук. Заберёшь, если твоё."
+msgstr "Fazlası sandığa. Seninse al."
+
+#: worlds/clockwork_yard.json
+#: worlds/murgrad.json
+msgid "Огоньку нужен уголь. Несу!"
+msgstr "Kora kömür lazım. Getiriyorum!"
+
+#: worlds/clockwork_yard.json
+msgid "Огонёк светит в плитку, за плиткой — пульт. Встанешь на плитку — луч дойдёт до пульта, и котик поедет. В конце пути — вторая плитка: котик встанет на неё, и другой огонёк достанет до салютницы. Ночью огоньку нужен уголь."
+msgstr "Kor bir plakaya ışık tutar, plakanın arkasında konsol vardır. Plakaya basarsan ışın konsola ulaşır ve kedi yola çıkar. Yolun sonunda ikinci bir plaka var: kedi ona basar, başka bir kor da fişek rampasına ulaşır. Gece kora kömür lazım."
+
+#: worlds/clockwork_yard.json
+msgid "Положишь детали в мой сундук — соберу."
+msgstr "Sandığıma parça koyarsan kurarım."
+
+#: worlds/clockwork_yard.json
+msgid "Привет, {nick}! Я Винтик. Встань на плитку у пушки — котик сам запустит салют."
+msgstr "Merhaba {nick}! Ben Vida. Topun yanındaki plakaya bas — kedi havai fişeği kendi atar."
+
+#: worlds/clockwork_yard.json
+msgid "Придумал новую штуку — «{thing}». Сейчас соберу!"
+msgstr "Yeni bir alet düşündüm — “{thing}”. Hemen kuruyorum!"
+
+#: worlds/clockwork_yard.json
+msgid "Салютная пушка"
+msgstr "Havai fişek topu"
+
+#: worlds/clockwork_yard.json
+msgid "Смотри, {nick}, какая у меня нашивка — шестерёнка!"
+msgstr "Bak {nick}, armam nasıl — bir dişli!"
+
+#: worlds/clockwork_yard.json
+msgid "Тикает как надо!"
+msgstr "Tam olması gerektiği gibi tıkırdıyor!"
+
+#: worlds/clockwork_yard.json
+msgid "Часовой"
+msgstr "Nöbetçi"
+
+#: worlds/clockwork_yard.json
+msgid "Шарманка"
+msgstr "Laterna"
+
+#: worlds/clockwork_yard.json
+msgid "Эврика! Собираю новую штуку."
+msgstr "Evreka! Yeni bir alet kuruyorum."
+
+#: worlds/clockwork_yard.json
+msgid "Эстафета"
+msgstr "Bayrak yarışı"
+
+#: worlds/clockwork_yard.json
+msgid "Это двор Винтика. Заводных котиков он собрал сам."
+msgstr "Burası Vida'nın avlusu. Kurmalı kedileri kendi yaptı."
+
+#: worlds/clockwork_yard.json
+msgid "Это не моя деталь. Уберу в сундук."
+msgstr "Bu parça benim değil. Sandığa kaldırayım."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Батут"
+msgstr "Trambolin"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Беседка"
+msgstr "Çardak"
+
+#: worlds/keeper_glade.json
+msgid "Блоки кончились, а таких мне самому не добыть."
+msgstr "Bloklar bitti, bunları da kendim bulamam."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Вот, как новенькое!"
+msgstr "İşte, yepyeni gibi!"
+
+#: worlds/keeper_glade.json
+msgid "Заходи в беседку. Сломаешь — починю, не беда."
+msgstr "Çardağa gel. Kırarsan onarırım, dert değil."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Кто-то тут разобрал. Чиню!"
+msgstr "Biri burayı sökmüş. Onarıyorum!"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Лишний блок. Сложу к себе — заберёшь, если твой."
+msgstr "Fazla bir blok. Kendi sandığıma koyarım — seninse al."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Ой, дырка! Сейчас залатаю."
+msgstr "Ay, bir delik! Hemen yamıyorum."
+
+#: worlds/keeper_glade.json
+msgid "Положишь блоков в мой сундук — починю быстрее."
+msgstr "Sandığıma blok koyarsan daha çabuk onarırım."
+
+#: worlds/keeper_glade.json
+msgid "Поляна Попрыгуна"
+msgstr "Zıpzıp'ın Çayırı"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Попрыгун"
+msgstr "Zıpzıp"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Порядок. Можно прыгать."
+msgstr "Her şey yerli yerinde. Zıplayabilirsin."
+
+#: worlds/keeper_glade.json
+msgid "Привет, {nick}! Я Попрыгун. Батут — мой, прыгай сколько хочешь."
+msgstr "Merhaba {nick}! Ben Zıpzıp. Trambolin benim — istediğin kadar zıpla."
+
+#: worlds/keeper_glade.json
+msgid "Сломай блок беседки и посмотри: Попрыгун возьмёт такой же из своего сундука, придёт и поставит."
+msgstr "Çardağın bir bloğunu kır ve izle: Zıpzıp sandığından aynısını alır, gelir ve yerine koyar."
+
+#: worlds/keeper_glade.json
+msgid "Справа за батутом — порт котолётов. Билет кладут в сундук у доски склада."
+msgstr "Sağda, trambolinin ötesinde kedikopter limanı var. Bilet, depo panosunun yanındaki sandığa konur."
+
+#: worlds/keeper_glade.json
+msgid "У каждого мира есть тот, кто помнит, каким этот мир должен быть. Попрыгун помнит беседку и батут до последнего блока. Остальная поляна — твоя: строй что хочешь."
+msgstr "Her dünyanın, o dünyanın nasıl olması gerektiğini hatırlayan biri vardır. Zıpzıp çardağı ve trambolini son bloğuna kadar hatırlar. Çayırın geri kalanı senin: ne istersen kur."
+
+#: worlds/keeper_glade.json
+msgid "Хочешь помочь — положи блоки в сундук у его таблички. Починит быстрее."
+msgstr "Yardım etmek ister misin? Tabelasının yanındaki sandığa blok koy. Daha çabuk onarır."
+
+#: worlds/keeper_glade.json
+msgid "Это поляна Попрыгуна. Беседку и батут он держит в порядке сам."
+msgstr "Burası Zıpzıp'ın çayırı. Çardağa ve trambolene kendisi bakar."
+
+#: worlds/kosmosklon.json
+msgid "E у опоры — позвать гондолу, E у кабины — сесть. Верхний и нижний ряды идут вдоль горы."
+msgstr "Direkte E — gondolu çağır, kabinde E — bin. Üst ve alt hatlar dağ boyunca uzanır."
+
+#: worlds/kosmosklon.json
+msgid "{nick}, с горы — влево и вниз! Обратно привезёт гондола."
+msgstr "{nick}, dağdan aşağı — sola ve aşağı! Gondol seni geri getirir."
+
+#: worlds/kosmosklon.json
+msgid "Аметистовое стекло"
+msgstr "Ametist cam"
+
+#: worlds/kosmosklon.json
+msgid "Блок на трассе — уберу, а то кто-нибудь врежется."
+msgstr "Pistte bir blok var — kaldırayım, yoksa biri çarpar."
+
+#: worlds/kosmosklon.json
+msgid "Готово!"
+msgstr "Hazır!"
+
+#: worlds/kosmosklon.json
+msgid "Держи A: весь спуск идёт влево, до лавовой пещеры. Небольшие трамплины и длинный выкат перед концом."
+msgstr "A'yı basılı tut: bütün iniş sola, lav mağarasına kadar gider. Sonuna doğru küçük rampalar ve uzun bir duruş alanı var."
+
+#: worlds/kosmosklon.json
+msgid "Держи направление влево. После каждого трамплина трасса продолжается, а у лавовых пещер есть ровный выкат, чтобы успеть затормозить."
+msgstr "Sola doğru gitmeye devam et. Her rampadan sonra pist sürer, lav mağaralarının yanında da fren yapmaya yetişmen için düz bir duruş alanı var."
+
+#: worlds/kosmosklon.json
+msgid "Золотой фонарь"
+msgstr "Altın fener"
+
+#: worlds/kosmosklon.json
+msgid "Лишнее со склона — в сундук."
+msgstr "Yamaçtaki fazlalık sandığa."
+
+#: worlds/kosmosklon.json
+msgid "Лунное стекло"
+msgstr "Ay camı"
+
+#: worlds/kosmosklon.json
+msgid "Маска в снегу"
+msgstr "Kardaki maske"
+
+#: worlds/kosmosklon.json
+msgid "На воздушной сцене нажми E у синего огонька, чтобы запустить «Марш снежной орбиты»."
+msgstr "Hava sahnesinde mavi korun yanında E'ye basarak “Kar Yörüngesi Marşı”nı başlat."
+
+#: worlds/kosmosklon.json
+msgid "На трассе яма. Сейчас заровняю."
+msgstr "Pistte bir çukur var. Hemen düzeltiyorum."
+
+#: worlds/kosmosklon.json
+msgid "Положишь снега в мой сундук — заровняю."
+msgstr "Sandığıma kar koyarsan düzeltirim."
+
+#: worlds/kosmosklon.json
+msgid "Привет, {nick}! Я Снежок. Старт — наверху справа, лыжи у тебя в хотбаре."
+msgstr "Merhaba {nick}! Ben Kartopu. Başlangıç sağ üstte, kayakların hızlı sıranda."
+
+#: worlds/kosmosklon.json
+msgid "Розовый мрамор"
+msgstr "Pembe mermer"
+
+#: worlds/kosmosklon.json
+msgid "Склон разрыли. Чиню!"
+msgstr "Yamacı kazmışlar. Onarıyorum!"
+
+#: worlds/kosmosklon.json
+msgid "Снег кончился, а взять его негде."
+msgstr "Kar bitti, alacak yer de yok."
+
+#: worlds/kosmosklon.json
+msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
+msgstr "Başlangıç haritanın sağ üst kenarında. Kayak ve snowboard hızlı sırada, kiralama standı ve sandık yanında."
+
+#: worlds/kosmosklon.json
+msgid "Трасса гладкая. Катись!"
+msgstr "Pist pürüzsüz. Kay bakalım!"
+
+#: worlds/kosmosklon.json
+msgid "У меня есть задумка для снежной поляны. Загляни к моему посту!"
+msgstr "Karlı çayır için bir fikrim var. Noktama uğra!"
+
+#: worlds/kosmosklon.json
+msgid "У финиша остаётся светиться маска, которую выложили из розового и фиолетового стекла. Под ней проходит дорога к учебной трассе."
+msgstr "Bitişin yanında, pembe ve mor camdan yapılmış bir maske parlamaya devam eder. Altından alıştırma pistine giden yol geçer."
+
+#: worlds/kosmosklon.json
+msgid "Четыре трамплина"
+msgstr "Dört rampa"
+
+#: worlds/murgrad.json
+msgid "{nick}, гляди, что я затеял! Строю."
+msgstr "{nick}, bak neye giriştim! Kuruyorum."
+
+#: worlds/murgrad.json
+msgid "{nick}, гляди: строю «{thing}»."
+msgstr "{nick}, baksana: “{thing}” kuruyorum."
+
+#: worlds/murgrad.json
+msgid "{nick}, с возвращением! Под навесом у порта можно переждать ночь."
+msgstr "{nick}, tekrar hoş geldin! Limanın yanındaki sundurmanın altında geceyi geçirebilirsin."
+
+#: worlds/murgrad.json
+msgid "Вот так лучше."
+msgstr "Böyle daha iyi."
+
+#: worlds/murgrad.json
+msgid "Готово. Порт в порядке."
+msgstr "Hazır. Liman yerli yerinde."
+
+#: worlds/murgrad.json
+msgid "К празднику ставлю новое — «{thing}»!"
+msgstr "Şenlik için yeni bir şey kuruyorum — “{thing}”!"
+
+#: worlds/murgrad.json
+msgid "Лишнее сложу к себе."
+msgstr "Fazlasını kendi sandığıma koyarım."
+
+#: worlds/murgrad.json
+msgid "Навес у порта"
+msgstr "Liman sundurması"
+
+#: worlds/murgrad.json
+msgid "Непорядок у порта. Чиню!"
+msgstr "Limanda bir düzensizlik var. Onarıyorum!"
+
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
+msgid "Положишь блоков в мой сундук — дострою."
+msgstr "Sandığıma blok koyarsan yapıyı bitiririm."
+
+#: worlds/murgrad.json
+msgid "Праздничная пушка"
+msgstr "Şenlik topu"
+
+#: worlds/murgrad.json
+msgid "Привет, {nick}! Я Пончик. Котолёт в порту возит в другие миры — загляни на доску."
+msgstr "Merhaba {nick}! Ben Lokma. Limandaki kedikopter başka dünyalara götürür — panoya bir bak."
+
+#: worlds/murgrad.json
+msgid "Придумал кое-что новенькое для гостей. Сейчас построю!"
+msgstr "Konuklar için yeni bir şey düşündüm. Hemen kuruyorum!"
+
+#: worlds/murgrad.json
+msgid "Тут разобрали. Сейчас поправлю."
+msgstr "Burayı sökmüşler. Hemen düzeltiyorum."
+
+#: worlds/murgrad.json
+msgid "Фонарная аллея"
+msgstr "Fener Yolu"
+
+#: worlds/murgrad.json
+msgid "Чужой блок на площадке. Уберу в сундук — заберёшь."
+msgstr "Alanda başkasının bloğu var. Sandığa kaldırırım — sonra alırsın."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, гляди — строю новую штуку!"
+msgstr "{nick}, bak — yeni bir şey kuruyorum!"
+
+#: worlds/rubber_forest.json
+msgid "{nick}, заходи в беседку. Сломаешь — починю, не беда."
+msgstr "{nick}, çardağa gel. Kırarsan onarırım, dert değil."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, смотри: строю «{thing}»."
+msgstr "{nick}, bak: “{thing}” kuruyorum."
+
+#: worlds/rubber_forest.json
+msgid "Большой батут"
+msgstr "Büyük trambolin"
+
+#: worlds/rubber_forest.json
+msgid "Котолёт в порту возит в другие миры — загляни на доску."
+msgstr "Limandaki kedikopter başka dünyalara götürür — panoya bir bak."
+
+#: worlds/rubber_forest.json
+msgid "На резине герой отскакивает: чем выше упал — тем выше подлетел."
+msgstr "Kauçukta zıplarsın: ne kadar yüksekten düşersen o kadar yükseğe fırlarsın."
+
+#: worlds/rubber_forest.json
+msgid "Ой, что я придумал! Сейчас построю."
+msgstr "Ay, aklıma ne geldi! Hemen kuruyorum."
+
+#: worlds/rubber_forest.json
+msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Раз в пару смен он строит новый батут."
+msgstr "Zıpzıp uzanabildiği her şeyi kauçukla kaplar. Kauçuğu, kauçuk ağacının özsuyu ile kükürtten pişirir — tarifi “Bloklar” bölümünde. Birkaç günde bir yeni bir trambolin kurar."
+
+#: worlds/rubber_forest.json
+msgid "Привет, {nick}! Я Попрыгун. Батут — общий, прыгай сколько хочешь."
+msgstr "Merhaba {nick}! Ben Zıpzıp. Trambolin herkesin — istediğin kadar zıpla."
+
+#: worlds/rubber_forest.json
+msgid "Придумал новое — «{thing}». Сейчас обложу резиной!"
+msgstr "Yeni bir şey düşündüm — “{thing}”. Hemen kauçukla kaplıyorum!"
+
+#: worlds/rubber_forest.json
+msgid "Резиновая горка"
+msgstr "Kauçuk kaydırak"
+
+#: worlds/rubber_forest.json
+msgid "Сломаешь что-нибудь — Попрыгун починит. Остальной лес — твой: строй что хочешь."
+msgstr "Bir şey kırarsan Zıpzıp onarır. Ormanın geri kalanı senin: ne istersen kur."
+
+#: worlds/rubber_forest.json
+msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
+msgstr "Burası Zıpzıp'ın ormanı. Trambolin herkesin: istediğin kadar zıpla."
+
+#: worlds/star_garden.json
+msgid "Арка-пончик"
+msgstr "Simit kemer"
+
+#: worlds/star_garden.json
+msgid "Арка-пончик 2"
+msgstr "Simit kemer 2"
+
+#: worlds/star_garden.json
+msgid "Белый кафель"
+msgstr "Beyaz fayans"
+
+#: worlds/star_garden.json
+msgid "Брат Уголёк"
+msgstr "Karabaş Kardeş"
+
+#: worlds/star_garden.json
+msgid "В зеркале блеснула новая звезда — это ты!"
+msgstr "Aynada yeni bir yıldız parladı — bu sensin!"
+
+#: worlds/star_garden.json
+msgid "Глубоко внизу светится лунный камень. Из него и угля получаются оранжевые фонари — такие висят в коридорах арок."
+msgstr "Derinlerde ay taşı parlar. Ay taşı ile kömürden turuncu fenerler yapılır — kemerlerin koridorlarında asılı olanlardan."
+
+#: worlds/star_garden.json
+msgid "Голубая плитка"
+msgstr "Mavi karo"
+
+#: worlds/star_garden.json
+msgid "Гравитация тут слабая: прыгай высоко, падать не больно."
+msgstr "Burada yerçekimi zayıf: yükseğe zıpla, düşmek acıtmaz."
+
+#: worlds/star_garden.json
+msgid "Днём Мур-Луна дремлет в небе, ночью её глаза светятся."
+msgstr "Gündüz Mır-Ay gökte uyuklar, gece gözleri parlar."
+
+#: worlds/star_garden.json
+msgid "Дом-голова"
+msgstr "Kafa ev"
+
+#: worlds/star_garden.json
+msgid "Зал звёздной пыли"
+msgstr "Yıldız tozu salonu"
+
+#: worlds/star_garden.json
+msgid "Звездочёт Луми"
+msgstr "Astronom Lumi"
+
+#: worlds/star_garden.json
+msgid "Звездочёт Луми полирует зеркало, в котором видны другие миры. Ему нужны стекло, лунный камень и кристаллы."
+msgstr "Astronom Lumi, başka dünyaları gösteren bir aynayı parlatır. Ona cam, ay taşı ve kristaller lazım."
+
+#: worlds/star_garden.json
+msgid "Звёздная пыль"
+msgstr "Yıldız tozu"
+
+#: worlds/star_garden.json
+msgid "Звёздное желе"
+msgstr "Yıldız jölesi"
+
+#: worlds/star_garden.json
+msgid "Звёздное зеркало"
+msgstr "Yıldız aynası"
+
+#: worlds/star_garden.json
+msgid "Звёздные медузы похожи на прыгучее желе. Из цветов и звёздной пыли можно сварить своё желе и строить батуты."
+msgstr "Yıldız denizanaları zıplatan jöleye benzer. Çiçekler ve yıldız tozundan kendi jöleni pişirip trambolinler kurabilirsin."
+
+#: worlds/star_garden.json
+msgid "Звёздный сад"
+msgstr "Yıldız Bahçesi"
+
+#: worlds/star_garden.json
+msgid "Звёздный сад — остров среди планет, где всегда видно звёзды."
+msgstr "Yıldız Bahçesi, gezegenler arasında yıldızların hep göründüğü bir adadır."
+
+#: worlds/star_garden.json
+msgid "Кафель"
+msgstr "Fayans"
+
+#: worlds/star_garden.json
+msgid "Колыбельная Луны"
+msgstr "Ay'ın ninnisi"
+
+#: worlds/star_garden.json
+msgid "Котики-монахи в оранжевых плащах ждут помощи — подойди и нажми E."
+msgstr "Turuncu pelerinli keşiş kediler yardım bekliyor — yanlarına git ve E'ye bas."
+
+#: worlds/star_garden.json
+msgid "Луна улыбается во сне. Держи — это от всего сада."
+msgstr "Ay uykusunda gülümsüyor. Al — bu bütün bahçeden."
+
+#: worlds/star_garden.json
+msgid "Лунный камень"
+msgstr "Ay taşı"
+
+#: worlds/star_garden.json
+msgid "Медузы"
+msgstr "Denizanaları"
+
+#: worlds/star_garden.json
+msgid "Моё звёздное зеркало показывает другие миры! Помоги отполировать его."
+msgstr "Yıldız aynam başka dünyaları gösteriyor! Onu parlatmama yardım et."
+
+#: worlds/star_garden.json
+msgid "Мур-Луна"
+msgstr "Mır-Ay"
+
+#: worlds/star_garden.json
+msgid "Мур-Луна засыпает под колыбельную из звёздной пыли. Если пыль кончается, Луна ворочается, и в саду становится темно. Монахи собирают пыль в пещерах под кафелем."
+msgstr "Mır-Ay, yıldız tozundan bir ninniyle uykuya dalar. Toz biterse Ay dönüp durur ve bahçe kararır. Keşişler tozu fayansın altındaki mağaralarda toplar."
+
+#: worlds/star_garden.json
+msgid "Мы, коты в оранжевых плащах, бережём сад. Под кафелем спит звёздная пыль."
+msgstr "Biz turuncu pelerinli kediler bahçeyi koruruz. Fayansın altında yıldız tozu uyur."
+
+#: worlds/star_garden.json
+msgid "Настоятельница Мурлыка"
+msgstr "Başrahibe Mırmır"
+
+#: worlds/star_garden.json
+msgid "Не бегай по бассейнам. Не дразни звёздных медуз. Желе можно — оно прыгучее. Если упал с террасы — не страшно: сад держит котиков мягко."
+msgstr "Havuzlarda koşma. Yıldız denizanalarını kızdırma. Jöle serbest — zıplatır. Terastan düşersen korkma: bahçe kedileri yumuşakça tutar."
+
+#: worlds/star_garden.json
+msgid "Ночные тени"
+msgstr "Gece gölgeleri"
+
+#: worlds/star_garden.json
+msgid "Обсерватория Луми"
+msgstr "Lumi'nin Gözlemevi"
+
+#: worlds/star_garden.json
+msgid "Оранжевый фонарь"
+msgstr "Turuncu fener"
+
+#: worlds/star_garden.json
+msgid "Первый дом сада построили в виде головы: рот — дверь, язык — прыгучая горка. Говорят, дом улыбается, когда в нём гости."
+msgstr "Bahçenin ilk evi kafa biçiminde yapıldı: ağzı kapı, dili zıplatan bir kaydırak. Derler ki içinde konuk olunca ev gülümser."
+
+#: worlds/star_garden.json
+msgid "Правила сада"
+msgstr "Bahçe kuralları"
+
+#: worlds/star_garden.json
+msgid "Розовый кафель"
+msgstr "Pembe fayans"
+
+#: worlds/star_garden.json
+msgid "Розовый кафель делают из камня и песка, белый — из камня и стекла. Чем больше кафеля, тем ярче сад видят с соседних планет."
+msgstr "Pembe fayans taş ve kumdan, beyazı taş ve camdan yapılır. Fayans ne kadar çoksa bahçe komşu gezegenlerden o kadar parlak görünür."
+
+#: worlds/star_garden.json
+msgid "Тени в саду редкие и робкие — сад светится. Но фонари всё равно стоит зажечь: так спокойнее спать."
+msgstr "Bahçede gölgeler seyrek ve ürkektir — bahçe ışıldar. Yine de fenerleri yakmaya değer: böylece daha rahat uyunur."
+
+#: worlds/star_garden.json
+msgid "Терраса с бассейном"
+msgstr "Havuzlu teras"
+
+#: worlds/star_garden.json
+msgid "Тише, котёнок… Мур-Луна спит. Принеси звёздной пыли — сложим ей колыбельную."
+msgstr "Şşt, yavru kedi… Mır-Ay uyuyor. Yıldız tozu getir — ona bir ninni yapalım."
+
+#: worlds/star_garden.json
+msgid "Тёмно-синие жилы с искрами — это звёздная пыль. Четыре горсти пыли спекаются в кристалл глитча. Монахи меняют пыль на фонари."
+msgstr "Kıvılcımlı koyu mavi damarlar yıldız tozudur. Dört avuç toz pişip bir glitch kristaline dönüşür. Keşişler tozu fenerle takas eder."
+
+#: worlds/star_garden.json
+msgid "монах-хранитель"
+msgstr "bekçi keşiş"
+
+#: worlds/star_garden.json
+msgid "старшая монахиня"
+msgstr "baş rahibe"

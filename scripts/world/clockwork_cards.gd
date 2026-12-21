@@ -89,10 +89,11 @@ static func shown_text(card: Dictionary) -> String:
 	return ", ".join(out)
 
 
-## Как карту зовут: название из файла мира или «Карта N» (n — её место в списке с единицы).
+## Как карту зовут: название из файла мира (на языке игрока, WorldPack.shown) или «Карта N»
+## (n — её место в списке с единицы).
 static func title(card: Dictionary, n: int) -> String:
 	var name: String = String(card.get("name", ""))
-	return name if name != "" else Tr.s("Карта %d") % n
+	return WorldPack.shown(name) if name != "" else Tr.s("Карта %d") % n
 
 
 ## Добавить карту в список: та же лента уже есть — она переезжает в конец (с новым автором);
