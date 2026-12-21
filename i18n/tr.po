@@ -23035,6 +23035,14 @@ msgid "Ты позади. Сдаться или выйти из ярмарки �
 msgstr "Geridesin. Pes etmek ya da panayırdan çıkmak bayrağı rakibine verir. Hâlâ yetişebilirsin."
 
 #: scripts/world/farm_board.gd
+msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
+msgstr "%s çok daha zayıf. Böyle bir düello sadece antrenman: bayrak verilmez."
+
+#: scripts/world/farm_board.gd
+msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
+msgstr "Bu bir antrenman: rakibin çok daha zayıf, bayrak verilmez."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Daha büyük bir gölet dene: hemen daha çok balık sığar, ama balık stoku birkaç günde artar."
 
@@ -24716,6 +24724,14 @@ msgstr "Düelloyu kazandın · %s artık panayırda değil. Bayrak senin."
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
 msgstr "Düelloyu kazandın · %s pes etti. Bayrak senin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
+msgstr "Antrenmanı kazandın: puan %d–%d, galibiyet %d–%d. Bayrak yok: rakibin çok daha zayıf."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Antrenmanı kaybettin: puan %d–%d, galibiyet %d–%d. Kimse bayrak almadı."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
