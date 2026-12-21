@@ -204,6 +204,13 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				# Ночью тень таскает рыбки из копилки: предел за ночь и сколько уносит одна.
 				"night_loss": Balance.PAIL_NIGHT_LOSS, "carry": Balance.SHADE_FISH_CARRY,
 				"shade_night": int(Balance.PHANTOMS["shade"]["from_night"])},
+			# Ярмарка соседей (docs/adr/0034-neighbor-rivalry.md): потолок дела в зачёте, очки за рыбку,
+			# бонус дела и с какой выручки он даётся, смен во вражде; налёт — сколько уносит и сколько
+			# остаётся в копилках хозяина.
+			"fair": {"income_cap": Game.NeighborFair.INCOME_CAP, "points_per_fish": Game.NeighborFair.POINTS_PER_FISH,
+				"focus_min": Game.NeighborFair.FOCUS_MIN, "focus_points": Game.NeighborFair.FOCUS_POINTS,
+				"window": Game.NeighborFair.WINDOW, "raid_max": Game.NeighborFair.RAID_MAX,
+				"raid_reserve": Game.NeighborFair.RAID_RESERVE, "pay": Balance.WORKER_PAY},
 			# Кирка-коготь (docs/cats.md): во сколько раз быстрее копка по ступеням ([предмет,
 			# множитель]), навык «Острые коготки» на последнем уровне и твёрдость камня.
 			"picks": {"k": _picks(ik), "skill_max": Skills.dig_k({Skills.DIG: Skills.MAX_LEVEL}),
