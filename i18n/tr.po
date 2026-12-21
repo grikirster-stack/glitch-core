@@ -23027,6 +23027,14 @@ msgid "Мир"
 msgstr "Barış"
 
 #: scripts/world/farm_board.gd
+msgid "Сдаться"
+msgstr "Pes et"
+
+#: scripts/world/farm_board.gd
+msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Geridesin. Pes etmek ya da panayırdan çıkmak bayrağı rakibine verir. Hâlâ yetişebilirsin."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Daha büyük bir gölet dene: hemen daha çok balık sığar, ama balık stoku birkaç günde artar."
 
@@ -24696,6 +24704,18 @@ msgstr "Düello barışla bitti · %s. Kimse bayrak almadı."
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов остался без ответа · %s."
 msgstr "Meydan okuma yanıtsız kaldı · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
+msgstr "Düelloyu kaybettin: galibiyet %d–%d iken pes ettin. Bayrak rakibinin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+msgstr "Düelloyu kazandın · %s artık panayırda değil. Bayrak senin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
+msgstr "Düelloyu kazandın · %s pes etti. Bayrak senin."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

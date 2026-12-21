@@ -340,9 +340,12 @@ func depart(hero) -> void:
 		return
 	var id: int = _members[uid]
 	var y: Dictionary = _yards[id]
-	_tell_parted(y, true)
-	# Вражды ещё не было (вызов без ответа) — у второго не остаётся «Мир · победы 0–0».
-	_end_pair(y, Result.PEACE if int(y["phase"]) >= Phase.READY else Result.NONE)
+	if forfeits(y):
+		_forfeit(y, true)
+	else:
+		_tell_parted(y, true)
+		# Вражды ещё не было (вызов без ответа) — у второго не остаётся «Мир · победы 0–0».
+		_end_pair(y, Result.PEACE if int(y["phase"]) >= Phase.READY else Result.NONE)
 	_absent.erase(id)
 	_cancel_raids(id)
 	_yards.erase(id)
@@ -418,15 +421,58 @@ func _parted_line(nick: String, left: bool) -> String:
 	return Tr.pack("Вражда окончена миром · %s. Флажок никому.", [nick])
 
 
+## Мир, когда соперник ведёт, — это сдача (ADR-034, «Вражда и мир»). Раньше «Помириться» и «Выйти
+## и сбросить» закрывали вражду без флажка при любом счёте: кто проигрывал 0–1, тот выходил, и
+## поражения у него не было, а флажка у соперника — тоже. Вражду нельзя было проиграть, если не
+## хочешь, и флажок соседа доставался ему, только когда игрок сам досиживал до конца. Теперь
+## позади после сыгранного раунда — поражение и флажок сопернику, игроку или соседу. При равном
+## счёте, впереди и до первого раунда мир прежний, без флажка: так мирятся друзья. Выйти из
+## вражды по-прежнему можно в любой момент. Правило выключается здесь.
+const FORFEIT := true
+
+
+## Закрыть пару сейчас — значит сдаться: вражда идёт, и соперник ведёт по победам. y — книга двора
+## или личная таблица (view): журнал по ней называет кнопку «Сдаться».
+static func forfeits(y: Dictionary) -> bool:
+	return FORFEIT and int(y.get("phase", Phase.FREE)) == Phase.PLAY and int(y.get("wins", 0)) < int(y.get("losses", 0))
+
+
+## Сдача: поражение тому, кто закрыл пару, победа и флажок сопернику. left — он вышел из ярмарки
+## (ему самому строка не нужна). Соперника-игрока нет в сети — узнает, когда вернётся (_tell_peace).
+func _forfeit(y: Dictionary, left: bool) -> void:
+	var target: int = y["target"]
+	if not left:
+		_notify(y["id"], Tr.pack("Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику.", [y["wins"], y["losses"]]))
+	if target > MERCHANT and _yards.has(target) and int(_yards[target]["target"]) == int(y["id"]):
+		var nick: String = String(y["nick"]).left(16)
+		if _absent.has(target):
+			_yards[target]["peace_news"] = nick
+			_yards[target]["peace_left"] = left
+			_yards[target]["peace_won"] = true
+		else:
+			_notify(target, _forfeit_line(nick, left))
+	_end_pair(y, Result.LOST)
+
+
+func _forfeit_line(nick: String, left: bool) -> String:
+	if left:
+		return Tr.pack("Вражда выиграна · %s больше не на ярмарке. Флажок — тебе.", [nick])
+	return Tr.pack("Вражда выиграна · %s сдаётся. Флажок — тебе.", [nick])
+
+
 ## Вражду закончил соперник, пока хозяина не было: вернулся — строка в ленте, один раз (как
-## _tell_raid). Отметка peace_news (ник соперника) и peace_left — в книге двора, в файле мира.
+## _tell_raid). Отметка peace_news (ник соперника), peace_left (вышел из ярмарки) и peace_won
+## (сдался: флажок уже у хозяина) — в книге двора, в файле мира.
 func _tell_peace(hero, y: Dictionary) -> void:
 	var nick: String = String(y.get("peace_news", ""))
 	if nick == "":
 		return
-	hero.tell(_parted_line(nick, bool(y.get("peace_left", false))), NOTE_COLOR)
+	var left: bool = bool(y.get("peace_left", false))
+	var line: String = _forfeit_line(nick, left) if bool(y.get("peace_won", false)) else _parted_line(nick, left)
+	hero.tell(line, NOTE_COLOR)
 	y.erase("peace_news")
 	y.erase("peace_left")
+	y.erase("peace_won")
 
 
 ## Вызов игроку остался без ответа до рассвета: тому, кто звал, — строка.
@@ -551,8 +597,11 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				if phase == Phase.FREE or int(y["target"]) != target:
 					return denied
 				_cancel_raids(id)
-				_tell_parted(y, false)
-				_end_pair(y, Result.PEACE if phase >= Phase.READY else Result.NONE)
+				if forfeits(y):
+					_forfeit(y, false)
+				else:
+					_tell_parted(y, false)
+					_end_pair(y, Result.PEACE if phase >= Phase.READY else Result.NONE)
 			_:
 				return denied
 	_dirty = true
@@ -1098,6 +1147,7 @@ func view(hero) -> Dictionary:
 	me.erase("trap_news")
 	me.erase("peace_news")   # отметки хоста (_tell_peace)
 	me.erase("peace_left")
+	me.erase("peace_won")
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -1280,7 +1330,7 @@ static func _valid(y: Variant) -> bool:
 		return false
 	# Вражду закончил соперник, пока хозяина не было (_tell_parted): необязательные поля.
 	if not y.get("peace_news", "") is String or y.get("peace_news", "").length() > 16 \
-			or not y.get("peace_left", false) is bool:
+			or not y.get("peace_left", false) is bool or not y.get("peace_won", false) is bool:
 		return false
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)

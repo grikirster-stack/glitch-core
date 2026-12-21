@@ -778,6 +778,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		var peace_label: String = Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить")
 		if phase == Fair.Phase.OFFER and (target > Fair.MERCHANT or me.get("called", false)):
 			peace_label = Tr.s("Отклонить")
+		# Позади после сыгранного раунда мир — это сдача (NeighborFair.forfeits): сказать до нажатия.
+		if Fair.forfeits(me):
+			peace_label = Tr.s("Сдаться")
+			rows.append(_info(Tr.s("Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться.")))
 		rows.append(_action(peace_label, rival, Fair.Act.PEACE, target))
 	elif int(me["result"]) != Fair.Result.NONE:
 		# «Мир» — итог вражды: без контекста строка общая со вкладкой журнала «Мир», и после «Помириться»

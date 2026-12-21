@@ -23027,6 +23027,14 @@ msgid "Мир"
 msgstr "Peace"
 
 #: scripts/world/farm_board.gd
+msgid "Сдаться"
+msgstr "Give up"
+
+#: scripts/world/farm_board.gd
+msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "You are behind. Giving up or leaving the fair hands the flag to your rival. You can still catch up."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Try a bigger pond: it can hold more fish right away, but the stock takes a few shifts to grow."
 
@@ -24696,6 +24704,18 @@ msgstr "The feud ended in peace · %s. No one gets the flag."
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов остался без ответа · %s."
 msgstr "Challenge went unanswered · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
+msgstr "You lost the feud: you gave up at wins %d–%d. The flag goes to your rival."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+msgstr "You won the feud · %s has left the fair. The flag is yours."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
+msgstr "You won the feud · %s gives up. The flag is yours."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
