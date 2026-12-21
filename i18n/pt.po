@@ -24256,6 +24256,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "O seu pacote já chegou — venha voando ver!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Todo mundo provou sua poção: os gatinhos brincaram de se transformar até o amanhecer. Obrigado!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Agora dá para ver a lava da janela, e não faz calor."
 
