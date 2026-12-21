@@ -615,7 +615,9 @@ func _shock_checks(c: Vector2i, r: int) -> void:
 	var guards: Dictionary = Blast.guard_cells(c, r + 2, Blast.depth(r) + 2)
 	var changes: Dictionary[Vector2i, int] = {}
 	Blast._pedestal = {}
+	Blast._scan_begin(c, r)
 	var moved: int = Blast._shock_mix(c, r, guards, changes)
+	Blast._scan_end()
 	var before: Dictionary = {}
 	var after: Dictionary = {}
 	var torn: int = 0
@@ -626,7 +628,7 @@ func _shock_checks(c: Vector2i, r: int) -> void:
 		after[now] = int(after.get(now, 0)) + 1
 		if absi(cell.x - c.x) <= 29 and absi(cell.y - c.y) <= 16 and now != was:
 			torn += 1
-	ok("волна перемешивает породу: полосы рвутся, а каждого блока в круге столько же, сколько было",
+	ok("волна перемешивает породу и пещеры: полосы рвутся, а каждого блока и пустоты в круге столько же, сколько было",
 			moved > 0 and torn >= 100 and before == after,
 			"сдвинуто клеток %d, из них в полосатой площадке %d, состав круга %s" % [
 					moved, torn, "тот же" if before == after else "другой"])

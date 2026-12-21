@@ -51,6 +51,10 @@ static var _spans: Dictionary[int, Vector2i] = {}
 ## Трава и мох стоят: зелёный верх в глубине выглядел бы ошибкой (уплотнённые — уже камень и мешаются).
 const MIXABLE: Array[int] = [IDs.T.STONE, IDs.T.SANDSTONE, IDs.T.DIRT, IDs.T.SAND,
 		IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.SULFUR_ORE, IDs.T.SCRAP_ORE, IDs.T.FOSSIL]
+## Природное, кроме MIXABLE: рядом с ним пустоту пещеры мешать можно. Рядом со всем остальным
+## (доски, стекло, двери, панели — блоки игрока и построек) клетки стоят.
+const NATURAL: Array[int] = [IDs.T.AIR, IDs.T.GRASS, IDs.T.MOSS, IDs.T.CRYSTAL_ORE, IDs.T.OBSIDIAN,
+		IDs.T.ATOM_GLASS, IDs.T.BEDROCK, IDs.T.TREE, IDs.T.LEAVES]
 ## Столбики породы под клетками под охраной в последнем проломе (_pedestals). Осыпь их не
 ## трогает: над пещерной щелью столбик осел бы на клетку, а клетка под охраной осталась бы
 ## висеть над ним (сид 31337, куст над пещерой).
@@ -579,19 +583,22 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 
 
 ## Ударная волна перемешивает породу во всём круге: по каждому лучу от центра блоки сдвигаются
-## наружу на несколько клеток, крайние уходят к самому пролому. Это перестановка: сколько было
-## каждого блока, столько и осталось, пустот и твёрдого не прибавилось — вода не просыпается,
-## копать бомбой не выходит, руды не больше. На глаз жилы и прослойки вытягиваются лучами от
-## центра, и видно, где прошла волна, даже глубоко под землёй. Клетки, которые уже заняли
-## пролом, завал, находки и лава, а также всё под охраной, стоят на месте. Сколько клеток
-## поменялось.
-static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> int:
+## наружу на несколько клеток, крайние уходят к самому пролому. Вместе с породой волна мнёт и
+## пустоты пещер: под землёй в круге почти один камень (бурый и фиолетовый — это подкраска по
+## глубине), и перестановка камня с камнем на глаз не видна — видно, как пещеры и жилы
+## вытягиваются лучами. Это перестановка: сколько было каждого блока и пустоты, столько и
+## осталось — копать бомбой не выходит, руды не больше. Стоят: пролом, завал, находки, лава,
+## всё под охраной, клетки в двух шагах от воды и лавы (стенки водоёма держат воду, как держали),
+## небо над землёй, клетки у построек, растений, предметов и героев и у блоков игрока (доски,
+## стекло, двери — комнату не засыпает). Сколько клеток поменялось.
+static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int],
+		fixed: Array[Dictionary] = []) -> int:
 	var shift: int = mix_shift(r)
 	if shift <= 0:
 		return 0
 	var ry: int = depth(r)
-	var aspect: float = float(ry) / float(r)
-	var bins: int = maxi(16, roundi(float(r) * Balance.BOMB_MIX_RAYS))
+	var w: int = World.W
+	var tiles: PackedByteArray = World.tiles
 	var mixable := PackedByteArray()
 	mixable.resize(IDs.TILE_COUNT)
 	var dense := PackedByteArray()
@@ -600,50 +607,197 @@ static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Di
 		dense[tid] = _compressed(tid)
 	for tid: int in MIXABLE:
 		mixable[tid] = 1
-	var tiles: PackedByteArray = World.tiles
-	var w: int = World.W
-	var h: int = World.H
-	var wedges: Array[PackedInt64Array] = []
-	wedges.resize(bins)
-	for o: Vector2i in offsets(r):
-		var c: Vector2i = center + o
-		if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h:
-			continue
-		var was: int = tiles[c.y * w + c.x]
-		# Перемешиваем породу — нетронутую и уплотнённую. Что стало другим (пролом, находки,
-		# лава), стоит. Раньше нетронутая земля не мешалась вовсе: под землёй бурый слой стоял
-		# как был, и перемешивание было видно только в камне, который и так пёстрый.
-		var now: int = changes.get(c, was)
-		if mixable[was] == 0 or (now != was and now != dense[was]):
-			continue
-		if guards.has(c) or _pedestal.has(c) or World.machines.has(c) or (not Game.creative and World.is_protected(c)):
-			continue
-		var along := Vector2(float(o.x), float(o.y) / aspect)
-		var key: int = int(along.length() / float(r) * 1000000.0)
-		var bin: int = int((along.angle() + PI) / TAU * float(bins)) % bins
-		wedges[bin].append((key << 32) | (c.y * w + c.x))
+	var box: Rect2i = Rect2i(center - Vector2i(r + 1, ry + 1), Vector2i(r * 2 + 3, ry * 2 + 3)) \
+			.intersection(Rect2i(1, 1, w - 2, World.H - 2))
+	var blocked: PackedByteArray = _mix_blocked(center, r, box, guards, changes, fixed)
+	var fenced: bool = not Game.creative and _protected_near(box)
+	var walls := PackedInt32Array()
+	walls.resize(r * 2 + 1)
+	for i in walls.size():
+		walls[i] = World.wall_top(clampi(center.x - r + i, 0, w - 1))
+	var span: int = r * 2 + 1
 	var moved: int = 0
-	for bin in bins:
-		var ray: PackedInt64Array = wedges[bin]
-		var n: int = ray.size()
+	var ray_index: int = 0
+	for ray: PackedInt32Array in _mix_rays(r):
+		ray_index += 1
+		var cells := PackedInt32Array()
+		var stuff := PackedInt32Array()
+		for code: int in ray:
+			var ox: int = code % span - r
+			var oy: int = code / span - ry
+			var c := Vector2i(center.x + ox, center.y + oy)
+			if not box.has_point(c) or blocked[(c.y - box.position.y) * box.size.x + c.x - box.position.x] != 0:
+				continue
+			# Выше задней стены — небо и вал: там ничего не мешаем.
+			if c.y <= walls[ox + r] + 1:
+				continue
+			var idx: int = c.y * w + c.x
+			var was: int = tiles[idx]
+			var now: int = changes.get(c, was)
+			if was == IDs.T.AIR:
+				# Пустота пещеры, не новый пролом.
+				if now != IDs.T.AIR:
+					continue
+			# Порода — нетронутая и уплотнённая. Что стало другим (пролом, находки, лава), стоит.
+			elif mixable[was] == 0 or (now != was and now != dense[was]):
+				continue
+			if fenced and World.is_protected(c):
+				continue
+			cells.append(idx)
+			stuff.append(now)
+		var n: int = cells.size()
 		if n < 3:
 			continue
-		ray.sort()
 		# Сдвиг на луче от 0,45 до 1,35 среднего: соседние лучи разные, жилы рвутся «звездой».
-		var k: int = clampi(roundi(float(shift) * (0.45 + 0.009 * float(mix(Vector2i(bin, r)) % 101))), 1, n - 1)
-		var stuff := PackedInt32Array()
-		stuff.resize(n)
-		for i in n:
-			var idx: int = ray[i] & 0xFFFFFFFF
-			var cell := Vector2i(idx % w, idx / w)
-			stuff[i] = changes.get(cell, tiles[idx])
+		var k: int = clampi(roundi(float(shift) * (0.45 + 0.009 * float(mix(Vector2i(ray_index - 1, r)) % 101))), 1, n - 1)
 		for i in n:
 			var took: int = stuff[(i - k + n) % n]
 			if took != stuff[i]:
-				var idx: int = ray[i] & 0xFFFFFFFF
-				changes[Vector2i(idx % w, idx / w)] = took
+				changes[Vector2i(cells[i] % w, cells[i] / w)] = took
 				moved += 1
 	return moved
+
+
+## Лучи круга радиуса r для перемешивания: на каждый луч — клетки круга в его секторе от центра
+## к краю, закодированные как (dy + depth) × (2r + 1) + (dx + r). Круг эллиптический (depth(r)
+## по вертикали), расстояние и угол меряем в «круглых» координатах. Считаем один раз на радиус.
+static var _rays_cache: Dictionary = {}
+
+
+static func _mix_rays(r: int) -> Array[PackedInt32Array]:
+	if _rays_cache.has(r):
+		return _rays_cache[r]
+	var ry: int = depth(r)
+	var aspect: float = float(ry) / float(r)
+	var bins: int = maxi(16, roundi(float(r) * Balance.BOMB_MIX_RAYS))
+	var span: int = r * 2 + 1
+	var keyed: Array[PackedInt64Array] = []
+	keyed.resize(bins)
+	for o: Vector2i in offsets(r):
+		var along := Vector2(float(o.x), float(o.y) / aspect)
+		var key: int = int(along.length() / float(r) * 1000000.0)
+		var bin: int = int((along.angle() + PI) / TAU * float(bins)) % bins
+		keyed[bin].append((key << 32) | ((o.y + ry) * span + o.x + r))
+	var rays: Array[PackedInt32Array] = []
+	for bin in bins:
+		var list: PackedInt64Array = keyed[bin]
+		list.sort()
+		var ray := PackedInt32Array()
+		for v: int in list:
+			ray.append(v & 0xFFFFFFFF)
+		rays.append(ray)
+	_rays_cache[r] = rays
+	return rays
+
+
+## Маска клеток рамки box, которые перемешивание не трогает (1 — стоит): в двух шагах от воды и
+## лавы, рядом с блоком не природы (доски, стекло, двери — комната игрока), под охраной, у
+## построек, растений, предметов, героев, новых клеток жидкости из плана и всё, что этот взрыв
+## уже записал в мир (fixed: чаша, вал, застывшая лава).
+static func _mix_blocked(center: Vector2i, r: int, box: Rect2i, guards: Dictionary,
+		changes: Dictionary[Vector2i, int], fixed: Array[Dictionary] = []) -> PackedByteArray:
+	var bw: int = box.size.x
+	var bh: int = box.size.y
+	var blocked := PackedByteArray()
+	blocked.resize(bw * bh)
+	var natural := PackedByteArray()
+	natural.resize(IDs.TILE_COUNT)
+	for tid: int in MIXABLE:
+		natural[tid] = 1
+	for tid: int in NATURAL:
+		natural[tid] = 1
+	var liquid := PackedByteArray()
+	liquid.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		liquid[tid] = 1 if DB.is_liquid(tid) else 0
+	var tiles: PackedByteArray = World.tiles
+	var fluid: PackedByteArray = World.fluid
+	var lava: PackedByteArray = World.lava
+	var has_fluid: bool = fluid.size() == tiles.size()
+	var has_lava: bool = lava.size() == tiles.size()
+	var w: int = World.W
+	var h: int = World.H
+	var marks: Array[Vector3i] = []   # (x, y, запас)
+	# Вода и лава — с запасом в две клетки; не природа — в одну.
+	for y in range(maxi(box.position.y - 2, 0), mini(box.end.y + 2, h)):
+		for x in range(maxi(box.position.x - 2, 0), mini(box.end.x + 2, w)):
+			var idx: int = y * w + x
+			if liquid[tiles[idx]] != 0 or (has_fluid and fluid[idx] > 0) or (has_lava and lava[idx] > 0):
+				marks.append(Vector3i(x, y, 2))
+			elif natural[tiles[idx]] == 0:
+				marks.append(Vector3i(x, y, 1))
+	for c: Vector2i in changes:
+		if DB.is_liquid(changes[c]):
+			marks.append(Vector3i(c.x, c.y, 2))
+	for c: Vector2i in guards:
+		marks.append(Vector3i(c.x, c.y, 0))
+	# Уже записанное этим взрывом в мир (чаша, вал, застывшая лава): воздух чаши под прежним
+	# рельефом — не пещера, блоки вала — не порода; перемешав их, волна ставила столб посреди воронки.
+	for part: Dictionary in fixed:
+		for c: Vector2i in part:
+			marks.append(Vector3i(c.x, c.y, 0))
+	for c: Vector2i in _pedestal:
+		marks.append(Vector3i(c.x, c.y, 0))
+	for c: Vector2i in _mix_keep(center, r):
+		marks.append(Vector3i(c.x, c.y, 1))
+	for m: Vector3i in marks:
+		for y in range(maxi(m.y - m.z, box.position.y), mini(m.y + m.z + 1, box.end.y)):
+			var row: int = (y - box.position.y) * bw - box.position.x
+			for x in range(maxi(m.x - m.z, box.position.x), mini(m.x + m.z + 1, box.end.x)):
+				blocked[row + x] = 1
+	return blocked
+
+
+## Есть ли в области area участок соседа по ярмарке или защищённый дом (World.is_protected):
+## нет — проверку каждой клетки можно пропустить (обычно так: заряд у домов не горит).
+static func _protected_near(area: Rect2i) -> bool:
+	for site: Vector2i in Game.fair.sites.lots.values():
+		if Rect2i(site - Vector2i(24, 10), Vector2i(49, 21)).intersects(area):
+			return true
+	for rect in World.protected_rects:
+		if (rect as Rect2i).intersects(area):
+			return true
+	return false
+
+
+## Где стоят постройки, растения (и коровки), лежащие предметы и тела героев, теней и
+## котиков-мобов: рядом с ними перемешивание клеток не трогает (_mix_blocked).
+static func _mix_keep(center: Vector2i, r: int) -> Array[Vector2i]:
+	var spots: Array[Vector2i] = []
+	var area := Rect2i(center - Vector2i(r + 2, depth(r) + 2), Vector2i(r * 2 + 5, depth(r) * 2 + 5))
+	for c: Vector2i in World.machines:
+		if area.has_point(c):
+			spots.append(c)
+	for plant in World.plants:
+		if not is_instance_valid(plant):
+			continue
+		for at: Vector2 in [plant.home_pos, plant.global_position]:
+			var cell: Vector2i = World.world_to_cell(at)
+			if area.has_point(cell):
+				spots.append(cell)
+	var scene: Node = World.get_tree().current_scene
+	if scene != null:
+		for node in scene.get_children():
+			if node is ItemEntity:
+				var cell: Vector2i = World.world_to_cell((node as Node2D).global_position)
+				if area.has_point(cell):
+					spots.append(cell)
+	var bodies: Array[Rect2] = _scan_bodies
+	if not _scan_box.has_area():
+		bodies = []
+		var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+		var others: Array = World.get_tree().get_nodes_in_group("phantom") + World.get_tree().get_nodes_in_group("cat_mob")
+		for n in heroes + others:
+			if n != null and is_instance_valid(n):
+				bodies.append(Rect2((n as Node2D).global_position - Vector2(6.0, 11.0), Vector2(12.0, 22.0)))
+	for body: Rect2 in bodies:
+		var from: Vector2i = World.world_to_cell(body.position)
+		var to: Vector2i = World.world_to_cell(body.end)
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				if area.has_point(Vector2i(x, y)):
+					spots.append(Vector2i(x, y))
+	return spots
 
 
 ## Последняя осыпь волны. После пролома, чаши, вала и перемешивания в воронке оставались
@@ -655,55 +809,72 @@ static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Di
 ## мокрое стоят. Сколько блоков сдвинулось.
 static func _tidy(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> int:
 	var bottom: int = mini(center.y + depth(r) + 4, World.H - 2)
-	var queue: Array[Vector2i] = []
-	var seen: Dictionary = {}
+	var w: int = World.W
+	# Работаем по копии карты с уже записанным планом: форму проверяем чтением массива, без
+	# словаря на каждую клетку.
+	var virt: PackedByteArray = World.tiles.duplicate()
+	var solid := PackedByteArray()
+	solid.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		solid[tid] = 1 if DB.tile_solid(tid) else 0
+	# Очередь — номера клеток сверху вниз: родная сортировка чисел, без сравнения лямбдой.
+	var order := PackedInt64Array()
 	for c: Vector2i in changes:
-		if changes[c] != IDs.T.AIR and World.get_tile_v(c) != IDs.T.AIR:
+		var idx: int = c.y * w + c.x
+		virt[idx] = changes[c]
+		if changes[c] != IDs.T.AIR and World.tiles[idx] != IDs.T.AIR:
 			continue
-		for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			var at: Vector2i = c + offset
-			if not seen.has(at):
-				seen[at] = true
-				queue.append(at)
-	queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return a.y < b.y if a.y != b.y else a.x < b.x)
+		order.append(idx)
+		order.append(idx - w)
+		order.append(idx + w)
+		order.append(idx - 1)
+		order.append(idx + 1)
+	order.sort()
+	var queue := PackedInt32Array()
+	var last_idx: int = -1
+	for idx: int in order:
+		if idx != last_idx and idx > w and idx < virt.size() - w:
+			queue.append(idx)
+		last_idx = idx
 	var moved: int = 0
 	var head: int = 0
-	while head < queue.size() and head < 40000:
-		var c: Vector2i = queue[head]
+	while head < queue.size() and head < 60000:
+		var idx: int = queue[head]
 		head += 1
-		if not _tidy_loose(c, guards, changes):
+		# Сначала дешёвое — форма: у висящей клетки и у верха столбика пусто слева, справа и сверху.
+		if solid[virt[idx]] == 0 or solid[virt[idx - 1]] != 0 or solid[virt[idx + 1]] != 0 or solid[virt[idx - w]] != 0:
 			continue
-		var left: bool = DB.tile_solid(_blast_tile(c + Vector2i.LEFT, changes))
-		var right: bool = DB.tile_solid(_blast_tile(c + Vector2i.RIGHT, changes))
-		var up: bool = DB.tile_solid(_blast_tile(c + Vector2i.UP, changes))
-		var down: bool = DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes))
-		if left or right or up:
+		var c := Vector2i(idx % w, idx / w)
+		if not _tidy_loose(c, virt[idx], guards, changes):
 			continue
 		var to := Vector2i(-1, -1)
-		if not down:
-			to = _tidy_landing(c.x, c.y + 1, bottom, changes)
+		if solid[virt[idx + w]] == 0:
+			to = _tidy_landing(c.x, c.y + 1, bottom, virt, solid)
 		else:
-			var below: Vector2i = c + Vector2i.DOWN
-			if DB.tile_solid(_blast_tile(below + Vector2i.LEFT, changes)) or DB.tile_solid(_blast_tile(below + Vector2i.RIGHT, changes)):
+			var below: int = idx + w
+			if solid[virt[below - 1]] != 0 or solid[virt[below + 1]] != 0:
 				continue
-			var west: Vector2i = _tidy_landing(c.x - 1, c.y, bottom, changes)
-			var east: Vector2i = _tidy_landing(c.x + 1, c.y, bottom, changes)
+			var west: Vector2i = _tidy_landing(c.x - 1, c.y, bottom, virt, solid)
+			var east: Vector2i = _tidy_landing(c.x + 1, c.y, bottom, virt, solid)
 			to = west if west.y > east.y or (west.y == east.y and mix(c) % 2 == 0) else east
 		if to.y <= c.y or not _landing_open(to, guards):
 			continue
-		changes[to] = _blast_tile(c, changes)
+		var tid: int = virt[idx]
+		var to_idx: int = to.y * w + to.x
+		changes[to] = tid
 		changes[c] = IDs.T.AIR
+		virt[to_idx] = tid
+		virt[idx] = IDs.T.AIR
 		moved += 1
-		for again: Vector2i in [c + Vector2i.DOWN, to, to + Vector2i.LEFT, to + Vector2i.RIGHT]:
+		for again: int in [idx + w, to_idx, to_idx - 1, to_idx + 1]:
 			queue.append(again)
 	return moved
 
 
-## Сдвинет ли последняя осыпь клетку c: природная порода или то, что положил сам взрыв.
-static func _tidy_loose(c: Vector2i, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> bool:
-	var tid: int = _blast_tile(c, changes)
-	if not DB.tile_solid(tid) or not (soft_tile(tid) or LOOSE_HARD.has(tid)):
+## Сдвинет ли последняя осыпь клетку c с блоком tid: природная порода или то, что положил сам
+## взрыв. Доски и стекло игрока, клетки под охраной, постройки и мокрое стоят.
+static func _tidy_loose(c: Vector2i, tid: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> bool:
+	if not (soft_tile(tid) or LOOSE_HARD.has(tid)):
 		return false
 	if not MIXABLE.has(tid) and not MELTABLE.has(tid) and not changes.has(c):
 		return false
@@ -713,17 +884,17 @@ static func _tidy_loose(c: Vector2i, guards: Dictionary, changes: Dictionary[Vec
 
 ## Куда ляжет блок, падающий в столбце x с высоты from: первая пустая клетка над опорой.
 ## (−1, −1) — опоры нет до bottom или по пути мокро.
-static func _tidy_landing(x: int, from: int, bottom: int, changes: Dictionary[Vector2i, int]) -> Vector2i:
+static func _tidy_landing(x: int, from: int, bottom: int, virt: PackedByteArray, solid: PackedByteArray) -> Vector2i:
 	if x < 1 or x >= World.W - 1:
 		return Vector2i(-1, -1)
+	var w: int = World.W
 	for y in range(from, bottom + 1):
-		var c := Vector2i(x, y)
-		if DB.tile_solid(_blast_tile(c, changes)):
+		if solid[virt[y * w + x]] != 0:
 			return Vector2i(-1, -1)
-		if not _dry(c):
+		if not _dry(Vector2i(x, y)):
 			return Vector2i(-1, -1)
-		if DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)):
-			return c
+		if solid[virt[(y + 1) * w + x]] != 0:
+			return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
 
@@ -1229,8 +1400,13 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		_void_spent = 0
 		out["melted"] = _melt_pockets(center, r, guards, moves, changes)
 		aftermath(center, r, guards, out, changes, moves)
-		out["mixed"] = _shock_mix(center, r, guards, changes)
+		var mix_start: int = Time.get_ticks_usec()
+		var fixed: Array[Dictionary] = [bowl_changes, cooled]
+		out["mixed"] = _shock_mix(center, r, guards, changes, fixed)
+		out["mix_us"] = Time.get_ticks_usec() - mix_start
+		var tidy_start: int = Time.get_ticks_usec()
 		out["tidied"] = _tidy(center, r, guards, changes)
+		out["tidy_us"] = Time.get_ticks_usec() - tidy_start
 		out["plan_us"] = Time.get_ticks_usec() - start
 		var sample: Array[Vector3i] = _rock_sample(moves, changes, bowl_moves)
 		out["flown"] = sample.size()
