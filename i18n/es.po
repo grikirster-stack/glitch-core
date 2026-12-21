@@ -22937,6 +22937,14 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Por ahora tu rival es más fuerte. Puedes rechazar o mejorar primero tu granja."
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду."
+msgstr "%s te reta a un duelo."
+
+#: scripts/world/farm_board.gd
+msgid "Реванш! %s снова вызывает тебя на вражду."
+msgstr "¡Revancha! %s te reta a otro duelo."
+
+#: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
 msgstr "Cobertura: %d casillas · %d pts."
 
@@ -24526,6 +24534,14 @@ msgstr "Copito no se rinde: hizo su estanque más hondo y plantó otro manzano �
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "¡Te han retado en la feria! Responde en el diario de la granja antes del amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
+msgstr "¡%s te reta a un duelo! Responde en el diario de la granja antes del amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
+msgstr "¡Revancha! %s te reta a otro duelo. Responde en el diario de la granja antes del amanecer."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
