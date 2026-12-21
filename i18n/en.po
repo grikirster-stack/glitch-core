@@ -24617,6 +24617,10 @@ msgid "Ловушка! Тебя накрыла взрывная волна у ч
 msgstr "A trap! A blast caught you by someone else's bank. This farm is closed to you until dawn."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "A trap! A sensor spotted you by someone else's bank, and the charge went off. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Your own buildings by someone else's bank block its defense. This farm is closed to you until dawn."
 

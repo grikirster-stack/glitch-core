@@ -19,6 +19,9 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    клиента, в журнале «Отклонить»; Аня отклоняет — вражды нет (сосед вызывает сам, #1516);
 ##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина; у его копилки
 ##    хлопает заряд — налёт второго сорван, двор для него закрыт до рассвета (ловушка, #1516);
+##  * следующей ночью у копилки вышедшего стоит настоящая схема «Охрана двора»: второй встал на
+##    краю круга датчика «ЧУЖОЙ», волна заряда до него не достала — двор всё равно закрыт до
+##    рассвета, ему строка «тебя заметил датчик» (ловушку не спугнуть, #1516);
 ##    новой ночью второй уносит из его копилки три рыбки в свою;
 ##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс, а в ленте — строку о налёте
 ##    и начавшейся вражде (сам он о налёте не слышал); книги ярмарки — в файле мира сервера, в общем
@@ -176,6 +179,7 @@ func run_host() -> void:
 			and bank.fish == 9 and dest.fish == 0 and Game.fair.view(anya).get("phase") == Fair.Phase.FREE
 			and _row(anya, id_b).get("bank") == Vector2i(-1, -1))
 	await barrier("trapped", 1)
+	await _scare_night(anya, uid_a, uid_b, id_b)
 	_next_day()
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	ok("новая ночь: запрет снят, сервер снова поставил Аню у копилки", not Game.fair._trap_hit(uid_a, id_b)
@@ -195,6 +199,86 @@ func run_host() -> void:
 	await barrier("done", -1, 60.0)
 	_realm_off()
 	finish()
+
+
+## Ловушку не спугнуть (#1516). Новой ночью у второй копилки Бориса стоит настоящая схема «Охрана
+## двора»: огонёк светит в датчик «ЧУЖОЙ», за датчиком на луче — заряд. Сервер ставит Аню на край
+## круга датчика: до заряда девять клеток, волна динамита достаёт на 5,6. Раньше заряд хлопал
+## впустую, и двор оставался открыт. Теперь двор закрыт до рассвета: датчик её видел.
+func _scare_night(anya: Player, uid_a: int, uid_b: int, id_b: int) -> void:
+	_next_day()
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	var site: Vector2i = _blast_site(uid_b, anya.global_position)
+	ok("нашлась площадка, где сервер разрешает Борису взрыв", site.x >= 0)
+	if site.x < 0:
+		await barrier("scared", 1)
+		return
+	for x in range(site.x - 10, site.x + 10):
+		for y in range(site.y - 8, site.y + 1):
+			World.set_tile(x, y, IDs.T.AIR)
+		for y in range(site.y + 1, site.y + 5):
+			World.set_tile(x, y, IDs.T.STONE)
+	var parts: Dictionary = {}
+	for row in [["Pail", 0], ["Burner", 2], ["Sensor", 4], ["Dynamite", 6]]:
+		var at: Vector2i = site + Vector2i(int(row[1]), 0)
+		MachineBase.place_machine(String(row[0]), at)
+		var part: MachineBase = World.machines.get(at)
+		part.placed_by = uid_b
+		parts[row[0]] = part
+	var shelf_bank: FishPail = parts["Pail"]
+	shelf_bank.owner_uid = uid_b
+	var burner: Burner = parts["Burner"]
+	while burner.dir != 0:
+		burner.turn()
+	burner.add_fuel(IDs.I.COAL, 2)
+	var sensor: BeamSensor = parts["Sensor"]
+	sensor.dir = BeamSensor.MODE_STRANGER
+	sensor._on_turned()
+	var charge: Dynamite = parts["Dynamite"]
+	var charge_cell: Vector2i = charge.cell
+	Workers.forget_places()
+	await wait(0.8)
+	ok("чужих у второй копилки Бориса нет: датчик луч не пускает, заряд тихий", is_instance_valid(charge) and not charge.lit()
+			and not sensor.on and not Game.fair._trap_hit(uid_a, id_b))
+	var edge: Vector2 = sensor.global_position + Vector2(-(Balance.SENSOR_RANGE - 1.0) * World.TILE, 0.0)
+	# Мягкая посадка после волны прошлой ночи ещё идёт: новая волна её подняла бы.
+	var soft: float = anya.blast_soft
+	var placed: bool = await teleport_proxy(anya, edge, 6.0)
+	var lit: bool = await wait_until(func() -> bool:
+		return not World.machines.has(charge_cell) or (charge.lit() and charge.by_beam), 4.0)
+	ok("сервер поставил Аню на край круга датчика — луч зажёг фитиль заряда Бориса", placed and lit)
+	var boom: bool = await wait_until(func() -> bool: return not World.machines.has(charge_cell), Balance.DYNAMITE_FUSE + 4.0)
+	var shut: bool = await wait_until(func() -> bool: return Game.fair._trap_hit(uid_a, id_b), 3.0)
+	ok("заряд хлопнул, волна до Ани не достала — двор Бориса всё равно закрыт для неё до рассвета", boom and shut
+			and anya.blast_soft <= soft and _row(anya, id_b).get("bank") == Vector2i(-1, -1),
+			"мягкая посадка %.1f → %.1f с" % [soft, anya.blast_soft])
+	await barrier("scared", 1)
+	for part in [shelf_bank, burner, sensor]:
+		if is_instance_valid(part):
+			part.dismantle()
+	Workers.forget_places()
+
+
+## Клетка над землёй, где сервер разрешает игроку uid взрыв динамита и откуда до точки avoid не
+## ближе сорока клеток: там встают вторая копилка и схема.
+func _blast_site(uid: int, avoid: Vector2) -> Vector2i:
+	var bx: int = World.beacon_cell.x
+	for side in [1, -1]:
+		for k in range(8, 60):
+			var x0: int = bx + side * k * 5
+			if x0 < 16 or x0 >= World.W - 16:
+				continue
+			var at := Vector2i(x0, World.surface[x0] - 1)
+			if absf(World.cell_to_world(at).x - avoid.x) < 40.0 * World.TILE:
+				continue
+			var free: bool = true
+			for dx in [-8, -4, 0, 4, 8]:
+				if Blast.refusal_pack(at + Vector2i(dx, 0), Balance.DYNAMITE_RADIUS, uid) != "":
+					free = false
+					break
+			if free:
+				return at
+	return Vector2i(-1, -1)
 
 
 ## Таблица созвездия (#1516): сервер — мир «Мурград» в папке созвездия, рядом карточка
@@ -352,6 +436,13 @@ func run_client(i: int) -> void:
 		return _own_row(rival).get("bank", Vector2i(0, 0)) == Vector2i(-1, -1), 10.0)
 	ok("Ане — ловушка: строка в ленте, адрес копилки Бориса закрыт", told and closed, str(_own_row(rival)))
 	await barrier("trapped", -1, LONG_WAIT)
+	var spotted: bool = await wait_until(func() -> bool:
+		return notes_with("Ловушка! Тебя заметил датчик у чужой копилки") >= 1, LONG_WAIT)
+	var shut_again: bool = await wait_until(func() -> bool:
+		return _own_row(rival).get("bank", Vector2i(0, 0)) == Vector2i(-1, -1), 10.0)
+	ok("Ане — «тебя заметил датчик»: волна её не накрывала, а адрес копилки Бориса закрыт", spotted and shut_again,
+			str(_own_row(rival)))
+	await barrier("scared", -1, LONG_WAIT)
 	await barrier("alone", -1, LONG_WAIT)
 	ok("Аня видит: Бориса нет в сети, адрес его копилки открыт", await wait_until(func() -> bool:
 		var row: Dictionary = _own_row(rival)
