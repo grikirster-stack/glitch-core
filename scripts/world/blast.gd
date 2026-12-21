@@ -31,6 +31,10 @@ const ADJACENT: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Ve
 ## Крепкое, что всё же осыпается, если повисло над проломом: это порода, а не постройка.
 ## Панели, сталь, двери базы и коренная порода висят, как висели.
 const LOOSE_HARD: Array[int] = [IDs.T.CRYSTAL_ORE, IDs.T.OBSIDIAN]
+## Срез неба: меньше стольких открытых столбцов подряд — это шахта, а не воронка.
+const SKY_RUN: int = 4
+## Клиент считает срез неба через столько секунд после события взрыва.
+const SKY_DELAYS: Array[float] = [1.0, 3.0]
 ## Столько клеток тумана широкая волна снимает за кадр после взрыва.
 const REVEAL_STEP: int = 900
 ## На столько клеток над рельефом ищем воздух для завала (он не выше семи блоков).
@@ -515,7 +519,7 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 
 
 ## После отрыва: спрессовать то, чему нет места в завале, обрушить то, что осталось висеть,
-## и запомнить вертикальный размах пролома по столбцам — для среза задней стены (_open_sky).
+## и запомнить вертикальный размах пролома по столбцам — по нему считается осыпь (_collapse).
 static func _settle(center: Vector2i, pressed: Array[Vector2i], hollow: Dictionary, guards: Dictionary,
 		changes: Dictionary[Vector2i, int], moves: Array[Vector3i]) -> void:
 	_press(center, pressed, hollow, guards, changes, moves)
@@ -658,23 +662,50 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 	return count_melted
 
 
-## Столбцы пролома, открытые небу после взрыва: столбец → строка, ниже которой снова стена.
-## Столбец открыт, если под самым рельефом теперь пусто (один клочок под охраной на кромке
-## не в счёт: он висит над воронкой). Под нетронутой землёй стена остаётся, это уже пещера.
-## Срез идёт до самой глубокой пустой клетки пролома в столбце. Вызывается после записи
-## клеток в мир.
-static func _open_sky() -> Dictionary[int, int]:
-	var rows: Dictionary[int, int] = {}
-	for x: int in _spans:
+## Столбцы у заряда, открытые небу после взрыва: столбец → строка, ниже которой снова стена.
+## Считается только по клеткам мира, без памяти о самом взрыве: хост сразу после записи клеток
+## и клиент, когда клетки дошли, получают один и тот же срез — протокол для этого не нужен.
+##  * Столбец открыт, если под самым рельефом пусто (клочок на самой кромке не в счёт).
+##  * Срез идёт вниз, пока пусто и сухо; одинокий блок, висящий над пустотой, небо не закрывает.
+##  * Узкая шахта — не воронка: срезаются только полосы от SKY_RUN открытых столбцов подряд.
+static func open_sky(center: Vector2i, r: int) -> Dictionary[int, int]:
+	var half: int = (Balance.BOMB_WIDE_ROCK_CORE if r == Balance.BOMB_WIDE_RADIUS else mini(r, Balance.BOMB_ROCK_CORE)) + 2
+	var floor_row: int = mini(center.y + half + 4, World.H - 2)
+	var found: Dictionary[int, int] = {}
+	for x in range(maxi(center.x - half, 0), mini(center.x + half, World.W - 1) + 1):
 		var top: int = World.wall_top(x)
-		var from: int = top if World.get_tile(x, top) == IDs.T.AIR else top + 1
-		if from >= World.H or World.get_tile(x, from) != IDs.T.AIR or not _dry(Vector2i(x, from)):
-			continue
-		for y in range(_spans[x].y, from - 1, -1):
-			if World.get_tile(x, y) == IDs.T.AIR and _dry(Vector2i(x, y)):
-				rows[x] = y
+		var y: int = top if World.get_tile(x, top) == IDs.T.AIR else top + 1
+		var last: int = -1
+		while y <= floor_row:
+			var c := Vector2i(x, y)
+			var tid: int = World.get_tile(x, y)
+			if tid == IDs.T.AIR and _dry(c):
+				last = y
+			elif not DB.tile_solid(tid) or World.get_tile(x, y + 1) != IDs.T.AIR \
+					or World.is_solid_cell(c + Vector2i.LEFT) or World.is_solid_cell(c + Vector2i.RIGHT):
 				break
+			y += 1
+		if last > top:
+			found[x] = last
+	var rows: Dictionary[int, int] = {}
+	for x: int in found:
+		var run: int = 1
+		var left: int = x - 1
+		while found.has(left):
+			run += 1
+			left -= 1
+		var right: int = x + 1
+		while found.has(right):
+			run += 1
+			right += 1
+		if run >= SKY_RUN:
+			rows[x] = found[x]
 	return rows
+
+
+## Клиент: срез неба по клеткам, которые уже пришли от хоста (Blast.on_fx ставит таймеры).
+static func _cut_sky_here(center: Vector2i, r: int) -> void:
+	World.cut_sky(open_sky(center, r))
 
 
 ## Столбцы героев в зоне пролома. Волна роняет героя в новую полость, и лава на его пути
@@ -782,9 +813,9 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		var commit_start: int = Time.get_ticks_usec()
 		World.apply_blast_cells(changes)
 		out["commit_us"] = Time.get_ticks_usec() - commit_start
-		# В сети срез клиентам не уходит: там воронка остаётся с задней стеной у всех одинаково.
-		if not Net.is_online():
-			out["sky_columns"] = World.cut_sky(_open_sky())
+		# Срез неба хост считает по записанным клеткам; клиент — по тем же клеткам, когда они
+		# дойдут (on_fx). Вошедшему позже срез приходит в снимке мира.
+		out["sky_columns"] = World.cut_sky(open_sky(center, r))
 		_scan_end()
 		if r == Balance.BOMB_WIDE_RADIUS:
 			# Туман над всей зоной снимаем после взрыва порциями: семь тысяч клеток разом —
@@ -1005,6 +1036,12 @@ static func on_fx(at: Vector2, arg: int, scenery: Dictionary = {}, rocks: Packed
 			var changes: Dictionary[Vector2i, int] = compaction(c, r, guards, disc(c, r))
 			scenery = UI.world_fx.capture_atom_ground(c, r, changes, _unpack_rocks(c, rocks))
 		UI.world_fx.spawn_blast(at, (float(r) + 0.5) * float(World.TILE), atomic, scenery)
+	if atomic and r > 0 and not Net.is_authority():
+		# Клиент: клетки пролома идут следом за событием. Срез неба считаем, когда они на
+		# месте; второй раз — на случай задержавшейся пачки (срез только опускает стену).
+		var cell: Vector2i = World.world_to_cell(at)
+		for delay in SKY_DELAYS:
+			World.get_tree().create_timer(delay).timeout.connect(_cut_sky_here.bind(cell, r))
 	var hero: Player = Game.player as Player
 	if hero != null and is_instance_valid(hero) and _wave_hits(hero.global_position - at, r):
 		hero.blast_toss(at, toss_reach(r), Balance.BOMB_TOSS if atomic else Balance.DYNAMITE_TOSS)
