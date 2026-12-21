@@ -9378,6 +9378,10 @@ msgstr "Kuştan tüy düştü! Eline al ve “inşa” modunda dokun — uçars�
 msgid "Вода смыла плюх!"
 msgstr "Su lekeyi temizledi!"
 
+#: scripts/entities/bird_splash.gd
+msgid "%s: «Опять чайки!»"
+msgstr "%s: “Yine martılar!”"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Belediye binasının saatini gördün mü? Tıkır tıkır işliyor!"
@@ -22737,6 +22741,14 @@ msgid "До обгона ещё рыбки: %s. При тех же зарпла�
 msgstr "Sırada yükselmek için gereken balık: %s. Ücretler ve diğer puanlar değişmezse."
 
 #: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
+msgstr "Senden yukarıda kimse yok. Çiftliğinin rekoru %d puan: onu geç ya da bir komşuya meydan oku. Düelloyu kazanan bayrak alır."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
+msgstr "Senden yukarıda kimse yok. Bir komşuya meydan oku: düelloyu kazanan bayrak alır."
+
+#: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
 msgstr "Rekora kalan: %d puan."
 
@@ -22851,6 +22863,10 @@ msgstr "Diğer dünyalarda panayırın en iyi çiftlikleri:"
 #: scripts/world/farm_board.gd
 msgid "Место %d · %s"
 msgstr "Sıra %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "%s · рекорд %d"
+msgstr "%s · rekor %d"
 
 #: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
@@ -23007,6 +23023,14 @@ msgstr "Rakibin son bonusu — %s."
 #: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s · из копилки унесено %d."
 msgstr "Son baskın · %d. gün · %s kumbaradan %d aldı."
+
+#: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Tuzak da korur: plan defterindeki “Çiftlik savunması”. Patlaması baskını şafağa kadar durdurur."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Tuzak çalıştı · %d. gün · %s · baskın bozuldu."
 
 #: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
@@ -24543,6 +24567,18 @@ msgid "Налёт сорвался."
 msgstr "Baskın yarıda kaldı."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "Tuzak seni kaçırdı: şafağa kadar bu çiftliğe baskın yapamazsın."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "Tuzak! Patlama baskını bozdu. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Sen yokken tuzak çalıştı · %s · baskın bozuldu."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."
 msgstr "Baskın başarılı! Kumbarana +%d."
 
@@ -24606,6 +24642,14 @@ msgstr "Rövanş! %s sana yine meydan okuyor. Şafaktan önce çiftlik defterind
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Panayır · bu vardiyada %d puan. Sonuçlar ve meydan okumalar çiftlik defterinde."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
+msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Önceki: %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
+msgstr "Düello başladı · %s. İlk tur bugünkü vardiya: puanlar şafakta karşılaştırılır."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

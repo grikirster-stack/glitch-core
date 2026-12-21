@@ -122,9 +122,12 @@ func run_host() -> void:
 	await barrier("corrected")
 
 	# --- «Без связи»: клиент 0 молчит.
+	# Срок LINK_LOST идёт по времени, когда хост работал (NetPlayers.STALL_MS), поэтому ждём
+	# событие, а не часы: под нагрузкой кадры хоста длинные, и «без связи» наступает позже.
 	await barrier("mute")
-	await wait(1.4)
-	ok("ввода нет > 1 с — прокси «без связи»", not p0.net_linked)
+	var t_mute: float = now()
+	var lost: bool = await wait_until(func() -> bool: return not p0.net_linked, 2.2)
+	ok("ввода нет > 1 с — прокси «без связи»", lost, "через %.1f с" % (now() - t_mute))
 	ok("«без связи» — не цель фантома", not p0.net_targetable())
 	var hp0: float = p0.hp
 	p0.damage(20.0, Vector2.ZERO)
@@ -278,7 +281,7 @@ func _mover() -> void:
 	ok("c0: поправка хоста — герой переставлен", d < 12.0, "%.1f px" % d)
 	await barrier("mute")
 	np().mute_input = true
-	await wait(1.6)
+	await wait(2.6)
 	np().mute_input = false
 	await barrier("hurt")
 	var hurt: bool = await wait_until(func() -> bool: return player.hp < Player.MAX_HP - 1.0, 2.0)

@@ -10,6 +10,13 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * вход позади (Net.JOIN_GRACE_MS после снимка) — связь у обоих снова обычная: игрок замирает
 ##    на LATE_SEC, и сервер отключает его, как всегда (таймаут ENet 3–8 с; под нагрузкой ENet
 ##    ждёт и дольше — повтор пакета у него растёт с разбросом задержки, поэтому замер длинный).
+## Своя заминка — не обрыв связи (NetPlayers.STALL_MS): тишина считается по времени, когда процесс
+## работал.
+##  * у клиента после заминок при входе в ленте нет «Связь с хостом прерывается…» (раньше строка
+##    была при каждом входе: пока мир строился, кадр стоял дольше Net.LINK_WARN);
+##  * сервер замирает сам на QUIET_SEC — герой клиента не становится «без связи» (раньше после
+##    заминки дольше NetPlayers.LINK_LOST ввод сбрасывался, и фантомы теряли цель);
+##  * а клиент, который в это время работал, тишину замечает: строка в ленте есть.
 
 ## Дольше обычного таймаута (Net.PEER_TIMEOUT_MAX_MS) и короче терпеливого (Net.PATIENT_MIN_MS).
 const FREEZE_SEC: float = 12.0
@@ -18,6 +25,9 @@ const SHORT_SEC: float = 5.0
 ## Заминка, когда вход позади: обычная связь рвётся (8 с, а под нагрузкой — когда истечёт повтор
 ## пакета), терпеливая выдержала бы — ей нужно 20 с и шесть повторов.
 const LATE_SEC: float = 18.0
+## Сервер молчит: дольше NetPlayers.LINK_LOST и Net.LINK_WARN, короче Net.PEER_TIMEOUT_MIN_MS.
+const QUIET_SEC: float = 2.0
+const LINK_NOTE: String = "Связь с хостом прерывается…"
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -37,6 +47,17 @@ func run_host() -> void:
 	var pp: ENetPacketPeer = Net._peer.get_peer(peer) if Net._peer != null else null
 	if pp != null:
 		print("  ЗАМЕР задержка связи с клиентом перед заминкой: %d мс" % pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	await barrier("quiet", -1, 30.0)
+	await wait(0.5)          # отпускание барьера уходит клиенту
+	var proxy: Player = hero_of(0)
+	OS.delay_msec(int(QUIET_SEC * 1000.0))
+	var unlinked: int = 0
+	for _k in 12:           # такты до опроса сети и первые после него
+		await get_tree().physics_frame
+		if proxy != null and not proxy.net_linked:
+			unlinked += 1
+	ok("сервер сам замирал на %d с — герой клиента не стал «без связи»" % int(QUIET_SEC),
+			proxy != null and unlinked == 0 and Net.peers.has(peer), "тактов «без связи»: %d" % unlinked)
 	await barrier("settled", -1, 30.0)
 	var t0: float = now()
 	ok("клиент замер, когда вход позади, — сервер отключил его по обычному таймауту", await wait_until(func() -> bool:
@@ -59,14 +80,29 @@ func run_client(_i: int) -> void:
 	if not Net.is_client():
 		finish()
 		return
+	await wait(0.5)
+	ok("заминка при входе — в ленте нет «%s»" % LINK_NOTE, _link_notes() == 0, "строк: %d" % _link_notes())
 	OS.delay_msec(int(SHORT_SEC * 1000.0))
 	await wait(1.0)
 	ok("заминка сразу после снимка связь не рвёт", Net.is_client())
+	ok("своя заминка после входа — в ленте тоже нет «%s»" % LINK_NOTE, _link_notes() == 0,
+			"строк: %d" % _link_notes())
 	await barrier("frozen")
 	ok("вход позади — связь с сервером снова обычная", await wait_until(func() -> bool:
 		return not Net.is_joining(1), Net.JOIN_GRACE_MS / 1000.0 + 5.0))
+	var before: int = _link_notes()
+	await barrier("quiet")
+	ok("сервер молчит %d с — в ленте «%s»" % [int(QUIET_SEC), LINK_NOTE], await wait_until(func() -> bool:
+		return _link_notes() > before, QUIET_SEC + 4.0))
+	print("  ЗАМЕР строк «%s» в ленте клиента: при входе %d, при тишине сервера %d" % [LINK_NOTE, before,
+			_link_notes() - before])
 	await barrier("settled")
 	OS.delay_msec(int(LATE_SEC * 1000.0))
 	ok("долгая заминка, когда вход позади, рвёт связь, как раньше", await wait_until(func() -> bool:
 		return not Net.is_client(), 15.0))
 	finish()
+
+
+## Сколько раз игрок видел в ленте предупреждение о связи.
+func _link_notes() -> int:
+	return notes_with(String(Tr.shown(LINK_NOTE)))

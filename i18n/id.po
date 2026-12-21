@@ -9371,6 +9371,10 @@ msgstr "Bulu jatuh dari burung! Pegang dan ketuk dalam mode “bangun” — kam
 msgid "Вода смыла плюх!"
 msgstr "Air membilas cipratannya!"
 
+#: scripts/entities/bird_splash.gd
+msgid "%s: «Опять чайки!»"
+msgstr "%s: “Burung camar lagi!”"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Lihat jam di balai kota? Tepat sekali!"
@@ -22716,6 +22720,14 @@ msgid "До обгона ещё рыбки: %s. При тех же зарпла�
 msgstr "Ikan yang dibutuhkan untuk naik: %s. Jika upah dan skor tetangga tetap."
 
 #: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
+msgstr "Tidak ada yang di atasmu. Rekor kebunmu %d poin: pecahkan atau tantang tetangga. Menang duel mendapat bendera."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
+msgstr "Tidak ada yang di atasmu. Tantang tetangga: menang duel mendapat bendera."
+
+#: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
 msgstr "Kurang %d poin untuk menyamai rekor."
 
@@ -22830,6 +22842,10 @@ msgstr "Kebun pekan raya terbaik di dunia lain:"
 #: scripts/world/farm_board.gd
 msgid "Место %d · %s"
 msgstr "Peringkat %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "%s · рекорд %d"
+msgstr "%s · rekor %d"
 
 #: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
@@ -22986,6 +23002,14 @@ msgstr "Bonus terakhir lawan — %s."
 #: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s · из копилки унесено %d."
 msgstr "Serbuan terakhir · hari %d · %s mengambil %d dari celengan."
+
+#: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Jebakan juga melindungi: rancangan “Penjaga ladang” di buku rancangan. Ledakannya menggagalkan serbuan sampai fajar."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Jebakan bekerja · hari %d · %s · serbuan gagal."
 
 #: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
@@ -24520,6 +24544,18 @@ msgid "Налёт сорвался."
 msgstr "Serbuan gagal."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "Jebakan mengusirmu: kebun ini tidak bisa diserbu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "Jebakan! Ledakan menggagalkan serbuanmu. Kebun ini tertutup bagimu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Selama kamu pergi, jebakanmu bekerja · %s · serbuan gagal."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."
 msgstr "Serbuan berhasil! Celenganmu +%d."
 
@@ -24583,6 +24619,14 @@ msgstr "Tanding ulang! %s menantangmu berduel lagi. Jawab lewat jurnal kebun seb
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Bazar · %d poin giliran ini. Lihat hasil dan tantangan di jurnal kebun."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
+msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelumnya %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
+msgstr "Duel dimulai · %s. Ronde pertama adalah giliran hari ini: poin dibandingkan saat fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
