@@ -10,6 +10,10 @@ extends ScenarioBase
 ##    строка один раз;
 ##  * Вера вышла из ярмарки посреди вражды — Ане «Вражда окончена · Вера больше не на ярмарке…»;
 ##  * Вера вышла с неотвеченным вызовом — Ане «Вызов отклонён», в журнале не остаётся «Мир»;
+##  * мир, когда соперник ведёт, — это сдача (NeighborFair.forfeits): Вера позади 0–1 и «мирится»
+##    или выходит — ей поражение, Ане победа, флажок и строка; Аня впереди и мирится сама — мир
+##    без флажка; Ани нет в сети — флажок сразу, строка при возвращении; герой позади Снежка —
+##    в журнале «Сдаться» и предупреждение, сдался — флажок Снежку;
 ##  * кривую отметку из файла не берём; строки влезают в ленту на шести языках.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
@@ -21,6 +25,10 @@ const CANCELLED := "Вызов отменён · %s."
 const UNANSWERED := "Вызов остался без ответа · %s."
 const MADE_PEACE := "Вражда окончена миром · %s. Флажок никому."
 const GONE := "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+const GAVE_UP := "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
+const GAVE_UP_WON := "Вражда выиграна · %s сдаётся. Флажок — тебе."
+const GONE_WON := "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+const BEHIND_BOARD := "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
 
 
 class Guest:
@@ -63,6 +71,8 @@ func run() -> void:
 		_check_absent()
 		_check_order()
 		_check_leave()
+		_check_forfeit()
+		_check_forfeit_to_bot()
 		_check_book()
 		_check_feed()
 	Net.role = initial_role
@@ -218,6 +228,78 @@ func _check_leave() -> void:
 			and _vera.told.is_empty() and _heard_part(_anya, "Вражда окончена") == 0, _all(_vera))
 
 
+## Мир, когда соперник ведёт, — это сдача (NeighborFair.forfeits): игрок против игрока.
+func _check_forfeit() -> void:
+	_lead(_anya, _vera)
+	var a: int = _id(_anya)
+	ok("после раунда Аня ведёт 1–0: Вере мир — это сдача, Ане — по-прежнему мир", Fair.forfeits(Game.fair.view(_vera))
+			and not Fair.forfeits(Game.fair.view(_anya)) and int(Game.fair.view(_vera)["losses"]) == 1
+			and int(Game.fair.view(_anya)["wins"]) == 1)
+	var flags: int = _flags(_anya)
+	_anya.told.clear()
+	_vera.told.clear()
+	ok("Вера сдалась — ей поражение и строка, Ане победа, флажок и строка", _act(_vera, Fair.Act.PEACE, a)
+			and _result(_vera) == Fair.Result.LOST and _result(_anya) == Fair.Result.WON
+			and _flags(_anya) == flags + 1 and _flags(_vera) == 0 and _phase(_anya) == Fair.Phase.FREE
+			and _vera.told.size() == 1 and Tr.shown(String(_vera.told[0])) == Tr.s(GAVE_UP) % [0, 1]
+			and _anya.told.size() == 1 and _heard(_anya, GAVE_UP_WON, "Вера") == 1, _all(_anya) + " || " + _all(_vera))
+
+	_lead(_anya, _vera)
+	flags = _flags(_anya)
+	_vera.told.clear()
+	ok("Аня ведёт и мирится сама — мир без флажка, как раньше", _act(_anya, Fair.Act.PEACE, _id(_vera))
+			and _result(_anya) == Fair.Result.PEACE and _result(_vera) == Fair.Result.PEACE and _flags(_anya) == flags
+			and _flags(_vera) == 0 and _heard(_vera, MADE_PEACE, "Аня") == 1 and _vera.told.size() == 1, _all(_vera))
+
+	_lead(_anya, _vera)
+	flags = _flags(_anya)
+	_anya.told.clear()
+	ok("Вера вышла из ярмарки при 0–1 — тоже сдача: Ане победа, флажок и строка", _act(_vera, Fair.Act.LEAVE)
+			and _result(_anya) == Fair.Result.WON and _flags(_anya) == flags + 1 and _anya.told.size() == 1
+			and _heard(_anya, GONE_WON, "Вера") == 1, _all(_anya))
+	ok("Вера записалась снова", _act(_vera, Fair.Act.JOIN))
+
+	_lead(_anya, _vera)
+	flags = _flags(_anya)
+	Game.fair.disconnect_hero(_anya)
+	Game.players.erase(_anya)
+	_anya.told.clear()
+	var book: Dictionary = Game.fair._yards[a]
+	ok("Ани нет в сети, Вера сдалась — флажок у Ани сразу, отметка в книге двора, клиенту не идёт",
+			_act(_vera, Fair.Act.PEACE, a) and _anya.told.is_empty() and book.get("peace_news") == "Вера"
+			and book.get("peace_won") == true and int(book["flags"]) == flags + 1
+			and not Game.fair.view(_anya).has("peace_won") and _result(_anya) == Fair.Result.WON)
+	Game.players.append(_anya)
+	Game.fair.reconnect(_anya)
+	Game.fair.reconnect(_anya)
+	ok("Аня вернулась — строка о победе один раз", _heard(_anya, GAVE_UP_WON, "Вера") == 1 and _anya.told.size() == 1
+			and not Game.fair._yards[a].has("peace_won") and not Game.fair._yards[a].has("peace_news"), _all(_anya))
+
+
+## Сдача соседу: герой позади Снежка — журнал говорит об этом до нажатия, флажок достаётся Снежку.
+func _check_forfeit_to_bot() -> void:
+	var snow: Dictionary = Game.fair._yards[Fair.ANGLER]
+	var snow_flags: int = snow["flags"]
+	_fresh_shift()
+	ok("герой вызвал Снежка, вражда началась", _act(player, Fair.Act.INVITE, Fair.ANGLER)
+			and _act(player, Fair.Act.ACCEPT, Fair.ANGLER))
+	_dawn()
+	ok("до первого раунда — «Помириться», предупреждения нет", _phase(player) == Fair.Phase.PLAY
+			and _action_name(Fair.Act.PEACE, Fair.ANGLER) == "Помириться" and not _board_has(BEHIND_BOARD)
+			and not Fair.forfeits(Game.fair.view(player)), _action_name(Fair.Act.PEACE, Fair.ANGLER))
+	Game.fair.record(Fair.Sites.FISHER_UID, "fish", 5)
+	Game.fair.record(Fair.Sites.FISHER_UID, "pay", 1)
+	_dawn()
+	ok("Снежок ведёт 1–0 — в журнале «Сдаться» и строка, что это отдаст флажок", int(Game.fair.view(player)["losses"]) == 1
+			and _action_name(Fair.Act.PEACE, Fair.ANGLER) == "Сдаться" and _board_has(BEHIND_BOARD),
+			_action_name(Fair.Act.PEACE, Fair.ANGLER))
+	_phone_fit(BEHIND_BOARD)
+	UI.hud.clear_notes()
+	ok("герой сдался Снежку — поражение, флажок Снежку, строка в ленте", _act(player, Fair.Act.PEACE, Fair.ANGLER)
+			and _result(player) == Fair.Result.LOST and int(Game.fair._yards[Fair.ANGLER]["flags"]) == snow_flags + 1
+			and _flags(player) == 0 and note_has(Tr.s(GAVE_UP) % [0, 1]), " | ".join(note_texts()))
+
+
 ## Книга двора из файла: отметка — ник не длиннее 16 знаков и да/нет.
 func _check_book() -> void:
 	var y: Dictionary = Game.fair._yards[_id(_anya)].duplicate(true)
@@ -230,8 +312,12 @@ func _check_book() -> void:
 	not_text["peace_news"] = 7
 	var not_flag: Dictionary = y.duplicate(true)
 	not_flag["peace_left"] = "да"
+	var not_won: Dictionary = y.duplicate(true)
+	not_won["peace_won"] = 1
+	good["peace_won"] = true
 	ok("кривую отметку из файла не берём, верную и её отсутствие — берём", Fair._valid(y) and Fair._valid(good)
-			and not Fair._valid(long_nick) and not Fair._valid(not_text) and not Fair._valid(not_flag))
+			and not Fair._valid(long_nick) and not Fair._valid(not_text) and not Fair._valid(not_flag)
+			and not Fair._valid(not_won))
 
 
 func _check_feed() -> void:
@@ -239,12 +325,14 @@ func _check_feed() -> void:
 	var language: String = Tr.language()
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
-		for line in [DECLINED, CANCELLED, UNANSWERED, MADE_PEACE, GONE]:
-			var shown: String = Tr.shown(Tr.pack(line, ["W".repeat(16)]))
+		var lines: Array = [Tr.shown(Tr.pack(GAVE_UP, [0, 1]))]
+		for line in [DECLINED, CANCELLED, UNANSWERED, MADE_PEACE, GONE, GAVE_UP_WON, GONE_WON]:
+			lines.append(Tr.shown(Tr.pack(line, ["W".repeat(16)])))
+		for shown in lines:
 			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
 				wide.append("%s: %s" % [lang, shown])
 	Tr.set_language(language, false)
-	ok("пять строк с ником в 16 знаков влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
+	ok("восемь строк с ником в 16 знаков влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
 
 
 ## Аня вызывает, Вера принимает, рассвет начинает вражду.
@@ -253,6 +341,83 @@ func _feud() -> void:
 	_act(_anya, Fair.Act.INVITE, _id(_vera))
 	_act(_vera, Fair.Act.ACCEPT, _id(_anya))
 	_dawn()
+
+
+## Вражда leader и other, и первый раунд за leader: 15 очков против нуля — счёт 1–0.
+func _lead(leader: Guest, other: Guest) -> void:
+	_feud_of(leader, other)
+	Game.fair.record(leader.net_uid, "fish", 4)
+	Game.fair.record(leader.net_uid, "pay", 1)
+	_dawn()
+
+
+func _feud_of(caller: Guest, asked: Guest) -> void:
+	_fresh_shift()
+	_act(caller, Fair.Act.INVITE, _id(asked))
+	_act(asked, Fair.Act.ACCEPT, _id(caller))
+	_dawn()
+
+
+func _flags(hero: Node2D) -> int:
+	return int(Game.fair.view(hero).get("flags", 0))
+
+
+## Подпись кнопки доски с действием act и целью target; "" — кнопки нет.
+func _action_name(act: int, target: int) -> String:
+	for section in FarmBoard.build(player)["sections"]:
+		for row in section["rows"]:
+			var action: Dictionary = row.get("action", {})
+			if int(action.get("act", -1)) == act and int(action.get("target", -1)) == target:
+				return String(row.get("name", ""))
+	return ""
+
+
+func _board_has(phrase: String) -> bool:
+	for section in FarmBoard.build(player)["sections"]:
+		for row in section["rows"]:
+			if String(row["text"]).contains(phrase):
+				return true
+	return false
+
+
+## Строка журнала целиком видна на телефоне при 150 %: шесть языков, лёжа и стоя.
+func _phone_fit(template: String) -> void:
+	var journal: JournalPanel = UI.journal
+	var previous_language: String = Tr.language()
+	var previous_touch: bool = UI.touch_on
+	var previous_canvas: Vector2 = UI.force_canvas
+	var previous_scale: float = UI.ui_scale
+	var missing: PackedStringArray = []
+	UI.touch_on = true
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	for screen in [Vector2(1600, 720), Vector2(720, 1600)]:
+		UI.force_canvas = screen
+		UI.ui_scale = 1.5
+		for language in Tr.languages():
+			Tr.set_language(language, false)
+			journal.refresh_board()
+			if not _hint_fits(journal, Tr.s(template)):
+				missing.append("%s, %s" % [str(screen), language])
+	Tr.set_language(previous_language, false)
+	UI.touch_on = previous_touch
+	UI.force_canvas = previous_canvas
+	UI.ui_scale = previous_scale
+	journal.close()
+	ok("предупреждение «Ты позади…» целиком видно в журнале телефона при 150 % на шести языках", missing.is_empty(),
+			", ".join(missing))
+
+
+func _hint_fits(journal: JournalPanel, phrase: String) -> bool:
+	journal.farm_scroll = 0
+	journal.farm_placed()
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for placed in journal.farm_placed():
+			var line: Dictionary = journal._farm_lines[placed["i"]]
+			if line["kind"] == "hint" and String(line["row"]["text"]).contains(phrase):
+				return journal._block("rows").grow(0.5).encloses(placed["rect"])
+	return false
 
 
 ## Новая смена: вызывать можно раз за смену.

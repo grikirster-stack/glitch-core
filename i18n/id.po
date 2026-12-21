@@ -23006,6 +23006,14 @@ msgid "Мир"
 msgstr "Damai"
 
 #: scripts/world/farm_board.gd
+msgid "Сдаться"
+msgstr "Menyerah"
+
+#: scripts/world/farm_board.gd
+msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Kamu tertinggal. Menyerah atau keluar dari bazar berarti bendera untuk lawanmu. Kamu masih bisa mengejar."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Coba kolam yang lebih besar: daya tampungnya langsung naik, tapi stok ikan butuh beberapa hari untuk bertambah."
 
@@ -24673,6 +24681,18 @@ msgstr "Duel berakhir damai · %s. Tak ada yang dapat bendera."
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов остался без ответа · %s."
 msgstr "Tantangan tidak dijawab · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
+msgstr "Kamu kalah duel: menyerah saat kemenangan %d–%d. Bendera untuk lawanmu."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+msgstr "Kamu menang duel · %s tidak lagi ikut bazar. Benderanya milikmu."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
+msgstr "Kamu menang duel · %s menyerah. Benderanya milikmu."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
