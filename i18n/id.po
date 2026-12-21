@@ -8077,8 +8077,8 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Pasang gawang di tanah: butuh satu petak dan dua kosong di atasnya. Terbuka satu sisi"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — волна шириной {bomb_width} клеток"
-msgstr "Letakkan dan tekan E: sumbu menyala {bomb_fuse} dtk. Menjauh — lebar gelombang {bomb_width} petak"
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Смотри издали — волна шириной {bomb_width} клеток"
+msgstr "Letakkan dan tekan E: sumbu menyala {bomb_fuse} dtk. Lihat dari jauh — lebar gelombang {bomb_width} petak"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
@@ -11305,8 +11305,8 @@ msgid "Осторожно: волна до %d клеток. Взрыв чере�
 msgstr "Awas: gelombang selebar hingga %d petak. Ledakan dalam %d dtk."
 
 #: scripts/machines/atom_bomb.gd
-msgid "Фитиль горит! Беги подальше: взрыв через %d с."
-msgstr "Sumbu menyala! Lari yang jauh: meledak dalam %d dtk."
+msgid "Фитиль горит! Смотри издали: взрыв через %d с."
+msgstr "Sumbu menyala! Lihat dari jauh: meledak dalam %d dtk."
 
 #: scripts/machines/beam_blinker.gd
 #: scripts/machines/beam_delay.gd

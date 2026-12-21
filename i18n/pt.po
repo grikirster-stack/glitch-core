@@ -8084,8 +8084,8 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Ponha o gol no chão: precisa de um quadrado e dois vazios acima. Aberto para um lado"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — волна шириной {bomb_width} клеток"
-msgstr "Coloque e pressione E: o pavio queima por {bomb_fuse} s. Afaste-se: a onda cobre {bomb_width} blocos"
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Смотри издали — волна шириной {bomb_width} клеток"
+msgstr "Coloque e pressione E: o pavio queima por {bomb_fuse} s. Veja de longe: a onda cobre {bomb_width} blocos"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
@@ -11317,8 +11317,8 @@ msgid "Осторожно: волна до %d клеток. Взрыв чере�
 msgstr "Cuidado: onda de até %d blocos. Explosão em %d s."
 
 #: scripts/machines/atom_bomb.gd
-msgid "Фитиль горит! Беги подальше: взрыв через %d с."
-msgstr "O pavio está aceso! Corra para longe: explode em %d s."
+msgid "Фитиль горит! Смотри издали: взрыв через %d с."
+msgstr "O pavio está aceso! Veja de longe: explode em %d s."
 
 #: scripts/machines/beam_blinker.gd
 #: scripts/machines/beam_delay.gd
