@@ -7,7 +7,8 @@ extends ScenarioBase
 ##  * подошёл вплотную — она в рюкзаке; плашка HUD со звёздочкой в лапе говорит, как бросить;
 ##  * ПКМ бросает её в сторону курсора: одна — «чары треснули», вторая — ниндзя расколдован;
 ##    удержание очередью не бросает; тень она ранит, ночную птицу сбивает, героя не трогает;
-##  * мимо — втыкается снова, и её опять можно забрать;
+##  * мимо — втыкается снова, и её опять можно забрать; стены на пути нет (бросок в небо) —
+##    падает обычным предметом, и её тоже можно подобрать;
 ##  * торчит недолго: в конце срока мигает и рассыпается; выкопали клетку под ней — падает
 ##    обычным предметом; разом в мире торчит не больше Balance.STAR_STUCK_MAX;
 ##  * от резины звёздочка героя отскакивает и остаётся его звёздочкой;
@@ -34,6 +35,7 @@ func run() -> void:
 	await _throw()
 	await _foes()
 	await _again()
+	await _open_air()
 	await _expire()
 	await _rubber()
 	_net_and_save()
@@ -305,6 +307,42 @@ func _again() -> void:
 	await _stand_x(pins[0].global_position.x + 12.0)
 	ok("её снова можно забрать: звёздочка не одноразовая", await wait_until(func() -> bool:
 		return _stars() == n0, 2.0) and _pins().is_empty(), "в рюкзаке %d" % _stars())
+
+
+## Бросок в небо поверх стены: стены на пути нет — звёздочка не исчезает, а падает обычным
+## предметом (плейтест 21.12: «почему сурикены нельзя поднять»).
+func _open_air() -> void:
+	await _stand_x(_cx(15))
+	for e in _pins():
+		e.queue_free()
+	await wait(0.1)
+	if _stars() < 1:
+		player.inv.add(IDs.I.NINJA_STAR, 1)
+	var n0: int = _stars()
+	await _throw_at(Vector2(_cx(15) + 160.0, top - 190.0))
+	var fell: bool = await wait_until(func() -> bool:
+		return _flying().is_empty() and _loose_stars().size() == 1, Balance.STAR_THROW_LIFE + 2.0)
+	var landed: Array = _loose_stars()
+	ok("звёздочка, не встретившая стены, не исчезла, а упала обычным предметом", fell and _stars() == n0 - 1
+			and _pins().is_empty(), "лежит %d, в рюкзаке %d" % [landed.size(), _stars()])
+	if landed.is_empty():
+		return
+	# Подбираем там, где стоит герой: куда она упала за площадкой, не важно.
+	var e: ItemEntity = landed[0]
+	e.global_position = player.global_position + Vector2(18.0, -6.0)
+	e.grounded = false
+	ok("упавшую звёздочку можно подобрать", await wait_until(func() -> bool:
+		return _stars() == n0, 3.0) and _loose_stars().is_empty(), "в рюкзаке %d" % _stars())
+
+
+## Звёздочки, что лежат обычными предметами (не воткнуты).
+func _loose_stars() -> Array:
+	var out: Array = []
+	for node in get_tree().current_scene.get_children():
+		if node is ItemEntity and not node.is_queued_for_deletion() and not (node as ItemEntity).pinned \
+				and (node as ItemEntity).item_id == IDs.I.NINJA_STAR:
+			out.append(node)
+	return out
 
 
 # ------------------------------------------------------------------ СРОК, КОПКА, ПРЕДЕЛ
