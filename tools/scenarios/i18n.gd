@@ -13,6 +13,8 @@ extends ScenarioBase
 ##    сохранения мастерской; рядом — их имена для игрока, на его языке;
 ##  * новому игроку язык подбирается по языку телефона, незаконченный перевод сам не
 ##    включается; выбор лежит в профиле и не стирает соседние поля;
+##  * английский каталог — в американском написании, как велит глоссарий (neighbor, color, gray);
+##    вариант скафандра «без аксессуара» назван не словом чата «Нет»;
 ##  * незнакомый язык — исходный; в конце язык снова русский.
 
 const TMP: String = "user://i18n_scn.cfg"
@@ -96,6 +98,17 @@ func _english() -> void:
 	ok("ник нового игрока — на его языке и по правилам ника",
 			nick_default != Profile.DEFAULT_NICK and Profile.is_valid_nick(nick_default), nick_default)
 	ok("правила ника объясняются на языке игрока", Net.nick_error("a") != "" and not _cyrillic(Net.nick_error("a")), Net.nick_error("a"))
+	# Написание американское (i18n/glossary.md): neighbor, color, gray, а не neighbour, colour, grey.
+	var british: RegEx = RegEx.create_from_string("(?i)\\b(neighbour|colour|grey|centre|favourite|storey|cancell|travell|honour)")
+	var odd: PackedStringArray = PackedStringArray()
+	if en != null:
+		for line in en.get_translated_message_list():
+			if british.search(String(line)) != null:
+				odd.append(String(line))
+	ok("английский — в американском написании: neighbor, color, gray", odd.is_empty(), " | ".join(odd.slice(0, 5)))
+	# Вариант «без фонаря на шлеме» — «Nothing», а не слово чата «No»: строки разные.
+	ok("у скафандра вариант без аксессуара назван не словом чата «Нет»", Avatar.variant_name(Profile.Look.ACCESSORY, 2) != Tr.s("Нет")
+			and not _cyrillic(Avatar.variant_name(Profile.Look.ACCESSORY, 2)), Avatar.variant_name(Profile.Look.ACCESSORY, 2))
 
 
 func _on_note(text: String, _color: Color) -> void:

@@ -8926,7 +8926,7 @@ msgstr "blue"
 
 #: scripts/core/passport.gd
 msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
-msgstr "A star for your passport: you helped the neighbour of “{title}”"
+msgstr "A star for your passport: you helped the neighbor of “{title}”"
 
 #: scripts/core/passport.gd
 msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
@@ -11246,7 +11246,7 @@ msgstr "Climb to the treetop — you can see far from there, and the map opens b
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Мур-р… Ой, проснулся! Я Пушок, твой сосед. Угостишь яблочком? Яблоня — внизу у лагеря, слева: потряси её [E]."
-msgstr "Purr… Oh, you're awake! I'm Fluffy, your neighbour. Will you treat me to an apple? The apple tree is down by the camp, on the left: shake it [E]."
+msgstr "Purr… Oh, you're awake! I'm Fluffy, your neighbor. Will you treat me to an apple? The apple tree is down by the camp, on the left: shake it [E]."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Мур? Кто звонит? А, это ты! Залезай ко мне на крыльцо по лиане!"
@@ -11262,11 +11262,11 @@ msgstr "Yum! Delicious! Here are some fish for the treat. Now off to Murgrad: %s
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Пушок-сосед вернулся на Большое дерево!"
-msgstr "Fluffy the Neighbour is back on the Big Tree!"
+msgstr "Fluffy the Neighbor is back on the Big Tree!"
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся."
-msgstr "Fluffy the Neighbour has left: almost nothing is left of the Big Tree. Rebuild the tree and he'll come back."
+msgstr "Fluffy the Neighbor has left: almost nothing is left of the Big Tree. Rebuild the tree and he'll come back."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
@@ -12540,7 +12540,7 @@ msgstr "Potions are brewed in the cauldron: this land's recipe is already found.
 
 #: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
-msgstr "The neighbour will also send some spare goods: %s × %d."
+msgstr "The neighbor will also send some spare goods: %s × %d."
 
 #: scripts/machines/mail_pad.gd
 msgid "Из почтового ящика — в кошелёк: %s."
@@ -12608,11 +12608,11 @@ msgstr "The rocket also needs %d coal for launch."
 
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед — %s."
-msgstr "This is a real world: the parcel goes to its neighbour, %s."
+msgstr "This is a real world: the parcel goes to its neighbor, %s."
 
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед."
-msgstr "This is a real world: the parcel goes to its neighbour."
+msgstr "This is a real world: the parcel goes to its neighbor."
 
 #: scripts/machines/mail_pad.gd
 msgid "Это почтовая площадка котика %s"
@@ -14832,7 +14832,7 @@ msgstr "New buildings"
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
-msgstr "The neighbour's mine ran out of rock — a new one was opened nearby, mine no. %d"
+msgstr "The neighbor's mine ran out of rock — a new one was opened nearby, mine no. %d"
 
 #: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
@@ -15198,7 +15198,7 @@ msgstr "dense fir woods, moss and mushrooms under the trees"
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
 msgid "кварталы в четыре этажа, ратуша с часами и пекарня"
-msgstr "four-storey blocks, a town hall with a clock, and a bakery"
+msgstr "four-story blocks, a town hall with a clock, and a bakery"
 
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
@@ -18604,7 +18604,7 @@ msgstr "Empty for now. Dig stone and clay — the burner recipe shows up here. E
 
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
-msgstr "Remembers the tree it fell from — colours: {colors}. Plant it and it grows into a cross between that tree and you."
+msgstr "Remembers the tree it fell from — colors: {colors}. Plant it and it grows into a cross between that tree and you."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Пустая ячейка заказа"
@@ -19118,7 +19118,7 @@ msgstr "Make peace for free"
 
 #: scripts/ui/journal_panel.gd
 msgid "Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике."
-msgstr "To help the neighbour, put blocks in the chest by the sign. The helper's name will stay in the chronicle."
+msgstr "To help the neighbor, put blocks in the chest by the sign. The helper's name will stay in the chronicle."
 
 #: scripts/ui/journal_panel.gd
 msgid "Почини за бревно или дождись рассветов в игре: %d."
@@ -19178,11 +19178,11 @@ msgstr "Vs. Snowball"
 
 #: scripts/ui/journal_panel.gd
 msgid "Сосед: %s%s"
-msgstr "Neighbour: %s%s"
+msgstr "Neighbor: %s%s"
 
 #: scripts/ui/journal_panel.gd
 msgid "Соседу не хватает: %s"
-msgstr "The neighbour is short of: %s"
+msgstr "The neighbor is short of: %s"
 
 #: scripts/ui/journal_panel.gd
 msgid "Схемы ›"
@@ -21553,11 +21553,11 @@ msgstr "Flying to “%s”"
 
 #: scripts/ui/storage_panel.gd
 msgid "Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой."
-msgstr "Flying to a neighbouring world. %s Whoever is in the cabin flies; the backpack there is your own."
+msgstr "Flying to a neighboring world. %s Whoever is in the cabin flies; the backpack there is your own."
 
 #: scripts/ui/storage_panel.gd
 msgid "Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой."
-msgstr "Flying to a neighbouring world. They are waiting for: %s — send it with the mail rocket. Whoever is in the cabin flies; the backpack there is your own."
+msgstr "Flying to a neighboring world. They are waiting for: %s — send it with the mail rocket. Whoever is in the cabin flies; the backpack there is your own."
 
 #: scripts/ui/storage_panel.gd
 msgid "Маршрут открыт. %s"
@@ -21589,7 +21589,7 @@ msgstr "STORAGE — cargo for the catcopter"
 
 #: scripts/ui/storage_panel.gd
 msgid "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже."
-msgstr "No flight to the neighbouring world right now (%s). Pick another one with the arrows or check back later."
+msgstr "No flight to the neighboring world right now (%s). Pick another one with the arrows or check back later."
 
 #: scripts/ui/storage_panel.gd
 msgid "Там: %s."
@@ -21790,7 +21790,7 @@ msgstr "chat"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
-msgstr "The star on the stamp: you helped this world's neighbour"
+msgstr "The star on the stamp: you helped this world's neighbor"
 
 #: scripts/world/beams.gd
 msgid "Белый"
@@ -22116,7 +22116,7 @@ msgstr "Shadow raids fought off: %d"
 
 #: scripts/world/chronicle.gd
 msgid "Помощь соседу блоками: %s"
-msgstr "Blocks given to the neighbour: %s"
+msgstr "Blocks given to the neighbor: %s"
 
 #: scripts/world/chronicle.gd
 msgid "Посылки почтой из мира «%s»: %s"
@@ -22145,7 +22145,7 @@ msgstr "Speed record: %d km/h — %s"
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
 msgid "Сосед"
-msgstr "The neighbour"
+msgstr "The neighbor"
 
 #: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
@@ -23304,7 +23304,7 @@ msgstr "Snowball has a practice pond and a fisher. We count the same shifts; qua
 
 #: scripts/world/farm_board.gd
 msgid "УЧЕБНЫЙ СОСЕД: СНЕЖОК"
-msgstr "PRACTICE NEIGHBOUR: SNOWBALL"
+msgstr "PRACTICE NEIGHBOR: SNOWBALL"
 
 #: scripts/world/farm_board.gd
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
@@ -24165,7 +24165,7 @@ msgstr "The world “%s” paid extra for the parcel: %s. Look by the mail pad."
 
 #: scripts/world/mail.gd
 msgid "Мир «{world}» доплатил за посылку рыбками: {n} {fish} — излишка у соседа не нашлось."
-msgstr "The world “{world}” paid extra for the parcel in fish: {n} {fish} — the neighbour had nothing spare."
+msgstr "The world “{world}” paid extra for the parcel in fish: {n} {fish} — the neighbor had nothing spare."
 
 #: scripts/world/mail.gd
 msgid "Миру «%s»"
@@ -24925,7 +24925,7 @@ msgstr "Fluffy is home! Thank you, dearie, you're a real little climber."
 
 #: scripts/world/village.gd
 msgid "Пушок-сосед"
-msgstr "Fluffy the Neighbour"
+msgstr "Fluffy the Neighbor"
 
 #: scripts/world/village.gd
 msgid "Рыжик-кузнец"
@@ -24999,7 +24999,7 @@ msgstr "gardener"
 
 #: scripts/world/village.gd
 msgid "сосед"
-msgstr "neighbour"
+msgstr "neighbor"
 
 #: scripts/world/village.gd
 msgid "старейшина"
@@ -25303,7 +25303,7 @@ msgstr "Countdown stopped."
 
 #: scripts/world/voyage.gd
 msgid "Отсчёт отменён: кто-то выскочил из котолёта."
-msgstr "Countdown cancelled: someone jumped out of the catcopter."
+msgstr "Countdown canceled: someone jumped out of the catcopter."
 
 #: scripts/world/voyage.gd
 msgid "Отсчёт уже идёт!"
@@ -25520,7 +25520,7 @@ msgstr "we're here"
 
 #: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
-msgstr "from here the catcopter flies to neighbouring worlds: %s"
+msgstr "from here the catcopter flies to neighboring worlds: %s"
 
 #: scripts/world/voyage.gd
 msgid "перелёт котолёта"
