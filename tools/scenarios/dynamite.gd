@@ -208,9 +208,11 @@ func _data() -> void:
 	ok("строка динамита появляется с первой серой, строка бомбы — с первым динамитом", hidden and by_sulfur and by_dynamite,
 			"скрыты %s, сера %s, динамит %s" % [str(hidden), str(by_sulfur), str(by_dynamite)])
 	var ring: int = Blast.ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size()
-	ok("круг динамита — 37 клеток, бомбы в сети — 177, край следа — 48",
-			Blast.offsets(Balance.DYNAMITE_RADIUS).size() == 37 and Blast.offsets(Balance.BOMB_RADIUS).size() == 177 and ring == 48,
-			"%d, %d, %d" % [Blast.offsets(Balance.DYNAMITE_RADIUS).size(), Blast.offsets(Balance.BOMB_RADIUS).size(), ring])
+	ok("круг динамита — 37 клеток, малой бомбы — 177, край следа — 48; сетевой круг шире малого",
+			Blast.offsets(Balance.DYNAMITE_RADIUS).size() == 37 and Blast.offsets(Balance.BOMB_RADIUS).size() == 177 and ring == 48
+			and Blast.offsets(Balance.BOMB_NET_RADIUS).size() > 2 * 177,
+			"%d, %d, %d, сетевой %d" % [Blast.offsets(Balance.DYNAMITE_RADIUS).size(), Blast.offsets(Balance.BOMB_RADIUS).size(), ring,
+					Blast.offsets(Balance.BOMB_NET_RADIUS).size()])
 	var wide: int = Blast.bomb_radius()
 	var span: int = 2 * wide + 1
 	ok("свободный мир: неглубокий след примерно в четверть карты",
@@ -587,6 +589,13 @@ func _crater_shape(c: Vector2i, r: int) -> void:
 	for dx in range(-29, 30):
 		for dy in range(-16, 17):
 			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if absi(dx) <= 2 and dy >= -2 and dy <= 0 else IDs.T.STONE)
+	# Бомба свободной игры на сервере: не слабее семи динамитов из собственного рецепта.
+	var net_pocket: Array[int] = _test_crater(c, Balance.BOMB_NET_RADIUS)
+	var seven: int = Balance.BOMB_DYNAMITE * Blast.offsets(Balance.DYNAMITE_RADIUS).size()
+	ok("сетевой заряд в глухом кармане отрывает больше, чем малый, и не меньше половины семи динамитов рецепта",
+			net_pocket[0] > Balance.BOMB_ROCKFALL and net_pocket[0] <= Balance.BOMB_NET_ROCKFALL and net_pocket[0] * 2 >= seven
+			and Blast.bomb_radius() == Balance.BOMB_WIDE_RADIUS,
+			"оторвано %d (малый — до %d, семь динамитов в мягкой породе — %d)" % [net_pocket[0], Balance.BOMB_ROCKFALL, seven])
 	var pocket: Array[int] = _test_crater(c, r)
 	ok("широкий заряд в глухом кармане отрывает втрое больше круга динамита",
 			pocket[0] > 3 * Blast.offsets(Balance.DYNAMITE_RADIUS).size() and pocket[0] <= Balance.BOMB_WIDE_ROCKFALL,

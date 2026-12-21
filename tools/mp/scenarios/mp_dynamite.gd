@@ -16,7 +16,7 @@ const JOIN_WAIT: float = 165.0
 const DENIED: String = "Рядом постройки котика Аня: здесь взрывать нельзя."
 ## Площадка: столько клеток влево и вправо от первого заряда.
 const LEFT: int = 6
-const RIGHT: int = 52
+const RIGHT: int = 62
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -42,8 +42,9 @@ func run_host() -> void:
 	var d1: Vector2i = site
 	var d2: Vector2i = site + Vector2i(16, 0)
 	var chest_c: Vector2i = site + Vector2i(22, 0)
-	var b3: Vector2i = site + Vector2i(40, 0)
-	for c in Blast.disc(b3, Balance.BOMB_RADIUS):
+	# Бомба дальше запаса вокруг сетевого круга от сундука Ани (Blast.keep_out), иначе Борису откажут.
+	var b3: Vector2i = site + Vector2i(46, 0)
+	for c in Blast.disc(b3, Balance.BOMB_NET_RADIUS):
 		if c.y > b3.y:
 			World.set_tile(c.x, c.y, IDs.T.DIRT)
 	var cow: Plant = World.add_planted("cow", b3.x + 2, b3.y + 1, Plant.BORN_GROWN)
@@ -110,7 +111,7 @@ func run_host() -> void:
 	ok("Борис — в пяти клетках от бомбы", await teleport_proxy(p1, World.cell_to_world(b3 + Vector2i(5, 0))))
 	hp1 = p1.hp
 	n0 = Blast.count
-	var changed_area: Array[Vector2i] = Blast.disc(b3, Balance.BOMB_RADIUS + 2)
+	var changed_area: Array[Vector2i] = Blast.disc(b3, Balance.BOMB_NET_RADIUS + 2)
 	var before: Dictionary = {}
 	for c: Vector2i in changed_area:
 		before[c] = World.get_tile_v(c)
@@ -118,7 +119,8 @@ func run_host() -> void:
 	ok("хост: бомба Бориса вдали от сундука Ани загорелась", why == "" and bomb.lit(), Tr.shown(why))
 	ok("хост: взрыв бомбы", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
 	res = Blast.last
-	ok("хост: у бомбы прежний малый радиус в сетевой игре", int(res.get("radius", -1)) == Balance.BOMB_RADIUS)
+	ok("хост: в свободной игре на сервере у бомбы сетевой радиус", int(res.get("radius", -1)) == Balance.BOMB_NET_RADIUS
+			and Balance.BOMB_NET_RADIUS > Balance.BOMB_RADIUS)
 	var glass: Array = []
 	for c: Vector2i in changed_area:
 		if World.get_tile_v(c) == IDs.T.ATOM_GLASS:
@@ -173,7 +175,7 @@ func _site() -> Vector2i:
 			var g: int = World.surface[x0 + 20]
 			var free: bool = true
 			for dx in range(-LEFT, RIGHT + 1, 4):
-				if Blast.refusal_pack(Vector2i(x0 + dx, g - 1), Balance.BOMB_RADIUS, 0) != "":
+				if Blast.refusal_pack(Vector2i(x0 + dx, g - 1), Balance.BOMB_NET_RADIUS, 0) != "":
 					free = false
 					break
 			if free:
