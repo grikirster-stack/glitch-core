@@ -25817,3 +25817,585 @@ msgstr "Cacing liar"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Tanah bergetar di dekat kotak cacing! Cacing liar datang: pasang lentera di dekatnya atau usir dia."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, заходи! Ленту у пульта можно переписать — жми E."
+msgstr "{nick}, masuklah! Pita di konsol bisa ditulis ulang — tekan E."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, смотри: новое изобретение. Сейчас соберу!"
+msgstr "{nick}, lihat: penemuan baru. Segera kurakit!"
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, смотри: строю «{thing}»!"
+msgstr "{nick}, lihat: aku membangun “{thing}”!"
+
+#: worlds/clockwork_yard.json
+msgid "Ага, тут не так. Чиню!"
+msgstr "Aha, ini tidak beres. Kuperbaiki!"
+
+#: worlds/clockwork_yard.json
+msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
+msgstr "Di ranselmu ada konsol, bara, dan pelat: rakit alatmu sendiri di dekat sini."
+
+#: worlds/clockwork_yard.json
+msgid "Винтик любит всё, что ходит само. Заводному котику он пишет ленту из команд: шаг, кругом, жди. Луч огонька в пульт — это «пуск». Плитка под котиком пропускает луч, только пока он дома: поэтому, пока котик в пути, второй раз его не пустить."
+msgstr "Baut suka semua yang bisa berjalan sendiri. Untuk kucing mekanis ia menulis pita perintah: langkah, putar, tunggu. Sinar bara ke konsol berarti “jalan”. Pelat di bawah kucing hanya meneruskan sinar selama kucing ada di rumah: jadi selama kucing masih di jalan, ia tak bisa dijalankan lagi."
+
+#: worlds/clockwork_yard.json
+msgid "Встань на плитку у пушки — заводной котик сам съездит и запустит салют."
+msgstr "Injak pelat di dekat meriam — kucing mekanis akan pergi sendiri dan menyalakan kembang api."
+
+#: worlds/clockwork_yard.json
+msgid "Готово. Заводи!"
+msgstr "Selesai. Putar kuncinya!"
+
+#: worlds/clockwork_yard.json
+msgid "Деталей не хватает, а таких мне самому не добыть."
+msgstr "Suku cadangnya kurang, dan yang begini tak bisa kudapat sendiri."
+
+#: worlds/clockwork_yard.json
+msgid "До стены и назад"
+msgstr "Ke dinding dan kembali"
+
+#: worlds/clockwork_yard.json
+msgid "Дошил нашивку. Свою можно вышить в ателье — оно в главном меню."
+msgstr "Lencanaku selesai. Kamu bisa menyulam milikmu di butik — ada di menu utama."
+
+#: worlds/clockwork_yard.json
+msgid "Как собрать такое же"
+msgstr "Cara merakit yang sama"
+
+#: worlds/clockwork_yard.json
+msgid "Кто-то перекрутил мою штуку. Сейчас настрою."
+msgstr "Ada yang memutar alatku terlalu kencang. Sebentar, kusetel lagi."
+
+#: worlds/clockwork_yard.json
+msgid "Ленту у пульта можно переписать: нажми E. Винтик потом вернёт свою."
+msgstr "Pita di konsol bisa ditulis ulang: tekan E. Nanti Baut memasang lagi pitanya sendiri."
+
+#: worlds/clockwork_yard.json
+msgid "Лишнее — в сундук. Заберёшь, если твоё."
+msgstr "Yang lebih masuk peti. Ambil kalau itu milikmu."
+
+#: worlds/clockwork_yard.json
+#: worlds/murgrad.json
+msgid "Огоньку нужен уголь. Несу!"
+msgstr "Bara butuh batu bara. Kubawakan!"
+
+#: worlds/clockwork_yard.json
+msgid "Огонёк светит в плитку, за плиткой — пульт. Встанешь на плитку — луч дойдёт до пульта, и котик поедет. В конце пути — вторая плитка: котик встанет на неё, и другой огонёк достанет до салютницы. Ночью огоньку нужен уголь."
+msgstr "Bara menyinari pelat, dan di belakang pelat ada konsol. Injak pelat itu — sinar sampai ke konsol dan kucing berangkat. Di ujung jalan ada pelat kedua: kucing menginjaknya, dan bara lain menjangkau peluncur kembang api. Malam hari bara butuh batu bara."
+
+#: worlds/clockwork_yard.json
+msgid "Положишь детали в мой сундук — соберу."
+msgstr "Taruh suku cadang di petiku — nanti kurakit."
+
+#: worlds/clockwork_yard.json
+msgid "Привет, {nick}! Я Винтик. Встань на плитку у пушки — котик сам запустит салют."
+msgstr "Hai, {nick}! Aku Baut. Injak pelat di dekat meriam — kucingnya akan menyalakan kembang api sendiri."
+
+#: worlds/clockwork_yard.json
+msgid "Придумал новую штуку — «{thing}». Сейчас соберу!"
+msgstr "Aku punya ide alat baru — “{thing}”. Segera kurakit!"
+
+#: worlds/clockwork_yard.json
+msgid "Салютная пушка"
+msgstr "Meriam kembang api"
+
+#: worlds/clockwork_yard.json
+msgid "Смотри, {nick}, какая у меня нашивка — шестерёнка!"
+msgstr "Lihat, {nick}, lencanaku — roda gigi!"
+
+#: worlds/clockwork_yard.json
+msgid "Тикает как надо!"
+msgstr "Berdetak dengan pas!"
+
+#: worlds/clockwork_yard.json
+msgid "Часовой"
+msgstr "Penjaga"
+
+#: worlds/clockwork_yard.json
+msgid "Шарманка"
+msgstr "Orgel putar"
+
+#: worlds/clockwork_yard.json
+msgid "Эврика! Собираю новую штуку."
+msgstr "Eureka! Aku merakit alat baru."
+
+#: worlds/clockwork_yard.json
+msgid "Эстафета"
+msgstr "Lari estafet"
+
+#: worlds/clockwork_yard.json
+msgid "Это двор Винтика. Заводных котиков он собрал сам."
+msgstr "Ini halaman Baut. Kucing-kucing mekanis itu ia rakit sendiri."
+
+#: worlds/clockwork_yard.json
+msgid "Это не моя деталь. Уберу в сундук."
+msgstr "Suku cadang ini bukan punyaku. Kusimpan di peti."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Батут"
+msgstr "Trampolin"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Беседка"
+msgstr "Gazebo"
+
+#: worlds/keeper_glade.json
+msgid "Блоки кончились, а таких мне самому не добыть."
+msgstr "Baloknya habis, dan yang begini tak bisa kudapat sendiri."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Вот, как новенькое!"
+msgstr "Nah, seperti baru lagi!"
+
+#: worlds/keeper_glade.json
+msgid "Заходи в беседку. Сломаешь — починю, не беда."
+msgstr "Masuklah ke gazebo. Kalau rusak, kuperbaiki — tak apa."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Кто-то тут разобрал. Чиню!"
+msgstr "Ada yang membongkar ini. Kuperbaiki!"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Лишний блок. Сложу к себе — заберёшь, если твой."
+msgstr "Balok lebih. Kusimpan di tempatku — ambil kalau itu milikmu."
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Ой, дырка! Сейчас залатаю."
+msgstr "Aduh, ada lubang! Segera kutambal."
+
+#: worlds/keeper_glade.json
+msgid "Положишь блоков в мой сундук — починю быстрее."
+msgstr "Taruh balok di petiku — kuperbaiki lebih cepat."
+
+#: worlds/keeper_glade.json
+msgid "Поляна Попрыгуна"
+msgstr "Padang Si Loncat"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Попрыгун"
+msgstr "Si Loncat"
+
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
+msgid "Порядок. Можно прыгать."
+msgstr "Beres. Boleh melompat."
+
+#: worlds/keeper_glade.json
+msgid "Привет, {nick}! Я Попрыгун. Батут — мой, прыгай сколько хочешь."
+msgstr "Hai, {nick}! Aku Si Loncat. Trampolin ini punyaku — melompatlah sepuasmu."
+
+#: worlds/keeper_glade.json
+msgid "Сломай блок беседки и посмотри: Попрыгун возьмёт такой же из своего сундука, придёт и поставит."
+msgstr "Hancurkan satu balok gazebo dan lihat: Si Loncat mengambil balok yang sama dari petinya, datang, lalu memasangnya."
+
+#: worlds/keeper_glade.json
+msgid "Справа за батутом — порт котолётов. Билет кладут в сундук у доски склада."
+msgstr "Di kanan, setelah trampolin, ada pelabuhan kucingkopter. Tiket ditaruh di peti dekat papan gudang."
+
+#: worlds/keeper_glade.json
+msgid "У каждого мира есть тот, кто помнит, каким этот мир должен быть. Попрыгун помнит беседку и батут до последнего блока. Остальная поляна — твоя: строй что хочешь."
+msgstr "Setiap dunia punya seseorang yang ingat seperti apa dunia itu seharusnya. Si Loncat ingat gazebo dan trampolin sampai balok terakhir. Sisa padang ini milikmu: bangun apa saja."
+
+#: worlds/keeper_glade.json
+msgid "Хочешь помочь — положи блоки в сундук у его таблички. Починит быстрее."
+msgstr "Mau membantu? Taruh balok di peti dekat papan namanya. Ia akan memperbaiki lebih cepat."
+
+#: worlds/keeper_glade.json
+msgid "Это поляна Попрыгуна. Беседку и батут он держит в порядке сам."
+msgstr "Ini padang Si Loncat. Gazebo dan trampolin ia rawat sendiri."
+
+#: worlds/kosmosklon.json
+msgid "E у опоры — позвать гондолу, E у кабины — сесть. Верхний и нижний ряды идут вдоль горы."
+msgstr "E di tiang — panggil gondola, E di kabin — naik. Jalur atas dan bawah membentang sepanjang gunung."
+
+#: worlds/kosmosklon.json
+msgid "{nick}, с горы — влево и вниз! Обратно привезёт гондола."
+msgstr "{nick}, turuni gunung — ke kiri dan ke bawah! Gondola akan membawamu kembali."
+
+#: worlds/kosmosklon.json
+msgid "Аметистовое стекло"
+msgstr "Kaca ametis"
+
+#: worlds/kosmosklon.json
+msgid "Блок на трассе — уберу, а то кто-нибудь врежется."
+msgstr "Ada balok di lintasan — kusingkirkan, nanti ada yang menabrak."
+
+#: worlds/kosmosklon.json
+msgid "Готово!"
+msgstr "Selesai!"
+
+#: worlds/kosmosklon.json
+msgid "Держи A: весь спуск идёт влево, до лавовой пещеры. Небольшие трамплины и длинный выкат перед концом."
+msgstr "Tahan A: seluruh turunan mengarah ke kiri, sampai gua lava. Ada lompatan kecil dan area pengereman panjang sebelum akhir."
+
+#: worlds/kosmosklon.json
+msgid "Держи направление влево. После каждого трамплина трасса продолжается, а у лавовых пещер есть ровный выкат, чтобы успеть затормозить."
+msgstr "Tetap mengarah ke kiri. Setelah tiap lompatan lintasan berlanjut, dan di dekat gua lava ada area datar supaya kamu sempat mengerem."
+
+#: worlds/kosmosklon.json
+msgid "Золотой фонарь"
+msgstr "Lentera emas"
+
+#: worlds/kosmosklon.json
+msgid "Лишнее со склона — в сундук."
+msgstr "Yang lebih dari lereng masuk peti."
+
+#: worlds/kosmosklon.json
+msgid "Лунное стекло"
+msgstr "Kaca bulan"
+
+#: worlds/kosmosklon.json
+msgid "Маска в снегу"
+msgstr "Topeng di salju"
+
+#: worlds/kosmosklon.json
+msgid "На воздушной сцене нажми E у синего огонька, чтобы запустить «Марш снежной орбиты»."
+msgstr "Di panggung udara, tekan E di dekat bara biru untuk memulai “Mars Orbit Salju”."
+
+#: worlds/kosmosklon.json
+msgid "На трассе яма. Сейчас заровняю."
+msgstr "Ada lubang di lintasan. Segera kuratakan."
+
+#: worlds/kosmosklon.json
+msgid "Положишь снега в мой сундук — заровняю."
+msgstr "Taruh salju di petiku — nanti kuratakan."
+
+#: worlds/kosmosklon.json
+msgid "Привет, {nick}! Я Снежок. Старт — наверху справа, лыжи у тебя в хотбаре."
+msgstr "Hai, {nick}! Aku Kapas. Garis start ada di kanan atas, dan ski ada di bilah cepatmu."
+
+#: worlds/kosmosklon.json
+msgid "Розовый мрамор"
+msgstr "Marmer merah muda"
+
+#: worlds/kosmosklon.json
+msgid "Склон разрыли. Чиню!"
+msgstr "Lerengnya digali. Kuperbaiki!"
+
+#: worlds/kosmosklon.json
+msgid "Снег кончился, а взять его негде."
+msgstr "Saljunya habis, dan tak ada tempat mengambilnya."
+
+#: worlds/kosmosklon.json
+msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
+msgstr "Garis start ada di tepi kanan atas peta. Ski dan papan ada di bilah cepat, penyewaan dan peti ada di dekatnya."
+
+#: worlds/kosmosklon.json
+msgid "Трасса гладкая. Катись!"
+msgstr "Lintasannya mulus. Meluncurlah!"
+
+#: worlds/kosmosklon.json
+msgid "У меня есть задумка для снежной поляны. Загляни к моему посту!"
+msgstr "Aku punya rencana untuk padang salju. Mampirlah ke posku!"
+
+#: worlds/kosmosklon.json
+msgid "У финиша остаётся светиться маска, которую выложили из розового и фиолетового стекла. Под ней проходит дорога к учебной трассе."
+msgstr "Di dekat garis finis, sebuah topeng dari kaca merah muda dan ungu tetap bersinar. Di bawahnya ada jalan menuju lintasan latihan."
+
+#: worlds/kosmosklon.json
+msgid "Четыре трамплина"
+msgstr "Empat lompatan"
+
+#: worlds/murgrad.json
+msgid "{nick}, гляди, что я затеял! Строю."
+msgstr "{nick}, lihat apa yang kurencanakan! Sedang kubangun."
+
+#: worlds/murgrad.json
+msgid "{nick}, гляди: строю «{thing}»."
+msgstr "{nick}, tengok: aku membangun “{thing}”."
+
+#: worlds/murgrad.json
+msgid "{nick}, с возвращением! Под навесом у порта можно переждать ночь."
+msgstr "{nick}, selamat datang kembali! Di bawah naungan dekat pelabuhan kamu bisa menunggu malam berlalu."
+
+#: worlds/murgrad.json
+msgid "Вот так лучше."
+msgstr "Begini lebih baik."
+
+#: worlds/murgrad.json
+msgid "Готово. Порт в порядке."
+msgstr "Selesai. Pelabuhan sudah beres."
+
+#: worlds/murgrad.json
+msgid "К празднику ставлю новое — «{thing}»!"
+msgstr "Untuk pesta aku memasang yang baru — “{thing}”!"
+
+#: worlds/murgrad.json
+msgid "Лишнее сложу к себе."
+msgstr "Yang lebih kusimpan di tempatku."
+
+#: worlds/murgrad.json
+msgid "Навес у порта"
+msgstr "Naungan pelabuhan"
+
+#: worlds/murgrad.json
+msgid "Непорядок у порта. Чиню!"
+msgstr "Ada yang tak beres di pelabuhan. Kuperbaiki!"
+
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
+msgid "Положишь блоков в мой сундук — дострою."
+msgstr "Taruh balok di petiku — nanti kuselesaikan."
+
+#: worlds/murgrad.json
+msgid "Праздничная пушка"
+msgstr "Meriam pesta"
+
+#: worlds/murgrad.json
+msgid "Привет, {nick}! Я Пончик. Котолёт в порту возит в другие миры — загляни на доску."
+msgstr "Hai, {nick}! Aku Donat. Kucingkopter di pelabuhan terbang ke dunia lain — lihat papannya."
+
+#: worlds/murgrad.json
+msgid "Придумал кое-что новенькое для гостей. Сейчас построю!"
+msgstr "Aku punya ide baru untuk para tamu. Segera kubangun!"
+
+#: worlds/murgrad.json
+msgid "Тут разобрали. Сейчас поправлю."
+msgstr "Di sini ada yang dibongkar. Segera kubetulkan."
+
+#: worlds/murgrad.json
+msgid "Фонарная аллея"
+msgstr "Lorong lentera"
+
+#: worlds/murgrad.json
+msgid "Чужой блок на площадке. Уберу в сундук — заберёшь."
+msgstr "Ada balok orang lain di lahan ini. Kusimpan di peti — nanti kamu ambil."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, гляди — строю новую штуку!"
+msgstr "{nick}, lihat — aku membangun barang baru!"
+
+#: worlds/rubber_forest.json
+msgid "{nick}, заходи в беседку. Сломаешь — починю, не беда."
+msgstr "{nick}, masuklah ke gazebo. Kalau rusak, kuperbaiki — tak apa."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, смотри: строю «{thing}»."
+msgstr "{nick}, lihat: aku membangun “{thing}”."
+
+#: worlds/rubber_forest.json
+msgid "Большой батут"
+msgstr "Trampolin besar"
+
+#: worlds/rubber_forest.json
+msgid "Котолёт в порту возит в другие миры — загляни на доску."
+msgstr "Kucingkopter di pelabuhan terbang ke dunia lain — lihat papannya."
+
+#: worlds/rubber_forest.json
+msgid "На резине герой отскакивает: чем выше упал — тем выше подлетел."
+msgstr "Di atas karet kamu memantul: makin tinggi jatuhnya, makin tinggi pantulannya."
+
+#: worlds/rubber_forest.json
+msgid "Ой, что я придумал! Сейчас построю."
+msgstr "Wah, aku punya ide! Segera kubangun."
+
+#: worlds/rubber_forest.json
+msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Раз в пару смен он строит новый батут."
+msgstr "Si Loncat melapisi karet pada semua yang bisa ia jangkau. Karetnya ia masak dari getah pohon karet dan belerang — resepnya ada di bagian “Balok”. Setiap beberapa hari ia membangun trampolin baru."
+
+#: worlds/rubber_forest.json
+msgid "Привет, {nick}! Я Попрыгун. Батут — общий, прыгай сколько хочешь."
+msgstr "Hai, {nick}! Aku Si Loncat. Trampolin ini milik bersama — melompatlah sepuasmu."
+
+#: worlds/rubber_forest.json
+msgid "Придумал новое — «{thing}». Сейчас обложу резиной!"
+msgstr "Aku punya ide baru — “{thing}”. Segera kulapisi karet!"
+
+#: worlds/rubber_forest.json
+msgid "Резиновая горка"
+msgstr "Perosotan karet"
+
+#: worlds/rubber_forest.json
+msgid "Сломаешь что-нибудь — Попрыгун починит. Остальной лес — твой: строй что хочешь."
+msgstr "Kalau ada yang rusak, Si Loncat akan memperbaikinya. Sisa hutan ini milikmu: bangun apa saja."
+
+#: worlds/rubber_forest.json
+msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
+msgstr "Ini hutan Si Loncat. Trampolin ini milik bersama: melompatlah sepuasmu."
+
+#: worlds/star_garden.json
+msgid "Арка-пончик"
+msgstr "Gapura donat"
+
+#: worlds/star_garden.json
+msgid "Арка-пончик 2"
+msgstr "Gapura donat 2"
+
+#: worlds/star_garden.json
+msgid "Белый кафель"
+msgstr "Keramik putih"
+
+#: worlds/star_garden.json
+msgid "Брат Уголёк"
+msgstr "Saudara Arang"
+
+#: worlds/star_garden.json
+msgid "В зеркале блеснула новая звезда — это ты!"
+msgstr "Sebuah bintang baru berkilau di cermin — itu kamu!"
+
+#: worlds/star_garden.json
+msgid "Глубоко внизу светится лунный камень. Из него и угля получаются оранжевые фонари — такие висят в коридорах арок."
+msgstr "Jauh di bawah, batu bulan bersinar. Dari batu itu dan batu bara dibuat lentera jingga — seperti yang tergantung di lorong-lorong gapura."
+
+#: worlds/star_garden.json
+msgid "Голубая плитка"
+msgstr "Ubin biru muda"
+
+#: worlds/star_garden.json
+msgid "Гравитация тут слабая: прыгай высоко, падать не больно."
+msgstr "Gravitasi di sini lemah: melompatlah tinggi, jatuh tidak sakit."
+
+#: worlds/star_garden.json
+msgid "Днём Мур-Луна дремлет в небе, ночью её глаза светятся."
+msgstr "Siang hari Bulan Mur terkantuk-kantuk di langit, malam hari matanya bersinar."
+
+#: worlds/star_garden.json
+msgid "Дом-голова"
+msgstr "Rumah kepala"
+
+#: worlds/star_garden.json
+msgid "Зал звёздной пыли"
+msgstr "Aula debu bintang"
+
+#: worlds/star_garden.json
+msgid "Звездочёт Луми"
+msgstr "Astronom Lumi"
+
+#: worlds/star_garden.json
+msgid "Звездочёт Луми полирует зеркало, в котором видны другие миры. Ему нужны стекло, лунный камень и кристаллы."
+msgstr "Astronom Lumi menggosok cermin yang memperlihatkan dunia lain. Ia butuh kaca, batu bulan, dan kristal."
+
+#: worlds/star_garden.json
+msgid "Звёздная пыль"
+msgstr "Debu bintang"
+
+#: worlds/star_garden.json
+msgid "Звёздное желе"
+msgstr "Jeli bintang"
+
+#: worlds/star_garden.json
+msgid "Звёздное зеркало"
+msgstr "Cermin bintang"
+
+#: worlds/star_garden.json
+msgid "Звёздные медузы похожи на прыгучее желе. Из цветов и звёздной пыли можно сварить своё желе и строить батуты."
+msgstr "Ubur-ubur bintang mirip jeli yang memantul. Dari bunga dan debu bintang kamu bisa memasak jelimu sendiri dan membangun trampolin."
+
+#: worlds/star_garden.json
+msgid "Звёздный сад"
+msgstr "Taman Bintang"
+
+#: worlds/star_garden.json
+msgid "Звёздный сад — остров среди планет, где всегда видно звёзды."
+msgstr "Taman Bintang adalah pulau di antara planet, tempat bintang selalu terlihat."
+
+#: worlds/star_garden.json
+msgid "Кафель"
+msgstr "Keramik"
+
+#: worlds/star_garden.json
+msgid "Колыбельная Луны"
+msgstr "Ninabobo Bulan"
+
+#: worlds/star_garden.json
+msgid "Котики-монахи в оранжевых плащах ждут помощи — подойди и нажми E."
+msgstr "Kucing-kucing biarawan berjubah jingga menunggu bantuan — hampiri dan tekan E."
+
+#: worlds/star_garden.json
+msgid "Луна улыбается во сне. Держи — это от всего сада."
+msgstr "Bulan tersenyum dalam tidurnya. Ini — dari seluruh taman."
+
+#: worlds/star_garden.json
+msgid "Лунный камень"
+msgstr "Batu bulan"
+
+#: worlds/star_garden.json
+msgid "Медузы"
+msgstr "Ubur-ubur"
+
+#: worlds/star_garden.json
+msgid "Моё звёздное зеркало показывает другие миры! Помоги отполировать его."
+msgstr "Cermin bintangku memperlihatkan dunia lain! Bantu aku menggosoknya."
+
+#: worlds/star_garden.json
+msgid "Мур-Луна"
+msgstr "Bulan Mur"
+
+#: worlds/star_garden.json
+msgid "Мур-Луна засыпает под колыбельную из звёздной пыли. Если пыль кончается, Луна ворочается, и в саду становится темно. Монахи собирают пыль в пещерах под кафелем."
+msgstr "Bulan Mur tertidur dengan ninabobo dari debu bintang. Kalau debunya habis, Bulan gelisah, dan taman menjadi gelap. Para biarawan mengumpulkan debu di gua-gua di bawah keramik."
+
+#: worlds/star_garden.json
+msgid "Мы, коты в оранжевых плащах, бережём сад. Под кафелем спит звёздная пыль."
+msgstr "Kami, para kucing berjubah jingga, menjaga taman. Di bawah keramik, debu bintang tertidur."
+
+#: worlds/star_garden.json
+msgid "Настоятельница Мурлыка"
+msgstr "Kepala Biara Dengkur"
+
+#: worlds/star_garden.json
+msgid "Не бегай по бассейнам. Не дразни звёздных медуз. Желе можно — оно прыгучее. Если упал с террасы — не страшно: сад держит котиков мягко."
+msgstr "Jangan berlari di kolam. Jangan mengusik ubur-ubur bintang. Jeli boleh — ia memantul. Kalau jatuh dari teras, tak apa: taman menahan kucing dengan lembut."
+
+#: worlds/star_garden.json
+msgid "Ночные тени"
+msgstr "Bayangan malam"
+
+#: worlds/star_garden.json
+msgid "Обсерватория Луми"
+msgstr "Observatorium Lumi"
+
+#: worlds/star_garden.json
+msgid "Оранжевый фонарь"
+msgstr "Lentera jingga"
+
+#: worlds/star_garden.json
+msgid "Первый дом сада построили в виде головы: рот — дверь, язык — прыгучая горка. Говорят, дом улыбается, когда в нём гости."
+msgstr "Rumah pertama di taman dibangun berbentuk kepala: mulutnya pintu, lidahnya perosotan yang memantul. Katanya rumah itu tersenyum kalau ada tamu."
+
+#: worlds/star_garden.json
+msgid "Правила сада"
+msgstr "Aturan taman"
+
+#: worlds/star_garden.json
+msgid "Розовый кафель"
+msgstr "Keramik merah muda"
+
+#: worlds/star_garden.json
+msgid "Розовый кафель делают из камня и песка, белый — из камня и стекла. Чем больше кафеля, тем ярче сад видят с соседних планет."
+msgstr "Keramik merah muda dibuat dari batu dan pasir, yang putih dari batu dan kaca. Makin banyak keramik, makin terang taman terlihat dari planet tetangga."
+
+#: worlds/star_garden.json
+msgid "Тени в саду редкие и робкие — сад светится. Но фонари всё равно стоит зажечь: так спокойнее спать."
+msgstr "Bayangan di taman jarang dan pemalu — tamannya bersinar. Tapi lentera tetap sebaiknya dinyalakan: tidur jadi lebih tenang."
+
+#: worlds/star_garden.json
+msgid "Терраса с бассейном"
+msgstr "Teras berkolam"
+
+#: worlds/star_garden.json
+msgid "Тише, котёнок… Мур-Луна спит. Принеси звёздной пыли — сложим ей колыбельную."
+msgstr "Sst, anak kucing… Bulan Mur sedang tidur. Bawakan debu bintang — kita buatkan ninabobo untuknya."
+
+#: worlds/star_garden.json
+msgid "Тёмно-синие жилы с искрами — это звёздная пыль. Четыре горсти пыли спекаются в кристалл глитча. Монахи меняют пыль на фонари."
+msgstr "Urat biru tua yang berkilau itu debu bintang. Empat genggam debu melebur menjadi kristal glitch. Para biarawan menukar debu dengan lentera."
+
+#: worlds/star_garden.json
+msgid "монах-хранитель"
+msgstr "biarawan penjaga"
+
+#: worlds/star_garden.json
+msgid "старшая монахиня"
+msgstr "biarawati kepala"

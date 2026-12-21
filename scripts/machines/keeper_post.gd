@@ -335,6 +335,13 @@ func keeper_name() -> String:
 	return String(rules().get("name", "Котик"))   # i18n: нет — имя соседа: из устава, как ник
 
 
+## Имя соседа на языке игрока: соседей наших миров зовут по каталогу («Пончик» — «Donut»), имя
+## из чужого файла мира остаётся как есть (WorldPack.shown). keeper_name — ключ: им ведут
+## хронику, «не слушать» и карточку созвездия.
+func keeper_shown() -> String:
+	return WorldPack.shown(keeper_name())
+
+
 ## ДНК хранителя (Dna, ADR-019): с нашивки, которую он вышил к этому часу, — её вышитая часть,
 ## и с его окраса из устава (ген коры). Не вышил ни клетки — ДНК нет (0): его дерево растёт
 ## обычным.
@@ -360,7 +367,7 @@ func chest() -> Chest:
 func pickup_denied_for(_hero) -> String:
 	if rules().is_empty():
 		return "Эту табличку не забрать"   # i18n: таблица
-	return Tr.pack("Это табличка: тут живёт %s", [keeper_name()])
+	return Tr.pack("Это табличка: тут живёт %s", [Tr.word(keeper_name())])
 
 
 ## Хранителя и его пост тени и налёты не берут.
@@ -1898,7 +1905,7 @@ func _tell_spent(spent: Dictionary) -> void:
 	for who in spent:
 		var hero: Node = _hero_by(int(who))
 		if hero != null:
-			hero.tell(Tr.pack("%s пустил в дело твоё: %s. Спасибо за помощь!", [keeper_name(), list_pack(spent[who])]), C_MINE)
+			hero.tell(Tr.pack("%s пустил в дело твоё: %s. Спасибо за помощь!", [Tr.word(keeper_name()), list_pack(spent[who])]), C_MINE)
 
 
 ## Что в сундуке сейчас числится за героем: предмет → штук (не больше, чем лежит).
@@ -2161,7 +2168,7 @@ func _show_phrase() -> void:
 		if lines.is_empty():
 			return
 		say_text = KeeperRules.fill(String(lines[posmod(say_i, lines.size())]), say_nick,
-				"" if case == "idea" else thing_name())
+				"" if case == "idea" else WorldPack.shown(thing_name()))
 	say_t = SAY_TIME
 	_say_lines = SpeechBubble.wrap(say_text, SAY_COLS)
 	queue_redraw()
@@ -2306,8 +2313,8 @@ func logic_hint() -> String:
 		return tr("Табличка: тут пока никто не живёт")
 	# Плашка подсказки короткая: длинная строка обрезается, поэтому главное — в начале.
 	if not asks.is_empty():
-		return tr("%s ждёт: %s — в сундук рядом") % [keeper_name(), asks_text()]
-	return tr("%s. [E] — хроника мира. Блоки — в сундук рядом") % keeper_name()
+		return tr("%s ждёт: %s — в сундук рядом") % [keeper_shown(), asks_text()]
+	return tr("%s. [E] — хроника мира. Блоки — в сундук рядом") % keeper_shown()
 
 
 ## Чем он занят сейчас — коротко и без счёта: строка страницы «Мир» журнала. Считают и хост,
@@ -2334,7 +2341,7 @@ func now_line() -> String:
 func status_line() -> String:
 	if rules().is_empty():
 		return tr("Табличка: тут пока никто не живёт")
-	var nm: String = keeper_name()
+	var nm: String = keeper_shown()
 	match state:
 		St.GO, St.FIX:
 			if job == Job.DIG:
@@ -2461,7 +2468,7 @@ func _draw() -> void:
 	# Ник — как у товарища по сети (NetPlayers.NickTag): буквы с тенью в тон его скафандра, без
 	# плашки работника. Облачко — над ником, на той же высоте, что у героя в чате.
 	var head: float = at.y - Avatar.SIZE.y
-	NetPlayers.draw_nick(self, Vector2(at.x, head - NICK_LIFT), keeper_name(), look)
+	NetPlayers.draw_nick(self, Vector2(at.x, head - NICK_LIFT), keeper_shown(), look)
 	# Того, кого игрок «не слушает» в чате, он не слышит и облачком — как любого игрока.
 	if say_t > 0.0 and not _say_lines.is_empty() and not NetChat.muted.has(keeper_name()):
 		draw_set_transform(draw_offset() + Vector2(at.x, 0.0), 0.0, Vector2.ONE)

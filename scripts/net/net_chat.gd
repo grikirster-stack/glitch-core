@@ -745,8 +745,9 @@ static func resident_say(nick: String, body: String, at: Vector2, case: int, ind
 		if (solo_setting if solo_setting >= 0 else Profile.read_chat()) == ChatRules.Mode.OFF:
 			return false
 		if not muted.has(nick):
-			# Готовая фраза чата (ключ) — на языке игрока; строки из файла мира — как есть.
-			Game.notify("%s: %s" % [nick, Tr.s(body)], C_CHAT)
+			# Готовая фраза чата (ключ) и имя соседа — на языке игрока (WorldPack.shown); nick — ключ
+			# «не слушать». Фразу файла мира перевёл KeeperRules.fill.
+			Game.notify("%s: %s" % [WorldPack.shown(nick), Tr.s(body)], C_CHAT)
 		return true
 	var chat: NetChat = instance
 	if chat == null or not is_instance_valid(chat) or not chat._active or not Net.is_host() \
@@ -782,7 +783,7 @@ func _show_resident_frame(to_slot: int, case: int, index: int, arg: int = 0) -> 
 		# Число к фразе — номер постройки библиотеки: её название встаёт на место «{thing}».
 		var lib: Array = k.get("library", [])
 		var thing: String = String(lib[arg - 1]) if arg >= 1 and arg <= lib.size() else ""
-		body = KeeperRules.fill(String(lines[posmod(index, lines.size())]), whom, thing)
+		body = KeeperRules.fill(String(lines[posmod(index, lines.size())]), whom, WorldPack.shown(thing))
 	stats["resident"] = int(stats.get("resident", 0)) + 1
 	_show_resident(String(k.get("name", "")), body)
 
@@ -798,14 +799,15 @@ func _show_resident(nick: String, body: String) -> void:
 	if muted.has(nick):
 		stats["muted"] = int(stats.get("muted", 0)) + 1
 		return
-	# Готовая фраза чата (ключ) — на языке игрока; свои строки соседа из файла мира — как есть.
+	# Готовая фраза чата (ключ) — на языке игрока; фразу файла мира перевёл KeeperRules.fill.
 	body = tr(body)
+	# nick — ключ «не слушать» (в истории он и лежит); на экране — имя на языке игрока.
 	history.append({"slot": -1, "nick": nick, "text": body, "own": false, "n": 0, "tag": ""})
 	while history.size() > HISTORY_MAX:
 		history.remove_at(0)
 	serial += 1
 	stats["shown"] = int(stats.get("shown", 0)) + 1
-	Game.notify("%s: %s" % [nick, body], C_CHAT)
+	Game.notify("%s: %s" % [WorldPack.shown(nick), body], C_CHAT)
 
 
 # ------------------------------------------------------------------ ПОКАЗАТЬ

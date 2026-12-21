@@ -439,7 +439,7 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 		if int(counts.get(pair[0], 0)) > 0:
 			work.append("%s: %d" % [Tr.s(String(pair[1])), int(counts[pair[0]])])
 	if not work.is_empty():
-		parts.append("%s — %s" % [keeper_name if keeper_name != "" else Tr.s("Сосед"), ", ".join(work)])
+		parts.append("%s — %s" % [WorldPack.shown(keeper_name) if keeper_name != "" else Tr.s("Сосед"), ", ".join(work)])
 	var built: PackedStringArray = PackedStringArray()
 	var own: PackedStringArray = PackedStringArray()
 	var own_more: int = 0
@@ -447,7 +447,8 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 	for e in ev:
 		match String(e[0]):
 			"lib":
-				built.append(Tr.quote(String(e[1])))
+				# Название — из файла мира: запись хранит его как есть, показ — на языке игрока.
+				built.append(Tr.quote(WorldPack.shown(String(e[1]))))
 			"own":
 				if String(e[1]) != "" and own_names:
 					own.append(Tr.quote(String(e[1])))

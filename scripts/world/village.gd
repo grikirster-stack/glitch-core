@@ -191,18 +191,16 @@ static func npc_name(i: int) -> String:
 	return String(npc(i)["name"])
 
 
-## Имя жителя на языке игрока: «Рыжик-кузнец» — «Ginger the Blacksmith». Имя, которое дал
-## хозяин своего мира (WorldPack), — текст игрока: остаётся как есть.
+## Имя жителя на языке игрока: «Рыжик-кузнец» — «Ginger the Blacksmith». Имя жителя своего мира
+## (WorldPack) у наших миров тоже лежит в каталоге («Брат Уголёк» — «Brother Sooty»); имя из
+## чужого файла мира, которого в каталоге нет, остаётся как есть.
 static func shown_name(i: int) -> String:
 	return Tr.shown(name_word(i))
 
 
-## То же словом для Tr.pack: имя переведёт тот, кто прочтёт; имя хозяина своего мира — как есть.
+## То же словом для Tr.pack: имя переведёт тот, кто прочтёт; слово, которого в каталоге нет, — как есть.
 static func name_word(i: int) -> String:
-	var name: String = npc_name(i)
-	if overrides.has(i) and (overrides[i] as Dictionary).has("name"):
-		return name
-	return Tr.word(name)
+	return Tr.word(npc_name(i))
 
 
 ## Уведомление о разговоре «Имя: реплика» — Tr.pack. Реплика бывает ключом (Звездочёт) или

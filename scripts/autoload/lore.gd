@@ -561,7 +561,7 @@ func chapter_count() -> int:
 func chapter(i: int) -> String:
 	var own: Dictionary = WorldPack.chapter(i)   # свой мир сервера: свой текст главы
 	if not own.is_empty() and String(own["text"]) != "":
-		return String(own["text"])
+		return WorldPack.shown(String(own["text"]))
 	_ensure()
 	if i < 0 or i >= _chapters.size():
 		return ""
@@ -572,7 +572,7 @@ func chapter(i: int) -> String:
 func chapter_title(i: int) -> String:
 	var own: Dictionary = WorldPack.chapter(i)
 	if not own.is_empty() and String(own["title"]) != "":
-		return String(own["title"])
+		return WorldPack.shown(String(own["title"]))
 	if i < 0 or i >= CHAPTERS.size():
 		return ""
 	return Tr.s(String(CHAPTERS[i]["title"]))

@@ -4114,7 +4114,7 @@ func day_label() -> String:
 	# должен видеть, в каком он сейчас («Резиновый лес», а не край «Грибной лес»). Мастерская
 	# строит холсты на тех же файлах — там название не нужно.
 	if not Game.creative and WorldPack.active() and WorldPack.title() != "":
-		s = "%s · %s" % [WorldPack.title(), s]
+		s = "%s · %s" % [WorldPack.shown_title(), s]
 	elif World.biome != Biomes.MEADOW:
 		# Котолёт: в другом биоме — его имя первым (Мурград не пишем — дом).
 		s = "%s · %s" % [tr(Biomes.name_of(World.biome)), s]

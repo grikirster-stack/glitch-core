@@ -2,7 +2,8 @@
 """Каталог строк игры для перевода (docs/adr/0013-localization.md).
 
 Русский — исходный язык: строки лежат в коде как есть, перевод — в i18n/<язык>.po. Этот
-инструмент читает scripts/**/*.gd и собирает каждую строку, которую видит игрок:
+инструмент читает scripts/**/*.gd и собирает каждую строку, которую видит игрок, а из файлов
+наших миров worlds/*.json — их текст для игрока (WORLD_FIELDS; вид table):
 
     tr          строка идёт через перевод: tr(), tr_n(), atr(), Tr.s(), Tr.f(), Tr.n()
     sink        строку переводит функция, в которую её отдали целиком (Game.notify, p.tell)
@@ -57,6 +58,29 @@ SCRIPTS = "scripts"
 I18N = "i18n"
 BASELINE = "tools/i18n/baseline.json"   # рядом с инструментом: в папке i18n/ — только то, что читает игра
 LANGUAGES = "i18n/languages.json"
+
+WORLDS = "worlds"
+# Текст файла мира, который видит игрок: путь к полю, «*» — каждый элемент списка или каждое
+# значение словаря. Переводит тот, кто показывает (WorldPack.shown, KeeperRules.fill): файл мира
+# сервер шлёт клиенту как есть, и каждый читает его на своём языке. Чужой файл мира, строк
+# которого в каталоге нет, остаётся как написан. Мимо каталога: описание и автор (в игре не
+# показываются), ленты пультов и ключи нашивок (слова-команды), просьба к модели (prompt),
+# названия областей соседа (их читает только он).
+WORLD_FIELDS = (
+    "title",
+    "blocks.*.name",
+    "cards.*.name",
+    "structures.*.name",
+    "keeper.name",
+    "keeper.phrases.*.*",
+    "lore.intro.*",
+    "lore.chapters.*.title",
+    "lore.chapters.*.text",
+    "npcs.*.name",
+    "npcs.*.role",
+    "npcs.*.hello",
+    "npcs.*.thanks",
+)
 
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
 # Файлы, где русские строки — данные, а не текст для игрока.
@@ -499,11 +523,50 @@ def _join_plural_forms(found: list[Found]) -> list[Found]:
     return out
 
 
+def _world_values(node, parts: list[str]) -> list[str]:
+    """Строки файла мира по пути parts («*» — все элементы списка или значения словаря)."""
+    if not parts:
+        return [node] if isinstance(node, str) else []
+    head, rest = parts[0], parts[1:]
+    if head == "*":
+        children = node if isinstance(node, list) else list(node.values()) if isinstance(node, dict) else []
+    else:
+        children = [node[head]] if isinstance(node, dict) and head in node else []
+    out: list[str] = []
+    for child in children:
+        out.extend(_world_values(child, rest))
+    return out
+
+
+def scan_world(path: str, source: str) -> list[Found]:
+    """Текст файла мира для игрока (WORLD_FIELDS) — записи вида table. Строка — как её увидит игра:
+    без пробелов по краям (WorldPack._str). Файл, который не разобрать, — пусто: его проверяет
+    сама игра (--pack-check)."""
+    try:
+        data = json.loads(source)
+    except ValueError:
+        return []
+    found: list[Found] = []
+    seen: set[str] = set()
+    for field_path in WORLD_FIELDS:
+        for value in _world_values(data, field_path.split(".")):
+            text = value.strip()
+            if text in seen or not CYRILLIC.search(text):
+                continue
+            seen.add(text)
+            found.append(Found(path, source.count("\n", 0, max(source.find(json.dumps(value, ensure_ascii=False)), 0)) + 1,
+                               text, "table"))
+    return found
+
+
 def scan_project(root: Path) -> list[Found]:
     found: list[Found] = []
     for path in sorted((root / SCRIPTS).rglob("*.gd")):
         relative = path.relative_to(root).as_posix()
         found.extend(scan_file(relative, path.read_text(encoding="utf-8").replace("\r\n", "\n")))
+    for path in sorted((root / WORLDS).glob("*.json")):
+        relative = path.relative_to(root).as_posix()
+        found.extend(scan_world(relative, path.read_text(encoding="utf-8").replace("\r\n", "\n")))
     return found
 
 

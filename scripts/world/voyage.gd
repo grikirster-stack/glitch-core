@@ -531,14 +531,15 @@ func dest_name(t: String) -> String:
 	return Biomes.name_of(t)
 
 
-## Имя цели на языке игрока: край — из каталога, мир соседа — как его назвал хозяин.
+## Имя цели на языке игрока: край и наш мир созвездия — из каталога, чужой мир — как его
+## назвал хозяин (WorldPack.shown).
 func dest_shown(t: String) -> String:
-	return dest_name(t) if is_link(t) else Tr.s(Biomes.name_of(t))
+	return Tr.s(dest_name(t))
 
 
-## То же для строки другому (Tr.pack): имя края переведёт получатель.
+## То же для строки другому (Tr.pack): имя переведёт получатель.
 func dest_word(t: String) -> String:
-	return dest_name(t) if is_link(t) else Tr.word(Biomes.name_of(t))
+	return Tr.word(dest_name(t))
 
 
 ## Биом цели: у соседнего мира — из его карточки.
@@ -698,8 +699,8 @@ func pick_target(_hero, b: String) -> String:
 		# TRANSLATORS: в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
 		var late: String = Tr.pack(" Сейчас он %s — рейса пока нет.", [Tr.word(why)]) if why != "" else ""
 		if cargo_need.is_empty():
-			return Tr.pack("Летим в мир «%s»! Билет не нужен.%s", [dest_name(b), late])
-		return Tr.pack("Летим в мир «%s»! Билет: %s.%s", [dest_name(b), cargo_pack(), late])
+			return Tr.pack("Летим в мир «%s»! Билет не нужен.%s", [dest_word(b), late])
+		return Tr.pack("Летим в мир «%s»! Билет: %s.%s", [dest_word(b), cargo_pack(), late])
 	return Tr.pack("Летим в «%s»! Груз: %s.", [dest_word(b), cargo_pack()])
 
 
@@ -979,13 +980,13 @@ func launch_block() -> String:
 		return "Над котолётом нужно небо! Убери блоки над носом."   # i18n: таблица
 	if is_link(target_biome()) and link_block(target_biome()) != "":
 		# TRANSLATORS: мир соседа и почему рейса нет: «спит», «обновляется», «мест нет»
-		return Tr.pack("Мир «%s» сейчас %s — рейса пока нет.", [dest_name(target_biome()), Tr.word(link_block(target_biome()))])
+		return Tr.pack("Мир «%s» сейчас %s — рейса пока нет.", [dest_word(target_biome()), Tr.word(link_block(target_biome()))])
 	if not is_loaded():
 		if planet_locked():
 			return "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски."   # i18n: таблица
 		if is_link(target_biome()):
 			return Tr.pack("Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт.",
-					[dest_name(target_biome())])
+					[dest_word(target_biome())])
 		return Tr.pack("Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски.", [dest_word(target_biome())])
 	if fuel < 1.0 and not port_mode():
 		if fueling:
@@ -1073,7 +1074,7 @@ func request_launch(_hero) -> String:
 	if planet_locked():
 		_team_say("Облёт планеты! Кто в кабине — летит. 10… 9… 8…", Color(1.0, 0.85, 0.4))
 	elif is_link(tb):
-		_team_say(Tr.pack("Рейс в мир «%s»! Кто в кабине — летит. 10… 9… 8…", [dest_name(tb)]), Color(1.0, 0.85, 0.4))
+		_team_say(Tr.pack("Рейс в мир «%s»! Кто в кабине — летит. 10… 9… 8…", [dest_word(tb)]), Color(1.0, 0.85, 0.4))
 	else:
 		_team_say(Tr.pack("Летим в «%s»! 10… 9… 8…", [dest_word(tb)]), Color(1.0, 0.85, 0.4))
 	return ""
@@ -1214,7 +1215,7 @@ func flight_line(t: float) -> String:
 	if planet_locked():
 		return Tr.s("Облетаем «%s»…") % dest_shown(biome) if t < SWAP_AT else Tr.s("Возвращаемся домой…")
 	if _link_title != "":
-		return Tr.s("Летим в мир «%s»…") % _link_title
+		return Tr.s("Летим в мир «%s»…") % WorldPack.shown(_link_title)
 	# Рейс: в пути к серверу биома называем его — раньше экран эти секунды называл биом отлёта
 	# (мир клиента меняется позже, уже на том сервере).
 	if not Biomes.is_known(dest):
@@ -1227,7 +1228,7 @@ func flight_line(t: float) -> String:
 ## каждой посадке вытесняли с экрана саму «Посадку»). Про рюкзак — один раз за запуск игры.
 func _say_link_landing(title: String) -> void:
 	var blurb: String = String(Biomes.BLURBS.get(biome, ""))
-	var named: String = title if title != "" else dest_word(biome)
+	var named: String = Tr.word(title) if title != "" else dest_word(biome)
 	if blurb != "" and not WorldPack.active():
 		Game.notify(Tr.pack("Посадка! Это мир «%s»: %s.", [named, Tr.word(blurb)]), Color(0.7, 0.95, 1.0))
 	else:
@@ -1668,7 +1669,7 @@ func card(always: bool = false) -> Dictionary:
 					"detail": Tr.s("Убери блоки над носом котолёта")}
 		if is_link(tb) and link_block(tb) != "":
 			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,   # i18n: таблица
-					"detail": Tr.s("мир «%s» сейчас %s · выбери другой на доске склада") % [dest_name(tb), Tr.s(link_block(tb))]}
+					"detail": Tr.s("мир «%s» сейчас %s · выбери другой на доске склада") % [dest_shown(tb), Tr.s(link_block(tb))]}
 		if not me_in:
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 					"at": door, "title": title, "detail": Tr.s("Войди через дверцу котолёта")}
@@ -1903,7 +1904,7 @@ func _hop_links(to: String) -> void:
 		# Мир уснул или заполнился, пока шёл отсчёт: никто никуда не летит, билет цел.
 		_link_title = ""
 		# TRANSLATORS: мир соседа и почему рейса нет: «спит», «обновляется», «мест нет»
-		_team_say(Tr.pack("Мир «%s» сейчас %s — котолёт вернулся. Билет остался в трюме.", [dest_name(to), Tr.word(why)]),
+		_team_say(Tr.pack("Мир «%s» сейчас %s — котолёт вернулся. Билет остался в трюме.", [dest_word(to), Tr.word(why)]),
 				Color(1.0, 0.7, 0.4))
 		return
 	var gives_return: bool = not free_leg

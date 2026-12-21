@@ -1384,7 +1384,7 @@ func _draw_farm_mark(font: Font, at: Vector2, mark: int, fade: float = 1.0) -> v
 ## название автора мира остаётся как есть.
 func world_title() -> String:
 	if WorldPack.active() and WorldPack.title() != "":
-		return Tr.s(WorldPack.title())
+		return WorldPack.shown_title()
 	var net_name: String = String(Net.session.get("session_name", "")) if Net.is_online() else ""
 	if net_name != "":
 		return net_name
@@ -1429,7 +1429,7 @@ func world_card() -> Array:
 		post = null
 	if not keeper.is_empty():
 		var busy: String = " — %s" % post.now_line() if post != null else ""
-		out.append([tr("Сосед: %s%s") % [String(keeper.get("name", tr("Котик"))), busy], ""])
+		out.append([tr("Сосед: %s%s") % [WorldPack.shown(String(keeper.get("name", tr("Котик")))), busy], ""])
 	var here: Array = []
 	if Net.is_online():
 		for h in Game.players:
