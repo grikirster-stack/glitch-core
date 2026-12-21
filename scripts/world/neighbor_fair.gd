@@ -539,6 +539,7 @@ static func _offer(y: Dictionary, target: int, phase: int) -> void:
 	y["result"] = Result.NONE
 	y["called"] = false
 	y.erase("drill")
+	y.erase("sum")
 
 
 func command(hero, act: int, target: int = 0) -> Dictionary:
@@ -976,6 +977,12 @@ func _round(y: Dictionary) -> void:
 	var ours: int = y["history"].back()
 	var theirs: int = other["history"].back()
 	var human: bool = int(other["id"]) > MERCHANT
+	# Сумма очков за вражду (by_sum): копится с первого раунда. Вражда из старого файла, начатая без
+	# неё, суммы не заводит и при равных победах кончается ничьей, как раньше.
+	if int(y["rounds"]) == 0:
+		y["sum"] = [0, 0]
+	if y.get("sum") is Array:
+		y["sum"] = [mini(int(y["sum"][0]) + ours, WINDOW * MAX_POINTS), mini(int(y["sum"][1]) + theirs, WINDOW * MAX_POINTS)]
 	y["rounds"] += 1
 	var result: int = compare(ours, theirs, y["last_focus"], other["last_focus"])
 	if result > 0:
@@ -986,17 +993,40 @@ func _round(y: Dictionary) -> void:
 		other["rounds"] = y["rounds"]
 		other["wins"] = y["losses"]
 		other["losses"] = y["wins"]
+		if y.get("sum") is Array:
+			other["sum"] = [y["sum"][1], y["sum"][0]]
+		else:
+			other.erase("sum")
 	if int(y["rounds"]) < WINDOW and maxi(y["wins"], y["losses"]) < 2:
 		_round_note(y, ours, theirs)
 		if human:
 			_round_note(other, theirs, ours)
 		return
 	var diff: int = int(y["wins"]) - int(y["losses"])
+	var by_sum: bool = diff == 0 and by_sum_wins(y) != 0
+	if by_sum:
+		diff = by_sum_wins(y)
 	var outcome: int = Result.WON if diff > 0 else Result.LOST if diff < 0 else Result.DRAW
-	_end_note(y, outcome, ours, theirs)
+	_end_note(y, outcome, ours, theirs, by_sum)
 	if human:
-		_end_note(other, _opposite(outcome), theirs, ours)
+		_end_note(other, _opposite(outcome), theirs, ours, by_sum)
 	_end_pair(y, outcome)
+
+
+## Ничья по победам решается суммой очков за вражду (ADR-034, «Вражда и мир»). Замер
+## fair_yard_balance (#1516): между равными дворами вражда чаще кончалась ничьей — у пруда с прилавком
+## три из четырёх, у трёх дел три-четыре из четырёх: раунд с равными очками решает бонус дела, а у
+## похожих дворов он одинаковый. Теперь при равенстве побед после последнего раунда флажок у того,
+## кто набрал больше очков за все раунды; равна и сумма — ничья. 1 — y впереди по сумме, −1 — позади,
+## 0 — суммы нет (вражда из старого файла) или она равна. Выключается здесь.
+const BY_SUM := true
+
+
+static func by_sum_wins(y: Dictionary) -> int:
+	var total: Variant = y.get("sum")
+	if not BY_SUM or not total is Array or total.size() != 2:
+		return 0
+	return signi(int(total[0]) - int(total[1]))
 
 
 func _round_note(y: Dictionary, ours: int, theirs: int) -> void:
@@ -1005,8 +1035,15 @@ func _round_note(y: Dictionary, ours: int, theirs: int) -> void:
 
 
 ## Последний раунд: вместо «выбери дело на завтра» — чем кончилась вражда и у кого флажок.
-func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int) -> void:
+func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int, by_sum: bool = false) -> void:
 	var score: Array = [ours, theirs, y["wins"], y["losses"]]
+	if by_sum and not y.get("drill", false):
+		var totals: Array = [int(y["sum"][0]), int(y["sum"][1]), y["wins"], y["losses"]]
+		if outcome == Result.WON:
+			_notify(y["id"], Tr.pack("Вражда выиграна по сумме очков: %d–%d при победах %d–%d. Флажок — тебе.", totals))
+		else:
+			_notify(y["id"], Tr.pack("Вражда проиграна по сумме очков: %d–%d при победах %d–%d. Флажок — сопернику.", totals))
+		return
 	if y.get("drill", false) and outcome != Result.DRAW:
 		if outcome == Result.WON:
 			_notify(y["id"], Tr.pack("Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее.", score))
@@ -1428,6 +1465,9 @@ static func _valid(y: Variant) -> bool:
 		return false
 	# Тренировка (drill_with): необязательная отметка, только у вражды с соседом.
 	if not y.get("drill", false) is bool or (y.get("drill", false) and (y.get("target", 0) > MERCHANT or y.get("target", 0) == 0)):
+		return false
+	# Сумма очков за вражду (by_sum_wins): необязательное поле, две неотрицательные суммы.
+	if y.has("sum") and (not _numbers(y["sum"], 2, WINDOW * MAX_POINTS) or y["sum"].size() != 2):
 		return false
 	# Сосед проиграл вражду и ждёт места для роста (_grow_rivals): необязательная отметка.
 	if not y.get("beaten", false) is bool:

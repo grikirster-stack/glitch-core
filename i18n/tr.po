@@ -22738,6 +22738,18 @@ msgid "Решающая смена: победа в раунде даст нич
 msgstr "Son vardiya: düelloyu berabere bitirmek için turu kazan."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде сравняет победы, а вражду решит сумма очков — сейчас %d–%d."
+msgstr "Son vardiya: turu kazanırsan galibiyetler eşitlenir, düelloyu toplam puan belirler — şimdi %d–%d."
+
+#: scripts/world/farm_board.gd
+msgid "При равных победах вражду решит сумма очков: сейчас %d–%d."
+msgstr "Galibiyetler eşitse düelloyu toplam puan belirler: şimdi %d–%d."
+
+#: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d · сумма очков %d–%d"
+msgstr "%s · galibiyet %d–%d · toplam puan %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
 msgstr "Son vardiya: bayrağı almak için turu kazan."
 
@@ -24579,6 +24591,14 @@ msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden se
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
 msgstr "Düello berabere: puan %d–%d, galibiyet %d–%d. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна по сумме очков: %d–%d при победах %d–%d. Флажок — тебе."
+msgstr "Düelloyu toplam puanla kazandın: %d–%d, galibiyet %d–%d. Bayrak senin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна по сумме очков: %d–%d при победах %d–%d. Флажок — сопернику."
+msgstr "Düelloyu toplam puanla kaybettin: %d–%d, galibiyet %d–%d. Bayrak rakibinin."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."

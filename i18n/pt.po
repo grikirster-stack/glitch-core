@@ -22738,6 +22738,18 @@ msgid "Решающая смена: победа в раунде даст нич
 msgstr "Turno final: vença a rodada para empatar o duelo."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде сравняет победы, а вражду решит сумма очков — сейчас %d–%d."
+msgstr "Turno final: vença a rodada para empatar as vitórias, e a soma de pontos decide o duelo — agora %d–%d."
+
+#: scripts/world/farm_board.gd
+msgid "При равных победах вражду решит сумма очков: сейчас %d–%d."
+msgstr "Com vitórias empatadas, a soma de pontos decide o duelo: agora %d–%d."
+
+#: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d · сумма очков %d–%d"
+msgstr "%s · vitórias %d–%d · soma de pontos %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
 msgstr "Turno final: vença a rodada para ganhar a bandeira."
 
@@ -24579,6 +24591,14 @@ msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de ama
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
 msgstr "Duelo empatado: pontos %d–%d, vitórias %d–%d. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна по сумме очков: %d–%d при победах %d–%d. Флажок — тебе."
+msgstr "Você venceu o duelo pela soma de pontos: %d–%d com vitórias %d–%d. A bandeira é sua."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна по сумме очков: %d–%d при победах %d–%d. Флажок — сопернику."
+msgstr "Você perdeu o duelo pela soma de pontos: %d–%d com vitórias %d–%d. A bandeira fica com o rival."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
