@@ -61,7 +61,14 @@ func run() -> void:
 	if snow_pad != null:
 		snow_extra.append(snow_pad)
 	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
-	ok("стартовый запас соответствует заказам этого края", Stall.chest_count(box, fruit) == 30)
+	# Стартовый запас — 30 штук товара этого края; первая посылка могла уже взять из него свою часть.
+	var other_goods: int = 0
+	for s in box.slots:
+		if not s.is_empty() and int(s.id) != fruit and int(s.id) != IDs.I.COAL:
+			other_goods += int(s.count)
+	ok("стартовый запас — товар этого края, первая посылка взяла из него не больше, чем было",
+			Stall.chest_count(box, fruit) > 0 and Stall.chest_count(box, fruit) <= 30 and other_goods == 0,
+			"%d из 30, чужих товаров %d" % [Stall.chest_count(box, fruit), other_goods])
 	var fisher: FishPail = World.machines[pond]
 	var merchant: FishPail = World.machines[market]
 	var caught := 0
@@ -70,7 +77,9 @@ func run() -> void:
 	var salaries := 0
 	var scores := [0, 0]
 	var fixed_stall := 0
-	var expected_focus := 1
+	# Первую посылку Ириска отправляет в день записи (FairYards.establish), если заказ края подходит под
+	# её запас: тогда первая ставка — почта.
+	var expected_focus := 2 if Game.fair.sites.expects_mail(Fair.FOCUS_MIN) else 1
 	_dawn()
 	for shift in SHIFTS:
 		var snow_order: Dictionary = Mail.state(Fair.Sites.FISHER_UID)
@@ -117,6 +126,8 @@ func run() -> void:
 				a == Fair.points(lake_cash, 0) and b == Fair.points(stall_cash, books[1]["focus"]))
 		scores[0] += a
 		scores[1] += b
+		if shift == 1:
+			ok("Ириска не начинает с двух пустых смен: первая посылка уже в пути", scores[1] > 0, "за две смены %d" % scores[1])
 		print("СМЕНА ", shift + 1, " ", lake_cash, " ", stall_cash, " остатки ", closing, " очки ", [a, b])
 	print("ХОЗЯЙСТВА улов ", caught, " прилавок ", sold, " почта ", shipped, " зарплаты лавки ", salaries,
 			" очки ", scores, " при постоянной ставке на прилавок ", fixed_stall)
