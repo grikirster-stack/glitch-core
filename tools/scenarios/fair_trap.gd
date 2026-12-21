@@ -17,7 +17,8 @@ extends ScenarioBase
 ##  * фитиль от луча чужой лапой не потушить — только хозяйка заряда и её друг хозяйства; фитиль,
 ##    зажжённый лапой, тушит кто угодно;
 ##  * на выделенном сервере свои постройки у чужой копилки (они глушили бы заряд хозяйки)
-##    закрывают двор до рассвета — и по кнопке «Налёт», и сами, пока налётчик стоит рядом;
+##    закрывают двор до рассвета — и по кнопке «Налёт», и сами, пока налётчик стоит рядом; мерка — по
+##    бомбе, как она взрывается на сервере: постройка в 20 клетках закрывает, в 23 — нет;
 ##  * без волны налёт идёт, как шёл: три рыбки и вражда;
 ##  * строки влезают в ленту и в журнал телефона при 150 % на шести языках.
 
@@ -317,8 +318,44 @@ func _check_camp(id: int, bank: FishPail, base: Vector2i) -> void:
 	ok("и без кнопки: пока налётчик со своей постройкой стоит у копилки, хост закрывает двор сам",
 			note_has("Свои постройки у чужой копилки мешают её защите.") and _address(id) == HIDDEN)
 	ok("хозяйке о такой ночи не пишем: ловушка не срабатывала", Game.fair._yards[id].get("trap_day", 0) < Game.day_number)
-	NetLapse.forced = false
 	remove_machine(charge.cell)
+	_check_camp_bomb(bank)
+	NetLapse.forced = false
+
+
+## Бомба на сервере взрывается шире динамита (#1718): запас у чужих построек — 18 клеток. Постройка
+## налётчика в 20 клетках от копилки глушит бомбу ловушки в трёх клетках от неё, и двор закрыт так же,
+## как у динамита; в 23 клетках — уже нет (NeighborFair.camp_reach).
+func _check_camp_bomb(bank: FishPail) -> void:
+	# Копилки налётчиков рядом (своя у каждого) закрыли бы двор и заглушили бомбу и так: на время
+	# проверки они ничьи — меряем только дальнюю постройку.
+	var nearby: Array = []
+	for offset in [Vector2i.LEFT, Vector2i(-2, 0)]:
+		var pail: FishPail = World.machines.get(bank.cell + offset) as FishPail
+		if pail != null:
+			nearby.append([pail, pail.owner_uid])
+			pail.owner_uid = -1
+	var bomb: AtomBomb = put_machine("AtomBomb", bank.cell + Vector2i(3, 0), 0) as AtomBomb
+	bomb.placed_by = RIVAL
+	var far: Vector2i = bank.cell + Vector2i(20, 0)
+	clear_cells(far, far + Vector2i(3, 0))
+	World.set_tile(far.x, far.y + 1, IDs.T.PLANKS)
+	World.set_tile(far.x + 3, far.y + 1, IDs.T.PLANKS)
+	var lever: MachineBase = put_machine("Lever", far, 0)
+	lever.placed_by = HOME
+	var muted: String = Tr.shown(Blast.refusal_pack(bomb.cell, bomb.radius(), RIVAL))
+	ok("на сервере бомба ловушки — радиус %d, запас %d: постройка налётчика в 20 клетках глушит её, двор закрыт"
+			% [bomb.radius(), Blast.keep_out(bomb.radius())], muted != "" and Fair._camped(HOME, bank)
+			and Fair.camp_reach() == Blast.keep_out(Balance.BOMB_NET_RADIUS) + Fair.RAID_RANGE, muted)
+	remove_machine(far)
+	lever = put_machine("Lever", far + Vector2i(3, 0), 0)
+	lever.placed_by = HOME
+	ok("постройка в 23 клетках бомбу не глушит и двор не закрывает",
+			Blast.refusal_pack(bomb.cell, bomb.radius(), RIVAL) == "" and not Fair._camped(HOME, bank))
+	remove_machine(far + Vector2i(3, 0))
+	remove_machine(bomb.cell)
+	for pair in nearby:
+		(pair[0] as FishPail).owner_uid = int(pair[1])
 
 
 ## Журнал хозяйки из личного снимка, как у клиента: строка о ловушке и строка о защите видны на
