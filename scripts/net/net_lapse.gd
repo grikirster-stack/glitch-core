@@ -99,6 +99,7 @@ static func reset() -> void:
 	friends = {}
 	_told = {}
 	_friends_sent = {}
+	_marked = {}
 
 
 ## Считает ли этот процесс сроки хозяев: выделенный сервер (сценарий — forced).
@@ -527,10 +528,73 @@ static func builder_of(m) -> int:
 ## игре и своей игре по сети правила прежние (active). Кому можно, решает та же may_take, что и
 ## у сундука (Ф1): друг хозяйства (Ф2) снимает постройки хозяина, как он сам.
 static func dismantle_barred(m, hero) -> bool:
-	if not active() or hero == null or not is_instance_valid(hero):
+	if hero == null or not is_instance_valid(hero) or m == null or not is_instance_valid(m):
+		return false
+	if Net.is_client():
+		return _marked_for(m, hero)
+	if not active():
 		return false
 	var uid: int = builder_of(m)
 	return uid > 0 and keeps(uid) and not may_take(uid, WormPets.uid_of(hero))
+
+
+## Клиент: охраняется ли постройка m от героя hero — по метке из записи хоста (net_keeper,
+## mark_for_client). Своя (метка героя) и постройка того, кто делит с ним хозяйство (Msg.FRIENDS,
+## shares_with_me), — нет. Решает всё равно хост: метка только прячет «Забрать» заранее.
+static func _marked_for(m, hero) -> bool:
+	var tag = m.get("net_keeper")
+	if tag == null or int(tag) < 0:
+		return false
+	return int(tag) != Chest.owner_tag(WormPets.uid_of(hero)) and not shares_with_me(int(tag))
+
+
+## Хост: чьи постройки ушли клиентам с меткой охраны (mark_for_client): uid → true. Срок такого
+## хозяина вышел — его постройки уходят клиентам заново, без метки (release, _unmark).
+static var _marked: Dictionary = {}
+
+
+## Хост: в запись постройки m для клиента (MachineBase.for_client, state — её save_state) — метка
+## того, чья она, и его ник, пока выделенный сервер охраняет её от разбора (Ф5): клиент заранее
+## знает, что постройка чужая, и не предлагает её забрать. Ключи в словаре записи MACHINE_ADD:
+## прежний клиент их не читает, длина записи сети (net_state) прежняя — протокол тот же.
+static func mark_for_client(state: Dictionary, m) -> void:
+	if not active() or m == null or not is_instance_valid(m) or String(m.get("kind")) != String(state.get("kind", "")):
+		return
+	var uid: int = builder_of(m)
+	if uid <= 0 or not keeps(uid):
+		return
+	state["kt"] = Chest.owner_tag(uid)
+	var who: String = nick_of(uid)
+	if who != "":
+		state["kn"] = who
+	_marked[uid] = true
+
+
+## Хост: постройку m — клиентам заново (NetMachines.resend): метка охраны в её записи изменилась.
+static func _resend(m) -> void:
+	if Game.net_machines != null and is_instance_valid(m):
+		Game.net_machines.resend(m)
+
+
+## Хост: у кого из помеченных хозяев срок вышел (keeps), — их постройки клиентам заново, уже без
+## метки: иначе у клиента над ничьей постройкой не было бы «Забрать». Постройки с хозяином
+## (сундук, копилка) освобождает и шлёт заново release; здесь — те, что помнят, кто их поставил.
+static func _unmark() -> void:
+	var gone: Array = []
+	for uid in _marked:
+		if not keeps(int(uid)):
+			gone.append(int(uid))
+	if gone.is_empty():
+		return
+	for uid in gone:
+		_marked.erase(uid)
+	var met: Dictionary = {}
+	for m in World.machines.values():
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or met.has(m.get_instance_id()):
+			continue
+		met[m.get_instance_id()] = true
+		if gone.has(int(m.get("placed_by")) if m.get("placed_by") != null else 0):
+			_resend(m)
 
 
 ## Что сказать герою hero, который хочет снять постройку m ("" — снять можно). Tr.pack: хост
@@ -539,8 +603,9 @@ static func dismantle_barred(m, hero) -> bool:
 static func dismantle_pack(m, hero) -> String:
 	if not dismantle_barred(m, hero):
 		return ""
-	var uid: int = builder_of(m)
-	var who: String = nick_of(uid)
+	# Клиент знает ник по метке из записи хоста, а срока не знает: о нём скажет хост.
+	var uid: int = 0 if Net.is_client() else builder_of(m)
+	var who: String = String(m.get("net_keeper_nick")) if Net.is_client() else nick_of(uid)
 	var line: String = Tr.pack("Это постройка котика %s: забрать её может только он.", [who]) if who != "" \
 			else Tr.word("Это чужая постройка: забрать её может только хозяин.")
 	var left: int = days_left_of(uid)
@@ -817,6 +882,7 @@ static func sweep() -> int:
 		if not owners.has(uid) and not seen.has(uid):
 			seen[uid] = now
 	_trim(owners.merged(builders))
+	_unmark()
 	return n
 
 
@@ -877,6 +943,7 @@ static func release(uid: int, own: Array = []) -> int:
 		if who == "" and m.get("owner_nick") != null:
 			who = Chronicle.clean_text(String(m.get("owner_nick")), Chronicle.NICK_MAX)
 		_free(m)
+		_resend(m)   # у клиента — без метки охраны (mark_for_client) и без хозяина
 		n += 1
 	n += Fishery.release_owner(uid)   # и его пруды: рыбачить в них может любой
 	if n == 0:

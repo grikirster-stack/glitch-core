@@ -61,12 +61,22 @@ var kept: bool = false
 ## ушедшего хозяина отдаёт вещи только его собственным постройкам (NetLapse.locked_for).
 ## Живёт в сохранении; клиентам не идёт.
 var placed_by: int = 0
+## Клиент: чья это постройка, пока на выделенном сервере её охраняют от разбора (Ф5, #984), —
+## метка хозяина (Chest.owner_tag) и его ник из записи MACHINE_ADD (NetLapse.mark_for_client).
+## −1 — не охраняется или хост старше этой метки. По ней клиент заранее прячет «[X] — забрать»
+## и кнопку «Забрать» у чужой постройки (NetLapse.dismantle_barred), а не узнаёт об этом от хоста
+## после нажатия. В сохранение не пишется.
+var net_keeper: int = -1
+var net_keeper_nick: String = ""
 
 
 ## Запись постройки для клиента (снимок входа, новая постройка): uid игроков — ключи к их
 ## героям на сервере, клиентам они не идут. Хозяин — меткой (Chest.owner_tag), а «кто поставил»
-## убран: чья постройка у запертого сундука, решает хост. Меняет и возвращает тот же словарь.
+## убран: чья постройка у запертого сундука, решает хост. Охраняется постройка от разбора — метка
+## того, чья она, и его ник (NetLapse.mark_for_client; считается по самой постройке в её клетке,
+## до замены uid меткой). Меняет и возвращает тот же словарь.
 static func for_client(state: Dictionary) -> Dictionary:
+	NetLapse.mark_for_client(state, World.machines.get(state.get("cell", Vector2i(-1, -1))))
 	if int(state.get("owner_uid", -1)) >= 0:
 		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
 	state.erase("by")
@@ -691,6 +701,10 @@ func load_state(d: Dictionary) -> void:
 	turn_free = bool(d.get("turn_free", turn_free))
 	kept = bool(d.get("kept", kept))
 	placed_by = int(d.get("by", placed_by))
+	# Метка охраны приходит только в записи для клиента: нет её — постройка не охраняется (так
+	# и при повторной записи, когда срок хозяина вышел: NetLapse.release, _unmark).
+	net_keeper = int(d.get("kt", -1))
+	net_keeper_nick = String(d.get("kn", ""))
 	raid_stopped = bool(d.get("raid_stopped", false))
 	_output = load_counts(d.get("output", {}))
 	_last_progress = -1.0
