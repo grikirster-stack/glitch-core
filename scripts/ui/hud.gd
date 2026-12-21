@@ -1551,7 +1551,8 @@ func _hint_for(_pos: Vector2) -> String:
 						else String(tg["node"].chest_hint())
 			return String(tg["node"].chest_hint()) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
 		if _dented(tg["node"]):
-			return tr(HINT_CHEST_DENTED)
+			# Телефон: пустой сундук забирает эта же плашка — кнопка остаётся первой.
+			return _pickup_with(tr(HINT_CHEST_DENTED), tg["node"]) if UI.touch_on else tr(HINT_CHEST_DENTED)
 		if _can_show_pickup(tg["node"]):
 			return tr(HINT_CHEST_PICKUP)
 		# Телефон: свой сундук с вещами — кнопки «Забрать» нет, пока он не пуст; говорим об этом.

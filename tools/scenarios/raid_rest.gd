@@ -84,6 +84,23 @@ func _hint(hurt: MachineBase) -> void:
 	line = UI.hud._hint_for(player.global_position)
 	ok("курсор в стороне — всё равно починить", line == UI.hud.HINT_REPAIR, "«%s»" % line)
 	player.inv.slots[0] = ItemStack.new()
+	# Телефон: пустой свой сундук и помятым можно забрать — кнопка в плашке остаётся.
+	var box: Chest = World.machines.get(World.beacon_cell + Vector2i(6, -3)) as Chest
+	var kept_slot: ItemStack = box.slots[0]
+	var was_hp: float = box.hp
+	box.slots[0] = ItemStack.new()
+	box.hp = 20.0
+	player.global_position = World.cell_to_world(box.cell) + Vector2(14.0, 0.0)
+	aim(box.global_position)
+	await wait(0.1)
+	var touch: bool = UI.touch_on
+	UI.touch_on = true
+	line = UI.hud._hint_for(player.global_position)
+	UI.touch_on = touch
+	ok("телефон: помятый пустой сундук — «Забрать» и чем чинить",
+			line.contains("забрать: Сундук") and line.contains("камень"), "«%s»" % line)
+	box.slots[0] = kept_slot
+	box.hp = was_hp
 
 
 ## Одна ночь целиком: тихо, либо чем кончился налёт.
