@@ -17,8 +17,9 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    Ани — над её копилкой; вернувшийся Борис видит их сразу;
 ##  * у Ани три смены вровень со Снежком — на рассвете сервера Снежок зовёт её сам: строка в ленте
 ##    клиента, в журнале «Отклонить»; Аня отклоняет — вражды нет (сосед вызывает сам, #1516);
-##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина, второй ночью
-##    уносит из его копилки три рыбки в свою;
+##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина; у его копилки
+##    хлопает заряд — налёт второго сорван, двор для него закрыт до рассвета (ловушка, #1516);
+##    новой ночью второй уносит из его копилки три рыбки в свою;
 ##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс, а в ленте — строку о налёте
 ##    и начавшейся вражде (сам он о налёте не слышал); книги ярмарки — в файле мира сервера, в общем
 ##    снимке входа их нет.
@@ -136,14 +137,18 @@ func run_host() -> void:
 			and Game.fair.view(anya).get("result") == Fair.Result.NONE and Game.fair.view(anya).get("flags") == 1)
 	await barrier("raid_opted")
 	_next_day()
-	# Копилка Бориса с девятью рыбками и пустая копилка Ани рядом.
+	# Копилка Бориса с девятью рыбками. Пустая копилка Ани — в стороне, на своей полке: на
+	# выделенном сервере свои постройки у чужой копилки закрывают налёт (NeighborFair._camped).
 	var c: Vector2i = flat_cell()
 	MachineBase.place_machine("Pail", c)
-	MachineBase.place_machine("Pail", c + Vector2i.RIGHT)
+	var far: Vector2i = c + Vector2i(24, -6)
+	World.set_tile(far.x, far.y, IDs.T.AIR)
+	World.set_tile(far.x, far.y + 1, IDs.T.PLANKS)
+	MachineBase.place_machine("Pail", far)
 	var bank: FishPail = World.machines[c]
 	bank.stamp(boris)
 	bank.put(9)
-	var dest: FishPail = World.machines[c + Vector2i.RIGHT]
+	var dest: FishPail = World.machines[far]
 	dest.stamp(anya)
 	Workers.forget_places()
 	await barrier("pails")
@@ -160,6 +165,21 @@ func run_host() -> void:
 			and away.get("history", []).back() == 9, str(away))
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	ok("сервер поставил Аню у копилки Бориса", await teleport_proxy(anya, bank.global_position, 6.0))
+	# Ловушка (#1516): Аня начала налёт — у копилки Бориса хлопает заряд. Волна срывает налёт, и до
+	# рассвета его двор для Ани закрыт; новой ночью налёт идёт, как шёл.
+	await barrier("trap_set", 1)
+	ok("Аня начала налёт на двор Бориса", await wait_until(func() -> bool: return Game.fair._raiding.has(uid_a), 12.0))
+	Blast.wave(bank.cell + Vector2i(2, -1), Balance.DYNAMITE_RADIUS, false)
+	var sprung: bool = await wait_until(func() -> bool:
+		return Game.fair._trap_hit(uid_a, id_b) and Game.fair._raiding.is_empty(), 6.0)
+	ok("волна у копилки сорвала налёт: рыбки на месте, вражды нет, двор для Ани закрыт до рассвета", sprung
+			and bank.fish == 9 and dest.fish == 0 and Game.fair.view(anya).get("phase") == Fair.Phase.FREE
+			and _row(anya, id_b).get("bank") == Vector2i(-1, -1))
+	await barrier("trapped", 1)
+	_next_day()
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	ok("новая ночь: запрет снят, сервер снова поставил Аню у копилки", not Game.fair._trap_hit(uid_a, id_b)
+			and await teleport_proxy(anya, bank.global_position, 6.0))
 	await barrier("alone", 1)
 	ok("клиент унёс три рыбки из копилки отсутствующего в свою", await wait_until(func() -> bool:
 		return bank.fish == 6 and dest.fish == 3, Fair.RAID_SECONDS + 8.0), "в копилке %d, у Ани %d" % [bank.fish, dest.fish])
@@ -323,6 +343,15 @@ func run_client(i: int) -> void:
 	if i == 1:
 		finish()   # Борис выходит: его двор остаётся на сервере
 		return
+	await barrier("trap_set", -1, LONG_WAIT)
+	UI.hud.clear_notes()
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID, "target": rival})
+	var told: bool = await wait_until(func() -> bool:
+		return notes_with("Ловушка! Взрывная волна сорвала налёт.") >= 1, 20.0)
+	var closed: bool = await wait_until(func() -> bool:
+		return _own_row(rival).get("bank", Vector2i(0, 0)) == Vector2i(-1, -1), 10.0)
+	ok("Ане — ловушка: строка в ленте, адрес копилки Бориса закрыт", told and closed, str(_own_row(rival)))
+	await barrier("trapped", -1, LONG_WAIT)
 	await barrier("alone", -1, LONG_WAIT)
 	ok("Аня видит: Бориса нет в сети, адрес его копилки открыт", await wait_until(func() -> bool:
 		var row: Dictionary = _own_row(rival)

@@ -12060,6 +12060,10 @@ msgstr "Sumbu sedang menyala: padamkan dulu — E."
 msgid "Фитиль потушен."
 msgstr "Sumbu padam."
 
+#: scripts/machines/dynamite.gd
+msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
+msgstr "Sumbu ini dinyalakan sinar pemiliknya: hanya pemilik yang bisa memadamkannya."
+
 #: scripts/machines/ember.gd
 msgid "[E] — подкинуть уголь: в топке %d из %d"
 msgstr "[E] — tambah batu bara: tungku %d dari %d"
@@ -24550,6 +24554,14 @@ msgstr "Jebakan mengusirmu: kebun ini tidak bisa diserbu sampai fajar."
 #: scripts/world/neighbor_fair.gd
 msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
 msgstr "Jebakan! Ledakan menggagalkan serbuanmu. Kebun ini tertutup bagimu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
+msgstr "Jebakan! Ledakan mengenaimu di dekat celengan orang lain. Kebun ini tertutup bagimu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
+msgstr "Bangunanmu di dekat celengan orang lain mengganggu pertahanannya. Kebun ini tertutup bagimu sampai fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
