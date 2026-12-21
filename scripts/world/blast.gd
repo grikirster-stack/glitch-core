@@ -437,10 +437,11 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 	var landed: Dictionary = {}
 	for move: Vector3i in moves:
 		landed[move.y] = true
+	var heroes: Array[int] = _hero_columns(center, r)
 	var candidates: Array[Vector2i] = []
 	for move: Vector3i in moves:
 		var below := Vector2i(move.x % World.W, move.x / World.W + 1)
-		if below.y >= center.y and not landed.has(below.y * World.W + below.x) \
+		if below.y >= center.y and not landed.has(below.y * World.W + below.x) and _lava_clear(below.x, center.x, heroes) \
 				and MELTABLE.has(_blast_tile(below, changes)) and MELTABLE.has(World.get_tile_v(below)):
 			candidates.append(below)
 	var count_melted: int = 0
@@ -457,6 +458,30 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 			if count_melted == limit:
 				break
 	return count_melted
+
+
+## Столбцы героев в зоне пролома. Волна роняет героя в новую полость, и лава на его пути
+## нарушила бы обещание «подбросит, но не ранит» (сид 12345: герой в трёх клетках от
+## заряда падал в свежий карман лавы и терял 15 здоровья).
+static func _hero_columns(center: Vector2i, r: int) -> Array[int]:
+	var out: Array[int] = []
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")):
+			continue
+		var cell: Vector2i = World.world_to_cell((h as Node2D).global_position)
+		if absi(cell.x - center.x) <= r + 2 and absi(cell.y - center.y) <= depth(r) + 2:
+			out.append(cell.x)
+	return out
+
+
+## Лава встаёт только по другую сторону от заряда, чем герой, и не ближе
+## Balance.BOMB_LAVA_CLEAR столбцов к нему: волна толкает героя от центра.
+static func _lava_clear(x: int, center_x: int, heroes: Array[int]) -> bool:
+	for hero_x: int in heroes:
+		if absi(x - hero_x) < Balance.BOMB_LAVA_CLEAR or (x - center_x) * (hero_x - center_x) >= 0:
+			return false
+	return true
 
 
 ## Траектории для показа: блок вылетает только из клетки, которая после взрыва пуста.
