@@ -369,6 +369,12 @@ const Fair = preload("res://scripts/world/neighbor_fair.gd")
 
 static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
+	# Номер двора у ника — только когда ники совпадают: иначе в таблице «Аня #3», а в строках налёта и
+	# вражды просто «Аня» (зонд ярмарки на сервере, #1516).
+	var nicks: Dictionary = {}
+	for row in me["rows"]:
+		if int(row["id"]) > Fair.MERCHANT and int(row["id"]) != int(me["id"]):
+			nicks[String(row["nick"])] = int(nicks.get(String(row["nick"]), 0)) + 1
 	for row in me["rows"]:
 		var id: int = row["id"]
 		var own: bool = id == int(me["id"])
@@ -379,7 +385,7 @@ static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
 			nick = Tr.s("Снежок")
 		elif id == Fair.MERCHANT:
 			nick = Tr.s("Ириска")
-		else:
+		elif int(nicks.get(nick, 0)) > 1 or nick == "" or nick == Tr.s("Снежок") or nick == Tr.s("Ириска"):
 			nick = "%s #%d" % [nick, id]
 		var history: Array = row["history"]
 		var score: int = Fair.rating(history)

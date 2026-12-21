@@ -111,10 +111,17 @@ func _rank_math() -> void:
 	ok("разминка идёт после сыгранной нулевой смены и не занимает место", cap[0]["place"] == 1
 			and cap[1]["place"] == 1 and cap[2]["id"] == 5 and cap[2]["place"] == 3
 			and cap[3]["id"] == 3 and cap[3]["place"] == 0)
+	# Ник соперника — как в строках налёта и вражды; номер двора — только у одинаковых ников.
+	var names: Dictionary = {}
+	for entry in FarmBoard._fair_ranks({"id": 5, "rows": [_rank_entry(3, [9], "Аня"), _rank_entry(4, [9], "Вера"),
+			_rank_entry(6, [9], "Вера"), _rank_entry(5, [9], "Тим")]}):
+		names[int(entry["id"])] = String(entry["name"])
+	ok("в таблице ник соперника без номера двора, номер — только у одинаковых ников", names.get(3) == "Аня"
+			and names.get(4) == "Вера #4" and names.get(6) == "Вера #6" and names.get(5) == Tr.s("Ты"), str(names))
 
 
-func _rank_entry(id: int, history: Array) -> Dictionary:
-	return {"id": id, "history": history, "nick": "Кот", "busy": false, "away": false,
+func _rank_entry(id: int, history: Array, nick: String = "Кот") -> Dictionary:
+	return {"id": id, "history": history, "nick": nick, "busy": false, "away": false,
 			"bank": Vector2i(-1, -1), "last_focus": 3}
 
 
