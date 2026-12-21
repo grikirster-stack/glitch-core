@@ -84,6 +84,8 @@ func run() -> void:
 	var fixed_stall := 0
 	# Тренировка: в скольких окнах из трёх смен сосед «намного слабее» двора каждого уровня.
 	var windows := 0
+	# Ровные смены соседей (Mail.drips): очки каждой смены — для разброса.
+	var series := [[], []]
 	var drills := [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
 	# Первую посылку Ириска отправляет в день записи (FairYards.establish), если заказ края подходит под
 	# её запас: тогда первая ставка — почта.
@@ -125,6 +127,9 @@ func run() -> void:
 		var closing := [fisher.fish, merchant.fish, Stall.chest_count(box, fruit), basket.moved]
 		var room: int = Balance.MAIL_TILL - int(order["till"])
 		var expected_pay: int = int(order["waiting"]) + (int(order["due"]) if order["away"] else 0)
+		# Почта соседей зачисляет на рассвете половину ждущего (Mail.drips): ставка — на эту долю.
+		if Mail.drips(Fair.Sites.TRADER_UID):
+			expected_pay = Mail.drip_share(expected_pay)
 		expected_focus = 2 if mini(room, expected_pay) >= Fair.FOCUS_MIN else 1
 		_dawn()
 		var rows: Array = Game.fair.view(player)["rows"]
@@ -134,6 +139,8 @@ func run() -> void:
 				a == Fair.points(lake_cash, 0) and b == Fair.points(stall_cash, books[1]["focus"]))
 		scores[0] += a
 		scores[1] += b
+		series[0].append(a)
+		series[1].append(b)
 		if rows[0]["history"].size() >= Fair.WINDOW and rows[1]["history"].size() >= Fair.WINDOW:
 			windows += 1
 			for bot in 2:
@@ -148,6 +155,7 @@ func run() -> void:
 	print("ХОЗЯЙСТВА улов ", caught, " прилавок ", sold, " почта ", shipped, " зарплаты лавки ", salaries,
 			" очки ", scores, " при постоянной ставке на прилавок ", fixed_stall)
 	ok("планирование Ириски не уступает постоянной ставке на прилавок", scores[1] >= fixed_stall)
+	print("РАЗБРОС смен · Снежок ", _spread(series[0]), " · Ириска ", _spread(series[1]))
 	ok("рыбак ловит и сохраняет запас рыбы", caught > SHIFTS and Fishery.count(rod.body()) >= 2)
 	ok("выручка торговки окупила обе зарплаты", sold + shipped >= salaries and salaries == 2 * SHIFTS * Balance.WORKER_PAY)
 	ok("оба соседа набирают очки за работу", scores[0] > 0 and scores[1] > 0)
@@ -180,10 +188,29 @@ func _market_budget() -> void:
 			mixed.count(fruit_order) == 1 and mixed.has([IDs.I.COPPER_INGOT, 4, 2]), str(mixed))
 
 
+## Разброс очков по сменам без первых двух (двор только встаёт): [мин, макс, отклонение ×10].
+func _spread(values: Array) -> Array:
+	var tail: Array = values.slice(2)
+	if tail.is_empty():
+		return [0, 0, 0]
+	var mean: float = 0.0
+	for v in tail:
+		mean += float(v)
+	mean /= tail.size()
+	var variance: float = 0.0
+	for v in tail:
+		variance += (float(v) - mean) * (float(v) - mean)
+	return [tail.min(), tail.max(), roundi(sqrt(variance / tail.size()) * 10.0)]
+
+
 func _mail_limit() -> void:
 	var order: Dictionary = Mail.state(Fair.Sites.TRADER_UID)
+	ok("почта соседей зачисляет на рассвете половину ждущего, с округлением вверх", Mail.drip_share(4) == 2
+			and Mail.drip_share(3) == 2 and Mail.drip_share(1) == 1 and Mail.drip_share(9) == 5 and Mail.drip_share(0) == 0)
+	# Почта Ириски зачисляет на рассвете половину ждущего (Mail.drips): рейс на 2·FOCUS_MIN рыбок
+	# даст сегодня ровно FOCUS_MIN.
 	order["away"] = true
-	order["due"] = Fair.FOCUS_MIN + 1
+	order["due"] = 2 * Fair.FOCUS_MIN
 	order["till"] = Balance.MAIL_TILL - Fair.FOCUS_MIN + 1
 	ok("в кассу не помещается нужная сумма", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
 	order["till"] -= 1
@@ -192,5 +219,7 @@ func _mail_limit() -> void:
 	order["waiting"] = 0
 	order["barter_waiting"] = Fair.FOCUS_MIN
 	ok("одна доплата соседнего мира не меняет выбор дела", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
-	order["waiting"] = Fair.FOCUS_MIN
+	order["waiting"] = 2 * Fair.FOCUS_MIN - 2
+	ok("сегодняшней половины остатка на бонус не хватает — ставка на прилавок", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
+	order["waiting"] = 2 * Fair.FOCUS_MIN - 1
 	ok("остаток оплаты рейса учитывается, когда есть место", Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
