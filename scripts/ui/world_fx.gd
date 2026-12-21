@@ -737,23 +737,35 @@ func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary, moves: A
 	var profile: Array[Dictionary] = []
 	var depth: int = Blast.depth(r)
 	var step: int = maxi(1, ceili(float(r) / float(ATOM_TRACKS_PER_SIDE)))
+	# Столбцы просматриваются в кадре детонации: тайлы и воду читаем прямо из массивов мира,
+	# твёрдость — из таблицы по номеру тайла (те же условия, что у World.is_solid_cell и fluid_level).
+	var tiles: PackedByteArray = World.tiles
+	var fluid: PackedByteArray = World.fluid
+	var w: int = World.W
+	var h: int = World.H
+	var solid := PackedByteArray()
+	solid.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		solid[tid] = 1 if DB.tile_solid(tid) else 0
 	for dx in range(-r, r + 1, step):
 		var x: int = center.x + dx
-		if x < 1 or x >= World.W - 1:
+		if x < 1 or x >= w - 1:
 			continue
 		var rock := Vector2i(-1, -1)
 		var water := Vector2i(-1, -1)
 		var height: int = floori(float(depth) * sqrt(maxf(0.0, 1.0 - pow(float(dx) / float(r), 2.0))))
 		for dy in range(-height, height + 1):
-			var c := Vector2i(x, center.y + dy)
-			if c.y < 1 or c.y >= World.H - 1:
+			var y: int = center.y + dy
+			if y < 1 or y >= h - 1:
 				continue
-			var above: Vector2i = c + Vector2i.UP
-			if water.x < 0 and not World.is_solid_cell(above) and World.fluid_level(above) == 0 and World.fluid_level(c) >= World.FLUID_VISIBLE:
-				water = c
-			if (rock.x < 0 or absi(dy) < absi(rock.y - center.y)) and World.is_solid_cell(c):
-				if not World.is_solid_cell(above) and World.fluid_level(above) < World.FLUID_VISIBLE:
-					rock = c
+			var at: int = y * w + x
+			var roofed: bool = solid[tiles[at - w]] != 0
+			var wet_above: int = fluid[at - w]
+			if water.x < 0 and not roofed and wet_above == 0 and fluid[at] >= World.FLUID_VISIBLE:
+				water = Vector2i(x, y)
+			if (rock.x < 0 or absi(dy) < absi(rock.y - center.y)) and solid[tiles[at]] != 0:
+				if not roofed and wet_above < World.FLUID_VISIBLE:
+					rock = Vector2i(x, y)
 		var dry: Dictionary = {}
 		var wet: Dictionary = {}
 		if rock.x >= 0:

@@ -697,9 +697,11 @@ func _wide_bomb() -> void:
 			result.get("dropped") == {} and result.get("trophy") == Balance.BOMB_TROPHIES
 			and result.get("crystals") == Balance.BOMB_CRYSTALS and result.get("obsidian") == Balance.BOMB_OBSIDIAN
 			and result.get("glass") == Balance.BOMB_WIDE_GLASS and World.get_tile_v(c - Vector2i(r + 1, 0)) == IDs.T.SAND)
-	ok("туман снялся на обоих краях следа", World.explored[left.y * World.W + left.x] != 0
-			and World.explored[right.y * World.W + right.x] != 0)
+	# Туман над широкой зоной сходит порциями в кадрах после взрыва, не в кадре детонации.
+	var fog_later: bool = World.explored[left.y * World.W + left.x] == 0 or World.explored[right.y * World.W + right.x] == 0
 	await wait(2.2)
+	ok("туман снялся на обоих краях следа — после взрыва, не в его кадре", fog_later
+			and World.explored[left.y * World.W + left.x] != 0 and World.explored[right.y * World.W + right.x] != 0)
 	var effects: Dictionary = fx.blasts.back() if is_instance_valid(fx) and not fx.blasts.is_empty() else {}
 	ok("в полёте — крупные куски породы с началом в проломе и концом в завале", not effects.get("rocks", []).is_empty()
 			and effects["rocks"].size() <= 80 and _rock_targets(effects["rocks"], delta),
