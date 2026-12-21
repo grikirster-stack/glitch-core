@@ -563,6 +563,85 @@ func _deciding_round(journal: JournalPanel, uid: int) -> void:
 	remove_machine(cell)
 
 
+func _focus_choice(journal: JournalPanel, uid: int) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var fixture: Dictionary = saved.duplicate(true)
+	var ours: Dictionary = {}
+	for yard in fixture["yards"]:
+		if int(yard["id"]) == Fair.ANGLER:
+			yard.merge({"focus": 1, "next": 1, "last_focus": 1, "history": [24], "ready": true,
+					"cash": [0, 6, 0, 0]}, true)
+		elif int(yard["id"]) == int(fixture["members"][uid]):
+			ours = yard
+	ours.merge({"focus": 1, "next": 1, "last_focus": 1, "history": [24], "ready": true, "cash": [4, 3, 0, 1],
+			"phase": Fair.Phase.PLAY, "target": Fair.ANGLER, "rounds": 1,
+			"wins": 0, "losses": 0, "result": Fair.Result.NONE}, true)
+	Game.fair.restore(fixture)
+	ok("при тех же выплатах пруд выигрывает 24–24, прилавок даёт ничью, почта без бонуса",
+			_action_text(Fair.Act.FOCUS, 0) == "Выбрать на завтра · 24 очк. · бонус +6 · Победа"
+			and _board_has("Выбрано на завтра · 24 очк. · бонус +6 · Ничья")
+			and _action_text(Fair.Act.FOCUS, 2) == "Выбрать на завтра · 18 очк. · бонус +0 · Поражение"
+			and _action_text(Fair.Act.FOCUS, 1) == "")
+	var missing: PackedStringArray = _phone_actions(journal, Fair.Act.FOCUS, 0)
+	missing.append_array(_phone_actions(journal, Fair.Act.FOCUS, 2))
+	missing.append_array(_phone_hints(journal, func() -> Array:
+		return [Tr.s("Проба: если завтра повторить выручку и зарплаты."),
+				Tr.s("Для пробы берём прошлые очки и бонус соперника.")]))
+	ok("обе кнопки и условия пробы видны целиком на телефоне при 150 % на шести языках",
+			missing.is_empty(), ", ".join(missing))
+	Game.fair.record(NetCodec.FAIR_FISHER_UID, "mail", 6)
+	ok("проба не использует ещё не закрытую выручку соперника", _action_text(Fair.Act.FOCUS, 0).ends_with("Победа"))
+	Game.fair.record(uid, "pay", 6)
+	ok("зарплаты обнулили бонус и очки в пробе", _action_text(Fair.Act.FOCUS, 0).contains("0 очк. · бонус +0 · Поражение"))
+	Game.fair.restore(fixture)
+	var before: Dictionary = Game.fair.view(player)
+	var pond: Rect2 = _focus_button(journal, 0)
+	if pond.has_area():
+		_tap(pond.get_center())
+	var queued: Dictionary = Game.fair.view(player)
+	ok("одно касание выбрало пруд на завтра, не меняя выручку, историю и сегодняшние очки",
+			queued["next"] == 0 and queued["focus"] == 1 and queued["cash"] == before["cash"]
+			and queued["history"] == before["history"] and queued["rounds"] == before["rounds"]
+			and _board_has("Сегодня — Прилавок. Завтра — Пруд.") and _board_has("Прогноз: 24 очк."))
+	Game.fair.restore(Game.fair.save_state())
+	ok("после загрузки пруд по-прежнему на завтра, а прилавок на сегодня", Game.fair.view(player) == queued)
+	_fair_dawn()
+	var result: Dictionary = Game.fair.view(player)
+	ok("рассвет закрыл прилавок вничью и включил пруд без старой выручки", result["focus"] == 0
+			and result["last_focus"] == 1 and result["history"].back() == 24 and result["rounds"] == 2
+			and result["wins"] == 0 and result["losses"] == 0 and result["cash"] == [0, 0, 0, 0]
+			and not _board_has("Проба: если завтра повторить"))
+	Game.fair.record(uid, "fish", 4)
+	Game.fair.record(uid, "stall", 3)
+	Game.fair.record(uid, "pay", 1)
+	Game.fair.record(NetCodec.FAIR_FISHER_UID, "stall", 6)
+	ok("перед последним раундом проба не сулит ещё один раунд с тем же соперником",
+			_board_has("Проба: если завтра повторить") and not _board_has("Для пробы берём прошлые очки"))
+	_fair_dawn()
+	result = Game.fair.view(player)
+	ok("та же выручка с бонусом пруда принесла флажок при 24–24", result["history"].back() == 24
+			and result["result"] == Fair.Result.WON and result["last_focus"] == 0 and result["flags"] == before["flags"] + 1)
+	saved["day"] = Game.day_number
+	Game.fair.restore(saved)
+	journal.close()
+
+
+func _focus_button(journal: JournalPanel, lane: int) -> Rect2:
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	journal.refresh_board()
+	journal.farm_scroll = 0
+	journal.farm_placed()
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for placed in journal.farm_placed():
+			var rect: Rect2 = placed["rect"]
+			var action: Dictionary = journal.farm_row_at(rect.get_center()).get("action", {})
+			if action.get("act") == Fair.Act.FOCUS and action.get("target") == lane:
+				return rect
+	return Rect2()
+
+
 func _tap_fair_route(journal: JournalPanel, caption: String, cell: Vector2i) -> bool:
 	journal.open()
 	journal.show_page(JournalPanel.PAGE_FARM)
@@ -741,16 +820,19 @@ func run() -> void:
 	ok("в разминке видна выручка, но нет прогноза и сетевого переключателя", _board_has("Разминка до рассвета")
 			and not _board_has("Прогноз:") and not _board_has("По согласию обеих сторон")
 			and not _act(Fair.Act.RAID_MODE, 1))
-	var focus_at := Vector2.INF
-	for p in journal.farm_placed():
-		var rect: Rect2 = p["rect"]
-		if journal.farm_row_at(rect.get_center()).get("action", {}).get("act") == Fair.Act.FOCUS:
-			focus_at = rect.get_center()
-			ok("достаточно места для касания", rect.size.y >= 44)
-	if focus_at != Vector2.INF:
-		_tap(focus_at)
-		_tap(focus_at, true)
-	ok("тап поменял специализацию один раз, смахивание не засчитано", Game.fair.view(player)["next"] == 1)
+	var stall_button: Rect2 = _focus_button(journal, 1)
+	var mail_button: Rect2 = _focus_button(journal, 2)
+	ok("в разминке оба дела доступны сразу, выбранный пруд не кнопка, пробы ещё нет",
+			stall_button.size.y >= 44 and mail_button.size.y >= 44 and _action_text(Fair.Act.FOCUS, 0) == ""
+			and not _board_has("Проба: если завтра повторить"))
+	if mail_button.has_area():
+		_tap(mail_button.get_center(), true)
+	ok("смахивание по кнопке почты не меняет завтрашнее дело", Game.fair.view(player)["next"] == 0)
+	mail_button = _focus_button(journal, 2)
+	if mail_button.has_area():
+		_tap(mail_button.get_center())
+	ok("один тап меняет пруд сразу на почту, но только на завтра", Game.fair.view(player)["next"] == 2
+			and Game.fair.view(player)["focus"] == 0 and not _act(Fair.Act.FOCUS, 2) and not _act(Fair.Act.FOCUS, 3))
 	journal.show_page(JournalPanel.PAGE_DIARY)
 	journal.close()
 	# На обмен до дуэли, после победы, после мира и в отдельной пробе поражения.
@@ -827,6 +909,7 @@ func run() -> void:
 	_challenge_journal(journal)
 	_round_routes(journal, uid)
 	_deciding_round(journal, uid)
+	_focus_choice(journal, uid)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())

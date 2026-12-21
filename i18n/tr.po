@@ -23133,6 +23133,26 @@ msgid "Сегодня из сада продано заказов: %d. Выру�
 msgstr "Bugün bahçeden satılan sipariş: %d. Ücretlerden önce kazanılan balık: %d."
 
 #: scripts/world/farm_board.gd
+msgid "Выбрано на завтра"
+msgstr "Yarın için seçildi"
+
+#: scripts/world/farm_board.gd
+msgid "Выбрать на завтра"
+msgstr "Yarın için seç"
+
+#: scripts/world/farm_board.gd
+msgid "%d очк. · бонус +%d"
+msgstr "%d puan · bonus +%d"
+
+#: scripts/world/farm_board.gd
+msgid "Проба: если завтра повторить выручку и зарплаты."
+msgstr "Deneme: yarın da aynı gelir ve ücretler."
+
+#: scripts/world/farm_board.gd
+msgid "Для пробы берём прошлые очки и бонус соперника."
+msgstr "Denemede rakibin son puanı ve bonusu kullanılır."
+
+#: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
 msgstr "Bugün — %s. Yarın — %s."
 
@@ -23155,10 +23175,6 @@ msgstr "Şimdilik yükselmeye yeter: Diğer puanlar artmazsa %d sıralama puanı
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит, если соперник повторит свой результат."
 msgstr "Rakibin aynı puanı alırsa şimdiki puanın yeter."
-
-#: scripts/world/farm_board.gd
-msgid "Сменить"
-msgstr "Değiştir"
 
 #: scripts/world/farm_board.gd
 msgid "Снежок: поток %d · покрытие %d · рыбак %d очк."

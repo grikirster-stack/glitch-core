@@ -23112,6 +23112,26 @@ msgid "Сегодня из сада продано заказов: %d. Выру�
 msgstr "Pesanan dari kebun terjual hari ini: %d. Ikan yang didapat sebelum membayar upah: %d."
 
 #: scripts/world/farm_board.gd
+msgid "Выбрано на завтра"
+msgstr "Dipilih untuk besok"
+
+#: scripts/world/farm_board.gd
+msgid "Выбрать на завтра"
+msgstr "Pilih untuk besok"
+
+#: scripts/world/farm_board.gd
+msgid "%d очк. · бонус +%d"
+msgstr "%d poin · bonus +%d"
+
+#: scripts/world/farm_board.gd
+msgid "Проба: если завтра повторить выручку и зарплаты."
+msgstr "Simulasi: pendapatan dan upah besok tetap sama."
+
+#: scripts/world/farm_board.gd
+msgid "Для пробы берём прошлые очки и бонус соперника."
+msgstr "Simulasi memakai poin dan bonus terakhir lawan."
+
+#: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
 msgstr "Hari ini — %s. Besok — %s."
 
@@ -23134,10 +23154,6 @@ msgstr "Sekarang cukup untuk naik: %d poin jika skor tetangga tidak naik."
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит, если соперник повторит свой результат."
 msgstr "Raihanmu sudah cukup jika skor lawan tetap sama."
-
-#: scripts/world/farm_board.gd
-msgid "Сменить"
-msgstr "Ganti"
 
 #: scripts/world/farm_board.gd
 msgid "Снежок: поток %d · покрытие %d · рыбак %d очк."
