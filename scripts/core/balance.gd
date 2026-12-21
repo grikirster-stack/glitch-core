@@ -1353,6 +1353,19 @@ const BOMB_PRESS: int = 3
 const BOMB_ROCK_CORE: int = 6
 const BOMB_NET_ROCK_CORE: int = 9
 const BOMB_WIDE_ROCK_CORE: int = 14
+## Чаша воронки: волна, дошедшая до поверхности, выбрасывает верхний грунт из середины круга
+## на вал по краям (Blast._bowl). Глубина чаши в центре, клеток: своя игра, сервер; у малого
+## заряда глав чаши нет. Чаша занимает внутренние BOMB_BOWL_INNER радиуса, дальше вал;
+## на вал ложится BOMB_BOWL_RIM_SHARE вынутого грунта, остальное утрамбовано.
+const BOMB_BOWL_DEPTH: int = 7
+const BOMB_NET_BOWL_DEPTH: int = 3
+const BOMB_BOWL_INNER: float = 0.55
+const BOMB_BOWL_RIM_SHARE: float = 0.6
+## Перемешивание породы волной (Blast._shock_mix): средний сдвиг по лучу, клеток, — своя игра и
+## сервер (у глав нет); лучей на клетку радиуса.
+const BOMB_MIX_SHIFT: int = 9
+const BOMB_NET_MIX_SHIFT: int = 3
+const BOMB_MIX_RAYS: float = 1.6
 const BOMB_LAVA: int = 1
 const BOMB_NET_LAVA: int = 2
 const BOMB_WIDE_LAVA: int = 3

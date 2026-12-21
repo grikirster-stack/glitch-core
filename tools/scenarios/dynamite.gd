@@ -600,6 +600,53 @@ func _crater_shape(c: Vector2i, r: int) -> void:
 	ok("широкий заряд в глухом кармане отрывает втрое больше круга динамита",
 			pocket[0] > 3 * Blast.offsets(Balance.DYNAMITE_RADIUS).size() and pocket[0] <= Balance.BOMB_WIDE_ROCKFALL,
 			"оторвано %d, круг динамита %d" % [pocket[0], Blast.offsets(Balance.DYNAMITE_RADIUS).size()])
+	_shock_checks(c, r)
+
+
+## Перемешивание волной — перестановка: полосы породы рвутся лучами, а каждого блока в круге
+## столько же, сколько было (пустот, руды и твёрдого не прибавилось). Лава у заряда застывает:
+## ближняя — обсидианом в пределе следа, остальная — камнем.
+func _shock_checks(c: Vector2i, r: int) -> void:
+	var layers: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.COPPER_ORE]
+	for dx in range(-29, 30):
+		for dy in range(-16, 17):
+			var pocket: bool = absi(dx) <= 2 and dy >= -2 and dy <= 0
+			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if pocket else layers[posmod(dy, 3)])
+	var guards: Dictionary = Blast.guard_cells(c, r + 2, Blast.depth(r) + 2)
+	var changes: Dictionary[Vector2i, int] = {}
+	Blast._pedestal = {}
+	var moved: int = Blast._shock_mix(c, r, guards, changes)
+	var before: Dictionary = {}
+	var after: Dictionary = {}
+	var torn: int = 0
+	for cell: Vector2i in Blast.disc(c, r):
+		var was: int = World.get_tile_v(cell)
+		var now: int = changes.get(cell, was)
+		before[was] = int(before.get(was, 0)) + 1
+		after[now] = int(after.get(now, 0)) + 1
+		if absi(cell.x - c.x) <= 29 and absi(cell.y - c.y) <= 16 and now != was:
+			torn += 1
+	ok("волна перемешивает породу: полосы рвутся, а каждого блока в круге столько же, сколько было",
+			moved > 0 and torn >= 100 and before == after,
+			"сдвинуто клеток %d, из них в полосатой площадке %d, состав круга %s" % [
+					moved, torn, "тот же" if before == after else "другой"])
+	var molten: Array[Vector2i] = [c + Vector2i(3, 0), c + Vector2i(4, 0), c + Vector2i(5, 0), c + Vector2i(12, 2)]
+	for cell in molten:
+		World.set_tile(cell.x, cell.y, IDs.T.LAVA)
+	Blast._scan_begin(c, r)
+	var out: Dictionary = {"obsidian": 0}
+	var cooled: Dictionary[Vector2i, int] = Blast._cool_lava(c, r, out)
+	Blast._scan_end()
+	var hardened: int = 0
+	for cell in molten:
+		if cooled.has(cell) and DB.tile_solid(int(cooled[cell])):
+			hardened += 1
+	ok("лава у заряда застывает: ближняя — обсидианом, обсидиана не больше предела следа",
+			hardened == molten.size() and int(cooled.get(molten[0], -1)) == IDs.T.OBSIDIAN
+			and int(out["obsidian"]) <= Balance.BOMB_OBSIDIAN and int(out.get("cooled", -1)) == cooled.size(),
+			"застыло %d из %d, обсидиана %d" % [hardened, molten.size(), int(out["obsidian"])])
+	for cell in molten:
+		World.set_tile(cell.x, cell.y, IDs.T.STONE)
 
 
 func _test_crater(c: Vector2i, r: int) -> Array[int]:
@@ -816,13 +863,26 @@ func _surface_crater() -> void:
 		bomb.explode()
 	var res: Dictionary = Blast.last
 	var cut: Dictionary = World.sky_cut.duplicate()
-	var column: int = 0
-	while column < 12 and World.is_solid_cell(soil + Vector2i.DOWN * (column + 1)):
-		column += 1
+	# Волна валит растения в своём круге: куст исчез без брёвен и семечек, а на его месте нет
+	# «свечки» — земля под ним ушла вместе с чашей и проломом, не выше соседних столбцов.
+	# Свечка — две и больше одиночных клеток подряд (слева и справа пусто). Одна такая клетка —
+	# бугорок на дне пролома (сид 31337: на 10 клеток ниже куста, с опорой снизу), не столбик.
+	var spike: int = 0
+	var run: int = 0
+	for y in range(soil.y - 1, soil.y + 14):
+		var here: bool = World.is_solid_cell(Vector2i(soil.x, y))
+		if here and not World.is_solid_cell(Vector2i(soil.x - 1, y)) and not World.is_solid_cell(Vector2i(soil.x + 1, y)):
+			run += 1
+			spike = maxi(spike, run)
+		else:
+			run = 0
+	var dropped: int = (res.get("dropped", {}) as Dictionary).size()
 	var beside: bool = cut.has(soil.x - 2) or cut.has(soil.x + 2)
-	ok("куст в воронке стоит на столбике породы, а не висит: опора под ним не короче прежней, вокруг — пролом",
-			is_instance_valid(bush) and bush.alive and World.is_solid_cell(soil) and column >= mini(support, 3) and beside,
-			"столбик под кустом %d клеток (до взрыва опора %d), пролом рядом %s" % [column, support, beside])
+	ok("куст в воронке повален волной: без брёвен и семечек, на его месте не торчит столбик породы",
+			is_instance_valid(bush) and not bush.alive and spike < 2 and dropped == 0 and beside
+			and int(res.get("plants", 0)) >= 1 and support >= 1,
+			"растений повалено %d, одиночных клеток подряд %d, выпало видов предметов %d, пролом рядом %s" % [
+					int(res.get("plants", 0)), spike, dropped, beside])
 	var deepest: int = 0
 	var guards: Dictionary = Blast.guard_cells(c, r + 2, Blast.depth(r) + 2)
 	var hanging: int = 0
@@ -845,6 +905,12 @@ func _surface_crater() -> void:
 			"оторвано %d, открыто столбцов %d, глубже рельефа на %d" % [int(res.get("broken", 0)), cut.size(), deepest])
 	ok("над воронкой ничего не висит (кроме клеток под охраной и у воды): жилы и порода осыпались на дно", hanging == 0,
 			"висит %d %s" % [hanging, str(hung)])
+	var spent: int = int(res.get("bowl_void", 0)) + int(res.get("broken", 0)) + int(res.get("pressed", 0))
+	ok("волна выбросила чашу на вал, и пустота чаши с проломом — в общем пределе",
+			int(res.get("bowl", 0)) > int(res.get("rim", 0)) and int(res.get("rim", 0)) > 0
+			and int(res.get("bowl_void", -1)) > 0 and spent <= Blast.rock_cap(r),
+			"вынуто %d, на вал %d, пустота чаши %d + пролом %d из %d" % [int(res.get("bowl", 0)), int(res.get("rim", 0)),
+					int(res.get("bowl_void", 0)), int(res.get("broken", 0)) + int(res.get("pressed", 0)), Blast.rock_cap(r)])
 	var snap: Dictionary = Save.decode(Save.encode(Save.gather()))
 	var old: Dictionary = snap.duplicate(true)
 	(old["world"] as Dictionary).erase("sky_cut")

@@ -143,10 +143,11 @@ func run_host() -> void:
 			"landing": cow.cow_blast_landing, "moves": int(res.get("flown", -1)), "sky": World._sky_cut_rows()}
 	# Завалу хватает места не всем блокам: остальные волна прессует о дно пролома, поэтому
 	# и пустых, и уложенных клеток не больше, чем оторвано.
-	var torn: int = int(res.get("broken", -1))
+	# Чаша вынимает верхний грунт и кладёт часть на вал: и пустот, и уложенного больше.
+	var torn: int = int(res.get("broken", -1)) + int(res.get("bowl", 0)) + int(res.get("rim", 0))
 	ok("хост: пролом и завал без добычи; стекло на месте, корова перелетела", bool(res.get("atomic", false))
 			and (res.get("dropped", {}) as Dictionary).is_empty() and hollow > 0 and hollow <= torn and pile <= torn
-			and torn <= Balance.BOMB_ROCKFALL and int(trail["moves"]) > 0 and int(trail["moves"]) <= torn
+			and int(res.get("broken", -1)) <= Balance.BOMB_NET_ROCKFALL and int(trail["moves"]) > 0 and int(trail["moves"]) <= torn
 			and _trail_same(trail) and int(res.get("compacted", 0)) > 40,
 			"оторвано %d, пустых %d, уложено %d, траекторий %d, стекла %d, корова %s, столбцов неба %d" % [
 					torn, hollow, pile, int(trail["moves"]), glass.size(), str(cow.cow_blast_landing), World.sky_cut.size()])
