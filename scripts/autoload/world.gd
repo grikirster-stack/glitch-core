@@ -8961,6 +8961,20 @@ func _place_rubber_trees(taken: Array[int]) -> void:
 					taken.append(x3)
 					n += 1
 					break
+	# Ни с одной стороны у лагеря места не нашлось: с одной — Мурград, с другой луг засажен через
+	# каждые 10 столбцов (сид 8128). Тогда одно дерево — на ближайшем месте с зазором, с каким
+	# деревья отрастают на лугах сами (TREE_MIN_GAP), как досадка деревьев (_fill_trees). Без ГСЧ;
+	# миры, где у лагеря каучук уже есть, не меняются.
+	if not in_gardens and n == 0:
+		for d in range(RUBBER_NEAR.x, RUBBER_NEAR.y + PIE_PLANT_FAR + 1):
+			for side in [-1, 1]:
+				var x4: int = W / 2 + side * d
+				if n == 0 and _wild_tree_spot(x4, taken, TREE_MIN_GAP):
+					_add_plant("rubber", x4, surface[x4])
+					taken.append(x4)
+					n += 1
+			if n > 0:
+				break
 	var tries: int = 0
 	while n < RUBBER_TREES and tries < 400:
 		tries += 1
