@@ -62,9 +62,31 @@ static var _scan_bodies: Array[Rect2] = []
 
 # ------------------------------------------------------------------ КРУГ И КОЛЬЦО
 
-## Большой заряд — для своего свободного мира. В сети и главах остаётся старый размер.
+## Большой заряд — для своего свободного мира, средний — для свободной игры на сервере,
+## малый — для глав кампании.
 static func bomb_radius() -> int:
-	return Balance.BOMB_RADIUS if Net.is_online() or Game.mission != null else Balance.BOMB_WIDE_RADIUS
+	if Game.mission != null:
+		return Balance.BOMB_RADIUS
+	return Balance.BOMB_NET_RADIUS if Net.is_online() else Balance.BOMB_WIDE_RADIUS
+
+
+## Ядро пролома, предел оторванных блоков и карманов лавы для волны радиуса r.
+static func rock_core(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_WIDE_ROCK_CORE
+	return Balance.BOMB_NET_ROCK_CORE if r >= Balance.BOMB_NET_RADIUS else mini(r, Balance.BOMB_ROCK_CORE)
+
+
+static func rock_cap(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_WIDE_ROCKFALL
+	return Balance.BOMB_NET_ROCKFALL if r >= Balance.BOMB_NET_RADIUS else Balance.BOMB_ROCKFALL
+
+
+static func lava_cap(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_WIDE_LAVA
+	return Balance.BOMB_NET_LAVA if r >= Balance.BOMB_NET_RADIUS else Balance.BOMB_LAVA
 
 
 static func depth(r: int) -> int:
@@ -459,8 +481,8 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 	if air.is_empty():
 		return moves
 	var wide: bool = r == Balance.BOMB_WIDE_RADIUS
-	var core: int = Balance.BOMB_WIDE_ROCK_CORE if wide else mini(r, Balance.BOMB_ROCK_CORE)
-	var cap: int = Balance.BOMB_WIDE_ROCKFALL if wide else Balance.BOMB_ROCKFALL
+	var core: int = rock_core(r)
+	var cap: int = rock_cap(r)
 	var slots: Array[Array] = _rock_banks(center, core, air, guards)
 	# В узкой пещере уменьшаем само ядро, а не обрезаем круг двумя вертикальными стенами.
 	# Малому заряду ядро не уменьшаем: его круг и так уже ширины волны.
@@ -672,7 +694,7 @@ static func _blast_tile(c: Vector2i, changes: Dictionary[Vector2i, int]) -> int:
 ## Несколько настоящих клеток лавы из оставшейся породы — только в сухой выемке,
 ## где снизу и с боков есть стенки. Не разливаем лаву по всей площади волны.
 static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> int:
-	var limit: int = Balance.BOMB_WIDE_LAVA if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_LAVA
+	var limit: int = lava_cap(r)
 	var heroes: Array[int] = _hero_columns(center, r)
 	var candidates: Array[Vector2i] = []
 	for move: Vector3i in moves:
@@ -704,7 +726,7 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 ##  * Узкая шахта — не воронка: срезаются только полосы от SKY_RUN открытых столбцов (разрыв в
 ##    один столбец полосу не рвёт).
 static func open_sky(center: Vector2i, r: int) -> Dictionary[int, int]:
-	var half: int = (Balance.BOMB_WIDE_ROCK_CORE if r == Balance.BOMB_WIDE_RADIUS else mini(r, Balance.BOMB_ROCK_CORE)) + 2
+	var half: int = rock_core(r) + 2
 	var floor_row: int = mini(center.y + half + 4, World.H - 2)
 	var found: Dictionary[int, int] = {}
 	for x in range(maxi(center.x - half, 0), mini(center.x + half, World.W - 1) + 1):
@@ -1100,12 +1122,12 @@ static func audit() -> Dictionary:
 		"dynamite_cells": offsets(Balance.DYNAMITE_RADIUS).size(),
 		"dynamite_drops": offsets(Balance.DYNAMITE_RADIUS).size() / Balance.DYNAMITE_DROP_EVERY,
 		"drop_every": Balance.DYNAMITE_DROP_EVERY,
-		"bomb_cells": offsets(Balance.BOMB_RADIUS).size(),
-		"bomb_ring": ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size(),
+		"bomb_cells": offsets(Balance.BOMB_NET_RADIUS).size(),
+		"bomb_ring": ring(Vector2i.ZERO, Balance.BOMB_NET_RADIUS).size(),
 		"bomb_wide_cells": offsets(Balance.BOMB_WIDE_RADIUS).size(),
 		"bomb_wide_width": Balance.BOMB_WIDE_RADIUS * 2 + 1,
 		"bomb_wide_glass": Balance.BOMB_WIDE_GLASS,
-		"bomb_rockfall": Balance.BOMB_ROCKFALL,
+		"bomb_rockfall": Balance.BOMB_NET_ROCKFALL,
 		"bomb_wide_rockfall": Balance.BOMB_WIDE_ROCKFALL,
 		"bomb_press": Balance.BOMB_PRESS,
 		"trophies": Balance.BOMB_TROPHIES,
