@@ -342,6 +342,7 @@ func _ready() -> void:
 	_set_walls()
 	_rebuild_relief()
 	World.explored_reset.connect(_rebuild_relief)
+	World.relief_changed.connect(_rebuild_relief)
 
 
 func _process(delta: float) -> void:
@@ -738,7 +739,9 @@ func _rebuild_relief() -> void:
 	var surf: PackedInt32Array = World.surface
 	for x in w:
 		var top: int = surf[x] if surf.size() == w else World.SEA_LEVEL
-		img.set_pixel(x, 0, Color8(top, _biome_row(x, top, 1), _biome_row(x, top, 2)))
+		# Стена начинается под рельефом, а в воронке атомного взрыва — под её дном (World.sky_cut).
+		# Границы биомов считаются от самого рельефа.
+		img.set_pixel(x, 0, Color8(World.wall_top(x) if surf.size() == w else top, _biome_row(x, top, 1), _biome_row(x, top, 2)))
 	if _relief == null:
 		_relief = ImageTexture.create_from_image(img)
 		_mat.set_shader_parameter("relief", _relief)
