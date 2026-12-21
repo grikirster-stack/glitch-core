@@ -11,6 +11,9 @@ extends ScenarioBase
 ##    снимает запрет;
 ##  * волна накрыла у копилки до налёта — двор закрыт, даже когда волна давно улеглась: переждать
 ##    ловушку нельзя; летящую птичку волна не подбрасывает, но налёт срывает так же;
+##  * спугнуть ловушку нельзя: датчик «ЧУЖОЙ» хозяйки видел налётчика, пока горел фитиль от луча, —
+##    двор закрыт до рассвета, даже если он отбежал и волна его не достала; кого датчик не видел,
+##    тому двор открыт;
 ##  * фитиль от луча чужой лапой не потушить — только хозяйка заряда и её друг хозяйства; фитиль,
 ##    зажжённый лапой, тушит кто угодно;
 ##  * на выделенном сервере свои постройки у чужой копилки (они глушили бы заряд хозяйки)
@@ -25,6 +28,7 @@ const THIRD := 7303
 const HIDDEN := Vector2i(-1, -1)
 const TRAP_NOTE := "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
 const WAVE_NOTE := "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
+const SEEN_NOTE := "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
 const CAMP_NOTE := "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 const SNUFF_DENIED := "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
 const TRAP_DENIED := "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
@@ -173,6 +177,10 @@ func _check_trap(owner: Guest, third: Guest) -> void:
 
 	_dawn()
 	player.blast_soft = 0.0
+	_check_scare(id, bank, base, third)
+
+	_dawn()
+	player.blast_soft = 0.0
 	ok("без волны налёт идёт, как шёл", _raid(player, id))
 	Game.fair.tick(Fair.RAID_SECONDS + 0.1)
 	ok("три рыбки в своей копилке, вражда началась", bank.fish == 6 and dest.fish == 3 and third_dest.fish == 0
@@ -184,12 +192,64 @@ func _check_trap(owner: Guest, third: Guest) -> void:
 	var language: String = Tr.language()
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
-		for line in [Tr.shown(Tr.word(TRAP_NOTE)), Tr.shown(Tr.word(WAVE_NOTE)), Tr.shown(Tr.word(CAMP_NOTE)),
+		for line in [Tr.shown(Tr.word(TRAP_NOTE)), Tr.shown(Tr.word(WAVE_NOTE)), Tr.shown(Tr.word(SEEN_NOTE)), Tr.shown(Tr.word(CAMP_NOTE)),
 				Tr.shown(Tr.word(SNUFF_DENIED)), Tr.shown(Tr.word(TRAP_DENIED)), Tr.shown(Tr.pack(TRAP_NEWS, ["Мурзик-Барсик123"]))]:
 			if not fits_feed(line) or (lang != "ru" and has_cyrillic(line.replace("Мурзик-Барсик123", ""))):
 				wide.append("%s: %s" % [lang, line])
 	Tr.set_language(language, false)
 	ok("строки ловушки влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
+
+
+## Ловушку не спугнуть (поправка к ловушке, #1516). Датчик «ЧУЖОЙ» видит на 8 клеток, фитиль горит
+## 3 с, а волна динамита достаёт на 5,6 клетки от заряда: налётчик слышал шипение и отбегал, заряд
+## взрывался впустую, двор оставался открыт. Теперь кого датчик хозяйки видел, пока горел фитиль
+## от луча, тому двор закрыт до рассвета — достала его волна или нет.
+func _check_scare(id: int, bank: FishPail, base: Vector2i, third: Guest) -> void:
+	# Схема «Охрана двора» из тетради схем, настоящими постройками: огонёк светит вправо в датчик
+	# «ЧУЖОЙ», за датчиком на луче — заряд.
+	var far: Vector2 = bank.global_position + Vector2(40.0 * World.TILE, 0.0)
+	player.global_position = far
+	third.global_position = far
+	var burner: Burner = put_burner(base + Vector2i(2, 0), IDs.I.COAL, 0)
+	var sensor: BeamSensor = put_machine("Sensor", base + Vector2i(4, 0), BeamSensor.MODE_STRANGER) as BeamSensor
+	sensor.placed_by = RIVAL
+	var charge: Dynamite = put_machine("Dynamite", base + Vector2i(6, 0), 0) as Dynamite
+	charge.placed_by = RIVAL
+	var charge_cell: Vector2i = charge.cell
+	_scheme_step(burner, sensor, charge)
+	ok("чужих рядом нет: датчик луч не пускает, заряд тихий", burner != null and not sensor.on and not charge.lit())
+	# Налётчик подошёл со стороны огонька на край круга датчика: до заряда — девять клеток.
+	player.global_position = sensor.global_position + Vector2(-(Balance.SENSOR_RANGE - 1.0) * World.TILE, 0.0)
+	_scheme_step(burner, sensor, charge)
+	ok("датчик «ЧУЖОЙ» хозяйки заметил налётчика, луч огонька зажёг фитиль", sensor.on and charge.lit() and charge.by_beam,
+			"датчик %s, фитиль %s, от луча %s" % [str(sensor.on), str(charge.lit()), str(charge.by_beam)])
+	# Услышал шипение и отбежал.
+	player.global_position = far
+	UI.hud.clear_notes()
+	charge.explode()
+	Game.fair.tick(0.1)
+	ok("отбежал — заряд взорвался, волна его не достала", not World.machines.has(charge_cell) and player.blast_soft == 0.0)
+	player.global_position = bank.global_position
+	var book: Dictionary = Game.fair._yards[id]
+	ok("спугнуть ловушку нельзя: датчик его видел — двор закрыт до рассвета, налётчику строка", not _raid(player, id)
+			and note_has("Ловушка! Тебя заметил датчик у чужой копилки") and _address(id) == HIDDEN
+			and book.get("trap_day") == Game.day_number and bank.fish == 9, str(note_texts()))
+	Game.fair._cancel_raids(Game.fair.view(player)["id"])
+	third.global_position = bank.global_position
+	ok("кого датчик не видел, тому двор открыт", _raid(third, id))
+	Game.fair._cancel_raids(Game.fair.view(third)["id"])
+	remove_machine(sensor.cell)
+	remove_machine(burner.cell)
+
+
+## Один оборот схемы без кадров: огонёк горит, датчик проверяет круг, лучи перестроены, заряд
+## видит свой луч.
+func _scheme_step(burner: Burner, sensor: BeamSensor, charge: Dynamite) -> void:
+	burner._process(0.1)
+	sensor._check_t = 0.0
+	sensor._process(0.016)
+	World.beams.rebuild()
+	charge._process(0.016)
 
 
 ## Фитиль от луча чужой не тушит: иначе заряд ловушки гасили одним E, а постоянный луч датчика его

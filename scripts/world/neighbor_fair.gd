@@ -48,7 +48,7 @@ var _trapped: Dictionary = {}
 const TRAP_REACH := 8
 ## Свои постройки у чужой копилки на выделенном сервере сверяем не каждый такт, а раз в столько секунд.
 const CAMP_EVERY := 0.5
-enum Trap { RAID, WAVE, CAMP }
+enum Trap { RAID, WAVE, CAMP, SEEN }
 var _soft_seen: Dictionary = {}  # uid → остаток мягкой посадки героя на прошлом такте (_blast_left)
 var _camp_t: float = 0.0
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
@@ -688,10 +688,44 @@ func _spring(uid: int, y: Dictionary, target: int, why: int = Trap.RAID) -> void
 		victim["trapped"] = String(y["nick"]).left(16)
 		victim["trap_day"] = Game.day_number
 		victim["trap_news"] = true
-		_notify(y["id"], Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт.") if why == Trap.RAID
-				else Tr.word("Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."))
+		var line: String = Tr.word("Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт.")
+		if why == Trap.RAID:
+			line = Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт.")
+		elif why == Trap.SEEN:
+			line = Tr.word("Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт.")
+		_notify(y["id"], line)
 	_dirty = true
 	publish()
+
+
+## Ловушку не спугнуть (вторая поправка к ловушке, #1516). Самый простой обход оставался: услышать
+## шипение и отбежать. Датчик «ЧУЖОЙ» видит на 8 клеток, фитиль горит 3 с, а волна динамита
+## достаёт на 5,6 клетки от заряда — заряд взрывался впустую, и двор до утра был открыт. Теперь
+## заряд, зажжённый лучом (Dynamite.by_beam), при взрыве называет тех, кого датчики «ЧУЖОЙ» его
+## хозяина видели, пока горел фитиль (BeamSensor.seen_since): owner — хозяин заряда, cell — где он
+## стоял, seen — их uid. Заряд у копилки отсутствующего хозяина (не дальше TRAP_REACH) закрывает
+## двор до рассвета каждому из них с включёнными налётами. Строка другая (SEEN): волна его не
+## накрывала. Правило волны (_watch) остаётся — для зарядов, зажжённых иначе.
+func trap_fired(owner: int, cell: Vector2i, seen: Array) -> void:
+	if not Net.is_host() or seen.is_empty() or not available():
+		return
+	var target: int = _members.get(owner, 0)
+	if target == 0 or not _absent.has(target) or _yards[target]["raid_mode"] != RaidMode.ON:
+		return
+	var near: bool = false
+	for bank in _raid_pails(owner):
+		if absi(bank.cell.x - cell.x) <= TRAP_REACH and absi(bank.cell.y - cell.y) <= TRAP_REACH:
+			near = true
+			break
+	if not near:
+		return
+	for uid in seen:
+		var id: int = _members.get(uid, 0)
+		if id == 0 or id == target or _trap_hit(uid, target) or NetLapse.may_take(owner, uid):
+			continue
+		var y: Dictionary = _yards[id]
+		if y["raid_mode"] == RaidMode.ON:
+			_spring(uid, y, target, Trap.RAID if _raiding.has(uid) else Trap.SEEN)
 
 
 ## Ловушку не обойти (поправка к ловушке, #1516). Три простых обхода оставляли хозяина без рыбок с

@@ -24605,6 +24605,10 @@ msgid "Ловушка! Тебя накрыла взрывная волна у ч
 msgstr "Uma armadilha! A explosão pegou você perto do cofrinho de outro. Esta fazenda fica fechada para você até o amanhecer."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "Uma armadilha! Um sensor viu você perto do cofrinho de outro, e a carga explodiu. Esta fazenda fica fechada para você até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Suas construções perto do cofrinho de outro atrapalham a defesa dele. Esta fazenda fica fechada para você até o amanhecer."
 

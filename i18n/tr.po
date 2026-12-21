@@ -24605,6 +24605,10 @@ msgid "Ловушка! Тебя накрыла взрывная волна у ч
 msgstr "Tuzak! Patlama seni başkasının kumbarasının yanında yakaladı. Bu çiftlik şafağa kadar sana kapalı."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "Tuzak! Bir sensör seni başkasının kumbarasının yanında gördü ve patlayıcı patladı. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Başkasının kumbarasının yanındaki yapıların savunmayı engelliyor. Bu çiftlik şafağa kadar sana kapalı."
 

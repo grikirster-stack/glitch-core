@@ -36,6 +36,12 @@ var lights: int = 0
 ## Фитиль зажёг луч, а не лапа: в сети это чья-то схема — например, «Охрана двора» у копилки
 ## (ADR-034, «Ловушка»). Такой фитиль чужой не потушит (interact).
 var by_beam: bool = false
+## Такт физики, на котором фитиль зажёг луч: с него (и чуть раньше, SEEN_SLACK) датчик хозяина
+## видел тех, кого ловушка должна спугнуть (explode → NeighborFair.trap_fired).
+var _beam_frame: int = 0
+## Датчик замечает чужого раз в BeamSensor.SENSOR_CHECK с, луч доходит до заряда ещё через пару
+## тактов: столько тактов до зажигания тоже считаем «пока горел фитиль».
+const SEEN_SLACK: int = 60
 ## Луч упёрся в заряд на последнем перестроении и перед ним: фитиль поджигает фронт.
 var beam_on: bool = false
 var _beam_now: bool = false
@@ -107,6 +113,7 @@ func _process(delta: float) -> void:
 	if beam_on and not _beam_was and not lit():
 		ignite(placed_by)
 		by_beam = lit()
+		_beam_frame = Engine.get_physics_frames()
 	_beam_was = beam_on
 	if lit():
 		fuse_left -= delta
@@ -167,6 +174,11 @@ func explode() -> void:
 	if World.beams != null:
 		World.beams.note_machines()
 	queue_free()
+	# Ловушка у копилки (ADR-034): кого датчик «ЧУЖОЙ» хозяина видел, пока горел фитиль от луча,
+	# тому двор закрыт до рассвета — достанет его волна или нет. Иначе налётчик слышал шипение и
+	# отбегал: датчик видит на 8 клеток, а волна динамита достаёт на 5,6.
+	if by_beam and Net.is_host():
+		Game.fair.trap_fired(placed_by, cell, BeamSensor.seen_since(placed_by, cell, _beam_frame - SEEN_SLACK))
 	Blast.detonate(cell, radius(), atomic(), uid)
 
 

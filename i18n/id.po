@@ -24582,6 +24582,10 @@ msgid "Ловушка! Тебя накрыла взрывная волна у ч
 msgstr "Jebakan! Ledakan mengenaimu di dekat celengan orang lain. Kebun ini tertutup bagimu sampai fajar."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "Jebakan! Sensor melihatmu di dekat celengan orang lain, dan peledak meledak. Kebun ini tertutup bagimu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Bangunanmu di dekat celengan orang lain mengganggu pertahanannya. Kebun ini tertutup bagimu sampai fajar."
 

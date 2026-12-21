@@ -12,6 +12,9 @@ const MODE_STRANGER: int = 4
 const SIDES: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 const SENSOR_CHECK: float = 0.25
 var _check_t: float = 0.0
+## Кого датчик «ЧУЖОЙ» видел и на каком такте физики в последний раз (uid → такт), хост. По этому
+## ловушка у копилки знает, кто её вызвал, даже если он успел отбежать (seen_since, ADR-034).
+var seen: Dictionary = {}
 
 
 func _init() -> void:
@@ -51,13 +54,35 @@ func stranger_near() -> bool:
 	if placed_by <= 0 or not Net.is_host():
 		return false
 	var reach: float = Balance.SENSOR_RANGE * World.TILE
+	var found: bool = false
+	var frame: int = Engine.get_physics_frames()
 	for hero in Game.players:
 		if not is_instance_valid(hero) or hero.server_ghost or hero.dead:
 			continue
 		var uid: int = WormPets.uid_of(hero)
 		if uid > 0 and not NetLapse.may_take(placed_by, uid) and global_position.distance_to(hero.global_position) <= reach:
-			return true
-	return false
+			seen[uid] = frame
+			found = true
+	return found
+
+
+## Чужие (uid), которых датчики «ЧУЖОЙ» игрока owner рядом с клеткой c видели не раньше такта
+## физики since. Рядом — не дальше двух радиусов датчика: дальше луч схемы «Охрана двора» не ведут.
+static func seen_since(owner: int, c: Vector2i, since: int) -> Array[int]:
+	var out: Array[int] = []
+	if owner <= 0:
+		return out
+	var span: int = int(Balance.SENSOR_RANGE) * 2
+	for at in World.machines:
+		if absi(at.x - c.x) > span or absi(at.y - c.y) > span:
+			continue
+		var sensor: BeamSensor = World.machines[at] as BeamSensor
+		if sensor == null or sensor.dir != MODE_STRANGER or sensor.placed_by != owner:
+			continue
+		for uid in sensor.seen:
+			if int(sensor.seen[uid]) >= since and not out.has(int(uid)):
+				out.append(int(uid))
+	return out
 
 
 ## Пять положений не помещаются в два бита MachineBase. В байте рычага

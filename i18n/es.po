@@ -24605,6 +24605,10 @@ msgid "Ловушка! Тебя накрыла взрывная волна у ч
 msgstr "¡Una trampa! La explosión te alcanzó junto a una alcancía ajena. Esta granja queda cerrada para ti hasta el amanecer."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "¡Una trampa! Un sensor te vio junto a una alcancía ajena y la carga estalló. Esta granja queda cerrada para ti hasta el amanecer."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Tus construcciones junto a una alcancía ajena estorban su defensa. Esta granja queda cerrada para ti hasta el amanecer."
 
