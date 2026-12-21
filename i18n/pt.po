@@ -536,6 +536,11 @@ msgstr "Posto de vigia"
 msgid "Почтовая площадка"
 msgstr "Plataforma do correio"
 
+#: scripts/world/farm_board.gd
+msgctxt "farm_mail"
+msgid "Почта"
+msgstr "Correio"
+
 #: scripts/autoload/db.gd
 msgid "Пресс"
 msgstr "Prensa"
@@ -22634,10 +22639,10 @@ msgstr "Duelo · %s · vitórias %d–%d · turnos %d/3"
 
 #: scripts/world/farm_board.gd
 msgid "Вражда · %s · раунд начнётся на рассвете"
-msgstr "Rivalidade · %s · a rodada começa ao amanhecer"
+msgstr "Duelo · %s · a rodada começa ao amanhecer"
 
 #: scripts/world/farm_board.gd
-msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Vença duas vezes em três turnos. Cada turno tem sua pontuação. As trocas ficam suspensas durante o duelo. O prêmio é uma bandeira."
 
 #: scripts/world/farm_board.gd
@@ -22662,7 +22667,7 @@ msgstr "GÔNDOLAS"
 
 #: scripts/world/farm_board.gd
 msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
-msgstr "Sua fazenda continua trabalhando enquanto o servidor está aberto. As incursões são ativadas à parte."
+msgstr "Sua fazenda continua trabalhando enquanto o servidor está aberto. Os saques são ativados à parte."
 
 #: scripts/world/farm_board.gd
 msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
@@ -22706,7 +22711,7 @@ msgstr "Após retirar da caixa"
 
 #: scripts/world/farm_board.gd
 msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
-msgstr "Só contam as vendas do funcionário. Confira o estoque da barraca."
+msgstr "Só contam as vendas do trabalhador. Confira o estoque da barraca."
 
 #: scripts/world/farm_board.gd
 msgid "Новые посылки оплатят не в эту смену."
@@ -22722,7 +22727,7 @@ msgstr "Turno final: vença a rodada para empatar o duelo."
 
 #: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
-msgstr "Turno final: vença a rodada para ganhar a bandeirinha."
+msgstr "Turno final: vença a rodada para ganhar a bandeira."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
@@ -22809,12 +22814,12 @@ msgid "Замер: %d из %d полных смен."
 msgstr "Medição: %d de %d dias completos."
 
 #: scripts/world/farm_board.gd
-msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
+msgid "Запрет действует сразу и не завершает вражду. Оплаченный сторож защищает копилку."
 msgstr "Desativar os saques tem efeito imediato e não encerra o duelo. Um guarda pago protege o cofrinho."
 
 #: scripts/world/farm_board.gd
 msgid "Запретить налёты"
-msgstr "Desativar incursões"
+msgstr "Desativar saques"
 
 #: scripts/world/farm_board.gd
 msgid "Заторов нет: хозяйство работает само"
@@ -22882,7 +22887,7 @@ msgstr "Saque"
 
 #: scripts/world/farm_board.gd
 msgid "Налёты включатся после сыгранного рассвета."
-msgstr "As incursões ficam disponíveis no próximo amanhecer que não for pulado."
+msgstr "Os saques ficam disponíveis no próximo amanhecer que não for pulado."
 
 #: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
@@ -22910,7 +22915,7 @@ msgstr "Novo recorde: %d pts. Antes: %d."
 
 #: scripts/world/farm_board.gd
 msgid "Ночью у копилки котика %s · 7 с · вражда"
-msgstr "À noite junto ao cofrinho de %s · 7 s · rivalidade"
+msgstr "À noite junto ao cofrinho de %s · 7 s · duelo"
 
 #: scripts/world/farm_board.gd
 msgid "Нужен рабочий котик рядом с корзиной и прилавком."
@@ -23013,6 +23018,11 @@ msgid "Помириться"
 msgstr "Fazer as pazes"
 
 #: scripts/world/farm_board.gd
+msgctxt "fair_result"
+msgid "Мир"
+msgstr "Paz"
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Tente um laguinho maior: cabem mais peixes na hora, mas o estoque leva alguns dias para crescer."
 
@@ -23066,7 +23076,7 @@ msgstr "Caixa de correio"
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "No empate, “%s” vence se o rival mantiver a especialidade e o bônus anteriores."
+msgstr "No empate, “%s” vence se o rival mantiver a atividade e o bônus anteriores."
 
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
@@ -23150,7 +23160,7 @@ msgstr "Aquecimento até o amanhecer"
 
 #: scripts/world/farm_board.gd
 msgid "Разрешить налёты"
-msgstr "Permitir incursões"
+msgstr "Permitir saques"
 
 #: scripts/world/farm_board.gd
 msgid "Расколдуй котика, чтобы он рыбачил сам."
@@ -23226,7 +23236,7 @@ msgstr "%d pts · bônus +%d"
 
 #: scripts/world/farm_board.gd
 msgid "Проба: тот же доход пруда и прилавка, те же зарплаты."
-msgstr "Teste: mesmas receitas do lago e da banca, mesmos salários."
+msgstr "Teste: mesmas receitas do lago e da barraca, mesmos salários."
 
 #: scripts/world/farm_board.gd
 msgid "Рейс на рассвете: %s; сейчас влезет %d."
@@ -23242,7 +23252,7 @@ msgstr "Correio no teste: sem voo confirmado."
 
 #: scripts/world/farm_board.gd
 msgid "Для пробы берём прошлые очки и бонус соперника."
-msgstr "A simulação usa os últimos pontos e o bônus do rival."
+msgstr "O teste usa os últimos pontos e o bônus do rival."
 
 #: scripts/world/farm_board.gd
 msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
@@ -24614,7 +24624,7 @@ msgid "Свободных рыбок нет. Запас на зарплаты з
 msgstr "Não há peixes disponíveis. A reserva de salários está protegida."
 
 msgid "Для налёта нужна своя копилка со свободным местом."
-msgstr "Para atacar, precisas de espaço no teu próprio cofrinho."
+msgstr "Para saquear, você precisa de espaço no seu próprio cofrinho."
 
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Você precisa de espaço no seu cofrinho."

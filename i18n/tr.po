@@ -536,6 +536,11 @@ msgstr "Bekçi kulübesi"
 msgid "Почтовая площадка"
 msgstr "Posta rampası"
 
+#: scripts/world/farm_board.gd
+msgctxt "farm_mail"
+msgid "Почта"
+msgstr "Posta"
+
 #: scripts/autoload/db.gd
 msgid "Пресс"
 msgstr "Pres"
@@ -22634,10 +22639,10 @@ msgstr "Düello · %s · galibiyet %d–%d · vardiya %d/3"
 
 #: scripts/world/farm_board.gd
 msgid "Вражда · %s · раунд начнётся на рассвете"
-msgstr "Rekabet · %s · tur şafakta başlar"
+msgstr "Düello · %s · tur şafakta başlar"
 
 #: scripts/world/farm_board.gd
-msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Üç vardiyada iki kez kazan. Her vardiya ayrı puanlanır. Düello boyunca takas kapanır. Kazanan bir bayrak alır."
 
 #: scripts/world/farm_board.gd
@@ -22706,7 +22711,7 @@ msgstr "Postayı aldıktan sonra"
 
 #: scripts/world/farm_board.gd
 msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
-msgstr "Yalnızca çalışanın satışları sayılır. Tezgâhtaki stoğu kontrol et."
+msgstr "Yalnızca işçinin satışları sayılır. Tezgâhtaki stoğu kontrol et."
 
 #: scripts/world/farm_board.gd
 msgid "Новые посылки оплатят не в эту смену."
@@ -22722,7 +22727,7 @@ msgstr "Son vardiya: düelloyu berabere bitirmek için turu kazan."
 
 #: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
-msgstr "Son vardiya: flamayı almak için turu kazan."
+msgstr "Son vardiya: bayrağı almak için turu kazan."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
@@ -22809,8 +22814,8 @@ msgid "Замер: %d из %d полных смен."
 msgstr "Ölçüm: %d / %d tam gün."
 
 #: scripts/world/farm_board.gd
-msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
-msgstr "Baskınları kapatmak hemen etkili olur ve düelloyu bitirmez. Ücreti ödenmiş nöbetçi kumbarayı korur."
+msgid "Запрет действует сразу и не завершает вражду. Оплаченный сторож защищает копилку."
+msgstr "Baskınları kapatmak hemen etkili olur ve düelloyu bitirmez. Ücreti ödenmiş bekçi kumbarayı korur."
 
 #: scripts/world/farm_board.gd
 msgid "Запретить налёты"
@@ -22910,7 +22915,7 @@ msgstr "Yeni rekor: %d puan. Önceki: %d."
 
 #: scripts/world/farm_board.gd
 msgid "Ночью у копилки котика %s · 7 с · вражда"
-msgstr "Gece %s adlı oyuncunun kumbarasında · 7 sn · husumet"
+msgstr "Gece %s adlı oyuncunun kumbarasında · 7 sn · düello"
 
 #: scripts/world/farm_board.gd
 msgid "Нужен рабочий котик рядом с корзиной и прилавком."
@@ -23013,6 +23018,11 @@ msgid "Помириться"
 msgstr "Barış"
 
 #: scripts/world/farm_board.gd
+msgctxt "fair_result"
+msgid "Мир"
+msgstr "Barış"
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Daha büyük bir gölet dene: hemen daha çok balık sığar, ama balık stoku birkaç günde artar."
 
@@ -23066,7 +23076,7 @@ msgstr "Posta kutusu"
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "Beraberlikte, rakibin önceki uzmanlığı ve bonusu değişmezse “%s” kazanır."
+msgstr "Beraberlikte, rakibin önceki işi ve bonusu değişmezse “%s” kazanır."
 
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
@@ -24611,7 +24621,7 @@ msgid "Пока тебя не было — налёт · %s · из копилк
 msgstr "Sen yokken baskın oldu · %s kumbarandan %d aldı. Ayrıntılar çiftlik defterinde."
 
 msgid "Свободных рыбок нет. Запас на зарплаты защищён."
-msgstr "Alınabilecek balık yok. Maaşlar için ayrılan pay korunuyor."
+msgstr "Alınabilecek balık yok. Ücretler için ayrılan pay korunuyor."
 
 msgid "Для налёта нужна своя копилка со свободным местом."
 msgstr "Baskın için kendi kumbaranda boş yer olmalı."

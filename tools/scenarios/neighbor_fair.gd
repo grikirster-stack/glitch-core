@@ -534,7 +534,7 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 			_board_has("Пока это цель на бумаге:") and _board_has("Для раунда ещё рыбки: Почта +1.")
 			and _board_has(mail_tip) and not _board_has(pickup_tip) and not Game.fair.view(player).has("mail_waiting"))
 	missing = _phone_hints(journal, func() -> Array:
-		return [Tr.s("Пока это цель на бумаге: доступной выручки не хватает."), "%s +1" % Tr.s("Почта")])
+		return [Tr.s("Пока это цель на бумаге: доступной выручки не хватает."), "%s +1" % Tr.s("Почта", "farm_mail")])
 	ok("предел доступной выручки виден на телефоне на шести языках", missing.is_empty(), ", ".join(missing))
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	var arrival: Dictionary = Mail.dawn(uid, Game.day_number, [box])
