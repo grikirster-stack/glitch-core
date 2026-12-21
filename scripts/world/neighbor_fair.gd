@@ -43,6 +43,14 @@ var _raiding: Dictionary = {}  # uid → незавершённый налёт, 
 var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
 ## Ловушка (_spring): uid налётчика → номера дворов, где его накрыла взрывная волна; до рассвета.
 var _trapped: Dictionary = {}
+## Ловушку не обойти (_watch). Ближе стольких клеток к копилке отсутствующего хозяина участник с
+## включёнными налётами «у копилки»: это радиус датчика «ЧУЖОЙ» (BeamSensor).
+const TRAP_REACH := 8
+## Свои постройки у чужой копилки на выделенном сервере сверяем не каждый такт, а раз в столько секунд.
+const CAMP_EVERY := 0.5
+enum Trap { RAID, WAVE, CAMP }
+var _soft_seen: Dictionary = {}  # uid → остаток мягкой посадки героя на прошлом такте (_blast_left)
+var _camp_t: float = 0.0
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
 ## среднему — и Снежок достраивает пруд.
 const GROW_AFTER := 2
@@ -468,11 +476,11 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					return {"ok": false, "text": Tr.word("Подойди к чужой копилке на три клетки."), "chest": null}
 				if _nearest(uid, hero, true) == null:
 					return {"ok": false, "text": Tr.word("Нужна своя копилка со свободным местом."), "chest": null}
-				# Волна накрыла у самой копилки ещё до налёта: ловушка хозяина успела раньше.
-				if _blast_left(hero) > 0.0:
-					_spring(uid, y, target)
+				# Свои постройки у чужой копилки глушили бы заряд хозяина (_camped): ждать сверки не будем.
+				if _camped(uid, bank):
+					_spring(uid, y, target, Trap.CAMP)
 					return {"ok": false, "text": "", "chest": null}
-				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS, "soft": 0.0}
+				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS}
 				return {"ok": true, "text": Tr.word("Налёт! Оставайся у копилки 7 секунд."), "chest": null}
 			Act.PEACE:
 				if phase == Phase.FREE or int(y["target"]) != target:
@@ -544,25 +552,92 @@ func _trap_hit(uid: int, target: int) -> bool:
 	return (_trapped.get(uid, []) as Array).has(target)
 
 
-## Ловушка срывает налёт до рассвета (ADR-034, «Двор без хозяина»; разбор зарядов, #1516). Хозяин
-## ставит у копилки заряд и датчик «ЧУЖОЙ» (logic.md): луч поджигает фитиль, волна отбрасывает
-## налётчика. Раньше это ничего не давало: отброшенный возвращался и уносил рыбки, а заряд — 2,5
-## минуты работы — был потрачен зря. Теперь тот, кого волна накрыла у чужой копилки во время
-## налёта или сразу перед ним, до рассвета этот двор не тронет. Вражда от сорванного налёта не
-## начинается. Хозяину — запись в книге двора: кого спугнула ловушка, и строка при возвращении.
-func _spring(uid: int, y: Dictionary, target: int) -> void:
+## Ловушка срывает налёт до рассвета (ADR-034, «Ловушка»; разбор зарядов, #1516). Хозяин ставит у
+## копилки заряд и датчик «ЧУЖОЙ» (logic.md): луч поджигает фитиль, волна отбрасывает налётчика.
+## Раньше это ничего не давало: отброшенный возвращался и уносил рыбки, а заряд — 2,5 минуты
+## работы — был потрачен зря. Теперь тот, кого волна накрыла у копилки отсутствующего хозяина,
+## до рассвета этот двор не тронет (why — RAID: шёл налёт, WAVE: налёт ещё не начат). Вражда от
+## этого не начинается. Хозяину — запись в книге двора: кого спугнула ловушка, и строка при
+## возвращении. CAMP — свои постройки у чужой копилки (_camped): двор закрыт так же, хозяину
+## записи нет — ловушка не срабатывала.
+func _spring(uid: int, y: Dictionary, target: int, why: int = Trap.RAID) -> void:
 	_raiding.erase(uid)
 	var yards: Array = _trapped.get(uid, [])
 	if not yards.has(target):
 		yards.append(target)
 	_trapped[uid] = yards
-	var victim: Dictionary = _yards[target]
-	victim["trapped"] = String(y["nick"]).left(16)
-	victim["trap_day"] = Game.day_number
-	victim["trap_news"] = true
-	_notify(y["id"], Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."))
+	if why == Trap.CAMP:
+		_notify(y["id"], Tr.word("Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."))
+	else:
+		var victim: Dictionary = _yards[target]
+		victim["trapped"] = String(y["nick"]).left(16)
+		victim["trap_day"] = Game.day_number
+		victim["trap_news"] = true
+		_notify(y["id"], Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт.") if why == Trap.RAID
+				else Tr.word("Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."))
 	_dirty = true
 	publish()
+
+
+## Ловушку не обойти (поправка к ловушке, #1516). Три простых обхода оставляли хозяина без рыбок с
+## потраченным зарядом: переждать — дать волне себя отбросить, выждать и начать налёт; потушить
+## фитиль хозяина лапой (это закрывает Dynamite.interact); на выделенном сервере — поставить рядом
+## свою постройку: у чужих построек взрыв запрещён (Blast.refusal_pack), и заряд не загорался.
+## Поэтому хост следит за каждым участником с включёнными налётами, пока он в мире:
+##  * волна накрыла его (остаток мягкой посадки вырос) ближе TRAP_REACH клеток к копилке
+##    отсутствующего хозяина — до рассвета двор закрыт, шёл налёт или нет;
+##  * на выделенном сервере у той же копилки стоят его постройки (_camped) — двор закрыт так же.
+## Друзей хозяйства (NetLapse.may_take) ловушка не касается: они у копилки свои.
+func _watch(delta: float) -> void:
+	if not Net.is_host() or _absent.is_empty() or _members.size() < 2 or not available():
+		_soft_seen.clear()   # следить не за кем: первая сверка после перерыва волной не считается
+		return
+	var camp: bool = false
+	if NetLapse.active():
+		_camp_t -= delta
+		if _camp_t <= 0.0:
+			_camp_t = CAMP_EVERY
+			camp = true
+	for hero in Game.players:
+		if not is_instance_valid(hero) or hero.dead or hero.server_ghost:
+			continue
+		var uid: int = WormPets.uid_of(hero)
+		var id: int = _members.get(uid, 0)
+		if id == 0 or _absent.has(id):
+			continue
+		var soft: float = _blast_left(hero)
+		var hit: bool = _soft_seen.has(uid) and soft > float(_soft_seen[uid]) + 0.01
+		_soft_seen[uid] = soft
+		var y: Dictionary = _yards[id]
+		if y["raid_mode"] != RaidMode.ON or (not hit and not camp):
+			continue
+		for target in _absent:
+			var owner: int = _members.find_key(target)
+			if _yards[target]["raid_mode"] != RaidMode.ON or _trap_hit(uid, target) or NetLapse.may_take(owner, uid):
+				continue
+			for bank in _raid_pails(owner):
+				if hero.global_position.distance_to(bank.global_position) > TRAP_REACH * World.TILE:
+					continue
+				if hit:
+					_spring(uid, y, target, Trap.RAID if _raiding.has(uid) else Trap.WAVE)
+					break
+				if _camped(uid, bank):
+					_spring(uid, y, target, Trap.CAMP)
+					break
+
+
+## Свои постройки у чужой копилки (выделенный сервер). Там взрыв не трогает клетки у чужих построек,
+## и сундук налётчика в запасе взрыва от заряда хозяина не давал фитилю загореться. Запас берём
+## по бомбе и добавляем радиус налёта: заряд стоит не дальше него от копилки.
+static func _camped(uid: int, bank: FishPail) -> bool:
+	if not NetLapse.active():
+		return false
+	var reach: int = Blast.keep_out(Balance.BOMB_RADIUS) + RAID_RANGE
+	for c in World.machines:
+		if absi(c.x - bank.cell.x) <= reach and absi(c.y - bank.cell.y) <= reach \
+				and NetLapse.builder_of(World.machines[c]) == uid:
+			return true
+	return false
 
 
 ## Ловушка сработала, пока хозяина не было: вернулся — строка в ленте, один раз (как _tell_raid).
@@ -640,6 +715,7 @@ static func _in_range(hero, bank: FishPail) -> bool:
 ## Схема у копилки действует как в остальном мире. Уход из радиуса
 ## (в том числе после толчка волной) прерывает попытку до перевода денег.
 func tick(delta: float) -> void:
+	_watch(delta)
 	if _raiding.is_empty():
 		return
 	for uid in _raiding.keys():
@@ -648,13 +724,6 @@ func tick(delta: float) -> void:
 		var h = job["hero"]
 		var bank = job["bank"]
 		var y: Dictionary = _yards[_members[uid]]
-		# Ловушка: пока шёл налёт, героя накрыла взрывная волна (Player.blast_shield заводит мягкую
-		# посадку заново — её время выросло). Толчок летящей птичке не достаётся, а налёт срывает.
-		if is_instance_valid(h) and _blast_left(h) > float(job.get("soft", 0.0)) + 0.01:
-			_spring(uid, y, target)
-			continue
-		if is_instance_valid(h):
-			job["soft"] = _blast_left(h)
 		if not is_instance_valid(h) or h.dead or h.server_ghost or not available() or not Game.is_night() \
 				or not is_instance_valid(bank) or bank.is_queued_for_deletion() or not _in_range(h, bank) \
 				or _members.get(bank.owner_uid) != target or not _can_raid(uid, y, target):
@@ -760,6 +829,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_raided.clear()
 	_raiding.clear()
 	_trapped.clear()
+	_soft_seen.clear()
 	var complete: bool = not skipped and day == _day + 1 and available()
 	_day = day
 	# Обслуживание реальных построек идёт и между турнирами.

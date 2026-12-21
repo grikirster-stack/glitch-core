@@ -33,6 +33,9 @@ var fuse_left: float = 0.0
 var lit_by: int = 0
 ## Сколько раз загорался (сценарии).
 var lights: int = 0
+## Фитиль зажёг луч, а не лапа: в сети это чья-то схема — например, «Охрана двора» у копилки
+## (ADR-034, «Ловушка»). Такой фитиль чужой не потушит (interact).
+var by_beam: bool = false
 ## Луч упёрся в заряд на последнем перестроении и перед ним: фитиль поджигает фронт.
 var beam_on: bool = false
 var _beam_now: bool = false
@@ -103,6 +106,7 @@ func _process(delta: float) -> void:
 	# Луч зажёгся — фитиль загорелся. Отвечает тот, кто поставил заряд: он и подвёл луч.
 	if beam_on and not _beam_was and not lit():
 		ignite(placed_by)
+		by_beam = lit()
 	_beam_was = beam_on
 	if lit():
 		fuse_left -= delta
@@ -119,6 +123,7 @@ func ignite(uid: int, time: float = -1.0) -> String:
 	if why != "":
 		return why
 	lit_by = uid
+	by_beam = false
 	fuse_left = minf(time if time > 0.0 else fuse_time(), NET_FUSE_MAX)
 	lights += 1
 	_hiss_t = 0.0
@@ -132,6 +137,7 @@ func snuff() -> void:
 		return
 	fuse_left = 0.0
 	lit_by = 0
+	by_beam = false
 	queue_redraw()
 
 
@@ -174,6 +180,9 @@ func interact(p) -> void:
 	if not fresh:
 		return
 	if lit():
+		if not _may_snuff(p):
+			_tell(p, Tr.word("Этот фитиль зажёг луч хозяина: потушить его может только хозяин."), Blast.NOTE_COLOR)
+			return
 		snuff()
 		Sfx.play_at("place", global_position, -10.0, 0.7)
 		_tell(p, Tr.word("Фитиль потушен."), NOTE_OUT)
@@ -183,6 +192,17 @@ func interact(p) -> void:
 		_tell(p, why, Blast.NOTE_COLOR)
 		return
 	_tell(p, lit_note(), NOTE_LIT)
+
+
+## Может ли герой p потушить горящий фитиль. Зажжённый лапой тушит кто угодно, как раньше. Фитиль
+## от луча в сети — только тот, кто поставил заряд, и его друзья хозяйства: иначе налётчик тушил
+## заряд ловушки одним E, а постоянный луч датчика «ЧУЖОЙ» его больше не поджигал (поправка к
+## ловушке, #1516). В одиночной игре и когда неизвестно, чей заряд, — как раньше.
+func _may_snuff(p) -> bool:
+	if not by_beam or not Net.is_online() or placed_by <= 0 or p == null:
+		return true
+	var uid: int = WormPets.uid_of(p)
+	return uid == placed_by or NetLapse.may_take(placed_by, uid)
 
 
 ## Что слышит тот, кто поджёг фитиль.
@@ -259,6 +279,8 @@ func save_state() -> Dictionary:
 	if lit():
 		d["fuse"] = fuse_left
 		d["lit_by"] = lit_by
+		if by_beam:
+			d["by_beam"] = true
 	if beam_on:
 		d["beam"] = true
 	return d
@@ -268,6 +290,7 @@ func load_state(d: Dictionary) -> void:
 	super(d)
 	fuse_left = clampf(float(d.get("fuse", 0.0)), 0.0, NET_FUSE_MAX)
 	lit_by = int(d.get("lit_by", 0)) if lit() else 0
+	by_beam = lit() and bool(d.get("by_beam", false))
 	_beam_settle = BEAM_SETTLE if bool(d.get("beam", false)) else 0.0
 	queue_redraw()
 
