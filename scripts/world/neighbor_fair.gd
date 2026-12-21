@@ -267,6 +267,13 @@ static func working_lane(uid: int) -> int:
 	return 0
 
 
+## Можно ли в этом краю налить свой пруд: копит дождевая бочка. В Адском краю нет ни озера, ни лужи, а
+## бочка не копит (RainBarrel.rate; ярмарка по краям, ADR-034) — пруд там нальёт только привезённая
+## вода, и журнал не зовёт к удочке тех, у кого её ещё нет (FarmBoard._rivalry_route).
+static func pond_world() -> bool:
+	return RainBarrel.rate(World.biome) > 0.0
+
+
 ## Переподключение к тому же миру. Имя и номер сетевого соединения могут поменяться.
 func reconnect(hero) -> void:
 	var id: int = _members.get(WormPets.uid_of(hero), 0)

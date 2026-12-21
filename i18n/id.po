@@ -22848,6 +22848,10 @@ msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Mulai dengan joran di tepi kolam dan celengan di dekatnya."
 
 #: scripts/world/farm_board.gd
+msgid "Воды здесь нет — пруд не налить. Начни с прилавка или почты."
+msgstr "Di sini tak ada air untuk kolam. Mulai dengan lapak atau kantor pos."
+
+#: scripts/world/farm_board.gd
 msgid "Ничья"
 msgstr "Seri"
 

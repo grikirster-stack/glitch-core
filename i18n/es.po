@@ -22869,6 +22869,10 @@ msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Empieza con una caña junto a un estanque y una alcancía cerca."
 
 #: scripts/world/farm_board.gd
+msgid "Воды здесь нет — пруд не налить. Начни с прилавка или почты."
+msgstr "Aquí no hay agua para un estanque. Empieza con un puesto o con correos."
+
+#: scripts/world/farm_board.gd
 msgid "Ничья"
 msgstr "Empate"
 

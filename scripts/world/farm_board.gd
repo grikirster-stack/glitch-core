@@ -1018,6 +1018,9 @@ static func _rivalry_route(places: Array) -> Dictionary:
 	# Заброшенная удочка без работника не должна заслонять причину простоя на рабочей.
 	var relevant: Array[WorkRod] = staffed if not staffed.is_empty() else rods
 	if relevant.is_empty():
+		# Адский край: ни воды, ни дождя (Fair.pond_world) — пруда не налить, к удочке не зовём.
+		if not Fair.pond_world():
+			return _info(Tr.s("Воды здесь нет — пруд не налить. Начни с прилавка или почты."))
 		return _info(Tr.s("Начни с удочки у пруда и копилки рядом."))
 	var tuning: Dictionary = {}
 	for rod in relevant:
