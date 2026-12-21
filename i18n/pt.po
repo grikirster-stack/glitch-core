@@ -13892,8 +13892,8 @@ msgid "[E] — покормить рыбу: вырастет быстрее"
 msgstr "[E] — alimentar os peixes: crescem mais rápido"
 
 #: scripts/machines/work_rod.gd
-msgid "В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил."
-msgstr "Nesta água não há peixes. Pesque um peixe num lago segurando um balde de água e solte-o aqui: dois bastam para o laguinho ganhar vida."
+msgid "В пруду нет рыбы. Поставь удочку у озера, возьми в лапу ведро воды и поймай рыбку — она попадёт в ведро. Принеси её сюда и выпусти: двух хватит, дальше расплодятся сами."
+msgstr "Não há peixes no laguinho. Ponha uma vara de pesca perto de um lago, segure um balde de água e pesque um peixe — ele vai para o balde. Traga-o aqui e solte: dois bastam, depois eles se multiplicam sozinhos."
 
 #: scripts/machines/work_rod.gd
 msgid "Жди: поплавок нырнёт — жми [E]"
@@ -13993,6 +13993,10 @@ msgid "ждёт: рыбы мало"
 msgstr "espera: há poucos peixes"
 
 #: scripts/machines/work_rod.gd
+msgid "ждёт: в пруду нет рыбы"
+msgstr "espera: não há peixes no laguinho"
+
+#: scripts/machines/work_rod.gd
 msgid "ждёт: рядом нет воды"
 msgstr "espera: não há água perto"
 
@@ -14023,6 +14027,10 @@ msgstr "laguinho de outro"
 #: scripts/machines/work_rod.gd
 msgid "рыбы мало"
 msgstr "há poucos peixes"
+
+#: scripts/machines/work_rod.gd
+msgid "в пруду нет рыбы"
+msgstr "não há peixes no laguinho"
 
 #: scripts/machines/work_rod.gd
 msgid "тут мелко для рыбы"

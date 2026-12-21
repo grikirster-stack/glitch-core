@@ -15,6 +15,10 @@ extends Workplace
 enum Cast { IDLE, CAST, BITE }
 
 const NET_ROD: int = 4
+## Как завести рыбу в пустом пруду (E у удочки, где воды хватает, а рыбы нет): ребёнок 21.12.2026
+## выкопал пруд, налил воды, поставил удочку и нанял рыбака — и не понял, откуда берётся рыба.
+# i18n: таблица
+const STOCK_HOW: String = "В пруду нет рыбы. Поставь удочку у озера, возьми в лапу ведро воды и поймай рыбку — она попадёт в ведро. Принеси её сюда и выпусти: двух хватит, дальше расплодятся сами."
 const C_ROD: Color = Color("#7A5230")
 const C_ROD_HI: Color = Color("#B07A48")
 const C_LINE: Color = Color(0.92, 0.92, 0.96, 0.9)
@@ -152,6 +156,10 @@ func interact(p) -> void:
 		return
 	if worker > 0:
 		super(p)
+		# Пруд пуст: рыбак будет ждать вечно — рыба в пустой воде сама не заводится. Как её завести.
+		_look()
+		if water != Vector2i.ZERO and fish_cap > 0 and fish_n < 1:
+			p.tell(STOCK_HOW, Color(1.0, 0.85, 0.6))
 		return
 	_look()
 	if water == Vector2i.ZERO:
@@ -171,8 +179,7 @@ func interact(p) -> void:
 				p.tell(NetLapse.pond_pack(Fishery.owner_of(b)), Color(1.0, 0.85, 0.6))
 				return
 			if fish_n < 1:
-				p.tell("В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил.",
-						Color(1.0, 0.85, 0.6))
+				p.tell(STOCK_HOW, Color(1.0, 0.85, 0.6))
 				return
 			if not Fishery.bites(b):
 				p.tell(Tr.pack("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому.", [Fishery.stock_word(
@@ -247,6 +254,15 @@ func setup_word() -> String:
 	return Tr.word("поставь копилку рядом") if linked_pail() == null else ""
 
 
+## Пруд пуст — дела нет, пока хозяин не заведёт рыбу (STOCK_HOW): рыбку за смену рыбак не берёт.
+## «Рыбы мало» — рыба подрастёт сама, за смену платят.
+func setup_missing() -> int:
+	var w: int = super()
+	if w == Why.NONE and cast == Cast.IDLE and water != Vector2i.ZERO and fish_cap > 0 and fish_n < 1:
+		return Why.NOTHING
+	return w
+
+
 ## Дело есть, когда у удочки вода, в ней клюёт, а в казне есть место: удочка стоит в зоне
 ## копилки, и хоть в одной копилке хозяина не полно. Пока удочку закинул герой, работнику тут
 ## делать нечего.
@@ -313,7 +329,8 @@ func _why_word() -> String:
 		Why.NO_SOURCE:
 			return Tr.word("ждёт: рядом нет воды")
 		Why.NOTHING:
-			return Tr.word("ждёт: рыбы мало")
+			# Пустой пруд сам не оживёт: рыбу заводят ведром (STOCK_HOW), а не ждут.
+			return Tr.word("ждёт: в пруду нет рыбы") if fish_n < 1 else Tr.word("ждёт: рыбы мало")
 		Why.NO_CHEST:
 			return Tr.word("ждёт: поставь копилку рядом")
 		Why.CHEST_FULL:
@@ -338,7 +355,7 @@ func why_short() -> String:
 			Why.NO_SOURCE:
 				return tr("нет воды")
 			Why.NOTHING:
-				return tr("рыбы мало")
+				return tr("в пруду нет рыбы") if fish_n < 1 else tr("рыбы мало")
 			Why.NO_CHEST:
 				return tr("нет копилки")
 			Why.CHEST_FULL:
