@@ -23168,8 +23168,20 @@ msgid "%d очк. · бонус +%d"
 msgstr "%d poin · bonus +%d"
 
 #: scripts/world/farm_board.gd
-msgid "Проба: если завтра повторить выручку и зарплаты."
-msgstr "Simulasi: pendapatan dan upah besok tetap sama."
+msgid "Проба: тот же доход пруда и прилавка, те же зарплаты."
+msgstr "Uji coba: pendapatan kolam dan kios serta upah tetap."
+
+#: scripts/world/farm_board.gd
+msgid "Рейс на рассвете: %s; сейчас влезет %d."
+msgstr "Tiba saat fajar: %s; kini muat %d."
+
+#: scripts/world/farm_board.gd
+msgid "Освободи почтовый ящик до рассвета."
+msgstr "Kosongkan ruang di kotak pos sebelum fajar."
+
+#: scripts/world/farm_board.gd
+msgid "Почта в пробе: нет подтверждённого рейса."
+msgstr "Pos dalam uji coba: belum ada penerbangan pasti."
 
 #: scripts/world/farm_board.gd
 msgid "Для пробы берём прошлые очки и бонус соперника."
