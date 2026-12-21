@@ -14144,6 +14144,22 @@ msgid "{кто} {что}"
 msgstr "{кто} {что}"
 
 #: scripts/machines/workplace.gd
+msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d), руды хватает. Рюкзак, раздел «Хозяйство»; сундук поставь не дальше %d клеток."
+msgstr "El cofre se hace con lingotes de cobre (hacen falta %d), el lingote con mineral de cobre (%d cada uno), tienes mineral. Mochila, sección Granja; pon el cofre a menos de %d casillas."
+
+#: scripts/machines/workplace.gd
+msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d). Руду копают в жилах под землёй. Сундук поставь не дальше %d клеток."
+msgstr "El cofre se hace con lingotes de cobre (hacen falta %d), el lingote con mineral de cobre (%d cada uno). El mineral se cava en vetas bajo tierra. Pon el cofre a menos de %d casillas."
+
+#: scripts/machines/workplace.gd
+msgid "Сундук делают лапками из медных слитков (нужно %d): рюкзак, раздел «Хозяйство». Поставь его не дальше %d клеток отсюда."
+msgstr "El cofre se hace con la pata con lingotes de cobre (hacen falta %d): mochila, sección Granja. Ponlo a menos de %d casillas de aquí."
+
+#: scripts/machines/workplace.gd
+msgid "Сундук у тебя в рюкзаке: поставь его не дальше %d клеток отсюда."
+msgstr "Tienes un cofre en la mochila: ponlo a menos de %d casillas de aquí."
+
+#: scripts/machines/workplace.gd
 msgid "Это рабочее место котика %s"
 msgstr "Este es el sitio de trabajo de %s"
 

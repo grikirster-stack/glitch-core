@@ -629,6 +629,36 @@ func no_chest_word() -> String:
 	return Tr.word("сундук рядом с замочком") if stash_near(cell) else Tr.word("поставь сундук рядом")
 
 
+## Месту не хватает сундука рядом — нет ни одного, и с замочком тоже (корзина, пенёк лесоруба,
+## верстак: setup_word — no_chest_word). Тогда по E хозяину — где сундук взять (chest_how).
+func lacks_chest() -> bool:
+	return setup_word() == Tr.word("поставь сундук рядом")
+
+
+## Где взять сундук — строка герою p (Tr.pack) по его рюкзаку: сундук уже есть — поставить; медных
+## слитков хватает — сделать; хватает руды — сначала слитки; нет и её — где её копать. Числа — из
+## рецептов. Игра ребёнка 21.12.2026: корзина весь вечер ждала «поставь сундук рядом», ребёнок
+## ставил ящики заказа, а сундук не сделал, хотя медной руды в рюкзаке было 17 — на сундук хватало.
+static func chest_how(p) -> String:
+	var reach: int = Balance.WORK_CHEST_CELLS
+	var need: int = int((DB.find_recipe_for(IDs.I.CHEST).get("in", {}) as Dictionary).get(IDs.I.COPPER_INGOT, 3))
+	var per: int = maxi(1, int((DB.find_recipe_for(IDs.I.COPPER_INGOT).get("in", {}) as Dictionary).get(IDs.I.COPPER_ORE, 2)))
+	var inv = p.get("inv") if p != null and is_instance_valid(p) else null
+	var chests: int = inv.count_of(IDs.I.CHEST) if inv != null else 0
+	var ingots: int = inv.count_of(IDs.I.COPPER_INGOT) if inv != null else 0
+	var ore: int = inv.count_of(IDs.I.COPPER_ORE) if inv != null else 0
+	if chests > 0:
+		return Tr.pack("Сундук у тебя в рюкзаке: поставь его не дальше %d клеток отсюда.", [reach])
+	if ingots >= need:
+		return Tr.pack("Сундук делают лапками из медных слитков (нужно %d): рюкзак, раздел «Хозяйство». Поставь его не дальше %d клеток отсюда.",
+				[need, reach])
+	if ingots + int(float(ore) / float(per)) >= need:
+		return Tr.pack("Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d), руды хватает. Рюкзак, раздел «Хозяйство»; сундук поставь не дальше %d клеток.",
+				[need, per, reach])
+	return Tr.pack("Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d). Руду копают в жилах под землёй. Сундук поставь не дальше %d клеток.",
+			[need, per, reach])
+
+
 ## Ближайший к клетке c сундук не дальше WORK_CHEST_CELLS клеток (и для прилавка).
 static func chest_near(c: Vector2i) -> Chest:
 	var all: Array = chests_near(c)
@@ -913,12 +943,15 @@ func greet(p) -> void:
 
 # ------------------------------------------------------------------ ИГРОК
 
-## E у места (хост и одиночная): что тут происходит; своего работника — погладить.
+## E у места (хост и одиночная): что тут происходит; своего работника — погладить. Месту без
+## сундука рядом — ещё строка хозяину, где сундук взять (chest_how).
 func interact(p) -> void:
 	if p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
 	pet_by(p)
 	p.tell(status_pack(), Color(0.85, 0.9, 1.0))
+	if (owner_uid < 0 or mine(p)) and lacks_chest():
+		p.tell(chest_how(p), Color(1.0, 0.85, 0.6))
 
 
 ## Что сейчас с местом — полной строкой на языке игрока.
