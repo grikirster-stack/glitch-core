@@ -22869,6 +22869,10 @@ msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Bir göletin yanına olta, yakınına da kumbara koyarak başla."
 
 #: scripts/world/farm_board.gd
+msgid "Воды здесь нет — пруд не налить. Начни с прилавка или почты."
+msgstr "Burada gölet için su yok. Tezgâhla ya da postayla başla."
+
+#: scripts/world/farm_board.gd
 msgid "Ничья"
 msgstr "Berabere"
 

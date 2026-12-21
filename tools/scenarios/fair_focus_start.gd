@@ -3,12 +3,16 @@ extends ScenarioBase
 ## и не взял бонус — делом стоял пруд, а журнал звал «ещё 3 по делу «Пруд»» и «начни с удочки».
 ##  * у игрока только прилавок с продавцом — записался на ярмарку, первое дело — прилавок;
 ##  * удочка с рыбаком — пруд; только почтовая площадка — почта; ничего нет — пруд, как раньше;
+##  * в Адском краю воды нет (ни озера, ни дождя): журнал вместо «начни с удочки» говорит, что пруд не
+##    налить, и зовёт к прилавку или почте, — и эта строка переведена;
 ##  * выбранное на завтра дело на бонус не набирает, а рыбки сегодня идут с другого — журнал говорит
 ##    выбрать его на завтра; выбрал — подсказки нет;
 ##  * подсказка переведена на все языки игры.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const HINT: String = "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
+const DRY: String = "Воды здесь нет — пруд не налить. Начни с прилавка или почты."
+const ROD_START: String = "Начни с удочки у пруда и копилки рядом."
 
 var _uid: int = 0
 var _base: Vector2i = Vector2i.ZERO
@@ -40,6 +44,7 @@ func run() -> void:
 	ok("только почтовая площадка — первое дело почта", _join_lane() == 2, _said())
 	remove_machine(pad.cell)
 	ok("ничего нет — пруд, как раньше", _join_lane() == 0, _said())
+	_dry_hell()
 	# Подсказка: на завтра выбран пруд, а рыбки сегодня идут с прилавка.
 	_dawn()
 	Game.fair.record(_uid, "stall", 4)
@@ -69,6 +74,30 @@ func run() -> void:
 func _dawn() -> void:
 	Game.time_of_day = Balance.NIGHT_END - 0.0005
 	Game.advance_clock(0.001)
+
+
+## Адский край: ни озера, ни лужи, и дождевая бочка не копит (Fair.pond_world). Край меняем только на
+## время проверки — мир тот же, решает край.
+func _dry_hell() -> void:
+	var biome0: String = World.biome
+	World.biome = Biomes.MEADOW
+	var wet_row: bool = _has_row(ROD_START) and not _has_row(DRY)
+	World.biome = Biomes.HELL
+	var dry_row: bool = _has_row(DRY) and not _has_row(ROD_START)
+	World.biome = biome0
+	ok("Адский край: без удочек журнал не зовёт к пруду, а пишет, что пруд не налить; в Мурграде — «начни с удочки»",
+			wet_row and dry_row, "Мурград %s, Ад %s" % [str(wet_row), str(dry_row)])
+	var missing: PackedStringArray = []
+	var language: String = Tr.language()
+	for lang in Tr.languages():
+		if lang == Tr.SOURCE:
+			continue
+		Tr.set_language(lang, false)
+		var shown: String = Tr.s(DRY)
+		if shown == DRY or has_cyrillic(shown):
+			missing.append(lang)
+	Tr.set_language(language, false)
+	ok("строка «пруд не налить» переведена на все языки игры", missing.is_empty(), ", ".join(missing))
 
 
 func _put(kind: String, dx: int):
