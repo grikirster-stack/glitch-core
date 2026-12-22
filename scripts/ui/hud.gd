@@ -578,7 +578,7 @@ func _draw_rest(r: Rect2, font: Font, fs: int) -> void:
 	var fill: Rect2 = Rect2(r.position + Vector2(2, 2), Vector2((r.size.x - 4.0) * frac, r.size.y - 4.0))
 	draw_rect(fill, Color(col, 0.75))
 	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2.0)), Color(col.lightened(0.3), 0.8))
-	draw_rect(r, Color(C_LINE, 0.35), false, 1.0)
+	_frame(self, r, Color(C_LINE, 0.35), 1.0)
 	# Месяц: круг и «откушенный» круг. Под ним — тёмный кружок: на заливке полосы «откус»
 	# цветом плашки превращался в тёмное пятно рядом с месяцем, и месяц переставал читаться.
 	var mc: Vector2 = r.position + Vector2(12.0, r.size.y * 0.5)
@@ -3177,7 +3177,7 @@ func _draw_map_layer() -> void:
 		c.draw_texture_rect(_map_tex, r, false)
 		if fog:
 			c.draw_texture_rect(_fog_tex, r, false)
-	c.draw_rect(r, Color(C_LINE, 0.25), false, 1.0)
+	_frame(c, r, Color(C_LINE, 0.25), 1.0)
 	var sx: float = r.size.x / float(World.W)
 	var sy: float = r.size.y / float(World.H)
 	# Терминалы руин — только под открытым туманом. Иначе разрез миникарты
@@ -6223,6 +6223,7 @@ func _draw() -> void:
 	if damage_flash > 0.0:
 		draw_rect(Rect2(0, 0, w, h), Color(C_DANGER, damage_flash * 0.25))
 	_draw_sleep_overlay(font, w, h)
+	_hold_text = true
 
 	# ---- Здоровье ------------------------------------------------------------
 	if player:
@@ -6235,7 +6236,7 @@ func _draw() -> void:
 			var hp_fill: Rect2 = Rect2(hp_rect.position + Vector2(2, 2), Vector2((hp_rect.size.x - 4) * frac, hp_rect.size.y - 4))
 			draw_rect(hp_fill, hp_col)
 			draw_rect(Rect2(hp_fill.position, Vector2(hp_fill.size.x, 2)), hp_col.lightened(0.3))
-			draw_rect(hp_rect, Color(C_LINE, 0.35), false, 1.0)
+			_frame(self, hp_rect, Color(C_LINE, 0.35), 1.0)
 			if hp_rect.size.y >= 16.0:
 				_text_outlined(font, hp_rect.position + Vector2(8, 19), "%d" % int(player.hp), fb, Color(C_LINE, 0.95))
 
@@ -6296,7 +6297,7 @@ func _draw() -> void:
 	if _lay.has("countdown"):
 		var cr: Rect2 = _lay["countdown"]
 		draw_rect(cr, C_PLATE)
-		draw_rect(cr, Color(C_DANGER, 0.7), false, 1.0)
+		_frame(self, cr, Color(C_DANGER, 0.7), 1.0)
 		# Последние 5 с — ярче, мигает раз в секунду (ключ — целые секунды).
 		var hot: bool = night_countdown <= 5 and night_countdown % 2 == 1
 		var cd_fs: int = _countdown_font if UI.touch_on else fb
@@ -6344,6 +6345,9 @@ func _draw() -> void:
 					Color(n["color"].r, n["color"].g, n["color"].b, a))
 			y -= row
 
+	# Баннеры ложатся поверх написанного выше.
+	_flush_text()
+
 	# ---- «Новый цвет!» --------------------------------------------------------
 	if disc_t > 0.0 and disc_color > 0:
 		_draw_discovery(font, w)
@@ -6353,6 +6357,7 @@ func _draw() -> void:
 		_draw_wave_banner(font, w)
 
 	# ---- Хотбар --------------------------------------------------------------
+	_hold_text = true
 	if player:
 		_draw_hotbar(font)
 
@@ -6368,7 +6373,7 @@ func _draw() -> void:
 			# Телефон: плашка «Забрать» — кнопка, и выглядит как кнопка (отзыв: «непонятно,
 			# как забрать сундук обратно»): рамка выбранной ячейки и значок «поднять».
 			draw_rect(hr.grow(-2.0), Color(C_PLATE_HI, 0.6))
-			draw_rect(hr, C_INTERACT, false, 2.0)
+			_frame(self, hr, C_INTERACT, 2.0)
 			var ic: Vector2 = Vector2(hr.position.x + 7.0, hr.position.y + floorf((hr.size.y - 8.0) * 0.5))
 			draw_rect(Rect2(ic + Vector2(3.0, 0.0), Vector2(1.0, 1.0)), C_INTERACT)
 			draw_rect(Rect2(ic + Vector2(2.0, 1.0), Vector2(3.0, 1.0)), C_INTERACT)
@@ -6387,12 +6392,13 @@ func _draw() -> void:
 			# Кнопка — слова «Забрать …»; хвост (что делает [E], что с постройкой) — светлым,
 			# как обычный текст: видно, где кнопка, а где подсказка.
 			var head: String = label.substr(0, dot)
-			draw_string(font, hr.position + Vector2(tx, hy), head, HORIZONTAL_ALIGNMENT_LEFT, -1, hf, Color(C_INTERACT, 0.95))
+			_say(font, hr.position + Vector2(tx, hy), head, hf, Color(C_INTERACT, 0.95))
 			tx += font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, hf).x
-			draw_string(font, hr.position + Vector2(tx, hy), label.substr(dot), HORIZONTAL_ALIGNMENT_LEFT, -1, hf,
-					Color(C_LINE, 0.9))
+			_say(font, hr.position + Vector2(tx, hy), label.substr(dot), hf, Color(C_LINE, 0.9))
 		else:
-			draw_string(font, hr.position + Vector2(tx, hy), label, HORIZONTAL_ALIGNMENT_LEFT, -1, hf, Color(C_INTERACT, 0.95))
+			_say(font, hr.position + Vector2(tx, hy), label, hf, Color(C_INTERACT, 0.95))
+
+	_flush_text()
 
 	# ---- Подсказка управления (затухает) ------------------------------------
 	# На телефоне три строки CONTROLS_TOUCH закрывали карточку и мир: ввод —
@@ -6455,7 +6461,7 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 				var cap_r: Rect2 = Rect2(x, y, cap_w, CAP_H)
 				draw_rect(cap_r, Color(C_PLATE_HI, ta))
 				draw_rect(Rect2(cap_r.position.x, cap_r.end.y - 3.0, cap_w, 3.0), Color(0, 0, 0, 0.35 * ta))
-				draw_rect(cap_r, Color(C_HAZARD, 0.85 * ta), false, 1.5)
+				_frame(self, cap_r, Color(C_HAZARD, 0.85 * ta), 1.5)
 				draw_string(font, Vector2(x + 7.0, y + 18.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 						Color(C_LINE, ta))
 			x += cap_w + 8.0
@@ -6543,7 +6549,7 @@ func _draw_wave_banner(font: Font, w: float) -> void:
 	var y: float = r.position.y + float(ft) + 6.0
 	var pulse: float = 0.75 + 0.25 * sin(Game.game_time * 10.0)
 	draw_rect(r, Color(C_PLATE, 0.9 * a))
-	draw_rect(r, Color(C_DANGER, pulse * a), false, 2.0)
+	_frame(self, r, Color(C_DANGER, pulse * a), 2.0)
 	_text_outlined(font, Vector2((w - _tw(title, ft)) * 0.5, y), title, ft, Color(C_DANGER, a))
 	if sub != "":
 		_text_outlined(font, Vector2((w - _tw(sub, fb)) * 0.5, y + float(fb) + 10.0), sub, fb, Color(C_LINE, a))
@@ -6853,10 +6859,10 @@ func _draw_discovery(font: Font, w: float) -> void:
 	var tight: bool = r.size.y < 92.0
 	var col: Color = Beams.COLOR[disc_color]
 	draw_rect(r, Color(C_PLATE, 0.92 * a))
-	draw_rect(r, Color(col, 0.9 * a), false, 2.0)
+	_frame(self, r, Color(col, 0.9 * a), 2.0)
 	var sw: Rect2 = Rect2(r.position + Vector2(14, 13 if tight else 18), Vector2(40, 40))
 	draw_rect(sw, Color(col, a))
-	draw_rect(sw, Color(C_LINE, 0.8 * a), false, 1.0)
+	_frame(self, sw, Color(C_LINE, 0.8 * a), 1.0)
 	# Знаки цвета (ColorMarks): в квадрате — бусина этого цвета вчетверо крупнее, та же, что
 	# на луче. Здесь ребёнок и узнаёт, какой знак у цвета: имя цвета — рядом.
 	if ColorMarks.enabled():
@@ -6878,7 +6884,7 @@ func _cap_w(cap: String, fs: int) -> float:
 ## which: "L" — левая кнопка, "R" — правая, "W" — колесо между ними.
 func _draw_mouse_icon(r: Rect2, which: String, ta: float) -> void:
 	draw_rect(r, Color(C_PLATE_HI, ta))
-	draw_rect(r, Color(C_LINE, 0.9 * ta), false, 1.5)
+	_frame(self, r, Color(C_LINE, 0.9 * ta), 1.5)
 	var half: float = floorf(r.size.x * 0.5)
 	var btn_h: float = floorf(r.size.y * 0.42)
 	if which != "W":
@@ -6892,7 +6898,7 @@ func _draw_mouse_icon(r: Rect2, which: String, ta: float) -> void:
 		# Колесо: жёлтый столбик поверх черты между кнопками.
 		var wheel: Rect2 = Rect2(r.position.x + half - 3.0, r.position.y + 2.0, 6.0, btn_h - 3.0)
 		draw_rect(wheel, Color(C_HAZARD, ta))
-		draw_rect(wheel, Color(C_LINE, 0.9 * ta), false, 1.0)
+		_frame(self, wheel, Color(C_LINE, 0.9 * ta), 1.0)
 
 
 func _card_width() -> float:
@@ -6981,7 +6987,7 @@ func _draw_card(font: Font) -> void:
 		_card_hit.size = r.size
 	_place_guide_buttons(r)
 	draw_rect(r, C_PLATE)
-	draw_rect(r, Color(C_LINE, 0.35), false, 1.0)
+	_frame(self, r, Color(C_LINE, 0.35), 1.0)
 	var touch: bool = UI.touch_on
 	var line: bool = bool(_lay.get("card_line", false))
 	var isz: float = float(_lay.get("card_icon_px", CARD_ICON_LINE)) if line else _card_icon()
@@ -7118,7 +7124,7 @@ func _draw_card_arrow() -> void:
 	br.position.x = clampf(br.position.x, PAD, maxf(PAD, size.x - PAD - bw))
 	br = _arrow_place(br, dir)
 	_mark.draw_rect(br, C_PLATE)
-	_mark.draw_rect(br, C_INTERACT, false, 2.0)
+	_frame(_mark, br, C_INTERACT, 2.0)
 	# Носик стрелки — маленький квадрат со стороны цели.
 	var nose: Vector2 = Vector2(dir.x * (bw * 0.5 + 1.5), dir.y * (box * 0.5 + 1.5))
 	_mark.draw_rect(Rect2(br.get_center() + nose - Vector2(4, 4), Vector2(8, 8)), C_INTERACT)
@@ -7164,13 +7170,51 @@ func _text_on_plate(font: Font, pos: Vector2, text: String, fsize: int, col: Col
 		return
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 	draw_rect(Rect2(pos.x - 5.0, pos.y - float(fsize) - 1.0, w + 10.0, float(fsize) + 6.0), C_TEXT_BACK)
-	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 3, Color(0.0, 0.0, 0.0, 0.85))
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+	_say(font, pos, text, fsize, col, Color(0.0, 0.0, 0.0, 0.85))
 
 
 ## Текст без плашки, с тёмным контуром (на светлом небе и тёмной шахте одинаково читается).
 func _text_outlined(font: Font, pos: Vector2, text: String, fsize: int, col: Color) -> void:
-	_text_outlined_on(self, font, pos, text, fsize, col)
+	_say(font, pos, text, fsize, col, Color(0.0, 0.0, 0.0, 0.85 * col.a))
+
+
+## Строка основного слоя: сразу или, пока копим (_hold_text), — вместе со всеми. Плашка,
+## контур букв и сами буквы лежат в разных текстурах, и смена текстуры — отдельный вызов
+## видеокарты: десять ячеек хотбара «плашка — цифра — плашка» стоили тридцать вызовов на кадр.
+func _say(font: Font, pos: Vector2, text: String, fsize: int, col: Color, edge: Color = Color.TRANSPARENT) -> void:
+	if text == "":
+		return
+	if _hold_text:
+		_held_text.append([font, pos, text, fsize, col, edge])
+		return
+	if edge.a > 0.0:
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 3, edge)
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+
+
+## Написать накопленное поверх плашек: сперва все контуры, потом все буквы.
+func _flush_text() -> void:
+	_hold_text = false
+	for t in _held_text:
+		if (t[5] as Color).a > 0.0:
+			draw_string_outline(t[0], t[1], t[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t[3], 3, t[5])
+	for t in _held_text:
+		draw_string(t[0], t[1], t[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t[3], t[4])
+	_held_text.clear()
+
+
+var _hold_text: bool = false
+var _held_text: Array[Array] = []
+
+
+## Рамка четырьмя полосками. draw_rect(…, false, …) чертит её ломаной, а у каждой ломаной —
+## свой буфер и свой вызов видеокарты; полоски ложатся в общий пакет с плашками. Пиксели те же.
+static func _frame(c: CanvasItem, r: Rect2, col: Color, width: float) -> void:
+	var o: Rect2 = r.grow(width * 0.5)
+	c.draw_rect(Rect2(o.position, Vector2(o.size.x, width)), col)
+	c.draw_rect(Rect2(o.position.x, o.end.y - width, o.size.x, width), col)
+	c.draw_rect(Rect2(o.position.x, o.position.y + width, width, o.size.y - width * 2.0), col)
+	c.draw_rect(Rect2(o.end.x - width, o.position.y + width, width, o.size.y - width * 2.0), col)
 
 
 ## То же на другом узле (кнопки HUD рисуют себя сами).
@@ -7254,27 +7298,33 @@ func _draw_hotbar(font: Font) -> void:
 	var fs: int = _slot_font()
 	if _portrait_cols > 0:
 		fs = maxi(fs, roundi(float(fs) * float(_lay["slot"]) / SLOT_PORTRAIT))
-	for i in _hotbar_shown():
+	var shown: int = _hotbar_shown()
+	# Плашки всех ячеек, потом значки, потом подписи (_flush_text): одинаковое — одним пакетом.
+	for i in shown:
 		var r: Rect2 = hotbar_slot_logical(i)
-		var sel: bool = (player.inv.selected == i)
 		draw_rect(r, C_PLATE)
 		draw_rect(r.grow(-2.0), Color(C_PLATE_HI, 0.6))
 		# Выбранный слот — та же рамка `interact`, что вокруг объектов (§ 3.2).
-		if sel:
-			draw_rect(r, C_INTERACT, false, 2.0)
+		if player.inv.selected == i:
+			_frame(self, r, C_INTERACT, 2.0)
 		else:
-			draw_rect(r, Color(C_LINE, 0.22), false, 1.0)
-		var st: ItemStack = player.inv.get_slot(i)
+			_frame(self, r, Color(C_LINE, 0.22), 1.0)
 		# Только что попавший предмет подпрыгивает, ячейка на миг светлеет.
-		var pop: float = Motion.pop(1.0 - slot_pop[i] / SLOT_POP_TIME) if i < slot_pop.size() and slot_pop[i] > 0.0 else 0.0
+		var pop: float = _slot_pop_now(i)
 		if pop > 0.0:
 			draw_rect(r.grow(-2.0), Color(C_INTERACT, 0.3 * pop))
+	for i in shown:
+		var st: ItemStack = player.inv.get_slot(i)
+		var tex: ImageTexture = null if st.is_empty() else DB.item_texture(st.id)
+		if tex:
+			var r: Rect2 = hotbar_slot_logical(i)
+			var isz: float = roundf(r.size.x * 0.66)
+			draw_texture_rect(tex, Rect2(r.position + (r.size - Vector2(isz, isz)) * 0.5
+					- Vector2(0.0, Motion.px(SLOT_POP_PX * _slot_pop_now(i))), Vector2(isz, isz)), false)
+	for i in shown:
+		var r: Rect2 = hotbar_slot_logical(i)
+		var st: ItemStack = player.inv.get_slot(i)
 		if not st.is_empty():
-			var tex: ImageTexture = DB.item_texture(st.id)
-			if tex:
-				var isz: float = roundf(r.size.x * 0.66)
-				draw_texture_rect(tex, Rect2(r.position + (r.size - Vector2(isz, isz)) * 0.5
-						- Vector2(0.0, Motion.px(SLOT_POP_PX * pop)), Vector2(isz, isz)), false)
 			if st.dna != 0:   # семечко помнит дерево (#955): значок в углу, номер ячейки — слева
 				Dna.draw_mark(self, r, st.dna, maxf(1.0, roundf(r.size.x / 24.0)))
 			if st.count > 1:
@@ -7288,8 +7338,13 @@ func _draw_hotbar(font: Font) -> void:
 					_text_outlined(font, Vector2(r.end.x - _tw(clock, fs) - 3.0, r.end.y - 4.0), clock, fs,
 							Color("#FF8A6E") if rent_sec <= Balance.RENT_WARN else Color("#FFD86E"))
 		if r.size.x >= SLOT_DIGIT_MIN:   # в узкой ячейке номер налез бы на значок
-			draw_string(font, r.position + Vector2(3, fs - 1), str((i + 1) % 10),
-					HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_INTERACT, 0.8) if sel else Color(C_LINE, 0.45))
+			_say(font, r.position + Vector2(3, fs - 1), str((i + 1) % 10), fs,
+					Color(C_INTERACT, 0.8) if player.inv.selected == i else Color(C_LINE, 0.45))
+
+
+## Подскок ячейки i сейчас, 0…1.
+func _slot_pop_now(i: int) -> float:
+	return Motion.pop(1.0 - slot_pop[i] / SLOT_POP_TIME) if i < slot_pop.size() and slot_pop[i] > 0.0 else 0.0
 
 
 ## Что прибавилось в хотбаре с прошлого кадра — та ячейка подпрыгивает. true — прыжок идёт.
