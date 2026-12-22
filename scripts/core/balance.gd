@@ -1368,6 +1368,9 @@ const BOMB_BOWL_RIM_SHARE: float = 0.6
 const BOMB_MIX_SHIFT: int = 9
 const BOMB_NET_MIX_SHIFT: int = 3
 const BOMB_MIX_RAYS: float = 1.6
+## Пруд у заряда не больше стольких клеток воды взрыв «поднимает» и роняет в воронку
+## (Blast._lift_pond). Озеро мира — до 80 клеток; больший водоём стоит под охраной.
+const BOMB_POND_CELLS: int = 160
 const BOMB_LAVA: int = 1
 const BOMB_NET_LAVA: int = 2
 const BOMB_WIDE_LAVA: int = 3

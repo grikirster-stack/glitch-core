@@ -548,8 +548,7 @@ func generate(p_seed: int) -> void:
 	_place_city()
 	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
 	# растут пальмы, в воде — живность. В Адском краю оазисов нет — там лава.
-	if not bool(Biomes.gen(biome, "lava_sea", false)):
-		_place_lakes()
+	_place_lakes()
 	# --- 10a''. Снежный мир: море и озёра сверху замёрзли — лёд.
 	if biome == "snow":
 		_freeze_water()
@@ -3190,6 +3189,14 @@ func set_fluid(c: Vector2i, lvl: int) -> void:
 	_fluid_mark_cell(c.x + 1, c.y)
 	_fluid_mark_cell(c.x, c.y - 1)
 	_fluid_mark_cell(c.x, c.y + 1)
+
+
+## Убрать всю воду из клеток cells одним ходом, очередь пересчёта не будится: атомная волна
+## поднимает пруд и тут же кладёт воду на дно воронки через set_fluid (Blast._lift_pond).
+func lift_fluid(cells: Dictionary[Vector2i, int]) -> void:
+	for c: Vector2i in cells:
+		fluid[c.y * W + c.x] = 0
+		_set_fluid_cell(c.x, c.y)
 
 
 ## Зачерпнуть ведром: забрать amount порций воды из клетки c и соседних с ней по воде (не
@@ -9250,6 +9257,10 @@ func _place_lakes() -> void:
 	r.seed = int(world_seed) ^ LAKE_SALT
 	var tries: int = 0
 	var lakes_max: int = int(round(float(LAKES_MAX) * WorldPack.gen("lakes", 1.0)))
+	# Адский край: вместо озёр лава. Раньше функцию там не звали, и после перелёта с Луга в крае
+	# оставались записи и рыбки прежних озёр.
+	if bool(Biomes.gen(biome, "lava_sea", false)):
+		lakes_max = 0
 	while lakes.size() < lakes_max and tries < 60 * maxi(1, lakes_max / LAKES_MAX):
 		tries += 1
 		var w: int = r.randi_range(14, 22)

@@ -39,6 +39,11 @@ const SKY_DELAYS: Array[float] = [1.0, 3.0]
 const REVEAL_STEP: int = 900
 ## На столько клеток над рельефом ищем воздух для завала (он не выше семи блоков).
 const BANK_SKY: int = 9
+## На сколько рядов вверх искать место воде, если воронку засыпало целиком (_pour_up).
+const BOMB_POUR_ROWS: int = 40
+## Сколько клеток воздуха просматривает вода поднятого пруда, ища дно (_return_pond), и куда течёт.
+const BOMB_POUR_CELLS: int = 2400
+const POUR_WAYS: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 ## Последний взрыв — что вышло (detonate): сценарии и ревизия.
 static var last: Dictionary = {}
@@ -931,14 +936,179 @@ static func _cool_lava(center: Vector2i, r: int, out: Dictionary) -> Dictionary[
 				and World.get_tile_v(wet) == IDs.T.LAVA and not World.machines.has(wet):
 			molten.append(wet)
 	molten.sort_custom(_nearer.bind(center))
+	for offset: Vector2i in ADJACENT:
+		if World.get_tile_v(center + offset) == IDs.T.LAVA:
+			# Лава вплотную к заряду: обсидиан — по дальнему краю. Кольцом вокруг заряда он запер бы пролом.
+			molten.reverse()
+			break
 	for c: Vector2i in molten:
-		if int(out["obsidian"]) < Balance.BOMB_OBSIDIAN:
+		if c == center:
+			# Заряд стоял в лаве: его клетка остаётся пустой, с неё начинается пролом.
+			changes[c] = IDs.T.AIR
+		elif int(out["obsidian"]) < Balance.BOMB_OBSIDIAN:
 			changes[c] = IDs.T.OBSIDIAN
 			out["obsidian"] = int(out["obsidian"]) + 1
 		else:
 			changes[c] = IDs.T.STONE
 	out["cooled"] = changes.size()
 	return changes
+
+
+## Пруд у заряда на время взрыва «поднимается»: порода под ним рвётся, как на суше, а потом вся
+## вода до порции ложится на дно воронки (_return_pond). Без этого заряд в озере не
+## отрывал ни блока: пролом начинается с сухой клетки и к воде не подходит. Поднимаем пруд, в
+## котором стоит заряд, и пруд в ядре пролома, если у него на берегу нет построек (удочка, бочка).
+## Водоём больше BOMB_POND_CELLS клеток не трогаем: его сток — тяжёлый пересчёт воды. Стоят и
+## пруды у соседей по ярмарке, у домов и на выделенном сервере — там озёра общие.
+## Клетка → порций воды; лёд прямо над водой тает в неё же.
+static func _lift_pond(center: Vector2i, r: int) -> Dictionary[Vector2i, int]:
+	var out: Dictionary[Vector2i, int] = {}
+	if bowl_depth(r) <= 0 or NetLapse.active():
+		return out
+	var reach: int = rock_core(r) + 2
+	var height: int = mini(reach, depth(r))
+	var seen: Dictionary = {}
+	for dy in range(-height, height + 1):
+		for dx in range(-reach, reach + 1):
+			var from: Vector2i = center + Vector2i(dx, dy)
+			if seen.has(from) or World.fluid_level(from) <= 0:
+				continue
+			var pond: Dictionary[Vector2i, int] = _pond_at(from, seen)
+			if not pond.is_empty() and _pond_free(pond, center):
+				out.merge(pond)
+	var ice: Dictionary[Vector2i, int] = {}
+	for c: Vector2i in out:
+		if World.get_tile_v(c + Vector2i.UP) == IDs.T.ICE:
+			ice[c + Vector2i.UP] = IDs.T.AIR
+	World.lift_fluid(out)
+	if not ice.is_empty():
+		World.apply_blast_cells(ice, false)
+		for c: Vector2i in ice:
+			out[c] = World.FLUID_MAX
+	return out
+
+
+## Вся связанная вода от клетки from: клетка → порций. Пусто — водоём больше предела.
+static func _pond_at(from: Vector2i, seen: Dictionary) -> Dictionary[Vector2i, int]:
+	var pond: Dictionary[Vector2i, int] = {}
+	var queue: Array[Vector2i] = [from]
+	seen[from] = true
+	var head: int = 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		pond[c] = World.fluid_level(c)
+		if pond.size() > Balance.BOMB_POND_CELLS:
+			return {}
+		for offset: Vector2i in ADJACENT:
+			var at: Vector2i = c + offset
+			if not seen.has(at) and World.fluid_level(at) > 0:
+				seen[at] = true
+				queue.append(at)
+	return pond
+
+
+static func _pond_free(pond: Dictionary[Vector2i, int], center: Vector2i) -> bool:
+	var own: bool = pond.has(center)
+	for offset: Vector2i in ADJACENT:
+		own = own or pond.has(center + offset)
+	for c: Vector2i in pond:
+		if Game.fair.sites.site_at(c) != 0 or (not Game.creative and World.is_protected(c)):
+			return false
+	if own:
+		return true
+	for m: Vector2i in World.machines:
+		for dy in range(-2, 3):
+			for dx in range(-3, 4):
+				if pond.has(m + Vector2i(dx, dy)):
+					return false
+	return true
+
+
+## Вода поднятого пруда ложится сразу на дно воронки — туда, куда стекла бы: вниз и вбок по
+## воздуху от прежних клеток. Капать её порциями сотню тактов дорого (до 80 мс на такт в горах),
+## а под облаком взрыва стока всё равно не видно. Сколько порций не поместилось.
+static func _return_pond(pond: Dictionary[Vector2i, int], center: Vector2i, r: int) -> int:
+	if pond.is_empty():
+		return 0
+	var left: int = 0
+	var x0: int = center.x - rock_core(r)
+	var x1: int = center.x + rock_core(r)
+	for c: Vector2i in pond:
+		left += pond[c]
+		x0 = mini(x0, c.x)
+		x1 = maxi(x1, c.x)
+	var room: Dictionary[Vector2i, bool] = {}
+	var queue: Array[Vector2i] = []
+	var bottom := Vector2i(-1, -1)
+	for c: Vector2i in pond:
+		if _pours(c):
+			room[c] = true
+			queue.append(c)
+	var head: int = 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		if c.y > bottom.y:
+			bottom = c
+		if queue.size() >= BOMB_POUR_CELLS:
+			continue
+		for offset: Vector2i in POUR_WAYS:
+			var at: Vector2i = c + offset
+			if at.x >= x0 and at.x <= x1 and not room.has(at) and _pours(at):
+				room[at] = true
+				queue.append(at)
+	# Одним водоёмом: от самой низкой клетки, каждый раз — в самую низкую из соседних. Дошла до
+	# края — перелилась в соседнюю яму. Две отдельные лужи делили бы рыбу озера (Fishery._body_at).
+	var wet: Array[Vector2i] = []
+	var edge: Dictionary[Vector2i, bool] = {}
+	if bottom.y >= 0:
+		edge[bottom] = true
+		room.erase(bottom)
+	while left > 0 and not edge.is_empty():
+		var low := Vector2i(-1, -1)
+		for c: Vector2i in edge:
+			if c.y > low.y or (c.y == low.y and c.x < low.x):
+				low = c
+		edge.erase(low)
+		var level: int = World.fluid_level(low)
+		var add: int = mini(left, World.FLUID_MAX - level)
+		World.set_fluid(low, level + add)
+		wet.append(low)
+		left -= add
+		for offset: Vector2i in ADJACENT:
+			var at: Vector2i = low + offset
+			if room.has(at):
+				room.erase(at)
+				edge[at] = true
+	if left > 0:
+		left = _pour_up(center, left)
+	Fishery.moved(pond, wet)
+	return left
+
+
+## Пустит ли клетка воду: воздух или вода, без постройки.
+static func _pours(c: Vector2i) -> bool:
+	if not World.in_bounds(c.x, c.y) or World.machines.has(c):
+		return false
+	var tid: int = World.get_tile_v(c)
+	return tid == IDs.T.AIR or tid == IDs.T.WATER
+
+
+static func _pour_up(from: Vector2i, portions: int) -> int:
+	var left: int = portions
+	for lift in BOMB_POUR_ROWS:
+		var c: Vector2i = from + Vector2i.UP * lift
+		if left <= 0 or not World.in_bounds(c.x, c.y):
+			break
+		if not _pours(c):
+			continue
+		var level: int = World.fluid_level(c)
+		var add: int = mini(left, World.FLUID_MAX - level)
+		if add > 0:
+			World.set_fluid(c, level + add)
+			left -= add
+	return left
 
 
 ## Чаша воронки. Волна, дошедшая до поверхности, выбрасывает верхний грунт из середины круга
@@ -1415,7 +1585,9 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	var scenery_us: int = 0
 	var rocks := PackedByteArray()
 	var cow_hops: Dictionary = {}
+	var pond: Dictionary[Vector2i, int] = {}
 	if atomic:
+		pond = _lift_pond(center, r)
 		_scan_begin(center, r)
 		# Сначала то, что меняет сам рельеф: застывшая лава и чаша с валом. Они ложатся в мир
 		# сразу, и пролом, находки и прыжок коровки считаются уже по новой земле.
@@ -1439,10 +1611,12 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		out["pressed"] = _pressed
 		out["bowl_void"] = _void_spent
 		_void_spent = 0
-		out["melted"] = _melt_pockets(center, r, guards, moves, changes)
+		# Под водой лава следа застыла бы сразу: карманов в пруду нет.
+		if pond.is_empty():
+			out["melted"] = _melt_pockets(center, r, guards, moves, changes)
 		aftermath(center, r, guards, out, changes, moves)
 		var mix_start: int = Time.get_ticks_usec()
-		var fixed: Array[Dictionary] = [bowl_changes, cooled]
+		var fixed: Array[Dictionary] = [bowl_changes, cooled, pond]
 		out["mixed"] = _shock_mix(center, r, guards, changes, fixed)
 		out["mix_us"] = Time.get_ticks_usec() - mix_start
 		var tidy_start: int = Time.get_ticks_usec()
@@ -1455,12 +1629,14 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 			rocks = _pack_rocks(center, sample)
 		if not Net.no_view and is_instance_valid(UI.world_fx):
 			var sample_start: int = Time.get_ticks_usec()
-			scenery = UI.world_fx.capture_atom_ground(center, r, changes, sample)
+			scenery = UI.world_fx.capture_atom_ground(center, r, changes, sample, pond)
 			scenery_us = Time.get_ticks_usec() - sample_start
 		var commit_start: int = Time.get_ticks_usec()
 		World.apply_blast_cells(changes, false)
 		# Карта перекрашивается кольцом от центра вслед за фронтом волны — и чаша, и пролом.
 		World.sweep_blast_paint(center, r, depth(r), WorldFX.ATOM_WAVE_LIFE)
+		out["pond"] = pond.size()
+		out["pond_lost"] = _return_pond(pond, center, r)
 		out["commit_us"] = Time.get_ticks_usec() - commit_start
 		# Срез неба хост считает по записанным клеткам; клиент — по тем же клеткам, когда они
 		# дойдут (on_fx). Вошедшему позже срез приходит в снимке мира.
@@ -1469,7 +1645,10 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		if r == Balance.BOMB_WIDE_RADIUS:
 			# Туман над всей зоной снимаем после взрыва порциями: семь тысяч клеток разом —
 			# это около 50 мс, а кадр детонации и так самый тяжёлый.
-			World.get_tree().process_frame.connect(_reveal_part.bind(footprint, 0), CONNECT_ONE_SHOT)
+			# Вторая бомба подряд дописывает свои клетки в ту же очередь.
+			_reveal_queue.append_array(footprint)
+			if not World.get_tree().process_frame.is_connected(_reveal_part):
+				World.get_tree().process_frame.connect(_reveal_part)
 	else:
 		var hit: Array[Vector2i] = []
 		var was: Dictionary = {}
@@ -1499,12 +1678,16 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	return out
 
 
-## Снять туман с клеток cells, начиная с from: по REVEAL_STEP клеток за кадр.
-static func _reveal_part(cells: Array[Vector2i], from: int) -> void:
-	var to: int = mini(from + REVEAL_STEP, cells.size())
-	World.reveal_cells(cells.slice(from, to))
-	if to < cells.size():
-		World.get_tree().process_frame.connect(_reveal_part.bind(cells, to), CONNECT_ONE_SHOT)
+## Клетки широких взрывов, с которых ещё не снят туман.
+static var _reveal_queue: Array[Vector2i] = []
+
+
+## Снять туман с очереди: по REVEAL_STEP клеток за кадр.
+static func _reveal_part() -> void:
+	World.reveal_cells(_reveal_queue.slice(0, REVEAL_STEP))
+	_reveal_queue = _reveal_queue.slice(REVEAL_STEP)
+	if _reveal_queue.is_empty():
+		World.get_tree().process_frame.disconnect(_reveal_part)
 
 
 ## Что выпало из выбитых клеток динамита: предмет даёт каждая DYNAMITE_DROP_EVERY-я клетка по

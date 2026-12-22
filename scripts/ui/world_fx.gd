@@ -732,10 +732,15 @@ func _draw() -> void:
 
 ## Снимок старого края породы и воды. На столбец не больше одного образца породы
 ## и одного брызг: это нарисованные частицы, не тела, ячейки воды или предметы.
-func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary, moves: Array[Vector3i] = []) -> Dictionary:
+## pond — вода, которую взрыв поднял (Blast._lift_pond): в мире её в этот миг нет, а брызги от неё есть.
+func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary, moves: Array[Vector3i] = [],
+		pond: Dictionary[Vector2i, int] = {}) -> Dictionary:
 	var samples: Array[Dictionary] = []
 	var profile: Array[Dictionary] = []
 	var depth: int = Blast.depth(r)
+	var pond_top: Dictionary[int, int] = {}
+	for c: Vector2i in pond:
+		pond_top[c.x] = mini(c.y, pond_top.get(c.x, c.y))
 	var step: int = maxi(1, ceili(float(r) / float(ATOM_TRACKS_PER_SIDE)))
 	# Столбцы просматриваются в кадре детонации: тайлы и воду читаем прямо из массивов мира,
 	# твёрдость — из таблицы по номеру тайла (те же условия, что у World.is_solid_cell и fluid_level).
@@ -753,6 +758,8 @@ func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary, moves: A
 			continue
 		var rock := Vector2i(-1, -1)
 		var water := Vector2i(-1, -1)
+		if pond_top.has(x):
+			water = Vector2i(x, pond_top[x])
 		var height: int = floori(float(depth) * sqrt(maxf(0.0, 1.0 - pow(float(dx) / float(r), 2.0))))
 		for dy in range(-height, height + 1):
 			var y: int = center.y + dy

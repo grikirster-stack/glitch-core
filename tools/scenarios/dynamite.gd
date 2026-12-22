@@ -16,6 +16,8 @@ extends ScenarioBase
 ##  * где нельзя: у домов котиков и у Большого дерева заряд не ставится и не загорается;
 ##  * выделенный сервер: рядом чужой сундук — отказ с ником; хозяйка, друг хозяйства, вышедший
 ##    срок и своя игра — можно; луч отвечает за поставившего;
+##  * заряд на плоту в озере и посреди лавы рвёт породу, как на суше: вода до порции и рыба — на дне воронки, сток
+##    успокаивается сразу; пруд с постройкой на берегу стоит; две бомбы подряд обе снимают туман;
 ##  * запись сети и сохранение; опора растений и могилок; тени бегут от грохота.
 
 const ANNA: int = 7401
@@ -61,6 +63,7 @@ func run() -> void:
 	await _set_notes()
 	await _wide_bomb()
 	await _surface_crater()
+	await _lake_and_lava()
 	_cleanup()
 	finish()
 
@@ -936,6 +939,105 @@ func _surface_crater() -> void:
 	var loaded: bool = Save.apply(snap)
 	ok("срез стены переживает сохранение; старый файл без среза читается — стена под рельефом",
 			loaded_old and plain and loaded and World.sky_cut == cut and not cut.is_empty())
+
+
+## Заряд на плоту в озере и сразу за ним — заряд посреди лавы (в саму жидкость его не поставить).
+## Раньше пролом у жидкости не начинался: ни одного
+## оторванного блока, а туман снимала только первая из двух бомб.
+func _lake_and_lava() -> void:
+	make_biome(Biomes.MEADOW, _seed0)
+	await wait(0.3)
+	var r: int = Blast.bomb_radius()
+	var lake: int = -1
+	var c := Vector2i(-1, -1)
+	for i in World.lakes.size():
+		var l: Array = World.lakes[i]
+		if lake >= 0 or Fishery.is_puddle(i):
+			continue
+		var at := Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2]) - 1)
+		if World.fluid_level(at + Vector2i.DOWN) > 0 and World.get_tile_v(at) == IDs.T.AIR and Blast.refusal_pack(at, r, 0) == "":
+			lake = i
+			c = at
+	if lake < 0:
+		ok("нашлось дикое озеро для заряда в воде", false, str(World.lakes))
+		return
+	var fish: float = float(Fishery.body_at(c + Vector2i.DOWN)["fish"])
+	World.set_tile(c.x, c.y + 1, IDs.T.LOG)   # плот: заряд стоит на нём
+	# Тот же пруд, заряд на берегу: с сундуком у воды он под охраной, без сундука — нет.
+	var pond: Dictionary[Vector2i, int] = Blast._pond_at(c + Vector2i(1, 1), {})
+	var shore := Vector2i(int(World.lakes[lake][0]) - 2, int(World.lakes[lake][2]))
+	var bank: Vector2i = shore + Vector2i(-6, 0)
+	var free_bare: bool = Blast._pond_free(pond, bank)
+	World.set_tile(shore.x, shore.y, IDs.T.AIR)
+	put_machine("Chest", shore, 0)
+	var free_built: bool = Blast._pond_free(pond, bank)
+	remove_machine(shore)
+	ok("пруд у заряда волна поднимает, а с постройкой на берегу — обходит", free_bare and not free_built
+			and pond.size() <= Balance.BOMB_POND_CELLS, "клеток воды %d" % pond.size())
+	var water0: int = _water_sum()
+	World.fluid_tick_us_max = 0
+	var steps0: int = World.fluid_steps
+	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
+	var why: String = bomb.ignite(0, 0.4)
+	if why == "" and bomb.lit():
+		bomb.explode()
+	var wet: Dictionary = Blast.last
+	# Вторая бомба в тот же кадр: чаша лавы в глухом камне с другой стороны мира.
+	var hot: Vector2i = _lava_bowl(c, r)
+	var lava: Dictionary = Blast.detonate(hot, r, true) if hot.x >= 0 else {}
+	var quiet: bool = await wait_until(func() -> bool: return World.fluid_pending() == 0, 3.0)
+	var pool: Array = Fishery.place(lake)
+	var body: Dictionary = {}
+	for y in range(int(pool[2]), int(pool[2]) + int(pool[3])):
+		for x in range(int(pool[0]), int(pool[0]) + int(pool[1])):
+			# Спрашиваем каждую мокрую клетку: лужица, что откололась рядом, запас озера не обнуляет.
+			if World.fluid_level(Vector2i(x, y)) >= World.FLUID_VISIBLE:
+				var here: Dictionary = Fishery.body_at(Vector2i(x, y))
+				if int(here.get("wild", -1)) == lake:
+					body = here
+	ok("заряд на плоту в озере рвёт породу, как на суше, и вода до порции ложится на дно воронки",
+			why == "" and int(wet.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size() and int(wet.get("pond", 0)) == pond.size()
+			and int(wet.get("pond_lost", -1)) == 0 and _water_sum() == water0
+			and int(pool[2]) + int(pool[3]) > int(World.lakes[lake][2]) + int(World.lakes[lake][3]),
+			"оторвано %d, порций %d → %d, вода теперь %s" % [int(wet.get("broken", 0)), water0, _water_sum(), str(pool)])
+	ok("сток после взрыва в озере успокаивается сразу: вода не течёт сотню тактов", quiet
+			and World.fluid_steps - steps0 < 40 * pond.size(), "пересчётов клеток %d" % (World.fluid_steps - steps0))
+	ok("рыба озера цела и на дне воронки: водоём тот же", int(body.get("wild", -1)) == lake
+			and float(body.get("fish", 0.0)) >= fish - 0.01 and fish >= 1.0,
+			"рыб %.1f → %.1f" % [fish, float(body.get("fish", 0.0))])
+	var kept: Array = Fishery.clean(Game.waters)
+	ok("новое место озера переживает сохранение", lake < kept.size() and kept[lake].get("pool") == Game.waters[lake].get("pool")
+			and kept[lake].get("pool") is Rect2i)
+	ok("заряд посреди лавы рвёт породу, а не запирается в обсидиане", int(lava.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
+			"оторвано %d" % int(lava.get("broken", 0)))
+	var clear: bool = await wait_until(func() -> bool: return Blast._reveal_queue.is_empty(), 3.0)
+	ok("две бомбы подряд: туман снят над обеими", clear and hot.x >= 0 and World.is_explored(c + Vector2i(r - 4, 0))
+			and World.is_explored(hot + Vector2i(r - 4, 0)))
+	make_biome(Biomes.HELL, _seed0)
+	ok("в Адском краю нет озёр и рыбок прежнего края", World.lakes.is_empty() and World.water_life != null
+			and World.water_life.critters.is_empty(), "озёр %d" % World.lakes.size())
+
+
+## Чаша лавы 7 × 2 в глухом камне подальше от клетки away — сухая клетка на камне посреди неё.
+func _lava_bowl(away: Vector2i, r: int) -> Vector2i:
+	for x in range(r + 8, World.W - r - 8, 5):
+		var c := Vector2i(x, World.surface[x] + 30)
+		if absi(x - away.x) < 2 * r + 10 or c.y > World.H - 30 or Blast.refusal_pack(c, r, 0) != "":
+			continue
+		_fill(c, 9)
+		for dx in range(-3, 4):
+			World.set_tile(c.x + dx, c.y - 1, IDs.T.AIR)
+			World.set_tile(c.x + dx, c.y, IDs.T.LAVA if dx != 0 else IDs.T.AIR)
+			World.set_tile(c.x + dx, c.y + 1, IDs.T.LAVA if dx != 0 else IDs.T.STONE)
+		return c
+	return Vector2i(-1, -1)
+
+
+func _water_sum() -> int:
+	var n: int = 0
+	for level in World.fluid:
+		n += level
+	return n
 
 
 func _rock_targets(rocks: Array, delta: Dictionary) -> bool:
