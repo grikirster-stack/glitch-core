@@ -29,6 +29,7 @@ var _lakes: Array = []
 var cv = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _t: float = 0.0
+var _was_shown: bool = true
 
 
 func _ready() -> void:
@@ -172,7 +173,21 @@ func _process(delta: float) -> void:
 				pos = Vector2(nx, _bottom_y(nx, World.world_to_cell(pos).y))
 		c["pos"] = pos
 		c["dir"] = dir
-	queue_redraw()
+	# Воды в кадре нет — пустой рисунок не пересобираем; ушла из кадра — ещё раз, стереть.
+	var shown: bool = _on_view()
+	if shown or _was_shown:
+		queue_redraw()
+	_was_shown = shown
+
+
+## Есть ли что рисовать: живность в кадре или табличка запаса рядом с героем.
+func _on_view() -> bool:
+	var view: Rect2 = OnScreen.view(self)
+	for c in critters:
+		if float(c["gone"]) <= 0.0 and view.has_point(c["pos"]):
+			return true
+	var hero = UI.player
+	return hero != null and is_instance_valid(hero) and not shown_labels((hero as Node2D).global_position).is_empty()
 
 
 ## Через сколько секунд лужа двора снова смотрит, подросла ли в ней рыба.

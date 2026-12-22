@@ -440,6 +440,12 @@ func _float_at() -> Vector2:
 	return Vector2(float(water.x * World.TILE), float(water.y * World.TILE) - 8.0)
 
 
+## Удочка рисует и над водой: поплавок, всплеск, табличку запаса.
+func paint_box() -> Rect2:
+	var box: Rect2 = super()
+	return box if water == Vector2i.ZERO else box.merge(Rect2(_float_at(), Vector2.ZERO).grow(56.0))
+
+
 func _draw() -> void:
 	var s: float = _side()
 	var icon: bool = has_meta("icon")

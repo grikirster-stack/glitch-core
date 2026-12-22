@@ -310,11 +310,33 @@ func _process(delta: float) -> void:
 	if anim > 0.0:
 		anim = maxf(0.0, anim - delta * 2.0)
 		queue_redraw()
+	var moves: bool = has_time_animation()
 	if progress != _last_progress:
 		_last_progress = progress
+		moves = true
+	if moves or _paint_missed:
+		_redraw_seen()
+
+
+## Рисунок движется: перерисовать, если его видно (paint_seen). Ушёл за край экрана — ещё один
+## раз: работник за кадром снимает с учёта табличку имени. Вернулся — рисуем, даже если он уже
+## не движется.
+func _redraw_seen() -> void:
+	var seen: bool = paint_seen()
+	if seen or _paint_was_seen:
 		queue_redraw()
-	if has_time_animation():
-		queue_redraw()
+	_paint_was_seen = seen
+	_paint_missed = not seen
+
+
+var _paint_was_seen: bool = true
+var _paint_missed: bool = false
+
+
+## Видно ли на экране то, что рисует постройка. Постройка, которая не знает свой габарит,
+## рисуется всегда; рабочие места и прилавок — знают (Workplace, Stall).
+func paint_seen() -> bool:
+	return true
 
 
 ## Один шаг по часовой: четверть оборота или 45°, если turn_steps = 8.
