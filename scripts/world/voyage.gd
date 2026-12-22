@@ -1715,7 +1715,7 @@ func card(always: bool = false) -> Dictionary:
 	if not farm.is_empty():
 		store_step = int(farm["item"])
 		return farm
-	# Хозяйства нет вовсе, а шаг к складу стоит пять минут: предложить удочку у озера.
+	# Шаг к складу стоит пять минут: предложить следующую постройку хозяйства.
 	var first: Dictionary = FarmGoal.first(Game.player)
 	if not first.is_empty():
 		store_step = int(first["item"])

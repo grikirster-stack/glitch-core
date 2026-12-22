@@ -16,9 +16,10 @@ extends RefCounted
 ## Один шаг карточка держит не дольше KEEP_SEC: не заинтересовал — она возвращается к складу. Дело
 ## сдвинулось (прибавилось руды, сделан слиток) — счёт времени заново.
 ##
-## Там же — хозяйства ещё нет, а к складу ребёнок равнодушен: «Собери брёвна для склада» провисела
-## час, удочку он нашёл сам на сорок первой минуте. Склад стоит KEEP_SEC — карточка предлагает начать
-## хозяйство с удочки у озера (first), и на столько же; потом снова склад.
+## Там же — игрок равнодушен к складу: «Собери брёвна для склада» провисела час, удочку ребёнок
+## нашёл сам на сорок первой минуте, а с ней и прилавком снова бродил под той же карточкой. Склад
+## стоит KEEP_SEC — карточка предлагает следующую постройку хозяйства, которой ещё нет: удочка,
+## прилавок, корзина, почта (first), и на столько же; потом снова склад.
 
 ## Сколько секунд игры карточка ведёт к одному шагу, если он стоит на месте.
 const KEEP_SEC: float = 300.0
@@ -32,6 +33,7 @@ const CHEST_PUT: Dictionary = {"Basket": "Поставь сундук у кор�
 const INGOTS: Dictionary = {
 	IDs.I.COPPER_INGOT: [IDs.I.COPPER_ORE, "Добудь медную руду", "Сделай медный слиток"],   # i18n: таблица
 	IDs.I.IRON_INGOT: [IDs.I.IRON_ORE, "Добудь железную руду", "Сделай железный слиток"],   # i18n: таблица
+	IDs.I.GLASS: [IDs.I.SAND, "Добудь песок", "Сделай стекло"],   # i18n: таблица
 }
 
 ## Вещи, которые карточка зовёт сделать: [«сделай», что из чего].
@@ -40,6 +42,18 @@ const MAKE: Dictionary = {
 	IDs.I.FISH_PAIL: ["Сделай копилку", "Из руды — слитки, из слитков — копилка"],   # i18n: таблица
 	IDs.I.BUCKET: ["Сделай ведро", "Из руды — слитки, из слитков — ведро"],   # i18n: таблица
 	IDs.I.WORK_ROD: ["Сделай удочку", "Удочка — из брёвен и медного слитка"],   # i18n: таблица
+	IDs.I.STALL: ["Сделай прилавок", ItemNotes.ABOUT[IDs.I.STALL]],   # i18n: таблица
+	IDs.I.WORK_BASKET: ["Сделай корзину", ItemNotes.ABOUT[IDs.I.WORK_BASKET]],   # i18n: таблица
+	IDs.I.MAIL_PAD: ["Сделай почтовую площадку", ItemNotes.ABOUT[IDs.I.MAIL_PAD]],   # i18n: таблица
+}
+
+## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
+const START: Array[int] = [IDs.I.WORK_ROD, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD]
+const PUT: Dictionary = {
+	IDs.I.WORK_ROD: "Поставь удочку у озера",   # i18n: таблица
+	IDs.I.STALL: "Поставь прилавок у базы",   # i18n: таблица
+	IDs.I.WORK_BASKET: "Поставь корзину у деревьев",   # i18n: таблица
+	IDs.I.MAIL_PAD: "Поставь почтовую площадку у базы",   # i18n: таблица
 }
 ## Ступени дороги к малькам для счёта «дело сдвинулось»: сырья на вещь всегда меньше ROD_READY.
 const ROD_READY: int = 500
@@ -53,58 +67,114 @@ const FRY_IN_POND: int = 10000
 
 ## Что карточка уже показывала: "клетка|вещь" → [с какого времени игры шаг стоит, сколько сделано].
 static var _shown: Dictionary = {}
-## Склад и первая удочка: [с какого времени игры шаг стоит, сколько было собрано самое большее].
+## Склад и предложенная постройка: [с какого времени игры шаг стоит, сколько было собрано самое
+## большее]; что предложено сейчас (NONE — ничего) и с какого места START искать в следующий раз.
 static var _store_wait: Array = []
-static var _first_wait: Array = []
+static var _offer_wait: Array = []
+static var _offer: int = IDs.I.NONE
+static var _offer_turn: int = 0
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
 static func reset() -> void:
 	_shown.clear()
 	_store_wait.clear()
-	_first_wait.clear()
+	_offer_wait.clear()
+	_offer = IDs.I.NONE
+	_offer_turn = 0
 
 
-## Хозяйства у героя p ещё нет, а шаг к доске склада стоит на месте KEEP_SEC секунд: предложить
-## начать с удочки у озера. Как card; {} — карточка остаётся складу. Озёра знает хост: у клиента —
-## всегда {}.
+## Шаг к доске склада стоит на месте KEEP_SEC секунд: предложить герою p следующую постройку
+## хозяйства, которой у него ещё нет (START). Как card; {} — карточка остаётся складу.
 static func first(p) -> Dictionary:
-	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative or not Net.is_authority():
+	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
-	for m in Workers.places():
-		if (m as Workplace).mine(p):
-			return {}
-	# Доска склада уже сделана — остаётся поставить. А брёвна и медь нужны и удочке, и складу: пока
-	# карточка ведёт к удочке, их прибавка — её шаг, а не повод звать назад.
+	# Доска склада уже сделана — остаётся поставить.
 	if p.inv.count_of(IDs.I.STORAGE) > 0:
-		_first_wait.clear()
+		_offer = IDs.I.NONE
 		return {}
-	if _first_wait.is_empty() and not _stands(_store_wait, _gathered(p, IDs.I.STORAGE)):
-		return {}
-	var step: Dictionary = _first_step(p)
-	if step.is_empty() or _stands(_first_wait, int(step["done"])):
-		_first_wait.clear()   # и удочка простояла своё — снова склад, со своим временем
+	# Брёвна и медь нужны и удочке, и складу: пока карточка ведёт к удочке, их прибавка — её шаг,
+	# а не повод звать назад.
+	if _offer == IDs.I.NONE:
+		if not _stands(_store_wait, _gathered(p, IDs.I.STORAGE)):
+			return {}
+		_offer = _pick(p)
+		_offer_wait.clear()
+	var step: Dictionary = {}
+	if _offer != IDs.I.NONE and not _has_place(p, _offer):
+		step = _first_step(p, _offer)
+	if step.is_empty() or _stands(_offer_wait, int(step["done"])):
+		# Поставил или не заинтересовало — снова склад, со своим временем. Потом — другая постройка.
+		if _offer != IDs.I.NONE:
+			_offer_turn = START.find(_offer) + 1
+		_offer = IDs.I.NONE
 		_store_wait.clear()
 		_stands(_store_wait, _gathered(p, IDs.I.STORAGE))
 		return {}
 	return step
 
 
-## Первая удочка по шагам: брёвна → медь → сделать → поставить у озера ближе к базе.
-static func _first_step(p) -> Dictionary:
-	var item: int = IDs.I.WORK_ROD
-	var lake: Vector2i = _fish_lake(Game.base_mark_cell())
-	if lake.x < 0:
-		return {}
+## Что предложить: по кругу START с места _offer_turn — первое, чего у героя нет, что он уже умеет
+## делать и для чего есть дорога (NONE — нечего). Рецепт удочки открывает медный слиток, а к нему
+## карточка ведёт сама.
+static func _pick(p) -> int:
+	for i in START.size():
+		var item: int = START[(_offer_turn + i) % START.size()]
+		if item != IDs.I.WORK_ROD and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
+			continue
+		if not _has_place(p, item) and not _first_step(p, item).is_empty():
+			return item
+	return IDs.I.NONE
+
+
+## Стоит ли у героя p такая постройка (сколько угодно — хватит одной).
+static func _has_place(p, item: int) -> bool:
+	match item:
+		IDs.I.STALL:
+			return not (FarmBoard.own(p)["stalls"] as Array).is_empty()
+		IDs.I.MAIL_PAD:
+			return not (FarmBoard.own(p)["mails"] as Array).is_empty()
+	return Workers.places().any(func(m) -> bool:
+		return int(FarmBoard.KIND_ITEMS.get(m.kind, IDs.I.NONE)) == item and m.mine(p))
+
+
+## Постройка item по шагам: сырьё → сделать → поставить на место.
+static func _first_step(p, item: int) -> Dictionary:
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
+	var at: Vector2 = World.cell_to_world(Game.base_mark_cell())
+	if item == IDs.I.WORK_ROD:
+		# Озёра знает хост: клиенту удочку не предлагаем.
+		var lake: Vector2i = _fish_lake(Game.base_mark_cell()) if Net.is_authority() else Vector2i(-1, -1)
+		if lake.x < 0:
+			return {}
+		at = World.cell_to_world(lake)
+	elif item == IDs.I.WORK_BASKET:
+		var tree: Plant = _fruit_tree()
+		if tree == null:
+			return {}
+		at = tree.reach_point()
 	if p.inv.count_of(item) > 0:
-		return out.merged({"text": "Поставь удочку у озера", "at": World.cell_to_world(lake),   # i18n: таблица
-				"done": GOT, "detail": Tr.s(String(ItemNotes.ABOUT[item]))})
+		return out.merged({"text": PUT[item], "at": at, "done": GOT, "detail": Tr.s(String(ItemNotes.ABOUT[item]))})
 	var lost: Dictionary = _lost(p, item)
 	if not lost.is_empty():
 		return out.merged(lost).merged({"done": GOT})
 	var step: Dictionary = _make(p, item)
 	return out.merged(step, true) if not step.is_empty() else {}
+
+
+## Ближайшее к базе плодовое дерево: у него корзине и место (null — плодов в краю нет).
+static func _fruit_tree() -> Plant:
+	var base: Vector2 = World.cell_to_world(Game.base_mark_cell())
+	var best: Plant = null
+	for plant: Plant in World.plants:
+		if not is_instance_valid(plant) or not plant.grown():
+			continue
+		var kind: Dictionary = Plant.info(plant.kind)
+		if int(kind["logs"]) == 0 or int(kind["item"]) <= 0:
+			continue
+		if best == null or plant.global_position.distance_squared_to(base) < best.global_position.distance_squared_to(base):
+			best = plant
+	return best
 
 
 ## Стоит ли дело на месте уже KEEP_SEC секунд игры. wait помнит лучший счёт, а не последний: строитель
@@ -325,6 +395,14 @@ static func _make(p, item: int) -> Dictionary:
 				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
 				step = {"text": "Собери брёвна", "have": have, "need": want, "icon": IDs.I.LOG,   # i18n: таблица
 						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+			continue
+		if int(id) == IDs.I.FLOWER:
+			if have < want and step.is_empty():
+				var bush: Plant = Game.voyage._nearest_source_plant(IDs.I.FLOWER)
+				if bush == null:
+					return {}   # цветов в краю сейчас нет — и звать некуда
+				step = {"text": "Собери цветы", "have": have, "need": want, "icon": IDs.I.FLOWER,   # i18n: таблица
+						"at": bush.reach_point(), "detail": Tr.s(MAKE[item][1])}
 			continue
 		if not INGOTS.has(id):
 			return {}   # рецепт сменился: шаги к новому сырью ещё не описаны

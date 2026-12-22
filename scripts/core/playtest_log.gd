@@ -187,7 +187,8 @@ func _process(_delta: float) -> void:
 			_card_line = c
 			_event("снова цель: «%s» %d/%d" % [c, int(hud.get("card_have")), int(hud.get("card_need"))])
 		var tut: String = String(hud.get("tutorial_text"))
-		if tut != _tut and tut != "":
+		# Только то, что игрок видит: в свободной игре шаг обучения считается, но карточку ведёт котолёт.
+		if tut != _tut and tut != "" and hud.tutorial_seen():
 			_tut = tut
 			_event("подсказка: %s" % tut)
 	_watch_idle()

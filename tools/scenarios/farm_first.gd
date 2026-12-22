@@ -1,22 +1,30 @@
 extends ScenarioBase
-## Карточка «Сейчас» предлагает начать хозяйство с удочки, если к складу игрок равнодушен
+## Карточка «Сейчас» предлагает следующую постройку хозяйства, если к складу игрок равнодушен
 ## (FarmGoal.first; docs/workers.md § 4, #1516). Игра ребёнка 21.12.2026: «Собери брёвна для склада»
-## висела час, брёвна уходили на доски, а удочку — начало дохода рыбок — он нашёл сам на 41-й минуте.
+## висела час, брёвна уходили на доски, а удочку — начало дохода рыбок — он нашёл сам на 41-й минуте;
+## с удочкой, корзиной и прилавком карточка снова звала только к складу.
 ##  * новый мир и почти пять минут — карточка о складе; пять минут без дела — «Хозяйство»: брёвна,
 ##    медь, «Сделай удочку», «Поставь удочку у озера» со стрелкой к рыбному озеру;
 ##  * рубит и тратит те же брёвна — это не дело; собрал больше, чем было, — склад получает своё время;
 ##  * сырьё удочки годится и складу: пока карточка ведёт к удочке, назад она из-за него не скачет;
 ##  * удочка простояла пять минут — снова склад, и так по кругу; доска склада сделана — «поставь её»;
-##  * своё место уже есть, начатый склад, мастерская — удочку не предлагают.
+##  * начатый склад, мастерская — ничего не предлагают;
+##  * удочка стоит — прилавок (цветы и брёвна), корзина у плодового дерева, почта (песок и стекло):
+##    чего ещё нет и чей рецепт открыт; всё стоит — только склад; гостю удочку не предлагают;
+##  * слова шагов переведены и не длиннее шести слов.
 
 const ROD_DX: int = 5
-const BAG: Array = [IDs.I.LOG, IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT, IDs.I.WORK_ROD, IDs.I.STORAGE]
+const BAG: Array = [IDs.I.LOG, IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT, IDs.I.WORK_ROD, IDs.I.STORAGE,
+		IDs.I.FLOWER, IDs.I.IRON_ORE, IDs.I.IRON_INGOT, IDs.I.SAND, IDs.I.GLASS,
+		IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD]
 
 var _row: int = 0
 var _bx: int = 0
 var _hud: HUD = null
 var _had: Dictionary = {}
 var _time0: float = 0.0
+## Слова шагов, что показала карточка хозяйства: проверяются на всех языках.
+var _texts: Dictionary = {}
 
 
 func run() -> void:
@@ -38,6 +46,9 @@ func run() -> void:
 	_rod_steps()
 	_round()
 	_not_now()
+	_next_places()
+	_guest()
+	_words()
 	_cleanup()
 	finish()
 
@@ -112,14 +123,111 @@ func _not_now() -> void:
 	_look()
 	ok("склад начат — карточка о нём", _hud.tracker_title != "Хозяйство", _seen())
 	v.board_cell = board
-	var m: MachineBase = put_machine("Rod", Vector2i(_bx + ROD_DX, _row), 0)
-	if m == null:
-		return
-	m.call("stamp", player)
+
+
+## Удочка стоит — предлагают то, чего ещё нет, по кругу; закрытый рецепт пропускают.
+func _next_places() -> void:
+	var village: Array = Game.village.duplicate(true)
+	var seen: Dictionary = player.inv.seen_items.duplicate()
+	for entry in Game.village:
+		entry[0] = 0
+	for id: int in [IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD]:
+		player.inv.seen_items.erase(id)
+	_bored()
+	_put("Rod", ROD_DX)
+	ok("удочка поставлена — снова склад, со своими пятью минутами", _look() == IDs.I.STORAGE, _seen())
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	ok("остальные рецепты закрыты — только склад", _look() == IDs.I.STORAGE, _seen())
+	Game.village[0][0] = 1
 	_look()
-	ok("своя удочка стоит — начинать заново не зовут", FarmGoal.first(player).is_empty()
-			and _hud.card_text != "Собери брёвна", _seen())
-	remove_machine(Vector2i(_bx + ROD_DX, _row))
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	ok("жители знакомы — прилавок, сначала брёвна", _look() == IDs.I.STALL and _hud.card_text == "Собери брёвна"
+			and _hud.card_need == 6 and _hud.tracker_title == "Хозяйство", _seen())
+	player.inv.add(IDs.I.LOG, 6)
+	ok("брёвна есть — цветы, стрелка к цветам", _look() == IDs.I.STALL and _hud.card_text == "Собери цветы"
+			and _hud.card_need == 2 and _hud.card_at != Vector2.INF, _seen())
+	player.inv.add(IDs.I.FLOWER, 2)
+	ok("всё собрано — «Сделай прилавок»", _look() == IDs.I.STALL and _hud.card_text == "Сделай прилавок", _seen())
+	InvOps.do_craft(player, DB.find_recipe_for(IDs.I.STALL), null)
+	ok("«Поставь прилавок у базы», стрелка к базе", _look() == IDs.I.STALL and _hud.card_text == "Поставь прилавок у базы"
+			and _hud.card_at == World.cell_to_world(Game.base_mark_cell()), _seen())
+	player.inv.remove_id(IDs.I.STALL, 1)
+	_put("Stall", ROD_DX + 3)
+	ok("прилавок стоит — снова склад", _look() == IDs.I.STORAGE, _seen())
+	# Прилавок побывал в лапах — открылась почта; котика-ниндзя ещё нет — корзину пропускаем.
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	ok("корзина закрыта — почтовая площадка", _look() == IDs.I.MAIL_PAD and _hud.card_text == "Добудь железную руду", _seen())
+	player.inv.add(IDs.I.IRON_INGOT, 4)
+	player.inv.add(IDs.I.COPPER_INGOT, 2)
+	ok("слитки есть — песок", _look() == IDs.I.MAIL_PAD and _hud.card_text == "Добудь песок", _seen())
+	player.inv.add(IDs.I.SAND, 8)
+	ok("песок есть — «Сделай стекло»", _look() == IDs.I.MAIL_PAD and _hud.card_text == "Сделай стекло", _seen())
+	player.inv.add(IDs.I.GLASS, 2)
+	ok("«Сделай почтовую площадку»", _look() == IDs.I.MAIL_PAD and _hud.card_text == "Сделай почтовую площадку", _seen())
+	player.inv.add(IDs.I.MAIL_PAD, 1)
+	ok("«Поставь почтовую площадку у базы»", _look() == IDs.I.MAIL_PAD and _hud.card_text == "Поставь почтовую площадку у базы", _seen())
+	_empty_bag()
+	player.inv.mark_seen(IDs.I.WORK_BASKET)
+	_look()
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	_look()
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	var tree: Plant = FarmGoal._fruit_tree()
+	ok("почта не заинтересовала — по кругу корзина", tree != null and _look() == IDs.I.WORK_BASKET, _seen())
+	player.inv.add(IDs.I.LOG, 2)
+	player.inv.add(IDs.I.FLOWER, 3)
+	ok("«Сделай корзину»", _look() == IDs.I.WORK_BASKET and _hud.card_text == "Сделай корзину", _seen())
+	player.inv.add(IDs.I.WORK_BASKET, 1)
+	ok("«Поставь корзину у деревьев», стрелка к плодовому дереву", _look() == IDs.I.WORK_BASKET
+			and _hud.card_text == "Поставь корзину у деревьев" and tree != null and _hud.card_at == tree.reach_point(), _seen())
+	_empty_bag()
+	_put("Basket", ROD_DX + 6)
+	put_machine("Chest", Vector2i(_bx + ROD_DX + 7, _row), 0)
+	_put("Mail", ROD_DX + 10)
+	FarmGoal.reset()
+	_look()
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	ok("всё стоит — карточка о складе", _look() == IDs.I.STORAGE, _seen())
+	for dx: int in [0, 3, 6, 7, 10]:
+		remove_machine(Vector2i(_bx + ROD_DX + dx, _row))
+	Game.village = village
+	player.inv.seen_items = seen
+
+
+## Гость сетевой игры: озёра знает хост — удочку не предлагают, прилавок — да.
+func _guest() -> void:
+	var village: Array = Game.village.duplicate(true)
+	Game.village[0][0] = 1
+	_empty_bag()
+	var role: int = Net.role
+	Net.role = Net.Role.CLIENT
+	FarmGoal.reset()
+	FarmGoal.first(player)
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	var step: Dictionary = FarmGoal.first(player)
+	Net.role = role
+	ok("гостю — сразу прилавок, без удочки", int(step.get("item", IDs.I.NONE)) == IDs.I.STALL, str(step))
+	Game.village = village
+
+
+func _put(kind: String, dx: int) -> void:
+	var m: MachineBase = put_machine(kind, Vector2i(_bx + dx, _row), 0)
+	if m != null:
+		m.call("stamp", player)
+
+
+## Слова шагов на всех языках: переведены и не длиннее шести слов.
+func _words() -> void:
+	var bad: PackedStringArray = []
+	var language: String = Tr.language()
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		for key: String in _texts:
+			var shown: String = tr(key)
+			if shown.split(" ", false).size() > HUD.CARD_WORDS or (lang != "ru" and has_cyrillic(shown)):
+				bad.append("%s: %s" % [lang, shown])
+	Tr.set_language(language, false)
+	ok("слова %d шагов переведены и влезают в карточку" % _texts.size(), bad.is_empty() and _texts.size() >= 14, " | ".join(bad))
 
 
 ## Рюкзак пуст, склад простоял свои пять минут.
@@ -137,6 +245,8 @@ func _pass(sec: float) -> void:
 ## Пересчитать карточку и сказать, к чему она ведёт.
 func _look() -> int:
 	_hud._compute_tracker()
+	if _hud.tracker_title == "Хозяйство":
+		_texts[_hud.card_text] = true
 	return Game.voyage.store_step
 
 

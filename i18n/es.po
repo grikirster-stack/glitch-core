@@ -23841,6 +23841,42 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Allí hay peces: pesca dos para tu estanque"
 
 #: scripts/world/farm_goal.gd
+msgid "Сделай прилавок"
+msgstr "Haz un puesto"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь прилавок у базы"
+msgstr "Pon un puesto en la base"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай корзину"
+msgstr "Haz una cesta"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь корзину у деревьев"
+msgstr "Pon una cesta junto a árboles"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай почтовую площадку"
+msgstr "Haz una plataforma de correo"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь почтовую площадку у базы"
+msgstr "Coloca la plataforma de correo"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери цветы"
+msgstr "Junta flores"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь песок"
+msgstr "Consigue arena"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай стекло"
+msgstr "Haz vidrio"
+
+#: scripts/world/farm_goal.gd
 msgid "Зачерпни ведро воды"
 msgstr "Llena el cubo de agua"
 
