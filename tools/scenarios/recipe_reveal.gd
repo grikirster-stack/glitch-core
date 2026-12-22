@@ -113,7 +113,8 @@ func run() -> void:
 	ok("стальная стена без чертежа не в панели",
 			wall.is_empty() or not panel._recipes("hand").has(wall))
 
-	# Окно закрыли и открыли — порядок снова как в DB.recipes: стекло на своём месте.
+	# Окно закрыли и открыли — порядок снова как в DB.recipes: стекло на своём месте. Первыми —
+	# только рецепты цели карточки (goal_recipe).
 	key_event(KEY_I)
 	await wait(0.2)
 	key_event(KEY_I)
@@ -122,8 +123,9 @@ func run() -> void:
 	for r in DB.recipes_for("hand"):
 		if DB.recipe_unlocked(r, player):
 			db_order.append(r)
+	db_order = panel._goals_first(db_order)
 	var hand3: Array = panel._recipes("hand")
-	ok("окно открыли заново — строки в порядке рецептов, стекло не в конце", panel.visible
+	ok("окно открыли заново — строки в порядке рецептов (цель первой), стекло не в конце", panel.visible
 			and hand3 == db_order and hand3.find(glass) >= 0 and hand3.find(glass) < hand3.size() - 1,
 			"стекло %d из %d" % [hand3.find(glass), hand3.size()])
 
