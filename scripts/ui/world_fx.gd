@@ -39,6 +39,8 @@ const ATOM_SPRAY_LIFE: float = 0.83
 const ATOM_ROCK_LIFE: float = 0.90
 ## Сторон у круга пыли и вспышки в пакете треугольников.
 const ATOM_DISC_SIDES: int = 18
+## Клуб пара: круг мелкий (до 10 px мира), граней на глаз не видно и на самом близком зуме.
+const STEAM_SIDES: int = 24
 const BLAST_LIFE_ATOMIC: float = 5.0
 ## Цвета взрыва: вспышка, кольцо динамита, искры.
 const BLAST_FLASH: Color = Color("#FFF1A8")
@@ -164,6 +166,10 @@ var _atom_node: Node2D = null
 ## Треугольники облака и пыли за текущий кадр (_atom_flush).
 var _atom_points := PackedVector2Array()
 var _atom_inks := PackedColorArray()
+## Веера кругов: диск пыли и клуб пара; направления контура клубов гриба — по числу точек.
+var _disc_fan: PackedVector2Array = _unit_fan(ATOM_DISC_SIDES)
+var _steam_fan: PackedVector2Array = _unit_fan(STEAM_SIDES)
+var _cloud_dirs: Dictionary[int, PackedVector2Array] = {}
 var _last_blast_frame: bool = false
 ## Лента следа кота. Свой узел с материалом эмиссии: кот выходит ночью,
 ## и CanvasModulate мира не должен гасить шлейф.
@@ -704,9 +710,7 @@ func _draw() -> void:
 		draw_arc(at, br * (0.6 + 0.7 * bt), 0.0, TAU, 48, Color(BLAST_RING, (1.0 - bt) * 0.9), 3.0)
 
 	# --- Пар из вентиляций ----------------------------------------------------
-	for p in steams:
-		var lf: float = clampf(float(p["life"]) / float(p["max"]), 0.0, 1.0)
-		draw_circle(Vector2(p["pos"]), float(p["size"]), Color(0.78, 0.82, 0.86, float(p["a"]) * lf))
+	_draw_steam()
 
 	# --- Лучи света (#164): постоянный список сегментов, не вспышка дуги ------
 	_draw_beams(view)
@@ -728,6 +732,39 @@ func _draw() -> void:
 		var t2: float = float(s["t"]) / 0.22
 		var col2: Color = Color(1, 1, 1, 1.0 - t2)
 		draw_arc(Vector2(s["pos"]), 14.0 + t2 * 8.0, -0.9 + t2 * 1.8, 0.9 + t2 * 1.8, 12, col2, 3.0)
+
+
+## Клубы пара — одним пакетом треугольников: draw_circle заводит по буферу в видеопамяти на
+## каждый круг, и девять клубов взрыва стоили больше самого гриба (ADR-035).
+func _draw_steam() -> void:
+	if steams.is_empty():
+		return
+	var points := PackedVector2Array()
+	var inks := PackedColorArray()
+	for p: Dictionary in steams:
+		var lf: float = clampf(float(p["life"]) / float(p["max"]), 0.0, 1.0)
+		_add_fan(points, inks, _steam_fan, p["pos"], float(p["size"]), Color(0.78, 0.82, 0.86, float(p["a"]) * lf))
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), points, inks)
+
+
+## Круг радиуса 1 веером треугольников от центра.
+static func _unit_fan(sides: int) -> PackedVector2Array:
+	var fan := PackedVector2Array()
+	for i in sides:
+		fan.append(Vector2.ZERO)
+		fan.append(Vector2.from_angle(TAU * float(i) / float(sides)))
+		fan.append(Vector2.from_angle(TAU * float(i + 1) / float(sides)))
+	return fan
+
+
+## Дописать в пакет круг: веер fan, растянутый до radius и поставленный в center.
+static func _add_fan(points: PackedVector2Array, inks: PackedColorArray, fan: PackedVector2Array,
+		center: Vector2, radius: float, ink: Color) -> void:
+	points.append_array(Transform2D(Vector2(radius, 0.0), Vector2(0.0, radius), center) * fan)
+	var fill := PackedColorArray()
+	fill.resize(fan.size())
+	fill.fill(ink)
+	inks.append_array(fill)
 
 
 ## Снимок старого края породы и воды. На столбец не больше одного образца породы
@@ -887,51 +924,66 @@ func _on_atom_draw() -> void:
 		if age < ATOM_WAVE_LIFE + ATOM_ROCK_LIFE + 0.42:
 			# Сначала тёмные подложки всех блоков, потом сами блоки: два прохода по одной
 			# текстуре вместо чередования на каждом блоке. Пыль ударов — пакетом в конце.
-			for rock: Dictionary in blast["rocks"]:
-				_draw_atom_rock(rock, visible, age - float(rock["arc"]), true)
-			for rock: Dictionary in blast["rocks"]:
-				_draw_atom_rock(rock, visible, age - float(rock["arc"]), false)
+			_draw_atom_rocks(blast["rocks"], visible, age)
 			_atom_flush()
 
 
 ## Блок отрывается целиком и разворачивается в полёте. На ударе — короткая тяжёлая
 ## пыль, а не золотая искра. Клетки пролома и завала уже записаны в карте.
-func _draw_atom_rock(rock: Dictionary, view: Rect2, age: float, under: bool) -> void:
-	var seed: float = rock["seed"]
-	var duration: float = lerpf(0.54, ATOM_ROCK_LIFE, seed)
-	if age < 0.0 or age >= duration + 0.42:
-		return
-	var from: Vector2 = rock["from"]
-	var to: Vector2 = rock["to"]
+## Траектория считается один раз: подложка рисуется сразу, сам блок — вторым проходом.
+func _draw_atom_rocks(rocks: Array, view: Rect2, age: float) -> void:
 	var tile: float = float(World.TILE)
-	var color: Color = rock["color"]
-	if age >= duration:
-		if under or (view.has_area() and not view.has_point(to)):
-			return
-		var dust: float = (age - duration) / 0.42
-		for i in 3:
-			var offset := Vector2((float(i) - 1.0) * (6.0 + 18.0 * dust), -dust * (8.0 + 9.0 * seed))
-			var size: float = (6.0 + dust * 11.0) * (1.0 - 0.16 * float(i))
-			_atom_disc(to + offset, size, Color(color.lightened(0.25), (1.0 - dust) * 0.35))
-		return
-	var t: float = age / duration
-	var lift: float = clampf(absf(to.x - from.x) * 0.19, 13.0, 58.0) + 8.0 * seed
-	var at: Vector2 = from.lerp(to, t) - Vector2(0.0, 4.0 * t * (1.0 - t) * lift)
-	if view.has_area() and not view.has_point(at):
-		return
-	var side: float = -1.0 if to.x < from.x else 1.0
-	var size: float = tile * lerpf(0.72, 1.02, seed)
-	var atlas: Vector2i = rock["atlas"]
-	var spin: float = 0.28 + t * lerpf(2.4, 5.3, seed)
-	_atom_node.draw_set_transform(at, side * spin)
-	var box := Rect2(Vector2.ONE * (-size * 0.5), Vector2.ONE * size)
-	if under:
-		_atom_node.draw_rect(box.grow(1.0), Color(color.darkened(0.56), 0.88))
-	elif atlas.x >= 0 and DB.atlas_texture != null:
-		_atom_node.draw_texture_rect_region(DB.atlas_texture, box, Rect2(Vector2(atlas) * tile, Vector2.ONE * tile), Color(1.0, 0.92, 0.8))
-	else:
-		_atom_node.draw_rect(box, color)
+	var endless: bool = not view.has_area()
+	var flying: Array[Dictionary] = []
+	var spots := PackedVector2Array()
+	var turns := PackedFloat32Array()
+	for rock: Dictionary in rocks:
+		var local: float = age - float(rock["arc"])
+		if local < 0.0:
+			continue
+		var seed: float = rock["seed"]
+		var duration: float = lerpf(0.54, ATOM_ROCK_LIFE, seed)
+		if local >= duration + 0.42:
+			continue
+		var to: Vector2 = rock["to"]
+		if local >= duration:
+			if endless or view.has_point(to):
+				_atom_dust(to, rock["color"], (local - duration) / 0.42, seed)
+			continue
+		var from: Vector2 = rock["from"]
+		var t: float = local / duration
+		var lift: float = clampf(absf(to.x - from.x) * 0.19, 13.0, 58.0) + 8.0 * seed
+		var at: Vector2 = from.lerp(to, t) - Vector2(0.0, 4.0 * t * (1.0 - t) * lift)
+		if not endless and not view.has_point(at):
+			continue
+		var turn: float = (-1.0 if to.x < from.x else 1.0) * (0.28 + t * lerpf(2.4, 5.3, seed))
+		flying.append(rock)
+		spots.append(at)
+		turns.append(turn)
+		_atom_node.draw_set_transform(at, turn)
+		_atom_node.draw_rect(_rock_box(tile, seed).grow(1.0), Color((rock["color"] as Color).darkened(0.56), 0.88))
+	for i in flying.size():
+		var rock: Dictionary = flying[i]
+		var box: Rect2 = _rock_box(tile, rock["seed"])
+		var atlas: Vector2i = rock["atlas"]
+		_atom_node.draw_set_transform(spots[i], turns[i])
+		if atlas.x >= 0 and DB.atlas_texture != null:
+			_atom_node.draw_texture_rect_region(DB.atlas_texture, box, Rect2(Vector2(atlas) * tile, Vector2.ONE * tile), Color(1.0, 0.92, 0.8))
+		else:
+			_atom_node.draw_rect(box, rock["color"])
 	_atom_node.draw_set_transform(Vector2.ZERO)
+
+
+func _rock_box(tile: float, seed: float) -> Rect2:
+	var size: float = tile * lerpf(0.72, 1.02, seed)
+	return Rect2(Vector2.ONE * (-size * 0.5), Vector2.ONE * size)
+
+
+func _atom_dust(at: Vector2, color: Color, dust: float, seed: float) -> void:
+	for i in 3:
+		var offset := Vector2((float(i) - 1.0) * (6.0 + 18.0 * dust), -dust * (8.0 + 9.0 * seed))
+		var size: float = (6.0 + dust * 11.0) * (1.0 - 0.16 * float(i))
+		_atom_disc(at + offset, size, Color(color.lightened(0.25), (1.0 - dust) * 0.35))
 
 
 ## Светлая кромка бежит по точкам рельефа. Через стену, обрыв и пропущенный участок
@@ -1019,40 +1071,39 @@ func _draw_atom_cloud(at: Vector2, size: float, age: float) -> void:
 
 
 func _atom_cloud_shape(center: Vector2, size: Vector2, age: float, phase: float, count: int, ink: Color) -> void:
-	var first := Vector2.ZERO
-	var previous := Vector2.ZERO
+	if not _cloud_dirs.has(count):
+		var around := PackedVector2Array()
+		for i in count:
+			around.append(Vector2.from_angle(TAU * float(i) / float(count)))
+		_cloud_dirs[count] = around
+	var dirs: PackedVector2Array = _cloud_dirs[count]
+	var step: float = TAU / float(count)
+	var bend: float = 1.4 + phase
+	var slow: float = phase - age * 1.27
+	var fast: float = phase + age * 1.45
+	# Веер: центр, точка контура, следующая точка. Центры ставит fill, точку пишем в два треугольника.
+	var fan := PackedVector2Array()
+	fan.resize(count * 3)
+	fan.fill(center)
 	for i in count:
-		var a: float = TAU * float(i) / float(count)
-		var ripple: float = 1.0 + sin(a * 3.0 + 1.4 + phase) * 0.12
-		ripple += sin(a * 5.0 - age * 1.27 + phase) * 0.10 + sin(a * 9.0 + age * 1.45 + phase) * 0.033
-		var point: Vector2 = center + Vector2.from_angle(a) * size * ripple
-		if i == 0:
-			first = point
-		else:
-			_atom_triangle(center, previous, point, ink)
-		previous = point
-	_atom_triangle(center, previous, first, ink)
+		var a: float = step * float(i)
+		var ripple: float = 1.0 + sin(a * 3.0 + bend) * 0.12 + sin(a * 5.0 + slow) * 0.10 + sin(a * 9.0 + fast) * 0.033
+		var point: Vector2 = center + dirs[i] * size * ripple
+		fan[i * 3 + 1] = point
+		fan[i * 3 - 1 if i > 0 else count * 3 - 1] = point
+	_atom_points.append_array(fan)
+	var fill := PackedColorArray()
+	fill.resize(count * 3)
+	fill.fill(ink)
+	_atom_inks.append_array(fill)
 
 
 ## Клубы облака и пыль от блоков идут одним пакетом треугольников на кадр. Отдельный
 ## draw_colored_polygon и draw_circle заводят по буферу в видеопамяти на каждую фигуру:
 ## на встроенной графике десятки таких фигур в кадре роняли взрыв до 12 кадров/с.
 ## Контур клуба звёздный относительно центра, поэтому веер от центра даёт ту же заливку.
-func _atom_triangle(a: Vector2, b: Vector2, c: Vector2, ink: Color) -> void:
-	_atom_points.append(a)
-	_atom_points.append(b)
-	_atom_points.append(c)
-	_atom_inks.append(ink)
-	_atom_inks.append(ink)
-	_atom_inks.append(ink)
-
-
 func _atom_disc(center: Vector2, radius: float, ink: Color) -> void:
-	var previous: Vector2 = center + Vector2(radius, 0.0)
-	for i in range(1, ATOM_DISC_SIDES + 1):
-		var point: Vector2 = center + Vector2.from_angle(TAU * float(i) / float(ATOM_DISC_SIDES)) * radius
-		_atom_triangle(center, previous, point, ink)
-		previous = point
+	_add_fan(_atom_points, _atom_inks, _disc_fan, center, radius, ink)
 
 
 ## Отдать накопленные треугольники слою взрыва одной командой, в порядке накопления.

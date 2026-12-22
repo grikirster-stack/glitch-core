@@ -66,6 +66,8 @@ var _paint_clock: float = 0.0
 var _blast_paint_head: int = 0
 ## Клетки взрыва, отложенные до sweep_blast_paint (apply_blast_cells с paint_now = false).
 var _blast_deferred: PackedInt32Array = PackedInt32Array()
+## Метка «клетка уже ждёт в _blast_deferred», по байту на клетку мира.
+var _blast_marked: PackedByteArray = PackedByteArray()
 var _blast_decor: Dictionary[int, Vector2i] = {}
 var blast_paint_peak_us: int = 0
 
@@ -232,6 +234,7 @@ func generate(p_seed: int) -> void:
 	_blast_paint.clear()
 	_blast_paint_at.clear()
 	_blast_deferred.clear()
+	_blast_marked = PackedByteArray()
 	_blast_paint_head = 0
 	_blast_decor.clear()
 	blast_paint_peak_us = 0
@@ -4424,7 +4427,11 @@ func apply_blast_cells(changes: Dictionary[Vector2i, int], paint_now: bool = tru
 	var paints: bool = tilemap != null and not blind
 	var yard: Rect2i = yard_area()
 	var touched_yard: bool = false
-	for c in changes:
+	var has_lava: bool = lava.size() == W * H
+	# Отложенные клетки взрыва метим: клетка с соседями попадала в очередь до пяти раз.
+	if paints and not paint_now and _blast_marked.size() != W * H:
+		_blast_marked.resize(W * H)
+	for c: Vector2i in changes:
 		var idx: int = c.y * W + c.x
 		var before: int = finished[idx]
 		var after: int = changes[c]
@@ -4435,28 +4442,41 @@ func apply_blast_cells(changes: Dictionary[Vector2i, int], paint_now: bool = tru
 			collector_columns[c.x] = true
 			if c.x < surface.size() and c.y < surface[c.x] and sky_changes.size() < SKY_CHANGES_MAX:
 				sky_changes.append(idx)
-		if after == IDs.T.LAVA and lava.size() == W * H:
-			lava[idx] = LAVA_MAX
-			lava_cells.append(c)
-		elif before == IDs.T.LAVA and lava.size() == W * H:
-			# Лава застыла (атомная волна): уровень лавы снимаем, соседняя лава течёт по-новому.
-			lava[idx] = 0
-			cooled.append(c)
+		if has_lava:
+			if after == IDs.T.LAVA:
+				lava[idx] = LAVA_MAX
+				lava_cells.append(c)
+			elif before == IDs.T.LAVA:
+				# Лава застыла (атомная волна): уровень лавы снимаем, соседняя лава течёт по-новому.
+				lava[idx] = 0
+				cooled.append(c)
 		if _tile_light_pow[before] != _tile_light_pow[after]:
 			light_changes.append(c)
 		if _net_track:
 			_net_mark_tile(idx)
 		if paints:
-			_paint_later(idx, paint_now)
+			if paint_now:
+				_paint_now(idx)
+			elif _blast_marked[idx] == 0:
+				_blast_marked[idx] = 1
+				_blast_deferred.append(idx)
 			if moved:
 				if after == IDs.T.AIR and paint_now:
 					tilemap.erase_cell(c)
 				for d: Vector2i in Blast.ADJACENT:
-					var edge: Vector2i = c + d
-					if in_bounds(edge.x, edge.y):
-						_paint_later(edge.y * W + edge.x, paint_now)
+					var x: int = c.x + d.x
+					var y: int = c.y + d.y
+					if x < 0 or y < 0 or x >= W or y >= H:
+						continue
+					var edge: int = y * W + x
+					if paint_now:
+						_paint_now(edge)
+					elif _blast_marked[edge] == 0:
+						_blast_marked[edge] = 1
+						_blast_deferred.append(edge)
 			var span: Vector2i = _blast_decor.get(c.x, Vector2i(c.y, c.y))
-			_blast_decor[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
+			if c.y <= span.x or c.y >= span.y:
+				_blast_decor[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
 		touched_yard = touched_yard or yard.has_point(c)
 	tiles = finished
 	if not moved_edges.is_empty():
@@ -4479,12 +4499,9 @@ func apply_blast_cells(changes: Dictionary[Vector2i, int], paint_now: bool = tru
 		_yard_cell_changed()
 
 
-func _paint_later(idx: int, now: bool) -> void:
-	if now:
-		_blast_paint.append(idx)
-		_blast_paint_at.append(0.0)
-	else:
-		_blast_deferred.append(idx)
+func _paint_now(idx: int) -> void:
+	_blast_paint.append(idx)
+	_blast_paint_at.append(0.0)
 
 
 ## Отложенные клетки взрыва — в очередь покраски по удалённости от center: клетка на
@@ -4498,20 +4515,14 @@ func sweep_blast_paint(center: Vector2i, rx: int, ry: int, life: float) -> void:
 	var aspect: float = float(maxi(ry, 1)) / float(maxi(rx, 1))
 	for i in _blast_deferred.size():
 		var idx: int = _blast_deferred[i]
-		var d: Vector2 = Vector2(float(idx % W - center.x), float(idx / W - center.y) / aspect)
-		var k: int = mini(int(d.length() / float(maxi(rx, 1)) * 1000000.0), 2000000)
-		keys[i] = (k << 32) | idx
+		_blast_marked[idx] = 0
+		var d := Vector2(float(idx % W - center.x), float(idx / W - center.y) / aspect)
+		keys[i] = (mini(int(d.length() / float(maxi(rx, 1)) * 1000000.0), 2000000) << 32) | idx
 	keys.sort()
 	var now: float = _paint_clock
-	var last: int = -1
 	for key in keys:
-		var idx: int = key & 0xFFFFFFFF
-		if idx == last:
-			continue
-		last = idx
-		var at: float = now + lerpf(0.055, life, minf(float(key >> 32) / 1000000.0, 1.0))
-		_blast_paint.append(idx)
-		_blast_paint_at.append(at)
+		_blast_paint.append(key & 0xFFFFFFFF)
+		_blast_paint_at.append(now + lerpf(0.055, life, minf(float(key >> 32) / 1000000.0, 1.0)))
 	_blast_deferred.clear()
 
 

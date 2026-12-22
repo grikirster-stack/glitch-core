@@ -133,6 +133,8 @@ func ignite(uid: int, time: float = -1.0) -> String:
 	by_beam = false
 	fuse_left = minf(time if time > 0.0 else fuse_time(), NET_FUSE_MAX)
 	lights += 1
+	if atomic():
+		Blast.warm(radius())
 	_hiss_t = 0.0
 	queue_redraw()
 	return ""

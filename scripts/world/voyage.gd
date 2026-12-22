@@ -163,7 +163,8 @@ var links_node: Links = null
 var hold: WorldHold = WorldHold.new()
 ## Название мира, куда идёт рейс созвездия: для экрана полёта и «Посадка!».
 var _link_title: String = ""
-## К чему сейчас ведёт карточка «Сейчас» у склада: доска склада или сундук у неё (IDs.I.NONE —
+## К чему сейчас ведёт карточка «Сейчас» у склада: доска склада или сундук у неё — или сундук и
+## копилка начатого хозяйства (FarmGoal), пока склада нет (IDs.I.NONE —
 ## карточка о другом). Пишут card и _store_item_card, читает store_spent.
 var store_step: int = IDs.I.NONE
 ## Клиент: прилетел в соседний мир — на посадке сказать, что это за мир.
@@ -1709,6 +1710,11 @@ func card(always: bool = false) -> Dictionary:
 		return {}
 	if not has_rocket and visited.has(tb) and target == "":
 		return {}   # новых биомов нет (только обратные рейсы) — карточка о другом
+	# Склад ещё не начат, а начатому хозяйству не хватает сундука или копилки: сначала они.
+	var farm: Dictionary = FarmGoal.card(Game.player)
+	if not farm.is_empty():
+		store_step = int(farm["item"])
+		return farm
 	return _store_item_card(IDs.I.STORAGE, World.cell_to_world(Game.base_mark_cell()), title)
 
 

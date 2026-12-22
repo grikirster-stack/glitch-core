@@ -23784,6 +23784,78 @@ msgstr "mailbox is full: collect the fish or make room in the fish bank"
 msgid "ящику нужен работник"
 msgstr "the box needs a worker"
 
+#: scripts/world/farm_goal.gd
+msgid "Верстак ждёт сундук"
+msgstr "Workbench needs a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Готовое лежит на земле — забери его"
+msgstr "It is ready and on the ground — pick it up"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь железную руду"
+msgstr "Mine iron ore"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — копилка"
+msgstr "Ore makes ingots, ingots make a fish bank"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — сундук"
+msgstr "Ore makes ingots, ingots make a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Корзина ждёт сундук"
+msgstr "Basket needs a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Пенёк ждёт сундук"
+msgstr "Stump needs a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Освободи место в рюкзаке"
+msgstr "Make room in your backpack"
+
+#: scripts/world/farm_goal.gd
+msgid "Подбери вещь с земли"
+msgstr "Pick the item up off the ground"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку рядом с местом работы и положи рыбки"
+msgstr "Put a fish bank near the workplace and add fish"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку у работника"
+msgstr "Place a fish bank near workers"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у верстака"
+msgstr "Put a chest by the workbench"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у корзины"
+msgstr "Put a chest by the basket"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у пенька"
+msgstr "Put a chest by the stump"
+
+#: scripts/world/farm_goal.gd
+msgid "Работники ждут копилку"
+msgstr "Workers need a fish bank"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай железный слиток"
+msgstr "Craft an iron ingot"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай копилку"
+msgstr "Craft a fish bank"
+
+#: scripts/world/farm_goal.gd
+msgid "Сундук — не дальше %d клеток от места работы"
+msgstr "Keep the chest within %d tiles of the workplace"
+
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
 msgstr "Left in the puddle: %s."
