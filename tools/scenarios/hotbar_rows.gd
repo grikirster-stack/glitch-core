@@ -29,6 +29,9 @@ func run() -> void:
 	if tc == null:
 		finish()
 		return
+	# До set_enabled: он сам ставит «телефон». Снятое после него возвращало следующим сценариям
+	# подсказки «Тапни» вместо «ПКМ».
+	var touch0: bool = UI.touch_on
 	tc.set_enabled(true)
 	var saved: Array = []
 	for s in player.inv.slots:
@@ -51,7 +54,6 @@ func run() -> void:
 	var k0: float = tc.force_k
 	var insets0: Vector4 = tc.force_insets
 	var build0: bool = tc.build_mode
-	var touch0: bool = UI.touch_on
 	player.apply_hotbar_size(Inventory.HOTBAR_MAX)
 	_fill_kit()
 	await _place_door_and_bed()

@@ -197,7 +197,16 @@ var stick_radius: float = STICK_R
 ## Отклонение джойстика, длина ≤ 1.
 var stick_vec: Vector2 = Vector2.ZERO
 
+## Кнопки и круг джойстика. Каждый круг, дуга и многоугольник заводят по буферу в видеопамяти,
+## поэтому слой перерисовывается, только когда сменился вид кнопки, а не на каждом движении пальца.
+## Всё, что меняется каждый кадр, — в своих слоях, детях этого: прозрачность у них общая.
 var _pad: Control = null
+var _aim_pad: Control = null    ## рамка клетки и кольцо радиуса; под кнопками
+var _knob: Control = null       ## ручка джойстика: нарисована один раз, ездит положением
+var _arc_pad: Control = null    ## дуги заряда Q и удержания E
+var _knob_held: bool = false
+## Сколько раз рисовался слой кнопок (сценарий touch_pad_paint).
+var pad_paints: int = 0
 var _layout_size: Vector2 = Vector2.ZERO
 ## Размер интерфейса, под который посчитана раскладка (UI.ui_scale).
 var _layout_ui: float = 1.0
@@ -294,6 +303,8 @@ var _keys: Dictionary = {}
 var _mbtn: Dictionary = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
 var _key: PackedInt32Array = PackedInt32Array()
 var _last_key: PackedInt32Array = PackedInt32Array()
+## Последний ключ без ячеек, которые живут в своих слоях (_look_key).
+var _last_look: PackedInt32Array = PackedInt32Array()
 
 
 func _ready() -> void:
@@ -310,11 +321,11 @@ func _ready() -> void:
 			_keys[int(b["key"])] = false
 	for k in [KEY_A, KEY_D, KEY_W, KEY_S]:
 		_keys[k] = false
-	_pad = Control.new()
-	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_pad.draw.connect(_draw_pad)
-	add_child(_pad)
+	_pad = _layer_on(self, _draw_pad)
+	_aim_pad = _layer_on(_pad, _draw_aim_layer)
+	_aim_pad.show_behind_parent = true
+	_arc_pad = _layer_on(_pad, _draw_arcs)
+	_knob = _layer_on(_pad, _draw_knob)
 	# --touch до разделителя -- (снимок HUD через --script) попадает в engine args,
 	# после -- в user args. Читаем оба, иначе плашка на кадре не включается.
 	var forced: bool = OS.get_cmdline_user_args().has("--touch") or OS.get_cmdline_args().has("--touch")
@@ -323,6 +334,23 @@ func _ready() -> void:
 		# Проверка на ПК: ЛКМ шлёт касание — кнопки и джойстик жмутся мышью.
 		Input.emulate_touch_from_mouse = true
 	set_enabled(touch or forced)
+
+
+func _layer_on(parent: Node, painter: Callable) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.draw.connect(painter)
+	return c
+
+
+## Перерисовать все слои: сменились раскладка, вид кнопок или показ.
+func _repaint() -> void:
+	_pad.queue_redraw()
+	_aim_pad.queue_redraw()
+	_arc_pad.queue_redraw()
+	_knob.queue_redraw()
 
 
 ## Включить или выключить сенсорное управление (сценарии включают его сами).
@@ -355,7 +383,7 @@ func _show_controls() -> void:
 	reveal_armed = false
 	if _pad != null:
 		_pad.modulate = Color(1, 1, 1, 1)
-		_pad.queue_redraw()
+		_repaint()
 
 
 ## Погасить до конца: альфа 0, ввод выключен, следующее касание вернёт.
@@ -555,7 +583,7 @@ func _relayout() -> void:
 	_layout_creative = Game.creative
 	_layout_insets = safe_insets(_layout_size)
 	_layout(_layout_size)
-	_pad.queue_redraw()
+	_repaint()
 
 
 ## Портрет — как HUD._compute_layout: тач и высота > 1.2 ширины. Иначе ландшафт.
@@ -1615,9 +1643,31 @@ func _process(delta: float) -> void:
 	_fill_key()
 	if _key != _last_key:
 		_last_key = _key.duplicate()
-		_pad.queue_redraw()
+		var look: PackedInt32Array = _look_key()
+		if look != _last_look:
+			_last_look = look
+			_repaint()
+		else:
+			_arc_pad.queue_redraw()
+			_aim_pad.queue_redraw()
 	elif (_world_finger >= 0 or _world_ghost > 0) and _active():
-		_pad.queue_redraw()   # рамка цели и кольцо радиуса едут за камерой
+		_aim_pad.queue_redraw()   # рамка цели и кольцо радиуса едут за камерой
+	_knob.position = stick_center + stick_vec * (stick_radius - KNOB_R * stick_radius / STICK_R * 0.5)
+	if _knob_held != (_stick_finger >= 0):
+		_knob_held = _stick_finger >= 0
+		_knob.queue_redraw()
+
+
+## Ключ вида кнопок: без отклонения джойстика, заряда Q (кроме «плюха»), удержания E и пальца
+## на мире — их рисуют ручка, слой дуг и слой рамки.
+func _look_key() -> PackedInt32Array:
+	var look: PackedInt32Array = _key.duplicate()
+	look[2] = 0
+	look[3] = 0
+	look[9] = _key[9] & 32
+	look[11] = 0
+	look[12] = 0
+	return look
 
 
 ## Отсчёт бездействия и плавное гашение. Тикает в физике: сценарии ждут
@@ -1682,7 +1732,9 @@ func _fill_key() -> void:
 	# Ячейка 15 была кнопкой «укрытие» (#705), теперь — счётчик зовов хозяйства. Номера остальных
 	# не сдвигаем: их читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
 	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2) \
-			| (16 if MapEditor.waiting() else 0)
+			| (16 if MapEditor.waiting() else 0) \
+			| (32 if Game.creative and Game.is_night() else 0) \
+			| (64 if UI.pause != null and UI.pause.visible else 0)   # месяц на кнопке часов; пауза прячет кнопки
 	_key[11] = int(p.task_progress * 24.0)
 	# Палец на мире и отпущенный короткий тап (_world_ghost): пока идёт любой из них, рисуются
 	# кольцо радиуса и рамка клетки. Без тапа в ключе кольцо после него оставалось на экране
@@ -1701,13 +1753,13 @@ func _fill_key() -> void:
 
 
 func _draw_pad() -> void:
+	pad_paints += 1
 	if not _active() or controls_alpha <= 0.0:
 		return
 	var font: Font = ThemeDB.fallback_font
 	var blocking: bool = UI.blocking()
 	var p: Player = _player()
 	if not blocking:
-		_draw_aim(p)
 		_draw_stick()
 	for b in BUTTONS:
 		var id: String = String(b["id"])
@@ -1759,6 +1811,11 @@ func e_caption() -> String:
 	return tr("держи") if _e_hold() else tr("действие")
 
 
+func _draw_aim_layer() -> void:
+	if _active() and controls_alpha > 0.0 and not UI.blocking():
+		_draw_aim(_player())
+
+
 ## Пока палец на мире: кольцо радиуса, рамка клетки и, в стройке, стрелка
 ## ориентации (#149, #310). Стрелка — куда встанет блок или куда повернётся
 ## машина после отпускания. До отпускания ничего не тратится.
@@ -1768,7 +1825,7 @@ func _draw_aim(p: Player) -> void:
 	var xf: Transform2D = get_viewport().get_canvas_transform()
 	var zoom: float = xf.get_scale().x
 	var col: Color = C_BUILD if build_mode else C_DIG
-	_pad.draw_arc(xf * p.global_position, Player.REACH * zoom, 0.0, TAU, 64,
+	_aim_pad.draw_arc(xf * p.global_position, Player.REACH * zoom, 0.0, TAU, 64,
 			Color(col, 0.22 if aim_cell != NO_CELL else 0.45), 1.5 * _k, true)
 	if aim_cell == NO_CELL:
 		return
@@ -1778,12 +1835,12 @@ func _draw_aim(p: Player) -> void:
 		# Рамка по дереву целиком: видно, что рубим именно его.
 		var pr: Rect2 = aim_plant.hit_rect()
 		var sr: Rect2 = Rect2(xf * pr.position, pr.size * zoom)
-		_pad.draw_rect(sr, Color(col, 0.10))
-		_pad.draw_rect(sr.grow(1.0), Color(col, 0.85), false, 2.0)
+		_aim_pad.draw_rect(sr, Color(col, 0.10))
+		_aim_pad.draw_rect(sr.grow(1.0), Color(col, 0.85), false, 2.0)
 		return
 	var r: Rect2 = Rect2(xf * Vector2(aim_cell * World.TILE), Vector2(World.TILE, World.TILE) * zoom)
-	_pad.draw_rect(r, Color(col, 0.18))
-	_pad.draw_rect(r.grow(1.0), Color(col, 0.95), false, 2.5)
+	_aim_pad.draw_rect(r, Color(col, 0.18))
+	_aim_pad.draw_rect(r.grow(1.0), Color(col, 0.95), false, 2.5)
 	if build_mode and not aim_foe:
 		_draw_aim_arrow(r, col)
 
@@ -1803,8 +1860,9 @@ func _draw_aim_arrow(r: Rect2, col: Color) -> void:
 	var tip: Vector2 = c + dir * r.size.x * 0.38
 	var back: Vector2 = c - dir * r.size.x * 0.12
 	var side: Vector2 = Vector2(-dir.y, dir.x) * r.size.x * 0.16
-	_pad.draw_line(c - dir * r.size.x * 0.28, tip, Color(col, 0.95), maxf(2.0, 2.5 * _k))
-	_pad.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color(col, 0.95))
+	_aim_pad.draw_line(c - dir * r.size.x * 0.28, tip, Color(col, 0.95), maxf(2.0, 2.5 * _k))
+	_aim_pad.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color(col, 0.95))
+
 
 func _draw_stick() -> void:
 	var c: Vector2 = stick_center
@@ -1820,10 +1878,32 @@ func _draw_stick() -> void:
 		var back: Vector2 = tip - d * s
 		var side: Vector2 = Vector2(-d.y, d.x) * s * 0.8
 		_pad.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), a)
-	var knob: Vector2 = c + stick_vec * (r - KNOB_R * k * 0.5)
-	var held_now: bool = _stick_finger >= 0
-	_pad.draw_circle(knob, KNOB_R * k, Color(0.75, 0.9, 1.0, 0.78 if held_now else 0.40))
-	_pad.draw_arc(knob, KNOB_R * k, 0.0, TAU, 32, Color(1, 1, 1, 0.55), 2.0 * k, true)
+
+
+## Ручка джойстика вокруг начала координат своего слоя: место ей ставит _process.
+func _draw_knob() -> void:
+	if not _active() or controls_alpha <= 0.0 or UI.blocking():
+		return
+	var k: float = stick_radius / STICK_R
+	_knob.draw_circle(Vector2.ZERO, KNOB_R * k, Color(0.75, 0.9, 1.0, 0.78 if _stick_finger >= 0 else 0.40))
+	_knob.draw_arc(Vector2.ZERO, KNOB_R * k, 0.0, TAU, 32, Color(1, 1, 1, 0.55), 2.0 * k, true)
+
+
+## Перезарядка импульса и прогресс удержания E — дугой по кромке кнопки.
+func _draw_arcs() -> void:
+	var p: Player = _player()
+	if p == null or not _active() or controls_alpha <= 0.0:
+		return
+	var blocking: bool = UI.blocking()
+	if _shown("q", blocking) and p.impulse_charge() < 1.0:
+		_draw_arc_on("q", p.impulse_charge(), _k)
+	if _shown("e", blocking) and p.task_progress > 0.0:
+		_draw_arc_on("e", p.task_progress, stick_radius / STICK_R)
+
+
+func _draw_arc_on(id: String, frac: float, k: float) -> void:
+	_arc_pad.draw_arc(btn_center[id], float(btn_radius[id]) - 3.0 * k, -PI * 0.5,
+			-PI * 0.5 + TAU * clampf(frac, 0.0, 1.0), 40, Color(0.4, 0.9, 1.0, 0.9), 4.0 * k, true)
 
 
 func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, p: Player) -> void:
@@ -1980,15 +2060,6 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 		cs -= 1
 	_pad.draw_string(font, Vector2(c.x - r, c.y + r * 0.62), cap, HORIZONTAL_ALIGNMENT_CENTER,
 			r * 2.0, cs, Color(1, 1, 1, 0.82))
-	# Перезарядка импульса и прогресс удержания E — дугой по кромке.
-	var frac: float = -1.0
-	if id == "q" and p.impulse_charge() < 1.0:
-		frac = p.impulse_charge()
-	elif id == "e" and p.task_progress > 0.0:
-		frac = p.task_progress
-	if frac >= 0.0:
-		_pad.draw_arc(c, r - 3.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf(frac, 0.0, 1.0), 40,
-				Color(0.4, 0.9, 1.0, 0.9), 4.0 * k, true)
 	# Хозяйству нужна лапа хозяина — на кнопке журнала оранжевый значок с числом заторов
 	# (доска: журнал, вкладка «Хозяйство»).
 	if id == "journal" and farm_asks() > 0:
