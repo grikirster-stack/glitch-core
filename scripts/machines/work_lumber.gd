@@ -94,6 +94,48 @@ func _tree() -> int:
 	return best
 
 
+## Сколько брёвен за смену даёт в среднем дерево вида info: срубленное растёт grow секунд, а
+## смена — DAY_LENGTH. У гриба — брёвна ножки (extra): прилавок покупает их, а не шляпки.
+static func logs_a_shift(info: Dictionary) -> float:
+	var logs: int = int(info.get("logs", 0)) if int(info.get("log_item", IDs.I.LOG)) == IDs.I.LOG else 0
+	for ex in info.get("extra", []):
+		if int(ex[0]) == IDs.I.LOG:
+			logs += int(ex[1])
+	return float(logs) * minf(1.0, Balance.DAY_LENGTH / maxf(1.0, float(info.get("grow", 1.0))))
+
+
+## Сколько брёвен стоит зарплата за смену: рыбку прилавок даёт за столько (Farm.GOODS).
+static func pay_logs() -> float:
+	for g in Farm.GOODS:
+		if int(g[0]) == IDs.I.LOG:
+			return float(Balance.WORKER_PAY) * float(g[1]) / float(g[2])
+	return 0.0
+
+
+## Сколько ещё таких же деревьев посадить, чтобы брёвна окупили рыбку за смену (0 — хватает
+## или деревьев рядом нет вовсе: об этом скажет setup_word).
+func trees_short() -> int:
+	var logs: float = 0.0
+	var trees: int = 0
+	for i in World.plants.size():
+		if _reach(i).x == 9999:
+			continue
+		logs += logs_a_shift(Game._plant_info(i))
+		trees += 1
+	if logs <= 0.0:
+		return 0
+	return ceili(maxf(0.0, pay_logs() - logs) / (logs / float(trees)))
+
+
+## Роща мала: лесоруб работает, а рыбку свою не окупает. Бревно заказано в ящике рядом —
+## рубит он не на продажу, и совет не нужен.
+func advice() -> String:
+	if order_left(IDs.I.LOG) >= 0:
+		return ""
+	var short: int = trees_short()
+	return Tr.pack("роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d", [short]) if short > 0 else ""
+
+
 ## Счёт на бумаге: взрослых деревьев нет — через сколько секунд дорастёт первый росток в
 ## досягаемости.
 func paper_wait() -> float:

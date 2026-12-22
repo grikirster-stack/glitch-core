@@ -13525,6 +13525,10 @@ msgid "Счёт этого кольца обнулён."
 msgstr "Bu potanın skoru sıfırlandı."
 
 #: scripts/machines/work_basket.gd
+msgid "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток"
+msgstr "oduncu meyve ağaçlarını kesiyor — kütüğü onlardan %d kareden uzağa taşı"
+
+#: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
 msgstr "bekliyor: meyveler daha olgunlaşıyor"
 
@@ -13860,6 +13864,10 @@ msgid "сторожит по ночам у поста"
 msgstr "geceleri kulübede nöbet tutuyor"
 
 #: scripts/machines/work_lumber.gd
+msgid "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d"
+msgstr "koru küçük, oduncunun balığını çıkarmıyor — kütüğün yanına dikilecek ağaç: %d"
+
+#: scripts/machines/work_lumber.gd
 msgid "брёвен за смену %d"
 msgstr "bugün kütük: %d"
 
@@ -14077,6 +14085,10 @@ msgstr "satıyor"
 #: scripts/machines/work_seller.gd
 msgid "стоит за прилавком"
 msgstr "tezgâhta duruyor"
+
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "İpucu: %s."
 
 #: scripts/machines/workplace.gd
 msgid "%s ждёт котика-ниндзя"

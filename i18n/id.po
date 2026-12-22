@@ -13508,6 +13508,10 @@ msgid "Счёт этого кольца обнулён."
 msgstr "Skor ring ini diatur ulang."
 
 #: scripts/machines/work_basket.gd
+msgid "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток"
+msgstr "penebang menebang pohon buahnya — pindahkan tunggul lebih dari %d petak dari sana"
+
+#: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
 msgstr "menunggu: buah belum matang"
 
@@ -13843,6 +13847,10 @@ msgid "сторожит по ночам у поста"
 msgstr "berjaga malam di pos"
 
 #: scripts/machines/work_lumber.gd
+msgid "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d"
+msgstr "hutannya kecil, belum cukup untuk upah penebang — tanam lagi pohon di dekat tunggul: %d"
+
+#: scripts/machines/work_lumber.gd
 msgid "брёвен за смену %d"
 msgstr "kayu hari ini %d"
 
@@ -14060,6 +14068,10 @@ msgstr "berjualan"
 #: scripts/machines/work_seller.gd
 msgid "стоит за прилавком"
 msgstr "menjaga lapak"
+
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "Saran: %s."
 
 #: scripts/machines/workplace.gd
 msgid "%s ждёт котика-ниндзя"
