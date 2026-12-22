@@ -23746,6 +23746,78 @@ msgstr "kotak pos penuh: ambil ikan atau kosongkan celengan"
 msgid "ящику нужен работник"
 msgstr "kotak butuh pekerja"
 
+#: scripts/world/farm_goal.gd
+msgid "Верстак ждёт сундук"
+msgstr "Meja kerja menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Готовое лежит на земле — забери его"
+msgstr "Sudah jadi dan ada di tanah — ambillah"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь железную руду"
+msgstr "Gali bijih besi"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — копилка"
+msgstr "Bijih jadi batang, batang jadi celengan"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — сундук"
+msgstr "Bijih jadi batang, batang jadi peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Корзина ждёт сундук"
+msgstr "Keranjang menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Пенёк ждёт сундук"
+msgstr "Tunggul menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Освободи место в рюкзаке"
+msgstr "Kosongkan tempat di ransel"
+
+#: scripts/world/farm_goal.gd
+msgid "Подбери вещь с земли"
+msgstr "Ambil barang dari tanah"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку рядом с местом работы и положи рыбки"
+msgstr "Pasang celengan di dekat tempat kerja dan isi ikan"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку у работника"
+msgstr "Pasang celengan di dekat pekerja"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у верстака"
+msgstr "Pasang peti di dekat meja kerja"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у корзины"
+msgstr "Pasang peti di dekat keranjang"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у пенька"
+msgstr "Pasang peti di dekat tunggul"
+
+#: scripts/world/farm_goal.gd
+msgid "Работники ждут копилку"
+msgstr "Pekerja menunggu celengan"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай железный слиток"
+msgstr "Buat batang besi"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай копилку"
+msgstr "Buat celengan"
+
+#: scripts/world/farm_goal.gd
+msgid "Сундук — не дальше %d клеток от места работы"
+msgstr "Peti dalam %d petak dari tempat kerja"
+
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
 msgstr "Sisa di kubangan: %s."

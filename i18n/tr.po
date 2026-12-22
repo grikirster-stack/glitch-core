@@ -23768,6 +23768,78 @@ msgstr "posta kutusu dolu: balıkları al veya kumbarada yer aç"
 msgid "ящику нужен работник"
 msgstr "kutuya işçi lazım"
 
+#: scripts/world/farm_goal.gd
+msgid "Верстак ждёт сундук"
+msgstr "Çalışma masası sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Готовое лежит на земле — забери его"
+msgstr "Hazır, yerde duruyor — al onu"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь железную руду"
+msgstr "Demir cevheri çıkar"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — копилка"
+msgstr "Cevherden külçe, külçeden kumbara"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — сундук"
+msgstr "Cevherden külçe, külçeden sandık"
+
+#: scripts/world/farm_goal.gd
+msgid "Корзина ждёт сундук"
+msgstr "Sepet sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Пенёк ждёт сундук"
+msgstr "Kütük sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Освободи место в рюкзаке"
+msgstr "Çantanda yer aç"
+
+#: scripts/world/farm_goal.gd
+msgid "Подбери вещь с земли"
+msgstr "Eşyayı yerden al"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку рядом с местом работы и положи рыбки"
+msgstr "Çalışma yerinin yanına kumbara koy ve içine balık koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку у работника"
+msgstr "İşçinin yanına kumbara koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у верстака"
+msgstr "Çalışma masasının yanına sandık koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у корзины"
+msgstr "Sepetin yanına sandık koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у пенька"
+msgstr "Kütüğün yanına sandık koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Работники ждут копилку"
+msgstr "İşçiler kumbara bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай железный слиток"
+msgstr "Demir külçe yap"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай копилку"
+msgstr "Kumbara yap"
+
+#: scripts/world/farm_goal.gd
+msgid "Сундук — не дальше %d клеток от места работы"
+msgstr "Sandık çalışma yerine en fazla %d kare uzakta olsun"
+
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
 msgstr "Su birikintisinde kalan: %s."
