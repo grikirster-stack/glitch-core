@@ -898,7 +898,7 @@ func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
-	var fading: bool = _age_notes(delta)
+	_age_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
 	if not is_visible_in_tree():
 		stat_us += Time.get_ticks_usec() - t0
@@ -929,7 +929,7 @@ func _process(delta: float) -> void:
 		_bell_swing = maxf(0.0, _bell_swing - delta * 1.2)
 		if _bell_btn != null:
 			_bell_btn.queue_redraw()
-	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 or wave_on or popping \
+	var anim: bool = damage_flash > 0.0 or disc_t > 0.0 or wave_on or popping \
 			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
 	# Взяли геймпад или вернулись к клавиатуре: подсказка управления — другими кнопками.
@@ -1016,8 +1016,9 @@ func _fill_key() -> void:
 	_ensure_layout()   # #159: раскладка сменилась (размер, тач-кнопки, строки) — перерисовать
 	_key[62] = _lay_sig
 	_key[39] = night_countdown
-	# Ячейки ключа [41..44] свободны (там был индикатор мощности): они всегда 0.
+	# Ячейки ключа [42..44] свободны (там был индикатор мощности): они всегда 0.
 	_key[40] = 1 if _yard_intro_on() else 0   # показ двора кончился — пора подсказке управления
+	_key[41] = _notes_fade_key()             # строка ленты гаснет ступенями, а не каждый кадр
 	_key[45] = 1 if Game.is_night() else 0    # скобки опасности и метка суток (V6)
 	# Карточка «Сейчас» (#160): иконка, счётчик и виден ли маркер. Текст — в _state_hash.
 	_key[63] = card_icon + (100 if card_mix else 0)
@@ -6331,7 +6332,7 @@ func _draw() -> void:
 			if ni < 0 or ni >= notes.size():
 				continue
 			var n: Dictionary = notes[ni]
-			var a: float = clampf(float(n["ttl"]) / 1.5, 0.0, 1.0)
+			var a: float = float(note_fade_step(float(n["ttl"]))) / float(NOTE_FADE_STEPS)
 			var tw: float = _tw(String(lines[i]), nf)
 			var icon_id: int = int(n.get("icon", 0))
 			var pad: float = 22.0 if icon_id > 0 else 0.0
@@ -6712,7 +6713,28 @@ func _note_featured() -> int:
 	return notes.size() - 1
 
 
-## Кадр прошёл: время оповещений. true — какое-то гаснет (ленту рисуем каждый кадр).
+## Строка гаснет последние NOTE_FADE секунд — NOTE_FADE_STEPS ступенями. Каждый кадр ради неё
+## перерисовывался бы весь слой HUD; ступень раз в 0,1 с глаз не ловит.
+const NOTE_FADE: float = 1.5
+const NOTE_FADE_STEPS: int = 15
+
+
+## Ступень видимости строки: NOTE_FADE_STEPS — видна целиком, 0 — погасла.
+static func note_fade_step(ttl: float) -> int:
+	return clampi(ceili(ttl / NOTE_FADE * float(NOTE_FADE_STEPS)), 0, NOTE_FADE_STEPS)
+
+
+## Ступени всех гаснущих строк одним числом — для ключа слоя. 0 — никто не гаснет.
+func _notes_fade_key() -> int:
+	var fade: int = 0
+	for note in notes:
+		var step: int = note_fade_step(float(note["ttl"]))
+		if step < NOTE_FADE_STEPS:
+			fade = (fade * (NOTE_FADE_STEPS + 1) + step + 1) & 0x7fffffff
+	return fade
+
+
+## Кадр прошёл: время оповещений. true — какое-то гаснет.
 ## Длинное оповещение, которое ещё не прочитано и не развёрнуто, ждёт своей очереди: его время
 ## не идёт; у развёрнутого убывает и «сколько ещё читать». Не идёт оно и у короткого, которое
 ## ещё не успели прочесть ("show"), пока лента показывает другие, — не дольше NOTE_WAIT_MAX.
@@ -6743,7 +6765,7 @@ func _age_notes(delta: float) -> bool:
 			if need - delta <= 0.0:
 				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
 		notes[i]["ttl"] = float(notes[i]["ttl"]) - delta
-		if float(notes[i]["ttl"]) > 0.0 and float(notes[i]["ttl"]) < 1.5:
+		if float(notes[i]["ttl"]) > 0.0 and float(notes[i]["ttl"]) < NOTE_FADE:
 			fading = true
 		i -= 1
 	# Гаснут после прохода: повтор уходит в том же кадре, что и строка, вместе с которой его читали.

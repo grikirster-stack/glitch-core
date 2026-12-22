@@ -1062,6 +1062,13 @@ func _walk(delta: float) -> void:
 			c["x"] = float(c["x"]) + WALK_PX * delta
 
 
+## Прилавок с очередью: покупатели стоят и ходят по дорожке, а она спускается и поднимается
+## ступеньками (LANE_CELLS).
+func paint_seen() -> bool:
+	var reach: float = float((LANE_CELLS + 5) * World.TILE)
+	return OnScreen.sees(self, Rect2(-reach, -reach, 2.0 * reach, 2.0 * reach))
+
+
 func _in_view(at: Vector2) -> bool:
 	if not is_inside_tree():
 		return false

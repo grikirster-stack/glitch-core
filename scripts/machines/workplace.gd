@@ -1192,6 +1192,20 @@ func _in_view(at: Vector2) -> bool:
 	return get_viewport_rect().grow(VIEW_MARGIN * absf(xf.get_scale().x)).has_point(xf * at)
 
 
+## Видно ли место или его работника: он в ходке уходит от места далеко. Удочки, корзины и
+## носильщик на другом конце хозяйства работают, но картинку не пересобирают.
+func paint_seen() -> bool:
+	if OnScreen.sees(self, paint_box()):
+		return true
+	return worker > 0 and is_inside_tree() \
+			and OnScreen.view(self).has_point(global_position + draw_offset() + Vector2(worker_spot()["at"]))
+
+
+## Габарит рисунка места с работником у него, px от середины клетки (без ходки).
+func paint_box() -> Rect2:
+	return Rect2(-24.0, -48.0, 48.0, 64.0)
+
+
 ## Идёт ли работник сейчас сквозь твёрдую клетку: at — его ноги (локально). Так бывает,
 ## только когда дороги к цели нет и место ведёт его напрямик (worker_spot): стена ему не
 ## помеха, а зрителю её видно. Дверь домика — не стена: её он открывает.

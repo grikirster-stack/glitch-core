@@ -3,7 +3,11 @@ extends ScenarioBase
 ## перерисовок уходила на жителей, дома, кусты и великана, которых на экране нет.
 ##  * житель рядом перерисовывается каждый кадр, далёкий — ни разу, но живёт дальше;
 ##  * герой пришёл к далёкому — тот снова рисуется: на экране никто не застыл;
-##  * тактов физики на кадр три — герой перерисован один раз, а не три.
+##  * тактов физики на кадр три — герой перерисован один раз, а не три;
+##  * дерево в покое не перерисовывается и на экране, а потрясли его или сорвали яблоко — рисуется
+##    заново; срубили — рисунок пропал;
+##  * корзина с работником на экране рисуется каждый кадр, за краем — ни разу, вернулись — снова;
+##  * строка ленты гаснет ступенями: ключ слоя HUD меняется раз в 0,1 с, а не каждый кадр.
 
 const FRAMES: int = 30
 
@@ -55,11 +59,114 @@ func run() -> void:
 	Engine.physics_ticks_per_second = ticks0
 	ok("герой перерисован раз в кадр, а не на каждый такт физики", ticks >= FRAMES * 2 and drawn >= FRAMES - 2
 			and drawn <= FRAMES + 2, "кадров %d, тактов %d, перерисовок %d" % [FRAMES, ticks, drawn])
+	await _farm(near)
+	_fade()
 	player.position = pos0
 	player.vel = Vector2.ZERO
 	player.invuln = invuln0
 	await _frames(4)
 	finish()
+
+
+## Гаснущая строка ленты: сколько раз за её полторы секунды сменится ключ слоя HUD.
+func _fade() -> void:
+	var hud: HUD = UI.hud
+	if hud == null:
+		ok("HUD есть", false)
+		return
+	var kept: Array = hud.notes
+	hud.notes = [{"text": "проба", "color": Color.WHITE, "ttl": HUD.NOTE_FADE + 0.5}]
+	var still: bool = hud._notes_fade_key() == 0
+	var changes: int = 0
+	var frames: int = 0
+	var was: int = 0
+	while not hud.notes.is_empty() and frames < 300:
+		hud._age_notes(1.0 / 60.0)
+		frames += 1
+		var now: int = hud._notes_fade_key()
+		if now != was:
+			changes += 1
+		was = now
+	hud.notes = kept
+	ok("строка ленты гаснет ступенями, а не каждый кадр", still and changes >= 10
+			and changes <= HUD.NOTE_FADE_STEPS + 1, "смен %d за %d кадров" % [changes, frames])
+
+
+## Дерево в покое и рабочее место: away — житель, у которого их не видно.
+func _farm(away: Node2D) -> void:
+	var tree: Plant = null
+	for p: Plant in World.plants:
+		if p.kind == "apple" and p.alive and p.grown() and p.dna == 0 and p.variant() == "apple" \
+				and p.global_position.distance_to(away.global_position) > 1200.0:
+			tree = p
+			break
+	if tree == null:
+		ok("в мире есть яблоня вдали от улицы", false)
+		return
+	var full: int = int(Plant.info("apple")["max"])
+	Game.flora[tree.index] = full
+	await _go_to(tree)
+	await _frames(60)
+	_hear(tree)
+	var drawn: int = await _paints(tree)
+	ok("дерево в покое на экране не перерисовывается", OnScreen.sees(tree, Plant.DRAWN) and drawn == 0,
+			"перерисовок %d за %d кадров" % [drawn, FRAMES])
+	tree.shake()
+	drawn = await _paints(tree)
+	ok("потрясли — крона качается", drawn >= FRAMES - 2, "перерисовок %d" % drawn)
+	await wait(0.8)
+	drawn = await _paints(tree)
+	ok("докачалась — снова стоит", drawn == 0 and tree._shake <= 0.0, "перерисовок %d" % drawn)
+	Game.flora[tree.index] = full - 1
+	await _frames(3)
+	ok("яблоко сорвали — на рисунке его нет", tree.fruit == full - 1 and tree._look_drawn == tree._look()
+			or tree._shake > 0.0, "плодов %d" % tree.fruit)
+	await wait(0.8)
+	Game.flora[tree.index] = full
+	drawn = await _paints(tree)
+	ok("яблоко созрело — дерево нарисовано один раз", drawn == 1, "перерисовок %d" % drawn)
+
+	var cell: Vector2i = World.world_to_cell(tree.global_position) + Vector2i(3, -1)
+	clear_box(cell - Vector2i(1, 2), 3, 3)
+	var basket: Workplace = put_machine("Basket", cell, 0) as Workplace
+	ok("корзина стоит", basket != null)
+	if basket == null:
+		return
+	basket.stamp(player)
+	basket.worker = 1
+	basket.paid_day = Game.day_number
+	_hear(basket)
+	drawn = await _paints(basket)
+	ok("корзина с работником рядом рисуется каждый кадр", drawn >= FRAMES - 2, "перерисовок %d" % drawn)
+	await _go_to(away)
+	drawn = await _paints(basket)
+	ok("за краем экрана — ни разу, а работник на месте", drawn == 0 and basket.worker > 0
+			and not basket.paint_seen(), "перерисовок %d" % drawn)
+	ok("таблички ушедшего за край нет в учёте", Workers.label_rect(basket.get_instance_id()) == Rect2())
+	await _go_to(tree)
+	drawn = await _paints(basket)
+	ok("вернулись — рисуется снова", drawn >= FRAMES - 2, "перерисовок %d" % drawn)
+	# Срубили за один кадр: рисунок сменился — значит перерисован.
+	var before: int = _count[tree.get_instance_id()]
+	tree.alive = false
+	await _frames(3)
+	ok("срубили — рисунок сменился сразу", _count[tree.get_instance_id()] > before)
+	tree.alive = true
+	drop_machine(basket)
+	await _frames(2)
+
+
+## Считать перерисовки узла c.
+func _hear(c: CanvasItem) -> void:
+	_count[c.get_instance_id()] = 0
+	c.draw.connect(_drawn.bind(c.get_instance_id()))
+
+
+## Сколько раз узел c перерисован за FRAMES кадров.
+func _paints(c: CanvasItem) -> int:
+	var from: int = _count[c.get_instance_id()]
+	await _frames(FRAMES)
+	return _count[c.get_instance_id()] - from
 
 
 func _exit_tree() -> void:
@@ -78,8 +185,8 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-## Встать к жителю и дождаться камеры: она едет за героем плавно.
-func _go_to(c: VillageCat) -> void:
+## Встать к узлу c и дождаться камеры: она едет за героем плавно.
+func _go_to(c: Node2D) -> void:
 	player.position = c.global_position
 	player.vel = Vector2.ZERO
 	for i in 240:

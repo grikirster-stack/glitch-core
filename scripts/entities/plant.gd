@@ -161,11 +161,20 @@ const BY_RISE: float = 44.0
 var fruit: int = 0
 var _t: float = 0.0
 var _shake: float = 0.0
-var _petals: Array = []    # [x, y, скорость, фаза]
+var _petals: Array = []    # [x, y, скорость, фаза, цвет, размер]
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _seen: bool = false
 ## Чем рисуем сейчас (PixelCanvas): пиксель-арт, как тайлы мира.
 var cv = null
+## Вид растения на последнем рисунке (_look): пока он тот же, картинку не пересобираем. Дерево
+## в покое неподвижно, а рисовалось каждый кадр — на хозяйстве ребёнка это была самая дорогая
+## строка кадра.
+var _look_drawn: int = 0
+## Картинки, что сейчас на экране (PixelFlora.tree). Кэш деревьев с ДНК короткий: выкинь он их,
+## пока растение не перерисовывается, дерево пропало бы с экрана.
+var _tex: Dictionary = {}
+## Падающие лепестки — своим слоем: они летят, а дерево под ними стоит.
+var _petal_layer: Node2D = null
 ## Запечённые ствол и крона по виду растения — одни на все растения вида.
 static var _baked: Dictionary = {}
 
@@ -470,16 +479,68 @@ func _process(delta: float) -> void:
 			if p[1] < 0.0:
 				keep.append(p)
 		_petals = keep
-	if OnScreen.sees(self, DRAWN):
+	elif not _petals.is_empty():
+		_petals.clear()   # срубили: с пенька ничего не сыплется
+	if not OnScreen.sees(self, DRAWN):
+		return
+	if _moves() or _look() != _look_drawn:
 		queue_redraw()
+	if _petal_layer != null:
+		_petal_layer.queue_redraw()
+
+
+## Рисунок сейчас движется сам: крона качается, коровка жуёт, белка бегает.
+func _moves() -> bool:
+	return _shake > 0.0 or kind == "cow" or has_squirrel()
+
+
+## От чего зависит рисунок растения в покое — одним числом. Росток растёт ступенями в долю
+## пикселя; тень режется по земле (ground_span).
+func _look() -> int:
+	if not alive:
+		return 1
+	var drip: int = roundi(absf(sin(_t * 2.2)) * 3.0) if kind == "rubber" and fruit >= 3 else 0
+	return hash([kind, index, dna, fruit, floating, floori(growth() * 200.0), ground_span(), World.biome,
+			_shake > 0.0, drip])
 
 
 func _spawn_petal(burst: bool) -> void:
 	var t: Dictionary = _tree() if PixelFlora.can_bake() and kind != "palm" and kind != "bush" else {}
 	var c: Vector2 = t.get("crown_c", Vector2(0.0, _crown_y()))
 	var w: float = float(info(kind)["w"]) * 16.0
-	_petals.append([c.x + _rng.randf_range(-w * 0.5, w * 0.5), c.y + _rng.randf_range(-6.0, 18.0),
-			_rng.randf_range(12.0, 22.0) * (1.6 if burst else 1.0), _rng.randf() * TAU])
+	var p: Array = [c.x + _rng.randf_range(-w * 0.5, w * 0.5), c.y + _rng.randf_range(-6.0, 18.0),
+			_rng.randf_range(12.0, 22.0) * (1.6 if burst else 1.0), _rng.randf() * TAU]
+	p.append(_petal_color(t, float(p[3])))
+	p.append(Vector2(2.0, 1.0) if int(float(p[3]) * 7.0) % 2 == 0 else Vector2(1.0, 2.0))
+	_petals.append(p)
+	if _petal_layer == null:
+		_petal_layer = Node2D.new()
+		_petal_layer.name = "Petals"
+		_petal_layer.use_parent_material = true
+		_petal_layer.draw.connect(_draw_petals)
+		add_child(_petal_layer)
+
+
+## Цвет лепестка дерева t (PixelFlora.tree) с фазой phase.
+func _petal_color(t: Dictionary, phase: float) -> Color:
+	var k: int = int(phase * 10.0)
+	var fall: PackedColorArray = t.get("petals", PackedColorArray())
+	if not fall.is_empty() and kind != "spruce":
+		return fall[k % fall.size()]   # дерево с ДНК осыпается своими цветами
+	if kind == "mushroom":   # с гриба сыплются споры: сиреневые и бирюзовые искры
+		return Color("#E6D6FF") if k % 3 != 0 else Color("#7FE6D2")
+	if not t.has("pal"):
+		return SAKURA   # картинок нет (сервер без экрана) — рисовать некому
+	return Color(String(PixelFlora.PAL[String(t["pal"])][1 + k % 3]))
+
+
+func _draw_petals() -> void:
+	if not _seen or not grown() or not PixelCanvas.can_draw():
+		return
+	for p in _petals:
+		_petal_layer.draw_rect(Rect2(Vector2(p[0], p[1]).round(), p[5]), p[4])
+
+
 
 
 ## Вид картинки (референсы детей): сакура бывает пышной и на ветру, яблоня — зелёной
@@ -507,6 +568,8 @@ func _sheds() -> bool:
 
 
 func _draw() -> void:
+	# Далеко от героя не нарисовано ничего: подойдёт — рисуем, даже если вид тот же (0).
+	_look_drawn = _look() if _seen else 0
 	if not _seen or not alive or not PixelCanvas.can_draw():
 		return
 	if not grown():
@@ -596,6 +659,7 @@ func _draw() -> void:
 	# Сакура и яблоня — по референсам детей (PixelFlora): ствол с ковром лепестков,
 	# крона-облако с ветками; плоды и падающие лепестки — поверх.
 	var t: Dictionary = _tree()
+	_tex = t
 	_shadow_live(float(info(kind)["w"]) * 14.0)
 	_draw_body(t["body"], t["at"])
 	draw_texture(t["crown"], t["at"] + Vector2(sway, 0.0))
@@ -612,16 +676,6 @@ func _draw() -> void:
 		_latex_fruit()
 	else:
 		_apple_fruit(c)
-	var pal: Array = PixelFlora.PAL[String(t["pal"])]
-	var fall: PackedColorArray = t.get("petals", PackedColorArray())
-	for p in _petals:
-		var col: Color = Color(String(pal[1 + int(p[3] * 10.0) % 3]))
-		if not fall.is_empty() and kind != "spruce":
-			col = fall[int(p[3] * 10.0) % fall.size()]   # дерево с ДНК осыпается своими цветами
-		elif kind == "mushroom":   # с гриба сыплются споры: сиреневые и бирюзовые искры
-			col = Color("#E6D6FF") if int(p[3] * 10.0) % 3 != 0 else Color("#7FE6D2")
-		var sz: Vector2 = Vector2(2.0, 1.0) if int(p[3] * 7.0) % 2 == 0 else Vector2(1.0, 2.0)
-		draw_rect(Rect2(Vector2(p[0], p[1]).round(), sz), col)
 
 
 ## Земля, что тянется от ствола в стороны без разрыва: x её левого и правого края от
@@ -677,6 +731,7 @@ func _draw_young(s: float) -> void:
 		draw_texture(b["crown"], b["crown_at"])
 	else:
 		var t: Dictionary = _tree()
+		_tex = t
 		var body: Texture2D = t["body"]
 		var band: float = float(PixelFlora.GY - PixelFlora.CARPET_ROWS + 1)
 		draw_texture_rect_region(body, Rect2(t["at"], Vector2(body.get_width(), band)),
