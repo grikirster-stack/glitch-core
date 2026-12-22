@@ -194,9 +194,13 @@ func run() -> void:
 	ok("полёт закончился — посадка", landed and note_has("Посадка"), _last_note())
 	ok("доски склада в новом мире нет", v.board_cell.x < 0)
 	hud._compute_tracker()
-	var snow_action := "Отнеси жителям" if player.inv.count_of(IDs.I.LOG) >= 15 else "Собери припасы"
-	ok("после посадки — поручения для следующего мира", hud.card_text == snow_action + " · Бревно ×15"
-			and hud.card_need == Biomes.TASKS_TO_OPEN and hud.card_have == 0 and hud.card_at.is_finite(),
+	# Прилетел с припасами — карточка сразу зовёт к тому, кому их хватает; иначе — брёвна Бабушке.
+	var ask: Dictionary = v._village_ask()
+	var ask_name: String = DB.item_name(int(ask["item"]))
+	var snow_card: String = "Отнеси жителям · %s ×%d" % [ask_name, ask["left"]] if ask["ready"] \
+			else "Собери припасы · %s" % ask_name
+	ok("после посадки — поручения для следующего мира", hud.card_text == snow_card and hud.card_at.is_finite()
+			and hud.card_need == (Biomes.TASKS_TO_OPEN if ask["ready"] else int(ask["left"])),
 			hud.card_text)
 	# --- Сохранение и загрузка в «Снеге»
 	ok("сохранение в «Снеге»", Save.save_game(SLOT))
