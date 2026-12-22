@@ -231,7 +231,23 @@ func open_chest(p: Player, c: Chest) -> void:
 		if rc.get("chest") == c:
 			_chest_title = tr("ТАЙНИК «%s»") % String(rc.get("name", ""))
 			break
+	if c is OrderBox and (c as OrderBox).mine(p):
+		var why: String = _order_trouble((c as OrderBox).first_open())
+		if why != "":
+			_feedback(why, C_WARN)
 	queue_redraw()
+
+
+## «Пока не несут: корзина далеко (…)» — почему заказ ячейки k стоит (FarmBoard.order_trouble);
+## "" — дело идёт или ячейка пуста.
+func _order_trouble(k: int) -> String:
+	if k < 0 or not _orders_on():
+		return ""
+	var box: OrderBox = chest
+	if box.have(box.want_id[k]) >= box.want_n[k]:
+		return ""
+	var trouble: String = FarmBoard.order_trouble(box, box.want_id[k])
+	return Tr.shown(Tr.pack("Пока не несут: %s.", [trouble])) if trouble != "" else ""
 
 
 func close() -> void:
@@ -2569,7 +2585,11 @@ func _order_tooltip(k: int) -> Array:
 		out.append(_line(tr("Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"), C_ABOUT))
 		out.append(_line(tr("«−» и «+» сделают строку твоей"), C_HEAD))
 		return out
-	out.append(_line(tr("Мастер, корзина и тележка рядом несут и делают, пока не станет столько"), C_ABOUT))
+	var why: String = _order_trouble(k)
+	if why != "":
+		out.append(_line(why, C_WARN))
+	else:
+		out.append(_line(tr("Мастер, корзина и тележка рядом несут и делают, пока не станет столько"), C_ABOUT))
 	if held.is_empty():
 		# Выбранная ячейка: тап открывает список — сменить вещь или убрать заказ.
 		out.append(_line((tr("%s — сменить вещь или убрать заказ") if k == _order_sel

@@ -12775,6 +12775,10 @@ msgid "Заказ: %s × %d."
 msgstr "Sipariş: %s × %d."
 
 #: scripts/machines/order_box.gd
+msgid "Пока не несут: %s."
+msgstr "Henüz getiren yok: %s."
+
+#: scripts/machines/order_box.gd
 msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
 msgstr "Sipariş: %s × %d. Yakındaki işçiler o kadar olana dek getirip yapar."
 
@@ -23669,6 +23673,14 @@ msgstr "yakında su yok: oltayı kıyıya taşı"
 #: scripts/world/farm_board.gd
 msgid "рядом никто не делает и не везёт"
 msgstr "yakında kimse yapmıyor, getirmiyor"
+
+#: scripts/world/farm_board.gd
+msgid "в сундуках хозяйства этого нет"
+msgstr "çiftliğin sandıklarında bundan yok"
+
+#: scripts/world/farm_board.gd
+msgid "%s далеко (%d %s, а надо до %d)"
+msgstr "%s çok uzak (%d %s, en fazla %d olmalı)"
 
 #: scripts/world/farm_board.gd
 msgid "свободна: рыбачь своими лапами — или %s"
