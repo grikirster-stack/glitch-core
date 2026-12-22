@@ -4,6 +4,8 @@ extends ScenarioBase
 ##  * мигнуло уведомление (меньше FocusHold.GRACE_SEC) — мир не вставал;
 ##  * окно свёрнуто — мир и время стоят, рюкзак остаётся открытым; вернулись — мир идёт сам;
 ##  * пауза игрока — его: ни уход, ни возвращение её не снимают;
+##  * картинка стоит без окна — игра рисует REST_FPS кадров, вернулись — скорость прежняя; мир на
+##    ходу и сеть не замедляются;
 ##  * сеть, запуск с флагами и сценарии — мир не встаёт;
 ##  * запись: время в фоне — ни занятию, ни месту, ни окну; мастерская названа, цели нет;
 ##  * телефон, мастерская: плашка не зовёт копать камень и глину для горелки.
@@ -50,13 +52,19 @@ func _guards() -> void:
 	_focus(false)
 	await _real(FocusHold.GRACE_SEC + 0.5)
 	ok("сценарии и запуск с флагами: окна нет, а мир идёт", not _hold.holding and not get_tree().paused)
+	ok("мир идёт — и скорость полная", not _hold.resting and not _hold.can_rest())
 	_focus(true)
 	_hold.in_tests = true
 	var role: int = Net.role
 	Net.role = Net.Role.HOST
 	var online: bool = _hold.can_hold()
+	get_tree().paused = true
+	var online_rest: bool = _hold.can_rest()
 	Net.role = role
+	var alone_rest: bool = _hold.can_rest()
+	get_tree().paused = false
 	ok("в сети мир не встаёт: он идёт у всех", not online)
+	ok("пауза в сети скорость не режет, в одиночной — режет", not online_rest and alone_rest)
 
 
 func _blink() -> void:
@@ -69,8 +77,11 @@ func _blink() -> void:
 
 func _away() -> void:
 	UI.panel.open(player)
+	var fps0: int = Engine.max_fps
 	_focus(false)
 	await _real(FocusHold.GRACE_SEC + 0.5)
+	ok("окно свёрнуто — игра притихла: %d кадров в секунду" % FocusHold.REST_FPS,
+			_hold.resting and Engine.max_fps == FocusHold.REST_FPS, str(Engine.max_fps))
 	ok("окно свёрнуто — мир встал, поверх строка «Мир ждёт тебя»", _hold.holding and get_tree().paused and _hold.visible)
 	var t0: float = Game.game_time
 	var tod0: float = Game.time_of_day
@@ -78,6 +89,7 @@ func _away() -> void:
 	ok("пока окна нет, время игры не идёт: ни ночи, ни налёта", Game.game_time == t0 and Game.time_of_day == tod0,
 			"%.2f → %.2f" % [t0, Game.game_time])
 	_focus(true)
+	ok("вернулись — скорость прежняя с того же кадра", not _hold.resting and Engine.max_fps == fps0, str(Engine.max_fps))
 	ok("вернулись — мир идёт сам, рюкзак как был открыт", not _hold.holding and not get_tree().paused
 			and not _hold.visible and UI.panel.visible and not UI.pause.visible)
 	await wait(0.3)
@@ -86,11 +98,14 @@ func _away() -> void:
 
 
 func _own_pause() -> void:
+	var fps0: int = Engine.max_fps
 	UI.pause.open()
 	_focus(false)
 	await _real(FocusHold.GRACE_SEC + 0.5)
 	var held: bool = _hold.holding
+	var quiet: bool = _hold.resting and Engine.max_fps == FocusHold.REST_FPS
 	_focus(true)
+	ok("ушли с паузы — игра притихла, вернулись — скорость прежняя", quiet and Engine.max_fps == fps0)
 	ok("пауза игрока остаётся паузой: вернулись — она на месте", not held and UI.pause.visible and get_tree().paused)
 	UI.pause.close()
 	ok("«Продолжить» — мир идёт", not get_tree().paused)
