@@ -1191,7 +1191,12 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 				free = Tr.s("образец — %s; %s") % [made, Tr.s("заказ выполнен") if bench.order_done() else who]
 			rows.append(_row(icon, Tr.cap(w.place_name()), free, Mark.IDLE, "", w.cell))
 			continue
-		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
+		# Дело идёт, а толку мало (роща мала, сад под топором) — совет в той же строке, без «?».
+		var doing: String = w.state_text()
+		var tip: String = Tr.shown(w.advice())
+		if tip != "":
+			doing = "%s. %s" % [doing, Tr.cap(tip)]
+		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], doing, work_mark(w),
 				work_num(w), w.cell))
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
