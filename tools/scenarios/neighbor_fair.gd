@@ -404,7 +404,12 @@ func _round_journal(journal: JournalPanel, uid: int) -> void:
 	_fair_dawn()
 	ok("поражение завершает только дуэль, снова есть торговля и ориентир рейтинга",
 			Game.fair.view(player)["result"] == Fair.Result.LOST and _board_has("Поражение · победы 1–2")
-			and not _board_has("Ориентир раунда:") and _board_has("До обгона ещё рыбки:") and _act(Fair.Act.TRADE))
+			and not _board_has("Ориентир раунда:") and _board_has("Своими делами за одну смену не обогнать") and _act(Fair.Act.TRADE))
+	# Прилавка и почты у двора нет — их рыбок журнал не обещает. Пришли с них рыбки — дела свои.
+	Game.fair.record(uid, "stall", 1)
+	Game.fair.record(uid, "mail", 1)
+	ok("рыбки пришли и с прилавка, и с почты — «До обгона» считает все три дела", _board_has("До обгона ещё рыбки:")
+			and not _board_has("Своими делами за одну смену не обогнать"))
 	saved["day"] = Game.day_number
 	Game.fair.restore(saved)
 
