@@ -86,8 +86,26 @@ func run() -> void:
 
 # ------------------------------------------------------------------ ПЛОЩАДКА
 
+## Левый край площадки: правее середины мира, где рядом нет ни одного дома Мурграда — иначе котик,
+## прыгая у ели, приземлится на уступ дома, а не на траву площадки (мир 6262).
+func _site() -> int:
+	for shift in [40, 80, 120, 160, 200, -120, -160, -200, -240]:
+		var left: int = World.W / 2 + int(shift)
+		var from: float = float((left - 4) * World.TILE)
+		var till: float = float((left + PLAT_W + 4) * World.TILE)
+		var free: bool = true
+		for house in World.village_houses:
+			var span: Vector2 = house.ledge_span()
+			if span.y >= from and span.x <= till:
+				free = false
+				break
+		if free:
+			return left
+	return World.W / 2 + 40
+
+
 func _build() -> void:
-	_x0 = World.W / 2 + 40
+	_x0 = _site()
 	var top: int = World.H
 	for x in range(_x0 - 4, _x0 + PLAT_W + 4):
 		top = mini(top, int(World.surface[x]))
