@@ -1712,20 +1712,78 @@ func card(always: bool = false) -> Dictionary:
 	return _store_item_card(IDs.I.STORAGE, World.cell_to_world(Game.base_mark_cell()), title)
 
 
+## Поручения жителей открывают следующий мир. Собранное в рюкзаке на чьё-то поручение — «Отнеси
+## жителям», стрелка к этому жителю, счёт поручений. Нечего нести — «Собери припасы»: счёт
+## собранного, строкой ниже — где взять, стрелка к растению, с которого это берут. Запись прогона
+## ребёнка 19.12.2026: 56 минут в Снегу карточка стояла на «Бревно ×7 · Поручения 0/5» и вела к
+## Бабушке — срубленная ёлочка счёт не меняла, а медная руда для Рыжика уже лежала в рюкзаке.
 func _village_card(next: String) -> Dictionary:
-	var state: Array = Game.village[0]
-	var quest := Village.quest(0, int(state[0]))
-	var item := int(quest["item"])
-	var remaining := int(quest["need"]) - int(state[1])
-	var at := Vector2.INF
-	if not World.village_npcs.is_empty() and is_instance_valid(World.village_npcs[0]):
-		at = World.village_npcs[0].home
-	var action := Tr.s("Собери припасы")
-	if is_instance_valid(Game.player) and Game.player.inv.count_of(item) >= remaining:
-		action = Tr.s("Отнеси жителям")
-	return {"text": "%s · %s ×%d" % [action, Tr.s(DB.item_name(item)), remaining], "icon": item,
-			"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения"), "at": at,
-			"title": Tr.s("Маршрут в «%s»") % dest_shown(next), "detail": Tr.s("Поручение · %s") % Village.shown_name(0)}
+	var ask: Dictionary = _village_ask()
+	var who: int = ask["who"]
+	var item: int = ask["item"]
+	var left: int = ask["left"]
+	var title: String = Tr.s("Маршрут в «%s»") % dest_shown(next)
+	var item_name: String = Tr.s(DB.item_name(item))
+	if ask["ready"]:
+		var home := Vector2.INF
+		if who < World.village_npcs.size() and is_instance_valid(World.village_npcs[who]):
+			home = World.village_npcs[who].home
+		return {"text": "%s · %s ×%d" % [Tr.s("Отнеси жителям"), item_name, left], "icon": item,
+				"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения"), "at": home,
+				"title": title, "detail": Tr.s("Поручение · %s") % Village.shown_name(who)}
+	var plant: Plant = _nearest_source_plant(item)
+	var how: String = ItemNotes.how_to_get(item)
+	if plant != null and Plant.info(plant.kind).has("hint"):
+		how = Tr.s(String(Plant.info(plant.kind)["hint"]))   # боровики под ёлками, а не гигантский гриб
+	var parts: PackedStringArray = []
+	if how != "":
+		parts.append(Tr.cap(how))
+	parts.append(Village.shown_name(who))
+	parts.append("%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
+	return {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item, "have": ask["have"], "need": left,
+			"at": plant.reach_point() if plant != null else Vector2.INF, "title": title, "detail": " · ".join(parts)}
+
+
+## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.
+## Первым — житель, на чьё поручение в рюкзаке уже хватает; иначе — тот, кому помогали меньше
+## всех (поручения первого круга легче следующих), при равенстве — по порядку, с Бабушки.
+func _village_ask() -> Dictionary:
+	var hero = Game.player
+	var bag: Inventory = hero.inv if hero != null and is_instance_valid(hero) else null
+	var pick: Dictionary = {}
+	for i in mini(Game.village.size(), Village.count()):
+		var level: int = int(Game.village[i][0])
+		var quest: Dictionary = Village.quest(i, level)
+		var left: int = int(quest["need"]) - int(Game.village[i][1])
+		var have: int = bag.count_of(int(quest["item"])) if bag != null else 0
+		var ready: bool = have >= left
+		if pick.is_empty() or (ready and not pick["ready"]) or (ready == pick["ready"] and level < int(pick["level"])):
+			pick = {"who": i, "item": int(quest["item"]), "left": left, "have": have, "ready": ready, "level": level}
+	return pick
+
+
+## Ближайшее к герою растение, с которого берут предмет item: брёвна — любое дерево, плоды —
+## растение, на котором они созрели, семечки и споры — дерево, которое рубят. null — не с растений.
+func _nearest_source_plant(item: int) -> Plant:
+	var hero = Game.player
+	if hero == null or not is_instance_valid(hero):
+		return null
+	if item == IDs.I.LOG:
+		return _nearest_log_plant(hero.global_position)
+	var best: Plant = null
+	var distance: float = INF
+	for plant: Plant in World.plants:
+		if not is_instance_valid(plant) or not plant.grown():
+			continue
+		var kind: Dictionary = Plant.info(plant.kind)
+		var ripe: bool = int(kind["item"]) == item and Game.flora_at(plant.index) > 0
+		if not ripe and (int(kind["seed"]) != item or plant.no_chop):
+			continue
+		var d: float = plant.global_position.distance_squared_to(hero.global_position)
+		if d < distance:
+			best = plant
+			distance = d
+	return best
 
 
 ## Ядра у котолёта нет: карточка — по тому, где оно (#1501). Раньше она всегда звала «Поставь
