@@ -1273,7 +1273,6 @@ const RAID_WARN: int = 1
 const RAID_ON: int = 2
 const RAID_DONE: int = 3
 const RAID_NEIGHBOR: int = 18
-const RAID_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
 ## Часы налёта. Хост и одиночная считают; клиент только показывает пакет.
@@ -1291,6 +1290,9 @@ func _tick_raid(delta: float) -> void:
 		return
 	if Game.raid_phase == RAID_ON:
 		Game.raid_remain = maxf(0.0, Game.raid_remain - delta)
+		if not World.machines.has(Game.raid_target) and not _raid_turn():
+			_raid_finish(false)
+			return
 		_raid_hold_course()
 		# Сценарий глушит _process директора, но физику фантома дерево крутит
 		# само. Здесь только курс: удар и шаг — в phantom._physics_process.
@@ -1354,55 +1356,83 @@ func _raid_begin_warn() -> void:
 	var pick: Dictionary = _raid_pick()
 	# Без устройства у метки налёт не начинается: иначе эхо выходит на саму метку
 	# и ломает потолок ночи, где базы ещё нет.
-	if String(pick.get("kind", "")) == "mark":
+	if pick.is_empty():
 		return
 	Game.raid_phase = RAID_WARN
 	last_raid_day = Game.day_number
 	Game.raid_number += 1
-	Game.raid_target = pick["target"]
 	Game.raid_remain = Balance.RAID_WARN_LEAD
 	Game.raid_damage = ""
 	Game.raid_active = false
 	_raid_stall_reset()
-	raid_entrance = pick["entrance"]
-	raid_side = String(pick["side"])
 	raid_gnaw_told = false
+	_raid_aim(pick)
 	_raid_was_sync()
-	var line: String = _raid_line(pick)
-	if UI.hud != null:
-		UI.hud.raid_line = line
-		UI.hud.raid_cell = Game.raid_target if Game.raid_target.x >= 0 else raid_entrance
-	Game.notify(line, Color(1.0, 0.55, 0.35))
+	Game.notify(_raid_warning(), Color(1.0, 0.55, 0.35))
 
 
+## Конец предупреждения: тень выходит. За это время хозяин мог запереть дверь, пробить стену или
+## убрать постройку, поэтому дорога проверяется заново.
 func _raid_contact() -> void:
-	var cell: Vector2i = raid_entrance
-	if cell.x < 0 or not _raid_outside(cell):
-		var again: Dictionary = _raid_pick()
-		cell = again["entrance"]
-		raid_entrance = cell
-		raid_side = String(again["side"])
-		if Game.raid_target.x < 0:
-			Game.raid_target = again["target"]
-	if cell.x < 0:
-		Game.raid_phase = RAID_ON
-		Game.raid_active = true
-		Game.raid_remain = Balance.RAID_GIVE_UP
-		_raid_stall_reset()
-		_raid_was_sync()
+	var pick: Dictionary = {"target": Game.raid_target}
+	if World.machines.has(Game.raid_target):
+		pick["entrance"] = RaidGround.new().again(raid_entrance, Game.raid_target, Game.raid_checked)
+	else:
+		pick = _raid_pick()
+	if pick.is_empty():
+		_raid_finish(false)
 		return
-	Game.raid_checked = cell
+	_raid_aim(pick)
 	Game.raid_phase = RAID_ON
 	Game.raid_active = true
-	Game.raid_remain = Balance.RAID_CONTACT_MAX
 	_raid_stall_reset()
+	if raid_entrance.x < 0:
+		Game.raid_remain = Balance.RAID_GIVE_UP
+		_raid_was_sync()
+		return
+	Game.raid_checked = raid_entrance
+	Game.raid_remain = Balance.RAID_CONTACT_MAX
 	_raid_was_sync()
-	var opts: Dictionary = {"raid": true, "at": World.cell_to_world(Game.raid_target if Game.raid_target.x >= 0 else cell)}
-	telegraph(cell, "echo", opts)
+	telegraph(raid_entrance, "echo", {"raid": true, "at": World.cell_to_world(Game.raid_target)})
+
+
+## Цель и вход налёта — в игру и на плашку.
+func _raid_aim(pick: Dictionary) -> void:
+	Game.raid_target = pick["target"]
+	raid_entrance = pick["entrance"]
+	raid_side = _raid_side_name(raid_entrance, Game.raid_target) if raid_entrance.x >= 0 else ""
+	_raid_show()
+
+
+func _raid_show() -> void:
+	if UI.hud != null:
+		UI.hud.raid_line = _raid_warning()
+		UI.hud.raid_cell = Game.raid_target
+
+
+## Постройку унесли посреди налёта: тень поворачивает к следующей. false — идти больше не к чему.
+## Раньше она догрызала пустое место, а ломалась ближняя — и та, что заперта в доме.
+func _raid_turn() -> bool:
+	raid_gnaw_told = false
+	var pick: Dictionary = _raid_pick()
+	if pick.is_empty():
+		return false
+	Game.raid_target = pick["target"]
+	_raid_show()
+	_raid_stall_reset()
+	var at: Vector2 = World.cell_to_world(Game.raid_target)
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if is_instance_valid(p) and bool(p.get("raid")) and bool(p.get("alive")):
+			p.raid_turn(at)
+	for p in pending:
+		if bool(p.get("opts", {}).get("raid", false)):
+			p["opts"]["at"] = at
+	_raid_publish()
+	return true
 
 
 func _raid_hold_course() -> void:
-	var at: Vector2 = World.cell_to_world(Game.raid_target if Game.raid_target.x >= 0 else raid_entrance)
+	var at: Vector2 = World.cell_to_world(Game.raid_target)
 	for p in get_tree().get_nodes_in_group("phantom"):
 		if not is_instance_valid(p) or not bool(p.get("raid")):
 			continue
@@ -1440,15 +1470,14 @@ func _raid_stalled(delta: float) -> bool:
 	if bool(body.get("raid_gnawing")):
 		_raid_stall = 0.0
 		return false
-	var goal: Vector2i = Game.raid_target if Game.raid_target.x >= 0 else raid_entrance
-	var dist: float = body.global_position.distance_to(World.cell_to_world(goal))
-	# Первый кадр тела: секунда на построение пути, база — текущая дистанция.
+	var left: float = body.raid_left(World.cell_to_world(Game.raid_target))
+	# Первая секунда тела — на построение пути: отсчёт — от того, что осталось к её концу.
 	if _raid_stall_best < 0.0:
-		_raid_stall_best = dist
 		_raid_stall = -1.0
-		return false
-	if dist < _raid_stall_best - 8.0:
-		_raid_stall_best = dist
+	if _raid_stall < 0.0:
+		_raid_stall_best = left
+	elif left < _raid_stall_best - 8.0:
+		_raid_stall_best = left
 		_raid_stall = 0.0
 		return false
 	_raid_stall += delta
@@ -1476,6 +1505,7 @@ func _raid_finish(resolved: bool) -> void:
 			if ph.raid and ph.alive:
 				ph.alive = false
 				ph.queue_free()
+		_raid_hush()
 	Game.raid_phase = RAID_DONE
 	Game.raid_active = false
 	Game.raid_remain = 8.0
@@ -1491,6 +1521,17 @@ func _raid_finish(resolved: bool) -> void:
 	Game.notify(line, Color(0.85, 0.9, 1.0))
 	# Хроника мира: налёт отбит (или не дошёл) — либо что-то сломал.
 	Chronicle.note("hit" if Game.raid_damage != "" else "raid")
+
+
+## Налёт кончился раньше, чем тень вышла: гудок смолкает, и она не выйдет вовсе.
+func _raid_hush() -> void:
+	var keep: Array = []
+	for p in pending:
+		if bool(p.get("opts", {}).get("raid", false)):
+			Sfx.loop_stop(int(p["hum"]))
+		else:
+			keep.append(p)
+	pending = keep
 
 
 ## Награда за отбитый налёт — тому, кто ближе всех к цели: он и отбивал. Раньше те же 2 хлама
@@ -1560,10 +1601,7 @@ func raid_net_apply(bits: int) -> void:
 	var color: Color = Color(1.0, 0.55, 0.35)
 	match Game.raid_phase:
 		RAID_WARN, RAID_ON:
-			var m = World.machines.get(Game.raid_target)
-			var bed: bool = is_instance_valid(m) and m is SporeBed
-			line = tr(RAID_GNAW_LINE) if raid_gnaw_told and Game.raid_phase == RAID_ON \
-					else _raid_line({"side": raid_side, "kind": "bed" if bed else "device"})
+			line = tr(RAID_GNAW_LINE) if raid_gnaw_told and Game.raid_phase == RAID_ON else _raid_warning()
 		RAID_DONE:
 			line = _raid_result_line(Game.raid_reward_id == Game.raid_number)
 			color = Color(0.85, 0.9, 1.0)
@@ -1578,17 +1616,24 @@ func raid_net_apply(bits: int) -> void:
 			Game.notify(line, color)
 
 
+func _raid_warning() -> String:
+	var m = World.machines.get(Game.raid_target)
+	var bed: bool = is_instance_valid(m) and m is SporeBed
+	return _raid_line({"side": raid_side, "kind": "bed" if bed else "device"})
+
+
 func _raid_line(pick: Dictionary) -> String:
-	var side: String = String(pick["side"])
 	var what: String = tr("грядка") if String(pick["kind"]) == "bed" else tr("база")
-	if side == "":
-		side = "сторона не ясна"   # i18n: таблица — сторона-ключ, переводит строка ниже
-	return tr("Налёт с %s, цель — %s") % [tr(side), what]
+	return tr("Налёт с %s, цель — %s") % [_raid_from(String(pick["side"])), what]
+
+
+## Сторона — ключ из сохранения («востока»): переводит показ. Пусто — подойти неоткуда.
+func _raid_from(side: String) -> String:
+	return tr(side) if side != "" else tr("неясной стороны")
 
 
 func _raid_result_line(won: bool) -> String:
-	# Сторона — ключ из сохранения («востока»): переводит показ.
-	var side: String = tr(raid_side) if raid_side != "" else tr("неясной стороны")
+	var side: String = _raid_from(raid_side)
 	if Game.raid_damage == "section":
 		return tr("Налёт с %s: участок встанет за сутки") % side
 	if Game.raid_damage == "device":
@@ -1598,50 +1643,47 @@ func _raid_result_line(won: bool) -> String:
 	return tr("Налёт с %s отбит") % side
 
 
-## Цель: исправная тёмная грядка у метки, иначе ближайшее устройство.
-## Вход — снаружи, с путём. Второй налёт не повторяет проверенный вход.
+## Цель и вход налёта. Цель — первая по очереди (_raid_goals), до которой тень дойдёт снаружи:
+## одна запертая грядка не сторожит то, что стоит во дворе. Заперто всё — место у наружной стены:
+## тень дойдёт до дома и уйдёт ни с чем (ADR-006 § 4). Второй налёт не повторяет проверенный вход.
+## Пусто — ломать у метки нечего.
 func _raid_pick() -> Dictionary:
+	var goals: Array[Vector2i] = _raid_goals()
+	if goals.is_empty():
+		return {}
+	var ground: RaidGround = RaidGround.new()
+	for cell: Vector2i in goals:
+		var entrance: Vector2i = ground.entrance(cell, Game.raid_checked)
+		if entrance != RaidGround.NOWHERE:
+			return {"target": cell, "entrance": entrance}
+	return {"target": goals[0], "entrance": ground.at_wall(goals[0], Game.raid_checked)}
+
+
+## Что тень может сломать у метки базы, по очереди: тёмная живая грядка, потом что ближе.
+func _raid_goals() -> Array[Vector2i]:
 	var anchor: Vector2i = Game.base_mark_anchor()
-	var target: Vector2i = Vector2i(-1, -1)
-	var kind: String = ""
-	var best: int = 9999
-	var bed_best: int = 9999
+	var keys: Array = []
 	for m in World.machines.values():
 		if not is_instance_valid(m) or not (m is MachineBase):
 			continue
-		var c: Vector2i = m.cell
-		var d: int = absi(c.x - anchor.x) + absi(c.y - anchor.y)
+		var d: int = absi(m.cell.x - anchor.x) + absi(m.cell.y - anchor.y)
 		if d > RAID_NEIGHBOR:
 			continue
 		# Постройка игрока, которого сейчас нет в мире, целью не становится: защитить её
 		# некому. Отсутствие ничего не стоит (ADR-018, § 3.3).
 		if _owner_away(m) or _raid_never(m) or m.raid_stopped:
 			continue
+		var bed: bool = m.kind == "SporeBed"
 		# Зажжённая грядка целью не становится: луч ночью её уже сторожит.
-		if m.kind == "SporeBed" and bool(m.get("lit")):
+		if bed and bool(m.get("lit")):
 			continue
 		# Тёмная живая грядка важнее ближней горелки: луч ночью выключен.
-		if m.kind == "SporeBed" and float(m.hp) > 0.0 and not bool(m.get("lit")):
-			if d < bed_best:
-				target = c
-				kind = "bed"
-				bed_best = d
-				best = d
-			continue
-		if kind == "bed" or d >= best:
-			continue
-		target = c
-		kind = "device"
-		best = d
-	if target.x < 0:
-		target = anchor
-		kind = "mark"
-	var door: bool = _raid_door_open(target)
-	var entrance: Vector2i = _raid_entrance(target, door)
-	# Сторона — от цели, не от метки базы: западный проём у восточной метки иначе «восток».
-	var side_from: Vector2i = target if target.x >= 0 else anchor
-	var side: String = _raid_side_name(entrance if entrance.x >= 0 else side_from, side_from)
-	return {"target": target, "kind": kind, "entrance": entrance, "side": side, "open": door}
+		keys.append([0 if bed and float(m.hp) > 0.0 else 1, d, keys.size(), m.cell])
+	keys.sort()
+	var goals: Array[Vector2i] = []
+	for key: Array in keys:
+		goals.append(key[3])
+	return goals
 
 
 ## Постройка с меткой хозяина, которого сейчас нет в мире (сетевой мир). В своей игре и у
@@ -1658,229 +1700,15 @@ func _owner_away(m) -> bool:
 	return true
 
 
-func _raid_door_open(target: Vector2i) -> bool:
-	for d in RAID_DIRS:
-		var n: Vector2i = target + d
-		if World.in_bounds(n.x, n.y) and World.get_tile_v(n) == IDs.T.DOOR_OPEN:
-			return true
-	# Дверь комнаты может быть не в соседней клетке устройства.
-	for y in range(maxi(0, target.y - 6), mini(World.H, target.y + 7)):
-		for x in range(maxi(0, target.x - 8), mini(World.W, target.x + 9)):
-			if World.get_tile_v(Vector2i(x, y)) == IDs.T.DOOR_OPEN:
-				return true
-	return false
-
-
-func _raid_entrance(target: Vector2i, open_door: bool) -> Vector2i:
-	var skip: Vector2i = Game.raid_checked if Game.raid_number >= 1 else Vector2i(-1, -1)
-	# Второй налёт ищет другой подход, не соседнюю клетку уже проверенного входа.
-	# Первый налёт skip пустой — этот проход его не касается.
-	var alt: bool = skip.x >= 0 and _raid_has_other_approach(target, skip, open_door)
-	var best: Vector2i = Vector2i(-1, -1)
-	var best_d: int = 9999
-	var x0: int = maxi(1, target.x - RAID_NEIGHBOR)
-	var x1: int = mini(World.W - 2, target.x + RAID_NEIGHBOR)
-	var y0: int = maxi(1, target.y - 8)
-	var y1: int = mini(World.H - 2, target.y + 8)
-	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			var c: Vector2i = Vector2i(x, y)
-			if c == skip:
-				continue
-			if alt and _raid_same_approach(c, skip, target):
-				continue
-			if not _raid_outside(c):
-				continue
-			var here: int = World.get_tile_v(c)
-			if here == IDs.T.DOOR or here == IDs.T.DOOR_OPEN or here == IDs.T.ROOM_PANEL:
-				continue
-			if World.astar != null and World.astar.is_point_solid(c):
-				continue
-			var d: int = absi(c.x - target.x) + absi(c.y - target.y)
-			# Пеший шаг не поднимается на две клетки. Вход на другой высоте хуже.
-			d += absi(c.y - target.y) * 8
-			if d < 2:
-				continue
-			# Без пола под ногами эхо проваливается и стоит под целью.
-			# Клетка с полом всегда ближе клетки в воздухе.
-			if not World.is_solid_cell(c + Vector2i.DOWN):
-				d += 400
-			# Со стороны двери, не через крышу: открытый проход ближе, чем обход.
-			if open_door and not _raid_row_clear(c, target):
-				d += 12
-			if d >= best_d:
-				continue
-			if open_door:
-				if not _raid_reaches(c, target):
-					continue
-			else:
-				# Оболочка — соседняя клетка. На открытой площадке пол под целью
-				# на две клетки в стороне, и фильтр берёт вход в воздухе.
-				# Пеший эхо оттуда проваливается и до удара не доходит.
-				if not _raid_faces_shell(c) and not _raid_stands_by(c, target):
-					continue
-			best = c
-			best_d = d
-	return best
-
-
-
-## Тот же подход: соседняя клетка проверенного входа или та же сторона от цели.
-func _raid_same_approach(c: Vector2i, checked: Vector2i, target: Vector2i) -> bool:
-	if absi(c.x - checked.x) + absi(c.y - checked.y) <= 2:
-		return true
-	# Сторона считается от цели налёта. raid_target в момент выбора ещё пуст.
-	var anchor: Vector2i = target if target.x >= 0 else checked
-	return _raid_side_name(c, anchor) == _raid_side_name(checked, anchor)
-
-
-## Есть ли снаружи вход не с того же подхода. Иначе второй налёт остаётся на старом.
-func _raid_has_other_approach(target: Vector2i, checked: Vector2i, open_door: bool) -> bool:
-	var x0: int = maxi(1, target.x - RAID_NEIGHBOR)
-	var x1: int = mini(World.W - 2, target.x + RAID_NEIGHBOR)
-	var y0: int = maxi(1, target.y - 8)
-	var y1: int = mini(World.H - 2, target.y + 8)
-	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			var c: Vector2i = Vector2i(x, y)
-			if _raid_same_approach(c, checked, target):
-				continue
-			if not _raid_entrance_ok(c, target, open_door):
-				continue
-			return true
-	return false
-
-
-func _raid_entrance_ok(c: Vector2i, target: Vector2i, open_door: bool) -> bool:
-	if not _raid_outside(c):
-		return false
-	var here: int = World.get_tile_v(c)
-	if here == IDs.T.DOOR or here == IDs.T.DOOR_OPEN or here == IDs.T.ROOM_PANEL:
-		return false
-	if World.astar != null and World.astar.is_point_solid(c):
-		return false
-	var d: int = absi(c.x - target.x) + absi(c.y - target.y)
-	if d < 2:
-		return false
-	if open_door:
-		return _raid_reaches(c, target)
-	return _raid_faces_shell(c)
-
-
-
-func _raid_row_clear(from: Vector2i, to: Vector2i) -> bool:
-	if from.y != to.y:
-		return false
-	var x0: int = mini(from.x, to.x)
-	var x1: int = maxi(from.x, to.x)
-	for x in range(x0 + 1, x1):
-		var id: int = World.get_tile_v(Vector2i(x, from.y))
-		if id == IDs.T.ROOM_PANEL or id == IDs.T.DOOR:
-			return false
-	return true
-
-
-func _raid_outside(c: Vector2i) -> bool:
-	if not World.in_bounds(c.x, c.y):
-		return false
-	if World.get_tile_v(c) == IDs.T.ROOM_PANEL or World.get_tile_v(c) == IDs.T.DOOR:
-		return false
-	# Внутри комнаты — клетка, у которой все четыре стороны упираются в панели/двери
-	# ближе, чем в воздух мира. Снаружи — есть путь к поверхности без панели.
-	return not _raid_enclosed(c)
-
-
-func _raid_enclosed(c: Vector2i) -> bool:
-	# Замкнуто, если от клетки нельзя выйти на воздух без двери-стены,
-	# и рядом есть панель. Открытая дверь комнатой не является.
-	var seen: Dictionary = {}
-	var q: Array[Vector2i] = [c]
-	seen[c] = true
-	var steps: int = 0
-	var saw_panel: bool = false
-	while not q.is_empty() and steps < 80:
-		var cur: Vector2i = q.pop_front()
-		steps += 1
-		if cur != c and not _raid_near_shell(cur) and steps > 4:
-			return false
-		for d in RAID_DIRS:
-			var n: Vector2i = cur + d
-			if seen.has(n) or not World.in_bounds(n.x, n.y):
-				continue
-			var id: int = World.get_tile_v(n)
-			if id == IDs.T.ROOM_PANEL or id == IDs.T.DOOR:
-				saw_panel = true
-				continue
-			if World.astar != null and World.astar.is_point_solid(n):
-				continue
-			seen[n] = true
-			q.append(n)
-	return saw_panel
-
-
-func _raid_near_shell(c: Vector2i) -> bool:
-	for d in RAID_DIRS:
-		var id: int = World.get_tile_v(c + d)
-		if id == IDs.T.ROOM_PANEL or id == IDs.T.DOOR or id == IDs.T.DOOR_OPEN:
-			return true
-	return false
-
-
-## Пол в двух шагах от цели: пеший налёт встанет, а не провалится.
-func _raid_stands_by(c: Vector2i, target: Vector2i) -> bool:
-	if absi(c.x - target.x) + absi(c.y - target.y) > 3:
-		return false
-	if absi(c.y - target.y) > 1:
-		return false
-	return World.is_solid_cell(c + Vector2i.DOWN)
-
-
-func _raid_faces_shell(c: Vector2i) -> bool:
-	for d in RAID_DIRS:
-		var n: Vector2i = c + d
-		var id: int = World.get_tile_v(n)
-		if id == IDs.T.ROOM_PANEL or id == IDs.T.DOOR:
-			return true
-		if World.machines.has(n):
-			return true
-	return false
-
-
-func _raid_reaches(from: Vector2i, to: Vector2i) -> bool:
-	if World.astar == null:
-		return false
-	var goal: Vector2i = to
-	if World.astar.is_point_solid(goal):
-		goal = _raid_free_near(to)
-	if goal.x < 0:
-		return false
-	return World.astar.get_id_path(from, goal).size() > 1
-
-
-func _raid_free_near(c: Vector2i) -> Vector2i:
-	var best: Vector2i = Vector2i(-1, -1)
-	var best_d: int = 99
-	for y in range(c.y - 3, c.y + 4):
-		for x in range(c.x - 3, c.x + 4):
-			var n: Vector2i = Vector2i(x, y)
-			if not World.in_bounds(x, y) or World.astar.is_point_solid(n):
-				continue
-			var d: int = absi(x - c.x) + absi(y - c.y)
-			if d < best_d:
-				best_d = d
-				best = n
-	return best
-
-
-func _raid_side_name(cell: Vector2i, anchor: Vector2i) -> String:
-	var dx: int = cell.x - anchor.x
-	var dy: int = cell.y - anchor.y
+## Сторона считается от цели налёта, не от метки базы: западный проём у восточной метки иначе «восток».
+func _raid_side_name(cell: Vector2i, target: Vector2i) -> String:
+	var side: Vector2i = RaidGround.side_of(cell, target)
 	# Ключи: сторона пишется в сохранение и сравнивается, переводит показ.
-	if absi(dx) >= absi(dy):
+	if side.x != 0:
 		# TRANSLATORS: откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
-		return "востока" if dx >= 0 else "запада"   # i18n: таблица
+		return "востока" if side.x > 0 else "запада"   # i18n: таблица
 	# TRANSLATORS: откуда налёт теней — после «Налёт с …»: «Налёт с юга» — «Raid from the south»
-	return "юга" if dy >= 0 else "севера"   # i18n: таблица
+	return "юга" if side.y > 0 else "севера"   # i18n: таблица
 
 
 const RAID_GNAW_LINE: String = "Тень грызёт постройку — прогони её!"   # i18n: таблица

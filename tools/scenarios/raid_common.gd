@@ -15,6 +15,18 @@ static func clear_pad(origin: Vector2i) -> void:
 						m.queue_free()
 
 
+## Убрать постройки у метки базы: ломать тени будет только то, что поставит сценарий.
+static func clear_yard() -> void:
+	var anchor: Vector2i = Game.base_mark_anchor()
+	for cell: Vector2i in World.machines.keys():
+		if absi(cell.x - anchor.x) + absi(cell.y - anchor.y) > Threat.RAID_NEIGHBOR:
+			continue
+		var m = World.machines[cell]
+		World.machines.erase(cell)
+		if is_instance_valid(m):
+			m.queue_free()
+
+
 ## Комната 5×3 панелей, дверь справа. Пол — камень под ногами героя снаружи.
 static func build_room(origin: Vector2i, door_open: bool) -> Dictionary:
 	clear_pad(origin)

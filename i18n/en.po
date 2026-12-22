@@ -3421,10 +3421,6 @@ msgid "севера"
 msgstr "north"
 
 #: scripts/autoload/threat.gd
-msgid "сторона не ясна"
-msgstr "unknown side"
-
-#: scripts/autoload/threat.gd
 msgid "часть на пол"
 msgstr "some on the floor"
 

@@ -148,6 +148,7 @@ var on_ground: bool = false
 var facing: int = -1
 var path: Array[Vector2i] = []
 var path_i: int = 0
+var _path_from: Vector2i = Vector2i.ZERO	## Клетка, от которой путь начинается: в path её нет.
 var repath: float = 0.0
 var stun: float = 0.0
 var target_pos: Vector2 = Vector2.ZERO
@@ -522,7 +523,8 @@ func _physics_process(delta: float) -> void:
 		# Пеший не прыгает в шахту (#341). Первая клетка без пола над телом —
 		# не шаг: ищем обход по клеткам, куда шагнуть можно. Обхода нет —
 		# путь бросаем и идём вбок, а не стоим под стволом до таймаута.
-		if not flying and on_ground and not _step_ok(World.world_to_cell(global_position), node):
+		if not flying and on_ground and not _raid_last() \
+				and not _step_ok(World.world_to_cell(global_position), node):
 			path.clear()
 			path_i = 0
 			_path_failed = true
@@ -992,6 +994,8 @@ func _gazed_at(dist: float) -> bool:
 # ------------------------------------------------------------------ ДВИЖЕНИЕ
 
 func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
+	if raid:
+		dir = _ledge_jump(dir)
 	# Прыжки через препятствия
 	# Прыжок через порог — тот же, что в погоне. Без него отход упирается
 	# в первую стену коридора и тело остаётся в кольце.
@@ -1002,7 +1006,8 @@ func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
 	# Пеший стоит под клеткой до перестроения — налёт так и не доходит до удара.
 	# Пол под узлом — шаг. Без пола тень не стоит: она висит и проходит клетку.
 	# Стоянка без пола по-прежнему запрещена — её ловит _note_stuck, не прыжок.
-	elif on_ground and dir.y < -0.75 and not _headroom_blocked() and (_node_has_floor() or _hangs()):
+	elif on_ground and dir.y < -0.75 and not _headroom_blocked() \
+			and (_node_has_floor() or _hangs() or _raid_last()):
 		vel.y = -280.0
 		on_ground = false
 		if path_i + 1 < path.size():
@@ -1014,11 +1019,15 @@ func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
 	vel.x = move_toward(vel.x, dir.x * speed, 900.0 * dt)
 	if stun > 0.0 or frozen:
 		vel.x = move_toward(vel.x, 0.0, 900.0 * dt)
+	vel.y = minf(vel.y + 900.0 * dt, 520.0)
 	# Вцепилась в постройку — встала. С разбега 160 px/с тень проезжала до 15 px, то есть почти
 	# всю клетку: могла выскочить из неё, бросить грызть и вернуться.
 	if raid_gnawing:
 		vel.x = move_toward(vel.x, 0.0, 2700.0 * dt)
-	vel.y = minf(vel.y + 900.0 * dt, 520.0)
+		# Под постройкой выкопали яму — тень висит на ней, а не падает.
+		var hold: Vector2i = World.world_to_cell(global_position)
+		if not _cell_floor(hold):
+			vel.y = (World.cell_to_world(hold).y - global_position.y) * 6.0
 
 	# phantom = true: шлюз для фантома стена и открытым (#31).
 	# Налёт идёт пешком в дверь в одну клетку (16 px). Обычное тело 22 px
@@ -1042,6 +1051,34 @@ func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
 		vel.x = 0.0
 	if not res["hit_y"]:
 		on_ground = false
+
+
+## Уступ выше тени, а под его краем пусто: стены перед собой она не видит и с ходу проходила под
+## край. Встаёт рядом с ним, прыгает прямо вверх и шагает на уступ. Так же — к постройке, под
+## которой выкопали яму.
+func _ledge_jump(dir: Vector2) -> Vector2:
+	if path_i >= path.size():
+		return dir
+	var node: Vector2i = path[path_i]
+	var from: Vector2i = path[path_i - 1] if path_i > 0 else _path_from
+	var back: int = from.x - node.x
+	if from.y <= node.y or from.y - node.y > RaidGround.JUMP or absi(back) != 1 \
+			or World.is_phantom_solid_cell(Vector2i(node.x, from.y)):
+		return dir
+	var edge: Vector2 = World.cell_to_world(node)
+	if global_position.y <= edge.y + 1.0:
+		return dir
+	if not on_ground:
+		return Vector2.ZERO
+	# Тело налёта — 10 px, край — в 8 px от середины клетки: ближе 13 px голова упрётся в уступ.
+	var off: float = (global_position.x - edge.x) * float(back)
+	if off < 13.0:
+		return Vector2(back, 0.0)
+	if off > 18.0:
+		return Vector2(-back, 0.0)
+	vel = Vector2(0.0, -280.0)
+	on_ground = false
+	return Vector2.ZERO
 
 
 ## Полёт роя: без гравитации, по обеим осям, лёгкое покачивание.
@@ -1329,6 +1366,12 @@ func _hangs() -> bool:
 	return kind == "shade"
 
 
+## Последний узел дороги налёта — сама постройка. Пола под ней может и не быть: тень подпрыгнет
+## и вцепится.
+func _raid_last() -> bool:
+	return raid and approach_t > 0.0 and path_i == path.size() - 1
+
+
 func _has_los() -> bool:
 	## Кэшированная линия видимости: луч по клеткам стоит слишком дорого,
 	## чтобы считать его каждый кадр. Пересчитываем по таймеру,
@@ -1427,6 +1470,12 @@ func _rebuild_path() -> void:
 	# воздух над колонной, и тело стоит. Ищем путь, где каждый шаг —
 	# на пол. Телепорта вверх по стволу нет. Пусто — обычный A*.
 	var p: Array[Vector2i] = []
+	if raid and approach_t > 0.0 and RaidGround.near(from, to):
+		# Налёт идёт той дорогой, по которой выбран вход. Общий поиск не запрыгивает на две клетки: в
+		# пещере тень застревала в яме и поворачивала на полпути (замер, #1516). Дороги нет — идёт к
+		# стене дома, а не обыскивает весь мир дважды в секунду.
+		_take_path(RaidGround.new().route(from, to))
+		return
 	if not flying:
 		p = _walk_path(from, to)
 	if p.size() <= 1:
@@ -1435,7 +1484,13 @@ func _rebuild_path() -> void:
 		var around: Array[Vector2i] = _shaft_detour(from, to)
 		if not around.is_empty():
 			p = around
+	_take_path(p)
+
+
+## Путь принят. Первая клетка — та, где тень стоит; только она одна — уже пришли; пусто — пути нет.
+func _take_path(p: Array[Vector2i]) -> void:
 	if p.size() > 1:
+		_path_from = p[0]
 		var sliced: Array[Vector2i] = []
 		var end_i: int = mini(p.size(), PATH_MAX_NODES)
 		for i in range(1, end_i):
@@ -1669,6 +1724,20 @@ func approach(t: float, at: Vector2) -> void:
 		target_machine = null
 		siege_target = null
 		repath = 0.0
+
+
+## Сколько тени налёта осталось до постройки at, px: по дороге, а нет дороги — напрямик. Раньше
+## налёт мерил только напрямик, и тень, которая обходит холм, считалась застрявшей.
+func raid_left(at: Vector2) -> float:
+	var ahead: int = path.size() - path_i
+	return maxf(global_position.distance_to(at), float(ahead * World.TILE))
+
+
+## Постройку, к которой шёл налёт, унесли: тень идёт к другой и грызть начинает заново.
+func raid_turn(at: Vector2) -> void:
+	raid_gnaw = 0.0
+	_gnaw_told = false
+	approach(8.0, at)
 
 
 ## Тени и ниндзя не дружат (ADR-024): тень, которую задела звёздочка ниндзя, t секунд идёт

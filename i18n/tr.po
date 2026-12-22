@@ -3421,10 +3421,6 @@ msgid "севера"
 msgstr "kuzey"
 
 #: scripts/autoload/threat.gd
-msgid "сторона не ясна"
-msgstr "yön belirsiz"
-
-#: scripts/autoload/threat.gd
 msgid "часть на пол"
 msgstr "bir kısmı yere"
 
