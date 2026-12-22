@@ -88,6 +88,11 @@ const C_OUT: Color = Color("#2A1E24")
 ## просят: по строке на покупателя, как прежнее «У прилавка Сметанка: просит…».
 const NOTE_WAIT_FIRST: String = "Покупатели ждут тебя у прилавка: просят %s. Положи товар в сундук рядом — придут и без тебя."   # i18n: таблица
 const NOTE_WAIT: String = "У прилавка ждут тебя: просят %s."   # i18n: таблица
+## Первый прилавок: ребёнок поставил его ночью, за 17 секунд до рассвета, игра промолчала, а
+## первый покупатель попросил то, чего у него не было, — ушёл и не продал ничего (запись
+## 21.12.2026). Теперь сказано, когда ждать, а до первой продажи просят то, что уже в рюкзаке.
+const NOTE_FIRST_DAY: String = "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."   # i18n: таблица
+const NOTE_FIRST_NIGHT: String = "Ночью покупатели спят. Утром придёт первый — подожди его у прилавка."   # i18n: таблица
 
 ## Чей прилавок: uid профиля (−1 — ничей, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
@@ -185,7 +190,17 @@ func stamp(hero) -> void:
 	seller.follow_stall()
 	if Net.is_authority() and _is_primary(Farm.state(owner_uid)):
 		seller.stamp(hero)
+		_tell_first(hero)
 	queue_redraw()
+
+
+## Строка тому, кто поставил свой первый прилавок: когда придёт покупатель. Один раз за игру:
+## переставил — не повторяем.
+func _tell_first(hero) -> void:
+	if int(Farm.state(owner_uid)["sold"]) > 0 or hero == null or not hero.has_method("tell") or hero.has_meta("stall_first_taught"):
+		return
+	hero.set_meta("stall_first_taught", true)
+	hero.tell(NOTE_FIRST_NIGHT if Game.is_night() else NOTE_FIRST_DAY, Color(0.85, 0.9, 1.0))
 
 
 func _owner_hero() -> Node2D:
@@ -427,10 +442,34 @@ func _tick_arrivals(delta: float) -> void:
 			var first: Array = plan[j]
 			plan.remove_at(j)
 			plan.insert(k, first)
+	elif int(st["sold"]) == 0:
+		_ask_for_carried(plan, k)
 	st["came"] = k + 1
 	came = k + 1
 	_next_t = _rng.randf_range(float(Balance.STALL_EVERY[0]), float(Balance.STALL_EVERY[1]))
 	_arrive(int(plan[k][0]), int(plan[k][1]), int(plan[k][2]))
+
+
+## Хозяин у прилавка ещё ничего не продал: k-й покупатель плана просит то, что у хозяина уже
+## есть в рюкзаке, — так первая продажа удаётся сразу. Заказ и так лежит в сундуке или в
+## рюкзаке — не трогаем. Цена прежняя, поэтому доход дня не меняется.
+func _ask_for_carried(plan: Array, k: int) -> void:
+	var hero: Node2D = _owner_hero()
+	if hero == null or hero.get("inv") == null:
+		return
+	var promised: Dictionary = {}
+	for c in queue:
+		if int(c["st"]) == Cs.WAIT or int(c["st"]) == Cs.ARRIVE:
+			promised[int(c["id"])] = int(promised.get(int(c["id"]), 0)) + int(c["n"])
+	var spare: Callable = func(id: int) -> int:
+		return int(hero.inv.count_of(id)) - int(promised.get(id, 0))
+	var id0: int = int(plan[k][0])
+	if int(spare.call(id0)) >= int(plan[k][1]) or _stocked_from([plan[k]], 0) == 0:
+		return
+	var order: Array = Farm.carried_order(World.biome, Farm.stars(int(Farm.state(owner_uid)["hearts"])),
+			int(plan[k][2]), spare)
+	if not order.is_empty():
+		plan[k] = order
 
 
 ## Пришёл покупатель: встаёт в конец очереди. Товара в сундуке нет — хозяину строка.
@@ -447,7 +486,14 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
 	c["goods"] = goods(id) >= n
 	if not bool(c["goods"]):
-		_tell_owner(Tr.pack("У прилавка %s: просит %s.", [Farm.customer_word(who), Farm.order_word(id, n)]))
+		var boss: Node2D = _owner_hero()
+		var asks: Array = [Farm.customer_word(who), Farm.order_word(id, n)]
+		# До первой продажи — и что делать: заказ у хозяина уже в рюкзаке.
+		if int(Farm.state(owner_uid)["sold"]) == 0 and boss != null and boss.get("inv") != null \
+				and int(boss.inv.count_of(id)) >= n:
+			_tell_owner(Tr.pack("У прилавка %s: просит %s. У тебя это есть — подойди и отдай!", asks))
+		else:
+			_tell_owner(Tr.pack("У прилавка %s: просит %s.", asks))
 	queue_redraw()
 	return c
 
