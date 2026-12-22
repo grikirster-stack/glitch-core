@@ -77,6 +77,9 @@ static var _scan_damp: Dictionary = {}
 ## Клетки с водой (без лавы): под ней пролом оставляет породу (_pedestals).
 static var _scan_water: Dictionary = {}
 static var _scan_bodies: Array[Rect2] = []
+## Дворы ярмарки и защищённые дома в рамке снимка (обычно пусто: заряд у домов не горит). Клетка
+## вне них не спрашивает World.is_protected: тот на каждую клетку перебирает все дворы мира.
+static var _scan_fences: Array[Rect2i] = []
 
 
 # ------------------------------------------------------------------ КРУГ И КОЛЬЦО
@@ -128,6 +131,13 @@ static func depth(r: int) -> int:
 ## Круг без шипов по осям; широкую область сплющиваем по вертикали.
 static func offsets(r: int) -> Array[Vector2i]:
 	return _offsets(r, depth(r))
+
+
+## Посчитать заранее то, что зависит только от радиуса (лучи перемешивания): пока горит фитиль,
+## а не в кадре детонации.
+static func warm(r: int) -> void:
+	if mix_shift(r) > 0:
+		_mix_rays(r)
 
 
 static func _offsets(rx: int, ry: int) -> Array[Vector2i]:
@@ -195,6 +205,18 @@ static func soft_tile(tid: int) -> bool:
 	return tid != IDs.T.AIR and not DB.is_liquid(tid) and DB.tile_hard(tid) < Balance.BLAST_HARD_MAX
 
 
+## Под защитой ли клетка (двор ярмарки, дом котика): в плане взрыва — по снимку рамки.
+static func _fenced(c: Vector2i) -> bool:
+	if Game.creative:
+		return false
+	if not _scan_box.has_point(c):
+		return World.is_protected(c)
+	for fence: Rect2i in _scan_fences:
+		if fence.has_point(c):
+			return World.is_protected(c)
+	return false
+
+
 ## Клетки, которые взрыв вокруг center не трогает, какой бы блок в них ни стоял (клетка → true):
 ## опора под каждой постройкой, земля под растениями и могилками, чертёж соседа по миру. reach —
 ## на сколько клеток от центра смотреть.
@@ -238,7 +260,7 @@ static func breaks(c: Vector2i, guards: Dictionary) -> bool:
 		return false
 	if not soft_tile(World.get_tile_v(c)):
 		return false
-	return Game.creative or not World.is_protected(c)
+	return not _fenced(c)
 
 
 # ------------------------------------------------------------------ ГДЕ НЕЛЬЗЯ
@@ -331,8 +353,9 @@ static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: 
 		dense[tid] = _compressed(tid)
 	var w: int = World.W
 	var h: int = World.H
+	var inside: bool = Rect2i(0, 0, w, h).encloses(box)
 	for c in footprint:
-		if c.x < 0 or c.x >= w or c.y < 0 or c.y >= h:
+		if not inside and (c.x < 0 or c.x >= w or c.y < 0 or c.y >= h):
 			continue
 		var before: int = map[c.y * w + c.x]
 		var after: int = dense[before]
@@ -405,6 +428,7 @@ static func _scan_begin(center: Vector2i, r: int) -> void:
 				_scan_bodies.append(Rect2((n as Node2D).global_position - Vector2(6.0, 8.0), Vector2(12.0, 16.0)))
 	_scan_box = box
 	_scan_inner = box.grow(-1)
+	_scan_fences = _fences(box)
 
 
 static func _scan_end() -> void:
@@ -433,31 +457,65 @@ static func _body(c: Vector2i) -> bool:
 static func _blast_air(center: Vector2i, r: int) -> Dictionary:
 	if World.get_tile_v(center) != IDs.T.AIR or not _dry(center):
 		return {}
-	var air := {center: true}
-	var queue: Array[Vector2i] = [center]
-	var head: int = 0
+	var air: Dictionary = {}
 	var height: int = depth(r) + 2
-	# Тайлы и рельеф читаем прямо из массивов, дешёвые отказы — первыми: клеток здесь тысячи.
+	# Клеток здесь тысячи: обход — по номерам клеток в плоских массивах, словарь — в конце.
 	var tiles: PackedByteArray = World.tiles
+	var fluid: PackedByteArray = World.fluid
+	var lava: PackedByteArray = World.lava
 	var surface: PackedInt32Array = World.surface
 	var w: int = World.W
-	var h: int = World.H
+	var wet: PackedByteArray = fluid.duplicate() if fluid.size() == tiles.size() else PackedByteArray()
+	wet.resize(tiles.size())
+	var has_lava: bool = lava.size() == tiles.size()
+	# Первая и последняя клетка каждого столбца внутри эллипса (_inside) — один раз на столбец.
+	var x2: int = (r + 2) * (r + 3)
+	var y2: int = height * (height + 1)
+	var left: int = maxi(center.x - r - 2, 0)
+	var right: int = mini(center.x + r + 2, w - 1)
+	var top := PackedInt32Array()
+	var bottom := PackedInt32Array()
+	for x in range(left, right + 1):
+		var dx: int = x - center.x
+		var half: int = height
+		while half >= 0 and dx * dx * y2 + half * half * x2 > x2 * y2:
+			half -= 1
+		top.append(maxi(maxi(center.y - half, surface[x] - BANK_SKY), 0) * w + x)
+		bottom.append(mini(center.y + half, World.H - 1) * w + x)
+	# Занятое, мокрое и уже найденное — одна метка: клетку берём, только если там 0.
+	var start: int = center.y * w + center.x
+	wet[start] = 1
+	var queue := PackedInt32Array([start])
+	var head: int = 0
 	while head < queue.size():
-		var c: Vector2i = queue[head]
+		var idx: int = queue[head]
 		head += 1
-		for offset: Vector2i in ADJACENT:
-			var at: Vector2i = c + offset
-			if at.x < 0 or at.y < 0 or at.x >= w or at.y >= h or tiles[at.y * w + at.x] != IDs.T.AIR or air.has(at):
+		var col: int = idx % w - left
+		for way in 4:
+			var at: int = idx - w
+			var to: int = col
+			if way == 1:
+				at = idx + w
+			elif way == 2:
+				at = idx - 1
+				to = col - 1
+			elif way == 3:
+				at = idx + 1
+				to = col + 1
+			if to < 0 or to >= top.size() or at < top[to] or at > bottom[to]:
 				continue
-			if at.y >= surface[at.x] - BANK_SKY and _inside(at.x - center.x, at.y - center.y, r + 2, height) and _dry(at):
-				air[at] = true
-				queue.append(at)
+			if tiles[at] != IDs.T.AIR or wet[at] != 0 or (has_lava and lava[at] != 0):
+				continue
+			wet[at] = 1
+			queue.append(at)
+	for idx: int in queue:
+		air[Vector2i(idx % w, idx / w)] = true
 	return air
 
 
 static func _landing_open(c: Vector2i, guards: Dictionary) -> bool:
 	return not guards.has(c) and not World.machines.has(c) and _dry_edge(c) \
-			and (Game.creative or not World.is_protected(c)) and not _body(c)
+			and not _fenced(c) and not _body(c)
 
 
 ## Завалы остаются на сухих плечах за ядром, не заполняют только что открытый пролом.
@@ -465,8 +523,16 @@ static func _landing_open(c: Vector2i, guards: Dictionary) -> bool:
 ## в семь блоков над обрывом (кадры поверхности, сид 31337).
 static func _rock_banks(center: Vector2i, core: int, air: Dictionary, guards: Dictionary) -> Array[Array]:
 	var banks: Array[Array] = [[], []]
+	var tiles: PackedByteArray = World.tiles
+	var solid: PackedByteArray = World._solid_tbl
+	var w: int = World.W
+	var last_row: int = World.H - 1
+	# Место в завале: ранг, затем столбец слева направо и строка снизу вверх — одним числом:
+	# родная сортировка чисел, без сравнения лямбдой.
+	var keys: Array[PackedInt64Array] = [PackedInt64Array(), PackedInt64Array()]
 	for c: Vector2i in air:
-		if absi(c.x - center.x) < core + 2 or not World.is_solid_cell(c + Vector2i.DOWN) or not _landing_open(c, guards):
+		if absi(c.x - center.x) < core + 2 or (c.y < last_row and solid[tiles[(c.y + 1) * w + c.x]] == 0) \
+				or not _landing_open(c, guards):
 			continue
 		var dx: int = absi(c.x - center.x) - core - 2
 		var side: int = 0 if c.x < center.x else 1
@@ -475,10 +541,11 @@ static func _rock_banks(center: Vector2i, core: int, air: Dictionary, guards: Di
 			if not air.has(at) or (lift > 0 and not _landing_open(at, guards)):
 				break
 			var rank: int = dx * 2 + lift * 5 + absi(c.y - center.y) + mix(c) % 3
-			banks[side].append(Vector3i(at.x, at.y, rank))
+			keys[side].append((rank << 32) | (at.x << 16) | (0xFFFF - at.y))
 	for side in 2:
-		banks[side].sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
-			return a.z < b.z if a.z != b.z else (a.x < b.x if a.x != b.x else a.y > b.y))
+		keys[side].sort()
+		for key: int in keys[side]:
+			banks[side].append(Vector3i((key >> 16) & 0xFFFF, 0xFFFF - (key & 0xFFFF), key >> 32))
 	return banks
 
 
@@ -545,6 +612,10 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 	var w: int = World.W
 	var h: int = World.H
 	var ry: int = depth(r)
+	var breakable := PackedByteArray()
+	breakable.resize(IDs.TILE_COUNT)
+	for tid: int in MELTABLE:
+		breakable[tid] = 1 if soft_tile(tid) else 0
 	var pedestal: Dictionary = _pedestals(center, core, ry, guards)
 	_pedestal = pedestal
 	var hollow: Dictionary = {}
@@ -555,7 +626,7 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 			var c: Vector2i = bands[rank][head]
 			head += 1
 			hollow[c] = true
-			var tid: int = World.get_tile_v(c)
+			var tid: int = tiles[c.y * w + c.x]
 			if tid != IDs.T.AIR:
 				var side: int = 0 if c.x < center.x else 1
 				if filled[side] >= slots[side].size():
@@ -574,18 +645,19 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 					return moves
 			for offset: Vector2i in ADJACENT:
 				var at: Vector2i = c + offset
-				if seen.has(at) or at.x < 0 or at.y < 0 or at.x >= w or at.y >= h or not _inside(at.x - center.x, at.y - center.y, r, ry):
+				if absi(at.x - center.x) >= core + 2 or seen.has(at) or at.x < 0 or at.y < 0 or at.x >= w or at.y >= h \
+						or not _inside(at.x - center.x, at.y - center.y, r, ry):
 					continue
 				seen[at] = true
 				var material: int = tiles[at.y * w + at.x]
 				var cost: int = _fracture_rank(at, center, core, material)
-				if cost > limit or absi(at.x - center.x) >= core + 2:
+				if cost > limit:
 					continue
 				if material == IDs.T.AIR:
 					if not _dry(at) or World.machines.has(at):
 						continue
-				elif not MELTABLE.has(material) or pedestal.has(at) or not breaks(at, guards) or World.machines.has(at) \
-						or not _dry_edge(at):
+				elif breakable[material] == 0 or pedestal.has(at) or guards.has(at) or World.machines.has(at) \
+						or _fenced(at) or not _dry_edge(at):
 					continue
 				bands[maxi(rank, cost)].append(at)
 	_settle(center, pressed, hollow, guards, changes, moves)
@@ -617,33 +689,33 @@ static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Di
 		dense[tid] = _compressed(tid)
 	for tid: int in MIXABLE:
 		mixable[tid] = 1
-	var box: Rect2i = Rect2i(center - Vector2i(r + 1, ry + 1), Vector2i(r * 2 + 3, ry * 2 + 3)) \
-			.intersection(Rect2i(1, 1, w - 2, World.H - 2))
-	var blocked: PackedByteArray = _mix_blocked(center, r, box, guards, changes, fixed)
-	var fenced: bool = not Game.creative and _protected_near(box)
-	var walls := PackedInt32Array()
-	walls.resize(r * 2 + 1)
-	for i in walls.size():
-		walls[i] = World.wall_top(clampi(center.x - r + i, 0, w - 1))
+	# Маска — в той же нумерации клеток, что и лучи (_mix_rays): одна проверка на клетку.
+	var frame := Rect2i(center - Vector2i(r, ry), Vector2i(r * 2 + 1, ry * 2 + 1))
 	var span: int = r * 2 + 1
+	var blocked: PackedByteArray = _mix_blocked(center, r, frame, guards, changes, fixed)
+	# Выше задней стены — небо и вал: там ничего не мешаем.
+	for x in span:
+		var wall: int = World.wall_top(clampi(center.x - r + x, 0, w - 1)) + 1
+		for y in range(0, mini(wall - frame.position.y, ry * 2) + 1):
+			blocked[y * span + x] = 1
+	var fenced: bool = not Game.creative and not _fences(frame).is_empty()
+	# Карта с уже записанным планом: что стоит в клетке сейчас, читаем из массива, без словаря.
+	var plan: PackedByteArray = tiles.duplicate()
+	for c: Vector2i in changes:
+		plan[c.y * w + c.x] = changes[c]
+	var first: int = frame.position.y * w + frame.position.x
 	var moved: int = 0
 	var ray_index: int = 0
 	for ray: PackedInt32Array in _mix_rays(r):
 		ray_index += 1
 		var cells := PackedInt32Array()
-		var stuff := PackedInt32Array()
+		var stuff := PackedByteArray()
 		for code: int in ray:
-			var ox: int = code % span - r
-			var oy: int = code / span - ry
-			var c := Vector2i(center.x + ox, center.y + oy)
-			if not box.has_point(c) or blocked[(c.y - box.position.y) * box.size.x + c.x - box.position.x] != 0:
+			if blocked[code] != 0:
 				continue
-			# Выше задней стены — небо и вал: там ничего не мешаем.
-			if c.y <= walls[ox + r] + 1:
-				continue
-			var idx: int = c.y * w + c.x
+			var idx: int = first + code / span * w + code % span
 			var was: int = tiles[idx]
-			var now: int = changes.get(c, was)
+			var now: int = plan[idx]
 			if was == IDs.T.AIR:
 				# Пустота пещеры, не новый пролом.
 				if now != IDs.T.AIR:
@@ -651,7 +723,7 @@ static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Di
 			# Порода — нетронутая и уплотнённая. Что стало другим (пролом, находки, лава), стоит.
 			elif mixable[was] == 0 or (now != was and now != dense[was]):
 				continue
-			if fenced and World.is_protected(c):
+			if fenced and _fenced(Vector2i(idx % w, idx / w)):
 				continue
 			cells.append(idx)
 			stuff.append(now)
@@ -709,17 +781,17 @@ static func _mix_blocked(center: Vector2i, r: int, box: Rect2i, guards: Dictiona
 	var bw: int = box.size.x
 	var bh: int = box.size.y
 	var blocked := PackedByteArray()
-	blocked.resize(bw * bh)
 	var natural := PackedByteArray()
 	natural.resize(IDs.TILE_COUNT)
 	for tid: int in MIXABLE:
 		natural[tid] = 1
 	for tid: int in NATURAL:
 		natural[tid] = 1
-	var liquid := PackedByteArray()
-	liquid.resize(IDs.TILE_COUNT)
+	# Запас вокруг клетки по её тайлу: порода — нет, не природа — одна клетка, жидкость — две.
+	var margin := PackedByteArray()
+	margin.resize(IDs.TILE_COUNT)
 	for tid in IDs.TILE_COUNT:
-		liquid[tid] = 1 if DB.is_liquid(tid) else 0
+		margin[tid] = 2 if DB.is_liquid(tid) else 1 - natural[tid]
 	var tiles: PackedByteArray = World.tiles
 	var fluid: PackedByteArray = World.fluid
 	var lava: PackedByteArray = World.lava
@@ -728,14 +800,35 @@ static func _mix_blocked(center: Vector2i, r: int, box: Rect2i, guards: Dictiona
 	var w: int = World.W
 	var h: int = World.H
 	var marks: Array[Vector3i] = []   # (x, y, запас)
-	# Вода и лава — с запасом в две клетки; не природа — в одну.
+	# Край мира не трогаем: там маска закрыта.
+	var inside: Rect2i = box.intersection(Rect2i(1, 1, w - 2, h - 2))
+	var open_row := PackedByteArray()
+	open_row.resize(bw)
+	open_row.fill(1)
+	for x in range(inside.position.x - box.position.x, inside.end.x - box.position.x):
+		open_row[x] = 0
+	var shut_row := PackedByteArray()
+	shut_row.resize(bw)
+	shut_row.fill(1)
+	for y in bh:
+		var at: int = box.position.y + y
+		blocked.append_array(open_row if at >= inside.position.y and at < inside.end.y else shut_row)
+	# Вода и лава — с запасом в две клетки; не природа — в одну. Сухой ряд — почти каждый —
+	# узнаём сравнением целиком, без цикла по его клеткам.
+	var x0: int = maxi(box.position.x - 2, 0)
+	var x1: int = mini(box.end.x + 2, w)
+	var dry_row := PackedByteArray()
+	dry_row.resize(x1 - x0)
 	for y in range(maxi(box.position.y - 2, 0), mini(box.end.y + 2, h)):
-		for x in range(maxi(box.position.x - 2, 0), mini(box.end.x + 2, w)):
-			var idx: int = y * w + x
-			if liquid[tiles[idx]] != 0 or (has_fluid and fluid[idx] > 0) or (has_lava and lava[idx] > 0):
-				marks.append(Vector3i(x, y, 2))
-			elif natural[tiles[idx]] == 0:
-				marks.append(Vector3i(x, y, 1))
+		var row: int = y * w
+		var damp: bool = (has_fluid and fluid.slice(row + x0, row + x1) != dry_row) \
+				or (has_lava and lava.slice(row + x0, row + x1) != dry_row)
+		for x in range(x0, x1):
+			var need: int = margin[tiles[row + x]]
+			if damp and ((has_fluid and fluid[row + x] > 0) or (has_lava and lava[row + x] > 0)):
+				need = 2
+			if need != 0:
+				marks.append(Vector3i(x, y, need))
 	for c: Vector2i in changes:
 		if DB.is_liquid(changes[c]):
 			marks.append(Vector3i(c.x, c.y, 2))
@@ -758,16 +851,18 @@ static func _mix_blocked(center: Vector2i, r: int, box: Rect2i, guards: Dictiona
 	return blocked
 
 
-## Есть ли в области area участок соседа по ярмарке или защищённый дом (World.is_protected):
-## нет — проверку каждой клетки можно пропустить (обычно так: заряд у домов не горит).
-static func _protected_near(area: Rect2i) -> bool:
+## Рамки, внутри которых клетки области area могут быть под защитой (World.is_protected): дворы
+## ярмарки с мостками и защищённые дома. Пусто — в области защищать нечего.
+static func _fences(area: Rect2i) -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
 	for site: Vector2i in Game.fair.sites.lots.values():
-		if Rect2i(site - Vector2i(24, 10), Vector2i(49, 21)).intersects(area):
-			return true
-	for rect in World.protected_rects:
-		if (rect as Rect2i).intersects(area):
-			return true
-	return false
+		var lot := Rect2i(site - Vector2i(24, 10), Vector2i(49, 21))
+		if lot.intersects(area):
+			out.append(lot)
+	for rect: Rect2i in World.protected_rects:
+		if rect.intersects(area):
+			out.append(rect)
+	return out
 
 
 ## Где стоят постройки, растения (и коровки), лежащие предметы и тела героев, теней и
@@ -822,17 +917,15 @@ static func _tidy(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 	var w: int = World.W
 	# Работаем по копии карты с уже записанным планом: форму проверяем чтением массива, без
 	# словаря на каждую клетку.
-	var virt: PackedByteArray = World.tiles.duplicate()
-	var solid := PackedByteArray()
-	solid.resize(IDs.TILE_COUNT)
-	for tid in IDs.TILE_COUNT:
-		solid[tid] = 1 if DB.tile_solid(tid) else 0
+	var tiles: PackedByteArray = World.tiles
+	var virt: PackedByteArray = tiles.duplicate()
+	var solid: PackedByteArray = World._solid_tbl
 	# Очередь — номера клеток сверху вниз: родная сортировка чисел, без сравнения лямбдой.
 	var order := PackedInt64Array()
 	for c: Vector2i in changes:
 		var idx: int = c.y * w + c.x
 		virt[idx] = changes[c]
-		if changes[c] != IDs.T.AIR and World.tiles[idx] != IDs.T.AIR:
+		if changes[c] != IDs.T.AIR and tiles[idx] != IDs.T.AIR:
 			continue
 		order.append(idx)
 		order.append(idx - w)
@@ -889,7 +982,7 @@ static func _tidy_loose(c: Vector2i, tid: int, guards: Dictionary, changes: Dict
 	if not MIXABLE.has(tid) and not MELTABLE.has(tid) and not changes.has(c):
 		return false
 	return not guards.has(c) and not _pedestal.has(c) and not World.machines.has(c) \
-			and (Game.creative or not World.is_protected(c)) and _dry_edge(c)
+			and not _fenced(c) and _dry_edge(c)
 
 
 ## Куда ляжет блок, падающий в столбце x с высоты from: первая пустая клетка над опорой.
@@ -1129,6 +1222,12 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 	# Пустота чаши (вынуто минус легло на вал) — из общего с проломом предела rock_cap; чаше —
 	# не больше двух третей, чтобы в середине остался и пролом. На сторону — половина.
 	var budget: int = rock_cap(r) * 2 / 3 / 2
+	# Столбцы, где вообще есть что беречь: остальные _column_kept не перебирает.
+	var kept_columns: Dictionary[int, bool] = {}
+	for g: Vector2i in guards:
+		kept_columns[g.x] = true
+	for m: Vector2i in World.machines:
+		kept_columns[m.x] = true
 	for side in [-1, 1]:
 		var removed: Array[Vector3i] = []
 		var dug: Array[int] = []
@@ -1140,7 +1239,7 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 			# Чем дальше поверхность от заряда по вертикали, тем слабее волна её достаёт.
 			var reach: float = 1.0 - absf(float(top - center.y)) / float(ry + 1)
 			var want: int = roundi(float(deep) * (1.0 - pow(float(k) / float(inner + 1), 2.0)) * sqrt(maxf(reach, 0.0)))
-			if want <= 0 or _column_kept(x, top, want, guards):
+			if want <= 0 or (kept_columns.has(x) and _column_kept(x, top, want, guards)):
 				continue
 			for i in want:
 				var c := Vector2i(x, top + i)
@@ -1165,7 +1264,7 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 			var height: int = floori(carry)
 			carry -= float(height)
 			var top: int = _ground_top(x, center, ry)
-			if top < 0 or _column_kept(x, top, 1, guards):
+			if top < 0 or (kept_columns.has(x) and _column_kept(x, top, 1, guards)):
 				continue
 			tops[x] = top
 			stacks[x] = []
@@ -1185,14 +1284,14 @@ static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
 		var excess: int = removed.size() - placed.size() - budget
 		var kept: Array[Vector3i] = removed
 		if excess > 0:
-			var order: Array[int] = []
+			# Самые глубокие — первыми, при равной глубине — ближние к заряду.
+			var order := PackedInt64Array()
 			for i in removed.size():
-				order.append(i)
-			order.sort_custom(func(a: int, b: int) -> bool:
-				return dug[a] > dug[b] if dug[a] != dug[b] else a < b)
+				order.append(((0xFFFF - dug[i]) << 32) | i)
+			order.sort()
 			var back: Dictionary = {}
 			for i in excess:
-				back[order[i]] = true
+				back[order[i] & 0xFFFFFFFF] = true
 			kept = []
 			for i in removed.size():
 				if not back.has(i):
@@ -1241,8 +1340,11 @@ static func _ground_top(x: int, center: Vector2i, ry: int) -> int:
 	if x < 1 or x >= World.W - 1:
 		return -1
 	var from: int = maxi(1, mini(World.surface[x], World.wall_top(x)) - BANK_SKY)
+	var tiles: PackedByteArray = World.tiles
+	var solid: PackedByteArray = World._solid_tbl
+	var w: int = World.W
 	for y in range(from, mini(center.y + ry, World.H - 2) + 1):
-		if World.is_solid_cell(Vector2i(x, y)):
+		if solid[tiles[y * w + x]] != 0:
 			return y if absi(y - center.y) <= ry else -1
 	return -1
 
@@ -1316,39 +1418,66 @@ static func _collapse(guards: Dictionary, changes: Dictionary[Vector2i, int]) ->
 		y1 = maxi(y1, _spans[x].y)
 	var box := Rect2i(Vector2i(maxi(x0 - 1, 0), maxi(y0 - 1, 0)), Vector2i.ZERO)
 	box.end = Vector2i(mini(x1 + 1, World.W - 1) + 1, mini(y1 + 1, World.H - 1) + 1)
+	# Рамка по уже записанному плану — в плоском массиве: клетка спрашивается по номеру, без
+	# словаря. Каёмка в клетку вокруг рамки пустая: обход из неё не выходит.
+	var solid: PackedByteArray = World._solid_tbl
+	var tiles: PackedByteArray = World.tiles
+	var w: int = World.W
+	var span: int = box.size.x + 2
+	var grid := PackedByteArray()
+	grid.resize(span * (box.size.y + 2))
+	grid.fill(IDs.T.AIR)
+	for y in box.size.y:
+		var row: int = (box.position.y + y) * w + box.position.x
+		var to_row: int = (y + 1) * span + 1
+		for x in box.size.x:
+			grid[to_row + x] = tiles[row + x]
+	for c: Vector2i in changes:
+		if box.has_point(c):
+			grid[(c.y - box.position.y + 1) * span + c.x - box.position.x + 1] = changes[c]
 	# Что держится: всё твёрдое, связанное с боками и дном рамки вокруг пролома.
-	var held: Dictionary = {}
-	var queue: Array[Vector2i] = []
-	for y in range(box.position.y, box.end.y):
-		for x in [box.position.x, box.end.x - 1]:
-			queue.append(Vector2i(x, y))
-	for x in range(box.position.x, box.end.x):
-		queue.append(Vector2i(x, box.end.y - 1))
+	var held := PackedByteArray()
+	held.resize(grid.size())
+	var queue := PackedInt32Array()
+	for y in range(1, box.size.y + 1):
+		queue.append(y * span + 1)
+		queue.append(y * span + box.size.x)
+	for x in range(1, box.size.x + 1):
+		queue.append(box.size.y * span + x)
 	var head: int = 0
 	while head < queue.size():
-		var c: Vector2i = queue[head]
+		var at: int = queue[head]
 		head += 1
-		if held.has(c) or not box.has_point(c) or not DB.tile_solid(_blast_tile(c, changes)):
+		if held[at] != 0 or solid[grid[at]] == 0:
 			continue
-		held[c] = true
-		for offset: Vector2i in ADJACENT:
-			queue.append(c + offset)
+		held[at] = 1
+		if held[at - span] == 0:
+			queue.append(at - span)
+		if held[at + span] == 0:
+			queue.append(at + span)
+		if held[at - 1] == 0:
+			queue.append(at - 1)
+		if held[at + 1] == 0:
+			queue.append(at + 1)
 	var fallen: int = 0
 	for x: int in _spans:
 		var rest: int = -1
 		for y in range(box.end.y - 2, box.position.y - 1, -1):
+			var at: int = (y - box.position.y + 1) * span + x - box.position.x + 1
+			var tid: int = grid[at]
 			var c := Vector2i(x, y)
-			var tid: int = _blast_tile(c, changes)
 			if tid == IDs.T.AIR and _dry(c):
-				if rest < 0 and DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)):
+				if rest < 0 and solid[grid[at + span]] != 0:
 					rest = y
 				continue
 			var to := Vector2i(x, rest)
-			if rest > y and DB.tile_solid(tid) and (soft_tile(tid) or LOOSE_HARD.has(tid)) \
-					and not held.has(c) and not guards.has(c) and not _pedestal.has(c) and not World.machines.has(c) \
-					and (Game.creative or not World.is_protected(c)) and _landing_open(to, guards):
+			if rest > y and solid[tid] != 0 and (soft_tile(tid) or LOOSE_HARD.has(tid)) \
+					and held[at] == 0 and not guards.has(c) and not _pedestal.has(c) and not World.machines.has(c) \
+					and not _fenced(c) and _landing_open(to, guards):
 				changes[c] = IDs.T.AIR
 				changes[to] = tid
+				grid[at] = IDs.T.AIR
+				grid[(rest - box.position.y + 1) * span + x - box.position.x + 1] = tid
 				fallen += 1
 				rest -= 1
 			else:
@@ -1710,17 +1839,15 @@ static func _drop(center: Vector2i, hit: Array[Vector2i], was: Dictionary) -> Di
 
 ## Клетки по порядку хэша (одинаковый хэш — по столбцу и строке): порядок от обхода не зависит.
 static func by_mix(list: Array[Vector2i]) -> Array[Vector2i]:
-	var out: Array[Vector2i] = list.duplicate()
-	out.sort_custom(_mix_before)
+	# Хэш, столбец и строка — одним числом: сравнение лямбдой считало оба хэша на каждой паре.
+	var keys := PackedInt64Array()
+	for c: Vector2i in list:
+		keys.append((mix(c) << 32) | ((c.x + 0x4000) << 16) | (c.y + 0x4000))
+	keys.sort()
+	var out: Array[Vector2i] = []
+	for key: int in keys:
+		out.append(Vector2i(((key >> 16) & 0xFFFF) - 0x4000, (key & 0xFFFF) - 0x4000))
 	return out
-
-
-static func _mix_before(a: Vector2i, b: Vector2i) -> bool:
-	var ha: int = mix(a)
-	var hb: int = mix(b)
-	if ha != hb:
-		return ha < hb
-	return a.x < b.x if a.x != b.x else a.y < b.y
 
 
 static func _nearer(a: Vector2i, b: Vector2i, to: Vector2i) -> bool:
@@ -1751,10 +1878,15 @@ static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Diction
 		if not exposed.has(c) and MELTABLE.has(_blast_tile(c, changes)) and breaks(c, guards):
 			soft.append(c)
 	var bottom: Vector2i = center + Vector2i.DOWN * (depth(r) + 1 if exposed.is_empty() else mini(depth(r), 7))
-	soft.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		if exposed.has(a) != exposed.has(b):
-			return exposed.has(a)
-		return _nearer(a, b, bottom))
+	# Порядок одним числом: сначала видные из пролома, среди них — ближние ко дну, при равенстве —
+	# по столбцу и строке (_nearer). Клетки — порода мира, координаты не отрицательны.
+	var keys := PackedInt64Array()
+	for c: Vector2i in soft:
+		keys.append(((0 if exposed.has(c) else 1) << 60) | ((c - bottom).length_squared() << 32) | (c.x << 16) | c.y)
+	keys.sort()
+	soft.clear()
+	for key: int in keys:
+		soft.append(Vector2i((key >> 16) & 0xFFFF, key & 0xFFFF))
 	var rock: Array[Vector2i] = []
 	var rim: Array[Vector2i] = []
 	for c in soft:
