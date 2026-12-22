@@ -863,6 +863,7 @@ const NINJA_KEEP_MAX: float = 170.0       ## и не дальше
 const NINJA_WINDUP: float = 0.6           ## замах перед броском (блик на лапке), с
 const NINJA_THROW_GAP: float = 2.4        ## между бросками, с (±0,4)
 const NINJA_SMOKE_CD: float = 4.0         ## «дымовой шаг» прочь от героя не чаще, с
+const NINJA_BLIND: float = 4.0            ## столько секунд не видит героя — «дымовой шаг» туда, откуда видно
 const NINJA_NIGHT_FROM: int = 2           ## с какой смены приходят
 const NINJA_NIGHT_CHANCE: float = 0.5     ## шанс, что этой ночью придёт отряд
 const NINJA_SQUAD: int = 2                ## отряд: 2 + по одному на каждого игрока сверх первого

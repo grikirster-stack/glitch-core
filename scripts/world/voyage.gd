@@ -1331,7 +1331,7 @@ func _spawn_raid(ninjas: int, phantoms: int) -> void:
 	for i in ninjas:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var ninja = script.create(Vector2.ZERO, r.randi())
-		var p: Vector2 = ninja._stand_at(base.x + side * (220.0 + float(i) * 30.0), base.y)
+		var p: Vector2 = ninja._stand_at(base.x + side * (220.0 + float(i) * 30.0), base.y, true)
 		if p.is_finite():
 			ninja.position = p
 			World.add_world_node(ninja)

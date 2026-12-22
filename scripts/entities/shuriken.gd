@@ -165,6 +165,8 @@ static var _pick_told: Dictionary = {}
 const PICK_TELL_DIST: float = 160.0
 ## Звёздочка ниндзя задевает тень ближе этого, px (звёздочка героя — 14: он целится сам).
 const SHADE_HIT: float = 12.0
+## Голова ниндзя выше его середины на столько px: отбитая, летя в неё, задевает его (13 px).
+const HEAD_UP: float = 8.0
 
 
 ## Звёздочка воткнулась рядом с героем, у которого их ещё не было: одна строка, что её
@@ -261,9 +263,19 @@ func reflect(by: Node2D) -> void:
 	life = 2.0
 	var speed: float = Balance.SHURIKEN_SPEED * 1.4
 	if thrower != null and is_instance_valid(thrower) and bool(thrower.get("alive")):
-		vel = (thrower.global_position - global_position).normalized() * speed
+		vel = (_way_back(thrower.global_position) - global_position).normalized() * speed
 	else:
 		vel = -vel.normalized() * speed
+
+
+## Куда летит отбитая: в середину бросившего at, а закрыта она бугром — ему в голову. Поверх бугра
+## он и бросил: без этого отбитая втыкалась в бугор каждый раз, а герой оставался без ответа.
+func _way_back(at: Vector2) -> Vector2:
+	var head: Vector2 = at - Vector2(0.0, HEAD_UP)
+	if World.first_solid_on_ray(global_position, at, false).x >= 0 \
+			and World.first_solid_on_ray(global_position, head, false).x < 0:
+		return head
+	return at
 
 
 func net_row() -> Dictionary:

@@ -2751,7 +2751,8 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 		var placed: bool = false
 		for tries in 2:
 			var x: float = hero.global_position.x + side * (300.0 + float(i) * 36.0 + r.randf_range(0.0, 50.0))
-			var p: Vector2 = ninja._stand_at(x, hero.global_position.y)
+			# Герой снаружи — и отряд снаружи: на холме, а не в пещере под ним.
+			var p: Vector2 = ninja._stand_at(x, hero.global_position.y, ninja.outside(hero.global_position))
 			if p.is_finite():
 				ninja.position = p   # сцена мира в начале координат: position = место в мире
 				World.add_world_node(ninja)

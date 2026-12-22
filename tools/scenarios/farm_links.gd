@@ -146,6 +146,10 @@ func _cart_and_burrow() -> void:
 
 func _overlay() -> void:
 	var fx: Node2D = UI.hud.get("_farm_links")
+	# Курсор прошлого сценария мог стоять на этой же клетке, а связи держатся ещё LINGER секунд
+	# (workers прямо перед этим сценарием): начинаем с погасшего слоя.
+	aim(player.global_position + Vector2(0.0, -90.0))
+	await wait(FarmLinks.LINGER + 0.2)
 	var chest: Chest = _place("Chest", 6) as Chest
 	var bench: WorkBench = _place("Bench", 4) as WorkBench
 	if fx == null or chest == null or bench == null:

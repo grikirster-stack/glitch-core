@@ -6,6 +6,8 @@ extends CatMob
 ## Как дерётся:
 ##   * держится на расстоянии NINJA_KEEP_MIN–MAX от героя, пританцовывает, прыгает
 ##     выше героя;
+##   * не видит героя (обрыв, бугор, стена) NINJA_BLIND секунд — «дымовой шаг» туда, откуда видно
+##     (_sight_step). Закрытый дом, шахта и двор за стеной выше прыжка — укрытие;
 ##   * замах NINJA_WINDUP — на лапке блестит звёздочка (видно и слышно), потом бросок;
 ##     с 5-й смены — веером по три;
 ##   * подошёл вплотную — «дымовой шаг»: пуф, и ниндзя уже в стороне;
@@ -43,6 +45,22 @@ const SPELL_HI: Color = Color("#F0E6FF")
 const CRACK_TELL_GAP: float = 20.0
 ## Как часто ниндзя оглядывается на тени, с.
 const SHADE_LOOK: float = 0.25
+## Дальше этого ниндзя звёздочку не бросает, px.
+const SIGHT: float = 300.0
+## Как часто ниндзя проверяет, видно ли героя, с.
+const SIGHT_LOOK: float = 0.25
+## После шага туда, откуда видно, бросает не сразу, с: герой успевает его заметить.
+const SIGHT_PAUSE: float = 0.6
+## Где встать, чтобы видеть героя, клеток от него: сначала на своём обычном расстоянии, потом дальше.
+const SIGHT_BANDS: Array[Vector2i] = [Vector2i(7, 10), Vector2i(11, 17)]
+## Стена двора: столько клеток камня подряд от земли — выше прыжка ниндзя (3,8 клетки).
+const YARD_WALL: int = 4
+## Двор ищем не дальше стольких клеток от героя: крепость у котолёта — 25 клеток в ширину.
+const YARD_LOOK: int = 26
+## Потолок ниже стольких клеток над землёй — это комната или пещера, а не улица.
+const YARD_ROOF: int = 6
+## Ближе стольких px к другому ниндзя дымом не встаёт.
+const ELBOW: float = 28.0
 
 var state: int = St.RUN
 var alive: bool = true
@@ -66,6 +84,15 @@ var _freed_t: float = 0.0
 var _shade_t: float = 0.0
 ## Сколько раз ниндзя ушёл дымовым шагом от тени (сценарии).
 var shade_steps: int = 0
+## Видно ли героя (_look), сколько секунд подряд его не видно и где ниндзя был в прошлую проверку, x.
+var _seen: bool = false
+var _look_t: float = 0.0
+var _blind_t: float = 0.0
+var _look_x: float = -INF
+## Нашёл место, откуда видно: стоит на нём, пока видит героя.
+var _perch: bool = false
+## Сколько раз ниндзя шагнул туда, откуда видно (сценарии).
+var sight_steps: int = 0
 ## Когда герою (по id узла) последний раз сказали «Чары треснули», Game.game_time.
 static var _crack_told: Dictionary = {}
 
@@ -138,16 +165,20 @@ func _physics_process(delta: float) -> void:
 				_throw(hero)
 				state = St.RUN
 				_throw_t = Balance.NINJA_THROW_GAP + rng.randf_range(-0.4, 0.4)
+		elif _look(hero, delta) and _sight_step(hero):
+			want = 0.0
 		else:
 			if dist < Balance.NINJA_KEEP_MIN:
 				want = -signf(to.x) * Balance.NINJA_SPEED
 				if dist < 48.0 and _smoke_cd <= 0.0:
 					_smoke_step(hero)
-			elif dist > Balance.NINJA_KEEP_MAX:
+			elif _perch:
+				want = 0.0
+			elif dist > Balance.NINJA_KEEP_MAX or (not _seen and dist > Balance.NINJA_KEEP_MIN + 20.0):
 				want = signf(to.x) * Balance.NINJA_SPEED
 			else:
 				want = sin(breath * 1.7 + float(net_id)) * Balance.NINJA_SPEED * 0.35
-			if _throw_t <= 0.0 and to.length() < 300.0 and on_ground and _clear_line(global_position, hero.global_position):
+			if _throw_t <= 0.0 and on_ground and _seen and _aim_at(global_position, hero).is_finite():
 				state = St.WINDUP
 				_t = 0.0
 				_sound("turret_zap", -12.0, 2.4)
@@ -227,11 +258,115 @@ func _shade_near() -> Node2D:
 	return null
 
 
-## Видно ли героя по прямой (нет твёрдых клеток каждые 8 px).
-static func _clear_line(a: Vector2, b: Vector2) -> bool:
-	var n: int = int(a.distance_to(b) / 8.0)
-	for i in range(1, n):
-		if World.is_solid_cell(World.world_to_cell(a.lerp(b, float(i) / float(n)))):
+## Куда ниндзя из точки from бросит звёздочку в героя: в середину, а закрыта она — в голову (её
+## видно и над камнем в одну клетку). Не видно ни того ни другого или герой дальше SIGHT —
+## Vector2.INF. Смотрим от героя к лапе — путём самой звёздочки, и клетка у лапы тоже в счёт.
+static func _aim_at(from: Vector2, hero: Node2D) -> Vector2:
+	if from.distance_to(hero.global_position) >= SIGHT:
+		return Vector2.INF
+	var hand: Vector2 = from + Vector2(7.0 if hero.global_position.x >= from.x else -7.0, -5.0)
+	var box: Rect2 = Player.box_of(hero)
+	var middle: Vector2 = box.get_center()
+	for aim: Vector2 in [middle, Vector2(middle.x, box.position.y + 3.0)]:
+		if World.first_solid_on_ray(aim, hand, false).x < 0:
+			return aim
+	return Vector2.INF
+
+
+## Видно ли героя — раз в SIGHT_LOOK секунд. Не видно, а ниндзя никуда не продвинулся (упёрся в
+## обрыв, топчется за бугром) — копится _blind_t. true — пора шагнуть туда, откуда видно.
+func _look(hero: Node2D, delta: float) -> bool:
+	_look_t -= delta
+	if _look_t > 0.0:
+		return false
+	_look_t = SIGHT_LOOK
+	_seen = _aim_at(global_position, hero).is_finite()
+	if not _seen:
+		_perch = false
+	if _seen and on_ground:
+		_blind_t = 0.0
+	elif absf(global_position.x - _look_x) < Balance.NINJA_SPEED * SIGHT_LOOK * 0.5:
+		_blind_t += SIGHT_LOOK
+	_look_x = global_position.x
+	return _blind_t >= Balance.NINJA_BLIND and _smoke_cd <= 0.0
+
+
+## Дымовой шаг туда, откуда видно героя. false — такого места нет: он в укрытии.
+func _sight_step(hero: Node2D) -> bool:
+	_blind_t = 0.0
+	var p: Vector2 = _sight_spot(hero)
+	if not p.is_finite():
+		return false
+	_smoke_cd = Balance.NINJA_SMOKE_CD
+	_smoke_to(p)
+	_throw_t = maxf(_throw_t, SIGHT_PAUSE)
+	_seen = true
+	_perch = true
+	sight_steps += 1
+	return true
+
+
+## Место, откуда видно героя: на улице, на суше, со своей стороны, а нет там — с другой. Герой в
+## шахте или в закрытом доме, двор за высокой стеной, высокая постройка — укрытие: Vector2.INF.
+func _sight_spot(hero: Node2D) -> Vector2:
+	var at: Vector2 = hero.global_position
+	if not CatMob.outside(at):
+		return Vector2.INF
+	var hx: int = World.world_to_cell(at).x
+	var own: int = 1 if global_position.x >= at.x else -1
+	var sides: Array[int] = []
+	for side in [own, -own]:
+		if not _yard_wall(hx, side):
+			sides.append(side)
+	for band in SIGHT_BANDS:
+		var n: int = band.y - band.x + 1
+		for side in sides:
+			var first: int = rng.randi_range(0, n - 1)
+			for k in n:
+				var cx: int = hx + side * (band.x + (first + k) % n)
+				if cx < 2 or cx > World.W - 3:
+					continue
+				var p: Vector2 = _stand_at((float(cx) + 0.5) * float(World.TILE), at.y, true)
+				if p.is_finite() and _street(p) and not _taken(p) and _aim_at(p, hero).is_finite():
+					return p
+	return Vector2.INF
+
+
+## Место занято: там уже стоит другой ниндзя. К котолёту дымом тоже не шагает: щит точат те, кто
+## дошёл сам (Voyage.RAID_NEAR).
+func _taken(p: Vector2) -> bool:
+	for other in get_tree().get_nodes_in_group("ninja"):
+		if other != self and (other as Node2D).global_position.distance_to(p) < ELBOW:
+			return true
+	var flight = Game.voyage
+	return flight != null and flight.rocket_cell.x >= 0 \
+			and p.distance_to(World.cell_to_world(flight.rocket_cell)) <= float((flight.RAID_NEAR + 1) * World.TILE)
+
+
+## С этой стороны героя стоит стена двора: через неё ниндзя не перепрыгнет — не ходит и дымом.
+static func _yard_wall(hx: int, side: int) -> bool:
+	for d in range(1, YARD_LOOK + 1):
+		var x: int = hx + side * d
+		if x < 0 or x >= World.surface.size():
+			return false
+		var rows: int = 0
+		while rows < YARD_WALL and World.is_solid_cell(Vector2i(x, World.surface[x] - 1 - rows)):
+			rows += 1
+		if rows == YARD_WALL:
+			return true
+	return false
+
+
+## Центр тела p — на улице: не под низким потолком, не в воде и не на высокой постройке (на
+## уступы домов клан Крыш забирается и так).
+func _street(p: Vector2) -> bool:
+	var c: Vector2i = World.world_to_cell(p)
+	if DB.is_liquid(World.get_tile_v(c)):
+		return false
+	if not ledge_walker and c.y + 1 <= World.surface[c.x] - YARD_WALL:
+		return false
+	for up in range(2, YARD_ROOF):
+		if World.is_solid_cell(Vector2i(c.x, c.y - up)):
 			return false
 	return true
 
@@ -239,7 +374,8 @@ static func _clear_line(a: Vector2, b: Vector2) -> bool:
 ## Бросок: одна звёздочка в героя; с 5-й смены — веером по три.
 func _throw(hero: Node2D) -> void:
 	var hand: Vector2 = global_position + Vector2(float(facing) * 7.0, -5.0)
-	var dir: Vector2 = (hero.global_position - hand).normalized()
+	var aim: Vector2 = _aim_at(global_position, hero)
+	var dir: Vector2 = ((aim if aim.is_finite() else hero.global_position) - hand).normalized()
 	var angles: Array = [0.0]
 	if Game.day_number >= 5:
 		angles = [-0.18, 0.0, 0.18]
@@ -259,17 +395,23 @@ func _smoke_step(hero: Node2D) -> void:
 		side = 1.0
 	for k in 2:
 		var x: float = hero.global_position.x + side * rng.randf_range(Balance.NINJA_KEEP_MIN + 20.0, Balance.NINJA_KEEP_MAX)
-		var p: Vector2 = _stand_at(x, hero.global_position.y)
+		var p: Vector2 = _stand_at(x, hero.global_position.y, CatMob.outside(hero.global_position))
 		if p.is_finite():
-			CatMob.puff(global_position)
-			global_position = p
-			vel = Vector2.ZERO
-			_trail.clear()
-			CatMob.puff(global_position)
-			_smoke_pulse = 0.3
-			_sound("power", -14.0, 1.8)
+			_smoke_to(p)
 			return
 		side = -side
+
+
+## Пуф — и ниндзя в точке p.
+func _smoke_to(p: Vector2) -> void:
+	_perch = false
+	CatMob.puff(global_position)
+	global_position = p
+	vel = Vector2.ZERO
+	_trail.clear()
+	CatMob.puff(global_position)
+	_smoke_pulse = 0.3
+	_sound("power", -14.0, 1.8)
 
 
 ## Удар героя (взмах 38, импульс, отражённая звёздочка). from — откуда били.
