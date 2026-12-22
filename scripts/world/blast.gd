@@ -1694,117 +1694,259 @@ static func _unpack_rocks(center: Vector2i, bytes: PackedByteArray) -> Array[Vec
 	return out
 
 
+## Числа одного взрыва: для записи, сценариев и ревизии.
+static func _tally(center: Vector2i, r: int, atomic: bool) -> Dictionary:
+	return {"center": center, "radius": r, "atomic": atomic, "broken": 0, "compacted": 0, "dropped": {},
+			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0, "flown": 0,
+			"sky_columns": 0, "cooled": 0, "bowl": 0, "rim": 0, "tidied": 0}
+
+
 ## Взорвать заряд после удаления фитиля. Динамит выбивает клетки и даёт предметы;
 ## бомба переносит камень и оставляет оплавленный след одним ходом хоста.
 static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Dictionary:
-	var out: Dictionary = {"center": center, "radius": r, "atomic": atomic, "broken": 0, "compacted": 0, "dropped": {},
-			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0, "flown": 0,
-			"sky_columns": 0, "cooled": 0, "bowl": 0, "rim": 0, "tidied": 0}
+	finish()   # снимок плана (_scan_begin) один на всех: недосчитанный взрыв сначала досчитываем
+	var out: Dictionary = _tally(center, r, atomic)
 	if not Net.is_authority():
 		return out
+	if atomic:
+		var job := AtomJob.new(center, r, uid, out)
+		while job.step():
+			pass
+		return out
 	var start: int = Time.get_ticks_usec()
-	_void_spent = 0
-	if atomic:
-		# Волна валит растения в своём круге раньше всего: земля под ними больше не под охраной,
-		# и чаша с проломом не оставляют под кустом «свечку» породы.
-		out["plants"] = _flatten_plants(center, r)
 	var guards: Dictionary = guard_cells(center, r + 2, depth(r) + 2)
-	var footprint: Array[Vector2i] = disc(center, r)
-	var scenery: Dictionary = {}
-	var scenery_us: int = 0
-	var rocks := PackedByteArray()
-	var cow_hops: Dictionary = {}
-	var pond: Dictionary[Vector2i, int] = {}
-	if atomic:
-		pond = _lift_pond(center, r)
-		_scan_begin(center, r)
+	var hit: Array[Vector2i] = []
+	var was: Dictionary = {}
+	for c in disc(center, r):
+		if breaks(c, guards):
+			if not Game.creative:
+				was[c] = World.get_tile_v(c)
+			hit.append(c)
+	for c in hit:
+		World.set_tile(c.x, c.y, IDs.T.AIR)
+	out["broken"] = hit.size()
+	if not Game.creative:
+		out["dropped"] = _drop(center, hit, was)
+	World.fix_floating_near(center)
+	out["chained"] = _chain(center, r, uid)
+	out["terrain_us"] = Time.get_ticks_usec() - start
+	out["scenery_us"] = 0
+	wave(center, r, false)
+	last = out
+	count += 1
+	return out
+
+
+## Атомный взрыв, который сейчас считается по шагам (detonate_paced); null — никакой.
+static var _job: AtomJob = null
+
+
+## Взорвать бомбу так, чтобы игра не вставала: вспышка и гром — сразу, а план разрушений считается
+## по шагу за кадр. На эти три-четыре кадра часы игры стоят (Game.clock_hold, как у веса удара):
+## вода, герой и тени ждут, и мир между шагами не меняется. Где часы не остановить — в сети, в
+## ускоренном сценарии — взрыв считается одним кадром, как раньше.
+static func detonate_paced(center: Vector2i, r: int, uid: int = 0) -> void:
+	finish()
+	if not Net.is_authority() or Net.no_view or not Game.clock_hold():
+		detonate(center, r, true, uid)
+		return
+	_job = AtomJob.new(center, r, uid, _tally(center, r, true))
+	_job.heard = true
+	_sound(World.cell_to_world(center), true)
+	World.get_tree().process_frame.connect(_job_part)
+	_job_part()
+
+
+## Взрыв считается прямо сейчас: World в эти кадры не двигает воду и не красит клетки.
+static func busy() -> bool:
+	return _job != null
+
+
+## Досчитать начатый взрыв сразу: дальше нужен целый мир (сохранение, второй взрыв).
+static func finish() -> void:
+	while _job != null:
+		_job_part()
+
+
+## Забыть начатый взрыв: мира, в котором он шёл, больше нет.
+static func drop() -> void:
+	if _job == null:
+		return
+	_job = null
+	_scan_end()
+	if is_instance_valid(UI.world_fx):
+		UI.world_fx.atom_spark(Vector2.ZERO, 0.0)
+	World.get_tree().process_frame.disconnect(_job_part)
+	Game.clock_free()
+
+
+static func _job_part() -> void:
+	var job: AtomJob = _job
+	if is_instance_valid(UI.world_fx):
+		UI.world_fx.atom_spark(World.cell_to_world(job.center), float(job.stage + 1) / float(AtomJob.STAGES))
+	if job.step():
+		return
+	_job = null
+	World.get_tree().process_frame.disconnect(_job_part)
+	Game.clock_free()
+
+
+## План атомного взрыва по шагам. Шаги зависят друг от друга и идут строго по порядку: одним
+## ходом (detonate) и по кадрам (detonate_paced) мир получается один и тот же.
+class AtomJob extends RefCounted:
+	const STAGES: int = 5
+
+	var center: Vector2i
+	var r: int = 0
+	var uid: int = 0
+	var out: Dictionary = {}
+	var stage: int = 0
+	## Гром этого взрыва уже звучит (detonate_paced).
+	var heard: bool = false
+	var _guards: Dictionary = {}
+	var _footprint: Array[Vector2i] = []
+	var _pond: Dictionary[Vector2i, int] = {}
+	var _cooled: Dictionary[Vector2i, int] = {}
+	var _bowl_changes: Dictionary[Vector2i, int] = {}
+	var _bowl_moves: Array[Vector3i] = []
+	var _cow_hops: Dictionary = {}
+	var _changes: Dictionary[Vector2i, int] = {}
+	var _moves: Array[Vector3i] = []
+	var _rocks: PackedByteArray = PackedByteArray()
+	var _scenery: Dictionary = {}
+	## Время шагов без съёмки грунта, мкс.
+	var _spent: PackedInt32Array = PackedInt32Array()
+
+
+	func _init(p_center: Vector2i, p_r: int, p_uid: int, p_out: Dictionary) -> void:
+		center = p_center
+		r = p_r
+		uid = p_uid
+		out = p_out
+		out["scenery_us"] = 0
+
+
+	## Сделать следующий шаг. true — есть ещё.
+	func step() -> bool:
+		var start: int = Time.get_ticks_usec()
+		var shot0: int = int(out["scenery_us"])
+		match stage:
+			0: _dig()
+			1: _break()
+			2: _melt()
+			3: _shake()
+			4: _commit()
+		_spent.append(Time.get_ticks_usec() - start - int(out["scenery_us"]) + shot0)
+		stage += 1
+		if stage < STAGES:
+			return true
+		var terrain: int = 0
+		for us in _spent:
+			terrain += us
+		out["terrain_us"] = terrain
+		out["steps_us"] = _spent
+		out["plan_us"] = terrain - _spent[STAGES - 1]
+		_blow()
+		return false
+
+
+	## Чаша с валом. Волна валит растения в своём круге раньше всего: земля под ними больше не
+	## под охраной, и чаша с проломом не оставляют под кустом «свечку» породы.
+	func _dig() -> void:
+		Blast._void_spent = 0
+		out["plants"] = Blast._flatten_plants(center, r)
+		_guards = Blast.guard_cells(center, r + 2, Blast.depth(r) + 2)
+		_footprint = Blast.disc(center, r)
+		_pond = Blast._lift_pond(center, r)
+		Blast._scan_begin(center, r)
 		# Сначала то, что меняет сам рельеф: застывшая лава и чаша с валом. Они ложатся в мир
 		# сразу, и пролом, находки и прыжок коровки считаются уже по новой земле.
-		var cooled: Dictionary[Vector2i, int] = _cool_lava(center, r, out)
-		if not cooled.is_empty():
-			World.apply_blast_cells(cooled, false)
-			_scan_begin(center, r)
-		var bowl: Dictionary = _bowl(center, r, guards)
-		var bowl_changes: Dictionary[Vector2i, int] = bowl["changes"]
-		var bowl_moves: Array[Vector3i] = bowl["moves"]
-		if not bowl_changes.is_empty():
-			World.apply_blast_cells(bowl_changes, false)
-			_scan_begin(center, r)
-		out["bowl"] = bowl_changes.size() - bowl_moves.size()
-		out["rim"] = bowl_moves.size()
-		cow_hops = _plan_cow_hops(World.cell_to_world(center), r, guards)
-		var changes: Dictionary[Vector2i, int] = compaction(center, r, guards, footprint)
-		out["compacted"] = changes.size()
-		var moves: Array[Vector3i] = _rockfall(center, r, guards, changes)
-		out["broken"] = moves.size()
-		out["pressed"] = _pressed
-		out["bowl_void"] = _void_spent
-		_void_spent = 0
+		_cooled = Blast._cool_lava(center, r, out)
+		if not _cooled.is_empty():
+			World.apply_blast_cells(_cooled, false)
+			Blast._scan_begin(center, r)
+		var bowl: Dictionary = Blast._bowl(center, r, _guards)
+		_bowl_changes = bowl["changes"]
+		_bowl_moves = bowl["moves"]
+		if not _bowl_changes.is_empty():
+			World.apply_blast_cells(_bowl_changes, false)
+			Blast._scan_begin(center, r)
+		out["bowl"] = _bowl_changes.size() - _bowl_moves.size()
+		out["rim"] = _bowl_moves.size()
+		_cow_hops = Blast._plan_cow_hops(World.cell_to_world(center), r, _guards)
+
+
+	## Пролом с завалом — самый долгий шаг.
+	func _break() -> void:
+		_changes = Blast.compaction(center, r, _guards, _footprint)
+		out["compacted"] = _changes.size()
+		_moves = Blast._rockfall(center, r, _guards, _changes)
+		out["broken"] = _moves.size()
+		out["pressed"] = Blast._pressed
+		out["bowl_void"] = Blast._void_spent
+		Blast._void_spent = 0
+
+
+	## Карманы лавы и находки.
+	func _melt() -> void:
 		# Под водой лава следа застыла бы сразу: карманов в пруду нет.
-		if pond.is_empty():
-			out["melted"] = _melt_pockets(center, r, guards, moves, changes)
-		aftermath(center, r, guards, out, changes, moves)
-		var mix_start: int = Time.get_ticks_usec()
-		var fixed: Array[Dictionary] = [bowl_changes, cooled, pond]
-		out["mixed"] = _shock_mix(center, r, guards, changes, fixed)
-		out["mix_us"] = Time.get_ticks_usec() - mix_start
-		var tidy_start: int = Time.get_ticks_usec()
-		out["tidied"] = _tidy(center, r, guards, changes)
-		out["tidy_us"] = Time.get_ticks_usec() - tidy_start
-		out["plan_us"] = Time.get_ticks_usec() - start
-		var sample: Array[Vector3i] = _rock_sample(moves, changes, bowl_moves)
+		if _pond.is_empty():
+			out["melted"] = Blast._melt_pockets(center, r, _guards, _moves, _changes)
+		Blast.aftermath(center, r, _guards, out, _changes, _moves)
+
+
+	## Перемешивание вокруг пролома и уборка одиночных клеток.
+	func _shake() -> void:
+		var start: int = Time.get_ticks_usec()
+		var fixed: Array[Dictionary] = [_bowl_changes, _cooled, _pond]
+		out["mixed"] = Blast._shock_mix(center, r, _guards, _changes, fixed)
+		out["mix_us"] = Time.get_ticks_usec() - start
+		out["tidied"] = Blast._tidy(center, r, _guards, _changes)
+		out["tidy_us"] = Time.get_ticks_usec() - start - int(out["mix_us"])
+
+
+	## План — в мир.
+	func _commit() -> void:
+		var sample: Array[Vector3i] = Blast._rock_sample(_moves, _changes, _bowl_moves)
 		out["flown"] = sample.size()
 		if Net.is_host():
-			rocks = _pack_rocks(center, sample)
+			_rocks = Blast._pack_rocks(center, sample)
 		if not Net.no_view and is_instance_valid(UI.world_fx):
 			var sample_start: int = Time.get_ticks_usec()
-			scenery = UI.world_fx.capture_atom_ground(center, r, changes, sample, pond)
-			scenery_us = Time.get_ticks_usec() - sample_start
+			_scenery = UI.world_fx.capture_atom_ground(center, r, _changes, sample, _pond)
+			out["scenery_us"] = Time.get_ticks_usec() - sample_start
 		var commit_start: int = Time.get_ticks_usec()
-		World.apply_blast_cells(changes, false)
+		World.apply_blast_cells(_changes, false)
 		# Карта перекрашивается кольцом от центра вслед за фронтом волны — и чаша, и пролом.
-		World.sweep_blast_paint(center, r, depth(r), WorldFX.ATOM_WAVE_LIFE)
-		out["pond"] = pond.size()
-		out["pond_lost"] = _return_pond(pond, center, r)
+		World.sweep_blast_paint(center, r, Blast.depth(r), WorldFX.ATOM_WAVE_LIFE)
+		out["pond"] = _pond.size()
+		out["pond_lost"] = Blast._return_pond(_pond, center, r)
 		out["commit_us"] = Time.get_ticks_usec() - commit_start
 		# Срез неба хост считает по записанным клеткам; клиент — по тем же клеткам, когда они
 		# дойдут (on_fx). Вошедшему позже срез приходит в снимке мира.
-		out["sky_columns"] = World.cut_sky(open_sky(center, r))
-		_scan_end()
+		out["sky_columns"] = World.cut_sky(Blast.open_sky(center, r))
+		Blast._scan_end()
 		if r == Balance.BOMB_WIDE_RADIUS:
 			# Туман над всей зоной снимаем после взрыва порциями: семь тысяч клеток разом —
 			# это около 50 мс, а кадр детонации и так самый тяжёлый.
 			# Вторая бомба подряд дописывает свои клетки в ту же очередь.
-			_reveal_queue.append_array(footprint)
-			if not World.get_tree().process_frame.is_connected(_reveal_part):
-				World.get_tree().process_frame.connect(_reveal_part)
-	else:
-		var hit: Array[Vector2i] = []
-		var was: Dictionary = {}
-		for c in footprint:
-			if breaks(c, guards):
-				if not Game.creative:
-					was[c] = World.get_tile_v(c)
-				hit.append(c)
-		for c in hit:
-			World.set_tile(c.x, c.y, IDs.T.AIR)
-		out["broken"] = hit.size()
-		if not Game.creative:
-			out["dropped"] = _drop(center, hit, was)
-		World.fix_floating_near(center)
-	out["chained"] = _chain(center, r, uid)
-	out["terrain_us"] = Time.get_ticks_usec() - start - scenery_us
-	out["scenery_us"] = scenery_us
-	if atomic:
-		for cow: Plant in cow_hops:
-			cow.set_cow_landing(cow_hops[cow], true)
-		out["cows_moved"] = cow_hops.size()
-		if not cow_hops.is_empty():
+			Blast._reveal_queue.append_array(_footprint)
+			if not World.get_tree().process_frame.is_connected(Blast._reveal_part):
+				World.get_tree().process_frame.connect(Blast._reveal_part)
+		out["chained"] = Blast._chain(center, r, uid)
+
+
+	## Мир записан: коровки летят, волна расходится.
+	func _blow() -> void:
+		for cow: Variant in _cow_hops:
+			if is_instance_valid(cow):   # пока взрыв считался по кадрам, коровка могла уйти из мира
+				(cow as Plant).set_cow_landing(_cow_hops[cow], true)
+		out["cows_moved"] = _cow_hops.size()
+		if not _cow_hops.is_empty():
 			Game.mark_cow_moved()
-	wave(center, r, atomic, scenery, rocks)
-	last = out
-	count += 1
-	return out
+		Blast.wave(center, r, true, _scenery, _rocks, heard)
+		Blast.last = out
+		Blast.count += 1
 
 
 ## Клетки широких взрывов, с которых ещё не снят туман.
@@ -1951,7 +2093,9 @@ static func _plan_cow_hops(at: Vector2, r: int, guards: Dictionary) -> Dictionar
 
 ## Взрывная волна: героям рядом — мягкая посадка (тот, кто считает их урон), тени разбегаются,
 ## всем рядом — вспышка, грохот и толчок своему герою (Fx.BLAST, on_fx у каждого экрана).
-static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {}, rocks: PackedByteArray = PackedByteArray()) -> void:
+## heard — грохот уже звучит (detonate_paced).
+static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {}, rocks: PackedByteArray = PackedByteArray(),
+		heard: bool = false) -> void:
 	var at: Vector2 = World.cell_to_world(center)
 	var reach: float = toss_reach(r)
 	for h in Game.players:
@@ -1965,14 +2109,25 @@ static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {
 		if at.distance_to((p as Node2D).global_position) <= flee:
 			p.force_flee(Balance.BLAST_FLEE_TIME, at)
 	var arg: int = clampi(r, 0, FX_ATOMIC - 1) | (FX_ATOMIC if atomic else 0)
-	var volume: float = 2.0 if atomic else -2.0
-	var pitch: float = 0.62 if atomic else 1.0
 	if not Net.no_view:
 		on_fx(at, arg, scenery)
-	Sfx.play_at("blast", at, volume, pitch)
+	if not heard:
+		_sound(at, atomic)
 	if Net.is_host():
 		NetPlayers.send_fx(NetCodec.Fx.BLAST, at, arg, 0, rocks)
-		NetPlayers.send_sound(at, "blast", volume, pitch)
+		NetPlayers.send_sound(at, "blast", _volume(atomic), _pitch(atomic))
+
+
+static func _volume(atomic: bool) -> float:
+	return 2.0 if atomic else -2.0
+
+
+static func _pitch(atomic: bool) -> float:
+	return 0.62 if atomic else 1.0
+
+
+static func _sound(at: Vector2, atomic: bool) -> void:
+	Sfx.play_at("blast", at, _volume(atomic), _pitch(atomic))
 
 
 ## Докуда волна подбрасывает героя, px от центра.

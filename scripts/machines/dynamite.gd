@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 	if lit():
 		fuse_left -= delta
 		if fuse_left <= 0.0:
-			explode()
+			explode(true)
 
 
 ## Поджечь фитиль на time секунд (меньше нуля — на обычный срок). uid — кто поджёг. Итог —
@@ -161,7 +161,8 @@ func chain(uid: int) -> bool:
 
 ## Фитиль догорел. Пока он горел, рядом могли поставить дом — тогда фитиль гаснет, взрыва нет.
 ## Заряд уходит из мира до взрыва: клетка под ним — такая же порода, как остальные.
-func explode() -> void:
+## paced — атомный взрыв считается по кадрам (Blast.detonate_paced), иначе весь сразу.
+func explode(paced: bool = false) -> void:
 	if not Net.is_authority() or _destroyed:
 		return
 	var uid: int = lit_by
@@ -181,7 +182,10 @@ func explode() -> void:
 	# отбегал: датчик видит на 8 клеток, а волна динамита достаёт на 5,6.
 	if by_beam and Net.is_host():
 		Game.fair.trap_fired(placed_by, cell, BeamSensor.seen_since(placed_by, cell, _beam_frame - SEEN_SLACK))
-	Blast.detonate(cell, radius(), atomic(), uid)
+	if paced and atomic():
+		Blast.detonate_paced(cell, radius(), uid)
+	else:
+		Blast.detonate(cell, radius(), atomic(), uid)
 
 
 ## E: одно нажатие — одно действие (держать E не тушит только что зажжённый фитиль).

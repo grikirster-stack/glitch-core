@@ -231,6 +231,7 @@ func _build_tileset() -> void:
 # ------------------------------------------------------------ ГЕНЕРАЦИЯ
 
 func generate(p_seed: int) -> void:
+	Blast.drop()   # взрыв прошлого мира досчитывать негде
 	_blast_paint.clear()
 	_blast_paint_at.clear()
 	_blast_deferred.clear()
@@ -3288,6 +3289,8 @@ func _fluid_mark_cell(x: int, y: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if Blast.busy():
+		return   # взрыв считается по кадрам: пруд поднят, рельеф на полпути — воду и краску не трогаем
 	_paint_clock += delta
 	_tick_blast_paint()
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя

@@ -611,14 +611,22 @@ var last_note_icon: int = 0
 ## обычном ходе часов: в сети мир идёт у всех сразу, а сценарии ускоряют время сами. Часы
 ## возвращает таймер дерева, а не тот, кто ударил: его могли уже снять со сцены. true — замерла.
 func hit_stop(sec: float) -> bool:
-	if Net.is_online() or Engine.time_scale != 1.0 or (scenario_mode and not feel_in_scenario):
+	if not clock_hold():
 		return false
-	Engine.time_scale = 0.0
-	get_tree().create_timer(sec, true, false, true).timeout.connect(_hit_stop_end)
+	get_tree().create_timer(sec, true, false, true).timeout.connect(clock_free)
 	return true
 
 
-func _hit_stop_end() -> void:
+## Остановить часы игры до clock_free: вес удара и расчёт атомного взрыва (Blast.detonate_paced).
+## false — нельзя: мир общий, часы уже стоят или их ускорил сценарий.
+func clock_hold() -> bool:
+	if Net.is_online() or Engine.time_scale != 1.0 or (scenario_mode and not feel_in_scenario):
+		return false
+	Engine.time_scale = 0.0
+	return true
+
+
+func clock_free() -> void:
 	if Engine.time_scale == 0.0:
 		Engine.time_scale = 1.0
 

@@ -163,6 +163,8 @@ var _dusk_acc: float = 0.0
 var _glow_node: Node2D = null
 ## Горячее облако видно ночью, но не сквозь туман войны.
 var _atom_node: Node2D = null
+var _spark_at: Vector2 = Vector2.ZERO
+var _spark_part: float = 0.0
 ## Треугольники облака и пыли за текущий кадр (_atom_flush).
 var _atom_points := PackedVector2Array()
 var _atom_inks := PackedColorArray()
@@ -528,6 +530,7 @@ func spawn_ring(pos: Vector2, color: Color) -> void:
 ## в режиме «меньше мерцания» краткая вспышка пропускается, облако остаётся.
 func spawn_blast(pos: Vector2, radius: float, atomic: bool, scenery: Dictionary = {}) -> void:
 	stat_blasts += 1
+	_spark_part = 0.0
 	if blasts.size() >= MAX_BLASTS:
 		blasts.remove_at(0)
 	var blast: Dictionary = {"pos": pos, "t": 0.0, "r": radius,
@@ -556,6 +559,21 @@ func spawn_blast(pos: Vector2, radius: float, atomic: bool, scenery: Dictionary 
 		var rise: float = -0.2 if atomic else -0.5
 		_puff(pos + Vector2(randf_range(-0.6, 0.6), randf_range(rise, 0.1)) * core, 1.0)
 	_dirty = true
+
+
+## Первые кадры атомного взрыва, пока считается план (Blast.detonate_paced): на месте бомбы растёт
+## раскалённое ядро, part 0…1 — сколько плана готово. Гасит его сама вспышка (spawn_blast).
+func atom_spark(pos: Vector2, part: float) -> void:
+	_spark_at = pos
+	_spark_part = part
+	_atom_node.queue_redraw()
+
+
+func _draw_atom_spark() -> void:
+	var size: float = 25.0 * _spark_part   # к концу — с начальную вспышку гриба
+	_atom_disc(_spark_at, size, Color(BLAST_FLASH, 0.25 if GlitchFx.calm else 0.5))
+	_atom_disc(_spark_at, size * 0.5, Color(BLAST_FLASH, 0.4 if GlitchFx.calm else 0.95))
+	_atom_flush()
 
 
 func spawn_slash(pos: Vector2) -> void:
@@ -897,6 +915,8 @@ func _atom_sound(blast: Dictionary) -> void:
 
 
 func _on_atom_draw() -> void:
+	if _spark_part > 0.0:
+		_draw_atom_spark()
 	var view: Rect2 = _view_rect(get_viewport().get_camera_2d())
 	for blast: Dictionary in blasts:
 		if not bool(blast["atomic"]):
