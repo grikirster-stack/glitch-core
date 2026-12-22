@@ -969,7 +969,7 @@ func _t_fonts_grep() -> void:
 	var spec: Dictionary = {
 		"draw_string(": 5, "draw_string_outline(": 5, "draw_multiline_string(": 5,
 		"_text(": 3, "_str(": 2, "add_theme_font_size_override(": 1,
-		"_text_on_plate(": 3, "_text_outlined(": 3,
+		"_text_on_plate(": 3, "_text_outlined(": 3, "_say(": 3,
 	}
 	var dir: DirAccess = DirAccess.open("res://scripts/ui")
 	if dir == null:
@@ -1001,6 +1001,13 @@ func _t_fonts_grep() -> void:
 					bad.append("%s: %s…%s" % [fn, name, a])
 	_ok("шрифты: ни один размер в scripts/ui/ не меньше UI.FONT.small (%d px); разобрано вызовов: %d" % [small, calls],
 			bad.is_empty() and calls > 40, "\n       ".join(bad.slice(0, 8)))
+	# HUD виден весь забег: рамка ломаной (draw_rect(…, false, …)) — отдельный вызов видеокарты,
+	# Hud._frame кладёт её полосками в общий пакет.
+	var frames := RegEx.create_from_string("draw_rect\\([^\\n]*, false[,)]")
+	var loose: Array = []
+	for m in frames.search_all(FileAccess.get_file_as_string("res://scripts/ui/hud.gd")):
+		loose.append(m.get_string())
+	_ok("рамки HUD — полосками, без отдельного вызова на каждую", loose.is_empty(), "\n       ".join(loose.slice(0, 8)))
 	var literals: int = 0
 	for fn in ["hud.gd", "inventory_panel.gd", "journal_panel.gd", "pause_menu.gd"]:
 		var src2: String = FileAccess.get_file_as_string("res://scripts/ui/" + fn)
