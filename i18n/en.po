@@ -23785,6 +23785,62 @@ msgid "ящику нужен работник"
 msgstr "the box needs a worker"
 
 #: scripts/world/farm_goal.gd
+msgid "Пруд ждёт мальков"
+msgstr "Pond needs baby fish"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти рыбку в пруд"
+msgstr "Release the fish into the pond"
+
+#: scripts/world/farm_goal.gd
+msgid "Двух хватит — дальше рыба разведётся сама"
+msgstr "Two are enough — then they multiply on their own"
+
+#: scripts/world/farm_goal.gd
+msgid "Поймай рыбку в ведро"
+msgstr "Catch a fish into the bucket"
+
+#: scripts/world/farm_goal.gd
+msgid "Ведро воды — в лапу, потом закинь удочку"
+msgstr "Hold the water bucket, then cast the rod"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь удочку у озера"
+msgstr "Place a rod by the lake"
+
+#: scripts/world/farm_goal.gd
+msgid "Там есть рыба — поймай двух для своего пруда"
+msgstr "There are fish there — catch two for your pond"
+
+#: scripts/world/farm_goal.gd
+msgid "Зачерпни ведро воды"
+msgstr "Scoop a bucket of water"
+
+#: scripts/world/farm_goal.gd
+msgid "В ведре с водой рыбка доедет до пруда"
+msgstr "A fish travels to the pond in a bucket of water"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай ведро"
+msgstr "Craft a bucket"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — ведро"
+msgstr "Ore makes ingots, ingots make a bucket"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай удочку"
+msgstr "Craft a fishing rod"
+
+#: scripts/world/farm_goal.gd
+msgid "Удочка — из брёвен и медного слитка"
+msgstr "A rod takes logs and a copper ingot"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери брёвна"
+msgstr "Gather logs"
+
+#: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "Workbench needs a chest"
 

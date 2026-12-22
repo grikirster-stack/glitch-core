@@ -23763,6 +23763,62 @@ msgid "ящику нужен работник"
 msgstr "kotak butuh pekerja"
 
 #: scripts/world/farm_goal.gd
+msgid "Пруд ждёт мальков"
+msgstr "Kolam menunggu anak ikan"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти рыбку в пруд"
+msgstr "Lepaskan ikan ke kolam"
+
+#: scripts/world/farm_goal.gd
+msgid "Двух хватит — дальше рыба разведётся сама"
+msgstr "Dua cukup — selanjutnya ikan berkembang biak sendiri"
+
+#: scripts/world/farm_goal.gd
+msgid "Поймай рыбку в ведро"
+msgstr "Pancing ikan ke dalam ember"
+
+#: scripts/world/farm_goal.gd
+msgid "Ведро воды — в лапу, потом закинь удочку"
+msgstr "Pegang ember berisi air, lalu lempar joran"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь удочку у озера"
+msgstr "Pasang joran di tepi danau"
+
+#: scripts/world/farm_goal.gd
+msgid "Там есть рыба — поймай двух для своего пруда"
+msgstr "Di sana ada ikan — pancing dua untuk kolammu"
+
+#: scripts/world/farm_goal.gd
+msgid "Зачерпни ведро воды"
+msgstr "Ciduk seember air"
+
+#: scripts/world/farm_goal.gd
+msgid "В ведре с водой рыбка доедет до пруда"
+msgstr "Dalam ember berisi air, ikan bisa dibawa ke kolam"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай ведро"
+msgstr "Buat ember"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — ведро"
+msgstr "Bijih jadi batang, batang jadi ember"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай удочку"
+msgstr "Buat joran"
+
+#: scripts/world/farm_goal.gd
+msgid "Удочка — из брёвен и медного слитка"
+msgstr "Joran dibuat dari batang kayu dan batang tembaga"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери брёвна"
+msgstr "Kumpulkan batang kayu"
+
+#: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "Meja kerja menunggu peti"
 

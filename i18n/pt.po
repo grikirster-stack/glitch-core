@@ -23785,6 +23785,62 @@ msgid "ящику нужен работник"
 msgstr "a caixa precisa de um trabalhador"
 
 #: scripts/world/farm_goal.gd
+msgid "Пруд ждёт мальков"
+msgstr "A laguinho espera peixinhos"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти рыбку в пруд"
+msgstr "Solte o peixe no laguinho"
+
+#: scripts/world/farm_goal.gd
+msgid "Двух хватит — дальше рыба разведётся сама"
+msgstr "Dois bastam — depois eles se multiplicam sozinhos"
+
+#: scripts/world/farm_goal.gd
+msgid "Поймай рыбку в ведро"
+msgstr "Pesque um peixe para o balde"
+
+#: scripts/world/farm_goal.gd
+msgid "Ведро воды — в лапу, потом закинь удочку"
+msgstr "Segure o balde de água e lance a vara"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь удочку у озера"
+msgstr "Ponha uma vara perto do lago"
+
+#: scripts/world/farm_goal.gd
+msgid "Там есть рыба — поймай двух для своего пруда"
+msgstr "Lá tem peixe — pesque dois para o seu laguinho"
+
+#: scripts/world/farm_goal.gd
+msgid "Зачерпни ведро воды"
+msgstr "Encha o balde de água"
+
+#: scripts/world/farm_goal.gd
+msgid "В ведре с водой рыбка доедет до пруда"
+msgstr "No balde com água o peixe chega ao laguinho"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай ведро"
+msgstr "Faça um balde"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — ведро"
+msgstr "Do minério, lingotes; dos lingotes, um balde"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай удочку"
+msgstr "Faça uma vara"
+
+#: scripts/world/farm_goal.gd
+msgid "Удочка — из брёвен и медного слитка"
+msgstr "A vara é feita de troncos e um lingote de cobre"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери брёвна"
+msgstr "Junte troncos"
+
+#: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "A bancada espera um baú"
 
