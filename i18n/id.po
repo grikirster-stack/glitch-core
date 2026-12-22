@@ -13439,6 +13439,18 @@ msgid "У прилавка %s: просит %s."
 msgstr "Di lapak ada %s: minta %s."
 
 #: scripts/machines/stall.gd
+msgid "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."
+msgstr "Lapak buka! Pembeli pertama sedang menuju ke sini — tunggu di dekatnya."
+
+#: scripts/machines/stall.gd
+msgid "Ночью покупатели спят. Утром придёт первый — подожди его у прилавка."
+msgstr "Malam hari pembeli tidur. Yang pertama datang pagi nanti — tunggu di lapak."
+
+#: scripts/machines/stall.gd
+msgid "У прилавка %s: просит %s. У тебя это есть — подойди и отдай!"
+msgstr "Di lapak ada %s: minta %s. Kamu punya — dekati dan berikan!"
+
+#: scripts/machines/stall.gd
 msgid "У прилавка ждут тебя: просят %s."
 msgstr "Pembeli menunggumu di lapak: mereka minta %s."
 

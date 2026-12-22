@@ -13456,6 +13456,18 @@ msgid "У прилавка %s: просит %s."
 msgstr "Tezgâhta %s: %s istiyor."
 
 #: scripts/machines/stall.gd
+msgid "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."
+msgstr "Tezgâh açık! İlk alıcı yolda: yanında bekle."
+
+#: scripts/machines/stall.gd
+msgid "Ночью покупатели спят. Утром придёт первый — подожди его у прилавка."
+msgstr "Gece alıcılar uyur. İlki sabah gelir: tezgâhın yanında bekle."
+
+#: scripts/machines/stall.gd
+msgid "У прилавка %s: просит %s. У тебя это есть — подойди и отдай!"
+msgstr "Tezgâhta %s: %s istiyor. Sende var: yanına git ve ver!"
+
+#: scripts/machines/stall.gd
 msgid "У прилавка ждут тебя: просят %s."
 msgstr "Tezgâhta seni bekliyorlar: %s istiyorlar."
 

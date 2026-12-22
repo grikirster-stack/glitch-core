@@ -859,6 +859,23 @@ static func _on_shelf(g: Array, left: Dictionary, biome: String) -> bool:
 	return not shelf_only(int(g[0]), biome) or int(left.get(int(g[0]), 0)) >= int(g[1])
 
 
+## Заказ, который хозяин выполнит сразу: простой товар ценой price из того, что у него в
+## рюкзаке. count — сколько у него предмета (Callable: id → число). Берём то, чего больше всего
+## заказов в запасе: последнее не просят. [] — такого нет. Товар «с полки» не просим.
+static func carried_order(biome: String, star_count: int, price: int, count: Callable) -> Array:
+	var best_order: Array = []
+	var best_fill: float = 1.0
+	for g in goods(biome, star_count):
+		if int(g[2]) != price or shelf_only(int(g[0]), biome):
+			continue
+		var fill: float = float(int(count.call(int(g[0])))) / float(int(g[1]))
+		if fill < best_fill or (fill == best_fill and not best_order.is_empty()):
+			continue
+		best_fill = fill
+		best_order = [int(g[0]), int(g[1]), int(g[2])]
+	return best_order
+
+
 static func _seed(uid: int, day: int) -> int:
 	return hash([World.world_seed, uid, day, "stall"])
 
