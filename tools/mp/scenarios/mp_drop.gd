@@ -160,6 +160,8 @@ func run_host() -> void:
 	ok("хост: под камнем выкопали %d клетки — он на дне" % DIG,
 			await wait_until(_lying_at.bind(top + Vector2i(0, DIG)), WAIT), _where())
 	await barrier("fell", -1, 40.0)
+	# Клиент смотрит на свой камень после «fell»: убирать его раньше нельзя.
+	await barrier("sunk", -1, 40.0)
 
 	# --- 5. Взять брошенное некому: хозяин игры и клиент 1 в домике.
 	for e in _stones():
@@ -262,7 +264,8 @@ func run_client(i: int) -> void:
 	if i == 0:
 		ok("c0: под камнем выкопали %d клетки — и у клиента он на дне" % DIG, await wait_until(func() -> bool:
 			return _lying() and absf(_stone().rest_pos().y - y0 - float(DIG * World.TILE)) < 2.0, WAIT),
-				"опустился на %.0f px" % (_stone().rest_pos().y - y0 if _stone() != null else 0.0))
+				"опустился на %.0f px" % (_stone().rest_pos().y - y0) if _stone() != null else "камня нет")
+	await barrier("sunk", -1, 40.0)
 
 	# --- 5. Клиент 1 уходит в домик, клиент 0 бросает камень в яму.
 	await barrier("door", -1, 40.0)
