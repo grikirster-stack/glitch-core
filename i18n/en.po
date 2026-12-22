@@ -18800,6 +18800,10 @@ msgid "Это метка базы"
 msgstr "It's the base marker"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Это твоя цель сейчас."
+msgstr "This is your goal right now."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЯЩИК ЗАКАЗА"
 msgstr "ORDER BOX"
 
@@ -18967,6 +18971,10 @@ msgstr "tap — make"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "tap — the stack is yours"
+
+#: scripts/ui/inventory_panel.gd
+msgid "цель"
+msgstr "goal"
 
 #: scripts/ui/inventory_panel.gd
 msgid "↑ ↓ — выбрать рецепт. Enter — сделать."
@@ -22670,6 +22678,10 @@ msgid "2 пшеницы на яблоко у ярмарки · раз за см�
 msgstr "Trade 2 wheat for an apple at the fair once per shift"
 
 #: scripts/world/farm_board.gd
+msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
+msgstr ": none will appear on their own — catch two small fish with a water bucket and release them here"
+
+#: scripts/world/farm_board.gd
 msgid ": не клюёт — дай подрасти или покорми плодом"
 msgstr ": not biting — let them grow or feed them fruit"
 
@@ -23161,6 +23173,10 @@ msgstr "In a tie, “%s” wins if your rival keeps their last job and bonus."
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
 msgstr "At these scores, %d more pts. would put you ahead of Snowball."
+
+#: scripts/world/farm_board.gd
+msgid "Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки."
+msgstr "Your own jobs can’t move you up in one shift. Rank is the average of three shifts: keep scoring."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
@@ -24764,6 +24780,30 @@ msgstr "%s challenges you to a feud! Reply in your farm journal before dawn."
 #: scripts/world/neighbor_fair.gd
 msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
 msgstr "Rematch! %s challenges you to a feud again. Reply in your farm journal before dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
+msgstr "Fair · 0 points this shift: %d fish counted, %d paid in wages. You score for what is left."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
+msgstr "Fair · 0 points this shift: your pond is empty. Catch two small fish at a lake with a water bucket and release them in the pond."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
+msgstr "Fair · 0 points this shift: your rod has no fisher. Free a cat from the spell at night and it will fish on its own."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
+msgstr "Fair · 0 points this shift: fish from a stall and the post office count. Start with those."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом."
+msgstr "Fair · 0 points this shift: fish from a pond, a stall and the post office count. Start with a rod by a pond and a fish bank nearby."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства."
+msgstr "Fair · 0 points this shift: no fish came in. Rows marked “?” in your farm journal show what is wrong."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."

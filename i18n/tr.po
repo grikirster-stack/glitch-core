@@ -18800,6 +18800,10 @@ msgid "Это метка базы"
 msgstr "Bu üs işareti"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Это твоя цель сейчас."
+msgstr "Şu anki hedefin bu."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЯЩИК ЗАКАЗА"
 msgstr "SİPARİŞ KUTUSU"
 
@@ -18967,6 +18971,10 @@ msgstr "dokun — yap"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "dokun — yığın senin"
+
+#: scripts/ui/inventory_panel.gd
+msgid "цель"
+msgstr "hedef"
 
 #: scripts/ui/inventory_panel.gd
 msgid "↑ ↓ — выбрать рецепт. Enter — сделать."
@@ -22670,6 +22678,10 @@ msgid "2 пшеницы на яблоко у ярмарки · раз за см�
 msgstr "Panayırda vardiya başına bir kez 2 buğdayı bir elmayla takas et"
 
 #: scripts/world/farm_board.gd
+msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
+msgstr ": kendiliğinden gelmez — su kovasıyla iki yavru balık tut ve buraya bırak"
+
+#: scripts/world/farm_board.gd
 msgid ": не клюёт — дай подрасти или покорми плодом"
 msgstr ": balık vurmuyor — büyümesini bekle ya da meyveyle besle"
 
@@ -23161,6 +23173,10 @@ msgstr "Beraberlikte, rakibin önceki işi ve bonusu değişmezse “%s” kazan
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
 msgstr "Bu skorla Kartopu'nu geçmek için: %d puan."
+
+#: scripts/world/farm_board.gd
+msgid "Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки."
+msgstr "Kendi işlerinle tek vardiyada yükselemezsin. Sıra üç vardiyanın ortalamasıdır: puan toplamaya devam et."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
@@ -24764,6 +24780,30 @@ msgstr "%s sana meydan okuyor! Şafaktan önce çiftlik defterinden yanıt ver."
 #: scripts/world/neighbor_fair.gd
 msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
 msgstr "Rövanş! %s sana yine meydan okuyor. Şafaktan önce çiftlik defterinden yanıt ver."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
+msgstr "Panayır · bu vardiyada 0 puan: sayılan balık %d, ücretler %d. Puan, geriye kalan için verilir."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
+msgstr "Panayır · bu vardiyada 0 puan: göletin boş. Gölde su kovasıyla iki yavru balık tut ve gölete bırak."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
+msgstr "Panayır · bu vardiyada 0 puan: oltanın balıkçısı yok. Gece bir kedinin büyüsünü boz, kendi balık tutar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
+msgstr "Panayır · bu vardiyada 0 puan: tezgâhtan ve postadan gelen balıklar sayılır. Onlarla başla."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом."
+msgstr "Panayır · bu vardiyada 0 puan: göletten, tezgâhtan ve postadan gelen balıklar sayılır. Göletin yanına olta, yakınına kumbara koyarak başla."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства."
+msgstr "Panayır · bu vardiyada 0 puan: hiç balık gelmedi. Çiftlik defterindeki “?” işaretli satırlar sorunu gösterir."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."

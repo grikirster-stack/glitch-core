@@ -18800,6 +18800,10 @@ msgid "Это метка базы"
 msgstr "Es la marca de la base"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Это твоя цель сейчас."
+msgstr "Este es tu objetivo ahora."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЯЩИК ЗАКАЗА"
 msgstr "CAJA DE PEDIDOS"
 
@@ -18967,6 +18971,10 @@ msgstr "toca: hacer"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "toca: el montón es tuyo"
+
+#: scripts/ui/inventory_panel.gd
+msgid "цель"
+msgstr "objetivo"
 
 #: scripts/ui/inventory_panel.gd
 msgid "↑ ↓ — выбрать рецепт. Enter — сделать."
@@ -22670,6 +22678,10 @@ msgid "2 пшеницы на яблоко у ярмарки · раз за см�
 msgstr "Cambia 2 de trigo por una manzana en la feria una vez por turno"
 
 #: scripts/world/farm_board.gd
+msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
+msgstr ": no aparecerán solos; pesca dos pececitos con un cubo de agua y suéltalos aquí"
+
+#: scripts/world/farm_board.gd
 msgid ": не клюёт — дай подрасти или покорми плодом"
 msgstr ": no pican; deja que crezcan o dales fruta"
 
@@ -23161,6 +23173,10 @@ msgstr "En empate gana «%s» si tu rival mantiene su actividad y su bono."
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
 msgstr "Con estas puntuaciones, para adelantar a Copito: %d pts."
+
+#: scripts/world/farm_board.gd
+msgid "Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки."
+msgstr "Con tus actividades no puedes subir en un solo turno. Cuenta el promedio de tres turnos: sigue sumando."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
@@ -24764,6 +24780,30 @@ msgstr "¡%s te reta a un duelo! Responde en el diario de la granja antes del am
 #: scripts/world/neighbor_fair.gd
 msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
 msgstr "¡Revancha! %s te reta a otro duelo. Responde en el diario de la granja antes del amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
+msgstr "Feria · 0 puntos este turno: contaron %d peces y los sueldos fueron %d. Puntúa lo que queda."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
+msgstr "Feria · 0 puntos este turno: tu estanque está vacío. Pesca dos pececitos en un lago con un cubo de agua y suéltalos en él."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
+msgstr "Feria · 0 puntos este turno: tu caña no tiene pescador. Libera a un gatito de noche y pescará solo."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
+msgstr "Feria · 0 puntos este turno: cuentan los peces del puesto y de correos. Empieza por ahí."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом."
+msgstr "Feria · 0 puntos este turno: cuentan los peces del estanque, el puesto y correos. Empieza con una caña junto a un estanque y una alcancía cerca."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства."
+msgstr "Feria · 0 puntos este turno: no llegaron peces. Las filas con «?» del diario de la granja dicen qué falla."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."

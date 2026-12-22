@@ -217,7 +217,11 @@ var _fingers: Dictionary = {}
 var _stick_finger: int = -1
 var _world_finger: int = -1
 var _world_screen: Vector2 = Vector2.ZERO
-var _world_start: Vector2 = Vector2.ZERO
+## Где палец последний раз трогал мир — точка мира, а не экрана; INF — ещё не трогал. Прицел стоит
+## тут, пока палец на кнопке и пока пальцев нет (_rest_point).
+var _world_rest: Vector2 = Vector2.INF
+## Последней двигали настоящую мышь (планшет с мышью), а не палец: без пальцев прицел — у курсора.
+var _real_mouse: bool = false
 ## Клетка под пальцем по миру: сменилась — прицел начинается заново.
 var _world_cell: Vector2i = NO_CELL
 ## Допуск «мимо клетки» ещё действует: после первой выкопанной клетки копаем только
@@ -385,10 +389,10 @@ func release_all() -> void:
 	for k in _keys:
 		_keys[k] = false
 	_use_cell = NO_CELL
-	# Где палец последний раз коснулся мира — тоже палец: пока жмут кнопку (E), прицел стоит туда
-	# (_physics_process). Не сбрасывали — касание переживало смерть, паузу и смену мира: после перелёта
-	# E у опоры канатки целилась в рычаг рядом, куда палец тапал в другом мире, а плашка звала гондолу.
-	_world_start = Vector2.ZERO
+	# Где палец последний раз коснулся мира — тоже палец: прицел стоит туда (_rest_point). Не
+	# сбрасывали — касание переживало смерть, паузу и смену мира: после перелёта E у опоры канатки
+	# целилась в рычаг рядом, куда палец тапал в другом мире, а плашка звала гондолу.
+	_world_rest = Vector2.INF
 	var p: Player = _player()
 	if p != null:
 		p.use_end()
@@ -797,8 +801,11 @@ func _input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	var eat: bool = false
+	if event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_real_mouse = not Input.emulate_touch_from_mouse   # с --touch мышь и есть палец
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
+		_real_mouse = false
 		if st.pressed and _modal_tap_frame == Engine.get_process_frames():
 			# Этот палец уже отдан окну (его клик пришёл первым, см. ниже). Окно могло от него
 			# закрыться — тогда тап по «закрыть» ложился на мир: сбрасывал прицел, рисовал кольцо
@@ -887,7 +894,7 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 		_use_cell = NO_CELL   # новый тап по миру — новый прицел
 		_world_finger = index
 		_world_screen = pos
-		_world_start = pos
+		_world_rest = world_point(pos)
 		_world_wait = PINCH_WAIT
 		_world_ghost = 0
 		_world_fresh = STAR_TAP_FRAMES
@@ -981,6 +988,7 @@ func _use_tap(index: int, pos: Vector2) -> bool:
 		at = Vector2(tg["pos"])
 	use_taps += 1
 	p.use_begin(tg, at)
+	_world_rest = at
 	_use_cell = Vector2i(tg["cell"]) if tg.get("node") is MachineBase else NO_CELL
 	_fingers[index] = {"kind": "use", "id": ""}
 	return true
@@ -996,6 +1004,22 @@ func _use_aim(p: Player) -> bool:
 	_use_cell = NO_CELL
 	p.touch_input.erase("mouse")
 	return false
+
+
+## Прицел, когда палец не на мире: точка мира, где он его тронул последний раз. Её видят и плашка с
+## рамкой (пальцев нет), и нажатая кнопка E — цель у них одна. Раньше без пальцев прицел шёл за
+## курсором, эмулированным из последнего касания, а под кнопкой вставал в ту точку экрана, где палец
+## трогал мир: плашка звала ближний рычаг, а E щёлкала соседний.
+func _rest_point() -> Vector2:
+	return _world_rest if _world_rest.is_finite() else world_point(Vector2.ZERO)
+
+
+## Пальцев нет: прицел стоит, где палец оставил его. Настоящей мыши и геймпаду — свой прицел.
+func _rest_aim(p: Player) -> void:
+	if _real_mouse or GamePad.active:
+		p.touch_input.erase("mouse")
+	else:
+		p.touch_input["mouse"] = _rest_point()
 
 
 ## Сколько кадров отпущенный тап держит кнопку шва. У клиента сети — на кадр дольше:
@@ -1149,6 +1173,8 @@ func _physics_process(delta: float) -> void:
 	if not _active() or controls_hidden:
 		if not _fingers.is_empty() or bool(_keys.get(KEY_SHIFT, false)):
 			release_all()
+		if _active():
+			_rest_aim(p)   # кнопки погасли, а плашка всё та же: E после касания — про неё
 		return
 	if not p.touch_input.has("keys"):
 		p.touch_input["keys"] = _keys   # сценарий мог снять шов
@@ -1206,7 +1232,7 @@ func _physics_process(delta: float) -> void:
 		if sticky:
 			p.touch_input["mouse"] = World.cell_to_world(_use_cell)
 		else:
-			p.touch_input.erase("mouse")
+			_rest_aim(p)
 		return
 	var waiting: bool = _world_finger >= 0 and _world_wait > 0
 	if waiting:
@@ -1217,6 +1243,8 @@ func _physics_process(delta: float) -> void:
 	var world: bool = _world_finger >= 0 or _world_ghost > 0
 	if world:
 		_update_aim(p)
+	if _world_finger >= 0:
+		_world_rest = world_point(_world_screen)
 	var aimed: bool = world and aim_cell != NO_CELL and not waiting
 	# Копка — пока палец на клетке. Стройка — только подтверждение отпусканием
 	# (_world_ghost): удержание показывает клетку и стрелку, не тратит стопку.
@@ -1230,8 +1258,8 @@ func _physics_process(delta: float) -> void:
 		p.touch_input["mouse"] = world_point(_world_screen)
 	elif sticky:
 		p.touch_input["mouse"] = World.cell_to_world(_use_cell)
-	elif not p.touch_input.has("mouse"):
-		p.touch_input["mouse"] = world_point(_world_start)
+	else:
+		p.touch_input["mouse"] = _rest_point()
 	if _world_ghost > 0:
 		_world_ghost -= 1
 		if _world_ghost == 0:

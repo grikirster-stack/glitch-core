@@ -84,7 +84,7 @@ func run() -> void:
 	UI.touch_on = touch0
 	ok("сенсорный слой вернулся, каким был: множитель, отступы, режим «строить»; касание мира забыто", tc.force_k == k0
 			and tc.force_insets == insets0 and tc.build_mode == build0 and UI.touch_on == touch0
-			and tc._world_start == Vector2.ZERO, "касание мира %s" % str(tc._world_start))
+			and not tc._world_rest.is_finite(), "касание мира %s" % str(tc._world_rest))
 	finish()
 
 
