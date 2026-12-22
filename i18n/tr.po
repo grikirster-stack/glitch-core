@@ -23841,6 +23841,42 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Orada balık var — göletin için iki tane tut"
 
 #: scripts/world/farm_goal.gd
+msgid "Сделай прилавок"
+msgstr "Tezgâh yap"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь прилавок у базы"
+msgstr "Üssün yanına tezgâh koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай корзину"
+msgstr "Sepet yap"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь корзину у деревьев"
+msgstr "Ağaçların yanına sepet koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай почтовую площадку"
+msgstr "Posta rampası yap"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь почтовую площадку у базы"
+msgstr "Üssün yanına posta rampası koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери цветы"
+msgstr "Çiçek topla"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь песок"
+msgstr "Kum çıkar"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай стекло"
+msgstr "Cam yap"
+
+#: scripts/world/farm_goal.gd
 msgid "Зачерпни ведро воды"
 msgstr "Kovayı suyla doldur"
 

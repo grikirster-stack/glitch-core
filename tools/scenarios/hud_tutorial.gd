@@ -26,6 +26,8 @@ func run() -> void:
 			and hud.tutorial_text.contains("камень 1/%d" % HUD.TUT_STONE)
 			and hud.tutorial_text.contains("глина 0/%d" % HUD.TUT_CLAY),
 			"«%s»" % hud.tutorial_text)
+	# Запись прогона пишет подсказку, только когда она на экране: на ПК в свободной игре её нет.
+	ok("на ПК шаг обучения не на экране — в запись прогона не идёт", UI.touch_on or not hud.tutorial_seen())
 	player.inv.add(IDs.I.CLAY, HUD.TUT_CLAY)
 	await wait(0.4)
 	ok("глина есть, камня мало — ещё «копай»", hud.tutorial_step == HUD.Tut.DIG, "«%s»" % hud.tutorial_text)

@@ -4244,6 +4244,12 @@ func _plate_text() -> String:
 	return _touch_stage_help()
 
 
+## Виден ли шаг обучения игроку сейчас: у главы — строка на экране, в свободной игре — только плашка
+## телефона, пока её не заняло дело поважнее. Для записи прогона (PlaytestLog).
+func tutorial_seen() -> bool:
+	return tutorial_text != "" and (Game.in_mission() or (UI.touch_on and _plate_text() == _touch_tutorial()))
+
+
 ## Шаг обучения — одна короткая строка без переносов. Пусто, пока идёт ввод
 ## (его отдаёт _plate_text раньше) или цепочка пройдена.
 func _touch_tutorial() -> String:
