@@ -8,6 +8,11 @@ extends Node2D
 ## птичка, ADR-025), а иногда и элитры (Balance.BIRD_DROP_ELYTRA). На рассвете стая
 ## улетает вверх.
 ##
+## Дом, дерево и скала птице не помеха (ADR-025, § 13): раз в LOOK_GAP с она
+## осматривается (_look). Под навесом сжимает круг до места, откуда видно котика,
+## стену облетает по клеткам (World.astar), ныряет, только когда видит его. Закрылся
+## в доме или ушёл в пещеру — стая кружит над крышей и ждёт.
+##
 ## Хост считает ИИ на своём ГСЧ птицы: общий randf() не трогаем, иначе сдвинулись
 ## бы фантомы и балансные сценарии. Клиент рисует марионетку по строкам Msg.BIRDS.
 
@@ -22,6 +27,23 @@ const LEAVE_ALT: float = 22.0
 const LEAVE_STUCK: float = 0.6
 ## Подсветка удара, с.
 const HURT_TIME: float = 0.25
+## Голова котика от его центра, px: её птица ищет глазами.
+const HEAD: Vector2 = Vector2(0.0, -8.0)
+## Раз в столько секунд птица осматривается (_look).
+const LOOK_GAP: float = 0.2
+## Шаг проверки «пролечу ли по прямой», px: тело птицы шире.
+const LOOK_STEP: float = 8.0
+## Найденная дорога в обход стен служит столько секунд, потом ищется заново.
+const WAY_GAP: float = 0.6
+## На столько клеток вперёд по дороге птица смотрит, срезая углы.
+const WAY_AHEAD: int = 12
+## Дорога длиннее прямой больше чем на столько клеток — котик закрыт.
+const WAY_EXTRA: int = 48
+## Дороги к котику нет — снова искать её через столько секунд. Неудачный поиск из дома
+## над большой шахтой стоит до 4,4 мс (замер 22.12).
+const SHUT_GAP: float = 4.0
+## Крышу над котиком ищем не выше стольких клеток.
+const ROOF_LOOK: int = 40
 ## Сколько физических кадров хост помнит путь птицы: взмах героя клиента целится в
 ## марионетку, а она отстаёт от хостовой птицы на пинг и сглаживание (до ~0,4 с).
 const TRAIL_N: int = 24
@@ -69,6 +91,23 @@ var _anchor_t: float = 0.0
 var _swoop_at: Vector2 = Vector2.ZERO
 ## Сколько секунд утром птица упирается в навес (LEAVE_STUCK).
 var _leave_block: float = 0.0
+## Осмотр (_look): когда следующий, видит ли птица котика, ждёт ли над крышей, заперта ли сама.
+var _look_t: float = 0.0
+var _sees: bool = false
+var _waits: bool = false
+var _caged: bool = false
+## Столько секунд птица не ищет дорогу к закрытому котику (SHUT_GAP).
+var _shut_t: float = 0.0
+## Круг (_set_ring): высота, центр и какая доля радиуса свободна (1 — весь).
+var _ring_y: float = 0.0
+var _hub: Vector2 = Vector2.ZERO
+var _reach: float = 1.0
+## Облёт стены: точка, к которой лететь сейчас (INF — прямо на круг), и дорога от цели к птице.
+var _via: Vector2 = Vector2.INF
+var _way: Array[Vector2i] = []
+var _way_i: int = -1
+var _way_goal: Vector2i = Vector2i(-1, -1)
+var _way_t: float = 0.0
 ## Марионетка: куда тянуться (последняя строка сети).
 var _net_target: Vector2 = Vector2.ZERO
 ## Хост: последние TRAIL_N точек пути (старые — в начале).
@@ -91,13 +130,34 @@ static func create(at: Vector2, seed: int) -> Bird:
 	return b
 
 
-## Появление и перелёт к герою могут прийтись на склон или небесный остров.
+## Появление и перелёт к герою могут прийтись на склон или небесный остров. Под землёй
+## (в пещере склона) птица не появляется: сначала — над поверхность, потом — где свободно.
 static func clear_spawn_position(at: Vector2) -> Vector2:
 	var half: Vector2 = SIZE * 0.5
 	at.x = clampf(at.x, half.x, World.W * World.TILE - half.x)
-	while World.rect_solid(Rect2(at - half, SIZE), true):
+	if not World.surface.is_empty():
+		at.y = minf(at.y, (float(World.surface[_cell(at).x]) - 0.5) * World.TILE)
+	while not _fits(at):
 		at.y -= World.TILE
 	return at
+
+
+## Помещается ли птица в точке p (твёрдость — как у фантомов: шлюз ей стена и открытым).
+static func _fits(p: Vector2) -> bool:
+	return not World.rect_solid(Rect2(p - SIZE * 0.5, SIZE), true)
+
+
+## Какую долю отрезка a → b птица пролетит по прямой, не задев стен (1 — весь).
+static func _free_part(a: Vector2, b: Vector2) -> float:
+	var steps: int = maxi(1, ceili(a.distance_to(b) / LOOK_STEP))
+	for i in range(1, steps + 1):
+		if not _fits(a.lerp(b, float(i) / float(steps))):
+			return float(i - 1) / float(steps)
+	return 1.0
+
+
+static func _cell(p: Vector2) -> Vector2i:
+	return World.world_to_cell(p).clamp(Vector2i.ZERO, Vector2i(World.W - 1, World.H - 1))
 
 
 func _ready() -> void:
@@ -132,14 +192,25 @@ func _physics_process(delta: float) -> void:
 	if _anchor_t <= 0.0:
 		_anchor_t = 1.0
 		_anchor = _nearest_hero_pos()
+	_look_t -= delta
+	_way_t -= delta
+	_shut_t -= delta
+	if _look_t <= 0.0 and _circling():
+		_look()
 	var aim: Vector2 = _aim(delta)
 	var speed: float = Balance.BIRD_SPEED
 	if state == St.SWOOP or state == St.FLEE:
 		speed = Balance.BIRD_SWOOP_SPEED
 	var want: Vector2 = (aim - global_position).limit_length(1.0) * speed
-	if (aim - global_position).length() < 6.0:
-		want = Vector2.ZERO
-	want.y += sin(flap * 0.5) * 14.0
+	if _circling() and _via != Vector2.INF:
+		# Облёт стены: точно по дороге, у поворота медленнее; долетела — смотрит дальше.
+		want = ((aim - global_position) * 6.0).limit_length(speed)
+		if global_position.distance_to(_via) < 8.0:
+			_look_t = 0.0
+	else:
+		if (aim - global_position).length() < 6.0:
+			want = Vector2.ZERO
+		want.y += sin(flap * 0.5) * 14.0
 	vel = vel.move_toward(want, 520.0 * delta)
 	# Утром, застряв под навесом (днище небесного островка, нависшая скала) дольше
 	# LEAVE_STUCK, птица улетает сквозь него: стая обязана покинуть мир до полудня.
@@ -153,7 +224,13 @@ func _physics_process(delta: float) -> void:
 	global_position = res["position"]
 	if state == St.LEAVE and (res["hit_x"] or res["hit_y"]):
 		_leave_block += delta
-	if res["hit_x"] or res["hit_y"]:
+	if _circling() and not _caged:
+		# Дорога известна: задела стену — скользит вдоль неё.
+		if res["hit_x"]:
+			vel.x = 0.0
+		if res["hit_y"]:
+			vel.y = 0.0
+	elif res["hit_x"] or res["hit_y"]:
 		if res["hit_y"] and vel.y < 0.0:
 			# Потолок над головой (днище небесного островка, нависшая скала): вверх не
 			# пробиться — в сторону, пока не выйдет из-под навеса. Раньше птица билась
@@ -191,32 +268,158 @@ func _aim(delta: float) -> Vector2:
 		St.CLIMB:
 			if _state_t > 1.6:
 				_set_state(St.CIRCLE)
-			return _circle_point()
+			return _circle_aim()
 	# Круг: ведущая точка бежит по эллипсу над героем.
 	_orbit_phase += delta * Balance.BIRD_SPEED / maxf(_orbit_r, 60.0)
 	if global_position.distance_to(_anchor) > LEASH:
 		global_position = clear_spawn_position(_anchor + Vector2(float(facing) * 420.0, -_alt * World.TILE))
+		_look_t = 0.0
 	_swoop_in -= delta
-	if _swoop_in <= 0.0:
+	# Пора нырять. Котика не видно (стена между ними) — нырнёт, как увидит; закрылся или
+	# ушёл в пещеру — ждёт над крышей до следующего раза.
+	if _swoop_in <= 0.0 and (_sees or _waits):
 		_swoop_in = Balance.BIRD_SWOOP_GAP * rng.randf_range(0.6, 1.4)
-		# Ныряет, только если герой под открытым небом — в пещеру птица не полезет.
-		if _hero_under_sky(_anchor):
+		if _sees:
+			var head: Vector2 = _anchor + HEAD
 			_swoop_at = _anchor + Vector2(rng.randf_range(-24.0, 24.0), -18.0)
+			_swoop_at = head.lerp(_swoop_at, _free_part(head, _swoop_at))
 			_set_state(St.SWOOP)
 			return _swoop_at
-	return _circle_point()
+	return _circle_aim()
+
+
+## Кружит (или набирает высоту после нырка) — только тогда птица осматривается.
+func _circling() -> bool:
+	return state == St.CIRCLE or state == St.CLIMB
+
+
+## Ведущая точка круга — или место, откуда к ней открыта дорога.
+func _circle_aim() -> Vector2:
+	return _circle_point() if _via == Vector2.INF else _via
 
 
 func _circle_point() -> Vector2:
-	var sy: float = _surface_y(_anchor.x)
-	var base_y: float = minf(sy, _anchor.y) - _alt * World.TILE
+	return _ring_point() if _reach >= 1.0 else _hub.lerp(_ring_point(), _reach)
+
+
+## Ведущая точка полного круга, без стен.
+func _ring_point() -> Vector2:
 	return Vector2(_anchor.x + cos(_orbit_phase) * _orbit_r,
-			base_y + sin(_orbit_phase * 2.0) * 18.0)
+			_ring_y + sin(_orbit_phase * 2.0) * 18.0)
+
+
+# ------------------------------------------------------------ СТЕНЫ И НАВЕСЫ
+
+## Осмотреться: видно ли котика, где кружить и как туда долететь. В чистом поле круг —
+## высоко над котиком, полёт — по прямой.
+func _look() -> void:
+	# У каждой птицы свой шаг: осмотры стаи не приходятся на один кадр.
+	_look_t = LOOK_GAP * (0.75 + 0.5 * fposmod(_orbit_r, 1.0))
+	var head: Vector2 = _anchor + HEAD
+	var outside: bool = _hero_under_sky(_anchor) and _fits(head)
+	_sees = outside and _free_part(global_position, head) >= 1.0
+	if _caged and not _sees and _shut_t > 0.0:
+		return
+	if _sees or (outside and _shut_t <= 0.0):
+		_set_ring(head, minf(_surface_y(_anchor.x), _anchor.y) - _alt * World.TILE)
+		if _find_way(head, _caged):
+			_waits = false
+			_caged = false
+			return
+		_shut_t = SHUT_GAP
+	# В пещеру и в закрытый дом птица не полезет: кружит над крышей.
+	_waits = true
+	var roof: float = _roof_y(_anchor)
+	var over: Vector2 = clear_spawn_position(Vector2(_anchor.x, roof - 0.5 * World.TILE))
+	_set_ring(over, roof - _alt * World.TILE)
+	_caged = not _find_way(over, true)
+	if _caged:
+		_shut_t = SHUT_GAP
+
+
+## Круг над точкой focus на высоте ring_y. Низкий потолок — центр прижат к нему, стена
+## сбоку — круг уже: ведущая точка всегда видна из центра.
+func _set_ring(focus: Vector2, ring_y: float) -> void:
+	_ring_y = ring_y
+	var over: Vector2 = Vector2(focus.x, ring_y)
+	_hub = focus.lerp(over, _free_part(focus, over))
+	var ring: Vector2 = _ring_point()
+	_reach = _free_part(_hub, ring)
+	if _reach < 1.0:
+		# Из-под навеса дальше видно от самого котика: проём сбоку, край карниза.
+		var low: float = _free_part(focus, ring)
+		if low * focus.distance_to(ring) > _reach * _hub.distance_to(ring):
+			_hub = focus
+			_reach = low
+
+
+## Куда лететь, чтобы попасть на круг у точки focus: прямо (_via пуст), к его центру, к самой
+## focus или в обход стен. from_bird — с какой стороны искать обход (_search_way).
+## false — дороги нет.
+func _find_way(focus: Vector2, from_bird: bool) -> bool:
+	_via = Vector2.INF
+	if _free_part(global_position, _circle_point()) >= 1.0:
+		return true
+	for stop: Vector2 in [_hub, focus]:
+		if _free_part(global_position, stop) >= 1.0:
+			_via = stop
+			return true
+	var goal: Vector2i = _cell(focus)
+	if _way_t > 0.0 and _way_goal == goal:
+		_via = _way_ahead()
+	if _via == Vector2.INF:
+		_search_way(goal, from_bird)
+		_via = _way_ahead()
+	return _via != Vector2.INF
+
+
+## Дорога в обход стен, от цели goal к птице. Поиск идёт с той стороны, которая может быть
+## закрыта (котик в доме, птица в ловушке): тогда «дороги нет» — это обход комнаты, а не
+## всего неба.
+func _search_way(goal: Vector2i, from_bird: bool) -> void:
+	_way_t = WAY_GAP
+	_way_goal = goal
+	_way = []
+	if World.astar != null:
+		var me: Vector2i = _cell(global_position)
+		if from_bird:
+			_way = World.astar.get_id_path(me, goal)
+			_way.reverse()
+		else:
+			_way = World.astar.get_id_path(goal, me)
+		if _way.size() > maxi(absi(goal.x - me.x), absi(goal.y - me.y)) + WAY_EXTRA:
+			_way = []
+	_way_i = _way.size() - 1
+
+
+## Самая близкая к цели клетка дороги, до которой открыта прямая, px (INF — такой нет).
+func _way_ahead() -> Vector2:
+	for i in range(maxi(0, _way_i - WAY_AHEAD), _way_i + 1):
+		var at: Vector2 = World.cell_to_world(_way[i])
+		if _free_part(global_position, at) >= 1.0:
+			_way_i = i
+			return at
+	return Vector2.INF
+
+
+## Верх крыши над точкой p, px: дом, скала или крона, пока над ними не откроется небо, где
+## стае есть место кружить. Крыши нет — сама точка (или поверхность над пещерой).
+func _roof_y(p: Vector2) -> float:
+	var base: float = minf(p.y, _surface_y(p.x))
+	var from: Vector2i = _cell(Vector2(p.x, base))
+	var top: int = -1
+	for y in range(from.y, maxi(-1, from.y - ROOF_LOOK), -1):
+		if World.is_phantom_solid_cell(Vector2i(from.x, y)):
+			top = y
+		elif top >= 0 and float(top - y) > Balance.BIRD_ALT_MAX + 2.0:
+			break
+	return base if top < 0 else float(top * World.TILE)
 
 
 func _set_state(s: int) -> void:
 	state = s
 	_state_t = 0.0
+	_look_t = 0.0
 
 
 ## Верх поверхности в столбце x, мировые px (нет данных — сам герой).
