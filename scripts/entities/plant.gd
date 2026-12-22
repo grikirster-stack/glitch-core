@@ -173,8 +173,9 @@ var _look_drawn: int = 0
 ## Картинки, что сейчас на экране (PixelFlora.tree). Кэш деревьев с ДНК короткий: выкинь он их,
 ## пока растение не перерисовывается, дерево пропало бы с экрана.
 var _tex: Dictionary = {}
-## Падающие лепестки — своим слоем: они летят, а дерево под ними стоит.
-var _petal_layer: Node2D = null
+## Падающие лепестки — своим рисунком поверх дерева: они летят, а дерево под ними стоит. Не узел,
+## а элемент рисования движка: узлов во время игры не прибавляется (сценарии hud_no_alloc, glitch_fx).
+var _petal_item: RID = RID()
 ## Запечённые ствол и крона по виду растения — одни на все растения вида.
 static var _baked: Dictionary = {}
 
@@ -485,8 +486,8 @@ func _process(delta: float) -> void:
 		return
 	if _moves() or _look() != _look_drawn:
 		queue_redraw()
-	if _petal_layer != null:
-		_petal_layer.queue_redraw()
+	if _petal_item.is_valid():
+		_draw_petals()
 
 
 ## Рисунок сейчас движется сам: крона качается, коровка жуёт, белка бегает.
@@ -513,12 +514,10 @@ func _spawn_petal(burst: bool) -> void:
 	p.append(_petal_color(t, float(p[3])))
 	p.append(Vector2(2.0, 1.0) if int(float(p[3]) * 7.0) % 2 == 0 else Vector2(1.0, 2.0))
 	_petals.append(p)
-	if _petal_layer == null:
-		_petal_layer = Node2D.new()
-		_petal_layer.name = "Petals"
-		_petal_layer.use_parent_material = true
-		_petal_layer.draw.connect(_draw_petals)
-		add_child(_petal_layer)
+	if not _petal_item.is_valid() and PixelCanvas.can_draw():
+		_petal_item = RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(_petal_item, get_canvas_item())
+		RenderingServer.canvas_item_set_use_parent_material(_petal_item, true)
 
 
 ## Цвет лепестка дерева t (PixelFlora.tree) с фазой phase.
@@ -535,12 +534,16 @@ func _petal_color(t: Dictionary, phase: float) -> Color:
 
 
 func _draw_petals() -> void:
-	if not _seen or not grown() or not PixelCanvas.can_draw():
+	RenderingServer.canvas_item_clear(_petal_item)
+	if not grown():
 		return
 	for p in _petals:
-		_petal_layer.draw_rect(Rect2(Vector2(p[0], p[1]).round(), p[5]), p[4])
+		RenderingServer.canvas_item_add_rect(_petal_item, Rect2(Vector2(p[0], p[1]).round(), p[5]), p[4])
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _petal_item.is_valid():
+		RenderingServer.free_rid(_petal_item)
 
 
 ## Вид картинки (референсы детей): сакура бывает пышной и на ветру, яблоня — зелёной
