@@ -12,7 +12,7 @@ func run() -> void:
 	if m == null:
 		finish()
 		return
-	var log: PlaytestLog = PlaytestLog.new()
+	var log: PlaytestLog = playtest_log()
 	scene.add_child(log)
 	await wait(0.5)
 	ok("файл записи создан", FileAccess.file_exists(log.path), log.path)

@@ -15,7 +15,7 @@ func run() -> void:
 	Game.fish_in_scenario = true
 	await wait(0.3)
 	Profile.add_fish(200)
-	_log = PlaytestLog.new()
+	_log = playtest_log()
 	scene.add_child(_log)
 	await wait(0.3)
 	var start: int = Game.wallet()

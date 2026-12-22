@@ -16,7 +16,7 @@ var _log: PlaytestLog = null
 func run() -> void:
 	player.invuln = 1.0e9
 	await wait(0.3)
-	_log = PlaytestLog.new()
+	_log = playtest_log()
 	scene.add_child(_log)
 	await wait(0.3)
 	var d: PlayDiary = _log.diary
@@ -43,6 +43,13 @@ func _free_cell() -> Vector2i:
 			if player.place_denial(c) == "":
 				return c
 	return Vector2i(-1, -1)
+
+
+func _built_chests(d: PlayDiary) -> int:
+	var n: int = 0
+	for name in d.totals.get("build", {}):
+		n += int(d.totals["build"][name])
+	return n
 
 
 func _hold(id: int, n: int) -> void:
@@ -74,6 +81,18 @@ func _act() -> void:
 		player._do_place(c)
 	await wait(0.1)
 	ok("постройка из лапы — строка «поставил: Сундук» сразу", _text().contains("поставил: %s" % DB.item_name(IDs.I.CHEST)))
+	# Серия одного и того же (динамит в мастерской): одна строка, а в счёте — все.
+	var chest_line: String = "поставил: %s" % DB.item_name(IDs.I.CHEST)
+	var lines0: int = d.out.filter(func(e) -> bool: return String(e[1]) == chest_line).size()
+	var built0: int = _built_chests(d)
+	for k in 5:
+		PlayDiary.act(player, "build", IDs.I.CHEST)
+	var run_lines: int = d.out.filter(func(e) -> bool: return String(e[1]) == chest_line).size() - lines0
+	d.t += PlayDiary.BUILD_RUN_SEC + 1.0
+	PlayDiary.act(player, "build", IDs.I.CHEST)
+	var later: int = d.out.filter(func(e) -> bool: return String(e[1]) == chest_line).size() - lines0
+	ok("серия построек — без новых строк, после перерыва — снова строка; в счёте все", run_lines == 0 and later == 1
+			and _built_chests(d) == built0 + 6, "%d, %d, %d" % [run_lines, later, _built_chests(d) - built0])
 	# Рецепт лапками: кора из бревна.
 	player.inv.add(IDs.I.LOG, 2)
 	InvOps.do_craft(player, DB.find_recipe_for(IDs.I.BARK), null)

@@ -65,6 +65,9 @@ const FISH_WORDS: Dictionary = {
 	"pail": "из копилки", "rental": "свой прокат", "lap": "облёт", "net": "от хозяина сервера",
 	"pail_in": "в копилку", "rent": "прокат", "shop": "лавки города", "skill": "навыки", "": "неизвестно",
 }
+## То же самое снова не позже чем через столько секунд — серия: вторая строка не нужна, сколько
+## всего — в строке минуты. В записи ребёнка 21.12.2026 динамит занял больше ста строк подряд.
+const BUILD_RUN_SEC: float = 10.0
 ## Рыбки в копилку и обратно — не доход и не трата: в сводке они отдельно.
 const FISH_MOVED: Array[String] = ["pail", "pail_in"]
 
@@ -85,6 +88,9 @@ var talked: Dictionary = {}
 ## Впервые в лапах: [время, имя]. Впервые сделал — имена.
 var firsts: Array = []
 var _crafted_once: Dictionary = {}
+## Что поставил последним и когда: серия одного и того же — одна строка (BUILD_RUN_SEC).
+var _built: String = ""
+var _built_t: float = 0.0
 ## Путь (клетки) и метки на карте: [клетка, "death" | "build"].
 var trail: PackedVector2Array = PackedVector2Array()
 var marks: Array = []
@@ -159,7 +165,10 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 			_sec_flags["строил"] = true
 		"build":
 			_sec_flags["строил"] = true
-			_say("поставил: %s" % name)
+			if name != _built or t - _built_t > BUILD_RUN_SEC:
+				_say("поставил: %s" % name)
+			_built = name
+			_built_t = t
 			_mark("build")
 		"dig", "chop":
 			_sec_flags["копал"] = true

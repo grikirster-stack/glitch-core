@@ -271,6 +271,7 @@ func reset_run() -> void:
 	# Пошаговую помощь по мастерской игрок выбирает в HUD.
 	guide_latch = 0
 	help_hidden = true
+	help_borrowed = false
 	raid_note = ""
 	guide_fiber = false
 	guide_lit = false
@@ -838,6 +839,8 @@ var raid_damage: String = ""
 var guide_latch: int = 0
 ## «?» включает пошаговую помощь по мастерской. По умолчанию HUD ведёт к перелёту.
 var help_hidden: bool = true
+## Помощь спрятала на время запись прогона (PlaytestLog, --playtest), а не игрок: в сохранении она включена.
+var help_borrowed: bool = false
 ## Итог налёта, который HUD снял, пока фаза была 3. Threat строку стирает сам.
 var raid_note: String = ""
 ## Волокно уже было в этом забеге. Грядка может исчезнуть — шаг не откатывается.
@@ -3584,7 +3587,7 @@ func save_state() -> Dictionary:
 	d["village"] = village.duplicate(true)
 	d["flora"] = flora.duplicate()
 	d["plants"] = World.plant_specs()
-	d["workshop_help"] = not help_hidden
+	d["workshop_help"] = not help_hidden or help_borrowed
 	d["fish_run"] = fish_run
 	d["fish_draws"] = fish_draws.duplicate()
 	if offline_friend_map:
@@ -3797,6 +3800,7 @@ func load_state(d: Dictionary) -> void:
 	# если игрок её не скрыл; новый явный выбор сохраняется даже на первом шаге.
 	var started_workshop := guide_latch > 1 and not bool(d.get("help_hidden", false))
 	help_hidden = not bool(d.get("workshop_help", started_workshop))
+	help_borrowed = false
 	raid_note = String(d.get("raid_note", ""))
 	guide_fiber = bool(d.get("guide_fiber", false))
 	guide_lit = bool(d.get("guide_lit", false))
