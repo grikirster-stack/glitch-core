@@ -271,6 +271,10 @@ func set_order(row: int, id: int) -> String:
 		auto_row[row] = 0
 	_look_sig = -1
 	queue_redraw()
+	# Обещать «несут и делают» можно, только если есть кому: иначе окно сразу называет причину.
+	var trouble: String = FarmBoard.order_trouble(self, id) if have(id) < want_n[row] else ""
+	if trouble != "":
+		return Tr.join([Tr.pack("Заказ: %s × %d.", [name, want_n[row]]), Tr.pack("Пока не несут: %s.", [trouble])], " ")
 	return Tr.pack("Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько.", [name, want_n[row]])
 
 

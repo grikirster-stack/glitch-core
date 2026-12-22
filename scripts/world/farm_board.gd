@@ -1261,6 +1261,60 @@ static func _orders(boxes: Array) -> Dictionary:
 ## мастера, потом место без работника, потом «никто не делает», потом — «делает». Читает только
 ## то, что клиент знает из записей сети построек (образец и нехватка верстака, работник места).
 static func order_chain(box: OrderBox, id: int) -> String:
+	return Tr.shown(String(_order_step(box, id)[1]))
+
+
+## Почему заказ id в ящик box пока никто не несёт и сам собой не понесёт: слово или Tr.pack для
+## окна ящика ("" — несут, делают или работник сейчас придёт сам). Окно обещало «работники рядом
+## несут и делают» и тогда, когда рядом никого нет (игра ребёнка 21.12.2026: корзина в 14 клетках
+## от ящика, ящик поставлен и снят четыре раза).
+static func order_trouble(box: OrderBox, id: int) -> String:
+	if box == null or not is_instance_valid(box) or id == IDs.I.NONE or _fills_itself(box, id):
+		return ""
+	var step: Array = _order_step(box, id)
+	if int(step[0]) >= STEP_GOING:
+		return ""
+	var carrier: WorkCarrier = box.carrier
+	var staffed: bool = carrier != null and carrier.linked_pail() != null and Workers.pool_size(carrier) > 0
+	# Места ждут работника, а он у хозяина есть и ходит туда, где есть дело, — придёт сам. Но к
+	# ящику без товара в сундуках он не придёт: нести нечего.
+	if int(step[0]) == STEP_HANDS and staffed:
+		if String(step[1]) == Tr.word("ящику нужен работник") and Net.is_authority() and not _zone_has(carrier, id):
+			return Tr.word("в сундуках хозяйства этого нет")
+		return ""
+	return String(step[1])
+
+
+## Постройка у ящика кладёт вещь id сама, без работника: пресс — панели, спорогрядка — волокно,
+## печка — выпечку.
+static func _fills_itself(box: OrderBox, id: int) -> bool:
+	var near: int = Balance.WORK_CHEST_CELLS
+	for dy in range(-near, near + 1):
+		for dx in range(-near, near + 1):
+			var m = World.machines.get(box.cell + Vector2i(dx, dy))
+			if m == null or not is_instance_valid(m):
+				continue
+			if m is Press and id == IDs.I.PANEL and m.out_cell() == box.cell:
+				return true
+			if m is SporeBed and id == IDs.I.SPORE_FIBER and m.cell + m.out_dir() == box.cell:
+				return true
+			if m is Oven and Oven.BAKES.has(id):
+				return true
+	return false
+
+
+## Звенья цепочки заказа, от самого узкого места: мастеру не хватает припаса, месту — работника,
+## сделать или принести некому, дело идёт.
+const STEP_SUPPLY: int = 0
+const STEP_HANDS: int = 1
+const STEP_NOBODY: int = 2
+const STEP_GOING: int = 3
+## Место, что делает заказанное, ищем не дальше стольких клеток от ящика: «корзина далеко».
+const FAR_MAKER: int = 40
+
+
+## Самое узкое звено заказа id: [звено (STEP_*), слово или Tr.pack].
+static func _order_step(box: OrderBox, id: int) -> Array:
 	var best: Array = [99, ""]
 	var near: int = Balance.WORK_CHEST_CELLS
 	var reach: int = Balance.CART_REACH
@@ -1275,29 +1329,86 @@ static func order_chain(box: OrderBox, id: int) -> String:
 			if m is WorkBench and close and (m as WorkBench).makes(id):
 				var bench: WorkBench = m
 				if bench.missing != IDs.I.NONE:
-					step = [0, Tr.s("мастеру не хватает: %s") % Tr.lower(Tr.s(DB.item_name(bench.missing)))]
+					step = [STEP_SUPPLY, Tr.pack("мастеру не хватает: %s", [Tr.word(DB.item_name(bench.missing), true)])]
 				else:
-					step = [1, Tr.s("верстаку нужен работник")] if w.worker <= 0 else [3, Tr.s("делает мастер")]
+					step = [STEP_HANDS, Tr.word("верстаку нужен работник")] if w.worker <= 0 else [STEP_GOING, Tr.word("делает мастер")]
 			elif m is WorkCart and (m as WorkCart).target() == box and (m as WorkCart).source() != null \
 					and ((m as WorkCart).only == IDs.I.NONE or (m as WorkCart).only == id):
-				step = [1, Tr.s("тележке нужен работник")] if w.worker <= 0 else [3, Tr.s("везёт тележка")]
+				step = [STEP_HANDS, Tr.word("тележке нужен работник")] if w.worker <= 0 else [STEP_GOING, Tr.word("везёт тележка")]
 			elif m is WorkLumber and close and id == IDs.I.LOG:
-				step = [1, Tr.s("лесорубу нужен работник")] if w.worker <= 0 else [3, Tr.s("рубит лесоруб")]
+				step = [STEP_HANDS, Tr.word("лесорубу нужен работник")] if w.worker <= 0 else [STEP_GOING, Tr.word("рубит лесоруб")]
 			elif m is WorkBasket and close and _basket_bears(w, id):
-				step = [1, Tr.s("корзине нужен работник")] if w.worker <= 0 else [3, Tr.s("собирает корзина")]
+				step = [STEP_HANDS, Tr.word("корзине нужен работник")] if w.worker <= 0 else [STEP_GOING, Tr.word("собирает корзина")]
 			if not step.is_empty() and int(step[0]) < int(best[0]):
 				best = step
-	if int(best[0]) > 2 and World.cableway != null:
+	if int(best[0]) >= STEP_NOBODY and World.cableway != null:
 		var s: Vector2i = World.cableway.station_near(box.cell)
 		if s.x >= 0 and Cableway.order_boxes_at(s).has(box):
-			best = [3, Tr.s("везёт гондола")]
+			best = [STEP_GOING, Tr.word("везёт гондола")]
+	if int(best[0]) != 99:
+		return best
 	# Рядом никто не делает — несёт работник при ящике из сундуков зоны копилки (носильщик, ADR-007,
 	# этап 2). На доске он — «ящик заказа», как в разделе работников.
-	if int(best[0]) == 99 and box.carrier != null:
-		best = [3, Tr.s("несут из сундуков хозяйства")] if box.carrier.worker > 0 else [1, Tr.s("ящику нужен работник")]
-	if int(best[0]) == 99:
-		return Tr.s("рядом никто не делает и не везёт")
-	return String(best[1])
+	var carrier: WorkCarrier = box.carrier
+	if carrier != null:
+		carrier.follow_box()
+		var idle: bool = carrier.state == Workplace.St.IDLE and carrier.why == Workplace.Why.NOTHING
+		if carrier.worker > 0 and not idle:
+			return [STEP_GOING, Tr.word("несут из сундуков хозяйства")]
+		var far: Workplace = _far_maker(box, id)
+		if far != null and not _zone_has(carrier, id):
+			var dc: Vector2i = (far.cell - box.cell).abs()
+			var n: int = maxi(dc.x, dc.y)
+			return [STEP_NOBODY, Tr.pack("%s далеко (%d %s, а надо до %d)", [Tr.word(far.place_key()), n,
+					Tr.plural(n, ["клетка", "клетки", "клеток"]), near])]
+		if carrier.worker > 0:
+			return [STEP_NOBODY, Tr.word("в сундуках хозяйства этого нет")]
+		return [STEP_HANDS, Tr.word("ящику нужен работник")]
+	return [STEP_NOBODY, Tr.word("рядом никто не делает и не везёт")]
+
+
+## Есть ли вещь id в сундуках, откуда носильщик берёт для ящика. Что лежит в закрытых сундуках,
+## клиент не знает — для него «нет».
+static func _zone_has(carrier: WorkCarrier, id: int) -> bool:
+	var pail: FishPail = carrier.linked_pail()
+	if pail == null or not Net.is_authority():
+		return false
+	for src in carrier.sources(pail):
+		if Stall.chest_count(src, id) > 0:
+			return true
+	return false
+
+
+## Ближнее место хозяина ящика, которое делает или собирает вещь id, но до ящика не достаёт: оно
+## дальше WORK_CHEST_CELLS клеток. null — такого нет, или носильщик принесёт сам: у места есть свой
+## сундук, и он в одной зоне копилки с ящиком.
+static func _far_maker(box: OrderBox, id: int) -> Workplace:
+	var pail: FishPail = box.carrier.linked_pail()
+	var zone: Dictionary = pail.zone() if pail != null else {}
+	var best: Workplace = null
+	var best_d: int = FAR_MAKER + 1
+	for m in Workers.places():
+		var w: Workplace = m
+		if w.owner_uid != box.owner_uid or not _makes(w, id):
+			continue
+		for ch in Workplace.chests_near(w.cell):
+			if not (ch is OrderBox) and zone.has((ch as Chest).cell):
+				return null
+		var dc: Vector2i = (w.cell - box.cell).abs()
+		var d: int = maxi(dc.x, dc.y)
+		if d < best_d:
+			best_d = d
+			best = w
+	return best
+
+
+## Делает или собирает ли место w вещь id: образец верстака, плод у корзины, брёвна у пенька.
+static func _makes(w: Workplace, id: int) -> bool:
+	if w is WorkBench:
+		return (w as WorkBench).makes(id)
+	if w is WorkLumber:
+		return id == IDs.I.LOG
+	return w is WorkBasket and _basket_bears(w, id)
 
 
 ## Растёт ли в досягаемости корзины w (BASKET_REACH) растение, чей плод — вещь id.

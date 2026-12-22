@@ -229,8 +229,8 @@ func _order_window(box: OrderBox) -> void:
 	panel._click(panel._inv_slot_rect(slot).get_center(), false)
 	panel._click(panel._order_rect(0).get_center(), false)
 	var glass: String = Tr.s(DB.item_name(IDs.I.GLASS)).to_lower()
-	ok("стекло образцом — «Order: glass × 10. Workers nearby…» зелёным", box.target(IDs.I.GLASS) == 10
-			and panel.last_feedback.begins_with("Order: %s × 10. Workers nearby" % glass)
+	ok("стекло образцом, работников нет — «Order: glass × 10. Nobody is bringing it yet…» зелёным", box.target(IDs.I.GLASS) == 10
+			and panel.last_feedback.begins_with("Order: %s × 10. Nobody is bringing it yet: " % glass)
 			and panel._toast_col == InventoryPanel.C_OK, panel.last_feedback)
 	panel._click(panel._inv_slot_rect(slot).get_center(), false)
 	panel._click(panel._num_rect(1).get_center(), false)

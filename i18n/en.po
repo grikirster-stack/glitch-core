@@ -12775,6 +12775,10 @@ msgid "Заказ: %s × %d."
 msgstr "Order: %s × %d."
 
 #: scripts/machines/order_box.gd
+msgid "Пока не несут: %s."
+msgstr "Nobody is bringing it yet: %s."
+
+#: scripts/machines/order_box.gd
 msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
 msgstr "Order: %s × %d. Workers nearby bring and make it until there are that many."
 
@@ -23677,6 +23681,14 @@ msgstr "no water nearby: move the rod to the shore"
 #: scripts/world/farm_board.gd
 msgid "рядом никто не делает и не везёт"
 msgstr "nobody nearby makes or brings it"
+
+#: scripts/world/farm_board.gd
+msgid "в сундуках хозяйства этого нет"
+msgstr "none of it in the farm's chests"
+
+#: scripts/world/farm_board.gd
+msgid "%s далеко (%d %s, а надо до %d)"
+msgstr "%s is too far (%d %s, must be within %d)"
 
 #: scripts/world/farm_board.gd
 msgid "свободна: рыбачь своими лапами — или %s"
