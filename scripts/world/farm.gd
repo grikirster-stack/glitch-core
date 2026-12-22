@@ -901,16 +901,18 @@ static func forecast(uid: int, stock: Dictionary = {}) -> Array:
 ## До трёх разных предметов плана: частые — первыми, при равенстве — как в плане.
 static func top_items(plan: Array) -> Array:
 	var count: Dictionary = {}
-	var order: Array = []
+	# Место товара в плане — заранее: искать его в самом массиве, пока тот сортируется, нельзя.
+	var place: Dictionary = {}
 	for g in plan:
 		var id: int = int(g[0])
 		if not count.has(id):
-			order.append(id)
+			place[id] = place.size()
 		count[id] = int(count.get(id, 0)) + 1
+	var order: Array = place.keys()
 	order.sort_custom(func(a: int, b: int) -> bool:
 		if int(count[a]) != int(count[b]):
 			return int(count[a]) > int(count[b])
-		return order.find(a) < order.find(b))
+		return int(place[a]) < int(place[b]))
 	return order.slice(0, 3)
 
 

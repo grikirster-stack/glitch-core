@@ -9,7 +9,9 @@ extends ScenarioBase
 ##  * побеждённый уползает в глубину, оставляет рудный клубок; до рассвета не возвращается;
 ##  * в настоящей шахте героя (#418) появляется в глиняном пласте или пещере и доползает;
 ##  * не трясётся на месте: после удара и от света отползает в одну сторону, между укусами
-##    ждёт вплотную, без пути упирается в стену и ждёт, без опоры падает к полу.
+##    ждёт вплотную, без пути упирается в стену и ждёт, без опоры падает к полу;
+##  * испугался света — ищет дорогу в обход по темноте; обхода нет — свет его не пускает, и
+##    в первую очередь червь появляется там, откуда путь к герою весь в темноте.
 
 var _hero_cell: Vector2i = Vector2i.ZERO
 
@@ -137,6 +139,7 @@ func run() -> void:
 	ok("до рассвета не возвращается", Game.worm() == null)
 	await _natural_shaft()
 	await _stuck_cases()
+	await _light_detour()
 	_cleanup()
 	finish()
 
@@ -147,8 +150,8 @@ func _natural_shaft() -> void:
 	Game._worm_rest_day = -1
 	Game._worm = null
 	# Тёмное дно: у фонаря или светящейся руды червь не подползает (боится света).
-	# И путь есть: у дна шахты в кольце, где червь появляется, — глина или пещера, связанная с
-	# шахтой. Нет такой — игра ставит червя куда придётся, и он не доползает (сид 2027, #1143).
+	# И путь есть, весь в темноте: у дна шахты в кольце, где червь появляется, — глина или пещера,
+	# связанная с шахтой. Нет такой — игра ставит червя куда придётся, и он не доползает (сид 2027, #1143).
 	var x: int = clampi(World.world_to_cell(World.spawn_point).x - 90, 40, World.W - 40)
 	var top: int = World.surface[x]
 	var bottom: int = top + Balance.WORM_DEPTH + 9
@@ -233,9 +236,79 @@ func _stuck_cases() -> void:
 	await wait(0.1)
 
 
+## Светящаяся жила над прямым тоннелем (сид 8080): короткая дорога к герою — через свет. Раньше
+## червь пугался, отползал и лез туда же, туда-сюда, пока герой рядом. Теперь обходит по темноте, а
+## без обхода свет его не пускает.
+func _light_detour() -> void:
+	player.invuln = 1.0e9
+	var x0: int = clampi(_hero_cell.x - 70, 40, World.W - 40)
+	var y0: int = World.surface[x0] + Balance.WORM_DEPTH + 12
+	for x in range(x0 - 16, x0 + 17):
+		for y in range(y0 - 8, y0 + 12):
+			World.set_tile(x, y, IDs.T.STONE)
+	# Прямой тоннель, обход четырьмя рядами ниже и жила 3 × 3 над серединой тоннеля.
+	clear_cells(Vector2i(x0 - 9, y0), Vector2i(x0 + 9, y0))
+	clear_cells(Vector2i(x0 - 4, y0 + 4), Vector2i(x0 + 4, y0 + 4))
+	for side in [-4, 4]:
+		clear_cells(Vector2i(x0 + side, y0 + 1), Vector2i(x0 + side, y0 + 3))
+	for x in range(x0 - 1, x0 + 2):
+		for y in range(y0 - 4, y0 - 1):
+			World.set_tile(x, y, IDs.T.CRYSTAL_ORE)
+	var start := Vector2i(x0 - 9, y0)
+	var goal := Vector2i(x0 + 9, y0)
+	var st: Dictionary = BiomeStyle.worm(World.biome)
+	var script: GDScript = load("res://scripts/entities/giant_worm.gd")
+	var lit: float = GiantWorm.scary_light(Vector2i(x0, y0), st)
+	var dark: float = GiantWorm.scary_light(Vector2i(x0, y0 + 4), st)
+	ok("под светящейся жилой светло, в обходе — темно", lit > Balance.WORM_LIGHT_FEAR and dark <= Balance.WORM_LIGHT_FEAR,
+			"%.2f и %.2f" % [lit, dark])
+	ok("есть обход — червь может появиться за жилой: путь весь в темноте", Game._worm_reach(goal, st, script).get(start) == true)
+	var past: Array = await _past_light(start, goal, 20.0)
+	ok("испугался света — обошёл по темноте и дополз до героя", bool(past[0]) and int(past[1]) >= 1,
+			"%.1f с, пугался %d раз" % [float(past[2]), int(past[1])])
+	# Раньше в прямом тоннеле полз задом наперёд и от света отползал вперёд, в самый свет.
+	ok("ползёт головой вперёд", int(past[4]) == 0, "кадров задом наперёд %d" % int(past[4]))
+	World.set_tile(x0, y0 + 4, IDs.T.STONE)
+	ok("обход завален — появится там, только если темнее места нет", Game._worm_reach(goal, st, script).get(start) == false)
+	var held: Array = await _past_light(start, goal, 7.0)
+	ok("обхода нет — свет не пускает: червь остаётся за жилой", not bool(held[0]) and int(held[1]) >= 2
+			and int(held[3]) < x0, "дальше всего — клетка %d при жиле на %d, пугался %d раз" % [int(held[3]), x0, int(held[1])])
+
+
+## Новый червь ползёт из клетки from к шумному герою в клетке to, самое большее secs секунд:
+## [дополз ли, сколько раз испугался света, за сколько секунд, самая правая клетка головы,
+## сколько кадров полз задом наперёд].
+func _past_light(from: Vector2i, to: Vector2i, secs: float) -> Array:
+	player.global_position = World.cell_to_world(to)
+	player.vel = Vector2.ZERO
+	var w: GiantWorm = GiantWorm.create(World.cell_to_world(from), 7)
+	World.add_world_node(w)
+	var scares: int = 0
+	var back: int = 0
+	var far: int = from.x
+	var was: int = w.state
+	var came: bool = false
+	var t0: float = now()
+	while now() - t0 < secs and not came:
+		player.noise = 46.0
+		var before: Vector2 = w.global_position
+		await await_frame()
+		if w.state == GiantWorm.St.RECOIL and was != GiantWorm.St.RECOIL:
+			scares += 1
+		if w.state == GiantWorm.St.HUNT and w.dir.dot((w.global_position - before).normalized()) < -0.5:
+			back += 1
+		was = w.state
+		far = maxi(far, World.world_to_cell(w.global_position).x)
+		came = w.global_position.distance_to(player.global_position) < 28.0
+	var took: float = now() - t0
+	w.queue_free()
+	await wait(0.1)
+	return [came, scares, took, far, back]
+
+
 ## Доползёт ли червь до героя на дне шахты (x, x + 1): шахту копаем на пробу и смотрим, есть
 ## ли в кольце появления (Game.WORM_SPAWN_NEAR…WORM_SPAWN_FAR, слышно героя) клетка, откуда путь
-## по проходимым червю клеткам ведёт к герою (Game._worm_reach). Породу кладём обратно.
+## по проходимым червю клеткам ведёт к герою в темноте (Game._worm_reach). Породу кладём обратно.
 func _shaft_reach(x: int, top: int, bottom: int) -> bool:
 	var kept: Dictionary = {}
 	for y in range(top - 2, bottom + 1):
@@ -251,7 +324,7 @@ func _shaft_reach(x: int, top: int, bottom: int) -> bool:
 	var found: bool = false
 	for c in reach:
 		var d: Vector2i = (c as Vector2i) - hc
-		if absi(d.x) >= Game.WORM_SPAWN_NEAR and absi(d.x) <= Game.WORM_SPAWN_FAR and absi(d.y) <= Game.WORM_SPAWN_DY + 4 \
+		if reach[c] and absi(d.x) >= Game.WORM_SPAWN_NEAR and absi(d.x) <= Game.WORM_SPAWN_FAR and absi(d.y) <= Game.WORM_SPAWN_DY + 4 \
 				and Vector2(d).length() * float(World.TILE) <= Balance.WORM_HEAR_FAR - 20.0:
 			found = true
 			break

@@ -373,14 +373,16 @@ func _check_water() -> void:
 	if fi >= 0:
 		Game.fish_in_scenario = true
 		var f0: int = Profile.read_fish()
+		var gone0: int = _caught_fish(wl)
 		player.global_position = wl.critters[fi]["pos"]
 		player.vel = Vector2.ZERO
 		hold(KEY_E)
 		await wait(0.12)
 		release(KEY_E)
 		await wait(0.2)
-		ok("E у рыбки — поймал: +1 рыбка", Profile.read_fish() == f0 + 1 and float(wl.critters[fi]["gone"]) > 0.0,
-				"%d → %d" % [f0, Profile.read_fish()])
+		# Какую именно — не важно: рядом может плыть вторая, и поймается ближняя к лапе (сид 8080).
+		ok("E у рыбки — поймал: +1 рыбка", Profile.read_fish() == f0 + 1 and _caught_fish(wl) == gone0 + 1,
+				"рыбок %d → %d, поймано в озёрах %d → %d" % [f0, Profile.read_fish(), gone0, _caught_fish(wl)])
 		Game.fish_in_scenario = false
 	# Озеро слили (отзыв ребёнка: «живность повисла в воздухе») — она падает на дно.
 	for xx in range(int(l[0]), int(l[0]) + int(l[1])):
@@ -394,6 +396,15 @@ func _check_water() -> void:
 		if int(c["lake"]) == 0 and float(c["gone"]) <= 0.0 and not World.is_solid_at((c["pos"] as Vector2) + Vector2(0.0, 18.0)):
 			floating += 1
 	ok("озеро слили — рыбки и рачки на дне, а не в воздухе", floating == 0, "в воздухе %d" % floating)
+
+
+## Сколько рыбок в озёрах сейчас поймано (ещё не приплыли обратно).
+func _caught_fish(wl: WaterLife) -> int:
+	var n: int = 0
+	for c in wl.critters:
+		if String(c["kind"]) == "fish" and float(c["gone"]) > 0.0:
+			n += 1
+	return n
 
 
 func _check_displace() -> void:

@@ -53,6 +53,8 @@ const ROUTE_SPAN: Vector2i = Vector2i(40, 28)
 const ROUTE_MAX: int = 6000
 const ROUTE_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
+## Испугался света — столько ищет к герою дорогу в обход, с.
+const SHY_TIME: float = 12.0
 
 var state: int = St.WANDER
 ## Червь биома (BiomeStyle.worm): имя, цвета, украшение, что грызёт сверх мягкой породы.
@@ -78,6 +80,9 @@ var _glow: Node2D = null
 var _route: Array[Vector2i] = []
 var _route_t: float = 0.0
 var _route_goal: Vector2i = Vector2i(-1, -1)
+## Обход света (SHY_TIME): сколько ещё ищет и в каких клетках светло — память, light_at дорогой.
+var _shy_t: float = 0.0
+var _lit: Dictionary = {}
 ## Куда отползает (RECOIL): от того, кто ударил, или в тёмную сторону от света.
 var _flee: Vector2 = Vector2.LEFT
 ## Сколько зажат без единой свободной клетки вокруг, с.
@@ -176,6 +181,7 @@ func _physics_process(delta: float) -> void:
 	_calm_t = maxf(0.0, _calm_t - delta)
 	_tease_t = maxf(0.0, _tease_t - delta)
 	_heart_cd = maxf(0.0, _heart_cd - delta)
+	_shy_t = maxf(0.0, _shy_t - delta)
 	match state:
 		St.SINK:
 			_t += delta
@@ -194,6 +200,7 @@ func _physics_process(delta: float) -> void:
 			_wander_t -= delta
 			if _wander_t <= 0.0:
 				state = St.WANDER
+				_route_t = 0.0   # отполз — прежний путь начинается не отсюда
 			# Отползает в одну сторону (_flee). Раньше полз «назад от головы»: голова
 			# разворачивалась, «назад» менялось каждый кадр — червь стоял на месте и трясся.
 			_crawl(delta, _flee, Balance.WORM_SPEED)
@@ -244,6 +251,10 @@ func _think(delta: float) -> void:
 		_flee = _dark_side()
 		state = St.RECOIL
 		_wander_t = 1.0
+		# Раньше отползал и лез в тот же свет по той же короткой дороге — туда-сюда, пока герой
+		# рядом. Теперь ищет дорогу по темноте.
+		_shy_t = SHY_TIME
+		_lit.clear()
 		return
 	if state == St.HUNT and target_pos.is_finite():
 		var to: Vector2 = target_pos - global_position
@@ -290,7 +301,9 @@ func _follow_route(goal_pos: Vector2, delta: float, speed: float) -> bool:
 	if to.length() < 2.0:
 		_route.remove_at(0)
 		return true
-	dir = dir.lerp(to.normalized(), minf(1.0, delta * 8.0)).normalized()
+	# Разворот — сразу (_turn_to). Плавный поворот ровно назад в прямом тоннеле не начинался: червь полз к
+	# герою задом наперёд, а от света отползал «назад от головы» — то есть вперёд, в самый свет.
+	_turn_to(to.normalized(), delta)
 	if World.is_solid_cell(nxt):
 		if not _passable(nxt):
 			_route.clear()   # кто-то поставил камень на пути — пересчитать
@@ -307,16 +320,29 @@ func _follow_route(goal_pos: Vector2, delta: float, speed: float) -> bool:
 
 
 ## Путь клетками от from до to (без from) по проходимым червю клеткам, 8 соседей, в
-## окне ROUTE_SPAN вокруг from; пустой — пути нет или уже на месте.
+## окне ROUTE_SPAN вокруг from; пустой — пути нет или уже на месте. Недавно испугался света
+## (_shy_t) — сначала путь по темноте, и только если его нет — через свет.
 func _find_route(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if from == to:
 		return out
+	var shy: bool = _shy_t > 0.0
 	var prev: Dictionary = {from: from}
 	var q: Array[Vector2i] = [from]
+	# Шаги через свет, отложенные на потом: клетка и откуда в неё, парами.
+	var later: Array[Vector2i] = []
 	var head: int = 0
-	var end: Vector2i = Vector2i(-1, -1)
-	while head < q.size() and head < ROUTE_MAX:
+	while head < ROUTE_MAX and not prev.has(to):
+		if head >= q.size():
+			if later.is_empty():
+				break
+			shy = false
+			for k in range(0, later.size(), 2):
+				if not prev.has(later[k]):
+					prev[later[k]] = later[k + 1]
+					q.append(later[k])
+			later.clear()
+			continue
 		var c: Vector2i = q[head]
 		head += 1
 		for o in ROUTE_DIRS:
@@ -325,16 +351,17 @@ func _find_route(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 				continue
 			if n != to and not _passable(n):
 				continue
+			if shy and lit_step(c, n, style, _lit):
+				later.append(n)
+				later.append(c)
+				continue
 			prev[n] = c
 			if n == to:
-				end = n
 				break
 			q.append(n)
-		if end.x >= 0:
-			break
-	if end.x < 0:
+	if not prev.has(to):
 		return out
-	var c2: Vector2i = end
+	var c2: Vector2i = to
 	while c2 != from:
 		out.append(c2)
 		c2 = prev[c2]
@@ -662,6 +689,21 @@ static func passable_for(c: Vector2i, st: Dictionary) -> bool:
 		if World.is_solid_cell(c + o):
 			return true
 	return false
+
+
+## Шаг червя биома st из from в соседнюю клетку to задевает свет, которого он боится?
+## Наискосок голова касается и боковых клеток. memory — что уже узнали: клетка → светло ли.
+static func lit_step(from: Vector2i, to: Vector2i, st: Dictionary, memory: Dictionary) -> bool:
+	if _lit_cell(to, st, memory):
+		return true
+	return from.x != to.x and from.y != to.y and (_lit_cell(Vector2i(to.x, from.y), st, memory)
+			or _lit_cell(Vector2i(from.x, to.y), st, memory))
+
+
+static func _lit_cell(c: Vector2i, st: Dictionary, memory: Dictionary) -> bool:
+	if not memory.has(c):
+		memory[c] = scary_light(c, st) > Balance.WORM_LIGHT_FEAR
+	return memory[c]
 
 
 ## Свет, которого боится червь биома st (Balance.WORM_LIGHT_FEAR): фонари, лампы, лучи.

@@ -571,10 +571,12 @@ func _cave_delta(before: Dictionary) -> Dictionary:
 ## Сравниваем раскол в одной пещере: обычный камень, мягкий грунт справа, сплошная стена слева.
 ## Расчёт без применения плана; сразу следом на этой площадке проверяется настоящий взрыв.
 func _crater_shape(c: Vector2i, r: int) -> void:
-	for dx in range(-29, 30):
+	# По бокам — каменные стенки: без них пещера сливалась с природной по соседству, и насыпь
+	# уходила туда (сид 8080).
+	for dx in range(-30, 31):
 		for dy in range(-16, 17):
 			var roof: int = -9 if absi(dx) >= 15 else -4
-			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if dy >= roof and dy <= 0 else IDs.T.STONE)
+			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if absi(dx) <= 29 and dy >= roof and dy <= 0 else IDs.T.STONE)
 	# Завал у кромки пролома — насыпью: на ровном полу высота растёт на блок за столбец.
 	var core: int = Balance.BOMB_WIDE_ROCK_CORE
 	var heights: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -1016,11 +1018,16 @@ func _lake_and_lava() -> void:
 	ok("заряд посреди лавы рвёт породу, а не запирается в обсидиане", int(lava.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
 			"оторвано %d" % int(lava.get("broken", 0)))
 	var clear: bool = await wait_until(func() -> bool: return Blast._reveal_queue.is_empty(), 3.0)
-	ok("две бомбы подряд: туман снят над обеими", clear and hot.x >= 0 and World.is_explored(c + Vector2i(r - 4, 0))
-			and World.is_explored(hot + Vector2i(r - 4, 0)))
+	ok("две бомбы подряд: туман снят над обеими", clear and hot.x >= 0 and World.is_explored(_near_edge(c, r))
+			and World.is_explored(_near_edge(hot, r)), "бомбы %s и %s" % [str(c), str(hot)])
 	make_biome(Biomes.HELL, _seed0)
 	ok("в Адском краю нет озёр и рыбок прежнего края", World.lakes.is_empty() and World.water_life != null
 			and World.water_life.critters.is_empty(), "озёр %d" % World.lakes.size())
+
+
+## Клетка у кромки круга взрыва — с той стороны, где мир ещё есть: озеро бывает у самого края мира (сид 8080).
+func _near_edge(c: Vector2i, r: int) -> Vector2i:
+	return c + Vector2i(r - 4 if c.x < World.W / 2 else 4 - r, 0)
 
 
 ## Чаша лавы 7 × 2 в глухом камне подальше от клетки away — сухая клетка на камне посреди неё.
