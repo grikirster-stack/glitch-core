@@ -2745,6 +2745,11 @@ func _compute_tutorial() -> void:
 	if Game.in_mission():
 		tutorial_text = _mission_help()
 		return
+	if Game.creative:
+		# Мастерская: заданий нет — и «1/4 Копай: камень и глина» под картой не к месту. Шаг
+		# обучения остаётся как был: обычная игра продолжит с него.
+		tutorial_text = ""
+		return
 	if tutorial_step == Tut.DONE:
 		tutorial_text = ""
 		return
@@ -4465,6 +4470,8 @@ func _touch_stage_help() -> String:
 		var mh: String = _mission_help()
 		if mh != "":
 			return mh
+	if Game.creative:
+		return ""   # мастерская: этапов сигнала нет, плашка — только про вещь под прицелом
 	var st: int = clampi(Game.objective_stage, 1, Game.OBJECTIVE_STAGES)
 	if Game.relay_active:
 		st = Game.OBJECTIVE_STAGES

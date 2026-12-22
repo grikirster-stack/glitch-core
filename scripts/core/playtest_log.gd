@@ -7,6 +7,7 @@ extends Node
 ## Что пишется (user://playtest/<дата_время>.md, строка — событие, сразу на диск):
 ##   * старт: режим, глава, сеть (клиент чьего сервера, хост), экран, касания;
 ##   * окно игры ушло в фон и вернулось — сколько простояло (простоем это не считается);
+##   * мастерская ↔ обычная игра: в мастерской целей и обучения нет — их и в записи нет;
 ##   * каждая новая цель карточки и подсказка под ней — где ребёнок был и что читал;
 ##   * простой: ни одного нажатия ≥ IDLE_SEC при живой игре — «скучал или потерялся»;
 ##   * гибель, итог главы и звёзды, перезапуск главы;
@@ -79,6 +80,11 @@ var _cards: Dictionary = {}
 ## секунды записи (−1 — игра перед глазами) и сколько всего так простояла (#1514): «ушёл в другое
 ## окно» и «скучал за игрой» — разные вещи.
 var _away_from: float = -1.0
+## То же часами компьютера, мс: пока окна нет, одиночный мир стоит (FocusHold), и время игры
+## отсутствия не покажет.
+var _away_ms: int = 0
+## Шла ли в прошлом кадре мастерская (Game.creative).
+var _workshop: bool = false
 var away_total: float = 0.0
 var aways: int = 0
 ## Дневник своего героя (#1479) и окно, открытое сейчас («» — нет), — с какой секунды.
@@ -110,7 +116,10 @@ func _ready() -> void:
 	_last_time = Game.game_time
 	_last_input = _now()
 	var m = Game.mission
-	var mode: String = "глава «%s»" % String(m.title) if m != null and is_instance_valid(m) else "свободная игра"
+	_workshop = Game.creative
+	var mode: String = "мастерская (всё есть, целей и налётов нет)" if _workshop else "свободная игра"
+	if m != null and is_instance_valid(m):
+		mode = "глава «%s»" % String(m.title)
 	_line("# Прогон %s" % Time.get_datetime_string_from_system(false, true))
 	_line("")
 	var net: String = net_words()
@@ -142,9 +151,10 @@ func _process(_delta: float) -> void:
 	if _f == null:
 		return
 	_watch_clock()
+	_watch_workshop()
 	_watch_diary()
 	var hud = UI.hud
-	if hud != null:
+	if hud != null and not _workshop:
 		var c: String = String(hud.get("card_text"))
 		if c != _card and c != "":
 			note_card(c, int(hud.get("card_have")), int(hud.get("card_need")))
@@ -156,6 +166,23 @@ func _process(_delta: float) -> void:
 	_watch_player()
 	_watch_mission()
 	_watch_free()
+
+
+## Мастерская началась или кончилась (загрузили, «Играть на этой карте», вернулись в редактор).
+## Карточка в ней пуста, и старая цель оставалась подписью простоя и гибели: три записи ребёнка
+## 20.12 стояли под «Поставь горелку 0/1», которой на экране не было.
+func _watch_workshop() -> void:
+	if Game.creative == _workshop:
+		return
+	_workshop = Game.creative
+	_card = ""
+	_tut = ""
+	_event("мастерская: всё есть, целей и налётов нет" if _workshop else "обычная игра: снова цели и налёты")
+
+
+## Где застали простой или гибель: цель карточки или мастерская.
+func _where() -> String:
+	return "в мастерской" if _workshop else "на «%s»" % _card
 
 
 ## Карточка сменилась на c: строка — если такой ещё не было или у неё другой счёт.
@@ -179,6 +206,9 @@ func _watch_diary() -> void:
 		if inv != null and inv.has_signal("item_first_seen") \
 				and not inv.item_first_seen.is_connected(diary.first_item):
 			inv.item_first_seen.connect(diary.first_item)
+	if _away_from >= 0.0:
+		diary.skip(_now())
+		return
 	var win: String = window_name()
 	if win != _win:
 		if _win != "" and _now() - _win_since >= PlayDiary.WINDOW_LINE_SEC:
@@ -229,7 +259,7 @@ func _watch_idle() -> void:
 	if idle >= IDLE_SEC and not _idle_logged:
 		_idle_logged = true
 		idles += 1
-		_event("**простой ≥ %d с** на «%s»" % [int(IDLE_SEC), _card])
+		_event("**простой ≥ %d с** %s" % [int(IDLE_SEC), _where()])
 	if _idle_logged:
 		idle_max = maxf(idle_max, idle)
 
@@ -242,7 +272,7 @@ func _watch_player() -> void:
 	if dead and not _dead:
 		deaths += 1
 		diary.died(String(p.get("death_cause")))
-		_event("**гибель** на «%s» — %s" % [_card, cause_words(String(p.get("death_cause")))])
+		_event("**гибель** %s — %s" % [_where(), cause_words(String(p.get("death_cause")))])
 	_dead = dead
 
 
@@ -346,7 +376,7 @@ func _summary() -> void:
 		return
 	_line("")
 	if _away_from >= 0.0:
-		away_total += maxf(0.0, _now() - _away_from)
+		away_total += _away_sec()
 	var away: String = "" if aways == 0 else ", окно в фоне %d %s (%s)" % [aways,
 			Tr.n_source(aways, ["раз", "раза", "раз"]), PlayDiary.clock(away_total)]
 	_line("Итог: %.0f с игры, целей %d, простоев ≥ %d с — %d (самый долгий %.0f с), гибелей %d%s." % [
@@ -394,16 +424,25 @@ func went_away() -> void:
 	if _f == null or _away_from >= 0.0:
 		return
 	_away_from = _now()
+	_away_ms = Time.get_ticks_msec()
 	aways += 1
 	_event("окно игры в фоне (свернули, переключились или заблокировали экран)")
+
+
+## Сколько окна уже нет: по часам компьютера, а в сети и при ускорении — по времени игры.
+func _away_sec() -> float:
+	return maxf(_now() - _away_from, float(Time.get_ticks_msec() - _away_ms) / 1000.0)
 
 
 ## Окно игры снова перед глазами: сколько оно простояло в фоне.
 func came_back() -> void:
 	if _f == null or _away_from < 0.0:
 		return
-	var gone: float = maxf(0.0, _now() - _away_from)
+	var gone: float = _away_sec()
 	away_total += gone
+	# Окно игры (рюкзак), открытое до ухода, в фоне не читали.
+	_win_since += maxf(0.0, _now() - _away_from)
+	diary.skip(_now())
 	_away_from = -1.0
 	# Простой, начатый до ухода, кончился уходом: дальше счёт заново.
 	_last_input = _now()

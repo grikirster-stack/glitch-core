@@ -16,6 +16,7 @@ var schemes: SchemeBook
 ## Окно чата по сети (docs/chat.md): T, Enter или кнопка «чат» на телефоне.
 var chat: ChatPanel
 var pause: PauseMenu
+var focus_hold: FocusHold
 ## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
 var storage: StoragePanel
 var neuron: NeuronPanel
@@ -351,6 +352,8 @@ func _ready() -> void:
 	add_child(chat)
 	pause = PauseMenu.new()   # #119: свой CanvasLayer, работает и при паузе дерева
 	add_child(pause)
+	focus_hold = FocusHold.new()   # окно игры не перед глазами — одиночный мир ждёт
+	add_child(focus_hold)
 	Game.notification.connect(_on_notification)
 	_ready_dawn_save()
 	get_viewport().size_changed.connect(_apply_scale)

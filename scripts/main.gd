@@ -255,7 +255,8 @@ func _start() -> void:
 	Game.fatigue_pref = Profile.read_fatigue()
 	# В автотестах и сценариях не пишем — там свои замеры.
 	if scenarios.is_empty() and not _args.has("--test") and PlaytestLog.wanted():
-		add_child(PlaytestLog.new())
+		# После загрузки сохранения (_menu_load): шапка и время записи — уже его, а не мира до него.
+		add_child.call_deferred(PlaytestLog.new())
 
 	# Автотест логики: godot --path . -- --test
 	if _args.has("--test") and scenarios.is_empty():

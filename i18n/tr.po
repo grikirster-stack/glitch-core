@@ -16336,6 +16336,14 @@ msgstr "%d:%02d'dan hızlı"
 msgid "пройдена"
 msgstr "tamamlandı"
 
+#: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — щёлкни по игре"
+msgstr "Dünya seni bekliyor — oyuna tıkla"
+
+#: scripts/ui/focus_hold.gd
+msgid "Пока тебя не было, мир стоял — ничего не пропущено."
+msgstr "Sen yokken dünya durdu — hiçbir şey kaçırmadın."
+
 #: scripts/ui/flight_fx.gd
 #: scripts/ui/telescope_view.gd
 msgid "Летим в «%s»!"

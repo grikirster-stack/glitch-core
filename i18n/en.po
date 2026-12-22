@@ -16336,6 +16336,14 @@ msgstr "faster than %d:%02d"
 msgid "пройдена"
 msgstr "completed"
 
+#: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — щёлкни по игре"
+msgstr "The world is waiting for you — click the game"
+
+#: scripts/ui/focus_hold.gd
+msgid "Пока тебя не было, мир стоял — ничего не пропущено."
+msgstr "The world stood still while you were away — you missed nothing."
+
 #: scripts/ui/flight_fx.gd
 #: scripts/ui/telescope_view.gd
 msgid "Летим в «%s»!"
