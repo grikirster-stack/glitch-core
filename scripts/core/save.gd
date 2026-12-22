@@ -113,6 +113,7 @@ static func save_blocker() -> String:
 
 ## Всё состояние забега одним словарем (только простые типы).
 static func gather() -> Dictionary:
+	Blast.finish()   # взрыв на полпути в файл не пишем
 	var machines: Array = []
 	for c in World.machines.keys():
 		var m = World.machines[c]
