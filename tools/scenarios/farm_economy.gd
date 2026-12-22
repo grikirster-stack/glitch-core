@@ -4,7 +4,7 @@ extends ScenarioBase
 ##  * спрос прилавка: каждый второй покупатель дня просит то, что лежит в сундуках у прилавка
 ##    и чего хватит на заказ; остальные — как раньше; тот же день и тот же запас — тот же
 ##    план; товар не по звёздам в счёт не идёт; прилавок считает запас сам — и для плана дня,
-##    и для прогноза на завтра;
+##    и для прогноза на завтра; в прогнозе чаще просимое — выше, поровну — в порядке плана;
 ##  * тележка: E с вещью из сундука за ней в лапе — образец груза, тележка возит только её; та
 ##    же вещь ещё раз — всё подряд; с чем попало в лапе E и подсказка обычные; подсказка
 ##    говорит, что сделает E; чужую тележку не перенастроить; образец в сохранении и сети;
@@ -29,6 +29,7 @@ func run() -> void:
 	Game.workers_waiting.clear()
 	await wait(0.3)
 	_plan_from_stock()
+	_forecast_order()
 	await _stall_stock()
 	await _cart_sample()
 	_limits()
@@ -110,6 +111,28 @@ func _plan_from_stock() -> void:
 	ok("товар не по звёздам в счёт не идёт: стекло у новичка не спросят", stars_only)
 
 
+## Прогноз на завтра: чаще просят — выше, поровну — как в плане. Раньше место товара искали в том
+## самом массиве, который сортируется, и товары с равным числом заказов путались.
+func _forecast_order() -> void:
+	var wrong: PackedStringArray = []
+	for mask in 16:
+		var plan: Array = []
+		var twice: Array = []
+		var once: Array = []
+		for k in 4:
+			var id: int = 10 * (k + 1)
+			var orders: int = 2 if mask & (1 << k) else 1
+			for n in orders:
+				plan.append([id, 1, 1])
+			(twice if orders == 2 else once).append(id)
+		var want: Array = (twice + once).slice(0, 3)
+		var got: Array = Farm.top_items(plan)
+		if got != want:
+			wrong.append("%s вместо %s" % [str(got), str(want)])
+	ok("прогноз на завтра: чаще просят — выше, поровну — в порядке плана", wrong.is_empty(),
+			"не так %d из 16: %s" % [wrong.size(), "; ".join(wrong)])
+
+
 func _stall_stock() -> void:
 	# Сундук с углём стоит до прилавка: план первого дня составляется уже по запасу.
 	var chest: Chest = _place("Chest", 5) as Chest
@@ -126,9 +149,11 @@ func _stall_stock() -> void:
 	# Покупатели дня «пришли» — прилавок составляет прогноз на завтра, тоже по запасу.
 	_farm()["came"] = (_farm()["plan"] as Array).size()
 	await wait(0.8)
-	ok("прогноз на завтра — по тому, что лежит в сундуке сейчас: уголь — первым", stall.why == Stall.Why.DONE
+	# Чаще угля завтра не просят ничего; другой товар с двумя заказами может стоять раньше (сид 8080).
+	ok("прогноз на завтра — по тому, что лежит в сундуке сейчас: уголь — среди первых", stall.why == Stall.Why.DONE
 			and Farm.has_next(_uid) and _orders(_farm()["next"], IDs.I.COAL) == 2
-			and not stall.forecast.is_empty() and int(stall.forecast[0]) == IDs.I.COAL, str(_farm()["next"]))
+			and stall.forecast.has(IDs.I.COAL) and _orders(_farm()["next"], int(stall.forecast[0])) == 2,
+			"план %s, прогноз %s" % [str(_farm()["next"]), str(stall.forecast)])
 	# План на завтра уже есть: запас дальше не пересчитывается и план не меняется.
 	var next: Array = (_farm()["next"] as Array).duplicate(true)
 	for s in chest.slots:

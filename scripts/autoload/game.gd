@@ -3168,7 +3168,9 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 	var script: GDScript = load("res://scripts/entities/giant_worm.gd")
 	var st: Dictionary = BiomeStyle.worm(World.biome)
 	var hc: Vector2i = World.world_to_cell(hero.global_position)
+	# Лучше всего — откуда путь к герою весь в темноте; потом — через свет; потом — где придётся.
 	var near: Array[Vector2i] = []
+	var past_light: Array[Vector2i] = []
 	var any: Array[Vector2i] = []
 	var reach: Dictionary = _worm_reach(hc, st, script)
 	# Доползёт — и с пласта повыше (шахта ведёт вниз): окно по высоте шире.
@@ -3182,11 +3184,13 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 				if Vector2(float(dx), float(dy)).length() * float(World.TILE) > Balance.WORM_HEAR_FAR - 20.0:
 					continue
 				if reach.has(c):
-					near.append(c)
+					(near if reach[c] else past_light).append(c)
 				elif absi(dy) <= WORM_SPAWN_DY and script.passable_for(c, st) \
 						and script.scary_light(c, st) <= Balance.WORM_LIGHT_FEAR:
 					any.append(c)
-	var pool: Array[Vector2i] = near if not near.is_empty() else any
+	var pool: Array[Vector2i] = near if not near.is_empty() else past_light
+	if pool.is_empty():
+		pool = any
 	if pool.is_empty():
 		return null
 	var at: Vector2i = pool[r.randi() % pool.size()]
@@ -3215,28 +3219,48 @@ func _worm_party(hero: Node2D) -> int:
 
 
 ## Клетки, откуда червь края st доползёт до героя в клетке hc: поиск в ширину от героя
-## по проходимым червю клеткам (passable_for) в окне вокруг него. Свет — не дорога:
-## в освещённой клетке червь не появляется (сразу уполз бы).
+## по проходимым червю клеткам (passable_for) в окне вокруг него. В освещённой клетке червь
+## не появляется (сразу уполз бы). Значение: true — весь путь в темноте, false — только через
+## свет: там он пугается и до героя может не дойти.
 func _worm_reach(hc: Vector2i, st: Dictionary, script: GDScript) -> Dictionary:
 	var seen: Dictionary = {hc: true}
 	var out: Dictionary = {}
 	var q: Array[Vector2i] = [hc]
+	# Где светло (GiantWorm.lit_step) и клетки, куда шаг — через свет: их очередь потом.
+	var lit: Dictionary = {}
+	var later: Array[Vector2i] = []
+	var dark: bool = true
 	var head: int = 0
 	var span: int = WORM_SPAWN_FAR + 2
-	while head < q.size() and head < 4000:
+	while head < 4000:
+		if head >= q.size():
+			if later.is_empty():
+				break
+			dark = false
+			for nc in later:
+				if not seen.has(nc):
+					seen[nc] = true
+					q.append(nc)
+					if not lit[nc]:
+						out[nc] = false
+			later.clear()
+			continue
 		var c: Vector2i = q[head]
 		head += 1
-		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
-				Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		for o: Vector2i in script.ROUTE_DIRS:
 			var nc: Vector2i = c + o
 			if seen.has(nc) or absi(nc.x - hc.x) > span or absi(nc.y - hc.y) > WORM_SPAWN_DY + 6:
 				continue
-			seen[nc] = true
 			if not script.passable_for(nc, st):
+				seen[nc] = true
 				continue
+			if script.lit_step(c, nc, st, lit) and dark:
+				later.append(nc)
+				continue
+			seen[nc] = true
 			q.append(nc)
-			if script.scary_light(nc, st) <= Balance.WORM_LIGHT_FEAR:
-				out[nc] = true
+			if not lit[nc]:
+				out[nc] = dark
 	return out
 
 
