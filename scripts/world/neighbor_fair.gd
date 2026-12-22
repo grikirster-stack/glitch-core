@@ -1087,6 +1087,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_yards[MERCHANT]["next"] = 2 if sites.expects_mail(FOCUS_MIN) else 1
 	var finished := {}
 	var records := {}  # номер двора → прежний рекорд, если эта смена его побила
+	var empty := {}  # номер двора игрока → книга смены, за которую вышло ноль очков
 	for y in _yards.values():
 		var present: bool = available()
 		if complete and present and y["ready"]:
@@ -1094,6 +1095,8 @@ func dawn(day: int, skipped: bool = false) -> void:
 			var scored: Dictionary = tally(y["cash"], y["focus"])
 			y["history"] = with_shift(y["history"], scored["score"])
 			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
+			if int(scored["score"]) == 0 and int(y["id"]) > MERCHANT:
+				empty[y["id"]] = y["cash"]
 			var was: int = _new_record(y)
 			if was > 0:
 				records[y["id"]] = was
@@ -1133,6 +1136,8 @@ func dawn(day: int, skipped: bool = false) -> void:
 		# Побит рекорд — строка о нём вместо обычной строки о смене: на рассвете и так много строк.
 		if records.has(id):
 			_notify(id, Tr.pack("Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d.", [y["best"], records[id]]))
+		elif empty.has(id) and not played.has(id):
+			_notify(id, zero_line(_members.find_key(id), empty[id]))
 		elif finished.has(id) and not played.has(id):
 			_notify(id, Tr.pack("Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства.", [y["history"].back()]))
 		# Вызов принят вчера, а налёт начинает вражду ночью: без этой строки о первом раунде
@@ -1144,6 +1149,43 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_bot_calls(day, finished)
 	_dirty = true
 	publish()
+
+
+## Строка рассвета за смену с нулём очков: почему ноль и с чего начать (хост, для Tr.pack). Раньше
+## она говорила только «за смену 0 очк.»: ребёнок три смены подряд держал рыбака у пустого пруда и
+## троих работников без дела и не знал, что не так (сохранение 21.12.2026, день 10). Причина — одна,
+## первая по порядку: зарплаты, пустой пруд, удочка без рыбака, дел ещё нет; остальное — в журнале.
+static func zero_line(uid: int, cash: Array) -> String:
+	var counted: int = int(tally(cash, 0)["counted"])
+	if counted > 0:
+		return Tr.pack("Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось.", [counted, cash[3]])
+	var rods: int = 0
+	var fishers: int = 0
+	var dry: int = 0   # рыбаки у воды, где рыбы нет
+	var trade: bool = false
+	for m in World.machines.values():
+		if not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		var owner = m.get("owner_uid")
+		if owner == null or int(owner) != uid:
+			continue
+		if m is WorkRod:
+			rods += 1
+			if int(m.worker) > 0:
+				fishers += 1
+				if m.water != Vector2i.ZERO and int(m.fish_cap) > 0 and int(m.fish_n) < 1:
+					dry += 1
+		elif m is Stall or m is MailPad:
+			trade = true
+	if fishers > 0 and dry == fishers:
+		return Tr.pack("Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд.", [])
+	if not trade and rods > 0 and fishers == 0:
+		return Tr.pack("Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам.", [])
+	if not trade and rods == 0:
+		if not pond_world():
+			return Tr.pack("Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них.", [])
+		return Tr.pack("Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом.", [])
+	return Tr.pack("Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства.", [])
 
 
 ## Рекорд двора (ADR-034, «Рекорд двора»): лучший средний счёт игрока за полное окно смен — тот

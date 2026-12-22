@@ -22657,6 +22657,10 @@ msgid "2 пшеницы на яблоко у ярмарки · раз за см�
 msgstr "Tukar 2 gandum dengan satu apel di bazar sekali per giliran"
 
 #: scripts/world/farm_board.gd
+msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
+msgstr ": tak akan muncul sendiri — tangkap dua anak ikan dengan ember air dan lepaskan di sini"
+
+#: scripts/world/farm_board.gd
 msgid ": не клюёт — дай подрасти или покорми плодом"
 msgstr ": sepi ikan — biarkan tumbuh atau beri buah"
 
@@ -23148,6 +23152,10 @@ msgstr "Jika seri, “%s” menang bila lawan tetap memakai kegiatan dan bonus s
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
 msgstr "Dengan skor ini, untuk menyalip Kapas: %d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки."
+msgstr "Dengan kegiatanmu sendiri belum bisa naik dalam satu giliran. Peringkat memakai rata-rata tiga giliran: terus kumpulkan poin."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
@@ -24749,6 +24757,30 @@ msgstr "%s menantangmu berduel! Jawab lewat jurnal kebun sebelum fajar."
 #: scripts/world/neighbor_fair.gd
 msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
 msgstr "Tanding ulang! %s menantangmu berduel lagi. Jawab lewat jurnal kebun sebelum fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
+msgstr "Bazar · 0 poin giliran ini: %d ikan dihitung, upah %d. Poin diberikan untuk sisanya."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
+msgstr "Bazar · 0 poin giliran ini: kolammu kosong. Tangkap dua anak ikan di danau dengan ember air dan lepaskan di kolam."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
+msgstr "Bazar · 0 poin giliran ini: joranmu tak punya pemancing. Bebaskan kucing di malam hari, ia akan memancing sendiri."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
+msgstr "Bazar · 0 poin giliran ini: yang dihitung ikan dari lapak dan kantor pos. Mulai dari sana."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом."
+msgstr "Bazar · 0 poin giliran ini: yang dihitung ikan dari kolam, lapak, dan kantor pos. Mulai dengan joran di tepi kolam dan celengan di dekatnya."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства."
+msgstr "Bazar · 0 poin giliran ini: tak ada ikan masuk. Baris bertanda “?” di jurnal kebun menunjukkan masalahnya."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
