@@ -2620,6 +2620,8 @@ var _timeout_ms: int = TIMEOUT_MS
 ## Хотбар на старте прогона. Сценарий телефона ставит 6 ячеек, и следующий
 ## сценарий выбирал «пустую» ячейку за краем хотбара (рука — с вещью из рюкзака).
 var _hotbar0: int = -1
+## Размер интерфейса на старте прогона: к нему возвращаемся перед каждым сценарием.
+var _ui_scale0: float = 1.0
 
 
 # ------------------------------------------------------------------ РЕЕСТР
@@ -2647,6 +2649,7 @@ func start(main_scene: Node, names: Array) -> void:
 	var p0 = main_scene.get("player")
 	if p0 != null:
 		_hotbar0 = int(p0.inv.hotbar_size)
+	_ui_scale0 = UI.ui_scale
 	_queue = names.duplicate()
 	scenarios_total = _queue.size()
 	_next_scenario()
@@ -2826,6 +2829,11 @@ func _reset_world() -> void:
 	# сценарий задачек включает его себе сам.
 	ClockworkTasks.in_scenario = false
 	UI.gift_popup_in_tests = false
+	# Размер интерфейса и холст прошлого сценария. Сценарии ярмарки ставят UI.ui_scale сами и
+	# возвращают его без пересчёта раскладки: kids_controls после fair_parted открывал паузу
+	# в полтора раза уже экрана — «справка видна без прокрутки» не выполнялось.
+	UI.force_canvas = Vector2.ZERO
+	UI.set_ui_scale(_ui_scale0, false)
 	Game.creative = false   # мастерская прошлого сценария: правила без опасностей — не всем
 	Tr.set_language(Tr.SOURCE, false)   # и язык: сценарии сверяют русские строки
 	var editor = scene.get("map_editor")

@@ -42,6 +42,7 @@ func run() -> void:
 
 ## Полка травы в небе: на ней стоит герой, на ней растут ростки.
 func _stand() -> void:
+	_drop_machines()   # сундук мира в этом же небе кормил горелку своим углём (сид 1412)
 	clear_cells(Vector2i(_x0 - 6, ROW - 14), Vector2i(_x0 + 46, ROW + 3))
 	for x in range(_x0 - 6, _x0 + 47):
 		World.set_tile(x, ROW + 1, IDs.T.GRASS)
@@ -50,11 +51,16 @@ func _stand() -> void:
 
 
 func _clear_stand() -> void:
+	_drop_machines()
+	clear_cells(Vector2i(_x0 - 6, ROW - 14), Vector2i(_x0 + 46, ROW + 3))
+
+
+## Снять все постройки с места стенда.
+func _drop_machines() -> void:
 	for c in World.machines.keys():
 		var cell: Vector2i = c
 		if cell.x >= _x0 - 6 and cell.x <= _x0 + 46 and cell.y >= ROW - 14 and cell.y <= ROW + 3:
 			remove_machine(cell)
-	clear_cells(Vector2i(_x0 - 6, ROW - 14), Vector2i(_x0 + 46, ROW + 3))
 
 
 func _day() -> void:

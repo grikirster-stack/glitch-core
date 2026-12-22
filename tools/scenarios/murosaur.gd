@@ -66,11 +66,19 @@ func _cave() -> void:
 	ok("у стен — два старых фонаря раскопщиков", World.get_tile(r.position.x + 1, floor_y) == IDs.T.LIGHT_CRYSTAL
 			and World.get_tile(r.end.x - 2, floor_y) == IDs.T.LIGHT_CRYSTAL)
 	var mx: int = World.murosaur_mark_x(r.position.x)
+	# Своя пещера края может перерезать столбик (сиды 1412, 29, 30: два позвонка, а под ними
+	# воздух до самого пола) — тогда копать там нечего. Поэтому смотрим не число позвонков, а то,
+	# что порода в столбце — только они: след не обрывается, пока есть что копать.
 	var trail: int = 0
-	for y in range(World.surface[mx], r.end.y):
-		if World.get_tile(mx, y) == IDs.T.FOSSIL:
+	var plain: int = 0
+	for y in range(World.surface[mx] + 2, r.end.y):
+		var t: int = World.get_tile(mx, y)
+		if t == IDs.T.FOSSIL:
 			trail += 1
-	ok("от рёбер до свода — столбик позвонков: копай вдоль костей", trail >= 3, "позвонков %d" % trail)
+		elif World._well_rock(t) and t != IDs.T.GRASS and t != IDs.T.MOSS:
+			plain += 1
+	ok("от рёбер до свода вся порода — позвонки: копай вдоль костей", trail >= 1 and plain == 0,
+			"позвонков %d, породы без них %d" % [trail, plain])
 	var ground: int = 0
 	for x in range(mx - 4, mx + 5):
 		ground = maxi(ground, World.surface[x])
