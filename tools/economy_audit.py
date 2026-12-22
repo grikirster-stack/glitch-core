@@ -816,6 +816,39 @@ def main():
                    f"+{fed_catch - pond[1]:.1f} рыбки", fed_catch - pond[1] >= 1.0)
             metric("Первый пруд из бочки", "клеток воды для пруда / вёдер бочки за смену", "≤ 8 смен",
                    f"{first_pond:.0f} смен", first_pond <= 8.0)
+            # Путь ребёнка (#1516): два малька и рыбак с первого дня. Пруд, что кормит только рыбака,
+            # журнал называет сам (Fishery.buckets_short) — здесь та же граница.
+            low_cap = int(fz2["pond_min"] / fz2["cells_per"])
+            paying = low_cap
+            while paying < big and steady(paying, 1)[1] < fz2["pay"] + 0.999:
+                paying += 1
+
+            def from_fry(cap, shifts):
+                """Улов рыбака по сменам: в пруду на cap рыб — два малька и никого больше."""
+                light, stock, trip, out = 0.62, 2.0, 0.0, []
+                for _ in range(shifts):
+                    caught = 0
+                    for step in range(480):
+                        stock += r * stock * (1.0 - stock / cap) / 480.0
+                        if step < 480 * light and stock >= low:
+                            trip += share * stock / (480.0 * light)
+                            if trip >= 1.0:
+                                trip, stock, caught = 0.0, stock - 1.0, caught + 1
+                    out.append(caught)
+                return out
+
+            fry = from_fry(paying, 12)
+            paid_back = next((i + 1 for i in range(12) if sum(fry[:i + 1]) - fz2["pay"] * (i + 1) >= 1), 99)
+            w(f"\nСамый мелкий пруд ({fz2['pond_min']} клеток, {low_cap} рыбы) даёт рыбаку {steady(low_cap, 1)[1]:.1f} рыбки за "
+              f"смену — ровно его зарплату. Прибыль начинается с {paying * fz2['cells_per']} клеток. Два малька в таком пруду, "
+              f"улов по сменам: {', '.join(map(str, fry[:6]))}.\n")
+            w("| Метрика | Формула | Цель | Факт | |")
+            w("|---|---|---|---|---|")
+            metric("Пруд с прибылью", "клеток воды, с которых рыбак оставляет хозяину рыбку за смену сверх зарплаты", "≤ 16 клеток",
+                   f"{paying * fz2['cells_per']} клеток", paying * fz2["cells_per"] <= 16,
+                   "ребёнок носит воду вёдрами: дальше — пруд без награды")
+            metric("Два малька окупаются", "смен до первой рыбки сверх зарплаты рыбака в самом мелком прибыльном пруду", "≤ 5 смен",
+                   f"{paid_back} смен", paid_back <= 5)
     # 7.13 Почтовая ракета (docs/workers.md § 5): торговля с другими краями. Рыбка — за те же
     # ~15 с труда, что и у прилавка; все три заказа каждый день — прибавка порядка обычного
     # дохода, но руками её не собрать: нужна цепочка.

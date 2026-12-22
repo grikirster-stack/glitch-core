@@ -10760,6 +10760,10 @@ msgid "Розыгрыш: брызги зелья — и ты {form} на {s} с�
 msgstr "Kejutan: cipratan ramuan — kamu jadi {form} selama {s} detik!"
 
 #: scripts/entities/player.gd
+msgid "Рыбка выпущена: %s. Пруд ожил, но для рыбака мал: долей воды, вёдер — %d."
+msgstr "Ikan dilepas: %s. Kolamnya hidup, tapi terlalu kecil untuk pemancing: tambah air, ember: %d."
+
+#: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
 msgstr "Ikan dilepas: %s. Dua ekor cukup untuk menghidupkan kolam."
 
@@ -22655,6 +22659,18 @@ msgstr ", diberi makan: tumbuh dua kali lebih cepat"
 #: scripts/world/farm_board.gd
 msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
 msgstr "Tukar 2 gandum dengan satu apel di bazar sekali per giliran"
+
+#: scripts/world/farm_board.gd
+msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
+msgstr ": pemancing di sini: %d, tapi ikannya cukup untuk satu saja — beri yang lain tugas lain"
+
+#: scripts/world/farm_board.gd
+msgid ": лужа мала, почти весь улов уходит рыбаку за работу — переставь удочку к озеру"
+msgstr ": genangannya kecil, hampir semua tangkapan habis untuk upah pemancing — pindahkan joran ke danau"
+
+#: scripts/world/farm_board.gd
+msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
+msgstr ": kolamnya kecil, hampir semua tangkapan habis untuk upah pemancing — tambah air, ember: %d"
 
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"

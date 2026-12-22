@@ -6720,8 +6720,18 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 			World.pour_fluid(target, World.FLUID_MAX)
 		_swap_bucket(IDs.I.BUCKET)
 		_sfx_here("pickup", -8.0, 1.5)
-		_notify(Tr.pack("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил.", [Fishery.stock_word(Fishery.count(body), int(body["cap"]))]),
-				Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
+		# Ведро с мальком долило и воды: пруд подрос, считаем его заново.
+		var grown: Dictionary = Fishery.body_at(wc)
+		if not grown.is_empty():
+			body = grown
+		var stock: String = Fishery.stock_word(Fishery.count(body), int(body["cap"]))
+		var short: int = Fishery.buckets_short(int(body["cap"])) if int(body["wild"]) < 0 else 0
+		if short > 0 and Fishery.count(body) >= int(Balance.FISH_MIN):
+			# Пруд ожил, но мелок: рыбак съест весь улов. Говорим сразу, пока ведро в лапах.
+			_notify(Tr.pack("Рыбка выпущена: %s. Пруд ожил, но для рыбака мал: долей воды, вёдер — %d.", [stock, short]),
+					Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
+		else:
+			_notify(Tr.pack("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил.", [stock]), Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
 		return
 	if target.x < 0:
 		_notify("Сюда воду не вылить: клетка занята.", Color(1.0, 0.6, 0.5))
