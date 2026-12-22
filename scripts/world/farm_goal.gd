@@ -9,6 +9,10 @@ extends RefCounted
 ## руды в рюкзаке было 17 — на сундук хватает шести, — а карточка сказала об этом один раз на
 ## двадцать секунд и весь час звала собирать брёвна для доски склада.
 ##
+## Там же — свой пруд: он выкопан, налит, удочка стоит, рыбак нанят, а рыба в пустой воде сама не
+## заводится. Слова об этом у удочки были (WorkRod.STOCK_HOW), дороги — ведро, озеро, удочка у озера —
+## ребёнок не нашёл. Карточка ведёт по ней: ведро → вода → поймать у озера → выпустить, и так дважды.
+##
 ## Один шаг карточка держит не дольше KEEP_SEC: не заинтересовал — она возвращается к складу. Дело
 ## сдвинулось (прибавилось руды, сделан слиток) — счёт времени заново.
 
@@ -26,6 +30,21 @@ const INGOTS: Dictionary = {
 	IDs.I.IRON_INGOT: [IDs.I.IRON_ORE, "Добудь железную руду", "Сделай железный слиток"],   # i18n: таблица
 }
 
+## Вещи, которые карточка зовёт сделать: [«сделай», что из чего].
+const MAKE: Dictionary = {
+	IDs.I.CHEST: ["Сделай сундук", "Из руды — слитки, из слитков — сундук"],   # i18n: таблица
+	IDs.I.FISH_PAIL: ["Сделай копилку", "Из руды — слитки, из слитков — копилка"],   # i18n: таблица
+	IDs.I.BUCKET: ["Сделай ведро", "Из руды — слитки, из слитков — ведро"],   # i18n: таблица
+	IDs.I.WORK_ROD: ["Сделай удочку", "Удочка — из брёвен и медного слитка"],   # i18n: таблица
+}
+## Ступени дороги к малькам для счёта «дело сдвинулось»: сырья на вещь всегда меньше ROD_READY.
+const ROD_READY: int = 500
+const ROD_STANDS: int = 600
+const BUCKET_READY: int = 1000
+const WATER_READY: int = 2000
+const FRY_READY: int = 3000
+const FRY_IN_POND: int = 10000
+
 ## Что карточка уже показывала: "клетка|вещь" → [с какого времени игры шаг стоит, сколько сделано].
 static var _shown: Dictionary = {}
 
@@ -35,8 +54,9 @@ static func reset() -> void:
 	_shown.clear()
 
 
-## Карточка героя p — как у Voyage.card, и ещё "item": ради чего шаг (сундук или копилка). {} —
-## хозяйству хватает всего, или карточка уже показывала этот шаг KEEP_SEC секунд.
+## Карточка героя p — как у Voyage.card, и ещё "item": какую вещь копим (сундук, копилка, ведро или
+## удочка; IDs.I.NONE — шаг не о вещи). {} — хозяйству хватает всего, или карточка уже показывала
+## этот шаг KEEP_SEC секунд.
 static func card(p) -> Dictionary:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
@@ -60,11 +80,13 @@ static func card(p) -> Dictionary:
 
 
 ## Чего не хватает хозяйству героя: [{"item", "kind", "cell"}] — сначала места с работником (он
-## стоит без дела), потом копилка (платить нечем), потом места, которые работника ещё ждут.
+## стоит без дела), потом копилка (платить нечем), потом места, которые работника ещё ждут. Пустому
+## пруду у удочки не хватает мальков: "item" — ведро с рыбкой, ещё "rod" — сама удочка.
 static func _needs(p) -> Array:
 	var busy: Array = []
 	var free: Array = []
 	var hired: Workplace = null
+	var ponds: Dictionary = {}
 	for m in Workers.places():
 		var w: Workplace = m
 		if not w.mine(p):
@@ -74,34 +96,153 @@ static func _needs(p) -> Array:
 		# Сундук с замочком рядом — другое дело: его надо открыть, а не ставить второй.
 		if CHEST_PUT.has(w.kind) and w.linked_chest() == null and not Workplace.stash_near(w.cell):
 			(busy if w.worker > 0 else free).append({"item": IDs.I.CHEST, "kind": w.kind, "cell": w.cell})
+		elif w is WorkRod and _empty_pond(p, w as WorkRod) and not ponds.has((w as WorkRod).pond_anchor):
+			ponds[(w as WorkRod).pond_anchor] = true   # две удочки у одного пруда — дело одно
+			(busy if w.worker > 0 else free).append({"item": IDs.I.BUCKET_FISH, "kind": w.kind, "cell": w.cell, "rod": w})
 	if hired != null and not Workers.pails().any(func(pail) -> bool: return pail.mine(p)):
 		busy.append({"item": IDs.I.FISH_PAIL, "kind": hired.kind, "cell": hired.cell})
 	return busy + free
+
+
+## Пруд у удочки r ждёт мальков: воды хватает, а рыбы нет. Дикое озеро не в счёт — его не заселяют.
+## Одна рыбка: если карточка уже вела к этому пруду, ведёт и ко второй; просто выловленный до
+## последней пруд она не трогает. Запас водоёмов знает хост — клиенту карточка о пруде молчит.
+static func _empty_pond(p, r: WorkRod) -> bool:
+	if not Net.is_authority() or r.water == Vector2i.ZERO or r.fish_cap <= 0 or r.fish_n >= int(Balance.FISH_MIN):
+		return false
+	if r.fish_n >= 1 and not _shown.has(_key({"cell": r.cell, "item": IDs.I.BUCKET_FISH})):
+		return false
+	if Fishery.lake_index(r.cell + r.water) >= 0:
+		return false
+	return not NetLapse.pond_locked(_record(r.pond_anchor), WormPets.uid_of(p))
+
+
+## Запись водоёма с якорем anchor как есть, без заливки по клеткам ({} — нет: пустой пруд).
+static func _record(anchor: Vector2i) -> Dictionary:
+	for e in Game.waters:
+		if e["cell"] == anchor:
+			return e
+	return {}
 
 
 ## Следующее действие ради вещи need["item"] по рюкзаку героя. "done" — сколько уже сделано: растёт —
 ## дело идёт.
 static func _step(p, need: Dictionary) -> Dictionary:
 	var item: int = need["item"]
+	if item == IDs.I.BUCKET_FISH:
+		return _pond_step(p, need["rod"])
 	var chest: bool = item == IDs.I.CHEST
-	var at: Vector2 = World.cell_to_world(need["cell"])
-	var title: String = CHEST_TITLES[need["kind"]] if chest else "Работники ждут копилку"   # i18n: таблица
-	var out: Dictionary = {"item": item, "icon": item, "title": title}
+	var out: Dictionary = {"item": item, "icon": item,
+			"title": CHEST_TITLES[need["kind"]] if chest else "Работники ждут копилку"}   # i18n: таблица
 	if p.inv.count_of(item) > 0:
-		return out.merged({"text": CHEST_PUT[need["kind"]] if chest else "Поставь копилку у работника", "at": at, "done": 1000,   # i18n: таблица
+		return out.merged({"text": CHEST_PUT[need["kind"]] if chest else "Поставь копилку у работника",   # i18n: таблица
+				"at": World.cell_to_world(need["cell"]), "done": 1000,
 				"detail": Tr.s("Сундук — не дальше %d клеток от места работы") % Balance.WORK_CHEST_CELLS if chest
 				else Tr.s("Поставь копилку рядом с местом работы и положи рыбки")})
-	# Рюкзак полон — сделанное падает под ноги: забрать его, а не плавить на второй сундук.
+	var lost: Dictionary = _lost(p, item)
+	if not lost.is_empty():
+		return out.merged(lost).merged({"done": 900})
+	var step: Dictionary = _make(p, item)
+	return out.merged(step, true) if not step.is_empty() else {}
+
+
+## Дорога к малькам для пруда у удочки r: ведро → вода из озера → свободная удочка у озера → рыбка в
+## ведре → выпустить; двух мальков хватит (Balance.FISH_MIN). {} — рыбы взять негде.
+static func _pond_step(p, r: WorkRod) -> Dictionary:
+	var pond: Vector2i = r.cell + r.water
+	var out: Dictionary = {"item": IDs.I.NONE, "icon": IDs.I.BUCKET_FISH, "title": "Пруд ждёт мальков"}   # i18n: таблица
+	var done: int = r.fish_n * FRY_IN_POND
+	var fry: Dictionary = {"have": r.fish_n, "need": int(Balance.FISH_MIN)}
+	if p.inv.count_of(IDs.I.BUCKET_FISH) > 0:
+		return out.merged(fry).merged({"text": "Выпусти рыбку в пруд", "at": World.cell_to_world(pond),   # i18n: таблица
+				"done": done + FRY_READY, "detail": Tr.s("Двух хватит — дальше рыба разведётся сама")})
+	var rod: WorkRod = _free_rod(p, r)
+	var lake: Vector2i = _fish_lake(pond)
+	if rod == null and lake.x < 0:
+		return {}
+	var shore: Vector2 = World.cell_to_world(rod.cell if rod != null else lake)
+	# Полный рюкзак: ведро или удочка упали под ноги.
+	for id: int in [IDs.I.BUCKET_FISH, IDs.I.BUCKET_WATER, IDs.I.BUCKET, IDs.I.WORK_ROD]:
+		var known: bool = id == IDs.I.WORK_ROD and rod != null
+		if known or p.inv.count_of(id) > 0:
+			continue
+		var lost: Dictionary = _lost(p, id)
+		if not lost.is_empty():
+			return out.merged(lost).merged({"icon": id, "done": done}, true)
+	if p.inv.count_of(IDs.I.BUCKET_WATER) > 0:
+		if rod != null:
+			return out.merged(fry).merged({"text": "Поймай рыбку в ведро", "at": shore,   # i18n: таблица
+					"done": done + WATER_READY + ROD_STANDS, "detail": Tr.s("Ведро воды — в лапу, потом закинь удочку")})
+		if p.inv.count_of(IDs.I.WORK_ROD) > 0:
+			return out.merged({"text": "Поставь удочку у озера", "icon": IDs.I.WORK_ROD, "at": shore,   # i18n: таблица
+					"done": done + WATER_READY + ROD_READY, "detail": Tr.s("Там есть рыба — поймай двух для своего пруда")}, true)
+		return _pond_make(p, IDs.I.WORK_ROD, out, done + WATER_READY)
+	if p.inv.count_of(IDs.I.BUCKET) > 0:
+		return out.merged({"text": "Зачерпни ведро воды", "icon": IDs.I.BUCKET_WATER, "at": shore,   # i18n: таблица
+				"done": done + BUCKET_READY, "detail": Tr.s("В ведре с водой рыбка доедет до пруда")}, true)
+	return _pond_make(p, IDs.I.BUCKET, out, done)
+
+
+## Шаг к ведру или удочке для пруда: сделанного раньше — done.
+static func _pond_make(p, item: int, out: Dictionary, done: int) -> Dictionary:
+	var step: Dictionary = _make(p, item)
+	if step.is_empty():
+		return {}
+	step["done"] = int(step["done"]) + done
+	return out.merged({"item": item, "icon": item}, true).merged(step, true)
+
+
+## Своя свободная удочка у другой воды, где клюёт, — ближайшая к пруду (null — нет).
+static func _free_rod(p, pond_rod: WorkRod) -> WorkRod:
+	var best: WorkRod = null
+	for m in Workers.places():
+		var r: WorkRod = m as WorkRod
+		if r == null or r.worker > 0 or not r.mine(p) or r.pond_anchor == pond_rod.pond_anchor \
+				or r.fish_n < int(Balance.FISH_MIN) or NetLapse.pond_locked(_record(r.pond_anchor), WormPets.uid_of(p)):
+			continue
+		if best == null or r.cell.distance_squared_to(pond_rod.cell) < best.cell.distance_squared_to(pond_rod.cell):
+			best = r
+	return best
+
+
+## Ближайшее к клетке from дикое озеро, где клюёт (лужа двора — тоже): клетка у его воды; (−1, −1) — нет.
+static func _fish_lake(from: Vector2i) -> Vector2i:
+	Fishery.ensure()
+	var best: Vector2i = Vector2i(-1, -1)
+	for e in Game.waters:
+		var c: Vector2i = e["cell"]
+		if int(e["wild"]) < 0 or not Fishery.bites(e):
+			continue
+		if best.x < 0 or c.distance_squared_to(from) < best.distance_squared_to(from):
+			best = c
+	return best
+
+
+## Рюкзак полон — сделанное падает под ноги: забрать его, а не плавить на второе ({} — не лежит).
+static func _lost(p, item: int) -> Dictionary:
 	var lost: ItemEntity = ItemEntity.near(p, item, GROUND_CELLS)
-	if lost != null:
-		return out.merged({"text": "Освободи место в рюкзаке" if p.inv.is_full() else "Подбери вещь с земли",   # i18n: таблица
-				"at": lost.global_position, "done": 900, "detail": Tr.s("Готовое лежит на земле — забери его")})
+	if lost == null:
+		return {}
+	return {"text": "Освободи место в рюкзаке" if p.inv.is_full() else "Подбери вещь с земли",   # i18n: таблица
+			"at": lost.global_position, "detail": Tr.s("Готовое лежит на земле — забери его")}
+
+
+## Шаг к вещи item, которой в рюкзаке нет: брёвна → руда → слиток → «сделай». {} — рецепт закрыт или
+## сменился. "done" — сколько сырья уже собрано.
+static func _make(p, item: int) -> Dictionary:
 	var inputs: Dictionary = DB.find_recipe_for(item).get("in", {})
 	var done: int = 0
 	var step: Dictionary = {}
 	for id in inputs:
 		var want: int = int(inputs[id])
 		var have: int = p.inv.count_of(int(id))
+		if int(id) == IDs.I.LOG:
+			done += mini(have, want)
+			if have < want and step.is_empty():
+				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
+				step = {"text": "Собери брёвна", "have": have, "need": want, "icon": IDs.I.LOG,   # i18n: таблица
+						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+			continue
 		if not INGOTS.has(id):
 			return {}   # рецепт сменился: шаги к новому сырью ещё не описаны
 		var ore_id: int = INGOTS[id][0]
@@ -113,17 +254,16 @@ static func _step(p, need: Dictionary) -> Dictionary:
 		if have >= want or not step.is_empty():
 			continue
 		if ore < per:
-			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id,
-					"detail": Tr.s("Из руды — слитки, из слитков — сундук") if chest else Tr.s("Из руды — слитки, из слитков — копилка")}
+			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id, "detail": Tr.s(MAKE[item][1])}
 		else:
 			step = {"text": INGOTS[id][2], "have": have, "need": want, "icon": int(id),
 					"detail": Tr.s("Открой рецепт на карточке")}
 	if step.is_empty():
 		if not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			return {}
-		step = {"text": "Сделай сундук" if chest else "Сделай копилку", "detail": Tr.s("Открой рецепт на карточке")}   # i18n: таблица
+		step = {"text": MAKE[item][0], "detail": Tr.s("Открой рецепт на карточке")}
 	step["done"] = done
-	return out.merged(step, true)
+	return step
 
 
 static func _key(need: Dictionary) -> String:

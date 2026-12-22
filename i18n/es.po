@@ -23785,6 +23785,62 @@ msgid "ящику нужен работник"
 msgstr "la caja necesita un trabajador"
 
 #: scripts/world/farm_goal.gd
+msgid "Пруд ждёт мальков"
+msgstr "El estanque espera pececitos"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти рыбку в пруд"
+msgstr "Suelta el pez en el estanque"
+
+#: scripts/world/farm_goal.gd
+msgid "Двух хватит — дальше рыба разведётся сама"
+msgstr "Con dos basta: luego se multiplican solos"
+
+#: scripts/world/farm_goal.gd
+msgid "Поймай рыбку в ведро"
+msgstr "Pesca un pez con el cubo"
+
+#: scripts/world/farm_goal.gd
+msgid "Ведро воды — в лапу, потом закинь удочку"
+msgstr "Lleva el cubo de agua en la pata y lanza la caña"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь удочку у озера"
+msgstr "Pon una caña junto al lago"
+
+#: scripts/world/farm_goal.gd
+msgid "Там есть рыба — поймай двух для своего пруда"
+msgstr "Allí hay peces: pesca dos para tu estanque"
+
+#: scripts/world/farm_goal.gd
+msgid "Зачерпни ведро воды"
+msgstr "Llena el cubo de agua"
+
+#: scripts/world/farm_goal.gd
+msgid "В ведре с водой рыбка доедет до пруда"
+msgstr "En el cubo con agua el pez llega al estanque"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай ведро"
+msgstr "Haz un cubo"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — ведро"
+msgstr "Del mineral, lingotes; de los lingotes, un cubo"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай удочку"
+msgstr "Haz una caña"
+
+#: scripts/world/farm_goal.gd
+msgid "Удочка — из брёвен и медного слитка"
+msgstr "La caña se hace con troncos y un lingote de cobre"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери брёвна"
+msgstr "Junta troncos"
+
+#: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "La mesa de trabajo espera un cofre"
 
