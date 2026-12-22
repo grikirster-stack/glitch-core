@@ -461,10 +461,13 @@ func _draw() -> void:
 	if not PixelCanvas.can_draw():
 		return
 	cv = PixelCanvas.live(self)
+	var view: Rect2 = OnScreen.view(self)
 	for c in critters:
 		if float(c["gone"]) > 0.0:
 			continue
 		var p: Vector2 = (c["pos"] as Vector2).round()
+		if not view.has_point(p):
+			continue   # озеро за краем экрана: рыбки плывут, рисовать их незачем
 		var d: float = float(c["dir"])
 		if String(c["kind"]) == "fish":
 			var col: Color = c["col"]

@@ -29,6 +29,9 @@ enum St { WANDER, NAP, ANGRY, HOME }
 
 ## Окрас «Дымок» (серый полосатый), обычные ушки, шарфик, без рюкзака.
 const LOOK_PARTS: Array = [4, 4, 0, 3]
+## Габарит рисунка от середины: кот вдвое больше обычного, имя, «ШШШ!» и сердечки (OnScreen).
+const DRAWN: Rect2 = Rect2(-90.0, -110.0, 180.0, 170.0)
+
 const SCALE: float = 2.0
 const NAME: String = "Большой Мур"   # i18n: таблица — имя переводят строки и табличка над ним
 ## Флаг строки сети «шипит»: обиделся или отгоняет тени. У ниндзя этот бит — «расколдован», у
@@ -158,7 +161,7 @@ func _physics_process(delta: float) -> void:
 			_smash()
 		_walk(delta, 0.0, -280.0)
 		_update_flags()
-		queue_redraw()
+		_show()
 		return
 	var want: float = 0.0
 	match state:
@@ -182,7 +185,13 @@ func _physics_process(delta: float) -> void:
 	_walk(delta, want, -280.0)
 	_check_blocked(delta, want)
 	_update_flags()
-	queue_redraw()
+	_show()
+
+
+## Перерисоваться: один раз на кадр и только у края экрана или ближе (OnScreen).
+func _show() -> void:
+	if OnScreen.sees(self, DRAWN):
+		OnScreen.redraw_once(self)
 
 
 # ------------------------------------------------------------------ ПРЕГРАДА

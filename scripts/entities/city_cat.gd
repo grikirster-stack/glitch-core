@@ -13,6 +13,9 @@ extends Node2D
 ## перил, смотрит на героя; здоровается, только когда тот залез к нему наверх. Перила — перед ним:
 ## их прутья он рисует поверх себя. За мячиком с балкона не прыгает.
 
+## Габарит рисунка от лап: имя, метка и реплика над головой (OnScreen).
+const REACH: Rect2 = Rect2(-150.0, -130.0, 300.0, 150.0)
+
 const WALK_SPEED: float = 22.0
 ## Ближе — горожанин смотрит на героя; ещё ближе — здоровается.
 const NOTICE: float = 96.0
@@ -134,7 +137,8 @@ func _process(delta: float) -> void:
 	if not on_balcony_now() and chaser.tick(self, delta):
 		breath += delta
 		say_t = maxf(0.0, say_t - delta)
-		queue_redraw()
+		if OnScreen.sees(self, REACH):
+			queue_redraw()
 		return
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
@@ -155,7 +159,8 @@ func _process(delta: float) -> void:
 			_hello_rest = HELLO_REST
 	else:
 		_stroll(delta)
-	queue_redraw()
+	if OnScreen.sees(self, REACH):
+		queue_redraw()
 
 
 ## Прогулка по кварталу: дойти до места, постоять у витрины, пойти дальше. Впереди яма или

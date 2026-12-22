@@ -8,6 +8,9 @@ extends Node2D
 ##
 ## Мячик на его улице (ADR-022, § 9) — житель подбегает и пинает его к герою: BallChaser.
 
+## Габарит рисунка от лап: имя, метка и реплика над головой (OnScreen).
+const REACH: Rect2 = Rect2(-150.0, -130.0, 300.0, 150.0)
+
 ## Насколько далеко житель отходит от своего места, px.
 const WANDER: float = 22.0
 ## Полтела жителя, px: столько от середины до носа и до хвоста.
@@ -107,7 +110,8 @@ func _process(delta: float) -> void:
 		marker = Village.marker(Game.village, index, inv)
 		_kitten_talk()
 		_outfit_notice(hero, hp)
-	queue_redraw()
+	if OnScreen.sees(self, REACH):
+		queue_redraw()
 
 
 ## Показ в Мурграде (ADR-010, А5, § 7г; #1361): герой в наряде рядом — житель замечает наряд,

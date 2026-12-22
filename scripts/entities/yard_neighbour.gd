@@ -10,6 +10,9 @@ extends Node2D
 ## клиенту оно приходит в пакете GLOBAL. Разговор — та же цель E, что у жителя (Player.ET_CAT,
 ## номер Village.NEIGHBOUR): по сети — команда InvOp.TALK.
 
+## Габарит рисунка от лап: имя, метка и реплика над головой (OnScreen).
+const REACH: Rect2 = Rect2(-150.0, -130.0, 300.0, 150.0)
+
 ## Ближе — Пушок просыпается и смотрит на героя, px.
 const NOTICE: float = 72.0
 ## Отошли дальше — через столько секунд задремал снова.
@@ -115,7 +118,8 @@ func _process(delta: float) -> void:
 	if _marker_t <= 0.0:
 		_marker_t = 0.25
 		marker = marker_for(hero.inv if hero != null and is_instance_valid(hero) else null)
-	queue_redraw()
+	if OnScreen.sees(self, REACH):
+		queue_redraw()
 
 
 ## Где стоять (#1471): на крыльце home, если клетка пуста и под ней пол. Пол разобрали —

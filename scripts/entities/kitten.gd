@@ -160,7 +160,7 @@ func _physics_process(delta: float) -> void:
 			_ride()
 		St.HOME:
 			_run_home(delta)
-	queue_redraw()
+	OnScreen.redraw_once(self)
 
 
 ## Ночь: малыш слезает сам — без упрёков. true — ушёл.

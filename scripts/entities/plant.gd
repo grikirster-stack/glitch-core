@@ -87,6 +87,8 @@ const LATE_KINDS: Array = ["rubber", "wheat", "nest", "cow", "boletus"]
 var late: bool = false
 ## Ближе — E по растению.
 const REACH: float = 34.0
+## Габарит рисунка от корня: крона, лепестки, белка (OnScreen). С запасом на самые большие.
+const DRAWN: Rect2 = Rect2(-160.0, -260.0, 320.0, 290.0)
 ## Дальше от своего героя — лепестки не считаем и не перерисовываем.
 const VIEW_DIST: float = 900.0
 ## На сколько клеток от ствола в каждую сторону ищем землю под тенью и ковром лепестков:
@@ -468,7 +470,8 @@ func _process(delta: float) -> void:
 			if p[1] < 0.0:
 				keep.append(p)
 		_petals = keep
-	queue_redraw()
+	if OnScreen.sees(self, DRAWN):
+		queue_redraw()
 
 
 func _spawn_petal(burst: bool) -> void:
