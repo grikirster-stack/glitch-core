@@ -7,12 +7,14 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    клиента — над его героем, плашка говорит, как её поставить;
 ##  * X по земле в стороне — могилка там и у хоста, и у клиента, «в лапах» больше нет;
 ##  * хозяин игры X по могилке Ани — не берёт: в игре по сети только свою;
+##  * землю под могилкой хозяина игры выкопали — она на дне ямы и у хоста, и у клиента (#1516);
 ##  * телефон клиента: «Забрать» и тап по земле доходят до хоста одним нажатием X шва —
 ##    могилка в лапах и обратно не встаёт, тап по земле ставит её;
 ##  * Аня снова взяла могилку и вышла из игры — могилка встала там, где Аня была.
 
 const WAIT: float = 8.0
-const STEPS: Array = ["deny", "lift", "put", "host", "again"]
+const STEPS: Array = ["deny", "lift", "put", "host", "dig", "again"]
+const DIG: int = 2   ## столько клеток выкапываем под могилкой хозяина игры
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -69,6 +71,14 @@ func run_host() -> void:
 	player.global_position = _stand(fc + Vector2i(-2, 0))
 	player.vel = Vector2.ZERO
 	await barrier("host")
+	# Под могилкой хозяина игры выкопали землю. Дно — каменное: своих пещер под ним нет.
+	for dx in [-1, 0, 1]:
+		World.set_tile(other.x + dx, other.y + DIG + 1, IDs.T.STONE)
+	for dy in range(1, DIG + 1):
+		World.set_tile(other.x, other.y + dy, IDs.T.AIR)
+	ok("хост: землю под могилкой выкопали — она на дне ямы", await wait_until(
+			_on_floor.bind(other + Vector2i(0, DIG)), WAIT), str(World.graves[1]))
+	await barrier("dig")
 	# Аня снова берёт могилку и выходит из игры.
 	var last: Vector2i = World.world_to_cell(p0.global_position)
 	await barrier("again", -1, 60.0)
@@ -81,6 +91,13 @@ func run_host() -> void:
 	World.set_graves([])
 	share_clear(["plan"])
 	finish()
+
+
+## Могилка хозяина игры (1) стоит в клетке c и уже долетела.
+func _on_floor(c: Vector2i) -> bool:
+	var n: Node2D = World.grave_node(1)
+	return World.graves.size() == 2 and int(World.graves[1]["x"]) == c.x and int(World.graves[1]["y"]) == c.y \
+			and n != null and absf(n.global_position.y - float((c.y + 1) * World.TILE)) < 0.5
 
 
 func _stand(c: Vector2i) -> Vector2:
@@ -130,6 +147,10 @@ func run_client(_i: int) -> void:
 			str(World.graves[0]) if not World.graves.is_empty() else "")
 	await barrier("put")
 	await barrier("host")
+	await barrier("dig")
+	ok("c0: землю под могилкой хозяина игры выкопали — и у клиента она на дне", await wait_until(
+			_on_floor.bind(other + Vector2i(0, DIG)), WAIT),
+			str(World.graves[1]) if World.graves.size() == 2 else "")
 	# Телефон: плашка «Забрать» и тап по земле шлют хосту X над клеткой (TouchControls._x_at).
 	# Нажатие одно: второе поставило бы могилку обратно, едва она оказалась в лапах.
 	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")

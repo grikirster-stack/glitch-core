@@ -7,10 +7,17 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * клиент 0: вещь у его ног на экране не пропадает (её марионетка «на глаз» не
 ##    притягивается — признак «выброшена» в записи сети) и ему сказано, как взять обратно;
 ##  * клиент 1 подошёл — взял сразу: бросок по-прежнему «другу в лапы»;
-##  * клиент 0 бросил ещё камень, отошёл дальше десяти клеток и вернулся — подобрал.
+##  * клиент 0 бросил ещё камень, отошёл дальше десяти клеток и вернулся — подобрал;
+##  * под лежащим камнем хост выкопал три клетки — камень на дне и у хоста, и у клиента 0;
+##  * хозяин игры и клиент 1 в домике кузнеца, клиент 0 бросает камень в яму: взять его некому —
+##    а он всё равно падает на дно. Раньше такой камень застывал у хоста в воздухе (#1516).
 
 const WAIT: float = 8.0
-const BARS: Array[String] = ["plan", "thrown", "held", "given", "again", "back", "done"]
+const SMITH: int = 1
+const DIG: int = 3      ## столько клеток выкапываем под лежащим камнем
+const PIT: int = 5      ## глубина ямы у лап клиента 0
+const BARS: Array[String] = ["plan", "thrown", "held", "given", "again", "back", "laid", "seen", "fell",
+		"door", "house", "hole", "done"]
 
 
 func _skip(bars: Array) -> void:
@@ -35,6 +42,41 @@ func _stone() -> ItemEntity:
 func _lying() -> bool:
 	var e: ItemEntity = _stone()
 	return e != null and e.grounded and not e.magnet
+
+
+## Камень лежит в клетке c.
+func _lying_at(c: Vector2i) -> bool:
+	return _lying() and World.world_to_cell(_stone().rest_pos()) == c
+
+
+func _where() -> String:
+	var e: ItemEntity = _stone()
+	return "камня нет" if e == null else "%s, лежит %s" % [str(World.world_to_cell(e.rest_pos())), str(e.grounded)]
+
+
+## Каменный столб в три клетки шириной под клеткой c: своих пещер и воды под ней нет.
+func _bed(c: Vector2i, depth: int) -> void:
+	for dx in [-1, 0, 1]:
+		for dy in range(1, depth + 2):
+			World.set_tile(c.x + dx, c.y + dy, IDs.T.STONE)
+
+
+func _dig(c: Vector2i, depth: int) -> void:
+	for dy in range(1, depth + 1):
+		World.set_tile(c.x, c.y + dy, IDs.T.AIR)
+
+
+## Где стоят у двери кузнеца снаружи.
+func _door_spot() -> Vector2:
+	return World.house_of(SMITH).door_pos() + Vector2(0.0, 5.0)
+
+
+## E у двери — в домик кузнеца.
+func _go_inside() -> bool:
+	hold(KEY_E)
+	await wait(0.2)
+	release(KEY_E)
+	return await wait_until(func() -> bool: return player.house == World.house_of(SMITH), WAIT)
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -106,6 +148,37 @@ func run_host() -> void:
 		return p0.inv.count_of(IDs.I.STONE) == 2 and _stones().is_empty(), WAIT),
 			"камней у клиента 0: %d" % p0.inv.count_of(IDs.I.STONE))
 	await barrier("back", -1, 40.0)
+
+	# --- 4. Под лежащим камнем выкопали землю: он на дне.
+	var top: Vector2i = spot + Vector2i(6, 0)
+	_bed(top, DIG)
+	ItemEntity.drop(IDs.I.STONE, 1, World.cell_to_world(top)).vel = Vector2.ZERO
+	ok("хост: камень лежит в стороне от всех", await wait_until(_lying_at.bind(top), WAIT), _where())
+	await barrier("laid", -1, 40.0)
+	await barrier("seen", -1, 40.0)
+	_dig(top, DIG)
+	ok("хост: под камнем выкопали %d клетки — он на дне" % DIG,
+			await wait_until(_lying_at.bind(top + Vector2i(0, DIG)), WAIT), _where())
+	await barrier("fell", -1, 40.0)
+
+	# --- 5. Взять брошенное некому: хозяин игры и клиент 1 в домике.
+	for e in _stones():
+		e.queue_free()
+	var pit: Vector2i = spot + Vector2i(1, 0)
+	_bed(pit, PIT)
+	_dig(pit, PIT)
+	ok("клиент 1 у двери кузнеца", await teleport_proxy(p1, _door_spot(), 6.0))
+	player.global_position = _door_spot()
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	await barrier("door", -1, 40.0)
+	ok("хозяин игры вошёл в домик", await _go_inside())
+	await barrier("house", -1, 40.0)
+	ok("хост: и клиент 1 в гостях — на улице один клиент 0", await wait_until(func() -> bool:
+		return p1.indoors() and player.indoors() and not p0.indoors(), WAIT))
+	await barrier("hole", -1, 40.0)
+	ok("хост: брошенное взять некому — камень всё равно упал на дно ямы, в воздухе не застыл",
+			await wait_until(_lying_at.bind(pit + Vector2i(0, PIT)), WAIT) and _stone().held_from(p0), _where())
 	await barrier("done", -1, 40.0)
 	finish()
 
@@ -176,5 +249,32 @@ func run_client(i: int) -> void:
 		ok("c0: отошёл и вернулся — камень снова в рюкзаке", await wait_until(func() -> bool:
 			return player.inv.count_of(IDs.I.STONE) == 2, WAIT + 20.0), "%d" % player.inv.count_of(IDs.I.STONE))
 	await barrier("back", -1, 60.0)
+
+	# --- 4. Камень, под которым выкопали землю.
+	await barrier("laid", -1, 40.0)
+	var y0: float = 0.0
+	if i == 0:
+		var here: bool = await wait_until(_lying, WAIT)
+		y0 = _stone().rest_pos().y if here else 0.0
+		ok("c0: камень на земле виден", here, _where())
+	await barrier("seen", -1, 40.0)
+	await barrier("fell", -1, 40.0)
+	if i == 0:
+		ok("c0: под камнем выкопали %d клетки — и у клиента он на дне" % DIG, await wait_until(func() -> bool:
+			return _lying() and absf(_stone().rest_pos().y - y0 - float(DIG * World.TILE)) < 2.0, WAIT),
+				"опустился на %.0f px" % (_stone().rest_pos().y - y0 if _stone() != null else 0.0))
+
+	# --- 5. Клиент 1 уходит в домик, клиент 0 бросает камень в яму.
+	await barrier("door", -1, 40.0)
+	if i == 1:
+		ok("c1: E у двери — в домике кузнеца", await _go_inside())
+	await barrier("house", -1, 40.0)
+	if i == 0:
+		ok("c0: камень брошен в яму", await _drop_stone())
+	await barrier("hole", -1, 40.0)
+	if i == 0:
+		ok("c0: и у клиента камень на дне ямы", await wait_until(func() -> bool:
+			return _lying() and _stone().rest_pos().y - player.global_position.y > float((PIT - 1) * World.TILE), WAIT),
+				_where())
 	await barrier("done", -1, 40.0)
 	finish()

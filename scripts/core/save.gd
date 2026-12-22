@@ -151,7 +151,7 @@ static func _items_state() -> Array:
 	var out: Array = []
 	for e in _item_nodes():
 		var rec: Dictionary = {
-			"id": e.item_id, "count": e.count, "pos": e.global_position, "vel": e.vel,
+			"id": e.item_id, "count": e.count, "pos": e.rest_pos(), "vel": e.vel,
 			# Воткнувшаяся звёздочка (ItemEntity.pinned) в файле — обычный предмет: после
 			# загрузки она упадёт на землю, а не повиснет у стены.
 			"grounded": e.grounded and not e.pinned, "age": e.age, "despawn": e.despawn,
