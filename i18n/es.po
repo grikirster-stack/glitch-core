@@ -23760,6 +23760,78 @@ msgstr "buzón lleno: recoge los peces o haz sitio en la alcancía"
 msgid "ящику нужен работник"
 msgstr "la caja necesita un trabajador"
 
+#: scripts/world/farm_goal.gd
+msgid "Верстак ждёт сундук"
+msgstr "La mesa de trabajo espera un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Готовое лежит на земле — забери его"
+msgstr "Ya está hecho y en el suelo: recógelo"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь железную руду"
+msgstr "Consigue mineral de hierro"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — копилка"
+msgstr "Del mineral, lingotes; de los lingotes, una alcancía"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — сундук"
+msgstr "Del mineral, lingotes; de los lingotes, un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Корзина ждёт сундук"
+msgstr "La cesta espera un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Пенёк ждёт сундук"
+msgstr "El tocón espera un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Освободи место в рюкзаке"
+msgstr "Haz sitio en la mochila"
+
+#: scripts/world/farm_goal.gd
+msgid "Подбери вещь с земли"
+msgstr "Recógelo del suelo"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку рядом с местом работы и положи рыбки"
+msgstr "Pon una alcancía cerca del lugar de trabajo y mete peces"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь копилку у работника"
+msgstr "Pon una alcancía cerca del trabajador"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у верстака"
+msgstr "Acerca un cofre a la mesa"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у корзины"
+msgstr "Acerca un cofre a la cesta"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь сундук у пенька"
+msgstr "Acerca un cofre al tocón"
+
+#: scripts/world/farm_goal.gd
+msgid "Работники ждут копилку"
+msgstr "Los trabajadores esperan una alcancía"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай железный слиток"
+msgstr "Haz un lingote de hierro"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай копилку"
+msgstr "Haz una alcancía"
+
+#: scripts/world/farm_goal.gd
+msgid "Сундук — не дальше %d клеток от места работы"
+msgstr "El cofre, a menos de %d bloques del lugar de trabajo"
+
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
 msgstr "Quedan en el charco: %s."

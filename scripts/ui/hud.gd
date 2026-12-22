@@ -4833,6 +4833,7 @@ func _set_lead_card() -> bool:
 
 ## Мир сменился (загрузка, новый забег): счёт зовов — заново и первые секунды молча.
 func reset_calls() -> void:
+	FarmGoal.reset()
 	_call_keys = {}
 	_call_mute = CALL_MUTE
 	calls = 0
