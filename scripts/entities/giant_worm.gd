@@ -729,7 +729,7 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	if hero != null and is_instance_valid(hero):
 		if hero.has_method("tell"):
 			hero.tell(Tr.pack("%s уполз в глубину и оставил рудный клубок!", [worm_word()]), Color(0.95, 0.85, 1.0))
-		Game.give_fish(hero, Balance.WORM_FISH)
+		Game.give_fish(hero, Balance.WORM_FISH, "", 0, "worm")
 
 
 ## Рудный клубок: уголь, медь, железо, иногда кристалл.

@@ -14,7 +14,9 @@ extends RefCounted
 ##   place — поставил блок или фон: id вещи;  build — поставил постройку: id вещи;
 ##   plant — посадил: id вещи;                eat   — съел: id вещи;
 ##   craft — сделал: id вещи × сколько;       talk  — поговорил: номер жителя (Village);
-##   kill  — рассеял тень: её вид;            hurt  — котику досталось (для «в бою»).
+##   kill  — рассеял тень: её вид;            hurt  — котику досталось (для «в бою»);
+##   fish  — рыбки пришли в кошелёк: откуда;  spend — рыбки ушли: на что (FISH_WORDS; возврат —
+##           с минусом). По ним сверяют баланс первых дней с живой игрой (#1516).
 ##
 ## Строки дневника читает взрослый — не переводятся (tools/i18n/extract.py, SKIP_FILES).
 
@@ -52,6 +54,20 @@ const SKY_COLOR: Color = Color(0.62, 0.78, 0.95)
 const CAVE_COLOR: Color = Color(0.20, 0.16, 0.15)
 const FOG_COLOR: Color = Color(0.07, 0.07, 0.09)
 
+## Откуда рыбки пришли (fish) и на что ушли (spend) — словами для взрослого. Незнакомый ключ
+## пишется как есть.
+const FISH_WORDS: Dictionary = {
+	"dawn": "рассвет", "quest": "задания жителей", "neighbour": "Пушок", "lock": "замок жителя",
+	"muro": "мурозавр", "star": "падающая звезда", "chapter": "звёзды главы", "bird": "птицы",
+	"worm": "Большой червь", "ninja": "ниндзя", "shadow": "тени", "back": "отбил у тени",
+	"fountain": "фонтан", "bucket": "рыбка из ведра", "secret": "секретики", "catch": "рыбалка",
+	"rod": "удочка-место", "fisher": "улов работника мимо копилки", "stall": "прилавок", "mail": "почта",
+	"pail": "из копилки", "rental": "свой прокат", "lap": "облёт", "net": "от хозяина сервера",
+	"pail_in": "в копилку", "rent": "прокат", "shop": "лавки города", "skill": "навыки", "": "неизвестно",
+}
+## Рыбки в копилку и обратно — не доход и не трата: в сводке они отдельно.
+const FISH_MOVED: Array[String] = ["pail", "pail_in"]
+
 ## Чей дневник (Player): события других героев сюда не идут.
 var hero = null
 ## Секунд записи (время игры, без пауз и прыжков) — его даёт владелец дневника (tick).
@@ -79,6 +95,11 @@ var longest: Array = ["", 0.0, 0.0]
 ## Гибели по причинам (ключи могилки: fall, lava, drown, shadow, ninja, worm, giant, "").
 var deaths_by: Dictionary = {}
 
+## Рыбки по дням: [день, пришло, ушло, в кошельке к концу, хозяйство словами]; день ещё идёт —
+## в _day_fish: {"fish": {откуда → сколько}, "spend": {на что → сколько}}.
+var fish_days: Array = []
+var _day_fish: Dictionary = {"fish": {}, "spend": {}}
+
 var _minute: Dictionary = {}
 var _minute_walk: float = 0.0
 var _minute_window: float = 0.0
@@ -101,6 +122,14 @@ static func act(p, kind: String, what: Variant = 0, count: int = 1) -> void:
 	for d in listeners:
 		if d != null and d.hero == p:
 			d.note(kind, what, count)
+
+
+## Свой герой заплатил n рыбок за what (FISH_WORDS); вернули — n с минусом. Звать из того, что видит
+## Game (герой, окна), но не из основы (Atelier, Skills, Profile): дневнику нужна вся игра, и из основы
+## выходит кольцо загрузки — у Tr не создаётся разбор строк (llm_smoke).
+static func paid(n: int, what: String) -> void:
+	if n != 0 and not listeners.is_empty():
+		act(Game.local_player, "spend", what, n)
 
 
 func start() -> void:
@@ -138,10 +167,43 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 			talked[name] = int(talked.get(name, 0)) + 1
 			_say("поговорил: %s" % name)
 			return
-	for bag in [_minute, totals]:
+		"spend":
+			if count > 0 and String(what) not in FISH_MOVED:
+				_say("потратил рыбок: %d — %s" % [count, name])
+	var bags: Array = [_minute, totals]
+	if kind == "fish" or kind == "spend":
+		bags.append(_day_fish)
+	for bag in bags:
 		var per: Dictionary = bag.get(kind, {})
 		per[name] = int(per.get(name, 0)) + count
+		if int(per[name]) == 0:
+			per.erase(name)   # покупку вернули
 		bag[kind] = per
+
+
+## День кончился (или запись закрывают — done = false): строка о рыбках за него и место в сводке.
+## purse — сколько сейчас в кошельке, farm — книга хозяйства словами ("" — хозяйства нет).
+func close_day(day: int, purse: int, farm: String = "", done: bool = true) -> String:
+	var came: Dictionary = _day_fish["fish"]
+	var gone: Dictionary = _day_fish["spend"]
+	_day_fish = {"fish": {}, "spend": {}}
+	fish_days.append(["%d%s" % [day, "" if done else " (не кончен)"], _sum(came), _sum(gone), purse, farm])
+	var parts: PackedStringArray = PackedStringArray()
+	if not came.is_empty():
+		parts.append("пришло %d (%s)" % [_sum(came), _fish_list(came)])
+	if not gone.is_empty():
+		parts.append("ушло %d (%s)" % [_sum(gone), _fish_list(gone)])
+	if parts.is_empty():
+		parts.append("не приходили и не тратились")
+	parts.append("в кошельке %d" % purse)
+	if farm != "":
+		parts.append("хозяйство: %s" % farm)
+	return "**день %d%s**, рыбки: %s" % [day, " кончился" if done else "", " · ".join(parts)]
+
+
+## Приходили ли и тратились ли рыбки с последнего close_day.
+func day_has_fish() -> bool:
+	return not _day_fish["fish"].is_empty() or not _day_fish["spend"].is_empty()
 
 
 ## Впервые в лапах (Inventory.item_first_seen).
@@ -229,7 +291,7 @@ func _close_minute() -> String:
 	_minute_no = int(t) / 60
 	var parts: PackedStringArray = PackedStringArray()
 	var area: String = _top_key(_minute_area)
-	for kind in ["dig", "chop", "place", "build", "plant", "craft", "kill", "eat"]:
+	for kind in ["dig", "chop", "place", "build", "plant", "craft", "kill", "eat", "fish", "spend"]:
 		var per: Dictionary = _minute.get(kind, {})
 		if per.is_empty():
 			continue
@@ -270,7 +332,28 @@ func _kind_line(kind: String, per: Dictionary, top: int) -> String:
 			return "рассеял теней: %d" % sum
 		"eat":
 			return "съел: %s" % list
+		"fish":
+			return "рыбки +%d (%s)" % [sum, _fish_list(per)]
+		"spend":
+			return "рыбок ушло %d (%s)" % [sum, _fish_list(per)]
 	return "%s: %s" % [kind, list]
+
+
+static func _sum(per: Dictionary) -> int:
+	var n: int = 0
+	for k in per:
+		n += int(per[k])
+	return n
+
+
+## «рассвет 3, птицы 2» — все, больше всего сначала: для баланса нужен каждый источник.
+static func _fish_list(per: Dictionary) -> String:
+	var keys: Array = per.keys()
+	keys.sort_custom(func(a, b) -> bool: return int(per[a]) > int(per[b]))
+	var parts: PackedStringArray = PackedStringArray()
+	for k in keys:
+		parts.append("%s %d" % [String(k), int(per[k])])
+	return ", ".join(parts)
 
 
 ## Где герой сейчас: двор у дерева, Мурград, дом, пещера, небо, луг — с краем, если не Мурра.
@@ -361,6 +444,8 @@ func _name_of(kind: String, what: Variant) -> String:
 			return Village.shown_name(int(what))
 		"kill":
 			return "тень"
+		"fish", "spend":
+			return String(FISH_WORDS.get(String(what), String(what)))
 	return str(what)
 
 
@@ -483,6 +568,7 @@ func summary_lines() -> PackedStringArray:
 		lines.append("")
 		lines.append_array(did)
 		lines.append("")
+	lines.append_array(fish_lines())
 	if not area_sec.is_empty():
 		lines.append("### Где был")
 		lines.append("")
@@ -518,6 +604,33 @@ func summary_lines() -> PackedStringArray:
 			fl.append("%s %s" % [clock(float(f[0])), String(f[1])])
 		lines.append(" · ".join(fl))
 		lines.append("")
+	return lines
+
+
+## «### Рыбки»: откуда пришли, на что ушли (копилка — отдельно: это перекладывание) и таблица дней.
+func fish_lines() -> PackedStringArray:
+	var lines: PackedStringArray = PackedStringArray()
+	if fish_days.is_empty():
+		return lines
+	lines.append("### Рыбки")
+	lines.append("")
+	var moved: PackedStringArray = PackedStringArray()
+	for pair in [["fish", "заработал"], ["spend", "потратил"]]:
+		var per: Dictionary = (totals.get(pair[0], {}) as Dictionary).duplicate()
+		for key in FISH_MOVED:
+			var word: String = String(FISH_WORDS[key])
+			if per.has(word):
+				moved.append("%s %d" % [word, int(per[word])])
+				per.erase(word)
+		lines.append("- %s: %d%s" % [pair[1], _sum(per), "" if per.is_empty() else " (%s)" % _fish_list(per)])
+	if not moved.is_empty():
+		lines.append("- переложил: %s" % ", ".join(moved))
+	lines.append("")
+	lines.append("| день | пришло | ушло | в кошельке | хозяйство |")
+	lines.append("|---|---|---|---|---|")
+	for d in fish_days:
+		lines.append("| %s | %d | %d | %d | %s |" % [d[0], d[1], d[2], d[3], "—" if String(d[4]) == "" else String(d[4])])
+	lines.append("")
 	return lines
 
 

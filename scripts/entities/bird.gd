@@ -291,7 +291,7 @@ func take_damage(amount: float, from: Vector2) -> void:
 	alive = false
 	Sfx.play_at("hit", global_position, -4.0, 1.7)
 	var hero: Node2D = _nearest_hero_node(from)
-	Game.give_fish(hero, Game.FISH_BIRD)
+	Game.give_fish(hero, Game.FISH_BIRD, "", 0, "bird")
 	var player: Player = hero as Player
 	var said: String = FEATHER_DROP_SHORT
 	if player != null and not player.feather_told:
@@ -328,7 +328,7 @@ func catch(hero: Node2D) -> bool:
 	_set_state(St.LEAVE)
 	_leave_block = LEAVE_STUCK   # летит сквозь навес: отпущенная не застревает
 	Sfx.play_at("pickup", global_position, -4.0, 1.5)
-	Game.give_fish(hero, Game.FISH_BIRD)
+	Game.give_fish(hero, Game.FISH_BIRD, "", 0, "bird")
 	if Balance.BIRD_FEATHERS > 0:
 		ItemEntity.drop(IDs.I.FEATHER, Balance.BIRD_FEATHERS, global_position)
 	var name: String = String(BirdAlbum.NAMES.get(World.biome, BirdAlbum.NAMES["meadow"]))

@@ -130,7 +130,7 @@ func _on_shooting_star() -> void:
 		return
 	wish_run = Game.fish_run
 	wish_day = Game.day_number
-	var paid: bool = Game.fish_local(1, "star_" + Game.fish_run, Game.day_number)
+	var paid: bool = Game.fish_local(1, "star_" + Game.fish_run, Game.day_number, "star")
 	if not paid and (not Game.scenario_mode or Game.fish_in_scenario):
 		return
 	_say(tr("Падающая звезда! Загадай желание… +1 рыбка"))

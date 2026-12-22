@@ -1126,7 +1126,7 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 				player.net_on_hit(e["knock"], float(e["stun"]))
 		NetCodec.Ev.FISH:
 			rec["fish"] = int(e["fish"])
-			Game.fish_local(int(e["fish"]))
+			Game.fish_local(int(e["fish"]), "", 0, "net")
 		NetCodec.Ev.RENT:
 			rec["gear"] = int(e["gear"])
 			rec["sec"] = float(e["sec"])

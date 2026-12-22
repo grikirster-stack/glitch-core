@@ -639,7 +639,7 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: in
 			hero.set_meta("till_taught", true)
 			hero.tell("Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилки полны — рыбки идут тебе.",
 					Color(0.75, 1.0, 0.7))
-	var moved_to_wallet: bool = Game.give_fish(hero, to_hero)
+	var moved_to_wallet: bool = Game.give_fish(hero, to_hero, "", 0, "stall")
 	var arrival: int = int(res["pay"]) - (0 if moved_to_wallet else to_hero)
 	if by_seller:
 		Game.fair.record(owner_uid, "stall", arrival)

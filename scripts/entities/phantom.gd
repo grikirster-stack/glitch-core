@@ -1569,7 +1569,7 @@ func drop_fish() -> void:
 		for h in heroes:
 			if h != null and is_instance_valid(h) and (WormPets.uid_of(h) == _loot_uid
 					or (_loot_uid == 0 and WormPets.is_local(h))):
-				Game.give_fish(h, n)
+				Game.give_fish(h, n, "", 0, "back")
 				Farm.note(_loot_uid, "lost", -n)
 				if h.has_method("tell"):
 					h.tell(Tr.pack("Тень бросила рыбки: %s — тебе в кошелёк.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
@@ -1963,7 +1963,7 @@ func take_damage(amount: float, from: Vector2, foe_star: bool = false) -> void:
 		if not foe_star:
 			Game.stats_kills += 1
 			PlayDiary.act(_killer_near(from), "kill", kind)   # дневник прогона (#1479)
-			Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)))
+			Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)), "", 0, "shadow")
 		Game.notify(said, Color(0.5, 0.9, 1.0))
 		Sfx.play("craft", -6.0, 0.8)
 		if Net.is_host():   # СЕТЬ: «рассеян» — всей команде

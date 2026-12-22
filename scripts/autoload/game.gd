@@ -419,7 +419,7 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 			if dawn_skipped or not is_instance_valid(h) or h.dead or h.server_ghost:
 				continue
 			var key: String = "dawn_%s_%d" % [fish_run, WormPets.uid_of(h)]
-			if give_fish(h, FISH_DAWN, key, day_number):
+			if give_fish(h, FISH_DAWN, key, day_number, "dawn"):
 				dawn_paid[int(h.peer_id)] = FISH_DAWN
 			if gifts_on():
 				h.call("gift_dawn", nights_survived)
@@ -1596,11 +1596,11 @@ func village_talk(p, i: int) -> String:
 		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
 		var quest: String = "quest_%s_%d_%d_" % [fish_run, World.world_seed, i]
 		var step: int = int(village[i][0])
-		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap, quest + str(WormPets.uid_of(p)), step)
+		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap, quest + str(WormPets.uid_of(p)), step, "quest")
 		# Общая деревня: товарищ тоже получает долю, если участвовал в игре.
 		for h in players:
 			if h != p and is_instance_valid(h) and h.take_team_share():
-				give_fish(h, FISH_QUEST_TEAM, quest + str(WormPets.uid_of(h)), step)
+				give_fish(h, FISH_QUEST_TEAM, quest + str(WormPets.uid_of(h)), step, "quest")
 		# Первое выполненное задание в этом мире: горожане узнали героев — открылся рецепт
 		# прилавка (DB, reveal "stall"). Деревня общая: говорим всем, кто в игре.
 		var done_total: int = 0
@@ -1637,7 +1637,7 @@ func neighbour_talk(p) -> String:
 			if not p.inv.remove_id(IDs.I.APPLE, 1):
 				return YardNeighbour.WAIT
 			neighbour_state = YardNeighbour.St.DONE
-			give_fish(p, Balance.NEIGHBOUR_FISH, "neighbour_" + fish_run, 1)
+			give_fish(p, Balance.NEIGHBOUR_FISH, "neighbour_" + fish_run, 1, "neighbour")
 			return Tr.pack(YardNeighbour.THANKS, [YardNeighbour.way_pack()])
 	var tips: Array = YardNeighbour.TIPS
 	var i: int = _neighbour_tip % (tips.size() + 1)
@@ -1721,7 +1721,7 @@ func _lock_quest_talk(p) -> String:
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
 			ItemEntity.drop(int(r[0]), left, p.global_position)
-	give_fish(p, LOCK_QUEST_FISH, "lock_" + fish_run, 1)
+	give_fish(p, LOCK_QUEST_FISH, "lock_" + fish_run, 1, "lock")
 	return lock_done_pack(int(res["keys"]), int(res["traps"]))
 
 
@@ -2421,25 +2421,28 @@ func apply_welcome(session: Dictionary) -> void:
 
 
 ## Хост подтверждает выплату до отправки личного события. Счётчик нужен
-## только для выплат, которые можно забрать из старого состояния мира.
-func give_fish(p, n: int, key: String = "", serial: int = 0) -> bool:
+## только для выплат, которые можно забрать из старого состояния мира. why — откуда рыбки, для
+## дневника прогона (PlayDiary.FISH_WORDS).
+func give_fish(p, n: int, key: String = "", serial: int = 0, why: String = "") -> bool:
 	if n <= 0 or not is_instance_valid(p) or not Net.is_authority() or creative:
 		return false
 	if int(p.get("net_role")) == 1:   # Player.NetRole.PROXY
 		if key != "" and Profile.credit_fish(0, "", key, serial) < 0:
 			return false
 		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(p.global_position, n), int(p.get("peer_id")))
+		PlayDiary.act(p, "fish", why, n)
 		return true
-	return fish_local(n, key, serial)
+	return fish_local(n, key, serial, why)
 
 
-func fish_local(n: int, key: String = "", serial: int = 0) -> bool:
+func fish_local(n: int, key: String = "", serial: int = 0, why: String = "") -> bool:
 	if n <= 0 or (scenario_mode and not fish_in_scenario) or creative:
 		return false
 	var total: int = Profile.credit_fish(n, fish_account(), key, serial)
 	if total < 0:
 		return false
 	shift_fish += n
+	PlayDiary.act(local_player, "fish", why, n)   # дневник прогона: баланс по живой игре
 	var line: String = "+%d %s — всего %d (лавка героя в меню)"   # i18n: таблица
 	if handmade:
 		line = "+%d %s — на этой карте %d"   # i18n: таблица
@@ -2470,7 +2473,7 @@ func cash_out(hero, n: int, source: String) -> bool:
 	if creative or (scenario_mode and not fish_in_scenario and not Net.is_online()):
 		return true   # песочница без выплат в профиль
 	var serial: int = int(fish_draws.get(source, 0)) + n
-	if not give_fish(hero, n, _cash_prefix() + source, serial):
+	if not give_fish(hero, n, _cash_prefix() + source, serial, "mail" if source.begins_with("mail_") else "pail"):
 		return false
 	fish_draws[source] = serial
 	return true
@@ -2963,7 +2966,7 @@ func murosaur_seen(hero) -> bool:
 			hero.tell(Tr.pack("Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s.", [muro_by]), MURO_COLOR)
 		else:
 			hero.tell("Скелет мурозавра — древнего кота-великана! Его уже находили до тебя.", MURO_COLOR)
-	give_fish(hero, Balance.MURO_FISH, "muro_%s_%d" % [fish_run, WormPets.uid_of(hero)], 1)
+	give_fish(hero, Balance.MURO_FISH, "muro_%s_%d" % [fish_run, WormPets.uid_of(hero)], 1, "muro")
 	return true
 
 

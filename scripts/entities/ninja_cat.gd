@@ -340,7 +340,7 @@ func _free_cat(by: Node2D) -> void:
 				by.tell(Tr.pack("Котик-ниндзя расколдован: «Мяу, спасибо!» %s", [why]), Color(1.0, 0.92, 0.75))
 			else:
 				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!»", Color(1.0, 0.92, 0.75))
-		Game.give_fish(by, Balance.NINJA_FISH)
+		Game.give_fish(by, Balance.NINJA_FISH, "", 0, "ninja")
 
 
 func _freed_tick(delta: float) -> void:
