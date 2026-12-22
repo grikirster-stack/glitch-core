@@ -1479,20 +1479,32 @@ func _raid_finish(resolved: bool) -> void:
 	Game.raid_phase = RAID_DONE
 	Game.raid_active = false
 	Game.raid_remain = 8.0
-	if resolved and Game.raid_reward_id != Game.raid_number:
+	# Отбит — рассеяли тень или прогнали её, когда она уже грызла (сирена, сторож), и всё цело.
+	var won: bool = Game.raid_damage == "" and (resolved or raid_gnaw_told)
+	if won and Game.raid_reward_id != Game.raid_number:
 		Game.raid_reward_id = Game.raid_number
-		# Награда — тому, кто ближе всех к цели налёта: он и отбивал. Раньше её всегда получал
-		# хозяин игры, даже если тень прогнал друг, а на выделенном сервере — невидимый «сервер».
-		var hero = hero_near(World.cell_to_world(Game.raid_target))
-		if hero != null and hero.get("inv") != null:
-			hero.inv.add(IDs.I.SCRAP, 2)
+		_raid_reward()
 	_raid_was_sync()   # после зачёта: по нему друг узнаёт, отбит налёт или не дошёл
-	var line: String = _raid_result_line(resolved)
+	var line: String = _raid_result_line(won)
 	if UI.hud != null:
 		UI.hud.raid_line = line
 	Game.notify(line, Color(0.85, 0.9, 1.0))
 	# Хроника мира: налёт отбит (или не дошёл) — либо что-то сломал.
-	Chronicle.note("hit" if resolved and Game.raid_damage != "" else "raid")
+	Chronicle.note("hit" if Game.raid_damage != "" else "raid")
+
+
+## Награда за отбитый налёт — тому, кто ближе всех к цели: он и отбивал. Раньше те же 2 хлама
+## давали и за сломанную постройку, и герою на другом краю мира: защищаться было незачем.
+## Двор отстоял себя сам, без героя рядом, — награды нет, но и чинить нечего. Рыбки помнит
+## профиль по номеру налёта: загрузка перед боем второй раз их не даст.
+func _raid_reward() -> void:
+	var at: Vector2 = World.cell_to_world(Game.raid_target)
+	var hero = hero_near(at)
+	if hero == null or hero.get("inv") == null \
+			or hero.global_position.distance_to(at) > float(Balance.RAID_DEFENDER_R * World.TILE):
+		return
+	hero.inv.add(IDs.I.SCRAP, Balance.RAID_SCRAP)
+	Game.give_fish(hero, Balance.RAID_FISH, "raid_%s_%d" % [Game.fish_run, WormPets.uid_of(hero)], Game.raid_number, "raid")
 
 
 func _raid_clear() -> void:
@@ -1574,15 +1586,15 @@ func _raid_line(pick: Dictionary) -> String:
 	return tr("Налёт с %s, цель — %s") % [tr(side), what]
 
 
-func _raid_result_line(resolved: bool) -> String:
+func _raid_result_line(won: bool) -> String:
 	# Сторона — ключ из сохранения («востока»): переводит показ.
 	var side: String = tr(raid_side) if raid_side != "" else tr("неясной стороны")
-	if not resolved:
-		return tr("Налёт с %s не дошёл") % side
 	if Game.raid_damage == "section":
 		return tr("Налёт с %s: участок встанет за сутки") % side
 	if Game.raid_damage == "device":
 		return tr("Налёт с %s: чини камнем или хламом") % side
+	if not won:
+		return tr("Налёт с %s не дошёл") % side
 	return tr("Налёт с %s отбит") % side
 
 
