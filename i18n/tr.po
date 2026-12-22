@@ -3374,6 +3374,10 @@ msgid "Налёт с %s: чини камнем или хламом"
 msgstr "Baskın (%s yönünden): taş ya da hurdayla onar"
 
 #: scripts/autoload/threat.gd
+msgid "Тень грызёт постройку — прогони её!"
+msgstr "Gölge bir yapıyı kemiriyor: kov onu!"
+
+#: scripts/autoload/threat.gd
 msgid "Шкатулка: +%d кристалла (%s). Записка: «%s»"
 msgstr "Kutucuk: +%d kristal (%s). Not: “%s”"
 

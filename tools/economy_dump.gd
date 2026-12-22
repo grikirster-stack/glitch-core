@@ -204,6 +204,12 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				# Ночью тень таскает рыбки из копилки: предел за ночь и сколько уносит одна.
 				"night_loss": Balance.PAIL_NIGHT_LOSS, "carry": Balance.SHADE_FISH_CARRY,
 				"shade_night": int(Balance.PHANTOMS["shade"]["from_night"])},
+			# Налёт теней на базу (ADR-006 § 4): предупреждение, гудок и сколько тень грызёт постройку;
+			# чем её отбивают — взмах героя (урон и пауза), красный маяк (урон и период), бег героя.
+			"base_raid": {"warn": Balance.RAID_WARN_LEAD, "horn": Balance.VENT_TELEGRAPH, "gnaw": Balance.RAID_GNAW,
+				"stall": Balance.RAID_STALL_GIVE_UP, "hp": float(Balance.PHANTOMS["echo"]["hp"]),
+				"claw": Balance.CLAW_DMG, "claw_cd": Balance.CLAW_CD, "tower": Balance.PHAROS_RED_DAMAGE,
+				"tower_cd": Balance.PHAROS_RED_PERIOD, "run": Player.SPEED / float(World.TILE)},
 			# Ярмарка соседей (docs/adr/0034-neighbor-rivalry.md): потолок дела в зачёте, очки за рыбку,
 			# бонус дела и с какой выручки он даётся, смен во вражде; налёт — сколько уносит и сколько
 			# остаётся в копилках хозяина.

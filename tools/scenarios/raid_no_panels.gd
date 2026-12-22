@@ -21,6 +21,7 @@ func run() -> void:
 		ph.global_position = World.cell_to_world(origin)
 		ph.approach_at = ph.global_position
 		ph.approach_t = 4.0
+		ph.raid_gnaw = Balance.RAID_GNAW   # догрызла: здесь проверяют, что после поломки
 		ph.state = ph.St.CHASE
 	var reward_before: int = Game.raid_reward_id
 	for _i in 8:
