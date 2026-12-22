@@ -54,7 +54,7 @@ func run() -> void:
 	UI.hud.clear_notes()
 	_shift(0, 18)
 	ok("слабая смена рекорд не трогает: в ленте обычная строка о смене", _best() == 16 and _own_row().contains("рекорд 16")
-			and not note_has("рекорд двора") and note_has("за смену 0 очк."), _own_row())
+			and not note_has("рекорд двора") and note_has("0 очк. за смену"), _own_row())
 	_fixture([], [18, 18, 18])
 	_shift(45, 18)
 	ok("одна смена на 45 — ещё не рекорд: нужны три", _best() == 0 and int(Game.fair.view(player)["history"].back()) == 45)

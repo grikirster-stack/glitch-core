@@ -421,7 +421,7 @@ static func _fair_payouts(plan: Array, focus: Array) -> String:
 	return ", ".join(payouts)
 
 
-static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Array) -> String:
+static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Array, stall: Stall, pad: MailPad) -> String:
 	var history: Array = me["history"]
 	var standing: int = Fair.rating(history)
 	var ahead: int = Fair.MAX_POINTS + 1
@@ -433,7 +433,13 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 		return _fair_lead_hint(me, standing)
 	var cash: Array = me["cash"]
 	var lane: int = me["focus"]
-	var plan: Array = Fair.catchup_plan(cash, lane, Fair.shift_goal(history, ahead))
+	var goal: int = Fair.shift_goal(history, ahead)
+	# Прибавку ищем в своих делах. Двору без прилавка и почты журнал писал «Пруд +6, Прилавок +6,
+	# Почта +3» — рыбки, которых ему взять негде (сохранение ребёнка, 21.12.2026).
+	var lanes: int = _fair_own_lanes(cash, stall, pad)
+	var plan: Array = Fair.catchup_plan(cash, lane, goal, lanes)
+	if plan.is_empty() and lanes != Fair.ALL_LANES and not Fair.catchup_plan(cash, lane, goal).is_empty():
+		return Tr.s("Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки.")
 	if plan.is_empty():
 		return Tr.s("При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт.")
 	var payouts: String = _fair_payouts(plan, focus)
@@ -441,6 +447,20 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 		var projected: int = Fair.rating(Fair.with_shift(history, Fair.points(cash, lane)))
 		return Tr.s("Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят.") % projected
 	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % payouts
+
+
+## Дела, которые двор может вести сам (маска NeighborFair): пруд — везде, где его можно налить;
+## прилавок и почта — когда они стоят. Дело, с которого рыбки сегодня уже пришли, — тоже своё.
+static func _fair_own_lanes(cash: Array, stall: Stall, pad: MailPad) -> int:
+	var lanes: int = Fair.POND_LANE if Fair.pond_world() else 0
+	if stall != null and stall.why != Stall.Why.SPARE and stall.why != Stall.Why.NOBODY:
+		lanes |= Fair.STALL_LANE
+	if pad != null and pad.why != MailPad.Why.SPARE and pad.why != MailPad.Why.NOBODY:
+		lanes |= Fair.ALL_LANES & ~(Fair.POND_LANE | Fair.STALL_LANE)
+	for i in 3:
+		if int(cash[i]) > 0:
+			lanes |= 1 << i
+	return lanes
 
 
 ## Выше в таблице никого нет. Раньше журнал на этом месте молчал: двор, обогнавший обоих выросших
@@ -744,7 +764,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			break
 	var round_hint: Array = _fair_round_hint(me, opponent, focus, places, stall, pad)
 	if me["ready"] and round_hint.is_empty():
-		var rank_hint: String = _fair_rank_hint(me, ranks, focus)
+		var rank_hint: String = _fair_rank_hint(me, ranks, focus, stall, pad)
 		if rank_hint != "":
 			rows.append(_info(rank_hint))
 	if Net.is_online():
@@ -1782,6 +1802,13 @@ static func _waters(places: Array) -> Dictionary:
 		elif r.fish_cap <= 0:
 			text = Tr.s("мелко, рыбе негде жить: нужен водоём побольше")
 			mark = Mark.ASK
+		elif r.fish_n < 1:
+			# Пустой пруд сам не оживает: прирост — доля от рыб, что в нём есть (Fishery.growth). Совет
+			# «дай подрасти или покорми» отправлял ждать у воды, где ждать нечего (сохранение ребёнка,
+			# 21.12.2026: рыбак у пустого пруда, рядом зов «?» с этим советом).
+			text += Tr.s(": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда")
+			mark = Mark.ASK
+			why = "пруд пуст"   # i18n: нет — ключ зова
 		elif float(r.fish_n) < Balance.FISH_MIN:
 			text += Tr.s(": не клюёт — дай подрасти или покорми плодом")
 			mark = Mark.ASK
