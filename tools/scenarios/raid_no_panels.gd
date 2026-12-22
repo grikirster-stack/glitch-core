@@ -1,6 +1,6 @@
 extends ScenarioBase
 ## Нулевые панели (#316): встаёт одно устройство. Камень или хлам
-## запускают его снова. Награда — ровно один раз на id налёта.
+## запускают его снова. Поломка — без награды.
 
 
 func run() -> void:
@@ -24,6 +24,7 @@ func run() -> void:
 		ph.raid_gnaw = Balance.RAID_GNAW   # догрызла: здесь проверяют, что после поломки
 		ph.state = ph.St.CHASE
 	var reward_before: int = Game.raid_reward_id
+	var scrap_before: int = player.inv.count_of(IDs.I.SCRAP)
 	for _i in 8:
 		RaidCommon.step_frame(self, 0.05)
 	ok("встало устройство, не участок", Game.raid_damage == "device" and bed.raid_stopped, Game.raid_damage)
@@ -32,11 +33,9 @@ func run() -> void:
 	bed._process(Balance.SPORE_BED_SECONDS + 0.1)
 	ok("свет на повреждённой грядке не даёт волокна", bed.made == made_before)
 	ok("грядка подсказывает материал для ремонта", bed.status_text() == MachineBase.REPAIR_AFTER_RAID)
-	ok("награда выдана один раз", Game.raid_reward_id == Game.raid_number and Game.raid_reward_id != reward_before)
-	var scrap_after: int = player.inv.count_of(IDs.I.SCRAP)
-	# Повторный финиш той же волны награду не удваивает.
-	Threat._raid_finish(true)
-	ok("повтор той же id награду не даёт", player.inv.count_of(IDs.I.SCRAP) == scrap_after, str(player.inv.count_of(IDs.I.SCRAP)))
+	Threat._raid_finish(true)   # повторный финиш той же волны — тоже без награды
+	ok("за поломку награды нет", Game.raid_reward_id == reward_before and player.inv.count_of(IDs.I.SCRAP) == scrap_before,
+			"%d → %d" % [scrap_before, player.inv.count_of(IDs.I.SCRAP)])
 	# Камень в руке, E у грядки — цепочка снова жива.
 	player.inv.slots[0] = ItemStack.new(IDs.I.STONE, 4)
 	player.inv.selected = 0
