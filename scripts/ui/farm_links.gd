@@ -9,7 +9,9 @@ extends Node2D
 ##     (у норы червя — PET_LINK_CELLS); у корзины и пенька — ещё и рамка деревьев;
 ##   * линии к сундукам, с которыми она работает: стрелка к постройке — отсюда берёт, стрелка к
 ##     сундуку — сюда кладёт. У тележки — сундук за спиной и цель впереди по прямой;
-##   * курсор на сундуке или ящике — линии ко всем постройкам, что берут из него или кладут в него.
+##   * курсор на сундуке или ящике — линии ко всем постройкам, что берут из него или кладут в него;
+##   * постройка хозяйства в лапе — то же ещё до постановки, у призрака: кого он достанет. Сундук в
+##     лапе, а рядом никого — рамка ближнего места без сундука: ставь внутрь неё (plan_links).
 ##
 ## Связи считаются по клеткам построек и сундуков — тем же правилом, что у самих построек
 ## (Workplace.chests, WorkBench.stores, Stall._stores, MailPad.stores, WormBurrow.linked_box…),
@@ -34,6 +36,10 @@ const C_TAKE: Color = Color(0.5, 0.85, 1.0)
 const C_PUT: Color = Color(1.0, 0.72, 0.35)
 const C_SHADE: Color = Color(0.08, 0.06, 0.1, 0.6)
 const NONE: Vector2i = Vector2i(-99999, -99999)
+## Сундук в лапе и рядом никого: место, которому он нужен, ищем не дальше стольких клеток.
+const PLAN_FAR: int = 24
+## Постройки, чьи будущие связи видны ещё в лапе (вид — как в DB.item_place).
+const PLAN_KINDS: Array[String] = ["Chest", "OrderBox", "Basket", "Lumber", "Bench", "Stall", "Mail", "Oven"]
 
 var player = null   ## Player без типа — цикл зависимостей
 
@@ -49,6 +55,8 @@ var _left: float = 0.0
 var _shown: Vector2i = NONE
 var _refresh_t: float = 0.0
 var _sig: int = 0
+## Что в лапе и над какой клеткой: [клетка, вид постройки] ([] — ставить нечего).
+var _plan: Array = []
 
 
 func _ready() -> void:
@@ -57,9 +65,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var want: Vector2i = _wanted(delta)
-	if want != _shown:
+	var plan: Array = _planned()
+	var want: Vector2i = plan[0] if not plan.is_empty() else _wanted(delta)
+	if want != _shown or plan != _plan:
 		_shown = want
+		_plan = plan
 		_refresh_t = 0.0
 	if _shown == NONE:
 		if not drawn.is_empty():
@@ -71,7 +81,7 @@ func _process(delta: float) -> void:
 	if _refresh_t > 0.0:
 		return
 	_refresh_t = REFRESH
-	var d: Dictionary = links_at(_shown)
+	var d: Dictionary = links_at(_shown) if _plan.is_empty() else plan_links(_shown, String(_plan[1]), player)
 	var s: int = hash(d)
 	if s != _sig:
 		_sig = s
@@ -79,11 +89,33 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+## Есть ли кому и что показывать: герой жив, мир перед ним, окон поверх нет.
+func _off() -> bool:
+	return player == null or not is_instance_valid(player) or bool(player.get("dead")) or get_tree().paused \
+			or UI.blocking() or Game.state != Game.State.PLAYING or Game.editing
+
+
+## Постройка хозяйства в лапе и свободная клетка под курсором: [клетка, вид постройки]. На телефоне
+## призрака нет (тап ставит сразу, BuildFx) — нет и этого.
+func _planned() -> Array:
+	if UI.touch_on or _off():
+		return []
+	var stack = player.inv.selected_stack()
+	if stack == null or stack.is_empty():
+		return []
+	var place: String = DB.item_place(stack.id)
+	if not place.begins_with("machine:") or not PLAN_KINDS.has(place.trim_prefix("machine:")):
+		return []
+	var c: Vector2i = player.get("building_cell")
+	if World.machines.has(c) or World.get_tile_v(c) != IDs.T.AIR:
+		return []
+	return [c, place.trim_prefix("machine:")]
+
+
 ## Чьи связи показать: клетка постройки или NONE. Курсор (на телефоне — последнее касание мира,
 ## Player.building_cell) стоит на постройке хозяйства DWELL секунд — её; ушёл — ещё LINGER.
 func _wanted(delta: float) -> Vector2i:
-	if player == null or not is_instance_valid(player) or bool(player.get("dead")) or get_tree().paused \
-			or UI.blocking() or Game.state != Game.State.PLAYING or Game.editing:
+	if _off():
 		_hover = 0.0
 		_left = 0.0
 		_cell = NONE
@@ -204,6 +236,73 @@ static func _chest_links(chest: Chest) -> Dictionary:
 	if lines.is_empty():
 		return {}
 	return {"at": chest.cell, "frames": [[chest.cell, Balance.WORK_CHEST_CELLS, C_REACH]], "lines": lines}
+
+
+## Что нарисовать для постройки вида kind, пока она в лапе героя над клеткой c (см. drawn): с кем
+## она будет работать, если поставить её сюда.
+static func plan_links(c: Vector2i, kind: String, hero) -> Dictionary:
+	var near: int = Balance.WORK_CHEST_CELLS
+	var frames: Array = [[c, near, C_REACH]]
+	var lines: Array = []
+	if kind == "Chest" or kind == "OrderBox":
+		for dy in range(-near, near + 1):
+			for dx in range(-near, near + 1):
+				var m = World.machines.get(c + Vector2i(dx, dy))
+				if not _my_place(m, hero):
+					continue
+				var at: Vector2i = (m as MachineBase).cell
+				if m is Stall or m is MailPad or m is WorkBench:
+					lines.append([c, at, C_TAKE])
+				if m is WorkBasket or m is WorkLumber or m is WorkBench or m is Oven:
+					lines.append([at, c, C_PUT])
+		if lines.is_empty():
+			var far: Vector2i = _needy_place(c, kind, hero)
+			if far != NONE:
+				frames.append([far, near, C_PUT])
+		return {"at": c, "frames": frames, "lines": lines}
+	var trees: int = Balance.BASKET_REACH if kind == "Basket" else (Balance.LUMBER_REACH if kind == "Lumber" else 0)
+	if trees > 0 and trees != near:
+		frames.append([c, trees, C_TREES])
+	for m in Workplace.chests_near(c):
+		var chest: Chest = m
+		if chest.neighbour() != null:
+			continue
+		if kind == "Stall" or kind == "Mail" or kind == "Bench":
+			lines.append([chest.cell, c, C_TAKE])
+		if kind == "Basket" or kind == "Lumber" or kind == "Bench" or kind == "Oven":
+			lines.append([c, chest.cell, C_PUT])
+	return {"at": c, "frames": frames, "lines": lines}
+
+
+## Постройка героя, которой нужен сундук рядом.
+static func _my_place(m, hero) -> bool:
+	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+		return false
+	if not (m is WorkBasket or m is WorkLumber or m is WorkBench or m is Stall or m is MailPad or m is Oven):
+		return false
+	return not m.has_method("mine") or bool(m.call("mine", hero))
+
+
+## Ближняя к клетке c постройка героя, ради которой ставят сундук: у неё сундука рядом ещё нет.
+## Ящику заказа подходит любое место, что делает или собирает. NONE — такой нет.
+static func _needy_place(c: Vector2i, kind: String, hero) -> Vector2i:
+	var best: Vector2i = NONE
+	var best_d: int = PLAN_FAR + 1
+	for m in World.machines.values():
+		if not _my_place(m, hero):
+			continue
+		var at: Vector2i = (m as MachineBase).cell
+		var d: int = maxi(absi(at.x - c.x), absi(at.y - c.y))
+		if d >= best_d:
+			continue
+		if kind == "OrderBox":
+			if m is Stall or m is MailPad or m is Oven:
+				continue
+		elif Workplace.chest_near(at) != null:
+			continue
+		best_d = d
+		best = at
+	return best
 
 
 # ------------------------------------------------------------------ РИСУНОК

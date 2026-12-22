@@ -256,7 +256,8 @@ func _window() -> void:
 	ok("клик пустой лапой по ячейке с заказом выбирает её: окно говорит, сколько лежит", panel._order_sel == 0
 			and panel.last_feedback.begins_with("Стекло: есть 0 из 8"), panel.last_feedback)
 	tip = _tip_text(panel._order_tooltip(0))
-	ok("подсказка ячейки с заказом: сколько лежит и кто несёт", tip.contains("есть 0 из 8") and tip.contains("пока не станет столько"), tip)
+	ok("подсказка ячейки с заказом: сколько лежит и почему не несут (делать и нести некому)", tip.contains("есть 0 из 8")
+			and tip.contains("Пока не несут: ящику нужен работник"), tip)
 	ok("подсказка кнопок числа называет вещь и число", _tip_text(panel._num_tooltip(true)).contains("Стекло: держать 8"),
 			_tip_text(panel._num_tooltip(true)))
 	await _screens(panel, box)
