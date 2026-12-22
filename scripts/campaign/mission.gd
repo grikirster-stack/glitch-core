@@ -300,7 +300,7 @@ func _reward_stars() -> void:
 	var best: int = int(Profile.read_stars().get(id, 0))
 	star_record = Profile.write_best_stars(id, stars)
 	if star_record:
-		Game.fish_local((stars - best) * Game.FISH_STAR)
+		Game.fish_local((stars - best) * Game.FISH_STAR, "", 0, "chapter")
 
 
 ## Глава провалена: why — причина для экрана.

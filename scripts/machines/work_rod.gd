@@ -217,7 +217,7 @@ func interact(p) -> void:
 					ItemEntity.drop(IDs.I.BUCKET_FISH, left, p.global_position)
 				p.tell("Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил.", Color(0.75, 1.0, 0.7))
 			else:
-				Game.give_fish(p, 1)
+				Game.give_fish(p, 1, "", 0, "rod")
 				Farm.note(WormPets.uid_of(p), "fish", 1)
 				p.tell(Tr.pack("Рыбка поймана! В воде осталось: %s.", [Fishery.stock_word(fish_n, fish_cap)]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
@@ -314,7 +314,7 @@ func _finish_trip() -> void:
 	var caught: int = _carry
 	_carry = 0  # один завершённый рейс вызывает одну запись, включая выплату в двух местах
 	var paid: int = FishPail.bank(linked_pail(), owner_uid, caught)
-	if paid < caught and Game.give_fish(_owner_hero(), caught - paid):
+	if paid < caught and Game.give_fish(_owner_hero(), caught - paid, "", 0, "fisher"):
 		paid = caught
 	Farm.note(owner_uid, "fish", caught)
 	_count(caught)

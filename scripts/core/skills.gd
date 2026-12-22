@@ -277,4 +277,5 @@ static func buy(id: String, done: int = 0) -> String:
 	skills[id] = lv + 1
 	Profile.write_shop(fish - price, Profile.read_owned(profile_path), profile_path)
 	Profile.write_skills(pack(skills), profile_path)
+	PlayDiary.paid(price, "skill")
 	return ""

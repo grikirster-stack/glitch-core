@@ -152,7 +152,7 @@ func pay_owner(p, id: int) -> void:
 		return
 	var who: String = String(p.get("nick")) if p.get("nick") != null and String(p.get("nick")) != "" else tr("Котик")
 	boss.call("_notify", tr("Твой прокат: %s берёт %s") % [who, Tr.lower(Tr.s(DB.item_name(id)))], Color(1.0, 0.86, 0.5), id)
-	Game.give_fish(boss, price(id))
+	Game.give_fish(boss, price(id), "", 0, "rental")
 
 
 ## Что сейчас выбрано на витрине.

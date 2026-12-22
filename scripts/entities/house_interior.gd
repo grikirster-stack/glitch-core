@@ -867,7 +867,7 @@ func interact(it: Dictionary, p) -> String:
 				return Tr.s("Тут пусто — этот секретик уже найден.")
 			it["done"] = true
 			Profile.write_flag("secrets", key)
-			Game.fish_local(2)
+			Game.fish_local(2, "", 0, "secret")
 			_fx.append(["sparkle", at + Vector2(0.0, -10.0), 1.4])
 			return Tr.s("Секретик! Под подушкой спрятаны рыбки: +2")
 		"bowl":

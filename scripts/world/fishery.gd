@@ -420,7 +420,7 @@ static func catch_by_hand(hero) -> Dictionary:
 		if puddle:
 			return {"ok": false, "text": PUDDLE_WAIT}
 		return {"ok": false, "text": "Рыбы в озере почти не осталось — дай ей подрасти."}   # i18n: таблица — ключ, переводит показ
-	Game.give_fish(hero, 1)
+	Game.give_fish(hero, 1, "", 0, "catch")
 	return {"ok": true, "text": left_pack(count(body), int(body["cap"]), puddle)}
 
 

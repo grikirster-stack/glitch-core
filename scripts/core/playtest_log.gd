@@ -25,6 +25,10 @@ extends Node
 ## 22 · прошёл 96 клеток»). В конце — сводка дневника (на что ушло время, что делал, где был, с
 ## кем говорил, что впервые) и карта пути рядом с файлом: <запись>_map.png.
 ##
+## Рыбки (#1516): на рассвете — строка о прошедшем дне (откуда пришли, на что ушли, сколько в
+## кошельке, что заработало и потеряло хозяйство), в конце — итог и таблица дней. По ней баланс
+## первых дней (docs/economy.md) сверяют с тем, как играет ребёнок.
+##
 ## Протокол читает взрослый — строки файла не переводятся (tools/i18n/extract.py, SKIP_FILES).
 
 const DIR: String = "user://playtest/"
@@ -42,6 +46,9 @@ const JUMP_SEC: float = 5.0
 ## цель». Без неё запись ребёнка 21.12.2026 говорила неправду: «Сделай доску склада» будто висела
 ## 14 минут, а карточка через 2:44 откатилась на «Собери брёвна». Короче — мелькание «цель ↔ как».
 const RETURN_SEC: float = 20.0
+## После рассвета строка о прошедшем дне ждёт столько секунд: награда за ночь и книга хозяйства
+## клиенту сети приходят пакетами чуть позже.
+const DAY_HOLD: float = 2.0
 ## Сколько целей называет сводка «Сколько висела каждая цель».
 const HELD_TOP: int = 12
 ## Отчего погиб котик (Player.death_cause, те же ключи, что у могилки) — словами (#1477).
@@ -106,6 +113,9 @@ var diary: PlayDiary = PlayDiary.new()
 var _diary_hero = null
 var _win: String = ""
 var _win_since: float = 0.0
+## День, чьи рыбки сейчас считаются (0 — игра ещё не началась), и когда пора его закрыть (−1 — идёт).
+var _fish_day: int = 0
+var _fish_due: float = -1.0
 ## Сводка.
 var goals: int = 0
 var idles: int = 0
@@ -184,6 +194,52 @@ func _process(_delta: float) -> void:
 	_watch_player()
 	_watch_mission()
 	_watch_free()
+	_watch_fish()
+
+
+## Рыбки по дням: рассвет — строка о прошедшем дне; загрузили другой день — строка о том, что было
+## до загрузки, если рыбки приходили или тратились. Мастерская и главы дней не считают.
+func _watch_fish() -> void:
+	if _workshop or Game.in_mission() or Game.player == null or not is_instance_valid(Game.player):
+		return
+	var day: int = Game.day_number
+	if _fish_day == 0:
+		_fish_day = day
+	if day == _fish_day:
+		_fish_due = -1.0
+		return
+	if day != _fish_day + 1:
+		if diary.day_has_fish():
+			_event(diary.close_day(_fish_day, Game.wallet(), "", false))
+		_fish_day = day
+		_fish_due = -1.0
+		return
+	if _fish_due < 0.0:
+		_fish_due = _now() + DAY_HOLD
+	elif _now() >= _fish_due:
+		_event(diary.close_day(_fish_day, Game.wallet(), farm_words(Game.player, "was")))
+		_fish_day = day
+		_fish_due = -1.0
+
+
+## Книга хозяйства героя за день словами: «прилавок 14, почта 15, работникам 8, украли 3; в
+## копилках 18». part — «was» (вчера) или «now». "" — хозяйство ничего не делало и в копилках пусто.
+static func farm_words(hero, part: String) -> String:
+	if hero == null or not is_instance_valid(hero):
+		return ""
+	var led: Dictionary = Farm.ledger_of(hero)
+	var a: Array = led.get(part, [])
+	if a.size() < Farm.LED_KEYS.size():
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	for pair in [["прилавок", int(a[Farm.LED_STALL])], ["почта", int(a[Farm.LED_MAIL])], ["рыбалка", int(a[Farm.LED_FISH])],
+			["работникам", int(a[Farm.LED_PAY])], ["украли", Farm.led_losses(led, part)]]:
+		if int(pair[1]) > 0:
+			parts.append("%s %d" % [pair[0], int(pair[1])])
+	var saved: int = FishPail.treasury(WormPets.uid_of(hero))
+	if parts.is_empty() and saved == 0:
+		return ""
+	return "%s; в копилках %d" % ["без дела" if parts.is_empty() else ", ".join(parts), saved]
 
 
 ## Мастерская началась или кончилась (загрузили, «Играть на этой карте», вернулись в редактор).
@@ -441,6 +497,9 @@ func _summary() -> void:
 		_line("")
 		for l in goal_lines:
 			_line(l)
+	# День, на котором запись закрыли: рыбки за него — тоже в таблицу.
+	if _fish_day > 0 and not _workshop:
+		diary.close_day(_fish_day, Game.wallet(), "", false)
 	# Сводка дневника и карта пути (#1479).
 	var extra: PackedStringArray = diary.summary_lines()
 	if not extra.is_empty():

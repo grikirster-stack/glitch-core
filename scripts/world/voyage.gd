@@ -1104,7 +1104,7 @@ func _lap_done() -> void:
 			continue
 		var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
 		if aboard.has(id):
-			Game.give_fish(p, LAP_FISH)
+			Game.give_fish(p, LAP_FISH, "", 0, "lap")
 			crew.append(String(p.nick) if String(p.nick) != "" else Tr.word("котик"))
 	fuel = 0.0
 	fueling = false

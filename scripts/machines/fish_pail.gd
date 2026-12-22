@@ -281,7 +281,7 @@ func give_back(n: int) -> void:
 		return
 	var got: int = put(n)
 	if got < n:
-		Game.give_fish(_owner_hero(), n - got)
+		Game.give_fish(_owner_hero(), n - got, "", 0, "back")
 	robbed = maxi(0, _robbed_now() - n)
 	Farm.note(owner_uid, "lost", -n)
 	Sfx.play_at("coin", global_position, -8.0, 1.2)

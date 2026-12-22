@@ -832,7 +832,7 @@ func _spire_secret() -> void:
 		return
 	Profile.write_flag("secrets", key)
 	hall.spire_found()
-	Game.fish_local(SPIRE_FISH)
+	Game.fish_local(SPIRE_FISH, "", 0, "secret")
 	_sfx_self("pickup", -6.0, 1.6)
 	_notify(SPIRE_NOTE, Color(1.0, 0.9, 0.55))
 
@@ -4152,7 +4152,7 @@ func _fountain_interact(fn) -> void:
 		_sfx_here("cat_meow", -4.0, 1.25)
 		var what: String
 		if int(gift[0]) == 0:
-			Game.give_fish(self, int(gift[1]))
+			Game.give_fish(self, int(gift[1]), "", 0, "fountain")
 			what = Tr.pack("рыбки ×%d", [int(gift[1])])
 		else:
 			var left: int = inv.add(int(gift[0]), int(gift[1]))
@@ -6738,7 +6738,7 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 		return
 	World.pour_fluid(target, World.FLUID_MAX)
 	_swap_bucket(IDs.I.BUCKET)
-	Game.give_fish(self, 1)
+	Game.give_fish(self, 1, "", 0, "bucket")
 	_notify(Tr.pack("Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк.", [Balance.POND_MIN_CELLS]),
 			Color(1.0, 0.85, 0.6), IDs.I.BUCKET_FISH)
 
@@ -7537,16 +7537,23 @@ func _pail_put(m: FishPail) -> void:
 			_notify("Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя",
 					Color(1.0, 0.75, 0.55))
 			return
+		PlayDiary.paid(n, "pail_in")
 	if net_role == NetRole.OWNER:
 		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": FishPail.ACT_PUT, "arg": n},
 				func(ok: bool, _text: String) -> void:
 					if not ok and not free:
-						Profile.add_fish(n, "", account))
+						_fish_back(n, account, "pail_in"))
 	else:
 		m.put(n)
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
 	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))
+
+
+## Хост отказал или вещь не выдали: рыбки назад в кошелёк, и в дневнике прогона трата снята.
+func _fish_back(n: int, account: String, what: String) -> void:
+	Profile.add_fish(n, "", account)
+	PlayDiary.paid(-n, what)
 
 
 ## Копилка в лапе, E по своей стоящей копилке: вложить — стоящая растёт на уровень, её зона
@@ -7596,17 +7603,19 @@ func _rent(m: SkiRental) -> void:
 		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
 				SkiRental.fish(cost), Game.wallet()]), Color(1.0, 0.75, 0.55))
 		return
+	if not free:
+		PlayDiary.paid(cost, "rent")
 	if net_role == NetRole.OWNER:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Profile.add_fish(cost, "", account)
+					_fish_back(cost, account, "rent")
 				_notify(text if text != "" else Tr.pack("Прокат не выдал — рыбки вернулись"), Color(1.0, 0.75, 0.55)))
 	else:
 		var why: String = SkiRental.hand_out(self, id)
 		if why != "":
 			if not free:
-				Profile.add_fish(cost, "", account)
+				_fish_back(cost, account, "rent")
 			_notify(why, Color(1.0, 0.75, 0.55))
 			return
 		_select_item(int(Balance.RENT_ITEM[id]))
@@ -7634,6 +7643,8 @@ func shop_buy(kind: String) -> void:
 		_notify(Tr.pack("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
 				{"need": cost, "have": Game.wallet()}), Color(1.0, 0.75, 0.55))
 		return
+	if not free:
+		PlayDiary.paid(cost, "shop")
 	var what: String = CityShop.ware_text(id, int(deal[1]))
 	var said: String = Tr.f("Куплено: {what} за {price}", {"what": what, "price": CityShop.price_text(cost)})
 	if Game.creative:
@@ -7642,7 +7653,7 @@ func shop_buy(kind: String) -> void:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Profile.add_fish(cost, "", account)
+					_fish_back(cost, account, "shop")
 				_notify(text if text != "" else "Лавка не выдала покупку — рыбки вернулись", Color(1.0, 0.75, 0.55))   # i18n: таблица
 				return
 			_shop_bought(said, text, id))
@@ -7650,7 +7661,7 @@ func shop_buy(kind: String) -> void:
 	var res: Dictionary = CityShop.hand_out(self, id)
 	if not bool(res["ok"]):
 		if not free:
-			Profile.add_fish(cost, "", account)
+			_fish_back(cost, account, "shop")
 		_notify(String(res["text"]), Color(1.0, 0.75, 0.55))
 		return
 	_shop_bought(said, String(res["text"]), id)
