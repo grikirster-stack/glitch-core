@@ -1732,7 +1732,9 @@ func _fill_key() -> void:
 	# Ячейка 15 была кнопкой «укрытие» (#705), теперь — счётчик зовов хозяйства. Номера остальных
 	# не сдвигаем: их читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
 	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2) \
-			| (16 if MapEditor.waiting() else 0)
+			| (16 if MapEditor.waiting() else 0) \
+			| (32 if Game.creative and Game.is_night() else 0) \
+			| (64 if UI.pause != null and UI.pause.visible else 0)   # месяц на кнопке часов; пауза прячет кнопки
 	_key[11] = int(p.task_progress * 24.0)
 	# Палец на мире и отпущенный короткий тап (_world_ghost): пока идёт любой из них, рисуются
 	# кольцо радиуса и рамка клетки. Без тапа в ключе кольцо после него оставалось на экране
