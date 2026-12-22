@@ -78,6 +78,10 @@ var pending: Array = []             ## телеграфы: {cell, kind, t, hum}
 var raid_entrance: Vector2i = Vector2i(-1, -1)
 var last_raid_day: int = 0
 var raid_side: String = ""
+## Тень этого налёта уже дошла и грызла: плашка зовёт отбить. Клиенту приходит в GLOBAL.
+var raid_gnaw_told: bool = false
+## Клиент: о чём плашка налёта уже сказала (фаза, номер, грызёт, поломка) — уведомление одно.
+var _raid_heard: Array = []
 ## Участок, который налёт повредил. Пусто — участка нет.
 var raid_section: Vector2i = Vector2i(-1, -1)
 var raid_section_t: float = 0.0
@@ -112,6 +116,8 @@ func reset() -> void:
 	raid_entrance = Vector2i(-1, -1)
 	last_raid_day = 0
 	raid_side = ""
+	raid_gnaw_told = false
+	_raid_heard = []
 	raid_section = Vector2i(-1, -1)
 	raid_section_t = 0.0
 	_raid_stall = 0.0
@@ -1241,6 +1247,7 @@ func load_state(d: Dictionary) -> void:
 	raid_entrance = d.get("raid_entrance", Vector2i(-1, -1))
 	last_raid_day = int(d.get("last_raid_day", night_day if Game.raid_phase != 0 else 0))
 	raid_side = String(d.get("raid_side", ""))
+	raid_gnaw_told = false   # тень на месте — скажет о себе снова (Phantom._gnaw)
 	raid_section = d.get("raid_section", Vector2i(-1, -1))
 	raid_section_t = float(d.get("raid_section_t", 0.0))
 	if Net.is_authority() and Game.raid_phase == RAID_ON and raid_entrance.x >= 0:
@@ -1359,6 +1366,7 @@ func _raid_begin_warn() -> void:
 	_raid_stall_reset()
 	raid_entrance = pick["entrance"]
 	raid_side = String(pick["side"])
+	raid_gnaw_told = false
 	_raid_was_sync()
 	var line: String = _raid_line(pick)
 	if UI.hud != null:
@@ -1471,14 +1479,14 @@ func _raid_finish(resolved: bool) -> void:
 	Game.raid_phase = RAID_DONE
 	Game.raid_active = false
 	Game.raid_remain = 8.0
-	_raid_was_sync()
 	if resolved and Game.raid_reward_id != Game.raid_number:
 		Game.raid_reward_id = Game.raid_number
-		# На выделенном сервере своего героя у хоста нет: награду получает игрок, который
-		# ближе всех к цели налёта, — раньше её получал невидимый «сервер», то есть никто.
-		var hero = hero_near(World.cell_to_world(Game.raid_target)) if Net.dedicated else _player()
+		# Награда — тому, кто ближе всех к цели налёта: он и отбивал. Раньше её всегда получал
+		# хозяин игры, даже если тень прогнал друг, а на выделенном сервере — невидимый «сервер».
+		var hero = hero_near(World.cell_to_world(Game.raid_target))
 		if hero != null and hero.get("inv") != null:
 			hero.inv.add(IDs.I.SCRAP, 2)
+	_raid_was_sync()   # после зачёта: по нему друг узнаёт, отбит налёт или не дошёл
 	var line: String = _raid_result_line(resolved)
 	if UI.hud != null:
 		UI.hud.raid_line = line
@@ -1495,6 +1503,7 @@ func _raid_clear() -> void:
 	Game.raid_damage = ""
 	raid_entrance = Vector2i(-1, -1)
 	raid_side = ""
+	raid_gnaw_told = false
 	_raid_was_sync()
 	if UI.hud != null:
 		UI.hud.raid_line = ""
@@ -1503,6 +1512,58 @@ func _raid_clear() -> void:
 
 func _raid_was_sync() -> void:
 	Game._poll_raid()
+	_raid_publish()
+
+
+## Хост: налёт сменил фазу или тень дошла — друзьям сразу, а не со следующим тактом GLOBAL.
+func _raid_publish() -> void:
+	if Net.is_host() and Game.net_world != null:
+		Game.net_world.publish_global()
+
+
+## Стороны налёта в пакете: номер + 1 (0 — не ясна). Порядок не менять — это PROTO.
+const RAID_SIDES: Array[String] = ["востока", "запада", "юга", "севера"]   # i18n: таблица
+const RAID_DAMAGES: Array[String] = ["", "section", "device"]
+
+
+## Что клиенту нужно для плашки налёта сверх фазы и цели — свободные биты байта threat в
+## GLOBAL (биты 0–1 заняты): 2–4 сторона, 5 «тень грызёт», 6–7 что сломано. Клиент прежней
+## версии эти биты не читает, поэтому PROTO прежний.
+func raid_net_bits() -> int:
+	if Game.raid_phase == RAID_NONE:
+		return 0
+	return (RAID_SIDES.find(raid_side) + 1) << 2 | (32 if raid_gnaw_told else 0) \
+			| maxi(0, RAID_DAMAGES.find(Game.raid_damage)) << 6
+
+
+## Клиент: налёт из пакета хоста. Плашка, метка на карте и уведомление — те же, что у хозяина
+## игры: раньше друг по сети о налёте не узнавал ничего, а на выделенном сервере — никто.
+func raid_net_apply(bits: int) -> void:
+	var side: int = (bits >> 2) & 7
+	raid_side = RAID_SIDES[side - 1] if side >= 1 and side <= RAID_SIDES.size() else ""
+	raid_gnaw_told = (bits & 32) != 0
+	var damage: int = (bits >> 6) & 3
+	Game.raid_damage = RAID_DAMAGES[damage] if damage < RAID_DAMAGES.size() else ""
+	var line: String = ""
+	var color: Color = Color(1.0, 0.55, 0.35)
+	match Game.raid_phase:
+		RAID_WARN, RAID_ON:
+			var m = World.machines.get(Game.raid_target)
+			var bed: bool = is_instance_valid(m) and m is SporeBed
+			line = tr(RAID_GNAW_LINE) if raid_gnaw_told and Game.raid_phase == RAID_ON \
+					else _raid_line({"side": raid_side, "kind": "bed" if bed else "device"})
+		RAID_DONE:
+			line = _raid_result_line(Game.raid_reward_id == Game.raid_number)
+			color = Color(0.85, 0.9, 1.0)
+	if UI.hud != null:
+		UI.hud.raid_line = line
+		UI.hud.raid_cell = Game.raid_target if line != "" else Vector2i(-1, -1)
+	# Начало контакта плашку не меняет — у хозяина игры второго уведомления тоже нет.
+	var heard: Array = [Game.raid_number, Game.raid_phase == RAID_DONE, raid_gnaw_told] if line != "" else []
+	if heard != _raid_heard:
+		_raid_heard = heard
+		if line != "":
+			Game.notify(line, color)
 
 
 func _raid_line(pick: Dictionary) -> String:
@@ -1810,12 +1871,17 @@ func _raid_side_name(cell: Vector2i, anchor: Vector2i) -> String:
 	return "юга" if dy >= 0 else "севера"   # i18n: таблица
 
 
+const RAID_GNAW_LINE: String = "Тень грызёт постройку — прогони её!"   # i18n: таблица
+
+
 ## Тень дошла и грызёт (Phantom._gnaw): до поломки Balance.RAID_GNAW секунд. Плашка и
 ## уведомление зовут отбить — раньше тень ломала касанием и отбивать было некогда.
 func raid_gnaw_begins() -> void:
 	if Game.raid_phase != RAID_ON:
 		return
-	var line: String = tr("Тень грызёт постройку — прогони её!")
+	raid_gnaw_told = true
+	_raid_publish()
+	var line: String = tr(RAID_GNAW_LINE)
 	if UI.hud != null:
 		UI.hud.raid_line = line
 	Game.notify(line, Color(1.0, 0.55, 0.35))
