@@ -189,6 +189,16 @@ func tick(now: float, window: String) -> String:
 	return line
 
 
+## Время записи дошло до now, а игры перед глазами не было (окно в фоне): ни занятию, ни месту, ни
+## окну это время не в счёт. По записи ребёнка (20.12) «в окне 97:14» и «небо 109:36» были
+## свёрнутой игрой, а не занятием.
+func skip(now: float) -> void:
+	t = now
+	_sec_acc = 0.0
+	_sec_flags.clear()
+	_sec_from = Vector2.INF
+
+
 ## Занятие прошедшей секунды — по старшинству (ACTIVITIES).
 func _close_second(pos: Vector2) -> void:
 	var cells: float = pos.distance_to(_sec_from) / float(World.TILE)
