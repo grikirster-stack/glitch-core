@@ -34,7 +34,29 @@ func run() -> void:
 
 ## Сценарий закончился — раннер переходит к следующему.
 func finish() -> void:
+	_clear_records()
 	done.emit()
+
+
+## Запись прогона для проверки: пишет в свою папку процесса. В user://playtest/ лежат настоящие
+## записи — на этом компьютере играет ребёнок, и проверка оставляла там пустые карты пути.
+func playtest_log() -> PlaytestLog:
+	var log: PlaytestLog = PlaytestLog.new()
+	log.dir = _records_dir()
+	return log
+
+
+func _records_dir() -> String:
+	return "user://playtest_scenario~%d/" % OS.get_process_id()
+
+
+func _clear_records() -> void:
+	var dir: String = _records_dir()
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + f)
+	DirAccess.remove_absolute(dir)
 
 
 # ------------------------------------------------------------------ ПРОВЕРКИ

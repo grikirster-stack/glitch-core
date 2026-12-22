@@ -1538,7 +1538,7 @@ func _keep_global() -> Dictionary:
 		"nights_survived": Game.nights_survived, "stats_crafted": Game.stats_crafted,
 		"stats_kills": Game.stats_kills, "stats_deaths": Game.stats_deaths,
 		"game_time": Game.game_time, "ninjas_freed": Game.ninjas_freed,
-		"guide_latch": Game.guide_latch, "help_hidden": Game.help_hidden,
+		"guide_latch": Game.guide_latch, "help_hidden": Game.help_hidden and not Game.help_borrowed,
 		# Задание дня (ADR-023, § 7) — у всей игры одно, а не у края: летит с героями.
 		"daily_key": Game.daily_key, "daily_have": Game.daily_have, "daily_done": Game.daily_done,
 		"kittens_saved": Game.kittens_saved,   # спасённые котята (ADR-027) — счёт всей игры

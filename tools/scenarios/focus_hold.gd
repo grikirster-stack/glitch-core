@@ -120,7 +120,7 @@ func _sum(d: Dictionary) -> float:
 
 ## Запись: в фоне (сеть, запуск с флагами — мир идёт) время не в счёт; мастерская — без целей.
 func _record() -> void:
-	var log: PlaytestLog = PlaytestLog.new()
+	var log: PlaytestLog = playtest_log()
 	scene.add_child(log)
 	await wait(1.5)
 	var d: PlayDiary = log.diary

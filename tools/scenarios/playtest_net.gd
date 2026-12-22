@@ -14,7 +14,7 @@ var _log: PlaytestLog = null
 func run() -> void:
 	player.invuln = 1.0e9
 	await wait(0.3)
-	_log = PlaytestLog.new()
+	_log = playtest_log()
 	scene.add_child(_log)
 	await wait(0.3)
 	_header()

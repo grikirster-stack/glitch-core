@@ -2697,11 +2697,13 @@ func _guide_button(label: String, cb: Callable) -> Button:
 
 func _on_guide_hide() -> void:
 	Game.help_hidden = true
+	Game.help_borrowed = false   # решил игрок, а не запись прогона
 	_state_t = 0.0
 
 
 func _on_guide_help() -> void:
 	Game.help_hidden = false
+	Game.help_borrowed = false
 	_state_t = 0.0
 
 

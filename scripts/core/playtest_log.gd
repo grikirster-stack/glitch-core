@@ -14,8 +14,9 @@ extends Node
 ##   * простой: ни одного нажатия ≥ IDLE_SEC при живой игре — «скучал или потерялся»;
 ##   * гибель, итог главы и звёзды, перезапуск главы;
 ##   * свободная игра: первое волокно, налёты (фаза 1–3) и что сломано;
-##   * после второго налёта карточка прячется на HIDE_SEC (протокол #318), и
-##     пишется, что ребёнок сам построил за это время.
+##   * только при запуске взрослым с --playtest: после второго налёта помощь по мастерской
+##     прячется на HIDE_SEC (протокол #318), и пишется, что ребёнок сам построил за это время.
+##     Запись, включённая настройкой, в игру не вмешивается — только смотрит (#1516).
 ## Сводка в конце файла: длина, целей, простоев и самый долгий, гибелей.
 ##
 ## Дневник (#1479, PlayDiary): что ребёнок делал и где был — чтобы понять ход его мыслей и что
@@ -35,7 +36,7 @@ const DIR: String = "user://playtest/"
 ## Столько секунд без единого нажатия — простой (живой игрок, не бот: порог выше, чем
 ## «ожидание без дела» § 12.1, чтобы не ловить чтение карточки).
 const IDLE_SEC: float = 20.0
-## Протокол #318: после второго налёта помощь скрыта две минуты.
+## Протокол #318 (hides_help): после второго налёта помощь скрыта две минуты.
 const HIDE_SEC: float = 120.0
 ## Время игры за кадр прыгнуло больше чем на столько секунд (или назад) — загрузили
 ## сохранение со своим временем или начали заново: протокол считает от этого места. Запись
@@ -69,6 +70,8 @@ const DAMAGE_WORDS: Dictionary = {
 	"section": "тени снесли участок стены — встанет за сутки",
 }
 
+## Папка этой записи: у проверок — своя (ScenarioBase.playtest_log), чтобы не сорить в записях ребёнка.
+var dir: String = DIR
 var path: String = ""
 var _f: FileAccess = null
 var _t0: float = 0.0
@@ -82,7 +85,9 @@ var _flight_stage: int = -1
 var _raid_phase: int = 0
 var _raid_seen: int = 0
 var _hide_until: float = -1.0
-var _hid_help: bool = false
+## Прятать ли помощь после второго налёта: прогон ведёт взрослый (--playtest). В игре ребёнка
+## 21.12.2026 её прятала и настройка «Запись прогона», а сохранение в эти минуты теряло её насовсем.
+var hides_help: bool = flagged()
 var _machines: Dictionary = {}
 var _fiber: bool = false
 var _last_time: float = 0.0
@@ -125,16 +130,19 @@ var deaths: int = 0
 
 ## Включена ли запись: флаг --playtest или настройка профиля.
 static func wanted() -> bool:
-	if OS.get_cmdline_user_args().has("--playtest") or OS.get_cmdline_args().has("--playtest"):
-		return true
-	return Profile.read_playtest()
+	return flagged() or Profile.read_playtest()
+
+
+## Игру запустил взрослый с --playtest: прогон по протоколу #318, а не обычная игра.
+static func flagged() -> bool:
+	return OS.get_cmdline_user_args().has("--playtest") or OS.get_cmdline_args().has("--playtest")
 
 
 func _ready() -> void:
 	add_to_group("playtest_log")
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	DirAccess.make_dir_recursive_absolute(DIR)
-	path = DIR + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_") + ".md"
+	DirAccess.make_dir_recursive_absolute(dir)
+	path = dir + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_") + ".md"
 	_f = FileAccess.open(path, FileAccess.WRITE)
 	_t0 = Game.game_time
 	_last_time = Game.game_time
@@ -422,19 +430,27 @@ func _watch_free() -> void:
 				_event("налёт %d: идёт" % _raid_seen)
 			3:
 				_event("налёт %d: итог — %s" % [_raid_seen, damage_words(String(Game.raid_damage))])
-				if _raid_seen == 2 and _hide_until < 0.0:
+				if hides_help and _raid_seen == 2 and _hide_until < 0.0:
 					_hide_until = _now() + HIDE_SEC
-					_hid_help = not bool(Game.help_hidden)
-					Game.help_hidden = true
+					if not bool(Game.help_hidden):
+						Game.help_hidden = true
+						Game.help_borrowed = true
 					_snapshot_machines()
 					_event("помощь скрыта на %d с (протокол #318) — что ребёнок строит сам:" % int(HIDE_SEC))
 	if _hide_until > 0.0:
 		_note_builds()
 		if _now() >= _hide_until:
 			_hide_until = 0.0
-			if _hid_help:
-				Game.help_hidden = false
+			_give_help_back()
 			_event("помощь снова видна")
+
+
+## Вернуть помощь, которую спрятала запись. Загрузили мир или игрок сам нажал «?» или «Скрыть» —
+## возвращать нечего (Game.help_borrowed снят).
+func _give_help_back() -> void:
+	if Game.help_borrowed:
+		Game.help_borrowed = false
+		Game.help_hidden = false
 
 
 func _snapshot_machines() -> void:
@@ -484,6 +500,7 @@ static func latest_path(dir: String = DIR) -> String:
 func _summary() -> void:
 	if _f == null:
 		return
+	_give_help_back()
 	_line("")
 	if _away_from >= 0.0:
 		away_total += _away_sec()
