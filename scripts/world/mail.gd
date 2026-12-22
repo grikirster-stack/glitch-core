@@ -487,6 +487,25 @@ static func _seed(uid: int, day: int) -> int:
 	return hash([World.world_seed, uid, day, "mail"])
 
 
+## На сколько прошлых дней назад смотрит set_out: её товар просят в 41–60 % дней (замер на всех краях).
+const EVE_DAYS: int = 40
+
+
+## Двор соседа ярмарки встаёт сегодня (day), а посылку его хозяин собрал вчера (FairYards.establish):
+## ракета уже в пути и вернётся с оплатой на первом рассвете. Вчерашние заказы могут просить не то,
+## что лежит в сундуках chests, — тогда накануне на доске висели заказы ближайшего прошлого дня,
+## который они закрывают. Без этого посылка не уходила в 25 мирах из 48, и первая смена давала
+## Ириске 0 очков, а в 16 из 48 — обе первые (#1516). Итог — как у dawn.
+static func set_out(uid: int, day: int, chests) -> Dictionary:
+	dawn(uid, day - 1, chests)
+	var st: Dictionary = state(uid)
+	for back in range(2, EVE_DAYS):
+		if ready(st["orders"], chests).has(true):
+			break
+		st["orders"] = make_orders(_seed(uid, day - back), World.biome, st["trust"])
+	return dawn(uid, day, chests)
+
+
 ## «Бревно × 30».
 static func order_text(order: Array) -> String:
 	return "%s × %d" % [DB.item_name(int(order[1])), int(order[2])]
