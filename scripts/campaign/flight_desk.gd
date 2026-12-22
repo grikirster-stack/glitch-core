@@ -157,6 +157,10 @@ func _diagram_height(kind: String) -> float:
 
 
 func _fit() -> void:
+	# Главу сняли со сцены, а узел живёт до конца кадра и ещё слышит сигнал «размер
+	# интерфейса»: экрана у окна уже нет, мерить нечего.
+	if not is_inside_tree():
+		return
 	held_status = 0.0
 	held_height = 0.0
 	if is_instance_valid(status): status.custom_minimum_size.y = answer_room

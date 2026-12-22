@@ -2834,6 +2834,11 @@ func _reset_world() -> void:
 	# в полтора раза уже экрана — «справка видна без прокрутки» не выполнялось.
 	UI.force_canvas = Vector2.ZERO
 	UI.set_ui_scale(_ui_scale0, false)
+	# Пар прошлого мира: клубов не больше предела, и после ускоренной ночи с её выдохами
+	# вентиляций lava_steam начинал с полного счёта — «над лавой поднялся пар» не прибавляло.
+	if UI.world_fx != null:
+		UI.world_fx.steams.clear()
+		UI.world_fx.steam_vents.clear()
 	Game.creative = false   # мастерская прошлого сценария: правила без опасностей — не всем
 	Tr.set_language(Tr.SOURCE, false)   # и язык: сценарии сверяют русские строки
 	var editor = scene.get("map_editor")
