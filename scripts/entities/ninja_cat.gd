@@ -161,7 +161,7 @@ func _physics_process(delta: float) -> void:
 		ledge_want = 0
 	_walk(delta, want, -Balance.NINJA_JUMP)
 	_update_flags()
-	queue_redraw()
+	OnScreen.redraw_once(self)
 
 
 func _update_flags() -> void:
@@ -353,7 +353,7 @@ func _freed_tick(delta: float) -> void:
 	else:
 		_walk(delta, float(facing) * -110.0, -Balance.NINJA_JUMP)
 	_update_flags()
-	queue_redraw()
+	OnScreen.redraw_once(self)
 	if _freed_t > 1.6:
 		CatMob.puff(global_position)
 		queue_free()

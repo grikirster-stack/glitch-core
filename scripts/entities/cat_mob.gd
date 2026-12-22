@@ -247,7 +247,7 @@ func _puppet_tick(delta: float) -> void:
 	walk_anim += absf(global_position.x - before.x) * 0.08
 	breath += delta
 	hurt_t = maxf(0.0, hurt_t - delta)
-	queue_redraw()
+	OnScreen.redraw_once(self)
 
 
 # ------------------------------------------------------------------ ДЫМОК

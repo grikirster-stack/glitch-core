@@ -263,8 +263,19 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	queue_redraw()
+	if OnScreen.sees(self, _reach()):
+		queue_redraw()
 	_tick_window_glow()
+
+
+## Габарит дома вместе с дымком над трубой (OnScreen).
+func _reach() -> Rect2:
+	if not _reach_box.has_area():
+		_reach_box = _bounds().grow(40.0)
+	return _reach_box
+
+
+var _reach_box: Rect2 = Rect2()
 
 
 ## Ночью окна светятся (как фонари): стёкла рисует дочерний слой с материалом
@@ -521,6 +532,7 @@ func generate(p_seed: int, budget: int) -> void:
 	windows.clear()
 	flower_boxes.clear()
 	_tex_out = null
+	_reach_box = Rect2()
 	_ledges_stale = true
 	chimney = {}
 	garden = {}

@@ -270,7 +270,7 @@ func _physics_process(delta: float) -> void:
 	_touch_heroes()
 	_touch_giants()
 	_still = _still + delta if grounded and vel.length() < 2.0 else 0.0
-	queue_redraw()
+	OnScreen.redraw_once(self)
 
 
 ## Пол под мячиком: скорость падения fell px/с. Быстро — отскок, медленно — лёг и катится.

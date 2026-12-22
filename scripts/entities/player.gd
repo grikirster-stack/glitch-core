@@ -370,7 +370,7 @@ func _physics_process(delta: float) -> void:
 	_update_shake(dt)
 
 	_handle_input(dt)
-	queue_redraw()
+	OnScreen.redraw_once(self)
 
 
 ## Ввод движения → скорость → World.move_body (свой герой; прокси хоста не интегрирует).
@@ -11085,7 +11085,7 @@ func _net_puppet_tick(dt: float) -> void:
 		_update_step(prev_phase, walk_anim, net_sprint)
 	_breath += dt * (2.0 if absf(vel.x) > 10.0 else 1.0)
 	_tick_swish(dt, ride_pose)
-	queue_redraw()
+	OnScreen.redraw_once(self)
 
 
 # --- MP-I (#94): кооператив — терминал команды, мешок владельца (§ 4.7)
