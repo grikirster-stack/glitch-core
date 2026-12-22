@@ -719,7 +719,6 @@ static func buy_outfit(path: String = "") -> String:
 	cfg.set_value(SECTION, "wardrobe", all)
 	cfg.set_value(SECTION, "outfits", n + 1)
 	Profile.store(cfg, _path(path))
-	PlayDiary.paid(price, "outfit")
 	return ""
 
 
@@ -822,7 +821,6 @@ static func buy_shine(kind: int, path: String = "") -> String:
 	if not Profile.spend_fish(price, _path(path)):
 		return Tr.s("Рыбки не списались — попробуй ещё раз")
 	write_shine(had | bit, path)
-	PlayDiary.paid(price, "shine")
 	return ""
 
 
@@ -1008,7 +1006,6 @@ static func buy_spool(path: String = "") -> String:
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value(SECTION, "spools", n + 1)
 	Profile.store(cfg, _path(path))
-	PlayDiary.paid(price, "spool")
 	return ""
 
 

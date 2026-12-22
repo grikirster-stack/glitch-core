@@ -63,8 +63,7 @@ const FISH_WORDS: Dictionary = {
 	"fountain": "фонтан", "bucket": "рыбка из ведра", "secret": "секретики", "catch": "рыбалка",
 	"rod": "удочка-место", "fisher": "улов работника мимо копилки", "stall": "прилавок", "mail": "почта",
 	"pail": "из копилки", "rental": "свой прокат", "lap": "облёт", "net": "от хозяина сервера",
-	"pail_in": "в копилку", "rent": "прокат", "shop": "лавки города", "skill": "навыки", "outfit": "наряд",
-	"shine": "блестящая нитка", "spool": "катушка ниток", "": "неизвестно",
+	"pail_in": "в копилку", "rent": "прокат", "shop": "лавки города", "skill": "навыки", "": "неизвестно",
 }
 ## Рыбки в копилку и обратно — не доход и не трата: в сводке они отдельно.
 const FISH_MOVED: Array[String] = ["pail", "pail_in"]
@@ -125,7 +124,9 @@ static func act(p, kind: String, what: Variant = 0, count: int = 1) -> void:
 			d.note(kind, what, count)
 
 
-## Свой герой заплатил n рыбок за what (FISH_WORDS); вернули — n с минусом.
+## Свой герой заплатил n рыбок за what (FISH_WORDS); вернули — n с минусом. Звать из того, что видит
+## Game (герой, окна), но не из основы (Atelier, Skills, Profile): дневнику нужна вся игра, и из основы
+## выходит кольцо загрузки — у Tr не создаётся разбор строк (llm_smoke).
 static func paid(n: int, what: String) -> void:
 	if n != 0 and not listeners.is_empty():
 		act(Game.local_player, "spend", what, n)

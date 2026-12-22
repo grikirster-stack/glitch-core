@@ -65,9 +65,9 @@ func _first_day(start: int) -> void:
 			and int(d.totals.get("fish", {}).get("падающая звезда", 0)) == 1, str(d.totals.get("fish", {})))
 	# Навык: трата — строкой сразу.
 	var price: int = Skills.next_price(Skills.load_profile(), "dig")
-	var why: String = Skills.buy("dig")
+	UI.pause.buy_skill("dig")
 	await wait(0.1)
-	ok("навык — строка «потратил рыбок» сразу", why == "" and _text().contains("потратил рыбок: %d — навыки" % price), why)
+	ok("навык — строка «потратил рыбок» сразу", _text().contains("потратил рыбок: %d — навыки" % price), UI.pause.skills_status.text)
 	# Копилка: вложил и разобрал.
 	var base: int = stand_in_corridor(5)
 	var cell := Vector2i(World.world_to_cell(player.global_position).x + 2, base - 1)

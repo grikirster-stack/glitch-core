@@ -1081,12 +1081,14 @@ func refresh_skills() -> void:
 ## Купить следующий уровень навыка id: рыбки — из профиля, навык — своему герою сразу;
 ## у клиента хост узнаёт новые уровни командой InvOp.SKILLS.
 func buy_skill(id: String) -> void:
+	var price: int = Skills.next_price(Skills.load_profile(), id)
 	var why: String = Skills.buy(id, _skill_done(id))
 	if why != "":
 		skills_status.text = why
 		skills_status.add_theme_color_override("font_color", WARN)
 		refresh_skills()
 		return
+	PlayDiary.paid(price, "skill")   # не из Skills: на дневнике висит вся игра, а Skills — основа
 	var now: Dictionary = Skills.load_profile()
 	var p = UI.player
 	if p != null and is_instance_valid(p) and p.has_method("apply_skills"):
