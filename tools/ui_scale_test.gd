@@ -1005,8 +1005,10 @@ func _t_fonts_grep() -> void:
 	# Hud._frame кладёт её полосками в общий пакет.
 	var frames := RegEx.create_from_string("draw_rect\\([^\\n]*, false[,)]")
 	var loose: Array = []
-	for m in frames.search_all(FileAccess.get_file_as_string("res://scripts/ui/hud.gd")):
-		loose.append(m.get_string())
+	for line in FileAccess.get_file_as_string("res://scripts/ui/hud.gd").split("\n"):
+		var m: RegExMatch = null if line.strip_edges().begins_with("#") else frames.search(line)
+		if m != null:
+			loose.append(m.get_string())
 	_ok("рамки HUD — полосками, без отдельного вызова на каждую", loose.is_empty(), "\n       ".join(loose.slice(0, 8)))
 	var literals: int = 0
 	for fn in ["hud.gd", "inventory_panel.gd", "journal_panel.gd", "pause_menu.gd"]:
