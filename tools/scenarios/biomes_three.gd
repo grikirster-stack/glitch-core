@@ -59,16 +59,16 @@ func _mountain_route() -> void:
 	var hud: HUD = UI.hud
 	v._recount()
 	hud._compute_tracker()
-	ok("новый мир в Горах: поручения ведут к жителю и открывают Адский край",
-			hud.card_text == "Собери припасы · %s ×12" % DB.item_name(IDs.I.IRON_ORE)
-			and hud.card_at == World.village_npcs[0].home
+	ok("новый мир в Горах: поручения открывают Адский край, строкой — кто просит",
+			hud.card_text == "Собери припасы · %s" % DB.item_name(IDs.I.IRON_ORE)
 			and hud.tracker_title.contains(Biomes.name_of(Biomes.HELL))
 			and hud.tracker_detail.contains(Village.npc_name(0))
-			and hud.card_have == 0 and hud.card_need == Biomes.TASKS_TO_OPEN, hud.tracker_detail)
+			and hud.card_have == 0 and hud.card_need == 12
+			and hud.tracker_detail.contains("Поручения 0/5"), hud.tracker_detail)
 	ok("у закрытого рейса ещё нет списка груза", v.target_biome() == "" and v.cargo_need.is_empty())
 	var was_touch := UI.touch_on
 	UI.touch_on = true
-	ok("на телефоне подписан счётчик поручений", hud._card_line_text() == hud.card_text + "  Поручения 0/5",
+	ok("на телефоне — счёт собранного", hud._card_line_text() == hud.card_text + "  0/12",
 			hud._card_line_text())
 	UI.touch_on = was_touch
 	for i in Biomes.TASKS_TO_OPEN:
@@ -81,7 +81,8 @@ func _mountain_route() -> void:
 		v._recount()
 		hud._compute_tracker()
 		if i + 1 < Biomes.TASKS_TO_OPEN:
-			ok("поручение засчитано в HUD", hud.card_have == i + 1 and v.target_biome() == "", hud.card_text)
+			ok("поручение засчитано в HUD", hud.tracker_detail.contains("Поручения %d/5" % (i + 1))
+					and v.target_biome() == "", hud.tracker_detail)
 	ok("пятый житель открывает сбор склада для рейса", v.target_biome() == Biomes.HELL
 			and not v.cargo_need.is_empty() and hud.card_text == "Собери брёвна для склада", hud.card_text)
 
