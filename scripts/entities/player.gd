@@ -6153,12 +6153,12 @@ func bird_caught() -> void:
 
 
 func _hit_phantom(p: Node, at: Vector2) -> bool:
-	slash_cd = 0.45
+	slash_cd = Balance.CLAW_CD
 	_sfx_here("hit", -6.0, 1.4)
 	if p is CatMob:
-		p.take_damage(38.0, global_position, self)   # котику-мобу важно, кто ударил
+		p.take_damage(Balance.CLAW_DMG, global_position, self)   # котику-мобу важно, кто ударил
 	else:
-		p.take_damage(38.0, global_position)
+		p.take_damage(Balance.CLAW_DMG, global_position)
 	_make_slash_fx(at)
 	note_team_play()
 	if net_role == NetRole.LOCAL:

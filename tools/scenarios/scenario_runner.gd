@@ -122,6 +122,7 @@ const CI_SECONDS: Dictionary = {
 	"pharos_green": 10,
 	"guide_raid": 9,
 	"raid_closed_door": 9,
+	"raid_defend": 40,
 	"world_pack": 9,
 	"home_yard": 40,
 	"come_back": 30,
@@ -2183,6 +2184,8 @@ const REGISTRY: Dictionary = {
 		"desc": "следующий налёт берёт другой вход снаружи, если он есть"},
 	"raid_rest": {"file": "raid_rest.gd", "title": "налёт: передышка до починки", "timeout_ms": 90000,
 		"desc": "сломанное тенями не починено — нового налёта нет; починил или убрал — налёты снова идут"},
+	"raid_defend": {"file": "raid_defend.gd", "title": "налёт: можно отбить", "timeout_ms": 180000,
+		"desc": "тень грызёт постройку, а не ломает касанием: хозяин добежал и отбил взмахами, сторож прогнал, сохранение помнит надгрызенное"},
 	"raid_touch_repair": {"file": "raid_touch_repair.gd", "title": "налёт: починка с телефона", "timeout_ms": 90000,
 		"desc": "тап по виртуальной E чинит вставшее устройство камнем"},
 	"llm_seam": {

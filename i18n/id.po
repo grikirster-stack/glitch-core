@@ -3373,6 +3373,10 @@ msgid "Налёт с %s: чини камнем или хламом"
 msgstr "Serbuan dari %s: perbaiki dengan batu atau rongsokan"
 
 #: scripts/autoload/threat.gd
+msgid "Тень грызёт постройку — прогони её!"
+msgstr "Bayangan menggerogoti bangunan — usir!"
+
+#: scripts/autoload/threat.gd
 msgid "Шкатулка: +%d кристалла (%s). Записка: «%s»"
 msgstr "Kotak kecil: +%d kristal (%s). Catatan: “%s”"
 

@@ -117,6 +117,7 @@ func _night() -> String:
 		ph.global_position = World.cell_to_world(Game.raid_target)
 		ph.approach_at = ph.global_position
 		ph.approach_t = 4.0
+		ph.raid_gnaw = Balance.RAID_GNAW   # догрызла: здесь проверяют, что после поломки
 		ph.state = ph.St.CHASE
 	for _i in 8:
 		if Game.raid_phase != 2:

@@ -1168,7 +1168,7 @@ func save_state() -> Dictionary:
 			continue
 		alive += 1
 		if p.raid and Game.raid_phase == RAID_ON:
-			raid_unit = {"pos": p.global_position, "hp": p.hp}
+			raid_unit = {"pos": p.global_position, "hp": p.hp, "gnaw": p.raid_gnaw}
 			continue
 		var pid: int = int(p.get("pack_id"))
 		if pid > 0:
@@ -1256,6 +1256,7 @@ func load_state(d: Dictionary) -> void:
 		elif unit.has("pos"):
 			for ph in spawn_phantom("echo", unit["pos"], opts):
 				ph.hp = float(unit["hp"])
+				ph.raid_gnaw = float(unit.get("gnaw", 0.0))
 
 
 # ------------------------------------------------------------------ НАЛЁТ (ADR-006 § 4, #316)
@@ -1426,6 +1427,10 @@ func _raid_stalled(delta: float) -> bool:
 		body = p
 		break
 	if body == null:
+		return false
+	# Грызёт постройку — дошёл: окно ждёт. Отогнали и не вернулся за окно — «не дошёл».
+	if bool(body.get("raid_gnawing")):
+		_raid_stall = 0.0
 		return false
 	var goal: Vector2i = Game.raid_target if Game.raid_target.x >= 0 else raid_entrance
 	var dist: float = body.global_position.distance_to(World.cell_to_world(goal))
@@ -1803,6 +1808,26 @@ func _raid_side_name(cell: Vector2i, anchor: Vector2i) -> String:
 		return "востока" if dx >= 0 else "запада"   # i18n: таблица
 	# TRANSLATORS: откуда налёт теней — после «Налёт с …»: «Налёт с юга» — «Raid from the south»
 	return "юга" if dy >= 0 else "севера"   # i18n: таблица
+
+
+## Тень дошла и грызёт (Phantom._gnaw): до поломки Balance.RAID_GNAW секунд. Плашка и
+## уведомление зовут отбить — раньше тень ломала касанием и отбивать было некогда.
+func raid_gnaw_begins() -> void:
+	if Game.raid_phase != RAID_ON:
+		return
+	var line: String = tr("Тень грызёт постройку — прогони её!")
+	if UI.hud != null:
+		UI.hud.raid_line = line
+	Game.notify(line, Color(1.0, 0.55, 0.35))
+
+
+## Постройка под зубами вздрагивает, слышен хруст.
+func raid_gnaw_fx(at: Vector2i) -> void:
+	var m = World.machines.get(at)
+	if m is MachineBase:
+		m.anim = 1.0
+		m.queue_redraw()
+	Sfx.play_at("hit", World.cell_to_world(at), -8.0, 0.6)
 
 
 ## Рабочая оборона: есть панель у базы. Иначе встаёт одно устройство.

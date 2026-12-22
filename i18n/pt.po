@@ -3374,6 +3374,10 @@ msgid "Налёт с %s: чини камнем или хламом"
 msgstr "Ataque do %s: conserte com pedra ou sucata"
 
 #: scripts/autoload/threat.gd
+msgid "Тень грызёт постройку — прогони её!"
+msgstr "Uma sombra rói uma construção: espante-a!"
+
+#: scripts/autoload/threat.gd
 msgid "Шкатулка: +%d кристалла (%s). Записка: «%s»"
 msgstr "Caixinha: +%d cristais (%s). Bilhete: “%s”"
 

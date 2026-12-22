@@ -105,6 +105,14 @@ var _breath_pause: float = 0.0
 ## пересчёт каждый кадр мигает на границе 112 px и рвёт стоянку.
 var _ring_n: int = 0
 var raid_struck: bool = false
+## Сколько секунд тень налёта уже грызёт постройку: Balance.RAID_GNAW — и та сломана. Отогнали —
+## счёт стоит, вернулась — грызёт дальше. raid_gnawing — грызёт прямо сейчас, в этом кадре.
+var raid_gnaw: float = 0.0
+var raid_gnawing: bool = false
+var _gnaw_fx_t: float = 0.0
+var _gnaw_told: bool = false
+## Раз во столько секунд постройка вздрагивает и слышен хруст.
+const GNAW_FX_STEP: float = 0.8
 var _touch_cache: Array = []
 var _touch_cache_t: float = 0.0
 ## Нет валидного пути к якорю. Пауза перед перерождением, когда > 0.
@@ -526,6 +534,9 @@ func _physics_process(delta: float) -> void:
 				if to_aim.length() > 1.0:
 					dir = to_aim.normalized()
 
+	# Грызёт — стоит на месте, а не дрожит вокруг середины клетки.
+	if raid_gnawing:
+		dir = Vector2.ZERO
 	if dir.length() > 0.01 and absf(dir.x) > 0.05:
 		facing = 1 if dir.x > 0.0 else -1
 
@@ -551,12 +562,13 @@ func _physics_process(delta: float) -> void:
 	# --- Атака ---------------------------------------------------------------
 	# Бьём игрока, только если цель — он сам (у роя и тени цель бывает машиной).
 	# harmless — обучение до главы 4: эхо подходит и отступает, удара нет.
+	raid_gnawing = false
 	if raid and state == St.CHASE and approach_t > 0.0 and stun <= 0.0:
 		var goal: Vector2 = approach_at
 		# 28 px достаёт грядку из-за двери. Удар — только в клетке цели.
 		var here: Vector2i = World.world_to_cell(global_position)
 		var there: Vector2i = World.world_to_cell(goal)
-		if here == there and global_position.distance_to(goal) < 18.0:
+		if here == there and global_position.distance_to(goal) < 18.0 and not _gnaw(there, dt):
 			raid_struck = true
 			Threat.raid_apply_hit(there)
 			approach_t = 0.0
@@ -587,6 +599,23 @@ func _physics_process(delta: float) -> void:
 	else:
 		_redraw_t = STUN_REDRAW
 		queue_redraw()
+
+
+## Тень налёта грызёт постройку в клетке at. true — ещё грызёт: есть время отбить (взмах,
+## сирена, сторож); false — догрызла, пора ломать.
+func _gnaw(at: Vector2i, dt: float) -> bool:
+	if not _gnaw_told:
+		_gnaw_told = true
+		Threat.raid_gnaw_begins()
+	raid_gnaw += dt
+	if raid_gnaw >= Balance.RAID_GNAW:
+		return false
+	raid_gnawing = true
+	_gnaw_fx_t -= dt
+	if _gnaw_fx_t <= 0.0:
+		_gnaw_fx_t = GNAW_FX_STEP
+		Threat.raid_gnaw_fx(at)
+	return true
 
 
 # ------------------------------------------------------------------ РЕШЕНИЯ
