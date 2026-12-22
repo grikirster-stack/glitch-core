@@ -2182,6 +2182,13 @@ func _net_puppet_tick(dt: float) -> void:
 	net_reveal_t = maxf(0.0, net_reveal_t - dt)
 	if not visible:
 		return
+	# Налёт: тень в клетке цели — постройка вздрагивает и хрустит и у друга, а не только у хоста.
+	if Threat.raid_gnaw_told and Game.raid_phase == Threat.RAID_ON and stun <= 0.0 \
+			and World.world_to_cell(global_position) == Game.raid_target:
+		_gnaw_fx_t -= dt
+		if _gnaw_fx_t <= 0.0:
+			_gnaw_fx_t = GNAW_FX_STEP
+			Threat.raid_gnaw_fx(Game.raid_target)
 	if kind == "swarm" and state == St.CHASE:
 		_buzz_t -= dt
 		if _buzz_t <= 0.0:

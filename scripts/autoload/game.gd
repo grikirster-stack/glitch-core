@@ -3923,7 +3923,8 @@ func net_global() -> Dictionary:
 			"stage": objective_stage, "relay_active": relay_active, "relay_timer": relay_timer,
 			"tasks_done": tasks_done, "tasks_total": tasks_total,
 			# бит 1 — сигнал уже отправлен (#174). Счётчик передач — своё поле (PROTO 24).
-			"threat": (1 if Threat.active else 0) | (2 if signal_sent else 0),
+			# биты 2–7 — налёт: сторона, «грызёт», поломка (Threat.raid_net_bits).
+			"threat": (1 if Threat.active else 0) | (2 if signal_sent else 0) | Threat.raid_net_bits(),
 			"threat_budget": Threat.budget,
 			"brownout": false, "game_time": game_time,
 			"core_arcs": core_arcs & CORE_ARCS_FULL, "core_cell": core_cell,
@@ -3997,6 +3998,7 @@ func net_apply_global(d: Dictionary) -> void:
 		raid_remain = float(d.get("raid_remain", 0.0))
 		raid_active = raid_phase == 2
 		_raid_was = raid_active
+		Threat.raid_net_apply(th)
 	set_state(int(d["state"]))
 
 
