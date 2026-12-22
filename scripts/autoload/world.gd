@@ -5287,6 +5287,11 @@ func is_phantom_solid_cell(c: Vector2i) -> bool:
 	return _psolid_tbl[get_tile_v(c)] != 0
 
 
+## То же по номеру тайла: таблица для тех, кто за кадр спрашивает тысячи клеток (RaidGround).
+func phantom_walls() -> PackedByteArray:
+	return _psolid_tbl
+
+
 ## Роет ли копатель тайл с таким id.
 func is_diggable(id: int) -> bool:
 	return id >= 0 and id < _dig_tbl.size() and _dig_tbl[id] != 0

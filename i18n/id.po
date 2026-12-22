@@ -3420,10 +3420,6 @@ msgid "севера"
 msgstr "utara"
 
 #: scripts/autoload/threat.gd
-msgid "сторона не ясна"
-msgstr "arah tak jelas"
-
-#: scripts/autoload/threat.gd
 msgid "часть на пол"
 msgstr "sebagian ke lantai"
 

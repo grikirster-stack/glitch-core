@@ -4,6 +4,8 @@ extends ScenarioBase
 ## 17 налётов из 17, все с поломкой, пока хозяин был в Мурграде за сотню клеток.
 
 const NIGHTS: int = 7
+## Полка с сундуком — в двух клетках над землёй: выше тень не запрыгнет и выберет другой сундук.
+const SHELF: Vector2i = Vector2i(6, -2)
 
 var _day: int = 2
 
@@ -85,7 +87,7 @@ func _hint(hurt: MachineBase) -> void:
 	ok("курсор в стороне — всё равно починить", line == UI.hud.HINT_REPAIR, "«%s»" % line)
 	player.inv.slots[0] = ItemStack.new()
 	# Телефон: пустой свой сундук и помятым можно забрать — кнопка в плашке остаётся.
-	var box: Chest = World.machines.get(World.beacon_cell + Vector2i(6, -3)) as Chest
+	var box: Chest = World.machines.get(World.beacon_cell + SHELF) as Chest
 	var kept_slot: ItemStack = box.slots[0]
 	var was_hp: float = box.hp
 	box.slots[0] = ItemStack.new()
@@ -140,7 +142,7 @@ func _broken() -> Array:
 
 
 func _flat_chest() -> Vector2i:
-	var cell: Vector2i = World.beacon_cell + Vector2i(6, -3)
+	var cell: Vector2i = World.beacon_cell + SHELF
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			World.set_tile(cell.x + x, cell.y + y, IDs.T.STONE if y == 1 else IDs.T.AIR)

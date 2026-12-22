@@ -60,7 +60,7 @@ func run() -> void:
 	ok("второй вход снаружи и валиден", second.x >= 0 and second != room["inside"], str(second))
 	ok("второй налёт с другой стороны", Threat.raid_side != first_side and near_west and not same_door,
 			"%s → %s, сторона %s → %s" % [str(first), str(second), first_side, Threat.raid_side])
-	ok("путь от западного проёма до цели есть", Threat._raid_reaches(second, room["inside"]))
+	ok("путь от западного проёма до цели есть", RaidGround.new().leads(second, room["inside"]))
 	finish()
 
 

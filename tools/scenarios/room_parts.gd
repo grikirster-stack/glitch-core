@@ -60,30 +60,33 @@ func _denials(origin: Vector2i) -> void:
 	_stand_on(origin + Vector2i(0, 2))
 	var far: Vector2i = origin + Vector2i(8, 2)
 	aim(World.cell_to_world(far))
+	UI.hud.notes.clear()
 	press_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.3)
 	release_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.1)
-	ok("далеко — «Далеко»", _last_note() == Player.DENY_FAR, _last_note())
+	ok("далеко — «Далеко»", note_has(Player.DENY_FAR), _last_note())
 	# Занято: камень над полом, герой стоит в соседней клетке того же ряда.
 	var busy: Vector2i = origin + Vector2i(2, 2)
 	World.set_tile(busy.x, busy.y, IDs.T.STONE)
 	_stand_on(busy + Vector2i(1, 0))
 	aim(World.cell_to_world(busy))
+	UI.hud.notes.clear()
 	press_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.3)
 	release_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.1)
-	ok("камень — «Занято»", _last_note() == Player.DENY_BUSY, _last_note())
+	ok("камень — «Занято»", note_has(Player.DENY_BUSY), _last_note())
 	World.set_tile(busy.x, busy.y, IDs.T.AIR)
 	# Пересечение: курсор в клетке корпуса. Пол под ногами — не эта клетка.
 	var feet: Vector2i = World.world_to_cell(player.global_position)
 	aim(World.cell_to_world(feet))
+	UI.hud.notes.clear()
 	press_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.3)
 	release_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.1)
-	ok("клетка героя — «Пересекается с героем»", _last_note() == Player.DENY_HERO, _last_note())
+	ok("клетка героя — «Пересекается с героем»", note_has(Player.DENY_HERO), _last_note())
 	ok("отказ не потратил панель", player.inv.count_of(IDs.I.PANEL) == Balance.ROOM_KIT_PANELS)
 
 
@@ -514,11 +517,14 @@ func _close_in_doorway() -> void:
 	player.on_ground = true
 	player.building_cell = door
 	aim(World.cell_to_world(door))
+	# Ищем отказ во всей ленте, а не последней строкой: рядом бывает руина, и её
+	# «Руина: «…»» приходит следом (сид 1729).
+	UI.hud.notes.clear()
 	hold(KEY_E)
 	await wait(0.3)
 	release(KEY_E)
 	await wait(0.1)
-	ok("в проёме дверь не закрывается", _last_note() == Player.DENY_HERO
+	ok("в проёме дверь не закрывается", note_has(Player.DENY_HERO)
 			and World.get_tile_v(door) == IDs.T.DOOR_OPEN, _last_note())
 	World.set_tile(door.x, door.y, IDs.T.AIR)
 

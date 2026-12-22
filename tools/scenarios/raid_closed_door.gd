@@ -5,6 +5,7 @@ extends ScenarioBase
 
 func run() -> void:
 	var origin: Vector2i = World.beacon_cell + Vector2i(8, -4)
+	RaidCommon.clear_yard()   # открытую постройку рядом тени предпочтут запертой
 	var room: Dictionary = RaidCommon.build_room(origin, false)
 	ok("дверь закрыта", World.get_tile_v(room["door"]) == IDs.T.DOOR and World.is_solid_cell(room["door"]))
 	RaidCommon.place_bed(room["inside"], false)
