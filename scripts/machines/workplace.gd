@@ -952,6 +952,16 @@ func interact(p) -> void:
 	p.tell(status_pack(), Color(0.85, 0.9, 1.0))
 	if (owner_uid < 0 or mine(p)) and lacks_chest():
 		p.tell(chest_how(p), Color(1.0, 0.85, 0.6))
+	elif worker > 0 and mine(p):
+		var tip: String = advice()
+		if tip != "":
+			p.tell(Tr.pack("Совет: %s.", [tip]), Color(1.0, 0.85, 0.6))
+
+
+## Совет хозяину у места с работником: дело идёт, а толку мало — и что с этим сделать. Не
+## затор и не «?»; "" — советовать нечего. Ключ или Tr.pack, без точки (наследник).
+func advice() -> String:
+	return ""
 
 
 ## Что сейчас с местом — полной строкой на языке игрока.

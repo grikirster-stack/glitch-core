@@ -10,11 +10,19 @@ extends RefCounted
 ## друг друга и не трогают (и не читают) сохранения и профиль игрока.
 ## Игра без этих флагов (меню, --seed=, --mp-host, --mp-join=) работает как раньше.
 ##
+## Запуск из исходников без окна и без сети — тоже прогон, даже если флаг забыли: игрока у
+## такого процесса нет. Забытый --test стоил дорого: фоновый запуск «--seed=31337» начал новую
+## игру в папке игрока, и мир ребёнка уехал в «Прежний мир». Сервер, хост и гость из
+## исходников и любая выпущенная игра работают со своими файлами. Нужны файлы игрока и без
+## окна — флаг REAL_FILES (так запускает игру tools/data_move_smoke.py).
+##
 ## От автозагрузок не зависит: Profile и Save зовут его и в режиме --script.
 
 ## Метка тестового файла: имя файла игрока её не содержит (слоты игры — «1» и
 ## mp_<буквы/цифры/_>_auto, см. Save.net_auto_slot).
 const MARK: String = "~t"
+## Флаг «работать с файлами игрока», хотя окна нет.
+const REAL_FILES: String = "--real-files"
 
 ## −1 — ещё не определяли; 0 / 1 — игра / тест. Тесты могут задать явно.
 static var _active: int = -1
@@ -67,11 +75,23 @@ static func is_stale(file_name: String, modified: int, now: int, me: int) -> boo
 
 
 static func _detect() -> bool:
-	for a in OS.get_cmdline_user_args():
+	var ml: MainLoop = Engine.get_main_loop()
+	if ml != null and ml.get_script() != null:   # инструмент: --script res://tools/…
+		return true
+	return is_test_run(OS.get_cmdline_user_args(), DisplayServer.get_name() == "headless",
+			OS.has_feature("editor"))
+
+
+## Прогон ли это, по флагам запуска. headless — окна нет, from_source — игру запустил движок
+## из папки проекта, а не выпущенная сборка.
+static func is_test_run(args: PackedStringArray, headless: bool, from_source: bool) -> bool:
+	var net: bool = false
+	for a in args:
 		if a == "--test" or a.begins_with("--scenario=") or a.begins_with("--mp-scenario="):
 			return true
-	var ml: MainLoop = Engine.get_main_loop()
-	return ml != null and ml.get_script() != null   # инструмент: --script res://tools/…
+		net = net or a == "--server" or a.begins_with("--server=") or a.begins_with("--mp-") \
+				or a.begins_with("--universe")
+	return headless and from_source and not net and not args.has(REAL_FILES)
 
 
 ## Суффикс имени файла этого процесса ("" — игра).

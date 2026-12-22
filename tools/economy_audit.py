@@ -1184,6 +1184,29 @@ def main():
             metric("Лесоруб окупается", "брёвна с ряда рощи за смену по цене прилавка / зарплата", "1,2–4",
                    f"×{pays[lo]:.1f}–×{pays[hi]:.1f} ({BIOME_RU[lo]} — {BIOME_RU[hi]})", 1.2 <= pays[lo] and pays[hi] <= 4.0,
                    "меньше — пенёк не ставят, больше — брёвна дешевле труда")
+        # Маленькое хозяйство: с одного-двух деревьев лесоруб в минусе. Сколько деревьев посадить,
+        # чтобы он окупал рыбку, — то же число игра называет хозяину (WorkLumber.trees_short).
+        if pays:
+            grove = {b: math.ceil(row_trees / v - 1e-9) for b, v in pays.items()}
+            lo, hi = min(grove, key=grove.get), max(grove, key=grove.get)
+            metric("Роща, с которой лесоруб в плюсе", "зарплата / (брёвна дерева за смену по цене прилавка), вверх до целого", "2–4 дерева",
+                   f"{grove[lo]}–{grove[hi]} ({BIOME_RU[lo]} — {BIOME_RU[hi]})", 2 <= grove[lo] and grove[hi] <= 4,
+                   "меньше — роща не нужна, больше — ребёнок не дождётся прибыли; о нехватке говорит журнал")
+        # Корзина: плод зреет раз в regrow секунд круглые сутки, сборщик забирает накопленное.
+        fruit = {}
+        for b, bio in d["biomes"].items():
+            sold = {item: price / count for item, count, price, _star in st["goods"].get(b, [])}
+            rows = [e["day_length"] / d["plants"][k]["regrow"] * sold[d["plants"][k]["item"]] / lm["pay"]
+                    for k in bio["plants"] if d["plants"][k]["item"] in sold and d["plants"][k].get("max", 1) > 0]
+            if rows:
+                fruit[b] = math.ceil(1.0 / max(rows) - 1e-9)
+        if fruit:
+            lo, hi = min(fruit, key=fruit.get), max(fruit, key=fruit.get)
+            metric("Сад, с которого корзина в плюсе", "зарплата / (плоды лучшего растения края за смену по цене прилавка), вверх до целого",
+                   "1–2 растения",
+                   f"{fruit[lo]} во всех краях" if fruit[lo] == fruit[hi] else f"{fruit[lo]}–{fruit[hi]} ({BIOME_RU[lo]} — {BIOME_RU[hi]})",
+                   1 <= fruit[lo] and fruit[hi] <= 2,
+                   "корзина — первое рабочее место: окупаться должна с пары кустов")
         if mail_rows:
             lo, hi = min(mail_rows, key=mail_rows.get), max(mail_rows, key=mail_rows.get)
             metric("Заказ почты на брёвна — роще", "деревьев на самый крупный заказ брёвен / деревьев в ряду у пенька", "1–4 ряда",

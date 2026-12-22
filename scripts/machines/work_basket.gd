@@ -165,6 +165,37 @@ func _finish_trip() -> void:
 	_carry_n = 0
 
 
+## Плодовые деревья корзины рубит лесоруб: срубленное растёт смену и снова идёт под топор, а
+## корзина ждёт плодов. Совет — когда под топором половина её растений или больше: кусты не
+## рубят, и с ними корзина работает.
+func advice() -> String:
+	var stumps: Array = []
+	for w in Workers.places():
+		if w is WorkLumber and (w as WorkLumber).worker > 0:
+			stumps.append(w)
+	if stumps.is_empty():
+		return ""
+	var all: int = 0
+	var cut: int = 0
+	for i in World.plants.size():
+		var pl = World.plants[i]
+		if not is_instance_valid(pl) or not bool(pl.alive) or int(Game._plant_info(i)["max"]) <= 0:
+			continue
+		if Game.fair.sites.orchard_at(pl) != Game.fair.sites.bot_id(owner_uid):
+			continue
+		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
+		if absi(dc.x) > Balance.BASKET_REACH or absi(dc.y) > Balance.BASKET_REACH:
+			continue
+		all += 1
+		for s in stumps:
+			if (s as WorkLumber)._reach(i).x != 9999:
+				cut += 1
+				break
+	if cut == 0 or cut * 2 < all:
+		return ""
+	return Tr.pack("плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток", [Balance.LUMBER_REACH])
+
+
 func _why_word() -> String:
 	if why == Why.NOTHING:
 		return Tr.word("ждёт: плоды ещё зреют")

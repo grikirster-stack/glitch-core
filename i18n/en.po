@@ -13525,6 +13525,10 @@ msgid "Счёт этого кольца обнулён."
 msgstr "This hoop's score is reset."
 
 #: scripts/machines/work_basket.gd
+msgid "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток"
+msgstr "the lumberjack chops the fruit trees — move the stump more than %d blocks away from them"
+
+#: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
 msgstr "waiting: the fruit is still ripening"
 
@@ -13860,6 +13864,10 @@ msgid "сторожит по ночам у поста"
 msgstr "guards the post at night"
 
 #: scripts/machines/work_lumber.gd
+msgid "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d"
+msgstr "the grove is too small to pay for the lumberjack — trees to plant by the stump: %d"
+
+#: scripts/machines/work_lumber.gd
 msgid "брёвен за смену %d"
 msgstr "logs today: %d"
 
@@ -14077,6 +14085,10 @@ msgstr "selling"
 #: scripts/machines/work_seller.gd
 msgid "стоит за прилавком"
 msgstr "tends the stall"
+
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "Tip: %s."
 
 #: scripts/machines/workplace.gd
 msgid "%s ждёт котика-ниндзя"

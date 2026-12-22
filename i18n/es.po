@@ -13525,6 +13525,10 @@ msgid "Счёт этого кольца обнулён."
 msgstr "El marcador de este aro está a cero."
 
 #: scripts/machines/work_basket.gd
+msgid "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток"
+msgstr "el leñador tala los frutales — aleja el tocón a más de %d bloques de ellos"
+
+#: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
 msgstr "espera: la fruta aún madura"
 
@@ -13860,6 +13864,10 @@ msgid "сторожит по ночам у поста"
 msgstr "vigila de noche junto al puesto"
 
 #: scripts/machines/work_lumber.gd
+msgid "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d"
+msgstr "la arboleda es pequeña y no paga al leñador — árboles que faltan junto al tocón: %d"
+
+#: scripts/machines/work_lumber.gd
 msgid "брёвен за смену %d"
 msgstr "troncos hoy: %d"
 
@@ -14077,6 +14085,10 @@ msgstr "vende"
 #: scripts/machines/work_seller.gd
 msgid "стоит за прилавком"
 msgstr "atiende el puesto"
+
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "Consejo: %s."
 
 #: scripts/machines/workplace.gd
 msgid "%s ждёт котика-ниндзя"
