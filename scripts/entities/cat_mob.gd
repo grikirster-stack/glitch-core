@@ -188,11 +188,19 @@ const STAND_DOWN: int = 24
 const STAND_LEDGE: float = 56.0
 
 
+## Точка p снаружи, а не в шахте или пещере: не глубже двух клеток под природной землёй (тем же
+## правилом ночная птица решает, видно ли героя с неба, — Bird._hero_under_sky).
+static func outside(p: Vector2) -> bool:
+	var cx: int = int(floor(p.x / float(World.TILE)))
+	return cx >= 0 and cx < World.surface.size() and p.y <= float((World.surface[cx] + 2) * World.TILE)
+
+
 ## Куда встать в столбце x возле высоты y0 (середина тела героя): центр тела или
 ## Vector2.INF — некуда. Обычно — на землю. Котик, который знает уступы, встаёт на уступ,
-## когда герой высоко над землёй: на ближний к нему по высоте.
-func _stand_at(x: float, y0: float) -> Vector2:
-	var ground: Vector2 = _ground_at(x, y0)
+## когда герой высоко над землёй: на ближний к нему по высоте. open_air — герой снаружи, и
+## встать надо снаружи: на вершину холма, а не в пещеру под ней.
+func _stand_at(x: float, y0: float, open_air: bool = false) -> Vector2:
+	var ground: Vector2 = _ground_at(x, y0, open_air)
 	if not ledge_walker:
 		return ground
 	var feet: float = y0 + size.y * 0.5
@@ -206,12 +214,19 @@ func _stand_at(x: float, y0: float) -> Vector2:
 
 
 ## Первая твёрдая клетка (с воздухом над ней) в столбце x: от пяти клеток выше y0 до
-## STAND_DOWN ниже. Центр тела на ней или Vector2.INF — земли нет.
-func _ground_at(x: float, y0: float) -> Vector2:
+## STAND_DOWN ниже. Центр тела на ней или Vector2.INF — земли нет. open_air — смотрим с верха
+## столбца: от природной земли, а стоит на ней постройка — от её верха.
+func _ground_at(x: float, y0: float, open_air: bool = false) -> Vector2:
 	var cx: int = clampi(int(floor(x / float(World.TILE))), 1, World.W - 2)
 	var cy0: int = int(floor(y0 / float(World.TILE)))
-	for dy in range(-5, STAND_DOWN + 1):
-		var cy: int = cy0 + dy
+	var top: int = cy0 - 5
+	if open_air and cx < World.surface.size():
+		top = mini(top, World.surface[cx])
+		for _up in STAND_DOWN:
+			if not World.is_solid_cell(Vector2i(cx, top)):
+				break
+			top -= 1
+	for cy in range(top, cy0 + STAND_DOWN + 1):
 		if cy < 2 or cy >= World.H - 1:
 			continue
 		if World.is_solid_cell(Vector2i(cx, cy)) and not World.is_solid_cell(Vector2i(cx, cy - 1)) \
