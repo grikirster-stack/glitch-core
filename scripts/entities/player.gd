@@ -4221,6 +4221,33 @@ func _grave_interact(i: int) -> void:
 	_notify(" ".join(lines.slice(2)), Color(0.8, 0.8, 0.95))
 
 
+## Столько секунд свежая реплика жителя держится под быстрыми нажатиями E: ребёнок жал шесть
+## раз за две секунды (запись 21.12.2026) и пролистал и просьбу, и дорогу в Мурград.
+const TALK_READ: float = 3.0
+## Чья реплика — ответ на разговор этого героя, и какая: облачко с другими словами (позвонили
+## в колокольчик, отдали пас) разговору не мешает.
+var _talk_with: Node2D = null
+var _talk_said: String = ""
+
+
+## Житель npc только что ответил этому герою, и ответ ещё не прочесть — новое нажатие его не
+## сменит. Принёс то, о чём просили, — ждать нечего.
+func _talk_waits(npc, npc_i: int) -> bool:
+	if npc == null or not is_instance_valid(npc) or npc != _talk_with or String(npc.say_text) != _talk_said:
+		return false
+	var left: float = float(npc.say_t)
+	if left <= 0.0 or float(npc.SAY_TIME) - left >= TALK_READ:
+		return false
+	if npc_i == Village.NEIGHBOUR:
+		return YardNeighbour.marker_for(inv) != "?"
+	return not Village.brings(Game.village, npc_i, inv)
+
+
+func _talk_note(npc) -> void:
+	_talk_with = npc
+	_talk_said = String(npc.say_text)
+
+
 ## Клиент: разговор с жителем Мурграда. Котики гуляют у каждого свои, поэтому жителя
 ## выбирает сам клиент (по своей картинке и подсказке «[E] — поговорить») и шлёт хосту
 ## InvOp.TALK; хост принимает задание и отвечает репликой — она встаёт облачком над
@@ -4248,9 +4275,12 @@ func _talk_input() -> void:
 		return
 	var npc = tg.get("node")
 	_sfx_self("cat_meow", -10.0, randf_range(1.1, 1.35))
+	if _talk_waits(npc, npc_i):
+		return
 	InvOps.send(NetCodec.InvOp.TALK, {"npc": npc_i}, func(ok: bool, line: String) -> void:
 		if ok and line != "" and npc != null and is_instance_valid(npc):
-			npc.say(line))
+			npc.say(line)
+			_talk_note(npc))
 
 
 ## Хост: разговор героя клиента с жителем npc_i (InvOp.TALK). Житель выбран у клиента —
@@ -8171,11 +8201,15 @@ func _talk_to(tg: Dictionary) -> void:
 	var npc = tg.get("node")
 	if npc == null or not is_instance_valid(npc):
 		return
+	if _talk_waits(npc, int(tg.get("npc", -1))):
+		_sfx_here("cat_meow", -10.0, randf_range(1.1, 1.35))
+		return
 	var line: String = Game.village_talk(self, int(tg.get("npc", -1)))
 	if line == "":
 		return
 	if _net_view():
 		npc.say(line)
+		_talk_note(npc)
 	_notify(Village.note_pack(int(tg["npc"]), line), Color(1.0, 0.92, 0.75))
 	_sfx_here("cat_meow", -10.0, randf_range(1.1, 1.35))
 
