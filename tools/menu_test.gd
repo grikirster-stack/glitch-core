@@ -594,6 +594,19 @@ class Runner extends Node:
 
 	# --- TestEnv.sweep: файл соседнего прогона (чужой pid) живёт, пока свежий; старый — убирается.
 	func _check_test_env() -> void:
+		var seed_only: PackedStringArray = PackedStringArray(["--seed=31337"])
+		_ok("из исходников без окна — прогон и без флага --test: файлы игрока не трогает",
+				TestEnv.is_test_run(seed_only, true, true) and TestEnv.is_test_run(PackedStringArray(), true, true))
+		_ok("игра в окне и выпущенная игра — не прогон",
+				not TestEnv.is_test_run(seed_only, false, true) and not TestEnv.is_test_run(seed_only, true, false))
+		var own_files: bool = true
+		for a: String in ["--server", "--server=24642", "--mp-host", "--mp-join=127.0.0.1", "--universe=Мурра", TestEnv.REAL_FILES]:
+			own_files = own_files and not TestEnv.is_test_run(PackedStringArray([a, "--seed=1"]), true, true)
+		_ok("сервер, хост, гость, вселенная и %s без окна работают со своими файлами" % TestEnv.REAL_FILES, own_files)
+		_ok("флаги прогона — прогон и в окне, и рядом с флагами сети",
+				TestEnv.is_test_run(PackedStringArray(["--test"]), false, false)
+				and TestEnv.is_test_run(PackedStringArray(["--scenario=trees_min"]), false, true)
+				and TestEnv.is_test_run(PackedStringArray(["--mp-role=client", "--mp-scenario=mp_actions"]), true, true))
 		var me: int = OS.get_process_id()
 		var now: int = int(Time.get_unix_time_from_system())
 		var name_other: String = "profile%s%d.cfg" % [TestEnv.MARK, 999999999]
