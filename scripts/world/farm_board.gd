@@ -1785,11 +1785,16 @@ static func _book_list(names: PackedStringArray) -> String:
 static func _waters(places: Array) -> Dictionary:
 	var rows: Array = []
 	var seen: Dictionary = {}
+	var fishers: Dictionary = {}  # водоём → сколько рыбаков хозяина в нём ловит
+	for m in places:
+		if m is WorkRod and m.worker > 0:
+			var at: String = _water_key(m)
+			fishers[at] = int(fishers.get(at, 0)) + 1
 	for m in places:
 		if not (m is WorkRod):
 			continue
 		var r: WorkRod = m
-		var key: String = "%d/%d/%d" % [r.fish_n, r.fish_cap, int(r.cell.x / 24)]
+		var key: String = _water_key(r)
 		if seen.has(key):
 			continue
 		seen[key] = true
@@ -1815,11 +1820,36 @@ static func _waters(places: Array) -> Dictionary:
 			why = "не клюёт"   # i18n: нет — ключ зова
 		elif r.fed:
 			text += Tr.s(", подкормлена: растёт вдвое быстрее")
+		else:
+			text += _water_profit(r, int(fishers.get(key, 0)))
 		var row: Dictionary = _row(IDs.I.WORK_ROD, Tr.s("Вода у удочки"), text, mark, "", r.cell)
 		if why != "":
 			row["why"] = why
 		rows.append(row)
 	return {"title": Tr.s("РЫБА"), "note": "", "rows": rows}
+
+
+## Один ли это водоём у двух удочек. У хоста — по якорю водоёма; клиент якоря не знает: у него —
+## одинаковый запас по соседству.
+static func _water_key(r: WorkRod) -> String:
+	if r.water != Vector2i.ZERO and r.pond_anchor.x >= 0:
+		return str(r.pond_anchor)
+	return "%d/%d/%d" % [r.fish_n, r.fish_cap, int(r.cell.x / 24)]
+
+
+## Рыба есть, рыбак ловит, а двору ничего не остаётся — почему и что сделать ("" — всё хорошо).
+## Рыбаков в воде — fishers. Не зов «?»: ловля идёт, это совет.
+static func _water_profit(r: WorkRod, fishers: int) -> String:
+	if fishers < 1:
+		return ""
+	if Fishery.spare_fisher(r.fish_cap, fishers):
+		return Tr.s(": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело") % fishers
+	var short: int = Fishery.buckets_short(r.fish_cap)
+	if short <= 0:
+		return ""
+	if Fishery.is_puddle(Fishery.lake_index(r.cell + r.water)):
+		return Tr.s(": лужа мала, почти весь улов уходит рыбаку за работу — переставь удочку к озеру")
+	return Tr.s(": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d") % short
 
 
 ## Заводные котики героя (ClockworkConsole): идёт по ленте, прошёл её или встал. Встал на

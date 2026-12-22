@@ -370,6 +370,32 @@ static func balance_stock(cap: int, n: int) -> float:
 	return maxf(0.0, float(cap) * (1.0 - Balance.ROD_SHARE * float(n) / Balance.FISH_GROWTH))
 
 
+## Сколько рыбок за смену ловят n рыбаков в водоёме с пределом cap, когда запас установился. Меньше
+## FISH_MIN не клюёт — тогда ловят ровно прирост у этого порога. Те же формулы — в economy_audit.py.
+static func shift_catch(cap: int, n: int) -> float:
+	if cap <= 0 or n <= 0:
+		return 0.0
+	var stock: float = balance_stock(cap, n)
+	if stock < Balance.FISH_MIN:
+		return maxf(0.0, Balance.FISH_GROWTH * Balance.FISH_MIN * (1.0 - Balance.FISH_MIN / float(cap)))
+	return Balance.ROD_SHARE * float(n) * stock
+
+
+## Сколько вёдер воды долить в свой пруд с пределом cap, чтобы рыбак приносил хозяину хотя бы рыбку
+## за смену сверх зарплаты (0 — хватает). Пруд в шесть клеток держит три рыбы: улов — рыбка за смену,
+## и её же берёт рыбак. Двор у такого пруда в нуле всегда, а журнал показывал зелёный огонёк.
+static func buckets_short(cap: int) -> int:
+	var need: int = cap
+	while need < Balance.FISH_POND_CAP and shift_catch(need, 1) < float(Balance.WORKER_PAY) + 0.999:
+		need += 1
+	return (need - cap) * Balance.FISH_CELLS_PER
+
+
+## Лишний ли последний из n рыбаков одного водоёма: улов с ним вырос меньше, чем его зарплата.
+static func spare_fisher(cap: int, n: int) -> bool:
+	return n > 1 and shift_catch(cap, n) - shift_catch(cap, n - 1) < float(Balance.WORKER_PAY)
+
+
 ## «рыбы 8 из 12».
 static func stock_text(fish: int, cap: int) -> String:
 	return Tr.s("рыбы %d из %d") % [fish, cap]

@@ -10768,6 +10768,10 @@ msgid "Розыгрыш: брызги зелья — и ты {form} на {s} с�
 msgstr "Pegadinha: um respingo de poção — e você é {form} por {s} segundos!"
 
 #: scripts/entities/player.gd
+msgid "Рыбка выпущена: %s. Пруд ожил, но для рыбака мал: долей воды, вёдер — %d."
+msgstr "Peixe solto: %s. O laguinho ganhou vida, mas é pequeno para um pescador: ponha água, baldes: %d."
+
+#: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
 msgstr "Peixe solto: %s. Dois bastam para o laguinho ganhar vida."
 
@@ -22676,6 +22680,18 @@ msgstr ", alimentados: crescem duas vezes mais rápido"
 #: scripts/world/farm_board.gd
 msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
 msgstr "Troque 2 trigos por uma maçã na feira uma vez por turno"
+
+#: scripts/world/farm_board.gd
+msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
+msgstr ": pescadores aqui: %d, mas só há peixe para um — arrume outra tarefa para os demais"
+
+#: scripts/world/farm_board.gd
+msgid ": лужа мала, почти весь улов уходит рыбаку за работу — переставь удочку к озеру"
+msgstr ": a poça é pequena, quase toda a pesca vai para pagar o pescador — leve a vara para um lago"
+
+#: scripts/world/farm_board.gd
+msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
+msgstr ": o laguinho é pequeno, quase toda a pesca vai para pagar o pescador — ponha água, baldes: %d"
 
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
