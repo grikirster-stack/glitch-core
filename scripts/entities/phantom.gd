@@ -902,6 +902,10 @@ func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
 	vel.x = move_toward(vel.x, dir.x * speed, 900.0 * dt)
 	if stun > 0.0 or frozen:
 		vel.x = move_toward(vel.x, 0.0, 900.0 * dt)
+	# Вцепилась в постройку — встала. С разбега 160 px/с тень проезжала до 15 px, то есть почти
+	# всю клетку: могла выскочить из неё, бросить грызть и вернуться.
+	if raid_gnawing:
+		vel.x = move_toward(vel.x, 0.0, 2700.0 * dt)
 	vel.y = minf(vel.y + 900.0 * dt, 520.0)
 
 	# phantom = true: шлюз для фантома стена и открытым (#31).
