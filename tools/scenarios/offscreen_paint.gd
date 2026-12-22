@@ -18,8 +18,8 @@ func run() -> void:
 	player.invuln = 1.0e9
 	var near: VillageCat = null
 	var far: VillageCat = null
-	for n in get_tree().root.find_children("*", "Node2D", true, false):
-		if not n is VillageCat:
+	for n: Node in World.village_npcs:
+		if not n is VillageCat or not is_instance_valid(n) or n.is_queued_for_deletion():
 			continue
 		var c: VillageCat = n
 		if near == null or c.global_position.x < near.global_position.x:
