@@ -16,9 +16,13 @@ run/main_scene="res://scenes/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.419608, 0.298039, 0.603922, 1)
+boot_splash/image="res://assets/icon/boot_splash.png"
+boot_splash/stretch_mode=4
 
 [autoload]
 
+QuickStart="*res://scripts/autoload/quick_start.gd"
 Boot="*res://scripts/autoload/boot.gd"
 DB="*res://scripts/autoload/db.gd"
 World="*res://scripts/autoload/world.gd"
