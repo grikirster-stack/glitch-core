@@ -15,6 +15,10 @@ extends RefCounted
 ##
 ## Один шаг карточка держит не дольше KEEP_SEC: не заинтересовал — она возвращается к складу. Дело
 ## сдвинулось (прибавилось руды, сделан слиток) — счёт времени заново.
+##
+## Там же — хозяйства ещё нет, а к складу ребёнок равнодушен: «Собери брёвна для склада» провисела
+## час, удочку он нашёл сам на сорок первой минуте. Склад стоит KEEP_SEC — карточка предлагает начать
+## хозяйство с удочки у озера (first), и на столько же; потом снова склад.
 
 ## Сколько секунд игры карточка ведёт к одному шагу, если он стоит на месте.
 const KEEP_SEC: float = 300.0
@@ -39,6 +43,8 @@ const MAKE: Dictionary = {
 }
 ## Ступени дороги к малькам для счёта «дело сдвинулось»: сырья на вещь всегда меньше ROD_READY.
 const ROD_READY: int = 500
+## Вещь уже сделана — для того же счёта у первой удочки и доски склада.
+const GOT: int = 1000
 const ROD_STANDS: int = 600
 const BUCKET_READY: int = 1000
 const WATER_READY: int = 2000
@@ -47,11 +53,90 @@ const FRY_IN_POND: int = 10000
 
 ## Что карточка уже показывала: "клетка|вещь" → [с какого времени игры шаг стоит, сколько сделано].
 static var _shown: Dictionary = {}
+## Склад и первая удочка: [с какого времени игры шаг стоит, сколько было собрано самое большее].
+static var _store_wait: Array = []
+static var _first_wait: Array = []
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
 static func reset() -> void:
 	_shown.clear()
+	_store_wait.clear()
+	_first_wait.clear()
+
+
+## Хозяйства у героя p ещё нет, а шаг к доске склада стоит на месте KEEP_SEC секунд: предложить
+## начать с удочки у озера. Как card; {} — карточка остаётся складу. Озёра знает хост: у клиента —
+## всегда {}.
+static func first(p) -> Dictionary:
+	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative or not Net.is_authority():
+		return {}
+	for m in Workers.places():
+		if (m as Workplace).mine(p):
+			return {}
+	# Доска склада уже сделана — остаётся поставить. А брёвна и медь нужны и удочке, и складу: пока
+	# карточка ведёт к удочке, их прибавка — её шаг, а не повод звать назад.
+	if p.inv.count_of(IDs.I.STORAGE) > 0:
+		_first_wait.clear()
+		return {}
+	if _first_wait.is_empty() and not _stands(_store_wait, _gathered(p, IDs.I.STORAGE)):
+		return {}
+	var step: Dictionary = _first_step(p)
+	if step.is_empty() or _stands(_first_wait, int(step["done"])):
+		_first_wait.clear()   # и удочка простояла своё — снова склад, со своим временем
+		_store_wait.clear()
+		_stands(_store_wait, _gathered(p, IDs.I.STORAGE))
+		return {}
+	return step
+
+
+## Первая удочка по шагам: брёвна → медь → сделать → поставить у озера ближе к базе.
+static func _first_step(p) -> Dictionary:
+	var item: int = IDs.I.WORK_ROD
+	var lake: Vector2i = _fish_lake(Game.base_mark_cell())
+	if lake.x < 0:
+		return {}
+	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
+	if p.inv.count_of(item) > 0:
+		return out.merged({"text": "Поставь удочку у озера", "at": World.cell_to_world(lake),   # i18n: таблица
+				"done": GOT, "detail": Tr.s(String(ItemNotes.ABOUT[item]))})
+	var lost: Dictionary = _lost(p, item)
+	if not lost.is_empty():
+		return out.merged(lost).merged({"done": GOT})
+	var step: Dictionary = _make(p, item)
+	return out.merged(step, true) if not step.is_empty() else {}
+
+
+## Стоит ли дело на месте уже KEEP_SEC секунд игры. wait помнит лучший счёт, а не последний: строитель
+## то рубит, то тратит те же брёвна — это не шаг вперёд.
+static func _stands(wait: Array, done: int) -> bool:
+	if wait.is_empty() or done > int(wait[1]) or Game.game_time < float(wait[0]):
+		wait.assign([Game.game_time, done])
+		return false
+	return Game.game_time - float(wait[0]) >= KEEP_SEC
+
+
+## Сколько собрано на вещь item: сама вещь в рюкзаке — GOT, иначе брёвна, слитки и руда рецепта.
+static func _gathered(p, item: int) -> int:
+	if p.inv.count_of(item) > 0:
+		return GOT
+	var inputs: Dictionary = DB.find_recipe_for(item).get("in", {})
+	var done: int = 0
+	for id in inputs:
+		var want: int = int(inputs[id])
+		var have: int = mini(p.inv.count_of(int(id)), want)
+		if not INGOTS.has(id):
+			done += have
+			continue
+		# Слиток дороже своей руды на единицу: переплавил — тоже шаг вперёд.
+		var ore_id: int = INGOTS[id][0]
+		var per: int = _ore_per(int(id), ore_id)
+		done += have * (per + 1) + mini(p.inv.count_of(ore_id), (want - have) * per)
+	return done
+
+
+static func _ore_per(ingot: int, ore_id: int) -> int:
+	return maxi(1, int((DB.find_recipe_for(ingot).get("in", {}) as Dictionary).get(ore_id, 2)))
 
 
 ## Карточка героя p — как у Voyage.card, и ещё "item": какую вещь копим (сундук, копилка, ведро или
@@ -231,13 +316,11 @@ static func _lost(p, item: int) -> Dictionary:
 ## сменился. "done" — сколько сырья уже собрано.
 static func _make(p, item: int) -> Dictionary:
 	var inputs: Dictionary = DB.find_recipe_for(item).get("in", {})
-	var done: int = 0
 	var step: Dictionary = {}
 	for id in inputs:
 		var want: int = int(inputs[id])
 		var have: int = p.inv.count_of(int(id))
 		if int(id) == IDs.I.LOG:
-			done += mini(have, want)
 			if have < want and step.is_empty():
 				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
 				step = {"text": "Собери брёвна", "have": have, "need": want, "icon": IDs.I.LOG,   # i18n: таблица
@@ -246,11 +329,9 @@ static func _make(p, item: int) -> Dictionary:
 		if not INGOTS.has(id):
 			return {}   # рецепт сменился: шаги к новому сырью ещё не описаны
 		var ore_id: int = INGOTS[id][0]
-		var per: int = maxi(1, int((DB.find_recipe_for(int(id)).get("in", {}) as Dictionary).get(ore_id, 2)))
+		var per: int = _ore_per(int(id), ore_id)
 		var ore: int = p.inv.count_of(ore_id)
 		var ore_need: int = maxi(0, want - have) * per
-		# Слиток дороже своей руды на единицу: переплавил — тоже шаг вперёд.
-		done += mini(have, want) * (per + 1) + mini(ore, ore_need)
 		if have >= want or not step.is_empty():
 			continue
 		if ore < per:
@@ -262,7 +343,7 @@ static func _make(p, item: int) -> Dictionary:
 		if not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			return {}
 		step = {"text": MAKE[item][0], "detail": Tr.s("Открой рецепт на карточке")}
-	step["done"] = done
+	step["done"] = _gathered(p, item)
 	return step
 
 
