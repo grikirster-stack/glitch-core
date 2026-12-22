@@ -68,8 +68,11 @@ def command(godot, *game_args):
 
 
 def play(godot, box, extra=None):
-    """Запуск игры, который сам выходит до построения мира. Итог — всё, что она напечатала."""
-    result = subprocess.run(command(godot, "--lore-dump", "--seed=1"), env=environment(box, extra),
+    """Запуск игры, который сам выходит до построения мира. Итог — всё, что она напечатала.
+
+    --real-files: без окна из исходников игра считает себя прогоном и файлы игрока не трогает
+    (TestEnv.is_test_run), а здесь проверяется как раз игрок."""
+    result = subprocess.run(command(godot, "--real-files", "--lore-dump", "--seed=1"), env=environment(box, extra),
                             capture_output=True, timeout=120)
     output = result.stdout.decode("utf-8", errors="replace") + result.stderr.decode("utf-8", errors="replace")
     assert result.returncode == 0, f"игра вышла с кодом {result.returncode}\n{output[-1500:]}"
