@@ -105,6 +105,8 @@ static func moved(from: Dictionary[Vector2i, int], to: Array[Vector2i]) -> void:
 			if zones[0].has_point(c) or zones[1].has_point(c):
 				e["pool"] = pool
 				e["cell"] = to[0]
+				if is_instance_valid(World.water_life):
+					World.water_life.follow(i, to)
 				break
 
 

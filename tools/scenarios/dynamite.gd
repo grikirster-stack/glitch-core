@@ -954,17 +954,17 @@ func _lake_and_lava() -> void:
 		var l: Array = World.lakes[i]
 		if lake >= 0 or Fishery.is_puddle(i):
 			continue
-		var at := Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2]) - 1)
-		if World.fluid_level(at + Vector2i.DOWN) > 0 and World.get_tile_v(at) == IDs.T.AIR and Blast.refusal_pack(at, r, 0) == "":
+		var at := Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2]) - 2)
+		if World.fluid_level(at + Vector2i.DOWN * 2) > 0 and World.get_tile_v(at) == IDs.T.AIR and Blast.refusal_pack(at, r, 0) == "":
 			lake = i
 			c = at
 	if lake < 0:
 		ok("нашлось дикое озеро для заряда в воде", false, str(World.lakes))
 		return
-	var fish: float = float(Fishery.body_at(c + Vector2i.DOWN)["fish"])
-	World.set_tile(c.x, c.y + 1, IDs.T.LOG)   # плот: заряд стоит на нём
+	var fish: float = float(Fishery.body_at(c + Vector2i.DOWN * 2)["fish"])
+	World.set_tile(c.x, c.y + 1, IDs.T.LOG)   # плот на воде: заряд стоит на нём
 	# Тот же пруд, заряд на берегу: с сундуком у воды он под охраной, без сундука — нет.
-	var pond: Dictionary[Vector2i, int] = Blast._pond_at(c + Vector2i(1, 1), {})
+	var pond: Dictionary[Vector2i, int] = Blast._pond_at(c + Vector2i.DOWN * 2, {})
 	var shore := Vector2i(int(World.lakes[lake][0]) - 2, int(World.lakes[lake][2]))
 	var bank: Vector2i = shore + Vector2i(-6, 0)
 	var free_bare: bool = Blast._pond_free(pond, bank)
@@ -1005,6 +1005,11 @@ func _lake_and_lava() -> void:
 	ok("рыба озера цела и на дне воронки: водоём тот же", int(body.get("wild", -1)) == lake
 			and float(body.get("fish", 0.0)) >= fish - 0.01 and fish >= 1.0,
 			"рыб %.1f → %.1f" % [fish, float(body.get("fish", 0.0))])
+	var dry: int = 0
+	for critter in World.water_life.critters:
+		if int(critter["lake"]) == lake and float(critter["gone"]) <= 0.0 and not World.water_life._water_at(critter["pos"]):
+			dry += 1
+	ok("рыбки и рачки озера переехали вместе с водой", dry == 0, "на суше %d" % dry)
 	var kept: Array = Fishery.clean(Game.waters)
 	ok("новое место озера переживает сохранение", lake < kept.size() and kept[lake].get("pool") == Game.waters[lake].get("pool")
 			and kept[lake].get("pool") is Rect2i)

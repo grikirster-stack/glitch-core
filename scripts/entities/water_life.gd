@@ -76,6 +76,17 @@ func _place(li: int) -> Array:
 	return Fishery.place(li) if _lakes == World.lakes else _lakes[li]
 
 
+## Воду озера li перенёс взрыв (Fishery.moved): живность — за ней, в клетки cells (снизу вверх).
+## Иначе рыбки падали на уступы воронки и оставались на суше.
+func follow(li: int, cells: Array[Vector2i]) -> void:
+	var k: int = 0
+	for c in critters:
+		if int(c["lake"]) == li and float(c["gone"]) <= 0.0:
+			c["pos"] = World.cell_to_world(cells[k * cells.size() / 8 % cells.size()])
+			c["vy"] = 0.0
+			k += 1
+
+
 ## Дно под x: верх первой не-воды под уровнем озера (мировой y лапок рачка).
 func _bottom_y(x: float, level: int) -> float:
 	var c: int = World.world_to_cell(Vector2(x, 0.0)).x
