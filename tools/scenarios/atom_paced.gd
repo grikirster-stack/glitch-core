@@ -33,9 +33,14 @@ func _restore() -> void:
 	Engine.time_scale = 1.0
 
 
-## Свежий мир и клетка, где бомбу взорвать можно.
+## Свежий мир и клетка, где бомбу взорвать можно. Два кадра под стоящими часами: растения и коровки
+## прошлого мира уходят из сцены в конце кадра, а вода нового ещё не двинулась.
 func _fresh(deep: int) -> Vector2i:
 	make_biome(Biomes.MEADOW, _seed0)
+	Engine.time_scale = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Engine.time_scale = 1.0
 	var r: int = Balance.BOMB_WIDE_RADIUS
 	for x in range(r + 12, World.W - r - 12, 15):
 		var c := Vector2i(x, World.surface[x] - 1 + deep)
@@ -76,14 +81,14 @@ func _numbers(res: Dictionary) -> Dictionary:
 
 func _same_world(where: String, deep: int) -> void:
 	var r: int = Balance.BOMB_WIDE_RADIUS
-	var c: Vector2i = _fresh(deep)
+	var c: Vector2i = await _fresh(deep)
 	ok("%s есть место для бомбы" % where, c.x >= 0, str(c))
 	if c.x < 0:
 		return
 	var before: Array = _grid()
 	var whole: Dictionary = Blast.detonate(c, r, true)
 	var after: Array = _grid()
-	var again: Vector2i = _fresh(deep)
+	var again: Vector2i = await _fresh(deep)
 	var same_start: bool = again == c and _differs(_grid(), before) == [0, 0, 0, 0]
 	var count0: int = Blast.count
 	Blast.detonate_paced(c, r)
@@ -95,9 +100,13 @@ func _same_world(where: String, deep: int) -> void:
 		if Blast.busy():
 			stopped = stopped and Engine.time_scale == 0.0
 	var diff: Array[int] = _differs(_grid(), after)
+	var other: Array[String] = []
+	for key: String in _numbers(whole):
+		if whole[key] != Blast.last.get(key):
+			other.append("%s %s → %s" % [key, str(whole[key]), str(Blast.last.get(key))])
 	ok("%s: взрыв по кадрам оставил тот же мир, что взрыв одним кадром" % where,
-			same_start and diff == [0, 0, 0, 0] and _numbers(Blast.last) == _numbers(whole),
-			"разных клеток породы, воды, лавы и неба %s, оторвано %d" % [str(diff), int(Blast.last.get("broken", 0))])
+			same_start and diff == [0, 0, 0, 0] and other.is_empty(),
+			"начало то же: %s, разных клеток породы, воды, лавы и неба %s, числа %s" % [str(same_start), str(diff), str(other)])
 	ok("%s: взрыв рвёт породу" % where, int(Blast.last.get("broken", 0)) > 40)
 	ok("%s: пока взрыв считается, часы стоят, потом идут обычно" % where,
 			stopped and Engine.time_scale == 1.0 and Blast.count == count0 + 1 and frames == Blast.AtomJob.STAGES,
@@ -107,7 +116,7 @@ func _same_world(where: String, deep: int) -> void:
 
 func _interrupted() -> void:
 	var r: int = Balance.BOMB_WIDE_RADIUS
-	var c: Vector2i = _fresh(0)
+	var c: Vector2i = await _fresh(0)
 	var count0: int = Blast.count
 	Blast.detonate_paced(c, r)
 	await get_tree().process_frame
@@ -115,7 +124,7 @@ func _interrupted() -> void:
 	var file: Dictionary = Save.gather()
 	ok("сохранение посреди расчёта пишет мир уже после взрыва", midway and not Blast.busy() and not file.is_empty()
 			and Blast.count == count0 + 1 and Engine.time_scale == 1.0)
-	c = _fresh(0)
+	c = await _fresh(0)
 	count0 = Blast.count
 	Blast.detonate_paced(c, r)
 	Blast.detonate_paced(c + Vector2i(30, 0), r)
@@ -123,7 +132,7 @@ func _interrupted() -> void:
 	var second_done: bool = await wait_frames_done()
 	ok("второй взрыв досчитывает первый и идёт сам", first_done and second_done and Blast.count == count0 + 2
 			and Engine.time_scale == 1.0)
-	c = _fresh(0)
+	c = await _fresh(0)
 	count0 = Blast.count
 	Blast.detonate_paced(c, r)
 	var clean: Array = []
@@ -145,7 +154,7 @@ func wait_frames_done() -> bool:
 
 func _fuse() -> void:
 	for paced: bool in [true, false]:
-		var c: Vector2i = _fresh(0)
+		var c: Vector2i = await _fresh(0)
 		Game.feel_in_scenario = paced
 		var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
 		await wait(0.2)
