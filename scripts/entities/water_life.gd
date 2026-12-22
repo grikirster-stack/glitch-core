@@ -55,10 +55,11 @@ func populate(seed_v: int) -> void:
 
 func _spawn(kind: String, li: int) -> Dictionary:
 	var l: Array = _lakes[li]
-	var x0: int = int(l[0])
-	var w: int = int(l[1])
-	var level: int = int(l[2])
-	var depth: int = int(l[3])
+	var now: Array = _place(li)
+	var x0: int = int(now[0])
+	var w: int = int(now[1])
+	var level: int = int(now[2])
+	var depth: int = int(now[3])
 	# Лужа узкая — рыбка в любой её клетке; в озере — подальше от берегов.
 	var cx: int = x0 + (_rng.randi_range(0, w - 1) if l.size() > 4 else _rng.randi_range(w / 4, w - w / 4))
 	var pos: Vector2 = World.cell_to_world(Vector2i(cx, level + maxi(0, depth / 2)))
@@ -70,7 +71,23 @@ func _spawn(kind: String, li: int) -> Dictionary:
 			"phase": _rng.randf() * TAU}
 
 
-## Дно под x: верх первой не-воды под уровнем озера (мировой y лапок рачка).
+## Где сейчас вода озера li (атомный взрыв мог сбросить её на дно воронки — Fishery.place).
+func _place(li: int) -> Array:
+	return Fishery.place(li) if _lakes == World.lakes else _lakes[li]
+
+
+## Воду озера li перенёс взрыв (Fishery.moved): живность — за ней, в клетки cells (снизу вверх).
+## Иначе рыбки падали на уступы воронки и оставались на суше.
+func follow(li: int, cells: Array[Vector2i]) -> void:
+	var k: int = 0
+	for c in critters:
+		if int(c["lake"]) == li and float(c["gone"]) <= 0.0:
+			c["pos"] = World.cell_to_world(cells[k * cells.size() / 8 % cells.size()])
+			c["vy"] = 0.0
+			k += 1
+
+
+## Дно под x: верх первой не-воды от ряда level вниз (мировой y лапок рачка).
 func _bottom_y(x: float, level: int) -> float:
 	var c: int = World.world_to_cell(Vector2(x, 0.0)).x
 	var y: int = level
@@ -149,11 +166,10 @@ func _process(delta: float) -> void:
 				pos = nxt
 		else:
 			var nx: float = pos.x + float(dir) * speed * delta
-			var l: Array = _lakes[int(c["lake"])]
 			if not _water_at(Vector2(nx + float(dir) * 4.0, pos.y - 4.0)) or fmod(_t + float(c["phase"]), 7.0) < delta:
 				dir = -dir
 			else:
-				pos = Vector2(nx, _bottom_y(nx, int(l[2])))
+				pos = Vector2(nx, _bottom_y(nx, World.world_to_cell(pos).y))
 		c["pos"] = pos
 		c["dir"] = dir
 	queue_redraw()
@@ -389,7 +405,7 @@ func _sync_labels() -> void:
 			rod = rod or Fishery.lake_index(rc) == i
 		if rod:
 			continue
-		var l: Array = World.lakes[i]
+		var l: Array = Fishery.place(i)
 		var at: Vector2 = World.cell_to_world(Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2])))
 		labels.append([at + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"]),
 				float(int(l[1]) * World.TILE) * 0.5])

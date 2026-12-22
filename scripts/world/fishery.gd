@@ -66,26 +66,68 @@ static func clean(v) -> Array:
 		out.append({"cell": e["cell"], "wild": int(e.get("wild", -1)), "fish": clampf(float(e.get("fish", 0.0)), 0.0, float(cap)),
 				"cap": cap, "cells": clampi(int(e.get("cells", 0)), 0, FILL_MAX), "fed": maxf(0.0, float(e.get("fed", 0.0))),
 				"owner": maxi(-1, int(e.get("owner", -1)))})
+		var pool = e.get("pool")
+		if pool is Rect2i and (pool as Rect2i).has_area() and int(e.get("wild", -1)) >= 0:
+			out[out.size() - 1]["pool"] = pool
 	return out
 
 
-## Клетка внутри дикого озера i (с запасом в клетку по краям и ко дну)?
-static func _in_lake(c: Vector2i, i: int) -> bool:
+## Где сейчас вода дикого озера i: его чаша или воронка, куда её сбросил атомный взрыв (поле
+## "pool" записи, moved). [левый край, ширина, уровень воды, глубина].
+static func place(i: int) -> Array:
+	if Game.waters_key == _key():
+		for e in Game.waters:
+			if int(e["wild"]) == i and e.has("pool"):
+				var pool: Rect2i = e["pool"]
+				return [pool.position.x, pool.size.x, pool.position.y, pool.size.y]
+	return World.lakes[i].slice(0, 4)
+
+
+## Атомный взрыв перенёс воду водоёмов: была в клетках from, стала в клетках to (снизу вверх).
+## Рыба и хозяин остаются при ней — иначе водоём на дне воронки был бы новым и пустым.
+static func moved(from: Dictionary[Vector2i, int], to: Array[Vector2i]) -> void:
+	ensure()
+	if to.is_empty():
+		return
+	var pool := Rect2i(to[0], Vector2i.ONE)
+	for c: Vector2i in to:
+		pool = pool.merge(Rect2i(c, Vector2i.ONE))
+	for e in Game.waters:
+		var i: int = int(e["wild"])
+		if i < 0:
+			if from.has(e["cell"]):
+				e["cell"] = to[0]
+			continue
+		var zones: Array[Rect2i] = _zones(i)
+		if zones.is_empty():
+			continue
+		for c: Vector2i in from:
+			if zones[0].has_point(c) or zones[1].has_point(c):
+				e["pool"] = pool
+				e["cell"] = to[0]
+				if is_instance_valid(World.water_life):
+					World.water_life.follow(i, to)
+				break
+
+
+## Где вода считается озером i: его чаша (с запасом в клетку по краям и ко дну) и, если взрыв
+## сбросил воду ниже, — новое место (place).
+static func _zones(i: int) -> Array[Rect2i]:
 	if i < 0 or i >= World.lakes.size():
-		return false
+		return []
 	var l: Array = World.lakes[i]
-	return c.x >= int(l[0]) - 1 and c.x <= int(l[0]) + int(l[1]) and c.y >= int(l[2]) - 1 \
-			and c.y <= int(l[2]) + int(l[3]) + 2
+	var now: Array = place(i)
+	return [Rect2i(int(l[0]) - 1, int(l[2]) - 1, int(l[1]) + 2, int(l[3]) + 4),
+			Rect2i(int(now[0]), int(now[2]), int(now[1]), int(now[3]))]
 
 
 ## Дикое озеро, в котором (или у берега которого, не дальше margin клеток) стоит клетка c: его
 ## номер в World.lakes или −1.
 static func lake_index(c: Vector2i, margin: int = 0) -> int:
 	for i in World.lakes.size():
-		var l: Array = World.lakes[i]
-		if c.x >= int(l[0]) - 1 - margin and c.x <= int(l[0]) + int(l[1]) + margin \
-				and c.y >= int(l[2]) - 1 - margin and c.y <= int(l[2]) + int(l[3]) + 2 + margin:
-			return i
+		for zone: Rect2i in _zones(i):
+			if zone.grow(margin).has_point(c):
+				return i
 	return -1
 
 
@@ -149,8 +191,18 @@ static func _body_at(c: Vector2i) -> Dictionary:
 	for e in Game.waters:
 		if int(e["wild"]) < 0:
 			continue
+		var zones: Array[Rect2i] = _zones(int(e["wild"]))
+		if zones.is_empty():
+			continue
+		# Воду озера перенёс взрыв (moved): озеро — та вода, где его якорь. Лужица, что откололась
+		# рядом в воронке, — не озеро: по её двум клеткам предел рыбы стал бы нулём, и запас пропал.
+		if e.has("pool") and World.get_tile_v(e["cell"]) == IDs.T.WATER:
+			if seen.has(e["cell"]):
+				found = e
+				break
+			continue
 		for q in queue:
-			if _in_lake(q, int(e["wild"])):
+			if zones[0].has_point(q) or zones[1].has_point(q):
 				found = e
 				break
 		if not found.is_empty():
