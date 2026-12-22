@@ -381,6 +381,11 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])], "gift": gift(i, lvl)}
 
 
+## Есть ли в инвентаре хоть что-то из того, о чём житель i просит сейчас.
+static func brings(state: Array, i: int, inv: Inventory) -> bool:
+	return inv != null and i >= 0 and i < state.size() and inv.count_of(int(quest(i, int(state[i][0]))["item"])) > 0
+
+
 ## Метка над жителем для этого инвентаря: "!" — есть задание, "?" — хватит, чтобы сдать
 ## (как в больших онлайн-играх), "..." — часть уже принесли.
 static func marker(state: Array, i: int, inv: Inventory) -> String:

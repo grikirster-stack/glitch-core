@@ -9,6 +9,8 @@ extends ScenarioBase
 ##  * без яблока — подсказывает, где взять; яблоко в рюкзаке — метка «?»; E — яблоко уходит,
 ##    рыбки в кошелёк, дорога в Мурград (налево или направо — куда на самом деле); метки больше нет;
 ##  * дальше — подсказки занятий двора по кругу; второе яблоко рыбок не даёт;
+##  * E жмут шесть раз за две секунды (запись ребёнка 21.12.2026) — реплика не пролистывается ни у
+##    Пушка, ни у жителя Мурграда; принёс, что просили, — разговор идёт сразу;
 ##  * задание пишется в сохранение и идёт клиенту в пакете GLOBAL;
 ##  * Мурград в небе или под землёй — Пушок так и говорит;
 ##  * файл, записанный до двора: соседа и колокольчика не видно; глава и снег — их нет вовсе.
@@ -28,6 +30,7 @@ func run() -> void:
 	await _climb_and_meet()
 	_apple()
 	_tips()
+	await _mash()
 	_saved()
 	_ways()
 	await _old_file()
@@ -236,6 +239,56 @@ func _tips() -> void:
 		village = village or String(s).begins_with("Мурград")
 	ok("подсказки по кругу: лужа, батут, макушка, сундук и дорога в Мурград — все разные", unique.size() == said.size()
 			and village, str(said))
+
+
+# ---------------------------------------------------------------- НАЖИМАЮТ ПОДРЯД
+
+## Шесть нажатий E за две секунды, как в записи ребёнка: первая реплика держится, пока её не
+## прочесть, потом разговор идёт дальше; с яблоком в рюкзаке ждать не надо.
+func _mash() -> void:
+	var nb: YardNeighbour = _nb()
+	player.inv.remove_id(IDs.I.APPLE, player.inv.count_of(IDs.I.APPLE))
+	Game.neighbour_state = YardNeighbour.St.ASLEEP
+	nb.say_t = 0.0  # прошлая реплика из _climb_and_meet уже прочитана
+	UI.hud.clear_notes()
+	var t0: float = now()
+	for k in 6:
+		await _press_e()
+	var took: float = now() - t0
+	var hello: String = HUD.device_words(Tr.shown(YardNeighbour.HELLO))
+	ok("шесть нажатий подряд — просьба Пушка на месте, лента не засыпана", took < Player.TALK_READ
+			and Game.neighbour_state == YardNeighbour.St.ASKED and nb.say_text == hello and nb.say_t > 0.0
+			and not note_has("Яблочко!"), "%.1f с, «%s»" % [took, nb.say_text])
+	player.inv.add(IDs.I.APPLE, 1)
+	await _press_e()
+	var thanks: String = nb.say_text
+	ok("яблоко в рюкзаке — угощаешь сразу, ждать не надо", Game.neighbour_state == YardNeighbour.St.DONE
+			and player.inv.count_of(IDs.I.APPLE) == 0 and thanks.contains("Мурград"), "«%s»" % thanks)
+	for k in 4:
+		await _press_e()
+	ok("жмут дальше — дорога в Мурград не пролистана", nb.say_text == thanks, "«%s»" % nb.say_text)
+	await wait(Player.TALK_READ)
+	await _press_e()
+	ok("прочёл — следующее нажатие даёт новую подсказку", nb.say_text != thanks and nb.say_text != "", "«%s»" % nb.say_text)
+	# Житель Мурграда: спасибо с наградой и новой просьбой тоже не пропадает.
+	var npc: VillageCat = World.village_npcs[0]
+	var item: int = int(Village.quest(0, int(Game.village[0][0]))["item"])
+	player.inv.remove_id(item, player.inv.count_of(item))
+	var level: int = int(Game.village[0][0])
+	var tg: Dictionary = {"node": npc, "npc": 0}
+	player._talk_to(tg)
+	var asks: String = npc.say_text
+	UI.hud.clear_notes()
+	player._talk_to(tg)
+	var quiet: bool = npc.say_text == asks and not note_has("Принеси")
+	player.inv.add(item, int(Village.quest(0, level)["need"]))
+	player._talk_to(tg)
+	var done: String = npc.say_text
+	player.inv.remove_id(int(Village.quest(0, level + 1)["item"]), 999)
+	player._talk_to(tg)
+	ok("житель Мурграда: просьба не повторяется, принёс — сдал сразу, спасибо не пролистано", quiet
+			and int(Game.village[0][0]) == level + 1 and done.contains("Новое задание") and npc.say_text == done,
+			"«%s» → «%s» → «%s»" % [asks, done, npc.say_text])
 
 
 # ---------------------------------------------------------------- СОХРАНЕНИЕ И СЕТЬ
