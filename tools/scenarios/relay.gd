@@ -9,6 +9,9 @@ const SPEED: float = 30.0          ## 90 с удержания — за 3 с р�
 
 func run() -> void:
 	player.invuln = 1.0e9
+	# На скрытом экране мог остаться эпилог победы из прошлого сценария (endless).
+	var screen: EndScreen = scene.get("end_screen")
+	var before: String = screen.epilogue if screen != null else ""
 	var cell: Vector2i = _place_core()
 	ok("ядро поставлено", cell.x >= 0 and Game.core_cell == cell, str(cell))
 	if cell.x < 0:
@@ -60,10 +63,10 @@ func run() -> void:
 		str(es.get_parent()) if es != null else "нет экрана")
 	var want: String = Lore.epilogue(Game.epilogue_stats())
 	var shown: String = es.epilogue if es != null else ""
-	# Свободный успех экран не открывает, поэтому текст эпилога на нём пуст.
+	# Свободный успех экран не открывает, поэтому текст на нём прежний.
 	# Сам Lore обязан посчитать непустой текст по статистике этой передачи.
 	ok("эпилог Lore посчитан и на скрытый экран не положен",
-		want != "" and (want.find("Радужн") >= 0 or want.find("Мурр") >= 0) and shown == "",
+		want != "" and (want.find("Радужн") >= 0 or want.find("Мурр") >= 0) and shown == before,
 		"экран «%s», lore «%s»" % [shown.left(40), want.left(60)])
 	Game.relay_speed = 1.0
 	finish()

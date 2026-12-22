@@ -202,10 +202,23 @@ var _chase_spot: Vector2 = Vector2.ZERO
 var _chase_noted: bool = false
 ## Клетка, из которой пеший отход только что вышел. Штраф против дёрганья.
 var _flee_left: Vector2i = Vector2i(-9999, -9999)
-## Куда бежит тень с рыбками (_decide_thief): −1 влево, 1 вправо, 0 — ещё не бежала.
-var _thief_dir: int = 0
-## Герой ближе стольких px к тени-воровке по горизонтали — «над ней»: она не разворачивается.
-const THIEF_COMMIT: float = 48.0
+## Бег прочь (_run_aim): сторона, −1 влево, 1 вправо, 0 — не бежит. _run_past — упёрлась,
+## развернулась и пробегает мимо того, от кого бежит.
+var _run_dir: int = 0
+var _run_past: bool = false
+var _run_shut: bool = false			## Дальше хода нет: стоит и ждёт.
+var _run_col: int = -1				## Столбец, в котором беглец уже посмотрел вперёд.
+var _run_look: float = 0.0			## Через сколько секунд посмотреть ещё раз в том же столбце.
+var _run_x: float = 0.0				## Где топчется и сколько секунд.
+var _run_still: float = 0.0
+## Тот, от кого бегут, ближе стольких px по горизонтали — «над тенью»: она не разворачивается.
+const RUN_COMMIT: float = 48.0
+const RUN_LOOK: int = 12			## На столько клеток смотрит вперёд: яма шире — уже низина.
+const RUN_JUMP: int = 2				## Ступенька, которую берёт прыжком (43 px), клеток.
+const RUN_TURN: int = 2				## Столько клеток до преграды — уже упёрлась: тормозит за одну.
+const RUN_POCKET: int = 6			## Сзади ход короче — карман: не мечется в нём, а стоит.
+const RUN_LOOK_EVERY: float = 0.25
+const RUN_STILL: float = 0.5		## Столько секунд на месте — тоже преграда.
 ## Дочерний узел обводки отхода (#236). null — обводки нет.
 var _outline: Node2D = null
 var _outline_col: Color = Color(0, 0, 0, 0)
@@ -418,6 +431,13 @@ func _physics_process(delta: float) -> void:
 		_decide(dt, INF if hidden else dist, light)
 
 	# --- Куда идём ------------------------------------------------------------
+	# Кого гонят (сирена, сторож, Мур, взрыв, плюх) и тень с рыбками бегут по земле без пути.
+	var running: bool = state == St.FLEE and not flying and not _wave_hold \
+			and (_forced_flee > 0.0 or loot_fish > 0)
+	if running:
+		_path_failed = false   # пути у бега нет: застрявшей (_note_stuck) тень не считается
+	else:
+		_run_dir = 0
 	# Цель в погоне — позиция игрока (или машины): путь строим именно к ней,
 	# и перестроение пути срабатывает по сдвигу этой цели.
 	if state == St.CHASE:
@@ -434,6 +454,8 @@ func _physics_process(delta: float) -> void:
 			target_pos = _wave_aim()
 		elif flying:
 			target_pos = _flee_air()
+		elif running:
+			target_pos = _run_aim(dt)
 		else:
 			# Пеший шаг смотрит только по X. Цель строго вверх (отход от центра
 			# клетки) даёт vel 0 — эхо стоит в свете всю ночь (#268).
@@ -445,13 +467,14 @@ func _physics_process(delta: float) -> void:
 			target_pos = _wander_target()
 
 	# Путь — в погоне и в пешем отходе: иначе шаг в клетку за стеной не исполняется.
-	if state != St.CHASE and not (state == St.FLEE and not flying) and path.size() > 0:
+	var fleeing_walk: bool = state == St.FLEE and not flying and not running
+	if state != St.CHASE and not fleeing_walk and path.size() > 0:
 		path.clear()
 		path_i = 0
 		_stuck_t = 0.0
 		_stuck_best = INF
 	# Смена режима — путь сразу, а не через остаток таймера погони.
-	if (state == St.CHASE or (state == St.FLEE and not flying)) and _prev_state != state:
+	if (state == St.CHASE or fleeing_walk) and _prev_state != state:
 		repath = 0.0
 		path.clear()
 		path_i = 0
@@ -481,7 +504,6 @@ func _physics_process(delta: float) -> void:
 
 	repath -= dt
 	var dir: Vector2 = Vector2.ZERO
-	var fleeing_walk: bool = state == St.FLEE and not flying
 	# Волна: путь со второго кадра. На первом A* ронял двойника.
 	var wave_walk: bool = _wave_hold and _forced_flee > 0.0 and _hold_frames > 1
 	if (state == St.CHASE or fleeing_walk) and repath <= 0.0 and not frozen and (not _wave_hold or wave_walk):
@@ -537,6 +559,11 @@ func _physics_process(delta: float) -> void:
 	# Грызёт — стоит на месте, а не дрожит вокруг середины клетки.
 	if raid_gnawing:
 		dir = Vector2.ZERO
+	# Тень с рыбками и гуляет посуху: у пруда и у ямы без выхода поворачивает.
+	if state == St.ROAM and loot_fish > 0 and absf(dir.x) > 0.01 \
+			and _run_len(_run_foot(), signi(int(signf(dir.x)))) == 0:
+		dir = Vector2.ZERO
+		wander_t = minf(wander_t, 0.3)
 	if dir.length() > 0.01 and absf(dir.x) > 0.05:
 		facing = 1 if dir.x > 0.0 else -1
 
@@ -619,6 +646,98 @@ func _gnaw(at: Vector2i, dt: float) -> bool:
 
 
 # ------------------------------------------------------------------ РЕШЕНИЯ
+
+## Бег прочь от _flee_from: сторону держит, а не ищет клетку. Раньше беглец выбирал цель в своём
+## ряду клеток: на холме ряд кончается у первой ступеньки, и тень металась там весь срок — сирена
+## и сторож отгоняли её на 7–8 клеток вместо 60. А тёмную клетку искала и та, что света не боится:
+## у двух фонарей не отходила вовсе (замер на трёх мирах, #1516; сценарий shade_run).
+## Теперь ступеньку перепрыгивает, со склона сбегает, а у стены, глубокой воды и ямы без выхода
+## разворачивается и пробегает мимо того, от кого бежит. Уже отбежала далеко — ждёт у преграды.
+func _run_aim(dt: float) -> Vector2:
+	var dx: float = global_position.x - _flee_from.x if _flee_from != Vector2.ZERO else 0.0
+	var away: int = signi(int(dx))
+	if _run_dir == 0:
+		_run_turn(away if away != 0 else facing, false)
+	elif absf(dx) >= RUN_COMMIT:
+		if away == _run_dir:
+			_run_past = false
+		elif not _run_past:
+			_run_turn(away, false)
+	_run_look -= dt
+	var col: int = World.world_to_cell(global_position).x
+	if col != _run_col or _run_look <= 0.0:
+		_run_col = col
+		_run_look = RUN_LOOK_EVERY
+		var c: Vector2i = _run_foot()
+		# Хода дальше нет. Отбежала далеко или сзади карман — ждёт тут, иначе бежит обратно, мимо.
+		_run_shut = _run_len(c, _run_dir) < RUN_TURN
+		if _run_shut and absf(dx) < TOUCH_AWAY and _run_len(c, -_run_dir) >= RUN_POCKET:
+			_run_turn(-_run_dir, true)
+	if _run_shut:
+		return global_position
+	if frozen or absf(global_position.x - _run_x) > 4.0:
+		_run_x = global_position.x
+		_run_still = 0.0
+	else:
+		_run_still += dt
+		if _run_still > RUN_STILL:
+			_run_turn(-_run_dir, true)
+	return global_position + Vector2(float(_run_dir) * 64.0, 0.0)
+
+
+func _run_turn(side: int, past: bool) -> void:
+	_run_dir = side
+	_run_past = past
+	_run_shut = false
+	_run_col = -1
+	_run_x = global_position.x
+	_run_still = 0.0
+
+
+## Откуда смотреть вперёд: в прыжке — с клетки, куда упадёт. Иначе перелетала узкий берег в самую воду.
+func _run_foot() -> Vector2i:
+	var c: Vector2i = World.world_to_cell(global_position)
+	while not on_ground and _flee_open(c + Vector2i.DOWN):
+		c.y += 1
+	return c
+
+
+## Сколько клеток беглец пройдёт от c в сторону side, не больше RUN_LOOK. Обрыв, с которого назад
+## не запрыгнуть, — ход, только если внизу есть куда бежать: иначе это яма, и счёт кончается у края.
+func _run_len(c: Vector2i, side: int) -> int:
+	var wet: bool = _run_deep(c)
+	var edge: int = -1
+	for n in RUN_LOOK:
+		var to: Vector2i = _run_next(c, side, wet)
+		if to.x < 0:
+			return n if edge < 0 else edge
+		if edge < 0 and to.y - c.y > RUN_JUMP:
+			edge = n
+		c = to
+	return RUN_LOOK
+
+
+## Клетка, где беглец окажется в соседнем столбце: рядом, на ступеньке или под обрывом.
+## (-1, -1) — хода нет. Глубокая вода — стена, если он ещё на берегу (wet — уже в ней).
+func _run_next(c: Vector2i, side: int, wet: bool) -> Vector2i:
+	var tall: int = 1 if raid else 2   # налётчик проходит и в дверь в одну клетку
+	for up in range(RUN_JUMP + 1):
+		if up > 0 and not _flee_open(c + Vector2i(0, 1 - tall - up)):
+			break   # потолок: не подпрыгнуть
+		var to: Vector2i = c + Vector2i(side, -up)
+		if not _flee_open(to) or (tall > 1 and not _flee_open(to + Vector2i.UP)):
+			continue
+		while _flee_open(to + Vector2i.DOWN):
+			to.y += 1
+		return Vector2i(-1, -1) if not wet and _run_deep(to) else to
+	return Vector2i(-1, -1)
+
+
+## Вода или лава глубже одной клетки. На дне пруда тень не достать каплей плюха, а из глубокого
+## она и сама не выпрыгнет. По щиколотку — не преграда.
+func _run_deep(c: Vector2i) -> bool:
+	return DB.is_liquid(World.get_tile_v(c)) and DB.is_liquid(World.get_tile_v(c + Vector2i.UP))
+
 
 ## Состояние на этот кадр — по типу фантома.
 
@@ -796,21 +915,14 @@ func _decide(dt: float, dist: float, light: float) -> void:
 ##
 ## Птичка над тенью почти там же по X, и раньше тень разворачивалась при каждом её сдвиге — металась
 ## туда-сюда раз в секунду, и капля плюха, которая летит треть секунды, падала мимо (замер
-## splash_chase, #1516). Теперь, пока герой ближе THIEF_COMMIT px по горизонтали, тень бежит туда, куда
-## уже бежала. Обогнал её дальше — разворачивается; в тупике _flee_step сам поворачивает назад.
+## splash_chase, #1516). Теперь, пока герой ближе RUN_COMMIT px по горизонтали, тень бежит туда, куда
+## уже бежала. Обогнал её дальше — разворачивается; в тупике — тоже (_run_aim).
 func _decide_thief(dist: float) -> void:
 	if dist < Balance.SHADE_LOOT_SHY:
-		var from: Vector2 = player.global_position
-		var dx: float = global_position.x - from.x
-		if state == St.FLEE and _thief_dir != 0 and absf(dx) < THIEF_COMMIT:
-			from.x = global_position.x - float(_thief_dir) * THIEF_COMMIT
-		elif absf(dx) >= 1.0:
-			_thief_dir = signi(int(signf(dx)))
 		state = St.FLEE
-		_flee_from = from
+		_flee_from = player.global_position
 	else:
 		state = St.ROAM
-		_thief_dir = 0
 
 
 ## Охота эха: обзор, шум, память о недавней погоне.
@@ -1733,7 +1845,8 @@ func _touch_breath(dt: float) -> void:
 		if _breath_pause <= 0.0:
 			_ring_n = 0
 		return
-	if _touch_near() <= TOUCH_RING:
+	# Тень с рыбками не давит, а убегает: выдох увёл бы её к вентиляции, хоть сквозь пруд.
+	if loot_fish <= 0 and _touch_near() <= TOUCH_RING:
 		# Число снимаем на первом кадре набора и не пересчитываем:
 		# сосед на границе 112 px иначе мигает стоянку каждый кадр.
 		if _touch_s <= 0.0:
