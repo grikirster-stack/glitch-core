@@ -2820,6 +2820,8 @@ func _reset_world() -> void:
 				or OS.get_cmdline_user_args().has("--touch") or OS.get_cmdline_args().has("--touch")
 		if bool(tc.get("enabled")) != want:
 			tc.call("set_enabled", want)
+		# Слой выключен, а подсказки «для телефона» могли остаться: сценарии пишут UI.touch_on сами.
+		UI.touch_on = want
 		tc.set("build_mode", false)
 		tc.set("aim_cell", Vector2i(-1, -1))
 	p.touch_input = {}
