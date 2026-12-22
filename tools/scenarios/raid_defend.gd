@@ -3,10 +3,13 @@ extends ScenarioBase
 ## поломкой через секунду после выхода тени). Дошедшая тень грызёт постройку Balance.RAID_GNAW
 ## секунд и только потом ломает: герой успевает добежать и рассеять её обычными взмахами,
 ## сирена и сторож — прогнать. Хозяина нет — постройка ломается, как раньше.
+## Награда — за отбитый налёт и тому, кто был у двора: поломка и чужой край мира её не дают.
 
 const STEP: float = 0.05
 ## Столько секунд ребёнок замечает плашку и добегает от другого края двора.
 const REACTION: float = 4.0
+## За столько секунд от первого укуса тень успевает затормозить с бега; дальше стоит как вкопанная.
+const SETTLE: float = 0.5
 
 var _day: int = 2
 var _chest: Chest = null
@@ -23,10 +26,13 @@ func run() -> void:
 		finish()
 		return
 	player.invuln = 1.0e9
+	Game.fish_in_scenario = true
 	await _alone()
 	await _fights()
 	await _scared()
+	await _siren()
 	await _saved()
+	Game.fish_in_scenario = false
 	clear_input()
 	finish()
 
@@ -41,17 +47,22 @@ func _alone() -> void:
 	ok("плашка зовёт отбить", RaidCommon.plate().contains("грызёт"), "«%s»" % RaidCommon.plate())
 	var target: MachineBase = World.machines.get(Game.raid_target) as MachineBase
 	ok("пока грызёт, постройка работает", target != null and not target.raid_stopped)
-	var x0: float = ph.global_position.x
+	var before: Array = _purse()
+	var x0: float = INF
 	var drift: float = 0.0
 	var took: float = 0.0
 	while Game.raid_phase == 2 and took < Balance.RAID_GNAW + 6.0:
 		took += await _step()
-		if is_instance_valid(ph):
+		if is_instance_valid(ph) and took >= SETTLE:
+			if x0 == INF:
+				x0 = ph.global_position.x
 			drift = maxf(drift, absf(ph.global_position.x - x0))
 	print("ЗАМЕР хозяина нет: грызла %.1f с, сдвиг %.1f px, итог «%s»" % [took, drift, Game.raid_damage])
 	ok("ломает не раньше, чем догрызёт", took >= Balance.RAID_GNAW - 0.3 and took <= Balance.RAID_GNAW + 1.0, "%.2f" % took)
-	ok("грызёт на месте, не мечется", drift <= 12.0, "%.1f" % drift)
+	ok("грызёт на месте, не мечется", x0 != INF and drift <= 1.0, "%.1f" % drift)
 	ok("хозяина нет — постройка сломана", Game.raid_damage == "device" and _broken() == 1, "%s, %d" % [Game.raid_damage, _broken()])
+	ok("за поломку награды нет, плашка зовёт чинить", _purse() == before and RaidCommon.plate().contains("чини"),
+			"%s → %s, «%s»" % [str(before), str(_purse()), RaidCommon.plate()])
 	_mend()
 
 
@@ -61,7 +72,7 @@ func _fights() -> void:
 	ok("вторая ночь: тень снова грызёт", ph != null, "фаза %d" % Game.raid_phase)
 	if ph == null:
 		return
-	var scrap: int = player.inv.count_of(IDs.I.SCRAP)
+	var before: Array = _purse()
 	var took: float = 0.0
 	while took < REACTION:
 		took += await _step()
@@ -80,22 +91,56 @@ func _fights() -> void:
 			"фаза %d, «%s», %.1f с" % [Game.raid_phase, Game.raid_damage, took])
 	ok("все постройки целы", _broken() == 0, str(_broken()))
 	ok("плашка: отбит", RaidCommon.plate().contains("отбит"), "«%s»" % RaidCommon.plate())
-	ok("награда одна", player.inv.count_of(IDs.I.SCRAP) == scrap + 2, "%d → %d" % [scrap, player.inv.count_of(IDs.I.SCRAP)])
+	var for_kill: int = int(Balance.PHANTOM_FISH["echo"])   # рыбка за саму тень — как за любую
+	ok("награда: хлам и рыбки, один раз", _purse() == [before[0] + Balance.RAID_SCRAP, before[1] + Balance.RAID_FISH + for_kill],
+			"%s → %s" % [str(before), str(_purse())])
+	# Загрузил сохранение перед боем и отбил тот же налёт снова: рюкзак прежний, кошелёк общий.
+	var fish: int = int(_purse()[1])
+	Game.raid_reward_id -= 1
+	Threat._raid_finish(true)
+	ok("тот же налёт после загрузки рыбок второй раз не даёт", int(_purse()[1]) == fish, "%d → %d" % [fish, int(_purse()[1])])
 
 
-## Сторож прозвонил: тень убегает и за окно не возвращается — «не дошёл».
+## Сторож прозвонил без хозяина: тень убегает и за окно не возвращается — отбит, но награждать некого.
 func _scared() -> void:
 	player.global_position = World.cell_to_world(_home) + Vector2(-60.0 * World.TILE, 0.0)
 	var ph: Phantom = await _until_gnaw()
 	ok("третья ночь: тень грызёт", ph != null, "фаза %d" % Game.raid_phase)
 	if ph == null:
 		return
+	var before: Array = _purse()
 	ph.force_flee(Balance.GUARD_FLEE, World.cell_to_world(Game.raid_target))
 	var took: float = 0.0
 	while Game.raid_phase == 2 and took < 20.0:
 		took += await _step()
 	print("ЗАМЕР сторож прозвонил: налёт кончился через %.1f с, итог «%s»" % [took, Game.raid_damage])
-	ok("прогнали — не дошёл, всё цело", Game.raid_phase == 3 and Game.raid_damage == "" and _broken() == 0, Game.raid_damage)
+	ok("сторож прогнал — отбит, всё цело", Game.raid_phase == 3 and Game.raid_damage == "" and _broken() == 0
+			and RaidCommon.plate().contains("отбит"), "%s, «%s»" % [Game.raid_damage, RaidCommon.plate()])
+	ok("героя у двора не было — награды нет", _purse() == before, "%s → %s" % [str(before), str(_purse())])
+
+
+## Хозяин у двора прогнал грызущую тень сиреной, лапой не тронув, — это тоже отбитый налёт.
+func _siren() -> void:
+	player.global_position = World.cell_to_world(_home) + Vector2(-60.0 * World.TILE, 0.0)
+	var ph: Phantom = await _until_gnaw()
+	ok("ночь сирены: тень грызёт", ph != null, "фаза %d" % Game.raid_phase)
+	if ph == null:
+		return
+	var before: Array = _purse()
+	ph.force_flee(Balance.SIREN_TIME, World.cell_to_world(Game.raid_target))
+	var took: float = 0.0
+	while Game.raid_phase == 2 and took < 20.0:
+		player.global_position = World.cell_to_world(_home) + Vector2(-12.0 * World.TILE, -40.0)
+		player.vel = Vector2.ZERO
+		took += await _step()
+	ok("прогнал сиреной — отбит, награда та же, что за взмахи", Game.raid_phase == 3 and Game.raid_damage == ""
+			and _purse() == [before[0] + Balance.RAID_SCRAP, before[1] + Balance.RAID_FISH],
+			"%s → %s, %.1f с" % [str(before), str(_purse()), took])
+
+
+## Хлам в рюкзаке и рыбки за смену.
+func _purse() -> Array:
+	return [player.inv.count_of(IDs.I.SCRAP), Game.shift_fish]
 
 
 ## Удар сбивает тень, но надгрызенное не заживает; сохранение помнит, сколько она уже грызла.
