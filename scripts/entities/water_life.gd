@@ -87,7 +87,7 @@ func follow(li: int, cells: Array[Vector2i]) -> void:
 			k += 1
 
 
-## Дно под x: верх первой не-воды под уровнем озера (мировой y лапок рачка).
+## Дно под x: верх первой не-воды от ряда level вниз (мировой y лапок рачка).
 func _bottom_y(x: float, level: int) -> float:
 	var c: int = World.world_to_cell(Vector2(x, 0.0)).x
 	var y: int = level
@@ -169,7 +169,7 @@ func _process(delta: float) -> void:
 			if not _water_at(Vector2(nx + float(dir) * 4.0, pos.y - 4.0)) or fmod(_t + float(c["phase"]), 7.0) < delta:
 				dir = -dir
 			else:
-				pos = Vector2(nx, _bottom_y(nx, int(_place(int(c["lake"]))[2])))
+				pos = Vector2(nx, _bottom_y(nx, World.world_to_cell(pos).y))
 		c["pos"] = pos
 		c["dir"] = dir
 	queue_redraw()
