@@ -10768,6 +10768,10 @@ msgid "Розыгрыш: брызги зелья — и ты {form} на {s} с�
 msgstr "Şaka! İksir sıçradı — {s} saniye boyunca {form} oldun!"
 
 #: scripts/entities/player.gd
+msgid "Рыбка выпущена: %s. Пруд ожил, но для рыбака мал: долей воды, вёдер — %d."
+msgstr "Balık bırakıldı: %s. Gölet canlandı ama balıkçı için küçük: su ekle, kova: %d."
+
+#: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
 msgstr "Balık bırakıldı: %s. Göletin canlanması için iki tane yeter."
 
@@ -22676,6 +22680,18 @@ msgstr ", beslendi: iki kat hızlı büyüyor"
 #: scripts/world/farm_board.gd
 msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
 msgstr "Panayırda vardiya başına bir kez 2 buğdayı bir elmayla takas et"
+
+#: scripts/world/farm_board.gd
+msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
+msgstr ": buradaki balıkçı sayısı %d, ama balık yalnızca birine yetiyor — diğerlerine başka iş bul"
+
+#: scripts/world/farm_board.gd
+msgid ": лужа мала, почти весь улов уходит рыбаку за работу — переставь удочку к озеру"
+msgstr ": su birikintisi küçük, tutulan balığın neredeyse tamamı balıkçının ücretine gidiyor — oltayı göle taşı"
+
+#: scripts/world/farm_board.gd
+msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
+msgstr ": gölet küçük, tutulan balığın neredeyse tamamı balıkçının ücretine gidiyor — su ekle, kova: %d"
 
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
