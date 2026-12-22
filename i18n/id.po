@@ -18783,6 +18783,10 @@ msgid "Это метка базы"
 msgstr "Ini penanda markas"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Это твоя цель сейчас."
+msgstr "Ini tujuanmu sekarang."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЯЩИК ЗАКАЗА"
 msgstr "KOTAK PESANAN"
 
@@ -18948,6 +18952,10 @@ msgstr "ketuk — buat"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "ketuk — tumpukan milikmu"
+
+#: scripts/ui/inventory_panel.gd
+msgid "цель"
+msgstr "tujuan"
 
 #: scripts/ui/inventory_panel.gd
 msgid "↑ ↓ — выбрать рецепт. Enter — сделать."

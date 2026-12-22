@@ -18800,6 +18800,10 @@ msgid "Это метка базы"
 msgstr "Bu üs işareti"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Это твоя цель сейчас."
+msgstr "Şu anki hedefin bu."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЯЩИК ЗАКАЗА"
 msgstr "SİPARİŞ KUTUSU"
 
@@ -18967,6 +18971,10 @@ msgstr "dokun — yap"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "dokun — yığın senin"
+
+#: scripts/ui/inventory_panel.gd
+msgid "цель"
+msgstr "hedef"
 
 #: scripts/ui/inventory_panel.gd
 msgid "↑ ↓ — выбрать рецепт. Enter — сделать."

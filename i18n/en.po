@@ -18800,6 +18800,10 @@ msgid "Это метка базы"
 msgstr "It's the base marker"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Это твоя цель сейчас."
+msgstr "This is your goal right now."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЯЩИК ЗАКАЗА"
 msgstr "ORDER BOX"
 
@@ -18967,6 +18971,10 @@ msgstr "tap — make"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "tap — the stack is yours"
+
+#: scripts/ui/inventory_panel.gd
+msgid "цель"
+msgstr "goal"
 
 #: scripts/ui/inventory_panel.gd
 msgid "↑ ↓ — выбрать рецепт. Enter — сделать."

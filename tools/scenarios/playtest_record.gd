@@ -55,6 +55,27 @@ func run() -> void:
 	await wait(0.3)
 	ok("гибель записана один раз", log.deaths == 1, str(log.deaths))
 	ok("глава считает гибель для звезды", m.deaths == 1, str(m.deaths))
+	# Откат цели (запись ребёнка 21.12.2026): «Сделай доску склада» будто висела 14 минут, а карточка
+	# давно вернулась к брёвнам. Держится RETURN_SEC — строка «снова цель»; мелькнула — нет.
+	var hud: HUD = UI.hud
+	var real: String = hud.card_text
+	ok("у главы есть цель на карточке", real != "", real)
+	log.note_card(real, hud.card_have, hud.card_need)
+	log.note_card("Сделай доску склада", 0, 0)
+	log.note_card(real, hud.card_have, hud.card_need)
+	var line0: String = log._card_line
+	log._process(0.0)
+	var quick: String = log._card_line
+	for k in 5:
+		log.hold_card(PlaytestLog.RETURN_SEC / 4.0)
+	log._process(0.0)
+	ok("цель вернулась и держится %d с — строка «снова цель», мелькнула — строки нет" % int(PlaytestLog.RETURN_SEC),
+			line0 == "Сделай доску склада" and quick == line0 and log._card_line == real, "%s → %s" % [quick, log._card_line])
+	var held0: float = float(log.held[real][0])
+	log._away_from = log._now()
+	log.hold_card(100.0)
+	log._away_from = -1.0
+	ok("окно в фоне — минуты цели не идут", is_equal_approx(held0, float(log.held[real][0])), "%.1f с" % held0)
 	# Победа: звёзды без второй (гибель была), третья — по времени.
 	m.win()
 	await wait(0.5)
@@ -81,6 +102,9 @@ func run() -> void:
 	ok("в файле карточка по кругу — одной строкой, новый счёт — второй; прыжка времени нет",
 			text.count("цель: «Собери брёвна для склада» 0/6") == 1 and text.contains("«Собери брёвна для склада» 3/6")
 			and text.count("цель: «Зажми левую кнопку мыши на стволе»") == 1 and not text.contains("1684"))
+	var goals_at: int = text.find("## Сколько висела каждая цель")
+	ok("в файле: откат цели строкой и сколько висела каждая", text.contains("снова цель: «%s»" % real)
+			and goals_at > text.find("Итог:") and text.substr(goals_at).contains("- «%s» — " % real), text.substr(maxi(0, goals_at), 200))
 	DirAccess.remove_absolute(log_path)
 	if es != null:
 		es.hide_end()

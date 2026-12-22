@@ -1915,6 +1915,8 @@ func _update_state(delta: float) -> void:
 		if day_recap.visible:
 			day_recap.sync_goal(self)
 		_compute_tutorial()
+		if UI.panel != null and UI.panel.visible:
+			UI.panel.goals_sync()
 		_state_hash = hash([card_text, card_have, card_need, card_icon, card_at, card_mark_on,
 				tutorial_text, _voyage_card_active, tracker_title, tracker_detail, Game.help_hidden])
 	_update_card_look(delta)
@@ -2729,6 +2731,23 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 	card_need = maxi(0, need)
 	card_icon = icon
 	card_at = at if at is Vector2 else Vector2.INF
+
+
+## Предметы, рецепты которых карточка «Сейчас» зовёт сделать: сначала тот, что назван на ней
+## («Сделай медный слиток»), затем то, ради чего он нужен, — доска склада или сундук у неё
+## (Voyage.store_step), если в рюкзаке их ещё нет. Пусто — карточка молчит или ведёт к другому делу.
+## Их рецепты рюкзак показывает первыми и с пометкой «цель» (InventoryPanel).
+func recipe_goals() -> Array:
+	var out: Array = []
+	if card_text == "":
+		return out
+	if _card_recipe and card_icon > 0:
+		out.append(card_icon)
+	if _voyage_card_active and Game.voyage != null and is_instance_valid(player) and player.inv != null:
+		var store: int = int(Game.voyage.store_step)
+		if store != IDs.I.NONE and not out.has(store) and player.inv.count_of(store) == 0:
+			out.append(store)
+	return out
 
 
 ## Подсказка этапа. На тач длинная десктопная строка не влезает в плашку.
