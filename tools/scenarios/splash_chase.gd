@@ -7,7 +7,7 @@ extends ScenarioBase
 ## Раньше тень под птичкой разворачивалась раз в секунду (убегала от героя по X, а птичка над ней почти
 ## там же), а капля брала только половину скорости полёта и падала позади бегущей тени: на сиде 31337
 ## «как ребёнок» тратил до 15 с из 20 секунд пера и 32 капли на четыре старта, с упреждением — 13–15 с.
-## Теперь тень под героем держит направление (Phantom.THIEF_COMMIT), капля сохраняет скорость полёта
+## Теперь тень под героем держит направление (Phantom.RUN_COMMIT), капля сохраняет скорость полёта
 ## (BirdSplash.DRIFT), а брызги задевают тень рядом с каплей (BirdSplash.SPLAT_REACH). Проверки: оба пилота
 ## попадают на каждом старте за полсрока пера; тень под птичкой не мечется.
 
@@ -107,10 +107,10 @@ func _trial(naive: bool, side: int, gap: int, up: int) -> Dictionary:
 		if not is_instance_valid(shade) or shade.loot_fish == 0:
 			out["hit"] = is_instance_valid(shade) and shade.loot_fish == 0
 			break
-		# Разворот считаем, только когда тень бежит от птички, а та над ней (ближе THIEF_COMMIT по X):
+		# Разворот считаем, только когда тень бежит от птички, а та над ней (ближе RUN_COMMIT по X):
 		# блуждание до погони и разворот, когда птичка её обогнала, — не метание.
 		var sign_now: int = signi(int(shade.vel.x))
-		var above: bool = absf(player.global_position.x - shade.global_position.x) < Phantom.THIEF_COMMIT
+		var above: bool = absf(player.global_position.x - shade.global_position.x) < Phantom.RUN_COMMIT
 		if sign_now != 0 and last_sign != 0 and sign_now != last_sign and above and int(shade.state) == Phantom.St.FLEE:
 			out["flips"] = int(out["flips"]) + 1
 		if sign_now != 0:
