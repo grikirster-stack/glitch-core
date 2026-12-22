@@ -15,6 +15,11 @@ extends Node2D
 ##    хозяина (keep) — добыча, которая не влезла в полный рюкзак, и содержимое
 ##    снесённой постройки;
 ##  * перерисовка — только при смене счётчика (раньше — каждый кадр полёта).
+##
+## Пол под лежащей вещью выкопали или снесло взрывом — она падает дальше, вместе с кучкой и
+## мешком погибшего (_check_floor). Раньше легла — и больше не смотрела под ноги: после динамита
+## в воздухе висело до 25 вещей из 32, после атомной бомбы — 16 из 46, а мешок над своей же ямой
+## было не достать.
 
 ## Срок жизни несобранного предмета, с.
 const LIFETIME: float = 300.0
@@ -103,6 +108,10 @@ var net_kept: bool = false
 const BODY: Vector2 = Vector2(10.0, 10.0)
 ## Сколько раз предмет отскочил от резины (сценарии).
 var bounces: int = 0
+## При каком счёте смен твёрдости (World.solid_rev) вещь последний раз смотрела на пол под
+## собой; −1 — ещё не смотрела. Мир не менялся — и смотреть незачем: сотни лежащих вещей
+## платят за это одним сравнением чисел в кадре.
+var _floor_rev: int = -1
 
 var _ground_key: Vector3i = Vector3i(0, 0, -1)
 var _registered: bool = false
@@ -385,6 +394,12 @@ func _drop_bob() -> void:
 		_bob = 0.0
 
 
+## Где вещь лежит по физике, без покачивания: так она пишется в файл мира и уходит клиентам.
+## Записанная вместе с покачиванием, она сползала на пиксель с каждой загрузкой.
+func rest_pos() -> Vector2:
+	return Vector2(global_position.x, global_position.y - _bob)
+
+
 func _physics_process(delta: float) -> void:
 	if not Net.is_authority():   # СЕТЬ (ADR-002): подбор и слияние — на хосте
 		_net_puppet(delta)
@@ -418,15 +433,16 @@ func _physics_process(delta: float) -> void:
 		modulate.a = 1.0   # ждёт хозяина (keep): мигал — перестал
 	if dropped_by != 0:
 		_tick_dropped()
+	_check_floor()
+	# В сети взять вещь бывает некому (null): хозяин мешка погиб, а рядом чужие; друг в гостях, а
+	# тот, кто вещь выбросил, ещё не отошёл. Она всё равно падает и лежит: раньше так падал один
+	# мешок, а брошенная вещь застывала в воздухе прямо у лап.
 	var player: Node2D = _get_player()
-	if player == null:
-		_net_bag_fall(delta)   # СЕТЬ (MP-I): мешок падает, пока его некому поднять
-		return
 	# Погибший герой ничего не подбирает: мешок ждёт его на месте смерти. И герой в гостях
 	# (#949): он на карте домика, а раньше добыча с улицы летела к нему сквозь крышу.
 	# И тот, кто эту вещь выбросил, пока не отошёл от неё (#948).
-	var alive: bool = not bool(player.get("dead")) and not _indoors(player) and not held_from(player)
-	var d: float = global_position.distance_to(player.global_position)
+	var alive: bool = player != null and not bool(player.get("dead")) and not _indoors(player) and not held_from(player)
+	var d: float = global_position.distance_to(player.global_position) if player != null else INF
 	# Воткнувшаяся звёздочка издалека не летит в лапы: к ней подходят.
 	var reach: float = Balance.STAR_PICK_DIST if pinned else magnet_dist(player)
 	# Вещь, что ждёт хозяина (kept_for, #969), в лапы идёт только ему.
@@ -473,6 +489,35 @@ func _physics_process(delta: float) -> void:
 		return
 	if _fall(delta):
 		_land()
+
+
+## Мир сменился — держит ли пол лежащую вещь. Выкопали или снесло взрывом — падает дальше и
+## сливается с кучками там, где ляжет. Спящая кучка (KEEP_NAP) смотрит, когда проснётся.
+## Считает тот, кто считает подбор; у клиента вещь отпускает запись хоста.
+func _check_floor() -> void:
+	if not grounded or magnet or pinned or _floor_rev == World.solid_rev:
+		return
+	_floor_rev = World.solid_rev
+	if _has_floor():
+		return
+	_unregister()
+	_drop_bob()
+	grounded = false
+	vel = Vector2.ZERO
+	# Соседнюю клетку застроили по самый край вещи: зажатая сбоку, она бы не упала — «ложилась»
+	# бы в воздухе снова и снова. Подвинуть внутрь своей клетки.
+	if World.rect_solid(Rect2(global_position - BODY * 0.5, BODY)):
+		var room: float = (float(World.TILE) - BODY.x) * 0.5
+		var mid: float = World.cell_to_world(World.world_to_cell(global_position)).x
+		global_position.x = clampf(global_position.x, mid - room, mid + room)
+
+
+## Лежит ли вещь на полу: под ней хоть краем твёрдая клетка — или порода вокруг неё самой
+## (засыпало взрывом, застроили), тогда держит порода.
+func _has_floor() -> bool:
+	var at: Vector2 = rest_pos()
+	return World.rect_solid(Rect2(at.x - BODY.x * 0.5, at.y + BODY.y * 0.5 + 0.5, BODY.x, 1.0)) \
+			or World.is_solid_cell(World.world_to_cell(at))
 
 
 ## Мешок: переложить в инвентарь всё, что влезет; остаток ждёт в мешке.
@@ -706,8 +751,9 @@ func net_record(mine: bool = false) -> PackedByteArray:
 	b.resize(NET_RECORD_BYTES)
 	b[0] = item_id & 0xFF
 	b.encode_u16(1, clampi(count, 0, 0xFFFF))
-	b.encode_u16(3, NetCodec.pos_u16(global_position.x))
-	b.encode_u16(5, NetCodec.pos_u16(global_position.y))
+	var at: Vector2 = rest_pos()
+	b.encode_u16(3, NetCodec.pos_u16(at.x))
+	b.encode_u16(5, NetCodec.pos_u16(at.y))
 	b.encode_s16(7, clampi(roundi(vel.x), -32768, 32767))
 	b.encode_s16(9, clampi(roundi(vel.y), -32768, 32767))
 	b[11] = (NIF_GROUNDED if grounded else 0) | (NIF_DESPAWN if despawn else 0) \
@@ -725,6 +771,7 @@ func net_apply(b: PackedByteArray, p_bag: Array) -> bool:
 	item_id = b[0]
 	count = b.decode_u16(1)
 	global_position = Vector2(NetCodec.u16_pos(b.decode_u16(3)), NetCodec.u16_pos(b.decode_u16(5)))
+	_bob = 0.0
 	vel = Vector2(b.decode_s16(7), b.decode_s16(9))
 	grounded = (b[11] & NIF_GROUNDED) != 0
 	despawn = (b[11] & NIF_DESPAWN) != 0
@@ -838,11 +885,3 @@ func net_may_take(h: Node2D) -> bool:
 	if bag.is_empty() or bag_owner == 0 or age >= Balance.MP_BAG_OWNER_LOCK:
 		return true
 	return int(h.get("net_uid")) == bag_owner
-
-
-## Поднять мешок сейчас некому (владелец погиб, рядом чужие): он всё равно падает на пол.
-func _net_bag_fall(delta: float) -> void:
-	if bag.is_empty() or grounded or not Net.is_online():
-		return
-	if _fall(delta):
-		vel = Vector2.ZERO

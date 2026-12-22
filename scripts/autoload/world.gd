@@ -2496,6 +2496,9 @@ func _city_reveal() -> void:
 ## Могилки этого мира: записи Graves (сохранение, снимок входа, Msg.GRAVES).
 var graves: Array = []
 var _grave_nodes: Array = []
+## При каком счёте смен твёрдости (solid_rev) смотрели, держит ли земля могилки; −1 — список
+## сменился, смотреть заново.
+var _grave_rev: int = -1
 
 
 ## Поставить могилку (тот, кто считает урон). Старые сверх Graves.MAX уходят.
@@ -2617,13 +2620,42 @@ func send_graves() -> void:
 		Net.send(NetCodec.Msg.GRAVES, var_to_bytes(graves))
 
 
+## Землю под могилкой выкопали — она опускается на дно ямы (тот, кто считает мир): раньше камень
+## с надписью так и висел над ямой. Вид и надпись — по новому месту, как при переносе
+## (grave_put). Мир не менялся — смотреть незачем; после загрузки смотрим один раз: в старом
+## файле могилка могла повиснуть.
+func _graves_fall() -> void:
+	if _grave_rev == solid_rev:
+		return
+	_grave_rev = solid_rev
+	if graves.is_empty() or not Net.is_authority():
+		return
+	var fell: bool = false
+	for rec in graves:
+		if rec.has("lift"):
+			continue   # в лапах: её место — где поставят
+		var at: Vector2i = Vector2i(int(rec["x"]), int(rec["y"]))
+		var down: Vector2i = Graves.fall_to(at)
+		if down != at:
+			Graves.move_to(rec, down)
+			fell = true
+	if fell:
+		_rebuild_graves()
+		send_graves()
+
+
 func _rebuild_graves() -> void:
+	_grave_rev = -1
+	var was: Dictionary = {}   # seed могилки → где она стояла: ушла ниже — падает на глазах
 	for n in _grave_nodes:
 		if is_instance_valid(n):
+			if not n.rec.has("lift"):
+				was[int(n.rec.get("seed", 0))] = n.global_position
 			n.queue_free()
 	_grave_nodes.clear()
 	for r in graves:
 		var g: Grave = Grave.create(r)
+		g.fall_from(was.get(int(r["seed"]), g.position))
 		add_world_node(g)
 		_grave_nodes.append(g)
 
@@ -3293,6 +3325,7 @@ func _process(delta: float) -> void:
 		return   # взрыв считается по кадрам: пруд поднят, рельеф на полпути — воду и краску не трогаем
 	_paint_clock += delta
 	_tick_blast_paint()
+	_graves_fall()    # могилки над выкопанной ямой: работа только при смене твёрдости клеток
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя
 	_defense_tick(delta)   # оборона (#31): шлюзы и решётки, раз в 0.1 с
 	_beams_tick()     # луч (#164): не чаще раза в кадр, только если мир изменился

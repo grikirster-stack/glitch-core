@@ -25,9 +25,18 @@ const TONES: Dictionary = {
 	"bones": ["#D8B88A", "#A88A60", "#F0D8B0", "#EDE2C8"],   # Костяной край: песчаник, косточка
 }
 
+## Падает на дно ямы (fall_from), px/с²: как вещи (ItemEntity._fall).
+const FALL_PULL: float = 900.0
+## Сколько видна пыль из-под упавшей могилки, с.
+const DUST: float = 0.4
+
 var rec: Dictionary = {}
 var _t: float = 0.0
 var _seen: bool = false
+## Где могилка встанет, когда долетит (y); выше этой черты — ещё падает.
+var _rest_y: float = -INF
+var _fall_v: float = 0.0
+var _dust: float = 0.0
 var cv = null
 static var _baked: Dictionary = {}
 
@@ -39,6 +48,14 @@ static func create(r: Dictionary) -> Grave:
 	return g
 
 
+## Могилка стояла в точке from, а теперь её место ниже (землю под ней выкопали): долетает до него
+## на глазах. Встала в другом столбце — переставили, а не уронили: там и появится.
+func fall_from(from: Vector2) -> void:
+	if absf(from.x - position.x) < 1.0 and from.y < position.y:
+		_rest_y = position.y
+		position.y = from.y
+
+
 func _ready() -> void:
 	add_to_group("grave")
 	z_index = 1
@@ -46,16 +63,32 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_follow()
+	if rec.has("lift"):
+		_follow()
+	elif position.y < _rest_y:
+		_fall(delta)
 	_seen = UI.eye().distance_to(global_position) < 900.0   # герой или камера редактора карты
 	if not _seen:
 		return
 	_t += delta
+	_dust = maxf(0.0, _dust - delta)
 	if material == null:
 		var em: Node = get_tree().get_first_node_in_group("emission")
 		if em != null:
 			material = em.get("tile_material")   # кристалл, жар трещин и огоньки светятся ночью
 	queue_redraw()
+
+
+## Долетела до дна — стукнула и подняла пыль.
+func _fall(delta: float) -> void:
+	_fall_v += FALL_PULL * delta
+	position.y = minf(position.y + _fall_v * delta, _rest_y)
+	if position.y < _rest_y:
+		return
+	_fall_v = 0.0
+	_dust = DUST
+	if _seen:
+		Sfx.play_at("place", global_position, -10.0, 0.7)
 
 
 ## Могилка в лапах (Graves, «lift» — ник того, кто несёт): едет над головой героя, вдвое
@@ -365,3 +398,10 @@ func _live() -> void:
 	for k3 in n:
 		var fx: float = -9.0 + float(k3) * 3.0
 		PixelFlora.draw_flower(self, Vector2(fx, -3.0))
+	# Только что упала на дно ямы — пыль расходится от подножия.
+	if _dust > 0.0:
+		var gone: float = 1.0 - _dust / DUST
+		for k5 in 6:
+			var way: float = (1.0 if k5 % 2 == 0 else -1.0) * (8.0 + float(k5) * 1.5 + gone * 9.0)
+			cv.draw_rect(Rect2(Vector2(way, -2.0 - gone * float(2 + k5 % 3 * 2)).round(), Vector2(2, 2)),
+					Color(0.80, 0.72, 0.62, 1.0 - gone))

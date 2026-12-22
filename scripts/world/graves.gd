@@ -20,11 +20,17 @@ extends RefCounted
 ## новому месту, цветы и жизни — прежние. Мешок с хотбаром лежит, где упал: это вещи, а не
 ## могилка. В игре по сети переносят только свою могилку. Котик упал или ушёл из игры с
 ## могилкой в лапах — она встаёт там, где он был; в файл мира «lift» не пишется.
+##
+## Землю под могилкой выкопали — она опускается на дно ямы (fall_to, World._graves_fall):
+## раньше камень оставался висеть над ямой. Упал второй раз там же — вторая могилка встаёт
+## рядом с первой, а не в ту же клетку (beside).
 
 const MAX: int = 32
 const REACH: float = 30.0
 ## Перенос: на сколько клеток могилка опускается до земли, когда её ставят в воздух (ground_at).
 const FALL: int = 4
+## На сколько клеток вбок ищется место, когда в клетке уже стоит другая могилка (beside).
+const BESIDE: int = 3
 const MAX_FLOWERS: int = 6
 const SHAPES: Array = ["round", "cross", "obelisk", "paw", "heart", "fish"]
 const ENGRAVE: Array = ["paw", "fish", "heart", "nine", "star", "moon"]
@@ -65,6 +71,7 @@ static func make(pos: Vector2, nick: String, coat: int, day: int, cause: String)
 		c.y += 1
 	if not found:
 		return {}
+	c = beside(c)
 	water = water or World.get_tile(c.x, c.y) == IDs.T.WATER
 	var deaths: int = 0
 	for g in World.graves:
@@ -195,12 +202,47 @@ static func ground_at(c: Vector2i) -> Vector2i:
 
 
 static func _taken(c: Vector2i) -> bool:
-	if DB.tile_solid(World.get_tile(c.x, c.y)) or World.machines.has(c):
-		return true
+	return DB.tile_solid(World.get_tile(c.x, c.y)) or World.machines.has(c) or _grave_at(c)
+
+
+## Стоит ли в клетке c могилка (та, что в лапах, — не в счёт).
+static func _grave_at(c: Vector2i) -> bool:
 	for g in World.graves:
 		if int(g["x"]) == c.x and int(g["y"]) == c.y and not g.has("lift"):
 			return true
 	return false
+
+
+## Клетка c, а если в ней уже стоит другая могилка — свободная рядом, на той же земле, не дальше
+## BESIDE клеток и не за стеной. Рядом негде — та же клетка. Две могилки в одной клетке закрывали
+## друг друга: прочитать, положить цветок и забрать можно было только первую.
+static func beside(c: Vector2i) -> Vector2i:
+	if not _grave_at(c):
+		return c
+	var shut: Dictionary = {}   # в эту сторону стена — дальше не смотреть
+	for step in range(1, BESIDE + 1):
+		for side in [1, -1]:
+			var at: Vector2i = c + Vector2i(side * step, 0)
+			if shut.has(side) or at.x < 1 or at.x >= World.W - 1:
+				continue
+			if World.is_solid_cell(at):
+				shut[side] = true
+			elif World.is_solid_cell(at + Vector2i.DOWN) and not _taken(at):
+				return at
+	return c
+
+
+## Куда опустится могилка из клетки c, когда землю под ней убрали: вниз до первого пола. Земля на
+## месте или саму клетку застроили — та же клетка; дна нет — тоже.
+static func fall_to(c: Vector2i) -> Vector2i:
+	if World.is_solid_cell(c + Vector2i.DOWN) or World.is_solid_cell(c):
+		return c
+	var at: Vector2i = c + Vector2i.DOWN
+	while not World.is_solid_cell(at + Vector2i.DOWN):
+		at.y += 1
+		if at.y + 1 >= World.H:
+			return c
+	return beside(at)
 
 
 ## Можно ли герою с ником nick переносить могилку rec: в своей игре — любую (и ту, что
