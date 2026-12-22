@@ -130,8 +130,13 @@ var text_audit = null
 var _recipes_cache: Dictionary = {}     ## station -> Array
 ## Строки списка с тех пор, как окно открыли (аудит 2026-12, § 10): station -> рецепты в
 ## показанном порядке. Рецепт, который открыла новая находка, встаёт в конец, а не в середину,
-## где ребёнок кликает. Открыли окно заново — порядок снова как в DB.recipes.
+## где ребёнок кликает. Открыли окно заново — порядок снова как в DB.recipes, но рецепты цели
+## карточки «Сейчас» — первыми (_goals_first).
 var _rows_open: Dictionary = {}
+## Предметы, рецепты которых зовёт сделать карточка «Сейчас» (HUD.recipe_goals): строки с пометкой
+## «цель», при открытии окна — первыми. _goals_led — с какими целями список уже показывали с начала.
+var _goals: Array = []
+var _goals_led: Array = []
 ## Разделы, что сейчас стоят над списком (пусто — разделов нет), сколько открытых рецептов в
 ## каждом и рецепты выбранного раздела. Собраны по списку _cats_src для раздела _cats_cat
 ## (_cats_shot — список был подставлен кадром): сменилось что-то из трёх — собираем заново.
@@ -204,6 +209,7 @@ func open(p: Player) -> void:
 	chest = null
 	_bind_seen(p)
 	_rows_fresh()
+	_goals_lead()
 	visible = true
 	queue_redraw()
 
@@ -219,6 +225,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	chest = c
 	_bind_seen(p)
 	_rows_fresh()
+	_goals_lead()
 	visible = true
 	_chest_title = tr("ЯЩИК ЧЕРВЯ") if c is RequestBox else (tr("ЯЩИК ЗАКАЗА") if c is OrderBox else tr("СУНДУК"))
 	if c != null and c.neighbour() != null:
@@ -2324,6 +2331,12 @@ func _draw_recipe(r: Rect2, rec: Dictionary, picked: bool = false) -> void:
 	if (r.has_point(mouse_pos) and held.is_empty() and not _pick_on) or picked:
 		draw_rect(r, Color(1, 1, 1, 0.05))
 	draw_rect(r, Color(0.4, 0.9, 0.5, 0.7) if can else Color(1, 1, 1, 0.15), false, 1.0)
+	# Цель карточки «Сейчас»: тёплая полоска у значка, рамка и слово справа.
+	var goal: bool = _goals.has(out_id) and not bool(rec.get("free", false))
+	if goal:
+		draw_rect(r, Color(C_CHEST, 0.10))
+		draw_rect(r, Color(C_CHEST, 0.8), false, 1.0)
+		draw_rect(Rect2(r.position, Vector2(3.0, r.size.y)), C_CHEST)
 	if picked:
 		draw_rect(r.grow(2.0), C_PICK, false, 2.0)
 	# Вспышка после клика: зелёная — получилось, красная — нет.
@@ -2348,6 +2361,10 @@ func _draw_recipe(r: Rect2, rec: Dictionary, picked: bool = false) -> void:
 		"ok":
 			if picked:
 				tag = tr("A — сделать") if GamePad.active else tr("Enter — сделать")
+	# Чего не хватает, у строки цели говорят красные входы — слово справа отдано цели.
+	if goal and (code == "missing" or tag == ""):
+		tag = tr("цель")
+		tag_col = C_CHEST
 	var tw: float = 0.0
 	if tag != "":
 		tw = minf(_w(tag, UI.FONT["small"]), 170.0)
@@ -2701,6 +2718,8 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 		out.append(_line(Tr.s("Мастерская: бери сколько нужно."), C_DIM))
 		out.append(_line(tr("%s — стопка сразу в рюкзаке.") % (tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")), C_OK))
 		return out
+	if _goals.has(out_id):
+		out.append(_line(Tr.s("Это твоя цель сейчас."), C_CHEST))
 	if player != null and player.inv != null and not player.inv.has_seen(out_id):
 		var unlocks: String = ItemNotes.unlock_names(DB.recipes_opened_by(out_id, player))
 		if unlocks != "":
@@ -3034,14 +3053,60 @@ func _keep_rows(station: String, fresh: Array) -> Array:
 	for r in fresh:
 		if not kept.has(r):
 			rows.append(r)
+	if kept.is_empty():
+		rows = _goals_first(rows)
 	_rows_open[station] = rows
 	return rows
 
 
-## Окно открывают заново: список — в порядке DB.recipes, с открытыми в прошлый раз на своих местах.
+## Окно открывают заново: список — в порядке DB.recipes, рецепты цели карточки — первыми.
 func _rows_fresh() -> void:
 	_rows_open.clear()
 	_cache_size = -1
+	_goals = _goals_now()
+
+
+## Рецепты цели — в начало списка только что открытого окна. Запись игры ребёнка 21.12.2026:
+## карточка звала «Сделай доску склада», всё для неё было, а рюкзак, открытый клавишей, встретил
+## длинным списком, где она ничем не отличалась, — и брёвна ушли на доски.
+func _goals_first(rows: Array) -> Array:
+	var top: Array = []
+	for id in _goals:
+		for r in rows:
+			if int(r["out"]) == int(id):
+				top.append(r)
+	if top.is_empty():
+		return rows
+	for r in rows:
+		if not top.has(r):
+			top.append(r)
+	return top
+
+
+## Цель сменилась с прошлого открытия окна — список с начала и там, где её рецепт виден; та же —
+## прокрутка и раздел, выбранные игроком, остаются.
+func _goals_lead() -> void:
+	if _goals == _goals_led:
+		return
+	_goals_led = _goals.duplicate()
+	if _goals.is_empty():
+		return
+	scroll = 0
+	if cat != CraftCats.ALL and not CraftCats.in_cat(int(_goals[0]), cat):
+		set_cat(CraftCats.ALL)
+
+
+func _goals_now() -> Array:
+	return [] if Game.creative or UI.hud == null else UI.hud.recipe_goals()
+
+
+## HUD пересчитал карточку при открытом окне: пометка «цель» переходит на новый рецепт, а строки
+## стоят, где стояли (_keep_rows).
+func goals_sync() -> void:
+	var now: Array = _goals_now()
+	if now != _goals:
+		_goals = now
+		queue_redraw()
 
 
 func _max_scroll() -> int:

@@ -8,7 +8,9 @@ extends Node
 ##   * старт: режим, глава, сеть (клиент чьего сервера, хост), экран, касания;
 ##   * окно игры ушло в фон и вернулось — сколько простояло (простоем это не считается);
 ##   * мастерская ↔ обычная игра: в мастерской целей и обучения нет — их и в записи нет;
-##   * каждая новая цель карточки и подсказка под ней — где ребёнок был и что читал;
+##   * каждая новая цель карточки и подсказка под ней — где ребёнок был и что читал; карточка
+##     откатилась к прежней цели и держится RETURN_SEC — «снова цель»; в конце — сколько секунд
+##     висела каждая;
 ##   * простой: ни одного нажатия ≥ IDLE_SEC при живой игре — «скучал или потерялся»;
 ##   * гибель, итог главы и звёзды, перезапуск главы;
 ##   * свободная игра: первое волокно, налёты (фаза 1–3) и что сломано;
@@ -36,6 +38,12 @@ const HIDE_SEC: float = 120.0
 ## ребёнка (#1473) начиналась с «28:02» и «снова играет после 1684 с простоя», а итог звал
 ## одиннадцать минут игры сорока: время пришло из файла.
 const JUMP_SEC: float = 5.0
+## Карточка вернулась к цели, о которой уже писали, и держится столько секунд — строка «снова
+## цель». Без неё запись ребёнка 21.12.2026 говорила неправду: «Сделай доску склада» будто висела
+## 14 минут, а карточка через 2:44 откатилась на «Собери брёвна». Короче — мелькание «цель ↔ как».
+const RETURN_SEC: float = 20.0
+## Сколько целей называет сводка «Сколько висела каждая цель».
+const HELD_TOP: int = 12
 ## Отчего погиб котик (Player.death_cause, те же ключи, что у могилки) — словами (#1477).
 const CAUSE_WORDS: Dictionary = {
 	"fall": "упал с высоты",
@@ -76,6 +84,12 @@ var _last_time: float = 0.0
 ## записи ребёнка пятьдесят «целей» за одиннадцать минут были двумя (#1473). Строка — когда
 ## карточка новая или у неё сменился счёт.
 var _cards: Dictionary = {}
+## О какой карточке последняя строка записи и сколько секунд игры подряд висит нынешняя (_card).
+var _card_line: String = ""
+var _card_sec: float = 0.0
+## Сколько секунд игры карточка висела и сколько раз появлялась: текст → [секунды, разы]. Окно в
+## фоне и мастерская не в счёт.
+var held: Dictionary = {}
 ## Окно игры в фоне (свернули, переключились, экран заблокирован; телефон увёл игру) — с какой
 ## секунды записи (−1 — игра перед глазами) и сколько всего так простояла (#1514): «ушёл в другое
 ## окно» и «скучал за игрой» — разные вещи.
@@ -158,6 +172,10 @@ func _process(_delta: float) -> void:
 		var c: String = String(hud.get("card_text"))
 		if c != _card and c != "":
 			note_card(c, int(hud.get("card_have")), int(hud.get("card_need")))
+		elif c != "" and c != _card_line and _card_sec >= RETURN_SEC:
+			_cards[c] = int(hud.get("card_have"))
+			_card_line = c
+			_event("снова цель: «%s» %d/%d" % [c, int(hud.get("card_have")), int(hud.get("card_need"))])
 		var tut: String = String(hud.get("tutorial_text"))
 		if tut != _tut and tut != "":
 			_tut = tut
@@ -176,6 +194,7 @@ func _watch_workshop() -> void:
 		return
 	_workshop = Game.creative
 	_card = ""
+	_card_line = ""
 	_tut = ""
 	_event("мастерская: всё есть, целей и налётов нет" if _workshop else "обычная игра: снова цели и налёты")
 
@@ -188,11 +207,16 @@ func _where() -> String:
 ## Карточка сменилась на c: строка — если такой ещё не было или у неё другой счёт.
 func note_card(c: String, have: int, need: int) -> void:
 	_card = c
+	_card_sec = 0.0
+	if not held.has(c):
+		held[c] = [0.0, 0]
+	held[c][1] = int(held[c][1]) + 1
 	if _cards.has(c) and int(_cards[c]) == have:
 		return
 	if not _cards.has(c):
 		goals += 1
 	_cards[c] = have
+	_card_line = c
 	_event("цель: «%s» %d/%d" % [c, have, need])
 
 
@@ -249,6 +273,35 @@ func _watch_clock() -> void:
 	_last_time = t
 	if step > JUMP_SEC or step < 0.0:
 		_t0 += step
+	else:
+		hold_card(step)
+
+
+## Карточка провисела ещё sec секунд игры: в счёт её цели. Карточки на экране нет (спрятана,
+## экран итога) — не считаем.
+func hold_card(sec: float) -> void:
+	if _card == "" or _workshop or _away_from >= 0.0 or not held.has(_card):
+		return
+	var hud = UI.hud
+	if hud != null and String(hud.get("card_text")) != _card:
+		return
+	_card_sec += sec
+	held[_card][0] = float(held[_card][0]) + sec
+
+
+## Строки сводки «сколько висела каждая цель», дольше всех — первой: «- «Собери брёвна» — 41:20
+## (3 раза)». Цели короче секунды не называем.
+func held_lines() -> PackedStringArray:
+	var names: Array = held.keys().filter(func(c: String) -> bool: return float(held[c][0]) >= 1.0)
+	names.sort_custom(func(a: String, b: String) -> bool: return float(held[a][0]) > float(held[b][0]))
+	var out: PackedStringArray = []
+	for c in names.slice(0, HELD_TOP):
+		var n: int = int(held[c][1])
+		out.append("- «%s» — %s (%d %s)" % [c, PlayDiary.clock(float(held[c][0])), n,
+				Tr.n_source(n, ["раз", "раза", "раз"])])
+	if names.size() > HELD_TOP:
+		out.append("- и ещё целей: %d" % (names.size() - HELD_TOP))
+	return out
 
 
 func _watch_idle() -> void:
@@ -381,6 +434,13 @@ func _summary() -> void:
 			Tr.n_source(aways, ["раз", "раза", "раз"]), PlayDiary.clock(away_total)]
 	_line("Итог: %.0f с игры, целей %d, простоев ≥ %d с — %d (самый долгий %.0f с), гибелей %d%s." % [
 			_now(), goals, int(IDLE_SEC), idles, idle_max, deaths, away])
+	var goal_lines: PackedStringArray = held_lines()
+	if not goal_lines.is_empty():
+		_line("")
+		_line("## Сколько висела каждая цель")
+		_line("")
+		for l in goal_lines:
+			_line(l)
 	# Сводка дневника и карта пути (#1479).
 	var extra: PackedStringArray = diary.summary_lines()
 	if not extra.is_empty():
