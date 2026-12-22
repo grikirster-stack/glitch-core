@@ -34,6 +34,7 @@ func run() -> void:
 		print("ДВОРЫ ", WorldPack.title(), " · сид ", World.world_seed, " · секунд в смене ", Game.cycle_seconds())
 		break
 	_market_budget()
+	_first_parcel()
 	Game.rivalry_pilot = false
 	if not Game.fair.command(player, Fair.Act.JOIN)["ok"]:
 		ok("для соседей нашлось место", false)
@@ -71,9 +72,10 @@ func run() -> void:
 	for s in box.slots:
 		if not s.is_empty() and int(s.id) != fruit and int(s.id) != IDs.I.COAL:
 			other_goods += int(s.count)
-	ok("стартовый запас — товар этого края, первая посылка взяла из него не больше, чем было",
-			Stall.chest_count(box, fruit) > 0 and Stall.chest_count(box, fruit) <= 30 and other_goods == 0,
+	ok("стартовый запас — товар этого края, первая посылка взяла из него часть",
+			Stall.chest_count(box, fruit) > 0 and Stall.chest_count(box, fruit) < 30 and other_goods == 0,
 			"%d из 30, чужих товаров %d" % [Stall.chest_count(box, fruit), other_goods])
+	ok("первая посылка Ириски уже в пути: ракета улетела накануне", bool(Mail.state(Fair.Sites.TRADER_UID)["away"]))
 	var fisher: FishPail = World.machines[pond]
 	var merchant: FishPail = World.machines[market]
 	var caught := 0
@@ -87,8 +89,8 @@ func run() -> void:
 	# Ровные смены соседей (Mail.drips): очки каждой смены — для разброса.
 	var series := [[], []]
 	var drills := [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
-	# Первую посылку Ириска отправляет в день записи (FairYards.establish), если заказ края подходит под
-	# её запас: тогда первая ставка — почта.
+	# Первую посылку Ириска отправила накануне (Mail.set_out): первая ставка — почта, если половина её
+	# оплаты набирает на бонус.
 	var expected_focus := 2 if Game.fair.sites.expects_mail(Fair.FOCUS_MIN) else 1
 	_dawn()
 	for shift in SHIFTS:
@@ -150,7 +152,8 @@ func run() -> void:
 					if Fair.drill_with([yard, yard, yard], history.size(), Fair.best_shift(history)):
 						drills[bot][level] += 1
 		if shift == 1:
-			ok("Ириска не начинает с двух пустых смен: первая посылка уже в пути", scores[1] > 0, "за две смены %d" % scores[1])
+			ok("Ириска не начинает с пустой смены: первая посылка вернулась с оплатой на первом рассвете",
+					series[1][0] > 0 and scores[1] > series[1][0], "по сменам %s" % str(series[1]))
 		print("СМЕНА ", shift + 1, " ", lake_cash, " ", stall_cash, " остатки ", closing, " очки ", [a, b])
 	print("ХОЗЯЙСТВА улов ", caught, " прилавок ", sold, " почта ", shipped, " зарплаты лавки ", salaries,
 			" очки ", scores, " при постоянной ставке на прилавок ", fixed_stall)
@@ -168,6 +171,40 @@ func run() -> void:
 			"Снежок %d, Ириска %d из %d" % [drills[0][top], drills[1][top], windows])
 	_mail_limit()
 	finish()
+
+
+## Посылка кануна (Mail.set_out) уходит в любом мире: восемь краёв, по сорок миров в каждом. Раньше
+## она ждала, что вчерашний заказ сам попадёт на плоды Ириски, и не ушла в 25 мирах из 48 (#1516).
+func _first_parcel() -> void:
+	const UID := 990001
+	var biome: String = World.biome
+	var world_seed: int = World.world_seed
+	var stuck: Array = []
+	var yesterday: int = 0
+	for b in Biomes.ORDER:
+		World.biome = b
+		var fruit: int = Biomes.local_item(b, IDs.I.APPLE)
+		for s in range(1, 41):
+			World.world_seed = s
+			var box: Chest = Chest.new()
+			Workplace.stow(box, fruit, 30)
+			Workplace.stow(box, IDs.I.COAL, 4)
+			Game.farm.erase(UID)
+			if Mail.ready(Mail.make_orders(Mail._seed(UID, 0), b, {}), box).has(true):
+				yesterday += 1
+			var res: Dictionary = Mail.set_out(UID, 1, box)
+			var st: Dictionary = Mail.state(UID)
+			if (res["sent"] as Array).is_empty() or not bool(st["away"]) or int(st["due"]) < Fair.FOCUS_MIN \
+					or int(st["day"]) != 1 or (st["orders"] as Array).size() != Balance.MAIL_ORDERS \
+					or Stall.chest_count(box, fruit) >= 30:
+				stuck.append([b, s])
+			box.free()
+	Game.farm.erase(UID)
+	World.biome = biome
+	World.world_seed = world_seed
+	ok("посылка кануна уходит в любом мире всех восьми краёв", stuck.is_empty() and yesterday < 40 * Biomes.ORDER.size(),
+			"не ушла в %s; вчерашний заказ сам подошёл в %d из %d" % [str(stuck.slice(0, 5)), yesterday,
+			40 * Biomes.ORDER.size()])
 
 
 func _market_budget() -> void:

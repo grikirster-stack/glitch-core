@@ -189,9 +189,8 @@ func establish() -> bool:
 	# рассвете ярмарки. Раньше площадка в первый день только заводила заказы, ракета улетала на
 	# следующем рассвете, и первые смены у Ириски выходило 0 очков — прилавок давал две рыбки при
 	# двух зарплатах; в таблице она выглядела сломанной, а вызвать её было лёгкой победой (зонд
-	# ярмарки, #1516). Посылка — из её стартового запаса, по обычным заказам края.
-	Mail.dawn(TRADER_UID, Game.day_number - 1, box)
-	Mail.dawn(TRADER_UID, Game.day_number, box)
+	# ярмарки, #1516). Посылка — из её стартового запаса, по заказу края, который его просил.
+	Mail.set_out(TRADER_UID, Game.day_number, box)
 	var stall: Stall = _machine("Stall", market + SHOP, TRADER_UID)
 	stall.seller.follow_stall()
 	_hire(stall.seller, 1)
