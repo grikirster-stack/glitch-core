@@ -369,6 +369,16 @@ func beam_pass(_in_dir: int, _color: int) -> Array:
 	return []
 
 
+## Для датчика вплотную (BeamSensor, ADR-036): «ЯЩИК» — тут полно, «ПУСТО» — тут кончается.
+## Что это значит, каждая ёмкость говорит сама: сундук, копилка, пруд у удочки, топка, бочка.
+func sense_full() -> bool:
+	return false
+
+
+func sense_low() -> bool:
+	return false
+
+
 ## Полезная работа за кадр. Питания нет (#170): работа идёт на полной скорости.
 func work(delta: float) -> float:
 	work_time += delta

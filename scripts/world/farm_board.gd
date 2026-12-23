@@ -550,7 +550,7 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 		for place in places:
 			var rod: WorkRod = place as WorkRod
 			if rod == null or rod.water == Vector2i.ZERO or rod.fish_cap <= 0 or rod.fish_n < Balance.FISH_MIN \
-					or rod.why == Workplace.Why.LOCKED or not _fair_worker_for(rod, on_shift):
+					or rod.why == Workplace.Why.LOCKED or rod.told_stop() or not _fair_worker_for(rod, on_shift):
 				continue
 			if rod.linked_pail() != null and FishPail.room_of(rod.owner_uid) > 0:
 				live_rods.append(rod)
@@ -1165,6 +1165,8 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 				free = Tr.s("свободна: рыбачь своими лапами — или %s") % (Tr.s("работник придёт сам") if pooled else Tr.s("расколдуй котика-ниндзя"))
 				if miss != "":
 					free = Tr.s("рыбачь своими лапами; чтобы рыбачил работник — %s") % miss
+			elif w.told_stop():
+				free = Tr.s("%s; а пока — %s") % [Tr.s("свободно"), miss]
 			elif miss != "" and pooled and w.setup_problem() == "":
 				# Всё на месте, кроме копилки: место вне зон, и работники сюда не пойдут, пока
 				# хозяин не поставит копилку рядом. Это затор — «?».
@@ -1534,8 +1536,8 @@ static func work_mark(w: Workplace) -> int:
 			return Mark.OK if w.pay_ready() else Mark.ASK
 	if w.state == Workplace.St.WORK or w.why == Workplace.Why.NONE:
 		return Mark.OK
-	# Заказ выполнен — ждать нечего и делать ничего не надо.
-	if w.why == Workplace.Why.DONE:
+	# Заказ выполнен — ждать нечего и делать ничего не надо; красный луч — так велел хозяин.
+	if w.why == Workplace.Why.DONE or w.why == Workplace.Why.STOP:
 		return Mark.IDLE
 	return Mark.IDLE if w.why == Workplace.Why.NOTHING and not (w is WorkBench) else Mark.ASK
 

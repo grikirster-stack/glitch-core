@@ -512,9 +512,13 @@ static func reassign(from: Workplace, min_wait: float) -> bool:
 		return false
 	var best: Workplace = null
 	var best_score: float = -INF
+	var night: bool = Game.is_night()
 	for m in _open_places(from):
 		var w: Workplace = m
-		if w.want_time() < min_wait or w.work_why() != Workplace.Why.NONE:
+		if w.want_time() < min_wait or w.job_why() != Workplace.Why.NONE:
+			continue
+		# Ночью работают только под белым лучом (ADR-036): в темноте он лёг бы спать.
+		if night and not w.told_night():
 			continue
 		var score: float = w.want_time() - Balance.WORKER_WALK_WEIGHT * walk_secs(from, w)
 		if min_wait > 0.0 and score <= 0.0:
@@ -537,6 +541,9 @@ static func after_trip(from: Workplace) -> bool:
 		return true
 	if from == null or from.watch_time() < Balance.WORKER_WATCH:
 		return false
+	# Зелёный луч держит: пока тут есть дело, работник не уходит туда, где заждались.
+	if from.told_call() and from.job_why() == Workplace.Why.NONE:
+		return false
 	return reassign(from, Balance.WORKER_FAIR_WAIT)
 
 
@@ -547,19 +554,21 @@ static func answer_call(from: Workplace) -> bool:
 	if not Net.is_authority() or from == null or from.worker <= 0 or from.owner_uid < 0 or not from.joins_pool():
 		return false
 	# Сам на срочном деле — не уходит: покупатель ждёт его тут.
-	if from.urgent() and from.work_why() == Workplace.Why.NONE:
+	if from.urgent() and from.job_why() == Workplace.Why.NONE:
 		return false
 	var best: Workplace = null
 	var best_walk: float = INF
+	var night: bool = Game.is_night()   # ночью зовут только места под белым лучом
 	# Срочных мест мало (продавец у прилавка) — сначала дешёвое «зовёт ли», потом всё остальное:
 	# спрашивают каждую секунду у каждого работника без дела.
 	for m in places():
 		var w: Workplace = m
 		if w == from or w.worker > 0 or not w.urgent() or w.owner_uid != from.owner_uid or w._destroyed \
-				or not w.joins_pool() or not w.open_for_hire():
+				or not w.joins_pool() or not w.open_for_hire() \
+				or (night and not w.told_night()):
 			continue
 		var dc: Vector2i = w.cell - from.cell
-		if maxi(absi(dc.x), absi(dc.y)) > Balance.WORKER_SWITCH_CELLS or w.work_why() != Workplace.Why.NONE \
+		if maxi(absi(dc.x), absi(dc.y)) > Balance.WORKER_SWITCH_CELLS or w.job_why() != Workplace.Why.NONE \
 				or w.pail_problem() != "":
 			continue
 		var walk: float = walk_secs(from, w)
@@ -584,7 +593,7 @@ static func _closer_hand(place: Workplace, me: Workplace, my_walk: float) -> boo
 			continue
 		if w.state != Workplace.St.IDLE and w.state != Workplace.St.WORK:
 			continue
-		if w.urgent() and w.work_why() == Workplace.Why.NONE:
+		if w.urgent() and w.job_why() == Workplace.Why.NONE:
 			continue
 		var dc: Vector2i = w.cell - place.cell
 		if maxi(absi(dc.x), absi(dc.y)) > Balance.WORKER_SWITCH_CELLS:
@@ -615,7 +624,7 @@ static func spare_place(from: Workplace) -> Workplace:
 	for m in _open_places(from):
 		var w: Workplace = m
 		var dc: Vector2i = w.cell - from.cell
-		var d: int = absi(dc.x) + absi(dc.y) + (0 if w.work_why() == Workplace.Why.NONE else 1000)
+		var d: int = absi(dc.x) + absi(dc.y) + (0 if w.job_why() == Workplace.Why.NONE else 1000)
 		if d < best_d:
 			best_d = d
 			best = w

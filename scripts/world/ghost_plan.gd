@@ -22,10 +22,12 @@ extends Node2D
 
 ## Предметы, которые ставятся тайлом (дверь на луче), — и тайлы, которые считаются готовыми.
 const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN]}
-## Постройки логики, которые тетрадь запоминает («Запомнить мою схему»).
+## Постройки логики, которые тетрадь запоминает («Запомнить мою схему»), и рабочие места, которые
+## слушают луч (ADR-036): схема хозяйства — тоже схема.
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
-		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb"]
+		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb",
+		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
 const CAPTURE_UP: int = 10
@@ -747,7 +749,7 @@ static func label_shown(tag: String) -> String:
 ## Подписи клеток, которые ставит сама игра (label_of и встроенные страницы тетради).
 # i18n: таблица
 # TRANSLATORS: подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
-const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "→"]
+const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "ПУСТО", "→"]
 static var _label_re: RegEx = null
 
 

@@ -39,6 +39,15 @@ func buckets() -> int:
 	return int(floor(water + 0.0001))
 
 
+## Датчику вплотную (ADR-036): полна ли бочка и нет ли в ней даже ведра.
+func sense_full() -> bool:
+	return buckets() >= Balance.BARREL_CAP
+
+
+func sense_low() -> bool:
+	return buckets() <= 0
+
+
 ## Над бочкой BARREL_SKY_CELLS пустых клеток: дождю есть куда падать.
 func _open_sky() -> bool:
 	for dy in range(1, Balance.BARREL_SKY_CELLS + 1):

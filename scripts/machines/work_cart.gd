@@ -28,6 +28,7 @@ var _carry_n: int = 0
 
 
 func _init() -> void:
+	super()   # слушает луч
 	kind = "Cart"
 	can_turn = true
 	z_index = 3
@@ -165,6 +166,7 @@ func work_why() -> int:
 
 
 func _start_trip() -> void:
+	_finish_trip()   # груз прошлой ходки, прерванной сохранением
 	var plan: Dictionary = _plan()
 	if int(plan["why"]) != Why.NONE:
 		_go(St.IDLE, int(plan["why"]))
@@ -223,6 +225,14 @@ func _finish_trip() -> void:
 		# хозяина, которого нет в мире, ждёт его на земле — гостю в лапы не идёт.
 		put_out(_carry_id, left, global_position + Vector2(0.0, -6.0), src)
 	_carry_n = 0
+
+
+## Ходку прервали (закат, погас белый луч): груз не пропадает — обратно в сундук. Раньше его
+## затирала следующая ходка.
+func _go(s: int, w: int) -> void:
+	if state == St.WORK and s != St.WORK and _carry_n > 0 and Net.is_authority():
+		_finish_trip()
+	super(s, w)
 
 
 func _on_destroyed() -> void:
@@ -365,6 +375,8 @@ func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	if only != IDs.I.NONE:
 		d["only"] = only
+	if _carry_n > 0:
+		d["cargo"] = [_carry_id, _carry_n]
 	return d
 
 
@@ -372,6 +384,11 @@ func load_state(d: Dictionary) -> void:
 	super(d)
 	var id: int = int(d.get("only", IDs.I.NONE))
 	only = id if DB.item_defs.has(id) else IDs.I.NONE
+	_carry_n = 0
+	var cargo: Variant = d.get("cargo")
+	if cargo is Array and (cargo as Array).size() == 2 and DB.item_defs.has(int(cargo[0])):
+		_carry_id = int(cargo[0])
+		_carry_n = clampi(int(cargo[1]), 0, Balance.CART_LOAD)
 
 
 ## Хвост после хвоста рабочего места: образец груза u16.

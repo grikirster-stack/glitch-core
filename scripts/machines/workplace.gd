@@ -16,6 +16,8 @@ extends MachineBase
 ##     работника у занятого — когда тот отстоял вахту (WORKER_WATCH); срочное место (urgent:
 ##     покупатель ждёт, а хозяин далеко) зовёт ближнего сразу (Workers.answer_call). Дорога
 ##     до места в счёт. Сторож в этом не участвует: его работа — ночь.
+##   * Место слушает луч (ADR-036): красный — «стой», зелёный — «сюда», сильный белый — ночная
+##     смена. Тонкий луч огонька годится для красного и зелёного. Сторож лучей не слушает.
 ## Считает хост. Снял своё место — работник переходит на свободное, а нет его — ждёт
 ## (Game.workers_waiting) и переезжает на следующее, которое поставишь.
 
@@ -26,7 +28,17 @@ enum St { EMPTY, IDLE, WORK, REST, SLEEP, COME }
 ## и её там уже столько, сколько просили (OrderBox). Делать ничего не надо.
 ## LOCKED — сундук, из которого место берёт, заперт для него: хозяина сундука нет в мире
 ## выделенного сервера, а место — другого игрока (NetLapse.locked_for).
-enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING, DONE, LOCKED }
+## STOP — на место светит красный луч: «стой» (ADR-036).
+enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING, DONE, LOCKED, STOP }
+
+## Что место прочло в лучах последнего перестроения (light_cmd, биты): красный — «стой», зелёный —
+## «сюда», сильный белый — ночная смена.
+const LIGHT_STOP: int = 1
+const LIGHT_CALL: int = 2
+const LIGHT_NIGHT: int = 4
+const C_STOP: Color = Color("#FF5A5A")
+const C_CALL: Color = Color("#6BE86B")
+const C_NIGHT: Color = Color("#F4F0FF")
 
 const NET_TAIL: int = 8
 ## Доля простоя (idle_share): раньше стольких секунд смены у места с работником её нет — мало
@@ -100,6 +112,17 @@ var _path: PackedVector2Array = PackedVector2Array()
 var _path_len: float = 0.0
 var _path_for: Vector2i = Vector2i(9999, 9999)
 var _face: int = 1
+## Приказ света (биты LIGHT_*): каждый считает свои лучи сам, по сети не идёт.
+var light_cmd: int = 0
+var _light_now: int = 0
+## Хост: смена, за чью ночь уже уплачено (Balance.WORKER_NIGHT_PAY); −1 — ни за какую.
+var night_day: int = -1
+
+
+## Место слушает луч. Наследник, который его слушать должен, зовёт super() в своём _init.
+func _init() -> void:
+	beam_passer = true   # луч доходит до beam_pass; насквозь не идёт
+	beam_logic = true    # и тонкий луч огонька
 
 
 func has_time_animation() -> bool:
@@ -193,9 +216,10 @@ func want_time() -> float:
 
 ## Срочное ли тут дело: такое место зовёт ближнего работника сразу, не дожидаясь очереди и не
 ## глядя на его вахту (Workers.answer_call). Срочно то, что ждать не может: покупатель у
-## прилавка (WorkSeller) — его терпение идёт. Спрашивают, только когда дело есть.
+## прилавка (WorkSeller) — его терпение идёт; и место под зелёным лучом (told_call): хозяин сам
+## велел звать сюда первым. Спрашивают, только когда дело есть.
 func urgent() -> bool:
-	return false
+	return told_call()
 
 
 ## Сколько секунд работник уже стоит на этом месте (хост).
@@ -207,6 +231,63 @@ func watch_time() -> float:
 ## (WorkSeller): у запасного прилавка стоять незачем.
 func open_for_hire() -> bool:
 	return true
+
+
+# ------------------------------------------------------------------ СВЕТ (ADR-036)
+
+## Перед каждым проходом лучей: приказ прошлого прохода — в силу, копим новый.
+func beam_reset_inputs() -> void:
+	if light_cmd != _light_now:
+		light_cmd = _light_now
+		queue_redraw()
+	_light_now = 0
+
+
+## Луч у места. Цвет — точный: жёлтый — не «стой» и не «сюда», иначе смесь, что идёт мимо по
+## другому делу, командовала бы котиками.
+func beam_pass(_in_dir: int, color: int) -> Array:
+	match color & 7:
+		Beams.R:
+			_light_now |= LIGHT_STOP
+		Beams.G:
+			_light_now |= LIGHT_CALL
+		Beams.W:
+			if World.beams == null or not World.beams.thin_now():
+				_light_now |= LIGHT_NIGHT
+	return []
+
+
+## Красный луч: место стоит, рыбку за смену не берёт, работник уходит туда, где есть дело.
+func told_stop() -> bool:
+	return (light_cmd & LIGHT_STOP) != 0 and joins_pool()
+
+
+## Зелёный луч: место зовёт ближнего работника сразу и не отпускает, пока есть дело. Красный главнее.
+func told_call() -> bool:
+	return (light_cmd & (LIGHT_CALL | LIGHT_STOP)) == LIGHT_CALL and joins_pool()
+
+
+## Сильный белый луч: ночью тут работают — за рыбку сверх смены.
+func told_night() -> bool:
+	return (light_cmd & (LIGHT_NIGHT | LIGHT_STOP)) == LIGHT_NIGHT and joins_pool()
+
+
+## Идёт ли ночная смена (хост): за эту ночь уплачено, и белый луч горит. Погас — работник ложится,
+## загорелся снова — встаёт без новой платы.
+func night_on() -> bool:
+	return night_day == Game.day_number and told_night()
+
+
+## Есть ли дело с учётом света: красный луч — дела нет, что бы ни лежало рядом. По этому ответу
+## работники расходятся по местам (Workers.reassign).
+func job_why() -> int:
+	return Why.STOP if told_stop() else work_why()
+
+
+## Счёт на бумаге (AwayFarm): велит ли свет стоять сейчас. Лучей там не считают: свет — каким был,
+## когда хозяин ушёл (наследник: удочка с датчиком «ПУСТО» смотрит на свой пруд).
+func paper_stop() -> bool:
+	return told_stop()
 
 
 # ------------------------------------------------------------------ ХОЗЯИН
@@ -305,6 +386,7 @@ func send_worker(to: Workplace) -> void:
 	if worker <= 0 or to == null or to == self or to.worker > 0:
 		return
 	to.take_worker(worker - 1, paid_day, cell)
+	to.night_day = night_day   # и ночь оплачена котику, а не месту
 	_release()
 
 
@@ -317,6 +399,7 @@ func _release() -> void:
 	_idle_t = 0.0
 	_want_t = 0.0
 	_watch_t = 0.0
+	night_day = -1
 	_go(St.EMPTY, Why.NONE)
 	queue_redraw()
 
@@ -334,6 +417,8 @@ func dismiss() -> void:
 func take_worker(name_i: int, paid: int, from: Vector2i) -> void:
 	worker = posmod(name_i, Workers.NAMES.size()) + 1
 	paid_day = paid
+	night_day = -1
+	_pay_t = 0.0   # рыбку за смену, если её ещё не было, берёт сразу: иначе сел бы ждать на полпути
 	_idle_t = 0.0
 	_want_t = 0.0
 	_watch_t = 0.0
@@ -371,10 +456,12 @@ func _process(delta: float) -> void:
 		moved_day = Game.day_number
 		moved = 0
 	if _sleeps_now():
+		_try_night(delta)
+	if _sleeps_now():
 		if state != St.SLEEP:
 			progress = 0.0
 			trip_cells = Vector2i.ZERO
-			_go(St.SLEEP, Why.NONE)
+		_go(St.SLEEP, _night_why if told_night() else Why.NONE)
 		return
 	_note_shift(delta)
 	if paid_day != Game.day_number:
@@ -383,9 +470,11 @@ func _process(delta: float) -> void:
 			_pay_t = Balance.WORKER_PAY_CHECK
 			if _leave_zoneless():
 				return
-			_no_work = setup_missing()
+			_no_work = Why.STOP if told_stop() else setup_missing()
 			if _no_work == Why.NONE:
 				_try_pay()
+			elif Workers.reassign(self, 0.0):
+				return   # тут делать нечего, а на другом месте дело есть — рыбку возьмёт там
 		if paid_day != Game.day_number:
 			progress = 0.0
 			trip_cells = Vector2i.ZERO
@@ -418,7 +507,10 @@ func _process(delta: float) -> void:
 			Workers.after_trip(self)
 	elif _timer <= 0.0:
 		_timer = 1.0
-		_start_trip()
+		if told_stop():
+			_go(St.IDLE, Why.STOP)
+		else:
+			_start_trip()
 		if state == St.IDLE and why != Why.NONE:
 			# Дела тут нет: срочное место зовёт сразу; иначе подождал — и туда, где дело есть.
 			_idle_t += 1.0
@@ -433,9 +525,10 @@ func _process(delta: float) -> void:
 ## Хост: время смены у места с работником (не во сне) — в счёт доли простоя; стоит без дела —
 ## и в простой. Без дела — это нечего делать, сундук полон, нет припаса или цели, заказ
 ## выполнен, ждёт рыбку за смену; ходка и дорога сюда — дело. Счёт на бумаге (AwayFarm) —
-## мимо: доля — про смену, которую видно сейчас.
+## мимо: доля — про смену, которую видно сейчас. Красный луч — воля хозяина, не простой; ночь —
+## сверх смены.
 func _note_shift(delta: float) -> void:
-	if Game.on_paper or not joins_pool():
+	if Game.on_paper or not joins_pool() or Game.is_night() or told_stop():
 		return
 	if _shift_day != Game.day_number:
 		_shift_day = Game.day_number
@@ -467,12 +560,57 @@ func _tick_free(delta: float) -> void:
 	if _want_tick > 0.0:
 		return
 	_want_tick = 1.0
-	_want_t = _want_t + 1.0 if work_why() == Why.NONE else 0.0
+	_want_t = _want_t + 1.0 if job_why() == Why.NONE else 0.0
 
 
-## Спит ли работник сейчас: все — ночью, сторож — днём (наследник).
+## Спит ли работник сейчас: все — ночью (кроме ночной смены), сторож — днём (наследник).
 func _sleeps_now() -> bool:
-	return Game.is_night()
+	return Game.is_night() and not night_on()
+
+
+## Хост: почему под белым лучом ночью всё равно спят (NO_PAY — рыбок мало; другое — нет дела).
+var _night_why: int = Why.NONE
+
+
+## Ночь, работник спит, а на место светит сильный белый луч (хост): есть дело и рыбки — встаёт за
+## Balance.WORKER_NIGHT_PAY сверх смены. Рыбки к рассвету — каждому работнику хозяина за новую
+## смену — ночь не тратит: иначе утром хозяйство вставало бы из-за одной ночи верстака.
+func _try_night(delta: float) -> void:
+	if not told_night() or night_day == Game.day_number:
+		return
+	_pay_t -= delta
+	if _pay_t > 0.0:
+		return
+	_pay_t = Balance.WORKER_PAY_CHECK
+	if paid_day < Game.day_number:
+		_night_why = Why.NO_PAY
+		return
+	_night_why = job_why()
+	if _night_why != Why.NONE:
+		return
+	var pail: FishPail = linked_pail()
+	var dawn: int = Workers.pool_size(self) * Balance.WORKER_PAY
+	if pail == null or FishPail.treasury(owner_uid) < dawn + Balance.WORKER_NIGHT_PAY \
+			or not FishPail.pay(pail, owner_uid, Balance.WORKER_NIGHT_PAY):
+		_night_why = Why.NO_PAY
+		return
+	night_day = Game.day_number
+	_note_pay(Balance.WORKER_NIGHT_PAY)
+	var hero: Node2D = _owner_hero()
+	if hero != null and hero.has_method("tell") and not hero.has_meta("night_taught"):
+		hero.set_meta("night_taught", true)
+		hero.tell(Tr.pack("%s вышел в ночную смену: белый луч светит на место. За ночь — ещё рыбка из копилки.",
+				[worker_word()]), Color(0.75, 1.0, 0.7))
+
+
+## Рыбка уплачена работнику (хост): в счёт хозяйства и соперничества, сердечко и звук.
+func _note_pay(n: int) -> void:
+	Farm.note(owner_uid, "pay", n)
+	if owner_uid >= 0 and Game.rivalry_active() and is_instance_valid(Game.local_player) \
+			and owner_uid == WormPets.uid_of(Game.local_player):
+		Game.rivalry.note_wage(Game.day_number, worker, self is WorkRod, n)
+	_pet_t = 1.0
+	_sound("pickup", -12.0, 1.5)
 
 
 ## «спит до рассвета» — и когда проснётся (сторож — «до заката»).
@@ -482,6 +620,13 @@ func _sleep_text() -> String:
 
 ## То же словом для Tr.pack (наследник меняет слово).
 func _sleep_word() -> String:
+	# Белый луч горит, а котик спит: сказать почему — иначе ночная смена выглядит сломанной.
+	if not told_night():
+		return Tr.word("спит до рассвета")
+	if why == Why.NO_PAY:
+		return Tr.word("спит: на ночь мало рыбок")
+	if why != Why.NONE:
+		return Tr.word("спит: ночью тут нет дела")
 	return Tr.word("спит до рассвета")
 
 
@@ -491,12 +636,7 @@ func _try_pay() -> void:
 	var pail: FishPail = linked_pail()
 	if pail != null and FishPail.pay(pail, owner_uid, Balance.WORKER_PAY):
 		paid_day = Game.day_number
-		Farm.note(owner_uid, "pay", Balance.WORKER_PAY)
-		if owner_uid >= 0 and Game.rivalry_active() and is_instance_valid(Game.local_player) \
-				and owner_uid == WormPets.uid_of(Game.local_player):
-			Game.rivalry.note_wage(Game.day_number, worker, self is WorkRod, Balance.WORKER_PAY)
-		_pet_t = 1.0
-		_sound("pickup", -12.0, 1.5)
+		_note_pay(Balance.WORKER_PAY)
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
@@ -570,6 +710,8 @@ func lacks() -> String:
 
 ## То же словом для Tr.pack ("" — всего хватает).
 func lacks_word() -> String:
+	if told_stop():
+		return Tr.word("красный луч — стой")
 	var miss: String = setup_word()
 	return miss if miss != "" else pail_word()
 
@@ -1084,6 +1226,8 @@ func _why_word() -> String:
 			return Tr.word("ждёт: заказ выполнен")
 		Why.LOCKED:
 			return Tr.word("ждёт: сундук заперт")
+		Why.STOP:
+			return Tr.word("стоит: красный луч")
 	return Tr.word("работает")
 
 
@@ -1129,6 +1273,8 @@ func why_short() -> String:
 			return tr("заказ выполнен")
 		Why.LOCKED:
 			return tr("сундук заперт")
+		Why.STOP:
+			return tr("красный: стой")
 	return ""
 
 
@@ -1270,13 +1416,33 @@ func _notification(what: int) -> void:
 
 ## Таблички работника слоем над котиками: то, что записал _draw_worker в этот кадр.
 func _draw_tags() -> void:
-	if _tags.is_empty():
+	if light_cmd == 0 and _tags.is_empty():
 		return
 	_tag_layer.draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
+	_draw_order(_tag_layer)
 	for t in _tags:
 		Workers.draw_name(_tag_layer, t[0], String(t[1]))
 		if String(t[3]) != "":
 			Workers.draw_note(_tag_layer, t[2], String(t[3]))
+
+
+## Приказ света — знаком в углу клетки: красный квадрат «стой», зелёная стрелка «сюда», белый
+## полумесяц «ночная смена». Форма у каждого своя — цвет различают не все (ADR-030).
+func _draw_order(ci: CanvasItem) -> void:
+	if not (told_stop() or told_call() or told_night()):
+		return
+	var o: Vector2 = Vector2(4.0, -11.0)
+	ci.draw_rect(Rect2(o - Vector2(1.0, 1.0), Vector2(8.0, 8.0)), C_OUT)
+	if told_stop():
+		ci.draw_rect(Rect2(o + Vector2(1.0, 1.0), Vector2(4.0, 4.0)), C_STOP)
+	elif told_call():
+		ci.draw_rect(Rect2(o + Vector2(2.0, 0.0), Vector2(2.0, 6.0)), C_CALL)
+		ci.draw_rect(Rect2(o + Vector2(1.0, 1.0), Vector2(4.0, 1.0)), C_CALL)
+		ci.draw_rect(Rect2(o + Vector2(0.0, 2.0), Vector2(6.0, 1.0)), C_CALL)
+	else:
+		ci.draw_rect(Rect2(o + Vector2(1.0, 0.0), Vector2(3.0, 1.0)), C_NIGHT)
+		ci.draw_rect(Rect2(o + Vector2(0.0, 1.0), Vector2(2.0, 4.0)), C_NIGHT)
+		ci.draw_rect(Rect2(o + Vector2(1.0, 5.0), Vector2(3.0, 1.0)), C_NIGHT)
 
 
 ## Рамка работника, что стоит у своего места (ждёт, отдыхает, спит), в px мира; пустая —
@@ -1455,7 +1621,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(ix + 7.0, by - 1.0, 2.0, 1.0), Color(1, 1, 1, 0.9))
 		draw_rect(Rect2(ix + 8.0, by, 1.0, 2.0), Color(1, 1, 1, 0.9))
 		draw_rect(Rect2(ix + 7.0, by + 3.0, 1.0, 1.0), Color(1, 1, 1, 0.9))
-	elif state == St.IDLE and why != Why.NONE and fmod(_t, 1.6) < 1.2:
+	elif state == St.IDLE and why != Why.NONE and why != Why.STOP and fmod(_t, 1.6) < 1.2:
 		draw_rect(Rect2(ix + 3.0, at.y - 24.0, 2.0, 1.0), Color(1.0, 0.86, 0.4))
 		draw_rect(Rect2(ix + 4.0, at.y - 23.0, 1.0, 2.0), Color(1.0, 0.86, 0.4))
 		draw_rect(Rect2(ix + 3.0, at.y - 20.0, 1.0, 1.0), Color(1.0, 0.86, 0.4))
@@ -1476,6 +1642,11 @@ func save_state() -> Dictionary:
 	d["owner_nick"] = owner_nick
 	if worker > 0:
 		d["worker"] = {"name": worker - 1, "paid": paid_day, "moved": moved, "day": moved_day}
+		if night_day == Game.day_number:
+			(d["worker"] as Dictionary)["night"] = night_day
+	# Лучи после загрузки считаются в первом кадре, а счёт «пока тебя не было» — раньше них.
+	if light_cmd != 0:
+		d["light"] = light_cmd
 	return d
 
 
@@ -1489,11 +1660,14 @@ func load_state(d: Dictionary) -> void:
 		paid_day = int(w.get("paid", -1))
 		moved = clampi(int(w.get("moved", 0)), 0, 9999)
 		moved_day = int(w.get("day", -1))
+		night_day = int(w.get("night", -1))
 		state = St.IDLE
 	else:
 		worker = 0
 		state = St.EMPTY
 	why = Why.NONE
+	light_cmd = int(d.get("light", 0)) & (LIGHT_STOP | LIGHT_CALL | LIGHT_NIGHT)
+	_light_now = light_cmd
 	queue_redraw()
 
 
@@ -1501,7 +1675,7 @@ func load_state(d: Dictionary) -> void:
 ## работник u8 (0 — свободно) · метка хозяина u16 (0xFFFF — ничьё) · цель ходки dx, dy i8 ·
 ## перенесено за смену u8 (не больше 255) · доля простоя u8 (проценты, NET_IDLE_NONE — нет).
 ## Доля ходки — в progress базы. Бит 6 раньше был свободен: сборка, которая читает Why тремя
-## битами, причину LOCKED видит как «работает».
+## битами, причины LOCKED и STOP видит как «работает».
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
@@ -1525,7 +1699,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if st != state:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
-	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.LOCKED)
+	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.STOP)
 	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
 	var u: int = b.decode_u16(o + 2)
 	owner_uid = -1 if u == 0xFFFF else u

@@ -69,6 +69,18 @@ func _init() -> void:
 		slots[i] = ItemStack.new()
 
 
+## Датчику вплотную (ADR-036): «ЯЩИК» — нет пустой ячейки (BeamSensor.full_box), «ПУСТО» — пусто всё.
+func sense_full() -> bool:
+	return BeamSensor.full_box(self)
+
+
+func sense_low() -> bool:
+	for s in slots:
+		if not s.is_empty():
+			return false
+	return true
+
+
 func receive_item(item_id: int, count: int) -> int:
 	for s in slots:
 		if s.is_empty():

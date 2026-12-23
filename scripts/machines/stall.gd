@@ -766,6 +766,11 @@ func waiting() -> Dictionary:
 	return {}
 
 
+## «ПУСТО» для датчика вплотную (ADR-036): покупатель ждёт, а его товара в сундуках нет.
+func sense_low() -> bool:
+	return not waiting().is_empty() and servable(true).is_empty()
+
+
 ## Телефон: пока покупатель ждёт, плашка над хотбаром показывает заказ, а не «Забрать» (HUD).
 func touch_busy() -> bool:
 	return not waiting().is_empty()

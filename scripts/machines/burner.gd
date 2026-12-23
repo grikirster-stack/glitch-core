@@ -103,6 +103,15 @@ func fuel_units() -> int:
 	return n
 
 
+## Датчику вплотную (ADR-036): полна ли топка и догорает ли последнее (запаса нет).
+func sense_full() -> bool:
+	return fuel_units() >= FUEL_MAX
+
+
+func sense_low() -> bool:
+	return fuel_units() <= 0
+
+
 ## Принимает только топливо горелки (ключи Balance.FUEL).
 func input_accepts(item_id: int) -> bool:
 	return Balance.FUEL.has(item_id)

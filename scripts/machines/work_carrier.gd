@@ -321,7 +321,7 @@ func carrier_apply(b: PackedByteArray, o: int) -> void:
 	if st != state:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
-	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.LOCKED)
+	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.STOP)
 	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
 	trip_cells = Vector2i(b.decode_s8(o + 2), b.decode_s8(o + 3))
 	moved = int(b[o + 4])

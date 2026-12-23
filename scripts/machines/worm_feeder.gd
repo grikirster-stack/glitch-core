@@ -36,6 +36,15 @@ func food() -> int:
 	return stock.size() if Net.is_authority() else _net_food
 
 
+## Датчику вплотную (ADR-036): полна ли кормушка и пуста ли.
+func sense_full() -> bool:
+	return food() >= Balance.PET_FEEDER_CAP
+
+
+func sense_low() -> bool:
+	return food() <= 0
+
+
 func input_accepts(item_id: int) -> bool:
 	return WormPets.is_feed(item_id) and food() < Balance.PET_FEEDER_CAP
 
