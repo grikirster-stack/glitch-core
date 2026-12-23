@@ -59,16 +59,17 @@ func _mountain_route() -> void:
 	var hud: HUD = UI.hud
 	v._recount()
 	hud._compute_tracker()
+	# Первыми — цветы для Мятки: они растут на траве, а железо для Бабушки — в шахте.
 	ok("новый мир в Горах: поручения открывают Адский край, строкой — кто просит",
-			hud.card_text == "Собери припасы · %s" % DB.item_name(IDs.I.IRON_ORE)
+			hud.card_text == "Собери припасы · %s" % DB.item_name(IDs.I.FLOWER)
 			and hud.tracker_title.contains(Biomes.name_of(Biomes.HELL))
-			and hud.tracker_detail.contains(Village.npc_name(0))
-			and hud.card_have == 0 and hud.card_need == 12
+			and hud.tracker_detail.contains(Village.npc_name(Village.GARDENER))
+			and hud.card_have == 0 and hud.card_need == 5
 			and hud.tracker_detail.contains("Поручения 0/5"), hud.tracker_detail)
 	ok("у закрытого рейса ещё нет списка груза", v.target_biome() == "" and v.cargo_need.is_empty())
 	var was_touch := UI.touch_on
 	UI.touch_on = true
-	ok("на телефоне — счёт собранного", hud._card_line_text() == hud.card_text + "  0/12",
+	ok("на телефоне — счёт собранного", hud._card_line_text() == hud.card_text + "  0/5",
 			hud._card_line_text())
 	UI.touch_on = was_touch
 	for i in Biomes.TASKS_TO_OPEN:

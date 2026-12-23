@@ -5,6 +5,8 @@ extends ScenarioBase
 ##  * принёс часть — счёт с остатка;
 ##  * в рюкзаке хватает на поручение другого жителя — «Отнеси жителям» и стрелка к нему;
 ##  * отдал — карточка зовёт к тому, кому ещё не помогали: пять поручений — пять жителей;
+##  * кому не помогали — несколько: сначала то, что растёт на траве, потом шахта и поделки;
+##    E у куста рядом с жителем — цветы, раз карточка ведёт к ним; куст обобран — карточка ждёт цветов, а не прыгает в шахту; кустов в мире нет — шахта;
 ##  * руда — без стрелки (где жила, карточка не выдаёт), цветы — к кусту с цветами.
 
 const SNOW_LOGS: int = 15   # Village.BIOME_FIRST: дрова к печке
@@ -34,11 +36,73 @@ func run() -> void:
 	Game.village_talk(player, 0)
 	_card()
 	ok("отнёс часть — счёт с остатка", hud.card_have == 0 and hud.card_need == SNOW_LOGS - 8, _seen())
+	_easy_first()
 	_ready_elsewhere()
 	_five_cats()
 	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
 	finish()
+
+
+## Дрова отданы, у остальных — первые поручения: цветы с куста раньше медной руды из шахты, хотя
+## Рыжик в списке жителей стоит до Мятки. Мир потом — как был: Бабушка ждёт остаток брёвен.
+func _easy_first() -> void:
+	var granny: Array = Game.village[0]
+	Game.village[0] = [1, 0]
+	_card()
+	var bush: Plant = Game.voyage._nearest_source_plant(IDs.I.FLOWER)
+	ok("после дров — цветы с куста, а не руда", hud.card_text == "Собери припасы · Цветок" and bush != null
+			and hud.card_at == bush.reach_point(), _seen())
+	if bush != null:
+		_bush_by_cat(bush)
+	var flora: Dictionary = {}
+	for plant: Plant in World.plants:
+		if is_instance_valid(plant) and plant.kind == "bush":
+			flora[plant] = [Game.flora[plant.index], plant.alive]
+			Game.flora[plant.index] = 0
+	_card()
+	ok("кусты обобраны — карточка ждёт новых цветов", hud.card_text == "Собери припасы · Цветок"
+			and not hud.card_at.is_finite() and hud.tracker_detail.contains(Village.shown_name(Village.GARDENER)), _seen())
+	for plant: Plant in flora:
+		plant.alive = false
+	_card()
+	ok("кустов в мире нет — руда для Рыжика", hud.card_text == "Собери припасы · Медная руда", _seen())
+	for plant: Plant in flora:
+		Game.flora[plant.index] = flora[plant][0]
+		plant.alive = flora[plant][1]
+	Game.village[0] = granny
+	_card()
+
+
+## Куст вплотную к жителю («Снег», сид 777): пришёл за цветами по карточке — E срывает их, а не
+## заговаривает с Бабушкой; навёл курсор на неё или цветов уже нет — разговор.
+func _bush_by_cat(bush: Plant) -> void:
+	var granny = World.village_npcs[0]
+	var was_cat: Vector2 = granny.global_position
+	var was_player: Vector2 = player.global_position
+	var was_cell: Vector2i = player.building_cell
+	var flowers: int = Game.flora[bush.index]
+	granny.global_position = bush.global_position + Vector2(16.0, -8.0)
+	player.global_position = bush.reach_point() + Vector2(6.0, 0.0)
+	player.building_cell = Vector2i(-1, -1)
+	ok("куст у Бабушки: E — цветы, за которыми звала карточка", player.interact_target().get("plant", -1) == bush.index,
+			str(player.interact_target()))
+	player.building_cell = World.world_to_cell(bush.reach_point())
+	ok("курсор на кусте — тоже цветы", player.interact_target().get("plant", -1) == bush.index)
+	player.building_cell = World.world_to_cell(granny.global_position + Vector2(8.0, 0.0))
+	ok("курсор на Бабушке — разговор", String(player.interact_target().get("kind", "")) == Player.ET_CAT)
+	player.building_cell = Vector2i(-1, -1)
+	Game.flora[bush.index] = 0
+	ok("цветов на кусте нет — разговор", String(player.interact_target().get("kind", "")) == Player.ET_CAT)
+	Game.flora[bush.index] = flowers
+	var at: Vector2 = hud.card_at
+	hud.card_at = Vector2.INF
+	ok("карточка о другом — у куста с Бабушкой говорят, как раньше",
+			String(player.interact_target().get("kind", "")) == Player.ET_CAT)
+	hud.card_at = at
+	granny.global_position = was_cat
+	player.global_position = was_player
+	player.building_cell = was_cell
 
 
 ## Накопал руды для себя — её просит Рыжик: карточка ведёт к нему, хотя Бабушка ещё ждёт брёвна.

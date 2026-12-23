@@ -2105,7 +2105,9 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 
 ## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.
 ## Первым — житель, на чьё поручение в рюкзаке уже хватает; иначе — тот, кому помогали меньше
-## всех (поручения первого круга легче следующих), при равенстве — по порядку, с Бабушки.
+## всех (поручения первого круга легче следующих). При равенстве — сначала то, что растёт в этом
+## мире, а руда и поделки — потом: в «Снеге» карточка после брёвен звала в шахту за медью без
+## стрелки, хотя цветы для Мятки цвели рядом (прогон от 23.12.2026). Дальше — по порядку, с Бабушки.
 func _village_ask() -> Dictionary:
 	var hero = Game.player
 	var bag: Inventory = hero.inv if hero != null and is_instance_valid(hero) else null
@@ -2116,9 +2118,28 @@ func _village_ask() -> Dictionary:
 		var left: int = int(quest["need"]) - int(Game.village[i][1])
 		var have: int = bag.count_of(int(quest["item"])) if bag != null else 0
 		var ready: bool = have >= left
-		if pick.is_empty() or (ready and not pick["ready"]) or (ready == pick["ready"] and level < int(pick["level"])):
-			pick = {"who": i, "item": int(quest["item"]), "left": left, "have": have, "ready": ready, "level": level}
+		var grows: bool = _grows_here(int(quest["item"]))
+		var sooner: bool = pick.is_empty() or (ready and not pick["ready"])
+		if not sooner and ready == pick["ready"]:
+			sooner = level < int(pick["level"]) or (level == int(pick["level"]) and grows and not pick["grows"])
+		if sooner:
+			pick = {"who": i, "item": int(quest["item"]), "left": left, "have": have, "ready": ready, "level": level,
+					"grows": grows}
 	return pick
+
+
+## Есть ли в мире растение, с которого берут предмет item. Спелость не спрашиваем: обобранный куст
+## через полминуты снова в цвету, а карточка не должна тем временем перескочить в шахту и обратно.
+func _grows_here(item: int) -> bool:
+	for plant: Plant in World.plants:
+		if not is_instance_valid(plant) or not plant.alive:
+			continue
+		var kind: Dictionary = Plant.info(plant.kind)
+		if int(kind["item"]) == item:
+			return true
+		if not plant.no_chop and (int(kind["seed"]) == item or (item == IDs.I.LOG and int(kind["logs"]) > 0)):
+			return true
+	return false
 
 
 ## Ближайшее к герою растение (по шагам, с подъёмом в спрятанный Мурград), с которого берут предмет item: брёвна — любое дерево, плоды —
