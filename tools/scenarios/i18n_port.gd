@@ -29,6 +29,7 @@ class FakeVoyage:
 	var visited: Dictionary = {}
 	var block: String = ""
 	var orders: Array = []
+	var bag: String = ""
 
 	func port_mode() -> bool:
 		return port
@@ -41,6 +42,12 @@ class FakeVoyage:
 
 	func store_chests() -> Array:
 		return chests
+
+	func can_put_cargo() -> bool:
+		return bag != ""
+
+	func _cargo_in_bag() -> String:
+		return bag
 
 	func planet_locked() -> bool:
 		return lap
@@ -174,6 +181,9 @@ func _panel() -> Array:
 	# Кнопка: склад без сундуков, котолёт стоит, груз в трюме, бак полон, порт, порт даром.
 	_button(out, v)
 	v.chests = [null]
+	v.bag = "%s ×12" % Tr.s(DB.item_name(IDs.I.LOG))
+	_button(out, v)
+	v.bag = ""
 	v.rocket_cell = Vector2i(4, 4)
 	v.cargo_ready = true
 	_button(out, v)
@@ -239,10 +249,11 @@ func _check_panel(en: Array) -> void:
 	var hints: PackedStringArray = _all(en, "hint")
 	ok("заголовки и кнопки: «%s», «%s»" % [" / ".join(titles), " / ".join(captions)],
 			titles == PackedStringArray(["STORAGE — cargo for the catcopter", "PORT — catcopter ticket"])
-			and captions == PackedStringArray(["BUILD THE CATCOPTER!", "LOAD THE CATCOPTER!", "CARGO IN THE HOLD", "CARGO IN THE HOLD",
+			and captions == PackedStringArray(["BUILD THE CATCOPTER!", "DROP OFF THE CARGO!", "LOAD THE CATCOPTER!", "CARGO IN THE HOLD", "CARGO IN THE HOLD",
 				"HAND OVER THE TICKET!", "TICKET IN THE HOLD", "NO TICKET NEEDED"])
-			and hints[0].begins_with("Place chests") and hints[1].contains("up to %d squares" % Voyage.STORE_RADIUS)
-			and hints[3].begins_with("The tank is full") and _first(en, "count") == "✓ in the hold", " | ".join(hints))
+			and hints[0].begins_with("Place chests") and hints[1] == "From backpack to storage: Log ×12"
+			and hints[2].contains("up to %d squares" % Voyage.STORE_RADIUS)
+			and hints[4].begins_with("The tank is full") and _first(en, "count") == "✓ in the hold", " | ".join(hints))
 	var heads: PackedStringArray = _all(en, "head")
 	var blurbs: PackedStringArray = _all(en, "blurb")
 	var reasons: int = 0

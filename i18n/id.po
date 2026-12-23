@@ -21800,6 +21800,14 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "BANGUN KUCINGKOPTER!"
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "Dari ransel ke gudang: %s"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "TARUH MUATAN!"
+
+#: scripts/ui/storage_panel.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Pasang peti di dekat papan — itulah gudangnya."
 
@@ -25592,6 +25600,30 @@ msgstr "Tiket di palka! Kucingkopter terbang ke dunia “%s”: masuk kabin — 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s"
 msgstr "Ke peti · %s"
+
+#: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Disimpan di gudang: %s. Muatan %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Disimpan: %s. Sudah tak muat — pasang peti lagi di dekat papan."
+
+#: scripts/world/voyage.gd
+msgid "В рюкзаке нет груза из списка."
+msgstr "Tak ada muatan dari daftar di ransel."
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Peti gudang penuh — pasang satu lagi di dekat papan."
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Dekati papan gudang."
+
+#: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Buka papan · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"

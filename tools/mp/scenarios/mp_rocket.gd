@@ -1,13 +1,16 @@
 extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_rocket: котолёт по сети (docs/rocket.md) — вся компания летит вместе.
 ##
-## Хост ставит доску склада и сундук, кладёт груз и строит котолёт; сам садится в кабину.
+## Хост ставит доску склада и сундук; клиент сдаёт брёвна кнопкой «Сложить груз» (Act.CARGO_PUT) —
+## из рюкзака, который считает хост. Остальной груз кладёт хост и строит котолёт; сам садится в кабину.
 ## У клиента котолёт тоже стоит (кадр ROCKET), на борту 1 из 2 — ждём его. Клиент садится
 ## (InvOp.VOYAGE), хост жмёт кнопку: отсчёт, полёт, кадр TRAVEL — клиент строит мир «Снега»
 ## по сиду и просит снимок. После посадки у клиента тот же сид и биом, котолёт, рюкзак на
 ## месте, а дельты мира снова идут (хост ставит блок — клиент его видит).
 
 const MARK_ITEM: int = IDs.I.LAMP
+## Брёвен у клиента больше, чем просит груз, — на столько.
+const SPARE: int = 3
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -24,9 +27,20 @@ func run_host() -> void:
 			and MachineBase.place_machine("Chest", spot + Vector2i(1, 0)))
 	var chest: Chest = World.machines.get(spot + Vector2i(1, 0)) as Chest
 	await wait(0.4)
+	# Клиент сдаёт брёвна сам: лишнее остаётся у него.
+	var logs: int = int(v.cargo_need.get(IDs.I.LOG, 0))
+	var guest: Player = hero_of(0)
+	guest.inv.remove_id(IDs.I.LOG, guest.inv.count_of(IDs.I.LOG))
+	guest.inv.add(IDs.I.LOG, logs + SPARE)
+	ok("хост: клиент у доски склада", await teleport_proxy(guest, World.cell_to_world(spot), 6.0))
+	share_put("logs", logs)
+	await barrier("cargo")
+	await barrier("cargo_put")
+	ok("хост: брёвна клиента — в сундуке склада, лишние — у него", logs > 0 and int(v.cargo_have[IDs.I.LOG]) == logs
+			and guest.inv.count_of(IDs.I.LOG) == SPARE, "%s, у клиента %d" % [str(v.cargo_have), guest.inv.count_of(IDs.I.LOG)])
 	if chest != null:
 		for id in v.cargo_need:
-			chest.receive_item(int(id), int(v.cargo_need[id]))
+			chest.receive_item(int(id), int(v.cargo_need[id]) - int(v.cargo_have.get(id, 0)))
 	await wait(0.4)
 	ok("хост: груз собран", v.cargo_ready)
 	ok("хост: котолёт построен", v.build_rocket(me) == "" and v.rocket_cell.x >= 0)
@@ -73,7 +87,7 @@ func run_host() -> void:
 	for b in Biomes.ORDER:
 		Save.remove(v.park_slot(b))
 	Save.remove(v.main_slot())
-	share_clear(["rocket_door", "snow_seed", "tile"])
+	share_clear(["logs", "rocket_door", "snow_seed", "tile"])
 	finish()
 
 
@@ -82,6 +96,20 @@ func run_host() -> void:
 func run_client(i: int) -> void:
 	var v: Voyage = Game.voyage
 	player.invuln = 1.0e9
+	await barrier("cargo")
+	var logs: int = int(share_get("logs"))
+	ok("c%d: в рюкзаке груз — кнопка склада «Сложить груз»" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.LOG) == logs + SPARE and v.can_put_cargo(), 6.0),
+			"%d · %s" % [player.inv.count_of(IDs.I.LOG), str(v.cargo_need)])
+	UI.storage.open(player)
+	UI.storage.build()
+	ok("c%d: одно нажатие — брёвна на складе, лишние остались" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.LOG) == SPARE and int(v.cargo_have.get(IDs.I.LOG, 0)) == logs, 6.0),
+			"%d · %s" % [player.inv.count_of(IDs.I.LOG), str(v.cargo_have)])
+	ok("c%d: хост ответил уведомлением" % i, await wait_until(func() -> bool:
+		return note_has("Сложено на склад: "), 4.0))
+	UI.storage.close()
+	await barrier("cargo_put")
 	await barrier("rocket")
 	var marks: int = player.inv.count_of(MARK_ITEM)
 	ok("c%d: котолёт стоит и у клиента (ROCKET)" % i, await wait_until(func() -> bool:

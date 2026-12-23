@@ -21820,6 +21820,14 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "BUILD THE CATCOPTER!"
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "From backpack to storage: %s"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "DROP OFF THE CARGO!"
+
+#: scripts/ui/storage_panel.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Place chests next to the board — that is the storehouse."
 
@@ -25615,6 +25623,30 @@ msgstr "The ticket is in the hold! The catcopter is flying to world “%s”: ge
 #: scripts/world/voyage.gd
 msgid "В сундук · %s"
 msgstr "Into the chest · %s"
+
+#: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Put in storage: %s. Cargo %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Stored: %s. No more room — place another chest by the board."
+
+#: scripts/world/voyage.gd
+msgid "В рюкзаке нет груза из списка."
+msgstr "There is no cargo from the list in the backpack."
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "The storage chests are full — place one more next to the board."
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Come closer to the storage board."
+
+#: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Open the board · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
