@@ -24195,6 +24195,18 @@ msgstr "Os trabalhadores esperam um cofrinho"
 msgid "Накопай уголь"
 msgstr "Cave carvão"
 
+#: scripts/world/ore_goal.gd
+msgid "жила уже видна — иди по стрелке"
+msgstr "veio já visto: siga a seta"
+
+#: scripts/world/ore_goal.gd
+msgid "глубина подходит — копай вбок"
+msgstr "profundidade certa: cave para os lados"
+
+#: scripts/world/ore_goal.gd
+msgid "жилы — с глубины %d, ты на %d"
+msgstr "veios desde a profundidade %d, você em %d"
+
 #: scripts/world/arc_goal.gd
 msgid "Положи медную руду в горелку"
 msgstr "Coloque minério de cobre no queimador"
@@ -24234,10 +24246,6 @@ msgstr "o raio de um queimador acende os arcos"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "segure o combustível e aperte E no queimador"
-
-#: scripts/world/arc_goal.gd
-msgid "это топливо для горелки"
-msgstr "é combustível para o queimador"
 
 #: scripts/world/arc_goal.gd
 msgid "Возьми из сундука"

@@ -24195,6 +24195,18 @@ msgstr "İşçiler kumbara bekliyor"
 msgid "Накопай уголь"
 msgstr "Kömür kaz"
 
+#: scripts/world/ore_goal.gd
+msgid "жила уже видна — иди по стрелке"
+msgstr "damar görüldü — oku izle"
+
+#: scripts/world/ore_goal.gd
+msgid "глубина подходит — копай вбок"
+msgstr "derinlik uygun — yana kaz"
+
+#: scripts/world/ore_goal.gd
+msgid "жилы — с глубины %d, ты на %d"
+msgstr "damarlar %d derinlikten başlar, sen %d"
+
 #: scripts/world/arc_goal.gd
 msgid "Положи медную руду в горелку"
 msgstr "Yakıcıya bakır cevheri koy"
@@ -24234,10 +24246,6 @@ msgstr "yakıcının ışını çekirdeğin yaylarını yakar"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "yakıtı patine al ve yakıcıda E tuşuna bas"
-
-#: scripts/world/arc_goal.gd
-msgid "это топливо для горелки"
-msgstr "bu, yakıcının yakıtı"
 
 #: scripts/world/arc_goal.gd
 msgid "Возьми из сундука"

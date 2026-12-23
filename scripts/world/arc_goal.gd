@@ -140,8 +140,8 @@ static func _fetch_step(p, arc: int, color: int) -> Dictionary:
 	var chest: Dictionary = _chest_step(item, arc)
 	if not chest.is_empty():
 		return chest
-	return {"text": FUEL[color][1], "icon": item, "have": have, "need": need, "at": Vector2.INF,
-			"detail": _how(arc, "это топливо для горелки")}   # i18n: таблица
+	return {"text": FUEL[color][1], "icon": item, "have": have, "need": need, "at": OreGoal.seen_at(p, item),
+			"detail": _how(arc, OreGoal.words(p, item))}
 
 
 ## Вещь лежит в сундуке неподалёку — взять оттуда ({} — не лежит).

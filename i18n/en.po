@@ -24195,6 +24195,18 @@ msgstr "Workers need a fish bank"
 msgid "Накопай уголь"
 msgstr "Dig coal"
 
+#: scripts/world/ore_goal.gd
+msgid "жила уже видна — иди по стрелке"
+msgstr "vein already spotted — follow the arrow"
+
+#: scripts/world/ore_goal.gd
+msgid "глубина подходит — копай вбок"
+msgstr "right depth — dig sideways"
+
+#: scripts/world/ore_goal.gd
+msgid "жилы — с глубины %d, ты на %d"
+msgstr "veins from depth %d, you are at %d"
+
 #: scripts/world/arc_goal.gd
 msgid "Положи медную руду в горелку"
 msgstr "Put copper ore in the burner"
@@ -24234,10 +24246,6 @@ msgstr "a burner's beam lights the core's arcs"
 #: scripts/world/arc_goal.gd
 msgid "возьми топливо в лапу и нажми E у горелки"
 msgstr "hold the fuel and press E at the burner"
-
-#: scripts/world/arc_goal.gd
-msgid "это топливо для горелки"
-msgstr "this is fuel for the burner"
 
 #: scripts/world/arc_goal.gd
 msgid "Возьми из сундука"
