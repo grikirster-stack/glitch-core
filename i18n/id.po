@@ -19213,12 +19213,12 @@ msgid "Все птицы в альбоме — со всех краёв Мурр
 msgstr "Semua burung ada di album — dari setiap negeri Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Вы помирились. До рассвета вывеску больше не трогаем."
-msgstr "Kalian sudah berbaikan. Sampai fajar, papan nama tidak kita sentuh lagi."
+msgid "Вступить сейчас"
+msgstr "Ikut sekarang"
 
 #: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Keluar dan reset"
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "Kalian sudah berbaikan. Sampai fajar, papan nama tidak kita sentuh lagi."
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -19290,8 +19290,8 @@ msgid "Котят спасено: {n}"
 msgstr "Anak kucing diselamatkan: {n}"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "Siapa dapat ikan terbanyak per giliran — kamu atau tetangga?"
+msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
+msgstr "Siapa dapat ikan terbanyak per giliran — kamu atau tetangga? Ikut untuk seterusnya."
 
 #: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
@@ -19386,6 +19386,10 @@ msgstr "Perbaiki dengan batang kayu atau main sampai fajar: %d lagi."
 #: scripts/ui/journal_panel.gd
 msgid "Починить за бревно"
 msgstr "Perbaiki dengan batang kayu"
+
+#: scripts/ui/journal_panel.gd
+msgid "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."
+msgstr "Begitu kebunmu dapat 3 ikan dalam satu giliran, ia ikut bazar sendiri."
 
 #: scripts/ui/journal_panel.gd
 msgid "Проба с Пушком"
@@ -20611,6 +20615,18 @@ msgstr "File ini tak terbaca: hanya bisa dihapus."
 #: scripts/ui/main_menu.gd
 msgid "Язык · Language: %s"
 msgstr "Bahasa · Language: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: да"
+msgstr "Bazar tetangga: ya"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: нет"
+msgstr "Bazar tetangga: tidak"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."
+msgstr "Bazar: kebun siapa dapat ikan terbanyak per giliran. Tak bisa diubah nanti."
 
 #: scripts/ui/main_menu.gd
 msgid "Ячеек в хотбаре: %d"
@@ -23887,6 +23903,10 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Serbuan aktif saat fajar berikutnya yang tidak dilewati."
 
 #: scripts/world/farm_board.gd
+msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
+msgstr "Serbuan diizinkan. Kamu baru menyerbu — larangan baru bisa setelah satu fajar lagi."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Mulai dengan joran di tepi kolam dan celengan di dekatnya."
 
@@ -24336,8 +24356,8 @@ msgid "Ты впереди Снежка на %d очк."
 msgstr "Kamu unggul %d poin dari Kapas."
 
 #: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "Kamu tertinggal. Menyerah atau keluar dari bazar berarti bendera untuk lawanmu. Kamu masih bisa mengejar."
+msgid "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Kamu tidak unggul. Menyerah berarti bendera untuk lawanmu. Kamu masih bisa mengejar."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -25805,6 +25825,10 @@ msgid "%s вызывает тебя на вражду! Ответь в журн�
 msgstr "%s menantangmu berduel! Jawab lewat jurnal kebun sebelum fajar."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."
+msgstr "Kamu sudah menyerbu — kini giliran tetangga. Serbuan bisa dilarang setelah satu fajar lagi."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih kegiatan untuk besok di jurnal."
 
@@ -25969,6 +25993,10 @@ msgid "Снежок не сдаётся: углубил пруд и посади
 msgstr "Kapas tak menyerah: kolamnya diperdalam dan pohon apel kedua ditanam — kini pemancingnya dapat lebih banyak."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»)."
+msgstr "Kebunmu menghasilkan sendiri dan sudah ikut bazar! Tetangga dan poin ada di jurnal (J → “Kebun”)."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Kebunmu menghasilkan sendiri! Bertanding dengan tetangga (J → “Kebun” → “Ikut bazar”)."
 
@@ -26032,6 +26060,14 @@ msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelum
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Bazar berubah. Lihat jurnal."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
+msgstr "Bazar itu untuk seterusnya: tidak bisa keluar lalu mulai dari nol."
+
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "turun lewat sulur — uratnya di bawah tanah"
+
 #: scripts/world/ore_goal.gd
 msgid "глубина подходит — копай вбок"
 msgstr "kedalaman pas — gali ke samping"
@@ -26047,10 +26083,6 @@ msgstr "urat mulai kedalaman %d, kamu di %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "tidak bisa menggali di sini — ikuti panah"
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "turun lewat sulur — uratnya di bawah tanah"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
@@ -26427,10 +26459,6 @@ msgid "В сундук · %s %d/%d"
 msgstr "Ke peti · %s %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "Наверх, к лиане"
-msgstr "Naik dulu ke sulur"
-
-#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Naik lewat sulur"
 
@@ -26635,6 +26663,10 @@ msgstr "Tak ada penerbangan ke dunia “%s” saat ini (%s)."
 #: scripts/world/voyage.gd
 msgid "На борту %d из %d — ждём: %s."
 msgstr "Di dalam %d dari %d — menunggu: %s."
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Naik dulu ke sulur"
 
 #: scripts/world/voyage.gd
 msgid "Над котолётом нужно небо! Убери блоки над носом."

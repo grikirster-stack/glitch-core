@@ -19232,12 +19232,12 @@ msgid "Все птицы в альбоме — со всех краёв Мурр
 msgstr "Every bird is in the album — from every land of Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Вы помирились. До рассвета вывеску больше не трогаем."
-msgstr "You made up. Leave the sign alone until dawn."
+msgid "Вступить сейчас"
+msgstr "Join now"
 
 #: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Leave and reset"
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "You made up. Leave the sign alone until dawn."
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -19309,8 +19309,8 @@ msgid "Котят спасено: {n}"
 msgstr "Kittens rescued: {n}"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "Who earns more fish per shift — you or your neighbors?"
+msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
+msgstr "Who earns more fish per shift — you or your neighbors? Joining is for good."
 
 #: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
@@ -19405,6 +19405,10 @@ msgstr "Fix it with a log or wait for dawns in play: %d left."
 #: scripts/ui/journal_panel.gd
 msgid "Починить за бревно"
 msgstr "Fix with a log"
+
+#: scripts/ui/journal_panel.gd
+msgid "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."
+msgstr "Once your farm earns 3 fish in a shift, it joins the fair on its own."
 
 #: scripts/ui/journal_panel.gd
 msgid "Проба с Пушком"
@@ -20630,6 +20634,18 @@ msgstr "This file can't be read: you can only delete it."
 #: scripts/ui/main_menu.gd
 msgid "Язык · Language: %s"
 msgstr "Language: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: да"
+msgstr "Fair with neighbors: yes"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: нет"
+msgstr "Fair with neighbors: no"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."
+msgstr "The fair: whose farm earns more fish per shift. Can’t be changed later."
 
 #: scripts/ui/main_menu.gd
 msgid "Ячеек в хотбаре: %d"
@@ -23908,6 +23924,10 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Raids go live at the next dawn that isn’t skipped."
 
 #: scripts/world/farm_board.gd
+msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
+msgstr "Raids are on. You went on a raid, so you can forbid them only a dawn later."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Start with a rod by a pond and a fish bank nearby."
 
@@ -24357,8 +24377,8 @@ msgid "Ты впереди Снежка на %d очк."
 msgstr "You are %d pts. ahead of Snowball."
 
 #: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "You are behind. Giving up or leaving the fair hands the flag to your rival. You can still catch up."
+msgid "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "You are not ahead. Giving up hands the flag to your rival. You can still catch up."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -25828,6 +25848,10 @@ msgid "%s вызывает тебя на вражду! Ответь в журн�
 msgstr "%s challenges you to a feud! Reply in your farm journal before dawn."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."
+msgstr "You raided — now it’s your neighbor’s turn. You can forbid raids a dawn later."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s job in the journal."
 
@@ -25992,6 +26016,10 @@ msgid "Снежок не сдаётся: углубил пруд и посади
 msgstr "Snowball isn’t giving up: he dug his pond deeper and planted a second apple tree — now his fisher catches more."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»)."
+msgstr "Your farm earns on its own and has joined the fair! Neighbors and points are in the journal (J → “Farm”)."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Your farm earns on its own! Compete with your neighbors (J → “Farm” → “Join the fair”)."
 
@@ -26055,6 +26083,14 @@ msgstr "Fair · new farm record: %d pts on average over three shifts. It was %d.
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "The fair has changed. Check your journal."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
+msgstr "The fair is for good: you can’t leave and start the score over."
+
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "down the vine — the veins are underground"
+
 #: scripts/world/ore_goal.gd
 msgid "глубина подходит — копай вбок"
 msgstr "right depth — dig sideways"
@@ -26070,10 +26106,6 @@ msgstr "veins from depth %d, you are at %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "can't dig here — follow the arrow"
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "down the vine — the veins are underground"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
@@ -26450,10 +26482,6 @@ msgid "В сундук · %s %d/%d"
 msgstr "Into the chest · %s %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "Наверх, к лиане"
-msgstr "Climb up to the vine"
-
-#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Up the vine"
 
@@ -26658,6 +26686,10 @@ msgstr "No flight to world “%s” right now (%s)."
 #: scripts/world/voyage.gd
 msgid "На борту %d из %d — ждём: %s."
 msgstr "%d of %d aboard — waiting for: %s."
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Climb up to the vine"
 
 #: scripts/world/voyage.gd
 msgid "Над котолётом нужно небо! Убери блоки над носом."

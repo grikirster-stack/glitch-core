@@ -3222,6 +3222,12 @@ func _tap_menu3() -> void:
 	_tap(_menu.hardcore_box)
 	_ok("тап по «Хардкор»: включён", _menu.hardcore_box.button_pressed
 			and String(_menu.hardcore_box.text).ends_with("да"))
+	# Ярмарка — правило мира (ADR-034): выбирают здесь, до начала игры.
+	_ok("ярмарка в новом мире по умолчанию есть", _menu.fair_box.button_pressed and _menu.fair_box.text.ends_with("да")
+			and _menu.host_fair_box.button_pressed)
+	_tap(_menu.fair_box)
+	_ok("тап по «Ярмарка с соседями»: в этом мире её не будет", not _menu.fair_box.button_pressed
+			and _menu.fair_box.text.ends_with("нет"))
 	_menu.seed_edit.text = "4242"
 	_tap(_menu.single_button)
 

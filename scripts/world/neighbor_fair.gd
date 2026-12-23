@@ -109,13 +109,14 @@ static func clean_rule(raw: Variant) -> int:
 	return raw if raw is int and raw in [Rule.OPEN, Rule.FAIR, Rule.NONE] else Rule.OPEN
 
 
+## Для журнала сервера.
 static func rule_text(rule: int) -> String:
 	match rule:
 		Rule.FAIR:
-			return "есть, дворы входят сами"
+			return "есть, дворы входят сами"   # i18n: нет
 		Rule.NONE:
-			return "нет"
-	return "по желанию каждого, один раз и насовсем"
+			return "нет"   # i18n: нет
+	return "по желанию каждого, один раз и насовсем"   # i18n: нет
 
 
 func available() -> bool:

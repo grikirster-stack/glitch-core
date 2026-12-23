@@ -1157,8 +1157,9 @@ func run() -> void:
 	ok("первая победа, ботам начислены очки", me.get("history") == [39] and me["wins"] == 1
 			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"].size() == 1, str(me))
 	Game.fair.dawn(Game.day_number)
-	_dawn(true)
-	ok("повторный и пропущенный рассвет не меняют счёт", Game.fair.view(player).get("history") == [39])
+	Game.day_number += 1   # игроков в мире не было: смена не в счёт (гибель ночью — в счёт, fair_world_rule)
+	Game.fair.dawn(Game.day_number, true)
+	ok("повторный рассвет и рассвет без игроков не меняют счёт", Game.fair.view(player).get("history") == [39])
 	st = Mail.state(uid)
 	st["till"] -= 3
 	Mail.settle_till(uid, st)

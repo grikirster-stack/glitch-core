@@ -308,6 +308,8 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 		charge.snuff()
 	await wait_until(func() -> bool: return charges[0].lit(), 0.35)
 	ok("постоянный свет повторно не поджигает", charges[0].lights == 1 and charges[1].lights == 1)
+	ok("сходил в налёт — сразу запретить налёты нельзя", not Game.fair.command(player, Fair.Act.RAID_MODE, 0)["ok"]
+			and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.ON)
 	var state: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]["network_fair"]
 	var sites: Dictionary = Game.fair.sites.lots
 	Game.fair = Fair.new()
@@ -501,7 +503,8 @@ func _return_to_farm() -> void:
 	ok("выключение налётов не отменяет дуэль", await _seen("raid_mode", Fair.RaidMode.SAFE)
 			and Game.fair.view(player)["phase"] == Fair.Phase.READY)
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.LEAVE})
-	ok("после выхода таблица очищена", await wait_until(func() -> bool: return Game.fair.view(player).is_empty(), 8.0))
+	ok("выйти с ярмарки нельзя: хост отказал, таблица и вражда на месте", await wait_until(func() -> bool:
+		return notes_with("Ярмарка — насовсем") >= 1, 8.0) and Game.fair.view(player).get("phase") == Fair.Phase.READY)
 	await barrier("done")
 	finish()
 

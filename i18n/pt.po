@@ -19232,12 +19232,12 @@ msgid "Все птицы в альбоме — со всех краёв Мурр
 msgstr "Todos os pássaros estão no álbum — de cada terra de Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Вы помирились. До рассвета вывеску больше не трогаем."
-msgstr "Vocês fizeram as pazes. Até o amanhecer, não mexemos mais no letreiro."
+msgid "Вступить сейчас"
+msgstr "Entrar agora"
 
 #: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Sair e zerar"
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "Vocês fizeram as pazes. Até o amanhecer, não mexemos mais no letreiro."
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -19309,8 +19309,8 @@ msgid "Котят спасено: {n}"
 msgstr "Filhotes resgatados: {n}"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "Quem ganha mais peixes por turno, você ou os vizinhos?"
+msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
+msgstr "Quem ganha mais peixes por turno, você ou os vizinhos? É para sempre."
 
 #: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
@@ -19405,6 +19405,10 @@ msgstr "Conserte com um tronco ou jogue até amanhecer. Amanheceres que faltam: 
 #: scripts/ui/journal_panel.gd
 msgid "Починить за бревно"
 msgstr "Consertar com um tronco"
+
+#: scripts/ui/journal_panel.gd
+msgid "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."
+msgstr "Quando sua fazenda ganhar 3 peixes num turno, ela entra na feira sozinha."
 
 #: scripts/ui/journal_panel.gd
 msgid "Проба с Пушком"
@@ -20630,6 +20634,18 @@ msgstr "Este arquivo não pode ser lido: só dá para apagá-lo."
 #: scripts/ui/main_menu.gd
 msgid "Язык · Language: %s"
 msgstr "Idioma · Language: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: да"
+msgstr "Feira com vizinhos: sim"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: нет"
+msgstr "Feira com vizinhos: não"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."
+msgstr "A feira: qual fazenda ganha mais peixes por turno. Depois não dá para mudar."
 
 #: scripts/ui/main_menu.gd
 msgid "Ячеек в хотбаре: %d"
@@ -23908,6 +23924,10 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Os saques ficam disponíveis no próximo amanhecer que não for pulado."
 
 #: scripts/world/farm_board.gd
+msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
+msgstr "Os saques estão liberados. Você saqueou: só dá para proibir depois de mais um amanhecer."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Comece com uma vara de pescar perto de um laguinho e um cofrinho ao lado."
 
@@ -24357,8 +24377,8 @@ msgid "Ты впереди Снежка на %d очк."
 msgstr "Você está %d pts à frente do Floquinho."
 
 #: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "Você está atrás. Desistir ou sair da feira dá a bandeira ao rival. Ainda dá para virar."
+msgid "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Você não está à frente. Desistir dá a bandeira ao rival. Ainda dá para virar."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -25828,6 +25848,10 @@ msgid "%s вызывает тебя на вражду! Ответь в журн�
 msgstr "%s desafia você para um duelo! Responda no diário da fazenda antes do amanhecer."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."
+msgstr "Você saqueou: agora é a vez do vizinho. Dá para proibir os saques depois de mais um amanhecer."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
 
@@ -25992,6 +26016,10 @@ msgid "Снежок не сдаётся: углубил пруд и посади
 msgstr "Floquinho não desiste: aprofundou o lago e plantou outra macieira — agora o pescador dele pesca mais."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»)."
+msgstr "Sua fazenda ganha sozinha e entrou na feira! Vizinhos e pontos estão no diário (J → “Fazenda”)."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Sua fazenda já ganha sozinha! Dispute com os vizinhos (J → “Fazenda” → “Entrar na feira”)."
 
@@ -26055,6 +26083,14 @@ msgstr "Feira · novo recorde da fazenda: %d pts de média em três turnos. Ante
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "A feira mudou. Confira o diário."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
+msgstr "A feira é para sempre: não dá para sair e zerar a pontuação."
+
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "desça pelo cipó: os veios ficam debaixo da terra"
+
 #: scripts/world/ore_goal.gd
 msgid "глубина подходит — копай вбок"
 msgstr "profundidade certa: cave para os lados"
@@ -26070,10 +26106,6 @@ msgstr "veios desde a profundidade %d, você em %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "aqui não dá para cavar: siga a seta"
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "desça pelo cipó: os veios ficam debaixo da terra"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
@@ -26450,10 +26482,6 @@ msgid "В сундук · %s %d/%d"
 msgstr "No baú · %s %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "Наверх, к лиане"
-msgstr "Suba até o cipó"
-
-#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Suba pelo cipó"
 
@@ -26658,6 +26686,10 @@ msgstr "Agora não há voo para o mundo “%s” (%s)."
 #: scripts/world/voyage.gd
 msgid "На борту %d из %d — ждём: %s."
 msgstr "A bordo %d de %d — esperando: %s."
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Suba até o cipó"
 
 #: scripts/world/voyage.gd
 msgid "Над котолётом нужно небо! Убери блоки над носом."

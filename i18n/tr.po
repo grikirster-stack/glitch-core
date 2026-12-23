@@ -19232,12 +19232,12 @@ msgid "Все птицы в альбоме — со всех краёв Мурр
 msgstr "Bütün kuşlar albümde — Murra'nın her diyarından!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Вы помирились. До рассвета вывеску больше не трогаем."
-msgstr "Barıştınız. Şafağa kadar tabelaya dokunmuyoruz."
+msgid "Вступить сейчас"
+msgstr "Şimdi katıl"
 
 #: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Çık ve sıfırla"
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "Barıştınız. Şafağa kadar tabelaya dokunmuyoruz."
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -19309,8 +19309,8 @@ msgid "Котят спасено: {n}"
 msgstr "Kurtarılan yavru: {n}"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı?"
+msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
+msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı? Katılım kalıcıdır."
 
 #: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
@@ -19405,6 +19405,10 @@ msgstr "Bir kütükle onar ya da oynayarak şafağı bekle. Kalan şafak: %d."
 #: scripts/ui/journal_panel.gd
 msgid "Починить за бревно"
 msgstr "Kütükle onar"
+
+#: scripts/ui/journal_panel.gd
+msgid "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."
+msgstr "Çiftliğin bir vardiyada 3 balık kazanınca panayıra kendisi katılır."
 
 #: scripts/ui/journal_panel.gd
 msgid "Проба с Пушком"
@@ -20630,6 +20634,18 @@ msgstr "Bu dosya okunamıyor: yalnızca silinebilir."
 #: scripts/ui/main_menu.gd
 msgid "Язык · Language: %s"
 msgstr "Dil · Language: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: да"
+msgstr "Komşularla panayır: evet"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: нет"
+msgstr "Komşularla panayır: hayır"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."
+msgstr "Panayır: vardiyada kimin çiftliği daha çok balık kazanır. Sonradan değişmez."
 
 #: scripts/ui/main_menu.gd
 msgid "Ячеек в хотбаре: %d"
@@ -23908,6 +23924,10 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Baskınlar, atlanmayan bir sonraki şafakta açılır."
 
 #: scripts/world/farm_board.gd
+msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
+msgstr "Baskınlar açık. Sen baskın yaptın: ancak bir şafak sonra yasaklayabilirsin."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Bir göletin yanına olta, yakınına da kumbara koyarak başla."
 
@@ -24357,8 +24377,8 @@ msgid "Ты впереди Снежка на %d очк."
 msgstr "Kartopu'nun %d puan önündesin."
 
 #: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "Geridesin. Pes etmek ya da panayırdan çıkmak bayrağı rakibine verir. Hâlâ yetişebilirsin."
+msgid "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Önde değilsin. Pes etmek bayrağı rakibine verir. Hâlâ yetişebilirsin."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -25828,6 +25848,10 @@ msgid "%s вызывает тебя на вражду! Ответь в журн�
 msgstr "%s sana meydan okuyor! Şafaktan önce çiftlik defterinden yanıt ver."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."
+msgstr "Baskın yaptın, şimdi sıra komşunda. Baskınları bir şafak sonra yasaklayabilirsin."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden seç."
 
@@ -25992,6 +26016,10 @@ msgid "Снежок не сдаётся: углубил пруд и посади
 msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı dikti — balıkçısı artık daha çok tutuyor."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»)."
+msgstr "Çiftliğin kendi kendine kazanıyor ve panayıra katıldı! Komşular ve puanlar defterde (J → “Çiftlik”)."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Çiftliğin kendi kendine kazanıyor! Komşularınla yarış (J → “Çiftlik” → “Panayıra katıl”)."
 
@@ -26055,6 +26083,14 @@ msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Ö
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Panayır değişti. Defteri kontrol et."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
+msgstr "Panayır kalıcıdır: çıkıp puanı sıfırdan başlatamazsın."
+
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "sarmaşıktan aşağı — damarlar yerin altında"
+
 #: scripts/world/ore_goal.gd
 msgid "глубина подходит — копай вбок"
 msgstr "derinlik uygun — yana kaz"
@@ -26070,10 +26106,6 @@ msgstr "damarlar %d derinlikten başlar, sen %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "burada kazılmaz — oku izle"
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "sarmaşıktan aşağı — damarlar yerin altında"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
@@ -26450,10 +26482,6 @@ msgid "В сундук · %s %d/%d"
 msgstr "Sandığa · %s %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "Наверх, к лиане"
-msgstr "Yukarı, sarmaşığa"
-
-#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Sarmaşıktan yukarı"
 
@@ -26658,6 +26686,10 @@ msgstr "“%s” dünyası şu an %s — henüz sefer yok."
 #: scripts/world/voyage.gd
 msgid "На борту %d из %d — ждём: %s."
 msgstr "İçeride %d / %d — bekleniyor: %s."
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Yukarı, sarmaşığa"
 
 #: scripts/world/voyage.gd
 msgid "Над котолётом нужно небо! Убери блоки над носом."
