@@ -60,6 +60,7 @@ func _no_fair() -> void:
 	ok("мир без ярмарки: записаться нельзя", not Game.fair.command(player, Fair.Act.JOIN)["ok"] and not Game.fair.has_members())
 	ok("двор зарабатывает сам — о ярмарке ни слова", _shift([["fish", 5]]) == "" and Game.fair.view(player).is_empty())
 	var journal: JournalPanel = _journal()
+	ok("в записи прогона о ярмарке ни слова", PlaytestLog.fair_words(player) == "")
 	ok("в журнале ни кнопки, ни подписи, ни таблицы", not journal._block("rivalry_toggle").has_area()
 			and not journal._block("rivalry_invite").has_area() and not journal.board.has("rivalry_enabled")
 			and not journal.board.has("rivalry"))
@@ -76,6 +77,7 @@ func _auto_join() -> void:
 	journal.close()
 	ok("смена без выручки и с двумя рыбками — в ярмарку не зовёт", _shift([]) == "" and _shift([["fish", 2]]) == ""
 			and Game.fair.view(player).is_empty())
+	ok("запись прогона: двор ещё не вошёл", PlaytestLog.fair_words(player) == "ярмарка: двор в неё ещё не вошёл")
 	ok("двор сам принёс три рыбки — вошёл в ярмарку, строка на рассвете", _shift([["fish", 3], ["pay", 1]]) == JOINED
 			and Game.fair.has_members())
 	var me: Dictionary = Game.fair.view(player)
@@ -85,6 +87,9 @@ func _auto_join() -> void:
 	_dawn()
 	ok("первая же смена в счёте", (Game.fair.view(player)["history"] as Array).size() == 1
 			and int(Game.fair.view(player)["history"][0]) > 0, str(Game.fair.view(player).get("history")))
+	ok("запись прогона: очки, место и флажки", PlaytestLog.fair_words(player).begins_with(
+			"ярмарка: очков за последнюю смену %d, место " % int(Game.fair.view(player)["history"].back())),
+			PlaytestLog.fair_words(player))
 	ok("второй раз строки о входе нет", _shift([["fish", 4]]) == "")
 
 
