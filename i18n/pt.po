@@ -24808,6 +24808,14 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Já está pronto e no chão — pegue"
 
 #: scripts/world/farm_goal.gd
+msgid "Готовое лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Está no chão · pegue algo que sobra na mochila e aperte Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Готовое лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Está no chão · pegue algo que sobra na mochila e toque em “largar”"
+
+#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Dois bastam — depois eles se multiplicam sozinhos"
 

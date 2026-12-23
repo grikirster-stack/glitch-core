@@ -378,8 +378,13 @@ static func _lost(p, item: int) -> Dictionary:
 	var lost: ItemEntity = ItemEntity.near(p, item, GROUND_CELLS)
 	if lost == null:
 		return {}
-	return {"text": "Освободи место в рюкзаке" if p.inv.is_full() else "Подбери вещь с земли",   # i18n: таблица
-			"at": lost.global_position, "detail": Tr.s("Готовое лежит на земле — забери его")}
+	if not p.inv.is_full():
+		return {"text": "Подбери вещь с земли", "at": lost.global_position,   # i18n: таблица
+				"detail": Tr.s("Готовое лежит на земле — забери его")}
+	# Сундука у новичка в рейсе ещё нет, складывать некуда — сказать, как бросить лишнее.
+	return {"text": "Освободи место в рюкзаке", "at": lost.global_position,   # i18n: таблица
+			"detail": Tr.s("Готовое лежит на земле · лишнее возьми в рюкзаке и жми «бросить»") if UI.touch_on
+			else Tr.s("Готовое лежит на земле · лишнее возьми в рюкзаке и жми Q")}
 
 
 ## Шаг к вещи item, которой в рюкзаке нет: брёвна → руда → слиток → «сделай». {} — рецепт закрыт или

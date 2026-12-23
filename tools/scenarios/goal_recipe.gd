@@ -112,6 +112,8 @@ func run() -> void:
 			"%s · %s" % [hud.card_text, str(hud.recipe_goals())])
 	panel.close()
 
+	await _full_bag(hud, need)
+
 	# Мастерская: карточка пуста — и целей в рюкзаке нет.
 	_set_count(IDs.I.STORAGE, 0)
 	var creative0: bool = Game.creative
@@ -130,6 +132,41 @@ func run() -> void:
 	UI.hud.clear_notes()
 	player.invuln = 0.0
 	finish()
+
+
+## Рюкзак полон: сделанная доска склада лежит у ног, и карточка говорит о ней, а не о брёвнах на вторую
+## («Снег», сид 777, #1516). Игрок бросает стопку клавишей Q — доска прыгает в рюкзак.
+func _full_bag(hud: HUD, need: Dictionary) -> void:
+	_set_count(IDs.I.STORAGE, 0)
+	_set_count(IDs.I.COPPER_ORE, 0)
+	_set_count(IDs.I.LOG, int(need[IDs.I.LOG]) + 2)
+	_set_count(IDs.I.COPPER_INGOT, int(need[IDs.I.COPPER_INGOT]) + 1)
+	var had: int = player.inv.count_of(IDs.I.STONE)
+	while not player.inv.is_full():
+		player.inv.add(IDs.I.STONE, 50)
+	hud._compute_tracker()
+	var asked: String = hud.card_text
+	InvOps.do_craft(player, DB.find_recipe_for(IDs.I.STORAGE), null)
+	hud._compute_tracker()
+	ok("рюкзак полон, доска у ног — «Освободи место в рюкзаке», а не «Собери брёвна»", asked == "Сделай доску склада"
+			and player.inv.count_of(IDs.I.STORAGE) == 0 and hud.card_text == "Освободи место в рюкзаке"
+			and hud.card_at.distance_to(player.global_position) < 64.0
+			and hud.tracker_detail.ends_with("лишнее возьми в рюкзаке и жми Q"), "%s · %s" % [hud.card_text, hud.tracker_detail])
+	panel.open(player)
+	var threw: int = 0
+	for s in player.inv.size:
+		if threw == 0 and player.inv.get_slot(s).id == IDs.I.STONE:
+			threw = panel.drop_slot("inv", s, player.inv.get_slot(s).count)
+	panel.close()
+	for k in 40:
+		if player.inv.count_of(IDs.I.STORAGE) > 0:
+			break
+		await wait(0.1)
+	hud._compute_tracker()
+	ok("бросил стопку камня — доска в рюкзаке, «Поставь доску склада»", threw > 0
+			and hud.card_text == "Поставь доску склада", "брошено %d · %s" % [threw, hud.card_text])
+	_set_count(IDs.I.STORAGE, 0)
+	_set_count(IDs.I.STONE, had)
 
 
 func _first() -> int:

@@ -2196,6 +2196,10 @@ func _core_card(door: Vector2, title: String) -> Dictionary:
 	if p != null and is_instance_valid(p) and p.inv.count_of(icon) > 0:
 		return {"text": "Поставь ядро у котолёта", "icon": icon, "at": door, "title": title,   # i18n: таблица
 				"detail": Tr.s("Радужное ядро — не дальше %d клеток · %s") % [CORE_NEAR, fort_text()]}
+	if p != null and is_instance_valid(p):
+		var lost: Dictionary = FarmGoal._lost(p, icon)
+		if not lost.is_empty():
+			return {"title": title, "icon": icon}.merged(lost)
 	var from: Vector2 = p.global_position if p != null and is_instance_valid(p) else door
 	var chest: Vector2i = chest_with(icon, from)
 	if chest.x >= 0:
@@ -2234,6 +2238,11 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 	if p.inv.count_of(item) > 0:
 		return {"text": "Поставь доску склада" if board else "Поставь сундук у доски", "icon": item, "at": at,   # i18n: таблица
 				"title": title, "detail": Tr.s("Доска и сундук — в пределах %d клеток") % STORE_RADIUS}
+	# Рюкзак полон — готовая доска упала под ноги: забрать её, а не рубить деревья на вторую. В «Снеге»
+	# (сид 777, #1516) карточка откатывалась с «Сделай доску склада» на «Собери брёвна» 3/6.
+	var lost: Dictionary = FarmGoal._lost(p, item)
+	if not lost.is_empty():
+		return {"title": title, "icon": item}.merged(lost)
 	var inputs: Dictionary = DB.find_recipe_for(item)["in"]
 	var logs: int = p.inv.count_of(IDs.I.LOG)
 	if logs < int(inputs.get(IDs.I.LOG, 0)):
@@ -2257,6 +2266,9 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 	var ingots: int = p.inv.count_of(IDs.I.COPPER_INGOT)
 	var need: int = int(inputs[IDs.I.COPPER_INGOT])
 	if ingots < need:
+		lost = FarmGoal._lost(p, IDs.I.COPPER_INGOT)
+		if not lost.is_empty():
+			return {"title": title, "icon": IDs.I.COPPER_INGOT}.merged(lost)
 		var ore: int = p.inv.count_of(IDs.I.COPPER_ORE)
 		var per_ingot: int = int(DB.find_recipe_for(IDs.I.COPPER_INGOT)["in"][IDs.I.COPPER_ORE])
 		if ore < per_ingot:
