@@ -24,15 +24,15 @@ func run() -> void:
 	# не было ни релея, ни терминала, ни тайников руин.
 	_platform(row, bx - 36, bx - 18)
 
-	# ---- Зеркало: подсказка, короткое нажатие, удержание ------------------------
+	# ---- Призма (своего действия E у неё нет): подсказка, короткое нажатие, удержание ------------------------
 	var cell: Vector2i = Vector2i(bx - 34, row)
-	ok("зеркало поставлено", MachineBase.place_machine("Mirror", cell), str(cell))
+	ok("призма поставлена", MachineBase.place_machine("Prism", cell), str(cell))
 	var drill = World.machines.get(cell)
 	if drill == null:
 		finish()
 		return
-	var item: int = MachineBase.machine_item_id("Mirror")
-	ok("у зеркала есть предмет в базе", item != IDs.I.NONE, str(item))
+	var item: int = MachineBase.machine_item_id("Prism")
+	ok("у призмы есть предмет в базе", item != IDs.I.NONE, str(item))
 	_stand(cell)
 	player.inv.selected = empty_slot()
 	aim(World.cell_to_world(cell))
@@ -41,7 +41,7 @@ func run() -> void:
 	ok("подсказка — забрать постройку",
 			hud.hint_text == HUD.HINT_PICKUP % DB.item_name(item),
 			"«%s»" % hud.hint_text)
-	ok("рамка HUD — на зеркале", _mark_on(hud, drill.global_position), str(hud.mark_rect))
+	ok("рамка HUD — на призме", _mark_on(hud, drill.global_position), str(hud.mark_rect))
 
 	var n0: int = player.inv.count_of(item)
 	hold(KEY_E)
@@ -63,7 +63,7 @@ func run() -> void:
 
 	# ---- Неразборная постройка (кампания, тайники руин) --------------------------
 	var pcell: Vector2i = Vector2i(bx - 31, row)
-	ok("постройка поставлена", MachineBase.place_machine("Mirror", pcell), str(pcell))
+	ok("постройка поставлена", MachineBase.place_machine("Prism", pcell), str(pcell))
 	var perm = World.machines.get(pcell)
 	if perm == null:
 		finish()

@@ -5683,7 +5683,9 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 	var cell: Vector2i = _aim_cell(at)
 	var m = World.machines.get(cell)
 	# Датчик и огонёк соседа по ярмарке не крутят, а подсматривают (ET_SCHEME) — и в режиме «строить».
-	if placing and m != null and is_instance_valid(m) and bool(m.can_turn) and Game.fair.sites.scheme_at(cell) < 0:
+	# Зеркало поворачивается от тапа в обоих режимах («Тапни зеркало — оно повернётся», глава 2);
+	# раздваивает его кнопка E или значок «E» над ним.
+	if (placing or m is Mirror) and m != null and is_instance_valid(m) and bool(m.can_turn) and Game.fair.sites.scheme_at(cell) < 0:
 		return {}
 	# Цель E считается по клетке под указателем — как если бы курсор уже стоял здесь.
 	var was: Vector2i = building_cell
