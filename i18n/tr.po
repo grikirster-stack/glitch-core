@@ -21897,6 +21897,14 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "KEDİKOPTERİ KUR!"
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "Çantadan depoya: %s"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "YÜKÜ BIRAK!"
+
+#: scripts/ui/storage_panel.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Panonun yanına sandık koy — depo budur."
 
@@ -25700,6 +25708,30 @@ msgstr "Bilet ambarda! Kedikopter “%s” dünyasına uçuyor: kabine girin —
 #: scripts/world/voyage.gd
 msgid "В сундук · %s"
 msgstr "Sandığa · %s"
+
+#: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Depoya konuldu: %s. Yük %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Konuldu: %s. Daha fazla yer yok — panonun yanına bir sandık daha koy."
+
+#: scripts/world/voyage.gd
+msgid "В рюкзаке нет груза из списка."
+msgstr "Çantada listedeki yükten yok."
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Depo sandıkları dolu — panonun yanına bir tane daha koy."
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Depo panosuna yaklaş."
+
+#: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Panoyu aç · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"

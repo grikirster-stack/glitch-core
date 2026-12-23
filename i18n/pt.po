@@ -21897,6 +21897,14 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "CONSTRUIR O GATOCÓPTERO!"
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "Da mochila para o armazém: %s"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "DEIXAR A CARGA!"
+
+#: scripts/ui/storage_panel.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Ponha baús perto do quadro — esse é o armazém."
 
@@ -25700,6 +25708,30 @@ msgstr "A passagem está no porão! O gatocóptero voa para o mundo “%s”: en
 #: scripts/world/voyage.gd
 msgid "В сундук · %s"
 msgstr "No baú · %s"
+
+#: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Guardado no armazém: %s. Carga %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Guardado: %s. Não cabe mais — coloque outro baú ao lado do quadro."
+
+#: scripts/world/voyage.gd
+msgid "В рюкзаке нет груза из списка."
+msgstr "Não há carga da lista na mochila."
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Os baús do armazém estão cheios — coloque mais um ao lado do quadro."
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Chegue perto do quadro do armazém."
+
+#: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Abra o quadro · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"

@@ -107,7 +107,7 @@ func _carry() -> void:
 	var here: Vector2 = player.global_position
 	player.global_position = World.cell_to_world(_board)
 	ok("у склада, угля хватает — «Неси груз на склад»", _look() == "Неси груз на склад" and _hud.card_at == World.cell_to_world(_board), _seen())
-	ok("в строке — что положить", _hud.tracker_detail == "В сундук · Уголь ×20, Бревно ×19", _hud.tracker_detail)
+	ok("в строке — что положить", _hud.tracker_detail == "Открой доску · Уголь ×20, Бревно ×19", _hud.tracker_detail)
 	player.global_position = World.cell_to_world(_board + Vector2i(Voyage.STORE_RADIUS + 6, 0))
 	ok("отошёл — снова собирать", _look().begins_with("Собери груз · "), _seen())
 	var junk: int = 0

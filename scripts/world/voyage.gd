@@ -80,6 +80,9 @@ const CARGO_HOLD: float = 8.0
 const CARGO_LOOK: float = 0.5
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
 const CARGO_NAMES: int = 2
+## Сдать груз (put_cargo) можно не дальше стольких px от доски: окно склада закрывается на 90, остальное —
+## запас на задержку сети.
+const CARGO_REACH: float = 130.0
 ## Клиент созвездия: кругов по адресам мира назначения, потом — попыток вернуться туда,
 ## откуда летел. Мир назначения уже работает (спящий рейса не принимает), ждать нечего.
 const LINK_ROUNDS: int = 2
@@ -91,7 +94,7 @@ const LINK_PAD_SEARCH: int = 60
 ## прилетевший котолёт садится за её краем.
 const LINK_PAD_CAMP: int = 14
 ## Действия InvOp.VOYAGE.
-enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP, HOLD_PUT, HOLD_TAKE }
+enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP, HOLD_PUT, HOLD_TAKE, CARGO_PUT }
 
 signal changed
 ## Перелёт закончен: мир биома готов (сценарии и HUD).
@@ -601,6 +604,88 @@ func _cargo_cheer() -> void:
 		Game.notify(Tr.s("%s — на груз хватит! Собрано %d из %d") % [Tr.s(DB.item_name(int(id))),
 				cargo_lines_covered(), cargo_need.size()], Color(0.5, 1.0, 0.6), int(id))
 		Sfx.play("pickup", -10.0, 1.3)
+
+
+## Есть ли что сдать с доски: в рюкзаке у героя за этим экраном лежит то, чего не хватает в списке.
+## В порту созвездия нет: билет кладут в сундук порта руками.
+func can_put_cargo() -> bool:
+	return board_cell.x >= 0 and not cargo_ready and not port_mode() and not is_loaded() and _cargo_in_bag() != ""
+
+
+## «Сложить груз» (кнопка в окне склада): недостающее по списку — из рюкзака и быстрого ряда в сундуки
+## склада. Раньше груз носили в сундук по стопке: он копится в быстром ряду, а «Сложить всё» его не
+## трогает. Берётся ровно столько, сколько не хватает. Итог — строка герою.
+func put_cargo(hero) -> String:
+	if not Net.is_authority():
+		_send_cmd(Act.CARGO_PUT, 0)
+		return ""
+	if hero == null or not is_instance_valid(hero) or hero.dead:
+		return ""
+	_recount()
+	if board_cell.x < 0:
+		return "Нужна доска склада."   # i18n: таблица
+	if port_mode() or is_loaded() or cargo_ready:
+		return ""
+	if World.cell_to_world(board_cell).distance_to(hero.global_position) > CARGO_REACH:
+		return "Подойди к доске склада."   # i18n: таблица
+	var chests: Array = _cargo_chests()
+	if chests.is_empty():
+		return "Поставь сундуки рядом с доской — это и есть склад."   # i18n: таблица
+	var put: Array = []
+	var no_room: bool = false
+	for id in cargo_need:
+		var want: int = mini(int(cargo_need[id]) - int(cargo_have.get(id, 0)), hero.inv.count_of(int(id)))
+		if want <= 0:
+			continue
+		var moved: int = _bag_to_store(hero.inv, int(id), want, chests)
+		no_room = no_room or moved < want
+		if moved > 0:
+			put.append(Tr.pack("%s ×%d", [Tr.word(DB.item_name(int(id))), moved]))
+			PlayDiary.act(hero, "cargo", int(id), moved)
+	if put.is_empty():
+		if no_room:
+			return "Сундуки склада полны — поставь ещё один рядом с доской."   # i18n: таблица
+		return "В рюкзаке нет груза из списка."   # i18n: таблица
+	hero.inv.changed.emit()
+	for ch in chests:
+		ch.queue_redraw()
+	Sfx.play("place", -8.0, 1.1)
+	_recount()
+	if no_room:
+		return Tr.pack("Сложено: %s. Больше не влезло — поставь ещё сундук у доски.", [Tr.join(put)])
+	return Tr.pack("Сложено на склад: %s. Груз %d/%d.", [Tr.join(put), cargo_lines_done(), cargo_need.size()])
+
+
+## Куда класть груз: обычные сундуки склада; с замочком хозяина — только если других нет. Ящики заказа
+## и запроса — не склад, у них свой счёт.
+func _cargo_chests() -> Array:
+	var plain: Array = []
+	var stashed: Array = []
+	for ch in store_chests():
+		if ch.kind == "Chest":
+			(stashed if ch.stash else plain).append(ch)
+	return plain if not plain.is_empty() else stashed
+
+
+## Переложить n штук предмета из рюкзака по сундукам: сначала из рюкзака, быстрый ряд — последним.
+## Итог — сколько легло.
+func _bag_to_store(inv: Inventory, id: int, n: int, chests: Array) -> int:
+	var left: int = n
+	for i in range(inv.slots.size() - 1, -1, -1):
+		var s: ItemStack = inv.slots[i]
+		if left <= 0:
+			break
+		if s.id != id:
+			continue
+		var part: int = mini(s.count, left)
+		var rest: int = part
+		for ch in chests:
+			rest = Inventory.stack_into(ch.slots, id, rest, 0, -1, s.dna)
+		s.take(part - rest)
+		left -= part - rest
+		if rest > 0:
+			break   # места нет ни в одном сундуке
+	return n - left
 
 
 ## Доля собранного груза 0..1 (по штукам, каждая строка не больше своей нормы).
@@ -1838,7 +1923,8 @@ func card(always: bool = false) -> Dictionary:
 		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",   # i18n: таблица
 				"have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1),
 				"counter": Tr.s("Билет") if port_mode() else Tr.s("Груз"),
-				"icon": item, "at": at, "title": title, "detail": Tr.s("В сундук · %s") % bag if bag != "" else
+				"icon": item, "at": at, "title": title, "detail": (Tr.s("В сундук · %s") if port_mode()
+				else Tr.s("Открой доску · %s")) % bag if bag != "" else
 				Tr.s("В сундук · %s %d/%d") % [Tr.s(DB.item_name(item)), int(cargo_have.get(item, 0)),
 				int(cargo_need.get(item, 0))]}
 	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
@@ -2638,6 +2724,8 @@ func net_cmd(hero, act: int, arg: int) -> String:
 			said = request_launch(hero)
 		Act.BUILD:
 			said = build_rocket(hero)
+		Act.CARGO_PUT:
+			said = put_cargo(hero)
 		Act.TARGET:
 			if arg >= LINK_ARG and arg - LINK_ARG < links.size():
 				said = pick_target(hero, LINK + String(links[arg - LINK_ARG].get("id", "")))
