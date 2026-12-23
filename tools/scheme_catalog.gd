@@ -20,6 +20,7 @@ const GROUPS: Array = [
 	["Музыка и подарки", ["jingle", "morning_gift"]],
 	["Память и счёт", ["every_fourth", "binary", "hall_switch", "set_reset", "color_register"]],
 	["Нейроны и сети", ["neuron_lock", "vote", "half_adder", "lock9"]],
+	["Простой компьютер", ["full_adder", "digit", "screen"]],
 ]
 
 var _elapsed: float = 0.0
@@ -89,7 +90,7 @@ func _run() -> void:
 			var s: Dictionary = by_id[String(id)]
 			number += 1
 			var sz: Vector2i = lib.size_of(s)
-			lib.clear(o, 30, 14)
+			lib.clear(o, 30, 16)
 			for x in range(o.x - 6, o.x + 34):   # небо вокруг и пол под нижним рядом схемы
 				for y in range(o.y - 4, o.y + 16):
 					world.set_tile(x, y, IDs.T.STONE if y == o.y + sz.y else IDs.T.AIR)
@@ -99,6 +100,8 @@ func _run() -> void:
 			await _demo(lib, s, o)
 			world.beams.mark_dirty()
 			var zoom: float = 4.0 if sz.x <= 17 else 3.0
+			if sz.y > 11:
+				zoom = 3.0   # высокая схема (цифра) при четырёх не влезает в кадр
 			cam.zoom = Vector2(zoom, zoom)
 			var mid: Vector2 = (Vector2(o) + Vector2(sz) * 0.5) * float(world.TILE)
 			player.global_position = mid
