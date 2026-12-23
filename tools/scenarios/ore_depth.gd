@@ -188,6 +188,19 @@ func _from_under(x: int, top: int) -> void:
 	ok("под стеной улицы — вверх", OreGoal.around(Vector2i(x - 1, low), goal) == Vector2i(x - 1, goal.y),
 			str(OreGoal.around(Vector2i(x - 1, low), goal)))
 	ok("залез вровень — к жителю", OreGoal.around(Vector2i(x - 1, goal.y), goal) == goal)
+	# Фундамент — плита в три клетки, под ней простой камень: котик у стены ниже плиты.
+	World.protected_rects.clear()
+	World.protected_rects.append(Rect2i(x, low - 7, 40, 3))
+	var surface0 = World.surface.duplicate()
+	for sx in range(x, x + 40):
+		World.surface[sx] = low - 7
+	goal = Vector2i(x + 38, low - 8)
+	for down in [0, -2, -5]:
+		var by: Vector2i = Vector2i(x - 1, low + down)
+		ok("у стены ниже плиты фундамента (%d) — вверх, а не в камень под улицей" % down,
+				OreGoal.around(by, goal) == Vector2i(x - 1, goal.y), str(OreGoal.around(by, goal)))
+	ok("забрался вровень с улицей — к жителю", OreGoal.around(Vector2i(x - 1, goal.y), goal) == goal)
+	World.surface = surface0
 	World.protected_rects.append(Rect2i(x - 4, low - 22, 12, 6))   # островок звездочёта
 	ok("островок в небе — не стена, стрелка прямо к нему",
 			OreGoal.around(Vector2i(x - 2, low), Vector2i(x, low - 23)) == Vector2i(x, low - 23))

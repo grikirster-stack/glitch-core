@@ -185,7 +185,9 @@ static func _round(from: Vector2i, goal: Vector2i) -> Vector2i:
 	if not _walled(walls, from, goal):
 		return goal
 	var top: int = _top(from.x)
-	if from.y <= top and _free_up(walls, from.x + signi(goal.x - from.x), from.y, from.y - 1):
+	# Смотрим до высоты цели: фундамент улицы — плита в три клетки, и у стены под ней простой камень —
+	# карточка звала прямо в него («Снег», сид 777: котик с медью топтался у стены до конца прогона).
+	if from.y <= top and _free_up(walls, from.x + signi(goal.x - from.x), from.y, goal.y):
 		return goal
 	var burrow: Rect2i = World.village_burrow
 	if burrow.has_area():   # из норы ведём к её колодцу, а не в стену перед ним
