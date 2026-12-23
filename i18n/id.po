@@ -2068,6 +2068,7 @@ msgstr "Kismis"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
@@ -5879,6 +5880,7 @@ msgstr "Plum"
 
 #: scripts/core/avatar.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
@@ -26438,6 +26440,10 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Lalu pasang di dekat kucingkopter: maks. %d petak"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Usir musuh dari kucingkopter!"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Inti Pelangi — maks. %d petak · %s"
 
@@ -26550,6 +26556,10 @@ msgid "Хрустальная цитадель"
 msgstr "Sitadel kristal"
 
 #: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "Perisai kucingkopter sedang pulih"
+
+#: scripts/world/voyage.gd
 msgid "Экипаж готовит площадку к рейсу."
 msgstr "Awak menyiapkan landasan untuk penerbangan."
 
@@ -26594,6 +26604,10 @@ msgid "мы здесь"
 msgstr "kita di sini"
 
 #: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "jangan biarkan musuh mendekat"
+
+#: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
 msgstr "dari sini kucingkopter terbang ke dunia tetangga: %s"
 
@@ -26622,6 +26636,10 @@ msgstr[0] "tumpukan"
 #: scripts/world/voyage.gd
 msgid "тени ушли — собирайся в путь · бак %d%%"
 msgstr "bayangan pergi — bersiaplah · tangki %d%%"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "perisai %d/%d"
 
 #: scripts/world/voyage.gd
 msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"

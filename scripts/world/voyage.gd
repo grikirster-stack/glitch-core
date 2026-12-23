@@ -51,6 +51,9 @@ const FORT_RADIUS: int = 12
 const ROCKET_HP: float = 100.0
 ## Тень ближе стольких клеток к котолёту — «у котолёта».
 const RAID_NEAR: int = 6
+## Карточка держится за врага, пока он не отойдёт дальше на столько клеток: ниндзя ходит по самой
+## границе RAID_NEAR, и надпись мигала бы каждые две секунды.
+const CHASE_SLACK: int = 5
 ## Отряд последней ночи приходит волнами: первая сразу, остальные — на этих долях бака, как в главе
 ## «Первый рейс» (FirstFlight.on_tick). Прогон 23.12.2026: 4 ниндзя и 4 тени разом сбивали котика
 ## за полминуты, а потом до полного бака врагов не было вовсе.
@@ -159,6 +162,7 @@ var arcs_need: int = Game.arc_need_count()
 var core_near: bool = false
 ## Теней у котолёта (хост считает, клиенту — числом).
 var raiders_near: int = 0
+var _chased: Node2D = null   ## враг, к которому сейчас ведёт карточка
 var _fort_t: float = 0.0
 
 var rocket: Rocket = null
@@ -1602,9 +1606,29 @@ func _spawn_raid(ninjas: int, phantoms: int) -> void:
 
 
 func _raiders_near() -> int:
-	var n: int = 0
+	return _raiders().size()
+
+
+## Кого гнать первым: враг у котолёта, ближайший к котику (карточка, у каждого своя).
+func _raider_to_chase() -> Node2D:
+	var foes: Array[Node2D] = _raiders()
+	if foes.is_empty() and is_instance_valid(_chased) and _raiders(RAID_NEAR + CHASE_SLACK).has(_chased):
+		return _chased
+	var me = Game.player
+	var from: Vector2 = me.global_position if me != null and is_instance_valid(me) else World.cell_to_world(rocket_cell)
+	var best: Node2D = null
+	for e: Node2D in foes:
+		if best == null or e.global_position.distance_squared_to(from) < best.global_position.distance_squared_to(from):
+			best = e
+	_chased = best
+	return best
+
+
+## Враги не дальше cells клеток от котолёта; ближе RAID_NEAR — точат щит.
+func _raiders(cells: int = RAID_NEAR) -> Array[Node2D]:
+	var near: Array[Node2D] = []
 	var c: Vector2 = World.cell_to_world(rocket_cell)
-	var reach: float = float(RAID_NEAR * World.TILE)
+	var reach: float = float(cells * World.TILE)
 	for g in ["ninja", "phantom"]:
 		for e in get_tree().get_nodes_in_group(g):
 			if not is_instance_valid(e) or e.is_queued_for_deletion():
@@ -1614,8 +1638,8 @@ func _raiders_near() -> int:
 			if g == "phantom" and not bool(e.get("alive") if e.get("alive") != null else true):
 				continue
 			if (e as Node2D).global_position.distance_to(c) <= reach:
-				n += 1
-	return n
+				near.append(e as Node2D)
+	return near
 
 
 ## Сила крепости вокруг котолёта: построенный блок выше земли — 1, башня (столбец из
@@ -1907,8 +1931,18 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": Tr.s("Отсчёт: %d…") % int(ceil(countdown)), "have": int(COUNTDOWN - ceil(countdown)),
 					"need": int(COUNTDOWN), "icon": IDs.I.STORAGE, "at": door, "title": title,
 					"detail": Tr.s("выскочить — отсчёт остановится")}
-		if fueling:
+		var arcs_out: bool = not core_near or arcs_have < arcs_need
+		var foe: Node2D = _raider_to_chase() if fueling else null
+		if fueling and (foe != null or not (fuel_paused and arcs_out)):
 			var tank: String = Tr.s("заправка %d%% — пауза! · %s") if fuel_paused else Tr.s("заправка %d%% · %s")
+			if foe != null:
+				# Щит точат те, кто рядом: стрелка — к ближайшему из них, а не к дверце.
+				return {"text": "Прогони врагов от котолёта!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
+						"at": foe.global_position, "title": title,
+						"detail": tank % [int(fuel * 100.0), Tr.s("щит %d/%d") % [int(rocket_hp), int(ROCKET_HP)]]}
+			if fuel_paused and raiders_near == 0:
+				return {"text": "Щит котолёта растёт", "have": int(rocket_hp), "need": int(HP_RESUME), "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
+						"at": door, "title": title, "detail": tank % [int(fuel * 100.0), Tr.s("не подпускай врагов")]}
 			if not Game.is_night() and raiders_near == 0 and not fuel_paused:
 				# Рассвело, отряд ушёл: защищать не от кого — только подождать бак.
 				return {"text": "Котолёт заправляется", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
@@ -1932,7 +1966,7 @@ func card(always: bool = false) -> Dictionary:
 				return {"title": title, "have": arcs_have, "need": arcs_need}.merged(step, true)
 			return {"text": Tr.s("Зажги %s дугу") % Tr.s(Game.ARC_TITLE_ACC[arc]), "have": arcs_have, "need": arcs_need,
 					"icon": IDs.I.RAINBOW_CORE, "at": core_at, "title": title,
-					"detail": Tr.s("%s · потом последняя ночь") % Tr.s(Game.ARC_HOW_SHORT[arc])}
+					"detail": Tr.s("заправка %d%% — пауза! · %s") % [int(fuel * 100.0), Tr.s(Game.ARC_HOW_SHORT[arc])] if fueling else Tr.s("%s · потом последняя ночь") % Tr.s(Game.ARC_HOW_SHORT[arc])}
 		var me = Game.player
 		var me_house = me.get("house") if me != null and is_instance_valid(me) else null
 		var me_in: bool = me_house != null and is_instance_valid(me_house) and me_house is Rocket

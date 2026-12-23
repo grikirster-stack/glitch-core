@@ -2069,6 +2069,7 @@ msgstr "Raisin"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
@@ -5882,6 +5883,7 @@ msgstr "Plum"
 
 #: scripts/core/avatar.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
@@ -26461,6 +26463,10 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Then place it by the catcopter: no farther than %d squares"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Chase the foes off the catcopter!"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Rainbow Core — no farther than %d squares · %s"
 
@@ -26573,6 +26579,10 @@ msgid "Хрустальная цитадель"
 msgstr "Crystal Citadel"
 
 #: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "The catcopter shield is growing"
+
+#: scripts/world/voyage.gd
 msgid "Экипаж готовит площадку к рейсу."
 msgstr "The crew is preparing the pad for the flight."
 
@@ -26617,6 +26627,10 @@ msgid "мы здесь"
 msgstr "we're here"
 
 #: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "keep the foes away"
+
+#: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
 msgstr "from here the catcopter flies to neighboring worlds: %s"
 
@@ -26646,6 +26660,10 @@ msgstr[1] "stacks"
 #: scripts/world/voyage.gd
 msgid "тени ушли — собирайся в путь · бак %d%%"
 msgstr "shadows are gone — get ready to go · tank %d%%"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "shield %d/%d"
 
 #: scripts/world/voyage.gd
 msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"

@@ -2069,6 +2069,7 @@ msgstr "Üzüm"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
@@ -5882,6 +5883,7 @@ msgstr "Erik"
 
 #: scripts/core/avatar.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
@@ -26461,6 +26463,10 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Sonra kedikopterin yanına koy: en fazla %d kare uzakta"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Düşmanları kedikopterden kov!"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Gökkuşağı Çekirdeği — en fazla %d kare uzakta · %s"
 
@@ -26573,6 +26579,10 @@ msgid "Хрустальная цитадель"
 msgstr "Kristal Hisar"
 
 #: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "Kedikopterin kalkanı yenileniyor"
+
+#: scripts/world/voyage.gd
 msgid "Экипаж готовит площадку к рейсу."
 msgstr "Mürettebat pisti sefere hazırlıyor."
 
@@ -26617,6 +26627,10 @@ msgid "мы здесь"
 msgstr "buradayız"
 
 #: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "düşmanları yaklaştırma"
+
+#: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
 msgstr "kedikopter buradan komşu dünyalara uçar: %s"
 
@@ -26646,6 +26660,10 @@ msgstr[1] "yığın"
 #: scripts/world/voyage.gd
 msgid "тени ушли — собирайся в путь · бак %d%%"
 msgstr "gölgeler gitti — yola hazırlan · depo %%%d"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "kalkan %d/%d"
 
 #: scripts/world/voyage.gd
 msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"

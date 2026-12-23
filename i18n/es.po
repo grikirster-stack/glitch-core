@@ -2069,6 +2069,7 @@ msgstr "Pasita"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
@@ -5882,6 +5883,7 @@ msgstr "Ciruela"
 
 #: scripts/core/avatar.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
@@ -26461,6 +26463,10 @@ msgid "Потом поставь его у котолёта: не дальше %
 msgstr "Luego ponlo junto al gatocóptero: a no más de %d casillas"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "¡Ahuyenta a los enemigos del gatocóptero!"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Núcleo Arcoíris: a no más de %d casillas · %s"
 
@@ -26573,6 +26579,10 @@ msgid "Хрустальная цитадель"
 msgstr "Ciudadela de cristal"
 
 #: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "El escudo del gatocóptero crece"
+
+#: scripts/world/voyage.gd
 msgid "Экипаж готовит площадку к рейсу."
 msgstr "La tripulación prepara la plataforma para el vuelo."
 
@@ -26617,6 +26627,10 @@ msgid "мы здесь"
 msgstr "estamos aquí"
 
 #: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "no dejes que se acerquen los enemigos"
+
+#: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
 msgstr "desde aquí el gatocóptero vuela a mundos vecinos: %s"
 
@@ -26646,6 +26660,10 @@ msgstr[1] "montones"
 #: scripts/world/voyage.gd
 msgid "тени ушли — собирайся в путь · бак %d%%"
 msgstr "las sombras se fueron: prepárate · depósito %d%%"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "escudo %d/%d"
 
 #: scripts/world/voyage.gd
 msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"
