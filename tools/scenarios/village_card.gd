@@ -36,12 +36,38 @@ func run() -> void:
 	Game.village_talk(player, 0)
 	_card()
 	ok("отнёс часть — счёт с остатка", hud.card_have == 0 and hud.card_need == SNOW_LOGS - 8, _seen())
+	await _full_bag()
 	_easy_first()
 	_ready_elsewhere()
 	_five_cats()
 	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
 	finish()
+
+
+## Рюкзак полон, а срубленное бревно лежит у лап: карточка — о нём, а не о следующем дереве. Начатая
+## стопка брёвен или пустая ячейка — как обычно: бревно само прыгнет в рюкзак.
+func _full_bag() -> void:
+	_empty(IDs.I.LOG)
+	var stone: int = player.inv.count_of(IDs.I.STONE)
+	while not player.inv.is_full():
+		player.inv.add(IDs.I.STONE, 99)
+	_card()
+	ok("рюкзак полон, на земле пусто — собираешь, как обычно", hud.card_text == "Собери припасы · Бревно", _seen())
+	ItemEntity.drop(IDs.I.LOG, 4, player.global_position)
+	_card()
+	ok("рюкзак полон, бревно у лап — «Освободи место в рюкзаке», стрелка к нему", hud.card_text == "Освободи место в рюкзаке"
+			and hud.card_at.distance_to(player.global_position) < 64.0
+			and hud.tracker_detail.begins_with("Нужное лежит на земле"), _seen())
+	player.inv.remove_id(IDs.I.STONE, 99)
+	_card()
+	ok("место есть — карточка снова о брёвнах", hud.card_text == "Собери припасы · Бревно", _seen())
+	await wait_until(func() -> bool: return player.inv.count_of(IDs.I.LOG) > 0, 4.0)
+	_card()
+	ok("бревно в рюкзаке — счёт вырос", hud.card_have == 4, _seen())
+	_empty(IDs.I.LOG)
+	player.inv.remove_id(IDs.I.STONE, player.inv.count_of(IDs.I.STONE) - stone)
+	_card()
 
 
 ## Дрова отданы, у остальных — первые поручения: цветы с куста раньше медной руды из шахты, хотя

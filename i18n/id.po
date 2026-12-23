@@ -24876,6 +24876,14 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Sudah jadi dan ada di tanah — ambillah"
 
 #: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Ada di tanah · ambil barang berlebih di ransel dan tekan Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
+
+#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Dua cukup — selanjutnya ikan berkembang biak sendiri"
 
