@@ -3,7 +3,9 @@ extends ScenarioBase
 ## Живой прогон 23.12.2026: 4 ниндзя и 4 тени разом сбивали котика за полминуты, потом 80 секунд
 ## карточка звала защищать котолёт, а врагов не было.
 ##  * всего врагов — столько же, сколько в FORT_LEVELS; разом у «Палатки» — втрое меньше;
-##  * рассвело — остальные волны не приходят, карточка больше не зовёт защищать.
+##  * рассвело — остальные волны не приходят, карточка больше не зовёт защищать;
+##  * бак на паузе — карточка говорит, почему: ведёт к врагу у котолёта, ждёт щит или зовёт к дуге
+##    (раньше — «пауза!» и стрелка к дверце; живой прогон простоял так 65 и 125 с).
 
 ## Котик прогоняет одного врага за столько секунд — для сравнения «до» и «после».
 const PER_FOE: float = 5.0
@@ -112,6 +114,7 @@ func _night(v: Voyage) -> void:
 	ok("35 % бака — новый отряд, об этом сказано", second and note_has("новый отряд"), str(_raid()))
 	ok("последняя волна ещё впереди", v._raid_waves.size() == 1, str(v._raid_waves))
 	_clear()
+	await _pause(v, core)
 	Game.time_of_day = 0.3
 	v.fuel = 0.8
 	v.rocket_hp = Voyage.ROCKET_HP
@@ -122,3 +125,45 @@ func _night(v: Voyage) -> void:
 			and int(card.get("have", 0)) >= 80, str(card))
 	v.fuel = 0.998
 	ok("бак полон", await wait_until(func() -> bool: return v.fuel >= 1.0 and not v.fueling, 3.0))
+
+
+## Враг встал у котолёта: щит на нуле, бак ждёт. Карточка ведёт к нему, потом говорит про щит, потом про дугу.
+func _pause(v: Voyage, core: RainbowCore) -> void:
+	var base: Vector2 = World.cell_to_world(v.rocket_cell)
+	var foes: Array = []
+	for dx in [-5, 3]:
+		var foe: NinjaCat = NinjaCat.create(base + Vector2(dx * World.TILE, 0.0), 7)
+		World.add_world_node(foe)
+		foe.set_physics_process(false)
+		foes.append(foe)
+	player.global_position = base + Vector2(-7.0 * World.TILE, 0.0)
+	v.fuel = 0.5
+	v.rocket_hp = 0.5
+	var paused: bool = await wait_until(func() -> bool: return v.fuel_paused, 3.0)
+	var card: Dictionary = v.card()
+	ok("щит на нуле — бак ждёт, карточка зовёт прогнать врагов", paused
+			and String(card.get("text", "")) == "Прогони врагов от котолёта!" and String(card.get("detail", "")).contains("пауза"), str(card))
+	ok("стрелка — к врагу, ближайшему к котику, а не к дверце", (card.get("at", Vector2.INF) as Vector2) == foes[0].global_position, str(card))
+	foes[0].position.x += 1.0 * World.TILE
+	ok("враг сдвинулся — стрелка за ним", (v.card().get("at", Vector2.INF) as Vector2) == foes[0].global_position)
+	foes[0].free()
+	ok("одного прогнали — стрелка ко второму", (v.card().get("at", Vector2.INF) as Vector2) == foes[1].global_position)
+	foes[1].free()
+	await wait(0.3)
+	card = v.card()
+	ok("врагов нет — карточка ждёт щит: счёт до %d" % int(Voyage.HP_RESUME), v.fuel_paused
+			and String(card.get("text", "")) == "Щит котолёта растёт" and int(card.get("need", 0)) == int(Voyage.HP_RESUME), str(card))
+	v.rocket_hp = Voyage.HP_RESUME
+	ok("щит отрос — заправка идёт", await wait_until(func() -> bool: return not v.fuel_paused, 2.0)
+			and String(v.card().get("text", "")) == "Защищай котолёт!", str(v.card()))
+	var arcs: int = Game.core_arcs
+	Game.core_arcs = 0
+	await wait(0.2)
+	card = v.card()
+	ok("дуги погасли — карточка зовёт к дуге, а не защищать", v.fuel_paused and v.arcs_have == 0
+			and not String(card.get("text", "")) in ["Защищай котолёт!", "Щит котолёта растёт"]
+			and String(card.get("detail", "")).contains("дуг"), str(card))
+	Game.core_arcs = arcs
+	ok("дуги снова горят — заправка идёт", await wait_until(func() -> bool: return not v.fuel_paused, 2.0)
+			and core != null, str(v.arcs_have))
+	_clear()

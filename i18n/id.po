@@ -26030,6 +26030,22 @@ msgid "Защищай котолёт!"
 msgstr "Lindungi kucingkopter!"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Usir musuh dari kucingkopter!"
+
+#: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "Perisai kucingkopter sedang pulih"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "perisai %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "jangan biarkan musuh mendekat"
+
+#: scripts/world/voyage.gd
 msgid "Глюк шлёт новый отряд — встречай у котолёта!"
 msgstr "Glitch mengirim pasukan baru — hadang di dekat kucingkopter!"
 

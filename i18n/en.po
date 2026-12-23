@@ -26053,6 +26053,22 @@ msgid "Защищай котолёт!"
 msgstr "Defend the catcopter!"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Chase the foes off the catcopter!"
+
+#: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "The catcopter shield is growing"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "shield %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "keep the foes away"
+
+#: scripts/world/voyage.gd
 msgid "Глюк шлёт новый отряд — встречай у котолёта!"
 msgstr "Glitch is sending a new squad — meet them at the catcopter!"
 

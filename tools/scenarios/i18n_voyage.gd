@@ -184,7 +184,19 @@ func _rocket_steps(v: Voyage, out: Dictionary) -> void:
 	v.fueling = true
 	v.fuel = 0.35
 	v.fuel_paused = true
+	_card_lines(out, "карточка/заправка, дуги погасли", v.card(true))
+	v.arcs_have = v.arcs_need
+	v.rocket_hp = 12.0
+	_card_lines(out, "карточка/заправка, щит", v.card(true))
+	# Клиент: хост уже насчитал врага, а сам враг ещё не доехал.
+	v.raiders_near = 1
 	_card_lines(out, "карточка/заправка, пауза", v.card(true))
+	v.raiders_near = 0
+	var foe: NinjaCat = NinjaCat.create(World.cell_to_world(v.rocket_cell), 7)
+	World.add_world_node(foe)
+	_card_lines(out, "карточка/заправка, враг у котолёта", v.card(true))
+	foe.free()
+	v.rocket_hp = Voyage.ROCKET_HP
 	v.fuel_paused = false
 	_card_lines(out, "карточка/заправка", v.card(true))
 	out["кнопка/заправляется"] = Tr.shown(v.launch_block())
@@ -393,6 +405,9 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			String(en.get("карточка/груз", "")) == "Gather cargo · Log"
 			and String(en.get("карточка/заправка, пауза", "")) == "Defend the catcopter!"
 			and String(en.get("карточка/заправка, пауза, строка", "")) == "refuelling 35% — paused! · fortress 45 — Wooden Fort"
+			and String(en.get("карточка/заправка, щит", "")) == "The catcopter shield is growing"
+			and String(en.get("карточка/заправка, враг у котолёта", "")) == "Chase the foes off the catcopter!"
+			and String(en.get("карточка/заправка, враг у котолёта, строка", "")) == "refuelling 35% — paused! · shield 12/100"
 			and String(en.get("карточка/дуга", "")) == "Craft a burner"
 			and String(en.get("карточка/полёт", "")) == "Catcopter in flight"
 			and String(en.get("карточка/груз, заголовок", "")) == "Catcopter → “Snow”"

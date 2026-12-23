@@ -26053,6 +26053,22 @@ msgid "Защищай котолёт!"
 msgstr "Kedikopteri koru!"
 
 #: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Düşmanları kedikopterden kov!"
+
+#: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "Kedikopterin kalkanı yenileniyor"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "kalkan %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "düşmanları yaklaştırma"
+
+#: scripts/world/voyage.gd
 msgid "Глюк шлёт новый отряд — встречай у котолёта!"
 msgstr "Glitch yeni bir bölük gönderiyor — onları kedikopterin yanında karşıla!"
 
