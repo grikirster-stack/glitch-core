@@ -3,8 +3,8 @@ extends Control
 ## Окно склада (E у доски склада; docs/rocket.md). Крупно и по-детски:
 ##   * куда летим — ◀ биом ▶ (только открытые) и что там;
 ##   * список груза: картинка, имя, «12 / 30» и полоска; собрано — зелёная галочка;
-##   * внизу — большая кнопка «ПОСТРОИТЬ КОТОЛЁТ», когда всё собрано, иначе — подсказка,
-##     куда класть (сундуки не дальше 8 клеток от доски).
+##   * внизу — большая кнопка: в рюкзаке есть груз из списка — «СЛОЖИТЬ ГРУЗ», всё собрано —
+##     «ПОСТРОИТЬ КОТОЛЁТ», иначе — подсказка, куда класть (сундуки не дальше 8 клеток от доски).
 ## Состояние — из Game.voyage (у клиента — кадр ROCKET), кнопки — команды Voyage.
 ## Открытое окно блокирует ввод в мир, как инвентарь (UI.blocking()).
 
@@ -33,6 +33,9 @@ var player = null
 ## Строка обратной связи под кнопкой (почему нельзя, что вышло).
 var note: String = ""
 var _note_t: float = 0.0
+## Груз только что сложен: кнопка становится «Построить», и второй щелчок подряд её нажал бы.
+const PUT_PAUSE_MS: int = 700
+var _put_ms: int = -PUT_PAUSE_MS
 
 
 func _ready() -> void:
@@ -168,10 +171,14 @@ func click(pos: Vector2) -> void:
 		build()
 
 
-## Кнопка «Построить котолёт».
+## Большая кнопка: сложить груз из рюкзака, а когда он собран — построить котолёт.
 func build() -> void:
 	var v = Game.voyage
-	if v == null:
+	if v == null or Time.get_ticks_msec() - _put_ms < PUT_PAUSE_MS:
+		return
+	if v.can_put_cargo():
+		_put_ms = Time.get_ticks_msec()
+		_say(v.put_cargo(player))
 		return
 	var said: String = v.build_rocket(player)
 	if said == "" and Net.is_authority() and v.is_loaded():
@@ -347,6 +354,10 @@ static func button_texts(v, touch: bool) -> Array:
 		can = false
 	elif v.store_chests().is_empty() and Net.is_authority():
 		hint = Tr.s("Поставь сундуки рядом с доской — это и есть склад.")
+	elif v.can_put_cargo():
+		caption = Tr.s("СЛОЖИТЬ ГРУЗ!")
+		hint = Tr.s("Из рюкзака на склад: %s") % v._cargo_in_bag()
+		can = true
 	if touch:
 		hint = hint.replace("[E]", Tr.s("кнопка E"))
 	return [caption, hint, can]

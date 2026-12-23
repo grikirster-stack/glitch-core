@@ -176,6 +176,10 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 			talked[name] = int(talked.get(name, 0)) + 1
 			_say("поговорил: %s" % name)
 			return
+		"cargo":
+			_say("сложил груз на склад: %s ×%d" % [name, count])
+		"full":
+			_say("рюкзак полон")
 		"spend":
 			if count > 0 and String(what) not in FISH_MOVED:
 				_say("потратил рыбок: %d — %s" % [count, name])
@@ -341,6 +345,10 @@ func _kind_line(kind: String, per: Dictionary, top: int) -> String:
 			return "рассеял теней: %d" % sum
 		"eat":
 			return "съел: %s" % list
+		"cargo":
+			return "сложил на склад: %s" % list
+		"full":
+			return "рюкзак полон: %d" % sum
 		"fish":
 			return "рыбки +%d (%s)" % [sum, _fish_list(per)]
 		"spend":
@@ -446,7 +454,7 @@ func _name_of(kind: String, what: Variant) -> String:
 	match kind:
 		"dig":
 			return Tr.lower(DB.tile_name(int(what)))
-		"place", "build", "plant", "craft", "eat":
+		"place", "build", "plant", "craft", "eat", "cargo":
 			var n: String = DB.item_name(int(what))
 			return n if kind == "build" else Tr.lower(n)
 		"talk":
@@ -559,7 +567,7 @@ func summary_lines() -> PackedStringArray:
 		lines.append("| %s | %s | %d %% |" % [a, clock(s), int(round(100.0 * s / all))])
 	lines.append("")
 	var did: PackedStringArray = PackedStringArray()
-	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "kill"]:
+	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "full", "kill"]:
 		var per: Dictionary = totals.get(kind, {})
 		if not per.is_empty():
 			did.append("- " + _kind_line(kind, per, TOP_SUMMARY))

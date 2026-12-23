@@ -8999,6 +8999,7 @@ func _bag_full_note() -> void:
 	if Game.game_time - _bag_note_t < 20.0:
 		return
 	_bag_note_t = Game.game_time
+	PlayDiary.act(self, "full")   # дневник прогона: мешает ли полный рюкзак
 	var more: String = Tr.word(" или выучи «Большой рюкзак» (пауза → «Навыки котика»)") if inv.open < inv.size else ""
 	_notify(Tr.pack("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук%s.", [more]), Color(1.0, 0.8, 0.45))
 

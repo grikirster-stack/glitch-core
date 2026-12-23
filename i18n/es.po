@@ -21820,6 +21820,14 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "¡CONSTRUIR EL GATOCÓPTERO!"
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "De la mochila al almacén: %s"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "¡DEJAR LA CARGA!"
+
+#: scripts/ui/storage_panel.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Pon cofres junto al tablón: ese es el almacén."
 
@@ -25615,6 +25623,30 @@ msgstr "¡El billete está en la bodega! El gatocóptero vuela al mundo «%s»: 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s"
 msgstr "Al cofre · %s"
+
+#: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Guardado en el almacén: %s. Carga %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Guardado: %s. No cabe más: pon otro cofre junto al tablón."
+
+#: scripts/world/voyage.gd
+msgid "В рюкзаке нет груза из списка."
+msgstr "En la mochila no hay carga de la lista."
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Los cofres del almacén están llenos: pon otro junto al tablón."
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Acércate al tablón del almacén."
+
+#: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Abre el tablón · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
