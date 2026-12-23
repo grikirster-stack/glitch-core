@@ -10370,6 +10370,14 @@ msgid "Запуск считает хост"
 msgstr "The host counts the launch"
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "The charge is set. Tap it to light the fuse. You can undo the blast."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
+msgstr "The charge is set. Click it to light the fuse. You can undo the blast: Ctrl+Z."
+
+#: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
 msgstr "The charge is set: E lights the fuse, then step back."
 
@@ -12064,6 +12072,10 @@ msgstr "the last item"
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
 msgstr "[E] or beam to light · blast in %d s"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит! Взрыв через %d с."
+msgstr "The fuse is lit! It blows in %d s."
 
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
@@ -24799,6 +24811,10 @@ msgstr "Only the world places this building — it isn't in the palette."
 #: scripts/world/map_editor.gd
 msgid "Тут не посадить: семечку нужна трава или земля и место над ней, а растениям — три клетки друг от друга."
 msgstr "Can't plant here: a seed needs grass or dirt with room above it, and plants need three cells between them."
+
+#: scripts/world/map_editor.gd
+msgid "У этой постройки настроек нет."
+msgstr "This building has no settings."
 
 #: scripts/world/map_editor.gd
 msgid "У этой постройки настроек нет. Повернуть — %s."

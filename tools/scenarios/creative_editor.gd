@@ -14,6 +14,10 @@ extends ScenarioBase
 ##    семечком — сажает рощу; пипетка берёт то, что стоит в клетке;
 ##  * рука: «настроить» открывает окно сундука и щёлкает рычаг, «повернуть» крутит зеркало;
 ##  * схема из тетради встаёт под курсор целиком; отмена и повтор возвращают блоки и постройки;
+##  * взрыв — тоже шаг отмены: порода, вода, деревья и сами заряды возвращаются, цепочка — за раз;
+##    сундук, убранный отменой постановки, повтор возвращает с вещами;
+##  * короткий щелчок (нажал и отпустил между двумя шагами физики) не теряется; окно сундука
+##    закрывает «✕» мышью;
 ##  * сохранение помнит вид редактора, место котика в файле — не точка над миром; редактор
 ##    сам пишет мастерскую, когда в ней есть несохранённые правки;
 ##  * настоящие события: колесо, средняя кнопка, клавиши, пальцы (тап, мазок, рамка области,
@@ -55,11 +59,13 @@ func run() -> void:
 	await _hand()
 	await _stamp()
 	_undo()
+	await _blast_undo()
 	await _save_load()
 	await _panel()
 	await _mouse_events()
 	await _touch_events()
 	await _engine_events()
+	await _short_clicks()
 	await _cat()
 	await _play()
 	_cleanup()
@@ -220,6 +226,16 @@ func _camera() -> void:
 	ed.zoom_target = MapEditor.ZOOM_START
 	ed.zoom = MapEditor.ZOOM_START
 	# Камера не уходит за край мира; карта мира на панели переводит её одним нажатием.
+	# Крутнул колесо и тут же кликнул по карте мира: камера остаётся там, куда кликнули.
+	ed.zoom_by(3.0, Vector2(40.0, 40.0))
+	var far_spot: Vector2 = _center(org + Vector2i(60, 6))
+	ed.jump_to(far_spot)
+	await _frames(60)
+	ok("колесо и сразу клик по карте мира: масштаб доводится, камера не уезжает обратно",
+			ed.zoom > MapEditor.ZOOM_START * 1.2 and ed.cam_pos.distance_to(far_spot) < 1.0,
+			"сдвиг %.1f px" % ed.cam_pos.distance_to(far_spot))
+	ed.zoom_target = MapEditor.ZOOM_START
+	ed.zoom = MapEditor.ZOOM_START
 	ed.jump_to(Vector2(-500.0, -500.0))
 	var edge: Vector2 = ed.cam_pos
 	var map_r: Rect2 = UI.editor.screen_rects().get("map", Rect2())
@@ -821,6 +837,121 @@ func _undo() -> void:
 	World.set_tile(c.x, c.y - 1, IDs.T.AIR)
 
 
+## Поставить кистью вещь item в клетку c — отдельным мазком.
+func _put(c: Vector2i, item: int) -> void:
+	ed.pick(EditorPalette.item(item))
+	ed.paint_at(c)
+	ed._finish_stroke()
+
+
+func _changed_cells(was: PackedByteArray) -> int:
+	var n: int = 0
+	for i in was.size():
+		if was[i] != World.tiles[i]:
+			n += 1
+	return n
+
+
+## Ждать, пока заряд в клетке c не взорвётся и не догорит цепочка.
+func _boom(c: Vector2i) -> void:
+	var left: int = 900
+	while World.machines.has(c) and left > 0:
+		left -= 1
+		await get_tree().physics_frame
+	await _frames(60)
+
+
+## В скольких столбцах фон рисует начало стены не там, где оно в мире (-1 — фона нет).
+func _wall_mismatch() -> int:
+	for sky in scene.get_children():
+		if sky is SkyBackdrop:
+			var wrong: int = 0
+			for x in World.W:
+				if (sky as SkyBackdrop)._relief_image.get_pixel(x, 0).r8 != mini(World.wall_top(x), 255):
+					wrong += 1
+			return wrong
+	return -1
+
+
+func _blast_undo() -> void:
+	var c: Vector2i = _spot()
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	# Сундук поставили, наполнили, убрали отменой — повтор возвращает его с вещами.
+	_put(c, IDs.I.CHEST)
+	(World.machines.get(c) as Chest).receive_item(IDs.I.COAL, 12)
+	ed.undo()
+	var gone: bool = not World.machines.has(c)
+	ed.redo()
+	var again = World.machines.get(c)
+	var coal: int = chest_count(again as Chest, IDs.I.COAL) if again is Chest else -1
+	ok("сундук наполнили и отменили постановку — повтор возвращает его с вещами", gone and coal == 12, "угля %d" % coal)
+	ed.undo()
+	# Два динамита на земляной полке с водой: второй загорается от первого.
+	for dx in range(-4, 9):
+		for dy in range(1, 5):
+			World.set_tile(c.x + dx, c.y + dy, IDs.T.DIRT)
+	World.set_tile(c.x - 2, c.y + 1, IDs.T.WATER)
+	# Тонкая лужица лавы на краю круга второго заряда: вернуться должна тонкой.
+	var puddle: Vector2i = c + Vector2i(4, 2)
+	World.set_tile(puddle.x, puddle.y, IDs.T.LAVA)
+	World.lava[puddle.y * World.W + puddle.x] = 1
+	var a: Vector2i = c
+	var b: Vector2i = c + Vector2i(3, 0)
+	_put(a, IDs.I.DYNAMITE)
+	var told: String = " / ".join(UI.hud.notes.map(func(n: Dictionary) -> String: return String(n["text"])))
+	_put(b, IDs.I.DYNAMITE)
+	await _frames(30)
+	var was: PackedByteArray = World.tiles.duplicate()
+	var wet: PackedByteArray = World.fluid.duplicate()
+	var lit: bool = ed.use(a)
+	await _boom(b)
+	var dug: int = _changed_cells(was)
+	var blown: PackedByteArray = World.tiles.duplicate()
+	var did: bool = ed.undo()
+	var left: int = _changed_cells(was)
+	ok("тонкая лужица лавы после отмены взрыва — тонкая", World.get_tile_v(puddle) == IDs.T.LAVA and World.lava_level(puddle) == 1,
+			"уровень %d" % World.lava_level(puddle))
+	var both: bool = World.machines.get(a) is Dynamite and World.machines.get(b) is Dynamite
+	await _frames(90)
+	ok("взрыв цепочкой — один шаг отмены: порода, вода и оба заряда на месте, сами не загораются",
+			lit and dug > 10 and did and left == 0 and both and World.fluid == wet and _changed_cells(was) == 0
+			and World.machines.get(a) is Dynamite and not (World.machines.get(a) as Dynamite).lit(),
+			"выбито %d, не вернулось %d, заряды %s" % [dug, left, str(both)])
+	ed.redo()
+	var same: bool = _changed_cells(blown) == 0 and not World.machines.has(a) and not World.machines.has(b)
+	ed.undo()
+	ed.undo()
+	ed.undo()
+	ok("повтор взрыва оставляет ту же воронку; дальше отмена снимает и сами заряды",
+			same and not World.machines.has(a) and not World.machines.has(b) and _changed_cells(was) == 0)
+	ok("заряд в редакторе не зовёт жать E и отбегать: тут щёлкают по нему", told.contains("Кликни по нему"), told)
+	# Атомная бомба: деревья и срез неба — тоже обратно.
+	var x: int = org.x + 40
+	var top: Vector2i = Vector2i(x, int(World.surface[x]) - 1)
+	_put(top, IDs.I.ATOM_BOMB)
+	await _frames(30)
+	was = World.tiles.duplicate()
+	var trees: Array = World.plants.map(func(p) -> bool: return is_instance_valid(p) and bool(p.alive))
+	var sky: Dictionary = World.sky_cut.duplicate()
+	var set_up: bool = ed.use(top)
+	await _boom(top)
+	dug = _changed_cells(was)
+	var cut: int = World.sky_cut.size()
+	var wrong_open: int = _wall_mismatch()
+	ed.undo()
+	left = _changed_cells(was)
+	var trees_now: Array = World.plants.map(func(p) -> bool: return is_instance_valid(p) and bool(p.alive))
+	ok("атомный взрыв отменяется так же: порода, деревья, небо и сама бомба",
+			set_up and dug > 500 and left == 0 and trees_now == trees and World.sky_cut == sky and World.machines.get(top) is AtomBomb,
+			"изменено %d, не вернулось %d" % [dug, left])
+	var wrong_back: int = _wall_mismatch()
+	ok("фон за воронкой: небо открылось, а после отмены в пещерках снова тёмная стена",
+			cut > World.sky_cut.size() and wrong_open == 0 and wrong_back == 0,
+			"срез %d столбцов, неверных %d и %d" % [cut, wrong_open, wrong_back])
+	ed.undo()
+	clear_box(c + Vector2i(-6, -6), 20, 12)
+
+
 # ------------------------------------------------------------------ СОХРАНЕНИЕ
 
 func _save_load() -> void:
@@ -1361,6 +1492,42 @@ func _os_key(code: int) -> void:
 		k.physical_keycode = code
 		k.pressed = down
 		Input.parse_input_event(k)
+
+
+## Короткий щелчок: нажатие и отпускание пришли между двумя шагами физики (тачпад, просадка
+## кадров). Редактор опрашивает кнопку раз в шаг — и раньше такой щелчок не видел вовсе.
+func _tick_click(pos: Vector2, btn: int = MOUSE_BUTTON_LEFT) -> void:
+	_os_motion(pos)
+	await _frames(3)
+	_os_button(pos, btn, true)
+	_os_button(pos, btn, false)
+	await _frames(6)
+
+
+func _short_clicks() -> void:
+	var g: Vector2i = _stage()
+	await _frames(3)
+	var a: Vector2i = g + Vector2i(-3, 1)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	ed.pick(EditorPalette.tile(IDs.T.CRYSTAL_BLOCK))
+	var s0: int = ed.strokes
+	await _tick_click(_at(a))
+	var put: bool = World.get_tile_v(a) == IDs.T.CRYSTAL_BLOCK
+	await _tick_click(_at(a), MOUSE_BUTTON_RIGHT)
+	ok("короткий щелчок не теряется: левая кнопка поставила блок, правая стёрла — по одному разу",
+			put and World.get_tile_v(a) == IDs.T.AIR and ed.strokes == s0 + 2, "мазков %d" % (ed.strokes - s0))
+	var chest: Chest = put_machine("Chest", a, 0) as Chest
+	await _tick_click(_at(a))
+	var opened: bool = UI.panel.visible and UI.panel.chest == chest
+	s0 = ed.strokes
+	var cross: Rect2 = UI.panel._close_rect()
+	await _tick_click(UI.panel.get_global_transform_with_canvas() * cross.get_center())
+	ok("сундук открыли щелчком — «✕» в углу окна закрывает его щелчком, на карте ничего не встало",
+			opened and cross.has_area() and not UI.panel.visible and ed.strokes == s0 and World.machines.get(a) == chest)
+	if UI.panel.visible:
+		UI.panel.close()
+	remove_machine(a)
 
 
 func _engine_events() -> void:

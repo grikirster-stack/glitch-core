@@ -10362,6 +10362,14 @@ msgid "Запуск считает хост"
 msgstr "Peluncuran dihitung tuan rumah"
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "Peledak terpasang. Ketuk untuk menyalakan sumbu. Ledakan bisa dibatalkan."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
+msgstr "Peledak terpasang. Klik untuk menyalakan sumbu. Batalkan ledakan: Ctrl+Z."
+
+#: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
 msgstr "Bahan peledak terpasang: E menyalakan sumbu, lalu menjauhlah."
 
@@ -12052,6 +12060,10 @@ msgstr "barang terakhir"
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
 msgstr "[E] atau sinar · meledak dalam %d dtk"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит! Взрыв через %d с."
+msgstr "Sumbu menyala! Meledak dalam %d dtk."
 
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
@@ -24776,6 +24788,10 @@ msgstr "Bangunan ini hanya dipasang oleh dunia — tidak ada di palet."
 #: scripts/world/map_editor.gd
 msgid "Тут не посадить: семечку нужна трава или земля и место над ней, а растениям — три клетки друг от друга."
 msgstr "Tak bisa menanam di sini: biji perlu rumput atau tanah dengan ruang di atasnya, dan tanaman perlu jarak tiga petak."
+
+#: scripts/world/map_editor.gd
+msgid "У этой постройки настроек нет."
+msgstr "Bangunan ini tak punya pengaturan."
 
 #: scripts/world/map_editor.gd
 msgid "У этой постройки настроек нет. Повернуть — %s."

@@ -688,18 +688,32 @@ func _move_rect() -> Rect2:
 	return _chest_btn_rect(2)
 
 
-## «Осмотр» и «закрыть» — только у пальца, в шапке окна справа. С мышью подсказка по
-## наведению, закрытие — I / Esc; прямоугольники пустые, клик их не ловит.
+## «Осмотр» — только у пальца, в шапке окна справа: с мышью подсказка по наведению, и
+## прямоугольник пуст, клик его не ловит.
 func _inspect_rect() -> Rect2:
 	if not UI.touch_on:
 		return Rect2()
 	return Rect2(_panel_pos() + Vector2(_panel_size().x - 264.0, 6), Vector2(130, 44))
 
 
+## «Закрыть»: у пальца — словом рядом с «осмотр», с мышью — «✕» в углу, как в журнале и
+## тетради (сундук в мастерской открывают щелчком — щелчком же и закрывают). I / Esc — тоже.
 func _close_rect() -> Rect2:
 	if not UI.touch_on:
-		return Rect2()
+		return Rect2(_panel_pos() + Vector2(_panel_size().x - 12.0 - CLOSE_DESK, 5.0), Vector2(CLOSE_DESK, CLOSE_DESK))
 	return Rect2(_panel_pos() + Vector2(_panel_size().x - 126.0, 6), Vector2(110, 44))
+
+
+const CLOSE_DESK: float = 26.0
+
+
+func _draw_cross(r: Rect2) -> void:
+	var over: bool = r.has_point(mouse_pos)
+	draw_rect(r, Color(0.16, 0.24, 0.34) if over else Color(0.10, 0.12, 0.16))
+	draw_rect(r, Color(0.4, 0.8, 1.0, 0.9) if over else Color(1, 1, 1, 0.2), false, 1.0)
+	var at: Vector2 = r.get_center()
+	draw_line(at - Vector2(6, 6), at + Vector2(6, 6), C_TITLE, 2.0)
+	draw_line(at + Vector2(6, -6), at + Vector2(-6, 6), C_TITLE, 2.0)
 
 
 # ---- Рюкзак
@@ -1493,6 +1507,8 @@ func _draw() -> void:
 		else:
 			_button(_inspect_rect(), tr("бросить"), true)
 		_button(_close_rect(), tr("закрыть"), true)
+	else:
+		_draw_cross(_close_rect())
 
 	# ---- Вкладки -------------------------------------------------------------
 	# Одна вкладка («Крафт») не рисуется: выбирать нечего, а на телефоне она

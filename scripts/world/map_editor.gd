@@ -67,6 +67,11 @@ const PAN_SPEED: float = 720.0
 const PAN_FAST: float = 2.5
 ## Сколько мазков помнит отмена.
 const UNDO_MAX: int = 40
+## Взрывы, что идут один за другим не реже этого (мс), — один шаг отмены: цепочка зарядов.
+const BLAST_JOIN_MS: int = 2500
+## На сколько клеток шире круга взрыва смотрит его отмена: вал, осыпь; вверх — упавшие деревья.
+const BLAST_MARGIN: int = 8
+const BLAST_ABOVE: int = 34
 ## Область — не больше стольких клеток: заливка идёт в одном кадре.
 const AREA_MAX: int = 12000
 ## «Залить» постройкой ставит её не больше стольких раз за нажатие: рамка 100 × 100 фонарей —
@@ -661,6 +666,9 @@ func view_rect() -> Rect2:
 func jump_to(w: Vector2) -> void:
 	cam_pos = w
 	_apply_camera()
+	# Масштаб ещё доводится после колеса — его якорь теперь здесь, а не на прежнем месте.
+	_zoom_at = view_size() * 0.5
+	_zoom_world = cam_pos
 
 
 ## Сменить масштаб на steps шагов (больше нуля — ближе); at — точка экрана, которая
@@ -973,7 +981,7 @@ func pointer() -> Dictionary:
 		return {"ok": false}   # пальцы убраны: указателя нет, пока не тронут экран или мышь
 	var m: Vector2 = get_viewport().get_mouse_position()
 	return {"ok": true, "screen": m, "world": screen_to_world(m),
-			"lmb": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), "rmb": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)}
+			"lmb": UI.mouse_down(MOUSE_BUTTON_LEFT), "rmb": UI.mouse_down(MOUSE_BUTTON_RIGHT)}
 
 
 func _physics_process(delta: float) -> void:
@@ -2064,7 +2072,10 @@ func use(c: Vector2i) -> bool:
 	if p.edit_use(c):
 		_mark_edit()   # рычаг щёлкнул или открыто окно: в сундуке сейчас переложат вещи
 		return true
-	if World.machines.has(c):
+	var m = World.machines.get(c)
+	if m != null and is_instance_valid(m) and not bool(m.can_turn):
+		_deny(tr("У этой постройки настроек нет."))
+	elif m != null:
 		_deny(tr("У этой постройки настроек нет. Повернуть — %s.") % (
 				tr("тап кистью") if UI.touch_on else tr("правая кнопка или R")))
 	return false
@@ -2202,9 +2213,10 @@ func can_redo() -> bool:
 	return not _redo.is_empty()
 
 
-## Отменить последний мазок. Вода, которая успела растечься, остаётся где была.
+## Отменить последний мазок или взрыв. Вода, которая успела растечься, остаётся где была.
 func undo() -> bool:
 	_finish_stroke()
+	Blast.finish()
 	if _undo.is_empty():
 		Game.notify("Отменять нечего.", C_DENY)
 		return false
@@ -2217,6 +2229,7 @@ func undo() -> bool:
 
 func redo() -> bool:
 	_finish_stroke()
+	Blast.finish()
 	if _redo.is_empty():
 		Game.notify("Повторять нечего.", C_DENY)
 		return false
@@ -2227,13 +2240,21 @@ func redo() -> bool:
 	return true
 
 
-## Вернуть мир к состоянию до мазка (back) или после него.
+## Вернуть мир к состоянию до мазка (back) или после него. Снимая постройку, мазок запоминает её
+## такой, какой она стала: сундук успели наполнить, фонарь настроить — обратный шаг вернёт её с
+## вещами и настройками, а не пустой.
 func _apply(s: Dictionary, back: bool) -> void:
+	if s.has("blast"):
+		_swap_blast(s["blast"])
+		return
 	var gone: Array = s["m_add"] if back else s["m_del"]
 	var born: Array = s["m_del"] if back else s["m_add"]
-	for st in gone:
+	for i in gone.size():
+		var st: Dictionary = gone[i]
 		var m = World.machines.get(st.get("cell", NO_CELL))
 		if m != null and is_instance_valid(m) and String(m.kind) == String(st.get("kind", "")):
+			if m.has_method("save_state"):
+				gone[i] = m.save_state()
 			_remove_machine(m, false)
 	var tiles: Dictionary = s["tiles"]
 	for idx in tiles:
@@ -2269,6 +2290,119 @@ func _apply(s: Dictionary, back: bool) -> void:
 		_plant_alive(int(i), not back)
 	for i in s["p_del"]:
 		_plant_alive(int(i), back)
+
+
+# ------------------------------------------------------------------ ВЗРЫВ В ОТМЕНЕ
+
+## Заряд charge сейчас взорвётся: запомнить, что вокруг, — «Отменить» вернёт карту и сам заряд
+## (карту строят часами, а сундук динамита в мастерской бесплатный). Построек взрыв не трогает:
+## в снимке порода, вода, растения, срез неба и заряды.
+func note_blast(charge: Dynamite) -> void:
+	if not active:
+		return
+	_finish_stroke()
+	var r: int = charge.radius()
+	var side: int = r + BLAST_MARGIN
+	var up: int = Blast.depth(r) + BLAST_ABOVE
+	var box: Rect2i = Rect2i(charge.cell - Vector2i(side, up),
+			Vector2i(side * 2 + 1, up + Blast.depth(r) + BLAST_MARGIN + 1)).intersection(Rect2i(0, 0, World.W, World.H))
+	var now: int = Time.get_ticks_msec()
+	var b: Dictionary = (_undo.back() as Dictionary).get("blast", {}) if not _undo.is_empty() else {}
+	if b.is_empty() or not _redo.is_empty() or now - int(b["at"]) > BLAST_JOIN_MS:
+		b = _world_now()
+		b["boxes"] = []
+		_undo.append({"blast": b})
+		while _undo.size() > UNDO_MAX:
+			_undo.remove_at(0)
+		_redo.clear()
+	b["at"] = now
+	(b["boxes"] as Array).append(box)
+	# Заряд уходит из мира раньше взрыва, а соседей зажигает волна: в снимке они все не горят.
+	for c in World.machines:
+		var m = World.machines[c]
+		if m is Dynamite and is_instance_valid(m) and not m.is_queued_for_deletion() and box.has_point(c):
+			(b["charges"] as Dictionary)[c] = _cold(m)
+	_mark_edit()
+
+
+## Состояние заряда с погашенным фитилём.
+func _cold(charge: Dynamite) -> Dictionary:
+	var st: Dictionary = charge.save_state()
+	for k in ["fuse", "lit_by", "by_beam"]:
+		st.erase(k)
+	return st
+
+
+## Мир для отмены взрыва: клетки, вода, лава, срез неба, живые растения. Заряды — клетка → состояние.
+func _world_now() -> Dictionary:
+	var alive := PackedByteArray()
+	alive.resize(World.plants.size())
+	for i in World.plants.size():
+		var pl = World.plants[i]
+		alive[i] = 1 if is_instance_valid(pl) and bool(pl.alive) else 0
+	return {"tiles": World.tiles.duplicate(), "fluid": World.fluid.duplicate(),
+			"lava": World.lava.duplicate(), "sky": World.sky_cut.duplicate(),
+			"plants": alive, "charges": {}}
+
+
+## Поменять местами мир вокруг взрыва и снимок: отмена ставит то, что было до него, повтор — то,
+## что после.
+func _swap_blast(b: Dictionary) -> void:
+	var now: Dictionary = _world_now()
+	var tiles: PackedByteArray = b["tiles"]
+	var fluid: PackedByteArray = b["fluid"]
+	var tiles_now: PackedByteArray = now["tiles"]
+	var fluid_now: PackedByteArray = now["fluid"]
+	var lava: PackedByteArray = b["lava"]
+	var lava_now: PackedByteArray = now["lava"]
+	var has_lava: bool = lava.size() == tiles.size() and lava_now.size() == tiles.size()
+	var cells: Dictionary = {}
+	for box: Rect2i in b["boxes"]:
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var idx: int = y * World.W + x
+				if tiles[idx] != tiles_now[idx] or fluid[idx] != fluid_now[idx] \
+						or (has_lava and lava[idx] != lava_now[idx]):
+					cells[idx] = true
+	# Заряды: те, что стоят, — гасим и убираем, если в снимке их нет; пропавшие — вернуть.
+	var charges: Dictionary = b["charges"]
+	var before: Dictionary = {}
+	for c in charges:
+		var m = World.machines.get(c)
+		if m is Dynamite and is_instance_valid(m) and not m.is_queued_for_deletion():
+			before[c] = _cold(m)
+			(m as Dynamite).snuff()
+			if (charges[c] as Dictionary).is_empty():
+				_remove_machine(m, false)
+		else:
+			before[c] = {}
+	# Сначала вода прочь: блок, вставший в воду, вытеснил бы её в соседние клетки.
+	for idx in cells:
+		if fluid_now[idx] > 0:
+			World.set_fluid(Vector2i(idx % World.W, idx / World.W), 0)
+	for idx in cells:
+		World.set_tile(idx % World.W, idx / World.W, tiles[idx])
+		if has_lava and tiles[idx] == IDs.T.LAVA:
+			World.lava[idx] = lava[idx]   # тонкая лужица не возвращается полной
+	for idx in cells:
+		var c: Vector2i = Vector2i(idx % World.W, idx / World.W)
+		if World.fluid_level(c) != fluid[idx]:
+			World.set_fluid(c, fluid[idx])
+	var born: Array = []
+	for c in charges:
+		if not (charges[c] as Dictionary).is_empty() and not World.machines.has(c):
+			born.append(charges[c])
+	if not born.is_empty():
+		Save._place_machines(born)
+	var alive: PackedByteArray = b["plants"]
+	for i in alive.size():
+		if alive[i] != now["plants"][i]:
+			_plant_alive(i, alive[i] == 1)
+	World.sky_cut = b["sky"]
+	World.relief_changed.emit()
+	now["charges"] = before
+	b.merge(now, true)
+	b["at"] = 0   # следующий взрыв — уже новый шаг
 
 
 # ------------------------------------------------------------------ РИСУНОК В МИРЕ
