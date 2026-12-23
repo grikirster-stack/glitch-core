@@ -305,6 +305,8 @@ func _schemes() -> void:
 
 func _short_journal() -> void:
 	_fresh()
+	# Удачная вылазка схемы выше — тоже повод сменить совет: счёт начинаем с чистого листа.
+	_book().erase("heists")
 	var seen: PackedStringArray = []
 	for step in [[0, "Коснись его", "снимай рыбок, пока"], [Marks.CATCH, "Световой капкан", "снимай рыбок, пока"],
 			[Marks.CATCH | Marks.LIGHT, "Заводной сторож", "снимай рыбок, пока"],
