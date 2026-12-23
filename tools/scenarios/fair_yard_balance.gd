@@ -11,6 +11,8 @@ extends ScenarioBase
 ##    рыбок), и три раунда вражды попадают то на свои сильные смены, то на чужие;
 ##  * --yard-hunt — хозяин ловит удачный день: проиграл вражду — следующий вызов на смену позже,
 ##    выиграл — вызывает сразу;
+##  * --yard-scheme — хозяин подсмотрел схему у выросшего Снежка: пруд на ряд глубже, вторая удочка с
+##    рыбаком, датчик «ПУСТО» и огонёк — «Пруд дышит» из тетради (FairYards.grow_light);
 ##  * без флагов (так идёт CI) — сторож баланса: двор с одним рыбаком и кормом, не сильнее Снежка,
 ##    с охотой за удачным днём. Раньше он брал флажок за флажком, а Снежок не рос; теперь после
 ##    первой проигранной вражды сосед достраивается (NeighborFair._grow_rivals), и флажок один;
@@ -32,6 +34,8 @@ var _mine: Array = []
 var _feed: bool = false
 var _wait: int = 0
 var _hunt: bool = false
+var _scheme: bool = false
+var _ember: Ember = null
 
 
 func run() -> void:
@@ -56,6 +60,8 @@ func run() -> void:
 			_wait = clampi(int(arg.trim_prefix("--yard-wait=")), 0, 8)
 		elif arg == "--yard-hunt":
 			_hunt = true
+		elif arg == "--yard-scheme":
+			_scheme = true
 		elif arg.begins_with("--yard-shifts="):
 			shifts = clampi(int(arg.trim_prefix("--yard-shifts=")), 4, 64)
 	if guard:
@@ -119,16 +125,16 @@ func run() -> void:
 						call_from = shift + 2   # следующий вызов на смену позже: раунды лягут на другие дни
 				_:
 					feuds["draw"] += 1
-		print("ДВОР смена %d · выручка %s · игрок %d · Снежок %d · Ириска %d · фаза %d победы %d–%d · флажков %d / %d / %d · пруд+ %s почта+ %s сад+ %s" % [
+		print("ДВОР смена %d · выручка %s · игрок %d · Снежок %d · Ириска %d · фаза %d победы %d–%d · флажков %d / %d / %d · рост Снежка %d сад+ %s" % [
 				shift + 1, str(cash), int(view["history"].back()), int(rows[0]["history"].back()), int(rows[1]["history"].back()),
 				int(view["phase"]), int(view["wins"]), int(view["losses"]), int(view["flags"]),
 				int(_book(Fair.ANGLER)["flags"]), int(_book(Fair.MERCHANT)["flags"]),
-				Game.fair.sites.pond_deep(), Game.fair.sites.fisher_level() >= 2, Game.fair.sites.shop_grown()])
+				Game.fair.sites.fisher_level(), Game.fair.sites.shop_grown()])
 
 	var flags_mine: int = Game.fair.view(player)["flags"]
 	var flags_rival: int = _book(rival)["flags"]
-	print("ДВОР %s%s%s против %s · сид %d · смен %d · за смену: игрок %.1f, Снежок %.1f, Ириска %.1f · выручка игрока пруд %d прилавок %d почта %d зарплаты %d" % [
-			yard, " с кормом" if _feed else "", ", охота за удачным днём" if _hunt else "",
+	print("ДВОР %s%s%s%s против %s · сид %d · смен %d · за смену: игрок %.1f, Снежок %.1f, Ириска %.1f · выручка игрока пруд %d прилавок %d почта %d зарплаты %d" % [
+			yard, " со схемой" if _scheme else "", " с кормом" if _feed else "", ", охота за удачным днём" if _hunt else "",
 			"Снежка" if rival == Fair.ANGLER else "Ириски", World.world_seed, shifts,
 			float(mine_total) / shifts, float(totals[0]) / shifts, float(totals[1]) / shifts,
 			lanes[0], lanes[1], lanes[2], lanes[3]])
@@ -171,6 +177,8 @@ func _owner_chores() -> void:
 		var water: Dictionary = (_mine[0] as WorkRod).body()
 		if not water.is_empty() and Fishery.count(water) < int(water["cap"]) * 3 / 4 and float(water["fed"]) <= 0.0:
 			water["fed"] = Balance.POND_FEED_TIME
+	if _ember != null and _ember.coal <= 0:
+		_ember.add_coal(4)
 	var pail = World.machines.get(_lot)
 	if pail is FishPail and pail.fish > PAIL_KEEP:
 		pail.take(pail.fish - PAIL_KEEP)
@@ -186,10 +194,17 @@ func _owner_chores() -> void:
 func _work_day() -> void:
 	var machines: Array = _mine.duplicate()
 	var seen: Dictionary = {}
+	var light: bool = _scheme
 	for m in World.machines.values():
-		if seen.has(m) or not is_instance_valid(m) or not "owner_uid" in m:
+		if seen.has(m) or not is_instance_valid(m):
 			continue
 		seen[m] = true
+		# Световая схема выросшего Снежка: датчик и огонёк, лучи — раз в секунду прогона.
+		if (m is BeamSensor or m is Ember) and Fair.Sites.bot_id(m.placed_by) != 0:
+			machines.append(m)
+			light = true
+		if not "owner_uid" in m:
+			continue
 		if Fair.Sites.bot_id(int(m.owner_uid)) != 0 and (m is WorkRod or m is Stall or m is WorkBasket or m is MailPad):
 			machines.append(m)
 	for second in roundi(Game.cycle_seconds()):
@@ -201,6 +216,8 @@ func _work_day() -> void:
 			m._process(1.0)
 			if m is Stall:
 				m.seller._process(1.0)
+		if light:
+			World.beams.rebuild()
 
 
 ## Двор игрока на настиле рядом с соседями: копилка, пруд с удочкой и рыбаком; для pond_stall и full —
@@ -224,10 +241,11 @@ func _build(yard: String) -> Vector2i:
 		return Vector2i.ZERO
 	pail.put(12)
 	player.global_position = World.cell_to_world(lot + Vector2i(0, -1))
+	var floor_row: int = 5 if _scheme else 4
 	for dx in range(3, 13):
-		for dy in range(1, 5):
+		for dy in range(1, floor_row + 1):
 			var c := lot + Vector2i(dx, dy)
-			if dx == 3 or dx == 12 or dy == 4:
+			if dx == 3 or dx == 12 or dy == floor_row:
 				World.set_tile(c.x, c.y, IDs.T.PLANKS)
 			else:
 				if dy == 1:
@@ -242,6 +260,8 @@ func _build(yard: String) -> Vector2i:
 	_mine.append(rod)
 	Game.ninjas_freed += 1
 	Workers.hire(player, World.cell_to_world(lot + Fair.Sites.ROD))
+	if _scheme and not _copy_scheme(lot):
+		return Vector2i.ZERO
 	if yard in ["pond_stall", "full"]:
 		_box = _place("Chest", lot + Fair.Sites.STORE)
 		var stall = _place("Stall", lot + Fair.Sites.SHOP)
@@ -260,12 +280,32 @@ func _build(yard: String) -> Vector2i:
 	return lot
 
 
+## Схема «Пруд дышит» у себя — те же клетки, что у Снежка: он показывает, игрок повторяет.
+func _copy_scheme(lot: Vector2i) -> bool:
+	var step: Vector2i = lot + Fair.Sites.FISHER_STEP
+	World.set_tile(step.x, step.y, IDs.T.PLANKS)
+	_ember = _place("Ember", lot + Fair.Sites.FISHER_EMBER)
+	var sensor = _place("Sensor", lot + Fair.Sites.FISHER_SENSOR)
+	var rod = _place("Rod", lot + Fair.Sites.FISHER_ROD2)
+	if _ember == null or sensor == null or rod == null:
+		return false
+	_ember.dir = 0
+	_ember.add_coal(4)
+	sensor.dir = BeamSensor.MODE_LOW
+	_mine.append_array([_ember, sensor, rod])
+	Game.ninjas_freed += 1
+	Workers.hire(player, World.cell_to_world(lot + Fair.Sites.FISHER_ROD2))
+	return true
+
+
 func _place(kind: String, cell: Vector2i):
 	World.set_tile(cell.x, cell.y, IDs.T.AIR)
 	if not MachineBase.place_machine(kind, cell):
 		return null
 	var m = World.machines[cell]
-	m.owner_uid = _uid
+	m.placed_by = _uid
+	if "owner_uid" in m:
+		m.owner_uid = _uid
 	if "owner_nick" in m:
 		m.owner_nick = String(player.nick)
 	return m

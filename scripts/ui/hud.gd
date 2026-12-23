@@ -485,6 +485,7 @@ const HINT_GIFT_OFF: String = "[E] — снять цветок: не дарит�
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
 const HINT_PHAROS: String = "[E] — прожектор"   # i18n: таблица
 const HINT_SPORE_BED: String = "[E] — забрать волокно"   # i18n: таблица
+const HINT_SCHEME: String = "[E] — подсмотреть схему «%s»"   # i18n: таблица
 const HINT_PRESS: String = "[E] — забрать панели"   # i18n: таблица
 ## Житель Мурграда рядом (docs/cats.md).
 const HINT_TALK: String = "[E] — поговорить: %s"   # i18n: таблица
@@ -1496,6 +1497,9 @@ func _hint_for(_pos: Vector2) -> String:
 		_hint_lift = float(lifted.mark_lift())
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
+	if kind == player.ET_SCHEME:
+		# Датчик и огонёк на дворе Снежка (FairYards.scheme_at).
+		return tr(HINT_SCHEME) % tr(String(Game.fair.sites.FISHER_SCHEME))
 	if kind == player.ET_LOGIC:
 		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E и
 		# как забрать — [X], как у остальных построек. Прежний хвост « · удерживать [E] —

@@ -16915,6 +16915,10 @@ msgid "[E] — поговорить: %s"
 msgstr "[E] — konuş: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — подсмотреть схему «%s»"
+msgstr "[E] — “%s” şemasına göz at"
+
+#: scripts/ui/hud.gd
 msgid "[E] — позвонить в колокольчик"
 msgstr "[E] — zili çal"
 
@@ -21790,6 +21794,7 @@ msgstr "Işını lambayla dene. Sonra ışının yoluna dinamit veya atom bombas
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Пруд дышит"
 msgstr "Gölet nefes alıyor"
 
@@ -23186,6 +23191,10 @@ msgstr " (balıkçı bot)"
 #: scripts/world/farm_board.gd
 msgid " (бот, рыбак, почта)"
 msgstr " (balıkçı bot, posta)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта, свет)"
+msgstr " (balıkçı bot, posta, ışık)"
 
 #: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
@@ -25671,6 +25680,10 @@ msgstr "Alınabilecek balık yok. Ücretler için ayrılan pay korunuyor."
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Başkasının kumbarasının yanındaki yapıların savunmayı engelliyor. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!"
+msgstr "Kartopu pes etmiyor: ikinci bir balıkçı tuttu ve “Gölet nefes alıyor” şemasını kurdu — git bir göz at!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
