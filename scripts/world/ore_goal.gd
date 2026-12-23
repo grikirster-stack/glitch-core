@@ -46,7 +46,9 @@ static func seen_at(p, item: int) -> Vector2:
 
 
 ## Ближайшая к клетке at открытая туманом жила tid не дальше SEE клеток (−1, −1 — нет). Ряд ищет
-## нативный find по срезу, цикл скрипта идёт только по самим жилам.
+## нативный find по срезу, цикл скрипта идёт только по самим жилам. Жила в фундаменте Мурграда не
+## в счёт: её не выкопать. Медь в полу норы Уголька («Снег», сид 777, прогон от 23.12.2026) держала
+## стрелку на себе, а котик слышал «Это фундамент Мурграда — копать нельзя».
 static func _find(at: Vector2i, tid: int) -> Vector2i:
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_d: int = SEE * SEE + 1
@@ -58,7 +60,7 @@ static func _find(at: Vector2i, tid: int) -> Vector2i:
 		while k >= 0:
 			var c: Vector2i = Vector2i(x0 + k, y)
 			var d: int = (c - at).length_squared()
-			if d < best_d and World.is_explored(c):
+			if d < best_d and World.is_explored(c) and Player.can_dig(c):
 				best = c
 				best_d = d
 			k = row.find(tid, k + 1)

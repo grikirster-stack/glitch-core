@@ -4,6 +4,7 @@ extends ScenarioBase
 ## знала одно слово — «в глубине».
 ##  * на траве — «жилы — с глубины N, ты на 0», ниже — счёт растёт, на месте — «копай вбок»;
 ##  * жила в тумане — о ней ни слова; открыл туман — стрелка; выкопал — к следующей или снова глубина;
+##  * жила в фундаменте Мурграда (копать нельзя) — не цель: стрелка к той, что дальше, но берётся;
 ##  * груз котолёта и топливо дуги ведут одинаково; поиск — быстрый;
 ##  * кристалл нужен трём дугам: в шахте карточка просит сразу три, у ядра — ведёт зажигать.
 
@@ -67,6 +68,13 @@ func _seen(x: int, top: int) -> void:
 	_open(b, 1)
 	ok("туман открыт — стрелка к ближней жиле", OreGoal.seen_at(player, IDs.I.CRYSTAL) == World.cell_to_world(a)
 			and OreGoal.words(player, IDs.I.CRYSTAL) == "жила уже видна — иди по стрелке")
+	World.protected_rects.append(Rect2i(a, Vector2i.ONE))
+	OreGoal._asked.clear()
+	ok("ближняя жила в фундаменте Мурграда — стрелка к той, что можно выкопать",
+			OreGoal.seen_at(player, IDs.I.CRYSTAL) == World.cell_to_world(b))
+	World.protected_rects.pop_back()
+	OreGoal._asked.clear()
+	OreGoal.seen_at(player, IDs.I.CRYSTAL)
 	World.set_tile(a.x, a.y, IDs.T.AIR)
 	ok("выкопал её — стрелка сразу к следующей", OreGoal.seen_at(player, IDs.I.CRYSTAL) == World.cell_to_world(b))
 	World.set_tile(b.x, b.y, IDs.T.AIR)
