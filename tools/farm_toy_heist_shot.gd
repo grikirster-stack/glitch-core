@@ -86,6 +86,9 @@ func _run() -> void:
 	con.set("dir", 0)
 	con.call("_on_turned")
 	con.call("set_starter", HEIST_TAPE)
+	# Котик и крючки ночью темны: два светлых кристалла над двором.
+	for dx in [-4, 2]:
+		_world.set_tile(cell.x + int(dx), cell.y - 3, IDs.T.LIGHT_CRYSTAL)
 	var tile: float = float(_world.TILE)
 	_player.set("vel", Vector2.ZERO)
 	# Свет ночью считается вокруг героя: ждёт он не у пульта, а у края двора.
