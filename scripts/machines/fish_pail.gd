@@ -85,6 +85,13 @@ var owner_nick: String = ""
 ## Сколько рыбок тени вытащили этой ночью (не больше PAIL_NIGHT_LOSS) и в какую смену.
 var robbed: int = 0
 var robbed_day: int = -1
+## Замок (ADR-036): на копилку светит чистый красный луч, хватит и огонька. Тени под ним вытащат за
+## ночь не больше PAIL_LOCK_LOSS, сетевой налётчик — не больше NeighborFair.RAID_LOCK_MAX. Хозяину и
+## работникам замок не мешает. Луч каждый считает у себя, в сеть замок не ходит.
+var locked: bool = false
+var _lock_now: bool = false
+## В какую ночь тень таскала рыбок из-под замка: утренняя строка скажет, что он помог.
+var _lock_day: int = -1
 ## Чем прогнать тень-воровку — словами того, что хозяин сейчас может сделать (#1516). Птичке импульс
 ## недоступен, зато клякса сверху гонит воровку (BirdSplash._react, ADR-025 § 12); остальным —
 ## импульс, сирена, взрывная волна заряда (Blast.wave) и звон сторожа.
@@ -113,6 +120,8 @@ var _zone_drawn: Array = []
 func _init() -> void:
 	kind = "Pail"
 	z_index = 3
+	beam_passer = true   # луч доходит до beam_pass; насквозь не идёт
+	beam_logic = true    # и тонкий луч огонька
 
 
 func owned_by(uid: int) -> bool:
@@ -190,6 +199,25 @@ func _robbed_now() -> int:
 	return robbed if robbed_day == Game.day_number else 0
 
 
+## Сколько рыбок тени могут вытащить за эту ночь: под замком — меньше.
+func night_loss() -> int:
+	return Balance.PAIL_LOCK_LOSS if locked else Balance.PAIL_NIGHT_LOSS
+
+
+func beam_reset_inputs() -> void:
+	if locked != _lock_now:
+		locked = _lock_now
+		queue_redraw()
+	_lock_now = false
+
+
+## Замок — только чистый красный: зелёный и белый здесь ничего не значат, жёлтый — тоже.
+func beam_pass(_in_dir: int, color: int) -> Array:
+	if (color & 7) == Beams.R:
+		_lock_now = true
+	return []
+
+
 ## Видна ли зона копилки герою этого экрана. Не всегда — только когда он хочет её видеть
 ## («зону надо видеть не всегда, чтоб не мешала», владелец, декабрь 2026):
 ##  * копилка в лапе — выбирает, куда поставить следующую, и видит зоны всех, что стоят;
@@ -241,7 +269,9 @@ func _process(delta: float) -> void:
 			_zone_drawn = _zone_key.duplicate()
 			_zone_layer.queue_redraw()
 	if robbed > 0 and robbed_day >= 0 and robbed_day < Game.day_number and Net.is_authority():
-		_tell_owner(Tr.pack("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном.", [fishes_word(robbed)]),
+		var held: bool = _lock_day == robbed_day and robbed == Balance.PAIL_LOCK_LOSS
+		_tell_owner(Tr.pack("Ночью тени унесли из копилки %s. Замок не дал взять больше.", [fishes_word(robbed)]) if held
+				else Tr.pack("Ночью тени унесли из копилки %s. Поможет пост сторожа или красный луч на копилку.", [fishes_word(robbed)]),
 				Color(1.0, 0.8, 0.6))
 		robbed = 0
 
@@ -255,7 +285,7 @@ func flag_runs() -> Array:
 ## Есть ли тени что тащить: ночь, рыбки есть, ночной предел не выбран — и хозяин в игре
 ## (на сервере копилку того, кто вышел, тени не трогают: защитить её некому).
 func can_be_robbed() -> bool:
-	return fish > 0 and Game.is_night() and _robbed_now() < Balance.PAIL_NIGHT_LOSS and _owner_hero() != null
+	return fish > 0 and Game.is_night() and _robbed_now() < night_loss() and _owner_hero() != null
 
 
 ## Тень вытащила рыбку (хост). false — тащить нечего.
@@ -265,6 +295,8 @@ func rob() -> bool:
 	var first: bool = _robbed_now() == 0
 	robbed = _robbed_now() + 1
 	robbed_day = Game.day_number
+	if locked:
+		_lock_day = robbed_day
 	fish -= 1
 	mail_fish = mini(mail_fish, fish)
 	Farm.note(owner_uid, "lost", 1)
@@ -612,6 +644,8 @@ func logic_hint() -> String:
 		return tr("[E] — вложить копилку: зона %d → %s") % [reach(), steps_text(reach_of(level + 1))]
 	if fish >= Balance.PAIL_CAP:
 		return tr("Копилка полна: %s, %s") % [fishes(fish), lasts(fish)]
+	if locked:
+		return tr("Копилка под замком · [E] — положить: %d из %d") % [fish, Balance.PAIL_CAP]
 	return tr("[E] — положить рыбки: %d из %d, %s") % [fish, Balance.PAIL_CAP, lasts(fish)]
 
 
@@ -682,6 +716,15 @@ func _draw() -> void:
 		draw_rect(Rect2(1.0, top, 1.0, 1.0), C_FISH_D)
 		if level > 1:
 			draw_rect(Rect2(-2.0, top + 1.0, 4.0, float(level) - 1.0), C_FISH)
+	# Замок под красным лучом: дужка и корпус на мордочке, под прорезью. Корпус — точного цвета
+	# луча (он в Emission.glow_colors): замок нужен ночью, и ночью он не тускнеет.
+	if locked and not has_meta("icon"):
+		draw_rect(Rect2(-2.0, -2.0, 4.0, 1.0), C_SLOT)
+		draw_rect(Rect2(-2.0, -1.0, 1.0, 1.0), C_SLOT)
+		draw_rect(Rect2(1.0, -1.0, 1.0, 1.0), C_SLOT)
+		draw_rect(Rect2(-3.0, 0.0, 6.0, 4.0), C_SLOT)
+		draw_rect(Rect2(-2.0, 0.0, 4.0, 3.0), Beams.COLOR[Beams.R])
+		draw_rect(Rect2(-1.0, 1.0, 2.0, 1.0), C_SLOT)
 	if not has_meta("icon") and not _flag_runs.is_empty():
 		draw_flag(self, Vector2.ZERO, _flag_runs)
 	# Флажки побед хозяина; у ботов они на вывеске двора (FairYards.draw_sign).
