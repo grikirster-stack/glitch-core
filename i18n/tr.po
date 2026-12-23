@@ -403,6 +403,7 @@ msgstr "Çuval"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Мигалка"
 msgstr "Flaşör"
 
@@ -17011,6 +17012,10 @@ msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — yakıtı değiştir: ışın %s olur"
 
 #: scripts/ui/hud.gd
+msgid "[E] — снять рыбку, пока замок погас"
+msgstr "[E] — kilit sönükken balık al"
+
+#: scripts/ui/hud.gd
 msgid "[E] — снять цветок"
 msgstr "[E] — çiçeği çıkar"
 
@@ -17329,6 +17334,10 @@ msgstr "Odayı kapıyla kapat"
 #: scripts/ui/hud.gd
 msgid "Закрой комнату дверью: панели и дверь"
 msgstr "Odayı kapat: paneller ve kapı"
+
+#: scripts/ui/hud.gd
+msgid "Замок горит — замри!"
+msgstr "Kilit yanıyor — kıpırdama!"
 
 #: scripts/ui/hud.gd
 msgid "Запусти ядро"
@@ -21502,6 +21511,7 @@ msgstr "Toplayıcı açık havada, ağzı bataryaya baksın. Bataryanın ağzı 
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Копилка под замком"
 msgstr "Kilitli kumbara"
 
@@ -23018,6 +23028,38 @@ msgstr "{task} — {have} / {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Günün görevi tamam: {task}! Arkadaşlarına anlat — bugün onların dünyası da aynı."
 
+#: scripts/world/fair_heist.gd
+msgid "В копилке соседа только зарплаты · %s. Загляни позже."
+msgstr "Komşunun kumbarasında yalnız maaşlar var · %s. Sonra yine gel."
+
+#: scripts/world/fair_heist.gd
+msgid "Вылазка удалась! Из копилки соседа · %s — тебе %s."
+msgstr "Baskın başarılı! Komşunun kumbarasından · %s — sana %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Есть! %d из %d. Замок загорится — замри и жди темноты."
+msgstr "Oldu! %d / %d. Kilit yanınca kıpırdama, karanlığı bekle."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
+msgstr "Miyav! Kilit yanıyordu, seni gördüler · %s. Kumbarandan giden: %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью."
+msgstr "Miyav! Kilit yanıyordu, seni gördüler · %s. Gelecek gece yine gel."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
+msgstr "Gece baskını! Komşunun kumbarası · %s · sola adım: %d. Kırmızı kilit sönükken yanında E'ye bas."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
+msgstr "Gece baskını! Komşunun kumbarası · %s · sağa adım: %d. Kırmızı kilit sönükken yanında E'ye bas."
+
+#: scripts/world/fair_heist.gd
+msgid "Тише! Подожди, пока замок загорится и снова погаснет."
+msgstr "Şşş! Kilidin yanıp yeniden sönmesini bekle."
+
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
 msgstr "Kilit işe yaradı: casus eli boş gitti · %s."
@@ -23343,6 +23385,10 @@ msgstr ": buradaki balıkçı sayısı %d, ama balık yalnızca birine yetiyor �
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
 msgstr ": kendiliğinden gelmez — su kovasıyla iki yavru balık tut ve buraya bırak"
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
+msgstr "Sen de gece komşunun kumbarasına git: kırmızı kilit sönükken E'ye bas. Üç kez basarsan balıklar senin."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -24049,6 +24095,10 @@ msgstr "Kartopu: akış %d · kapsam %d · balıkçı %d puan."
 #: scripts/world/farm_board.gd
 msgid "Соперник — %s, вражда с рассвета"
 msgstr "Şafakta %s ile düelloya başla"
+
+#: scripts/world/farm_board.gd
+msgid "Твои вылазки · удалось %d · попался %d."
+msgstr "Baskınların · başarılı %d · yakalandın %d."
 
 #: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."

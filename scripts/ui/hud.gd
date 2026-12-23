@@ -486,6 +486,9 @@ const HINT_GIFT_OFF: String = "[E] — снять цветок: не дарит�
 const HINT_PHAROS: String = "[E] — прожектор"   # i18n: таблица
 const HINT_SPORE_BED: String = "[E] — забрать волокно"   # i18n: таблица
 const HINT_SCHEME: String = "[E] — подсмотреть схему «%s»"   # i18n: таблица
+## Ночная вылазка к копилке соседа (FairHeist): замок мигает, и подсказка вместе с ним.
+const HINT_HEIST: String = "[E] — снять рыбку, пока замок погас"   # i18n: таблица
+const HINT_HEIST_RED: String = "Замок горит — замри!"   # i18n: таблица
 const HINT_PRESS: String = "[E] — забрать панели"   # i18n: таблица
 ## Житель Мурграда рядом (docs/cats.md).
 const HINT_TALK: String = "[E] — поговорить: %s"   # i18n: таблица
@@ -1498,8 +1501,10 @@ func _hint_for(_pos: Vector2) -> String:
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
 	if kind == player.ET_SCHEME:
-		# Датчик и огонёк на дворе Снежка (FairYards.scheme_at).
-		return tr(HINT_SCHEME) % tr(String(Game.fair.sites.FISHER_SCHEME))
+		# Датчик, огонёк и мигалка на дворах соседей (FairYards.scheme_at).
+		return tr(HINT_SCHEME) % tr(String(SchemeBook.PAGES[Game.fair.sites.scheme_at(tg["cell"])]["title"]))
+	if kind == player.ET_HEIST:
+		return tr(HINT_HEIST_RED if bool(tg["node"].get("locked")) else HINT_HEIST)
 	if kind == player.ET_LOGIC:
 		# Телефон: плашка — кнопка «Забрать», переключает кнопка [E]. ПК: что сделает E и
 		# как забрать — [X], как у остальных построек. Прежний хвост « · удерживать [E] —

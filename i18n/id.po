@@ -403,6 +403,7 @@ msgstr "Karung"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Мигалка"
 msgstr "Lampu kedip"
 
@@ -16994,6 +16995,10 @@ msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — ganti bahan bakar: sinar jadi %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — снять рыбку, пока замок погас"
+msgstr "[E] — ambil ikan saat gembok padam"
+
+#: scripts/ui/hud.gd
 msgid "[E] — снять цветок"
 msgstr "[E] — lepas bunga"
 
@@ -17312,6 +17317,10 @@ msgstr "Tutup ruangan dengan pintu"
 #: scripts/ui/hud.gd
 msgid "Закрой комнату дверью: панели и дверь"
 msgstr "Tutup ruangan: panel dan pintu"
+
+#: scripts/ui/hud.gd
+msgid "Замок горит — замри!"
+msgstr "Gembok menyala — diam!"
 
 #: scripts/ui/hud.gd
 msgid "Запусти ядро"
@@ -21482,6 +21491,7 @@ msgstr "Pengumpul: di bawah langit terbuka, corong ke baterai. Baterai: corong k
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Копилка под замком"
 msgstr "Celengan terkunci"
 
@@ -22998,6 +23008,38 @@ msgstr "{task} — {have} dari {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Tugas harian selesai: {task}! Ceritakan ke teman — hari ini dunia mereka sama."
 
+#: scripts/world/fair_heist.gd
+msgid "В копилке соседа только зарплаты · %s. Загляни позже."
+msgstr "Di celengan tetangga hanya ada upah · %s. Datang lagi nanti."
+
+#: scripts/world/fair_heist.gd
+msgid "Вылазка удалась! Из копилки соседа · %s — тебе %s."
+msgstr "Misi berhasil! Dari celengan tetangga · %s — kamu dapat %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Есть! %d из %d. Замок загорится — замри и жди темноты."
+msgstr "Dapat! %d dari %d. Saat gembok menyala, diam dan tunggu gelap."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
+msgstr "Meong! Gembok menyala dan kamu ketahuan · %s. Keluar dari celenganmu: %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью."
+msgstr "Meong! Gembok menyala dan kamu ketahuan · %s. Datang lagi malam berikutnya."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
+msgstr "Misi malam! Celengan tetangga · %s · langkah ke kiri: %d. Tekan E di sana saat gembok merah padam."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
+msgstr "Misi malam! Celengan tetangga · %s · langkah ke kanan: %d. Tekan E di sana saat gembok merah padam."
+
+#: scripts/world/fair_heist.gd
+msgid "Тише! Подожди, пока замок загорится и снова погаснет."
+msgstr "Sst! Tunggu gembok menyala lalu padam lagi."
+
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
 msgstr "Gembok menolong: mata-mata pergi tanpa hasil · %s."
@@ -23322,6 +23364,10 @@ msgstr ": pemancing di sini: %d, tapi ikannya cukup untuk satu saja — beri yan
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
 msgstr ": tak akan muncul sendiri — tangkap dua anak ikan dengan ember air dan lepaskan di sini"
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
+msgstr "Kamu juga bisa ke celengan tetangga malam hari: tekan E saat gembok merah padam. Tiga kali, dan ikannya milikmu."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -24028,6 +24074,10 @@ msgstr "Kapas: arus %d · cakupan %d · pemancing %d poin."
 #: scripts/world/farm_board.gd
 msgid "Соперник — %s, вражда с рассвета"
 msgstr "Mulai duel dengan %s saat fajar"
+
+#: scripts/world/farm_board.gd
+msgid "Твои вылазки · удалось %d · попался %d."
+msgstr "Misimu · berhasil %d · ketahuan %d."
 
 #: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."
