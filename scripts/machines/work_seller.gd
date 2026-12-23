@@ -94,8 +94,25 @@ func work_why() -> int:
 ## прилавок с покупателем стоял без продавца 37–39 % светового дня, на заводе из четырёх
 ## работников ушли 6 покупателей из 43). Хозяин рядом — покупатель возьмёт из сундука сам:
 ## занятого работника от дела не отрывают.
+## Зелёный луч (told_call) зовёт продавца и при хозяине: проданное им идёт в копилку и в зачёт ярмарки.
 func urgent() -> bool:
-	return stall != null and stall.remote
+	return stall != null and (stall.remote or told_call())
+
+
+## Красный луч закрывает прилавок для новых покупателей (Stall.Why.CLOSED), но тех, кто уже пришёл,
+## продавец обслужит: стоять при очереди он не станет.
+func told_stop() -> bool:
+	return super() and stall != null and stall.waiting().is_empty()
+
+
+## Ночью покупатели спят — ночной смены за прилавком нет.
+func told_night() -> bool:
+	return false
+
+
+## Знак приказа — на стойке, под товаром: выше — навес, звёзды и облачка заказов.
+func order_at() -> Vector2:
+	return Vector2(1.0, 1.0)
 
 
 func _start_trip() -> void:
@@ -223,7 +240,7 @@ func seller_load(w) -> void:
 
 ## Запись продавца в хвост прилавка (NET_SELLER байт с места o).
 func seller_net(b: PackedByteArray, o: int) -> void:
-	b[o] = (state & 7) | ((why & 7) << 3) | (0x80 if _pet_t > 0.4 else 0)
+	b[o] = (state & 7) | ((why & 15) << 3) | (0x80 if _pet_t > 0.4 else 0)
 	b[o + 1] = worker & 0xFF
 	b.encode_s8(o + 2, clampi(trip_cells.x, -127, 127))
 	b.encode_s8(o + 3, clampi(trip_cells.y, -127, 127))
@@ -236,7 +253,7 @@ func seller_apply(b: PackedByteArray, o: int) -> void:
 	if st != state:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
-	why = clampi((b[o] >> 3) & 7, Why.NONE, Why.NOTHING)
+	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.STOP)
 	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
 	trip_cells = Vector2i(b.decode_s8(o + 2), b.decode_s8(o + 3))
 	moved = int(b[o + 4])

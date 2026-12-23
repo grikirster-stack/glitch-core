@@ -4,6 +4,8 @@ extends SceneTree
 ##    ждёт; заказ не набран — зелёный луч зовёт мастера к верстаку;
 ##  * docs/img/shots/farm_light_night.png — ночь: накопитель светит белым, мастер работает,
 ##    а рыбак спит;
+##  * docs/img/shots/farm_light_clockwork.png — заводной котик возит в ящик заказа по мигалке, а прилавок
+##    под красным лучом закрыт, пока его заказ не набран;
 ##  * docs/img/shots/farm_light_book.png — телефон, интерфейс 150 %: страница «Пруд дышит» в тетради.
 ##
 ## Headless не рисует. Окно за экраном:
@@ -11,7 +13,7 @@ extends SceneTree
 ##     --resolution 1600x720 --script res://tools/farm_light_shot.gd -- --seed=31337
 
 const OUT: String = "res://docs/img/shots/"
-const HARD_LIMIT: float = 60.0
+const HARD_LIMIT: float = 120.0
 
 var _elapsed: float = 0.0
 var _world: Node = null
@@ -72,7 +74,7 @@ func _run() -> void:
 	_mid = int(_world.beacon_cell.x) - 48
 	var row: int = int(_world.surface[_mid])
 	_stand = row - 1
-	for x in range(_mid - 26, _mid + 27):
+	for x in range(_mid - 52, _mid + 27):
 		for y in range(row - 14, row):
 			_world.set_tile(x, y, IDs.T.AIR)
 		_world.set_tile(x, row, IDs.T.GRASS)
@@ -80,7 +82,7 @@ func _run() -> void:
 			_world.set_tile(x, y, IDs.T.DIRT)
 	var mid_x: float = float(_mid * int(_world.TILE))
 	for plant in _world.plants:
-		if is_instance_valid(plant) and absf((plant as Node2D).global_position.x - mid_x) < 28.0 * float(_world.TILE):
+		if is_instance_valid(plant) and absf((plant as Node2D).global_position.x - mid_x) < 54.0 * float(_world.TILE):
 			(plant as Node2D).visible = false
 	_player = current_scene.get("player")
 	_player.get("view_zoom").call("skip_intro")
@@ -158,6 +160,8 @@ func _run() -> void:
 	fine = bool(night_bench.call("night_on")) and fine
 	fine = _save("farm_light_night.png") and fine
 	game.set("time_of_day", 0.3)
+	fine = await _clockwork(cam) and fine
+	hud.call("clear_notes")
 	hud.visible = true
 	var book: Node = null
 	ui.call("toggle_schemes")
@@ -172,6 +176,42 @@ func _run() -> void:
 		await _frames(10)
 		fine = _save("farm_light_book.png") and fine
 	quit(0 if fine else 1)
+
+
+## «Сначала заказ» и «Заводной подвоз» рядом: слева прилавок закрыт, справа котик везёт в ящик.
+func _clockwork(cam: Camera2D) -> bool:
+	var red: Node = _put("Ember", -45)
+	red.call("add_coal", 4)
+	red.call("set_color", 1)
+	_put("Sensor", -43, 5)
+	var keep: Node = _put("OrderBox", -43, 0, -1)
+	keep.call("set_order", 0, IDs.I.GLASS)
+	var stall: Node = _put("Stall", -41)
+	var green: Node = _put("Ember", -37, 0, -1)
+	green.call("add_coal", 4)
+	green.call("set_color", 2)
+	_put("Blinker", -36, 2, -1)
+	_put("Sensor", -35, 5, -1)
+	_put("Mirror", -34, 1, -1)
+	var box: Node = _put("OrderBox", -35)
+	box.call("set_order", 0, IDs.I.LOG)
+	var con: Node = _put("Clockwork", -34)
+	con.call("set_starter", 0)
+	var chest: Node = _put("Chest", -32)
+	chest.call("receive_item", IDs.I.LOG, 60)
+	_player.global_position = Vector2(float((_mid - 39) * int(_world.TILE)) + 8.0, float((_stand + 1) * int(_world.TILE)) - 11.0)
+	_player.set("vel", Vector2.ZERO)
+	cam.global_position = Vector2(float((_mid - 38) * int(_world.TILE)) + 8.0, float(_stand * int(_world.TILE)) - 20.0)
+	cam.zoom = Vector2(4.0, 4.0)
+	cam.reset_smoothing()
+	var got: int = 0
+	for _i in 60:
+		await _frames(20)
+		got = int(box.call("have", IDs.I.LOG))
+		if got >= 8 and int(con.get("hold_n")) > 0:
+			break
+	print("заводной подвоз: в ящике %d; прилавок: причина %d" % [got, int(stall.get("why"))])
+	return _save("farm_light_clockwork.png") and got > 0 and int(stall.get("why")) == 6
 
 
 func _save(file: String) -> bool:

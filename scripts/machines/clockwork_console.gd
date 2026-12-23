@@ -225,6 +225,12 @@ const CAT_KEY_TURN: Array[String] = ["...obebbbebo", "kkkobbbnbbbo", ".oooobbbbb
 const C_INK: Color = Color("#FFE7A0")
 const C_NOSE: Color = Color("#F2B8A0")
 const C_FAIL: Color = Color("#B0392C")
+## Готовые ленты: их ставит призрак схемы (GhostPlan.configure), номер ленты — режим клетки схемы.
+## Встаёт только на пустой пульт: ленту игрока призрак не стирает. Номера — в кодах схем: новые
+## дописываются в конец. «Возьми» стоит первым: сундук пуст — котик ждёт у сундука и по
+## следующему лучу пробует снова, а не уходит с места.
+##   0 — «подвоз»: сундук перед котиком, приёмник — с другой стороны пульта.
+const STARTERS: Array[String] = ["возьми, кругом, шаг, положи, кругом, шаг"]   # i18n: нет — слова команд
 ## Клетка ленты над пультом, px: значок 5×5 и поле в пиксель.
 const TAPE_CELL: float = 7.0
 ## Сколько клеток ленты в ряду над пультом и в окне.
@@ -719,6 +725,33 @@ func set_tape(cmds) -> void:
 			tape[n] = b
 			n += 1
 	_edited()
+
+
+## Номер готовой ленты на пульте (−1 — лента своя или пуста).
+func starter() -> int:
+	return STARTERS.find(tape_text())
+
+
+## Поставить готовую ленту n. false — на пульте уже есть лента или такого номера нет.
+func set_starter(n: int) -> bool:
+	if tape_len() > 0 or n < 0 or n >= STARTERS.size():
+		return false
+	set_tape(STARTERS[n])
+	return true
+
+
+## Возит ли этот котик в постройку m: на ленте есть «возьми» и «положи», а m — на его полу и не
+## дальше поводка. По этому ящик заказа говорит «везёт заводной котик» (FarmBoard._order_step).
+func hauls_to(m: MachineBase) -> bool:
+	if m.cell.y != cell.y or absi(m.cell.x - cell.x) > Balance.CLOCKWORK_LEASH:
+		return false
+	var takes: bool = false
+	for i in tape_len():
+		if cmd_at(i) == Cmd.TAKE:
+			takes = true
+		elif cmd_at(i) == Cmd.PUT and takes:
+			return true
+	return false
 
 
 ## Ленту правили: программа останавливается, котик остаётся, где стоит.

@@ -23,11 +23,11 @@ extends Node2D
 ## Предметы, которые ставятся тайлом (дверь на луче), — и тайлы, которые считаются готовыми.
 const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN]}
 ## Постройки логики, которые тетрадь запоминает («Запомнить мою схему»), и рабочие места, которые
-## слушают луч (ADR-036): схема хозяйства — тоже схема.
+## слушают луч (ADR-036), и пульт заводного котика: схема хозяйства — тоже схема.
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
 		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb",
-		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber"]
+		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber", "Stall", "Clockwork"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
 const CAPTURE_UP: int = 10
@@ -583,7 +583,7 @@ static func setup_cell(c: Vector2i, dir: int, mode: int) -> void:
 
 
 ## Хост и одиночная: направление и режим постройки (заслонка — «ДА»/«НЕ», огонёк и
-## стекло — цвет). Чужие значения не принимаются.
+## стекло — цвет, пульт — готовая лента). Чужие значения не принимаются.
 static func configure(m, dir: int, mode: int) -> void:
 	if m == null or not is_instance_valid(m) or not (m is MachineBase):
 		return
@@ -606,6 +606,8 @@ static func configure(m, dir: int, mode: int) -> void:
 		(mb as Ember).set_color(mode)
 	elif mb is ColorGlass and mode >= 1 and mode <= 7:
 		(mb as ColorGlass).set_filter(mode)
+	elif mb is ClockworkConsole:
+		(mb as ClockworkConsole).set_starter(mode)
 
 
 ## «Запомнить мою схему»: постройки логики и двери на луче вокруг клетки center —
@@ -804,6 +806,8 @@ static func mode_of(m) -> int:
 		return (m as ColorGlass).filter
 	if m is Neuron:
 		return (m as Neuron).packed()
+	if m is ClockworkConsole:
+		return (m as ClockworkConsole).starter()
 	return -1
 
 

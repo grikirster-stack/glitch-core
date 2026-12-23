@@ -93,6 +93,8 @@ var carrier: WorkCarrier = null
 func _init() -> void:
 	super()   # слоты сундука: свой _init базовый сам не зовёт
 	kind = "OrderBox"
+	beam_passer = true   # луч доходит до beam_pass: это приказ носильщику
+	beam_logic = true
 	carrier = WorkCarrier.new()
 	carrier.box = self
 	add_child(carrier)
@@ -105,6 +107,18 @@ func _init() -> void:
 		want_n[k] = 0
 		auto_row[k] = 0
 		_net_have[k] = 0
+
+
+# ------------------------------------------------------------------ СВЕТ (ADR-036)
+
+## Луч у ящика — приказ его носильщику: красный — «стой», зелёный — «сюда», сильный белый —
+## ночная смена. Мастера, корзину и тележку у ящика он не трогает: у них свой свет.
+func beam_reset_inputs() -> void:
+	carrier.beam_reset_inputs()
+
+
+func beam_pass(in_dir: int, color: int) -> Array:
+	return carrier.beam_pass(in_dir, color)
 
 
 # ------------------------------------------------------------------ ЗАКАЗЫ
