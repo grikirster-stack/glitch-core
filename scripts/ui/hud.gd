@@ -1007,7 +1007,7 @@ func _fill_key() -> void:
 	_key[1] = int(size.y)
 	_key[2] = _note_serial
 	_key[3] = notes.size()
-	_key[4] = _hint_hash if Game.raid_phase == 0 else raid_line.hash()
+	_key[4] = _hint_hash if Game.raid_phase == 0 or _heist_hint() else raid_line.hash()
 	_key[5] = Game.tasks_done
 	_key[6] = Game.tasks_total
 	_key[7] = Game.blueprints.size()
@@ -4233,6 +4233,10 @@ func _plate_text() -> String:
 		# подменять обучение. Стираем здесь, reset_run не всегда зовут.
 		raid_line = ""
 		raid_cell = Vector2i(-1, -1)
+	# Ночная вылазка: «замок погас / горит» нужно в ту же секунду, и нажатие при красном стоит
+	# рыбки. Сторону налёта игрок прочтёт, как только отойдёт от копилки соседа.
+	if _heist_hint():
+		return _touch_hint(hint_text) if UI.touch_on else hint_text
 	if raid_show != "":
 		return raid_show
 	# После налёта — итог и один следующий проект. Пока фаза не 0, строка налёта
@@ -4261,6 +4265,11 @@ func _plate_text() -> String:
 	if tut != "":
 		return tut
 	return _touch_stage_help()
+
+
+## Под прицелом — копилка соседа во время ночной вылазки (FairHeist).
+func _heist_hint() -> bool:
+	return hint_text != "" and (hint_text == tr(HINT_HEIST) or hint_text == tr(HINT_HEIST_RED))
 
 
 ## Виден ли шаг обучения игроку сейчас: у главы — строка на экране, в свободной игре — только плашка

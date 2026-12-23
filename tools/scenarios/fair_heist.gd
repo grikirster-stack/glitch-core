@@ -43,6 +43,7 @@ func run() -> void:
 	await _wins()
 	await _caught()
 	await _resets()
+	await _plate()
 	await _schemes()
 	await _faster_and_blocked()
 	await _reload()
@@ -246,6 +247,33 @@ func _resets() -> void:
 	Game.fair.command(player, Fair.Act.PEACE, Fair.ANGLER)
 	await wait(0.2)
 	ok("помирились — копилка снова просто чужая", one == 1 and _n() == 0 and _kind(bank) == Player.ET_PAIL)
+
+
+## Ночью вылазки бывает и налёт: его строка стоит на той же плашке и не должна закрыть «замри».
+func _plate() -> void:
+	_feud(Fair.ANGLER)
+	await _night()
+	var bank: FishPail = await _at(Fair.ANGLER)
+	var touch0: bool = UI.touch_on
+	var phase0: int = Game.raid_phase
+	var line0: String = UI.hud.raid_line
+	for red in [true, false]:
+		await _until(bank, red)
+		for touch in [false, true]:
+			UI.touch_on = touch
+			UI.hud._set_hint(UI.hud._hint_for(player.global_position))
+			Game.raid_phase = 1
+			UI.hud.raid_line = "Налёт с запада, цель — база"
+			var plate: String = UI.hud.plate_text()
+			var want: String = "замри" if red else "снять рыбку"
+			UI.hud._set_hint("")
+			var away: String = UI.hud.plate_text()
+			Game.raid_phase = phase0
+			UI.hud.raid_line = line0
+			ok("налёт не закрывает подсказку вылазки, а без неё на месте", plate.contains(want) and away.contains("Налёт"),
+					"%s · %s / %s" % ["телефон" if touch else "ПК", plate, away])
+	UI.touch_on = touch0
+	await wait(0.1)
 
 
 # ------------------------------------------------------------------ ЗАМОК
