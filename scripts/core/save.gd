@@ -310,6 +310,9 @@ static func apply(d: Dictionary) -> bool:
 	# колодец в пещеру пробиваем в мире из файла (клетки построек игрока не трогаем).
 	if int((wd as Dictionary).get("village_way", 0)) < World.VILLAGE_WAY:
 		World.refit_village_way()
+	# Файл записан до проходов под горнолыжным курортом: открываем их в мире из файла.
+	if int((wd as Dictionary).get("ski_arches", 0)) < World.SKI_ARCHES:
+		World.refit_ski_arches()
 	# Шлюз и блоки — камень только если файл ещё из фабрики. Свежий сейв
 	# без снятых машин клетки не трогает: повторная загрузка остаётся равной.
 	if not refund.is_empty():
