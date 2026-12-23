@@ -7761,7 +7761,7 @@ msgstr "Kanatlar! Havada zıplamaya bir daha bas — kedi süzülür"
 
 #: scripts/core/item_notes.gd
 msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
-msgstr "Çalı ve başakları yan yana dik, ağaçlar arasında bir blok bırak. Yer altında kat kat da büyür"
+msgstr "Çalı ve başak yan yana, ağaçlar arası bir blok boş. Yer altında kat kat da büyür"
 
 #: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"

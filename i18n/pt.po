@@ -7761,7 +7761,7 @@ msgstr "Asas! No ar, aperte pular de novo — e o gatinho plana"
 
 #: scripts/core/item_notes.gd
 msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
-msgstr "Plante arbustos e trigo lado a lado; entre árvores deixe um bloco. No subsolo dá para plantar em andares"
+msgstr "Arbustos e trigo lado a lado; árvores, com um bloco entre elas. No subsolo, em andares"
 
 #: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"

@@ -7754,7 +7754,7 @@ msgstr "Sayap! Di udara tekan lompat sekali lagi, dan kucing melayang"
 
 #: scripts/core/item_notes.gd
 msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
-msgstr "Tanam semak dan gandum berdempetan, antar pohon sisakan satu blok. Di bawah tanah bisa bertingkat"
+msgstr "Semak dan gandum berdempetan, pohon berjarak satu blok. Di bawah tanah bisa bertingkat"
 
 #: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"
