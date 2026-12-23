@@ -449,7 +449,7 @@ static func _react(target: Node2D, at: Vector2) -> void:
 		return
 	var shade: Phantom = target as Phantom
 	if shade != null:
-		if shade.alive and shade.loot_fish > 0:
+		if shade.alive and (shade.loot_fish > 0 or shade.spy > 0):
 			shade.force_flee(Balance.BIRD_SPLASH_FLEE, at)
 		return
 	var id: int = _sign_id(target)

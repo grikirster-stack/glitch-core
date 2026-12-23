@@ -337,8 +337,8 @@ func units_alive() -> int:
 	var n: int = 0
 	var packs: Dictionary = {}
 	for p in get_tree().get_nodes_in_group("phantom"):
-		if not is_instance_valid(p) or not bool(p.get("alive")):
-			continue
+		if not is_instance_valid(p) or not bool(p.get("alive")) or int(p.get("spy")) > 0:
+			continue   # лазутчик соседа (FairSpy) — не из бюджета ночи
 		var pid: int = int(p.get("pack_id"))
 		if pid > 0:
 			packs[pid] = true
@@ -521,7 +521,7 @@ func _swarm_breath(delta: float) -> void:
 			continue
 		if bool(p.get("raid")) and not bool(p.get("raid_struck")):
 			continue
-		if p.get("siege_target") != null:
+		if p.get("siege_target") != null or int(p.get("spy")) > 0:
 			continue
 		if not p.has_method("_touch_near"):
 			continue
@@ -1170,7 +1170,7 @@ func save_state() -> Dictionary:
 	var packs: Dictionary = {}
 	var alive: int = 0
 	for p in get_tree().get_nodes_in_group("phantom"):
-		if not is_instance_valid(p) or not bool(p.get("alive")):
+		if not is_instance_valid(p) or not bool(p.get("alive")) or int(p.get("spy")) > 0:
 			continue
 		alive += 1
 		if p.raid and Game.raid_phase == RAID_ON:
@@ -1866,7 +1866,7 @@ static func interval_for_n(t: float, n: int) -> float:
 func pursuers_of(hero: Node) -> int:
 	var n: int = 0
 	for p in get_tree().get_nodes_in_group("phantom"):
-		if is_instance_valid(p) and bool(p.get("alive")) and p.get("player") == hero:
+		if is_instance_valid(p) and bool(p.get("alive")) and p.get("player") == hero and int(p.get("spy")) == 0:
 			n += 1
 	return n
 
