@@ -7688,7 +7688,10 @@ func village_ways() -> Array[Vector3i]:
 func way_to(from: Vector2i, to: Vector2i) -> Vector2i:
 	var way: Vector3i = _way_between(from, to)
 	if way.x < 0:
-		return to
+		# Котик на лиане у края острова, цель — на земле: вниз вдоль неё. Стрелка прямо к дереву или
+		# жиле вела с обрыва («Снег», сид 4242: восемнадцать клеток, −72 здоровья).
+		var foot: Vector2i = way_down(from) if to.y > from.y and not _in_hidden_village(to) else to
+		return foot if foot.x >= 0 else to
 	var up: bool = way_up(from)
 	var near: Vector2i = Vector2i(way.x, way.z if up else way.y)
 	var far: Vector2i = Vector2i(way.x, way.y if up else way.z)
@@ -7711,6 +7714,22 @@ func way_up(from: Vector2i) -> bool:
 func way_from_mine(from: Vector2i) -> bool:
 	return village_mode == V_SKY and not _in_hidden_village(from) \
 			and from.y > surface[clampi(from.x, 0, W - 1)] + VILLAGE_WAY_STEP
+
+
+## Котик на острове Мурграда или на лиане с него: низ ближней лианы — там земля, где можно копать
+## (OreGoal). Не там или с острова сходят прямо на гору — (−1, −1).
+func way_down(from: Vector2i) -> Vector2i:
+	var none: Vector2i = Vector2i(-1, -1)
+	if village_mode != V_SKY or village_cell.x < 0:
+		return none
+	var best: Vector3i = Vector3i(-1, -1, -1)
+	for way in village_ways():
+		if best.x < 0 or absi(from.x - way.x) < absi(from.x - best.x):
+			best = way
+	if best.x < 0 or best.y == best.z:
+		return none
+	var hung: bool = absi(from.x - best.x) <= VILLAGE_WAY_NEAR and from.y < best.z - VILLAGE_WAY_STEP
+	return Vector2i(best.x, best.z) if hung or _in_hidden_village(from) else none
 
 
 ## Шагов от from до to с заходом к лиане или колодцу.

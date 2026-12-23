@@ -125,6 +125,7 @@ func _sky() -> void:
 	await wait(0.1)
 	var back: Vector2i = World.way_to(_cell(), camp)
 	ok("с острова в лагерь — к верху лианы", _way_at(back).x >= 0 and back.y < vc.y, "%s → %s" % [_cell(), back])
+	await _down(way)
 	# Под островом: дерево над головой — не ближнее.
 	stand_at_cell(Vector2i(vc.x, World.surface[vc.x] - 1))
 	await wait(0.1)
@@ -135,6 +136,37 @@ func _sky() -> void:
 		if is_instance_valid(p) and p.grown() and not p.no_chop and p != World.yard_apple and int(Plant.info(p.kind)["logs"]) > 0:
 			least = mini(least, World.way_steps(_cell(), World.world_to_cell(p.global_position)))
 	ok("под островом ближнее дерево — по шагам, а не по прямой", got == least, "%d и %d" % [got, least])
+
+
+## За рудой с острова: карточка — «Вниз по лиане», стрелка — вдоль неё до самой земли. У верха лианы
+## было «Жилы — с глубины 8, ты на 0» без стрелки, а к дереву на траве стрелка вела прямо с обрыва.
+func _down(way: Vector3i) -> void:
+	var item: int = IDs.I.COPPER_ORE
+	var foot: Vector2i = Vector2i(way.x, way.z)
+	var inside: int = signi(World.village_cell.x - way.x)
+	var wrong: PackedStringArray = []
+	for x: int in [way.x + inside * 20, way.x + inside, way.x]:
+		player.global_position = World.cell_to_world(Vector2i(x, World.village_cell.y - 1))
+		if OreGoal.words(player, item) != "вниз по лиане — жилы под землёй" \
+				or World.world_to_cell(OreGoal.aim_at(player, item)) != foot:
+			wrong.append("%d: %s" % [x, OreGoal.words(player, item)])
+	ok("на острове за рудой — «вниз по лиане», а не «ты на 0»", wrong.is_empty(), "; ".join(wrong))
+	var tree: Vector2i = foot + Vector2i(-inside * 30, 0)
+	wrong = []
+	for y in range(way.y - 1, way.z - World.VILLAGE_WAY_STEP):
+		var got: Vector2i = World.way_to(Vector2i(way.x, y), tree)
+		if got != foot:
+			wrong.append("%d → %s" % [y, got])
+	ok("с лианы к дереву на траве — вниз вдоль неё, а не с обрыва", wrong.is_empty(), "; ".join(wrong))
+	ok("у низа лианы — уже прямо к дереву", World.way_to(foot, tree) == tree)
+	player.global_position = World.cell_to_world(Vector2i(way.x, way.y))
+	player.vel = Vector2.ZERO
+	var hp: float = player.hp
+	var down: bool = await _climb(KEY_S, func() -> bool:
+		return _cell().y >= way.z and player.on_ground, float(way.z - way.y) / 5.0 + 5.0)
+	ok("спустился клавишей S — цел", down and player.hp >= hp, "%s, здоровье %d" % [_cell(), int(player.hp)])
+	ok("на земле — снова глубина жил", OreGoal.words(player, item) != "вниз по лиане — жилы под землёй",
+			OreGoal.words(player, item))
 
 
 func _deep() -> void:
