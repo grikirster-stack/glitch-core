@@ -2083,9 +2083,9 @@ func _source_words(item: int, plant: Plant) -> String:
 	return Tr.cap(OreGoal.words(Game.player, item) if OreGoal.is_ore(item) else ItemNotes.how_to_get(item))
 
 
-## Куда стрелка за предметом: растение, виденная жила или никуда (Vector2.INF).
+## Куда стрелка за предметом: растение, виденная жила, край мостовой или никуда (Vector2.INF).
 func _source_at(item: int, plant: Plant) -> Vector2:
-	return plant.reach_point() if plant != null else OreGoal.seen_at(Game.player, item)
+	return plant.reach_point() if plant != null else OreGoal.aim_at(Game.player, item)
 
 
 ## Груз ещё собирают: одна строка списка, счёт вместе с рюкзаком, стрелка к растению, с которого

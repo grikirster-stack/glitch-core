@@ -25891,6 +25891,10 @@ msgstr "veio já visto: siga a seta"
 msgid "жилы — с глубины %d, ты на %d"
 msgstr "veios desde a profundidade %d, você em %d"
 
+#: scripts/world/ore_goal.gd
+msgid "здесь копать нельзя — иди по стрелке"
+msgstr "aqui não dá para cavar: siga a seta"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "o código não tem blocos que esta versão do jogo conheça"
