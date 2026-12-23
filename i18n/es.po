@@ -25935,6 +25935,22 @@ msgid "Защищай котолёт!"
 msgstr "¡Defiende el gatocóptero!"
 
 #: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch envía otra patrulla: ¡recíbela junto al gatocóptero!"
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "¡La última patrulla de Glitch! ¡Aguanta hasta llenar el depósito!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "El gatocóptero está repostando"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "las sombras se fueron: prepárate · depósito %d%%"
+
+#: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
 msgstr "Haz lingotes con el mineral para el almacén"
 
