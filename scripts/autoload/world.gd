@@ -7480,6 +7480,11 @@ const VILLAGE_WELL_LAST: Array[int] = [51, 50]
 ## (Player._step_safe: за ступенькой колодец), а с компьютера шаг в колодец становится
 ## прыжком. Сид 2025: кочка стояла между последней табличкой и колодцем.
 const VILLAGE_WELL_CLEAR: int = 2
+## Стрелка к Мурграду (way_to): столько клеток до лианы — уже показывает вдоль неё; столько клеток
+## под травой над самой пещерой — герой в своём раскопе, и к колодцу его не зовём.
+const VILLAGE_WAY_NEAR: int = 1
+const VILLAGE_WAY_STEP: int = 2   # на столько клеток выше пола острова лезут, чтобы шагнуть с лианы
+const VILLAGE_WAY_DUG: int = 8
 ## Сакуры дороги: клетка земли под стволом. С их крон свисают лианы (_place_lianas); сажает
 ## их _place_plants — последними, чтобы номера остальных растений не съезжали.
 var village_way_trees: Array[Vector2i] = []
@@ -7638,6 +7643,91 @@ func village_soft(c: Vector2i) -> bool:
 	if village_burrow.has_point(c):
 		return true
 	return village_mode == V_DEEP and c.y == village_cell.y and absi(c.x - village_cell.x) <= VILLAGE_HALF + 2
+
+
+## Дорога в спрятанный Мурград для стрелок (карточка «Сейчас»): откуда и докуда лезть. По прямой
+## к жителю стрелка вела котика под остров, где подъёма нет («Снег», сид 4242: единственная
+## ближняя лиана — в семидесяти клетках от того места, куда она показывала).
+## Клетка c — в самом Мурграде: на острове или над ним, в пещере или в её норе.
+func _in_hidden_village(c: Vector2i) -> bool:
+	if village_cell.x < 0 or absi(c.x - village_cell.x) > VILLAGE_HALF + 2:
+		return false
+	match village_mode:
+		V_SKY:
+			return c.y <= village_cell.y + VILLAGE_ISLAND_DEPTH
+		V_DEEP:
+			return c.y >= village_cell.y - VILLAGE_CAVE_H and c.y <= village_cell.y + int(VILLAGE_BURROW[2])
+	return false
+
+
+## Подъёмы и спуски к спрятанному Мурграду: [столбец, верхняя клетка, нижняя клетка]. У острова —
+## лиана с каждого края; гора вровень с краем — туда просто заходят. У пещеры — колодец.
+func village_ways() -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	if village_cell.x < 0:
+		return out
+	if village_mode == V_DEEP:
+		if village_well.x >= 0:
+			out.append(Vector3i(village_well.x, village_well.y - 1, village_well.z))
+	elif village_mode == V_SKY:
+		for side in [-1, 1]:
+			var x: int = village_cell.x + int(side) * (VILLAGE_HALF + 3)
+			var found: bool = false
+			for pair in _village_way_lianas:
+				var l: Vector3i = village_lianas[int(pair[0])]
+				if l.x == x:
+					out.append(Vector3i(x, village_cell.y - 1 - VILLAGE_WAY_STEP, l.y + l.z - 1))
+					found = true
+			if not found and x >= 4 and x < W - 4:
+				out.append(Vector3i(x, village_cell.y - 1, village_cell.y - 1))
+	return out
+
+
+## Куда идти из клетки from к клетке to, если между ними — дорога в спрятанный Мурград: к лиане
+## или колодцу, а у них — вверх или вниз. Дорога не нужна — сама to.
+func way_to(from: Vector2i, to: Vector2i) -> Vector2i:
+	var way: Vector3i = _way_between(from, to)
+	if way.x < 0:
+		return to
+	var up: bool = to.y < from.y
+	var near: Vector2i = Vector2i(way.x, way.z if up else way.y)
+	var far: Vector2i = Vector2i(way.x, way.y if up else way.z)
+	return far if absi(from.x - way.x) <= VILLAGE_WAY_NEAR else near
+
+
+## Шагов от from до to с заходом к лиане или колодцу.
+func way_steps(from: Vector2i, to: Vector2i) -> int:
+	var way: Vector3i = _way_between(from, to)
+	if way.x < 0:
+		return absi(from.x - to.x) + absi(from.y - to.y)
+	return absi(from.x - way.x) + absi(from.y - to.y) + absi(way.x - to.x)
+
+
+## Подъём, по которому идти из from в to (village_ways), или x = −1 — дорога прямая.
+func _way_between(from: Vector2i, to: Vector2i) -> Vector3i:
+	var none: Vector3i = Vector3i(-1, -1, -1)
+	if village_cell.x < 0 or village_mode == V_SURFACE or _in_hidden_village(from) == _in_hidden_village(to):
+		return none
+	var out: Vector2i = to if _in_hidden_village(from) else from   # тот конец, что снаружи
+	if village_mode == V_SKY:
+		# Снаружи уже вровень с островом (на горе) — идти прямо; на лиане — ещё чуть выше: с клетки
+		# вровень с полом шаг вбок упирается в край.
+		var hung: bool = absi(absi(out.x - village_cell.x) - VILLAGE_HALF - 3) <= VILLAGE_WAY_NEAR
+		if out.y < village_cell.y - (VILLAGE_WAY_STEP if hung else 0):
+			return none
+	elif out.y > surface[clampi(out.x, 0, W - 1)] + VILLAGE_WAY_DUG and absi(out.x - village_cell.x) <= VILLAGE_HALF \
+			and absi(out.x - village_well.x) > VILLAGE_WAY_NEAR:
+		return none   # свой раскоп над пещерой: прокопаться ближе, чем возвращаться к колодцу
+	var best: Vector3i = none
+	var best_d: int = 1 << 30
+	for way in village_ways():
+		var d: int = absi(from.x - way.x) + absi(way.x - to.x)
+		if d < best_d:
+			best_d = d
+			best = way
+	if best.y == best.z and absi(from.x - best.x) <= VILLAGE_WAY_NEAR:
+		return none   # гора вровень с островом: здесь уже просто заходят
+	return best
 
 
 ## Загрузка файла, записанного до дороги (VILLAGE_WAY): колодец в пещеру пробиваем в мире
