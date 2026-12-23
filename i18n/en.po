@@ -7710,7 +7710,7 @@ msgstr "Red and green make yellow, green and blue make sky blue, red and blue ma
 
 #: scripts/core/item_notes.gd
 msgid "Красный луч — мастер стоит, зелёный — зовёт его сюда, белый от накопителя — работа и ночью"
-msgstr "Red beam: the crafter stands still. Green: comes here. White from a battery: works at night"
+msgstr "Red beam: the crafter stops. Green: comes here. White from a battery: works at night"
 
 #: scripts/core/item_notes.gd
 msgid "Красный, зелёный и синий дают горелки: уголь, медная руда, кристалл"
@@ -7961,8 +7961,8 @@ msgid "Память схемы: один импульс луча включае�
 msgstr "A circuit's memory: one beam pulse turns it on, the next turns it off"
 
 #: scripts/core/item_notes.gd
-msgid "Первая смена — даром, потом рыбка за смену из копилки. Красный луч — «стой», зелёный — «сюда»"
-msgstr "The first shift is free, then a fish a shift from the bank. Red beam: stop, green: come here"
+msgid "Первая смена — даром, потом рыбка из копилки. Красный луч — «стой», зелёный — «сюда»"
+msgstr "The first shift is free, then a fish from the bank. Red beam: stop, green: come here"
 
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
@@ -8149,8 +8149,8 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Passes a beam on a bit late: from 0.1 to 2 seconds"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
-msgstr "Lets a beam through by day, at night, near an enemy, by a full or empty box. E — what to sense"
+msgid "Пропускает луч днём, ночью, при враге, у полного или пустого ящика. E — режим"
+msgstr "Lets a beam through by day, by night, near an enemy or a full/empty box. E: mode"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"
@@ -10375,12 +10375,12 @@ msgid "Запуск считает хост"
 msgstr "The host counts the launch"
 
 #: scripts/entities/player.gd
-msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
-msgstr "The charge is set. Tap it to light the fuse. You can undo the blast."
-
-#: scripts/entities/player.gd
 msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
 msgstr "The charge is set. Click it to light the fuse. You can undo the blast: Ctrl+Z."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "The charge is set. Tap it to light the fuse. You can undo the blast."
 
 #: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
@@ -25569,6 +25569,10 @@ msgid "%s · потом последняя ночь"
 msgstr "%s · then the last night"
 
 #: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s — enough for the cargo! Gathered %d of %d"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — take everything from the hold: %d %s"
 
@@ -25607,6 +25611,10 @@ msgstr "Ticket"
 #: scripts/world/voyage.gd
 msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
 msgstr "The ticket is in the hold! The catcopter is flying to world “%s”: get in the cabin — and the red button."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Into the chest · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25973,6 +25981,10 @@ msgid "Собери брёвна для склада"
 msgstr "Gather logs for the storehouse"
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Gather cargo"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Gather supplies"
 
@@ -26079,6 +26091,10 @@ msgstr "help the kitties of this world: tasks %d/%d"
 #: scripts/world/voyage.gd
 msgid "сначала открой биомы по порядку"
 msgstr "open the lands in order first"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "gathered %d/%d"
 
 #: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd

@@ -7961,7 +7961,7 @@ msgid "Память схемы: один импульс луча включае�
 msgstr "La memoria de un circuito: un pulso de rayo lo enciende y el siguiente lo apaga"
 
 #: scripts/core/item_notes.gd
-msgid "Первая смена — даром, потом рыбка за смену из копилки. Красный луч — «стой», зелёный — «сюда»"
+msgid "Первая смена — даром, потом рыбка из копилки. Красный луч — «стой», зелёный — «сюда»"
 msgstr "El primer turno es gratis; luego, un pez de la alcancía. Rayo rojo: alto; verde: aquí"
 
 #: scripts/core/item_notes.gd
@@ -8149,7 +8149,7 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Pasa un rayo con algo de retraso: de 0,1 a 2 segundos"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
+msgid "Пропускает луч днём, ночью, при враге, у полного или пустого ящика. E — режим"
 msgstr "Pasa el rayo de día, de noche, con enemigo, junto a caja llena o vacía. E: modo"
 
 #: scripts/core/item_notes.gd
@@ -10375,12 +10375,12 @@ msgid "Запуск считает хост"
 msgstr "El lanzamiento lo cuenta el anfitrión"
 
 #: scripts/entities/player.gd
-msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
-msgstr "La carga está puesta. Tócala y arderá la mecha. La explosión se puede deshacer."
-
-#: scripts/entities/player.gd
 msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
 msgstr "La carga está puesta. Haz clic en ella y arderá la mecha. La explosión se deshace con Ctrl+Z."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "La carga está puesta. Tócala y arderá la mecha. La explosión se puede deshacer."
 
 #: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
@@ -25569,6 +25569,10 @@ msgid "%s · потом последняя ночь"
 msgstr "%s · luego, la última noche"
 
 #: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s: ¡suficiente para la carga! Reunido %d de %d"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — sacar todo de la bodega: %d %s"
 
@@ -25607,6 +25611,10 @@ msgstr "Billete"
 #: scripts/world/voyage.gd
 msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
 msgstr "¡El billete está en la bodega! El gatocóptero vuela al mundo «%s»: sube a la cabina, y el botón rojo."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Al cofre · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25973,6 +25981,10 @@ msgid "Собери брёвна для склада"
 msgstr "Reúne troncos para el almacén"
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Reúne la carga"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Reúne suministros"
 
@@ -26079,6 +26091,10 @@ msgstr "ayuda a los gatitos de este mundo: tareas %d/%d"
 #: scripts/world/voyage.gd
 msgid "сначала открой биомы по порядку"
 msgstr "primero abre las tierras en orden"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "reunido %d/%d"
 
 #: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd

@@ -7961,7 +7961,7 @@ msgid "Память схемы: один импульс луча включае�
 msgstr "Memória do circuito: um pulso de raio liga, o seguinte desliga"
 
 #: scripts/core/item_notes.gd
-msgid "Первая смена — даром, потом рыбка за смену из копилки. Красный луч — «стой», зелёный — «сюда»"
+msgid "Первая смена — даром, потом рыбка из копилки. Красный луч — «стой», зелёный — «сюда»"
 msgstr "O primeiro turno é grátis; depois, um peixe do cofrinho. Raio vermelho: pare; verde: aqui"
 
 #: scripts/core/item_notes.gd
@@ -8149,7 +8149,7 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Deixa o raio passar com atraso: de 0,1 a 2 segundos"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
+msgid "Пропускает луч днём, ночью, при враге, у полного или пустого ящика. E — режим"
 msgstr "Passa o raio de dia, à noite, com inimigo, com caixa cheia ou vazia. E — modo"
 
 #: scripts/core/item_notes.gd
@@ -10375,12 +10375,12 @@ msgid "Запуск считает хост"
 msgstr "Quem conta o lançamento é o anfitrião"
 
 #: scripts/entities/player.gd
-msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
-msgstr "A carga está no lugar. Toque nela para acender o pavio. Dá para desfazer a explosão."
-
-#: scripts/entities/player.gd
 msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
 msgstr "A carga está no lugar. Clique nela para acender o pavio. Para desfazer a explosão: Ctrl+Z."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "A carga está no lugar. Toque nela para acender o pavio. Dá para desfazer a explosão."
 
 #: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
@@ -25569,6 +25569,10 @@ msgid "%s · потом последняя ночь"
 msgstr "%s · depois, a última noite"
 
 #: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s — o bastante para a carga! Reunido %d de %d"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — pegar tudo do porão: %d %s"
 
@@ -25607,6 +25611,10 @@ msgstr "Passagem"
 #: scripts/world/voyage.gd
 msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
 msgstr "A passagem está no porão! O gatocóptero voa para o mundo “%s”: entre na cabine, e o botão vermelho."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "No baú · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25973,6 +25981,10 @@ msgid "Собери брёвна для склада"
 msgstr "Junte troncos para o armazém"
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Junte a carga"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Junte suprimentos"
 
@@ -26079,6 +26091,10 @@ msgstr "ajude os gatinhos deste mundo: tarefas %d/%d"
 #: scripts/world/voyage.gd
 msgid "сначала открой биомы по порядку"
 msgstr "primeiro abra as terras em ordem"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "reunido %d/%d"
 
 #: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd

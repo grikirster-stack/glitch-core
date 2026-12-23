@@ -85,10 +85,13 @@ func run() -> void:
 	ok("летим по умолчанию в «Снег»", v.target_biome() == Biomes.SNOW, v.target_biome())
 	ok("список груза для «Снега» не пустой", v.cargo_need.size() >= 5, str(v.cargo_need))
 	ok("груз ещё не собран", not v.cargo_ready)
-	ok("карточка — нести груз", String(v.card().get("text", "")) == "Неси груз на склад", str(v.card()))
+	ok("груза в рюкзаке мало — карточка собирает его, а не ведёт к доске",
+			String(v.card().get("text", "")).begins_with("Собери груз · "), str(v.card()))
+	player.inv.add(IDs.I.LOG, 40)
 	hud._compute_tracker()
-	ok("HUD ведёт к общему складу", hud.card_text == "Неси груз на склад"
+	ok("брёвен хватает — HUD ведёт к общему складу", hud.card_text == "Неси груз на склад"
 			and hud.card_at == World.cell_to_world(spot), hud.card_text)
+	player.inv.remove_id(IDs.I.LOG, 40)
 	# Сундук дальше радиуса склад не считает.
 	var far_chest: Chest = null
 	for dx in range(Voyage.STORE_RADIUS + 2, Voyage.STORE_RADIUS + 12):

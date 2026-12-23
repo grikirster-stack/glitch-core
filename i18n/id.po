@@ -7954,7 +7954,7 @@ msgid "Память схемы: один импульс луча включае�
 msgstr "Memori rangkaian: satu denyut sinar menyalakan, berikutnya mematikan"
 
 #: scripts/core/item_notes.gd
-msgid "Первая смена — даром, потом рыбка за смену из копилки. Красный луч — «стой», зелёный — «сюда»"
+msgid "Первая смена — даром, потом рыбка из копилки. Красный луч — «стой», зелёный — «сюда»"
 msgstr "Giliran pertama gratis, lalu satu ikan dari celengan. Sinar merah: stop, hijau: ke sini"
 
 #: scripts/core/item_notes.gd
@@ -8142,7 +8142,7 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Meneruskan sinar dengan terlambat: 0,1 sampai 2 detik"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
+msgid "Пропускает луч днём, ночью, при враге, у полного или пустого ящика. E — режим"
 msgstr "Meneruskan sinar saat siang, malam, ada musuh, peti penuh/kosong. E — mode"
 
 #: scripts/core/item_notes.gd
@@ -10367,12 +10367,12 @@ msgid "Запуск считает хост"
 msgstr "Peluncuran dihitung tuan rumah"
 
 #: scripts/entities/player.gd
-msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
-msgstr "Peledak terpasang. Ketuk untuk menyalakan sumbu. Ledakan bisa dibatalkan."
-
-#: scripts/entities/player.gd
 msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
 msgstr "Peledak terpasang. Klik untuk menyalakan sumbu. Batalkan ledakan: Ctrl+Z."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "Peledak terpasang. Ketuk untuk menyalakan sumbu. Ledakan bisa dibatalkan."
 
 #: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
@@ -25546,6 +25546,10 @@ msgid "%s · потом последняя ночь"
 msgstr "%s · lalu malam terakhir"
 
 #: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s — cukup untuk muatan! Terkumpul %d dari %d"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — ambil semua dari palka: %d %s"
 
@@ -25584,6 +25588,10 @@ msgstr "Tiket"
 #: scripts/world/voyage.gd
 msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
 msgstr "Tiket di palka! Kucingkopter terbang ke dunia “%s”: masuk kabin — dan tombol merah."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Ke peti · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25950,6 +25958,10 @@ msgid "Собери брёвна для склада"
 msgstr "Kumpulkan kayu untuk gudang"
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Kumpulkan muatan"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Kumpulkan perbekalan"
 
@@ -26056,6 +26068,10 @@ msgstr "bantu kucing di dunia ini: tugas %d/%d"
 #: scripts/world/voyage.gd
 msgid "сначала открой биомы по порядку"
 msgstr "buka dulu negeri-negeri secara berurutan"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "terkumpul %d/%d"
 
 #: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd

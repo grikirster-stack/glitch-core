@@ -7961,7 +7961,7 @@ msgid "Память схемы: один импульс луча включае�
 msgstr "Devre belleği: bir ışın darbesi açar, sonraki kapar"
 
 #: scripts/core/item_notes.gd
-msgid "Первая смена — даром, потом рыбка за смену из копилки. Красный луч — «стой», зелёный — «сюда»"
+msgid "Первая смена — даром, потом рыбка из копилки. Красный луч — «стой», зелёный — «сюда»"
 msgstr "İlk vardiya bedava, sonra kumbaradan bir balık. Kırmızı ışın: dur, yeşil: buraya"
 
 #: scripts/core/item_notes.gd
@@ -8149,8 +8149,8 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Işını gecikmeyle geçirir: 0,1 ile 2 saniye arası"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
-msgstr "Işını gündüz, gece, düşman varken, dolu/boş kutuda geçirir. E — neyi sezsin"
+msgid "Пропускает луч днём, ночью, при враге, у полного или пустого ящика. E — режим"
+msgstr "Işını gündüz, gece, düşman varken, dolu/boş kutuda geçirir. E — mod"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"
@@ -10375,12 +10375,12 @@ msgid "Запуск считает хост"
 msgstr "Kalkışı ev sahibi sayar"
 
 #: scripts/entities/player.gd
-msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
-msgstr "Patlayıcı hazır. Fitili yakmak için dokun. Patlamayı geri alabilirsin."
-
-#: scripts/entities/player.gd
 msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
 msgstr "Patlayıcı hazır. Fitili yakmak için tıkla. Patlamayı geri almak için: Ctrl+Z."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "Patlayıcı hazır. Fitili yakmak için dokun. Patlamayı geri alabilirsin."
 
 #: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
@@ -25569,6 +25569,10 @@ msgid "%s · потом последняя ночь"
 msgstr "%s · sonra son gece"
 
 #: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s — yük için yeterli! Toplanan: %d/%d"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — ambardan hepsini al: %d %s"
 
@@ -25607,6 +25611,10 @@ msgstr "Bilet"
 #: scripts/world/voyage.gd
 msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
 msgstr "Bilet ambarda! Kedikopter “%s” dünyasına uçuyor: kabine girin — ve kırmızı düğme."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Sandığa · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25973,6 +25981,10 @@ msgid "Собери брёвна для склада"
 msgstr "Depo için kütük topla"
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Yük topla"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Erzak topla"
 
@@ -26079,6 +26091,10 @@ msgstr "bu dünyanın kedilerine yardım et: görev %d/%d"
 #: scripts/world/voyage.gd
 msgid "сначала открой биомы по порядку"
 msgstr "önce diyarları sırayla aç"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "toplandı %d/%d"
 
 #: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd
