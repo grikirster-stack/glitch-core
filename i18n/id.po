@@ -25788,6 +25788,10 @@ msgstr "urat sudah terlihat — ikuti panah"
 msgid "жилы — с глубины %d, ты на %d"
 msgstr "urat mulai kedalaman %d, kamu di %d"
 
+#: scripts/world/ore_goal.gd
+msgid "здесь копать нельзя — иди по стрелке"
+msgstr "tidak bisa menggali di sini — ikuti panah"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "kode tak berisi balok yang dikenal versi permainan ini"
