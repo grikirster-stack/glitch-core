@@ -10,7 +10,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
 		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud",
-		"FlowerLamp", "Cauldron", "Goal", "Hoop", "Dynamite", "AtomBomb"]
+		"FlowerLamp", "Cauldron", "Goal", "Hoop", "Dynamite", "AtomBomb", "Screen"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.

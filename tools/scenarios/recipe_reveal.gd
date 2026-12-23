@@ -166,7 +166,8 @@ func _discovery_steps(panel: InventoryPanel) -> void:
 			and not DB.recipe_unlocked(counter, player) and DB.recipes_opened_by(IDs.I.BUTTON, player).is_empty())
 	var last: Array = DB.recipes_opened_by(IDs.I.SENSOR, player)
 	player.inv.mark_seen(IDs.I.SENSOR)
-	ok("датчик открывает автоматику и счётчик", last.size() == 5 and last.has(counter)
+	ok("датчик открывает автоматику и счётчик", last.size() == 6 and last.has(counter)
+			and last.has(DB.find_recipe_for(IDs.I.SCREEN))
 			and panel._recipes("hand").has(counter) and InvOps.craft_check(player, counter)["code"] != "locked")
 	player.inv.seen_items = {IDs.I.COUNTER: true}
 	ok("в старом мире рецепт уже найденного счётчика сохраняется", DB.recipe_unlocked(counter, player))

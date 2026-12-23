@@ -149,6 +149,15 @@ func run_host() -> void:
 			"носик %d, веса %s, порог %d" % [nr.dir if nr != null else -1,
 					str(Array(nr.weights)) if nr != null else "-", nr.threshold if nr != null else -99])
 	await barrier("neuron_ghost")
+	# Экран: команды окна клиента решает хост. Чат сейчас — готовые фразы: буквы нельзя, точки можно.
+	for i in 3:
+		MachineBase.place_machine("Screen", nc + Vector2i(2 + i, 0))
+	await barrier("screen_built")
+	var board: LightScreen = World.machines.get(nc + Vector2i(2, 0)) as LightScreen
+	ok("хост: клиент зажёг на экране три точки зелёным, а буква не встала", await wait_until(func() -> bool:
+		return board != null and board.color == Beams.G and _screen_dots(board) == [0, 9, 18], 6.0),
+			str(_screen_dots(board)) if board != null else "-")
+	await barrier("screen_done")
 	# Набор 5: счёт. Единицы стоят на девяти — следующий импульс даёт перенос в десятки.
 	var y3: int = _o.y - 4
 	MachineBase.place_machine("Ember", Vector2i(_o.x, y3))
@@ -282,6 +291,22 @@ func run_client(_i: int) -> void:
 			return nr.dir == 1 and Array(nr.weights) == [2, -3, 1, 4] and nr.threshold == 3, 6.0),
 				"носик %d, веса %s, порог %d" % [nr.dir, str(Array(nr.weights)), nr.threshold])
 	await barrier("neuron_ghost")
+	await barrier("screen_built")
+	ok("c0: экраны пришли", await wait_until(func() -> bool:
+		return World.machines.get(nc + Vector2i(4, 0)) is LightScreen, 5.0))
+	var board: LightScreen = World.machines.get(nc + Vector2i(2, 0)) as LightScreen
+	if board != null:
+		var refused: Array = []
+		board.command(player, LightScreen.ACT_COLOR, Beams.G)
+		board.command(player, LightScreen.ACT_CHAR, LightScreen.index_of("М"),
+				func(t: String) -> void: refused.append(t))
+		for dot in [0, 9, 18]:
+			board.command(player, LightScreen.ACT_DOT, dot | 64)
+		ok("c0: рисунок вернулся в net_state", await wait_until(func() -> bool:
+			return board.color == Beams.G and _screen_dots(board) == [0, 9, 18], 6.0), str(_screen_dots(board)))
+		ok("c0: на букву хост ответил, что тут готовые фразы", await wait_until(func() -> bool:
+			return refused.has(tr(LightScreen.NO_TEXT)), 4.0), str(refused))
+	await barrier("screen_done")
 	await barrier("count_built")
 	var y3: int = y - 4
 	ok("c0: счётчики пришли, на единицах — девятка хоста (net_state)", await wait_until(func() -> bool:
@@ -359,3 +384,12 @@ func _tamed(s: Dictionary) -> bool:
 	var cells: Array = s.get("cells", [])
 	return cells.size() == 2 and String(cells[0][3]) == "" and String(cells[1][3]) == "ДА" \
 			and String(s.get("title", "")) == "Схема на 2 блока" and Array(s.get("steps", [])) == Array(GhostPlan.AUTO_STEPS)
+
+
+## Горящие точки экрана по номерам: 0–63, по строкам.
+func _screen_dots(s: LightScreen) -> Array:
+	var out: Array = []
+	for i in 64:
+		if s.has_dot(i):
+			out.append(i)
+	return out

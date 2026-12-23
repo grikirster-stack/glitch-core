@@ -897,6 +897,7 @@ func _windows() -> Array:
 		["тетрадь схем", UI.schemes, SchemeBook.min_size(place, touch), SchemeBook.MAX_TALL if tall else SchemeBook.MAX_COLS],
 		["склад", UI.storage, StoragePanel.min_size(place, touch), StoragePanel.MAX_TALL if tall else StoragePanel.MAX_COLS],
 		["нейрон", UI.neuron, NeuronPanel.min_size(place, touch), NeuronPanel.MAX_TALL if tall else NeuronPanel.MAX_COLS],
+		["экран", UI.screen, ScreenPanel.min_size(place, touch), ScreenPanel.MAX_TALL if tall else ScreenPanel.MAX_COLS],
 		["пульт", UI.clockwork, ClockworkPanel.min_size(place, touch),
 				ClockworkPanel.MAX_TALL if tall else ClockworkPanel.MAX_COLS],
 	]

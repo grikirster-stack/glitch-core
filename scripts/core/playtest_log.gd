@@ -317,7 +317,7 @@ static func window_name() -> String:
 	if UI.panel != null and UI.panel.visible:
 		return "сундук" if UI.panel.chest != null else "рюкзак"
 	for pair in [["journal", "журнал"], ["storage", "склад"], ["telescope", "телескоп"], ["schemes", "схемы"],
-			["neuron", "нейрон"], ["clockwork", "пульт"], ["sample", "образец"], ["chat", "чат"]]:
+			["neuron", "нейрон"], ["screen", "экран"], ["clockwork", "пульт"], ["sample", "образец"], ["chat", "чат"]]:
 		var w = UI.get(String(pair[0]))
 		if w != null and is_instance_valid(w) and bool(w.visible):
 			return String(pair[1])
