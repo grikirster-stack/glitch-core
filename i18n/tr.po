@@ -24898,6 +24898,14 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Hazır, yerde duruyor — al onu"
 
 #: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
+
+#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "İki tane yeter — sonra kendileri çoğalır"
 
