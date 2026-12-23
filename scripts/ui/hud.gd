@@ -2181,7 +2181,7 @@ func _set_voyage_card(always: bool) -> bool:
 	_voyage_counter = String(c.get("counter", ""))
 	var title: String = String(c.get("title", ""))
 	tracker_title = tr(title) if title != "" else tr("Котолёт")
-	tracker_detail = device_words(String(c.get("detail", "")))
+	tracker_detail = device_words(v.way_detail(String(c.get("detail", "")), c.get("at", Vector2.INF)))
 	_set_card(String(c["text"]), int(c.get("have", 0)), int(c.get("need", 1)), int(c.get("icon", -1)),
 			c.get("at", Vector2.INF))
 	return true

@@ -2070,9 +2070,24 @@ func _way_words(home: Vector2) -> String:
 		return ""
 	var here: Vector2i = World.world_to_cell(Game.player.global_position)
 	var goal: Vector2i = World.world_to_cell(home)
-	if World.way_to(here, goal) == goal:
+	var step: Vector2i = World.way_to(here, goal)
+	if step == goal:
 		return ""
+	if step == World.way_down(here):   # уже на лиане с острова, а дело — внизу
+		return Tr.s("Вниз по лиане")
+	if World.way_from_mine(here):
+		return Tr.s("Наверх, к лиане")
 	return Tr.s("Вверх по лиане") if World.way_up(here) else Tr.s("Вниз по лиане")
+
+
+## Строка шага detail с дорогой к его месту at: «Вниз по лиане · Сруби дерево и подбери брёвна».
+## Дерево — на траве, котик — на острове Мурграда: стрелка вела к верху лианы, а карточка о спуске
+## молчала — шаг с края стоил двадцати четырёх клеток падения («Снег», сид 4242, #1516).
+func way_detail(detail: String, at: Vector2) -> String:
+	var way: String = _way_words(at)
+	if way == "" or detail.begins_with(way):
+		return detail
+	return "%s · %s" % [way, detail] if detail != "" else way
 
 
 ## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или

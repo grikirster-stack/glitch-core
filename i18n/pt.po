@@ -26031,6 +26031,10 @@ msgstr "veios desde a profundidade %d, você em %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "aqui não dá para cavar: siga a seta"
 
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "desça pelo cipó: os veios ficam debaixo da terra"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "o código não tem blocos que esta versão do jogo conheça"
@@ -26404,6 +26408,10 @@ msgstr "No baú · %s"
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
 msgstr "No baú · %s %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Suba até o cipó"
 
 #: scripts/world/voyage.gd
 msgid "Вверх по лиане"

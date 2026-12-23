@@ -4,6 +4,7 @@ extends ScenarioBase
 ## («Снег», сид 4242: семьдесят три клетки). Теперь:
 ##  * остров и пещера: сначала — к лиане (низ) или к устью колодца, строкой — «Вверх по лиане»;
 ##    у лианы — вдоль неё; на острове и в пещере — к самому жителю;
+##  * котик в шахте под лианой: стрелка — к её низу, строка — «Наверх, к лиане»: лианы рядом нет;
 ##  * котик проходит подъём клавишами туда, куда показывает карточка;
 ##  * обратно (дерево на траве, котик в деревне) — тем же путём наоборот;
 ##  * дерево на острове над головой не считается ближним: до него — через лиану;
@@ -98,6 +99,15 @@ func _sky() -> void:
 		if not turned and (at.y >= y or not hud.tracker_detail.begins_with("Вверх по лиане")):
 			astray.append("%d → %s %s" % [y, at, hud.tracker_detail.get_slice(" · ", 0)])
 	ok("на всей лиане стрелка и строка — вверх", astray.is_empty(), "; ".join(astray))
+	# В шахте под лианой и в стороне от неё (#1516, «Снег», сид 4242).
+	var lost: PackedStringArray = []
+	for dx in [-3, -1, 0, 1, 3]:
+		var mine: Vector2i = Vector2i(way.x + int(dx), way.z + 18)
+		player.global_position = World.cell_to_world(mine)
+		at = _aim()
+		if at != Vector2i(way.x, way.z) or not hud.tracker_detail.begins_with("Наверх, к лиане · Поручение · "):
+			lost.append("%s → %s %s" % [mine, at, hud.tracker_detail])
+	ok("в шахте под лианой: стрелка — к её низу, строка — «Наверх, к лиане»", lost.is_empty(), "; ".join(lost))
 	stand_at_cell(Vector2i(way.x, way.z))
 	await wait(0.2)
 	# Игрок держит W, пока стрелка не повернёт к жителю.
@@ -115,6 +125,7 @@ func _sky() -> void:
 	await wait(0.1)
 	var back: Vector2i = World.way_to(_cell(), camp)
 	ok("с острова в лагерь — к верху лианы", _way_at(back).x >= 0 and back.y < vc.y, "%s → %s" % [_cell(), back])
+	await _down(way)
 	# Под островом: дерево над головой — не ближнее.
 	stand_at_cell(Vector2i(vc.x, World.surface[vc.x] - 1))
 	await wait(0.1)
@@ -125,6 +136,57 @@ func _sky() -> void:
 		if is_instance_valid(p) and p.grown() and not p.no_chop and p != World.yard_apple and int(Plant.info(p.kind)["logs"]) > 0:
 			least = mini(least, World.way_steps(_cell(), World.world_to_cell(p.global_position)))
 	ok("под островом ближнее дерево — по шагам, а не по прямой", got == least, "%d и %d" % [got, least])
+
+
+## За рудой с острова: карточка — «Вниз по лиане», стрелка — вдоль неё до самой земли. У верха лианы
+## было «Жилы — с глубины 8, ты на 0» без стрелки, а к дереву на траве стрелка вела прямо с обрыва.
+func _down(way: Vector3i) -> void:
+	var item: int = IDs.I.COPPER_ORE
+	var foot: Vector2i = Vector2i(way.x, way.z)
+	var inside: int = signi(World.village_cell.x - way.x)
+	var wrong: PackedStringArray = []
+	for x: int in [way.x + inside * 20, way.x + inside, way.x]:
+		player.global_position = World.cell_to_world(Vector2i(x, World.village_cell.y - 1))
+		if OreGoal.words(player, item) != "вниз по лиане — жилы под землёй" \
+				or World.world_to_cell(OreGoal.aim_at(player, item)) != foot:
+			wrong.append("%d: %s" % [x, OreGoal.words(player, item)])
+	ok("на острове за рудой — «вниз по лиане», а не «ты на 0»", wrong.is_empty(), "; ".join(wrong))
+	var tree: Vector2i = foot + Vector2i(-inside * 30, 0)
+	wrong = []
+	for y in range(way.y - 1, way.z - World.VILLAGE_WAY_STEP):
+		var got: Vector2i = World.way_to(Vector2i(way.x, y), tree)
+		if got != foot:
+			wrong.append("%d → %s" % [y, got])
+	ok("с лианы к дереву на траве — вниз вдоль неё, а не с обрыва", wrong.is_empty(), "; ".join(wrong))
+	ok("у низа лианы — уже прямо к дереву", World.way_to(foot, tree) == tree)
+	# Дерево на траве, а котик на острове или на лиане: строка шага начинается с дороги, внизу — без неё.
+	var step: String = "Сруби дерево и подбери брёвна"
+	wrong = []
+	for c: Vector2i in [Vector2i(World.village_cell.x, World.village_cell.y - 1), Vector2i(way.x, way.y), Vector2i(way.x, way.y + 6), foot]:
+		player.global_position = World.cell_to_world(c)
+		var said: String = Game.voyage.way_detail(step, World.cell_to_world(tree))
+		if said != (step if c == foot else "Вниз по лиане · " + step):
+			wrong.append("%s: %s" % [c, said])
+	ok("с острова к дереву на траве — «Вниз по лиане · Сруби дерево…»", wrong.is_empty(), "; ".join(wrong))
+	ok("дорога уже названа — второй раз не говорим", Game.voyage.way_detail("Вниз по лиане — жилы под землёй",
+			World.cell_to_world(foot)) == "Вниз по лиане — жилы под землёй")
+	# Боком на краю острова, середина уже над лианой: S тоже спускает, а не стоит на месте.
+	player.invuln = 0.0
+	for off: float in [1.0, 3.0, 5.0]:
+		var edge: float = float((way.x + (1 if inside > 0 else 0)) * World.TILE) - float(inside) * off
+		player.global_position = Vector2(edge, World.cell_to_world(World.village_cell + Vector2i.UP).y)
+		player.vel = Vector2.ZERO
+		player._liana_hold = false   # от прошлого спуска: перенесённый котик висел бы, а не стоял
+		await wait(0.3)
+		var stood: bool = player.on_ground and _cell() == Vector2i(way.x, World.village_cell.y - 1)
+		var hp: float = player.hp
+		var down: bool = await _climb(KEY_S, func() -> bool:
+			return _cell().y >= way.z and player.on_ground, float(way.z - way.y) / 5.0 + 5.0)
+		ok("с края острова клавишей S — вниз по лиане и цел (%d px от края)" % int(off), stood and down and player.hp >= hp,
+				"стоял %s, теперь %s, здоровье %d" % [stood, _cell(), int(player.hp)])
+	player.invuln = 1.0e9
+	ok("на земле — снова глубина жил", OreGoal.words(player, item) != "вниз по лиане — жилы под землёй",
+			OreGoal.words(player, item))
 
 
 func _deep() -> void:

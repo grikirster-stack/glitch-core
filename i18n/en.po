@@ -26031,6 +26031,10 @@ msgstr "veins from depth %d, you are at %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "can't dig here — follow the arrow"
 
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "down the vine — the veins are underground"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "the code has no blocks this version of the game knows"
@@ -26404,6 +26408,10 @@ msgstr "Into the chest · %s"
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
 msgstr "Into the chest · %s %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Climb up to the vine"
 
 #: scripts/world/voyage.gd
 msgid "Вверх по лиане"

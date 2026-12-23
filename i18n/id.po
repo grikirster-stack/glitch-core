@@ -26008,6 +26008,10 @@ msgstr "urat mulai kedalaman %d, kamu di %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "tidak bisa menggali di sini — ikuti panah"
 
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "turun lewat sulur — uratnya di bawah tanah"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "kode tak berisi balok yang dikenal versi permainan ini"
@@ -26381,6 +26385,10 @@ msgstr "Ke peti · %s"
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
 msgstr "Ke peti · %s %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Naik dulu ke sulur"
 
 #: scripts/world/voyage.gd
 msgid "Вверх по лиане"
