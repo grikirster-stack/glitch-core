@@ -388,8 +388,22 @@ static func _lost(p, item: int) -> Dictionary:
 				"detail": Tr.s("Готовое лежит на земле — забери его")}
 	# Сундука у новичка в рейсе ещё нет, складывать некуда — сказать, как бросить лишнее.
 	return {"text": "Освободи место в рюкзаке", "at": lost.global_position,   # i18n: таблица
-			"detail": Tr.s("Готовое лежит на земле · лишнее возьми в рюкзаке и жми «бросить»") if UI.touch_on
-			else Tr.s("Готовое лежит на земле · лишнее возьми в рюкзаке и жми Q")}
+			"detail": Tr.s("Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»") if UI.touch_on
+			else Tr.s("Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q")}
+
+
+## Карточка card зовёт добывать, а добытое в рюкзак не влезло и лежит рядом: сказать о нём. «Снег»,
+## сид 777 (#1516): кристалл для последнего поручения лежал под лапами, а карточка звала дальше —
+## «Жила уже видна — иди по стрелке»; поручение стояло на 0/3.
+static func gather_or_free(p, card: Dictionary) -> Dictionary:
+	var item: int = int(card.get("icon", IDs.I.NONE))
+	if p == null or not is_instance_valid(p) or not p.inv.is_full():
+		return card
+	for i in p.inv.open:
+		var s: ItemStack = p.inv.get_slot(i)
+		if s.id == item and s.count < DB.item_max_stack(item):
+			return card   # влезет в начатую стопку
+	return card.merged(_lost(p, item), true)
 
 
 ## Шаг к вещи item, которой в рюкзаке нет: брёвна → руда → слиток → «сделай». {} — рецепт закрыт или

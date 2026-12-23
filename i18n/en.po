@@ -24898,11 +24898,11 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "It is ready and on the ground — pick it up"
 
 #: scripts/world/farm_goal.gd
-msgid "Готовое лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "It is on the ground · pick a spare stack in the backpack and press Q"
 
 #: scripts/world/farm_goal.gd
-msgid "Готовое лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
 
 #: scripts/world/farm_goal.gd

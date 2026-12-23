@@ -2061,8 +2061,8 @@ func _village_card(next: String) -> Dictionary:
 		parts.append(how)
 	parts.append(Village.shown_name(who))
 	parts.append("%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
-	return {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item, "have": ask["have"], "need": left,
-			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)}
+	return FarmGoal.gather_or_free(Game.player, {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item,
+			"have": ask["have"], "need": left, "at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)})
 
 
 ## Житель на острове или в пещере, а герой ещё нет: стрелка ведёт к лиане (World.way_to) — сказать,
@@ -2115,9 +2115,9 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 	if how != "":
 		parts.append(how)
 	parts.append(Tr.s("собрано %d/%d") % [cargo_lines_covered(), cargo_need.size()])
-	return {"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))], "icon": item,
-			"have": _cargo_total(item), "need": int(cargo_need[item]),
-			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)}
+	return FarmGoal.gather_or_free(Game.player, {"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))],
+			"icon": item, "have": _cargo_total(item), "need": int(cargo_need[item]),
+			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)})
 
 
 ## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.
@@ -2263,8 +2263,8 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 				action = "«Копать» — держи палец на грибе" if mushroom else "«Копать» — держи палец на стволе"   # i18n: таблица
 			else:
 				action = "Зажми левую кнопку мыши на грибе" if mushroom else "Зажми левую кнопку мыши на стволе"   # i18n: таблица
-		return {"text": action, "have": logs, "need": inputs[IDs.I.LOG],
-				"icon": IDs.I.LOG, "at": tree.reach_point() if tree != null else Vector2.INF, "title": title, "detail": hint}
+		return FarmGoal.gather_or_free(p, {"text": action, "have": logs, "need": inputs[IDs.I.LOG], "icon": IDs.I.LOG,
+				"at": tree.reach_point() if tree != null else Vector2.INF, "title": title, "detail": hint})
 	var ingots: int = p.inv.count_of(IDs.I.COPPER_INGOT)
 	var need: int = int(inputs[IDs.I.COPPER_INGOT])
 	if ingots < need:
@@ -2274,8 +2274,9 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 		var ore: int = p.inv.count_of(IDs.I.COPPER_ORE)
 		var per_ingot: int = int(DB.find_recipe_for(IDs.I.COPPER_INGOT)["in"][IDs.I.COPPER_ORE])
 		if ore < per_ingot:
-			return {"text": "Добудь медную руду", "have": ore, "need": (need - ingots) * per_ingot,   # i18n: таблица
-					"icon": IDs.I.COPPER_ORE, "title": title, "detail": Tr.s("Из руды сделай слитки для склада")}
+			return FarmGoal.gather_or_free(p, {"text": "Добудь медную руду", "have": ore,   # i18n: таблица
+					"need": (need - ingots) * per_ingot, "icon": IDs.I.COPPER_ORE, "title": title,
+					"detail": Tr.s("Из руды сделай слитки для склада")})
 		return {"text": "Сделай медный слиток", "have": ingots, "need": need,   # i18n: таблица
 				"icon": IDs.I.COPPER_INGOT, "title": title, "detail": Tr.s("Открой рецепт на карточке")}
 	return {"text": "Сделай доску склада" if board else "Сделай сундук", "icon": item, "title": title,   # i18n: таблица
