@@ -413,7 +413,12 @@ static func _make(p, item: int) -> Dictionary:
 		if have >= want or not step.is_empty():
 			continue
 		if ore < per:
-			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id, "detail": Tr.s(MAKE[item][1])}
+			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id,
+					"at": OreGoal.seen_at(p, ore_id),
+					"detail": Tr.s(MAKE[item][1])}
+			# Жилу ещё не видели — важнее, на какой она глубине.
+			if step["at"] == Vector2.INF:
+				step["detail"] = Tr.cap(OreGoal.words(p, ore_id))
 		else:
 			step = {"text": INGOTS[id][2], "have": have, "need": want, "icon": int(id),
 					"detail": Tr.s("Открой рецепт на карточке")}

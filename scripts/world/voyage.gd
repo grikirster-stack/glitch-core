@@ -1975,7 +1975,7 @@ func _village_card(next: String) -> Dictionary:
 	parts.append(Village.shown_name(who))
 	parts.append("%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
 	return {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item, "have": ask["have"], "need": left,
-			"at": plant.reach_point() if plant != null else Vector2.INF, "title": title, "detail": " · ".join(parts)}
+			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)}
 
 
 ## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или
@@ -1983,7 +1983,12 @@ func _village_card(next: String) -> Dictionary:
 func _source_words(item: int, plant: Plant) -> String:
 	if plant != null and Plant.info(plant.kind).has("hint"):
 		return Tr.cap(Tr.s(String(Plant.info(plant.kind)["hint"])))   # боровики под ёлками, а не гигантский гриб
-	return Tr.cap(ItemNotes.how_to_get(item))
+	return Tr.cap(OreGoal.words(Game.player, item) if OreGoal.is_ore(item) else ItemNotes.how_to_get(item))
+
+
+## Куда стрелка за предметом: растение, виденная жила или никуда (Vector2.INF).
+func _source_at(item: int, plant: Plant) -> Vector2:
+	return plant.reach_point() if plant != null else OreGoal.seen_at(Game.player, item)
 
 
 ## Груз ещё собирают: одна строка списка, счёт вместе с рюкзаком, стрелка к растению, с которого
@@ -1998,7 +2003,7 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 	parts.append(Tr.s("собрано %d/%d") % [cargo_lines_covered(), cargo_need.size()])
 	return {"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))], "icon": item,
 			"have": _cargo_total(item), "need": int(cargo_need[item]),
-			"at": plant.reach_point() if plant != null else Vector2.INF, "title": title, "detail": " · ".join(parts)}
+			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)}
 
 
 ## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.
