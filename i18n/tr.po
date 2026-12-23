@@ -26049,6 +26049,22 @@ msgid "Защищай котолёт!"
 msgstr "Kedikopteri koru!"
 
 #: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch yeni bir bölük gönderiyor — onları kedikopterin yanında karşıla!"
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "Glitch’in son bölüğü! Depo dolana kadar dayan!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "Kedikopter yakıt alıyor"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "gölgeler gitti — yola hazırlan · depo %%%d"
+
+#: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
 msgstr "Depo için cevherden külçe yap"
 

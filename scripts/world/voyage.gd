@@ -51,6 +51,10 @@ const FORT_RADIUS: int = 12
 const ROCKET_HP: float = 100.0
 ## Тень ближе стольких клеток к котолёту — «у котолёта».
 const RAID_NEAR: int = 6
+## Отряд последней ночи приходит волнами: первая сразу, остальные — на этих долях бака, как в главе
+## «Первый рейс» (FirstFlight.on_tick). Прогон 23.12.2026: 4 ниндзя и 4 тени разом сбивали котика
+## за полминуты, а потом до полного бака врагов не было вовсе.
+const RAID_AT: Array[float] = [0.35, 0.72]
 const RAID_DPS: float = 4.0     ## урон щиту в секунду от каждой тени рядом
 const HP_REGEN: float = 6.0     ## щит отрастает, пока рядом никого
 const HP_RESUME: float = 40.0   ## на нуле заправка ждёт, пока щит не отрастёт до стольких
@@ -144,6 +148,8 @@ var fueling: bool = false
 var rocket_hp: float = ROCKET_HP
 ## Заправка стоит: щит на нуле или у ядра пропали дуги.
 var fuel_paused: bool = false
+## Волны отряда, что ещё придут этой ночью: [доля бака, ниндзя, теней] (хост).
+var _raid_waves: Array = []
 ## Сила крепости и её уровень (FORT_LEVELS).
 var fort: int = 0
 var fort_level: int = 0
@@ -1504,6 +1510,7 @@ func _tick_fuel(delta: float) -> void:
 	if fuel_paused:
 		return
 	fuel = minf(1.0, fuel + delta / FUEL_TIME)
+	_tick_raid()
 	if fuel >= 1.0:
 		fueling = false
 		_team_say("Бак полон! Все на борт — и красная кнопка!", Color(0.5, 1.0, 0.6))
@@ -1529,11 +1536,49 @@ func _start_fueling() -> void:
 		_team_say(Tr.pack("Заправка началась: %d секунд. Тени идут к котолёту — прогони их от корпуса!",
 				[int(FUEL_TIME)]), Color(1.0, 0.75, 0.4))
 	else:
-		_spawn_raid(int(lv[2]) + extra, int(lv[3]) + extra)
+		_raid_waves = raid_waves(int(lv[2]) + extra, int(lv[3]) + extra, fuel)
+		_tick_raid()
 		# TRANSLATORS: секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
 		_team_say(Tr.pack("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!",
 				[int(FUEL_TIME), Tr.word(String(lv[1]))]), Color(1.0, 0.75, 0.4))
 	Sfx.play("alarm", -6.0)
+
+
+## Отряд по волнам: [доля бака, ниндзя, теней]. Всего врагов столько же, сколько в FORT_LEVELS;
+## ниндзя больше к концу, теней — в начале. Заправку прервала загрузка (бак уже from) — прошедшие
+## волны не повторяются, кроме последней из них: она приходит сразу.
+static func raid_waves(ninjas: int, phantoms: int, from: float) -> Array:
+	var at: Array = [0.0]
+	at.append_array(RAID_AT)
+	var k: int = at.size()
+	var out: Array = []
+	for i in k:
+		var j: int = k - 1 - i
+		var n: int = (i + 1) * ninjas / k - i * ninjas / k
+		var p: int = (j + 1) * phantoms / k - j * phantoms / k
+		if n + p > 0:
+			out.append([at[out.size()], n, p])
+	while out.size() > 1 and float(out[1][0]) <= from:
+		out.pop_front()
+	if not out.is_empty():
+		out[0][0] = maxf(float(out[0][0]), from)
+	return out
+
+
+## Бак дошёл до доли — пришла следующая волна. Рассвело — Глюк отозвал остальных.
+func _tick_raid() -> void:
+	if not Game.is_night():
+		_raid_waves.clear()
+	while not _raid_waves.is_empty() and fuel >= float(_raid_waves[0][0]) and fuel < 1.0:
+		var first: bool = is_equal_approx(fuel, float(_raid_waves[0][0]))
+		var w: Array = _raid_waves.pop_front()
+		_spawn_raid(int(w[1]), int(w[2]))
+		if first:
+			continue
+		# i18n: таблица — строку переводит получатель (_team_say)
+		_team_say("Последний отряд Глюка! Продержись до полного бака!" if _raid_waves.is_empty() else
+				"Глюк шлёт новый отряд — встречай у котолёта!", Color(1.0, 0.75, 0.4))
+		Sfx.play("alarm", -8.0)
 
 
 ## Отряд у котолёта: ниндзя по краям площадки и тени из темноты.
@@ -1864,6 +1909,10 @@ func card(always: bool = false) -> Dictionary:
 					"detail": Tr.s("выскочить — отсчёт остановится")}
 		if fueling:
 			var tank: String = Tr.s("заправка %d%% — пауза! · %s") if fuel_paused else Tr.s("заправка %d%% · %s")
+			if not Game.is_night() and raiders_near == 0 and not fuel_paused:
+				# Рассвело, отряд ушёл: защищать не от кого — только подождать бак.
+				return {"text": "Котолёт заправляется", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
+						"at": door, "title": title, "detail": Tr.s("тени ушли — собирайся в путь · бак %d%%") % int(fuel * 100.0)}
 			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 					"at": door, "title": title, "detail": tank % [int(fuel * 100.0), fort_text()]}
 		if fuel < 1.0:

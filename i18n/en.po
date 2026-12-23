@@ -26049,6 +26049,22 @@ msgid "Защищай котолёт!"
 msgstr "Defend the catcopter!"
 
 #: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch is sending a new squad — meet them at the catcopter!"
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "Glitch's last squad! Hold out until the tank is full!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "The catcopter is refuelling"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "shadows are gone — get ready to go · tank %d%%"
+
+#: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
 msgstr "Make ingots from the ore for the storage board"
 

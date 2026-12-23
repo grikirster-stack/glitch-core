@@ -26026,6 +26026,22 @@ msgid "Защищай котолёт!"
 msgstr "Lindungi kucingkopter!"
 
 #: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch mengirim pasukan baru — hadang di dekat kucingkopter!"
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "Pasukan terakhir Glitch! Bertahanlah sampai tangki penuh!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "Kucingkopter sedang diisi"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "bayangan pergi — bersiaplah · tangki %d%%"
+
+#: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
 msgstr "Buat batangan dari bijih untuk gudang"
 
