@@ -26240,6 +26240,14 @@ msgid "Поручение · %s"
 msgstr "Encargo · %s"
 
 #: scripts/world/voyage.gd
+msgid "Вверх по лиане"
+msgstr "Sube por la liana"
+
+#: scripts/world/voyage.gd
+msgid "Вниз по лиане"
+msgstr "Baja por la liana"
+
+#: scripts/world/voyage.gd
 msgid "Поручения"
 msgstr "Encargos"
 

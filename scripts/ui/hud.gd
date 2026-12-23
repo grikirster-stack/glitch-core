@@ -2735,6 +2735,12 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 	card_need = maxi(0, need)
 	card_icon = icon
 	card_at = at if at is Vector2 else Vector2.INF
+	# Мурград на острове или в пещере: сначала к лиане, потом вдоль неё, потом к жителю.
+	if card_at != Vector2.INF and player != null:
+		var goal: Vector2i = World.world_to_cell(card_at)
+		var step: Vector2i = World.way_to(World.world_to_cell(player.global_position), goal)
+		if step != goal:
+			card_at = World.cell_to_world(step)
 
 
 ## Предметы, рецепты которых карточка «Сейчас» зовёт сделать: сначала тот, что назван на ней

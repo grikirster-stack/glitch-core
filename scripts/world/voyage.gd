@@ -2013,9 +2013,11 @@ func _village_card(next: String) -> Dictionary:
 		var home := Vector2.INF
 		if who < World.village_npcs.size() and is_instance_valid(World.village_npcs[who]):
 			home = World.village_npcs[who].home
+		var give: String = Tr.s("Поручение · %s") % Village.shown_name(who)
+		var climb: String = _way_words(home)
 		return {"text": "%s · %s ×%d" % [Tr.s("Отнеси жителям"), item_name, left], "icon": item,
 				"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения"), "at": home,
-				"title": title, "detail": Tr.s("Поручение · %s") % Village.shown_name(who)}
+				"title": title, "detail": "%s · %s" % [climb, give] if climb != "" else give}
 	var plant: Plant = _nearest_source_plant(item)
 	var how: String = _source_words(item, plant)
 	var parts: PackedStringArray = []
@@ -2025,6 +2027,18 @@ func _village_card(next: String) -> Dictionary:
 	parts.append("%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
 	return {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item, "have": ask["have"], "need": left,
 			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)}
+
+
+## Житель на острове или в пещере, а герой ещё нет: стрелка ведёт к лиане (World.way_to) — сказать,
+## что дальше по ней. "" — идти прямо.
+func _way_words(home: Vector2) -> String:
+	if home == Vector2.INF or Game.player == null or not is_instance_valid(Game.player):
+		return ""
+	var here: Vector2i = World.world_to_cell(Game.player.global_position)
+	var goal: Vector2i = World.world_to_cell(home)
+	if World.way_to(here, goal) == goal:
+		return ""
+	return Tr.s("Вверх по лиане") if goal.y < here.y else Tr.s("Вниз по лиане")
 
 
 ## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или
@@ -2073,7 +2087,7 @@ func _village_ask() -> Dictionary:
 	return pick
 
 
-## Ближайшее к герою растение, с которого берут предмет item: брёвна — любое дерево, плоды —
+## Ближайшее к герою растение (по шагам, с подъёмом в спрятанный Мурград), с которого берут предмет item: брёвна — любое дерево, плоды —
 ## растение, на котором они созрели, семечки и споры — дерево, которое рубят. null — не с растений.
 func _nearest_source_plant(item: int) -> Plant:
 	var hero = Game.player
@@ -2082,7 +2096,8 @@ func _nearest_source_plant(item: int) -> Plant:
 	if item == IDs.I.LOG:
 		return _nearest_log_plant(hero.global_position)
 	var best: Plant = null
-	var distance: float = INF
+	var distance: int = 1 << 30
+	var here: Vector2i = World.world_to_cell(hero.global_position)
 	for plant: Plant in World.plants:
 		if not is_instance_valid(plant) or not plant.grown():
 			continue
@@ -2090,7 +2105,7 @@ func _nearest_source_plant(item: int) -> Plant:
 		var ripe: bool = int(kind["item"]) == item and Game.flora_at(plant.index) > 0
 		if not ripe and (int(kind["seed"]) != item or plant.no_chop):
 			continue
-		var d: float = plant.global_position.distance_squared_to(hero.global_position)
+		var d: int = World.way_steps(here, World.world_to_cell(plant.global_position))
 		if d < distance:
 			best = plant
 			distance = d
@@ -2210,13 +2225,14 @@ func store_spent(p, rec: Dictionary, before: Dictionary) -> String:
 ## (плейтест двора на телефоне, декабрь 2026). Срубить её можно и так — сам игрок.
 func _nearest_log_plant(origin: Vector2) -> Plant:
 	var best: Plant = null
-	var distance := INF
+	var distance: int = 1 << 30
+	var here: Vector2i = World.world_to_cell(origin)
 	for plant: Plant in World.plants:
 		if not is_instance_valid(plant) or plant.no_chop or not plant.grown() or int(Plant.info(plant.kind)["logs"]) == 0:
 			continue
 		if plant == World.yard_apple:
 			continue
-		var d := plant.global_position.distance_squared_to(origin)
+		var d: int = World.way_steps(here, World.world_to_cell(plant.global_position))
 		if d < distance:
 			best = plant
 			distance = d
