@@ -21386,6 +21386,11 @@ msgstr "O sensor “CAIXA” fica colado no cofrinho. Ele espera até não caber
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Датчик видит врага, но две задержки по 2 с дают ему подойти к копилке."
+msgstr "O sensor vê o inimigo, mas dois atrasos de 2 s o deixam chegar ao cofrinho."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Датчик: E — режим «ВРАГ» (враг ближе 8 клеток)."
 msgstr "Sensor: E — modo “INIMIGO” (inimigo a menos de 8 quadrados)."
 
@@ -21452,6 +21457,16 @@ msgstr "Pedido incompleto: a barraca fica fechada e ninguém leva suas coisas."
 #: scripts/ui/scheme_book.gd
 msgid "Заказ не набран — работник сразу бежит к верстаку."
 msgstr "Pedido incompleto — um trabalhador corre direto para a bancada."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок горел заранее или мигает — лазутчик не поверит и просто уйдёт."
+msgstr "Se o cadeado já brilhava ou pisca, o espião desconfia e vai embora."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок захлопнулся, пока лазутчик возится, — пойман! Сосед платит три рыбки."
+msgstr "O cadeado fechou com o espião ocupado: pego! O vizinho paga três peixes."
 
 #: scripts/ui/scheme_book.gd
 msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
@@ -21551,6 +21566,11 @@ msgstr "Clique num projeto — abrir   ↑↓ — rolar   N — fechar   J — d
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лазутчик полез в копилку — и замок захлопнулся у него за спиной."
+msgstr "O espião meteu a pata no cofrinho, e o cadeado fechou atrás dele."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "A lâmpada pisca sozinha: o raio ora está, ora não."
 
@@ -21597,6 +21617,11 @@ msgstr "Um pisca-pisca no começo — a melodia toca sozinha. Um botão no lugar
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "O pisca-pisca dá corda no gatinho de novo e de novo enquanto o sensor vê a caixa vazia."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огонёк уголь. Без схемы можно и рычагом — но не спи!"
+msgstr "Para a noite, ponha carvão na brasa. Sem o projeto, uma alavanca também serve, mas não durma!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21850,6 +21875,12 @@ msgstr "PROJETOS DESTE MUNDO"
 #: scripts/ui/scheme_book.gd
 msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
 msgstr "A luz acende a carga quando um estranho se aproxima da fazenda."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+#: scripts/world/fair_marks.gd
+msgid "Световой капкан"
+msgstr "Armadilha de luz"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23057,8 +23088,45 @@ msgid "Ночная вылазка! Копилка соседа · %s · шаг�
 msgstr "Missão noturna! Cofrinho do vizinho · %s · passos à direita: %d. Aperte E nele com o cadeado vermelho apagado."
 
 #: scripts/world/fair_heist.gd
+msgid "Сосед поумнел: теперь на замке крючков — %d, зато и рыбок — %d."
+msgstr "O vizinho aprendeu: agora há %d ganchos no cadeado, mas também %d peixes."
+
+#: scripts/world/fair_heist.gd
 msgid "Тише! Подожди, пока замок загорится и снова погаснет."
 msgstr "Psiu! Espere o cadeado acender e apagar de novo."
+
+#: scripts/world/fair_marks.gd
+#: scripts/world/farm_board.gd
+msgid "Ещё можно открыть: %s"
+msgstr "Ainda por conquistar: %s"
+
+#: scripts/world/fair_marks.gd
+msgid "Значки вражды · %s."
+msgstr "Insígnias de duelo · %s."
+
+#: scripts/world/fair_marks.gd
+msgid "Ловец лазутчиков"
+msgstr "Caça-espiões"
+
+#: scripts/world/fair_marks.gd
+msgid "Новый значок: %s!"
+msgstr "Nova insígnia: %s!"
+
+#: scripts/world/fair_marks.gd
+msgid "Тихие лапы"
+msgstr "Patas silenciosas"
+
+#: scripts/world/fair_marks.gd
+msgid "обчисти копилку, где на замке пять крючков"
+msgstr "esvazie um cofrinho com cinco ganchos no cadeado"
+
+#: scripts/world/fair_marks.gd
+msgid "поймай лазутчика соседа"
+msgstr "pegue o espião do vizinho"
+
+#: scripts/world/fair_marks.gd
+msgid "пусть лазутчика поймает замок, который захлопнулся сам"
+msgstr "deixe um cadeado que se fecha sozinho pegar o espião"
 
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
@@ -23087,6 +23155,14 @@ msgstr "O espião pegou um peixe! Corra atrás: ele é mais lento que você."
 #: scripts/world/fair_spy.gd
 msgid "Лазутчик ушёл ни с чем · %s."
 msgstr "O espião saiu sem nada · %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Световой капкан захлопнулся · %s. Твои рыбки на месте."
+msgstr "A armadilha de luz fechou · %s. Seus peixes estão a salvo."
+
+#: scripts/world/fair_spy.gd
+msgid "Световой капкан захлопнулся! %s откупается: тебе %s."
+msgstr "A armadilha de luz fechou! %s paga o resgate: você ganha %s."
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
@@ -23387,8 +23463,12 @@ msgid ": сама не заведётся — поймай двух малько
 msgstr ": não aparecem sozinhos — pesque dois peixinhos com um balde de água e solte aqui"
 
 #: scripts/world/farm_board.gd
-msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
-msgstr "Você também pode ir de noite ao cofrinho do vizinho: aperte E com o cadeado vermelho apagado. Três vezes e os peixes são seus."
+msgid "А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем."
+msgstr "Feche o cadeado enquanto ele mexe no cofrinho e ele está pego! O projeto “Armadilha de luz” está no caderno."
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои."
+msgstr "E você, à noite, vá ao cofrinho do vizinho: aperte E com o cadeado vermelho apagado. Uma vez por pausa escura, e os peixes são seus."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -23531,10 +23611,6 @@ msgid "Если очки равны и оба получили бонус, пр�
 msgstr "Se houver empate e ambos ganharem o bônus, o lago vence a barraca, a barraca vence o correio e o correio vence o lago."
 
 #: scripts/world/farm_board.gd
-msgid "Ещё можно открыть: %s"
-msgstr "Ainda por conquistar: %s"
-
-#: scripts/world/farm_board.gd
 msgid "Ждём ответ до рассвета · %s"
 msgstr "Aguardando até o amanhecer a resposta de %s"
 
@@ -23629,6 +23705,10 @@ msgstr "Gatinho pescador — a primeira pesca de um trabalhador"
 #: scripts/world/farm_board.gd
 msgid "Красный луч на копилке — замок: налётчик унесёт одну рыбку, а не три."
 msgstr "Um raio vermelho no cofrinho é um cadeado: o saqueador leva um peixe, não três."
+
+#: scripts/world/farm_board.gd
+msgid "Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет."
+msgstr "Ganchos no cadeado do vizinho: %d; peixes por missão: %d. O sucesso soma, o alarme tira."
 
 #: scripts/world/farm_board.gd
 msgid "Лазутчики соседа · поймано %d · ушло с рыбкой %d."

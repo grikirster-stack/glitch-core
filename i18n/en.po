@@ -21386,6 +21386,11 @@ msgstr "The “BOX” sensor goes right beside the fish bank. It waits until the
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Датчик видит врага, но две задержки по 2 с дают ему подойти к копилке."
+msgstr "The sensor sees the enemy, but two 2 s delays let it reach the bank first."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Датчик: E — режим «ВРАГ» (враг ближе 8 клеток)."
 msgstr "Sensor: E — “ENEMY” mode (an enemy within 8 squares)."
 
@@ -21452,6 +21457,16 @@ msgstr "Order not filled: the stall is closed and shoppers won't take your goods
 #: scripts/ui/scheme_book.gd
 msgid "Заказ не набран — работник сразу бежит к верстаку."
 msgstr "Order not filled yet — a worker runs straight to the workbench."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок горел заранее или мигает — лазутчик не поверит и просто уйдёт."
+msgstr "If the lock was already lit or is blinking, the spy won’t fall for it and just leaves."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок захлопнулся, пока лазутчик возится, — пойман! Сосед платит три рыбки."
+msgstr "The lock snapped shut while the spy was busy — caught! The neighbor pays three fish."
 
 #: scripts/ui/scheme_book.gd
 msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
@@ -21551,6 +21566,11 @@ msgstr "Click a blueprint — open   ↑↓ — scroll   N — close   J — jou
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лазутчик полез в копилку — и замок захлопнулся у него за спиной."
+msgstr "The spy reached into the bank — and the lock snapped shut behind it."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "The lamp blinks by itself: the beam is on, then off."
 
@@ -21597,6 +21617,11 @@ msgstr "A blinker at the start — the tune plays by itself. A button instead �
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "The blinker winds the kitty up again and again while the sensor sees the box is empty."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огонёк уголь. Без схемы можно и рычагом — но не спи!"
+msgstr "Put coal in the ember for the night. A lever works too, without the blueprint — but stay awake!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21850,6 +21875,12 @@ msgstr "THIS WORLD'S BLUEPRINTS"
 #: scripts/ui/scheme_book.gd
 msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
 msgstr "Light ignites a charge when a stranger approaches your farm."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+#: scripts/world/fair_marks.gd
+msgid "Световой капкан"
+msgstr "Light trap"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23057,8 +23088,45 @@ msgid "Ночная вылазка! Копилка соседа · %s · шаг�
 msgstr "Night raid! Neighbor's fish bank · %s · steps right: %d. Press E at it while the red lock is dark."
 
 #: scripts/world/fair_heist.gd
+msgid "Сосед поумнел: теперь на замке крючков — %d, зато и рыбок — %d."
+msgstr "The neighbor got smarter: the lock now has %d hooks, but gives %d fish too."
+
+#: scripts/world/fair_heist.gd
 msgid "Тише! Подожди, пока замок загорится и снова погаснет."
 msgstr "Shh! Wait until the lock lights up and goes dark again."
+
+#: scripts/world/fair_marks.gd
+#: scripts/world/farm_board.gd
+msgid "Ещё можно открыть: %s"
+msgstr "Still to earn: %s"
+
+#: scripts/world/fair_marks.gd
+msgid "Значки вражды · %s."
+msgstr "Feud badges · %s."
+
+#: scripts/world/fair_marks.gd
+msgid "Ловец лазутчиков"
+msgstr "Spy catcher"
+
+#: scripts/world/fair_marks.gd
+msgid "Новый значок: %s!"
+msgstr "New badge: %s!"
+
+#: scripts/world/fair_marks.gd
+msgid "Тихие лапы"
+msgstr "Silent paws"
+
+#: scripts/world/fair_marks.gd
+msgid "обчисти копилку, где на замке пять крючков"
+msgstr "rob a bank with five hooks on its lock"
+
+#: scripts/world/fair_marks.gd
+msgid "поймай лазутчика соседа"
+msgstr "catch the neighbor’s spy"
+
+#: scripts/world/fair_marks.gd
+msgid "пусть лазутчика поймает замок, который захлопнулся сам"
+msgstr "let a lock that snaps shut by itself catch the spy"
 
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
@@ -23087,6 +23155,14 @@ msgstr "The spy grabbed a fish! Chase it — it runs slower than you."
 #: scripts/world/fair_spy.gd
 msgid "Лазутчик ушёл ни с чем · %s."
 msgstr "The spy left with nothing · %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Световой капкан захлопнулся · %s. Твои рыбки на месте."
+msgstr "The light trap snapped shut · %s. Your fish are safe."
+
+#: scripts/world/fair_spy.gd
+msgid "Световой капкан захлопнулся! %s откупается: тебе %s."
+msgstr "The light trap snapped shut! %s pays you off: you get %s."
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
@@ -23387,8 +23463,12 @@ msgid ": сама не заведётся — поймай двух малько
 msgstr ": none will appear on their own — catch two small fish with a water bucket and release them here"
 
 #: scripts/world/farm_board.gd
-msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
-msgstr "You can visit the neighbor's bank at night too: press E while the red lock is dark. Three times and the fish are yours."
+msgid "А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем."
+msgstr "Snap the lock shut while it is busy at the bank — and you catch it! The “Light trap” blueprint is in the notebook."
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои."
+msgstr "And at night, visit the neighbor’s bank: press E while the red lock is dark. Once per dark pause — and the fish are yours."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -23531,10 +23611,6 @@ msgid "Если очки равны и оба получили бонус, пр�
 msgstr "If scores are tied and both earned a bonus, pond beats stall, stall beats mail and mail beats pond."
 
 #: scripts/world/farm_board.gd
-msgid "Ещё можно открыть: %s"
-msgstr "Still to earn: %s"
-
-#: scripts/world/farm_board.gd
 msgid "Ждём ответ до рассвета · %s"
 msgstr "Waiting until dawn for a reply from %s"
 
@@ -23629,6 +23705,10 @@ msgstr "Fishing cat — a worker’s first catch"
 #: scripts/world/farm_board.gd
 msgid "Красный луч на копилке — замок: налётчик унесёт одну рыбку, а не три."
 msgstr "A red beam on the fish bank is a lock: a raider takes one fish, not three."
+
+#: scripts/world/farm_board.gd
+msgid "Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет."
+msgstr "Hooks on the neighbor’s lock — %d, fish per raid — %d. Success adds, an alarm takes away."
 
 #: scripts/world/farm_board.gd
 msgid "Лазутчики соседа · поймано %d · ушло с рыбкой %d."

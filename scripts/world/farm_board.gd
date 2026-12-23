@@ -798,6 +798,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_info(Tr.s("Передышка после налёта: копилки под защитой до конца полной смены.")))
 	var rival: String = opponent.get("name", "")
 	var last_focus: int = opponent.get("last_focus", 3)
+	# Ночные дела — лазутчик, вылазка, значки — бывают только с соседом-ботом.
+	var night_feud: bool = phase == Fair.Phase.PLAY and target <= Fair.MERCHANT and WorldPack.night_danger() > 0.0
 	if phase != Fair.Phase.FREE:
 		if phase == Fair.Phase.OFFER:
 			# Сосед вызывает сам (NeighborFair._bot_calls): кто зовёт и реванш ли это.
@@ -825,15 +827,18 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 				rows.append(_info(Tr.s("При равных победах вражду решит сумма очков: сейчас %d–%d.")
 						% [int(me["sum"][0]), int(me["sum"][1])]))
 			rows.append_array(round_hint)
-			if target <= Fair.MERCHANT and WorldPack.night_danger() > 0.0:
+			if night_feud:
 				var spies: Variant = me.get("spies")
 				if spies is Array and spies.size() == 2:
 					rows.append(_info(Tr.s("Лазутчики соседа · поймано %d · ушло с рыбкой %d.") % [int(spies[0]), int(spies[1])]))
 				rows.append(_info(Tr.s("Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит.")))
+				rows.append(_info(Tr.s("А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем.")))
 				var heists: Variant = me.get("heists")
 				if heists is Array and heists.size() == 2:
 					rows.append(_info(Tr.s("Твои вылазки · удалось %d · попался %d.") % [int(heists[0]), int(heists[1])]))
-				rows.append(_info(Tr.s("А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои.")))
+				rows.append(_info(Tr.s("А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои.")))
+				rows.append(_info(Tr.s("Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет.")
+						% [Fair.Heist.hooks(me), Fair.Heist.prize(me)]))
 		if phase >= Fair.Phase.READY and me.get("drill", false):
 			rows.append(_info(Tr.s("Это тренировка: соперник намного слабее, флажка за неё нет.")))
 		if last_focus != 3:
@@ -856,6 +861,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 					int(me["sum"][0]), int(me["sum"][1])]))
 		else:
 			rows.append(_info(Tr.s("%s · победы %d–%d") % [results[result], me["wins"], me["losses"]]))
+	for line in Fair.Heist.Marks.lines(me, night_feud):
+		rows.append(_info(line))
 	rows.append_array(_fair_focus_rows(me, opponent, focus, pad))
 	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP \
 			and (round_hint.is_empty() or int(opponent.get("count", 0)) == 0):

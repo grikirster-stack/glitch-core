@@ -1657,6 +1657,10 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if y.has("heists") and (not _numbers(y["heists"], 2, 9999) or y["heists"].size() != 2):
 		return false
+	# Чему сосед научился на вылазках (FairHeist.hooks) и значки вражды (FairMarks): необязательные.
+	if not y.get("wise", 0) is int or y.get("wise", 0) < 0 or y.get("wise", 0) > Balance.HEIST_WISE \
+			or not y.get("marks", 0) is int or y.get("marks", 0) < 0 or y.get("marks", 0) > Heist.Marks.ALL:
+		return false
 	# Сосед проиграл вражду и ждёт места для роста (_grow_rivals): необязательная отметка.
 	if not y.get("beaten", false) is bool:
 		return false
