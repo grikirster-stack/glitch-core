@@ -716,15 +716,15 @@ func _draw() -> void:
 		draw_rect(Rect2(1.0, top, 1.0, 1.0), C_FISH_D)
 		if level > 1:
 			draw_rect(Rect2(-2.0, top + 1.0, 4.0, float(level) - 1.0), C_FISH)
-	# Замок под красным лучом: дужка и красный корпус на мордочке, под прорезью.
+	# Замок под красным лучом: дужка и корпус на мордочке, под прорезью. Корпус — точного цвета
+	# луча (он в Emission.glow_colors): замок нужен ночью, и ночью он не тускнеет.
 	if locked and not has_meta("icon"):
 		draw_rect(Rect2(-2.0, -2.0, 4.0, 1.0), C_SLOT)
 		draw_rect(Rect2(-2.0, -1.0, 1.0, 1.0), C_SLOT)
 		draw_rect(Rect2(1.0, -1.0, 1.0, 1.0), C_SLOT)
 		draw_rect(Rect2(-3.0, 0.0, 6.0, 4.0), C_SLOT)
-		draw_rect(Rect2(-2.0, 0.0, 4.0, 3.0), C_COLLAR)
-		draw_rect(Rect2(-1.0, 1.0, 1.0, 1.0), C_BELL)
-		draw_rect(Rect2(0.0, 1.0, 1.0, 1.0), C_BELL)
+		draw_rect(Rect2(-2.0, 0.0, 4.0, 3.0), Beams.COLOR[Beams.R])
+		draw_rect(Rect2(-1.0, 1.0, 2.0, 1.0), C_SLOT)
 	if not has_meta("icon") and not _flag_runs.is_empty():
 		draw_flag(self, Vector2.ZERO, _flag_runs)
 	# Флажки побед хозяина; у ботов они на вывеске двора (FairYards.draw_sign).
