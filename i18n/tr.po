@@ -403,6 +403,7 @@ msgstr "Çuval"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Мигалка"
 msgstr "Flaşör"
 
@@ -16915,6 +16916,10 @@ msgid "[E] — поговорить: %s"
 msgstr "[E] — konuş: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — подсмотреть схему «%s»"
+msgstr "[E] — “%s” şemasına göz at"
+
+#: scripts/ui/hud.gd
 msgid "[E] — позвонить в колокольчик"
 msgstr "[E] — zili çal"
 
@@ -17005,6 +17010,10 @@ msgstr "[E] — depo: kedikopter yükü %d/%d · [X] — al"
 #: scripts/ui/hud.gd
 msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — yakıtı değiştir: ışın %s olur"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять рыбку, пока замок погас"
+msgstr "[E] — kilit sönükken balık al"
 
 #: scripts/ui/hud.gd
 msgid "[E] — снять цветок"
@@ -17325,6 +17334,10 @@ msgstr "Odayı kapıyla kapat"
 #: scripts/ui/hud.gd
 msgid "Закрой комнату дверью: панели и дверь"
 msgstr "Odayı kapat: paneller ve kapı"
+
+#: scripts/ui/hud.gd
+msgid "Замок горит — замри!"
+msgstr "Kilit yanıyor — kıpırdama!"
 
 #: scripts/ui/hud.gd
 msgid "Запусти ядро"
@@ -21498,6 +21511,7 @@ msgstr "Toplayıcı açık havada, ağzı bataryaya baksın. Bataryanın ağzı 
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Копилка под замком"
 msgstr "Kilitli kumbara"
 
@@ -21790,6 +21804,7 @@ msgstr "Işını lambayla dene. Sonra ışının yoluna dinamit veya atom bombas
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Пруд дышит"
 msgstr "Gölet nefes alıyor"
 
@@ -23013,6 +23028,38 @@ msgstr "{task} — {have} / {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Günün görevi tamam: {task}! Arkadaşlarına anlat — bugün onların dünyası da aynı."
 
+#: scripts/world/fair_heist.gd
+msgid "В копилке соседа только зарплаты · %s. Загляни позже."
+msgstr "Komşunun kumbarasında yalnız maaşlar var · %s. Sonra yine gel."
+
+#: scripts/world/fair_heist.gd
+msgid "Вылазка удалась! Из копилки соседа · %s — тебе %s."
+msgstr "Baskın başarılı! Komşunun kumbarasından · %s — sana %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Есть! %d из %d. Замок загорится — замри и жди темноты."
+msgstr "Oldu! %d / %d. Kilit yanınca kıpırdama, karanlığı bekle."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
+msgstr "Miyav! Kilit yanıyordu, seni gördüler · %s. Kumbarandan giden: %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью."
+msgstr "Miyav! Kilit yanıyordu, seni gördüler · %s. Gelecek gece yine gel."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
+msgstr "Gece baskını! Komşunun kumbarası · %s · sola adım: %d. Kırmızı kilit sönükken yanında E'ye bas."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
+msgstr "Gece baskını! Komşunun kumbarası · %s · sağa adım: %d. Kırmızı kilit sönükken yanında E'ye bas."
+
+#: scripts/world/fair_heist.gd
+msgid "Тише! Подожди, пока замок загорится и снова погаснет."
+msgstr "Şşş! Kilidin yanıp yeniden sönmesini bekle."
+
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
 msgstr "Kilit işe yaradı: casus eli boş gitti · %s."
@@ -23188,6 +23235,10 @@ msgid " (бот, рыбак, почта)"
 msgstr " (balıkçı bot, posta)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта, свет)"
+msgstr " (balıkçı bot, posta, ışık)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (balıkçı bot, daha büyük gölet)"
 
@@ -23334,6 +23385,10 @@ msgstr ": buradaki balıkçı sayısı %d, ama balık yalnızca birine yetiyor �
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
 msgstr ": kendiliğinden gelmez — su kovasıyla iki yavru balık tut ve buraya bırak"
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
+msgstr "Sen de gece komşunun kumbarasına git: kırmızı kilit sönükken E'ye bas. Üç kez basarsan balıklar senin."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -24040,6 +24095,10 @@ msgstr "Kartopu: akış %d · kapsam %d · balıkçı %d puan."
 #: scripts/world/farm_board.gd
 msgid "Соперник — %s, вражда с рассвета"
 msgstr "Şafakta %s ile düelloya başla"
+
+#: scripts/world/farm_board.gd
+msgid "Твои вылазки · удалось %d · попался %d."
+msgstr "Baskınların · başarılı %d · yakalandın %d."
 
 #: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."
@@ -25671,6 +25730,10 @@ msgstr "Alınabilecek balık yok. Ücretler için ayrılan pay korunuyor."
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Başkasının kumbarasının yanındaki yapıların savunmayı engelliyor. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!"
+msgstr "Kartopu pes etmiyor: ikinci bir balıkçı tuttu ve “Gölet nefes alıyor” şemasını kurdu — git bir göz at!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."

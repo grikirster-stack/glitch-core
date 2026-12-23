@@ -403,6 +403,7 @@ msgstr "Saco"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Мигалка"
 msgstr "Intermitente"
 
@@ -16915,6 +16916,10 @@ msgid "[E] — поговорить: %s"
 msgstr "[E] — hablar: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — подсмотреть схему «%s»"
+msgstr "[E] — mirar el esquema «%s»"
+
+#: scripts/ui/hud.gd
 msgid "[E] — позвонить в колокольчик"
 msgstr "[E] — tocar la campanita"
 
@@ -17005,6 +17010,10 @@ msgstr "[E] — almacén: carga del gatocóptero %d/%d · [X] — recoger"
 #: scripts/ui/hud.gd
 msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — cambiar combustible: el rayo será %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять рыбку, пока замок погас"
+msgstr "[E] — saca un pez con el candado apagado"
 
 #: scripts/ui/hud.gd
 msgid "[E] — снять цветок"
@@ -17325,6 +17334,10 @@ msgstr "Cierra la habitación con una puerta"
 #: scripts/ui/hud.gd
 msgid "Закрой комнату дверью: панели и дверь"
 msgstr "Cierra la habitación: paneles y una puerta"
+
+#: scripts/ui/hud.gd
+msgid "Замок горит — замри!"
+msgstr "Candado encendido: ¡quieto!"
 
 #: scripts/ui/hud.gd
 msgid "Запусти ядро"
@@ -21498,6 +21511,7 @@ msgstr "Colector: a cielo abierto, con la boquilla hacia la batería. Batería: 
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Копилка под замком"
 msgstr "Alcancía con candado"
 
@@ -21790,6 +21804,7 @@ msgstr "Prueba el rayo con una lámpara. Luego coloca dinamita o una bomba atóm
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Пруд дышит"
 msgstr "El estanque respira"
 
@@ -23013,6 +23028,38 @@ msgstr "{task} — {have} de {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "¡Tarea del día cumplida: {task}! Díselo a tus amigos: hoy tienen el mismo mundo."
 
+#: scripts/world/fair_heist.gd
+msgid "В копилке соседа только зарплаты · %s. Загляни позже."
+msgstr "En la alcancía del vecino solo quedan sueldos · %s. Vuelve más tarde."
+
+#: scripts/world/fair_heist.gd
+msgid "Вылазка удалась! Из копилки соседа · %s — тебе %s."
+msgstr "¡Incursión lograda! De la alcancía del vecino · %s — recibes %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Есть! %d из %d. Замок загорится — замри и жди темноты."
+msgstr "¡Bien! %d de %d. Cuando el candado se encienda, quieto: espera la oscuridad."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
+msgstr "¡Miau! El candado brillaba y te vieron · %s. Salió de tu alcancía: %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью."
+msgstr "¡Miau! El candado brillaba y te vieron · %s. Vuelve la próxima noche."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
+msgstr "¡Incursión nocturna! Alcancía del vecino · %s · pasos a la izquierda: %d. Pulsa E mientras el candado rojo esté apagado."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
+msgstr "¡Incursión nocturna! Alcancía del vecino · %s · pasos a la derecha: %d. Pulsa E mientras el candado rojo esté apagado."
+
+#: scripts/world/fair_heist.gd
+msgid "Тише! Подожди, пока замок загорится и снова погаснет."
+msgstr "¡Chis! Espera a que el candado se encienda y se apague otra vez."
+
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
 msgstr "El candado aguantó: el espía se fue sin nada · %s."
@@ -23188,6 +23235,10 @@ msgid " (бот, рыбак, почта)"
 msgstr " (bot de pesca, correo)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта, свет)"
+msgstr " (bot de pesca, correo, luz)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (bot de pesca, estanque mayor)"
 
@@ -23334,6 +23385,10 @@ msgstr ": pescadores aquí: %d, pero solo hay peces para uno; busca otra tarea p
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
 msgstr ": no aparecerán solos; pesca dos pececitos con un cubo de agua y suéltalos aquí"
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
+msgstr "Tú también puedes ir de noche a la alcancía del vecino: pulsa E mientras el candado rojo esté apagado. Tres veces y los peces son tuyos."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -24040,6 +24095,10 @@ msgstr "Copito: flujo %d · cobertura %d · pescador %d pts."
 #: scripts/world/farm_board.gd
 msgid "Соперник — %s, вражда с рассвета"
 msgstr "Empezar un duelo con %s al amanecer"
+
+#: scripts/world/farm_board.gd
+msgid "Твои вылазки · удалось %d · попался %d."
+msgstr "Tus incursiones · logradas %d · te vieron %d."
 
 #: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."
@@ -25671,6 +25730,10 @@ msgstr "No quedan peces libres. La reserva para sueldos está protegida."
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Tus construcciones junto a una alcancía ajena estorban su defensa. Esta granja queda cerrada para ti hasta el amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!"
+msgstr "Copito no se rinde: contrató a otro pescador y montó el esquema «El estanque respira». ¡Ve a espiarlo!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."

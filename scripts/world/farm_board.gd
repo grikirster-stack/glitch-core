@@ -830,6 +830,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 				if spies is Array and spies.size() == 2:
 					rows.append(_info(Tr.s("Лазутчики соседа · поймано %d · ушло с рыбкой %d.") % [int(spies[0]), int(spies[1])]))
 				rows.append(_info(Tr.s("Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит.")))
+				var heists: Variant = me.get("heists")
+				if heists is Array and heists.size() == 2:
+					rows.append(_info(Tr.s("Твои вылазки · удалось %d · попался %d.") % [int(heists[0]), int(heists[1])]))
+				rows.append(_info(Tr.s("А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои.")))
 		if phase >= Fair.Phase.READY and me.get("drill", false):
 			rows.append(_info(Tr.s("Это тренировка: соперник намного слабее, флажка за неё нет.")))
 		if last_focus != 3:
@@ -871,9 +875,9 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			detail = Tr.s("%s · рекорд %d") % [detail, me["best"]]
 		var nick: String = r["name"]
 		if id == Fair.ANGLER:
-			# Подпись по шагу роста Снежка (FairYards.fisher_level): пруд больше, потом ещё и почта.
+			# Подпись по шагу роста Снежка (FairYards.fisher_level): пруд больше, почта, световая схема.
 			nick += [Tr.s(" (бот, рыбак)"), Tr.s(" (бот, рыбак, пруд больше)"),
-					Tr.s(" (бот, рыбак, почта)")][Game.fair.sites.fisher_level()]
+					Tr.s(" (бот, рыбак, почта)"), Tr.s(" (бот, рыбак, почта, свет)")][Game.fair.sites.fisher_level()]
 		elif id == Fair.MERCHANT:
 			nick += Tr.s(" (бот, торговля, сад больше)") if Game.fair.sites.shop_grown() else Tr.s(" (бот, торговля)")
 		elif r["away"]:

@@ -403,6 +403,7 @@ msgstr "Saco"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Мигалка"
 msgstr "Pisca-pisca"
 
@@ -16915,6 +16916,10 @@ msgid "[E] — поговорить: %s"
 msgstr "[E] — conversar: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — подсмотреть схему «%s»"
+msgstr "[E] — espiar o esquema “%s”"
+
+#: scripts/ui/hud.gd
 msgid "[E] — позвонить в колокольчик"
 msgstr "[E] — tocar o sininho"
 
@@ -17005,6 +17010,10 @@ msgstr "[E] — armazém: carga do gatocóptero %d/%d · [X] — pegar"
 #: scripts/ui/hud.gd
 msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — trocar combustível: o raio será %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять рыбку, пока замок погас"
+msgstr "[E] — pegar um peixe com o cadeado apagado"
 
 #: scripts/ui/hud.gd
 msgid "[E] — снять цветок"
@@ -17325,6 +17334,10 @@ msgstr "Feche o cômodo com uma porta"
 #: scripts/ui/hud.gd
 msgid "Закрой комнату дверью: панели и дверь"
 msgstr "Feche o cômodo com uma porta: painéis e porta"
+
+#: scripts/ui/hud.gd
+msgid "Замок горит — замри!"
+msgstr "Cadeado aceso: não se mexa!"
 
 #: scripts/ui/hud.gd
 msgid "Запусти ядро"
@@ -21498,6 +21511,7 @@ msgstr "Coletor: a céu aberto, com o bico para a bateria. Bateria: com o bico p
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Копилка под замком"
 msgstr "Cofrinho trancado"
 
@@ -21790,6 +21804,7 @@ msgstr "Teste o feixe com uma lâmpada. Depois coloque dinamite ou uma bomba at�
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Пруд дышит"
 msgstr "O lago respira"
 
@@ -23013,6 +23028,38 @@ msgstr "{task} — {have} de {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Tarefa do dia cumprida: {task}! Conte para os amigos — hoje eles têm o mesmo mundo."
 
+#: scripts/world/fair_heist.gd
+msgid "В копилке соседа только зарплаты · %s. Загляни позже."
+msgstr "No cofrinho do vizinho só há salários · %s. Volte mais tarde."
+
+#: scripts/world/fair_heist.gd
+msgid "Вылазка удалась! Из копилки соседа · %s — тебе %s."
+msgstr "A missão deu certo! Do cofrinho do vizinho · %s — você ganha %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Есть! %d из %d. Замок загорится — замри и жди темноты."
+msgstr "Isso! %d de %d. Quando o cadeado acender, parado: espere escurecer."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
+msgstr "Miau! O cadeado estava aceso e viram você · %s. Saiu do seu cofrinho: %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью."
+msgstr "Miau! O cadeado estava aceso e viram você · %s. Volte na próxima noite."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
+msgstr "Missão noturna! Cofrinho do vizinho · %s · passos à esquerda: %d. Aperte E nele com o cadeado vermelho apagado."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
+msgstr "Missão noturna! Cofrinho do vizinho · %s · passos à direita: %d. Aperte E nele com o cadeado vermelho apagado."
+
+#: scripts/world/fair_heist.gd
+msgid "Тише! Подожди, пока замок загорится и снова погаснет."
+msgstr "Psiu! Espere o cadeado acender e apagar de novo."
+
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
 msgstr "O cadeado segurou: o espião saiu sem nada · %s."
@@ -23188,6 +23235,10 @@ msgid " (бот, рыбак, почта)"
 msgstr " (bot de pesca, correio)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта, свет)"
+msgstr " (bot de pesca, correio, luz)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (bot de pesca, lago maior)"
 
@@ -23334,6 +23385,10 @@ msgstr ": pescadores aqui: %d, mas só há peixe para um — arrume outra tarefa
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
 msgstr ": não aparecem sozinhos — pesque dois peixinhos com um balde de água e solte aqui"
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
+msgstr "Você também pode ir de noite ao cofrinho do vizinho: aperte E com o cadeado vermelho apagado. Três vezes e os peixes são seus."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -24040,6 +24095,10 @@ msgstr "Floquinho: fluxo %d · cobertura %d · pescador %d pts."
 #: scripts/world/farm_board.gd
 msgid "Соперник — %s, вражда с рассвета"
 msgstr "Começar um duelo com %s ao amanhecer"
+
+#: scripts/world/farm_board.gd
+msgid "Твои вылазки · удалось %d · попался %d."
+msgstr "Suas missões · deram certo %d · viram você %d."
 
 #: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."
@@ -25671,6 +25730,10 @@ msgstr "Não há peixes disponíveis. A reserva de salários está protegida."
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Suas construções perto do cofrinho de outro atrapalham a defesa dele. Esta fazenda fica fechada para você até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!"
+msgstr "Floquinho não desiste: contratou outro pescador e montou o esquema “O lago respira” — vá espiar!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."

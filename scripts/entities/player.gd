@@ -5639,7 +5639,7 @@ func _mouse_raw(btn: int) -> bool:
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_GIFT, ET_PHAROS,
 		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_LOAD,
-		ET_GONDOLA, ET_ENTRY, ET_BELL]
+		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME, ET_HEIST]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
 const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
 ## Житель, Большой Мур, червь, фонтан, могилка и гондола стоят не по клеткам: курсор или
@@ -5679,7 +5679,8 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 		return _house_use_target(at)
 	var cell: Vector2i = _aim_cell(at)
 	var m = World.machines.get(cell)
-	if placing and m != null and is_instance_valid(m) and bool(m.can_turn):
+	# Датчик и огонёк соседа по ярмарке не крутят, а подсматривают (ET_SCHEME) — и в режиме «строить».
+	if placing and m != null and is_instance_valid(m) and bool(m.can_turn) and Game.fair.sites.scheme_at(cell) < 0:
 		return {}
 	# Цель E считается по клетке под указателем — как если бы курсор уже стоял здесь.
 	var was: Vector2i = building_cell
@@ -7149,11 +7150,13 @@ const ET_BED: String = "bed"                    ## лежанка: E — пос�
 const ET_FOUNTAIN: String = "fountain"          ## фонтан желаний: E — попить, с цветком — желание
 const ET_GRAVE: String = "grave"                ## могилка героя: E — надпись, с цветком — положить цветок
 const ET_LOGIC: String = "logic"                ## логика на лучах: рычаг, кнопка, заслонка, стекло, огонёк
+const ET_SCHEME: String = "scheme"              ## датчик и огонёк на дворе Снежка: E — подсмотреть схему в тетради (решает свой герой)
 const ET_GONDOLA: String = "gondola"            ## гондола канатки: E — сесть или выйти (решает свой герой)
 const ET_RENTAL: String = "rental"              ## прокат курорта: E — взять за рыбок (платит свой герой)
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
 const ET_CONSOLE: String = "console"            ## пульт заводного котика: E — окно ленты (решает свой герой)
 const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
+const ET_HEIST: String = "heist"                ## копилка соседа ночью вражды: E — снять рыбку, пока замок погас (FairHeist)
 const ET_BALL: String = "ball"                  ## мячик: E — забрать в рюкзак (ADR-022)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка, верстак: E — погладить работника, узнать, чем занят; у своего верстака и тележки — окно образца (SamplePanel)
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
@@ -7530,6 +7533,10 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.25)
 		UI.open_clockwork(tgk["node"])
+	elif tgk.get("kind") == ET_SCHEME:
+		_e_took = true
+		_sfx_self("pickup", -12.0, 1.25)
+		UI.toggle_schemes(Game.fair.sites.scheme_at(tgk["cell"]))
 	elif tgk.get("kind") == ET_WORKPLACE and SamplePanel.wants(tgk.get("node"), self):
 		# Свой верстак или тележка, а в лапе не годный образец: окно со списком (ADR-007, этап 0).
 		# С годной вещью E доходит до места и ставит образец сразу (Workplace.interact).
@@ -8387,6 +8394,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is ClockworkConsole and d < E_MACHINE:
 			# Пульт заводного котика (docs/clockwork.md): E — окно ленты. Снять — [X].
 			tg["kind"] = ET_CONSOLE
+		elif m is FishPail and d < E_MACHINE and Game.fair.heist.open_for(self, c):
+			# Ночная вылазка (ADR-034): копилка соседа, с которым идёт вражда.
+			tg["kind"] = ET_HEIST
 		elif m is FishPail and d < E_MACHINE:
 			# Копилка (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
 			tg["kind"] = ET_PAIL
@@ -8401,6 +8411,10 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is Dispenser and not sel.is_empty() and sel.id == IDs.I.FLOWER and d < E_MACHINE:
 			# Цветок в лапе у раздатчика: E — повязать цветок (раздатчик дарит) или снять его (Ф3).
 			tg["kind"] = ET_GIFT
+		elif d < E_MACHINE and Game.fair.sites.scheme_at(c) >= 0:
+			# Световая схема Снежка (ADR-034): E открывает её страницу в тетради, а режим датчика
+			# и цвет огонька чужого двора не меняет.
+			tg["kind"] = ET_SCHEME
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -8551,6 +8565,12 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				_ring_bell(tg.get("node"))
 			_e_used = true
 			return
+		ET_HEIST:
+			# Считает хост: у клиента это ввод, рыбку снимает его прокси.
+			if fresh:
+				Game.fair.heist.press(self, tg["node"])
+			_e_used = true
+			return
 		ET_BALL:
 			# Забирает тот, кто считает мячик (хост, одиночная): у клиента он марионетка.
 			var ball = tg.get("node")
@@ -8591,7 +8611,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			_open_chest(tg["node"])
 			_e_used = true
 			return
-		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL:
+		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_SCHEME:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true

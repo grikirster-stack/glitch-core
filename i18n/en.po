@@ -403,6 +403,7 @@ msgstr "Bag"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Мигалка"
 msgstr "Blinker"
 
@@ -16915,6 +16916,10 @@ msgid "[E] — поговорить: %s"
 msgstr "[E] — talk: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — подсмотреть схему «%s»"
+msgstr "[E] — peek at the “%s” scheme"
+
+#: scripts/ui/hud.gd
 msgid "[E] — позвонить в колокольчик"
 msgstr "[E] — ring the bell"
 
@@ -17005,6 +17010,10 @@ msgstr "[E] — storage: catcopter cargo %d/%d · [X] — pick up"
 #: scripts/ui/hud.gd
 msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — swap fuel: the beam turns %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять рыбку, пока замок погас"
+msgstr "[E] — take a fish while the lock is dark"
 
 #: scripts/ui/hud.gd
 msgid "[E] — снять цветок"
@@ -17325,6 +17334,10 @@ msgstr "Close the room with a door"
 #: scripts/ui/hud.gd
 msgid "Закрой комнату дверью: панели и дверь"
 msgstr "Close the room: panels and a door"
+
+#: scripts/ui/hud.gd
+msgid "Замок горит — замри!"
+msgstr "The lock is lit — freeze!"
 
 #: scripts/ui/hud.gd
 msgid "Запусти ядро"
@@ -21498,6 +21511,7 @@ msgstr "Collector: under the open sky, nozzle to the battery. Battery: nozzle to
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Копилка под замком"
 msgstr "Locked fish bank"
 
@@ -21790,6 +21804,7 @@ msgstr "Test with a lamp. Then put dynamite or an atom bomb in the beam."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Пруд дышит"
 msgstr "Pond breathes"
 
@@ -23013,6 +23028,38 @@ msgstr "{task} — {have} of {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Daily task done: {task}! Tell your friends — they have the same world today."
 
+#: scripts/world/fair_heist.gd
+msgid "В копилке соседа только зарплаты · %s. Загляни позже."
+msgstr "Only wages left in the neighbor's bank · %s. Come back later."
+
+#: scripts/world/fair_heist.gd
+msgid "Вылазка удалась! Из копилки соседа · %s — тебе %s."
+msgstr "The raid worked! From the neighbor's bank · %s — you get %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Есть! %d из %d. Замок загорится — замри и жди темноты."
+msgstr "Got it! %d of %d. When the lock lights up, freeze and wait for the dark."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
+msgstr "Meow! The lock was lit and you were spotted · %s. Gone from your bank: %s."
+
+#: scripts/world/fair_heist.gd
+msgid "Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью."
+msgstr "Meow! The lock was lit and you were spotted · %s. Come back next night."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
+msgstr "Night raid! Neighbor's fish bank · %s · steps left: %d. Press E at it while the red lock is dark."
+
+#: scripts/world/fair_heist.gd
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
+msgstr "Night raid! Neighbor's fish bank · %s · steps right: %d. Press E at it while the red lock is dark."
+
+#: scripts/world/fair_heist.gd
+msgid "Тише! Подожди, пока замок загорится и снова погаснет."
+msgstr "Shh! Wait until the lock lights up and goes dark again."
+
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
 msgstr "The lock held: the spy left with nothing · %s."
@@ -23188,6 +23235,10 @@ msgid " (бот, рыбак, почта)"
 msgstr " (fishing bot, mail pad)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта, свет)"
+msgstr " (fishing bot, mail pad, light)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (fishing bot, bigger pond)"
 
@@ -23334,6 +23385,10 @@ msgstr ": fishers here: %d, but there is only enough fish for one — find other
 #: scripts/world/farm_board.gd
 msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
 msgstr ": none will appear on their own — catch two small fish with a water bucket and release them here"
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
+msgstr "You can visit the neighbor's bank at night too: press E while the red lock is dark. Three times and the fish are yours."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -24040,6 +24095,10 @@ msgstr "Snowball: flow %d · coverage %d · fisher %d pts."
 #: scripts/world/farm_board.gd
 msgid "Соперник — %s, вражда с рассвета"
 msgstr "Start a feud with %s at dawn"
+
+#: scripts/world/farm_board.gd
+msgid "Твои вылазки · удалось %d · попался %d."
+msgstr "Your raids · worked %d · spotted %d."
 
 #: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."
@@ -25671,6 +25730,10 @@ msgstr "No fish to take. The wage reserve is protected."
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Your own buildings by someone else's bank block its defense. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!"
+msgstr "Snowball isn’t giving up: he hired a second fisher and built the “Pond breathes” scheme — go take a peek!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."

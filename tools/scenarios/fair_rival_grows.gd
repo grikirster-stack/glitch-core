@@ -15,7 +15,8 @@ extends ScenarioBase
 ##  * Снежок растёт и второй раз: ещё две смены впереди — почта и сундук у края настила (на месте
 ##    почты камень — не строит и камень не трогает); урожай яблонь он сам носит в сундук, уголь
 ##    покупает из копилки, на пустых яблонях кормит пруд яблоком из сундука; в журнале — «почта»;
-##    после загрузки мира — так же, дальше не растёт;
+##    после загрузки мира — так же; третий рост — световая схема (подробно — fair_rival_scheme), дальше
+##    не растёт;
 ##  * строки о росте влезают в ленту на шести языках.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
@@ -152,10 +153,13 @@ func _grows_further() -> void:
 	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))
 	ok("мир со Снежком с почтой загрузился", Save.apply(saved) and sites.fisher_level() == 2
 			and World.machines.get(pad_cell) is MailPad and World.machines.get(store_cell) is Chest)
+	_shift(true)
+	_shift(true)
+	ok("ещё две смены впереди — вторая удочка под световой схемой", sites.fisher_level() == 3)
 	var count: int = World.machines.size()
 	for i in 3:
 		_shift(true)
-	ok("дальше Снежок не растёт: новых построек нет", World.machines.size() == count and sites.fisher_level() == 2,
+	ok("дальше Снежок не растёт: новых построек нет", World.machines.size() == count and sites.fisher_level() == 3,
 			"построек %d, было %d" % [World.machines.size(), count])
 
 
