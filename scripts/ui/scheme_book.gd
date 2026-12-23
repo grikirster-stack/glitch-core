@@ -419,6 +419,7 @@ static func tame(v, free: bool = true) -> Dictionary:
 	for cell in c["cells"]:
 		if not GhostPlan.label_ok(String(cell[3])):
 			cell[3] = ""
+	LightScreen.tame_cells(c["cells"], free)
 	c["by"] = String(ChatFilter.clean(String(c["by"]), 24)["text"])
 	if _base_words(c):
 		return c
@@ -1205,7 +1206,12 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 		var r: Rect2 = Rect2(at + Vector2(cell - icon, cell - icon) * 0.5, Vector2(icon, icon))
 		draw_rect(r.grow(2.0), Color(0.06, 0.07, 0.09, 0.9))
 		var tex: Texture2D = DB.item_texture(int(c[2]))
-		if tex != null:
+		var onscreen: Array = LightScreen.unpacked(int(c[4]), int(c[5])) if int(c[2]) == IDs.I.SCREEN else []
+		if not onscreen.is_empty():
+			# Экран — с тем, что на нём написано, и во всю клетку: слово читается прямо в тетради.
+			draw_texture_rect(LightScreen.back(), Rect2(at, Vector2(cell, cell)), false)
+			LightScreen.draw_dots(self, at, onscreen[0], cell / 8.0, Beams.COLOR[int(onscreen[1])])
+		elif tex != null:
 			draw_texture_rect(tex, r, false)
 		var tag: String = GhostPlan.label_shown(String(c[3]))
 		if tag != "" and cell >= 24.0:

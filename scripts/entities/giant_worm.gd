@@ -53,6 +53,8 @@ const ROUTE_SPAN: Vector2i = Vector2i(40, 28)
 const ROUTE_MAX: int = 6000
 const ROUTE_DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
+## Ближе — кусает, px.
+const BITE_REACH: float = 18.0
 ## Испугался света — столько ищет к герою дорогу в обход, с.
 const SHY_TIME: float = 12.0
 
@@ -241,8 +243,11 @@ func _think(delta: float) -> void:
 	elif _heard_t <= 0.0:
 		state = St.WANDER
 		target_pos = Vector2.INF
-	# Свет — уползает (и говорит об этом один раз).
-	if scary_light(World.world_to_cell(global_position), style) > Balance.WORM_LIGHT_FEAR:
+	# Свет — уползает (и говорит об этом один раз). К герою в свету не тянется и из темноты: с края
+	# круга он кусал котика, который уже стоит под фонарём, — и плашка «чем спастись» молчала (#1516).
+	var close: bool = treat == null and hero != null and hero.global_position.distance_to(global_position) < BITE_REACH
+	if scary_light(World.world_to_cell(global_position), style) > Balance.WORM_LIGHT_FEAR \
+			or (close and scary_light(World.world_to_cell(hero.global_position), style) > Balance.WORM_LIGHT_FEAR):
 		if not _light_said and hero != null and hero.has_method("tell"):
 			_light_said = true
 			hero.tell(Tr.pack("%s щурится от света и уползает! Фонари его отпугивают.", [worm_word()]), Color(0.85, 0.95, 1.0))
@@ -263,7 +268,7 @@ func _think(delta: float) -> void:
 		if _calm_t > 0.0:
 			if to.length() < 30.0:
 				return   # спокоен и уже рядом: ждёт угощения
-		elif hero != null and to.length() < 18.0 and _bite_cd <= 0.0:
+		elif hero != null and to.length() < BITE_REACH and _bite_cd <= 0.0:
 			state = St.BITE
 			_t = 0.0
 			_sound("power", -6.0, 0.4)

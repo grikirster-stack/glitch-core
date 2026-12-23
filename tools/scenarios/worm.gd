@@ -13,7 +13,7 @@ extends ScenarioBase
 ##  * испугался света — ищет дорогу в обход по темноте; обхода нет — свет его не пускает, и
 ##    в первую очередь червь появляется там, откуда путь к герою весь в темноте;
 ##  * плашка HUD говорит, чем спастись (#1516): есть фонарь — светом, нет — бить; фонарь,
-##    поставленный по ней правой кнопкой, останавливает укусы. О приручении — когда опасность позади.
+##    поставленный по ней правой кнопкой, останавливает укусы — и на самом краю света. О приручении — когда опасность позади.
 
 var _hero_cell: Vector2i = Vector2i.ZERO
 
@@ -341,9 +341,36 @@ func _advice() -> void:
 	ok("и плашка о нём молчит", not said)
 	World.set_tile(at.x, at.y, IDs.T.AIR)
 	w.queue_free()
+	await _rim()
 	if lamps > 0:
 		player.inv.add(IDs.I.LAMP, lamps)
 	await wait(0.1)
+
+
+## Котик на самом краю света (фонарь в 6 клетках), червь — в темноте за краем: подползает, но не
+## кусает. Раньше дотягивался из темноты: 6 укусов за 16 с, а плашка молчала — котик ведь в свету.
+func _rim() -> void:
+	_dig_room()
+	player.hp = Player.MAX_HP
+	player.invuln = 0.0
+	var lamp: Vector2i = _hero_cell + Vector2i(6, -1)
+	World.set_tile(lamp.x, lamp.y, IDs.T.LIGHT_CRYSTAL)
+	await wait(0.3)
+	var w: GiantWorm = GiantWorm.create(World.cell_to_world(_hero_cell + Vector2i(-6, 0)), 21)
+	World.add_world_node(w)
+	ok("котик на краю света, за ним темно",
+			GiantWorm.scary_light(_hero_cell, w.style) > Balance.WORM_LIGHT_FEAR
+			and GiantWorm.scary_light(_hero_cell + Vector2i(-1, 0), w.style) <= Balance.WORM_LIGHT_FEAR)
+	var near: float = INF
+	var t0: float = now()
+	while now() - t0 < 7.0:
+		player.noise = 46.0
+		near = minf(near, w.global_position.distance_to(player.global_position))
+		await wait(0.05)
+	ok("червь подполз вплотную, но из темноты не кусает", near < 32.0 and player.hp >= Player.MAX_HP,
+			"ближе всего %.0f px, здоровье %.0f" % [near, player.hp])
+	w.queue_free()
+	World.set_tile(lamp.x, lamp.y, IDs.T.AIR)
 
 
 ## Новый червь ползёт из клетки from к шумному герою в клетке to, самое большее secs секунд:

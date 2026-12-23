@@ -29,7 +29,7 @@ const MAX_MACHINE_STATE: int = 8
 ## хозяйства. Сундук — по-прежнему слово "chest" (у него содержимое).
 const MACHINES_OK: Array = ["Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
 		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Clockwork", "Mirror", "Prism", "Mixer",
-		"Counter", "CatBed", "Barrel"]
+		"Counter", "CatBed", "Barrel", "Screen"]
 const MAX_RECIPES: int = 16
 const MAX_INTRO: int = 6
 ## Все края игры (Biomes.ORDER): у каждого мира сервера может быть свой.
