@@ -300,7 +300,7 @@ func _fits() -> void:
 		var hint: String = pail.logic_hint()
 		if hint.length() > 60 or (lang != "ru" and has_cyrillic(hint)):
 			bad.append("%s: %s" % [lang, hint])
-		for p in SchemeBook.PAGES.slice(SchemeBook.PAGES.size() - 5):
+		for p in SchemeBook.PAGES.slice(SchemeBook.PAGES.size() - 7):
 			for key in [p["title"], p["line"]] + Array(p["steps"]):
 				if lang != "ru" and has_cyrillic(Tr.s(String(key))):
 					bad.append("%s: %s" % [lang, key])

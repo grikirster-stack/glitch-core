@@ -56,6 +56,10 @@ extends MachineBase
 ## не ставит и не копает. Отказы: нет сундука, нет блоков (в сундуке), клетка занята, впереди
 ## пусто, блок не копается, сундук полон.
 ##
+## Ночь вражды (docs/adr/0034-neighbor-rivalry.md): у копилки соседа котик останавливается, как у
+## стены, и «возьми» снимает рыбку с её замка (FairHeist.toy). А лазутчика, на которого котик наехал
+## на ходу, он ловит (FairSpy, patrols).
+##
 ## Считает хост. Клиенту идёт хвост net_state: где котик, куда смотрит, что выполняет, почему
 ## отказался, что несёт, образец груза, счётчики повторов, сама лента и краска. Окно у клиента
 ## своё, команды — InvOp.NEURON (net_cmd).
@@ -70,7 +74,8 @@ enum St { IDLE, RUN, DONE, FAIL }
 ## Остальное — «не могу»: команду не выполнить. Причины этапа 3 и 7 дописаны в конец: номер
 ## причины лежит в сохранении и идёт по сети.
 enum Why { NONE, WALL, CLIFF, LEASH, NO_STEP, HIGH, CEIL, NO_DROP, DEEP, NO_BOX, EMPTY, BARE, NOWHERE, NO_SUCH,
-		OPEN, STRAY_END, STRAY_ELSE, NESTED, NO_BLOCK, BUSY, NOTHING, HARD, FULL, NO_BALL }
+		OPEN, STRAY_END, STRAY_ELSE, NESTED, NO_BLOCK, BUSY, NOTHING, HARD, FULL, NO_BALL,
+		RED, SHUT }
 
 ## Команды окна (InvOp.NEURON: act, arg).
 const ACT_INSERT: int = 1       ## arg: место << 4 | команда — поставить её перед клеткой «место» (add_cmd)
@@ -98,7 +103,8 @@ const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди", "вве
 const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта", "нет ступеньки", "высоко", "потолок",
 		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить", "нет такой вещи",
 		"нет «конец»", "лишний «конец»", "нет «если»", "много блоков",
-		"нет блоков", "клетка занята", "впереди пусто", "блок не копается", "сундук полон", "нет мячика"]
+		"нет блоков", "клетка занята", "впереди пусто", "блок не копается", "сундук полон", "нет мячика",
+		"замок горит", "копилка заперта"]
 ## Как починить ленту, которую котик не понял: строка окна пульта (Why — причина). Строки —
 ## русские ключи: окно переводит их, когда показывает (ClockworkPanel._say, status_line).
 # i18n: таблица
@@ -230,7 +236,12 @@ const C_FAIL: Color = Color("#B0392C")
 ## дописываются в конец. «Возьми» стоит первым: сундук пуст — котик ждёт у сундука и по
 ## следующему лучу пробует снова, а не уходит с места.
 ##   0 — «подвоз»: сундук перед котиком, приёмник — с другой стороны пульта.
-const STARTERS: Array[String] = ["возьми, кругом, шаг, положи, кругом, шаг"]   # i18n: нет — слова команд
+##   1 — «сторож»: четыре шага туда и обратно, девять раз;
+##   2 — «лазутчик»: дойти до копилки соседа и снимать по рыбке раз в четыре секунды — столько длятся
+##       красная и тёмная паузы её замка вместе.
+const STARTERS: Array[String] = ["возьми, кругом, шаг, положи, кругом, шаг",   # i18n: нет — слова команд
+		"повтори 9, повтори 4, шаг, конец, кругом, конец",   # i18n: нет — слова команд
+		"пока, шаг, конец, повтори 5, возьми, повтори 7, жди, конец, конец"]   # i18n: нет — слова команд
 ## Клетка ленты над пультом, px: значок 5×5 и поле в пиксель.
 const TAPE_CELL: float = 7.0
 ## Сколько клеток ленты в ряду над пультом и в окне.
@@ -799,9 +810,31 @@ func step_block(to: Vector2i) -> int:
 		return Why.WALL
 	if not WorkerPath.stands(to):
 		return Why.CLIFF
-	if maxi(absi(to.x - cell.x), absi(to.y - cell.y)) > Balance.CLOCKWORK_LEASH:
+	if rival_bank(to) != null:
+		return Why.WALL
+	var leash: int = Balance.CLOCKWORK_LEASH + (Balance.HEIST_TOY_LEASH if Game.fair.sites.site_at(to) != 0 else 0)
+	if maxi(absi(to.x - cell.x), absi(to.y - cell.y)) > leash:
 		return Why.LEASH
 	return Why.NONE
+
+
+## Копилка соседа-бота в клетке c; null — там другое. Перед ней котик встаёт сам: «пока — шаг»
+## доводит его до неё с любого места.
+static func rival_bank(c: Vector2i) -> FishPail:
+	var m = World.machines.get(c)
+	if not is_instance_valid(m) or not m is FishPail:
+		return null
+	return m as FishPail if Game.fair.sites.bot_id((m as FishPail).owner_uid) != 0 else null
+
+
+## Котик сейчас на ходу: едет из клетки в клетку. Стоящий, хоть и заведённый, лазутчика не ловит.
+func patrols() -> bool:
+	return state == St.RUN and _slide < 1.0
+
+
+## Где котик нарисован, в точках мира.
+func cat_at() -> Vector2:
+	return global_position + _cat_px()
 
 
 ## «Вверх»: на ступеньку в один блок — в клетку наискосок вперёд и вверх. Ответ — [почему
@@ -982,10 +1015,19 @@ func _advance() -> void:
 			if cmd_at(pc) == Cmd.UP:
 				_count("ups")
 		Cmd.TAKE:
-			var no_take: int = _take()
-			if no_take != Why.NONE:
-				_refuse(no_take)
-				return
+			var bank: FishPail = rival_bank(front_cell())
+			if bank != null:
+				var got: int = Game.fair.heist.toy(bank)
+				if got == Game.fair.heist.Toy.RED or got == Game.fair.heist.Toy.NOT_NOW:
+					_refuse(Why.RED if got == Game.fair.heist.Toy.RED else Why.SHUT)
+					return
+				if got == Game.fair.heist.Toy.WON:
+					pc = n - 1   # рыбки у хозяина: остаток ленты не нужен
+			else:
+				var no_take: int = _take()
+				if no_take != Why.NONE:
+					_refuse(no_take)
+					return
 		Cmd.PUT:
 			var had: int = hold_n
 			var no_put: int = _put()

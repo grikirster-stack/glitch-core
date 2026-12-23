@@ -182,6 +182,9 @@ func _step(uid: int, job: Dictionary, delta: float) -> void:
 	if hand != null:
 		caught(p, hand.global_position)
 		return
+	if _patrolled(p):
+		caught(p, p.global_position, false, true)
+		return
 	var bank = job["bank"]
 	var stands: bool = is_instance_valid(bank) and not bank.is_queued_for_deletion()
 	if _trapped(job, bank if stands else null, delta):
@@ -224,6 +227,14 @@ static func _toucher(p: Phantom) -> Node2D:
 				and h.global_position.distance_to(p.global_position) <= Balance.SPY_TOUCH:
 			return h
 	return null
+
+
+## Заводной котик на ходу наехал на лазутчика — всё равно чей и кто его завёл: луч датчика или лапа.
+static func _patrolled(p: Phantom) -> bool:
+	for con in p.get_tree().get_nodes_in_group(ClockworkConsole.GROUP):
+		if con is ClockworkConsole and con.patrols() and con.cat_at().distance_to(p.global_position) <= Balance.SPY_TOUCH:
+			return true
+	return false
 
 
 func _grab(uid: int, job: Dictionary, p: Phantom, bank: FishPail) -> void:
@@ -280,8 +291,8 @@ func _vanish(uid: int, p: Phantom) -> void:
 
 ## Лазутчика коснулись или прогнали (Phantom.drop_fish): рыбка назад, сосед откупается из своей
 ## копилки — тем, что у него сверх зарплат. Второй раз за ту же вылазку не откупается. light — поймал
-## световой капкан.
-func caught(p: Phantom, from: Vector2 = Vector2.ZERO, light: bool = false) -> void:
+## световой капкан, toy — заводной котик.
+func caught(p: Phantom, from: Vector2 = Vector2.ZERO, light: bool = false, toy: bool = false) -> void:
 	for uid in jobs:
 		var job: Dictionary = jobs[uid]
 		if job["phantom"] != p:
@@ -308,8 +319,13 @@ func caught(p: Phantom, from: Vector2 = Vector2.ZERO, light: bool = false) -> vo
 			Marks.give(y, Marks.CATCH)
 			Marks.give(y, Marks.LIGHT)
 			return
-		Game.fair._notify(job["id"], Tr.pack("Лазутчик пойман! %s откупается: тебе %s.", [name, FishPail.fishes_word(paid)])
-				if paid > 0 else Tr.pack("Лазутчик пойман · %s. Твои рыбки на месте.", [name]))
+		if toy:
+			Sfx.play_at("power", from, -8.0, 1.3)
+			Game.fair._notify(job["id"], Tr.pack("Заводной котик поймал лазутчика! %s откупается: тебе %s.", [name, FishPail.fishes_word(paid)])
+					if paid > 0 else Tr.pack("Заводной котик поймал лазутчика · %s. Твои рыбки на месте.", [name]))
+		else:
+			Game.fair._notify(job["id"], Tr.pack("Лазутчик пойман! %s откупается: тебе %s.", [name, FishPail.fishes_word(paid)])
+					if paid > 0 else Tr.pack("Лазутчик пойман · %s. Твои рыбки на месте.", [name]))
 		Marks.give(y, Marks.CATCH)
 		return
 

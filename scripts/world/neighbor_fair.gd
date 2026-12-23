@@ -1785,6 +1785,7 @@ func restore(raw: Variant) -> void:
 	_trapped = _traps(raw.get("trapped"), loaded)
 	spy.restore(raw.get("spy_held"), _members)
 	heist.runs.clear()
+	heist._toy_reds.clear()
 	_raiding.clear()
 	_absent.clear()
 	# Кто был впереди до сохранения, тому уже сказали (_tell_lead).
