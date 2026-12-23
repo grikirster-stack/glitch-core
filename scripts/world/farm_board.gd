@@ -830,6 +830,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 				if spies is Array and spies.size() == 2:
 					rows.append(_info(Tr.s("Лазутчики соседа · поймано %d · ушло с рыбкой %d.") % [int(spies[0]), int(spies[1])]))
 				rows.append(_info(Tr.s("Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит.")))
+				var heists: Variant = me.get("heists")
+				if heists is Array and heists.size() == 2:
+					rows.append(_info(Tr.s("Твои вылазки · удалось %d · попался %d.") % [int(heists[0]), int(heists[1])]))
+				rows.append(_info(Tr.s("А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои.")))
 		if phase >= Fair.Phase.READY and me.get("drill", false):
 			rows.append(_info(Tr.s("Это тренировка: соперник намного слабее, флажка за неё нет.")))
 		if last_focus != 3:

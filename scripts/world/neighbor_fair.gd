@@ -39,6 +39,9 @@ var sites: Sites = Sites.new()
 ## Лазутчик соседа: раз за ночь вражды с ботом (FairSpy).
 const Spy = preload("res://scripts/world/fair_spy.gd")
 var spy: Spy = Spy.new()
+## Ответ игрока: ночная вылазка к копилке соседа (FairHeist).
+const Heist = preload("res://scripts/world/fair_heist.gd")
+var heist: Heist = Heist.new()
 var _absent: Dictionary = {}  # номера дворов. Отсутствие не означает отказ от участия.
 var _resend: int = 0
 const RAID_SECONDS := 7.0
@@ -650,6 +653,8 @@ static func _offer(y: Dictionary, target: int, phase: int) -> void:
 	y.erase("drill")
 	y.erase("sum")
 	y.erase("spies")
+	y.erase("heists")
+	y.erase("heist_told")
 
 
 func command(hero, act: int, target: int = 0) -> Dictionary:
@@ -1033,6 +1038,7 @@ static func _in_range(hero, bank: FishPail) -> bool:
 func tick(delta: float) -> void:
 	_watch(delta)
 	spy.tick(delta)
+	heist.tick(delta)
 	if _raiding.is_empty():
 		return
 	for uid in _raiding.keys():
@@ -1260,6 +1266,9 @@ func dawn(day: int, skipped: bool = false) -> void:
 			_notify(id, Tr.pack("Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете.",
 					[_rival_name(started[id])]))
 	_grow_rivals(finished)
+	for id in _members.values():
+		if int(_yards[id]["phase"]) == Phase.PLAY and int(_yards[id]["target"]) in [ANGLER, MERCHANT]:
+			sites.build_lock(_yards[id]["target"])
 	_bot_calls(day, finished)
 	_dirty = true
 	publish()
@@ -1643,6 +1652,11 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if y.has("spies") and (not _numbers(y["spies"], 2, 9999) or y["spies"].size() != 2):
 		return false
+	# Ночная вылазка игрока (FairHeist): в какую ночь была, звали ли уже и счёт «удалась, попался».
+	if not y.get("heist_day", 0) is int or y.get("heist_day", 0) < 0 or not y.get("heist_told", false) is bool:
+		return false
+	if y.has("heists") and (not _numbers(y["heists"], 2, 9999) or y["heists"].size() != 2):
+		return false
 	# Сосед проиграл вражду и ждёт места для роста (_grow_rivals): необязательная отметка.
 	if not y.get("beaten", false) is bool:
 		return false
@@ -1766,6 +1780,7 @@ func restore(raw: Variant) -> void:
 	_raided = _flags(raw.get("raided"), false)
 	_trapped = _traps(raw.get("trapped"), loaded)
 	spy.restore(raw.get("spy_held"), _members)
+	heist.runs.clear()
 	_raiding.clear()
 	_absent.clear()
 	# Кто был впереди до сохранения, тому уже сказали (_tell_lead).

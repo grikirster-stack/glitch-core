@@ -36,6 +36,17 @@ const FISHER_EMBER := Vector2i(9, 0)
 const FISHER_STEP := Vector2i(13, 1)
 ## Как эта схема называется в тетради (SchemeBook.PAGES).
 const FISHER_SCHEME: String = "Пруд дышит"   # i18n: таблица
+## Замок соседа (build_lock): мигающий красный луч на копилке, «огонёк → мигалка → копилка». Клетки от
+## копилки и направление луча: у Снежка — под вывеской, у Ириски — столбиком над копилкой: по
+## сторонам у неё прилавок и корзина.
+const LOCKS := {
+	FISHER: {"ember": Vector2i(-3, 0), "blinker": Vector2i(-2, 0), "dir": 0},
+	TRADER: {"ember": Vector2i(0, -2), "blinker": Vector2i(0, -1), "dir": 1},
+}
+const LOCK_SLOW := 3    ## такт мигалки (Balance.BLINK_TICKS): 2 с горит, 2 с нет
+const LOCK_FAST := 2    ## …и 1 с, когда сосед вырос
+const LOCK_SCHEME: String = "Копилка под замком"   # i18n: таблица
+const BLINK_SCHEME: String = "Мигалка"   # i18n: таблица
 const FLOOR := 4
 const MARGIN := 22
 var lots: Dictionary = {}
@@ -363,16 +374,66 @@ func grow_light() -> bool:
 	return true
 
 
-## Страница тетради со схемой, которая работает в этой клетке двора Снежка (огонёк и датчик у
-## второй удочки); -1 — схемы тут нет. Игрок подсматривает её по E (Player.ET_SCHEME) — и клиент.
+## Замок стоит у копилки этого соседа. Видно и клиенту — по постройкам мира.
+func has_lock(id: int) -> bool:
+	return lots.has(id) and World.machines.get(lots[id] + LOCKS[id]["blinker"]) is BeamBlinker \
+			and World.machines.get(lots[id] + LOCKS[id]["ember"]) is Ember
+
+
+## Вражда началась (NeighborFair.dawn): сосед запирает копилку мигающим красным лучом — теми же
+## огоньком и мигалкой, что у игрока. Днём он никому не мешает, а ночью это игра для вылазки
+## (FairHeist). Замок остаётся и после мира. Место занято — ничего не ставим и пробуем на следующем
+## рассвете. Сосед вырос — мигает вдвое быстрее.
+func build_lock(id: int) -> void:
+	if not Net.is_authority() or not lots.has(id):
+		return
+	var at: Vector2i = lots[id]
+	var plan: Dictionary = LOCKS[id]
+	if not has_lock(id):
+		var way: Vector2i = Vector2i(signi(plan["blinker"].x), signi(plan["blinker"].y))
+		var c: Vector2i = at + plan["ember"]
+		while c != at:
+			if World.get_tile_v(c) != IDs.T.AIR or World.machines.has(c) or World.fluid_level(c) > 0:
+				return
+			c -= way
+		var uid: int = FISHER_UID if id == FISHER else TRADER_UID
+		var ember: Ember = _machine("Ember", at + plan["ember"], uid)
+		var made: BeamBlinker = _machine("Blinker", at + plan["blinker"], uid)
+		if ember == null or made == null:
+			return
+		ember.dir = plan["dir"]
+		ember.add_coal(4)
+		ember.queue_redraw()
+	var blinker: BeamBlinker = World.machines[at + plan["blinker"]]
+	blinker.dir = LOCK_FAST if (fisher_level() >= 2 if id == FISHER else shop_grown()) else LOCK_SLOW
+	blinker.queue_redraw()
+	if World.beams != null:
+		World.beams.mark_dirty()
+
+
+## Страница тетради со схемой, которая работает в этой клетке двора соседа: огонёк и датчик у второй
+## удочки Снежка, огонёк и мигалка замка (build_lock); -1 — схемы тут нет. Игрок подсматривает её по
+## E (Player.ET_SCHEME) — и клиент.
 func scheme_at(cell: Vector2i) -> int:
+	if lots.is_empty():
+		return -1
+	for id in LOCKS:
+		if lots.has(id) and has_lock(id):
+			if cell == lots[id] + LOCKS[id]["ember"]:
+				return _page(LOCK_SCHEME)
+			if cell == lots[id] + LOCKS[id]["blinker"]:
+				return _page(BLINK_SCHEME)
 	if not lots.has(FISHER):
 		return -1
 	var d: Vector2i = cell - lots[FISHER]
 	if (d != FISHER_SENSOR and d != FISHER_EMBER) or fisher_level() < 3:
 		return -1
+	return _page(FISHER_SCHEME)
+
+
+static func _page(scheme: String) -> int:
 	for i in SchemeBook.PAGES.size():
-		if String(SchemeBook.PAGES[i]["title"]) == FISHER_SCHEME:
+		if String(SchemeBook.PAGES[i]["title"]) == scheme:
 			return i
 	return -1
 
@@ -475,6 +536,13 @@ func upkeep() -> void:
 		if ember != null and ember.coal <= 0 and fisher_bank != null and fisher_bank.fish > 3:
 			ember.add_coal(4)
 			fisher_bank.take(1)
+	# Огонёк замка (build_lock) ночью горит от угля — его сосед тоже покупает сам.
+	for id in LOCKS:
+		var till: FishPail = World.machines.get(lots[id])
+		var lamp: Ember = World.machines.get(lots[id] + LOCKS[id]["ember"]) as Ember
+		if till != null and till.fish > 3 and lamp != null and lamp.coal <= 0:
+			lamp.add_coal(4)
+			till.take(1)
 	var market: Vector2i = lots[TRADER]
 	var box: Chest = World.machines.get(market + STORE)
 	var bank: FishPail = World.machines.get(market)

@@ -1,0 +1,165 @@
+extends RefCounted
+## Ночная вылазка игрока (docs/adr/0034-neighbor-rivalry.md, #1516): ответ лазутчику соседа (FairSpy).
+## Во вражде со Снежком или Ириской копилка соседа ночью стоит под мигающим красным лучом
+## (FairYards.build_lock). Замок погас — E снимает рыбку с крючка; нажал HEIST_NEED раза, по разу на
+## каждую тёмную паузу, — рыбки твои. Нажал при красном — «Мяу!»: вылазка сорвана, а игрок
+## откупается рыбкой из своей копилки.
+##
+## Одна вылазка за ночь. Рыбки только переходят от двора к двору и берутся сверх зарплат, очки
+## ярмарки не меняются. Кто не враждует с соседом, видит обычную чужую копилку.
+##
+## Живёт у NeighborFair. Нажатия считает хост; клиент сам видит замок (FishPail.locked) и знает из
+## своей таблицы, открыта ли вылазка (open_for).
+
+const Spy = preload("res://scripts/world/fair_spy.gd")
+
+const LOOK_EVERY: float = 1.0
+
+## uid игрока → вылазка: rival, n (снято), t (секунд с прошлого нажатия), fresh (замок с тех пор горел).
+var runs: Dictionary = {}
+## Номер соседа → сколько секунд подряд горит его замок; замок погас — записи нет.
+var _red: Dictionary = {}
+var _look_t: float = 0.0
+
+
+func tick(delta: float) -> void:
+	if not Net.is_authority():
+		return
+	for rival in [Game.fair.ANGLER, Game.fair.MERCHANT]:
+		var bank: FishPail = Spy.rival_bank(rival)
+		if bank != null and bank.locked:
+			_red[rival] = float(_red.get(rival, 0.0)) + delta
+		else:
+			_red.erase(rival)
+	for uid in runs.keys():
+		var run: Dictionary = runs[uid]
+		run["t"] += delta
+		if _is_red(run["rival"]):
+			run["fresh"] = true
+		var hero: Node2D = Spy._hero(uid)
+		var bank: FishPail = Spy.rival_bank(run["rival"])
+		if hero == null or hero.dead or bank == null or run["t"] > Balance.HEIST_IDLE or not open_for(hero, bank.cell) \
+				or hero.global_position.distance_to(bank.global_position) > Balance.HEIST_LEASH * World.TILE:
+			runs.erase(uid)
+	_look_t -= delta
+	if _look_t > 0.0:
+		return
+	_look_t = LOOK_EVERY
+	var hour: float = Spy.night_hour()
+	if hour < Balance.HEIST_CALL_FROM or hour > Balance.HEIST_CALL_TILL:
+		return
+	for uid in Game.fair._members:
+		_call(uid)
+
+
+## Замок горит по-настоящему. Первые доли секунды не в счёт: E клиента доходит до хоста с задержкой,
+## и нажатие в темноте не должно обернуться тревогой.
+func _is_red(rival: int) -> bool:
+	return float(_red.get(rival, 0.0)) >= Balance.HEIST_GRACE
+
+
+## Книга двора героя: у хоста — из ярмарки, у клиента — его личная таблица.
+static func _book(hero) -> Dictionary:
+	if Net.is_client():
+		return Game.fair._remote
+	return Game.fair._yards.get(Game.fair._members.get(WormPets.uid_of(hero), 0), {})
+
+
+## Может ли герой сейчас снять рыбку с этой копилки: ночь вражды с её хозяином, замок стоит и
+## вылазки этой ночью ещё не было. Одинаково у хоста и у клиента.
+static func open_for(hero, cell: Vector2i) -> bool:
+	if not Game.is_night() or not Game.fair.available() or WorldPack.night_danger() <= 0.0:
+		return false
+	var rival: int = 0
+	for id in Game.fair.sites.lots:
+		if Game.fair.sites.lots[id] == cell:
+			rival = id
+	if rival == 0:
+		return false
+	var y: Dictionary = _book(hero)
+	return int(y.get("phase", 0)) == Game.fair.Phase.PLAY and int(y.get("target", 0)) == rival \
+			and int(y.get("heist_day", 0)) != Game.day_number and Game.fair.sites.has_lock(rival)
+
+
+## Раз за вражду, в начале ночи: где копилка соседа и как с ней быть. Мирным не говорим ничего.
+func _call(uid: int) -> void:
+	var y: Dictionary = Spy._feud(uid)
+	if y.is_empty() or y.get("heist_told", false):
+		return
+	var bank: FishPail = Spy.rival_bank(y["target"])
+	var hero: Node2D = Spy._hero(uid)
+	if bank == null or hero == null or hero.dead or not open_for(hero, bank.cell) or Game.fair._raid_surplus([bank]) <= 0:
+		return
+	y["heist_told"] = true
+	Game.fair._dirty = true
+	var steps: int = bank.cell.x - World.world_to_cell(hero.global_position).x
+	var line: String = "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."   # i18n: таблица
+	if steps < 0:
+		line = "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."   # i18n: таблица
+	Game.fair._notify(y["id"], Tr.pack(line, [Game.fair._rival_name(y["target"]), absi(steps)]))
+
+
+## E у копилки соседа (Player.ET_HEIST), считает хост.
+func press(hero, bank: FishPail) -> void:
+	if not Net.is_authority() or not is_instance_valid(bank) or hero.dead or not open_for(hero, bank.cell):
+		return
+	var y: Dictionary = _book(hero)
+	var uid: int = WormPets.uid_of(hero)
+	var rival: int = y["target"]
+	if _is_red(rival):
+		_alarm(hero, uid, y)
+		return
+	if Game.fair._raid_surplus([bank]) <= 0:
+		hero.tell(Tr.pack("В копилке соседа только зарплаты · %s. Загляни позже.", [Game.fair._rival_name(rival)]), Game.fair.NOTE_COLOR)
+		return
+	var run: Dictionary = runs.get(uid, {})
+	if run.is_empty():
+		run = {"rival": rival, "n": 0, "t": 0.0, "fresh": true}
+		runs[uid] = run
+	# Одна тёмная пауза — одно нажатие. Огонёк погас совсем — хватит и времени.
+	if not run["fresh"] and run["t"] < Balance.HEIST_GAP:
+		hero.tell(Tr.word("Тише! Подожди, пока замок загорится и снова погаснет."), Game.fair.NOTE_COLOR)
+		return
+	run["n"] += 1
+	run["t"] = 0.0
+	run["fresh"] = false
+	if int(run["n"]) < Balance.HEIST_NEED:
+		hero._sfx_here("pickup", -10.0, 1.0 + 0.2 * float(run["n"]))
+		hero.tell(Tr.pack("Есть! %d из %d. Замок загорится — замри и жди темноты.", [run["n"], Balance.HEIST_NEED]), Game.fair.NOTE_COLOR)
+		return
+	var n: int = mini(Balance.HEIST_FISH, mini(bank.fish, Game.fair._raid_surplus([bank])))
+	if not bank.take(n):
+		return
+	Game.give_fish(hero, n, "", 0, "back")
+	hero._sfx_here("fanfare", -12.0, 1.3)
+	Game.fair._notify(y["id"], Tr.pack("Вылазка удалась! Из копилки соседа · %s — тебе %s.", [Game.fair._rival_name(rival), FishPail.fishes_word(n)]))
+	_close(uid, y, 0)
+
+
+## Нажал при красном: сосед проснулся. Откуп — рыбка из своей копилки сверх зарплат, нет её — даром.
+func _alarm(hero, uid: int, y: Dictionary) -> void:
+	hero._sfx_here("cat_meow", -4.0, 0.7)
+	var rival: int = y["target"]
+	var paid: int = 0
+	var banks: Array = Game.fair._raid_pails(uid)
+	if Game.fair._raid_surplus(banks) > 0:
+		banks.sort_custom(func(a, b) -> bool: return a.fish > b.fish)
+		var home: FishPail = Spy.rival_bank(rival)
+		if home != null and home.room() > 0 and banks[0].take(Balance.HEIST_FINE):
+			paid = home.put(Balance.HEIST_FINE)
+			Farm.note(uid, "lost", paid)
+	var name: String = Game.fair._rival_name(rival)
+	Game.fair._notify(y["id"], Tr.pack("Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s.", [name, FishPail.fishes_word(paid)])
+			if paid > 0 else Tr.pack("Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью.", [name]))
+	_close(uid, y, 1)
+
+
+## Вылазка этой ночи кончилась: 0 — удалась, 1 — попался.
+func _close(uid: int, y: Dictionary, what: int) -> void:
+	runs.erase(uid)
+	var sum: Array = y.get("heists", [0, 0]).duplicate()
+	sum[what] = mini(int(sum[what]) + 1, 9999)
+	y["heists"] = sum
+	y["heist_day"] = Game.day_number
+	Game.fair._dirty = true
+	Game.fair.publish()

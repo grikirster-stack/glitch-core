@@ -5639,7 +5639,7 @@ func _mouse_raw(btn: int) -> bool:
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_GIFT, ET_PHAROS,
 		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_LOAD,
-		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME]
+		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME, ET_HEIST]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
 const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
 ## Житель, Большой Мур, червь, фонтан, могилка и гондола стоят не по клеткам: курсор или
@@ -7156,6 +7156,7 @@ const ET_RENTAL: String = "rental"              ## прокат курорта: 
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
 const ET_CONSOLE: String = "console"            ## пульт заводного котика: E — окно ленты (решает свой герой)
 const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
+const ET_HEIST: String = "heist"                ## копилка соседа ночью вражды: E — снять рыбку, пока замок погас (FairHeist)
 const ET_BALL: String = "ball"                  ## мячик: E — забрать в рюкзак (ADR-022)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка, верстак: E — погладить работника, узнать, чем занят; у своего верстака и тележки — окно образца (SamplePanel)
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
@@ -8393,6 +8394,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is ClockworkConsole and d < E_MACHINE:
 			# Пульт заводного котика (docs/clockwork.md): E — окно ленты. Снять — [X].
 			tg["kind"] = ET_CONSOLE
+		elif m is FishPail and d < E_MACHINE and Game.fair.heist.open_for(self, c):
+			# Ночная вылазка (ADR-034): копилка соседа, с которым идёт вражда.
+			tg["kind"] = ET_HEIST
 		elif m is FishPail and d < E_MACHINE:
 			# Копилка (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
 			tg["kind"] = ET_PAIL
@@ -8559,6 +8563,12 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			# Пушок у того, кто считает героя. Свой вид клиента — _talk_input.
 			if fresh:
 				_ring_bell(tg.get("node"))
+			_e_used = true
+			return
+		ET_HEIST:
+			# Считает хост: у клиента это ввод, рыбку снимает его прокси.
+			if fresh:
+				Game.fair.heist.press(self, tg["node"])
 			_e_used = true
 			return
 		ET_BALL:
