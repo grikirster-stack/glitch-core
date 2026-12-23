@@ -41,6 +41,8 @@ var _resend: int = 0
 const RAID_SECONDS := 7.0
 const RAID_RANGE := 3
 const RAID_MAX := 3
+## …а из копилки под замком — красный луч на ней (FishPail.locked, ADR-036) — не больше стольких.
+const RAID_LOCK_MAX := 1
 const RAID_RESERVE := 3
 ## Цвет строк ярмарки в ленте участника (_notify, _tell_raid).
 const NOTE_COLOR := Color(1.0, 0.84, 0.46)
@@ -742,6 +744,8 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					_spring(uid, y, target, Trap.CAMP)
 					return {"ok": false, "text": "", "chest": null}
 				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS}
+				if bank.locked:
+					return {"ok": true, "text": Tr.word("Копилка под замком: унесёшь не больше одной рыбки. Оставайся рядом 7 секунд."), "chest": null}
 				return {"ok": true, "text": Tr.word("Налёт! Оставайся у копилки 7 секунд."), "chest": null}
 			Act.PEACE:
 				if phase == Phase.FREE or int(y["target"]) != target:
@@ -1042,7 +1046,7 @@ func tick(delta: float) -> void:
 			continue
 		_raiding.erase(uid)
 		var dest: FishPail = _nearest(uid, h, true)
-		var amount: int = mini(RAID_MAX, mini(bank.fish, _raid_surplus(_raid_pails(bank.owner_uid))))
+		var amount: int = mini(RAID_LOCK_MAX if bank.locked else RAID_MAX, mini(bank.fish, _raid_surplus(_raid_pails(bank.owner_uid))))
 		if dest != null:
 			amount = mini(amount, dest.room())
 		if dest == null or _guarded(bank) or not bank.take(amount):

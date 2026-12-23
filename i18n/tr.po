@@ -12190,6 +12190,10 @@ msgid "Копилка выросла: уровень %d из %d, зона — %s
 msgstr "Kumbara büyüdü: seviye %d / %d, bölge — %s."
 
 #: scripts/machines/fish_pail.gd
+msgid "Копилка под замком · [E] — положить: %d из %d"
+msgstr "Kumbara kilitli · [E] — balık koy: %d / %d"
+
+#: scripts/machines/fish_pail.gd
 msgid "Копилка полна: %s, %s"
 msgstr "Kumbara dolu: %s, %s"
 
@@ -12198,8 +12202,12 @@ msgid "Копилка самая большая: зона — %s"
 msgstr "En büyük kumbara: bölge — %s"
 
 #: scripts/machines/fish_pail.gd
-msgid "Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном."
-msgstr "Gece gölgeler kumbaradan %s götürdü. Yanına bekçi kulübesi koy — zil çalıp onları kovar."
+msgid "Ночью тени унесли из копилки %s. Замок не дал взять больше."
+msgstr "Gece gölgeler kumbaradan %s aldı. Kilit gerisini korudu."
+
+#: scripts/machines/fish_pail.gd
+msgid "Ночью тени унесли из копилки %s. Поможет пост сторожа или красный луч на копилку."
+msgstr "Gece gölgeler kumbaradan %s aldı. Bekçi kulübesi ya da kumbaraya kırmızı ışın işe yarar."
 
 #: scripts/machines/fish_pail.gd
 msgid "Работникам на смену пока мало."
@@ -21210,6 +21218,11 @@ msgstr "Nöronda E: eşik 2, her girişin ağırlığı +1. Yalnızca şafakta V
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "«За» без «против» — нейрон светит удочке, и рыбак бросает другие дела."
+msgstr "“Evet” var, “hayır” yok: nöron oltaya ışık verir, balıkçı öbür işleri bırakır."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Автодверь"
 msgstr "Otomatik kapı"
 
@@ -21235,6 +21248,11 @@ msgstr "Dünyaya"
 #: scripts/ui/scheme_book.gd
 msgid "В полупустом пруду рыба растёт быстрее всего: за день наловишь больше."
 msgstr "Balık en hızlı yarı boş gölette çoğalır: günde daha çok tutarsın."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сети выбери датчику «ЧУЖОЙ»: налётчик унесёт одну рыбку, а не три."
+msgstr "Çevrim içi oyunda sensörü “YABANCI” yap: baskıncı üç değil, bir balık alır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21281,6 +21299,11 @@ msgstr "Düşman yaklaştı — “miyav!” ve gökyüzüne havai fişek."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Враг у двора — пианино мяукает, и красный луч запирает копилку."
+msgstr "Çiftliğin yanında düşman: piyano miyavlar, kırmızı ışın kumbarayı kilitler."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Встанешь на плитку перед дверью — дверь откроется."
 msgstr "Kapının önündeki plakaya çık — kapı açılır."
 
@@ -21318,6 +21341,11 @@ msgstr "Bellekli anahtar"
 #: scripts/ui/scheme_book.gd
 msgid "Главный огонёк светит в дверь через две заслонки. E по заслонке — режим «ДА»."
 msgstr "Ana kor kapıya iki kapaktan geçerek ışık verir. Kapakta E — “EVET” modu."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Гости ночи"
+msgstr "Gece misafirleri"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
@@ -21468,6 +21496,11 @@ msgstr "Toplayıcı açık havada, ağzı bataryaya baksın. Bataryanın ağzı 
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Копилка под замком"
+msgstr "Kilitli kumbara"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Копилка полна"
 msgstr "Kumbara doldu"
 
@@ -21475,6 +21508,11 @@ msgstr "Kumbara doldu"
 #: scripts/ui/scheme_book.gd
 msgid "Копилка полна — «мяу!», и лампа горит, пока ты не заберёшь рыбок."
 msgstr "Kumbara doldu: “miyav!” Sen balıkları alana dek lamba yanar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Красный луч на копилке — замок. Тени унесут за ночь две рыбки, а не пять."
+msgstr "Kumbaradaki kırmızı ışın kilittir. Gölgeler gecede beş değil, iki balık alır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21486,6 +21524,11 @@ msgstr "Kırmızı ışın tezgâha “kapalı” der: yeni alıcı gelmez."
 msgid "Красный луч рабочему месту — «стой». Рыбак уйдёт туда, где есть дело."
 msgstr "İş yerine kırmızı ışın “dur” demektir. Balıkçı iş olan yere gider."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Красный — забери рыбок, зелёный — заказ ещё не набран, жёлтый — и то и другое."
+msgstr "Kırmızı: balıkları al. Yeşil: sipariş daha dolmadı. Sarı: ikisi de."
+
 #: scripts/ui/scheme_book.gd
 msgid "ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал"
 msgstr "Plana tıkla — aç   ↑↓ — kaydır   N — kapat   J — defter"
@@ -21494,6 +21537,11 @@ msgstr "Plana tıkla — aç   ↑↓ — kaydır   N — kapat   J — defter"
 #: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "Lamba kendi yanıp söner: ışın bir var bir yok."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Лампа не горит — всё в порядке, можно идти играть."
+msgstr "Lamba sönük: her şey yolunda, oynamaya gidebilirsin."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21640,8 +21688,18 @@ msgstr "Kor → plaka → nöron → kapı. Nöronun ağzı kapıya doğru (sağ
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Одна лампа: красная — копилка полна, зелёная — заказ не набран."
+msgstr "Tek lamba: kırmızı — kumbara dolu, yeşil — sipariş dolmadı."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Отстаёшь на ярмарке — пианино мяукает, продавец бежит к прилавку."
 msgstr "Panayırda geridesin: piyano miyavlar, satıcı tezgâha koşar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Отстаёшь, а рыба в пруду есть — нейрон зовёт рыбака."
+msgstr "Geridesin ve gölette balık var — nöron balıkçıyı çağırır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21675,6 +21733,11 @@ msgstr "Yaklaş, açılsın"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Подошёл враг — луч прошёл, и счётчик прибавил один."
+msgstr "Düşman yaklaşınca ışın geçer, sayaç bir artar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Полная копилка улов не принимает: забери лишнее или поставь вторую."
 msgstr "Dolu kumbara av almaz: fazlasını al ya da ikincisini koy."
 
@@ -21689,8 +21752,18 @@ msgstr "Planı koy"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Поставь датчик «ВРАГ» у копилки или грядки."
+msgstr "“DÜŞMAN” sensörünü kumbaranın ya da tarhın yanına koy."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Поставь у входа в базу — услышишь, что идут тени."
 msgstr "Üssün girişine koy — gölgelerin geldiğini duyarsın."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Поставь удочку у пруда и включи ярмарку в журнале хозяйства."
+msgstr "Oltayı göletin yanına koy ve çiftlik defterinden panayıra katıl."
 
 #: scripts/ui/scheme_book.gd
 msgid "Построить по схеме"
@@ -21735,8 +21808,18 @@ msgstr "Artık balık sığmıyor: piyano miyavlar, lamba yanar."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Рыбы мало — рыбака не зовут: пруд отдохнёт, и улов завтра будет больше."
+msgstr "Balık azsa çağırmaz: gölet dinlenir, yarın daha çok balık tutulur."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Рыбы мало — удочка отдыхает, подросла — рыбак снова ловит."
 msgstr "Balık azsa olta dinlenir; çoğalınca balıkçı yine tutar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Рывок рыбака"
+msgstr "Balıkçının atağı"
 
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
@@ -21753,8 +21836,28 @@ msgstr "Yabancı bir oyuncu çiftliğe yaklaşınca ışık fitili yakar."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Светофор двора"
+msgstr "Çiftlik trafik ışığı"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Сигнализация"
 msgstr "Alarm"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Слева «ГОНКА»: отстаёшь — нейрону «за». Сверху «ПУСТО»: рыбы мало — «против»."
+msgstr "Solda “YARIŞ”: geridesin — evet. Üstte “BOŞ”: balık az — hayır."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Слева датчик «ЯЩИК» под копилкой, справа «ПУСТО» под ящиком заказа."
+msgstr "Solda kumbaranın altında “SANDIK” sensörü, sağda sipariş kutusunun altında “BOŞ”."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Смеситель носиком вверх складывает лучи, лампа показывает, что вышло."
+msgstr "Ucu yukarı bakan karıştırıcı ışınları birleştirir, lamba sonucu gösterir."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21775,6 +21878,11 @@ msgstr "Hava kararınca batarya kendi yanar. Güçlü beyaz ışın gece vardiya
 #: scripts/ui/scheme_book.gd
 msgid "Стемнело, а заказ не набран — мастер работает и ночью, за ещё одну рыбку."
 msgstr "Hava karardı, sipariş dolmadı: usta bir balık daha alıp gece de çalışır."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Сторож прогонит врагов совсем, но берёт рыбку за смену. Выбирай!"
+msgstr "Bekçi düşmanları tamamen kovar ama vardiya başına bir balık ister. Seç!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21825,6 +21933,16 @@ msgstr "Planın adı artık “%s”. Arkadaşın kodda, dünya da “Dünyaya�
 msgid "Схема удалена."
 msgstr "Plan silindi."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Счётчик в другом месте покажет, откуда враги ходят чаще."
+msgstr "Başka yerdeki bir sayaç düşmanların en çok nereden geldiğini gösterir."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Счётчик запомнит, сколько раз ночью подходили враги."
+msgstr "Sayaç, düşmanların gece kaç kez geldiğini aklında tutar."
+
 #: scripts/ui/scheme_book.gd
 msgid "ТЕТРАДЬ СХЕМ"
 msgstr "PLAN DEFTERİ"
@@ -21862,6 +21980,11 @@ msgstr "Hayaleti kaldır"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Утром посмотри на число: гостей много — пора ставить сторожа или замок."
+msgstr "Sabah sayıya bak: misafir çoksa bekçi ya da kilit koyma zamanı."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Учи на примерах: котик, никого, тень рядом. Ошибок нет — нейрон выучил!"
 msgstr "Örnekle öğret: kedi, kimse yok, yakında gölge. Hata yok — nöron öğrendi!"
 
@@ -21874,6 +21997,11 @@ msgstr "Işık açılınca fitil bir kez yanar. Başkasının evinin yakınında
 #: scripts/ui/scheme_book.gd
 msgid "Хитрость: третья заслонка «НЕ» с рычагом-ловушкой запирает замок."
 msgstr "Hile: tuzak şalterli üçüncü “DEĞİL” kapağı kilidi kapatır."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Хозяину и работникам замок не мешает. На ночь положи в огонёк уголь."
+msgstr "Kilit sana ve işçilerine engel olmaz. Gece için kora kömür koy."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23412,6 +23540,10 @@ msgstr "Sepetle tezgâh, kilitsiz sandıklarından birini ortak kullanmalı."
 #: scripts/world/farm_board.gd
 msgid "Котик-рыбак — первый улов работника"
 msgstr "Balıkçı kedi — bir işçinin ilk avı"
+
+#: scripts/world/farm_board.gd
+msgid "Красный луч на копилке — замок: налётчик унесёт одну рыбку, а не три."
+msgstr "Kumbaradaki kırmızı ışın kilittir: baskıncı üç değil, bir balık alır."
 
 #: scripts/world/farm_board.gd
 msgid "Личный рекорд: %d очк."
@@ -25429,6 +25561,10 @@ msgstr "Baskın için geceyi bekle."
 #: scripts/world/neighbor_fair.gd
 msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
 msgstr "Karamel pes etmiyor: sepetinin yanına bir ağaç ve çiçekli bir çalı dikti — artık tezgâhında daha çok mal var."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Копилка под замком: унесёшь не больше одной рыбки. Оставайся рядом 7 секунд."
+msgstr "Kumbara kilitli: en çok bir balık alırsın. 7 saniye yakınında kal."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Копилку охраняет сторож."
