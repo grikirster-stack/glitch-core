@@ -8008,8 +8008,8 @@ msgid "Повесь фонарики в ряд вплотную — это од�
 msgstr "Hang lanterns in a row, side by side — that's one string of lights"
 
 #: scripts/core/item_notes.gd
-msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
-msgstr "Turns a beam around a corner. Turn the mirror to send the beam elsewhere"
+msgid "Поворачивает луч за угол или раздваивает: и прямо, и в сторону"
+msgstr "Turns a beam around a corner or splits it: straight on and to the side"
 
 #: scripts/core/item_notes.gd
 msgid "Под белым лучом растит споровое волокно для панелей"
@@ -12075,6 +12075,22 @@ msgstr "chest is empty"
 #: scripts/machines/color_glass.gd
 msgid "[E] — цвет стекла (пропускает %s)"
 msgstr "[E] — glass color (lets %s through)"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало раздваивает луч: он идёт и прямо, и в сторону"
+msgstr "The mirror splits the beam: it goes both straight on and to the side"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало поворачивает весь луч"
+msgstr "The mirror turns the whole beam"
+
+#: scripts/machines/mirror.gd
+msgid "Раздвоитель · [E] — зеркало · ПКМ — повернуть"
+msgstr "Splitter · [E] — mirror · right click — turn"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало · [E] — раздвоить · ПКМ — повернуть"
+msgstr "Mirror · [E] — split · right click — turn"
 
 #: scripts/machines/color_glass.gd
 msgid "Цветное стекло: пропускает %s"
