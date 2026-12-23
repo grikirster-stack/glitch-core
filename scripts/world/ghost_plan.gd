@@ -143,6 +143,227 @@ static func anchor_for(p, s: Dictionary) -> Vector2i:
 	return best
 
 
+# ------------------------------------------------------------------ К СВОЕЙ ПОСТРОЙКЕ
+
+## Рабочие места, к которым схема пристраивается: у хозяина они уже стоят, и вторая удочка у того же
+## пруда ему ни к чему. Сундук не в счёт: их много, и нужного схеме среди них не угадать.
+const JOIN: Array[int] = [IDs.I.WORK_ROD, IDs.I.ORDER_BOX, IDs.I.WORKBENCH, IDs.I.FISH_PAIL, IDs.I.STALL]
+## Своя постройка дальше стольких клеток от котика — не «здесь». Меньше SHARE_REACH: призрак увидит команда.
+const JOIN_REACH: int = 40
+## Столько клеток под блок котик ещё расчистит; больше — схема встаёт на свободное место.
+const JOIN_BUSY: int = 1
+const NO_CELL: Vector2i = Vector2i(-1, -1)
+## Ответы _join_cost: так не встанет и схема здесь уже собрана.
+const JOIN_NEVER: int = -1
+const JOIN_DONE: int = -2
+## Выше стольких клеток над рабочим местом блок с земли не поставить.
+const JOIN_HIGH: int = 5
+## Как схему можно повернуть: как есть, зеркально влево-вправо, вверх-вниз, набок — лучом сверху вниз.
+enum Turn { NONE, SIDE, FLIP, DOWN }
+
+
+## Где и какой стороной встанет призрак схемы s: {s, at, join}. Есть своя удочка, верстак, ящик заказа,
+## копилка или прилавок — схема пристраивается к ним, повернувшись так, чтобы ничего не ломать: пруд
+## справа — огонёк слева, соседи с обеих сторон — луч сверху. prefer — постройка, о которой был совет.
+## Не вышло — свободное место перед котиком (anchor_for), join = NO_CELL.
+static func spot_for(p, s: Dictionary, prefer: Vector2i = NO_CELL) -> Dictionary:
+	var at: Vector2i = anchor_for(p, s)
+	var out: Dictionary = {"s": s, "at": at, "join": NO_CELL}
+	var yard: Dictionary = _joins(p, s)
+	if yard.is_empty():
+		return out
+	var me: Vector2i = World.world_to_cell(p.global_position)
+	# Начатая такая же схема рядом важнее: её достраивают, а не начинают вторую.
+	var begun: Vector2i = fit(s, at)
+	var best: int = (JOIN_BUSY + 1) * 1000 - (begun.y * 1000 if begun.y >= 2 else 0)
+	var ready: Dictionary = {}
+	var found: Array = []
+	for how in [Turn.NONE, Turn.SIDE, Turn.FLIP, Turn.DOWN]:
+		var v: Dictionary = turned(s, how)
+		if v.is_empty():
+			continue
+		var rows: int = _rows_of(v)
+		for c in v["cells"]:
+			for spot in yard.get(int(c[2]), []):
+				var a: Vector2i = spot - Vector2i(int(c[0]), int(c[1]) - (rows - 1))
+				var cost: int = _join_cost(v, a, rows)
+				if cost == JOIN_DONE:
+					ready[spot] = true
+				if cost < 0:
+					continue
+				var d: Vector2i = (spot - me).abs()
+				cost += maxi(d.x, d.y) * 3 + [0, 1, 20, 40][how] - (500 if spot == prefer else 0)
+				found.append([cost, {"s": v, "at": a, "join": spot}])
+	# Схема у постройки уже собрана, пусть и другим боком, — вторая ей ни к чему.
+	for e in found:
+		if int(e[0]) < best and not ready.has(e[1]["join"]):
+			best = int(e[0])
+			out = e[1]
+	return out
+
+
+## Свои постройки рядом с героем p, к которым схема s может пристроиться: предмет → клетки.
+static func _joins(p, s: Dictionary) -> Dictionary:
+	var want: Dictionary = {}
+	for c in s.get("cells", []):
+		if JOIN.has(int(c[2])):
+			want[kind_of(int(c[2]))] = int(c[2])
+	var out: Dictionary = {}
+	if want.is_empty():
+		return out
+	var me: Vector2i = World.world_to_cell(p.global_position)
+	for at in World.machines:
+		var d: Vector2i = (at - me).abs()
+		if maxi(d.x, d.y) > JOIN_REACH:
+			continue
+		var m = World.machines[at]
+		if m == null or not is_instance_valid(m) or not want.has(String(m.kind)) or not m.has_method("mine"):
+			continue
+		if int(m.get("owner_uid")) < 0 or not m.mine(p):
+			continue
+		var item: int = want[String(m.kind)]
+		if not out.has(item):
+			out[item] = []
+		(out[item] as Array).append(at)
+	return out
+
+
+static func _rows_of(s: Dictionary) -> int:
+	var rows: int = 1
+	for c in s.get("cells", []):
+		rows = maxi(rows, int(c[1]) + 1)
+	return rows
+
+
+static func _cols_of(s: Dictionary) -> int:
+	var cols: int = 1
+	for c in s.get("cells", []):
+		cols = maxi(cols, int(c[0]) + 1)
+	return cols
+
+
+## Чего стоит пристроить схему s левым нижним углом в a: занятые клетки и перекрытый луч дороже всего,
+## дальше — чужая настройка блока, вода и высота. JOIN_NEVER — так нельзя: край мира или рабочее место
+## в воздухе; JOIN_DONE — схема там уже собрана.
+static func _join_cost(s: Dictionary, a: Vector2i, rows: int) -> int:
+	var own: Dictionary = {}
+	for c in s["cells"]:
+		own[a + Vector2i(int(c[0]), int(c[1]) - (rows - 1))] = c
+	var cost: int = 0
+	var left: int = 0
+	for at in own:
+		if not World.in_bounds(at.x, at.y):
+			return JOIN_NEVER
+		var item: int = int(own[at][2])
+		var kind: String = kind_of(item)
+		if kind == "" and not TILE_ITEMS.has(item):
+			continue
+		var m = World.machines.get(at)
+		if m != null and is_instance_valid(m):
+			if String(m.kind) != kind:
+				cost += 1000
+				left += 1
+			elif dir_of(m) != int(own[at][4]) and int(own[at][4]) >= 0:
+				cost += 400
+				left += 1
+			continue
+		left += 1
+		cost += 30
+		if at.y < a.y - JOIN_HIGH:
+			cost += 300
+		var tid: int = World.get_tile(at.x, at.y)
+		if TILE_ITEMS.has(item) and (TILE_ITEMS[item] as Array).has(tid):
+			continue
+		if DB.is_liquid(tid):
+			cost += 150
+		elif tid != IDs.T.AIR:
+			cost += 1000
+		# Новому рабочему месту нужен пол: к месту в воздухе котик не придёт.
+		if JOIN.has(item) and not own.has(at + Vector2i.DOWN) and not World.is_solid_cell(at + Vector2i.DOWN):
+			return JOIN_NEVER
+		# Над водой блок поставить можно, но достраивать его с берега удобнее на берегу.
+		if DB.is_liquid(World.get_tile(at.x, at.y + 1)):
+			cost += 15
+	if left == 0:
+		return JOIN_DONE
+	for b in s.get("beams", []):
+		var from: Vector2i = a + Vector2i(int(b[0]), int(b[1]) - (rows - 1))
+		var to: Vector2i = a + Vector2i(int(b[2]), int(b[3]) - (rows - 1))
+		var step: Vector2i = (to - from).sign()
+		var at: Vector2i = from + step
+		while step != Vector2i.ZERO and at != to and World.in_bounds(at.x, at.y):
+			if not own.has(at) and (World.machines.has(at) or World.is_solid_cell(at)):
+				cost += 1000
+			at += step
+	return cost
+
+
+## Схема s, повёрнутая способом how (Turn): клетки, направления, лучи и веса нейрона. {} — так её не
+## повернуть: экран стал бы нечитаемым, лента заводного котика вверх ногами не ходит, а набок ложится
+## только схема в один ряд.
+static func turned(s: Dictionary, how: int) -> Dictionary:
+	if how == Turn.NONE:
+		return s
+	var w: int = _cols_of(s) - 1
+	var h: int = _rows_of(s) - 1
+	# Пустые ряды сверху остаются сверху: переворачивается сама схема, а не место над ней.
+	var top: int = h
+	for c in s.get("cells", []):
+		top = mini(top, int(c[1]))
+	if (how == Turn.FLIP and h == top) or (how == Turn.DOWN and h > 0):
+		return {}
+	h += top
+	var cells_out: Array = []
+	for c in s.get("cells", []):
+		var kind: String = kind_of(int(c[2]))
+		if kind == "Screen" or (how != Turn.SIDE and kind == "Clockwork") or (how == Turn.DOWN and kind == "Mirror"):
+			return {}
+		var at: Vector2i = _turn_cell(Vector2i(int(c[0]), int(c[1])), how, w, h)
+		var d: int = int(c[4]) if c.size() > 4 else -1
+		var mode: int = int(c[5]) if c.size() > 5 else -1
+		if kind == "Neuron" and mode >= Neuron.PACKED:
+			var got: Array = Neuron.unpacked(mode)
+			var weights: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+			for side in 4:
+				weights[_turn_dir(side, how)] = int(got[0][side])
+			mode = Neuron.pack(weights, int(got[1]))
+		if d >= 0 and not Sketches.DIR_IS_SETTING.has(kind):
+			d = (d ^ 1) if Sketches.DIR_IN_PAIRS.has(kind) else _turn_dir(d, how)
+		cells_out.append([at.x, at.y, int(c[2]), String(c[3]), d, mode])
+	var beams_out: Array = []
+	for b in s.get("beams", []):
+		var from: Vector2i = _turn_cell(Vector2i(int(b[0]), int(b[1])), how, w, h)
+		var to: Vector2i = _turn_cell(Vector2i(int(b[2]), int(b[3])), how, w, h)
+		beams_out.append([from.x, from.y, to.x, to.y, int(b[4])])
+	var out: Dictionary = s.duplicate()
+	out["cells"] = cells_out
+	out["beams"] = beams_out
+	return out
+
+
+static func _turn_cell(c: Vector2i, how: int, w: int, h: int) -> Vector2i:
+	match how:
+		Turn.SIDE:
+			return Vector2i(w - c.x, c.y)
+		Turn.FLIP:
+			return Vector2i(c.x, h - c.y)
+		Turn.DOWN:
+			return Vector2i(0, c.x)
+	return c
+
+
+## Сторона d (Beams.DIR: 0 вправо, 1 вниз, 2 влево, 3 вверх, 4–7 — диагонали) после поворота how.
+static func _turn_dir(d: int, how: int) -> int:
+	match how:
+		Turn.SIDE:
+			return Sketches.MIRROR_DIR[d & 7]
+		Turn.FLIP:
+			return [0, 3, 2, 1, 7, 6, 5, 4][d & 7]
+		Turn.DOWN:
+			return [1, 2, 3, 0, 5, 6, 7, 4][d & 7]
+	return d
+
+
 static func _anchor_at(feet: Vector2i, side: int, cols: int, ahead: int, up: int) -> Vector2i:
 	if side >= 0:
 		return Vector2i(feet.x + 2 + ahead, feet.y - up)
@@ -871,9 +1092,13 @@ func _draw() -> void:
 			draw_rect(Rect2(at + dv * 6.0 - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color(1.0, 0.86, 0.45, a + 0.2))
 	if _done_t < 0.0 and not cells.is_empty():
 		var top: Vector2 = World.cell_to_world(cells[0]["c"])
+		var low: float = top.y
+		var busy_place: bool = false
 		for e in cells:
 			var w: Vector2 = World.cell_to_world(e["c"])
 			top = Vector2(minf(top.x, w.x), minf(top.y, w.y))
+			low = maxf(low, w.y)
+			busy_place = busy_place or (bool(e["done"]) and JOIN.has(int(e["item"])))
 		var line: String = tr("%s · осталось %d") % [title_shown(title), pending()]
 		if owner_peer != 0:
 			# Чей призрак — над ним: ставить в него можно всем, но строит его товарищ.
@@ -882,5 +1107,7 @@ func _draw() -> void:
 			line += tr(" · занято %d") % busy_n
 		# Обводка: надпись читается и на светлом небе, и на тёмной породе.
 		var where: Vector2 = Vector2(top.x - 8.0, top.y - 13.0)
+		if busy_place:
+			where.y = low + 17.0   # над рабочим местом — имя работника и что он делает
 		draw_string_outline(font, where, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color(0.03, 0.06, 0.1, 0.9))
 		draw_string(font, where, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.85, 0.97, 1.0))
