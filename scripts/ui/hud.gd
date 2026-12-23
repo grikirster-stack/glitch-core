@@ -2738,7 +2738,8 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 	# Мурград на острове или в пещере: сначала к лиане, потом вдоль неё, потом к жителю.
 	if card_at != Vector2.INF and player != null:
 		var goal: Vector2i = World.world_to_cell(card_at)
-		var step: Vector2i = World.way_to(World.world_to_cell(player.global_position), goal)
+		var here: Vector2i = World.world_to_cell(player.global_position)
+		var step: Vector2i = OreGoal.around(here, World.way_to(here, goal))   # и не сквозь фундамент
 		if step != goal:
 			card_at = World.cell_to_world(step)
 

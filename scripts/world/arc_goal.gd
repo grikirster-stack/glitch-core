@@ -146,7 +146,7 @@ static func _fetch_step(p, arc: int, color: int) -> Dictionary:
 	var chest: Dictionary = _chest_step(item, arc) if short else {}
 	if not chest.is_empty():
 		return chest
-	return {"text": FUEL[color][1], "icon": item, "have": have, "need": need, "at": OreGoal.seen_at(p, item),
+	return {"text": FUEL[color][1], "icon": item, "have": have, "need": need, "at": OreGoal.aim_at(p, item),
 			"detail": _how(arc, OreGoal.words(p, item))}
 
 

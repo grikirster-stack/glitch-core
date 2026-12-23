@@ -25748,6 +25748,10 @@ msgstr "veta ya vista: sigue la flecha"
 msgid "жилы — с глубины %d, ты на %d"
 msgstr "vetas desde la profundidad %d, tú en %d"
 
+#: scripts/world/ore_goal.gd
+msgid "здесь копать нельзя — иди по стрелке"
+msgstr "aquí no se puede cavar: sigue la flecha"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "el código no tiene bloques que conozca esta versión del juego"
