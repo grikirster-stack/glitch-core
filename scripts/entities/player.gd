@@ -6619,6 +6619,8 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				else:
 					_notify("Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги.", Dynamite.NOTE_LIT,
 							MachineBase.machine_item_id(kind))
+		elif DB.is_liquid(World.get_tile_v(cell)):
+			_notify("В воде и в лаве постройка не стоит: нужна сухая клетка.", Color(1.0, 0.6, 0.5))
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
 

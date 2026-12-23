@@ -3736,6 +3736,15 @@ func lava_level(c: Vector2i) -> int:
 	return int(lava[c.y * W + c.x])
 
 
+## Редактор карты: в клетке c с лавой — ровно lvl порций (отмена возвращает и неполную лаву).
+func set_lava_level(c: Vector2i, lvl: int) -> void:
+	if not in_bounds(c.x, c.y) or lava.size() != W * H or get_tile(c.x, c.y) != IDs.T.LAVA:
+		return
+	var idx: int = c.y * W + c.x
+	lava[idx] = clampi(lvl, 1, LAVA_MAX)
+	_lava_mark(idx)
+
+
 ## Сколько порций воды ушло паром, остужая лаву (сценарии).
 var water_boiled: int = 0
 ## Дальше стольких клеток лавы от места встречи вода не достаёт.
@@ -3874,6 +3883,11 @@ func _lava_step(idx: int) -> void:
 		_lava_mark(idx)
 
 
+## Редактор карты: в клетку сейчас прибудет вытесненная вода (MapEditor._note_pushed) — мазок
+## запоминает, сколько её там было. Пусто — никто не слушает.
+var fluid_pushed: Callable = Callable()
+
+
 ## Вытеснить amount порций воды из клетки (x, y): обходом по связанной воде — сначала
 ## вверх — доливаем неполные клетки, а у поверхности наливаем в пустые. Объём воды
 ## сохраняется; уходит он, только если вокруг совсем некуда (сплошной камень).
@@ -3896,6 +3910,8 @@ func _displace_fluid(x: int, y: int, amount: int) -> void:
 			var room: int = FLUID_MAX - int(fluid[ni])
 			if room > 0:
 				var add: int = mini(room, amount)
+				if fluid_pushed.is_valid():
+					fluid_pushed.call(n)
 				fluid[ni] = int(fluid[ni]) + add
 				amount -= add
 				_set_fluid_cell(n.x, n.y)

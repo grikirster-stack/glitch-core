@@ -7145,6 +7145,10 @@ msgstr "Lempar botol ke teman: yang kena cipratan berubah selama {prank_s} detik
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "Bor pas untuk cacing level 3: itu {trips_lv3} perjalanan"
 
+#: scripts/entities/player.gd
+msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
+msgstr "Bangunan tak bisa berdiri di air atau lava: perlu petak kering."
+
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Mengapung di air, E di dekatnya — ambil. Warnanya dari lencanamu di butik"
