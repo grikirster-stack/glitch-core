@@ -10370,6 +10370,14 @@ msgid "Запуск считает хост"
 msgstr "Kalkışı ev sahibi sayar"
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "Patlayıcı hazır. Fitili yakmak için dokun. Patlamayı geri alabilirsin."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
+msgstr "Patlayıcı hazır. Fitili yakmak için tıkla. Patlamayı geri almak için: Ctrl+Z."
+
+#: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
 msgstr "Patlayıcı yerinde: E fitili yakar, sonra uzaklaş."
 
@@ -12064,6 +12072,10 @@ msgstr "verilen"
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
 msgstr "[E] veya ışınla yak · %d sn sonra patlar"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит! Взрыв через %d с."
+msgstr "Fitil yanıyor! %d sn sonra patlayacak."
 
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
@@ -24799,6 +24811,10 @@ msgstr "Bu yapıyı yalnızca dünya koyar — palette yok."
 #: scripts/world/map_editor.gd
 msgid "Тут не посадить: семечку нужна трава или земля и место над ней, а растениям — три клетки друг от друга."
 msgstr "Buraya dikilmez: tohumun üstünde boşluk olan çimen ya da toprak ister, bitkiler de birbirinden üç kare uzak olmalı."
+
+#: scripts/world/map_editor.gd
+msgid "У этой постройки настроек нет."
+msgstr "Bu yapının ayarı yok."
 
 #: scripts/world/map_editor.gd
 msgid "У этой постройки настроек нет. Повернуть — %s."
