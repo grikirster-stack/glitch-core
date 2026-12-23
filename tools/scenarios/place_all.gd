@@ -29,6 +29,7 @@ const E_KIND: Dictionary = {
 	"Ember": "logic",
 	"ColorGlass": "logic",
 	"Shutter": "logic",
+	"Mirror": "logic",   # E — раздвоитель
 	"Lever": "logic",
 	"Button": "logic",
 	# Канатка: E — позвать гондолу (с тросом — натянуть канат); держать E — разобрать.

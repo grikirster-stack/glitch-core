@@ -143,7 +143,7 @@ func _shown(dx: int) -> String:
 func _build() -> void:
 	_place("Dispenser", _c(3), ANNA)
 	_place("Burner", _c(4), ANNA)
-	_place("Mirror", _c(5), ANNA)
+	_place("Prism", _c(5), ANNA)
 	_place("Chest", _c(6), ANNA)
 	_place("WormBurrow", _c(7), ANNA)
 	_place("Basket", _c(8), ANNA)
@@ -194,7 +194,7 @@ func _away() -> void:
 	var tg: Dictionary = player._target_at(_c(5), player.global_position)
 	var near: Dictionary = player._dismantle_target(player.global_position)
 	player.global_position = pos0
-	ok("удержание E чужое зеркало не разбирает: цели разбора нет", String(tg.get("kind", "")) != player.ET_DISMANTLE
+	ok("удержание E чужую призму не разбирает: цели разбора нет", String(tg.get("kind", "")) != player.ET_DISMANTLE
 			and near.get("node") != _m(5), "цель «%s»" % String(tg.get("kind", "")))
 	# Ник неизвестен — отказ без ника.
 	var parked: Variant = Net.parked.get(ANNA)
@@ -272,20 +272,20 @@ func _own_and_nearby() -> void:
 
 # ------------------------------------------------------------------ ПРОКСИ КЛИЕНТА
 
-## Клиенту не говорят, кто поставил постройку: он целится в чужое зеркало и копит удержание E,
+## Клиенту не говорят, кто поставил постройку: он целится в чужую призму и копит удержание E,
 ## как у своего. Прокси на хосте целится туда же и по концу удержания отказывает.
 func _proxy() -> void:
-	var mirror: MachineBase = _m(5)
+	var prism: MachineBase = _m(5)
 	var role0: int = player.net_role
 	var pos0: Vector2 = player.global_position
 	player.inv.selected = empty_slot()
 	player.net_role = Player.NetRole.PROXY
-	var said: String = Tr.shown(player._held_refusal_of(mirror))
+	var said: String = Tr.shown(player._held_refusal_of(prism))
 	var own: String = player._held_refusal_of(_m(2))
 	var stall: String = player._held_refusal_of(_m(10))
 	var chest: String = player._held_refusal_of(_m(6))
-	player.global_position = mirror.global_position
-	player.building_cell = mirror.cell
+	player.global_position = prism.global_position
+	player.building_cell = prism.cell
 	var tg: Dictionary = player.interact_target()
 	var near: Dictionary = player._dismantle_target(player.global_position)
 	player._e_used = false
@@ -294,15 +294,15 @@ func _proxy() -> void:
 	while not player._e_used and steps < 40:
 		player._do_interact(0.05, steps == 0)
 		steps += 1
-	var stays: bool = _m(5) == mirror and is_instance_valid(mirror)
+	var stays: bool = _m(5) == prism and is_instance_valid(prism)
 	player.net_role = role0
 	player.global_position = pos0
 	player._e_used = false
 	player._dismantle_t = 0.0
 	player.task_progress = 0.0
-	ok("прокси: чужое зеркало — цель разбора, как у клиента; по концу удержания — отказ, зеркало на месте",
-			said == GUARD and tg.get("node") == mirror and String(tg.get("kind", "")) == player.ET_DISMANTLE
-			and near.get("node") == mirror and stays and steps <= 20, "«%s», шагов %d" % [said, steps])
+	ok("прокси: чужая призма — цель разбора, как у клиента; по концу удержания — отказ, призма на месте",
+			said == GUARD and tg.get("node") == prism and String(tg.get("kind", "")) == player.ET_DISMANTLE
+			and near.get("node") == prism and stays and steps <= 20, "«%s», шагов %d" % [said, steps])
 	ok("прокси: своё — не отказ; чужой прилавок и запертый сундук клиент видит сам — не сюда",
 			own == "" and stall == "" and chest == "")
 

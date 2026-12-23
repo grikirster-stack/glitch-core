@@ -8008,8 +8008,8 @@ msgid "Повесь фонарики в ряд вплотную — это од�
 msgstr "Cuelga farolillos en fila, uno junto a otro: es una sola guirnalda"
 
 #: scripts/core/item_notes.gd
-msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
-msgstr "Desvía un rayo en una esquina. Gira el espejo para mandar el rayo a otro sitio"
+msgid "Поворачивает луч за угол или раздваивает: и прямо, и в сторону"
+msgstr "Desvía un rayo en una esquina o lo divide: recto y a un lado"
 
 #: scripts/core/item_notes.gd
 msgid "Под белым лучом растит споровое волокно для панелей"
@@ -12075,6 +12075,22 @@ msgstr "cofre vacío"
 #: scripts/machines/color_glass.gd
 msgid "[E] — цвет стекла (пропускает %s)"
 msgstr "[E] — color del vidrio (deja pasar %s)"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало раздваивает луч: он идёт и прямо, и в сторону"
+msgstr "El espejo divide el rayo: sigue recto y también a un lado"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало поворачивает весь луч"
+msgstr "El espejo desvía todo el rayo"
+
+#: scripts/machines/mirror.gd
+msgid "Раздвоитель · [E] — зеркало · ПКМ — повернуть"
+msgstr "Divisor · [E] — espejo · clic derecho — girar"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало · [E] — раздвоить · ПКМ — повернуть"
+msgstr "Espejo · [E] — dividir · clic derecho — girar"
 
 #: scripts/machines/color_glass.gd
 msgid "Цветное стекло: пропускает %s"

@@ -1,6 +1,6 @@
 # Каталог схем
 
-21 готовая схема на лучах для Мур-Глитча: двери и замки, свет и сигналы, музыка, память и нейроны.
+24 готовые схемы на лучах для Мур-Глитча: двери и замки, свет и сигналы, музыка, память и нейроны.
 У каждой есть **код**. Скопируй его, вставь в игре — и получишь чертёж: призрак покажет, что куда ставить,
 а блоки сами повернутся и настроятся. Нейроны приходят уже выученными.
 
@@ -515,5 +515,76 @@ murschema1:H4sIAAAAAAAACm1STW_TQBD9K6s9gbpEXsd2iyVOCHEpXDhGOaQoqiqlDXKAC0LKh0RBE
 
 ```
 murschema1:H4sIAAAAAAAACnVTTW_TQBD9K6u9skTedRwnufcG_IEoBwo5IEEjBcoFITmpIopSUVEhgZA4gMSJi-U0bdI0RuovmP0L-SW8WTvEbTfKh9Yzb968N559J5_KtqQrSu2IUlpSTlOp5L5sdzpG8aeuTFd1Ypzi8qw5rLeZCJmGOxucG_iVqEg1y4cYEF3Hn-l2lXxWsAdK7r3a7w3QTypd4jxB7YVCgpKPem_L4EONr2PwhvUOeAArFepAOTAH72PZtnzSOxz0DxBff_xtWIuOjDZhE_nQX1a_3cK4FpGvb8NPEO_oG4aRCZFv-stavr7ab3iHY73LcmjiiC3rHZ611zRvhHz8YjDob15k6S-63SQsmrRaQeP_JlXrgrJJgGWTz_v9u-OKfV2Aju-hsYwvef9_0syO7ImgOV0K-8E9TWxiP9uxoBXNaGETXI0VfllbIJnQXNBfF8yATuyp_WRHCFG-SSM4AVVKU0pVSUoZKBMmp4VYJ18QRjAXiA9pVlTmfBjyRcR1THFa2UkNml_j1kj6VbSuakoZXqgY2yPIOxJ8oemCzh1LXpUyZ_AS1ZlTVSkURY5NpZzlnnTGWVYAvVsWJ91VDsUDrQQI5_YYUualrfXxmVFuGk7jVBjH9gOAixJWtbAdaWbHCJzDkxulI9-yhI785g99u1k6wu8MFnSJCmixJ22hg00J5krXQuO9V58DrWsC7zvD06LigztmAsErFnZnwDWJRXnDi_IV9q8ZJdzguS80n7rlqUwZWyHf_wOH12RjXAUAAA
+```
+
+## Простой компьютер
+
+### 22. Сумматор на три числа
+
+![Сумматор на три числа](img/full_adder.png)
+
+Три рычага складываются: правая верхняя лампа — единицы, нижняя — двойки.
+
+**Зачем.** Звено настоящего сумматора: третий рычаг — «один в уме» от соседнего разряда. Поставь такие звенья в ряд — получится калькулятор.
+
+**Нужно.** Огонёк × 5, рычаг × 3, зеркало × 9, задержка × 1, нейрон × 3, цветная лампа × 2.
+
+**Как работает.**
+
+1. Нейрон слева — «хотя бы двое»: порог 2, это двойки.
+2. Нейрон посреди — «ровно один» из верхнего и нижнего рычагов.
+3. Правый прибавляет третий рычаг. Двойки у обоих — с минусом.
+4. Раздвоители (E у зеркала) раздают один ответ троим.
+
+**Код.**
+
+```
+murschema1:H4sIAAAAAAAACnVUyWobQRD9laZPCXSMZtVyjm9OLjkKHeQggkG2g7JACAEtOCaIRBdDTiEL5JSL1miUkcag_ED1L_hL8qqnJY2cMajp6uqqV69e1-itrMuKpD801F0aUkwJTaSSx7JSrfrKVWUst6aqJeXB9ozt8G7tQDkqwMmxdhErtUP4_a1dxGI7RF7R5nrYfWuXkFeyOCXElmxuiL2M5RobFQpcrlZT8ilTDFRBycPT40YLpKWtjcyss7AlJ48ar63zgYOfrSsfnbRa5xsE4-YGs-5C6mZF5MNGs_4GXuAK3dnegZmbB1VAh3tsNhLmsGFFdhB_P7s79rh43HjVOj_Dxc2Hn-lN4HmBv5H1VqJjtbyV6JhEPyz6ZS9lfVdAuWgCDNUnJ8_O6s2j-unzPb78OrllAevnCchPmKORw0N0VxEf45DznGH-c4Z5ZQPMXAbCAwQmqMmT_0O3KRK6rfv6Eh_AhIZ4VHwPMQ5T3acxvoxPuqs7elARdI3oofENBLYZ8i5opQd85IwlXQPgpn0laEZTimhFkX6v-0qwRb9trAmYAiChBWpFB6D1AvMs6QvyFiiS0Ip5xDiOLeL6F2oloIJaI93fAMzWMRPDDWdNhKuE_oiPOfmvwh64yejgYHhuCvDdGFSRnKT817HANs90i4wJB0TbnqwnIyJQTMWvqV7QcZGKF9HICBjrAfC6Au202cDFIgNwIOhqR17oHvMZYUX6wnDVHQGxwU_3IFNCS1PuG3Lntu0IoDMIGIl7hwZgzg3wPx2_1H1hmHGwed9tv4IlNs1ackBidMzLS56X77qHwkvzfwnJWYNhGgial6jKjzaU7_4BH2EEZFkFAAA
+```
+
+### 23. Цифра: от 0 до 3
+
+![Цифра: от 0 до 3](img/digit.png)
+
+Табло из семи палочек, как в часах. Два рычага — число от нуля до трёх.
+
+**Зачем.** Счёт показывают цифрой, а не лампами: верхний рычаг — двойка, нижний — единица, вместе — три.
+
+**Нужно.** Огонёк × 3, рычаг × 2, зеркало × 16, нейрон × 5, цветное стекло × 17, задержка × 3.
+
+**Как работает.**
+
+1. Палочка — два-три зелёных стекла, сквозь них идёт один луч.
+2. Палочкой правит нейрон: он знает, в каких цифрах она горит.
+3. Два столбика раздвоителей разносят рычаги по нейронам.
+4. Правая верхняя палочка горит всегда — это просто огонёк.
+
+**Код.**
+
+```
+murschema1:H4sIAAAAAAAACnVV3WoTQRR-lWWup2Unu9ns5lbFG_UFSi9ayYUQDaQqiAhtaixSpRQELwVBr7dNS9K02V74AjOv0Cfx-2Zm04bs0DQ5e77z851zZs5-FDuiK_Rcl2akS32tKz0RUuyK7tZWW7Zkhv_WtoScQ86trGJZSHy5J2fTsXICOfH6RCpFK3xbJ4lfqbxLTjlePqRLnwJy4RyU9J_aLpZteS_XwZAHPvdyAivPMqFvXCOetfNvwcdVVjCSWj7kfKgrS6BuL2X-UU5tDvhvb0vxkp1iFvHk9W5viN4Jn1JR-az33is3FD6eu3j-ajgcUP_vZ0uANIFsBaDW2qODTbFVU2zW3xi7HQIyAi9674aDNwDuvv6JLZIUSSctfKcCEVtrjjEd01ZGvEP80aA_GD7t7-zt1TRJPg9DRRjiBBqZpCuAwGg2XGVJKJQ9GgEsw2DDbkEsQ9oGEh2qQ10IQkUYUrwED45DsryD4nGvv_MBSkwhMgechj8TYSwjFkwUxDJc97BbEONND5ylvPks5UnqupiHuxiEijDEPRNgsgbE_p4UaxQTUuzkabveiY0GuVKZW2dF0_W2i6lBz825CsT1_lAqEEgFB-026Vo07K8-1_9vrP4zLv9Iz_QUjvpS3-hZpG_dO8EcQTGXEd8Teh7p8wiaEmalGW9G-oc-12Vk9s0x1XqCh7v9H7SZwcaGrcwo0gtzqK_NSaQvoDIjOJzCH3T2sESF_rVMNvcRYIjIGzQlmylYXJtTxDk2Y7DEKwu04FNKcp7DuNJT8w2ZkHnMYi6QApkrRJrpRQT3Q3PElCvZKn2FWpGkRIiZpYrIV1BUetGl-4LZF8AvzUiyAa4VNo35gp_P9GbOimYRmlCRtBnZZL5DZFwh6xnIzG3LEGRqq6xoy_qYuAYWCHJgTkDoQXPtWKoVitDfuKJ8DSW7fA6y-2aMdp3w8XalvfcEYWgHPgEPP7jv5Ok6UjnSrGvCVGj_fFPg4LzlwflbV951I47dbBPx6T9vr30XWQgAAA
+```
+
+### 24. Экран: пишет МИР
+
+![Экран: пишет МИР](img/screen.png)
+
+Включи рычаг — буквы загорятся по одной: М, И, Р.
+
+**Зачем.** Экран из точек, как в телефоне: точка — стекло. Так можно написать любое слово.
+
+**Нужно.** Огонёк × 1, рычаг × 1, зеркало × 5, цветное стекло × 36, задержка × 10.
+
+**Как работает.**
+
+1. Раздвоители делают из одного луча пять строк.
+2. Где в букве точка — зелёное стекло, где пусто — пустая клетка.
+3. Между буквами — столбик задержек: буква ждёт прошлую.
+4. Задержка и подзаряжает луч: строка бывает любой длины.
+
+**Код.**
+
+```
+murschema1:H4sIAAAAAAAACn1VwW4TMRT8FcvnbZX1btJNroC4wBdUPbQoB6SgSAlCQggpbQ4gBbUqILWHHvIDSNumaUJKkwM_8PwLfAkz3jXNAVtK0jyPZ-a92dT-oA91R8tKSnsipdzLWmY60Ue6s7-fNpJGkqb4MAcJq5RV6ivDyvgqY5X5KmeVV1VBlbZXKajS9ioFVdpepaBK26sUVGl7FUOVplcxVMm9iqFK5lUMec2aZ9i1MfVOwz5NVjsY9omq3pkQrPVbdNvzVU79ptcnHVXmd-bcWWnkYHgWPTPne5DoV8yTcepnb466AySsvTgXX3Tf1Ys7KV51N_rl68Ggz_XfF0Zz4tpCP-n3-oPnvcPh0JMoVYQh9yj1027v8D2WG0lT2WON9pyXyzZEbEWwIiJqGmGiSSNYpBlGGgglDXGaYWgvDBVhyP0fRKIMEyOtIOYwVkQM3e87FFcWwfBrDkRpQpxWGCrCkDspInmFiZFW0kgv7lCJ5BUkmjSCRRo1EA9kmYUDC0LuMI0EFiZmEawVwYqIoTsyg4PnW4Nz6p1q7Dw8dhByt0Zk7DCxFcGKiKg7__9LxInd47X4FRfjvT21n2Sp7MhO8KWUmfoz-q7k2o6B3tiJkgVXZY0dZ_bEHtszJRtZK9ylt_KAz58dJVeJkku8p7uwGeI60DIFbYEtN9iyxPU7x_W7VFjglxK2J0qWsnjUmVH03o7ZBiyc2xdMhD8jwCtKyzcKKLn51yEqiK9Bwi1f9b6ghT13onMngIUVb390OKsENvAhsK4oviw5HbfOUUDQeV6Bfie3dvxoWsovDENqpQLGNaZZVWnBAS3f0bWzxVFO5ZyDbziS_ezGPXUmF1s8TsKsNi4bKDJ7rJdsq86os5UMt1_bieur3nGKfvBomDdilwc72dV47m_53H_ICrxSHjq0WKINR7qSS5nqj38B6SFntDQJAAA
 ```
 

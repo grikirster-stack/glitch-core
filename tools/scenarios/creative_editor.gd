@@ -706,8 +706,11 @@ func _hand() -> void:
 			reopened and clean and World.get_tile_v(spot) == IDs.T.STONE and ed.strokes == strokes0 + 1,
 			"окно %s, мир цел %s, мазков %d" % [str(reopened), str(clean), ed.strokes - strokes0])
 	World.set_tile(spot.x, spot.y, IDs.T.AIR)
-	# У постройки без настроек рука так и говорит; клавиша E под курсором — то же, что рука.
-	var used: bool = ed.use(c + Vector2i(2, 0))
+	# Рука у зеркала — раздвоитель. У постройки без настроек (призма) рука так и говорит; клавиша E
+	# под курсором — то же, что рука.
+	var split: bool = ed.use(c + Vector2i(2, 0)) and (mirror as Mirror).half
+	put_machine("Prism", c + Vector2i(4, 0), 0)
+	var used: bool = ed.use(c + Vector2i(4, 0))
 	var why: String = ed.last_deny
 	_aim(c)
 	await _frames(3)
@@ -715,8 +718,8 @@ func _hand() -> void:
 	ev.keycode = KEY_E
 	ev.pressed = true
 	var took: bool = ed.key(ev)
-	ok("у зеркала настроек нет — рука так и говорит; клавиша E под курсором — «настроить»: рычаг щёлкнул",
-			not used and why.contains("настроек нет") and took and lever.on, "«%s»" % why)
+	ok("рука раздваивает зеркало; у призмы настроек нет — рука так и говорит; клавиша E под курсором — «настроить»: рычаг щёлкнул",
+			split and not used and why.contains("настроек нет") and took and lever.on, "«%s»" % why)
 	# Пипетка берёт то, что стоит в клетке: постройку, блок, обшивку.
 	World.set_tile(c.x + 1, c.y, IDs.T.CRYSTAL_ORE)
 	var p1: bool = ed.pipette(c) and EditorPalette.same(ed.brush(), EditorPalette.item(IDs.I.LEVER))

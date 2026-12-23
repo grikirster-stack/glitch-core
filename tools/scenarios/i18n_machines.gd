@@ -12,7 +12,7 @@ extends ScenarioBase
 
 const EN: String = "en"
 ## Постройки с подсказкой над хотбаром (logic_hint).
-const HINTED: Array = ["ColorGlass", "Dispenser", "Ember", "Shutter", "SignalLamp", "Lever", "Button", "Plate", "Sensor",
+const HINTED: Array = ["Mirror", "ColorGlass", "Dispenser", "Ember", "Shutter", "SignalLamp", "Lever", "Button", "Plate", "Sensor",
 		"Latch", "Delay", "Blinker", "Counter", "Piano", "Launcher", "Neuron", "Oven", "Barrel", "Pylon",
 		"Dynamite", "AtomBomb"]
 ## Ширина строки табло курорта: доска 100 px, поля по 4 (Scoreboard.W), кегль 7.
@@ -100,7 +100,7 @@ func _states() -> void:
 		_english("пианино %d" % d, piano.logic_hint())
 		count += 1
 	remove_machine(piano.cell)
-	for kind in ["Shutter", "Lever", "Latch", "Delay", "Blinker", "ColorGlass", "Counter"]:
+	for kind in ["Mirror", "Shutter", "Lever", "Latch", "Delay", "Blinker", "ColorGlass", "Counter"]:
 		var m: MachineBase = _put(kind)
 		for k in 2:
 			m.interact(player)
@@ -177,7 +177,7 @@ func _replies() -> void:
 	var ember: Ember = _put("Ember") as Ember
 	_notes_after("огонёк: цвет", func() -> void: ember.interact(player))
 	remove_machine(ember.cell)
-	for kind in ["ColorGlass", "Shutter", "Blinker", "Delay"]:
+	for kind in ["Mirror", "ColorGlass", "Shutter", "Blinker", "Delay"]:
 		var m: MachineBase = _put(kind)
 		_notes_after(kind, func() -> void: m.interact(player))
 		remove_machine(m.cell)

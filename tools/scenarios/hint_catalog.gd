@@ -104,6 +104,10 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 			for c in range(0, LightBud.RAINBOW + 1):
 				m.set("petal", c)
 				out.append(m.logic_hint())
+		"Mirror":
+			for split in [false, true]:
+				m.set("half", split)
+				out.append(m.logic_hint())
 		"ColorGlass":
 			for c in range(1, Beams.NAME.size()):
 				m.set("filter", c)
