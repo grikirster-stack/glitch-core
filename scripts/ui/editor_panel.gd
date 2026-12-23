@@ -213,12 +213,17 @@ func _layout() -> void:
 	for i in MapEditor.QUICK:
 		_quick.append(Rect2(qx + q * float(i) + 1.0, qy + 1.0, q - 2.0, q - 2.0))
 	_quick_plate = Rect2(qx - 3.0, qy - 3.0, qw + 6.0, q + 6.0)
-	# Набросок в кисти (#1659): рядом с быстрым рядом — «⇆», зеркально. Справа не влезает — слева.
+	# Набросок в кисти (#1659): рядом с быстрым рядом — «⇆», зеркально. Справа не влезает — слева,
+	# и там не влезает (телефон стоя) — над рядом, у правого края: слева там палитра.
 	if int(editor.tool) == MapEditor.Tool.BRUSH and EditorPalette.is_sketch(editor.brush()):
 		var fx: float = _quick_plate.end.x + GAP + 3.0
+		var fy: float = qy + q - b
 		if fx + b > x1:
 			fx = _quick_plate.position.x - GAP - 3.0 - b
-		_place_row([["sk_flip", b]], fx, qy + q - b, b)
+		if fx < x0:
+			fx = x1 - b
+			fy = _quick_plate.position.y - GAP - 3.0 - b
+		_place_row([["sk_flip", b]], fx, fy, b)
 	# Карта мира — справа под рядом кнопок.
 	var mw: float = minf(MAP_W, (x1 - x0) * 0.42)
 	var mh: float = floorf(mw * float(World.H) / float(World.W))
@@ -229,27 +234,48 @@ func _layout() -> void:
 
 
 ## Плашка над рамкой области (#1524, #1659): «Залить», «Очистить», «В наброски», «✕». Встаёт над
-## рамкой по её середине, не выходит за экран; над рамкой места нет — под ней. Узко (телефон
-## стоя) — в два ряда. Рамки нет — плашки нет.
+## рамкой по её середине, не выходит за экран; над рамкой места нет — под ней. На палитру, карту
+## мира и быстрый ряд не ложится: тап мимо них был бы «Очистить». Узко (телефон стоя) — в
+## несколько рядов. Рамки нет — плашки нет.
 func _layout_area_bar(s: float, x0: float, x1: float, top: float, bottom: float, b: float) -> void:
 	var sel: Rect2 = editor.selection_screen_rect()
 	if not sel.has_area():
 		return
 	var r: Rect2 = Rect2(sel.position / s, sel.size / s)
-	var rows: Array = [[["area_fill", _area_btn_w("area_fill", b)], ["area_clear", _area_btn_w("area_clear", b)],
-			["area_copy", _area_btn_w("area_copy", b)], ["area_drop", b]]]
-	if _row_width(rows[0]) > x1 - x0:
-		rows = [[rows[0][0], rows[0][1]], [rows[0][2], rows[0][3]]]
-	var h: float = float(rows.size()) * (b + GAP + 4.0) - GAP - 4.0
-	var y: float = r.position.y - AREA_GAP - h
-	if y < top:
-		y = minf(r.end.y + AREA_GAP, bottom - AREA_GAP - h)
-	y = maxf(top, y)
+	if _pal.has_area():
+		x0 = _pal.end.x + PAD
+	var step: float = b + GAP + 4.0
+	var rows: Array = [[]]
+	var wide: float = 0.0
+	for id in ["area_fill", "area_clear", "area_copy", "area_drop"]:
+		var e: Array = [id, b if id == "area_drop" else _area_btn_w(id, b)]
+		var row: Array = rows.back()
+		if not row.is_empty() and _row_width(row + [e]) > x1 - x0:
+			row = []
+			rows.append(row)
+		row.append(e)
+		wide = maxf(wide, _row_width(row))
+	var h: float = float(rows.size()) * step - GAP - 4.0
+	var low: float = bottom - AREA_GAP - h
+	var y: float = _area_bar_y(r, top, low, h)
+	# Карта мира — справа вверху: плашка — левее неё, а не влезла — ниже.
+	if y < _map.end.y + PAD and y + h > _map.position.y - PAD:
+		if _map.position.x - PAD - x0 >= wide:
+			x1 = _map.position.x - PAD
+		else:
+			y = _area_bar_y(r, _map.end.y + PAD, low, h)
 	for row in rows:
 		var w: float = _row_width(row)
-		var x: float = clampf(r.get_center().x - w * 0.5, x0, maxf(x0, x1 - w))
-		_place_row(row, x, y, b)
-		y += b + GAP + 4.0
+		_place_row(row, clampf(r.get_center().x - w * 0.5, x0, maxf(x0, x1 - w)), y, b)
+		y += step
+
+
+## Где плашке рамки r высотой h встать по высоте: над рамкой, нет места — под ней; между top и low.
+func _area_bar_y(r: Rect2, top: float, low: float, h: float) -> float:
+	var y: float = r.position.y - AREA_GAP - h
+	if y < top:
+		y = r.end.y + AREA_GAP
+	return maxf(top, minf(y, low))
 
 
 ## Ширина кнопки плашки рамки: значок и слово.

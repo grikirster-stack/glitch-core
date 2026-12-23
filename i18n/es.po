@@ -7156,6 +7156,10 @@ msgstr "Lanza el frasco a un amigo: la salpicadura transforma a quien toca duran
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "El taladro sirve para un gusano de nivel 3: eso son {trips_lv3} viajes"
 
+#: scripts/entities/player.gd
+msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
+msgstr "En el agua y en la lava no se puede construir: hace falta una casilla seca."
+
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Flota en el agua; E a su lado la recoge. Sus colores salen de tu parche del Costurero"

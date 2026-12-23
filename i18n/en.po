@@ -7156,6 +7156,10 @@ msgstr "Throw the flask at a friend: the splash turns whoever it hits for {prank
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "The drill fits a level 3 worm: that is {trips_lv3} trips"
 
+#: scripts/entities/player.gd
+msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
+msgstr "A building can't stand in water or lava: it needs a dry square."
+
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Floats in water; E next to it picks it up. Its colors come from your atelier patch"

@@ -7156,6 +7156,10 @@ msgstr "Jogue o frasco num amigo: o respingo transforma quem acertar por {prank_
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "A broca serve para uma minhoca de nível 3: são {trips_lv3} viagens"
 
+#: scripts/entities/player.gd
+msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
+msgstr "Na água e na lava não dá para construir: precisa de um quadrado seco."
+
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Na água a bolinha boia; E perto — pegar. As cores dela vêm do seu emblema do Ateliê"

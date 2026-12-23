@@ -7156,6 +7156,10 @@ msgstr "Şişeyi arkadaşına fırlat: iksir kime sıçrarsa {prank_s} saniye d�
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "Matkap 3. seviye solucana uyar: bu {trips_lv3} sefer demek"
 
+#: scripts/entities/player.gd
+msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
+msgstr "Yapı suda ve lavda durmaz: kuru bir kare gerek."
+
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Top suda yüzer, yanında E — al. Renkleri terzihanedeki armandan"
