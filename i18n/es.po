@@ -22308,10 +22308,6 @@ msgstr "hacen falta dos quemadores: el núcleo mezcla sus rayos"
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "al lado del núcleo o en línea con él"
 
-#: scripts/world/arc_goal.gd
-msgid "это топливо для горелки"
-msgstr "es combustible para el quemador"
-
 #: scripts/world/beams.gd
 msgid "Белый"
 msgstr "Blanco"
@@ -25561,6 +25557,18 @@ msgstr "Feria · nuevo récord de la granja: %d pts de promedio en tres turnos. 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "La feria ha cambiado. Consulta el diario."
+
+#: scripts/world/ore_goal.gd
+msgid "глубина подходит — копай вбок"
+msgstr "buena profundidad: cava hacia los lados"
+
+#: scripts/world/ore_goal.gd
+msgid "жила уже видна — иди по стрелке"
+msgstr "veta ya vista: sigue la flecha"
+
+#: scripts/world/ore_goal.gd
+msgid "жилы — с глубины %d, ты на %d"
+msgstr "vetas desde la profundidad %d, tú en %d"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"

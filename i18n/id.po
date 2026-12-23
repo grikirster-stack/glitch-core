@@ -22288,10 +22288,6 @@ msgstr "perlu dua pembakar: inti mencampur sinarnya"
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "di sebelah inti atau segaris dengannya"
 
-#: scripts/world/arc_goal.gd
-msgid "это топливо для горелки"
-msgstr "ini bahan bakar pembakar"
-
 #: scripts/world/beams.gd
 msgid "Белый"
 msgstr "Putih"
@@ -25538,6 +25534,18 @@ msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelum
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Bazar berubah. Lihat jurnal."
+
+#: scripts/world/ore_goal.gd
+msgid "глубина подходит — копай вбок"
+msgstr "kedalaman pas — gali ke samping"
+
+#: scripts/world/ore_goal.gd
+msgid "жила уже видна — иди по стрелке"
+msgstr "urat sudah terlihat — ikuti panah"
+
+#: scripts/world/ore_goal.gd
+msgid "жилы — с глубины %d, ты на %d"
+msgstr "urat mulai kedalaman %d, kamu di %d"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"

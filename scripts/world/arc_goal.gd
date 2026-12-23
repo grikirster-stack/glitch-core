@@ -16,6 +16,9 @@ extends RefCounted
 const NEAR: int = 8
 ## Сундук дальше стольких клеток от ядра карточка не вспоминает.
 const CHEST_CELLS: int = 40
+## Котик ниже ядра больше чем на столько клеток — он в шахте: топливо просим сразу на все дуги
+## этого цвета. За кристаллом до 76 клеток вниз, а нужен он трём дугам — иначе три спуска.
+const MINE_CELLS: int = 12
 
 ## Топливо цвета: [предмет, «накопай», «положи», сколько его нужно на смесь]. Уголь горит 22 с, медная
 ## руда — 15: с одной штукой первая горелка гаснет, пока котик заряжает и крутит вторую.
@@ -133,15 +136,39 @@ static func _burner_step(p, arc: int, second: bool, core_at: Vector2) -> Diction
 ## Топлива цвета color в рюкзаке мало: взять из сундука или накопать ({} — хватает).
 static func _fetch_step(p, arc: int, color: int) -> Dictionary:
 	var item: int = FUEL[color][0]
-	var need: int = FUEL[color][3] if arc > 2 else 1
+	var need: int = _fuel_of(arc, color)
 	var have: int = p.inv.count_of(item)
+	var short: bool = have < need
+	if _in_mine(p):
+		need = fuel_left(color)
 	if have >= need:
 		return {}
-	var chest: Dictionary = _chest_step(item, arc)
+	var chest: Dictionary = _chest_step(item, arc) if short else {}
 	if not chest.is_empty():
 		return chest
-	return {"text": FUEL[color][1], "icon": item, "have": have, "need": need, "at": Vector2.INF,
-			"detail": _how(arc, "это топливо для горелки")}   # i18n: таблица
+	return {"text": FUEL[color][1], "icon": item, "have": have, "need": need, "at": OreGoal.seen_at(p, item),
+			"detail": _how(arc, OreGoal.words(p, item))}
+
+
+## Сколько топлива цвета color просит дуга arc (0 — в ней нет такого цвета).
+static func _fuel_of(arc: int, color: int) -> int:
+	if (Game.CORE_ARC_COLOR[arc] & color) == 0:
+		return 0
+	return FUEL[color][3] if arc > 2 else 1
+
+
+## Сколько топлива этого цвета нужно на все дуги, что ещё не горят.
+static func fuel_left(color: int) -> int:
+	var sum: int = 0
+	for arc in 6:
+		if (Game.arc_need() & ~Game.core_arcs & (1 << arc)) != 0:
+			sum += _fuel_of(arc, color)
+	return sum
+
+
+## Котик в шахте под ядром — поднимется, и карточка поведёт зажигать с тем, что накопал.
+static func _in_mine(p) -> bool:
+	return World.world_to_cell(p.global_position).y - Game.core_cell.y > MINE_CELLS
 
 
 ## Вещь лежит в сундуке неподалёку — взять оттуда ({} — не лежит).

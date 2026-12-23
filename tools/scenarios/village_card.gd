@@ -65,7 +65,7 @@ func _five_cats() -> void:
 		var plant: Plant = Game.voyage._nearest_source_plant(item)
 		if item == IDs.I.CRYSTAL:
 			ok("кристаллы — без стрелки, строкой — где копать", not hud.card_at.is_finite()
-					and hud.tracker_detail.begins_with("Копай жилы"), _seen())
+					and hud.tracker_detail.begins_with("Жилы — с глубины "), _seen())
 		elif item == IDs.I.FLOWER and plant != null:
 			ok("цветы — стрелка к кусту с цветами", plant.kind == "bush" and hud.card_at == plant.reach_point(), _seen())
 		helped.append(int(ask["who"]))
