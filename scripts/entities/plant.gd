@@ -254,6 +254,12 @@ static func is_low(k: String) -> bool:
 	return bool(info(k).get("low", false))
 
 
+## Растение без ствола и кроны (колоски, цветочный куст): соседям не тесно, и ростку хватает ряда
+## над клеткой (World.seed_denial).
+static func is_short(k: String) -> bool:
+	return k == "bush" or is_low(k)
+
+
 ## Ник посадившего из записи (сеть, сохранение): годится только настоящий ник — длина, знаки
 ## и фильтр слов те же, что у ника игрока (Net.nick_error). Остальное — "".
 static func clean_by(raw) -> String:

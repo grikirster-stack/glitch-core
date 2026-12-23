@@ -274,6 +274,33 @@ func _stocked_from(plan: Array, k: int) -> int:
 	return -1
 
 
+## Товары «с полки», которые этому хозяину уже под силу: их спрашивают и без запаса (Farm.make_plan).
+## Каучук — когда у хозяина растёт роща: RUBBER_GROVE взрослых деревьев, посаженных им самим (где
+## угодно) или другим котиком не дальше RUBBER_NEAR клеток от прилавка. Ребёнок вырастил два дерева, а сок
+## не спросили ни разу (запись прогона, 23.12.2026). Дикие деревья у лагеря не в счёт: новичок ещё не
+## знает, что с ними делать.
+const RUBBER_GROVE: int = 2
+const RUBBER_NEAR: int = 40
+
+
+func open_goods() -> Array:
+	if not Biomes.rubber_grows(World.biome):
+		return []
+	var hero = _owner_hero()
+	var nick: String = String(hero.nick) if hero != null and hero.get("nick") != null else ""
+	var trees: int = 0
+	for p in World.plants:
+		if not is_instance_valid(p) or (p as Plant).kind != "rubber" or not (p as Plant).alive or not (p as Plant).grown():
+			continue
+		var mine: bool = nick != "" and (p as Plant).by == nick
+		var off: Vector2i = World.world_to_cell((p as Plant).global_position) - cell
+		if mine or ((p as Plant).by != "" and maxi(absi(off.x), absi(off.y)) <= RUBBER_NEAR):
+			trees += 1
+			if trees >= RUBBER_GROVE:
+				return [IDs.I.LATEX]
+	return []
+
+
 ## Продавец за прилавком или идёт сюда: не спит и получил рыбку за смену.
 func seller_active() -> bool:
 	return seller != null and seller.worker > 0 and (seller.state == Workplace.St.IDLE
@@ -338,7 +365,7 @@ func _refresh() -> void:
 		why = Why.FAR
 	else:
 		if int(st["day"]) != Game.day_number:
-			Farm.roll_day(owner_uid, Game.day_number, stock())
+			Farm.roll_day(owner_uid, Game.day_number, stock(), open_goods())
 			_rng.seed = hash([cell, Game.day_number, World.world_seed])
 			_next_t = _rng.randf_range(float(Balance.STALL_FIRST[0]), float(Balance.STALL_FIRST[1]))
 		if Game.is_night():
@@ -361,7 +388,8 @@ func _refresh() -> void:
 		_tell_wait(st)
 	# Прогноз — когда сегодняшние покупатели кончились: вечером и ночью.
 	var show: bool = why == Why.NIGHT or why == Why.DONE or ((why == Why.OPEN or why == Why.CLOSED) and Game.is_dusk())
-	forecast = Farm.forecast(owner_uid, {} if Farm.has_next(owner_uid) else stock()) if show else []
+	forecast = [] if not show else (Farm.forecast(owner_uid) if Farm.has_next(owner_uid) \
+			else Farm.forecast(owner_uid, stock(), open_goods()))
 	# Есть ли заказ покупателя в сундуках рядом: без хозяина тот, кому нечего продать, ждёт
 	# без обид (_tick_queue), а клиенту это уходит записью сети.
 	for c in queue:
@@ -479,7 +507,7 @@ func _ask_for_carried(plan: Array, k: int) -> void:
 	if int(spare.call(id0)) >= int(plan[k][1]) or _stocked_from([plan[k]], 0) == 0:
 		return
 	var order: Array = Farm.carried_order(World.biome, Farm.stars(int(Farm.state(owner_uid)["hearts"])),
-			int(plan[k][2]), spare)
+			int(plan[k][2]), spare, open_goods())
 	if not order.is_empty():
 		plan[k] = order
 
@@ -699,7 +727,10 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: in
 					Color(0.75, 1.0, 0.7))
 	var moved_to_wallet: bool = Game.give_fish(hero, to_hero, "", 0, "stall")
 	var arrival: int = int(res["pay"]) - (0 if moved_to_wallet else to_hero)
-	if by_seller:
+	# В зачёт ярмарки (ADR-034) — всё, что прилавок продал из сундука: продавец или покупатель сам.
+	# Раньше без продавца смена давала ноль, хотя хозяйство стояло и рыбки шли (запись прогона ребёнка,
+	# 23.12.2026: прилавок 6, ярмарка 0). Продажа из лап — труд хозяина, её не считаем.
+	if not by_hand:
 		Game.fair.record(owner_uid, "stall", arrival)
 	if crop >= 0:
 		Game.rivalry.note_market_sale(Game.day_number, arrival, crop == int(c["n"]))

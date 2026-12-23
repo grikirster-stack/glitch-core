@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## Там же — свой пруд: он выкопан, налит, удочка стоит, рыбак нанят, а рыба в пустой воде сама не
 ## заводится. Слова об этом у удочки были (WorkRod.STOCK_HOW), дороги — ведро, озеро, удочка у озера —
-## ребёнок не нашёл. Карточка ведёт по ней: ведро → вода → поймать у озера → выпустить, и так дважды.
+## ребёнок не нашёл. Карточка ведёт по ней: есть две рыбки — выпустить их у удочки (E), а нет — ведро →
+## вода → поймать у озера → выпустить, и так дважды.
 ##
 ## Один шаг карточка держит не дольше KEEP_SEC: не заинтересовал — она возвращается к складу. Дело
 ## сдвинулось (прибавилось руды, сделан слиток) — счёт времени заново.
@@ -310,6 +311,10 @@ static func _pond_step(p, r: WorkRod) -> Dictionary:
 	var fry: Dictionary = {"have": r.fish_n, "need": int(Balance.FISH_MIN)}
 	if p.inv.count_of(IDs.I.BUCKET_FISH) > 0:
 		return out.merged(fry).merged({"text": "Выпусти рыбку в пруд", "at": World.cell_to_world(pond),   # i18n: таблица
+				"done": done + FRY_READY, "detail": Tr.s("Двух хватит — дальше рыба разведётся сама")})
+	# Рыбки в копилке или в кошельке — ведро и озеро ни к чему: E у удочки выпускает двух.
+	if r.fish_n < 1 and r.stock_from(p) != "":
+		return out.merged(fry).merged({"text": "Выпусти двух рыбок у удочки", "at": World.cell_to_world(r.cell),   # i18n: таблица
 				"done": done + FRY_READY, "detail": Tr.s("Двух хватит — дальше рыба разведётся сама")})
 	var rod: WorkRod = _free_rod(p, r)
 	var lake: Vector2i = _fish_lake(pond)

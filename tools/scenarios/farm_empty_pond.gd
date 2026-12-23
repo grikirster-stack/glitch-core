@@ -3,7 +3,9 @@ extends ScenarioBase
 ## пруд, налил воды, поставил удочку, нанял рыбака, поставил копилку и корзину без сундука — и две
 ## смены рыбаки брали по рыбке, не принося ничего, а как завести рыбу, он не понял.
 ##  * удочка с работником у пустого пруда: подсказка и строка по E — «в пруду нет рыбы», а не
-##    «рыбы мало»; E говорит, как завести рыбу (WorkRod.STOCK_HOW); у удочки без работника — то же;
+##    «рыбы мало»; рыбок нигде нет — E говорит, как завести рыбу (WorkRod.STOCK_HOW);
+##  * две рыбки в копилке — E выпускает их в пустой пруд, и он оживает; пока рыба есть, E их не тратит;
+##  * рыбак сам кормит рыбу плодом из сундука рядом, последний плод не трогает;
 ##  * новая смена: рыбак у пустого пруда рыбку за смену не берёт и ждёт дела, а не «рыбку»;
 ##  * рыба в пруду появилась — рыбак берёт рыбку за смену и идёт ловить;
 ##  * «рыбы мало» — дело будет само: за смену платят, как раньше;
@@ -44,11 +46,19 @@ func run() -> void:
 	await wait(2.5)
 	ok("рыбак у пустого пруда ждёт: «в пруду нет рыбы», а не «рыбы мало»", rod.state == Workplace.St.IDLE
 			and rod.why == Workplace.Why.NOTHING and rod.status_line().contains("в пруду нет рыбы")
-			and rod.logic_hint().contains("в пруду нет рыбы") and not rod.status_line().contains("рыбы мало"),
+			and rod.logic_hint().contains("Рыбы нет") and not rod.status_line().contains("рыбы мало"),
 			"%s | %s" % [rod.status_line(), rod.logic_hint()])
 	UI.hud.clear_notes()
 	rod.interact(player)
-	ok("E у удочки с рыбаком — как завести рыбу", note_has(Tr.shown(WorkRod.STOCK_HOW)), " | ".join(PackedStringArray(note_texts())))
+	ok("E у удочки с рыбаком — две рыбки из копилки ушли в пруд", note_has("Две рыбки из копилки") and pail.fish == 8
+			and rod.fish_n == 2, "в копилке %d, рыб %d | %s" % [pail.fish, rod.fish_n, " | ".join(PackedStringArray(note_texts()))])
+	rod.interact(player)
+	ok("рыба в пруду есть — E копилку не трогает", pail.fish == 8 and rod.fish_n == 2, "в копилке %d" % pail.fish)
+	pail.fish = 10
+	rod._carry = 0
+	rod._go(Workplace.St.IDLE, Workplace.Why.NONE)
+	rod.body()["fish"] = 0.0
+	rod._look()
 	# Новая смена: рыбка за смену ещё не взята.
 	Game.day_number += 1
 	var waited: bool = await wait_until(func() -> bool: return rod.state == Workplace.St.IDLE and rod._no_work == Workplace.Why.NOTHING,
@@ -63,6 +73,7 @@ func run() -> void:
 	var working: bool = await wait_until(func() -> bool: return rod.state == Workplace.St.WORK, 4.0)
 	ok("рыба в пруду — рыбак берёт рыбку за смену и идёт ловить", paid and working and pail.fish == 10 - Balance.WORKER_PAY,
 			"в копилке %d, состояние %d" % [pail.fish, rod.state])
+	_feeds(rod)
 	# «Рыбы мало» — дело будет само: за смену платят, как раньше.
 	rod._carry = 0
 	rod._go(Workplace.St.IDLE, Workplace.Why.NONE)
@@ -77,13 +88,47 @@ func run() -> void:
 	finish()
 
 
-## Удочка без работника у пустого пруда: E — то же объяснение.
+## Удочка без работника у пустого пруда, а рыбок нет ни в копилке, ни в кошельке: E объясняет.
 func _free_rod(rod: WorkRod) -> void:
+	var pail: FishPail = rod.linked_pail()
+	pail.fish = 1
+	var purse: int = Game.wallet()
+	if purse > 0:
+		Profile.spend_fish(purse, "", Game.fish_account())
 	UI.hud.clear_notes()
 	rod.interact(player)
-	ok("E у свободной удочки у пустого пруда — как завести рыбу", note_has(Tr.shown(WorkRod.STOCK_HOW)),
+	ok("рыбок нет — E у удочки говорит, как завести рыбу", note_has(Tr.shown(WorkRod.STOCK_HOW)) and rod.fish_n == 0 and pail.fish == 1,
 			" | ".join(PackedStringArray(note_texts())))
+	Profile.add_fish(3, "", Game.fish_account())
+	rod.interact(player)
+	ok("копилка пуста, рыбки в кошельке — E выпускает их", rod.fish_n == 2 and Game.wallet() == 1 and pail.fish == 1,
+			"рыб %d, в кошельке %d" % [rod.fish_n, Game.wallet()])
+	Profile.spend_fish(Game.wallet(), "", Game.fish_account())
+	if purse > 0:
+		Profile.add_fish(purse, "", Game.fish_account())
+	pail.fish = 10
+	rod.body()["fish"] = 0.0
+	rod._look()
 	await wait(0.1)
+
+
+## Сундук с вишней у удочки: на новой ходке рыбак берёт одну и кормит рыбу; последнюю не берёт.
+func _feeds(rod: WorkRod) -> void:
+	var chest: Chest = put_machine("Chest", Vector2i(_bx + 4, _row), 0) as Chest
+	if chest == null:
+		ok("сундук у удочки поставлен", false)
+		return
+	chest.slots[0] = ItemStack.new(IDs.I.CHERRY, 2)
+	rod.body()["fed"] = 0.0
+	rod.body()["fish"] = 2.5
+	rod._start_trip()
+	ok("рыбак покормил рыбу вишней из сундука", float(rod.body()["fed"]) > 0.0 and Stall.chest_count(chest, IDs.I.CHERRY) == 1,
+			"корма на %.0f с, вишен %d" % [float(rod.body()["fed"]), Stall.chest_count(chest, IDs.I.CHERRY)])
+	rod.body()["fed"] = 0.0
+	rod._start_trip()
+	ok("последнюю вишню рыбак не берёт", Stall.chest_count(chest, IDs.I.CHERRY) == 1 and float(rod.body()["fed"]) <= 0.0)
+	Stall.chest_take(chest, IDs.I.CHERRY, 1)
+	remove_machine(chest.cell)
 
 
 ## Корзина без сундука: на новой смене рыбку не берёт, строка — чего не хватает.

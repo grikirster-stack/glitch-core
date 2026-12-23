@@ -365,8 +365,8 @@ func _join(hero, uid: int) -> void:
 	_next_id += 1
 
 
-## Первое дело участника — то, что у хозяина uid уже работает: удочка с рыбаком (0), иначе прилавок с
-## продавцом (1), иначе почтовая площадка (2); ничего нет — пруд. Раньше всем ставили пруд, и игрок с
+## Первое дело участника — то, что у хозяина uid уже работает: удочка с рыбаком (0), иначе прилавок (1;
+## продавец не нужен: покупатель берёт из сундука сам), иначе почтовая площадка (2); ничего нет — пруд. Раньше всем ставили пруд, и игрок с
 ## одним прилавком смену за сменой не брал бонус: журнал звал его «ещё 3 по делу «Пруд»» и «начни с
 ## удочки» (зонд вражды по сети, #1516).
 static func working_lane(uid: int) -> int:
@@ -379,7 +379,7 @@ static func working_lane(uid: int) -> int:
 			continue
 		if m is WorkRod and int(m.worker) > 0:
 			lanes[0] = true
-		elif m is Stall and m.seller != null and int(m.seller.worker) > 0:
+		elif m is Stall:
 			lanes[1] = true
 		elif m is MailPad:
 			lanes[2] = true
@@ -1277,7 +1277,8 @@ func dawn(day: int, skipped: bool = false) -> void:
 ## Строка рассвета за смену с нулём очков: почему ноль и с чего начать (хост, для Tr.pack). Раньше
 ## она говорила только «за смену 0 очк.»: ребёнок три смены подряд держал рыбака у пустого пруда и
 ## троих работников без дела и не знал, что не так (сохранение 21.12.2026, день 10). Причина — одна,
-## первая по порядку: зарплаты, пустой пруд, удочка без рыбака, дел ещё нет; остальное — в журнале.
+## первая по порядку: зарплаты, прилавок продавал только из лап, пустой пруд, прилавок ничего не
+## продал, удочка без рыбака, дел ещё нет; остальное — в журнале.
 static func zero_line(uid: int, cash: Array) -> String:
 	var counted: int = int(tally(cash, 0)["counted"])
 	if counted > 0:
@@ -1286,6 +1287,7 @@ static func zero_line(uid: int, cash: Array) -> String:
 	var fishers: int = 0
 	var dry: int = 0   # рыбаки у воды, где рыбы нет
 	var trade: bool = false
+	var shop: Stall = null
 	for m in World.machines.values():
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
 			continue
@@ -1300,8 +1302,15 @@ static func zero_line(uid: int, cash: Array) -> String:
 					dry += 1
 		elif m is Stall or m is MailPad:
 			trade = true
+			if m is Stall:
+				shop = m
+	var sold: int = Farm.stall_on(uid, Game.day_number - 1) if shop != null else 0
+	if sold > 0:
+		return Tr.pack("Ярмарка · 0 очк. за смену: рыбок с прилавка — %d, но проданы из лап. Клади товар в сундук рядом.", [sold])
 	if fishers > 0 and dry == fishers:
-		return Tr.pack("Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд.", [])
+		return Tr.pack("Ярмарка · 0 очк. за смену: в воде нет рыбы. Подойди к удочке и выпусти двух рыбок из копилки.", [])
+	if shop != null and fishers == 0:
+		return Tr.pack("Ярмарка · 0 очк. за смену: прилавок ничего не продал. Положи заказ в сундук рядом с ним.", [])
 	if not trade and rods > 0 and fishers == 0:
 		return Tr.pack("Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам.", [])
 	if not trade and rods == 0:

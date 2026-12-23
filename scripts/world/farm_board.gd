@@ -502,7 +502,7 @@ static func _fair_worker_for(job: Workplace, on_shift: Array) -> bool:
 
 
 static func _fair_shop_route(stall: Stall, can_sell: bool, open: bool) -> Dictionary:
-	var tip: String = Tr.s("В раунд идут только продажи работника. Проверь товар у прилавка.")
+	var tip: String = Tr.s("В раунд идут продажи из сундука. Проверь товар у прилавка.")
 	if not open:
 		match stall.why:
 			Stall.Why.NIGHT:
@@ -513,7 +513,8 @@ static func _fair_shop_route(stall: Stall, can_sell: bool, open: bool) -> Dictio
 				tip = Tr.s("на сегодня все пришли")
 	elif not can_sell:
 		if stall.seller.worker == 0:
-			tip = Tr.s("Для зачёта нужен продавец. Продажи из лап не считаются.")
+			tip = Tr.s("Будь рядом или найми продавца. Продажи из лап не считаются.") if stall.has_chest \
+					else Tr.s("Поставь сундук у прилавка. Продажи из лап не считаются.")
 		else:
 			var bank: FishPail = stall.seller.linked_pail()
 			if bank != null and not stall.seller.pay_ready():
@@ -563,7 +564,9 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 	var shop_owned: bool = stall != null and stall.why != Stall.Why.SPARE and stall.why != Stall.Why.NOBODY
 	var shop_open: bool = shop_owned and not night and (stall.why in [Stall.Why.OPEN, Stall.Why.FAR] \
 			or not stall.waiting().is_empty())
-	var shop_ready: bool = shop_open and _fair_worker_for(stall.seller, on_shift)
+	# Без продавца покупатель берёт товар из сундука сам, пока хозяин рядом (Stall._serve_from_chest).
+	var self_serve: bool = shop_open and stall.seller.worker == 0 and stall.has_chest and stall.why != Stall.Why.FAR
+	var shop_ready: bool = shop_open and (self_serve or _fair_worker_for(stall.seller, on_shift))
 	var lane_mask: int = Fair.POND_LANE if not live_rods.is_empty() else 0
 	if shop_ready:
 		lane_mask |= Fair.STALL_LANE
@@ -1177,7 +1180,7 @@ static func _rivalry_route(places: Array) -> Dictionary:
 			return _row(IDs.I.FISH_PAIL, Tr.s("Копилка"), Tr.s("Освободи место в копилке для улова."), Mark.INFO, "",
 					bank.cell if bank != null else rod.cell)
 		elif rod.fish_n == 0:
-			advice = Tr.s("Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда.")
+			advice = Tr.s("Пруд пуст. Подойди к удочке и выпусти двух рыбок из копилки.")
 		elif rod.worker <= 0 and Workers.pool_size(rod) == 0:
 			advice = Tr.s("Расколдуй котика, чтобы он рыбачил сам.")
 		elif rod.fish_n < Balance.FISH_MIN:
@@ -1884,7 +1887,7 @@ static func _waters(places: Array) -> Dictionary:
 			# Пустой пруд сам не оживает: прирост — доля от рыб, что в нём есть (Fishery.growth). Совет
 			# «дай подрасти или покорми» отправлял ждать у воды, где ждать нечего (сохранение ребёнка,
 			# 21.12.2026: рыбак у пустого пруда, рядом зов «?» с этим советом).
-			text += Tr.s(": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда")
+			text += Tr.s(": подойди к удочке и выпусти двух рыбок из копилки — расплодятся")
 			mark = Mark.ASK
 			why = "пруд пуст"   # i18n: нет — ключ зова
 		elif float(r.fish_n) < Balance.FISH_MIN:
