@@ -932,6 +932,10 @@ func _blast_undo() -> void:
 	await _frames(30)
 	was = World.tiles.duplicate()
 	var trees: Array = World.plants.map(func(p) -> bool: return is_instance_valid(p) and bool(p.alive))
+	for i in Game.flora.size():
+		if bool(trees[i]):
+			Game.flora[i] = int(Plant.info(World.plants[i].kind).get("max", 0))
+	var ripe: Array = Game.flora.duplicate()
 	var sky: Dictionary = World.sky_cut.duplicate()
 	var set_up: bool = ed.use(top)
 	await _boom(top)
@@ -944,6 +948,11 @@ func _blast_undo() -> void:
 	ok("атомный взрыв отменяется так же: порода, деревья, небо и сама бомба",
 			set_up and dug > 500 and left == 0 and trees_now == trees and World.sky_cut == sky and World.machines.get(top) is AtomBomb,
 			"изменено %d, не вернулось %d" % [dug, left])
+	var fell: int = 0
+	for i in ripe.size():
+		if int(ripe[i]) > 0 and int(Game.flora[i]) < int(ripe[i]):
+			fell += 1
+	ok("деревья после отмены взрыва — с теми же плодами", fell == 0, "без плодов %d" % fell)
 	var wrong_back: int = _wall_mismatch()
 	ok("фон за воронкой: небо открылось, а после отмены в пещерках снова тёмная стена",
 			cut > World.sky_cut.size() and wrong_open == 0 and wrong_back == 0,
