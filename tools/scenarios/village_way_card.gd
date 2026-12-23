@@ -108,6 +108,7 @@ func _sky() -> void:
 		if at != Vector2i(way.x, way.z) or not hud.tracker_detail.begins_with("Наверх, к лиане · Поручение · "):
 			lost.append("%s → %s %s" % [mine, at, hud.tracker_detail])
 	ok("в шахте под лианой: стрелка — к её низу, строка — «Наверх, к лиане»", lost.is_empty(), "; ".join(lost))
+	await _mine(way)
 	stand_at_cell(Vector2i(way.x, way.z))
 	await wait(0.2)
 	# Игрок держит W, пока стрелка не повернёт к жителю.
@@ -136,6 +137,54 @@ func _sky() -> void:
 		if is_instance_valid(p) and p.grown() and not p.no_chop and p != World.yard_apple and int(Plant.info(p.kind)["logs"]) > 0:
 			least = mini(least, World.way_steps(_cell(), World.world_to_cell(p.global_position)))
 	ok("под островом ближнее дерево — по шагам, а не по прямой", got == least, "%d и %d" % [got, least])
+
+
+## На дне шахты шириной в три клетки, в лапе камень: карточка зовёт наверх — плашка говорит про
+## присоски. Залез HUD.HINT_CLIMB_TIMES раз — больше не говорит. На траве и пока за рудой — тоже.
+func _mine(way: Vector3i) -> void:
+	var depth: int = 18
+	var x: int = way.x + 8
+	var top: int = World.surface[x]
+	for y in range(top - 4, top + depth + 2):
+		for cx in range(x - 3, x + 4):
+			World.set_tile(cx, y, IDs.T.DIRT if y >= top and (absi(cx - x) > 1 or y > top + depth) else IDs.T.AIR)
+	player.inv.add(IDs.I.STONE, 20)
+	for s in Inventory.HOTBAR_MAX:
+		if player.inv.get_slot(s).id == IDs.I.STONE:
+			player.inv.selected = s
+	var was: int = player.wall_climbs
+	player.wall_climbs = 0
+	stand_at_cell(Vector2i(x, top + depth))
+	await wait(0.3)
+	_aim()
+	ok("на дне шахты с грузом, в лапе камень — «Прижмись к стене…»", player.on_ground
+			and hud._compute_hint(player.global_position) == tr(HUD.HINT_HOLE),
+			"%s · %s" % [hud._compute_hint(player.global_position), hud.card_text])
+	var at0: Vector2 = hud.card_at
+	hud.card_at = Vector2.INF
+	ok("карточка никуда не ведёт — плашки нет", hud._compute_hint(player.global_position) != tr(HUD.HINT_HOLE))
+	hud.card_at = at0
+	var secs: PackedStringArray = []
+	for k in HUD.HINT_CLIMB_TIMES:
+		stand_at_cell(Vector2i(x, top + depth))
+		await wait(0.3)
+		var t0: float = Game.game_time
+		hold(KEY_D)
+		var out: bool = await _climb(KEY_W, func() -> bool: return _cell().y < top, 8.0)
+		release(KEY_D)
+		secs.append("%.1f" % (Game.game_time - t0) if out else "не вылез")
+	ok("к стене и прыжок — вылез из шахты в %d клеток" % depth, not secs.has("не вылез"), ", ".join(secs))
+	stand_at_cell(Vector2i(x, top + depth))
+	await wait(0.3)
+	ok("освоился — плашки про стену больше нет", player.wall_climbs >= HUD.HINT_CLIMB_TIMES
+			and hud._compute_hint(player.global_position) != tr(HUD.HINT_HOLE), "подъёмов %d" % player.wall_climbs)
+	player.wall_climbs = 0
+	stand_at_cell(Vector2i(way.x, way.z))
+	await wait(0.2)
+	_aim()
+	ok("на траве про стену не говорим", hud._compute_hint(player.global_position) != tr(HUD.HINT_HOLE),
+			hud._compute_hint(player.global_position))
+	player.wall_climbs = was
 
 
 ## За рудой с острова: карточка — «Вниз по лиане», стрелка — вдоль неё до самой земли. У верха лианы

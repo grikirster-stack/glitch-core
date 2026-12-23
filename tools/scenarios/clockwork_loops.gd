@@ -467,7 +467,7 @@ func _save_load() -> void:
 			"копия %s, образец %s" % [copy.where(), m.where()])
 	ok("готовая программа счётчиков в запись не кладёт", not m.save_state().has("reps"))
 	var odd: ClockworkConsole = ClockworkConsole.new()
-	odd.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "tape": [REPEAT, STEP, END, 0x20, STEP | 0x50],
+	odd.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "tape": [REPEAT, STEP, END, 0x30, STEP | 0x50],
 			"run": RUN, "reps": [99, 7, 7]})
 	ok("кривая запись: «повтори» без числа — два круга, клетка без команды выброшена, счётчик — в пределах",
 			odd.tape_text() == "повтори 2, шаг, конец, шаг" and int(odd._reps[0]) == ClockworkConsole.REP_MAX
@@ -616,9 +616,9 @@ func _layouts() -> void:
 			and absf((wide["clear"] as Rect2).end.x - last_top.end.x) <= 8.0, "%s | %s" % [rep_r, wide["erase"]])
 	var tall: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_TALL), true, true)
 	var rep_t: Rect2 = tall["cmd:%d" % REPEAT]
-	ok("стоя: блоки — третьим рядом палитры, четыре кнопки; «убрать» и «очистить» — под ними",
-			rep_t.position.y > (tall["cmd:%d" % TAKE] as Rect2).end.y and (tall["cmd:%d" % ELSE] as Rect2).position.y == rep_t.position.y
-			and (tall["erase"] as Rect2).position.y > rep_t.end.y and rep_t.size.x >= 88.0
+	ok("стоя: блоки — третьим рядом палитры, «иначе» — в четвёртом, рядом с «убрать» и «очистить»",
+			rep_t.position.y > (tall["cmd:%d" % TAKE] as Rect2).end.y and (tall["cmd:%d" % ELSE] as Rect2).position.y > rep_t.end.y
+			and (tall["erase"] as Rect2).position.y == (tall["cmd:%d" % ELSE] as Rect2).position.y and rep_t.size.x >= 88.0
 			and (tall["slow"] as Rect2).position.y == (tall["stop"] as Rect2).position.y, "%s" % rep_t)
 	var font: Font = ThemeDB.fallback_font
 	var tight: Array = []

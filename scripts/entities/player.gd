@@ -587,6 +587,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	climbing = on_liana or wall_climb or on_trunk
 	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
+	_count_wall_climb(wall_climb)
 	# Улитка (грибное зелье, ADR-029 § 17) липнет к полу, стенам и потолку: своё движение.
 	if is_snail() and not on_liana and not swimming and not lava_here:
 		_snail_crawl(move_dir, jump_held)
@@ -720,6 +721,12 @@ var _ledge_from: float = -INF
 var _ledge_drop_t: float = 0.0
 var _ledge_drop_at: Vector2 = Vector2(0.0, -INF)
 var _down_prev: bool = false
+## Сколько раз герой залез по стене выше, чем запрыгнул бы: после HUD.HINT_CLIMB_TIMES раз плашка
+## о присосках больше не нужна. _wall_from — откуда он взялся за стену (INF — не держится, −INF —
+## этот подъём уже сосчитан).
+var wall_climbs: int = 0
+var _wall_from: float = INF
+const WALL_CLIMB_COUNTED: float = 4.0 * World.TILE
 ## Сколько раз герой встал на уступ и сколько раз спрыгнул с него клавишей (сценарии).
 var ledge_lands: int = 0
 var ledge_drops: int = 0
@@ -728,6 +735,16 @@ var _ledge_told: bool = false
 const LEDGE_DROP_TIME: float = 0.25
 const LEDGE_NOTE: String = "Котик на уступе! Выше — держи W. Ниже — S."   # i18n: таблица
 const LEDGE_NOTE_TOUCH: String = "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."   # i18n: таблица
+
+
+func _count_wall_climb(on_wall: bool) -> void:
+	if not on_wall:
+		_wall_from = INF
+	elif _wall_from == INF:
+		_wall_from = global_position.y
+	elif _wall_from - global_position.y >= WALL_CLIMB_COUNTED:
+		wall_climbs += 1
+		_wall_from = -INF
 
 
 ## Ход сделан (res — ответ World.move_hero): стоит ли герой на уступе, на скате ли, и с
