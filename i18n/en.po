@@ -18112,6 +18112,22 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Colors found: %d of 7"
 
 #: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Place a lamp · the worm fears light"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Tap the worm · or back away"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "The worm fears light: grab a lamp, right-click: place"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "The worm bites: click it to hit. Or back away!"
+
+#: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
 msgstr "The shaper shapes snow: point at a snow block or snow"
 

@@ -222,6 +222,7 @@ func _think(delta: float) -> void:
 		_sniff_t += delta
 		if not _smell_said and treat.has_method("tell"):
 			_smell_said = true
+			WormPets.introduce(treat)
 			treat.tell(Tr.pack("%s принюхивается к лакомству! Подойди и нажми E — угости.", [worm_word()]),
 					Color(1.0, 0.85, 0.9))
 		if _sniff_t > Balance.PET_SNIFF:
@@ -245,6 +246,7 @@ func _think(delta: float) -> void:
 		if not _light_said and hero != null and hero.has_method("tell"):
 			_light_said = true
 			hero.tell(Tr.pack("%s щурится от света и уползает! Фонари его отпугивают.", [worm_word()]), Color(0.85, 0.95, 1.0))
+			WormPets.introduce(hero)   # опасность позади — самое время узнать, что с ним можно дружить
 		if hearts > 0 and _heart_cd <= 0.0:
 			hearts -= 1   # свет пугает и почти ручного: сердечко пропало
 			_heart_cd = Balance.PET_HEART_LOSS_CD
@@ -662,6 +664,16 @@ func worm_name() -> String:
 	return tr(String(style.get("name", "Большой червь")))   # i18n: таблица — имя червя края (BiomeStyle.WORMS)
 
 
+## Ползёт к герою, кусает или отпрянул после удара (подсказка HUD, как спастись). Марионетка
+## клиента свою прогулку от охоты отличает по флагу F_ANGRY: состояния «гуляет» у неё нет.
+func hunting() -> bool:
+	if not alive:
+		return false
+	if net_puppet and (flags & (F_ANGRY | F_WINDUP | F_HURT)) == 0:
+		return false
+	return state == St.HUNT or state == St.BITE or state == St.RECOIL
+
+
 ## То же словом для Tr.pack: имя переведёт тот, кому строку покажут.
 func worm_word() -> String:
 	return Tr.word(String(style.get("name", "Большой червь")))   # i18n: таблица — имя червя края (BiomeStyle.WORMS)
@@ -772,6 +784,7 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 		if hero.has_method("tell"):
 			hero.tell(Tr.pack("%s уполз в глубину и оставил рудный клубок!", [worm_word()]), Color(0.95, 0.85, 1.0))
 		Game.give_fish(hero, Balance.WORM_FISH, "", 0, "worm")
+		WormPets.introduce(hero)
 
 
 ## Рудный клубок: уголь, медь, железо, иногда кристалл.

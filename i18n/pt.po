@@ -18112,6 +18112,22 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Cores encontradas: %d de 7"
 
 #: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Ponha a lanterna · a minhoca teme a luz"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Toque na minhoca · ou se afaste"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "Minhoca teme a luz: pegue a lanterna, botão dir.: pôr"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "A minhoca morde: clique nela para bater. Ou fuja!"
+
+#: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
 msgstr "O modelador molda neve: mire num bloco de neve ou na neve"
 
