@@ -6,6 +6,7 @@ extends ScenarioBase
 ##  * вода в ведре, свободной удочки у озера нет — брёвна, слиток, «Сделай удочку», «Поставь удочку у
 ##    озера»; удочка у рыбной воды стоит — «Поймай рыбку в ведро», стрелка к ней;
 ##  * рыбка в ведре — «Выпусти рыбку в пруд»; выпустил одну — карточка ведёт ко второй; две — всё;
+##  * две рыбки в кошельке или в копилке — «Выпусти двух рыбок у удочки»: ведро ни к чему;
 ##  * пять минут на месте — снова склад; дикое озеро, чужая удочка и пруд, выловленный до последней
 ##    рыбки, — карточка не о пруде;
 ##  * слова шагов на шести языках влезают в карточку.
@@ -25,6 +26,7 @@ var _hud: HUD = null
 var _had: Dictionary = {}
 var _time0: float = 0.0
 var _texts: Dictionary = {}
+var _purse: int = 0
 
 
 func run() -> void:
@@ -53,6 +55,7 @@ func run() -> void:
 		finish()
 		return
 	rod._look()
+	_ready_fish(rod)
 	ok("пруд налит, рыбы нет", rod.fish_cap > 0 and rod.fish_n == 0, "рыб %d из %d" % [rod.fish_n, rod.fish_cap])
 	_bucket()
 	_rod()
@@ -62,6 +65,19 @@ func run() -> void:
 	_words()
 	_cleanup()
 	finish()
+
+
+## Рыбки есть в кошельке — ведро и озеро ни к чему: карточка ведёт к удочке, E выпускает двух.
+## Дальше сценарий идёт без рыбок: дорога с ведром.
+func _ready_fish(rod: WorkRod) -> void:
+	_purse = Game.wallet()
+	if _purse > 0:
+		Profile.spend_fish(_purse, "", Game.fish_account())
+	Profile.add_fish(Balance.FISH_RESTOCK, "", Game.fish_account())
+	ok("рыбки есть — «Выпусти двух рыбок у удочки», стрелка к ней", _look() == "Выпусти двух рыбок у удочки"
+			and _hud.tracker_title == "Пруд ждёт мальков" and _hud.card_at == World.cell_to_world(rod.cell), _seen())
+	Profile.spend_fish(Game.wallet(), "", Game.fish_account())
+	FarmGoal.reset()
 
 
 ## Ведро: руда → слитки → сделать; потом вода.
@@ -244,6 +260,8 @@ func _cleanup() -> void:
 	for id in _had:
 		if int(_had[id]) > 0:
 			player.inv.add(id, int(_had[id]))
+	if _purse > 0:
+		Profile.add_fish(_purse, "", Game.fish_account())
 	Game.game_time = _time0
 	FarmGoal.reset()
 	Game.workers_waiting.clear()

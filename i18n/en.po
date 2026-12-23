@@ -7373,7 +7373,7 @@ msgstr "Put it in a lighthouse (E with it in paw): it reaches farther and hits h
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
-msgstr "The patch's second and third colors become flowers in the crown. No patch — an ordinary tree grows"
+msgstr "Second and third patch colors become flowers in the crown. No patch — an ordinary tree"
 
 #: scripts/core/item_notes.gd
 msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"
@@ -7761,7 +7761,7 @@ msgstr "Wings! Press jump again in the air and your kitty glides"
 
 #: scripts/core/item_notes.gd
 msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
-msgstr "Plant bushes and wheat side by side, leave one block between trees. Underground you can stack garden levels"
+msgstr "Bushes and wheat go side by side; trees, a block apart. Underground you can stack rows"
 
 #: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"

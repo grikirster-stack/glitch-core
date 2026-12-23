@@ -7373,7 +7373,7 @@ msgstr "Ponla en un faro (E con ella en la pata): llega más lejos y golpea más
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
-msgstr "El segundo y tercer color del parche son flores en la copa. Sin parche crecerá un árbol normal"
+msgstr "El 2.º y 3.er color del parche dan flores en la copa. Sin parche, un árbol normal"
 
 #: scripts/core/item_notes.gd
 msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"
@@ -7761,7 +7761,7 @@ msgstr "¡Alas! Pulsa saltar otra vez en el aire y tu gatito planeará"
 
 #: scripts/core/item_notes.gd
 msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
-msgstr "Planta arbustos y espigas pegados; entre árboles deja un bloque. Bajo tierra también crecen por pisos"
+msgstr "Arbustos y espigas pegados, árboles con un bloque entre sí. Bajo tierra, también por pisos"
 
 #: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"
