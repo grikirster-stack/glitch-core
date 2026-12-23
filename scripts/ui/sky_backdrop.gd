@@ -308,6 +308,9 @@ var _focus: float = 0.0
 var _relief: ImageTexture = null
 ## Картинка рельефа: при срезе неба правим в ней только затронутые столбцы.
 var _relief_image: Image = null
+## Столбцы, где на картинке рельефа стоит срез неба: срез убрали (отмена взрыва в редакторе) —
+## стена в них возвращается.
+var _cut_shown: Array = []
 ## Палитры фаз: день, сумерки, ночь — {имя uniform: Color}.
 var _pal: Array[Dictionary] = []
 ## Биом, под который собраны палитры (сменился перелётом — пересобрать).
@@ -745,6 +748,7 @@ func _rebuild_relief() -> void:
 		# Границы биомов считаются от самого рельефа.
 		img.set_pixel(x, 0, Color8(World.wall_top(x) if surf.size() == w else top, _biome_row(x, top, 1), _biome_row(x, top, 2)))
 	_relief_image = img
+	_cut_shown = World.sky_cut.keys()
 	if _relief == null:
 		_relief = ImageTexture.create_from_image(img)
 		_mat.set_shader_parameter("relief", _relief)
@@ -760,9 +764,11 @@ func _update_wall_tops() -> void:
 	if _relief == null or _relief_image == null or _relief_image.get_width() != World.W:
 		_rebuild_relief()
 		return
-	for x: int in World.sky_cut:
+	var columns: Array = World.sky_cut.keys()
+	for x: int in columns + _cut_shown.filter(func(c: int) -> bool: return not World.sky_cut.has(c)):
 		var was: Color = _relief_image.get_pixel(x, 0)
 		_relief_image.set_pixel(x, 0, Color8(World.wall_top(x), was.g8, was.b8))
+	_cut_shown = columns
 	_relief.update(_relief_image)
 
 

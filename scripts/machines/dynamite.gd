@@ -169,6 +169,9 @@ func explode(paced: bool = false) -> void:
 	if Blast.refusal_pack(cell, radius(), uid) != "":
 		snuff()
 		return
+	# Редактор карты: взрыв — шаг отмены, мир до него запоминаем целиком.
+	if Game.editing and is_instance_valid(MapEditor.instance):
+		MapEditor.instance.note_blast(self)
 	_destroyed = true
 	fuse_left = 0.0
 	destroyed.emit(self)
@@ -225,6 +228,8 @@ func _may_snuff(p) -> bool:
 
 ## Что слышит тот, кто поджёг фитиль.
 func lit_note() -> String:
+	if Game.editing:
+		return Tr.pack("Фитиль горит! Взрыв через %d с.", [int(fuse_time())])
 	return Tr.pack("Фитиль горит! Отбеги: взрыв через %d с.", [int(fuse_time())])
 
 

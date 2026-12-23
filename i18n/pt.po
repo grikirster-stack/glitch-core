@@ -10375,6 +10375,14 @@ msgid "Запуск считает хост"
 msgstr "Quem conta o lançamento é o anfitrião"
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "A carga está no lugar. Toque nela para acender o pavio. Dá para desfazer a explosão."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
+msgstr "A carga está no lugar. Clique nela para acender o pavio. Para desfazer a explosão: Ctrl+Z."
+
+#: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
 msgstr "A carga está posta: E acende o pavio; depois afaste-se."
 
@@ -12082,6 +12090,10 @@ msgstr "o último entregue"
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
 msgstr "[E] ou feixe para acender · explode em %d s"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит! Взрыв через %d с."
+msgstr "O pavio está aceso! Explode em %d s."
 
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
@@ -24973,6 +24985,10 @@ msgstr "Esta construção só o mundo põe — ela não está na paleta."
 #: scripts/world/map_editor.gd
 msgid "Тут не посадить: семечку нужна трава или земля и место над ней, а растениям — три клетки друг от друга."
 msgstr "Aqui não dá para plantar: a semente precisa de grama ou terra com espaço em cima, e as plantas, de três casas entre si."
+
+#: scripts/world/map_editor.gd
+msgid "У этой постройки настроек нет."
+msgstr "Esta construção não tem ajustes."
 
 #: scripts/world/map_editor.gd
 msgid "У этой постройки настроек нет. Повернуть — %s."

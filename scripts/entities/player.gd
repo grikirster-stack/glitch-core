@@ -5623,7 +5623,7 @@ func _mouse_raw(btn: int) -> bool:
 	# Курки геймпада: RT — левая кнопка мыши, LT — правая.
 	if _pad_hero() and GamePad.mouse(btn):
 		return true
-	return Input.is_mouse_button_pressed(btn)
+	return UI.mouse_down(btn)
 
 
 # --- «Использовать»: ПКМ и тап по вещи — то же, что E (docs/kids-controls.md) ----------
@@ -6606,7 +6606,14 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				# срабатывала на соседней вещи — на плейтесте собрала яйца из гнезда, а фитиль не
 				# загорелся.
 				var charge: Node2D = World.machines[cell] as Node2D
-				if charge.global_position.distance_to(global_position) < E_MACHINE:
+				# Редактор карты: ни E, ни «отбеги» тут нет — щелчок, и взрыв отменяется.
+				if editing and UI.touch_on:
+					_notify("Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить.", Dynamite.NOTE_LIT,
+							MachineBase.machine_item_id(kind))
+				elif editing:
+					_notify("Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z.", Dynamite.NOTE_LIT,
+							MachineBase.machine_item_id(kind))
+				elif charge.global_position.distance_to(global_position) < E_MACHINE:
 					_notify("Заряд стоит: E — поджечь фитиль, потом отбеги.", Dynamite.NOTE_LIT,
 							MachineBase.machine_item_id(kind))
 				else:

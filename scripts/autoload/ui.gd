@@ -545,6 +545,7 @@ func _input(event: InputEvent) -> void:
 	# Чем играют сейчас — мышью, клавиатурой или геймпадом (docs/adr/0032-gamepad.md): от этого
 	# прицел, курсор и подписи кнопок. До всех ранних возвратов: окно или пауза — тоже ввод.
 	GamePad.note(event)
+	_note_click(event)
 	var pad: int = GamePad.button_of(event)
 	if pad >= 0:
 		if _pad_button(pad):
@@ -1003,6 +1004,40 @@ func open_telescope(p, cabin: bool = false) -> bool:
 	sample.close()
 	clockwork.close()
 	return telescope.open(p, cabin)
+
+
+# ------------------------------------------------------------------ КОРОТКИЙ ЩЕЛЧОК
+
+## Кнопка мыши → кадр игры, когда её нажали, и шаг физики, который это нажатие увидел (−1 — ещё
+## никакой).
+var _clicks: Dictionary = {}
+## Нажатие, которого ни один шаг физики не застал столько кадров игры (был открыт рюкзак,
+## стояла пауза), пропадает: мир не щёлкает сам, когда окно закроют.
+const CLICK_FRAMES: int = 2
+
+
+## Запомнить нажатие мыши. Касание приходит сюда же «мышью» — у пальца свой путь.
+func _note_click(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_clicks[int((event as InputEventMouseButton).button_index)] = [Engine.get_process_frames(), -1]
+
+
+## Кнопка мыши нажата — для мира: герой и редактор карты спрашивают раз в шаг физики. Щелчок
+## короче шага (тачпад, игра подтормозила) кончается раньше, чем его увидят, и клик пропадал —
+## такое нажатие держится ещё ровно один шаг.
+func mouse_down(btn: int) -> bool:
+	var down: bool = Input.is_mouse_button_pressed(btn)
+	if not _clicks.has(btn):
+		return down
+	var click: Array = _clicks[btn]
+	var step: int = Engine.get_physics_frames()
+	if int(click[1]) < 0 and Engine.get_process_frames() - int(click[0]) <= CLICK_FRAMES:
+		click[1] = step
+	if int(click[1]) == step:
+		return true
+	_clicks.erase(btn)
+	return down
 
 
 ## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп, чат или пауза).
