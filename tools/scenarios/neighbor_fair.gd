@@ -460,9 +460,14 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	pad.why = MailPad.Why.READY
 	var old_time: float = Game.time_of_day
 	Game.time_of_day = 0.35
-	var no_seller: String = "Для зачёта нужен продавец. Продажи из лап не считаются."
-	ok("без продавца прилавок не выдаётся за доступный источник очков",
-			_board_has("Пока это цель на бумаге:") and _board_has(no_seller))
+	shop.has_chest = false
+	ok("без сундука и продавца прилавок не выдаётся за доступный источник очков",
+			_board_has("Пока это цель на бумаге:")
+			and _board_has("Поставь сундук у прилавка. Продажи из лап не считаются."))
+	shop.has_chest = true
+	ok("с сундуком прилавок даёт очки и без продавца: покупатель берёт товар сам",
+			_board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Пока это цель на бумаге:"))
+	shop.has_chest = false
 	_check_pond_plan(rod, bank, shop)
 	# Один оплаченный котик может перейти с пустого пруда в лавку — второго нанимать не надо.
 	rod.hire(player, 1)
@@ -479,7 +484,7 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	ok("до выплаты журнал сохраняет 18 очков", _board_has("Прогноз: 18 очк.") and Farm.wages_on(uid, Game.day_number) == 0)
 	bank.put(Balance.WORKER_PAY)
 	shop.seller._try_pay()
-	var shop_tip: String = "В раунд идут только продажи работника. Проверь товар у прилавка."
+	var shop_tip: String = "В раунд идут продажи из сундука. Проверь товар у прилавка."
 	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
 		return ["%s +3" % Tr.s("Прилавок")])
 	ok("одна зарплата дала рабочий путь через прилавок: теперь нужны три рыбки вместо двух",
@@ -1114,7 +1119,8 @@ func run() -> void:
 	var apples: int = player.inv.count_of(IDs.I.APPLE)
 	ok("один честный обмен", _act(Fair.Act.TRADE) and not _act(Fair.Act.TRADE)
 			and player.inv.count_of(IDs.I.WHEAT) == wheat - 2 and player.inv.count_of(IDs.I.APPLE) == apples + 1)
-	ok("выход и вход не обновляют обмен", _act(Fair.Act.LEAVE) and _act(Fair.Act.JOIN) and not _act(Fair.Act.TRADE))
+	ok("выйти с ярмарки и войти заново нельзя — обмен не обновить", not _act(Fair.Act.LEAVE) and not _act(Fair.Act.JOIN)
+			and not _act(Fair.Act.TRADE) and not Game.fair.view(player).is_empty())
 	ok("самому себе вызов не отправить", not _act(Fair.Act.INVITE, Game.fair.view(player)["id"]))
 	ok("сосед ждёт подтверждения", _act(Fair.Act.INVITE, 1) and not _act(Fair.Act.ACCEPT, 2)
 			and _act(Fair.Act.ACCEPT, 1))
@@ -1151,8 +1157,9 @@ func run() -> void:
 	ok("первая победа, ботам начислены очки", me.get("history") == [39] and me["wins"] == 1
 			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"].size() == 1, str(me))
 	Game.fair.dawn(Game.day_number)
-	_dawn(true)
-	ok("повторный и пропущенный рассвет не меняют счёт", Game.fair.view(player).get("history") == [39])
+	Game.day_number += 1   # игроков в мире не было: смена не в счёт (гибель ночью — в счёт, fair_world_rule)
+	Game.fair.dawn(Game.day_number, true)
+	ok("повторный рассвет и рассвет без игроков не меняют счёт", Game.fair.view(player).get("history") == [39])
 	st = Mail.state(uid)
 	st["till"] -= 3
 	Mail.settle_till(uid, st)
@@ -1197,5 +1204,5 @@ func run() -> void:
 	ok("в старой одиночной ярмарке появились дворы и сохранился флаг", Save.apply(first_world)
 			and Game.fair.sites.lots.size() == 2 and Game.fair.view(player).get("flags") == 1
 			and Game.fair.view(player).get("raid_mode") == Fair.RaidMode.SAFE)
-	_act(Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	finish()

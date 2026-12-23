@@ -3526,6 +3526,10 @@ msgid "Деревня котиков «Мурград»"
 msgstr "Kedi köyü “Murgrad”"
 
 #: scripts/autoload/world.gd
+msgid "Дереву тесно: оставь клетку до соседнего дерева"
+msgstr "Ağaca dar: yandaki ağaca bir blok boşluk bırak"
+
+#: scripts/autoload/world.gd
 msgid "До Мурграда ещё %d %s — по табличкам"
 msgstr "Murgrad'a %d %s daha — tabelaları izle"
 
@@ -3641,6 +3645,10 @@ msgstr "Başka bir bitkiye çok yakın"
 #: scripts/autoload/world.gd
 msgid "Смотровая вышка"
 msgstr "Gözetleme kulesi"
+
+#: scripts/autoload/world.gd
+msgid "Тут уже растёт — посади рядом"
+msgstr "Burada zaten bir şey büyüyor — yanına dik"
 
 #: scripts/autoload/world.gd
 msgid "Тут фонтан — посади в стороне"
@@ -7373,8 +7381,8 @@ msgid "Вставь в маяк (E с линзой в лапе) — маяк д�
 msgstr "Deniz fenerine tak (patide mercekle E): fener daha uzağa ulaşır, sert vurur"
 
 #: scripts/core/item_notes.gd
-msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
-msgstr "Armanın 2. ve 3. rengi tepede çiçek açar; nakış çoksa tepe gür olur"
+msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
+msgstr "Armanın ikinci ve üçüncü rengi tepede çiçek olur. Arma yoksa sıradan bir ağaç büyür"
 
 #: scripts/core/item_notes.gd
 msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"
@@ -7761,6 +7769,10 @@ msgid "Крылья! В воздухе нажми прыжок ещё раз —
 msgstr "Kanatlar! Havada zıplamaya bir daha bas — kedi süzülür"
 
 #: scripts/core/item_notes.gd
+msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
+msgstr "Çalı ve başak yan yana, ağaçlar arası bir blok boş. Yer altında kat kat da büyür"
+
+#: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"
 msgstr "Lav semenderi yakmaz: içinde yüzer, dalar. Patiler çalışır — lavın altında cevher kaz"
 
@@ -7919,10 +7931,6 @@ msgstr "Fenere ışın tut: ışın yandıkça çalışır. Ne yapacağına renk
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
 msgstr "Ona yakıcı ya da toplayıcı ışını tut. Işının rengi neyse çiçeğin rengi o olur"
-
-#: scripts/core/item_notes.gd
-msgid "Нашивки нет — дерево вырастет обычным. Ателье — в главном меню"
-msgstr "Arma yok — ağaç sıradan büyür. Terzihane ana menüde"
 
 #: scripts/core/item_notes.gd
 msgid "Не роняй: тебе скажут, сколько раз подряд мячик подлетел. Вдвоём — пасуйте друг другу"
@@ -11896,6 +11904,10 @@ msgid "Пульт: не понимаю ленту · [E] — поправить"
 msgstr "Konsol: şeridi anlamadım · [E] — düzelt"
 
 #: scripts/machines/clockwork_console.gd
+msgid "Рой — блок под котиком уходит в сундук, котик — вниз."
+msgstr "Del — alttaki blok sandığa gider, kedi aşağı iner."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Такой команды котик не знает."
 msgstr "Kedi böyle bir komut bilmiyor."
 
@@ -12091,6 +12103,10 @@ msgstr "kur"
 #: scripts/machines/clockwork_console.gd
 msgid "потолок"
 msgstr "tavan"
+
+#: scripts/machines/clockwork_console.gd
+msgid "рой"
+msgstr "del"
 
 #: scripts/machines/clockwork_console.gd
 msgid "стена"
@@ -14039,6 +14055,10 @@ msgid "%s — рыбе: день она растёт вдвое быстрее."
 msgstr "%s — balığa: bir gün iki kat hızlı büyür."
 
 #: scripts/machines/work_rod.gd
+msgid "[E] — выпустить двух рыбок из копилки"
+msgstr "[E] — kumbaradan iki balık bırak"
+
+#: scripts/machines/work_rod.gd
 msgid "[E] — закинуть удочку: %s"
 msgstr "[E] — olta at: %s"
 
@@ -14051,8 +14071,12 @@ msgid "[E] — покормить рыбу: вырастет быстрее"
 msgstr "[E] — balığı besle: daha hızlı büyür"
 
 #: scripts/machines/work_rod.gd
-msgid "В пруду нет рыбы. Поставь удочку у озера, возьми в лапу ведро воды и поймай рыбку — она попадёт в ведро. Принеси её сюда и выпусти: двух хватит, дальше расплодятся сами."
-msgstr "Gölette balık yok. Bir göl kenarına olta koy, eline su kovası al ve balık tut — balık kovaya girer. Onu buraya getirip bırak: iki tane yeter, sonra kendileri çoğalır."
+msgid "Две рыбки из копилки — в воде! Дай им подрасти: скоро расплодятся, и рыбак примется за дело."
+msgstr "Kumbaradan iki balık suda! Büyümelerini bekle: yakında çoğalırlar ve balıkçı işe koyulur."
+
+#: scripts/machines/work_rod.gd
+msgid "Две твои рыбки — в воде! Дай им подрасти: скоро расплодятся, и удочка заработает."
+msgstr "İki balığın suda! Büyümelerini bekle: yakında çoğalırlar ve olta işe yarar."
 
 #: scripts/machines/work_rod.gd
 msgid "Жди: поплавок нырнёт — жми [E]"
@@ -14083,6 +14107,10 @@ msgid "Рыба сыта: растёт вдвое быстрее"
 msgstr "Balıklar tok: iki kat hızlı büyüyor"
 
 #: scripts/machines/work_rod.gd
+msgid "Рыбак кормит рыбу из сундука: %s. Рыба растёт вдвое быстрее."
+msgstr "Balıkçı balıkları sandıktan besliyor: %s. İki kat hızlı büyüyorlar."
+
+#: scripts/machines/work_rod.gd
 msgid "Рыбка поймана! В воде осталось: %s."
 msgstr "Balık tuttun! Suda kalan: %s."
 
@@ -14091,8 +14119,12 @@ msgid "Рыбка — в ведре с водой! Выпусти её в сво
 msgstr "Balık su kovasında! Onu kendi göletine bırak: canlanması için iki tane yeter."
 
 #: scripts/machines/work_rod.gd
-msgid "Рыбы нет: выпусти сюда мальков из ведра"
-msgstr "Balık yok: buraya kovadan yavru bırak"
+msgid "Рыбы в воде нет. Положи в копилку рядом две рыбки и нажми [E] у удочки: они уйдут в воду и расплодятся. Или принеси рыбку в ведре с водой."
+msgstr "Suda balık yok. Yakındaki kumbaraya iki balık koy ve oltada [E]'ye bas: suya geçip çoğalırlar. Ya da su kovasında balık getir."
+
+#: scripts/machines/work_rod.gd
+msgid "Рыбы нет. [E] — выпустить двух из копилки"
+msgstr "Balık yok. [E] — kumbaradan iki balık bırak"
 
 #: scripts/machines/work_rod.gd
 msgid "Сорвалась!"
@@ -19241,12 +19273,12 @@ msgid "Все птицы в альбоме — со всех краёв Мурр
 msgstr "Bütün kuşlar albümde — Murra'nın her diyarından!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Вы помирились. До рассвета вывеску больше не трогаем."
-msgstr "Barıştınız. Şafağa kadar tabelaya dokunmuyoruz."
+msgid "Вступить сейчас"
+msgstr "Şimdi katıl"
 
 #: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Çık ve sıfırla"
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "Barıştınız. Şafağa kadar tabelaya dokunmuyoruz."
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -19318,8 +19350,8 @@ msgid "Котят спасено: {n}"
 msgstr "Kurtarılan yavru: {n}"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı?"
+msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
+msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı? Katılım kalıcıdır."
 
 #: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
@@ -19414,6 +19446,10 @@ msgstr "Bir kütükle onar ya da oynayarak şafağı bekle. Kalan şafak: %d."
 #: scripts/ui/journal_panel.gd
 msgid "Починить за бревно"
 msgstr "Kütükle onar"
+
+#: scripts/ui/journal_panel.gd
+msgid "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."
+msgstr "Çiftliğin bir vardiyada 3 balık kazanınca panayıra kendisi katılır."
 
 #: scripts/ui/journal_panel.gd
 msgid "Проба с Пушком"
@@ -20641,6 +20677,18 @@ msgid "Язык · Language: %s"
 msgstr "Dil · Language: %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: да"
+msgstr "Komşularla panayır: evet"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: нет"
+msgstr "Komşularla panayır: hayır"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."
+msgstr "Panayır: vardiyada kimin çiftliği daha çok balık kazanır. Sonradan değişmez."
+
+#: scripts/ui/main_menu.gd
 msgid "Ячеек в хотбаре: %d"
 msgstr "Hızlı sıradaki yuva: %d"
 
@@ -21432,6 +21480,11 @@ msgstr "Bellekli anahtar"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Выкопай нишу 5 на 2 поглубже: там больше руды. В огонёк положи уголь."
+msgstr "Derinde 5'e 2'lik bir oyuk kaz: orada cevher daha çok. Kora kömür koy."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Главный огонёк светит в дверь через две заслонки. E по заслонке — режим «ДА»."
 msgstr "Ana kor kapıya iki kapaktan geçerek ışık verir. Kapakta E — “EVET” modu."
 
@@ -21528,6 +21581,11 @@ msgstr "Gece için işçi bir balık daha alır. İş yoksa ya da balık azsa uy
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Забери руду и перенеси пульт: в новом месте он начнёт снова."
+msgstr "Cevheri al ve konsolu taşı: yeni yerde yeniden başlar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Kurmalı casus"
 
@@ -21540,6 +21598,11 @@ msgstr "Kurmalı taşıma"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной сторож"
 msgstr "Kurmalı bekçi"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заводной шахтёр"
+msgstr "Kurmalı madenci"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21652,6 +21715,11 @@ msgstr "Kumbara doldu"
 #: scripts/ui/scheme_book.gd
 msgid "Копилка полна — «мяу!», и лампа горит, пока ты не заберёшь рыбок."
 msgstr "Kumbara doldu: “miyav!” Sen balıkları alana dek lamba yanar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Котик сам копает забой ряд за рядом — руда ложится в сундук."
+msgstr "Kedi sıra sıra kendi kazar — cevher sandığa gider."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21862,6 +21930,11 @@ msgstr "Tek lamba: kırmızı — kumbara dolu, yeşil — sipariş dolmadı."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Он дойдёт до конца поводка: двенадцать клеток вниз. Сундук полон — встанет."
+msgstr "Tasmasının sonuna kadar gider: on iki kare aşağı. Sandık dolarsa durur."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Отстаёшь на ярмарке — пианино мяукает, продавец бежит к прилавку."
 msgstr "Panayırda geridesin: piyano miyavlar, satıcı tezgâha koşar."
 
@@ -21995,6 +22068,11 @@ msgstr "Balık azsa olta dinlenir; çoğalınca balıkçı yine tutar."
 #: scripts/ui/scheme_book.gd
 msgid "Рывок рыбака"
 msgstr "Balıkçının atağı"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Рычаг вниз — котик копает ряд, а мигалка пускает его на следующий, ниже."
+msgstr "Şalteri indir — kedi bir sıra kazar, flaşör de onu alttaki sıraya gönderir."
 
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
@@ -23648,16 +23726,16 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": balık vurmuyor — büyümesini bekle ya da meyveyle besle"
 
 #: scripts/world/farm_board.gd
+msgid ": подойди к удочке и выпусти двух рыбок из копилки — расплодятся"
+msgstr ": oltaya git ve kumbaradan iki balık bırak — çoğalırlar"
+
+#: scripts/world/farm_board.gd
 msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
 msgstr ": gölet küçük, tutulan balığın neredeyse tamamı balıkçının ücretine gidiyor — su ekle, kova: %d"
 
 #: scripts/world/farm_board.gd
 msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
 msgstr ": buradaki balıkçı sayısı %d, ama balık yalnızca birine yetiyor — diğerlerine başka iş bul"
-
-#: scripts/world/farm_board.gd
-msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
-msgstr ": kendiliğinden gelmez — su kovasıyla iki yavru balık tut ve buraya bırak"
 
 #: scripts/world/farm_board.gd
 msgid "А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем."
@@ -23684,12 +23762,16 @@ msgid "Бонус +%d даёт только выбранное дело, а се
 msgstr "+%d bonusu yalnızca seçtiğin iş verir; bugün balıklar “%s” işinden geliyor — yarın için onu seç."
 
 #: scripts/world/farm_board.gd
+msgid "Будь рядом или найми продавца. Продажи из лап не считаются."
+msgstr "Yakında dur ya da satıcı tut. Pençeden satış sayılmaz."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "Kumbaralarda %s%s"
 
 #: scripts/world/farm_board.gd
-msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
-msgstr "Yalnızca işçinin satışları sayılır. Tezgâhtaki stoğu kontrol et."
+msgid "В раунд идут продажи из сундука. Проверь товар у прилавка."
+msgstr "Tura sandıktan satışlar sayılır. Tezgâhın yanındaki malları kontrol et."
 
 #: scripts/world/farm_board.gd
 msgid "Вода у удочки"
@@ -23762,10 +23844,6 @@ msgstr "Bonus için gelir ücretleri aşmalı. Diğer işleri veya masrafların�
 #: scripts/world/farm_board.gd
 msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
 msgstr "Bonus için %d daha kazan: “%s”. Ücretler aynı kalmalı."
-
-#: scripts/world/farm_board.gd
-msgid "Для зачёта нужен продавец. Продажи из лап не считаются."
-msgstr "Puan için satıcı gerekli. Elle yapılan satışlar sayılmaz."
 
 #: scripts/world/farm_board.gd
 msgid "Для налёта нужна своя копилка со свободным местом."
@@ -23953,6 +24031,10 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Baskınlar, atlanmayan bir sonraki şafakta açılır."
 
 #: scripts/world/farm_board.gd
+msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
+msgstr "Baskınlar açık. Sen baskın yaptın: ancak bir şafak sonra yasaklayabilirsin."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Bir göletin yanına olta, yakınına da kumbara koyarak başla."
 
@@ -24125,6 +24207,10 @@ msgid "Поставь корзину, тележку, удочку или вер
 msgstr "Sepet, el arabası, olta ya da çalışma masası koy ve gece bir ninja kedinin büyüsünü boz — çalışmak için kalır."
 
 #: scripts/world/farm_board.gd
+msgid "Поставь сундук у прилавка. Продажи из лап не считаются."
+msgstr "Tezgâhın yanına sandık koy. Pençeden satış sayılmaz."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь удочку у пруда."
 msgstr "Oltayı bir göletin yanına koy."
 
@@ -24218,8 +24304,8 @@ msgid "Пруд кормит двор — три смены с прибылью"
 msgstr "Gölet çiftliği besliyor — üç kârlı gün"
 
 #: scripts/world/farm_board.gd
-msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
-msgstr "Gölet boş. Su kovasıyla iki yavru balık tut ve buraya bırak."
+msgid "Пруд пуст. Подойди к удочке и выпусти двух рыбок из копилки."
+msgstr "Gölet boş. Oltaya git ve kumbaradan iki balık bırak."
 
 #: scripts/world/farm_board.gd
 msgid "Пруд уже подкормлен. Для расширения попробуй отдельный пруд."
@@ -24398,8 +24484,8 @@ msgid "Ты впереди Снежка на %d очк."
 msgstr "Kartopu'nun %d puan önündesin."
 
 #: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "Geridesin. Pes etmek ya da panayırdan çıkmak bayrağı rakibine verir. Hâlâ yetişebilirsin."
+msgid "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Önde değilsin. Pes etmek bayrağı rakibine verir. Hâlâ yetişebilirsin."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -24798,6 +24884,10 @@ msgstr "Su kovasını eline al, sonra oltayı at"
 #: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "Çalışma masası sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти двух рыбок у удочки"
+msgstr "Oltada iki balık bırak"
 
 #: scripts/world/farm_goal.gd
 msgid "Выпусти рыбку в пруд"
@@ -25873,6 +25963,10 @@ msgid "%s вызывает тебя на вражду! Ответь в журн�
 msgstr "%s sana meydan okuyor! Şafaktan önce çiftlik defterinden yanıt ver."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."
+msgstr "Baskın yaptın, şimdi sıra komşunda. Baskınları bir şafak sonra yasaklayabilirsin."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden seç."
 
@@ -26037,6 +26131,10 @@ msgid "Снежок не сдаётся: углубил пруд и посади
 msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı dikti — balıkçısı artık daha çok tutuyor."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»)."
+msgstr "Çiftliğin kendi kendine kazanıyor ve panayıra katıldı! Komşular ve puanlar defterde (J → “Çiftlik”)."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "Çiftliğin kendi kendine kazanıyor! Komşularınla yarış (J → “Çiftlik” → “Panayıra katıl”)."
 
@@ -26053,12 +26151,20 @@ msgid "Тренировка проиграна: очки %d–%d, победы %
 msgstr "Antrenmanı kaybettin: puan %d–%d, galibiyet %d–%d. Kimse bayrak almadı."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: в воде нет рыбы. Подойди к удочке и выпусти двух рыбок из копилки."
+msgstr "Panayır · bu vardiyada 0 puan: suda balık yok. Oltaya git ve kumbaradan iki balık bırak."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
 msgstr "Panayır · bu vardiyada 0 puan: tezgâhtan ve postadan gelen balıklar sayılır. Onlarla başla."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом."
 msgstr "Panayır · bu vardiyada 0 puan: göletten, tezgâhtan ve postadan gelen balıklar sayılır. Göletin yanına olta, yakınına kumbara koyarak başla."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: прилавок ничего не продал. Положи заказ в сундук рядом с ним."
+msgstr "Panayır · bu vardiyada 0 puan: tezgâh hiçbir şey satmadı. Siparişi yanındaki sandığa koy."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
@@ -26069,8 +26175,8 @@ msgid "Ярмарка · 0 очк. за смену: рыбок не пришло
 msgstr "Panayır · bu vardiyada 0 puan: hiç balık gelmedi. Çiftlik defterindeki “?” işaretli satırlar sorunu gösterir."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
-msgstr "Panayır · bu vardiyada 0 puan: göletin boş. Gölde su kovasıyla iki yavru balık tut ve gölete bırak."
+msgid "Ярмарка · 0 очк. за смену: рыбок с прилавка — %d, но проданы из лап. Клади товар в сундук рядом."
+msgstr "Panayır · bu vardiyada 0 puan: tezgâhtan balık — %d, ama pençeden satıldı. Malları yandaki sandığa koy."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
@@ -26091,6 +26197,14 @@ msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Ö
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Panayır değişti. Defteri kontrol et."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
+msgstr "Panayır kalıcıdır: çıkıp puanı sıfırdan başlatamazsın."
+
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "sarmaşıktan aşağı — damarlar yerin altında"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"

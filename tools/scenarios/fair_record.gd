@@ -9,7 +9,7 @@ extends ScenarioBase
 ##  * выше никого нет — лидеру строка про рекорд и флажок; кто-то впереди — прежнее «До обгона…»;
 ##    без счёта, в вызове и после вызова за эту смену строки нет;
 ##  * рассвет после согласия — «Вражда началась · Снежок…», в раундах строка не повторяется;
-##  * «Выйти и сбросить» стирает и рекорд; строки влезают в ленту и журнал телефона на шести языках.
+##  * двор убран с ярмарки — рекорда нет; строки влезают в ленту и журнал телефона на шести языках.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const RECORD_FEED: String = "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
@@ -132,9 +132,9 @@ func run() -> void:
 	Tr.set_language(language, false)
 	ok("строки рекорда и начала вражды влезают в ленту и переведены на шести языках", wide.is_empty(), " | ".join(wide))
 
-	Game.fair.command(player, Fair.Act.LEAVE)
-	ok("«Выйти и сбросить» стирает и рекорд", Game.fair.command(player, Fair.Act.JOIN)["ok"] and _best() == 0)
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
+	ok("двор убран с ярмарки — рекорда нет", Game.fair.command(player, Fair.Act.JOIN)["ok"] and _best() == 0)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 

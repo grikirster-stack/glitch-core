@@ -18,7 +18,7 @@ extends ScenarioBase
 ##    нет сундука; тоннель лентой «повтори 3: копай, шаг»;
 ##  * краска и новые отказы переживают сохранение и доезжают до клиента; кривая запись краски —
 ##    пол чистый;
-##  * окно: команды в палитре (с этапа 7 их одиннадцать), новые встают в ленту и говорят, что делают; лёжа и стоя
+##  * окно: команды в палитре (с «пни» и «рой» их двенадцать), новые встают в ленту и говорят, что делают; лёжа и стоя
 ##    кнопки помещаются в окно и не налезают друг на друга, подписи влезают.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
@@ -72,8 +72,8 @@ func _data() -> void:
 	var names: Array = []
 	for c in ClockworkConsole.PALETTE:
 		names.append(ClockworkConsole.CMD_NAME[c])
-	ok("котик знает одиннадцать команд: пять — как ходить, пять — что делать и «пни» (этап 7)",
-			names == ["шаг", "кругом", "вверх", "вниз", "жди", "возьми", "положи", "покрась", "поставь", "копай", "пни"]
+	ok("котик знает двенадцать команд: пять — как ходить, шесть — что делать и «пни»",
+			names == ["шаг", "кругом", "вверх", "вниз", "жди", "возьми", "положи", "покрась", "поставь", "копай", "рой", "пни"]
 			and ClockworkConsole.CMD_NAME.size() == ClockworkConsole.Cmd.size() and ClockworkConsole.GLYPHS.size() == ClockworkConsole.Cmd.size() and ClockworkConsole.CMD_HELP.size() == ClockworkConsole.Cmd.size(),
 			str(names))
 	var glyphs: Dictionary = {}
@@ -460,7 +460,7 @@ func _window() -> void:
 	var all: bool = true
 	for c in ClockworkConsole.PALETTE + ClockworkConsole.BLOCKS:
 		all = all and bs.has("cmd:%d" % c)
-	ok("в палитре окна — все одиннадцать команд и четыре блока", w.visible and all and ClockworkConsole.PALETTE.size() == 11, str(bs.keys()))
+	ok("в палитре окна — все двенадцать команд и четыре блока", w.visible and all and ClockworkConsole.PALETTE.size() == 12, str(bs.keys()))
 	for name in ["cmd:%d" % PAINT, "cmd:%d" % PLACE, "cmd:%d" % DIG]:
 		w.press(name)
 	ok("новые команды встают в ленту, как прежние, и окно говорит, что делает последняя", m.tape_text() == "покрась, поставь, копай"
@@ -490,7 +490,7 @@ func _window() -> void:
 			if label > r.size.x - 4.0 or r.size.x < 60.0 or r.size.y < 48.0:
 				fits = false
 				notes.append("%s: кнопке «%s» тесно — %.0f × %.0f, подпись %.0f" % [lay[0], ClockworkConsole.CMD_NAME[c], r.size.x, r.size.y, label])
-	ok("окно с одиннадцатью командами: на ПК, на телефоне лёжа и стоя кнопки в окне, не налезают друг на друга, подписи влезают",
+	ok("окно с двенадцатью командами: на ПК, на телефоне лёжа и стоя кнопки в окне, не налезают друг на друга, подписи влезают",
 			fits, str(notes))
 	var tall: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_TALL), true, true)
 	var row_move: float = (tall["cmd:%d" % STEP] as Rect2).position.y
@@ -501,10 +501,14 @@ func _window() -> void:
 		same_rows = same_rows and (tall["cmd:%d" % c] as Rect2).position.y == row_move
 	for c in ClockworkConsole.PALETTE.slice(5, 10):
 		same_rows = same_rows and (tall["cmd:%d" % c] as Rect2).position.y == row_deed
-	# «Пни» открывает ряд блоков (этап 7).
-	same_rows = same_rows and (tall["cmd:%d" % ClockworkConsole.Cmd.KICK] as Rect2).position.y == row_block
+	# «Рой» и «пни» открывают ряд блоков, а «иначе» делит последний ряд с «убрать» и «очистить».
+	for c in ClockworkConsole.PALETTE.slice(10):
+		same_rows = same_rows and (tall["cmd:%d" % c] as Rect2).position.y == row_block
+	var row_last: float = (tall["cmd:%d" % ClockworkConsole.Cmd.ELSE] as Rect2).position.y
+	same_rows = same_rows and row_last > row_block and (tall["erase"] as Rect2).position.y == row_last \
+			and (tall["clear"] as Rect2).position.y == row_last
 	var status_t: Rect2 = tall["status"]
-	ok("стоя палитра — три ряда: как ходить, что делать, «пни» и блоки; строке состояния остаётся три строки", same_rows
+	ok("стоя палитра — четыре ряда: как ходить, что делать, «рой», «пни» и блоки, «иначе» и правка; строке состояния остаётся три строки", same_rows
 			and row_move < row_deed and row_deed < row_block and ClockworkPanel.TALL_COLS == 5
 			and status_t.size.y >= 3.0 * font.get_height(int(UI.FONT["body"])), "состоянию %.0f px" % status_t.size.y)
 	var wide: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_DESK), false, false)

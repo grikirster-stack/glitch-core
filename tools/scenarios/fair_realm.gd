@@ -52,7 +52,7 @@ func run() -> void:
 	Links.configure("", "")
 	Links.forced = false
 	ok("без созвездия раздела нет", not Game.fair.view(player).has("realm") and not _board_has("Лучшие дворы ярмарки в других мирах:"))
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	_wipe()
 	finish()
 

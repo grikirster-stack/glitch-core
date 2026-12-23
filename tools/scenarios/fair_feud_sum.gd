@@ -63,7 +63,7 @@ func run() -> void:
 	_check_book()
 	_check_fit()
 	Workers.local_crew = []
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	_check_pair()
 	UI.hud.clear_notes()
 	player.invuln = 0.0

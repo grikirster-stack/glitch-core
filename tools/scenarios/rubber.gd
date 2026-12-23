@@ -47,11 +47,40 @@ func run() -> void:
 	await _things()
 	await _star()
 	await _stall_sells()
+	_grove_asks()
 	clear_input()
 	finish()
 
 
 # ------------------------------------------------------------------ ДАННЫЕ И МИР
+
+## Своя роща каучука — сок спрашивают и без запаса (ребёнок вырастил два дерева, а заказа не дождался);
+## дикие деревья и один росток не в счёт; серу и резину по-прежнему — только с полки.
+func _grove_asks() -> void:
+	var asked: Dictionary = {}
+	for s in 40:
+		for o in Farm.make_plan(900 + s, 1, Biomes.MEADOW, {}, [IDs.I.LATEX]):
+			asked[int(o[0])] = true
+	ok("растёт своя роща — сок каучука заказывают и без запаса", asked.has(IDs.I.LATEX) and not asked.has(IDs.I.RUBBER)
+			and not asked.has(IDs.I.SULFUR), str(asked.keys()))
+	Game._ensure_flora()
+	var shop: Stall = MachineBase.create("Stall") as Stall
+	shop.cell = World.beacon_cell
+	shop.owner_uid = WormPets.uid_of(player)
+	var wild: bool = shop.open_goods().is_empty()
+	var row: int = World.surface[World.beacon_cell.x]
+	var first: Plant = World.add_planted("rubber", World.beacon_cell.x + 5, row, -1.0, 0, String(player.nick))
+	var one: bool = shop.open_goods().is_empty()
+	var second: Plant = World.add_planted("rubber", World.beacon_cell.x + 7, row, Game.game_time, 0, String(player.nick))
+	Game._flora_added()
+	var sprout: bool = shop.open_goods().is_empty()
+	second.born = -1.0
+	ok("роща — два взрослых посаженных дерева: дикие, одно и росток не в счёт", wild and one and sprout
+			and shop.open_goods() == [IDs.I.LATEX], str([wild, one, sprout, shop.open_goods()]))
+	first.alive = false
+	second.alive = false
+	shop.free()
+
 
 func _data() -> void:
 	var rec: Dictionary = DB.find_recipe_for(IDs.I.RUBBER)

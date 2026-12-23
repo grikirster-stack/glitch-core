@@ -15,10 +15,13 @@ extends Workplace
 enum Cast { IDLE, CAST, BITE }
 
 const NET_ROD: int = 4
-## Как завести рыбу в пустом пруду (E у удочки, где воды хватает, а рыбы нет): ребёнок 21.12.2026
-## выкопал пруд, налил воды, поставил удочку и нанял рыбака — и не понял, откуда берётся рыба.
+## Как завести рыбу в пустой воде (E у удочки, когда рыбок для неё нет): ребёнок 21.12.2026 выкопал
+## пруд, налил воды, поставил удочку и нанял рыбака — и не понял, откуда берётся рыба; 23.12.2026 —
+## «её там постоянно нет, и на это никак не повлиять». Есть рыбки — E выпускает их само (_restock).
 # i18n: таблица
-const STOCK_HOW: String = "В пруду нет рыбы. Поставь удочку у озера, возьми в лапу ведро воды и поймай рыбку — она попадёт в ведро. Принеси её сюда и выпусти: двух хватит, дальше расплодятся сами."
+const STOCK_HOW: String = "Рыбы в воде нет. Положи в копилку рядом две рыбки и нажми [E] у удочки: они уйдут в воду и расплодятся. Или принеси рыбку в ведре с водой."
+## Чем рыбак кормит рыбу из сундука рядом: сначала то, что дешевле.
+const FEED: Array[int] = [IDs.I.SEED_SPRUCE, IDs.I.MUSHROOM, IDs.I.COCONUT, IDs.I.CHERRY, IDs.I.APPLE]
 const C_ROD: Color = Color("#7A5230")
 const C_ROD_HI: Color = Color("#B07A48")
 const C_LINE: Color = Color(0.92, 0.92, 0.96, 0.9)
@@ -178,10 +181,10 @@ func interact(p) -> void:
 		return
 	if worker > 0:
 		super(p)
-		# Пруд пуст: рыбак будет ждать вечно — рыба в пустой воде сама не заводится. Как её завести.
+		# Вода пуста: рыбак ждал бы вечно — рыба в своём пруду сама не заводится.
 		_look()
 		if water != Vector2i.ZERO and fish_cap > 0 and fish_n < 1:
-			p.tell(STOCK_HOW, Color(1.0, 0.85, 0.6))
+			_restock(p)
 		return
 	_look()
 	if water == Vector2i.ZERO:
@@ -201,7 +204,7 @@ func interact(p) -> void:
 				p.tell(NetLapse.pond_pack(Fishery.owner_of(b)), Color(1.0, 0.85, 0.6))
 				return
 			if fish_n < 1:
-				p.tell(STOCK_HOW, Color(1.0, 0.85, 0.6))
+				_restock(p)
 				return
 			if not Fishery.bites(b):
 				p.tell(Tr.pack("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому.", [Fishery.stock_word(
@@ -243,6 +246,71 @@ func interact(p) -> void:
 				Farm.note(WormPets.uid_of(p), "fish", 1)
 				p.tell(Tr.pack("Рыбка поймана! В воде осталось: %s.", [Fishery.stock_word(fish_n, fish_cap)]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
+
+
+## Откуда герою p взять рыбок для пустой воды: "pail" — казна хозяйства, "wallet" — свой кошелёк
+## (только герой этого компьютера: кошелёк лежит в его профиле), "" — неоткуда.
+func stock_from(p) -> String:
+	if linked_pail() != null and mine(p):
+		for m in FishPail.of_owner(owner_uid):
+			if (m as FishPail).fish >= Balance.FISH_RESTOCK:
+				return "pail"
+	if p == Game.local_player and (Game.creative or Game.wallet() >= Balance.FISH_RESTOCK):
+		return "wallet"
+	return ""
+
+
+## Вода у удочки пуста: выпустить в неё двух рыбок — из копилки, а нет — из кошелька. Ловить их
+## обратно невыгодно: последняя не клюёт, так что купить этим очки ярмарки нельзя.
+func _restock(p) -> void:
+	var b: Dictionary = body()
+	if NetLapse.pond_locked(b, WormPets.uid_of(p)):
+		p.tell(NetLapse.pond_pack(Fishery.owner_of(b)), Color(1.0, 0.85, 0.6))
+		return
+	var from: String = stock_from(p)
+	var n: int = Balance.FISH_RESTOCK
+	if from == "pail" and not FishPail.pay(linked_pail(), owner_uid, n):
+		from = ""
+	if from == "wallet" and not Game.creative:
+		if Profile.spend_fish(n, "", Game.fish_account()):
+			PlayDiary.paid(n, "pond")
+		else:
+			from = ""
+	if from == "":
+		p.tell(STOCK_HOW, Color(1.0, 0.85, 0.6))
+		return
+	Fishery.add(b, n)
+	Fishery.claim(b, WormPets.uid_of(p))
+	_splash_t = 0.6
+	_sound("place", -8.0, 1.3)
+	_look()
+	p.tell(tr("Две рыбки из копилки — в воде! Дай им подрасти: скоро расплодятся, и рыбак примется за дело.") if from == "pail"
+			else tr("Две твои рыбки — в воде! Дай им подрасти: скоро расплодятся, и удочка заработает."), Color(0.75, 1.0, 0.7))
+	queue_redraw()
+
+
+## Рыбак сам кормит рыбу плодом из сундука рядом — раз в смену, пока воде есть куда расти: рыба
+## растёт вдвое быстрее, и сад с корзиной работает на пруд. Последний плод не трогает.
+func _feed_from_chest() -> void:
+	# Счёт на бумаге (AwayFarm) корма не считает, а двор соседа-бота растёт по своим правилам.
+	if Game.on_paper or Game.fair.sites.bot_id(owner_uid) != 0:
+		return
+	var b: Dictionary = body()
+	if b.is_empty() or int(b["cap"]) <= 0 or float(b["fed"]) > 0.0 or float(b["fish"]) >= float(b["cap"]) * 0.9:
+		return
+	for m in chests():
+		var chest: Chest = m
+		for id: int in FEED:
+			if Stall.chest_count(chest, id) < 2:
+				continue
+			Stall.chest_take(chest, id, 1)
+			InvOps.chest_changed(chest)
+			b["fed"] = Balance.POND_FEED_TIME
+			if not has_meta("feed_told"):
+				set_meta("feed_told", true)
+				_tell_owner(Tr.pack("Рыбак кормит рыбу из сундука: %s. Рыба растёт вдвое быстрее.", [Tr.word(DB.item_name(id))]),
+						Color(0.75, 1.0, 0.7))
+			return
 
 
 ## Покормить рыбу плодом из лапы: день она растёт вдвое быстрее.
@@ -326,6 +394,7 @@ func _start_trip() -> void:
 		_go(St.IDLE, w)
 		return
 	_finish_trip()  # предыдущая ходка могла прерваться
+	_feed_from_chest()
 	trip_cells = water
 	var seconds: float = Fishery.worker_trip(float(body()["fish"]))
 	if Game.play_clock() and not Game.on_paper:
@@ -367,7 +436,7 @@ func _why_word() -> String:
 		Why.NO_SOURCE:
 			return Tr.word("ждёт: рядом нет воды")
 		Why.NOTHING:
-			# Пустой пруд сам не оживёт: рыбу заводят ведром (STOCK_HOW), а не ждут.
+			# Пустой пруд сам не оживёт: рыбу заводят (E, _restock), а не ждут.
 			return Tr.word("ждёт: в пруду нет рыбы") if fish_n < 1 else Tr.word("ждёт: рыбы мало")
 		Why.NO_CHEST:
 			return Tr.word("ждёт: поставь копилку рядом")
@@ -411,6 +480,8 @@ func logic_hint() -> String:
 			and WormPets.is_treat(int(me.inv.selected_stack().id)):
 		return tr("Рыба сыта: растёт вдвое быстрее") if fed else tr("[E] — покормить рыбу: вырастет быстрее")
 	if worker > 0:
+		if water != Vector2i.ZERO and fish_cap > 0 and fish_n < 1 and mine(me):
+			return tr("Рыбы нет. [E] — выпустить двух из копилки")
 		return super()
 	if water == Vector2i.ZERO:
 		return tr("Удочке нужна вода рядом")
@@ -422,7 +493,7 @@ func logic_hint() -> String:
 		Cast.BITE:
 			return tr("[E] — клюёт! Тяни!")
 	if fish_n < 1:
-		return tr("Рыбы нет: выпусти сюда мальков из ведра")
+		return tr("[E] — выпустить двух рыбок из копилки")
 	if float(fish_n) < Balance.FISH_MIN:
 		return tr("Не клюёт: %s, пусть подрастёт") % Fishery.stock_text(fish_n, fish_cap)
 	return tr("[E] — закинуть удочку: %s") % Fishery.stock_text(fish_n, fish_cap)

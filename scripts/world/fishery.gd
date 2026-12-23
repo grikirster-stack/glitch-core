@@ -62,8 +62,9 @@ static func clean(v) -> Array:
 		if not (e is Dictionary) or not (e.get("cell") is Vector2i) or out.size() >= 256:
 			continue
 		var cap: int = clampi(int(e.get("cap", 0)), 0, Balance.FISH_POND_CAP)
+		# Рыбы бывает больше предела: пруд обмелел, а лишняя ещё не ушла (tick).
 		# Хозяин своего пруда (owner_of): файл до хозяев прудов — пруд ничей.
-		out.append({"cell": e["cell"], "wild": int(e.get("wild", -1)), "fish": clampf(float(e.get("fish", 0.0)), 0.0, float(cap)),
+		out.append({"cell": e["cell"], "wild": int(e.get("wild", -1)), "fish": clampf(float(e.get("fish", 0.0)), 0.0, float(Balance.FISH_POND_CAP)),
 				"cap": cap, "cells": clampi(int(e.get("cells", 0)), 0, FILL_MAX), "fed": maxf(0.0, float(e.get("fed", 0.0))),
 				"owner": maxi(-1, int(e.get("owner", -1)))})
 		var pool = e.get("pool")
@@ -233,9 +234,14 @@ static func _body_at(c: Vector2i) -> Dictionary:
 			Game.waters.append(found)
 		if not sea:
 			found["cell"] = c if not seen.has(found["cell"]) else found["cell"]
+	var cap: int = _cap_of(int(found["wild"]), cells, sea_size)
+	# В чаше озера откололась лужица (у берега копали, вода стекла в ямку): рыба осталась в озере, а
+	# лужица — просто лужица. Прежде запас всего озера обрезался по её пределу — нулю, и навсегда:
+	# в пустой воде расти нечему (сохранение ребёнка, 23.12.2026: две удочки у мёртвого озера).
+	if int(found["wild"]) >= 0 and cap <= 0:
+		return {"cell": c, "wild": -1, "fish": 0.0, "cap": 0, "cells": cells, "fed": 0.0, "owner": -1}
 	found["cells"] = cells
-	found["cap"] = _cap_of(int(found["wild"]), cells, sea_size)
-	found["fish"] = minf(float(found["fish"]), float(found["cap"]))
+	found["cap"] = cap
 	return found
 
 
@@ -259,12 +265,16 @@ static func capacity(cells: int, wild_water: bool) -> int:
 
 ## Сколько рыб видно в водоёме (целых).
 static func count(body: Dictionary) -> int:
-	return int(floor(float(body.get("fish", 0.0)) + 0.001)) if not body.is_empty() else 0
+	if body.is_empty():
+		return 0
+	# Пруд обмелел — лишняя рыба вот-вот уйдёт (tick): она уже не в счёт.
+	var n: int = int(floor(float(body.get("fish", 0.0)) + 0.001))
+	return mini(n, int(body.get("cap", n)))
 
 
 ## Клюёт ли: рыбы не меньше FISH_MIN (последних не поймать — им надо размножиться).
 static func bites(body: Dictionary) -> bool:
-	return not body.is_empty() and float(body["fish"]) >= Balance.FISH_MIN
+	return not body.is_empty() and int(body.get("cap", 1)) > 0 and float(body["fish"]) >= Balance.FISH_MIN
 
 
 ## Выловить одну рыбу (хост). false — не клюёт.
@@ -322,7 +332,7 @@ static func release_owner(uid: int) -> int:
 static func add(body: Dictionary, n: int) -> int:
 	if body.is_empty():
 		return 0
-	var room: int = int(floor(float(body["cap"]) - float(body["fish"])))
+	var room: int = maxi(0, int(floor(float(body["cap"]) - float(body["fish"]))))
 	var put: int = clampi(n, 0, room)
 	body["fish"] = float(body["fish"]) + float(put)
 	return put
@@ -345,6 +355,18 @@ static func tick(dt: float) -> void:
 			Game.waters.remove_at(i)
 			continue
 		var cap: int = int(e["cap"])
+		if int(e["wild"]) >= 0:
+			# Старые сохранения: озеру записан предел отколовшейся лужицы.
+			if cap <= 0:
+				cap = lake_cap(int(e["wild"]))
+				e["cap"] = cap
+			# Дикое озеро не умирает: выловили всех — приплывут новые, а дальше размножатся сами.
+			if cap > 0 and float(e["fish"]) < 1.0:
+				e["fish"] = float(e["fish"]) + Balance.FISH_COME * dt / Balance.DAY_LENGTH
+		# Пруд обмелел (копали рядом, вычерпали) — лишняя рыба уходит не разом: успей долить воды.
+		if float(e["fish"]) > float(cap):
+			e["fish"] = maxf(float(cap), float(e["fish"]) - float(Balance.FISH_POND_CAP) * dt / Balance.DAY_LENGTH)
+			continue
 		if cap <= 0:
 			continue
 		var k: float = Balance.POND_FEED_K if float(e["fed"]) > 0.0 else 1.0

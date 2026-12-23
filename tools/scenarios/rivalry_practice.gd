@@ -14,6 +14,9 @@ func run() -> void:
 		finish()
 		return
 	_change_pond(4)
+	# Пруд обмелел — лишняя рыба уходит не сразу; учебному сравнению нужен пруд, где её ровно на четыре места.
+	_rod.body()["fish"] = minf(float(_rod.body()["fish"]), 4.0)
+	_rod._look()
 	ok("в маленьком пруду есть только четыре места для рыбок", _rod.body().get("cap") == 4)
 	_choose_opponent()
 	ok("наняли настоящего рыбака", Workers.try_hire(player, _rod.global_position).contains("ловит рыбу") and _rod.worker > 0)

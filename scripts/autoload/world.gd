@@ -9866,6 +9866,52 @@ func seed_kind(item_id: int) -> String:
 ## клеток вверх или вниз, не мешает (редактор карты сажает рощу на островке над лесом). По
 ## умолчанию — как было: ближе трёх клеток по горизонтали нельзя на любой высоте.
 func plant_denial(kind: String, cell: Vector2i, tier: int = 0) -> String:
+	var why: String = _soil_denial(kind, cell, 3)
+	if why != "":
+		return why
+	for p in plants:
+		if not is_instance_valid(p) or not (p as Plant).alive:
+			continue
+		var pc: Vector2i = world_to_cell((p as Plant).global_position)
+		if absi(pc.x - cell.x) < 3 and (tier <= 0 or absi(pc.y - cell.y - 1) < tier):
+			return "Слишком близко к другому растению"   # i18n: таблица
+	return _fountain_denial(cell)
+
+
+## Ярусы грядок: растение, чья земля выше или ниже на столько клеток, — на другом ярусе и не мешает.
+const SEED_TIER: int = 3
+
+
+## Посадить семечко лапами: почему нельзя ("" — можно). Игроку можно теснее, чем рассвету и редактору
+## (plant_denial): «растения нельзя сажать рядом друг с другом» — жалоба ребёнка, декабрь 2026.
+##  * колоски и куст (Plant.is_short) — вплотную к любому растению; места над ними — один ряд, и
+##    грядку под землёй можно строить в несколько ярусов;
+##  * дерево — через клетку от другого дерева: кроны сходятся рощей, а стволы видно по отдельности;
+##    над ростком — три пустые клетки, как раньше;
+##  * гнездо, коровка и грибница (Plant.is_fixed) шире клетки — от них тоже через клетку.
+func seed_denial(kind: String, cell: Vector2i) -> String:
+	var short: bool = Plant.is_short(kind)
+	var why: String = _soil_denial(kind, cell, 1 if short else 3)
+	if why != "":
+		return why
+	for p in plants:
+		if not is_instance_valid(p) or not (p as Plant).alive:
+			continue
+		var pc: Vector2i = world_to_cell((p as Plant).global_position)
+		var dx: int = absi(pc.x - cell.x)
+		if dx > 1 or absi(pc.y - cell.y - 1) >= SEED_TIER:
+			continue
+		if dx == 0:
+			return "Тут уже растёт — посади рядом"   # i18n: таблица
+		if Plant.is_fixed((p as Plant).kind):
+			return "Слишком близко к другому растению"   # i18n: таблица
+		if not short and not Plant.is_short((p as Plant).kind):
+			return "Дереву тесно: оставь клетку до соседнего дерева"   # i18n: таблица
+	return _fountain_denial(cell)
+
+
+## Почва и место над ростком: cell пустая, под ней — земля вида kind, над ней — room пустых клеток.
+func _soil_denial(kind: String, cell: Vector2i, room: int) -> String:
 	if not in_bounds(cell.x, cell.y) or get_tile_v(cell) != IDs.T.AIR:
 		return "Сажают в пустую клетку над землёй"   # i18n: таблица — причину переводит тот, кто её показывает (сток героя, лента редактора)
 	var soil: int = get_tile(cell.x, cell.y + 1)
@@ -9874,16 +9920,14 @@ func plant_denial(kind: String, cell: Vector2i, tier: int = 0) -> String:
 		return "Пальма растёт только на песке"   # i18n: таблица
 	if want == "grass" and soil != IDs.T.GRASS and soil != IDs.T.DIRT and soil != IDs.T.MOSS:
 		return "Сажают на траву или землю"   # i18n: таблица
-	for c in range(cell.y - 3, cell.y):
+	for c in range(cell.y - room, cell.y):
 		if get_tile(cell.x, c) != IDs.T.AIR:
 			return "Над ростком нужно место"   # i18n: таблица
-	for p in plants:
-		if not is_instance_valid(p) or not (p as Plant).alive:
-			continue
-		var pc: Vector2i = world_to_cell((p as Plant).global_position)
-		if absi(pc.x - cell.x) < 3 and (tier <= 0 or absi(pc.y - cell.y - 1) < tier):
-			return "Слишком близко к другому растению"   # i18n: таблица
-	# Фонтан Мурграда стоит на траве узлом, не тайлами: в чаше дерево не сажаем.
+	return ""
+
+
+## Фонтан Мурграда стоит на траве узлом, не тайлами: в чаше дерево не сажаем.
+func _fountain_denial(cell: Vector2i) -> String:
 	var fn: VillageFountain = fountain()
 	if fn != null:
 		var at: Vector2 = cell_to_world(cell)

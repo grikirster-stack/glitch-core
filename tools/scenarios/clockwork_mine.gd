@@ -1,0 +1,338 @@
+extends ScenarioBase
+## Заводной котик в шахте (docs/clockwork.md): команда «рой», лента «шахтёр» и страница тетради
+## «Заводной шахтёр». Площадка — каменная плита в небе слева от лагеря, замер — в настоящей породе.
+##  * «рой» — команда второго ряда: байт 0x20, своё слово в ленте, в файле мира и в коде карты;
+##  * блок под котиком — в сундук у пульта, котик — в вырытом; под блоком пусто — он опускается на пол;
+##  * «не могу»: нет сундука, сундук полон (блок на месте), коренная порода, под постройкой, в которой
+##    котик стоит, под блоком лава, пол дальше поводка;
+##  * лента «шахтёр» в сплошном камне: ряд за рядом до конца поводка, сундук и пульт на месте; у обрыва
+##    следующий пуск уводит котика рядом ниже;
+##  * страница тетради: рычаг выключен — стоит, включён — мигалка пускает его ряд за рядом;
+##  * замер: PLACES мест на глубине DEEP_MIN…DEEP_MAX — сколько клеток и руды за одну установку и
+##    сколько секунд те же клетки копал бы герой. Числа — в docs/logic.md.
+
+const DELVE: int = ClockworkConsole.Cmd.DELVE
+const FAIL: int = ClockworkConsole.St.FAIL
+const RUN: int = ClockworkConsole.St.RUN
+const DONE: int = ClockworkConsole.St.DONE
+const Why: Dictionary = ClockworkConsole.Why
+const T_STONE: int = IDs.T.STONE
+const AIR: int = IDs.T.AIR
+const MINER: int = 3
+const LEASH: int = Balance.CLOCKWORK_LEASH
+const PLACES: int = 24
+const DEEP_MIN: int = 25
+const DEEP_MAX: int = 110
+## Лучшая кирка (×1,8) и половина навыка копки: во столько раз герой копает быстрее простой кирки.
+const BEST_PICK: float = 2.2
+## Пауза между рядами: мигалка «1 с» пускает котика не сразу, как он встал.
+const PAUSE: float = 1.0
+
+var _o: Vector2i = Vector2i.ZERO
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	Game.time_of_day = 0.3
+	_o = Vector2i(World.W / 2 - 86, 8)
+	clear_box(_o - Vector2i(4, 4), 52, 34)
+	await wait(0.2)
+	_words()
+	_delve()
+	_refusals()
+	_miner()
+	await _book()
+	clear_box(_o - Vector2i(4, 4), 52, 34)
+	_measure()
+	clear_input()
+	finish()
+
+
+# ------------------------------------------------------------------ СЛОВА
+
+func _words() -> void:
+	ok("«рой» — команда второго ряда: номер 17, байт клетки 0x20", DELVE == 17 and ClockworkConsole.byte_of(DELVE) == 0x20
+			and ClockworkConsole.cmd_of(0x20) == DELVE and ClockworkConsole.cell_byte(0x20) == 0x20 and ClockworkConsole.known(DELVE)
+			and not ClockworkConsole.is_block(DELVE) and ClockworkConsole.PALETTE.has(DELVE))
+	var read: Array = ClockworkConsole.words_to_tape("рой, шаг")
+	var m: ClockworkConsole = ClockworkConsole.new()
+	m.set_tape("рой, шаг")
+	ok("лента словами читается туда и обратно", read == [[0x20, ClockworkConsole.Cmd.STEP], ""] and m.tape_text() == "рой, шаг",
+			"%s · %s" % [str(read), m.tape_text()])
+	m.clear_tape()
+	var op: Array = ClockworkConsole.insert_op(0, DELVE)
+	var said: String = m.net_cmd(null, op[0], op[1])
+	ok("окно ставит на ленту «рой», а не «шаг»", said == "" and m.tape_text() == "рой", "%s «%s»" % [m.tape_text(), said])
+	m.clear_tape()
+	ok("готовая лента «шахтёр» входит целиком и сходится", m.set_starter(MINER) and m.starter() == MINER and m.tape_len() == 8
+			and m.tape_check()[0] == Why.NONE, m.tape_text())
+	var card: Dictionary = ClockworkCards.clean({"tape": Array(m.tape).slice(0, 8)})
+	var back: Dictionary = ClockworkCards.decode(ClockworkCards.encode(card))
+	ok("код карты её помнит", back.get("tape", []) == card.get("tape", [0]) and (back.get("tape", []) as Array).has(0x20), str(back))
+	m.free()
+	ok("окно говорит, куда уходит блок", ClockworkConsole.cmd_help(DELVE).contains("под котиком")
+			and ClockworkConsole.cmd_help(DELVE).contains("в сундук"), ClockworkConsole.cmd_help(DELVE))
+
+
+# ------------------------------------------------------------------ КОМАНДА
+
+func _delve() -> void:
+	var m: ClockworkConsole = _pad(0, 6, 5)
+	var box: Chest = _supply(m)
+	_play(m, "рой, рой")
+	ok("«рой»: два блока под котиком — в сундуке, котик двумя клетками ниже", m.state == DONE and m.cat == Vector2i(1, 2)
+			and chest_count(box, IDs.I.STONE) == 2 and World.get_tile_v(m.cell + Vector2i(1, 1)) == AIR
+			and World.get_tile_v(m.cell + Vector2i(1, 3)) == T_STONE and int(m.run_stats.get("digs", 0)) == 2, _state(m, box))
+	# Под третьим блоком — пещера в пять клеток.
+	clear_cells(m.cell + Vector2i(1, 4), m.cell + Vector2i(1, 8))
+	World.set_tile(m.cell.x + 1, m.cell.y + 9, T_STONE)
+	_play(m, "рой")
+	ok("под блоком пещера — котик опускается на её пол", m.state == DONE and m.cat == Vector2i(1, 8)
+			and chest_count(box, IDs.I.STONE) == 3, _state(m, box))
+	_off(m, box)
+
+
+func _refusals() -> void:
+	var m: ClockworkConsole = _pad(0, 6, 4)
+	_play(m, "рой")
+	ok("нет сундука — «не могу», блок на месте", _failed(m, Why.NO_BOX) and World.get_tile_v(m.cell + Vector2i(1, 1)) == T_STONE, _state(m))
+	var box: Chest = _supply(m)
+	for s in box.slots:
+		s.id = IDs.I.APPLE
+		s.count = 99
+	_play(m, "рой")
+	ok("сундук полон — «не могу», блок на месте", _failed(m, Why.FULL) and World.get_tile_v(m.cell + Vector2i(1, 1)) == T_STONE, _state(m))
+	for s in box.slots:
+		s.id = IDs.I.NONE
+		s.count = 0
+	_play(m, "кругом, шаг, рой")
+	ok("под пультом пол не уходит", _failed(m, Why.HARD) and World.get_tile_v(m.cell + Vector2i(0, 1)) == T_STONE, _state(m))
+	World.set_tile(m.cell.x + 1, m.cell.y + 1, IDs.T.BEDROCK)
+	_play(m, "рой")
+	ok("коренную породу не роет", _failed(m, Why.HARD) and m.cat == Vector2i(1, 0), _state(m))
+	World.set_tile(m.cell.x + 1, m.cell.y + 1, T_STONE)
+	World.set_tile(m.cell.x + 1, m.cell.y + 2, IDs.T.LAVA)
+	_play(m, "рой")
+	ok("под блоком лава — «обрыв», блок на месте", _failed(m, Why.CLIFF) and World.get_tile_v(m.cell + Vector2i(1, 1)) == T_STONE, _state(m))
+	# Под блоком — колодец без пола до конца поводка.
+	clear_cells(m.cell + Vector2i(1, 2), m.cell + Vector2i(1, LEASH + 2))
+	_play(m, "рой")
+	ok("пол дальше поводка — «далеко от пульта», блок на месте", _failed(m, Why.LEASH)
+			and World.get_tile_v(m.cell + Vector2i(1, 1)) == T_STONE, _state(m))
+	_off(m, box)
+
+
+# ------------------------------------------------------------------ ШАХТЁР
+
+func _miner() -> void:
+	var m: ClockworkConsole = _pad(18, 26, LEASH + 3, 12)
+	var box: Chest = _supply(m)
+	m.set_starter(MINER)
+	var got: Dictionary = _work(m)
+	var digs: int = int(got["digs"])
+	ok("«шахтёр» в сплошном камне: %d рядов — до конца поводка" % LEASH, m.state == FAIL and m.why == Why.LEASH
+			and m.cat.y == LEASH and int(got["runs"]) >= LEASH, _state(m, box))
+	# Ряд — девять клеток и та, в которую котик опустился.
+	ok("в ряду девять клеток вбок и одна вниз, всё — в сундуке", digs == LEASH * 10 and chest_count(box, IDs.I.STONE) == digs,
+			"выкопано %d, в сундуке %d" % [digs, chest_count(box, IDs.I.STONE)])
+	ok("сундук и пульт стоят, где стояли", World.machines.get(m.cell) == m and World.machines.get(box.cell) == box)
+	_off(m, box)
+	# Пещера на пути ряда: котик встал у обрыва — следующий пуск уводит его рядом ниже.
+	m = _pad(18, 26, LEASH + 3, 12)
+	box = _supply(m)
+	m.set_starter(MINER)
+	clear_cells(m.cell + Vector2i(-4, 1), m.cell + Vector2i(-4, 2))
+	_run_out(m)
+	var stuck: bool = _failed(m, Why.CLIFF) or _failed(m, Why.NOTHING)
+	var at: Vector2i = m.cat
+	_run_out(m)
+	ok("упёрся в пещеру — следующим пуском копает рядом ниже и в другую сторону", stuck and at.y == 1 and m.cat.y == 2
+			and m.cat.x > at.x and m.state == DONE, "%s → %s" % [str(at), _state(m, box)])
+	_off(m, box)
+
+
+# ------------------------------------------------------------------ СТРАНИЦА
+
+func _book() -> void:
+	var page: Dictionary = {}
+	for one in SchemeBook.PAGES:
+		if String(one["title"]) == "Заводной шахтёр":
+			page = one
+	ok("страница цела", not SchemeBook.clean(page).is_empty())
+	var at: Vector2i = _o + Vector2i(12, 2)
+	for y in range(at.y + 2, at.y + 9):
+		for x in range(at.x - 8, at.x + 16):
+			World.set_tile(x, y, T_STONE)
+	stand_at_cell(at + Vector2i(0, 1))
+	Game.creative = true
+	# Призрак ставится по нижнему ряду схемы.
+	var plan: GhostPlan = GhostPlan.start(page, at + Vector2i(0, 1))
+	plan.build_all()
+	await wait(0.8)
+	Game.creative = false
+	if is_instance_valid(plan):
+		plan.queue_free()
+	GhostPlan.active = null
+	var m: ClockworkConsole = World.machines.get(at + Vector2i(3, 1)) as ClockworkConsole
+	var lever = World.machines.get(at + Vector2i(1, 0))
+	var box: Chest = World.machines.get(at + Vector2i(4, 1)) as Chest
+	ok("схема встала: пульт с лентой «шахтёр», сундук, рычаг", m != null and lever != null and box != null and m.starter() == MINER,
+			"пульт %s · рычаг %s · сундук %s · лента %d" % [m != null, lever != null, box != null, m.starter() if m != null else -2])
+	if m == null or lever == null or box == null:
+		return
+	if m.beam_lit() or m.runs > 0:
+		lever.interact(player)
+	await wait(1.5)
+	m.go_home()
+	var before: int = m.runs
+	var had: int = chest_count(box, IDs.I.STONE)
+	await wait(3.0)
+	ok("рычаг выключен — котик стоит", m.runs == before and m.state != RUN)
+	lever.interact(player)
+	var dug: bool = await wait_until(func() -> bool: return chest_count(box, IDs.I.STONE) >= had + 25, 60.0)
+	ok("рычаг включён — мигалка пускает котика ряд за рядом", dug and ((m.runs - before) & 0xFF) >= 3 and m.cat.y >= 3,
+			"в сундуке +%d, пусков %d, котик %s" % [chest_count(box, IDs.I.STONE) - had, m.runs - before, str(m.cat)])
+	ok("у рычага, где стоит герой, пол цел", World.get_tile_v(at + Vector2i(0, 2)) == T_STONE and World.get_tile_v(at + Vector2i(1, 2)) == T_STONE)
+	lever.interact(player)
+
+
+# ------------------------------------------------------------------ ЗАМЕР
+
+## Сколько приносит одна установка в настоящей породе: ниша в три клетки, пульт, сундук и лента
+## «шахтёр». Место после замера — как было.
+func _measure() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 11
+	var cells: Array[int] = []
+	var ores: Array[int] = []
+	var time: float = 0.0
+	var hero: float = 0.0
+	var deep: int = 0
+	var tries: int = 0
+	while cells.size() < PLACES and tries < 20000:
+		tries += 1
+		var c: Vector2i = Vector2i(rng.randi_range(40, World.W - 41), rng.randi_range(12, World.H - 40))
+		var depth: int = c.y - World.surface[c.x]
+		if depth < DEEP_MIN or depth > DEEP_MAX or not _is_rock(c):
+			continue
+		var was: Dictionary = {}
+		for y in range(c.y - LEASH - 2, c.y + LEASH + 3):
+			for x in range(c.x - LEASH - 2, c.x + LEASH + 3):
+				was[Vector2i(x, y)] = World.get_tile(x, y)
+		clear_cells(c + Vector2i(-1, 0), c + Vector2i(1, 0))
+		var m: ClockworkConsole = put_machine("Clockwork", c, 0) as ClockworkConsole
+		var box: Chest = _supply(m)
+		var start: Dictionary = {}
+		for k in was:
+			start[k] = World.get_tile_v(k)
+		m.set_starter(MINER)
+		var got: Dictionary = _work(m)
+		time += float(got["time"])
+		var dug: int = 0
+		var ore: int = 0
+		for k in start:
+			var t: int = start[k]
+			if t == AIR or DB.is_liquid(t) or World.get_tile_v(k) == t:
+				continue
+			dug += 1
+			hero += maxf(0.15, DB.tile_hard(t))
+			if OreCensus.ORES.has(t) and t != IDs.T.SCRAP_ORE:
+				ore += 1
+		cells.append(dug)
+		ores.append(ore)
+		if m.why == Why.LEASH:
+			deep += 1
+		_off(m, box)
+		for k in was:
+			World.set_tile(k.x, k.y, was[k])
+	var n: float = float(maxi(1, cells.size()))
+	var sum_cells: int = 0
+	var sum_ore: int = 0
+	for i in cells.size():
+		sum_cells += cells[i]
+		sum_ore += ores[i]
+	cells.sort()
+	var line: String = "мест %d · клеток %.0f (половина мест — от %d) · руды %.1f · котик %.0f с · герой с простой киркой %.0f с · до конца поводка %d" % [
+			cells.size(), sum_cells / n, cells[cells.size() / 2] if not cells.is_empty() else 0, sum_ore / n, time / n, hero / n, deep]
+	print("ЗАМЕР ШАХТЁРА: ", line)
+	ok("одна установка приносит от 30 клеток и 5 руды", cells.size() == PLACES and sum_cells / n >= 30.0 and sum_ore / n >= 5.0, line)
+	ok("кирка в лапах героя не хуже: с лучшей и с навыком он быстрее котика", time > hero / BEST_PICK, line)
+	ok("пещеры его не держат: почти всюду он доходит до конца поводка", deep >= roundi(PLACES * 0.8), line)
+
+
+func _is_rock(c: Vector2i) -> bool:
+	for y in range(c.y - 1, c.y + 2):
+		for x in range(c.x - 1, c.x + 3):
+			if not DB.tile_solid(World.get_tile(x, y)) or not Player.can_dig(Vector2i(x, y)):
+				return false
+	return true
+
+
+# ------------------------------------------------------------------ ПОМОЩНИКИ
+
+## Каменная плита col…col + n толщиной deep, пульт на ней в клетке at (от её левого края).
+func _pad(col: int, n: int, deep: int, at: int = 2) -> ClockworkConsole:
+	clear_cells(_o + Vector2i(col - 1, -2), _o + Vector2i(col + n + 1, LEASH + 8))
+	for y in range(_o.y + 1, _o.y + 1 + deep):
+		for x in range(_o.x + col, _o.x + col + n):
+			World.set_tile(x, y, T_STONE)
+	return put_machine("Clockwork", _o + Vector2i(col + at, 0), 0) as ClockworkConsole
+
+
+func _supply(m: ClockworkConsole) -> Chest:
+	return put_machine("Chest", m.cell + Vector2i(-1, 0), 0) as Chest
+
+
+func _off(m: ClockworkConsole, box: Chest = null) -> void:
+	if box != null:
+		for s in box.slots:
+			s.id = IDs.I.NONE
+			s.count = 0
+		remove_machine(box.cell)
+	remove_machine(m.cell)
+
+
+## Поставить ленту и пройти её до конца или до отказа; котик — оттуда, где стоит (после отказа — от пульта).
+func _play(m: ClockworkConsole, words: String) -> void:
+	if m.state == FAIL:
+		m.go_home()
+	m.set_tape(words)
+	_run_out(m)
+
+
+## Один пуск лучом до остановки. Время игры не идёт: такты считаем сами. Ответ — сколько секунд он шёл.
+func _run_out(m: ClockworkConsole) -> float:
+	var t: float = 0.0
+	m.run(true)
+	while m.state == RUN and t < 60.0:
+		m._process(0.1)
+		t += 0.1
+	return t
+
+
+## Пускать котика, как мигалка, пока он копает: три пуска подряд без единой клетки — конец.
+func _work(m: ClockworkConsole) -> Dictionary:
+	var time: float = 0.0
+	var digs: int = 0
+	var runs: int = 0
+	var idle: int = 0
+	while idle < 3 and runs < 200:
+		var t: float = _run_out(m) + PAUSE
+		var n: int = int(m.run_stats.get("digs", 0))
+		runs += 1
+		if n > 0:
+			digs += n
+			time += t
+			idle = 0
+		else:
+			idle += 1
+	return {"digs": digs, "time": time, "runs": runs}
+
+
+func _failed(m: ClockworkConsole, reason: int) -> bool:
+	return m.state == FAIL and m.why == reason
+
+
+func _state(m: ClockworkConsole, box: Chest = null) -> String:
+	return "состояние %d, «%s», котик %s, камня %d" % [m.state, ClockworkConsole.WHY_TEXT[m.why], str(m.cat),
+			chest_count(box, IDs.I.STONE) if box != null else 0]

@@ -66,7 +66,7 @@ func run() -> void:
 			missing.append(lang)
 	Tr.set_language(language, false)
 	ok("подсказка переведена на все языки игры", missing.is_empty(), ", ".join(missing))
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 
@@ -110,7 +110,7 @@ func _put(kind: String, dx: int):
 
 ## Записаться заново и вернуть первое дело (выбранное на завтра — то же).
 func _join_lane() -> int:
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	if not Game.fair.command(player, Fair.Act.JOIN)["ok"]:
 		return -1
 	var view: Dictionary = Game.fair.view(player)

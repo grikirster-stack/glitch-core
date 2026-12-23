@@ -18,7 +18,7 @@ const AHEAD_BOARD: String = "%s намного слабее. Такая враж
 const DRILL_BOARD: String = "Это тренировка: соперник намного слабее, флажка за неё нет."
 const WON_FEED: String = "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
 const LOST_FEED: String = "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
-const BEHIND_BOARD: String = "Ты позади. Сдаться или выйти из ярмарки"
+const BEHIND_BOARD: String = "Ты не впереди. Сдаться"
 ## Выручка смены по очкам: удочка, прилавок, почта, зарплаты. Очки — как в журнале (Fair.points).
 const PAY: Dictionary = {0: [0, 0, 0, 0], 3: [1, 0, 0, 0], 6: [2, 0, 0, 0], 18: [5, 0, 0, 1], 24: [6, 0, 0, 0],
 		30: [6, 3, 0, 1], 45: [6, 6, 3, 2]}
@@ -58,7 +58,7 @@ func run() -> void:
 	_check_book()
 	_check_fit()
 	Workers.local_crew = []
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 

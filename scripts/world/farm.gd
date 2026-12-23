@@ -192,6 +192,15 @@ static func wages_on(uid: int, day: int) -> int:
 	return 0
 
 
+## Сколько рыбок принёс прилавок за смену day, и из сундука, и из лап; книгу чтение не листает.
+static func stall_on(uid: int, day: int) -> int:
+	if day < 0 or not Game.farm.has(uid):
+		return 0
+	var led: Dictionary = Game.farm[uid]["led"]
+	var offset: int = int(led["day"]) - day
+	return int(led["now" if offset == 0 else "was"][LED_STALL]) if offset in [0, 1] else 0
+
+
 ## Записать в книгу (хост): key — «stall», «mail», «fish» (рыбки пришли), «pay» (ушли
 ## работникам) или «lost» (унесли тени). Отрицательное n убавляет запись — тень бросила
 ## рыбки. Ничьи постройки (uid < 0) книгу не ведут. Счёт на бумаге (Away: хозяйство работало,
@@ -790,8 +799,9 @@ static func sold_in(only: String, biome: String) -> bool:
 ## второй покупатель (STOCK_EVERY) ищет товар из запаса. Если на полке нет товара точно
 ## на его бюджет, берёт самый дорогой из доступных дешевле: рост звёзд не отменяет сбыт
 ## обычных товаров. Остальные заказы по-прежнему дают повод вырастить новую цепочку.
-## Пустой stock — план как раньше. Товары «с полки» (SHELF_ONLY) без запаса не спрашивают.
-static func make_plan(seed: int, star_count: int, biome: String, stock: Dictionary = {}) -> Array:
+## Пустой stock — план как раньше. Товары «с полки» (SHELF_ONLY) без запаса не спрашивают, кроме
+## open — тех, что хозяину уже под силу (Stall.open_goods: своя каучуковая роща).
+static func make_plan(seed: int, star_count: int, biome: String, stock: Dictionary = {}, open: Array = []) -> Array:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed
 	var pool: Array = goods(biome, star_count)
@@ -804,11 +814,11 @@ static func make_plan(seed: int, star_count: int, biome: String, stock: Dictiona
 		slot += 1
 		var fit: Array = []
 		for g in pool:
-			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2 and _on_shelf(g, left, biome):
+			if int(g[2]) == int(price) and int(used.get(int(g[0]), 0)) < 2 and _on_shelf(g, left, biome, open):
 				fit.append(g)
 		if fit.is_empty():
 			for g in pool:
-				if int(g[2]) <= int(price) and _on_shelf(g, left, biome):
+				if int(g[2]) <= int(price) and _on_shelf(g, left, biome, open):
 					fit.append(g)
 		if fit.is_empty():
 			continue
@@ -854,19 +864,19 @@ static func shelf_only(id: int, biome: String) -> bool:
 
 
 ## Можно ли спросить товар g при запасе left: товар «с полки» (shelf_only) — только когда
-## в сундуках его хватает на заказ, остальные — всегда.
-static func _on_shelf(g: Array, left: Dictionary, biome: String) -> bool:
-	return not shelf_only(int(g[0]), biome) or int(left.get(int(g[0]), 0)) >= int(g[1])
+## в сундуках его хватает на заказ, остальные и open — всегда.
+static func _on_shelf(g: Array, left: Dictionary, biome: String, open: Array = []) -> bool:
+	return not shelf_only(int(g[0]), biome) or open.has(int(g[0])) or int(left.get(int(g[0]), 0)) >= int(g[1])
 
 
 ## Заказ, который хозяин выполнит сразу: простой товар ценой price из того, что у него в
 ## рюкзаке. count — сколько у него предмета (Callable: id → число). Берём то, чего больше всего
-## заказов в запасе: последнее не просят. [] — такого нет. Товар «с полки» не просим.
-static func carried_order(biome: String, star_count: int, price: int, count: Callable) -> Array:
+## заказов в запасе: последнее не просят. [] — такого нет. Товар «с полки» не просим, кроме open.
+static func carried_order(biome: String, star_count: int, price: int, count: Callable, open: Array = []) -> Array:
 	var best_order: Array = []
 	var best_fill: float = 1.0
 	for g in goods(biome, star_count):
-		if int(g[2]) != price or shelf_only(int(g[0]), biome):
+		if int(g[2]) != price or (shelf_only(int(g[0]), biome) and not open.has(int(g[0]))):
 			continue
 		var fill: float = float(int(count.call(int(g[0])))) / float(int(g[1]))
 		if fill < best_fill or (fill == best_fill and not best_order.is_empty()):
@@ -882,14 +892,14 @@ static func _seed(uid: int, day: int) -> int:
 
 ## Новая смена: вчерашний прогноз становится планом дня (хост). Ничего не делает, если
 ## день уже начат.
-static func roll_day(uid: int, day: int, stock: Dictionary = {}) -> void:
+static func roll_day(uid: int, day: int, stock: Dictionary = {}, open: Array = []) -> void:
 	var st: Dictionary = state(uid)
 	if int(st["day"]) == day:
 		return
 	if int(st["next_day"]) == day and not (st["next"] as Array).is_empty():
 		st["plan"] = st["next"]
 	else:
-		st["plan"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome, stock)
+		st["plan"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome, stock, open)
 	st["next"] = []
 	st["next_day"] = -1
 	st["day"] = day
@@ -906,11 +916,11 @@ static func has_next(uid: int) -> bool:
 	return int(st["next_day"]) == int(st["day"]) + 1 and not (st["next"] as Array).is_empty()
 
 
-static func forecast(uid: int, stock: Dictionary = {}) -> Array:
+static func forecast(uid: int, stock: Dictionary = {}, open: Array = []) -> Array:
 	var st: Dictionary = state(uid)
 	var day: int = int(st["day"]) + 1
 	if int(st["next_day"]) != day or (st["next"] as Array).is_empty():
-		st["next"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome, stock)
+		st["next"] = make_plan(_seed(uid, day), stars(int(st["hearts"])), World.biome, stock, open)
 		st["next_day"] = day
 	return top_items(st["next"])
 

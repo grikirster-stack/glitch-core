@@ -6,7 +6,9 @@ extends ScenarioBase
 ##    рыбака; рыбак у пустого пруда — как завести мальков; рыба есть, рыбок нет — журнал; зарплаты
 ##    съели выручку — сколько пришло и сколько ушло;
 ##  * рассвет говорит её игроку вместо «Итоги и вызовы…», смена с очками — прежняя строка;
-##  * журнал, «Рыба»: пустой пруд — «сама не заведётся», одна рыба — «дай подрасти»;
+##  * прилавок (жалоба ребёнка, 23.12.2026): продавал только из лап или ничего не продал — так и
+##    сказано; продажа из сундука без продавца — в зачёт, из лап — нет;
+##  * журнал, «Рыба»: пустой пруд — «выпусти двух рыбок», одна рыба — «дай подрасти»;
 ##  * «До обгона» считает своими делами: без прилавка и почты их рыбок не обещает; с прилавком —
 ##    считает и его;
 ##  * строки влезают в ленту на шести языках.
@@ -54,9 +56,10 @@ func run() -> void:
 	Workers.try_hire(player, rod.global_position)
 	await wait(0.2)
 	ok("рыбак у пустого пруда — как завести мальков", rod.worker > 0 and rod.fish_n == 0
-			and _said([0, 0, 0, 0]).contains("пруд пуст") and _said([0, 0, 0, 0]).contains("двух мальков"), _said([0, 0, 0, 0]))
+			and _said([0, 0, 0, 0]).contains("нет рыбы") and _said([0, 0, 0, 0]).contains("двух рыбок"), _said([0, 0, 0, 0]))
 	_journal(rod)
 	await _dawns(rod)
+	await _stall()
 	_lanes()
 	_fits()
 	rod.worker = 0
@@ -79,7 +82,7 @@ func _journal(rod: WorkRod) -> void:
 	rod._look()
 	var row: Dictionary = _water_row()
 	ok("журнал у пустого пруда зовёт завести мальков, а не ждать", int(row.get("mark", -1)) == FarmBoard.Mark.ASK
-			and String(row["text"]).contains("сама не заведётся") and not String(row["text"]).contains("подрасти"), str(row.get("text")))
+			and String(row["text"]).contains("выпусти двух рыбок") and not String(row["text"]).contains("подрасти"), str(row.get("text")))
 	rod.body()["fish"] = 1.2
 	rod._look()
 	row = _water_row()
@@ -105,7 +108,7 @@ func _dawns(rod: WorkRod) -> void:
 	UI.hud.clear_notes()
 	_dawn()
 	await wait(0.1)
-	ok("рассвет называет причину нуля", note_has("0 очк. за смену: твой пруд пуст") and not note_has("Итоги и вызовы"),
+	ok("рассвет называет причину нуля", note_has("0 очк. за смену: в воде нет рыбы") and not note_has("Итоги и вызовы"),
 			" | ".join(PackedStringArray(note_texts())))
 	UI.hud.clear_notes()
 	Game.fair.record(_uid, "fish", 2)
@@ -117,6 +120,56 @@ func _dawns(rod: WorkRod) -> void:
 func _dawn() -> void:
 	Game.time_of_day = Balance.NIGHT_END - 0.0005
 	Game.advance_clock(0.001, false)
+
+
+## Прилавок без продавца: из сундука — в зачёт, из лап — нет, и ноль называет настоящую причину.
+func _stall() -> void:
+	var at: Vector2i = Vector2i(_bx + 9, _row)
+	var shop: Stall = put_machine("Stall", at, 0) as Stall
+	var box: Chest = put_machine("Chest", at + Vector2i.RIGHT, 0) as Chest
+	if shop == null or box == null:
+		ok("прилавок и сундук поставлены", false)
+		return
+	shop.stamp(player)
+	Game.time_of_day = 0.3
+	player.global_position = World.cell_to_world(at + Vector2i.LEFT)
+	player.vel = Vector2.ZERO
+	await wait(0.6)
+	var hired: int = 0
+	for m in World.machines.values():
+		if m is WorkRod and int(m.worker) > 0:
+			hired = int(m.worker)
+			m.worker = 0
+	ok("прилавок без единой продажи — положить заказ в сундук", _said([0, 0, 0, 0]).contains("прилавок ничего не продал"),
+			_said([0, 0, 0, 0]))
+	var before: int = int(Game.fair.view(player)["cash"][1])
+	if player.inv.count_of(IDs.I.APPLE) == 0:
+		player.inv.add(IDs.I.APPLE, 1)
+	shop.queue.clear()
+	shop._arrive(IDs.I.APPLE, 1, 2)
+	shop.interact(player)
+	var by_hand: int = int(Game.fair.view(player)["cash"][1])
+	ok("продажа из лап в зачёт не идёт", Farm.stall_on(_uid, Game.day_number) == 2 and by_hand == before, str([Farm.stall_on(_uid, Game.day_number), before, by_hand]))
+	Game.day_number += 1
+	ok("ноль за смену: рыбки есть, но проданы из лап", _said([0, 0, 0, 0]).contains("рыбок с прилавка — 2, но проданы из лап"),
+			_said([0, 0, 0, 0]))
+	Game.day_number -= 1
+	shop.queue.clear()
+	Workplace.stow(box, IDs.I.APPLE, 1)
+	var order: Dictionary = shop._arrive(IDs.I.APPLE, 1, 3)
+	order["st"] = Stall.Cs.WAIT
+	Game.fish_in_scenario = true
+	shop._slow_t = 0.0
+	shop._serve_t = 0.0
+	await wait_until(func() -> bool: return int(order["st"]) == Stall.Cs.HAPPY, Balance.STALL_SERVE + 4.0)
+	ok("покупатель взял товар из сундука сам, без продавца, — рыбки в зачёт", int(order["st"]) == Stall.Cs.HAPPY
+			and int(Game.fair.view(player)["cash"][1]) == before + 3, "касса %s, покупатель %s, прилавок: %d, далеко %s" % [str(Game.fair.view(player)["cash"]), str(order), shop.why, str(shop.remote)])
+	Game.fish_in_scenario = false
+	remove_machine(shop.cell)
+	remove_machine(box.cell)
+	for m in World.machines.values():
+		if m is WorkRod and hired > 0:
+			m.worker = hired
 
 
 ## «До обгона»: прибавка — своими делами.
@@ -146,6 +199,8 @@ func _fits() -> void:
 		Tr.word("Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."),
 		Tr.word("Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."),
 		Tr.word("Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства."),
+		Tr.word("Ярмарка · 0 очк. за смену: прилавок ничего не продал. Положи заказ в сундук рядом с ним."),
+		Tr.pack("Ярмарка · 0 очк. за смену: рыбок с прилавка — %d, но проданы из лап. Клади товар в сундук рядом.", [24]),
 	]
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)

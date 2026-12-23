@@ -408,10 +408,10 @@ func _window() -> void:
 	var w: ClockworkPanel = UI.clockwork
 	ok("окно пульта открывается и забирает ввод у мира", w.visible and UI.blocking())
 	var bs: Dictionary = w.buttons()
-	ok("в окне — шестнадцать клеток ленты, палитра из одиннадцати команд и четырёх блоков, пуск, стоп и «на место»",
+	ok("в окне — шестнадцать клеток ленты, палитра из двенадцати команд и четырёх блоков, пуск, стоп и «на место»",
 			bs.has("slot:0") and bs.has("slot:15") and not bs.has("slot:16") and bs.has("cmd:1") and bs.has("cmd:2")
 			and bs.has("cmd:3") and bs.has("cmd:7") and bs.has("cmd:8") and bs.has("cmd:11") and not bs.has("cmd:12")
-			and bs.has("cmd:13") and bs.has("cmd:15") and bs.has("cmd:16") and not bs.has("cmd:17")
+			and bs.has("cmd:13") and bs.has("cmd:15") and bs.has("cmd:16") and bs.has("cmd:17") and not bs.has("cmd:18")
 			and bs.has("run") and bs.has("stop") and bs.has("home") and bs.has("slow") and bs.has("erase")
 			and bs.has("clear") and bs.has("close"), str(bs.keys()))
 	var inside: bool = true

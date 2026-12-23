@@ -1826,6 +1826,7 @@ func _keep_global() -> Dictionary:
 		"daily_key": Game.daily_key, "daily_have": Game.daily_have, "daily_done": Game.daily_done,
 		"kittens_saved": Game.kittens_saved,   # спасённые котята (ADR-027) — счёт всей игры
 		"tech": Tech.save_state(),
+		"fair_rule": Game.fair_rule,   # ярмарка — правило всей игры (ADR-034), а не края
 		"biome": biome, "visited": visited.duplicate(), "home_seed": home_seed, "flights": flights,
 		"intro_done": intro_done,
 	}
@@ -1855,6 +1856,7 @@ func _restore_global(k: Dictionary) -> void:
 	Game.daily_done = bool(k.get("daily_done", false))
 	Game.kittens_saved = int(k.get("kittens_saved", 0))
 	Tech.load_state(k["tech"])
+	Game.fair_rule = int(k.get("fair_rule", Game.fair_rule))
 	Game._apply_blueprint_flag()
 	biome = String(k["biome"])
 	visited = k["visited"]

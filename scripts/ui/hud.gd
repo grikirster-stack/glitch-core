@@ -2356,7 +2356,7 @@ func _note_guide_facts() -> void:
 	# сундук шаг не закрывает: сундук ищем у выхода этой грядки.
 	var work = null
 	var work_d: int = 999
-	var anchor: Vector2i = Game.base_mark_cell()
+	var anchor: Vector2i = _guide_home()
 	for m in World.machines.values():
 		if m == null or not is_instance_valid(m) or String(m.get("kind")) != "SporeBed":
 			continue
@@ -2388,9 +2388,53 @@ func _note_guide_facts() -> void:
 	_fill_guide(step)
 
 
+## Где игрок строит: лагерь (метка базы), а стоит панель не там, а у его хозяйства, — у той панели.
+## Ребёнок построил двор в ста клетках от лагеря, поставил там семь панелей, а карточка «Поставь
+## панель у лагеря» висела до конца игры (запись прогона, 23.12.2026). «Своя» — не дальше
+## GUIDE_YARD клеток от сундука или рабочего места игрока (owner_uid). Место помним, пока панель
+## стоит; ищем не чаще раза в GUIDE_LOOK секунд: клеток с панелями бывает много.
+const GUIDE_YARD: int = 18
+const GUIDE_LOOK: float = 1.0
+var _guide_site: Vector2i = Vector2i(-1, -1)
+var _guide_look_at: float = -INF
+
+
+func _guide_home() -> Vector2i:
+	var camp: Vector2i = Game.base_mark_cell()
+	if Game.base_mark_set or _guide_has_frame(camp):
+		return camp
+	if World.in_bounds(_guide_site.x, _guide_site.y) and World.get_tile_v(_guide_site) == IDs.T.ROOM_PANEL:
+		return _guide_site
+	_guide_site = Vector2i(-1, -1)
+	if absf(Game.game_time - _guide_look_at) < GUIDE_LOOK or player == null or not is_instance_valid(player):
+		return camp
+	_guide_look_at = Game.game_time
+	_guide_site = _guide_yard_panel()
+	return _guide_site if _guide_site.x >= 0 else camp
+
+
+## Панель у хозяйства игрока; (-1, -1) — нет такой.
+func _guide_yard_panel() -> Vector2i:
+	var at: int = World.tiles.find(IDs.T.ROOM_PANEL)
+	if at < 0:
+		return Vector2i(-1, -1)
+	var uid: int = WormPets.uid_of(player)
+	var own: Array[Vector2i] = []
+	for m in World.machines.values():
+		if is_instance_valid(m) and m.get("owner_uid") != null and int(m.get("owner_uid")) == uid:
+			own.append(m.cell)
+	while at >= 0 and not own.is_empty():
+		var c: Vector2i = Vector2i(at % World.W, at / World.W)
+		for o in own:
+			if maxi(absi(o.x - c.x), absi(o.y - c.y)) <= GUIDE_YARD:
+				return c
+		at = World.tiles.find(IDs.T.ROOM_PANEL, at + 1)
+	return Vector2i(-1, -1)
+
+
 ## Ближайший несделанный шаг по фактам, не по счётчику. Ремонт не откатывает защёлку.
 func _guide_fact_step() -> int:
-	var anchor: Vector2i = Game.base_mark_cell()
+	var anchor: Vector2i = _guide_home()
 	if Game.guide_latch <= 1 and not _guide_has_frame(anchor):
 		return 1
 	if Game.guide_latch <= 2 and not _guide_has_door(anchor):
@@ -2524,7 +2568,7 @@ func _guide_first_beam() -> void:
 
 ## Куда вести «Показать»: к устройству шага, не к выдуманной клетке.
 func _guide_at() -> Vector2:
-	var anchor: Vector2i = Game.base_mark_cell()
+	var anchor: Vector2i = _guide_home()
 	if guide_step == 1:
 		return World.cell_to_world(anchor)
 	if guide_step == 4 and _guide_collector_at != Vector2.INF:
@@ -2545,9 +2589,9 @@ func _guide_at() -> Vector2:
 	return World.cell_to_world(anchor)
 
 
-## Грядка у метки базы. Нет метки — у капсулы. Дальняя грядка шаг не закрывает.
+## Грядка там, где игрок строит (_guide_home). Дальняя грядка шаг не закрывает.
 func _guide_bed():
-	var anchor: Vector2i = Game.base_mark_cell()
+	var anchor: Vector2i = _guide_home()
 	var best = null
 	var best_d: int = 48
 	for m in World.machines.values():
