@@ -18,7 +18,8 @@ extends Node2D
 ##
 ## Схема — словарь тетради (SchemeBook): cells — [x, y, предмет, подпись, направление,
 ## режим]; y вниз, нижний ряд — пол, на котором стоит котик. У нейрона режим — его веса
-## и порог (Neuron.pack): схема уносит выученный нейрон.
+## и порог (Neuron.pack): схема уносит выученный нейрон. У экрана оба числа — его точки и цвет
+## (LightScreen.pack_top, pack_rest).
 
 ## Предметы, которые ставятся тайлом (дверь на луче), — и тайлы, которые считаются готовыми.
 const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN]}
@@ -26,7 +27,7 @@ const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT
 ## слушают луч (ADR-036), и пульт заводного котика: схема хозяйства — тоже схема.
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
-		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb",
+		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb", "Screen",
 		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber", "Stall", "Clockwork"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
@@ -567,6 +568,9 @@ static func setup_cell(c: Vector2i, dir: int, mode: int) -> void:
 	if Net.is_authority():
 		configure(World.machines.get(c), dir, mode)
 		return
+	if mode >= LightScreen.PACKED and World.machines.get(c) is LightScreen:
+		LightScreen.send_setup(c, dir, mode)
+		return
 	# Выученный нейрон: режим — веса и порог (Neuron.pack), в байт SETUP они не влезают.
 	# Направление — командой SETUP, веса и порог — теми же командами, что шлёт окно нейрона.
 	var trained: bool = mode >= Neuron.PACKED and World.machines.get(c) is Neuron
@@ -595,6 +599,9 @@ static func configure(m, dir: int, mode: int) -> void:
 			mb.dir = d
 			mb._on_turned()
 			mb.queue_redraw()
+	if mb is LightScreen:
+		(mb as LightScreen).unpack(dir, mode)   # что на экране: точки, цвет и таблица печати
+		return
 	if mb is Neuron and mode >= Neuron.PACKED:
 		(mb as Neuron).unpack(mode)   # выученный нейрон из схемы: веса и порог
 		return
@@ -631,7 +638,7 @@ static func capture(center: Vector2i, by: String) -> Dictionary:
 				var item: int = MachineBase.machine_item_id(String(m.kind))
 				if item == IDs.I.NONE:
 					continue
-				row = [x, y, item, label_of(m), int(m.dir) if m.can_turn else -1, mode_of(m)]
+				row = [x, y, item, label_of(m), dir_of(m), mode_of(m)]
 			else:
 				var t: int = World.get_tile(x, y)
 				if t == IDs.T.LIGHT_DOOR or t == IDs.T.LIGHT_DOOR_OPEN:
@@ -802,7 +809,17 @@ static func seconds_key(secs: float) -> String:
 	return ("%.1f с" % secs).replace(".", ",")   # i18n: нет — подпись схемы, ключ
 
 
+## Направление в клетке схемы: −1 — у постройки его нет. У экрана — верхние строки точек.
+static func dir_of(m) -> int:
+	if m is LightScreen:
+		return LightScreen.pack_top((m as LightScreen).shown())
+	return int(m.dir) if m.can_turn else -1
+
+
 static func mode_of(m) -> int:
+	if m is LightScreen:
+		var s: LightScreen = m
+		return LightScreen.pack_rest(s.shown(), s.color, s.abc)
 	if m is Shutter:
 		return (m as Shutter).mode
 	if m is Ember:

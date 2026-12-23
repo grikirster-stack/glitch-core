@@ -860,6 +860,10 @@ msgid "Шляпка свечника"
 msgstr "Mum mantarı şapkası"
 
 #: scripts/autoload/db.gd
+msgid "Экран"
+msgstr "Ekran"
+
+#: scripts/autoload/db.gd
 msgid "Элитры"
 msgstr "Elytra"
 
@@ -4369,6 +4373,7 @@ msgid "Спереди: дом с двумя трубами."
 msgstr "Önü: iki bacalı bir ev."
 
 #: scripts/campaign/flight_instrument.gd
+#: scripts/ui/screen_panel.gd
 msgid "Стереть"
 msgstr "Sil"
 
@@ -7076,6 +7081,10 @@ msgid "«Вниз» на песке — нырнёшь. В песке и пес�
 msgstr "Kumda “aşağı” — dalarsın. Kumda ve kumtaşında istediğin yere yüz, zıplayarak çık"
 
 #: scripts/core/item_notes.gd
+msgid "«Запомнить мою схему» запомнит и то, что написано на экране"
+msgstr "“Planımı kaydet” ekranda yazanı da kaydeder"
+
+#: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
 msgstr "“tekrarla”, “sürece”, “eğer” — “son”a kadar blok. Yapamazsa söyler: duvar, {clock_leash} kareden öte"
 
@@ -7844,6 +7853,10 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "Bakır kazmayı {pick_1} kat, demir {pick_2}, kristal {pick_3} kat hızlandırır. En iyisi sayılır"
 
 #: scripts/core/item_notes.gd
+msgid "Место кончилось — строка сдвинется. Луч сверху стирает всё"
+msgstr "Yer bitince satır kayar. Yukarıdan gelen ışın her şeyi siler"
+
+#: scripts/core/item_notes.gd
 msgid "Мигалка перед фонариком — бегущие огоньки, кнопка — один огонёк"
 msgstr "Fenerin önünde flaşör — koşan ışıklar, düğme — tek bir ışık"
 
@@ -8300,6 +8313,10 @@ msgid "Светит сам, без топлива. Поставь у шахты 
 msgstr "Kendi yanar, yakıtsız. Madenin yanına koy, yerin altına da götür"
 
 #: scripts/core/item_notes.gd
+msgid "Светом тоже можно: две цветные вспышки — одна буква. Какие — видно в окне экрана"
+msgstr "Işık da yazabilir: iki renkli parıltı bir harf eder. Hangileri, pencerede görünür"
+
+#: scripts/core/item_notes.gd
 msgid "Сделай лапками: {what}{made}"
 msgstr "Patiyle yap: {what}{made}"
 
@@ -8358,6 +8375,10 @@ msgstr "Işın yoluna düğme ya da plakadan sonra koy: her darbe bir ekler"
 #: scripts/core/item_notes.gd
 msgid "Ставь не дальше {link} клеток от норы. После пирога червь {pie_trips} рейса носит больше"
 msgstr "Yuvadan {link} kare içine koy. Turtadan sonra solucan {pie_trips} sefer boyunca çok taşır"
+
+#: scripts/core/item_notes.gd
+msgid "Ставь экраны вплотную: это одно табло. E — окно: пиши с клавиатуры или рисуй точками"
+msgstr "Ekranları bitişik koy: tek pano olur. E ile aç: klavyeyle yaz ya da çiz"
 
 #: scripts/core/item_notes.gd
 msgid "Стена из резины отбрасывает. Две стенки через три клетки, зажми прыжок — взлетишь зигзагом"
@@ -8514,6 +8535,10 @@ msgstr "Aşağıda maden, yukarıda fabrika — aynı halat asansör olur: cevhe
 #: scripts/core/item_notes.gd
 msgid "Шишки и грибы белка видит издалека. Лапы работают, падать не больно — хвост пушистый"
 msgstr "Sincap kozalak ve mantarı uzaktan görür. Patiler çalışır; düşmek acıtmaz — kuyruk kabarık"
+
+#: scripts/core/item_notes.gd
+msgid "Экран из точек: буква или рисунок. Поставь рядом несколько — выйдет табло"
+msgstr "Noktalardan bir ekran: harf ya da resim. Yan yana koy, büyük bir pano olsun"
 
 #: scripts/core/item_notes.gd
 msgid "Яйцо пыхтунов из гнезда в траве. Нужно для пирога; съешь — вернёт 8 здоровья"
@@ -12599,6 +12624,14 @@ msgstr "karanlık: ışın söndü, büyüme %%%d"
 #: scripts/machines/light_bud.gd
 msgid "цветёт и светит: %s"
 msgstr "açıyor ve parlıyor: %s"
+
+#: scripts/machines/light_screen.gd
+msgid "Здесь в чате только готовые фразы — букв на экране нет. Рисуй точками!"
+msgstr "Bu sohbette yalnızca hazır cümleler var — ekranda harf yok. Noktalarla çiz!"
+
+#: scripts/machines/light_screen.gd
+msgid "Экран · [E] — написать · свет печатает буквы"
+msgstr "Ekran · [E] — yaz · ışık harf yazar"
 
 #: scripts/machines/machine_base.gd
 msgid "Почини камнем или хламом"
@@ -22202,6 +22235,42 @@ msgstr "‹ Defter"
 msgid "★ Задание Звездочёта: собери у обсерватории. "
 msgstr "★ Astronom'un görevi: gözlemevinde kur. "
 
+#: scripts/ui/screen_panel.gd
+msgid "Буквы"
+msgstr "Harfler"
+
+#: scripts/ui/screen_panel.gd
+msgid "Буквы: %s"
+msgstr "Harfler: %s"
+
+#: scripts/ui/screen_panel.gd
+msgid "Всё этим цветом"
+msgstr "Hepsi bu renk"
+
+#: scripts/ui/screen_panel.gd
+msgid "Печатай на клавиатуре или жми на буквы. Кружки — какими вспышками букву пишет свет"
+msgstr "Klavyeyle yaz ya da harflere dokun. Daireler, ışığın harfi hangi parıltılarla yazdığını gösterir"
+
+#: scripts/ui/screen_panel.gd
+msgid "Рисуй пальцем или мышью — здесь и прямо на экране сверху"
+msgstr "Parmağınla ya da fareyle çiz — burada ya da doğrudan üstteki ekranda"
+
+#: scripts/ui/screen_panel.gd
+msgid "Стереть всё"
+msgstr "Hepsini sil"
+
+#: scripts/ui/screen_panel.gd
+msgid "Такого знака у экрана нет — нарисуй его точками"
+msgstr "Ekranda bu işaret yok — noktalarla çiz"
+
+#: scripts/ui/screen_panel.gd
+msgid "Точки"
+msgstr "Noktalar"
+
+#: scripts/ui/screen_panel.gd
+msgid "ЭКРАН — пиши и рисуй"
+msgstr "EKRAN — yaz ve çiz"
+
 #: scripts/ui/server_browser.gd
 msgid "%s — %s    игроков %d/%d    %d мс    %s"
 msgstr "%s — %s    oyuncu %d/%d    %d ms    %s"
@@ -26056,6 +26125,10 @@ msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Panayır değişti. Defteri kontrol et."
 
 #: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "sarmaşıktan aşağı — damarlar yerin altında"
+
+#: scripts/world/ore_goal.gd
 msgid "глубина подходит — копай вбок"
 msgstr "derinlik uygun — yana kaz"
 
@@ -26070,10 +26143,6 @@ msgstr "damarlar %d derinlikten başlar, sen %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "burada kazılmaz — oku izle"
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "sarmaşıktan aşağı — damarlar yerin altında"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
@@ -26450,10 +26519,6 @@ msgid "В сундук · %s %d/%d"
 msgstr "Sandığa · %s %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "Наверх, к лиане"
-msgstr "Yukarı, sarmaşığa"
-
-#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Sarmaşıktan yukarı"
 
@@ -26658,6 +26723,10 @@ msgstr "“%s” dünyası şu an %s — henüz sefer yok."
 #: scripts/world/voyage.gd
 msgid "На борту %d из %d — ждём: %s."
 msgstr "İçeride %d / %d — bekleniyor: %s."
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Yukarı, sarmaşığa"
 
 #: scripts/world/voyage.gd
 msgid "Над котолётом нужно небо! Убери блоки над носом."

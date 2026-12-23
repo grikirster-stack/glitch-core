@@ -362,6 +362,10 @@ static func _mirror_machine(m: Dictionary, w: int) -> void:
 				for side in 4:
 					weights[MIRROR_DIR[side]] = old[side]
 				m["weights"] = weights
+		"Screen":
+			var rows: Variant = m.get("dots")
+			if rows is Array:
+				m["dots"] = LightScreen.mirrored(rows)
 		"Stall":
 			m["side"] = -int(m.get("side", -1))
 		"Clockwork":

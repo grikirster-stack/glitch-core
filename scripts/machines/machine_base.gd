@@ -83,6 +83,10 @@ static func for_client(state: Dictionary) -> Dictionary:
 	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
 	state.erase("gel")    # выкопанные соседом клетки и посеянный гель (KeeperPost) — считает хост
 	state.erase("bhelp")  # кто помогал соседу на этой стройке (KeeperPost) — табличку ставит хост
+	# Экран: где чат — только готовые фразы, букв на нём нет ни у кого.
+	var live: Variant = World.machines.get(state.get("cell", Vector2i(-1, -1)))
+	if live is LightScreen and state.has("dots"):
+		state["dots"] = Array((live as LightScreen).shown())
 	state.erase("garden_crop")  # отдельная отметка одиночной ярмарки не нужна клиенту
 	return state
 
@@ -261,6 +265,9 @@ static func create(p_kind: String) -> MachineBase:
 			m = Dynamite.new()
 		"AtomBomb":
 			m = AtomBomb.new()
+		# --- Экран: знакоместо 8×8 (docs/logic.md) ---
+		"Screen":
+			m = LightScreen.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

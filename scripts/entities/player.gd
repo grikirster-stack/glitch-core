@@ -8414,8 +8414,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			tg["kind"] = ET_BURNER
 		elif m is SkiRental and d < Balance.RENT_REACH:
 			tg["kind"] = ET_RENTAL
-		elif m is Neuron and d < E_MACHINE:
-			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X].
+		elif (m is Neuron or m is LightScreen) and d < E_MACHINE:
+			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X]. Экран — так же:
+			# E — окно букв и точек.
 			tg["kind"] = ET_NEURON
 		elif m is ClockworkConsole and d < E_MACHINE:
 			# Пульт заводного котика (docs/clockwork.md): E — окно ленты. Снять — [X].
