@@ -84,8 +84,44 @@ var _flags_sent: Dictionary = {}
 var _flags_t: int = 0
 
 
+## Правило мира (Game.fair_rule, ADR-034 «Ярмарка — правило мира»). Выбирают один раз, когда мир
+## создают; потом его не меняет ничто. Раньше участие включали и выключали кнопкой журнала: можно
+## было подготовиться без счёта, вступить, а проигрывая — выйти и сбросить (сын хозяина, 23.12.2026).
+##  * OPEN — мир до этого правила или сервер без флага: каждый решает за себя, один раз и насовсем;
+##  * FAIR — двор входит в ярмарку сам, когда впервые за смену принёс три рыбки (invite_line);
+##  * NONE — ярмарки нет: ни соседей, ни строк, ни кнопок.
+enum Rule { OPEN, FAIR, NONE }
+
+
+## Правило нового мира из сессии меню (Net.session) или флагов сервера --fair и --no-fair.
+static func rule_from(session: Dictionary, args: PackedStringArray) -> int:
+	if args.has("--no-fair"):
+		return Rule.NONE
+	if args.has("--fair"):
+		return Rule.FAIR
+	if session.has("load") or not session.get("fair") is bool:
+		return Rule.OPEN
+	return Rule.FAIR if session["fair"] else Rule.NONE
+
+
+## Правило из файла мира: в старых файлах его нет.
+static func clean_rule(raw: Variant) -> int:
+	return raw if raw is int and raw in [Rule.OPEN, Rule.FAIR, Rule.NONE] else Rule.OPEN
+
+
+## Для журнала сервера.
+static func rule_text(rule: int) -> String:
+	match rule:
+		Rule.FAIR:
+			return "есть, дворы входят сами"   # i18n: нет
+		Rule.NONE:
+			return "нет"   # i18n: нет
+	return "по желанию каждого, один раз и насовсем"   # i18n: нет
+
+
 func available() -> bool:
-	return not Game.creative and not Game.in_mission() and not Game.on_paper and not Game.rivalry_available()
+	return Game.fair_rule != Rule.NONE and not Game.creative and not Game.in_mission() and not Game.on_paper \
+			and not Game.rivalry_available()
 
 
 static func _yard(id: int, nick: String, focus: int = 0) -> Dictionary:
@@ -441,15 +477,42 @@ func disconnect_hero(hero) -> void:
 		return
 	_cancel_raids(id)
 	_absent[id] = true
+	_yards[id]["gone"] = Game.day_number
 	_dirty = true
 	publish()
 
 
-## Только явная кнопка выхода сбрасывает счёт и расторгает пару.
+## Убрать двор с ярмарки: счёт сброшен, пара расторгнута. Кнопки выхода у игрока нет (Rule): так
+## уходят только сценарии и место давно не заходившего двора (_make_room).
 func depart(hero) -> void:
 	var uid: int = WormPets.uid_of(hero)
 	if not _members.has(uid):
 		return
+	_drop(uid)
+	if Net.is_host() and int(hero.net_role) == 1:
+		Net.send(NetCodec.Msg.FAIR, NetCodec.encode_fair({"id": 0}), int(hero.peer_id))
+	_dirty = true
+	publish()
+
+
+## Мест на ярмарке MAX_YARDS, а выйти с неё нельзя: полна — место уступает двор, хозяина которого
+## нет дольше всех. Двор во вражде и те, кто в игре, остаются. false — места нет.
+func _make_room() -> bool:
+	if _yards.size() < MAX_YARDS:
+		return true
+	var oldest: int = 0
+	for uid in _members:
+		var id: int = _members[uid]
+		if _absent.has(id) and _free(_yards[id]) \
+				and (oldest == 0 or int(_yards[id].get("gone", 0)) < int(_yards[_members[oldest]].get("gone", 0))):
+			oldest = uid
+	if oldest == 0:
+		return false
+	_drop(oldest)
+	return true
+
+
+func _drop(uid: int) -> void:
 	var id: int = _members[uid]
 	var y: Dictionary = _yards[id]
 	if forfeits(y):
@@ -464,10 +527,6 @@ func depart(hero) -> void:
 	_members.erase(uid)
 	if _members.is_empty():
 		_yards.clear()
-	if Net.is_host() and int(hero.net_role) == 1:
-		Net.send(NetCodec.Msg.FAIR, NetCodec.encode_fair({"id": 0}), int(hero.peer_id))
-	_dirty = true
-	publish()
 
 
 static func _finish(y: Dictionary, result: int) -> void:
@@ -541,18 +600,19 @@ func _parted_line(nick: String, left: bool) -> String:
 ## и сбросить» закрывали вражду без флажка при любом счёте: кто проигрывал 0–1, тот выходил, и
 ## поражения у него не было, а флажка у соперника — тоже. Вражду нельзя было проиграть, если не
 ## хочешь, и флажок соседа доставался ему, только когда игрок сам досиживал до конца. Теперь
-## позади после сыгранного раунда — поражение и флажок сопернику, игроку или соседу. При равном
-## счёте, впереди и до первого раунда мир прежний, без флажка: так мирятся друзья. Выйти из
-## вражды по-прежнему можно в любой момент. Правило выключается здесь.
+## позади после сыгранного раунда — поражение и флажок сопернику, игроку или соседу. При равном счёте
+## после раунда — тоже: при 1–1 видно, что сегодняшняя смена идёт хуже, и «мир» спасал от
+## поражения. Без флажка мирятся до первого раунда и тот, кто впереди. Закончить вражду
+## по-прежнему можно в любой момент. Правило выключается здесь.
 const FORFEIT := true
 
 
-## Закрыть пару сейчас — значит сдаться: вражда идёт, и соперник ведёт по победам. y — книга двора
+## Закрыть пару сейчас — значит сдаться: раунд уже сыгран, и двор не впереди. y — книга двора
 ## или личная таблица (view): журнал по ней называет кнопку «Сдаться».
 static func forfeits(y: Dictionary) -> bool:
 	# В тренировке (drill_with) флажка нет — сдавать нечего: мир остаётся миром.
-	return FORFEIT and int(y.get("phase", Phase.FREE)) == Phase.PLAY and int(y.get("wins", 0)) < int(y.get("losses", 0)) \
-			and not bool(y.get("drill", false))
+	return FORFEIT and int(y.get("phase", Phase.FREE)) == Phase.PLAY and int(y.get("rounds", 0)) > 0 \
+			and int(y.get("wins", 0)) <= int(y.get("losses", 0)) and not bool(y.get("drill", false))
 
 
 ## Вражда с соседом, который намного слабее, — тренировка (ADR-034, «Тренировка»). Потолок двора
@@ -666,7 +726,7 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 	if Sites.bot_id(uid) != 0 or _absent.has(id):
 		return denied
 	if act == Act.JOIN:
-		if id != 0 or _yards.size() >= MAX_YARDS:
+		if id != 0 or not _make_room():
 			return denied
 		if not sites.establish():
 			return {"ok": false, "text": Tr.word("Для двух дворов нет свободного места над землёй."), "chest": null}
@@ -677,8 +737,8 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 		var y: Dictionary = _yards[id]
 		var phase: int = y["phase"]
 		match act:
-			Act.LEAVE:
-				depart(hero)
+			Act.LEAVE:   # кнопки нет; команду ещё шлёт старый клиент
+				return {"ok": false, "text": Tr.word("Ярмарка — насовсем: выйти и начать счёт заново нельзя."), "chest": null}
 			Act.FOCUS:
 				if target < 0 or target >= 3 or target == int(y["next"]):
 					return denied
@@ -690,6 +750,8 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				if target == 1 and mode == RaidMode.SAFE:
 					y["raid_mode"] = RaidMode.QUEUED
 				elif target == 0 and mode != RaidMode.SAFE:
+					if raid_bound(y):
+						return {"ok": false, "text": Tr.word("Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."), "chest": null}
 					y["raid_mode"] = RaidMode.SAFE
 					_cancel_raids(id)
 				else:
@@ -777,12 +839,22 @@ func has_members() -> bool:
 	return not _members.is_empty()
 
 
+## Сходил в налёт — ответь за него: запретить налёты можно только через рассвет, чтобы у ограбленного
+## была ночь на ответ. Раньше запрет действовал сразу: унёс рыбок, выключил — и двор недосягаем.
+static func raid_bound(y: Dictionary) -> bool:
+	var own: int = int(y.get("raid_own", 0))
+	return own > 0 and Game.day_number <= own + 1
+
+
 ## Ярмарку видно новичку (ADR-034, «Если хочется просто строить»). Раньше о ярмарке говорила только
 ## кнопка «Включить ярмарку» в журнале, без слова, что это, — и на наших серверах её не нашёл никто
 ## (обзор соперничества, #1516). Теперь один раз в мире, на рассвете после первой смены, когда двор
 ## сам принёс три рыбки (рыбак, прилавок или почта — Farm.close_day), хозяину — строка о ярмарке.
 ## Отметка — в состоянии его хозяйства (Farm, «fair_told»), в файле мира. Участнику ярмарки, в
 ## мастерской, в главах и в отдельной пробе строки нет. "" — сказать нечего.
+## В мире с ярмаркой (Rule.FAIR) двор на этом же рассвете входит в неё сам, и начавшаяся смена уже
+## идёт в счёт: готовиться без счёта не выйдет, а кто просто строит, тот до трёх рыбок в таблицу
+## не попадает. Для двух соседних дворов нет места над землёй — попробуем на следующем рассвете.
 func invite_line(hero, shift: Dictionary) -> String:
 	if not Net.is_authority() or not available() or not is_instance_valid(hero) or hero.server_ghost:
 		return ""
@@ -795,6 +867,16 @@ func invite_line(hero, shift: Dictionary) -> String:
 		return ""
 	if int(was[Farm.LED_STALL]) + int(was[Farm.LED_MAIL]) + int(was[Farm.LED_FISH]) < FOCUS_MIN:
 		return ""
+	if Game.fair_rule == Rule.FAIR:
+		if not _make_room() or not sites.establish():
+			return ""
+		_join(hero, uid)
+		for y in _yards.values():   # рассвет: смена полная и у новичка, и у соседей, если он первый
+			y["ready"] = true
+		st["fair_told"] = true
+		_dirty = true
+		publish()
+		return Tr.word("Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»).")
 	st["fair_told"] = true
 	return Tr.word("Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»).")
 
@@ -1072,6 +1154,7 @@ func tick(delta: float) -> void:
 		victim["taken"] = amount
 		victim["raider"] = y["nick"]
 		victim["raid_day"] = Game.day_number
+		y["raid_own"] = Game.day_number
 		victim["raid_rest"] = true
 		victim["raid_news"] = true
 		if y["phase"] < Phase.READY:
@@ -1186,7 +1269,11 @@ func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int, by_sum: bool
 			_notify(y["id"], Tr.pack("Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому.", score))
 
 
-func dawn(day: int, skipped: bool = false) -> void:
+## Рассвет: закрыть смену. skipped — ночь промотали (все погибли) или игроков нет. played_on —
+## игроки были: смена засчитана и тогда. Раньше гибель ночью отменяла смену ярмарки, и проигранный раунд
+## можно было «переиграть», прыгнув к теням (ADR-034, «Ярмарка — правило мира»). Защита после
+## налёта и включение налётов по-прежнему ждут ночи, прожитой целиком.
+func dawn(day: int, skipped: bool = false, played_on: bool = false) -> void:
 	if not Net.is_authority() or Game.on_paper or day <= _day:
 		return
 	_traded.clear()
@@ -1196,7 +1283,8 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_trapped.clear()
 	_led.clear()
 	_soft_seen.clear()
-	var complete: bool = not skipped and day == _day + 1 and available()
+	var next_day: bool = day == _day + 1 and available()
+	var complete: bool = next_day and (not skipped or played_on)
 	_day = day
 	# Обслуживание реальных построек идёт и между турнирами.
 	sites.upkeep()
@@ -1221,9 +1309,9 @@ func dawn(day: int, skipped: bool = false) -> void:
 			if was > 0:
 				records[y["id"]] = was
 			# Смена налёта уже шла. Защищаем следующую полную; промотка её не закрывает.
-			if y.get("raid_rest", false) and day > int(y["raid_day"]) + 1:
+			if not skipped and y.get("raid_rest", false) and day > int(y["raid_day"]) + 1:
 				y["raid_rest"] = false
-		if complete and y["raid_mode"] == RaidMode.QUEUED:
+		if complete and not skipped and y["raid_mode"] == RaidMode.QUEUED:
 			y["raid_mode"] = RaidMode.ON
 		y["ready"] = present
 		y["cash"] = [0, 0, 0, 0]
@@ -1464,6 +1552,7 @@ func view(hero) -> Dictionary:
 	me.erase("peace_news")   # отметки хоста (_tell_peace)
 	me.erase("peace_left")
 	me.erase("peace_won")
+	me.erase("gone")
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -1641,6 +1730,9 @@ static func _valid(y: Variant) -> bool:
 		return false
 	var raid_mode: Variant = y.get("raid_mode", RaidMode.SAFE)
 	if not raid_mode is int or raid_mode < RaidMode.SAFE or raid_mode > RaidMode.ON:
+		return false
+	# Когда хозяин ушёл (_make_room) и когда сам ходил в налёт (raid_bound): необязательные поля.
+	if not y.get("gone", 0) is int or not y.get("raid_own", 0) is int:
 		return false
 	# Ловушка (_spring): кого и когда спугнула — необязательные поля.
 	if not y.get("trapped", "") is String or y.get("trapped", "").length() > 16 or not y.get("trap_day", 0) is int \

@@ -146,7 +146,7 @@ func _comes_and_sells() -> void:
 			pail.fish == int(c["pay"]) and pail.fish >= 1 and note_has("Выручку продавец кладёт в копилку"),
 			"в копилке %d, заплатили %d" % [pail.fish, int(c["pay"])])
 	ok("ярмарка видит ровно оплату продавцу", Game.fair.view(player)["cash"][1] == int(c["pay"]))
-	Game.fair.command(player, Game.NeighborFair.Act.LEAVE)
+	Game.fair.depart(player)
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
 	await wait(1.3)
 	ok("покупателей больше нет, идти некуда — продавец ждёт за прилавком, без подписи-жалобы",

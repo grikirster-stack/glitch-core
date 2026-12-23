@@ -62,6 +62,9 @@ func _start() -> void:
 
 	Game.reset_run()
 	Game.rivalry_pilot = _args.has("--rivalry-pilot")
+	# Ярмарка — правило нового мира (ADR-034); у загруженного мира оно придёт из файла.
+	if not Net.is_client() and mission_id == "":
+		Game.fair_rule = Game.NeighborFair.rule_from(Net.session, PackedStringArray(_args))
 	Threat.reset()
 	if Net.is_client():
 		Game.apply_welcome(Net.session)   # карта из мастерской у хоста (#1532): рыбки — в кошелёк карты
@@ -774,6 +777,11 @@ func _net_start() -> void:
 				_become_server()
 			_net_load_save()
 			_universe_boot(port, title)
+			# Мир из файла помнит своё правило; флаг решает за мир, где его ещё не выбрали.
+			if Game.fair_rule == Game.NeighborFair.Rule.OPEN and not Game.in_mission():
+				Game.fair_rule = Game.NeighborFair.rule_from({}, PackedStringArray(_args))
+			if Net.dedicated:
+				print("СЕРВЕР: ярмарка — %s (флаги --fair и --no-fair, docs/server.md)" % Game.NeighborFair.rule_text(Game.fair_rule))
 			_links_boot(title)
 			_moderator_boot()
 		else:

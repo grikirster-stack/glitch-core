@@ -38,7 +38,7 @@ const ARRIVAL_WAIT: float = 150.0
 const INTAKE_EVERY: float = 1.0
 ## Флаги сервера, которые дом передаёт процессам биомов как есть (docs/server.md).
 const FORWARD_FLAGS: PackedStringArray = ["--server-stats", "--server-awake", "--chat", "--rentals", "--rent-time",
-		"--patterns", "--farm-lapse"]
+		"--patterns", "--farm-lapse", "--fair", "--no-fair"]
 
 ## Имя вселенной ("" — обычная игра). Ставит main.gd по --universe=.
 static var uname: String = ""

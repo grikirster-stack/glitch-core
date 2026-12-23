@@ -227,6 +227,9 @@ func _watch_fish() -> void:
 		_fish_due = _now() + DAY_HOLD
 	elif _now() >= _fish_due:
 		_event(diary.close_day(_fish_day, Game.wallet(), farm_words(Game.player, "was")))
+		var fair: String = fair_words(Game.player)
+		if fair != "":
+			_event(fair)
 		_fish_day = day
 		_fish_due = -1.0
 
@@ -249,6 +252,25 @@ static func farm_words(hero, part: String) -> String:
 	if parts.is_empty() and saved == 0:
 		return ""
 	return "%s; в копилках %d" % ["без дела" if parts.is_empty() else ", ".join(parts), saved]
+
+
+## Ярмарка соседей на рассвете: «ярмарка: 28 очков за последнюю смену, место 2 из 4, флажков 1». Ребёнок
+## спросил, почему у него нет очков (23.12.2026), а запись о ярмарке молчала. "" — ярмарки тут нет.
+static func fair_words(hero) -> String:
+	if hero == null or not is_instance_valid(hero) or not Game.fair.available():
+		return ""
+	var me: Dictionary = Game.fair.view(hero)
+	if me.is_empty():
+		return "ярмарка: двор в неё ещё не вошёл"
+	var own: Array = me["history"]
+	if own.is_empty():
+		return "ярмарка: полных смен ещё не было"
+	var place: int = 1
+	for row in me["rows"]:
+		if int(row["id"]) != int(me["id"]) and Game.fair.rating(row["history"]) > Game.fair.rating(own):
+			place += 1
+	return "ярмарка: очков за последнюю смену %d, место %d из %d, флажков %d" % [int(own.back()), place,
+			me["rows"].size(), int(me["flags"])]
 
 
 ## Мастерская началась или кончилась (загрузили, «Играть на этой карте», вернулись в редактор).

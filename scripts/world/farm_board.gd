@@ -710,7 +710,9 @@ static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array,
 	return rows
 
 
-static func _fair_raid_option(mode: int) -> Dictionary:
+static func _fair_raid_option(me: Dictionary, mode: int) -> Dictionary:
+	if mode != Fair.RaidMode.SAFE and Fair.raid_bound(me):   # сам ходил — запрет через рассвет
+		return _info(Tr.s("Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."))
 	match mode:
 		Fair.RaidMode.QUEUED:
 			return _action(Tr.s("Отменить"), Tr.s("Налёты включатся после сыгранного рассвета."), Fair.Act.RAID_MODE, 0)
@@ -787,7 +789,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info(rank_hint))
 	if Net.is_online():
 		var raid_mode: int = me.get("raid_mode", Fair.RaidMode.SAFE)
-		rows.append(_fair_raid_option(raid_mode))
+		rows.append(_fair_raid_option(me, raid_mode))
 		if raid_mode == Fair.RaidMode.ON:
 			rows.append(_info(Tr.s("Для налёта нужна своя копилка со свободным местом.")))
 			# Ловушка (NeighborFair._spring): заряд у копилки теперь защита, а не только хлопок.
@@ -839,10 +841,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		var peace_label: String = Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить")
 		if phase == Fair.Phase.OFFER and (target > Fair.MERCHANT or me.get("called", false)):
 			peace_label = Tr.s("Отклонить")
-		# Позади после сыгранного раунда мир — это сдача (NeighborFair.forfeits): сказать до нажатия.
+		# Не впереди после сыгранного раунда: мир — это сдача (NeighborFair.forfeits): сказать до нажатия.
 		if Fair.forfeits(me):
 			peace_label = Tr.s("Сдаться")
-			rows.append(_info(Tr.s("Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться.")))
+			rows.append(_info(Tr.s("Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться.")))
 		rows.append(_action(peace_label, rival, Fair.Act.PEACE, target))
 	elif int(me["result"]) != Fair.Result.NONE:
 		# «Мир» — итог вражды: без контекста строка общая со вкладкой журнала «Мир», и после «Помириться»

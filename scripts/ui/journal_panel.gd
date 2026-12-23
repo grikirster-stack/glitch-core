@@ -611,7 +611,7 @@ func _release(pos: Vector2) -> void:
 		if toggle.has_point(pos) and toggle.has_point(pressed_at):
 			farm_scroll = 0
 			if Game.fair.available():
-				_fair_action({"act": Game.NeighborFair.Act.LEAVE if board["rivalry_enabled"] else Game.NeighborFair.Act.JOIN})
+				_fair_action({"act": Game.NeighborFair.Act.JOIN})   # выхода нет (ADR-034, «Ярмарка — правило мира»)
 			elif Game.set_rivalry_enabled(not Game.rivalry_enabled):
 				refresh_board()
 		return
@@ -941,13 +941,18 @@ func _layout_farm(top: float, bottom: float) -> void:
 	if board.has("rivalry_enabled"):
 		var toggle_w: float = minf(FARM_RIVAL_TOGGLE_W, floorf(area.size.x * 0.5))
 		var toggle_h: float = 44.0 if UI.touch_on else FARM_RIVALS_H
-		_blk["rivalry_toggle"] = Rect2(area.end.x - toggle_w, area.position.y, toggle_w, toggle_h)
-		var reserved: float = toggle_h + 6.0
 		var strip_w: float = area.size.x - toggle_w - 8.0
+		# Участнику ярмарки кнопка не нужна: выйти с неё нельзя — места в таблице шире.
+		if Game.fair.available() and bool(board["rivalry_enabled"]):
+			toggle_h = FARM_RIVALS_H
+			strip_w = area.size.x
+		else:
+			_blk["rivalry_toggle"] = Rect2(area.end.x - toggle_w, area.position.y, toggle_w, toggle_h)
+		var reserved: float = toggle_h + 6.0
 		# До записи — подпись слева от кнопки: что это за ярмарка (_draw_rivalry_toggle). Две строки
 		# выше кнопки компьютера — строки доски сдвигаются вниз.
 		if not bool(board["rivalry_enabled"]) and Game.fair.available() and strip_w > 0.0:
-			var invite_lines: int = mini(2, _wrap_lines(Tr.s(FAIR_INVITE), strip_w))
+			var invite_lines: int = mini(2, _wrap_lines(fair_invite(), strip_w))
 			var invite_h: float = maxf(toggle_h, float(invite_lines) * _line_h() + 2.0)
 			_blk["rivalry_invite"] = Rect2(area.position.x, area.position.y, strip_w, invite_h)
 			reserved = maxf(reserved, invite_h + 6.0)
@@ -1174,8 +1179,8 @@ func _draw_rivalry_toggle(font: Font) -> void:
 		return
 	_draw_rivalry_invite(font)
 	var label: String = Tr.s("Выключить ярмарку") if bool(board["rivalry_enabled"]) else Tr.s("Включить ярмарку")
-	if Game.fair.available() and board["rivalry_enabled"]:
-		label = Tr.s("Выйти и сбросить")
+	if Game.fair.available() and Game.fair_rule == Game.NeighborFair.Rule.FAIR:
+		label = Tr.s("Вступить сейчас")
 	_draw_rivalry_button(font, _blk["rivalry_toggle"], label)
 	if _blk.has("rivalry_practice"):
 		var mode: String = Tr.s("С рекордом") if bool(board["rivalry_practice"]) else Tr.s("Со Снежком")
@@ -1185,7 +1190,13 @@ func _draw_rivalry_toggle(font: Font) -> void:
 ## Подпись к «Включить ярмарку» (ADR-034, «Если хочется просто строить»): раньше кнопка была
 ## единственным словом о ярмарке, без объяснения, что это, — и на наших серверах ярмарку не нашёл
 ## никто (обзор соперничества, #1516). До двух строк у правого края, вплотную к кнопке.
-const FAIR_INVITE: String = "Кто больше рыбок за смену — ты или соседи?"   # i18n: таблица
+const FAIR_INVITE: String = "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."   # i18n: таблица
+## В мире с ярмаркой (NeighborFair.Rule.FAIR) двор войдёт в неё сам: кнопка — только чтобы раньше.
+const FAIR_SOON: String = "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."   # i18n: таблица
+
+
+static func fair_invite() -> String:
+	return Tr.s(FAIR_SOON if Game.fair_rule == Game.NeighborFair.Rule.FAIR else FAIR_INVITE)
 
 
 func _draw_rivalry_invite(font: Font) -> void:
@@ -1193,7 +1204,7 @@ func _draw_rivalry_invite(font: Font) -> void:
 		return
 	var rect: Rect2 = _blk["rivalry_invite"]
 	var fs: int = UI.FONT["small"]
-	var text: String = Tr.s(FAIR_INVITE)
+	var text: String = fair_invite()
 	var lines: int = mini(2, _wrap_lines(text, rect.size.x))
 	var top: float = rect.get_center().y - _line_h() * float(lines) * 0.5
 	draw_multiline_string(font, Vector2(rect.position.x, top + font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_RIGHT,

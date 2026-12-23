@@ -41,6 +41,9 @@ func run() -> void:
 
 	var journal: JournalPanel = UI.journal
 	var missing: PackedStringArray = _invite_fits(journal)
+	Game.fair_rule = Fair.Rule.FAIR   # другая подпись: «войдёт в ярмарку сам»
+	missing.append_array(_invite_fits(journal))
+	Game.fair_rule = Fair.Rule.OPEN
 	ok("до записи у «Включить ярмарку» подпись, что это: целиком и не на кнопке — компьютер и телефон при 150 %, шесть языков",
 			missing.is_empty(), ", ".join(missing))
 
@@ -49,10 +52,10 @@ func run() -> void:
 	journal.open()
 	journal.show_page(JournalPanel.PAGE_FARM)
 	journal.refresh_board()
-	ok("после записи подписи у кнопки нет", journal._block("rivalry_toggle").has_area()
+	ok("после записи нет ни кнопки, ни подписи: выйти с ярмарки нельзя", not journal._block("rivalry_toggle").has_area()
 			and not journal._block("rivalry_invite").has_area())
 	journal.close()
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 
 	var wide: PackedStringArray = []
 	var language: String = Tr.language()
@@ -105,7 +108,7 @@ func _invite_fits(journal: JournalPanel) -> PackedStringArray:
 			journal.refresh_board()
 			var invite: Rect2 = journal._block("rivalry_invite")
 			var toggle: Rect2 = journal._block("rivalry_toggle")
-			var lines: int = journal._wrap_lines(Tr.s(JournalPanel.FAIR_INVITE), invite.size.x)
+			var lines: int = journal._wrap_lines(JournalPanel.fair_invite(), invite.size.x)
 			if not invite.has_area() or invite.end.x > toggle.position.x or lines > 2 \
 					or float(lines) * journal._line_h() > invite.size.y + 2.0:
 				failures.append("%s %s: %d стр., %s" % [str(setup[1]), language, lines, str(invite)])

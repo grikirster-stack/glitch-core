@@ -201,6 +201,7 @@ func reset_run() -> void:
 	farm = {}
 	rivalry_enabled = false
 	rivalry = FarmRivalry.new()
+	fair_rule = NeighborFair.Rule.OPEN
 	fair = NeighborFair.new()
 	yard_truce = YardTruce.new()
 	farm_led = Farm.led_fresh()
@@ -425,7 +426,9 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 				dawn_paid[int(h.peer_id)] = FISH_DAWN
 			if gifts_on():
 				h.call("gift_dawn", nights_survived)
-		fair.dawn(day_number, dawn_skipped)
+		# Погибли и проспали ночь — смена ярмарки всё равно засчитана; пустой сервер её не закрывает.
+		fair.dawn(day_number, dawn_skipped, heroes.any(
+				func(h) -> bool: return is_instance_valid(h) and not h.server_ghost))
 		farm_said = _farm_shifts()
 	if not dawn_skipped and not on_paper and not Net.is_online() and not creative and not in_mission() \
 			and is_instance_valid(local_player) and (yard_truce.upset or yard_truce.rested or yard_truce.traded):
@@ -2678,6 +2681,9 @@ var rivalry_enabled: bool = false
 var rivalry: FarmRivalry = FarmRivalry.new()
 const NeighborFair = preload("res://scripts/world/neighbor_fair.gd")
 var fair: NeighborFair = NeighborFair.new()
+## Есть ли в этом мире ярмарка (NeighborFair.Rule): выбирают при создании мира, летит с героями в
+## другие края, в файле мира; клиенту — в снимке входа.
+var fair_rule: int = NeighborFair.Rule.OPEN
 const YardTruce = preload("res://scripts/world/yard_truce.gd")
 var yard_truce: YardTruce = YardTruce.new()
 ## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
@@ -3622,6 +3628,8 @@ func save_state() -> Dictionary:
 	d["muro_seen"] = muro_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
+	if fair_rule != NeighborFair.Rule.OPEN:
+		d["fair_rule"] = fair_rule
 	if not fair.sites.lots.is_empty():
 		d["fair_sites"] = fair.sites.lots.duplicate()
 	var competition: Dictionary = fair.save_state()
@@ -3725,6 +3733,7 @@ func load_state(d: Dictionary) -> void:
 	var enrolled: Variant = d.get("rivalry_pond_enabled", false)
 	rivalry_enabled = local_world and enrolled is bool and bool(enrolled)
 	rivalry = FarmRivalry.restore(trial, day_number, rivalry_active())
+	fair_rule = NeighborFair.clean_rule(d.get("fair_rule"))
 	fair = NeighborFair.new()
 	fair.sites.restore(d.get("fair_sites"))
 	fair.show_flags(d.get("fair_flags", {}))

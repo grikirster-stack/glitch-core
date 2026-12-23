@@ -62,7 +62,7 @@ func run() -> void:
 	await _reload()
 	_words()
 	UI.hud.clear_notes()
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 

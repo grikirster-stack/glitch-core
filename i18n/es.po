@@ -19265,12 +19265,12 @@ msgid "Все птицы в альбоме — со всех краёв Мурр
 msgstr "Todos los pájaros están en el álbum: ¡de cada tierra de Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Вы помирились. До рассвета вывеску больше не трогаем."
-msgstr "Hiciste las paces con Pelusa. Hasta el amanecer, no tocamos el letrero."
+msgid "Вступить сейчас"
+msgstr "Unirse ya"
 
 #: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Salir y reiniciar"
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "Hiciste las paces con Pelusa. Hasta el amanecer, no tocamos el letrero."
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -19342,8 +19342,8 @@ msgid "Котят спасено: {n}"
 msgstr "Mininos rescatados: {n}"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "¿Quién gana más peces por turno, tú o tus vecinos?"
+msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
+msgstr "¿Quién gana más peces por turno, tú o tus vecinos? Es para siempre."
 
 #: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
@@ -19438,6 +19438,10 @@ msgstr "Arréglalo con un tronco o juega hasta que amanezca. Amaneceres que falt
 #: scripts/ui/journal_panel.gd
 msgid "Починить за бревно"
 msgstr "Arreglar con un tronco"
+
+#: scripts/ui/journal_panel.gd
+msgid "Принесёт двор 3 рыбки за смену — войдёт в ярмарку сам."
+msgstr "Cuando tu granja gane 3 peces en un turno, entrará sola en la feria."
 
 #: scripts/ui/journal_panel.gd
 msgid "Проба с Пушком"
@@ -20663,6 +20667,18 @@ msgstr "Este archivo no se puede leer: solo puedes borrarlo."
 #: scripts/ui/main_menu.gd
 msgid "Язык · Language: %s"
 msgstr "Idioma · Language: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: да"
+msgstr "Feria con vecinos: sí"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка с соседями: нет"
+msgstr "Feria con vecinos: no"
+
+#: scripts/ui/main_menu.gd
+msgid "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."
+msgstr "La feria: qué granja gana más peces por turno. Luego no se puede cambiar."
 
 #: scripts/ui/main_menu.gd
 msgid "Ячеек в хотбаре: %d"
@@ -23977,6 +23993,10 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Los asaltos se activan en el próximo amanecer que no se salte."
 
 #: scripts/world/farm_board.gd
+msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
+msgstr "Los asaltos están activos. Has asaltado: podrás prohibirlos tras un amanecer más."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Empieza con una caña junto a un estanque y una alcancía cerca."
 
@@ -24426,8 +24446,8 @@ msgid "Ты впереди Снежка на %d очк."
 msgstr "Vas por delante de Copito por %d pts."
 
 #: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "Vas por detrás. Rendirte o salir de la feria le da la bandera a tu rival. Aún puedes remontar."
+msgid "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "No vas por delante. Rendirte le da la bandera a tu rival. Aún puedes remontar."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -25897,6 +25917,10 @@ msgid "%s вызывает тебя на вражду! Ответь в журн�
 msgstr "¡%s te reta a un duelo! Responde en el diario de la granja antes del amanecer."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Был налёт — теперь очередь соседа. Запретить налёты можно через рассвет."
+msgstr "Has asaltado: ahora le toca a tu vecino. Podrás prohibir los asaltos tras un amanecer más."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Duelo · puntos %d–%d · victorias %d–%d. Elige la actividad de mañana en el diario."
 
@@ -26061,6 +26085,10 @@ msgid "Снежок не сдаётся: углубил пруд и посади
 msgstr "Copito no se rinde: hizo su estanque más hondo y plantó otro manzano — ahora su pescador pesca más."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам и вошёл в ярмарку! Соседи и очки — в журнале (J → «Хозяйство»)."
+msgstr "¡Tu granja gana sola y ha entrado en la feria! Vecinos y puntos, en el diario (J → «Granja»)."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
 msgstr "¡Tu granja gana sola! Compite con tus vecinos (J → «Granja» → «Unirse a la feria»)."
 
@@ -26123,6 +26151,14 @@ msgstr "Feria · nuevo récord de la granja: %d pts de promedio en tres turnos. 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "La feria ha cambiado. Consulta el diario."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
+msgstr "La feria es para siempre: no puedes salir y empezar la cuenta de nuevo."
+
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "baja por la liana: las vetas están bajo tierra"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"

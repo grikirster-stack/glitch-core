@@ -97,8 +97,8 @@ func run_host() -> void:
 	ok("вернулся тот же игрок", await wait_proxies(1, 15.0))
 	ok("хост снова видит хозяина", not Game.fair.runs_shop(uid))
 	await barrier("done", 1, 45.0)
-	ok("выход гостя снимает вражду", Game.fair.view(player)["phase"] == Fair.Phase.FREE
-			and Game.fair.view(player)["rows"].size() == 3)
+	ok("просьба гостя выйти ничего не изменила: вражда идёт, в таблице четверо", Game.fair.view(player)["phase"] == Fair.Phase.READY
+			and Game.fair.view(player)["rows"].size() == 4, "дворов %d" % Game.fair.view(player)["rows"].size())
 	finish()
 
 
@@ -308,6 +308,8 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 		charge.snuff()
 	await wait_until(func() -> bool: return charges[0].lit(), 0.35)
 	ok("постоянный свет повторно не поджигает", charges[0].lights == 1 and charges[1].lights == 1)
+	ok("сходил в налёт — сразу запретить налёты нельзя", not Game.fair.command(player, Fair.Act.RAID_MODE, 0)["ok"]
+			and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.ON)
 	var state: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]["network_fair"]
 	var sites: Dictionary = Game.fair.sites.lots
 	Game.fair = Fair.new()
@@ -500,8 +502,12 @@ func _return_to_farm() -> void:
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 0})
 	ok("выключение налётов не отменяет дуэль", await _seen("raid_mode", Fair.RaidMode.SAFE)
 			and Game.fair.view(player)["phase"] == Fair.Phase.READY)
-	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.LEAVE})
-	ok("после выхода таблица очищена", await wait_until(func() -> bool: return Game.fair.view(player).is_empty(), 8.0))
+	var reply: Array = []
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.LEAVE}, func(said: bool, text: String) -> void:
+		reply.append_array([said, text]))
+	ok("выйти с ярмарки нельзя: хост отказал и сказал почему", await wait_until(func() -> bool:
+		return reply.size() == 2, 8.0) and not reply[0] and String(reply[1]).contains("Ярмарка — насовсем"), str(reply))
+	ok("таблица и вражда гостя на месте", Game.fair.view(player).get("phase") == Fair.Phase.READY)
 	await barrier("done")
 	finish()
 
