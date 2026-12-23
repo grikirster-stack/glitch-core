@@ -8150,7 +8150,7 @@ msgstr "Işını gecikmeyle geçirir: 0,1 ile 2 saniye arası"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
-msgstr "Işını gündüz, gece, düşman varken, dolu ya da boş kutuda geçirir. E — neyi sezsin"
+msgstr "Işını gündüz, gece, düşman varken, dolu/boş kutuda geçirir. E — neyi sezsin"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"

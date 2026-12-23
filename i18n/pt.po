@@ -8150,7 +8150,7 @@ msgstr "Deixa o raio passar com atraso: de 0,1 a 2 segundos"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
-msgstr "Deixa o raio passar de dia, à noite, com inimigo, com caixa cheia ou vazia. E — modo"
+msgstr "Passa o raio de dia, à noite, com inimigo, com caixa cheia ou vazia. E — modo"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"

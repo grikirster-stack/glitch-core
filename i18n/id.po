@@ -8143,7 +8143,7 @@ msgstr "Meneruskan sinar dengan terlambat: 0,1 sampai 2 detik"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч днём, ночью, при враге, у полного ящика или пустого. E — что замечать"
-msgstr "Meneruskan sinar saat siang, malam, ada musuh, peti penuh atau kosong. E — pilih mode"
+msgstr "Meneruskan sinar saat siang, malam, ada musuh, peti penuh/kosong. E — mode"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"
