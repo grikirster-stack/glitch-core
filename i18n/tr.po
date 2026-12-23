@@ -2069,6 +2069,7 @@ msgstr "Üzüm"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
@@ -5882,6 +5883,7 @@ msgstr "Erik"
 
 #: scripts/core/avatar.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
@@ -23011,6 +23013,34 @@ msgstr "{task} — {have} / {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Günün görevi tamam: {task}! Arkadaşlarına anlat — bugün onların dünyası da aynı."
 
+#: scripts/world/fair_spy.gd
+msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
+msgstr "Kilit işe yaradı: casus eli boş gitti · %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик пойман · %s. Твои рыбки на месте."
+msgstr "Casus yakalandı · %s. Balıkların yerinde."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик пойман! %s откупается: тебе %s."
+msgstr "Casus yakalandı! %s bedel ödüyor: sana %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик скрылся с рыбкой · %s. Поможет красный луч, сторож или сирена."
+msgstr "Casus bir balıkla kaçtı · %s. Kırmızı ışın, bekçi ya da siren işe yarar."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик соседа крадётся к твоей копилке · %s. Коснись его, пока не скрылся!"
+msgstr "Komşunun casusu kumbarana sokuluyor · %s. Kaçmadan ona dokun!"
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик стащил рыбку! Догони его — он бежит медленнее тебя."
+msgstr "Casus bir balık çaldı! Kovala — senden yavaş koşuyor."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик ушёл ни с чем · %s."
+msgstr "Casus eli boş gitti · %s."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Барон"
@@ -23546,6 +23576,10 @@ msgid "Красный луч на копилке — замок: налётчи�
 msgstr "Kumbaradaki kırmızı ışın kilittir: baskıncı üç değil, bir balık alır."
 
 #: scripts/world/farm_board.gd
+msgid "Лазутчики соседа · поймано %d · ушло с рыбкой %d."
+msgstr "Komşunun casusları · yakalanan %d · balıkla kaçan %d."
+
+#: scripts/world/farm_board.gd
 msgid "Личный рекорд: %d очк."
 msgstr "Kişisel rekor: %d puan."
 
@@ -23601,6 +23635,10 @@ msgstr "Yeni paketlerin ödemesi bu vardiyada gelmez."
 #: scripts/world/farm_board.gd
 msgid "Новый рекорд: %d очк. Было %d."
 msgstr "Yeni rekor: %d puan. Önceki: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит."
+msgstr "Gece komşu kumbarana casus yollar. Ona dokun, komşu bedel ödesin. Kumbaradaki kırmızı ışın onu durdurur."
 
 #: scripts/world/farm_board.gd
 msgid "Ночью у копилки котика %s · 7 с · вражда"
@@ -25299,10 +25337,6 @@ msgid "Набросок встанет зеркально."
 msgstr "Eskiz aynalanmış konacak."
 
 #: scripts/world/map_editor.gd
-msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
-msgstr "Aynadaki prizma: yeşil ve mavi ışınlar yer değiştirecek."
-
-#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "Eskiz çizildiği gibi konacak."
 
@@ -25341,6 +25375,10 @@ msgstr "Yinelenecek bir şey yok."
 #: scripts/world/map_editor.gd
 msgid "Посажено: %s × %d."
 msgstr "Dikildi: %s × %d."
+
+#: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "Aynadaki prizma: yeşil ve mavi ışınlar yer değiştirecek."
 
 #: scripts/world/map_editor.gd
 msgid "Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту."
@@ -26085,12 +26123,24 @@ msgid "В сундук · %s %d/%d"
 msgstr "Sandığa · %s %d/%d"
 
 #: scripts/world/voyage.gd
+msgid "Вверх по лиане"
+msgstr "Sarmaşıktan yukarı"
+
+#: scripts/world/voyage.gd
+msgid "Вниз по лиане"
+msgstr "Sarmaşıktan aşağı"
+
+#: scripts/world/voyage.gd
 msgid "Возвращаемся домой…"
 msgstr "Eve dönüyoruz…"
 
 #: scripts/world/voyage.gd
 msgid "Войди через дверцу котолёта"
 msgstr "Kedikopterin kapısından gir"
+
+#: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch yeni bir bölük gönderiyor — onları kedikopterin yanında karşıla!"
 
 #: scripts/world/voyage.gd
 msgid "Груз"
@@ -26189,38 +26239,6 @@ msgid "Защищай котолёт!"
 msgstr "Kedikopteri koru!"
 
 #: scripts/world/voyage.gd
-msgid "Прогони врагов от котолёта!"
-msgstr "Düşmanları kedikopterden kov!"
-
-#: scripts/world/voyage.gd
-msgid "Щит котолёта растёт"
-msgstr "Kedikopterin kalkanı yenileniyor"
-
-#: scripts/world/voyage.gd
-msgid "щит %d/%d"
-msgstr "kalkan %d/%d"
-
-#: scripts/world/voyage.gd
-msgid "не подпускай врагов"
-msgstr "düşmanları yaklaştırma"
-
-#: scripts/world/voyage.gd
-msgid "Глюк шлёт новый отряд — встречай у котолёта!"
-msgstr "Glitch yeni bir bölük gönderiyor — onları kedikopterin yanında karşıla!"
-
-#: scripts/world/voyage.gd
-msgid "Последний отряд Глюка! Продержись до полного бака!"
-msgstr "Glitch’in son bölüğü! Depo dolana kadar dayan!"
-
-#: scripts/world/voyage.gd
-msgid "Котолёт заправляется"
-msgstr "Kedikopter yakıt alıyor"
-
-#: scripts/world/voyage.gd
-msgid "тени ушли — собирайся в путь · бак %d%%"
-msgstr "gölgeler gitti — yola hazırlan · depo %%%d"
-
-#: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
 msgstr "Depo için cevherden külçe yap"
 
@@ -26239,6 +26257,10 @@ msgstr "Kedikopter hâlâ kuruluyor…"
 #: scripts/world/voyage.gd
 msgid "Котолёт загружен — садись в него!"
 msgstr "Kedikopter yüklendi — bin!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "Kedikopter yakıt alıyor"
 
 #: scripts/world/voyage.gd
 msgid "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним."
@@ -26392,14 +26414,6 @@ msgid "Поручение · %s"
 msgstr "Görev · %s"
 
 #: scripts/world/voyage.gd
-msgid "Вверх по лиане"
-msgstr "Sarmaşıktan yukarı"
-
-#: scripts/world/voyage.gd
-msgid "Вниз по лиане"
-msgstr "Sarmaşıktan aşağı"
-
-#: scripts/world/voyage.gd
 msgid "Поручения"
 msgstr "Görevler"
 
@@ -26418,6 +26432,10 @@ msgstr "İniş! Burası “%s” dünyası."
 #: scripts/world/voyage.gd
 msgid "Посадка! Это мир «%s»: %s."
 msgstr "İniş! Burası “%s” dünyası: %s."
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "Glitch’in son bölüğü! Depo dolana kadar dayan!"
 
 #. секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
 #: scripts/world/voyage.gd
@@ -26443,6 +26461,10 @@ msgstr "Kedikopteri panoda kur"
 #: scripts/world/voyage.gd
 msgid "Потом поставь его у котолёта: не дальше %d клеток"
 msgstr "Sonra kedikopterin yanına koy: en fazla %d kare uzakta"
+
+#: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "Düşmanları kedikopterden kov!"
 
 #: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
@@ -26557,6 +26579,10 @@ msgid "Хрустальная цитадель"
 msgstr "Kristal Hisar"
 
 #: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "Kedikopterin kalkanı yenileniyor"
+
+#: scripts/world/voyage.gd
 msgid "Экипаж готовит площадку к рейсу."
 msgstr "Mürettebat pisti sefere hazırlıyor."
 
@@ -26601,6 +26627,10 @@ msgid "мы здесь"
 msgstr "buradayız"
 
 #: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "düşmanları yaklaştırma"
+
+#: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
 msgstr "kedikopter buradan komşu dünyalara uçar: %s"
 
@@ -26626,6 +26656,14 @@ msgid "стопка"
 msgid_plural "стопок"
 msgstr[0] "yığın"
 msgstr[1] "yığın"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "gölgeler gitti — yola hazırlan · depo %%%d"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "kalkan %d/%d"
 
 #: scripts/world/voyage.gd
 msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"

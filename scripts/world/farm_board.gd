@@ -825,6 +825,11 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 				rows.append(_info(Tr.s("При равных победах вражду решит сумма очков: сейчас %d–%d.")
 						% [int(me["sum"][0]), int(me["sum"][1])]))
 			rows.append_array(round_hint)
+			if target <= Fair.MERCHANT and WorldPack.night_danger() > 0.0:
+				var spies: Variant = me.get("spies")
+				if spies is Array and spies.size() == 2:
+					rows.append(_info(Tr.s("Лазутчики соседа · поймано %d · ушло с рыбкой %d.") % [int(spies[0]), int(spies[1])]))
+				rows.append(_info(Tr.s("Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит.")))
 		if phase >= Fair.Phase.READY and me.get("drill", false):
 			rows.append(_info(Tr.s("Это тренировка: соперник намного слабее, флажка за неё нет.")))
 		if last_focus != 3:

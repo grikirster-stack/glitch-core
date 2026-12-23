@@ -2069,6 +2069,7 @@ msgstr "Pasita"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
@@ -5882,6 +5883,7 @@ msgstr "Ciruela"
 
 #: scripts/core/avatar.gd
 #: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
@@ -23011,6 +23013,34 @@ msgstr "{task} — {have} de {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "¡Tarea del día cumplida: {task}! Díselo a tus amigos: hoy tienen el mismo mundo."
 
+#: scripts/world/fair_spy.gd
+msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
+msgstr "El candado aguantó: el espía se fue sin nada · %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик пойман · %s. Твои рыбки на месте."
+msgstr "Espía atrapado · %s. Tus peces están a salvo."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик пойман! %s откупается: тебе %s."
+msgstr "¡Espía atrapado! %s te compensa: recibes %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик скрылся с рыбкой · %s. Поможет красный луч, сторож или сирена."
+msgstr "El espía escapó con un pez · %s. Ayudará un rayo rojo, un guardia o una sirena."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик соседа крадётся к твоей копилке · %s. Коснись его, пока не скрылся!"
+msgstr "Un espía del vecino va hacia tu alcancía · %s. ¡Tócalo antes de que escape!"
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик стащил рыбку! Догони его — он бежит медленнее тебя."
+msgstr "¡El espía robó un pez! Persíguelo: corre más lento que tú."
+
+#: scripts/world/fair_spy.gd
+msgid "Лазутчик ушёл ни с чем · %s."
+msgstr "El espía se fue sin nada · %s."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Барон"
@@ -23546,6 +23576,10 @@ msgid "Красный луч на копилке — замок: налётчи�
 msgstr "Un rayo rojo en la alcancía es un candado: el asaltante se lleva un pez, no tres."
 
 #: scripts/world/farm_board.gd
+msgid "Лазутчики соседа · поймано %d · ушло с рыбкой %d."
+msgstr "Espías del vecino · atrapados %d · escaparon con un pez %d."
+
+#: scripts/world/farm_board.gd
 msgid "Личный рекорд: %d очк."
 msgstr "Récord personal: %d pts."
 
@@ -23601,6 +23635,10 @@ msgstr "Los envíos nuevos no se pagan en este turno."
 #: scripts/world/farm_board.gd
 msgid "Новый рекорд: %d очк. Было %d."
 msgstr "Nuevo récord: %d pts. Antes: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит."
+msgstr "De noche el vecino manda un espía a tu alcancía. Tócalo y el vecino te compensará. Un rayo rojo en la alcancía no lo deja robar."
 
 #: scripts/world/farm_board.gd
 msgid "Ночью у копилки котика %s · 7 с · вражда"
@@ -25299,10 +25337,6 @@ msgid "Набросок встанет зеркально."
 msgstr "El boceto se pondrá en espejo."
 
 #: scripts/world/map_editor.gd
-msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
-msgstr "Prisma en espejo: los rayos verde y azul cambiarán de lado."
-
-#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "El boceto se pondrá tal como está dibujado."
 
@@ -25341,6 +25375,10 @@ msgstr "No hay nada que rehacer."
 #: scripts/world/map_editor.gd
 msgid "Посажено: %s × %d."
 msgstr "Plantado: %s × %d."
+
+#: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "Prisma en espejo: los rayos verde y azul cambiarán de lado."
 
 #: scripts/world/map_editor.gd
 msgid "Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту."
@@ -26085,12 +26123,24 @@ msgid "В сундук · %s %d/%d"
 msgstr "Al cofre · %s %d/%d"
 
 #: scripts/world/voyage.gd
+msgid "Вверх по лиане"
+msgstr "Sube por la liana"
+
+#: scripts/world/voyage.gd
+msgid "Вниз по лиане"
+msgstr "Baja por la liana"
+
+#: scripts/world/voyage.gd
 msgid "Возвращаемся домой…"
 msgstr "Volviendo a casa…"
 
 #: scripts/world/voyage.gd
 msgid "Войди через дверцу котолёта"
 msgstr "Entra por la puerta del gatocóptero"
+
+#: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch envía otra patrulla: ¡recíbela junto al gatocóptero!"
 
 #: scripts/world/voyage.gd
 msgid "Груз"
@@ -26189,38 +26239,6 @@ msgid "Защищай котолёт!"
 msgstr "¡Defiende el gatocóptero!"
 
 #: scripts/world/voyage.gd
-msgid "Прогони врагов от котолёта!"
-msgstr "¡Ahuyenta a los enemigos del gatocóptero!"
-
-#: scripts/world/voyage.gd
-msgid "Щит котолёта растёт"
-msgstr "El escudo del gatocóptero crece"
-
-#: scripts/world/voyage.gd
-msgid "щит %d/%d"
-msgstr "escudo %d/%d"
-
-#: scripts/world/voyage.gd
-msgid "не подпускай врагов"
-msgstr "no dejes que se acerquen los enemigos"
-
-#: scripts/world/voyage.gd
-msgid "Глюк шлёт новый отряд — встречай у котолёта!"
-msgstr "Glitch envía otra patrulla: ¡recíbela junto al gatocóptero!"
-
-#: scripts/world/voyage.gd
-msgid "Последний отряд Глюка! Продержись до полного бака!"
-msgstr "¡La última patrulla de Glitch! ¡Aguanta hasta llenar el depósito!"
-
-#: scripts/world/voyage.gd
-msgid "Котолёт заправляется"
-msgstr "El gatocóptero está repostando"
-
-#: scripts/world/voyage.gd
-msgid "тени ушли — собирайся в путь · бак %d%%"
-msgstr "las sombras se fueron: prepárate · depósito %d%%"
-
-#: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
 msgstr "Haz lingotes con el mineral para el almacén"
 
@@ -26239,6 +26257,10 @@ msgstr "El gatocóptero aún se está montando…"
 #: scripts/world/voyage.gd
 msgid "Котолёт загружен — садись в него!"
 msgstr "El gatocóptero está cargado: ¡sube!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "El gatocóptero está repostando"
 
 #: scripts/world/voyage.gd
 msgid "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним."
@@ -26392,14 +26414,6 @@ msgid "Поручение · %s"
 msgstr "Encargo · %s"
 
 #: scripts/world/voyage.gd
-msgid "Вверх по лиане"
-msgstr "Sube por la liana"
-
-#: scripts/world/voyage.gd
-msgid "Вниз по лиане"
-msgstr "Baja por la liana"
-
-#: scripts/world/voyage.gd
 msgid "Поручения"
 msgstr "Encargos"
 
@@ -26418,6 +26432,10 @@ msgstr "¡Aterrizaje! Este es el mundo «%s»."
 #: scripts/world/voyage.gd
 msgid "Посадка! Это мир «%s»: %s."
 msgstr "¡Aterrizaje! Este es el mundo «%s»: %s."
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "¡La última patrulla de Glitch! ¡Aguanta hasta llenar el depósito!"
 
 #. секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
 #: scripts/world/voyage.gd
@@ -26443,6 +26461,10 @@ msgstr "Construye el gatocóptero en el tablón"
 #: scripts/world/voyage.gd
 msgid "Потом поставь его у котолёта: не дальше %d клеток"
 msgstr "Luego ponlo junto al gatocóptero: a no más de %d casillas"
+
+#: scripts/world/voyage.gd
+msgid "Прогони врагов от котолёта!"
+msgstr "¡Ahuyenta a los enemigos del gatocóptero!"
 
 #: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
@@ -26557,6 +26579,10 @@ msgid "Хрустальная цитадель"
 msgstr "Ciudadela de cristal"
 
 #: scripts/world/voyage.gd
+msgid "Щит котолёта растёт"
+msgstr "El escudo del gatocóptero crece"
+
+#: scripts/world/voyage.gd
 msgid "Экипаж готовит площадку к рейсу."
 msgstr "La tripulación prepara la plataforma para el vuelo."
 
@@ -26601,6 +26627,10 @@ msgid "мы здесь"
 msgstr "estamos aquí"
 
 #: scripts/world/voyage.gd
+msgid "не подпускай врагов"
+msgstr "no dejes que se acerquen los enemigos"
+
+#: scripts/world/voyage.gd
 msgid "отсюда котолёт летает в соседние миры: %s"
 msgstr "desde aquí el gatocóptero vuela a mundos vecinos: %s"
 
@@ -26626,6 +26656,14 @@ msgid "стопка"
 msgid_plural "стопок"
 msgstr[0] "montón"
 msgstr[1] "montones"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "las sombras se fueron: prepárate · depósito %d%%"
+
+#: scripts/world/voyage.gd
+msgid "щит %d/%d"
+msgstr "escudo %d/%d"
 
 #: scripts/world/voyage.gd
 msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"

@@ -21,6 +21,9 @@ const DISPELLED: String = "Тень рассеяна! Хорошая работ�
 const DISPELLED_BY_STAR: String = "Звёздочка ниндзя рассеяла тень!"   # i18n: таблица
 
 # --- Лимиты и тайминги ------------------------------------------------------
+## Имя над головой лазутчика — по номеру соседа. По нему его узнаёт и клиент (_spy_of).
+const SPY_NAMES: Array[String] = ["", "Снежок", "Ириска"]   # i18n: таблица
+const SPY_SCARF: Array[Color] = [Color.WHITE, Color("#7FD0F0"), Color("#F0A23C")]
 const MAX_PHANTOMS: int = Balance.MAX_PHANTOMS	## Больше стольких копий в сцене не держим.
 const DESPAWN_DIST: float = 900.0		## Дальше этой дистанции фантом растворяется.
 const DESPAWN_DIST_NIGHT: float = 2000.0	## Ночью порог выше — ночь должна пугать.
@@ -131,6 +134,11 @@ var raid: bool = false
 var hp: float = MAX_HP
 var max_hp: float = MAX_HP
 var dmg: float = 24.0				## Урон по игроку за удар.
+## Лазутчик соседа (FairSpy, ADR-034): чей он — FairYards.FISHER или MERCHANT; 0 — обычная тень.
+## Крадётся к копилке spy_bank; spy_leaves — уже уходит. Героя не бьёт и сам рыбок не берёт.
+var spy: int = 0
+var spy_bank: Node2D = null
+var spy_leaves: bool = false
 ## Сколько раз тени замахнулись на героя за сессию (удар со звуком; сценарии: тень не бьёт
 ## воздух у домика, в котором герой, #949).
 static var strikes: int = 0
@@ -224,6 +232,8 @@ const RUN_STILL: float = 0.5		## Столько секунд на месте —
 var _outline: Node2D = null
 var _outline_col: Color = Color(0, 0, 0, 0)
 var _outline_flip: bool = false
+## Знаки тени, которые светятся и ночью: рыбка в лапах, имя и шарф лазутчика (_sync_signs).
+var _signs: Node2D = null
 
 # Свет игрока общий для всех фантомов: пересчитывать его на каждого — расточительно.
 static var _shared_player_light: float = 0.0
@@ -391,7 +401,7 @@ func _physics_process(delta: float) -> void:
 	# approach_t, и _raid_hold_course тут же даёт новый. После удара тело
 	# уже свободно, флаг raid_struck только фиксирует «после, не до».
 	# Осада главы тоже идёт своим курсом.
-	if (not raid or raid_struck) and siege_target == null and stun <= 0.0:
+	if (not raid or raid_struck) and spy == 0 and siege_target == null and stun <= 0.0:
 		_touch_breath(dt)
 		# Второй заход (#333): тень, вставшая без пути к якорю, не висит
 		# столбом до рассвета. Налёт и осада идут своим курсом.
@@ -434,7 +444,7 @@ func _physics_process(delta: float) -> void:
 	# --- Куда идём ------------------------------------------------------------
 	# Кого гонят (сирена, сторож, Мур, взрыв, плюх) и тень с рыбками бегут по земле без пути.
 	var running: bool = state == St.FLEE and not flying and not _wave_hold \
-			and (_forced_flee > 0.0 or loot_fish > 0)
+			and (_forced_flee > 0.0 or loot_fish > 0 or spy > 0)
 	if running:
 		_path_failed = false   # пути у бега нет: застрявшей (_note_stuck) тень не считается
 	else:
@@ -559,7 +569,7 @@ func _physics_process(delta: float) -> void:
 					dir = to_aim.normalized()
 
 	# Грызёт — стоит на месте, а не дрожит вокруг середины клетки.
-	if raid_gnawing:
+	if raid_gnawing or _spy_at_bank():
 		dir = Vector2.ZERO
 	# Тень с рыбками и гуляет посуху: у пруда и у ямы без выхода поворачивает.
 	if state == St.ROAM and loot_fish > 0 and absf(dir.x) > 0.01 \
@@ -722,7 +732,7 @@ func _run_len(c: Vector2i, side: int) -> int:
 ## Клетка, где беглец окажется в соседнем столбце: рядом, на ступеньке или под обрывом.
 ## (-1, -1) — хода нет. Глубокая вода — стена, если он ещё на берегу (wet — уже в ней).
 func _run_next(c: Vector2i, side: int, wet: bool) -> Vector2i:
-	var tall: int = 1 if raid else 2   # налётчик проходит и в дверь в одну клетку
+	var tall: int = 1 if _small() else 2   # налётчик проходит и в дверь в одну клетку
 	for up in range(RUN_JUMP + 1):
 		if up > 0 and not _flee_open(c + Vector2i(0, 1 - tall - up)):
 			break   # потолок: не подпрыгнуть
@@ -853,6 +863,9 @@ func _flee_open(c: Vector2i) -> bool:
 
 
 func _decide(dt: float, dist: float, light: float) -> void:
+	if spy > 0:
+		_decide_spy(dist)
+		return
 	# Налёт держит курс на базу. Свет клетки не разворачивает.
 	if raid and approach_t > 0.0:
 		state = St.CHASE
@@ -927,6 +940,38 @@ func _decide_thief(dist: float) -> void:
 		state = St.ROAM
 
 
+## Лазутчик соседа: к копилке, а потом прочь — от героя, если он рядом, иначе от копилки.
+## Когда уходить, решает FairSpy.
+func _decide_spy(dist: float) -> void:
+	var bank: Node2D = spy_bank if is_instance_valid(spy_bank) else null
+	if bank != null and not spy_leaves:
+		target_machine = bank
+		state = St.CHASE
+		return
+	target_machine = null
+	state = St.FLEE
+	if dist < Balance.SHADE_LOOT_SHY:
+		_flee_from = player.global_position
+	elif _flee_from == Vector2.ZERO and bank != null:
+		_flee_from = bank.global_position
+
+
+## Лазутчик у копилки: стоит и возится, а не дрожит вокруг середины клетки.
+func _spy_at_bank() -> bool:
+	return spy > 0 and state == St.CHASE and target_machine != null and is_instance_valid(target_machine) \
+			and global_position.distance_to(target_machine.global_position) < 12.0
+
+
+## Налётчик и лазутчик ниже обычной тени: проходят в дверь в одну клетку.
+func _small() -> bool:
+	return raid or spy > 0
+
+
+## Чей это лазутчик. У клиента поля spy нет: сосед виден по имени, оно приходит с появлением.
+func _spy_of() -> int:
+	return spy if spy > 0 or display_name == "" else maxi(SPY_NAMES.find(display_name), 0)
+
+
 ## Охота эха: обзор, шум, память о недавней погоне.
 func _decide_hunter(dist: float) -> void:
 	if dist < (170.0 if Game.is_night() else 120.0) and _has_los():
@@ -966,6 +1011,8 @@ func _move_speed(player_light: float) -> float:
 			s = 175.0
 		return s * speed_mul
 	var base_speed: float = ECHO_SPEED * speed_mul
+	if spy > 0:
+		return Balance.SPY_SNEAK if state == St.CHASE else base_speed
 	# Тень с рыбками убегает от героя во весь дух (_decide_thief) — и всё же медленнее котика.
 	if state == St.FLEE and loot_fish > 0:
 		return base_speed
@@ -994,7 +1041,7 @@ func _gazed_at(dist: float) -> bool:
 # ------------------------------------------------------------------ ДВИЖЕНИЕ
 
 func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
-	if raid:
+	if _small():
 		dir = _ledge_jump(dir)
 	# Прыжки через препятствия
 	# Прыжок через порог — тот же, что в погоне. Без него отход упирается
@@ -1035,11 +1082,11 @@ func _move_walking(dir: Vector2, speed: float, dt: float) -> void:
 	# чтобы коробка целиком лежала в ряду двери. Рисунок не меняется.
 	var box: Vector2 = body
 	var origin: Vector2 = global_position
-	if raid:
+	if _small():
 		box = Vector2(10.0, 12.0)
 		origin.y += 2.0
 	var res: Dictionary = World.move_body(origin, vel * dt, box, true)
-	if raid:
+	if _small():
 		res["position"].y -= 2.0
 	global_position = res["position"]
 	if res["hit_y"]:
@@ -1154,6 +1201,8 @@ func _swarm_tick(dt: float) -> void:
 ## Тень: у горелки съедает одну единицу топлива (как раньше уголь ТЭЦ).
 ## Маяк не осушить — тень бьёт его как машину.
 func _shade_tick(dt: float) -> void:
+	if spy > 0:   # что делать у копилки, решает FairSpy
+		return
 	var m: Node2D = target_machine
 	if m == null or not is_instance_valid(m):
 		return
@@ -1277,7 +1326,7 @@ static func can_dig(t: int) -> bool:
 ## Иначе забытый фантом растворяется за пределом досягаемости.
 func _keeps_body(dist: float) -> bool:
 	# Налёт идёт на базу, пока герой в шахте. Дистанция до героя его не растворяет.
-	if raid:
+	if _small():
 		return true
 	if state == St.CHASE or _forced_flee > 0.0 or approach_t > 0.0 or _on_siege():
 		return true
@@ -1369,7 +1418,12 @@ func _hangs() -> bool:
 ## Последний узел дороги налёта — сама постройка. Пола под ней может и не быть: тень подпрыгнет
 ## и вцепится.
 func _raid_last() -> bool:
-	return raid and approach_t > 0.0 and path_i == path.size() - 1
+	return _by_raid_road() and path_i == path.size() - 1
+
+
+## Идёт дорогой налёта (RaidGround): налёт — к постройке, лазутчик — к копилке.
+func _by_raid_road() -> bool:
+	return raid and approach_t > 0.0 or spy > 0 and state == St.CHASE
 
 
 func _has_los() -> bool:
@@ -1470,7 +1524,7 @@ func _rebuild_path() -> void:
 	# воздух над колонной, и тело стоит. Ищем путь, где каждый шаг —
 	# на пол. Телепорта вверх по стволу нет. Пусто — обычный A*.
 	var p: Array[Vector2i] = []
-	if raid and approach_t > 0.0 and RaidGround.near(from, to):
+	if _by_raid_road() and RaidGround.near(from, to):
 		# Налёт идёт той дорогой, по которой выбран вход. Общий поиск не запрыгивает на две клетки: в
 		# пещере тень застревала в яме и поворачивала на полпути (замер, #1516). Дороги нет — идёт к
 		# стене дома, а не обыскивает весь мир дважды в секунду.
@@ -1745,7 +1799,7 @@ func raid_turn(at: Vector2) -> void:
 ## дальше тень охотится сама. Налёт на базу, осада главы и оглушённая тень идут своим чередом.
 ## true — тень отвлеклась.
 func grudge(t: float, at: Vector2) -> bool:
-	if net_puppet or not alive or t <= 0.0 or raid or _on_siege() or stun > 0.0:
+	if net_puppet or not alive or t <= 0.0 or _small() or _on_siege() or stun > 0.0:
 		return false
 	seek_los = false
 	approach_t = t
@@ -1768,6 +1822,10 @@ func force_flee(t: float, from: Vector2 = Vector2.ZERO) -> void:
 ## Тень бросает унесённые рыбки (хост): их прогнали сиреной, звоном сторожа или рассеяли.
 ## Рыбки возвращаются в копилку, а если её уже нет или она полна — хозяину в кошелёк.
 func drop_fish() -> void:
+	if spy > 0:
+		if not net_puppet:
+			Game.fair.spy.caught(self, player.global_position if is_instance_valid(player) else Vector2.ZERO)
+		return
 	if loot_fish <= 0 or net_puppet:
 		return
 	var n: int = loot_fish
@@ -1950,7 +2008,7 @@ func _ring_mates() -> int:
 			continue
 		if bool(p.get("raid")) and not bool(p.get("raid_struck")):
 			continue
-		if p.get("siege_target") != null:
+		if p.get("siege_target") != null or int(p.get("spy")) > 0:
 			continue
 		if not p.has_method("_touch_near"):
 			continue
@@ -2152,6 +2210,9 @@ func wave_hold(t: float, from: Vector2 = Vector2.ZERO, hold: bool = true) -> voi
 ## дружат, ADR-024): рассеется — это не заслуга героя, ни счёта, ни рыбок за неё нет.
 func take_damage(amount: float, from: Vector2, foe_star: bool = false) -> void:
 	if not alive or net_puppet:   # СЕТЬ: урон марионетке считает хост
+		return
+	if spy > 0:   # лазутчика не рассеивают, а ловят: ни угля, ни рыбки за тень
+		Game.fair.spy.caught(self, from)
 		return
 	hp -= amount
 	if kind == "doppel" and Game.players.size() > 1:   # СЕТЬ (MP-J): удар — «глюк», проступает облик
@@ -2796,6 +2857,8 @@ func _draw_swarm() -> void:
 func _draw_shade() -> void:
 	var t: float = jitter
 	var col: Color = Color(PH_DARK, 0.94)
+	var whose: int = _spy_of()
+	var scarf: Color = SPY_SCARF[whose]
 	if stun > 0.0:
 		col = col.lerp(STUN_TINT, 0.45)
 	_face(facing < 0)
@@ -2812,8 +2875,13 @@ func _draw_shade() -> void:
 	# Провал лица под капюшоном и две щели глаз (изредка моргают).
 	draw_rect(Rect2(-2.0, -8.0, 6.0, 4.0), SHADE_FACE)
 	if fmod(t, 3.1) < 2.98:
-		draw_rect(Rect2(2.0, -7.0, 2.0, 1.0), DANGER)
-		draw_rect(Rect2(-1.0, -7.0, 2.0, 1.0), DANGER_DIM)
+		draw_rect(Rect2(2.0, -7.0, 2.0, 1.0), scarf if whose > 0 else DANGER)
+		draw_rect(Rect2(-1.0, -7.0, 2.0, 1.0), scarf.darkened(0.3) if whose > 0 else DANGER_DIM)
+	if whose > 0:   # лазутчик соседа: ушки и шарф его цвета
+		draw_rect(Rect2(-4.0, -12.0, 2.0, 2.0), col)
+		draw_rect(Rect2(2.0, -12.0, 2.0, 2.0), col)
+		draw_rect(Rect2(-5.0, -4.0, 10.0, 2.0), scarf)
+		draw_rect(Rect2(-7.0 - roundf(sin(t * 5.0) * 0.5 + 0.5), -3.0, 3.0, 2.0), scarf.darkened(0.2))
 	# Гифы из подола: длина 2..5 px, покачиваются, кончик светится спорой.
 	for k in 6:
 		var x: float = -6.0 + float(k) * 2.0
@@ -2822,14 +2890,63 @@ func _draw_shade() -> void:
 		draw_rect(Rect2(x, 6.0 + hl, 1.0, 1.0), _tip)
 	_draw_land_hat(0.0, -11.0)
 	_face(false)
+	_sync_signs(whose)
+	_draw_status(t, -25.0 if whose > 0 else -16.0)
+
+
+## Чем тень отличается от прочих — рыбка в лапах, имя и шарф соседа — светится и ночью: эти
+## знаки рисует дочерний узел с материалом эмиссии, как обводку отхода. Сама тень их гасила.
+func _sync_signs(whose: int) -> void:
+	var on: bool = whose > 0 or loot_fish > 0
+	if _signs == null:
+		if not on:
+			return
+		_signs = Node2D.new()
+		_signs.z_as_relative = false
+		_signs.z_index = 6
+		_signs.draw.connect(_paint_signs)
+		add_child(_signs)
+	if _signs.material == null:
+		var em: Node = _emission_node()
+		if em != null and em.get("glow_material") != null:
+			_signs.material = em.glow_material
+	_signs.visible = on
+	if on:
+		_signs.queue_redraw()
+
+
+func _paint_signs() -> void:
+	var whose: int = _spy_of()
+	var top: float = 0.0
+	if whose > 0:
+		var scarf: Color = SPY_SCARF[whose]
+		var side: float = -1.0 if facing < 0 else 1.0
+		_signs.draw_set_transform(Vector2.ZERO, 0.0, Vector2(side, 1.0))
+		if fmod(jitter, 3.1) < 2.98:
+			_signs.draw_rect(Rect2(2.0, -7.0, 2.0, 1.0), scarf)
+			_signs.draw_rect(Rect2(-1.0, -7.0, 2.0, 1.0), scarf)
+		_signs.draw_rect(Rect2(-5.0, -4.0, 10.0, 2.0), scarf)
+		_signs.draw_rect(Rect2(-7.0 - roundf(sin(jitter * 5.0) * 0.5 + 0.5), -3.0, 3.0, 2.0), scarf.darkened(0.2))
+		_signs.draw_set_transform(Vector2.ZERO)
+		_paint_spy_name(whose)
+		top = -9.0
 	# Тень несёт рыбку из копилки: прогонишь — бросит.
 	if loot_fish > 0:
-		var fy: float = -19.0 + roundf(sin(t * 4.0))
-		draw_rect(Rect2(-5.0, fy - 1.0, 9.0, 5.0), Color(0.13, 0.10, 0.13, 0.85))
-		draw_rect(Rect2(-4.0, fy, 5.0, 3.0), Color("#6FB8E8"))
-		draw_rect(Rect2(1.0, fy - 1.0, 2.0, 5.0), Color("#4E8FC0"))
-		draw_rect(Rect2(-3.0, fy + 1.0, 1.0, 1.0), Color("#2A1E24"))
-	_draw_status(t, -16.0)
+		var fy: float = top - 19.0 + roundf(sin(jitter * 4.0))
+		_signs.draw_rect(Rect2(-5.0, fy - 1.0, 9.0, 5.0), Color(0.13, 0.10, 0.13, 0.85))
+		_signs.draw_rect(Rect2(-4.0, fy, 5.0, 3.0), Color("#6FB8E8"))
+		_signs.draw_rect(Rect2(1.0, fy - 1.0, 2.0, 5.0), Color("#4E8FC0"))
+		_signs.draw_rect(Rect2(-3.0, fy + 1.0, 1.0, 1.0), Color("#2A1E24"))
+
+
+## Имя соседа над его лазутчиком: видно, с кем вражда.
+func _paint_spy_name(whose: int) -> void:
+	var said: String = Tr.s(SPY_NAMES[whose])
+	var font: Font = ThemeDB.fallback_font
+	if _name_w_of != said:
+		_name_w_of = said
+		_name_w = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	_signs.draw_string(font, Vector2(-_name_w * 0.5, -14.0), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, SPY_SCARF[whose])
 
 
 ## Копатель: личинка из сегментов разной высоты со споровыми бугорками
