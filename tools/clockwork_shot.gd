@@ -22,6 +22,8 @@ extends SceneTree
 ##   * docs/img/shots/clockwork_cards.png — перфокарты поверх окна пульта: вкладка «этого
 ##     мира» с картами хозяина мира и игроков, выбрана «Лестница». Отдельный запуск — с ключом
 ##     --cards и миром «Заводной двор»: `-- --seed=31337 --cards --world=res://worlds/clockwork_yard.json`.
+##   * docs/img/shots/clockwork_mine.png — страница тетради «Заводной шахтёр»: рычаг и мигалка пускают
+##     котика, он выкопал несколько рядов, блоки и руда — в сундуке у пульта.
 ## С ключом --phone — ещё и окно на телефоне с отказом котика, в .work/shots/ (в репозиторий
 ## не идёт): лёжа, а при --resolution 720x1600 — стоя; за ним — тот же экран с ответом окна на
 ## «пуск» ленты, которую котик не понял (стоя ответ встаёт в две строки), и выбор образца; с
@@ -50,6 +52,12 @@ const OUT_CARDS: String = "res://docs/img/shots/clockwork_cards.png"
 const OUT_DEEDS: String = "res://docs/img/shots/clockwork_deeds.png"
 const OUT_TASKS: String = "res://docs/img/shots/clockwork_tasks.png"
 const OUT_KICK: String = "res://docs/img/shots/clockwork_kick.png"
+const OUT_MINE: String = "res://docs/img/shots/clockwork_mine.png"
+## Кадр шахтёра: снят, когда котик на столько рядов ниже пульта; ждать не дольше стольких кадров.
+const MINE_ZOOM: float = 3.0
+const MINE_DEEP: int = 6
+const MINE_FRAMES: int = 6000
+const MINE_CROP: Rect2i = Rect2i(120, 70, 1040, 560)
 ## Кадр мячика: полоса с воротами и пультом; гола ждать не дольше стольких кадров.
 const KICK_ZOOM: float = 4.4
 const KICK_CROP: Rect2i = Rect2i(0, 130, 1280, 460)
@@ -61,7 +69,7 @@ const DEEDS_FRAMES: int = 900
 const LOOPS_ZOOM: float = 3.6
 const LOOPS_CROP: Rect2i = Rect2i(0, 90, 1280, 540)
 const OUT_PHONE: String = "res://.work/shots/clockwork_panel_%s.png"
-const HARD_LIMIT: float = 60.0
+const HARD_LIMIT: float = 200.0
 ## Кадр курьера: крупнее остальных, из окна 1280×720 — полоса с площадкой.
 const HANDS_ZOOM: float = 5.0
 const HANDS_CROP: Rect2i = Rect2i(0, 160, 1280, 400)
@@ -180,6 +188,8 @@ func _run() -> void:
 	print("clockwork_shot: %s (%d)" % [_path(OUT_DEEDS), e6])
 	var e8: int = await _kick(o + Vector2i(80, 2), player.get("camera") if player != null else null)
 	print("clockwork_shot: %s (%d)" % [_path(OUT_KICK), e8])
+	var e9: int = await _mine(o + Vector2i(-132, 0), player)
+	print("clockwork_shot: %s (%d)" % [_path(OUT_MINE), e9])
 	if player != null and player.get("camera") != null:
 		(player.get("camera") as Camera2D).global_position = world.cell_to_world(o + Vector2i(8, 4))
 		(player.get("camera") as Camera2D).reset_smoothing()
@@ -225,7 +235,8 @@ func _run() -> void:
 		else:
 			e7 = await _tasks_page(ui, player)
 			print("clockwork_shot: %s (%d)" % [_path(OUT_TASKS), e7])
-	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK and e7 == OK and e8 == OK else 1)
+	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK and e7 == OK and e8 == OK
+			and e9 == OK else 1)
 
 
 ## Задачки: журнал на «Находках», карточка пульта долистана до задачек; три задачки решены.
@@ -512,6 +523,76 @@ func _hands(at: Vector2i, cam: Camera2D) -> int:
 		n.visible = true
 	if cam != null:
 		cam.zoom = zoom
+	return err
+
+
+## Шахтёр: каменная плита с жилами, в ней ниша 5 на 2 — и схема из тетради построена, как её ставит
+## призрак. Рычаг включён, котик копает сам; кадр — на MINE_DEEP-м ряду, такт заморожен.
+func _mine(at: Vector2i, player: Node2D) -> int:
+	var cam: Camera2D = player.get("camera") if player != null else null
+	if cam == null:
+		return FAILED
+	for x in range(at.x - 16, at.x + 25):
+		for y in range(at.y - 6, at.y + 18):
+			world.set_tile(x, y, IDs.T.STONE if y >= at.y - 1 else IDs.T.AIR)
+	var veins: Array = [[Vector2i(6, 4), IDs.T.COPPER_ORE], [Vector2i(-2, 6), IDs.T.IRON_ORE], [Vector2i(9, 7), IDs.T.COAL_ORE],
+			[Vector2i(3, 9), IDs.T.CRYSTAL_ORE], [Vector2i(0, 3), IDs.T.COAL_ORE], [Vector2i(-5, 8), IDs.T.COPPER_ORE]]
+	for v in veins:
+		for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			world.set_tile(at.x + v[0].x + d.x, at.y + v[0].y + d.y, v[1])
+	for x in range(at.x, at.x + 5):
+		for y in range(at.y, at.y + 2):
+			world.set_tile(x, y, IDs.T.AIR)
+	var page: Dictionary = {}
+	for one in load("res://scripts/ui/scheme_book.gd").get_script_constant_map()["PAGES"]:
+		if String(one["title"]) == "Заводной шахтёр":
+			page = one
+	player.global_position = world.cell_to_world(at + Vector2i(1, 1)) + Vector2(0.0, -4.0)
+	game.set("creative", true)
+	var plan = load("res://scripts/world/ghost_plan.gd").call("start", page, at + Vector2i(0, 1))
+	plan.call("build_all")
+	await _frames(30)
+	game.set("creative", false)
+	if is_instance_valid(plan):
+		plan.queue_free()
+	var m = world.machines.get(at + Vector2i(3, 1))
+	var lever = world.machines.get(at + Vector2i(1, 0))
+	if m == null or lever == null:
+		push_error("clockwork_shot: схема шахтёра не встала")
+		return FAILED
+	if not m.call("beam_lit") and int(m.get("runs")) == 0:
+		lever.call("interact", player)
+	var zoom: Vector2 = cam.zoom
+	cam.zoom = Vector2(MINE_ZOOM, MINE_ZOOM)
+	cam.global_position = world.cell_to_world(at + Vector2i(6, 4))
+	cam.reset_smoothing()
+	var fogs: Array = []
+	for n in current_scene.get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == "FogLayer" and n.visible:
+			n.visible = false
+			fogs.append(n)
+	var ready: bool = false
+	for i in MINE_FRAMES:
+		if (m.get("cat") as Vector2i).y >= MINE_DEEP and int(m.get("cur")) >= 4:
+			m.set("_left", 1.0e6)
+			ready = true
+			break
+		await process_frame
+	if not ready:
+		push_error("clockwork_shot: шахтёр не дошёл до кадра: %s" % str(m.get("cat")))
+	# Герой ехал к рычагу — туман и камера уехали за ним: ставим кадр заново.
+	world.call("reveal_around", at + Vector2i(6, 4), 24)
+	var ui: Node = root.get_node_or_null("UI")
+	if ui != null and ui.get("hud") != null:
+		ui.get("hud").visible = false
+	cam.zoom = Vector2(MINE_ZOOM, MINE_ZOOM)
+	cam.global_position = world.cell_to_world(at + Vector2i(6, 4))
+	cam.reset_smoothing()
+	await _frames(30)
+	var err: int = _save(OUT_MINE, MINE_CROP) if ready else FAILED
+	for n in fogs:
+		n.visible = true
+	cam.zoom = zoom
 	return err
 
 
