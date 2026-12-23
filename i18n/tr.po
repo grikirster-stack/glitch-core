@@ -945,6 +945,7 @@ msgid "[K] — навыки котика"
 msgstr "[K] — kedi yetenekleri"
 
 #: scripts/autoload/game.gd
+#: scripts/world/arc_goal.gd
 msgid "{arc} дуга: {how}"
 msgstr "{arc} yay: {how}"
 
@@ -1144,24 +1145,14 @@ msgid "Накопай 4 камня"
 msgstr "4 taş kaz"
 
 #: scripts/autoload/game.gd
+#: scripts/world/arc_goal.gd
 msgid "Накопай кристалл в глубине"
 msgstr "Derinde kristal kaz"
 
 #: scripts/autoload/game.gd
+#: scripts/world/arc_goal.gd
 msgid "Накопай медную руду"
 msgstr "Bakır cevheri kaz"
-
-#: scripts/autoload/game.gd
-msgid "посвети в ядро двумя горелками сразу: с углём и с медной рудой"
-msgstr "çekirdeğe aynı anda iki yakıcı tut: biri kömürlü, biri bakır cevherli"
-
-#: scripts/autoload/game.gd
-msgid "посвети в ядро двумя горелками сразу: с медной рудой и с кристаллом"
-msgstr "çekirdeğe aynı anda iki yakıcı tut: biri bakır cevherli, biri kristalli"
-
-#: scripts/autoload/game.gd
-msgid "посвети в ядро двумя горелками сразу: с углём и с кристаллом"
-msgstr "çekirdeğe aynı anda iki yakıcı tut: biri kömürlü, biri kristalli"
 
 #: scripts/autoload/game.gd
 msgid "Направь зелёный луч в ядро"
@@ -1192,6 +1183,7 @@ msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "YAKICI KUR"
 
 #: scripts/autoload/game.gd
+#: scripts/world/arc_goal.gd
 msgid "Положи уголь в горелку"
 msgstr "Yakıcıya kömür koy"
 
@@ -1453,6 +1445,18 @@ msgstr "toplayıcının beyaz ışınını çekirdeğe tut"
 #: scripts/autoload/game.gd
 msgid "открыто клеток %d"
 msgstr "keşfedilen kare %d"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с медной рудой и с кристаллом"
+msgstr "çekirdeğe aynı anda iki yakıcı tut: biri bakır cevherli, biri kristalli"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с кристаллом"
+msgstr "çekirdeğe aynı anda iki yakıcı tut: biri kömürlü, biri kristalli"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с медной рудой"
+msgstr "çekirdeğe aynı anda iki yakıcı tut: biri kömürlü, biri bakır cevherli"
 
 #: scripts/autoload/game.gd
 msgid "поставлено %d"
@@ -7152,10 +7156,6 @@ msgstr "Şişeyi arkadaşına fırlat: iksir kime sıçrarsa {prank_s} saniye d�
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "Matkap 3. seviye solucana uyar: bu {trips_lv3} sefer demek"
 
-#: scripts/entities/player.gd
-msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
-msgstr "Yapı suda ve lavda durmaz: kuru bir kare gerek."
-
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Top suda yüzer, yanında E — al. Renkleri terzihanedeki armandan"
@@ -7545,6 +7545,10 @@ msgid "Жёлтые кристаллы у самой лавы. С соком к�
 msgstr "Lavın dibinde sarı kristaller. Kauçuk özüyle kauçuk olur, fazlasını tezgâh alır"
 
 #: scripts/core/item_notes.gd
+msgid "Жёлтый, голубой и пурпурный — смеси: посвети в ядро двумя горелками сразу"
+msgstr "Sarı, turkuaz ve mor karışımdır: çekirdeğe aynı anda iki yakıcı tut"
+
+#: scripts/core/item_notes.gd
 msgid "За рейс — до {cabin_cargo} вещей. Луч в опору — гондола ходит сама, котик ей не нужен"
 msgstr "Seferde {cabin_cargo} eşyaya kadar. Direğe ışın — gondol kendi gider, kedi gerekmez"
 
@@ -7895,10 +7899,6 @@ msgstr "Solucana tak (yuvada E) — derinden kristal ve kükürt getirir"
 #: scripts/core/item_notes.gd
 msgid "Направь в маяк луч: он работает, пока луч горит. Что делает маяк — решает цвет"
 msgstr "Fenere ışın tut: ışın yandıkça çalışır. Ne yapacağına renk karar verir"
-
-#: scripts/core/item_notes.gd
-msgid "Жёлтый, голубой и пурпурный — смеси: посвети в ядро двумя горелками сразу"
-msgstr "Sarı, turkuaz ve mor karışımdır: çekirdeğe aynı anda iki yakıcı tut"
 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
@@ -10258,6 +10258,10 @@ msgid "Белка заметила шишки и грибы — мест: %d."
 msgstr "Sincap kozalak ve mantar gördü — yer: %d."
 
 #: scripts/entities/player.gd
+msgid "В воде и в лаве постройка не стоит: нужна сухая клетка."
+msgstr "Yapı suda ve lavda durmaz: kuru bir kare gerek."
+
+#: scripts/entities/player.gd
 msgid "В гондоле кто-то едет"
 msgstr "Gondolda biri gidiyor"
 
@@ -11387,6 +11391,14 @@ msgstr "Mandal kapalı · [E] — aç"
 msgid "ВРАГ"
 msgstr "DÜŞMAN"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/machines/beam_sensor.gd
+#: scripts/ui/scheme_book.gd
+#: scripts/world/ghost_plan.gd
+msgid "ГОНКА"
+msgstr "YARIŞ"
+
 #: scripts/machines/beam_sensor.gd
 msgid "Датчик «%s»: %s · [E] — режим"
 msgstr "Sensör “%s”: %s · [E] — mod"
@@ -11407,8 +11419,10 @@ msgstr "BOŞ"
 msgid "ЧУЖОЙ"
 msgstr "YABANCI"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 #: scripts/machines/beam_sensor.gd
+#: scripts/ui/scheme_book.gd
 #: scripts/world/ghost_plan.gd
 msgid "ЯЩИК"
 msgstr "SANDIK"
@@ -11424,6 +11438,10 @@ msgstr "ışın gece geçer"
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт при враге"
 msgstr "ışın düşman varken geçer"
+
+#: scripts/machines/beam_sensor.gd
+msgid "отстаёшь — луч"
+msgstr "geridesin: ışın"
 
 #: scripts/machines/beam_sensor.gd
 msgid "полон — луч идёт"
@@ -12686,7 +12704,9 @@ msgstr "zaten yandaki sandıkta"
 msgid "ДО"
 msgstr "DO"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
+#: scripts/ui/scheme_book.gd
 msgid "ЛЯ"
 msgstr "LA"
 
@@ -17881,6 +17901,10 @@ msgid "Тап, когда летит звёздочка"
 msgstr "Yıldız uçarken dokun"
 
 #: scripts/ui/hud.gd
+msgid "Тапай горелку в режиме «строить»"
+msgstr "“İnşa” modunda yakıcıya dokun"
+
+#: scripts/ui/hud.gd
 msgid "Тапай по ней"
 msgstr "Ona dokun"
 
@@ -17895,14 +17919,6 @@ msgstr "Suya dokun — şişeyi doldur"
 #: scripts/ui/hud.gd
 msgid "Тапни зеркало"
 msgstr "Aynaya dokun"
-
-#: scripts/ui/hud.gd
-msgid "Щёлкай по горелке правой кнопкой мыши"
-msgstr "Yakıcıya sağ tıkla"
-
-#: scripts/ui/hud.gd
-msgid "Тапай горелку в режиме «строить»"
-msgstr "“İnşa” modunda yakıcıya dokun"
 
 #: scripts/ui/hud.gd
 msgid "Тапни клетку — вылить воду"
@@ -18087,6 +18103,10 @@ msgstr "Sonda: %s ışın, güçlü"
 #: scripts/ui/hud.gd
 msgid "Щуп: %s луч, тонкий — только для схем"
 msgstr "Sonda: %s ışın, ince — yalnızca devreler için"
+
+#: scripts/ui/hud.gd
+msgid "Щёлкай по горелке правой кнопкой мыши"
+msgstr "Yakıcıya sağ tıkla"
 
 #: scripts/ui/hud.gd
 msgid "Щёлкай по ней"
@@ -21236,6 +21256,11 @@ msgstr "İki şalter de açık — ışın geçer, kapı açık. Tek şalter —
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Включи ярмарку в журнале хозяйства. Датчик «ГОНКА» светит, пока ты отстаёшь."
+msgstr "Çiftlik defterinden panayıra katıl. “YARIŞ” sensörü sen gerideyken yanar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Вместо лампы — салютница: салют каждую секунду!"
 msgstr "Lamba yerine fişek rampası: her saniye havai fişek!"
 
@@ -21243,6 +21268,11 @@ msgstr "Lamba yerine fişek rampası: her saniye havai fişek!"
 #: scripts/ui/scheme_book.gd
 msgid "Вместо ящика — горелка или кормушка: рыбку за смену заводной котик не просит."
 msgstr "Kutu yerine yakıcı ya da yemlik koy: kurmalı kedi balık istemez."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Во вражде он ждёт, когда ты обойдёшь прошлую смену соперника."
+msgstr "Düelloda, rakibin son vardiyasını geçmeni bekler."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21308,6 +21338,11 @@ msgstr "“BOŞ” sensörü oltaya bitişik olsun. Gölette kaç balık var, on
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Датчик «ЯЩИК» — вплотную к копилке. Он ждёт, когда места не останется."
+msgstr "“SANDIK” sensörü kumbaraya bitişik olsun. Hiç yer kalmamasını bekler."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Датчик: E — режим «ВРАГ» (враг ближе 8 клеток)."
 msgstr "Sensör: E — “DÜŞMAN” modu (8 kare içinde düşman)."
 
@@ -21357,6 +21392,11 @@ msgstr "Sipariş çağırıyor"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Заказ набран — луч погас, мастер спит, и ночная рыбка остаётся в копилке."
+msgstr "Sipariş doldu: ışın söner, usta uyur, gece balığı kumbarada kalır."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заказ набран — луч погас, прилавок открыт, и лишнее идёт на продажу."
 msgstr "Sipariş doldu: ışın söner, tezgâh açılır, fazlası satışa çıkar."
 
@@ -21378,6 +21418,11 @@ msgstr "“%s” kaydedildi: %s. Ad vermek için başlığa bas. “Kod” — a
 #: scripts/ui/scheme_book.gd
 msgid "Звучит у всех по сети в один такт."
 msgstr "Ağda herkes aynı tempoda duyar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Зелёный луч прилавку — «сюда»: продавец бросит другие дела и придёт."
+msgstr "Yeşil ışın tezgâha “buraya” der: satıcı öbür işleri bırakıp gelir."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21413,8 +21458,23 @@ msgstr "Şifreli kilit"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Коллектор — под небом, носиком к накопителю. Накопитель — носиком к верстаку."
+msgstr "Toplayıcı göğün altında, ağzı bataryaya baksın. Batarya çalışma masasına baksın."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Коллектор — под открытым небом, носиком к накопителю. Накопитель — носиком к верстаку."
 msgstr "Toplayıcı açık havada, ağzı bataryaya baksın. Bataryanın ağzı çalışma masasına baksın."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Копилка полна"
+msgstr "Kumbara doldu"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Копилка полна — «мяу!», и лампа горит, пока ты не заберёшь рыбок."
+msgstr "Kumbara doldu: “miyav!” Sen balıkları alana dek lamba yanar."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21440,9 +21500,19 @@ msgstr "Lamba kendi yanıp söner: ışın bir var bir yok."
 msgid "Луч идёт сквозь пианино дальше: пианино → задержка → пианино…"
 msgstr "Işın her piyanodan geçip devam eder: piyano → geciktirici → piyano…"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Луч погас — ты впереди! Ночную смену так не зови: плата за неё снимает очки."
+msgstr "Işın söndü: öndesin! Gece vardiyasını böyle çağırma: ücreti puan düşürür."
+
 #: scripts/ui/scheme_book.gd
 msgid "МОИ СХЕМЫ"
 msgstr "PLANLARIM"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Между ними датчик «ПУСТО», над ним ящик заказа. Закажи, что нужно к утру."
+msgstr "Aralarında “BOŞ” sensörü, üstünde sipariş kutusu. Sabaha gerekeni sipariş et."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21519,6 +21589,16 @@ msgstr "Nöron: akıllı kapı"
 msgid "Ночная смена"
 msgstr "Gece vardiyası"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ночь под заказ"
+msgstr "Sipariş gecesi"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ночью верстак работает, только пока заказ не набран."
+msgstr "Geceleri çalışma masası yalnız sipariş dolana dek çalışır."
+
 #: scripts/ui/scheme_book.gd
 msgid "Нужно:"
 msgstr "Gerek:"
@@ -21560,6 +21640,11 @@ msgstr "Kor → plaka → nöron → kapı. Nöronun ağzı kapıya doğru (sağ
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Отстаёшь на ярмарке — пианино мяукает, продавец бежит к прилавку."
+msgstr "Panayırda geridesin: piyano miyavlar, satıcı tezgâha koşar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Охрана двора"
 msgstr "Çiftlik savunması"
 
@@ -21587,6 +21672,11 @@ msgstr "Piyano miyavlar ve ışını ileri — fişek rampasına geçirir."
 #: scripts/ui/scheme_book.gd
 msgid "Подойдёшь — откроется"
 msgstr "Yaklaş, açılsın"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Полная копилка улов не принимает: забери лишнее или поставь вторую."
+msgstr "Dolu kumbara av almaz: fazlasını al ya da ikincisini koy."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21640,6 +21730,11 @@ msgstr "Dağıtıcı yandaki sandıktan bir eşya alıp ileri fırlatır (sağ t
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Рыбки больше не влезают — пианино мяукает, лампа горит."
+msgstr "Artık balık sığmıyor: piyano miyavlar, lamba yanar."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Рыбы мало — удочка отдыхает, подросла — рыбак снова ловит."
 msgstr "Balık azsa olta dinlenir; çoğalınca balıkçı yine tutar."
 
@@ -21668,8 +21763,18 @@ msgstr "Önce sipariş"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Соперник впереди"
+msgstr "Rakip önde"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Стемнело — накопитель светит сам. Сильный белый луч — это ночная смена."
 msgstr "Hava kararınca batarya kendi yanar. Güçlü beyaz ışın gece vardiyası demektir."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Стемнело, а заказ не набран — мастер работает и ночью, за ещё одну рыбку."
+msgstr "Hava karardı, sipariş dolmadı: usta bir balık daha alıp gece de çalışır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21728,6 +21833,11 @@ msgstr "PLAN DEFTERİ"
 #: scripts/ui/scheme_book.gd
 msgid "Так же зови к корзине, пеньку и тележке: датчик рядом с сундуком ждёт, пока он опустеет."
 msgstr "Sepete, kütüğe ve el arabasına da böyle çağır: sandığın yanındaki sensör boşalmasını bekler."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Так же следи за сундуком или бочкой: датчик рядом скажет, что полно."
+msgstr "Sandığı ya da fıçıyı da böyle izle: yanındaki sensör dolunca haber verir."
 
 #: scripts/ui/scheme_book.gd
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
@@ -22125,6 +22235,78 @@ msgstr "sohbet"
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
 msgstr "Damgadaki yıldız: bu dünyanın komşusuna yardım ettin"
+
+#: scripts/world/arc_goal.gd
+msgid "Включи горелку"
+msgstr "Yakıcıyı aç"
+
+#: scripts/world/arc_goal.gd
+msgid "Возьми из сундука"
+msgstr "Sandıktan al"
+
+#: scripts/world/arc_goal.gd
+msgid "Выключи лишнюю горелку"
+msgstr "Fazla yakıcıyı kapat"
+
+#: scripts/world/arc_goal.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ядром"
+msgstr "Işın düz ya da çapraz gider: onu çekirdekle aynı hizaya koy"
+
+#: scripts/world/arc_goal.gd
+msgid "Между горелкой и ядром должно быть пусто"
+msgstr "Yakıcı ile çekirdek arası boş olmalı"
+
+#: scripts/world/arc_goal.gd
+msgid "Накопай уголь"
+msgstr "Kömür kaz"
+
+#: scripts/world/arc_goal.gd
+msgid "Переставь горелку"
+msgstr "Yakıcının yerini değiştir"
+
+#: scripts/world/arc_goal.gd
+msgid "Поверни горелку к ядру"
+msgstr "Yakıcıyı çekirdeğe çevir"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи кристалл в горелку"
+msgstr "Yakıcıya kristal koy"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи медную руду в горелку"
+msgstr "Yakıcıya bakır cevheri koy"
+
+#: scripts/world/arc_goal.gd
+msgid "Поставь горелку у ядра"
+msgstr "Çekirdeğin yanına yakıcı kur"
+
+#: scripts/world/arc_goal.gd
+msgid "Убери блоки перед лучом"
+msgstr "Işının önündeki blokları kaldır"
+
+#: scripts/world/arc_goal.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро"
+msgstr "Yakıcıya sağ tıkla, ışın çekirdeğe değene kadar"
+
+#: scripts/world/arc_goal.gd
+msgid "возьми топливо в лапу и нажми E у горелки"
+msgstr "yakıtı patine al ve yakıcıda E tuşuna bas"
+
+#: scripts/world/arc_goal.gd
+msgid "её луч зажигает дуги ядра"
+msgstr "yakıcının ışını çekirdeğin yaylarını yakar"
+
+#: scripts/world/arc_goal.gd
+msgid "нажми E у горелки пустой лапой"
+msgstr "boş patiyle yakıcıda E tuşuna bas"
+
+#: scripts/world/arc_goal.gd
+msgid "нужны две горелки — ядро смешает их лучи"
+msgstr "iki yakıcı gerek: çekirdek ışınlarını karıştırır"
+
+#: scripts/world/arc_goal.gd
+msgid "рядом с ядром или в один ряд с ним"
+msgstr "çekirdeğin yanına ya da aynı hizaya"
 
 #: scripts/world/beams.gd
 msgid "Белый"
@@ -24208,90 +24390,6 @@ msgstr "Gölet yavru balık bekliyor"
 msgid "Работники ждут копилку"
 msgstr "İşçiler kumbara bekliyor"
 
-#: scripts/world/arc_goal.gd
-msgid "Накопай уголь"
-msgstr "Kömür kaz"
-
-#: scripts/world/ore_goal.gd
-msgid "жила уже видна — иди по стрелке"
-msgstr "damar görüldü — oku izle"
-
-#: scripts/world/ore_goal.gd
-msgid "глубина подходит — копай вбок"
-msgstr "derinlik uygun — yana kaz"
-
-#: scripts/world/ore_goal.gd
-msgid "жилы — с глубины %d, ты на %d"
-msgstr "damarlar %d derinlikten başlar, sen %d"
-
-#: scripts/world/arc_goal.gd
-msgid "Положи медную руду в горелку"
-msgstr "Yakıcıya bakır cevheri koy"
-
-#: scripts/world/arc_goal.gd
-msgid "Положи кристалл в горелку"
-msgstr "Yakıcıya kristal koy"
-
-#: scripts/world/arc_goal.gd
-msgid "Включи горелку"
-msgstr "Yakıcıyı aç"
-
-#: scripts/world/arc_goal.gd
-msgid "Выключи лишнюю горелку"
-msgstr "Fazla yakıcıyı kapat"
-
-#: scripts/world/arc_goal.gd
-msgid "нажми E у горелки пустой лапой"
-msgstr "boş patiyle yakıcıda E tuşuna bas"
-
-#: scripts/world/arc_goal.gd
-msgid "Поставь горелку у ядра"
-msgstr "Çekirdeğin yanına yakıcı kur"
-
-#: scripts/world/arc_goal.gd
-msgid "рядом с ядром или в один ряд с ним"
-msgstr "çekirdeğin yanına ya da aynı hizaya"
-
-#: scripts/world/arc_goal.gd
-msgid "нужны две горелки — ядро смешает их лучи"
-msgstr "iki yakıcı gerek: çekirdek ışınlarını karıştırır"
-
-#: scripts/world/arc_goal.gd
-msgid "её луч зажигает дуги ядра"
-msgstr "yakıcının ışını çekirdeğin yaylarını yakar"
-
-#: scripts/world/arc_goal.gd
-msgid "возьми топливо в лапу и нажми E у горелки"
-msgstr "yakıtı patine al ve yakıcıda E tuşuna bas"
-
-#: scripts/world/arc_goal.gd
-msgid "Возьми из сундука"
-msgstr "Sandıktan al"
-
-#: scripts/world/arc_goal.gd
-msgid "Переставь горелку"
-msgstr "Yakıcının yerini değiştir"
-
-#: scripts/world/arc_goal.gd
-msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ядром"
-msgstr "Işın düz ya da çapraz gider: onu çekirdekle aynı hizaya koy"
-
-#: scripts/world/arc_goal.gd
-msgid "Поверни горелку к ядру"
-msgstr "Yakıcıyı çekirdeğe çevir"
-
-#: scripts/world/arc_goal.gd
-msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро"
-msgstr "Yakıcıya sağ tıkla, ışın çekirdeğe değene kadar"
-
-#: scripts/world/arc_goal.gd
-msgid "Убери блоки перед лучом"
-msgstr "Işının önündeki blokları kaldır"
-
-#: scripts/world/arc_goal.gd
-msgid "Между горелкой и ядром должно быть пусто"
-msgstr "Yakıcı ile çekirdek arası boş olmalı"
-
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Kova yap"
@@ -25253,6 +25351,10 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden seç."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
+msgstr "Düello · öndesin! %s, son vardiya: %d puan, sende şimdiden %d. Şafağa dek koru."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
 msgstr "Düello berabere: puan %d–%d, galibiyet %d–%d. Kimse bayrak almadı."
 
@@ -25455,6 +25557,18 @@ msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Ö
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Panayır değişti. Defteri kontrol et."
+
+#: scripts/world/ore_goal.gd
+msgid "глубина подходит — копай вбок"
+msgstr "derinlik uygun — yana kaz"
+
+#: scripts/world/ore_goal.gd
+msgid "жила уже видна — иди по стрелке"
+msgstr "damar görüldü — oku izle"
+
+#: scripts/world/ore_goal.gd
+msgid "жилы — с глубины %d, ты на %d"
+msgstr "damarlar %d derinlikten başlar, sen %d"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"

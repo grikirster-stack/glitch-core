@@ -54,6 +54,8 @@ const TRAP_REACH := 8
 ## Свои постройки у чужой копилки на выделенном сервере сверяем не каждый такт, а раз в столько секунд.
 const CAMP_EVERY := 0.5
 enum Trap { RAID, WAVE, CAMP, SEEN }
+## Кому за эту смену уже сказали «ты впереди» (_tell_lead): номера дворов, до рассвета.
+var _led: Dictionary = {}
 var _soft_seen: Dictionary = {}  # uid → остаток мягкой посадки героя на прошлом такте (_blast_left)
 var _camp_t: float = 0.0
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
@@ -249,6 +251,7 @@ func record(uid: int, lane: String, amount: int) -> void:
 	var cash: Array = _yards[id]["cash"]
 	cash[i] = mini(9999, int(cash[i]) + amount)
 	_dirty = true
+	_tell_lead(id)
 
 
 ## Чья постройка с отметкой owner. 0 — одиночная игра; мир потом открыли по сети — это постройки
@@ -276,6 +279,60 @@ func note_light(owner: int) -> void:
 	_dirty = true
 	if light_points(cash) > 0 and _yards[id]["ready"]:
 		_notify(id, Tr.pack("Ярмарка · двор работает сам! Автоматика: +%d очка, если смена выйдет в плюс.", [LIGHT_POINTS]))
+	_tell_lead(id)
+
+
+## Участвует ли хозяин постройки в ярмарке: хост знает всех, клиент — только себя. В творческом
+## мире ярмарки нет, а схемы для неё там собирают.
+func takes_part(owner: int) -> bool:
+	if Game.creative:
+		return true
+	return not _remote.is_empty() if Net.is_client() else _members.has(keeper(owner))
+
+
+## Датчик «ГОНКА» (хост, BeamSensor, ADR-036): двор owner сейчас отстаёт. Во вражде — пока эта смена
+## не обошла прошлую смену соперника: сегодняшних очков соседа не знает никто, и датчик их не выдаёт.
+## Без вражды — пока смены не хватает, чтобы обойти ближайший двор выше в таблице. Первый в таблице,
+## разминка до первого рассвета и не участник — не отстают.
+func behind(owner: int) -> bool:
+	if not Net.is_authority() or _members.is_empty() or not available():
+		return false
+	var id: int = _members.get(keeper(owner), 0)
+	if id == 0 or not _yards[id]["ready"]:
+		return false
+	var y: Dictionary = _yards[id]
+	if int(y["phase"]) == Phase.PLAY:
+		return _lead(y) < 1
+	var mine: int = rating(y["history"])
+	var above: int = -1
+	for other in _yards.values():
+		var theirs: int = rating(other["history"])
+		if theirs > mine and (above < 0 or theirs < above):
+			above = theirs
+	return above >= 0 and points(y["cash"], y["focus"]) < shift_goal(y["history"], above)
+
+
+## Раунд вражды, если бы смена кончилась сейчас, а соперник повторил прошлую: 1 — впереди, 0 —
+## вровень, −1 — позади. Правило то же, что у раунда (compare).
+func _lead(y: Dictionary) -> int:
+	var rival: Dictionary = _yards.get(int(y["target"]), {})
+	var shifts: Array = rival.get("history", [])
+	if shifts.is_empty():
+		return 0
+	var now: Dictionary = tally(y["cash"], y["focus"])
+	return compare(now["score"], shifts.back(), y["focus"] if int(now["bonus"]) > 0 else 3, rival["last_focus"])
+
+
+## Живой момент вражды: смена впервые обошла прошлую смену соперника — строка в ленте, одна за
+## смену. Раньше весь день вражды лента молчала, и гонка была видна только в журнале. Хозяина нет
+## в мире — скажем, когда он вернётся и двор заработает ещё.
+func _tell_lead(id: int) -> void:
+	var y: Dictionary = _yards[id]
+	if id <= MERCHANT or _led.has(id) or _absent.has(id) or not y["ready"] or int(y["phase"]) != Phase.PLAY or _lead(y) < 1:
+		return
+	_led[id] = true
+	_notify(id, Tr.pack("Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета.",
+			[_rival_name(int(y["target"])), _yards[int(y["target"])]["history"].back(), points(y["cash"], y["focus"])]))
 
 
 ## Старт, возврат и изменение места в ящике могут изменить совет без новых очков.
@@ -1121,6 +1178,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_raided.clear()
 	_raiding.clear()
 	_trapped.clear()
+	_led.clear()
 	_soft_seen.clear()
 	var complete: bool = not skipped and day == _day + 1 and available()
 	_day = day
@@ -1688,6 +1746,11 @@ func restore(raw: Variant) -> void:
 	_trapped = _traps(raw.get("trapped"), loaded)
 	_raiding.clear()
 	_absent.clear()
+	# Кто был впереди до сохранения, тому уже сказали (_tell_lead).
+	_led.clear()
+	for id in _members.values():
+		if int(_yards[id]["phase"]) == Phase.PLAY and _lead(_yards[id]) > 0:
+			_led[id] = true
 	if Net.is_host():
 		_absent = used
 		for h in Game.players:

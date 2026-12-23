@@ -4,12 +4,15 @@ extends Lever
 ## ПКМ или E по кругу. ВРАГ — существа мира, ЧУЖОЙ — сетевые игроки вне хозяйства.
 ## Считает хост раз в SENSOR_CHECK с; клиент видит «сработал» битом net_state, режим — dir.
 
-const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "ПУСТО"]   # i18n: таблица
+const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "ПУСТО", "ГОНКА"]   # i18n: таблица
 ## Режим «ЯЩИК»: номер в MODES (он же dir).
 const MODE_BOX: int = 3
 const MODE_STRANGER: int = 4
 ## «ПУСТО»: рядом кончается — рыба в пруду, рыбки в копилке, топливо, припасы (ADR-036).
 const MODE_LOW: int = 5
+## «ГОНКА»: хозяин датчика отстаёт на ярмарке — во вражде от соперника, без неё от соседа по таблице
+## (NeighborFair.behind, ADR-036). Кто в ярмарке не участвует, тому режим по кругу не попадается (turn).
+const MODE_RACE: int = 6
 ## Где датчик ищет ящик: вплотную, с четырёх сторон (как раздатчик — сундук).
 const SIDES: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 const SENSOR_CHECK: float = 0.25
@@ -71,6 +74,8 @@ func triggered_now() -> bool:
 			return low_near()
 		MODE_STRANGER:
 			return stranger_near()
+		MODE_RACE:
+			return Game.fair.behind(placed_by)
 	return enemy_near()
 
 
@@ -111,7 +116,7 @@ static func seen_since(owner: int, c: Vector2i, since: int) -> Array[int]:
 	return out
 
 
-## Шесть положений не помещаются в два бита MachineBase. В байте рычага
+## Семь положений не помещаются в два бита MachineBase. В байте рычага
 ## сохраняем его бит 0, режим передаём в битах 1–3.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
@@ -208,6 +213,14 @@ func interact(_p) -> void:
 	Sfx.play_at("power", global_position, -12.0, 1.2)
 
 
+## «ГОНКА» — только участнику ярмарки: мирному строителю лишний режим ни к чему. Поставленный схемой
+## из тетради режим остаётся: участником можно стать и потом.
+func turn() -> void:
+	super()
+	if dir == MODE_RACE and not Game.fair.takes_part(placed_by):
+		super()
+
+
 func _on_turned() -> void:
 	_check_t = 0.0
 	_by_hand = true
@@ -216,7 +229,7 @@ func _on_turned() -> void:
 
 func logic_hint() -> String:
 	var what: String = [tr("луч идёт днём"), tr("луч идёт ночью"), tr("луч идёт при враге"),
-			tr("полон — луч идёт"), tr("чужак — луч"), tr("пусто — луч")][dir % MODES.size()]
+			tr("полон — луч идёт"), tr("чужак — луч"), tr("пусто — луч"), tr("отстаёшь — луч")][dir % MODES.size()]
 	return tr("Датчик «%s»: %s · [E] — режим") % [tr(MODES[dir % MODES.size()]), what]
 
 
@@ -253,6 +266,12 @@ func _draw() -> void:
 			draw_rect(Rect2(-4.0, -3.0, 8.0, 1.0), Color("#8A5A2B"))
 			draw_rect(Rect2(-0.5, -10.0, 1.0, 3.0), Color("#FF6A5A"))
 			draw_rect(Rect2(-1.5, -7.0, 3.0, 1.0), Color("#FF6A5A"))
+		MODE_RACE:
+			# Флажок гонки: древко и полотнище в клетку.
+			draw_rect(Rect2(-4.0, -10.0, 1.0, 7.0), Color("#C08A4E"))
+			draw_rect(Rect2(-3.0, -10.0, 6.0, 4.0), Color("#F2F6FB"))
+			for v in [Vector2(-3.0, -10.0), Vector2(1.0, -10.0), Vector2(-1.0, -8.0)]:
+				draw_rect(Rect2(v, Vector2(2.0, 2.0)), Color("#E0503C"))
 		_:
 			draw_rect(Rect2(-4.0, -8.0, 8.0, 3.0), Color("#F2F6FB"))
 			draw_rect(Rect2(-1.0, -9.0, 2.0, 5.0), Color("#E0503C"))
