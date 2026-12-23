@@ -88,6 +88,10 @@ const TOUCH_WAIT: int = 3
 ## Второй палец лёг не позже стольких кадров после первого — мазок первого не в счёт: это был
 ## щипок, а не рисунок (0,3 с: пальцы ребёнка редко ложатся разом).
 const PINCH_UNDO: int = 18
+## Постройки в ряд: ведение начинается, когда указатель ушёл от нажатия дальше — на столько
+## клеток и не ближе стольких px экрана: рука дрогнула, и лишнего сундука рядом нет.
+const ROW_CELLS: float = 0.75
+const ROW_PX: float = 16.0
 ## Жест «два пальца по тачпаду» (InputEventPanGesture): пикселей экрана на единицу жеста —
 ## как у самого Godot (ViewPanner): карта идёт за пальцами один к одному.
 const PAN_GESTURE: float = 32.0
@@ -168,6 +172,10 @@ var _held_over: bool = false
 var _ui_press: bool = false
 ## Клик кисти повернул постройку — до отпускания кисть не рисует.
 var _turned: bool = false
+## Где кисть с постройкой нажали (экран, клетка) и куда её повели — вдоль ряда (ZERO — ещё никуда).
+var _row_from: Vector2 = Vector2.ZERO
+var _row_cell: Vector2i = NO_CELL
+var _row_dir: Vector2i = Vector2i.ZERO
 var _last: Vector2i = NO_CELL
 ## Идёт мазок: что было в клетках до него (для отмены).
 var _stroke: Dictionary = {}
@@ -244,6 +252,7 @@ func _exit_tree() -> void:
 	if active:
 		active = false
 		Game.editing = false
+		World.fluid_pushed = Callable()
 		UI.show_editor(null)
 	if instance == self:
 		instance = null
@@ -316,6 +325,7 @@ func _enter() -> void:
 		camera = Camera2D.new()
 		camera.name = "EditorCamera"
 		add_child(camera)
+	World.fluid_pushed = _note_pushed
 	_restore(from)
 	camera.make_current()
 	_apply_camera()
@@ -336,6 +346,7 @@ func _enter() -> void:
 ## Выйти из редактора: котик встаёт в точку at (INF — где стоял до редактора).
 func _leave(at: Vector2 = Vector2.INF) -> void:
 	_finish_stroke()
+	World.fluid_pushed = Callable()
 	stamp = {}
 	_area_on = false
 	selection = Rect2i()
@@ -1076,6 +1087,13 @@ func _physics_process(delta: float) -> void:
 			if fresh_l and not EditorPalette.is_worker(brush()) and (turn(cell) or _brush_use(cell)):
 				_turned = true
 			elif lmb and not _turned:
+				if fresh_l:
+					_row_from = screen
+					_row_cell = cell
+					_row_dir = Vector2i.ZERO
+				elif EditorPalette.is_machine(brush()):
+					cell = _row_to(cell, screen)
+					hover = cell
 				_stroke_to(cell, false, fresh_l)
 			elif rmb:
 				_stroke_to(cell, true, fresh_r)
@@ -1174,6 +1192,18 @@ func _stroke_to(cell: Vector2i, erase: bool, fresh: bool) -> void:
 			paint_at(c, fresh and c == cell)
 
 
+## Постройку ведут, а не щёлкают: клетка ряда для указателя в клетке cell. Пока он не ушёл от
+## нажатия дальше, чем дрожит рука, — клетка нажатия; потом ряд идёт ровно, вбок или вверх-вниз —
+## куда повели сначала: постройка держится и в воздухе, и кривая рука ставила бы их лесенкой.
+func _row_to(cell: Vector2i, screen: Vector2) -> Vector2i:
+	var way: Vector2 = screen - _row_from
+	if _row_dir == Vector2i.ZERO:
+		if way.length() < maxf(ROW_PX, float(World.TILE) * zoom * ROW_CELLS):
+			return _row_cell
+		_row_dir = Vector2i(1, 0) if absf(way.x) >= absf(way.y) else Vector2i(0, 1)
+	return Vector2i(cell.x, _row_cell.y) if _row_dir.x != 0 else Vector2i(_row_cell.x, cell.y)
+
+
 ## Мазок кончился: что изменилось — в отмену.
 func _finish_stroke() -> void:
 	_last = NO_CELL
@@ -1185,12 +1215,17 @@ func _finish_stroke() -> void:
 	if not _changed(s):
 		return
 	_seal(s)
+	_push_step(s)
+	strokes += 1
+	_mark_edit()
+
+
+## Шаг s — в отмену: самые старые уходят, повторять больше нечего.
+func _push_step(s: Dictionary) -> void:
 	_undo.append(s)
 	while _undo.size() > UNDO_MAX:
 		_undo.remove_at(0)
 	_redo.clear()
-	strokes += 1
-	_mark_edit()
 
 
 ## Мазок не в счёт (второй палец лёг сразу за первым — это был щипок): мир — как до него.
@@ -1236,7 +1271,7 @@ func _seal(s: Dictionary) -> void:
 	for idx in tiles:
 		var c: Vector2i = Vector2i(int(idx) % World.W, int(idx) / World.W)
 		(tiles[idx] as Array).append(World.get_tile(c.x, c.y))
-		(tiles[idx] as Array).append(World.fluid_level(c))
+		(tiles[idx] as Array).append(_level(c))
 	var sh: Dictionary = s["sheath"]
 	for idx in sh:
 		sh[idx] = [int(sh[idx]), World.sheath_at(Vector2i(int(idx) % World.W, int(idx) / World.W))]
@@ -1258,7 +1293,19 @@ func _note_tile(c: Vector2i, old: int) -> void:
 	var idx: int = c.y * World.W + c.x
 	var tiles: Dictionary = _stroke["tiles"]
 	if not tiles.has(idx):
-		tiles[idx] = [old, World.fluid_level(c)]
+		tiles[idx] = [old, _level(c)]
+
+
+## Сколько в клетке c налито: в лаве — порций лавы, иначе — воды.
+func _level(c: Vector2i) -> int:
+	return World.lava_level(c) if World.get_tile_v(c) == IDs.T.LAVA else World.fluid_level(c)
+
+
+## Блок, вставший в воду, вытесняет её в соседние клетки (World._displace_fluid). Пока идёт мазок,
+## они тоже в нём: отмена вернёт воду туда, где она была, а не добавит лишней.
+func _note_pushed(c: Vector2i) -> void:
+	if active and not _stroke.is_empty():
+		_note_tile(c, World.get_tile(c.x, c.y))
 
 
 func _set_tile(c: Vector2i, tid: int) -> bool:
@@ -1285,8 +1332,8 @@ func _set_sheath(c: Vector2i, code: int) -> bool:
 
 # ------------------------------------------------------------------ КИСТЬ
 
-## Нарисовать кистью в клетке c (середина кисти). fresh — новое нажатие: постройку ставит
-## только оно. Возвращает, сколько клеток изменилось.
+## Нарисовать кистью в клетке c (середина кисти). fresh — новое нажатие, иначе кисть ведут.
+## Возвращает, сколько клеток изменилось.
 func paint_at(c: Vector2i, fresh: bool = true) -> int:
 	var b: Dictionary = brush()
 	if b.is_empty():
@@ -1370,16 +1417,23 @@ func _set_start(c: Vector2i) -> void:
 	queue_redraw()
 
 
-## Вещь item в клетку c лапой котика (постройка, гондола): правила те же, что в игре.
+## Вещь item в клетку c лапой котика (постройка, гондола): правила те же, что в игре. fresh =
+## false — кисть ведут: постройка встаёт в каждую клетку мазка, где ей можно стоять, а занятые и
+## негодные пропускает молча (чужую постройку на пути не крутит). Гондолу и опору канатки, за
+## которой тянется канат, ставит только нажатие.
 func place_item(c: Vector2i, item: int, fresh: bool = true) -> bool:
 	var p: Player = _player()
 	if p == null or not World.in_bounds(c.x, c.y):
 		return false
-	if not fresh:
-		return false   # удержание постройку не ставит: по клетке — одно нажатие
-	_begin_stroke()
 	var had: bool = World.machines.has(c)
+	if not fresh and (had or item == IDs.I.PYLON or not DB.item_place(item).begins_with("machine:")
+			or not p.can_place_at(c)):
+		return false
+	_begin_stroke()
+	var quiet: Array = [] if fresh else _hush()
 	p.edit_place(c, item, true)
+	if not fresh:
+		_unhush(quiet)
 	if not had and World.machines.has(c):
 		(_stroke["m_add"] as Array).append(c)
 		return true
@@ -2157,9 +2211,25 @@ func turn(c: Vector2i) -> bool:
 	var p: Player = _player()
 	if p == null or m == null or not is_instance_valid(m) or not bool(m.can_turn):
 		return false
+	_finish_stroke()
+	var was: int = int(m.dir)
 	p.edit_place(c, IDs.I.NONE, true)
+	if int(m.dir) != was:
+		_push_step({"turn": {"cell": c, "kind": String(m.kind), "dirs": [was, int(m.dir)]}})
 	_mark_edit()
 	return true
+
+
+## Поворот в отмене: крутить постройку дальше по кругу, пока не встанет в положение to. Крутит она
+## сама (MachineBase.turn): веса нейрона едут вместе с ним, а вещи внутри не трогаются.
+func _turn_to(rec: Dictionary, to: int) -> void:
+	var m = World.machines.get(rec["cell"])
+	if m == null or not is_instance_valid(m) or String(m.kind) != String(rec["kind"]):
+		return
+	for _k in maxi(4, int(m.turn_steps)):
+		if int(m.dir) == to:
+			return
+		m.turn()
 
 
 # ------------------------------------------------------------------ СХЕМА
@@ -2189,7 +2259,7 @@ func place_stamp(anchor: Vector2i) -> int:
 	var before: Dictionary = {}
 	for e in stamp_cells(stamp, anchor):
 		var c: Vector2i = e[0]
-		before[c] = [World.machines.has(c), World.get_tile(c.x, c.y)]
+		before[c] = [World.machines.has(c), World.get_tile(c.x, c.y), _level(c)]
 	var ghost: GhostPlan = GhostPlan.start(stamp, anchor)
 	var built: int = ghost.build_all(null)
 	var left: int = ghost.pending()
@@ -2197,7 +2267,7 @@ func place_stamp(anchor: Vector2i) -> int:
 		if not bool(before[c][0]) and World.machines.has(c):
 			(_stroke["m_add"] as Array).append(c)
 		elif int(before[c][1]) != World.get_tile(c.x, c.y):
-			_note_tile(c, int(before[c][1]))
+			(_stroke["tiles"] as Dictionary)[c.y * World.W + c.x] = [int(before[c][1]), int(before[c][2])]
 	if left > 0:
 		GhostPlan.stop()
 		Game.notify(tr("Схема «%s»: встало %s, не встало %s — там занято. Сотри лишнее и поставь ещё раз.") % [
@@ -2218,7 +2288,7 @@ func can_redo() -> bool:
 	return not _redo.is_empty()
 
 
-## Отменить последний мазок или взрыв. Вода, которая успела растечься, остаётся где была.
+## Отменить последний мазок, поворот или взрыв. Вода, которая успела растечься, остаётся где была.
 func undo() -> bool:
 	_finish_stroke()
 	Blast.finish()
@@ -2252,6 +2322,9 @@ func _apply(s: Dictionary, back: bool) -> void:
 	if s.has("blast"):
 		_swap_blast(s["blast"])
 		return
+	if s.has("turn"):
+		_turn_to(s["turn"], int((s["turn"]["dirs"] as Array)[0 if back else 1]))
+		return
 	var gone: Array = s["m_add"] if back else s["m_del"]
 	var born: Array = s["m_del"] if back else s["m_add"]
 	for i in gone.size():
@@ -2267,9 +2340,15 @@ func _apply(s: Dictionary, back: bool) -> void:
 		var c: Vector2i = Vector2i(int(idx) % World.W, int(idx) / World.W)
 		var tid: int = int(rec[0]) if back else int(rec[2])
 		var lvl: int = int(rec[1]) if back else int(rec[3])
+		# Вода самого мазка уходит, а не вытесняется блоком к соседям; та, что натекла сама, — вытесняется.
+		if int(rec[2] if back else rec[0]) != IDs.T.LAVA and int(rec[3] if back else rec[1]) > 0 \
+				and World.fluid_level(c) > 0 and DB.tile_solid(tid):
+			World.set_fluid(c, 0)
 		World.set_tile(c.x, c.y, tid)
 		if (tid == IDs.T.AIR or tid == IDs.T.WATER) and World.fluid_level(c) != lvl:
 			World.set_fluid(c, lvl)
+		elif tid == IDs.T.LAVA and World.lava_level(c) != lvl:
+			World.set_lava_level(c, lvl)
 	var sh: Dictionary = s["sheath"]
 	for idx in sh:
 		World.set_sheath(Vector2i(int(idx) % World.W, int(idx) / World.W), int((sh[idx] as Array)[0 if back else 1]))
@@ -2461,6 +2540,10 @@ func _draw() -> void:
 		if _area_on:
 			_label(wr.position + Vector2(0.0, -4.0 / zoom), "%d × %d" % [r.size.x, r.size.y], col)
 		return
+	# Ставят постройку (кнопка ещё нажата): «открыть» и красная рамка — про следующий щелчок.
+	if tool == Tool.BRUSH and _lmb_was and not _turned and not _stroke.is_empty() and EditorPalette.is_machine(b):
+		draw_rect(Rect2(Vector2(hover) * t, Vector2(t, t)), Color(C_PAINT, 0.95), false, w)
+		return
 	var word: String = click_word(hover)
 	if tool == Tool.HAND:
 		if World.machines.has(hover) or World.get_tile_v(hover) == IDs.T.DOOR or World.get_tile_v(hover) == IDs.T.DOOR_OPEN:
@@ -2504,7 +2587,9 @@ func _item_fits(c: Vector2i, b: Dictionary) -> bool:
 	if EditorPalette.is_seed(b):
 		return World.plant_denial(World.seed_kind(int(b["id"])), c, PLANT_TIER) == ""
 	var p: Player = _player()
-	return p != null and (not EditorPalette.is_machine(b) or p.can_place_at(c))
+	# В воде и лаве постройка не стоит (MachineBase.place_machine).
+	return p != null and (not EditorPalette.is_machine(b)
+			or (p.can_place_at(c) and not DB.is_liquid(World.get_tile_v(c))))
 
 
 func _draw_stamp(t: float, w: float) -> void:

@@ -32,7 +32,7 @@ func run() -> void:
 	var arcs: PackedStringArray = _all(en, "arc")
 	ok("ядро по E: «%s»" % (arcs[0] if not arcs.is_empty() else ""), arcs.size() == 6
 			and arcs[0] == "Arcs: 0 of 6. Next — red: place a burner nearby, load coal and aim the beam at the core. A lit arc never goes out."
-			and arcs[2].contains("a mixer") and arcs[2].ends_with("A terminal will give you the mixer blueprint: hold E at it."),
+			and arcs[2] == "Arcs: 2 of 6. Next — yellow: shine two burners at the core at once: one with coal, one with copper ore.",
 			" | ".join(arcs))
 	ok("рассвет и часы мастерской: «%s», «%s»" % [_first(en, "dawn"), _first(en, "clock")], _first(en, "dawn").begins_with("Day 3. ")
 			and _first(en, "clock") == "Time: morning, the clock is stopped.")
@@ -52,7 +52,7 @@ func _texts() -> Array:
 	out.append(["goal", Game.objective_text()])
 	for s in range(1, Game.OBJECTIVE_STAGES + 1):
 		out.append(["stage", tr(String(Game.OBJECTIVE_TITLES[s]))])
-	# Дуги по порядку: следующая — каждая из шести; смесителя ещё нет — совет про терминал.
+	# Дуги по порядку: следующая — каждая из шести; чертёж смесителя для них не нужен.
 	var mixer: int = Game.blueprints.find("MIXER")
 	if mixer >= 0:
 		Game.blueprints.remove_at(mixer)

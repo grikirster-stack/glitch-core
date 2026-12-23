@@ -7,13 +7,17 @@ extends ScenarioBase
 ##  * палитра: вкладки не пусты, у каждой кисти имя и картинка, каждая рисует; взятая кисть
 ##    ложится в быстрый ряд;
 ##  * кисть ставит блок в любой клетке мира, размером до 9 × 9, мазок не рвётся; правая
-##    кнопка стирает; постройку ставит одно нажатие, клик по поворотной — поворачивает;
+##    кнопка стирает; постройку ставит нажатие, ведение ставит их ровным рядом (рука дрогнула —
+##    второй нет, чужие на пути не крутятся), клик по поворотной — поворачивает;
 ##  * ластик снимает слой за мазок, постройка уходит без добычи; сундук лагеря и терминал
 ##    стираются и возвращаются отменой, тайник руины под защитой;
 ##  * область заливает и очищает прямоугольник (рамка с плашкой — сценарий editor_area); сеятель сеет ресурс в породу и убирает его,
 ##    семечком — сажает рощу; пипетка берёт то, что стоит в клетке;
 ##  * рука: «настроить» открывает окно сундука и щёлкает рычаг, «повернуть» крутит зеркало;
 ##  * схема из тетради встаёт под курсор целиком; отмена и повтор возвращают блоки и постройки;
+##  * поворот — свой шаг отмены: постройка остаётся; блок и схема, вставшие в воду, в отмене
+##    возвращают её всю и на место;
+##  * плашка рамки не ложится ни на палитру, ни на карту, ни на быстрый ряд, «⇆» — в экране;
 ##  * взрыв — тоже шаг отмены: порода, вода, деревья и сами заряды возвращаются, цепочка — за раз;
 ##    сундук, убранный отменой постановки, повтор возвращает с вещами;
 ##  * короткий щелчок (нажал и отпустил между двумя шагами физики) не теряется; окно сундука
@@ -59,9 +63,13 @@ func run() -> void:
 	await _hand()
 	await _stamp()
 	_undo()
+	_turn_undo()
+	_wet_undo()
+	await _row()
 	await _blast_undo()
 	await _save_load()
 	await _panel()
+	await _area_bar()
 	await _mouse_events()
 	await _touch_events()
 	await _engine_events()
@@ -837,6 +845,139 @@ func _undo() -> void:
 	World.set_tile(c.x, c.y - 1, IDs.T.AIR)
 
 
+## Поворот — свой шаг: после него отмена возвращает прежнее положение, а не снимает постройку.
+func _turn_undo() -> void:
+	var c: Vector2i = _spot()
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	_put(c, IDs.I.MIRROR)
+	var d0: int = (World.machines[c] as MachineBase).dir
+	ed.turn(c)
+	var d1: int = (World.machines[c] as MachineBase).dir
+	ed.undo()
+	var stays: bool = World.machines.has(c) and (World.machines[c] as MachineBase).dir == d0
+	ed.redo()
+	var again: bool = World.machines.has(c) and (World.machines[c] as MachineBase).dir == d1
+	ed.undo()
+	ed.undo()
+	ok("отмена поворота: зеркало стоит, как стояло; повтор крутит его снова; следующая отмена снимает само зеркало",
+			d1 != d0 and stays and again and not World.machines.has(c), "положения %d → %d" % [d0, d1])
+	# Нейрон крутится вместе с весами: поворот и отмена не меняют ни одного.
+	var n: MachineBase = put_machine("Neuron", c, 0)
+	ed._finish_stroke()
+	var was: String = JSON.stringify(n.save_state())
+	ed.turn(c)
+	var other: bool = JSON.stringify(n.save_state()) != was
+	ed.undo()
+	ok("отмена поворота нейрона возвращает и его веса", other and JSON.stringify(n.save_state()) == was)
+	remove_machine(c)
+
+
+## Вода в прямоугольнике r: уровни клеток подряд.
+func _water_in(r: Rect2i) -> Array:
+	var out: Array = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			out.append(World.fluid_level(c) if World.get_tile_v(c) == IDs.T.WATER else 0)
+	return out
+
+
+## Блок или схема встали в воду — отмена возвращает воду ту же и туда же. Всё за один кадр:
+## сама вода за это время не течёт.
+func _wet_undo() -> void:
+	var c: Vector2i = _spot()
+	var r: Rect2i = Rect2i(c - Vector2i(2, 4), Vector2i(5, 5))
+	for x in range(c.x - 1, c.x + 2):
+		World.set_tile(x, c.y, IDs.T.WATER)
+	World.set_fluid(c + Vector2i(1, 0), 2)
+	ed._finish_stroke()
+	var was: Array = _water_in(r)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.sizes[MapEditor.Tool.BRUSH] = 1
+	ed.pick(EditorPalette.tile(IDs.T.STONE))
+	ed.paint_at(c)
+	ed._finish_stroke()
+	var pushed: Array = _water_in(r)
+	ed.undo()
+	var back: Array = _water_in(r)
+	ed.redo()
+	var again: Array = _water_in(r)
+	ed.undo()
+	ok("блок, вставший в воду, вытеснил её; отмена вернула воду туда, где она была, повтор — опять вытеснил",
+			pushed != was and back == was and again == pushed and _water_in(r) == was,
+			"было %s, блок %s, отмена %s" % [str(was.slice(-10)), str(pushed.slice(-10)), str(back.slice(-10))])
+	# Из схемы в воду встаёт только дверца: постройки (рычаг) в воде не держатся — и в игре тоже.
+	ed.stamp = {"title": "Проба", "cells": [[0, 0, IDs.I.LIGHT_DOOR, 0]]}
+	var built: int = ed.place_stamp(c)
+	ed.stamp = {}
+	var stands: bool = World.get_tile_v(c) == IDs.T.LIGHT_DOOR
+	ed.undo()
+	ok("схема, поставленная в воду, в отмене возвращает и воду", built == 1 and stands
+			and _water_in(r) == was, "встало %d, стоит %s; было %s, стало %s" % [built, str(stands), str(was.slice(-5)), str(_water_in(r).slice(-5))])
+	# Лава, которая растеклась, — неполная: стёрли и вернули — её столько же, а не полная клетка.
+	var hot: Vector2i = c + Vector2i(-2, -4)
+	World.set_tile(hot.x, hot.y, IDs.T.LAVA)
+	World.set_lava_level(hot, 1)
+	ed.erase_cell(hot)
+	ed._finish_stroke()
+	var cooled: bool = World.get_tile_v(hot) == IDs.T.AIR
+	ed.undo()
+	ok("стёртая неполная лава возвращается неполной", cooled and World.get_tile_v(hot) == IDs.T.LAVA
+			and World.lava_level(hot) == 1, "порций %d" % World.lava_level(hot))
+	World.set_tile(hot.x, hot.y, IDs.T.AIR)
+	_put(c, IDs.I.LEVER)
+	ok("постройку в воду не поставить: рамка у курсора красная, и сказано почему",
+			not ed._item_fits(c, ed.brush()) and not World.machines.has(c) and _water_in(r) == was
+			and note_has("В воде"))
+	for x in range(c.x - 1, c.x + 2):
+		World.set_tile(x, c.y, IDs.T.AIR)
+
+
+## Постройки в ряд — ведением кисти.
+func _row() -> void:
+	var c: Vector2i = _spot()
+	clear_box(c - Vector2i(2, 5), 14, 6)
+	for i in 8:
+		remove_machine(c + Vector2i(i, 0))
+		remove_machine(c + Vector2i(i, -1))
+	var post: MachineBase = put_machine("Mirror", c + Vector2i(3, 0), 0)
+	var d0: int = post.dir
+	World.set_tile(c.x + 5, c.y, IDs.T.STONE)
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.pick(EditorPalette.item(IDs.I.CHEST))
+	ed._finish_stroke()
+	var s0: int = ed.strokes
+	var notes0: int = UI.hud.notes.size()
+	# Рука дрогнула у края клетки — сундук один.
+	var at: Vector2 = _center(c) + Vector2(6.0, 0.0)
+	var off: Vector2 = at + Vector2(5.0, 0.0)
+	for step in [[at, false], [at, true], [off, true], [off, false]]:
+		ed.test_input = {"mouse": step[0], "buttons": {LMB: step[1]}}
+		await _frames(2)
+	ok("рука дрогнула на щелчке — сундук один, в соседней клетке второго нет",
+			World.machines.get(c) is Chest and not World.machines.has(c + Vector2i(1, 0)) and ed.strokes == s0 + 1)
+	ed.undo()
+	# Повели вбок и сбились на клетку вверх: ряд ровный, занятое пропущено, зеркало не повернулось.
+	await _drag_cells(c, c + Vector2i(7, -1))
+	var row: String = ""
+	var above: int = 0
+	for i in 8:
+		row += "С" if World.machines.get(c + Vector2i(i, 0)) is Chest else "·"
+		above += int(World.machines.has(c + Vector2i(i, -1)))
+	ok("кисть с сундуком повели — сундуки встали ровным рядом; зеркало и камень на пути целы, лента молчит",
+			row == "ССС·С·СС" and above == 0 and World.machines.get(c + Vector2i(3, 0)) == post and post.dir == d0
+			and World.get_tile_v(c + Vector2i(5, 0)) == IDs.T.STONE and UI.hud.notes.size() <= notes0,
+			"ряд %s, над ним %d, строк %d → %d" % [row, above, notes0, UI.hud.notes.size()])
+	ed.undo()
+	var left: int = 0
+	for i in 8:
+		left += int(World.machines.get(c + Vector2i(i, 0)) is Chest)
+	ok("ряд построек — один шаг отмены", ed.strokes == s0 + 2 and left == 0 and World.machines.has(c + Vector2i(3, 0)),
+			"осталось %d" % left)
+	remove_machine(c + Vector2i(3, 0))
+	World.set_tile(c.x + 5, c.y, IDs.T.AIR)
+
+
 ## Поставить кистью вещь item в клетку c — отдельным мазком.
 func _put(c: Vector2i, item: int) -> void:
 	ed.pick(EditorPalette.item(item))
@@ -1120,6 +1261,51 @@ func _panel() -> void:
 	UI.force_canvas = Vector2.ZERO
 	tc.set_enabled(touch0)
 	panel.collapsed = false
+	await _frames(3)
+
+
+## Плашка рамки и «⇆» — на экране и ни на чём не лежат: телефон стоя и лёжа, монитор; рамка в
+## середине и у каждого края, палитра открыта и свёрнута.
+func _area_bar() -> void:
+	var panel: EditorPanel = UI.editor
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var touch0: bool = tc.enabled
+	var bad: PackedStringArray = []
+	var seen: int = 0
+	tc.set_enabled(true)
+	for canvas in [Vector2(432.0, 936.0), Vector2(936.0, 432.0), Vector2(1280.0, 720.0)]:
+		UI.force_canvas = canvas
+		await _frames(2)
+		ed.set_tool(MapEditor.Tool.AREA)
+		for shut in [false, true]:
+			panel.collapsed = shut
+			for at in [Vector2(0.5, 0.5), Vector2(0.05, 0.4), Vector2(0.95, 0.2), Vector2(0.5, 0.05), Vector2(0.5, 0.95)]:
+				ed.selection = Rect2i(World.world_to_cell(ed.screen_to_world(canvas * at)), Vector2i(4, 3))
+				panel._ensure_layout()
+				var why: String = _rects_ok(panel.screen_rects(), canvas)
+				seen += int(panel.button_screen_rect("area_clear").has_area())
+				if why != "":
+					bad.append("%s %s: %s" % [str(canvas), str(at), why])
+	ed.selection = Rect2i()
+	ok("плашка рамки не ложится на палитру, карту мира и быстрый ряд, где бы рамка ни стояла", seen == 30 and bad.is_empty(),
+			"плашек %d; %s" % [seen, "; ".join(bad).left(400)])
+	# «⇆» у наброска в кисти: телефон стоя — справа и слева от быстрого ряда места нет.
+	UI.force_canvas = Vector2(432.0, 936.0)
+	var id: int = Sketches.add(Sketches.capture(Rect2i(org + Vector2i(6, 16), Vector2i(4, 3))))
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.pick(EditorPalette.sketch(id))
+	var flip_why: String = ""
+	for shut in [false, true]:
+		panel.collapsed = shut
+		await _frames(2)
+		flip_why += _rects_ok(panel.screen_rects(), UI.force_canvas)
+	ok("телефон стоя: «⇆» у наброска — в экране и ни на чём не лежит",
+			panel.button_screen_rect("sk_flip").has_area() and flip_why == "", flip_why)
+	Sketches.remove(id)
+	UI.force_canvas = Vector2.ZERO
+	tc.set_enabled(touch0)
+	panel.collapsed = false
+	ed.pick(EditorPalette.tile(IDs.T.STONE))
 	await _frames(3)
 
 

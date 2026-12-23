@@ -358,6 +358,7 @@ const TOUCH_NOTE_WORDS: Array = [
 	["наведи на воду", "тапни по воде"],
 	["Щёлкай по ней", "Тапай по ней"],
 	["Щёлкни по зеркалу правой кнопкой мыши", "Тапни зеркало"],
+	["Щёлкай по горелке правой кнопкой мыши", "Тапай горелку в режиме «строить»"],
 	# Тетрадь схем: правой кнопки у пальца нет — постройку крутит тап в режиме «строить».
 	["(ПКМ поворачивает)", "(поворачивает тап в режиме «строить»)"],
 	["ПКМ по мигалке", "Тап по мигалке в режиме «строить»"],
@@ -2127,7 +2128,7 @@ func _set_voyage_card(always: bool) -> bool:
 	_voyage_counter = String(c.get("counter", ""))
 	var title: String = String(c.get("title", ""))
 	tracker_title = tr(title) if title != "" else tr("Котолёт")
-	tracker_detail = String(c.get("detail", ""))
+	tracker_detail = device_words(String(c.get("detail", "")))
 	_set_card(String(c["text"]), int(c.get("have", 0)), int(c.get("need", 1)), int(c.get("icon", -1)),
 			c.get("at", Vector2.INF))
 	return true

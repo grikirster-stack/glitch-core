@@ -61,7 +61,8 @@ func run() -> void:
 	MachineBase.place_machine("RainbowCore", near)
 	await wait(0.4)
 	card = v.card()
-	ok("ядро у котолёта — дальше дуги", v.core_near and String(card.get("text", "")).begins_with("Зажги"), str(card))
+	# Горелки у котика нет — первый шаг к дуге о ней (ArcGoal, сценарий arc_steps).
+	ok("ядро у котолёта — дальше дуги", v.core_near and String(card.get("detail", "")).begins_with("Красная дуга: "), str(card))
 	# Следующим сценариям — мир без котолёта и ядра.
 	var left: MachineBase = World.machines.get(near) as MachineBase
 	if left != null:
