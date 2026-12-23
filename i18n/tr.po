@@ -18112,6 +18112,22 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Bulunan renk: %d / 7"
 
 #: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Fener koy · solucan ışıktan korkar"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Solucana dokun · ya da uzaklaş"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "Solucan ışıktan korkar: feneri al, sağ tıkla koy"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "Solucan ısırıyor: vurmak için tıkla. Ya da uzaklaş!"
+
+#: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
 msgstr "Şekillendirici kara şekil verir: kar bloğuna ya da kara nişan al"
 

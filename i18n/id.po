@@ -18095,6 +18095,22 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
 
 #: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Pasang lentera · cacing takut cahaya"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Ketuk cacing · atau menjauh"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "Cacing takut cahaya: ambil lentera, klik kanan: pasang"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "Cacing menggigit: klik untuk memukul. Atau menjauh!"
+
+#: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
 msgstr "Pembentuk membentuk salju: arahkan ke balok salju atau salju"
 
