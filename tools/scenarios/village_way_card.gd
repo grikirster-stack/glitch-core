@@ -159,6 +159,17 @@ func _down(way: Vector3i) -> void:
 			wrong.append("%d → %s" % [y, got])
 	ok("с лианы к дереву на траве — вниз вдоль неё, а не с обрыва", wrong.is_empty(), "; ".join(wrong))
 	ok("у низа лианы — уже прямо к дереву", World.way_to(foot, tree) == tree)
+	# Дерево на траве, а котик на острове или на лиане: строка шага начинается с дороги, внизу — без неё.
+	var step: String = "Сруби дерево и подбери брёвна"
+	wrong = []
+	for c: Vector2i in [Vector2i(World.village_cell.x, World.village_cell.y - 1), Vector2i(way.x, way.y), Vector2i(way.x, way.y + 6), foot]:
+		player.global_position = World.cell_to_world(c)
+		var said: String = Game.voyage.way_detail(step, World.cell_to_world(tree))
+		if said != (step if c == foot else "Вниз по лиане · " + step):
+			wrong.append("%s: %s" % [c, said])
+	ok("с острова к дереву на траве — «Вниз по лиане · Сруби дерево…»", wrong.is_empty(), "; ".join(wrong))
+	ok("дорога уже названа — второй раз не говорим", Game.voyage.way_detail("Вниз по лиане — жилы под землёй",
+			World.cell_to_world(foot)) == "Вниз по лиане — жилы под землёй")
 	# Боком на краю острова, середина уже над лианой: S тоже спускает, а не стоит на месте.
 	player.invuln = 0.0
 	for off: float in [1.0, 3.0, 5.0]:
