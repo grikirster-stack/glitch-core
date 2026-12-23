@@ -6,6 +6,9 @@ extends ScenarioBase
 ##    верхнюю станцию, гондола ходит сама и стоит у площадки старта;
 ##  * с площадки: лыжи и сноуборд садятся на посадочный склон мягко, санки — живым;
 ##  * сохранение: опоры, канат и гондола те же;
+##  * пешком курорт проходится насквозь в обе стороны (#1516): внизу столбов — проходы, верх держат
+##    стальные стойки; раньше стрелка поручения вела в стену. В старом файле проходы открываются
+##    при загрузке, а заложенный игроком проход остаётся заложенным;
 ##  * мир Мурграда, построенный следом, не хранит ни клетки снежного (тайлмап общий).
 
 var _seed0: int = 0
@@ -36,10 +39,13 @@ func run() -> void:
 	ok("курорт не в Мурграде и не у лагеря", absi(_x0 + 30 - vx) > World.VILLAGE_HALF + 30
 			and (_x0 > World.W / 2 + 30 or _x0 + World.SKI_WIDTH < World.W / 2 - 30), "x0 %d, Мурград %d" % [_x0, vx])
 	_shape()
+	_arches()
 	_machines()
 	await _automation()
 	await _jumps()
+	await _walk_through()
 	_save_load()
+	_old_file()
 	# Следующим сценариям — обычный мир Мурграда. Без очистки тайлмапа руками — как меню
 	# «Загрузить» после игры в «Снегу»: от прошлого мира не должно остаться ни клетки.
 	var slope: Vector2i = Vector2i(_x0 + 12, _top() + 4)
@@ -80,6 +86,58 @@ func _shape() -> void:
 			miss.append(["посадка", k])
 	ok("площадка, склон ◣, трамплин ◢◢ и посадочный склон на месте", miss.is_empty(), str(miss))
 	ok("пол курорта — снег (едут санки)", World.get_tile(_x0 + 40, _gy) == IDs.T.SNOW)
+
+
+## Клетки проходов: [все пусты, камень над каждым цел].
+func _arch_state() -> Array:
+	var open: bool = true
+	var held: bool = true
+	for x in World.SKI_POSTS:
+		for y in range(_gy - World.SKI_ARCH, _gy):
+			open = open and World.get_tile(_x0 + x, y) == IDs.T.AIR
+		held = held and World.get_tile(_x0 + x, _gy - World.SKI_ARCH - 1) == IDs.T.STONE
+	return [open, held]
+
+
+func _arches() -> void:
+	var s: Array = _arch_state()
+	ok("внизу каждого столба — проход, верх цел", bool(s[0]) and bool(s[1]), str(s))
+	ok("в каждом проходе видна стальная стойка", is_instance_valid(World.ski_posts)
+			and World.ski_posts.standing() == (1 << World.SKI_POSTS.size()) - 1)
+	var first := Vector2i(_x0 + World.SKI_POSTS[0], _gy - 1)
+	World.set_tile(first.x, first.y, IDs.T.STONE)
+	ok("игрок заложил проход — стойки в нём нет", (World.ski_posts.standing() & 1) == 0)
+	World.set_tile(first.x, first.y, IDs.T.AIR)
+
+
+## Стрелка поручения ведёт за курорт: держим сторону и прыжок у горки, без гондолы и кирки.
+func _walk_through() -> void:
+	player.invuln = 0.0
+	for side in [1, -1]:
+		player.hp = player.max_hp()
+		stand_at_cell(Vector2i(_x0 - 1 if side > 0 else _x0 + World.SKI_WIDTH - 2, _gy - 1))
+		player.vel = Vector2.ZERO
+		await wait(0.3)
+		var goal: float = float((_x0 + World.SKI_WIDTH - 3 if side > 0 else _x0 + 1) * World.TILE)
+		var key: int = KEY_D if side > 0 else KEY_A
+		hold(key)
+		var t0: float = now()
+		var came: bool = false
+		while now() - t0 < 25.0 and not came:
+			# Горка ◣ со стороны трамплина — стенка в пять клеток: на неё влезают прыжком.
+			var at: float = player.global_position.x / float(World.TILE) - float(_x0)
+			if side > 0 and at > 42.0 and at < 46.0:
+				hold(KEY_SPACE)
+			else:
+				release(KEY_SPACE)
+			await wait(0.05)
+			came = (player.global_position.x - goal) * float(side) >= 0.0
+		release(key)
+		release(KEY_SPACE)
+		ok("пешком %s: курорт пройден насквозь" % ("вправо" if side > 0 else "влево"), came
+				and player.hp >= player.max_hp() - 7.0, "x0+%.1f за %.1f с, здоровье %.0f" % [
+				player.global_position.x / float(World.TILE) - float(_x0), now() - t0, player.hp])
+	player.invuln = 1.0e9
 
 
 func _machines() -> void:
@@ -167,3 +225,30 @@ func _save_load() -> void:
 	ok("после загрузки — та же линия и гондола", str(World.cableway.state_dict()["l"]) == before
 			and World.cableway.line_of(pyl[0]).size() == 4 and not World.cableway.cabin_on_line(pyl[0]).is_empty())
 	Save.remove("ski_resort_test")
+
+
+## Мир, записанный до проходов: столбы в клетках до земли, о проходах в файле ни слова.
+func _old_file() -> void:
+	var old: Dictionary = Save.gather()
+	var wd: Dictionary = old["world"]
+	wd.erase("ski_arches")
+	var tiles: PackedByteArray = wd["tiles"]
+	for x in World.SKI_POSTS:
+		for y in range(_gy - World.SKI_ARCH, _gy):
+			tiles[y * World.W + _x0 + x] = IDs.T.STONE
+	# Один столб игрок разобрал сам и поставил доску: такой не трогаем.
+	var own := Vector2i(_x0 + 12, _gy - 2)
+	tiles[own.y * World.W + own.x] = IDs.T.PLANKS
+	wd["tiles"] = tiles
+	var loaded: bool = Save.apply(old)
+	var open: int = 0
+	for x in World.SKI_POSTS:
+		open += 1 if World.get_tile(_x0 + x, _gy - 1) == IDs.T.AIR else 0
+	ok("старый файл: проходы открылись при загрузке", loaded and open == World.SKI_POSTS.size() - 1,
+			"%d из %d, %s" % [open, World.SKI_POSTS.size(), Save.last_error])
+	ok("а перестроенный игроком столб — как был", World.get_tile_v(own) == IDs.T.PLANKS)
+	# Новый файл о проходах помнит: заложенные игроком столбы остаются заложенными.
+	for y in range(_gy - World.SKI_ARCH, _gy):
+		World.set_tile(_x0 + 7, y, IDs.T.STONE)
+	Save.apply(Save.gather())
+	ok("новый файл: заложенный проход остаётся заложенным", World.get_tile(_x0 + 7, _gy - 1) == IDs.T.STONE)
