@@ -177,6 +177,20 @@ func keep_of(i: int) -> int:
 	return keeps[posmod(i, keeps.size())]
 
 
+## «ПУСТО» для датчика вплотную: какого-то выбранного груза меньше числа «сколько держать»; чисел
+## нет — ящик пуст.
+func sense_low() -> bool:
+	var asked_any: bool = false
+	for id in ask_ids():
+		var limit: int = keep_of(cargo_index(int(id)))
+		if limit <= 0:
+			continue
+		asked_any = true
+		if count_of(int(id)) < limit:
+			return true
+	return super() if not asked_any else false
+
+
 ## Номер вида груза id в WormPets.CARGO (−1 — червь такое не носит).
 static func cargo_index(id: int) -> int:
 	for i in WormPets.CARGO.size():

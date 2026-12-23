@@ -41,6 +41,15 @@ func _init() -> void:
 	beam_passer = true
 
 
+## Датчику вплотную (ADR-036): заряжен ли доверху и почти ли пуст (десятая доля запаса).
+func sense_full() -> bool:
+	return stored >= Balance.ACCUMULATOR_CAP * 0.98
+
+
+func sense_low() -> bool:
+	return stored <= Balance.ACCUMULATOR_CAP * 0.1
+
+
 func _process(delta: float) -> void:
 	super(delta)
 	if not Net.is_authority():   # СЕТЬ (ADR-002): запас считает хост, клиент рисует по net_state

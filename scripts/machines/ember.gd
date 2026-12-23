@@ -86,6 +86,15 @@ func beam_pass(_in_dir: int, _color: int) -> Array:
 	return []
 
 
+## Датчику вплотную (ADR-036): полна ли топка углём и пуста ли.
+func sense_full() -> bool:
+	return coal >= Balance.EMBER_FUEL_MAX
+
+
+func sense_low() -> bool:
+	return coal <= 0
+
+
 func input_accepts(item_id: int) -> bool:
 	return item_id == IDs.I.COAL
 

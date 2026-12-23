@@ -67,6 +67,7 @@ var _far_cell: Vector2i = NO_CELL
 
 
 func _init() -> void:
+	super()   # слушает луч
 	kind = "Bench"
 	z_index = 3
 
@@ -347,6 +348,11 @@ func work_why() -> int:
 	return int(stuck[1])
 
 
+## «ПУСТО» для датчика вплотную (ADR-036): образец выбран, а припасов на него в сундуках нет.
+func sense_low() -> bool:
+	return not queue.is_empty() and work_why() == Why.NOTHING
+
+
 ## Нынешний образец — s (пока вещь в работе, остаётся тот, что в работе).
 func _pick(s: int, ordered: bool) -> void:
 	if _making > 0:
@@ -619,7 +625,8 @@ func status_pack() -> String:
 		if order_done() and Workers.pool_size(self) > 0:
 			who = Tr.word("Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше.")
 		return Tr.pack("Верстак: место свободно. %s %s%s", [who, tail, Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""])
-	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
+	# Спит, ждёт рыбку или ещё идёт сюда — об этом скажет общая строка места.
+	if (state == St.WORK or (state == St.IDLE and why == Why.NONE)) and sample != IDs.I.NONE:
 		var left: int = orders_left(sample)
 		var line: String = Tr.pack("%s делает: %s (нужно: %s).%s За смену: %d.", [worker_word(), Tr.word(DB.item_name(sample), true),
 				needs_word(recipe_for(sample, null)), Tr.pack(" По заказу — ещё %d.", [left]) if left > 0 else "", moved])

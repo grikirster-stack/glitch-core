@@ -23,6 +23,7 @@ var _found_i: int = -1
 
 
 func _init() -> void:
+	super()   # слушает луч
 	kind = "Basket"
 	z_index = 3
 
@@ -163,6 +164,19 @@ func _finish_trip() -> void:
 		put_out(_carry_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_carry_n)
 	_carry_n = 0
+
+
+## Ходку прервали на обратном пути (закат, погас белый луч): плоды — в сундук, а не пропадают.
+func _go(s: int, w: int) -> void:
+	if state == St.WORK and s != St.WORK and _carry_n > 0 and Net.is_authority():
+		_finish_trip()
+	super(s, w)
+
+
+func _on_destroyed() -> void:
+	if _carry_n > 0 and Net.is_authority():
+		_finish_trip()
+	super()
 
 
 ## Плодовые деревья корзины рубит лесоруб: срубленное растёт смену и снова идёт под топор, а

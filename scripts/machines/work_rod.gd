@@ -48,6 +48,7 @@ var _splash_t: float = 0.0
 
 
 func _init() -> void:
+	super()   # слушает луч
 	kind = "Rod"
 	z_index = 3
 
@@ -96,6 +97,27 @@ func _look() -> void:
 	fed = float(b.get("fed", 0.0)) > 0.0
 	if was != [water, fish_n, fish_cap, fed]:
 		queue_redraw()
+
+
+## Датчику вплотную (ADR-036): «ЯЩИК» — пруд почти у предела, «ПУСТО» — рыбы меньше половины.
+## Половина не случайна: при ней рыба прирастает быстрее всего (Fishery), и пруд, где удочка по
+## лучу отдыхает ниже половины, отдаёт за смену больше, чем выловленный до дна.
+func sense_full() -> bool:
+	return fish_cap > 0 and fish_n * 10 >= fish_cap * 9
+
+
+func sense_low() -> bool:
+	return fish_cap > 0 and fish_n * 2 < fish_cap
+
+
+## Счёт на бумаге: датчик «ПУСТО» вплотную смотрит на пруд и без хозяина. Каким был свет от него,
+## известно (горит ли датчик и стоит ли место): по этому и видно, велит ли схема стоять.
+func paper_stop() -> bool:
+	var s: BeamSensor = _low_sensor()
+	if s == null or s.on != told_stop():
+		return told_stop()
+	_look()
+	return sense_low()
 
 
 func _process(delta: float) -> void:
@@ -239,6 +261,22 @@ func _feed(p) -> void:
 	_look()
 	_sound("pickup", -10.0, 1.1)
 	p.tell(Tr.pack("%s — рыбе: день она растёт вдвое быстрее.", [Tr.word(DB.item_name(id))]), Color(0.75, 1.0, 0.7))
+
+
+## Рыбы осталась треть, а схема её не бережёт: рыбаки выбирают пруд быстрее, чем он растёт.
+func advice() -> String:
+	if worker <= 0 or fish_cap <= 0 or fish_n < 1 or fish_n * 3 > fish_cap or told_stop() or _low_sensor() != null:
+		return ""
+	return Tr.word("рыбы мало: построй схему «Пруд дышит» из тетради схем — удочка будет ждать, пока рыба подрастёт")
+
+
+## Датчик «ПУСТО» вплотную к удочке (null — нет).
+func _low_sensor() -> BeamSensor:
+	for d in BeamSensor.SIDES:
+		var s: BeamSensor = World.machines.get(cell + d) as BeamSensor
+		if s != null and is_instance_valid(s) and s.dir == BeamSensor.MODE_LOW:
+			return s
+	return null
 
 
 # ------------------------------------------------------------------ РАБОТНИК

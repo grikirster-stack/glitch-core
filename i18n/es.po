@@ -485,6 +485,7 @@ msgid "Окаменелая кость"
 msgstr "Hueso fósil"
 
 #: scripts/autoload/db.gd
+#: worlds/kosmosklon.json
 msgid "Опора канатки"
 msgstr "Poste del teleférico"
 
@@ -535,11 +536,6 @@ msgstr "Puesto de guardia"
 #: scripts/autoload/db.gd
 msgid "Почтовая площадка"
 msgstr "Plataforma de correo"
-
-#: scripts/world/farm_board.gd
-msgctxt "farm_mail"
-msgid "Почта"
-msgstr "Correo"
 
 #: scripts/autoload/db.gd
 msgid "Пресс"
@@ -1812,6 +1808,7 @@ msgstr "Brisa"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
+#: worlds/clockwork_yard.json
 msgid "Винтик"
 msgstr "Piñón"
 
@@ -2071,9 +2068,11 @@ msgstr "Pasita"
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/entities/bird_splash.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/neighbor_fair.gd
 #: scripts/world/worm_pets.gd
 msgid "Ириска"
 msgstr "Tofi"
@@ -2579,6 +2578,7 @@ msgstr "Claro de la primera camita"
 #: scripts/autoload/lore.gd
 #: scripts/world/workers.gd
 #: scripts/world/worm_pets.gd
+#: worlds/murgrad.json
 msgid "Пончик"
 msgstr "Buñuelo"
 
@@ -2589,7 +2589,6 @@ msgstr "La última página del diario la escribió {el|la} {автор_роль}
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
-#: scripts/world/farm_board.gd
 msgid "Почта"
 msgstr "Correos"
 
@@ -3545,6 +3544,7 @@ msgstr "El rayo chocó con una pared: %s pierde luz"
 #: scripts/entities/yard_signpost.gd
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
+#: worlds/murgrad.json
 msgid "Мурград"
 msgstr "Murgrad"
 
@@ -5806,12 +5806,6 @@ msgstr "Menta"
 msgid "Мятный"
 msgstr "Verde menta"
 
-#. готовая фраза чата детской игры — коротко, как на кнопке
-#: scripts/core/avatar.gd
-#: scripts/core/chat_rules.gd
-msgid "Нет"
-msgstr "No"
-
 #: scripts/core/avatar.gd
 msgid "Ничего"
 msgstr "Nada"
@@ -5883,8 +5877,11 @@ msgid "Слива"
 msgstr "Ciruela"
 
 #: scripts/core/avatar.gd
+#: scripts/entities/bird_splash.gd
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/neighbor_fair.gd
+#: worlds/kosmosklon.json
 msgid "Снежок"
 msgstr "Copito"
 
@@ -6278,6 +6275,11 @@ msgstr "No tan rápido: espera un par de segundos"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
+msgid "Нет"
+msgstr "No"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
 msgid "Нужна еда"
 msgstr "Necesito comida"
 
@@ -6397,10 +6399,12 @@ msgid "Запиши ленту на карту: кнопка «карты» в �
 msgstr "Graba la cinta en una ficha: el botón «fichas» de la ventana de la consola."
 
 #: scripts/core/clockwork_tasks.gd
+#: worlds/clockwork_yard.json
 msgid "Курьер"
 msgstr "Mensajero"
 
 #: scripts/core/clockwork_tasks.gd
+#: worlds/clockwork_yard.json
 msgid "Лестница"
 msgstr "Escalera"
 
@@ -6522,6 +6526,7 @@ msgstr "Materias primas"
 
 #: scripts/core/craft_cats.gd
 #: scripts/ui/journal_panel.gd
+#: scripts/world/farm_goal.gd
 msgid "Хозяйство"
 msgstr "Granja"
 
@@ -7092,10 +7097,6 @@ msgid "Блоки летят от пролома в завалы. Земля с�
 msgstr "Los bloques vuelan y se amontonan. La tierra pasa a piedra y la arena, a arenisca"
 
 #: scripts/core/item_notes.gd
-msgid "Волна вырывает блоки и складывает их в завалы. Порода в проломе оплавляется"
-msgstr "La onda arranca bloques y los amontona. La roca expuesta se funde"
-
-#: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
 msgstr "Una pared de troncos. Madera para puertas, camitas, el almacén y el teleférico"
 
@@ -7168,6 +7169,10 @@ msgid "В лапе яблоко — яблочный пирог, кокос — 
 msgstr "En la pata: manzana — pastel de manzana, coco — galletas, harina — pan, leche — tortitas"
 
 #: scripts/core/item_notes.gd
+msgid "В лунках бывает лава, в стенках — атомное стекло, кристаллы и обсидиан"
+msgstr "Puede quedar lava en los huecos y vidrio atómico, cristales y obsidiana en las paredes"
+
+#: scripts/core/item_notes.gd
 msgid "В полёте на элитрах подбрасывает вверх. Без крыльев — просто салют"
 msgstr "Te impulsa hacia arriba si vuelas con élitros. Sin alas, es solo un cohete"
 
@@ -7198,10 +7203,6 @@ msgstr "La explosión arranca roca en un círculo de {dyn_width} bloques. Uno de
 #: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Ponlo en un farolillo flor: E en él con el pétalo en la pata y brillará de su color"
-
-#: scripts/core/item_notes.gd
-msgid "В лунках бывает лава, в стенках — атомное стекло, кристаллы и обсидиан"
-msgstr "Puede quedar lava en los huecos y vidrio atómico, cristales y obsidiana en las paredes"
 
 #: scripts/core/item_notes.gd
 msgid "Вода из склянки остужает лаву: клеток камня с одной склянки — {flask_cells}"
@@ -7334,6 +7335,10 @@ msgstr "Agita la pluma en la pata: durante {feather_s} s tu gatito será un páj
 #: scripts/core/item_notes.gd
 msgid "Возьми сачок в лапу и взмахни по ночной птице: сачок достаёт дальше лапы"
 msgstr "Sujeta la red y agítala ante un pájaro nocturno: la red llega más lejos que la pata"
+
+#: scripts/core/item_notes.gd
+msgid "Волна вырывает блоки и складывает их в завалы. Порода в проломе оплавляется"
+msgstr "La onda arranca bloques y los amontona. La roca expuesta se funde"
 
 #: scripts/core/item_notes.gd
 msgid "Волна подбросит, но не ранит. Лава обжигает, а у домов фитиль не загорится"
@@ -7704,6 +7709,10 @@ msgid "Красный и зелёный дают жёлтый, зелёный и
 msgstr "Rojo y verde dan amarillo, verde y azul dan celeste, rojo y azul dan magenta"
 
 #: scripts/core/item_notes.gd
+msgid "Красный луч — мастер стоит, зелёный — зовёт его сюда, белый от накопителя — работа и ночью"
+msgstr "Rayo rojo: se queda quieto. Verde: viene aquí. Blanco de una batería: trabaja de noche"
+
+#: scripts/core/item_notes.gd
 msgid "Красный, зелёный и синий дают горелки: уголь, медная руда, кристалл"
 msgstr "El rojo, el verde y el azul salen de quemadores: carbón, mineral de cobre, cristal"
 
@@ -7802,10 +7811,6 @@ msgstr "El mejor pico de garra: en la mochila, tu gatito cava casi el doble de r
 #: scripts/core/item_notes.gd
 msgid "Лыжи из проката: едут как свои, но на срок — он виден в ячейке хотбара"
 msgstr "Esquís de alquiler: van como los tuyos, pero un rato; el tiempo, en la barra"
-
-#: scripts/core/item_notes.gd
-msgid "Мастер — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды"
-msgstr "El artesano es un ninja liberado: de noche devuélvele su estrella o dale dos golpes"
 
 #: scripts/core/item_notes.gd
 msgid "Мастер, корзина и тележка рядом (до {chest_cells} клеток) несут заказанное и встают: заказ выполнен"
@@ -7956,8 +7961,8 @@ msgid "Память схемы: один импульс луча включае�
 msgstr "La memoria de un circuito: un pulso de rayo lo enciende y el siguiente lo apaga"
 
 #: scripts/core/item_notes.gd
-msgid "Первая смена — даром, потом рыбка за смену из копилки. E у корзины — что с работником"
-msgstr "El primer día gratis; luego, un pez al día de la alcancía. E en la cesta: cómo está"
+msgid "Первая смена — даром, потом рыбка из копилки. Красный луч — «стой», зелёный — «сюда»"
+msgstr "El primer turno es gratis; luego, un pez de la alcancía. Rayo rojo: alto; verde: aquí"
 
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
@@ -8144,8 +8149,8 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Pasa un rayo con algo de retraso: de 0,1 a 2 segundos"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью, при враге или у полного ящика. E — что замечать"
-msgstr "Deja pasar el rayo de día, de noche, con enemigo o caja llena. E: qué vigilar"
+msgid "Пропускает луч днём, ночью, при враге, у полного или пустого ящика. E — режим"
+msgstr "Pasa el rayo de día, de noche, con enemigo, junto a caja llena o vacía. E: modo"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"
@@ -9379,13 +9384,13 @@ msgid "С птицы упало перо! Возьми его в лапу и т�
 msgstr "¡Al pájaro se le cayó una pluma! Sostenla y toca en modo «construir»: volarás."
 
 #: scripts/entities/bird_splash.gd
+msgid "%s: «Опять чайки!»"
+msgstr "%s: «¡Otra vez las gaviotas!»"
+
+#: scripts/entities/bird_splash.gd
 #: scripts/entities/player.gd
 msgid "Вода смыла плюх!"
 msgstr "¡El agua se llevó la mancha!"
-
-#: scripts/entities/bird_splash.gd
-msgid "%s: «Опять чайки!»"
-msgstr "%s: «¡Otra vez las gaviotas!»"
 
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
@@ -10370,12 +10375,12 @@ msgid "Запуск считает хост"
 msgstr "El lanzamiento lo cuenta el anfitrión"
 
 #: scripts/entities/player.gd
-msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
-msgstr "La carga está puesta. Tócala y arderá la mecha. La explosión se puede deshacer."
-
-#: scripts/entities/player.gd
 msgid "Заряд стоит. Кликни по нему — загорится фитиль. Взрыв можно отменить: Ctrl+Z."
 msgstr "La carga está puesta. Haz clic en ella y arderá la mecha. La explosión se deshace con Ctrl+Z."
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит. Тапни по нему — загорится фитиль. Взрыв можно отменить."
+msgstr "La carga está puesta. Tócala y arderá la mecha. La explosión se puede deshacer."
 
 #: scripts/entities/player.gd
 msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
@@ -10776,12 +10781,12 @@ msgid "Розыгрыш: брызги зелья — и ты {form} на {s} с�
 msgstr "¡Broma: una salpicadura de poción y eres {form} durante {s} segundos!"
 
 #: scripts/entities/player.gd
-msgid "Рыбка выпущена: %s. Пруд ожил, но для рыбака мал: долей воды, вёдер — %d."
-msgstr "Peces soltados: %s. El estanque vive, pero es pequeño para un pescador: echa agua, cubos: %d."
-
-#: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
 msgstr "Peces soltados: %s. Con dos basta para dar vida al estanque."
+
+#: scripts/entities/player.gd
+msgid "Рыбка выпущена: %s. Пруд ожил, но для рыбака мал: долей воды, вёдер — %d."
+msgstr "Peces soltados: %s. El estanque vive, pero es pequeño para un pescador: echa agua, cubos: %d."
 
 #: scripts/entities/player.gd
 msgid "Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя"
@@ -11051,6 +11056,7 @@ msgid "за %s"
 msgstr "por %s"
 
 #: scripts/entities/player.gd
+#: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
 msgid "клетка"
 msgid_plural "клеток"
@@ -11386,6 +11392,14 @@ msgstr "Sensor «%s»: %s · [E] — modo"
 #: scripts/machines/beam_sensor.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/ghost_plan.gd
+msgid "ПУСТО"
+msgstr "VACÍO"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/machines/beam_sensor.gd
+#: scripts/ui/scheme_book.gd
+#: scripts/world/ghost_plan.gd
 msgid "ЧУЖОЙ"
 msgstr "AJENO"
 
@@ -11410,6 +11424,10 @@ msgstr "el rayo pasa si hay un enemigo"
 #: scripts/machines/beam_sensor.gd
 msgid "полон — луч идёт"
 msgstr "llena — el rayo pasa"
+
+#: scripts/machines/beam_sensor.gd
+msgid "пусто — луч"
+msgstr "vacío: rayo"
 
 #: scripts/machines/beam_sensor.gd
 msgid "чужак — луч"
@@ -12178,12 +12196,12 @@ msgid "Тень бросила рыбки: %s — снова в копилке."
 msgstr "La sombra soltó los peces: %s, de vuelta en la alcancía."
 
 #: scripts/machines/fish_pail.gd
-msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном сторожа, — и она их бросит."
-msgstr "¡Una sombra está robando peces de la alcancía! Ahuyéntala con un pulso, una sirena, una explosión o la campana del guardia y los soltará."
-
-#: scripts/machines/fish_pail.gd
 msgid "Тень таскает рыбки из копилки! Плюхни на неё сверху — и она их бросит."
 msgstr "¡Una sombra está robando peces de la alcancía! Mánchala desde arriba y los soltará."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном сторожа, — и она их бросит."
+msgstr "¡Una sombra está robando peces de la alcancía! Ahuyéntala con un pulso, una sirena, una explosión o la campana del guardia y los soltará."
 
 #: scripts/machines/fish_pail.gd
 msgid "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."
@@ -12292,6 +12310,10 @@ msgid "%s несёт находки в сундук. Починено блоко
 msgstr "%s lleva hallazgos al cofre. Bloques reparados: %d, bloques ajenos retirados: %d"
 
 #: scripts/machines/keeper_post.gd
+msgid "%s пустил в дело твоё: %s. Спасибо за помощь!"
+msgstr "%s usó lo tuyo: %s. ¡Gracias por ayudar!"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s следит за порядком. Починено блоков: %d, убрано чужих: %d"
 msgstr "%s mantiene el orden. Bloques reparados: %d, bloques ajenos retirados: %d"
 
@@ -12329,16 +12351,12 @@ msgid "Рюкзак полон: твоё подождёт в сундуке со
 msgstr "Tu mochila está llena: lo tuyo esperará en el cofre del vecino."
 
 #: scripts/machines/keeper_post.gd
-msgid "Соседу это не пригодится — лежит у его таблички: %s."
-msgstr "Al vecino no le sirve: está junto a su cartel: %s."
-
-#: scripts/machines/keeper_post.gd
 msgid "Соседу это не пригодится — вернулось тебе в рюкзак: %s."
 msgstr "Al vecino no le sirve — volvió a tu mochila: %s."
 
 #: scripts/machines/keeper_post.gd
-msgid "%s пустил в дело твоё: %s. Спасибо за помощь!"
-msgstr "%s usó lo tuyo: %s. ¡Gracias por ayudar!"
+msgid "Соседу это не пригодится — лежит у его таблички: %s."
+msgstr "Al vecino no le sirve: está junto a su cartel: %s."
 
 #: scripts/machines/keeper_post.gd
 msgid "Сундук соседа: положить можно, взять — только своё."
@@ -12353,12 +12371,12 @@ msgid "Твоего тут нет: это запас соседа. Положи�
 msgstr "Aquí no hay nada tuyo: son las reservas del vecino. Puedes meter cosas y sacar solo lo tuyo."
 
 #: scripts/machines/keeper_post.gd
-msgid "Твои блоки с постройки соседа лежат у его таблички: %s."
-msgstr "Tus bloques de la construcción del vecino están junto a su cartel: %s."
-
-#: scripts/machines/keeper_post.gd
 msgid "Твои блоки с постройки соседа вернулись тебе в рюкзак: %s."
 msgstr "Tus bloques de la construcción del vecino volvieron a tu mochila: %s."
+
+#: scripts/machines/keeper_post.gd
+msgid "Твои блоки с постройки соседа лежат у его таблички: %s."
+msgstr "Tus bloques de la construcción del vecino están junto a su cartel: %s."
 
 #: scripts/machines/keeper_post.gd
 msgid "Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё»."
@@ -12791,16 +12809,17 @@ msgid "Заказ: %s × %d."
 msgstr "Pedido: %s × %d."
 
 #: scripts/machines/order_box.gd
-msgid "Пока не несут: %s."
-msgstr "Aún no lo traen: %s."
-
-#: scripts/machines/order_box.gd
 msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
 msgstr "Pedido: %s × %d. Los trabajadores cercanos lo traen y lo hacen hasta que haya tantos."
 
 #: scripts/machines/order_box.gd
 msgid "Заказано: %s."
 msgstr "Pedidos: %s."
+
+#: scripts/machines/order_box.gd
+#: scripts/ui/inventory_panel.gd
+msgid "Пока не несут: %s."
+msgstr "Aún no lo traen: %s."
 
 #: scripts/machines/order_box.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
@@ -13384,6 +13403,10 @@ msgid "Новая отметка в книге товаров: %s (%d из %d)."
 msgstr "Nueva marca en el libro de mercancías: %s (%d de %d)."
 
 #: scripts/machines/stall.gd
+msgid "Ночью покупатели спят. Утром придёт первый — подожди его у прилавка."
+msgstr "De noche los compradores duermen. El primero vendrá por la mañana: espéralo en el puesto."
+
+#: scripts/machines/stall.gd
 msgid "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."
 msgstr "¡Primera venta! Date prisa mientras la barra esté verde: los corazones llevan a una estrella, y tres compradores contentos seguidos dan 1,5 veces más peces."
 
@@ -13428,6 +13451,10 @@ msgid "Прилавок ничей: сними и поставь заново"
 msgstr "Puesto de nadie: recógelo y ponlo tú"
 
 #: scripts/machines/stall.gd
+msgid "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."
+msgstr "¡El puesto está abierto! El primer comprador ya viene: espéralo aquí al lado."
+
+#: scripts/machines/stall.gd
 msgid "Прилавок открыт, за ним %s: %s. %s"
 msgstr "El puesto está abierto, lo atiende %s: %s. %s"
 
@@ -13462,14 +13489,6 @@ msgstr "¡Racha de %d! Tus ventas ×2, las del vendedor ×1,5."
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
 msgstr "En el puesto está %s: pide %s."
-
-#: scripts/machines/stall.gd
-msgid "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."
-msgstr "¡El puesto está abierto! El primer comprador ya viene: espéralo aquí al lado."
-
-#: scripts/machines/stall.gd
-msgid "Ночью покупатели спят. Утром придёт первый — подожди его у прилавка."
-msgstr "De noche los compradores duermen. El primero vendrá por la mañana: espéralo en el puesto."
 
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s. У тебя это есть — подойди и отдай!"
@@ -13549,10 +13568,6 @@ msgid "Счёт этого кольца обнулён."
 msgstr "El marcador de este aro está a cero."
 
 #: scripts/machines/work_basket.gd
-msgid "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток"
-msgstr "el leñador tala los frutales — aleja el tocón a más de %d bloques de ellos"
-
-#: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
 msgstr "espera: la fruta aún madura"
 
@@ -13565,6 +13580,10 @@ msgstr "espera: la caja no acepta eso"
 #: scripts/machines/work_basket.gd
 msgid "корзина"
 msgstr "cesta"
+
+#: scripts/machines/work_basket.gd
+msgid "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше %d клеток"
+msgstr "el leñador tala los frutales — aleja el tocón a más de %d bloques de ellos"
 
 #: scripts/machines/work_basket.gd
 msgid "плоды зреют"
@@ -13888,10 +13907,6 @@ msgid "сторожит по ночам у поста"
 msgstr "vigila de noche junto al puesto"
 
 #: scripts/machines/work_lumber.gd
-msgid "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d"
-msgstr "la arboleda es pequeña y no paga al leñador — árboles que faltan junto al tocón: %d"
-
-#: scripts/machines/work_lumber.gd
 msgid "брёвен за смену %d"
 msgstr "troncos hoy: %d"
 
@@ -13906,6 +13921,10 @@ msgstr "espera: los árboles aún crecen"
 #: scripts/machines/work_lumber.gd
 msgid "пенёк"
 msgstr "tocón"
+
+#: scripts/machines/work_lumber.gd
+msgid "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: %d"
+msgstr "la arboleda es pequeña y no paga al leñador — árboles que faltan junto al tocón: %d"
 
 #: scripts/machines/work_lumber.gd
 msgid "рубит деревья у пенька"
@@ -14016,9 +14035,17 @@ msgid "Удочке нужна вода рядом"
 msgstr "La caña necesita agua cerca"
 
 #: scripts/machines/work_rod.gd
+msgid "в пруду нет рыбы"
+msgstr "no hay peces en el estanque"
+
+#: scripts/machines/work_rod.gd
 #: scripts/world/farm_board.gd
 msgid "ждёт: %s"
 msgstr "espera: %s"
+
+#: scripts/machines/work_rod.gd
+msgid "ждёт: в пруду нет рыбы"
+msgstr "espera: no hay peces en el estanque"
 
 #: scripts/machines/work_rod.gd
 msgid "ждёт: поставь копилку рядом"
@@ -14031,10 +14058,6 @@ msgstr "espera: estanque ajeno"
 #: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"
 msgstr "espera: hay pocos peces"
-
-#: scripts/machines/work_rod.gd
-msgid "ждёт: в пруду нет рыбы"
-msgstr "espera: no hay peces en el estanque"
 
 #: scripts/machines/work_rod.gd
 msgid "ждёт: рядом нет воды"
@@ -14069,8 +14092,8 @@ msgid "рыбы мало"
 msgstr "hay pocos peces"
 
 #: scripts/machines/work_rod.gd
-msgid "в пруду нет рыбы"
-msgstr "no hay peces en el estanque"
+msgid "рыбы мало: построй схему «Пруд дышит» из тетради схем — удочка будет ждать, пока рыба подрастёт"
+msgstr "hay pocos peces: construye el esquema «El estanque respira» del cuaderno: la caña esperará a que crezcan"
 
 #: scripts/machines/work_rod.gd
 msgid "тут мелко для рыбы"
@@ -14111,8 +14134,8 @@ msgid "стоит за прилавком"
 msgstr "atiende el puesto"
 
 #: scripts/machines/workplace.gd
-msgid "Совет: %s."
-msgstr "Consejo: %s."
+msgid "%s вышел в ночную смену: белый луч светит на место. За ночь — ещё рыбка из копилки."
+msgstr "%s empezó el turno de noche: un rayo blanco ilumina su sitio. La noche cuesta un pez más de la alcancía."
 
 #: scripts/machines/workplace.gd
 msgid "%s ждёт котика-ниндзя"
@@ -14186,6 +14209,10 @@ msgstr "%s: sitio libre. Un trabajador vendrá solo cuando aquí haya trabajo y 
 #: scripts/machines/workplace.gd
 msgid "{кто} {что}"
 msgstr "{кто} {что}"
+
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "Consejo: %s."
 
 #: scripts/machines/workplace.gd
 msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d), руды хватает. Рюкзак, раздел «Хозяйство»; сундук поставь не дальше %d клеток."
@@ -14273,6 +14300,14 @@ msgid "идёт сюда работать"
 msgstr "viene aquí a trabajar"
 
 #: scripts/machines/workplace.gd
+msgid "красный луч — стой"
+msgstr "rayo rojo: alto"
+
+#: scripts/machines/workplace.gd
+msgid "красный: стой"
+msgstr "rojo: alto"
+
+#: scripts/machines/workplace.gd
 msgid "место вне зон копилок — поставь копилку ближе или открой к ней проход"
 msgstr "este sitio está fuera de las zonas de las alcancías: pon una alcancía más cerca o ábrele un camino"
 
@@ -14303,6 +14338,18 @@ msgstr "pon un cofre al lado"
 #: scripts/machines/workplace.gd
 msgid "спит до рассвета"
 msgstr "duerme hasta el amanecer"
+
+#: scripts/machines/workplace.gd
+msgid "спит: на ночь мало рыбок"
+msgstr "duerme: faltan peces para la noche"
+
+#: scripts/machines/workplace.gd
+msgid "спит: ночью тут нет дела"
+msgstr "duerme: de noche no hay trabajo"
+
+#: scripts/machines/workplace.gd
+msgid "стоит: красный луч"
+msgstr "parado: rayo rojo"
 
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
@@ -15221,14 +15268,17 @@ msgid "Дом: городок котиков, хозяйство и котолё
 msgstr "Casa: el pueblo de los gatitos, la granja y el gatocóptero"
 
 #: scripts/net/world_list.gd
+#: worlds/clockwork_yard.json
 msgid "Заводной двор"
 msgstr "Patio de Cuerda"
 
 #: scripts/net/world_list.gd
+#: worlds/kosmosklon.json
 msgid "Космосклон"
 msgstr "Cosmoladera"
 
 #: scripts/net/world_list.gd
+#: worlds/rubber_forest.json
 msgid "Резиновый лес"
 msgstr "Bosque de Goma"
 
@@ -16380,14 +16430,6 @@ msgstr "en menos de %d:%02d"
 msgid "пройдена"
 msgstr "superado"
 
-#: scripts/ui/focus_hold.gd
-msgid "Мир ждёт тебя — щёлкни по игре"
-msgstr "El mundo te espera: haz clic en el juego"
-
-#: scripts/ui/focus_hold.gd
-msgid "Пока тебя не было, мир стоял — ничего не пропущено."
-msgstr "El mundo se detuvo mientras no estabas: no te perdiste nada."
-
 #: scripts/ui/flight_fx.gd
 #: scripts/ui/telescope_view.gd
 msgid "Летим в «%s»!"
@@ -16400,6 +16442,14 @@ msgstr "¡Vuelta al planeta!"
 #: scripts/ui/flight_fx.gd
 msgid "Поехали!"
 msgstr "¡Vamos!"
+
+#: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — щёлкни по игре"
+msgstr "El mundo te espera: haz clic en el juego"
+
+#: scripts/ui/focus_hold.gd
+msgid "Пока тебя не было, мир стоял — ничего не пропущено."
+msgstr "El mundo se detuvo mientras no estabas: no te perdiste nada."
 
 #: scripts/ui/friend_share_panel.gd
 msgid " · Блоков: %d"
@@ -17428,6 +17478,7 @@ msgid "Открой небо над коллектором"
 msgstr "Abre el cielo sobre el colector"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/voyage.gd
 msgid "Открой рецепт на карточке"
 msgstr "Abre la receta en la tarjeta"
@@ -19041,10 +19092,6 @@ msgid "Включить ярмарку"
 msgstr "Unirse a la feria"
 
 #: scripts/ui/journal_panel.gd
-msgid "Кто больше рыбок за смену — ты или соседи?"
-msgstr "¿Quién gana más peces por turno, tú o tus vecinos?"
-
-#: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"
 msgstr "Hiciste crecer las ocho flores: ¡el herbario está completo!"
 
@@ -19134,6 +19181,10 @@ msgid "Котят спасено: {n}"
 msgstr "Mininos rescatados: {n}"
 
 #: scripts/ui/journal_panel.gd
+msgid "Кто больше рыбок за смену — ты или соседи?"
+msgstr "¿Quién gana más peces por turno, tú o tus vecinos?"
+
+#: scripts/ui/journal_panel.gd
 msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
 msgstr "Clic en un capítulo: leer   rueda: desplazar notas   J/ESC: cerrar"
 
@@ -19151,7 +19202,6 @@ msgstr "MUNDO «%s»"
 
 #: scripts/ui/journal_panel.gd
 #: scripts/ui/main_menu.gd
-#: scripts/world/farm_board.gd
 msgid "Мир"
 msgstr "Mundo"
 
@@ -21136,6 +21186,11 @@ msgstr "El portapapeles está vacío. Copia el código de un plano (empieza por 
 msgid "В мир"
 msgstr "Al mundo"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В полупустом пруду рыба растёт быстрее всего: за день наловишь больше."
+msgstr "En un estanque medio vacío los peces crecen más rápido: pescarás más al día."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "El cuaderno ya tiene %d planos tuyos: borra uno para hacer sitio."
@@ -21213,6 +21268,11 @@ msgstr "Luego pianos y retardos: «miau-miau-miau», y la puerta se abre. Dentro
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Датчик «ПУСТО» — вплотную к удочке. Он смотрит, сколько рыбы в пруду."
+msgstr "El sensor «VACÍO», pegado a la caña. Mira cuántos peces hay en el estanque."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Датчик: E — режим «ВРАГ» (враг ближе 8 клеток)."
 msgstr "Sensor: E — modo «ENEMIGO» (un enemigo a menos de 8 casillas)."
 
@@ -21237,8 +21297,28 @@ msgstr "Al plano le falta: %s"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Днём копим солнце — ночью верстак работает под белым лучом."
+msgstr "De día guardamos sol; de noche la mesa de trabajo sigue bajo un rayo blanco."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Добавь датчик «ДЕНЬ» — ночью не откроется."
 msgstr "Añade un sensor «DÍA»: de noche no se abrirá."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "За ночь работник берёт ещё рыбку. Нет дела или рыбок в обрез — он спит."
+msgstr "Por la noche el trabajador toma otro pez. Sin trabajo o con pocos peces, duerme."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заказ зовёт"
+msgstr "El pedido llama"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заказ не набран — работник сразу бежит к верстаку."
+msgstr "Si el pedido no está completo, un trabajador corre a la mesa de trabajo."
 
 #: scripts/ui/scheme_book.gd
 msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
@@ -21248,6 +21328,11 @@ msgstr "«%s» guardado: %s. Pulsa el título para ponerle nombre. «Código» l
 #: scripts/ui/scheme_book.gd
 msgid "Звучит у всех по сети в один такт."
 msgstr "En red suena para todos al mismo compás."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Зелёный луч рабочему месту — «сюда»: ближний котик приходит первым делом сюда."
+msgstr "Un rayo verde en un sitio de trabajo es «ven aquí»: el gatito más cercano viene primero."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21275,6 +21360,16 @@ msgstr "El código de «%s» está copiado. Envíaselo a un amigo: que pulse «+
 #: scripts/ui/scheme_book.gd
 msgid "Кодовый замок"
 msgstr "Candado de código"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Коллектор — под открытым небом, носиком к накопителю. Накопитель — носиком к верстаку."
+msgstr "Colector: a cielo abierto, con la boquilla hacia la batería. Batería: hacia la mesa de trabajo."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Красный луч рабочему месту — «стой». Рыбак уйдёт туда, где есть дело."
+msgstr "Un rayo rojo en un sitio de trabajo es «alto». El pescador irá adonde haya trabajo."
 
 #: scripts/ui/scheme_book.gd
 msgid "ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал"
@@ -21308,6 +21403,16 @@ msgstr "Melodía"
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка в начале — мелодия звучит сама. Вместо неё кнопка — по нажатию."
 msgstr "Un intermitente al principio: la melodía suena sola. Un botón en su lugar: suena al pulsarlo."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Набрали заказ — луч погас, и котик идёт к другим делам."
+msgstr "Pedido completo: el rayo se apaga y el gatito va a otras tareas."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Над землёй огонёк светит днём сам, на ночь положи уголь."
+msgstr "En la superficie la brasa brilla sola de día; para la noche, ponle carbón."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21349,9 +21454,19 @@ msgstr "Apunta la brasa al sensor. Añade carbón para la noche."
 msgid "Нейрон: умная дверь"
 msgstr "Neurona: puerta inteligente"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ночная смена"
+msgstr "Turno de noche"
+
 #: scripts/ui/scheme_book.gd
 msgid "Нужно:"
 msgstr "Hace falta:"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк для ночной смены слаб: нужен коллектор, накопитель или горелка."
+msgstr "La brasa es débil para el turno de noche: hace falta un colector, una batería o un quemador."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21450,8 +21565,18 @@ msgstr "Prueba el rayo con una lámpara. Luego coloca dinamita o una bomba atóm
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пруд дышит"
+msgstr "El estanque respira"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Раздатчик берёт предмет из сундука рядом и бросает вперёд (ПКМ — куда)."
 msgstr "El dispensador toma una cosa del cofre de al lado y la lanza hacia delante (clic derecho — dirección)."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Рыбы мало — удочка отдыхает, подросла — рыбак снова ловит."
+msgstr "Pocos peces: la caña descansa; crecen: el pescador vuelve a pescar."
 
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
@@ -21470,6 +21595,11 @@ msgstr "La luz enciende la carga si se acerca alguien ajeno a la granja."
 #: scripts/ui/scheme_book.gd
 msgid "Сигнализация"
 msgstr "Alarma"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Стемнело — накопитель светит сам. Сильный белый луч — это ночная смена."
+msgstr "Al oscurecer la batería brilla sola. Un rayo blanco fuerte es el turno de noche."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21524,6 +21654,11 @@ msgstr "Plano borrado."
 msgid "ТЕТРАДЬ СХЕМ"
 msgstr "CUADERNO DE PLANOS"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Так же зови к корзине, пеньку и тележке: датчик рядом с сундуком ждёт, пока он опустеет."
+msgstr "Así también se llama a la cesta, el tocón y el carrito: el sensor junto a un cofre espera a que se vacíe."
+
 #: scripts/ui/scheme_book.gd
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
 msgstr "Toca un plano: abrir   dedo: desplazar   ×: cerrar"
@@ -21554,6 +21689,11 @@ msgstr "La mecha se enciende una vez al activarse la luz. No se puede explotar c
 #: scripts/ui/scheme_book.gd
 msgid "Хитрость: третья заслонка «НЕ» с рычагом-ловушкой запирает замок."
 msgstr "Un truco: una tercera compuerta «NO» con una palanca trampa lo cierra."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ящик заказа — вплотную к датчику «ПУСТО». Закажи в нём, что нужно."
+msgstr "La caja de pedidos, pegada al sensor «VACÍO». Pide en ella lo que necesites."
 
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
@@ -22662,6 +22802,10 @@ msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d pts · %d/3 · último turno %d"
 
 #: scripts/world/farm_board.gd
+msgid "%d очк. · бонус +%d"
+msgstr "%d pts · bono +%d"
+
+#: scripts/world/farm_board.gd
 msgid "%s (и ещё %d угля на старт)"
 msgstr "%s (y %d de carbón más para despegar)"
 
@@ -22670,12 +22814,28 @@ msgid "%s · победы %d–%d"
 msgstr "%s · victorias %d–%d"
 
 #: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d · сумма очков %d–%d"
+msgstr "%s · victorias %d–%d · suma de puntos %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
 msgstr "%s · estanque +%d, puesto +%d, correo +%d, sueldos −%d. Saldo: %s."
 
 #: scripts/world/farm_board.gd
+msgid "%s · рекорд %d"
+msgstr "%s · récord %d"
+
+#: scripts/world/farm_board.gd
 msgid "%s · червь"
 msgstr "%s · gusano"
+
+#: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду."
+msgstr "%s te reta a un duelo."
+
+#: scripts/world/farm_board.gd
+msgid "%s далеко (%d %s, а надо до %d)"
+msgstr "%s está lejos (%d %s, tiene que ser hasta %d)"
 
 #: scripts/world/farm_board.gd
 msgid "%s для мастера"
@@ -22684,6 +22844,10 @@ msgstr "%s para el manitas"
 #: scripts/world/farm_board.gd
 msgid "%s и ещё %d"
 msgstr "%s y %d más"
+
+#: scripts/world/farm_board.gd
+msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
+msgstr "%s es mucho más débil. Un duelo así es solo práctica: no da bandera."
 
 #: scripts/world/farm_board.gd
 msgid "%s просит: %s"
@@ -22718,36 +22882,48 @@ msgid "2 пшеницы на яблоко у ярмарки · раз за см�
 msgstr "Cambia 2 de trigo por una manzana en la feria una vez por turno"
 
 #: scripts/world/farm_board.gd
-msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
-msgstr ": pescadores aquí: %d, pero solo hay peces para uno; busca otra tarea para los demás"
-
-#: scripts/world/farm_board.gd
 msgid ": лужа мала, почти весь улов уходит рыбаку за работу — переставь удочку к озеру"
 msgstr ": el charco es pequeño y casi toda la pesca se va en pagar al pescador; lleva la caña a un lago"
-
-#: scripts/world/farm_board.gd
-msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
-msgstr ": el estanque es pequeño y casi toda la pesca se va en pagar al pescador; echa agua, cubos: %d"
-
-#: scripts/world/farm_board.gd
-msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
-msgstr ": no aparecerán solos; pesca dos pececitos con un cubo de agua y suéltalos aquí"
 
 #: scripts/world/farm_board.gd
 msgid ": не клюёт — дай подрасти или покорми плодом"
 msgstr ": no pican; deja que crezcan o dales fruta"
 
 #: scripts/world/farm_board.gd
+msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
+msgstr ": el estanque es pequeño y casi toda la pesca se va en pagar al pescador; echa agua, cubos: %d"
+
+#: scripts/world/farm_board.gd
+msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
+msgstr ": pescadores aquí: %d, pero solo hay peces para uno; busca otra tarea para los demás"
+
+#: scripts/world/farm_board.gd
+msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
+msgstr ": no aparecerán solos; pesca dos pececitos con un cubo de agua y suéltalos aquí"
+
+#: scripts/world/farm_board.gd
 msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "Las filas pálidas muestran cómo estaba todo cuando estabas cerca: acércate y verás cómo está ahora."
+
+#: scripts/world/farm_board.gd
+msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
+msgstr "Solo la actividad elegida da el bono de +%d, y hoy los peces vienen de «%s»: elígela para mañana."
 
 #: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "En las alcancías: %s%s"
 
 #: scripts/world/farm_board.gd
+msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
+msgstr "Solo cuentan las ventas del trabajador. Revisa las existencias del puesto."
+
+#: scripts/world/farm_board.gd
 msgid "Вода у удочки"
 msgstr "Agua junto a la caña"
+
+#: scripts/world/farm_board.gd
+msgid "Воды здесь нет — пруд не налить. Начни с прилавка или почты."
+msgstr "Aquí no hay agua para un estanque. Empieza con un puesto o con correos."
 
 #: scripts/world/farm_board.gd
 msgid "Вражда · %s · победы %d–%d · сыграно %d/3"
@@ -22762,12 +22938,16 @@ msgid "Вражда до двух побед или трёх смен. Срав�
 msgstr "Gana dos veces en tres turnos. Cada turno se puntúa por separado. El trueque se cierra durante el duelo. El premio es una bandera."
 
 #: scripts/world/farm_board.gd
-msgid "Соперник — %s, вражда с рассвета"
-msgstr "Empezar un duelo con %s al amanecer"
-
-#: scripts/world/farm_board.gd
 msgid "Вчера: %s"
 msgstr "Ayer: %s"
+
+#: scripts/world/farm_board.gd
+msgid "Выбрано на завтра"
+msgstr "Elegido para mañana"
+
+#: scripts/world/farm_board.gd
+msgid "Выбрать на завтра"
+msgstr "Elegir para mañana"
 
 #: scripts/world/farm_board.gd
 msgid "Вызвать"
@@ -22776,6 +22956,14 @@ msgstr "Retar"
 #: scripts/world/farm_board.gd
 msgid "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
 msgstr "Haz una tarea para un gatito de Murgrad: se abrirá la receta del puesto y los vecinos de la ciudad vendrán a comprar."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
+msgstr "Nadie está por encima de ti. Reta a un vecino: ganar un duelo da una bandera."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
+msgstr "Nadie está por encima de ti. El récord de tu granja es de %d pts: supéralo o reta a un vecino. Ganar un duelo da una bandera."
 
 #: scripts/world/farm_board.gd
 msgid "ГОНДОЛЫ"
@@ -22798,76 +22986,12 @@ msgid "Для зачёта нужен продавец. Продажи из ла
 msgstr "Necesitas un vendedor para puntuar. Las ventas a mano no cuentan."
 
 #: scripts/world/farm_board.gd
-msgid "Работник ещё не вышел на смену. Учти его зарплату."
-msgstr "Aún no ha empezado su turno. Ten en cuenta su sueldo."
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Para un asalto, necesitas espacio en tu propia alcancía."
 
 #: scripts/world/farm_board.gd
-msgid "До рассвета рыбак и продавец спят."
-msgstr "El pescador y el vendedor duermen hasta el amanecer."
-
-#: scripts/world/farm_board.gd
-msgid "Дождись улова рыбака: ручная ловля не в зачёт."
-msgstr "Espera la captura del pescador. Pescar a mano no puntúa."
-
-#: scripts/world/farm_board.gd
-msgid "Пока это цель на бумаге: доступной выручки не хватает."
-msgstr "Por ahora es una meta sobre el papel: faltan ingresos disponibles."
-
-#: scripts/world/farm_board.gd
-msgid "Забери рыбок из ящика: до %d за вернувшиеся рейсы пойдут в зачёт."
-msgstr "Cobra del buzón: cuentan hasta %d peces de los vuelos ya completados."
-
-#: scripts/world/farm_board.gd
-msgid "После выдачи рыбок хватит, если соперник повторит очки и бонус."
-msgstr "Al cobrar bastará si tu rival repite sus puntos y su bono."
-
-#: scripts/world/farm_board.gd
-msgid "После почты"
-msgstr "Tras cobrar del buzón"
-
-#: scripts/world/farm_board.gd
-msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
-msgstr "Solo cuentan las ventas del trabajador. Revisa las existencias del puesto."
-
-#: scripts/world/farm_board.gd
-msgid "Новые посылки оплатят не в эту смену."
-msgstr "Los envíos nuevos no se pagan en este turno."
-
-#: scripts/world/farm_board.gd
-msgid "Решающая смена: ничьей хватит для победы во вражде."
-msgstr "Turno final: un empate basta para ganar el duelo."
-
-#: scripts/world/farm_board.gd
-msgid "Решающая смена: победа в раунде даст ничью во вражде."
-msgstr "Turno final: si ganas la ronda, empatas el duelo."
-
-#: scripts/world/farm_board.gd
-msgid "Решающая смена: победа в раунде сравняет победы, а вражду решит сумма очков — сейчас %d–%d."
-msgstr "Turno final: si ganas la ronda, empatas en victorias y el duelo lo decide la suma de puntos — ahora %d–%d."
-
-#: scripts/world/farm_board.gd
-msgid "При равных победах вражду решит сумма очков: сейчас %d–%d."
-msgstr "Con victorias empatadas, el duelo lo decide la suma de puntos: ahora %d–%d."
-
-#: scripts/world/farm_board.gd
-msgid "%s · победы %d–%d · сумма очков %d–%d"
-msgstr "%s · victorias %d–%d · suma de puntos %d–%d"
-
-#: scripts/world/farm_board.gd
-msgid "Решающая смена: победа в раунде принесёт флажок."
-msgstr "Turno final: gana la ronda para llevarte la bandera."
-
-#: scripts/world/farm_board.gd
-msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
-msgstr "Con estos sueldos, pierdes si tu rival repite su resultado."
-
-#: scripts/world/farm_board.gd
-msgid "Рыбок уже хватит, если соперник повторит очки и бонус."
-msgstr "Ya tienes suficientes peces si tu rival repite su puntuación y su bono."
-
-#: scripts/world/farm_board.gd
-msgid "Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника."
-msgstr "Para no perder: %s. Con los mismos sueldos y el mismo bono del rival."
+msgid "Для пробы берём прошлые очки и бонус соперника."
+msgstr "La prueba usa los últimos puntos y el bono del rival."
 
 #: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
@@ -22878,16 +23002,16 @@ msgid "До обгона ещё рыбки: %s. При тех же зарпла�
 msgstr "Peces para subir en la tabla: %s. Si no cambian los sueldos ni los otros puntajes."
 
 #: scripts/world/farm_board.gd
-msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
-msgstr "Nadie está por encima de ti. El récord de tu granja es de %d pts: supéralo o reta a un vecino. Ganar un duelo da una bandera."
-
-#: scripts/world/farm_board.gd
-msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
-msgstr "Nadie está por encima de ti. Reta a un vecino: ganar un duelo da una bandera."
+msgid "До рассвета рыбак и продавец спят."
+msgstr "El pescador y el vendedor duermen hasta el amanecer."
 
 #: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
 msgstr "Para igualar el récord: %d pts."
+
+#: scripts/world/farm_board.gd
+msgid "Дождись улова рыбака: ручная ловля не в зачёт."
+msgstr "Espera la captura del pescador. Pescar a mano no puntúa."
 
 #: scripts/world/farm_board.gd
 msgid "Другому краю"
@@ -22922,6 +23046,10 @@ msgid "ЗНАЧКИ ДВОРА"
 msgstr "INSIGNIAS DE LA GRANJA"
 
 #: scripts/world/farm_board.gd
+msgid "Забери рыбок из ящика: до %d за вернувшиеся рейсы пойдут в зачёт."
+msgstr "Cobra del buzón: cuentan hasta %d peces de los vuelos ya completados."
+
+#: scripts/world/farm_board.gd
 msgid "Заводной котик"
 msgstr "Gatito de cuerda"
 
@@ -22952,6 +23080,10 @@ msgstr "Desactivar asaltos"
 #: scripts/world/farm_board.gd
 msgid "Заторов нет: хозяйство работает само"
 msgstr "Sin atascos: la granja funciona sola"
+
+#: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Una trampa también protege: el plano «Defensa de la granja» del cuaderno. Su explosión frena el asalto hasta el amanecer."
 
 #: scripts/world/farm_board.gd
 msgid "К прилавку"
@@ -22994,6 +23126,10 @@ msgid "Личный рекорд: %d очк."
 msgstr "Récord personal: %d pts."
 
 #: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Saltó la trampa · día %d · %s · asalto frenado."
+
+#: scripts/world/farm_board.gd
 msgid "Лучшие дворы ярмарки в других мирах:"
 msgstr "Mejores granjas de la feria en otros mundos:"
 
@@ -23002,12 +23138,13 @@ msgid "Место %d · %s"
 msgstr "Lugar %d · %s"
 
 #: scripts/world/farm_board.gd
-msgid "%s · рекорд %d"
-msgstr "%s · récord %d"
-
-#: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
 msgstr "El lugar se decide por el promedio de tres turnos. Cuentan hasta %d peces por actividad. Cada pez tras los sueldos vale %d puntos. Suma +%d si tu actividad elegida trae al menos %d peces y tu puntuación es positiva."
+
+#: scripts/world/farm_board.gd
+msgctxt "fair_result"
+msgid "Мир"
+msgstr "Paz"
 
 #: scripts/world/farm_board.gd
 msgid "Налёт"
@@ -23022,10 +23159,6 @@ msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Empieza con una caña junto a un estanque y una alcancía cerca."
 
 #: scripts/world/farm_board.gd
-msgid "Воды здесь нет — пруд не налить. Начни с прилавка или почты."
-msgstr "Aquí no hay agua para un estanque. Empieza con un puesto o con correos."
-
-#: scripts/world/farm_board.gd
 msgid "Ничья"
 msgstr "Empate"
 
@@ -23036,6 +23169,10 @@ msgstr "Empate con el récord — los dos en primer lugar."
 #: scripts/world/farm_board.gd
 msgid "Ничья со Снежком: одно место на двоих."
 msgstr "Empate con Copito: el mismo lugar para los dos."
+
+#: scripts/world/farm_board.gd
+msgid "Новые посылки оплатят не в эту смену."
+msgstr "Los envíos nuevos no se pagan en este turno."
 
 #: scripts/world/farm_board.gd
 msgid "Новый рекорд: %d очк. Было %d."
@@ -23078,6 +23215,10 @@ msgid "Освободи место в копилке для улова."
 msgstr "Haz sitio en la alcancía para la pesca."
 
 #: scripts/world/farm_board.gd
+msgid "Освободи почтовый ящик до рассвета."
+msgstr "Haz sitio en el buzón antes del alba."
+
+#: scripts/world/farm_board.gd
 msgid "Отклонить"
 msgstr "Rechazar"
 
@@ -23102,6 +23243,10 @@ msgid "Первый результат: %d очк."
 msgstr "Primer resultado: %d pts."
 
 #: scripts/world/farm_board.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Tregua tras el asalto: tus alcancías están a salvo hasta que termine el próximo turno completo."
+
+#: scripts/world/farm_board.gd
 msgid "Победа"
 msgstr "Victoria"
 
@@ -23118,12 +23263,8 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Por ahora tu rival es más fuerte. Puedes rechazar o mejorar primero tu granja."
 
 #: scripts/world/farm_board.gd
-msgid "%s вызывает тебя на вражду."
-msgstr "%s te reta a un duelo."
-
-#: scripts/world/farm_board.gd
-msgid "Реванш! %s снова вызывает тебя на вражду."
-msgstr "¡Revancha! %s te reta a otro duelo."
+msgid "Пока это цель на бумаге: доступной выручки не хватает."
+msgstr "Por ahora es una meta sobre el papel: faltan ingresos disponibles."
 
 #: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
@@ -23146,27 +23287,6 @@ msgid "Помириться"
 msgstr "Hacer las paces"
 
 #: scripts/world/farm_board.gd
-msgctxt "fair_result"
-msgid "Мир"
-msgstr "Paz"
-
-#: scripts/world/farm_board.gd
-msgid "Сдаться"
-msgstr "Rendirse"
-
-#: scripts/world/farm_board.gd
-msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
-msgstr "Vas por detrás. Rendirte o salir de la feria le da la bandera a tu rival. Aún puedes remontar."
-
-#: scripts/world/farm_board.gd
-msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
-msgstr "%s es mucho más débil. Un duelo así es solo práctica: no da bandera."
-
-#: scripts/world/farm_board.gd
-msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
-msgstr "Esto es práctica: tu rival es mucho más débil y no da bandera."
-
-#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Prueba un estanque más grande: cabrán más peces enseguida, pero la reserva tarda unos días en crecer."
 
@@ -23175,20 +23295,20 @@ msgid "Поражение"
 msgstr "Derrota"
 
 #: scripts/world/farm_board.gd
+msgid "После выдачи рыбок хватит, если соперник повторит очки и бонус."
+msgstr "Al cobrar bastará si tu rival repite sus puntos y su bono."
+
+#: scripts/world/farm_board.gd
+msgid "После почты"
+msgstr "Tras cobrar del buzón"
+
+#: scripts/world/farm_board.gd
 msgid "Последнее успешное дело соперника — %s."
 msgstr "Último bono del rival — %s."
 
 #: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s · из копилки унесено %d."
 msgstr "Último asalto · día %d · %s sacó %d de la alcancía."
-
-#: scripts/world/farm_board.gd
-msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
-msgstr "Una trampa también protege: el plano «Defensa de la granja» del cuaderno. Su explosión frena el asalto hasta el amanecer."
-
-#: scripts/world/farm_board.gd
-msgid "Ловушка сработала · день %d · %s · налёт сорван."
-msgstr "Saltó la trampa · día %d · %s · asalto frenado."
 
 #: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
@@ -23215,6 +23335,15 @@ msgid "Поток: %d очк. · рыбок за смену после зарп�
 msgstr "Flujo: %d pts · peces por día tras los sueldos: %d"
 
 #: scripts/world/farm_board.gd
+msgctxt "farm_mail"
+msgid "Почта"
+msgstr "Correo"
+
+#: scripts/world/farm_board.gd
+msgid "Почта в пробе: нет подтверждённого рейса."
+msgstr "Correo en la prueba: sin vuelo confirmado."
+
+#: scripts/world/farm_board.gd
 msgid "Почтовый ящик"
 msgstr "Buzón"
 
@@ -23223,12 +23352,12 @@ msgid "При равных очках решит бонус дела «%s», е�
 msgstr "En empate gana «%s» si tu rival mantiene su actividad y su bono."
 
 #: scripts/world/farm_board.gd
-msgid "При таком счёте до обгона Снежка: %d очк."
-msgstr "Con estas puntuaciones, para adelantar a Copito: %d pts."
+msgid "При равных победах вражду решит сумма очков: сейчас %d–%d."
+msgstr "Con victorias empatadas, el duelo lo decide la suma de puntos: ahora %d–%d."
 
 #: scripts/world/farm_board.gd
-msgid "Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки."
-msgstr "Con tus actividades no puedes subir en un solo turno. Cuenta el promedio de tres turnos: sigue sumando."
+msgid "При таком счёте до обгона Снежка: %d очк."
+msgstr "Con estas puntuaciones, para adelantar a Copito: %d pts."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
@@ -23239,12 +23368,20 @@ msgid "При этих зарплатах раунд не взять, если �
 msgstr "Con estos sueldos, no ganas si tu rival repite su puntuación."
 
 #: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
+msgstr "Con estos sueldos, pierdes si tu rival repite su resultado."
+
+#: scripts/world/farm_board.gd
 msgid "Принять"
 msgstr "Aceptar"
 
 #: scripts/world/farm_board.gd
 msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."
 msgstr "Doma un gusano con una golosina y dale una madriguera: traerá mineral de bajo tierra a la caja del gusano."
+
+#: scripts/world/farm_board.gd
+msgid "Проба: тот же доход пруда и прилавка, те же зарплаты."
+msgstr "Prueba: mismos ingresos del estanque y puesto, mismos sueldos."
 
 #: scripts/world/farm_board.gd
 msgid "Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены."
@@ -23299,6 +23436,10 @@ msgid "РЫБКИ: ПРУД И САД"
 msgstr "PECES: ESTANQUE Y HUERTO"
 
 #: scripts/world/farm_board.gd
+msgid "Работник ещё не вышел на смену. Учти его зарплату."
+msgstr "Aún no ha empezado su turno. Ten en cuenta su sueldo."
+
+#: scripts/world/farm_board.gd
 msgid "Разминка"
 msgstr "Práctica"
 
@@ -23315,6 +23456,14 @@ msgid "Расколдуй котика, чтобы он рыбачил сам."
 msgstr "Libera a un gatito para que pesque solo."
 
 #: scripts/world/farm_board.gd
+msgid "Реванш! %s снова вызывает тебя на вражду."
+msgstr "¡Revancha! %s te reta a otro duelo."
+
+#: scripts/world/farm_board.gd
+msgid "Рейс на рассвете: %s; сейчас влезет %d."
+msgstr "Vuelo al alba: %s; ahora caben %d."
+
+#: scripts/world/farm_board.gd
 msgid "Рекорд"
 msgstr "Récord"
 
@@ -23327,6 +23476,22 @@ msgid "Рекорд по старым правилам: %d очк. (вне за�
 msgstr "Récord con las reglas antiguas: %d pts (no cuenta)."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: ничьей хватит для победы во вражде."
+msgstr "Turno final: un empate basta para ganar el duelo."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде даст ничью во вражде."
+msgstr "Turno final: si ganas la ronda, empatas el duelo."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде принесёт флажок."
+msgstr "Turno final: gana la ronda para llevarte la bandera."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде сравняет победы, а вражду решит сумма очков — сейчас %d–%d."
+msgstr "Turno final: si ganas la ronda, empatas en victorias y el duelo lo decide la suma de puntos — ahora %d–%d."
+
+#: scripts/world/farm_board.gd
 msgid "Рыба уже подкормлена. Дай ей подрасти."
 msgstr "Los peces ya comieron. Deja que crezcan."
 
@@ -23337,6 +23502,10 @@ msgstr "Pescador: %d de %d días con pesca · %d pts."
 #: scripts/world/farm_board.gd
 msgid "Рыбаки делят один запас. Попробуй отдельный пруд для второго."
 msgstr "Los pescadores comparten los mismos peces. Prueba un estanque aparte para el segundo."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбок уже хватит, если соперник повторит очки и бонус."
+msgstr "Ya tienes suficientes peces si tu rival repite su puntuación y su bono."
 
 #: scripts/world/farm_board.gd
 msgid "Рыбы мало. Дай ей подрасти или подкорми у удочки."
@@ -23359,8 +23528,16 @@ msgid "Сад → прилавок: подтверждено смен %d из %d
 msgstr "Del huerto al puesto: %d de %d turnos confirmados."
 
 #: scripts/world/farm_board.gd
+msgid "Своими делами за одну смену не обогнать. Место — среднее за три смены: копи очки."
+msgstr "Con tus actividades no puedes subir en un solo turno. Cuenta el promedio de tres turnos: sigue sumando."
+
+#: scripts/world/farm_board.gd
 msgid "Связанный двор — %d рабочих клеток"
 msgstr "Granja conectada — %d casillas activas"
+
+#: scripts/world/farm_board.gd
+msgid "Сдаться"
+msgstr "Rendirse"
 
 #: scripts/world/farm_board.gd
 msgid "Сегодня"
@@ -23369,42 +23546,6 @@ msgstr "Hoy"
 #: scripts/world/farm_board.gd
 msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
 msgstr "Pedidos del huerto vendidos hoy: %d. Peces ganados antes de pagar sueldos: %d."
-
-#: scripts/world/farm_board.gd
-msgid "Выбрано на завтра"
-msgstr "Elegido para mañana"
-
-#: scripts/world/farm_board.gd
-msgid "Выбрать на завтра"
-msgstr "Elegir para mañana"
-
-#: scripts/world/farm_board.gd
-msgid "%d очк. · бонус +%d"
-msgstr "%d pts · bono +%d"
-
-#: scripts/world/farm_board.gd
-msgid "Проба: тот же доход пруда и прилавка, те же зарплаты."
-msgstr "Prueba: mismos ingresos del estanque y puesto, mismos sueldos."
-
-#: scripts/world/farm_board.gd
-msgid "Рейс на рассвете: %s; сейчас влезет %d."
-msgstr "Vuelo al alba: %s; ahora caben %d."
-
-#: scripts/world/farm_board.gd
-msgid "Освободи почтовый ящик до рассвета."
-msgstr "Haz sitio en el buzón antes del alba."
-
-#: scripts/world/farm_board.gd
-msgid "Почта в пробе: нет подтверждённого рейса."
-msgstr "Correo en la prueba: sin vuelo confirmado."
-
-#: scripts/world/farm_board.gd
-msgid "Для пробы берём прошлые очки и бонус соперника."
-msgstr "La prueba usa los últimos puntos y el bono del rival."
-
-#: scripts/world/farm_board.gd
-msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
-msgstr "Solo la actividad elegida da el bono de +%d, y hoy los peces vienen de «%s»: elígela para mañana."
 
 #: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
@@ -23435,6 +23576,10 @@ msgid "Снежок: поток %d · покрытие %d · рыбак %d оч�
 msgstr "Copito: flujo %d · cobertura %d · pescador %d pts."
 
 #: scripts/world/farm_board.gd
+msgid "Соперник — %s, вражда с рассвета"
+msgstr "Empezar un duelo con %s al amanecer"
+
+#: scripts/world/farm_board.gd
 msgid "Твой двор: %d очк."
 msgstr "Tu granja: %d pts."
 
@@ -23445,6 +23590,10 @@ msgstr "Tú"
 #: scripts/world/farm_board.gd
 msgid "Ты впереди Снежка на %d очк."
 msgstr "Vas por delante de Copito por %d pts."
+
+#: scripts/world/farm_board.gd
+msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Vas por detrás. Rendirte o salir de la feria le da la bandera a tu rival. Aún puedes remontar."
 
 #: scripts/world/farm_board.gd
 msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
@@ -23479,6 +23628,14 @@ msgid "ЧЕРВИ"
 msgstr "GUSANOS"
 
 #: scripts/world/farm_board.gd
+msgid "Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника."
+msgstr "Para no perder: %s. Con los mismos sueldos y el mismo bono del rival."
+
+#: scripts/world/farm_board.gd
+msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
+msgstr "Esto es práctica: tu rival es mucho más débil y no da bandera."
+
+#: scripts/world/farm_board.gd
 msgid "ЯРМАРКА"
 msgstr "FERIA"
 
@@ -23497,6 +23654,10 @@ msgstr "en camino: vuelve al amanecer con peces y una carta"
 #: scripts/world/farm_board.gd
 msgid "в рейсе под землёй"
 msgstr "de viaje bajo tierra"
+
+#: scripts/world/farm_board.gd
+msgid "в сундуках хозяйства этого нет"
+msgstr "no hay de esto en los cofres de la granja"
 
 #: scripts/world/farm_board.gd
 msgid "везёт гондола"
@@ -23751,14 +23912,6 @@ msgid "рядом никто не делает и не везёт"
 msgstr "nadie cerca lo hace ni lo trae"
 
 #: scripts/world/farm_board.gd
-msgid "в сундуках хозяйства этого нет"
-msgstr "no hay de esto en los cofres de la granja"
-
-#: scripts/world/farm_board.gd
-msgid "%s далеко (%d %s, а надо до %d)"
-msgstr "%s está lejos (%d %s, tiene que ser hasta %d)"
-
-#: scripts/world/farm_board.gd
 msgid "свободна: рыбачь своими лапами — или %s"
 msgstr "libre: pesca tú, o %s"
 
@@ -23821,108 +23974,49 @@ msgid "ящику нужен работник"
 msgstr "la caja necesita un trabajador"
 
 #: scripts/world/farm_goal.gd
-msgid "Пруд ждёт мальков"
-msgstr "El estanque espera pececitos"
-
-#: scripts/world/farm_goal.gd
-msgid "Выпусти рыбку в пруд"
-msgstr "Suelta el pez en el estanque"
-
-#: scripts/world/farm_goal.gd
-msgid "Двух хватит — дальше рыба разведётся сама"
-msgstr "Con dos basta: luego se multiplican solos"
-
-#: scripts/world/farm_goal.gd
-msgid "Поймай рыбку в ведро"
-msgstr "Pesca un pez con el cubo"
+msgid "В ведре с водой рыбка доедет до пруда"
+msgstr "En el cubo con agua el pez llega al estanque"
 
 #: scripts/world/farm_goal.gd
 msgid "Ведро воды — в лапу, потом закинь удочку"
 msgstr "Lleva el cubo de agua en la pata y lanza la caña"
 
 #: scripts/world/farm_goal.gd
-msgid "Поставь удочку у озера"
-msgstr "Pon una caña junto al lago"
-
-#: scripts/world/farm_goal.gd
-msgid "Там есть рыба — поймай двух для своего пруда"
-msgstr "Allí hay peces: pesca dos para tu estanque"
-
-#: scripts/world/farm_goal.gd
-msgid "Сделай прилавок"
-msgstr "Haz un puesto"
-
-#: scripts/world/farm_goal.gd
-msgid "Поставь прилавок у базы"
-msgstr "Pon un puesto en la base"
-
-#: scripts/world/farm_goal.gd
-msgid "Сделай корзину"
-msgstr "Haz una cesta"
-
-#: scripts/world/farm_goal.gd
-msgid "Поставь корзину у деревьев"
-msgstr "Pon una cesta junto a árboles"
-
-#: scripts/world/farm_goal.gd
-msgid "Сделай почтовую площадку"
-msgstr "Haz una plataforma de correo"
-
-#: scripts/world/farm_goal.gd
-msgid "Поставь почтовую площадку у базы"
-msgstr "Coloca la plataforma de correo"
-
-#: scripts/world/farm_goal.gd
-msgid "Собери цветы"
-msgstr "Junta flores"
-
-#: scripts/world/farm_goal.gd
-msgid "Добудь песок"
-msgstr "Consigue arena"
-
-#: scripts/world/farm_goal.gd
-msgid "Сделай стекло"
-msgstr "Haz vidrio"
-
-#: scripts/world/farm_goal.gd
-msgid "Зачерпни ведро воды"
-msgstr "Llena el cubo de agua"
-
-#: scripts/world/farm_goal.gd
-msgid "В ведре с водой рыбка доедет до пруда"
-msgstr "En el cubo con agua el pez llega al estanque"
-
-#: scripts/world/farm_goal.gd
-msgid "Сделай ведро"
-msgstr "Haz un cubo"
-
-#: scripts/world/farm_goal.gd
-msgid "Из руды — слитки, из слитков — ведро"
-msgstr "Del mineral, lingotes; de los lingotes, un cubo"
-
-#: scripts/world/farm_goal.gd
-msgid "Сделай удочку"
-msgstr "Haz una caña"
-
-#: scripts/world/farm_goal.gd
-msgid "Удочка — из брёвен и медного слитка"
-msgstr "La caña se hace con troncos y un lingote de cobre"
-
-#: scripts/world/farm_goal.gd
-msgid "Собери брёвна"
-msgstr "Junta troncos"
-
-#: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "La mesa de trabajo espera un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти рыбку в пруд"
+msgstr "Suelta el pez en el estanque"
 
 #: scripts/world/farm_goal.gd
 msgid "Готовое лежит на земле — забери его"
 msgstr "Ya está hecho y en el suelo: recógelo"
 
 #: scripts/world/farm_goal.gd
+msgid "Двух хватит — дальше рыба разведётся сама"
+msgstr "Con dos basta: luego se multiplican solos"
+
+#: scripts/world/farm_goal.gd
 msgid "Добудь железную руду"
 msgstr "Consigue mineral de hierro"
+
+#: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Добудь медную руду"
+msgstr "Consigue mineral de cobre"
+
+#: scripts/world/farm_goal.gd
+msgid "Добудь песок"
+msgstr "Consigue arena"
+
+#: scripts/world/farm_goal.gd
+msgid "Зачерпни ведро воды"
+msgstr "Llena el cubo de agua"
+
+#: scripts/world/farm_goal.gd
+msgid "Из руды — слитки, из слитков — ведро"
+msgstr "Del mineral, lingotes; de los lingotes, un cubo"
 
 #: scripts/world/farm_goal.gd
 msgid "Из руды — слитки, из слитков — копилка"
@@ -23937,16 +24031,20 @@ msgid "Корзина ждёт сундук"
 msgstr "La cesta espera un cofre"
 
 #: scripts/world/farm_goal.gd
-msgid "Пенёк ждёт сундук"
-msgstr "El tocón espera un cofre"
-
-#: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
 msgstr "Haz sitio en la mochila"
 
 #: scripts/world/farm_goal.gd
+msgid "Пенёк ждёт сундук"
+msgstr "El tocón espera un cofre"
+
+#: scripts/world/farm_goal.gd
 msgid "Подбери вещь с земли"
 msgstr "Recógelo del suelo"
+
+#: scripts/world/farm_goal.gd
+msgid "Поймай рыбку в ведро"
+msgstr "Pesca un pez con el cubo"
 
 #: scripts/world/farm_goal.gd
 msgid "Поставь копилку рядом с местом работы и положи рыбки"
@@ -23955,6 +24053,18 @@ msgstr "Pon una alcancía cerca del lugar de trabajo y mete peces"
 #: scripts/world/farm_goal.gd
 msgid "Поставь копилку у работника"
 msgstr "Pon una alcancía cerca del trabajador"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь корзину у деревьев"
+msgstr "Pon una cesta junto a árboles"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь почтовую площадку у базы"
+msgstr "Coloca la plataforma de correo"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь прилавок у базы"
+msgstr "Pon un puesto en la base"
 
 #: scripts/world/farm_goal.gd
 msgid "Поставь сундук у верстака"
@@ -23969,8 +24079,20 @@ msgid "Поставь сундук у пенька"
 msgstr "Acerca un cofre al tocón"
 
 #: scripts/world/farm_goal.gd
+msgid "Поставь удочку у озера"
+msgstr "Pon una caña junto al lago"
+
+#: scripts/world/farm_goal.gd
+msgid "Пруд ждёт мальков"
+msgstr "El estanque espera pececitos"
+
+#: scripts/world/farm_goal.gd
 msgid "Работники ждут копилку"
 msgstr "Los trabajadores esperan una alcancía"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай ведро"
+msgstr "Haz un cubo"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай железный слиток"
@@ -23981,8 +24103,54 @@ msgid "Сделай копилку"
 msgstr "Haz una alcancía"
 
 #: scripts/world/farm_goal.gd
+msgid "Сделай корзину"
+msgstr "Haz una cesta"
+
+#: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Сделай медный слиток"
+msgstr "Haz un lingote de cobre"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай почтовую площадку"
+msgstr "Haz una plataforma de correo"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай прилавок"
+msgstr "Haz un puesto"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай стекло"
+msgstr "Haz vidrio"
+
+#: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Сделай сундук"
+msgstr "Haz un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай удочку"
+msgstr "Haz una caña"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери брёвна"
+msgstr "Junta troncos"
+
+#: scripts/world/farm_goal.gd
+msgid "Собери цветы"
+msgstr "Junta flores"
+
+#: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"
 msgstr "El cofre, a menos de %d bloques del lugar de trabajo"
+
+#: scripts/world/farm_goal.gd
+msgid "Там есть рыба — поймай двух для своего пруда"
+msgstr "Allí hay peces: pesca dos para tu estanque"
+
+#: scripts/world/farm_goal.gd
+msgid "Удочка — из брёвен и медного слитка"
+msgstr "La caña se hace con troncos y un lingote de cobre"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
@@ -24268,6 +24436,8 @@ msgid "{nick}, смотри, что я придумал! Строю."
 msgstr "{nick}, ¡mira lo que se me ocurrió! Lo estoy construyendo."
 
 #: scripts/world/keeper_rules.gd
+#: worlds/keeper_glade.json
+#: worlds/rubber_forest.json
 msgid "А это тут откуда? Уберу в сундук."
 msgstr "¿Y esto de dónde salió? Lo guardo en el cofre."
 
@@ -24276,6 +24446,8 @@ msgid "Блоки кончились. Схожу добуду сам."
 msgstr "Se acabaron los bloques. Iré a conseguirlos yo."
 
 #: scripts/world/keeper_rules.gd
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
 msgid "Блоков не хватает, а таких мне самому не добыть."
 msgstr "Faltan bloques, y estos no los puedo conseguir yo."
 
@@ -24320,6 +24492,8 @@ msgid "Опять разобрали. Чиню."
 msgstr "Lo desmontaron otra vez. Lo arreglo."
 
 #: scripts/world/keeper_rules.gd
+#: worlds/clockwork_yard.json
+#: worlds/murgrad.json
 msgid "Подкину уголька в огоньки: ночью без угля они гаснут."
 msgstr "Echo carbón a las brasas: de noche, sin él, se apagan."
 
@@ -24448,6 +24622,10 @@ msgid "Звёздочка видела твою ракету в телескоп
 msgstr "Estrellita vio tu cohete por el telescopio y pidió un deseo."
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Todos probaron tu poción: los gatitos jugaron a transformarse hasta el amanecer. ¡Gracias!"
+
+#: scripts/world/mail.gd
 msgid "Из твоей посылки вышел мостик через ручей — приходи гулять!"
 msgstr "Tu paquete se convirtió en un puentecito sobre el arroyo: ¡ven a pasear!"
 
@@ -24562,10 +24740,6 @@ msgstr "¡Gracias! La estufa está calentita y toda la cabaña ronronea."
 #: scripts/world/mail.gd
 msgid "Твоя посылка уже на месте — прилетай посмотреть!"
 msgstr "Tu paquete ya está en su sitio: ¡ven volando a verlo!"
-
-#: scripts/world/mail.gd
-msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
-msgstr "Todos probaron tu poción: los gatitos jugaron a transformarse hasta el amanecer. ¡Gracias!"
 
 #: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
@@ -24869,6 +25043,10 @@ msgid "тап кистью"
 msgstr "tocar con el pincel"
 
 #: scripts/world/neighbor_fair.gd
+msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
+msgstr "¡%s te reta a un duelo! Responde en el diario de la granja antes del amanecer."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
 msgstr "Duelo · puntos %d–%d · victorias %d–%d. Elige la actividad de mañana en el diario."
 
@@ -24877,20 +25055,56 @@ msgid "Вражда вничью: очки %d–%d, победы %d–%d. Фла
 msgstr "Duelo empatado: puntos %d–%d, victorias %d–%d. Nadie gana la bandera."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Вражда выиграна по сумме очков: %d–%d при победах %d–%d. Флажок — тебе."
-msgstr "Ganaste el duelo por suma de puntos: %d–%d con victorias %d–%d. La bandera es tuya."
+msgid "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+msgstr "Ganaste el duelo · %s ya no está en la feria. La bandera es tuya."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Вражда проиграна по сумме очков: %d–%d при победах %d–%d. Флажок — сопернику."
-msgstr "Perdiste el duelo por suma de puntos: %d–%d con victorias %d–%d. La bandera es para tu rival."
+msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
+msgstr "Ganaste el duelo · %s se rinde. La bandera es tuya."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна по сумме очков: %d–%d при победах %d–%d. Флажок — тебе."
+msgstr "Ganaste el duelo por suma de puntos: %d–%d con victorias %d–%d. La bandera es tuya."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
 msgstr "¡Ganaste el duelo! Puntos %d–%d, victorias %d–%d. La bandera es tuya."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
+msgstr "El duelo empezó · %s. La primera ronda es el turno de hoy: comparamos puntos al amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "El duelo terminó · %s ya no está en la feria. Nadie gana la bandera."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "El duelo terminó en paz · %s. Nadie gana la bandera."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна по сумме очков: %d–%d при победах %d–%d. Флажок — сопернику."
+msgstr "Perdiste el duelo por suma de puntos: %d–%d con victorias %d–%d. La bandera es para tu rival."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда проиграна: очки %d–%d, победы %d–%d. Флажок — сопернику."
 msgstr "Perdiste el duelo: puntos %d–%d, victorias %d–%d. La bandera es para tu rival."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
+msgstr "Perdiste el duelo: te rendiste con victorias %d–%d. La bandera es para tu rival."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Reto sin respuesta · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Reto rechazado · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Reto cancelado · %s."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
@@ -24913,10 +25127,6 @@ msgid "Копилку охраняет сторож."
 msgstr "Un guardia vigila la alcancía."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Налёт сорвался."
-msgstr "Asalto interrumpido."
-
-#: scripts/world/neighbor_fair.gd
 msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
 msgstr "Una trampa te ahuyentó: no puedes asaltar esta granja hasta el amanecer."
 
@@ -24925,20 +25135,16 @@ msgid "Ловушка! Взрывная волна сорвала налёт. Д
 msgstr "¡Una trampa! La explosión frenó tu asalto. Esta granja queda cerrada para ti hasta el amanecer."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
-msgstr "¡Una trampa! La explosión te alcanzó junto a una alcancía ajena. Esta granja queda cerrada para ti hasta el amanecer."
-
-#: scripts/world/neighbor_fair.gd
 msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
 msgstr "¡Una trampa! Un sensor te vio junto a una alcancía ajena y la carga estalló. Esta granja queda cerrada para ti hasta el amanecer."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
-msgstr "Tus construcciones junto a una alcancía ajena estorban su defensa. Esta granja queda cerrada para ti hasta el amanecer."
+msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
+msgstr "¡Una trampa! La explosión te alcanzó junto a una alcancía ajena. Esta granja queda cerrada para ti hasta el amanecer."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
-msgstr "Mientras no estabas, saltó tu trampa · %s · asalto frenado."
+msgid "Налёт сорвался."
+msgstr "Asalto interrumpido."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."
@@ -24949,23 +25155,6 @@ msgid "Налёт! Оставайся у копилки 7 секунд."
 msgstr "¡Asalto! Quédate junto a la alcancía 7 segundos."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Передышка после налёта: копилки под защитой до конца полной смены."
-msgstr "Tregua tras el asalto: tus alcancías están a salvo hasta que termine el próximo turno completo."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
-msgstr "Mientras no estabas, hubo un asalto · %s sacó %d de tu alcancía. Hay un duelo en marcha: elige la actividad de mañana en el diario de la granja."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
-msgstr "Mientras no estabas, hubo un asalto · %s sacó %d de tu alcancía. Los detalles están en el diario de la granja."
-
-msgid "Свободных рыбок нет. Запас на зарплаты защищён."
-msgstr "No quedan peces libres. La reserva para sueldos está protegida."
-
-msgid "Для налёта нужна своя копилка со свободным местом."
-msgstr "Para un asalto, necesitas espacio en tu propia alcancía."
-
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Necesitas espacio en tu propia alcancía."
 
@@ -24978,40 +25167,52 @@ msgid "Подойди к чужой копилке на три клетки."
 msgstr "Acércate a tres casillas de la alcancía del vecino."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
-msgstr "Copito no se rinde: hizo su estanque más hondo y plantó otro manzano — ahora su pescador pesca más."
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Mientras no estabas, saltó tu trampa · %s · asalto frenado."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
-msgstr "Copito no se rinde: montó una plataforma de correo — él mismo lleva la cosecha al cofre y el cohete la reparte por los pedidos."
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
+msgstr "Mientras no estabas, hubo un asalto · %s sacó %d de tu alcancía. Hay un duelo en marcha: elige la actividad de mañana en el diario de la granja."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "¡Te han retado en la feria! Responde en el diario de la granja antes del amanecer."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
-msgstr "¡Tu granja gana sola! Compite con tus vecinos (J → «Granja» → «Unirse a la feria»)."
-
-#: scripts/world/neighbor_fair.gd
-msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
-msgstr "¡%s te reta a un duelo! Responde en el diario de la granja antes del amanecer."
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
+msgstr "Mientras no estabas, hubo un asalto · %s sacó %d de tu alcancía. Los detalles están en el diario de la granja."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
 msgstr "¡Revancha! %s te reta a otro duelo. Responde en el diario de la granja antes del amanecer."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
-msgstr "Feria · 0 puntos este turno: contaron %d peces y los sueldos fueron %d. Puntúa lo que queda."
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "No quedan peces libres. La reserva para sueldos está protegida."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
-msgstr "Feria · 0 puntos este turno: tu estanque está vacío. Pesca dos pececitos en un lago con un cubo de agua y suéltalos en él."
+msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
+msgstr "Tus construcciones junto a una alcancía ajena estorban su defensa. Esta granja queda cerrada para ti hasta el amanecer."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
-msgstr "Feria · 0 puntos este turno: tu caña no tiene pescador. Libera a un gatito de noche y pescará solo."
+msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
+msgstr "Copito no se rinde: montó una plataforma de correo — él mismo lleva la cosecha al cofre y el cohete la reparte por los pedidos."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
+msgstr "Copito no se rinde: hizo su estanque más hondo y plantó otro manzano — ahora su pescador pesca más."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
+msgstr "¡Tu granja gana sola! Compite con tus vecinos (J → «Granja» → «Unirse a la feria»)."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
+msgstr "¡Te han retado en la feria! Responde en el diario de la granja antes del amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
+msgstr "Ganaste la práctica: puntos %d–%d, victorias %d–%d. Sin bandera: tu rival es mucho más débil."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Perdiste la práctica: puntos %d–%d, victorias %d–%d. Nadie gana la bandera."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
@@ -25022,8 +25223,20 @@ msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбк
 msgstr "Feria · 0 puntos este turno: cuentan los peces del estanque, el puesto y correos. Empieza con una caña junto a un estanque y una alcancía cerca."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
+msgstr "Feria · 0 puntos este turno: contaron %d peces y los sueldos fueron %d. Puntúa lo que queda."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: рыбок не пришло. Что мешает — строки с «?» в журнале хозяйства."
 msgstr "Feria · 0 puntos este turno: no llegaron peces. Las filas con «?» del diario de la granja dicen qué falla."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
+msgstr "Feria · 0 puntos este turno: tu estanque está vacío. Pesca dos pececitos en un lago con un cubo de agua y suéltalos en él."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."
+msgstr "Feria · 0 puntos este turno: tu caña no tiene pescador. Libera a un gatito de noche y pescará solo."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
@@ -25032,50 +25245,6 @@ msgstr "Feria · %d puntos este turno. Resultados y retos en el diario de la gra
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
 msgstr "Feria · nuevo récord de la granja: %d pts de promedio en tres turnos. Antes: %d."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
-msgstr "El duelo empezó · %s. La primera ronda es el turno de hoy: comparamos puntos al amanecer."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вызов отменён · %s."
-msgstr "Reto cancelado · %s."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вызов отклонён · %s."
-msgstr "Reto rechazado · %s."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
-msgstr "El duelo terminó · %s ya no está en la feria. Nadie gana la bandera."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда окончена миром · %s. Флажок никому."
-msgstr "El duelo terminó en paz · %s. Nadie gana la bandera."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вызов остался без ответа · %s."
-msgstr "Reto sin respuesta · %s."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
-msgstr "Perdiste el duelo: te rendiste con victorias %d–%d. La bandera es para tu rival."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
-msgstr "Ganaste el duelo · %s ya no está en la feria. La bandera es tuya."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
-msgstr "Ganaste el duelo · %s se rinde. La bandera es tuya."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
-msgstr "Ganaste la práctica: puntos %d–%d, victorias %d–%d. Sin bandera: tu rival es mucho más débil."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
-msgstr "Perdiste la práctica: puntos %d–%d, victorias %d–%d. Nadie gana la bandera."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
@@ -25356,6 +25525,7 @@ msgid "гость со звёзд"
 msgstr "visitante de las estrellas"
 
 #: scripts/world/village.gd
+#: worlds/star_garden.json
 msgid "звездочёт"
 msgstr "miraestrellas"
 
@@ -25399,6 +25569,10 @@ msgid "%s · потом последняя ночь"
 msgstr "%s · luego, la última noche"
 
 #: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s: ¡suficiente para la carga! Reunido %d de %d"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — sacar todo de la bodega: %d %s"
 
@@ -25437,6 +25611,10 @@ msgstr "Billete"
 #: scripts/world/voyage.gd
 msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
 msgstr "¡El billete está en la bodega! El gatocóptero vuela al mundo «%s»: sube a la cabina, y el botón rojo."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Al cofre · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25483,8 +25661,8 @@ msgid "Деревянный форт"
 msgstr "Fuerte de madera"
 
 #: scripts/world/voyage.gd
-msgid "Добудь медную руду"
-msgstr "Consigue mineral de cobre"
+msgid "Для «%s» теперь не хватает: %s — %d из %d."
+msgstr "Ahora falta para «%s»: %s — %d de %d."
 
 #: scripts/world/voyage.gd
 msgid "Дождись посадки"
@@ -25795,14 +25973,6 @@ msgid "Сделай доску склада"
 msgstr "Haz un tablón de almacén"
 
 #: scripts/world/voyage.gd
-msgid "Сделай медный слиток"
-msgstr "Haz un lingote de cobre"
-
-#: scripts/world/voyage.gd
-msgid "Сделай сундук"
-msgstr "Haz un cofre"
-
-#: scripts/world/voyage.gd
 msgid "Сначала открой маршрут в другой биом."
 msgstr "Primero abre una ruta a otra tierra."
 
@@ -25811,24 +25981,8 @@ msgid "Собери брёвна для склада"
 msgstr "Reúne troncos para el almacén"
 
 #: scripts/world/voyage.gd
-msgid "Для «%s» теперь не хватает: %s — %d из %d."
-msgstr "Ahora falta para «%s»: %s — %d de %d."
-
-#: scripts/world/voyage.gd
 msgid "Собери груз"
 msgstr "Reúne la carga"
-
-#: scripts/world/voyage.gd
-msgid "собрано %d/%d"
-msgstr "reunido %d/%d"
-
-#: scripts/world/voyage.gd
-msgid "В сундук · %s"
-msgstr "Al cofre · %s"
-
-#: scripts/world/voyage.gd
-msgid "%s — на груз хватит! Собрано %d из %d"
-msgstr "%s: ¡suficiente para la carga! Reunido %d de %d"
 
 #: scripts/world/voyage.gd
 msgid "Собери припасы"
@@ -25937,6 +26091,10 @@ msgstr "ayuda a los gatitos de este mundo: tareas %d/%d"
 #: scripts/world/voyage.gd
 msgid "сначала открой биомы по порядку"
 msgstr "primero abre las tierras en orden"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "reunido %d/%d"
 
 #: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd

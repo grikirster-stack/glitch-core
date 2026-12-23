@@ -340,7 +340,7 @@ func work(t: float) -> void:
 				continue
 			# Рыбку за смену берёт тот, кому есть что делать.
 			asks += 1
-			var why: int = w.work_why()
+			var why: int = Workplace.Why.STOP if w.paper_stop() else w.work_why()
 			if why != Workplace.Why.NONE:
 				_wait(j, w, why, t)
 				continue
@@ -356,6 +356,9 @@ func work(t: float) -> void:
 			tries += 1
 			var before: int = w.moved
 			asks += 1
+			if w.paper_stop():
+				_wait(j, w, Workplace.Why.STOP, t)
+				break
 			w._start_trip()
 			if w.state != Workplace.St.WORK:
 				_wait(j, w, w.why, t)
@@ -378,7 +381,9 @@ func work(t: float) -> void:
 ## выполнен) меняют только чужие ходки и выплаты — до них место не тревожат.
 func _wait(j: int, w: Workplace, why: int, t: float) -> void:
 	_waited[j] = 1
-	var by_time: bool = why == Workplace.Why.NOTHING and (w is WorkBasket or w is WorkLumber or w is WorkRod)
+	# Удочка под красным лучом датчика «ПУСТО» ждёт, пока рыба подрастёт, — тоже время.
+	var by_time: bool = (why == Workplace.Why.NOTHING and (w is WorkBasket or w is WorkLumber or w is WorkRod)) \
+			or (why == Workplace.Why.STOP and w is WorkRod)
 	_stuck_at[j] = -1 if by_time else trips + pay
 	if by_time:
 		_ready[j] = maxf(_ready[j], t + w.paper_wait() - 0.01)
@@ -442,7 +447,7 @@ func end() -> Dictionary:
 		if not is_instance_valid(w):
 			continue
 		# На чём место встало к возвращению хозяина — это и есть его «зов».
-		match w.work_why():
+		match Workplace.Why.STOP if w.paper_stop() else w.work_why():
 			Workplace.Why.CHEST_FULL:
 				if w is WorkRod:
 					pail_full = true

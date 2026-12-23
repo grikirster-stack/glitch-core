@@ -36,6 +36,7 @@ var _found_i: int = -1
 
 
 func _init() -> void:
+	super()   # слушает луч
 	kind = "Lumber"
 	z_index = 3
 

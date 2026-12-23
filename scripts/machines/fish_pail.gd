@@ -150,6 +150,16 @@ func room() -> int:
 	return maxi(0, Balance.PAIL_CAP - fish)
 
 
+## Датчику вплотную (ADR-036): «ЯЩИК» — копилка полна, «ПУСТО» — в казне не хватает на смену всем.
+func sense_full() -> bool:
+	return room() == 0
+
+
+func sense_low() -> bool:
+	var mouths: int = workers_near()
+	return mouths > 0 and treasury(owner_uid) < mouths * Balance.WORKER_PAY
+
+
 ## Положить n рыбок (хост). Возвращает, сколько легло.
 func put(n: int, from_mail: bool = false) -> int:
 	var take: int = clampi(n, 0, room())

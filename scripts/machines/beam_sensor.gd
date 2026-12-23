@@ -4,10 +4,12 @@ extends Lever
 ## ПКМ или E по кругу. ВРАГ — существа мира, ЧУЖОЙ — сетевые игроки вне хозяйства.
 ## Считает хост раз в SENSOR_CHECK с; клиент видит «сработал» битом net_state, режим — dir.
 
-const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ"]   # i18n: таблица
+const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "ПУСТО"]   # i18n: таблица
 ## Режим «ЯЩИК»: номер в MODES (он же dir).
 const MODE_BOX: int = 3
 const MODE_STRANGER: int = 4
+## «ПУСТО»: рядом кончается — рыба в пруду, рыбки в копилке, топливо, припасы (ADR-036).
+const MODE_LOW: int = 5
 ## Где датчик ищет ящик: вплотную, с четырёх сторон (как раздатчик — сундук).
 const SIDES: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 const SENSOR_CHECK: float = 0.25
@@ -43,6 +45,8 @@ func triggered_now() -> bool:
 			return Game.is_night()
 		MODE_BOX:
 			return box_full()
+		MODE_LOW:
+			return low_near()
 		MODE_STRANGER:
 			return stranger_near()
 	return enemy_near()
@@ -85,7 +89,7 @@ static func seen_since(owner: int, c: Vector2i, since: int) -> Array[int]:
 	return out
 
 
-## Пять положений не помещаются в два бита MachineBase. В байте рычага
+## Шесть положений не помещаются в два бита MachineBase. В байте рычага
 ## сохраняем его бит 0, режим передаём в битах 1–3.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
@@ -107,13 +111,31 @@ func apply_net_state(b: PackedByteArray) -> int:
 ## Режим «ЯЩИК»: вплотную к датчику (с любой из четырёх сторон) стоит полный ящик — склад
 ## говорит лучу «хватит»: погасить горелку, остановить раздатчик, позвать лампой. Раньше
 ## хозяйство и логика друг о друге не знали (ADR-007, § 3.3, этап 4: «сигнал „ящик полон“ для
-## логики на лучах»).
+## логики на лучах»). Теперь то же говорят копилка, пруд у удочки, топка, бочка, накопитель и
+## кормушка (MachineBase.sense_full).
 func box_full() -> bool:
-	for d in SIDES:
-		var m = World.machines.get(cell + d)
-		if m is Chest and is_instance_valid(m) and not (m as Chest).is_queued_for_deletion() and full_box(m as Chest):
+	for m in _beside():
+		if m.sense_full():
 			return true
 	return false
+
+
+## Режим «ПУСТО»: вплотную к датчику у кого-то кончается (MachineBase.sense_low).
+func low_near() -> bool:
+	for m in _beside():
+		if m.sense_low():
+			return true
+	return false
+
+
+## Постройки вплотную к датчику, с четырёх сторон.
+func _beside() -> Array[MachineBase]:
+	var out: Array[MachineBase] = []
+	for d in SIDES:
+		var m = World.machines.get(cell + d)
+		if m != null and is_instance_valid(m) and not m.is_queued_for_deletion() and m is MachineBase:
+			out.append(m)
+	return out
 
 
 ## Полон ли ящик для датчика: ящик заказа — заказ набран; ящик червя, у каждого груза
@@ -171,7 +193,7 @@ func _on_turned() -> void:
 
 func logic_hint() -> String:
 	var what: String = [tr("луч идёт днём"), tr("луч идёт ночью"), tr("луч идёт при враге"),
-			tr("полон — луч идёт"), tr("чужак — луч")][dir % MODES.size()]
+			tr("полон — луч идёт"), tr("чужак — луч"), tr("пусто — луч")][dir % MODES.size()]
 	return tr("Датчик «%s»: %s · [E] — режим") % [tr(MODES[dir % MODES.size()]), what]
 
 
@@ -201,6 +223,13 @@ func _draw() -> void:
 			draw_rect(Rect2(-4.0, -9.0, 8.0, 2.0), Color("#8A5A2B"))
 			draw_rect(Rect2(-4.0, -7.0, 8.0, 4.0), Color("#C08A4E"))
 			draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), Color("#FFD23F"))
+		MODE_LOW:
+			# Пустая миска: стенки, дно с остатком — и красная стрелка вниз над ней.
+			draw_rect(Rect2(-4.0, -6.0, 1.0, 3.0), Color("#C08A4E"))
+			draw_rect(Rect2(3.0, -6.0, 1.0, 3.0), Color("#C08A4E"))
+			draw_rect(Rect2(-4.0, -3.0, 8.0, 1.0), Color("#8A5A2B"))
+			draw_rect(Rect2(-0.5, -10.0, 1.0, 3.0), Color("#FF6A5A"))
+			draw_rect(Rect2(-1.5, -7.0, 3.0, 1.0), Color("#FF6A5A"))
 		_:
 			draw_rect(Rect2(-4.0, -8.0, 8.0, 3.0), Color("#F2F6FB"))
 			draw_rect(Rect2(-1.0, -9.0, 2.0, 5.0), Color("#E0503C"))
