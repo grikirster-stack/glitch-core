@@ -46,25 +46,53 @@ static func seen_at(p, item: int) -> Vector2:
 
 
 ## Ближайшая к клетке at открытая туманом жила tid не дальше SEE клеток (−1, −1 — нет). Ряд ищет
-## нативный find по срезу, цикл скрипта идёт только по самим жилам. Жила в фундаменте Мурграда не
-## в счёт: её не выкопать. Медь в полу норы Уголька («Снег», сид 777, прогон от 23.12.2026) держала
-## стрелку на себе, а котик слышал «Это фундамент Мурграда — копать нельзя».
+## нативный find по срезу, цикл скрипта идёт только по самим жилам. Жила в фундаменте Мурграда и
+## прямо за ним не в счёт: к ней не прокопать. Медь в полу норы Уголька и под ним («Снег», сид 777,
+## прогон от 23.12.2026) держала стрелку на себе, а котик слышал «Это фундамент Мурграда — копать
+## нельзя». Без стрелки карточка говорит «копай вбок» — это из норы и выводит к руде.
 static func _find(at: Vector2i, tid: int) -> Vector2i:
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_d: int = SEE * SEE + 1
 	var x0: int = maxi(0, at.x - SEE)
 	var x1: int = mini(World.W, at.x + SEE + 1)
+	var walls: Array[Rect2] = []
+	if not Game.creative:
+		var around: Rect2i = Rect2i(at - Vector2i(SEE, SEE), Vector2i(2 * SEE + 1, 2 * SEE + 1))
+		for r: Rect2i in World.protected_rects:
+			if r.intersects(around):
+				walls.append(Rect2(r))
 	for y in range(maxi(0, at.y - SEE), mini(World.H, at.y + SEE + 1)):
 		var row: PackedByteArray = World.tiles.slice(y * World.W + x0, y * World.W + x1)
 		var k: int = row.find(tid)
 		while k >= 0:
 			var c: Vector2i = Vector2i(x0 + k, y)
 			var d: int = (c - at).length_squared()
-			if d < best_d and World.is_explored(c) and Player.can_dig(c):
+			if d < best_d and World.is_explored(c) and Player.can_dig(c) and not _walled(walls, at, c):
 				best = c
 				best_d = d
 			k = row.find(tid, k + 1)
 	return best
+
+
+## Прямая от клетки a к клетке b идёт через фундамент (walls — прямоугольники в клетках).
+static func _walled(walls: Array[Rect2], a: Vector2i, b: Vector2i) -> bool:
+	var from: Vector2 = Vector2(a) + Vector2(0.5, 0.5)
+	var way: Vector2 = Vector2(b - a)
+	for r: Rect2 in walls:
+		var enter: float = 0.0
+		var leave: float = 1.0
+		for k in 2:
+			if way[k] == 0.0:
+				if from[k] <= r.position[k] or from[k] >= r.end[k]:
+					leave = -1.0
+				continue
+			var u: float = (r.position[k] - from[k]) / way[k]
+			var w: float = (r.end[k] - from[k]) / way[k]
+			enter = maxf(enter, minf(u, w))
+			leave = minf(leave, maxf(u, w))
+		if enter < leave:
+			return true
+	return false
 
 
 ## С какой глубины под травой встречается руда item в столбце x.
