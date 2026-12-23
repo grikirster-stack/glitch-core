@@ -26122,6 +26122,14 @@ msgid "Поручение · %s"
 msgstr "Görev · %s"
 
 #: scripts/world/voyage.gd
+msgid "Вверх по лиане"
+msgstr "Sarmaşıktan yukarı"
+
+#: scripts/world/voyage.gd
+msgid "Вниз по лиане"
+msgstr "Sarmaşıktan aşağı"
+
+#: scripts/world/voyage.gd
 msgid "Поручения"
 msgstr "Görevler"
 

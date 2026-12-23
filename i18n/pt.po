@@ -26122,6 +26122,14 @@ msgid "Поручение · %s"
 msgstr "Missão · %s"
 
 #: scripts/world/voyage.gd
+msgid "Вверх по лиане"
+msgstr "Suba pelo cipó"
+
+#: scripts/world/voyage.gd
+msgid "Вниз по лиане"
+msgstr "Desça pelo cipó"
+
+#: scripts/world/voyage.gd
 msgid "Поручения"
 msgstr "Missões"
 
