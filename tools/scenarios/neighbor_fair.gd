@@ -1119,7 +1119,8 @@ func run() -> void:
 	var apples: int = player.inv.count_of(IDs.I.APPLE)
 	ok("один честный обмен", _act(Fair.Act.TRADE) and not _act(Fair.Act.TRADE)
 			and player.inv.count_of(IDs.I.WHEAT) == wheat - 2 and player.inv.count_of(IDs.I.APPLE) == apples + 1)
-	ok("выход и вход не обновляют обмен", _act(Fair.Act.LEAVE) and _act(Fair.Act.JOIN) and not _act(Fair.Act.TRADE))
+	ok("выйти с ярмарки и войти заново нельзя — обмен не обновить", not _act(Fair.Act.LEAVE) and not _act(Fair.Act.JOIN)
+			and not _act(Fair.Act.TRADE) and not Game.fair.view(player).is_empty())
 	ok("самому себе вызов не отправить", not _act(Fair.Act.INVITE, Game.fair.view(player)["id"]))
 	ok("сосед ждёт подтверждения", _act(Fair.Act.INVITE, 1) and not _act(Fair.Act.ACCEPT, 2)
 			and _act(Fair.Act.ACCEPT, 1))
@@ -1202,5 +1203,5 @@ func run() -> void:
 	ok("в старой одиночной ярмарке появились дворы и сохранился флаг", Save.apply(first_world)
 			and Game.fair.sites.lots.size() == 2 and Game.fair.view(player).get("flags") == 1
 			and Game.fair.view(player).get("raid_mode") == Fair.RaidMode.SAFE)
-	_act(Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	finish()

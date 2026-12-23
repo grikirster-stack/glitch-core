@@ -67,6 +67,9 @@ var nick_error_label: Label
 var seed_edit: LineEdit
 ## «Хардкор» — кнопка-переключатель (крупнее галочки под палец).
 var hardcore_box: Button
+## «Ярмарка с соседями: да/нет» — правило нового мира (ADR-034): в одиночной и в «Создать игру».
+var fair_box: Button
+var host_fair_box: Button
 ## «100 %» (#159): размер интерфейса игры, в одной строке с «Глитч» и «Хотбар».
 var ui_scale_button: Button
 ## «Хотбар: 6 / 10» (#161): в той же строке, что «Интерфейс».
@@ -199,6 +202,7 @@ func start_single() -> void:
 	_publish_profile()
 	# Номер — суббота края дня (ADR-023, § 9): мир начнётся в краю недели, как мир дня того дня.
 	Net.session = DailyWorld.krai_session(session_for(seed_edit.text, hardcore_box.button_pressed))
+	Net.session["fair"] = fair_box.button_pressed
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -1465,7 +1469,14 @@ func _build_free_screen() -> void:
 			hardcore_box.text = tr("Одна жизнь: да") if on else tr("Одна жизнь: нет")
 			refresh_daily())
 	hardcore_box.tooltip_text = "Хардкор: одна жизнь, без сохранений"
-	page.add_child(hardcore_box)
+	fair_box = _fair_button()
+	var rules_row: HBoxContainer = HBoxContainer.new()
+	rules_row.add_theme_constant_override("separation", 12)
+	for b in [hardcore_box, fair_box]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rules_row.add_child(b)
+	page.add_child(rules_row)
+	_dim_note(page, FAIR_NOTE)
 	# Мир дня (ADR-023): сегодня у всех котиков один и тот же мир — одной кнопкой.
 	daily_button = _button("")
 	_style_daily(daily_button)
@@ -1484,6 +1495,21 @@ func _build_free_screen() -> void:
 	single_button.pressed.connect(start_single)
 	_buttons_row(page, [_back_button(), workshop_button, load_button, single_button])
 	refresh_daily()
+
+
+## Ярмарка — правило мира (ADR-034): решают здесь, пока мира ещё нет. Раньше участие включали и
+## выключали в журнале посреди игры — можно было подготовиться без счёта, а проигрывая, выйти.
+const FAIR_NOTE: String = "Ярмарка: чей двор за смену принесёт больше рыбок. Потом не поменять."   # i18n: таблица
+
+
+func _fair_button() -> Button:
+	var b: Button = _button("Ярмарка с соседями: да")
+	b.toggle_mode = true
+	b.set_pressed_no_signal(true)
+	b.toggled.connect(func(on: bool) -> void:
+			b.text = tr("Ярмарка с соседями: да") if on else tr("Ярмарка с соседями: нет"))
+	b.tooltip_text = FAIR_NOTE
+	return b
 
 
 # ------------------------------------------------------------------ «МИР ДНЯ» (ADR-023)
@@ -1601,6 +1627,8 @@ func start_daily() -> void:
 	profile.save_to(profile_path)
 	_publish_profile()
 	Net.session = daily_session(date, info, hard)
+	if not Net.session.has("load"):
+		Net.session["fair"] = fair_box.button_pressed
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -2671,6 +2699,8 @@ func _build_host_screen() -> void:
 	host_mode_button = _button("")   # ADR-004: свободная игра или глава кампании
 	host_mode_button.pressed.connect(cycle_host_mode)
 	_field_row(page, "Режим", host_mode_button)
+	host_fair_box = _fair_button()
+	page.add_child(host_fair_box)
 	host_error_label = make_label("", 15, ERR_COLOR)
 	host_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host_error_label.custom_minimum_size = Vector2(NET_W, 22)
@@ -2727,6 +2757,9 @@ static func host_daily_of(sd: int, filled: int, mission: String, load_slot: Stri
 func _refresh_host_daily() -> void:
 	if host_daily_button != null and host_seed_edit != null:
 		host_daily_button.disabled = not host_seed_edit.editable
+	# В главе ярмарки нет, а мир из сохранения помнит своё правило.
+	if host_fair_box != null and host_seed_edit != null:
+		host_fair_box.disabled = not host_seed_edit.editable
 
 
 func set_slots(n: int) -> void:
@@ -2820,6 +2853,8 @@ func create_game() -> void:
 		Net.session["load"] = host_load_slot
 	elif daily > 0:   # ADR-023, § 8: мир дня с заданием — общим, его считает хост
 		Net.session["daily"] = daily
+	if host_mission == "" and host_load_slot == "":
+		Net.session["fair"] = host_fair_box.button_pressed
 	if krai.has("krai"):
 		Net.session["krai"] = String(krai["krai"])
 		Net.session["home"] = int(krai["home"])

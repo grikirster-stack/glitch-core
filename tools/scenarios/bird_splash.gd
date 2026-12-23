@@ -306,7 +306,7 @@ func _fair_sign() -> void:
 				wide.append("%s: %s" % [lang, shown])
 	Tr.set_language(language, false)
 	ok("строка соседа влезает в ленту на шести языках", wide.is_empty(), " | ".join(wide))
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 
 
 func _lamp() -> void:

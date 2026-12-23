@@ -122,7 +122,7 @@ func run() -> void:
 					wide.append("%s: %s" % [lang, shown])
 	Tr.set_language(language, false)
 	ok("строки вызова влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 

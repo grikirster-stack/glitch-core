@@ -83,7 +83,7 @@ func run() -> void:
 	Tr.set_language(language, false)
 	ok("итоги вражды влезают в ленту на шести языках", wide.is_empty(), " | ".join(wide))
 	Workers.local_crew = []
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 

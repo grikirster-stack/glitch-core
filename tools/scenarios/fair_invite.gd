@@ -49,10 +49,10 @@ func run() -> void:
 	journal.open()
 	journal.show_page(JournalPanel.PAGE_FARM)
 	journal.refresh_board()
-	ok("после записи подписи у кнопки нет", journal._block("rivalry_toggle").has_area()
+	ok("после записи нет ни кнопки, ни подписи: выйти с ярмарки нельзя", not journal._block("rivalry_toggle").has_area()
 			and not journal._block("rivalry_invite").has_area())
 	journal.close()
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 
 	var wide: PackedStringArray = []
 	var language: String = Tr.language()

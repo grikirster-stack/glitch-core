@@ -157,7 +157,7 @@ func run() -> void:
 	# Строки о росте и вражде не оставляем следующим сценариям.
 	UI.hud.clear_notes()
 	Workers.local_crew = []
-	Game.fair.command(player, Fair.Act.LEAVE)
+	Game.fair.depart(player)
 	player.invuln = 0.0
 	finish()
 

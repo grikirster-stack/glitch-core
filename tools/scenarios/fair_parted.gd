@@ -28,7 +28,7 @@ const GONE := "Вражда окончена · %s больше не на ярм
 const GAVE_UP := "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
 const GAVE_UP_WON := "Вражда выиграна · %s сдаётся. Флажок — тебе."
 const GONE_WON := "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
-const BEHIND_BOARD := "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
+const BEHIND_BOARD := "Ты не впереди. Сдаться — значит отдать флажок сопернику. Можно ещё отыграться."
 
 
 class Guest:
@@ -194,12 +194,13 @@ func _check_order() -> void:
 	_act(_vera, Fair.Act.PEACE, a)
 
 
-## «Выйти и сбросить»: посреди вражды и с неотвеченным вызовом.
+## Двор убран с ярмарки (NeighborFair.depart): посреди вражды и с неотвеченным вызовом. Кнопки выхода
+## у игрока нет — так уходит давно не заходивший (_make_room).
 func _check_leave() -> void:
 	_feud()
 	_anya.told.clear()
 	ok("Вера вышла из ярмарки посреди вражды — Ане строка «…Вера больше не на ярмарке. Флажок никому.»",
-			_act(_vera, Fair.Act.LEAVE) and _heard(_anya, GONE, "Вера") == 1 and _anya.told.size() == 1
+			_leave(_vera) and _heard(_anya, GONE, "Вера") == 1 and _anya.told.size() == 1
 			and _phase(_anya) == Fair.Phase.FREE and _result(_anya) == Fair.Result.PEACE
 			and Game.fair.view(_vera).is_empty(), _all(_anya))
 
@@ -208,14 +209,14 @@ func _check_leave() -> void:
 	ok("Аня вызвала Веру", _act(_anya, Fair.Act.INVITE, _id(_vera)) and _result(_anya) == Fair.Result.NONE)
 	_anya.told.clear()
 	ok("Вера вышла, не ответив, — Ане «Вызов отклонён · Вера.», а не «Мир · победы 0–0»",
-			_act(_vera, Fair.Act.LEAVE) and _heard(_anya, DECLINED, "Вера") == 1 and _anya.told.size() == 1
+			_leave(_vera) and _heard(_anya, DECLINED, "Вера") == 1 and _anya.told.size() == 1
 			and _phase(_anya) == Fair.Phase.FREE and _result(_anya) == Fair.Result.NONE, _all(_anya))
 
 	ok("Вера записалась ещё раз", _act(_vera, Fair.Act.JOIN))
 	_fresh_shift()
 	ok("Вера вызвала Аню", _act(_vera, Fair.Act.INVITE, _id(_anya)))
 	_anya.told.clear()
-	ok("Вера вышла со своим вызовом — Ане «Вызов отменён · Вера.»", _act(_vera, Fair.Act.LEAVE)
+	ok("Вера вышла со своим вызовом — Ане «Вызов отменён · Вера.»", _leave(_vera)
 			and _heard(_anya, CANCELLED, "Вера") == 1 and _result(_anya) == Fair.Result.NONE, _all(_anya))
 	ok("Вера вернулась на ярмарку", _act(_vera, Fair.Act.JOIN))
 
@@ -254,7 +255,7 @@ func _check_forfeit() -> void:
 	_lead(_anya, _vera)
 	flags = _flags(_anya)
 	_anya.told.clear()
-	ok("Вера вышла из ярмарки при 0–1 — тоже сдача: Ане победа, флажок и строка", _act(_vera, Fair.Act.LEAVE)
+	ok("Вера вышла из ярмарки при 0–1 — тоже сдача: Ане победа, флажок и строка", _leave(_vera)
 			and _result(_anya) == Fair.Result.WON and _flags(_anya) == flags + 1 and _anya.told.size() == 1
 			and _heard(_anya, GONE_WON, "Вера") == 1, _all(_anya))
 	ok("Вера записалась снова", _act(_vera, Fair.Act.JOIN))
@@ -432,6 +433,11 @@ func _dawn() -> void:
 		Game.fair._yards[id]["calm"] = Game.day_number + 1
 	Game.day_number += 1
 	Game.fair.dawn(Game.day_number)
+
+
+func _leave(hero: Node2D) -> bool:
+	Game.fair.depart(hero)
+	return Game.fair.view(hero).is_empty()
 
 
 func _act(hero: Node2D, act: int, target: int = 0) -> bool:
