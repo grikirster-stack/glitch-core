@@ -382,7 +382,8 @@ func _hints() -> void:
 	worst.append(probe.logic_hint())
 	probe.fish_cap = Balance.FISH_POND_CAP
 	worst.append(probe.logic_hint())
-	ok("пустой пруд зовёт выпустить мальков, а не ждать", probe.logic_hint().contains("мальков"), probe.logic_hint())
+	ok("пустой пруд зовёт выпустить рыбок, а не ждать", probe.logic_hint().contains("выпустить двух рыбок"), probe.logic_hint())
+	worst.append(tr("Рыбы нет. [E] — выпустить двух из копилки"))
 	probe.fish_n = 1
 	worst.append(probe.logic_hint())
 	probe.fish_n = Balance.FISH_POND_CAP

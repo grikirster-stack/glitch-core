@@ -4,6 +4,7 @@ extends ScenarioBase
 ##  * у дикого озера табличка «рыб / предел» — когда герой рядом; далеко — её не видно;
 ##  * лапками поймал — на табличке рыбкой меньше;
 ##  * у озера удочка — табличку рисует она, своей у озера нет; удочку убрали — табличка вернулась;
+##  * у берега откололась лужица — запас озера цел; озеро без рыбы (и из старого сохранения) оживает само;
 ##  * свой пруд с рыбой — та же табличка над серединой верхнего ряда воды; пустой пруд — без неё.
 
 const POND_DX: int = 3
@@ -33,6 +34,7 @@ func run() -> void:
 		return
 	await _lake_label()
 	await _rod_hides()
+	_split()
 	await _pond_label()
 	_cleanup()
 	finish()
@@ -92,6 +94,39 @@ func _rod_hides() -> void:
 	remove_machine(spot)
 	await _sync()
 	ok("удочку убрали — табличка над озером вернулась", not _lake_plate().is_empty())
+
+
+## Лужица под дном озера: в его чаше, а водой с ним не соединена (сохранение ребёнка, 23.12.2026).
+func _split() -> void:
+	var l: Array = World.lakes[_lake]
+	var hole: Vector2i = Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2]) + int(l[3]) + 1)
+	var was: Dictionary = {}
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var c: Vector2i = hole + Vector2i(dx, dy)
+			was[c] = World.get_tile_v(c)
+			if was[c] != IDs.T.WATER:
+				World.set_tile(c.x, c.y, IDs.T.STONE)
+	World.set_tile(hole.x, hole.y, IDs.T.AIR)
+	World.set_fluid(hole, World.FLUID_MAX)
+	var lake: Dictionary = Fishery.wild(_lake)
+	lake["fish"] = 8.0
+	var bit: Dictionary = Fishery.body_at(hole)
+	ok("лужица в чаше озера — не озеро: рыба в озере цела", World.get_tile_v(hole) == IDs.T.WATER and int(bit["wild"]) < 0
+			and int(bit["cap"]) == 0 and is_equal_approx(float(lake["fish"]), 8.0) and int(lake["cap"]) == Balance.FISH_LAKE_CAP,
+			"%s · озеро %s" % [str(bit), str(lake)])
+	World.set_fluid(hole, 0)
+	for c: Vector2i in was:
+		if was[c] != IDs.T.WATER:
+			World.set_tile(c.x, c.y, was[c])
+	# Так лежало в сохранении: рыбы ноль, предел ноль.
+	lake["fish"] = 0.0
+	lake["cap"] = 0
+	for i in int(Balance.DAY_LENGTH):
+		Fishery.tick(1.0)
+	ok("озеро без рыбы за смену ожило само и снова клюёт", Fishery.bites(lake) and int(lake["cap"]) == Balance.FISH_LAKE_CAP,
+			str(lake))
+	lake["fish"] = 7.0
 
 
 ## Яма в полу коридора, полная воды, по бокам — камень.

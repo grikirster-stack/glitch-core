@@ -3526,6 +3526,10 @@ msgid "Деревня котиков «Мурград»"
 msgstr "La aldea gatuna de Murgrad"
 
 #: scripts/autoload/world.gd
+msgid "Дереву тесно: оставь клетку до соседнего дерева"
+msgstr "El árbol no cabe: deja un bloque hasta el árbol vecino"
+
+#: scripts/autoload/world.gd
 msgid "До Мурграда ещё %d %s — по табличкам"
 msgstr "Murgrad está a %d %s más — sigue los carteles"
 
@@ -3641,6 +3645,10 @@ msgstr "Demasiado cerca de otra planta"
 #: scripts/autoload/world.gd
 msgid "Смотровая вышка"
 msgstr "Torre mirador"
+
+#: scripts/autoload/world.gd
+msgid "Тут уже растёт — посади рядом"
+msgstr "Aquí ya crece algo: planta al lado"
 
 #: scripts/autoload/world.gd
 msgid "Тут фонтан — посади в стороне"
@@ -7373,8 +7381,8 @@ msgid "Вставь в маяк (E с линзой в лапе) — маяк д�
 msgstr "Ponla en un faro (E con ella en la pata): llega más lejos y golpea más fuerte"
 
 #: scripts/core/item_notes.gd
-msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
-msgstr "El 2.º y 3.er color del parche florecen en la copa; cuanto más bordado, más frondosa"
+msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
+msgstr "El 2.º y 3.er color del parche dan flores en la copa. Sin parche, un árbol normal"
 
 #: scripts/core/item_notes.gd
 msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"
@@ -7761,6 +7769,10 @@ msgid "Крылья! В воздухе нажми прыжок ещё раз —
 msgstr "¡Alas! Pulsa saltar otra vez en el aire y tu gatito planeará"
 
 #: scripts/core/item_notes.gd
+msgid "Кусты и колоски сажай вплотную, между деревьями оставь клетку. Под землёй растёт и ярусами"
+msgstr "Arbustos y espigas pegados, árboles con un bloque entre sí. Bajo tierra, también por pisos"
+
+#: scripts/core/item_notes.gd
 msgid "Лава саламандру не жжёт: в ней плавают и ныряют. Лапы работают — копай руду под лавой"
 msgstr "La lava no quema a la salamandra: nada y bucea en ella. Cava mineral bajo la lava"
 
@@ -7919,10 +7931,6 @@ msgstr "Un faro funciona mientras le llega un rayo. El color del rayo decide lo 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
 msgstr "Apunta hacia él el rayo de un quemador o un colector. La flor será del color del rayo"
-
-#: scripts/core/item_notes.gd
-msgid "Нашивки нет — дерево вырастет обычным. Ателье — в главном меню"
-msgstr "Sin parche, el árbol crece normal. El Costurero está en el menú principal"
 
 #: scripts/core/item_notes.gd
 msgid "Не роняй: тебе скажут, сколько раз подряд мячик подлетел. Вдвоём — пасуйте друг другу"
@@ -14039,6 +14047,10 @@ msgid "%s — рыбе: день она растёт вдвое быстрее."
 msgstr "%s para los peces: durante un día crecerán el doble de rápido."
 
 #: scripts/machines/work_rod.gd
+msgid "[E] — выпустить двух рыбок из копилки"
+msgstr "[E]: soltar dos peces de la alcancía"
+
+#: scripts/machines/work_rod.gd
 msgid "[E] — закинуть удочку: %s"
 msgstr "[E] — lanzar la caña: %s"
 
@@ -14051,8 +14063,12 @@ msgid "[E] — покормить рыбу: вырастет быстрее"
 msgstr "[E] — dar de comer a los peces: crecerán más rápido"
 
 #: scripts/machines/work_rod.gd
-msgid "В пруду нет рыбы. Поставь удочку у озера, возьми в лапу ведро воды и поймай рыбку — она попадёт в ведро. Принеси её сюда и выпусти: двух хватит, дальше расплодятся сами."
-msgstr "En el estanque no hay peces. Pon una caña de pescar junto a un lago, sostén un cubo de agua y pesca un pez: irá al cubo. Tráelo aquí y suéltalo: con dos basta, luego se multiplican solos."
+msgid "Две рыбки из копилки — в воде! Дай им подрасти: скоро расплодятся, и рыбак примется за дело."
+msgstr "¡Dos peces de la alcancía ya están en el agua! Déjalos crecer: pronto se multiplicarán y el pescador se pondrá a trabajar."
+
+#: scripts/machines/work_rod.gd
+msgid "Две твои рыбки — в воде! Дай им подрасти: скоро расплодятся, и удочка заработает."
+msgstr "¡Dos de tus peces ya están en el agua! Déjalos crecer: pronto se multiplicarán y la caña servirá."
 
 #: scripts/machines/work_rod.gd
 msgid "Жди: поплавок нырнёт — жми [E]"
@@ -14083,6 +14099,10 @@ msgid "Рыба сыта: растёт вдвое быстрее"
 msgstr "Peces alimentados: crecen el doble de rápido"
 
 #: scripts/machines/work_rod.gd
+msgid "Рыбак кормит рыбу из сундука: %s. Рыба растёт вдвое быстрее."
+msgstr "El pescador alimenta a los peces del cofre: %s. Crecen el doble de rápido."
+
+#: scripts/machines/work_rod.gd
 msgid "Рыбка поймана! В воде осталось: %s."
 msgstr "¡Pescaste un pez! Quedan en el agua: %s."
 
@@ -14091,8 +14111,12 @@ msgid "Рыбка — в ведре с водой! Выпусти её в сво
 msgstr "¡El pez está en el cubo de agua! Suéltalo en tu estanque: con dos basta para darle vida."
 
 #: scripts/machines/work_rod.gd
-msgid "Рыбы нет: выпусти сюда мальков из ведра"
-msgstr "No hay peces: suelta aquí alevines de un cubo"
+msgid "Рыбы в воде нет. Положи в копилку рядом две рыбки и нажми [E] у удочки: они уйдут в воду и расплодятся. Или принеси рыбку в ведре с водой."
+msgstr "No hay peces en el agua. Pon dos peces en la alcancía cercana y pulsa [E] en la caña: irán al agua y se multiplicarán. O trae un pez en un cubo de agua."
+
+#: scripts/machines/work_rod.gd
+msgid "Рыбы нет. [E] — выпустить двух из копилки"
+msgstr "Sin peces. [E]: soltar dos de la alcancía"
 
 #: scripts/machines/work_rod.gd
 msgid "Сорвалась!"
@@ -23648,16 +23672,16 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": no pican; deja que crezcan o dales fruta"
 
 #: scripts/world/farm_board.gd
+msgid ": подойди к удочке и выпусти двух рыбок из копилки — расплодятся"
+msgstr ": ve a la caña y suelta dos peces de la alcancía; se multiplicarán"
+
+#: scripts/world/farm_board.gd
 msgid ": пруд мал, почти весь улов уходит рыбаку за работу — долей воды, вёдер: %d"
 msgstr ": el estanque es pequeño y casi toda la pesca se va en pagar al pescador; echa agua, cubos: %d"
 
 #: scripts/world/farm_board.gd
 msgid ": рыбаков здесь %d, а рыбы хватает на одного — остальным найди другое дело"
 msgstr ": pescadores aquí: %d, pero solo hay peces para uno; busca otra tarea para los demás"
-
-#: scripts/world/farm_board.gd
-msgid ": сама не заведётся — поймай двух мальков с ведром воды и выпусти сюда"
-msgstr ": no aparecerán solos; pesca dos pececitos con un cubo de agua y suéltalos aquí"
 
 #: scripts/world/farm_board.gd
 msgid "А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем."
@@ -23684,12 +23708,16 @@ msgid "Бонус +%d даёт только выбранное дело, а се
 msgstr "Solo la actividad elegida da el bono de +%d, y hoy los peces vienen de «%s»: elígela para mañana."
 
 #: scripts/world/farm_board.gd
+msgid "Будь рядом или найми продавца. Продажи из лап не считаются."
+msgstr "Quédate cerca o contrata un vendedor. Las ventas de tus patas no cuentan."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "En las alcancías: %s%s"
 
 #: scripts/world/farm_board.gd
-msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
-msgstr "Solo cuentan las ventas del trabajador. Revisa las existencias del puesto."
+msgid "В раунд идут продажи из сундука. Проверь товар у прилавка."
+msgstr "Para la ronda cuentan las ventas del cofre. Revisa los productos junto al puesto."
 
 #: scripts/world/farm_board.gd
 msgid "Вода у удочки"
@@ -23762,10 +23790,6 @@ msgstr "Para obtener el bono, los ingresos deben superar los sueldos. Revisa otr
 #: scripts/world/farm_board.gd
 msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
 msgstr "Para el bono: gana %d más con «%s» sin subir los sueldos."
-
-#: scripts/world/farm_board.gd
-msgid "Для зачёта нужен продавец. Продажи из лап не считаются."
-msgstr "Necesitas un vendedor para puntuar. Las ventas a mano no cuentan."
 
 #: scripts/world/farm_board.gd
 msgid "Для налёта нужна своя копилка со свободным местом."
@@ -24125,6 +24149,10 @@ msgid "Поставь корзину, тележку, удочку или вер
 msgstr "Pon una cesta, un carrito, una caña o una mesa de trabajo y libera un gatito ninja de noche: se quedará a trabajar."
 
 #: scripts/world/farm_board.gd
+msgid "Поставь сундук у прилавка. Продажи из лап не считаются."
+msgstr "Pon un cofre junto al puesto. Las ventas de tus patas no cuentan."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь удочку у пруда."
 msgstr "Pon la caña junto a un estanque."
 
@@ -24218,8 +24246,8 @@ msgid "Пруд кормит двор — три смены с прибылью"
 msgstr "El estanque mantiene la granja — tres días con ganancias"
 
 #: scripts/world/farm_board.gd
-msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
-msgstr "El estanque está vacío. Pesca dos pececitos con un cubo de agua y suéltalos aquí."
+msgid "Пруд пуст. Подойди к удочке и выпусти двух рыбок из копилки."
+msgstr "El estanque está vacío. Ve a la caña y suelta dos peces de la alcancía."
 
 #: scripts/world/farm_board.gd
 msgid "Пруд уже подкормлен. Для расширения попробуй отдельный пруд."
@@ -24798,6 +24826,10 @@ msgstr "Lleva el cubo de agua en la pata y lanza la caña"
 #: scripts/world/farm_goal.gd
 msgid "Верстак ждёт сундук"
 msgstr "La mesa de trabajo espera un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Выпусти двух рыбок у удочки"
+msgstr "Suelta dos peces en la caña"
 
 #: scripts/world/farm_goal.gd
 msgid "Выпусти рыбку в пруд"
@@ -26045,12 +26077,20 @@ msgid "Тренировка проиграна: очки %d–%d, победы %
 msgstr "Perdiste la práctica: puntos %d–%d, victorias %d–%d. Nadie gana la bandera."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: в воде нет рыбы. Подойди к удочке и выпусти двух рыбок из копилки."
+msgstr "Feria · 0 puntos este turno: no hay peces en el agua. Ve a la caña y suelta dos peces de la alcancía."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с прилавка и почты. Начни с них."
 msgstr "Feria · 0 puntos este turno: cuentan los peces del puesto y de correos. Empieza por ahí."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: зачёт дают рыбки с пруда, прилавка и почты. Начни с удочки у пруда и копилки рядом."
 msgstr "Feria · 0 puntos este turno: cuentan los peces del estanque, el puesto y correos. Empieza con una caña junto a un estanque y una alcancía cerca."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · 0 очк. за смену: прилавок ничего не продал. Положи заказ в сундук рядом с ним."
+msgstr "Feria · 0 puntos este turno: el puesto no vendió nada. Pon el pedido en el cofre de al lado."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: рыбок в зачёт — %d, а зарплат — %d. Очки дают за то, что осталось."
@@ -26061,8 +26101,8 @@ msgid "Ярмарка · 0 очк. за смену: рыбок не пришло
 msgstr "Feria · 0 puntos este turno: no llegaron peces. Las filas con «?» del diario de la granja dicen qué falla."
 
 #: scripts/world/neighbor_fair.gd
-msgid "Ярмарка · 0 очк. за смену: твой пруд пуст. Поймай у озера двух мальков в ведро с водой и выпусти в пруд."
-msgstr "Feria · 0 puntos este turno: tu estanque está vacío. Pesca dos pececitos en un lago con un cubo de agua y suéltalos en él."
+msgid "Ярмарка · 0 очк. за смену: рыбок с прилавка — %d, но проданы из лап. Клади товар в сундук рядом."
+msgstr "Feria · 0 puntos este turno: peces del puesto: %d, pero vendiste de tus patas. Pon los productos en el cofre de al lado."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · 0 очк. за смену: у удочки нет рыбака. Расколдуй ночью котика — он будет ловить сам."

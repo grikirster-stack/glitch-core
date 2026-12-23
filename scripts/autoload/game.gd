@@ -2277,7 +2277,7 @@ func plant_seed(p, seed_id: int, cell: Vector2i, memory: int = 0) -> String:
 	var kind: String = World.seed_kind(seed_id)
 	if kind == "":
 		return "Это не семечко"   # i18n: таблица — причину переводит сток героя
-	var why: String = World.plant_denial(kind, cell)
+	var why: String = World.seed_denial(kind, cell)
 	if why != "":
 		return why
 	if not Net.is_authority():

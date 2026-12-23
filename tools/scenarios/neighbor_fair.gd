@@ -460,9 +460,14 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	pad.why = MailPad.Why.READY
 	var old_time: float = Game.time_of_day
 	Game.time_of_day = 0.35
-	var no_seller: String = "Для зачёта нужен продавец. Продажи из лап не считаются."
-	ok("без продавца прилавок не выдаётся за доступный источник очков",
-			_board_has("Пока это цель на бумаге:") and _board_has(no_seller))
+	shop.has_chest = false
+	ok("без сундука и продавца прилавок не выдаётся за доступный источник очков",
+			_board_has("Пока это цель на бумаге:")
+			and _board_has("Поставь сундук у прилавка. Продажи из лап не считаются."))
+	shop.has_chest = true
+	ok("с сундуком прилавок даёт очки и без продавца: покупатель берёт товар сам",
+			_board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Пока это цель на бумаге:"))
+	shop.has_chest = false
 	_check_pond_plan(rod, bank, shop)
 	# Один оплаченный котик может перейти с пустого пруда в лавку — второго нанимать не надо.
 	rod.hire(player, 1)
@@ -479,7 +484,7 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	ok("до выплаты журнал сохраняет 18 очков", _board_has("Прогноз: 18 очк.") and Farm.wages_on(uid, Game.day_number) == 0)
 	bank.put(Balance.WORKER_PAY)
 	shop.seller._try_pay()
-	var shop_tip: String = "В раунд идут только продажи работника. Проверь товар у прилавка."
+	var shop_tip: String = "В раунд идут продажи из сундука. Проверь товар у прилавка."
 	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
 		return ["%s +3" % Tr.s("Прилавок")])
 	ok("одна зарплата дала рабочий путь через прилавок: теперь нужны три рыбки вместо двух",

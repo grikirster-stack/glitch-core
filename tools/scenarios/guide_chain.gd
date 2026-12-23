@@ -55,7 +55,32 @@ func run() -> void:
 	var west: Vector2i = await _side(-1)
 	ok("запад: та же цепочка, сторона не зашита", west.x >= 0, str(west))
 	_clear_side(west)
+	await _yard(hud)
 	finish()
+
+
+## Двор вдали от лагеря: панель у своего хозяйства закрывает шаг, чужая панель в пустом поле — нет
+## (ребёнок поставил семь панелей в ста клетках от лагеря, а карточка всё просила панель у лагеря).
+func _yard(hud: HUD) -> void:
+	Game.guide_latch = 0
+	hud._guide_work = null
+	var x: int = Game.base_mark_cell().x + 90
+	var y: int = World.surface[x] - 3
+	var was: int = World.get_tile(x, y)
+	World.set_tile(x, y, IDs.T.ROOM_PANEL)
+	Game.game_time += 2.0
+	await _frames(hud, 2)
+	ok("панель в чистом поле — карточка всё ещё о панели", hud._guide_fact_step() == 1, "шаг %d" % hud._guide_fact_step())
+	var rod: WorkRod = put_machine("Rod", Vector2i(x + 4, y), 0) as WorkRod
+	if rod == null:
+		ok("удочка у двора поставлена", false)
+		return
+	rod.stamp(player)
+	Game.game_time += 2.0
+	await _frames(hud, 2)
+	ok("панель у своего хозяйства вдали от лагеря закрывает шаг", hud._guide_fact_step() == 2, "шаг %d" % hud._guide_fact_step())
+	remove_machine(rod.cell)
+	World.set_tile(x, y, was)
 
 
 func _side(sign: int) -> Vector2i:
