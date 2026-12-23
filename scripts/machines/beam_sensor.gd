@@ -17,6 +17,13 @@ var _check_t: float = 0.0
 ## Кого датчик «ЧУЖОЙ» видел и на каком такте физики в последний раз (uid → такт), хост. По этому
 ## ловушка у копилки знает, кто её вызвал, даже если он успел отбежать (seen_since, ADR-034).
 var seen: Dictionary = {}
+## Датчик «ЯЩИК» или «ПУСТО» переключился сам: хозяин → такт физики (хост). Если вслед за этим
+## рабочее место получило другой приказ, двор сработал без рук (take_trip, ADR-036).
+static var _trips: Dictionary = {}
+## Луч может идти к месту через задержку (до 2 с), поэтому приказ ждём столько тактов.
+const TRIP_TICKS: int = 180
+## Первая проверка после постройки или смены режима — дело рук игрока, а не автоматики.
+var _by_hand: bool = true
 
 
 func _init() -> void:
@@ -34,7 +41,22 @@ func _process(delta: float) -> void:
 	if _check_t > 0.0:
 		return
 	_check_t = SENSOR_CHECK
+	var was: bool = on
 	set_on(triggered_now())
+	if on != was and not _by_hand and (dir == MODE_BOX or dir == MODE_LOW):
+		_trips[Game.NeighborFair.keeper(placed_by)] = Engine.get_physics_frames()
+	_by_hand = false
+
+
+## Переключался ли только что датчик хозяина места. Одно переключение отвечает один раз, сколько бы
+## мест оно ни тронуло.
+static func take_trip(place_owner: int) -> bool:
+	var owner: int = Game.NeighborFair.keeper(place_owner)
+	if not _trips.has(owner):
+		return false
+	var age: int = Engine.get_physics_frames() - int(_trips[owner])
+	_trips.erase(owner)
+	return age >= 0 and age <= TRIP_TICKS
 
 
 func triggered_now() -> bool:
@@ -188,6 +210,7 @@ func interact(_p) -> void:
 
 func _on_turned() -> void:
 	_check_t = 0.0
+	_by_hand = true
 	super()
 
 

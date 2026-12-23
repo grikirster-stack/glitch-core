@@ -21829,6 +21829,10 @@ msgid "Заправь котолёт (Радужное ядро рядом), п�
 msgstr "Isi bahan bakar kucingkopter (Inti Pelangi ada di dekat), lalu semua naik — dan tombol merah."
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "Dari ransel ke gudang: %s"
+
+#: scripts/ui/storage_panel.gd
 msgid "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!"
 msgstr "Taruh muatan di peti dekat papan (maks. %d petak). Angkut bersama!"
 
@@ -21877,20 +21881,17 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "BANGUN KUCINGKOPTER!"
 
 #: scripts/ui/storage_panel.gd
-msgid "Из рюкзака на склад: %s"
-msgstr "Dari ransel ke gudang: %s"
-
-#: scripts/ui/storage_panel.gd
-msgid "СЛОЖИТЬ ГРУЗ!"
-msgstr "TARUH MUATAN!"
-
-#: scripts/ui/storage_panel.gd
+#: scripts/world/voyage.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Pasang peti di dekat papan — itulah gudangnya."
 
 #: scripts/ui/storage_panel.gd
 msgid "СКЛАД — груз для котолёта"
 msgstr "GUDANG — muatan kucingkopter"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "TARUH MUATAN!"
 
 #: scripts/ui/storage_panel.gd
 msgid "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже."
@@ -22966,6 +22967,14 @@ msgid ": сама не заведётся — поймай двух малько
 msgstr ": tak akan muncul sendiri — tangkap dua anak ikan dengan ember air dan lepaskan di sini"
 
 #: scripts/world/farm_board.gd
+msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
+msgstr "Otomatisasi bekerja %d dari %d kali. Sekali lagi dapat +%d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Автоматика: +%d очка за смену в плюсе, если датчик «ЯЩИК» или «ПУСТО» сам сменил приказ котику или заводной котик по лучу довёз груз — всего %d раза."
+msgstr "Otomatisasi: +%d poin untuk giliran yang untung jika sensor PETI atau KOSONG mengubah perintah kucing sendiri, atau kucing mekanis yang dinyalakan sinar mengantar muatan — total %d kali."
+
+#: scripts/world/farm_board.gd
 msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "Baris pucat menunjukkan keadaan saat kamu terakhir di dekatnya: mendekatlah untuk melihat keadaannya sekarang."
 
@@ -23032,6 +23041,14 @@ msgstr "Tidak ada yang di atasmu. Rekor kebunmu %d poin: pecahkan atau tantang t
 #: scripts/world/farm_board.gd
 msgid "ГОНДОЛЫ"
 msgstr "GONDOLA"
+
+#: scripts/world/farm_board.gd
+msgid "Двор работает сам · автоматика +%d очка."
+msgstr "Kebun berjalan sendiri · otomatisasi +%d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Двор работает сам, но +%d очка дадут, только если смена выйдет в плюс."
+msgstr "Kebun berjalan sendiri, tapi +%d poin hanya dihitung jika giliran ini untung."
 
 #: scripts/world/farm_board.gd
 msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
@@ -25309,6 +25326,10 @@ msgid "Ярмарка · 0 очк. за смену: у удочки нет ры�
 msgstr "Bazar · 0 poin giliran ini: joranmu tak punya pemancing. Bebaskan kucing di malam hari, ia akan memancing sendiri."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · двор работает сам! Автоматика: +%d очка, если смена выйдет в плюс."
+msgstr "Bazar · kebun berjalan sendiri! Otomatisasi: +%d poin jika giliran ini untung."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Bazar · %d poin giliran ini. Lihat hasil dan tantangan di jurnal kebun."
 
@@ -25683,32 +25704,12 @@ msgid "Билет в трюме! Котолёт летит в мир «%s»: с�
 msgstr "Tiket di palka! Kucingkopter terbang ke dunia “%s”: masuk kabin — dan tombol merah."
 
 #: scripts/world/voyage.gd
-msgid "В сундук · %s"
-msgstr "Ke peti · %s"
-
-#: scripts/world/voyage.gd
-msgid "Сложено на склад: %s. Груз %d/%d."
-msgstr "Disimpan di gudang: %s. Muatan %d/%d."
-
-#: scripts/world/voyage.gd
-msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
-msgstr "Disimpan: %s. Sudah tak muat — pasang peti lagi di dekat papan."
-
-#: scripts/world/voyage.gd
 msgid "В рюкзаке нет груза из списка."
 msgstr "Tak ada muatan dari daftar di ransel."
 
 #: scripts/world/voyage.gd
-msgid "Сундуки склада полны — поставь ещё один рядом с доской."
-msgstr "Peti gudang penuh — pasang satu lagi di dekat papan."
-
-#: scripts/world/voyage.gd
-msgid "Подойди к доске склада."
-msgstr "Dekati papan gudang."
-
-#: scripts/world/voyage.gd
-msgid "Открой доску · %s"
-msgstr "Buka papan · %s"
+msgid "В сундук · %s"
+msgstr "Ke peti · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25950,6 +25951,10 @@ msgid "Освободи небо над котолётом"
 msgstr "Kosongkan langit di atas kucingkopter"
 
 #: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Buka papan · %s"
+
+#: scripts/world/voyage.gd
 msgid "Отнеси жителям"
 msgstr "Antar ke warga"
 
@@ -25976,6 +25981,10 @@ msgstr "Tenda"
 #: scripts/world/voyage.gd
 msgid "Перенеси ядро к котолёту"
 msgstr "Pindahkan inti ke kucingkopter"
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Dekati papan gudang."
 
 #: scripts/world/voyage.gd
 msgid "Поручение · %s"
@@ -26067,6 +26076,14 @@ msgid "Сделай доску склада"
 msgstr "Buat papan gudang"
 
 #: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Disimpan di gudang: %s. Muatan %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Disimpan: %s. Sudah tak muat — pasang peti lagi di dekat papan."
+
+#: scripts/world/voyage.gd
 msgid "Сначала открой маршрут в другой биом."
 msgstr "Buka dulu rute ke negeri lain."
 
@@ -26093,6 +26110,10 @@ msgstr "Tebang jamur raksasa dan ambil kayunya"
 #: scripts/world/voyage.gd
 msgid "Сруби дерево и подбери брёвна"
 msgstr "Tebang pohon dan ambil kayunya"
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Peti gudang penuh — pasang satu lagi di dekat papan."
 
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"

@@ -21849,6 +21849,10 @@ msgid "Заправь котолёт (Радужное ядро рядом), п�
 msgstr "Kedikopterin yakıtını doldur (Gökkuşağı Çekirdeği yakında), sonra herkes içeri — ve kırmızı düğme."
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "Çantadan depoya: %s"
+
+#: scripts/ui/storage_panel.gd
 msgid "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!"
 msgstr "Yükü panonun yanındaki sandıklara koy (%d kareye kadar). Birlikte taşıyın!"
 
@@ -21897,20 +21901,17 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "KEDİKOPTERİ KUR!"
 
 #: scripts/ui/storage_panel.gd
-msgid "Из рюкзака на склад: %s"
-msgstr "Çantadan depoya: %s"
-
-#: scripts/ui/storage_panel.gd
-msgid "СЛОЖИТЬ ГРУЗ!"
-msgstr "YÜKÜ BIRAK!"
-
-#: scripts/ui/storage_panel.gd
+#: scripts/world/voyage.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Panonun yanına sandık koy — depo budur."
 
 #: scripts/ui/storage_panel.gd
 msgid "СКЛАД — груз для котолёта"
 msgstr "DEPO — kedikopter yükü"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "YÜKÜ BIRAK!"
 
 #: scripts/ui/storage_panel.gd
 msgid "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже."
@@ -22987,6 +22988,14 @@ msgid ": сама не заведётся — поймай двух малько
 msgstr ": kendiliğinden gelmez — su kovasıyla iki yavru balık tut ve buraya bırak"
 
 #: scripts/world/farm_board.gd
+msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
+msgstr "Otomasyon %d/%d kez çalıştı. Bir kez daha: +%d puan."
+
+#: scripts/world/farm_board.gd
+msgid "Автоматика: +%d очка за смену в плюсе, если датчик «ЯЩИК» или «ПУСТО» сам сменил приказ котику или заводной котик по лучу довёз груз — всего %d раза."
+msgstr "Otomasyon: kârlı vardiyada +%d puan. SANDIK veya BOŞ sensörü bir kedinin emrini kendisi değiştirmeli ya da ışının çalıştırdığı kurmalı kedi yük taşımalı — toplam %d kez."
+
+#: scripts/world/farm_board.gd
 msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "Soluk satırlar, sen yakındayken nasıl olduğunu gösterir: şimdi ne olduğunu görmek için yaklaş."
 
@@ -23053,6 +23062,14 @@ msgstr "Senden yukarıda kimse yok. Çiftliğinin rekoru %d puan: onu geç ya da
 #: scripts/world/farm_board.gd
 msgid "ГОНДОЛЫ"
 msgstr "GONDOLLAR"
+
+#: scripts/world/farm_board.gd
+msgid "Двор работает сам · автоматика +%d очка."
+msgstr "Çiftlik kendi kendine çalışıyor · otomasyon +%d puan."
+
+#: scripts/world/farm_board.gd
+msgid "Двор работает сам, но +%d очка дадут, только если смена выйдет в плюс."
+msgstr "Çiftlik kendi kendine çalışıyor ama +%d puan yalnızca vardiya kârla biterse sayılır."
 
 #: scripts/world/farm_board.gd
 msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
@@ -25332,6 +25349,10 @@ msgid "Ярмарка · 0 очк. за смену: у удочки нет ры�
 msgstr "Panayır · bu vardiyada 0 puan: oltanın balıkçısı yok. Gece bir kedinin büyüsünü boz, kendi balık tutar."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · двор работает сам! Автоматика: +%d очка, если смена выйдет в плюс."
+msgstr "Panayır · çiftlik kendi kendine çalışıyor! Otomasyon: vardiya kârlıysa +%d puan."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Panayır · bu vardiyada %d puan. Sonuçlar ve meydan okumalar çiftlik defterinde."
 
@@ -25706,32 +25727,12 @@ msgid "Билет в трюме! Котолёт летит в мир «%s»: с�
 msgstr "Bilet ambarda! Kedikopter “%s” dünyasına uçuyor: kabine girin — ve kırmızı düğme."
 
 #: scripts/world/voyage.gd
-msgid "В сундук · %s"
-msgstr "Sandığa · %s"
-
-#: scripts/world/voyage.gd
-msgid "Сложено на склад: %s. Груз %d/%d."
-msgstr "Depoya konuldu: %s. Yük %d/%d."
-
-#: scripts/world/voyage.gd
-msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
-msgstr "Konuldu: %s. Daha fazla yer yok — panonun yanına bir sandık daha koy."
-
-#: scripts/world/voyage.gd
 msgid "В рюкзаке нет груза из списка."
 msgstr "Çantada listedeki yükten yok."
 
 #: scripts/world/voyage.gd
-msgid "Сундуки склада полны — поставь ещё один рядом с доской."
-msgstr "Depo sandıkları dolu — panonun yanına bir tane daha koy."
-
-#: scripts/world/voyage.gd
-msgid "Подойди к доске склада."
-msgstr "Depo panosuna yaklaş."
-
-#: scripts/world/voyage.gd
-msgid "Открой доску · %s"
-msgstr "Panoyu aç · %s"
+msgid "В сундук · %s"
+msgstr "Sandığa · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -25973,6 +25974,10 @@ msgid "Освободи небо над котолётом"
 msgstr "Kedikopterin üstündeki gökyüzünü aç"
 
 #: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Panoyu aç · %s"
+
+#: scripts/world/voyage.gd
 msgid "Отнеси жителям"
 msgstr "Sakinlere götür"
 
@@ -25999,6 +26004,10 @@ msgstr "Çadır"
 #: scripts/world/voyage.gd
 msgid "Перенеси ядро к котолёту"
 msgstr "Çekirdeği kedikoptere taşı"
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Depo panosuna yaklaş."
 
 #: scripts/world/voyage.gd
 msgid "Поручение · %s"
@@ -26090,6 +26099,14 @@ msgid "Сделай доску склада"
 msgstr "Depo panosu yap"
 
 #: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Depoya konuldu: %s. Yük %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Konuldu: %s. Daha fazla yer yok — panonun yanına bir sandık daha koy."
+
+#: scripts/world/voyage.gd
 msgid "Сначала открой маршрут в другой биом."
 msgstr "Önce başka bir diyara rota aç."
 
@@ -26116,6 +26133,10 @@ msgstr "Dev mantarı kes ve kütükleri al"
 #: scripts/world/voyage.gd
 msgid "Сруби дерево и подбери брёвна"
 msgstr "Ağacı kes ve kütükleri al"
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Depo sandıkları dolu — panonun yanına bir tane daha koy."
 
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"

@@ -635,6 +635,14 @@ static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 		return rows
 	rows.append(_info(Tr.s("Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d.") %
 			[scored["score"], scored["counted"], scored["gross"], scored["bonus"]]))
+	# Ни разу не сработала — молчим: что это такое, говорит правило внизу раздела.
+	var runs: int = Fair.light_runs(cash)
+	if int(scored["light"]) > 0:
+		rows.append(_info(Tr.s("Двор работает сам · автоматика +%d очка.") % scored["light"]))
+	elif Fair.light_points(cash) > 0:
+		rows.append(_info(Tr.s("Двор работает сам, но +%d очка дадут, только если смена выйдет в плюс.") % Fair.LIGHT_POINTS))
+	elif runs > 0:
+		rows.append(_info(Tr.s("Автоматика сработала %d из %d. Ещё раз — и +%d очка.") % [runs, Fair.LIGHT_NEED, Fair.LIGHT_POINTS]))
 	var more: int = int(scored["more"])
 	if more > 0:
 		rows.append(_info(Tr.s("Для бонуса: ещё %d по делу «%s» при тех же зарплатах.") % [more, focus[me["focus"]]]))
@@ -650,7 +658,8 @@ static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array,
 	var cash: Array = me["cash"]
 	var has_pad: bool = pad != null and pad.why != MailPad.Why.SPARE and pad.why != MailPad.Why.NOBODY
 	var arrival: Vector2i = me.get("mail_return", Vector2i.ZERO) if has_pad else Vector2i.ZERO
-	var trial_cash: Array = [cash[0], cash[1], arrival.y, cash[3]]
+	# Пятое число (Fair.light_runs): схемы завтра сработают так же.
+	var trial_cash: Array = [cash[0], cash[1], arrival.y, cash[3], Fair.light_runs(cash)]
 	var show_trial: bool = me["ready"] and (
 			int(cash[0]) > 0 or int(cash[1]) > 0 or int(cash[2]) > 0 or arrival.x > 0)
 	var another_round: bool = me["phase"] == Fair.Phase.READY or (
@@ -886,6 +895,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info(line))
 	rows.append(_info(Tr.s("Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте.") %
 			[Fair.INCOME_CAP, Fair.POINTS_PER_FISH, Fair.FOCUS_POINTS, Fair.FOCUS_MIN]))
+	rows.append(_info(Tr.s("Автоматика: +%d очка за смену в плюсе, если датчик «ЯЩИК» или «ПУСТО» сам сменил приказ котику или заводной котик по лучу довёз груз — всего %d раза.") %
+			[Fair.LIGHT_POINTS, Fair.LIGHT_NEED]))
 	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}
 
 

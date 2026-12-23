@@ -240,6 +240,9 @@ func beam_reset_inputs() -> void:
 	if light_cmd != _light_now:
 		light_cmd = _light_now
 		queue_redraw()
+		# Приказ сменил датчик, а не рычаг, — двор работает сам: очки ярмарки (ADR-036).
+		if owner_uid >= 0 and Net.is_authority() and BeamSensor.take_trip(owner_uid):
+			Game.fair.note_light(owner_uid)
 	_light_now = 0
 
 
