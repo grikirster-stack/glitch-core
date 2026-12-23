@@ -152,6 +152,26 @@ func _check_recovery(owner: Guest, third: Guest, id: int, bank: FishPail, dest: 
 			owner.told.size() == 3 and Tr.shown(String(owner.told[2])) == Tr.s(NEWS_FEUD) % [raider, 3]
 			and Game.fair.view(owner)["phase"] == Fair.Phase.READY,
 			Tr.shown(String(owner.told.back())) if not owner.told.is_empty() else "")
+	_check_lock(owner, id, bank, dest)
+
+
+## Замок (ADR-036): под красным лучом налётчик унесёт одну рыбку, и об этом ему сказано сразу.
+func _check_lock(owner: Guest, id: int, bank: FishPail, dest: FishPail) -> void:
+	Game.fair.command(player, Fair.Act.PEACE, id)
+	Game.fair.disconnect_hero(owner)
+	bank.put(6)
+	for i in 2:
+		Game.fair.record(RIVAL, "fish", 4)
+		_dawn()
+	bank.locked = true
+	var was: Array = [bank.fish, dest.fish]
+	var said: Dictionary = Game.fair.command(player, Fair.Act.RAID, id)
+	ok("копилка под замком: налёт начать можно, налётчику сказано про одну рыбку", said["ok"]
+			and Tr.shown(String(said["text"])).contains("не больше одной рыбки"), Tr.shown(String(said["text"])))
+	Game.fair.tick(Fair.RAID_SECONDS + 0.1)
+	ok("из-под замка унесли одну рыбку, а не три", bank.fish == int(was[0]) - Fair.RAID_LOCK_MAX
+			and dest.fish == int(was[1]) + Fair.RAID_LOCK_MAX, "%s → %d, %d" % [was, bank.fish, dest.fish])
+	bank.locked = false
 
 
 func _check_journal(own_view: Dictionary) -> void:
