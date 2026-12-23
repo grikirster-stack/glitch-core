@@ -5454,6 +5454,7 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 			return
 		# Растение под курсором — рубим (брёвна и семечки; хотелка ребёнка).
 		if _chop_plant(mouse, dt):
+			_press_works = true
 			_lmb_was = true
 			return
 		_flag_denied(cell)
@@ -5465,6 +5466,7 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 				_notify("Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
 						Color(1.0, 0.75, 0.55))
 		if dig_cell.x >= 0:
+			_press_works = true
 			_do_mining(dig_cell, dt)
 		else:
 			mining_progress = 0.0
@@ -5477,6 +5479,7 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 		mining_progress = 0.0
 		mining_cell = Vector2i(-1, -1)
 		_lmb_was = false
+		_press_works = false
 		_chop_t = 0.0
 
 	# ПКМ ставит, если дотягиваемся. Далеко — одно нажатие говорит «Далеко», но не крутит машину.
@@ -6098,14 +6101,18 @@ func _slash_at(mouse: Vector2) -> bool:
 		# С лакомством в лапе червя не бьют — его угощают (E): промах мышью не отнимет сердечко.
 		var treat: bool = WormPets.is_bait(inv.selected_stack().id)
 		# Мячик у лап спокойного Мура (ADR-022, § 9): взмах бьёт по мячику, а не обижает Мура.
-		var ball_first: bool = _ball_aimed(mouse) != null
+		var spare_calm: bool = _ball_aimed(mouse) != null
+		# То же, когда лапы заняты делом (23.12.2026): рубим дерево, у которого он гуляет, или нажатие
+		# уже копает и рубит, а он подошёл под курсор. Взмах, начатый по самому Муру, — как раньше.
+		if not spare_calm:
+			spare_calm = _press_works or _plant_aimed(mouse) != null
 		for group in ["ninja", "worm", "giant_cat"]:
 			if treat and group == "worm":
 				continue
 			for m in get_tree().get_nodes_in_group(group):
 				if bool(m.get("net_puppet")) and (int(m.get("flags")) & CatMob.F_FREED) != 0:
 					continue
-				if ball_first and group == "giant_cat" and (int(m.get("flags")) & CatMob.F_ANGRY) == 0:
+				if spare_calm and group == "giant_cat" and (int(m.get("flags")) & CatMob.F_ANGRY) == 0:
 					continue
 				if m.hit_test(mouse, 16.0, net_role == NetRole.PROXY):
 					foe = m
@@ -6887,14 +6894,24 @@ func _shape_snow(cell: Vector2i) -> void:
 ## Рубка растения ЛКМ: держишь — копится, дорубил — Game.chop_plant (на хосте).
 var _chop_t: float = 0.0
 var _chop_i: int = -1
+## Это нажатие ЛКМ уже копает или рубит: до отпускания оно не обижает спокойного Мура.
+var _press_works: bool = false
 ## Сколько раз этот герой дорубил растение за игру: карточка учит рубить, пока это 0 (#1475).
 ## Пишется в сохранение героя (#1503).
 var trees_chopped: int = 0
 
 
-func _chop_plant(mouse: Vector2, dt: float) -> bool:
+## Растение под курсором, до которого достаёт лапа: его и рубим.
+func _plant_aimed(mouse: Vector2) -> Plant:
 	var pl: Plant = World.plant_at(mouse)
 	if pl == null or pl.global_position.distance_to(global_position) > CHOP_REACH:
+		return null
+	return pl
+
+
+func _chop_plant(mouse: Vector2, dt: float) -> bool:
+	var pl: Plant = _plant_aimed(mouse)
+	if pl == null:
 		_chop_t = 0.0
 		return false
 	if _chop_i != pl.index:
@@ -10719,6 +10736,7 @@ func _drop_world_aim() -> void:
 	mining_cell = Vector2i(-1, -1)
 	_place_cd = 0.0
 	_lmb_was = false
+	_press_works = false
 
 
 ## Звук действия героя. Свой герой — как раньше (Sfx.play); хост ещё рассылает его
