@@ -36,6 +36,9 @@ var _dirty: bool = false
 var _remote: Dictionary = {}
 const Sites = preload("res://scripts/world/fair_yards.gd")
 var sites: Sites = Sites.new()
+## Лазутчик соседа: раз за ночь вражды с ботом (FairSpy).
+const Spy = preload("res://scripts/world/fair_spy.gd")
+var spy: Spy = Spy.new()
 var _absent: Dictionary = {}  # номера дворов. Отсутствие не означает отказ от участия.
 var _resend: int = 0
 const RAID_SECONDS := 7.0
@@ -645,6 +648,7 @@ static func _offer(y: Dictionary, target: int, phase: int) -> void:
 	y["called"] = false
 	y.erase("drill")
 	y.erase("sum")
+	y.erase("spies")
 
 
 func command(hero, act: int, target: int = 0) -> Dictionary:
@@ -1027,6 +1031,7 @@ static func _in_range(hero, bank: FishPail) -> bool:
 ## (в том числе после толчка волной) прерывает попытку до перевода денег.
 func tick(delta: float) -> void:
 	_watch(delta)
+	spy.tick(delta)
 	if _raiding.is_empty():
 		return
 	for uid in _raiding.keys():
@@ -1629,6 +1634,11 @@ static func _valid(y: Variant) -> bool:
 	# Сумма очков за вражду (by_sum_wins): необязательное поле, две неотрицательные суммы.
 	if y.has("sum") and (not _numbers(y["sum"], 2, WINDOW * MAX_POINTS) or y["sum"].size() != 2):
 		return false
+	# Лазутчик соседа (FairSpy): в какую ночь приходил и счёт вылазок «поймал, упустил».
+	if not y.get("spy_day", 0) is int or y.get("spy_day", 0) < 0:
+		return false
+	if y.has("spies") and (not _numbers(y["spies"], 2, 9999) or y["spies"].size() != 2):
+		return false
 	# Сосед проиграл вражду и ждёт места для роста (_grow_rivals): необязательная отметка.
 	if not y.get("beaten", false) is bool:
 		return false
@@ -1688,6 +1698,9 @@ func save_state() -> Dictionary:
 			"raided": _raided.keys(), "traded": _traded.keys(), "invited": _invited.keys(), "next": _next_id}
 	if not _trapped.is_empty():
 		out["trapped"] = _trapped.duplicate(true)
+	var held: Array = spy.held()
+	if not held.is_empty():
+		out["spy_held"] = held
 	return out
 
 
@@ -1748,6 +1761,7 @@ func restore(raw: Variant) -> void:
 	_invited = _flags(raw.get("invited"), legacy)
 	_raided = _flags(raw.get("raided"), false)
 	_trapped = _traps(raw.get("trapped"), loaded)
+	spy.restore(raw.get("spy_held"), _members)
 	_raiding.clear()
 	_absent.clear()
 	# Кто был впереди до сохранения, тому уже сказали (_tell_lead).

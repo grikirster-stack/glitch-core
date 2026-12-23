@@ -84,6 +84,32 @@ func _nearest(target: Vector2i, checked: Vector2i, steps: Dictionary) -> Vector2
 	return best
 
 
+## Откуда крадётся лазутчик соседа (FairSpy): под небом, в SPY_STEPS шагах от постройки, лучше со
+## стороны toward (−1 запад, 1 восток) и не рядом с героями (busy). Дороги с улицы нет — NOWHERE.
+func outpost(target: Vector2i, toward: int, busy: Array) -> Vector2i:
+	var steps: Dictionary = _walk_back(target)
+	var best: Vector2i = NOWHERE
+	var best_key: Vector4i = Vector4i.ZERO
+	for cell: Vector2i in steps:
+		var far: int = int(steps[cell])
+		# Обход помнит и клетки, с которых тень падает: лазутчик выходит с земли, а не с неба.
+		if far < Balance.SPY_STEPS_MIN or far > Balance.SPY_STEPS_MAX or not under_sky(cell) \
+				or not World.is_phantom_solid_cell(cell + Vector2i.DOWN):
+			continue
+		var other: int = 0 if toward == 0 or signi(cell.x - target.x) == toward else 1
+		# С крыши и с настила соседа он тоже дойдёт, но прыгать с высоты ему незачем: земля лучше.
+		var drop: int = maxi(0, absi(cell.y - target.y) - DROP_MAX / 2)
+		var key: Vector4i = Vector4i(other, absi(far - Balance.SPY_STEPS) + drop, cell.y, cell.x)
+		if best != NOWHERE and key >= best_key:
+			continue
+		if busy.any(func(at: Vector2i) -> bool: return maxi(absi(at.x - cell.x), absi(at.y - cell.y)) < Balance.SPY_HERO_GAP):
+			continue
+		if _fits(cell, target, steps):
+			best = cell
+			best_key = key
+	return best
+
+
 ## Доходит ли тень снаружи от cell до target.
 func leads(cell: Vector2i, target: Vector2i) -> bool:
 	var steps: Dictionary = _walk_back(target, NOWHERE, _high(cell, target))
