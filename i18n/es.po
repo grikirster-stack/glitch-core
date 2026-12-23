@@ -25299,6 +25299,10 @@ msgid "Набросок встанет зеркально."
 msgstr "El boceto se pondrá en espejo."
 
 #: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "Prisma en espejo: los rayos verde y azul cambiarán de lado."
+
+#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "El boceto se pondrá tal como está dibujado."
 
@@ -26183,6 +26187,22 @@ msgstr "¡El repostaje sigue!"
 #: scripts/world/voyage.gd
 msgid "Защищай котолёт!"
 msgstr "¡Defiende el gatocóptero!"
+
+#: scripts/world/voyage.gd
+msgid "Глюк шлёт новый отряд — встречай у котолёта!"
+msgstr "Glitch envía otra patrulla: ¡recíbela junto al gatocóptero!"
+
+#: scripts/world/voyage.gd
+msgid "Последний отряд Глюка! Продержись до полного бака!"
+msgstr "¡La última patrulla de Glitch! ¡Aguanta hasta llenar el depósito!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт заправляется"
+msgstr "El gatocóptero está repostando"
+
+#: scripts/world/voyage.gd
+msgid "тени ушли — собирайся в путь · бак %d%%"
+msgstr "las sombras se fueron: prepárate · depósito %d%%"
 
 #: scripts/world/voyage.gd
 msgid "Из руды сделай слитки для склада"
