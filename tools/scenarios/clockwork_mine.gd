@@ -9,7 +9,7 @@ extends ScenarioBase
 ##    следующий пуск уводит котика рядом ниже;
 ##  * страница тетради: рычаг выключен — стоит, включён — мигалка пускает его ряд за рядом;
 ##  * замер: PLACES мест на глубине DEEP_MIN…DEEP_MAX — сколько клеток и руды за одну установку и
-##    сколько секунд те же клетки копал бы герой. Числа — в docs/economy.md.
+##    сколько секунд те же клетки копал бы герой. Числа — в docs/logic.md.
 
 const DELVE: int = ClockworkConsole.Cmd.DELVE
 const FAIL: int = ClockworkConsole.St.FAIL
