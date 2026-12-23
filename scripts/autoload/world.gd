@@ -558,6 +558,9 @@ func generate(p_seed: int) -> void:
 		_freeze_water()
 	# --- 10a''+. Снежный край: готовый горнолыжный курорт котиков (без ГСЧ мира).
 	ski_resort = {}
+	if is_instance_valid(ski_posts):
+		ski_posts.queue_free()
+	ski_posts = null
 	if biome == "snow" and not WorldPack.active():
 		_place_ski_resort()
 	# --- 10a'''. Свой мир сервера: свои блоки в породе и на поверхности, постройки.
@@ -6652,6 +6655,8 @@ func save_state() -> Dictionary:
 		"village_mode": village_mode,
 		# Дорога в спрятанный Мурград уже проложена в клетках этого мира (VILLAGE_WAY).
 		"village_way": VILLAGE_WAY,
+		# Проходы под курортом уже открыты в клетках этого мира (SKI_ARCHES).
+		"ski_arches": SKI_ARCHES,
 		# Раскладка Города котиков в клетках этого мира (CITY_LAYOUT; 0 — города нет).
 		"city": CITY_LAYOUT if city_span.x >= 0 else 0,
 		"tiles": tiles.duplicate(),
@@ -9506,8 +9511,16 @@ func _freeze_water() -> void:
 ##           трамплин ◢◢ (x0+24, x0+25) на опоре x0+25; край — x0+26;
 ##   x0+45…49 посадочный склон ◣ (пять клеток до земли), за ним — ровный снег и табло;
 ##   x0+58   лифт: опоры внизу и вверху, башня x0+59. Канат над всем курортом.
+##   Внизу каждого столба — проход (SKI_POSTS, SKI_ARCH): дорога по земле идёт под курортом.
 const SKI_WIDTH: int = 62          # от x0−1 до x0+60
 const SKI_TOP: int = 16            # площадка старта — на столько выше пола
+## Столбы от пола до верха, x от x0. Раньше стояли до самой земли, и пешком курорт было не пройти:
+## стрелка поручения вела сквозь стену, а влезешь по столбу старта — упрёшься головой в площадку.
+const SKI_POSTS: Array[int] = [7, 12, 16, 20, 25, 59]
+const SKI_ARCH: int = 3            # высота прохода; верх держат стальные стойки (SkiPosts), сквозь них ходят
+## Номер переделки в файле мира: меньше — проходы пробиваем при загрузке (refit_ski_arches).
+const SKI_ARCHES: int = 1
+var ski_posts: SkiPosts = null     # рисунок стоек
 var ski_resort: Dictionary = {}    # {"x0", "gy", "rect", "pylons": [A, B, C, D]} — нет курорта: {}
 
 
@@ -9554,6 +9567,13 @@ func _place_ski_resort() -> void:
 	# Башня лифта (верх — на две клетки ниже станции: там остановки нет, это угол).
 	for y in range(top + 2, gy):
 		set_tile_raw(x0 + 59, y, IDs.T.STONE)
+	# Проходы внизу столбов и стойки в них.
+	for x in SKI_POSTS:
+		for y in range(gy - SKI_ARCH, gy):
+			set_tile_raw(x0 + x, y, IDs.T.AIR)
+	ski_posts = SkiPosts.new()
+	ski_posts.setup(x0, gy)
+	add_world_node(ski_posts)
 	# Канатка: перрон — старт (остановка) — над трамплином — лифт — дно.
 	var pa: Vector2i = Vector2i(x0, gy - 1)
 	var pb: Vector2i = Vector2i(x0, top - 1)
@@ -9582,6 +9602,26 @@ func _place_ski_resort() -> void:
 			Tr.s("Горнолыжный курорт — в %d шагах: склон, трамплин и канатка") % absi(x0 - W / 2))
 	ski_resort = {"x0": x0, "gy": gy, "rect": Rect2i(x0 - 1, top - 4, SKI_WIDTH, SKI_TOP + 5),
 			"pylons": [pa, pb, pc, pd]}
+
+
+## Загрузка файла, записанного до проходов (SKI_ARCHES): открываем их в мире из файла. Только
+## столбы, которые стоят как построены; где игрок перестроил — не трогаем. Сколько клеток изменилось.
+func refit_ski_arches() -> int:
+	if ski_resort.is_empty():
+		return 0
+	var changed: int = 0
+	for x in SKI_POSTS:
+		var px: int = int(ski_resort["x0"]) + x
+		var gy: int = int(ski_resort["gy"])
+		var whole: bool = true
+		for y in range(gy - SKI_ARCH - 1, gy):
+			whole = whole and get_tile(px, y) == IDs.T.STONE
+		if not whole:
+			continue
+		for y in range(gy - SKI_ARCH, gy):
+			set_tile(px, y, IDs.T.AIR)
+			changed += 1
+	return changed
 
 
 ## Место курорта: (x0, пол) или (−1, −1). С другой стороны лагеря от Мурграда, не
