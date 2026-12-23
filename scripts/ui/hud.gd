@@ -461,6 +461,10 @@ const CONTROLS_SEC: float = 22.0
 ## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти. Телефон — TOUCH_HINTS.
 const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"   # i18n: таблица
 const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"   # i18n: таблица
+## Сколько подъёмов по стене — и плашка о них больше не нужна; насколько глубже травы и ниже цели
+## карточки стоит котик, чтобы её показать (клеток).
+const HINT_CLIMB_TIMES: int = 3
+const HINT_CLIMB_DEPTH: int = 5
 const HINT_REPAIR: String = "Удерживай [E] с камнем или хламом"   # i18n: таблица
 const HINT_LOAD: String = "[E] — загрузить в постройку"   # i18n: таблица
 ## Хвост подсказки: к своему действию E машины добавляется разбор.
@@ -1091,6 +1095,22 @@ func _update_hint(delta: float) -> void:
 	_set_hint(_compute_hint(pos))
 
 
+## Карточка ведёт наверх (к жителю, домой), а котик внизу шахты: 21 клетка по стене — четыре
+## секунды, если знать про присоски. Плашка о них была только в щели шириной в одну клетку и с пустой лапой:
+## в трёх прогонах «Снега» (сиды 31337, 777, 12345) — ни разу, вместо неё — «пора спать» и
+## «поставить» (#1516). Что делать с сачком, склянкой, зельем в лапе, игрок узнаёт только из плашки:
+## их она не закрывает.
+func _climb_due(tg: Dictionary) -> bool:
+	if not player.on_ground or player.wall_climbs >= HINT_CLIMB_TIMES or player.is_shaped() or player.is_mole() \
+			or player.is_squirrel() or player.is_lizard() or not card_at.is_finite() or player.under_liana():
+		return false
+	if not tg.is_empty() and String(tg["kind"]) != player.ET_PLANT:
+		return false
+	var here: Vector2i = World.world_to_cell(player.global_position)
+	return here.y > World.surface[clampi(here.x, 0, World.W - 1)] + HINT_CLIMB_DEPTH \
+			and World.world_to_cell(card_at).y < here.y - HINT_CLIMB_DEPTH
+
+
 ## Копает или строит: нижняя плашка мешает и гаснет.
 func _player_acting() -> bool:
 	if player == null:
@@ -1438,6 +1458,10 @@ func _hint_for(_pos: Vector2) -> String:
 			and (worm_px <= WORM_HINT_CLOSE or tg.is_empty() or String(tg["kind"]) == player.ET_PLANT):
 		_hint_target = Rect2()
 		return tr(HINT_WORM_LAMP if player.inv.count_of(IDs.I.LAMP) > 0 else HINT_WORM_HIT)
+	# Карточка зовёт наверх, а котик на дне своей шахты: как вылезти — важнее «поставить» и «пора спать».
+	if (place == "" or place == tr(HINT_PLACE) or place == tr(HINT_PLANT)) and _climb_due(tg):
+		_hint_target = Rect2()
+		return tr(HINT_HOLE)
 	# Курсор на своей машине, а в руке предмет: E у неё ничего не делает, но [X]
 	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
 	# забор было не найти: «поставили два смесителя, а убрать не получается»
