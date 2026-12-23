@@ -12622,8 +12622,8 @@ msgid "Здесь в чате только готовые фразы — бук�
 msgstr "Bu sohbette yalnızca hazır cümleler var — ekranda harf yok. Noktalarla çiz!"
 
 #: scripts/machines/light_screen.gd
-msgid "Экран · [E] — написать и нарисовать · свет печатает буквы"
-msgstr "Ekran · [E] — yaz ve çiz · ışık harf yazar"
+msgid "Экран · [E] — написать · свет печатает буквы"
+msgstr "Ekran · [E] — yaz · ışık harf yazar"
 
 #: scripts/machines/machine_base.gd
 msgid "Почини камнем или хламом"

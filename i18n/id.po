@@ -12609,8 +12609,8 @@ msgid "Здесь в чате только готовые фразы — бук�
 msgstr "Di obrolan ini hanya ada kalimat siap pakai — layar tanpa huruf. Gambarlah dengan titik!"
 
 #: scripts/machines/light_screen.gd
-msgid "Экран · [E] — написать и нарисовать · свет печатает буквы"
-msgstr "Layar · [E] — menulis dan menggambar · cahaya mengetik huruf"
+msgid "Экран · [E] — написать · свет печатает буквы"
+msgstr "Layar · [E] — menulis · cahaya mengetik huruf"
 
 #: scripts/machines/machine_base.gd
 msgid "Почини камнем или хламом"
