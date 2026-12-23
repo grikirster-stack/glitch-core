@@ -1212,6 +1212,9 @@ func _put() -> int:
 		# Кормушка червя помнит, из какого сундука её кормят без хозяина (счёт запаса, В9б).
 		if m is WormFeeder and left < hold_n:
 			(m as WormFeeder).fed_from(hold_from)
+	# Пустил луч, и груз принят в дело (не просто переложен в сундук) — очки ярмарки (ADR-036).
+	if left < hold_n and bool(run_stats.get("beam", false)) and (not m is Chest or m is OrderBox):
+		Game.fair.note_light(placed_by)
 	hold_n = clampi(left, 0, hold_n)
 	if hold_n <= 0:
 		hold_id = IDs.I.NONE

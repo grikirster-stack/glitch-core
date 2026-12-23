@@ -79,12 +79,15 @@ func _score_math() -> void:
 								break
 						var actual: Dictionary = Fair.tally(cash, focus)
 						matching = matching and actual["score"] == expected and actual["more"] == more
+						# Автоматика (ADR-036): второй раз за смену — +3, но только при плюсе.
+						matching = matching and Fair.points(cash + [1], focus) == expected \
+								and Fair.points(cash + [2], focus) == expected + (3 if surplus > 0 else 0)
 	ok("прогноз и подсказка проверены на 2625 сочетаниях доходов, зарплат и выбора", matching)
 	var capped: Dictionary = Fair.tally([12, 2, 0, 4], 0)
 	ok("лимит очков не обрезает реальный остаток", capped == {
-			"gross": 14, "net": 10, "counted": 8, "bonus": 6, "score": 18, "more": 0})
+			"gross": 14, "net": 10, "counted": 8, "bonus": 6, "light": 0, "score": 18, "more": 0})
 	ok("убыточный зачёт, несмотря на остаток рыбок", Fair.tally([8, 0, 0, 6], 0) == {
-			"gross": 8, "net": 2, "counted": 6, "bonus": 0, "score": 0, "more": -1})
+			"gross": 8, "net": 2, "counted": 6, "bonus": 0, "light": 0, "score": 0, "more": -1})
 
 
 func _rank_math() -> void:
@@ -134,7 +137,8 @@ func _rank_plan() -> void:
 				for wages in [0, 2, 5, 12, 18]:
 					for focus in 3:
 						matching = _check_plan([pond, shop, mail, wages], focus) and matching
-						tried += 9
+						matching = _check_plan([pond, shop, mail, wages, 2], focus) and matching
+						tried += 18
 	ok("минимум рыбок проверен полным перебором: %d запросов" % tried, matching)
 	ok("с учётом потолка нужны обе линии, а предел в 60 очков не перепрыгнуть",
 			Fair.catchup_plan([4, 2, 0, 2], 0, 26) == [2, 1, 0]
@@ -151,7 +155,7 @@ func _check_plan(cash: Array, focus: int) -> bool:
 	for a in range(int(room[0]) + 1):
 		for b in range(int(room[1]) + 1):
 			for c in range(int(room[2]) + 1):
-				var score: int = Fair.points([cash[0] + a, cash[1] + b, cash[2] + c, cash[3]], focus)
+				var score: int = Fair.points([cash[0] + a, cash[1] + b, cash[2] + c, cash[3]] + cash.slice(4), focus)
 				for i in goals.size():
 					if score >= int(goals[i]):
 						best[i] = mini(int(best[i]), a + b + c)
@@ -183,7 +187,8 @@ func _round_math() -> void:
 					for focus in 3:
 						for lane_mask in range(Fair.ALL_LANES + 1):
 							matching = _check_round_plan([pond, shop, mail, wages], focus, lane_mask) and matching
-							tried += 48
+							matching = _check_round_plan([pond, shop, mail, wages, 2], focus, lane_mask) and matching
+							tried += 96
 	ok("планы победы и удержания совпали с перебором по всем наборам дел: %d запросов" % tried, matching)
 	var cash := [4, 2, 0, 2]
 	ok("пруд экономит рыбку против прилавка, но не против почты",
@@ -231,7 +236,7 @@ func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 			room[lane] = 0
 	var unreachable: int = 19
 	var cheapest := PackedInt32Array()
-	cheapest.resize(61)
+	cheapest.resize(Fair.MAX_POINTS + 1)
 	cheapest.fill(unreachable)
 	var with_bonus: PackedInt32Array = cheapest.duplicate()
 	var without_bonus: PackedInt32Array = cheapest.duplicate()
@@ -241,16 +246,16 @@ func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 				var payouts: Array = [cash[0] + a, cash[1] + b, cash[2] + c]
 				var surplus: int = mini(6, payouts[0]) + mini(6, payouts[1]) + mini(6, payouts[2]) - int(cash[3])
 				var bonus: bool = surplus > 0 and int(payouts[focus]) >= 3
-				var score: int = 3 * maxi(0, surplus) + (6 if bonus else 0)
+				var score: int = 3 * maxi(0, surplus) + (6 if bonus else 0) + (3 if surplus > 0 and cash.size() > 4 else 0)
 				cheapest[score] = mini(cheapest[score], a + b + c)
 				if bonus:
 					with_bonus[score] = mini(with_bonus[score], a + b + c)
 				else:
 					without_bonus[score] = mini(without_bonus[score], a + b + c)
-	for score in range(59, -1, -1):
+	for score in range(Fair.MAX_POINTS - 1, -1, -1):
 		cheapest[score] = mini(cheapest[score], cheapest[score + 1])
 	for rival_score in [0, 9, 15, 21, 45, 60]:
-		var strict_cost: int = cheapest[rival_score + 1] if rival_score < 60 else unreachable
+		var strict_cost: int = cheapest[rival_score + 1]
 		for rival_focus in 4:
 			var can_tie: bool = rival_score > 0 and [1, 2, 0][focus] == rival_focus
 			var tie_cost: int = with_bonus[rival_score] if can_tie else unreachable

@@ -21857,6 +21857,10 @@ msgid "Заправь котолёт (Радужное ядро рядом), п�
 msgstr "Abasteça o gatocóptero (o Núcleo Arco-Íris está perto), depois todos a bordo — e o botão vermelho."
 
 #: scripts/ui/storage_panel.gd
+msgid "Из рюкзака на склад: %s"
+msgstr "Da mochila para o armazém: %s"
+
+#: scripts/ui/storage_panel.gd
 msgid "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!"
 msgstr "Ponha a carga nos baús perto do quadro (até %d quadrados). Carreguem juntos!"
 
@@ -21905,20 +21909,17 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "CONSTRUIR O GATOCÓPTERO!"
 
 #: scripts/ui/storage_panel.gd
-msgid "Из рюкзака на склад: %s"
-msgstr "Da mochila para o armazém: %s"
-
-#: scripts/ui/storage_panel.gd
-msgid "СЛОЖИТЬ ГРУЗ!"
-msgstr "DEIXAR A CARGA!"
-
-#: scripts/ui/storage_panel.gd
+#: scripts/world/voyage.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Ponha baús perto do quadro — esse é o armazém."
 
 #: scripts/ui/storage_panel.gd
 msgid "СКЛАД — груз для котолёта"
 msgstr "ARMAZÉM — carga para o gatocóptero"
+
+#: scripts/ui/storage_panel.gd
+msgid "СЛОЖИТЬ ГРУЗ!"
+msgstr "DEIXAR A CARGA!"
 
 #: scripts/ui/storage_panel.gd
 msgid "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже."
@@ -22995,6 +22996,14 @@ msgid ": сама не заведётся — поймай двух малько
 msgstr ": não aparecem sozinhos — pesque dois peixinhos com um balde de água e solte aqui"
 
 #: scripts/world/farm_board.gd
+msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
+msgstr "A automação agiu %d de %d vezes. Mais uma e +%d pts."
+
+#: scripts/world/farm_board.gd
+msgid "Автоматика: +%d очка за смену в плюсе, если датчик «ЯЩИК» или «ПУСТО» сам сменил приказ котику или заводной котик по лучу довёз груз — всего %d раза."
+msgstr "Automação: +%d pts por turno com lucro se um sensor CAIXA ou VAZIO mudar sozinho a ordem de um gatinho, ou se um gatinho de corda ligado por um raio entregar carga — %d vezes ao todo."
+
+#: scripts/world/farm_board.gd
 msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "As linhas claras mostram como estava quando você estava por perto: chegue mais perto para ver como está agora."
 
@@ -23061,6 +23070,14 @@ msgstr "Ninguém está acima de você. O recorde da sua fazenda é de %d pts: su
 #: scripts/world/farm_board.gd
 msgid "ГОНДОЛЫ"
 msgstr "GÔNDOLAS"
+
+#: scripts/world/farm_board.gd
+msgid "Двор работает сам · автоматика +%d очка."
+msgstr "A fazenda funciona sozinha · automação +%d pts."
+
+#: scripts/world/farm_board.gd
+msgid "Двор работает сам, но +%d очка дадут, только если смена выйдет в плюс."
+msgstr "A fazenda funciona sozinha, mas os +%d pts só contam se o turno der lucro."
 
 #: scripts/world/farm_board.gd
 msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
@@ -25416,6 +25433,10 @@ msgid "Ярмарка · 0 очк. за смену: у удочки нет ры�
 msgstr "Feira · 0 pontos neste turno: sua vara não tem pescador. Liberte um gatinho à noite e ele pescará sozinho."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · двор работает сам! Автоматика: +%d очка, если смена выйдет в плюс."
+msgstr "Feira · a fazenda funciona sozinha! Automação: +%d pts se o turno der lucro."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Feira · %d pontos neste turno. Resultados e desafios no diário da fazenda."
 
@@ -25790,32 +25811,12 @@ msgid "Билет в трюме! Котолёт летит в мир «%s»: с�
 msgstr "A passagem está no porão! O gatocóptero voa para o mundo “%s”: entre na cabine, e o botão vermelho."
 
 #: scripts/world/voyage.gd
-msgid "В сундук · %s"
-msgstr "No baú · %s"
-
-#: scripts/world/voyage.gd
-msgid "Сложено на склад: %s. Груз %d/%d."
-msgstr "Guardado no armazém: %s. Carga %d/%d."
-
-#: scripts/world/voyage.gd
-msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
-msgstr "Guardado: %s. Não cabe mais — coloque outro baú ao lado do quadro."
-
-#: scripts/world/voyage.gd
 msgid "В рюкзаке нет груза из списка."
 msgstr "Não há carga da lista na mochila."
 
 #: scripts/world/voyage.gd
-msgid "Сундуки склада полны — поставь ещё один рядом с доской."
-msgstr "Os baús do armazém estão cheios — coloque mais um ao lado do quadro."
-
-#: scripts/world/voyage.gd
-msgid "Подойди к доске склада."
-msgstr "Chegue perto do quadro do armazém."
-
-#: scripts/world/voyage.gd
-msgid "Открой доску · %s"
-msgstr "Abra o quadro · %s"
+msgid "В сундук · %s"
+msgstr "No baú · %s"
 
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
@@ -26057,6 +26058,10 @@ msgid "Освободи небо над котолётом"
 msgstr "Libere o céu sobre o gatocóptero"
 
 #: scripts/world/voyage.gd
+msgid "Открой доску · %s"
+msgstr "Abra o quadro · %s"
+
+#: scripts/world/voyage.gd
 msgid "Отнеси жителям"
 msgstr "Leve aos moradores"
 
@@ -26083,6 +26088,10 @@ msgstr "Barraca de acampamento"
 #: scripts/world/voyage.gd
 msgid "Перенеси ядро к котолёту"
 msgstr "Leve o núcleo até o gatocóptero"
+
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Chegue perto do quadro do armazém."
 
 #: scripts/world/voyage.gd
 msgid "Поручение · %s"
@@ -26174,6 +26183,14 @@ msgid "Сделай доску склада"
 msgstr "Faça um quadro de armazém"
 
 #: scripts/world/voyage.gd
+msgid "Сложено на склад: %s. Груз %d/%d."
+msgstr "Guardado no armazém: %s. Carga %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Сложено: %s. Больше не влезло — поставь ещё сундук у доски."
+msgstr "Guardado: %s. Não cabe mais — coloque outro baú ao lado do quadro."
+
+#: scripts/world/voyage.gd
 msgid "Сначала открой маршрут в другой биом."
 msgstr "Primeiro abra uma rota para outra terra."
 
@@ -26200,6 +26217,10 @@ msgstr "Corte um cogumelo gigante e pegue os troncos"
 #: scripts/world/voyage.gd
 msgid "Сруби дерево и подбери брёвна"
 msgstr "Corte uma árvore e pegue os troncos"
+
+#: scripts/world/voyage.gd
+msgid "Сундуки склада полны — поставь ещё один рядом с доской."
+msgstr "Os baús do armazém estão cheios — coloque mais um ao lado do quadro."
 
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"

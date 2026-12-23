@@ -15,7 +15,12 @@ const INCOME_CAP := 6
 const POINTS_PER_FISH := 3
 const FOCUS_MIN := 3
 const FOCUS_POINTS := 6
-const MAX_POINTS := 3 * INCOME_CAP * POINTS_PER_FISH + FOCUS_POINTS
+## Двор на автоматике (ADR-036): столько очков, если за смену свет сам отдал хозяйству хотя бы
+## LIGHT_NEED приказов (note_light). Кратно POINTS_PER_FISH: стоит как одна рыбка в зачёт, поэтому
+## строить схемы приятно, но не обязательно.
+const LIGHT_POINTS := 3
+const LIGHT_NEED := 2
+const MAX_POINTS := 3 * INCOME_CAP * POINTS_PER_FISH + FOCUS_POINTS + LIGHT_POINTS
 const ANGLER := 1
 const MERCHANT := 2
 const MAX_YARDS := 64
@@ -80,6 +85,17 @@ static func _yard(id: int, nick: String, focus: int = 0) -> Dictionary:
 			"raider": "", "taken": 0, "raid_day": 0, "raid_rest": false, "raid_mode": RaidMode.SAFE}
 
 
+## Сколько раз за смену автоматика сработала сама: необязательное пятое число книги смены. Его нет —
+## ни разу (и в книгах старых сохранений).
+static func light_runs(cash: Array) -> int:
+	return int(cash[4]) if cash.size() > 4 else 0
+
+
+## Очки за автоматику по книге смены, если смена вышла в плюс.
+static func light_points(cash: Array) -> int:
+	return LIGHT_POINTS if light_runs(cash) >= LIGHT_NEED else 0
+
+
 ## Одна смета для закрытия смены и прогноза в журнале. Цены и реальные выплаты не меняются.
 static func tally(cash: Array, focus: int) -> Dictionary:
 	var gross: int = 0
@@ -91,13 +107,14 @@ static func tally(cash: Array, focus: int) -> Dictionary:
 	var counted_net: int = counted - wages
 	var focus_cash: int = int(cash[focus])
 	var bonus: int = FOCUS_POINTS if counted_net > 0 and focus_cash >= FOCUS_MIN else 0
+	var light: int = light_points(cash) if counted_net > 0 else 0
 	# Сколько не хватает именно по выбранному делу при нынешних зарплатах.
 	# Если упёрлись в его потолок, заработок можно добавить в другом деле.
 	var more: int = maxi(0, maxi(FOCUS_MIN - focus_cash, 1 - counted_net))
 	if more > maxi(0, INCOME_CAP - focus_cash):
 		more = -1
-	return {"gross": gross, "net": gross - wages, "counted": counted, "bonus": bonus,
-			"score": maxi(0, counted_net) * POINTS_PER_FISH + bonus, "more": more}
+	return {"gross": gross, "net": gross - wages, "counted": counted, "bonus": bonus, "light": light,
+			"score": maxi(0, counted_net) * POINTS_PER_FISH + bonus + light, "more": more}
 
 
 static func points(cash: Array, focus: int) -> int:
@@ -141,9 +158,11 @@ static func catchup_plan(cash: Array, focus: int, shift_points: int, lane_mask: 
 		var counted: int = mini(INCOME_CAP, int(cash[lane]))
 		counted_surplus += counted
 		capacity.append(INCOME_CAP - counted if lane_mask & (1 << lane) else 0)
-	var plain: int = ceili(float(shift_points) / POINTS_PER_FISH) - counted_surplus
+	# Очки за автоматику уже заработаны, но дают их, как и бонус дела, только при плюсе.
+	var need: int = shift_points - light_points(cash)
+	var plain: int = maxi(1, ceili(float(need) / POINTS_PER_FISH)) - counted_surplus
 	var focus_fish: int = maxi(0, FOCUS_MIN - int(cash[focus]))
-	var with_bonus: int = maxi(1, ceili(float(shift_points - FOCUS_POINTS) / POINTS_PER_FISH)) - counted_surplus
+	var with_bonus: int = maxi(1, ceili(float(need - FOCUS_POINTS) / POINTS_PER_FISH)) - counted_surplus
 	with_bonus = maxi(focus_fish, with_bonus)
 	var use_bonus: bool = focus_fish <= int(capacity[focus]) and with_bonus <= plain
 	var best: int = with_bonus if use_bonus else plain
@@ -230,6 +249,33 @@ func record(uid: int, lane: String, amount: int) -> void:
 	var cash: Array = _yards[id]["cash"]
 	cash[i] = mini(9999, int(cash[i]) + amount)
 	_dirty = true
+
+
+## Чья постройка с отметкой owner. 0 — одиночная игра; мир потом открыли по сети — это постройки
+## самого хозяина мира, а не ничьи.
+static func keeper(owner: int) -> int:
+	return owner if owner != 0 else WormPets.uid_of(Game.local_player)
+
+
+## Автоматика двора owner сработала сама (хост): датчик у хозяйства переключил приказ рабочему месту
+## (Workplace.beam_reset_inputs) или заводной котик, пущенный лучом, довёз груз
+## (ClockworkConsole._put). Рычаг и лента, пущенная рукой, не считаются. Не участник ярмарки ничего
+## не заметит.
+func note_light(owner: int) -> void:
+	var uid: int = keeper(owner)
+	if not _members.has(uid) or not Net.is_authority() or not available():
+		return
+	var id: int = _members[uid]
+	var cash: Array = _yards[id]["cash"]
+	var runs: int = light_runs(cash)
+	if runs >= LIGHT_NEED:
+		return
+	if cash.size() < 5:
+		cash.append(0)
+	cash[4] = runs + 1
+	_dirty = true
+	if light_points(cash) > 0 and _yards[id]["ready"]:
+		_notify(id, Tr.pack("Ярмарка · двор работает сам! Автоматика: +%d очка, если смена выйдет в плюс.", [LIGHT_POINTS]))
 
 
 ## Старт, возврат и изменение места в ящике могут изменить совет без новых очков.
@@ -1493,7 +1539,9 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if not y.get("id") is int or y["id"] <= 0 or not _numbers(y.get("history"), WINDOW, MAX_POINTS):
 		return false
-	if not y.get("ready") is bool or not _numbers(y.get("cash"), 4, 9999) or y["cash"].size() != 4:
+	if not y.get("ready") is bool or not _numbers(y.get("cash"), 5, 9999) or y["cash"].size() < 4:
+		return false
+	if light_runs(y["cash"]) > LIGHT_NEED:
 		return false
 	if not y.get("raider", "") is String or y.get("raider", "").length() > 16 \
 			or not y.get("taken", 0) is int or y.get("taken", 0) < 0 or y.get("taken", 0) > RAID_MAX \

@@ -216,6 +216,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# остаётся в копилках хозяина.
 			"fair": {"income_cap": Game.NeighborFair.INCOME_CAP, "points_per_fish": Game.NeighborFair.POINTS_PER_FISH,
 				"focus_min": Game.NeighborFair.FOCUS_MIN, "focus_points": Game.NeighborFair.FOCUS_POINTS,
+				"light_points": Game.NeighborFair.LIGHT_POINTS, "light_need": Game.NeighborFair.LIGHT_NEED,
 				"window": Game.NeighborFair.WINDOW, "raid_max": Game.NeighborFair.RAID_MAX,
 				"raid_reserve": Game.NeighborFair.RAID_RESERVE, "pay": Balance.WORKER_PAY},
 			# Кирка-коготь (docs/cats.md): во сколько раз быстрее копка по ступеням ([предмет,
