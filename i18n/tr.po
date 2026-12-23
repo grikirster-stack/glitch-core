@@ -26071,6 +26071,10 @@ msgstr "damarlar %d derinlikten başlar, sen %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "burada kazılmaz — oku izle"
 
+#: scripts/world/ore_goal.gd
+msgid "вниз по лиане — жилы под землёй"
+msgstr "sarmaşıktan aşağı — damarlar yerin altında"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "kodda oyunun bu sürümünün bildiği blok yok"
@@ -26444,6 +26448,10 @@ msgstr "Sandığa · %s"
 #: scripts/world/voyage.gd
 msgid "В сундук · %s %d/%d"
 msgstr "Sandığa · %s %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Yukarı, sarmaşığa"
 
 #: scripts/world/voyage.gd
 msgid "Вверх по лиане"

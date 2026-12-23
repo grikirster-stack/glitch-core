@@ -108,6 +108,9 @@ static func aim_at(p, item: int) -> Vector2:
 	var vein: Vector2 = seen_at(p, item)
 	if vein != Vector2.INF or not VEIN.has(item) or p == null or not is_instance_valid(p):
 		return vein
+	var down: Vector2i = World.way_down(World.world_to_cell(p.global_position))
+	if down.x >= 0:
+		return World.cell_to_world(down)
 	var cell: Vector2i = _way_off(p, item)
 	return World.cell_to_world(cell) if cell.x >= 0 else Vector2.INF
 
@@ -229,9 +232,11 @@ static func _top(x: int) -> int:
 static func words(p, item: int) -> String:
 	if not VEIN.has(item) or p == null or not is_instance_valid(p):
 		return ""
+	var at: Vector2i = World.world_to_cell(p.global_position)
+	if World.way_down(at).x >= 0:   # на острове «жилы — с глубины 8, ты на 0», а под лапами — обрыв
+		return Tr.s("вниз по лиане — жилы под землёй")
 	if seen_at(p, item) != Vector2.INF:
 		return Tr.s("жила уже видна — иди по стрелке")
-	var at: Vector2i = World.world_to_cell(p.global_position)
 	var from: int = depth_from(item, at.x)
 	var now: int = maxi(0, at.y - _top(at.x))
 	if now >= from:
