@@ -4,13 +4,15 @@ extends RefCounted
 ## копилки SPY_WORK секунд и уносит одну рыбку — в копилку соседа. Коснулся его или прогнал чем
 ## угодно (импульс, сирена, сторож, взрыв, плюх) — рыбка вернулась, а сосед откупается.
 ##
-## Замок (красный луч на копилке, ADR-036) оставляет лазутчика ни с чем. Рыбки только переходят от
+## Замок (красный луч на копилке, ADR-036) оставляет лазутчика ни с чем, а замок, который захлопнулся
+## уже у него за спиной, ловит его сам — это световой капкан (_trapped). Рыбки только переходят от
 ## двора к двору, очки ярмарки не меняются. Кто не враждует с соседом, лазутчика не увидит никогда.
 ##
 ## Живёт у NeighborFair на хосте. Тело — обычный Phantom с полем spy: ходит он сам, а куда и когда,
 ## решает эта книга заданий. Клиент видит марионетку и строки ленты.
 
 const Sites = preload("res://scripts/world/fair_yards.gd")
+const Marks = preload("res://scripts/world/fair_marks.gd")
 
 enum St { SNEAK, WORK, RUN, LEAVE, CAUGHT }
 
@@ -20,7 +22,8 @@ const CROWDED: float = 5.0
 ## Лазутчик скрылся или ушёл: тает столько секунд.
 const FADE: float = 1.0
 
-## uid хозяина копилки → задание: id двора, rival, phantom, bank, held, state, t.
+## uid хозяина копилки → задание: id двора, rival, phantom, bank, held, state, t, calm (сколько секунд
+## копилка подряд стоит без замка).
 var jobs: Dictionary = {}
 var _look_t: float = 0.0
 var _fresh: bool = true
@@ -145,7 +148,7 @@ func _launch(uid: int, y: Dictionary, bank: FishPail, spot: Vector2i, hero: Node
 	p.global_position = World.cell_to_world(spot)
 	p.spawn_point = p.global_position
 	jobs[uid] = {"id": int(y["id"]), "rival": p.spy, "phantom": p, "bank": bank, "held": 0,
-			"state": St.SNEAK, "t": Balance.SPY_PATIENCE}
+			"state": St.SNEAK, "t": Balance.SPY_PATIENCE, "calm": 0.0}
 	return true
 
 
@@ -181,6 +184,9 @@ func _step(uid: int, job: Dictionary, delta: float) -> void:
 		return
 	var bank = job["bank"]
 	var stands: bool = is_instance_valid(bank) and not bank.is_queued_for_deletion()
+	if _trapped(job, bank if stands else null, delta):
+		caught(p, bank.global_position, true)
+		return
 	match int(job["state"]):
 		St.SNEAK:
 			if not stands or job["t"] <= 0.0:
@@ -198,6 +204,17 @@ func _step(uid: int, job: Dictionary, delta: float) -> void:
 		St.RUN, St.LEAVE:
 			if job["t"] <= 0.0:
 				_slip(uid, job, p)
+
+
+## Копилка стояла открытой, лазутчик уже возится у неё — и тут замок захлопнулся: датчик с задержкой,
+## рычаг, всё равно что. Замок горел раньше или мигает — это не капкан: лазутчик просто уйдёт.
+static func _trapped(job: Dictionary, bank: FishPail, delta: float) -> bool:
+	if bank == null or not bank.locked:
+		job["calm"] += delta
+		return false
+	var snap: bool = int(job["state"]) == St.WORK and job["calm"] >= Balance.SPY_CALM
+	job["calm"] = 0.0
+	return snap
 
 
 ## Герой, который дотянулся до лазутчика.
@@ -262,8 +279,9 @@ func _vanish(uid: int, p: Phantom) -> void:
 # ------------------------------------------------------------------ ПОЙМАЛИ
 
 ## Лазутчика коснулись или прогнали (Phantom.drop_fish): рыбка назад, сосед откупается из своей
-## копилки — тем, что у него сверх зарплат. Второй раз за ту же вылазку не откупается.
-func caught(p: Phantom, from: Vector2 = Vector2.ZERO) -> void:
+## копилки — тем, что у него сверх зарплат. Второй раз за ту же вылазку не откупается. light — поймал
+## световой капкан.
+func caught(p: Phantom, from: Vector2 = Vector2.ZERO, light: bool = false) -> void:
 	for uid in jobs:
 		var job: Dictionary = jobs[uid]
 		if job["phantom"] != p:
@@ -281,18 +299,27 @@ func caught(p: Phantom, from: Vector2 = Vector2.ZERO) -> void:
 			_give_back(uid, job["bank"])
 		_score(uid, 0)
 		var name: String = Game.fair._rival_name(job["rival"])
-		var paid: int = _ransom(uid, job["rival"])
+		var paid: int = _ransom(uid, job["rival"], Balance.SPY_TRAP_RANSOM if light else Balance.SPY_RANSOM)
+		var y: Dictionary = Game.fair._yards[job["id"]]
+		if light:
+			Sfx.play_at("power", from, -6.0, 0.7)
+			Game.fair._notify(job["id"], Tr.pack("Световой капкан захлопнулся! %s откупается: тебе %s.", [name, FishPail.fishes_word(paid)])
+					if paid > 0 else Tr.pack("Световой капкан захлопнулся · %s. Твои рыбки на месте.", [name]))
+			Marks.give(y, Marks.CATCH)
+			Marks.give(y, Marks.LIGHT)
+			return
 		Game.fair._notify(job["id"], Tr.pack("Лазутчик пойман! %s откупается: тебе %s.", [name, FishPail.fishes_word(paid)])
 				if paid > 0 else Tr.pack("Лазутчик пойман · %s. Твои рыбки на месте.", [name]))
+		Marks.give(y, Marks.CATCH)
 		return
 
 
-func _ransom(uid: int, rival: int) -> int:
+func _ransom(uid: int, rival: int, most: int) -> int:
 	var bank: FishPail = rival_bank(rival)
 	var hero: Node2D = _hero(uid)
 	if bank == null or hero == null:
 		return 0
-	var n: int = mini(Balance.SPY_RANSOM, mini(bank.fish, Game.fair._raid_surplus([bank])))
+	var n: int = mini(most, mini(bank.fish, Game.fair._raid_surplus([bank])))
 	if n <= 0 or not bank.take(n):
 		return 0
 	Game.give_fish(hero, n, "", 0, "back")

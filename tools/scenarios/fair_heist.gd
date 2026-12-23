@@ -4,6 +4,8 @@ extends ScenarioBase
 ##  * вражда началась — на рассвете у копилки соседа встаёт замок: огонёк, мигалка, красный луч;
 ##  * E в три тёмные паузы — рыбки твои; одна пауза — одно нажатие; одна вылазка за ночь;
 ##  * E при красном — тревога и рыбка соседу; нечем платить — даром; ушёл — начинай заново;
+##  * сосед учится: удача — крючком и рыбкой больше (не больше двух), тревога — меньше; пять крючков
+##    дают значок «Тихие лапы»;
 ##  * постройки замка не крутятся, E по ним открывает тетрадь; сосед вырос — мигает быстрее;
 ##  * место занято — замка нет; сохранение помнит ночь и счёт; строки на шести языках.
 
@@ -42,6 +44,7 @@ func run() -> void:
 	await _built()
 	await _wins()
 	await _caught()
+	await _learns()
 	await _resets()
 	await _plate()
 	await _schemes()
@@ -68,7 +71,7 @@ func _feud(rival: int) -> void:
 	y["target"] = rival
 	y["focus"] = 0
 	y["ready"] = true
-	for key in ["spies", "heists", "heist_told"]:
+	for key in ["spies", "heists", "heist_told", "wise", "marks"]:
 		y.erase(key)
 
 
@@ -230,6 +233,40 @@ func _caught() -> void:
 			and _kind(bank) == Player.ET_HEIST, _notes())
 
 
+## Сосед учится: крючков и рыбок больше с каждой удачей, а тревога делает замок проще.
+func _learns() -> void:
+	_feud(Fair.ANGLER)
+	_pail.fish = 20
+	for step in Balance.HEIST_WISE + 1:
+		var hooks: int = Balance.HEIST_NEED + step
+		await _night()
+		var bank: FishPail = await _at(Fair.ANGLER)
+		var known: bool = Fair.Heist.hooks(_book()) == hooks and Fair.Heist.prize(_book()) == Balance.HEIST_FISH + step
+		for i in hooks - 1:
+			await _until(bank, false)
+			await _tap()
+		var before: int = _n()
+		bank.fish = 14
+		await _until(bank, false)
+		Game.fish_in_scenario = true
+		var purse: int = Game.shift_fish
+		await _tap()
+		var got: int = Game.shift_fish - purse
+		Game.fish_in_scenario = false
+		var last: bool = step == Balance.HEIST_WISE
+		ok("крючков %d — рыбок %d" % [hooks, hooks - 1], known and before == hooks - 1 and got == Balance.HEIST_FISH + step,
+				"%s · %d · %d · %s" % [known, before, got, _notes()])
+		ok("после удачи — %s" % ("значок «Тихие лапы», крючков больше некуда" if last else "сосед поумнел"),
+				int(_book()["wise"]) == mini(step + 1, Balance.HEIST_WISE) and note_has("Тихие лапы" if last else "поумнел")
+				and (int(_book().get("marks", 0)) == Fair.Heist.Marks.PAWS) == last, _notes())
+	await _night()
+	var again: FishPail = await _at(Fair.ANGLER)
+	await _until(again, true)
+	await _tap()
+	ok("попался — на замке крючком меньше, значок остался", int(_book()["wise"]) == Balance.HEIST_WISE - 1
+			and int(_book()["marks"]) == Fair.Heist.Marks.PAWS, str(_book().get("wise")))
+
+
 func _resets() -> void:
 	_feud(Fair.ANGLER)
 	await _night()
@@ -360,13 +397,15 @@ func _fits() -> void:
 			said.append(Tr.pack("Вылазка удалась! Из копилки соседа · %s — тебе %s.", [Tr.word(who), FishPail.fishes_word(2)]))
 			said.append(Tr.pack("Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s.", [Tr.word(who), FishPail.fishes_word(1)]))
 			said.append(Tr.pack("Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью.", [Tr.word(who)]))
+			said.append(Tr.pack("Сосед поумнел: теперь на замке крючков — %d, зато и рыбок — %d.", [5, 4]))
 			said.append(Tr.pack("В копилке соседа только зарплаты · %s. Загляни позже.", [Tr.word(who)]))
 		for one in said:
 			var shown: String = Tr.shown(one)
 			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
 				bad.append("%s: %s" % [lang, shown])
 		for key in [HUD.HINT_HEIST, HUD.HINT_HEIST_RED, "Твои вылазки · удалось %d · попался %d.",
-				"А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."]:
+				"А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои.",
+				"Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет."]:
 			if lang != "ru" and has_cyrillic(Tr.s(key)):
 				bad.append("%s: %s" % [lang, key])
 	Tr.set_language(language, false)
