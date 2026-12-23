@@ -766,6 +766,8 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.DYNAMITE, "Динамит", Color("#D8453A"), "dynamite", 10, "machine:Dynamite")   # i18n: таблица
 	_add_item_def(IDs.I.ATOM_BOMB, "Атомная бомба", Color("#E3DDCD"), "atom_bomb", 5, "machine:AtomBomb")   # i18n: таблица
 	_add_item_def(IDs.I.ATOM_GLASS, "Атомное стекло", Color("#7BD84A"), "block", 99, "tile:%d" % IDs.T.ATOM_GLASS)   # i18n: таблица
+	# Экран (docs/logic.md): матрица 8×8 точек — буква, рисунок; рядом — одно большое табло.
+	_add_item_def(IDs.I.SCREEN, "Экран", Color("#3FBF7F"), "mixer", 99, "machine:Screen")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1047,6 +1049,8 @@ func _build_recipes() -> void:
 			IDs.I.CRYSTAL: Balance.DYNAMITE_CRYSTAL}, "hand", 0.0, "", "blast")
 	_recipe(IDs.I.ATOM_BOMB, 1, {IDs.I.DYNAMITE: Balance.BOMB_DYNAMITE, IDs.I.IRON_INGOT: Balance.BOMB_IRON,
 			IDs.I.CRYSTAL: Balance.BOMB_CRYSTAL}, "hand", 0.0, "", "bomb")
+	# Экран (docs/logic.md): слово — это пять-десять штук, поэтому дёшево и сразу парой.
+	_recipe(IDs.I.SCREEN, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 2}, "hand", 0.0, "", "automation")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 

@@ -174,7 +174,9 @@ static func scheme(page: Dictionary) -> Dictionary:
 		return {}
 	var cells: Array = []
 	for c in safe["cells"]:
-		cells.append([c[0], c[1], c[2], c[4], c[5]])
+		# Что написано на экране — свой текст: в файл для друга идёт пустой экран.
+		var blank: bool = int(c[2]) == IDs.I.SCREEN
+		cells.append([c[0], c[1], c[2], -1 if blank else c[4], -1 if blank else c[5]])
 	return normalize({"kind": SCHEME, "cells": cells, "beams": safe["beams"]})
 
 
