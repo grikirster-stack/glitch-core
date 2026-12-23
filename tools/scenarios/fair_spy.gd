@@ -172,12 +172,22 @@ func _steals() -> void:
 	ok("унёс одну рыбку, и времени помешать хватало", took and _pail.fish == 19 and p.loot_fish == 1 and spent >= 10.0
 			and spent <= 30.0, "%.1f с" % spent)
 	ok("о краже сказано", note_has("стащил рыбку"), _notes())
-	ok("скрылся — рыбка у Снежка, счёт записан", await _gone() and _pail.fish == 19 and home.fish == 21 and _score() == [0, 1],
-			"%d · %d · %s" % [_pail.fish, home.fish, str(_score())])
+	await wait_until(func() -> bool: return float(Game.fair.spy.jobs[_uid]["t"]) <= 0.1, 20.0)
+	var paid: int = _in_a_tick(home, 20, 0.2)
+	ok("скрылся — рыбка у Снежка, счёт записан", paid == 1 and await _gone() and _pail.fish == 19 and _score() == [0, 1],
+			"%d · %d · %s" % [_pail.fish, paid, str(_score())])
 	ok("сказано, чем защититься", note_has("красный луч, сторож или сирена"), _notes())
 	ok("героя не ударил", player.hp >= hp0)
 	ok("второй раз за ночь не приходит", not await _comes())
 	player.invuln = 1.0e9
+
+
+## Один шаг лазутчика при has рыбках в копилке соседа: сколько в ней прибавилось. Соседи торгуют
+## и сами, поэтому считаем в том же такте: за время вылазки в копилку падает и своя выручка.
+func _in_a_tick(home: FishPail, has: int, delta: float = 0.0) -> int:
+	home.fish = has
+	Game.fair.spy.tick(delta)
+	return home.fish - has
 
 
 func _touched() -> void:
@@ -196,22 +206,23 @@ func _touched() -> void:
 	Game.fish_in_scenario = true
 	var purse: int = Game.shift_fish
 	stand_at_cell(World.world_to_cell(p.global_position))
-	var caught: bool = await wait_until(func() -> bool: return _score() == [1, 0], 2.0)
-	ok("коснулся с добычей — рыбка снова в копилке, сосед откупился", caught and _pail.fish == 20
-			and home.fish == 20 - Balance.SPY_RANSOM and note_has("откупается"), "%d · %d · %s" % [_pail.fish, home.fish, _notes()])
+	var paid: int = _in_a_tick(home, 20)
+	await wait(0.1)
+	ok("коснулся с добычей — рыбка снова в копилке, сосед откупился", _score() == [1, 0] and _pail.fish == 20
+			and paid == -Balance.SPY_RANSOM and note_has("откупается"), "%d · %d · %s" % [_pail.fish, paid, _notes()])
 	var now_purse: int = Game.shift_fish
 	Game.fish_in_scenario = false
 	ok("выкуп — в кошельке героя", now_purse == purse + Balance.SPY_RANSOM, "%d → %d" % [purse, now_purse])
 	ok("убежал и растаял, угля не оставил", await _gone(6.0))
 	# Сосед на мели: откупаться нечем, но рыбка всё равно на месте.
-	home.fish = 0
 	await _night()
 	await _comes()
 	p = _shadow()
 	if p != null:
 		stand_at_cell(World.world_to_cell(p.global_position))
+	paid = _in_a_tick(home, 0)
 	ok("у соседа пусто — пойман без выкупа", await wait_until(func() -> bool: return note_has("Твои рыбки на месте"), 2.0)
-			and home.fish == 0 and _pail.fish == 20, _notes())
+			and paid == 0 and _pail.fish == 20, _notes())
 	await _gone(6.0)
 
 
