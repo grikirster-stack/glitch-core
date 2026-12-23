@@ -21366,6 +21366,11 @@ msgstr "Sensor “PETI” tepat di samping celengan. Ia menunggu sampai tidak ad
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Датчик видит врага, но две задержки по 2 с дают ему подойти к копилке."
+msgstr "Sensor melihat musuh, tetapi dua penunda 2 dtk membiarkannya sampai ke celengan."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Датчик: E — режим «ВРАГ» (враг ближе 8 клеток)."
 msgstr "Sensor: E — mode “MUSUH” (musuh dalam 8 petak)."
 
@@ -21432,6 +21437,16 @@ msgstr "Pesanan belum penuh: lapak tutup, barangmu tidak dibeli orang."
 #: scripts/ui/scheme_book.gd
 msgid "Заказ не набран — работник сразу бежит к верстаку."
 msgstr "Pesanan belum penuh — pekerja langsung lari ke meja kerja."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок горел заранее или мигает — лазутчик не поверит и просто уйдёт."
+msgstr "Kalau gembok sudah menyala atau berkedip, mata-mata curiga dan pergi."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок захлопнулся, пока лазутчик возится, — пойман! Сосед платит три рыбки."
+msgstr "Gembok menutup saat mata-mata sibuk — tertangkap! Tetangga membayar tiga ikan."
 
 #: scripts/ui/scheme_book.gd
 msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
@@ -21531,6 +21546,11 @@ msgstr "Klik rancangan — buka   ↑↓ — gulir   N — tutup   J — jurnal"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Лазутчик полез в копилку — и замок захлопнулся у него за спиной."
+msgstr "Mata-mata merogoh celengan — dan gembok menutup di belakangnya."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Лампа мигает сама: луч то есть, то нет."
 msgstr "Lampu berkedip sendiri: sinar menyala, lalu padam."
 
@@ -21577,6 +21597,11 @@ msgstr "Lampu kedip di awal — melodi berbunyi sendiri. Ganti dengan tombol —
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
 msgstr "Lampu kedip memutar kucing lagi dan lagi selama sensor melihat kotak kosong."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огонёк уголь. Без схемы можно и рычагом — но не спи!"
+msgstr "Untuk malam, isi bara dengan batu bara. Tanpa rancangan, tuas juga bisa — tapi jangan tidur!"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21830,6 +21855,12 @@ msgstr "RANCANGAN DUNIA INI"
 #: scripts/ui/scheme_book.gd
 msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
 msgstr "Sinar menyalakan peledak saat pemain asing mendekati kebun."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+#: scripts/world/fair_marks.gd
+msgid "Световой капкан"
+msgstr "Jebakan cahaya"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23037,8 +23068,45 @@ msgid "Ночная вылазка! Копилка соседа · %s · шаг�
 msgstr "Misi malam! Celengan tetangga · %s · langkah ke kanan: %d. Tekan E di sana saat gembok merah padam."
 
 #: scripts/world/fair_heist.gd
+msgid "Сосед поумнел: теперь на замке крючков — %d, зато и рыбок — %d."
+msgstr "Tetangga makin pintar: kait gembok kini %d, tetapi ikannya juga %d."
+
+#: scripts/world/fair_heist.gd
 msgid "Тише! Подожди, пока замок загорится и снова погаснет."
 msgstr "Sst! Tunggu gembok menyala lalu padam lagi."
+
+#: scripts/world/fair_marks.gd
+#: scripts/world/farm_board.gd
+msgid "Ещё можно открыть: %s"
+msgstr "Belum didapat: %s"
+
+#: scripts/world/fair_marks.gd
+msgid "Значки вражды · %s."
+msgstr "Lencana duel · %s."
+
+#: scripts/world/fair_marks.gd
+msgid "Ловец лазутчиков"
+msgstr "Penangkap mata-mata"
+
+#: scripts/world/fair_marks.gd
+msgid "Новый значок: %s!"
+msgstr "Lencana baru: %s!"
+
+#: scripts/world/fair_marks.gd
+msgid "Тихие лапы"
+msgstr "Kaki senyap"
+
+#: scripts/world/fair_marks.gd
+msgid "обчисти копилку, где на замке пять крючков"
+msgstr "kuras celengan dengan lima kait di gemboknya"
+
+#: scripts/world/fair_marks.gd
+msgid "поймай лазутчика соседа"
+msgstr "tangkap mata-mata tetangga"
+
+#: scripts/world/fair_marks.gd
+msgid "пусть лазутчика поймает замок, который захлопнулся сам"
+msgstr "biarkan gembok yang menutup sendiri menangkap mata-mata"
 
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
@@ -23067,6 +23135,14 @@ msgstr "Mata-mata mencuri ikan! Kejar dia — larinya lebih lambat darimu."
 #: scripts/world/fair_spy.gd
 msgid "Лазутчик ушёл ни с чем · %s."
 msgstr "Mata-mata pergi tanpa hasil · %s."
+
+#: scripts/world/fair_spy.gd
+msgid "Световой капкан захлопнулся · %s. Твои рыбки на месте."
+msgstr "Jebakan cahaya menutup · %s. Ikanmu aman."
+
+#: scripts/world/fair_spy.gd
+msgid "Световой капкан захлопнулся! %s откупается: тебе %s."
+msgstr "Jebakan cahaya menutup! %s memberi tebusan: kamu dapat %s."
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
@@ -23366,8 +23442,12 @@ msgid ": сама не заведётся — поймай двух малько
 msgstr ": tak akan muncul sendiri — tangkap dua anak ikan dengan ember air dan lepaskan di sini"
 
 #: scripts/world/farm_board.gd
-msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. Три раза — и рыбки твои."
-msgstr "Kamu juga bisa ke celengan tetangga malam hari: tekan E saat gembok merah padam. Tiga kali, dan ikannya milikmu."
+msgid "А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем."
+msgstr "Tutup gembok saat dia sibuk di celengan — dan dia tertangkap! Rancangan “Jebakan cahaya” ada di buku rancangan."
+
+#: scripts/world/farm_board.gd
+msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои."
+msgstr "Malam hari, datangi celengan tetangga: tekan E saat gembok merah padam. Sekali tiap jeda gelap — dan ikannya milikmu."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -23510,10 +23590,6 @@ msgid "Если очки равны и оба получили бонус, пр�
 msgstr "Jika poin seri dan keduanya mendapat bonus, kolam mengalahkan lapak, lapak mengalahkan pos, dan pos mengalahkan kolam."
 
 #: scripts/world/farm_board.gd
-msgid "Ещё можно открыть: %s"
-msgstr "Belum didapat: %s"
-
-#: scripts/world/farm_board.gd
 msgid "Ждём ответ до рассвета · %s"
 msgstr "Menunggu jawaban hingga fajar dari %s"
 
@@ -23608,6 +23684,10 @@ msgstr "Kucing pemancing — tangkapan pertama pekerja"
 #: scripts/world/farm_board.gd
 msgid "Красный луч на копилке — замок: налётчик унесёт одну рыбку, а не три."
 msgstr "Sinar merah pada celengan adalah gembok: penyerbu membawa satu ikan, bukan tiga."
+
+#: scripts/world/farm_board.gd
+msgid "Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет."
+msgstr "Kait di gembok tetangga — %d, ikan tiap misi — %d. Berhasil menambah, ketahuan mengurangi."
 
 #: scripts/world/farm_board.gd
 msgid "Лазутчики соседа · поймано %d · ушло с рыбкой %d."

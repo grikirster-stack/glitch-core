@@ -5,6 +5,9 @@ extends RefCounted
 ## каждую тёмную паузу, — рыбки твои. Нажал при красном — «Мяу!»: вылазка сорвана, а игрок
 ## откупается рыбкой из своей копилки.
 ##
+## Сосед учится (поле книги двора wise): удалась — на замке крючком больше и рыбкой больше, попался —
+## крючком меньше. Поэтому вылазка сама держится на той сложности, которая по лапам игроку.
+##
 ## Одна вылазка за ночь. Рыбки только переходят от двора к двору и берутся сверх зарплат, очки
 ## ярмарки не меняются. Кто не враждует с соседом, видит обычную чужую копилку.
 ##
@@ -12,6 +15,7 @@ extends RefCounted
 ## своей таблицы, открыта ли вылазка (open_for).
 
 const Spy = preload("res://scripts/world/fair_spy.gd")
+const Marks = preload("res://scripts/world/fair_marks.gd")
 
 const LOOK_EVERY: float = 1.0
 
@@ -81,6 +85,15 @@ static func open_for(hero, cell: Vector2i) -> bool:
 			and int(y.get("heist_day", 0)) != Game.day_number and Game.fair.sites.has_lock(rival)
 
 
+## Сколько крючков на замке и сколько рыбок за вылазку — для двора y. Видит и клиент (журнал).
+static func hooks(y: Dictionary) -> int:
+	return Balance.HEIST_NEED + int(y.get("wise", 0))
+
+
+static func prize(y: Dictionary) -> int:
+	return Balance.HEIST_FISH + int(y.get("wise", 0))
+
+
 ## Раз за вражду, в начале ночи: где копилка соседа и как с ней быть. Мирным не говорим ничего.
 func _call(uid: int) -> void:
 	var y: Dictionary = Spy._feud(uid)
@@ -123,16 +136,22 @@ func press(hero, bank: FishPail) -> void:
 	run["n"] += 1
 	run["t"] = 0.0
 	run["fresh"] = false
-	if int(run["n"]) < Balance.HEIST_NEED:
+	if int(run["n"]) < hooks(y):
 		hero._sfx_here("pickup", -10.0, 1.0 + 0.2 * float(run["n"]))
-		hero.tell(Tr.pack("Есть! %d из %d. Замок загорится — замри и жди темноты.", [run["n"], Balance.HEIST_NEED]), Game.fair.NOTE_COLOR)
+		hero.tell(Tr.pack("Есть! %d из %d. Замок загорится — замри и жди темноты.", [run["n"], hooks(y)]), Game.fair.NOTE_COLOR)
 		return
-	var n: int = mini(Balance.HEIST_FISH, mini(bank.fish, Game.fair._raid_surplus([bank])))
+	var n: int = mini(prize(y), mini(bank.fish, Game.fair._raid_surplus([bank])))
 	if not bank.take(n):
 		return
 	Game.give_fish(hero, n, "", 0, "back")
 	hero._sfx_here("fanfare", -12.0, 1.3)
 	Game.fair._notify(y["id"], Tr.pack("Вылазка удалась! Из копилки соседа · %s — тебе %s.", [Game.fair._rival_name(rival), FishPail.fishes_word(n)]))
+	var wise: int = int(y.get("wise", 0))
+	if wise >= Balance.HEIST_WISE:
+		Marks.give(y, Marks.PAWS)
+	else:
+		y["wise"] = wise + 1
+		Game.fair._notify(y["id"], Tr.pack("Сосед поумнел: теперь на замке крючков — %d, зато и рыбок — %d.", [hooks(y), prize(y)]))
 	_close(uid, y, 0)
 
 
@@ -151,6 +170,7 @@ func _alarm(hero, uid: int, y: Dictionary) -> void:
 	var name: String = Game.fair._rival_name(rival)
 	Game.fair._notify(y["id"], Tr.pack("Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s.", [name, FishPail.fishes_word(paid)])
 			if paid > 0 else Tr.pack("Мяу! Замок горел, и тебя заметили · %s. Приходи следующей ночью.", [name]))
+	y["wise"] = maxi(0, int(y.get("wise", 0)) - 1)
 	_close(uid, y, 1)
 
 
