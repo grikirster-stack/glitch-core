@@ -4,6 +4,8 @@ extends ScenarioBase
 ## знала одно слово — «в глубине».
 ##  * на траве — «жилы — с глубины N, ты на 0», ниже — счёт растёт, на месте — «копай вбок»;
 ##  * жила в тумане — о ней ни слова; открыл туман — стрелка; выкопал — к следующей или снова глубина;
+##  * жила в фундаменте Мурграда (копать нельзя) — не цель: стрелка к той, что дальше, но берётся;
+##    под фундаментом — тоже, пока он между ней и котиком: «копай вбок», обошёл — стрелка;
 ##  * груз котолёта и топливо дуги ведут одинаково; поиск — быстрый;
 ##  * кристалл нужен трём дугам: в шахте карточка просит сразу три, у ядра — ведёт зажигать.
 
@@ -67,6 +69,13 @@ func _seen(x: int, top: int) -> void:
 	_open(b, 1)
 	ok("туман открыт — стрелка к ближней жиле", OreGoal.seen_at(player, IDs.I.CRYSTAL) == World.cell_to_world(a)
 			and OreGoal.words(player, IDs.I.CRYSTAL) == "жила уже видна — иди по стрелке")
+	World.protected_rects.append(Rect2i(a, Vector2i.ONE))
+	OreGoal._asked.clear()
+	ok("ближняя жила в фундаменте Мурграда — стрелка к той, что можно выкопать",
+			OreGoal.seen_at(player, IDs.I.CRYSTAL) == World.cell_to_world(b))
+	World.protected_rects.pop_back()
+	OreGoal._asked.clear()
+	OreGoal.seen_at(player, IDs.I.CRYSTAL)
 	World.set_tile(a.x, a.y, IDs.T.AIR)
 	ok("выкопал её — стрелка сразу к следующей", OreGoal.seen_at(player, IDs.I.CRYSTAL) == World.cell_to_world(b))
 	World.set_tile(b.x, b.y, IDs.T.AIR)
@@ -74,6 +83,7 @@ func _seen(x: int, top: int) -> void:
 			and OreGoal.words(player, IDs.I.CRYSTAL).begins_with("жилы — с глубины "))
 	World.set_tile(a.x, a.y, was[0])
 	World.set_tile(b.x, b.y, was[1])
+	_under_floor(x, y)
 	World.explored.fill(1)
 	var t0: int = Time.get_ticks_usec()
 	for k in 20:
@@ -81,6 +91,25 @@ func _seen(x: int, top: int) -> void:
 	var each: int = int((Time.get_ticks_usec() - t0) / 20.0)
 	ok("поиск по открытому миру — быстрый (раз в секунду)", each < 3000, "%d мкс" % each)
 	World.explored.fill(0)
+
+
+## Нора Уголька: медь под полом, который не копается. Из норы — «копай вбок», сбоку от пола — стрелка.
+func _under_floor(x: int, y: int) -> void:
+	var floor_rect: Rect2i = Rect2i(x - 8, y + 1, 17, 3)
+	var ore: Vector2i = Vector2i(x + 2, y + 6)
+	var was: int = World.get_tile_v(ore)
+	World.protected_rects.append(floor_rect)
+	World.set_tile(ore.x, ore.y, IDs.T.COPPER_ORE)
+	_open(ore, 1)
+	_stand(x, y)
+	ok("жила под полом норы — без стрелки: «копай вбок»", OreGoal.seen_at(player, IDs.I.COPPER_ORE) == Vector2.INF
+			and OreGoal.words(player, IDs.I.COPPER_ORE) == "глубина подходит — копай вбок",
+			OreGoal.words(player, IDs.I.COPPER_ORE))
+	_stand(floor_rect.end.x + 1, ore.y)
+	ok("обошёл пол сбоку — стрелка к ней", OreGoal.seen_at(player, IDs.I.COPPER_ORE) == World.cell_to_world(ore))
+	World.protected_rects.pop_back()
+	World.set_tile(ore.x, ore.y, was)
+	_open(ore, 0)
 
 
 func _cards(x: int, top: int) -> void:
