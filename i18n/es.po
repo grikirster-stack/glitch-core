@@ -26938,3 +26938,9 @@ msgstr "monje guardián"
 #: worlds/star_garden.json
 msgid "старшая монахиня"
 msgstr "monja superiora"
+
+msgid "Карта сохранена (F9 — загрузить)."
+msgstr "Mapa guardado (F9 — cargar)."
+
+msgid "Карта сохранена."
+msgstr "Mapa guardado."

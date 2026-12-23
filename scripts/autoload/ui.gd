@@ -758,7 +758,8 @@ func quick_save() -> bool:
 	if not Save.save_game(Save.run_slot()):
 		Game.notify(tr("Ошибка сохранения: %s") % tr(Save.last_error), Color(1.0, 0.4, 0.4))
 		return false
-	Game.notify(tr("Мир сохранён.") if Net.is_online() else tr("Забег сохранён (F9 — загрузить)."), Color(0.6, 1.0, 0.75))
+	Game.notify(tr("Мир сохранён.") if Net.is_online() else tr("Карта сохранена (F9 — загрузить).") if Game.creative
+			else tr("Забег сохранён (F9 — загрузить)."), Color(0.6, 1.0, 0.75))
 	_tell_kept()
 	run_saved.emit()
 	return true

@@ -390,7 +390,7 @@ func save_run() -> bool:
 		return false
 	var ok: bool = UI.quick_save()
 	if ok:
-		status_label.text = "Забег сохранён."
+		status_label.text = tr("Карта сохранена.") if Game.creative else tr("Забег сохранён.")
 		status_label.add_theme_color_override("font_color", OK_COLOR)
 	else:
 		status_label.text = tr("Не сохранено: %s") % (tr(Save.last_error) if Save.last_error != "" else save_blocked())

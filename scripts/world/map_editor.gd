@@ -172,6 +172,8 @@ var _last: Vector2i = NO_CELL
 ## Идёт мазок: что было в клетках до него (для отмены).
 var _stroke: Dictionary = {}
 var _undo: Array = []
+## Плоды убранных растений: номер растения → сколько висело. Отмена возвращает дерево с ними.
+var _fruit: Dictionary = {}
 var _redo: Array = []
 var _area_on: bool = false
 var _area_from: Vector2i = NO_CELL
@@ -369,6 +371,7 @@ func _on_loaded() -> void:
 	_autosave_t = 0.0
 	if active:
 		_undo.clear()
+		_fruit.clear()
 		_redo.clear()
 		_restore(cam_pos)
 		_apply_camera()
@@ -1553,10 +1556,12 @@ func _plant_alive(i: int, on: bool) -> void:
 	if i < 0 or i >= World.plants.size() or not is_instance_valid(World.plants[i]):
 		return
 	var pl: Plant = World.plants[i]
+	if i < Game.flora.size():
+		if not on:
+			_fruit[i] = Game.flora[i]
+		Game.flora[i] = int(_fruit.get(i, 0)) if on else 0
 	pl.alive = on
 	pl.queue_redraw()
-	if i < Game.flora.size():
-		Game.flora[i] = 0
 
 
 # ------------------------------------------------------------------ ОБЛАСТЬ
@@ -2317,6 +2322,10 @@ func note_blast(charge: Dynamite) -> void:
 		_redo.clear()
 	b["at"] = now
 	(b["boxes"] as Array).append(box)
+	# Деревья валит сам взрыв, мимо _plant_alive: плоды запоминаем до него.
+	for i in mini(World.plants.size(), Game.flora.size()):
+		if is_instance_valid(World.plants[i]) and bool(World.plants[i].alive):
+			_fruit[i] = Game.flora[i]
 	# Заряд уходит из мира раньше взрыва, а соседей зажигает волна: в снимке они все не горят.
 	for c in World.machines:
 		var m = World.machines[c]
