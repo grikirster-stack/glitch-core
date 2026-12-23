@@ -25815,6 +25815,22 @@ msgid "Для «%s» теперь не хватает: %s — %d из %d."
 msgstr "Not enough for “%s” now: %s — %d of %d."
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Gather cargo"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "gathered %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Into the chest · %s"
+
+#: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s — enough for the cargo! Gathered %d of %d"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Gather supplies"
 
