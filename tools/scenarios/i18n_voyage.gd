@@ -389,11 +389,11 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			and String(en.get("ответ/цель — мир соседа, спит", "")).begins_with("Flying to world “%s”! Ticket: " % NEAR_NAME)
 			and String(en.get("ответ/цель — мир соседа, спит", "")).ends_with(". No flight right now (asleep).")
 			and String(en.get("ответ/груза не хватает", "")).begins_with("Not enough cargo: log 0/"))
-	ok("карточка: «%s» — «%s»" % [en.get("карточка/заправка, пауза"), en.get("карточка/заправка, пауза, строка")],
+	ok("карточка: «%s», «%s» — «%s»" % [en.get("карточка/дуга"), en.get("карточка/заправка, пауза"), en.get("карточка/заправка, пауза, строка")],
 			String(en.get("карточка/груз", "")) == "Gather cargo · Log"
 			and String(en.get("карточка/заправка, пауза", "")) == "Defend the catcopter!"
 			and String(en.get("карточка/заправка, пауза, строка", "")) == "refuelling 35% — paused! · fortress 45 — Wooden Fort"
-			and String(en.get("карточка/дуга", "")).begins_with("Light the ")
+			and String(en.get("карточка/дуга", "")) == "Craft a burner"
 			and String(en.get("карточка/полёт", "")) == "Catcopter in flight"
 			and String(en.get("карточка/груз, заголовок", "")) == "Catcopter → “Snow”"
 			and String(en.get("облёт/карточка, заголовок", "")) == "Catcopter: flight around the planet")

@@ -896,10 +896,6 @@ msgid " И ловушка для чужих — хитро!"
 msgstr " And a trap for strangers — clever!"
 
 #: scripts/autoload/game.gd
-msgid " Чертёж смесителя даст терминал: подержи у него E."
-msgstr " A terminal will give you the mixer blueprint: hold E at it."
-
-#: scripts/autoload/game.gd
 msgid " и %s: %d"
 msgstr " and %s: %d"
 
@@ -1154,6 +1150,18 @@ msgstr "Dig crystal deep down"
 #: scripts/autoload/game.gd
 msgid "Накопай медную руду"
 msgstr "Dig copper ore"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с медной рудой"
+msgstr "shine two burners at the core at once: one with coal, one with copper ore"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с медной рудой и с кристаллом"
+msgstr "shine two burners at the core at once: one with copper ore, one with crystal"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с кристаллом"
+msgstr "shine two burners at the core at once: one with coal, one with crystal"
 
 #: scripts/autoload/game.gd
 msgid "Направь зелёный луч в ядро"
@@ -1414,21 +1422,9 @@ msgid "зелёную"
 msgstr "green"
 
 #: scripts/autoload/game.gd
-msgid "зелёный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "bring the green and blue beams into a mixer, and its output into the core"
-
-#: scripts/autoload/game.gd
 #: scripts/core/light_threads.gd
 msgid "красную"
 msgstr "red"
-
-#: scripts/autoload/game.gd
-msgid "красный и зелёный лучи сведи в смеситель, его выход — в ядро"
-msgstr "bring the red and green beams into a mixer, and its output into the core"
-
-#: scripts/autoload/game.gd
-msgid "красный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "bring the red and blue beams into a mixer, and its output into the core"
 
 #: scripts/autoload/game.gd
 msgid "луч горелки с кристаллом"
@@ -7549,10 +7545,6 @@ msgid "Жёлтые кристаллы у самой лавы. С соком к�
 msgstr "Yellow crystals right by the lava. With rubber sap: rubber; a stall buys extra"
 
 #: scripts/core/item_notes.gd
-msgid "Жёлтый, голубой и пурпурный — смеси: два луча сведи в смеситель, его выход — в ядро"
-msgstr "Yellow, sky blue and purple are mixes: two beams into a mixer, its output into the core"
-
-#: scripts/core/item_notes.gd
 msgid "За рейс — до {cabin_cargo} вещей. Луч в опору — гондола ходит сама, котик ей не нужен"
 msgstr "Up to {cabin_cargo} things per trip. A beam in a pylon runs it with no kitty aboard"
 
@@ -7903,6 +7895,10 @@ msgstr "Put it on a worm (E at the burrow) to get crystals and sulfur from the d
 #: scripts/core/item_notes.gd
 msgid "Направь в маяк луч: он работает, пока луч горит. Что делает маяк — решает цвет"
 msgstr "A lighthouse works while a beam shines into it. The beam's color decides what it does"
+
+#: scripts/core/item_notes.gd
+msgid "Жёлтый, голубой и пурпурный — смеси: посвети в ядро двумя горелками сразу"
+msgstr "Yellow, sky blue and purple are mixes: shine two burners at the core at once"
 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
@@ -17901,6 +17897,14 @@ msgid "Тапни зеркало"
 msgstr "Tap the mirror"
 
 #: scripts/ui/hud.gd
+msgid "Щёлкай по горелке правой кнопкой мыши"
+msgstr "Right-click the burner"
+
+#: scripts/ui/hud.gd
+msgid "Тапай горелку в режиме «строить»"
+msgstr "Tap the burner in “build” mode"
+
+#: scripts/ui/hud.gd
 msgid "Тапни клетку — вылить воду"
 msgstr "Tap a square — pour the water"
 
@@ -24186,6 +24190,82 @@ msgstr "Pond needs baby fish"
 #: scripts/world/farm_goal.gd
 msgid "Работники ждут копилку"
 msgstr "Workers need a fish bank"
+
+#: scripts/world/arc_goal.gd
+msgid "Накопай уголь"
+msgstr "Dig coal"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи медную руду в горелку"
+msgstr "Put copper ore in the burner"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи кристалл в горелку"
+msgstr "Put crystal in the burner"
+
+#: scripts/world/arc_goal.gd
+msgid "Включи горелку"
+msgstr "Turn the burner on"
+
+#: scripts/world/arc_goal.gd
+msgid "Выключи лишнюю горелку"
+msgstr "Turn the extra burner off"
+
+#: scripts/world/arc_goal.gd
+msgid "нажми E у горелки пустой лапой"
+msgstr "press E at the burner with an empty paw"
+
+#: scripts/world/arc_goal.gd
+msgid "Поставь горелку у ядра"
+msgstr "Place a burner by the core"
+
+#: scripts/world/arc_goal.gd
+msgid "рядом с ядром или в один ряд с ним"
+msgstr "next to the core or in line with it"
+
+#: scripts/world/arc_goal.gd
+msgid "нужны две горелки — ядро смешает их лучи"
+msgstr "you need two burners: the core mixes their beams"
+
+#: scripts/world/arc_goal.gd
+msgid "её луч зажигает дуги ядра"
+msgstr "a burner's beam lights the core's arcs"
+
+#: scripts/world/arc_goal.gd
+msgid "возьми топливо в лапу и нажми E у горелки"
+msgstr "hold the fuel and press E at the burner"
+
+#: scripts/world/arc_goal.gd
+msgid "это топливо для горелки"
+msgstr "this is fuel for the burner"
+
+#: scripts/world/arc_goal.gd
+msgid "Возьми из сундука"
+msgstr "Take from the chest"
+
+#: scripts/world/arc_goal.gd
+msgid "Переставь горелку"
+msgstr "Move the burner"
+
+#: scripts/world/arc_goal.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ядром"
+msgstr "Beams go straight or diagonally: put it in line with the core"
+
+#: scripts/world/arc_goal.gd
+msgid "Поверни горелку к ядру"
+msgstr "Turn the burner toward the core"
+
+#: scripts/world/arc_goal.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро"
+msgstr "Right-click the burner until the beam hits the core"
+
+#: scripts/world/arc_goal.gd
+msgid "Убери блоки перед лучом"
+msgstr "Clear the blocks from the beam"
+
+#: scripts/world/arc_goal.gd
+msgid "Между горелкой и ядром должно быть пусто"
+msgstr "Keep the space between the burner and the core empty"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"

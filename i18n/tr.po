@@ -896,10 +896,6 @@ msgid " И ловушка для чужих — хитро!"
 msgstr " Bir de yabancılara tuzak — akıllıca!"
 
 #: scripts/autoload/game.gd
-msgid " Чертёж смесителя даст терминал: подержи у него E."
-msgstr " Karıştırıcı planını bir terminal verir: yanında E'yi basılı tut."
-
-#: scripts/autoload/game.gd
 msgid " и %s: %d"
 msgstr " ve %s: %d"
 
@@ -1154,6 +1150,18 @@ msgstr "Derinde kristal kaz"
 #: scripts/autoload/game.gd
 msgid "Накопай медную руду"
 msgstr "Bakır cevheri kaz"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с медной рудой"
+msgstr "çekirdeğe aynı anda iki yakıcı tut: biri kömürlü, biri bakır cevherli"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с медной рудой и с кристаллом"
+msgstr "çekirdeğe aynı anda iki yakıcı tut: biri bakır cevherli, biri kristalli"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с кристаллом"
+msgstr "çekirdeğe aynı anda iki yakıcı tut: biri kömürlü, biri kristalli"
 
 #: scripts/autoload/game.gd
 msgid "Направь зелёный луч в ядро"
@@ -1414,21 +1422,9 @@ msgid "зелёную"
 msgstr "yeşil"
 
 #: scripts/autoload/game.gd
-msgid "зелёный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "yeşil ve mavi ışınları karıştırıcıda birleştir, çıkışını çekirdeğe ver"
-
-#: scripts/autoload/game.gd
 #: scripts/core/light_threads.gd
 msgid "красную"
 msgstr "kırmızı"
-
-#: scripts/autoload/game.gd
-msgid "красный и зелёный лучи сведи в смеситель, его выход — в ядро"
-msgstr "kırmızı ve yeşil ışınları karıştırıcıda birleştir, çıkışını çekirdeğe ver"
-
-#: scripts/autoload/game.gd
-msgid "красный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "kırmızı ve mavi ışınları karıştırıcıda birleştir, çıkışını çekirdeğe ver"
 
 #: scripts/autoload/game.gd
 msgid "луч горелки с кристаллом"
@@ -7549,10 +7545,6 @@ msgid "Жёлтые кристаллы у самой лавы. С соком к�
 msgstr "Lavın dibinde sarı kristaller. Kauçuk özüyle kauçuk olur, fazlasını tezgâh alır"
 
 #: scripts/core/item_notes.gd
-msgid "Жёлтый, голубой и пурпурный — смеси: два луча сведи в смеситель, его выход — в ядро"
-msgstr "Sarı, turkuaz ve mor karışımdır: iki ışını karıştırıcıya, çıkışını çekirdeğe ver"
-
-#: scripts/core/item_notes.gd
 msgid "За рейс — до {cabin_cargo} вещей. Луч в опору — гондола ходит сама, котик ей не нужен"
 msgstr "Seferde {cabin_cargo} eşyaya kadar. Direğe ışın — gondol kendi gider, kedi gerekmez"
 
@@ -7903,6 +7895,10 @@ msgstr "Solucana tak (yuvada E) — derinden kristal ve kükürt getirir"
 #: scripts/core/item_notes.gd
 msgid "Направь в маяк луч: он работает, пока луч горит. Что делает маяк — решает цвет"
 msgstr "Fenere ışın tut: ışın yandıkça çalışır. Ne yapacağına renk karar verir"
+
+#: scripts/core/item_notes.gd
+msgid "Жёлтый, голубой и пурпурный — смеси: посвети в ядро двумя горелками сразу"
+msgstr "Sarı, turkuaz ve mor karışımdır: çekirdeğe aynı anda iki yakıcı tut"
 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
@@ -17901,6 +17897,14 @@ msgid "Тапни зеркало"
 msgstr "Aynaya dokun"
 
 #: scripts/ui/hud.gd
+msgid "Щёлкай по горелке правой кнопкой мыши"
+msgstr "Yakıcıya sağ tıkla"
+
+#: scripts/ui/hud.gd
+msgid "Тапай горелку в режиме «строить»"
+msgstr "“İnşa” modunda yakıcıya dokun"
+
+#: scripts/ui/hud.gd
 msgid "Тапни клетку — вылить воду"
 msgstr "Kareye dokun — suyu dök"
 
@@ -24186,6 +24190,82 @@ msgstr "Gölet yavru balık bekliyor"
 #: scripts/world/farm_goal.gd
 msgid "Работники ждут копилку"
 msgstr "İşçiler kumbara bekliyor"
+
+#: scripts/world/arc_goal.gd
+msgid "Накопай уголь"
+msgstr "Kömür kaz"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи медную руду в горелку"
+msgstr "Yakıcıya bakır cevheri koy"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи кристалл в горелку"
+msgstr "Yakıcıya kristal koy"
+
+#: scripts/world/arc_goal.gd
+msgid "Включи горелку"
+msgstr "Yakıcıyı aç"
+
+#: scripts/world/arc_goal.gd
+msgid "Выключи лишнюю горелку"
+msgstr "Fazla yakıcıyı kapat"
+
+#: scripts/world/arc_goal.gd
+msgid "нажми E у горелки пустой лапой"
+msgstr "boş patiyle yakıcıda E tuşuna bas"
+
+#: scripts/world/arc_goal.gd
+msgid "Поставь горелку у ядра"
+msgstr "Çekirdeğin yanına yakıcı kur"
+
+#: scripts/world/arc_goal.gd
+msgid "рядом с ядром или в один ряд с ним"
+msgstr "çekirdeğin yanına ya da aynı hizaya"
+
+#: scripts/world/arc_goal.gd
+msgid "нужны две горелки — ядро смешает их лучи"
+msgstr "iki yakıcı gerek: çekirdek ışınlarını karıştırır"
+
+#: scripts/world/arc_goal.gd
+msgid "её луч зажигает дуги ядра"
+msgstr "yakıcının ışını çekirdeğin yaylarını yakar"
+
+#: scripts/world/arc_goal.gd
+msgid "возьми топливо в лапу и нажми E у горелки"
+msgstr "yakıtı patine al ve yakıcıda E tuşuna bas"
+
+#: scripts/world/arc_goal.gd
+msgid "это топливо для горелки"
+msgstr "bu, yakıcının yakıtı"
+
+#: scripts/world/arc_goal.gd
+msgid "Возьми из сундука"
+msgstr "Sandıktan al"
+
+#: scripts/world/arc_goal.gd
+msgid "Переставь горелку"
+msgstr "Yakıcının yerini değiştir"
+
+#: scripts/world/arc_goal.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ядром"
+msgstr "Işın düz ya da çapraz gider: onu çekirdekle aynı hizaya koy"
+
+#: scripts/world/arc_goal.gd
+msgid "Поверни горелку к ядру"
+msgstr "Yakıcıyı çekirdeğe çevir"
+
+#: scripts/world/arc_goal.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро"
+msgstr "Yakıcıya sağ tıkla, ışın çekirdeğe değene kadar"
+
+#: scripts/world/arc_goal.gd
+msgid "Убери блоки перед лучом"
+msgstr "Işının önündeki blokları kaldır"
+
+#: scripts/world/arc_goal.gd
+msgid "Между горелкой и ядром должно быть пусто"
+msgstr "Yakıcı ile çekirdek arası boş olmalı"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
