@@ -16915,6 +16915,10 @@ msgid "[E] — поговорить: %s"
 msgstr "[E] — talk: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — подсмотреть схему «%s»"
+msgstr "[E] — peek at the “%s” scheme"
+
+#: scripts/ui/hud.gd
 msgid "[E] — позвонить в колокольчик"
 msgstr "[E] — ring the bell"
 
@@ -21790,6 +21794,7 @@ msgstr "Test with a lamp. Then put dynamite or an atom bomb in the beam."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
 msgid "Пруд дышит"
 msgstr "Pond breathes"
 
@@ -23186,6 +23191,10 @@ msgstr " (fishing bot)"
 #: scripts/world/farm_board.gd
 msgid " (бот, рыбак, почта)"
 msgstr " (fishing bot, mail pad)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта, свет)"
+msgstr " (fishing bot, mail pad, light)"
 
 #: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
@@ -25671,6 +25680,10 @@ msgstr "No fish to take. The wage reserve is protected."
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
 msgstr "Your own buildings by someone else's bank block its defense. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!"
+msgstr "Snowball isn’t giving up: he hired a second fisher and built the “Pond breathes” scheme — go take a peek!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."

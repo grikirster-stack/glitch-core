@@ -26,6 +26,16 @@ const BOWL := Vector2i(3, 12)
 ## Balance.WORK_CHEST_CELLS.
 const FISHER_STORE := Vector2i(-5, 0)
 const FISHER_PAD := Vector2i(-11, 0)
+## Снежок растёт третий раз (grow_light): на правой стенке пруда вторая удочка, вплотную к ней датчик
+## «ПУСТО», через клетку огонёк носиком к датчику — схема «Пруд дышит» точно как в тетради, над водой:
+## столбиком её закрывала табличка рыбака. Дощечка за стенкой — под лапы рыбаку: он сидит на полклетки
+## правее удочки.
+const FISHER_ROD2 := Vector2i(12, 0)
+const FISHER_SENSOR := Vector2i(11, 0)
+const FISHER_EMBER := Vector2i(9, 0)
+const FISHER_STEP := Vector2i(13, 1)
+## Как эта схема называется в тетради (SchemeBook.PAGES).
+const FISHER_SCHEME: String = "Пруд дышит"   # i18n: таблица
 const FLOOR := 4
 const MARGIN := 22
 var lots: Dictionary = {}
@@ -67,6 +77,8 @@ func site_at(cell: Vector2i) -> int:
 			return id
 		# Ряд под чашей Снежка: дно выросшего пруда (grow_pond) — и место для него.
 		if id == FISHER and d.x >= BOWL.x and d.x <= BOWL.y and d.y == FLOOR + 1:
+			return id
+		if id == FISHER and d == FISHER_STEP and World.get_tile_v(cell) == IDs.T.PLANKS:
 			return id
 		for i in 4:
 			if absi(d.x) == WIDTH + 2 + i * 2 and d.y == 3 + i * 2 and World.get_tile_v(cell) == IDs.T.PLANKS:
@@ -208,8 +220,11 @@ static func _machine(kind: String, cell: Vector2i, uid: int):
 		return null
 	var m = World.machines[cell]
 	m.permanent = true
-	m.owner_uid = uid
-	if not m is Chest:
+	m.placed_by = uid
+	# У датчика и огонька хозяин — тот, кто поставил (placed_by): по нему датчик засчитывает автоматику.
+	if "owner_uid" in m:
+		m.owner_uid = uid
+	if "owner_nick" in m:
 		m.owner_nick = title(bot_id(uid))
 	return m
 
@@ -281,11 +296,14 @@ func grow_pond() -> bool:
 
 
 ## Сколько раз Снежок вырос (NeighborFair._grow_rivals): 0 — как в начале, 1 — пруд больше (grow_pond),
-## 2 — ещё и почта (grow_mail). Видно и клиенту — по клеткам и постройкам мира.
+## 2 — ещё и почта (grow_mail), 3 — вторая удочка под световой схемой (grow_light). Видно и клиенту —
+## по клеткам и постройкам мира.
 func fisher_level() -> int:
 	if not pond_deep():
 		return 0
-	return 2 if World.machines.get(lots[FISHER] + FISHER_PAD) is MailPad else 1
+	if not World.machines.get(lots[FISHER] + FISHER_PAD) is MailPad:
+		return 1
+	return 3 if World.machines.get(lots[FISHER] + FISHER_ROD2) is WorkRod else 2
 
 
 ## Снежок растёт второй раз: у края настила встают сундук и почтовая площадка. Урожай яблонь он носит
@@ -310,6 +328,53 @@ func grow_mail() -> bool:
 	_harvest_fisher(box)
 	Workers.forget_places()
 	return true
+
+
+## Снежок растёт третий раз: нанимает второго рыбака и ставит у его удочки схему «Пруд дышит» из
+## тетради игрока (ADR-036). Два рыбака без схемы выбирают пруд почти до дна; со схемой вторая удочка
+## отдыхает, пока рыбы меньше половины. Правила те же, что у игрока: рыбка за смену, три очка за
+## автоматику при двух приказах датчика, уголь огоньку — из копилки (upkeep). Схему можно подсмотреть
+## (scheme_at) и собрать у себя. Место занято — ничего не ставим и пробуем на следующем рассвете.
+## true — построил.
+func grow_light() -> bool:
+	if not Net.is_authority() or fisher_level() != 2:
+		return false
+	var lake: Vector2i = lots[FISHER]
+	for d in [FISHER_ROD2, FISHER_SENSOR, FISHER_SENSOR + Vector2i(-1, 0), FISHER_EMBER, FISHER_STEP]:
+		var c: Vector2i = lake + d
+		if World.get_tile_v(c) != IDs.T.AIR or World.machines.has(c) or World.fluid_level(c) > 0:
+			return false
+	var step: Vector2i = lake + FISHER_STEP
+	World.set_tile(step.x, step.y, IDs.T.PLANKS)
+	var ember: Ember = _machine("Ember", lake + FISHER_EMBER, FISHER_UID)
+	var sensor: BeamSensor = _machine("Sensor", lake + FISHER_SENSOR, FISHER_UID)
+	var rod: WorkRod = _machine("Rod", lake + FISHER_ROD2, FISHER_UID)
+	if ember == null or sensor == null or rod == null:
+		return false
+	ember.dir = 0
+	ember.add_coal(4)
+	sensor.dir = BeamSensor.MODE_LOW
+	for m in [ember, sensor]:
+		m.queue_redraw()
+	_hire(rod, 3)
+	Workers.forget_places()
+	if World.beams != null:
+		World.beams.mark_dirty()
+	return true
+
+
+## Страница тетради со схемой, которая работает в этой клетке двора Снежка (огонёк и датчик у
+## второй удочки); -1 — схемы тут нет. Игрок подсматривает её по E (Player.ET_SCHEME) — и клиент.
+func scheme_at(cell: Vector2i) -> int:
+	if not lots.has(FISHER):
+		return -1
+	var d: Vector2i = cell - lots[FISHER]
+	if (d != FISHER_SENSOR and d != FISHER_EMBER) or fisher_level() < 3:
+		return -1
+	for i in SchemeBook.PAGES.size():
+		if String(SchemeBook.PAGES[i]["title"]) == FISHER_SCHEME:
+			return i
+	return -1
 
 
 ## Снежок с почтой сам снимает урожай своих яблонь и несёт в сундук у почты — то, что не ушло на корм
@@ -405,6 +470,11 @@ func upkeep() -> void:
 		if fisher_bank != null and fisher_bank.fish > 3 and Stall.chest_count(store, IDs.I.COAL) < Balance.MAIL_FUEL:
 			if Workplace.stow(store, IDs.I.COAL, 4) == 0:
 				fisher_bank.take(1)
+		# Схема у второй удочки: ночью и в пасмурном краю огонёк горит от угля — тоже из копилки.
+		var ember: Ember = World.machines.get(lake + FISHER_EMBER) as Ember
+		if ember != null and ember.coal <= 0 and fisher_bank != null and fisher_bank.fish > 3:
+			ember.add_coal(4)
+			fisher_bank.take(1)
 	var market: Vector2i = lots[TRADER]
 	var box: Chest = World.machines.get(market + STORE)
 	var bank: FishPail = World.machines.get(market)
