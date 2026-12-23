@@ -252,6 +252,11 @@ func _fuel_and_fort(v: Voyage) -> void:
 	var core: RainbowCore = World.machines.get(cc) as RainbowCore
 	if core == null:
 		return
+	await wait(0.35)
+	# Горелки у котика нет: карточка — о ней, а не «Зажги красную дугу» (ArcGoal, сценарий arc_steps).
+	var arc_card: Dictionary = v.card()
+	ok("карточка у ядра — что сделать ради дуги, счёт дуг на месте", String(arc_card.get("text", "")) == String(ArcGoal.step(player,
+			Game.core_next_arc()).get("text", "?")) and String(arc_card.get("title", "")).begins_with("Котолёт"), str(arc_card))
 	for color in [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.W]:
 		core.beam_receive(color)
 	await wait(0.35)

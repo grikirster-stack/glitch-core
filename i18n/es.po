@@ -896,10 +896,6 @@ msgid " И ловушка для чужих — хитро!"
 msgstr " ¡Y una trampa para extraños, qué ingenioso!"
 
 #: scripts/autoload/game.gd
-msgid " Чертёж смесителя даст терминал: подержи у него E."
-msgstr " Una terminal te dará el plano del mezclador: mantén E junto a ella."
-
-#: scripts/autoload/game.gd
 msgid " и %s: %d"
 msgstr " y %s: %d"
 
@@ -1154,6 +1150,18 @@ msgstr "Cava cristal en lo profundo"
 #: scripts/autoload/game.gd
 msgid "Накопай медную руду"
 msgstr "Cava mineral de cobre"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с медной рудой"
+msgstr "apunta dos quemadores a la vez al núcleo: uno con carbón y otro con mineral de cobre"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с медной рудой и с кристаллом"
+msgstr "apunta dos quemadores a la vez al núcleo: uno con mineral de cobre y otro con cristal"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с кристаллом"
+msgstr "apunta dos quemadores a la vez al núcleo: uno con carbón y otro con cristal"
 
 #: scripts/autoload/game.gd
 msgid "Направь зелёный луч в ядро"
@@ -1414,21 +1422,9 @@ msgid "зелёную"
 msgstr "verde"
 
 #: scripts/autoload/game.gd
-msgid "зелёный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "junta los rayos verde y azul en un mezclador, y su salida en el núcleo"
-
-#: scripts/autoload/game.gd
 #: scripts/core/light_threads.gd
 msgid "красную"
 msgstr "rojo"
-
-#: scripts/autoload/game.gd
-msgid "красный и зелёный лучи сведи в смеситель, его выход — в ядро"
-msgstr "junta los rayos rojo y verde en un mezclador, y su salida en el núcleo"
-
-#: scripts/autoload/game.gd
-msgid "красный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "junta los rayos rojo y azul en un mezclador, y su salida en el núcleo"
 
 #: scripts/autoload/game.gd
 msgid "луч горелки с кристаллом"
@@ -7541,10 +7537,6 @@ msgid "Жёлтые кристаллы у самой лавы. С соком к�
 msgstr "Cristales amarillos junto a la lava. Con savia: goma; un puesto compra el resto"
 
 #: scripts/core/item_notes.gd
-msgid "Жёлтый, голубой и пурпурный — смеси: два луча сведи в смеситель, его выход — в ядро"
-msgstr "Amarillo, celeste y magenta son mezclas: dos rayos en un mezclador y su salida al núcleo"
-
-#: scripts/core/item_notes.gd
 msgid "За рейс — до {cabin_cargo} вещей. Луч в опору — гондола ходит сама, котик ей не нужен"
 msgstr "Hasta {cabin_cargo} cosas por viaje. Un rayo en un poste la mueve sin gatito a bordo"
 
@@ -7895,6 +7887,10 @@ msgstr "Pónselo a un gusano (E en la madriguera): traerá cristales y azufre"
 #: scripts/core/item_notes.gd
 msgid "Направь в маяк луч: он работает, пока луч горит. Что делает маяк — решает цвет"
 msgstr "Un faro funciona mientras le llega un rayo. El color del rayo decide lo que hace"
+
+#: scripts/core/item_notes.gd
+msgid "Жёлтый, голубой и пурпурный — смеси: посвети в ядро двумя горелками сразу"
+msgstr "Amarillo, celeste y magenta son mezclas: apunta dos quemadores a la vez al núcleo"
 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
@@ -17884,6 +17880,14 @@ msgid "Тапни зеркало"
 msgstr "Toca el espejo"
 
 #: scripts/ui/hud.gd
+msgid "Щёлкай по горелке правой кнопкой мыши"
+msgstr "Haz clic derecho en el quemador"
+
+#: scripts/ui/hud.gd
+msgid "Тапай горелку в режиме «строить»"
+msgstr "Toca el quemador en modo «construir»"
+
+#: scripts/ui/hud.gd
 msgid "Тапни клетку — вылить воду"
 msgstr "Toca una casilla — verter el agua"
 
@@ -24097,6 +24101,82 @@ msgstr "El estanque espera pececitos"
 #: scripts/world/farm_goal.gd
 msgid "Работники ждут копилку"
 msgstr "Los trabajadores esperan una alcancía"
+
+#: scripts/world/arc_goal.gd
+msgid "Накопай уголь"
+msgstr "Cava carbón"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи медную руду в горелку"
+msgstr "Pon mineral de cobre en el quemador"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи кристалл в горелку"
+msgstr "Pon cristal en el quemador"
+
+#: scripts/world/arc_goal.gd
+msgid "Включи горелку"
+msgstr "Enciende el quemador"
+
+#: scripts/world/arc_goal.gd
+msgid "Выключи лишнюю горелку"
+msgstr "Apaga el quemador que sobra"
+
+#: scripts/world/arc_goal.gd
+msgid "нажми E у горелки пустой лапой"
+msgstr "pulsa E junto al quemador con la pata vacía"
+
+#: scripts/world/arc_goal.gd
+msgid "Поставь горелку у ядра"
+msgstr "Pon un quemador junto al núcleo"
+
+#: scripts/world/arc_goal.gd
+msgid "рядом с ядром или в один ряд с ним"
+msgstr "al lado del núcleo o en línea con él"
+
+#: scripts/world/arc_goal.gd
+msgid "нужны две горелки — ядро смешает их лучи"
+msgstr "hacen falta dos quemadores: el núcleo mezcla sus rayos"
+
+#: scripts/world/arc_goal.gd
+msgid "её луч зажигает дуги ядра"
+msgstr "el rayo de un quemador enciende los arcos"
+
+#: scripts/world/arc_goal.gd
+msgid "возьми топливо в лапу и нажми E у горелки"
+msgstr "lleva el combustible en la pata y pulsa E junto al quemador"
+
+#: scripts/world/arc_goal.gd
+msgid "это топливо для горелки"
+msgstr "es combustible para el quemador"
+
+#: scripts/world/arc_goal.gd
+msgid "Возьми из сундука"
+msgstr "Saca del cofre"
+
+#: scripts/world/arc_goal.gd
+msgid "Переставь горелку"
+msgstr "Cambia el quemador de sitio"
+
+#: scripts/world/arc_goal.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ядром"
+msgstr "El rayo va recto o en diagonal: ponlo en línea con el núcleo"
+
+#: scripts/world/arc_goal.gd
+msgid "Поверни горелку к ядру"
+msgstr "Gira el quemador hacia el núcleo"
+
+#: scripts/world/arc_goal.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро"
+msgstr "Haz clic derecho en el quemador hasta que el rayo dé en el núcleo"
+
+#: scripts/world/arc_goal.gd
+msgid "Убери блоки перед лучом"
+msgstr "Quita los bloques delante del rayo"
+
+#: scripts/world/arc_goal.gd
+msgid "Между горелкой и ядром должно быть пусто"
+msgstr "Entre el quemador y el núcleo no debe haber nada"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"

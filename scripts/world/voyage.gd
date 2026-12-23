@@ -1877,6 +1877,10 @@ func card(always: bool = false) -> Dictionary:
 				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
 						"at": core_at, "title": title, "detail": Tr.s("дуг %d/%d · потом последняя ночь · %s") % [arcs_have,
 						arcs_need, fort_text()]}
+			# Что для неё сделать прямо сейчас: горелка, топливо, поворот (ArcGoal).
+			var step: Dictionary = ArcGoal.step(Game.player, arc)
+			if not step.is_empty():
+				return {"title": title, "have": arcs_have, "need": arcs_need}.merged(step, true)
 			return {"text": Tr.s("Зажги %s дугу") % Tr.s(Game.ARC_TITLE_ACC[arc]), "have": arcs_have, "need": arcs_need,
 					"icon": IDs.I.RAINBOW_CORE, "at": core_at, "title": title,
 					"detail": Tr.s("%s · потом последняя ночь") % Tr.s(Game.ARC_HOW_SHORT[arc])}

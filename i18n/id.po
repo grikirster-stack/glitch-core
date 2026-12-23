@@ -896,10 +896,6 @@ msgid " И ловушка для чужих — хитро!"
 msgstr " Juga jebakan untuk orang asing — cerdik!"
 
 #: scripts/autoload/game.gd
-msgid " Чертёж смесителя даст терминал: подержи у него E."
-msgstr " Rancangan pencampur ada di terminal: tahan E di sana."
-
-#: scripts/autoload/game.gd
 msgid " и %s: %d"
 msgstr " dan %s: %d"
 
@@ -1154,6 +1150,18 @@ msgstr "Gali kristal di kedalaman"
 #: scripts/autoload/game.gd
 msgid "Накопай медную руду"
 msgstr "Gali bijih tembaga"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с медной рудой"
+msgstr "sorot inti dengan dua pembakar sekaligus: berisi batu bara dan bijih tembaga"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с медной рудой и с кристаллом"
+msgstr "sorot inti dengan dua pembakar sekaligus: berisi bijih tembaga dan kristal"
+
+#: scripts/autoload/game.gd
+msgid "посвети в ядро двумя горелками сразу: с углём и с кристаллом"
+msgstr "sorot inti dengan dua pembakar sekaligus: berisi batu bara dan kristal"
 
 #: scripts/autoload/game.gd
 msgid "Направь зелёный луч в ядро"
@@ -1414,21 +1422,9 @@ msgid "зелёную"
 msgstr "hijau"
 
 #: scripts/autoload/game.gd
-msgid "зелёный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "satukan sinar hijau dan biru di pencampur, keluarannya ke inti"
-
-#: scripts/autoload/game.gd
 #: scripts/core/light_threads.gd
 msgid "красную"
 msgstr "merah"
-
-#: scripts/autoload/game.gd
-msgid "красный и зелёный лучи сведи в смеситель, его выход — в ядро"
-msgstr "satukan sinar merah dan hijau di pencampur, keluarannya ke inti"
-
-#: scripts/autoload/game.gd
-msgid "красный и синий лучи сведи в смеситель, его выход — в ядро"
-msgstr "satukan sinar merah dan biru di pencampur, keluarannya ke inti"
 
 #: scripts/autoload/game.gd
 msgid "луч горелки с кристаллом"
@@ -7534,10 +7530,6 @@ msgid "Жёлтые кристаллы у самой лавы. С соком к�
 msgstr "Kristal kuning dekat lava. Dengan getah karet jadi karet; sisanya dibeli lapak"
 
 #: scripts/core/item_notes.gd
-msgid "Жёлтый, голубой и пурпурный — смеси: два луча сведи в смеситель, его выход — в ядро"
-msgstr "Kuning, biru muda, dan ungu — campuran: dua sinar ke pencampur, keluarannya ke inti"
-
-#: scripts/core/item_notes.gd
 msgid "За рейс — до {cabin_cargo} вещей. Луч в опору — гондола ходит сама, котик ей не нужен"
 msgstr "Per perjalanan sampai {cabin_cargo} barang. Sinar ke tiang — gondola jalan sendiri"
 
@@ -7888,6 +7880,10 @@ msgstr "Pasang di cacing (E di liang) — ia akan membawa kristal dan belerang d
 #: scripts/core/item_notes.gd
 msgid "Направь в маяк луч: он работает, пока луч горит. Что делает маяк — решает цвет"
 msgstr "Mercusuar bekerja selama sinar menyala ke dalamnya. Fungsinya tergantung warna"
+
+#: scripts/core/item_notes.gd
+msgid "Жёлтый, голубой и пурпурный — смеси: посвети в ядро двумя горелками сразу"
+msgstr "Kuning, biru muda, dan ungu — campuran: sorot inti dengan dua pembakar sekaligus"
 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
@@ -17867,6 +17863,14 @@ msgid "Тапни зеркало"
 msgstr "Ketuk cermin"
 
 #: scripts/ui/hud.gd
+msgid "Щёлкай по горелке правой кнопкой мыши"
+msgstr "Klik kanan pembakar"
+
+#: scripts/ui/hud.gd
+msgid "Тапай горелку в режиме «строить»"
+msgstr "Ketuk pembakar dalam mode “bangun”"
+
+#: scripts/ui/hud.gd
 msgid "Тапни клетку — вылить воду"
 msgstr "Ketuk petak — tuang air"
 
@@ -24075,6 +24079,82 @@ msgstr "Kolam menunggu anak ikan"
 #: scripts/world/farm_goal.gd
 msgid "Работники ждут копилку"
 msgstr "Pekerja menunggu celengan"
+
+#: scripts/world/arc_goal.gd
+msgid "Накопай уголь"
+msgstr "Gali batu bara"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи медную руду в горелку"
+msgstr "Masukkan bijih tembaga ke pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "Положи кристалл в горелку"
+msgstr "Masukkan kristal ke pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "Включи горелку"
+msgstr "Nyalakan pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "Выключи лишнюю горелку"
+msgstr "Matikan pembakar lainnya"
+
+#: scripts/world/arc_goal.gd
+msgid "нажми E у горелки пустой лапой"
+msgstr "tekan E di pembakar dengan tangan kosong"
+
+#: scripts/world/arc_goal.gd
+msgid "Поставь горелку у ядра"
+msgstr "Pasang pembakar di dekat inti"
+
+#: scripts/world/arc_goal.gd
+msgid "рядом с ядром или в один ряд с ним"
+msgstr "di sebelah inti atau segaris dengannya"
+
+#: scripts/world/arc_goal.gd
+msgid "нужны две горелки — ядро смешает их лучи"
+msgstr "perlu dua pembakar: inti mencampur sinarnya"
+
+#: scripts/world/arc_goal.gd
+msgid "её луч зажигает дуги ядра"
+msgstr "sinar pembakar menyalakan busur inti"
+
+#: scripts/world/arc_goal.gd
+msgid "возьми топливо в лапу и нажми E у горелки"
+msgstr "pegang bahan bakar, lalu tekan E di pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "это топливо для горелки"
+msgstr "ini bahan bakar pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "Возьми из сундука"
+msgstr "Ambil dari peti"
+
+#: scripts/world/arc_goal.gd
+msgid "Переставь горелку"
+msgstr "Pindahkan pembakar"
+
+#: scripts/world/arc_goal.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ядром"
+msgstr "Sinar berjalan lurus atau diagonal: pasang segaris dengan inti"
+
+#: scripts/world/arc_goal.gd
+msgid "Поверни горелку к ядру"
+msgstr "Putar pembakar ke arah inti"
+
+#: scripts/world/arc_goal.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро"
+msgstr "Klik kanan pembakar sampai sinarnya kena inti"
+
+#: scripts/world/arc_goal.gd
+msgid "Убери блоки перед лучом"
+msgstr "Singkirkan blok di depan sinar"
+
+#: scripts/world/arc_goal.gd
+msgid "Между горелкой и ядром должно быть пусто"
+msgstr "Ruang antara pembakar dan inti harus kosong"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
