@@ -353,7 +353,7 @@ func _bag(counts: Dictionary) -> void:
 ## По-русски — те же строки, что были до перевода.
 func _check_ru(ru: Dictionary) -> void:
 	ok("по-русски строки прежние: «%s», «%s»" % [ru.get("ответ/нельзя — по порядку"), ru.get("кнопка/ждём")],
-			String(ru.get("карточка/груз", "")) == "Неси груз на склад"
+			String(ru.get("карточка/груз", "")) == "Собери груз · Бревно"
 			and String(ru.get("ответ/нельзя — по порядку", "")) == "Туда пока нельзя: сначала открой биомы по порядку."
 			and String(ru.get("ответ/цель — Снег", "")).begins_with("Летим в «Снег»! Груз: бревно ")
 			and String(ru.get("кнопка/ждём", "")) == "На борту 1 из 2 — ждём: друга."
@@ -390,8 +390,7 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			and String(en.get("ответ/цель — мир соседа, спит", "")).ends_with(". No flight right now (asleep).")
 			and String(en.get("ответ/груза не хватает", "")).begins_with("Not enough cargo: log 0/"))
 	ok("карточка: «%s» — «%s»" % [en.get("карточка/заправка, пауза"), en.get("карточка/заправка, пауза, строка")],
-			String(en.get("карточка/груз", "")) == "Bring the cargo to the storehouse"
-			and String(en.get("карточка/груз, счётчик", "")) == "Cargo"
+			String(en.get("карточка/груз", "")) == "Gather cargo · Log"
 			and String(en.get("карточка/заправка, пауза", "")) == "Defend the catcopter!"
 			and String(en.get("карточка/заправка, пауза, строка", "")) == "refuelling 35% — paused! · fortress 45 — Wooden Fort"
 			and String(en.get("карточка/дуга", "")).begins_with("Light the ")
