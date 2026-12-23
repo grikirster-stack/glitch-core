@@ -2072,6 +2072,8 @@ func _way_words(home: Vector2) -> String:
 	var goal: Vector2i = World.world_to_cell(home)
 	if World.way_to(here, goal) == goal:
 		return ""
+	if World.way_from_mine(here):
+		return Tr.s("Наверх, к лиане")
 	return Tr.s("Вверх по лиане") if World.way_up(here) else Tr.s("Вниз по лиане")
 
 

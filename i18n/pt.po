@@ -26286,6 +26286,10 @@ msgid "В сундук · %s %d/%d"
 msgstr "No baú · %s %d/%d"
 
 #: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Suba até o cipó"
+
+#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Suba pelo cipó"
 

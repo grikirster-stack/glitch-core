@@ -7692,6 +7692,10 @@ func way_to(from: Vector2i, to: Vector2i) -> Vector2i:
 	var up: bool = way_up(from)
 	var near: Vector2i = Vector2i(way.x, way.z if up else way.y)
 	var far: Vector2i = Vector2i(way.x, way.y if up else way.z)
+	# Котик под лианой, в шахте: до её низа ещё лезть. Раньше стрелка перескакивала на верх острова,
+	# стоило в забое пройти под лианой («Снег», сид 4242: восемнадцать клеток ниже неё).
+	if up and from.y > way.z + VILLAGE_WAY_NEAR:
+		return near
 	return far if absi(from.x - way.x) <= VILLAGE_WAY_NEAR else near
 
 
@@ -7700,6 +7704,13 @@ func way_to(from: Vector2i, to: Vector2i) -> Vector2i:
 ## показывала вниз («Снег», сид 4242).
 func way_up(from: Vector2i) -> bool:
 	return _in_hidden_village(from) == (village_mode == V_DEEP)
+
+
+## Котик под землёй, а дорога в деревню на острове начинается наверху: лианы рядом нет, «вверх по
+## лиане» говорить рано (Voyage._way_words).
+func way_from_mine(from: Vector2i) -> bool:
+	return village_mode == V_SKY and not _in_hidden_village(from) \
+			and from.y > surface[clampi(from.x, 0, W - 1)] + VILLAGE_WAY_STEP
 
 
 ## Шагов от from до to с заходом к лиане или колодцу.

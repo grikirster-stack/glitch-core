@@ -4,6 +4,7 @@ extends ScenarioBase
 ## («Снег», сид 4242: семьдесят три клетки). Теперь:
 ##  * остров и пещера: сначала — к лиане (низ) или к устью колодца, строкой — «Вверх по лиане»;
 ##    у лианы — вдоль неё; на острове и в пещере — к самому жителю;
+##  * котик в шахте под лианой: стрелка — к её низу, строка — «Наверх, к лиане»: лианы рядом нет;
 ##  * котик проходит подъём клавишами туда, куда показывает карточка;
 ##  * обратно (дерево на траве, котик в деревне) — тем же путём наоборот;
 ##  * дерево на острове над головой не считается ближним: до него — через лиану;
@@ -98,6 +99,15 @@ func _sky() -> void:
 		if not turned and (at.y >= y or not hud.tracker_detail.begins_with("Вверх по лиане")):
 			astray.append("%d → %s %s" % [y, at, hud.tracker_detail.get_slice(" · ", 0)])
 	ok("на всей лиане стрелка и строка — вверх", astray.is_empty(), "; ".join(astray))
+	# В шахте под лианой и в стороне от неё (#1516, «Снег», сид 4242).
+	var lost: PackedStringArray = []
+	for dx in [-3, -1, 0, 1, 3]:
+		var mine: Vector2i = Vector2i(way.x + int(dx), way.z + 18)
+		player.global_position = World.cell_to_world(mine)
+		at = _aim()
+		if at != Vector2i(way.x, way.z) or not hud.tracker_detail.begins_with("Наверх, к лиане · Поручение · "):
+			lost.append("%s → %s %s" % [mine, at, hud.tracker_detail])
+	ok("в шахте под лианой: стрелка — к её низу, строка — «Наверх, к лиане»", lost.is_empty(), "; ".join(lost))
 	stand_at_cell(Vector2i(way.x, way.z))
 	await wait(0.2)
 	# Игрок держит W, пока стрелка не повернёт к жителю.

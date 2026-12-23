@@ -26263,6 +26263,10 @@ msgid "В сундук · %s %d/%d"
 msgstr "Ke peti · %s %d/%d"
 
 #: scripts/world/voyage.gd
+msgid "Наверх, к лиане"
+msgstr "Naik dulu ke sulur"
+
+#: scripts/world/voyage.gd
 msgid "Вверх по лиане"
 msgstr "Naik lewat sulur"
 
