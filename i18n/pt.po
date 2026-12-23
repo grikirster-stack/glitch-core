@@ -11896,6 +11896,10 @@ msgid "Пульт: не понимаю ленту · [E] — поправить"
 msgstr "Console: não entendo a fita · [E] — arrumar"
 
 #: scripts/machines/clockwork_console.gd
+msgid "Рой — блок под котиком уходит в сундук, котик — вниз."
+msgstr "Escave — o bloco de baixo vai para o baú e o gatinho desce."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Такой команды котик не знает."
 msgstr "O gatinho não conhece esse comando."
 
@@ -12091,6 +12095,10 @@ msgstr "ponha"
 #: scripts/machines/clockwork_console.gd
 msgid "потолок"
 msgstr "teto"
+
+#: scripts/machines/clockwork_console.gd
+msgid "рой"
+msgstr "escave"
 
 #: scripts/machines/clockwork_console.gd
 msgid "стена"
@@ -21432,6 +21440,11 @@ msgstr "Interruptor com memória"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Выкопай нишу 5 на 2 поглубже: там больше руды. В огонёк положи уголь."
+msgstr "Cave um nicho de 5 por 2 bem fundo: lá há mais minério. Ponha carvão na brasa."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Главный огонёк светит в дверь через две заслонки. E по заслонке — режим «ДА»."
 msgstr "A brasa principal brilha na porta através de duas comportas. E na comporta — modo “SIM”."
 
@@ -21528,6 +21541,11 @@ msgstr "Pela noite o trabalhador pega mais um peixe. Sem trabalho ou com poucos 
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Забери руду и перенеси пульт: в новом месте он начнёт снова."
+msgstr "Pegue o minério e mude o console de lugar: lá ele começa de novo."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Espião de corda"
 
@@ -21540,6 +21558,11 @@ msgstr "Transporte de corda"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной сторож"
 msgstr "Guarda de corda"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заводной шахтёр"
+msgstr "Mineiro de corda"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21652,6 +21675,11 @@ msgstr "Cofrinho cheio"
 #: scripts/ui/scheme_book.gd
 msgid "Копилка полна — «мяу!», и лампа горит, пока ты не заберёшь рыбок."
 msgstr "Cofrinho cheio: “miau!”, e a lâmpada brilha até você pegar os peixes."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Котик сам копает забой ряд за рядом — руда ложится в сундук."
+msgstr "O gatinho cava sozinho, fileira por fileira — o minério vai para o baú."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21862,6 +21890,11 @@ msgstr "Uma lâmpada: vermelha — cofrinho cheio, verde — pedido incompleto."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Он дойдёт до конца поводка: двенадцать клеток вниз. Сундук полон — встанет."
+msgstr "Ele vai até o fim da guia: doze casas para baixo. Se o baú encher, ele para."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Отстаёшь на ярмарке — пианино мяукает, продавец бежит к прилавку."
 msgstr "Atrás na feira: o piano mia e o vendedor corre para a barraca."
 
@@ -21995,6 +22028,11 @@ msgstr "Poucos peixes — a vara descansa; cresceram — o pescador volta a pesc
 #: scripts/ui/scheme_book.gd
 msgid "Рывок рыбака"
 msgstr "Arrancada do pescador"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Рычаг вниз — котик копает ряд, а мигалка пускает его на следующий, ниже."
+msgstr "Alavanca para baixo — o gatinho cava uma fileira e o pisca-pisca o manda para a de baixo."
 
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."

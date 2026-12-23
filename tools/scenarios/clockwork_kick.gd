@@ -71,7 +71,7 @@ func _data() -> void:
 	var m: ClockworkConsole = ClockworkConsole.new()
 	m.net_cmd(player, ClockworkConsole.ACT_INSERT_X, 0x00)
 	m.net_cmd(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(0, STEP))
-	var no_next: String = m.net_cmd(player, ClockworkConsole.ACT_INSERT_X, 0x21)
+	var no_next: String = m.net_cmd(player, ClockworkConsole.ACT_INSERT_X, 0x22)
 	ok("окно ставит «пни» командой ACT_INSERT_X; команды за последней на ленту не встают",
 			m.tape_text() == "шаг, пни" and no_next == ClockworkConsole.SAY_UNKNOWN
 			and not m.insert_cmd(0, ClockworkConsole.byte_of(ClockworkConsole.Cmd.size())),

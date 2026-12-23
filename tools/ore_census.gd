@@ -24,6 +24,7 @@ static func dump(args: PackedStringArray) -> void:
 	var days: int = _arg_int(args, "--days=", 0)
 	print("== ПЕРЕПИСЬ РУДЫ · сид %d · мир %d×%d ==" % [World.world_seed, World.W, World.H])
 	_veins()
+	_near()
 	if days > 0:
 		_regrow(days)
 	_columns(16, "бур (16 вниз)")
@@ -98,6 +99,55 @@ static func _veins() -> void:
 		var mean: float = float(total) / float(sizes.size())
 		print("  %-9s %5d  %4d  %2d / %2d / %4.1f / %3d  %d..%d" % [ORES[tid], total, sizes.size(),
 				sizes[0], sizes[sizes.size() / 2], mean, sizes[sizes.size() - 1], dmin, dmax])
+
+
+## Нужен ли датчик руды: как часто рядом с забоем есть жила и сколько породы копает котик от жилы до
+## жилы. Замер показал, что не нужен: жила в трёх клетках — почти везде, лента «шахтёр» находит её и так. «Забой» — случайная твёрдая клетка глубже 10 от травы. Радиус —
+## круг по центрам клеток. «Вслепую» — ход в две клетки высотой вбок, пока руда не коснётся хода.
+static func _near() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	var spots: Array[Vector2i] = []
+	while spots.size() < 3000:
+		var c: Vector2i = Vector2i(rng.randi_range(12, World.W - 13), rng.randi_range(12, World.H - 13))
+		if c.y - World.surface[c.x] >= 10 and Player.can_dig(c) and DB.tile_solid(World.get_tile_v(c)):
+			spots.append(c)
+	print("-- рядом с забоем (3000 мест глубже 10): доля мест с жилой, %")
+	for reach in [3, 4, 5, 6, 8, 12]:
+		var line: String = "  радиус %-2d" % reach
+		var any: int = 0
+		var by: Dictionary = {}
+		for c in spots:
+			var here: Dictionary = {}
+			for y in range(c.y - reach, c.y + reach + 1):
+				for x in range(c.x - reach, c.x + reach + 1):
+					var t: int = World.get_tile(x, y)
+					if ORES.has(t) and t != IDs.T.SCRAP_ORE and (Vector2i(x, y) - c).length_squared() <= reach * reach:
+						here[t] = true
+			if not here.is_empty():
+				any += 1
+			for t in here:
+				by[t] = int(by.get(t, 0)) + 1
+		line += "  любая %3d" % roundi(100.0 * any / spots.size())
+		for t in ORES:
+			if t != IDs.T.SCRAP_ORE:
+				line += "  %s %3d" % [ORES[t], roundi(100.0 * int(by.get(t, 0)) / spots.size())]
+		print(line)
+	var steps: Array[int] = []
+	for c in spots:
+		var x: int = c.x
+		while x < World.W - 6:
+			var hit: bool = false
+			for dy in range(-2, 2):
+				var t: int = World.get_tile(x, c.y + dy)
+				hit = hit or (ORES.has(t) and t != IDs.T.SCRAP_ORE)
+			if hit:
+				break
+			x += 1
+		steps.append(x - c.x)
+	steps.sort()
+	print("  вслепую вбок до первой жилы, столбцов: четверть %d, половина %d, три четверти %d" % [
+			steps[steps.size() / 4], steps[steps.size() / 2], steps[steps.size() * 3 / 4]])
 
 
 ## Столбцы бура: сколько руды и прочего он выдаст за всю жизнь.
