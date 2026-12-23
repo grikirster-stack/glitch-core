@@ -6,6 +6,8 @@ extends ScenarioBase
 ##  * жила в тумане — о ней ни слова; открыл туман — стрелка; выкопал — к следующей или снова глубина;
 ##  * жила в фундаменте Мурграда (копать нельзя) — не цель: стрелка к той, что дальше, но берётся;
 ##    под фундаментом — тоже, пока он между ней и котиком: «копай вбок», обошёл — стрелка;
+##  * на мостовой Мурграда копать нельзя — «иди по стрелке» к краю, за краем — снова глубина;
+##  * из забоя под мостовой к жителю — вбок из-под неё, потом вверх, а не в фундамент;
 ##  * груз котолёта и топливо дуги ведут одинаково; поиск — быстрый;
 ##  * кристалл нужен трём дугам: в шахте карточка просит сразу три, у ядра — ведёт зажигать.
 
@@ -22,6 +24,8 @@ func run() -> void:
 	World.explored.fill(0)
 	_depths(x, top)
 	_seen(x, top)
+	_street(x, top)
+	_from_under(x, top)
 	_cards(x, top)
 	_one_dive(x, top)
 	World.explored = fog0
@@ -34,6 +38,7 @@ func run() -> void:
 func _stand(x: int, y: int) -> void:
 	player.global_position = World.cell_to_world(Vector2i(x, y))
 	OreGoal._asked.clear()
+	OreGoal._left.clear()
 
 
 func _open(c: Vector2i, on: int) -> void:
@@ -110,6 +115,100 @@ func _under_floor(x: int, y: int) -> void:
 	World.protected_rects.pop_back()
 	World.set_tile(ore.x, ore.y, was)
 	_open(ore, 0)
+
+
+## Мостовая Мурграда: копать нельзя, и глубина тут ни к чему — карточка ведёт за край.
+func _street(x: int, top: int) -> void:
+	var item: int = IDs.I.CRYSTAL
+	var here: String = "здесь копать нельзя — иди по стрелке"
+	var rects0: Array[Rect2i] = World.protected_rects.duplicate()
+	World.protected_rects.clear()
+	_stand(x, top - 1)
+	ok("на траве — глубина без стрелки", OreGoal.aim_at(player, item) == Vector2.INF
+			and OreGoal.words(player, item).begins_with("жилы — с глубины "))
+	var road: Rect2i = Rect2i(x - 9, top - 8, 14, 20)
+	World.protected_rects.append(road)
+	_stand(x, top - 9)
+	var at: Vector2i = World.world_to_cell(OreGoal.aim_at(player, item))
+	ok("на мостовой — «%s»" % here, OreGoal.words(player, item) == here, OreGoal.words(player, item))
+	ok("стрелка — за ближний край, на траву", at.x >= road.end.x and at.x <= road.end.x + 12
+			and at.y == World.surface[at.x] - 1, "%s, край %d" % [at, road.end.x])
+	var need0: Dictionary = Game.voyage.cargo_need.duplicate()
+	Game.voyage.cargo_need = {item: 1}
+	var card: Dictionary = Game.voyage._cargo_card(item, "")
+	Game.voyage.cargo_need = need0
+	ok("карточка груза ведёт туда же", card["at"] == World.cell_to_world(at)
+			and String(card["detail"]).begins_with(Tr.cap(here)), str(card["detail"]))
+	_stand(at.x, at.y)
+	ok("дошёл до края — глубина, стрелки нет", OreGoal.aim_at(player, item) == Vector2.INF
+			and OreGoal.words(player, item).begins_with("жилы — с глубины "), OreGoal.words(player, item))
+	# Нора: пол не копается, а стены — копаются. Стрелка вбок, а не наверх.
+	World.protected_rects.clear()
+	World.protected_rects.append(Rect2i(x - 9, top + 15, 14, 3))
+	_stand(x, top + 14)
+	at = World.world_to_cell(OreGoal.aim_at(player, item))
+	ok("на полу норы — вбок, на той же глубине", at.x >= x + 5 and at.y == top + 14, str(at))
+	_stand(x, top + OreGoal.depth_from(item, x))
+	ok("глубже пола — «копай вбок», без стрелки", OreGoal.aim_at(player, item) == Vector2.INF
+			and OreGoal.words(player, item) == "глубина подходит — копай вбок")
+	World.protected_rects.clear()
+	World.protected_rects.append(Rect2i(0, 0, World.W, World.H))
+	_stand(x, top - 9)
+	ok("края рядом нет — как раньше, глубина", OreGoal.aim_at(player, item) == Vector2.INF
+			and OreGoal.words(player, item).begins_with("жилы — с глубины "))
+	var t0: int = Time.get_ticks_usec()
+	OreGoal._left.clear()
+	OreGoal._way_off(player, item)
+	var spent: int = Time.get_ticks_usec() - t0
+	ok("поиск края — быстрый (раз в секунду)", spent < 3000, "%d мкс" % spent)
+	World.protected_rects = rects0
+	OreGoal._left.clear()
+
+
+## Из забоя под улицей — к жителю на ней: сначала вбок из-под мостовой, потом вверх, потом к нему.
+func _from_under(x: int, top: int) -> void:
+	var rects0: Array[Rect2i] = World.protected_rects.duplicate()
+	World.protected_rects.clear()
+	var cat: Vector2i = Vector2i(x, top + 15)
+	var goal: Vector2i = Vector2i(x - 6, top - 1)
+	ok("фундамента нет — стрелка прямо к жителю", OreGoal.around(cat, goal) == goal)
+	World.protected_rects.append(Rect2i(x - 30, top, 35, 3))
+	World.protected_rects.append(Rect2i(x + 5, top + 6, 4, 3))   # нора впритык к улице
+	var out: Vector2i = OreGoal.around(cat, goal)
+	ok("под мостовой — вбок, за край улицы и норы", out == Vector2i(x + 9, cat.y), str(out))
+	var up: Vector2i = OreGoal.around(out, goal)
+	ok("за краем — прямо вверх", up.x == out.x and up.y == maxi(goal.y, World.surface[out.x] - 1), str(up))
+	ok("вышел на траву — к жителю", OreGoal.around(Vector2i(out.x, World.surface[out.x] - 1), goal) == goal)
+	ok("цель глубже котика — стрелка прямая", OreGoal.around(cat, cat + Vector2i(4, 3)) == cat + Vector2i(4, 3))
+	# Улица над обрывом: котик на траве ниже мостовой, у самой её стены, и поодаль.
+	World.protected_rects.clear()
+	var low: int = World.surface[x - 1] - 1
+	World.protected_rects.append(Rect2i(x, low - 4, 2, 8))
+	goal = Vector2i(x + 1, low - 5)
+	ok("под стеной улицы — вверх", OreGoal.around(Vector2i(x - 1, low), goal) == Vector2i(x - 1, goal.y),
+			str(OreGoal.around(Vector2i(x - 1, low), goal)))
+	ok("залез вровень — к жителю", OreGoal.around(Vector2i(x - 1, goal.y), goal) == goal)
+	World.protected_rects.append(Rect2i(x - 4, low - 22, 12, 6))   # островок звездочёта
+	ok("островок в небе — не стена, стрелка прямо к нему",
+			OreGoal.around(Vector2i(x - 2, low), Vector2i(x, low - 23)) == Vector2i(x, low - 23))
+	var far: Vector2i = Vector2i(x - 9, mini(low, World.surface[x - 9] - 1))
+	ok("до стены далеко — к жителю", OreGoal.around(far, goal) == goal)
+	goal = Vector2i(x - 6, top - 1)
+	World.protected_rects.clear()
+	World.protected_rects.append(Rect2i(x - 30, top, 35, 3))
+	World.protected_rects.append(Rect2i(x + 5, top + 6, 4, 3))
+	var hud: HUD = UI.hud
+	_stand(cat.x, cat.y)
+	hud._set_card("Отнеси жителям", 0, 0, -1, World.cell_to_world(goal))
+	ok("карточка «Сейчас» ведёт так же", hud.card_at == World.cell_to_world(out), str(hud.card_at))
+	World.protected_rects = rects0
+	var den: Rect2i = World.village_burrow
+	if den.has_area():
+		var home: Vector2i = Vector2i(World.village_cell.x, World.village_cell.y - 1)
+		var well: Vector2i = OreGoal.around(Vector2i(den.position.x + 4, den.position.y - 1), home)
+		ok("из норы Уголька на улицу — к колодцу", well == Vector2i(den.end.x - 2, den.position.y - 1), str(well))
+		well = OreGoal.around(well, home)
+		ok("в колодце — вверх", well.x == den.end.x - 2 and well.y < den.position.y - 9, str(well))
 
 
 func _cards(x: int, top: int) -> void:

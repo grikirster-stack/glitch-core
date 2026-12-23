@@ -21,7 +21,15 @@ const SEE: int = 32
 ## Поиск жилы не чаще: карточку спрашивают много раз в секунду.
 const EVERY_MS: int = 1000
 
+## Дальше стольких столбцов край фундамента не ищем: улица Мурграда — 92 клетки, до края не больше 50.
+const EDGE: int = 64
+
 static var _asked: Dictionary = {}   ## предмет → [когда искали, id героя, клетка жилы]
+static var _left: Dictionary = {}   ## предмет → [когда искали, клетка героя, клетка за фундаментом]
+static var _from: Vector2i = Vector2i(-1, -1)   ## обход фундамента (around): откуда, куда, сколько
+static var _goal: Vector2i = Vector2i(-1, -1)   ## фундаментов было в мире — и что вышло
+static var _rects: int = -1
+static var _step: Vector2i = Vector2i(-1, -1)
 
 
 static func is_ore(item: int) -> bool:
@@ -95,6 +103,116 @@ static func _walled(walls: Array[Rect2], a: Vector2i, b: Vector2i) -> bool:
 	return false
 
 
+## Куда стрелка за рудой item: виденная жила, а с мостовой — ближайшее место, где уже можно копать.
+static func aim_at(p, item: int) -> Vector2:
+	var vein: Vector2 = seen_at(p, item)
+	if vein != Vector2.INF or not VEIN.has(item) or p == null or not is_instance_valid(p):
+		return vein
+	var cell: Vector2i = _way_off(p, item)
+	return World.cell_to_world(cell) if cell.x >= 0 else Vector2.INF
+
+
+## Между котиком и глубиной руды item — фундамент Мурграда: клетка за его краем, откуда вниз уже
+## можно (−1, −1 — фундамента под ним нет или край далеко). На улице карточка говорила «жилы —
+## с глубины 9, ты на 0», котик копал мостовую и слышал «копать нельзя» («Снег», сид 777, прогон от
+## 23.12.2026: 80 секунд на месте).
+static func _way_off(p, item: int) -> Vector2i:
+	var none: Vector2i = Vector2i(-1, -1)
+	if Game.creative or World.surface.is_empty():
+		return none
+	var now: int = Time.get_ticks_msec()
+	var at: Vector2i = World.world_to_cell(p.global_position)
+	var was: Array = _left.get(item, [])
+	if not was.is_empty() and now - int(was[0]) < EVERY_MS and was[1] == at:
+		return was[2]
+	var out: Vector2i = none
+	if at.y - _top(at.x) < depth_from(item, at.x) and not _diggable(at.x, at.y, item):
+		for step in range(1, EDGE + 1):
+			for x: int in [at.x - step, at.x + step]:
+				# Два столбца подряд: шахта у самого края упёрлась бы лапами в фундамент.
+				if out.x < 0 and _open_from(x, at.y, item) and _open_from(x + signi(x - at.x), at.y, item):
+					out = Vector2i(x, maxi(at.y, _top(x) - 1))
+			if out.x >= 0:
+				break
+	_left[item] = [now, at, out]
+	return out
+
+
+## В столбце x копать можно от травы (или от высоты y, если котик уже под землёй), и он сухой.
+static func _open_from(x: int, y: int, item: int) -> bool:
+	if x < 1 or x >= World.W - 1:
+		return false
+	var top: int = _top(x)
+	for c: Vector2i in [Vector2i(x, top - 1), Vector2i(x, top)]:
+		if World.fluid_level(c) > 0 or World.get_tile_v(c) == IDs.T.LAVA:
+			return false
+	return _diggable(x, maxi(y, top), item)
+
+
+## От клетки (x, y) вниз до глубины руды item нет ни фундамента, ни двора ярмарки.
+static func _diggable(x: int, y: int, item: int) -> bool:
+	var top: int = _top(x)
+	var line: Rect2i = Rect2i(x, y, 1, maxi(1, top + depth_from(item, x) - y))
+	for r: Rect2i in World.protected_rects:
+		if r.intersects(line):
+			return false
+	return Game.fair.sites.site_at(Vector2i(x, top)) == 0
+
+
+## Куда стрелке карточки вести из забоя from к цели goal, если между ними фундамент Мурграда: под ним —
+## вбок к его краю, за краем — прямо вверх, на траву. Фундамента на пути нет — сама цель. С рудой
+## из-под улицы карточка «Отнеси жителям» звала котика вверх, в мостовую: «копать нельзя» («Снег»,
+## сид 777, прогон от 23.12.2026). На траве обход нужен только у самой мостовой, что стоит над
+## обрывом стеной: стрелка вверх, а не сквозь неё.
+static func around(from: Vector2i, goal: Vector2i) -> Vector2i:
+	if Game.creative or World.surface.is_empty() or goal.y >= from.y:
+		return goal
+	if from == _from and goal == _goal and World.protected_rects.size() == _rects:
+		return _step
+	_from = from
+	_goal = goal
+	_rects = World.protected_rects.size()
+	_step = _round(from, goal)
+	return _step
+
+
+static func _round(from: Vector2i, goal: Vector2i) -> Vector2i:
+	var walls: Array[Rect2] = []
+	for r: Rect2i in World.protected_rects:
+		# Остров в небе — не стена: к нему свой путь, по лиане.
+		if r.position.y < from.y and r.end.y > goal.y and r.end.y >= _top(r.get_center().x):
+			walls.append(Rect2(r))
+	if not _walled(walls, from, goal):
+		return goal
+	var top: int = _top(from.x)
+	if from.y <= top and _free_up(walls, from.x + signi(goal.x - from.x), from.y, from.y - 1):
+		return goal
+	var burrow: Rect2i = World.village_burrow
+	if burrow.has_area():   # из норы ведём к её колодцу, а не в стену перед ним
+		walls.append(Rect2(burrow.end.x - 3, burrow.position.y - 9, 1, 3))
+	if _free_up(walls, from.x, from.y, goal.y):
+		return Vector2i(from.x, maxi(goal.y, top - 1) if top <= from.y else goal.y)
+	var best: Vector2i = goal
+	var best_d: int = 1 << 30
+	for side: int in [-1, 1]:
+		for step in range(1, 2 * EDGE):
+			var x: int = from.x + side * step
+			if x < 1 or x >= World.W - 1:
+				break
+			if _free_up(walls, x, from.y, goal.y) and _free_up(walls, x + side, from.y, goal.y):
+				if step + absi(goal.x - x) < best_d:
+					best_d = step + absi(goal.x - x)
+					best = Vector2i(x, from.y)
+				break
+	return best
+
+
+## В столбце x между рядами y и up (он выше) фундамента нет.
+static func _free_up(walls: Array[Rect2], x: int, y: int, up: int) -> bool:
+	var line: Rect2 = Rect2(x, up, 1, y - up + 1)
+	return walls.all(func(r: Rect2) -> bool: return not r.intersects(line))
+
+
 ## С какой глубины под травой встречается руда item в столбце x.
 static func depth_from(item: int, x: int) -> int:
 	var top: int = _top(x)
@@ -116,4 +234,6 @@ static func words(p, item: int) -> String:
 	var now: int = maxi(0, at.y - _top(at.x))
 	if now >= from:
 		return Tr.s("глубина подходит — копай вбок")
+	if _way_off(p, item).x >= 0:
+		return Tr.s("здесь копать нельзя — иди по стрелке")
 	return Tr.s("жилы — с глубины %d, ты на %d") % [from, now]
