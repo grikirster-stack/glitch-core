@@ -4,7 +4,8 @@ extends ScenarioBase
 ## знала одно слово — «в глубине».
 ##  * на траве — «жилы — с глубины N, ты на 0», ниже — счёт растёт, на месте — «копай вбок»;
 ##  * жила в тумане — о ней ни слова; открыл туман — стрелка; выкопал — к следующей или снова глубина;
-##  * груз котолёта и топливо дуги ведут одинаково; поиск — быстрый.
+##  * груз котолёта и топливо дуги ведут одинаково; поиск — быстрый;
+##  * кристалл нужен трём дугам: в шахте карточка просит сразу три, у ядра — ведёт зажигать.
 
 const ORES: Array = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.IRON_ORE, IDs.I.CRYSTAL]
 
@@ -20,6 +21,7 @@ func run() -> void:
 	_depths(x, top)
 	_seen(x, top)
 	_cards(x, top)
+	_one_dive(x, top)
 	World.explored = fog0
 	OreGoal._asked.clear()
 	player.global_position = pos0
@@ -105,3 +107,33 @@ func _cards(x: int, top: int) -> void:
 			== "Синяя дуга: жилы — с глубины %d, ты на 0" % OreGoal.depth_from(IDs.I.CRYSTAL, x), str(step))
 	if had > 0:
 		player.inv.add(IDs.I.CRYSTAL, had)
+
+
+## Один спуск вместо трёх: в шахте счёт — на все дуги этого цвета, у ядра — на ближайшую.
+func _one_dive(x: int, top: int) -> void:
+	var core0: Vector2i = Game.core_cell
+	var arcs0: int = Game.core_arcs
+	var had: int = player.inv.count_of(IDs.I.CRYSTAL)
+	player.inv.remove_id(IDs.I.CRYSTAL, had)
+	Game.core_cell = Vector2i(x, top - 1)
+	Game.core_arcs = 0b11   # красная и зелёная горят, впереди синяя
+	_stand(x, top)
+	ok("у ядра: синей дуге — один кристалл", int(ArcGoal._fetch_step(player, 2, Beams.B).get("need", 0)) == 1)
+	_stand(x, top + 60)
+	ok("в шахте: кристаллы сразу на синюю, голубую и розовую",
+			int(ArcGoal._fetch_step(player, 2, Beams.B).get("need", 0)) == 3)
+	player.inv.add(IDs.I.CRYSTAL, 1)
+	var more: Dictionary = ArcGoal._fetch_step(player, 2, Beams.B)
+	ok("в шахте с одним: счёт 1 из 3", int(more.get("have", -1)) == 1 and int(more.get("need", 0)) == 3, str(more))
+	_stand(x, top)
+	ok("поднялся с одним — карточка ведёт зажигать, а не вниз", ArcGoal._fetch_step(player, 2, Beams.B).is_empty())
+	player.inv.add(IDs.I.CRYSTAL, 2)
+	_stand(x, top + 60)
+	ok("в шахте с тремя — хватит, наверх", ArcGoal._fetch_step(player, 2, Beams.B).is_empty())
+	Game.core_arcs = 0b111
+	ok("синяя горит — считаем только две смеси", ArcGoal.fuel_left(Beams.B) == 2)
+	player.inv.remove_id(IDs.I.CRYSTAL, 3)
+	if had > 0:
+		player.inv.add(IDs.I.CRYSTAL, had)
+	Game.core_cell = core0
+	Game.core_arcs = arcs0
