@@ -159,12 +159,21 @@ func _down(way: Vector3i) -> void:
 			wrong.append("%d → %s" % [y, got])
 	ok("с лианы к дереву на траве — вниз вдоль неё, а не с обрыва", wrong.is_empty(), "; ".join(wrong))
 	ok("у низа лианы — уже прямо к дереву", World.way_to(foot, tree) == tree)
-	player.global_position = World.cell_to_world(Vector2i(way.x, way.y))
-	player.vel = Vector2.ZERO
-	var hp: float = player.hp
-	var down: bool = await _climb(KEY_S, func() -> bool:
-		return _cell().y >= way.z and player.on_ground, float(way.z - way.y) / 5.0 + 5.0)
-	ok("спустился клавишей S — цел", down and player.hp >= hp, "%s, здоровье %d" % [_cell(), int(player.hp)])
+	# Боком на краю острова, середина уже над лианой: S тоже спускает, а не стоит на месте.
+	player.invuln = 0.0
+	for off: float in [1.0, 3.0, 5.0]:
+		var edge: float = float((way.x + (1 if inside > 0 else 0)) * World.TILE) - float(inside) * off
+		player.global_position = Vector2(edge, World.cell_to_world(World.village_cell + Vector2i.UP).y)
+		player.vel = Vector2.ZERO
+		player._liana_hold = false   # от прошлого спуска: перенесённый котик висел бы, а не стоял
+		await wait(0.3)
+		var stood: bool = player.on_ground and _cell() == Vector2i(way.x, World.village_cell.y - 1)
+		var hp: float = player.hp
+		var down: bool = await _climb(KEY_S, func() -> bool:
+			return _cell().y >= way.z and player.on_ground, float(way.z - way.y) / 5.0 + 5.0)
+		ok("с края острова клавишей S — вниз по лиане и цел (%d px от края)" % int(off), stood and down and player.hp >= hp,
+				"стоял %s, теперь %s, здоровье %d" % [stood, _cell(), int(player.hp)])
+	player.invuln = 1.0e9
 	ok("на земле — снова глубина жил", OreGoal.words(player, item) != "вниз по лиане — жилы под землёй",
 			OreGoal.words(player, item))
 

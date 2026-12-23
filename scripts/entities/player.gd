@@ -557,7 +557,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 		# Зато подтягивает к самой лиане: схватился с краю клетки — и в проём шириной в одну
 		# клетку упирался плечом. Вниз по лиане спуститься было можно, а вверх — никак (отзыв
 		# владельца, декабрь 2026).
-		if (up_l or down_l) and not at_top and not on_ground:
+		if (up_l or down_l) and not at_top and (not on_ground or (down_l and _liana_off_edge())):
 			vel.x = _liana_pull(dt)
 		# Над пропастью котик лиану сам не отпускает: наверху лианы к острову шаг не в ту
 		# сторону стоил падения с двадцати пяти клеток. Туда, где до земли дальше безопасного
@@ -4427,7 +4427,7 @@ func _liana_grab(space_fresh: bool) -> bool:
 	var passing: bool = up and not down and not _liana_hold and _side_key() and _ground_near()
 	if (up or down) and not passing:
 		_liana_hold = true
-	if on_ground and down:
+	if on_ground and down and not _liana_off_edge():
 		_liana_hold = false
 	# У самой земли «вбок» без «вверх» и «вниз» — сойти с лианы и пойти (на телефоне — и на
 	# ступеньку запрыгнуть). Раньше котик, спустившись до настила и отпустив «вниз», так и висел:
@@ -4436,6 +4436,13 @@ func _liana_grab(space_fresh: bool) -> bool:
 	if _liana_hold and not up and not down and _side_key() and _feet_down():
 		_liana_hold = false
 	return _liana_hold
+
+
+## Котик зацепился боком за край обрыва, а под серединой — лиана: «вниз» берётся за неё и тянет с
+## края. Раньше край считался землёй, «вниз» лиану отпускало, и котик стоял у верха лианы острова
+## Мурграда, пока не шагал дальше — и не падал с восемнадцати клеток («Снег», сид 4242, #1516).
+func _liana_off_edge() -> bool:
+	return on_ground and not on_ledge and World.liana_at(global_position + Vector2(0.0, body.y * 0.5 + 2.0))
 
 
 ## Под лапами не дальше полклетки твёрдое: котик висит на лиане у самой земли (или стоит).
