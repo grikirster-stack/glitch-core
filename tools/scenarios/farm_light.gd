@@ -1,17 +1,21 @@
 extends ScenarioBase
 ## Хозяйство слушает свет (docs/adr/0036-farm-light.md, docs/workers.md § 3): луч у рабочего места —
 ## приказ котику. Площадка в небе над лагерем, постройки ставит код.
-##  * луч слушают корзина, тележка, верстак, удочка и пенёк; сторож, прилавок и носильщик — нет;
+##  * луч слушают корзина, тележка, верстак, удочка, пенёк, прилавок и ящик заказа; сторож — нет;
 ##  * красный (и от огонька): место стоит, новую рыбку за смену не берёт, работник уходит туда, где
 ##    есть дело; погас — работает снова; синий — не приказ; красный главнее зелёного;
 ##  * зелёный: котик приходит сразу и не уходит, хотя другое место заждалось;
 ##  * сильный белый ночью: мастер работает за ещё одну рыбку; нет дела — спит и рыбку не берёт;
 ##    рыбок только на рассвет — спит; погас — ложится, загорелся снова — встаёт без новой платы;
 ##  * закат и погасший луч ходку прерывают, а груз тележки не пропадает;
+##  * красный у прилавка: новые не приходят, пришедшего обслужат; зелёный зовёт продавца и при хозяине;
+##    причина и приказ доходят до клиента записью сети;
+##  * красный у ящика заказа: носильщик стоит; белый ночью — носит за ещё одну рыбку;
 ##  * датчик «ПУСТО» и «ЯЩИК» — у каждой ёмкости хозяйства; сохранение помнит приказ и ночь;
 ##  * «Пруд дышит»: рыбы меньше половины — удочка ждёт, подросла — ловит; трое рыбаков со схемой
 ##    приносят больше, чем без неё (счёт на бумаге, двадцать смен);
-##  * три схемы тетради строятся по призраку и работают.
+##  * пять схем тетради строятся по призраку и работают; «Заводной подвоз» набирает заказ, встаёт и
+##    начинает снова, когда из ящика взяли; ленту игрока призрак схемы не стирает.
 
 const FLOOR_W: int = 44
 ## Клетки площадки: копилка, сундук, верстак; огонёк и рычаг светят на верстак слева.
@@ -47,9 +51,12 @@ func run() -> void:
 	await _green()
 	await _night()
 	await _cargo()
+	await _shop()
+	await _carrier()
 	await _pond()
 	_paper()
 	await _schemes()
+	await _clockwork()
 	_cleanup()
 	finish()
 
@@ -134,13 +141,13 @@ func _pail() -> FishPail:
 
 func _who_listens() -> void:
 	var deaf: Array = []
-	for kind in ["Basket", "Cart", "Bench", "Rod", "Lumber"]:
+	for kind in ["Basket", "Cart", "Bench", "Rod", "Lumber", "Stall", "OrderBox"]:
 		var m: MachineBase = MachineBase.create(kind)
 		if not m.beam_passer or not m.beam_logic:
 			deaf.append(kind)
 		m.free()
 	var guard: MachineBase = MachineBase.create("Guard")
-	ok("луч слушают корзина, тележка, верстак, удочка и пенёк; сторож — нет", deaf.is_empty() and not guard.beam_passer, str(deaf))
+	ok("луч слушают корзина, тележка, верстак, удочка, пенёк, прилавок и ящик заказа; сторож — нет", deaf.is_empty() and not guard.beam_passer, str(deaf))
 	guard.free()
 
 
@@ -342,6 +349,96 @@ func _cargo() -> void:
 	await _settle()
 
 
+# ------------------------------------------------------------------ ПРИЛАВОК И НОСИЛЬЩИК
+
+func _shop() -> void:
+	Game.farm.clear()
+	(_put("Pail", PAIL_X) as FishPail).fish = 10
+	var chest: Chest = _put("Chest", CHEST_X) as Chest
+	var stall: Stall = _put("Stall", BENCH_X) as Stall
+	var lever: Lever = _wire(Beams.R)
+	var opened: bool = await wait_until(func() -> bool: return stall.why == Stall.Why.OPEN, 3.0)
+	var st: Dictionary = Farm.state(stall.owner_uid)
+	stall._next_t = 0.05
+	await wait_until(func() -> bool: return stall.queue.size() == 1, 3.0)
+	lever.set_on(true)
+	var closed: bool = await wait_until(func() -> bool: return stall.why == Stall.Why.CLOSED, 3.0)
+	stall._next_t = 0.05
+	await wait(2.0)
+	ok("красный луч закрывает прилавок: новые покупатели не приходят, пришедший стоит", opened and closed
+			and int(st["came"]) == 1 and stall.queue.size() == 1, "пришло %d, в очереди %d" % [int(st["came"]), stall.queue.size()])
+	# Клиент узнаёт причину и приказ из записи сети.
+	stall.seller.worker = 1
+	stall.seller.state = Workplace.St.IDLE
+	stall.seller.why = Workplace.Why.STOP
+	var copy: Stall = MachineBase.create("Stall") as Stall
+	copy.apply_net_state(stall.net_state())
+	ok("запись сети несёт «закрыт» и причину продавца", copy.why == Stall.Why.CLOSED and copy.seller.why == Workplace.Why.STOP
+			and copy.seller.state == Workplace.St.IDLE, "прилавок %d, продавец %d" % [copy.why, copy.seller.why])
+	copy.free()
+	# Пришедшего продавец обслужит и под красным.
+	var guest: Dictionary = stall.queue[0]
+	chest.receive_item(int(guest["id"]), int(guest["n"]))
+	_hire(stall.seller)
+	var hearts: int = int(st["hearts"])
+	var served: bool = await wait_until(func() -> bool: return int(st["hearts"]) > hearts, Balance.STALL_ARRIVE + 12.0)
+	var rests: bool = await wait_until(func() -> bool: return stall.seller.why == Workplace.Why.STOP, 4.0)
+	ok("под красным лучом пришедшего обслужили, и продавец свободен", served and rests, stall.seller.status_line())
+	await wait_until(func() -> bool: return stall.queue.is_empty(), 6.0)
+	ok("у пустого закрытого прилавка строка по E говорит о луче", Tr.shown(stall.status_pack()).contains("красный луч"),
+			Tr.shown(stall.status_pack()))
+	# Остальным покупателям дня товар кладём заранее: хозяин не у прилавка, и без товара никто не придёт.
+	for ask in (st["plan"] as Array).slice(int(st["came"])):
+		chest.receive_item(int(ask[0]), int(ask[1]))
+	lever.set_on(false)
+	stall._next_t = 0.05
+	var back: bool = await wait_until(func() -> bool: return stall.why == Stall.Why.OPEN and int(st["came"]) > 1, 4.0)
+	ok("луч погас — покупатели снова идут", back, "пришло %d" % int(st["came"]))
+	(World.machines[_o + Vector2i(EMBER_X, 0)] as Ember).set_color(Beams.G)
+	var calm: bool = not stall.seller.urgent()
+	lever.set_on(true)
+	await _settle()
+	ok("зелёный луч зовёт продавца, даже когда хозяин рядом", calm and stall.seller.urgent() and stall.why == Stall.Why.OPEN)
+	_wipe()
+	Game.farm.clear()
+	await _settle()
+
+
+func _carrier() -> void:
+	var pail: FishPail = _put("Pail", PAIL_X) as FishPail
+	pail.fish = 10
+	var src: Chest = _put("Chest", PAIL_X + 3) as Chest
+	src.receive_item(IDs.I.GLASS, 60)
+	var box: OrderBox = _put("OrderBox", BENCH_X) as OrderBox
+	box.set_order(0, IDs.I.GLASS)
+	var lever: Lever = _wire(Beams.R)
+	lever.set_on(true)
+	await _settle()
+	_hire(box.carrier)
+	await wait(4.0)
+	ok("красный луч у ящика заказа: носильщик стоит", box.have(IDs.I.GLASS) == 0 and box.carrier.why == Workplace.Why.STOP,
+			"%d, %s" % [box.have(IDs.I.GLASS), box.carrier.status_line()])
+	lever.set_on(false)
+	var brought: bool = await wait_until(func() -> bool: return box.have(IDs.I.GLASS) > 0, 20.0)
+	ok("погас — несёт", brought)
+	# Ночь: накопитель светит белым.
+	remove_machine(_o + Vector2i(LEVER_X, 0))
+	remove_machine(_o + Vector2i(EMBER_X, 0))
+	var acc: Accumulator = _put("Accumulator", EMBER_X) as Accumulator
+	acc.color = Beams.W
+	acc.stored = Balance.ACCUMULATOR_CAP
+	acc.mode = Accumulator.MODE_EMIT
+	for k in 4:
+		box.step(0, true)
+	Game.time_of_day = Balance.NIGHT_START + 0.02
+	var had: int = box.have(IDs.I.GLASS)
+	var night: bool = await wait_until(func() -> bool: return box.have(IDs.I.GLASS) > had, 25.0)
+	ok("ночью под белым лучом носильщик носит дальше", night and box.carrier.night_on(), box.carrier.status_line())
+	Game.time_of_day = 0.3
+	_wipe()
+	await _settle()
+
+
 # ------------------------------------------------------------------ ПРУД
 
 func _pond() -> void:
@@ -405,7 +502,7 @@ func _schemes() -> void:
 	var was: bool = Game.creative
 	Game.creative = true
 	var broken: Array = []
-	for title in ["Пруд дышит", "Заказ зовёт", "Ночная смена"]:
+	for title in ["Пруд дышит", "Заказ зовёт", "Ночная смена", "Сначала заказ"]:
 		var page: Dictionary = {}
 		for p in SchemeBook.PAGES:
 			if String(p["title"]) == title:
@@ -415,7 +512,7 @@ func _schemes() -> void:
 			continue
 		if title == "Пруд дышит":
 			_dig_pond(9, 6)
-		var g: GhostPlan = GhostPlan.start(page, _o + Vector2i(5, 0 if title != "Заказ зовёт" else -1))
+		var g: GhostPlan = GhostPlan.start(page, _o + Vector2i(5, 0))
 		if g == null:
 			broken.append("%s: призрака нет" % title)
 			continue
@@ -426,6 +523,8 @@ func _schemes() -> void:
 			if m is Workplace and is_instance_valid(m) and absi((m as Workplace).cell.x - _o.x) < FLOOR_W and absi((m as Workplace).cell.y - _o.y) < 6:
 				place = m
 		var fine: bool = place != null and g_done(g)
+		if title == "Сначала заказ":
+			fine = g_done(g)
 		if fine:
 			match title:
 				"Пруд дышит":
@@ -442,6 +541,21 @@ func _schemes() -> void:
 					if fine:
 						box.set_order(0, IDs.I.GLASS)
 						fine = await wait_until(func() -> bool: return place.told_call(), 2.0)
+				"Сначала заказ":
+					var shop: Stall = null
+					var need: OrderBox = null
+					for m in World.machines.values():
+						if m is Stall and absi((m as Stall).cell.x - _o.x) < FLOOR_W:
+							shop = m
+						elif m is OrderBox and absi((m as OrderBox).cell.x - _o.x) < FLOOR_W:
+							need = m
+					fine = shop != null and need != null
+					if fine:
+						shop.stamp(player)
+						need.set_order(0, IDs.I.GLASS)
+						fine = await wait_until(func() -> bool: return shop.why == Stall.Why.CLOSED, 3.0)
+						need.put(IDs.I.GLASS, need.target(IDs.I.GLASS))
+						fine = fine and await wait_until(func() -> bool: return shop.why == Stall.Why.OPEN, 3.0)
 				_:
 					for m in World.machines.values():
 						if m is Accumulator:
@@ -459,7 +573,59 @@ func _schemes() -> void:
 		_clear_yard()
 		await _settle()
 	Game.creative = was
-	ok("«Пруд дышит», «Заказ зовёт» и «Ночная смена» строятся по призраку и командуют местом", broken.is_empty(), " | ".join(PackedStringArray(broken)))
+	ok("«Пруд дышит», «Заказ зовёт», «Ночная смена» и «Сначала заказ» строятся по призраку и командуют местом", broken.is_empty(), " | ".join(PackedStringArray(broken)))
+
+
+## «Заводной подвоз»: котик без платы набирает заказ, встаёт и начинает снова, когда из ящика взяли.
+func _clockwork() -> void:
+	var was: bool = Game.creative
+	Game.creative = true
+	var page: Dictionary = {}
+	for p in SchemeBook.PAGES:
+		if String(p["title"]) == "Заводной подвоз":
+			page = p
+	var g: GhostPlan = GhostPlan.start(page, _o + Vector2i(5, 0))
+	g.build_all()
+	await wait(0.6)
+	Game.creative = was
+	var at: Vector2i = _o + Vector2i(5, 0)
+	var con: ClockworkConsole = World.machines.get(at + Vector2i(3, 0)) as ClockworkConsole
+	var box: OrderBox = World.machines.get(at + Vector2i(2, 0)) as OrderBox
+	var src: Chest = World.machines.get(at + Vector2i(5, 0)) as Chest
+	var built: bool = con != null and box != null and src != null
+	ok("«Заводной подвоз» встал, на пульте готовая лента", built and con.tape_text() == ClockworkConsole.STARTERS[0]
+			and con.starter() == 0, con.tape_text() if con != null else "нет пульта")
+	if not built:
+		return
+	await wait(1.5)
+	var quiet: bool = con.runs == 0
+	# Заказ есть, а сундук пуст: котик ждёт у сундука и с места не уходит.
+	box.set_order(0, IDs.I.GLASS)
+	var need: int = box.target(IDs.I.GLASS)
+	await wait(5.0)
+	ok("ящик заказа знает, кто ему везёт", FarmBoard.order_trouble(box, IDs.I.GLASS) == "", Tr.shown(FarmBoard.order_trouble(box, IDs.I.GLASS)))
+	ok("заказа нет — котик стоит; сундук пуст — ждёт у сундука", quiet and con.state == ClockworkConsole.St.FAIL
+			and con.why == ClockworkConsole.Why.EMPTY and con.where() == con.home(), "пусков %d, причина %d" % [con.runs, con.why])
+	src.receive_item(IDs.I.GLASS, need + 6)
+	var filled: bool = await wait_until(func() -> bool: return box.have(IDs.I.GLASS) >= need, 8.0 * ceilf(float(need) / float(Balance.CLOCKWORK_CARRY)) + 8.0)
+	var total: int = box.have(IDs.I.GLASS) + chest_count(src, IDs.I.GLASS) + con.hold_n
+	ok("датчик, мигалка и пульт набирают заказ без работника, ничего не теряя", filled and total == need + 6,
+			"в ящике %d из %d, всего %d" % [box.have(IDs.I.GLASS), need, total])
+	await wait_until(func() -> bool: return con.state != ClockworkConsole.St.RUN, 5.0)
+	var runs: int = con.runs
+	await wait(3.0)
+	ok("заказ набран — котик стоит у пульта", con.runs == runs and con.where() == con.home(), "пусков %d → %d" % [runs, con.runs])
+	box.take_any(IDs.I.GLASS)
+	var again: bool = await wait_until(func() -> bool: return box.have(IDs.I.GLASS) >= need, 10.0)
+	ok("взяли из ящика — котик довёз", again, "в ящике %d" % box.have(IDs.I.GLASS))
+	con.set_tape("шаг, кругом")
+	GhostPlan.configure(con, 0, 0)
+	ok("свою ленту призрак схемы не стирает", con.tape_text() == "шаг, кругом" and GhostPlan.mode_of(con) == -1, con.tape_text())
+	if is_instance_valid(g):
+		g.queue_free()
+	GhostPlan.active = null
+	_wipe()
+	await _settle()
 
 
 static func g_done(g: GhostPlan) -> bool:

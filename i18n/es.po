@@ -3451,6 +3451,10 @@ msgid "Запись легла."
 msgstr "Guardado."
 
 #: scripts/autoload/ui.gd
+msgid "Карта сохранена (F9 — загрузить)."
+msgstr "Mapa guardado (F9 — cargar)."
+
+#: scripts/autoload/ui.gd
 msgid "Мир сохранён."
 msgstr "Mundo guardado."
 
@@ -7085,8 +7089,8 @@ msgid "Без хозяина: тележка возит лакомства из 
 msgstr "¿Sin dueño? Un carrito trae golosinas de un cofre o un dispensador con intermitente"
 
 #: scripts/core/item_notes.gd
-msgid "Берут отсюда, как из сундука: покупатель, ракета, мастер. Над ящиком — сколько уже есть"
-msgstr "Sacan de aquí como de un cofre: compradores, cohete, artesanos. Arriba: cuántas hay"
+msgid "Берут отсюда, как из сундука. Красный луч — работник ящика стоит, зелёный — зовёт его"
+msgstr "Saca como de un cofre. Rayo rojo: el ayudante de la caja para. Verde: viene aquí"
 
 #: scripts/core/item_notes.gd
 msgid "Блок для стен, пола и крыши домика: крепче камня"
@@ -7657,8 +7661,8 @@ msgid "Клеток камня с одного ведра: {quench_cells}. В А
 msgstr "Bloques de piedra por cubo: {quench_cells}. En la Tierra de Lava no hay agua: llévala contigo"
 
 #: scripts/core/item_notes.gd
-msgid "Кнопки «−» и «+» — сколько держать. Заказать можно до {order_rows} вещей, каждой — до {order_max}"
-msgstr "«−» y «+» fijan cuántos guardar. Pide hasta {order_rows} cosas, hasta {order_max} de cada una"
+msgid "Кнопки «−» и «+» — сколько держать: до {order_rows} вещей, каждой — до {order_max}"
+msgstr "«−» y «+» fijan cuántos guardar: hasta {order_rows} cosas, hasta {order_max} de cada una"
 
 #: scripts/core/item_notes.gd
 msgid "Копает крот как котик. Под конец мигает, а найденная руда остаётся на карте"
@@ -8049,6 +8053,10 @@ msgid "Ползи в стену — улитка ползёт по ней вве
 msgstr "Ve contra una pared: el caracol sube por ella y por el techo. S — soltarse"
 
 #: scripts/core/item_notes.gd
+msgid "Полоска зелёная — рыбки и сердечко. Красный луч закрывает прилавок: пришедших обслужат"
+msgstr "Barra verde: peces y un corazón. Rayo rojo cierra el puesto; los de la cola, atendidos"
+
+#: scripts/core/item_notes.gd
 msgid "Посади в песок — вырастет пальма с кокосами"
 msgstr "Plántala en arena: crecerá una palmera con cocos"
 
@@ -8105,8 +8113,8 @@ msgid "Поставь пост у копилки: без сторожа тени
 msgstr "Pon el puesto junto a una alcancía: sin guardia, las sombras roban {pail_loss} peces por noche"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь пульт: котик встанет рядом. E — лента команд. «Пуск» или луч — {clock_tick} с на команду"
-msgstr "Pon la consola: aparece un gatito. E abre la cinta. «Arrancar» o un rayo: {clock_tick} s por orden"
+msgid "Поставь пульт. E — лента, готовая — в тетради схем. «Пуск» или луч — {clock_tick} с на команду"
+msgstr "Pon la consola. E abre la cinta; ya hechas: planos. «Arrancar» o un rayo: {clock_tick} s por orden"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь сундук не дальше {chest_cells} клеток от корзины, а дерево или куст — не дальше {basket_reach}"
@@ -8447,10 +8455,6 @@ msgstr "Cae sobre goma y rebotas. Mantén saltar: cada vez más alto; abajo (S, 
 #: scripts/core/item_notes.gd
 msgid "Урожай споровой грядки. Из двух волокон — четыре панели"
 msgstr "La cosecha de un lecho de esporas. Dos fibras dan cuatro paneles"
-
-#: scripts/core/item_notes.gd
-msgid "Успеешь, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
-msgstr "Atendido con la barra verde: peces y un corazón. Los corazones dan estrellas de granja"
 
 #: scripts/core/item_notes.gd
 msgid "Учится сам: покажи, когда гореть, а когда нет, — и он подберёт веса"
@@ -13431,6 +13435,14 @@ msgid "Поставь рядом сундук с товаром"
 msgstr "Pon al lado un cofre con mercancía"
 
 #: scripts/machines/stall.gd
+msgid "Прилавок закрыт: красный луч"
+msgstr "Puesto cerrado: rayo rojo"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок закрыт: на него светит красный луч. Погаснет — покупатели придут. %s"
+msgstr "El puesto está cerrado: le da un rayo rojo. Cuando se apague, vendrán compradores. %s"
+
+#: scripts/machines/stall.gd
 msgid "Прилавок закрыт: работает другой твой"
 msgstr "Puesto cerrado: funciona otro tuyo"
 
@@ -14300,6 +14312,7 @@ msgid "идёт сюда работать"
 msgstr "viene aquí a trabajar"
 
 #: scripts/machines/workplace.gd
+#: scripts/world/farm_board.gd
 msgid "красный луч — стой"
 msgstr "rayo rojo: alto"
 
@@ -20800,6 +20813,10 @@ msgid "Как было"
 msgstr "Como antes"
 
 #: scripts/ui/pause_menu.gd
+msgid "Карта сохранена."
+msgstr "Mapa guardado."
+
+#: scripts/ui/pause_menu.gd
 msgid "Клавиши"
 msgstr "Teclas"
 
@@ -21191,6 +21208,11 @@ msgstr "Al mundo"
 msgid "В полупустом пруду рыба растёт быстрее всего: за день наловишь больше."
 msgstr "En un estanque medio vacío los peces crecen más rápido: pescarás más al día."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади один вид вещей и закажи его в ящике. Вещей много — покажи котику «берёт»."
+msgstr "Pon un solo tipo de cosa en el cofre y pídela en la caja. ¿Hay muchas? Usa «lleva»."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "El cuaderno ya tiene %d planos tuyos: borra uno para hacer sitio."
@@ -21208,6 +21230,11 @@ msgstr "Las dos palancas encendidas: el rayo pasa y la puerta se abre. Solo una:
 #: scripts/ui/scheme_book.gd
 msgid "Вместо лампы — салютница: салют каждую секунду!"
 msgstr "Cambia la lámpara por un lanzador de fuegos: ¡fuegos cada segundo!"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Вместо ящика — горелка или кормушка: рыбку за смену заводной котик не просит."
+msgstr "En vez de la caja, un quemador o un comedero: el gatito de cuerda no pide pez."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21312,8 +21339,23 @@ msgstr "Por la noche el trabajador toma otro pez. Sin trabajo o con pocos peces,
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Заводной подвоз"
+msgstr "Acarreo de cuerda"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заказ зовёт"
 msgstr "El pedido llama"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заказ набран — луч погас, прилавок открыт, и лишнее идёт на продажу."
+msgstr "Pedido completo: el rayo se apaga, el puesto abre y lo que sobra se vende."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заказ не набран — прилавок закрыт, товар не уйдёт покупателям."
+msgstr "Pedido incompleto: el puesto está cerrado y nadie se lleva tus cosas."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21368,6 +21410,11 @@ msgstr "Colector: a cielo abierto, con la boquilla hacia la batería. Batería: 
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Красный луч прилавку — «закрыто»: новые покупатели не придут."
+msgstr "Un rayo rojo le dice al puesto «cerrado»: no vendrán compradores nuevos."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Красный луч рабочему месту — «стой». Рыбак уйдёт туда, где есть дело."
 msgstr "Un rayo rojo en un sitio de trabajo es «alto». El pescador irá adonde haya trabajo."
 
@@ -21403,6 +21450,11 @@ msgstr "Melodía"
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка в начале — мелодия звучит сама. Вместо неё кнопка — по нажатию."
 msgstr "Un intermitente al principio: la melodía suena sola. Un botón en su lugar: suena al pulsarlo."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
+msgstr "El intermitente da cuerda al gatito una y otra vez mientras el sensor ve la caja vacía."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21570,6 +21622,11 @@ msgstr "El estanque respira"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пустой пульт получит готовую ленту: возьми, кругом, шаг, положи, кругом, шаг."
+msgstr "La consola vacía recibe una cinta lista: toma, gira, paso, deja, gira, paso."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Раздатчик берёт предмет из сундука рядом и бросает вперёд (ПКМ — куда)."
 msgstr "El dispensador toma una cosa del cofre de al lado y la lanza hacia delante (clic derecho — dirección)."
 
@@ -21595,6 +21652,11 @@ msgstr "La luz enciende la carga si se acerca alguien ajeno a la granja."
 #: scripts/ui/scheme_book.gd
 msgid "Сигнализация"
 msgstr "Alarma"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Сначала заказ"
+msgstr "Primero el pedido"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21663,6 +21725,11 @@ msgstr "Así también se llama a la cesta, el tocón y el carrito: el sensor jun
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
 msgstr "Toca un plano: abrir   dedo: desplazar   ×: cerrar"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Тех, кто уже пришёл, продавец обслужит: звёзды хозяйства не пострадают."
+msgstr "El vendedor atiende a los que ya vinieron: tus estrellas de granja no sufren."
+
 #: scripts/ui/scheme_book.gd
 msgid "У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь."
 msgstr "No hay bloques de lógica en el cursor. Apunta a la parte de abajo de tu circuito y abre el cuaderno."
@@ -21694,6 +21761,16 @@ msgstr "Un truco: una tercera compuerta «NO» con una palanca trampa lo cierra.
 #: scripts/ui/scheme_book.gd
 msgid "Ящик заказа — вплотную к датчику «ПУСТО». Закажи в нём, что нужно."
 msgstr "La caja de pedidos, pegada al sensor «VACÍO». Pide en ella lo que necesites."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ящик заказа — вплотную к датчику «ПУСТО». Закажи то, что бережёшь для себя."
+msgstr "La caja de pedidos, pegada al sensor «VACÍO». Pide lo que guardas para ti."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ящик неполон — заводной котик сам везёт вещи из сундука."
+msgstr "Caja incompleta: el gatito de cuerda trae solo las cosas del cofre."
 
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
@@ -23664,6 +23741,10 @@ msgid "везёт гондола"
 msgstr "lo trae la góndola"
 
 #: scripts/world/farm_board.gd
+msgid "везёт заводной котик"
+msgstr "lo trae el gatito de cuerda"
+
+#: scripts/world/farm_board.gd
 msgid "везёт тележка"
 msgstr "lo trae el carrito"
 
@@ -23842,6 +23923,10 @@ msgstr "pon al lado un cofre con mercancía: la tomarán ellos solos"
 #: scripts/world/farm_board.gd
 msgid "посылку получил каждый край"
 msgstr "todas las tierras recibieron un paquete"
+
+#: scripts/world/farm_board.gd
+msgid "прилавок закрыт: красный луч"
+msgstr "puesto cerrado: rayo rojo"
 
 #: scripts/world/farm_board.gd
 msgid "прилавок закрыт: ты далеко, покупатели подождут"
@@ -26938,9 +27023,3 @@ msgstr "monje guardián"
 #: worlds/star_garden.json
 msgid "старшая монахиня"
 msgstr "monja superiora"
-
-msgid "Карта сохранена (F9 — загрузить)."
-msgstr "Mapa guardado (F9 — cargar)."
-
-msgid "Карта сохранена."
-msgstr "Mapa guardado."

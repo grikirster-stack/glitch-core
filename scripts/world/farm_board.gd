@@ -504,7 +504,13 @@ static func _fair_worker_for(job: Workplace, on_shift: Array) -> bool:
 static func _fair_shop_route(stall: Stall, can_sell: bool, open: bool) -> Dictionary:
 	var tip: String = Tr.s("В раунд идут только продажи работника. Проверь товар у прилавка.")
 	if not open:
-		tip = Tr.s("прилавок спит до утра") if stall.why == Stall.Why.NIGHT else Tr.s("на сегодня все пришли")
+		match stall.why:
+			Stall.Why.NIGHT:
+				tip = Tr.s("прилавок спит до утра")
+			Stall.Why.CLOSED:
+				tip = Tr.s("прилавок закрыт: красный луч")
+			_:
+				tip = Tr.s("на сегодня все пришли")
 	elif not can_sell:
 		if stall.seller.worker == 0:
 			tip = Tr.s("Для зачёта нужен продавец. Продажи из лап не считаются.")
@@ -1372,6 +1378,12 @@ static func _order_step(box: OrderBox, id: int) -> Array:
 		var s: Vector2i = World.cableway.station_near(box.cell)
 		if s.x >= 0 and Cableway.order_boxes_at(s).has(box):
 			best = [STEP_GOING, Tr.word("везёт гондола")]
+	if int(best[0]) >= STEP_NOBODY:
+		for n in box.get_tree().get_nodes_in_group(ClockworkConsole.GROUP) if box.is_inside_tree() else []:
+			var con: ClockworkConsole = n as ClockworkConsole
+			if con != null and not con.is_queued_for_deletion() and con.hauls_to(box):
+				best = [STEP_GOING, Tr.word("везёт заводной котик")]
+				break
 	if int(best[0]) != 99:
 		return best
 	# Рядом никто не делает — несёт работник при ящике из сундуков зоны копилки (носильщик, ADR-007,
@@ -1379,6 +1391,8 @@ static func _order_step(box: OrderBox, id: int) -> Array:
 	var carrier: WorkCarrier = box.carrier
 	if carrier != null:
 		carrier.follow_box()
+		if carrier.told_stop():
+			return [STEP_NOBODY, Tr.word("красный луч — стой")]
 		var idle: bool = carrier.state == Workplace.St.IDLE and carrier.why == Workplace.Why.NOTHING
 		if carrier.worker > 0 and not idle:
 			return [STEP_GOING, Tr.word("несут из сундуков хозяйства")]
@@ -1604,6 +1618,9 @@ static func _stall(s: Stall) -> Dictionary:
 		text = Tr.s("на сегодня все пришли")
 	elif s.why == Stall.Why.FAR:
 		text = Tr.s("прилавок закрыт: ты далеко, покупатели подождут")
+		mark = Mark.IDLE
+	elif s.why == Stall.Why.CLOSED:
+		text = Tr.s("прилавок закрыт: красный луч")
 		mark = Mark.IDLE
 	elif s.waits_owner:
 		# Товара оставшихся покупателей в сундуках нет: без хозяина у прилавка они не приходят.

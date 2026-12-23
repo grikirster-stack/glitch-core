@@ -257,9 +257,14 @@ func beam_pass(_in_dir: int, color: int) -> Array:
 	return []
 
 
+## Светит ли на место красный луч. Приказ это или нет, решает told_stop: у продавца сначала очередь.
+func stop_lit() -> bool:
+	return (light_cmd & LIGHT_STOP) != 0 and joins_pool()
+
+
 ## Красный луч: место стоит, рыбку за смену не берёт, работник уходит туда, где есть дело.
 func told_stop() -> bool:
-	return (light_cmd & LIGHT_STOP) != 0 and joins_pool()
+	return stop_lit()
 
 
 ## Зелёный луч: место зовёт ближнего работника сразу и не отпускает, пока есть дело. Красный главнее.
@@ -1429,11 +1434,11 @@ func _draw_tags() -> void:
 ## Приказ света — знаком в углу клетки: красный квадрат «стой», зелёная стрелка «сюда», белый
 ## полумесяц «ночная смена». Форма у каждого своя — цвет различают не все (ADR-030).
 func _draw_order(ci: CanvasItem) -> void:
-	if not (told_stop() or told_call() or told_night()):
+	if not (stop_lit() or told_call() or told_night()):
 		return
-	var o: Vector2 = Vector2(4.0, -11.0)
+	var o: Vector2 = order_at()
 	ci.draw_rect(Rect2(o - Vector2(1.0, 1.0), Vector2(8.0, 8.0)), C_OUT)
-	if told_stop():
+	if stop_lit():
 		ci.draw_rect(Rect2(o + Vector2(1.0, 1.0), Vector2(4.0, 4.0)), C_STOP)
 	elif told_call():
 		ci.draw_rect(Rect2(o + Vector2(2.0, 0.0), Vector2(2.0, 6.0)), C_CALL)
@@ -1443,6 +1448,11 @@ func _draw_order(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(o + Vector2(1.0, 0.0), Vector2(3.0, 1.0)), C_NIGHT)
 		ci.draw_rect(Rect2(o + Vector2(0.0, 1.0), Vector2(2.0, 4.0)), C_NIGHT)
 		ci.draw_rect(Rect2(o + Vector2(1.0, 5.0), Vector2(3.0, 1.0)), C_NIGHT)
+
+
+## Где знак приказа, px от середины места (наследник — там, где его ничего не закрывает).
+func order_at() -> Vector2:
+	return Vector2(4.0, -11.0)
 
 
 ## Рамка работника, что стоит у своего места (ждёт, отдыхает, спит), в px мира; пустая —

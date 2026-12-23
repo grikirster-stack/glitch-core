@@ -605,7 +605,7 @@ func _hints() -> void:
 	for g in Farm.GOODS:
 		worst.append("[E] — отдать: %s" % Farm.order_text(int(g[0]), int(g[1])))
 		worst.append("[E] — просят: %s" % Farm.order_text(int(g[0]), int(g[1])))
-	for w in [Stall.Why.OPEN, Stall.Why.NIGHT, Stall.Why.DONE, Stall.Why.FAR, Stall.Why.SPARE, Stall.Why.NOBODY]:
+	for w in [Stall.Why.OPEN, Stall.Why.NIGHT, Stall.Why.DONE, Stall.Why.FAR, Stall.Why.SPARE, Stall.Why.NOBODY, Stall.Why.CLOSED]:
 		var probe: Stall = MachineBase.create("Stall") as Stall
 		probe.why = int(w)
 		worst.append(probe.logic_hint())

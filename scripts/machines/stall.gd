@@ -27,7 +27,7 @@ extends MachineBase
 ## или ни с чем.
 enum Cs { NONE, ARRIVE, WAIT, HAPPY, OK, SAD }
 ## Почему новых покупателей сейчас нет.
-enum Why { OPEN, NIGHT, DONE, FAR, SPARE, NOBODY }
+enum Why { OPEN, NIGHT, DONE, FAR, SPARE, NOBODY, CLOSED }
 
 const SLOTS: int = Balance.STALL_QUEUE
 const NET_HEAD: int = 12
@@ -139,6 +139,8 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 func _init() -> void:
 	kind = "Stall"
 	z_index = 3
+	beam_passer = true   # луч доходит до beam_pass: это приказ прилавку и продавцу
+	beam_logic = true
 	seller = WorkSeller.new()
 	seller.stall = self
 	add_child(seller)
@@ -146,6 +148,16 @@ func _init() -> void:
 
 func has_time_animation() -> bool:
 	return not queue.is_empty()
+
+
+## Луч у прилавка (ADR-036): красный — закрыт для новых покупателей, пришедших обслужат; зелёный —
+## продавец встаёт за прилавок сразу.
+func beam_reset_inputs() -> void:
+	seller.beam_reset_inputs()
+
+
+func beam_pass(in_dir: int, color: int) -> Array:
+	return seller.beam_pass(in_dir, color)
 
 
 # ------------------------------------------------------------------ ХОЗЯИН
@@ -334,7 +346,7 @@ func _refresh() -> void:
 		elif int(st["came"]) >= (st["plan"] as Array).size():
 			why = Why.DONE
 		else:
-			why = Why.OPEN
+			why = Why.CLOSED if seller.stop_lit() else Why.OPEN
 	hearts = int(st["hearts"])
 	streak = int(st["streak"])
 	came = int(st["came"])
@@ -348,7 +360,7 @@ func _refresh() -> void:
 	if waits and not remote:
 		_tell_wait(st)
 	# Прогноз — когда сегодняшние покупатели кончились: вечером и ночью.
-	var show: bool = why == Why.NIGHT or why == Why.DONE or (why == Why.OPEN and Game.is_dusk())
+	var show: bool = why == Why.NIGHT or why == Why.DONE or ((why == Why.OPEN or why == Why.CLOSED) and Game.is_dusk())
 	forecast = Farm.forecast(owner_uid, {} if Farm.has_next(owner_uid) else stock()) if show else []
 	# Есть ли заказ покупателя в сундуках рядом: без хозяина тот, кому нечего продать, ждёт
 	# без обид (_tick_queue), а клиенту это уходит записью сети.
@@ -831,6 +843,8 @@ func status_pack() -> String:
 			return Tr.pack("Прилавок спит до утра. %s %s", [forecast_pack(), tail])
 		Why.DONE:
 			return Tr.pack("На сегодня покупатели кончились. %s %s", [forecast_pack(), tail])
+		Why.CLOSED:
+			return Tr.pack("Прилавок закрыт: на него светит красный луч. Погаснет — покупатели придут. %s", [tail])
 	if waits_owner:
 		return Tr.pack("Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s", [tail])
 	if not has_chest:
@@ -893,6 +907,8 @@ func logic_hint() -> String:
 			return tr("Прилавок закрыт: хозяин далеко")
 		Why.NIGHT, Why.DONE:
 			return tr("[E] — что спросят завтра")
+		Why.CLOSED:
+			return tr("Прилавок закрыт: красный луч")
 	if waits_owner:
 		return tr("Покупатели ждут хозяина у прилавка")
 	if not has_chest:

@@ -3450,6 +3450,10 @@ msgid "Запись легла."
 msgstr "Tersimpan."
 
 #: scripts/autoload/ui.gd
+msgid "Карта сохранена (F9 — загрузить)."
+msgstr "Peta disimpan (F9 — muat)."
+
+#: scripts/autoload/ui.gd
 msgid "Мир сохранён."
 msgstr "Dunia tersimpan."
 
@@ -7078,8 +7082,8 @@ msgid "Без хозяина: тележка возит лакомства из 
 msgstr "Tanpa pemilik: gerobak bawa camilan dari peti, dispenser + lampu kedip menjatuhkannya"
 
 #: scripts/core/item_notes.gd
-msgid "Берут отсюда, как из сундука: покупатель, ракета, мастер. Над ящиком — сколько уже есть"
-msgstr "Diambil seperti dari peti: pembeli, roket, perajin. Di atas kotak — jumlah yang ada"
+msgid "Берут отсюда, как из сундука. Красный луч — работник ящика стоит, зелёный — зовёт его"
+msgstr "Ambil seperti dari peti. Sinar merah: pekerja kotak berhenti. Hijau: ia datang"
 
 #: scripts/core/item_notes.gd
 msgid "Блок для стен, пола и крыши домика: крепче камня"
@@ -7650,8 +7654,8 @@ msgid "Клеток камня с одного ведра: {quench_cells}. В А
 msgstr "Petak batu dari satu ember: {quench_cells}. Di Negeri Lava tak ada air — bawa sendiri"
 
 #: scripts/core/item_notes.gd
-msgid "Кнопки «−» и «+» — сколько держать. Заказать можно до {order_rows} вещей, каждой — до {order_max}"
-msgstr "Tombol “−” dan “+” — berapa disimpan. Pesan sampai {order_rows} barang, masing-masing {order_max}"
+msgid "Кнопки «−» и «+» — сколько держать: до {order_rows} вещей, каждой — до {order_max}"
+msgstr "Tombol “−” dan “+” — berapa disimpan: sampai {order_rows} barang, masing-masing {order_max}"
 
 #: scripts/core/item_notes.gd
 msgid "Копает крот как котик. Под конец мигает, а найденная руда остаётся на карте"
@@ -8042,6 +8046,10 @@ msgid "Ползи в стену — улитка ползёт по ней вве
 msgstr "Merayap ke dinding — siput naik lewat dinding dan plafon. S — lepas"
 
 #: scripts/core/item_notes.gd
+msgid "Полоска зелёная — рыбки и сердечко. Красный луч закрывает прилавок: пришедших обслужат"
+msgstr "Bar hijau: ikan dan satu hati. Sinar merah menutup lapak; yang sudah datang dilayani"
+
+#: scripts/core/item_notes.gd
 msgid "Посади в песок — вырастет пальма с кокосами"
 msgstr "Tanam di pasir — tumbuh palem berbuah kelapa"
 
@@ -8098,8 +8106,8 @@ msgid "Поставь пост у копилки: без сторожа тени
 msgstr "Pasang pos di dekat celengan: tanpa penjaga, bayangan mencuri sampai {pail_loss} ikan semalam"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь пульт: котик встанет рядом. E — лента команд. «Пуск» или луч — {clock_tick} с на команду"
-msgstr "Pasang konsol: kucing muncul di dekatnya. E — pita perintah. “Jalan” atau sinar: {clock_tick} dtk"
+msgid "Поставь пульт. E — лента, готовая — в тетради схем. «Пуск» или луч — {clock_tick} с на команду"
+msgstr "Pasang konsol. E — pita; yang siap: buku rancangan. “Jalan” atau sinar: {clock_tick} dtk"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь сундук не дальше {chest_cells} клеток от корзины, а дерево или куст — не дальше {basket_reach}"
@@ -8440,10 +8448,6 @@ msgstr "Jatuh di karet — terlontar. Tahan lompat: makin tinggi; ke bawah (S, j
 #: scripts/core/item_notes.gd
 msgid "Урожай споровой грядки. Из двух волокон — четыре панели"
 msgstr "Hasil bedeng spora. Dua serat jadi empat panel"
-
-#: scripts/core/item_notes.gd
-msgid "Успеешь, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
-msgstr "Dilayani selagi bar hijau: ikan dan satu hati. Hati terkumpul jadi bintang kebun"
 
 #: scripts/core/item_notes.gd
 msgid "Учится сам: покажи, когда гореть, а когда нет, — и он подберёт веса"
@@ -13414,6 +13418,14 @@ msgid "Поставь рядом сундук с товаром"
 msgstr "Pasang peti berisi barang di dekatnya"
 
 #: scripts/machines/stall.gd
+msgid "Прилавок закрыт: красный луч"
+msgstr "Lapak tutup: sinar merah"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок закрыт: на него светит красный луч. Погаснет — покупатели придут. %s"
+msgstr "Lapak tutup: kena sinar merah. Kalau padam, pembeli akan datang. %s"
+
+#: scripts/machines/stall.gd
 msgid "Прилавок закрыт: работает другой твой"
 msgstr "Lapak tutup: lapakmu yang lain sedang bekerja"
 
@@ -14283,6 +14295,7 @@ msgid "идёт сюда работать"
 msgstr "datang ke sini untuk bekerja"
 
 #: scripts/machines/workplace.gd
+#: scripts/world/farm_board.gd
 msgid "красный луч — стой"
 msgstr "sinar merah: stop"
 
@@ -20781,6 +20794,10 @@ msgid "Как было"
 msgstr "Seperti semula"
 
 #: scripts/ui/pause_menu.gd
+msgid "Карта сохранена."
+msgstr "Peta disimpan."
+
+#: scripts/ui/pause_menu.gd
 msgid "Клавиши"
 msgstr "Tombol"
 
@@ -21171,6 +21188,11 @@ msgstr "Ke dunia"
 msgid "В полупустом пруду рыба растёт быстрее всего: за день наловишь больше."
 msgstr "Di kolam setengah kosong ikan bertambah paling cepat: tangkapan sehari lebih banyak."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади один вид вещей и закажи его в ящике. Вещей много — покажи котику «берёт»."
+msgstr "Isi peti dengan satu jenis barang dan pesan di kotak. Banyak jenis? Atur “bawa”."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "Buku sudah berisi %d rancanganmu — hapus satu agar ada tempat."
@@ -21188,6 +21210,11 @@ msgstr "Kedua tuas menyala — sinar lewat, pintu terbuka. Satu saja — tertutu
 #: scripts/ui/scheme_book.gd
 msgid "Вместо лампы — салютница: салют каждую секунду!"
 msgstr "Ganti lampu dengan peluncur kembang api: kembang api tiap detik!"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Вместо ящика — горелка или кормушка: рыбку за смену заводной котик не просит."
+msgstr "Ganti kotak dengan pembakar atau tempat makan: kucing mekanis tak minta ikan."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21292,8 +21319,23 @@ msgstr "Untuk malam pekerja mengambil satu ikan lagi. Tak ada kerja atau ikan me
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Заводной подвоз"
+msgstr "Angkutan mekanis"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заказ зовёт"
 msgstr "Pesanan memanggil"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заказ набран — луч погас, прилавок открыт, и лишнее идёт на продажу."
+msgstr "Pesanan penuh: sinar padam, lapak buka, dan sisanya dijual."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заказ не набран — прилавок закрыт, товар не уйдёт покупателям."
+msgstr "Pesanan belum penuh: lapak tutup, barangmu tidak dibeli orang."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21348,6 +21390,11 @@ msgstr "Pengumpul: di bawah langit terbuka, corong ke baterai. Baterai: corong k
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Красный луч прилавку — «закрыто»: новые покупатели не придут."
+msgstr "Sinar merah berarti lapak “tutup”: pembeli baru tidak datang."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Красный луч рабочему месту — «стой». Рыбак уйдёт туда, где есть дело."
 msgstr "Sinar merah ke tempat kerja berarti “stop”. Pemancing pergi ke tempat yang ada kerjanya."
 
@@ -21383,6 +21430,11 @@ msgstr "Melodi"
 #: scripts/ui/scheme_book.gd
 msgid "Мигалка в начале — мелодия звучит сама. Вместо неё кнопка — по нажатию."
 msgstr "Lampu kedip di awal — melodi berbunyi sendiri. Ganti dengan tombol — berbunyi saat ditekan."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Мигалка заводит котика снова и снова, пока датчик видит, что в ящике пусто."
+msgstr "Lampu kedip memutar kucing lagi dan lagi selama sensor melihat kotak kosong."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21550,6 +21602,11 @@ msgstr "Kolam bernapas"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пустой пульт получит готовую ленту: возьми, кругом, шаг, положи, кругом, шаг."
+msgstr "Konsol kosong mendapat pita siap pakai: ambil, putar, langkah, taruh, putar, langkah."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Раздатчик берёт предмет из сундука рядом и бросает вперёд (ПКМ — куда)."
 msgstr "Dispenser mengambil barang dari peti di sampingnya dan melemparnya ke depan (klik kanan — arah)."
 
@@ -21575,6 +21632,11 @@ msgstr "Sinar menyalakan peledak saat pemain asing mendekati kebun."
 #: scripts/ui/scheme_book.gd
 msgid "Сигнализация"
 msgstr "Tanda bahaya"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Сначала заказ"
+msgstr "Pesanan dulu"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21643,6 +21705,11 @@ msgstr "Begitu juga untuk keranjang, tunggul, dan gerobak: sensor di samping pet
 msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
 msgstr "Ketuk rancangan — buka   jari — gulir   × — tutup"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Тех, кто уже пришёл, продавец обслужит: звёзды хозяйства не пострадают."
+msgstr "Penjual tetap melayani yang sudah datang: bintang kebunmu aman."
+
 #: scripts/ui/scheme_book.gd
 msgid "У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь."
 msgstr "Tak ada balok logika di kursor. Arahkan ke bagian bawah rangkaianmu lalu buka bukunya."
@@ -21674,6 +21741,16 @@ msgstr "Trik: sekat ketiga “TIDAK” dengan tuas jebakan mengunci pintunya."
 #: scripts/ui/scheme_book.gd
 msgid "Ящик заказа — вплотную к датчику «ПУСТО». Закажи в нём, что нужно."
 msgstr "Kotak pesanan tepat di samping sensor “KOSONG”. Pesan yang kamu perlukan di situ."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ящик заказа — вплотную к датчику «ПУСТО». Закажи то, что бережёшь для себя."
+msgstr "Kotak pesanan menempel pada sensor “KOSONG”. Pesan barang yang kamu simpan sendiri."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ящик неполон — заводной котик сам везёт вещи из сундука."
+msgstr "Kotak belum penuh: kucing mekanis membawa barang dari peti sendiri."
 
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
@@ -23643,6 +23720,10 @@ msgid "везёт гондола"
 msgstr "gondola sedang membawa"
 
 #: scripts/world/farm_board.gd
+msgid "везёт заводной котик"
+msgstr "kucing mekanis sedang membawa"
+
+#: scripts/world/farm_board.gd
 msgid "везёт тележка"
 msgstr "gerobak sedang membawa"
 
@@ -23821,6 +23902,10 @@ msgstr "pasang peti berisi barang di dekatnya — pembeli mengambil sendiri"
 #: scripts/world/farm_board.gd
 msgid "посылку получил каждый край"
 msgstr "setiap negeri sudah menerima paket"
+
+#: scripts/world/farm_board.gd
+msgid "прилавок закрыт: красный луч"
+msgstr "lapak tutup: sinar merah"
 
 #: scripts/world/farm_board.gd
 msgid "прилавок закрыт: ты далеко, покупатели подождут"
@@ -26913,9 +26998,3 @@ msgstr "biarawan penjaga"
 #: worlds/star_garden.json
 msgid "старшая монахиня"
 msgstr "biarawati kepala"
-
-msgid "Карта сохранена (F9 — загрузить)."
-msgstr "Peta disimpan (F9 — muat)."
-
-msgid "Карта сохранена."
-msgstr "Peta disimpan."
