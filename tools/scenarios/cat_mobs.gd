@@ -321,6 +321,7 @@ func _giant() -> void:
 	ok("второй раз сразу — уже доволен, здоровья не добавил", player.hp < hp_pet + 10.0, "%.0f → %.0f" % [hp_pet, player.hp])
 	# Обида: взмах по Муру.
 	player.hp = Player.MAX_HP
+	clear_plants(g.global_position)
 	aim(g.global_position)
 	press_mouse(MOUSE_BUTTON_LEFT)
 	await wait(0.08)

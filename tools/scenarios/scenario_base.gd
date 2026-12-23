@@ -446,6 +446,13 @@ func select_empty_slot() -> void:
 			return
 
 
+## Убрать растения вокруг точки мира: взмах лапой по растению рубит его, а не то, что за ним.
+func clear_plants(at: Vector2, radius: float = World.PLANT_HIT_REACH + 32.0) -> void:
+	for p in World.plants:
+		if is_instance_valid(p) and absf((p as Plant).global_position.x - at.x) <= radius:
+			(p as Plant).alive = false
+
+
 ## Пустой слот хотбара (рука должна быть пустой — иначе E грузит, а не разбирает).
 ## Все заняты — освобождает последний.
 func empty_slot() -> int:

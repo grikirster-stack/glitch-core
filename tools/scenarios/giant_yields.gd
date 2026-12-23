@@ -6,6 +6,8 @@ extends ScenarioBase
 ##  * лоток пуст — E снова гладит Мура (+здоровье);
 ##  * курсор на Муре — гладим его, даже когда лоток полон; курсор на грядке — грядка;
 ##  * тап и ПКМ: по грядке — грядка, по голове Мура и по его ногам — Мур, мимо — ничего;
+##  * рубим дерево, у которого стоит спокойный Мур, — он не обижается, и пока
+##    кнопку держат после — тоже; взмах по нему самому — обижает;
 ##  * сундук и дверь рядом с Муром: E открывает сундук, E открывает дверь;
 ##  * сердитый Мур без фрукта в лапе E у грядки не отбирает; с яблоком — E мирит сразу,
 ##    волокно остаётся на лотке.
@@ -41,6 +43,7 @@ func run() -> void:
 	await _pet_when_idle()
 	_aimed()
 	_taps()
+	await _chop_near()
 	await _chest_and_door()
 	await _angry()
 	_cleanup()
@@ -99,6 +102,7 @@ func _arena() -> void:
 	_g.state = GiantCat.St.WANDER
 	# Мур «торчит»: не гуляет и не просыпается посреди проверки.
 	_g.set_physics_process(false)
+	clear_plants(_g.global_position)
 	_bed_cell = Vector2i(_ax + 1, _fy - 1)
 	_chest_cell = Vector2i(_ax - 1, _fy - 1)
 	_door_cell = Vector2i(_ax - 2, _fy - 1)
@@ -191,6 +195,49 @@ func _taps() -> void:
 			str(legs_tap.get("kind", "")))
 	ok("тап мимо обоих — ничего", miss.is_empty(), str(miss.get("kind", "")))
 	_bed.tray = 0
+
+
+## Дерево, у которого стоит спокойный Мур: рубка его не обижает; без дерева взмах — обижает.
+func _chop_near() -> void:
+	select_empty_slot()
+	_g.state = GiantCat.St.WANDER
+	var tree: Plant = World._add_plant("oak", _ax + 1, _fy)
+	var trunk: Vector2 = tree.global_position + Vector2(-6.0, -20.0)
+	var chopped0: int = player.trees_chopped
+	var free_slots: Array[int] = []
+	for i in player.inv.slots.size():
+		if player.inv.slots[i].is_empty():
+			free_slots.append(i)
+	aim(trunk)
+	await wait(0.1)
+	ok("ствол и Мур — под одним курсором", World.plant_at(trunk) == tree and _g.hit_test(trunk, 16.0))
+	press_mouse(MOUSE_BUTTON_LEFT)
+	for k in 40:
+		await wait(0.1)
+		if player.trees_chopped > chopped0:
+			break
+	# Дерево упало, а кнопку ещё держат: под курсором теперь один Мур.
+	await wait(0.5)
+	release_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.1)
+	ok("рубим дерево у лап Мура — оно срублено, Мур не обижен", player.trees_chopped == chopped0 + 1 and not _g.angry(),
+			"срублено %d, сердит %s" % [player.trees_chopped - chopped0, _g.angry()])
+	aim(_g.global_position)
+	await wait(0.5)
+	press_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.1)
+	release_mouse(MOUSE_BUTTON_LEFT)
+	await wait(0.1)
+	ok("взмах по самому Муру его обижает, как раньше", _g.angry())
+	_g._calm(false)
+	_g.state = GiantCat.St.WANDER
+	_aim_away()
+	# Упавшее с дерева — вон: жёлудь в лапе сменил бы подсказки следующих проверок.
+	for it in get_tree().root.find_children("*", "ItemEntity", true, false):
+		it.queue_free()
+	await wait(0.6)
+	for i in free_slots:
+		player.inv.slots[i] = ItemStack.new()
 
 
 # ------------------------------------------------------------------ сундук и дверь
