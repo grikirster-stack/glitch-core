@@ -148,6 +148,11 @@ func _pause(v: Voyage, core: RainbowCore) -> void:
 	ok("враг сдвинулся — стрелка за ним", (v.card().get("at", Vector2.INF) as Vector2) == foes[0].global_position)
 	foes[0].free()
 	ok("одного прогнали — стрелка ко второму", (v.card().get("at", Vector2.INF) as Vector2) == foes[1].global_position)
+	foes[1].position.x = base.x + 9.0 * World.TILE
+	ok("враг отошёл на 9 клеток — карточка не мигает, ведёт к нему же", v._raiders_near() == 0
+			and (v.card().get("at", Vector2.INF) as Vector2) == foes[1].global_position, str(v.card()))
+	foes[1].position.x = base.x + 14.0 * World.TILE
+	ok("враг ушёл совсем — карточка его отпустила", String(v.card().get("text", "")) != "Прогони врагов от котолёта!", str(v.card()))
 	foes[1].free()
 	await wait(0.3)
 	card = v.card()

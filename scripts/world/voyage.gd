@@ -51,6 +51,9 @@ const FORT_RADIUS: int = 12
 const ROCKET_HP: float = 100.0
 ## Тень ближе стольких клеток к котолёту — «у котолёта».
 const RAID_NEAR: int = 6
+## Карточка держится за врага, пока он не отойдёт дальше на столько клеток: ниндзя ходит по самой
+## границе RAID_NEAR, и надпись мигала бы каждые две секунды.
+const CHASE_SLACK: int = 5
 ## Отряд последней ночи приходит волнами: первая сразу, остальные — на этих долях бака, как в главе
 ## «Первый рейс» (FirstFlight.on_tick). Прогон 23.12.2026: 4 ниндзя и 4 тени разом сбивали котика
 ## за полминуты, а потом до полного бака врагов не было вовсе.
@@ -159,6 +162,7 @@ var arcs_need: int = Game.arc_need_count()
 var core_near: bool = false
 ## Теней у котолёта (хост считает, клиенту — числом).
 var raiders_near: int = 0
+var _chased: Node2D = null   ## враг, к которому сейчас ведёт карточка
 var _fort_t: float = 0.0
 
 var rocket: Rocket = null
@@ -1607,20 +1611,24 @@ func _raiders_near() -> int:
 
 ## Кого гнать первым: враг у котолёта, ближайший к котику (карточка, у каждого своя).
 func _raider_to_chase() -> Node2D:
+	var foes: Array[Node2D] = _raiders()
+	if foes.is_empty() and is_instance_valid(_chased) and _raiders(RAID_NEAR + CHASE_SLACK).has(_chased):
+		return _chased
 	var me = Game.player
 	var from: Vector2 = me.global_position if me != null and is_instance_valid(me) else World.cell_to_world(rocket_cell)
 	var best: Node2D = null
-	for e: Node2D in _raiders():
+	for e: Node2D in foes:
 		if best == null or e.global_position.distance_squared_to(from) < best.global_position.distance_squared_to(from):
 			best = e
+	_chased = best
 	return best
 
 
-## Враги, которые точат щит: не дальше RAID_NEAR клеток от котолёта.
-func _raiders() -> Array[Node2D]:
+## Враги не дальше cells клеток от котолёта; ближе RAID_NEAR — точат щит.
+func _raiders(cells: int = RAID_NEAR) -> Array[Node2D]:
 	var near: Array[Node2D] = []
 	var c: Vector2 = World.cell_to_world(rocket_cell)
-	var reach: float = float(RAID_NEAR * World.TILE)
+	var reach: float = float(cells * World.TILE)
 	for g in ["ninja", "phantom"]:
 		for e in get_tree().get_nodes_in_group(g):
 			if not is_instance_valid(e) or e.is_queued_for_deletion():
