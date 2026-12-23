@@ -89,6 +89,17 @@ func _sky() -> void:
 	await wait(0.2)
 	at = _aim()
 	ok("у лианы — стрелка вверх вдоль неё", at.x == way.x and at.y < vc.y, _seen(at))
+	# На каждой клетке лианы стрелка — выше котика, пока не повернёт к жителю; строка — о том же.
+	var astray: PackedStringArray = []
+	for y in range(way.z, way.y - 3, -1):
+		player.global_position = World.cell_to_world(Vector2i(way.x, y))
+		at = _aim()
+		var turned: bool = at == _home() and y < way.y + 1
+		if not turned and (at.y >= y or not hud.tracker_detail.begins_with("Вверх по лиане")):
+			astray.append("%d → %s %s" % [y, at, hud.tracker_detail.get_slice(" · ", 0)])
+	ok("на всей лиане стрелка и строка — вверх", astray.is_empty(), "; ".join(astray))
+	stand_at_cell(Vector2i(way.x, way.z))
+	await wait(0.2)
 	# Игрок держит W, пока стрелка не повернёт к жителю.
 	var up: bool = await _climb(KEY_W, func() -> bool:
 		return _aim() == _home(), float(way.z - way.y) / 5.0 + 5.0)
@@ -134,6 +145,15 @@ func _deep() -> void:
 	player.global_position = World.cell_to_world(Vector2i(well.x, well.y + 4))
 	at = _aim()
 	ok("в колодце — по-прежнему вниз, а не наверх", at.y > _cell().y, _seen(at))
+	var wrong: PackedStringArray = []
+	for y in range(well.y - 1, well.z):
+		player.global_position = World.cell_to_world(Vector2i(well.x, y))
+		at = _aim()
+		if at.y <= y and at != _home():
+			wrong.append("%d → %s" % [y, at])
+	ok("во всём колодце стрелка не ведёт наверх", wrong.is_empty(), "; ".join(wrong))
+	player.global_position = World.cell_to_world(Vector2i(well.x, well.y + 4))
+	player.vel = Vector2.ZERO
 	var down: bool = await _climb(KEY_S, func() -> bool:
 		return player.on_ground and _cell().y >= vc.y - 2, float(well.z - well.y) / 5.0 + 5.0)
 	at = _aim()
