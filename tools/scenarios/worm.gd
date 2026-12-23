@@ -11,7 +11,9 @@ extends ScenarioBase
 ##  * не трясётся на месте: после удара и от света отползает в одну сторону, между укусами
 ##    ждёт вплотную, без пути упирается в стену и ждёт, без опоры падает к полу;
 ##  * испугался света — ищет дорогу в обход по темноте; обхода нет — свет его не пускает, и
-##    в первую очередь червь появляется там, откуда путь к герою весь в темноте.
+##    в первую очередь червь появляется там, откуда путь к герою весь в темноте;
+##  * плашка HUD говорит, чем спастись (#1516): есть фонарь — светом, нет — бить; фонарь,
+##    поставленный по ней правой кнопкой, останавливает укусы. О приручении — когда опасность позади.
 
 var _hero_cell: Vector2i = Vector2i.ZERO
 
@@ -39,6 +41,7 @@ func run() -> void:
 		finish()
 		return
 	ok("земля дрожит — предупреждение с подсказками", note_has("Большой червь"))
+	ok("о приручении пока молчит: предупреждение не вытеснено", not note_has("можно приручить"))
 	await wait(0.2)
 	# Тихий герой: не слышит.
 	player.noise = 0.0
@@ -92,6 +95,7 @@ func run() -> void:
 	ok("свет ярче %.1f — червь уползает" % Balance.WORM_LIGHT_FEAR, w.state == GiantWorm.St.RECOIL,
 			"свет %.2f, состояние %d" % [World.light_at(lc), w.state])
 	ok("и говорит, что боится фонарей", note_has("Фонари его отпугивают"))
+	ok("опасность позади — теперь слово о приручении", note_has("можно приручить"))
 	# От света уползает, а не стоит под фонарём и трясётся (отзыв: «червь иногда стоит и
 	# трясётся»): через пару секунд голова уже в темноте.
 	var lamp_at: Vector2 = World.cell_to_world(Vector2i(lc.x, lc.y - 1))
@@ -140,6 +144,7 @@ func run() -> void:
 	await _natural_shaft()
 	await _stuck_cases()
 	await _light_detour()
+	await _advice()
 	_cleanup()
 	finish()
 
@@ -273,6 +278,72 @@ func _light_detour() -> void:
 	var held: Array = await _past_light(start, goal, 7.0)
 	ok("обхода нет — свет не пускает: червь остаётся за жилой", not bool(held[0]) and int(held[1]) >= 2
 			and int(held[3]) < x0, "дальше всего — клетка %d при жиле на %d, пугался %d раз" % [int(held[3]), x0, int(held[1])])
+
+
+## Червь кусает, а герой копает (#1516, прогон «Снега»: 100 здоровья за 18 с, и ни слова, что делать):
+## плашка HUD называет спасение, и оно работает.
+func _advice() -> void:
+	Game._worm = null
+	_dig_room()
+	player.hp = Player.MAX_HP
+	player.invuln = 0.0
+	player.fatigue = 0.0
+	var lamps: int = player.inv.count_of(IDs.I.LAMP)
+	player.inv.remove_id(IDs.I.LAMP, lamps)
+	select_empty_slot()
+	aim(player.global_position + Vector2(20.0, -8.0))
+	await wait(0.4)
+	ok("червя нет — плашка о нём молчит", not UI.hud.hint_text in [HUD.HINT_WORM_LAMP, HUD.HINT_WORM_HIT],
+			"«%s»" % UI.hud.hint_text)
+	var w: GiantWorm = GiantWorm.create(World.cell_to_world(_hero_cell + Vector2i(-9, 0)), 21)
+	World.add_world_node(w)
+	var warned: bool = await wait_until(func() -> bool:
+		player.noise = 46.0
+		return UI.hud.hint_text == HUD.HINT_WORM_HIT, 8.0)
+	ok("червь ползёт, фонаря нет — плашка: бей или отойди", warned and player.hp >= Player.MAX_HP,
+			"«%s», здоровье %.0f" % [UI.hud.hint_text, player.hp])
+	var slot: int = player.inv.selected
+	player.inv.slots[slot] = ItemStack.new(IDs.I.LAMP, 1)
+	ok("есть фонарь — плашка: светом", await wait_until(func() -> bool:
+		player.noise = 46.0
+		return UI.hud.hint_text == HUD.HINT_WORM_LAMP, 1.0), "«%s»" % UI.hud.hint_text)
+	ok("на телефоне — свои короткие строки", String(UI.hud._touch_hint(HUD.HINT_WORM_LAMP)) == HUD.TOUCH_WORM_LAMP
+			and String(UI.hud._touch_hint(HUD.HINT_WORM_HIT)) == HUD.TOUCH_WORM_HIT)
+	var bitten: bool = await wait_until(func() -> bool:
+		player.noise = 46.0
+		return player.hp < Player.MAX_HP, 8.0)
+	ok("дополз и укусил", bitten, "здоровье %.0f" % player.hp)
+	ok("кусает — плашка всё ещё о черве", await wait_until(func() -> bool:
+		return UI.hud.hint_text == HUD.HINT_WORM_LAMP, 1.0), "«%s»" % UI.hud.hint_text)
+	# Герой делает, как сказано: фонарь — правой кнопкой в свободную клетку рядом.
+	await wait(0.4)   # отлетел от укуса — и встал
+	var here: Vector2i = World.world_to_cell(player.global_position)
+	var at: Vector2i = here
+	for o in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(1, -2), Vector2i(-1, -2), Vector2i(0, -2)]:
+		if player.can_place_at(here + o):
+			at = here + o
+			break
+	aim(World.cell_to_world(at))
+	await wait(0.1)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("фонарь встал", World.get_tile_v(at) == IDs.T.LIGHT_CRYSTAL, "клетка %s, котик %s" % [at, here])
+	await wait(1.5)   # начатый замах ещё может укусить
+	var hp0: float = player.hp
+	var t0: float = now()
+	var said: bool = false
+	while now() - t0 < 10.0:
+		player.noise = 46.0
+		said = said or UI.hud.hint_text in [HUD.HINT_WORM_LAMP, HUD.HINT_WORM_HIT]
+		await wait(0.1)
+	ok("у фонаря герой шумит 10 с — червь больше не кусает", player.hp >= hp0, "здоровье %.0f → %.0f" % [hp0, player.hp])
+	ok("и плашка о нём молчит", not said)
+	World.set_tile(at.x, at.y, IDs.T.AIR)
+	w.queue_free()
+	if lamps > 0:
+		player.inv.add(IDs.I.LAMP, lamps)
+	await wait(0.1)
 
 
 ## Новый червь ползёт из клетки from к шумному герою в клетке to, самое большее secs секунд:

@@ -8008,8 +8008,8 @@ msgid "Повесь фонарики в ряд вплотную — это од�
 msgstr "Fenerleri yan yana sıra sıra as — bu tek bir ışık zinciri"
 
 #: scripts/core/item_notes.gd
-msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
-msgstr "Işını köşeden çevirir. Aynayı çevir — ışın başka yöne gider"
+msgid "Поворачивает луч за угол или раздваивает: и прямо, и в сторону"
+msgstr "Işını köşeden çevirir ya da ikiye böler: düz ve yana"
 
 #: scripts/core/item_notes.gd
 msgid "Под белым лучом растит споровое волокно для панелей"
@@ -12083,6 +12083,22 @@ msgstr "sandık boş"
 #: scripts/machines/color_glass.gd
 msgid "[E] — цвет стекла (пропускает %s)"
 msgstr "[E] — cam rengi (%s geçirir)"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало раздваивает луч: он идёт и прямо, и в сторону"
+msgstr "Ayna ışını ikiye böler: hem düz hem yana gider"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало поворачивает весь луч"
+msgstr "Ayna bütün ışını çevirir"
+
+#: scripts/machines/mirror.gd
+msgid "Раздвоитель · [E] — зеркало · ПКМ — повернуть"
+msgstr "Bölücü · [E] — ayna · sağ tık — çevir"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало · [E] — раздвоить · ПКМ — повернуть"
+msgstr "Ayna · [E] — böl · sağ tık — çevir"
 
 #: scripts/machines/color_glass.gd
 msgid "Цветное стекло: пропускает %s"
@@ -18118,6 +18134,22 @@ msgstr "Çiftlik çağırıyor: %d. Tıkla ya da [J] — defter, “Çiftlik” 
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Bulunan renk: %d / 7"
+
+#: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Fener koy · solucan ışıktan korkar"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Solucana dokun · ya da uzaklaş"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "Solucan ışıktan korkar: feneri al, sağ tıkla koy"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "Solucan ısırıyor: vurmak için tıkla. Ya da uzaklaş!"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"

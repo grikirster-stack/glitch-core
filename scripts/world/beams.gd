@@ -42,9 +42,12 @@ const COLOR: Array[Color] = [
 ## синий, пурпурный. По маскам (1…7) цвета шли вразнобой, и радуга на радугу не походила.
 const RAINBOW: Array[int] = [R, Y, G, C, B, M]
 
-## Защита от петель: кольцо зеркал и смеситель, который кормит сам себя.
-const MAX_RAYS: int = 64
-const MAX_STEPS: int = 4096
+## Страховка от безумной постройки, не правило игры: одинаковые лучи второй раз в очередь не
+## встают (_seen), поэтому кольцо зеркал и смеситель, что кормит сам себя, кончаются сами.
+## Раньше предел был 64 на весь мир: шестьдесят четвёртый огонёк — свой или соседский — занимал
+## очередь целиком, и гасли все лампы, двери и нейроны сразу (сумматор на 4 бита — уже 90 лучей).
+const MAX_RAYS: int = 2048
+const MAX_STEPS: int = 65536
 ## Полей луча в очереди: x, y, dir, color, left, len, budget, faint, src.
 ## faint — тонкий сигнальный луч огонька (docs/logic.md): логика его видит, а
 ## свет, маяк, ядро, грядка и накопитель — нет. src — номер источника в _emitters:
@@ -88,6 +91,9 @@ var _hit_src_pass: Dictionary = {}
 var _tracing_faint: bool = false
 ## Подпись входов в постройки за проход (клетка, откуда, цвет) — см. rebuild().
 var _hit_sig: int = 0
+## Лучи, что в этом проходе уже вышли из построек: ключ (клетка, куда, цвет, тонкий, источник) →
+## сколько клеток им оставалось. Такой же луч не длиннее прежнего ничего нового не осветит.
+var _seen: Dictionary = {}
 ## Сегменты для отрисовки: {from, to, color, strength}. strength — доля длины
 ## у начала сегмента (1 у источника, меньше к концу).
 ## Сегмент нулевой длины или нулевой силы не кладётся.
@@ -108,8 +114,10 @@ var last_rebuild_us: int = 0
 
 var _sig: int = 0
 ## Кто стоит в клетке, на время прохода: 0 пусто, 1 глушит луч, 2+ пропускает
-## (beam_pass). Словарь машин в горячем цикле не трогаем.
-var _occ: PackedByteArray = PackedByteArray()
+## (beam_pass). Словарь машин в горячем цикле не трогаем. Число, не байт: в байт влезало
+## 254 постройки, и луч 255-й попадал в чужую.
+var _occ: PackedInt32Array = PackedInt32Array()
+var _occ_used: PackedInt32Array = PackedInt32Array()
 var _occ_nodes: Array = []
 ## Приёмники луча (есть beam_receive): маяк. Сообщаем им цвет после прохода,
 ## только если карта реально сменилась.
@@ -311,11 +319,16 @@ func note_machines() -> void:
 
 func _fill_occ() -> void:
 	var n: int = World.W * World.H
-	# Новый массив, не fill поверх старого: generate() и смена сцены сносят
-	# машины через queue_free, а note_machines() видит уже пустой словарь.
-	# fill оставил бы клетки снятых построек — и луч обрывался на воздухе.
-	_occ = PackedByteArray()
-	_occ.resize(n)
+	# Стираем ровно то, что записали в прошлый раз (_occ_used), а не по списку машин:
+	# generate() и смена сцены сносят машины через queue_free, и словарь уже пуст — клетки
+	# снятых построек остались бы, и луч обрывался бы на воздухе.
+	if _occ.size() != n:
+		_occ = PackedInt32Array()
+		_occ.resize(n)
+	else:
+		for at in _occ_used:
+			_occ[at] = 0
+	_occ_used.clear()
 	_occ_nodes = [null, null]
 	for m in World.machines.values():
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
@@ -326,6 +339,7 @@ func _fill_occ() -> void:
 		# Постройка без beam_passer гасит луч (код 1). Маяк — тоже: башня конец линии.
 		# Пропускающая — код ≥ 2 и узел в _occ_nodes: горячий цикл не ищет машину в словаре.
 		var passer: bool = m.get("beam_passer") == true
+		_occ_used.append(c.y * World.W + c.x)
 		if m.has_method("beam_pass") and passer:
 			_occ_nodes.append(m)
 			_occ[c.y * World.W + c.x] = _occ_nodes.size() - 1
@@ -387,6 +401,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 				break
 		if q.size() >= MAX_RAYS * RAY:
 			break
+	_seen.clear()
 	var ri: int = 0
 	while ri < q.size() and steps < MAX_STEPS:
 		var x: int = q[ri]
@@ -451,6 +466,8 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 						if node.has_method("beam_out_budget"):
 							out_budget = int(node.beam_out_budget(budget))
 							out_left = out_budget
+						elif not thin and node.has_method("beam_halves") and node.beam_halves():
+							out_left = (out_left + 1) >> 1
 						if out_left <= 0:
 							# Честный обрыв: в очередь луч с нулём не кладём.
 							_add_break(breaks, break_index, Vector2i(nx, ny), color, "budget")
@@ -461,6 +478,10 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 									break
 								if int(o[1]) == 0:
 									continue
+								var ray_key: int = (((nidx * 8 + (int(o[0]) & 7)) * 8 + (int(o[1]) & 7)) * 2 + faint) * 65536 + src
+								if int(_seen.get(ray_key, 0)) >= out_left:
+									continue
+								_seen[ray_key] = out_left
 								q.append(nx)
 								q.append(ny)
 								q.append(int(o[0]) & 7)

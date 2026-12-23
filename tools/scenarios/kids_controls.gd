@@ -757,8 +757,8 @@ func _phone() -> void:
 	remove_machine(_cell(NEAR))
 	tc.build_mode = false
 	player.inv.selected = empty_slot()
-	# Зеркало в режиме «копать» тап тоже поворачивает: действия E у зеркала нет, а подсказка
-	# главы 2 «Тапни зеркало — оно повернётся» режима не называет (#1418).
+	# Зеркало в режиме «копать» тап тоже поворачивает: подсказка главы 2 «Тапни зеркало — оно
+	# повернётся» режима не называет (#1418). Раздваивает его кнопка E.
 	var turned: MachineBase = put_machine("Mirror", _cell(NEAR), 0)
 	await wait(0.2)
 	var dir1: int = int(turned.dir)
@@ -775,6 +775,13 @@ func _phone() -> void:
 	ok("телефон, «копать»: палец держат на зеркале — не крутится, отпустили — один шаг; зеркало на месте",
 			held == dir2 and int(turned.dir) == (dir2 + 1) % turned.turn_steps and World.machines.get(_cell(NEAR)) == turned,
 			"держали %d → %d, отпустили → %d" % [dir2, held, int(turned.dir)])
+	var dir3: int = int(turned.dir)
+	var tapped_half: bool = (turned as Mirror).half
+	await _tap(6, tc.btn_center["e"])
+	await wait(0.4)
+	ok("телефон: тапы зеркало не раздваивают, раздваивает кнопка E — и не крутит его", not tapped_half
+			and (turned as Mirror).half and int(turned.dir) == dir3, "половина %s → %s, поворот %d → %d" % [
+			str(tapped_half), str((turned as Mirror).half), dir3, int(turned.dir)])
 	remove_machine(_cell(NEAR))
 	# Терминал: подпись «держи», палец на нём читает.
 	var t: Vector2i = _terminal()

@@ -220,6 +220,7 @@ func reset_run() -> void:
 	_giant = null
 	_giant_seed = -1
 	_worm = null
+	_worm_met = null
 	_worm_rest_day = -1
 	_worm_alone_t = 0.0
 	_worm_check_t = 0.0
@@ -3110,6 +3111,8 @@ var _worm: Node2D = null
 var _worm_rest_day: int = -1
 var _worm_check_t: float = 0.0
 var _worm_alone_t: float = 0.0
+## Герой, к которому червь приполз: уползёт — ему слово о приручении (WormPets.introduce).
+var _worm_met: Node2D = null
 ## Попыток появиться (сид точек у каждой свой).
 var _worm_tries: int = 0
 
@@ -3136,6 +3139,11 @@ func _tick_worm() -> void:
 			if _worm_alone_t > 40.0:
 				w.queue_free()
 				_worm = null
+				# Раньше слово о приручении шло сразу за «рядом червь!» и вытесняло с экрана, чем
+				# от него спасаться. Теперь — когда опасность позади.
+				if _worm_met != null and is_instance_valid(_worm_met):
+					WormPets.introduce(_worm_met)
+				_worm_met = null
 		else:
 			_worm_alone_t = 0.0
 		return
@@ -3212,7 +3220,7 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 		# Строку слышит и герой клиента: шаблон и подсказку края переведёт он сам (Tr.pack).
 		var side: String = "%s Шуршит справа." if at.x > hc.x else "%s Шуршит слева."   # i18n: таблица
 		hero.tell(Tr.pack(side, [Tr.word(String(st.get("tip", "")))]), Color(0.95, 0.85, 1.0))
-	WormPets.introduce(hero)   # первый червь — слово о приручении и рецепты норы
+	_worm_met = hero
 	return w
 
 

@@ -8001,8 +8001,8 @@ msgid "Повесь фонарики в ряд вплотную — это од�
 msgstr "Gantung lampion berjajar rapat — itu satu untaian lampu"
 
 #: scripts/core/item_notes.gd
-msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
-msgstr "Membelokkan sinar di sudut. Putar cermin — sinar ke arah lain"
+msgid "Поворачивает луч за угол или раздваивает: и прямо, и в сторону"
+msgstr "Membelokkan sinar di sudut atau membaginya: lurus dan ke samping"
 
 #: scripts/core/item_notes.gd
 msgid "Под белым лучом растит споровое волокно для панелей"
@@ -12071,6 +12071,22 @@ msgstr "peti kosong"
 #: scripts/machines/color_glass.gd
 msgid "[E] — цвет стекла (пропускает %s)"
 msgstr "[E] — warna kaca (meloloskan %s)"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало раздваивает луч: он идёт и прямо, и в сторону"
+msgstr "Cermin membagi sinar: lurus dan juga ke samping"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало поворачивает весь луч"
+msgstr "Cermin membelokkan seluruh sinar"
+
+#: scripts/machines/mirror.gd
+msgid "Раздвоитель · [E] — зеркало · ПКМ — повернуть"
+msgstr "Pembagi · [E] — cermin · klik kanan — putar"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало · [E] — раздвоить · ПКМ — повернуть"
+msgstr "Cermin · [E] — bagi · klik kanan — putar"
 
 #: scripts/machines/color_glass.gd
 msgid "Цветное стекло: пропускает %s"
@@ -18101,6 +18117,22 @@ msgstr "Kebun memanggil: %d. Klik atau [J] — jurnal, halaman “Kebun”"
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
+
+#: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Pasang lentera · cacing takut cahaya"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Ketuk cacing · atau menjauh"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "Cacing takut cahaya: ambil lentera, klik kanan: pasang"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "Cacing menggigit: klik untuk memukul. Atau menjauh!"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"

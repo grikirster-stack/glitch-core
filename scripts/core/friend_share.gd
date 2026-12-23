@@ -140,6 +140,7 @@ static func _building_setting(kind: String, setting: int) -> bool:
 		"Ember": return Ember.COLORS.has(setting)
 		"Shutter": return setting == Shutter.MODE_YES or setting == Shutter.MODE_NOT
 		"ColorGlass": return setting >= 1 and setting <= 7
+		"Mirror": return setting == 1
 	return false
 
 
@@ -213,6 +214,7 @@ static func map_from_slot(slot: String) -> Dictionary:
 			"Ember": setting = int(b.get("color", -1))
 			"Shutter": setting = int(b.get("mode", -1))
 			"ColorGlass": setting = int(b.get("filter", -1))
+			"Mirror": setting = 1 if bool(b.get("half", false)) else -1
 		if not _building_setting(kind, setting):
 			setting = -1
 		buildings.append([cell.x, cell.y, kind, clampi(int(b.get("dir", 0)), 0, 7), setting])
@@ -435,6 +437,7 @@ static func _take_map(clean: Dictionary, digest: String) -> Dictionary:
 				"Ember": state["color"] = b[4]
 				"Shutter": state["mode"] = b[4]
 				"ColorGlass": state["filter"] = b[4]
+				"Mirror": state["half"] = b[4] == 1
 		machines.append(state)
 	var d: Dictionary = {"version": Save.VERSION, "title": title, "seed": clean["seed"], "biome": clean["biome"],
 			"world_pack": Creative.canvas_text(clean["canvas"], clean["biome"]), "world": world, "machines": machines,

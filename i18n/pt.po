@@ -8008,8 +8008,8 @@ msgid "Повесь фонарики в ряд вплотную — это од�
 msgstr "Pendure lanterninhas em fila, lado a lado — é um só varal de luzes"
 
 #: scripts/core/item_notes.gd
-msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
-msgstr "Vira o raio na esquina. Gire o espelho — o raio vai para o outro lado"
+msgid "Поворачивает луч за угол или раздваивает: и прямо, и в сторону"
+msgstr "Vira o raio na esquina ou divide: em frente e para o lado"
 
 #: scripts/core/item_notes.gd
 msgid "Под белым лучом растит споровое волокно для панелей"
@@ -12083,6 +12083,22 @@ msgstr "baú vazio"
 #: scripts/machines/color_glass.gd
 msgid "[E] — цвет стекла (пропускает %s)"
 msgstr "[E] — cor do vidro (deixa passar %s)"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало раздваивает луч: он идёт и прямо, и в сторону"
+msgstr "O espelho divide o raio: ele segue em frente e também para o lado"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало поворачивает весь луч"
+msgstr "O espelho vira o raio inteiro"
+
+#: scripts/machines/mirror.gd
+msgid "Раздвоитель · [E] — зеркало · ПКМ — повернуть"
+msgstr "Divisor · [E] — espelho · botão direito — girar"
+
+#: scripts/machines/mirror.gd
+msgid "Зеркало · [E] — раздвоить · ПКМ — повернуть"
+msgstr "Espelho · [E] — dividir · botão direito — girar"
 
 #: scripts/machines/color_glass.gd
 msgid "Цветное стекло: пропускает %s"
@@ -18118,6 +18134,22 @@ msgstr "A fazenda está chamando: %d. Clique ou [J] — diário, página “Faze
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Cores encontradas: %d de 7"
+
+#: scripts/ui/hud.gd
+msgid "Поставь фонарь · червь боится света"
+msgstr "Ponha a lanterna · a minhoca teme a luz"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по червю · или отойди от него"
+msgstr "Toque na minhoca · ou se afaste"
+
+#: scripts/ui/hud.gd
+msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
+msgstr "Minhoca teme a luz: pegue a lanterna, botão dir.: pôr"
+
+#: scripts/ui/hud.gd
+msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
+msgstr "A minhoca morde: clique nela para bater. Ou fuja!"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"

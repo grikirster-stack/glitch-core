@@ -281,6 +281,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_NINJA: TOUCH_NINJA,
+	HINT_WORM_LAMP: TOUCH_WORM_LAMP,
+	HINT_WORM_HIT: TOUCH_WORM_HIT,
 	# Обе подсказки целиком доходят до _touch_plate_fit: пояснение после « · » можно
 	# отбросить, только если мало места. На широком экране видно и куда целиться.
 	HINT_THROW: TOUCH_THROW,
@@ -520,6 +522,16 @@ const HINT_GIANT_FEED: String = "[E] — угостить Большого Му�
 const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"   # i18n: таблица
 ## Дикий червь рядом, лакомство в лапе (docs/worms.md): сколько сердечек уже есть.
 const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"   # i18n: таблица
+## Дикий червь ползёт к герою или кусает (docs/worms.md, #1516): чем спастись. Фонарь в рюкзаке есть
+## (в новом мире их три) — светом; нет — бить. Клавиш и слова «рюкзак» нет: фонарь лежит на поясе.
+const HINT_WORM_LAMP: String = "Червь боится света: возьми фонарь, ПКМ — поставить"   # i18n: таблица
+const TOUCH_WORM_LAMP: String = "Поставь фонарь · червь боится света"   # i18n: таблица
+const HINT_WORM_HIT: String = "Червь кусается: ЛКМ по нему — бить. Или отойди!"   # i18n: таблица
+const TOUCH_WORM_HIT: String = "Тапай по червю · или отойди от него"   # i18n: таблица
+## Ближе этого охотящийся червь «рядом», px: ползёт он 45 px/с — секунды три на ответ.
+const WORM_HINT_REACH: float = 160.0
+## Ближе этого (и пока кусает) строка о черве важнее любой цели E, px.
+const WORM_HINT_CLOSE: float = 56.0
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"   # i18n: таблица
 ## Сруб кузнеца в Снегу: у него лавка курорта (HouseInterior.snow_shop, ADR-020 § 6).
@@ -1419,6 +1431,13 @@ func _hint_for(_pos: Vector2) -> String:
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
 	var tg: Dictionary = player.interact_target()
+	# Червь ползёт к герою: чем спастись. Кусает — важнее всего, что под E (раньше котик в забое
+	# копал, пока его грызут: про червя сказали один раз, 100 здоровья кончились за 18 с).
+	var worm_px: float = _worm_threat()
+	if worm_px <= WORM_HINT_REACH and String(tg.get("kind", "")) != player.ET_WORM \
+			and (worm_px <= WORM_HINT_CLOSE or tg.is_empty() or String(tg["kind"]) == player.ET_PLANT):
+		_hint_target = Rect2()
+		return tr(HINT_WORM_LAMP if player.inv.count_of(IDs.I.LAMP) > 0 else HINT_WORM_HIT)
 	# Курсор на своей машине, а в руке предмет: E у неё ничего не делает, но [X]
 	# (и плашка «Забрать» на телефоне) забирает и с полной рукой. Без этой строки
 	# забор было не найти: «поставили два смесителя, а убрать не получается»
@@ -1741,6 +1760,31 @@ func _ninja_near() -> bool:
 		if (n as Node2D).global_position.distance_to(player.global_position) <= NINJA_HINT_REACH:
 			return true
 	return false
+
+
+## Как далеко дикий червь, который охотится на героя, px (INF — такого нет). Гуляющий, жующий и
+## уползающий не в счёт; герой стоит в свету — тоже: туда червь не полезет, пока не укусил.
+## Лакомство в лапе — тоже: червь к нему принюхивается, а не охотится.
+## У клиента состояние червя — по флагам марионетки (GiantWorm._physics_process).
+func _worm_threat() -> float:
+	if player == null or not player.is_inside_tree() or player.dead:
+		return INF
+	var best: float = INF
+	var held: ItemStack = player.inv.selected_stack()
+	for w in player.get_tree().get_nodes_in_group("worm"):
+		var worm: GiantWorm = w as GiantWorm
+		if worm == null or not worm.hunting():
+			continue
+		var px: float = worm.global_position.distance_to(player.global_position)
+		if px >= best or px > WORM_HINT_REACH:
+			continue
+		if worm.state != GiantWorm.St.BITE:
+			if not held.is_empty() and WormPets.is_bait(held.id, worm.style):
+				continue
+			if GiantWorm.scary_light(World.world_to_cell(player.global_position), worm.style) > Balance.WORM_LIGHT_FEAR:
+				continue
+		best = px
+	return best
 
 
 ## Своя машина под курсором, до которой дотягивается [X] (Player.REACH).

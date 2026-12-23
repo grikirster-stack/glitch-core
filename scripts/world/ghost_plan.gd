@@ -598,6 +598,9 @@ static func configure(m, dir: int, mode: int) -> void:
 	if mb is Neuron and mode >= Neuron.PACKED:
 		(mb as Neuron).unpack(mode)   # выученный нейрон из схемы: веса и порог
 		return
+	if mb is Mirror:
+		(mb as Mirror).set_half(mode == 1)   # обычное зеркало в схеме — без режима (−1)
+		return
 	if mode < 0 or mode >= 0xFF:
 		return
 	if mb is Shutter:
@@ -751,7 +754,7 @@ static func label_shown(tag: String) -> String:
 ## Подписи клеток, которые ставит сама игра (label_of и встроенные страницы тетради).
 # i18n: таблица
 # TRANSLATORS: подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
-const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "ПУСТО", "ГОНКА", "→"]
+const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "ПУСТО", "ГОНКА", "→", "×2"]
 static var _label_re: RegEx = null
 
 
@@ -776,6 +779,8 @@ static func _inside(c: Vector2i, lo: Vector2i, hi: Vector2i) -> bool:
 static func label_of(m) -> String:
 	if m is Shutter:
 		return "ДА" if (m as Shutter).mode == Shutter.MODE_YES else "НЕ"   # i18n: нет — ключ подписи
+	if m is Mirror and (m as Mirror).half:
+		return "×2"
 	if m is MeowPiano:
 		return MeowPiano.NOTES[posmod(int(m.dir), MeowPiano.NOTES.size())]
 	if m is BeamDelay:
@@ -804,6 +809,8 @@ static func mode_of(m) -> int:
 		return (m as Ember).color
 	if m is ColorGlass:
 		return (m as ColorGlass).filter
+	if m is Mirror:
+		return 1 if (m as Mirror).half else -1
 	if m is Neuron:
 		return (m as Neuron).packed()
 	if m is ClockworkConsole:

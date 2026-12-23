@@ -1,6 +1,6 @@
 class_name SchemeLibrary
 extends RefCounted
-## Каталог схем (docs/schemes/README.md): двадцать одна готовая схема на лучах. У каждой — код
+## Каталог схем (docs/schemes/README.md): двадцать четыре готовые схемы на лучах. У каждой — код
 ## (SchemeCode), который вставляют в тетрадь схем, и получается страница с призраком
 ## «Построить по схеме». Здесь — данные каталога и то, как схему собрать и проверить:
 ##   * tools/scheme_catalog.gd строит каждую, снимает картинку и код и пишет каталог;
@@ -299,6 +299,149 @@ static func all() -> Array:
 			["pulse", 1, 3, 0.5, 0.8], ["hue", 7, 3, R], ["pulse", 5, 1, 0.5, 0.8], ["hue", 7, 3, R | G],
 			["pulse", 5, 5, 0.5, 0.8], ["hue", 7, 3, R | G | B], ["pulse", 1, 3, 0.5, 0.8], ["hue", 7, 3, G | B],
 			["wait", 1.5], ["hue", 7, 3, G | B]]})
+
+	# Раздвоитель (зеркало после E, режим 1) и всё, что на нём стало коротким (docs/logic.md,
+	# «Что можно построить»): полный сумматор, цифра и экран.
+	out.append({"id": "full_adder", "title": "Сумматор на три числа",
+		"line": "Три рычага складываются: правая верхняя лампа — единицы, нижняя — двойки.",
+		"why": "Звено настоящего сумматора: третий рычаг — «один в уме» от соседнего разряда. Поставь такие звенья в ряд — получится калькулятор.",
+		"steps": ["Нейрон слева — «хотя бы двое»: порог 2, это двойки.", "Нейрон посреди — «ровно один» из верхнего и нижнего рычагов.",
+			"Правый прибавляет третий рычаг. Двойки у обоих — с минусом.", "Раздвоители (E у зеркала) раздают один ответ троим."],
+		"cells": _full_adder() + [[11, 3, "SignalLamp", -1, -1], [11, 5, "SignalLamp", -1, -1]],
+		"demo": [["set", 1, 3, 1], ["set", 5, 1, 1], ["set", 5, 6, 1]], "test": _full_adder_test()})
+
+	out.append({"id": "digit", "title": "Цифра: от 0 до 3",
+		"line": "Табло из семи палочек, как в часах. Два рычага — число от нуля до трёх.",
+		"why": "Счёт показывают цифрой, а не лампами: верхний рычаг — двойка, нижний — единица, вместе — три.",
+		"steps": ["Палочка — два-три зелёных стекла, сквозь них идёт один луч.", "Палочкой правит нейрон: он знает, в каких цифрах она горит.",
+			"Два столбика раздвоителей разносят рычаги по нейронам.", "Правая верхняя палочка горит всегда — это просто огонёк."],
+		"cells": _digit(), "demo": [["set", 1, 0, 1], ["set", 1, 1, 1]], "test": _digit_test()})
+
+	out.append({"id": "screen", "title": "Экран: пишет МИР",
+		"line": "Включи рычаг — буквы загорятся по одной: М, И, Р.",
+		"why": "Экран из точек, как в телефоне: точка — стекло. Так можно написать любое слово.",
+		"steps": ["Раздвоители делают из одного луча пять строк.", "Где в букве точка — зелёное стекло, где пусто — пустая клетка.",
+			"Между буквами — столбик задержек: буква ждёт прошлую.", "Задержка и подзаряжает луч: строка бывает любой длины."],
+		"cells": _screen("МИР"), "demo": [["set", 1, 0, 1]], "test": _screen_test("МИР")})
+	return out
+
+
+## Раздвоитель — зеркало в режиме 1.
+const SPLIT: int = 1
+
+
+## Полный сумматор: рычаги слева, сверху и снизу. Сумма уходит вправо по ряду 3, перенос — по ряду 5.
+static func _full_adder() -> Array:
+	return [[0, 3, "Ember", 0, G], [1, 3, "Lever", -1, -1], [3, 3, "Mirror", 0, SPLIT], [3, 2, "Mirror", 0, -1],
+		[4, 2, "Delay", 0, -1], [10, 2, "Mirror", 1, -1],
+		[5, 0, "Ember", 1, R], [5, 1, "Lever", -1, -1], [4, 1, "Ember", 0, R], [8, 1, "Mirror", 1, -1],
+		[5, 7, "Ember", 3, R], [5, 6, "Lever", -1, -1], [4, 6, "Ember", 0, R], [8, 6, "Mirror", 0, -1],
+		[5, 3, "Neuron", 0, n(0, 1, 1, 1, 2)], [8, 3, "Neuron", 0, n(0, 1, -1, 1, 1)], [10, 3, "Neuron", 0, n(0, -1, 1, 1, 1)],
+		[6, 3, "Mirror", 1, SPLIT], [6, 4, "Mirror", 1, SPLIT], [10, 4, "Mirror", 0, -1], [6, 5, "Mirror", 1, -1]]
+
+
+static func _full_adder_test() -> Array:
+	var out: Array = []
+	for v in [0, 1, 3, 2, 6, 7, 5, 4]:
+		var sum: int = (v & 1) + (v >> 1 & 1) + (v >> 2 & 1)
+		out.append_array([["set", 5, 1, v & 1], ["set", 5, 6, v >> 1 & 1], ["set", 1, 3, v >> 2 & 1], ["wait", 1.2],
+				["lamp", 11, 3, sum & 1], ["lamp", 11, 5, sum >> 1]])
+	return out
+
+
+## Палочки цифры, как у часов: буква → клетки табло 5×7. И где они стоят в схеме.
+const DIGIT_AT: Vector2i = Vector2i(6, 2)
+const STICKS: Dictionary = {
+	"a": [[1, 0], [2, 0], [3, 0]], "g": [[1, 3], [2, 3], [3, 3]], "d": [[1, 6], [2, 6], [3, 6]],
+	"f": [[0, 1], [0, 2]], "e": [[0, 4], [0, 5]], "b": [[4, 1], [4, 2]], "c": [[4, 4], [4, 5]],
+}
+const DIGITS: Array[String] = ["abcdef", "bc", "abdeg", "abcdg"]
+
+
+## Табло 0–3: двойка входит в столбик раздвоителей слева, единица — в столбик справа от него.
+## Средняя палочка — сама двойка: косым лучом в пологое зеркало, иначе лучи левых палочек сверху и
+## снизу встретились бы в ней. Огонёк справа посередине светит вверх (верхняя палочка горит в
+## каждой цифре) и собой гасит луч нижней: косой он пересёк бы палочку «d».
+static func _digit() -> Array:
+	var out: Array = [[0, 0, "Ember", 0, G], [1, 0, "Lever", -1, -1], [0, 1, "Ember", 0, G], [1, 1, "Lever", -1, -1]]
+	var o: Vector2i = DIGIT_AT
+	for stick in STICKS:
+		for c in STICKS[stick]:
+			out.append([o.x + int(c[0]), o.y + int(c[1]), "ColorGlass", -1, G])
+	for c in [[0, 3, "Mirror", 5, -1], [4, 3, "Ember", 3, G],
+			[0, -1, "Neuron", 1, n(0, 0, -1, -1, 0)], [-1, 0, "Neuron", 0, n(0, 0, 1, -1, 0)],
+			[-1, 6, "Neuron", 0, n(0, -1, 1, 0, 0)], [0, 7, "Neuron", 3, n(0, 0, -1, 0, 0)],
+			[4, 7, "Neuron", 3, n(-1, 1, 0, 0, 0)],
+			[-4, -2, "Mirror", 1, SPLIT], [-4, 0, "Mirror", 1, SPLIT], [-4, 1, "Mirror", 1, SPLIT], [-4, 4, "Delay", 0, -1],
+			[-4, 6, "Mirror", 1, SPLIT], [-4, 9, "Mirror", 1, -1],
+			[-3, -1, "Mirror", 1, SPLIT], [-3, 4, "Delay", 0, -1], [-3, 7, "Mirror", 1, SPLIT], [-3, 8, "Mirror", 1, -1],
+			[0, -2, "Mirror", 1, -1], [-1, -1, "Mirror", 1, SPLIT], [-2, 1, "Mirror", 5, -1], [-1, 7, "Mirror", 0, SPLIT],
+			[4, 8, "Mirror", 0, -1], [-3, 9, "Delay", 0, -1], [5, 9, "Mirror", 0, -1], [5, 7, "Mirror", 1, -1]]:
+		out.append([o.x + int(c[0]), o.y + int(c[1]), c[2], c[3], c[4]])
+	return out
+
+
+static func _digit_test() -> Array:
+	var out: Array = []
+	for v in [0, 1, 2, 3, 0]:
+		out.append_array([["set", 1, 0, v >> 1], ["set", 1, 1, v & 1], ["wait", 1.5]])
+		for stick in STICKS:
+			for c in STICKS[stick]:
+				out.append(["glass", DIGIT_AT.x + int(c[0]), DIGIT_AT.y + int(c[1]), int(DIGITS[v].contains(stick))])
+	return out
+
+
+## Буквы экрана: пять строк, «1» — точка.
+const FONT: Dictionary = {
+	"М": ["10001", "11011", "10101", "10001", "10001"],
+	"И": ["10001", "10011", "10101", "11001", "10001"],
+	"Р": ["1110", "1001", "1110", "1000", "1000"],
+}
+const SCREEN_STEP: int = 3   # задержка между буквами: полсекунды
+
+
+## Точки букв по порядку: [[клетка, …] первой буквы, …].
+static func _letters(word: String) -> Array:
+	var out: Array = []
+	var x: int = 4
+	for letter in word:
+		var dots: Array = []
+		var rows: Array = FONT[letter]
+		for y in 5:
+			for i in String(rows[y]).length():
+				if String(rows[y])[i] == "1":
+					dots.append([x + i, y])
+		out.append(dots)
+		x += String(rows[0]).length() + 3
+	return out
+
+
+static func _screen(word: String) -> Array:
+	var out: Array = [[0, 0, "Ember", 0, G], [1, 0, "Lever", -1, -1]]
+	for y in 5:
+		out.append([2, y, "Mirror", 1, SPLIT if y < 4 else -1])
+	var letters: Array = _letters(word)
+	var x: int = 4
+	for i in letters.size():
+		for c in letters[i]:
+			out.append([c[0], c[1], "ColorGlass", -1, G])
+		x += String(FONT[word[i]][0]).length() + 3
+		if i < letters.size() - 1:
+			for y in 5:
+				out.append([x - 2, y, "Delay", SCREEN_STEP, -1])
+	return out
+
+
+## Погашен; рычаг — первая буква сразу, остальные ещё ждут; потом горят все; рычаг — гаснут.
+static func _screen_test(word: String) -> Array:
+	var letters: Array = _letters(word)
+	var out: Array = []
+	var stages: Array = [[0, 2.5, 0], [1, 0.3, 1], [1, 2.0, letters.size()], [0, 2.5, 0]]
+	for stage in stages:
+		out.append_array([["set", 1, 0, stage[0]], ["wait", stage[1]]])
+		for i in letters.size():
+			for c in letters[i]:
+				out.append(["glass", c[0], c[1], int(i < int(stage[2]))])
 	return out
 
 
@@ -329,7 +472,7 @@ static func fuel(s: Dictionary, origin: Vector2i) -> void:
 
 
 ## Убрать всё, что стоит в прямоугольнике схемы (с запасом).
-static func clear(origin: Vector2i, w: int = 26, h: int = 12) -> void:
+static func clear(origin: Vector2i, w: int = 26, h: int = 16) -> void:
 	for y in range(origin.y - 1, origin.y + h):
 		for x in range(origin.x - 1, origin.x + w):
 			var cell: Vector2i = Vector2i(x, y)
@@ -372,7 +515,7 @@ static func size_of(s: Dictionary) -> Vector2i:
 ## названия и шаги — из каталога.
 static func snapshot(s: Dictionary, origin: Vector2i) -> Dictionary:
 	var sz: Vector2i = size_of(s)
-	var got: Dictionary = GhostPlan.capture(Vector2i(origin.x + GhostPlan.CAPTURE_HALF_W, origin.y + sz.y - 1), "каталог")
+	var got: Dictionary = GhostPlan.capture(Vector2i(origin.x + GhostPlan.CAPTURE_HALF_W, origin.y + sz.y - 1 - GhostPlan.CAPTURE_DOWN), "каталог")
 	if got.is_empty():
 		return {}
 	got["title"] = String(s["title"])

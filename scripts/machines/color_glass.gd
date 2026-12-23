@@ -4,7 +4,9 @@ extends MachineBase
 ## стекло выходит красным, жёлтый (красный + зелёный) сквозь зелёное — зелёным,
 ## а синий в красное не проходит вовсе. Так один луч — это «три провода»: красный,
 ## зелёный и синий идут рядом и не мешают друг другу. E — следующий цвет стекла.
-## Луч идёт дальше в ту же сторону, с любой грани.
+## Луч идёт дальше в ту же сторону, с любой грани. Стекло с лучом внутри светится само и видно
+## ночью: из стёкол складывают цифры и буквы (docs/logic.md, «Экран из стёкол»). Мир оно при
+## этом не освещает — для этого лампа.
 
 const FILTERS: Array[int] = [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.M]
 
@@ -67,10 +69,12 @@ func _draw() -> void:
 	draw_rect(Rect2(-7.0, -7.0, 14.0, 14.0), C_FRAME)
 	# В рюкзаке (MachineIcons) стекло нарисовано «горящим»: тёмное оно было бурым квадратом.
 	var lit: bool = _passed != 0 or has_meta("icon")
-	draw_rect(Rect2(-6.0, -6.0, 12.0, 12.0), tint.darkened(0.15) if lit else tint.darkened(0.55))
+	# Горящее — ровно цветом луча и белым: эти цвета ночь не гасит (Emission.glow_colors).
+	# Оттенок «чуть темнее» ночью становился чёрным, и цифра из стёкол не читалась.
+	draw_rect(Rect2(-6.0, -6.0, 12.0, 12.0), tint if lit else tint.darkened(0.55))
 	draw_rect(Rect2(-6.0, -6.0, 12.0, 1.0), tint.lightened(0.35))
-	draw_rect(Rect2(-5.0, -4.0, 1.0, 5.0), tint.lightened(0.5) if lit else tint.darkened(0.25))
-	draw_rect(Rect2(3.0, 2.0, 2.0, 2.0), Color(1, 1, 1, 0.85) if lit else tint.darkened(0.35))
+	draw_rect(Rect2(-5.0, -4.0, 1.0, 5.0), Color.WHITE if lit else tint.darkened(0.25))
+	draw_rect(Rect2(3.0, 2.0, 2.0, 2.0), Color.WHITE if lit else tint.darkened(0.35))
 	if _mark != null:
 		_mark.queue_redraw()
 
