@@ -7373,7 +7373,7 @@ msgstr "Coloque no farol (E com a lente na pata): alcança mais longe e bate mai
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
-msgstr "A segunda e a terceira cor do emblema viram flores na copa. Sem emblema, nasce uma árvore comum"
+msgstr "A 2ª e a 3ª cor do emblema viram flores na copa. Sem emblema, a árvore sai comum"
 
 #: scripts/core/item_notes.gd
 msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"

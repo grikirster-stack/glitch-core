@@ -7373,7 +7373,7 @@ msgstr "Ponla en un faro (E con ella en la pata): llega más lejos y golpea más
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
-msgstr "El segundo y tercer color del parche son flores en la copa. Sin parche crecerá un árbol normal"
+msgstr "El 2.º y 3.er color del parche dan flores en la copa. Sin parche, un árbol normal"
 
 #: scripts/core/item_notes.gd
 msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"
