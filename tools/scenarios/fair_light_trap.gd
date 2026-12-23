@@ -208,13 +208,13 @@ func _rows() -> String:
 func _journal() -> void:
 	_fresh()
 	var none: String = await _rows()
-	ok("вражда идёт — журнал зовёт за первым значком и говорит о капкане", none.contains("Ещё можно открыть: Ловец лазутчиков")
-			and none.contains("Схема «Световой капкан»") and none.contains("Крючков на замке соседа — 3, рыбок за вылазку — 2")
+	ok("вражда идёт — журнал зовёт за первым значком и учит касанию", none.contains("Ещё можно открыть: Ловец лазутчиков")
+			and none.contains("Коснись его") and none.contains("Крючков на замке соседа — 3, рыбок за вылазку — 2")
 			and not none.contains("Значки вражды"), none.right(700))
 	_book()["marks"] = Marks.CATCH
 	var one: String = await _rows()
-	ok("первый есть — следующий капкан", one.contains("Значки вражды · Ловец лазутчиков.")
-			and one.contains("Ещё можно открыть: Световой капкан"), one.right(700))
+	ok("первый есть — следующий капкан, и сказано про схему", one.contains("Значки вражды · Ловец лазутчиков.")
+			and one.contains("Схема «Световой капкан»") and one.contains("Ещё можно открыть: Световой капкан"), one.right(700))
 	Game.fair.command(player, Fair.Act.PEACE, Fair.ANGLER)
 	await wait(0.2)
 	var calm: String = await _rows()

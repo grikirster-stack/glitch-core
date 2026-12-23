@@ -11937,6 +11937,10 @@ msgid "жди"
 msgstr "wait"
 
 #: scripts/machines/clockwork_console.gd
+msgid "замок горит"
+msgstr "lock is lit"
+
+#: scripts/machines/clockwork_console.gd
 msgid "идёт: команда {i} из {n}"
 msgstr "running: command {i} of {n}"
 
@@ -11961,6 +11965,10 @@ msgstr "end"
 #: scripts/ui/hud.gd
 msgid "копай"
 msgstr "dig"
+
+#: scripts/machines/clockwork_console.gd
+msgid "копилка заперта"
+msgstr "bank is locked"
 
 #: scripts/machines/clockwork_console.gd
 msgid "кругом"
@@ -21351,6 +21359,11 @@ msgstr "An enemy near the farm: the piano meows and a red beam locks the fish ba
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Враг у копилки — заводной котик выходит в обход и ловит лазутчика."
+msgstr "An enemy at the bank — the clockwork kitty goes on patrol and catches the spy."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Встанешь на плитку перед дверью — дверь откроется."
 msgstr "Step on the plate by the door — it opens."
 
@@ -21395,6 +21408,16 @@ msgid "Гости ночи"
 msgstr "Night visitors"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Готовая лента: девять раз четыре шага и кругом. Пол нужен ровный."
+msgstr "Ready-made tape: four steps and turn around, nine times. The floor must be flat."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Готовая лента: дойти до копилки, «возьми» и семь «жди» — пять раз."
+msgstr "Ready-made tape: walk to the bank, then “take” and seven “wait” — five times."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 #: scripts/ui/scheme_book.gd
 #: scripts/world/ghost_plan.gd
@@ -21420,6 +21443,11 @@ msgstr "The “BOX” sensor goes right beside the fish bank. It waits until the
 #: scripts/ui/scheme_book.gd
 msgid "Датчик видит врага, но две задержки по 2 с дают ему подойти к копилке."
 msgstr "The sensor sees the enemy, but two 2 s delays let it reach the bank first."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Датчик увидел врага — луч завёл котика. Копилка — у него на пути."
+msgstr "The sensor sees an enemy and the beam starts the kitty. The bank is on its way."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21457,13 +21485,28 @@ msgstr "Add a “DAY” sensor — it won't open at night."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Жми кнопку так, чтобы «возьми» пришлось на тёмный замок. Горел — пробуй ещё, всего три раза."
+msgstr "Time the button so that “take” lands on a dark lock. If it was lit, try again — three tries in all."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "За ночь работник берёт ещё рыбку. Нет дела или рыбок в обрез — он спит."
 msgstr "For the night the worker takes one more fish. No work or fish running low — he sleeps."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Заводной лазутчик"
+msgstr "Clockwork spy"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной подвоз"
 msgstr "Clockwork hauling"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Заводной сторож"
+msgstr "Clockwork guard"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21499,6 +21542,11 @@ msgstr "If the lock was already lit or is blinking, the spy won’t fall for it 
 #: scripts/ui/scheme_book.gd
 msgid "Замок захлопнулся, пока лазутчик возится, — пойман! Сосед платит три рыбки."
 msgstr "The lock snapped shut while the spy was busy — caught! The neighbor pays three fish."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Замок мигает чаще — вместо семи «жди» оставь три. Сам стой неподалёку."
+msgstr "If the lock blinks faster, keep three “wait” instead of seven. Stay nearby yourself."
 
 #: scripts/ui/scheme_book.gd
 msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
@@ -21657,6 +21705,11 @@ msgstr "Put coal in the ember for the night. A lever works too, without the blue
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "На ночь положи в огонёк уголь. Рыбку за смену этот сторож не просит."
+msgstr "Put coal in the ember for the night. This guard asks no fish for its shift."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Набрали заказ — луч погас, и котик идёт к другим делам."
 msgstr "Order filled — the beam goes out, and the kitty moves on to other work."
 
@@ -21679,6 +21732,11 @@ msgstr "Above the neuron: an ember, nozzle down, and an “ENEMY” sensor — t
 #: scripts/ui/scheme_book.gd
 msgid "Над нейроном — огонёк носиком вниз и рычаг: это будильник."
 msgstr "Above the neuron: an ember, nozzle down, and a lever — that's the alarm clock."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Наехал на лазутчика — пойман, сосед откупается. Стоящий котик не ловит."
+msgstr "It runs into the spy — caught, and the neighbor pays you off. A kitty standing still catches no one."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21719,6 +21777,11 @@ msgstr "Night for an order"
 #: scripts/ui/scheme_book.gd
 msgid "Ночью верстак работает, только пока заказ не набран."
 msgstr "At night the workbench runs only until the order is filled."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Ночью вражды котик сам снимет рыбок с крючков соседа."
+msgstr "On a feud night the kitty takes the fish off the neighbor’s hooks by itself."
 
 #: scripts/ui/scheme_book.gd
 msgid "Нужно:"
@@ -21827,6 +21890,11 @@ msgstr "Place blueprint"
 #: scripts/ui/scheme_book.gd
 msgid "Поставь датчик «ВРАГ» у копилки или грядки."
 msgstr "Put the “ENEMY” sensor by the fish bank or the garden bed."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Поставь пульт за краем двора соседа, на уровне настила. Котик — носом к копилке."
+msgstr "Place the console just past the neighbor’s yard, level with the deck. The kitty faces the bank."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23104,6 +23172,18 @@ msgid "Есть! %d из %d. Замок загорится — замри и ж�
 msgstr "Got it! %d of %d. When the lock lights up, freeze and wait for the dark."
 
 #: scripts/world/fair_heist.gd
+msgid "Заводной котик разбудил соседа · %s. Приходи следующей ночью."
+msgstr "The clockwork kitty woke the neighbor · %s. Come back next night."
+
+#: scripts/world/fair_heist.gd
+msgid "Заводной котик снял рыбку с крючка: %d из %d."
+msgstr "The clockwork kitty took a fish off the hook: %d of %d."
+
+#: scripts/world/fair_heist.gd
+msgid "Замок горел! Поправь ленту и пусти котика снова · попыток: %d."
+msgstr "The lock was lit! Fix the tape and send the kitty again · tries left: %d."
+
+#: scripts/world/fair_heist.gd
 msgid "Мяу! Замок горел, и тебя заметили · %s. Из твоей копилки ушло: %s."
 msgstr "Meow! The lock was lit and you were spotted · %s. Gone from your bank: %s."
 
@@ -23112,12 +23192,12 @@ msgid "Мяу! Замок горел, и тебя заметили · %s. При
 msgstr "Meow! The lock was lit and you were spotted · %s. Come back next night."
 
 #: scripts/world/fair_heist.gd
-msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Жми E у неё, пока красный замок погас."
-msgstr "Night raid! Neighbor's fish bank · %s · steps left: %d. Press E at it while the red lock is dark."
+msgid "Ночная вылазка! Копилка соседа · %s · шагов влево: %d. Снимай рыбок, пока красный замок погас."
+msgstr "Night raid! Neighbor's fish bank · %s · steps left: %d. Take the fish while the red lock is dark."
 
 #: scripts/world/fair_heist.gd
-msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Жми E у неё, пока красный замок погас."
-msgstr "Night raid! Neighbor's fish bank · %s · steps right: %d. Press E at it while the red lock is dark."
+msgid "Ночная вылазка! Копилка соседа · %s · шагов вправо: %d. Снимай рыбок, пока красный замок погас."
+msgstr "Night raid! Neighbor's fish bank · %s · steps right: %d. Take the fish while the red lock is dark."
 
 #: scripts/world/fair_heist.gd
 msgid "Сосед поумнел: теперь на замке крючков — %d, зато и рыбок — %d."
@@ -23131,6 +23211,10 @@ msgstr "Shh! Wait until the lock lights up and goes dark again."
 #: scripts/world/farm_board.gd
 msgid "Ещё можно открыть: %s"
 msgstr "Still to earn: %s"
+
+#: scripts/world/fair_marks.gd
+msgid "Железные лапы"
+msgstr "Iron paws"
 
 #: scripts/world/fair_marks.gd
 msgid "Значки вражды · %s."
@@ -23159,6 +23243,18 @@ msgstr "catch the neighbor’s spy"
 #: scripts/world/fair_marks.gd
 msgid "пусть лазутчика поймает замок, который захлопнулся сам"
 msgstr "let a lock that snaps shut by itself catch the spy"
+
+#: scripts/world/fair_marks.gd
+msgid "пусть рыбок у соседа снимет заводной котик"
+msgstr "have a clockwork kitty take the neighbor’s fish"
+
+#: scripts/world/fair_spy.gd
+msgid "Заводной котик поймал лазутчика · %s. Твои рыбки на месте."
+msgstr "The clockwork kitty caught the spy · %s. Your fish are safe."
+
+#: scripts/world/fair_spy.gd
+msgid "Заводной котик поймал лазутчика! %s откупается: тебе %s."
+msgstr "The clockwork kitty caught the spy! %s pays you off: you get %s."
 
 #: scripts/world/fair_spy.gd
 msgid "Замок выручил: лазутчик ушёл ни с чем · %s."
@@ -23499,8 +23595,8 @@ msgid "А захлопнешь замок, пока он возится у ко�
 msgstr "Snap the lock shut while it is busy at the bank — and you catch it! The “Light trap” blueprint is in the notebook."
 
 #: scripts/world/farm_board.gd
-msgid "А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои."
-msgstr "And at night, visit the neighbor’s bank: press E while the red lock is dark. Once per dark pause — and the fish are yours."
+msgid "А ты ночью сходи к копилке соседа и снимай рыбок, пока красный замок погас. По разу на тёмную паузу — и рыбки твои."
+msgstr "And at night, visit the neighbor’s bank: take the fish while the red lock is dark. Once per dark pause — and the fish are yours."
 
 #: scripts/world/farm_board.gd
 msgid "Автоматика сработала %d из %d. Ещё раз — и +%d очка."
@@ -23703,6 +23799,10 @@ msgid "К прилавку"
 msgstr "To the stall"
 
 #: scripts/world/farm_board.gd
+msgid "К соседу можно послать и заводного котика: схема «Заводной лазутчик» — в тетради схем."
+msgstr "You can send a clockwork kitty to the neighbor too: the “Clockwork spy” blueprint is in the notebook."
+
+#: scripts/world/farm_board.gd
 msgid "К удочке"
 msgstr "To the rod"
 
@@ -23741,6 +23841,10 @@ msgstr "A red beam on the fish bank is a lock: a raider takes one fish, not thre
 #: scripts/world/farm_board.gd
 msgid "Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет."
 msgstr "Hooks on the neighbor’s lock — %d, fish per raid — %d. Success adds, an alarm takes away."
+
+#: scripts/world/farm_board.gd
+msgid "Лазутчика поймает и заводной котик на ходу: схема «Заводной сторож» — в тетради схем."
+msgstr "A clockwork kitty on the move catches the spy too: the “Clockwork guard” blueprint is in the notebook."
 
 #: scripts/world/farm_board.gd
 msgid "Лазутчики соседа · поймано %d · ушло с рыбкой %d."

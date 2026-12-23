@@ -828,17 +828,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 						% [int(me["sum"][0]), int(me["sum"][1])]))
 			rows.append_array(round_hint)
 			if night_feud:
-				var spies: Variant = me.get("spies")
-				if spies is Array and spies.size() == 2:
-					rows.append(_info(Tr.s("Лазутчики соседа · поймано %d · ушло с рыбкой %d.") % [int(spies[0]), int(spies[1])]))
-				rows.append(_info(Tr.s("Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит.")))
-				rows.append(_info(Tr.s("А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем.")))
-				var heists: Variant = me.get("heists")
-				if heists is Array and heists.size() == 2:
-					rows.append(_info(Tr.s("Твои вылазки · удалось %d · попался %d.") % [int(heists[0]), int(heists[1])]))
-				rows.append(_info(Tr.s("А ты ночью сходи к копилке соседа: жми E, пока красный замок погас. По разу на тёмную паузу — и рыбки твои.")))
-				rows.append(_info(Tr.s("Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет.")
-						% [Fair.Heist.hooks(me), Fair.Heist.prize(me)]))
+				rows.append_array(_night_rows(me))
 		if phase >= Fair.Phase.READY and me.get("drill", false):
 			rows.append(_info(Tr.s("Это тренировка: соперник намного слабее, флажка за неё нет.")))
 		if last_focus != 3:
@@ -869,7 +859,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_rivalry_route(places))
 	if phase < Fair.Phase.READY and not me["traded"]:
 		rows.append(_action(Tr.s("Обменять"), Tr.s("2 пшеницы на яблоко у ярмарки · раз за смену"), Fair.Act.TRADE))
-	rows.append(_info(Tr.s("Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок.")))
+	# Общие правила — тем, кто ещё выбирает. Вражда идёт — журнал и так длинный, а на телефоне вдвое.
+	var feud: bool = phase == Fair.Phase.PLAY
+	if not feud:
+		rows.append(_info(Tr.s("Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок.")))
 	if phase != Fair.Phase.FREE:
 		rows.append(_info(Tr.s("Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд.")))
 	for r in ranks:
@@ -910,11 +903,39 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_info(Tr.s("Лучшие дворы ярмарки в других мирах:")))
 		for line in realm:
 			rows.append(_info(line))
+	if feud:
+		return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}
 	rows.append(_info(Tr.s("Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте.") %
 			[Fair.INCOME_CAP, Fair.POINTS_PER_FISH, Fair.FOCUS_POINTS, Fair.FOCUS_MIN]))
 	rows.append(_info(Tr.s("Автоматика: +%d очка за смену в плюсе, если датчик «ЯЩИК» или «ПУСТО» сам сменил приказ котику или заводной котик по лучу довёз груз — всего %d раза.") %
 			[Fair.LIGHT_POINTS, Fair.LIGHT_NEED]))
 	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}
+
+
+## Ночные дела вражды с соседом-ботом: счёт обеих сторон и по одному совету на защиту и на вылазку —
+## следующий, когда прошлый уже освоен.
+static func _night_rows(me: Dictionary) -> Array:
+	var rows: Array = []
+	var marks: int = int(me.get("marks", 0))
+	var spies: Variant = me.get("spies")
+	if spies is Array and spies.size() == 2:
+		rows.append(_info(Tr.s("Лазутчики соседа · поймано %d · ушло с рыбкой %d.") % [int(spies[0]), int(spies[1])]))
+	var guard: String = "Ночью сосед шлёт лазутчика к копилке. Коснись его — и сосед откупится. Красный луч на копилке его не пустит."   # i18n: таблица
+	if marks & Fair.Heist.Marks.LIGHT:
+		guard = "Лазутчика поймает и заводной котик на ходу: схема «Заводной сторож» — в тетради схем."   # i18n: таблица
+	elif marks & Fair.Heist.Marks.CATCH:
+		guard = "А захлопнешь замок, пока он возится у копилки, — поймаешь! Схема «Световой капкан» — в тетради схем."   # i18n: таблица
+	rows.append(_info(Tr.s(guard)))
+	var heists: Variant = me.get("heists")
+	var won: bool = marks & (Fair.Heist.Marks.TOY | Fair.Heist.Marks.PAWS) != 0
+	if heists is Array and heists.size() == 2:
+		won = won or int(heists[0]) > 0
+		rows.append(_info(Tr.s("Твои вылазки · удалось %d · попался %d.") % [int(heists[0]), int(heists[1])]))
+	rows.append(_info(Tr.s("К соседу можно послать и заводного котика: схема «Заводной лазутчик» — в тетради схем.") if won
+			else Tr.s("А ты ночью сходи к копилке соседа и снимай рыбок, пока красный замок погас. По разу на тёмную паузу — и рыбки твои.")))
+	rows.append(_info(Tr.s("Крючков на замке соседа — %d, рыбок за вылазку — %d. Удача прибавляет, тревога убавляет.")
+			% [Fair.Heist.hooks(me), Fair.Heist.prize(me)]))
+	return rows
 
 
 ## Один и тот же вид строк для личного зачёта и рейтинга хозяйств.
