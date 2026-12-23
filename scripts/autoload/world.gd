@@ -7689,10 +7689,17 @@ func way_to(from: Vector2i, to: Vector2i) -> Vector2i:
 	var way: Vector3i = _way_between(from, to)
 	if way.x < 0:
 		return to
-	var up: bool = to.y < from.y
+	var up: bool = way_up(from)
 	var near: Vector2i = Vector2i(way.x, way.z if up else way.y)
 	var far: Vector2i = Vector2i(way.x, way.y if up else way.z)
 	return far if absi(from.x - way.x) <= VILLAGE_WAY_NEAR else near
+
+
+## Дорога из клетки from (way_to) ведёт вверх: на остров — или из пещеры. По высоте цели этого не
+## узнать: у края острова герой на лиане вровень с жителем, и стрелка на двух последних клетках
+## показывала вниз («Снег», сид 4242).
+func way_up(from: Vector2i) -> bool:
+	return _in_hidden_village(from) == (village_mode == V_DEEP)
 
 
 ## Шагов от from до to с заходом к лиане или колодцу.

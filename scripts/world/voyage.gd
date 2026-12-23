@@ -2038,7 +2038,7 @@ func _way_words(home: Vector2) -> String:
 	var goal: Vector2i = World.world_to_cell(home)
 	if World.way_to(here, goal) == goal:
 		return ""
-	return Tr.s("Вверх по лиане") if goal.y < here.y else Tr.s("Вниз по лиане")
+	return Tr.s("Вверх по лиане") if World.way_up(here) else Tr.s("Вниз по лиане")
 
 
 ## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или
