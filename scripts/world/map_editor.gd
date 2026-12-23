@@ -114,6 +114,8 @@ const C_START: Color = Color(1.0, 0.82, 0.3)
 const C_SELECT: Color = Color(1.0, 0.9, 0.4)
 ## Набросок у курсора (#1659): рамка вставки.
 const C_SKETCH: Color = Color(0.6, 0.85, 1.0)
+## Стрелка «куда смотрит» у построек наброска под курсором.
+const C_LOOK: Color = Color(1.0, 0.86, 0.45)
 const C_DENY: Color = Color(1.0, 0.75, 0.55)
 
 ## Редактор этой сцены (null — его нет: сеть, глава).
@@ -1858,6 +1860,8 @@ func flip_sketch() -> void:
 	sketch_flip = not sketch_flip
 	queue_redraw()
 	Game.notify(tr("Набросок встанет зеркально.") if sketch_flip else tr("Набросок встанет как нарисован."), C_NOTE)
+	if sketch_flip and Sketches.has_kind(sketch_now(), "Prism"):
+		Game.notify(tr("Призма в зеркале: зелёный и синий лучи поменяются сторонами."), C_DENY)
 
 
 ## Набросок кисти таким, каким он встанет (с «⇆» — зеркально). {} — кисть не набросок.
@@ -2043,6 +2047,7 @@ func _draw_sketch(t: float, w: float) -> void:
 				draw_texture_rect(mt, mr, false, Color(1, 1, 1, 0.8))
 			else:
 				draw_rect(mr, Color(1.0, 0.85, 0.35, 0.6))
+			_draw_look(st, mr.get_center(), t)
 		# Канат — от верха мачты до верха мачты (Cableway.attach), как в мире.
 		for e in s.get("ropes", []):
 			var ra: Vector2 = wr.position + Vector2(float(e[0]) + 0.5, float(e[1]) + 1.0) * t - Vector2(0.0, Cableway.ATTACH)
@@ -2065,6 +2070,26 @@ func _draw_sketch(t: float, w: float) -> void:
 	_dashed_rect(wr, C_SKETCH, w * 1.4)
 	var title: String = String(s["title"])
 	_label(wr.position + Vector2(0.0, -4.0 / zoom), "%s · %d × %d%s" % [title, sw, sh, " · ⇆" if sketch_flip else ""], C_SKETCH)
+
+
+## Куда встанет постройка наброска: значок у всех положений один, поэтому поверх него — стрелка у
+## края клетки, а у светового зеркала — черта стекла. С «⇆» видно, что развернулось.
+func _draw_look(st: Dictionary, at: Vector2, t: float) -> void:
+	var dark: Color = Color(0.05, 0.05, 0.08, 0.85)
+	if String(st.get("kind", "")) == "Mirror":
+		var half: Vector2 = Sketches.glass_of(int(st.get("dir", 0))) * t
+		draw_line(at - half, at + half, dark, t * 0.24)
+		draw_line(at - half, at + half, C_LOOK, t * 0.12)
+		return
+	var to: Vector2 = Sketches.look(st)
+	if to == Vector2.ZERO:
+		return
+	var tip: Vector2 = at + to * t * 0.62
+	var side: Vector2 = to.orthogonal() * t * 0.22
+	var back: Vector2 = tip - to * t * 0.3
+	draw_colored_polygon(PackedVector2Array([tip + to * t * 0.1, back + side * 1.45 - to * t * 0.05,
+			back - side * 1.45 - to * t * 0.05]), dark)
+	draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), C_LOOK)
 
 
 # ------------------------------------------------------------------ СЕЯТЕЛЬ

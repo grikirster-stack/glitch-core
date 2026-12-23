@@ -25167,6 +25167,10 @@ msgid "Набросок встанет зеркально."
 msgstr "The sketch will be placed mirrored."
 
 #: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "A mirrored prism: the green and blue beams will swap sides."
+
+#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "The sketch will be placed as drawn."
 

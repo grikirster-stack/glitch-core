@@ -25167,6 +25167,10 @@ msgid "Набросок встанет зеркально."
 msgstr "Eskiz aynalanmış konacak."
 
 #: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "Aynadaki prizma: yeşil ve mavi ışınlar yer değiştirecek."
+
+#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "Eskiz çizildiği gibi konacak."
 
