@@ -153,7 +153,7 @@ func _run() -> void:
 		await _frames(10)
 		_save_to("user://trap_book.png")
 		journal.call("close")
-		ui.call("toggle_schemes", load("res://scripts/ui/scheme_book.gd").PAGES.size() - 1)
+		ui.call("toggle_schemes", (load("res://scripts/ui/scheme_book.gd").PAGES as Array).find(page))
 		await _frames(20)
 		_save_to("user://trap_page.png")
 	quit(0 if fine and caught else 1)

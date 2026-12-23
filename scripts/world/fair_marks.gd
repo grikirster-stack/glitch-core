@@ -6,20 +6,23 @@ extends RefCounted
 const CATCH: int = 1    ## поймал лазутчика — всё равно как
 const LIGHT: int = 2    ## лазутчика поймал замок, который захлопнулся сам (FairSpy)
 const PAWS: int = 4     ## удачная вылазка к самому хитрому замку (FairHeist)
-const ALL: int = CATCH | LIGHT | PAWS
+const TOY: int = 8      ## рыбок у соседа снял заводной котик (FairHeist.toy)
+const ALL: int = CATCH | LIGHT | PAWS | TOY
 
-const ORDER: Array[int] = [CATCH, LIGHT, PAWS]
+const ORDER: Array[int] = [CATCH, LIGHT, TOY, PAWS]
 # i18n: таблица
 const NAMES := {
 	CATCH: "Ловец лазутчиков",
 	LIGHT: "Световой капкан",
 	PAWS: "Тихие лапы",
+	TOY: "Железные лапы",
 }
 # i18n: таблица
 const HOW := {
 	CATCH: "поймай лазутчика соседа",
 	LIGHT: "пусть лазутчика поймает замок, который захлопнулся сам",
 	PAWS: "обчисти копилку, где на замке пять крючков",
+	TOY: "пусть рыбок у соседа снимет заводной котик",
 }
 
 
