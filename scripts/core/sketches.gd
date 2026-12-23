@@ -33,15 +33,29 @@ const MAX: int = 40
 const MAX_CELLS: int = 12000
 const TITLE_MAX: int = 40
 ## Ключи состояния постройки, которые в набросок не идут: неразборность, «держит сосед» и
-## «поворачивать можно» — дело мира и главы, работник — живой котик, хозяин — тот, кто поставит.
-const DROP_KEYS: Array[String] = ["permanent", "kept", "turn_free", "worker", "by", "raid_stopped", "bird_splash"]
+## «поворачивать можно» — дело мира и главы, работник, носильщик и продавец — живые котики, хозяин —
+## тот, кто поставит.
+const DROP_KEYS: Array[String] = ["permanent", "kept", "turn_free", "worker", "carrier", "seller", "by", "raid_stopped",
+		"bird_splash"]
 ## Ключи состояния постройки с клеткой мира: в наброске они — от левого верхнего угла рамки, а
 ## клетка вне рамки — NO_CELL. hold_from — сундук, куда заводной котик вернёт груз по «на место».
 const CELL_KEYS: Array[String] = ["hold_from"]
 const NO_CELL: Vector2i = Vector2i(-1, -1)
+## Сундук, из которого кормушка червей берёт лакомство: [x, y, день] (WormFeeder.src). В наброске —
+## тоже от угла рамки; сундук вне рамки — записи нет, кормушка найдёт другой.
+const SUPPLY_KEY: String = "src"
 ## Зеркало направления постройки: 0 вправо ↔ 2 влево, вниз и вверх — как были, диагонали —
 ## на другую сторону (Beams.DIR: 4 вправо-вниз ↔ 5 влево-вниз, 6 влево-вверх ↔ 7 вправо-вверх).
 const MIRROR_DIR: Array[int] = [2, 1, 0, 3, 5, 4, 7, 6]
+## В поле dir у этих построек не сторона, а настройка: режим датчика, нота, основание счёта, время,
+## груз ящика, вид проката. Зеркало её не трогает.
+const DIR_IS_SETTING: Array[String] = ["Sensor", "Piano", "Counter", "Delay", "Blinker", "RequestBox", "SkiRental"]
+## Положения идут парами 2k ↔ 2k + 1: световое зеркало «/» ↔ «\», ворота, кольцо и пульт заводного
+## котика — вправо ↔ влево.
+const DIR_IN_PAIRS: Array[String] = ["Mirror", "Goal", "Hoop", "Clockwork"]
+## У этих построек dir — сторона, куда они светят, выдают или везут.
+const LOOKS_ASIDE: Array[String] = ["Ember", "Burner", "Collector", "Accumulator", "Mixer", "Neuron", "Prism",
+		"Dispenser", "Cart"]
 ## Имя наброска, которое альбом даёт сам: «Набросок 3».
 const AUTO_TITLE: String = "Набросок %d"   # i18n: таблица
 
@@ -211,6 +225,13 @@ static func capture(r: Rect2i) -> Dictionary:
 			var at: Variant = st.get(k)
 			if at is Vector2i:
 				st[k] = (at as Vector2i) - rect.position if rect.has_point(at) else NO_CELL
+		var from: Variant = st.get(SUPPLY_KEY)
+		if from is Array and (from as Array).size() >= 3:
+			var chest: Vector2i = Vector2i(int(from[0]), int(from[1]))
+			if rect.has_point(chest):
+				st[SUPPLY_KEY] = [chest.x - rect.position.x, chest.y - rect.position.y, int(from[2])]
+			else:
+				st.erase(SUPPLY_KEY)
 		st["cell"] = c - rect.position
 		machines.append(st)
 		taken[c] = true
@@ -250,12 +271,16 @@ static func capture(r: Rect2i) -> Dictionary:
 			"machines": machines, "ropes": ropes, "cabins": cabins, "plants": plants}
 
 
-## Клетки мира в состоянии постройки st (CELL_KEYS) — от угла рамки at, как перед вставкой.
+## Клетки мира в состоянии постройки st (CELL_KEYS, SUPPLY_KEY) — от угла рамки at, как перед
+## вставкой.
 static func cells_to_world(st: Dictionary, at: Vector2i) -> void:
 	for k in CELL_KEYS:
 		var c: Variant = st.get(k)
 		if c is Vector2i and (c as Vector2i).x >= 0:
 			st[k] = at + (c as Vector2i)
+	var from: Variant = st.get(SUPPLY_KEY)
+	if from is Array and (from as Array).size() >= 3:
+		st[SUPPLY_KEY] = [at.x + int(from[0]), at.y + int(from[1]), int(from[2])]
 
 
 ## Растение, которое сажают семечком: дерево, куст, колоски. Коровку и то, что ставит мир, — нет.
@@ -265,8 +290,97 @@ static func _seedable(kind: String) -> bool:
 
 # ------------------------------------------------------------------ ЗЕРКАЛО
 
+## Есть ли в наброске s постройка вида kind.
+static func has_kind(s: Dictionary, kind: String) -> bool:
+	for st in s.get("machines", []):
+		if String((st as Dictionary).get("kind", "")) == kind:
+			return true
+	return false
+
+
+## Направление d постройки вида kind в зеркале.
+static func mirror_dir(kind: String, d: int) -> int:
+	if DIR_IS_SETTING.has(kind):
+		return d
+	if DIR_IN_PAIRS.has(kind):
+		return d ^ 1
+	return MIRROR_DIR[d] if d >= 0 and d < MIRROR_DIR.size() else d
+
+
+## Куда смотрит постройка из наброска: стрелка у её края в рамке вставки (MapEditor._draw_sketch).
+## Пресс — куда выдаёт. ZERO — стороны у постройки нет.
+static func look(st: Dictionary) -> Vector2:
+	var kind: String = String(st.get("kind", ""))
+	var d: int = int(st.get("dir", 0)) & 7
+	if LOOKS_ASIDE.has(kind):
+		return Vector2(Beams.DIR[d]).normalized()
+	if kind == "Press":
+		return Vector2(Beams.DIR[(d + 2) & 3])
+	if kind != "Mirror" and DIR_IN_PAIRS.has(kind):
+		return Vector2.LEFT if d & 1 == 1 else Vector2.RIGHT
+	return Vector2.ZERO
+
+
+## Стекло светового зеркала dir: половина его отрезка от середины клетки, вправо, в долях клетки.
+static func glass_of(d: int) -> Vector2:
+	var rise: float = 0.17 if (d & 7) >= 4 else 0.4
+	return Vector2(0.4, rise if d & 1 == 1 else -rise)
+
+
+## Блок tid в зеркале: снежная горка смотрит в другую сторону.
+static func _mirror_tile(tid: int) -> int:
+	if tid == IDs.T.SNOW_RAMP_R:
+		return IDs.T.SNOW_RAMP_L
+	if tid == IDs.T.SNOW_RAMP_L:
+		return IDs.T.SNOW_RAMP_R
+	return tid
+
+
+## Состояние постройки m — в зеркале наброска шириной w: на месте. Кроме направления — всё, что
+## запомнило сторону: веса нейрона по граням, луч защёлки, очередь прилавка, котик пульта и его
+## краска, клетки CELL_KEYS и сундук кормушки.
+static func _mirror_machine(m: Dictionary, w: int) -> void:
+	var kind: String = String(m.get("kind", ""))
+	var c: Vector2i = m.get("cell", Vector2i.ZERO)
+	m["cell"] = Vector2i(w - 1 - c.x, c.y)
+	if m.has("dir"):
+		m["dir"] = mirror_dir(kind, int(m["dir"]))
+	if m.has("out_dir"):
+		m["out_dir"] = MIRROR_DIR[int(m["out_dir"]) & 7]
+	for k in CELL_KEYS:
+		var at: Variant = m.get(k)
+		if at is Vector2i and (at as Vector2i).x >= 0:
+			m[k] = Vector2i(w - 1 - (at as Vector2i).x, (at as Vector2i).y)
+	var from: Variant = m.get(SUPPLY_KEY)
+	if from is Array and (from as Array).size() >= 3:
+		m[SUPPLY_KEY] = [w - 1 - int(from[0]), int(from[1]), int(from[2])]
+	match kind:
+		"Neuron":
+			var old: Variant = m.get("weights")
+			if old is Array and (old as Array).size() == 4:
+				var weights: Array = (old as Array).duplicate()
+				for side in 4:
+					weights[MIRROR_DIR[side]] = old[side]
+				m["weights"] = weights
+		"Stall":
+			m["side"] = -int(m.get("side", -1))
+		"Clockwork":
+			m["face"] = -int(m.get("face", 1))
+			var cat: Variant = m.get("cat")
+			if cat is Vector2i:
+				m["cat"] = Vector2i(-(cat as Vector2i).x, (cat as Vector2i).y)
+			var spots: Variant = m.get("paint")
+			if spots is Array:
+				var paint: Array = (spots as Array).duplicate()
+				for i in range(0, paint.size(), 2):
+					paint[i] = -int(paint[i])
+				m["paint"] = paint
+
+
 ## Набросок, отражённый слева направо: блоки, фон, постройки (их направление — тоже), канатка и
-## деревья.
+## деревья. Схема из лучей светит так же, только в другую сторону. Исключение — призма: зелёный у
+## неё всегда слева по ходу луча, синий — справа, и в зеркале они меняются местами
+## (MapEditor.flip_sketch об этом говорит).
 static func mirrored(s: Dictionary) -> Dictionary:
 	var w: int = int(s["w"])
 	var h: int = int(s["h"])
@@ -277,21 +391,13 @@ static func mirrored(s: Dictionary) -> Dictionary:
 		dst.resize(src.size())
 		for y in h:
 			for x in w:
-				dst[y * w + x] = src[y * w + (w - 1 - x)]
+				var v: int = src[y * w + (w - 1 - x)]
+				dst[y * w + x] = _mirror_tile(v) if key == "tiles" else v
 		out[key] = dst
 	var machines: Array = []
 	for st in s["machines"]:
 		var m: Dictionary = (st as Dictionary).duplicate(true)
-		var c: Vector2i = m.get("cell", Vector2i.ZERO)
-		m["cell"] = Vector2i(w - 1 - c.x, c.y)
-		if m.has("dir"):
-			var d: int = int(m["dir"])
-			if d >= 0 and d < MIRROR_DIR.size():
-				m["dir"] = MIRROR_DIR[d]
-		for k in CELL_KEYS:
-			var at: Variant = m.get(k)
-			if at is Vector2i and (at as Vector2i).x >= 0:
-				m[k] = Vector2i(w - 1 - (at as Vector2i).x, (at as Vector2i).y)
+		_mirror_machine(m, w)
 		machines.append(m)
 	out["machines"] = machines
 	var ropes: Array = []
@@ -395,6 +501,8 @@ static func unpack(v) -> Dictionary:
 				continue
 			if String((st as Dictionary).get("kind", "")) == "":
 				continue
+			for k in DROP_KEYS:
+				(st as Dictionary).erase(k)   # альбом старой сборки помнил продавца и носильщика
 			machines.append(st)
 	out["machines"] = machines
 	# Канаты и гондолы: числа в пределах рамки; кривая запись — без них.

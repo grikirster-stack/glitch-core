@@ -25021,6 +25021,10 @@ msgid "Набросок встанет зеркально."
 msgstr "Sketsa akan dipasang terbalik seperti cermin."
 
 #: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "Prisma di cermin: sinar hijau dan biru akan bertukar sisi."
+
+#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "Sketsa akan dipasang seperti digambar."
 

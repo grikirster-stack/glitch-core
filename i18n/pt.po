@@ -25044,6 +25044,10 @@ msgid "Набросок встанет зеркально."
 msgstr "O esboço vai ficar espelhado."
 
 #: scripts/world/map_editor.gd
+msgid "Призма в зеркале: зелёный и синий лучи поменяются сторонами."
+msgstr "Prisma no espelho: os raios verde e azul vão trocar de lado."
+
+#: scripts/world/map_editor.gd
 msgid "Набросок встанет как нарисован."
 msgstr "O esboço vai ficar como foi desenhado."
 
