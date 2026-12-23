@@ -7195,10 +7195,12 @@ func interact_target() -> Dictionary:
 	var aimed_door: Dictionary = _door_at(building_cell, pos)
 	if not aimed_door.is_empty():
 		return aimed_door
-	# Житель Мурграда рядом — поговорить (docs/cats.md).
+	# Житель Мурграда рядом — поговорить (docs/cats.md). Кроме одного случая: карточка «Сейчас»
+	# привела к растению у его дома, и плоды на нём есть.
 	var npc: Dictionary = _village_target(pos)
 	if not npc.is_empty():
-		return npc
+		var wanted: Dictionary = _card_plant_target(pos, npc)
+		return npc if wanted.is_empty() else wanted
 	# Большой Мур рядом (docs/cats.md). Сразу E достаётся ему, только когда на него показали
 	# курсором или пальцем — или он сердит, а в лапе фрукт: помириться важнее сундука.
 	# Спокойный Мур, который пришёл и уселся у грядки, E у построек и дверей не отбирает:
@@ -8175,6 +8177,31 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 		vel.x = 0.0
 	_coyote = 0.0
 	in_hole = false
+
+
+## Растение, к которому зовёт карточка «Сейчас», когда рядом житель npc ({} — говорить с ним).
+## Куст с цветами для Мятки стоял вплотную к Бабушке: карточка писала «Потряси цветочный куст», а E
+## каждый раз заговаривала с Бабушкой («Снег», сид 777, прогон от 23.12.2026). Показали курсором или
+## пальцем на самого жителя — говорим; плоды собраны — E снова его. В гостях (OWNER) — как раньше,
+## разговор: урожай снимает хост, а чью карточку видит гость, он не знает.
+func _card_plant_target(pos: Vector2, npc: Dictionary) -> Dictionary:
+	var hud: HUD = UI.hud
+	if self != Game.player or net_role == NetRole.OWNER or hud == null or not is_instance_valid(hud) \
+			or not hud.card_at.is_finite():
+		return {}
+	for plant: Plant in World.plants:
+		if not is_instance_valid(plant) or not plant.grown() or plant.reach_point() != hud.card_at:
+			continue
+		if int(Plant.info(plant.kind)["item"]) != hud.card_icon or Game.flora_at(plant.index) <= 0 \
+				or plant.reach_point().distance_to(pos) >= Plant.REACH:
+			return {}
+		var at: Vector2 = World.cell_to_world(building_cell) if building_cell.x >= 0 else plant.reach_point()
+		var cat: Vector2 = npc["pos"]
+		if USE_BOX.has_point(at - cat) and absf(at.x - cat.x) < absf(at.x - plant.global_position.x):
+			return {}
+		return {"kind": ET_PLANT, "cell": World.world_to_cell(plant.global_position), "node": plant,
+				"pos": plant.global_position, "plant": int(plant.index)}
+	return {}
 
 
 ## Ближайший житель Мурграда в радиусе E_TALK ({} — никого). Реестр World.village_npcs —
