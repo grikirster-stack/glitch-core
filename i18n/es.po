@@ -25799,6 +25799,22 @@ msgid "Для «%s» теперь не хватает: %s — %d из %d."
 msgstr "Ahora falta para «%s»: %s — %d de %d."
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Reúne la carga"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "reunido %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Al cofre · %s"
+
+#: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s: ¡suficiente para la carga! Reunido %d de %d"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Reúne suministros"
 

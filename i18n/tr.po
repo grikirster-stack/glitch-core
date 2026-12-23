@@ -25799,6 +25799,22 @@ msgid "Для «%s» теперь не хватает: %s — %d из %d."
 msgstr "“%s” için artık yetmiyor: %s — %d / %d."
 
 #: scripts/world/voyage.gd
+msgid "Собери груз"
+msgstr "Yük topla"
+
+#: scripts/world/voyage.gd
+msgid "собрано %d/%d"
+msgstr "toplandı %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s"
+msgstr "Sandığa · %s"
+
+#: scripts/world/voyage.gd
+msgid "%s — на груз хватит! Собрано %d из %d"
+msgstr "%s — yük için yeterli! Toplanan: %d/%d"
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Erzak topla"
 

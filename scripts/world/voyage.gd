@@ -74,6 +74,12 @@ const LINK: String = "@"
 const LINK_ARG: int = 100
 ## Книга миров: в карточке мира — не больше стольких миров, где чего-то ждут.
 const BOOK_MAX: int = 4
+## Карточка груза: перескочить на другую строку списка, если нынешняя не росла столько секунд игры.
+const CARGO_HOLD: float = 8.0
+## Груз в рюкзаке: как часто смотреть, не собрана ли строка списка, с.
+const CARGO_LOOK: float = 0.5
+## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
+const CARGO_NAMES: int = 2
 ## Клиент созвездия: кругов по адресам мира назначения, потом — попыток вернуться туда,
 ## откуда летел. Мир назначения уже работает (спящий рейса не принимает), ждать нечего.
 const LINK_ROUNDS: int = 2
@@ -167,6 +173,15 @@ var _link_title: String = ""
 ## копилка начатого хозяйства (FarmGoal), пока склада нет (IDs.I.NONE —
 ## карточка о другом). Пишут card и _store_item_card, читает store_spent.
 var store_step: int = IDs.I.NONE
+## Какую строку груза собирает герой за этим экраном (_cargo_pick), когда она росла в последний раз
+## (Game.game_time) и сколько каждого груза было при прошлом взгляде — на складе и в рюкзаке.
+var _cargo_goal: int = IDs.I.NONE
+var _cargo_grew: float = -INF
+var _cargo_sum: Dictionary = {}
+## Строки груза, о которых уже сказано «хватит», и список, к которому это относится.
+var _cargo_told: Dictionary = {}
+var _cargo_list: int = 0
+var _cargo_t: float = 0.0
 ## Клиент: прилетел в соседний мир — на посадке сказать, что это за мир.
 var _link_arrived: bool = false
 ## Клиент: рейс созвездия ждёт снимка мира — {title, came}: что сказать на посадке.
@@ -274,6 +289,11 @@ func reset_world() -> void:
 	port = false
 	free_leg = false
 	hold.clear()
+	_cargo_goal = IDs.I.NONE
+	_cargo_grew = -INF
+	_cargo_sum = {}
+	_cargo_told = {}
+	_cargo_list = 0
 	_link_title = ""
 	_swapped = false
 	_await_snapshot = false
@@ -290,6 +310,10 @@ func _process(delta: float) -> void:
 		return
 	if rocket_build < 1.0 and rocket_cell.x >= 0:
 		rocket_build = minf(1.0, rocket_build + delta / BUILD_TIME)
+	_cargo_t -= delta
+	if _cargo_t <= 0.0:
+		_cargo_t = CARGO_LOOK
+		_cargo_cheer()
 	if Net.is_authority() and not _client_flight:
 		_host_process(delta)
 	elif Net.is_client():
@@ -472,6 +496,111 @@ func cargo_lines_done() -> int:
 		if int(cargo_have.get(id, 0)) >= int(cargo_need[id]):
 			n += 1
 	return n
+
+
+## Сколько предмета в рюкзаке у героя за этим экраном.
+func _in_bag(id: int) -> int:
+	var hero = Game.player
+	return hero.inv.count_of(id) if hero != null and is_instance_valid(hero) and hero.inv != null else 0
+
+
+## Груз строки списка — на складе и в рюкзаке вместе.
+func _cargo_total(id: int) -> int:
+	return int(cargo_have.get(id, 0)) + _in_bag(id)
+
+
+## Сколько строк списка закрыто, если донести то, что в рюкзаке.
+func cargo_lines_covered() -> int:
+	var n: int = 0
+	for id in cargo_need:
+		if _cargo_total(int(id)) >= int(cargo_need[id]):
+			n += 1
+	return n
+
+
+## Какой груз собирать дальше (NONE — с рюкзаком хватает всего). Карточка идёт за делом игрока:
+## копает камень — считает камень. Нынешняя строка держится, пока растёт: под землёй камень, уголь
+## и руда идут вперемешку, и без CARGO_HOLD цель менялась бы с каждой клеткой.
+func _cargo_pick() -> int:
+	var now: float = Game.game_time
+	var sums: Dictionary = {}
+	var first: int = IDs.I.NONE
+	var other: int = IDs.I.NONE
+	for id in cargo_need:
+		var total: int = _cargo_total(int(id))
+		sums[id] = total
+		if total >= int(cargo_need[id]):
+			continue
+		if first == IDs.I.NONE:
+			first = int(id)
+		if total > int(_cargo_sum.get(id, total)):
+			if int(id) == _cargo_goal:
+				_cargo_grew = now
+			else:
+				other = int(id)
+	_cargo_sum = sums
+	var lacking: bool = cargo_need.has(_cargo_goal) and int(sums[_cargo_goal]) < int(cargo_need[_cargo_goal])
+	if other != IDs.I.NONE and (not lacking or now - _cargo_grew >= CARGO_HOLD):
+		_cargo_goal = other
+		_cargo_grew = now
+	elif not lacking:
+		_cargo_goal = first
+		_cargo_grew = -INF
+	return _cargo_goal
+
+
+## Пора ли нести: у склада — если в рюкзаке хватает хоть на одну строку; где угодно — если рюкзак
+## полон и в нём есть что сдать.
+func _cargo_carry() -> bool:
+	var hero = Game.player
+	if hero == null or not is_instance_valid(hero) or hero.inv == null:
+		return true
+	var off: Vector2i = (World.world_to_cell(hero.global_position) - board_cell).abs()
+	var near: bool = maxi(off.x, off.y) <= STORE_RADIUS
+	var full: bool = hero.inv.is_full()
+	if not near and not full:
+		return false
+	for id in cargo_need:
+		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
+		var bag: int = _in_bag(int(id))
+		if short > 0 and bag > 0 and (full or bag >= short):
+			return true
+	return false
+
+
+## Что из рюкзака положить на склад: «Уголь ×20, Бревно ×19» — сначала то, чего хватает на всю
+## строку. Пусто — нечего.
+func _cargo_in_bag() -> String:
+	var whole: PackedStringArray = []
+	var part: PackedStringArray = []
+	for id in cargo_need:
+		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
+		var n: int = mini(short, _in_bag(int(id)))
+		if n > 0:
+			(whole if n == short else part).append("%s ×%d" % [Tr.s(DB.item_name(int(id))), n])
+	whole.append_array(part)
+	return ", ".join(whole.slice(0, CARGO_NAMES))
+
+
+## Собрана строка груза — сказать сразу, ещё под землёй: раньше об этом узнавали только у доски.
+## Каждая строка — один раз на список; что уже было при входе в мир — молча.
+func _cargo_cheer() -> void:
+	if board_cell.x < 0 or cargo_need.is_empty() or port_mode() or flight >= 0.0 or Game.creative or is_loaded():
+		return
+	var list: int = hash(cargo_need)
+	var fresh: bool = list != _cargo_list
+	if fresh:
+		_cargo_list = list
+		_cargo_told = {}
+	for id in cargo_need:
+		if _cargo_told.has(id) or _cargo_total(int(id)) < int(cargo_need[id]):
+			continue
+		_cargo_told[id] = true
+		if fresh or int(cargo_have.get(id, 0)) >= int(cargo_need[id]):
+			continue   # уже лежит на складе — об этом говорит счёт карточки
+		Game.notify(Tr.s("%s — на груз хватит! Собрано %d из %d") % [Tr.s(DB.item_name(int(id))),
+				cargo_lines_covered(), cargo_need.size()], Color(0.5, 1.0, 0.6), int(id))
+		Sfx.play("pickup", -10.0, 1.3)
 
 
 ## Доля собранного груза 0..1 (по штукам, каждая строка не больше своей нормы).
@@ -1700,12 +1829,18 @@ func card(always: bool = false) -> Dictionary:
 		if store_chests().is_empty():
 			return _store_item_card(IDs.I.CHEST, at, title)
 		var item: int = _missing_icon()
+		if not port_mode():
+			var pick: int = _cargo_pick()
+			if pick != IDs.I.NONE and not _cargo_carry():
+				return _cargo_card(pick, title)
+		var bag: String = _cargo_in_bag()
 		# Порт созвездия: это не стройка котолёта, а билет на готовый рейс.
 		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",   # i18n: таблица
 				"have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1),
 				"counter": Tr.s("Билет") if port_mode() else Tr.s("Груз"),
-				"icon": item, "at": at, "title": title, "detail": Tr.s("В сундук · %s %d/%d") % [
-				Tr.s(DB.item_name(item)), int(cargo_have.get(item, 0)), int(cargo_need.get(item, 0))]}
+				"icon": item, "at": at, "title": title, "detail": Tr.s("В сундук · %s") % bag if bag != "" else
+				Tr.s("В сундук · %s %d/%d") % [Tr.s(DB.item_name(item)), int(cargo_have.get(item, 0)),
+				int(cargo_need.get(item, 0))]}
 	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
 		return {}
 	if not has_rocket and visited.has(tb) and target == "":
@@ -1743,15 +1878,36 @@ func _village_card(next: String) -> Dictionary:
 				"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения"), "at": home,
 				"title": title, "detail": Tr.s("Поручение · %s") % Village.shown_name(who)}
 	var plant: Plant = _nearest_source_plant(item)
-	var how: String = ItemNotes.how_to_get(item)
-	if plant != null and Plant.info(plant.kind).has("hint"):
-		how = Tr.s(String(Plant.info(plant.kind)["hint"]))   # боровики под ёлками, а не гигантский гриб
+	var how: String = _source_words(item, plant)
 	var parts: PackedStringArray = []
 	if how != "":
-		parts.append(Tr.cap(how))
+		parts.append(how)
 	parts.append(Village.shown_name(who))
 	parts.append("%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
 	return {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item, "have": ask["have"], "need": left,
+			"at": plant.reach_point() if plant != null else Vector2.INF, "title": title, "detail": " · ".join(parts)}
+
+
+## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или
+## «как добыть» из журнала предметов. "" — сказать нечего.
+func _source_words(item: int, plant: Plant) -> String:
+	if plant != null and Plant.info(plant.kind).has("hint"):
+		return Tr.cap(Tr.s(String(Plant.info(plant.kind)["hint"])))   # боровики под ёлками, а не гигантский гриб
+	return Tr.cap(ItemNotes.how_to_get(item))
+
+
+## Груз ещё собирают: одна строка списка, счёт вместе с рюкзаком, стрелка к растению, с которого
+## это берут. Раньше карточка всю сборку стояла на «Неси груз на склад 0/7 · Бревно 0/30» и вела к
+## доске: в прогоне от 23.12.2026 — семь минут подряд, с 28 брёвнами в рюкзаке.
+func _cargo_card(item: int, title: String) -> Dictionary:
+	var plant: Plant = _nearest_source_plant(item)
+	var parts: PackedStringArray = []
+	var how: String = _source_words(item, plant)
+	if how != "":
+		parts.append(how)
+	parts.append(Tr.s("собрано %d/%d") % [cargo_lines_covered(), cargo_need.size()])
+	return {"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))], "icon": item,
+			"have": _cargo_total(item), "need": int(cargo_need[item]),
 			"at": plant.reach_point() if plant != null else Vector2.INF, "title": title, "detail": " · ".join(parts)}
 
 
