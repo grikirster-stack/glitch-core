@@ -377,6 +377,18 @@ func _night() -> void:
 	remove_machine(acc.cell)
 	await _settle()
 	ok("без сильного белого луча ночной смены нет", not bench.told_night())
+	# Горелка белым не светит: на угле её луч верстаку — «стой», на медной руде — «сюда», но не ночная смена.
+	var burner: Burner = _put("Burner", EMBER_X, 0) as Burner
+	burner.add_fuel(IDs.I.COAL, 5)
+	await _settle()
+	ok("горелка на угле ночью верстаку — «стой», а не ночная смена", burner.burning() and bench.told_stop() and not bench.told_night())
+	remove_machine(burner.cell)
+	burner = _put("Burner", EMBER_X, 0) as Burner
+	burner.add_fuel(IDs.I.COPPER_ORE, 5)
+	await _settle()
+	ok("на медной руде — «сюда», но ночью он спит", burner.burning() and bench.told_call() and not bench.told_night())
+	remove_machine(burner.cell)
+	await _settle()
 	Game.time_of_day = 0.3
 	await wait(1.5)
 	ok("рассвело — работает как обычно", bench.state == Workplace.St.WORK or bench.state == Workplace.St.IDLE, bench.status_line())

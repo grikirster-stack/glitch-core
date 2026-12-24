@@ -1196,13 +1196,29 @@ func _inv_of(who):
 	return inv
 
 
+## Любая из каких находок открывает рецепт r ([] — открывает не находка: событие, чертёж, сам предмет).
+## Снег, припасы печки и лепестки раньше открывали строки молча: «Теперь можно сделать» о них не говорило.
+func _reveal_keys(r: Dictionary) -> Array:
+	var reveal: String = String(r.get("reveal", ""))
+	match reveal:
+		"seen":
+			return (r["in"] as Dictionary).keys()
+		"bake":
+			return BAKE_SIGNS
+		"snow":
+			return [] if World.biome == "snow" else [IDs.I.SNOW]   # в «Снеге» они открыты и так
+		"petal":
+			return range(IDs.I.PETAL_R, IDs.I.PETAL_W + 1) + [IDs.I.PETAL_RAINBOW]
+	return REVEAL_ITEMS.get(reveal, [])
+
+
 ## Какие строки добавятся при первой находке id. Вызывается и до находки
 ## (подсказка рецепта), и из item_first_seen, когда сам id уже отмечен.
 func recipes_opened_by(id: int, who = null) -> Array:
 	var out: Array = []
 	for r in recipes:
 		var reveal: String = String(r.get("reveal", ""))
-		var keys: Array = (r["in"] as Dictionary).keys() if reveal == "seen" else REVEAL_ITEMS.get(reveal, [])
+		var keys: Array = _reveal_keys(r)
 		if not keys.has(id):
 			continue
 		var product: int = int(r["out"])

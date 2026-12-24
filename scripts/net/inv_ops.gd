@@ -323,8 +323,9 @@ static func craft_check(p: Player, rec: Dictionary) -> Dictionary:
 	if not DB.recipe_unlocked(rec, p):
 		var why: String = Tr.pack("Нет чертежа: «%s» — в терминале.", [Tr.word(DB.item_name(int(rec.get("out", 0))))])
 		if Game.blueprint_name(int(rec.get("out", 0))) == "":
-			if DB.REVEAL_ITEMS.has(rec.get("reveal", "")):
-				why = ItemNotes.reveal_pack(rec)
+			var how: String = ItemNotes.reveal_pack(rec)
+			if how != "":
+				why = how
 			elif String(rec.get("reveal", "")) == "seen":
 				why = "Рецепт ещё закрыт: сначала подбери ингредиент."   # i18n: таблица
 		return _check("locked", null, why)
