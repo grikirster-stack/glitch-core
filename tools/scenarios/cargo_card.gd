@@ -8,6 +8,8 @@ extends ScenarioBase
 ##    CARGO_HOLD секунд не растёт — переходит на уголь;
 ##  * строки хватает — «на груз хватит! Собрано N из M», один раз; карточка — о следующей;
 ##  * у склада с готовой строкой и с полным рюкзаком вдали — «Неси груз на склад», в строке — что положить;
+##  * вдали от склада с готовой строкой, а груз минуту не растёт — тоже «Неси»; прибавилось — снова собирать,
+##    под землёй не отзывает, хозяйство в свой черёд показывает;
 ##  * фонарь, стекло и слитки делают лапками — сырьё со счётом, глубиной и стрелкой; сырья хватает —
 ##    «Открой рецепт», и тап открывает рецепт той вещи, которую уже можно сделать; что само нужно в
 ##    груз, на поделки не тратится: кристаллов на груз и на фонари — «5/9»;
@@ -172,6 +174,7 @@ func _carry() -> void:
 	ok("в строке — что положить", _hud.tracker_detail == "Открой доску · Уголь ×20, Бревно ×19", _hud.tracker_detail)
 	player.global_position = World.cell_to_world(_board + Vector2i(Voyage.STORE_RADIUS + 6, 0))
 	ok("отошёл — снова собирать", _look().begins_with("Собери груз · "), _seen())
+	_remind()
 	var junk: int = 0
 	while not player.inv.is_full():
 		junk += 50 - player.inv.add(IDs.I.CLAY, 50)
@@ -184,6 +187,42 @@ func _carry() -> void:
 	ok("брёвна ушли на доски — снова собирать брёвна", _look() == "Собери груз · Бревно"
 			and _hud.card_have == int(_v.cargo_need[IDs.I.LOG]) - 5, _seen())
 	player.global_position = here
+
+
+## Игра ребёнка 23.12.2026: строка готова, склад далеко, груз встал — карточка о доске молчала.
+func _remind() -> void:
+	var x: int = _board.x + Voyage.STORE_RADIUS + 6
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	_dug(IDs.I.STONE, 1, 1.0)
+	_look()
+	Game.game_time += Voyage.CARGO_REMIND - 5.0
+	ok("груз рос меньше минуты назад — собирать", _look().begins_with("Собери груз · "), _seen())
+	Game.game_time += 6.0
+	ok("минуту не растёт, уголь готов — «Неси груз на склад» и издалека", _look() == "Неси груз на склад"
+			and _hud.card_at == World.cell_to_world(_board) and _hud.tracker_detail.begins_with("Открой доску · Уголь ×20"), _seen())
+	var coal: int = player.inv.count_of(IDs.I.COAL)
+	_dug(IDs.I.COAL, 5, 1.0)
+	ok("готовой строки прибавилось — всё равно нести", _look() == "Неси груз на склад", _seen())
+	player.inv.remove_id(IDs.I.COAL, 6)
+	player.inv.remove_id(IDs.I.COAL, player.inv.count_of(IDs.I.COAL) - coal + 1)
+	ok("уголь потрачен, нести нечего — собирать", _look().begins_with("Собери груз · "), _seen())
+	player.inv.add(IDs.I.COAL, 1)
+	_look()
+	Game.game_time += Voyage.CARGO_REMIND + 1.0
+	ok("добрал, минута прошла — снова нести", _look() == "Неси груз на склад", _seen())
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] + Voyage.CARGO_REMIND_DEEP + 2))
+	ok("под землёй не отзывает", _look().begins_with("Собери груз · "), _seen())
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	ok("наверху — снова нести", _look() == "Неси груз на склад", _seen())
+	_dug(IDs.I.STONE, 1, 1.0)
+	ok("пошёл камень — снова собирать", _look() == "Собери груз · Камень", _seen())
+	Game.game_time += FarmGoal.KEEP_SEC + 1.0
+	_look()
+	ok("пять минут стоит — черёд хозяйства", not _hud.card_text.begins_with("Собери груз"), _seen())
+	player.inv.remove_id(IDs.I.STONE, 2)
+	FarmGoal.reset()
+	_v._cargo_moved = Game.game_time
+	player.global_position = World.cell_to_world(_board + Vector2i(Voyage.STORE_RADIUS + 6, 0))
 
 
 ## Груз грибного леса и Города: вещи, которые делают (#1516, прогон «Снега» 24.12.2026).
