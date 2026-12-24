@@ -236,6 +236,81 @@ static func put_all(inv: Inventory, chest: Chest) -> Dictionary:
 	return op_said(0, "Рюкзак пуст (хотбар «Сложить всё» не трогает).", Tone.DIM)   # i18n: таблица
 
 
+## «Разложить»: на сколько клеток вокруг героя кнопка рюкзака видит свои сундуки.
+const SORT_CELLS: float = 12.0
+## Ответы «Разложить» — ключи, переводит тот, кто показывает.
+# i18n: таблица
+const SORT_EMPTY: String = "Рюкзак пуст (хотбар «Разложить» не трогает)."
+# i18n: таблица
+const SORT_NO_HOME: String = "Рядом нет своего сундука."
+# i18n: таблица
+const SORT_NO_PLACE: String = "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+
+
+## Свои сундуки и ящики заказа рядом с героем p (Chest.home_for), ближний — первым.
+static func sort_homes(p: Player) -> Array:
+	var out: Array = []
+	if p == null or not is_instance_valid(p):
+		return out
+	var reach: float = SORT_CELLS * float(World.TILE)
+	for m in World.machines.values():
+		if m is Chest and is_instance_valid(m) and m.global_position.distance_to(p.global_position) <= reach \
+				and (m as Chest).home_for(p):
+			out.append(m)
+	var at: Vector2 = p.global_position
+	out.sort_custom(func(a, b) -> bool:
+		return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	return out
+
+
+## «Разложить»: вещи рюкзака (не хотбара) расходятся по своим сундукам рядом. Сначала — в ящики
+## заказа, сколько не хватает до числа, потом — в сундуки, где такая вещь уже лежит. Чему места нет,
+## остаётся в рюкзаке: по чужим полкам и в пустой сундук кнопка не кладёт. Игра ребёнка 23.12.2026:
+## семь минут партии ушло на окна сундуков. Итог: {n, text, pack, tone, chests} — chests: куда легло.
+static func sort_bag(p: Player) -> Dictionary:
+	var homes: Array = sort_homes(p)
+	if homes.is_empty():
+		return op_said(0, SORT_NO_HOME, Tone.WARN)
+	var moved: int = 0
+	var left_total: int = 0
+	var touched: Array = []
+	for i in range(p.inv.hotbar_size, p.inv.size):
+		var s: ItemStack = p.inv.slots[i]
+		if s.is_empty() or Balance.rented(s.id):   # прокатное остаётся в рюкзаке
+			continue
+		var id: int = s.id
+		var dna: int = s.dna
+		var left: int = s.count
+		for box in homes:
+			if box is OrderBox and dna == 0:
+				var rest: int = (box as OrderBox).put(id, left)
+				if rest < left and not touched.has(box):
+					touched.append(box)
+				left = rest
+		for box in homes:
+			if left > 0 and not (box is OrderBox) and (box as Chest).holds(id):
+				var rest2: int = Inventory.stack_into(box.slots, id, left, 0, -1, dna)
+				if rest2 < left and not touched.has(box):
+					touched.append(box)
+				left = rest2
+		moved += s.count - left
+		s.take(s.count - left)
+		left_total += left
+	p.inv.changed.emit()
+	for box in touched:
+		box.queue_redraw()
+		chest_changed(box)
+	var r: Dictionary
+	if moved <= 0:
+		r = op_said(0, SORT_NO_PLACE if left_total > 0 else SORT_EMPTY, Tone.WARN if left_total > 0 else Tone.DIM)
+	elif left_total > 0:
+		r = op_said(moved, Tr.pack("Разложено по сундукам: %d шт. Осталось %d — им места рядом нет.", [moved, left_total]), Tone.OK)
+	else:
+		r = op_said(moved, Tr.pack("Разложено по сундукам: %d шт. Хотбар не тронут.", [moved]), Tone.OK)
+	r["chests"] = touched
+	return r
+
+
 ## Предмет «в руке» (hand[0]) не пропадает: обратно в инвентарь, не влез — в открытый
 ## сундук, и уж совсем никак — на землю под ноги (подберётся, когда будет место).
 static func return_hand(p: Player, chest, hand: Array) -> void:
@@ -478,6 +553,9 @@ func _on_chest(sender: int, payload: PackedByteArray) -> void:
 				if int(e[1]) > 0 else ItemStack.new()
 	# Сундук соседа: что в нём числится за этим героем — окно отмечает это лапкой.
 	c.client_mine = d["mine"] if d.get("mine") is Dictionary else {}
+	# Кадр без «открыть», а окно этого сундука закрыто: хост говорит, что внутри, пока герой рядом.
+	if flags == 0 and (UI.panel == null or UI.panel.chest != c):
+		c.net_peek = true
 	c.queue_redraw()
 	if flags & NetCodec.CHEST_CLOSED:
 		if UI.panel != null and UI.panel.chest == c:
@@ -506,6 +584,7 @@ func _on_session_ended(_reason: String = "") -> void:
 	_sub_of.clear()
 	_sent_hash.clear()
 	_open_ms.clear()
+	_peeks.clear()
 
 
 # ------------------------------------------------------------------ ХОСТ: ВЫПОЛНЕНИЕ
@@ -561,6 +640,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.MOVE, Op.SPLIT:
 			return _exec_move(p, op, a)
 		Op.TAKE_ALL, Op.PUT_ALL:
+			# «Сложить» без сундука — «Разложить» из рюкзака: по своим сундукам рядом.
+			if op == Op.PUT_ALL and int(a["cell"]) == NetCodec.CELL_NONE:
+				var sorted: Dictionary = sort_bag(p)
+				return {"ok": int(sorted["n"]) > 0, "text": _pack_of(sorted), "chest": null}
 			var ch: Chest = _chest_near(p, int(a["cell"]))
 			if ch == null:
 				res["text"] = FAR_CHEST
@@ -959,12 +1042,53 @@ func subscribers(c: Chest) -> Array:
 func _on_peer_left(id: int, _info: Dictionary) -> void:
 	_unsubscribe(id)
 	_open_ms.erase(id)
+	_peeks.erase(id)
+
+
+# ---- Что внутри, не открывая
+
+## Хост: как часто клиенту говорят, что лежит в сундуках у его лап, с.
+const PEEK_SEC: float = 0.5
+var _peek_t: float = 0.0
+## Хост: peer_id → {клетка: хэш отправленного}. Отошёл — сундук забыт, вернётся — придёт заново.
+var _peeks: Dictionary = {}
+
+
+## Содержимое закрытых своих сундуков рядом (Chest.peek_for) — каждому клиенту, и только когда оно
+## сменилось. Кадр — тот же CHEST без флагов: сборка без плашки лишь освежит ячейки.
+func _push_peeks() -> void:
+	var cells: int = ceili(CHEST_REACH / float(World.TILE))
+	for p in Game.players:
+		if not is_instance_valid(p) or p.net_role != Player.NetRole.PROXY or p.peer_id <= 1:
+			continue
+		var was: Dictionary = _peeks.get(p.peer_id, {})
+		var now: Dictionary = {}
+		var at: Vector2i = World.world_to_cell(p.global_position)
+		for y in range(-cells, cells + 1):
+			for x in range(-cells, cells + 1):
+				var c: Chest = World.machines.get(at + Vector2i(x, y)) as Chest
+				if c == null or c.global_position.distance_to(p.global_position) > CHEST_REACH or _sub_of.get(p.peer_id) == c.cell:
+					continue
+				if c.peek_for(p).is_empty():
+					continue
+				var slots: Array = _chest_slots(c)
+				var h: int = hash(slots)
+				now[c.cell] = h
+				if was.get(c.cell) != h:
+					Net.send(NetCodec.Msg.CHEST, _chest_payload(c, 0, slots, p.peer_id), p.peer_id)
+		_peeks[p.peer_id] = now
 
 
 ## Хост: сундуки, открытые у клиентов, меняют ленты и манипуляторы — раз в POLL_SEC
 ## сверяем хэш содержимого; сундука больше нет — окно закрыть.
 func _process(delta: float) -> void:
-	if not Net.is_host() or _subs.is_empty():
+	if not Net.is_host():
+		return
+	_peek_t += delta
+	if _peek_t >= PEEK_SEC:
+		_peek_t = 0.0
+		_push_peeks()
+	if _subs.is_empty():
 		return
 	_poll_t += delta
 	if _poll_t < POLL_SEC:

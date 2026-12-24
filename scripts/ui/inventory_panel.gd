@@ -211,6 +211,7 @@ func open(p: Player) -> void:
 	_rows_fresh()
 	_goals_lead()
 	_skill_at = -1000000
+	_sort_at = -1000000
 	visible = true
 	queue_redraw()
 
@@ -744,10 +745,9 @@ func skills_on() -> bool:
 	return _skill_left
 
 
-## Кнопка навыков: под сеткой рюкзака; стоя — справа от дуг; в низком окне телефона — в шапке.
-func _skills_rect() -> Rect2:
-	if not skills_on():
-		return Rect2()
+## Ряд под кнопки «Навыки» и «Разложить»: под сеткой рюкзака; стоя — справа от дуг; в низком окне
+## телефона — в шапке (две кнопки там встают вместо заголовка).
+func _bag_row() -> Rect2:
 	var at: Vector2 = _panel_pos()
 	var room: Vector2 = _panel_size()
 	match lay():
@@ -758,10 +758,22 @@ func _skills_rect() -> Rect2:
 			if y + SKILL_BTN_TOUCH <= room.y - 30.0:
 				return Rect2(at + Vector2(16.0, y), Vector2(TOUCH_COLS * TOUCH_CELL - 4.0, SKILL_BTN_TOUCH))
 			var x: float = 26.0 + _w(tr("РЮКЗАК И КРАФТ"), UI.FONT["body"])
-			if _rec_x() - 10.0 - x < SKILL_BTN_MIN:
+			if _rec_x() - 10.0 - x < (SKILL_BTN_MIN if not (sort_on() and skills_on()) else SKILL_BTN_MIN * 2.0):
 				x = 16.0   # длинное слово в низком окне — кнопка встаёт вместо заголовка
 			return Rect2(at + Vector2(x, 6.0), Vector2(maxf(0.0, _rec_x() - 10.0 - x), SKILL_BTN_TOUCH))
-	return Rect2(at + Vector2(16.0, _inv_end_y() + 8.0), Vector2(SKILL_BTN_W, SKILL_BTN_DESK))
+	# Две кнопки — во всю сетку: «Разложить» под правым краем, стрелка вниз из любой колонки её находит.
+	var grid: float = float(_cell() * Inventory.HOTBAR_MAX) - 4.0
+	return Rect2(at + Vector2(16.0, _inv_end_y() + 8.0),
+			Vector2(maxf(SKILL_BTN_W, grid) if sort_on() else SKILL_BTN_W, SKILL_BTN_DESK))
+
+
+func _skills_rect() -> Rect2:
+	if not skills_on():
+		return Rect2()
+	var row: Rect2 = _bag_row()
+	if sort_on():
+		row.size.x = maxf(0.0, row.size.x - _sort_w(row) - BAG_BTN_GAP)
+	return row
 
 
 ## Подпись кнопки — самая полная из тех, что входят.
@@ -781,6 +793,69 @@ func _draw_skills() -> void:
 	_button(r, _skills_label(r), true)
 	if _skill_ready:
 		draw_rect(r, C_PICK, false, 2.0)
+
+
+# ---- «Разложить» по сундукам рядом
+# Та же игра: 43 открытия сундука, большинство на несколько секунд — донести найденное и закрыть.
+
+const BAG_BTN_GAP: float = 8.0
+const SORT_BTN_MIN: float = 96.0
+
+var _sort_at: int = -1000000
+var _sort_near: bool = false
+
+
+## Есть ли куда раскладывать: открыт один рюкзак, а рядом свой сундук или ящик заказа.
+func sort_on() -> bool:
+	if player == null or chest != null or Game.creative:
+		return false
+	var now: int = Time.get_ticks_msec()
+	if now - _sort_at >= SKILL_AGE_MS:
+		_sort_at = now
+		_sort_near = not InvOps.sort_homes(player).is_empty()
+	return _sort_near
+
+
+## Ширина кнопки: подпись целиком, но не больше половины ряда рядом с навыками.
+func _sort_w(row: Rect2) -> float:
+	var need: float = maxf(SORT_BTN_MIN, _w(tr("Разложить"), UI.FONT["small"]) + 20.0)
+	return minf(need, floorf((row.size.x - BAG_BTN_GAP) * 0.5)) if skills_on() else row.size.x
+
+
+func _sort_rect() -> Rect2:
+	if not sort_on():
+		return Rect2()
+	var row: Rect2 = _bag_row()
+	var w: float = _sort_w(row)
+	return Rect2(row.end.x - w, row.position.y, w, row.size.y)
+
+
+## Лежит ли в рюкзаке (не в хотбаре) хоть что-то: без этого кнопка бледная.
+func _bag_full() -> bool:
+	for i in range(player.inv.hotbar_size, player.inv.size):
+		var s: ItemStack = player.inv.slots[i]
+		if not s.is_empty() and not Balance.rented(s.id):
+			return true
+	return false
+
+
+func _draw_sort() -> void:
+	var r: Rect2 = _sort_rect()
+	if not r.has_area():
+		return
+	_tag = "sort"
+	_button(r, tr("Разложить"), _bag_full())
+
+
+## Вещи рюкзака — по своим сундукам рядом (InvOps.sort_bag). Стопка из лапы сначала в рюкзак.
+func sort_bag() -> int:
+	if player == null or chest != null:
+		return 0
+	_return_held()
+	if Net.is_client():   # СЕТЬ (ADR-002): команду выполняет хост
+		InvOps.send(NetCodec.InvOp.PUT_ALL, {"cell": NetCodec.CELL_NONE}, _on_net_op.bind(-12.0))
+		return 0
+	return _op_feedback(InvOps.sort_bag(player), -12.0)
 
 
 ## Страница навыков поверх окна; «Назад» вернёт в рюкзак. id — на каком навыке встать.
@@ -1203,6 +1278,8 @@ func _focus_rect(f: Dictionary) -> Rect2:
 				r = _inv_slot_rect(i)
 		"skills":
 			r = _skills_rect()
+		"sort":
+			r = _sort_rect()
 		_:
 			if chest == null:
 				return Rect2()
@@ -1246,6 +1323,7 @@ func _focus_targets() -> Array:
 		for i in player.inv.size:
 			cand.append({"kind": "inv", "i": i})
 		cand.append({"kind": "skills", "i": 0})
+		cand.append({"kind": "sort", "i": 0})
 	for k in _cats.size():
 		cand.append({"kind": "cat", "i": k})
 	var first: int = mini(scroll, _max_scroll())
@@ -1329,6 +1407,9 @@ func _focus_step(dir: Vector2i) -> bool:
 			gap = (r.position.y - from.end.y) if dir.y > 0 else (from.position.y - r.end.y)
 			side = maxf(from.position.x, r.position.x) - minf(from.end.x, r.end.x)
 			off = absf(d.x)
+			# Список рецептов стоит сбоку: ↓ из правой колонки рюкзака — ниже по рюкзаку, а не в него.
+			if String(t["kind"]) == "recipe" and kind != "cat" and side > 0.0:
+				continue
 		var score: float = maxf(gap, 0.0) + maxf(side, 0.0) * 2.0 + off * 0.01
 		if score < best_score:
 			best_score = score
@@ -1583,7 +1664,8 @@ func _draw() -> void:
 	draw_rect(_pr, Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
 	_scan_stations()
 	_tag = "panel"
-	if not _skills_rect().has_point(origin + Vector2(20.0, 30.0)):
+	if not _skills_rect().has_point(origin + Vector2(20.0, 30.0)) \
+			and not _sort_rect().has_point(origin + Vector2(20.0, 30.0)):
 		_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), tr("РЮКЗАК И КРАФТ"), 360, UI.FONT["body"], C_TITLE)
 	if UI.touch_on:
 		# Стопка в руке: осматривать нечем — на этом месте «бросить» (другу в лапы).
@@ -1610,6 +1692,7 @@ func _draw() -> void:
 		_draw_chest(origin)
 		_draw_inventory(origin)
 		_draw_skills()
+		_draw_sort()
 
 	# ---- Рецепты -------------------------------------------------------------
 	_draw_recipes(origin.x + _rec_x(), origin)
@@ -2540,6 +2623,8 @@ func _hover_target() -> Dictionary:
 		return {"kind": "close"}
 	if _skills_rect().has_point(p):
 		return {"kind": "skills"}
+	if _sort_rect().has_point(p):
+		return {"kind": "sort"}
 	for i in player.inv.size:
 		if _inv_slot_hit(i) and _inv_slot_rect(i).has_point(p):
 			return {"kind": "inv", "i": i}
@@ -2643,6 +2728,9 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line(tr("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать."), C_TEXT))
 		"skills":
 			out.append(_line(tr("Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."), C_TEXT))
+		"sort":
+			out.append(_line(tr("Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."), C_TEXT))
+			out.append(_line(tr("Хотбар остаётся в лапах."), C_DIM))
 		"close":
 			out.append(_line(tr("Закрыть инвентарь. Предмет в руке вернётся в ячейку."), C_TEXT))
 		"tab":
@@ -3301,6 +3389,11 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 		return
 	if _skills_rect().has_point(pos) and not right:
 		open_skills()
+		return
+	if _sort_rect().has_point(pos) and not right:
+		if not _arm_inspect("sort", 0, right):
+			sort_bag()
+			queue_redraw()
 		return
 	if _inspect_rect().has_point(pos) and not right:
 		# Со стопкой в руке на месте «осмотра» стоит «бросить».

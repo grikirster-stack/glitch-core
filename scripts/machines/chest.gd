@@ -39,6 +39,9 @@ var net_guard: bool = false
 ## Клиент, сундук соседа (ADR-009 § 21): что в нём числится за героем этого экрана — предмет →
 ## штук. Приходит хвостом кадра CHEST (InvOps); у хоста и в одиночной игре — KeeperPost.mine_of.
 var client_mine: Dictionary = {}
+## Клиент: хост прислал содержимое закрытого сундука, пока герой рядом (InvOps, «что внутри»). Без
+## этого ячейки закрытого сундука у клиента — прошлогодние, и говорить по ним нельзя.
+var net_peek: bool = false
 ## «Замочек» (ADR-007, этап 2): личный запас хозяина — хозяйство сундук не трогает. Работники не
 ## берут из него и не кладут в него, прилавок не продаёт, ракета не грузит, гондола и печка
 ## пропускают (Workplace.chests_near). Постройки вплотную — раздатчик, тележка, горелка, огонёк,
@@ -143,6 +146,65 @@ func is_empty() -> bool:
 		if not s.is_empty():
 			return false
 	return true
+
+
+## Свой ли это склад для героя hero: сундук или ящик заказа, который поставил он, ничей сундук из
+## старого мира или сундук лагеря. Тайник руины и небесный, сундук соседа, запертый и соперника по
+## ярмарке — нет: про них говорит только открытая крышка. Ящик червя — тоже нет: в нём груз рейса.
+func home_for(hero) -> bool:
+	if (kind != "Chest" and not (self is OrderBox)) or is_queued_for_deletion() or locked_to(hero):
+		return false
+	if cell == World.camp_chest_cell:
+		return true
+	if permanent or kept or neighbour() != null or not owned_by(WormPets.uid_of(hero)):
+		return false
+	return owner_uid >= 0 or not _treasure()
+
+
+## Тайник руины или небесный: что в нём, игрок узнаёт, открыв.
+func _treasure() -> bool:
+	for found in World.ruin_caches:
+		if is_same(found.get("chest"), self):
+			return true
+	return is_same(World.sky_cache.get("chest"), self)
+
+
+## Сколько видов вещей помещается на плашке над сундуком.
+const PEEK_KINDS: int = 5
+
+
+## Что лежит в закрытом сундуке — для плашки над ним (HUD): [[предмет, штук], …], чего больше — то
+## раньше, не длиннее PEEK_KINDS; остальные виды — последней парой [NONE, сколько видов]. Пустой
+## сундук — [[NONE, 0]]. Пусто — говорить нечего: сундук не свой (home_for), у него своя табличка
+## (ящики заказа и червя) или хост ещё не сказал, что внутри. Игра ребёнка 23.12.2026: 43 окна
+## сундука за партию, почти все по 3–6 секунд — заглянуть и закрыть.
+func peek_for(hero) -> Array:
+	if kind != "Chest" or not home_for(hero) or (Net.is_client() and not net_peek):
+		return []
+	var sums: Dictionary = {}
+	for s in slots:
+		if not s.is_empty():
+			sums[s.id] = int(sums.get(s.id, 0)) + s.count
+	if sums.is_empty():
+		return [[IDs.I.NONE, 0]]
+	var out: Array = []
+	for id in sums:
+		out.append([int(id), int(sums[id])])
+	out.sort_custom(func(a, b) -> bool:
+		return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and int(a[0]) < int(b[0])))
+	var more: int = out.size() - PEEK_KINDS
+	if more > 0:
+		out.resize(PEEK_KINDS)
+		out.append([IDs.I.NONE, more])
+	return out
+
+
+## Лежит ли в сундуке вещь id.
+func holds(id: int) -> bool:
+	for s in slots:
+		if not s.is_empty() and s.id == id:
+			return true
+	return false
 
 
 ## Цвет замка на сундуке, запертом для того, кто смотрит: холодная сталь вместо жёлтого.
