@@ -367,7 +367,7 @@ func _mirror_works() -> void:
 func _miner() -> void:
 	var lost: Array = []
 	for title in ["Пруд дышит", "Копилка под замком", "Копилка полна", "Заказ зовёт", "Заводной подвоз", "Соперник впереди",
-			"Заводной шахтёр", "Ночная смена"]:
+			"Заводной шахтёр", "Шахтёр зовёт", "Ночная смена"]:
 		if SchemeAdvice.page_of(title) < 0:
 			lost.append(title)
 	ok("у каждого совета есть страница тетради", lost.is_empty(), ", ".join(PackedStringArray(lost)))
@@ -378,6 +378,19 @@ func _miner() -> void:
 	ok("глубоко под землёй — «Заводной шахтёр»", _titles() == ["Заводной шахтёр"], str(_titles()))
 	player.global_position = back
 	ok("наверху шахтёра не советуем", _titles().is_empty(), str(_titles()))
+	# Котик докопал и стоит, а у сундука нет датчика.
+	var pult: ClockworkConsole = _put("Clockwork", 4) as ClockworkConsole
+	var box: Chest = _put("Chest", 5) as Chest
+	pult.set_starter(3)
+	pult.state = ClockworkConsole.St.FAIL
+	pult._stood = ClockworkConsole.ORE_CALL + 1.0
+	var empty: Array = _titles()
+	box.receive_item(IDs.I.STONE, 5)
+	var full: Array = _titles()
+	(_put("Sensor", 5, BeamSensor.MODE_BOX, -1))
+	ok("шахтёр докопал, руда лежит — «Шахтёр зовёт»; датчик стоит — совета нет", empty.is_empty() and full == ["Шахтёр зовёт"]
+			and _titles().is_empty(), "%s %s %s" % [str(empty), str(full), str(_titles())])
+	_wipe()
 
 
 # ------------------------------------------------------------------ ЛЕНТА
