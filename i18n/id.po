@@ -25127,6 +25127,10 @@ msgid "ящику нужен работник"
 msgstr "kotak butuh pekerja"
 
 #: scripts/world/farm_goal.gd
+msgid "%s станет быстрее: %d %s из копилок"
+msgstr "%s jadi lebih cepat: %d %s dari celengan"
+
+#: scripts/world/farm_goal.gd
 msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "Dalam ember berisi air, ikan bisa dibawa ke kolam"
 
@@ -25186,6 +25190,14 @@ msgstr "Bijih jadi batang, batang jadi peti"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Keranjang menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Нажми на карточку"
+msgstr "Ketuk kartunya"
+
+#: scripts/world/farm_goal.gd
+msgid "Научи работника"
+msgstr "Latih pekerja"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
@@ -25254,6 +25266,10 @@ msgstr "Pekerja menunggu celengan"
 #: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Reruntuhan, kedalaman %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на учёбу"
+msgstr "Ikan cukup untuk pelatihan"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"

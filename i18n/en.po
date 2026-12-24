@@ -25149,6 +25149,10 @@ msgid "ящику нужен работник"
 msgstr "the box needs a worker"
 
 #: scripts/world/farm_goal.gd
+msgid "%s станет быстрее: %d %s из копилок"
+msgstr "%s will get faster: %d %s from the banks"
+
+#: scripts/world/farm_goal.gd
 msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "A fish travels to the pond in a bucket of water"
 
@@ -25208,6 +25212,14 @@ msgstr "Ore makes ingots, ingots make a chest"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Basket needs a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Нажми на карточку"
+msgstr "Tap the card"
+
+#: scripts/world/farm_goal.gd
+msgid "Научи работника"
+msgstr "Train a worker"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
@@ -25276,6 +25288,10 @@ msgstr "Workers need a fish bank"
 #: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Ruin, depth %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на учёбу"
+msgstr "Enough fish for training"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
