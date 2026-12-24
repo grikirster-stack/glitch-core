@@ -2376,14 +2376,12 @@ func cargo_chest(id: int) -> Chest:
 	var left: int = int(cargo_need.get(id, 0)) - _cargo_total(id)
 	if left <= 0 or hero == null or not is_instance_valid(hero):
 		return null
-	var uid: int = WormPets.uid_of(hero)
 	var here: Vector2i = World.world_to_cell(hero.global_position)
 	var best: Chest = null
 	var best_far: int = CARGO_CHEST_FAR + 1
 	for c: Vector2i in World.machines:
 		var box := World.machines[c] as Chest
-		if box == null or not is_instance_valid(box) or box.kind != "Chest" or box.owner_uid < 0 \
-				or not box.owned_by(uid) or box.locked_to(hero):
+		if box == null or not is_instance_valid(box) or box.owner_uid < 0 or not box.calls_to(hero):
 			continue
 		if board_cell.x >= 0 and maxi(absi(c.x - board_cell.x), absi(c.y - board_cell.y)) <= STORE_RADIUS:
 			continue
@@ -2506,13 +2504,13 @@ func _core_card(door: Vector2, title: String) -> Dictionary:
 			"detail": Tr.s("Открой рецепт на карточке")}
 
 
-## Ближайший к точке from сундук, в котором лежит предмет item; нет — (−1, −1).
+## Ближайший к точке from сундук, из которого герой возьмёт предмет item (Chest.calls_to); нет — (−1, −1).
 func chest_with(item: int, from: Vector2) -> Vector2i:
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_d: float = INF
 	for c in World.machines:
 		var m = World.machines[c]
-		if not (m is Chest) or not is_instance_valid(m):
+		if not (m is Chest) or not is_instance_valid(m) or not (m as Chest).calls_to(Game.player):
 			continue
 		for s in (m as Chest).slots:
 			if s != null and s.id == item and s.count > 0:

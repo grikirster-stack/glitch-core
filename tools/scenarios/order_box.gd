@@ -633,7 +633,35 @@ func _basket() -> void:
 	var rest: bool = await wait_until(func() -> bool: return chest_count(chest, IDs.I.APPLE) >= 2, Balance.BASKET_EVERY + 6.0)
 	ok("заказ снят — корзина собирает про запас в сундук", rest and int(Game.flora[ti]) == 0,
 			"в сундуке %d, на дереве %d" % [chest_count(chest, IDs.I.APPLE), int(Game.flora[ti])])
+	await _basket_refused(box, basket, ti)
 	basket.worker = 0
+
+
+## Рядом один ящик заказа (двор ребёнка 24.12.2026). Плод в нём не заказан — рыбку за новую смену
+## работник не берёт; ближний плод не заказан, а дальний заказан — корзина идёт к дальнему.
+func _basket_refused(box: OrderBox, basket: WorkBasket, near: int) -> void:
+	remove_machine(Vector2i(_bx + 10, _row))   # обычный сундук
+	basket.set_process(false)
+	Game.flora[near] = 4
+	_empty(box)
+	ok("рядом один ящик, плод в нём не заказан: дела нет, рыбку за смену не берут",
+			basket.setup_missing() == Workplace.Why.CHEST_FULL and basket.only_order_boxes(), "причина %d" % basket.setup_missing())
+	var bush: Plant = World.add_planted("sakura", _bx + 16, _base, -1.0)
+	Game._ensure_flora()
+	var bi: int = World.plants.find(bush)
+	Game.flora[bi] = 3
+	_order(box, 0, int(Game._plant_info(bi)["item"]), 2)
+	ok("ближний плод ящик не берёт, а дальний заказан — корзина идёт к дальнему",
+			basket.work_why() == Workplace.Why.NONE and basket._ripe_plant() == bi, "%d, причина %d" % [basket._ripe_plant(), basket.work_why()])
+	Game.flora[bi] = 0
+	_order(box, 0, IDs.I.APPLE, 2)
+	ok("плод заказали — дело есть", basket.setup_missing() == Workplace.Why.NONE and basket.work_why() == Workplace.Why.NONE)
+	_fill(box, IDs.I.APPLE, 2)
+	ok("заказ набран — за смену платят, как раньше", basket.setup_missing() == Workplace.Why.NONE
+			and basket.work_why() == Workplace.Why.DONE)
+	_empty(box)
+	_order(box, 0, IDs.I.NONE, 0)
+	basket.set_process(true)
 
 
 # ------------------------------------------------------------------ ТЕЛЕЖКА

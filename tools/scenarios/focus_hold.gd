@@ -7,6 +7,8 @@ extends ScenarioBase
 ##  * картинка стоит без окна — игра рисует REST_FPS кадров, вернулись — скорость прежняя; мир на
 ##    ходу и сеть не замедляются;
 ##  * сеть, запуск с флагами и сценарии — мир не встаёт;
+##  * окно на месте, а нажатий нет полминуты — первый удар по герою не проходит, мир встаёт; мышь
+##    задели — стоит, нажали — идёт, и две секунды героя не ранят; играет — удар как удар;
 ##  * запись: время в фоне — ни занятию, ни месту, ни окну; мастерская названа, цели нет;
 ##  * телефон, мастерская: плашка не зовёт копать камень и глину для горелки.
 ##
@@ -31,6 +33,7 @@ func run() -> void:
 		await _blink()
 		await _away()
 		await _own_pause()
+	await _nobody()
 	_hold.in_tests = false
 	await _record()
 	await _workshop_phone()
@@ -109,6 +112,59 @@ func _own_pause() -> void:
 	ok("пауза игрока остаётся паузой: вернулись — она на месте", not held and UI.pause.visible and get_tree().paused)
 	UI.pause.close()
 	ok("«Продолжить» — мир идёт", not get_tree().paused)
+
+
+## Отошёл от компьютера, окно игры на месте: открыт сундук, идёт ниндзя (игра ребёнка 24.12.2026).
+func _nobody() -> void:
+	release_keys()
+	_hold.in_tests = true
+	var quiet_ms: int = int(FocusHold.IDLE_SEC * 1000.0) + 500
+	player.hp = player.max_hp()
+	player.invuln = 0.0
+	_hold._input_at = Time.get_ticks_msec()
+	player.damage(1.0, Vector2.ZERO, "ninja")
+	var hurt: float = player.hp
+	ok("играет — удар как удар, мир идёт", hurt < player.max_hp() and not _hold.holding)
+	player.invuln = 0.0
+	_hold._input_at = Time.get_ticks_msec() - quiet_ms
+	var role: int = Net.role
+	Net.role = Net.Role.HOST
+	var online: bool = _hold.spare(player)
+	Net.role = role
+	ok("в сети мир идёт у всех — удар проходит", not online and not _hold.dozing)
+	await wait(0.2)
+	ok("просто тишина мир не останавливает: кто-то смотрит на работников", not _hold.holding and not get_tree().paused)
+	player.invuln = 0.0
+	player.damage(1000.0, Vector2.ZERO, "ninja")
+	ok("нажатий нет полминуты — удар не проходит, мир встал и ждёт", player.hp >= hurt and not player.dead
+			and _hold.dozing and _hold.visible and get_tree().paused, "%.1f → %.1f" % [hurt, player.hp])
+	var t0: float = Game.game_time
+	Input.parse_input_event(InputEventMouseMotion.new())
+	await _real(0.5)
+	ok("мышь задели — мир стоит", _hold.dozing and Game.game_time == t0)
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = KEY_F12
+	key.pressed = true
+	Input.parse_input_event(key)
+	# Кадрами, а не секундами часов: быстрая машина за 0,2 с проигрывает больше WAKE_SAFE_SEC игры.
+	for i in 3:
+		await get_tree().process_frame
+	ok("нажали — мир идёт, герою дали опомниться", not _hold.holding and not _hold.visible and not get_tree().paused
+			and player.invuln > 0.5, "%.2f" % player.invuln)
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await _real(0.2)
+	player.invuln = 0.0
+	_hold._input_at = Time.get_ticks_msec() - quiet_ms
+	player.damage(1.0, Vector2.ZERO, "ninja")
+	ok("снова ушёл — снова ждёт", _hold.dozing)
+	_focus(false)
+	await _real(0.2)
+	_focus(true)
+	ok("переключился в игру — мир идёт", not _hold.holding and not get_tree().paused)
+	player.hp = player.max_hp()
+	player.invuln = 1.0e9
 
 
 func _sum(d: Dictionary) -> float:

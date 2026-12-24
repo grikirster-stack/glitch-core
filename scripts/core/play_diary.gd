@@ -154,6 +154,9 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 		"hurt":
 			_sec_flags["в бою"] = true
 			return
+		"doze":
+			_say("мир встал: по герою ударили, а нажатий не было %d с" % int(what))
+			return
 		"kill":
 			_sec_flags["в бою"] = true
 		"craft":

@@ -16643,6 +16643,10 @@ msgid "Поехали!"
 msgstr "Ayo!"
 
 #: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — нажми что-нибудь"
+msgstr "Dunia menunggumu — tekan apa saja"
+
+#: scripts/ui/focus_hold.gd
 msgid "Мир ждёт тебя — щёлкни по игре"
 msgstr "Dunia menunggumu — klik gimnya"
 
@@ -19468,6 +19472,7 @@ msgid "Котят спасено: {n}"
 msgstr "Anak kucing diselamatkan: {n}"
 
 #: scripts/ui/journal_panel.gd
+#: scripts/world/farm_goal.gd
 msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
 msgstr "Siapa dapat ikan terbanyak per giliran — kamu atau tetangga? Ikut untuk seterusnya."
 
@@ -24627,8 +24632,8 @@ msgid "Рекорд"
 msgstr "Rekor"
 
 #: scripts/world/farm_board.gd
-msgid "Рекорд дня: +%s"
-msgstr "Hari terbaik: +%s"
+msgid "Рекорд дня: +%s после зарплат"
+msgstr "Hari terbaik: +%s setelah upah"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
@@ -25361,6 +25366,10 @@ msgid "Собери цветы"
 msgstr "Kumpulkan bunga"
 
 #: scripts/world/farm_goal.gd
+msgid "Соседи зовут на ярмарку"
+msgstr "Tetangga mengajakmu ke bazar"
+
+#: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"
 msgstr "Peti dalam %d petak dari tempat kerja"
 
@@ -25379,6 +25388,10 @@ msgstr "Joran dibuat dari batang kayu dan batang tembaga"
 #: scripts/world/farm_goal.gd
 msgid "Чертёж «%s» и подарок"
 msgstr "Rancangan “%s” dan hadiah"
+
+#: scripts/world/farm_goal.gd
+msgid "Ярмарка соседей"
+msgstr "Bazar tetangga"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

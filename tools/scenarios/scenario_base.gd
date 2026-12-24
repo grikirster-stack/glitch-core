@@ -429,6 +429,19 @@ func key_event(code: int) -> void:
 	Input.parse_input_event(ev)
 
 
+## Отпустить клавиши, что нажал и не отпустил сценарий до этого (key_event только нажимает): для Input
+## они зажаты до конца прогона.
+func release_keys() -> void:
+	for code in range(KEY_SPACE, KEY_ASCIITILDE + 1) + range(KEY_ESCAPE, KEY_F35 + 1):
+		if not Input.is_key_pressed(code) and not Input.is_physical_key_pressed(code):
+			continue
+		var ev: InputEventKey = InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
 ## Касание экрана: палец index в точке pos холста.
 func touch_event(index: int, pos: Vector2, pressed: bool) -> void:
 	var e: InputEventScreenTouch = InputEventScreenTouch.new()

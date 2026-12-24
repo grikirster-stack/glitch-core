@@ -72,12 +72,15 @@ func setup_word() -> String:
 
 
 ## Ближайшее взрослое дерево не дальше LUMBER_REACH клеток (номер в World.plants; −1 — нет).
-## Дерево, чьи брёвна заказаны в ящике заказа рядом и уже набраны, лесоруб не трогает.
+## Дерево, чьи брёвна заказаны в ящике заказа рядом и уже набраны, лесоруб не трогает. Дерево,
+## чьей добыче рядом нет места, — только когда другого взрослого нет (как у корзины).
 func _tree() -> int:
 	_order_skip = false
 	var full: Dictionary = {}   # что даёт ствол → заказ на это набран (на один поиск)
+	var fits: Dictionary = {}   # что даёт ствол → рядом есть куда это положить (на один поиск)
 	var best: int = -1
 	var best_d: int = 1 << 30
+	var best_fits: bool = false
 	for i in plant_scan():
 		var dc: Vector2i = _reach(i)
 		if dc.x == 9999 or not bool(World.plants[i].call("grown")):
@@ -85,13 +88,16 @@ func _tree() -> int:
 		var item: int = int(Game._plant_info(i).get("log_item", IDs.I.LOG))
 		if not full.has(item):
 			full[item] = order_left(item) == 0
+			fits[item] = chest_for(item) != null
 		if bool(full[item]):
 			_order_skip = true
 			continue
 		var d: int = dc.x * dc.x + dc.y * dc.y
-		if d < best_d:
+		var room: bool = bool(fits[item])
+		if (room and not best_fits) or (room == best_fits and d < best_d):
 			best_d = d
 			best = i
+			best_fits = room
 	return best
 
 
@@ -164,6 +170,10 @@ func work_why() -> int:
 	if chest_for(int(Game._plant_info(i).get("log_item", IDs.I.LOG))) == null:
 		return Why.CHEST_FULL
 	return Why.NONE
+
+
+func _not_ordered() -> bool:
+	return _found_i >= 0 and order_left(int(Game._plant_info(_found_i).get("log_item", IDs.I.LOG))) < 0
 
 
 func _start_trip() -> void:
