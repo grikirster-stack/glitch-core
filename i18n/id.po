@@ -1217,6 +1217,10 @@ msgid "Радужный кот вышел из ядра."
 msgstr "Kucing Pelangi keluar dari inti."
 
 #: scripts/autoload/game.gd
+msgid "Рыбок хватает на «%s»! Рейсов ручного червя: %d из %d. %s"
+msgstr "Ikanmu cukup untuk “%s”! Perjalanan cacing jinakmu: %d dari %d. %s"
+
+#: scripts/autoload/game.gd
 msgid "Рыбок хватает на навык котика! %s"
 msgstr "Ikanmu cukup untuk keahlian kucing! %s"
 

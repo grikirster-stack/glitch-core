@@ -2464,15 +2464,33 @@ func fish_local(n: int, key: String = "", serial: int = 0, why: String = "") -> 
 	notify(Tr.pack(line, [n, Tr.plural(n, ["рыбка", "рыбки", "рыбок"]), total]), Color(1.0, 0.82, 0.5))
 	if handmade:
 		return true
-	# Хватает на навык котика — подсказать, где учиться (раз за смену).
-	var cheap: int = Skills.cheapest_next(Skills.load_profile(), WormPets.trips_of(local_player))
-	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
-		_skill_hint_day = day_number
-		var shortcut: String = Tr.word("[K] — навыки котика")
-		if UI.touch_on:
-			shortcut = Tr.f("Открой {path}.", {"path": TouchControls.skills_path()})
-		notify(Tr.pack("Рыбок хватает на навык котика! %s", [shortcut]), Color(1.0, 0.9, 0.55))
+	_skill_hint(total)
 	return true
+
+
+## Рыбок хватает на навык котика — подсказать, где учиться (раз за смену). Всё выучено, кроме навыка,
+## которому нужны ещё и рейсы червя, — назвать его и сколько рейсов сделано; снова — когда их
+## прибавится. В игре 23.12.2026 семь навыков были выучены, 225 рыбок лежали без дела, а о «Мастере
+## червей» никто не сказал.
+func _skill_hint(total: int) -> void:
+	if _skill_hint_day == day_number:
+		return
+	var skills: Dictionary = Skills.load_profile()
+	var trips: int = WormPets.trips_of(local_player)
+	var cheap: int = Skills.cheapest_next(skills, trips)
+	var far: String = Skills.short_of_need(skills, trips, total) if cheap == 0 else ""
+	if (far == "" and (cheap == 0 or total < cheap)) or (far != "" and trips == _skill_hint_trips):
+		return
+	_skill_hint_day = day_number
+	var shortcut: String = Tr.word("[K] — навыки котика")
+	if UI.touch_on:
+		shortcut = Tr.f("Открой {path}.", {"path": TouchControls.skills_path()})
+	if far == "":
+		notify(Tr.pack("Рыбок хватает на навык котика! %s", [shortcut]), Color(1.0, 0.9, 0.55))
+		return
+	_skill_hint_trips = trips
+	notify(Tr.pack("Рыбок хватает на «%s»! Рейсов ручного червя: %d из %d. %s", [
+			Tr.word(String(Skills.info(far)["name"])), trips, Skills.next_need(skills, far), shortcut]), Color(1.0, 0.9, 0.55))
 
 
 ## Касса и копилка расходуются в мире, а кошелёк живёт вне сохранений.
@@ -2551,6 +2569,8 @@ var gifts_in_scenario: bool = false
 
 ## Смена, в которую уже подсказали «хватает на навык».
 var _skill_hint_day: int = -1
+## Сколько рейсов червя было, когда подсказали навык, которому не хватает рейсов (-1 — не подсказывали).
+var _skill_hint_trips: int = -1
 
 
 ## Дарит ли этот мир подарки рассвета: в мастерской всё есть и так, у главы свои правила,
