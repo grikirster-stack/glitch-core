@@ -198,13 +198,29 @@ func _limits() -> void:
 			and First.recall(First.DAYS_MAX + 5) == row)
 	First.keep(6, [21, 0, 12, 0, 9, 1])
 	ok("записанная смена не меняется", First.recall(6) == row)
+	# Файл хранит ключи по алфавиту, а не по порядку: забытый мир — и первый, и последний по алфавиту.
 	var run: String = Game.fish_run
-	for i in First.WORLDS_MAX:
-		Game.fish_run = str(1000 + i)
-		First.keep(1, row)
-	ok("последний мир помним", First.recall(1) == row)
+	var wrong: PackedStringArray = []
+	for order in [range(First.WORLDS_MAX + 1), range(First.WORLDS_MAX, -1, -1)]:
+		_put(Profile.default_path(), {})
+		for i in order:
+			Game.fish_run = str(1000 + i)
+			First.keep(1, row)
+		for i in order:
+			Game.fish_run = str(1000 + i)
+			if First.recall(1).is_empty() != (i == order[0]):
+				wrong.append(Game.fish_run)
+	ok("помним %d последних миров, уступил место самый давний" % First.WORLDS_MAX, wrong.is_empty(), " ".join(wrong))
+	# Сюда заходят снова — мир уже не самый давний.
+	Game.fish_run = "1007"
+	First.keep(2, row)
+	Game.fish_run = "2000"
+	First.keep(1, row)
+	Game.fish_run = "1007"
+	var kept: bool = First.recall(1) == row
+	Game.fish_run = "1006"
+	ok("в мир зашли снова — уступил место следующий по давности", kept and First.recall(1).is_empty())
 	Game.fish_run = run
-	ok("давно забытый мир уступил место", First.recall(6).is_empty())
 
 
 # ------------------------------------------------------------------ СТРОКИ

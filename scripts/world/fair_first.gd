@@ -13,6 +13,9 @@ extends RefCounted
 
 const SECTION: String = "fair"
 const KEY: String = "first"
+## Ключи миров от давнего к последнему. Порядок самого словаря для этого не годится: ConfigFile пишет
+## его ключи по алфавиту, и забывался бы не тот мир.
+const RECENT: String = "recent"
 ## Дворы записи по порядку: свой, Снежок, Ириска. На двор — два числа: очки и бонус (last_focus).
 const YARDS: int = 3
 ## Двор ту смену не закрыл.
@@ -65,12 +68,22 @@ static func keep(day: int, row: Array, path: String = "") -> void:
 	order.sort()
 	for old in order.slice(0, maxi(0, order.size() - DAYS_MAX)):
 		days.erase(old)
-	# Мир, в который играют, — последним: забываем те, куда давно не заходили.
-	worlds.erase(key)
 	worlds[key] = days
-	for old in worlds.keys().slice(0, maxi(0, worlds.size() - WORLDS_MAX)):
-		worlds.erase(old)
+	# Мир, в который играют, — последним: забываем те, куда давно не заходили. Мира нет в списке
+	# (файл правили руками) — он и есть самый давний.
+	var listed: Variant = cfg.get_value(SECTION, RECENT, [])
+	var recent: Array = []
+	if listed is Array:
+		for world in listed:
+			if worlds.has(world) and world != key and not recent.has(world):
+				recent.append(world)
+	recent.append(key)
+	recent = recent.slice(maxi(0, recent.size() - WORLDS_MAX))
+	for world in worlds.keys():
+		if not recent.has(world):
+			worlds.erase(world)
 	cfg.set_value(SECTION, KEY, worlds)
+	cfg.set_value(SECTION, RECENT, recent)
 	Profile.store(cfg, path)
 
 
