@@ -11100,6 +11100,7 @@ msgid "за %s"
 msgstr "%s karşılığı"
 
 #: scripts/entities/player.gd
+#: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
 msgid "клетка"
@@ -21403,6 +21404,10 @@ msgstr "Defterde zaten %d planın var — birini sil, yer açılsın."
 msgid "В этой схеме нет блоков — кода не получилось."
 msgstr "Bu planda blok yok — kod oluşmadı."
 
+#: scripts/ui/scheme_book.gd
+msgid "ВСЕ СХЕМЫ"
+msgstr "TÜM PLANLAR"
+
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Включены оба рычага — луч проходит, дверь открыта. Один — закрыта."
@@ -22017,6 +22022,10 @@ msgid "Построить по схеме"
 msgstr "Plana göre kur"
 
 #: scripts/ui/scheme_book.gd
+msgid "Призрак схемы «%s» встал к твоей постройке: %s — %s. Нажимай на призраки: блоки встанут и настроятся сами!"
+msgstr "“%s” hayaleti yapına eklendi: %s — %s. Hayaletlere dokun: bloklar yerine oturur ve kendi ayarlanır!"
+
+#: scripts/ui/scheme_book.gd
 msgid "Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
 msgstr "“%s” hayaleti yanında. Hayaletlere dokun: doğru blok yerine oturur ve kendi ayarlanır!"
 
@@ -22077,6 +22086,10 @@ msgstr "Şalteri indir — kedi bir sıra kazar, flaşör de onu alttaki sıraya
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
 msgstr "Yakında mantık bloğu yok. Bir devre kur ve yanında dur."
+
+#: scripts/ui/scheme_book.gd
+msgid "СЕЙЧАС ПРИГОДИТСЯ"
+msgstr "ŞİMDİ İŞE YARAR"
 
 #: scripts/ui/scheme_book.gd
 msgid "СХЕМЫ ЭТОГО МИРА"
@@ -22280,6 +22293,11 @@ msgstr "Kutu dolmadıysa kurmalı kedi eşyaları sandıktan kendisi taşır."
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
 msgstr "ışın mantığı: ne nereye konur"
+
+#: scripts/ui/scheme_book.gd
+#: scripts/world/farm_board.gd
+msgid "рядом"
+msgstr "yakında"
 
 #: scripts/ui/scheme_book.gd
 msgid "‹ Журнал"
@@ -24800,10 +24818,6 @@ msgid "рыбок не пришло"
 msgstr "balık gelmedi"
 
 #: scripts/world/farm_board.gd
-msgid "рядом"
-msgstr "yakında"
-
-#: scripts/world/farm_board.gd
 msgid "рядом нет воды: переставь удочку к берегу"
 msgstr "yakında su yok: oltayı kıyıya taşı"
 
@@ -26230,6 +26244,50 @@ msgstr "damarlar %d derinlikten başlar, sen %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "burada kazılmaz — oku izle"
 
+#: scripts/world/scheme_advice.gd
+msgid "Журнал → «Тетрадь схем»"
+msgstr "Defter → “Plan defteri”"
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Луч позовёт работника к верстаку."
+msgstr "Sipariş tamam değil. Işın bir işçiyi masaya çağırır."
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Пусть вещи возит заводной котик."
+msgstr "Sipariş tamam değil. Eşyaları kurmalı kedi taşısın."
+
+#: scripts/world/scheme_advice.gd
+msgid "Из копилки унесли рыбок: %d. Замок отдаст меньше."
+msgstr "Kumbaradan çalınan balık: %d. Kilit varsa daha az gider."
+
+#: scripts/world/scheme_advice.gd
+msgid "Копилка полна: новый улов класть некуда."
+msgstr "Kumbara doldu: yeni av sığmıyor."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
+msgstr "Gece çalışma masası durur. Saklanan güneş onu uyandırır."
+
+#: scripts/world/scheme_advice.gd
+msgid "Поможет схема «%s»: %s"
+msgstr "Bu plan yardım eder: “%s” — %s"
+
+#: scripts/world/scheme_advice.gd
+msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
+msgstr "Gölette balık az: %d / %d. Bırak çoğalsın."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты глубоко: тут много руды, и котик накопает её сам."
+msgstr "Çok derindesin: burada çok cevher var, kedi kendi kazar."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу."
+msgstr "Panayırda geridesin. Işın satıcıyı hemen çağırır."
+
+#: scripts/world/scheme_advice.gd
+msgid "тетрадь схем, [N]"
+msgstr "plan defteri, [N]"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "kodda oyunun bu sürümünün bildiği blok yok"
@@ -26651,6 +26709,10 @@ msgstr "Yük toplandı · depo panosunu aç"
 #: scripts/world/voyage.gd
 msgid "Груза не хватает: %s."
 msgstr "Yük yetmiyor: %s."
+
+#: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Ağaçlar uzakta · bir tohum dik"
 
 #: scripts/world/voyage.gd
 msgid "Деревянный форт"

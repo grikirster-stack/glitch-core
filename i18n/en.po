@@ -11100,6 +11100,7 @@ msgid "за %s"
 msgstr "for %s"
 
 #: scripts/entities/player.gd
+#: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
 msgid "клетка"
@@ -21403,6 +21404,10 @@ msgstr "The notebook already has %d of your blueprints — delete one to make ro
 msgid "В этой схеме нет блоков — кода не получилось."
 msgstr "This blueprint has no blocks, so there's no code."
 
+#: scripts/ui/scheme_book.gd
+msgid "ВСЕ СХЕМЫ"
+msgstr "ALL BLUEPRINTS"
+
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Включены оба рычага — луч проходит, дверь открыта. Один — закрыта."
@@ -22017,6 +22022,10 @@ msgid "Построить по схеме"
 msgstr "Build from blueprint"
 
 #: scripts/ui/scheme_book.gd
+msgid "Призрак схемы «%s» встал к твоей постройке: %s — %s. Нажимай на призраки: блоки встанут и настроятся сами!"
+msgstr "The ghost of “%s” joined your building: %s — %s. Tap the ghosts: the blocks go in and set themselves up!"
+
+#: scripts/ui/scheme_book.gd
 msgid "Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
 msgstr "The ghost of “%s” is next to you. Tap the ghosts: the right block goes in and sets itself up!"
 
@@ -22077,6 +22086,10 @@ msgstr "Lever down — the kitty digs a row, and the blinker sends it to the nex
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
 msgstr "No logic blocks nearby. Build a circuit and stand next to it."
+
+#: scripts/ui/scheme_book.gd
+msgid "СЕЙЧАС ПРИГОДИТСЯ"
+msgstr "USEFUL NOW"
 
 #: scripts/ui/scheme_book.gd
 msgid "СХЕМЫ ЭТОГО МИРА"
@@ -22280,6 +22293,11 @@ msgstr "Box not full: the clockwork kitty hauls things from the chest by itself.
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
 msgstr "beam logic: what goes where"
+
+#: scripts/ui/scheme_book.gd
+#: scripts/world/farm_board.gd
+msgid "рядом"
+msgstr "nearby"
 
 #: scripts/ui/scheme_book.gd
 msgid "‹ Журнал"
@@ -24800,10 +24818,6 @@ msgid "рыбок не пришло"
 msgstr "no fish came in"
 
 #: scripts/world/farm_board.gd
-msgid "рядом"
-msgstr "nearby"
-
-#: scripts/world/farm_board.gd
 msgid "рядом нет воды: переставь удочку к берегу"
 msgstr "no water nearby: move the rod to the shore"
 
@@ -26230,6 +26244,50 @@ msgstr "veins from depth %d, you are at %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "can't dig here — follow the arrow"
 
+#: scripts/world/scheme_advice.gd
+msgid "Журнал → «Тетрадь схем»"
+msgstr "Journal → “Blueprint notebook”"
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Луч позовёт работника к верстаку."
+msgstr "The order is not filled. A beam will call a worker to the bench."
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Пусть вещи возит заводной котик."
+msgstr "The order is not filled. Let the clockwork kitty haul the goods."
+
+#: scripts/world/scheme_advice.gd
+msgid "Из копилки унесли рыбок: %d. Замок отдаст меньше."
+msgstr "Fish stolen from the bank: %d. A lock gives up fewer."
+
+#: scripts/world/scheme_advice.gd
+msgid "Копилка полна: новый улов класть некуда."
+msgstr "The fish bank is full: no room for a new catch."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
+msgstr "The bench rests at night. Stored sunlight will wake it."
+
+#: scripts/world/scheme_advice.gd
+msgid "Поможет схема «%s»: %s"
+msgstr "This blueprint helps: “%s” — %s"
+
+#: scripts/world/scheme_advice.gd
+msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
+msgstr "Few fish in the pond: %d of %d. Let them grow."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты глубоко: тут много руды, и котик накопает её сам."
+msgstr "You are deep: lots of ore here, and the kitty can dig it for you."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу."
+msgstr "You are behind at the fair. A beam will call the seller at once."
+
+#: scripts/world/scheme_advice.gd
+msgid "тетрадь схем, [N]"
+msgstr "blueprint notebook, [N]"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "the code has no blocks this version of the game knows"
@@ -26651,6 +26709,10 @@ msgstr "Cargo gathered · open the storage board"
 #: scripts/world/voyage.gd
 msgid "Груза не хватает: %s."
 msgstr "Not enough cargo: %s."
+
+#: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Trees are far · plant a seed"
 
 #: scripts/world/voyage.gd
 msgid "Деревянный форт"

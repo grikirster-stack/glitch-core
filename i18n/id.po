@@ -11092,6 +11092,7 @@ msgid "за %s"
 msgstr "seharga %s"
 
 #: scripts/entities/player.gd
+#: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
 msgid "клетка"
@@ -21383,6 +21384,10 @@ msgstr "Buku sudah berisi %d rancanganmu — hapus satu agar ada tempat."
 msgid "В этой схеме нет блоков — кода не получилось."
 msgstr "Rancangan ini tak punya balok — kodenya tak bisa dibuat."
 
+#: scripts/ui/scheme_book.gd
+msgid "ВСЕ СХЕМЫ"
+msgstr "SEMUA RANCANGAN"
+
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Включены оба рычага — луч проходит, дверь открыта. Один — закрыта."
@@ -21997,6 +22002,10 @@ msgid "Построить по схеме"
 msgstr "Bangun dari rancangan"
 
 #: scripts/ui/scheme_book.gd
+msgid "Призрак схемы «%s» встал к твоей постройке: %s — %s. Нажимай на призраки: блоки встанут и настроятся сами!"
+msgstr "Hantu “%s” menempel ke bangunanmu: %s — %s. Ketuk hantunya: balok terpasang dan diatur sendiri!"
+
+#: scripts/ui/scheme_book.gd
 msgid "Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
 msgstr "Hantu “%s” ada di dekatmu. Ketuk hantunya: balok yang tepat terpasang dan diatur sendiri!"
 
@@ -22057,6 +22066,10 @@ msgstr "Tuas ke bawah — kucing menggali satu baris, lampu kedip mengirimnya ke
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
 msgstr "Tak ada balok logika di dekatmu. Bangun rangkaian dan berdiri di sampingnya."
+
+#: scripts/ui/scheme_book.gd
+msgid "СЕЙЧАС ПРИГОДИТСЯ"
+msgstr "BERGUNA SEKARANG"
 
 #: scripts/ui/scheme_book.gd
 msgid "СХЕМЫ ЭТОГО МИРА"
@@ -22260,6 +22273,11 @@ msgstr "Kotak belum penuh: kucing mekanis membawa barang dari peti sendiri."
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
 msgstr "logika sinar: apa dipasang di mana"
+
+#: scripts/ui/scheme_book.gd
+#: scripts/world/farm_board.gd
+msgid "рядом"
+msgstr "di dekat"
 
 #: scripts/ui/scheme_book.gd
 msgid "‹ Журнал"
@@ -24779,10 +24797,6 @@ msgid "рыбок не пришло"
 msgstr "tak ada ikan masuk"
 
 #: scripts/world/farm_board.gd
-msgid "рядом"
-msgstr "di dekat"
-
-#: scripts/world/farm_board.gd
 msgid "рядом нет воды: переставь удочку к берегу"
 msgstr "tak ada air di dekatnya: pindahkan joran ke tepi"
 
@@ -26207,6 +26221,50 @@ msgstr "urat mulai kedalaman %d, kamu di %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "tidak bisa menggali di sini — ikuti panah"
 
+#: scripts/world/scheme_advice.gd
+msgid "Журнал → «Тетрадь схем»"
+msgstr "Jurnal → “Buku rancangan”"
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Луч позовёт работника к верстаку."
+msgstr "Pesanan belum penuh. Sinar akan memanggil pekerja ke meja kerja."
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Пусть вещи возит заводной котик."
+msgstr "Pesanan belum penuh. Biar kucing mekanis yang mengangkut barang."
+
+#: scripts/world/scheme_advice.gd
+msgid "Из копилки унесли рыбок: %d. Замок отдаст меньше."
+msgstr "Ikan dicuri dari celengan: %d. Dengan gembok lebih sedikit."
+
+#: scripts/world/scheme_advice.gd
+msgid "Копилка полна: новый улов класть некуда."
+msgstr "Celengan penuh: tangkapan baru tidak muat."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
+msgstr "Malam hari meja kerja diam. Simpanan matahari membangunkannya."
+
+#: scripts/world/scheme_advice.gd
+msgid "Поможет схема «%s»: %s"
+msgstr "Rancangan ini membantu: “%s” — %s"
+
+#: scripts/world/scheme_advice.gd
+msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
+msgstr "Ikan di kolam sedikit: %d dari %d. Biarkan bertambah."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты глубоко: тут много руды, и котик накопает её сам."
+msgstr "Kamu jauh di bawah: banyak bijih, dan kucing bisa menggalinya."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу."
+msgstr "Kamu tertinggal di bazar. Sinar akan langsung memanggil penjual."
+
+#: scripts/world/scheme_advice.gd
+msgid "тетрадь схем, [N]"
+msgstr "buku rancangan, [N]"
+
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
 msgstr "kode tak berisi balok yang dikenal versi permainan ini"
@@ -26628,6 +26686,10 @@ msgstr "Muatan terkumpul · buka papan gudang"
 #: scripts/world/voyage.gd
 msgid "Груза не хватает: %s."
 msgstr "Muatan kurang: %s."
+
+#: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Pohon jauh · tanam benih"
 
 #: scripts/world/voyage.gd
 msgid "Деревянный форт"

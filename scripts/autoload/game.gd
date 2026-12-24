@@ -230,6 +230,7 @@ func reset_run() -> void:
 		b.queue_free()
 	village = Village.fresh_state()
 	_village_hinted = false
+	SchemeAdvice.reset()
 	village_warmth = 0
 	flora = []
 	_flora_t.resize(0)
@@ -308,6 +309,7 @@ func _process(delta: float) -> void:
 	_tick_murosaur(delta)
 	_tick_city_salute(delta)
 	_tick_village_hint()
+	SchemeAdvice.tick(delta)   # какая схема из тетради поможет двору сейчас
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
 	Chronicle.tick(delta)
