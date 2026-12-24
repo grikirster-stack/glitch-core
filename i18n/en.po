@@ -21648,13 +21648,13 @@ msgstr "For the night the worker takes one more fish. No work or fish running lo
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забери руду и перенеси пульт: в новом месте он начнёт снова."
-msgstr "Collect the ore and move the console: in a new spot it will start again."
+msgid "Забрал руду — пианино молчит. Поставь схему на дно забоя, и он начнёт снова."
+msgstr "Took the ore and the piano is silent. Put the blueprint on the pit floor, and it will start again."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забрал руду — пианино молчит. Перенеси пульт, и он начнёт снова."
-msgstr "Took the ore — the piano goes quiet. Move the console and the kitty starts again."
+msgid "Забрал руду — ставь схему на дно забоя, там готовая ниша. Спускайся вдоль стенки: падать больно."
+msgstr "Took the ore? Put the blueprint on the pit floor, the niche there is ready. Go down along the wall: falling hurts."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd

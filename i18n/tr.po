@@ -21648,13 +21648,13 @@ msgstr "Gece için işçi bir balık daha alır. İş yoksa ya da balık azsa uy
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забери руду и перенеси пульт: в новом месте он начнёт снова."
-msgstr "Cevheri al ve konsolu taşı: yeni yerde yeniden başlar."
+msgid "Забрал руду — пианино молчит. Поставь схему на дно забоя, и он начнёт снова."
+msgstr "Cevheri aldın, piyano sustu. Planı çukurun dibine kur, yeniden başlasın."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забрал руду — пианино молчит. Перенеси пульт, и он начнёт снова."
-msgstr "Cevheri aldın — piyano susar. Konsolu taşı, yeniden başlar."
+msgid "Забрал руду — ставь схему на дно забоя, там готовая ниша. Спускайся вдоль стенки: падать больно."
+msgstr "Cevheri aldın mı? Planı çukurun dibine kur, yeri hazır. Duvar boyunca in: düşmek acıtır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd

@@ -21628,13 +21628,13 @@ msgstr "Untuk malam pekerja mengambil satu ikan lagi. Tak ada kerja atau ikan me
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забери руду и перенеси пульт: в новом месте он начнёт снова."
-msgstr "Ambil bijihnya dan pindahkan konsol: di tempat baru ia mulai lagi."
+msgid "Забрал руду — пианино молчит. Поставь схему на дно забоя, и он начнёт снова."
+msgstr "Bijih diambil, piano diam. Pasang rancangan di dasar galian, dan ia akan mulai lagi."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забрал руду — пианино молчит. Перенеси пульт, и он начнёт снова."
-msgstr "Bijih diambil — piano diam. Pindahkan konsol, dan ia mulai lagi."
+msgid "Забрал руду — ставь схему на дно забоя, там готовая ниша. Спускайся вдоль стенки: падать больно."
+msgstr "Bijih sudah diambil? Pasang rancangan di dasar galian, ruangnya sudah siap. Turun menyusuri dinding: jatuh itu sakit."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd

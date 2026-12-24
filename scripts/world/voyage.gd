@@ -90,6 +90,10 @@ const FAR_TREE: int = 100
 const MAKE_DEPTH: int = 2
 ## Груз в рюкзаке: как часто смотреть, не собрана ли строка списка, с.
 const CARGO_LOOK: float = 0.5
+## Строка груза лежит в рюкзаке целиком, а груз не растёт столько секунд игры — «Неси груз на склад»
+## и вдали от доски. Не глубже CARGO_REMIND_DEEP клеток: спустившегося за рудой не отзывать.
+const CARGO_REMIND: float = 60.0
+const CARGO_REMIND_DEEP: int = 6
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
 const CARGO_NAMES: int = 2
 ## Сдать груз (put_cargo) можно не дальше стольких px от доски: окно склада закрывается на 90, остальное —
@@ -196,6 +200,8 @@ var store_step: int = IDs.I.NONE
 var _cargo_goal: int = IDs.I.NONE
 var _cargo_grew: float = -INF
 var _cargo_sum: Dictionary = {}
+## Когда в последний раз выросла любая недобранная строка груза (Game.game_time).
+var _cargo_moved: float = 0.0
 ## Строки груза, о которых уже сказано «хватит», и список, к которому это относится.
 var _cargo_told: Dictionary = {}
 var _cargo_list: int = 0
@@ -310,6 +316,7 @@ func reset_world() -> void:
 	_cargo_goal = IDs.I.NONE
 	_cargo_grew = -INF
 	_cargo_sum = {}
+	_cargo_moved = 0.0
 	_cargo_told = {}
 	_cargo_list = 0
 	_link_title = ""
@@ -545,9 +552,13 @@ func _cargo_pick() -> int:
 	var first: int = IDs.I.NONE
 	var other: int = IDs.I.NONE
 	var planted: int = IDs.I.NONE   # брёвна: посаженного у склада хватит — ждать, пока вырастет, незачем
+	if _cargo_sum.is_empty():
+		_cargo_moved = now
 	for id in cargo_need:
 		var total: int = _cargo_total(int(id))
 		sums[id] = total
+		if total > int(_cargo_sum.get(id, total)) and int(_cargo_sum[id]) < int(cargo_need[id]):
+			_cargo_moved = now
 		if total >= int(cargo_need[id]):
 			continue
 		if int(id) == IDs.I.LOG and total + _growing_logs(board_cell) >= int(cargo_need[id]):
@@ -588,6 +599,22 @@ func _cargo_carry() -> bool:
 		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
 		var bag: int = _in_bag(int(id))
 		if short > 0 and bag > 0 and (full or bag >= short):
+			return true
+	return false
+
+
+## Готовая строка лежит в рюкзаке, а сбор груза встал: позвать к доске и издалека. В игре ребёнка
+## 23.12.2026 брёвна (30 из 30) и руда (8 из 8) были собраны, хозяйство стояло далеко от лагеря — «Неси
+## груз на склад» показалось на две секунды, готовое ушло на постройки, склад остался 0 из 7.
+func _cargo_waits() -> bool:
+	if Game.game_time - _cargo_moved < CARGO_REMIND:
+		return false
+	var here: Vector2i = World.world_to_cell(Game.player.global_position)
+	if here.y - World.surface[clampi(here.x, 0, World.W - 1)] > CARGO_REMIND_DEEP:
+		return false
+	for id in cargo_need:
+		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
+		if short > 0 and _in_bag(int(id)) >= short:
 			return true
 	return false
 
@@ -2029,7 +2056,10 @@ func card(always: bool = false) -> Dictionary:
 			var pick: int = _cargo_pick()
 			if pick != IDs.I.NONE and not _cargo_carry():
 				var farm_step: Dictionary = _farm_beside("cargo|" + tb, _cargo_gathered())
-				return farm_step if not farm_step.is_empty() else _cargo_card(pick, title)
+				if not farm_step.is_empty():
+					return farm_step
+				if not _cargo_waits():
+					return _cargo_card(pick, title)
 		var bag: String = _cargo_in_bag()
 		# Порт созвездия: это не стройка котолёта, а билет на готовый рейс.
 		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",   # i18n: таблица
