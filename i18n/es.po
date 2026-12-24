@@ -18173,6 +18173,10 @@ msgid "Тапни — съесть"
 msgstr "Toca — comer"
 
 #: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "¡Una sombra cerca! Clic en ella: dale un zarpazo"
+
+#: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
 msgstr "Cable: [E] en un poste — tenderlo hasta el poste más cercano"
 
@@ -18247,10 +18251,6 @@ msgstr "La granja te llama: %d. Clic o [J]: diario, página «Granja»"
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Colores encontrados: %d de 7"
-
-#: scripts/ui/hud.gd
-msgid "Тень рядом! ЛКМ по ней — бить лапой"
-msgstr "¡Una sombra cerca! Clic en ella: dale un zarpazo"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
@@ -18827,12 +18827,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "El candado está puesto: los trabajadores, el puesto y el cohete no tocan este cofre: ni sacan ni guardan."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Cerrado. La habilidad «Mochila grande» abre %d casillas más: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Cómo usarlo: en el diario, pestaña «Hallazgos»"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Clic"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Clic: a las habilidades"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19074,6 +19082,10 @@ msgstr "QUÉ GUARDAR: una cosa y un número"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "GUSANO — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "Lo que el gatito aprende por peces: cavar y correr más rápido, llevar más, cansarse menos."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"

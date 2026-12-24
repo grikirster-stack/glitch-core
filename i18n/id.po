@@ -18156,6 +18156,10 @@ msgid "Тапни — съесть"
 msgstr "Ketuk — makan"
 
 #: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "Ada bayangan! Klik untuk memukulnya"
+
+#: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
 msgstr "Kabel: [E] di tiang — rentangkan ke tiang terdekat"
 
@@ -18230,10 +18234,6 @@ msgstr "Kebun memanggil: %d. Klik atau [J] — jurnal, halaman “Kebun”"
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
-
-#: scripts/ui/hud.gd
-msgid "Тень рядом! ЛКМ по ней — бить лапой"
-msgstr "Ada bayangan! Klik untuk memukulnya"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
@@ -18810,12 +18810,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "Gembok terpasang: pekerja, lapak, dan roket tak menyentuh peti ini — tak mengambil, tak menaruh."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Terkunci. Keahlian “Ransel Besar” membuka %d kotak lagi: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Cara pakai — di jurnal, tab “Temuan”"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Klik"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Klik — ke keahlian"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19057,6 +19065,10 @@ msgstr "YANG DISIMPAN — barang dan angka"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "CACING — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "Yang bisa dipelajari kucing dengan ikan: menggali dan berlari lebih cepat, membawa lebih banyak, lebih jarang lelah."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
