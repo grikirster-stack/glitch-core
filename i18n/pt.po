@@ -1484,6 +1484,7 @@ msgstr "magenta"
 msgid "руды %d"
 msgstr "minério %d"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
@@ -1492,6 +1493,7 @@ msgstr "minério %d"
 #: scripts/machines/ski_rental.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -6550,6 +6552,7 @@ msgid "Сырьё"
 msgstr "Matérias-primas"
 
 #: scripts/core/craft_cats.gd
+#: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
 #: scripts/world/farm_goal.gd
 msgid "Хозяйство"
@@ -25183,6 +25186,7 @@ msgstr "caixa de correio cheia: recolha os peixes ou libere espaço no cofrinho"
 msgid "ящику нужен работник"
 msgstr "a caixa precisa de um trabalhador"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
 #: scripts/world/farm_goal.gd
 msgid "%s станет быстрее: %d %s из копилок"
 msgstr "%s vai ficar mais rápido: %d %s dos cofrinhos"
@@ -26623,6 +26627,10 @@ msgstr "Falta pedra para a carga: %d. O gatinho cava sozinho."
 #: scripts/world/scheme_advice.gd
 msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
 msgstr "À noite a bancada para. O sol guardado vai acordá-la."
+
+#: scripts/world/scheme_advice.gd
+msgid "Пироги не набраны. Плоды в печку отнесёт заводной котик."
+msgstr "Faltam tortas. O gatinho de corda leva as frutas ao forno."
 
 #: scripts/world/scheme_advice.gd
 msgid "Поможет схема «%s»: %s"

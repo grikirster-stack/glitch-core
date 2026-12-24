@@ -30,6 +30,7 @@ const LOCK: String = "Копилка под замком"   # i18n: нет
 const FULL: String = "Копилка полна"   # i18n: нет
 const ORDER: String = "Заказ зовёт"   # i18n: нет
 const HAUL: String = "Заводной подвоз"   # i18n: нет
+const BAKE: String = "Заводная пекарня"   # i18n: нет
 const RACE: String = "Соперник впереди"   # i18n: нет
 const MINER: String = "Заводной шахтёр"   # i18n: нет
 const CALL: String = "Шахтёр зовёт"   # i18n: нет
@@ -60,6 +61,7 @@ static func picks(hero) -> Array:
 	_lock(out, yard, hero)
 	_full(out, yard)
 	_order(out, yard, hero)
+	_bake(out, yard, hero)
 	_race(out, yard, hero)
 	_call(out, yard, hero)
 	_feed(out, yard)
@@ -80,7 +82,7 @@ static func _yard(hero) -> Dictionary:
 			# Ничья копилка — «своя» каждому: это чужой двор на карте, а не хозяйство героя.
 			if int(m.get("owner_uid")) < 0 or not m.mine(hero):
 				continue
-		elif not (kind in ["Clockwork", "Accumulator", "Burner"]):
+		elif not (kind in ["Clockwork", "Accumulator", "Burner", "Oven"]):
 			continue
 		if not out.has(kind):
 			out[kind] = []
@@ -183,6 +185,32 @@ static func _order(out: Array, yard: Dictionary, hero) -> void:
 			return
 		if box.carrier.worker <= 0 and _asks(box, func(id: int) -> bool: return _stocked(box, id, hero)):
 			_add(out, HAUL, Tr.s("Заказ не набран. Пусть вещи возит заводной котик."), box.cell)
+			return
+
+
+## Заказаны пироги, печка своя, а пульта заводного котика рядом нет — плоды в неё носит сам хозяин.
+## Готовые пироги лежат в сундуке — их дело возить, а не печь (HAUL).
+static func _bake(out: Array, yard: Dictionary, hero) -> void:
+	var pies: Callable = func(id: int) -> bool:
+		return id in [IDs.I.PIE, IDs.I.APPLE_PIE]
+	var asked: bool = false
+	for m in yard.get("OrderBox", []):
+		var box: OrderBox = m
+		if box.sense_low() and _asks(box, func(id: int) -> bool: return pies.call(id) and not _stocked(box, id, hero)):
+			asked = true
+			break
+	if not asked:
+		return
+	for m in yard.get("Oven", []):
+		var oven: Oven = m
+		if not GhostPlan.own(oven, hero):
+			continue
+		var served: bool = false
+		for c in yard.get("Clockwork", []):
+			var d: Vector2i = ((c as ClockworkConsole).cell - oven.cell).abs()
+			served = served or maxi(d.x, d.y) <= NEAR
+		if not served:
+			_add(out, BAKE, Tr.s("Пироги не набраны. Плоды в печку отнесёт заводной котик."), oven.cell)
 			return
 
 
