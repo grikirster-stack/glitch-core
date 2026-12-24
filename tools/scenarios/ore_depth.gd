@@ -8,6 +8,8 @@ extends ScenarioBase
 ##    под фундаментом — тоже, пока он между ней и котиком: «копай вбок», обошёл — стрелка;
 ##  * на мостовой Мурграда копать нельзя — «иди по стрелке» к краю, за краем — снова глубина;
 ##  * из забоя под мостовой к жителю — вбок из-под неё, потом вверх, а не в фундамент;
+##  * до новой глубокой жилы копать дольше, чем вернуться к виденной, — «знакомая жила», стрелка на траву
+##    над ней; мелкую руду, жилу под мостовой и ту, что не ближе новой, не вспоминает (#1516);
 ##  * груз котолёта и топливо дуги ведут одинаково; поиск — быстрый;
 ##  * кристалл нужен трём дугам: в шахте карточка просит сразу три, у ядра — ведёт зажигать.
 
@@ -24,6 +26,7 @@ func run() -> void:
 	World.explored.fill(0)
 	_depths(x, top)
 	_seen(x, top)
+	_far(x, top)
 	_street(x, top)
 	_from_under(x, top)
 	_cards(x, top)
@@ -39,6 +42,7 @@ func _stand(x: int, y: int) -> void:
 	player.global_position = World.cell_to_world(Vector2i(x, y))
 	OreGoal._asked.clear()
 	OreGoal._left.clear()
+	OreGoal._far.clear()
 
 
 func _open(c: Vector2i, on: int) -> void:
@@ -96,6 +100,58 @@ func _seen(x: int, top: int) -> void:
 	var each: int = int((Time.get_ticks_usec() - t0) / 20.0)
 	ok("поиск по открытому миру — быстрый (раз в секунду)", each < 3000, "%d мкс" % each)
 	World.explored.fill(0)
+
+
+## Кристалл у лагеря котик видел, а сам уже в Мурграде: вернуться быстрее, чем рыть шахту на шестьдесят клеток.
+func _far(x: int, top: int) -> void:
+	var item: int = IDs.I.CRYSTAL
+	var deep: int = OreGoal.depth_from(item, x)
+	var fx: int = x - 150
+	var ftop: int = World.surface[fx]
+	var rects0: Array[Rect2i] = World.protected_rects.duplicate()
+	World.protected_rects.clear()
+	var c: Vector2i = Vector2i(fx, ftop + 20)
+	var was: int = World.get_tile_v(c)
+	World.set_tile(c.x, c.y, IDs.T.CRYSTAL_ORE)
+	_stand(x, top)
+	ok("дальняя жила в тумане — о ней ни слова", OreGoal.aim_at(player, item) == Vector2.INF
+			and OreGoal.words(player, item).begins_with("жилы — с глубины "))
+	_open(c, 1)
+	_stand(x, top)
+	ok("видел её — «знакомая жила», стрелка на траву над ней", OreGoal.words(player, item) == "знакомая жила — иди по стрелке"
+			and OreGoal.aim_at(player, item) == World.cell_to_world(Vector2i(fx, ftop - 1)),
+			"%s, %s" % [OreGoal.words(player, item), OreGoal.aim_at(player, item)])
+	_stand(fx + 3, ftop - 1)
+	ok("пришёл — стрелка на саму жилу", OreGoal.aim_at(player, item) == World.cell_to_world(c)
+			and OreGoal.words(player, item) == "жила уже видна — иди по стрелке")
+	_stand(x, top + deep - 20)
+	ok("в шахте, до глубины двадцать клеток — копай дальше", OreGoal.words(player, item).begins_with("жилы — с глубины "))
+	World.protected_rects.append(Rect2i(fx - 5, ftop, 11, 3))
+	_stand(x, top)
+	ok("жила под мостовой — не вспоминает", OreGoal.far_vein(player, item).x < 0)
+	World.protected_rects.clear()
+	World.set_tile(c.x, c.y, was)
+	_open(c, 0)
+	var low: Vector2i = Vector2i(fx, ftop + deep)
+	var low_was: int = World.get_tile_v(low)
+	World.set_tile(low.x, low.y, IDs.T.CRYSTAL_ORE)
+	_open(low, 1)
+	_stand(x, top)
+	ok("жила на той же глубине — ближе новая", OreGoal.far_vein(player, item).x < 0)
+	World.set_tile(low.x, low.y, IDs.T.COPPER_ORE)
+	_stand(x, top)
+	ok("медь мелкая — не вспоминает", OreGoal.far_vein(player, IDs.I.COPPER_ORE).x < 0)
+	World.set_tile(low.x, low.y, low_was)
+	World.explored.fill(1)
+	var t0: int = Time.get_ticks_usec()
+	for k in 5:
+		OreGoal._far.clear()
+		OreGoal.far_vein(player, item)
+	var each: int = int((Time.get_ticks_usec() - t0) / 5.0)
+	ok("поиск по всему миру — быстрый (раз в секунду)", each < 6000, "%d мкс" % each)
+	World.explored.fill(0)
+	World.protected_rects = rects0
+	OreGoal._far.clear()
 
 
 ## Нора Уголька: медь под полом, который не копается. Из норы — «копай вбок», сбоку от пола — стрелка.

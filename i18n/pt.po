@@ -26283,6 +26283,10 @@ msgid "здесь копать нельзя — иди по стрелке"
 msgstr "aqui não dá para cavar: siga a seta"
 
 #: scripts/world/ore_goal.gd
+msgid "знакомая жила — иди по стрелке"
+msgstr "veio conhecido: siga a seta"
+
+#: scripts/world/ore_goal.gd
 msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"
 msgstr "os bolsões ficam perto do acampamento, na profundidade %d–%d, você em %d"
 

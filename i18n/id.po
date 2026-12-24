@@ -26260,6 +26260,10 @@ msgid "здесь копать нельзя — иди по стрелке"
 msgstr "tidak bisa menggali di sini — ikuti panah"
 
 #: scripts/world/ore_goal.gd
+msgid "знакомая жила — иди по стрелке"
+msgstr "urat yang sudah dikenal — ikuti panah"
+
+#: scripts/world/ore_goal.gd
 msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"
 msgstr "kantongnya dekat kemah, di kedalaman %d–%d, kamu di %d"
 
