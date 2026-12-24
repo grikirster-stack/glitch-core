@@ -14474,6 +14474,10 @@ msgid "спит до рассвета"
 msgstr "duerme hasta el amanecer"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "duerme: este sitio está fuera de las zonas de las alcancías"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "duerme: faltan peces para la noche"
 

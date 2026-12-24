@@ -14457,6 +14457,10 @@ msgid "спит до рассвета"
 msgstr "tidur sampai fajar"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "tidur: tempat ini di luar zona celengan"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "tidur: ikan kurang untuk malam"
 
