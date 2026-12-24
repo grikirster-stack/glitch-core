@@ -18061,6 +18061,10 @@ msgid "Тапай по ней"
 msgstr "Toque nela várias vezes"
 
 #: scripts/ui/hud.gd
+msgid "Тапай по тени · бей её лапой"
+msgstr "Toque na sombra · dê uma patada"
+
+#: scripts/ui/hud.gd
 msgid "Тапай по червю · или отойди от него"
 msgstr "Toque na minhoca · ou se afaste"
 
@@ -18243,6 +18247,10 @@ msgstr "A fazenda está chamando: %d. Clique ou [J] — diário, página “Faze
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Cores encontradas: %d de 7"
+
+#: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "Sombra por perto! Clique nela: dê uma patada"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"

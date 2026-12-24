@@ -93,6 +93,8 @@ const USE_KEY_SLOP: float = 12.0
 var player = null   ## Ссылка на игрока без статического типа (иначе цикл зависимостей).
 var notes: Array = []          ## [{text, color, ttl}]
 var damage_flash: float = 0.0
+## Сколько ещё помнить, что героя ранили, с (_shadow_threat).
+var hurt_t: float = 0.0
 ## Ячейка хотбара подпрыгивает, когда в неё попал предмет: видно, куда он делся.
 ## slot_pop[i] — секунд осталось; _slot_seen — что лежало в ячейках кадр назад.
 const SLOT_POP_TIME: float = 0.24
@@ -286,6 +288,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_NINJA: TOUCH_NINJA,
 	HINT_WORM_LAMP: TOUCH_WORM_LAMP,
 	HINT_WORM_HIT: TOUCH_WORM_HIT,
+	HINT_SHADOW: TOUCH_SHADOW,
 	# Обе подсказки целиком доходят до _touch_plate_fit: пояснение после « · » можно
 	# отбросить, только если мало места. На широком экране видно и куда целиться.
 	HINT_THROW: TOUCH_THROW,
@@ -539,6 +542,13 @@ const TOUCH_WORM_HIT: String = "Тапай по червю · или отойд�
 const WORM_HINT_REACH: float = 160.0
 ## Ближе этого (и пока кусает) строка о черве важнее любой цели E, px.
 const WORM_HINT_CLOSE: float = 56.0
+## Тень гонится за героем или уже ударила (#1516): лапой она рассеивается за один–пять взмахов.
+const HINT_SHADOW: String = "Тень рядом! ЛКМ по ней — бить лапой"   # i18n: таблица
+const TOUCH_SHADOW: String = "Тапай по тени · бей её лапой"   # i18n: таблица
+## Ближе этого тень «рядом», px: бежит она 160–190 px/с — это около секунды.
+const SHADOW_HINT_REACH: float = 160.0
+## Столько секунд после удара тени строка о ней важнее всего, что под E.
+const SHADOW_HIT_SEC: float = 4.0
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"   # i18n: таблица
 ## Сруб кузнеца в Снегу: у него лавка курорта (HouseInterior.snow_shop, ADR-020 § 6).
@@ -924,6 +934,7 @@ func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
+	hurt_t = maxf(0.0, hurt_t - delta)
 	_age_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
 	if not is_visible_in_tree():
@@ -1396,8 +1407,8 @@ func _hint_for(_pos: Vector2) -> String:
 		if owner < 0:
 			return tr(HINT_HOUSE_HOME)
 		return tr(HINT_HOUSE_SHOP if HouseInterior.snow_shop(door) else HINT_HOUSE_IN) % Village.shown_name(owner)
-	# Котолёт: дверца рядом — сесть.
-	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
+	# Котолёт: дверца рядом — сесть (доска склада или сундук могут быть ближе).
+	if player.rocket_entry() != null:
 		return tr(HINT_ROCKET_IN)
 	# Курсор (на телефоне — последний тап) прямо на своей постройке: речь о ней, что бы ни
 	# было вокруг. Рыбка у берега и «как плыть» раньше закрывали плашку «Забрать» у удочки,
@@ -1444,6 +1455,11 @@ func _hint_for(_pos: Vector2) -> String:
 	var held: ItemStack = player.inv.selected_stack()
 	if fw and not held.is_empty() and held.id == IDs.I.FIREWORK:
 		return tr(HINT_FW_TAKEOFF if player.has_elytra() else HINT_FW_SALUTE)
+	# Тень только что ударила и всё ещё рядом: чем отбиться — важнее и сна, и всего, что под E
+	# (прогон «Снега»: 100 здоровья за 6 с, а плашка всё это время звала поставить блок).
+	var shadow: int = _shadow_threat()
+	if shadow == 2:
+		return tr(HINT_SHADOW)
 	# Валится с ног — важнее всего, кроме самой лежанки рядом.
 	if player.fatigue >= Balance.FATIGUE_EXHAUSTED and not player.sleeping:
 		var tgb: Dictionary = player.interact_target()
@@ -1465,6 +1481,10 @@ func _hint_for(_pos: Vector2) -> String:
 			and (worm_px <= WORM_HINT_CLOSE or tg.is_empty() or String(tg["kind"]) == player.ET_PLANT):
 		_hint_target = Rect2()
 		return tr(HINT_WORM_LAMP if player.inv.count_of(IDs.I.LAMP) > 0 else HINT_WORM_HIT)
+	# Тень гонится, но ещё не ударила: говорим, пока E занять нечем.
+	if shadow == 1 and (tg.is_empty() or String(tg["kind"]) == player.ET_PLANT):
+		_hint_target = Rect2()
+		return tr(HINT_SHADOW)
 	# Карточка зовёт наверх, а котик на дне своей шахты: как вылезти — важнее «поставить» и «пора спать».
 	if (place == "" or place == tr(HINT_PLACE) or place == tr(HINT_PLANT)) and _climb_due(tg):
 		_hint_target = Rect2()
@@ -1816,6 +1836,27 @@ func _worm_threat() -> float:
 				continue
 		best = px
 	return best
+
+
+## Тень рядом с героем: 0 — нет такой, 1 — гонится за ним, 2 — недавно ударила и не отстала.
+## Двойника до удара не выдаём: узнать его должен сам игрок.
+func _shadow_threat() -> int:
+	if player == null or not player.is_inside_tree() or player.dead or Game.creative:
+		return 0
+	# У клиента причины удара нет (урон считает хост) — хватает самого удара.
+	var bitten: bool = hurt_t > 0.0 and String(player.last_cause) in ["", "shadow"]
+	var threat: int = 0
+	for p in player.get_tree().get_nodes_in_group("phantom"):
+		var foe: Phantom = p as Phantom
+		if foe == null or not foe.visible or not foe.hunts_hero():
+			continue
+		if foe.global_position.distance_to(player.global_position) > SHADOW_HINT_REACH:
+			continue
+		if bitten:
+			return 2
+		if foe.kind != "doppel":
+			threat = 1
+	return threat
 
 
 ## Своя машина под курсором, до которой дотягивается [X] (Player.REACH).

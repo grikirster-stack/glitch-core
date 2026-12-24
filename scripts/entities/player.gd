@@ -5674,6 +5674,8 @@ const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
 const USE_BOX: Rect2 = Rect2(-20.0, -44.0, 40.0, 58.0)
 ## Сам проём двери домика от точки VillageHouse.door_pos() (центр проёма, клетка над полом), px.
 const ENTRY_DOOR: Rect2 = Rect2(-11.0, -30.0, 22.0, 46.0)
+## Фора вещи, к которой зовёт карточка «Сейчас», в споре за E с дверцей котолёта, px.
+const CARD_LEAD: float = 12.0
 ## Сколько кадров физики держится E после ПКМ или тапа — как короткое нажатие клавиши.
 const USE_FRAMES: int = 3
 
@@ -5715,14 +5717,14 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 	var was: Vector2i = building_cell
 	building_cell = cell
 	var tg: Dictionary = interact_target()
+	var entry: Dictionary = _entry_door(true)
 	building_cell = was
 	# Герой стоит у двери домика или котолёта: E войдёт в неё раньше любой цели, кроме
-	# гондолы и станции главы (_local_interaction_input). ПКМ и тап — так же: по двери —
-	# войти; мимо двери — ничего, иначе «открыть сундук» завело бы в домик.
-	if tg.get("kind", "") != ET_GONDOLA and not _station_near():
-		var entry: Dictionary = _entry_door()
-		if not entry.is_empty():
-			return entry if USE_BOX.has_point(at - Vector2(entry["pos"])) else {}
+	# гондолы и станции главы (_local_interaction_input), а у котолёта — ещё доски склада и
+	# сундука (rocket_entry). ПКМ и тап — так же: по двери — войти; мимо двери — ничего, иначе
+	# «открыть сундук» завело бы в домик.
+	if tg.get("kind", "") != ET_GONDOLA and not _station_near() and not entry.is_empty():
+		return entry if USE_BOX.has_point(at - Vector2(entry["pos"])) else {}
 	if tg.is_empty():
 		return {}
 	var kind: String = String(tg["kind"])
@@ -5735,14 +5737,46 @@ func use_target(at: Vector2, placing: bool = true) -> Dictionary:
 
 ## Дверь домика Мурграда или дверца котолёта, у которой стоит герой: E в неё войдёт
 ## (_local_interaction_input). {} — герой не у двери.
-func _entry_door() -> Dictionary:
+func _entry_door(pointed: bool = using()) -> Dictionary:
 	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
-	if h == null and Game.voyage != null:
-		h = Game.voyage.rocket_door_near(global_position)
+	if h == null:
+		h = rocket_entry(pointed)
 	if h == null:
 		return {}
 	var door: Vector2 = h.door_pos()
 	return {"kind": ET_ENTRY, "cell": World.world_to_cell(door), "node": h, "pos": door}
+
+
+## Котолёт, в дверцу которого сейчас войдёт E (null — дверца далеко или E берёт вещь рядом).
+## Одно правило для клавиши, ПКМ, тапа и подсказки HUD. Доска склада и её сундуки стоят у
+## самого котолёта, и раньше дверца забирала E у них всегда: груз с этой стороны было не
+## сдать (прогон «Снега» 23.12.2026). Теперь E — у того, на что показали: курсор на доске или
+## сундуке — она, на проёме дверцы — котолёт; иначе — кто ближе к герою. Карточка зовёт к доске —
+## доске фора; карточка «Садись в котолёт» — котолёт.
+## pointed — вещь только что показали щелчком или тапом: это сильнее карточки. А стоящий на доске
+## курсор (на телефоне — прошлый тап) слабее неё: у дверцы E снова открывала бы склад.
+func rocket_entry(pointed: bool = using()) -> Rocket:
+	if Game.voyage == null:
+		return null
+	var rocket: Rocket = Game.voyage.rocket_door_near(global_position)
+	if rocket == null:
+		return null
+	var thing: Dictionary = interact_target()
+	var kind: String = String(thing.get("kind", ""))
+	if kind != ET_STORAGE and kind != ET_CHEST:
+		return rocket
+	var door: Vector2 = rocket.door_pos()
+	var called: Vector2 = UI.hud.card_at if UI.hud != null else Vector2.INF
+	var called_in: bool = called.is_finite() and called.distance_to(door) < float(World.TILE)
+	if building_cell == Vector2i(thing["cell"]):
+		return rocket if called_in and not pointed else null
+	if called_in or (building_cell.x >= 0 and ENTRY_DOOR.has_point(World.cell_to_world(building_cell) - door)):
+		return rocket
+	var at: Vector2 = thing["pos"]
+	var gap: float = at.distance_to(global_position)
+	if called.is_finite() and World.world_to_cell(called) == Vector2i(thing["cell"]):
+		gap -= CARD_LEAD
+	return null if gap < door.distance_to(global_position) else rocket
 
 
 ## В домике: то, что E сделает сейчас (дверь наружу, вещь, хозяин), — если указатель стоит
@@ -7496,7 +7530,7 @@ func _house_entered(at: Vector2) -> Node2D:
 
 
 ## Одно нажатие E у своего героя. Снаружи сначала сюжетная станция, затем дверь
-## домика или кабины, затем доска склада. Доска часто стоит рядом с котолётом.
+## домика или кабины, затем доска склада. Доска часто стоит рядом с котолётом: чья E — rocket_entry().
 func _local_interaction_input() -> void:
 	if not _net_view():
 		return
@@ -7556,9 +7590,9 @@ func _local_interaction_input() -> void:
 			Game.mission.open_station(station.key)
 			return
 	var h = World.house_door_near(global_position, VillageHouse.DOOR_REACH)
-	# Котолёт (docs/rocket.md): дверца — как у домика, внутри кабина.
-	if h == null and Game.voyage != null:
-		h = Game.voyage.rocket_door_near(global_position)
+	# Котолёт (docs/rocket.md): дверца — как у домика, внутри кабина; доске и сундуку уступает.
+	if h == null:
+		h = rocket_entry()
 	if h != null:
 		_e_took = true
 		_enter_house(h)
