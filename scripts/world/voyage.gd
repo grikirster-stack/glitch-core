@@ -86,6 +86,8 @@ const CARGO_HOLD: float = 8.0
 ## Дальше стольких клеток до ближнего дерева карточка напоминает о семечке в рюкзаке: срубленная роща
 ## сама не вернётся, а посаженное дерево вырастает за игровой день (Plant.KINDS[вид].grow).
 const FAR_TREE: int = 100
+## Столько шагов рецепта карточка разбирает: панель ← слиток ← руда.
+const MAKE_DEPTH: int = 2
 ## Груз в рюкзаке: как часто смотреть, не собрана ли строка списка, с.
 const CARGO_LOOK: float = 0.5
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
@@ -2068,10 +2070,12 @@ func _village_card(next: String) -> Dictionary:
 	var parts: PackedStringArray = []
 	if how != "":
 		parts.append(how)
-	parts.append(Village.shown_name(who))
-	parts.append("%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
-	return FarmGoal.gather_or_free(Game.player, {"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item,
-			"have": ask["have"], "need": left, "at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)})
+	var tail: PackedStringArray = [Village.shown_name(who),
+			"%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN]]
+	parts.append_array(tail)
+	return _with_make({"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item,
+			"have": ask["have"], "need": left, "at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)},
+			item, left - int(ask["have"]), plant, tail)
 
 
 ## Житель на острове или в пещере, а герой ещё нет: стрелка ведёт к лиане (World.way_to) — сказать,
@@ -2101,11 +2105,99 @@ func way_detail(detail: String, at: Vector2) -> String:
 	return "%s · %s" % [way, detail] if detail != "" else way
 
 
+## Из чего делать предмет item, если делают его лапками, а нужно ещё left штук: {make — рецепт, на
+## который уже хватает} или {raw, have, need — первое недостающее сырьё}. Недостающее сначала то,
+## что ближе к траве: уголь — по дороге к кристаллу. {} — предмет растёт, копается или ждёт чертежа.
+## Замер 24.12.2026: у фонаря, стекла и слитков карточка груза называла только состав — «Сделай
+## лапками: кристалл глитча ×1, уголь ×1», без счёта, глубины и стрелки, хотя для руды они есть.
+func _make_step(item: int, left: int, depth: int = 0) -> Dictionary:
+	if item == IDs.I.SPORE_FIBER and _bed() == null and _in_bag(IDs.I.SPORE_BED) == 0:
+		var bed: Dictionary = _make_step(IDs.I.SPORE_BED, 1, depth)
+		return bed if bed.is_empty() else {"to": IDs.I.SPORE_BED}.merged(bed)
+	var recipe: Dictionary = ItemNotes.recipe_of(item)
+	if recipe.is_empty() or left <= 0 or OreGoal.is_ore(item) \
+			or (Game.blueprint_name(item) != "" and not Game.has_blueprint(item)):
+		return {}
+	var times: int = ceili(float(left) / float(maxi(1, int(recipe["amount"]))))
+	var best: Dictionary = {}
+	var best_deep: int = 1 << 30
+	for id in recipe["in"]:
+		var need: int = int(recipe["in"][id]) * times
+		var have: int = _in_bag(int(id))
+		if have >= need:
+			continue
+		var step: Dictionary = _make_step(int(id), need - have, depth + 1) if depth < MAKE_DEPTH else {}
+		if step.is_empty():
+			step = {"raw": int(id), "have": have, "need": need}
+		var deep: int = _raw_depth(int(step["raw"])) if step.has("raw") else -1
+		if deep < best_deep:
+			best = step
+			best_deep = deep
+	return best if not best.is_empty() else {"make": item, "times": times * int(recipe["amount"])}
+
+
+## Ближайшая к герою споровая грядка: волокно растёт только на ней. null — в мире её нет.
+func _bed() -> SporeBed:
+	var best: SporeBed = null
+	var best_d: float = INF
+	var from: Vector2 = Game.player.global_position if is_instance_valid(Game.player) else Vector2.ZERO
+	for cell in World.machines:
+		var bed := World.machines[cell] as SporeBed
+		if bed != null and bed.global_position.distance_squared_to(from) < best_d:
+			best = bed
+			best_d = bed.global_position.distance_squared_to(from)
+	return best
+
+
+func _raw_depth(item: int) -> int:
+	if not OreGoal.is_ore(item) or Game.player == null or not is_instance_valid(Game.player):
+		return 0
+	return OreGoal.depth_from(item, World.world_to_cell(Game.player.global_position).x)
+
+
+## Карточка card зовёт за предметом item (ещё left штук), а растёт он не на кусте: сырьё для него — со
+## счётом, глубиной и стрелкой; сырья хватает — «Открой рецепт на карточке», и тап его открывает.
+## tail — что в строке после этого.
+func _with_make(card: Dictionary, item: int, left: int, plant: Plant, tail: PackedStringArray) -> Dictionary:
+	var step: Dictionary = _make_step(item, left) if plant == null else {}
+	if step.is_empty():
+		return FarmGoal.gather_or_free(Game.player, card)
+	var words: PackedStringArray = []
+	if step.has("make"):
+		var part: int = int(step["make"])
+		card["make"] = part
+		words.append(Tr.s("Открой рецепт на карточке") if part == item else
+				Tr.cap(Tr.s("сделай лапками: %s") % ("%s ×%d" % [Tr.lower(Tr.s(DB.item_name(part))), int(step["times"])])))
+	else:
+		var raw: int = int(step["raw"])
+		var bush: Plant = _nearest_source_plant(raw)
+		words.append("%s %d/%d" % [Tr.s(DB.item_name(raw)), int(step["have"]), int(step["need"])])
+		var how: String = _source_words(raw, bush)
+		if how != "":
+			words.append(how)
+		card["at"] = _source_at(raw, bush)
+		var lost: Dictionary = FarmGoal.gather_or_free(Game.player, {"icon": raw})
+		if lost.size() > 1:   # сырьё лежит под лапами, а рюкзак полон
+			return card.merged(lost, true)
+	words.append_array(tail)
+	if step.has("to"):   # медь и брёвна — не на волокно, а на грядку для него
+		words[0] = "%s: %s" % [Tr.s(DB.item_name(int(step["to"]))), Tr.lower(words[0].left(1)) + words[0].substr(1)]
+	card["detail"] = " · ".join(words)
+	return card
+
+
 ## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или
 ## «как добыть» из журнала предметов. "" — сказать нечего.
 func _source_words(item: int, plant: Plant) -> String:
 	if item == IDs.I.LOG and _far_with_seed(plant):
 		return Tr.s("Деревья далеко · посади семечко")
+	if item == IDs.I.SPORE_FIBER:
+		var bed: SporeBed = _bed()
+		if bed == null:
+			return "%s: %s" % [Tr.s(DB.item_name(IDs.I.SPORE_BED)), Tr.lower(ItemNotes.about(IDs.I.SPORE_BED)
+					if _in_bag(IDs.I.SPORE_BED) > 0 else ItemNotes.how_to_get(IDs.I.SPORE_BED))]
+		if bed.tray == 0 and not bed.lit:
+			return "%s: %s" % [Tr.s(DB.item_name(IDs.I.SPORE_BED)), Tr.lower(Tr.s(SporeBed.ST_DARK))]
 	if plant != null and Plant.info(plant.kind).has("hint"):
 		return Tr.cap(Tr.s(String(Plant.info(plant.kind)["hint"])))   # боровики под ёлками, а не гигантский гриб
 	return Tr.cap(OreGoal.words(Game.player, item) if OreGoal.is_ore(item) else ItemNotes.how_to_get(item))
@@ -2149,6 +2241,9 @@ func _far_with_seed(plant: Plant) -> bool:
 
 ## Куда стрелка за предметом: растение, виденная жила, край мостовой или никуда (Vector2.INF).
 func _source_at(item: int, plant: Plant) -> Vector2:
+	if item == IDs.I.SPORE_FIBER:
+		var bed: SporeBed = _bed()
+		return bed.global_position if bed != null else Vector2.INF
 	return plant.reach_point() if plant != null else OreGoal.aim_at(Game.player, item)
 
 
@@ -2161,10 +2256,12 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 	var how: String = _source_words(item, plant)
 	if how != "":
 		parts.append(how)
-	parts.append(Tr.s("собрано %d/%d") % [cargo_lines_covered(), cargo_need.size()])
-	return FarmGoal.gather_or_free(Game.player, {"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))],
+	var tail: PackedStringArray = [Tr.s("собрано %d/%d") % [cargo_lines_covered(), cargo_need.size()]]
+	parts.append_array(tail)
+	return _with_make({"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))],
 			"icon": item, "have": _cargo_total(item), "need": int(cargo_need[item]),
-			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)})
+			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)},
+			item, int(cargo_need[item]) - _cargo_total(item), plant, tail)
 
 
 ## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.

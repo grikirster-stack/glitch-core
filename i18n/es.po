@@ -26236,6 +26236,14 @@ msgstr "vetas desde la profundidad %d, tú en %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "aquí no se puede cavar: sigue la flecha"
 
+#: scripts/world/ore_goal.gd
+msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"
+msgstr "las bolsas están cerca del campamento, a profundidad %d–%d, tú en %d"
+
+#: scripts/world/ore_goal.gd
+msgid "песок уже виден — иди по стрелке"
+msgstr "arena ya a la vista: sigue la flecha"
+
 #: scripts/world/scheme_advice.gd
 msgid "Журнал → «Тетрадь схем»"
 msgstr "Diario → «Cuaderno de planos»"
