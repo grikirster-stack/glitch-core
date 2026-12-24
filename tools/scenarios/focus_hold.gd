@@ -116,6 +116,7 @@ func _own_pause() -> void:
 
 ## Отошёл от компьютера, окно игры на месте: открыт сундук, идёт ниндзя (игра ребёнка 24.12.2026).
 func _nobody() -> void:
+	release_keys()
 	_hold.in_tests = true
 	var quiet_ms: int = int(FocusHold.IDLE_SEC * 1000.0) + 500
 	player.hp = player.max_hp()
