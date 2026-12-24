@@ -94,6 +94,7 @@ func _far_trees() -> void:
 	player.inv.add(IDs.I.SEED_APPLE, 1)
 	_look()
 	ok("деревья далеко, семечко в рюкзаке — «посади»", _hud.tracker_detail.contains(WORDS), _seen())
+	_planted()
 	for p: Plant in cut:
 		p.alive = true
 	_look()
@@ -103,6 +104,29 @@ func _far_trees() -> void:
 	for id in seeds:
 		if int(seeds[id]) > 0:
 			player.inv.add(int(id), int(seeds[id]))
+
+
+## Посадил столько, что вырастет на всю строку, — карточка не ждёт деревья, а зовёт за следующим;
+## мало посадил — по-прежнему «посади».
+func _planted() -> void:
+	var short: int = int(_v.cargo_need[IDs.I.LOG]) - _v._cargo_total(IDs.I.LOG)
+	var per: int = Voyage._log_yield("apple")
+	var want: int = ceili(float(short) / float(per))
+	var saplings: Array = []
+	for i in want:
+		var x: int = _board.x + (i + 1) * 3
+		World.add_planted("apple", x, World.surface[x], Game.game_time)
+		saplings.append(World.plants.back())
+		if i == want - 2:
+			_look()
+			ok("посажено мало — ещё о брёвнах", _hud.card_text == "Собери груз · Бревно", _seen())
+	Game.game_time += Voyage.CARGO_HOLD + 1.0
+	_look()
+	ok("посаженного хватит — карточка о следующем", _v._growing_logs(_board) >= short
+			and _hud.card_text.begins_with("Собери груз · ") and _hud.card_text != "Собери груз · Бревно", _seen())
+	for p: Plant in saplings:
+		p.alive = false
+	_v._cargo_goal = IDs.I.LOG
 
 
 func _follow() -> void:

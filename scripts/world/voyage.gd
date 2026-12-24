@@ -542,12 +542,15 @@ func _cargo_pick() -> int:
 	var sums: Dictionary = {}
 	var first: int = IDs.I.NONE
 	var other: int = IDs.I.NONE
+	var planted: int = IDs.I.NONE   # брёвна: посаженного у склада хватит — ждать, пока вырастет, незачем
 	for id in cargo_need:
 		var total: int = _cargo_total(int(id))
 		sums[id] = total
 		if total >= int(cargo_need[id]):
 			continue
-		if first == IDs.I.NONE:
+		if int(id) == IDs.I.LOG and total + _growing_logs(board_cell) >= int(cargo_need[id]):
+			planted = int(id)
+		elif first == IDs.I.NONE:
 			first = int(id)
 		if total > int(_cargo_sum.get(id, total)):
 			if int(id) == _cargo_goal:
@@ -555,7 +558,10 @@ func _cargo_pick() -> int:
 			else:
 				other = int(id)
 	_cargo_sum = sums
-	var lacking: bool = cargo_need.has(_cargo_goal) and int(sums[_cargo_goal]) < int(cargo_need[_cargo_goal])
+	if first == IDs.I.NONE:
+		first = planted
+	var lacking: bool = cargo_need.has(_cargo_goal) and int(sums[_cargo_goal]) < int(cargo_need[_cargo_goal]) \
+			and (_cargo_goal != planted or first == planted or now - _cargo_grew < CARGO_HOLD)
 	if other != IDs.I.NONE and (not lacking or now - _cargo_grew >= CARGO_HOLD):
 		_cargo_goal = other
 		_cargo_grew = now
@@ -2105,6 +2111,26 @@ func _source_words(item: int, plant: Plant) -> String:
 	return Tr.cap(OreGoal.words(Game.player, item) if OreGoal.is_ore(item) else ItemNotes.how_to_get(item))
 
 
+## Сколько брёвен дадут молодые деревья не дальше FAR_TREE клеток от from, когда вырастут.
+func _growing_logs(from: Vector2i) -> int:
+	var n: int = 0
+	for plant: Plant in World.plants:
+		if is_instance_valid(plant) and plant.alive and not plant.grown() and not plant.no_chop \
+				and absi(World.world_to_cell(plant.global_position).x - from.x) <= FAR_TREE:
+			n += _log_yield(plant.kind)
+	return n
+
+
+## Сколько брёвен падает со взрослого дерева вида kind: у гигантского гриба — ножка (extra), а не шляпки.
+static func _log_yield(kind: String) -> int:
+	var info: Dictionary = Plant.info(kind)
+	var n: int = int(info["logs"]) if int(info.get("log_item", IDs.I.LOG)) == IDs.I.LOG else 0
+	for pair in info.get("extra", []):
+		if int(pair[0]) == IDs.I.LOG:
+			n += int(pair[1])
+	return n
+
+
 ## Рядом всё вырублено: до ближнего дерева больше FAR_TREE клеток (или деревьев нет вовсе), а в рюкзаке
 ## лежит семечко дерева. Прогон «Снега» 23.12.2026: за одиннадцатым бревном из тридцати карточка увела
 ## за 319 клеток, с шишками в рюкзаке.
@@ -2116,7 +2142,7 @@ func _far_with_seed(plant: Plant) -> bool:
 			World.world_to_cell(plant.global_position)) <= FAR_TREE:
 		return false
 	for seed_id in Plant.SEED_KIND:
-		if int(Plant.info(String(Plant.SEED_KIND[seed_id]))["logs"]) > 0 and hero.inv.count_of(int(seed_id)) > 0:
+		if _log_yield(String(Plant.SEED_KIND[seed_id])) > 0 and hero.inv.count_of(int(seed_id)) > 0:
 			return true
 	return false
 
