@@ -258,6 +258,9 @@ const TAPE_ROW: int = 8
 const SLIDE_TIME: float = 0.3
 ## Пауза между «пуск» и первой командой, с.
 const START_DELAY: float = 0.2
+## Копавший котик стоит дольше стольких секунд — ждёт, что руду заберут (ore_waits). Мигалка «2 с»
+## пускает его раз в четыре секунды: у обрыва он снова пойдёт раньше, чем позовёт.
+const ORE_CALL: float = 5.0
 ## Глубже стольких клеток котик за один такт не опускается.
 const FALL_MAX: int = 24
 ## Вещь в лапах рисуется над спиной котика квадратом со стороной в столько px.
@@ -322,6 +325,8 @@ var _primed: bool = false
 var _rebuilt: bool = false
 ## До следующей команды, с.
 var _left: float = 0.0
+## Сколько секунд котик стоит после ленты или отказа (ore_waits).
+var _stood: float = 0.0
 ## Последний отказ, который прозвучал: [причина, клетка ленты, клетка котика]. Тот же отказ
 ## подряд — молча; выполненная команда, «стоп», правка и пуск от игрока стирают запись.
 var _fail_sig: Array = []
@@ -959,6 +964,11 @@ func _process(delta: float) -> void:
 	if _slide < 1.0:
 		_slide = minf(1.0, _slide + delta / SLIDE_TIME)
 		queue_redraw()
+	# Мигалка пускает котика и в отказе: пуск и новый отказ — один такт, сюда RUN не доходит.
+	if state == St.DONE or state == St.FAIL:
+		_stood += delta
+	else:
+		_stood = 0.0
 	if state != St.RUN or not Net.is_authority():
 		return
 	_left -= delta
@@ -1306,6 +1316,27 @@ func supply() -> Chest:
 		if m != null and is_instance_valid(m) and not m.is_queued_for_deletion() and m is Chest:
 			return m
 	return null
+
+
+## Копает ли лента: есть ли на ней «копай» или «рой».
+func digs() -> bool:
+	for i in tape_len():
+		if cmd_at(i) == Cmd.DIG or cmd_at(i) == Cmd.DELVE:
+			return true
+	return false
+
+
+## Котик докопал и стоит, а в сундуке у пульта что-то лежит: руду пора забрать. Это слышит датчик
+## «ЯЩИК» у того же сундука (Chest.sense_full): полного сундука шахтёр почти никогда не набирает.
+func ore_waits() -> bool:
+	if _stood < ORE_CALL or not digs():
+		return false
+	var box: Chest = supply()
+	if box != null:
+		for s in box.slots:
+			if not s.is_empty():
+				return true
+	return false
 
 
 ## Клетка мира перед котиком: туда он ставит блок и оттуда копает.

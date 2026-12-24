@@ -69,9 +69,23 @@ func _init() -> void:
 		slots[i] = ItemStack.new()
 
 
-## Датчику вплотную (ADR-036): «ЯЩИК» — нет пустой ячейки (BeamSensor.full_box), «ПУСТО» — пусто всё.
+## Датчику вплотную (ADR-036): «ЯЩИК» — нет пустой ячейки (BeamSensor.full_box) или заводной шахтёр
+## докопал и ждёт, что руду заберут; «ПУСТО» — пусто всё.
 func sense_full() -> bool:
-	return BeamSensor.full_box(self)
+	return BeamSensor.full_box(self) or waiting_miner() != null
+
+
+## Пульт вплотную, чей котик докопал в этот сундук и стоит (ClockworkConsole.ore_waits). null — нет.
+## Ящик заказа и ящик червя о себе говорят числами, их забирает не хозяин — их это не касается.
+func waiting_miner() -> ClockworkConsole:
+	if kind != "Chest":
+		return null
+	for d in BeamSensor.SIDES:
+		var m = World.machines.get(cell + d)
+		if m is ClockworkConsole and is_instance_valid(m) and (m as ClockworkConsole).supply() == self \
+				and (m as ClockworkConsole).ore_waits():
+			return m
+	return null
 
 
 func sense_low() -> bool:

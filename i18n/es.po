@@ -21595,6 +21595,11 @@ msgstr "Recoge el mineral y mueve la consola: en otro sitio empezará de nuevo."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Забрал руду — пианино молчит. Перенеси пульт, и он начнёт снова."
+msgstr "Recogiste el mineral y el piano calla. Mueve la consola y empezará otra vez."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Espía de cuerda"
 
@@ -21674,6 +21679,11 @@ msgstr "Un rayo verde en un sitio de trabajo es «ven aquí»: el gatito más ce
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Зеркало раздвой (E): половина луча пускает котика, половина идёт в датчик «ЯЩИК»."
+msgstr "Divide el espejo (E): medio rayo pone en marcha al gatito y medio va al sensor «CAJA»."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Импульс кнопки включает защёлку — она светит дальше сама."
 msgstr "El pulso del botón enciende el pestillo: sigue brillando solo."
 
@@ -21724,6 +21734,11 @@ msgstr "Alcancía llena"
 #: scripts/ui/scheme_book.gd
 msgid "Копилка полна — «мяу!», и лампа горит, пока ты не заберёшь рыбок."
 msgstr "Alcancía llena: «¡miau!», y la lámpara brilla hasta que saques los peces."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Котик докопал — пианино мяукает, лампа мигает: забери руду."
+msgstr "El gatito terminó de cavar: el piano maúlla y la lámpara parpadea. Recoge el mineral."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21986,6 +22001,11 @@ msgstr "Te acercas y se abre"
 #: scripts/ui/scheme_book.gd
 msgid "Подошёл враг — луч прошёл, и счётчик прибавил один."
 msgstr "Se acerca un enemigo, pasa el rayo y el contador suma uno."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Пока котик копает, тихо. Докопал и встал — «мяу!»: слышно за сорок клеток."
+msgstr "Mientras el gatito cava, hay silencio. Terminó y paró: «¡miau!». Se oye a cuarenta casillas."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22278,6 +22298,16 @@ msgstr "Un truco: una tercera compuerta «NO» con una palanca trampa lo cierra.
 #: scripts/ui/scheme_book.gd
 msgid "Хозяину и работникам замок не мешает. На ночь положи в огонёк уголь."
 msgstr "El candado no te estorba a ti ni a tus trabajadores. Pon carbón en la brasa para la noche."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Шахтёр зовёт"
+msgstr "El minero llama"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Это «Заводной шахтёр» с голосом. Уже стоит такой — добавь датчик, пианино и лампу."
+msgstr "Es el «Minero de cuerda» con voz. ¿Ya tienes uno? Añade un sensor, un piano y una lámpara."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -26259,6 +26289,10 @@ msgstr "arena ya a la vista: sigue la flecha"
 #: scripts/world/scheme_advice.gd
 msgid "Журнал → «Тетрадь схем»"
 msgstr "Diario → «Cuaderno de planos»"
+
+#: scripts/world/scheme_advice.gd
+msgid "Заводной котик докопал: забери руду. Датчик позовёт сам."
+msgstr "El gatito de cuerda terminó de cavar: recoge el mineral. Un sensor te avisará."
 
 #: scripts/world/scheme_advice.gd
 msgid "Заказ не набран. Луч позовёт работника к верстаку."
