@@ -1198,6 +1198,8 @@ func _inv_of(who):
 
 ## Любая из каких находок открывает рецепт r ([] — открывает не находка: событие, чертёж, сам предмет).
 ## Снег, припасы печки и лепестки раньше открывали строки молча: «Теперь можно сделать» о них не говорило.
+## И хозяйство: первый расколдованный котик отмечает корзину (NinjaCat._free_cat) — с ней открыты ещё шесть
+## строк. А сваренное зелье открывает свою склянку.
 func _reveal_keys(r: Dictionary) -> Array:
 	var reveal: String = String(r.get("reveal", ""))
 	match reveal:
@@ -1209,6 +1211,10 @@ func _reveal_keys(r: Dictionary) -> Array:
 			return [] if World.biome == "snow" else [IDs.I.SNOW]   # в «Снеге» они открыты и так
 		"petal":
 			return range(IDs.I.PETAL_R, IDs.I.PETAL_W + 1) + [IDs.I.PETAL_RAINBOW]
+		"worker":
+			return [IDs.I.WORK_BASKET]
+		"potion":
+			return [Brew.flask_potion(int(r["out"]))]
 	return REVEAL_ITEMS.get(reveal, [])
 
 
@@ -1222,7 +1228,8 @@ func recipes_opened_by(id: int, who = null) -> Array:
 		if not keys.has(id):
 			continue
 		var product: int = int(r["out"])
-		if reveal != "seen" and _seen_now(product, who):
+		# Корзину котик-ниндзя отмечает сам: в рюкзаке её ещё не было, и строка о ней — новость.
+		if reveal != "seen" and _seen_now(product, who) and not (reveal == "worker" and product == id):
 			continue
 		if Game.blueprint_name(product) != "" and not Game.has_blueprint(product):
 			continue
