@@ -599,7 +599,8 @@ func _take_screenshot() -> void:
 # ------------------------------------------------- СМЕРТЬ И РЕСПАУН (ADR-001 § 4.8, #29)
 ## --hardcore — пермасмерть: смерть заканчивает забег (экран с эпитафией и итогами).
 ## Без флага: экран «ПЕРЕДЫШКА» с добрыми словами, через Balance.RESPAWN_DELAY — респаун
-## в капсуле на базе, время прыгает к рассвету (ночь проиграна). Мешок с хотбаром
+## в капсуле на базе; погиб ночью — время прыгает к рассвету (ночь проиграна), днём часы
+## идут дальше. Мешок с хотбаром
 ## остаётся на месте смерти (Player.drop_hotbar_bag).
 var hardcore: bool = false
 
@@ -632,12 +633,15 @@ func _respawn() -> void:
 	if Game.in_mission():   # ADR-004: ночь главы не перематывается — её надо пережить
 		Game.notify(woke, Color(1.0, 0.85, 0.6))
 		return
-	# За RESPAWN_DELAY ночь могла кончиться сама. За пропуск награды нет.
-	if Game.day_number == _day_at_death:
-		Game.time_of_day = Balance.NIGHT_END - 0.0005
-		Game.advance_clock(0.001, true)
-	elif Game.time_of_day < Balance.NIGHT_END or Game.time_of_day >= Balance.NIGHT_START:
-		Game.time_of_day = Balance.NIGHT_END
+	# Проиграна только ночь: погиб днём — день идёт дальше, как в игре по сети. Раньше часы и днём
+	# прыгали к следующему рассвету: 21 гибель подряд у своего мешка — день 3 → 24 (прогон «Снега»,
+	# #1516). За RESPAWN_DELAY ночь могла кончиться сама. За пропуск награды нет.
+	if Game.is_night():
+		if Game.day_number == _day_at_death:
+			Game.time_of_day = Balance.NIGHT_END - 0.0005
+			Game.advance_clock(0.001, true)
+		else:
+			Game.time_of_day = Balance.NIGHT_END
 	Game.notify(woke, Color(1.0, 0.85, 0.6))
 
 

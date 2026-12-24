@@ -3,7 +3,8 @@ extends ScenarioBase
 ## экран «ПЕРЕДЫШКА» с добрыми словами из Lore, хотбар падает мешком на месте смерти,
 ## основной инвентарь остаётся, Game.stats_deaths + 1. Через RESPAWN_DELAY —
 ## респаун в капсуле на базе, время у рассвета, новая смена. Мешок ждёт на месте
-## и подбирается целиком. В конце — --hardcore: смерть заканчивает забег.
+## и подбирается целиком. Погиб днём — день идёт дальше, смена та же (#1516).
+## В конце — --hardcore: смерть заканчивает забег.
 
 
 func run() -> void:
@@ -75,6 +76,17 @@ func run() -> void:
 			got = false
 	ok("вещи из мешка вернулись в инвентарь", got)
 
+	# Погиб днём — день не пропал: та же смена, часы идут дальше.
+	Game.time_of_day = 0.3
+	var day1: int = Game.day_number
+	for i in 2:
+		player.invuln = 0.0
+		player.damage(Player.MAX_HP * 2.0, Vector2.ZERO)
+		await wait_until(func() -> bool: return not player.dead, Balance.RESPAWN_DELAY + 3.0)
+	await wait(0.2)
+	ok("погиб днём дважды — смена та же", not player.dead and Game.day_number == day1, "%d → %d" % [day1, Game.day_number])
+	ok("погиб днём — часы идут дальше", Game.time_of_day >= 0.3 and Game.time_of_day < 0.4, "t=%.3f" % Game.time_of_day)
+
 	# --hardcore: смерть заканчивает забег, на экране эпитафия и итоги.
 	scene.set("hardcore", true)
 	player.invuln = 0.0
@@ -83,7 +95,7 @@ func run() -> void:
 	scene.set("hardcore", false)
 	ok("hardcore: забег окончен", Game.state == Game.State.DEAD, "state=%d" % Game.state)
 	ok("hardcore: экран с эпитафией", es.visible and es.subtitle != "" and es.respawn_delay < 0.0, es.subtitle)
-	ok("hardcore: передышки в итогах", es.stats.has("Передышек: %d" % (deaths0 + 2)), str(es.stats))
+	ok("hardcore: передышки в итогах", es.stats.has("Передышек: %d" % (deaths0 + 4)), str(es.stats))
 	finish()
 
 
