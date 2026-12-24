@@ -66,6 +66,13 @@ enum Trap { RAID, WAVE, CAMP, SEEN }
 var _led: Dictionary = {}
 var _soft_seen: Dictionary = {}  # uid → остаток мягкой посадки героя на прошлом такте (_blast_left)
 var _camp_t: float = 0.0
+## Смены, пропущенные в другом краю (catch_up): идёт ли их счёт и какие очки в зачёт, номер двора → список.
+var _catching: bool = false
+var _missed: Dictionary = {}
+## Столько пропущенных смен закрываем по возвращении, не больше: начатую дома и полное окно таблицы.
+const AWAY_SHIFTS := WINDOW + 1
+## Вместо очков в catch_up: смена двора не в счёт — ни в таблицу, ни во вражду.
+const PAUSED := -1
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
 ## среднему — и Снежок достраивает пруд.
 const GROW_AFTER := 2
@@ -1208,6 +1215,8 @@ func _round(y: Dictionary) -> void:
 		else:
 			other.erase("sum")
 	if int(y["rounds"]) < WINDOW and maxi(y["wins"], y["losses"]) < 2:
+		if _catching:   # одна строка за все пропущенные смены (catch_up)
+			return
 		_round_note(y, ours, theirs)
 		if human:
 			_round_note(other, theirs, ours)
@@ -1272,8 +1281,9 @@ func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int, by_sum: bool
 ## Рассвет: закрыть смену. skipped — ночь промотали (все погибли) или игроков нет. played_on —
 ## игроки были: смена засчитана и тогда. Раньше гибель ночью отменяла смену ярмарки, и проигранный раунд
 ## можно было «переиграть», прыгнув к теням (ADR-034, «Ярмарка — правило мира»). Защита после
-## налёта и включение налётов по-прежнему ждут ночи, прожитой целиком.
-func dawn(day: int, skipped: bool = false, played_on: bool = false) -> void:
+## налёта и включение налётов по-прежнему ждут ночи, прожитой целиком. gone — только для смен,
+## пропущенных в другом краю (catch_up): номер двора → очки вместо книги или PAUSED.
+func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictionary = {}) -> void:
 	if not Net.is_authority() or Game.on_paper or day <= _day:
 		return
 	_traded.clear()
@@ -1298,11 +1308,16 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false) -> void:
 	var empty := {}  # номер двора игрока → книга смены, за которую вышло ноль очков
 	for y in _yards.values():
 		var present: bool = available()
-		if complete and present and y["ready"]:
+		if complete and present and y["ready"] and int(gone.get(y["id"], 0)) != PAUSED:
 			finished[y["id"]] = true
 			var scored: Dictionary = tally(y["cash"], y["focus"])
+			if gone.has(y["id"]):
+				scored["score"] = gone[y["id"]]
+			else:
+				y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
 			y["history"] = with_shift(y["history"], scored["score"])
-			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
+			if _catching:
+				_missed.get_or_add(y["id"], []).append(scored["score"])
 			if int(scored["score"]) == 0 and int(y["id"]) > MERCHANT:
 				empty[y["id"]] = y["cash"]
 			var was: int = _new_record(y)
@@ -1344,6 +1359,8 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false) -> void:
 		# Побит рекорд — строка о нём вместо обычной строки о смене: на рассвете и так много строк.
 		if records.has(id):
 			_notify(id, Tr.pack("Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d.", [y["best"], records[id]]))
+		elif _catching:
+			pass
 		elif empty.has(id) and not played.has(id):
 			_notify(id, zero_line(_members.find_key(id), empty[id]))
 		elif finished.has(id) and not played.has(id):
@@ -1357,9 +1374,63 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false) -> void:
 	for id in _members.values():
 		if int(_yards[id]["phase"]) == Phase.PLAY and int(_yards[id]["target"]) in [ANGLER, MERCHANT]:
 			sites.build_lock(_yards[id]["target"])
-	_bot_calls(day, finished)
+	if day == Game.day_number:   # вызов на давно прошедшую смену сгорел бы без ответа (catch_up)
+		_bot_calls(day, finished)
 	_dirty = true
 	publish()
+
+
+## Хозяева вернулись в край котолётом (Voyage.travel), а рассветы прошли без них (ADR-034, «Ярмарка и
+## котолёт»). Раньше такие рассветы стирали книгу начатой смены — от проигранного раунда можно было
+## улететь, — а сама книга ярмарки оставалась со старым днём: сохранился до следующего рассвета, загрузил —
+## и ни двора, ни рекорда, ни флажков, ни вражды.
+## Смена, начатая дома, закрывается всегда: во вражде — и с нулём. Следующие закрывает двор, который
+## заработал без хозяина (farm — итог AwayFarm.end, dawns — смен на бумаге); не заработал — эти смены не в
+## счёт, и вражда ждёт. Соседи приносят столько, сколько обычно.
+func catch_up(farm: Dictionary, dawns: int) -> void:
+	if not Net.is_authority() or Game.day_number <= _day:
+		return
+	if _members.is_empty() or not available():
+		_day = Game.day_number
+		return
+	var flow := {}   # uid → [улов, зарплата] за одну смену на бумаге
+	var by: Dictionary = farm.get("by", {})
+	for owner in by:
+		var sum: Array = flow.get_or_add(keeper(owner), [0.0, 0.0])
+		sum[0] += float(by[owner]["caught"]) / maxi(1, dawns)
+		sum[1] += float(by[owner]["pay"]) / maxi(1, dawns)
+	var rounds := {}
+	for id in _members.values():
+		rounds[id] = int(_yards[id]["rounds"]) if int(_yards[id]["phase"]) == Phase.PLAY else 0
+	var shifts: int = mini(Game.day_number - _day, AWAY_SHIFTS)
+	_catching = true
+	_missed.clear()
+	_day = Game.day_number - shifts
+	for k in shifts:
+		var gone := {}
+		for bot_id in [ANGLER, MERCHANT]:
+			var bot: Dictionary = _yards[bot_id]
+			var usual: int = maxi(rating(bot["history"]), points(bot["cash"], bot["focus"]))
+			gone[bot_id] = PAUSED if usual == 0 and bot["history"].is_empty() else usual
+		for uid in _members:
+			var y: Dictionary = _yards[_members[uid]]
+			var paper: Array = flow.get(uid, [0.0, 0.0])
+			# Смену, начатую дома, не удваиваем: берём большее из книги и смены на бумаге.
+			y["cash"][0] = maxi(int(y["cash"][0]), roundi(paper[0]))
+			y["cash"][3] = maxi(int(y["cash"][3]), roundi(paper[1]))
+			var due: bool = k == 0 and int(y["phase"]) == Phase.PLAY
+			if not due and points(y["cash"], y["focus"]) == 0:
+				gone[y["id"]] = PAUSED
+		dawn(_day + 1, true, true, gone)
+	_catching = false
+	for id in _members.values():
+		var y: Dictionary = _yards[id]
+		var scores: Array = _missed.get(id, [])
+		if not scores.is_empty():
+			_notify(id, Tr.pack("Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s.", [scores.size(), ", ".join(scores)]))
+		if int(y["phase"]) == Phase.PLAY and int(y["rounds"]) > int(rounds[id]):
+			_notify(id, Tr.pack("Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале.", [y["wins"], y["losses"]]))
+	_missed.clear()
 
 
 ## Строка рассвета за смену с нулём очков: почему ноль и с чего начать (хост, для Tr.pack). Раньше
@@ -1828,8 +1899,11 @@ func save_state() -> Dictionary:
 
 
 func restore(raw: Variant) -> void:
-	if not Net.is_authority() or not raw is Dictionary or raw.get("day") != Game.day_number:
+	if not Net.is_authority() or not raw is Dictionary or not raw.get("day") is int or raw["day"] > Game.day_number:
 		return
+	# Книга старше мира — его записали между возвращением из другого края и рассветом, до catch_up. Раньше её
+	# отвергали целиком. Дворы, счёт и вражду берём; отметки давно прошедшей смены — нет.
+	var stale: bool = raw["day"] < Game.day_number
 	var yards: Variant = raw.get("yards", [])
 	var members: Variant = raw.get("members", {})
 	if not yards is Array or not members is Dictionary or yards.size() > MAX_YARDS:
@@ -1880,10 +1954,10 @@ func restore(raw: Variant) -> void:
 	_yards = loaded
 	_members = members.duplicate()
 	_next_id = clampi(raw["next"], next, 0xffffffff) if raw.get("next") is int else next
-	_traded = _flags(raw.get("traded"), legacy)
-	_invited = _flags(raw.get("invited"), legacy)
-	_raided = _flags(raw.get("raided"), false)
-	_trapped = _traps(raw.get("trapped"), loaded)
+	_traded = {} if stale else _flags(raw.get("traded"), legacy)
+	_invited = {} if stale else _flags(raw.get("invited"), legacy)
+	_raided = {} if stale else _flags(raw.get("raided"), false)
+	_trapped = {} if stale else _traps(raw.get("trapped"), loaded)
 	spy.restore(raw.get("spy_held"), _members)
 	heist.runs.clear()
 	heist._toy_reds.clear()
