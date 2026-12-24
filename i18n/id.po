@@ -18041,6 +18041,10 @@ msgid "Тапай по ней"
 msgstr "Ketuk bayangannya"
 
 #: scripts/ui/hud.gd
+msgid "Тапай по тени · бей её лапой"
+msgstr "Ketuk bayangan · pukul dengan cakar"
+
+#: scripts/ui/hud.gd
 msgid "Тапай по червю · или отойди от него"
 msgstr "Ketuk cacing · atau menjauh"
 
@@ -18223,6 +18227,10 @@ msgstr "Kebun memanggil: %d. Klik atau [J] — jurnal, halaman “Kebun”"
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
+
+#: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "Ada bayangan! Klik untuk memukulnya"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"

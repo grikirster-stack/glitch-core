@@ -1128,6 +1128,7 @@ func _on_notification(text: String, color: Color) -> void:
 
 func flash_damage() -> void:
 	hud.damage_flash = 1.0
+	hud.hurt_t = HUD.SHADOW_HIT_SEC
 
 
 func flash_ring(world_pos: Vector2, color: Color) -> void:
