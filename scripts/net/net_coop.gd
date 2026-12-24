@@ -391,7 +391,7 @@ func _respawn(h: Player, text: String) -> void:
 	h._notify(text, Color(1.0, 0.85, 0.6))
 
 
-## Вайп — правило одиночной (main._respawn): все на базе, часы к рассвету.
+## Вайп — правило одиночной (main._respawn): все на базе; ночью — часы к рассвету, днём день идёт дальше.
 func _respawn_text() -> String:
 	if Game.core_placed():
 		return "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."   # i18n: таблица — строку целиком переводит получатель
@@ -403,7 +403,7 @@ func _wipe_respawn() -> void:
 	for h in Game.players:
 		if is_instance_valid(h) and h.dead:
 			_respawn(h, "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли.")   # i18n: таблица
-	if not Game.in_mission() and Game.day_number == wipe_day:   # ADR-004: в главе ночь не перематывается — её надо пережить
+	if not Game.in_mission() and Game.is_night() and Game.day_number == wipe_day:   # ADR-004: в главе ночь не перематывается — её надо пережить
 		Game.time_of_day = Balance.NIGHT_END - 0.0005
 		Game.advance_clock(0.001, true)
 
