@@ -2109,10 +2109,33 @@ func _cargo_gathered() -> int:
 ## Бабушке — срубленная ёлочка счёт не меняла, а медная руда для Рыжика уже лежала в рюкзаке.
 func _village_card(next: String) -> Dictionary:
 	var ask: Dictionary = _village_ask()
+	var card: Dictionary = _errand_card(ask, Tr.s("Маршрут в «%s»") % dest_shown(next),
+			"%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN])
+	if ask["ready"]:
+		card.merge({"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения")})
+	return card
+
+
+## Первое поручение в этом мире (FarmGoal): жители ещё не знакомы, а от знакомства открывается рецепт
+## прилавка. Те же шаги, что у маршрута, — своё название и ради чего. "done" — для счёта «дело
+## сдвинулось»: всегда меньше нуля, шаги самого прилавка считаются дальше. {} — в мире нет жителей.
+func meet_card() -> Dictionary:
+	var ask: Dictionary = _village_ask()
+	if ask.is_empty() or int(ask["who"]) >= World.village_npcs.size():
+		return {}
+	var why: String = Tr.s("Откроет рецепт прилавка")
+	var card: Dictionary = _errand_card(ask, Tr.s("Жители ждут помощи"), why)
+	if ask["ready"]:
+		return card.merged({"detail": "%s · %s" % [card["detail"], why], "done": -1}, true)
+	return card.merged({"done": mini(int(ask["have"]), 998) - 1000})
+
+
+## Карточка поручения ask (_village_ask): что собрать или кому отнести. end — конец строки под
+## «Собери»: у «Отнеси» своё дописывает тот, кто спросил.
+func _errand_card(ask: Dictionary, title: String, end: String) -> Dictionary:
 	var who: int = ask["who"]
 	var item: int = ask["item"]
 	var left: int = ask["left"]
-	var title: String = Tr.s("Маршрут в «%s»") % dest_shown(next)
 	var item_name: String = Tr.s(DB.item_name(item))
 	if ask["ready"]:
 		var home := Vector2.INF
@@ -2120,16 +2143,14 @@ func _village_card(next: String) -> Dictionary:
 			home = World.village_npcs[who].home
 		var give: String = Tr.s("Поручение · %s") % Village.shown_name(who)
 		var climb: String = _way_words(home)
-		return {"text": "%s · %s ×%d" % [Tr.s("Отнеси жителям"), item_name, left], "icon": item,
-				"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения"), "at": home,
+		return {"text": "%s · %s ×%d" % [Tr.s("Отнеси жителям"), item_name, left], "icon": item, "at": home,
 				"title": title, "detail": "%s · %s" % [climb, give] if climb != "" else give}
 	var plant: Plant = _nearest_source_plant(item)
 	var how: String = _source_words(item, plant)
 	var parts: PackedStringArray = []
 	if how != "":
 		parts.append(how)
-	var tail: PackedStringArray = [Village.shown_name(who),
-			"%s %d/%d" % [Tr.s("Поручения"), village_done, Biomes.TASKS_TO_OPEN]]
+	var tail: PackedStringArray = [Village.shown_name(who), end]
 	parts.append_array(tail)
 	return _with_make({"text": "%s · %s" % [Tr.s("Собери припасы"), item_name], "icon": item,
 			"have": ask["have"], "need": left, "at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)},

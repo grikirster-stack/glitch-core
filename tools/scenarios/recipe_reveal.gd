@@ -129,6 +129,7 @@ func run() -> void:
 			and hand3 == db_order and hand3.find(glass) >= 0 and hand3.find(glass) < hand3.size() - 1,
 			"стекло %d из %d" % [hand3.find(glass), hand3.size()])
 
+	_locked_words()
 	_discovery_steps(panel)
 	var banned: PackedStringArray = _banned_in_scripts()
 	ok("в scripts/ нет слов словаря-запрета", banned.is_empty(), ", ".join(banned))
@@ -136,6 +137,47 @@ func run() -> void:
 	key_event(KEY_I)
 	await wait(0.2)
 	finish()
+
+
+## Любой закрытый рецепт говорит правду о том, как его открыть: журнал и отказ хоста — одно и то же, а
+## терминал с чертежом — только у тех, у кого чертёж есть. Новое особое условие в DB.recipe_unlocked
+## без слов в ItemNotes.REVEAL_HOW уронит эту проверку.
+func _locked_words() -> void:
+	var saved: Dictionary = player.inv.seen_items
+	var village: Array = Game.village.duplicate(true)
+	for entry in Game.village:
+		entry[0] = 0
+	player.inv.seen_items = {}
+	var bad: PackedStringArray = []
+	var closed: int = 0
+	for r in DB.recipes:
+		var id: int = int(r["out"])
+		var reveal: String = String(r.get("reveal", ""))
+		if DB.recipe_unlocked(r, player) or Game.blueprint_name(id) != "":
+			continue
+		closed += 1
+		var why: String = String(InvOps.craft_check(player, r)["reason"])
+		var told: bool = reveal == "seen" or ItemNotes.where_lines(id, player).has(why)
+		if why == "" or why.contains("терминал") or not told:
+			bad.append("%s (%s): %s" % [DB.item_name(id), reveal, why])
+	# Снег, припасы печки и лепесток открывают строки не молча: о них говорит «Теперь можно сделать».
+	var biome: String = World.biome
+	World.biome = Biomes.MEADOW
+	var snow: Array = DB.recipes_opened_by(IDs.I.SNOW, player)
+	var bake: Array = DB.recipes_opened_by(IDs.I.EGG, player)
+	var petal: Array = DB.recipes_opened_by(IDs.I.PETAL_B, player)
+	player.inv.mark_seen(IDs.I.WHEAT)
+	var again: Array = DB.recipes_opened_by(IDs.I.EGG, player)
+	World.biome = biome
+	var outs: Callable = func(list: Array) -> Array: return list.map(func(r: Dictionary) -> int: return int(r["out"]))
+	ok("снег открывает курорт, яйцо — печку, лепесток — фонарик-цветок: об этом говорят один раз",
+			outs.call(snow).has(IDs.I.SLED) and snow.size() >= 7 and outs.call(bake).has(IDs.I.OVEN)
+			and outs.call(petal).has(IDs.I.FLOWER_LAMP) and not outs.call(again).has(IDs.I.OVEN),
+			"%s | %s | %s" % [ItemNotes.unlock_names(snow), ItemNotes.unlock_names(bake), ItemNotes.unlock_names(petal)])
+	player.inv.seen_items = saved
+	Game.village = village
+	ok("закрытые рецепты (%d) говорят, как их открыть, журнал и отказ — одно" % closed, closed > 60 and bad.is_empty(),
+			" | ".join(bad))
 
 
 func _discovery_steps(panel: InventoryPanel) -> void:
