@@ -1217,6 +1217,10 @@ msgid "Радужный кот вышел из ядра."
 msgstr "Gökkuşağı Kedisi çekirdekten çıktı."
 
 #: scripts/autoload/game.gd
+msgid "Рыбок хватает на «%s»! Рейсов ручного червя: %d из %d. %s"
+msgstr "Balığın “%s” için yetiyor! Evcil solucanının seferleri: %d / %d. %s"
+
+#: scripts/autoload/game.gd
 msgid "Рыбок хватает на навык котика! %s"
 msgstr "Balığın bir kedi yeteneğine yetiyor! %s"
 
@@ -8257,8 +8261,48 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "Derine sefer daha uzun: {trip_top} yerine {trip_deep} saniye"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
+msgstr "Tarifi açmak için solucanla karşılaş: yerin derinliklerinde yaşar"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
 msgstr "Tarifi açmak için bunlardan birini bul: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет любой лепесток цветка света"
+msgstr "Tarifi ışık çiçeğinin herhangi bir yaprağı açar"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первое поручение, выполненное для жителя Мурграда"
+msgstr "Tarifi açmak için bir Murgrad sakininin ilk görevini tamamla"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый котик-ниндзя, которого ты расколдуешь: они приходят ночью"
+msgstr "Tarifi açmak için ilk ninja kedinin büyüsünü boz: geceleri gelirler"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый такой чип: его дарит Звездочёт за кодовый замок"
+msgstr "Tarifi bu çipin ilki açar: Astronom onu şifreli kilit için verir"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет снег: возьми его в лапы"
+msgstr "Tarifi kar açar: eline biraz al"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется вместе с элитрами"
+msgstr "Tarif elytra ile birlikte açılır"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда сваришь само зелье"
+msgstr "Tarif, iksirin kendisini pişirince açılır"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда такой блок побывает в рюкзаке"
+msgstr "Bu blok bir kez çantana girince tarif açılır"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
+msgstr "Tarifi fırın malzemeleri açar: buğday, yumurta ya da süt"
 
 #: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
@@ -22032,8 +22076,8 @@ msgstr "Gerek:"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Огонёк для ночной смены слаб: нужен коллектор, накопитель или горелка."
-msgstr "Kor gece vardiyası için zayıf: toplayıcı, batarya ya da yakıcı gerekir."
+msgid "Огонёк для ночной смены слаб, а горелка на угле светит красным — это «стой»."
+msgstr "Kor gece vardiyası için zayıf, kömürlü Yakıcı ise kırmızı yanar — bu “dur” demek."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -27023,6 +27067,10 @@ msgid "Ждём всех на борт"
 msgstr "Herkesin binmesi bekleniyor"
 
 #: scripts/world/voyage.gd
+msgid "Жители ждут помощи"
+msgstr "Sakinler yardım bekliyor"
+
+#: scripts/world/voyage.gd
 msgid "Жми красную кнопку!"
 msgstr "Kırmızı düğmeye bas!"
 
@@ -27208,6 +27256,10 @@ msgstr "Gezegen turu! Kabindeki uçar. 10… 9… 8…"
 #: scripts/world/voyage.gd
 msgid "Освободи небо над котолётом"
 msgstr "Kedikopterin üstündeki gökyüzünü aç"
+
+#: scripts/world/voyage.gd
+msgid "Откроет рецепт прилавка"
+msgstr "Tezgâh tarifini açar"
 
 #: scripts/world/voyage.gd
 msgid "Открой доску · %s"

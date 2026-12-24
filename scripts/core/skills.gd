@@ -184,6 +184,17 @@ static func cheapest_next(skills: Dictionary, done: int = 0) -> int:
 	return best
 
 
+## Навык, на который рыбок fish уже хватает, а рейсов червей (done) ещё нет ("" — такого нет): о долгой
+## цели говорят рыбки, когда всё остальное выучено.
+static func short_of_need(skills: Dictionary, done: int, fish: int) -> String:
+	for s in LIST:
+		var id: String = String(s["id"])
+		var price: int = next_price(skills, id)
+		if price > 0 and fish >= price and next_need(skills, id) > done:
+			return id
+	return ""
+
+
 # ------------------------------------------------------------------ ДЕЙСТВИЕ
 
 ## Копка: множитель скорости.
