@@ -187,7 +187,7 @@ static func build(hero) -> Dictionary:
 			var c: Vector2i = r["cell"]
 			r["where"] = where_text(hero, c)
 			called.append({"key": call_key(r), "name": String(r["name"]), "text": String(r["text"]),
-					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c})
+					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c, "daily": bool(r.get("daily", false))})
 	var out: Dictionary = {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
 			"summary": _summary(hero, empty, sections, stall, pails, hired)}
 	if trial_available:
@@ -1263,8 +1263,11 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 		var tip: String = Tr.shown(w.advice())
 		if tip != "":
 			doing = "%s. %s" % [doing, Tr.cap(tip)]
-		rows.append(_row(icon, "%s · %s" % [w.tag_name(), w.place_name()], doing, work_mark(w),
-				work_num(w), w.cell))
+		var row: Dictionary = _row(icon, "%s · %s" % [w.tag_name(), w.place_name()], doing, work_mark(w),
+				work_num(w), w.cell)
+		# Класть некуда — затор мигает: дозрел плод — зов, плодов нет — тишина. Звенит он раз в день.
+		row["daily"] = w.state == Workplace.St.IDLE and w.why == Workplace.Why.CHEST_FULL
+		rows.append(row)
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
 	var school: Dictionary = _school(places)

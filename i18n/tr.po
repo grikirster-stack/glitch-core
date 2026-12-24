@@ -13741,8 +13741,8 @@ msgstr "bekliyor: meyveler daha olgunlaşıyor"
 #: scripts/machines/work_basket.gd
 #: scripts/machines/work_bench.gd
 #: scripts/machines/work_lumber.gd
-msgid "ждёт: ящик это не берёт"
-msgstr "bekliyor: kutu bunu almıyor"
+msgid "ждёт: ящик не берёт — поставь сундук рядом"
+msgstr "bekliyor: kutu bunu almıyor — yanına sandık koy"
 
 #: scripts/machines/work_basket.gd
 msgid "корзина"

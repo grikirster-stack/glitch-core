@@ -4989,6 +4989,11 @@ var call_rings: int = 0
 ## Зовы, о которых колокольчик уже сказал: ключ зова → сколько секунд его нет на доске (0 —
 ## зовёт сейчас). Тот же зов второй раз не звенит, пока его причину не убрали.
 var _call_keys: Dictionary = {}
+## Зов «класть некуда» (строка доски "daily") мигает с каждым урожаем: дозрел плод — зовёт, плодов
+## нет — молчит, и так дольше CALL_FORGET. Звенит он раз в игровой день, сколько бы работников ни
+## стояло из-за того же: что с ними → день звонка. Остальных показывает счётчик. В записи игры от
+## 24.12.2026 три корзины звенели по три раза в день (#1516).
+var _rang_day: Dictionary = {}
 ## Столько секунд после входа в мир зовы считаются молча: те, с которыми мир загрузился,
 ## показывает счётчик (и карточка «С возвращением!»), звонить о них разом незачем.
 var _call_mute: float = CALL_MUTE
@@ -5055,11 +5060,14 @@ func _note_calls() -> void:
 	# Кто прозвенит: новый зов не на виду у героя; из нескольких разом — ближний.
 	var ring: String = ""
 	var ring_far: int = 1 << 30
+	var ring_text: String = ""
 	var here: Vector2i = World.world_to_cell(player.global_position) if player != null else Vector2i.ZERO
 	for c in list:
 		var key: String = String(c["key"])
 		keys[key] = 0.0
 		if _call_keys.has(key) or quiet:
+			continue
+		if bool(c.get("daily", false)) and int(_rang_day.get(c["text"], -1)) == Game.day_number:
 			continue
 		var cell: Vector2i = c["cell"]
 		var d: Vector2i = cell - here
@@ -5067,6 +5075,7 @@ func _note_calls() -> void:
 		if far >= RING_NEAR and far < ring_far:
 			ring = key
 			ring_far = far
+			ring_text = String(c["text"])
 	# Зова на доске нет: помним его ещё CALL_FORGET секунд — вернётся раньше, значит, тот же.
 	for key in _call_keys:
 		if keys.has(key):
@@ -5081,6 +5090,7 @@ func _note_calls() -> void:
 		_bell_swing = 1.0
 		_call_card_t = CALL_CARD_SEC
 		_call_card_key = ring
+		_rang_day[ring_text] = Game.day_number
 		Sfx.play("gondola_bell", -9.0, 1.25)
 
 
@@ -5154,6 +5164,7 @@ func _set_lead_card() -> bool:
 func reset_calls() -> void:
 	FarmGoal.reset()
 	_call_keys = {}
+	_rang_day = {}
 	_call_mute = CALL_MUTE
 	calls = 0
 	_ring_t = 0.0

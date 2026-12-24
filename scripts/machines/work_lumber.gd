@@ -229,7 +229,7 @@ func _why_word() -> String:
 		return Tr.word("ждёт: деревья ещё растут")
 	# Рядом только ящик заказа, а бревно в нём не заказано (или ящик забит): сундука нет.
 	if why == Why.CHEST_FULL and only_order_boxes():
-		return Tr.word("ждёт: ящик это не берёт")
+		return Tr.word("ждёт: ящик не берёт — поставь сундук рядом")
 	return super()
 
 
