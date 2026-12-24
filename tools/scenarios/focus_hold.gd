@@ -146,7 +146,9 @@ func _nobody() -> void:
 	key.keycode = KEY_F12
 	key.pressed = true
 	Input.parse_input_event(key)
-	await _real(0.2)
+	# Кадрами, а не секундами часов: быстрая машина за 0,2 с проигрывает больше WAKE_SAFE_SEC игры.
+	for i in 3:
+		await get_tree().process_frame
 	ok("нажали — мир идёт, герою дали опомниться", not _hold.holding and not _hold.visible and not get_tree().paused
 			and player.invuln > 0.5, "%.2f" % player.invuln)
 	key = key.duplicate()
