@@ -354,11 +354,12 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 			left = Tr.s(" — работникам на %s") % FishPail.shifts(shifts) if shifts > 0 else Tr.s(" — на смену работникам мало")
 		out.append([Tr.s("В копилках %s%s") % [FishPail.fishes(fish), left], "plain"])
 	out.append([Tr.s("Вчера: %s") % led_line(led, "was"), "dim"])
-	# Рекорд дня (ADR-016, В2): лучший итог хозяйства за одну смену — есть что побить.
+	# Рекорд дня (ADR-016, В2): лучший итог хозяйства за одну смену — есть что побить. Он — после
+	# зарплат (Farm.led_net); без этих слов строка спорила со «Вчера: +15 … зарплата −5» над ней.
 	# Знает его тот, кто считает мир; клиенту книга приходит без рекорда — строки нет.
 	var top: int = Farm.best(WormPets.uid_of(hero)) if Net.is_authority() else 0
 	if top > 0:
-		out.append([Tr.s("Рекорд дня: +%s") % FishPail.fishes(top), "gold"])
+		out.append([Tr.s("Рекорд дня: +%s после зарплат") % FishPail.fishes(top), "gold"])
 	return out
 
 

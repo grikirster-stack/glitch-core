@@ -196,10 +196,9 @@ static func _asks(box: OrderBox, fits: Callable) -> bool:
 
 ## Лежит ли вещь id в своём сундуке недалеко от ящика box.
 static func _stocked(box: OrderBox, id: int, hero) -> bool:
-	var uid: int = WormPets.uid_of(hero)
 	for c: Vector2i in World.machines:
 		var src := World.machines[c] as Chest
-		if src == null or not is_instance_valid(src) or src.kind != "Chest" or src.owner_uid < 0 or not src.owned_by(uid):
+		if src == null or not is_instance_valid(src) or src.owner_uid < 0 or not src.calls_to(hero):
 			continue
 		if maxi(absi(c.x - box.cell.x), absi(c.y - box.cell.y)) <= HAUL_NEAR and Voyage._in_box(src, id) > 0:
 			return true

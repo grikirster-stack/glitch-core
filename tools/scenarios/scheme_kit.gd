@@ -214,12 +214,20 @@ func _card() -> void:
 	FarmGoal.reset()
 	_ghost()
 	_wallet(3)
+	# Стекло в сундуке, который встал рядом на этом сиде, карточка назвала бы раньше заказа.
+	var kept: Dictionary = {}
+	for m in World.machines.values():
+		if m is Chest:
+			kept[m] = (m as Chest).slots
+			(m as Chest).slots = [] as Array[ItemStack]
 	var poor: Dictionary = SchemeGoal.build(player)
 	ok("рыбок мало — карточка о заказе молчит", not String(poor.get("detail", "")).contains("закажи") and not poor.has("scheme"), str(poor))
 	_wallet(30)
 	var rich: Dictionary = SchemeGoal.build(player)
 	ok("рыбок хватает — «или закажи за …», тап откроет страницу", String(rich.get("detail", "")).contains("или закажи за ")
 			and int(rich.get("scheme", -1)) == _page, str(rich))
+	for m in kept:
+		(m as Chest).slots = kept[m]
 	GhostPlan.stop()
 	FarmGoal.reset()
 	await wait(0.05)

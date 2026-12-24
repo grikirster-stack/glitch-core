@@ -8842,6 +8842,7 @@ msgid "Действие рядом"
 msgstr "Yakındaki işlem"
 
 #: scripts/core/key_map.gd
+#: scripts/ui/hud.gd
 msgid "Журнал"
 msgstr "Defter"
 
@@ -16657,6 +16658,10 @@ msgid "Поехали!"
 msgstr "Hadi gidelim!"
 
 #: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — нажми что-нибудь"
+msgstr "Dünya seni bekliyor — bir şeye bas"
+
+#: scripts/ui/focus_hold.gd
 msgid "Мир ждёт тебя — щёлкни по игре"
 msgstr "Dünya seni bekliyor — oyuna tıkla"
 
@@ -17986,6 +17991,7 @@ msgid "Проверь путь от коллектора до грядки"
 msgstr "Toplayıcıdan tarha yolu kontrol et"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Прочитай терминал"
 msgstr "Bir terminal oku"
 
@@ -19483,6 +19489,7 @@ msgid "Котят спасено: {n}"
 msgstr "Kurtarılan yavru: {n}"
 
 #: scripts/ui/journal_panel.gd
+#: scripts/world/farm_goal.gd
 msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
 msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı? Katılım kalıcıdır."
 
@@ -24609,8 +24616,8 @@ msgid "Рекорд"
 msgstr "Rekor"
 
 #: scripts/world/farm_board.gd
-msgid "Рекорд дня: +%s"
-msgstr "En iyi gün: +%s"
+msgid "Рекорд дня: +%s после зарплат"
+msgstr "En iyi gün: ücretlerden sonra +%s"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
@@ -25213,6 +25220,10 @@ msgid "Нужное лежит на земле · лишнее возьми в �
 msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
 
 #: scripts/world/farm_goal.gd
+msgid "Открой журнал на карточке"
+msgstr "Karttaki defteri aç"
+
+#: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
 msgstr "Kütük sandık bekliyor"
 
@@ -25323,6 +25334,10 @@ msgid "Собери цветы"
 msgstr "Çiçek topla"
 
 #: scripts/world/farm_goal.gd
+msgid "Соседи зовут на ярмарку"
+msgstr "Komşular seni panayıra çağırıyor"
+
+#: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"
 msgstr "Sandık çalışma yerine en fazla %d kare uzakta olsun"
 
@@ -25341,6 +25356,10 @@ msgstr "Olta, kütük ve bakır külçeden yapılır"
 #: scripts/world/farm_goal.gd
 msgid "Чертёж «%s» и подарок"
 msgstr "“%s” planı ve bir hediye"
+
+#: scripts/world/farm_goal.gd
+msgid "Ярмарка соседей"
+msgstr "Komşu panayırı"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

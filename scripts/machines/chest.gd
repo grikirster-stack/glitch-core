@@ -490,6 +490,12 @@ func owned_by(uid: int) -> bool:
 	return owner_uid == uid or (Net.is_client() and owner_uid == owner_tag(uid))
 
 
+## Можно ли карточке и тетради звать героя hero за вещью из этого сундука: он свой или ничей и не
+## заперт. Ящики заказа и запроса — для своих дел, к ним не зовут.
+func calls_to(hero) -> bool:
+	return kind == "Chest" and owned_by(WormPets.uid_of(hero)) and not locked_to(hero)
+
+
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var u: int = 0xFFFF if owner_uid < 0 else owner_tag(owner_uid)

@@ -9170,6 +9170,8 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 		return   # в гостях безопасно: у прокси хоста нет «запаса» из _integrate_house (#949)
 	if Game.creative:
 		return   # мастерская (ADR-011): ничего не грозит — ни лава, ни падение, ни тени
+	if UI.focus_hold.spare(self):
+		return   # у игры никого: мир встал и ждёт (FocusHold)
 	if cause != "":
 		last_cause = cause   # для надписи на могилке (Graves)
 	hp -= amount

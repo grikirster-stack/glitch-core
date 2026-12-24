@@ -242,15 +242,13 @@ static func _in_chest(g: GhostPlan, p, all: Dictionary) -> Dictionary:
 	var at: Vector2i = g.cells[0]["c"]
 	var order: Array = all.keys()
 	var store: Array = Game.voyage.store_chests()
-	var uid: int = WormPets.uid_of(p)
 	var best: Dictionary = {}
 	var best_cost: int = 1 << 30
 	for c: Vector2i in World.machines:
 		var d: Vector2i = (c - at).abs()
 		var far: int = maxi(d.x, d.y)
 		var box := World.machines[c] as Chest
-		if far > CHEST_NEAR or box == null or not is_instance_valid(box) or box.kind != "Chest" \
-				or not box.owned_by(uid) or box.locked_to(p):
+		if far > CHEST_NEAR or box == null or not is_instance_valid(box) or not box.calls_to(p):
 			continue
 		for s in box.slots:
 			var turn: int = order.find(s.id) if s != null and s.count > 0 else -1

@@ -348,6 +348,11 @@ func work_why() -> int:
 	return int(stuck[1])
 
 
+## Образец, на котором мастер встал, не заказан ни рядом, ни дальним заказом.
+func _not_ordered() -> bool:
+	return sample != IDs.I.NONE and orders_left(sample) < 0
+
+
 ## «ПУСТО» для датчика вплотную (ADR-036): образец выбран, а припасов на него в сундуках нет.
 func sense_low() -> bool:
 	return not queue.is_empty() and work_why() == Why.NOTHING
