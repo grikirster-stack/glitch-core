@@ -159,6 +159,26 @@ static func near(h: Node2D, id: int, cells: int) -> ItemEntity:
 	return best
 
 
+## Мешок героя h, что лежит ближе всех к точке spot — месту его гибели, — или null: забран, чужой
+## или дальше cells клеток. Чей мешок, клиент не знает (bag_owner у него 0) — потому и место.
+static func bag_near(h: Node2D, spot: Vector2, cells: int) -> ItemEntity:
+	var host: Node = World.get_tree().current_scene
+	if host == null:
+		host = World
+	var best: ItemEntity = null
+	var best_d: float = pow(float(cells * World.TILE), 2.0)
+	for i in host.get_child_count():
+		var e: ItemEntity = host.get_child(i) as ItemEntity
+		if e == null or e.bag.is_empty() or e.is_queued_for_deletion() \
+				or (e.bag_owner != 0 and e.bag_owner != int(h.get("net_uid"))):
+			continue
+		var d: float = spot.distance_squared_to(e.global_position)
+		if d <= best_d:
+			best_d = d
+			best = e
+	return best
+
+
 ## Предмет ждёт хозяина: срок жизни с него снят, он не мигает и не рассыпается — как мешок
 ## после смерти. Так ждёт добыча, которую герой хотел взять, а рюкзак был полон: рюкзак
 ## конечен (18 ячеек без навыка «Большой рюкзак»), игра сама зовёт сложить лишнее в сундук,
