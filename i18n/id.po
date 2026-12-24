@@ -18160,6 +18160,10 @@ msgid "Тапни — съесть"
 msgstr "Ketuk — makan"
 
 #: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "Ada bayangan! Klik untuk memukulnya"
+
+#: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
 msgstr "Kabel: [E] di tiang — rentangkan ke tiang terdekat"
 
@@ -18234,10 +18238,6 @@ msgstr "Kebun memanggil: %d. Klik atau [J] — jurnal, halaman “Kebun”"
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
-
-#: scripts/ui/hud.gd
-msgid "Тень рядом! ЛКМ по ней — бить лапой"
-msgstr "Ada bayangan! Klik untuk memukulnya"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
@@ -21967,8 +21967,8 @@ msgstr "Butuh:"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Огонёк для ночной смены слаб: нужен коллектор, накопитель или горелка."
-msgstr "Bara terlalu lemah untuk giliran malam: perlu pengumpul, baterai, atau pembakar."
+msgid "Огонёк для ночной смены слаб, а горелка на угле светит красным — это «стой»."
+msgstr "Bara terlalu lemah untuk giliran malam, dan Pembakar batu bara bersinar merah — artinya “berhenti”."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd

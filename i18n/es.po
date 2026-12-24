@@ -18177,6 +18177,10 @@ msgid "Тапни — съесть"
 msgstr "Toca — comer"
 
 #: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "¡Una sombra cerca! Clic en ella: dale un zarpazo"
+
+#: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
 msgstr "Cable: [E] en un poste — tenderlo hasta el poste más cercano"
 
@@ -18251,10 +18255,6 @@ msgstr "La granja te llama: %d. Clic o [J]: diario, página «Granja»"
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Colores encontrados: %d de 7"
-
-#: scripts/ui/hud.gd
-msgid "Тень рядом! ЛКМ по ней — бить лапой"
-msgstr "¡Una sombra cerca! Clic en ella: dale un zarpazo"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
@@ -21987,8 +21987,8 @@ msgstr "Hace falta:"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Огонёк для ночной смены слаб: нужен коллектор, накопитель или горелка."
-msgstr "La brasa es débil para el turno de noche: hace falta un colector, una batería o un quemador."
+msgid "Огонёк для ночной смены слаб, а горелка на угле светит красным — это «стой»."
+msgstr "La Brasa es débil para el turno de noche, y el Quemador con carbón brilla en rojo: es «alto»."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd

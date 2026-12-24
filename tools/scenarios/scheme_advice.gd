@@ -11,13 +11,23 @@ extends ScenarioBase
 ##  * горелка днём светит в никуда — «Горелка на ночь», червь спит голодный — «Червь сыт»: призрак встаёт к
 ##    своей горелке и к кормушке у своей норы, схема работает, и совета больше нет;
 ##  * зеркальный «Заводной подвоз» набирает заказ, нейрон в зеркале помнит свои входы;
-##  * лента: одна строка, когда совет продержался, и не чаще раза за запуск.
+##  * лента: одна строка, когда совет продержался, и не чаще раза за запуск;
+##  * цена: сырьё на блоки каждой схемы двора — строки «ЦЕНА СХЕМЫ» (таблица в docs/logic.md); первая помощь
+##    двору не дороже FIRST_ORE руды и не требует чертежа.
 
 const FLOOR_W: int = 44
 const ROD_X: int = 16
 const POND_W: int = 8
 ## Ширина страницы тетради в самом узком окне ПК, px интерфейса.
 const WHY_W: float = 594.0
+## Схемы первой помощи: о беде двора советник скажет в ленте, и собрать их надо с одной вылазки.
+const FIRST: Array[String] = ["Пруд дышит", "Заказ зовёт", "Копилка под замком", "Копилка полна", "Соперник впереди",
+		"Червь сыт", "Горелка на ночь"]
+## Меди и железа на первую помощь: ребёнок 23.12.2026 за час накопал 44 руды.
+const FIRST_ORE: int = 8
+## Сырьё, которое копают и рубят: глубже рецепт не разбираем.
+const RAW: Array[int] = [IDs.I.COPPER_ORE, IDs.I.IRON_ORE, IDs.I.SAND, IDs.I.COAL, IDs.I.CRYSTAL, IDs.I.STONE, IDs.I.CLAY,
+		IDs.I.LOG]
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -36,6 +46,7 @@ func run() -> void:
 	SchemeAdvice.reset()
 	await wait(0.3)
 	_recipes()
+	_prices()
 	_turns()
 	await _pond_right()
 	await _pond_left()
@@ -395,6 +406,49 @@ func _miner() -> void:
 	ok("шахтёр докопал, руда лежит — «Шахтёр зовёт»; датчик стоит — совета нет", empty.is_empty() and full == ["Шахтёр зовёт"]
 			and _titles().is_empty(), "%s %s %s" % [str(empty), str(full), str(_titles())])
 	_wipe()
+
+
+# ------------------------------------------------------------------ ЦЕНА
+
+func _prices() -> void:
+	var from: int = SchemeAdvice.page_of("Пруд дышит")
+	var dear: Array = []
+	for i in range(from, SchemeBook.PAGES.size()):
+		var page: Dictionary = SchemeBook.PAGES[i]
+		var title: String = String(page["title"])
+		var need: Dictionary = SchemeBook.need_of(page)
+		# Рабочее место, сундук и горелка, ради которых схему и ставят, во дворе уже есть.
+		for id in GhostPlan.JOIN + [IDs.I.CHEST, IDs.I.BURNER]:
+			if id != IDs.I.WORM_FEEDER:
+				need.erase(id)
+		var raw: Dictionary = {}
+		var spare: Dictionary = {}
+		for id in need:
+			_raw(int(id), int(need[id]), raw, spare)
+		var words: PackedStringArray = []
+		for id in raw:
+			words.append("%s %d" % [DB.item_name(int(id)), int(raw[id])])
+		print("ЦЕНА СХЕМЫ: %s: %s%s" % [title, ", ".join(words), "" if SchemeAdvice.open_to_build(page) else " · по чертежу"])
+		if FIRST.has(title) and (int(raw.get(IDs.I.COPPER_ORE, 0)) + int(raw.get(IDs.I.IRON_ORE, 0)) > FIRST_ORE
+				or not SchemeAdvice.open_to_build(page)):
+			dear.append("%s: %s" % [title, ", ".join(words)])
+	ok("схемы первой помощи — не дороже %d руды и без чертежа" % FIRST_ORE, dear.is_empty(), " | ".join(PackedStringArray(dear)))
+
+
+## Разобрать n штук предмета id на сырьё raw; spare — лишнее из рецептов, где выходит по две штуки.
+func _raw(id: int, n: int, raw: Dictionary, spare: Dictionary) -> void:
+	var left: int = maxi(0, n - int(spare.get(id, 0)))
+	spare[id] = maxi(0, int(spare.get(id, 0)) - n)
+	if left == 0:
+		return
+	var made: Dictionary = {} if RAW.has(id) else ItemNotes.recipe_of(id)
+	if made.is_empty():
+		raw[id] = int(raw.get(id, 0)) + left
+		return
+	var times: int = ceili(float(left) / float(made["amount"]))
+	for part in made["in"]:
+		_raw(int(part), int(made["in"][part]) * times, raw, spare)
+	spare[id] = int(spare.get(id, 0)) + times * int(made["amount"]) - left
 
 
 # ------------------------------------------------------------------ ГОРЕЛКА И ЧЕРВЬ
