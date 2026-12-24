@@ -28,7 +28,8 @@ const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
 		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb", "Screen",
-		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber", "Stall", "Clockwork"]
+		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber", "Stall", "Clockwork",
+		"WormFeeder"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
 const CAPTURE_UP: int = 10
@@ -192,8 +193,9 @@ static func _on_machines(s: Dictionary, a: Vector2i, rows: int) -> bool:
 # ------------------------------------------------------------------ К СВОЕЙ ПОСТРОЙКЕ
 
 ## Рабочие места, к которым схема пристраивается: у хозяина они уже стоят, и вторая удочка у того же
-## пруда ему ни к чему. Сундук не в счёт: их много, и нужного схеме среди них не угадать.
-const JOIN: Array[int] = [IDs.I.WORK_ROD, IDs.I.ORDER_BOX, IDs.I.WORKBENCH, IDs.I.FISH_PAIL, IDs.I.STALL]
+## пруда ему ни к чему. Сундук не в счёт: их много, и нужного схеме среди них не угадать. Горелка —
+## только та, которой схема приказывает (_takes_order): источнику луча годится любая новая.
+const JOIN: Array[int] = [IDs.I.WORK_ROD, IDs.I.ORDER_BOX, IDs.I.WORKBENCH, IDs.I.FISH_PAIL, IDs.I.STALL, IDs.I.WORM_FEEDER]
 ## Своя постройка дальше стольких клеток от котика — не «здесь». Меньше SHARE_REACH: призрак увидит команда.
 const JOIN_REACH: int = 40
 ## Столько клеток под блок котик ещё расчистит; больше — схема встаёт на свободное место.
@@ -252,7 +254,7 @@ static func spot_for(p, s: Dictionary, prefer: Vector2i = NO_CELL) -> Dictionary
 static func _joins(p, s: Dictionary) -> Dictionary:
 	var want: Dictionary = {}
 	for c in s.get("cells", []):
-		if JOIN.has(int(c[2])):
+		if JOIN.has(int(c[2])) or (int(c[2]) == IDs.I.BURNER and _takes_order(s, c)):
 			want[kind_of(int(c[2]))] = int(c[2])
 	var out: Dictionary = {}
 	if want.is_empty():
@@ -263,15 +265,40 @@ static func _joins(p, s: Dictionary) -> Dictionary:
 		if maxi(d.x, d.y) > JOIN_REACH:
 			continue
 		var m = World.machines[at]
-		if m == null or not is_instance_valid(m) or not want.has(String(m.kind)) or not m.has_method("mine"):
-			continue
-		if int(m.get("owner_uid")) < 0 or not m.mine(p):
+		if m == null or not is_instance_valid(m) or not want.has(String(m.kind)) or not own(m, p):
 			continue
 		var item: int = want[String(m.kind)]
 		if not out.has(item):
 			out[item] = []
 		(out[item] as Array).append(at)
 	return out
+
+
+## Кончается ли в клетке c схемы луч: постройка там слушает приказ, а не светит сама.
+static func _takes_order(s: Dictionary, c: Array) -> bool:
+	for b in s.get("beams", []):
+		if int(b[2]) == int(c[0]) and int(b[3]) == int(c[1]):
+			return true
+	return false
+
+
+## Своя ли постройка m герою p. У рабочих мест хозяин записан, кормушка — того, чья нора из неё ест,
+## горелку помнит тот, кто её поставил (0 — старый мир: в одиночной игре всё своё).
+static func own(m, p) -> bool:
+	if m is WormFeeder:
+		for at in World.machines:
+			var d: Vector2i = (at - (m as WormFeeder).cell).abs()
+			if maxi(d.x, d.y) > Balance.PET_LINK_CELLS:
+				continue
+			var home = World.machines[at]
+			if home is WormBurrow and is_instance_valid(home) and (home as WormBurrow).mine(p) \
+					and (home as WormBurrow).linked_feeder() == m:
+				return true
+		return false
+	if m is Burner:
+		var by: int = int((m as Burner).placed_by)
+		return by == WormPets.uid_of(p) or (by <= 0 and not Net.is_online())
+	return m.has_method("mine") and int(m.get("owner_uid")) >= 0 and m.mine(p)
 
 
 static func _rows_of(s: Dictionary) -> int:
@@ -813,8 +840,11 @@ func _check() -> void:
 func fuel_tip() -> String:
 	var dark: int = 0
 	var sun_only: int = 0
+	var day_only: bool = false
 	for e in cells:
 		var m = World.machines.get(e["c"])
+		if m is BeamSensor and (m as BeamSensor).dir == 0:
+			day_only = true   # луч нужен только днём, а днём он от солнца
 		if not (m is Ember):
 			continue
 		var em: Ember = m
@@ -824,7 +854,7 @@ func fuel_tip() -> String:
 			sun_only += 1
 	if dark > 0:
 		return tr("Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька")
-	if sun_only > 0:
+	if sun_only > 0 and not day_only:
 		return tr("Огонёк горит от солнца. На ночь и под крышей дай ему уголь: уголь в лапу и E")
 	return ""
 

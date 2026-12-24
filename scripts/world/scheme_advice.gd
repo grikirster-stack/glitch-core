@@ -29,6 +29,8 @@ const HAUL: String = "Заводной подвоз"   # i18n: нет
 const RACE: String = "Соперник впереди"   # i18n: нет
 const MINER: String = "Заводной шахтёр"   # i18n: нет
 const CALL: String = "Шахтёр зовёт"   # i18n: нет
+const FEED: String = "Червь сыт"   # i18n: нет
+const BURN: String = "Горелка на ночь"   # i18n: нет
 const NIGHT: String = "Ночная смена"   # i18n: нет
 const C_TIP: Color = Color(1.0, 0.86, 0.45)
 
@@ -56,6 +58,8 @@ static func picks(hero) -> Array:
 	_order(out, yard)
 	_race(out, yard, hero)
 	_call(out, yard, hero)
+	_feed(out, yard)
+	_burn(out, yard, hero)
 	_miner(out, yard, hero)
 	_night(out, yard)
 	return out.slice(0, MAX_PICKS)
@@ -68,11 +72,11 @@ static func _yard(hero) -> Dictionary:
 		if m == null or not is_instance_valid(m) or not (m is MachineBase):
 			continue
 		var kind: String = String((m as MachineBase).kind)
-		if kind in ["Rod", "Pail", "OrderBox", "Bench", "Stall"]:
+		if kind in ["Rod", "Pail", "OrderBox", "Bench", "Stall", "WormBurrow"]:
 			# Ничья копилка — «своя» каждому: это чужой двор на карте, а не хозяйство героя.
 			if int(m.get("owner_uid")) < 0 or not m.mine(hero):
 				continue
-		elif not (kind in ["Clockwork", "Accumulator"]):
+		elif not (kind in ["Clockwork", "Accumulator", "Burner"]):
 			continue
 		if not out.has(kind):
 			out[kind] = []
@@ -197,6 +201,54 @@ static func _call(out: Array, yard: Dictionary, hero) -> void:
 		if box.kind == "Chest" and not _sensed(box.cell, BeamSensor.MODE_BOX):
 			_add(out, CALL, Tr.s("Заводной котик докопал: забери руду. Датчик позовёт сам."), box.cell)
 			return
+
+
+## Свой червь спит голодный, а раздатчика у его кормушки нет.
+static func _feed(out: Array, yard: Dictionary) -> void:
+	for m in yard.get("WormBurrow", []):
+		var home: WormBurrow = m
+		if not home.has_worm or home.state != WormBurrow.St.SLEEP or home.why != WormBurrow.Why.HUNGRY:
+			continue
+		var bowl: WormFeeder = home.linked_feeder()
+		if bowl == null or _served(bowl.cell):
+			continue
+		_add(out, FEED, Tr.s("Червь спит голодный. Лакомства даст раздатчик."), bowl.cell)
+		return
+
+
+## Есть ли у клетки c раздатчик: его сундук пуст — это забота хозяина, а не новой схемы.
+static func _served(c: Vector2i) -> bool:
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			if World.machines.get(c + Vector2i(dx, dy)) is Dispenser:
+				return true
+	return false
+
+
+## Своя горелка днём под небом жжёт топливо, а луч её никому не нужен.
+static func _burn(out: Array, yard: Dictionary, hero) -> void:
+	if Game.is_night():
+		return
+	for m in yard.get("Burner", []):
+		var b: Burner = m
+		if b.burning() and GhostPlan.own(b, hero) and Ember.sky_over(b.cell) and _shines_idle(b):
+			_add(out, BURN, Tr.s("Горелка жжёт топливо и днём. Луч огонька включит её на ночь."), b.cell)
+			return
+
+
+## Луч горелки никуда не ведёт: на первой же преграде нет ни постройки, ни двери.
+static func _shines_idle(b: Burner) -> bool:
+	var at: Vector2i = b.cell
+	for _k in Balance.BEAM_LEN:
+		at += Beams.DIR[b.dir & 7]
+		if not World.in_bounds(at.x, at.y):
+			return true
+		if World.machines.has(at) or World.get_tile(at.x, at.y) == IDs.T.LIGHT_DOOR \
+				or World.get_tile(at.x, at.y) == IDs.T.LIGHT_DOOR_OPEN:
+			return false
+		if World.is_solid_cell(at):
+			return true
+	return true
 
 
 ## Герой глубоко под землёй, а пульта рядом нет.

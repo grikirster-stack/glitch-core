@@ -2133,7 +2133,9 @@ func way_detail(detail: String, at: Vector2) -> String:
 ## что ближе к траве: уголь — по дороге к кристаллу. {} — предмет растёт, копается или ждёт чертежа.
 ## Замер 24.12.2026: у фонаря, стекла и слитков карточка груза называла только состав — «Сделай
 ## лапками: кристалл глитча ×1, уголь ×1», без счёта, глубины и стрелки, хотя для руды они есть.
-func _make_step(item: int, left: int, depth: int = 0) -> Dictionary:
+## keep — сырьё, что само стоит в списке груза, не тратить (_kept). Грядка — раньше брёвен груза:
+## волокно на ней растёт, пока собирают остальное.
+func _make_step(item: int, left: int, depth: int = 0, keep: bool = false) -> Dictionary:
 	if item == IDs.I.SPORE_FIBER and _bed() == null and _in_bag(IDs.I.SPORE_BED) == 0:
 		var bed: Dictionary = _make_step(IDs.I.SPORE_BED, 1, depth)
 		return bed if bed.is_empty() else {"to": IDs.I.SPORE_BED}.merged(bed)
@@ -2145,11 +2147,11 @@ func _make_step(item: int, left: int, depth: int = 0) -> Dictionary:
 	var best: Dictionary = {}
 	var best_deep: int = 1 << 30
 	for id in recipe["in"]:
-		var need: int = int(recipe["in"][id]) * times
+		var need: int = int(recipe["in"][id]) * times + (_kept(int(id)) if keep else 0)
 		var have: int = _in_bag(int(id))
 		if have >= need:
 			continue
-		var step: Dictionary = _make_step(int(id), need - have, depth + 1) if depth < MAKE_DEPTH else {}
+		var step: Dictionary = _make_step(int(id), need - have, depth + 1, keep) if depth < MAKE_DEPTH else {}
 		if step.is_empty():
 			step = {"raw": int(id), "have": have, "need": need}
 		var deep: int = _raw_depth(int(step["raw"])) if step.has("raw") else -1
@@ -2157,6 +2159,13 @@ func _make_step(item: int, left: int, depth: int = 0) -> Dictionary:
 			best = step
 			best_deep = deep
 	return best if not best.is_empty() else {"make": item, "times": times * int(recipe["amount"])}
+
+
+## Сколько предмета id из рюкзака ещё понадобится самому списку груза. Прогон «Снега» 24.12.2026 (сид
+## 777, #1516): «Кристалл глитча — на груз хватит!», а следующая карточка велела сделать из них
+## фонари — и строка кристаллов снова стала неполной, снова вниз.
+func _kept(id: int) -> int:
+	return maxi(0, int(cargo_need.get(id, 0)) - int(cargo_have.get(id, 0)))
 
 
 ## Ближайшая к герою споровая грядка: волокно растёт только на ней. null — в мире её нет.
@@ -2180,9 +2189,10 @@ func _raw_depth(item: int) -> int:
 
 ## Карточка card зовёт за предметом item (ещё left штук), а растёт он не на кусте: сырьё для него — со
 ## счётом, глубиной и стрелкой; сырья хватает — «Открой рецепт на карточке», и тап его открывает.
-## tail — что в строке после этого.
-func _with_make(card: Dictionary, item: int, left: int, plant: Plant, tail: PackedStringArray) -> Dictionary:
-	var step: Dictionary = _make_step(item, left) if plant == null else {}
+## tail — что в строке после этого; keep — см. _make_step.
+func _with_make(card: Dictionary, item: int, left: int, plant: Plant, tail: PackedStringArray,
+		keep: bool = false) -> Dictionary:
+	var step: Dictionary = _make_step(item, left, 0, keep) if plant == null else {}
 	if step.is_empty():
 		return FarmGoal.gather_or_free(Game.player, card)
 	var words: PackedStringArray = []
@@ -2284,7 +2294,7 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 	return _with_make({"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))],
 			"icon": item, "have": _cargo_total(item), "need": int(cargo_need[item]),
 			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)},
-			item, int(cargo_need[item]) - _cargo_total(item), plant, tail)
+			item, int(cargo_need[item]) - _cargo_total(item), plant, tail, true)
 
 
 ## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.

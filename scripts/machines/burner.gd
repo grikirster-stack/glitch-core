@@ -10,6 +10,10 @@ extends MachineBase
 ## говорит, чем её кормят. Пустой рукой — рубильник, чтобы не жечь днём зря (текущая
 ## единица не сгорает). Рядом с сундуком сама берёт топливо, если в топке меньше двух
 ## единиц; сундук и тележка кладут топливо в очередь, как раньше.
+##
+## Тонкий красный луч огонька — приказ «стой», как у рабочих мест (ADR-036): пламя гаснет, начатая
+## единица ждёт. С датчиком «ДЕНЬ» горелка жжёт уголь только ночью (схема «Горелка на ночь»). Сильный
+## луч другой горелки или коллектора — не приказ: в старых мирах горелки стоят под чужими лучами.
 
 const FUEL_MAX: int = 12
 ## Как часто смотреть соседние сундуки, с.
@@ -27,6 +31,11 @@ var burn_left: float = 0.0
 var color: int = 0
 ## Рубильник. Выключенная горелка топливо не жжёт и луча не даёт.
 var enabled: bool = true
+## Стоит по приказу: на горелку светит красный луч огонька. Хост и клиент считают луч сами.
+var light_stop: bool = false
+## Дошёл ли приказ в последнем проходе лучей. В силу он вступает на такте логики: иначе горелка,
+## чей луч сам гасит этот огонёк, мигала бы каждый кадр.
+var _stop_now: bool = false
 
 var _pull_t: float = 0.0
 var _lit: bool = false
@@ -47,6 +56,9 @@ func _init() -> void:
 	can_turn = true
 	# Восемь положений: четыре стороны и четыре диагонали. Не мышь «куда угодно».
 	turn_steps = 8
+	beam_passer = true   # луч доходит до beam_pass; насквозь не идёт
+	beam_logic = true    # и тонкий луч огонька
+	beam_end = true
 
 
 func _process(delta: float) -> void:
@@ -59,7 +71,7 @@ func _process(delta: float) -> void:
 	# меняют пламя между кадрами. Цвет — тоже: догорел уголь, следом медь — луч зелёный.
 	var was: bool = _lit
 	var was_color: int = _lit_color
-	if enabled:
+	if enabled and not light_stop:
 		if burn_left <= 0.0:
 			_ignite()
 		if burn_left > 0.0:
@@ -77,9 +89,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Горит ли сейчас: рубильник включён и в топке есть пламя.
+## Горит ли сейчас: рубильник включён, луч не велит стоять и в топке есть пламя.
 func burning() -> bool:
-	return enabled and burn_left > 0.0 and color != 0
+	return enabled and not light_stop and burn_left > 0.0 and color != 0
 
 
 ## Луч из носика. Пусто — горелка молчит (нет топлива или выключена).
@@ -90,9 +102,24 @@ func beam_emit() -> Array:
 	return [[dir, color, length]]
 
 
-## Горелка луч не пропускает: носик — источник, не труба.
-func beam_pass(_in_dir: int, _color: int) -> Array:
+func beam_reset_inputs() -> void:
+	_stop_now = false
+
+
+## Горелка луч не пропускает: носик — источник, не труба. Красный от огонька — «стой»; цвет точный,
+## как у рабочих мест: смесь, что идёт мимо по другому делу, горелкой не командует.
+func beam_pass(_in_dir: int, c: int) -> Array:
+	if (c & 7) == Beams.R and World.beams != null and World.beams.thin_now():
+		_stop_now = true
 	return []
+
+
+func logic_step(_tick: int) -> void:
+	if light_stop == _stop_now:
+		return
+	light_stop = _stop_now
+	_mark_beam()
+	queue_redraw()
 
 
 ## Сколько единиц топлива лежит в топке, не считая той, что уже горит.
@@ -202,7 +229,7 @@ func holds_other(item: int) -> bool:
 ## как при игроке, из топки, а топку пополняет из сундука вплотную. Время здесь не идёт: сколько
 ## единица горит, решает тот, кто считает отдых. true — горит.
 func paper_ignite() -> bool:
-	if not enabled or raid_stopped:
+	if not enabled or raid_stopped or light_stop:
 		return false
 	if burn_left <= 0.0:
 		for _k in 2:
@@ -376,9 +403,9 @@ func _draw() -> void:
 	var stock: int = mini(4, fuel_units())
 	for i in stock:
 		draw_rect(Rect2(5.0, -4.0 - float(i) * 2.0, 2.0, 1.0), gauge)
-	# Лампа рубильника: красная — выключена, цвет пламени — горит, тёмная — ждёт топлива.
+	# Лампа рубильника: красная — выключена или стоит по лучу, цвет пламени — горит, тёмная — ждёт топлива.
 	var lamp: Color = C_SCREEN
-	if not enabled:
+	if not enabled or light_stop:
 		lamp = C_LAMP_OFF
 	elif hot:
 		lamp = flame
@@ -465,6 +492,9 @@ func save_state() -> Dictionary:
 	d["burn_left"] = burn_left
 	d["color"] = color
 	d["enabled"] = enabled
+	# Отдых мира (AwayLight) считает до первого такта логики: без приказа горелка жгла бы уголь зря.
+	if light_stop:
+		d["light_stop"] = true
 	return d
 
 
@@ -479,6 +509,8 @@ func load_state(d: Dictionary) -> void:
 	burn_left = float(d.get("burn_left", burn_left))
 	color = int(d.get("color", color)) & 7
 	enabled = bool(d.get("enabled", enabled))
+	light_stop = bool(d.get("light_stop", false))
+	_stop_now = light_stop
 	_lit = burning()
 	_mark_beam()
 	queue_redraw()
