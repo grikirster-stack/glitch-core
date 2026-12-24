@@ -14474,6 +14474,10 @@ msgid "спит до рассвета"
 msgstr "şafağa kadar uyuyor"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "uyuyor: yer kumbara bölgelerinin dışında"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "uyuyor: geceye balık az"
 
@@ -24912,14 +24916,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Hazır, yerde duruyor — al onu"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "İki tane yeter — sonra kendileri çoğalır"
 
@@ -24955,6 +24951,14 @@ msgstr "Cevherden külçe, külçeden sandık"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Sepet sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"

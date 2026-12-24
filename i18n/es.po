@@ -14474,6 +14474,10 @@ msgid "спит до рассвета"
 msgstr "duerme hasta el amanecer"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "duerme: este sitio está fuera de las zonas de las alcancías"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "duerme: faltan peces para la noche"
 
@@ -24912,14 +24916,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Ya está hecho y en el suelo: recógelo"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "Está en el suelo · toma algo que sobre en la mochila y pulsa Q"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "Está en el suelo · toma algo que sobre en la mochila y toca «tirar»"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Con dos basta: luego se multiplican solos"
 
@@ -24955,6 +24951,14 @@ msgstr "Del mineral, lingotes; de los lingotes, un cofre"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "La cesta espera un cofre"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Está en el suelo · toma algo que sobre en la mochila y pulsa Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Está en el suelo · toma algo que sobre en la mochila y toca «tirar»"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"

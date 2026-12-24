@@ -14457,6 +14457,10 @@ msgid "спит до рассвета"
 msgstr "tidur sampai fajar"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "tidur: tempat ini di luar zona celengan"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "tidur: ikan kurang untuk malam"
 
@@ -24890,14 +24894,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Sudah jadi dan ada di tanah — ambillah"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "Ada di tanah · ambil barang berlebih di ransel dan tekan Q"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Dua cukup — selanjutnya ikan berkembang biak sendiri"
 
@@ -24933,6 +24929,14 @@ msgstr "Bijih jadi batang, batang jadi peti"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Keranjang menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Ada di tanah · ambil barang berlebih di ransel dan tekan Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"

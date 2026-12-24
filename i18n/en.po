@@ -14474,6 +14474,10 @@ msgid "спит до рассвета"
 msgstr "sleeping till dawn"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "asleep: this spot is outside the fish bank zones"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "asleep: too few fish for the night"
 
@@ -24912,14 +24916,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "It is ready and on the ground — pick it up"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "It is on the ground · pick a spare stack in the backpack and press Q"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Two are enough — then they multiply on their own"
 
@@ -24955,6 +24951,14 @@ msgstr "Ore makes ingots, ingots make a chest"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Basket needs a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "It is on the ground · pick a spare stack in the backpack and press Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"

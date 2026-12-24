@@ -632,7 +632,8 @@ func _sleep_word() -> String:
 	if not told_night():
 		return Tr.word("спит до рассвета")
 	if why == Why.NO_PAY:
-		return Tr.word("спит: на ночь мало рыбок")
+		# Рыбки в копилках есть, а до места зона не дотянулась: подкладывать ещё — без толку.
+		return Tr.word("спит: место вне зон копилок") if pail_word() != "" else Tr.word("спит: на ночь мало рыбок")
 	if why != Why.NONE:
 		return Tr.word("спит: ночью тут нет дела")
 	return Tr.word("спит до рассвета")
