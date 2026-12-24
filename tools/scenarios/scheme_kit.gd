@@ -166,6 +166,10 @@ func _refuse() -> void:
 	ok("без призрака не выдают", not SchemeKit.hand_out(player, 100)["ok"] and player.inv.count_of(IDs.I.EMBER) == 0)
 	_ghost()
 	ok("заплачено меньше цены — не выдают", not SchemeKit.hand_out(player, 1)["ok"] and player.inv.count_of(IDs.I.EMBER) == 0)
+	var paid: int = SchemeKit.price({IDs.I.EMBER: 1, IDs.I.SENSOR: 1})
+	player.inv.add(IDs.I.SENSOR, 1)
+	ok("пока шёл заказ, нашли датчик — по старой цене не выдают", not SchemeKit.hand_out(player, paid)["ok"]
+			and player.inv.count_of(IDs.I.EMBER) == 0 and player.inv.count_of(IDs.I.SENSOR) == 1)
 	GhostPlan.stop()
 
 

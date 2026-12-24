@@ -25202,6 +25202,10 @@ msgid "Работники ждут копилку"
 msgstr "Pekerja menunggu celengan"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Reruntuhan, kedalaman %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Buat ember"
 
@@ -25260,8 +25264,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Di sana ada ikan — pancing dua untuk kolammu"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "Terminal menyimpan rancangan"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "Joran dibuat dari batang kayu dan batang tembaga"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "Rancangan “%s” dan hadiah"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

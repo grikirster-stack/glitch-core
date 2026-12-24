@@ -12,6 +12,8 @@ extends ScenarioBase
 ##  * удочка стоит, жители ещё не знакомы — первое поручение: оно открывает рецепт прилавка (_meet);
 ##  * потом прилавок (цветы и брёвна), корзина у плодового дерева, почта (песок и стекло):
 ##    чего ещё нет и чей рецепт открыт; всё стоит — только склад; гостю удочку не предлагают;
+##  * терминалы — после удочки: сперва два лагерных со стрелкой и названием чертежа, потом руины не
+##    глубже червя; все чертежи выданы или читать нечего — очередь идёт дальше (_terminals);
 ##  * слова шагов переведены и не длиннее шести слов.
 
 const ROD_DX: int = 5
@@ -24,6 +26,7 @@ var _bx: int = 0
 var _hud: HUD = null
 var _had: Dictionary = {}
 var _time0: float = 0.0
+var _terms: Array = []
 ## Слова шагов, что показала карточка хозяйства: проверяются на всех языках.
 var _texts: Dictionary = {}
 
@@ -43,12 +46,16 @@ func run() -> void:
 	_empty_bag()
 	FarmGoal.reset()
 	await wait(0.3)
+	# О терминалах — _terminals; остальные шаги проверяются, когда читать уже нечего.
+	_terms = World.terminals.duplicate()
+	World.terminals.clear()
 	_store_first()
 	_rod_steps()
 	_round()
 	_not_now()
 	_next_places()
 	_guest()
+	_terminals()
 	_words()
 	_cleanup()
 	finish()
@@ -246,6 +253,58 @@ func _guest() -> void:
 	Game.village = village
 
 
+## Терминалы в очереди: до сигнала к ним не вело ничего, и чертежи оставались непрочитанными.
+func _terminals() -> void:
+	var prints: PackedStringArray = Game.blueprints.duplicate()
+	var done0: int = Game.tasks_done
+	World.terminals.assign(_terms)
+	_bored()
+	ok("первая — всё ещё удочка", _look() == IDs.I.WORK_ROD, _seen())
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	_look()
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	var camp: Array = _terms.filter(func(cell: Vector2i) -> bool: return _chapter(cell) < Lore.BASE_TERMINALS)
+	var shallow: Array = _terms.filter(func(cell: Vector2i) -> bool:
+		return _chapter(cell) >= Lore.BASE_TERMINALS and FarmGoal._depth(cell) <= Balance.WORM_DEPTH)
+	_look()
+	ok("потом терминал лагеря: стрелка к нему и какой чертёж даст", camp.size() == Lore.BASE_TERMINALS and _reads(camp)
+			and _hud.tracker_detail.contains(tr(DB.item_name(int(IDs.I[Game.next_blueprint_name()])))), _seen())
+	_texts[_hud.card_text] = true
+	for cell: Vector2i in camp:
+		_pass(FarmGoal.KEEP_SEC - 1.0)
+		_look()
+		ok("терминал ждёт свои пять минут", _reads(camp), _seen())
+		_read(World.world_to_cell(_hud.card_at))
+		_look()
+	ok("оба прочитаны — снова склад", _look() == IDs.I.STORAGE, _seen())
+	var ruin: Dictionary = FarmGoal._first_step(player, FarmGoal.RUIN_TERMINAL)
+	ok("лагерные прочитаны — руина не глубже червя", (ruin.is_empty() and shallow.is_empty())
+			or shallow.has(World.world_to_cell(ruin.get("at", Vector2.ZERO))), "%s · мелких %d" % [str(ruin), shallow.size()])
+	World.terminals.assign(_terms.filter(func(cell: Vector2i) -> bool: return not camp.has(cell) and not shallow.has(cell)))
+	ok("остались глубокие — карточка туда не зовёт", FarmGoal._first_step(player, FarmGoal.RUIN_TERMINAL).is_empty())
+	World.terminals.assign(_terms)
+	Game.blueprints = Game.blueprint_order().duplicate()
+	ok("все чертежи выданы — терминалы не предлагает", FarmGoal._first_step(player, FarmGoal.CAMP_TERMINAL).is_empty())
+	Game.blueprints = prints
+	Game.tasks_done = done0
+
+
+func _chapter(cell: Vector2i) -> int:
+	return int(World.terminal_chapters.get(cell, -1))
+
+
+func _reads(cells: Array) -> bool:
+	return _hud.card_text == "Прочитай терминал" and _hud.tracker_title == "Терминал хранит чертёж" \
+			and cells.has(World.world_to_cell(_hud.card_at))
+
+
+## Прочитан: как в Player._read_terminal, без подарка на полу.
+func _read(cell: Vector2i) -> void:
+	World.terminals.erase(cell)
+	Game.tasks_done += 1
+	Game.give_next_blueprint()
+
+
 func _put(kind: String, dx: int) -> void:
 	var m: MachineBase = put_machine(kind, Vector2i(_bx + dx, _row), 0)
 	if m != null:
@@ -303,6 +362,7 @@ func _cleanup() -> void:
 		if int(_had[id]) > 0:
 			player.inv.add(id, int(_had[id]))
 	Game.game_time = _time0
+	World.terminals.assign(_terms)
 	FarmGoal.reset()
 	Game.workers_waiting.clear()
 	_hud._compute_tracker()
