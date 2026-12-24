@@ -25220,6 +25220,10 @@ msgid "Работники ждут копилку"
 msgstr "İşçiler kumbara bekliyor"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Harabe, derinlik %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Kova yap"
 
@@ -25278,8 +25282,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Orada balık var — göletin için iki tane tut"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "Terminalde bir plan var"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "Olta, kütük ve bakır külçeden yapılır"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "“%s” planı ve bir hediye"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

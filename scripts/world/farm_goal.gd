@@ -23,6 +23,10 @@ extends RefCounted
 ## прилавок, корзина, почта (first), а построенному — схему автоматики (SchemeGoal), и на столько же;
 ## потом снова склад. Прилавок ещё не открыт — первое поручение жителя: оно его и открывает.
 ##
+## В той же очереди — терминалы: по чертежам из них делают смеситель, маяк, аккумулятор и ещё восемь
+## вещей, а карточка звала к ним только после сигнала. В записи 23.12.2026 за вечер не прочитан ни
+## один, хотя два стоят в лагере. Сначала лагерные, потом руины не глубже червя.
+##
 ## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
 ## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
 ## сундук у корзины и прилавок (на сорок пятой минуте) он нашёл сам.
@@ -54,9 +58,12 @@ const MAKE: Dictionary = {
 }
 
 ## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
-const START: Array[int] = [IDs.I.WORK_ROD, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, SCHEME]
+const START: Array[int] = [IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
 ## Не вещь, а страница тетради: схема, которая поможет тому, что уже построено (SchemeGoal).
 const SCHEME: int = -7
+## Места очереди, которые не строят, а читают (E у терминала): в лагере и в неглубоких руинах.
+const CAMP_TERMINAL: int = -101
+const RUIN_TERMINAL: int = -102
 const PUT: Dictionary = {
 	IDs.I.WORK_ROD: "Поставь удочку у озера",   # i18n: таблица
 	IDs.I.STALL: "Поставь прилавок у базы",   # i18n: таблица
@@ -189,7 +196,8 @@ static func _pick(p) -> int:
 			if SchemeGoal.pick(p):
 				return item
 			continue
-		if item != IDs.I.WORK_ROD and item != IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
+		if item >= 0 and item != IDs.I.WORK_ROD and item != IDs.I.STALL \
+				and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			continue
 		if not _has_place(p, item) and not _first_step(p, item).is_empty():
 			return item
@@ -199,6 +207,8 @@ static func _pick(p) -> int:
 ## Стоит ли у героя p такая постройка (сколько угодно — хватит одной).
 static func _has_place(p, item: int) -> bool:
 	match item:
+		CAMP_TERMINAL, RUIN_TERMINAL:
+			return _terminal(item).x < 0
 		IDs.I.STALL:
 			return not (FarmBoard.own(p)["stalls"] as Array).is_empty()
 		IDs.I.MAIL_PAD:
@@ -211,6 +221,8 @@ static func _has_place(p, item: int) -> bool:
 static func _first_step(p, item: int) -> Dictionary:
 	if item == SCHEME:
 		return SchemeGoal.offer(p)
+	if item == CAMP_TERMINAL or item == RUIN_TERMINAL:
+		return _read_step(item)
 	if item == IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 		return _meet()
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
@@ -243,6 +255,43 @@ static func _meet() -> Dictionary:
 		return {}
 	var step: Dictionary = Game.voyage.meet_card()
 	return step if step.is_empty() else {"item": IDs.I.NONE}.merged(step)
+
+
+## Непрочитанный терминал для места очереди item, ближайший к базе: из лагеря или из руины не глубже
+## WORM_DEPTH — ниже ждёт червь, туда новичка не зовём. Руины — когда лагерные прочитаны. (-1, -1) —
+## такого нет, или все чертежи уже выданы.
+static func _terminal(item: int) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	if Game.next_blueprint_name() == "":
+		return best
+	var base: Vector2i = Game.base_mark_cell()
+	for cell: Vector2i in World.terminals:
+		var camp: bool = int(World.terminal_chapters.get(cell, Lore.BASE_TERMINALS)) < Lore.BASE_TERMINALS
+		if camp and item == RUIN_TERMINAL:
+			return Vector2i(-1, -1)
+		if camp != (item == CAMP_TERMINAL) or (not camp and _depth(cell) > Balance.WORM_DEPTH):
+			continue
+		if best.x < 0 or cell.distance_squared_to(base) < best.distance_squared_to(base):
+			best = cell
+	return best
+
+
+static func _depth(cell: Vector2i) -> int:
+	return cell.y - int(World.surface[clampi(cell.x, 0, World.surface.size() - 1)])
+
+
+## «Прочитай терминал»: какой чертёж он даст — их выдают по порядку, какой терминал ни найди.
+## Прочитал — "done" вырос, у следующего терминала свои пять минут.
+static func _read_step(item: int) -> Dictionary:
+	var cell: Vector2i = _terminal(item)
+	if cell.x < 0:
+		return {}
+	var id: int = int(IDs.I[Game.next_blueprint_name()])
+	var detail: String = Tr.s("Чертёж «%s» и подарок") % Tr.s(DB.item_name(id))
+	if item == RUIN_TERMINAL:
+		detail = "%s · %s" % [Tr.s("Руина, глубина %d") % _depth(cell), detail]
+	return {"item": IDs.I.NONE, "text": "Прочитай терминал", "title": "Терминал хранит чертёж", "icon": id,   # i18n: таблица
+			"at": World.cell_to_world(cell), "done": Game.tasks_done, "detail": detail}
 
 
 ## Ближайшее к базе плодовое дерево: у него корзине и место (null — плодов в краю нет).
