@@ -1484,6 +1484,7 @@ msgstr "purple"
 msgid "руды %d"
 msgstr "ore %d"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
@@ -1492,6 +1493,7 @@ msgstr "ore %d"
 #: scripts/machines/ski_rental.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -6550,6 +6552,7 @@ msgid "Сырьё"
 msgstr "Raw"
 
 #: scripts/core/craft_cats.gd
+#: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
 #: scripts/world/farm_goal.gd
 msgid "Хозяйство"
@@ -8842,7 +8845,6 @@ msgid "Действие рядом"
 msgstr "Use what is near"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/hud.gd
 msgid "Журнал"
 msgstr "Journal"
 
@@ -25154,6 +25156,11 @@ msgstr "mailbox is full: collect the fish or make room in the fish bank"
 msgid "ящику нужен работник"
 msgstr "the box needs a worker"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
+#: scripts/world/farm_goal.gd
+msgid "%s станет быстрее: %d %s из копилок"
+msgstr "%s will get faster: %d %s from the banks"
+
 #: scripts/world/farm_goal.gd
 msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "A fish travels to the pond in a bucket of water"
@@ -25216,16 +25223,20 @@ msgid "Корзина ждёт сундук"
 msgstr "Basket needs a chest"
 
 #: scripts/world/farm_goal.gd
+msgid "Нажми на карточку"
+msgstr "Tap the card"
+
+#: scripts/world/farm_goal.gd
+msgid "Научи работника"
+msgstr "Train a worker"
+
+#: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "It is on the ground · pick a spare stack in the backpack and press Q"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
-
-#: scripts/world/farm_goal.gd
-msgid "Открой журнал на карточке"
-msgstr "Open the journal on the card"
 
 #: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
@@ -25286,6 +25297,10 @@ msgstr "Workers need a fish bank"
 #: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Ruin, depth %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на учёбу"
+msgstr "Enough fish for training"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"

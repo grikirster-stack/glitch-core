@@ -1484,6 +1484,7 @@ msgstr "mor"
 msgid "руды %d"
 msgstr "cevher %d"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
@@ -1492,6 +1493,7 @@ msgstr "cevher %d"
 #: scripts/machines/ski_rental.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -6550,6 +6552,7 @@ msgid "Сырьё"
 msgstr "Ham madde"
 
 #: scripts/core/craft_cats.gd
+#: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
 #: scripts/world/farm_goal.gd
 msgid "Хозяйство"
@@ -8842,7 +8845,6 @@ msgid "Действие рядом"
 msgstr "Yakındaki işlem"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/hud.gd
 msgid "Журнал"
 msgstr "Defter"
 
@@ -25154,6 +25156,11 @@ msgstr "posta kutusu dolu: balıkları al veya kumbarada yer aç"
 msgid "ящику нужен работник"
 msgstr "kutuya işçi lazım"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
+#: scripts/world/farm_goal.gd
+msgid "%s станет быстрее: %d %s из копилок"
+msgstr "%s hızlanacak: kumbaralardan %d %s"
+
 #: scripts/world/farm_goal.gd
 msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "Balık gölete su dolu kovada taşınır"
@@ -25216,16 +25223,20 @@ msgid "Корзина ждёт сундук"
 msgstr "Sepet sandık bekliyor"
 
 #: scripts/world/farm_goal.gd
+msgid "Нажми на карточку"
+msgstr "Karta dokun"
+
+#: scripts/world/farm_goal.gd
+msgid "Научи работника"
+msgstr "Bir işçiyi eğit"
+
+#: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
-
-#: scripts/world/farm_goal.gd
-msgid "Открой журнал на карточке"
-msgstr "Karttaki defteri aç"
 
 #: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
@@ -25286,6 +25297,10 @@ msgstr "İşçiler kumbara bekliyor"
 #: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Harabe, derinlik %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на учёбу"
+msgstr "Eğitim için balık yeterli"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"

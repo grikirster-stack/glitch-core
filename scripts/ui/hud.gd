@@ -685,8 +685,8 @@ var card_text: String = ""
 ## Карточка зовёт сделать вещь («Сделай горелку»): тап по ней открывает рецепт.
 var _card_recipe: bool = false
 var _card_make: int = 0        ## чей рецепт открыть тапом (0 — предмета на карточке)
-var _card_farm: bool = false   ## тап открывает журнал на странице «Хозяйство» (приглашение на ярмарку)
 var _card_scheme: int = -1     ## какую страницу тетради схем открыть тапом (−1 — никакой)
+var _card_board: String = ""   ## на какой кнопке доски хозяйства открыть журнал тапом ("" — ни на какой)
 ## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
 ## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
@@ -2281,7 +2281,7 @@ func _set_voyage_card(always: bool) -> bool:
 		_card_make = int(c["make"])
 	if not _cards_off():
 		_card_scheme = int(c.get("scheme", -1))
-		_card_farm = bool(c.get("farm_page", false))
+		_card_board = String(c.get("board", ""))
 	return true
 
 
@@ -2941,7 +2941,7 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 	card_mix = false
 	_card_make = 0
 	_card_scheme = -1
-	_card_farm = false
+	_card_board = ""
 	_card_recipe = text.begins_with("Сделай")   # i18n: нет — сверка с ключом карточки
 	if Game.creative:
 		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
@@ -3132,11 +3132,13 @@ func _on_card_input(event: InputEvent) -> void:
 		_card_hit.accept_event()
 		UI.toggle_schemes(_card_scheme)
 		return
-	# «Соседи зовут на ярмарку»: тап открывает «Хозяйство», там кнопка «Включить ярмарку».
-	if _card_farm:
+	# «Научи работника» и «Соседи зовут на ярмарку»: тап открывает доску хозяйства на нужной кнопке.
+	if _card_board != "" and player != null:
 		_card_hit.accept_event()
-		FarmGoal.fair_opened(player)
+		if _card_board == "fair":
+			FarmGoal.fair_opened(player)
 		UI.open_farm_page()
+		UI.journal.show_farm_row(_card_board)
 		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return
@@ -7347,8 +7349,8 @@ func _voyage_progress() -> String:
 func _guide_card_action() -> String:
 	if _card_scheme >= 0:
 		return tr("Схема")
-	if _card_farm:
-		return tr("Журнал")
+	if _card_board != "":
+		return tr("Хозяйство")
 	return tr("Рецепт") if _card_recipe else tr("Показать")
 
 

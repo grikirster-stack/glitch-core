@@ -27,6 +27,9 @@ extends RefCounted
 ## вещей, а карточка звала к ним только после сигнала. В записи 23.12.2026 за вечер не прочитан ни
 ## один, хотя два стоят в лагере. Сначала лагерные, потом руины не глубже червя.
 ##
+## И учёба: в записи 24.12.2026 в копилках лежало 45 рыбок, звезда работнику стоит восемь, а за пятнадцать
+## дней игры никто не учён — строка «Научить» ждёт в журнале. Рыбок хватает — карточка зовёт и открывает её.
+##
 ## И ярмарка соседей: в мире, где вступают по желанию, о ней говорила одна строка ленты за всю игру.
 ## В записи 24.12.2026 двор ребёнка пять дней подряд приносил рыбки, а в ярмарку не вошёл: карточка о
 ## ней молчала. Вступать или нет — решает он сам: карточка только открывает журнал.
@@ -62,11 +65,14 @@ const MAKE: Dictionary = {
 }
 
 ## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
-## Ярмарка — первой: новичок её не увидит (_fair_turn ждёт двора, что сам заработал за смену), а по
-## пять минут на каждую постройку до неё ребёнок не доигрывал.
-const START: Array[int] = [FAIR, IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
+## Учёба и ярмарка — первыми: новичок их не увидит (обе ждут двора, который уже зарабатывает сам), а по
+## пять минут на каждую постройку до них ребёнок не доигрывал.
+const START: Array[int] = [SCHOOL, FAIR, IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
 ## Не вещь, а страница тетради: схема, которая поможет тому, что уже построено (SchemeGoal).
 const SCHEME: int = -7
+## И не вещь, а строка «Научить» на доске хозяйства: первая звезда работника (Workers.teach). Она первая в
+## очереди: дело на один тап, а рыбки на него уже лежат.
+const SCHOOL: int = -9
 ## Места очереди, которые не строят, а читают (E у терминала): в лагере и в неглубоких руинах.
 const CAMP_TERMINAL: int = -101
 const RUIN_TERMINAL: int = -102
@@ -240,10 +246,12 @@ static func _first_step(p, item: int) -> Dictionary:
 		return SchemeGoal.offer(p)
 	if item == CAMP_TERMINAL or item == RUIN_TERMINAL:
 		return _read_step(item)
+	if item == SCHOOL:
+		return _school_step(p)
 	if item == FAIR:
 		return {"item": IDs.I.NONE, "text": "Соседи зовут на ярмарку", "title": "Ярмарка соседей", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
-				"done": 0, "farm_page": true,
-				"detail": "%s · %s" % [Tr.s("Открой журнал на карточке"), Tr.s("Кто больше рыбок за смену — ты или соседи? Вступают насовсем.")]}
+				"at": Vector2.INF, "done": 0, "board": "fair",
+				"detail": "%s · %s" % [Tr.s("Нажми на карточку"), Tr.s("Кто больше рыбок за смену — ты или соседи? Вступают насовсем.")]}
 	if item == IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 		return _meet()
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
@@ -266,6 +274,22 @@ static func _first_step(p, item: int) -> Dictionary:
 		return out.merged(lost).merged({"done": GOT})
 	var step: Dictionary = _make(p, item)
 	return out.merged(step, true) if not step.is_empty() else {}
+
+
+## Рыбок в копилках хватает на первую звезду и на рассвет — «Научи работника»: тап по карточке открывает
+## доску на этой строке. {} — рыбок мало, учить некого или кто-то уже учён: дорогу хозяин знает.
+static func _school_step(p) -> Dictionary:
+	var mine: Array = FarmBoard.own(p)["places"]
+	var w: Workplace = Workers.pupil(mine)
+	if w == null or mine.any(func(m) -> bool: return (m as Workplace).skill > 0):
+		return {}
+	var price: int = Workers.school_price(w)
+	if FishPail.treasury(w.owner_uid) < price + Workers.wages(w.owner_uid):
+		return {}
+	# TRANSLATORS: «Лапка станет быстрее: 8 рыбок из копилок»
+	var gain: String = Tr.s("%s станет быстрее: %d %s из копилок") % [w.worker_name(), price, Tr.n(price, ["рыбка", "рыбки", "рыбок"])]
+	return {"item": IDs.I.NONE, "text": "Научи работника", "title": "Рыбок хватает на учёбу", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
+			"at": Vector2.INF, "done": 0, "board": "teach", "detail": "%s · %s" % [Tr.s("Нажми на карточку"), gain]}
 
 
 ## Можно ли звать героя p на ярмарку: в неё вступают по желанию (Rule.OPEN), двор за прошлую смену сам

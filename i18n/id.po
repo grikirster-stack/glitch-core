@@ -1484,6 +1484,7 @@ msgstr "ungu"
 msgid "руды %d"
 msgstr "bijih %d"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
@@ -1492,6 +1493,7 @@ msgstr "bijih %d"
 #: scripts/machines/ski_rental.gd
 #: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -6545,6 +6547,7 @@ msgid "Сырьё"
 msgstr "Bahan mentah"
 
 #: scripts/core/craft_cats.gd
+#: scripts/ui/hud.gd
 #: scripts/ui/journal_panel.gd
 #: scripts/world/farm_goal.gd
 msgid "Хозяйство"
@@ -8835,7 +8838,6 @@ msgid "Действие рядом"
 msgstr "Pakai yang dekat"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/hud.gd
 msgid "Журнал"
 msgstr "Jurnal"
 
@@ -25132,6 +25134,11 @@ msgstr "kotak pos penuh: ambil ikan atau kosongkan celengan"
 msgid "ящику нужен работник"
 msgstr "kotak butuh pekerja"
 
+#. «Лапка станет быстрее: 8 рыбок из копилок»
+#: scripts/world/farm_goal.gd
+msgid "%s станет быстрее: %d %s из копилок"
+msgstr "%s jadi lebih cepat: %d %s dari celengan"
+
 #: scripts/world/farm_goal.gd
 msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "Dalam ember berisi air, ikan bisa dibawa ke kolam"
@@ -25194,16 +25201,20 @@ msgid "Корзина ждёт сундук"
 msgstr "Keranjang menunggu peti"
 
 #: scripts/world/farm_goal.gd
+msgid "Нажми на карточку"
+msgstr "Ketuk kartunya"
+
+#: scripts/world/farm_goal.gd
+msgid "Научи работника"
+msgstr "Latih pekerja"
+
+#: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "Ada di tanah · ambil barang berlebih di ransel dan tekan Q"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
-
-#: scripts/world/farm_goal.gd
-msgid "Открой журнал на карточке"
-msgstr "Buka jurnal di kartu"
 
 #: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
@@ -25264,6 +25275,10 @@ msgstr "Pekerja menunggu celengan"
 #: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Reruntuhan, kedalaman %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на учёбу"
+msgstr "Ikan cukup untuk pelatihan"
 
 #: scripts/world/farm_goal.gd
 msgid "Сделай ведро"

@@ -63,7 +63,7 @@ func _calls() -> void:
 	ok("склад начат — сначала груз", not _look(), _seen())
 	ok("груз стоит, двор принёс три рыбки — «Соседи зовут на ярмарку»", _wait_card(), _seen())
 	ok("на карточке — что это: кто больше рыбок, и вступают насовсем",
-			_hud.tracker_detail.contains("насовсем") and _hud._guide_card_action() == "Журнал", _seen())
+			_hud.tracker_detail.contains("насовсем") and _hud._guide_card_action() == "Хозяйство", _seen())
 	Game.game_time += FarmGoal.KEEP_SEC + 1.0
 	ok("не заинтересовала — снова груз", not _look(), _seen())
 	Game.day_number += 1
