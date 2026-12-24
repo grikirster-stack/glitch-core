@@ -1494,7 +1494,7 @@ enum Ent { NONE, ITEM, PHANTOM, CAT }
 const PHANTOM_KINDS: Array = ["echo", "swarm", "shade", "burrower", "doppel"]
 ## Флаги пакета фантома (байт 11).
 const PHF_ON_GROUND: int = 1    ## пеший фантом стоит на полу
-const PHF_MACHINE: int = 2      ## цель — машина (рой, тень), а не герой
+const PHF_MACHINE: int = 2      ## цель — не герой: машина, налёт на базу, копилка
 const PHF_LOOT: int = 4         ## тень несёт рыбки из копилки (рыбка над головой)
 
 

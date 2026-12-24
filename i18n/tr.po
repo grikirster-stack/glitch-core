@@ -18054,6 +18054,10 @@ msgid "Тапай по ней"
 msgstr "Ona dokun"
 
 #: scripts/ui/hud.gd
+msgid "Тапай по тени · бей её лапой"
+msgstr "Gölgeye dokun · pati at"
+
+#: scripts/ui/hud.gd
 msgid "Тапай по червю · или отойди от него"
 msgstr "Solucana dokun · ya da uzaklaş"
 
@@ -18236,6 +18240,10 @@ msgstr "Çiftlik çağırıyor: %d. Tıkla ya da [J] — defter, “Çiftlik” 
 #: scripts/ui/hud.gd
 msgid "Цветов найдено: %d из 7"
 msgstr "Bulunan renk: %d / 7"
+
+#: scripts/ui/hud.gd
+msgid "Тень рядом! ЛКМ по ней — бить лапой"
+msgstr "Yakında gölge var! Tıkla: pati at"
 
 #: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"

@@ -161,6 +161,7 @@ var repath: float = 0.0
 var stun: float = 0.0
 var target_pos: Vector2 = Vector2.ZERO
 var target_machine: Node2D = null	## Машина-цель роя и тени (null — цель игрок).
+var net_other: bool = false	## Клиент: тень занята не героем (флаг PHF_MACHINE).
 ## Глава «Солнце» (#218): постройка, к которой копатель идёт всю ночь.
 ## Пока жива — свет его не разворачивает и цель не теряется.
 var siege_target: Node2D = null
@@ -2388,12 +2389,25 @@ func _net_player_light(ppos: Vector2) -> float:
 	return float(e[0])
 
 
+## Гонится за героем и бьёт именно его: не постройку, не копилку и не «понарошку» (HUD._shadow_threat).
+## У клиента цель тени — в net_other (флаг PHF_MACHINE).
+func hunts_hero() -> bool:
+	if not alive or state != St.CHASE or harmless:
+		return false
+	return not net_other if net_puppet else not _other_goal()
+
+
+## Занята не героем: постройкой, налётом на базу или копилкой.
+func _other_goal() -> bool:
+	return target_machine != null or raid or spy > 0
+
+
 ## Хост: строка пакета состояния (NetCodec._put_phantom, 12 Б).
 func net_row() -> Dictionary:
 	var flags: int = 0
 	if on_ground:
 		flags |= NetCodec.PHF_ON_GROUND
-	if target_machine != null:
+	if _other_goal():
 		flags |= NetCodec.PHF_MACHINE
 	if loot_fish > 0:
 		flags |= NetCodec.PHF_LOOT
@@ -2416,6 +2430,7 @@ func net_apply(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	stun = float(row["stun"]) if bool(row["stunned"]) else 0.0
 	hp = float(row["hp"]) * max_hp
 	on_ground = (int(row["flags"]) & NetCodec.PHF_ON_GROUND) != 0
+	net_other = (int(row["flags"]) & NetCodec.PHF_MACHINE) != 0
 	var loot: int = 1 if (int(row["flags"]) & NetCodec.PHF_LOOT) != 0 else 0
 	if loot != loot_fish:
 		loot_fish = loot
