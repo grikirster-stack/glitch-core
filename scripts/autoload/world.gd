@@ -8912,7 +8912,7 @@ func _place_plants() -> void:
 		_place_forest(taken)
 	# Досадить деревья до нижней границы (#925) — самыми последними: номера всех прежних
 	# растений остаются теми же. В свой мир сервера с собственным списком растений не идут.
-	if Biomes.native_trees(biome) and own_kinds.is_empty():
+	if own_kinds.is_empty():
 		_fill_trees(taken)
 	# Яблоня двора у Большого дерева (ADR-012, этап Д3а) — после всех: номера прежних растений
 	# остаются теми же. Встаёт на ровной траве площадки лагеря, со спелыми яблоками; в мире без
@@ -8928,6 +8928,8 @@ func _place_plants() -> void:
 ## оставляет мало ровной травы — выходило 16–18 (#925): меньше плодов, брёвен и лакомств для
 ## червя. С «Миром дня» (ADR-023) такой мир в неудачный день достаётся сразу всем. В краю, где
 ## деревьев меньше по замыслу (город) или так велел свой мир сервера, граница ниже во столько же.
+## Тем же правилом — ёлочки в «Снегу», грибы в грибном лесу, ёлочки в горах (#1516): там граница не
+## действовала, и ёлочек выходило 12–20 на мир, а брёвен до котолёта нужно на дюжину деревьев.
 const TREES_MIN: int = 22
 const TREE_FILL_SALT: int = 0x54524D4E   # «TRMN»
 
@@ -8941,7 +8943,20 @@ func fruit_trees() -> int:
 	return n
 
 
-## Досадить сакуры и яблони, если деревьев вышло меньше TREES_MIN: на ровной траве, по тем же
+## Деревья, что держат границу TREES_MIN: в краях со своим деревом (Biomes.tree_swap) — это дерево,
+## и только то, что можно срубить; в остальных — fruit_trees().
+func grove_trees() -> int:
+	var own: String = Biomes.tree_swap(biome)
+	if own == "":
+		return fruit_trees()
+	var n: int = 0
+	for p in plants:
+		if is_instance_valid(p) and (p as Plant).alive and (p as Plant).kind == own and not (p as Plant).no_chop:
+			n += 1
+	return n
+
+
+## Досадить сакуры и яблони (или своё дерево края), если деревьев вышло меньше TREES_MIN: на ровной траве, по тем же
 ## правилам места, что у каучуковых деревьев (_wild_tree_spot). Сажает то, чего меньше. Свой ГСЧ:
 ## остальной мир на том же сиде не сдвигается. Деревья помечены late — в мире из сохранения
 ## старше этой правки они встают, только если их место не застроено (apply_plant_specs).
@@ -8954,9 +8969,10 @@ func _fill_trees(taken: Array[int]) -> void:
 	for p in plants:
 		if is_instance_valid(p) and kinds.has(String((p as Plant).kind)):
 			kinds[String((p as Plant).kind)] = int(kinds[String((p as Plant).kind)]) + 1
-	var n: int = fruit_trees()
+	var n: int = grove_trees()
 	if n >= want:
 		return
+	var own: String = Biomes.tree_swap(biome)
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = int(world_seed) ^ TREE_FILL_SALT
 	# Столбцы мира в случайном порядке — и по всем, а не наугад: в тесном мире годных мест
@@ -8968,16 +8984,20 @@ func _fill_trees(taken: Array[int]) -> void:
 		var swap: int = columns[i]
 		columns[i] = columns[j]
 		columns[j] = swap
+	if own != "":
+		columns.sort_custom(func(a: int, b: int) -> bool: return absi(a - W / 2) < absi(b - W / 2))
 	for gap in [PLANT_GAP, TREE_MIN_GAP]:
 		for x in columns:
 			if n >= want:
 				return
 			if not _wild_tree_spot(int(x), taken, int(gap)):
 				continue
-			var kind: String = "apple" if int(kinds["apple"]) <= int(kinds["sakura"]) else "sakura"
+			var kind: String = own
+			if own == "":
+				kind = "apple" if int(kinds["apple"]) <= int(kinds["sakura"]) else "sakura"
+				kinds[kind] = int(kinds[kind]) + 1
 			var tree: Plant = _add_plant(kind, int(x), surface[int(x)])
 			tree.late = true
-			kinds[kind] = int(kinds[kind]) + 1
 			taken.append(int(x))
 			n += 1
 

@@ -26680,6 +26680,10 @@ msgid "Груза не хватает: %s."
 msgstr "Muatan kurang: %s."
 
 #: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Pohon jauh · tanam benih"
+
+#: scripts/world/voyage.gd
 msgid "Деревянный форт"
 msgstr "Benteng kayu"
 

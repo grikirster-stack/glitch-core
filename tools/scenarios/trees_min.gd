@@ -7,6 +7,8 @@ extends ScenarioBase
 ##  * бедные миры (сид из задачи и три мира дня) добирают до границы; досаженные деревья —
 ##    сакуры и яблони на ровной траве, не у лагеря, не на мостовой и не вплотную к другим
 ##    растениям; стоят в конце списка растений — номера прежних не сдвинулись;
+##  * в «Снеге» и грибном лесу граница та же (#1516), а досаженные — ёлочки и грибы, что ближе к
+##    лагерю: на сидах от 8919 ёлочек выходило 12–20, и за брёвнами на груз ходили через полмира;
 ##  * та же сборка второй раз ставит их туда же (мир дня у всех одинаковый);
 ##  * в мире из сохранения старше этой правки досаженное дерево встаёт, только если его место
 ##    не застроено; срубленное в новом сохранении остаётся срубленным.
@@ -17,8 +19,13 @@ const POOR: Array = [1933408769, 20261214, 20270119, 20270204]
 const RICH: int = 31337
 
 
+## Край со своим деревом: [край, дерево, сид].
+const OWN: Array = [["snow", "spruce", 8919], ["mushroom", "mushroom", 8919], ["snow", "spruce", 16838]]
+
+
 func run() -> void:
 	var seed0: int = int(World.world_seed)
+	var biome0: String = World.biome
 	# Раннер сценариев ставит Мурград на траву; игроку мир достаётся таким, каким его строит
 	# сид (деревня бывает в небе и в пещере) — меряем его.
 	var force0: int = World.village_force
@@ -45,10 +52,23 @@ func run() -> void:
 			_cells(_late()) == first and World.plant_specs() == all_first and not first.is_empty(), str(first))
 	_old_save()
 	_new_save()
+	_own_trees()
 	World.village_force = force0
+	World.biome = biome0
 	regen_world(seed0)
 	await wait(0.1)
 	finish()
+
+
+func _own_trees() -> void:
+	for row in OWN:
+		World.biome = String(row[0])
+		regen_world(int(row[2]))
+		var late: Array = _late()
+		var bad: Array = _bad_spots(late, [String(row[1])])
+		ok("%s, сид %d: своих деревьев %d — не меньше %d; досажено %d" % [row[0], int(row[2]), World.grove_trees(),
+				World.TREES_MIN, late.size()], World.grove_trees() >= World.TREES_MIN and not late.is_empty()
+				and bad.is_empty() and _late_are_last(late), " | ".join(PackedStringArray(bad.slice(0, 4))))
 
 
 ## Досаженные деревья мира по порядку списка растений. Яблоня двора у Большого дерева (ADR-012,
@@ -86,12 +106,12 @@ func _late_are_last(late: Array) -> bool:
 
 
 ## Что не так с местами досаженных деревьев (пусто — всё так).
-func _bad_spots(late: Array) -> Array:
+func _bad_spots(late: Array, kinds: Array = ["sakura", "apple"]) -> Array:
 	var bad: Array = []
 	for p in late:
 		var tree: Plant = p
 		var c: Vector2i = World.world_to_cell(tree.global_position)
-		if not (String(tree.kind) in ["sakura", "apple"]):
+		if not (String(tree.kind) in kinds):
 			bad.append("%s: вид %s" % [str(c), tree.kind])
 		if c.y != World.surface[c.x] or World.get_tile(c.x, c.y) != IDs.T.GRASS:
 			bad.append("%s: не трава на поверхности" % str(c))
