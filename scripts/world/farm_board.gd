@@ -1258,11 +1258,41 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 		var tip: String = Tr.shown(w.advice())
 		if tip != "":
 			doing = "%s. %s" % [doing, Tr.cap(tip)]
-		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], doing, work_mark(w),
+		rows.append(_row(icon, "%s · %s" % [w.tag_name(), w.place_name()], doing, work_mark(w),
 				work_num(w), w.cell))
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
+	var school: Dictionary = _school(places)
+	if not school.is_empty():
+		rows.append(school)
 	return {"title": Tr.s("РАБОТНИКИ"), "note": Tr.s("%d из %d") % [hired, limit], "rows": rows}
+
+
+## Учёба работника (Workers.teach): строка-кнопка «научить», когда рыбок в копилках хватает и на
+## неё, и на рассвет; нет — сколько не хватает. {} — учить некого или копилок ещё нет.
+static func _school(places: Array) -> Dictionary:
+	var w: Workplace = Workers.pupil(places)
+	if w == null:
+		return {}
+	var pails: int = FishPail.of_owner(w.owner_uid).size()
+	if pails == 0:
+		return {}
+	var price: int = Workers.school_price(w)
+	var need: int = price + Workers.wages(w.owner_uid)
+	var have: int = FishPail.treasury(w.owner_uid)
+	var stars: String = "★".repeat(w.skill + 1)
+	if have < need:
+		# TRANSLATORS: «Учёба: Лапка → ★★»: работник и звёзды, которые он получит
+		var name: String = Tr.s("Учёба: %s → %s") % [w.worker_name(), stars]
+		if pails * Balance.PAIL_CAP < need:
+			return _row(-1, name, Tr.s("нужно рыбок: %d — поставь ещё одну копилку") % need, Mark.INFO)
+		return _row(-1, name, Tr.s("рыбок в копилках: %d из %d — вместе с зарплатой на рассвете") % [have, need], Mark.INFO)
+	var gain: String = Tr.s("мастер: ночью под белым лучом — даром") if w.skill + 1 == Balance.WORKER_SKILL_PRICE.size() \
+			else Tr.s("ходка быстрее на %d %%") % roundi(Balance.WORKER_SKILL_SPEED * 100.0 * float(w.skill + 1))
+	var row: Dictionary = _row(-1, Tr.s("Научить: %s → %s") % [w.worker_name(), stars],
+			Tr.s("%d %s из копилок · %s") % [price, Tr.n(price, ["рыбка", "рыбки", "рыбок"]), gain], Mark.INFO)
+	row["action"] = {"teach": Workers.school_arg(w)}
+	return row
 
 
 ## Число строки работника: сколько сделал за смену и доля простоя (Workplace.idle_share,

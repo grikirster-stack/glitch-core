@@ -291,7 +291,7 @@ func _draw() -> void:
 func carrier_save() -> Dictionary:
 	if worker <= 0:
 		return {}
-	return {"name": worker - 1, "paid": paid_day, "moved": moved, "day": moved_day}
+	return {"name": worker - 1, "paid": paid_day, "moved": moved, "day": moved_day, "skill": skill}
 
 
 func carrier_load(w) -> void:
@@ -300,9 +300,11 @@ func carrier_load(w) -> void:
 		paid_day = int(w.get("paid", -1))
 		moved = clampi(int(w.get("moved", 0)), 0, 9999)
 		moved_day = int(w.get("day", -1))
+		_set_skill(int(w.get("skill", 0)))
 		state = St.IDLE
 	else:
 		worker = 0
+		skill = 0
 		state = St.EMPTY
 	why = Why.NONE
 	trip_cells = Vector2i.ZERO
@@ -314,7 +316,7 @@ func carrier_load(w) -> void:
 ## Запись носильщика в хвост ящика (NET_CARRIER байт с места o).
 func carrier_net(b: PackedByteArray, o: int) -> void:
 	b[o] = (state & 7) | ((why & 15) << 3) | (0x80 if _pet_t > 0.4 else 0)
-	b[o + 1] = worker & 0xFF
+	b[o + 1] = _net_worker()
 	b.encode_s8(o + 2, clampi(trip_cells.x, -127, 127))
 	b.encode_s8(o + 3, clampi(trip_cells.y, -127, 127))
 	b[o + 4] = mini(moved, 255)
@@ -327,7 +329,7 @@ func carrier_apply(b: PackedByteArray, o: int) -> void:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
 	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.STOP)
-	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
+	_read_net_worker(int(b[o + 1]))
 	trip_cells = Vector2i(b.decode_s8(o + 2), b.decode_s8(o + 3))
 	moved = int(b[o + 4])
 	progress = float(b[o + 5]) / 255.0

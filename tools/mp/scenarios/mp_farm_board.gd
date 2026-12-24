@@ -95,6 +95,11 @@ func _rows(board: Dictionary, title: String) -> Array:
 	return []
 
 
+## Строки работников без строки «Учёба» под ними: у неё нет места в мире.
+func _workers(board: Dictionary) -> Array:
+	return _rows(board, "РАБОТНИКИ").filter(func(row: Dictionary) -> bool: return (row["cell"] as Vector2i).x >= 0)
+
+
 # ------------------------------------------------------------------ КЛИЕНТ
 
 func run_client(_i: int) -> void:
@@ -115,14 +120,14 @@ func run_client(_i: int) -> void:
 		return b is WorkBasket and p is FishPail and (b as WorkBasket).worker > 0 and (p as FishPail).fish == 4, WAIT)
 	ok("c0: корзина с работником и копилка пришли клиенту", came)
 	var board: Dictionary = FarmBoard.build(player)
-	var rows: Array = _rows(board, "РАБОТНИКИ")
+	var rows: Array = _workers(board)
 	ok("c0: на доске — свой работник, корзины хоста нет", rows.size() == 1 and String(rows[0]["name"]) == "%s · корзина" % who
 			and not bool(board["empty"]), str(rows))
 	# Доля простоя (#1285) считается у хоста и приходит байтом записи сети места.
 	var idle_seen: bool = await wait_until(func() -> bool:
 		var b = World.machines.get(basket_c)
 		return b is WorkBasket and (b as WorkBasket).idle_share() == 40, WAIT)
-	var idle_rows: Array = _rows(FarmBoard.build(player), "РАБОТНИКИ")
+	var idle_rows: Array = _workers(FarmBoard.build(player))
 	ok("c0: доля простоя пришла от хоста — в числе строки работника", idle_seen and idle_rows.size() == 1
 			and String(idle_rows[0]["num"]).ends_with("без дела 40 %"), str(idle_rows))
 	# Свои постройки рядом с героем — в зоне интереса: строки свежие, пояснения про бледные нет.

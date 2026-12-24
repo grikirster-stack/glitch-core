@@ -68,6 +68,8 @@ var owner_uid: int = -1
 var owner_nick: String = ""
 ## Работник: 0 — место свободно, иначе номер имени + 1.
 var worker: int = 0
+## Звёзды работника (Workers.teach): 0 — не учён, WORKER_SKILL_PRICE.size() — мастер. Ходят с ним.
+var skill: int = 0
 ## Смена, за которую работник уже получил рыбку.
 var paid_day: int = -1
 var state: int = St.EMPTY
@@ -136,6 +138,36 @@ func worker_name() -> String:
 ## Имя словом для Tr.pack (Workers.worker_word).
 func worker_word() -> String:
 	return Workers.worker_word(worker - 1)
+
+
+## Имя для таблички и доски: у учёного — со звёздами («Лапка ★★»).
+func tag_name() -> String:
+	return "%s %s" % [worker_name(), "★".repeat(skill)] if skill > 0 else worker_name()
+
+
+## Мастер — выучен до последней звезды: ночью под белым лучом работает без рыбки.
+func is_master() -> bool:
+	return worker > 0 and skill >= Balance.WORKER_SKILL_PRICE.size()
+
+
+## Во сколько раз быстрее ходка у учёного (наследник: рыбак спешит, только пока рыбы много).
+func _haste() -> float:
+	return 1.0 + Balance.WORKER_SKILL_SPEED * float(skill)
+
+
+## Звёзды из записи: число в пределах; место свободно — ноль.
+func _set_skill(n: int) -> void:
+	skill = clampi(n, 0, Balance.WORKER_SKILL_PRICE.size()) if worker > 0 else 0
+
+
+## Байт работника в записи сети: младшие пять бит — worker, старшие два — звёзды.
+func _net_worker() -> int:
+	return (worker & 0x1F) | (skill << 6)
+
+
+func _read_net_worker(b: int) -> void:
+	worker = clampi(b & 0x1F, 0, Workers.NAMES.size())
+	_set_skill(b >> 6)
 
 
 ## «Мурзик спит до рассвета»: работник и что с ним (state_text — без имени). Шаблон — для
@@ -335,6 +367,7 @@ func stamp(hero) -> void:
 		if not was.is_empty():
 			worker = int(was[0]) + 1
 			paid_day = int(was[1])
+			_set_skill(int(was[2]) if was.size() > 2 else 0)
 			_settle()
 			_tell_owner(Tr.pack("%s переехал: теперь %s.", [worker_word(), job_word()]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
@@ -372,6 +405,7 @@ func hire(hero, seed: int) -> void:
 	if owner_uid < 0:
 		stamp(hero)
 	worker = posmod(seed, Workers.NAMES.size()) + 1
+	skill = 0
 	paid_day = Game.day_number + (1 if Game.is_night() and _sleeps_now() else 0)
 	_pet_t = 1.6
 	_watch_t = 0.0
@@ -393,7 +427,7 @@ func _settle() -> void:
 func send_worker(to: Workplace) -> void:
 	if worker <= 0 or to == null or to == self or to.worker > 0:
 		return
-	to.take_worker(worker - 1, paid_day, cell)
+	to.take_worker(worker - 1, paid_day, cell, skill)
 	to.night_day = night_day   # и ночь оплачена котику, а не месту
 	_release()
 
@@ -401,6 +435,7 @@ func send_worker(to: Workplace) -> void:
 ## Место осталось без работника (ушёл на другое).
 func _release() -> void:
 	worker = 0
+	skill = 0
 	progress = 0.0
 	trip_cells = Vector2i.ZERO
 	_path_for = Vector2i(9999, 9999)
@@ -422,8 +457,9 @@ func dismiss() -> void:
 
 ## Принять работника с места в клетке from (хост): он идёт сюда по дороге, клетка — за
 ## WORKER_STEP секунд, и берётся за дело, когда дойдёт.
-func take_worker(name_i: int, paid: int, from: Vector2i) -> void:
+func take_worker(name_i: int, paid: int, from: Vector2i, stars: int = 0) -> void:
 	worker = posmod(name_i, Workers.NAMES.size()) + 1
+	_set_skill(stars)
 	paid_day = paid
 	night_day = -1
 	_pay_t = 0.0   # рыбку за смену, если её ещё не было, берёт сразу: иначе сел бы ждать на полпути
@@ -581,7 +617,7 @@ var _night_why: int = Why.NONE
 
 
 ## Ночь, работник спит, а на место светит сильный белый луч (хост): есть дело и рыбки — встаёт за
-## Balance.WORKER_NIGHT_PAY сверх смены. Рыбки к рассвету — каждому работнику хозяина за новую
+## Balance.WORKER_NIGHT_PAY сверх смены (мастер — даром). Рыбки к рассвету — каждому работнику хозяина за новую
 ## смену — ночь не тратит: иначе утром хозяйство вставало бы из-за одной ночи верстака.
 func _try_night(delta: float) -> void:
 	if not told_night() or night_day == Game.day_number:
@@ -596,19 +632,26 @@ func _try_night(delta: float) -> void:
 	_night_why = job_why()
 	if _night_why != Why.NONE:
 		return
-	var pail: FishPail = linked_pail()
-	var dawn: int = Workers.pool_size(self) * Balance.WORKER_PAY
-	if pail == null or FishPail.treasury(owner_uid) < dawn + Balance.WORKER_NIGHT_PAY \
-			or not FishPail.pay(pail, owner_uid, Balance.WORKER_NIGHT_PAY):
-		_night_why = Why.NO_PAY
-		return
+	var master: bool = is_master()
+	if not master:
+		var pail: FishPail = linked_pail()
+		var dawn: int = Workers.pool_size(self) * Balance.WORKER_PAY
+		if pail == null or FishPail.treasury(owner_uid) < dawn + Balance.WORKER_NIGHT_PAY \
+				or not FishPail.pay(pail, owner_uid, Balance.WORKER_NIGHT_PAY):
+			_night_why = Why.NO_PAY
+			return
 	night_day = Game.day_number
-	_note_pay(Balance.WORKER_NIGHT_PAY)
+	if master:
+		_pet_t = 1.0
+		_sound("pickup", -12.0, 1.5)
+	else:
+		_note_pay(Balance.WORKER_NIGHT_PAY)
 	var hero: Node2D = _owner_hero()
 	if hero != null and hero.has_method("tell") and not hero.has_meta("night_taught"):
 		hero.set_meta("night_taught", true)
-		hero.tell(Tr.pack("%s вышел в ночную смену: белый луч светит на место. За ночь — ещё рыбка из копилки.",
-				[worker_word()]), Color(0.75, 1.0, 0.7))
+		var said: String = Tr.pack("%s вышел в ночную смену: белый луч светит на место. Мастер ночью работает даром.", [worker_word()]) if master \
+				else Tr.pack("%s вышел в ночную смену: белый луч светит на место. За ночь — ещё рыбка из копилки.", [worker_word()])
+		hero.tell(said, Color(0.75, 1.0, 0.7))
 
 
 ## Рыбка уплачена работнику (хост): в счёт хозяйства и соперничества, сердечко и звук.
@@ -646,6 +689,7 @@ func _try_pay() -> void:
 	if pail != null and FishPail.pay(pail, owner_uid, Balance.WORKER_PAY):
 		paid_day = Game.day_number
 		_note_pay(Balance.WORKER_PAY)
+		Workers.tip_school(self)
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
@@ -963,7 +1007,7 @@ func _finish_trip() -> void:
 
 
 func _leave(seconds: float) -> void:
-	_trip = maxf(0.5, seconds)
+	_trip = maxf(0.5, seconds / _haste())
 	_timer = _trip
 	_mid = false
 	progress = 0.0
@@ -1007,6 +1051,8 @@ func _count(n: int) -> void:
 ## ACT_SAMPLE_SPAN × 256).
 const ACT_SAMPLE: int = 1
 const ACT_SAMPLE_SPAN: int = 4
+## Учёба работника (Workers.teach): команда хозяйства, а не места — клетка в ней не смотрится.
+const ACT_TEACH: int = 0xF0
 ## Окно образца открылось — погладить своего работника, как это делала E у места.
 const ACT_PET: int = 0
 
@@ -1307,7 +1353,7 @@ func lapse() -> void:
 	if worker <= 0:
 		return
 	_finish_trip()
-	Workers.push_waiting(owner_uid, worker - 1, paid_day)
+	Workers.push_waiting(owner_uid, worker - 1, paid_day, skill)
 	_release()
 
 
@@ -1317,12 +1363,13 @@ func rehome_worker() -> void:
 		var who: String = worker_word()
 		var to: Workplace = Workers.spare_place(self)
 		if to != null:
-			to.take_worker(worker - 1, paid_day, cell)
+			to.take_worker(worker - 1, paid_day, cell, skill)
 			_tell_owner(Tr.pack("%s перешёл: теперь %s.", [who, to.job_word()]), Color(0.75, 1.0, 0.7))
 		else:
-			Workers.push_waiting(owner_uid, worker - 1, paid_day)
+			Workers.push_waiting(owner_uid, worker - 1, paid_day, skill)
 			_tell_owner(Tr.pack("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет.", [who]), Color(1.0, 0.85, 0.6))
 	worker = 0
+	skill = 0
 
 
 # ------------------------------------------------------------------ РИСУНОК
@@ -1383,7 +1430,7 @@ func stand_at() -> Vector2:
 ## именем, walking — идёт ли он.
 func label_lift(at: Vector2, rise: float, note: String, walking: bool) -> float:
 	var base: Vector2 = global_position + draw_offset() + at - Vector2(0.0, rise)
-	return Workers.label_lift(get_instance_id(), Workers.label_box(base, worker_name(), note), walking,
+	return Workers.label_lift(get_instance_id(), Workers.label_box(base, tag_name(), note), walking,
 			float(LABEL_STACK) * LABEL_STEP * Workers.label_scale())
 
 
@@ -1597,7 +1644,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(at.x + 5.0, zy, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 6.0, zy + 1.0, 1.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
-		_tags.append([Vector2(at.x, at.y - SLEEP_RISE - label_lift(at, SLEEP_RISE, "", false)), worker_name(), Vector2.ZERO, ""])
+		_tags.append([Vector2(at.x, at.y - SLEEP_RISE - label_lift(at, SLEEP_RISE, "", false)), tag_name(), Vector2.ZERO, ""])
 		return
 	var walking: bool = (state == St.WORK or state == St.COME) and not still
 	var carry: bool = cargo.a > 0.0
@@ -1623,7 +1670,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 	var note: String = why_short()
 	var lift: float = label_lift(at, 30.0 + roundf(5.0 * k), note, walking)
 	# Рисует слой табличек (_draw_tags): поверх котиков соседних мест.
-	_tags.append([Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), worker_name(),
+	_tags.append([Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), tag_name(),
 			Vector2(at.x, at.y - 30.0 - roundf(16.0 * k) - lift), note])
 	# Значки состояния — перед мордочкой, за краем головы (она шириной 14).
 	var ix: float = at.x + (13.0 if f > 0.0 else -19.0)
@@ -1655,7 +1702,7 @@ func save_state() -> Dictionary:
 		d["owner_uid"] = owner_uid
 	d["owner_nick"] = owner_nick
 	if worker > 0:
-		d["worker"] = {"name": worker - 1, "paid": paid_day, "moved": moved, "day": moved_day}
+		d["worker"] = {"name": worker - 1, "paid": paid_day, "moved": moved, "day": moved_day, "skill": skill}
 		if night_day == Game.day_number:
 			(d["worker"] as Dictionary)["night"] = night_day
 	# Лучи после загрузки считаются в первом кадре, а счёт «пока тебя не было» — раньше них.
@@ -1675,9 +1722,11 @@ func load_state(d: Dictionary) -> void:
 		moved = clampi(int(w.get("moved", 0)), 0, 9999)
 		moved_day = int(w.get("day", -1))
 		night_day = int(w.get("night", -1))
+		_set_skill(int(w.get("skill", 0)))
 		state = St.IDLE
 	else:
 		worker = 0
+		skill = 0
 		state = St.EMPTY
 	why = Why.NONE
 	light_cmd = int(d.get("light", 0)) & (LIGHT_STOP | LIGHT_CALL | LIGHT_NIGHT)
@@ -1686,7 +1735,7 @@ func load_state(d: Dictionary) -> void:
 
 
 ## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, включая COME; 3–6 — Why, 7 — сердечко) ·
-## работник u8 (0 — свободно) · метка хозяина u16 (0xFFFF — ничьё) · цель ходки dx, dy i8 ·
+## работник u8 (биты 0–4 — номер, 0 — свободно; 6–7 — звёзды) · метка хозяина u16 (0xFFFF — ничьё) · цель ходки dx, dy i8 ·
 ## перенесено за смену u8 (не больше 255) · доля простоя u8 (проценты, NET_IDLE_NONE — нет).
 ## Доля ходки — в progress базы. Бит 6 раньше был свободен: сборка, которая читает Why тремя
 ## битами, причины LOCKED и STOP видит как «работает».
@@ -1695,7 +1744,7 @@ func net_state() -> PackedByteArray:
 	var o: int = b.size()
 	b.resize(o + NET_TAIL)
 	b[o] = (state & 7) | ((why & 15) << 3) | (0x80 if _pet_t > 0.4 else 0)
-	b[o + 1] = worker & 0xFF
+	b[o + 1] = _net_worker()
 	b.encode_u16(o + 2, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
 	b.encode_s8(o + 4, clampi(trip_cells.x, -127, 127))
 	b.encode_s8(o + 5, clampi(trip_cells.y, -127, 127))
@@ -1714,7 +1763,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
 	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.STOP)
-	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
+	_read_net_worker(int(b[o + 1]))
 	var u: int = b.decode_u16(o + 2)
 	owner_uid = -1 if u == 0xFFFF else u
 	trip_cells = Vector2i(b.decode_s8(o + 4), b.decode_s8(o + 5))

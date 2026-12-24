@@ -188,7 +188,7 @@ var hold: WorldHold = WorldHold.new()
 ## Название мира, куда идёт рейс созвездия: для экрана полёта и «Посадка!».
 var _link_title: String = ""
 ## К чему сейчас ведёт карточка «Сейчас» у склада: доска склада или сундук у неё — или сундук и
-## копилка начатого хозяйства (FarmGoal), пока склада нет (IDs.I.NONE —
+## копилка начатого хозяйства (FarmGoal), пока склада нет или груз стоит (IDs.I.NONE —
 ## карточка о другом). Пишут card и _store_item_card, читает store_spent.
 var store_step: int = IDs.I.NONE
 ## Какую строку груза собирает герой за этим экраном (_cargo_pick), когда она росла в последний раз
@@ -2004,6 +2004,11 @@ func card(always: bool = false) -> Dictionary:
 	var next: String = Biomes.next_of(_frontier())
 	if not planet_locked() and not links_mode() and next != "" and not can_fly_to(next) \
 			and (tb == "" or (target == "" and board_cell.x < 0)):
+		var ask: Dictionary = _village_ask()
+		if not ask["ready"]:
+			var farm_first: Dictionary = _farm_beside("village|" + next, village_done * 1000 + int(ask["have"]))
+			if not farm_first.is_empty():
+				return farm_first
 		return _village_card(next)
 	if tb == "":
 		return {}
@@ -2018,7 +2023,8 @@ func card(always: bool = false) -> Dictionary:
 		if not port_mode():
 			var pick: int = _cargo_pick()
 			if pick != IDs.I.NONE and not _cargo_carry():
-				return _cargo_card(pick, title)
+				var farm_step: Dictionary = _farm_beside("cargo|" + tb, _cargo_gathered())
+				return farm_step if not farm_step.is_empty() else _cargo_card(pick, title)
 		var bag: String = _cargo_in_bag()
 		# Порт созвездия: это не стройка котолёта, а билет на готовый рейс.
 		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",   # i18n: таблица
@@ -2043,6 +2049,22 @@ func card(always: bool = false) -> Dictionary:
 		store_step = int(first["item"])
 		return first
 	return _store_item_card(IDs.I.STORAGE, World.cell_to_world(Game.base_mark_cell()), title)
+
+
+## Рядом с грузом и поручениями карточка ведёт и хозяйство (FarmGoal.beside); {} — остаётся им.
+func _farm_beside(what: String, done: int) -> Dictionary:
+	var step: Dictionary = FarmGoal.beside(Game.player, what, done)
+	if not step.is_empty():
+		store_step = int(step["item"])
+	return step
+
+
+## Сколько груза собрано по всем строкам, лишнее не в счёт (_cargo_pick только что пересчитал).
+func _cargo_gathered() -> int:
+	var n: int = 0
+	for id in cargo_need:
+		n += mini(int(_cargo_sum.get(id, 0)), int(cargo_need[id]))
+	return n
 
 
 ## Поручения жителей открывают следующий мир. Собранное в рюкзаке на чьё-то поручение — «Отнеси

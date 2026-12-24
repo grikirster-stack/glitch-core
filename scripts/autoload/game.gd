@@ -2670,7 +2670,7 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 ## Без типов NinjaCat/GiantCat: class_name в автозагрузке замыкает загрузку сцены.
 var ninjas_freed: int = 0
 ## Хозяйство (docs/workers.md): работники снятых рабочих мест ждут новое место хозяина.
-## uid хозяина → [[номер имени, оплаченная смена], …] (Workers.push_waiting). Пишется в
+## uid хозяина → [[номер имени, оплаченная смена, звёзды — если есть], …] (Workers.push_waiting). Пишется в
 ## сохранение; в старых файлах у хозяина одна запись [имя, смена] — читается как очередь из одного.
 var workers_waiting: Dictionary = {}
 ## Хозяйство, этап 2 (docs/workers.md § 8): прилавок. uid хозяина → его сердечки, серия и
@@ -3721,7 +3721,10 @@ func load_state(d: Dictionary) -> void:
 			var kept: Array = []
 			for one in list:
 				if one is Array and (one as Array).size() >= 2:
-					kept.append([int(one[0]), int(one[1])])
+					var cat: Array = [int(one[0]), int(one[1])]
+					if (one as Array).size() > 2 and int(one[2]) > 0:
+						cat.append(clampi(int(one[2]), 0, Balance.WORKER_SKILL_PRICE.size()))
+					kept.append(cat)
 			if not kept.is_empty():
 				workers_waiting[int(uid)] = kept
 	# Хозяйство с прилавком: файл до прилавка — с нуля.
