@@ -24,6 +24,8 @@ extends SceneTree
 ##     --cards и миром «Заводной двор»: `-- --seed=31337 --cards --world=res://worlds/clockwork_yard.json`.
 ##   * docs/img/shots/clockwork_mine.png — страница тетради «Заводной шахтёр»: рычаг и мигалка пускают
 ##     котика, он выкопал несколько рядов, блоки и руда — в сундуке у пульта.
+##   * docs/img/shots/clockwork_mine_call.png — страница «Шахтёр зовёт»: котик дошёл до коренной породы и
+##     встал, датчик у сундука пустил луч к пианино и лампе. Отдельный запуск — с ключом --mine-call.
 ## С ключом --phone — ещё и окно на телефоне с отказом котика, в .work/shots/ (в репозиторий
 ## не идёт): лёжа, а при --resolution 720x1600 — стоя; за ним — тот же экран с ответом окна на
 ## «пуск» ленты, которую котик не понял (стоя ответ встаёт в две строки), и выбор образца; с
@@ -58,6 +60,10 @@ const MINE_ZOOM: float = 3.0
 const MINE_DEEP: int = 6
 const MINE_FRAMES: int = 6000
 const MINE_CROP: Rect2i = Rect2i(120, 70, 1040, 560)
+const OUT_MINE_CALL: String = "res://docs/img/shots/clockwork_mine_call.png"
+## Кадр «Шахтёр зовёт»: под стольким рядом камня — коренная порода, забой кончается быстро.
+const CALL_ROWS: int = 3
+const CALL_CROP: Rect2i = Rect2i(120, 70, 1040, 440)
 ## Кадр мячика: полоса с воротами и пультом; гола ждать не дольше стольких кадров.
 const KICK_ZOOM: float = 4.4
 const KICK_CROP: Rect2i = Rect2i(0, 130, 1280, 460)
@@ -141,6 +147,12 @@ func _run() -> void:
 		world.set_tile(x, o.y + 9, IDs.T.STONE)
 	if OS.get_cmdline_user_args().has("--cards"):
 		quit(await _cards(o))
+		return
+	if OS.get_cmdline_user_args().has("--mine-call"):
+		await _frames(20)
+		var called: int = await _mine(o + Vector2i(-132, 0), current_scene.get("player"), true)
+		print("clockwork_shot: %s (%d)" % [_path(OUT_MINE_CALL), called])
+		quit(0 if called == OK else 1)
 		return
 	# 1. Котик идёт: вторая команда из пяти.
 	var walk = _put(o + Vector2i(4, 0), 0, [STEP, STEP, TURN, STEP, WAIT])
@@ -528,7 +540,8 @@ func _hands(at: Vector2i, cam: Camera2D) -> int:
 
 ## Шахтёр: каменная плита с жилами, в ней ниша 5 на 2 — и схема из тетради построена, как её ставит
 ## призрак. Рычаг включён, котик копает сам; кадр — на MINE_DEEP-м ряду, такт заморожен.
-func _mine(at: Vector2i, player: Node2D) -> int:
+## call — страница «Шахтёр зовёт»: ниша на две клетки шире, а кадр — когда котик докопал и позвал.
+func _mine(at: Vector2i, player: Node2D, call: bool = false) -> int:
 	var cam: Camera2D = player.get("camera") if player != null else null
 	if cam == null:
 		return FAILED
@@ -540,12 +553,16 @@ func _mine(at: Vector2i, player: Node2D) -> int:
 	for v in veins:
 		for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 			world.set_tile(at.x + v[0].x + d.x, at.y + v[0].y + d.y, v[1])
-	for x in range(at.x, at.x + 5):
+	for x in range(at.x, at.x + (7 if call else 5)):
 		for y in range(at.y, at.y + 2):
 			world.set_tile(x, y, IDs.T.AIR)
+	if call:
+		for x in range(at.x - 16, at.x + 25):
+			for y in range(at.y + 2 + CALL_ROWS, at.y + 18):
+				world.set_tile(x, y, IDs.T.BEDROCK)
 	var page: Dictionary = {}
 	for one in load("res://scripts/ui/scheme_book.gd").get_script_constant_map()["PAGES"]:
-		if String(one["title"]) == "Заводной шахтёр":
+		if String(one["title"]) == ("Шахтёр зовёт" if call else "Заводной шахтёр"):
 			page = one
 	player.global_position = world.cell_to_world(at + Vector2i(1, 1)) + Vector2(0.0, -4.0)
 	game.set("creative", true)
@@ -573,7 +590,11 @@ func _mine(at: Vector2i, player: Node2D) -> int:
 			fogs.append(n)
 	var ready: bool = false
 	for i in MINE_FRAMES:
-		if (m.get("cat") as Vector2i).y >= MINE_DEEP and int(m.get("cur")) >= 4:
+		if call:
+			if bool(m.call("ore_waits")):
+				ready = true
+				break
+		elif (m.get("cat") as Vector2i).y >= MINE_DEEP and int(m.get("cur")) >= 4:
 			m.set("_left", 1.0e6)
 			ready = true
 			break
@@ -589,7 +610,15 @@ func _mine(at: Vector2i, player: Node2D) -> int:
 	cam.global_position = world.cell_to_world(at + Vector2i(6, 4))
 	cam.reset_smoothing()
 	await _frames(30)
-	var err: int = _save(OUT_MINE, MINE_CROP) if ready else FAILED
+	# Лампа мигает вместе с мигалкой: ждём, пока луч дойдёт.
+	var lamp = world.machines.get(at + Vector2i(6, 0)) if call else null
+	for i in 240:
+		if lamp == null or int(lamp.get("lit_color")) != 0:
+			break
+		await process_frame
+	var err: int = FAILED
+	if ready:
+		err = _save(OUT_MINE_CALL, CALL_CROP) if call else _save(OUT_MINE, MINE_CROP)
 	for n in fogs:
 		n.visible = true
 	cam.zoom = zoom

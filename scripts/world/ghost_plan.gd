@@ -42,6 +42,8 @@ const TIP_AFTER: float = 0.6
 ## Свободное место призрак ищет рядом: столько клеток дальше по ходу и столько рядов выше.
 const FIT_AHEAD: int = 8
 const FIT_UP: int = 3
+## Недостроенная схема, к которой призрак встаёт сам (_begun): в ней уже не меньше стольких блоков.
+const BEGUN_MIN: int = 4
 
 ## Текущий призрак этого процесса (один на игрока).
 static var active: GhostPlan = null
@@ -126,6 +128,9 @@ static func anchor_for(p, s: Dictionary) -> Vector2i:
 	for c in s.get("cells", []):
 		cols = maxi(cols, int(c[0]) + 1)
 	var feet: Vector2i = World.world_to_cell(p.global_position + Vector2(0.0, Player.SIZE.y * 0.5 - 2.0))
+	var begun: Vector2i = _begun(feet, s)
+	if begun != NO_CELL:
+		return begun
 	var facing: int = 1 if p.get("facing") == null or int(p.get("facing")) >= 0 else -1
 	var best: Vector2i = _anchor_at(feet, facing, cols, 0, 0)
 	var best_cost: int = 1 << 30
@@ -141,6 +146,47 @@ static func anchor_for(p, s: Dictionary) -> Vector2i:
 					best_cost = cost
 					best = a
 	return best
+
+
+## Угол схемы s, которая рядом с клеткой feet собрана больше чем наполовину: так «Шахтёр зовёт» встаёт
+## на готового «Заводного шахтёра», где бы котик ни стоял. Другие постройки на её клетках не стоят,
+## а порода — может: её выкопают. NO_CELL — такой нет.
+static func _begun(feet: Vector2i, s: Dictionary) -> Vector2i:
+	var rows: int = _rows_of(s)
+	var total: int = 0
+	var tried: Dictionary = {}
+	var best: Vector2i = NO_CELL
+	var best_same: int = BEGUN_MIN - 1
+	for c in s.get("cells", []):
+		var kind: String = kind_of(int(c[2]))
+		if kind != "" or TILE_ITEMS.has(int(c[2])):
+			total += 1
+	for at in World.machines:
+		var d: Vector2i = (at - feet).abs()
+		if maxi(d.x, d.y) > FIT_AHEAD:
+			continue
+		var there: String = String(World.machines[at].kind)
+		for c in s.get("cells", []):
+			if kind_of(int(c[2])) != there:
+				continue
+			var a: Vector2i = at - Vector2i(int(c[0]), int(c[1]) - (rows - 1))
+			if tried.has(a):
+				continue
+			tried[a] = true
+			var same: int = fit(s, a).y
+			if same > best_same and same * 2 > total and same < total and not _on_machines(s, a, rows):
+				best_same = same
+				best = a
+	return best
+
+
+## Стоит ли на клетках схемы s с углом a чужая ей постройка.
+static func _on_machines(s: Dictionary, a: Vector2i, rows: int) -> bool:
+	for c in s.get("cells", []):
+		var at: Vector2i = a + Vector2i(int(c[0]), int(c[1]) - (rows - 1))
+		if World.machines.has(at) and String(World.machines[at].kind) != kind_of(int(c[2])):
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ К СВОЕЙ ПОСТРОЙКЕ

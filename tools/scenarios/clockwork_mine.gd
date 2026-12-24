@@ -8,6 +8,9 @@ extends ScenarioBase
 ##  * лента «шахтёр» в сплошном камне: ряд за рядом до конца поводка, сундук и пульт на месте; у обрыва
 ##    следующий пуск уводит котика рядом ниже;
 ##  * страница тетради: рычаг выключен — стоит, включён — мигалка пускает его ряд за рядом;
+##  * «Шахтёр зовёт»: копает — тихо; докопал и встал — датчик «ЯЩИК» у его сундука пропускает луч, пианино
+##    мяукает, лампа мигает; руду забрали — тихо. У обрыва, где мигалка пустит его снова, ложного зова нет;
+##    страница пристраивается к уже стоящему «Заводному шахтёру»;
 ##  * замер: PLACES мест на глубине DEEP_MIN…DEEP_MAX — сколько клеток и руды за одну установку и
 ##    сколько секунд те же клетки копал бы герой. Числа — в docs/logic.md.
 
@@ -42,6 +45,10 @@ func run() -> void:
 	_refusals()
 	_miner()
 	await _book()
+	clear_box(_o - Vector2i(4, 4), 52, 34)
+	_waits()
+	clear_box(_o - Vector2i(4, 4), 52, 34)
+	await _call()
 	clear_box(_o - Vector2i(4, 4), 52, 34)
 	_measure()
 	clear_input()
@@ -154,25 +161,10 @@ func _miner() -> void:
 # ------------------------------------------------------------------ СТРАНИЦА
 
 func _book() -> void:
-	var page: Dictionary = {}
-	for one in SchemeBook.PAGES:
-		if String(one["title"]) == "Заводной шахтёр":
-			page = one
-	ok("страница цела", not SchemeBook.clean(page).is_empty())
 	var at: Vector2i = _o + Vector2i(12, 2)
-	for y in range(at.y + 2, at.y + 9):
-		for x in range(at.x - 8, at.x + 16):
-			World.set_tile(x, y, T_STONE)
+	_rock(at, 9)
 	stand_at_cell(at + Vector2i(0, 1))
-	Game.creative = true
-	# Призрак ставится по нижнему ряду схемы.
-	var plan: GhostPlan = GhostPlan.start(page, at + Vector2i(0, 1))
-	plan.build_all()
-	await wait(0.8)
-	Game.creative = false
-	if is_instance_valid(plan):
-		plan.queue_free()
-	GhostPlan.active = null
+	await _build("Заводной шахтёр", at)
 	var m: ClockworkConsole = World.machines.get(at + Vector2i(3, 1)) as ClockworkConsole
 	var lever = World.machines.get(at + Vector2i(1, 0))
 	var box: Chest = World.machines.get(at + Vector2i(4, 1)) as Chest
@@ -193,6 +185,140 @@ func _book() -> void:
 	ok("рычаг включён — мигалка пускает котика ряд за рядом", dug and ((m.runs - before) & 0xFF) >= 3 and m.cat.y >= 3,
 			"в сундуке +%d, пусков %d, котик %s" % [chest_count(box, IDs.I.STONE) - had, m.runs - before, str(m.cat)])
 	ok("у рычага, где стоит герой, пол цел", World.get_tile_v(at + Vector2i(0, 2)) == T_STONE and World.get_tile_v(at + Vector2i(1, 2)) == T_STONE)
+	lever.interact(player)
+
+
+## Порода под нишей схемы, чей верхний левый угол — at: rows рядов.
+func _rock(at: Vector2i, rows: int) -> void:
+	for y in range(at.y + 2, at.y + rows):
+		for x in range(at.x - 8, at.x + 16):
+			World.set_tile(x, y, T_STONE)
+
+
+## Страница title целиком: верхний левый угол — at. Призрак ставится по нижнему ряду схемы.
+func _build(title: String, at: Vector2i) -> void:
+	var page: Dictionary = {}
+	for one in SchemeBook.PAGES:
+		if String(one["title"]) == title:
+			page = one
+	ok("страница «%s» цела" % title, not SchemeBook.clean(page).is_empty())
+	Game.creative = true
+	var plan: GhostPlan = GhostPlan.start(page, at + Vector2i(0, 1))
+	plan.build_all()
+	await wait(0.8)
+	Game.creative = false
+	if is_instance_valid(plan):
+		plan.queue_free()
+	GhostPlan.active = null
+
+
+# ------------------------------------------------------------------ ШАХТЁР ЗОВЁТ
+
+## Когда сундук шахтёра — «пора забрать», а когда нет.
+func _waits() -> void:
+	var m: ClockworkConsole = _pad(18, 26, 4, 12)
+	var box: Chest = _supply(m)
+	m.set_tape("рой, рой")
+	_run_out(m)
+	m._process(ClockworkConsole.ORE_CALL - 1.0)
+	var early: bool = box.sense_full()
+	m._process(1.5)
+	ok("лента кончилась, руда лежит: через пять секунд сундук зовёт, раньше — нет", not early and box.sense_full(), _state(m, box))
+	box.slots[0].id = IDs.I.NONE
+	box.slots[0].count = 0
+	ok("руду забрали — сундук молчит", chest_count(box, IDs.I.STONE) == 0 and not box.sense_full())
+	box.receive_item(IDs.I.STONE, 5)
+	m.go_home()
+	m._process(ClockworkConsole.ORE_CALL + 1.0)
+	ok("котик у пульта — не зовёт", not box.sense_full(), _state(m, box))
+	m.set_tape("шаг")
+	_run_out(m)
+	m._process(ClockworkConsole.ORE_CALL + 1.0)
+	ok("лента не копает — сундук как сундук", not box.sense_full(), _state(m, box))
+	_off(m, box)
+	# Обрыв: мигалка «2 с» пускает котика через четыре секунды, и он уходит рядом ниже.
+	m = _pad(18, 26, LEASH + 3, 12)
+	box = _supply(m)
+	m.set_starter(MINER)
+	clear_cells(m.cell + Vector2i(-4, 1), m.cell + Vector2i(-4, 2))
+	_run_out(m)
+	var stuck: bool = m.state == FAIL
+	var calls: int = 0
+	for k in 40:
+		m._process(0.1)
+		calls += int(box.sense_full())
+	_beam_front(m)
+	var went: bool = m.state == RUN
+	for k in 40:
+		m._process(0.1)
+		calls += int(box.sense_full())
+	ok("встал у обрыва и пошёл дальше — ложного зова нет", stuck and went and calls == 0, "зовов %d, %s" % [calls, _state(m, box)])
+	# Конец поводка: мигалка пускает его снова и снова, а он всё там же — зовёт.
+	_work(m)
+	for k in 8:
+		_beam_front(m)
+		for j in 10:
+			m._process(0.1)
+	ok("конец поводка под мигалкой — зовёт", m.state == FAIL and m.why == Why.LEASH and box.sense_full(), _state(m, box))
+	_off(m, box)
+
+
+## Луч зажёгся в пульте (фронт), как от мигалки.
+func _beam_front(m: ClockworkConsole) -> void:
+	m._primed = true
+	m._beam_prev = false
+	m._beam = true
+	m.logic_step(0)
+	m._beam = false
+
+
+func _call() -> void:
+	var at: Vector2i = _o + Vector2i(12, 2)
+	# Три ряда камня, под ними — коренная порода: котик докопает быстро.
+	_rock(at, 5)
+	for x in range(at.x - 8, at.x + 16):
+		World.set_tile(x, at.y + 5, IDs.T.BEDROCK)
+		World.set_tile(x, at.y + 6, IDs.T.BEDROCK)
+	stand_at_cell(at + Vector2i(0, 1))
+	await _build("Заводной шахтёр", at)
+	var lever = World.machines.get(at + Vector2i(1, 0))
+	var m: ClockworkConsole = World.machines.get(at + Vector2i(3, 1)) as ClockworkConsole
+	if lever == null or m == null:
+		ok("«Заводной шахтёр» встал", false)
+		return
+	if lever.on:
+		lever.interact(player)
+	# Тетрадь пристраивает новую страницу к стоящему шахтёру: не хватает датчика, пианино и лампы.
+	var page: Dictionary = SchemeBook.PAGES[SchemeAdvice.page_of("Шахтёр зовёт")]
+	var spot: Dictionary = GhostPlan.spot_for(player, page)
+	ok("страница встаёт на готового шахтёра", spot["at"] == at + Vector2i(0, 1), "%s вместо %s" % [str(spot["at"]), str(at + Vector2i(0, 1))])
+	await _build("Шахтёр зовёт", at)
+	var mirror: Mirror = World.machines.get(at + Vector2i(3, 0)) as Mirror
+	var sensor: BeamSensor = World.machines.get(at + Vector2i(4, 0)) as BeamSensor
+	var box: Chest = World.machines.get(at + Vector2i(4, 1)) as Chest
+	var piano: MeowPiano = World.machines.get(at + Vector2i(5, 0)) as MeowPiano
+	var lamp: SignalLamp = World.machines.get(at + Vector2i(6, 0)) as SignalLamp
+	ok("зеркало раздвоено, датчик в режиме «ЯЩИК», пианино и лампа на месте", mirror != null and mirror.half and sensor != null
+			and sensor.dir == BeamSensor.MODE_BOX and box != null and piano != null and lamp != null,
+			"%s %s %s %s %s" % [mirror != null and mirror.half, sensor.dir if sensor != null else -1, box, piano, lamp])
+	if mirror == null or sensor == null or box == null or piano == null or lamp == null:
+		return
+	m.go_home()
+	var quiet: int = piano.plays
+	lever.interact(player)
+	var ended: bool = await wait_until(func() -> bool: return m.state == FAIL and m.why == Why.HARD, 60.0)
+	var dug: int = chest_count(box, IDs.I.STONE)
+	ok("пока копает — тихо", ended and dug >= 20 and piano.plays == quiet and lamp.lit_color == 0,
+			"камня %d, мяу %d, %s" % [dug, piano.plays - quiet, _state(m, box)])
+	var rang: bool = await wait_until(func() -> bool: return piano.plays >= quiet + 3 and lamp.lit_color != 0, 14.0)
+	ok("докопал и встал — пианино мяукает снова и снова, лампа горит", rang and sensor.on, "мяу %d" % (piano.plays - quiet))
+	for s in box.slots:
+		s.id = IDs.I.NONE
+		s.count = 0
+	await wait(0.6)
+	var after: int = piano.plays
+	await wait(5.0)
+	ok("руду забрали — тихо", piano.plays == after and not sensor.on and lamp.lit_color == 0, "мяу %d" % (piano.plays - after))
 	lever.interact(player)
 
 

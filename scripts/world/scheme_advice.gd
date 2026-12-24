@@ -28,6 +28,7 @@ const ORDER: String = "Заказ зовёт"   # i18n: нет
 const HAUL: String = "Заводной подвоз"   # i18n: нет
 const RACE: String = "Соперник впереди"   # i18n: нет
 const MINER: String = "Заводной шахтёр"   # i18n: нет
+const CALL: String = "Шахтёр зовёт"   # i18n: нет
 const NIGHT: String = "Ночная смена"   # i18n: нет
 const C_TIP: Color = Color(1.0, 0.86, 0.45)
 
@@ -54,6 +55,7 @@ static func picks(hero) -> Array:
 	_full(out, yard)
 	_order(out, yard)
 	_race(out, yard, hero)
+	_call(out, yard, hero)
 	_miner(out, yard, hero)
 	_night(out, yard)
 	return out.slice(0, MAX_PICKS)
@@ -182,6 +184,19 @@ static func _race(out: Array, yard: Dictionary, hero) -> void:
 		if m is BeamSensor and (m as BeamSensor).dir == BeamSensor.MODE_RACE and (m as BeamSensor).placed_by == uid:
 			return
 	_add(out, RACE, Tr.s("Ты отстаёшь на ярмарке. Луч позовёт продавца сразу."), (stalls[0] as Stall).cell)
+
+
+## Свой заводной шахтёр докопал и стоит, а датчика у его сундука нет: герой об этом не узнает.
+static func _call(out: Array, yard: Dictionary, hero) -> void:
+	var uid: int = WormPets.uid_of(hero)
+	for m in yard.get("Clockwork", []):
+		var pult: ClockworkConsole = m
+		if (pult.placed_by > 0 and pult.placed_by != uid) or not pult.ore_waits():
+			continue
+		var box: Chest = pult.supply()
+		if box.kind == "Chest" and not _sensed(box.cell, BeamSensor.MODE_BOX):
+			_add(out, CALL, Tr.s("Заводной котик докопал: забери руду. Датчик позовёт сам."), box.cell)
+			return
 
 
 ## Герой глубоко под землёй, а пульта рядом нет.
