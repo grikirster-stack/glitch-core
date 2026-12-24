@@ -8259,8 +8259,48 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "A deep trip takes longer: {trip_deep} seconds instead of {trip_top}"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
+msgstr "Meet the worm to unlock the recipe: it lives deep underground"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
 msgstr "Find any of these to unlock the recipe: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет любой лепесток цветка света"
+msgstr "Any petal of a light flower unlocks the recipe"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первое поручение, выполненное для жителя Мурграда"
+msgstr "Do your first errand for a Murgrad villager to unlock the recipe"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый котик-ниндзя, которого ты расколдуешь: они приходят ночью"
+msgstr "Free your first ninja kitty to unlock the recipe: they come at night"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый такой чип: его дарит Звездочёт за кодовый замок"
+msgstr "Your first chip like this unlocks the recipe: the Stargazer gives it for the combination lock"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет снег: возьми его в лапы"
+msgstr "Snow unlocks the recipe: pick some up"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется вместе с элитрами"
+msgstr "The recipe unlocks together with the elytra"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда сваришь само зелье"
+msgstr "The recipe unlocks once you brew the potion itself"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда такой блок побывает в рюкзаке"
+msgstr "The recipe unlocks once you have had this block in your backpack"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
+msgstr "Baking supplies unlock the recipe: wheat, an egg or milk"
 
 #: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
@@ -26918,6 +26958,10 @@ msgid "Ждём всех на борт"
 msgstr "Waiting for everyone aboard"
 
 #: scripts/world/voyage.gd
+msgid "Жители ждут помощи"
+msgstr "The villagers need help"
+
+#: scripts/world/voyage.gd
 msgid "Жми красную кнопку!"
 msgstr "Press the red button!"
 
@@ -27103,6 +27147,10 @@ msgstr "Flight around the planet! Whoever is in the cabin flies. 10… 9… 8…
 #: scripts/world/voyage.gd
 msgid "Освободи небо над котолётом"
 msgstr "Clear the sky above the catcopter"
+
+#: scripts/world/voyage.gd
+msgid "Откроет рецепт прилавка"
+msgstr "Unlocks the stall recipe"
 
 #: scripts/world/voyage.gd
 msgid "Открой доску · %s"

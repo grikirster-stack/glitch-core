@@ -949,8 +949,32 @@ static func unlock_names(opened: Array) -> String:
 	return first if opened.size() == 1 else "%s (+%d)" % [first, opened.size() - 1]
 
 
-## Журнал и отказ хоста называют одни и те же способы открыть рецепт.
+## Рецепты, которые открывает не находка, а событие (особые условия DB.recipe_unlocked): что для этого
+## сделать. Раньше журнал обещал их, «когда найдёшь, из чего», а отказ посылал к терминалу за
+## чертежом — брёвна для корзины у новичка в рюкзаке с первой минуты, а чертежа у неё нет вовсе.
+# i18n: таблица
+const REVEAL_HOW: Dictionary = {
+	"worker": "Рецепт откроет первый котик-ниндзя, которого ты расколдуешь: они приходят ночью",
+	"stall": "Рецепт откроет первое поручение, выполненное для жителя Мурграда",
+	"worm": "Рецепт откроет встреча с червём: он живёт глубоко под землёй",
+	"snow": "Рецепт откроет снег: возьми его в лапы",
+	"elytra": "Рецепт откроется вместе с элитрами",
+	"own": "Рецепт откроется, когда такой блок побывает в рюкзаке",
+	"bake": "Рецепт откроют припасы для печки: колосок, яйцо или молоко",
+	"chip": "Рецепт откроет первый такой чип: его дарит Звездочёт за кодовый замок",
+	"petal": "Рецепт откроет любой лепесток цветка света",
+	"potion": "Рецепт откроется, когда сваришь само зелье",
+}
+
+
+## Журнал и отказ хоста называют одни и те же способы открыть рецепт. "" — особых условий нет:
+## рецепт открывает его же сырьё или чертёж.
 static func reveal_pack(r: Dictionary) -> String:
+	var reveal: String = String(r.get("reveal", ""))
+	if REVEAL_HOW.has(reveal):
+		return String(REVEAL_HOW[reveal])
+	if not DB.REVEAL_ITEMS.has(reveal):
+		return ""
 	var choices: Array = []
 	for key in DB.REVEAL_ITEMS.get(r.get("reveal", ""), []):
 		choices.append(Tr.word(DB.item_name(int(key))))
@@ -968,7 +992,7 @@ static func where_lines(id: int, who = null) -> Array:
 			out.append(Tr.f("Сделай лапками: {what}{made}", {"what": _inputs(r), "made": made}))
 		elif Game.blueprint_name(id) != "" and not Game.has_blueprint(id):
 			out.append(Tr.s("Делается по чертежу. Чертежи дают терминалы: держи у них E"))
-		elif DB.REVEAL_ITEMS.has(r.get("reveal", "")):
+		elif reveal_pack(r) != "":
 			out.append(Tr.shown(reveal_pack(r)))
 		else:
 			out.append(Tr.s("Делается лапками. Рецепт появится в рюкзаке, когда найдёшь, из чего"))
