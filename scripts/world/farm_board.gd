@@ -636,6 +636,10 @@ static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 			[status, cash[0], cash[1], cash[2], cash[3], _signed_fish(int(scored["net"]))]))
 	if not me["ready"]:
 		return rows
+	# Смену уже доиграли и загрузили снова (FairFirst): прогноз и советы «до обгона» обещали бы не то.
+	if me.has("first_run"):
+		rows.append(_info(Tr.s("Эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк. Сегодня можно спокойно строить.") % me["first_run"]))
+		return rows
 	rows.append(_info(Tr.s("Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d.") %
 			[scored["score"], scored["counted"], scored["gross"], scored["bonus"]]))
 	# Ни разу не сработала — молчим: что это такое, говорит правило внизу раздела.
@@ -782,8 +786,9 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		if int(r["id"]) == target:
 			opponent = r
 			break
-	var round_hint: Array = _fair_round_hint(me, opponent, focus, places, stall, pad)
-	if me["ready"] and round_hint.is_empty():
+	var again: bool = me.has("first_run")
+	var round_hint: Array = [] if again else _fair_round_hint(me, opponent, focus, places, stall, pad)
+	if me["ready"] and round_hint.is_empty() and not again:
 		var rank_hint: String = _fair_rank_hint(me, ranks, focus, stall, pad)
 		if rank_hint != "":
 			rows.append(_info(rank_hint))

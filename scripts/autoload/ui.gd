@@ -827,6 +827,7 @@ func quick_load() -> bool:
 		Game.notify(tr("Загрузить нельзя: %s.") % tr(Save.last_error), Color(1.0, 0.6, 0.4))
 		return false
 	Game.notify(tr("Забег загружен: день %d.") % Game.day_number, Color(0.6, 1.0, 0.75))
+	Game.fair.tell_first_run()
 	run_loaded.emit()
 	return true
 

@@ -43,6 +43,10 @@ var spy: Spy = Spy.new()
 ## Ответ игрока: ночная вылазка к копилке соседа (FairHeist).
 const Heist = preload("res://scripts/world/fair_heist.gd")
 var heist: Heist = Heist.new()
+## Смена, сыгранная после загрузки ещё раз, закрывается первым итогом (FairFirst).
+const First = preload("res://scripts/world/fair_first.gd")
+var _first: Array = []  # запись о смене, которая идёт сейчас (first_run)
+var _first_key: String = ""
 var _absent: Dictionary = {}  # номера дворов. Отсутствие не означает отказ от участия.
 var _resend: int = 0
 const RAID_SECONDS := 7.0
@@ -393,6 +397,8 @@ func _lead(y: Dictionary) -> int:
 func _tell_lead(id: int) -> void:
 	var y: Dictionary = _yards[id]
 	if id <= MERCHANT or _led.has(id) or _absent.has(id) or not y["ready"] or int(y["phase"]) != Phase.PLAY or _lead(y) < 1:
+		return
+	if first_run() != First.NONE:   # раунд решит первый итог, а не сегодняшняя книга
 		return
 	_led[id] = true
 	_notify(id, Tr.pack("Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета.",
@@ -1308,6 +1314,7 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictio
 	_soft_seen.clear()
 	var next_day: bool = day == _day + 1 and available()
 	var complete: bool = next_day and (not skipped or played_on)
+	var first: Array = First.recall(day) if complete and not _members.is_empty() else []
 	_day = day
 	# Обслуживание реальных построек идёт и между турнирами.
 	sites.upkeep()
@@ -1321,10 +1328,15 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictio
 	var empty := {}  # номер двора игрока → книга смены, за которую вышло ноль очков
 	for y in _yards.values():
 		var present: bool = available()
-		if complete and present and y["ready"] and int(gone.get(y["id"], 0)) != PAUSED:
+		var at: int = _first_at(y["id"])
+		var again: bool = at < first.size() and int(first[at]) != First.NONE
+		if complete and present and y["ready"] and (again or int(gone.get(y["id"], 0)) != PAUSED):
 			finished[y["id"]] = true
 			var scored: Dictionary = tally(y["cash"], y["focus"])
-			if gone.has(y["id"]):
+			if again:
+				scored["score"] = first[at]
+				y["last_focus"] = first[at + 1]
+			elif gone.has(y["id"]):
 				scored["score"] = gone[y["id"]]
 			else:
 				y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
@@ -1344,6 +1356,8 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictio
 		y["ready"] = present
 		y["cash"] = [0, 0, 0, 0]
 		y["focus"] = y["next"]
+	if first.is_empty():
+		_keep_first(day, finished)
 	# Результат сравнивается только после закрытия обеих книг.
 	var played := {}
 	var started := {}  # номер двора → соперник: вражда началась на этом рассвете
@@ -1370,7 +1384,9 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictio
 	for id in _members.values():
 		var y: Dictionary = _yards[id]
 		# Побит рекорд — строка о нём вместо обычной строки о смене: на рассвете и так много строк.
-		if records.has(id):
+		if not first.is_empty() and finished.has(id) and not _catching:
+			_notify(id, Tr.pack("Ярмарка · эта смена уже была сыграна. В счёт — первый итог: %d очк.", [y["history"].back()]))
+		elif records.has(id):
 			_notify(id, Tr.pack("Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d.", [y["best"], records[id]]))
 		elif _catching:
 			pass
@@ -1391,6 +1407,42 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictio
 		_bot_calls(day, finished)
 	_dirty = true
 	publish()
+
+
+## Место двора в записи FairFirst: свой — первым, за ним соседи. Память бывает только в одиночной игре.
+static func _first_at(id: int) -> int:
+	return id * 2 if id <= MERCHANT else 0
+
+
+func _keep_first(day: int, finished: Dictionary) -> void:
+	var row: Array = []
+	for i in First.YARDS:
+		row.append_array([First.NONE, 3])
+	for id in finished:
+		var at: int = _first_at(id)
+		row[at] = int(_yards[id]["history"].back())
+		row[at + 1] = int(_yards[id]["last_focus"])
+	First.keep(day, row)
+
+
+## Очки, с которыми смена, идущая сейчас, уже закрывалась: игрок загрузил прошлый рассвет. −1 — ещё не
+## закрывалась. Файл читаем раз за смену: журнал спрашивает на каждой перерисовке.
+func first_run() -> int:
+	if _members.is_empty() or not available() or not First.on():
+		return First.NONE
+	var key: String = "%s_%d" % [First.world_key(), _day + 1]
+	if key != _first_key:
+		_first_key = key
+		_first = First.recall(_day + 1)
+	return int(_first[0]) if not _first.is_empty() else First.NONE
+
+
+## Мир загружен (F9, меню): сегодняшнюю смену здесь уже доигрывали — скажем сразу, а не на рассвете.
+func tell_first_run() -> void:
+	var score: int = first_run()
+	for id in _members.values():
+		if score != First.NONE and _yards[id]["ready"]:
+			_notify(id, Tr.pack("Ярмарка · эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк.", [score]))
 
 
 ## Хозяева вернулись в край котолётом (Voyage.travel), а рассветы прошли без них (ADR-034, «Ярмарка и
@@ -1647,6 +1699,8 @@ func view(hero) -> Dictionary:
 	var arrival: Vector2i = Mail.scheduled_return(mail, Game.day_number)
 	if arrival.x > 0:
 		me["mail_return"] = arrival
+	if first_run() != First.NONE:
+		me["first_run"] = first_run()
 	var rows: Array = []
 	var has_room: bool = Net.is_host() and me["raid_mode"] == RaidMode.ON and _nearest(uid, hero, true) != null
 	for y in _yards.values():
