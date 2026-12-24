@@ -632,16 +632,16 @@ static func spare_place(from: Workplace) -> Workplace:
 
 
 ## Работники снятых мест, которым некуда было перейти: очередь хозяина uid в
-## Game.workers_waiting — [[номер имени, оплаченная смена], …]. Раньше там помещался один:
+## Game.workers_waiting — [[номер имени, оплаченная смена, звёзды — если есть], …]. Раньше там помещался один:
 ## снял два места подряд — второй работник затирал первого.
 static func waiting_of(uid: int) -> Array:
 	var list = Game.workers_waiting.get(uid)
 	return list if list is Array else []
 
 
-static func push_waiting(uid: int, name_i: int, paid: int) -> void:
+static func push_waiting(uid: int, name_i: int, paid: int, stars: int = 0) -> void:
 	var list: Array = waiting_of(uid).duplicate()
-	list.append([name_i, paid])
+	list.append([name_i, paid, stars] if stars > 0 else [name_i, paid])
 	Game.workers_waiting[uid] = list
 
 
@@ -656,6 +656,108 @@ static func pop_waiting(uid: int) -> Array:
 	else:
 		Game.workers_waiting[uid] = list
 	return first
+
+
+# ------------------------------------------------------------------ УЧЁБА РАБОТНИКОВ
+## Рыбки, что копятся в копилках сверх зарплаты, учат работников: звезда — ходка быстрее на
+## Balance.WORKER_SKILL_SPEED, мастеру ночь под белым лучом даром. Учёба остаётся с котиком, где бы
+## он ни работал. Покупают строкой доски хозяйства (FarmBoard._school).
+
+## Сколько раз за игру напомнить, что рыбок хватает на учёбу (раз в день, пока никто не учён).
+const SCHOOL_TIPS: int = 3
+
+
+## Рыбок на рассвете: по одной каждому работнику хозяина uid, и сторожам тоже.
+static func wages(uid: int) -> int:
+	var n: int = 0
+	for m in places():
+		if (m as Workplace).worker > 0 and (m as Workplace).owner_uid == uid:
+			n += Balance.WORKER_PAY
+	return n
+
+
+## Кого учить следующим из мест одного хозяина: у кого звёзд меньше, а при равенстве — чей номер
+## имени меньше: строка доски не прыгает, пока на ней палец. null — некого: все мастера. Сторож не
+## учится: он ходит дозором, а не за грузом.
+static func pupil(mine: Array) -> Workplace:
+	var best: Workplace = null
+	for m in mine:
+		var w: Workplace = m
+		if w.worker <= 0 or w.is_master() or not w.joins_pool():
+			continue
+		if best == null or w.skill < best.skill or (w.skill == best.skill and w.worker < best.worker):
+			best = w
+	return best
+
+
+## Цена следующей звезды работника места w (0 — мастер или места без работника).
+static func school_price(w: Workplace) -> int:
+	return 0 if w == null or w.worker <= 0 or w.is_master() else Balance.WORKER_SKILL_PRICE[w.skill]
+
+
+## Команда учёбы одним байтом: номер имени и звезда, которую учим. По имени, а не по месту: работник
+## мог перейти; звезда — чтобы второй такой же тап не купил следующую.
+static func school_arg(w: Workplace) -> int:
+	return (w.worker - 1) | ((w.skill + 1) << 4)
+
+
+## Научить работника героя p (хост). Плата — из всех копилок, рыбки на рассвет каждому работнику
+## остаются. Итог {"ok", "text"}: строка — ключ или Tr.pack, переведёт тот, кто прочтёт.
+static func teach(p, arg: int) -> Dictionary:
+	var res: Dictionary = {"ok": false, "text": ""}
+	if not Net.is_authority() or p == null or not is_instance_valid(p):
+		return res
+	var w: Workplace = null
+	for m in places():
+		var one: Workplace = m
+		if one.worker == (arg & 15) + 1 and one.skill + 1 == arg >> 4 and one.joins_pool() \
+				and not one.is_master() and one.is_owner(p):
+			w = one
+			break
+	if w == null:
+		return res
+	var uid: int = w.owner_uid
+	var price: int = school_price(w)
+	var need: int = price + wages(uid)
+	if FishPail.treasury(uid) < need or not FishPail.pay_all(uid, price):
+		res["text"] = Tr.pack("На учёбу мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете.",
+				[FishPail.treasury(uid), need])
+		return res
+	w.skill += 1
+	w._pet_t = 1.6
+	w._sound("coin", -6.0, 1.2)
+	w.queue_redraw()
+	PlayDiary.act(p, "teach", w.worker - 1)
+	res["ok"] = true
+	if w.is_master():
+		res["text"] = Tr.pack("%s теперь мастер ★★★: ходка быстрее на %d %%, а ночью под белым лучом он работает даром.",
+				[w.worker_word(), roundi(Balance.WORKER_SKILL_SPEED * 100.0 * float(w.skill))])
+	else:
+		res["text"] = Tr.pack("%s выучился %s: ходка быстрее на %d %%.",
+				[w.worker_word(), "★".repeat(w.skill), roundi(Balance.WORKER_SKILL_SPEED * 100.0 * float(w.skill))])
+	return res
+
+
+## Работник места w взял рыбку за смену, а в копилках ещё много (хост): хозяину — что с ними делать.
+## Не чаще раза в день, SCHOOL_TIPS раз за игру и пока никто не учён; рыбок — с запасом на три рассвета.
+static func tip_school(w: Workplace) -> void:
+	if Game.on_paper:
+		return
+	var hero: Node2D = w._owner_hero()
+	if hero == null or not hero.has_method("tell"):
+		return
+	var said: int = int(hero.get_meta("school_tips", 0))
+	if said >= SCHOOL_TIPS or int(hero.get_meta("school_tip_day", -1)) == Game.day_number:
+		return
+	var mine: Array = places().filter(func(m) -> bool: return (m as Workplace).owner_uid == w.owner_uid)
+	if mine.any(func(m) -> bool: return (m as Workplace).skill > 0) or pupil(mine) == null:
+		return
+	var have: int = FishPail.treasury(w.owner_uid)
+	if have < Balance.WORKER_SKILL_PRICE[0] + wages(w.owner_uid) * 3:
+		return
+	hero.set_meta("school_tips", said + 1)
+	hero.set_meta("school_tip_day", Game.day_number)
+	hero.tell(Tr.pack("В копилках накопилось рыбок: %d. Научи работника — журнал, вкладка «Хозяйство».", [have]), Color(0.75, 1.0, 0.7))
 
 
 ## Ближайшее к точке свободное рабочее место героя (не дальше WORKER_HIRE_CELLS клеток).

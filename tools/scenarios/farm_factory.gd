@@ -12,7 +12,7 @@ extends "res://tools/scenarios/balance_common.gd"
 ##   -- --scenario=farm_factory --seed=31337 --farm-shifts=14 [--farm-owner=far|near|counter]
 ##      [--farm-stars=5] [--farm-trust=8] [--farm-workers=8] [--farm-worms=5]
 ##      [--farm-worm-trips=60] [--farm-gear=2] [--farm-pond=16] [--farm-asks=247] [--farm-keep=40]
-##      [--farm-lumber=1] [--farm-out=путь.json] [--farm-shot=res://путь/имя — кадры завода, нужен прогон с окном]
+##      [--farm-lumber=1] [--farm-skill=0…3 — звёзд у каждого работника] [--farm-out=путь.json] [--farm-shot=res://путь/имя — кадры завода, нужен прогон с окном]
 
 const SPEED: float = 12.0
 ## Колонка 0 завода — в стольких клетках правее релея: хозяин в коридоре базы «далеко».
@@ -164,7 +164,7 @@ func _gone() -> PackedStringArray:
 func _read_args() -> void:
 	# asks — виды груза червей битами WormPets.CARGO: всё, кроме глины (её в хозяйстве никто не берёт).
 	_args = {"shifts": 2, "owner": "far", "stars": 5, "trust": 8, "workers": 8, "worms": 5, "worm_trips": 60,
-			"pond": 16, "out": "", "collect": 1, "debug": 0, "asks": 247, "keep": 40, "lumber": 1, "shot": "", "gear": 2}
+			"pond": 16, "out": "", "collect": 1, "debug": 0, "asks": 247, "keep": 40, "lumber": 1, "shot": "", "gear": 2, "skill": 0}
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--farm-") or not a.contains("="):
 			continue
@@ -430,6 +430,7 @@ func _staff() -> void:
 		if w.worker > 0:
 			continue
 		w.hire(player, 2 + n * 3)
+		w.skill = clampi(int(_args["skill"]), 0, Balance.WORKER_SKILL_PRICE.size())
 		n += 1
 
 
