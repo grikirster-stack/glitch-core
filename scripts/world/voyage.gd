@@ -83,6 +83,9 @@ const LINK_ARG: int = 100
 const BOOK_MAX: int = 4
 ## Карточка груза: перескочить на другую строку списка, если нынешняя не росла столько секунд игры.
 const CARGO_HOLD: float = 8.0
+## Дальше стольких клеток до ближнего дерева карточка напоминает о семечке в рюкзаке: срубленная роща
+## сама не вернётся, а посаженное дерево вырастает за игровой день (Plant.KINDS[вид].grow).
+const FAR_TREE: int = 100
 ## Груз в рюкзаке: как часто смотреть, не собрана ли строка списка, с.
 const CARGO_LOOK: float = 0.5
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
@@ -2095,9 +2098,27 @@ func way_detail(detail: String, at: Vector2) -> String:
 ## Как добыть предмет — с заглавной, для строки под целью: подсказка растения, где он растёт, или
 ## «как добыть» из журнала предметов. "" — сказать нечего.
 func _source_words(item: int, plant: Plant) -> String:
+	if item == IDs.I.LOG and _far_with_seed(plant):
+		return Tr.s("Деревья далеко · посади семечко")
 	if plant != null and Plant.info(plant.kind).has("hint"):
 		return Tr.cap(Tr.s(String(Plant.info(plant.kind)["hint"])))   # боровики под ёлками, а не гигантский гриб
 	return Tr.cap(OreGoal.words(Game.player, item) if OreGoal.is_ore(item) else ItemNotes.how_to_get(item))
+
+
+## Рядом всё вырублено: до ближнего дерева больше FAR_TREE клеток (или деревьев нет вовсе), а в рюкзаке
+## лежит семечко дерева. Прогон «Снега» 23.12.2026: за одиннадцатым бревном из тридцати карточка увела
+## за 319 клеток, с шишками в рюкзаке.
+func _far_with_seed(plant: Plant) -> bool:
+	var hero = Game.player
+	if hero == null or not is_instance_valid(hero) or hero.inv == null:
+		return false
+	if plant != null and World.way_steps(World.world_to_cell(hero.global_position),
+			World.world_to_cell(plant.global_position)) <= FAR_TREE:
+		return false
+	for seed_id in Plant.SEED_KIND:
+		if int(Plant.info(String(Plant.SEED_KIND[seed_id]))["logs"]) > 0 and hero.inv.count_of(int(seed_id)) > 0:
+			return true
+	return false
 
 
 ## Куда стрелка за предметом: растение, виденная жила, край мостовой или никуда (Vector2.INF).

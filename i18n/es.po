@@ -26649,6 +26649,10 @@ msgid "Груза не хватает: %s."
 msgstr "Falta carga: %s."
 
 #: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Los árboles están lejos · planta una semilla"
+
+#: scripts/world/voyage.gd
 msgid "Деревянный форт"
 msgstr "Fuerte de madera"
 

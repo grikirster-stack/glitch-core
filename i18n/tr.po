@@ -26649,6 +26649,10 @@ msgid "Груза не хватает: %s."
 msgstr "Yük yetmiyor: %s."
 
 #: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Ağaçlar uzakta · bir tohum dik"
+
+#: scripts/world/voyage.gd
 msgid "Деревянный форт"
 msgstr "Ahşap Kale"
 

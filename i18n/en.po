@@ -26649,6 +26649,10 @@ msgid "Груза не хватает: %s."
 msgstr "Not enough cargo: %s."
 
 #: scripts/world/voyage.gd
+msgid "Деревья далеко · посади семечко"
+msgstr "Trees are far · plant a seed"
+
+#: scripts/world/voyage.gd
 msgid "Деревянный форт"
 msgstr "Wooden Fort"
 
