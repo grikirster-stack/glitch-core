@@ -6,12 +6,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## расколдованный клиентом, остаётся у тележки. Клиент видит свою тележку с работником (имя, счёт за
 ## смену, подсказка); E открывает окно груза (ADR-007, этап 0): наверху — чем занят работник, и
 ## хост его гладит — сердечко клиенту приходит записью сети. Новая смена: работник ждёт рыбку — клиент по E
-## кладёт рыбки в копилку, у хоста они в копилке, работник берёт одну и снова возит.
+## кладёт рыбки в копилку, у хоста они в копилке, работник берёт одну и снова возит. Клиент учит
+## работника строкой доски хозяйства: два тапа подряд — одна звезда, её видно и клиенту.
 ## Чужую копилку клиенту не открыть. Сундук, который наполнила тележка, клиент не открывал —
 ## его ячеек у клиента нет, но по слову хоста он «с вещами»: кнопки «Забрать» у него не будет.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "own", "foreign", "done"]
+const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "school", "own", "foreign", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -77,6 +78,14 @@ func run_host() -> void:
 		return cart.state == Workplace.St.WORK, WAIT), cart.status_line())
 	await barrier("paid")
 
+	# --- Учёба: рыбок в копилке хватает на звезду и на рассвет, учит клиент со своей доски.
+	pail.fish += Balance.WORKER_SKILL_PRICE[0]
+	var before: int = pail.fish
+	share_put("school", before)
+	await barrier("school", -1, 40.0)
+	ok("хост: два тапа клиента — одна звезда за %d рыбок" % Balance.WORKER_SKILL_PRICE[0], cart.skill == 1
+			and pail.fish == before - Balance.WORKER_SKILL_PRICE[0], "звёзд %d, рыбок %d из %d" % [cart.skill, pail.fish, before])
+
 	# --- Свою копилку клиент снимает [X]: хост спрашивает про его героя, а не про своего
 	# (раньше отвечал «это копилка котика …» самому хозяину).
 	var spare_c: Vector2i = spot + Vector2i(-2, 0)
@@ -95,7 +104,7 @@ func run_host() -> void:
 	await wait(0.6)
 	ok("хост: в чужую копилку рыбки клиента не легли", pail.fish == fish0, "%d" % pail.fish)
 	await barrier("done")
-	share_clear(["plan", "name", "spare"])
+	share_clear(["plan", "name", "school", "spare"])
 	finish()
 
 
@@ -192,6 +201,21 @@ func run_client(_i: int) -> void:
 		return pail.fish == Balance.PAIL_STEP - Balance.WORKER_PAY and cart.state != Workplace.St.REST, WAIT),
 			"в копилке %d, %s" % [pail.fish, cart.logic_hint()])
 
+	# --- Учёба со своей доски хозяйства.
+	await wait_until(func() -> bool: return int(share_get("school") if share_get("school") != null else 0) > 0, WAIT)
+	var offer: Dictionary = {}
+	await wait_until(func() -> bool:
+		offer.merge(_school_action(), true)
+		return offer.has("teach"), WAIT)
+	ok("c0: на доске — строка «Научить» с его работником", offer.get("teach", -1) == Workers.school_arg(cart), str(offer))
+	for tap in 2:
+		UI.journal._fair_action(offer)
+	ok("c0: котик выучился — звезда пришла записью сети, хозяину сказано", await wait_until(func() -> bool:
+		return cart.skill == 1 and note_has("выучился"), WAIT), "звёзд %d" % cart.skill)
+	await wait(0.6)
+	ok("c0: второй тап вторую звезду не купил", cart.skill == 1 and cart.tag_name().ends_with(" ★"), cart.tag_name())
+	await barrier("school")
+
 	# --- Свою вторую копилку: [X] забирает. Хост ставит её и пишет клетку в файл обмена уже
 	# после барьера «paid», а пакет «проходи» уходит клиенту сразу: быстрый клиент читал файл
 	# раньше, чем хост его записал, получал пустоту и двадцать секунд ждал копилку в клетке
@@ -217,6 +241,12 @@ func run_client(_i: int) -> void:
 	clear_input()
 	await barrier("done")
 	finish()
+
+
+## Действие строки «Научить» с доски хозяйства клиента ({} — строки нет или рыбок мало).
+func _school_action() -> Dictionary:
+	var mine: Array = Workers.places().filter(func(w) -> bool: return (w as Workplace).mine(player))
+	return FarmBoard._school(mine).get("action", {})
 
 
 func _press_e() -> void:

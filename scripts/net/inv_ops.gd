@@ -667,7 +667,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# у проката курорта (занять ничей прокат), у ящика червя (выбрать груз червю и число),
 			# у ящика заказа (образец и число заказа), у сундука (замочек хозяина, Chest.ACT_STASH),
 			# у пульта заводного котика (лента, пуск, стоп) и у верстака и тележки (окно образца,
-			# Workplace.ACT_SAMPLE).
+			# Workplace.ACT_SAMPLE). Учёба работника (ACT_TEACH) — команда хозяйства из журнала: место
+			# ищется по имени работника, и стоять рядом не надо.
+			if int(a["act"]) == Workplace.ACT_TEACH:
+				var taught: Dictionary = Workers.teach(p, int(a["arg"]))
+				return {"ok": bool(taught["ok"]), "text": String(taught["text"]), "chest": null}
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
 			var sampled: bool = nm is Workplace and (nm as Workplace).takes_sample()

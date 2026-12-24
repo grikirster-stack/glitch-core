@@ -398,6 +398,21 @@ static func pay(near: FishPail, uid: int, n: int) -> bool:
 	return best != null and best.take(n)
 
 
+## Плата n рыбок из казны хозяина uid частями (хост): сначала из самой полной копилки. false — в
+## казне меньше n, и тогда не взято ничего.
+static func pay_all(uid: int, n: int) -> bool:
+	if n <= 0 or treasury(uid) < n:
+		return false
+	var all: Array = of_owner(uid)
+	all.sort_custom(func(a, b) -> bool: return int(a.fish) > int(b.fish))
+	var left: int = n
+	for m in all:
+		var part: int = mini(left, (m as FishPail).fish)
+		if part > 0 and (m as FishPail).take(part):
+			left -= part
+	return left == 0
+
+
 ## Копилка хозяина uid, в зоне которой стоит клетка c: ближняя (по шагам) с рыбкой на смену,
 ## а если все пусты — ближняя пустая. null — клетка вне зон его копилок.
 static func zone_of(c: Vector2i, uid: int) -> FishPail:

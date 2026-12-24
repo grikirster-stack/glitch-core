@@ -1139,6 +1139,10 @@ const WORKERS_PER_WORLD: int = 60         ## работников на мир (�
 const WORKER_HIRE_CELLS: int = 80         ## расколдованный идёт к свободному месту хозяина не дальше, клеток
 const WORKER_PAY: int = 1                 ## рыбок работнику за смену
 const WORKER_NIGHT_PAY: int = 1           ## и ещё столько — за ночную смену под белым лучом (ADR-036)
+## Учёба работника (docs/workers.md, § 3): рыбок из копилок за каждую звезду и на сколько быстрее
+## ходка с каждой. Мастеру — все звёзды — ночь под белым лучом бесплатна.
+const WORKER_SKILL_PRICE: Array[int] = [8, 15, 25]
+const WORKER_SKILL_SPEED: float = 0.15
 const WORKER_PAY_CHECK: float = 3.0       ## голодный работник заглядывает в копилку раз в столько секунд
 const PAIL_CAP: int = 30                  ## рыбок в копилке
 const PAIL_STEP: int = 5                  ## рыбок кладёт одно нажатие E

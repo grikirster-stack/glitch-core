@@ -160,7 +160,8 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"fishing": {"growth": Balance.FISH_GROWTH, "lake_cap": Balance.FISH_LAKE_CAP,
 				"pond_cap": Balance.FISH_POND_CAP, "share": Balance.ROD_SHARE, "min": Balance.FISH_MIN,
 				"start": Balance.FISH_LAKE_START, "cells_per": Balance.FISH_CELLS_PER,
-				"pond_min": Balance.POND_MIN_CELLS, "pay": Balance.WORKER_PAY, "lakes": World.LAKES_MAX,
+				"pond_min": Balance.POND_MIN_CELLS, "pay": Balance.WORKER_PAY, "skill": Balance.WORKER_SKILL_PRICE,
+				"skill_speed": Balance.WORKER_SKILL_SPEED, "lakes": World.LAKES_MAX,
 				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K, "feed_k": Balance.POND_FEED_K,
 				"barrel": Balance.BARREL_PER_SHIFT, "barrel_cap": Balance.BARREL_CAP},
 			# Почтовая ракета (docs/workers.md § 5): что просят края в каждом мире-источнике

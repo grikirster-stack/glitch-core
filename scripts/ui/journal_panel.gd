@@ -630,11 +630,22 @@ func _release(pos: Vector2) -> void:
 
 
 func _fair_action(action: Dictionary) -> void:
-	if Net.is_client():
+	if action.has("teach"):
+		_teach_action(int(action["teach"]))
+	elif Net.is_client():
 		InvOps.send(NetCodec.InvOp.FAIR, action, _fair_reply)
 	else:
 		var reply: Dictionary = Game.fair.command(UI.player, int(action["act"]), int(action.get("target", 0)))
 		_fair_reply(reply["ok"], reply["text"])
+
+
+## Учёба работника (Workers.teach): клетку команда не смотрит — работника находят по имени.
+func _teach_action(arg: int) -> void:
+	if Net.is_client():
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": 0, "act": Workplace.ACT_TEACH, "arg": arg}, _fair_reply)
+	else:
+		var reply: Dictionary = Workers.teach(UI.player, arg)
+		_fair_reply(bool(reply["ok"]), String(reply["text"]))
 
 
 func _fair_reply(_ok: bool, message: String) -> void:

@@ -402,6 +402,12 @@ func _start_trip() -> void:
 	_leave(seconds)
 
 
+## Учёный рыбак спешит, только пока рыбы больше половины: дальше пруд растёт медленнее, чем он
+## ловит, и звёзды вычерпали бы его.
+func _haste() -> float:
+	return super() if fish_n * 2 > fish_cap else 1.0
+
+
 ## Клюнуло: рыбка из запаса водоёма.
 func _midway() -> void:
 	var pond: Dictionary = body()

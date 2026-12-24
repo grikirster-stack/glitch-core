@@ -1487,6 +1487,7 @@ msgstr "ore %d"
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
 #: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -14273,6 +14274,10 @@ msgid "%s вышел в ночную смену: белый луч светит 
 msgstr "%s started a night shift: a white beam shines on the workplace. The night costs one more fish from the bank."
 
 #: scripts/machines/workplace.gd
+msgid "%s вышел в ночную смену: белый луч светит на место. Мастер ночью работает даром."
+msgstr "%s started a night shift: a white beam shines on the workplace. A master works nights for free."
+
+#: scripts/machines/workplace.gd
 msgid "%s ждёт котика-ниндзя"
 msgstr "%s needs a ninja kitty"
 
@@ -23761,6 +23766,10 @@ msgid " — работникам на %s"
 msgstr " — enough for the workers for %s"
 
 #: scripts/world/farm_board.gd
+msgid "%d %s из копилок · %s"
+msgstr "%d %s from the banks · %s"
+
+#: scripts/world/farm_board.gd
 msgid "%d из %d"
 msgstr "%d of %d"
 
@@ -24164,6 +24173,10 @@ msgstr "Raids go live at the next dawn that isn’t skipped."
 #: scripts/world/farm_board.gd
 msgid "Налёты разрешены. Ты ходил в налёт — запретить их можно через рассвет."
 msgstr "Raids are on. You went on a raid, so you can forbid them only a dawn later."
+
+#: scripts/world/farm_board.gd
+msgid "Научить: %s → %s"
+msgstr "Train: %s → %s"
 
 #: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
@@ -24630,6 +24643,11 @@ msgstr "PRACTICE NEIGHBOR: SNOWBALL"
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
 msgstr "A fishing rod by the water catches fish. Fish in a lake grow by themselves, but catch them all and you'll wait a long time."
 
+#. «Учёба: Лапка → ★★»: работник и звёзды, которые он получит
+#: scripts/world/farm_board.gd
+msgid "Учёба: %s → %s"
+msgstr "Training: %s → %s"
+
 #: scripts/world/farm_board.gd
 msgid "Флажки · %d"
 msgstr "Flags · %d"
@@ -24815,6 +24833,10 @@ msgid "лесорубу нужен работник"
 msgstr "the lumberjack needs a worker"
 
 #: scripts/world/farm_board.gd
+msgid "мастер: ночью под белым лучом — даром"
+msgstr "master: nights under a white beam are free"
+
+#: scripts/world/farm_board.gd
 msgid "мастеру не хватает: %s"
 msgstr "the crafter lacks: %s"
 
@@ -24841,6 +24863,10 @@ msgstr "missing %d — %s"
 #: scripts/world/farm_board.gd
 msgid "несут из сундуков хозяйства"
 msgstr "brought from the farm's chests"
+
+#: scripts/world/farm_board.gd
+msgid "нужно рыбок: %d — поставь ещё одну копилку"
+msgstr "fish needed: %d — place one more fish bank"
 
 #: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
@@ -24927,6 +24953,10 @@ msgid "рыбачь своими лапами; чтобы рыбачил раб�
 msgstr "fish yourself; for a worker to fish — %s"
 
 #: scripts/world/farm_board.gd
+msgid "рыбок в копилках: %d из %d — вместе с зарплатой на рассвете"
+msgstr "fish in the banks: %d of %d — counting the pay at dawn"
+
+#: scripts/world/farm_board.gd
 msgid "рыбок не пришло"
 msgstr "no fish came in"
 
@@ -24991,6 +25021,10 @@ msgstr "flies off at dawn: %d of %d orders ready"
 #: scripts/world/farm_board.gd
 msgid "ходит по линии: на станциях нет заказанного"
 msgstr "running the line: the stations have none of the ordered things"
+
+#: scripts/world/farm_board.gd
+msgid "ходка быстрее на %d %%"
+msgstr "trips %d %% faster"
 
 #: scripts/world/farm_board.gd
 msgid "ящик полон: забери рыбок или освободи копилку"
@@ -27354,6 +27388,10 @@ msgstr "this server lives in one land — the catcopter flies around its own pla
 msgid " Ещё одного откроет %s звезда прилавка."
 msgstr " The stall's %s star will unlock one more."
 
+#: scripts/world/workers.gd
+msgid "%s выучился %s: ходка быстрее на %d %%."
+msgstr "%s earned %s: trips are %d %% faster."
+
 #. имя работника, чем он занят («собирает плоды у корзины»); в конце — совет с пробелом или пусто
 #: scripts/world/workers.gd
 msgid "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки.%s"
@@ -27362,6 +27400,14 @@ msgstr "%s stayed to work: he %s. First day free, then a fish a day from the fis
 #: scripts/world/workers.gd
 msgid "%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
 msgstr "%s went where there's work: now he %s. Workers switch places by themselves when there's nothing to do at their own."
+
+#: scripts/world/workers.gd
+msgid "%s теперь мастер ★★★: ходка быстрее на %d %%, а ночью под белым лучом он работает даром."
+msgstr "%s is now a ★★★ master: trips are %d %% faster, and nights under a white beam are free."
+
+#: scripts/world/workers.gd
+msgid "В копилках накопилось рыбок: %d. Научи работника — журнал, вкладка «Хозяйство»."
+msgstr "Fish saved up in the banks: %d. Train a worker — journal, the “Farm” tab."
 
 #: scripts/world/workers.gd
 msgid "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."
@@ -27375,6 +27421,10 @@ msgstr "Who's doing what and where things are stuck — in the journal, “Farm�
 #: scripts/world/workers.gd
 msgid "Лапка"
 msgstr "Paws"
+
+#: scripts/world/workers.gd
+msgid "На учёбу мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете."
+msgstr "Too few fish for training: %d in the banks, %d needed — counting the pay at dawn."
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd
