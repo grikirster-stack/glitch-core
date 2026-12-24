@@ -2627,41 +2627,13 @@ func _guide_first_beam() -> void:
 	guide_plate = guide_pause
 	if guide_pause != tr(SporeBed.ST_DARK):
 		return
-	var bed: SporeBed = _guide_bed()
-	var collector: Collector = null
-	var nearest := Balance.BEAM_LEN_WHITE + 1
-	for machine in World.machines.values():
-		if not is_instance_valid(machine) or not machine is Collector: continue
-		var offset: Vector2i = machine.cell - bed.cell
-		var distance := absi(offset.x) + absi(offset.y)
-		if distance < nearest:
-			nearest = distance
-			collector = machine
-	if collector == null:
-		if player != null and player.inv.count_of(IDs.I.COLLECTOR) > 0:
-			guide_line = "Поставь коллектор у грядки"   # i18n: таблица
-			guide_plate = tr("На уровне грядки, под открытым небом")
-		elif Game.has_blueprint(IDs.I.COLLECTOR):
-			guide_line = "Сделай коллектор"   # i18n: таблица
-			guide_plate = tr("Открой рецепт на карточке")
+	var step: Dictionary = BeamGoal.step(player, _guide_bed())
+	if step.is_empty():
 		return
-	_guide_collector_at = collector.global_position
-	if collector.raid_stopped:
-		guide_line = "Почини коллектор"   # i18n: таблица
-		guide_plate = tr(MachineBase.REPAIR_AFTER_RAID)
-	elif not collector.sky_open:
-		guide_line = "Открой небо над коллектором"   # i18n: таблица
-		guide_plate = tr("Убери крышу над коллектором")
-	else:
-		var delta_cell := bed.cell - collector.cell
-		if delta_cell.x != 0 and delta_cell.y != 0:
-			guide_line = "Поставь коллектор на уровне грядки"   # i18n: таблица
-			guide_plate = tr("Оставь прямой проход для луча")
-		elif delta_cell.sign() != Beams.DIR[collector.dir]:
-			guide_line = "Поверни коллектор к грядке"   # i18n: таблица
-			guide_plate = tr("«Строить» · тап по коллектору") if UI.touch_on else tr("Правая кнопка мыши по коллектору")
-		else:
-			guide_plate = tr("Проверь путь от коллектора до грядки")
+	if step["line"] != "":
+		guide_line = step["line"]
+	guide_plate = step["plate"]
+	_guide_collector_at = step["at"]
 
 
 ## Куда вести «Показать»: к устройству шага, не к выдуманной клетке.
@@ -2762,53 +2734,14 @@ func _guide_room_closed(bed) -> bool:
 	return door and panels >= 6
 
 
-## Почему грядка стоит. Координаты — только из Beams.break_points, reason wall.
+## Почему грядка стоит (BeamGoal.pause).
 func _guide_pause_line() -> String:
-	var bed = _guide_work if _guide_work != null and is_instance_valid(_guide_work) else _guide_bed()
-	if bed == null:
-		return ""
-	if bed.raid_stopped:
-		return tr(MachineBase.REPAIR_AFTER_RAID)
-	if int(bed.get("tray")) >= Balance.SPORE_BED_TRAY:
-		return tr("Выход полон — забери")
-	if bool(bed.get("lit")):
-		return ""
-	if Game.is_night():
-		return tr("Ночь: свет гаснет")
-	var wall: Vector2i = _guide_white_wall(bed)
-	if wall.x >= 0:
-		return tr("Луч перекрыт: стена (%d, %d)") % [wall.x, wall.y]
-	return tr(SporeBed.ST_DARK)
+	return BeamGoal.pause(_guide_work if _guide_work != null and is_instance_valid(_guide_work) else _guide_bed())
 
 
 ## Белая стена на луче к этой грядке. Нет честной клетки — (-1, -1), не выдумка.
 func _guide_white_wall(bed) -> Vector2i:
-	if World.beams == null:
-		return Vector2i(-1, -1)
-	var bed_c: Vector2i = World.world_to_cell(bed.global_position)
-	var best: Vector2i = Vector2i(-1, -1)
-	var best_d: int = World.W + World.H
-	for p in World.beams.break_points:
-		if str(p.get("reason", "")) != "wall":
-			continue
-		if (int(p.get("color", 0)) & 7) != 7:
-			continue
-		var cell: Vector2i = p.get("cell", Vector2i(-1, -1))
-		if not World.in_bounds(cell.x, cell.y):
-			continue
-		if not World.is_solid_cell(cell) and World.get_tile_v(cell) != IDs.T.ROOM_PANEL:
-			continue
-		var offset := bed_c - cell
-		var d := maxi(absi(offset.x), absi(offset.y))
-		if d >= best_d:
-			continue
-		var reach: Dictionary = p.get("reach", {})
-		for dir in reach:
-			if offset == Beams.DIR[int(dir)] * d and d <= int(reach[dir]):
-				best_d = d
-				best = cell
-				break
-	return best
+	return BeamGoal.white_wall(bed)
 
 
 ## «Скрыть» на правом краю карточки, «?» рядом, когда помощь погашена.

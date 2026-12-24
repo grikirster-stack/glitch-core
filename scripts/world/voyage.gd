@@ -2200,6 +2200,9 @@ func _make_step(item: int, left: int, depth: int = 0, keep: bool = false) -> Dic
 	if item == IDs.I.SPORE_FIBER and _bed() == null and _in_bag(IDs.I.SPORE_BED) == 0:
 		var bed: Dictionary = _make_step(IDs.I.SPORE_BED, 1, depth)
 		return bed if bed.is_empty() else {"to": IDs.I.SPORE_BED}.merged(bed)
+	if item == IDs.I.SPORE_FIBER and BeamGoal.wants_collector(Game.player, _bed()):   # грядка стоит в темноте
+		var lamp: Dictionary = _make_step(IDs.I.COLLECTOR, 1, depth)
+		return lamp if lamp.is_empty() else {"to": IDs.I.COLLECTOR, "why": SporeBed.ST_DARK}.merged(lamp)
 	var recipe: Dictionary = ItemNotes.recipe_of(item)
 	if recipe.is_empty() or left <= 0 or OreGoal.is_ore(item) \
 			or (Game.blueprint_name(item) != "" and not Game.has_blueprint(item)):
@@ -2275,8 +2278,12 @@ func _with_make(card: Dictionary, item: int, left: int, plant: Plant, tail: Pack
 		var lost: Dictionary = FarmGoal.gather_or_free(Game.player, {"icon": raw})
 		if lost.size() > 1:   # сырьё лежит под лапами, а рюкзак полон
 			return card.merged(lost, true)
+	# Грядка уже стоит — зачем ей ещё и коллектор. Не первым: телефон обрезает строку справа.
+	if step.has("why"):
+		words.append(Tr.s(String(step["why"])))
 	words.append_array(tail)
-	if step.has("to"):   # медь и брёвна — не на волокно, а на грядку для него
+	# Медь и брёвна — не на волокно, а на грядку или коллектор для него.
+	if step.has("to") and step.get("make") != step["to"]:
 		words[0] = "%s: %s" % [Tr.s(DB.item_name(int(step["to"]))), Tr.lower(words[0].left(1)) + words[0].substr(1)]
 	card["detail"] = " · ".join(words)
 	return card
@@ -2292,8 +2299,7 @@ func _source_words(item: int, plant: Plant) -> String:
 		if bed == null:
 			return "%s: %s" % [Tr.s(DB.item_name(IDs.I.SPORE_BED)), Tr.lower(ItemNotes.about(IDs.I.SPORE_BED)
 					if _in_bag(IDs.I.SPORE_BED) > 0 else ItemNotes.how_to_get(IDs.I.SPORE_BED))]
-		if bed.tray == 0 and not bed.lit:
-			return "%s: %s" % [Tr.s(DB.item_name(IDs.I.SPORE_BED)), Tr.lower(Tr.s(SporeBed.ST_DARK))]
+		return String(BeamGoal.card(Game.player, bed)["detail"])
 	if plant != null and Plant.info(plant.kind).has("hint"):
 		return Tr.cap(Tr.s(String(Plant.info(plant.kind)["hint"])))   # боровики под ёлками, а не гигантский гриб
 	return Tr.cap(OreGoal.words(Game.player, item) if OreGoal.is_ore(item) else ItemNotes.how_to_get(item))
@@ -2339,7 +2345,7 @@ func _far_with_seed(plant: Plant) -> bool:
 func _source_at(item: int, plant: Plant) -> Vector2:
 	if item == IDs.I.SPORE_FIBER:
 		var bed: SporeBed = _bed()
-		return bed.global_position if bed != null else Vector2.INF
+		return BeamGoal.card(Game.player, bed)["at"] if bed != null else Vector2.INF
 	return plant.reach_point() if plant != null else OreGoal.aim_at(Game.player, item)
 
 
