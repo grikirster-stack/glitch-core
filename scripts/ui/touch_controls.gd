@@ -131,7 +131,7 @@ const PINCH_WAIT: int = 4
 ## звёздочку ниндзя (star_target). Палец, который давно держит клетку, сам её не отбивает.
 const STAR_TAP_FRAMES: int = 20
 ## Длина ключа видимого состояния (см. _fill_key).
-const KEY_LEN: int = 19
+const KEY_LEN: int = 20
 ## Без касания столько секунд — контролы гаснут. Касание сбрасывает отсчёт.
 const AUTO_HIDE_SEC: float = 15.0
 ## Плавное гашение и появление, с. Пока идёт fade, ввод ещё жив: палец, лёгший
@@ -140,6 +140,9 @@ const FADE_SEC: float = 0.25
 
 ## Подпись кнопки паузы: это же слово называют подсказки о навыках.
 const MENU_CAPTION: String = "меню"   # i18n: таблица
+const BAG_CAPTION: String = "рюкзак"   # i18n: таблица
+## Как часто звезда рюкзака пересчитывает рейсы червей, мс (рыбки и навыки — сразу, по Profile.rev).
+const STAR_AGE_MS: int = 500
 
 ## Кнопки: id, клавиша шва (0 — действие без клавиши), подпись крупно и мелко.
 ## Раскладка — в _layout(). Буква остаётся только там, где на неё ссылается подсказка
@@ -153,7 +156,7 @@ const BUTTONS: Array = [
 	{"id": "run", "key": KEY_SHIFT, "glyph": "", "cap": "бег"},
 	{"id": "e", "key": KEY_E, "glyph": "E", "cap": "действие"},   # подпись — по цели (_e_cap)
 	{"id": "q", "key": KEY_Q, "glyph": "", "cap": "импульс"},
-	{"id": "inv", "key": 0, "glyph": "", "cap": "рюкзак"},
+	{"id": "inv", "key": 0, "glyph": "", "cap": BAG_CAPTION},
 	{"id": "journal", "key": 0, "glyph": "", "cap": "журнал"},
 	{"id": "build", "key": 0, "glyph": "", "cap": "копать"},   # подпись — по режиму (#149)
 	{"id": "g", "key": KEY_G, "glyph": "G", "cap": "перекличка"},   # только в сети (rollcall_shown)
@@ -1090,10 +1093,12 @@ func _set_stick(pos: Vector2) -> void:
 	stick_vec = ((pos - stick_center) / stick_radius).limit_length(1.0)
 
 
-## Путь в навыки ровно с теми подписями, которые видны на двух кнопках.
+## Путь в навыки ровно с теми подписями, которые видны на двух кнопках. Ведёт в рюкзак: его открывают
+## всё время, и на его кнопке звезда; где в рюкзаке навыков нет (мастерская, глава) — в меню.
 static func skills_path() -> String:
+	var from: String = MENU_CAPTION if Game.creative or Game.in_mission() else BAG_CAPTION
 	return Tr.f("«{меню}» → «{навыки}»", {
-		"меню": Tr.s(MENU_CAPTION), "навыки": Skills.menu_label(),   # i18n: нет
+		"меню": Tr.s(from), "навыки": Skills.menu_label(),   # i18n: нет
 	})
 
 
@@ -1749,6 +1754,7 @@ func _fill_key() -> void:
 	_key[16] = 1 if _fw_ready() else 0
 	_key[17] = 1 if _pick_ready() else 0
 	_key[18] = 1 if _e_hold() else 0
+	_key[19] = 1 if skill_star() else 0
 	# Альфа в ключе не нужна: modulate круга не зависит от _draw_pad.
 
 
@@ -2070,6 +2076,44 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 		var bs: int = maxi(int(UI.FONT["small"]), int(15.0 * k))
 		_pad.draw_string(font, Vector2(at.x - br, at.y + float(bs) * 0.36), str(mini(farm_asks(), 9)),
 				HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, bs, Color(0.2, 0.12, 0.04))
+	# Рыбок хватает на навык — на рюкзаке золотая звезда: внутри такая же на кнопке «Навыки котика».
+	if id == "inv" and skill_star():
+		var at: Vector2 = c + Vector2(r * 0.68, -r * 0.68)
+		var br: float = 11.0 * k
+		_pad.draw_circle(at, br, Color("#FFD84A"))
+		_pad.draw_arc(at, br, 0.0, TAU, 24, Color(0.3, 0.18, 0.05), 1.5 * k, true)
+		var star: PackedVector2Array = PackedVector2Array()
+		for i in 10:
+			star.append(at + Vector2.UP.rotated(TAU * float(i) / 10.0) * br * (0.74 if i % 2 == 0 else 0.33))
+		_pad.draw_colored_polygon(star, Color(0.36, 0.2, 0.02))
+
+
+var _star_at: int = -1000000
+var _star_rev: int = -1
+var _star_path: String = ""
+var _star_trips: int = -1
+var _star_ready: bool = false
+
+
+## Хватает ли рыбок на навык, который можно выучить прямо сейчас (там же, где кнопка навыков есть
+## в рюкзаке — InventoryPanel.skills_on). Профиль — файл: читаем его, только когда он записан заново.
+func skill_star() -> bool:
+	var p: Player = _player()
+	if p == null or Game.creative or Game.in_mission() or UI.pause == null or not UI.pause.can_pause():
+		return false
+	var now: int = Time.get_ticks_msec()
+	if _star_rev == Profile.rev and _star_path == Skills.profile_path and now - _star_at < STAR_AGE_MS:
+		return _star_ready
+	_star_at = now
+	var trips: int = WormPets.trips_of(p)
+	if _star_rev == Profile.rev and _star_path == Skills.profile_path and _star_trips == trips:
+		return _star_ready
+	_star_rev = Profile.rev
+	_star_path = Skills.profile_path
+	_star_trips = trips
+	var cheap: int = Skills.cheapest_next(Skills.load_profile(), trips)
+	_star_ready = cheap > 0 and Profile.read_fish(Skills.profile_path) >= cheap
+	return _star_ready
 
 
 ## Сколько заторов сейчас на доске хозяйства героя (её перечитывает журнал, и закрытый).
