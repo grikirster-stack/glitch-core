@@ -4,7 +4,9 @@ extends ScenarioBase
 ##  * купить — рыбки из профиля, уровень в профиле и у героя сразу; до конца — «Выучено»;
 ##    не хватает рыбок — кнопка серая, покупка не проходит;
 ##  * эффекты: копка, ходьба, урон, усталость, удача в руде, перезарядка импульса;
-##  * упаковка уровней для сети — туда и обратно.
+##  * упаковка уровней для сети — туда и обратно;
+##  * выучено всё, кроме «Мастера червей», — рыбки называют его и рейсы червя: раз за смену и только
+##    когда рейсов прибавилось; рейсов хватает — «Рыбок хватает на навык котика!».
 
 const PATH: String = "user://skills_scenario.cfg"
 const LUCK_VEINS: int = 128
@@ -22,6 +24,7 @@ func run() -> void:
 	_teacher()
 	await _window()
 	await _effects()
+	_master_hint()
 	UI.pause.close()
 	player.apply_skills({})
 	Skills.profile_path = ""
@@ -97,6 +100,58 @@ func _window() -> void:
 	ok("«Назад» (открыто клавишей K) — закрывает паузу, мир идёт", not pm.visible and not get_tree().paused)
 	await _frames(2)
 	await wait(0.1)
+
+
+## Игра 23.12.2026: семь навыков выучены, в кошельке 225 рыбок, а подсказка о навыках молчит.
+func _master_hint() -> void:
+	const ALL: Dictionary = {"dig": 3, "run": 3, "hp": 3, "vigor": 3, "luck": 3, "pulse": 3, "bag": 3}
+	var price: int = Skills.next_price(ALL, Skills.WORMS)
+	var need: int = Skills.next_need(ALL, Skills.WORMS)
+	ok("рыбок мало — ждать нечего; рейсов хватает — навык уже можно учить", Skills.short_of_need(ALL, 0, price - 1) == ""
+			and Skills.short_of_need(ALL, 0, price) == Skills.WORMS and Skills.short_of_need(ALL, need, price) == "")
+	var saved: Array = [Profile.read_fish(), Profile.read_owned(), Profile.read_skills(), Game.fish_in_scenario, Game._skill_hint_day,
+			Game._skill_hint_trips, Game.day_number, Game.shift_fish]
+	Skills.profile_path = ""
+	Profile.write_skills(Skills.pack(ALL))
+	Profile.write_shop(price, PackedStringArray())
+	Game.fish_in_scenario = true
+	Game._skill_hint_day = -1
+	Game._skill_hint_trips = -1
+	var cell: Vector2i = World.world_to_cell(player.global_position)
+	var home: WormBurrow = put_machine("WormBurrow", cell + Vector2i(3, 0), 0) as WormBurrow
+	home.stamp(player)
+	home.has_worm = true
+	home.trips = 3
+	var said: String = _fish_note()
+	ok("рыбок хватает на «Мастер червей», рейсов мало — сказать о нём и о рейсах",
+			said.contains("Рыбок хватает на «Мастер червей»! Рейсов ручного червя: 3 из %d" % need), said)
+	ok("в ту же смену — молча", _fish_note() == "")
+	Game.day_number += 1
+	ok("новая смена, а рейсов не прибавилось — молча", _fish_note() == "")
+	home.trips = 4
+	ok("рейсов прибавилось — снова", _fish_note().contains("4 из %d" % need))
+	Game.day_number += 1
+	home.trips = need
+	ok("рейсов хватает — «Рыбок хватает на навык котика!»", _fish_note().contains("Рыбок хватает на навык котика!"))
+	remove_machine(cell + Vector2i(3, 0))
+	Profile.write_shop(int(saved[0]), saved[1])
+	Profile.write_skills(int(saved[2]))
+	Game.fish_in_scenario = saved[3]
+	Game._skill_hint_day = saved[4]
+	Game._skill_hint_trips = saved[5]
+	Game.day_number = saved[6]
+	Game.shift_fish = saved[7]
+	Skills.profile_path = PATH
+
+
+## Пришла рыбка — что лента сказала о навыках ("" — ничего).
+func _fish_note() -> String:
+	UI.hud.clear_notes()
+	Game.fish_local(1)
+	for note in UI.hud.notes:
+		if String(note["text"]).contains("Рыбок хватает"):
+			return String(note["text"])
+	return ""
 
 
 func _effects() -> void:

@@ -1217,6 +1217,10 @@ msgid "Радужный кот вышел из ядра."
 msgstr "The Rainbow Cat came out of the core."
 
 #: scripts/autoload/game.gd
+msgid "Рыбок хватает на «%s»! Рейсов ручного червя: %d из %d. %s"
+msgstr "You have enough fish for “%s”! Trips by your tame worm: %d of %d. %s"
+
+#: scripts/autoload/game.gd
 msgid "Рыбок хватает на навык котика! %s"
 msgstr "You have enough fish for a kitty skill! %s"
 
