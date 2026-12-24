@@ -2,7 +2,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## mp_team_wipe (ADR-002 § 4.7, § 4.9; решение #99; MP-I, #94): вся команда погибла.
 ##
 ##  * вайп: Аня погибла (личный отсчёт 15 с), следом хост — погибли все живые: правило
-##    одиночной — через Balance.RESPAWN_DELAY оба на базе, часы к рассвету (новая смена);
+##    одиночной — через Balance.RESPAWN_DELAY оба на базе, ночью — часы к рассвету (новая смена),
+##    днём день идёт дальше;
 ##    у Ани экран переключился на отсчёт вайпа; на рассвете хост сохранил игру в слот
 ##    mp_<имя игры>_auto;
 ##  * --hardcore в сети: погибшая Аня — зритель до конца забега (и через 15 с мертва),
@@ -26,7 +27,7 @@ func run_host() -> void:
 		return
 	var slot: String = Save.net_auto_slot(String(Net.session.get("session_name", "")))
 	Save.remove(slot)
-	Game.time_of_day = 0.45          # день: до рассвета далеко, вайп сдвинет к нему
+	Game.time_of_day = 0.80          # ночь: до рассвета далеко, вайп сдвинет к нему
 	var day0: int = Game.day_number
 	var nights0: int = Game.nights_survived
 	var fish0: int = Game.wallet()
@@ -55,6 +56,11 @@ func run_host() -> void:
 	ok("хост: пропуск без зачёта ночи и без выплат отряду", Game.dawn_skipped
 			and Game.nights_survived == nights0 and Game.dawn_paid.is_empty() and Game.wallet() == fish0)
 	ok("хост: экран смерти закрыт", not es.visible)
+	Game.time_of_day = 0.45
+	nc.wipe_day = Game.day_number
+	nc._wipe_respawn()
+	ok("вайп днём: смена та же, часы не двигаются", Game.day_number == day0 + 1
+			and absf(Game.time_of_day - 0.45) < 0.01, "смена %d, время %.4f" % [Game.day_number, Game.time_of_day])
 	ok("автосохранение рассвета — в слот «%s»" % slot, Save.exists(slot))
 	if Save.exists(slot):
 		var d: Dictionary = Save.decode(FileAccess.get_file_as_bytes(Save.path_for(slot)))

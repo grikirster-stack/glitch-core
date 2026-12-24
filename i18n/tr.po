@@ -14476,6 +14476,10 @@ msgid "спит до рассвета"
 msgstr "şafağa kadar uyuyor"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "uyuyor: yer kumbara bölgelerinin dışında"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "uyuyor: geceye balık az"
 
@@ -26348,6 +26352,10 @@ msgstr "damarlar %d derinlikten başlar, sen %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "burada kazılmaz — oku izle"
+
+#: scripts/world/ore_goal.gd
+msgid "знакомая жила — иди по стрелке"
+msgstr "bildiğin damar — oku izle"
 
 #: scripts/world/ore_goal.gd
 msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"

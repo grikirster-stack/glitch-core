@@ -538,7 +538,7 @@ var net_death: bool = false
 var net_watch: String = ""
 ## Зритель до конца забега (--hardcore в сети).
 var net_spectator: bool = false
-## Погибла вся команда — отсчёт одиночный, часы уйдут к рассвету.
+## Погибла вся команда — отсчёт одиночный; ночью часы уйдут к рассвету.
 var net_wipe: bool = false
 
 
@@ -574,7 +574,7 @@ func _draw_net_death(a: float) -> void:
 	var line: String
 	if net_spectator:
 		line = tr("Хардкор: ты — зритель до конца забега.")
-	elif net_wipe:
+	elif net_wipe and Game.is_night():
 		line = tr("Вся команда выбилась из сил. Проснётесь через %d с — к рассвету…") % ceili(net_respawn_left())
 	else:
 		line = tr("Котик проснётся через %d с…") % ceili(net_respawn_left())

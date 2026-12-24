@@ -14459,6 +14459,10 @@ msgid "спит до рассвета"
 msgstr "tidur sampai fajar"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "tidur: tempat ini di luar zona celengan"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "tidur: ikan kurang untuk malam"
 
@@ -26325,6 +26329,10 @@ msgstr "urat mulai kedalaman %d, kamu di %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "tidak bisa menggali di sini — ikuti panah"
+
+#: scripts/world/ore_goal.gd
+msgid "знакомая жила — иди по стрелке"
+msgstr "urat yang sudah dikenal — ikuti panah"
 
 #: scripts/world/ore_goal.gd
 msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"

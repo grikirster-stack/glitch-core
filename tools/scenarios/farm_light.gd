@@ -356,8 +356,18 @@ func _night() -> void:
 	await wait(Balance.WORKER_PAY_CHECK + 1.5)
 	ok("рыбок только на утро — ночью спит и говорит почему", bench.state == Workplace.St.SLEEP and _pail().fish == 1
 			and bench.status_line().contains("мало рыбок"), bench.status_line())
+	# Копилка с рыбками есть, но замурована в полу: зона до места не дотянулась.
+	remove_machine(_pail().cell)
+	var walled: FishPail = _put("Pail", 2, 0, 3) as FishPail
+	walled.fish = 10
+	await wait(Balance.WORKER_PAY_CHECK + 1.5)
+	ok("копилка с рыбками не достаёт до места — ночью сказано про зону, а не «мало рыбок»", bench.linked_pail() == null
+			and bench.state == Workplace.St.SLEEP and walled.fish == 10
+			and bench.status_line().contains("вне зон копилок"), bench.status_line())
+	remove_machine(walled.cell)
+	World.set_tile(_o.x + 2, _o.y + 3, IDs.T.STONE)
 	# Рыбок вдоволь, а делать нечего.
-	_pail().fish = 10
+	(_put("Pail", PAIL_X) as FishPail).fish = 10
 	bench._set_queue([])
 	await wait(Balance.WORKER_PAY_CHECK + 1.5)
 	ok("дела нет — ночью спит и рыбку не берёт", bench.state == Workplace.St.SLEEP and _pail().fish == 10

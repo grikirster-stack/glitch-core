@@ -14476,6 +14476,10 @@ msgid "спит до рассвета"
 msgstr "dorme até o amanhecer"
 
 #: scripts/machines/workplace.gd
+msgid "спит: место вне зон копилок"
+msgstr "dormindo: o lugar está fora das zonas dos cofrinhos"
+
+#: scripts/machines/workplace.gd
 msgid "спит: на ночь мало рыбок"
 msgstr "dormindo: poucos peixes para a noite"
 
@@ -26348,6 +26352,10 @@ msgstr "veios desde a profundidade %d, você em %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "aqui não dá para cavar: siga a seta"
+
+#: scripts/world/ore_goal.gd
+msgid "знакомая жила — иди по стрелке"
+msgstr "veio conhecido: siga a seta"
 
 #: scripts/world/ore_goal.gd
 msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"
