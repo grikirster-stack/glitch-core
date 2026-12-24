@@ -1217,6 +1217,10 @@ msgid "Радужный кот вышел из ядра."
 msgstr "Gökkuşağı Kedisi çekirdekten çıktı."
 
 #: scripts/autoload/game.gd
+msgid "Рыбок хватает на «%s»! Рейсов ручного червя: %d из %d. %s"
+msgstr "Balığın “%s” için yetiyor! Evcil solucanının seferleri: %d / %d. %s"
+
+#: scripts/autoload/game.gd
 msgid "Рыбок хватает на навык котика! %s"
 msgstr "Balığın bir kedi yeteneğine yetiyor! %s"
 
