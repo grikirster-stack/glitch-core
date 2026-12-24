@@ -26549,6 +26549,10 @@ msgid "Копилка полна: новый улов класть некуда.
 msgstr "Kumbara doldu: yeni av sığmıyor."
 
 #: scripts/world/scheme_advice.gd
+msgid "На груз не хватает камня: %d. Котик накопает его сам."
+msgstr "Yük için taş eksik: %d. Kedi kendi kazar."
+
+#: scripts/world/scheme_advice.gd
 msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
 msgstr "Gece çalışma masası durur. Saklanan güneş onu uyandırır."
 
@@ -27169,6 +27173,10 @@ msgstr "Kedikopter: gezegen turu"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Kedikopterin nereye uçtuğunu Yıldızcık gösterir: teleskop, gök adacığındaki gözlemevinde"
+
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "Sandığında: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."

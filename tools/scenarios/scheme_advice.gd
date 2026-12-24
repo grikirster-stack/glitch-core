@@ -331,10 +331,27 @@ func _orders() -> void:
 	var box: OrderBox = _put("OrderBox", ROD_X) as OrderBox
 	ok("заказа нет — совета нет", _titles().is_empty(), str(_titles()))
 	box.set_order(0, IDs.I.GLASS)
-	ok("заказ не набран, верстака нет — «Заводной подвоз»", _titles() == ["Заводной подвоз"], str(_titles()))
+	ok("заказ не набран, а возить нечего — тишина", _titles().is_empty(), str(_titles()))
+	var stock: Chest = _put("Chest", ROD_X + 5) as Chest
+	stock.receive_item(IDs.I.GLASS, 5)
+	ok("товар в сундуке рядом, верстака нет — «Заводной подвоз»", _titles() == ["Заводной подвоз"], str(_titles()))
+	box.carrier.worker = 5
+	ok("у ящика есть носильщик — котика не советуем", _titles().is_empty(), str(_titles()))
+	box.carrier.worker = 0
+	remove_machine(stock.cell)
 	var bench: WorkBench = _put("Bench", ROD_X + 8) as WorkBench
+	box.set_order(0, IDs.I.APPLE)
+	ok("яблоки верстак не делает — тишина", _titles().is_empty(), str(_titles()))
+	# Рецепт стекла герой видит, только подержав песок.
+	var seen: Dictionary = player.inv.seen_items.duplicate()
+	player.inv.seen_items.erase(IDs.I.SAND)
+	box.set_order(0, IDs.I.GLASS)
+	ok("рецепт заказанного ещё не открыт — тишина", _titles().is_empty(), str(_titles()))
+	player.inv.seen_items[IDs.I.SAND] = true
 	var pick: Array = SchemeAdvice.picks(player)
-	ok("есть верстак — «Заказ зовёт»", String(pick[0]["title"]) == "Заказ зовёт" and pick[0]["cell"] == bench.cell, str(_titles()))
+	ok("верстак делает заказанное — «Заказ зовёт»", not pick.is_empty() and String(pick[0]["title"]) == "Заказ зовёт"
+			and pick[0]["cell"] == bench.cell, str(_titles()))
+	player.inv.seen_items = seen
 	var spot: Dictionary = GhostPlan.spot_for(player, _scheme("Заказ зовёт"), bench.cell)
 	var g: GhostPlan = GhostPlan.start(spot["s"], spot["at"])
 	_fill(g)
@@ -391,6 +408,7 @@ func _miner() -> void:
 	var deep: Vector2i = Vector2i(x, World.surface[x] + SchemeAdvice.DEEP + 5)
 	player.global_position = World.cell_to_world(deep)
 	ok("глубоко под землёй — «Заводной шахтёр»", _titles() == ["Заводной шахтёр"], str(_titles()))
+	_miner_stone()
 	player.global_position = back
 	ok("наверху шахтёра не советуем", _titles().is_empty(), str(_titles()))
 	# Котик докопал и стоит, а у сундука нет датчика.
@@ -406,6 +424,27 @@ func _miner() -> void:
 	ok("шахтёр докопал, руда лежит — «Шахтёр зовёт»; датчик стоит — совета нет", empty.is_empty() and full == ["Шахтёр зовёт"]
 			and _titles().is_empty(), "%s %s %s" % [str(empty), str(full), str(_titles())])
 	_wipe()
+
+
+## Груз просит камня — совет называет, сколько; хватает — прежние слова.
+func _miner_stone() -> void:
+	var v: Voyage = Game.voyage
+	var was: Array = [v.board_cell, v.cargo_need, v.cargo_have, v.cargo_ready]
+	var bag: int = player.inv.count_of(IDs.I.STONE)
+	player.inv.remove_id(IDs.I.STONE, bag)
+	v.board_cell = _o
+	v.cargo_need = {IDs.I.STONE: 80}
+	v.cargo_have = {}
+	v.cargo_ready = false
+	var asks: String = String(SchemeAdvice.picks(player)[0]["why"])
+	v.cargo_have = {IDs.I.STONE: 60}
+	var few: String = String(SchemeAdvice.picks(player)[0]["why"])
+	v.board_cell = was[0]
+	v.cargo_need = was[1]
+	v.cargo_have = was[2]
+	v.cargo_ready = was[3]
+	player.inv.add(IDs.I.STONE, bag)
+	ok("на груз нужно 80 камней — совет о них, осталось 20 — о руде", asks.contains("80") and few.contains("руды"), "%s | %s" % [asks, few])
 
 
 # ------------------------------------------------------------------ ЦЕНА

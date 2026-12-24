@@ -26549,6 +26549,10 @@ msgid "Копилка полна: новый улов класть некуда.
 msgstr "La alcancía está llena: no cabe más pesca."
 
 #: scripts/world/scheme_advice.gd
+msgid "На груз не хватает камня: %d. Котик накопает его сам."
+msgstr "Falta piedra para la carga: %d. El gatito la cavará solo."
+
+#: scripts/world/scheme_advice.gd
 msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
 msgstr "De noche la mesa descansa. El sol guardado la despertará."
 
@@ -27169,6 +27173,10 @@ msgstr "Gatocóptero: vuelta al planeta"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Estrellita te enseñará adónde vuela el gatocóptero: el telescopio está en el observatorio de la islita del cielo"
+
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "En tu cofre: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."
