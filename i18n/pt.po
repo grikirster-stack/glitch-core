@@ -17986,6 +17986,7 @@ msgid "Проверь путь от коллектора до грядки"
 msgstr "Confira o caminho do coletor até o canteiro"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Прочитай терминал"
 msgstr "Leia um terminal"
 
@@ -24782,6 +24783,10 @@ msgid "Чтобы не проиграть раунд: %s. При тех же з�
 msgstr "Para não perder: %s. Com os mesmos salários e bônus do rival."
 
 #: scripts/world/farm_board.gd
+msgid "Эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк. Сегодня можно спокойно строить."
+msgstr "Este turno já foi jogado. Vai contar o primeiro resultado: %d pts. Hoje você pode construir com calma."
+
+#: scripts/world/farm_board.gd
 msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
 msgstr "Isto é treino: seu rival está muito atrás e não vale bandeira."
 
@@ -26479,6 +26484,14 @@ msgstr "Feira · novo recorde da fazenda: %d pts de média em três turnos. Ante
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
 msgstr "Feira · enquanto você esteve fora: turnos contados: %d, pontos: %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк."
+msgstr "Feira · este turno já foi jogado. Vai contar o primeiro resultado: %d pts."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт — первый итог: %d очк."
+msgstr "Feira · este turno já foi jogado. Conta o primeiro resultado: %d pts."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

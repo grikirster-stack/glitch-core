@@ -1251,6 +1251,7 @@ func _menu_load() -> void:
 		else:
 			Game.notify(tr("Забег загружен: день %d.") % Game.day_number, Color(0.6, 1.0, 0.75))
 			DailyTask.announce()   # мир дня: напомнить задание и сколько сделано (ADR-023, § 7)
+			Game.fair.tell_first_run()
 		# Пока игрока не было, мир рос (Away): что выросло — карточкой «С возвращением!». F9 сюда
 		# не идёт: там игрок никуда не уходил.
 		if not Away.welcome(saved_at).is_empty():

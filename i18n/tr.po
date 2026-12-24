@@ -17986,6 +17986,7 @@ msgid "Проверь путь от коллектора до грядки"
 msgstr "Toplayıcıdan tarha yolu kontrol et"
 
 #: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
 msgid "Прочитай терминал"
 msgstr "Bir terminal oku"
 
@@ -24782,6 +24783,10 @@ msgid "Чтобы не проиграть раунд: %s. При тех же з�
 msgstr "Kaybetmemek için: %s. Ücretler ve rakibin bonusu aynı kalırsa."
 
 #: scripts/world/farm_board.gd
+msgid "Эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк. Сегодня можно спокойно строить."
+msgstr "Bu vardiya daha önce oynandı. İlk sonuç sayılacak: %d puan. Bugün rahatça inşa edebilirsin."
+
+#: scripts/world/farm_board.gd
 msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
 msgstr "Bu bir antrenman: rakibin çok daha zayıf, bayrak verilmez."
 
@@ -26479,6 +26484,14 @@ msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Ö
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
 msgstr "Panayır · sen yokken: sayılan vardiya — %d, puan — %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк."
+msgstr "Panayır · bu vardiya daha önce oynandı. İlk sonuç sayılacak: %d puan."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт — первый итог: %d очк."
+msgstr "Panayır · bu vardiya daha önce oynandı. İlk sonuç sayılır: %d puan."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
