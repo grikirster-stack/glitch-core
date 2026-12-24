@@ -19,6 +19,24 @@ const FISHER_TREES := [-6, -9]
 ## Сад Ириски, когда она растёт (grow_shop): вишня и цветочный куст на свободных клетках настила
 ## между почтовой площадкой, сундуком и прилавком — в досягаемости её корзины (BASKET_REACH).
 const TRADER_GARDEN := [[-5, "sakura"], [-2, "bush"]]
+## Ириска растёт второй раз (grow_bakery): «Заводная пекарня» из тетради на левом краю настила —
+## сундук с плодами, пульт заводного котика, печка и ящик заказа над ней; над пультом столбиком
+## датчик «ПУСТО», мигалка и огонёк. Котик стоит слева от пульта, носом к сундуку.
+const BAKERY := {
+	"chest": Vector2i(-10, 0),
+	"console": Vector2i(-8, 0),
+	"oven": Vector2i(-7, 0),
+	"box": Vector2i(-7, -1),
+	"sensor": Vector2i(-8, -1),
+	"blinker": Vector2i(-8, -2),
+	"ember": Vector2i(-8, -3),
+}
+const BAKERY_SCHEME: String = "Заводная пекарня"   # i18n: таблица
+const BAKERY_PIES := 4       ## столько пирогов держит ящик заказа: двум покупателям по два
+const BAKERY_FRUIT := 8      ## плодов в сундуке пекарни к началу смены — на четыре пирога
+const BAKERY_SPARE := 15     ## столько плодов остаётся лавке и почте: пекарня берёт только лишнее
+const BAKERY_BAG := 4        ## мешок припасов: муки, яиц и угля поровну
+const BAKERY_BAG_PRICE := 2  ## …и сколько рыбок за него платит Ириска
 ## Чаша пруда Снежка: стенки в этих столбцах от копилки, дно — в ряду FLOOR; выросший пруд — на ряд ниже.
 const BOWL := Vector2i(3, 12)
 ## Снежок растёт второй раз (NeighborFair._grow_rivals): сундук и почтовая площадка на настиле левее
@@ -412,7 +430,7 @@ func build_lock(id: int) -> void:
 
 
 ## Страница тетради со схемой, которая работает в этой клетке двора соседа: огонёк и датчик у второй
-## удочки Снежка, огонёк и мигалка замка (build_lock); -1 — схемы тут нет. Игрок подсматривает её по
+## удочки Снежка, пекарня Ириски, огонёк и мигалка замка (build_lock); -1 — схемы тут нет. Игрок подсматривает её по
 ## E (Player.ET_SCHEME) — и клиент.
 func scheme_at(cell: Vector2i) -> int:
 	if lots.is_empty():
@@ -423,6 +441,10 @@ func scheme_at(cell: Vector2i) -> int:
 				return _page(LOCK_SCHEME)
 			if cell == lots[id] + LOCKS[id]["blinker"]:
 				return _page(BLINK_SCHEME)
+	if shop_level() >= 2:
+		var spot: Vector2i = cell - lots[TRADER]
+		if spot != BAKERY["chest"] and BAKERY.values().has(spot):
+			return _page(BAKERY_SCHEME)
 	if not lots.has(FISHER):
 		return -1
 	var d: Vector2i = cell - lots[FISHER]
@@ -499,6 +521,113 @@ func grow_shop() -> bool:
 	return true
 
 
+## Сколько раз Ириска выросла (NeighborFair._grow_rivals): 0 — как в начале, 1 — сад (grow_shop),
+## 2 — заводная пекарня (grow_bakery). Видно и клиенту — по растениям и постройкам мира.
+func shop_level() -> int:
+	if not lots.has(TRADER):
+		return 0
+	if World.machines.get(lots[TRADER] + BAKERY["console"]) is ClockworkConsole:
+		return 2
+	return 1 if shop_grown() else 0
+
+
+## Ириска растёт второй раз: собирает «Заводную пекарню» из тетради игрока. В прогоне ярмарки у неё
+## копилось по сорок–семьдесят лишних плодов, а покупатели с третьей звезды просят пироги. Пирогов в
+## ящике мало — датчик «ПУСТО» пускает луч, заводной котик несёт плоды из сундука в печку, пироги
+## ложатся в ящик, и продавец берёт их оттуда. Работника не нанимает: заводной котик рыбку за смену
+## не просит. Правила те же, что у игрока: три очка за автоматику, мука, яйца и уголь — за рыбок из
+## копилки (upkeep). Схему можно подсмотреть (scheme_at) и собрать у себя. Место занято — ничего не
+## ставим и пробуем на следующем рассвете. true — построила.
+func grow_bakery() -> bool:
+	if not Net.is_authority() or shop_level() != 1:
+		return false
+	var market: Vector2i = lots[TRADER]
+	# Клетка котика тоже должна быть свободна: в заложенной ему не встать.
+	for d in BAKERY.values() + [BAKERY["console"] + Vector2i(-1, 0)]:
+		var c: Vector2i = market + d
+		if World.get_tile_v(c) != IDs.T.AIR or World.machines.has(c) or World.fluid_level(c) > 0:
+			return false
+	var chest: Chest = _machine("Chest", market + BAKERY["chest"], TRADER_UID)
+	var console: ClockworkConsole = _machine("Clockwork", market + BAKERY["console"], TRADER_UID)
+	var oven: Oven = _machine("Oven", market + BAKERY["oven"], TRADER_UID)
+	var box: OrderBox = _machine("OrderBox", market + BAKERY["box"], TRADER_UID)
+	var sensor: BeamSensor = _machine("Sensor", market + BAKERY["sensor"], TRADER_UID)
+	var blinker: BeamBlinker = _machine("Blinker", market + BAKERY["blinker"], TRADER_UID)
+	var ember: Ember = _machine("Ember", market + BAKERY["ember"], TRADER_UID)
+	if chest == null or console == null or oven == null or box == null or sensor == null or blinker == null or ember == null:
+		return false
+	oven.bake = _pie()
+	console.dir = 1
+	console.set_starter(0)
+	console.set_want(_pie_fruit())
+	box.want_id[0] = Oven.item_of(oven.bake)
+	box.want_n[0] = BAKERY_PIES
+	sensor.dir = BeamSensor.MODE_LOW
+	blinker.dir = LOCK_FAST
+	ember.dir = 1
+	ember.set_color(Beams.G)
+	ember.add_coal(4)
+	_bag(oven)
+	_feed_bakery()
+	for m in [console, oven, box, sensor, blinker, ember]:
+		m.queue_redraw()
+	Workers.forget_places()
+	if World.beams != null:
+		World.beams.mark_dirty()
+	return true
+
+
+## Какой пирог печёт Ириска: яблочный, а где яблонь нет — пирог с местным плодом.
+static func _pie() -> int:
+	return Oven.APPLE_PIE if Biomes.local_item(World.biome, IDs.I.APPLE) == IDs.I.APPLE else Oven.PIE
+
+
+## Плод для этого пирога (тот же, что растёт у неё в саду).
+static func _pie_fruit() -> int:
+	return IDs.I.APPLE if _pie() == Oven.APPLE_PIE else int(Oven.fruits()[0])
+
+
+## Мешок припасов — в печку: мука, яйца и уголь на четыре пирога.
+static func _bag(oven: Oven) -> void:
+	for id in [IDs.I.FLOUR, IDs.I.EGG, IDs.I.COAL]:
+		oven.receive_item(id, BAKERY_BAG)
+
+
+## Лишние плоды из сундука лавки Ириска сама переносит в сундук пекарни, а пироги, которым не
+## хватило места в ящике, — в ящик.
+func _feed_bakery() -> void:
+	var store: Chest = World.machines.get(lots[TRADER] + STORE)
+	var chest: Chest = World.machines.get(lots[TRADER] + BAKERY["chest"]) as Chest
+	var box: OrderBox = World.machines.get(lots[TRADER] + BAKERY["box"]) as OrderBox
+	if store == null or chest == null or box == null:
+		return
+	var pie: int = Oven.item_of(_pie())
+	var pies: int = mini(Stall.chest_count(chest, pie), box.room(pie))
+	if pies > 0:
+		Stall.chest_take(chest, pie, pies)
+		Workplace.stow(box, pie, pies)
+	var fruit: int = _pie_fruit()
+	var n: int = mini(BAKERY_FRUIT - Stall.chest_count(chest, fruit), Stall.chest_count(store, fruit) - BAKERY_SPARE)
+	if n > 0:
+		Stall.chest_take(store, fruit, n)
+		Workplace.stow(chest, fruit, n)
+	for m in [store, chest, box]:
+		InvOps.chest_changed(m)
+
+
+## Рассвет в пекарне: плоды и пироги — по местам, мука, яйца и уголь — за рыбок из копилки Ириски.
+func _upkeep_bakery(bank: FishPail) -> void:
+	_feed_bakery()
+	var oven: Oven = World.machines.get(lots[TRADER] + BAKERY["oven"]) as Oven
+	if oven != null and bank.fish >= BAKERY_BAG_PRICE + 4 and int(oven.stock.get(IDs.I.FLOUR, 0)) <= 1:
+		_bag(oven)
+		bank.take(BAKERY_BAG_PRICE)
+	var ember: Ember = World.machines.get(lots[TRADER] + BAKERY["ember"]) as Ember
+	if ember != null and ember.coal <= 0 and bank.fish > 3:
+		ember.add_coal(4)
+		bank.take(1)
+
+
 ## Соседи забирают излишки, оставляя оборотный запас на зарплаты. Для подкормки
 ## нужен настоящий плод, для отправки — запас товара и купленный за выручку уголь.
 func upkeep() -> void:
@@ -549,6 +678,8 @@ func upkeep() -> void:
 	if box != null and bank != null and bank.fish > 3 and Stall.chest_count(box, IDs.I.COAL) < Balance.MAIL_FUEL:
 		if Workplace.stow(box, IDs.I.COAL, 4) == 0:
 			bank.take(1)
+	if bank != null and shop_level() >= 2:
+		_upkeep_bakery(bank)
 
 
 ## Ириска смотрит на заработанное в рейсе и место в кассе, не считая доплаты за обмен.

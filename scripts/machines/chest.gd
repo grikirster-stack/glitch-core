@@ -373,7 +373,8 @@ func net_cmd(p, act: int, arg: int) -> String:
 ## можно всем.
 func gives_to(taker) -> bool:
 	var owner_bot: int = Game.fair.sites.bot_id(owner_uid)
-	var buyer: int = Game.fair.sites.bot_id(NetLapse.owner_of(taker))
+	# Хозяин постройки — owner_uid, а у пульта, огонька и раздатчика — кто поставил (keeper_of).
+	var buyer: int = Game.fair.sites.bot_id(NetLapse.keeper_of(taker))
 	if owner_bot != 0 or buyer != 0:
 		return owner_bot == buyer
 	# Сундук соседа по миру отдаёт только машинам его же построек: иначе замок обходился бы

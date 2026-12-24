@@ -21534,6 +21534,11 @@ msgstr "Sandığa tek tür eşya koy ve kutuda onu sipariş et. Çok tür varsa 
 msgid "В сундук клади только лакомства: вишни, яблоки, кокосы, грибы, шишки."
 msgstr "Sandığa yalnız atıştırmalık koy: kiraz, elma, hindistan cevizi, mantar, kozalak."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади только плоды: котик возьмёт четыре и отнесёт в печку."
+msgstr "Sandığa yalnızca meyve koy: kedi dört tane alıp fırına götürür."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "Defterde zaten %d planın var — birini sil, yer açılsın."
@@ -21748,6 +21753,12 @@ msgstr "Cevheri aldın mı? Planı çukurun dibine kur, yeri hazır. Duvar boyun
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
+msgid "Заводная пекарня"
+msgstr "Kurmalı fırın"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Kurmalı casus"
 
@@ -21765,6 +21776,11 @@ msgstr "Kurmalı bekçi"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Kurmalı madenci"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Закажи пироги в ящике над печкой. Муку, яйца и уголь положи в печку сам."
+msgstr "Fırının üstündeki kutuda turta sipariş et. Unu, yumurtayı ve kömürü fırına sen koy."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21842,6 +21858,11 @@ msgstr "Plan adı"
 #: scripts/ui/scheme_book.gd
 msgid "Имя схемы осталось прежним."
 msgstr "Plan adı değişmedi."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Испёкся пирог — лёг в ящик. Заказ набран — луч погас, и котик ждёт."
+msgstr "Pişen turta kutuya düşer. Sipariş doldu: ışın söner, kedi bekler."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -22167,6 +22188,11 @@ msgstr "Piyano miyavlar ve ışını ileri — fişek rampasına geçirir."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пироги кончились — заводной котик сам несёт плоды в печку."
+msgstr "Turta mı bitti? Kurmalı kedi meyveleri fırına kendi taşır."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Подойдёшь — откроется"
 msgstr "Yaklaş, açılsın"
 
@@ -22233,6 +22259,11 @@ msgstr "Hayalet kaldırıldı."
 #: scripts/ui/scheme_book.gd
 msgid "Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
 msgstr "Hayalet sığmıyor: kırmızı kareler dolu (%d). Boşalt ya da açık bir yere geç"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Прилавок рядом продаёт пироги прямо из ящика — с третьей звезды хозяйства."
+msgstr "Yakındaki tezgâh turtaları doğrudan kutudan satar — çiftliğin üçüncü yıldızından itibaren."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23842,6 +23873,10 @@ msgstr " (balıkçı bot, daha büyük gölet)"
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (tüccar bot)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля, пекарня)"
+msgstr " (tüccar bot, fırın)"
 
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля, сад больше)"
@@ -26344,6 +26379,10 @@ msgstr "Yerin üstünde iki çiftlik için yeterli alan yok."
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
 msgstr "Baskın için geceyi bekle."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: завела пекарню с заводным котиком — сходи подсмотри!"
+msgstr "Karamel pes etmiyor: kurmalı kediyle bir fırın açtı — git bir göz at!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."

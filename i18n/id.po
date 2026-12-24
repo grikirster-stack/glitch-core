@@ -21514,6 +21514,11 @@ msgstr "Isi peti dengan satu jenis barang dan pesan di kotak. Banyak jenis? Atur
 msgid "В сундук клади только лакомства: вишни, яблоки, кокосы, грибы, шишки."
 msgstr "Isi peti hanya dengan camilan: ceri, apel, kelapa, jamur, buah pinus."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади только плоды: котик возьмёт четыре и отнесёт в печку."
+msgstr "Isi peti hanya dengan buah: kucing mengambil empat dan membawanya ke oven."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "Buku sudah berisi %d rancanganmu — hapus satu agar ada tempat."
@@ -21728,6 +21733,12 @@ msgstr "Bijih sudah diambil? Pasang rancangan di dasar galian, ruangnya sudah si
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
+msgid "Заводная пекарня"
+msgstr "Toko roti mekanis"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Mata-mata mekanis"
 
@@ -21745,6 +21756,11 @@ msgstr "Penjaga mekanis"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Penambang mekanis"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Закажи пироги в ящике над печкой. Муку, яйца и уголь положи в печку сам."
+msgstr "Pesan pai di kotak di atas oven. Tepung, telur, dan batu bara masukkan sendiri ke oven."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21822,6 +21838,11 @@ msgstr "Nama rancangan"
 #: scripts/ui/scheme_book.gd
 msgid "Имя схемы осталось прежним."
 msgstr "Nama rancangan tetap sama."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Испёкся пирог — лёг в ящик. Заказ набран — луч погас, и котик ждёт."
+msgstr "Pai matang masuk ke kotak. Pesanan penuh: sinar padam dan kucing menunggu."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -22147,6 +22168,11 @@ msgstr "Piano mengeong dan meneruskan sinar — ke peluncur kembang api."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пироги кончились — заводной котик сам несёт плоды в печку."
+msgstr "Pai habis? Kucing mekanis membawa buah ke oven sendiri."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Подойдёшь — откроется"
 msgstr "Mendekat, terbuka"
 
@@ -22213,6 +22239,11 @@ msgstr "Hantu dihapus."
 #: scripts/ui/scheme_book.gd
 msgid "Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
 msgstr "Hantunya tak muat: petak merah terisi (%d). Kosongkan atau berdiri di tempat lapang"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Прилавок рядом продаёт пироги прямо из ящика — с третьей звезды хозяйства."
+msgstr "Lapak di dekatnya menjual pai langsung dari kotak — sejak bintang ketiga ladang."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23821,6 +23852,10 @@ msgstr " (bot pemancing, kolam lebih besar)"
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (bot pedagang)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля, пекарня)"
+msgstr " (bot pedagang, toko roti)"
 
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля, сад больше)"
@@ -26321,6 +26356,10 @@ msgstr "Ruang di atas tanah tidak cukup untuk dua kebun."
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
 msgstr "Tunggu malam untuk menyerbu."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: завела пекарню с заводным котиком — сходи подсмотри!"
+msgstr "Karamel tak menyerah: dia membuka toko roti dengan kucing mekanis — intip, yuk!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."

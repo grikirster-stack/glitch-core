@@ -10,7 +10,7 @@ extends ScenarioBase
 ##    камень убрали — растёт на следующем рассвете, отметка снята;
 ##  * вторая проигранная вражда — Снежок ставит почту, третья — вторую удочку со схемой; дальше расти некуда, ничего не ломается;
 ##  * проигранная героем вражда, ничья и мир соседа не растят;
-##  * Ириска после проигранной вражды сажает сад; кривую отметку из файла не берём.
+##  * Ириска после проигранной вражды сажает сад, после второй — собирает заводную пекарню, дальше не растёт; кривую отметку из файла не берём.
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 ## Выручка смены по очкам: удочка, прилавок, почта, зарплаты (Fair.points; у Ириски 30 при любом деле).
@@ -105,6 +105,16 @@ func run() -> void:
 	behind = _feud_won(Fair.MERCHANT, 30)
 	ok("герой выиграл вражду у Ириски 2–1 — она сажает сад на том же рассвете", _flags() == 1 and sites.shop_grown()
 			and behind < Fair.GROW_AFTER and note_has("Ириска не сдаётся"), "подряд впереди %d" % behind)
+	_fixture(30)
+	UI.hud.clear_notes()
+	_feud_won(Fair.MERCHANT, 30)
+	ok("вторая проигранная вражда — Ириска собирает заводную пекарню", sites.shop_level() == 2 and note_has("завела пекарню"),
+			"шаг %d" % sites.shop_level())
+	machines = World.machines.size()
+	_fixture(30)
+	_feud_won(Fair.MERCHANT, 30)
+	_shift(30, 30)
+	ok("выросшей до конца Ириске расти некуда", sites.shop_level() == 2 and World.machines.size() == machines)
 
 	var book: Dictionary = _book(Fair.ANGLER).duplicate(true)
 	var marked: Dictionary = book.duplicate(true)

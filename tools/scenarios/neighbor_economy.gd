@@ -41,9 +41,15 @@ func run() -> void:
 		finish()
 		return
 	var lots: Dictionary = Game.fair.sites.lots
-	# Замер роста Ириски (#1516): с --grown-shop её сад вырос с первого дня (FairYards.grow_shop).
-	if OS.get_cmdline_user_args().has("--grown-shop"):
-		ok("сад Ириски вырос с первого дня", Game.fair.sites.grow_shop() and Game.fair.sites.shop_grown())
+	# Замер роста Ириски (#1516): с --grown-shop=N она выросла с первого дня на N шагов (1 — сад, 2 —
+	# ещё и заводная пекарня; FairYards.shop_level). --grown-shop без числа — сад.
+	var shop: int = 0
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--grown-shop" or arg.begins_with("--grown-shop="):
+			shop = clampi(int(arg.get_slice("=", 1)) if arg.contains("=") else 1, 0, 2)
+	if shop > 0:
+		var grew: bool = Game.fair.sites.grow_shop() and (shop < 2 or Game.fair.sites.grow_bakery())
+		ok("Ириска выросла с первого дня на %d из 2 шагов" % shop, grew and Game.fair.sites.shop_level() == shop)
 	# Замер роста Снежка (#1516): с --grown-snow=N он вырос с первого дня на N шагов (1 — пруд больше,
 	# 2 — ещё и почта, 3 — вторая удочка под световой схемой; FairYards.fisher_level).
 	var snow: int = 0
@@ -70,6 +76,11 @@ func run() -> void:
 	for d in [Fair.Sites.FISHER_EMBER, Fair.Sites.FISHER_SENSOR, Fair.Sites.FISHER_ROD2]:
 		if snow >= 3:
 			snow_extra.append(World.machines[pond + d])
+	# Пекарня Ириски: печка и датчик — раз в секунду, лучи и котик — в каждый такт логики.
+	var bakery: Dictionary = {}
+	if shop >= 2:
+		for part in Fair.Sites.BAKERY:
+			bakery[part] = World.machines[market + Fair.Sites.BAKERY[part]]
 	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
 	# Стартовый запас — 30 штук товара этого края; первая посылка могла уже взять из него свою часть.
 	var other_goods: int = 0
@@ -114,8 +125,10 @@ func run() -> void:
 			basket._process(1.0)
 			for m in snow_extra:
 				m._process(1.0)
-			if snow >= 3:
+			if snow >= 3 or shop >= 2:
 				World.beams.rebuild()
+			if shop >= 2:
+				_bakery_second(bakery)
 		var books: Array = Game.fair.save_state()["yards"]
 		var lake_cash: Array = books[0]["cash"]
 		var stall_cash: Array = books[1]["cash"]
@@ -161,6 +174,11 @@ func run() -> void:
 			ok("Ириска не начинает с пустой смены: первая посылка вернулась с оплатой на первом рассвете",
 					series[1][0] > 0 and scores[1] > series[1][0], "по сменам %s" % str(series[1]))
 		print("СМЕНА ", shift + 1, " ", lake_cash, " ", stall_cash, " остатки ", closing, " очки ", [a, b])
+		if shop >= 2:
+			var oven: Oven = bakery["oven"]
+			print("  ПЕКАРНЯ испечено ", oven.made, " припасы ", oven.stock, " пирогов в ящике ",
+					bakery["box"].have(Oven.item_of(oven.bake)), " плодов ", Stall.chest_count(bakery["chest"], bakery["console"].want_id),
+					" угля в огоньке ", bakery["ember"].coal)
 	print("ХОЗЯЙСТВА улов ", caught, " прилавок ", sold, " почта ", shipped, " зарплаты лавки ", salaries,
 			" очки ", scores, " при постоянной ставке на прилавок ", fixed_stall)
 	ok("планирование Ириски не уступает постоянной ставке на прилавок", scores[1] >= fixed_stall)
@@ -177,6 +195,17 @@ func run() -> void:
 			"Снежок %d, Ириска %d из %d" % [drills[0][top], drills[1][top], windows])
 	_mail_limit()
 	finish()
+
+
+## Секунда пекарни: десять тактов логики — мигалка, луч, котик. В игре их ведёт кадр.
+func _bakery_second(bakery: Dictionary) -> void:
+	for part in ["ember", "sensor", "oven"]:
+		bakery[part]._process(1.0)
+	for k in Balance.LOGIC_HZ:
+		World.beams.clock(Game.game_time - 1.0 + float(k + 1) / float(Balance.LOGIC_HZ))
+		if World.beams.dirty:
+			World.beams.rebuild()
+		bakery["console"]._process(1.0 / float(Balance.LOGIC_HZ))
 
 
 ## Посылка кануна (Mail.set_out) уходит в любом мире: восемь краёв, по сорок миров в каждом. Раньше

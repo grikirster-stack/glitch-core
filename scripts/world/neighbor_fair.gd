@@ -1580,7 +1580,8 @@ func _rival_name(id: int) -> String:
 ## Двор игрока с прудом, прилавком и почтой обгонял и выросшего Снежка — поэтому ещё через две смены
 ## позади Снежок ставит почту с урожаем, который носит сам (FairYards.grow_mail): 22,5 очка за смену
 ## вместо 19,5. Третий шаг — вторая удочка под схемой «Пруд дышит» (FairYards.grow_light): 23,8, а
-## схему игрок подсматривает и повторяет у себя. Отстающим бот не растёт; Ириска растёт один раз.
+## схему игрок подсматривает и повторяет у себя. Отстающим бот не растёт. Ириска растёт дважды: после
+## сада собирает «Заводную пекарню» (FairYards.grow_bakery) — лишние плоды становятся пирогами.
 ## Построить негде — пробует на следующем рассвете.
 ## Растёт и тот, кто проиграл игроку вражду (отметка beaten из _end_pair), — на том же рассвете.
 ## Замер fair_yard_balance (#1516): у двора с одним рыбаком и кормом улов чередуется, 4 и 5 рыбок,
@@ -1602,19 +1603,14 @@ func _grow_rivals(finished: Dictionary) -> void:
 		bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
 		if int(bot["behind"]) < GROW_AFTER and not bot.get("beaten", false):
 			continue
-		if bot_id == ANGLER:
-			var step: int = sites.fisher_level()
-			var grew: bool = [sites.grow_pond, sites.grow_mail, sites.grow_light][step].call()
-			if grew:
-				bot["behind"] = 0
-				bot.erase("beaten")
-				for id in _members.values():
-					_notify(id, Tr.word(FISHER_GROWS[step]))
-		elif bot_id == MERCHANT and sites.grow_shop():
+		var step: int = sites.fisher_level() if bot_id == ANGLER else sites.shop_level()
+		var steps: Array = [sites.grow_pond, sites.grow_mail, sites.grow_light] if bot_id == ANGLER \
+				else [sites.grow_shop, sites.grow_bakery]
+		if steps[step].call():
 			bot["behind"] = 0
 			bot.erase("beaten")
 			for id in _members.values():
-				_notify(id, Tr.word("Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."))
+				_notify(id, Tr.word((FISHER_GROWS if bot_id == ANGLER else TRADER_GROWS)[step]))
 
 
 ## Строки роста Снежка по шагам (FairYards.fisher_level до роста): пруд, почта, вторая удочка под
@@ -1625,11 +1621,17 @@ const FISHER_GROWS: Array = [
 	"Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам.",
 	"Снежок не сдаётся: нанял второго рыбака и собрал схему «Пруд дышит» — сходи подсмотри!",
 ]
+## То же у Ириски (FairYards.shop_level до роста): сад, заводная пекарня.
+# i18n: таблица
+const TRADER_GROWS: Array = [
+	"Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров.",
+	"Ириска не сдаётся: завела пекарню с заводным котиком — сходи подсмотри!",
+]
 
 
-## Бот вырос до конца (_grow_rivals): Снежок — до световой схемы, Ириска — сад. Видно по миру — и хосту, и клиенту.
+## Бот вырос до конца (_grow_rivals): Снежок — до световой схемы, Ириска — до пекарни. Видно по миру — и хосту, и клиенту.
 func _grown(bot_id: int) -> bool:
-	return sites.fisher_level() >= 3 if bot_id == ANGLER else sites.shop_grown()
+	return sites.fisher_level() >= 3 if bot_id == ANGLER else sites.shop_level() >= 2
 
 
 ## Сосед вызывает сам (ADR-034, «Вражда и мир»). Раньше вражда начиналась только кнопкой игрока, и в

@@ -29,7 +29,7 @@ const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "Colo
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
 		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb", "Screen",
 		"Accumulator", "OrderBox", "Rod", "Basket", "Bench", "Cart", "Lumber", "Stall", "Clockwork",
-		"WormFeeder"]
+		"WormFeeder", "Oven"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
 const CAPTURE_UP: int = 10
@@ -889,6 +889,10 @@ static func configure(m, dir: int, mode: int) -> void:
 	if m == null or not is_instance_valid(m) or not (m is MachineBase):
 		return
 	var mb: MachineBase = m
+	# Постройку соседа по ярмарке призрак не перенастраивает: иначе схема, наложенная на её двор,
+	# погасила бы замок копилки или повернула датчик.
+	if mb.permanent and Game.fair.sites.site_at(mb.cell) != 0:
+		return
 	if dir >= 0 and dir < 0xFF and mb.can_turn:
 		var n: int = mb.turn_steps if mb.turn_steps > 1 else 4
 		var d: int = posmod(dir, n)
