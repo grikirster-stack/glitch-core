@@ -11254,6 +11254,7 @@ msgid "посмотреть бак и крепость"
 msgstr "depoya ve savunmaya bak"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "boş"
 
@@ -14962,6 +14963,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Kiralık eşya sandığa konmaz: sende olduğu sürece süre işler"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Sandıklara dağıtıldı: %d adet. %d kaldı: yakında yerleri yok."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Sandıklara dağıtıldı: %d adet. Hızlı sıraya dokunulmadı."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "Tarif henüz kapalı: önce malzemeyi topla."
 
@@ -14970,8 +14979,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Çanta dolu: bir yuva boşalt — ve al."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "Çanta boş (“Dağıt” hızlı sıraya dokunmaz)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "Çanta boş (“Hepsini koy” hızlı sıraya dokunmaz)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "Yakında sana ait sandık yok."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15004,6 +15021,10 @@ msgstr "Sandık dolu: %d konuldu, %d kaldı."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "Sandık boş."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "Yakındaki sandıklarda böyle bir şey henüz yok. İlk yığını kendin koy, gerisi kendi dağılır."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -18751,6 +18772,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "SEN · sıra %d–%d / %d · kaydır ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Çantadakiler yakındaki sandıklarına gider: aynısının durduğu yere ve sipariş kutusuna."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Çantandan bir eşyayı buraya koy: bu örnektir. Eşya sende kalır"
 
@@ -18987,6 +19012,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "Yanına bitişik dağıtıcı, el arabası ya da yakıcı eskisi gibi alır."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Dağıt"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "Patiyle, hemen, tezgâhsız. Külçe — iki cevher."
 
@@ -19073,6 +19102,10 @@ msgstr "Artık yapabilirsin: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Her yükün kendi sayısı var: sıradan bir yük seç, “−” ve “+” onu değiştirir"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "Hızlı sıra patilerinde kalır."
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"

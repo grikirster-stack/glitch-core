@@ -11244,6 +11244,7 @@ msgid "посмотреть бак и крепость"
 msgstr "lihat tangki dan pertahanan"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "kosong"
 
@@ -14945,6 +14946,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Barang sewaan tak boleh masuk peti: waktunya berjalan selama ada padamu"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Ditata ke peti: %d. Sisa %d: tak ada tempat di dekat sini."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Ditata ke peti: %d. Bilah cepat tak tersentuh."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "Resep masih terkunci: ambil dulu bahannya."
 
@@ -14953,8 +14962,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Ransel penuh: kosongkan satu slot, lalu ambil."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "Ransel kosong (“Tata” tak menyentuh bilah cepat)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "Ransel kosong (“Simpan semua” tak menyentuh bilah cepat)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "Tak ada petimu di dekat sini."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -14987,6 +15004,10 @@ msgstr "Peti penuh: disimpan %d, sisa %d."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "Peti kosong."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "Di peti terdekat belum ada barang seperti ini. Taruh tumpukan pertama sendiri, sisanya akan tertata."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -18734,6 +18755,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "KAMU · baris %d–%d dari %d · gulir ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Isi ransel pindah ke petimu di dekat sini: ke tempat barang yang sama, dan ke kotak pesanan."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Taruh barang dari ransel di sini: itu contohnya. Barangnya tetap milikmu"
 
@@ -18970,6 +18995,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "Dispenser, gerobak, atau pembakar yang menempel tetap mengambil seperti biasa."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Tata"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "Dengan tangan, langsung, tanpa mesin. Batangan: dua bijih."
 
@@ -19056,6 +19085,10 @@ msgstr "Sekarang bisa dibuat: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Tiap muatan punya angkanya sendiri: pilih muatan di baris, lalu “−” dan “+” mengubahnya"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "Bilah cepat tetap di cakarmu."
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"

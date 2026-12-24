@@ -11254,6 +11254,7 @@ msgid "посмотреть бак и крепость"
 msgstr "ver el depósito y la fortaleza"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "vacío"
 
@@ -14962,6 +14963,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Lo alquilado no va en un cofre: el tiempo corre mientras lo tienes"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Repartido en los cofres: %d. Quedan %d: no hay sitio cerca."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Repartido en los cofres: %d. La barra rápida no se tocó."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "La receta aún está cerrada: primero recoge un ingrediente."
 
@@ -14970,8 +14979,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "La mochila está llena: libera un hueco y tómalo."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "La mochila está vacía («Repartir» no toca la barra rápida)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "La mochila está vacía («Guardar todo» no toca la barra rápida)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "No hay ningún cofre tuyo cerca."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15004,6 +15021,10 @@ msgstr "El cofre está lleno: guardados %d, quedan %d."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "El cofre está vacío."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "En los cofres cercanos aún no hay nada así. Guarda tú el primer montón y el resto se repartirá solo."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -18751,6 +18772,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "TÚ · filas %d–%d de %d · desliza ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Las cosas de la mochila van a tus cofres cercanos: donde ya hay iguales, y a la caja de pedidos."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Pon aquí una cosa de tu mochila: es la muestra. La cosa sigue siendo tuya"
 
@@ -18987,6 +19012,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "Un dispensador, carrito o quemador pegado al cofre sigue sacando como antes."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Repartir"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "Con la pata, al momento y sin mesa. Un lingote son dos minerales."
 
@@ -19073,6 +19102,10 @@ msgstr "Ahora puedes hacer: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Cada carga tiene su número: selecciona una carga en la fila, y «−» y «+» lo cambian"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "La barra rápida se queda en tus patas."
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"

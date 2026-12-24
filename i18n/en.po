@@ -11254,6 +11254,7 @@ msgid "посмотреть бак и крепость"
 msgstr "check the tank and the fortress"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "empty"
 
@@ -14962,6 +14963,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Rentals don't go in a chest: time runs while you have them"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Sorted into chests: %d. %d left: no place for them nearby."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Sorted into chests: %d. Hotbar untouched."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "The recipe is still locked: pick up an ingredient first."
 
@@ -14970,8 +14979,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Backpack full: free a slot, then take it."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "The backpack is empty (“Sort” leaves the hotbar alone)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "The backpack is empty (“Put all” leaves the hotbar alone)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "No chest of yours nearby."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15004,6 +15021,10 @@ msgstr "Chest full: put %d, %d left."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "The chest is empty."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "The chests nearby have nothing like this yet. Put the first stack in yourself, and the rest will sort itself."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -18751,6 +18772,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "YOU · rows %d–%d of %d · scroll ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Backpack items go to your own chests nearby: where the same items already lie, and to the order box."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Put an item from your backpack here: it is the sample. The item stays yours"
 
@@ -18987,6 +19012,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "A dispenser, cart or burner right next to it still takes, as before."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Sort"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "By paw, at once, no workbench. An ingot is two ores."
 
@@ -19073,6 +19102,10 @@ msgstr "Now you can make: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Each cargo has its own number: select a cargo in the row, and “−” and “+” change it"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "The hotbar stays in your paws."
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
