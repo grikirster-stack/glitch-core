@@ -17364,6 +17364,10 @@ msgid "Забери горелку и поставь на метку"
 msgstr "Pegue o queimador e ponha na marca"
 
 #: scripts/ui/hud.gd
+msgid "Забери свой мешок"
+msgstr "Pegue seu saco"
+
+#: scripts/ui/hud.gd
 msgctxt "плашка"
 msgid "Забрать"
 msgstr "Pegar"

@@ -1991,6 +1991,7 @@ func _update_state(delta: float) -> void:
 		_note_raid()
 		_note_guide_facts()
 		_note_calls()
+		_note_bag()
 		_compute_tracker()
 		if day_recap.visible:
 			day_recap.sync_goal(self)
@@ -2022,6 +2023,9 @@ func _compute_tracker() -> void:
 		return
 	# Игрок выбрал на доске постройку без «?»: карточка ненадолго ведёт к ней (lead_to_row).
 	if _lead_t > 0.0 and _set_lead_card():
+		return
+	# Котик погиб и проснулся в лагере: сперва — за вещами.
+	if _bag_t > 0.0 and _set_bag_card():
 		return
 	# У старых миров без стартовых чертежей сохраняем начатый проект сигнала.
 	# Построенный склад и в таком мире ведёт к перелёту. Правило — Game.voyage_card_always:
@@ -4994,6 +4998,62 @@ func reset_calls() -> void:
 	_call_card_key = ""
 	_lead_t = 0.0
 	_lead_row = {}
+	_bag_t = 0.0
+	_bag_dead = false
+
+
+# ------------------------------------------------- МЕШОК ПОСЛЕ ГИБЕЛИ
+## Столько секунд после гибели карточка ведёт за мешком: не пошёл — значит, не нужен.
+const BAG_CARD_SEC: float = 300.0
+## Мешок ищем не дальше стольких клеток от места гибели: мог упасть в выкопанную шахту.
+const BAG_SEEK: int = 60
+## Ближе стольких клеток с полным рюкзаком — «Освободи место»: мешок отдаёт только то, что влезет.
+const BAG_AT: int = 3
+## В строке — столько вещей мешка по именам.
+const BAG_NAMES: int = 2
+var _bag_t: float = 0.0
+var _bag_dead: bool = false
+var _bag_spot: Vector2 = Vector2.ZERO
+
+
+## Раз в STATE_RECHECK_SEC: место гибели своего героя и срок карточки о мешке.
+func _note_bag() -> void:
+	_bag_t = maxf(0.0, _bag_t - STATE_RECHECK_SEC)
+	if player == null or not is_instance_valid(player):
+		return
+	if player.dead and not _bag_dead:
+		_bag_spot = player.global_position
+		_bag_t = BAG_CARD_SEC
+	_bag_dead = player.dead
+
+
+## Карточка «Сейчас» ведёт за мешком: погиб с одиннадцатью кристаллами из четырнадцати — а карточка
+## считала «Кристалл глитча 0/14» и звала копать заново («Снег», сид 777, прогон от 24.12.2026,
+## #1516); о мешке говорила одна строка в ленте. false — мешка нет, или дело поважнее.
+func _set_bag_card() -> bool:
+	if player == null or not is_instance_valid(player) or player.dead or player.indoors() or Game.voyage.fueling:
+		return false
+	var bag: ItemEntity = ItemEntity.bag_near(player, _bag_spot, BAG_SEEK)
+	if bag == null:
+		# Клиент видит только вещи рядом с собой: далёкий мешок он ещё не получил.
+		if not Net.is_client():
+			_bag_t = 0.0
+		return false
+	var sorted: Array = bag.bag.duplicate()
+	sorted.sort_custom(func(a: Array, b: Array) -> bool: return int(a[1]) > int(b[1]))
+	var names: PackedStringArray = []
+	for pair in sorted.slice(0, BAG_NAMES):
+		names.append("%s ×%d" % [tr(DB.item_name(int(pair[0]))), int(pair[1])])
+	var words: String = ", ".join(names)
+	if sorted.size() > BAG_NAMES:
+		words = Tr.f("{list} и ещё {n}", {"list": words, "n": sorted.size() - BAG_NAMES})
+	_call_card_active = true
+	_call_caption = words
+	tracker_title = "День %d · Мешок после гибели" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
+	tracker_detail = words
+	var full: bool = player.inv.is_full() and player.global_position.distance_to(bag.global_position) <= BAG_AT * World.TILE
+	_set_card("Освободи место в рюкзаке" if full else "Забери свой мешок", 0, 1, int(sorted[0][0]), bag.global_position)   # i18n: таблица
+	return true
 
 
 func _on_bell() -> void:
