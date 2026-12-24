@@ -20,7 +20,8 @@ extends RefCounted
 ## Там же — игрок равнодушен к складу: «Собери брёвна для склада» провисела час, удочку ребёнок
 ## нашёл сам на сорок первой минуте, а с ней и прилавком снова бродил под той же карточкой. Склад
 ## стоит KEEP_SEC — карточка предлагает следующую постройку хозяйства, которой ещё нет: удочка,
-## прилавок, корзина, почта (first), и на столько же; потом снова склад.
+## прилавок, корзина, почта (first), и на столько же; потом снова склад. Прилавок ещё не открыт —
+## первое поручение жителя: оно его и открывает.
 ##
 ## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
 ## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
@@ -177,11 +178,11 @@ static func beside(p, what: String, done: int) -> Dictionary:
 
 ## Что предложить: по кругу START с места _offer_turn — первое, чего у героя нет, что он уже умеет
 ## делать и для чего есть дорога (NONE — нечего). Рецепт удочки открывает медный слиток, а к нему
-## карточка ведёт сама.
+## карточка ведёт сама; рецепт прилавка — первое поручение жителя, и карточка ведёт к нему (_meet).
 static func _pick(p) -> int:
 	for i in START.size():
 		var item: int = START[(_offer_turn + i) % START.size()]
-		if item != IDs.I.WORK_ROD and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
+		if item != IDs.I.WORK_ROD and item != IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			continue
 		if not _has_place(p, item) and not _first_step(p, item).is_empty():
 			return item
@@ -201,6 +202,8 @@ static func _has_place(p, item: int) -> bool:
 
 ## Постройка item по шагам: сырьё → сделать → поставить на место.
 static func _first_step(p, item: int) -> Dictionary:
+	if item == IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
+		return _meet()
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
 	var at: Vector2 = World.cell_to_world(Game.base_mark_cell())
 	if item == IDs.I.WORK_ROD:
@@ -221,6 +224,16 @@ static func _first_step(p, item: int) -> Dictionary:
 		return out.merged(lost).merged({"done": GOT})
 	var step: Dictionary = _make(p, item)
 	return out.merged(step, true) if not step.is_empty() else {}
+
+
+## Рецепт прилавка закрыт, пока жителям никто не помог, а сказать об этом было некому: в записи игры
+## ребёнка 23.12.2026 первый разговор с жителем — на сорок третьей минуте, прилавок — на сорок
+## четвёртой. {} — карточка и так о поручениях (маршрут в новый мир) или жителей нет.
+static func _meet() -> Dictionary:
+	if _side_what.begins_with("village|") or Game.voyage == null:
+		return {}
+	var step: Dictionary = Game.voyage.meet_card()
+	return step if step.is_empty() else {"item": IDs.I.NONE}.merged(step)
 
 
 ## Ближайшее к базе плодовое дерево: у него корзине и место (null — плодов в краю нет).
