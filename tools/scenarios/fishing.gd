@@ -407,7 +407,11 @@ func _hints() -> void:
 		if UI.hud._fit_text(full, UI.FONT["body"], 584.0) != full:
 			cut.append(full)
 	ok("подсказки удочки (%d) влезают в плашку ПК целиком" % worst.size(), cut.is_empty(), " | ".join(cut))
-	# Пустой пруд: E объясняет, откуда взять рыбу.
+	# Пустой пруд: E объясняет, откуда взять рыбу. Кошелёк общий на все сценарии прогона, а с двумя
+	# рыбками в нём E выпустит их в пруд — поэтому на время проверки он пуст.
+	var purse: int = Game.wallet()
+	if purse > 0:
+		Profile.spend_fish(purse, "", Game.fish_account())
 	var rod: WorkRod = _rod()
 	var kept: float = float(rod.body()["fish"])
 	var hired: int = rod.worker
@@ -415,7 +419,10 @@ func _hints() -> void:
 	rod.body()["fish"] = 0.4
 	rod._look()
 	rod.interact(player)
-	ok("E у удочки над пустой водой говорит, как завести рыбу", rod.cast == WorkRod.Cast.IDLE and note_has(Tr.shown(WorkRod.STOCK_HOW)))
+	ok("E у удочки над пустой водой говорит, как завести рыбу", rod.cast == WorkRod.Cast.IDLE and note_has(Tr.shown(WorkRod.STOCK_HOW)),
+			"до проверки в кошельке было %d" % purse)
+	if purse > 0:
+		Profile.add_fish(purse, "", Game.fish_account())
 	rod.body()["fish"] = kept
 	rod.worker = hired
 	rod._look()
