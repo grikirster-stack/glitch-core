@@ -17368,6 +17368,10 @@ msgid "Забери горелку и поставь на метку"
 msgstr "Yakıcıyı al ve işarete koy"
 
 #: scripts/ui/hud.gd
+msgid "Забери свой мешок"
+msgstr "Torbanı al"
+
+#: scripts/ui/hud.gd
 msgctxt "плашка"
 msgid "Забрать"
 msgstr "Al"

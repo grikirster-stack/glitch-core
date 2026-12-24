@@ -17351,6 +17351,10 @@ msgid "Забери горелку и поставь на метку"
 msgstr "Ambil pembakar dan pasang di tanda"
 
 #: scripts/ui/hud.gd
+msgid "Забери свой мешок"
+msgstr "Ambil karungmu"
+
+#: scripts/ui/hud.gd
 msgctxt "плашка"
 msgid "Забрать"
 msgstr "Ambil"
