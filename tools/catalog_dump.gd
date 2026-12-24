@@ -40,7 +40,7 @@ func _run() -> void:
 			faces.append(fn)
 		tiles.append({"id": tid, "key": tkeys[tid], "name": d.get("name", "?"), "solid": d.get("solid", false),
 				"hard": d.get("hard", 0.0), "drop": ikeys[int(d.get("drop", 0))] if int(d.get("drop", 0)) < ikeys.size() else str(d.get("drop")),
-				"light": d.get("light", 0.0), "dig": d.get("dig", false), "vkind": ["ONE", "TOP", "NAT", "FLORA"][vk],
+				"light": d.get("light", 0.0), "dig": d.get("dig", false), "vkind": db.VK.keys()[vk],
 				"color": db.tile_color(tid).to_html(false), "faces": faces})
 	# Откуда и куда.
 	var src: Dictionary = {}

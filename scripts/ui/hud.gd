@@ -1214,7 +1214,8 @@ static func device_words(text: String) -> String:
 	if UI.touch_on:
 		return touch_words(touch_skill_path(text), TOUCH_NOTE_WORDS)
 	# Играют геймпадом: «Ешь (ПКМ)» — «Ешь (LT)», «[E]» — «[X]» (docs/adr/0032-gamepad.md).
-	return GamePad.relabel(text) if GamePad.active else text
+	# Клавиши переназначены: «Нажми [P]» — с той клавишей, что сейчас, как на плашке (ADR-031).
+	return GamePad.relabel(text) if GamePad.active else KeyMap.relabel(text)
 
 
 ## Короткая строка телефона из TOUCH_HINTS. Подсказка приходит уже на языке игрока, а ключи
@@ -7453,7 +7454,8 @@ func _draw_card(font: Font) -> void:
 					counter2, sf2, C_BIO.lerp(C_LINE, 0.25))
 		elif after_flight():
 			var af := _card_sub_font()
-			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(tr(CARD_AFTER_FLIGHT_SUB), af, r.end.x - tx - 8.0), af, C_BIO)
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(tr("«меню» — пауза") if UI.touch_on
+					else tr(CARD_AFTER_FLIGHT_SUB), af, r.end.x - tx - 8.0), af, C_BIO)
 		elif Game.first_flight():
 			var fs := _card_sub_font()
 			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(tr("«журнал» — путевой журнал") if UI.touch_on

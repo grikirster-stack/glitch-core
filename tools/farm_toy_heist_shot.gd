@@ -102,8 +102,7 @@ func _run() -> void:
 	for _try in 6:
 		game.set("time_of_day", 0.85)
 		(heist.get("runs") as Dictionary).clear()
-		(heist.get("_toy_reds") as Dictionary).clear()
-		for key in ["heists", "heist_day"]:
+		for key in ["heists", "heist_day", "toy_reds"]:
 			book.erase(key)
 		con.call("go_home")
 		await _until(bank, false)
