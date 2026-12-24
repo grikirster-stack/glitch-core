@@ -24,6 +24,7 @@ var _board: Vector2i = Vector2i.ZERO
 var _had: Dictionary = {}
 var _seen_items: Dictionary = {}
 var _time0: float = 0.0
+var _terms: Array = []
 
 
 func run() -> void:
@@ -49,6 +50,7 @@ func run() -> void:
 	ok("склад стоит, груз — для «Снега»", stood and _v.board_cell == _board and not _v.cargo_need.is_empty())
 	_v._cargo_cheer()
 	FarmGoal.reset()
+	_terms = World.terminals.duplicate()
 	_stall()
 	_started()
 	_guide()
@@ -84,6 +86,11 @@ func _stall() -> void:
 	ok("у груза снова свои пять минут", _cargo(), _seen())
 	player.inv.mark_seen(IDs.I.STALL)
 	_pass(2.0)
+	_look()
+	ok("потом — терминал в лагере", _hud.card_text == "Прочитай терминал", _seen())
+	World.terminals.clear()
+	ok("прочитаны — снова груз", _cargo(), _seen())
+	_pass(FarmGoal.KEEP_SEC + 1.0)
 	ok("потом — другая постройка: прилавок", _look() == IDs.I.STALL, _seen())
 	Game.creative = true
 	ok("в мастерской хозяйство молчит", FarmGoal.beside(player, "cargo", 0).is_empty())
@@ -93,6 +100,7 @@ func _stall() -> void:
 
 ## Корзина без сундука: без работника ждёт, с работником — сразу.
 func _started() -> void:
+	World.terminals.assign(_terms)
 	FarmGoal.reset()
 	var basket: Workplace = _place("Basket", BASKET_DX) as Workplace
 	ok("корзина поставлена", basket != null)
