@@ -18871,12 +18871,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "O cadeado está posto: trabalhadores, a barraca e o foguete não mexem neste baú — nem pegam, nem guardam."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Trancado. A habilidade “Mochila grande” abre mais %d espaços: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Como usar — no diário, aba “Achados”"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Clique"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Clique — para as habilidades"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19118,6 +19126,10 @@ msgstr "O QUE GUARDAR — uma coisa e um número"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "MINHOCA — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "O que o gatinho aprende por peixes: cavar e correr mais rápido, carregar mais, cansar menos."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"

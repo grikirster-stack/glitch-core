@@ -210,6 +210,7 @@ func open(p: Player) -> void:
 	_bind_seen(p)
 	_rows_fresh()
 	_goals_lead()
+	_skill_at = -1000000
 	visible = true
 	queue_redraw()
 
@@ -707,6 +708,86 @@ func _close_rect() -> Rect2:
 const CLOSE_DESK: float = 26.0
 
 
+# ---- Навыки за рыбки
+# Игра ребёнка 23.12.2026: 221 рыбка в кошельке и ни одного навыка — страница навыков живёт в паузе,
+# а её за час не открыли ни разу; рюкзак был открыт почти семь минут.
+
+const SKILL_BTN_W: float = 330.0
+const SKILL_BTN_DESK: float = 30.0
+const SKILL_BTN_TOUCH: float = 44.0
+## Уже — в шапке низкого окна кнопка занимает место заголовка.
+const SKILL_BTN_MIN: float = 130.0
+## Как часто открытое окно перечитывает кошелёк, мс: профиль — файл, а кадров много.
+const SKILL_AGE_MS: int = 500
+
+var _skill_at: int = -1000000
+var _skill_fish: int = 0
+var _skill_ready: bool = false
+var _skill_left: bool = false
+
+
+## Учат ли навыкам из этого окна: не в мастерской и не в главе, и герою есть чему учиться.
+func skills_on() -> bool:
+	if player == null or chest != null or Game.creative or Game.in_mission() or not UI.pause.can_pause():
+		return false
+	var now: int = Time.get_ticks_msec()
+	if now - _skill_at >= SKILL_AGE_MS:
+		_skill_at = now
+		var have: Dictionary = Skills.load_profile()
+		_skill_fish = Profile.read_fish(Skills.profile_path)
+		var cheap: int = Skills.cheapest_next(have, WormPets.trips_of(player))
+		_skill_ready = cheap > 0 and _skill_fish >= cheap
+		_skill_left = false
+		for s in Skills.LIST:
+			if Skills.next_price(have, String(s["id"])) > 0:
+				_skill_left = true
+	return _skill_left
+
+
+## Кнопка навыков: под сеткой рюкзака; стоя — справа от дуг; в низком окне телефона — в шапке.
+func _skills_rect() -> Rect2:
+	if not skills_on():
+		return Rect2()
+	var at: Vector2 = _panel_pos()
+	var room: Vector2 = _panel_size()
+	match lay():
+		Lay.TALL:
+			return Rect2(at + Vector2(290.0, room.y - 94.0), Vector2(room.x - 306.0, SKILL_BTN_TOUCH))
+		Lay.WIDE:
+			var y: float = _inv_end_y() + 8.0
+			if y + SKILL_BTN_TOUCH <= room.y - 30.0:
+				return Rect2(at + Vector2(16.0, y), Vector2(TOUCH_COLS * TOUCH_CELL - 4.0, SKILL_BTN_TOUCH))
+			var x: float = 26.0 + _w(tr("РЮКЗАК И КРАФТ"), UI.FONT["body"])
+			if _rec_x() - 10.0 - x < SKILL_BTN_MIN:
+				x = 16.0   # длинное слово в низком окне — кнопка встаёт вместо заголовка
+			return Rect2(at + Vector2(x, 6.0), Vector2(maxf(0.0, _rec_x() - 10.0 - x), SKILL_BTN_TOUCH))
+	return Rect2(at + Vector2(16.0, _inv_end_y() + 8.0), Vector2(SKILL_BTN_W, SKILL_BTN_DESK))
+
+
+## Подпись кнопки — самая полная из тех, что входят.
+func _skills_label(r: Rect2) -> String:
+	var star: String = "★ " if _skill_ready else ""
+	for label in [Skills.menu_button_text(_skill_fish), Skills.menu_label()]:
+		if _w(star + String(label), UI.FONT["small"]) <= r.size.x - 8.0:
+			return star + String(label)
+	return "★ %d" % _skill_fish
+
+
+func _draw_skills() -> void:
+	var r: Rect2 = _skills_rect()
+	if not r.has_area():
+		return
+	_tag = "skills"
+	_button(r, _skills_label(r), true)
+	if _skill_ready:
+		draw_rect(r, C_PICK, false, 2.0)
+
+
+## Страница навыков поверх окна; «Назад» вернёт в рюкзак. id — на каком навыке встать.
+func open_skills(id: String = "") -> void:
+	UI.pause.show_skills(true, id, true)
+
+
 func _draw_cross(r: Rect2) -> void:
 	var over: bool = r.has_point(mouse_pos)
 	draw_rect(r, Color(0.16, 0.24, 0.34) if over else Color(0.10, 0.12, 0.16))
@@ -1120,6 +1201,8 @@ func _focus_rect(f: Dictionary) -> Rect2:
 		"inv":
 			if player != null and i >= 0 and i < player.inv.size and _inv_slot_hit(i):
 				r = _inv_slot_rect(i)
+		"skills":
+			r = _skills_rect()
 		_:
 			if chest == null:
 				return Rect2()
@@ -1162,6 +1245,7 @@ func _focus_targets() -> Array:
 	if player != null:
 		for i in player.inv.size:
 			cand.append({"kind": "inv", "i": i})
+		cand.append({"kind": "skills", "i": 0})
 	for k in _cats.size():
 		cand.append({"kind": "cat", "i": k})
 	var first: int = mini(scroll, _max_scroll())
@@ -1499,7 +1583,8 @@ func _draw() -> void:
 	draw_rect(_pr, Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
 	_scan_stations()
 	_tag = "panel"
-	_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), tr("РЮКЗАК И КРАФТ"), 360, UI.FONT["body"], C_TITLE)
+	if not _skills_rect().has_point(origin + Vector2(20.0, 30.0)):
+		_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), tr("РЮКЗАК И КРАФТ"), 360, UI.FONT["body"], C_TITLE)
 	if UI.touch_on:
 		# Стопка в руке: осматривать нечем — на этом месте «бросить» (другу в лапы).
 		if held.is_empty():
@@ -1524,6 +1609,7 @@ func _draw() -> void:
 	if not _shot_list_only:
 		_draw_chest(origin)
 		_draw_inventory(origin)
+		_draw_skills()
 
 	# ---- Рецепты -------------------------------------------------------------
 	_draw_recipes(origin.x + _rec_x(), origin)
@@ -2452,6 +2538,8 @@ func _hover_target() -> Dictionary:
 		return {"kind": "inspect"}
 	if _close_rect().has_point(p):
 		return {"kind": "close"}
+	if _skills_rect().has_point(p):
+		return {"kind": "skills"}
 	for i in player.inv.size:
 		if _inv_slot_hit(i) and _inv_slot_rect(i).has_point(p):
 			return {"kind": "inv", "i": i}
@@ -2485,6 +2573,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 			var from_chest: bool = String(t["kind"]) == "chest"
 			var s: ItemStack = chest.slots[int(t["i"])] if from_chest else player.inv.slots[int(t["i"])]
 			if s.is_empty():
+				if not from_chest and not player.inv.is_open(int(t["i"])) and skills_on():
+					out.append(_line(tr("Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s.") % [Skills.BAG_STEP,
+							CityShop.price_text(Skills.next_price(Skills.load_profile(), Skills.BAG))], C_TEXT))
+					out.append(_line(tr("Клик — к навыкам"), C_HEAD))
 				return out
 			# Что за вещь — на языке игрока, как и заметка о ней (ItemNotes, ADR-013, этап Л2б).
 			# Строки управления ниже зовут кнопки окна («осмотр») — они переводятся вместе с окном.
@@ -2549,6 +2641,8 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line(tr("Бросить стопку из лапы вперёд. Друг подберёт сразу, а ты — когда отойдёшь и вернёшься."), C_TEXT))
 			else:
 				out.append(_line(tr("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать."), C_TEXT))
+		"skills":
+			out.append(_line(tr("Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."), C_TEXT))
 		"close":
 			out.append(_line(tr("Закрыть инвентарь. Предмет в руке вернётся в ячейку."), C_TEXT))
 		"tab":
@@ -3205,6 +3299,9 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 	if _close_rect().has_point(pos) and not right:
 		close()
 		return
+	if _skills_rect().has_point(pos) and not right:
+		open_skills()
+		return
 	if _inspect_rect().has_point(pos) and not right:
 		# Со стопкой в руке на месте «осмотра» стоит «бросить».
 		if not held.is_empty():
@@ -3629,6 +3726,10 @@ func _click_inv(index: int, right: bool) -> void:
 	# Запертая ячейка («Большой рюкзак»): забрать оттуда можно, положить — нет.
 	if not player.inv.is_open(index) and not held.is_empty():
 		_feedback(Tr.s(InvOps.LOCKED_SLOT), C_WARN, {}, false)
+		return
+	# Пустая рука по замочку — сразу к навыку, который его откроет.
+	if not right and not player.inv.is_open(index) and player.inv.slots[index].is_empty() and skills_on():
+		open_skills(Skills.BAG)
 		return
 	# Клиент: рука держит стопку из сундука, а в ячейке прокатное — обмен унёс бы его в сундук.
 	if Net.is_client() and not _hand_from.is_empty() and int(_hand_from[0]) == NetCodec.Box.CHEST \

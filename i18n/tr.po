@@ -18871,12 +18871,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "Asma kilit takılı: işçiler, tezgâh ve roket bu sandığa dokunmaz — ne alır ne koyar."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Kilitli. “Büyük Çanta” yeteneği %d yuva daha açar: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Nasıl kullanılır — defterde, “Bulunanlar” sekmesi"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Tık"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Tıkla — yeteneklere"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19118,6 +19126,10 @@ msgstr "NE TUTULSUN — çantadan eşya ve sayı"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "SOLUCAN — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "Kedi balıkla neler öğrenir: daha hızlı kazmak ve koşmak, daha çok taşımak, daha az yorulmak."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"

@@ -115,6 +115,8 @@ var skills_scroll: ScrollContainer
 var skills_grid: GridContainer
 ## Страницу открыли клавишей K (не из паузы): «Назад» закрывает, а не ведёт к пунктам.
 var _skills_direct: bool = false
+## Страницу навыков открыли из рюкзака: «Назад» вернёт в него.
+var _skills_bag: bool = false
 ## «Управление» (ControlsHelp): кнопка в пунктах и своя страница — что нажимать на этом
 ## устройстве. Строки: [что нажать: Label, что будет: Label].
 var controls_button: Button
@@ -519,7 +521,10 @@ func back() -> void:
 	elif gift_box.visible and not _gift_direct:
 		_show_items()
 	else:
+		var to_bag: bool = skills_box.visible and _skills_bag
 		close()
+		if to_bag and not UI.panel.visible:
+			UI.toggle_inventory()
 
 
 func _process(_delta: float) -> void:
@@ -994,13 +999,15 @@ func _control_row(row: Array) -> void:
 	control_rows.append([key, what])
 
 
-## Открыть страницу навыков. direct — клавишей K из игры (пауза открывается сама).
-func show_skills(direct: bool = false) -> void:
+## Открыть страницу навыков. direct — клавишей K из игры (пауза открывается сама); id — на каком
+## навыке встать; from_bag — из рюкзака: «Назад» вернёт в него.
+func show_skills(direct: bool = false, id: String = "", from_bag: bool = false) -> void:
 	if not visible:
 		open()
 		if not visible:
 			return
 	_skills_direct = direct
+	_skills_bag = from_bag
 	_items.visible = false
 	confirm_box.visible = false
 	name_box.visible = false
@@ -1016,7 +1023,13 @@ func show_skills(direct: bool = false) -> void:
 	title_label.text = "НАВЫКИ КОТИКА"
 	refresh_skills()
 	if not skill_rows.is_empty():
-		(skill_rows[0]["buy"] as Button).grab_focus()
+		var row: Dictionary = skill_rows[0]
+		for r in skill_rows:
+			if String(r["id"]) == id:
+				row = r
+		var buy: Button = row["buy"]
+		buy.grab_focus()
+		skills_scroll.ensure_control_visible.call_deferred(buy)
 
 
 ## Две колонки навыков — когда они с полями подложки влезают в экран по ширине (ПК и

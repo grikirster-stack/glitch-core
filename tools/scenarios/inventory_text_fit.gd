@@ -102,7 +102,8 @@ func _geometry(label: String, with_chest: bool) -> void:
 				["метка", panel._mark_rect()], ["переложить", panel._move_rect()]]:
 			if (pair[1] as Rect2).has_area():
 				rects.append(pair)
-	for pair in [["осмотр", panel._inspect_rect()], ["закрыть", panel._close_rect()]]:
+	for pair in [["осмотр", panel._inspect_rect()], ["закрыть", panel._close_rect()],
+			["навыки", panel._skills_rect()]]:
 		if (pair[1] as Rect2).has_area():
 			rects.append(pair)
 	for row in panel.recipe_rows():

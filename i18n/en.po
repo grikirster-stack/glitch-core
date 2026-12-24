@@ -18871,12 +18871,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "The padlock is on: workers, the stall and the rocket leave this chest alone — they neither take nor put."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Locked. The “Big Backpack” skill opens %d more slots: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "How to use it — in the journal, “Finds” tab"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Click"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Click — to skills"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19118,6 +19126,10 @@ msgstr "WHAT TO KEEP — an item and a number"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "WORM BRINGS — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "What the cat can learn for fish: dig and run faster, carry more, get tired less often."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
