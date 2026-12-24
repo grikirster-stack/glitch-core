@@ -1,6 +1,7 @@
 extends SceneTree
 ## Кадр рюкзака с кнопкой навыков: рыбок хватает — звезда и золотая рамка (docs/img/shots/skills_bag.png).
 ## Профиль подставной (user://skills_bag_shot.cfg), настоящий не трогается.
+## --pad — рюкзак закрыт: звезда на самой кнопке телефона (docs/img/shots/bag_star.png).
 ## Ключи: --out=папка — кадр туда; --phone — телефон; --ui-scale=1.5 — размер интерфейса; --lang=en.
 ##
 ## Headless не рисует. Окно за экраном:
@@ -42,6 +43,7 @@ func _process(delta: float) -> bool:
 
 func _run() -> void:
 	var phone: bool = false
+	var pad: bool = false
 	var ui_scale: float = 0.0
 	var lang: String = ""
 	for a in OS.get_cmdline_user_args():
@@ -52,6 +54,9 @@ func _run() -> void:
 		elif a.begins_with("--lang="):
 			lang = a.substr(7)
 		elif a == "--phone":
+			phone = true
+		elif a == "--pad":
+			pad = true
 			phone = true
 	var skills: GDScript = load("res://scripts/core/skills.gd")
 	skills.set("profile_path", PROFILE)
@@ -76,12 +81,16 @@ func _run() -> void:
 			[IDs.I.GLASS, 6], [IDs.I.COAL, 11], [IDs.I.APPLE, 5], [IDs.I.FLOWER, 3]]:
 		inv.call("add", int(pair[0]), int(pair[1]))
 	await _frames(20)
-	(ui.get("panel") as Object).call("open", player)
+	if pad:
+		get_first_node_in_group("touch_controls").call("set_enabled", true)
+	else:
+		(ui.get("panel") as Object).call("open", player)
 	await _frames(20)
 	await RenderingServer.frame_post_draw
 	var img: Image = root.get_texture().get_image()
-	var err: int = img.save_png(ProjectSettings.globalize_path(_out + "skills_bag.png"))
-	print("skills_bag_shot: %s — %s" % [_out + "skills_bag.png", "готово" if err == OK else "ошибка %d" % err])
+	var file: String = _out + ("bag_star.png" if pad else "skills_bag.png")
+	var err: int = img.save_png(ProjectSettings.globalize_path(file))
+	print("skills_bag_shot: %s — %s" % [file, "готово" if err == OK else "ошибка %d" % err])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
 	quit(0 if err == OK else 1)
 

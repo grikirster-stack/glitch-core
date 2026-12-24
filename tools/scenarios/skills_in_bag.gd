@@ -6,6 +6,8 @@ extends ScenarioBase
 ##  * нажал — страница навыков, «Назад» — снова рюкзак; пауза и K возвращают куда раньше;
 ##  * тап по замочку — та же страница на «Большом рюкзаке»: купил, вернулся — ячейки открыты;
 ##    со стопкой в лапе — прежнее предупреждение, стопка цела;
+##  * на телефоне звезда и на самой кнопке рюкзака; купил или рыбок не хватает — её нет, и подсказка
+##    о навыке называет рюкзак, а в мастерской — меню;
 ##  * рамка стрелок и крестовины доходит до кнопки, Enter её нажимает;
 ##  * четыре экрана и шесть языков: кнопка в окне, ничего не задевает, подпись в неё влезает.
 
@@ -29,6 +31,7 @@ func run() -> void:
 	player.apply_skills({})
 	await wait(0.2)
 	_when()
+	await _star()
 	await _there_and_back()
 	await _lock()
 	_frame()
@@ -81,6 +84,40 @@ func _when() -> void:
 	ok("всё выучено — кнопки нет", not _shown())
 	Profile.write_skills(0, PATH)
 	ok("и снова есть", _shown())
+
+
+## Звезда на кнопке рюкзака: появляется и гаснет сразу, перерисовывая кнопки, и не читает файл зря.
+func _star() -> void:
+	panel.close()
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	var was: bool = tc.enabled
+	tc.set_enabled(true)
+	var cheap: int = Skills.cheapest_next({}, 0)
+	_fish(cheap - 1)
+	await _frames(2)
+	ok("не хватает одной рыбки — кнопка рюкзака без звезды", not tc.skill_star() and tc._key[19] == 0)
+	_fish(cheap)
+	await _frames(3)
+	ok("рыбок хватило — звезда, кнопки перерисованы", tc.skill_star() and tc._last_look[19] == 1)
+	Game.creative = true
+	ok("в мастерской звезды нет, подсказка ведёт в меню", not tc.skill_star()
+			and TouchControls.skills_path().contains(TouchControls.MENU_CAPTION), TouchControls.skills_path())
+	Game.creative = false
+	ok("в игре подсказка ведёт в рюкзак", TouchControls.skills_path().contains(TouchControls.BAG_CAPTION),
+			TouchControls.skills_path())
+	var id: String = ""
+	for s in Skills.LIST:
+		if Skills.next_need({}, String(s["id"])) == 0 and Skills.next_price({}, String(s["id"])) == cheap:
+			id = String(s["id"])
+			break
+	pm.show_skills(true)
+	pm.buy_skill(id)
+	pm.close()
+	await _frames(2)
+	ok("навык куплен — звезда погасла", Profile.read_fish(PATH) == 0 and not tc.skill_star(), id)
+	Profile.write_skills(0, PATH)
+	player.apply_skills({})
+	tc.set_enabled(was)
 
 
 func _there_and_back() -> void:
