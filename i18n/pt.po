@@ -17826,6 +17826,10 @@ msgid "Подведи белый луч"
 msgstr "Traga um raio branco"
 
 #: scripts/ui/hud.gd
+msgid "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели."
+msgstr "Dica guardada: a construção pode esperar. Para ver de novo, “?” ao lado do objetivo."
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Dicas para construir na oficina"
 
