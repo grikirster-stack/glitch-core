@@ -13,6 +13,7 @@ extends ScenarioBase
 ##  * фонарь, стекло и слитки делают лапками — сырьё со счётом, глубиной и стрелкой; сырья хватает —
 ##    «Открой рецепт», и тап открывает рецепт той вещи, которую уже можно сделать; что само нужно в
 ##    груз, на поделки не тратится: кристаллов на груз и на фонари — «5/9»;
+##  * волокно: от тёмной грядки до урожая — коллектор, небо, поворот, ночь — словами карточки (BeamGoal);
 ##  * недостача лежит в своём сундуке — карточка ведёт к нему, а не в шахту; ничей, чужой и горсть — не в счёт;
 ##  * всё собрано — «Неси» откуда угодно; брёвна ушли на доски — снова собирать брёвна.
 
@@ -342,11 +343,80 @@ func _fiber() -> void:
 		player.inv.remove_id(IDs.I.SPORE_BED, 1)
 		var cell: Vector2i = _board + Vector2i.LEFT
 		MachineBase.place_machine("SporeBed", cell)
+		var plans: Array = Game.blueprints.duplicate()
+		var suns: int = player.inv.count_of(IDs.I.COLLECTOR)
+		player.inv.remove_id(IDs.I.COLLECTOR, suns)
+		Game.blueprints.erase("COLLECTOR")
+		line = String(_v._cargo_card(IDs.I.SPORE_FIBER, "")["detail"])
+		ok("чертежа коллектора нет — сказано, где его взять", line.begins_with("%s: нужен чертёж" % DB.item_name(IDs.I.COLLECTOR))
+				and line.contains(" · Нет белого луча"), line)
+		Game.blueprints.append("COLLECTOR")   # у новичка он в стартовом наборе, у сценария — нет
 		var card: Dictionary = _v._cargo_card(IDs.I.SPORE_FIBER, "")
-		ok("грядка стоит без света — стрелка к ней и «нет белого луча»", _v._bed() != null
-				and card["at"] == _v._bed().global_position and String(card["detail"]).contains("нет белого луча"), str(card))
+		ok("грядка стоит без света, коллектора нет — «Нет белого луча», и из чего его сделать", _v._bed() != null
+				and String(card["detail"]).begins_with("%s: " % DB.item_name(IDs.I.COLLECTOR))
+				and String(card["detail"]).contains(" · Нет белого луча · "), str(card))
+		_beam(cell)
+		Game.blueprints = plans
+		player.inv.add(IDs.I.COLLECTOR, suns)
 		remove_machine(cell)
 	player.inv.add(IDs.I.SPORE_BED, beds)
+
+
+## От тёмной грядки до волокна — только словами карточки груза, без «?» (новичок, 24.12.2026).
+func _beam(cell: Vector2i) -> void:
+	var bed: SporeBed = _v._bed()
+	var steps: Array = []
+	var say: Callable = func() -> String:
+		var card: Dictionary = _v._cargo_card(IDs.I.SPORE_FIBER, "")
+		steps.append(card)
+		return String(card["detail"])
+	var kept: int = player.inv.count_of(IDs.I.COLLECTOR)
+	player.inv.remove_id(IDs.I.COLLECTOR, kept)
+	var need: Dictionary = ItemNotes.recipe_of(IDs.I.COLLECTOR)["in"]
+	for id in need:
+		player.inv.add(int(id), int(need[id]))
+	var line: String = say.call()
+	ok("сырьё есть — «Сделай лапками: коллектор», и тап откроет его рецепт", line.begins_with("Сделай лапками: коллектор ×1 · Нет белого луча")
+			and int(steps.back().get("make", 0)) == IDs.I.COLLECTOR, line)
+	for id in need:
+		player.inv.remove_id(int(id), int(need[id]))
+	player.inv.add(IDs.I.COLLECTOR, 1)
+	line = say.call()
+	ok("коллектор в рюкзаке — куда поставить", line.begins_with("Поставь коллектор у грядки · На уровне грядки, под открытым небом")
+			and steps.back()["at"] == bed.global_position, line)
+	player.inv.remove_id(IDs.I.COLLECTOR, 1)
+	var at: Vector2i = cell + Vector2i.LEFT * 2
+	var was: int = World.get_tile_v(at)
+	World.set_tile(at.x, at.y, IDs.T.AIR)
+	ok("коллектор поставлен", MachineBase.place_machine("Collector", at), str(at))
+	var sun: Collector = World.machines.get(at) as Collector
+	if sun != null:
+		sun.sky_open = false
+		line = say.call()
+		ok("над ним крыша — открыть небо, стрелка к нему", line.begins_with("Открой небо над коллектором")
+				and steps.back()["at"] == sun.global_position, line)
+		sun.sky_open = true
+		sun.dir = 2
+		line = say.call()
+		ok("смотрит мимо — повернуть и как", line.begins_with("Поверни коллектор к грядке · Правая кнопка мыши"), line)
+		sun.dir = 0
+		var time: float = Game.time_of_day
+		Game.time_of_day = Balance.NIGHT_START + 0.02
+		line = say.call()
+		ok("ночью — подождать света", line.begins_with("%s: ночь: свет гаснет" % DB.item_name(IDs.I.SPORE_BED)), line)
+		Game.time_of_day = time
+		bed.lit = true
+		line = say.call()
+		ok("свет есть — «Грядка растёт под белым лучом»", line.begins_with("Грядка растёт под белым лучом"), line)
+		bed.tray = 1
+		line = say.call()
+		ok("волокно готово — «Забери волокно» и стрелка к грядке", line.begins_with("Забери волокно: [E] у грядки")
+				and steps.back()["at"] == bed.global_position, line)
+		bed.tray = 0
+		bed.lit = false
+		remove_machine(at)
+	World.set_tile(at.x, at.y, was)
+	player.inv.add(IDs.I.COLLECTOR, kept)
 
 
 ## Карточка о строке item — на экран, как её показывает HUD.
