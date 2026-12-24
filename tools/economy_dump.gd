@@ -183,6 +183,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"where": _shop_where(),
 				"fish_seconds": CityShop.FISH_SECONDS, "labor_markup": CityShop.LABOR_MARKUP,
 				"resale_markup": CityShop.RESALE_MARKUP},
+			# Детали схемы за рыбки (docs/logic.md, «Детали за рыбки»; ADR-020 § 8): цена штуки и сколько
+			# стоят детали каждой страницы тетради.
+			"scheme_kit": {"prices": _kit_prices(ik), "pages": _kit_pages()},
 			# Поручения города (docs/city.md, «Доска ратуши»; ADR-028): что ратуша просит и что
 			# даёт взамен — [предмет, сколько, предмет, сколько] по кругу, одно на смену.
 			"city_board": {"orders": _board_orders(ik)},
@@ -433,6 +436,22 @@ static func _shop_rare(ik: Array) -> Dictionary:
 	for kind in CityShop.RARE:
 		var r: Array = CityShop.RARE[kind]
 		out[String(kind)] = [String(ik[int(r[0])]), int(r[1]), int(r[2])]
+	return out
+
+
+## Детали схем за рыбки (SchemeKit.PRICES): предмет → цена штуки.
+static func _kit_prices(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for id in SchemeKit.PRICES:
+		out[String(ik[int(id)])] = int(SchemeKit.PRICES[id])
+	return out
+
+
+## Страницы тетради: название → сколько рыбок стоят все детали, которые шлёт кузнец.
+static func _kit_pages() -> Dictionary:
+	var out: Dictionary = {}
+	for s in SchemeBook.PAGES:
+		out[String(s["title"])] = SchemeKit.price(SchemeKit.parts_of(SchemeBook.need_of(s)))
 	return out
 
 

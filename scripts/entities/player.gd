@@ -7792,6 +7792,38 @@ func shop_buy(kind: String) -> void:
 	_shop_bought(said, String(res["text"]), id)
 
 
+## Детали схемы за рыбки (SchemeKit): призрак уже стоит, недостающее присылает кузнец. Рыбки — из своего
+## кошелька, детали кладёт тот, у кого рюкзак героя: свой — сразу, герою клиента — хост по его призраку
+## (отказ — рыбки назад).
+func scheme_kit_buy() -> void:
+	var g: GhostPlan = GhostPlan.active
+	if g == null or not is_instance_valid(g):
+		return
+	var cost: int = SchemeKit.cost(SchemeKit.parts_of(SchemeGoal._lack(g, inv)))
+	if cost == 0:
+		return
+	var account: String = Game.fish_account()
+	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
+	if not free and not Profile.spend_fish(cost, "", account):
+		_notify(Tr.pack("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
+				{"need": cost, "have": Game.wallet()}), Color(1.0, 0.75, 0.55))
+		return
+	if not free:
+		PlayDiary.paid(cost, "kit")
+	var told: Callable = func(ok: bool, text: String) -> void:
+		if not ok and not free:
+			_fish_back(cost, account, "kit")
+		if ok:
+			_sfx_self("coin", -6.0)
+		if text != "":
+			_notify(text, Color(1.0, 0.86, 0.5) if ok else Color(1.0, 0.75, 0.55))
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": 0, "act": SchemeKit.ACT_KIT, "arg": cost}, told)
+		return
+	var res: Dictionary = SchemeKit.hand_out(self, cost)
+	told.call(bool(res["ok"]), String(res["text"]))
+
+
 ## Поручение города (CityBoard, ADR-028): сдать у стола с печатью в ратуше. Рюкзак героя — у
 ## того, кто его считает: свой — сразу, герою клиента — хост по InvOp.ERRAND.
 func city_errand() -> void:

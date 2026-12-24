@@ -77,6 +77,7 @@ const CI_SECONDS: Dictionary = {
 	"farm_first": 8,
 	"farm_beside": 10,
 	"scheme_card": 12,
+	"scheme_kit": 8,
 	"small_grove": 8, "garden_levels": 9,
 	"farm_chest_how": 8,
 	"neighbor_fair": 15,
@@ -1409,6 +1410,11 @@ const REGISTRY: Dictionary = {
 		"file": "scheme_card.gd",
 		"title": "карточка «Сейчас» ведёт к схемам автоматики",
 		"desc": "груз стоит, рыбы в пруду мало — карточка предлагает «Пруд дышит» один раз, тап открывает страницу; призрак поставлен — ведёт за сырьём на все детали, в свой сундук, к рецепту и к клетке призрака; собрано, пять минут без дела, мастерская — снова груз",
+	},
+	"scheme_kit": {
+		"file": "scheme_kit.gd",
+		"title": "детали схемы за рыбки: кузнец присылает недостающее",
+		"desc": "у каждого блока тетради есть цена или его делают лапками, перепродажа в убыток; «Детали за …» на странице — цена ровно того, чего нет, в мастерской кнопки нет; заказ ставит призрак, списывает рыбки, кладёт детали, схема из них собирается; дозаказ к тому же призраку; мало рыбок, полный рюкзак, отказ; на ярмарке один заказ за смену и после загрузки; карточка говорит «или закажи за …»; ряд кнопок влезает на трёх экранах и шести языках",
 	},
 	"farm_beside": {
 		"file": "farm_beside.gd",
@@ -3091,6 +3097,15 @@ func _reset_world() -> void:
 	# инвентаря: предмет «в руке» панель возвращает в него.
 	if UI.panel != null and UI.panel.visible:
 		UI.panel.close()
+	# После scheme_kit и scheme_card тетрадь помнит «Пруд дышит» и пропускает первый совет
+	# в scheme_advice. Каждый сценарий начинает с новой тетрадью.
+	if UI.schemes != null:
+		if UI.schemes.visible:
+			UI.schemes.close()
+		UI.schemes._advised.clear()
+		UI.schemes.advice.clear()
+		UI.schemes.page = 0
+		UI.schemes.list_scroll = 0
 	if UI.journal != null and UI.journal.visible:
 		UI.journal.close()
 	# Журнал открывается на последней странице (JournalPanel.open): сценарий, который закрыл

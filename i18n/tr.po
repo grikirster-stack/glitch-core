@@ -21658,6 +21658,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "Kapı kedileri içeri almayı ve gölgeleri dışarıda tutmayı kendi öğrenir."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Parçalar: %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "Plana eksik: %s"
 
@@ -26582,6 +26586,26 @@ msgstr "Buraya gelecek: %s"
 #: scripts/world/scheme_goal.gd
 msgid "Убери то, что стоит в красной клетке"
 msgstr "Kırmızı karedekini kaldır"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "ya da %s karşılığında sipariş et"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "Sipariş alınmadı — balıkların geri geldi"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "Panayırda demirci vardiyada bir kez parça yollar: yeni sipariş şafaktan sonra"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Demirci Sarman parça yolladı: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Demirci Sarman parça yolladı: %s. Hepsi çantaya sığmadı — kalanı patilerinin dibinde"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

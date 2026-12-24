@@ -206,12 +206,25 @@ static func _part(g: GhostPlan, p, lack: Dictionary, wants: Dictionary, out: Dic
 		if best.is_empty() or v._raw_depth(raw) < v._raw_depth(int(best["raw"])):
 			best = wants["raws"][raw]
 	if not best.is_empty():
-		return _make_card(v, int(best["id"]), int(lack[best["id"]]), best, out)
+		return _or_order(lack, _make_card(v, int(best["id"]), int(lack[best["id"]]), best, out), g.title)
 	if shut == IDs.I.NONE:
 		return {}
 	var where: Array = ItemNotes.where_lines(shut, p)
-	return out.merged({"text": _named("Деталь схемы", shut), "icon": shut,   # i18n: таблица
-			"detail": String(where[0]) if not where.is_empty() else ""})
+	return _or_order(lack, out.merged({"text": _named("Деталь схемы", shut), "icon": shut,   # i18n: таблица
+			"detail": String(where[0]) if not where.is_empty() else ""}), g.title)
+
+
+## За сырьём ещё идти, а рыбок на заказ хватает (SchemeKit) — карточка говорит и об этом, и тап открывает
+## страницу схемы с кнопкой «Детали за …».
+static func _or_order(lack: Dictionary, card: Dictionary, title: String) -> Dictionary:
+	var fish: int = SchemeKit.cost(SchemeKit.parts_of(lack))
+	var page: int = SchemeBook.page_titled(title) if fish > 0 and fish <= Game.wallet() else -1
+	if page < 0 or card.is_empty():
+		return card
+	var say: String = Tr.s("или закажи за %s") % CityShop.price_text(fish)
+	card["scheme"] = page
+	card["detail"] = say if String(card.get("detail", "")) == "" else "%s · %s" % [card["detail"], say]
+	return card
 
 
 static func _make_card(v: Voyage, id: int, left: int, step: Dictionary, out: Dictionary) -> Dictionary:
