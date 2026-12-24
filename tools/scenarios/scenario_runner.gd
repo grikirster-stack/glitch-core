@@ -3097,6 +3097,15 @@ func _reset_world() -> void:
 	# инвентаря: предмет «в руке» панель возвращает в него.
 	if UI.panel != null and UI.panel.visible:
 		UI.panel.close()
+	# После scheme_kit и scheme_card тетрадь помнит «Пруд дышит» и пропускает первый совет
+	# в scheme_advice. Каждый сценарий начинает с новой тетрадью.
+	if UI.schemes != null:
+		if UI.schemes.visible:
+			UI.schemes.close()
+		UI.schemes._advised.clear()
+		UI.schemes.advice.clear()
+		UI.schemes.page = 0
+		UI.schemes.list_scroll = 0
 	if UI.journal != null and UI.journal.visible:
 		UI.journal.close()
 	# Журнал открывается на последней странице (JournalPanel.open): сценарий, который закрыл
