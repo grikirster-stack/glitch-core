@@ -671,6 +671,7 @@ var mission_lines: Array[String] = []
 var card_text: String = ""
 ## Карточка зовёт сделать вещь («Сделай горелку»): тап по ней открывает рецепт.
 var _card_recipe: bool = false
+var _card_make: int = 0        ## чей рецепт открыть тапом (0 — предмета на карточке)
 ## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
 ## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
@@ -2208,6 +2209,9 @@ func _set_voyage_card(always: bool) -> bool:
 	tracker_detail = device_words(v.way_detail(String(c.get("detail", "")), c.get("at", Vector2.INF)))
 	_set_card(String(c["text"]), int(c.get("have", 0)), int(c.get("need", 1)), int(c.get("icon", -1)),
 			c.get("at", Vector2.INF))
+	if int(c.get("make", 0)) > 0 and not _cards_off():
+		_card_recipe = true
+		_card_make = int(c["make"])
 	return true
 
 
@@ -2842,6 +2846,7 @@ func _cards_off() -> bool:
 # i18n: таблицы _set_card
 func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> void:
 	card_mix = false
+	_card_make = 0
 	_card_recipe = text.begins_with("Сделай")   # i18n: нет — сверка с ключом карточки
 	if Game.creative:
 		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
@@ -2874,7 +2879,7 @@ func recipe_goals() -> Array:
 	if card_text == "":
 		return out
 	if _card_recipe and card_icon > 0:
-		out.append(card_icon)
+		out.append(_card_make if _card_make > 0 else card_icon)
 	if _voyage_card_active and Game.voyage != null and is_instance_valid(player) and player.inv != null:
 		var store: int = int(Game.voyage.store_step)
 		if store != IDs.I.NONE and not out.has(store) and player.inv.count_of(store) == 0:
@@ -3025,7 +3030,7 @@ func _on_card_input(event: InputEvent) -> void:
 	# «Сделай горелку / зеркало / смеситель»: тап открывает рюкзак на нужном рецепте.
 	if _card_recipe and card_icon > 0 and player != null:
 		_card_hit.accept_event()
-		UI.open_craft(card_icon)
+		UI.open_craft(_card_make if _card_make > 0 else card_icon)
 		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return

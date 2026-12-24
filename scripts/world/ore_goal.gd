@@ -15,7 +15,10 @@ const VEIN: Dictionary = {
 	IDs.I.IRON_ORE: IDs.T.IRON_ORE,
 	IDs.I.CRYSTAL: IDs.T.CRYSTAL_ORE,
 	IDs.I.SULFUR: IDs.T.SULFUR_ORE,
+	IDs.I.SAND: IDs.T.SAND,
 }
+## Песок — не жилы, а карманы под травой у лагеря: на такой глубине (World._place_sand_pockets).
+const SAND_DEPTH: Vector2i = Vector2i(4, 14)
 ## Дальше стольких клеток от героя виденную жилу не вспоминаем: проще найти новую.
 const SEE: int = 32
 ## Поиск жилы не чаще: карточку спрашивают много раз в секунду.
@@ -220,6 +223,8 @@ static func _free_up(walls: Array[Rect2], x: int, y: int, up: int) -> bool:
 
 ## С какой глубины под травой встречается руда item в столбце x.
 static func depth_from(item: int, x: int) -> int:
+	if item == IDs.I.SAND:
+		return SAND_DEPTH.x
 	var top: int = _top(x)
 	return int(ceil(float(World.REGROW_DEPTH.get(VEIN.get(item, -1), 0.0)) * float(World.H - top)))
 
@@ -236,11 +241,13 @@ static func words(p, item: int) -> String:
 	if World.way_down(at).x >= 0:   # на острове «жилы — с глубины 8, ты на 0», а под лапами — обрыв
 		return Tr.s("вниз по лиане — жилы под землёй")
 	if seen_at(p, item) != Vector2.INF:
-		return Tr.s("жила уже видна — иди по стрелке")
+		return Tr.s("песок уже виден — иди по стрелке") if item == IDs.I.SAND else Tr.s("жила уже видна — иди по стрелке")
 	var from: int = depth_from(item, at.x)
 	var now: int = maxi(0, at.y - _top(at.x))
-	if now >= from:
+	if now >= from and (item != IDs.I.SAND or now <= SAND_DEPTH.y):
 		return Tr.s("глубина подходит — копай вбок")
 	if _way_off(p, item).x >= 0:
 		return Tr.s("здесь копать нельзя — иди по стрелке")
+	if item == IDs.I.SAND:
+		return Tr.s("карманы — у лагеря, на глубине %d–%d, ты на %d") % [SAND_DEPTH.x, SAND_DEPTH.y, now]
 	return Tr.s("жилы — с глубины %d, ты на %d") % [from, now]
