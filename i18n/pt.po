@@ -21606,6 +21606,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "A porta aprende sozinha a deixar os gatinhos entrarem e as sombras não."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Peças: %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "Falta para o projeto: %s"
 
@@ -26518,6 +26522,26 @@ msgstr "Aqui vai: %s"
 #: scripts/world/scheme_goal.gd
 msgid "Убери то, что стоит в красной клетке"
 msgstr "Tire o que está na casa vermelha"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "ou encomende por %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "A encomenda não foi aceita — os peixes voltaram"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "Na Feira o ferreiro manda peças uma vez por turno: a próxima encomenda, depois do amanhecer"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Canela, o ferreiro, mandou peças: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Canela, o ferreiro, mandou peças: %s. Não coube tudo na mochila — o resto está perto das suas patas"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

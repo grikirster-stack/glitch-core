@@ -21606,6 +21606,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "The door learns by itself to let kitties in and keep shadows out."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Parts for %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "The blueprint still needs: %s"
 
@@ -26518,6 +26522,26 @@ msgstr "Goes here: %s"
 #: scripts/world/scheme_goal.gd
 msgid "Убери то, что стоит в красной клетке"
 msgstr "Remove what is in the red cell"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "or order for %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "The order was not accepted — your fish are back"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "During the Fair the blacksmith sends parts once a shift: order again after dawn"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Ginger the Blacksmith sent parts: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Ginger the Blacksmith sent parts: %s. Not everything fit in your backpack — the rest is at your paws"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

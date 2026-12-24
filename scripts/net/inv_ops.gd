@@ -672,6 +672,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			if int(a["act"]) == Workplace.ACT_TEACH:
 				var taught: Dictionary = Workers.teach(p, int(a["arg"]))
 				return {"ok": bool(taught["ok"]), "text": String(taught["text"]), "chest": null}
+			# Детали схемы за рыбки (SchemeKit): клетки тоже нет, хост считает по призраку игрока.
+			if int(a["act"]) == SchemeKit.ACT_KIT:
+				var sent: Dictionary = SchemeKit.hand_out(p, int(a["arg"]))
+				return {"ok": bool(sent["ok"]), "text": String(sent["text"]), "chest": null}
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
 			var sampled: bool = nm is Workplace and (nm as Workplace).takes_sample()

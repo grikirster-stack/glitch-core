@@ -21586,6 +21586,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "Pintu belajar sendiri membiarkan kucing masuk dan menahan bayangan."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Bagian: %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "Rancangan masih butuh: %s"
 
@@ -26495,6 +26499,26 @@ msgstr "Tempatnya di sini: %s"
 #: scripts/world/scheme_goal.gd
 msgid "Убери то, что стоит в красной клетке"
 msgstr "Singkirkan yang ada di petak merah"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "atau pesan seharga %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "Pesanan tidak diterima — ikanmu kembali"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "Saat Bazar pandai besi mengirim bagian sekali per sif: pesan lagi setelah fajar"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Oren si pandai besi mengirim bagian: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Oren si pandai besi mengirim bagian: %s. Tidak semua muat di ransel — sisanya di dekat kakimu"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

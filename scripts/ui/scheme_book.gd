@@ -37,6 +37,9 @@ const C_MISS: Color = Color(1.0, 0.72, 0.5)
 const C_WHY: Color = Color(1.0, 0.86, 0.45)
 ## Ниже этого чертёж не сжимаем ради строки «где взять».
 const BOX_MIN: float = 96.0
+## «Нужно:» — место под слово и шаг иконки с числом.
+const NEED_W: float = 64.0
+const NEED_STEP: float = 62.0
 
 ## Нейрон «Рывка рыбака», как его пакует Neuron.pack: слева (отстаёшь) +1, сверху (рыбы мало) −1, порог 1.
 const RUSH_NEURON: int = Neuron.PACKED | ((1 - Neuron.T_MIN) << 16) | (-Neuron.W_MIN) | (-Neuron.W_MIN << 4) \
@@ -374,6 +377,15 @@ static func pages() -> Array:
 	return out
 
 
+## Страница со схемой по её названию (−1 — такой нет): призрак помнит название, а не страницу.
+static func page_titled(title: String) -> int:
+	var ps: Array = pages()
+	for i in ps.size():
+		if String(ps[i]["s"].get("title", "")) == title:
+			return i
+	return -1
+
+
 func current() -> Dictionary:
 	var ps: Array = pages()
 	return ps[clampi(page, 0, ps.size() - 1)]
@@ -616,6 +628,10 @@ func _buttons() -> Array:
 	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
 	# В мастерской (ADR-011) схема встаёт целиком — и кнопка называется по делу.
 	var list: Array = [["build", tr("Поставить схему") if Game.creative else tr("Построить по схеме")]]
+	# Чего не хватает, кузнец пришлёт за рыбки (SchemeKit).
+	var fish: int = _kit_cost(cur["s"])
+	if fish > 0:
+		list.append(["kit", tr("Детали за %s") % CityShop.price_text(fish)])
 	if building:
 		list.append(["stop", tr("Убрать") if _tall else tr("Убрать призрак")])
 	list.append(["code", tr("Код", "кнопка схемы")])
@@ -633,6 +649,14 @@ func _buttons() -> Array:
 		out.append({"id": String(e[0]), "text": String(e[1]), "r": Rect2(Vector2(x, y), Vector2(w, bh))})
 		x += w + 8.0
 	return out
+
+
+## Сколько рыбок стоят детали, которых не хватает схеме s (0 — всё есть или здесь их не заказать).
+func _kit_cost(s: Dictionary) -> int:
+	var p = UI.player
+	if p == null or not is_instance_valid(p) or not SchemeKit.open_here():
+		return 0
+	return SchemeKit.cost(SchemeKit.parts_for(s, p.inv, standing(advice_of(page))))
 
 
 ## Высота кнопок страницы: у пальца — крупнее.
@@ -717,7 +741,7 @@ func click(pos: Vector2) -> void:
 			return
 
 
-## Действия страницы: build — призрак; stop — убрать; code — старый код схемы;
+## Действия страницы: build — призрак; kit — призрак и детали за рыбки; stop — убрать; code — старый код схемы;
 ## friend_share — предпросмотр очищенной копии; share — схему в мир; del — удалить свою.
 func press(id: String) -> void:
 	var cur: Dictionary = current()
@@ -730,11 +754,16 @@ func press(id: String) -> void:
 			_share_panel = FriendSharePanel.new()
 			add_child(_share_panel)
 			_share_panel.open_send(FriendShare.scheme(cur["s"]))
-		"build":
+		"build", "kit":
 			var p = UI.player
 			if p == null or not is_instance_valid(p):
 				return
 			var s: Dictionary = cur["s"]
+			# Призрак этой схемы уже стоит — только дозаказать.
+			if id == "kit" and SchemeKit.placed(s):
+				close()
+				p.scheme_kit_buy()
+				return
 			# Редактор карты (ADR-011, этап М5): котика нет — схема идёт к курсору, клик ставит
 			# её целиком в это место, и можно ставить ещё.
 			if Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance):
@@ -767,7 +796,9 @@ func press(id: String) -> void:
 				_say(tr("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!")
 						% GhostPlan.title_shown(String(s["title"])))
 			# Чего не хватает и что мешает — сразу, а не красными рамками без слов.
-			var lack: String = lack_text(GhostPlan.missing(s, p.inv))
+			if id == "kit":
+				p.scheme_kit_buy()
+			var lack: String = lack_text(GhostPlan.missing(s, p.inv)) if id == "build" else ""
 			if lack != "":
 				Game.notify(tr("Для схемы не хватает: %s") % lack, Color(1.0, 0.86, 0.45))
 			if ghost.blocked() > 0:
@@ -1187,13 +1218,15 @@ func _draw_page(font: Font) -> void:
 	var need_at: Vector2 = Vector2(x, r.end.y - bh - 8.0 - 28.0)
 	if side:
 		var last: Rect2 = btns[btns.size() - 1]["r"]
-		need_at = Vector2(last.end.x + 18.0, r.end.y - bh + floorf((bh - 28.0) * 0.5))
+		# С «Детали за …» ряд длиннее: места справа нет — «Нужно» встаёт над кнопками.
+		if last.end.x + 18.0 + NEED_W + NEED_STEP * float(need_of(p).size()) <= r.end.x + 8.0:
+			need_at = Vector2(last.end.x + 18.0, r.end.y - bh + floorf((bh - 28.0) * 0.5))
 	var top: float = r.position.y + 46.0
 	var why: String = String(advice_of(page).get("why", ""))
 	if why != "" and not renaming():
 		draw_string(font, Vector2(x, r.position.y + 52), why, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_WHY)
 		top += 18.0
-	var bottom: float = (r.end.y - bh - 10.0) if side else (need_at.y - 8.0)
+	var bottom: float = (r.end.y - bh - 10.0) if need_at.x > x else (need_at.y - 8.0)
 	# Шаги: перенос по словам, до трёх строк; высоту считаем заранее — чертёж берёт остальное.
 	var steps_w: float = (w - floorf(w * 0.44) - 16.0) if side else w
 	var steps: Array = []
@@ -1351,7 +1384,7 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 func _draw_need(at: Vector2, font: Font, p: Dictionary, right: float) -> void:
 	var need: String = tr("Нужно:")
 	draw_string(font, at + Vector2(0, 20), need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_DIM)
-	var x: float = at.x + maxf(64.0, font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x + 10.0)
+	var x: float = at.x + maxf(NEED_W, font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x + 10.0)
 	var inv = UI.player.inv if UI.player != null and is_instance_valid(UI.player) else null
 	var nd: Dictionary = need_of(p)
 	var stands: int = standing(advice_of(page))
@@ -1364,6 +1397,6 @@ func _draw_need(at: Vector2, font: Font, p: Dictionary, right: float) -> void:
 		var enough: bool = have >= int(nd[id]) or Game.creative   # в мастерской блоки даром
 		draw_string(font, Vector2(x + 26.0, at.y + 20.0), "×%d" % int(nd[id]), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				UI.FONT["small"], C_OK if enough else C_MISS)
-		x += 62.0
+		x += NEED_STEP
 		if x > right - 56.0:
 			break
