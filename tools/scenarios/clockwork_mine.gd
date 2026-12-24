@@ -11,6 +11,8 @@ extends ScenarioBase
 ##  * «Шахтёр зовёт»: копает — тихо; докопал и встал — датчик «ЯЩИК» у его сундука пропускает луч, пианино
 ##    мяукает, лампа мигает; руду забрали — тихо. У обрыва, где мигалка пустит его снова, ложного зова нет;
 ##    страница пристраивается к уже стоящему «Заводному шахтёру»;
+##  * второй заход: герой спускается в забой, цепляясь за стенку, и не ушибается; та же страница встаёт на дно,
+##    где копать нишу уже не надо, и котик роет ещё двенадцать рядов;
 ##  * замер: PLACES мест на глубине DEEP_MIN…DEEP_MAX — сколько клеток и руды за одну установку и
 ##    сколько секунд те же клетки копал бы герой. Числа — в docs/logic.md.
 
@@ -24,6 +26,8 @@ const AIR: int = IDs.T.AIR
 const MINER: int = 3
 const LEASH: int = Balance.CLOCKWORK_LEASH
 const PLACES: int = 24
+## Глубже котик от пульта не опускается и по пещере: поводок и падение за один такт.
+const FALL: int = LEASH + ClockworkConsole.FALL_MAX
 const DEEP_MIN: int = 25
 const DEEP_MAX: int = 110
 ## Лучшая кирка (×1,8) и половина навыка копки: во столько раз герой копает быстрее простой кирки.
@@ -49,6 +53,8 @@ func run() -> void:
 	_waits()
 	clear_box(_o - Vector2i(4, 4), 52, 34)
 	await _call()
+	clear_box(_o - Vector2i(4, 4), 52, 34)
+	await _bottom()
 	clear_box(_o - Vector2i(4, 4), 52, 34)
 	_measure()
 	clear_input()
@@ -322,6 +328,73 @@ func _call() -> void:
 	lever.interact(player)
 
 
+# ------------------------------------------------------------------ НА ДНО
+
+## Забой кончился — его дно и есть ниша для второго захода (совет страницы «Заводной шахтёр»).
+func _bottom() -> void:
+	var at: Vector2i = _o + Vector2i(12, 2)
+	# От прошлой проверки стоит «Шахтёр зовёт»: новый забой — с чистого места.
+	for y in 2:
+		for x in 7:
+			remove_machine(at + Vector2i(x, y))
+	_rock(at, LEASH * 2 + 4)
+	stand_at_cell(at + Vector2i(0, 1))
+	await _build("Заводной шахтёр", at)
+	var m: ClockworkConsole = World.machines.get(at + Vector2i(3, 1)) as ClockworkConsole
+	var box: Chest = World.machines.get(at + Vector2i(4, 1)) as Chest
+	if m == null or box == null:
+		ok("«Заводной шахтёр» встал для второго захода", false)
+		return
+	_work(m)
+	var foot: Vector2i = m.cell + m.cat
+	ok("первый забой — двенадцать клеток вниз", m.cat.y == LEASH, _state(m, box))
+	_off(m, box)
+	for x in 4:
+		remove_machine(at + Vector2i(x, 0))
+	# Спуск: котик делает шаг с края, чуть падает, прижимается к стенке и прыжком цепляется за неё снова и снова.
+	var invuln: float = player.invuln
+	player.invuln = 0.0
+	player.last_fall_damage = 0.0
+	stand_at_cell(at + Vector2i(1, 1))
+	hold(KEY_D)
+	await wait_until(func() -> bool: return player.global_position.x >= float((at.x + 2) * World.TILE) + 7.0, 3.0)
+	release(KEY_D)
+	await wait_until(func() -> bool: return World.world_to_cell(player.global_position).y >= at.y + 3, 2.0)
+	hold(KEY_A)
+	var t: float = 0.0
+	while t < 12.0:
+		hold(KEY_SPACE)
+		await wait_until(func() -> bool: return player.climbing or player.on_ground, 1.0)
+		release(KEY_SPACE)
+		await wait(0.4)
+		t += 0.5
+		if player.on_ground:
+			break
+	clear_input()
+	var hurt: float = player.last_fall_damage
+	player.invuln = invuln
+	var me: Vector2i = World.world_to_cell(player.global_position)
+	ok("вниз по стенке — без ушибов", absi(me.y - foot.y) <= 1 and hurt == 0.0,
+			"котик %s, дно %s, урон %.0f, %.1f с" % [str(me), str(foot), hurt, t])
+	stand_at_cell(Vector2i(at.x + 2, foot.y))
+	player.facing = 1
+	var page: Dictionary = SchemeBook.PAGES[SchemeAdvice.page_of("Заводной шахтёр")]
+	var spot: Dictionary = GhostPlan.spot_for(player, page)
+	var busy: int = GhostPlan.fit(page, spot["at"]).x
+	ok("страница встаёт на дно: нишу копать не надо", busy == 0 and (spot["at"] as Vector2i).y == foot.y,
+			"угол %s, дно %s, занято %d" % [str(spot["at"]), str(foot), busy])
+	var top: Vector2i = (spot["at"] as Vector2i) - Vector2i(0, 1)
+	await _build("Заводной шахтёр", top)
+	m = World.machines.get(top + Vector2i(3, 1)) as ClockworkConsole
+	box = World.machines.get(top + Vector2i(4, 1)) as Chest
+	if m == null or box == null:
+		ok("на дне схема встала", false)
+		return
+	var got: Dictionary = _work(m)
+	ok("второй заход — ещё двенадцать рядов", m.cat.y == LEASH and int(got["digs"]) >= LEASH * 9, "выкопано %d, %s" % [int(got["digs"]), _state(m, box)])
+	_off(m, box)
+
+
 # ------------------------------------------------------------------ ЗАМЕР
 
 ## Сколько приносит одна установка в настоящей породе: ниша в три клетки, пульт, сундук и лента
@@ -335,6 +408,8 @@ func _measure() -> void:
 	var hero: float = 0.0
 	var deep: int = 0
 	var tries: int = 0
+	var again: int = 0
+	var rock: int = 0
 	while cells.size() < PLACES and tries < 20000:
 		tries += 1
 		var c: Vector2i = Vector2i(rng.randi_range(40, World.W - 41), rng.randi_range(12, World.H - 40))
@@ -342,8 +417,8 @@ func _measure() -> void:
 		if depth < DEEP_MIN or depth > DEEP_MAX or not _is_rock(c):
 			continue
 		var was: Dictionary = {}
-		for y in range(c.y - LEASH - 2, c.y + LEASH + 3):
-			for x in range(c.x - LEASH - 2, c.x + LEASH + 3):
+		for y in range(c.y - LEASH - 2, mini(World.H, c.y + FALL * 2 + 4)):
+			for x in range(c.x - LEASH * 2, c.x + LEASH * 2 + 1):
 				was[Vector2i(x, y)] = World.get_tile(x, y)
 		clear_cells(c + Vector2i(-1, 0), c + Vector2i(1, 0))
 		var m: ClockworkConsole = put_machine("Clockwork", c, 0) as ClockworkConsole
@@ -368,7 +443,11 @@ func _measure() -> void:
 		ores.append(ore)
 		if m.why == Why.LEASH:
 			deep += 1
+		var foot: Vector2i = m.cell + m.cat
 		_off(m, box)
+		var next: Vector2i = _second(foot)
+		again += next.x
+		rock += next.y
 		for k in was:
 			World.set_tile(k.x, k.y, was[k])
 	var n: float = float(maxi(1, cells.size()))
@@ -383,7 +462,35 @@ func _measure() -> void:
 	print("ЗАМЕР ШАХТЁРА: ", line)
 	ok("одна установка приносит от 30 клеток и 5 руды", cells.size() == PLACES and sum_cells / n >= 30.0 and sum_ore / n >= 5.0, line)
 	ok("кирка в лапах героя не хуже: с лучшей и с навыком он быстрее котика", time > hero / BEST_PICK, line)
+	var below: String = "руды %.1f, породы в нише %.1f клетки из 10" % [again / n, rock / n]
+	print("ЗАМЕР ШАХТЁРА НА ДНЕ: ", below)
+	ok("на дне своего забоя: ниша почти готова, руды не меньше пяти", again / n >= 5.0 and rock / n <= 3.0, below)
 	ok("пещеры его не держат: почти всюду он доходит до конца поводка", deep >= roundi(PLACES * 0.8), line)
+
+
+## Второй заход: зеркальная страница на дне забоя, в клетке foot встал котик. Ответ — руда в сундуке и сколько
+## клеток породы пришлось убрать из ниши 5 на 2.
+func _second(foot: Vector2i) -> Vector2i:
+	var left: int = foot.x
+	var rock: int = 99
+	for shift in 5:
+		var n: int = 0
+		for y in 2:
+			for x in 5:
+				n += int(World.is_solid_cell(Vector2i(foot.x - shift + x, foot.y - y)))
+		if n < rock:
+			rock = n
+			left = foot.x - shift
+	clear_cells(Vector2i(left, foot.y - 1), Vector2i(left + 4, foot.y))
+	var m: ClockworkConsole = put_machine("Clockwork", Vector2i(left + 1, foot.y), 0) as ClockworkConsole
+	var box: Chest = _supply(m)
+	m.set_starter(MINER)
+	_work(m)
+	var ore: int = 0
+	for id in [IDs.I.COPPER_ORE, IDs.I.IRON_ORE, IDs.I.COAL, IDs.I.CRYSTAL]:
+		ore += chest_count(box, id)
+	_off(m, box)
+	return Vector2i(ore, rock)
 
 
 func _is_rock(c: Vector2i) -> bool:
