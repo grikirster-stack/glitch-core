@@ -767,6 +767,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 					or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
 				res["text"] = FAR_MACHINE
 				return res
+			# Пульт и ящик соседа по ярмарке (FairYards) — его: ленту и заказ игрок не правит.
+			if nm.permanent and not nm is FishPail and Game.fair.sites.site_at(nc) != 0:
+				res["text"] = FAR_MACHINE
+				return res
 			if nm is FishPail and int(a["act"]) == FishPail.ACT_PUT:
 				res["ok"] = (nm as FishPail).deposit(p, int(a["arg"]))
 				return res

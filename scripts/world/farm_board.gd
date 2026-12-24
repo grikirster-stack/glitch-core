@@ -890,7 +890,9 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			nick += [Tr.s(" (бот, рыбак)"), Tr.s(" (бот, рыбак, пруд больше)"),
 					Tr.s(" (бот, рыбак, почта)"), Tr.s(" (бот, рыбак, почта, свет)")][Game.fair.sites.fisher_level()]
 		elif id == Fair.MERCHANT:
-			nick += Tr.s(" (бот, торговля, сад больше)") if Game.fair.sites.shop_grown() else Tr.s(" (бот, торговля)")
+			# И по шагу роста Ириски (FairYards.shop_level): сад, пекарня.
+			nick += [Tr.s(" (бот, торговля)"), Tr.s(" (бот, торговля, сад больше)"),
+					Tr.s(" (бот, торговля, пекарня)")][Game.fair.sites.shop_level()]
 		elif r["away"]:
 			nick += Tr.s(" (нет в сети)")
 		var cell: Vector2i = Game.fair.sites.lots.get(id, r["bank"])

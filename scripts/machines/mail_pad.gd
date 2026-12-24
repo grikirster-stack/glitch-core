@@ -534,14 +534,17 @@ func mark_lift() -> float:
 	return (34.0 + ROW_H * float(orders.size()) + 6.0) if _board_shown() else 28.0
 
 
-## Доску видно, когда герой этого экрана рядом (не дальше MAIL_BOARD_CELLS клеток).
+## Доску видно, когда герой этого экрана рядом (не дальше MAIL_BOARD_CELLS клеток). Доску соседа-бота —
+## только вплотную (MAIL_BOARD_BOT): у Ириски за ней пряталась заводная пекарня, которую игрок подсматривает.
 func _board_shown() -> bool:
 	if orders.is_empty():
 		return false
 	var me = Game.player
 	if me == null or not is_instance_valid(me):
 		return false
-	return (me as Node2D).global_position.distance_to(global_position) <= float(Balance.MAIL_BOARD_CELLS * World.TILE)
+	var cells: int = Balance.MAIL_BOARD_BOT if owner_uid in [NetCodec.FAIR_FISHER_UID, NetCodec.FAIR_TRADER_UID] \
+			else Balance.MAIL_BOARD_CELLS
+	return (me as Node2D).global_position.distance_to(global_position) <= float(cells * World.TILE)
 
 
 func _draw() -> void:

@@ -21542,6 +21542,11 @@ msgstr "Put one kind of thing in the chest and order it in the box. Many kinds? 
 msgid "В сундук клади только лакомства: вишни, яблоки, кокосы, грибы, шишки."
 msgstr "Put only treats in the chest: cherries, apples, coconuts, mushrooms, cones."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади только плоды: котик возьмёт четыре и отнесёт в печку."
+msgstr "Put only fruit in the chest: the kitty takes four and carries them to the oven."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "The notebook already has %d of your blueprints — delete one to make room."
@@ -21756,6 +21761,12 @@ msgstr "Took the ore? Put the blueprint on the pit floor, the niche there is rea
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
+msgid "Заводная пекарня"
+msgstr "Clockwork bakery"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Clockwork spy"
 
@@ -21773,6 +21784,11 @@ msgstr "Clockwork guard"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Clockwork miner"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Закажи пироги в ящике над печкой. Муку, яйца и уголь положи в печку сам."
+msgstr "Order pies in the box above the oven. Put flour, eggs and coal into the oven yourself."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21850,6 +21866,11 @@ msgstr "Blueprint name"
 #: scripts/ui/scheme_book.gd
 msgid "Имя схемы осталось прежним."
 msgstr "The blueprint name stays the same."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Испёкся пирог — лёг в ящик. Заказ набран — луч погас, и котик ждёт."
+msgstr "A baked pie drops into the box. Order filled: the beam goes out and the kitty waits."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -22175,6 +22196,11 @@ msgstr "The piano meows and passes the beam on — into the firework launcher."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пироги кончились — заводной котик сам несёт плоды в печку."
+msgstr "Out of pies? The clockwork kitty carries fruit to the oven on its own."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Подойдёшь — откроется"
 msgstr "Walk up, it opens"
 
@@ -22241,6 +22267,11 @@ msgstr "Ghost removed."
 #: scripts/ui/scheme_book.gd
 msgid "Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
 msgstr "The ghost doesn't fit: red squares are taken (%d). Clear them or stand in an open spot"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Прилавок рядом продаёт пироги прямо из ящика — с третьей звезды хозяйства."
+msgstr "A stall nearby sells pies straight from the box — from the farm’s third star."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23850,6 +23881,10 @@ msgstr " (fishing bot, bigger pond)"
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (trade bot)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля, пекарня)"
+msgstr " (trade bot, bakery)"
 
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля, сад больше)"
@@ -26361,6 +26396,10 @@ msgstr "There’s no room above ground for two farms."
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
 msgstr "Wait until night to raid."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: завела пекарню с заводным котиком — сходи подсмотри!"
+msgstr "Toffee isn’t giving up: she opened a bakery with a clockwork kitty — go take a peek!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."

@@ -6,7 +6,7 @@ extends ScenarioBase
 ##  * игрок впереди одну смену — боты не растут; отстал от Снежка — его счёт сбрасывается;
 ##  * Ириска позади две смены, но на месте её дерева камень — не сажает и камень не трогает;
 ##    камень убрали — сажает у корзины дерево и цветочный куст, всем строка, в журнале — «сад
-##    больше»; сборщик носит их плоды в её сундук;
+##    больше»; сборщик носит их плоды в её сундук; второй рост — заводная пекарня (fair_rival_bakery);
 ##  * две закрытые смены подряд впереди — Снежок углубляет пруд (шестнадцать мест) и сажает
 ##    вторую яблоню; всем участникам строка, в журнале — «пруд больше»;
 ##  * под чашей что-то лежит — не строит и чужого не трогает, пробует на следующем рассвете;
@@ -21,7 +21,6 @@ extends ScenarioBase
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const GROWN: String = "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
-const SHOP_GROWN: String = "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
 
 var _uid: int = 0
 var _lake: Vector2i = Vector2i.ZERO
@@ -86,12 +85,13 @@ func run() -> void:
 	await _grows_further()
 	ok("пруд растёт один раз: дно не опускается дальше", World.get_tile_v(_lake + Vector2i(6, Fair.Sites.FLOOR + 1)) == IDs.T.PLANKS
 			and World.get_tile_v(_lake + Vector2i(6, Fair.Sites.FLOOR + 2)) == IDs.T.AIR and _trees() == 2)
-	ok("сад Ириски — тоже один раз и после загрузки мира", Game.fair.sites.shop_grown() and _trees(Fair.MERCHANT) == 5)
+	ok("сад Ириски — тоже один раз и после загрузки мира; второй её рост — пекарня", Game.fair.sites.shop_level() == 2
+			and _trees(Fair.MERCHANT) == 5, "шаг %d, растений %d" % [Game.fair.sites.shop_level(), _trees(Fair.MERCHANT)])
 	var wide: PackedStringArray = []
 	var language: String = Tr.language()
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
-		for line in [SHOP_GROWN] + Fair.FISHER_GROWS:
+		for line in Fair.TRADER_GROWS + Fair.FISHER_GROWS:
 			var shown: String = Tr.shown(Tr.word(line))
 			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
 				wide.append("%s: %s" % [lang, shown])

@@ -12,7 +12,7 @@ extends ScenarioBase
 
 ## Блоки страниц, которые кузнец не присылает: постройки двора, взрывчатка и нейрон.
 const HAND: Array[int] = [IDs.I.WORK_ROD, IDs.I.WORKBENCH, IDs.I.FISH_PAIL, IDs.I.CHEST, IDs.I.ORDER_BOX, IDs.I.STALL,
-		IDs.I.NEURON, IDs.I.DYNAMITE, IDs.I.WORM_FEEDER]
+		IDs.I.NEURON, IDs.I.DYNAMITE, IDs.I.WORM_FEEDER, IDs.I.OVEN]
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 
