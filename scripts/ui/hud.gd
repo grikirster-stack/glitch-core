@@ -1390,8 +1390,8 @@ func _hint_for(_pos: Vector2) -> String:
 		if owner < 0:
 			return tr(HINT_HOUSE_HOME)
 		return tr(HINT_HOUSE_SHOP if HouseInterior.snow_shop(door) else HINT_HOUSE_IN) % Village.shown_name(owner)
-	# Котолёт: дверца рядом — сесть.
-	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
+	# Котолёт: дверца рядом — сесть (доска склада или сундук могут быть ближе).
+	if player.rocket_entry() != null:
 		return tr(HINT_ROCKET_IN)
 	# Курсор (на телефоне — последний тап) прямо на своей постройке: речь о ней, что бы ни
 	# было вокруг. Рыбка у берега и «как плыть» раньше закрывали плашку «Забрать» у удочки,
