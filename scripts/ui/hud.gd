@@ -3132,9 +3132,11 @@ func _on_card_input(event: InputEvent) -> void:
 		_card_hit.accept_event()
 		UI.toggle_schemes(_card_scheme)
 		return
-	# «Научи работника»: тап открывает доску хозяйства на строке «Научить».
+	# «Научи работника» и «Соседи зовут на ярмарку»: тап открывает доску хозяйства на нужной кнопке.
 	if _card_board != "" and player != null:
 		_card_hit.accept_event()
+		if _card_board == "fair":
+			FarmGoal.fair_opened(player)
 		UI.open_farm_page()
 		UI.journal.show_farm_row(_card_board)
 		return

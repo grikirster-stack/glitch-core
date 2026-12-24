@@ -16660,6 +16660,10 @@ msgid "Поехали!"
 msgstr "Hadi gidelim!"
 
 #: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — нажми что-нибудь"
+msgstr "Dünya seni bekliyor — bir şeye bas"
+
+#: scripts/ui/focus_hold.gd
 msgid "Мир ждёт тебя — щёлкни по игре"
 msgstr "Dünya seni bekliyor — oyuna tıkla"
 
@@ -19487,6 +19491,7 @@ msgid "Котят спасено: {n}"
 msgstr "Kurtarılan yavru: {n}"
 
 #: scripts/ui/journal_panel.gd
+#: scripts/world/farm_goal.gd
 msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
 msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı? Katılım kalıcıdır."
 
@@ -24648,8 +24653,8 @@ msgid "Рекорд"
 msgstr "Rekor"
 
 #: scripts/world/farm_board.gd
-msgid "Рекорд дня: +%s"
-msgstr "En iyi gün: +%s"
+msgid "Рекорд дня: +%s после зарплат"
+msgstr "En iyi gün: ücretlerden sonra +%s"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
@@ -25383,6 +25388,10 @@ msgid "Собери цветы"
 msgstr "Çiçek topla"
 
 #: scripts/world/farm_goal.gd
+msgid "Соседи зовут на ярмарку"
+msgstr "Komşular seni panayıra çağırıyor"
+
+#: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"
 msgstr "Sandık çalışma yerine en fazla %d kare uzakta olsun"
 
@@ -25401,6 +25410,10 @@ msgstr "Olta, kütük ve bakır külçeden yapılır"
 #: scripts/world/farm_goal.gd
 msgid "Чертёж «%s» и подарок"
 msgstr "“%s” planı ve bir hediye"
+
+#: scripts/world/farm_goal.gd
+msgid "Ярмарка соседей"
+msgstr "Komşu panayırı"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

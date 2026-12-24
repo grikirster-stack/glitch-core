@@ -16660,6 +16660,10 @@ msgid "Поехали!"
 msgstr "¡Vamos!"
 
 #: scripts/ui/focus_hold.gd
+msgid "Мир ждёт тебя — нажми что-нибудь"
+msgstr "El mundo te espera: pulsa cualquier cosa"
+
+#: scripts/ui/focus_hold.gd
 msgid "Мир ждёт тебя — щёлкни по игре"
 msgstr "El mundo te espera: haz clic en el juego"
 
@@ -19487,6 +19491,7 @@ msgid "Котят спасено: {n}"
 msgstr "Mininos rescatados: {n}"
 
 #: scripts/ui/journal_panel.gd
+#: scripts/world/farm_goal.gd
 msgid "Кто больше рыбок за смену — ты или соседи? Вступают насовсем."
 msgstr "¿Quién gana más peces por turno, tú o tus vecinos? Es para siempre."
 
@@ -24648,8 +24653,8 @@ msgid "Рекорд"
 msgstr "Récord"
 
 #: scripts/world/farm_board.gd
-msgid "Рекорд дня: +%s"
-msgstr "Mejor día: +%s"
+msgid "Рекорд дня: +%s после зарплат"
+msgstr "Mejor día: +%s tras los sueldos"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
@@ -25383,6 +25388,10 @@ msgid "Собери цветы"
 msgstr "Junta flores"
 
 #: scripts/world/farm_goal.gd
+msgid "Соседи зовут на ярмарку"
+msgstr "Los vecinos te invitan a la feria"
+
+#: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"
 msgstr "El cofre, a menos de %d bloques del lugar de trabajo"
 
@@ -25401,6 +25410,10 @@ msgstr "La caña se hace con troncos y un lingote de cobre"
 #: scripts/world/farm_goal.gd
 msgid "Чертёж «%s» и подарок"
 msgstr "Plano «%s» y un regalo"
+
+#: scripts/world/farm_goal.gd
+msgid "Ярмарка соседей"
+msgstr "Feria de vecinos"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

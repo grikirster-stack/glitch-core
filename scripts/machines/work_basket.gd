@@ -52,13 +52,17 @@ func setup_word() -> String:
 
 
 ## Ближайшее растение с плодами не дальше BASKET_REACH клеток (номер в World.plants; −1 — нет).
-## Плод, что заказан в ящике заказа рядом и уже набран, корзина не берёт (_order_skip).
+## Плод, что заказан в ящике заказа рядом и уже набран, корзина не берёт (_order_skip). Плод,
+## которому рядом нет места, — только когда другого спелого нет: ягода у корня, которую ящик не
+## берёт, не держит корзину, пока дальше висит заказанная вишня.
 func _ripe_plant() -> int:
 	Game._ensure_flora()
 	_order_skip = false
 	var full: Dictionary = {}   # плод → заказ на него набран (на один поиск)
+	var fits: Dictionary = {}   # плод → рядом есть куда его положить (на один поиск)
 	var best: int = -1
 	var best_d: int = 1 << 30
+	var best_fits: bool = false
 	var flora_n: int = Game.flora.size()
 	for i in plant_scan():
 		if i >= flora_n or int(Game.flora[i]) <= 0:
@@ -74,13 +78,16 @@ func _ripe_plant() -> int:
 		var item: int = int(Game._plant_info(i)["item"])
 		if not full.has(item):
 			full[item] = order_left(item) == 0
+			fits[item] = chest_for(item) != null
 		if bool(full[item]):
 			_order_skip = true
 			continue
 		var d: int = dc.x * dc.x + dc.y * dc.y
-		if d < best_d:
+		var room: bool = bool(fits[item])
+		if (room and not best_fits) or (room == best_fits and d < best_d):
 			best_d = d
 			best = i
+			best_fits = room
 	return best
 
 
@@ -120,6 +127,10 @@ func work_why() -> int:
 	if chest_for(int(Game._plant_info(i)["item"])) == null:
 		return Why.CHEST_FULL
 	return Why.NONE
+
+
+func _not_ordered() -> bool:
+	return _found_i >= 0 and order_left(int(Game._plant_info(_found_i)["item"])) < 0
 
 
 func _start_trip() -> void:

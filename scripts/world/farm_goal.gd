@@ -30,6 +30,10 @@ extends RefCounted
 ## И учёба: в записи 24.12.2026 в копилках лежало 45 рыбок, звезда работнику стоит восемь, а за пятнадцать
 ## дней игры никто не учён — строка «Научить» ждёт в журнале. Рыбок хватает — карточка зовёт и открывает её.
 ##
+## И ярмарка соседей: в мире, где вступают по желанию, о ней говорила одна строка ленты за всю игру.
+## В записи 24.12.2026 двор ребёнка пять дней подряд приносил рыбки, а в ярмарку не вошёл: карточка о
+## ней молчала. Вступать или нет — решает он сам: карточка только открывает журнал.
+##
 ## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
 ## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
 ## сундук у корзины и прилавок (на сорок пятой минуте) он нашёл сам.
@@ -61,7 +65,9 @@ const MAKE: Dictionary = {
 }
 
 ## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
-const START: Array[int] = [SCHOOL, IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
+## Учёба и ярмарка — первыми: новичок их не увидит (обе ждут двора, который уже зарабатывает сам), а по
+## пять минут на каждую постройку до них ребёнок не доигрывал.
+const START: Array[int] = [SCHOOL, FAIR, IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
 ## Не вещь, а страница тетради: схема, которая поможет тому, что уже построено (SchemeGoal).
 const SCHEME: int = -7
 ## И не вещь, а строка «Научить» на доске хозяйства: первая звезда работника (Workers.teach). Она первая в
@@ -70,6 +76,9 @@ const SCHOOL: int = -9
 ## Места очереди, которые не строят, а читают (E у терминала): в лагере и в неглубоких руинах.
 const CAMP_TERMINAL: int = -101
 const RUIN_TERMINAL: int = -102
+## И приглашение на ярмарку: раз в день и не больше FAIR_TIMES раз за игру.
+const FAIR: int = -103
+const FAIR_TIMES: int = 3
 const PUT: Dictionary = {
 	IDs.I.WORK_ROD: "Поставь удочку у озера",   # i18n: таблица
 	IDs.I.STALL: "Поставь прилавок у базы",   # i18n: таблица
@@ -205,7 +214,13 @@ static func _pick(p) -> int:
 		if item >= 0 and item != IDs.I.WORK_ROD and item != IDs.I.STALL \
 				and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			continue
+		if item == FAIR and not _fair_turn(p):
+			continue
 		if not _has_place(p, item) and not _first_step(p, item).is_empty():
+			if item == FAIR:
+				var st: Dictionary = Farm.state(WormPets.uid_of(p))
+				st["fair_cards"] = int(st["fair_cards"]) + 1
+				st["fair_card_day"] = Game.day_number
 			return item
 	return IDs.I.NONE
 
@@ -215,6 +230,8 @@ static func _has_place(p, item: int) -> bool:
 	match item:
 		CAMP_TERMINAL, RUIN_TERMINAL:
 			return _terminal(item).x < 0
+		FAIR:
+			return not _fair_calls(p)
 		IDs.I.STALL:
 			return not (FarmBoard.own(p)["stalls"] as Array).is_empty()
 		IDs.I.MAIL_PAD:
@@ -231,6 +248,10 @@ static func _first_step(p, item: int) -> Dictionary:
 		return _read_step(item)
 	if item == SCHOOL:
 		return _school_step(p)
+	if item == FAIR:
+		return {"item": IDs.I.NONE, "text": "Соседи зовут на ярмарку", "title": "Ярмарка соседей", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
+				"at": Vector2.INF, "done": 0, "board": "fair",
+				"detail": "%s · %s" % [Tr.s("Нажми на карточку"), Tr.s("Кто больше рыбок за смену — ты или соседи? Вступают насовсем.")]}
 	if item == IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 		return _meet()
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
@@ -269,6 +290,34 @@ static func _school_step(p) -> Dictionary:
 	var gain: String = Tr.s("%s станет быстрее: %d %s из копилок") % [w.worker_name(), price, Tr.n(price, ["рыбка", "рыбки", "рыбок"])]
 	return {"item": IDs.I.NONE, "text": "Научи работника", "title": "Рыбок хватает на учёбу", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
 			"at": Vector2.INF, "done": 0, "board": "teach", "detail": "%s · %s" % [Tr.s("Нажми на карточку"), gain]}
+
+
+## Можно ли звать героя p на ярмарку: в неё вступают по желанию (Rule.OPEN), двор за прошлую смену сам
+## принёс, сколько нужно (как у строки NeighborFair.invite_line), а хозяин ещё не вошёл. Дворы и книгу
+## рыбок знает хост: у клиента сети карточка молчит.
+static func _fair_calls(p) -> bool:
+	if not Net.is_authority() or not Game.fair.available() or Game.fair_rule != Game.NeighborFair.Rule.OPEN:
+		return false
+	var uid: int = WormPets.uid_of(p)
+	return uid >= 0 and Game.farm.has(uid) and not Game.fair.takes_part(uid) \
+			and Farm.led_income(Farm.ledger_of(p), "was") >= Game.NeighborFair.FOCUS_MIN
+
+
+static func _fair_turn(p) -> bool:
+	if not _fair_calls(p):
+		return false
+	var st: Dictionary = Farm.state(WormPets.uid_of(p))
+	return int(st["fair_cards"]) < FAIR_TIMES and int(st["fair_card_day"]) != Game.day_number
+
+
+## Журнал с карточки открыли: приглашение прочитано, больше не зовём — решение за хозяином.
+static func fair_opened(p) -> void:
+	if not Net.is_authority():
+		return
+	Farm.state(WormPets.uid_of(p))["fair_cards"] = FAIR_TIMES
+	if _offer == FAIR:
+		_offer_turn = START.find(FAIR) + 1
+		_offer = IDs.I.NONE
 
 
 ## Рецепт прилавка закрыт, пока жителям никто не помог, а сказать об этом было некому: в записи игры
