@@ -7065,6 +7065,7 @@ msgid "E — положить {pail_step} рыбок из кошелька (вм
 msgstr "E adds {pail_step} fish from your purse (holds {pail_cap}). Workers bring their earnings here"
 
 #: scripts/core/item_notes.gd
+#: scripts/ui/hud.gd
 msgid "{list} и ещё {n}"
 msgstr "{list} and {n} more"
 
@@ -8709,6 +8710,7 @@ msgid "свари в котле по секретному рецепту это�
 msgstr "brew it in a cauldron by this world's secret recipe"
 
 #: scripts/core/item_notes.gd
+#: scripts/world/voyage.gd
 msgid "сделай лапками: %s"
 msgstr "make by paw: %s"
 
@@ -17258,6 +17260,10 @@ msgid "Гондола едет… прыжок — выпрыгнуть"
 msgstr "The gondola is moving… jump — jump out"
 
 #: scripts/ui/hud.gd
+msgid "Горелка стоит: светит красный луч"
+msgstr "Burner is off: a red beam is on it"
+
+#: scripts/ui/hud.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "The bed grows under a white beam"
 
@@ -17375,6 +17381,10 @@ msgstr "Pick up your bag"
 msgctxt "плашка"
 msgid "Забрать"
 msgstr "Pick up"
+
+#: scripts/ui/hud.gd
+msgid "Забрать · Стоит по лучу"
+msgstr "Pick up · Stopped by beam"
 
 #: scripts/ui/hud.gd
 msgid "Забрать · Тап — сменить топливо"
@@ -17618,6 +17628,11 @@ msgstr "The ninja is cursed: click a star to bat it back"
 #: scripts/ui/hud.gd
 msgid "Ночь: свет гаснет"
 msgstr "Night: the light is fading"
+
+#: scripts/ui/hud.gd
+#: scripts/world/farm_goal.gd
+msgid "Освободи место в рюкзаке"
+msgstr "Make room in your backpack"
 
 #: scripts/ui/hud.gd
 msgid "Оставь прямой проход для луча"
@@ -21404,6 +21419,11 @@ msgstr "Online, set the sensor to “STRANGER”: a raider takes one fish, not t
 msgid "В сундук клади один вид вещей и закажи его в ящике. Вещей много — покажи котику «берёт»."
 msgstr "Put one kind of thing in the chest and order it in the box. Many kinds? Set “takes”."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади только лакомства: вишни, яблоки, кокосы, грибы, шишки."
+msgstr "Put only treats in the chest: cherries, apples, coconuts, mushrooms, cones."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "The notebook already has %d of your blueprints — delete one to make room."
@@ -21503,6 +21523,11 @@ msgstr "The main ember shines into the door through two shutters. E on a shutter
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Горелка на ночь"
+msgstr "Night burner"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Гости ночи"
 msgstr "Night visitors"
 
@@ -21576,6 +21601,11 @@ msgstr "The blueprint still needs: %s"
 #: scripts/ui/scheme_book.gd
 msgid "Днём копим солнце — ночью верстак работает под белым лучом."
 msgstr "Save up sun by day — at night the workbench runs under a white beam."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Днём огонёк велит горелке стоять, ночью она светит сама."
+msgstr "By day the Ember tells the Burner to stop; at night it shines by itself."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21741,6 +21771,16 @@ msgstr "The bank is full: “meow!”, and the lamp glows until you take the fis
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Кормушка полна — раздатчик ждёт, и ничего не пропадает."
+msgstr "When the Feeder is full, the Dispenser waits and nothing is wasted."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Кормушка — у норы. Раздатчик — носиком к ней, сундук — на нём сверху."
+msgstr "Feeder by the burrow. Dispenser’s nozzle faces it, chest on top."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Котик докопал — пианино мяукает, лампа мигает: забери руду."
 msgstr "The kitty is done digging — the piano meows, the lamp blinks: collect the ore."
 
@@ -21753,6 +21793,11 @@ msgstr "The kitty digs a pit row by row on its own — the ore goes into the che
 #: scripts/ui/scheme_book.gd
 msgid "Красный луч на копилке — замок. Тени унесут за ночь две рыбки, а не пять."
 msgstr "A red beam on the bank is a lock. Shadows take two fish a night, not five."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Красный луч огонька для горелки — «стой»: пламя гаснет, уголь ждёт в топке."
+msgstr "An Ember’s red beam tells the Burner “stop”: the flame goes out, the coal waits."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21928,6 +21973,11 @@ msgstr "The ember shines through the plate into the door."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Огонёк ставь под открытым небом: днём он горит от солнца даром."
+msgstr "Put the Ember under open sky: by day it burns on sunlight for free."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Огонёк — носиком к двери (ПКМ поворачивает)."
 msgstr "Ember — nozzle toward the door (right click turns it)."
 
@@ -21955,6 +22005,11 @@ msgstr "Ember → plate → neuron → door. Neuron nozzle — to the door (righ
 #: scripts/ui/scheme_book.gd
 msgid "Одна лампа: красная — копилка полна, зелёная — заказ не набран."
 msgstr "One lamp: red — the fish bank is full, green — the order isn’t filled."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Одно лакомство — один рейс за рудой. На ночь положи в огонёк уголь."
+msgstr "One treat is one trip for ore. Put coal in the Ember for the night."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22088,6 +22143,11 @@ msgstr "The dispenser takes an item from the chest beside it and throws it forwa
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Раздатчик сам кладёт лакомства в кормушку — червь не засыпает."
+msgstr "The Dispenser fills the Feeder with treats, so the worm stays awake."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Рыбки больше не влезают — пианино мяукает, лампа горит."
 msgstr "No more fish fit in: the piano meows, the lamp glows."
 
@@ -22168,6 +22228,11 @@ msgstr "Order first"
 #: scripts/ui/scheme_book.gd
 msgid "Соперник впереди"
 msgstr "Rival ahead"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Стемнело — датчик «ДЕНЬ» гасит луч, и горелка загорается сама."
+msgstr "When it gets dark, the “DAY” sensor cuts the beam and the Burner lights up."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22280,6 +22345,11 @@ msgstr "Remove ghost"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Углей за сутки уйдёт втрое меньше. Сундук рядом сам кладёт их в топку."
+msgstr "It uses a third of the coal per day. A chest next to it feeds the coal in."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Утром посмотри на число: гостей много — пора ставить сторожа или замок."
 msgstr "Check the number in the morning: many visitors means it’s time for a guard or a lock."
 
@@ -22302,6 +22372,11 @@ msgstr "A trick: a third “NOT” shutter with a trap lever locks it."
 #: scripts/ui/scheme_book.gd
 msgid "Хозяину и работникам замок не мешает. На ночь положи в огонёк уголь."
 msgstr "The lock doesn’t bother you or your workers. Put coal in the ember for the night."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Червь сыт"
+msgstr "Well-fed worm"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -24995,10 +25070,6 @@ msgid "Нужное лежит на земле · лишнее возьми в �
 msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
 
 #: scripts/world/farm_goal.gd
-msgid "Освободи место в рюкзаке"
-msgstr "Make room in your backpack"
-
-#: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
 msgstr "Stump needs a chest"
 
@@ -26295,6 +26366,10 @@ msgid "песок уже виден — иди по стрелке"
 msgstr "sand already spotted — follow the arrow"
 
 #: scripts/world/scheme_advice.gd
+msgid "Горелка жжёт топливо и днём. Луч огонька включит её на ночь."
+msgstr "The Burner wastes fuel by day. An Ember’s beam can keep it for the night."
+
+#: scripts/world/scheme_advice.gd
 msgid "Журнал → «Тетрадь схем»"
 msgstr "Journal → “Blueprint notebook”"
 
@@ -26337,6 +26412,10 @@ msgstr "You are deep: lots of ore here, and the kitty can dig it for you."
 #: scripts/world/scheme_advice.gd
 msgid "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу."
 msgstr "You are behind at the fair. A beam will call the seller at once."
+
+#: scripts/world/scheme_advice.gd
+msgid "Червь спит голодный. Лакомства даст раздатчик."
+msgstr "The worm sleeps hungry. A Dispenser can feed it."
 
 #: scripts/world/scheme_advice.gd
 msgid "тетрадь схем, [N]"
