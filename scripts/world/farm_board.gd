@@ -187,7 +187,7 @@ static func build(hero) -> Dictionary:
 			var c: Vector2i = r["cell"]
 			r["where"] = where_text(hero, c)
 			called.append({"key": call_key(r), "name": String(r["name"]), "text": String(r["text"]),
-					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c})
+					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c, "daily": bool(r.get("daily", false))})
 	var out: Dictionary = {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
 			"summary": _summary(hero, empty, sections, stall, pails, hired)}
 	if trial_available:
@@ -637,6 +637,10 @@ static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 			[status, cash[0], cash[1], cash[2], cash[3], _signed_fish(int(scored["net"]))]))
 	if not me["ready"]:
 		return rows
+	# Смену уже доиграли и загрузили снова (FairFirst): прогноз и советы «до обгона» обещали бы не то.
+	if me.has("first_run"):
+		rows.append(_info(Tr.s("Эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк. Сегодня можно спокойно строить.") % me["first_run"]))
+		return rows
 	rows.append(_info(Tr.s("Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d.") %
 			[scored["score"], scored["counted"], scored["gross"], scored["bonus"]]))
 	# Ни разу не сработала — молчим: что это такое, говорит правило внизу раздела.
@@ -783,8 +787,9 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		if int(r["id"]) == target:
 			opponent = r
 			break
-	var round_hint: Array = _fair_round_hint(me, opponent, focus, places, stall, pad)
-	if me["ready"] and round_hint.is_empty():
+	var again: bool = me.has("first_run")
+	var round_hint: Array = [] if again else _fair_round_hint(me, opponent, focus, places, stall, pad)
+	if me["ready"] and round_hint.is_empty() and not again:
 		var rank_hint: String = _fair_rank_hint(me, ranks, focus, stall, pad)
 		if rank_hint != "":
 			rows.append(_info(rank_hint))
@@ -1259,8 +1264,11 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 		var tip: String = Tr.shown(w.advice())
 		if tip != "":
 			doing = "%s. %s" % [doing, Tr.cap(tip)]
-		rows.append(_row(icon, "%s · %s" % [w.tag_name(), w.place_name()], doing, work_mark(w),
-				work_num(w), w.cell))
+		var row: Dictionary = _row(icon, "%s · %s" % [w.tag_name(), w.place_name()], doing, work_mark(w),
+				work_num(w), w.cell)
+		# Класть некуда — затор мигает: дозрел плод — зов, плодов нет — тишина. Звенит он раз в день.
+		row["daily"] = w.state == Workplace.St.IDLE and w.why == Workplace.Why.CHEST_FULL
+		rows.append(row)
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
 	var school: Dictionary = _school(places)

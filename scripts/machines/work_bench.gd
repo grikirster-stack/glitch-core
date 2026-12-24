@@ -591,7 +591,7 @@ func _why_word() -> String:
 		Why.CHEST_FULL:
 			# Рядом только ящик заказа, а образец в нём не заказан (или ящик забит): сундука нет.
 			if only_order_boxes():
-				return Tr.word("ждёт: ящик это не берёт")
+				return Tr.word("ждёт: ящик не берёт — поставь сундук рядом")
 	return super()
 
 

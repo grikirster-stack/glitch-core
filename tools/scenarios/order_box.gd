@@ -414,8 +414,8 @@ func _bench() -> void:
 	Stall.chest_take(box, IDs.I.GLASS, box.have(IDs.I.GLASS))
 	_fill(box, IDs.I.SAND, 4)
 	var stuck: bool = await wait_until(func() -> bool: return bench.state == Workplace.St.IDLE and bench.why == Workplace.Why.CHEST_FULL, 4.0)
-	ok("из хранилищ рядом — один ящик заказа, стекло в нём не заказано: «ящик это не берёт», песок цел", stuck
-			and bench.only_order_boxes() and bench.status_line().contains("ящик это не берёт") and bench.why_short() == "ящик не берёт"
+	ok("из хранилищ рядом — один ящик заказа, стекло в нём не заказано: «поставь сундук рядом», песок цел", stuck
+			and bench.only_order_boxes() and bench.status_line().contains("ящик не берёт — поставь сундук рядом") and bench.why_short() == "ящик не берёт"
 			and box.have(IDs.I.SAND) == 4, bench.status_line())
 	World.machines[chest.cell] = chest
 	_empty(box)

@@ -13742,8 +13742,8 @@ msgstr "espera: la fruta aún madura"
 #: scripts/machines/work_basket.gd
 #: scripts/machines/work_bench.gd
 #: scripts/machines/work_lumber.gd
-msgid "ждёт: ящик это не берёт"
-msgstr "espera: la caja no acepta eso"
+msgid "ждёт: ящик не берёт — поставь сундук рядом"
+msgstr "espera: la caja no acepta eso; pon un cofre cerca"
 
 #: scripts/machines/work_basket.gd
 msgid "корзина"
@@ -24789,6 +24789,10 @@ msgid "Чтобы не проиграть раунд: %s. При тех же з�
 msgstr "Para no perder: %s. Con los mismos sueldos y el mismo bono del rival."
 
 #: scripts/world/farm_board.gd
+msgid "Эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк. Сегодня можно спокойно строить."
+msgstr "Este turno ya se jugó. Contará el primer resultado: %d pts. Hoy puedes construir con calma."
+
+#: scripts/world/farm_board.gd
 msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
 msgstr "Esto es práctica: tu rival es mucho más débil y no da bandera."
 
@@ -26498,6 +26502,14 @@ msgstr "Feria · nuevo récord de la granja: %d pts de promedio en tres turnos. 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
 msgstr "Feria · mientras no estabas: turnos contados: %d, puntos: %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк."
+msgstr "Feria · este turno ya se jugó. Contará el primer resultado: %d pts."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт — первый итог: %d очк."
+msgstr "Feria · este turno ya se jugó. Cuenta el primer resultado: %d pts."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

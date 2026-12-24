@@ -13725,8 +13725,8 @@ msgstr "menunggu: buah belum matang"
 #: scripts/machines/work_basket.gd
 #: scripts/machines/work_bench.gd
 #: scripts/machines/work_lumber.gd
-msgid "ждёт: ящик это не берёт"
-msgstr "menunggu: kotak tak menerimanya"
+msgid "ждёт: ящик не берёт — поставь сундук рядом"
+msgstr "menunggu: kotak tak menerimanya — pasang peti di dekatnya"
 
 #: scripts/machines/work_basket.gd
 msgid "корзина"
@@ -24768,6 +24768,10 @@ msgid "Чтобы не проиграть раунд: %s. При тех же з�
 msgstr "Agar tidak kalah: %s. Jika upah dan bonus lawan tetap sama."
 
 #: scripts/world/farm_board.gd
+msgid "Эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк. Сегодня можно спокойно строить."
+msgstr "Giliran ini sudah pernah dimainkan. Hasil pertama yang akan dihitung: %d poin. Hari ini kamu bisa membangun dengan tenang."
+
+#: scripts/world/farm_board.gd
 msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
 msgstr "Ini latihan: lawanmu jauh lebih lemah, jadi tidak ada bendera."
 
@@ -26475,6 +26479,14 @@ msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelum
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
 msgstr "Bazar · selama kamu pergi: giliran dihitung — %d, poin — %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт пойдёт первый итог: %d очк."
+msgstr "Bazar · giliran ini sudah pernah dimainkan. Hasil pertama yang akan dihitung: %d poin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · эта смена уже была сыграна. В счёт — первый итог: %d очк."
+msgstr "Bazar · giliran ini sudah pernah dimainkan. Hasil pertama yang dihitung: %d poin."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

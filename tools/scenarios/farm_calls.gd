@@ -10,6 +10,8 @@ extends ScenarioBase
 ##  * положили лакомство — зов пропал сам; проголодался после рейса — это новый зов, снова звонок;
 ##  * зов рядом с героем считается, но не звенит: он на виду;
 ##  * та же причина с другим числом — тот же зов: рыбка в копилке, а на смену всё равно мало;
+##  * класть некуда (рядом только ящик заказа) — строка говорит «поставь сундук рядом», и звенит
+##    такой затор раз в игровой день, сколько бы урожаев ни созрело; назавтра — снова;
 ##  * не зовёт то, что решится само: работник утром идёт за рыбкой, которая в копилке есть;
 ##    покупатель берёт заказ из сундука. Нет товара в сундуке — покупатель зовёт;
 ##  * груза в ящике столько, сколько просили, — не зов; ящик полон — зов; пустая копилка при
@@ -61,6 +63,7 @@ func run() -> void:
 	_cleared_and_again()
 	_near()
 	_same_cause_other_number()
+	_nowhere_to_put()
 	_solves_itself()
 	_box_keep_and_full()
 	_console()
@@ -290,6 +293,44 @@ func _same_cause_other_number() -> void:
 		(basket as WorkBasket).worker = 0
 		remove_machine((basket as WorkBasket).cell)
 	remove_machine(Vector2i(_bx + PAIL_DX, _row))
+	Game.workers_waiting.clear()
+	_stand(1)
+	_look()
+
+
+## Рядом с корзиной только ящик заказа, а поспевшее в нём не заказано. Плоды зреют раз в 40–70 с:
+## зов появляется с каждым урожаем и пропадает дольше, чем его помнит колокольчик.
+func _nowhere_to_put() -> void:
+	_later(HUD.CALL_FORGET + 1.0)
+	_stand(PAIL_DX - 20)
+	var pail: FishPail = _place("Pail", PAIL_DX - 1) as FishPail
+	pail.fish = 6
+	_place("OrderBox", BASKET_DX - 1)
+	var basket: WorkBasket = _place("Basket", BASKET_DX) as WorkBasket
+	var day: int = Game.day_number
+	var rings: Array = []
+	var said: String = ""
+	for crop in 4:
+		if crop == 3:
+			Game.day_number = day + 1
+		# Каждый раз зовёт другой котик: корзин во дворе несколько, а затор один.
+		basket.hire(player, 4 + crop)
+		basket.state = Workplace.St.IDLE
+		basket.why = Workplace.Why.CHEST_FULL
+		var rings0: int = _hud.call_rings
+		_hud._ring_t = 0.0
+		_look()
+		said = String(_call(basket.worker_name()).get("text", ""))
+		rings.append(_hud.call_rings - rings0)
+		basket.why = Workplace.Why.NOTHING
+		_look()
+		_later(HUD.CALL_FORGET + 1.0)
+	ok("класть некуда — зов говорит, что сделать: поставить сундук", said == "ждёт: ящик не берёт — поставь сундук рядом", said)
+	ok("три урожая за день у разных котиков — один звонок, назавтра ещё один", rings == [1, 0, 0, 1], str(rings))
+	Game.day_number = day
+	basket.worker = 0
+	for dx in [BASKET_DX, BASKET_DX - 1, PAIL_DX - 1]:
+		remove_machine(Vector2i(_bx + dx, _row))
 	Game.workers_waiting.clear()
 	_stand(1)
 	_look()
