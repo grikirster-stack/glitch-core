@@ -20,7 +20,8 @@ extends RefCounted
 ## Там же — игрок равнодушен к складу: «Собери брёвна для склада» провисела час, удочку ребёнок
 ## нашёл сам на сорок первой минуте, а с ней и прилавком снова бродил под той же карточкой. Склад
 ## стоит KEEP_SEC — карточка предлагает следующую постройку хозяйства, которой ещё нет: удочка,
-## прилавок, корзина, почта (first), и на столько же; потом снова склад.
+## прилавок, корзина, почта (first), а построенному — схему автоматики (SchemeGoal), и на столько же;
+## потом снова склад.
 ##
 ## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
 ## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
@@ -53,7 +54,9 @@ const MAKE: Dictionary = {
 }
 
 ## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
-const START: Array[int] = [IDs.I.WORK_ROD, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD]
+const START: Array[int] = [IDs.I.WORK_ROD, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, SCHEME]
+## Не вещь, а страница тетради: схема, которая поможет тому, что уже построено (SchemeGoal).
+const SCHEME: int = -7
 const PUT: Dictionary = {
 	IDs.I.WORK_ROD: "Поставь удочку у озера",   # i18n: таблица
 	IDs.I.STALL: "Поставь прилавок у базы",   # i18n: таблица
@@ -95,6 +98,7 @@ static func reset() -> void:
 	_offer_turn = 0
 	_side_what = ""
 	_side_reset()
+	SchemeGoal.reset()
 
 
 static func _side_reset() -> void:
@@ -181,6 +185,10 @@ static func beside(p, what: String, done: int) -> Dictionary:
 static func _pick(p) -> int:
 	for i in START.size():
 		var item: int = START[(_offer_turn + i) % START.size()]
+		if item == SCHEME:
+			if SchemeGoal.pick(p):
+				return item
+			continue
 		if item != IDs.I.WORK_ROD and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			continue
 		if not _has_place(p, item) and not _first_step(p, item).is_empty():
@@ -201,6 +209,8 @@ static func _has_place(p, item: int) -> bool:
 
 ## Постройка item по шагам: сырьё → сделать → поставить на место.
 static func _first_step(p, item: int) -> Dictionary:
+	if item == SCHEME:
+		return SchemeGoal.offer(p)
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
 	var at: Vector2 = World.cell_to_world(Game.base_mark_cell())
 	if item == IDs.I.WORK_ROD:

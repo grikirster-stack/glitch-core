@@ -6812,6 +6812,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — com o seu DNA"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Blocos"
 
@@ -6921,6 +6922,7 @@ msgid "Нашивка друга"
 msgstr "Bordado de um amigo"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Projeto"
@@ -16455,6 +16457,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Tirar o quadro (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Projeto “%s”"
 
@@ -22804,6 +22807,7 @@ msgid "Включи горелку"
 msgstr "Ligue o queimador"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Tire do baú"
 
@@ -26478,6 +26482,42 @@ msgstr "o código é longo demais"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "isto não é código de projeto — ele começa com “%s”"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Automação do quintal"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Peça do projeto"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Vá até a construção: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Toque no bloco fantasma"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Abra espaço para o projeto"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Abra o projeto no cartão"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "O projeto precisa disso"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Aqui vai: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Tire o que está na casa vermelha"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

@@ -1998,6 +1998,11 @@ func card(always: bool = false) -> Dictionary:
 					"at": door, "title": title, "detail": Tr.s("ждём: %s") % waiting_shown()}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 				"at": door, "title": title, "detail": Tr.s("все на борту")}
+	# Игрок поставил призрак схемы: карточка ведёт за её деталями.
+	var scheme: Dictionary = SchemeGoal.build(Game.player)
+	if not scheme.is_empty():
+		store_step = int(scheme["item"])
+		return scheme
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.
@@ -2189,10 +2194,12 @@ func _raw_depth(item: int) -> int:
 
 ## Карточка card зовёт за предметом item (ещё left штук), а растёт он не на кусте: сырьё для него — со
 ## счётом, глубиной и стрелкой; сырья хватает — «Открой рецепт на карточке», и тап его открывает.
-## tail — что в строке после этого; keep — см. _make_step.
+## tail — что в строке после этого; keep — см. _make_step; known — шаг уже посчитан (SchemeGoal).
 func _with_make(card: Dictionary, item: int, left: int, plant: Plant, tail: PackedStringArray,
-		keep: bool = false) -> Dictionary:
-	var step: Dictionary = _make_step(item, left, 0, keep) if plant == null else {}
+		keep: bool = false, known: Dictionary = {}) -> Dictionary:
+	var step: Dictionary = known
+	if step.is_empty() and plant == null:
+		step = _make_step(item, left, 0, keep)
 	if step.is_empty():
 		return FarmGoal.gather_or_free(Game.player, card)
 	var words: PackedStringArray = []

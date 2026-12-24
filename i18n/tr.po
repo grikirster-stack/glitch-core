@@ -6812,6 +6812,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — senin DNA'nla"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Bloklar"
 
@@ -6921,6 +6922,7 @@ msgid "Нашивка друга"
 msgstr "Arkadaş arması"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Plan"
@@ -16455,6 +16457,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Çerçeveyi kaldır (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Plan “%s”"
 
@@ -22804,6 +22807,7 @@ msgid "Включи горелку"
 msgstr "Yakıcıyı aç"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Sandıktan al"
 
@@ -26478,6 +26482,42 @@ msgstr "kod çok uzun"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "bu bir plan kodu değil — plan kodu “%s” ile başlar"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Avlu otomasyonu"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Plan parçası"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Yapına git: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Hayalet bloğa dokun"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Plan için yer aç"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Karttaki planı aç"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "Plan için gerekli"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Buraya gelecek: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Kırmızı karedekini kaldır"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd
