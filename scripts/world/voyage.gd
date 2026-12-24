@@ -1769,6 +1769,7 @@ func travel(to: String) -> bool:
 	# Край ждал в своём слоте — и рос, пока котики были в другом (Away, docs/come-back.md).
 	if loaded:
 		Away.welcome(parked_at, true)
+		Game.fair.catch_up(Away.got.get("farm", {}), int(Away.got.get("dawns", 0)))
 	if story == null: Save.save_park(main_slot())
 	if Net.is_host():
 		Net.session["seed"] = World.world_seed
