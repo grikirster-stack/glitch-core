@@ -310,8 +310,8 @@ func note_machines() -> void:
 		if m.has_method("beam_receive"):
 			_receivers.append(m)
 		# Зеркало, смеситель, призма: beam_pass и проход, пока карта не успокоится.
-		# Маяк beam_pass имеет, но луч гасит — в _passers его не кладём.
-		if m.has_method("beam_pass") and bool(m.get("beam_passer")):
+		# Маяк beam_pass имеет, но луч гасит — в _passers его не кладём. Горелку (beam_end) — тоже.
+		if m.has_method("beam_pass") and bool(m.get("beam_passer")) and not bool(m.get("beam_end")):
 			_passers += 1
 	_fill_occ()
 	dirty = true

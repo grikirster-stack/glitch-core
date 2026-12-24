@@ -8,6 +8,8 @@ extends ScenarioBase
 ##  * тетрадь: открывается на совете один раз, раздел «Сейчас пригодится» сверху, «почему» и «где взять»;
 ##  * призрак встаёт к стоящей удочке: пруд справа — как в тетради, слева — зеркально, соседи с обеих
 ##    сторон — лучом сверху; схема собирается по нему без второй удочки и командует рыбаком;
+##  * горелка днём светит в никуда — «Горелка на ночь», червь спит голодный — «Червь сыт»: призрак встаёт к
+##    своей горелке и к кормушке у своей норы, схема работает, и совета больше нет;
 ##  * зеркальный «Заводной подвоз» набирает заказ, нейрон в зеркале помнит свои входы;
 ##  * лента: одна строка, когда совет продержался, и не чаще раза за запуск.
 
@@ -42,6 +44,8 @@ func run() -> void:
 	await _orders()
 	await _mirror_works()
 	_miner()
+	await _burner()
+	await _worm()
 	await _feed()
 	_words()
 	_wipe()
@@ -367,7 +371,7 @@ func _mirror_works() -> void:
 func _miner() -> void:
 	var lost: Array = []
 	for title in ["Пруд дышит", "Копилка под замком", "Копилка полна", "Заказ зовёт", "Заводной подвоз", "Соперник впереди",
-			"Заводной шахтёр", "Шахтёр зовёт", "Ночная смена"]:
+			"Заводной шахтёр", "Шахтёр зовёт", "Ночная смена", "Червь сыт", "Горелка на ночь"]:
 		if SchemeAdvice.page_of(title) < 0:
 			lost.append(title)
 	ok("у каждого совета есть страница тетради", lost.is_empty(), ", ".join(PackedStringArray(lost)))
@@ -391,6 +395,77 @@ func _miner() -> void:
 	ok("шахтёр докопал, руда лежит — «Шахтёр зовёт»; датчик стоит — совета нет", empty.is_empty() and full == ["Шахтёр зовёт"]
 			and _titles().is_empty(), "%s %s %s" % [str(empty), str(full), str(_titles())])
 	_wipe()
+
+
+# ------------------------------------------------------------------ ГОРЕЛКА И ЧЕРВЬ
+
+func _burner() -> void:
+	var b: Burner = _put("Burner", ROD_X, 3) as Burner
+	var cold: Array = _titles()
+	b.add_fuel(IDs.I.COAL, 4)
+	await _settle()
+	var pick: Array = SchemeAdvice.picks(player)
+	Game.time_of_day = Balance.NIGHT_START + 0.05
+	var night: Array = _titles()
+	Game.time_of_day = 0.3
+	b.placed_by = 777
+	var alien: Array = _titles()
+	b.placed_by = 0
+	_put("Mirror", ROD_X, 0, -3)
+	var busy: Array = _titles()
+	remove_machine(_o + Vector2i(ROD_X, -3))
+	ok("горелка днём светит в никуда — «Горелка на ночь»; пустая, ночью, чужая и с делом — тишина", cold.is_empty()
+			and pick.size() == 1 and String(pick[0]["title"]) == "Горелка на ночь" and pick[0]["cell"] == b.cell
+			and night.is_empty() and alien.is_empty() and busy.is_empty(), "%s %s %s %s" % [str(cold), str(night), str(alien), str(busy)])
+	var spot: Dictionary = GhostPlan.spot_for(player, _scheme("Горелка на ночь"), b.cell)
+	var g: GhostPlan = GhostPlan.start(spot["s"], spot["at"])
+	var need: int = g.pending()
+	_fill(g)
+	var stops: bool = await wait_until(func() -> bool: return b.light_stop, 4.0)
+	Game.time_of_day = Balance.NIGHT_START + 0.05
+	var shines: bool = await wait_until(func() -> bool: return b.burning(), 4.0)
+	Game.time_of_day = 0.3
+	var again: bool = await wait_until(func() -> bool: return b.light_stop, 4.0)
+	ok("призрак встал к своей горелке: днём она стоит, ночью горит, носик не повернулся", spot["join"] == b.cell and need == 2
+			and stops and shines and again and b.dir == 3 and _titles().is_empty(), "%s, блоков %d" % [str(spot["join"] - _o), need])
+	_wipe()
+	await _settle()
+
+
+func _worm() -> void:
+	var bowl: WormFeeder = _put("WormFeeder", ROD_X) as WormFeeder
+	var box: RequestBox = _put("RequestBox", ROD_X + 6) as RequestBox
+	var home: WormBurrow = _put("WormBurrow", ROD_X + 3) as WormBurrow
+	var before: Array = _titles()
+	home.adopt(player, 3)
+	home._timer = 0.0
+	var sleeps: bool = await wait_until(func() -> bool: return home.state == WormBurrow.St.SLEEP, 4.0)
+	var pick: Array = SchemeAdvice.picks(player)
+	ok("червь спит голодный — «Червь сыт»", before.is_empty() and sleeps and box != null and pick.size() == 1
+			and String(pick[0]["title"]) == "Червь сыт" and pick[0]["cell"] == bowl.cell, str(_titles()))
+	var spot: Dictionary = GhostPlan.spot_for(player, _scheme("Червь сыт"), bowl.cell)
+	var g: GhostPlan = GhostPlan.start(spot["s"], spot["at"])
+	var need: int = g.pending()
+	_fill(g)
+	await _settle()
+	var chest: Chest = null
+	for m in World.machines.values():
+		if m is Chest and not (m is RequestBox) and absi((m as Chest).cell.x - bowl.cell.x) <= 3:
+			chest = m
+	if chest != null:
+		chest.owner_uid = WormPets.uid_of(player)
+		chest.receive_item(IDs.I.CHERRY, 20)
+	var full: bool = await wait_until(func() -> bool: return bowl.sense_full() and home.state == WormBurrow.St.AWAY, 20.0)
+	await wait(3.0)
+	var lying: int = ItemEntity.lying(bowl.cell, IDs.I.CHERRY).size()
+	ok("раздатчик наполнил кормушку, червь ушёл в рейс, лишнего на полу не больше одной штуки", spot["join"] == bowl.cell and need == 4
+			and full and lying <= 1 and chest_count(chest, IDs.I.CHERRY) >= 20 - Balance.PET_FEEDER_CAP - 2 and _titles().is_empty(),
+			"в кормушке %d, в сундуке %d, на полу %d, блоков %d" % [bowl.food(), chest_count(chest, IDs.I.CHERRY), lying, need])
+	home.clear()
+	_wipe()
+	for e in ItemEntity.lying(bowl.cell, IDs.I.CHERRY):
+		e.queue_free()
+	await _settle()
 
 
 # ------------------------------------------------------------------ ЛЕНТА
@@ -433,6 +508,8 @@ func _words() -> void:
 		[SchemeAdvice.ORDER, "Заказ не набран. Луч позовёт работника к верстаку.", []],   # i18n: нет
 		[SchemeAdvice.RACE, "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу.", []],   # i18n: нет
 		[SchemeAdvice.MINER, "Ты глубоко: тут много руды, и котик накопает её сам.", []],   # i18n: нет
+		[SchemeAdvice.FEED, "Червь спит голодный. Лакомства даст раздатчик.", []],   # i18n: нет
+		[SchemeAdvice.BURN, "Горелка жжёт топливо и днём. Луч огонька включит её на ночь.", []],   # i18n: нет
 		[SchemeAdvice.NIGHT, "Ночью верстак стоит. Накопленное солнце его разбудит.", []],   # i18n: нет
 	]
 	var language: String = Tr.language()

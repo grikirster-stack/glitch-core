@@ -9,7 +9,8 @@ extends ScenarioBase
 ##  * строки хватает — «на груз хватит! Собрано N из M», один раз; карточка — о следующей;
 ##  * у склада с готовой строкой и с полным рюкзаком вдали — «Неси груз на склад», в строке — что положить;
 ##  * фонарь, стекло и слитки делают лапками — сырьё со счётом, глубиной и стрелкой; сырья хватает —
-##    «Открой рецепт», и тап открывает рецепт той вещи, которую уже можно сделать;
+##    «Открой рецепт», и тап открывает рецепт той вещи, которую уже можно сделать; что само нужно в
+##    груз, на поделки не тратится: кристаллов на груз и на фонари — «5/9»;
 ##  * всё собрано — «Неси» откуда угодно; брёвна ушли на доски — снова собирать брёвна.
 
 const NEXT: Array = [IDs.I.STONE, IDs.I.COAL]
@@ -212,6 +213,7 @@ func _craft() -> void:
 	player.inv.remove_id(IDs.I.CRYSTAL, 1)
 	_show(IDs.I.LAMP)
 	ok("один сделан — на остальные три сырья хватает", _hud._card_recipe and _hud.card_have == 1, _seen())
+	_keep()
 	_v.cargo_need = {IDs.I.GLASS: 3}
 	var card: Dictionary = _v._cargo_card(IDs.I.GLASS, "")
 	var per: int = int(ItemNotes.recipe_of(IDs.I.GLASS)["in"][IDs.I.SAND])
@@ -227,6 +229,28 @@ func _craft() -> void:
 			player.inv.add(int(pair[0]), int(pair[1]))
 	_v.cargo_need = need0
 	player.global_position = here
+
+
+## Кристаллы нужны и сами, и на фонари: карточка не велит тратить на фонари отложенное.
+func _keep() -> void:
+	var had: Dictionary = _v.cargo_have.duplicate()
+	for id in [IDs.I.LAMP, IDs.I.CRYSTAL, IDs.I.COAL]:
+		player.inv.remove_id(id, player.inv.count_of(id))
+	_v.cargo_have = {}
+	_v.cargo_need = {IDs.I.LAMP: 4, IDs.I.CRYSTAL: 5}
+	player.inv.add(IDs.I.COAL, 4)
+	player.inv.add(IDs.I.CRYSTAL, 5)
+	var line: String = String(_v._cargo_card(IDs.I.LAMP, "")["detail"])
+	ok("кристаллы отложены на груз — на фонари нужны ещё", line.begins_with("%s 5/9 · " % DB.item_name(IDs.I.CRYSTAL)), line)
+	player.inv.add(IDs.I.CRYSTAL, 4)
+	line = String(_v._cargo_card(IDs.I.LAMP, "")["detail"])
+	ok("хватает и на груз, и на фонари — «Открой рецепт»", line.begins_with("Открой рецепт на карточке"), line)
+	player.inv.remove_id(IDs.I.CRYSTAL, 9)
+	player.inv.add(IDs.I.CRYSTAL, 4)
+	_v.cargo_have = {IDs.I.CRYSTAL: 5}
+	line = String(_v._cargo_card(IDs.I.LAMP, "")["detail"])
+	ok("кристаллы груза уже на складе — остальные можно тратить", line.begins_with("Открой рецепт на карточке"), line)
+	_v.cargo_have = had
 
 
 ## Споровое волокно растёт только на грядке: нет её — карточка о ней, стоит — стрелка к ней.

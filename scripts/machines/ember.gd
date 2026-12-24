@@ -176,13 +176,17 @@ static func hint_for(beam: int, coal_n: int, sun: bool, coal_in_paw: bool) -> St
 
 
 func _check_sky() -> void:
-	var open: bool = World.in_bounds(cell.x, cell.y)
-	if open:
-		for y in range(0, cell.y):
-			if DB.tile_solid(World.get_tile(cell.x, y)):
-				open = false
-				break
-	_sky_open = open
+	_sky_open = sky_over(cell)
+
+
+## Открыто ли небо над клеткой c: огонёк там днём горит от солнца.
+static func sky_over(c: Vector2i) -> bool:
+	if not World.in_bounds(c.x, c.y):
+		return false
+	for y in range(0, c.y):
+		if DB.tile_solid(World.get_tile(c.x, y)):
+			return false
+	return true
 
 
 ## Столбец над огоньком изменился (World.set_tile) — небо пересчитать сразу.
