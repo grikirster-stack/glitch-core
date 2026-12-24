@@ -21,6 +21,10 @@ extends RefCounted
 ## нашёл сам на сорок первой минуте, а с ней и прилавком снова бродил под той же карточкой. Склад
 ## стоит KEEP_SEC — карточка предлагает следующую постройку хозяйства, которой ещё нет: удочка,
 ## прилавок, корзина, почта (first), и на столько же; потом снова склад.
+##
+## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
+## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
+## сундук у корзины и прилавок (на сорок пятой минуте) он нашёл сам.
 
 ## Сколько секунд игры карточка ведёт к одному шагу, если он стоит на месте.
 const KEEP_SEC: float = 300.0
@@ -74,6 +78,12 @@ static var _store_wait: Array = []
 static var _offer_wait: Array = []
 static var _offer: int = IDs.I.NONE
 static var _offer_turn: int = 0
+## Груз или поручения, рядом с которыми карточка ведёт хозяйство (beside): что это за дело, с какого
+## времени игры оно стоит, идёт ли очередь хозяйства и какой его шаг показан ("" — постройка _offer).
+static var _side_what: String = ""
+static var _side_wait: Array = []
+static var _side: bool = false
+static var _side_key: String = ""
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -83,6 +93,14 @@ static func reset() -> void:
 	_offer_wait.clear()
 	_offer = IDs.I.NONE
 	_offer_turn = 0
+	_side_what = ""
+	_side_reset()
+
+
+static func _side_reset() -> void:
+	_side_wait.clear()
+	_side = false
+	_side_key = ""
 
 
 ## Шаг к доске склада стоит на месте KEEP_SEC секунд: предложить герою p следующую постройку
@@ -101,17 +119,59 @@ static func first(p) -> Dictionary:
 			return {}
 		_offer = _pick(p)
 		_offer_wait.clear()
+	var step: Dictionary = _offer_step(p)
+	if step.is_empty():
+		_store_wait.clear()
+		_stands(_store_wait, _gathered(p, IDs.I.STORAGE))
+	return step
+
+
+## Шаг к предложенной постройке. {} — поставил или не заинтересовало: карточка возвращается к своему
+## делу, а в следующий раз предложит другую.
+static func _offer_step(p) -> Dictionary:
 	var step: Dictionary = {}
 	if _offer != IDs.I.NONE and not _has_place(p, _offer):
 		step = _first_step(p, _offer)
 	if step.is_empty() or _stands(_offer_wait, int(step["done"])):
-		# Поставил или не заинтересовало — снова склад, со своим временем. Потом — другая постройка.
 		if _offer != IDs.I.NONE:
 			_offer_turn = START.find(_offer) + 1
 		_offer = IDs.I.NONE
-		_store_wait.clear()
-		_stands(_store_wait, _gathered(p, IDs.I.STORAGE))
 		return {}
+	return step
+
+
+## Склад начат, карточка ведёт к делу what (груз такого-то рейса, поручения), сделано в нём done.
+## Нанятый работник стоит без сундука или копилки — хозяйство сразу: его только что позвали. Остальное
+## — когда дело стоит KEEP_SEC секунд: один шаг начатого хозяйства или следующая постройка, на столько
+## же, и снова дело. {} — карточка остаётся делу.
+static func beside(p, what: String, done: int) -> Dictionary:
+	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
+		return {}
+	if what != _side_what:
+		_side_what = what
+		_side_reset()
+	var hired: Dictionary = card(p, "", true)
+	if not hired.is_empty():
+		return hired
+	if not _side:
+		if not _stands(_side_wait, done):
+			return {}
+		_side = true
+		_side_key = ""
+		_offer = IDs.I.NONE
+	var step: Dictionary = {}
+	if _offer == IDs.I.NONE:
+		step = card(p, _side_key)
+		if not step.is_empty():
+			_side_key = String(step["need_key"])
+		elif _side_key == "":
+			_offer = _pick(p)
+			_offer_wait.clear()
+	if _offer != IDs.I.NONE:
+		step = _offer_step(p)
+	if step.is_empty():
+		_side_reset()
+		_stands(_side_wait, done)
 	return step
 
 
@@ -212,8 +272,9 @@ static func _ore_per(ingot: int, ore_id: int) -> int:
 
 ## Карточка героя p — как у Voyage.card, и ещё "item": какую вещь копим (сундук, копилка, ведро или
 ## удочка; IDs.I.NONE — шаг не о вещи). {} — хозяйству хватает всего, или карточка уже показывала
-## этот шаг KEEP_SEC секунд.
-static func card(p) -> Dictionary:
+## этот шаг KEEP_SEC секунд. only — спросить лишь об этом шаге ("need_key" прошлой карточки), hired —
+## лишь о том, без чего стоит нанятый работник.
+static func card(p, only: String = "", hired: bool = false) -> Dictionary:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
 	var needs: Array = _needs(p)
@@ -226,16 +287,19 @@ static func card(p) -> Dictionary:
 	# копилку нужна одна и та же медная руда.
 	var stale: Array = []
 	for need in needs:
+		if (only != "" and _key(need) != only) or (hired and not need["hired"]):
+			continue
 		var c: Dictionary = _step(p, need)
 		if c.is_empty() or stale.has(c["text"]):
 			continue
 		if _fresh(need, int(c["done"])):
+			c["need_key"] = _key(need)
 			return c
 		stale.append(c["text"])
 	return {}
 
 
-## Чего не хватает хозяйству героя: [{"item", "kind", "cell"}] — сначала места с работником (он
+## Чего не хватает хозяйству героя: [{"item", "kind", "cell", "hired"}] — сначала места с работником (он
 ## стоит без дела), потом копилка (платить нечем), потом места, которые работника ещё ждут. Пустому
 ## пруду у удочки не хватает мальков: "item" — ведро с рыбкой, ещё "rod" — сама удочка.
 static func _needs(p) -> Array:
@@ -257,6 +321,10 @@ static func _needs(p) -> Array:
 			(busy if w.worker > 0 else free).append({"item": IDs.I.BUCKET_FISH, "kind": w.kind, "cell": w.cell, "rod": w})
 	if hired != null and not Workers.pails().any(func(pail) -> bool: return pail.mine(p)):
 		busy.append({"item": IDs.I.FISH_PAIL, "kind": hired.kind, "cell": hired.cell})
+	for need in busy:
+		need["hired"] = true
+	for need in free:
+		need["hired"] = false
 	return busy + free
 
 

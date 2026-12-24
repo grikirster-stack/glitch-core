@@ -2394,6 +2394,29 @@ func _note_guide_facts() -> void:
 	if Game.raid_damage != "" and Game.guide_latch >= 8:
 		step = 9
 	_fill_guide(step)
+	_rest_guide()
+
+
+## Подсказка мастерской стоит на одном шаге столько секунд игры — она сворачивается сама, и карточка
+## возвращается к грузу и хозяйству. «?» у цели открывает её снова, с новым временем. Запись игры
+## 23.12.2026: ребёнок задел «?», и «Поставь панель у лагеря» простояла тридцать шесть минут.
+const GUIDE_KEEP_SEC: float = 300.0
+## [с какого времени игры стоит шаг, его слова]; пусто — подсказок на экране нет.
+var _guide_stand: Array = []
+
+
+func _rest_guide() -> void:
+	if not _guide_owns_card():
+		_guide_stand = []
+		return
+	if _guide_stand.is_empty() or _guide_stand[1] != guide_line or Game.game_time < float(_guide_stand[0]):
+		_guide_stand = [Game.game_time, guide_line]
+		return
+	if Game.game_time - float(_guide_stand[0]) < GUIDE_KEEP_SEC:
+		return
+	_on_guide_hide()
+	_guide_stand = []
+	Game.notify("Мастерская подождёт. Подсказки вернёт «?» у цели.", C_INTERACT)
 
 
 ## Где игрок строит: лагерь (метка базы), а стоит панель не там, а у его хозяйства, — у той панели.
