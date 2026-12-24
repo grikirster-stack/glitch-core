@@ -9,7 +9,8 @@ extends ScenarioBase
 ##  * сырьё удочки годится и складу: пока карточка ведёт к удочке, назад она из-за него не скачет;
 ##  * удочка простояла пять минут — снова склад, и так по кругу; доска склада сделана — «поставь её»;
 ##  * начатый склад, мастерская — ничего не предлагают;
-##  * удочка стоит — прилавок (цветы и брёвна), корзина у плодового дерева, почта (песок и стекло):
+##  * удочка стоит, жители ещё не знакомы — первое поручение: оно открывает рецепт прилавка (_meet);
+##  * потом прилавок (цветы и брёвна), корзина у плодового дерева, почта (песок и стекло):
 ##    чего ещё нет и чей рецепт открыт; всё стоит — только склад; гостю удочку не предлагают;
 ##  * слова шагов переведены и не длиннее шести слов.
 
@@ -104,7 +105,12 @@ func _round() -> void:
 	_pass(FarmGoal.KEEP_SEC - 1.0)
 	ok("у склада свои пять минут", _look() == IDs.I.STORAGE, _seen())
 	_pass(2.0)
-	ok("и снова удочка", _look() == IDs.I.WORK_ROD, _seen())
+	_look()
+	ok("потом — другое дело: первое поручение жителя", _hud.tracker_title == "Жители ждут помощи", _seen())
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	_look()
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	ok("и по кругу снова удочка", _look() == IDs.I.WORK_ROD, _seen())
 	player.inv.add(IDs.I.STORAGE, 1)
 	ok("доска склада сделана — карточка о ней", _look() == IDs.I.STORAGE, _seen())
 	_empty_bag()
@@ -134,14 +140,13 @@ func _next_places() -> void:
 	for id: int in [IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD]:
 		player.inv.seen_items.erase(id)
 	_bored()
+	_look()
 	_put("Rod", ROD_DX)
+	_look()
 	ok("удочка поставлена — снова склад, со своими пятью минутами", _look() == IDs.I.STORAGE, _seen())
 	_pass(FarmGoal.KEEP_SEC + 1.0)
-	ok("остальные рецепты закрыты — только склад", _look() == IDs.I.STORAGE, _seen())
-	Game.village[0][0] = 1
-	_look()
-	_pass(FarmGoal.KEEP_SEC + 1.0)
-	ok("жители знакомы — прилавок, сначала брёвна", _look() == IDs.I.STALL and _hud.card_text == "Собери брёвна"
+	_meet()
+	ok("жители знакомы — прилавок сразу, сначала брёвна", _look() == IDs.I.STALL and _hud.card_text == "Собери брёвна"
 			and _hud.card_need == 6 and _hud.tracker_title == "Хозяйство", _seen())
 	player.inv.add(IDs.I.LOG, 6)
 	ok("брёвна есть — цветы, стрелка к цветам", _look() == IDs.I.STALL and _hud.card_text == "Собери цветы"
@@ -192,6 +197,37 @@ func _next_places() -> void:
 		remove_machine(Vector2i(_bx + ROD_DX + dx, _row))
 	Game.village = village
 	player.inv.seen_items = seen
+
+
+## Рецепт прилавка открывает первое поручение жителя (журнал говорит то же) — карточка ведёт к нему:
+## собрать, отнести. Не заинтересовало — снова склад.
+func _meet() -> void:
+	var stall: Dictionary = DB.find_recipe_for(IDs.I.STALL)
+	var ask: Dictionary = Game.voyage._village_ask()
+	var item: int = int(ask["item"])
+	var had: int = player.inv.count_of(item)
+	player.inv.remove_id(item, had)
+	ask = Game.voyage._village_ask()
+	item = int(ask["item"])
+	_look()
+	ok("прилавок закрыт — карточка о первом поручении жителя", not DB.recipe_unlocked(stall, player)
+			and _hud.tracker_title == "Жители ждут помощи" and _hud.card_text.begins_with("Собери припасы")
+			and _hud.tracker_detail.contains("Откроет рецепт прилавка") and _hud.card_need == int(ask["left"]), _seen())
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	ok("не заинтересовало — снова склад", _look() == IDs.I.STORAGE, _seen())
+	_pass(FarmGoal.KEEP_SEC + 1.0)
+	_look()
+	ok("другого дела нет — снова поручение", _hud.tracker_title == "Жители ждут помощи", _seen())
+	player.inv.add(item, int(ask["left"]))
+	_look()
+	var npc: Node2D = World.village_npcs[int(ask["who"])]
+	ok("собрано — «Отнеси жителям», стрелка к нему и ради чего", _hud.card_text.begins_with("Отнеси жителям")
+			and _hud.card_at == npc.get("home") and _hud.tracker_detail.contains("Откроет рецепт прилавка"), _seen())
+	var gift: Dictionary = Village.reward(int(ask["who"]), 0)
+	Game.village_talk(player, int(ask["who"]))
+	player.inv.remove_id(int(gift["item"]), int(gift["count"]))
+	player.inv.add(item, had)
+	ok("поручение выполнено — рецепт прилавка открыт", DB.recipe_unlocked(stall, player))
 
 
 ## Гость сетевой игры: озёра знает хост — удочку не предлагают, прилавок — да.
