@@ -26461,6 +26461,10 @@ msgid "Копилка полна: новый улов класть некуда.
 msgstr "Celengan penuh: tangkapan baru tidak muat."
 
 #: scripts/world/scheme_advice.gd
+msgid "На груз не хватает камня: %d. Котик накопает его сам."
+msgstr "Batu untuk muatan kurang: %d. Kucing akan menggalinya sendiri."
+
+#: scripts/world/scheme_advice.gd
 msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
 msgstr "Malam hari meja kerja diam. Simpanan matahari membangunkannya."
 
@@ -27025,6 +27029,10 @@ msgstr "Kucingkopter: keliling planet"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Ke mana kucingkopter terbang, Bintang Kecil yang tunjukkan: teleskopnya di observatorium di pulau kecil langit"
+
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "Di petimu: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."
