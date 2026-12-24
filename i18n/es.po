@@ -21644,13 +21644,13 @@ msgstr "Por la noche el trabajador toma otro pez. Sin trabajo o con pocos peces,
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забери руду и перенеси пульт: в новом месте он начнёт снова."
-msgstr "Recoge el mineral y mueve la consola: en otro sitio empezará de nuevo."
+msgid "Забрал руду — пианино молчит. Поставь схему на дно забоя, и он начнёт снова."
+msgstr "Recogiste el mineral y el piano calla. Pon el plano en el fondo del pozo y empezará otra vez."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Забрал руду — пианино молчит. Перенеси пульт, и он начнёт снова."
-msgstr "Recogiste el mineral y el piano calla. Mueve la consola y empezará otra vez."
+msgid "Забрал руду — ставь схему на дно забоя, там готовая ниша. Спускайся вдоль стенки: падать больно."
+msgstr "¿Tienes el mineral? Pon el plano en el fondo del pozo: el hueco ya está listo. Baja pegado a la pared: caer duele."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
