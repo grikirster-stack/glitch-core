@@ -13741,8 +13741,8 @@ msgstr "waiting: the fruit is still ripening"
 #: scripts/machines/work_basket.gd
 #: scripts/machines/work_bench.gd
 #: scripts/machines/work_lumber.gd
-msgid "ждёт: ящик это не берёт"
-msgstr "waiting: the box won't take it"
+msgid "ждёт: ящик не берёт — поставь сундук рядом"
+msgstr "waiting: the box won't take it — put a chest nearby"
 
 #: scripts/machines/work_basket.gd
 msgid "корзина"

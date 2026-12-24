@@ -13741,8 +13741,8 @@ msgstr "espera: la fruta aún madura"
 #: scripts/machines/work_basket.gd
 #: scripts/machines/work_bench.gd
 #: scripts/machines/work_lumber.gd
-msgid "ждёт: ящик это не берёт"
-msgstr "espera: la caja no acepta eso"
+msgid "ждёт: ящик не берёт — поставь сундук рядом"
+msgstr "espera: la caja no acepta eso; pon un cofre cerca"
 
 #: scripts/machines/work_basket.gd
 msgid "корзина"
