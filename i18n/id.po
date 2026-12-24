@@ -8254,8 +8254,48 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "Perjalanan ke dalam lebih lama: {trip_deep} detik, bukan {trip_top}"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
+msgstr "Bertemulah dengan cacing untuk membuka resep: ia hidup jauh di bawah tanah"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
 msgstr "Temukan salah satu untuk membuka resep: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет любой лепесток цветка света"
+msgstr "Kelopak bunga cahaya apa saja membuka resep ini"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первое поручение, выполненное для жителя Мурграда"
+msgstr "Selesaikan misi pertama untuk warga Murgrad untuk membuka resep"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый котик-ниндзя, которого ты расколдуешь: они приходят ночью"
+msgstr "Bebaskan kucing ninja pertamamu untuk membuka resep: mereka datang di malam hari"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый такой чип: его дарит Звездочёт за кодовый замок"
+msgstr "Cip pertama seperti ini membuka resep: si astronom memberikannya untuk kunci kode"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет снег: возьми его в лапы"
+msgstr "Salju membuka resep ini: ambil sedikit"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется вместе с элитрами"
+msgstr "Resep terbuka bersama elitra"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда сваришь само зелье"
+msgstr "Resep terbuka setelah kamu meracik ramuannya"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда такой блок побывает в рюкзаке"
+msgstr "Resep terbuka setelah balok ini pernah ada di ranselmu"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
+msgstr "Bahan panggangan membuka resep ini: gandum, telur, atau susu"
 
 #: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
@@ -26935,6 +26975,10 @@ msgid "Ждём всех на борт"
 msgstr "Menunggu semua naik"
 
 #: scripts/world/voyage.gd
+msgid "Жители ждут помощи"
+msgstr "Warga menunggu bantuan"
+
+#: scripts/world/voyage.gd
 msgid "Жми красную кнопку!"
 msgstr "Tekan tombol merah!"
 
@@ -27120,6 +27164,10 @@ msgstr "Keliling planet! Yang di kabin ikut terbang. 10… 9… 8…"
 #: scripts/world/voyage.gd
 msgid "Освободи небо над котолётом"
 msgstr "Kosongkan langit di atas kucingkopter"
+
+#: scripts/world/voyage.gd
+msgid "Откроет рецепт прилавка"
+msgstr "Membuka resep lapak"
 
 #: scripts/world/voyage.gd
 msgid "Открой доску · %s"

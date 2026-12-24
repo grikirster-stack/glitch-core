@@ -8261,8 +8261,48 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "Un viaje profundo tarda más: {trip_deep} segundos en vez de {trip_top}"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
+msgstr "Encuéntrate con el gusano para desbloquear la receta: vive en lo profundo de la tierra"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
 msgstr "Encuentra uno de estos objetos para desbloquear la receta: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет любой лепесток цветка света"
+msgstr "Cualquier pétalo de una flor de luz desbloquea la receta"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первое поручение, выполненное для жителя Мурграда"
+msgstr "Cumple tu primer encargo para un habitante de Murgrad para desbloquear la receta"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый котик-ниндзя, которого ты расколдуешь: они приходят ночью"
+msgstr "Libera a tu primer gatito ninja para desbloquear la receta: vienen de noche"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет первый такой чип: его дарит Звездочёт за кодовый замок"
+msgstr "El primer chip como este desbloquea la receta: lo regala la miraestrellas por el candado de código"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет снег: возьми его в лапы"
+msgstr "La nieve desbloquea la receta: recoge un poco"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется вместе с элитрами"
+msgstr "La receta se desbloquea junto con los élitros"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда сваришь само зелье"
+msgstr "La receta se desbloquea cuando prepares la poción"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда такой блок побывает в рюкзаке"
+msgstr "La receta se desbloquea cuando hayas tenido este bloque en la mochila"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
+msgstr "Los ingredientes para hornear desbloquean la receta: trigo, un huevo o leche"
 
 #: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
@@ -26958,6 +26998,10 @@ msgid "Ждём всех на борт"
 msgstr "Esperamos a todos a bordo"
 
 #: scripts/world/voyage.gd
+msgid "Жители ждут помощи"
+msgstr "Los habitantes esperan ayuda"
+
+#: scripts/world/voyage.gd
 msgid "Жми красную кнопку!"
 msgstr "¡Pulsa el botón rojo!"
 
@@ -27143,6 +27187,10 @@ msgstr "¡Vuelta al planeta! Vuela quien esté en la cabina. 10… 9… 8…"
 #: scripts/world/voyage.gd
 msgid "Освободи небо над котолётом"
 msgstr "Despeja el cielo sobre el gatocóptero"
+
+#: scripts/world/voyage.gd
+msgid "Откроет рецепт прилавка"
+msgstr "Desbloquea la receta del puesto"
 
 #: scripts/world/voyage.gd
 msgid "Открой доску · %s"
