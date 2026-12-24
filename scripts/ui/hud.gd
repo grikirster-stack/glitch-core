@@ -685,6 +685,7 @@ var card_text: String = ""
 ## Карточка зовёт сделать вещь («Сделай горелку»): тап по ней открывает рецепт.
 var _card_recipe: bool = false
 var _card_make: int = 0        ## чей рецепт открыть тапом (0 — предмета на карточке)
+var _card_scheme: int = -1     ## какую страницу тетради схем открыть тапом (−1 — никакой)
 ## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
 ## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
@@ -2267,6 +2268,8 @@ func _set_voyage_card(always: bool) -> bool:
 	if int(c.get("make", 0)) > 0 and not _cards_off():
 		_card_recipe = true
 		_card_make = int(c["make"])
+	if not _cards_off():
+		_card_scheme = int(c.get("scheme", -1))
 	return true
 
 
@@ -2925,6 +2928,7 @@ func _cards_off() -> bool:
 func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> void:
 	card_mix = false
 	_card_make = 0
+	_card_scheme = -1
 	_card_recipe = text.begins_with("Сделай")   # i18n: нет — сверка с ключом карточки
 	if Game.creative:
 		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
@@ -3109,6 +3113,11 @@ func _on_card_input(event: InputEvent) -> void:
 	if _card_recipe and card_icon > 0 and player != null:
 		_card_hit.accept_event()
 		UI.open_craft(_card_make if _card_make > 0 else card_icon)
+		return
+	# «Схема «Пруд дышит»»: тап открывает её страницу, там кнопка «Построить по схеме».
+	if _card_scheme >= 0 and player != null:
+		_card_hit.accept_event()
+		UI.toggle_schemes(_card_scheme)
 		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return
@@ -7236,6 +7245,8 @@ func _voyage_progress() -> String:
 
 
 func _guide_card_action() -> String:
+	if _card_scheme >= 0:
+		return tr("Схема")
 	return tr("Рецепт") if _card_recipe else tr("Показать")
 
 

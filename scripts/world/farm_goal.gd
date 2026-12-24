@@ -20,8 +20,8 @@ extends RefCounted
 ## Там же — игрок равнодушен к складу: «Собери брёвна для склада» провисела час, удочку ребёнок
 ## нашёл сам на сорок первой минуте, а с ней и прилавком снова бродил под той же карточкой. Склад
 ## стоит KEEP_SEC — карточка предлагает следующую постройку хозяйства, которой ещё нет: удочка,
-## прилавок, корзина, почта (first), и на столько же; потом снова склад. Прилавок ещё не открыт —
-## первое поручение жителя: оно его и открывает.
+## прилавок, корзина, почта (first), а построенному — схему автоматики (SchemeGoal), и на столько же;
+## потом снова склад. Прилавок ещё не открыт — первое поручение жителя: оно его и открывает.
 ##
 ## В той же очереди — терминалы: по чертежам из них делают смеситель, маяк, аккумулятор и ещё восемь
 ## вещей, а карточка звала к ним только после сигнала. В записи 23.12.2026 за вечер не прочитан ни
@@ -58,7 +58,9 @@ const MAKE: Dictionary = {
 }
 
 ## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
-const START: Array[int] = [IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL]
+const START: Array[int] = [IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
+## Не вещь, а страница тетради: схема, которая поможет тому, что уже построено (SchemeGoal).
+const SCHEME: int = -7
 ## Места очереди, которые не строят, а читают (E у терминала): в лагере и в неглубоких руинах.
 const CAMP_TERMINAL: int = -101
 const RUIN_TERMINAL: int = -102
@@ -103,6 +105,7 @@ static func reset() -> void:
 	_offer_turn = 0
 	_side_what = ""
 	_side_reset()
+	SchemeGoal.reset()
 
 
 static func _side_reset() -> void:
@@ -189,6 +192,10 @@ static func beside(p, what: String, done: int) -> Dictionary:
 static func _pick(p) -> int:
 	for i in START.size():
 		var item: int = START[(_offer_turn + i) % START.size()]
+		if item == SCHEME:
+			if SchemeGoal.pick(p):
+				return item
+			continue
 		if item >= 0 and item != IDs.I.WORK_ROD and item != IDs.I.STALL \
 				and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 			continue
@@ -212,6 +219,8 @@ static func _has_place(p, item: int) -> bool:
 
 ## Постройка item по шагам: сырьё → сделать → поставить на место.
 static func _first_step(p, item: int) -> Dictionary:
+	if item == SCHEME:
+		return SchemeGoal.offer(p)
 	if item == CAMP_TERMINAL or item == RUIN_TERMINAL:
 		return _read_step(item)
 	if item == IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):

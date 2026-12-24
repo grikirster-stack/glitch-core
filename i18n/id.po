@@ -6809,6 +6809,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — dengan DNA-mu"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Balok"
 
@@ -6918,6 +6919,7 @@ msgid "Нашивка друга"
 msgstr "Emblem teman"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Rancangan"
@@ -16482,6 +16484,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Lepas bingkai (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Rancangan “%s”"
 
@@ -22836,6 +22839,7 @@ msgid "Включи горелку"
 msgstr "Nyalakan pembakar"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Ambil dari peti"
 
@@ -26519,6 +26523,42 @@ msgstr "kodenya terlalu panjang"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "ini bukan kode rancangan — kode rancangan diawali “%s”"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Otomasi halaman"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Bagian rancangan"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Pergi ke bangunanmu: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Ketuk blok hantu"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Kosongkan tempat untuk rancangan"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Buka rancangan di kartu"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "Perlu untuk rancangan"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Tempatnya di sini: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Singkirkan yang ada di petak merah"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd
