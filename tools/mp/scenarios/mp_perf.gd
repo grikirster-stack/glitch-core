@@ -16,12 +16,33 @@ const CAMP_KINDS: Array = ["Chest", "Burner", "Mirror", "Pharos", "Collector", "
 
 var _rec: bool = false
 var _us: PackedInt64Array = PackedInt64Array()
+## Хост: последний кадр каждой тени и кто пропал за замер — без этого провал «живы 15» не разобрать.
+var _seen: Dictionary = {}
+var _lost: PackedStringArray = PackedStringArray()
 
 
 func _process(_delta: float) -> void:
 	if not _rec:
 		return
 	_us.append(Time.get_ticks_usec())
+	if Net.is_host():
+		_trace()
+
+
+## Кто был в прошлом кадре и пропал: вид, прочность, дальность до ближайшего героя, состояние.
+func _trace() -> void:
+	var now: Dictionary = {}
+	for p in alive_phantoms():
+		var ph: Phantom = p
+		var far: float = INF
+		for h in Game.players:
+			far = minf(far, ph.global_position.distance_to((h as Player).global_position))
+		now[ph.get_instance_id()] = "%s: прочность %.1f, до героя %.0f px, состояние %s, подход %.1f, отход %s, тревога %.1f, возраст %.1f" % [
+				ph.kind, ph.hp, far, Phantom.St.keys()[ph.state], ph.approach_t, ph._wave_hold, ph.alert, ph._age]
+	for id in _seen:
+		if not now.has(id):
+			_lost.append(String(_seen[id]))
+	_seen = now
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -72,7 +93,7 @@ func run_host() -> void:
 			alive, World.machines.size(), sec, fs["avg"], fs["p95"], fs["max"], fs["n"]])
 	ok("p95 кадра хоста ≤ %d мс" % int(FRAME_P95_MAX), float(fs["p95"]) <= FRAME_P95_MAX and int(fs["n"]) > 60,
 			"p95 %.2f мс" % fs["p95"])
-	ok("фантомы живы весь замер (16)", alive == Balance.MAX_PHANTOMS, "%d" % alive)
+	ok("фантомы живы весь замер (16)", alive == Balance.MAX_PHANTOMS, "%d %s" % [alive, "; ".join(_lost)])
 	var st: float = float(int(Net.sent_bytes.get(NetCodec.Msg.STATE, 0)) - int(sent0.get(NetCodec.Msg.STATE, 0))) / sec / clients
 	var rows: int = int(nph().stats["rows"]) - rows0
 	var ph: float = float(rows * NetCodec.PHANTOM_BYTES) / sec / clients
