@@ -6816,6 +6816,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — con tu ADN"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Bloques"
 
@@ -6925,6 +6926,7 @@ msgid "Нашивка друга"
 msgstr "Parche de un amigo"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Plano"
@@ -11296,6 +11298,7 @@ msgid "посмотреть бак и крепость"
 msgstr "ver el depósito y la fortaleza"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "vacío"
 
@@ -15004,6 +15007,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Lo alquilado no va en un cofre: el tiempo corre mientras lo tienes"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Repartido en los cofres: %d. Quedan %d: no hay sitio cerca."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Repartido en los cofres: %d. La barra rápida no se tocó."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "La receta aún está cerrada: primero recoge un ingrediente."
 
@@ -15012,8 +15023,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "La mochila está llena: libera un hueco y tómalo."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "La mochila está vacía («Repartir» no toca la barra rápida)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "La mochila está vacía («Guardar todo» no toca la barra rápida)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "No hay ningún cofre tuyo cerca."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15046,6 +15065,10 @@ msgstr "El cofre está lleno: guardados %d, quedan %d."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "El cofre está vacío."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "En los cofres cercanos aún no hay nada así. Guarda tú el primer montón y el resto se repartirá solo."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -16499,6 +16522,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Quitar el marco (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Plano «%s»"
 
@@ -18792,6 +18816,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "TÚ · filas %d–%d de %d · desliza ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Las cosas de la mochila van a tus cofres cercanos: donde ya hay iguales, y a la caja de pedidos."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Pon aquí una cosa de tu mochila: es la muestra. La cosa sigue siendo tuya"
 
@@ -18868,12 +18896,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "El candado está puesto: los trabajadores, el puesto y el cohete no tocan este cofre: ni sacan ni guardan."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Cerrado. La habilidad «Mochila grande» abre %d casillas más: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Cómo usarlo: en el diario, pestaña «Hallazgos»"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Clic"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Clic: a las habilidades"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19020,6 +19056,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "Un dispensador, carrito o quemador pegado al cofre sigue sacando como antes."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Repartir"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "Con la pata, al momento y sin mesa. Un lingote son dos minerales."
 
@@ -19108,6 +19148,10 @@ msgid "У каждого груза своё число: выдели груз �
 msgstr "Cada carga tiene su número: selecciona una carga en la fila, y «−» y «+» lo cambian"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "La barra rápida se queda en tus patas."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "QUÉ GUARDAR: una cosa y un número"
 
@@ -19115,6 +19159,10 @@ msgstr "QUÉ GUARDAR: una cosa y un número"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "GUSANO — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "Lo que el gatito aprende por peces: cavar y correr más rápido, llevar más, cansarse menos."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
@@ -21655,6 +21703,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "La puerta aprende sola a dejar entrar a los gatitos y no a las sombras."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Piezas: %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "Al plano le falta: %s"
 
@@ -22856,6 +22908,7 @@ msgid "Включи горелку"
 msgstr "Enciende el quemador"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Saca del cofre"
 
@@ -25216,6 +25269,10 @@ msgid "Работники ждут копилку"
 msgstr "Los trabajadores esperan una alcancía"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Ruina, profundidad %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Haz un cubo"
 
@@ -25274,8 +25331,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Allí hay peces: pesca dos para tu estanque"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "El terminal guarda un plano"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "La caña se hace con troncos y un lingote de cobre"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "Plano «%s» y un regalo"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
@@ -26534,6 +26599,62 @@ msgstr "el código es demasiado largo"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "esto no es un código de plano: empieza por «%s»"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Automatización del patio"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Pieza del plano"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Ve a tu construcción: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Toca el bloque fantasma"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Haz sitio para el plano"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Abre el plano en la tarjeta"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "Hace falta para el plano"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Aquí va: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Quita lo que hay en la casilla roja"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "o encarga por %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "El encargo no se aceptó: tus peces volvieron"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "En la Feria el herrero manda piezas una vez por turno: el próximo encargo, tras el amanecer"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Canelo, el herrero, mandó piezas: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Canelo, el herrero, mandó piezas: %s. No cupo todo en la mochila: el resto está a tus patas"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

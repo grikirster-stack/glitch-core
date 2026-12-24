@@ -6809,6 +6809,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — dengan DNA-mu"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Balok"
 
@@ -6918,6 +6919,7 @@ msgid "Нашивка друга"
 msgstr "Emblem teman"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Rancangan"
@@ -11286,6 +11288,7 @@ msgid "посмотреть бак и крепость"
 msgstr "lihat tangki dan pertahanan"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "kosong"
 
@@ -14987,6 +14990,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Barang sewaan tak boleh masuk peti: waktunya berjalan selama ada padamu"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Ditata ke peti: %d. Sisa %d: tak ada tempat di dekat sini."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Ditata ke peti: %d. Bilah cepat tak tersentuh."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "Resep masih terkunci: ambil dulu bahannya."
 
@@ -14995,8 +15006,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Ransel penuh: kosongkan satu slot, lalu ambil."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "Ransel kosong (“Tata” tak menyentuh bilah cepat)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "Ransel kosong (“Simpan semua” tak menyentuh bilah cepat)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "Tak ada petimu di dekat sini."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15029,6 +15048,10 @@ msgstr "Peti penuh: disimpan %d, sisa %d."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "Peti kosong."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "Di peti terdekat belum ada barang seperti ini. Taruh tumpukan pertama sendiri, sisanya akan tertata."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -16482,6 +16505,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Lepas bingkai (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Rancangan “%s”"
 
@@ -18775,6 +18799,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "KAMU · baris %d–%d dari %d · gulir ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Isi ransel pindah ke petimu di dekat sini: ke tempat barang yang sama, dan ke kotak pesanan."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Taruh barang dari ransel di sini: itu contohnya. Barangnya tetap milikmu"
 
@@ -18851,12 +18879,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "Gembok terpasang: pekerja, lapak, dan roket tak menyentuh peti ini — tak mengambil, tak menaruh."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Terkunci. Keahlian “Ransel Besar” membuka %d kotak lagi: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Cara pakai — di jurnal, tab “Temuan”"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Klik"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Klik — ke keahlian"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19003,6 +19039,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "Dispenser, gerobak, atau pembakar yang menempel tetap mengambil seperti biasa."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Tata"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "Dengan tangan, langsung, tanpa mesin. Batangan: dua bijih."
 
@@ -19091,6 +19131,10 @@ msgid "У каждого груза своё число: выдели груз �
 msgstr "Tiap muatan punya angkanya sendiri: pilih muatan di baris, lalu “−” dan “+” mengubahnya"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "Bilah cepat tetap di cakarmu."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "YANG DISIMPAN — barang dan angka"
 
@@ -19098,6 +19142,10 @@ msgstr "YANG DISIMPAN — barang dan angka"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "CACING — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "Yang bisa dipelajari kucing dengan ikan: menggali dan berlari lebih cepat, membawa lebih banyak, lebih jarang lelah."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
@@ -21635,6 +21683,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "Pintu belajar sendiri membiarkan kucing masuk dan menahan bayangan."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Bagian: %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "Rancangan masih butuh: %s"
 
@@ -22836,6 +22888,7 @@ msgid "Включи горелку"
 msgstr "Nyalakan pembakar"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Ambil dari peti"
 
@@ -25194,6 +25247,10 @@ msgid "Работники ждут копилку"
 msgstr "Pekerja menunggu celengan"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Reruntuhan, kedalaman %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Buat ember"
 
@@ -25252,8 +25309,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Di sana ada ikan — pancing dua untuk kolammu"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "Terminal menyimpan rancangan"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "Joran dibuat dari batang kayu dan batang tembaga"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "Rancangan “%s” dan hadiah"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
@@ -26511,6 +26576,62 @@ msgstr "kodenya terlalu panjang"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "ini bukan kode rancangan — kode rancangan diawali “%s”"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Otomasi halaman"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Bagian rancangan"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Pergi ke bangunanmu: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Ketuk blok hantu"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Kosongkan tempat untuk rancangan"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Buka rancangan di kartu"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "Perlu untuk rancangan"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Tempatnya di sini: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Singkirkan yang ada di petak merah"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "atau pesan seharga %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "Pesanan tidak diterima — ikanmu kembali"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "Saat Bazar pandai besi mengirim bagian sekali per sif: pesan lagi setelah fajar"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Oren si pandai besi mengirim bagian: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Oren si pandai besi mengirim bagian: %s. Tidak semua muat di ransel — sisanya di dekat kakimu"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

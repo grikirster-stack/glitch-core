@@ -31,6 +31,7 @@ var _members: Dictionary = {}  # uid → номер, только на хост�
 var _next_id: int = 3
 var _day: int = -1
 var _traded: Dictionary = {}
+var _kitted: Dictionary = {}  # кто за эту смену уже заказал детали схемы за рыбки (SchemeKit)
 var _invited: Dictionary = {}
 var _dirty: bool = false
 var _remote: Dictionary = {}
@@ -332,6 +333,17 @@ func note_light(owner: int) -> void:
 	if light_points(cash) > 0 and _yards[id]["ready"] and _members.has(uid):
 		_notify(id, Tr.pack("Ярмарка · двор работает сам! Автоматика: +%d очка, если смена выйдет в плюс.", [LIGHT_POINTS]))
 	_tell_lead(id)
+
+
+## Кузнец шлёт детали двору uid (хост): на ярмарке — раз в смену, false — сегодня уже слал. Не участнику —
+## сколько угодно. Отметка — в файле мира: загрузка её не снимает.
+func take_kit(uid: int) -> bool:
+	if not available() or not _members.has(uid):
+		return true
+	if _kitted.has(uid):
+		return false
+	_kitted[uid] = true
+	return true
 
 
 ## Участвует ли хозяин постройки в ярмарке: хост знает всех, клиент — только себя. В творческом
@@ -1287,6 +1299,7 @@ func dawn(day: int, skipped: bool = false, played_on: bool = false, gone: Dictio
 	if not Net.is_authority() or Game.on_paper or day <= _day:
 		return
 	_traded.clear()
+	_kitted.clear()
 	_invited.clear()
 	_raided.clear()
 	_raiding.clear()
@@ -1892,6 +1905,8 @@ func save_state() -> Dictionary:
 			"raided": _raided.keys(), "traded": _traded.keys(), "invited": _invited.keys(), "next": _next_id}
 	if not _trapped.is_empty():
 		out["trapped"] = _trapped.duplicate(true)
+	if not _kitted.is_empty():
+		out["kitted"] = _kitted.keys()
 	var held: Array = spy.held()
 	if not held.is_empty():
 		out["spy_held"] = held
@@ -1955,6 +1970,7 @@ func restore(raw: Variant) -> void:
 	_members = members.duplicate()
 	_next_id = clampi(raw["next"], next, 0xffffffff) if raw.get("next") is int else next
 	_traded = {} if stale else _flags(raw.get("traded"), legacy)
+	_kitted = {} if stale else _flags(raw.get("kitted"), false)
 	_invited = {} if stale else _flags(raw.get("invited"), legacy)
 	_raided = {} if stale else _flags(raw.get("raided"), false)
 	_trapped = {} if stale else _traps(raw.get("trapped"), loaded)

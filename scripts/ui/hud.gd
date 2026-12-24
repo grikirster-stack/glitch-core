@@ -685,6 +685,7 @@ var card_text: String = ""
 ## Карточка зовёт сделать вещь («Сделай горелку»): тап по ней открывает рецепт.
 var _card_recipe: bool = false
 var _card_make: int = 0        ## чей рецепт открыть тапом (0 — предмета на карточке)
+var _card_scheme: int = -1     ## какую страницу тетради схем открыть тапом (−1 — никакой)
 ## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
 ## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
@@ -813,6 +814,11 @@ var _mark_world: Rect2 = Rect2()
 ## и прогноз (mark_lift постройки) — плашка встаёт выше них, а не поверх.
 var _hint_lift: float = 0.0
 var _mark_lift: float = 0.0
+## Что лежит в сундуке под рамкой (Chest.peek_for): плашка над ним, чтобы не открывать окно ради
+## взгляда. Пусто — плашки нет. Игра ребёнка 23.12.2026: 43 открытия сундука за час, больше
+## половины — на три-шесть секунд.
+var _hint_peek: Array = []
+var _mark_peek: Array = []
 ## Могилка, которую плашка телефона зовёт забрать (перенос, Graves): номер в World.graves, −1 — нет.
 var _hint_grave: int = -1
 ## Клавиша над рамкой — та, что сработает: «E» — у цели E; «X» — курсор на своей постройке,
@@ -1094,6 +1100,7 @@ func _update_hint(delta: float) -> void:
 	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
 		_set_hint("")
 		_hint_target = Rect2()
+		_hint_peek = []
 		return
 	var pos: Vector2 = player.global_position
 	var st: ItemStack = player.inv.selected_stack()
@@ -1315,6 +1322,7 @@ func _compute_hint(pos: Vector2) -> String:
 		if probe != "":
 			_hint_target = Rect2()
 			_hint_lift = 0.0
+			_hint_peek = []
 			return probe
 	return h
 
@@ -1360,6 +1368,7 @@ static func town_door_hint(trade: String) -> String:
 func _hint_for(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	_hint_lift = 0.0
+	_hint_peek = []
 	_hint_key = "E"
 	_hint_grave = -1
 	_liana_key = _liana_key_rect()
@@ -1567,6 +1576,8 @@ func _hint_for(_pos: Vector2) -> String:
 	var lifted = tg.get("node")
 	if lifted != null and is_instance_valid(lifted) and lifted.has_method("mark_lift"):
 		_hint_lift = float(lifted.mark_lift())
+	if kind == player.ET_CHEST and tg["node"] is Chest:
+		_hint_peek = tg["node"].peek_for(player)
 	if kind == player.ET_BURNER:
 		return _pickup_or(burner_hint(tg["node"]), tg["node"])
 	if kind == player.ET_SCHEME:
@@ -2267,6 +2278,8 @@ func _set_voyage_card(always: bool) -> bool:
 	if int(c.get("make", 0)) > 0 and not _cards_off():
 		_card_recipe = true
 		_card_make = int(c["make"])
+	if not _cards_off():
+		_card_scheme = int(c.get("scheme", -1))
 	return true
 
 
@@ -2925,6 +2938,7 @@ func _cards_off() -> bool:
 func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> void:
 	card_mix = false
 	_card_make = 0
+	_card_scheme = -1
 	_card_recipe = text.begins_with("Сделай")   # i18n: нет — сверка с ключом карточки
 	if Game.creative:
 		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
@@ -3109,6 +3123,11 @@ func _on_card_input(event: InputEvent) -> void:
 	if _card_recipe and card_icon > 0 and player != null:
 		_card_hit.accept_event()
 		UI.open_craft(_card_make if _card_make > 0 else card_icon)
+		return
+	# «Схема «Пруд дышит»»: тап открывает её страницу, там кнопка «Построить по схеме».
+	if _card_scheme >= 0 and player != null:
+		_card_hit.accept_event()
+		UI.toggle_schemes(_card_scheme)
 		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return
@@ -3568,11 +3587,13 @@ func _update_mark() -> void:
 	# Плашка над головой котика (#1487) идёт за ним: котик в рамке подпрыгнул — слой заново.
 	var plate_y: float = _plate_y_now()
 	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key \
-			or _liana_key != _mark_liana or rev != _mark_rev or absf(plate_y - _mark_plate_y) > 0.5
+			or _liana_key != _mark_liana or rev != _mark_rev or absf(plate_y - _mark_plate_y) > 0.5 \
+			or _hint_peek != _mark_peek
 	if changed:
 		_mark_plate_y = plate_y
 		_mark_world = _hint_target
 		_mark_lift = _hint_lift
+		_mark_peek = _hint_peek
 		_mark_key = _hint_key
 		_mark_liana = _liana_key
 		_mark_rev = rev
@@ -3790,10 +3811,78 @@ func _draw_world_mark() -> void:
 			if pr > 0.0:
 				_world_mark.draw_rect(Rect2(k.position + Vector2(1.0, k.size.y - 4.0) / zoom,
 						Vector2((22.0 - 2.0) * pr, 3.0) / zoom), C_BIO)
+		_draw_peek(r, zoom)
 	if _mark_liana.size != Vector2.ZERO:
 		_draw_key_cap(_mark_liana.get_center().x, _mark_liana.end.y, liana_key(), zoom)
 	_draw_card_frame(w, zoom)
 	stat_us += Time.get_ticks_usec() - t0
+
+
+# ---- Что внутри: плашка над сундуком
+
+const PEEK_ICON: float = 20.0    ## значок вещи, экранных px (телефон — ×PEEK_TOUCH)
+const PEEK_H: float = 26.0
+const PEEK_PAD: float = 5.0
+const PEEK_GAP: float = 8.0      ## между вещами
+const PEEK_TOUCH: float = 1.4
+const PEEK_EMPTY: String = "пусто"   # i18n: таблица
+
+
+static func _peek_k() -> float:
+	return PEEK_TOUCH if UI.touch_on else 1.0
+
+
+## Подпись вещи на плашке: сколько штук; NONE — сколько видов не вошло или «пусто».
+func _peek_words(entry: Array) -> String:
+	if int(entry[0]) != IDs.I.NONE:
+		return str(int(entry[1]))
+	return "+%d" % int(entry[1]) if int(entry[1]) > 0 else tr(PEEK_EMPTY)
+
+
+func _peek_part(entry: Array) -> float:
+	var words: float = ThemeDB.fallback_font.get_string_size(_peek_words(entry), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x
+	return words + (PEEK_ICON + 2.0 if int(entry[0]) != IDs.I.NONE else 0.0)
+
+
+## Где плашка «что внутри» (мировые px), r — рамка сундука с запасом: над клавишей, без неё — над
+## рамкой; у верхнего края экрана — под сундуком. За края экрана не выходит.
+func peek_rect(r: Rect2, zoom: float) -> Rect2:
+	if _mark_peek.is_empty():
+		return Rect2()
+	var w: float = PEEK_PAD * 2.0 - PEEK_GAP
+	for entry in _mark_peek:
+		w += _peek_part(entry) + PEEK_GAP
+	var size: Vector2 = Vector2(w, PEEK_H) * _peek_k() / zoom
+	var gap: float = 4.0 / zoom
+	var top: float = r.position.y
+	if _mark_key != "":
+		top = minf(top, mark_key_rect(r, zoom).position.y)
+	var at: Vector2 = Vector2(r.get_center().x - size.x * 0.5, top - gap - size.y)
+	var seen: Rect2 = (get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()).grow(-gap)
+	if at.y < seen.position.y:
+		at.y = r.end.y + gap
+	at.x = clampf(at.x, seen.position.x, maxf(seen.position.x, seen.end.x - size.x))
+	return Rect2(at, size)
+
+
+func _draw_peek(r: Rect2, zoom: float) -> void:
+	var box: Rect2 = peek_rect(r, zoom)
+	if not box.has_area():
+		return
+	_world_mark.draw_rect(box, C_PLATE)
+	_world_mark.draw_rect(Rect2(box.position, Vector2(box.size.x, 2.0 / zoom)), C_INTERACT)
+	_world_mark.draw_set_transform(box.position, 0.0, Vector2.ONE * _peek_k() / zoom)
+	var x: float = PEEK_PAD
+	for entry in _mark_peek:
+		var words_x: float = x
+		if int(entry[0]) != IDs.I.NONE:
+			_world_mark.draw_texture_rect(DB.item_texture(int(entry[0])),
+					Rect2(x, (PEEK_H - PEEK_ICON) * 0.5 + 1.0, PEEK_ICON, PEEK_ICON), false)
+			words_x += PEEK_ICON + 2.0
+		_world_mark.draw_string(ThemeDB.fallback_font, Vector2(words_x, 19.0), _peek_words(entry),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_LINE)
+		x += _peek_part(entry) + PEEK_GAP
+	_world_mark.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Плашка клавиши над точкой мира (x — середина, bottom — низ плашки): как у «E» над рамкой.
@@ -7236,6 +7325,8 @@ func _voyage_progress() -> String:
 
 
 func _guide_card_action() -> String:
+	if _card_scheme >= 0:
+		return tr("Схема")
 	return tr("Рецепт") if _card_recipe else tr("Показать")
 
 

@@ -6816,6 +6816,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — with your DNA"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Blocks"
 
@@ -6925,6 +6926,7 @@ msgid "Нашивка друга"
 msgstr "Friend's patch"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Blueprint"
@@ -11296,6 +11298,7 @@ msgid "посмотреть бак и крепость"
 msgstr "check the tank and the fortress"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "empty"
 
@@ -15004,6 +15007,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Rentals don't go in a chest: time runs while you have them"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Sorted into chests: %d. %d left: no place for them nearby."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Sorted into chests: %d. Hotbar untouched."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "The recipe is still locked: pick up an ingredient first."
 
@@ -15012,8 +15023,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Backpack full: free a slot, then take it."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "The backpack is empty (“Sort” leaves the hotbar alone)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "The backpack is empty (“Put all” leaves the hotbar alone)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "No chest of yours nearby."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15046,6 +15065,10 @@ msgstr "Chest full: put %d, %d left."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "The chest is empty."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "The chests nearby have nothing like this yet. Put the first stack in yourself, and the rest will sort itself."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -16499,6 +16522,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Remove the frame (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Blueprint “%s”"
 
@@ -18792,6 +18816,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "YOU · rows %d–%d of %d · scroll ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Backpack items go to your own chests nearby: where the same items already lie, and to the order box."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Put an item from your backpack here: it is the sample. The item stays yours"
 
@@ -18868,12 +18896,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "The padlock is on: workers, the stall and the rocket leave this chest alone — they neither take nor put."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Locked. The “Big Backpack” skill opens %d more slots: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "How to use it — in the journal, “Finds” tab"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Click"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Click — to skills"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19020,6 +19056,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "A dispenser, cart or burner right next to it still takes, as before."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Sort"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "By paw, at once, no workbench. An ingot is two ores."
 
@@ -19108,6 +19148,10 @@ msgid "У каждого груза своё число: выдели груз �
 msgstr "Each cargo has its own number: select a cargo in the row, and “−” and “+” change it"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "The hotbar stays in your paws."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "WHAT TO KEEP — an item and a number"
 
@@ -19115,6 +19159,10 @@ msgstr "WHAT TO KEEP — an item and a number"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "WORM BRINGS — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "What the cat can learn for fish: dig and run faster, carry more, get tired less often."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
@@ -21655,6 +21703,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "The door learns by itself to let kitties in and keep shadows out."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Parts for %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "The blueprint still needs: %s"
 
@@ -22856,6 +22908,7 @@ msgid "Включи горелку"
 msgstr "Turn the burner on"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Take from the chest"
 
@@ -25216,6 +25269,10 @@ msgid "Работники ждут копилку"
 msgstr "Workers need a fish bank"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Ruin, depth %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Craft a bucket"
 
@@ -25274,8 +25331,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "There are fish there — catch two for your pond"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "The terminal keeps a blueprint"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "A rod takes logs and a copper ingot"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "Blueprint “%s” and a gift"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
@@ -26534,6 +26599,62 @@ msgstr "the code is too long"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "this isn't a blueprint code — it starts with “%s”"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Yard automation"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Blueprint part"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Go to your building: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Tap the ghost block"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Make room for the blueprint"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Open the blueprint on the card"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "The blueprint needs it"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Goes here: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Remove what is in the red cell"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "or order for %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "The order was not accepted — your fish are back"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "During the Fair the blacksmith sends parts once a shift: order again after dawn"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Ginger the Blacksmith sent parts: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Ginger the Blacksmith sent parts: %s. Not everything fit in your backpack — the rest is at your paws"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

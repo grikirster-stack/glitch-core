@@ -346,10 +346,10 @@ func _skill_hints() -> void:
 	Game.fish_in_scenario = true
 	player.inv.set_open(Skills.BAG_BASE)
 	tc.set_enabled(true)
-	var menu_key: String = ""
+	var bag_key: String = ""
 	for button in TouchControls.BUTTONS:
-		if button["id"] == "pause":
-			menu_key = String(button["cap"])
+		if button["id"] == "inv":
+			bag_key = String(button["cap"])
 	var price: int = Skills.cheapest_next({})
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
@@ -358,23 +358,27 @@ func _skill_hints() -> void:
 		UI.hud.clear_notes()
 		var paid: bool = Game.fish_local(price)
 		var note: String = String(UI.hud.notes.back()["text"]) if not UI.hud.notes.is_empty() else ""
-		tc._press("pause")
-		var shown: String = _pm.skills_button.text
-		var label: String = shown.get_slice(" (", 0)
-		var caption: String = tc.tr(menu_key)
+		tc._press("inv")
+		var panel: InventoryPanel = UI.panel
+		panel._skill_at = -1000000
+		var spot: Rect2 = panel._skills_rect()
+		var shown: String = panel._skills_label(spot)
+		var label: String = Skills.menu_label()
+		var caption: String = tc.tr(bag_key)
 		var quotes: String = "«»" if lang in [Tr.SOURCE, "es"] else "“”"
 		var target: String = "%s%s%s → %s%s%s" % [quotes[0], caption, quotes[1], quotes[0], label, quotes[1]]
 		var trace: bool = caption != "" and label != "" and note.contains(target) \
 				and not note.contains("[K]") and (lang == Tr.SOURCE or not has_cyrillic(note))
 		if lang == Tr.SOURCE:
-			trace = trace and note.ends_with("Открой «меню» → «Навыки котика».")
+			trace = trace and note.ends_with("Открой «рюкзак» → «Навыки котика».")
 		elif lang == EN:
-			trace = trace and note.ends_with("Open “menu” → “Kitty skills”.")
-		ok("рыбки → та же кнопка меню и та же кнопка навыков (%s)" % lang,
-				paid and _pm.visible and _pm.skills_button.is_visible_in_tree() and trace, "%s | %s" % [note, shown])
-		_pm.skills_button.pressed.emit()
+			trace = trace and note.ends_with("Open “backpack” → “Kitty skills”.")
+		ok("рыбки → та же кнопка рюкзака и та же кнопка навыков (%s)" % lang,
+				paid and panel.visible and spot.has_area() and shown.contains(label) and trace, "%s | %s" % [note, shown])
+		panel._click(spot.get_center(), false)
 		ok("кнопка открыла страницу навыков (%s)" % lang, _pm.skills_box.is_visible_in_tree())
 		_pm.close()
+		panel.close()
 		_bag_skill_hint(tc, lang, "(%s)" % target)
 
 	tc.set_enabled(false)

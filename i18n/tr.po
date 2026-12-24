@@ -6816,6 +6816,7 @@ msgid "%s — с твоей ДНК"
 msgstr "%s — senin DNA'nla"
 
 #: scripts/core/editor_palette.gd
+#: scripts/world/scheme_goal.gd
 msgid "Блоки"
 msgstr "Bloklar"
 
@@ -6925,6 +6926,7 @@ msgid "Нашивка друга"
 msgstr "Arkadaş arması"
 
 #: scripts/core/friend_share.gd
+#: scripts/ui/hud.gd
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Plan"
@@ -11296,6 +11298,7 @@ msgid "посмотреть бак и крепость"
 msgstr "depoya ve savunmaya bak"
 
 #: scripts/entities/rocket_cabin.gd
+#: scripts/ui/hud.gd
 msgid "пусто"
 msgstr "boş"
 
@@ -15004,6 +15007,14 @@ msgid "Прокатное в сундук не кладут: срок идёт, 
 msgstr "Kiralık eşya sandığa konmaz: sende olduğu sürece süre işler"
 
 #: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Осталось %d — им места рядом нет."
+msgstr "Sandıklara dağıtıldı: %d adet. %d kaldı: yakında yerleri yok."
+
+#: scripts/net/inv_ops.gd
+msgid "Разложено по сундукам: %d шт. Хотбар не тронут."
+msgstr "Sandıklara dağıtıldı: %d adet. Hızlı sıraya dokunulmadı."
+
+#: scripts/net/inv_ops.gd
 msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
 msgstr "Tarif henüz kapalı: önce malzemeyi topla."
 
@@ -15012,8 +15023,16 @@ msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Çanta dolu: bir yuva boşalt — ve al."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Разложить» не трогает)."
+msgstr "Çanta boş (“Dağıt” hızlı sıraya dokunmaz)."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
 msgstr "Çanta boş (“Hepsini koy” hızlı sıraya dokunmaz)."
+
+#: scripts/net/inv_ops.gd
+msgid "Рядом нет своего сундука."
+msgstr "Yakında sana ait sandık yok."
 
 #: scripts/net/inv_ops.gd
 msgid "Скрафчено: %s ×%d"
@@ -15046,6 +15065,10 @@ msgstr "Sandık dolu: %d konuldu, %d kaldı."
 #: scripts/net/inv_ops.gd
 msgid "Сундук пуст."
 msgstr "Sandık boş."
+
+#: scripts/net/inv_ops.gd
+msgid "Такого в сундуках рядом ещё нет. Положи первую стопку сам — дальше разложится само."
+msgstr "Yakındaki sandıklarda böyle bir şey henüz yok. İlk yığını kendin koy, gerisi kendi dağılır."
 
 #: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
@@ -16499,6 +16522,7 @@ msgid "Снять рамку (Esc)"
 msgstr "Çerçeveyi kaldır (Esc)"
 
 #: scripts/ui/editor_panel.gd
+#: scripts/world/scheme_goal.gd
 msgid "Схема «%s»"
 msgstr "Plan “%s”"
 
@@ -18792,6 +18816,10 @@ msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "SEN · sıra %d–%d / %d · kaydır ▲▼"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."
+msgstr "Çantadakiler yakındaki sandıklarına gider: aynısının durduğu yere ve sipariş kutusuna."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
 msgstr "Çantandan bir eşyayı buraya koy: bu örnektir. Eşya sende kalır"
 
@@ -18868,12 +18896,20 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "Asma kilit takılı: işçiler, tezgâh ve roket bu sandığa dokunmaz — ne alır ne koyar."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
+msgstr "Kilitli. “Büyük Çanta” yeteneği %d yuva daha açar: %s."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Nasıl kullanılır — defterde, “Bulunanlar” sekmesi"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Tık"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — к навыкам"
+msgstr "Tıkla — yeteneklere"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик — снять замочек"
@@ -19020,6 +19056,10 @@ msgid "Раздатчик, тележка и горелка вплотную б�
 msgstr "Yanına bitişik dağıtıcı, el arabası ya da yakıcı eskisi gibi alır."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Разложить"
+msgstr "Dağıt"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
 msgstr "Patiyle, hemen, tezgâhsız. Külçe — iki cevher."
 
@@ -19108,6 +19148,10 @@ msgid "У каждого груза своё число: выдели груз �
 msgstr "Her yükün kendi sayısı var: sıradan bir yük seç, “−” ve “+” onu değiştirir"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Хотбар остаётся в лапах."
+msgstr "Hızlı sıra patilerinde kalır."
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "NE TUTULSUN — çantadan eşya ve sayı"
 
@@ -19115,6 +19159,10 @@ msgstr "NE TUTULSUN — çantadan eşya ve sayı"
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "SOLUCAN — %s: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чему котик научится за рыбки: копать и бегать быстрее, носить больше, реже уставать."
+msgstr "Kedi balıkla neler öğrenir: daha hızlı kazmak ve koşmak, daha çok taşımak, daha az yorulmak."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
@@ -21655,6 +21703,10 @@ msgid "Дверь сама учится пускать котиков и не п
 msgstr "Kapı kedileri içeri almayı ve gölgeleri dışarıda tutmayı kendi öğrenir."
 
 #: scripts/ui/scheme_book.gd
+msgid "Детали за %s"
+msgstr "Parçalar: %s"
+
+#: scripts/ui/scheme_book.gd
 msgid "Для схемы не хватает: %s"
 msgstr "Plana eksik: %s"
 
@@ -22856,6 +22908,7 @@ msgid "Включи горелку"
 msgstr "Yakıcıyı aç"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Sandıktan al"
 
@@ -25216,6 +25269,10 @@ msgid "Работники ждут копилку"
 msgstr "İşçiler kumbara bekliyor"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Harabe, derinlik %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Kova yap"
 
@@ -25274,8 +25331,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "Orada balık var — göletin için iki tane tut"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "Terminalde bir plan var"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "Olta, kütük ve bakır külçeden yapılır"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "“%s” planı ve bir hediye"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
@@ -26534,6 +26599,62 @@ msgstr "kod çok uzun"
 #: scripts/world/scheme_code.gd
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "bu bir plan kodu değil — plan kodu “%s” ile başlar"
+
+#: scripts/world/scheme_goal.gd
+msgid "Автоматика двора"
+msgstr "Avlu otomasyonu"
+
+#: scripts/world/scheme_goal.gd
+msgid "Деталь схемы"
+msgstr "Plan parçası"
+
+#: scripts/world/scheme_goal.gd
+msgid "Иди к постройке: %s"
+msgstr "Yapına git: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Нажми на призрак"
+msgstr "Hayalet bloğa dokun"
+
+#: scripts/world/scheme_goal.gd
+msgid "Освободи место для схемы"
+msgstr "Plan için yer aç"
+
+#: scripts/world/scheme_goal.gd
+msgid "Открой схему на карточке"
+msgstr "Karttaki planı aç"
+
+#: scripts/world/scheme_goal.gd
+msgid "Пригодится для схемы"
+msgstr "Plan için gerekli"
+
+#: scripts/world/scheme_goal.gd
+msgid "Сюда встанет: %s"
+msgstr "Buraya gelecek: %s"
+
+#: scripts/world/scheme_goal.gd
+msgid "Убери то, что стоит в красной клетке"
+msgstr "Kırmızı karedekini kaldır"
+
+#: scripts/world/scheme_goal.gd
+msgid "или закажи за %s"
+msgstr "ya da %s karşılığında sipariş et"
+
+#: scripts/world/scheme_kit.gd
+msgid "Заказ не принят — рыбки вернулись"
+msgstr "Sipariş alınmadı — balıkların geri geldi"
+
+#: scripts/world/scheme_kit.gd
+msgid "На ярмарке кузнец шлёт детали раз в смену: следующий заказ — после рассвета"
+msgstr "Panayırda demirci vardiyada bir kez parça yollar: yeni sipariş şafaktan sonra"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s"
+msgstr "Demirci Sarman parça yolladı: %s"
+
+#: scripts/world/scheme_kit.gd
+msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
+msgstr "Demirci Sarman parça yolladı: %s. Hepsi çantaya sığmadı — kalanı patilerinin dibinde"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd
