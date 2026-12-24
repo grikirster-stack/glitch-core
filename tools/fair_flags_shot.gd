@@ -5,7 +5,9 @@ extends SceneTree
 ##   docs/img/shots/fair_flags_pail.png — копилка игрока: над ней флажки его побед, правее — флаг
 ##                                        хозяйства (наряд ателье);
 ##   docs/img/shots/fair_shop_grown.png — двор Ириски, когда она выросла («Соперник растёт»): у
-##                                        корзины вишня и цветочный куст.
+##                                        корзины вишня и цветочный куст;
+##   docs/img/shots/fair_shop_bakery.png — второй рост Ириски: «Заводная пекарня» на левом краю
+##                                        настила, котик несёт плоды в печку.
 ##
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed \
@@ -15,7 +17,7 @@ extends SceneTree
 ## Классы с автозагрузками в --script заранее не компилируются — мир, игра и ярмарка берутся
 ## узлами и загруженными скриптами.
 
-const HARD_LIMIT: float = 60.0
+const HARD_LIMIT: float = 90.0
 
 var _elapsed: float = 0.0
 var _dir: String = "res://docs/img/shots/"
@@ -136,6 +138,20 @@ func _run() -> void:
 	fine = fine and grown
 	at = root.get_canvas_transform() * _world.machines[market].global_position
 	fine = await _grab("fair_shop_grown.png", Rect2i(int(at.x) - 260, int(at.y) - 170, 520, 210)) and fine
+
+	# --- Второй рост: пекарня. Плоды в сундуке, котик в дороге.
+	var yard: GDScript = load("res://scripts/world/fair_yards.gd")
+	var workplace: GDScript = load("res://scripts/machines/workplace.gd")
+	workplace.stow(_world.machines[market + yard.STORE], int(yard._pie_fruit()), yard.BAKERY_SPARE + yard.BAKERY_FRUIT)
+	var baked: bool = bool(fair.get("sites").call("grow_bakery"))
+	print("fair_flags_shot: пекарня Ириски построена — %s" % baked)
+	fine = fine and baked
+	for step in 15:
+		player.global_position = _world.cell_to_world(market + Vector2i(3, 0)) + Vector2(0.0, -3.0)
+		player.set("velocity", Vector2.ZERO)
+		await _frames(10)
+	at = root.get_canvas_transform() * _world.machines[market].global_position
+	fine = await _grab("fair_shop_bakery.png", Rect2i(int(at.x) - 400, int(at.y) - 215, 680, 255)) and fine
 	quit(0 if fine else 1)
 
 

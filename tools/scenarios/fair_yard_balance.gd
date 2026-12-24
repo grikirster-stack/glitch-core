@@ -125,11 +125,11 @@ func run() -> void:
 						call_from = shift + 2   # следующий вызов на смену позже: раунды лягут на другие дни
 				_:
 					feuds["draw"] += 1
-		print("ДВОР смена %d · выручка %s · игрок %d · Снежок %d · Ириска %d · фаза %d победы %d–%d · флажков %d / %d / %d · рост Снежка %d сад+ %s" % [
+		print("ДВОР смена %d · выручка %s · игрок %d · Снежок %d · Ириска %d · фаза %d победы %d–%d · флажков %d / %d / %d · рост Снежка %d, Ириски %d" % [
 				shift + 1, str(cash), int(view["history"].back()), int(rows[0]["history"].back()), int(rows[1]["history"].back()),
 				int(view["phase"]), int(view["wins"]), int(view["losses"]), int(view["flags"]),
 				int(_book(Fair.ANGLER)["flags"]), int(_book(Fair.MERCHANT)["flags"]),
-				Game.fair.sites.fisher_level(), Game.fair.sites.shop_grown()])
+				Game.fair.sites.fisher_level(), Game.fair.sites.shop_level()])
 
 	var flags_mine: int = Game.fair.view(player)["flags"]
 	var flags_rival: int = _book(rival)["flags"]
@@ -195,6 +195,7 @@ func _work_day() -> void:
 	var machines: Array = _mine.duplicate()
 	var seen: Dictionary = {}
 	var light: bool = _scheme
+	var toy: ClockworkConsole = null
 	for m in World.machines.values():
 		if seen.has(m) or not is_instance_valid(m):
 			continue
@@ -203,6 +204,11 @@ func _work_day() -> void:
 		if (m is BeamSensor or m is Ember) and Fair.Sites.bot_id(m.placed_by) != 0:
 			machines.append(m)
 			light = true
+		# Пекарня Ириски: котика и мигалку ведут такты логики.
+		if m is ClockworkConsole and Fair.Sites.bot_id(m.placed_by) != 0:
+			toy = m
+		if m is Oven and Fair.Sites.bot_id(m.placed_by) != 0:
+			machines.append(m)
 		if not "owner_uid" in m:
 			continue
 		if Fair.Sites.bot_id(int(m.owner_uid)) != 0 and (m is WorkRod or m is Stall or m is WorkBasket or m is MailPad):
@@ -216,7 +222,13 @@ func _work_day() -> void:
 			m._process(1.0)
 			if m is Stall:
 				m.seller._process(1.0)
-		if light:
+		if toy != null:
+			for k in Balance.LOGIC_HZ:
+				World.beams.clock(Game.game_time - 1.0 + float(k + 1) / float(Balance.LOGIC_HZ))
+				if World.beams.dirty:
+					World.beams.rebuild()
+				toy._process(1.0 / float(Balance.LOGIC_HZ))
+		elif light:
 			World.beams.rebuild()
 
 

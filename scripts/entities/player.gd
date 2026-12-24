@@ -8501,7 +8501,7 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Нейрон (docs/logic.md, пакет 4): E — окно весов и уроков. Снять — [X]. Экран — так же:
 			# E — окно букв и точек.
 			tg["kind"] = ET_NEURON
-		elif m is ClockworkConsole and d < E_MACHINE:
+		elif m is ClockworkConsole and d < E_MACHINE and Game.fair.sites.scheme_at(c) < 0:
 			# Пульт заводного котика (docs/clockwork.md): E — окно ленты. Снять — [X].
 			tg["kind"] = ET_CONSOLE
 		elif m is FishPail and d < E_MACHINE and Game.fair.heist.open_for(self, c):
@@ -8522,8 +8522,8 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Цветок в лапе у раздатчика: E — повязать цветок (раздатчик дарит) или снять его (Ф3).
 			tg["kind"] = ET_GIFT
 		elif d < E_MACHINE and Game.fair.sites.scheme_at(c) >= 0:
-			# Световая схема Снежка (ADR-034): E открывает её страницу в тетради, а режим датчика
-			# и цвет огонька чужого двора не меняет.
+			# Схема соседа (ADR-034): E открывает её страницу в тетради, а режим датчика, цвет огонька
+			# и ленту котика чужого двора не меняет.
 			tg["kind"] = ET_SCHEME
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].

@@ -21534,6 +21534,11 @@ msgstr "Pon un solo tipo de cosa en el cofre y pídela en la caja. ¿Hay muchas?
 msgid "В сундук клади только лакомства: вишни, яблоки, кокосы, грибы, шишки."
 msgstr "En el cofre, solo golosinas: cerezas, manzanas, cocos, setas, piñas."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "В сундук клади только плоды: котик возьмёт четыре и отнесёт в печку."
+msgstr "Pon solo fruta en el cofre: el gatito toma cuatro y las lleva al horno."
+
 #: scripts/ui/scheme_book.gd
 msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
 msgstr "El cuaderno ya tiene %d planos tuyos: borra uno para hacer sitio."
@@ -21748,6 +21753,12 @@ msgstr "¿Tienes el mineral? Pon el plano en el fondo del pozo: el hueco ya est�
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+#: scripts/world/fair_yards.gd
+msgid "Заводная пекарня"
+msgstr "Panadería de cuerda"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Заводной лазутчик"
 msgstr "Espía de cuerda"
 
@@ -21765,6 +21776,11 @@ msgstr "Guardia de cuerda"
 #: scripts/ui/scheme_book.gd
 msgid "Заводной шахтёр"
 msgstr "Minero de cuerda"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Закажи пироги в ящике над печкой. Муку, яйца и уголь положи в печку сам."
+msgstr "Encarga pasteles en la caja sobre el horno. Pon tú la harina, los huevos y el carbón en el horno."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21842,6 +21858,11 @@ msgstr "Nombre del plano"
 #: scripts/ui/scheme_book.gd
 msgid "Имя схемы осталось прежним."
 msgstr "El nombre del plano no cambió."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Испёкся пирог — лёг в ящик. Заказ набран — луч погас, и котик ждёт."
+msgstr "El pastel horneado cae en la caja. Pedido completo: el rayo se apaga y el gatito espera."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -22167,6 +22188,11 @@ msgstr "El piano maúlla y pasa el rayo, al lanzador de fuegos."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Пироги кончились — заводной котик сам несёт плоды в печку."
+msgstr "¿Se acabaron los pasteles? El gatito de cuerda lleva la fruta al horno."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Подойдёшь — откроется"
 msgstr "Te acercas y se abre"
 
@@ -22233,6 +22259,11 @@ msgstr "Fantasma quitado."
 #: scripts/ui/scheme_book.gd
 msgid "Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
 msgstr "El fantasma no cabe: las casillas rojas están ocupadas (%d). Despéjalas o ponte en un sitio libre"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Прилавок рядом продаёт пироги прямо из ящика — с третьей звезды хозяйства."
+msgstr "Un puesto cercano vende los pasteles directo de la caja, desde la tercera estrella de la granja."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -23842,6 +23873,10 @@ msgstr " (bot de pesca, estanque mayor)"
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (bot de comercio)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля, пекарня)"
+msgstr " (bot de comercio, panadería)"
 
 #: scripts/world/farm_board.gd
 msgid " (бот, торговля, сад больше)"
@@ -26344,6 +26379,10 @@ msgstr "No hay espacio sobre el suelo para dos granjas."
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
 msgstr "Espera a que anochezca para asaltar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: завела пекарню с заводным котиком — сходи подсмотри!"
+msgstr "Tofi no se rinde: abrió una panadería con un gatito de cuerda. ¡Ve a espiarla!"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
