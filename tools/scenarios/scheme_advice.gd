@@ -54,6 +54,7 @@ func run() -> void:
 	await _pail()
 	await _orders()
 	await _mirror_works()
+	await _bakery()
 	_miner()
 	await _burner()
 	await _worm()
@@ -396,10 +397,51 @@ func _mirror_works() -> void:
 	await _settle()
 
 
+## Заказаны пироги, печка есть — «Заводная пекарня»: призрак встаёт к печке, котик носит плоды.
+func _bakery() -> void:
+	var box: OrderBox = _put("OrderBox", ROD_X + 12) as OrderBox
+	box.set_order(0, IDs.I.APPLE_PIE)
+	var alone: Array = _titles()
+	var oven: Oven = _put("Oven", ROD_X) as Oven
+	oven.placed_by = 777
+	var foreign: Array = _titles()
+	oven.placed_by = WormPets.uid_of(player)
+	var pick: Array = SchemeAdvice.picks(player)
+	ok("заказаны пироги, своя печка стоит — «Заводная пекарня»; печки нет или она чужая — тишина", alone.is_empty()
+			and foreign.is_empty() and _titles() == ["Заводная пекарня"] and pick[0]["cell"] == oven.cell,
+			"%s %s %s" % [str(alone), str(foreign), str(_titles())])
+	var spot: Dictionary = GhostPlan.spot_for(player, _scheme("Заводная пекарня"), oven.cell)
+	var g: GhostPlan = GhostPlan.start(spot["s"], spot["at"])
+	var need: int = g.pending()
+	_fill(g)
+	await _settle()
+	var over: OrderBox = World.machines.get(oven.cell + Vector2i.UP) as OrderBox
+	var stock: Chest = null
+	for m in World.machines.values():
+		if m is Chest and (m as Chest).kind == "Chest" and absi((m as Chest).cell.x - oven.cell.x) <= 4:
+			stock = m
+	var baked: bool = false
+	if over != null and stock != null:
+		over.owner_uid = WormPets.uid_of(player)
+		over.set_order(0, IDs.I.APPLE_PIE)
+		over.want_n[0] = 2
+		stock.owner_uid = WormPets.uid_of(player)
+		stock.receive_item(IDs.I.APPLE, 8)
+		oven.bake = Oven.APPLE_PIE
+		for id in [IDs.I.FLOUR, IDs.I.EGG, IDs.I.COAL]:
+			oven.receive_item(id, 4)
+		baked = await wait_until(func() -> bool: return over.have(IDs.I.APPLE_PIE) >= 2, 40.0)
+	ok("призрак встал к своей печке, котик отнёс плоды, пироги в ящике; схема стоит — совета нет", spot["join"] == oven.cell
+			and need == 6 and baked and _titles().is_empty(), "блоков %d, пирогов %d, советы %s" % [need,
+			over.have(IDs.I.APPLE_PIE) if over != null else -1, str(_titles())])
+	_wipe()
+	await _settle()
+
+
 func _miner() -> void:
 	var lost: Array = []
 	for title in ["Пруд дышит", "Копилка под замком", "Копилка полна", "Заказ зовёт", "Заводной подвоз", "Соперник впереди",
-			"Заводной шахтёр", "Шахтёр зовёт", "Ночная смена", "Червь сыт", "Горелка на ночь"]:
+			"Заводной шахтёр", "Шахтёр зовёт", "Ночная смена", "Червь сыт", "Горелка на ночь", "Заводная пекарня"]:
 		if SchemeAdvice.page_of(title) < 0:
 			lost.append(title)
 	ok("у каждого совета есть страница тетради", lost.is_empty(), ", ".join(PackedStringArray(lost)))
@@ -598,6 +640,7 @@ func _words() -> void:
 		[SchemeAdvice.LOCK, "Из копилки унесли рыбок: %d. Замок отдаст меньше.", [12]],   # i18n: нет
 		[SchemeAdvice.FULL, "Копилка полна: новый улов класть некуда.", []],   # i18n: нет
 		[SchemeAdvice.HAUL, "Заказ не набран. Пусть вещи возит заводной котик.", []],   # i18n: нет
+		[SchemeAdvice.BAKE, "Пироги не набраны. Плоды в печку отнесёт заводной котик.", []],   # i18n: нет
 		[SchemeAdvice.ORDER, "Заказ не набран. Луч позовёт работника к верстаку.", []],   # i18n: нет
 		[SchemeAdvice.RACE, "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу.", []],   # i18n: нет
 		[SchemeAdvice.MINER, "Ты глубоко: тут много руды, и котик накопает её сам.", []],   # i18n: нет

@@ -195,7 +195,8 @@ static func _on_machines(s: Dictionary, a: Vector2i, rows: int) -> bool:
 ## Рабочие места, к которым схема пристраивается: у хозяина они уже стоят, и вторая удочка у того же
 ## пруда ему ни к чему. Сундук не в счёт: их много, и нужного схеме среди них не угадать. Горелка —
 ## только та, которой схема приказывает (_takes_order): источнику луча годится любая новая.
-const JOIN: Array[int] = [IDs.I.WORK_ROD, IDs.I.ORDER_BOX, IDs.I.WORKBENCH, IDs.I.FISH_PAIL, IDs.I.STALL, IDs.I.WORM_FEEDER]
+const JOIN: Array[int] = [IDs.I.WORK_ROD, IDs.I.ORDER_BOX, IDs.I.WORKBENCH, IDs.I.FISH_PAIL, IDs.I.STALL, IDs.I.WORM_FEEDER,
+		IDs.I.OVEN]
 ## Своя постройка дальше стольких клеток от котика — не «здесь». Меньше SHARE_REACH: призрак увидит команда.
 const JOIN_REACH: int = 40
 ## Столько клеток под блок котик ещё расчистит; больше — схема встаёт на свободное место.
@@ -283,7 +284,7 @@ static func _takes_order(s: Dictionary, c: Array) -> bool:
 
 
 ## Своя ли постройка m герою p. У рабочих мест хозяин записан, кормушка — того, чья нора из неё ест,
-## горелку помнит тот, кто её поставил (0 — старый мир: в одиночной игре всё своё).
+## горелку и печку помнит тот, кто их поставил (0 — старый мир: в одиночной игре всё своё).
 static func own(m, p) -> bool:
 	if m is WormFeeder:
 		for at in World.machines:
@@ -295,8 +296,8 @@ static func own(m, p) -> bool:
 					and (home as WormBurrow).linked_feeder() == m:
 				return true
 		return false
-	if m is Burner:
-		var by: int = int((m as Burner).placed_by)
+	if m is Burner or m is Oven:
+		var by: int = int(m.placed_by)
 		return by == WormPets.uid_of(p) or (by <= 0 and not Net.is_online())
 	return m.has_method("mine") and int(m.get("owner_uid")) >= 0 and m.mine(p)
 
