@@ -1074,6 +1074,20 @@ func farm_placed() -> Array:
 	return _farm_place(farm_scroll, _farm_room_h())
 
 
+## Пролистать доску до строки с кнопкой action («teach» — «Научить»): на телефоне она под краем.
+func show_farm_row(action: String) -> void:
+	farm_scroll = 0
+	_layout()
+	for scroll in range(farm_max_scroll() + 1):
+		farm_scroll = scroll
+		for placed in farm_placed():
+			var line: Dictionary = _farm_lines[placed["i"]]
+			if String(line["kind"]) == "row" and (line["row"] as Dictionary).get("action", {}).has(action):
+				queue_redraw()
+				return
+	farm_scroll = 0
+
+
 ## На сколько строк доску можно пролистать: до тех пор, пока хвост не поместится целиком.
 func farm_max_scroll() -> int:
 	var n: int = _farm_lines.size()

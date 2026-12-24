@@ -9,7 +9,9 @@ extends ScenarioBase
 ##    продавец, носильщик); файл без звёзд — ноль;
 ##  * доска хозяйства: строка «Научить» — кнопка, учат того, у кого звёзд меньше; рыбок мало — сколько не
 ##    хватает; все мастера — строки нет; тап по ней учит;
-##  * совет на рассвете — раз в день и пока никто не учён (учит клиент — mp_workers).
+##  * совет на рассвете — раз в день и пока никто не учён (учит клиент — mp_workers);
+##  * карточка «Сейчас»: дело стоит пять минут, рыбок хватает — «Научи работника», тап открывает доску на
+##    строке «Научить»; рыбок мало, учить некого, кто-то уже учён — не зовёт; слова влезают на всех языках.
 
 const FLOOR_W: int = 40
 const PAIL_X: int = 8
@@ -38,6 +40,7 @@ func run() -> void:
 	_board()
 	await _tap()
 	_tip()
+	await _card()
 	await _night()
 	_cleanup()
 	finish()
@@ -395,6 +398,62 @@ func _night() -> void:
 	Game.time_of_day = 0.3
 	await wait(0.5)
 	_wipe()
+
+
+## Карточка пути ведёт к первой звезде: в записи 24.12.2026 на неё копили пятнадцать дней и не купили.
+func _card() -> void:
+	var hud: HUD = UI.hud
+	var time0: float = Game.game_time
+	var w: Workplace = _put("Basket", 1) as Workplace
+	_put("Chest", 2)
+	var pail: FishPail = _pail(PAIL_X, 40)
+	var calls: Array = [FarmGoal._school_step(player).is_empty()]
+	_hire(w, 9)
+	pail.fish = Balance.WORKER_SKILL_PRICE[0]
+	calls.append(FarmGoal._school_step(player).is_empty())
+	ok("учить некого или рыбок мало на рассвет — карточка не зовёт", calls == [true, true], str(calls))
+	pail.fish += Workers.wages(_uid())
+	FarmGoal.reset()
+	FarmGoal._offer_turn = FarmGoal.START.find(FarmGoal.SCHOOL)
+	hud._compute_tracker()
+	ok("дело не стоит — карточка о нём", hud._card_board == "", "%s · %s" % [hud.card_text, hud.tracker_title])
+	Game.game_time += FarmGoal.KEEP_SEC + 1.0
+	hud._compute_tracker()
+	ok("рыбок хватает — «Научи работника»: кто, что даст и сколько стоит", hud.card_text == "Научи работника"
+			and hud.tracker_detail.contains("Нажми на карточку") and hud.tracker_detail.contains(w.worker_name())
+			and hud.tracker_detail.contains("8 рыбок") and hud._guide_card_action() == "Хозяйство",
+			"%s · %s · %s" % [hud.card_text, hud.tracker_title, hud.tracker_detail])
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	hud._on_card_input(click)
+	await wait(0.2)
+	var journal: JournalPanel = UI.journal
+	var seen: bool = journal.farm_placed().any(func(placed) -> bool:
+		var line: Dictionary = journal._farm_lines[placed["i"]]
+		return line["kind"] == "row" and (line["row"] as Dictionary).get("action", {}).has("teach"))
+	ok("тап открывает журнал, строка «Научить» видна", journal.visible and journal.page == JournalPanel.PAGE_FARM and seen,
+			"прокрутка %d из %d" % [journal.farm_scroll, journal.farm_max_scroll()])
+	journal.close()
+	_teach(w)
+	hud._compute_tracker()
+	ok("научен — карточка вернулась к своему делу", w.skill == 1 and hud._card_board == "", "%s · %s" % [hud.card_text, hud.tracker_title])
+	pail.fish = 40
+	ok("один уже учён — больше не зовёт", FarmGoal._school_step(player).is_empty())
+	var bad: PackedStringArray = []
+	var language: String = Tr.language()
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		for key: String in ["Научи работника", "Рыбок хватает на учёбу", "Нажми на карточку", "%s станет быстрее: %d %s из копилок"]:
+			var shown: String = tr(key)
+			if (key == "Научи работника" and shown.split(" ", false).size() > HUD.CARD_WORDS) or (lang != "ru" and has_cyrillic(shown)):
+				bad.append("%s: %s" % [lang, shown])
+	Tr.set_language(language, false)
+	ok("слова карточки переведены и влезают", bad.is_empty(), " | ".join(bad))
+	Game.game_time = time0
+	FarmGoal.reset()
+	_wipe()
+	hud._compute_tracker()
 
 
 func _cleanup() -> void:
