@@ -24898,14 +24898,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Já está pronto e no chão — pegue"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "Está no chão · pegue algo que sobra na mochila e aperte Q"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "Está no chão · pegue algo que sobra na mochila e toque em “largar”"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Dois bastam — depois eles se multiplicam sozinhos"
 
@@ -24941,6 +24933,14 @@ msgstr "Do minério, lingotes; dos lingotes, um baú"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "A cesta espera um baú"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Está no chão · pegue algo que sobra na mochila e aperte Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Está no chão · pegue algo que sobra na mochila e toque em “largar”"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
@@ -25971,6 +25971,10 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Duelo · enquanto você esteve fora: vitórias %d–%d. Escolha a atividade de amanhã no diário."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Duelo · você lidera! %s, último turno: %d pts; você já tem %d. Segure até o amanhecer."
 
@@ -26195,16 +26199,16 @@ msgid "Ярмарка · новый рекорд двора: %d очк. в ср�
 msgstr "Feira · novo recorde da fazenda: %d pts de média em três turnos. Antes: %d."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
+msgstr "Feira · enquanto você esteve fora: turnos contados: %d, pontos: %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "A feira mudou. Confira o diário."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "A feira é para sempre: não dá para sair e zerar a pontuação."
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "desça pelo cipó: os veios ficam debaixo da terra"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"

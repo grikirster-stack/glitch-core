@@ -24898,14 +24898,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Hazır, yerde duruyor — al onu"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "İki tane yeter — sonra kendileri çoğalır"
 
@@ -24941,6 +24933,14 @@ msgstr "Cevherden külçe, külçeden sandık"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Sepet sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
@@ -25971,6 +25971,10 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden seç."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Düello · sen yokken: galibiyet %d–%d. Yarınki işi defterden seç."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Düello · öndesin! %s, son vardiya: %d puan, sende şimdiden %d. Şafağa dek koru."
 
@@ -26195,16 +26199,16 @@ msgid "Ярмарка · новый рекорд двора: %d очк. в ср�
 msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Önceki: %d."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
+msgstr "Panayır · sen yokken: sayılan vardiya — %d, puan — %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Panayır değişti. Defteri kontrol et."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "Panayır kalıcıdır: çıkıp puanı sıfırdan başlatamazsın."
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "sarmaşıktan aşağı — damarlar yerin altında"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"

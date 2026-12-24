@@ -40,11 +40,12 @@ static func stamp_of(path: String) -> int:
 
 ## Сколько секунд отдыхал мир, записанный в stamp: 0 — игрок не уходил (или часы перевели
 ## назад), иначе — не больше AWAY_MAX_DAYS смен.
-static func rest_seconds(stamp: int, at: int = -1) -> float:
+## least — короче этого отдыха нет: в край вернулись котолётом — одна смена, а не AWAY_MIN.
+static func rest_seconds(stamp: int, at: int = -1, least: float = Balance.AWAY_MIN) -> float:
 	if stamp <= 0:
 		return 0.0
 	var away: float = float((now() if at < 0 else at) - stamp)
-	if away < Balance.AWAY_MIN:
+	if away < least:
 		return 0.0
 	return minf(away, float(Balance.AWAY_MAX_DAYS) * Balance.DAY_LENGTH)
 
@@ -57,7 +58,8 @@ static func welcome(stamp: int, flew: bool = false) -> Array:
 	got = {}
 	if not Net.is_authority() or Game.creative or Game.in_mission():
 		return report
-	var rest: float = rest_seconds(stamp)
+	# Рейс туда и обратно короче десяти минут, а смена в другом краю проходит вся: хозяйство её отработало.
+	var rest: float = rest_seconds(stamp, -1, Balance.DAY_LENGTH if flew else Balance.AWAY_MIN)
 	if Net.dedicated:
 		# Сервер: между входами игроков мир отдыхает не больше AWAY_MAX_DAYS смен в сумме —
 		# и после паузы пустого мира, и после каждого перезапуска (Game.rest_used).
@@ -403,7 +405,7 @@ static func ore_line(added: Dictionary) -> String:
 	return "" if parts.is_empty() else Tr.s("Пока тебя не было, в шахтах подросло: %s.") % ", ".join(parts)
 
 
-## Что хозяйство crew (AwayFarm.crew_of_world) обещает сделать без хозяина — частью строки паузы.
+## Что хозяйство crew (AwayFarm.own_crew) обещает сделать без хозяина — частью строки паузы.
 ## "" — рыбок в копилках нет ни на одну смену (или места стоят вне зон копилок). Срок выбирает
 ## игрок — тем, сколько рыбок оставил: «хватит на 5 из 12 смен». С рыбаком число не называем:
 ## его улов тоже идёт в копилку, и хватит на дольше.
@@ -465,7 +467,7 @@ static func preview() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	# Хозяйство: котики работают за рыбки из копилки. Рыбок нет ни на одну смену — говорим
 	# это отдельно: до ухода ещё можно положить.
-	var crew: Array = AwayFarm.crew_of_world()
+	var crew: Array = AwayFarm.own_crew()
 	var fed: bool = false
 	var promise: String = crew_promise(crew)
 	if promise != "":

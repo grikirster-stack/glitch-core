@@ -24876,14 +24876,6 @@ msgid "Готовое лежит на земле — забери его"
 msgstr "Sudah jadi dan ada di tanah — ambillah"
 
 #: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
-msgstr "Ada di tanah · ambil barang berlebih di ransel dan tekan Q"
-
-#: scripts/world/farm_goal.gd
-msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
-msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
-
-#: scripts/world/farm_goal.gd
 msgid "Двух хватит — дальше рыба разведётся сама"
 msgstr "Dua cukup — selanjutnya ikan berkembang biak sendiri"
 
@@ -24919,6 +24911,14 @@ msgstr "Bijih jadi batang, batang jadi peti"
 #: scripts/world/farm_goal.gd
 msgid "Корзина ждёт сундук"
 msgstr "Keranjang menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
+msgstr "Ada di tanah · ambil barang berlebih di ransel dan tekan Q"
+
+#: scripts/world/farm_goal.gd
+msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
+msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
 
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
@@ -25948,6 +25948,10 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih kegiatan untuk besok di jurnal."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Duel · selama kamu pergi: kemenangan %d–%d. Pilih kegiatan untuk besok di jurnal."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Duel · kamu unggul! %s, giliran lalu: %d poin, kamu sudah %d. Bertahan sampai fajar."
 
@@ -26172,16 +26176,16 @@ msgid "Ярмарка · новый рекорд двора: %d очк. в ср�
 msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelumnya %d."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
+msgstr "Bazar · selama kamu pergi: giliran dihitung — %d, poin — %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Bazar berubah. Lihat jurnal."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка — насовсем: выйти и начать счёт заново нельзя."
 msgstr "Bazar itu untuk seterusnya: tidak bisa keluar lalu mulai dari nol."
-
-#: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "turun lewat sulur — uratnya di bawah tanah"
 
 #: scripts/world/ore_goal.gd
 msgid "вниз по лиане — жилы под землёй"
