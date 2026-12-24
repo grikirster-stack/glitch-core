@@ -207,7 +207,7 @@ func open(p: Player) -> void:
 	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = null
-	_bind_seen(p)
+	watch_finds(p)
 	_rows_fresh()
 	_goals_lead()
 	_skill_at = -1000000
@@ -225,7 +225,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = c
-	_bind_seen(p)
+	watch_finds(p)
 	_rows_fresh()
 	_goals_lead()
 	visible = true
@@ -3183,8 +3183,10 @@ func _check_cache() -> void:
 	_recipes_cache = {}
 
 
-## Подписка на первое появление предмета: уведомление и сброс списка рецептов.
-func _bind_seen(p: Player) -> void:
+## Подписка на первое появление предмета: уведомление и сброс списка рецептов. Зовёт UI.bind, как только
+## герой в мире: раньше подписывало первое открытие рюкзака, и до него «Теперь можно сделать» молчало —
+## у новичка с первой рудой и после каждой загрузки.
+func watch_finds(p: Player) -> void:
 	if p == null or p.inv == null or p.inv == _seen_inv:
 		return
 	if _seen_inv != null and _seen_inv.item_first_seen.is_connected(_on_item_first_seen):
@@ -3196,6 +3198,9 @@ func _bind_seen(p: Player) -> void:
 
 func _on_item_first_seen(id: int) -> void:
 	_cache_size = -1
+	# Стартовый набор кладут молча (main.give_starter_kit).
+	if player != null and player.get("quiet_finds") == true:
+		return
 	var opened: Array = DB.recipes_opened_by(id, player)
 	if not opened.is_empty() and not Game.creative:
 		var text: String = tr("Теперь можно сделать: %s") % ItemNotes.unlock_names(opened)

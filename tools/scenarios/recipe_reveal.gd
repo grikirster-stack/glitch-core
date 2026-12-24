@@ -16,6 +16,7 @@ func run() -> void:
 	player.invuln = 1.0e9
 	await wait(0.3)
 	var panel: InventoryPanel = UI.panel
+	_before_backpack(panel)
 	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель открыта", panel.visible)
@@ -174,10 +175,50 @@ func _locked_words() -> void:
 			outs.call(snow).has(IDs.I.SLED) and snow.size() >= 7 and outs.call(bake).has(IDs.I.OVEN)
 			and outs.call(petal).has(IDs.I.FLOWER_LAMP) and not outs.call(again).has(IDs.I.OVEN),
 			"%s | %s | %s" % [ItemNotes.unlock_names(snow), ItemNotes.unlock_names(bake), ItemNotes.unlock_names(petal)])
+	_events()
 	player.inv.seen_items = saved
 	Game.village = village
 	ok("закрытые рецепты (%d) говорят, как их открыть, журнал и отказ — одно" % closed, closed > 60 and bad.is_empty(),
 			" | ".join(bad))
+
+
+## Рюкзак ещё ни разу не открыт (новый забег, загрузка сохранения): находка всё равно говорит, что
+## открыла. Стартовый набор — молчит.
+func _before_backpack(panel: InventoryPanel) -> void:
+	ok("рюкзак ещё не открывали", not panel.visible)
+	var saved: Dictionary = player.inv.seen_items.duplicate()
+	UI.hud.clear_notes()
+	player.quiet_finds = true
+	player.inv.mark_seen(IDs.I.SAND)
+	ok("стартовый набор кладут молча", _count_notes("Теперь можно сделать: ") == 0, str(UI.hud.notes))
+	player.quiet_finds = false
+	player.inv.seen_items = saved.duplicate()
+	player.inv.mark_seen(IDs.I.SAND)
+	ok("рюкзак не открывали — песок уже говорит о стекле", _count_notes("Теперь можно сделать: Стекло") == 1,
+			str(UI.hud.notes))
+	player.inv.seen_items = saved
+	UI.hud.clear_notes()
+
+
+## Событие тоже называет, что открыло: первый котик-ниндзя — всё хозяйство, даже если он сразу занял
+## удочку и слов о корзине не сказал; сваренное зелье — свою склянку. Второй раз — молчат.
+func _events() -> void:
+	player.inv.seen_items = {IDs.I.WORK_ROD: true}
+	UI.hud.clear_notes()
+	player.inv.mark_seen(IDs.I.WORK_BASKET)
+	var closed: Array = DB.recipes.filter(func(r: Dictionary) -> bool:
+		return String(r.get("reveal", "")) == "worker" and not DB.recipe_unlocked(r, player))
+	ok("первый котик-ниндзя открыл семь построек хозяйства — сказано сколько", closed.is_empty()
+			and _count_notes("Теперь можно сделать: Корзина (+6)") == 1, str(UI.hud.notes))
+	var flask: Dictionary = DB.recipes.filter(func(r: Dictionary) -> bool: return String(r.get("reveal", "")) == "potion")[0]
+	var potion: int = Brew.flask_potion(int(flask["out"]))
+	UI.hud.clear_notes()
+	player.inv.mark_seen(potion)
+	player.inv.mark_seen(IDs.I.WORK_BASKET)
+	ok("зелье сварено — сказано о склянке, о корзине второй раз молчит", DB.recipe_unlocked(flask, player)
+			and _count_notes("Теперь можно сделать: ") == 1
+			and _has_note("Теперь можно сделать: %s" % DB.item_name(int(flask["out"]))), str(UI.hud.notes))
+	UI.hud.clear_notes()
 
 
 func _discovery_steps(panel: InventoryPanel) -> void:
