@@ -15,7 +15,9 @@ extends ScenarioBase
 ##  * «Пруд дышит»: рыбы меньше половины — удочка ждёт, подросла — ловит; трое рыбаков со схемой
 ##    приносят больше, чем без неё (счёт на бумаге, двадцать смен);
 ##  * пять схем тетради строятся по призраку и работают; «Заводной подвоз» набирает заказ, встаёт и
-##    начинает снова, когда из ящика взяли; ленту игрока призрак схемы не стирает.
+##    начинает снова, когда из ящика взяли; ленту игрока призрак схемы не стирает;
+##  * горелка: красный луч огонька — «стой», уголь ждёт в топке; погас — горит дальше; сильный красный,
+##    зелёный и выключенный рубильник — не о том; приказ помнит сохранение, по сети она не горит.
 
 const FLOOR_W: int = 44
 ## Клетки площадки: копилка, сундук, верстак; огонёк и рычаг светят на верстак слева.
@@ -53,6 +55,7 @@ func run() -> void:
 	await _cargo()
 	await _shop()
 	await _carrier()
+	await _burner_order()
 	await _pond()
 	_paper()
 	await _schemes()
@@ -141,13 +144,13 @@ func _pail() -> FishPail:
 
 func _who_listens() -> void:
 	var deaf: Array = []
-	for kind in ["Basket", "Cart", "Bench", "Rod", "Lumber", "Stall", "OrderBox"]:
+	for kind in ["Basket", "Cart", "Bench", "Rod", "Lumber", "Stall", "OrderBox", "Burner"]:
 		var m: MachineBase = MachineBase.create(kind)
 		if not m.beam_passer or not m.beam_logic:
 			deaf.append(kind)
 		m.free()
 	var guard: MachineBase = MachineBase.create("Guard")
-	ok("луч слушают корзина, тележка, верстак, удочка, пенёк, прилавок и ящик заказа; сторож — нет", deaf.is_empty() and not guard.beam_passer, str(deaf))
+	ok("луч слушают корзина, тележка, верстак, удочка, пенёк, прилавок, ящик заказа и горелка; сторож — нет", deaf.is_empty() and not guard.beam_passer, str(deaf))
 	guard.free()
 
 
@@ -190,6 +193,50 @@ func _senses() -> void:
 		bad.append("пустая кормушка")
 	ok("датчик понимает сундук, ящик заказа, накопитель, огонёк, горелку и кормушку", bad.is_empty(), ", ".join(PackedStringArray(bad)))
 	_wipe()
+
+
+# ------------------------------------------------------------------ ГОРЕЛКА
+
+func _burner_order() -> void:
+	_wipe()
+	_clear_yard()
+	var burner: Burner = _put("Burner", BENCH_X, 3) as Burner
+	burner.add_fuel(IDs.I.COAL, 3)
+	# Сильный красный чужой горелки — не приказ: в старых мирах горелки стоят и под такими лучами.
+	var other: Burner = _put("Burner", BENCH_X + 6, 2) as Burner
+	other.add_fuel(IDs.I.COAL, 3)
+	await wait(0.6)
+	var strong: bool = burner.burning() and other.burning() and World.beams.color_at(burner.cell + Vector2i(1, 0)) == Beams.R
+	remove_machine(other.cell)
+	var lever: Lever = _wire(Beams.G)
+	lever.set_on(true)
+	await wait(0.4)
+	ok("горелке сильный красный и тонкий зелёный — не приказ", strong and burner.burning() and not burner.light_stop)
+	(World.machines[_o + Vector2i(EMBER_X, 0)] as Ember).set_color(Beams.R)
+	var stopped: bool = await wait_until(func() -> bool: return burner.light_stop, 1.0)
+	await _settle()
+	var left: float = burner.burn_left
+	var units: int = burner.fuel_units()
+	await wait(1.0)
+	ok("красный луч огонька: горелка стоит, уголь ждёт", stopped and not burner.burning() and burner.enabled
+			and is_equal_approx(burner.burn_left, left) and burner.fuel_units() == units and burner.beam_emit().is_empty()
+			and World.beams.color_at(burner.cell + Vector2i.UP) == 0 and not burner.paper_ignite(), "осталось %.1f с" % burner.burn_left)
+	ok("подсказка говорит, почему горелка стоит", UI.hud.burner_hint(burner).begins_with(HUD.HINT_BURNER_LIGHT)
+			and UI.hud._pickup_line(burner).begins_with(HUD.HINT_BURNER_LIGHT), UI.hud.burner_hint(burner))
+	var copy: Burner = MachineBase.create("Burner") as Burner
+	copy.load_state(burner.save_state())
+	var twin: Burner = MachineBase.create("Burner") as Burner
+	twin.apply_net_state(burner.net_state())
+	ok("сохранение помнит приказ, в сети горелка тоже не горит", copy.light_stop and not copy.burning()
+			and copy.fuel_units() == units and not twin.burning() and twin.enabled)
+	copy.free()
+	twin.free()
+	lever.set_on(false)
+	var again: bool = await wait_until(func() -> bool: return burner.burning(), 1.0)
+	ok("луч погас — горит с того же места", again and burner.burn_left <= left and burner.burn_left > left - 1.0
+			and burner.fuel_units() == units, "%.1f из %.1f с" % [burner.burn_left, left])
+	_wipe()
+	await _settle()
 
 
 # ------------------------------------------------------------------ КРАСНЫЙ И ЗЕЛЁНЫЙ

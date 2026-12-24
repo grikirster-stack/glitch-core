@@ -243,6 +243,8 @@ const HINT_PICKUP_TAIL: String = " · [X] — забрать"   # i18n: табл
 ## не влезала в плашку и обрывалась на «т…». Про топливо говорит HINT_BURNER_FUEL — она
 ## встаёт на это место сама, едва топливо окажется в лапе.
 const HINT_BURNER_SWITCH: String = "[E] — включить или выключить горелку"   # i18n: таблица
+## Горелка молчит не от пустой топки: огонёк велит стоять (ADR-036). Клавиш здесь нет: делать нечего.
+const HINT_BURNER_LIGHT: String = "Горелка стоит: светит красный луч"   # i18n: таблица
 const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"   # i18n: таблица
 ## Явный забор: [X] на ПК, тап по этой плашке на телефоне. Не ЛКМ и не тап по миру.
 const HINT_PICKUP: String = "[X] — забрать: %s"   # i18n: таблица
@@ -259,6 +261,7 @@ const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"   # 
 ## рубильник», и рядом — кнопка «забрать», а нажмёшь — «Это постройка базы» (#1431).
 const TOUCH_BURNER_SWITCH: String = "Тап — рубильник"   # i18n: таблица
 const TOUCH_BURNER_FUEL_FIXED: String = "Тап — топка"   # i18n: таблица
+const TOUCH_BURNER_LIGHT: String = "Забрать · Стоит по лучу"   # i18n: таблица
 const TOUCH_BURNER_SWAP: String = "Забрать · Тап — сменить топливо"   # i18n: таблица
 
 ## Одна строка в нижней плашке на телефоне, пока игрок не начал действовать.
@@ -1263,6 +1266,8 @@ func _touch_hint(text: String) -> String:
 	# Горелка с другим топливом в лапе: тап по ней меняет топливо, плашка — забор.
 	if text.begins_with(_head(tr(HINT_BURNER_SWAP))):
 		return tr(TOUCH_BURNER_SWAP) if text.ends_with(tr(HINT_PICKUP_TAIL)) else tr("Тап — сменить топливо")
+	if text == tr(HINT_BURNER_LIGHT) + tr(HINT_PICKUP_TAIL):
+		return tr(TOUCH_BURNER_LIGHT)
 	# Ядро без нужных дуг: на телефоне плашка — кнопка «Забрать», строка короче; какая дуга
 	# следующая и как её зажечь, говорит кнопка [E] у ядра.
 	if is_core_arc_hint(text):
@@ -1833,7 +1838,7 @@ func _pickup_line(m) -> String:
 		# Топливо в лапе: E — в топку (или сменить топливо), забор — хвостом.
 		var fuel: String = _burner_fuel_line(m)
 		if fuel == "":
-			return tr(HINT_PICKUP_BURNER)
+			return tr(HINT_BURNER_LIGHT) + tr(HINT_PICKUP_TAIL) if _by_light(m) else tr(HINT_PICKUP_BURNER)
 		if fuel == tr(HINT_BURNER_FUEL):
 			return tr(HINT_BURNER_FUEL_PICK)
 		return fuel + tr(HINT_PICKUP_TAIL)
@@ -1949,7 +1954,12 @@ func burner_hint(b) -> String:
 	var fuel: String = _burner_fuel_line(b)
 	if fuel != "":
 		return fuel + _dismantle_tail(b)
-	return tr(HINT_BURNER_SWITCH) + _dismantle_tail(b)
+	return tr(HINT_BURNER_LIGHT if _by_light(b) else HINT_BURNER_SWITCH) + _dismantle_tail(b)
+
+
+## Стоит ли горелка по красному лучу. Выключенной рубильником луч ни при чём.
+static func _by_light(b) -> bool:
+	return b is Burner and (b as Burner).light_stop and (b as Burner).enabled
 
 
 ## Что E сделает с топливом в лапе у горелки b: загрузит или сменит то, что в топке

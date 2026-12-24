@@ -3,6 +3,7 @@ extends "res://tools/scenarios/farm_light.gd"
 ## Площадка и помощники — из farm_light.
 ##  * «Заказ зовёт»: один работник на верстак и удочку, заказ — GOAL датчиков. Со схемой он набран раньше;
 ##  * «Заводной подвоз»: котик из пульта против носильщика у ящика заказа — та же дорога, тот же груз.
+## Угли горелки и рейсы червя за несколько суток — scheme_days.
 
 const GOAL: int = 8
 const LOAD: int = 24
@@ -10,6 +11,14 @@ const LIMIT: float = 900.0
 
 
 func run() -> void:
+	await _yard()
+	await _order_time()
+	await _haul_time()
+	_cleanup()
+	finish()
+
+
+func _yard() -> void:
 	Game.fish_in_scenario = false
 	player.invuln = 1.0e9
 	_day0 = Game.day_number
@@ -22,10 +31,6 @@ func run() -> void:
 	Game.waters_key = ""
 	Fishery.ensure()
 	await wait(0.3)
-	await _order_time()
-	await _haul_time()
-	_cleanup()
-	finish()
 
 
 ## Секунды до done; утро не кончается: ночь и новая смена замеру не нужны. −1 — не дождались.
