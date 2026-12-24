@@ -26248,6 +26248,14 @@ msgstr "damarlar %d derinlikten başlar, sen %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "burada kazılmaz — oku izle"
 
+#: scripts/world/ore_goal.gd
+msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"
+msgstr "cepler kampın yakınında, %d–%d derinlikte, sen %d"
+
+#: scripts/world/ore_goal.gd
+msgid "песок уже виден — иди по стрелке"
+msgstr "kum göründü — oku izle"
+
 #: scripts/world/scheme_advice.gd
 msgid "Журнал → «Тетрадь схем»"
 msgstr "Defter → “Plan defteri”"

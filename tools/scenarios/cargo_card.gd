@@ -8,6 +8,8 @@ extends ScenarioBase
 ##    CARGO_HOLD секунд не растёт — переходит на уголь;
 ##  * строки хватает — «на груз хватит! Собрано N из M», один раз; карточка — о следующей;
 ##  * у склада с готовой строкой и с полным рюкзаком вдали — «Неси груз на склад», в строке — что положить;
+##  * фонарь, стекло и слитки делают лапками — сырьё со счётом, глубиной и стрелкой; сырья хватает —
+##    «Открой рецепт», и тап открывает рецепт той вещи, которую уже можно сделать;
 ##  * всё собрано — «Неси» откуда угодно; брёвна ушли на доски — снова собирать брёвна.
 
 const NEXT: Array = [IDs.I.STONE, IDs.I.COAL]
@@ -40,6 +42,7 @@ func run() -> void:
 	_follow()
 	_enough()
 	_carry()
+	_craft()
 	_cleanup()
 	finish()
 
@@ -180,6 +183,79 @@ func _carry() -> void:
 	ok("брёвна ушли на доски — снова собирать брёвна", _look() == "Собери груз · Бревно"
 			and _hud.card_have == int(_v.cargo_need[IDs.I.LOG]) - 5, _seen())
 	player.global_position = here
+
+
+## Груз грибного леса и Города: вещи, которые делают (#1516, прогон «Снега» 24.12.2026).
+func _craft() -> void:
+	var here: Vector2 = player.global_position
+	var need0: Dictionary = _v.cargo_need
+	var cell: Vector2i = World.world_to_cell(here)
+	player.global_position = World.cell_to_world(Vector2i(cell.x, World.surface[cell.x] - 1))
+	var bag: Array = []
+	for id in [IDs.I.COAL, IDs.I.CRYSTAL, IDs.I.SAND, IDs.I.GLASS, IDs.I.LAMP, IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT,
+			IDs.I.SPORE_FIBER, IDs.I.PANEL]:
+		bag.append([id, player.inv.count_of(id)])
+		player.inv.remove_id(id, player.inv.count_of(id))
+	_v.cargo_need = {IDs.I.LAMP: 4}
+	var line: String = String(_v._cargo_card(IDs.I.LAMP, "")["detail"])
+	ok("фонарь: сперва уголь — он ближе к траве", line.begins_with("%s 0/4 · " % DB.item_name(IDs.I.COAL))
+			and line.contains(OreGoal.words(player, IDs.I.COAL).substr(1)), line)
+	player.inv.add(IDs.I.COAL, 4)
+	player.inv.add(IDs.I.CRYSTAL, 1)
+	line = String(_v._cargo_card(IDs.I.LAMP, "")["detail"])
+	ok("угля хватает — кристалл, со счётом", line.begins_with("%s 1/4 · " % DB.item_name(IDs.I.CRYSTAL)), line)
+	player.inv.add(IDs.I.CRYSTAL, 3)
+	_show(IDs.I.LAMP)
+	ok("сырья хватает — «Открой рецепт», тап ведёт на фонарь", _hud.tracker_detail.begins_with("Открой рецепт на карточке")
+			and _hud._card_recipe and _hud.recipe_goals().has(IDs.I.LAMP), "%s %s" % [_seen(), _hud.recipe_goals()])
+	player.inv.add(IDs.I.LAMP, 1)
+	player.inv.remove_id(IDs.I.CRYSTAL, 1)
+	_show(IDs.I.LAMP)
+	ok("один сделан — на остальные три сырья хватает", _hud._card_recipe and _hud.card_have == 1, _seen())
+	_v.cargo_need = {IDs.I.GLASS: 3}
+	var card: Dictionary = _v._cargo_card(IDs.I.GLASS, "")
+	var per: int = int(ItemNotes.recipe_of(IDs.I.GLASS)["in"][IDs.I.SAND])
+	ok("стекло: песок со счётом и глубиной карманов", String(card["detail"]).begins_with("Песок 0/%d · " % (3 * per))
+			and (card["at"] != Vector2.INF or String(card["detail"]).contains("на глубине 4–14, ты на 0")), str(card))
+	_v.cargo_need = {IDs.I.PANEL: 4}
+	line = String(_v._cargo_card(IDs.I.PANEL, "")["detail"])
+	ok("панель разобрана до сырья", not line.contains("Сделай лапками"), line)
+	_fiber()
+	for pair in bag:
+		player.inv.remove_id(int(pair[0]), player.inv.count_of(int(pair[0])))
+		if int(pair[1]) > 0:
+			player.inv.add(int(pair[0]), int(pair[1]))
+	_v.cargo_need = need0
+	player.global_position = here
+
+
+## Споровое волокно растёт только на грядке: нет её — карточка о ней, стоит — стрелка к ней.
+func _fiber() -> void:
+	var beds: int = player.inv.count_of(IDs.I.SPORE_BED)
+	player.inv.remove_id(IDs.I.SPORE_BED, beds)
+	var bed_name: String = DB.item_name(IDs.I.SPORE_BED)
+	_v.cargo_need = {IDs.I.SPORE_FIBER: 4}
+	if _v._bed() == null:
+		var line: String = String(_v._cargo_card(IDs.I.SPORE_FIBER, "")["detail"])
+		ok("грядки нет — карточка о грядке", line.begins_with(bed_name + ": "), line)
+		player.inv.add(IDs.I.SPORE_BED, 1)
+		line = String(_v._cargo_card(IDs.I.SPORE_FIBER, "")["detail"])
+		ok("грядка в рюкзаке — под белый луч", line.begins_with(bed_name + ": под белым лучом"), line)
+		player.inv.remove_id(IDs.I.SPORE_BED, 1)
+		var cell: Vector2i = _board + Vector2i.LEFT
+		MachineBase.place_machine("SporeBed", cell)
+		var card: Dictionary = _v._cargo_card(IDs.I.SPORE_FIBER, "")
+		ok("грядка стоит без света — стрелка к ней и «нет белого луча»", _v._bed() != null
+				and card["at"] == _v._bed().global_position and String(card["detail"]).contains("нет белого луча"), str(card))
+		remove_machine(cell)
+	player.inv.add(IDs.I.SPORE_BED, beds)
+
+
+## Карточка о строке item — на экран, как её показывает HUD.
+func _show(item: int) -> void:
+	_v.cargo_need = {item: 4}
+	_v._cargo_goal = item
+	_look()
 
 
 func _cleanup() -> void:

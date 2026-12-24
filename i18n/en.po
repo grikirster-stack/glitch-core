@@ -26248,6 +26248,14 @@ msgstr "veins from depth %d, you are at %d"
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "can't dig here — follow the arrow"
 
+#: scripts/world/ore_goal.gd
+msgid "карманы — у лагеря, на глубине %d–%d, ты на %d"
+msgstr "pockets are near camp, at depth %d–%d, you are at %d"
+
+#: scripts/world/ore_goal.gd
+msgid "песок уже виден — иди по стрелке"
+msgstr "sand already spotted — follow the arrow"
+
 #: scripts/world/scheme_advice.gd
 msgid "Журнал → «Тетрадь схем»"
 msgstr "Journal → “Blueprint notebook”"
