@@ -17801,6 +17801,10 @@ msgid "Подведи белый луч"
 msgstr "Bawa sinar putih"
 
 #: scripts/ui/hud.gd
+msgid "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели."
+msgstr "Petunjuk dilipat, bangunannya bisa menunggu. Munculkan lagi: “?” di dekat tujuan."
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Tips membangun di bengkel"
 

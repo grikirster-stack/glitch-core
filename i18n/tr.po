@@ -17818,6 +17818,10 @@ msgid "Подведи белый луч"
 msgstr "Beyaz ışın getir"
 
 #: scripts/ui/hud.gd
+msgid "Подсказка свёрнута, стройка подождёт. Вернуть — «?» у цели."
+msgstr "İpucu kapandı, inşaat bekleyebilir. Geri getirmek için hedefin yanındaki “?”."
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Atölyede inşa ipuçları"
 
