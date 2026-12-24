@@ -13,6 +13,7 @@ extends ScenarioBase
 ##  * фонарь, стекло и слитки делают лапками — сырьё со счётом, глубиной и стрелкой; сырья хватает —
 ##    «Открой рецепт», и тап открывает рецепт той вещи, которую уже можно сделать; что само нужно в
 ##    груз, на поделки не тратится: кристаллов на груз и на фонари — «5/9»;
+##  * недостача лежит в своём сундуке — карточка ведёт к нему, а не в шахту; ничей, чужой и горсть — не в счёт;
 ##  * всё собрано — «Неси» откуда угодно; брёвна ушли на доски — снова собирать брёвна.
 
 const NEXT: Array = [IDs.I.STONE, IDs.I.COAL]
@@ -41,6 +42,7 @@ func run() -> void:
 	ok("склад стоит, груз — для «Снега»", stood and _v.board_cell == _board and _v.cargo_need.has(IDs.I.STONE)
 			and not _v.store_chests().is_empty(), str(_v.cargo_need))
 	_v._cargo_cheer()
+	_own_chest()
 	_gather()
 	_follow()
 	_enough()
@@ -63,6 +65,39 @@ func _seen() -> String:
 func _dug(id: int, n: int, seconds: float) -> void:
 	Game.game_time += seconds
 	player.inv.add(id, n)
+
+
+## Игра ребёнка 24.12.2026: «Камень 60/80» — а в сундуке у дома 67 камней.
+func _own_chest() -> void:
+	var here: Vector2i = World.world_to_cell(player.global_position)
+	var at: Vector2i = Vector2i(_board.x + Voyage.STORE_RADIUS + 12, _board.y)
+	clear_cells(at, at)
+	var box: Chest = put_machine("Chest", at, 0) as Chest
+	box.receive_item(IDs.I.STONE, 67)
+	ok("сундук ничей — карточка о нём молчит", _v.cargo_chest(IDs.I.STONE) == null)
+	box.owner_uid = 777
+	ok("чужой сундук — тоже", _v.cargo_chest(IDs.I.STONE) == null)
+	box.owner_uid = WormPets.uid_of(player)
+	var need: int = int(_v.cargo_need[IDs.I.STONE])
+	player.inv.add(IDs.I.STONE, need - 20)
+	var card: Dictionary = _v._cargo_card(IDs.I.STONE, "")
+	ok("недостача лежит в своём сундуке — карточка ведёт к нему", card["at"] == World.cell_to_world(at) and card["have"] == need - 20
+			and String(card["detail"]).begins_with("Лежит в твоём сундуке: 67 · собрано"), str(card))
+	ok("и копать ничего не надо", _v.cargo_to_dig(IDs.I.STONE) == 0)
+	player.inv.remove_id(IDs.I.STONE, need - 20)
+	ok("сундук закрывает часть недостачи и он рядом — тоже к нему", _v.cargo_chest(IDs.I.STONE) == box
+			and _v.cargo_to_dig(IDs.I.STONE) == need - 67, "%d клеток, копать %d" % [absi(at.x - here.x), _v.cargo_to_dig(IDs.I.STONE)])
+	_leave(box, 7)
+	ok("горсть в сундуке — копай, как обычно", _v.cargo_chest(IDs.I.STONE) == null and not String(_v._cargo_card(IDs.I.STONE, "")["detail"]).contains("сундук"),
+			str(_v._cargo_card(IDs.I.STONE, "")["detail"]))
+	remove_machine(at)
+
+
+func _leave(box: Chest, n: int) -> void:
+	for s in box.slots:
+		s.count = 0
+		s.id = IDs.I.NONE
+	box.receive_item(IDs.I.STONE, n)
 
 
 func _gather() -> void:

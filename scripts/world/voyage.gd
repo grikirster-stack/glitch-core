@@ -96,6 +96,11 @@ const CARGO_REMIND: float = 60.0
 const CARGO_REMIND_DEEP: int = 6
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
 const CARGO_NAMES: int = 2
+## Груз лежит в своём сундуке: вся недостача — карточка ведёт к нему не дальше CARGO_CHEST_FAR клеток, а
+## горсть от CARGO_CHEST_PART штук — не дальше CARGO_CHEST_NEAR: из-за трёх камней через весь мир не ходят.
+const CARGO_CHEST_FAR: int = 150
+const CARGO_CHEST_NEAR: int = 40
+const CARGO_CHEST_PART: int = 10
 ## Сдать груз (put_cargo) можно не дальше стольких px от доски: окно склада закрывается на 90, остальное —
 ## запас на задержку сети.
 const CARGO_REACH: float = 130.0
@@ -2342,6 +2347,13 @@ func _source_at(item: int, plant: Plant) -> Vector2:
 ## это берут. Раньше карточка всю сборку стояла на «Неси груз на склад 0/7 · Бревно 0/30» и вела к
 ## доске: в прогоне от 23.12.2026 — семь минут подряд, с 28 брёвнами в рюкзаке.
 func _cargo_card(item: int, title: String) -> Dictionary:
+	var box: Chest = cargo_chest(item)
+	if box != null:
+		return {"text": "%s · %s" % [Tr.s("Собери груз"), Tr.s(DB.item_name(item))],
+				"icon": item, "have": _cargo_total(item), "need": int(cargo_need[item]),
+				"at": World.cell_to_world(box.cell), "title": title,
+				"detail": "%s · %s" % [Tr.s("Лежит в твоём сундуке: %d") % _in_box(box, item),
+				Tr.s("собрано %d/%d") % [cargo_lines_covered(), cargo_need.size()]]}
 	var plant: Plant = _nearest_source_plant(item)
 	var parts: PackedStringArray = []
 	var how: String = _source_words(item, plant)
@@ -2353,6 +2365,54 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 			"icon": item, "have": _cargo_total(item), "need": int(cargo_need[item]),
 			"at": _source_at(item, plant), "title": title, "detail": " · ".join(parts)},
 			item, int(cargo_need[item]) - _cargo_total(item), plant, tail, true)
+
+
+## Свой сундук, где лежит недостающий груз id (null — такого нет): ближний к герою. Игра ребёнка 24.12.2026:
+## карточка двенадцать минут звала копать камень, «60/80», а в сундуке у его дома лежало 67 камней; туда же
+## складывает руду «Заводной шахтёр». Склад уже в счёте, ящики заказа и запроса — для своих дел, а
+## содержимое сундуков клиенту хост не шлёт: у него карточка прежняя.
+func cargo_chest(id: int) -> Chest:
+	var hero = Game.player
+	var left: int = int(cargo_need.get(id, 0)) - _cargo_total(id)
+	if left <= 0 or hero == null or not is_instance_valid(hero):
+		return null
+	var uid: int = WormPets.uid_of(hero)
+	var here: Vector2i = World.world_to_cell(hero.global_position)
+	var best: Chest = null
+	var best_far: int = CARGO_CHEST_FAR + 1
+	for c: Vector2i in World.machines:
+		var box := World.machines[c] as Chest
+		if box == null or not is_instance_valid(box) or box.kind != "Chest" or box.owner_uid < 0 \
+				or not box.owned_by(uid) or box.locked_to(hero):
+			continue
+		if board_cell.x >= 0 and maxi(absi(c.x - board_cell.x), absi(c.y - board_cell.y)) <= STORE_RADIUS:
+			continue
+		var far: int = maxi(absi(c.x - here.x), absi(c.y - here.y))
+		if far >= best_far:
+			continue
+		var n: int = _in_box(box, id)
+		if n >= left or (n >= CARGO_CHEST_PART and far <= CARGO_CHEST_NEAR):
+			best = box
+			best_far = far
+	return best
+
+
+static func _in_box(box: Chest, id: int) -> int:
+	var n: int = 0
+	for s in box.slots:
+		if s != null and s.id == id:
+			n += s.count
+	return n
+
+
+## Сколько груза id ещё копать: ни на складе, ни в рюкзаке, ни в своём сундуке его нет (0 — хватает или
+## список не собирают).
+func cargo_to_dig(id: int) -> int:
+	if board_cell.x < 0 or cargo_ready or port_mode() or is_loaded():
+		return 0
+	var left: int = maxi(0, int(cargo_need.get(id, 0)) - _cargo_total(id))
+	var box: Chest = cargo_chest(id) if left > 0 else null
+	return left if box == null else maxi(0, left - _in_box(box, id))
 
 
 ## Чьё поручение на карточке: {who, item, left — сколько ещё нужно, have — сколько в рюкзаке, ready}.

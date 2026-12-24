@@ -26562,6 +26562,10 @@ msgid "Копилка полна: новый улов класть некуда.
 msgstr "The fish bank is full: no room for a new catch."
 
 #: scripts/world/scheme_advice.gd
+msgid "На груз не хватает камня: %d. Котик накопает его сам."
+msgstr "Not enough stone for the cargo: %d short. The kitty will dig it for you."
+
+#: scripts/world/scheme_advice.gd
 msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
 msgstr "The bench rests at night. Stored sunlight will wake it."
 
@@ -27182,6 +27186,10 @@ msgstr "Catcopter: flight around the planet"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Starry will show where the catcopter flies: the telescope is in the observatory on the little sky island"
+
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "In your chest: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."

@@ -410,6 +410,7 @@ func _measure() -> void:
 	var tries: int = 0
 	var again: int = 0
 	var rock: int = 0
+	var haul: Dictionary = {IDs.I.STONE: 0, IDs.I.COAL: 0, IDs.I.COPPER_ORE: 0, IDs.I.IRON_ORE: 0, IDs.I.CRYSTAL: 0}
 	while cells.size() < PLACES and tries < 20000:
 		tries += 1
 		var c: Vector2i = Vector2i(rng.randi_range(40, World.W - 41), rng.randi_range(12, World.H - 40))
@@ -443,6 +444,8 @@ func _measure() -> void:
 		ores.append(ore)
 		if m.why == Why.LEASH:
 			deep += 1
+		for id in haul:
+			haul[id] += chest_count(box, id)
 		var foot: Vector2i = m.cell + m.cat
 		_off(m, box)
 		var next: Vector2i = _second(foot)
@@ -464,8 +467,21 @@ func _measure() -> void:
 	ok("кирка в лапах героя не хуже: с лучшей и с навыком он быстрее котика", time > hero / BEST_PICK, line)
 	var below: String = "руды %.1f, породы в нише %.1f клетки из 10" % [again / n, rock / n]
 	print("ЗАМЕР ШАХТЁРА НА ДНЕ: ", below)
+	_cargo_share(haul, n)
 	ok("на дне своего забоя: ниша почти готова, руды не меньше пяти", again / n >= 5.0 and rock / n <= 3.0, below)
 	ok("пещеры его не держат: почти всюду он доходит до конца поводка", deep >= roundi(PLACES * 0.8), line)
+
+
+## Сколько строк груза для первого полёта закрывает одна установка: в игре ребёнка 24.12.2026 камень для
+## «Снега» копился двенадцать минут, 27 → 60 из 80.
+func _cargo_share(haul: Dictionary, n: float) -> void:
+	var need: Dictionary = Biomes.cargo_full(Biomes.SNOW)
+	var parts: PackedStringArray = []
+	for id in haul:
+		parts.append("%s %.1f%s" % [DB.item_name(id), haul[id] / n, " из %d" % int(need[id]) if need.has(id) else ""])
+	var line: String = " · ".join(parts)
+	print("ЗАМЕР ШАХТЁРА ДЛЯ ГРУЗА: ", line)
+	ok("камня с одной установки — четверть груза для «Снега» и больше", haul[IDs.I.STONE] / n >= float(need[IDs.I.STONE]) * 0.25, line)
 
 
 ## Второй заход: зеркальная страница на дне забоя, в клетке foot встал котик. Ответ — руда в сундуке и сколько

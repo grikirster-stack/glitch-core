@@ -14,6 +14,10 @@ const MAX_PICKS: int = 3
 const NEAR: int = 10
 ## Глубже стольких клеток от поверхности заводному шахтёру есть что копать.
 const DEEP: int = 25
+## Столько камня для груза стоит поручить котику: одна установка приносит 34–39 (сценарий clockwork_mine).
+const CARGO_STONE: int = 30
+## Сундук с заказанным товаром не дальше стольких клеток от ящика: есть что возить.
+const HAUL_NEAR: int = 24
 ## Лента: как часто смотреть на двор, сколько совет должен продержаться, пауза между советами и
 ## сколько молчать в начале игры, с.
 const LOOK_EVERY: float = 5.0
@@ -55,7 +59,7 @@ static func picks(hero) -> Array:
 	_pond(out, yard)
 	_lock(out, yard, hero)
 	_full(out, yard)
-	_order(out, yard)
+	_order(out, yard, hero)
 	_race(out, yard, hero)
 	_call(out, yard, hero)
 	_feed(out, yard)
@@ -165,18 +169,41 @@ static func _full(out: Array, yard: Dictionary) -> void:
 			return
 
 
-## Заказ не набран: есть верстак — зовём к нему работника, нет — вещи возит заводной котик.
-static func _order(out: Array, yard: Dictionary) -> void:
+## Заказ не набран: верстак делает заказанное — зовём к нему работника; товар лежит в сундуке рядом, а
+## носильщика у ящика нет — вещи возит заводной котик. В мире ребёнка 24.12.2026 тетрадь советовала котика
+## трём ящикам с яблоками и вишней, у каждого — свой носильщик.
+static func _order(out: Array, yard: Dictionary, hero) -> void:
 	for m in yard.get("OrderBox", []):
 		var box: OrderBox = m
 		if not box.sense_low() or _sensed(box.cell, BeamSensor.MODE_LOW):
 			continue
 		var benches: Array = yard.get("Bench", [])
-		if benches.is_empty():
-			_add(out, HAUL, Tr.s("Заказ не набран. Пусть вещи возит заводной котик."), box.cell)
-		else:
+		if not benches.is_empty() and _asks(box, func(id: int) -> bool: return not WorkBench.recipe_for(id, hero).is_empty()):
 			_add(out, ORDER, Tr.s("Заказ не набран. Луч позовёт работника к верстаку."), (benches[0] as Workplace).cell)
-		return
+			return
+		if box.carrier.worker <= 0 and _asks(box, func(id: int) -> bool: return _stocked(box, id, hero)):
+			_add(out, HAUL, Tr.s("Заказ не набран. Пусть вещи возит заводной котик."), box.cell)
+			return
+
+
+## Есть ли в ящике ненабранная строка хозяина, для которой верно fits(id вещи).
+static func _asks(box: OrderBox, fits: Callable) -> bool:
+	for k in OrderBox.ROWS:
+		if box.own_row(k) and box.have(box.want_id[k]) < box.want_n[k] and fits.call(box.want_id[k]):
+			return true
+	return false
+
+
+## Лежит ли вещь id в своём сундуке недалеко от ящика box.
+static func _stocked(box: OrderBox, id: int, hero) -> bool:
+	var uid: int = WormPets.uid_of(hero)
+	for c: Vector2i in World.machines:
+		var src := World.machines[c] as Chest
+		if src == null or not is_instance_valid(src) or src.kind != "Chest" or src.owner_uid < 0 or not src.owned_by(uid):
+			continue
+		if maxi(absi(c.x - box.cell.x), absi(c.y - box.cell.y)) <= HAUL_NEAR and Voyage._in_box(src, id) > 0:
+			return true
+	return false
 
 
 static func _race(out: Array, yard: Dictionary, hero) -> void:
@@ -260,7 +287,9 @@ static func _miner(out: Array, yard: Dictionary, hero) -> void:
 		var d: Vector2i = ((m as MachineBase).cell - at).abs()
 		if maxi(d.x, d.y) <= NEAR * 2:
 			return
-	_add(out, MINER, Tr.s("Ты глубоко: тут много руды, и котик накопает её сам."), Vector2i(-1, -1))
+	var stone: int = Game.voyage.cargo_to_dig(IDs.I.STONE) if Game.voyage != null else 0
+	_add(out, MINER, Tr.s("На груз не хватает камня: %d. Котик накопает его сам.") % stone if stone >= CARGO_STONE
+			else Tr.s("Ты глубоко: тут много руды, и котик накопает её сам."), Vector2i(-1, -1))
 
 
 ## Верстак с работником ночью стоит. Совет тихий: ночная смена — на любителя.
