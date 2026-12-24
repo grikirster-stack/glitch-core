@@ -25216,6 +25216,10 @@ msgid "Работники ждут копилку"
 msgstr "Workers need a fish bank"
 
 #: scripts/world/farm_goal.gd
+msgid "Руина, глубина %d"
+msgstr "Ruin, depth %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай ведро"
 msgstr "Craft a bucket"
 
@@ -25274,8 +25278,16 @@ msgid "Там есть рыба — поймай двух для своего п
 msgstr "There are fish there — catch two for your pond"
 
 #: scripts/world/farm_goal.gd
+msgid "Терминал хранит чертёж"
+msgstr "The terminal keeps a blueprint"
+
+#: scripts/world/farm_goal.gd
 msgid "Удочка — из брёвен и медного слитка"
 msgstr "A rod takes logs and a copper ingot"
+
+#: scripts/world/farm_goal.gd
+msgid "Чертёж «%s» и подарок"
+msgstr "Blueprint “%s” and a gift"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
