@@ -25992,6 +25992,10 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih kegiatan untuk besok di jurnal."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Duel · selama kamu pergi: kemenangan %d–%d. Pilih kegiatan untuk besok di jurnal."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Duel · kamu unggul! %s, giliran lalu: %d poin, kamu sudah %d. Bertahan sampai fajar."
 
@@ -26214,6 +26218,10 @@ msgstr "Bazar · %d poin giliran ini. Lihat hasil dan tantangan di jurnal kebun.
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
 msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelumnya %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
+msgstr "Bazar · selama kamu pergi: giliran dihitung — %d, poin — %s."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

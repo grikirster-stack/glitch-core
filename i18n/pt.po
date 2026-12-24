@@ -26015,6 +26015,10 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда · пока тебя не было: победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Duelo · enquanto você esteve fora: vitórias %d–%d. Escolha a atividade de amanhã no diário."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вражда · ты впереди! %s в прошлой смене — %d очк., у тебя уже %d. Удержи до рассвета."
 msgstr "Duelo · você lidera! %s, último turno: %d pts; você já tem %d. Segure até o amanhecer."
 
@@ -26237,6 +26241,10 @@ msgstr "Feira · %d pontos neste turno. Resultados e desafios no diário da faze
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
 msgstr "Feira · novo recorde da fazenda: %d pts de média em três turnos. Antes: %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · пока тебя не было: смен в зачёт — %d, очки — %s."
+msgstr "Feira · enquanto você esteve fora: turnos contados: %d, pontos: %s."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

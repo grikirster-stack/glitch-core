@@ -47,6 +47,9 @@ var idle: int = 0
 var pay: int = 0
 var caught: int = 0
 var trips: int = 0
+## То же по хозяевам мест: uid → {"caught", "pay", "shifts", "idle"}. По нему ярмарка закрывает смены,
+## пропущенные в другом краю (NeighborFair.catch_up), а итог для игрока не считает соседей.
+var by: Dictionary = {}
 ## Сколько раз места спрашивали, есть ли дело (мера цены счёта: каждый вопрос — поиск).
 var asks: int = 0
 
@@ -102,6 +105,11 @@ static func crew_of_world() -> Array:
 	return out
 
 
+## Без Снежка и Ириски: что пауза обещает хозяину.
+static func own_crew() -> Array:
+	return crew_of_world().filter(func(w) -> bool: return not _bot(w))
+
+
 static func _first(a: Workplace, b: Workplace) -> bool:
 	var rod_a: bool = a is WorkRod
 	var rod_b: bool = b is WorkRod
@@ -122,13 +130,14 @@ static func pets_of_world() -> Array:
 	return out
 
 
-## Сколько чего лежит во всех сундуках мира: {предмет: число}. Ящики заказа и запроса — тоже
-## сундуки.
+## Сколько чего лежит во всех сундуках мира, кроме дворов соседей по ярмарке: {предмет: число}. Ящики
+## заказа и запроса — тоже сундуки.
 static func chest_totals() -> Dictionary:
 	var out: Dictionary = {}
 	var seen: Dictionary = {}
 	for m in World.machines.values():
-		if not (m is Chest) or not is_instance_valid(m) or seen.has(m.get_instance_id()):
+		if not (m is Chest) or not is_instance_valid(m) or seen.has(m.get_instance_id()) \
+				or Game.fair.sites.site_at(m.cell) != 0:
 			continue
 		seen[m.get_instance_id()] = true
 		for s in (m as Chest).slots:
@@ -368,7 +377,9 @@ func work(t: float) -> void:
 			w._go(Workplace.St.IDLE, Workplace.Why.NONE)
 			trips += 1
 			if w is WorkRod:
-				caught += maxi(0, w.moved - before)
+				var got: int = maxi(0, w.moved - before)
+				caught += got
+				_note(w, "caught", got)
 			# Ждал дела — ходка началась в этом шаге; иначе — как только освободился.
 			var start: float = t if _waited[j] == 1 else _ready[j]
 			_waited[j] = 0
@@ -395,7 +406,18 @@ func _take_pay(j: int) -> bool:
 			or not FishPail.pay(pail, (crew[j] as Workplace).owner_uid, Balance.WORKER_PAY):
 		return false
 	pay += Balance.WORKER_PAY
+	_note(crew[j], "pay", Balance.WORKER_PAY)
 	return true
+
+
+func _note(w: Workplace, what: String, n: int) -> void:
+	var mine: Dictionary = by.get_or_add(w.owner_uid, {"caught": 0, "pay": 0, "shifts": 0, "idle": 0})
+	mine[what] += n
+
+
+## Место соседа по ярмарке: Снежок и Ириска работают и на бумаге, но в итог игрока не идут.
+static func _bot(w) -> bool:
+	return Game.NeighborFair.Sites.bot_id(int(w.owner_uid)) != 0
 
 
 ## Закат смены на бумаге: кто отработал, кто простоял без рыбки.
@@ -403,11 +425,14 @@ func dusk() -> void:
 	for j in crew.size():
 		if _paid[j] == 1:
 			shifts += 1
+			_note(crew[j], "shifts", 1)
 		elif _hungry[j] == 1:
 			idle += 1
+			_note(crew[j], "idle", 1)
 
 
-## Конец счёта: места — как после загрузки, счёт «за смену» — прежний. Итог:
+## Конец счёта: места — как после загрузки, счёт «за смену» — прежний. Числа итога — без соседей по
+## ярмарке, by — по всем хозяевам. Итог:
 ## {"crew": работников, "shifts", "idle", "pay", "caught", "trips", "asks",
 ##  "goods": {предмет: на сколько больше стало в сундуках},
 ##  на чём хозяйство встало: "full" — сундуки у кого-то полны, "pail_full" — копилки полны
@@ -447,7 +472,7 @@ func end() -> Dictionary:
 		if not is_instance_valid(w):
 			continue
 		# На чём место встало к возвращению хозяина — это и есть его «зов».
-		match Workplace.Why.STOP if w.paper_stop() else w.work_why():
+		match Workplace.Why.NONE if _bot(w) else Workplace.Why.STOP if w.paper_stop() else w.work_why():
 			Workplace.Why.CHEST_FULL:
 				if w is WorkRod:
 					pail_full = true
@@ -468,6 +493,13 @@ func end() -> Dictionary:
 		var more: int = int(now[id]) - int(_chests0.get(id, 0))
 		if more > 0:
 			goods[int(id)] = more
-	return {"crew": crew.size(), "shifts": shifts, "idle": idle, "pay": pay, "caught": caught, "trips": trips,
+	var total: Dictionary = {"caught": caught, "pay": pay, "shifts": shifts, "idle": idle}
+	for owner in by:
+		if Game.NeighborFair.Sites.bot_id(owner) != 0:
+			for what in total:
+				total[what] -= int(by[owner][what])
+	var own: int = crew.filter(func(w) -> bool: return is_instance_valid(w) and not _bot(w)).size()
+	return {"crew": own, "shifts": total["shifts"], "idle": total["idle"],
+			"pay": total["pay"], "caught": total["caught"], "trips": trips, "by": by,
 			"asks": asks, "goods": goods, "full": full, "pail_full": pail_full, "done": done, "short": short,
 			"worms": worms, "worm_trips": worm_trips}
