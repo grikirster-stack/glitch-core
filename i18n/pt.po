@@ -11100,6 +11100,7 @@ msgid "за %s"
 msgstr "por %s"
 
 #: scripts/entities/player.gd
+#: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
 msgid "клетка"
@@ -21403,6 +21404,10 @@ msgstr "O caderno já tem %d projetos seus — apague um para abrir espaço."
 msgid "В этой схеме нет блоков — кода не получилось."
 msgstr "Este projeto não tem blocos — não sai código."
 
+#: scripts/ui/scheme_book.gd
+msgid "ВСЕ СХЕМЫ"
+msgstr "TODOS OS PROJETOS"
+
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Включены оба рычага — луч проходит, дверь открыта. Один — закрыта."
@@ -22017,6 +22022,10 @@ msgid "Построить по схеме"
 msgstr "Construir pelo projeto"
 
 #: scripts/ui/scheme_book.gd
+msgid "Призрак схемы «%s» встал к твоей постройке: %s — %s. Нажимай на призраки: блоки встанут и настроятся сами!"
+msgstr "O fantasma de “%s” se juntou à sua construção: %s — %s. Toque nos fantasmas: os blocos se põem e se ajustam sozinhos!"
+
+#: scripts/ui/scheme_book.gd
 msgid "Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
 msgstr "O fantasma do projeto “%s” está do seu lado. Toque nos fantasmas: o bloco certo se põe e se ajusta sozinho!"
 
@@ -22077,6 +22086,10 @@ msgstr "Alavanca para baixo — o gatinho cava uma fileira e o pisca-pisca o man
 #: scripts/ui/scheme_book.gd
 msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
 msgstr "Não há blocos de lógica perto. Construa um circuito e fique ao lado dele."
+
+#: scripts/ui/scheme_book.gd
+msgid "СЕЙЧАС ПРИГОДИТСЯ"
+msgstr "ÚTIL AGORA"
 
 #: scripts/ui/scheme_book.gd
 msgid "СХЕМЫ ЭТОГО МИРА"
@@ -22280,6 +22293,11 @@ msgstr "Caixa incompleta: o gatinho de corda traz sozinho as coisas do baú."
 #: scripts/ui/scheme_book.gd
 msgid "логика на лучах: что куда поставить"
 msgstr "lógica com raios: o que pôr onde"
+
+#: scripts/ui/scheme_book.gd
+#: scripts/world/farm_board.gd
+msgid "рядом"
+msgstr "perto"
 
 #: scripts/ui/scheme_book.gd
 msgid "‹ Журнал"
@@ -24800,10 +24818,6 @@ msgid "рыбок не пришло"
 msgstr "não chegaram peixes"
 
 #: scripts/world/farm_board.gd
-msgid "рядом"
-msgstr "perto"
-
-#: scripts/world/farm_board.gd
 msgid "рядом нет воды: переставь удочку к берегу"
 msgstr "não há água perto: leve a vara para a margem"
 
@@ -26207,10 +26221,6 @@ msgid "вниз по лиане — жилы под землёй"
 msgstr "desça pelo cipó: os veios ficam debaixo da terra"
 
 #: scripts/world/ore_goal.gd
-msgid "вниз по лиане — жилы под землёй"
-msgstr "desça pelo cipó: os veios ficam debaixo da terra"
-
-#: scripts/world/ore_goal.gd
 msgid "глубина подходит — копай вбок"
 msgstr "profundidade certa: cave para os lados"
 
@@ -26225,6 +26235,50 @@ msgstr "veios desde a profundidade %d, você em %d"
 #: scripts/world/ore_goal.gd
 msgid "здесь копать нельзя — иди по стрелке"
 msgstr "aqui não dá para cavar: siga a seta"
+
+#: scripts/world/scheme_advice.gd
+msgid "Журнал → «Тетрадь схем»"
+msgstr "Diário → “Caderno de projetos”"
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Луч позовёт работника к верстаку."
+msgstr "Pedido incompleto. Um raio chamará um trabalhador à bancada."
+
+#: scripts/world/scheme_advice.gd
+msgid "Заказ не набран. Пусть вещи возит заводной котик."
+msgstr "Pedido incompleto. Deixe o gatinho de corda levar as coisas."
+
+#: scripts/world/scheme_advice.gd
+msgid "Из копилки унесли рыбок: %d. Замок отдаст меньше."
+msgstr "Peixes levados do cofrinho: %d. Com cadeado serão menos."
+
+#: scripts/world/scheme_advice.gd
+msgid "Копилка полна: новый улов класть некуда."
+msgstr "O cofrinho está cheio: não cabe mais pesca."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ночью верстак стоит. Накопленное солнце его разбудит."
+msgstr "À noite a bancada para. O sol guardado vai acordá-la."
+
+#: scripts/world/scheme_advice.gd
+msgid "Поможет схема «%s»: %s"
+msgstr "Este projeto ajuda: “%s” — %s"
+
+#: scripts/world/scheme_advice.gd
+msgid "Рыбы в пруду мало: %d из %d. Пусть подрастёт."
+msgstr "Poucos peixes no lago: %d de %d. Deixe crescer."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты глубоко: тут много руды, и котик накопает её сам."
+msgstr "Você está bem fundo: há muito minério, e o gatinho cava sozinho."
+
+#: scripts/world/scheme_advice.gd
+msgid "Ты отстаёшь на ярмарке. Луч позовёт продавца сразу."
+msgstr "Você está atrás na feira. Um raio chamará o vendedor na hora."
+
+#: scripts/world/scheme_advice.gd
+msgid "тетрадь схем, [N]"
+msgstr "caderno de projetos, [N]"
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"

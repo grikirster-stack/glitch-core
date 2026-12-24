@@ -918,7 +918,7 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SKI_RENTAL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
 	# Логика, пакет 2: видна вместе с первым набором («light»). Дешёвая — схемы из многих блоков.
 	_recipe(IDs.I.PLATE, 2, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "control")
-	_recipe(IDs.I.SENSOR, 1, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "control")
+	_recipe(IDs.I.SENSOR, 1, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "sense")
 	_recipe(IDs.I.SIGNAL_LAMP, 2, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.PIANO, 1, {IDs.I.LOG: 2, IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "control")
 	_recipe(IDs.I.LAUNCHER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.COAL: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "automation")
@@ -1066,9 +1066,14 @@ func recipes_for(station: String) -> Array:
 ## Достаточно любой находки из строки. Один и тот же список нужен рюкзаку,
 ## журналу и проверке крафта на хосте. Купленная или полученная от друга вещь
 ## тоже считается. Историю хранит Inventory, расходовать находку не нужно.
+##
+## К лучам ведут две дороги: горелка с зеркалом и хозяйство. Копилка открывает огонёк и датчик
+## («light» и «sense»), датчик — всё остальное: ребёнок 23.12.2026 завёл три удочки и ящик заказа, а
+## рецептов для схемы «Пруд дышит», которую советует сама удочка, у него не было.
 const REVEAL_ITEMS: Dictionary = {
-	"light": [IDs.I.BURNER, IDs.I.MIRROR],
-	"control": [IDs.I.LEVER, IDs.I.BUTTON, IDs.I.LIGHT_DOOR, IDs.I.SIGNAL_LAMP],
+	"light": [IDs.I.BURNER, IDs.I.MIRROR, IDs.I.FISH_PAIL],
+	"sense": [IDs.I.LEVER, IDs.I.BUTTON, IDs.I.LIGHT_DOOR, IDs.I.SIGNAL_LAMP, IDs.I.FISH_PAIL],
+	"control": [IDs.I.LEVER, IDs.I.BUTTON, IDs.I.LIGHT_DOOR, IDs.I.SIGNAL_LAMP, IDs.I.SENSOR],
 	"automation": [IDs.I.PLATE, IDs.I.SENSOR, IDs.I.SHUTTER, IDs.I.PIANO, IDs.I.DELAY, IDs.I.BLINKER, IDs.I.NEURON],
 	"copper_pick": [IDs.I.CLAW_PICK],
 	"iron_pick": [IDs.I.CLAW_PICK_IRON],

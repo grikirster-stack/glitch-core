@@ -33,6 +33,10 @@ const C_DIM: Color = Color(0.62, 0.65, 0.72)
 const C_EDGE: Color = Color(0.75, 0.68, 0.45, 0.8)
 const C_OK: Color = Color(0.55, 0.95, 0.6)
 const C_MISS: Color = Color(1.0, 0.72, 0.5)
+## Совет двору: его строка в списке и «почему» на странице.
+const C_WHY: Color = Color(1.0, 0.86, 0.45)
+## Ниже этого чертёж не сжимаем ради строки «где взять».
+const BOX_MIN: float = 96.0
 
 ## Нейрон «Рывка рыбака», как его пакует Neuron.pack: слева (отстаёшь) +1, сверху (рыбы мало) −1, порог 1.
 const RUSH_NEURON: int = Neuron.PACKED | ((1 - Neuron.T_MIN) << 16) | (-Neuron.W_MIN) | (-Neuron.W_MIN << 4) \
@@ -265,6 +269,10 @@ var page: int = 0
 ## Сдвиг списка слева (колесо или палец), строк.
 var list_scroll: int = 0
 var _drag_acc: float = 0.0
+## «Сейчас пригодится»: советы двору (SchemeAdvice.picks) на миг, когда тетрадь открыли.
+var advice: Array = []
+## Советы, чью страницу тетрадь уже открывала сама: второй раз она остаётся там, где её закрыли.
+var _advised: Dictionary = {}
 ## Последняя строка-ответ тетради («Запомнила!», «Рядом нет блоков…») — проверки.
 var last_note: String = ""
 ## Последний код, который тетрадь положила в буфер обмена («Код»).
@@ -280,11 +288,18 @@ func _ready() -> void:
 
 ## Открыть тетрадь; p ≥ 0 — на этой странице. Пока задание Звездочёта не сдано —
 ## сразу на «Кодовом замке».
+## Есть новый совет двору — на его странице: до «Пруд дышит» иначе двенадцать страниц.
 func open(p: int = -1) -> void:
+	advice = SchemeAdvice.picks(UI.player)
 	if p >= 0:
 		page = clampi(p, 0, pages().size() - 1)
 	elif Game.lock_quest == 1:
 		page = quest_page()
+	elif not advice.is_empty() and not GhostPlan.any() and not _advised.has(String(advice[0]["title"])):
+		page = int(advice[0]["page"])
+		list_scroll = 0
+	if not advice.is_empty() and int(advice[0]["page"]) == page:
+		_advised[String(advice[0]["title"])] = true
 	page = clampi(page, 0, pages().size() - 1)
 	_opened_frame = Engine.get_physics_frames()
 	cancel_rename()
@@ -530,6 +545,11 @@ func _rows() -> Array:
 	var out: Array = [{"kind": "capture", "text": tr("+ Запомнить мою схему")},
 			{"kind": "paste", "text": tr("+ Вставить схему по коду")},
 			{"kind": "friend_share", "text": tr("Поделиться")}]
+	if not advice.is_empty():
+		out.append({"kind": "head", "text": tr("СЕЙЧАС ПРИГОДИТСЯ")})
+		for e in advice:
+			out.append({"kind": "page", "page": int(e["page"]), "advice": true})
+		out.append({"kind": "head", "text": tr("ВСЕ СХЕМЫ")})
 	var ps: Array = pages()
 	var last: String = ""
 	for i in ps.size():
@@ -546,8 +566,11 @@ func _rows() -> Array:
 func _reveal() -> void:
 	_layout()
 	var rows: Array = _rows()
-	for k in rows.size():
+	for k in range(list_scroll, mini(list_scroll + _vis_rows, rows.size())):
 		if rows[k]["kind"] == "page" and int(rows[k]["page"]) == page:
+			return   # уже на виду — хотя бы в «Сейчас пригодится»
+	for k in rows.size():
+		if rows[k]["kind"] == "page" and int(rows[k]["page"]) == page and not rows[k].get("advice", false):
 			if k < list_scroll:
 				list_scroll = k
 			elif k >= list_scroll + _vis_rows:
@@ -695,7 +718,9 @@ func press(id: String) -> void:
 				MapEditor.instance.arm_stamp(s)
 				last_note = tr("Схема «%s» — у курсора: клик ставит её целиком.") % GhostPlan.title_shown(String(s["title"]))
 				return
-			var ghost: GhostPlan = GhostPlan.start(s, GhostPlan.anchor_for(p, s))
+			var pick: Dictionary = advice_of(page)
+			var spot: Dictionary = GhostPlan.spot_for(p, s, pick.get("cell", GhostPlan.NO_CELL))
+			var ghost: GhostPlan = GhostPlan.start(spot["s"], spot["at"])
 			close()
 			if Game.creative:
 				# Мастерская (ADR-011, этап М3): схема встаёт целиком, блоки даром, огоньки с углём.
@@ -711,8 +736,12 @@ func press(id: String) -> void:
 				_reveal()
 				queue_redraw()
 				return
-			_say(tr("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!")
-					% GhostPlan.title_shown(String(s["title"])))
+			if spot["join"] != GhostPlan.NO_CELL:
+				_say(tr("Призрак схемы «%s» встал к твоей постройке: %s — %s. Нажимай на призраки: блоки встанут и настроятся сами!")
+						% [GhostPlan.title_shown(String(s["title"])), join_name(spot["join"]), join_way(p, spot["join"])])
+			else:
+				_say(tr("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!")
+						% GhostPlan.title_shown(String(s["title"])))
 			# Чего не хватает и что мешает — сразу, а не красными рамками без слов.
 			var lack: String = lack_text(GhostPlan.missing(s, p.inv))
 			if lack != "":
@@ -1081,6 +1110,9 @@ func _draw_list(font: Font) -> void:
 		if String(ps[i]["src"]) == "base":
 			title = "%d. %s" % [i + 1, title]
 		var col: Color = C_TEXT
+		if row.get("advice", false):
+			title = GhostPlan.title_shown(String(s["title"]))
+			col = C_WHY
 		if bool(s.get("quest", false)) and Game.lock_quest == 1:
 			title += "  ★"
 			col = Color(1.0, 0.86, 0.45)
@@ -1133,6 +1165,10 @@ func _draw_page(font: Font) -> void:
 		var last: Rect2 = btns[btns.size() - 1]["r"]
 		need_at = Vector2(last.end.x + 18.0, r.end.y - bh + floorf((bh - 28.0) * 0.5))
 	var top: float = r.position.y + 46.0
+	var why: String = String(advice_of(page).get("why", ""))
+	if why != "" and not renaming():
+		draw_string(font, Vector2(x, r.position.y + 52), why, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_WHY)
+		top += 18.0
 	var bottom: float = (r.end.y - bh - 10.0) if side else (need_at.y - 8.0)
 	# Шаги: перенос по словам, до трёх строк; высоту считаем заранее — чертёж берёт остальное.
 	var steps_w: float = (w - floorf(w * 0.44) - 16.0) if side else w
@@ -1152,7 +1188,12 @@ func _draw_page(font: Font) -> void:
 		sx = box.end.x + 16.0
 		sy = top + 14.0
 	else:
-		box = Rect2(Vector2(x, top), Vector2(w, clampf(bottom - top - steps_h - 12.0, 96.0, 320.0)))
+		# Чего не хватает и где это взять — строкой над «Нужно», если чертежу и шагам места довольно.
+		var how: String = lack_how(p, standing(advice_of(page)))
+		if how != "" and bottom - top - steps_h - 12.0 >= BOX_MIN + 20.0:
+			draw_string(font, Vector2(x, bottom), how, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_MISS)
+			bottom -= 20.0
+		box = Rect2(Vector2(x, top), Vector2(w, clampf(bottom - top - steps_h - 12.0, BOX_MIN, 320.0)))
 		sy = box.end.y + 24.0
 	draw_rect(box, Color(0.10, 0.12, 0.16))
 	draw_rect(box, Color(1, 1, 1, 0.08), false, 1.0)
@@ -1189,6 +1230,58 @@ static func page_line(cur: Dictionary) -> String:
 	return line
 
 
+## Совет двору для страницы i ({} — её сейчас не советуют).
+func advice_of(i: int) -> Dictionary:
+	for e in advice:
+		if int(e["page"]) == i:
+			return e
+	return {}
+
+
+## «Огонёк: сделай лапками: уголь ×3, стекло» — первый блок схемы, которого не хватает, и где его взять.
+## Рецепт закрыт — чем он откроется. "" — всё есть или сказать нечего.
+## has — предмет, который уже стоит во дворе (standing): второй такой не нужен.
+static func lack_how(s: Dictionary, has: int = -1) -> String:
+	var p = UI.player
+	if Game.creative or p == null or not is_instance_valid(p):
+		return ""
+	var lack: Dictionary = GhostPlan.missing(s, p.inv)
+	var id: int = -1
+	for c in s.get("cells", []):
+		if lack.has(int(c[2])) and int(c[2]) != has:
+			id = int(c[2])
+			break
+	if id < 0:
+		return ""
+	var how: String = ItemNotes.how_to_get(id)
+	var r: Dictionary = ItemNotes.recipe_of(id)
+	if not r.is_empty() and not DB.recipe_unlocked(r, p):
+		var lines: Array = ItemNotes.where_lines(id, p)
+		how = String(lines[0]) if not lines.is_empty() else how
+	return "" if how == "" else "%s: %s" % [Tr.s(DB.item_name(id)), how]
+
+
+## Предмет постройки, о которой совет e (−1 — совет не о постройке): она уже стоит, и схема встанет к ней.
+static func standing(e: Dictionary) -> int:
+	var m = World.machines.get(e.get("cell", GhostPlan.NO_CELL))
+	return MachineBase.machine_item_id(String(m.kind)) if m != null and is_instance_valid(m) else -1
+
+
+## Имя постройки, к которой встала схема: «Удочка».
+static func join_name(c: Vector2i) -> String:
+	var m = World.machines.get(c)
+	return Tr.s(DB.item_name(MachineBase.machine_item_id(String(m.kind)))) if m != null and is_instance_valid(m) else ""
+
+
+## Где она от котика p: «рядом», «12 клеток →», «← 12 клеток».
+static func join_way(p, c: Vector2i) -> String:
+	var dx: int = c.x - World.world_to_cell(p.global_position).x
+	if absi(dx) <= 6:
+		return Tr.s("рядом")
+	var n: String = "%d %s" % [absi(dx), Tr.n(absi(dx), ["клетка", "клетки", "клеток"])]
+	return "%s →" % n if dx > 0 else "← %s" % n
+
+
 ## Клетки схемы по центру рамки: лучи линиями цвета, поверх — иконки построек. Большая
 ## своя схема — клетки мельче, чтобы влезла.
 func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
@@ -1221,25 +1314,29 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 			LightScreen.draw_dots(self, at, onscreen[0], cell / 8.0, Beams.COLOR[int(onscreen[1])])
 		elif tex != null:
 			draw_texture_rect(tex, r, false)
+	# Подписи — поверх всех клеток: иначе «ПУСТО» прятался под постройкой ряда ниже.
+	for c in p.get("cells", []):
 		var tag: String = GhostPlan.label_shown(String(c[3]))
 		if tag != "" and cell >= 24.0:
-			draw_string(font, Vector2(at.x - 8.0, at.y + cell + 12.0), tag, HORIZONTAL_ALIGNMENT_CENTER, cell + 16.0,
-					UI.FONT["small"], Color(1.0, 0.86, 0.45))
+			var under: Vector2 = org + Vector2(float(c[0]), float(c[1]) + 1.0) * cell + Vector2(-8.0, 12.0)
+			draw_string_outline(font, under, tag, HORIZONTAL_ALIGNMENT_CENTER, cell + 16.0, UI.FONT["small"], 5, Color(0.06, 0.07, 0.09))
+			draw_string(font, under, tag, HORIZONTAL_ALIGNMENT_CENTER, cell + 16.0, UI.FONT["small"], Color(1.0, 0.86, 0.45))
 
 
-## «Нужно:» — иконки и сколько; хватает в рюкзаке — зелёным.
+## «Нужно:» — иконки и сколько; хватает в рюкзаке или постройка уже стоит — зелёным.
 func _draw_need(at: Vector2, font: Font, p: Dictionary, right: float) -> void:
 	var need: String = tr("Нужно:")
 	draw_string(font, at + Vector2(0, 20), need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_DIM)
 	var x: float = at.x + maxf(64.0, font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x + 10.0)
 	var inv = UI.player.inv if UI.player != null and is_instance_valid(UI.player) else null
 	var nd: Dictionary = need_of(p)
+	var stands: int = standing(advice_of(page))
 	for id in nd.keys():
 		var tex: Texture2D = DB.item_texture(int(id))
 		var r: Rect2 = Rect2(Vector2(x, at.y + 2.0), Vector2(24, 24))
 		if tex != null:
 			draw_texture_rect(tex, r, false)
-		var have: int = inv.count_of(int(id)) if inv != null else 0
+		var have: int = (inv.count_of(int(id)) if inv != null else 0) + (1 if int(id) == stands else 0)
 		var enough: bool = have >= int(nd[id]) or Game.creative   # в мастерской блоки даром
 		draw_string(font, Vector2(x + 26.0, at.y + 20.0), "×%d" % int(nd[id]), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				UI.FONT["small"], C_OK if enough else C_MISS)
