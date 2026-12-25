@@ -7,6 +7,7 @@ extends Node2D
 ## висит облачком над головой. Задания и их состояние — Village и Game.village.
 ##
 ## Мячик на его улице (ADR-022, § 9) — житель подбегает и пинает его к герою: BallChaser.
+## Облили склянкой зелья (ADR-029, § 25) — он какое-то время зверёк: NpcSpell.
 
 ## Габарит рисунка от лап: имя, метка и реплика над головой (OnScreen).
 const REACH: Rect2 = Rect2(-150.0, -130.0, 300.0, 150.0)
@@ -41,6 +42,8 @@ var show_name: bool = false
 var _at_home_inside: bool = false
 ## Игра с мячиком (ADR-022, § 9): подбежать к мячику у своего места и отдать пас герою.
 var chaser: BallChaser = BallChaser.new()
+## Чары склянки зелья (null — он котик).
+var spell: NpcSpell = null
 
 var _target_x: float = 0.0
 var _idle_t: float = 0.0
@@ -68,6 +71,11 @@ static func create(i: int, at: Vector2) -> VillageCat:
 func _ready() -> void:
 	add_to_group("village_cat")
 	z_index = 4
+
+
+## Принимает героя у себя дома.
+func indoors() -> bool:
+	return _at_home_inside
 
 
 func _process(delta: float) -> void:
@@ -325,7 +333,8 @@ func _draw() -> void:
 			false, swing)
 	if swing:
 		draw_set_transform(Vector2(0.0, -2.0))
-	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
+	if spell == null:   # заколдованного рисует NpcSpell
+		Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
 	if swing:
 		draw_set_transform(Vector2.ZERO)
 	var font: Font = ThemeDB.fallback_font

@@ -62,6 +62,8 @@ var index: int = Village.NEIGHBOUR
 var look: int = 0
 var facing: int = -1
 var breath: float = 0.0
+## Чары склянки зелья (ADR-029, § 25; null — он котик).
+var spell: NpcSpell = null
 ## Не спит (у этого игрока): свой герой рядом или позвонили в колокольчик.
 var awake: bool = false
 var show_name: bool = false
@@ -191,9 +193,10 @@ func _draw() -> void:
 	# Дремлет — сидит, глаза закрыты, над головой «z Z». Проснулся — стоит и смотрит на героя.
 	var lay: Dictionary = Avatar.layout(look, facing, 0.0, breath, 0.0, false, false,
 			Avatar.POSE_STAND if awake else Avatar.POSE_SIT)
-	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
-	if not awake:
-		_draw_closed_eyes(lay)
+	if spell == null:   # заколдованного рисует NpcSpell
+		Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
+		if not awake:
+			_draw_closed_eyes(lay)
 	if Game.rivalry_available() and Game.yard_truce.enrolled and Game.neighbour_state == St.DONE:
 		_draw_practice_sign()
 	var font: Font = ThemeDB.fallback_font

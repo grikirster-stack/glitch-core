@@ -10,7 +10,8 @@ extends ScenarioBase
 ##    в тумане (контроль); у крота руда в круге Balance.MOLE_SENSE_RADIUS проступает сразу, камень
 ##    рядом — нет, жила дальше круга — нет; прошёл по коридору — открылась и она; плашка считает
 ##    секунды;
-##  * два превращения разом не бывает; мышка и птичка кротом не станут;
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    мышка и птичка кротом не станут;
 ##  * срок вышел — котик, и сказано, сколько клеток руды крот открыл; руда осталась на карте;
 ##    перед концом рисунок мигает;
 ##  * байт формы 7 в пакетах сети, форма из пакета у клиента; сохранение крота.
@@ -226,24 +227,21 @@ func _two_forms() -> void:
 	await _mole_at(6)
 	var left: float = player.mole_t
 	aim(player.global_position + Vector2(-60.0, -60.0))
-	for id in [IDs.I.MOUNTAIN_POTION, IDs.I.ICE_POTION, IDs.I.MOUSE_POTION, IDs.I.FEATHER]:
-		_hand(int(id), 1)
-		UI.hud.clear_notes()
-		await _rmb()
-		ok("крот не берёт «%s»: вещь цела, он всё ещё крот, сказано почему" % DB.item_name(int(id)),
-				player.inv.count_of(int(id)) == 1 and player.is_mole() and not player.is_penguin()
-				and not player.is_mouse() and not player.is_bird() and player.mole_t < left
-				and note_has("два превращения разом не бывает"), _notes())
-		_take(int(id))
-	player.mole_reset()
-	player.penguin_begin()
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
 	_hand(IDs.I.MOUNTAIN_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("пингвин горное зелье не пьёт и слышит почему", player.inv.count_of(IDs.I.MOUNTAIN_POTION) == 1
-			and player.is_penguin() and not player.is_mole() and note_has("два превращения разом не бывает"), _notes())
-	player.penguin_reset()
+	ok("крот второе горное зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.MOUNTAIN_POTION) == 1 and player.is_mole() and player.mix_head == 0
+			and player.mole_t < left and note_has("Это зелье на тебе уже есть"), _notes())
 	_take(IDs.I.MOUNTAIN_POTION)
+	_hand(IDs.I.FEATHER, 1)
+	UI.hud.clear_notes()
+	await _rmb()
+	ok("крот пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_mole() and note_has("Перо с зельем не смешать"), _notes())
+	_take(IDs.I.FEATHER)
+	player.mole_reset()
 	player.mouse_begin()
 	player.mole_begin()
 	var mouse_mole: bool = player.is_mole()

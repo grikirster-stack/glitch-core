@@ -588,6 +588,12 @@ func _bake_far(b: String = "") -> Image:
 				Biomes.MUSHROOM:
 					img.fill_rect(Rect2i(x0, by - mh, sw / 2 + 2, mh), v)
 					_dome(img, x0 + sw / 4 + 1, by - mh, cw / 2, 10, v)
+				Biomes.HELL when i % 5 == 2:
+					# Далёкий вулкан: конус ступенями с плоской срезанной вершиной.
+					var ch: int = mh + 14
+					for r in range(0, ch, 2):
+						var hw: int = 7 + int(pow(float(r) / float(ch), 1.3) * 40.0)
+						img.fill_rect(Rect2i(x0 - hw, by - ch + r, hw * 2, 2), v)
 				Biomes.HELL:
 					img.fill_rect(Rect2i(x0, by - mh, sw, mh), v)
 					img.fill_rect(Rect2i(x0 - 3, by - mh - 4, sw + 6, 4), v)

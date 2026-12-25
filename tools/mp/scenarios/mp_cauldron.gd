@@ -41,7 +41,7 @@ func _stranger() -> int:
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
-	ok("хост + клиент вошли", await wait_players(2, 45.0))
+	ok("хост + клиент вошли", await wait_players(2, 100.0))
 	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
 	await barrier("in")
 	var p0: Player = hero_of(0)

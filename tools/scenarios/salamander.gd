@@ -7,8 +7,8 @@ extends ScenarioBase
 ##    называет рецепт и зелье; первое зелье края — запись в книге рецептов, у зелья карточка книги;
 ##  * выпить: правая кнопка — герой саламандра на Balance.POTION_TIME секунд; плашка с зельем в
 ##    лапе, на телефоне кнопка «выпить»; лапы работают — копает и строит; тени её видят;
-##  * два превращения разом не бывает: второе огненное зелье, мышиное и перо саламандра не
-##    берёт и слышит почему; мышка огненное зелье не пьёт; птичка и мышка саламандрой не станут;
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    птичка и мышка саламандрой не станут;
 ##  * в лаве саламандру не жжёт и «Горячо!» нет; плашка считает секунды; у поверхности держится
 ##    на плаву, S — ныряет, прыжок под лавой — всплывает, у поверхности — на берег; в лаве идёт
 ##    быстрее котика — во столько раз, сколько в балансе;
@@ -231,33 +231,22 @@ func _two_forms() -> void:
 	await _salamander_at(6)
 	var left: float = player.salamander_t
 	aim(player.global_position + Vector2(260.0, -60.0))
-	_hand(IDs.I.FIRE_POTION, 2)
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
+	_hand(IDs.I.FIRE_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("второе огненное зелье саламандра не пьёт: оно цело, срок не начался заново, сказано почему",
-			player.inv.count_of(IDs.I.FIRE_POTION) == 2 and player.salamander_t < left
-			and note_has("два превращения разом не бывает"), "%s | осталось %.1f с" % [_notes(), player.salamander_t])
+	ok("саламандра второе огненное зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.FIRE_POTION) == 1 and player.is_salamander() and player.mix_head == 0
+			and player.salamander_t < left and note_has("Это зелье на тебе уже есть"), _notes())
 	_take(IDs.I.FIRE_POTION)
-	_hand(IDs.I.MOUSE_POTION, 1)
-	UI.hud.clear_notes()
-	await _rmb()
-	ok("и мышиное не пьёт: мышкой саламандра не станет", player.inv.count_of(IDs.I.MOUSE_POTION) == 1
-			and not player.is_mouse() and player.is_salamander() and note_has("два превращения разом не бывает"), _notes())
-	_take(IDs.I.MOUSE_POTION)
 	_hand(IDs.I.FEATHER, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("и пером не взмахнёт: птичкой саламандра не станет", player.inv.count_of(IDs.I.FEATHER) == 1
-			and not player.is_bird() and player.is_salamander() and note_has("два превращения разом не бывает"), _notes())
+	ok("саламандра пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_salamander() and note_has("Перо с зельем не смешать"), _notes())
 	_take(IDs.I.FEATHER)
-	# Мышка: лапки малы — огненное зелье не пьёт.
 	player.salamander_reset()
 	player.mouse_begin()
-	_hand(IDs.I.FIRE_POTION, 1)
-	await _rmb()
-	ok("мышка огненное зелье не пьёт: оно цело, мышка не стала саламандрой", player.inv.count_of(IDs.I.FIRE_POTION) == 1
-			and player.is_mouse() and not player.is_salamander())
-	_take(IDs.I.FIRE_POTION)
 	player.salamander_begin()
 	var mouse_fire: bool = player.is_salamander()
 	player.mouse_reset()

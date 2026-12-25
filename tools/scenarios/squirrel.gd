@@ -6,7 +6,8 @@ extends ScenarioBase
 ##    зелье; книга рецептов и карточка зелья; старая книжка на полке — про лесное;
 ##  * выпить: правая кнопка — белка на Balance.POTION_TIME секунд; плашка с зельем в лапе, на
 ##    телефоне его пьют; лапы работают, тело — котика; плашка считает секунды;
-##  * два превращения разом не бывает; мышка, птичка, улитка и мячик белкой не станут;
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    мышка, птичка, улитка и мячик белкой не станут;
 ##  * ствол: котик у ели «вверх» только прыгает (контроль); белка лезет по стволу быстрее котика на
 ##    лиане, у шпиля стоит, отпустила «вверх» — держится, S — слезла до корней;
 ##  * лапы ели: со ствола вбок — встала на лапу, котика лапа не держит (контроль); сверху — на
@@ -256,24 +257,21 @@ func _two_forms() -> void:
 	await _squirrel_at(HERO)
 	var left: float = player.squirrel_t
 	aim(player.global_position + Vector2(-60.0, -60.0))
-	for id in [IDs.I.FOREST_POTION, IDs.I.MOUNTAIN_POTION, IDs.I.MOUSE_POTION, IDs.I.FEATHER]:
-		_hand(int(id), 1)
-		UI.hud.clear_notes()
-		await _rmb()
-		ok("белка не берёт «%s»: вещь цела, она всё ещё белка, сказано почему" % DB.item_name(int(id)),
-				player.inv.count_of(int(id)) == 1 and player.is_squirrel() and not player.is_mole()
-				and not player.is_mouse() and not player.is_bird() and player.squirrel_t < left
-				and note_has("два превращения разом не бывает"), _notes())
-		_take(int(id))
-	player.squirrel_reset()
-	player.penguin_begin()
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
 	_hand(IDs.I.FOREST_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("пингвин лесное зелье не пьёт и слышит почему", player.inv.count_of(IDs.I.FOREST_POTION) == 1
-			and player.is_penguin() and not player.is_squirrel() and note_has("два превращения разом не бывает"), _notes())
-	player.penguin_reset()
+	ok("белка второе лесное зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.FOREST_POTION) == 1 and player.is_squirrel() and player.mix_head == 0
+			and player.squirrel_t < left and note_has("Это зелье на тебе уже есть"), _notes())
 	_take(IDs.I.FOREST_POTION)
+	_hand(IDs.I.FEATHER, 1)
+	UI.hud.clear_notes()
+	await _rmb()
+	ok("белка пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_squirrel() and note_has("Перо с зельем не смешать"), _notes())
+	_take(IDs.I.FEATHER)
+	player.squirrel_reset()
 	var became: Array = []
 	player.mouse_begin()
 	player.squirrel_begin()

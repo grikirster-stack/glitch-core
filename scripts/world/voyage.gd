@@ -2114,6 +2114,11 @@ func card(always: bool = false) -> Dictionary:
 	if not call.is_empty():
 		store_step = int(call["item"])
 		return call
+	# Адский край встречает вулканом, а не поручением: сперва «Поднимись к вулкану».
+	if village_done == 0:
+		var fire: Dictionary = Volcano.card()
+		if not fire.is_empty():
+			return fire
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.
