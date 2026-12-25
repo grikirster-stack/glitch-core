@@ -92,6 +92,10 @@ const FAIR_TIMES: int = 3
 ## во столько раз больше цены ступени: последние на неё не просим.
 const STATUE_TIMES: int = 3
 const STATUE_SPARE: int = 2
+## К первому работнику (hire): вечером зовём не больше стольких раз с загрузки мира, ночью — пока ниндзя
+## не дальше стольких клеток.
+const HIRE_TIMES: int = 3
+const HIRE_NEAR: int = 60
 ## Ярмарка и учёба ждать пяти минут застоя не могут: у занятого ребёнка его не бывает (early). Сколько
 ## секунд игры копить и сколько держать приглашение на карточке; глубже EARLY_DEEP клеток — не звать.
 const EARLY_WAIT: float = 60.0
@@ -146,6 +150,9 @@ static var _shop_taken: bool = false
 ## День прошлого зова к памятнику и сколько раз звали.
 static var _statue_day: int = -1
 static var _statue_calls: int = 0
+## Вечер прошлого зова встретить ниндзя у рабочего места и сколько вечеров звали.
+static var _hire_day: int = -1
+static var _hire_calls: int = 0
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -166,6 +173,8 @@ static func reset() -> void:
 	_shop_taken = false
 	_statue_day = -1
 	_statue_calls = 0
+	_hire_day = -1
+	_hire_calls = 0
 	SchemeGoal.reset()
 
 
@@ -241,6 +250,53 @@ static func _statue_turn(p) -> bool:
 	var figure: CatStatue = _statue_of(p)
 	var price: int = figure.next_price() if figure != null else CatStatue.price_of(1)
 	return Game.wallet() >= price * STATUE_SPARE and not _first_step(p, IDs.I.STATUE).is_empty()
+
+
+## Первый работник: место стоит, а не нанят никто. Игра ребёнка 25.12.2026: десять рабочих мест и семь
+## копилок пусты четвёртый день — как нанять, знали только подсказки самих построек. Вечером, если ночью
+## придут ниндзя, карточка зовёт к месту; ночью ведёт к ближайшему ниндзя, а расколдованный так далеко
+## не остался бы — сначала к месту: ниндзя идёт за героем. {} — работник есть, места нет, ниндзя не ждём.
+static func hire(p) -> Dictionary:
+	if p == null or not is_instance_valid(p) or Game.creative or not (Game.is_night() or Game.is_dusk()) \
+			or not Workers.waits_first(p):
+		return {}
+	var out: Dictionary = {"title": "Место ждёт работника", "icon": IDs.I.NINJA_STAR}   # i18n: таблица
+	if Game.is_dusk():
+		if not Game.ninjas_tonight():
+			return {}
+		if _hire_day != Game.day_number:
+			if _hire_calls >= HIRE_TIMES:
+				return {}
+			_hire_day = Game.day_number
+			_hire_calls += 1
+		return out.merged({"text": "Жди ниндзя у рабочего места", "at": _open_place(p, p.global_position).global_position,   # i18n: таблица
+				"detail": Tr.s("Ночью придут котики-ниндзя. Расколдуешь — котик останется работать")})
+	var cat: NinjaCat = null
+	var best: float = float(HIRE_NEAR * World.TILE)
+	for n in p.get_tree().get_nodes_in_group("ninja"):
+		var d: float = (n as Node2D).global_position.distance_to(p.global_position)
+		if n is NinjaCat and (n as NinjaCat).alive and d < best:
+			best = d
+			cat = n
+	if cat == null:
+		return {}
+	var place: Workplace = _open_place(p, cat.global_position)
+	if place.global_position.distance_to(cat.global_position) > float(Balance.WORKER_HIRE_CELLS * World.TILE):
+		return out.merged({"text": "Веди ниндзя к рабочему месту", "at": place.global_position,   # i18n: таблица
+				"detail": Tr.s("Он идёт за тобой. Расколдуй его не дальше %d клеток от места") % Balance.WORKER_HIRE_CELLS})
+	return out.merged({"text": "Расколдуй котика-ниндзя", "at": cat.global_position,   # i18n: таблица
+			"detail": Tr.s("Отбей звёздочку или ударь дважды — котик останется работать")})
+
+
+## Ближайшее к точке at свободное рабочее место героя (Workers.waits_first — оно есть).
+static func _open_place(p, at: Vector2) -> Workplace:
+	var best: Workplace = null
+	for m in Workers.places():
+		var w: Workplace = m
+		if w.worker <= 0 and w.mine(p) and w.open_for_hire() and (best == null
+				or w.global_position.distance_to(at) < best.global_position.distance_to(at)):
+			best = w
+	return best
 
 
 static func _fair_called(p) -> void:
