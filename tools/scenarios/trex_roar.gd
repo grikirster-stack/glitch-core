@@ -224,15 +224,15 @@ func _village() -> void:
 	await wait(1.4)
 	ok("один раз, и пасть закрылась; наград нет", NpcSpell.answers == answers + 1 and spell.doll.roar_t <= 0.0
 			and Game.wallet() == fish)
-	var was: String = TranslationServer.get_locale()
+	var was: String = Tr.language()
 	var bad: Array = []
 	for locale in ["en", "es", "id", "pt", "tr"]:
-		TranslationServer.set_locale(locale)
+		Tr.set_language(locale, false)
 		for line in NpcSpell.ROAR_BACK + NpcSpell.ROAR_HEARD + [TrexRoar.WORD, "РЫК [Q]", "РЫК", "рык", PotionMix.GIFTS[PotionMix.TREX]]:
 			var shown: String = Tr.s(String(line))
 			if shown == "" or RegEx.create_from_string("[А-Яа-я]").search(shown) != null:
 				bad.append("%s: %s" % [locale, shown])
-	TranslationServer.set_locale(was)
+	Tr.set_language(was, false)
 	ok("слова рыка — на всех языках", bad.is_empty(), str(bad))
 	trex.set("spell", null)
 	trex.remove_child(spell)

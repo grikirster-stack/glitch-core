@@ -23,7 +23,7 @@ fn worlds() -> &'static [World] {
 
 fn chest(world: &World, cell: Cell) -> &[Stack] {
     match world.machine(cell) {
-        Some(Machine::Chest(items)) => items,
+        Some(Machine::Chest { items, .. }) => items,
         other => panic!("{cell:?}: вместо сундука {other:?}"),
     }
 }

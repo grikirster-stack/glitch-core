@@ -778,8 +778,8 @@ class Runner extends Node:
 
 	## Сколько строк английского каталога ещё без перевода на язык lang.
 	func _untranslated_count(lang: String) -> int:
-		var target: Translation = TranslationServer.get_translation_object(lang)
-		var en: Translation = TranslationServer.get_translation_object("en")
+		var target: Translation = Tr.catalog(lang)
+		var en: Translation = Tr.catalog("en")
 		if target == null or en == null:
 			return 0
 		var n: int = 0
@@ -3142,7 +3142,7 @@ func _check_language_reload(lang: String) -> void:
 			"%s, экран «%s», «%s»" % [Tr.language(), _menu.current_screen, _menu.language_button.text])
 	_ok("пауза дерева и скрытый HUD пережили пересборку меню", paused and not ui.visible)
 	var back: Button = _button_in(_menu.screens["settings"], "Назад")
-	var catalog: Translation = null if lang == Tr.SOURCE else TranslationServer.get_translation_object(lang)
+	var catalog: Translation = null if lang == Tr.SOURCE else Tr.catalog(lang)
 	var want: String = "Назад" if catalog == null else String(catalog.get_message("Назад"))
 	_ok("надписи нового меню — на языке «%s»" % lang, back != null and back.atr(back.text) == want and want != "",
 			back.atr(back.text) if back != null else "нет кнопки")

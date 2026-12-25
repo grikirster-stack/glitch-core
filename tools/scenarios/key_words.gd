@@ -39,6 +39,8 @@ func _pad() -> void:
 	ok("геймпад: клавиша без скобок — его кнопкой, буквы «идти» — стиком, разом со скобками", bad.is_empty(), str(bad))
 	ok("не клавиши — как были: «буквы A–F», «Ctrl+C», «(G)», «порог 2»",
 			GamePad.relabel("После девятки идут буквы A–F (Ctrl+C), рамкой (G)") == "После девятки идут буквы A–F (Ctrl+C), рамкой (G)")
+	ok("«T-rex» — тирекс, а не клавиша T", KeyWords.found("RAWR! I'm a T-rex too! T-Rex-ball", "en").is_empty()
+			and Array(KeyWords.found("press T", "en")) == ["T"])
 
 
 func _remapped() -> void:
@@ -64,7 +66,7 @@ func _sorted(text: String, lang: String) -> Array:
 
 func _catalogs() -> void:
 	for code in LANGS:
-		var catalog: Translation = TranslationServer.get_translation_object(String(code))
+		var catalog: Translation = Tr.catalog(String(code))
 		var bad: PackedStringArray = []
 		var with_keys: int = 0
 		for message in catalog.get_message_list():

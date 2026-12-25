@@ -132,7 +132,6 @@ const WM_CLOSE: u32 = 16;
 const WM_KEYDOWN: u32 = 0x100;
 const WM_KEYUP: u32 = 0x101;
 const WM_TIMER: u32 = 0x113;
-const WM_MOUSEMOVE: u32 = 0x200;
 const WM_LBUTTONDOWN: u32 = 0x201;
 const WM_LBUTTONUP: u32 = 0x202;
 const WM_CAPTURECHANGED: u32 = 0x215;
@@ -239,15 +238,12 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     client.key(msg.key as u32, GetKeyState(0x10) < 0, down);
                 }
             }
-            // Движение нужно, только пока держат левую кнопку (MK_LBUTTON).
-            WM_LBUTTONDOWN | WM_MOUSEMOVE if client.last.is_some() && msg.key & 1 != 0 => {
+            WM_LBUTTONDOWN if client.last.is_some() => {
                 let r = client_size(msg.window);
                 let x = msg.param as i16 as i32;
                 let y = (msg.param >> 16) as i16 as i32;
                 if let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) {
-                    if msg.id == WM_LBUTTONDOWN {
-                        SetCapture(msg.window);
-                    }
+                    SetCapture(msg.window);
                     client.app.pointer(0, x, y, true);
                 }
             }
@@ -283,7 +279,10 @@ pub fn show_error(error: &io::Error) {
 pub fn run() -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    if let Some(roaming) = std::env::var_os("APPDATA") {
+        app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
+    }
     let mut client = Client { app, last: None };
     window(&mut client, false)
 }

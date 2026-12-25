@@ -1197,6 +1197,7 @@ msgstr "PASANG PEMBAKAR"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Положи уголь в горелку"
 msgstr "Masukkan batu bara ke pembakar"
 
@@ -23691,11 +23692,13 @@ msgid "Звёздочка на штампе: помощь соседу этог�
 msgstr "Bintang di cap: kamu membantu tetangga dunia ini"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Включи горелку"
 msgstr "Nyalakan pembakar"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Ambil dari peti"
@@ -23713,10 +23716,12 @@ msgid "Между горелкой и ядром должно быть пуст�
 msgstr "Ruang antara pembakar dan inti harus kosong"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Gali batu bara"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Переставь горелку"
 msgstr "Pindahkan pembakar"
 
@@ -23737,6 +23742,7 @@ msgid "Поставь горелку у ядра"
 msgstr "Pasang pembakar di dekat inti"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Убери блоки перед лучом"
 msgstr "Singkirkan blok di depan sinar"
 
@@ -23753,6 +23759,7 @@ msgid "её луч зажигает дуги ядра"
 msgstr "sinar pembakar menyalakan busur inti"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "нажми E у горелки пустой лапой"
 msgstr "tekan E di pembakar dengan tangan kosong"
 
@@ -26740,6 +26747,165 @@ msgstr "Pemilik kebun itu sudah lama tidak datang, sekarang jadi milik bersama. 
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"
 msgstr "barang baru"
+
+#: scripts/world/knock.gd
+msgid "[E] — взять подарок снизу"
+msgstr "[E] — ambil hadiah dari bawah"
+
+#: scripts/world/knock.gd
+msgid "[E] — ответить на стук"
+msgstr "[E] — jawab ketukannya"
+
+#: scripts/world/knock.gd
+msgid "[E] — позвонить: снизу повторят"
+msgstr "[E] — bunyikan: dari bawah ditiru"
+
+#: scripts/world/knock.gd
+msgid "[E] — стучи ещё, в любом ритме!"
+msgstr "[E] — bunyikan lagi, irama apa saja!"
+
+#: scripts/world/knock.gd
+msgid "Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук"
+msgstr "Nenek Dengkur sudah lama tinggal di Murgrad dan pernah mendengar ketukan ini"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Бип! Когда я летел один, я стучал так же: вдруг кто-нибудь отзовётся. Ему просто нужен друг."
+msgstr "Bip! Waktu terbang sendirian, aku juga mengetuk begitu: siapa tahu ada yang menjawab. Dia cuma butuh teman."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир."
+msgstr "Di teleskop ada tempat kosong, dan bintang di sekitarnya menunggu. Kurasa itu dunia baru yang mengetuk."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
+msgstr "Dua pendek, satu panjang: “Aku di sini, jawab aku!” Tujuh Pertama juga mendengarnya. Mereka terbang mencari — sampai kini."
+
+#: scripts/world/knock.gd
+msgid "Днём внизу спят. Позвони вечером — отзовутся!"
+msgstr "Siang hari di bawah sana mereka tidur. Bunyikan sore nanti, pasti dijawab!"
+
+#: scripts/world/knock.gd
+msgid "Загляни под колокольчик"
+msgstr "Lihat ke bawah lonceng"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Клац! Это трубы в кузне остывают, говорю тебе как мастер. Хотя… трубы ведь не мурчат."
+msgstr "Klang! Itu pipa bengkel tempa yang mendingin, percayalah pada ahlinya. Tapi… pipa kan tidak mendengkur."
+
+#: scripts/world/knock.gd
+msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
+msgstr "Lonceng di Pohon Besar berbunyi sendiri: dua kali pendek, sekali panjang. Ada yang mengetuk dari bawah!"
+
+#: scripts/world/knock.gd
+msgid "Красный луч — будет красный цветок"
+msgstr "Sinar merah — bunganya merah"
+
+#: scripts/world/knock.gd
+msgid "Кто стучит?"
+msgstr "Siapa yang mengetuk?"
+
+#. сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
+#: scripts/world/knock.gd
+msgid "Кто стучит? Версий собрано: %d из %d."
+msgstr "Siapa yang mengetuk? Dugaan terkumpul: %d dari %d."
+
+#: scripts/world/knock.gd
+msgid "Луч горелки растит росток света"
+msgstr "Sinar pembakar menumbuhkan tunas cahaya"
+
+#: scripts/world/knock.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ростком"
+msgstr "Sinar berjalan lurus atau diagonal: pasang segaris dengan tunas"
+
+#: scripts/world/knock.gd
+msgid "Между горелкой и ростком должно быть пусто"
+msgstr "Ruang antara pembakar dan tunas harus kosong"
+
+#: scripts/world/knock.gd
+msgid "На траву или землю, над ростком — пустая клетка"
+msgstr "Di rumput atau tanah, dengan petak kosong di atas tunas"
+
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
+msgstr "Dia mendengarmu! Tanya di Murgrad siapa itu: para kucing sudah lama menebak-nebak."
+
+#: scripts/world/knock.gd
+msgid "Ответь на стук"
+msgstr "Jawab ketukannya"
+
+#: scripts/world/knock.gd
+msgid "Поверни горелку к ростку"
+msgstr "Putar pembakar ke arah tunas"
+
+#: scripts/world/knock.gd
+msgid "Под колокольчиком у Большого дерева что-то светится. Загляни!"
+msgstr "Ada yang bersinar di bawah lonceng Pohon Besar. Coba lihat!"
+
+#: scripts/world/knock.gd
+msgid "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."
+msgstr "Hadiah dari bawah: tunas cahaya! Di sana ada yang suka ketukanmu."
+
+#: scripts/world/knock.gd
+msgid "Позвони в колокольчик под Большим деревом"
+msgstr "Bunyikan lonceng di bawah Pohon Besar"
+
+#: scripts/world/knock.gd
+msgid "Посади росток света"
+msgstr "Tanam tunas cahaya"
+
+#: scripts/world/knock.gd
+msgid "Поставь горелку у ростка"
+msgstr "Pasang pembakar di dekat tunas"
+
+#: scripts/world/knock.gd
+msgid "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!"
+msgstr "Ada ketukan lagi dari bawah: dua pendek, satu panjang. Jawab: bunyikan lonceng di Pohon Besar!"
+
+#: scripts/world/knock.gd
+msgid "Снизу повторили твой стук, а потом постучали по-своему. Тебя услышали!"
+msgstr "Di bawah, iramamu ditiru, lalu terdengar ketukan mereka sendiri. Kamu didengar!"
+
+#: scripts/world/knock.gd
+msgid "Спроси, кто стучит"
+msgstr "Tanya siapa yang mengetuk"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Там кто-то маленький. По вечерам все мои цветы наклоняются к земле, будто слушают."
+msgstr "Itu seseorang yang kecil. Tiap sore semua bungaku merunduk ke tanah, seolah mendengarkan."
+
+#: scripts/world/knock.gd
+msgid "Там что-то светится"
+msgstr "Ada yang bersinar di sana"
+
+#: scripts/world/knock.gd
+msgid "Топливо для горелки"
+msgstr "Bahan bakar untuk pembakar"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Тс-с! Я спускался так глубоко, что усы нагрелись. А стучит ещё глубже. Ровно, как сердце."
+msgstr "Ssst! Aku turun begitu dalam sampai kumisku hangat. Ketukannya lebih dalam lagi. Teratur, seperti jantung."
+
+#: scripts/world/knock.gd
+msgid "Тс-с… слушай!"
+msgstr "Ssst… dengar!"
+
+#: scripts/world/knock.gd
+msgid "Шесть котиков — шесть ответов. А кто же прав?"
+msgstr "Enam kucing, enam jawaban. Siapa yang benar?"
+
+#: scripts/world/knock.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"
+msgstr "Klik kanan pembakar sampai sinarnya kena tunas"
+
+#: scripts/world/knock.gd
+msgid "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"
+msgstr "Bukan aku yang membunyikan, sungguh! Ada yang mengetuk dari bawah. Balas dengan lonceng!"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."

@@ -1,0 +1,657 @@
+//! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
+//! (_physics_process и _integrate из scripts/entities/player.gd).
+//!
+//! Здесь тело и здоровье. Уступы домов, лианы, крылья, лыжи и превращения
+//! от зелий остаются в Godot.
+
+use crate::body::{Space, Walker, TILE};
+use crate::catalog::{balance::*, Tile};
+use crate::math::{move_toward, round, sqrt, Vec2};
+
+/// Коробка тела. Середина коробки — положение героя.
+pub const SIZE: Vec2 = Vec2 { x: 12., y: 22. };
+pub const SPEED: f64 = 168.;
+pub const SPRINT_SPEED: f64 = 248.;
+pub const MAX_HP: f64 = 100.;
+/// Секунды под водой до первого урона.
+pub const MAX_AIR: f64 = 10.;
+
+const ACCEL: f64 = 1500.;
+const FRICTION: f64 = 1900.;
+const JUMP: f64 = 305.;
+/// Подъём по стене на присосках. Закопался глубже прыжка — вылезешь сам.
+const CLIMB_SPEED: f64 = 84.;
+const GRAVITY: f64 = 900.;
+const MAX_FALL: f64 = 520.;
+/// Сколько после схода с края ещё можно прыгнуть.
+const COYOTE_TIME: f64 = 0.10;
+/// Сколько нажатие прыжка ждёт приземления.
+const JUMP_BUFFER: f64 = 0.12;
+/// Сколько после удара герой не слушается.
+const HIT_STUN: f64 = 0.12;
+const HIT_INVULN: f64 = 0.6;
+const ICE_GRIP: f64 = 0.12;
+
+const SWIM_SPEED_K: f64 = 0.62;
+const SWIM_UP: f64 = 120.;
+const SWIM_DOWN: f64 = 110.;
+const SWIM_SINK: f64 = 28.;
+const SWIM_ACCEL: f64 = 520.;
+const AIR_REFILL: f64 = 4.;
+const DROWN_DMG: f64 = 6.;
+
+const CAP_JUMP_K: f64 = 1.45;
+const CAP_BOUNCE_MIN: f64 = 200.;
+const CAP_BOUNCE_K: f64 = 0.78;
+const CAP_BOUNCE_MAX: f64 = 600.;
+
+/// Герой в блоках, если в них тело без каймы в столько пикселей.
+const BURIED_INSET: f64 = 3.;
+const BURIED_CHECK: f64 = 0.25;
+/// Столько терпим, прежде чем переставить его на свободное место.
+const BURIED_WAIT: f64 = 1.5;
+const BURIED_RADIUS: i32 = 48;
+
+/// На телефоне котик сам запрыгивает на ступеньку, на столько пикселей.
+const AUTO_STEP_RISE: f64 = 23.;
+/// Столько клеток за ступенькой проверяются на лаву и обрыв.
+const AUTO_STEP_LAND: i32 = 3;
+
+/// Что игрок держит нажатым на этом шаге.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Keys {
+    pub left: bool,
+    pub right: bool,
+    pub up: bool,
+    pub down: bool,
+    pub jump: bool,
+    pub sprint: bool,
+}
+
+/// Навыки, подарки и правила мира. Единица — обычный котик в обычном мире.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Traits {
+    pub speed: f64,
+    pub jump: f64,
+    pub swim: f64,
+    pub air: f64,
+    pub lava: f64,
+    /// Копка: навык «Острые коготки».
+    pub dig: f64,
+    /// Насколько сильнее лечит еда.
+    pub food: f64,
+    /// Насколько дальше тянутся вещи: подарок «Магнитный хвост».
+    pub magnet: f64,
+    pub max_hp: f64,
+    /// С какой высоты в клетках падение не ушибает.
+    pub safe_fall: f64,
+    pub world_gravity: f64,
+    pub world_jump: f64,
+    pub world_fall_damage: f64,
+    /// Телефон: запрыгивать на ступеньки самому.
+    pub auto_step: bool,
+    /// Очень устал: бега нет, шаг медленнее.
+    pub exhausted: bool,
+}
+
+impl Default for Traits {
+    fn default() -> Self {
+        Self {
+            speed: 1.,
+            jump: 1.,
+            swim: 1.,
+            air: 1.,
+            lava: 1.,
+            dig: 1.,
+            food: 1.,
+            magnet: 1.,
+            max_hp: MAX_HP,
+            safe_fall: FALL_SAFE_TILES,
+            world_gravity: 1.,
+            world_jump: 1.,
+            world_fall_damage: 1.,
+            auto_step: false,
+            exhausted: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Hurt {
+    Fall,
+    Drown,
+    Lava,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hero {
+    pub position: Vec2,
+    pub velocity: Vec2,
+    pub on_ground: bool,
+    /// Лезет по стене.
+    pub climbing: bool,
+    /// Куда смотрит: 1 — вправо, −1 — влево.
+    pub facing: i32,
+    pub hp: f64,
+    pub air: f64,
+    /// Столько секунд удары не проходят.
+    pub invuln: f64,
+    /// От чего ушибся в последний раз.
+    pub hurt: Option<Hurt>,
+    /// Секунды с последнего лечения.
+    pub regen: f64,
+    stun: f64,
+    coyote: f64,
+    jump_buffer: f64,
+    jump_held: bool,
+    /// Отлетел от резиновой стены и ещё не слушается руля.
+    wall_fly: f64,
+    wall_side: i32,
+    wall_pause: f64,
+    /// Высота, с которой герой падает камнем.
+    fall_from: Option<f64>,
+    drown: f64,
+    burn: f64,
+    buried_check: f64,
+    buried: f64,
+}
+
+impl Hero {
+    pub fn new(position: Vec2) -> Self {
+        Self {
+            position,
+            velocity: Vec2::default(),
+            on_ground: false,
+            climbing: false,
+            facing: 1,
+            hp: MAX_HP,
+            air: MAX_AIR,
+            invuln: 0.,
+            hurt: None,
+            regen: 0.,
+            stun: 0.,
+            coyote: 0.,
+            jump_buffer: 0.,
+            jump_held: false,
+            wall_fly: 0.,
+            wall_side: 0,
+            wall_pause: 0.,
+            fall_from: None,
+            drown: 0.,
+            // Лава обжигает сразу, как в неё ступил.
+            burn: LAVA_BITE_GAP,
+            buried_check: 0.,
+            buried: 0.,
+        }
+    }
+
+    pub fn is_dead(&self) -> bool {
+        self.hp <= 0.
+    }
+
+    /// Съедает плод и возвращает, сколько он вылечил. None — здоровье полное.
+    pub fn eat(&mut self, food: f64, traits: &Traits) -> Option<f64> {
+        if self.hp >= traits.max_hp {
+            return None;
+        }
+        let heal = traits.max_hp.min(self.hp + food * traits.food) - self.hp;
+        self.hp += heal;
+        Some(heal)
+    }
+
+    /// Задевает ли тело квадрат со стороной side. corner — его левый верхний угол.
+    pub fn touches(&self, corner: Vec2, side: f32) -> bool {
+        let Vec2 { x, y } = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+        x < corner.x + side && corner.x < x + SIZE.x && y < corner.y + side && corner.y < y + SIZE.y
+    }
+
+    /// Один шаг игры длиной dt секунд. occupied отвечает, стоит ли в клетке постройка:
+    /// ходить она не мешает, но выбраться из блоков в неё нельзя.
+    pub fn step(
+        &mut self,
+        space: &Space,
+        occupied: impl Fn(i32, i32) -> bool,
+        traits: &Traits,
+        keys: Keys,
+        dt: f64,
+    ) {
+        if self.is_dead() {
+            return;
+        }
+        for timer in [&mut self.invuln, &mut self.stun] {
+            *timer = (*timer - dt).max(0.);
+        }
+        self.regen += dt;
+        if self.regen > 6. && self.hp < traits.max_hp {
+            self.regen = 0.;
+            self.hp = (self.hp + 6.).min(traits.max_hp);
+        }
+        self.walk(space, traits, keys, dt);
+        self.dig_out(space, occupied, dt);
+        self.breathe(space, traits, dt);
+        self.fall(space, traits);
+        self.touch_lava(space, traits, dt);
+    }
+
+    fn walk(&mut self, space: &Space, traits: &Traits, keys: Keys, dt: f64) {
+        let held = keys.jump || keys.up;
+        let fresh = held && !self.jump_held;
+        self.jump_held = held;
+        if fresh {
+            self.jump_buffer = JUMP_BUFFER;
+        }
+        for timer in [
+            &mut self.jump_buffer,
+            &mut self.wall_fly,
+            &mut self.wall_pause,
+        ] {
+            *timer = (*timer - dt).max(0.);
+        }
+        let free = self.stun <= 0.;
+        let way = if free {
+            i32::from(keys.right) - i32::from(keys.left)
+        } else {
+            0
+        };
+        let swimming = self.in_tile(space, Tile::WATER);
+        let in_lava = self.in_tile(space, Tile::LAVA);
+
+        self.run(space, traits, way, keys.sprint, swimming, in_lava, dt);
+
+        let hop = if self.jump_buffer <= 0. && !swimming && !in_lava {
+            self.hop_speed(space, traits, way)
+        } else {
+            0.
+        };
+        let jumps = free && (self.jump_buffer > 0. || hop > 0.);
+        let jumped = jumps && (self.on_ground || self.coyote > 0.);
+        if jumped {
+            // С прыгучей шляпки гриба и с резины прыжок выше. Подарок «Пружинные
+            // лапки» к ним не добавляется, иначе посадка рядом стала бы ушибом.
+            let spring = self.spring(space);
+            let gift = if spring <= 1. { traits.jump } else { 1. };
+            let up = JUMP * traits.world_jump * spring * gift;
+            self.velocity.y = -(if hop > 0. { hop } else { up }) as f32;
+            self.on_ground = false;
+            self.coyote = 0.;
+            self.jump_buffer = 0.;
+        }
+
+        let mut down = self.velocity.y();
+        if swimming {
+            down = self.swim(space, traits, held, fresh, keys.down, dt);
+        } else if in_lava {
+            // Лава вязкая: в ней медленно тонешь, а выбираешься прыжком.
+            if fresh {
+                self.velocity.y = (-JUMP * 0.55) as f32;
+                down = self.velocity.y();
+            }
+            down = (down + GRAVITY * 0.3 * dt).min(45.);
+        } else {
+            let gravity = traits.world_gravity;
+            down = (down + GRAVITY * gravity * dt).min(MAX_FALL * sqrt(gravity));
+        }
+        self.velocity.y = down as f32;
+
+        // Присоски: в воздухе у стены с зажатым прыжком лезем вверх.
+        self.climbing =
+            !swimming && !self.on_ground && held && way != 0 && self.touches_wall(space, way);
+        if self.climbing {
+            self.velocity.y = self.velocity.y().min(-CLIMB_SPEED) as f32;
+        }
+
+        self.advance(space, traits, keys.down, held, jumped, dt);
+
+        self.coyote = if self.on_ground {
+            COYOTE_TIME
+        } else {
+            (self.coyote - dt).max(0.)
+        };
+    }
+
+    /// Разгон и торможение по горизонтали.
+    #[allow(clippy::too_many_arguments)]
+    fn run(
+        &mut self,
+        space: &Space,
+        traits: &Traits,
+        way: i32,
+        sprint: bool,
+        swimming: bool,
+        in_lava: bool,
+        dt: f64,
+    ) {
+        let sprint = sprint && !traits.exhausted;
+        let tired = if traits.exhausted { FATIGUE_SLOW } else { 1. };
+        let mut target = if sprint { SPRINT_SPEED } else { SPEED } * tired * traits.speed;
+        if swimming {
+            target *= (SWIM_SPEED_K * traits.swim).min(1.);
+        }
+        if in_lava {
+            target *= 0.35;
+        }
+        let ice = self.on_ground && space.def_at(self.feet(0.)).slippery;
+        let grip = if ice { ICE_GRIP } else { 1. };
+        let vx = self.velocity.x();
+        if self.wall_fly > 0. && way * self.wall_side >= 0 {
+            // Летит от резиновой стены сам, руль обратно к ней не действует.
+        } else if way != 0 {
+            let step = ACCEL * dt * grip.max(0.35);
+            self.velocity.x = move_toward(vx, f64::from(way) * target, step) as f32;
+            self.facing = way;
+        } else {
+            self.velocity.x = move_toward(vx, 0., FRICTION * dt * grip) as f32;
+        }
+    }
+
+    fn advance(
+        &mut self,
+        space: &Space,
+        traits: &Traits,
+        soft: bool,
+        held: bool,
+        jumped: bool,
+        dt: f64,
+    ) {
+        let motion = self.velocity * dt;
+        let moved = space.move_hero(self.position, motion, SIZE, self.on_ground && !jumped);
+        self.position = moved.position;
+        let impact = self.velocity.y();
+        if moved.hit_y {
+            self.on_ground |= impact > 0. || moved.on_ground;
+            self.velocity.y = 0.;
+            if impact <= -RUBBER_CEIL_MIN && !moved.on_ground && self.under_rubber(space) {
+                self.velocity.y = (-impact * RUBBER_CEIL_K) as f32;
+            }
+        }
+        if moved.hit_x {
+            let vx = self.velocity.x();
+            let side = if vx > 0. { 1 } else { -1 };
+            let head = self.position.offset(f64::from(side) * 8., -SIZE.y() * 0.4);
+            if vx.abs() >= RUBBER_WALL_MIN && self.wall_pause <= 0. && space.def_at(head).rubber {
+                self.bounce_off_wall(side, held && !soft);
+            } else {
+                self.velocity.x = 0.;
+            }
+        }
+        if !moved.hit_y {
+            self.on_ground = false;
+        } else if impact > 0. && self.on_ground && !soft {
+            self.bounce_up(space, traits, impact, held);
+        }
+    }
+
+    fn feet(&self, dx: f64) -> Vec2 {
+        self.position.offset(dx, SIZE.y() * 0.5 + 2.)
+    }
+
+    /// Точки под серединой и под краями ступней.
+    fn soles(&self) -> [Vec2; 3] {
+        let edge = SIZE.x() * 0.35;
+        [0., -edge, edge].map(|dx| self.feet(dx))
+    }
+
+    fn in_tile(&self, space: &Space, tile: Tile) -> bool {
+        space.tile_at(self.position) == tile
+    }
+
+    fn head_in_water(&self, space: &Space) -> bool {
+        space.tile_at(self.position.offset(0., -SIZE.y() * 0.4)) == Tile::WATER
+    }
+
+    /// Стена вплотную сбоку, у головы или у самых ног.
+    fn touches_wall(&self, space: &Space, side: i32) -> bool {
+        let x = self.position.x() + f64::from(side) * (SIZE.x() * 0.5 + 1.);
+        [-SIZE.y() * 0.4, SIZE.y() * 0.5 - 1.]
+            .iter()
+            .any(|dy| space.def_at(Vec2::new(x, self.position.y() + dy)).solid)
+    }
+
+    fn on_cap(&self, space: &Space) -> bool {
+        self.soles().iter().any(|&p| space.def_at(p).bouncy)
+    }
+
+    /// Слоёв резины под лапами, 0 — под ними не резина.
+    fn rubber_layers(&self, space: &Space) -> usize {
+        let layers = |p: Vec2| {
+            (0..RUBBER_LAYERS)
+                .take_while(|&k| space.def_at_below(p, k).rubber)
+                .count()
+        };
+        self.soles().map(layers).into_iter().max().unwrap_or(0)
+    }
+
+    fn under_rubber(&self, space: &Space) -> bool {
+        let y = self.position.y() - SIZE.y() * 0.5 - 2.;
+        let edge = SIZE.x() * 0.35;
+        [0., -edge, edge]
+            .iter()
+            .any(|dx| space.def_at(Vec2::new(self.position.x() + dx, y)).rubber)
+    }
+
+    /// Во сколько раз выше прыжок с того, на чём герой стоит.
+    fn spring(&self, space: &Space) -> f64 {
+        match self.rubber_layers(space) {
+            _ if !self.on_ground => 1.,
+            0 if self.on_cap(space) => CAP_JUMP_K,
+            0 => 1.,
+            layers => RUBBER_JUMP_K[layers - 1],
+        }
+    }
+
+    fn swim(
+        &mut self,
+        space: &Space,
+        traits: &Traits,
+        up: bool,
+        fresh: bool,
+        down: bool,
+        dt: f64,
+    ) -> f64 {
+        let dive = self.head_in_water(space);
+        if up && !dive && fresh {
+            // У поверхности — выпрыгнуть на берег.
+            return -JUMP * 0.85;
+        }
+        let target = if !dive && !down {
+            0.
+        } else if up {
+            -SWIM_UP * traits.swim
+        } else if down {
+            SWIM_DOWN * traits.swim
+        } else {
+            SWIM_SINK
+        };
+        move_toward(self.velocity.y(), target, SWIM_ACCEL * dt)
+    }
+
+    /// Скорость прыжка на ступеньку перед носом. 0 — прыгать незачем или опасно.
+    fn hop_speed(&self, space: &Space, traits: &Traits, way: i32) -> f64 {
+        use crate::body::SLOPE_STEP;
+        if !traits.auto_step || !self.on_ground || way == 0 {
+            return 0.;
+        }
+        // Меряем телом: на горку и полублок котик шагает сам, прыгать незачем.
+        let blocked = |dx: f64, up: f64| {
+            let corner = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+            let moved = corner.offset(dx, 0.).offset(0., -up);
+            space.blocked_from(Walker::Hero, moved, SIZE)
+        };
+        let ahead = f64::from(way);
+        let step = blocked(ahead, 0.) && blocked(ahead, SLOPE_STEP);
+        if !step || blocked(0., TILE + 1.) || blocked(ahead, TILE + 1.) {
+            return 0.;
+        }
+        // За ступенькой должна быть земля или вода раньше лавы и опасного обрыва.
+        let lands = |dx: i32| {
+            (0..FALL_SAFE_TILES as i32 + 2)
+                .map(|dy| space.neighbor(self.position, dx, dy - 1))
+                .find(|&tile| {
+                    let solid = space.catalog.tile(tile).solid;
+                    solid || matches!(tile, Tile::LAVA | Tile::WATER)
+                })
+                .is_some_and(|tile| tile != Tile::LAVA)
+        };
+        let hop = sqrt(2. * GRAVITY * traits.world_gravity * AUTO_STEP_RISE);
+        let able = JUMP * traits.world_jump >= hop;
+        if able && (1..=AUTO_STEP_LAND).all(|k| lands(way * k)) {
+            hop
+        } else {
+            0.
+        }
+    }
+
+    /// Отскок от шляпки гриба и резины.
+    fn bounce_up(&mut self, space: &Space, traits: &Traits, impact: f64, held: bool) {
+        if !self.on_cap(space) {
+            return;
+        }
+        let layers = self.rubber_layers(space);
+        let push = impact.max(JUMP);
+        let up = if layers > 0 {
+            // С зажатым прыжком резина раскачивает до потолка своего слоя.
+            let top = RUBBER_BOUNCE_MAX[layers - 1];
+            if held {
+                (push * RUBBER_PUMP_K[layers - 1]).clamp(JUMP, top)
+            } else if impact >= RUBBER_BOUNCE_MIN {
+                (impact * RUBBER_BOUNCE_K[layers - 1]).min(top)
+            } else {
+                return;
+            }
+        } else if held {
+            (push + 60.).clamp(JUMP, CAP_BOUNCE_MAX)
+        } else if impact >= CAP_BOUNCE_MIN {
+            (impact * CAP_BOUNCE_K).min(CAP_BOUNCE_MAX)
+        } else {
+            return;
+        };
+        // Шляпка гасит падение целиком, резина только смягчает.
+        if let Some(from) = self.fall_from.filter(|_| layers > 0) {
+            self.land(space, traits, self.position.y() - from);
+            if self.is_dead() {
+                return;
+            }
+        }
+        self.velocity.y = -up as f32;
+        self.on_ground = false;
+        self.coyote = 0.;
+        self.fall_from = None;
+    }
+
+    /// Резиновая стена отбрасывает. С зажатым прыжком она ещё и подкидывает.
+    fn bounce_off_wall(&mut self, side: i32, held: bool) {
+        let mut back = self.velocity.x().abs() * RUBBER_WALL_K;
+        if held && !self.on_ground {
+            back = back.max(RUBBER_WALL_KICK);
+            self.velocity.y = self.velocity.y().min(-RUBBER_WALL_UP) as f32;
+            self.facing = -side;
+            self.fall_from = None;
+            self.coyote = 0.;
+        }
+        self.velocity.x = (-f64::from(side) * back) as f32;
+        self.wall_fly = RUBBER_WALL_FLY;
+        self.wall_side = side;
+        self.wall_pause = RUBBER_WALL_GAP;
+    }
+
+    fn hit(&mut self, amount: f64, cause: Hurt) {
+        if self.invuln > 0. || self.is_dead() {
+            return;
+        }
+        self.hp -= amount;
+        self.invuln = HIT_INVULN;
+        self.hurt = Some(cause);
+        // Ушиб при приземлении ход не прерывает.
+        if cause != Hurt::Fall {
+            self.stun = HIT_STUN;
+        }
+    }
+
+    /// Героя засыпало или застроило — через полторы секунды он окажется рядом.
+    fn dig_out(&mut self, space: &Space, occupied: impl Fn(i32, i32) -> bool, dt: f64) {
+        self.buried_check -= dt;
+        if self.buried_check > 0. {
+            return;
+        }
+        self.buried_check = BURIED_CHECK;
+        let core = Vec2::new(SIZE.x() - BURIED_INSET * 2., SIZE.y() - BURIED_INSET * 2.);
+        if !space.blocked(Walker::Hero, self.position, core) {
+            self.buried = 0.;
+            return;
+        }
+        self.buried += BURIED_CHECK;
+        if self.buried >= BURIED_WAIT {
+            self.buried = 0.;
+            if let Some(spot) = space.free_spot(self.position, SIZE, BURIED_RADIUS, occupied) {
+                self.position = spot;
+                self.velocity = Vec2::default();
+                self.fall_from = None;
+            }
+        }
+    }
+
+    fn breathe(&mut self, space: &Space, traits: &Traits, dt: f64) {
+        if !self.head_in_water(space) {
+            let full = MAX_AIR * traits.air;
+            self.air = (self.air + AIR_REFILL * traits.air * dt).min(full);
+            self.drown = 0.;
+            return;
+        }
+        self.air = (self.air - dt).max(0.);
+        if self.air <= 0. {
+            self.drown += dt;
+            if self.drown >= 1. {
+                self.drown = 0.;
+                self.hit(DROWN_DMG, Hurt::Drown);
+            }
+        }
+    }
+
+    /// Высоту падения считаем с места, где герой полетел камнем.
+    fn fall(&mut self, space: &Space, traits: &Traits) {
+        let y = self.position.y();
+        let falling = self.velocity.y() > FALL_FREE_SPEED;
+        if self.climbing || self.in_tile(space, Tile::WATER) {
+            self.fall_from = None;
+        } else if self.on_ground {
+            if let Some(from) = self.fall_from.take() {
+                self.land(space, traits, y - from);
+            }
+        } else if !falling {
+            self.fall_from = None;
+        } else if self.fall_from.is_none() {
+            // Скорость FALL_FREE_SPEED набирается за v² / 2g от вершины, их и добавляем.
+            self.fall_from = Some(y - FALL_FREE_SPEED * FALL_FREE_SPEED / (2. * GRAVITY));
+        }
+    }
+
+    fn land(&mut self, space: &Space, traits: &Traits, height: f64) {
+        let tiles = f64::from(round(height / TILE));
+        let layers = self.rubber_layers(space);
+        let (safe, softness) = if layers > 0 {
+            let soft = RUBBER_SAFE_TILES[layers - 1].max(traits.safe_fall);
+            (soft, RUBBER_FALL_K)
+        } else if self.on_cap(space) {
+            return;
+        } else {
+            (traits.safe_fall, 1.)
+        };
+        let hurt = (tiles - safe) * FALL_DMG_PER_TILE * softness * traits.world_fall_damage;
+        if hurt > 0. {
+            self.hit(hurt, Hurt::Fall);
+        }
+    }
+
+    fn touch_lava(&mut self, space: &Space, traits: &Traits, dt: f64) {
+        if self.is_dead() || !self.in_tile(space, Tile::LAVA) {
+            self.burn = LAVA_BITE_GAP;
+            return;
+        }
+        self.burn = (self.burn + dt).min(LAVA_BITE_GAP);
+        // Пока удары не проходят, ожог ждёт.
+        if self.burn >= LAVA_BITE_GAP && self.invuln <= 0. {
+            self.burn = 0.;
+            self.hit(LAVA_BITE * traits.lava, Hurt::Lava);
+        }
+    }
+}

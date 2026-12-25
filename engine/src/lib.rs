@@ -1,28 +1,56 @@
 //! Правила «Мур-Глитч», общие для клиента и сервера.
+//!
+//! Модули разложены по темам. Новый кладите в свою: общий список по алфавиту
+//! сталкивал ветки соседей при каждом слиянии.
 
 #![no_std]
 #![forbid(unsafe_code)]
 
 extern crate alloc;
 
-pub mod art;
-pub mod beams;
-pub mod catalog;
-pub mod cells;
-pub mod episode;
-pub mod flight_beam;
-pub mod godot;
+// Числа, случайность и порядок, как в Godot.
 mod hash;
-pub mod inventory;
-pub mod legacy_save;
-pub mod light;
-pub mod lore;
 pub mod math;
-pub mod night;
-pub mod path;
-pub mod profile;
 mod rng;
 pub mod sort;
+
+// Каталог и генерация мира.
+pub mod catalog;
+pub mod lore;
 pub mod terrain;
-pub mod view;
 pub mod worldgen;
+
+// Что в мире движется само: вода, свет, лучи, дороги и ночь.
+pub mod beams;
+pub mod cells;
+pub mod light;
+pub mod night;
+pub mod path;
+
+// Герой и его вещи.
+pub mod body;
+pub mod drops;
+pub mod hero;
+pub mod inventory;
+pub mod paws;
+
+// Мир, в котором играют: всё это вместе.
+pub mod world;
+
+// Картинка.
+pub mod art;
+pub mod canvas;
+pub mod cat;
+pub mod flora;
+pub mod pixels;
+pub mod shadow;
+pub mod view;
+
+// Миры и профиль из версии на Godot.
+pub mod godot;
+pub mod legacy_save;
+pub mod profile;
+
+// Первый эпизод и пульт световой почты.
+pub mod episode;
+pub mod flight_beam;

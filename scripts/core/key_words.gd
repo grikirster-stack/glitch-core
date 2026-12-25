@@ -7,7 +7,8 @@ extends RefCounted
 ##   * A, D, I меняем только в связке («W, A, S, D», «A / D»): по-английски A и I — слова,
 ##     а D — ещё и «D-pad»;
 ##   * по-португальски «E» — ещё и «и»: клавишей считаем ту, что стоит после «aperte», «segure»
-##     или перед местом действия («E no poste», «E —»).
+##     или перед местом действия («E no poste», «E —»);
+##   * «T-rex» — тирекс, а не клавиша T.
 ## Сценарий key_words сверяет это со всем каталогом: в переводе должны найтись те же клавиши, что
 ## в русской строке. Новая строка его не прошла — поставьте клавишу в скобки или поменяйте слово.
 ## docs/adr/0031-key-remap.md, docs/adr/0032-gamepad.md.
@@ -16,7 +17,7 @@ const SPACE: String = "Пробел"   # i18n: нет — ключ подпис�
 const _LEFT: String = r"(?<![\p{L}\p{N}_\[+’'{./])"
 const _RIGHT: String = r"(?=$|['’]\p{Ll}|[^\p{L}\p{N}_\]+’'}/.]|\.(?:\s|$))"
 const _CLUSTER: String = r"W[, ]+A[, ]+S[, ]+D|A ?/ ?D"
-const _LETTERS: String = "[XQWSJTNKP]|Tab|Esc"   # i18n: нет — клавиши
+const _LETTERS: String = "[XQWSJNKP]|T(?!-[Rr]ex)|Tab|Esc"   # i18n: нет — клавиши
 const _E: String = "E"
 const _E_PT: String = r"(?:(?<=aperte )|(?<=Aperte )|(?<=segure )|(?<=Segure )|(?<=tecla )|(?<=botão )|(?<=toque )|(?<=Toque ))E|E(?= (?:no|na|num|nele|nela|com|perto|ou) | (?:zera|abre)[.:]| (?:acende|chama) | —|[,.:;)]| /|$)"   # i18n: нет — слова перевода
 const _SPACE_WORDS: String = r"(?:[Пп]робел|(?<!dua )[Ss]pasi|Space|Espacio|Espaço(?! (?:trancado|de pedido))|Boşluk|(?:(?<=^)|(?<=[·…/,] )|(?<=segure ))(?:space|espacio|espaço|boşluk)(?= —)|boşluğu(?= basılı)|boşluğa(?= bir daha))(?![\p{L}\p{N}_])"   # i18n: нет — слова переводов

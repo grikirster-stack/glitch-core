@@ -25,6 +25,10 @@ pub enum Error {
     /// Карта в файле другого размера.
     Grid,
     TooBig,
+    /// Записан до больших перестроек мира, починки из игры ещё не перенесены.
+    Old,
+    /// Мир сервера со своими правилами (`WorldPack`), их ещё нет.
+    Pack,
 }
 
 /// Один мир: файл `save_*.sav`, край в `GCPK` или снимок для входа в сетевую игру.
@@ -85,7 +89,7 @@ impl LegacySave {
 
     /// Слои карты. Файл без них или с картой другого размера открывать нельзя.
     pub fn grid(&self) -> Result<Grid<'_>, Error> {
-        if int(&self.data, "version", 0) <= 0 {
+        if self.data.int("version", 0) <= 0 {
             return Err(Error::Damaged);
         }
         let world = self.data.get("world").ok_or(Error::Grid)?;
@@ -93,7 +97,7 @@ impl LegacySave {
             let cells = world.get(name)?.as_bytes()?;
             (cells.len() == WIDTH * HEIGHT).then_some(cells)
         };
-        let sized = int(world, "w", 0) == WIDTH as i64 && int(world, "h", 0) == HEIGHT as i64;
+        let sized = world.int("w", 0) == WIDTH as i64 && world.int("h", 0) == HEIGHT as i64;
         match (layer("tiles"), layer("fluid"), layer("explored")) {
             (Some(tiles), Some(fluid), Some(explored)) if sized => Ok(Grid {
                 tiles,
@@ -107,26 +111,26 @@ impl LegacySave {
     pub fn summary(&self) -> Summary {
         let data = &self.data;
         let game = data.get("game").unwrap_or(&Variant::Nil);
-        let seed = int(data, "seed", 0);
+        let seed = data.int("seed", 0);
         let voyage = data.get("voyage").unwrap_or(&Variant::Nil);
         let session = data.get("session").unwrap_or(&Variant::Nil);
         let heroes = data.get("players").and_then(Variant::as_dictionary);
         Summary {
-            title: clean_title(text(data, "title", "")),
+            title: clean_title(data.text("title", "")),
             seed,
-            home_seed: int(voyage, "home_seed", seed),
-            biome: text(data, "biome", Biome::Meadow.id()).to_owned(),
-            day: int(game, "day_number", 1),
-            creative: int(game, "creative", 0) != 0,
-            offline_friend_map: int(game, "offline_friend_map", 0) != 0,
-            daily_key: text(game, "daily_key", "").to_owned(),
-            daily_done: int(game, "daily_done", 0) != 0,
-            session: text(session, "name", "").to_owned(),
+            home_seed: voyage.int("home_seed", seed),
+            biome: data.text("biome", Biome::Meadow.id()).to_owned(),
+            day: game.int("day_number", 1),
+            creative: game.int("creative", 0) != 0,
+            offline_friend_map: game.int("offline_friend_map", 0) != 0,
+            daily_key: game.text("daily_key", "").to_owned(),
+            daily_done: game.int("daily_done", 0) != 0,
+            session: session.text("name", "").to_owned(),
             nicks: heroes.map_or(Vec::new(), |heroes| {
                 let heroes = heroes.0.iter().map(|(_, hero)| hero);
                 let known = heroes.filter(|hero| hero.as_dictionary().is_some());
                 known
-                    .map(|hero| text(hero, "nick", "?").to_owned())
+                    .map(|hero| hero.text("nick", "?").to_owned())
                     .collect()
             }),
         }
@@ -165,7 +169,7 @@ impl Bundle {
             }
         }
         Ok(Self {
-            title: clean_title(text(&data, "title", "")),
+            title: clean_title(data.text("title", "")),
             main: main.ok_or(Error::Damaged)?.to_vec(),
             parks,
         })
@@ -177,14 +181,6 @@ fn header<'a>(file: &'a [u8], magic: &[u8]) -> Result<(u32, &'a [u8]), Error> {
     let body = file.strip_prefix(magic).ok_or(Error::Foreign)?;
     let (version, body) = body.split_first_chunk().ok_or(Error::Foreign)?;
     Ok((u32::from_le_bytes(*version), body))
-}
-
-fn int(data: &Variant, key: &str, default: i64) -> i64 {
-    data.get(key).and_then(Variant::as_int).unwrap_or(default)
-}
-
-fn text<'a>(data: &'a Variant, key: &str, default: &'a str) -> &'a str {
-    data.get(key).and_then(Variant::as_str).unwrap_or(default)
 }
 
 /// Название без управляющих знаков и пробелов по краям (`Save.clean_title`).

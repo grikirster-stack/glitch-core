@@ -138,7 +138,8 @@ func run_host() -> void:
 	# --- 3б. Клиент чихает огнём: фитиль и лёд считает хост.
 	p0._set_head(PotionMix.FIRE)
 	var side: int = p0.facing
-	var foot: Vector2i = World.world_to_cell(p0.global_position + Vector2(0.0, p0.body.y * 0.5 - 2.0))
+	# Ряд — от дорожки, а не от лап: мячик мог подпрыгнуть, тогда лёд встал бы стенкой перед зарядом.
+	var foot: Vector2i = Vector2i(World.world_to_cell(p0.global_position).x, ground - 1)
 	var ice: Vector2i = foot + Vector2i(2 * side, 1)
 	var fuse_at: Vector2i = foot + Vector2i(4 * side, 0)
 	var under: int = World.get_tile_v(ice)
@@ -151,7 +152,8 @@ func run_host() -> void:
 	ok("хост: герой клиента чихнул один раз — фитиль горит, поджёг он, лёд растаял", await wait_until(func() -> bool:
 		return charge != null and charge.lit(), WAIT) and charge.lit_by == WormPets.uid_of(p0)
 			and MixSneeze.count == sneezes + 1 and World.get_tile_v(ice) != IDs.T.ICE,
-			"чихов %d, лёд %s" % [MixSneeze.count - sneezes, World.get_tile_v(ice) == IDs.T.ICE])
+			"чихов %d, лёд %s, заряд %s, котик в %s, отказ «%s»" % [MixSneeze.count - sneezes, World.get_tile_v(ice) == IDs.T.ICE,
+			fuse_at, World.world_to_cell(p0.global_position), Blast.refusal_pack(fuse_at, Balance.DYNAMITE_RADIUS, WormPets.uid_of(p0))])
 	if charge != null:
 		charge.snuff()
 	await barrier("sneezed", -1, LONG)

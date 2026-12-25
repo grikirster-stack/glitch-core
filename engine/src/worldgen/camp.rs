@@ -23,7 +23,11 @@ impl World {
         // Радужное ядро лежит в сундуке, игрок сам решает, куда его поставить.
         let kit = [(Item::LAMP, 3), (Item::COAL, 8), (Item::RAINBOW_CORE, 1)];
         let kit = kit.map(|(item, count)| Stack::new(item, count));
-        self.place_machine(chest, Machine::Chest(kit.to_vec()));
+        let kit = Machine::Chest {
+            items: kit.to_vec(),
+            permanent: true,
+        };
+        self.place_machine(chest, kit);
         for (chapter, x) in [CAMP - 6, CAMP + 6].into_iter().enumerate() {
             self.set(x, y, TERMINAL);
             self.terminals.push(Terminal {

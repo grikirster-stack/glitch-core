@@ -16,6 +16,13 @@ pub struct Resort {
     pub floor: i32,
 }
 
+impl Resort {
+    /// Столбы под площадкой, склоном, выкатом и трамплином, башня лифта.
+    pub(crate) const POSTS: [i32; 6] = [7, 12, 16, 20, 25, 59];
+    /// Внизу каждого проход такой высоты: дорога по земле идёт под курортом.
+    pub(crate) const ARCH: i32 = 3;
+}
+
 impl World {
     pub(super) fn place_resort(&mut self) {
         let Some(Resort { x, floor }) = self.resort_site() else {
@@ -45,17 +52,9 @@ impl World {
         for k in 0..10 {
             self.set(x + 8 + k, top + k, SNOW_RAMP_L);
         }
-        // Столбы под площадкой, склоном, выкатом и трамплином, башня лифта. Внизу каждого
-        // проход: дорога по земле идёт под курортом.
-        for (dx, from) in [
-            (7, top + 1),
-            (12, top + 5),
-            (16, top + 9),
-            (20, floor - 5),
-            (25, floor - 7),
-            (59, top + 2),
-        ] {
-            for y in from..floor - 3 {
+        let tops = [top + 1, top + 5, top + 9, floor - 5, floor - 7, top + 2];
+        for (dx, from) in Resort::POSTS.into_iter().zip(tops) {
+            for y in from..floor - Resort::ARCH {
                 self.set(x + dx, y, STONE);
             }
         }

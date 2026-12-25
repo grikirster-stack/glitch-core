@@ -1,7 +1,7 @@
 //! Двор у Большого дерева над лагерем (ADR-012). Встаёт только на лугу.
 
 use super::lakes::Lake;
-use super::{Cell, Machine, World};
+use super::{Cell, Machine, World, H, W};
 use crate::catalog::Item;
 use crate::inventory::Stack;
 use crate::terrain::{tile::*, Biome};
@@ -45,6 +45,45 @@ const GIFTS: [(Item, u32); 4] = [
     (Item::LAMP, 4),
 ];
 
+/// Высоты, где посреди ствола стоит кора: все три на месте — дерево стоит.
+const TRUNK: [i32; 3] = [6, 9, 13];
+/// Иначе дерево узнают по рисунку, пока цела хотя бы четверть его клеток.
+const KEEP: usize = 4;
+
+/// Клетки рисунка над лагерем и их символы.
+fn drawing(camp: Cell) -> impl Iterator<Item = (Cell, u8)> {
+    let height = ROWS.len() as i32;
+    (0..).zip(ROWS).flat_map(move |(r, row)| {
+        let y = camp.y - (height - 1 - r);
+        (0..).zip(row.bytes()).map(move |(i, symbol)| {
+            (
+                Cell {
+                    x: camp.x - 15 + i,
+                    y,
+                },
+                symbol,
+            )
+        })
+    })
+}
+
+/// Стоит ли над лагерем Большое дерево (`World.yard_stands`). В старом файле его нет,
+/// а игрок мог разобрать его или устроить в стволе комнату.
+pub(crate) fn stands(camp: Cell, biome: Biome, tile: impl Fn(i32, i32) -> u8) -> bool {
+    if TRUNK.iter().all(|h| tile(camp.x, camp.y - h) == BARK) {
+        return true;
+    }
+    let own = |id| matches!(id, BARK | FOLIAGE | PLANKS | ROOF | GARLAND | GLASS);
+    let (mut all, mut kept) = (0, 0);
+    for (Cell { x, y }, symbol) in drawing(camp) {
+        if b"LTpRoG".contains(&symbol) && (0..W).contains(&x) && (0..H).contains(&y) {
+            all += 1;
+            kept += usize::from(own(tile(x, y)));
+        }
+    }
+    biome == Biome::Meadow && all > 0 && kept * KEEP >= all
+}
+
 impl World {
     pub(super) fn place_yard(&mut self) {
         let camp = self.camp;
@@ -52,31 +91,32 @@ impl World {
         if self.biome != Biome::Meadow || camp.y - height + 1 < 2 {
             return;
         }
-        for (r, row) in (0..).zip(ROWS) {
-            for (i, symbol) in (0..).zip(row.bytes()) {
-                let (x, y) = (camp.x - 15 + i, camp.y - (height - 1 - r));
-                let material = match symbol {
-                    b' ' => continue,
-                    b'w' | b'C' | b'h' => {
-                        // За фоном клетка остаётся прежней: воздух или вещь лагеря.
-                        let back = if symbol == b'h' { HOLLOW } else { PLANK };
-                        self.backs.push((Cell { x, y }, back));
-                        if symbol == b'C' {
-                            let gifts = GIFTS.map(|(item, count)| Stack::new(item, count));
-                            self.place_machine(Cell { x, y }, Machine::Chest(gifts.to_vec()));
-                        }
-                        continue;
+        for (Cell { x, y }, symbol) in drawing(camp) {
+            let material = match symbol {
+                b' ' => continue,
+                b'w' | b'C' | b'h' => {
+                    // За фоном клетка остаётся прежней: воздух или вещь лагеря.
+                    let back = if symbol == b'h' { HOLLOW } else { PLANK };
+                    self.backs.push((Cell { x, y }, back));
+                    if symbol == b'C' {
+                        let gifts = GIFTS.map(|(item, count)| Stack::new(item, count));
+                        let gifts = Machine::Chest {
+                            items: gifts.to_vec(),
+                            permanent: false,
+                        };
+                        self.place_machine(Cell { x, y }, gifts);
                     }
-                    b'L' => FOLIAGE,
-                    b'T' => BARK,
-                    b'p' => PLANKS,
-                    b'R' => ROOF,
-                    b'o' => GARLAND,
-                    _ => GLASS,
-                };
-                if !solid(self.tile(x, y)) {
-                    self.set(x, y, material);
+                    continue;
                 }
+                b'L' => FOLIAGE,
+                b'T' => BARK,
+                b'p' => PLANKS,
+                b'R' => ROOF,
+                b'o' => GARLAND,
+                _ => GLASS,
+            };
+            if !solid(self.tile(x, y)) {
+                self.set(x, y, material);
             }
         }
         // Батут слева от лагеря и лужа с рыбкой на настиле.

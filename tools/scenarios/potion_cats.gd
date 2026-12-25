@@ -143,7 +143,7 @@ func _choice() -> void:
 func _pairs() -> void:
 	var bad: Array = []
 	var mute: Array = []
-	var was: String = TranslationServer.get_locale()
+	var was: String = Tr.language()
 	for body in range(1, PotionMix.COUNT + 1):
 		_clean()
 		_splash_on(_cat, PotionMix.potion_of(body))
@@ -160,7 +160,7 @@ func _pairs() -> void:
 				bad.append("%d+%d: %s" % [body, head, _state(_cat)])
 		await wait(0.05)   # каждую форму кукла хотя бы раз рисует
 	for locale in ["ru", "en", "es", "id", "pt", "tr"]:
-		TranslationServer.set_locale(locale)
+		Tr.set_language(locale, false)
 		_clean()
 		for potion in [IDs.I.ICE_POTION, IDs.I.SAND_POTION]:
 			_splash_on(_cat, potion)
@@ -168,7 +168,7 @@ func _pairs() -> void:
 			if word == "" or not _cat.say_text.contains(word) or _cat.say_text.contains("{") \
 					or (locale != "ru" and RegEx.create_from_string("[А-Яа-я]").search(_cat.say_text) != null):
 				mute.append("%s: %s" % [locale, _cat.say_text])
-	TranslationServer.set_locale(was)
+	Tr.set_language(was, false)
 	NpcSpell.pick = -1
 	ok("все восемь зелий и все 56 смесей на жителе — те, что надо", bad.is_empty(), str(bad))
 	ok("кем он стал, житель говорит на всех шести языках", mute.is_empty(), str(mute))

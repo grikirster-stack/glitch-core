@@ -5,14 +5,16 @@
 mod built;
 mod flora;
 mod ground;
+mod items;
 mod liquid;
 mod ore;
 pub mod pal;
 
-use crate::{catalog, catalog::Rgba, rng::Rng, terrain::wave};
+use crate::{catalog, catalog::Rgba, pixels::Image, rng::Rng, terrain::wave};
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use built::{hollow, plank_wall, Pattern, Style};
+pub use items::icon;
 
 /// Сторона тайла в пикселях.
 pub const SIZE: i32 = 16;
@@ -37,6 +39,8 @@ pub const LEFT: u8 = 8;
 const PAVED: usize = 5;
 const FOREST: usize = 6;
 const BONES: usize = 7;
+
+const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
 /// Действия над цветом с точностью Color из Godot.
 impl Rgba {
@@ -98,12 +102,27 @@ impl Rgba {
         }
     }
 
-    fn bytes(self) -> [u8; 4] {
+    /// Поверх другого цвета (`Color.blend`). Хотя бы один из двух не прозрачен.
+    pub(crate) fn over(self, under: Self) -> Self {
+        let keep = 1.0 - self.a;
+        let a = under.a * keep + self.a;
+        let mix = |under_part: f32, part: f32| (under_part * under.a * keep + part * self.a) / a;
+        Self {
+            a,
+            ..Self::rgb(
+                mix(under.r, self.r),
+                mix(under.g, self.g),
+                mix(under.b, self.b),
+            )
+        }
+    }
+
+    pub(crate) fn bytes(self) -> [u8; 4] {
         // Приведение к u8 насыщается и отбрасывает дробь, как CLAMP и uint8_t в Image.
         [self.r, self.g, self.b, self.a].map(|v| (f64::from(v) * 255.0) as u8)
     }
 
-    fn from_bytes(rgba: [u8; 4]) -> Self {
+    pub(crate) fn from_bytes(rgba: [u8; 4]) -> Self {
         let [r, g, b, a] = rgba.map(|v| (f64::from(v) / 255.0) as f32);
         Self { r, g, b, a }
     }
@@ -139,25 +158,46 @@ impl Picture {
         }
     }
 
+    fn alpha(&self, x: i32, y: i32) -> u8 {
+        self.0[(y * SIZE + x) as usize][3]
+    }
+
     fn empty(&self, x: i32, y: i32) -> bool {
-        self.0[(y * SIZE + x) as usize][3] < 128
+        self.alpha(x, y) < 128
+    }
+
+    /// Контур в одну точку вокруг нарисованного (`DB.outline_icon`).
+    fn outline(&mut self, color: Rgba) {
+        let drawn = self.clone();
+        let inside = |x: i32, y: i32| (0..SIZE).contains(&x) && (0..SIZE).contains(&y);
+        let solid = |x: i32, y: i32| inside(x, y) && !drawn.empty(x, y);
+        for y in 0..SIZE {
+            for x in 0..SIZE {
+                let beside = SIDES.iter().any(|(dx, dy)| solid(x + dx, y + dy));
+                if beside && drawn.alpha(x, y) <= 25 {
+                    self.set(x, y, color);
+                }
+            }
+        }
     }
 
     /// `Image.blend_rect` на всю клетку.
     fn blend(&mut self, over: &Self) {
         for (under, &over) in self.0.iter_mut().zip(&over.0) {
-            if over[3] == 0 {
-                continue;
+            if over[3] != 0 {
+                let mixed = Rgba::from_bytes(over).over(Rgba::from_bytes(*under));
+                *under = mixed.bytes();
             }
-            let (d, s) = (Rgba::from_bytes(*under), Rgba::from_bytes(over));
-            let keep = 1.0 - s.a;
-            let a = d.a * keep + s.a;
-            let mix = |d_part: f32, s_part: f32| (d_part * d.a * keep + s_part * s.a) / a;
-            *under = Rgba {
-                a,
-                ..Rgba::rgb(mix(d.r, s.r), mix(d.g, s.g), mix(d.b, s.b))
-            }
-            .bytes();
+        }
+    }
+}
+
+impl From<&Picture> for Image {
+    fn from(picture: &Picture) -> Self {
+        Self {
+            width: SIZE,
+            height: SIZE,
+            pixels: picture.0.to_vec(),
         }
     }
 }

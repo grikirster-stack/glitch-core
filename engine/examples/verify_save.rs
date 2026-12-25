@@ -82,6 +82,7 @@ fn world(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
         Some(Error::Damaged) => "файл повреждён",
         Some(Error::Grid) => "сетка мира в файле повреждена",
         Some(Error::TooBig) => "файл слишком большой",
+        Some(Error::Old | Error::Pack) => unreachable!("это видно, только когда мир открывают"),
     };
     // Меню не показывает содержимое файла, который не открылся или остался без версии.
     let shown = save

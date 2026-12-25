@@ -27,8 +27,8 @@ GODOT = ROOT / ".tools/godot/Godot_v4.7.2-stable_win64_console.exe"
 
 
 def _enum(src, name):
-    body = src[src.index(f"enum {name} {{"):]
-    body = body[:body.index("}")]
+    body = src[src.index(f"class {name}:"):]
+    body = body[body.index("enum {"):body.index("}")]
     out, i = {}, 0
     for line in body.splitlines()[1:]:
         token = line.strip().split(",")[0].split("#")[0].strip()

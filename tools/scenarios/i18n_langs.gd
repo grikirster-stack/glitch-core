@@ -190,8 +190,8 @@ func _names() -> void:
 
 ## Каталог на месте и без кириллицы в переводах (кроме имён подстановок).
 func _catalog() -> void:
-	var catalog: Translation = TranslationServer.get_translation_object(_lang)
-	var en: Translation = TranslationServer.get_translation_object("en")
+	var catalog: Translation = Tr.catalog(_lang)
+	var en: Translation = Tr.catalog("en")
 	ok("%s: каталог загружен" % _name, catalog != null and catalog.locale == _lang)
 	if catalog == null:
 		return
@@ -307,7 +307,7 @@ func _fit() -> void:
 
 func _note_fits(what: String, id: int, shown: String, source: String, limit: int) -> void:
 	# Новая заметка, ещё не переведённая, идёт по-русски — в русских пределах (ADR-013, § 3.6).
-	var catalog: Translation = TranslationServer.get_translation_object(_lang)
+	var catalog: Translation = Tr.catalog(_lang)
 	if catalog != null and String(catalog.get_message(source)) == "":
 		return
 	if shown == "" or shown == source or has_cyrillic(shown) or shown.length() > limit or shown.ends_with("."):
@@ -316,7 +316,7 @@ func _note_fits(what: String, id: int, shown: String, source: String, limit: int
 
 ## Телефон: слова клавиатуры в переводе, глагол действия, дуга ядра.
 func _touch(actions: PackedStringArray) -> void:
-	var catalog: Translation = TranslationServer.get_translation_object(_lang)
+	var catalog: Translation = Tr.catalog(_lang)
 	if catalog == null:
 		return
 	var touch0: bool = UI.touch_on

@@ -95,7 +95,7 @@ func _store(path: String, text: String) -> void:
 func _ids() -> String:
 	var out := HEAD + "use super::{Item, Tile};\n"
 	for table: Array in [["Tile", IDs.T, _db.tile_defs], ["Item", IDs.I, _db.item_defs]]:
-		var ids: Dictionary = table[1]
+		var ids: Dictionary = IDs.numbers(table[1])
 		out += "\nimpl %s {\n" % table[0]
 		for key: String in ids:
 			out += "    pub const %s: Self = Self(%d);\n" % [key, ids[key]]
