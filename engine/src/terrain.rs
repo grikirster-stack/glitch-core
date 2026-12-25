@@ -4,10 +4,10 @@
 
 mod deposits;
 mod noise;
-mod rng;
 pub mod tile;
 
-use self::{noise::Noise, rng::Rng, tile::*};
+use self::{noise::Noise, tile::*};
+use crate::rng::Rng;
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub const WIDTH: usize = 640;
