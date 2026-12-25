@@ -1,5 +1,5 @@
 //! Растения, которые занимают клетки: свечник, Большое дерево и гирлянда.
-use super::{brush, ground::felt, pal, pal::id, Color, Tile, BOTTOM, LEFT, RIGHT, SIZE, TOP};
+use super::{brush, ground::felt, pal, pal::id, Picture, Rgba, BOTTOM, LEFT, RIGHT, SIZE, TOP};
 
 const LAST: i32 = SIZE - 1;
 /// Высота шляпки свечника и место стебля в клетке.
@@ -26,7 +26,7 @@ const GARLAND: [&str; 13] = [
     ".......tt.......",
 ];
 
-pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Tile {
+pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Picture {
     let open = |side: u8| mask & side != 0;
     match tile {
         id::BARK => bark(texture, mask),
@@ -34,7 +34,7 @@ pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Tile {
         id::GARLAND => {
             // Фонарик в кроне висит среди листьев, сам по себе — на прозрачном фоне.
             let mut t = if mask == 15 {
-                Tile::new()
+                Picture::new()
             } else {
                 foliage(texture, mask)
             };
@@ -42,7 +42,7 @@ pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Tile {
             t
         }
         id::TREE => {
-            let mut t = Tile::new();
+            let mut t = Picture::new();
             stem(&mut t, texture);
             if open(TOP) {
                 cap(&mut t, false);
@@ -50,7 +50,7 @@ pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Tile {
             t
         }
         _ => {
-            let mut t = Tile::new();
+            let mut t = Picture::new();
             cap(&mut t, open(TOP));
             if open(BOTTOM) {
                 for x in (1..SIZE).step_by(4) {
@@ -62,7 +62,7 @@ pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Tile {
     }
 }
 
-fn stem(t: &mut Tile, texture: i32) {
+fn stem(t: &mut Picture, texture: i32) {
     let color = pal::FL3;
     let columns = [
         color.lightened(0.12),
@@ -82,7 +82,7 @@ fn stem(t: &mut Tile, texture: i32) {
     }
 }
 
-fn cap(t: &mut Tile, top: bool) {
+fn cap(t: &mut Picture, top: bool) {
     let (color, dark) = (pal::FL1, pal::FL1_D);
     t.rect(0, 0, SIZE, CAP, color);
     t.rect(0, 0, SIZE, 1, color.lightened(0.2));
@@ -105,8 +105,8 @@ fn cap(t: &mut Tile, top: bool) {
     }
 }
 
-fn bark(texture: i32, mask: u8) -> Tile {
-    let mut t = Tile::new();
+fn bark(texture: i32, mask: u8) -> Picture {
+    let mut t = Picture::new();
     let mut rng = brush(id::BARK, 0, texture as usize, 0);
     let [base, dark, hi] = pal::YARD_BARK;
     for x in 0..SIZE {
@@ -149,8 +149,8 @@ fn bark(texture: i32, mask: u8) -> Tile {
     t
 }
 
-fn foliage(texture: i32, mask: u8) -> Tile {
-    let mut t = Tile::new();
+fn foliage(texture: i32, mask: u8) -> Picture {
+    let mut t = Picture::new();
     let mut rng = brush(id::FOLIAGE, 0, texture as usize, 0);
     let [leaf, dark, hi] = pal::YARD_LEAF;
     let base = leaf.toned([0.0, 0.035, -0.03, -0.07][texture as usize]);
@@ -184,7 +184,7 @@ fn foliage(texture: i32, mask: u8) -> Tile {
                 || (open(BOTTOM | LEFT) && x + from_bottom < 4)
                 || (open(BOTTOM | RIGHT) && from_right + from_bottom < 4);
             if gone {
-                t.set(x, y, Color::rgb(0.0, 0.0, 0.0).alpha(0.0));
+                t.set(x, y, Rgba::rgb(0.0, 0.0, 0.0).alpha(0.0));
             }
         }
     }
@@ -218,7 +218,7 @@ fn foliage(texture: i32, mask: u8) -> Tile {
     t
 }
 
-fn garland(t: &mut Tile) {
+fn garland(t: &mut Picture) {
     let [paper, rim, light] = pal::YARD_GLOW;
     for (y, row) in (0..).zip(GARLAND) {
         for (x, ch) in (0..).zip(row.bytes()) {
@@ -227,7 +227,7 @@ fn garland(t: &mut Tile) {
                 b'd' => rim,
                 b'y' => paper,
                 b'h' => light,
-                b'c' => Color::WHITE,
+                b'c' => Rgba::WHITE,
                 b't' => pal::YARD_TASSEL,
                 _ => continue,
             };

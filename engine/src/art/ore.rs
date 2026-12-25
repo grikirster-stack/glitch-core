@@ -1,5 +1,5 @@
 //! Руды по рисункам детей. Маска задаёт форму, блик, тень и контур считаются по соседям.
-use super::{brush, chance, pal, pal::id, round, Color, Tile, SIZE};
+use super::{brush, chance, pal, pal::id, round, Picture, Rgba, SIZE};
 use crate::sort::sort_custom;
 use alloc::vec::Vec;
 
@@ -118,7 +118,7 @@ impl Mask {
         !self.has(x, y - 1) || !self.has(x - 1, y)
     }
 
-    fn outline(&self, t: &mut Tile, color: Color) {
+    fn outline(&self, t: &mut Picture, color: Rgba) {
         for y in 0..SIZE {
             for x in 0..SIZE {
                 let beside = SIDES.iter().any(|(dx, dy)| self.has(x + dx, y + dy));
@@ -155,8 +155,8 @@ impl Mask {
 }
 
 /// Узор руды на прозрачном фоне. Пары фактур делят разброс, нечётная — зеркальная.
-pub(super) fn pattern(tile: u8, texture: usize) -> Tile {
-    let mut t = Tile::new();
+pub(super) fn pattern(tile: u8, texture: usize) -> Picture {
+    let mut t = Picture::new();
     let mirror = texture & 1 == 1;
     match tile {
         id::CRYSTAL_ORE => crystal(&mut t, mirror),
@@ -171,14 +171,14 @@ pub(super) fn pattern(tile: u8, texture: usize) -> Tile {
     t
 }
 
-fn nuggets(t: &mut Tile, tile: u8, mirror: bool, transpose: bool) {
+fn nuggets(t: &mut Picture, tile: u8, mirror: bool, transpose: bool) {
     // Контур, светлый край, тело, тёмный край, блик и акцент (крапинки угля, патина меди).
     let [outline, light, body, dark, shine, accent] = match tile {
         id::COAL_ORE => [0x4E4A56, 0x2E2B36, 0x1C1A22, 0x100E14, 0x6A6676, 0x2A2731],
         id::IRON_ORE => [0x6E4C3A, 0xC9A888, 0xE2CDB2, 0xA88262, 0xF8F0E4, 0xE2CDB2],
         _ => [0x8A4426, 0xFFC48A, 0xFFA862, 0xD9783C, 0xFFE2BC, 0xB9B45E],
     }
-    .map(Color::hex);
+    .map(Rgba::opaque);
     let mask = Mask::new(&NUGGETS, mirror, transpose);
     mask.outline(t, outline);
     for mut blob in mask.blobs() {
@@ -216,12 +216,12 @@ fn nuggets(t: &mut Tile, tile: u8, mirror: bool, transpose: bool) {
     }
 }
 
-fn crystal(t: &mut Tile, mirror: bool) {
+fn crystal(t: &mut Picture, mirror: bool) {
     let mask = Mask::new(&CRYSTAL, mirror, false);
     mask.outline(t, pal::CRYSTAL_D);
     for &(x, y) in &mask.cells {
         let color = if !mask.has(x, y + 1) && y >= 8 {
-            Color::WHITE
+            Rgba::WHITE
         } else if !mask.has(x + 1, y) {
             pal::CRYSTAL.lightened(0.4)
         } else if !mask.has(x - 1, y) && y >= 6 {
@@ -237,7 +237,7 @@ fn crystal(t: &mut Tile, mirror: bool) {
     }
 }
 
-fn sulfur(t: &mut Tile, mirror: bool) {
+fn sulfur(t: &mut Picture, mirror: bool) {
     let mask = Mask::new(&SULFUR, mirror, false);
     mask.outline(t, pal::SULFUR_D);
     for &(x, y) in &mask.cells {
@@ -252,7 +252,7 @@ fn sulfur(t: &mut Tile, mirror: bool) {
     }
 }
 
-fn fossil(t: &mut Tile, mirror: bool) {
+fn fossil(t: &mut Picture, mirror: bool) {
     let mask = Mask::new(&FOSSIL, mirror, false);
     mask.outline(t, pal::BONE_OUT);
     for &(x, y) in &mask.cells {
@@ -268,8 +268,8 @@ fn fossil(t: &mut Tile, mirror: bool) {
 }
 
 /// Хлам: пластина с заклёпками, стержень и обрывок жёлтой полосы в тёмном контуре.
-fn scrap(t: &mut Tile, mirror: bool) {
-    let mut drawn = Tile::new();
+fn scrap(t: &mut Picture, mirror: bool) {
+    let mut drawn = Picture::new();
     drawn.rect(3, 5, 7, 4, pal::SCRAP);
     drawn.dots(&[(3, 5), (9, 5), (3, 8), (9, 8)], pal::SCRAP_D);
     drawn.rect(11, 6, 1, 5, pal::SCRAP.darkened(0.2));

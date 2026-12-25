@@ -4,6 +4,7 @@ use crate::render::{blend, Canvas};
 use crate::{Action, BUTTONS, HEIGHT, WIDTH};
 use mur_glitch_core::{
     art::{variant, Atlas, SIZE, TEXTURES},
+    catalog::Catalog,
     cells::Cells,
     terrain::{self, tile, Biome},
     view::View,
@@ -57,7 +58,7 @@ impl Scene {
     pub fn new(atlas: Rc<Atlas>, seed: i64, biome: Biome, cell: Option<(i32, i32)>) -> Self {
         let world = World::generate(seed, biome);
         let (x, y) = cell.unwrap_or((world.camp.x, world.camp.y));
-        let cells = Cells::new(world.tiles);
+        let cells = Cells::new(&Catalog::new(biome), world.tiles);
         let mut scene = Self {
             atlas,
             seed,
@@ -142,7 +143,7 @@ impl Scene {
         for y in y - 1..=y + 1 {
             for x in x - 1..=x + 1 {
                 let id = self.cells.tile(x, y);
-                if id != tile::BEDROCK && self.cells.solid[usize::from(id)] {
+                if id != tile::BEDROCK && self.cells.solid(id) {
                     self.cells.set_tile(x, y, tile::AIR);
                 }
             }

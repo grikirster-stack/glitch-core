@@ -4,7 +4,7 @@ use super::{
     ground::{felt, pebbles, wander},
     pal,
     pal::id,
-    sin, Color, Tile, SIZE,
+    sin, Picture, Rgba, SIZE,
 };
 use crate::rng::Rng;
 
@@ -29,14 +29,14 @@ pub enum Pattern {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     pub pattern: Pattern,
-    pub colors: [Color; 3],
+    pub colors: [Rgba; 3],
 }
 
 impl Default for Style {
     fn default() -> Self {
         Self {
             pattern: Pattern::Plain,
-            colors: [0x9A92A6, 0x6E667A, 0xC2BACE].map(Color::hex),
+            colors: [0x9A92A6, 0x6E667A, 0xC2BACE].map(Rgba::opaque),
         }
     }
 }
@@ -61,7 +61,7 @@ const LANTERN: [&str; 16] = [
     "..ooooooo..",
 ];
 
-pub(super) fn tile(t: &mut Tile, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
+pub(super) fn tile(t: &mut Picture, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
     use pal::*;
     match tile {
         id::BEDROCK => bedrock(t, rng),
@@ -115,14 +115,14 @@ pub(super) fn tile(t: &mut Tile, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
             t.rect(0, 0, 16, 16, FRAME);
             t.rect(1, 1, 14, 14, METAL_D);
             t.rect(4, 4, 8, 8, BIO);
-            t.rect(6, 6, 4, 4, Color::WHITE);
+            t.rect(6, 6, 4, 4, Rgba::WHITE);
         }
         id::GLASS => {
             t.rect(0, 0, 16, 16, WATER_HI.alpha(0.3));
             frame(t, FRAME, 1);
             for k in 0..4 {
-                t.set(3 + k, 9 - k, Color::WHITE.alpha(0.7));
-                t.set(4 + k, 12 - k, Color::WHITE.alpha(0.45));
+                t.set(3 + k, 9 - k, Rgba::WHITE.alpha(0.7));
+                t.set(4 + k, 12 - k, Rgba::WHITE.alpha(0.45));
             }
         }
         id::LIGHT_CRYSTAL => lantern(t),
@@ -140,7 +140,7 @@ pub(super) fn tile(t: &mut Tile, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
             block(t, CRYSTAL_D, rng);
             for v in 0..3 {
                 t.rect(3 + v * 4, 3 + v, 2, 10 - v, CRYSTAL);
-                t.set(3 + v * 4, 3 + v, Color::WHITE);
+                t.set(3 + v * 4, 3 + v, Rgba::WHITE);
             }
         }
         id::AIRLOCK => {
@@ -155,7 +155,7 @@ pub(super) fn tile(t: &mut Tile, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
             t.rect(2, 1, 12, 1, HAZARD);
         }
         id::VENT_GRATE => {
-            t.rect(0, 0, 16, 16, Color::rgb(0.10, 0.08, 0.10).alpha(0.85));
+            t.rect(0, 0, 16, 16, Rgba::rgb(0.10, 0.08, 0.10).alpha(0.85));
             for y in [0, 4, 8, 12] {
                 t.rect(0, y, 16, 1, METAL);
                 t.rect(0, y + 1, 16, 1, METAL_D);
@@ -172,7 +172,7 @@ pub(super) fn tile(t: &mut Tile, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
         }
         id::DOOR => {
             block(t, DOOR_WOOD, rng);
-            t.rect(6, 2, 4, 12, Color::rgb(0.62, 0.46, 0.24));
+            t.rect(6, 2, 4, 12, Rgba::rgb(0.62, 0.46, 0.24));
             t.rect(11, 8, 2, 2, HAZARD);
         }
         id::DOOR_OPEN => {
@@ -205,12 +205,12 @@ pub(super) fn tile(t: &mut Tile, tile: u8, styles: &[Style; 8], rng: &mut Rng) {
     }
 }
 
-const DOOR_WOOD: Color = Color::rgb(0.42, 0.32, 0.18);
+const DOOR_WOOD: Rgba = Rgba::rgb(0.42, 0.32, 0.18);
 
 /// Накладка на верх, когда над тайлом пусто: корка лавы, иней, блик или лишайник.
-pub(super) fn top(tile: u8) -> Tile {
+pub(super) fn top(tile: u8) -> Picture {
     use pal::*;
-    let mut t = Tile::new();
+    let mut t = Picture::new();
     let mut rng = brush(tile, 0, 0, 7);
     match tile {
         id::LAVA | id::ICE => {
@@ -252,8 +252,8 @@ pub(super) fn top(tile: u8) -> Tile {
 }
 
 /// Дощатая стенка домика — фон клетки, а не тайл.
-pub fn plank_wall() -> Tile {
-    let mut t = Tile::new();
+pub fn plank_wall() -> Picture {
+    let mut t = Picture::new();
     let [base, dark, hi] = pal::YARD_WALL;
     for x in 0..SIZE {
         let color = match x % 4 {
@@ -269,8 +269,8 @@ pub fn plank_wall() -> Tile {
 }
 
 /// Дупло: тёмная кора изнутри, фон арки под стволом.
-pub fn hollow() -> Tile {
-    let mut t = Tile::new();
+pub fn hollow() -> Picture {
+    let mut t = Picture::new();
     let mut rng = Rng::new(0x4455_5045);
     let base = pal::YARD_BARK[1].darkened(0.28);
     for x in 0..SIZE {
@@ -285,7 +285,7 @@ pub fn hollow() -> Tile {
     t
 }
 
-fn frame(t: &mut Tile, color: Color, width: i32) {
+fn frame(t: &mut Picture, color: Rgba, width: i32) {
     t.rect(0, 0, SIZE, width, color);
     t.rect(0, SIZE - width, SIZE, width, color);
     t.rect(0, 0, width, SIZE, color);
@@ -293,7 +293,7 @@ fn frame(t: &mut Tile, color: Color, width: i32) {
 }
 
 /// Блок с фаской: верх и лево светлее, низ и право темнее.
-fn block(t: &mut Tile, base: Color, rng: &mut Rng) {
+fn block(t: &mut Picture, base: Rgba, rng: &mut Rng) {
     for y in 0..SIZE {
         for x in 0..SIZE {
             let mut color = base.lightened(f64::from(rng.range(-0.04, 0.04)));
@@ -308,7 +308,7 @@ fn block(t: &mut Tile, base: Color, rng: &mut Rng) {
     }
 }
 
-fn bedrock(t: &mut Tile, rng: &mut Rng) {
+fn bedrock(t: &mut Picture, rng: &mut Rng) {
     let blobs: [f32; 16] = core::array::from_fn(|_| rng.randf());
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -331,7 +331,7 @@ fn bedrock(t: &mut Tile, rng: &mut Rng) {
     }
 }
 
-fn logs(t: &mut Tile, rng: &mut Rng) {
+fn logs(t: &mut Picture, rng: &mut Rng) {
     use pal::{WOOD, WOOD_D, WOOD_HI, WOOD_OUT};
     for y in [0, 8] {
         for x in 0..SIZE {
@@ -354,7 +354,7 @@ fn logs(t: &mut Tile, rng: &mut Rng) {
     }
 }
 
-fn ice(t: &mut Tile, rng: &mut Rng) {
+fn ice(t: &mut Picture, rng: &mut Rng) {
     for y in 0..SIZE {
         for x in 0..SIZE {
             let color = if (x + y) % 9 < 2 {
@@ -377,7 +377,7 @@ fn ice(t: &mut Tile, rng: &mut Rng) {
 }
 
 /// Снежный блок, горки и полублок. Над склоном горки пусто.
-fn snow(t: &mut Tile, tile: u8, rng: &mut Rng) {
+fn snow(t: &mut Picture, tile: u8, rng: &mut Rng) {
     use pal::{SNOW, SNOW_BLUE, SNOW_D, SNOW_HI};
     let surface = |x: i32| match tile {
         id::SNOW_RAMP_R => LAST - x,
@@ -418,7 +418,7 @@ fn snow(t: &mut Tile, tile: u8, rng: &mut Rng) {
     }
 }
 
-fn mushroom_cap(t: &mut Tile, rng: &mut Rng) {
+fn mushroom_cap(t: &mut Picture, rng: &mut Rng) {
     use pal::{CAP, CAP_D, CAP_HI, CAP_SPOT};
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -444,7 +444,7 @@ fn mushroom_cap(t: &mut Tile, rng: &mut Rng) {
     }
 }
 
-fn rubber(t: &mut Tile, rng: &mut Rng) {
+fn rubber(t: &mut Picture, rng: &mut Rng) {
     use pal::{RUBBER, RUBBER_D, RUBBER_HI};
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -470,7 +470,7 @@ fn rubber(t: &mut Tile, rng: &mut Rng) {
     }
 }
 
-fn shingles(t: &mut Tile) {
+fn shingles(t: &mut Picture) {
     let [base, dark, hi] = pal::YARD_ROOF;
     for row in 0..4 {
         let y = row * 4;
@@ -486,7 +486,7 @@ fn shingles(t: &mut Tile) {
     }
 }
 
-fn gel(t: &mut Tile, rng: &mut Rng) {
+fn gel(t: &mut Picture, rng: &mut Rng) {
     let [base, dark, hi, seed] = pal::GEL;
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -515,7 +515,7 @@ fn gel(t: &mut Tile, rng: &mut Rng) {
     t.set(10, 8, seed.lerp(base, 0.5));
 }
 
-fn obsidian(t: &mut Tile, rng: &mut Rng) {
+fn obsidian(t: &mut Picture, rng: &mut Rng) {
     use pal::*;
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -547,7 +547,7 @@ fn obsidian(t: &mut Tile, rng: &mut Rng) {
     rim(t, OBS_HI, OBS_DEEP);
 }
 
-fn atom_glass(t: &mut Tile, rng: &mut Rng) {
+fn atom_glass(t: &mut Picture, rng: &mut Rng) {
     use pal::*;
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -572,7 +572,7 @@ fn atom_glass(t: &mut Tile, rng: &mut Rng) {
 }
 
 /// Кромка стекла: верх и лево светлые, низ и право в тени.
-fn rim(t: &mut Tile, light: Color, shade: Color) {
+fn rim(t: &mut Picture, light: Rgba, shade: Rgba) {
     for i in 0..SIZE {
         t.set(i, 0, light);
         if i < LAST {
@@ -583,7 +583,7 @@ fn rim(t: &mut Tile, light: Color, shade: Color) {
     }
 }
 
-fn terminal(t: &mut Tile, rng: &mut Rng) {
+fn terminal(t: &mut Picture, rng: &mut Rng) {
     use pal::*;
     t.rect(0, 0, 16, 4, TERMINAL_BACK);
     for x in [1, 10] {
@@ -604,7 +604,7 @@ fn terminal(t: &mut Tile, rng: &mut Rng) {
     t.rect(12, 13, 2, 2, FRAME);
 }
 
-fn lantern(t: &mut Tile) {
+fn lantern(t: &mut Picture) {
     for (y, row) in (0..).zip(LANTERN) {
         for (x, ch) in (2..).zip(row.bytes()) {
             let color = match ch {
@@ -618,12 +618,12 @@ fn lantern(t: &mut Tile) {
                 b'w' => 0xFFFFFF,
                 _ => continue,
             };
-            t.set(x, y, Color::hex(color));
+            t.set(x, y, Rgba::opaque(color));
         }
     }
 }
 
-fn custom(t: &mut Tile, style: &Style, rng: &mut Rng) {
+fn custom(t: &mut Picture, style: &Style, rng: &mut Rng) {
     let [base, dark, hi] = style.colors;
     match style.pattern {
         Pattern::Bricks => {
@@ -664,7 +664,7 @@ fn custom(t: &mut Tile, style: &Style, rng: &mut Rng) {
                 let (x, top) = (2 + v * 5, 2 + v * 5 % 4);
                 t.rect(x, top, 3, 14 - top, base);
                 t.rect(x, top, 1, 14 - top, hi);
-                t.set(x + 1, top, Color::WHITE);
+                t.set(x + 1, top, Rgba::WHITE);
             }
         }
         Pattern::Metal => {
@@ -682,7 +682,7 @@ fn custom(t: &mut Tile, style: &Style, rng: &mut Rng) {
             t.rect(0, 0, 16, 16, dark);
             t.rect(3, 3, 10, 10, base);
             t.rect(5, 5, 6, 6, hi);
-            t.rect(7, 7, 2, 2, Color::WHITE);
+            t.rect(7, 7, 2, 2, Rgba::WHITE);
         }
         Pattern::Dots => {
             felt(
@@ -709,7 +709,7 @@ fn custom(t: &mut Tile, style: &Style, rng: &mut Rng) {
                 t.rect(x, y, 7, 7, base);
                 t.rect(x, y, 7, 1, hi);
                 t.rect(x, y, 1, 7, hi);
-                t.set(x + 2, y + 2, Color::WHITE);
+                t.set(x + 2, y + 2, Rgba::WHITE);
             }
         }
         Pattern::Plain => {

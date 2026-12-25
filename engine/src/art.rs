@@ -9,7 +9,7 @@ mod liquid;
 mod ore;
 pub mod pal;
 
-use crate::{rng::Rng, terrain::wave};
+use crate::{catalog, catalog::Rgba, rng::Rng, terrain::wave};
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use built::{hollow, plank_wall, Pattern, Style};
@@ -17,7 +17,7 @@ pub use built::{hollow, plank_wall, Pattern, Style};
 /// Сторона тайла в пикселях.
 pub const SIZE: i32 = 16;
 /// Тайлов в `IDs.T`, вместе с воздухом.
-pub const TILES: usize = 61;
+pub const TILES: usize = catalog::Tile::COUNT;
 /// Видов поверхности: луг, средние пещеры, глубина, снег, мицелий, мостовая, лес, кости.
 pub const GROUNDS: usize = 8;
 /// Фактур на вид поверхности. Какую взять, решает хэш клетки.
@@ -38,16 +38,8 @@ const PAVED: usize = 5;
 const FOREST: usize = 6;
 const BONES: usize = 7;
 
-/// Color из Godot.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Color {
-    pub r: f32,
-    pub g: f32,
-    pub b: f32,
-    pub a: f32,
-}
-
-impl Color {
+/// Действия над цветом с точностью Color из Godot.
+impl Rgba {
     pub const WHITE: Self = Self::rgb(1.0, 1.0, 1.0);
 
     pub const fn rgb(r: f32, g: f32, b: f32) -> Self {
@@ -55,11 +47,8 @@ impl Color {
     }
 
     /// `Color("#RRGGBB")`.
-    pub const fn hex(rgb: u32) -> Self {
-        const fn part(value: u32) -> f32 {
-            (value & 255) as f32 / 255.0
-        }
-        Self::rgb(part(rgb >> 16), part(rgb >> 8), part(rgb))
+    pub const fn opaque(rgb: u32) -> Self {
+        Self::hex(rgb << 8 | 0xff)
     }
 
     pub const fn alpha(self, a: f64) -> Self {
@@ -122,21 +111,21 @@ impl Color {
 
 /// Картинка одной клетки, пиксели RGBA по строкам.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Tile(pub [[u8; 4]; 256]);
+pub struct Picture(pub [[u8; 4]; 256]);
 
-impl Tile {
+impl Picture {
     fn new() -> Self {
         Self([[0; 4]; 256])
     }
 
     /// Точка за краем картинки пропускается.
-    fn set(&mut self, x: i32, y: i32, color: Color) {
+    fn set(&mut self, x: i32, y: i32, color: Rgba) {
         if (0..SIZE).contains(&x) && (0..SIZE).contains(&y) {
             self.0[(y * SIZE + x) as usize] = color.bytes();
         }
     }
 
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Color) {
+    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Rgba) {
         for row in y..y + h {
             for column in x..x + w {
                 self.set(column, row, color);
@@ -144,7 +133,7 @@ impl Tile {
         }
     }
 
-    fn dots(&mut self, places: &[(i32, i32)], color: Color) {
+    fn dots(&mut self, places: &[(i32, i32)], color: Rgba) {
         for &(x, y) in places {
             self.set(x, y, color);
         }
@@ -160,13 +149,13 @@ impl Tile {
             if over[3] == 0 {
                 continue;
             }
-            let (d, s) = (Color::from_bytes(*under), Color::from_bytes(over));
+            let (d, s) = (Rgba::from_bytes(*under), Rgba::from_bytes(over));
             let keep = 1.0 - s.a;
             let a = d.a * keep + s.a;
             let mix = |d_part: f32, s_part: f32| (d_part * d.a * keep + s_part * s.a) / a;
-            *under = Color {
+            *under = Rgba {
                 a,
-                ..Color::rgb(mix(d.r, s.r), mix(d.g, s.g), mix(d.b, s.b))
+                ..Rgba::rgb(mix(d.r, s.r), mix(d.g, s.g), mix(d.b, s.b))
             }
             .bytes();
         }
@@ -175,7 +164,7 @@ impl Tile {
 
 /// Все картинки тайлов и таблица «тайл и вариант → картинка».
 pub struct Atlas {
-    pub tiles: Vec<Tile>,
+    pub tiles: Vec<Picture>,
     slots: Box<[u16]>,
 }
 
@@ -223,7 +212,7 @@ impl Atlas {
         atlas
     }
 
-    fn push(&mut self, tile: Tile) -> u16 {
+    fn push(&mut self, tile: Picture) -> u16 {
         self.tiles.push(tile);
         (self.tiles.len() - 1) as u16
     }
@@ -300,9 +289,9 @@ fn kind(id: u8) -> Kind {
     }
 }
 
-fn base(id: u8, ground: usize, texture: usize, styles: &[Style; 8]) -> Tile {
+fn base(id: u8, ground: usize, texture: usize, styles: &[Style; 8]) -> Picture {
     let mut rng = brush(id, ground, texture, 0);
-    let mut tile = Tile::new();
+    let mut tile = Picture::new();
     if id == pal::id::LAVA {
         liquid::lava(&mut tile, &mut rng);
     } else {

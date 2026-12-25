@@ -1,7 +1,8 @@
 //! Картинки тайлов без Godot: отпечаток сверенного атласа и свойства, которые видит игрок.
 use mur_glitch_core::{
-    art::{variant, Atlas, Style, Tile, LEFT, NONE, RIGHT, TILES, TOP, VARIANTS},
-    cells::{Cells, SOLID},
+    art::{variant, Atlas, Picture, Style, LEFT, NONE, RIGHT, TILES, TOP, VARIANTS},
+    catalog::{Catalog, Tile},
+    cells::Cells,
     terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH},
     view::View,
 };
@@ -10,8 +11,12 @@ fn atlas() -> Atlas {
     Atlas::new(&[Style::default(); 8])
 }
 
+fn catalog() -> Catalog {
+    Catalog::new(Biome::Meadow)
+}
+
 /// FNV-1a по всем картинкам подряд.
-fn fingerprint(tiles: &[Tile]) -> u64 {
+fn fingerprint(tiles: &[Picture]) -> u64 {
     tiles
         .iter()
         .flat_map(|tile| tile.0.iter().flatten())
@@ -33,7 +38,7 @@ const FINGERPRINT: u64 = 0x7c0e_4e5a_5394_cc47;
 
 #[test]
 fn every_tile_is_drawn_and_solid_ground_has_no_holes() {
-    let atlas = atlas();
+    let (atlas, catalog) = (atlas(), catalog());
     for id in 1..TILES as u8 {
         for v in 0..VARIANTS {
             let slot = atlas.slot(id, v);
@@ -42,7 +47,8 @@ fn every_tile_is_drawn_and_solid_ground_has_no_holes() {
         let face = &atlas.tiles[usize::from(atlas.slot(id, 0))];
         assert!(face.0.iter().any(|p| p[3] > 0), "тайл {id} пустой");
         // Стекло прозрачно, фонарь висит в воздухе, над снежной горкой пусто.
-        if SOLID[usize::from(id)] && !matches!(id, GLASS | LIGHT_CRYSTAL | 47..=49) {
+        let solid = catalog.tile(Tile(id)).solid;
+        if solid && !matches!(id, GLASS | LIGHT_CRYSTAL | 47..=49) {
             assert!(face.0.iter().all(|p| p[3] == 255), "дыра в тайле {id}");
         }
     }
@@ -53,7 +59,7 @@ fn cell_picture_follows_neighbours_and_depth() {
     let atlas = atlas();
     let map = Terrain::generate(31337, Biome::Meadow);
     let surface = map.surface;
-    let mut cells = Cells::new(map.tiles);
+    let mut cells = Cells::new(&catalog(), map.tiles);
     let view = View::new(Biome::Meadow, &surface, &cells);
     // Одинокий камень в воздухе: открыты все стороны, фактура зависит только от места.
     let (x, y) = (100, usize::from(surface[100]) - 6);
@@ -76,7 +82,7 @@ fn cell_picture_follows_neighbours_and_depth() {
 #[test]
 fn calm_water_has_one_height_for_the_whole_surface() {
     let atlas = atlas();
-    let mut cells = Cells::new(vec![AIR; WIDTH * HEIGHT].into());
+    let mut cells = Cells::new(&catalog(), vec![AIR; WIDTH * HEIGHT].into());
     for x in 9..=20 {
         for y in 100..104 {
             cells.set_tile(
@@ -125,7 +131,7 @@ fn settled_water_looks_the_same_as_in_a_fresh_view() {
         .map(|i| ((i % WIDTH) as i32, (i / WIDTH) as i32))
         .collect();
     assert!(caves.len() > 60, "пещер {}", caves.len());
-    let mut cells = Cells::new(map.tiles);
+    let mut cells = Cells::new(&catalog(), map.tiles);
     let mut view = View::new(Biome::Meadow, &surface, &cells);
     for (k, (x, y)) in caves.into_iter().enumerate() {
         cells.pour(x, y, 60);

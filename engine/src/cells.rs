@@ -5,7 +5,10 @@
 mod lava;
 mod water;
 
-use crate::terrain::{tile::*, HEIGHT, WIDTH};
+use crate::{
+    catalog::{Catalog, Tile},
+    terrain::{tile::*, HEIGHT, WIDTH},
+};
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use lava::LAVA_FULL;
@@ -15,26 +18,6 @@ const AREA: usize = WIDTH * HEIGHT;
 /// Шагов по 1/60 секунды между пересчётами: `FLUID_STEP` 0,05 с и `LAVA_STEP` 0,3 с.
 const WATER_STEPS: u32 = 3;
 const LAVA_STEPS: u32 = 18;
-
-/// Проходимые тайлы из `DB.TILES`: воздух, листья, вода, лава, ствол, открытый шлюз,
-/// решётка, две открытые двери, листва и гирлянда. Остальные номера до 60 твёрдые.
-const PASSABLE: [usize; 11] = [0, 7, 13, 14, 26, 29, 30, 33, 45, 53, 56];
-
-/// Твёрдость тайлов. Свои блоки мира сервера могут её менять.
-pub const SOLID: [bool; 256] = {
-    let mut table = [false; 256];
-    let mut tile = 0;
-    while tile <= 60 {
-        table[tile] = true;
-        tile += 1;
-    }
-    let mut k = 0;
-    while k < PASSABLE.len() {
-        table[PASSABLE[k]] = false;
-        k += 1;
-    }
-    table
-};
 
 type Dir = (i32, i32);
 const UP: Dir = (0, -1);
@@ -63,7 +46,8 @@ pub struct Cells {
     tiles: Box<[u8]>,
     water: Box<[u8]>,
     lava: Box<[u8]>,
-    pub solid: [bool; 256],
+    /// Твёрдость по номеру клетки. Блоки мира сервера могут её менять.
+    solid: [bool; 256],
     pub stats: Stats,
     water_queue: Queue,
     lava_queue: Queue,
@@ -80,16 +64,16 @@ pub struct Cells {
 impl Cells {
     /// Мир сразу после генерации: водоёмы и лава полные. Вода над пустотой
     /// ждёт пересчёта, лава стоит, пока её не потревожат.
-    pub fn new(tiles: Box<[u8]>) -> Self {
+    pub fn new(catalog: &Catalog, tiles: Box<[u8]>) -> Self {
         let water = tiles
             .iter()
             .map(|&t| if t == WATER { WATER_FULL } else { 0 })
             .collect();
-        let mut cells = Self::with_water(tiles, water);
+        let mut cells = Self::with_water(catalog, tiles, water);
         for i in 0..AREA {
             let (x, y) = place(i);
             let below = cells.tile(x, y + 1);
-            if cells.tiles[i] == WATER && below != WATER && !cells.solid[usize::from(below)] {
+            if cells.tiles[i] == WATER && below != WATER && !cells.solid(below) {
                 cells.water_queue.push(i);
             }
         }
@@ -99,8 +83,14 @@ impl Cells {
     /// Мир из сохранения: уровни воды, её очередь и секунды с последнего такта
     /// (`fluid`, `fluid_queue`, `fluid_timer`). Уровней лавы в файле нет,
     /// каждая её клетка снова полная.
-    pub fn restore(tiles: Box<[u8]>, water: Box<[u8]>, queue: &[u32], timer: f64) -> Self {
-        let mut cells = Self::with_water(tiles, water);
+    pub fn restore(
+        catalog: &Catalog,
+        tiles: Box<[u8]>,
+        water: Box<[u8]>,
+        queue: &[u32],
+        timer: f64,
+    ) -> Self {
+        let mut cells = Self::with_water(catalog, tiles, water);
         cells.water_wait = ((timer * 60.0 + 0.5) as u32).min(WATER_STEPS - 1);
         for &cell in queue {
             if (cell as usize) < AREA {
@@ -113,7 +103,7 @@ impl Cells {
         cells
     }
 
-    fn with_water(tiles: Box<[u8]>, water: Box<[u8]>) -> Self {
+    fn with_water(catalog: &Catalog, tiles: Box<[u8]>, water: Box<[u8]>) -> Self {
         assert_eq!((tiles.len(), water.len()), (AREA, AREA));
         let lava = tiles
             .iter()
@@ -123,7 +113,7 @@ impl Cells {
             tiles,
             water,
             lava,
-            solid: SOLID,
+            solid: core::array::from_fn(|id| catalog.tile(Tile(id as u8)).solid),
             stats: Stats::default(),
             water_queue: Queue::new(),
             lava_queue: Queue::new(),
@@ -155,6 +145,10 @@ impl Cells {
         &self.tiles
     }
 
+    pub fn solid(&self, tile: u8) -> bool {
+        self.solid[usize::from(tile)]
+    }
+
     /// Ряды, где вода изменилась с прошлого вызова. Для рисования.
     pub fn take_stirred(&mut self) -> [bool; HEIGHT] {
         core::mem::replace(&mut self.stirred, [false; HEIGHT])
@@ -174,7 +168,7 @@ impl Cells {
     pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
         let Some(i) = cell(x, y) else { return };
         let old = core::mem::replace(&mut self.tiles[i], tile);
-        let hard = self.solid[usize::from(tile)];
+        let hard = self.solid(tile);
         if tile != LAVA {
             self.lava[i] = 0;
         } else if self.lava[i] == 0 {

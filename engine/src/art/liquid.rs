@@ -1,5 +1,5 @@
 //! Вода и лава.
-use super::{pal, Tile, SIZE};
+use super::{pal, Picture, SIZE};
 use crate::rng::Rng;
 
 /// Клеток воды, после которых цвет больше не темнеет (`DB.WATER_DEPTH`).
@@ -7,8 +7,8 @@ const DEPTH: i32 = 4;
 
 /// Вода под столбом в `height` пикселей от низа этой клетки до поверхности.
 /// Цвет меняется ступенями по четыре пикселя, на границе клеток шва нет.
-pub(super) fn water(height: i32) -> Tile {
-    let mut t = Tile::new();
+pub(super) fn water(height: i32) -> Picture {
+    let mut t = Picture::new();
     for y in 0..SIZE {
         let depth = height - SIZE + y;
         if depth < 0 {
@@ -34,7 +34,7 @@ pub(super) fn water(height: i32) -> Tile {
     t
 }
 
-pub(super) fn lava(t: &mut Tile, rng: &mut Rng) {
+pub(super) fn lava(t: &mut Picture, rng: &mut Rng) {
     let cells: [f32; 64] = core::array::from_fn(|_| rng.randf());
     for y in 0..SIZE {
         for x in 0..SIZE {

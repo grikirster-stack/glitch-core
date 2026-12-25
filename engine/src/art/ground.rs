@@ -1,14 +1,14 @@
 //! Порода восьми поверхностей: камень, глина, песок, мох и кромки открытых сторон.
 use super::{
-    brush, chance, ore, pal, pal::id, round, sin, Color, Tile, BONES, FOREST, PAVED, SIZE,
+    brush, chance, ore, pal, pal::id, round, sin, Picture, Rgba, BONES, FOREST, PAVED, SIZE,
 };
 use crate::rng::Rng;
 use core::f64::consts::TAU;
 
 const LAST: i32 = SIZE - 1;
 
-pub(super) fn tile(tile: u8, ground: usize, texture: usize) -> Tile {
-    let mut t = Tile::new();
+pub(super) fn tile(tile: u8, ground: usize, texture: usize) -> Picture {
+    let mut t = Picture::new();
     let mut rng = brush(tile, ground, texture, 0);
     match tile {
         id::DIRT => clay(&mut t, ground, &mut rng),
@@ -42,7 +42,7 @@ pub(super) fn tile(tile: u8, ground: usize, texture: usize) -> Tile {
 }
 
 /// Основа, тень, блик и акцент поверхности.
-fn colors(ground: usize) -> [Color; 4] {
+fn colors(ground: usize) -> [Rgba; 4] {
     use pal::*;
     match ground {
         1 => [M_BASE, M_DARK, M_HI, M_GLOW],
@@ -57,7 +57,7 @@ fn colors(ground: usize) -> [Color; 4] {
 }
 
 /// «Войлок»: мягкие пятна 4 × 4 и крапины 2 × 2.
-pub(super) fn felt(t: &mut Tile, [base, dark, hi]: [Color; 3], rng: &mut Rng, amp: f64) {
+pub(super) fn felt(t: &mut Picture, [base, dark, hi]: [Rgba; 3], rng: &mut Rng, amp: f64) {
     let blobs: [f32; 16] = core::array::from_fn(|_| rng.randf());
     let specks: [f32; 64] = core::array::from_fn(|_| rng.randf());
     for y in 0..SIZE {
@@ -78,12 +78,12 @@ pub(super) fn felt(t: &mut Tile, [base, dark, hi]: [Color; 3], rng: &mut Rng, am
 
 /// Нити мицелия. Кривая периодична по ширине тайла, соседние клетки стыкуются.
 fn threads(
-    t: &mut Tile,
-    color: Color,
+    t: &mut Picture,
+    color: Rgba,
     rng: &mut Rng,
     count: usize,
     density: f64,
-    glow: Option<(Color, f64)>,
+    glow: Option<(Rgba, f64)>,
 ) {
     for _ in 0..count {
         let middle = rng.int(2, 13);
@@ -102,7 +102,7 @@ fn threads(
 }
 
 /// Камешки в две строки с бликом в углу.
-pub(super) fn pebbles(t: &mut Tile, dark: Color, hi: Color, rng: &mut Rng, count: usize) {
+pub(super) fn pebbles(t: &mut Picture, dark: Rgba, hi: Rgba, rng: &mut Rng, count: usize) {
     for _ in 0..count {
         let w = rng.int(2, 3);
         let x = rng.int(1, LAST - w);
@@ -112,7 +112,7 @@ pub(super) fn pebbles(t: &mut Tile, dark: Color, hi: Color, rng: &mut Rng, count
     }
 }
 
-fn rock(t: &mut Tile, ground: usize, texture: usize, rng: &mut Rng) {
+fn rock(t: &mut Picture, ground: usize, texture: usize, rng: &mut Rng) {
     let [mut base, dark, mut hi, _] = colors(ground);
     let deep = matches!(ground, 1 | 2);
     if !deep {
@@ -165,7 +165,7 @@ pub(super) fn wander(x: i32, rng: &mut Rng) -> i32 {
     (x + step).clamp(1, SIZE - 2)
 }
 
-fn clay(t: &mut Tile, ground: usize, rng: &mut Rng) {
+fn clay(t: &mut Picture, ground: usize, rng: &mut Rng) {
     let [dark, _, base, _] = colors(ground);
     felt(t, [base, dark, base.lightened(0.12)], rng, 0.8);
     threads(t, base.lightened(0.28), rng, 2, 0.65, None);
@@ -181,7 +181,7 @@ fn clay(t: &mut Tile, ground: usize, rng: &mut Rng) {
 }
 
 /// Мостовая города: два ряда камней со сдвигом, под рядом тёмная полоса.
-fn paving(t: &mut Tile, rng: &mut Rng) {
+fn paving(t: &mut Picture, rng: &mut Rng) {
     use pal::{PAVE, PAVE_D, PAVE_GAP, PAVE_HI};
     for row in 0..2 {
         let y = row * 4;
@@ -216,7 +216,7 @@ fn paving(t: &mut Tile, rng: &mut Rng) {
 }
 
 /// Мох Ёлочного леса с тёмным исподом и опавшей хвоей.
-fn forest_floor(t: &mut Tile, rng: &mut Rng) {
+fn forest_floor(t: &mut Picture, rng: &mut Rng) {
     use pal::{F_MOSS, F_MOSS2, F_MOSS_D, F_NEEDLE, F_NEEDLE2};
     let mut depth = 4;
     for x in 0..SIZE {
@@ -245,7 +245,7 @@ fn forest_floor(t: &mut Tile, rng: &mut Rng) {
 }
 
 /// Выгоревшая трава Костяного края и трещины в глине под ней.
-fn dry_ground(t: &mut Tile, rng: &mut Rng) {
+fn dry_ground(t: &mut Picture, rng: &mut Rng) {
     for x in 0..SIZE {
         let depth = 1 + i32::from(chance(rng, 0.45));
         t.rect(x, 0, 1, depth, pal::B_GRASS);
@@ -265,7 +265,7 @@ fn dry_ground(t: &mut Tile, rng: &mut Rng) {
     }
 }
 
-fn lichen(t: &mut Tile, ground: usize, rng: &mut Rng) {
+fn lichen(t: &mut Picture, ground: usize, rng: &mut Rng) {
     let (top, tip) = match ground {
         1 => (pal::M_HI.lerp(pal::M_GLOW, 0.35), pal::M_GLOW),
         2 => (pal::D_HI, pal::D_GLOW),
@@ -286,7 +286,7 @@ fn lichen(t: &mut Tile, ground: usize, rng: &mut Rng) {
 }
 
 /// Пушистый ковёр грибного леса с бирюзовыми огоньками.
-fn mycelium(t: &mut Tile, rng: &mut Rng) {
+fn mycelium(t: &mut Picture, rng: &mut Rng) {
     let (top, tip) = (pal::MYC_TOP, pal::MYC_TOP2);
     let mut depth = 4;
     for x in 0..SIZE {
@@ -312,7 +312,7 @@ fn mycelium(t: &mut Tile, rng: &mut Rng) {
 }
 
 /// Снежная шапка с голубой тенью поверх мёрзлой глины.
-fn snow(t: &mut Tile, rng: &mut Rng) {
+fn snow(t: &mut Picture, rng: &mut Rng) {
     let mut depth = 6;
     for x in 0..SIZE {
         if x % 2 == 0 {
@@ -337,7 +337,7 @@ fn snow(t: &mut Tile, rng: &mut Rng) {
     }
 }
 
-fn sand(t: &mut Tile, ground: usize, layered: bool, rng: &mut Rng) {
+fn sand(t: &mut Picture, ground: usize, layered: bool, rng: &mut Rng) {
     let [shade, _, light, _] = colors(ground);
     let mix = if matches!(ground, 0 | PAVED) {
         0.0
@@ -371,7 +371,7 @@ fn sand(t: &mut Tile, ground: usize, layered: bool, rng: &mut Rng) {
     }
 }
 
-fn moss(t: &mut Tile, ground: usize, rng: &mut Rng) {
+fn moss(t: &mut Picture, ground: usize, rng: &mut Rng) {
     use pal::*;
     let (base, hi) = match ground {
         1 => (M_HI, M_GLOW),
@@ -393,10 +393,10 @@ fn moss(t: &mut Tile, ground: usize, rng: &mut Rng) {
 }
 
 /// Прозрачные накладки открытых сторон: верх, право, низ, лево.
-pub(super) fn edges(tile: u8, ground: usize) -> [Tile; 4] {
+pub(super) fn edges(tile: u8, ground: usize) -> [Picture; 4] {
     let [_, dark, light, _] = colors(ground);
     let mut rng = brush(tile, ground, 0, 5);
-    let [mut top, mut right, mut bottom, mut left] = [const { Tile([[0; 4]; 256]) }; 4];
+    let [mut top, mut right, mut bottom, mut left] = [const { Picture([[0; 4]; 256]) }; 4];
     right.rect(LAST, 0, 1, SIZE, dark);
     left.rect(0, 0, 1, SIZE, dark);
     for x in 0..SIZE {
@@ -425,7 +425,7 @@ pub(super) fn edges(tile: u8, ground: usize) -> [Tile; 4] {
     for x in 0..SIZE {
         let r = f64::from(rng.randf());
         // Полоска растений по голому краю: пятно в пиксель, у половины — в два.
-        let mut patch = |top: &mut Tile, share: f64, color: Color| {
+        let mut patch = |top: &mut Picture, share: f64, color: Rgba| {
             top.set(x, 0, rim);
             if r < share {
                 top.set(x, 0, color);
@@ -478,7 +478,7 @@ pub(super) fn edges(tile: u8, ground: usize) -> [Tile; 4] {
     [top, right, bottom, left]
 }
 
-fn tips(top: &mut Tile, x: i32, grows: bool, color: Color) {
+fn tips(top: &mut Picture, x: i32, grows: bool, color: Rgba) {
     if grows {
         top.set(x, 0, color);
     }

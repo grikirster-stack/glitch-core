@@ -1,6 +1,7 @@
 //! Сверка картинок тайлов с Godot по свежей выгрузке tools/art_reference.gd.
 use mur_glitch_core::{
-    art::{hollow, plank_wall, Atlas, Color, Pattern, Style, Tile, SIZE, TILES, VARIANTS},
+    art::{hollow, plank_wall, Atlas, Pattern, Picture, Style, SIZE, TILES, VARIANTS},
+    catalog::{Catalog, Rgba},
     cells::Cells,
     terrain::{Biome, HEIGHT, WIDTH},
     view::View,
@@ -26,7 +27,7 @@ impl Input<'_> {
 }
 
 /// Сравнивает картинку и показывает первую разошедшуюся точку.
-fn same(input: &mut Input, tile: &Tile, name: &str) -> bool {
+fn same(input: &mut Input, tile: &Picture, name: &str) -> bool {
     let (expected, _) = input.bytes(1024).as_chunks::<4>();
     let Some(i) = (0..256).find(|&i| tile.0[i] != expected[i]) else {
         return true;
@@ -88,7 +89,7 @@ fn main() {
         let surface: [u8; WIDTH] = input.bytes(WIDTH).try_into().unwrap();
         let tiles = input.bytes(WIDTH * HEIGHT).into();
         let water = input.bytes(WIDTH * HEIGHT).into();
-        let cells = Cells::restore(tiles, water, &[], 0.0);
+        let cells = Cells::restore(&Catalog::new(biome), tiles, water, &[], 0.0);
         let mut view = View::new(biome, &surface, &cells);
         if biome == Biome::City {
             view.ground[200..=330].fill(5);
@@ -122,7 +123,7 @@ fn main() {
     ];
     for _ in 0..2 {
         let styles = core::array::from_fn(|_| Style {
-            colors: core::array::from_fn(|_| Color::hex(input.u32())),
+            colors: core::array::from_fn(|_| Rgba::opaque(input.u32())),
             pattern: PATTERNS[usize::from(input.bytes(1)[0])],
         });
         let atlas = Atlas::new(&styles);

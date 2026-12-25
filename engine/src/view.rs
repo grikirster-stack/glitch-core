@@ -116,7 +116,7 @@ impl View {
                 // Листва и гирлянда — одна крона. Фонарику вне кроны открыты все стороны.
                 (id::GARLAND, _) => !matches!(beside, id::FOLIAGE | id::GARLAND),
                 (id::FOLIAGE, id::GARLAND) => false,
-                _ => beside != tile && !cells.solid[usize::from(beside)],
+                _ => beside != tile && !cells.solid(beside),
             }
         };
         let mask = [(0, -1, TOP), (1, 0, RIGHT), (0, 1, BOTTOM), (-1, 0, LEFT)]
@@ -148,7 +148,7 @@ impl View {
                 break;
             };
             if self.water[above] == 0 {
-                let roof = cells.solid[usize::from(cells.tiles()[above])];
+                let roof = cells.solid(cells.tiles()[above]);
                 if step == 1 && height == SIZE as usize && roof {
                     height += 2;
                 }
