@@ -1,5 +1,6 @@
 //! Шаги 5b–5d и 6b генерации из scripts/autoload/world.gd.
-use super::{noise::Noise, rng::Rng, tile::*, wave, Biome, Terrain, HEIGHT, WIDTH};
+use super::{noise::Noise, tile::*, wave, Biome, Terrain, HEIGHT, WIDTH};
+use crate::rng::Rng;
 
 const SAND_SALT: i64 = 0x5341_4e44;
 const CLAY_SALT: i64 = 0x434c_4159;
