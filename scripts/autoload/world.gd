@@ -4543,6 +4543,10 @@ func set_tile(x: int, y: int, id: int) -> void:
 	_fluid_mark_cell(x + 1, y)
 	_fluid_mark_cell(x, y - 1)
 	_fluid_mark_cell(x, y + 1)
+	# Клетка открылась — сюда стечёт и вода с края ямки: она стоит наискосок сверху.
+	if _fluid_open(id):
+		_fluid_mark_cell(x - 1, y - 1)
+		_fluid_mark_cell(x + 1, y - 1)
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
 	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.

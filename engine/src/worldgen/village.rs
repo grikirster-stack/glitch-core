@@ -1,6 +1,6 @@
 //! Мурград, деревня котиков: улица, нора разведчика и островок звездочёта.
 
-use super::hidden::{self, Place, CAVE, HALF, ISLAND};
+use super::hidden::{Place, CAVE, HALF, ISLAND};
 use super::house::House;
 use super::{Area, Cell, Sign, World, H, W};
 use crate::rng::Rng;
@@ -53,7 +53,7 @@ pub(super) const BURROW_LIANA: usize = 3;
 
 impl World {
     pub(super) fn place_village(&mut self) {
-        let mut place = hidden::place(self.seed, self.biome);
+        let mut place = self.refuge;
         let mut site = None;
         // Не нашлось места — на ступень проще: небо, глубина, трава.
         if place == Place::Sky {

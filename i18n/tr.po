@@ -1197,6 +1197,7 @@ msgstr "YAKICI KUR"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Положи уголь в горелку"
 msgstr "Yakıcıya kömür koy"
 
@@ -23520,11 +23521,13 @@ msgid "Звёздочка на штампе: помощь соседу этог�
 msgstr "Damgadaki yıldız: bu dünyanın komşusuna yardım ettin"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Включи горелку"
 msgstr "Yakıcıyı aç"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Sandıktan al"
@@ -23542,10 +23545,12 @@ msgid "Между горелкой и ядром должно быть пуст�
 msgstr "Yakıcı ile çekirdek arası boş olmalı"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Kömür kaz"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Переставь горелку"
 msgstr "Yakıcının yerini değiştir"
 
@@ -23566,6 +23571,7 @@ msgid "Поставь горелку у ядра"
 msgstr "Çekirdeğin yanına yakıcı kur"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Убери блоки перед лучом"
 msgstr "Işının önündeki blokları kaldır"
 
@@ -23582,6 +23588,7 @@ msgid "её луч зажигает дуги ядра"
 msgstr "yakıcının ışını çekirdeğin yaylarını yakar"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "нажми E у горелки пустой лапой"
 msgstr "boş patiyle yakıcıda E tuşuna bas"
 
@@ -26572,6 +26579,165 @@ msgstr "O çiftliğin sahibi uzun zamandır yok, artık ortak. Sandığından bl
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"
 msgstr "yeni bir şey"
+
+#: scripts/world/knock.gd
+msgid "[E] — взять подарок снизу"
+msgstr "[E] — aşağıdan gelen hediyeyi al"
+
+#: scripts/world/knock.gd
+msgid "[E] — ответить на стук"
+msgstr "[E] — tıklamaya cevap ver"
+
+#: scripts/world/knock.gd
+msgid "[E] — позвонить: снизу повторят"
+msgstr "[E] — zili çal: aşağıda tekrarlarlar"
+
+#: scripts/world/knock.gd
+msgid "[E] — стучи ещё, в любом ритме!"
+msgstr "[E] — yine çal, istediğin ritimde!"
+
+#: scripts/world/knock.gd
+msgid "Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук"
+msgstr "Mırmır Nine uzun zamandır Murgrad'da yaşıyor ve bu tıklamayı duymuş"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Бип! Когда я летел один, я стучал так же: вдруг кто-нибудь отзовётся. Ему просто нужен друг."
+msgstr "Bip! Tek başıma uçarken ben de böyle tıklardım: belki biri cevap verir. Onun sadece bir arkadaşa ihtiyacı var."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир."
+msgstr "Teleskopta boş bir yer var ve çevresindeki yıldızlar bekliyor. Bence kapıyı yeni bir dünya çalıyor."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
+msgstr "İki kısa, bir uzun: “Buradayım, cevap ver!” Bunu İlk Yedi de duydu. Aramaya uçtular ve hâlâ arıyorlar."
+
+#: scripts/world/knock.gd
+msgid "Днём внизу спят. Позвони вечером — отзовутся!"
+msgstr "Gündüz aşağıda uyurlar. Akşam çal, cevap verirler!"
+
+#: scripts/world/knock.gd
+msgid "Загляни под колокольчик"
+msgstr "Zilin altına bak"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Клац! Это трубы в кузне остывают, говорю тебе как мастер. Хотя… трубы ведь не мурчат."
+msgstr "Çın! Demirhanenin boruları soğuyor, usta sözü. Gerçi… borular mırlamaz ki."
+
+#: scripts/world/knock.gd
+msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
+msgstr "Büyük Ağaç'taki zil kendi kendine çaldı: iki kısa, bir uzun. Aşağıdan biri tıklıyor!"
+
+#: scripts/world/knock.gd
+msgid "Красный луч — будет красный цветок"
+msgstr "Kırmızı ışından kırmızı çiçek olur"
+
+#: scripts/world/knock.gd
+msgid "Кто стучит?"
+msgstr "Kim tıklıyor?"
+
+#. сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
+#: scripts/world/knock.gd
+msgid "Кто стучит? Версий собрано: %d из %d."
+msgstr "Kim tıklıyor? Toplanan tahmin: %d / %d."
+
+#: scripts/world/knock.gd
+msgid "Луч горелки растит росток света"
+msgstr "Yakıcının ışını ışık filizini büyütür"
+
+#: scripts/world/knock.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ростком"
+msgstr "Işın düz ya da çapraz gider: onu filizle aynı hizaya koy"
+
+#: scripts/world/knock.gd
+msgid "Между горелкой и ростком должно быть пусто"
+msgstr "Yakıcı ile filiz arası boş olmalı"
+
+#: scripts/world/knock.gd
+msgid "На траву или землю, над ростком — пустая клетка"
+msgstr "Çimene ya da toprağa, filizin üstünde boş bir kare olsun"
+
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
+msgstr "Seni duydu! Murgrad'da kim olduğunu sor: kediler uzun zamandır tahmin yürütüyor."
+
+#: scripts/world/knock.gd
+msgid "Ответь на стук"
+msgstr "Tıklamaya cevap ver"
+
+#: scripts/world/knock.gd
+msgid "Поверни горелку к ростку"
+msgstr "Yakıcıyı filize çevir"
+
+#: scripts/world/knock.gd
+msgid "Под колокольчиком у Большого дерева что-то светится. Загляни!"
+msgstr "Büyük Ağaç'taki zilin altında bir şey parlıyor. Git bak!"
+
+#: scripts/world/knock.gd
+msgid "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."
+msgstr "Aşağıdan bir hediye: ışık filizi! Oradaki biri senin tıklamanı sevmiş."
+
+#: scripts/world/knock.gd
+msgid "Позвони в колокольчик под Большим деревом"
+msgstr "Büyük Ağaç'ın altındaki zili çal"
+
+#: scripts/world/knock.gd
+msgid "Посади росток света"
+msgstr "Işık filizini dik"
+
+#: scripts/world/knock.gd
+msgid "Поставь горелку у ростка"
+msgstr "Yakıcıyı filizin yanına kur"
+
+#: scripts/world/knock.gd
+msgid "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!"
+msgstr "Aşağıdan yine tıklıyorlar: iki kısa, bir uzun. Cevap ver: Büyük Ağaç'taki zili çal!"
+
+#: scripts/world/knock.gd
+msgid "Снизу повторили твой стук, а потом постучали по-своему. Тебя услышали!"
+msgstr "Aşağıda ritmini tekrarladılar, sonra kendi bildikleri gibi tıkladılar. Seni duydular!"
+
+#: scripts/world/knock.gd
+msgid "Спроси, кто стучит"
+msgstr "Kimin tıkladığını sor"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Там кто-то маленький. По вечерам все мои цветы наклоняются к земле, будто слушают."
+msgstr "Orada küçücük biri var. Akşamları bütün çiçeklerim yere eğiliyor, sanki dinliyorlar."
+
+#: scripts/world/knock.gd
+msgid "Там что-то светится"
+msgstr "Orada bir şey parlıyor"
+
+#: scripts/world/knock.gd
+msgid "Топливо для горелки"
+msgstr "Yakıcı için yakıt"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Тс-с! Я спускался так глубоко, что усы нагрелись. А стучит ещё глубже. Ровно, как сердце."
+msgstr "Şşş! O kadar derine indim ki bıyıklarım ısındı. Tıklama daha da derinden geliyor. Düzenli, kalp gibi."
+
+#: scripts/world/knock.gd
+msgid "Тс-с… слушай!"
+msgstr "Şşş… dinle!"
+
+#: scripts/world/knock.gd
+msgid "Шесть котиков — шесть ответов. А кто же прав?"
+msgstr "Altı kedi, altı cevap. Peki hangisi haklı?"
+
+#: scripts/world/knock.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"
+msgstr "Yakıcıya sağ tıkla, ışın filize değene kadar"
+
+#: scripts/world/knock.gd
+msgid "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"
+msgstr "Ben çalmadım, gerçekten! Aşağıdan biri tıklıyor. Sen de ona zille cevap ver!"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."

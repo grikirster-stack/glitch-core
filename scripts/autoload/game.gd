@@ -168,6 +168,7 @@ func reset_run() -> void:
 	lock_quest = 0
 	neighbour_state = 0
 	_neighbour_tip = 0
+	knock.reset()
 	brew_state = 0
 	light_blooms = 0
 	rest_used = 0.0
@@ -312,6 +313,7 @@ func _process(delta: float) -> void:
 	_tick_city_salute(delta)
 	_tick_village_hint()
 	SchemeAdvice.tick(delta)   # какая схема из тетради поможет двору сейчас
+	knock.tick(delta)          # вечером снизу стучат: пролог истории
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
 	Chronicle.tick(delta)
@@ -1583,6 +1585,9 @@ func village_talk(p, i: int) -> String:
 		return neighbour_talk(p)
 	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
 		return ""
+	var guess: String = knock.theory(p, i)   # кто стучит снизу — у каждого жителя своя версия, по разу
+	if guess != "":
+		return guess
 	if i == Village.STARGAZER:
 		var lock_say: String = _lock_quest_talk(p)
 		if lock_say != "":
@@ -1641,6 +1646,8 @@ func village_talk(p, i: int) -> String:
 ## GLOBAL. Подсказки после задания идут по кругу — счёт свой у хоста, в файл не пишется.
 var neighbour_state: int = 0
 var _neighbour_tip: int = 0
+## «Кто стучит?» — пролог сквозной истории: вечерний стук, ответ, версии жителей, росток (Knock).
+var knock: Knock = Knock.new()
 
 
 ## Разговор героя p с Пушком (хост): знакомство — «угости яблочком»; принёс — яблоко уходит,
@@ -3706,6 +3713,9 @@ func save_state() -> Dictionary:
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["world_cards"] = world_cards.duplicate(true)
 	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
+	var prologue: Dictionary = knock.save_state()
+	if not prologue.is_empty():
+		d["knock"] = prologue
 	d["muro_seen"] = muro_seen.duplicate()
 	d["volcano_seen"] = volcano_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
@@ -3777,6 +3787,7 @@ func load_state(d: Dictionary) -> void:
 				muro_seen.append(int(uid))
 	# Файл до Пушка-соседа: с ним ещё не знакомы.
 	neighbour_state = clampi(int(d.get("neighbour_state", 0)), YardNeighbour.St.ASLEEP, YardNeighbour.St.DONE)
+	knock.load_state(d.get("knock"))   # файл до пролога: снизу ещё не стучали
 	# Файл до поручений города: ни одного не выполняли. Салют, прерванный загрузкой, не доигрываем.
 	city_board_key = String(d.get("city_board_key", ""))
 	city_board_done = maxi(0, int(d.get("city_board_done", 0)))

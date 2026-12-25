@@ -33,13 +33,7 @@ impl Palm {
     pub fn new(atlas: &Atlas) -> Self {
         let fabric = |tile: u8, tint: Rgba| {
             let slot = atlas.slot(tile, variant(0, 1, 0));
-            let picture = &atlas.tiles[usize::from(slot)];
-            let image = Image {
-                width: 16,
-                height: 16,
-                pixels: picture.0.to_vec(),
-            };
-            material(&image, tint)
+            material(&Image::from(&atlas.tiles[usize::from(slot)]), tint)
         };
         Self {
             trunk: Rc::new(trunk(fabric(id::TREE, TRUNK))),
