@@ -119,11 +119,12 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
 
-      - name: Световая почта — сверка Godot и ядра на Rust
+      - name: Световая почта и шлюз — сверка Godot и ядра на Rust
         timeout-minutes: 2
         run: |
           python3 -B tools/ci_tool.py res://tools/flight_beam_reference.gd
-          cargo test --manifest-path engine/Cargo.toml --locked --offline
+          python3 -B tools/ci_tool.py res://tools/episode_reference.gd
+          cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline
 
       - name: Файловый драйвер агента, одиночная игра и два кота в лобби
         timeout-minutes: 6

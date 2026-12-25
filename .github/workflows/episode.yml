@@ -1,0 +1,71 @@
+name: Эпизод на Rust
+
+on:
+  pull_request:
+    paths:
+      - engine/**
+      - tools/episode_reference.gd
+      - .github/workflows/episode.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: episode-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Клиент Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --workspace --locked --offline
+      - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline
+      - run: |
+          $app = Start-Process -FilePath '.\target\release\mur-episode.exe' -WindowStyle Hidden -ArgumentList '--smoke' -Wait -PassThru
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-episode-windows
+          path: engine/target/release/mur-episode.exe
+          if-no-files-found: error
+
+  android:
+    name: Сборка APK и запуск на Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Собрать отдельную тестовую игру
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          python3 engine/client/android/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-episode-android
+          path: engine/target/android/mur-episode-debug.apk
+          if-no-files-found: error
+      - name: Касание, сворачивание и перезапуск процесса
+        run: |
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "$image"
+          echo no | avdmanager create avd -n episode -k "$image" --device pixel_5
+          sudo chown "$USER" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd episode -no-snapshot -no-boot-anim -no-window -no-audio -gpu swiftshader_indirect -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 2; done' || { tail -100 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          python3 engine/client/android/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mur-episode-screen
+          path: engine/target/android/episode.png
+          if-no-files-found: error
