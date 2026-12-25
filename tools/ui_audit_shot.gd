@@ -405,7 +405,7 @@ func _run() -> void:
 		hud.set("notes", [])
 		ui.toggle_journal()
 		var book: Control = ui.get("journal")
-		var shown: int = int(IDs.I.get(find_item, IDs.I.CRYSTAL))
+		var shown: int = IDs.I.id_of(find_item, IDs.I.CRYSTAL)
 		finds_inv.call("mark_seen", shown)
 		book.call("show_page", "finds", shown)
 		await _shot("finds", hud)

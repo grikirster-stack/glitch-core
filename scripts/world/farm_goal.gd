@@ -589,7 +589,7 @@ static func _read_step(item: int) -> Dictionary:
 	var cell: Vector2i = _terminal(item)
 	if cell.x < 0:
 		return {}
-	var id: int = int(IDs.I[Game.next_blueprint_name()])
+	var id: int = IDs.I.id_of(Game.next_blueprint_name())
 	var detail: String = Tr.s("Чертёж «%s» и подарок") % Tr.s(DB.item_name(id))
 	if item == RUIN_TERMINAL:
 		detail = "%s · %s" % [Tr.s("Руина, глубина %d") % _depth(cell), detail]

@@ -673,14 +673,13 @@ func _ensure_blueprint_order() -> void:
 	_bp_ready = true
 	_bp_order = PackedStringArray()
 	_bp_ids = PackedInt32Array()
-	var known: Dictionary = IDs.I
 	for name in Balance.BLUEPRINT_ORDER:
 		var key: String = String(name)
-		if not known.has(key):
+		if not IDs.I.has(key):
 			push_warning("чертёж «%s» пропущен: предмета ещё нет в IDs.I" % key)
 			continue
 		_bp_order.append(key)
-		_bp_ids.append(int(known[key]))
+		_bp_ids.append(IDs.I.id_of(key))
 
 
 ## Имена чертежей, которые игра уже умеет выдавать (подмножество BLUEPRINT_ORDER).
@@ -742,7 +741,7 @@ func give_next_blueprint() -> int:
 		return -1
 	blueprints.append(name)
 	blueprint_changed.emit(name)
-	return int(IDs.I[name])
+	return IDs.I.id_of(name)
 
 
 ## --blueprints=all: все доступные чертежи сразу (сценарии, как раньше unlock_to).

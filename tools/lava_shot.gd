@@ -57,7 +57,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
-	var ids: Dictionary = load("res://scripts/core/ids.gd").T
+	var ids: GDScript = load("res://scripts/core/ids.gd").T
 	current_scene.set("scenario_mode", true)
 	game.set("scenario_mode", true)
 	game.set("time_of_day", 0.42)
