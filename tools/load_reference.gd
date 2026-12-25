@@ -1,8 +1,8 @@
 extends SceneTree
 ## Эталон ADR-037: мир из сохранения целиком. Игра строит мир и живёт в нём: копает, льёт воду,
-## ставит все постройки, сажает, бросает вещи. Потом пишет файл и открывает его своим Save.apply.
-## В engine/target/load.bin — сами файлы и то, что вышло после загрузки. Те же файлы открывает
-## engine/examples/verify_load.rs.
+## ставит все постройки, сажает, бросает вещи. Потом пишет файл, открывает его своим Save.apply
+## и играет ещё немного. В engine/target/load.bin — сами файлы, что вышло после загрузки и как
+## мир жил дальше, секунда за секундой. То же самое повторяет engine/examples/verify_load.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/load_reference.gd --quit-after 2
 
@@ -14,10 +14,16 @@ const TILES: Array[int] = [IDs.T.AIR, IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.S
 ## Из чего складываются схемы. Чаще всего — источники и оптика.
 const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector", "Mirror", "Mirror", "Prism", "Mixer",
 	"ColorGlass", "Shutter", "Lever", "Button", "Blinker", "Delay", "Delay", "Latch", "Latch", "Counter", "Counter",
-	"Neuron", "Accumulator", "SignalLamp", "Piano", "Dispenser", "Launcher"]
+	"Neuron", "Accumulator", "SignalLamp", "Piano", "Dispenser", "Launcher", "Pharos", "Pharos", "Sensor", "Sensor", "Plate",
+	"Chest", "Chest"]
 const FLAMES := [1, 2, 4, 7]
 const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
 const NICKS: Array[String] = ["Мурзик", "Tom 7", ""]
+## Столько секунд мир живёт после загрузки.
+const SECONDS := 8
+## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
+const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
+	"SignalLamp"]
 
 var _world: Node
 var _game: Node
@@ -26,6 +32,8 @@ var _machines: GDScript
 var _items: GDScript
 var _hero: Node2D
 var _rng := RandomNumberGenerator.new()
+## Микросекунды, за которые игра прожила открытые миры.
+var _spent := 0
 
 
 func _initialize() -> void:
@@ -45,6 +53,7 @@ func _run() -> void:
 	_hero.set_physics_process(false)
 	_game.player = _hero
 	_game.local_player = _hero
+	_game.players = [_hero]
 	var files: Array = []
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in biomes.size():
@@ -60,7 +69,10 @@ func _run() -> void:
 			printerr("Игра не открыла свой файл: ", _save.last_error)
 			quit(1)
 			return
-		cases.append(_describe(file))
+		var case := _describe(file)
+		case["life"] = _relive()
+		case["lit"] = _lit()
+		cases.append(case)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if out == null:
@@ -70,7 +82,8 @@ func _run() -> void:
 	out.store_buffer(var_to_bytes(cases))
 	var ok := out.get_error() == OK
 	out.close()
-	print("Миры из файлов — %d в %s" % [cases.size(), OUTPUT])
+	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
+			_spent / (cases.size() * SECONDS * 60)])
 	quit(0 if ok else 1)
 
 
@@ -165,12 +178,38 @@ func _buildings() -> void:
 		for i in 70:
 			_build(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)],
 					corner + Vector2i(_rng.randi_range(0, 23), _rng.randi_range(0, 9)))
+	for number in 12:
+		_workshop(_aloft())
 	# В одних мирах небесный сундук уже забрали, в других он на месте.
 	var sky: Vector2i = _world.sky_cache.get("cell", Vector2i(-1, -1))
 	if _world.machines.has(sky) and _rng.randi_range(0, 1) == 0:
 		var chest: Node = _world.machines[sky]
 		_world.machines.erase(sky)
 		chest.free()
+
+
+## Горелка или огонёк, вокруг сундуки с топливом, датчики следят за полным и пустым.
+func _workshop(c: Vector2i) -> void:
+	_build(["Burner", "Burner", "Ember", "Accumulator"][_rng.randi_range(0, 3)], c)
+	for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+		_build(["Chest", "Chest", "Sensor", "Plate"][_rng.randi_range(0, 3)], c + side)
+		var chest: Node = _world.machines.get(c + side)
+		if chest != null and chest.kind == "Chest":
+			_stock(chest, _rng.randi_range(0, 3))
+			_build("Sensor", c + side * 2)
+	for at: Vector2i in _world.machines:
+		var sensor: Node = _world.machines[at]
+		if sensor.kind == "Sensor" and maxi(absi(at.x - c.x), absi(at.y - c.y)) <= 2:
+			sensor.dir = [3, 5][_rng.randi_range(0, 1)]
+
+
+## Сундук пустой, с одной стопкой топлива, с двумя или полный.
+func _stock(chest: Node, amount: int) -> void:
+	var fuel: Array[int] = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]
+	for i in chest.slots.size():
+		var filled: bool = amount == 3 or i < amount
+		var item: int = fuel[_rng.randi_range(0, 2)] if filled else IDs.I.NONE
+		chest.slots[i] = load("res://scripts/core/item_stack.gd").new(item, _rng.randi_range(1, 3) if filled else 0)
 
 
 func _build(kind: String, c: Vector2i) -> void:
@@ -206,14 +245,17 @@ func _build(kind: String, c: Vector2i) -> void:
 func _tune(m: Node) -> void:
 	match m.kind:
 		"Burner":
-			m.color = FLAMES[_rng.randi_range(0, 3)]
-			m.burn_left = _rng.randf_range(-20.0, 60.0)
+			for i in _rng.randi_range(0, 3):
+				m.add_fuel([IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL][_rng.randi_range(0, 2)], _rng.randi_range(1, 4))
+			if _rng.randf() < 0.6:
+				m.color = FLAMES[_rng.randi_range(0, 3)]
+				m.burn_left = [_rng.randf_range(0.0, 5.0), 60.0][_rng.randi_range(0, 1)]
 			m.enabled = _rng.randf() < 0.9
 		"Ember":
 			m.color = 1 << _rng.randi_range(0, 2)
 			# Огонёк без угля солнце зажжёт только в следующем кадре, ядро — сразу.
 			m.coal = _rng.randi_range(1, 8)
-			m.burn_left = _rng.randf_range(0.0, 60.0)
+			m.burn_left = _rng.randf_range(0.0, 8.0)
 		"Mirror":
 			m.half = _rng.randf() < 0.3
 		"ColorGlass":
@@ -223,8 +265,10 @@ func _tune(m: Node) -> void:
 		"Lever", "Sensor", "Plate":
 			m.on = _rng.randi_range(0, 1) == 1
 		"Button":
-			m.hold_left = _rng.randf_range(-1.0, 1.0)
-			m.on = _rng.randi_range(0, 1) == 1
+			m.hold_left = _rng.randf_range(-1.0, 2.0)
+			m.on = m.hold_left > 0.0
+		"Pharos":
+			m.lens = _rng.randf() < 0.3
 		"Neuron":
 			for side in 4:
 				m.weights[side] = _rng.randi_range(m.W_MIN, m.W_MAX)
@@ -313,6 +357,131 @@ func _pose() -> void:
 	_world.spawn_point = _world.cell_to_world(_aloft())
 
 
+# ------------------------------------------------------------------ ПОСЛЕ ЗАГРУЗКИ
+
+## Идут часы, лучи, лава и вода, работают постройки света, а игрок в начале каждой секунды
+## копает, льёт, жмёт кнопки и подбрасывает топливо.
+func _relive() -> Array:
+	# Этих счётчиков в файле нет: в игре они остались бы от прошлого мира.
+	_world._lava_timer = 0.0
+	_world.lava_ticks = 0
+	for m in _world.machines.values():
+		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
+			_world.remove_light_source(m._light)
+	var life: Array = []
+	for second in SECONDS:
+		var actions: Array = []
+		for i in 12:
+			actions.append(_act())
+		var trace := PackedInt32Array()
+		for frame in 60:
+			var start := Time.get_ticks_usec()
+			_frame()
+			_spent += Time.get_ticks_usec() - start
+			trace.append_array(_trace())
+		life.append({
+			"actions": actions,
+			"trace": trace,
+			"clock": "%d %s %s" % [_game.day_number, _bits(_game.time_of_day), _bits(_game.game_time)],
+			"tiles": _world.tiles.duplicate(),
+			"buildings": "\n".join(_world.machines.values().map(_building)),
+			"rays": _rays(),
+			"explored": _world.explored.duplicate(),
+		})
+	return life
+
+
+## Кадр в двух числах: какие рычаги, кнопки, плитки и датчики открыты и сколько на карте отрезков
+## луча и открытых им дверей. По ним видно, на каком кадре что-то случилось.
+func _trace() -> PackedInt32Array:
+	var gates := 0
+	var number := 0
+	for m in _world.machines.values():
+		number += 1
+		if m.kind in ["Lever", "Button", "Plate", "Sensor"] and m.on:
+			gates += number * number
+	return [gates, _world.beams.segments.size() * 1000 + _world.tiles.count(IDs.T.LIGHT_DOOR_OPEN)]
+
+
+## Кадр игры: World, Game, потом постройки по порядку.
+func _frame() -> void:
+	if _world._light_door_wait > 0.0:
+		_world._light_door_wait -= FRAME
+		if _world._light_door_wait <= 0.0:
+			_world.update_light_doors()
+	var waits: float = _world._light_door_wait
+	_world._light_door_wait = 0.0
+	_world._beams_tick()
+	_world._light_door_wait = maxf(waits, _world._light_door_wait)
+	_world._lava_timer += FRAME
+	if _world._lava_timer >= _world.LAVA_STEP:
+		_world._lava_timer = 0.0
+		_world._lava_tick()
+	_world._fluid_timer += FRAME
+	if _world._fluid_timer >= _world.FLUID_STEP:
+		_world._fluid_timer = 0.0
+		_world._fluid_tick()
+	_game.game_time += FRAME
+	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
+	for m in _world.machines.values():
+		if WORKING.has(m.kind):
+			m._process(FRAME)
+
+
+## Случайное действие игрока. Постройка — её номер по порядку стройки.
+func _act() -> Array:
+	var all: Array = _world.machines.values()
+	var number: int = _rng.randi_range(0, all.size() - 1)
+	var m: Node = all[number]
+	var c: Vector2i = m.cell + Vector2i(_rng.randi_range(-2, 2), _rng.randi_range(-3, 2))
+	match _rng.randi_range(0, 9):
+		0, 1:
+			if _world.in_bounds(c.x, c.y) and not _world.machines.has(c) and _world.get_tile_v(c) != IDs.T.BEDROCK:
+				var id: int = TILES[_rng.randi_range(0, TILES.size() - 1)]
+				_world.set_tile(c.x, c.y, id)
+				return ["tile", c.x, c.y, id]
+		2:
+			c = _aloft()
+			var amount := _rng.randi_range(1, 24)
+			_world.pour_fluid(c, amount)
+			return ["pour", c.x, c.y, amount]
+		3:
+			# Встать в постройку: в плитку, в дверь у неё или рядом.
+			var plates: Array = all.filter(func(p: Node) -> bool: return p.kind == "Plate")
+			var door: int = _world.tiles.find(IDs.T.LIGHT_DOOR_OPEN)
+			if _rng.randi_range(0, 2) > 0 and not plates.is_empty():
+				c = plates[_rng.randi_range(0, plates.size() - 1)].cell
+			elif _rng.randi_range(0, 2) > 0 and door >= 0:
+				c = Vector2i(door % _world.W, door / _world.W)
+			_hero.global_position = _world.cell_to_world(c) + Vector2(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-18.0, 18.0))
+			return ["hero", _hero.global_position]
+		4:
+			for i in all.size():
+				var at: int = (number + i) % all.size()
+				if all[at].kind in ["Button", "Lever"]:
+					if all[at].kind == "Button":
+						all[at].press()
+					else:
+						all[at].set_on(not all[at].on)
+					return ["press", at]
+		5, 6:
+			for i in all.size():
+				var at: int = (number + i) % all.size()
+				if all[at].kind == "Burner":
+					var item: int = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL, IDs.I.APPLE][_rng.randi_range(0, 3)]
+					var count := _rng.randi_range(1, 9)
+					all[at].add_fuel(item, count)
+					return ["fuel", at, item, count]
+		_:
+			# Сундук опустошили или набили доверху.
+			for i in all.size():
+				var at: int = (number + i) % all.size()
+				if all[at].kind == "Chest":
+					_stock(all[at], [0, 0, 1, 3][_rng.randi_range(0, 3)])
+					return ["chest", at, all[at].slots.map(func(s: RefCounted) -> Array: return [s.id, s.count])]
+	return []
+
+
 # ------------------------------------------------------------------ ЧТО ВЫШЛО
 
 func _describe(file: PackedByteArray) -> Dictionary:
@@ -332,7 +501,6 @@ func _describe(file: PackedByteArray) -> Dictionary:
 		"places": "\n".join(_places()),
 		"buildings": "\n".join(_world.machines.values().map(_building)),
 		"rays": _rays(),
-		"lit": _lit(),
 		"plants": "\n".join(range(_world.plants.size()).map(_plant)),
 		"loot": "\n".join(_save._item_nodes().map(_thing_line)),
 		"hero": _hero_line(),
@@ -388,9 +556,27 @@ func _building(m: Node) -> String:
 	var state := _state(m)
 	if not state.is_empty():
 		out.append("beam %s" % " ".join(Array(state).map(func(v: float) -> String: return str(int(v)))))
-	if m.kind == "Accumulator":
-		out.append(_bits(m.stored))
+	var work := _work(m)
+	if work != "":
+		out.append("work %s" % work)
 	return "; ".join(out)
+
+
+## Топка, часы и прочее, что меняется, пока постройка работает.
+func _work(m: Node) -> String:
+	match m.kind:
+		"Burner":
+			var fuel: Array = m.fuel.map(func(e: Array) -> String: return _stack_line(e[0], e[1], 0))
+			return "%s, %s %d %s" % ["; ".join(fuel), _bits(m.burn_left), m.color, m.enabled]
+		"Ember":
+			return "%d %s" % [m.coal, _bits(m.burn_left)]
+		"Accumulator":
+			return _bits(m.stored)
+		"Button":
+			return _bits(m.hold_left)
+		"Pharos":
+			return "%d %s %s" % [m.color, m.dome_up, _bits(m.dome_hp)]
+	return ""
 
 
 ## Память постройки на луче, как в tools/beam_reference.gd.
@@ -446,13 +632,8 @@ func _rays() -> PackedInt32Array:
 	return out
 
 
-## Свет в случайных клетках, чаще у лучей: место и сила. Построек, которые светят сами, в ядре
-## пока нет, поэтому их лампы гасим.
+## Свет в случайных клетках, чаще у лучей: место и сила.
 func _lit() -> Array:
-	var rays: Array = _world._beam_lights.values()
-	for lamp: Dictionary in _world._extra_lights.duplicate():
-		if not rays.any(func(ray: Dictionary) -> bool: return is_same(ray, lamp)):
-			_world.remove_light_source(lamp)
 	var strong: Array = _world.beams.strong_cells.keys()
 	var cells := PackedInt32Array()
 	var power := PackedFloat64Array()

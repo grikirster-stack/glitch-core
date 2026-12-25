@@ -59,6 +59,8 @@ pub struct Cells {
     seen: Marks,
     /// Ряды, где уровень воды менялся с прошлого показа (`_water_rows`).
     stirred: [bool; HEIGHT],
+    /// Клетки, где сменился номер тайла. Вода сюда не попадает: она не светит и луч не держит.
+    changed: Vec<u32>,
 }
 
 impl Cells {
@@ -123,12 +125,14 @@ impl Cells {
             front: Vec::new(),
             seen: Marks::new(),
             stirred: [false; HEIGHT],
+            changed: Vec::new(),
         }
     }
 
     /// Один шаг симуляции, 1/60 секунды. В Godot таймеры сбрасываются без остатка,
     /// и при другой частоте кадров жидкости текут медленнее. Эталон — 60 кадров.
     pub fn step(&mut self) {
+        self.changed.clear();
         self.lava_wait += 1;
         if self.lava_wait == LAVA_STEPS {
             self.lava_wait = 0;
@@ -159,6 +163,11 @@ impl Cells {
         core::mem::replace(&mut self.stirred, [false; HEIGHT])
     }
 
+    /// Клетки, которые с прошлого раза сменил игрок или лава. Свету и лучам надо их пересчитать.
+    pub(crate) fn take_changed(&mut self) -> Vec<u32> {
+        core::mem::take(&mut self.changed)
+    }
+
     /// За боковыми краями и дном мира камень, над миром воздух.
     pub fn tile(&self, x: i32, y: i32) -> u8 {
         match cell(x, y) {
@@ -173,6 +182,9 @@ impl Cells {
     pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
         let Some(i) = cell(x, y) else { return };
         let old = core::mem::replace(&mut self.tiles[i], tile);
+        if old != tile {
+            self.changed.push(i as u32);
+        }
         let hard = self.solid(tile);
         if tile != LAVA {
             self.lava[i] = 0;

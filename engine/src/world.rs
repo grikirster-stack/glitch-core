@@ -5,18 +5,19 @@
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
 mod building;
+mod clock;
 mod plant;
+mod power;
 
 pub use building::{Building, Chest};
+pub use clock::{Clock, Pace, STEP};
 pub use plant::{Plant, GROWN, WILD};
+pub use power::{Burner, Ember, Pharos, Sky, Work};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
     catalog::{
-        balance::{
-            BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, COLLECTOR_MIN_DAYLIGHT, NIGHT_END,
-            NIGHT_START,
-        },
+        balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE},
         Catalog, Item,
     },
     cells::{Cells, WATER_FULL},
@@ -29,42 +30,15 @@ use crate::{
 };
 use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
 
+/// Кто-то стоит в проёме двери — пробуем закрыть её через столько секунд.
+const DOOR_RETRY: f64 = 0.25;
+
 /// Последние перестройки мира, которые игра доделывает в старых файлах: дорога в спрятанный
 /// Мурград, проходы под курортом и кварталы города (`World.VILLAGE_WAY`, `SKI_ARCHES`,
 /// `CITY_LAYOUT`).
 const VILLAGE_WAY: i64 = 1;
 const SKI_ARCHES: i64 = 1;
 const CITY_LAYOUT: i64 = 3;
-
-/// Время мира.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Clock {
-    /// Доля суток.
-    pub time: f64,
-    pub day: i64,
-    /// Секунды с начала игры. По ним растут деревья и тикает логика на лучах.
-    pub seconds: f64,
-}
-
-impl Clock {
-    /// Сколько света даёт небо: 0 — глубокая ночь, 1 — полдень (`Game.daylight`).
-    pub fn daylight(&self) -> f64 {
-        const SOLAR: f64 = COLLECTOR_MIN_DAYLIGHT;
-        let lerp = |from: f64, to: f64, k: f64| from + (to - from) * k;
-        let t = self.time;
-        if t < NIGHT_END {
-            lerp(0.0, 0.55, t / NIGHT_END)
-        } else if t < 0.30 {
-            lerp(0.55, 1.0, (t - NIGHT_END) / (0.30 - NIGHT_END))
-        } else if t < 0.55 {
-            lerp(1.0, 0.72, (t - 0.30) / 0.25)
-        } else if t < NIGHT_START {
-            lerp(0.72, SOLAR, (t - 0.55) / (NIGHT_START - 0.55))
-        } else {
-            lerp(SOLAR, 0.0, (t - NIGHT_START) / (1.0 - NIGHT_START))
-        }
-    }
-}
 
 /// Вещь на земле. Положение и скорость — в пикселях мира.
 #[derive(Clone, Debug, PartialEq)]
@@ -144,13 +118,12 @@ impl Hero {
         })
     }
 
-    /// Стоит ли в клетке. Дверь на луче его не прихлопнет.
-    fn stands_in(&self, cell: usize) -> bool {
-        let corner = [cell % WIDTH, cell / WIDTH].map(|n| (n * 16) as f32 + 1.0);
+    /// Задевает ли тело квадрат со стороной `side`. `corner` — его левый верхний угол.
+    fn touches(&self, corner: [f32; 2], side: f32) -> bool {
         let half = [6.0, 11.0];
         (0..2).all(|i| {
             let from = self.position[i] - half[i];
-            from < corner[i] + 14.0 && corner[i] < from + 2.0 * half[i]
+            from < corner[i] + side && corner[i] < from + 2.0 * half[i]
         })
     }
 }
@@ -174,7 +147,9 @@ pub struct GameWorld {
     pub buildings: Vec<Building>,
     pub beams: Beams,
     doors: Doors,
-    /// Свет клеток, вентиляции, терминалов и лучей. Построек, которые светят сами, пока нет.
+    /// Через сколько секунд снова закрыть дверь, в которой кто-то стоит.
+    door_wait: f64,
+    /// Свет клеток, вентиляции, терминалов, лучей, сигнальных ламп и маяков.
     pub lights: Lights,
     beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
@@ -218,6 +193,11 @@ impl GameWorld {
             time: game.float("time_of_day", 0.0),
             day: summary.day,
             seconds: game.float("game_time", 0.0),
+            pace: match (summary.creative, game.int("clock_mode", 0)) {
+                (false, _) => Pace::Game,
+                (true, 0) => Pace::Workshop,
+                (true, _) => Pace::Stopped,
+            },
         };
         let records = match rest.take("machines") {
             Variant::Array(records) => records,
@@ -249,6 +229,7 @@ impl GameWorld {
             buildings,
             beams,
             doors: Doors::default(),
+            door_wait: 0.0,
             lights,
             beam_lights: Vec::new(),
             clock,
@@ -260,15 +241,49 @@ impl GameWorld {
                 *place = section;
             }
         }
+        world.receive_light();
         world.settle_beams();
         Ok(world)
     }
 
-    /// Сменить клетку. Жидкости, свет и лучи узнают об этом сами.
+    /// Один шаг игры, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода, часы,
+    /// постройки. Героя ведёт тот, кто читает ввод.
+    pub fn step(&mut self) {
+        if self.door_wait > 0.0 {
+            self.door_wait -= STEP;
+            if self.door_wait <= 0.0 {
+                self.move_doors();
+            }
+        }
+        self.beams.clock(self.clock.seconds);
+        self.settle_beams();
+        self.cells.step();
+        self.notice();
+        self.clock.step();
+        self.work();
+    }
+
+    /// Сменить клетку. Жидкости, свет, лучи и постройки под открытым небом узнают об этом сами.
     pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
         self.cells.set_tile(x, y, tile);
-        self.lights.set_tile(x, y, tile);
-        self.beams.mark_dirty();
+        self.notice();
+    }
+
+    /// Вылить воду (`World.pour_fluid`). Возвращает, сколько порций ушло из ведра.
+    pub fn pour(&mut self, x: i32, y: i32, amount: i32) -> i32 {
+        let poured = self.cells.pour(x, y, amount);
+        self.notice();
+        poured
+    }
+
+    /// Рассказать о сменившихся клетках тем, кто от них зависит.
+    fn notice(&mut self) {
+        for i in self.cells.take_changed() {
+            let Cell { x, y } = place(i as usize);
+            self.lights.set_tile(x, y, self.cells.tile(x, y));
+            self.beams.mark_dirty();
+            self.look_up(x);
+        }
     }
 
     /// Перестроить лучи, если рядом что-то изменилось: их свет ложится в клетки, двери
@@ -282,10 +297,25 @@ impl GameWorld {
         if self.beams.changed() != before {
             self.light_beams();
         }
+        self.receive_light();
+        self.move_doors();
+    }
+
+    /// Открыть двери, в которые бьёт луч, и закрыть остальные (`World.update_light_doors`).
+    fn move_doors(&mut self) {
         let hero = self.hero.as_ref();
-        let busy = |cell| hero.is_some_and(|hero| hero.stands_in(cell));
+        let busy = |cell| {
+            let Cell { x, y } = place(cell);
+            hero.is_some_and(|hero| hero.touches([x, y].map(|n| (n * 16 + 1) as f32), 14.0))
+        };
         let lit = self.beams.lit_doors();
-        for (cell, tile) in self.doors.update(lit, self.cells.tiles(), busy) {
+        let changes = self.doors.update(lit, self.cells.tiles(), busy);
+        self.door_wait = if self.doors.is_waiting() {
+            DOOR_RETRY
+        } else {
+            0.0
+        };
+        for (cell, tile) in changes {
             let Cell { x, y } = place(cell);
             self.set_tile(x, y, tile);
         }
@@ -390,16 +420,17 @@ fn restore_buildings(
     cells: &Cells,
     clock: &Clock,
 ) -> (Vec<Building>, Beams) {
-    let day = clock.daylight() >= COLLECTOR_MIN_DAYLIGHT;
+    let open = |Cell { x, y }| (0..y).all(|y| !cells.solid(cells.tile(x, y)));
     let mut taken = BTreeSet::new();
     let mut buildings = Vec::new();
     let mut beams = Beams::default();
-    for building in records.into_iter().filter_map(Building::read) {
-        let Cell { x, y } = building.cell;
-        if !taken.insert(building.cell) {
+    for record in records {
+        let building = Building::read(record, open);
+        let Some(building) = building.filter(|b| taken.insert(b.cell)) else {
             continue;
-        }
-        let sunny = day && (0..y).all(|y| !cells.solid(cells.tile(x, y)));
+        };
+        let Cell { x, y } = building.cell;
+        let sunny = clock.is_sunny() && open(building.cell);
         let index = y as usize * WIDTH + x as usize;
         beams.place(index, building.dir(), building.device(sunny));
         buildings.push(building);

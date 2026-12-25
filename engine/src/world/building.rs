@@ -1,7 +1,7 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{stack, stack_of};
+use super::{power::Work, stack, stack_of};
 use crate::{
     beams::{Accumulator, Delay, Device, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
@@ -52,23 +52,35 @@ pub struct Building {
     pub builder: i64,
     /// Есть у сундука, ящика заказа и ящика червя.
     pub chest: Option<Chest>,
+    /// Топка, часы и всё, что меняется, пока постройка работает.
+    pub work: Work,
     /// Запись целиком, как в файле. Своё из неё возьмёт система этого вида, когда её перенесут.
     pub record: Variant,
 }
 
 impl Building {
-    /// `None` — такой постройки в игре больше нет или клетка за краем мира.
-    pub(super) fn read(record: Variant) -> Option<Self> {
+    /// `None` — такой постройки в игре больше нет или клетка за краем мира. `open` отвечает,
+    /// видно ли из клетки небо.
+    pub(super) fn read(record: Variant, open: impl Fn(Cell) -> bool) -> Option<Self> {
         let kind = Kind::from_key(record.text("kind", ""))?;
         let cell = super::cell(record.get("cell")?)?;
         let output = record.get("output").and_then(Variant::as_dictionary);
         let output = output.map_or(&[][..], |output| &output.0).iter();
         let holds = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
+        let mut hp = record.float("hp", MACHINE_HP);
+        let mut max_hp = record.float("max_hp", MACHINE_HP);
+        let mut work = Work::read(kind, &record, open(cell));
+        if let Work::Pharos(pharos) = &mut work {
+            // Игра при загрузке ставит прочность и купол заново по цвету луча.
+            let dome_up = pharos.dome_up;
+            pharos.settle(&mut hp, &mut max_hp);
+            pharos.dome_up &= dome_up;
+        }
         Some(Self {
             kind,
             cell,
-            hp: record.float("hp", MACHINE_HP),
-            max_hp: record.float("max_hp", MACHINE_HP),
+            hp,
+            max_hp,
             progress: record.float("progress", 0.0),
             work_time: record.float("work_time", 0.0),
             output: output
@@ -81,6 +93,7 @@ impl Building {
             broken: record.flag("raid_stopped", false),
             builder: record.int("by", 0),
             chest: holds.then(|| chest(kind, &record)),
+            work,
             record,
         })
     }
@@ -224,6 +237,9 @@ impl Building {
             | Kind::Bench
             | Kind::Guard
             | Kind::Lumber => Device::Eye(Seen::default()),
+            Kind::Pharos => Device::Wall {
+                lit: color(saved, "color"),
+            },
             _ => Device::Wall { lit: 0 },
         }
     }

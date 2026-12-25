@@ -616,7 +616,7 @@ impl Accumulator {
     }
 
     /// Кадр длиной `seconds`. `true` — луч зажёгся или погас.
-    pub(super) fn advance(&mut self, seconds: f64) -> bool {
+    pub(crate) fn advance(&mut self, seconds: f64) -> bool {
         let input = self.fed.last;
         self.idle = if input != 0 { 0.0 } else { self.idle + seconds };
         let fits = self.stored <= 0.0 || self.color == 0 || self.color == self.fed.now;
