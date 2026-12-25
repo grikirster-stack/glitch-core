@@ -155,7 +155,7 @@ fn act(beams: &mut Beams, tiles: &mut [u8], action: &[Variant]) {
     let mut change =
         |edit: &dyn Fn(&mut Placed)| edit(beams.at_mut(cell).expect("постройка на месте"));
     match name.as_str().unwrap() {
-        "turn" => change(&|placed| placed.turn()),
+        "turn" => change(&|placed| placed.turn(number(&action[2]) as u8)),
         "lever" => change(&|placed| {
             if let Device::Gate { open, .. } = &mut placed.device {
                 *open = !*open;

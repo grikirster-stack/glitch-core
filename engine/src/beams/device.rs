@@ -269,16 +269,6 @@ impl Device {
         })
     }
 
-    /// Положений у постройки, если её можно повернуть.
-    fn positions(&self) -> u8 {
-        match self {
-            Self::Burner { .. } | Self::Mirror { .. } => 8,
-            Self::Delay(_) => DELAY_TICKS.len() as u8,
-            Self::Shutter { .. } => 2,
-            _ => 4,
-        }
-    }
-
     /// Луч входит в постройку, а не гаснет на её стенке.
     pub(super) fn takes_light(&self) -> bool {
         !matches!(
@@ -332,8 +322,8 @@ impl Placed {
     }
 
     /// Следующее положение, как по ПКМ. Память входов при этом стирается.
-    pub fn turn(&mut self) {
-        self.dir = (self.dir + 1) % self.device.positions();
+    pub fn turn(&mut self, positions: u8) {
+        self.dir = (self.dir + 1) % positions;
         match &mut self.device {
             Device::Mixer { .. } => self.next_pass(),
             Device::Accumulator(_) => {
