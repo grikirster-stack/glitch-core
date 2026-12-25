@@ -36,7 +36,7 @@ fn top(space: &Space, column: i32, row: i32, x: f64) -> f64 {
 }
 
 /// Земля без разрыва в обе стороны от клетки, не дальше `cells`. Под стеной тени нет.
-fn ground(space: &Space, column: i32, row: i32, cells: i32) -> Option<(f64, f64)> {
+pub fn ground(space: &Space, column: i32, row: i32, cells: i32) -> Option<(f64, f64)> {
     let open = |x: &i32| {
         let above = space.def(*x, row - 1);
         space.def(*x, row).solid && !(above.solid && above.slope == Slope::Full)

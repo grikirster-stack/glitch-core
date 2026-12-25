@@ -98,12 +98,27 @@ impl Rgba {
         }
     }
 
-    fn bytes(self) -> [u8; 4] {
+    /// Поверх другого цвета (`Color.blend`). Хотя бы один из двух не прозрачен.
+    pub(crate) fn over(self, under: Self) -> Self {
+        let keep = 1.0 - self.a;
+        let a = under.a * keep + self.a;
+        let mix = |under_part: f32, part: f32| (under_part * under.a * keep + part * self.a) / a;
+        Self {
+            a,
+            ..Self::rgb(
+                mix(under.r, self.r),
+                mix(under.g, self.g),
+                mix(under.b, self.b),
+            )
+        }
+    }
+
+    pub(crate) fn bytes(self) -> [u8; 4] {
         // Приведение к u8 насыщается и отбрасывает дробь, как CLAMP и uint8_t в Image.
         [self.r, self.g, self.b, self.a].map(|v| (f64::from(v) * 255.0) as u8)
     }
 
-    fn from_bytes(rgba: [u8; 4]) -> Self {
+    pub(crate) fn from_bytes(rgba: [u8; 4]) -> Self {
         let [r, g, b, a] = rgba.map(|v| (f64::from(v) / 255.0) as f32);
         Self { r, g, b, a }
     }
@@ -146,18 +161,10 @@ impl Picture {
     /// `Image.blend_rect` на всю клетку.
     fn blend(&mut self, over: &Self) {
         for (under, &over) in self.0.iter_mut().zip(&over.0) {
-            if over[3] == 0 {
-                continue;
+            if over[3] != 0 {
+                let mixed = Rgba::from_bytes(over).over(Rgba::from_bytes(*under));
+                *under = mixed.bytes();
             }
-            let (d, s) = (Rgba::from_bytes(*under), Rgba::from_bytes(over));
-            let keep = 1.0 - s.a;
-            let a = d.a * keep + s.a;
-            let mix = |d_part: f32, s_part: f32| (d_part * d.a * keep + s_part * s.a) / a;
-            *under = Rgba {
-                a,
-                ..Rgba::rgb(mix(d.r, s.r), mix(d.g, s.g), mix(d.b, s.b))
-            }
-            .bytes();
         }
     }
 }

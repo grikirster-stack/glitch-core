@@ -4,31 +4,12 @@ extends SceneTree
 ## Сверяет engine/examples/verify_cat.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/cat_reference.gd --quit-after 2
-##
-## Без экрана вызовы холста не прочесть. Поэтому берём настоящий код рисунка и подставляем
-## вместо холста запись: в исходнике снимается только тип параметра canvas.
 
 const SEED := 31337
 const OUTPUT := "res://engine/target/cat.bin"
-const HEADS := 4
 const SHADOWS := 6000
 
-var file: FileAccess
 var rng := RandomNumberGenerator.new()
-var rects := StreamPeerBuffer.new()
-var count := 0
-
-
-## Запоминает вызовы вместо CanvasItem.
-class Recorder:
-	var tool: SceneTree
-
-	func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
-		assert(filled and width < 0.0 and not antialiased)
-		tool.keep(rect, color)
-
-	func to_local(point: Vector2) -> Vector2:
-		return point
 
 
 func _initialize() -> void:
@@ -36,64 +17,30 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	quit(0 if _write() else 1)
+	var Recorder: GDScript = load("res://engine/tools/draw_recorder.gd")
+	var canvas = Recorder.new()
+	var cats := _cats(Recorder, canvas)
+	_shadows(Recorder, canvas)
+	var ok: bool = canvas.save(OUTPUT)
+	print("Котики — %d рисунков, %d теней" % [cats, SHADOWS])
+	quit(0 if ok else 1)
 
 
-func _write() -> bool:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
-	file = FileAccess.open(OUTPUT, FileAccess.WRITE)
-	if file == null:
-		printerr("Не удалось создать ", OUTPUT)
-		return false
-	var canvas := Recorder.new()
-	canvas.tool = self
-	var cats := _cats(canvas)
-	var shadows := _shadows(canvas)
-	var ok := file.get_error() == OK
-	file.close()
-	print("Котики — %d рисунков, %d теней" % [cats, shadows])
-	return ok
-
-
-## Код рисунка с холстом без типа.
-func _opened(path: String) -> GDScript:
-	var source := FileAccess.get_file_as_string(path)
-	var script := GDScript.new()
-	script.source_code = source.replace("canvas: CanvasItem", "canvas").replace("canvas: Node2D", "canvas") \
-			.replace("class_name ", "# ")
-	var error := script.reload()
-	assert(error == OK, "Не собрался %s" % path)
-	return script
-
-
-func keep(rect: Rect2, color: Color) -> void:
-	for value in [rect.position.x, rect.position.y, rect.size.x, rect.size.y, color.r, color.g, color.b, color.a]:
-		rects.put_float(value)
-	count += 1
-
-
-func _flush() -> void:
-	file.store_16(count)
-	file.store_buffer(rects.data_array)
-	rects.clear()
-	count = 0
-
-
-func _cats(canvas: Recorder) -> int:
-	var avatar := _opened("res://scripts/core/avatar.gd")
+func _cats(Recorder: GDScript, canvas) -> int:
+	var avatar: GDScript = Recorder.open("res://scripts/core/avatar.gd")
 	var style: GDScript = load("res://scripts/world/biome_style.gd")
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	rng.seed = SEED
 	var looks: Array[int] = []
 	for coat in 16:
-		for head in HEADS:
+		for head in 4:
 			for wear in 5:
 				for pack in 4:
 					looks.append(coat | (head + 4) << 4 | wear << 8 | pack << 12)
 	# Номера шлемов скафандра и вариантов из будущих версий.
 	for i in 600:
 		looks.append(rng.randi_range(0, 0xFFFF))
-	file.store_16(looks.size())
+	canvas.out.put_u16(looks.size())
 	for look in looks:
 		var facing := 1 if rng.randf() < 0.5 else -1
 		var walk := rng.randf_range(0.0, 200.0)
@@ -110,17 +57,17 @@ func _cats(canvas: Recorder) -> int:
 		var apron := rng.randf() < 0.15
 		var apron_color := Color(rng.randf(), rng.randf(), rng.randf())
 
-		file.store_16(look)
-		file.store_8(1 if facing > 0 else 0)
+		canvas.out.put_u16(look)
+		canvas.out.put_u8(1 if facing > 0 else 0)
 		for value in [walk, breath, speed, hurt, share]:
-			file.store_double(value)
+			canvas.out.put_double(value)
 		for flag in [air, work, crouch, apron]:
-			file.store_8(int(flag))
+			canvas.out.put_u8(int(flag))
 		for color: Color in [tint, apron_color]:
-			for part in [color.r, color.g, color.b]:
-				file.store_float(part)
-		file.store_8(maxi(impostor, -1) + 1)
-		file.store_8(maxi(biome, -1) + 1)
+			for part in [color.r, color.g, color.b, color.a]:
+				canvas.out.put_float(part)
+		canvas.out.put_u8(maxi(impostor, -1) + 1)
+		canvas.out.put_u8(maxi(biome, -1) + 1)
 
 		var outfit: Dictionary = style.outfit(biomes[biome]).duplicate() if biome >= 0 else {}
 		if apron:
@@ -138,13 +85,13 @@ func _cats(canvas: Recorder) -> int:
 			lay = lay.duplicate()
 			avatar.squash(lay)
 		avatar.draw(canvas, lay, look, state)
-		_flush()
+		canvas.end_list()
 	return looks.size()
 
 
-func _shadows(canvas: Recorder) -> int:
+func _shadows(Recorder: GDScript, canvas) -> void:
 	var world: Node = root.get_node("World")
-	var shadow := _opened("res://scripts/core/ground_shadow.gd")
+	var shadow: GDScript = Recorder.open("res://scripts/core/ground_shadow.gd")
 	world.blind = true
 	world.biome = "snow"
 	world._generate_terrain(SEED)
@@ -155,8 +102,8 @@ func _shadows(canvas: Recorder) -> int:
 		for y in range(world.surface[x] - 5, world.surface[x] + 2):
 			if rng.randf() < 0.2:
 				world.tiles[y * world.W + x] = shapes[rng.randi_range(0, shapes.size() - 1)]
-	file.store_buffer(world.tiles)
-	file.store_16(SHADOWS)
+	canvas.out.put_data(world.tiles)
+	canvas.out.put_u16(SHADOWS)
 	for i in SHADOWS:
 		var x := rng.randf_range(-8.0, world.W * 16.0 + 8.0)
 		var ground: int = world.surface[clampi(int(x / 16.0), 0, world.W - 1)]
@@ -165,10 +112,9 @@ func _shadows(canvas: Recorder) -> int:
 			feet.y = roundf(feet.y / 16.0) * 16.0
 		var grounded := rng.randf() < 0.4
 		var width: float = [14.0, 14.0, 24.0, 7.0, 40.0][rng.randi_range(0, 4)]
-		file.store_float(feet.x)
-		file.store_float(feet.y)
-		file.store_8(int(grounded))
-		file.store_float(width)
+		canvas.out.put_float(feet.x)
+		canvas.out.put_float(feet.y)
+		canvas.out.put_u8(int(grounded))
+		canvas.out.put_float(width)
 		shadow.draw(canvas, feet, grounded, width)
-		_flush()
-	return SHADOWS
+		canvas.end_list()
