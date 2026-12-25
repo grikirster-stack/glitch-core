@@ -94,6 +94,9 @@ const CARGO_LOOK: float = 0.5
 ## и вдали от доски. Не глубже CARGO_REMIND_DEEP клеток: спустившегося за рудой не отзывать.
 const CARGO_REMIND: float = 60.0
 const CARGO_REMIND_DEEP: int = 6
+## Поднялся — столько секунд игры подряд наверху, прежде чем снова звать к доске: у входа в пещеру
+## глубина скачет с каждым прыжком (запись игры ребёнка 25.12.2026: пятнадцать смен цели за восемь минут).
+const CARGO_REMIND_UP: float = 10.0
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
 const CARGO_NAMES: int = 2
 ## Груз лежит в своём сундуке: вся недостача — карточка ведёт к нему не дальше CARGO_CHEST_FAR клеток, а
@@ -211,6 +214,10 @@ var _cargo_grew: float = -INF
 var _cargo_sum: Dictionary = {}
 ## Когда в последний раз выросла любая недобранная строка груза (Game.game_time).
 var _cargo_moved: float = 0.0
+## Когда герой в последний раз был глубоко (_cargo_deep, Game.game_time).
+var _cargo_down: float = -INF
+## С какой секунды игры стоит карточка «Докупи груз» (CargoBuy.card).
+var buy_card_at: float = -INF
 ## Строки груза, о которых уже сказано «хватит», и список, к которому это относится.
 var _cargo_told: Dictionary = {}
 var _cargo_list: int = 0
@@ -327,6 +334,8 @@ func reset_world() -> void:
 	_cargo_grew = -INF
 	_cargo_sum = {}
 	_cargo_moved = 0.0
+	_cargo_down = -INF
+	buy_card_at = -INF
 	_cargo_told = {}
 	_cargo_list = 0
 	_link_title = ""
@@ -619,8 +628,7 @@ func _cargo_carry() -> bool:
 func _cargo_waits() -> bool:
 	if Game.game_time - _cargo_moved < CARGO_REMIND:
 		return false
-	var here: Vector2i = World.world_to_cell(Game.player.global_position)
-	if here.y - World.surface[clampi(here.x, 0, World.W - 1)] > CARGO_REMIND_DEEP:
+	if _cargo_deep():
 		return false
 	for id in cargo_need:
 		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
@@ -632,10 +640,17 @@ func _cargo_waits() -> bool:
 ## Сколько секунд игры не росла ни одна недобранная строка груза. Под землёй — ноль: спустившегося за рудой
 ## к доске не зовём.
 func _cargo_idle() -> float:
+	return 0.0 if _cargo_deep() else Game.game_time - _cargo_moved
+
+
+## Герой под землёй — или поднялся только что (CARGO_REMIND_UP).
+func _cargo_deep() -> bool:
 	var here: Vector2i = World.world_to_cell(Game.player.global_position)
 	if here.y - World.surface[clampi(here.x, 0, World.W - 1)] > CARGO_REMIND_DEEP:
-		return 0.0
-	return Game.game_time - _cargo_moved
+		_cargo_down = Game.game_time
+		return true
+	var up: float = Game.game_time - _cargo_down
+	return up >= 0.0 and up < CARGO_REMIND_UP
 
 
 ## Что из рюкзака положить на склад: «Уголь ×20, Бревно ×19» — сначала то, чего хватает на всю
