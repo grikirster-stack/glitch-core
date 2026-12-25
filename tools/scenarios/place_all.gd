@@ -49,6 +49,8 @@ const E_KIND: Dictionary = {
 	"Neuron": "neuron",
 	# Экран: E открывает окно букв и точек; снимает только [X].
 	"Screen": "neuron",
+	# Памятник: E — отлить за рыбки или потереть нос; снимает только [X].
+	"Statue": "statue",
 	# Логика, набор 5: счётчик — E обнуляет, держать E — разобрать.
 	"Counter": "logic",
 	# Заводной котик: E у пульта открывает окно ленты; снимает только [X].
@@ -146,7 +148,7 @@ func _desktop_item(id: int) -> void:
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
 				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" or kind == "Bench" or kind == "Guard" \
 				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox" or kind == "Lumber" \
-				or kind == "Clockwork" or kind == "Screen":
+				or kind == "Clockwork" or kind == "Screen" or kind == "Statue":
 			return
 		_give(id)
 		await _rmb(cell)

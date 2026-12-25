@@ -10,7 +10,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
 		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud",
-		"FlowerLamp", "Cauldron", "Goal", "Hoop", "Dynamite", "AtomBomb", "Screen"]
+		"FlowerLamp", "Cauldron", "Goal", "Hoop", "Dynamite", "AtomBomb", "Screen", "Statue"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -73,6 +73,19 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 			# Самый широкий счёт.
 			m.set("score", Balance.GOAL_MAX)
 			out.append(m.logic_hint())
+		"Statue":
+			# Свой на каждой ступени, у готового — самый широкий счёт; чужой с длинным ником: пустой и отлитый.
+			var figure: CatStatue = m as CatStatue
+			figure.owner_uid = WormPets.uid_of(Game.player)
+			figure.rubs = CatStatue.RUBS_MAX
+			for lv in CatStatue.max_level() + 1:
+				figure.level = lv
+				out.append(figure.logic_hint())
+			figure.owner_uid = 1
+			figure.owner_nick = "Снежинка Мур"
+			for lv in [0, 1]:
+				figure.level = lv
+				out.append(figure.logic_hint())
 		"Hoop":
 			m.set("score", Balance.HOOP_MAX)
 			out.append(m.logic_hint())

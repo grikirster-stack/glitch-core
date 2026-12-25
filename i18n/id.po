@@ -491,6 +491,10 @@ msgid "Опора канатки"
 msgstr "Tiang kereta gantung"
 
 #: scripts/autoload/db.gd
+msgid "Памятник"
+msgstr "Patung"
+
+#: scripts/autoload/db.gd
 msgid "Панель"
 msgstr "Panel"
 
@@ -7045,6 +7049,10 @@ msgid "E у опоры с тросом в лапе — канат натянет
 msgstr "E di tiang sambil pegang kabel: kabel terentang ke tiang berikutnya"
 
 #: scripts/core/item_notes.gd
+msgid "E у памятника — отлить себя за рыбки из кошелька. Дальше — серебро, золото и радуга"
+msgstr "E di patung — cetak dirimu dengan ikan dari dompet. Lalu perak, emas, dan pelangi"
+
+#: scripts/core/item_notes.gd
 msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
 msgstr "E di oven: bahan diambil sendiri dari ransel. Pai matang dalam {oven_s} detik"
 
@@ -7982,6 +7990,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidian ada di dekat lava Negeri Lava: di tepi lautan lava dan lava di dalam"
 
 #: scripts/core/item_notes.gd
+msgid "Он похож на тебя: сменишь вид или рисунки в ателье — переоденется и памятник"
+msgstr "Mirip kamu: ganti penampilan atau gambar di atelier, patungnya ikut berganti"
+
+#: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Bola memantul dari papan dan ring. Tendang dan timang seperti bola; E dekat bola — ambil"
 
@@ -7992,6 +8004,10 @@ msgstr "Terbuka selama disinari. Untuk pintu otomatis dan kunci"
 #: scripts/core/item_notes.gd
 msgid "Отойдёшь на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
 msgstr "Pergi sejauh {stall_at} petak ({stall_self} dengan pekerja)? Pembeli datang hanya untuk isi peti"
+
+#: scripts/core/item_notes.gd
+msgid "Памятник самому себе: сначала бронзовый, потом серебряный, золотой и радужный"
+msgstr "Patung dirimu sendiri: mula-mula perunggu, lalu perak, emas, dan pelangi"
 
 #: scripts/core/item_notes.gd
 msgid "Память схемы: один импульс луча включает её, следующий — выключает"
@@ -8156,6 +8172,10 @@ msgstr "Pasang peti dalam {chest_cells} petak dari keranjang, pohon atau semak d
 #: scripts/core/item_notes.gd
 msgid "Поставь сундук не дальше {chest_cells} клеток от пенька: туда лесоруб несёт брёвна, семечки и плоды"
 msgstr "Pasang peti dalam {chest_cells} petak dari tunggul: kayu, biji, dan buah dibawa ke sana"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь у базы: нужна клетка и три пустые над ней. Отлитый памятник больше котика"
+msgstr "Taruh di dekat markas: perlu satu petak dan tiga petak kosong di atas. Lebih besar darimu"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь у воды: E — закинуть, поплавок нырнул — тяни. Работник рыбачит сам"
@@ -8404,6 +8424,10 @@ msgstr "Balok salju. Pembentuk mengubahnya jadi tanjakan dan lompatan ski"
 #: scripts/core/item_notes.gd
 msgid "Сноуборд из проката: едет как свой, но на срок — он виден в ячейке хотбара"
 msgstr "Snowboard sewaan: seperti punyamu, tapi berbatas waktu — lihat di bilah cepat"
+
+#: scripts/core/item_notes.gd
+msgid "Снял памятник — все рыбки вернулись в кошелёк. Гости могут потереть ему нос на удачу"
+msgstr "Ambil patungnya, semua ikan kembali ke dompet. Tamu boleh mengusap hidungnya biar mujur"
 
 #: scripts/core/item_notes.gd
 msgid "Ставится блоком земли. С камнем — горелка, с брёвнами — нора червя"
@@ -10632,6 +10656,10 @@ msgid "Лаву ведром не зачерпнуть: горячо! Её ос�
 msgstr "Lava tak bisa diciduk ember: panas! Air mendinginkannya — tuang seember penuh ke lava."
 
 #: scripts/entities/player.gd
+msgid "Металл ещё остывает — подожди чуть-чуть"
+msgstr "Logamnya masih mendingin — tunggu sebentar"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Метка базы перенесена на этот сундук."
 msgstr "Penanda markas dipindah ke peti ini."
@@ -10723,6 +10751,10 @@ msgstr "Tiang butuh ruang: satu petak dan dua petak kosong di atasnya"
 #: scripts/entities/player.gd
 msgid "Отсчёт уже идёт"
 msgstr "Hitungan mundur sudah berjalan"
+
+#: scripts/entities/player.gd
+msgid "Памятнику нужно место: клетка и ещё три над ней — пустые"
+msgstr "Patung perlu tempat: satu petak dan tiga lagi di atasnya, kosong"
 
 #: scripts/entities/player.gd
 msgid "Пересекается с героем"
@@ -11135,6 +11167,7 @@ msgid "глава журнала, чертёж и подарок"
 msgstr "bab jurnal, rancangan, dan hadiah"
 
 #: scripts/entities/player.gd
+#: scripts/machines/cat_statue.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/mail_pad.gd
 #: scripts/machines/ski_rental.gd
@@ -11574,6 +11607,106 @@ msgstr "Tungku pembakar penuh: %d dari %d."
 #: scripts/machines/burner.gd
 msgid "Топливо загружено: %s луч, в топке %d из %d.%s"
 msgstr "Bahan bakar dimuat: sinar %s, tungku %d dari %d.%s"
+
+#: scripts/machines/cat_statue.gd
+msgid "%s трёт нос твоему памятнику — на удачу. Уже %d!"
+msgstr "%s mengusap hidung patungmu — biar mujur. Sudah %d!"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — отлить себя из бронзы: %s"
+msgstr "[E] — cetak dirimu dari perunggu: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — перелить в золото: %s"
+msgstr "[E] — cetak ulang jadi emas: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — перелить в серебро: %s"
+msgstr "[E] — cetak ulang jadi perak: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — потереть себе нос · гости тёрли: %d"
+msgstr "[E] — usap hidungmu · oleh tamu: %d"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — сделать радужным: %s"
+msgstr "[E] — jadikan pelangi: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "Говорят, теперь клюнет крупная рыбка"
+msgstr "Katanya sekarang ikan besar akan menggigit"
+
+#: scripts/machines/cat_statue.gd
+msgid "Золото! Блестит на весь двор"
+msgstr "Emas! Kilaunya sampai seluruh halaman"
+
+#: scripts/machines/cat_statue.gd
+msgid "Котик %s · [E] — потереть нос"
+msgstr "Kucing %s · [E] — usap hidungnya"
+
+#: scripts/machines/cat_statue.gd
+msgid "Нос блестит ещё ярче"
+msgstr "Hidungnya makin berkilau"
+
+#: scripts/machines/cat_statue.gd
+msgid "Нос тёплый. К удаче!"
+msgstr "Hidungnya hangat. Tanda mujur!"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник отлит из бронзы. Похож!"
+msgstr "Patungnya jadi dari perunggu. Mirip!"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник переплавлен: %s — снова в кошельке"
+msgstr "Patung dilebur: %s kembali ke dompet"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник подмигнул. Или показалось?"
+msgstr "Patungnya berkedip. Atau cuma perasaan?"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятнику не щекотно. А тебе?"
+msgstr "Patungnya tidak geli. Kalau kamu?"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент"
+msgstr "Alas patung kosong"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент · %s ещё копит"
+msgstr "Alas kosong · %s masih menabung"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент: %s ещё копит рыбки на памятник"
+msgstr "Alas kosong: %s masih menabung ikan untuk patungnya"
+
+#: scripts/machines/cat_statue.gd
+msgid "Радужный! Ночью он светится сам"
+msgstr "Pelangi! Malam hari ia menyala sendiri"
+
+#: scripts/machines/cat_statue.gd
+msgid "Серебро! Памятник вырос вдвое"
+msgstr "Perak! Patungnya jadi dua kali lebih besar"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь бронзовый памятник"
+msgstr "%s sekarang punya patung perunggu"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь золотой памятник!"
+msgstr "%s sekarang punya patung emas!"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь радужный памятник!"
+msgstr "%s sekarang punya patung pelangi!"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь серебряный памятник"
+msgstr "%s sekarang punya patung perak"
+
+#: scripts/machines/cat_statue.gd
+msgid "Это памятник котика %s"
+msgstr "Ini patung milik %s"
 
 #: scripts/machines/cauldron.gd
 msgid "Было: {pot} — верных {hits} из 3"
@@ -25254,6 +25387,10 @@ msgid "Нажми на карточку"
 msgstr "Ketuk kartunya"
 
 #: scripts/world/farm_goal.gd
+msgid "Накопай камня"
+msgstr "Gali batu"
+
+#: scripts/world/farm_goal.gd
 msgid "Научи работника"
 msgstr "Latih pekerja"
 
@@ -25266,8 +25403,24 @@ msgid "Нужное лежит на земле · лишнее возьми в �
 msgstr "Ada di tanah · ambil barang berlebih di ransel dan ketuk “lempar”"
 
 #: scripts/world/farm_goal.gd
+msgid "Отлей памятник"
+msgstr "Cetak patungmu"
+
+#: scripts/world/farm_goal.gd
+msgid "Памятник тебе"
+msgstr "Patung dirimu"
+
+#: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
 msgstr "Tunggul menunggu peti"
+
+#: scripts/world/farm_goal.gd
+msgid "Перелей памятник в золото"
+msgstr "Cetak ulang patung jadi emas"
+
+#: scripts/world/farm_goal.gd
+msgid "Перелей памятник в серебро"
+msgstr "Cetak ulang patung jadi perak"
 
 #: scripts/world/farm_goal.gd
 msgid "Подбери вещь с земли"
@@ -25288,6 +25441,10 @@ msgstr "Pasang celengan di dekat pekerja"
 #: scripts/world/farm_goal.gd
 msgid "Поставь корзину у деревьев"
 msgstr "Pasang keranjang di dekat pohon"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь памятник у базы"
+msgstr "Taruh patung di dekat markas"
 
 #: scripts/world/farm_goal.gd
 msgid "Поставь почтовую площадку у базы"
@@ -25351,6 +25508,14 @@ msgid "Сделай медный слиток"
 msgstr "Buat batang tembaga"
 
 #: scripts/world/farm_goal.gd
+msgid "Сделай памятник"
+msgstr "Buat patung"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай памятник радужным"
+msgstr "Jadikan patungnya pelangi"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай почтовую площадку"
 msgstr "Buat landasan pos"
 
@@ -25382,6 +25547,10 @@ msgstr "Kumpulkan bunga"
 #: scripts/world/farm_goal.gd
 msgid "Соседи зовут на ярмарку"
 msgstr "Tetangga mengajakmu ke bazar"
+
+#: scripts/world/farm_goal.gd
+msgid "Стоит %d, а в кошельке у тебя %d. Снимешь — рыбки вернутся"
+msgstr "Harganya %d, di dompetmu ada %d. Kalau diambil, ikannya kembali"
 
 #: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"

@@ -491,6 +491,10 @@ msgid "Опора канатки"
 msgstr "Cable pylon"
 
 #: scripts/autoload/db.gd
+msgid "Памятник"
+msgstr "Statue"
+
+#: scripts/autoload/db.gd
 msgid "Панель"
 msgstr "Panel"
 
@@ -7052,6 +7056,10 @@ msgid "E у опоры с тросом в лапе — канат натянет
 msgstr "E at a pylon with the cable in your paw stretches it to the next pylon"
 
 #: scripts/core/item_notes.gd
+msgid "E у памятника — отлить себя за рыбки из кошелька. Дальше — серебро, золото и радуга"
+msgstr "E at the statue — cast yourself for fish from your wallet. Then silver, gold and rainbow"
+
+#: scripts/core/item_notes.gd
 msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
 msgstr "E at the oven takes what is needed from your backpack. A pie bakes for {oven_s} seconds"
 
@@ -7989,6 +7997,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidian forms by Lava Land lava: on lava sea shores and by lava deep down"
 
 #: scripts/core/item_notes.gd
+msgid "Он похож на тебя: сменишь вид или рисунки в ателье — переоденется и памятник"
+msgstr "It looks like you: change your look or your drawings in the atelier and it changes too"
+
+#: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Bounces off the backboard and rim. Kick and juggle it like the ball; E nearby picks it up"
 
@@ -7999,6 +8011,10 @@ msgstr "Open while a beam shines on it. For automatic doors and locks"
 #: scripts/core/item_notes.gd
 msgid "Отойдёшь на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
 msgstr "Away by {stall_at} blocks ({stall_self} with workers)? Shoppers come only for what is in the chest"
+
+#: scripts/core/item_notes.gd
+msgid "Памятник самому себе: сначала бронзовый, потом серебряный, золотой и радужный"
+msgstr "A statue of yourself: bronze first, then silver, gold and rainbow"
 
 #: scripts/core/item_notes.gd
 msgid "Память схемы: один импульс луча включает её, следующий — выключает"
@@ -8163,6 +8179,10 @@ msgstr "Put a chest within {chest_cells} blocks of the basket, and trees or bush
 #: scripts/core/item_notes.gd
 msgid "Поставь сундук не дальше {chest_cells} клеток от пенька: туда лесоруб несёт брёвна, семечки и плоды"
 msgstr "Put a chest within {chest_cells} blocks of the stump: logs, seeds and fruit go there"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь у базы: нужна клетка и три пустые над ней. Отлитый памятник больше котика"
+msgstr "Place it by the base: it needs one cell and three empty ones above. It grows bigger than you"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь у воды: E — закинуть, поплавок нырнул — тяни. Работник рыбачит сам"
@@ -8411,6 +8431,10 @@ msgstr "A snow block. The shaper turns it into ramps and ski jumps"
 #: scripts/core/item_notes.gd
 msgid "Сноуборд из проката: едет как свой, но на срок — он виден в ячейке хотбара"
 msgstr "A rented snowboard: like your own, but for a while — the time is in the hotbar"
+
+#: scripts/core/item_notes.gd
+msgid "Снял памятник — все рыбки вернулись в кошелёк. Гости могут потереть ему нос на удачу"
+msgstr "Pick it up and all the fish return to your wallet. Guests can rub its nose for luck"
 
 #: scripts/core/item_notes.gd
 msgid "Ставится блоком земли. С камнем — горелка, с брёвнами — нора червя"
@@ -10640,6 +10664,10 @@ msgid "Лаву ведром не зачерпнуть: горячо! Её ос�
 msgstr "You can't scoop lava with a bucket: too hot! Water cools it — pour a full bucket on the lava."
 
 #: scripts/entities/player.gd
+msgid "Металл ещё остывает — подожди чуть-чуть"
+msgstr "The metal is still cooling — wait a moment"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Метка базы перенесена на этот сундук."
 msgstr "The base marker is now on this chest."
@@ -10731,6 +10759,10 @@ msgstr "A pylon needs room: a square and two more above it — empty"
 #: scripts/entities/player.gd
 msgid "Отсчёт уже идёт"
 msgstr "The countdown is already on"
+
+#: scripts/entities/player.gd
+msgid "Памятнику нужно место: клетка и ещё три над ней — пустые"
+msgstr "The statue needs room: one cell and three more above it, all empty"
 
 #: scripts/entities/player.gd
 msgid "Пересекается с героем"
@@ -11143,6 +11175,7 @@ msgid "глава журнала, чертёж и подарок"
 msgstr "a journal chapter, a blueprint and a gift"
 
 #: scripts/entities/player.gd
+#: scripts/machines/cat_statue.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/mail_pad.gd
 #: scripts/machines/ski_rental.gd
@@ -11586,6 +11619,106 @@ msgstr "The burner's firebox is full: %d of %d."
 #: scripts/machines/burner.gd
 msgid "Топливо загружено: %s луч, в топке %d из %d.%s"
 msgstr "Fuel loaded: %s beam, firebox %d of %d.%s"
+
+#: scripts/machines/cat_statue.gd
+msgid "%s трёт нос твоему памятнику — на удачу. Уже %d!"
+msgstr "%s is rubbing your statue's nose — for luck. %d so far!"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — отлить себя из бронзы: %s"
+msgstr "[E] — cast yourself in bronze: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — перелить в золото: %s"
+msgstr "[E] — recast in gold: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — перелить в серебро: %s"
+msgstr "[E] — recast in silver: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — потереть себе нос · гости тёрли: %d"
+msgstr "[E] — rub your nose · guests rubbed it: %d"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — сделать радужным: %s"
+msgstr "[E] — make it rainbow: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "Говорят, теперь клюнет крупная рыбка"
+msgstr "They say a big fish will bite now"
+
+#: scripts/machines/cat_statue.gd
+msgid "Золото! Блестит на весь двор"
+msgstr "Gold! It shines across the whole yard"
+
+#: scripts/machines/cat_statue.gd
+msgid "Котик %s · [E] — потереть нос"
+msgstr "Kitty %s · [E] — rub the nose"
+
+#: scripts/machines/cat_statue.gd
+msgid "Нос блестит ещё ярче"
+msgstr "The nose shines even brighter"
+
+#: scripts/machines/cat_statue.gd
+msgid "Нос тёплый. К удаче!"
+msgstr "The nose is warm. Good luck!"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник отлит из бронзы. Похож!"
+msgstr "Cast in bronze. It looks just like you!"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник переплавлен: %s — снова в кошельке"
+msgstr "Statue melted down: %s back in your wallet"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник подмигнул. Или показалось?"
+msgstr "The statue winked. Or did it?"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятнику не щекотно. А тебе?"
+msgstr "The statue isn't ticklish. Are you?"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент"
+msgstr "Empty pedestal"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент · %s ещё копит"
+msgstr "Empty pedestal · %s is still saving up"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент: %s ещё копит рыбки на памятник"
+msgstr "Empty pedestal: %s is still saving fish for the statue"
+
+#: scripts/machines/cat_statue.gd
+msgid "Радужный! Ночью он светится сам"
+msgstr "Rainbow! It glows by itself at night"
+
+#: scripts/machines/cat_statue.gd
+msgid "Серебро! Памятник вырос вдвое"
+msgstr "Silver! The statue is twice as big"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь бронзовый памятник"
+msgstr "%s now has a bronze statue"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь золотой памятник!"
+msgstr "%s now has a golden statue!"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь радужный памятник!"
+msgstr "%s now has a rainbow statue!"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь серебряный памятник"
+msgstr "%s now has a silver statue"
+
+#: scripts/machines/cat_statue.gd
+msgid "Это памятник котика %s"
+msgstr "This is %s's statue"
 
 #: scripts/machines/cauldron.gd
 msgid "Было: {pot} — верных {hits} из 3"
@@ -25276,6 +25409,10 @@ msgid "Нажми на карточку"
 msgstr "Tap the card"
 
 #: scripts/world/farm_goal.gd
+msgid "Накопай камня"
+msgstr "Dig some stone"
+
+#: scripts/world/farm_goal.gd
 msgid "Научи работника"
 msgstr "Train a worker"
 
@@ -25288,8 +25425,24 @@ msgid "Нужное лежит на земле · лишнее возьми в �
 msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
 
 #: scripts/world/farm_goal.gd
+msgid "Отлей памятник"
+msgstr "Cast the statue"
+
+#: scripts/world/farm_goal.gd
+msgid "Памятник тебе"
+msgstr "A statue of you"
+
+#: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
 msgstr "Stump needs a chest"
+
+#: scripts/world/farm_goal.gd
+msgid "Перелей памятник в золото"
+msgstr "Recast the statue in gold"
+
+#: scripts/world/farm_goal.gd
+msgid "Перелей памятник в серебро"
+msgstr "Recast the statue in silver"
 
 #: scripts/world/farm_goal.gd
 msgid "Подбери вещь с земли"
@@ -25310,6 +25463,10 @@ msgstr "Place a fish bank near workers"
 #: scripts/world/farm_goal.gd
 msgid "Поставь корзину у деревьев"
 msgstr "Place a basket near trees"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь памятник у базы"
+msgstr "Place the statue by the base"
 
 #: scripts/world/farm_goal.gd
 msgid "Поставь почтовую площадку у базы"
@@ -25373,6 +25530,14 @@ msgid "Сделай медный слиток"
 msgstr "Craft a copper ingot"
 
 #: scripts/world/farm_goal.gd
+msgid "Сделай памятник"
+msgstr "Make a statue"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай памятник радужным"
+msgstr "Make the statue rainbow"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай почтовую площадку"
 msgstr "Craft a mail pad"
 
@@ -25404,6 +25569,10 @@ msgstr "Gather flowers"
 #: scripts/world/farm_goal.gd
 msgid "Соседи зовут на ярмарку"
 msgstr "Neighbors invite you to the fair"
+
+#: scripts/world/farm_goal.gd
+msgid "Стоит %d, а в кошельке у тебя %d. Снимешь — рыбки вернутся"
+msgstr "It costs %d, you have %d in your wallet. Pick it up and the fish come back"
 
 #: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"

@@ -5665,7 +5665,7 @@ func _mouse_raw(btn: int) -> bool:
 ## пустой лапой разбирает постройку, а палец на рычаге — не разбор).
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_GIFT, ET_PHAROS,
-		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_LOAD,
+		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_STATUE, ET_LOAD,
 		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME, ET_HEIST]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
 const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
@@ -6635,6 +6635,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify("Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно", Color(1.0, 0.6, 0.5))
 			return
+		if kind == "Statue" and not CatStatue.room_ok(cell):
+			if fresh:
+				_notify("Памятнику нужно место: клетка и ещё три над ней — пустые", Color(1.0, 0.6, 0.5))
+			return
 		if kind == "SkiRental" and SkiRental.limit_denial() != "":
 			if fresh:
 				_notify(SkiRental.limit_denial(), Color(1.0, 0.6, 0.5), IDs.I.SKI_RENTAL)
@@ -7233,6 +7237,7 @@ const ET_RENTAL: String = "rental"              ## прокат курорта: 
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
 const ET_CONSOLE: String = "console"            ## пульт заводного котика: E — окно ленты (решает свой герой)
 const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
+const ET_STATUE: String = "statue"              ## памятник: E — отлить за рыбки или потереть нос
 const ET_HEIST: String = "heist"                ## копилка соседа ночью вражды: E — снять рыбку, пока замок погас (FairHeist)
 const ET_BALL: String = "ball"                  ## мячик: E — забрать в рюкзак (ADR-022)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка, верстак: E — погладить работника, узнать, чем занят; у своего верстака и тележки — окно образца (SamplePanel)
@@ -7638,6 +7643,10 @@ func _local_interaction_input() -> void:
 			_pail_grow(tgk["node"] as FishPail)
 		else:
 			_pail_put(tgk["node"] as FishPail)
+	elif tgk.get("kind") == ET_STATUE:
+		_e_took = true
+		_e_used = true
+		_statue(tgk["node"] as CatStatue)
 
 
 ## Копилка хозяйства: рыбки — из своего кошелька (он в профиле игрока), копилку считает
@@ -7673,6 +7682,40 @@ func _pail_put(m: FishPail) -> void:
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
 	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))
+
+
+## Памятник: свой, пока есть что отлить, — следующая ступень за рыбки из кошелька; готовый и чужой —
+## потереть нос. Ступень меняет хост (CatStatue.cast): отказал — рыбки назад.
+func _statue(m: CatStatue) -> void:
+	if m == null or not is_instance_valid(m):
+		return
+	if not m.mine(self) or m.level >= CatStatue.max_level():
+		if net_role == NetRole.OWNER:
+			InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": CatStatue.ACT_RUB, "arg": 0}, Callable())
+		else:
+			m.rub(self)
+		return
+	var cost: int = m.next_price()
+	var stage: int = m.level + 1
+	var account: String = Game.fish_account()
+	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
+	if not free:
+		if not Profile.spend_fish(cost, "", account):
+			_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
+					FishPail.fishes_word(cost), Game.wallet()]), Color(1.0, 0.75, 0.55))
+			return
+		PlayDiary.paid(cost, "statue")
+	var refused: Callable = func() -> void:
+		if not free:
+			_fish_back(cost, account, "statue")
+		_notify("Металл ещё остывает — подожди чуть-чуть", Color(1.0, 0.75, 0.55))
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": CatStatue.ACT_CAST, "arg": stage},
+				func(ok: bool, _text: String) -> void:
+					if not ok:
+						refused.call())
+	elif not m.cast(self, stage, 0 if free else cost):
+		refused.call()
 
 
 ## Хост отказал или вещь не выдали: рыбки назад в кошелёк, и в дневнике прогона трата снята.
@@ -8510,6 +8553,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is FishPail and d < E_MACHINE:
 			# Копилка (docs/workers.md): E — положить рыбки из своего кошелька. Снять — [X].
 			tg["kind"] = ET_PAIL
+		elif m is CatStatue and d < E_MACHINE:
+			# Памятник: E — отлить следующую ступень за свои рыбки, у чужого — потереть нос. Снять — [X].
+			tg["kind"] = ET_STATUE
 		elif m is Workplace and d < E_MACHINE:
 			# Рабочее место: E — погладить работника и узнать, чем он занят. Снять — [X]:
 			# удержание E не разбирает, чтобы работник не съехал случайно.
@@ -8721,7 +8767,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			_open_chest(tg["node"])
 			_e_used = true
 			return
-		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_SCHEME:
+		ET_STORAGE, ET_GONDOLA, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_STATUE, ET_SCHEME:
 			# Окно склада и гондолу (сесть, выйти) решает вид героя: здесь E только
 			# занята, чтобы удержание не разобрало доску или опору рядом.
 			_e_used = true
@@ -9017,6 +9063,8 @@ func _dismantle(m: MachineBase) -> void:
 	var count: int = (m as FishPail).level if m is FishPail else 1
 	if m is FishPail:
 		(m as FishPail).loot(self)   # ничья копилка (хозяин не вернулся в срок): рыбки — тому, кто снял
+	elif m is CatStatue:
+		(m as CatStatue).loot(self)
 	var item: int = m.dismantle()
 	if item == IDs.I.NONE:
 		return
@@ -11011,7 +11059,7 @@ func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	if m is MachineBase:
 		(m as MachineBase).placed_by = WormPets.uid_of(self)
 	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall or m is MailPad \
-			or m is LightBud:
+			or m is LightBud or m is CatStatue:
 		m.stamp(self)
 		return
 	if (kind != "Chest" and kind != "RequestBox" and kind != "OrderBox") or m == null or not (m is Chest):
