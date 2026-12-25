@@ -1,20 +1,21 @@
 extends ScenarioBase
 ## Розыгрыш: склянка зелья (docs/adr/0029-cauldron.md, § 19, этап К4): зелье края перелить в пустую
-## склянку и бросить в друга — брызги ненадолго превращают того, кого задели.
+## склянку и бросить в друга — брызги заколдуют того, кого задели. Как расколдоваться и что выходит
+## из двух зелий — сценарий potion_mix (§ 24).
 ##  * восемь склянок — по зелью каждого края: бросают, как склянку воды; описание с тем, кем станет
-##    облитый, «где взять» и шаги с числом секунд; не еда, в лавках и на прилавке их нет;
+##    облитый, «где взять» и шаги с «Расколдунчиком»; не еда, в лавках и на прилавке их нет;
 ##  * рецепт «зелье + пустая склянка» в разделе «Хозяйство»: строка появляется с самим зельем, а не
 ##    с пустой склянкой; из зелья и склянки в рюкзаке выходит склянка зелья;
 ##  * склянка зелья в лапе — подсказка «облить друга»;
 ##  * бросил в друга — склянка разбилась о него, друг — мышка на Balance.PRANK_TIME секунд, вода не
 ##    льётся, бросивший не превратился, склянка ушла из рюкзака;
 ##  * облили героя — он мышка и слышит, кто его разыграл;
-##  * себя брызги не берут; уже превращённого — тоже, а зелье пропадает;
+##  * себя брызги не берут; того, кто уже под этим зельем, — тоже;
 ##  * брызги — не дальше Balance.PRANK_SPLASH от коробки героя: рядом — превратился, в трёх
 ##    клетках — нет;
-##  * каждое из восьми зелий — своё превращение, срок — короткий;
+##  * каждое из восьми зелий — своё превращение, срок — у чар свой (страховка);
 ##  * по сети: в строке склянки — что в ней (байт цветов), у марионетки брызги того же цвета; форма
-##    облитого — с битом «короткий срок», у владельца срок тоже короткий, у выпитого — полный;
+##    облитого — с битом «заколдован», у владельца срок чар, у выпитого — срок зелья;
 ##  * срок вышел — снова котик; следующее выпитое зелье — на полный срок.
 ## Зал вырезан в камне в глубине: длинный ровный пол.
 
@@ -87,11 +88,12 @@ func _items() -> void:
 		var id: int = Brew.flask_of(int(potion))
 		var steps: PackedStringArray = ItemNotes.howto(id)
 		if not ItemNotes.about(id).contains(String(FORMS[potion])) or not ItemNotes.how_to_get(id).contains("склянка") \
-				or steps.size() < 3 or not " ".join(steps).contains("%d секунд" % int(Balance.PRANK_TIME)):
+				or steps.size() < 3 or not " ".join(steps).contains("Расколдунчик"):
 			notes.append(DB.item_name(id))
-	ok("у каждой склянки — кем станет облитый, «где взять» (зелье и склянка) и шаги с числом секунд", notes.is_empty(),
+	ok("у каждой склянки — кем станет облитый, «где взять» (зелье и склянка) и шаги с «Расколдунчиком»", notes.is_empty(),
 			str(notes))
-	ok("розыгрыш короче выпитого зелья", Balance.PRANK_TIME > 0.0 and Balance.PRANK_TIME < Balance.POTION_TIME)
+	ok("чары держатся дольше выпитого зелья — на «Расколдунчик» времени хватит, — но проходят и сами",
+			Balance.PRANK_TIME > Balance.POTION_TIME and Balance.PRANK_TIME <= 120.0)
 
 
 func _reveal() -> void:
@@ -151,7 +153,7 @@ func _throw_at_friend() -> void:
 			and friend.pranks_got == 1 and WaterFlask.pranked == pranked0 + 1 and not player.transformed()
 			and player.inv.count_of(IDs.I.FLASK_MOUSE) == 2,
 			"мышка %s, срок %.1f, склянок %d" % [friend.is_mouse(), friend.mouse_t, player.inv.count_of(IDs.I.FLASK_MOUSE)])
-	ok("в пакетах облитого — форма «мышка» с битом короткого срока", friend.net_form() == (Player.FORM_MOUSE | NetCodec.FORM_SHORT)
+	ok("в пакетах облитого — форма «мышка» с битом «заколдован»", friend.net_form() == (Player.FORM_MOUSE | NetCodec.FORM_SHORT)
 			and friend.prank_short, str(friend.net_form()))
 	_free_friends()
 
@@ -168,9 +170,11 @@ func _got_pranked() -> void:
 	await wait(0.1)
 	ok("друг облил героя — герой мышка на срок розыгрыша, друг — нет", got and player.mouse_t <= Balance.PRANK_TIME
 			and player.pranks_got >= 1 and not friend.transformed(), "срок %.1f" % player.mouse_t)
-	ok("герою сказано, кто его разыграл и на сколько", note_has("Розыгрыш от Аня") and note_has("ты мышка")
-			and note_has("%d секунд" % int(Balance.PRANK_TIME)), _notes())
-	ok("плашка мышки считает короткий срок", absi(_hint_seconds() - ceili(player.mouse_t)) <= 1
+	ok("герою сказано, кто его разыграл, чем расколдоваться и когда чары пройдут сами", note_has("Розыгрыш от Аня")
+			and note_has("ты мышка") and note_has("Расколдунчик")
+			and note_has("через %d с" % int(Balance.PRANK_TIME)), _notes())
+	await wait(0.3)
+	ok("плашка считает срок чар", absi(_hint_seconds() - ceili(player.mouse_t)) <= 1
 			and _hint_seconds() <= int(Balance.PRANK_TIME), UI.hud.hint_text)
 	_free_friends()
 	await _stand(HERO)
@@ -196,10 +200,15 @@ func _already() -> void:
 	var friend: Player = await _friend(HERO + 5, "Аня")
 	friend.snail_begin()
 	var pranked0: int = WaterFlask.pranked
+	_splash_at(IDs.I.MUSHROOM_POTION, friend.global_position)
+	await wait(0.1)
+	ok("улитку тем же грибным зельем не заколдовать: она под ним и так", friend.is_snail() and friend.mix_head == 0
+			and not friend.cursed() and WaterFlask.pranked == pranked0 and friend.pranks_got == 0)
 	_splash_at(IDs.I.MOUSE_POTION, friend.global_position)
 	await wait(0.1)
-	ok("уже превращённого брызги не берут: улитка осталась улиткой, мышкой не стала", friend.is_snail()
-			and not friend.is_mouse() and WaterFlask.pranked == pranked0 and friend.pranks_got == 0)
+	ok("другое зелье смешалось: и улитка, и мышка разом", WaterFlask.pranked == pranked0 + 1 and friend.cursed()
+			and [friend.body_kind(), friend.mix_head] in [[PotionMix.SNAIL, PotionMix.MOUSE],
+			[PotionMix.MOUSE, PotionMix.SNAIL]], "тело %d, голова %d" % [friend.body_kind(), friend.mix_head])
 	_free_friends()
 
 
@@ -254,7 +263,7 @@ func _each_kind() -> void:
 		if not right or left > Balance.PRANK_TIME or left < Balance.PRANK_TIME - 1.0 or not friend.prank_short:
 			bad.append("%s: %.1f" % [DB.item_name(int(potion)), left])
 		_free_friends()
-	ok("каждое зелье — своё превращение: мышка, саламандра, пингвин, крот, улитка, мячик, белка, ящерица — на короткий срок",
+	ok("каждое зелье — своё превращение: мышка, саламандра, пингвин, крот, улитка, мячик, белка, ящерица — на срок чар",
 			bad.is_empty(), str(bad))
 
 
@@ -276,7 +285,7 @@ func _net() -> void:
 			and WaterFlask.puppet(Vector2.ZERO, 8).liquid() == WaterFlask.WATER, str(wire))
 	flask.free()
 	puppet.free()
-	# Владелец и марионетка: бит короткого срока — срок розыгрыша, без него — срок выпитого зелья.
+	# Владелец и марионетка: бит «заколдован» — срок чар, без него — срок выпитого зелья.
 	await _stand(HERO)
 	var own: Dictionary = player.net_own(0, 0, false)
 	own["form"] = Player.FORM_BALL | NetCodec.FORM_SHORT
@@ -288,7 +297,7 @@ func _net() -> void:
 	player._net_apply_form(Player.FORM_BALL)
 	var full_t: float = player.ball_t
 	player._net_apply_form(0)
-	ok("форма из пакета с битом короткого срока — срок розыгрыша, без бита — срок зелья",
+	ok("форма из пакета с битом «заколдован» — срок чар, без бита — срок зелья",
 			back == (Player.FORM_BALL | NetCodec.FORM_SHORT) and is_equal_approx(short_t, Balance.PRANK_TIME) and short_flag
 			and is_equal_approx(full_t, Balance.POTION_TIME) and not player.prank_short,
 			"с битом %.1f, без %.1f" % [short_t, full_t])
@@ -309,13 +318,13 @@ func _ends() -> void:
 	player.snail_t = 0.3
 	var over: bool = await wait_until(func() -> bool: return not player.is_snail(), 2.0)
 	await wait(0.1)
-	ok("срок розыгрыша вышел — снова котик, короткого срока больше нет", was_short and over and not player.prank_short
+	ok("срок чар вышел — снова котик, чар больше нет", was_short and over and not player.prank_short
 			and player.net_form() == 0 and note_has("снова котик"), _notes())
 	await _stand(HERO)
 	_hand(IDs.I.CITY_POTION, 1)
 	aim(player.global_position + Vector2(60.0, -60.0))
 	await _rmb()
-	ok("следующее выпитое зелье — на полный срок и без бита короткого срока", player.is_ball()
+	ok("следующее выпитое зелье — на свой срок и без чар", player.is_ball()
 			and player.ball_t > Balance.POTION_TIME - 1.0 and player.net_form() == Player.FORM_BALL,
 			"срок %.1f, форма %d" % [player.ball_t, player.net_form()])
 	player.ball_reset()
@@ -367,7 +376,7 @@ func _stand(col: int) -> void:
 	player.squirrel_reset()
 	player.lizard_reset()
 	player.bird_end()
-	player.prank_short = false
+	player._prank_tick()   # чар и головы смеси больше нет
 	player.hp = Player.MAX_HP
 	player.invuln = 1.0e9
 	stand_at_cell(Vector2i(_x0 + col, _row - 1))
@@ -389,7 +398,7 @@ func _hand(id: int, n: int) -> void:
 
 
 func _take_all() -> void:
-	var ids: Array = [IDs.I.FLASK, IDs.I.FLASK_WATER, IDs.I.CITY_POTION]
+	var ids: Array = [IDs.I.FLASK, IDs.I.FLASK_WATER, IDs.I.CITY_POTION, IDs.I.CURE_CANDY]
 	ids.append_array(Brew.FLASK_POTIONS)
 	for potion in Brew.FLASK_POTIONS:
 		ids.append(Brew.flask_of(int(potion)))

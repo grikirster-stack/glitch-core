@@ -9,5 +9,8 @@ pub mod episode;
 pub mod flight_beam;
 pub mod godot;
 pub mod legacy_save;
+pub mod lore;
 pub mod profile;
+mod rng;
 pub mod terrain;
+pub mod worldgen;
