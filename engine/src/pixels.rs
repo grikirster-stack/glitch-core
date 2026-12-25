@@ -97,8 +97,8 @@ pub trait Grid {
                 .map(|(a, b)| a.x() + (middle - a.y()) / (b.y() - a.y()) * (b.x() - a.x()))
                 .collect();
             cuts.sort_by(f64::total_cmp);
-            for pair in cuts.chunks_exact(2) {
-                self.span(y, ceil(pair[0] - 0.5), floor(pair[1] - 0.5), color);
+            for &[from, to] in cuts.as_chunks().0 {
+                self.span(y, ceil(from - 0.5), floor(to - 0.5), color);
             }
         }
     }

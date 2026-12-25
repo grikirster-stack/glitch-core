@@ -3,7 +3,7 @@ use mur_glitch_core::{
     body::Space,
     canvas::{Canvas, Draw, Rect},
     cat::{self, Gait, Look, Mood, Outfit, Pose},
-    catalog::Catalog,
+    catalog::{Catalog, Rgba},
     hero::{Hero, Keys, Traits},
     math::Vec2,
     shadow,
@@ -24,11 +24,18 @@ fn pose(facing: i32) -> Pose {
     }
 }
 
+/// Котик и тень сложены из одних прямоугольников.
+fn rects(canvas: &Canvas) -> impl Iterator<Item = (Rect, Rgba)> + '_ {
+    canvas.list.iter().map(|draw| match *draw {
+        Draw::Rect(rect, color) => (rect, color),
+        Draw::Picture { .. } => panic!("картинка в рисунке котика"),
+    })
+}
+
 fn drawn(look: u16, pose: &Pose, outfit: &Outfit) -> Vec<Rect> {
     let mut canvas = Canvas::default();
     cat::draw(&mut canvas, Look(look), pose, &Mood::default(), outfit);
-    let rects = canvas.list.iter().map(|&Draw::Rect(rect, _)| rect);
-    rects.collect()
+    rects(&canvas).map(|(rect, _)| rect).collect()
 }
 
 #[test]
@@ -42,7 +49,7 @@ fn drawing_keeps_the_commands_checked_against_godot() {
             cat::draw(&mut canvas, Look(look), &pose(1), &mood, &outfit);
         }
     }
-    let bits = canvas.list.iter().flat_map(|&Draw::Rect(rect, color)| {
+    let bits = rects(&canvas).flat_map(|(rect, color)| {
         let Rect { x, y, w, h } = rect;
         [x, y, w, h, color.r, color.g, color.b, color.a]
     });
@@ -119,8 +126,7 @@ fn shadow_stays_on_the_ground_shrinks_and_stops_at_the_ledge() {
     let strips = |x: f64, y: f64, grounded: bool| -> Vec<Rect> {
         let mut canvas = Canvas::default();
         shadow::draw(&mut canvas, &space, Vec2::new(x, y), grounded, shadow::CAT);
-        let rects = canvas.list.iter().map(|&Draw::Rect(rect, _)| rect);
-        rects.collect()
+        rects(&canvas).map(|(rect, _)| rect).collect()
     };
     let standing = strips(200., 1600., true);
     assert_eq!(standing[0], Rect::new(193., 1600., 14., 1.));
