@@ -5,9 +5,13 @@ mod android;
 mod atlas;
 mod render;
 mod scene;
+mod worlds;
 
+use atlas::Page;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
-use mur_glitch_core::terrain::{Biome, Terrain};
+use mur_glitch_core::inventory::Inventory;
+use mur_glitch_core::terrain::Biome;
+use mur_glitch_core::world::GameWorld;
 use scene::{Gallery, Scene};
 use std::collections::BTreeMap;
 use std::fs;
@@ -18,6 +22,8 @@ use std::rc::Rc;
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
+/// Ячеек в быстром ряду: на телефоне шесть, на ПК десять.
+const HOTBAR: usize = Inventory::HOTBARS[if cfg!(target_os = "android") { 0 } else { 1 }];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -57,7 +63,11 @@ enum Touch {
 
 pub struct App {
     world: World,
-    map: Option<Terrain>,
+    /// Открытая страница атласа.
+    page: Option<Page>,
+    /// Где Godot держит данные игры и какие миры игрока там нашлись.
+    saves: Option<PathBuf>,
+    own: Vec<PathBuf>,
     /// Мир, открытый с карты атласа. Закроется — вернёмся к той же карте.
     scene: Option<Box<Scene>>,
     /// Рисуется один раз, при первом входе в мир.
@@ -86,7 +96,9 @@ impl App {
         };
         Ok(Self {
             world,
-            map: None,
+            page: None,
+            saves: None,
+            own: Vec::new(),
             scene: None,
             gallery: None,
             slot,
@@ -96,6 +108,14 @@ impl App {
             remainder: 0,
             notice: None,
         })
+    }
+
+    /// Показывать в атласе миры из версии на Godot. `folder` — её `app_userdata`.
+    pub fn with_saves(self, folder: PathBuf) -> Self {
+        Self {
+            saves: Some(folder),
+            ..self
+        }
     }
 
     pub fn world(&self) -> &World {
@@ -136,21 +156,64 @@ impl App {
         self.remainder = 0;
     }
 
-    /// Открывает край с карты атласа, герой встаёт у этой клетки. Без неё — в лагере.
+    /// Открывает мир со страницы атласа. В новом крае герой встаёт у этой клетки карты, а без
+    /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
-        let Some(map) = &self.map else { return };
-        let (seed, biome) = (map.seed, map.biome);
+        let (world, cell) = match &self.page {
+            Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, HOTBAR), cell),
+            Some(Page::Own(own)) => match worlds::open(&self.own[own.number]) {
+                Ok(world) => (world, None),
+                Err(_) => return,
+            },
+            None => return,
+        };
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
-        self.scene = Some(Box::new(Scene::new(gallery.clone(), seed, biome, cell)));
+        self.scene = Some(Box::new(Scene::new(gallery.clone(), world, cell)));
         self.change_screen();
     }
 
     fn toggle_atlas(&mut self) {
         self.change_screen();
-        self.map = self
-            .map
-            .is_none()
-            .then(|| Terrain::generate(SEEDS[0], Biome::Meadow));
+        if self.page.take().is_none() {
+            self.own = self.saves.as_deref().map(worlds::list).unwrap_or_default();
+            self.page = Some(self.first_page());
+        }
+    }
+
+    /// Атлас открывается на последнем мире игрока, а когда их нет — на первом крае.
+    fn first_page(&self) -> Page {
+        if self.own.is_empty() {
+            Page::new(SEEDS[0], Biome::Meadow)
+        } else {
+            Page::own(&self.own, 0)
+        }
+    }
+
+    /// Стрелки листают края этого сида или миры игрока, «Сид» — сиды, а за последним свои миры.
+    fn turn_page(&self, action: Action) -> Option<Page> {
+        let step = match action {
+            Action::Left => -1,
+            Action::Right => 1,
+            Action::Place => 0,
+            _ => return None,
+        };
+        let turn = |at: usize, count: usize| (at as i32 + step).rem_euclid(count as i32) as usize;
+        Some(match (self.page.as_ref()?, step) {
+            (Page::Own(_), 0) => Page::new(SEEDS[0], Biome::Meadow),
+            (Page::Own(own), _) => Page::own(&self.own, turn(own.number, self.own.len())),
+            (Page::New(map), 0) => {
+                let next = SEEDS.iter().skip_while(|&&seed| seed != map.seed).nth(1);
+                match next {
+                    Some(&seed) => Page::new(seed, map.biome),
+                    None if self.own.is_empty() => Page::new(SEEDS[0], map.biome),
+                    None => Page::own(&self.own, 0),
+                }
+            }
+            (Page::New(map), _) => {
+                let all = Biome::ALL;
+                Page::new(map.seed, all[turn(map.biome as usize, all.len())])
+            }
+        })
     }
 
     fn trigger(&mut self, action: Action) {
@@ -163,21 +226,12 @@ impl App {
             }
             return;
         }
-        if let Some(map) = &self.map {
-            let all = Biome::ALL;
-            let index = map.biome as usize;
-            let (seed, biome) = match action {
-                Action::Left => (map.seed, all[(index + all.len() - 1) % all.len()]),
-                Action::Right => (map.seed, all[(index + 1) % all.len()]),
-                Action::Place => {
-                    let i = SEEDS.iter().position(|&s| s == map.seed).unwrap();
-                    (SEEDS[(i + 1) % SEEDS.len()], map.biome)
-                }
-                Action::Atlas | Action::Jump => return self.toggle_atlas(),
-                Action::Enter => return self.enter(None),
-                _ => return,
-            };
-            self.map = Some(Terrain::generate(seed, biome));
+        if self.page.is_some() {
+            match action {
+                Action::Atlas | Action::Jump => self.toggle_atlas(),
+                Action::Enter => self.enter(None),
+                _ => self.page = self.turn_page(action).or(self.page.take()),
+            }
             return;
         }
         let (x, y) = self.world.target();
@@ -232,8 +286,8 @@ impl App {
             .iter()
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
-                Action::Dig | Action::Atlas => self.map.is_none() || self.scene.is_some(),
-                _ => self.map.is_none(),
+                Action::Dig | Action::Atlas => self.page.is_none() || self.scene.is_some(),
+                _ => self.page.is_none(),
             })
             .find(|(_, bx, by)| in_view && (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26)
             .map_or(Touch::Field, |b| Touch::Button(b.0));
@@ -247,9 +301,9 @@ impl App {
             if in_view && previous.is_none() {
                 scene.tap(x, y);
             }
-        } else if let Some(row) = atlas::row_at(y).filter(|_| self.map.is_some() && in_view) {
+        } else if let Some(row) = atlas::row_at(y).filter(|_| self.page.is_some() && in_view) {
             self.enter(Some((x, row)));
-        } else if self.map.is_none() && in_view && previous.is_none() {
+        } else if self.page.is_none() && in_view && previous.is_none() {
             // Перемещение пальца не копает цепочку клеток.
             let (cx, cy) = (x / CELL, y / CELL);
             if self.world.tile(cx, cy) == DIRT {
@@ -261,7 +315,7 @@ impl App {
     }
 
     pub fn advance(&mut self, elapsed_ms: u32) {
-        if self.map.is_some() && self.scene.is_none() {
+        if self.page.is_some() && self.scene.is_none() {
             return;
         }
         self.remainder += elapsed_ms.min(250) * 60;
@@ -287,8 +341,8 @@ impl App {
             scene.draw(pixels, |action| self.pressed(action));
             return;
         }
-        if let Some(map) = &self.map {
-            atlas::draw(pixels, map);
+        if let Some(page) = &self.page {
+            atlas::draw(pixels, page, self.own.len());
             return;
         }
         let message = self
@@ -302,8 +356,8 @@ impl App {
         if let Some(scene) = &self.scene {
             return scene.summary();
         }
-        if let Some(map) = &self.map {
-            return format!("seed={} biome={}", map.seed, map.biome as usize);
+        if let Some(page) = &self.page {
+            return page.summary();
         }
         let w = &self.world;
         format!(
