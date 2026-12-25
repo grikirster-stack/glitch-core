@@ -231,6 +231,14 @@ func _build_tileset() -> void:
 # ------------------------------------------------------------ ГЕНЕРАЦИЯ
 
 func generate(p_seed: int) -> void:
+	var t_start: int = Time.get_ticks_usec()
+	var rng := _generate_terrain(p_seed)
+	_finish_generation(rng, t_start)
+
+
+## Шаги 1–7. До руин и выравнивания лагеря сравниваем с Rust исходный рельеф,
+## клетки и места деревьев. Дальше расходуем ту же последовательность ГСЧ.
+func _generate_terrain(p_seed: int) -> RandomNumberGenerator:
 	Blast.drop()   # взрыв прошлого мира досчитывать негде
 	_blast_paint.clear()
 	_blast_paint_at.clear()
@@ -240,7 +248,6 @@ func generate(p_seed: int) -> void:
 	_blast_decor.clear()
 	blast_paint_peak_us = 0
 	BirdSplash.clear_world()
-	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
 	# Пушок прошлого мира уходит сам (сверяется с World.yard_neighbour): пока новый мир
 	# строится, клетки на месте прошлого двора не зовут его строку «ушёл» (#1471).
@@ -524,6 +531,10 @@ func generate(p_seed: int) -> void:
 		# r < 0.060 — раньше светокристалл на лугу. Теперь светильник один — фонарь, а
 		# фонари в поле не растут: бросок оставлен, чтобы мир на том же сиде не сдвинулся.
 
+	return rng
+
+
+func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 	# --- 8. Руины станции -----------------------------------------------------
 	# Большинство под землёй: прогулка по траве не снимает главы и тайники.
 	# База (шаг 9) и небесный тайник (шаг 11) не трогаются.

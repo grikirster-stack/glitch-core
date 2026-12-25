@@ -2,9 +2,11 @@
 
 #[cfg(target_os = "android")]
 mod android;
+mod atlas;
 mod render;
 
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
+use mur_glitch_core::terrain::{Biome, Terrain};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
@@ -12,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
+const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -22,22 +25,33 @@ pub enum Action {
     Place,
     Save,
     Reset,
+    Atlas,
 }
 
-pub const BUTTONS: [(Action, i32, i32); 6] = [
+pub const BUTTONS: [(Action, i32, i32); 7] = [
     (Action::Left, 38, 325),
     (Action::Right, 98, 325),
     (Action::Jump, 602, 325),
     (Action::Dig, 482, 325),
     (Action::Place, 542, 325),
     (Action::Save, 605, 29),
+    (Action::Atlas, 545, 29),
 ];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Touch {
+    Button(Action),
+    Field,
+    // После перехода между экранами ждём отпускания этого пальца.
+    Blocked,
+}
 
 pub struct App {
     world: World,
+    map: Option<Terrain>,
     slot: PathBuf,
-    keys: [bool; 7],
-    touches: BTreeMap<i32, Option<Action>>,
+    keys: [bool; 8],
+    touches: BTreeMap<i32, Touch>,
     jump: bool,
     remainder: u32,
     notice: Option<(&'static str, u64)>,
@@ -59,8 +73,9 @@ impl App {
         };
         Ok(Self {
             world,
+            map: None,
             slot,
-            keys: [false; 7],
+            keys: [false; 8],
             touches: BTreeMap::new(),
             jump: false,
             remainder: 0,
@@ -93,12 +108,41 @@ impl App {
     }
 
     fn pressed(&self, action: Action) -> bool {
-        self.keys[action as usize] || self.touches.values().any(|a| *a == Some(action))
+        self.keys[action as usize] || self.touches.values().any(|a| *a == Touch::Button(action))
+    }
+
+    fn toggle_atlas(&mut self) {
+        self.keys.fill(false);
+        for touch in self.touches.values_mut() {
+            *touch = Touch::Blocked;
+        }
+        self.jump = false;
+        self.map = self
+            .map
+            .is_none()
+            .then(|| Terrain::generate(SEEDS[0], Biome::Meadow));
     }
 
     fn trigger(&mut self, action: Action) {
+        if let Some(map) = &self.map {
+            let all = Biome::ALL;
+            let index = map.biome as usize;
+            let (seed, biome) = match action {
+                Action::Left => (map.seed, all[(index + all.len() - 1) % all.len()]),
+                Action::Right => (map.seed, all[(index + 1) % all.len()]),
+                Action::Place => {
+                    let i = SEEDS.iter().position(|&s| s == map.seed).unwrap();
+                    (SEEDS[(i + 1) % SEEDS.len()], map.biome)
+                }
+                Action::Atlas | Action::Jump => return self.toggle_atlas(),
+                _ => return,
+            };
+            self.map = Some(Terrain::generate(seed, biome));
+            return;
+        }
         let (x, y) = self.world.target();
         match action {
+            Action::Atlas => self.toggle_atlas(),
             Action::Jump => self.jump = true,
             Action::Dig => {
                 self.world.dig(x, y);
@@ -135,17 +179,27 @@ impl App {
             self.touches.remove(&id);
             return;
         }
+        if self.touches.get(&id) == Some(&Touch::Blocked) {
+            return;
+        }
         let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
         let button = BUTTONS
             .iter()
+            .filter(|(action, _, _)| {
+                self.map.is_none()
+                    || matches!(
+                        action,
+                        Action::Left | Action::Right | Action::Place | Action::Jump
+                    )
+            })
             .find(|(_, bx, by)| in_view && (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26)
-            .map(|b| b.0);
+            .map_or(Touch::Field, |b| Touch::Button(b.0));
         let previous = self.touches.insert(id, button);
-        if let Some(action) = button {
-            if previous != Some(button) {
+        if let Touch::Button(action) = button {
+            if previous != Some(button) && (action != Action::Atlas || previous.is_none()) {
                 self.trigger(action);
             }
-        } else if in_view && previous.is_none() {
+        } else if self.map.is_none() && in_view && previous.is_none() {
             // Перемещение пальца не копает цепочку клеток.
             let (cx, cy) = (x / CELL, y / CELL);
             if self.world.tile(cx, cy) == DIRT {
@@ -157,6 +211,9 @@ impl App {
     }
 
     pub fn advance(&mut self, elapsed_ms: u32) {
+        if self.map.is_some() {
+            return;
+        }
         self.remainder += elapsed_ms.min(250) * 60;
         let direction =
             i32::from(self.pressed(Action::Right)) - i32::from(self.pressed(Action::Left));
@@ -167,6 +224,10 @@ impl App {
     }
 
     pub fn render(&self, pixels: &mut [u32]) {
+        if let Some(map) = &self.map {
+            atlas::draw(pixels, map);
+            return;
+        }
         let message = self
             .notice
             .filter(|&(_, end)| self.world.tick < end)
@@ -175,6 +236,9 @@ impl App {
     }
 
     pub fn summary(&self) -> String {
+        if let Some(map) = &self.map {
+            return format!("seed={} biome={}", map.seed, map.biome as usize);
+        }
         let w = &self.world;
         format!(
             "seed={SEED} tick={} x={} y={} blocks={} gate={} water={}",

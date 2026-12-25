@@ -9,9 +9,7 @@ pub const ROWS: i32 = 18;
 pub const CELL: i32 = 20;
 const COUNT: usize = (COLS * ROWS) as usize;
 pub const SEED: u32 = 31337;
-pub const AIR: u8 = 0;
-pub const STONE: u8 = 1;
-pub const DIRT: u8 = 2;
+pub use crate::terrain::tile::{AIR, DIRT, STONE};
 const HEIGHT: i32 = 28;
 const HALF: i32 = 8;
 // Единица скорости для шага — 1/48 пикселя. После пересчёта с 16 на 20

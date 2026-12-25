@@ -64,6 +64,11 @@ public final class Episode extends Activity {
         super.onPause();
     }
 
+    @Override protected void onStop() {
+        super.onStop();
+        if (game != null) Log.i(TAG, "STOP " + summary());
+    }
+
     private final class GameView extends View {
         private final Bitmap image = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         private final int[] pixels = new int[W * H];
