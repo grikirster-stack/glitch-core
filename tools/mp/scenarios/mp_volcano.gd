@@ -33,7 +33,8 @@ func run_host() -> void:
 	make_biome(Biomes.HELL, seed0)
 	Net.session["biome"] = World.biome
 	Game.day_number = 4
-	Game.time_of_day = 0.3
+	# Начало дня: до гула горы — две минуты, проверки до него успеют на любой машине.
+	Game.time_of_day = Game.play_phase(5.0)
 	launch([0])
 	ok("хост + клиент вошли", await wait_players(2, 100.0))
 	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
