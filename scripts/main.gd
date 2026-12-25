@@ -234,6 +234,12 @@ func _start() -> void:
 	Game.state_changed.connect(_on_state_changed)
 	_setup_respawn()
 	add_child(TouchControls.new())   # сенсорное управление (#81): сенсорный экран или --touch
+	if Net.is_client():   # пока мир хоста не пришёл — экран входа (#1516)
+		var wait_layer: CanvasLayer = CanvasLayer.new()
+		wait_layer.name = "Loading"
+		wait_layer.layer = LoadingScreen.LAYER
+		add_child(wait_layer)
+		wait_layer.add_child(LoadingScreen.new())
 	# Редактор карты мастерской (ADR-011, этап М5): после сенсорных кнопок — его _input раньше.
 	if not Net.is_client() and mission_id == "":
 		map_editor = MapEditor.new()
@@ -700,6 +706,11 @@ func _net_session_args() -> void:
 		_args.append("--seed=%d" % s)
 	if bool(Net.session.get("hardcore", false)) and not _args.has("--hardcore"):
 		_args.append("--hardcore")
+
+
+## Сцена закрыта: постройки удалены вместе с ней, World живёт дальше — пусть их забудет.
+func _exit_tree() -> void:
+	World.forget_scene()
 
 
 func _on_net_joined() -> void:

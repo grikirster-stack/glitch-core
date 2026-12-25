@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 195
-const SCHEMA_HASH: String = "1014155d25c92ff01726416cadd6989d"
+const SCHEMA_PROTO: int = 196
+const SCHEMA_HASH: String = "1f94d6fce69a7cc48814de9a8d121769"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -69,6 +69,90 @@ func ok(label: String, cond: bool, extra: String = "") -> void:
 ## зелёным. Так с версии 0.47.0 молча пропадали семьдесят проверок кодека.
 func _reached(section: String, done: Variant) -> void:
 	ok("секция «%s» дошла до конца" % section, done is bool and bool(done))
+
+
+## Снимок мира частями (SnapFeed): потери, повторы, части не по порядку; и порядок с каналом 0.
+func _snapshot_feed() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	var world: PackedByteArray = PackedByteArray()
+	for i in 30011:
+		world.append(rng.randi() & 0xFF)
+	for loss in [0.0, 0.3, 0.7]:
+		var feed: SnapFeed = SnapFeed.new()
+		feed.begin()
+		var out: SnapFeed.Out = SnapFeed.Out.new(feed.want, 41, world, 0)
+		var now: int = 0
+		while not feed.complete() and now < 60000:
+			now += 50
+			if now % SnapFeed.ASK_MS == 0 and rng.randf() >= loss:
+				out.asked(NetCodec.decode_snap_ask(feed.ask()), now)
+			var frames: Array = out.take(12, now)
+			frames.reverse()
+			for f in frames:
+				if rng.randf() >= loss:
+					feed.take(NetCodec.decode_snap_part(f))
+					feed.take(NetCodec.decode_snap_part(f))
+		ok("снимок частями: потери %d %% — собран байт в байт" % int(loss * 100.0),
+				feed.complete() and feed.bytes() == world and feed.after == 41, "%d мс, частей %d из %d" % [now, out.sent, out.count])
+		out.asked(NetCodec.decode_snap_ask(feed.ask(true)), now)
+		ok("снимок частями: «всё получено» — память хоста свободна", out.confirmed and out.bytes.is_empty()
+				and out.take(12, now).is_empty())
+	var two: SnapFeed = SnapFeed.new()
+	two.begin()
+	var first: SnapFeed.Out = SnapFeed.Out.new(two.want, 5, world, 0)
+	var again: SnapFeed.Out = SnapFeed.Out.new(two.want, 9, world.slice(0, 2500), 0)
+	var old: Array = first.take(3, 0)
+	two.take(NetCodec.decode_snap_part(old[0]))
+	for f in again.take(3, 0):
+		two.take(NetCodec.decode_snap_part(f))
+	ok("снимок собран хостом заново — части двух сборок не смешались",
+			not two.take(NetCodec.decode_snap_part(old[1])) and two.complete() and two.bytes() == world.slice(0, 2500))
+	two.begin()
+	ok("часть прежней просьбы не принимается", not two.take(NetCodec.decode_snap_part(old[2])) and two.got == 0)
+	ok("битая просьба и битая часть — пусто", NetCodec.decode_snap_ask(PackedByteArray([1, 2, 3])).is_empty()
+			and NetCodec.decode_snap_part(PackedByteArray([1, 2, 3])).is_empty())
+
+	var net: Node = NetS.new()
+	var seen: Array = []
+	for msg in [NetCodec.Msg.TILES, NetCodec.Msg.EVENT, NetCodec.Msg.TRAVEL]:
+		net.on(msg, func(_from: int, payload: PackedByteArray): seen.append([msg, int(payload[0])]))
+	var put: Callable = func(n: int, msg: int): net._main_frame(n, NetCodec.frame(msg, PackedByteArray([n])))
+	net.hold_main()
+	for n in [3, 4, 5, 6]:
+		put.call(n, NetCodec.Msg.TILES)
+	ok("канал 0: снимок в пути — изменения мира ждут", seen.is_empty())
+	net.hold_after(4)
+	ok("канал 0: что было до снимка — сразу", seen == [[NetCodec.Msg.TILES, 3], [NetCodec.Msg.TILES, 4]], str(seen))
+	seen.clear()
+	net.release_main()
+	put.call(2, NetCodec.Msg.TILES)
+	put.call(2, NetCodec.Msg.EVENT)
+	put.call(7, NetCodec.Msg.TILES)
+	ok("канал 0: после снимка — по порядку, опоздавшее старое изменение мира отброшено", seen == [[NetCodec.Msg.TILES, 5],
+			[NetCodec.Msg.TILES, 6], [NetCodec.Msg.EVENT, 2], [NetCodec.Msg.TILES, 7]], str(seen))
+	seen.clear()
+	net.hold_main()
+	put.call(8, NetCodec.Msg.TILES)
+	put.call(9, NetCodec.Msg.TRAVEL)
+	ok("канал 0: перелёт хоста снимка не ждёт", seen == [[NetCodec.Msg.TILES, 8], [NetCodec.Msg.TRAVEL, 9]], str(seen))
+	# Личное (канал 2) и изменения мира (канал 0) считаются одним счётом: после снимка — в порядке
+	# отправки, даже если каналы обогнали друг друга.
+	seen.clear()
+	net.hold_main()
+	net.hold_after(20)
+	put.call(23, NetCodec.Msg.EVENT)
+	put.call(21, NetCodec.Msg.TILES)
+	put.call(22, NetCodec.Msg.TILES)
+	ok("личное новее снимка ждёт его", seen.is_empty(), str(seen))
+	net.on(NetCodec.Msg.LOBBY, func(_from: int, payload: PackedByteArray): seen.append([NetCodec.Msg.LOBBY, int(payload[0])]))
+	put.call(24, NetCodec.Msg.LOBBY)
+	ok("лобби снимка не ждёт: в нём мира ещё нет", seen == [[NetCodec.Msg.LOBBY, 24]], str(seen))
+	seen.clear()
+	net.release_main()
+	ok("после снимка каналы 0 и 2 — в порядке отправки", seen == [[NetCodec.Msg.TILES, 21],
+			[NetCodec.Msg.TILES, 22], [NetCodec.Msg.EVENT, 23]], str(seen))
+	net.free()
 
 
 func _frames(n: int) -> void:
@@ -1123,6 +1207,7 @@ func _server_rules() -> bool:
 	ok("снимок: два подряд одному клиенту, третий — отказ, другому — можно", grants == [true, true, false, true]
 			and int(world_net.snapshots_refused) == 1, str(grants))
 	world_net.free()
+	_snapshot_feed()
 
 	# Файл остановки: старый файл новый процесс не гасит.
 	var keeper = load("res://scripts/net/server_keeper.gd")

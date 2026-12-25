@@ -20,6 +20,7 @@ var _hero_cell: Vector2i = Vector2i.ZERO
 
 func run() -> void:
 	Game.mobs_in_scenario = true
+	player.hold_buried = true   # тоннели червя — в одну клетку, герой в них стоит нарочно
 	# Пока сценарий не позвал червя сам, дикий не приходит: иначе проверка раз в 2 с
 	# могла попасть между «герой в глубине» и spawn_worm_near — и червей становилось два
 	# (взмах доставался не тому).
@@ -457,6 +458,7 @@ func _cleanup() -> void:
 	Game._worm_rest_day = -1
 	Game.mobs_in_scenario = false
 	player.invuln = 0.0
+	player.hold_buried = false
 	clear_input()
 
 

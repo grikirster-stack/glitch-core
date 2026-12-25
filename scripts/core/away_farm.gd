@@ -227,8 +227,8 @@ func planted(from: int) -> void:
 		return
 	Game._ensure_flora()
 	for i in range(from, World.plants.size()):
-		var pl: Plant = World.plants[i] as Plant
-		if pl == null or not is_instance_valid(pl):
+		var pl: Plant = World.plants[i] if is_instance_valid(World.plants[i]) else null
+		if pl == null:
 			continue
 		var c: Vector2i = World.world_to_cell(pl.global_position)
 		var near: bool = false
@@ -401,8 +401,8 @@ func _wait(j: int, w: Workplace, why: int, t: float) -> void:
 
 
 func _take_pay(j: int) -> bool:
-	var pail: FishPail = _pails[j] as FishPail
-	if pail == null or not is_instance_valid(pail) \
+	var pail: FishPail = _pails[j] if is_instance_valid(_pails[j]) else null
+	if pail == null \
 			or not FishPail.pay(pail, (crew[j] as Workplace).owner_uid, Balance.WORKER_PAY):
 		return false
 	pay += Balance.WORKER_PAY

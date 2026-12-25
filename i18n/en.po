@@ -19988,6 +19988,26 @@ msgstr "▼ more — scroll"
 msgid "▼ ещё %d — листай"
 msgstr "▼ %d more — scroll"
 
+#: scripts/ui/loading_screen.gd
+msgid "В меню"
+msgstr "To menu"
+
+#: scripts/ui/loading_screen.gd
+msgid "Готово %d%%"
+msgstr "%d%% ready"
+
+#: scripts/ui/loading_screen.gd
+msgid "Заходим в мир…"
+msgstr "Entering the world…"
+
+#: scripts/ui/loading_screen.gd
+msgid "Мир не пришёл: связь слишком плохая. Попробуй ещё раз поближе к Wi-Fi."
+msgstr "The world didn't arrive: the connection is too weak. Try again closer to the Wi-Fi."
+
+#: scripts/ui/loading_screen.gd
+msgid "Связь слабая — ждём, мир придёт."
+msgstr "Weak connection — hang on, the world is coming."
+
 #: scripts/ui/main_menu.gd
 msgid ""
 "\n"

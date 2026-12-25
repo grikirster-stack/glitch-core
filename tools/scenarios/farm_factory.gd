@@ -58,6 +58,7 @@ func run() -> void:
 	Game.birds_in_scenario = false
 	Game.fatigue_in_scenario = false
 	player.invuln = 1.0e9
+	player.hold_buried = true   # хозяина держат на месте каждый кадр, макушка — в блоке
 	_metas_was = Array(player.get_meta_list())
 	_base = stand_in_corridor(1)
 	_o = Vector2i(_site_x(), _base - 1)
@@ -101,6 +102,7 @@ func run() -> void:
 	ok("хозяйство отработало %d смен" % int(_args["shifts"]), _shifts.size() == int(_args["shifts"]))
 	_checks()
 	player.invuln = 0.0
+	player.hold_buried = false
 	for key in player.get_meta_list():
 		if not _metas_was.has(key):
 			player.remove_meta(key)

@@ -19969,6 +19969,26 @@ msgstr "▼ lainnya — gulir"
 msgid "▼ ещё %d — листай"
 msgstr "▼ %d lagi — gulir"
 
+#: scripts/ui/loading_screen.gd
+msgid "В меню"
+msgstr "Ke menu"
+
+#: scripts/ui/loading_screen.gd
+msgid "Готово %d%%"
+msgstr "Siap %d%%"
+
+#: scripts/ui/loading_screen.gd
+msgid "Заходим в мир…"
+msgstr "Memasuki dunia…"
+
+#: scripts/ui/loading_screen.gd
+msgid "Мир не пришёл: связь слишком плохая. Попробуй ещё раз поближе к Wi-Fi."
+msgstr "Dunia tidak sampai: koneksi terlalu lemah. Coba lagi lebih dekat ke Wi-Fi."
+
+#: scripts/ui/loading_screen.gd
+msgid "Связь слабая — ждём, мир придёт."
+msgstr "Koneksi lemah — tunggu, dunianya sedang datang."
+
 #: scripts/ui/main_menu.gd
 msgid ""
 "\n"

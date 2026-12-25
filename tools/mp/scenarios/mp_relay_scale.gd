@@ -122,16 +122,20 @@ func run_client(_i: int) -> void:
 
 
 ## Строка трекера HUD на этапе 2 «Собрать релей» (#169: этап 3 — уже удержание;
-## этап здесь — только на время пересчёта: у клиента его ведёт глобальный пакет хоста).
+## этап здесь — только на время пересчёта: у клиента его ведёт глобальный пакет хоста). Котолёт — тоже
+## в стороне: в новом мире карточку ведёт он, а этап добычи — в старых (Game.signal_leads).
 func _hud_line() -> String:
 	var hud: HUD = UI.hud
 	if hud == null:
 		return ""
 	var st: int = Game.objective_stage
 	var hold: bool = Game.relay_active
+	var voyage = Game.voyage
+	Game.voyage = null
 	Game.objective_stage = 2
 	Game.relay_active = false
 	hud._compute_tracker()
 	Game.objective_stage = st
 	Game.relay_active = hold
+	Game.voyage = voyage
 	return hud.tracker_detail

@@ -10,6 +10,7 @@ extends ScenarioBase
 
 func run() -> void:
 	player.invuln = 1.0e9
+	player.hold_buried = true   # коридор stand_in_corridor — в одну клетку: макушка в блоке
 	await wait_until(func() -> bool: return Game.objective_stage == 1, 2.0)
 	var t0: float = Game.game_time
 	var cheap: bool = await _cheap()

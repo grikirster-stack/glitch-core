@@ -41,6 +41,8 @@ const MP_REGISTRY: Dictionary = {
 	# --- Игроки по сети (MP-D, #89) ---
 	"mp_move": {"file": "mp_move.gd", "title": "сеть: движение и марионетки", "clients": 2,
 		"desc": "клиент ходит и прыгает: хост p95 ≤ 2 px, марионетка у второго ≤ 1 клетки; поправка; «без связи»"},
+	"mp_lossy_join": {"file": "mp_lossy_join.gd", "title": "сеть: вход на плохой связи", "clients": 1, "timeout_ms": 150000,
+		"desc": "половина частей снимка теряется, а герой вернувшегося — внутри породы: до снимка у клиента экран входа, герой стоит; снимок собран — герой на свободном месте, там же, где у хоста; стену поставили прямо на героя — он встаёт рядом"},
 	"mp_slow_join": {"file": "mp_slow_join.gd", "title": "сеть: вход со слабого устройства", "clients": 1, "timeout_ms": 150000,
 		"desc": "клиент замирает на 12 с при входе, до снимка, и на 5 с сразу после него — связь на входе терпеливая, сервер его дожидается; вход позади — связь обычная: замер на 18 с, и сервер отключает игрока, как всегда; своя заминка — не обрыв: в ленте нет «Связь с хостом прерывается…», а при тишине сервера строка есть"},
 	"mp_dedicated": {"file": "mp_dedicated.gd", "title": "сеть: выделенный сервер", "clients": 2,
@@ -774,6 +776,9 @@ func _client_flow(name: String) -> void:
 	_sc_done = false
 	_sc.done.connect(func(): _sc_done = true)
 	_deadline = Time.get_ticks_msec() + int(reg.get("timeout_ms", MP_TIMEOUT_MS))
+	while not _sc.early_client and Game.net_world != null and Game.net_world.entering() \
+			and Time.get_ticks_msec() < _deadline:
+		await get_tree().process_frame
 	_sc.run_client(mp_role)
 	while not _sc_done and Time.get_ticks_msec() < _deadline:
 		await get_tree().process_frame

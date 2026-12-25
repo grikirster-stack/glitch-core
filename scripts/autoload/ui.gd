@@ -378,6 +378,9 @@ func _notification(what: int) -> void:
 ## «Назад» Android в забеге (#149) — как ESC: открытое окно закрыть, иначе пауза; в паузе —
 ## назад из предупреждения или «Продолжить». В меню «Назад» ведёт MainMenu.go_back.
 func go_back() -> void:
+	if Game.net_world != null and Game.net_world.entering():
+		Net.leave()   # экран входа: «назад» — в меню (#1516)
+		return
 	if Game.first_flight() and Game.mission.opened != "":
 		Game.mission.close_station()
 		return
@@ -1075,6 +1078,7 @@ func mouse_down(btn: int) -> bool:
 
 ## Открыто окно, которое забирает ввод у мира (инвентарь, журнал, склад, телескоп, чат или пауза).
 func blocking() -> bool:
+	if Game.net_world != null and Game.net_world.entering(): return true   # экран входа (#1516)
 	if Game.first_flight() and Game.mission.opened != "": return true
 	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
 			or (neuron != null and neuron.visible) or (screen != null and screen.visible) or (clockwork != null and clockwork.visible) \
