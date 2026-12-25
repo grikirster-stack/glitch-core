@@ -71,6 +71,17 @@ func interact(_p) -> void:
 		NetPlayers.send_sound(global_position, "cat_meow", -4.0, pow(2.0, float(SEMI[dir % SEMI.size()]) / 12.0))
 
 
+## Луч горел и до сохранения: после загрузки это не вспышка (MachineBase.light_memory).
+func light_memory() -> Dictionary:
+	return {"lit": true} if lit else {}
+
+
+func recall_light(d: Dictionary) -> void:
+	lit = bool(d.get("lit", false))
+	_lit_now = lit
+	_was_lit = lit
+
+
 ## Нота (dir 0..7) — свой байт: в общем байте флагов MachineBase помещается только 0..3.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()

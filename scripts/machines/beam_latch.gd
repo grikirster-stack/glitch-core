@@ -22,6 +22,8 @@ var _prev: bool = false
 ## фронт не ловим — защёлка, поставленная в горящий луч или загруженная, не щёлкает сама.
 var _primed: bool = false
 var _rebuilt: bool = false
+## Был ли вход горящим, известно из файла (recall_light): фронт, не прочитанный до сохранения, цел.
+var _recalled: bool = false
 ## Нажатия E (хост) — клиент видит новое и применяет сразу.
 var _presses: int = 0
 # --- клиент: последнее состояние хоста
@@ -56,10 +58,12 @@ func beam_pass(in_dir: int, c: int) -> Array:
 func logic_step(_tick: int) -> void:
 	var lit: bool = _in != 0
 	if not _primed:
-		if _rebuilt:
-			_primed = true
+		if not _rebuilt:
+			return
+		_primed = true
+		if not _recalled:
 			_prev = lit
-		return
+			return
 	if lit and not _prev:
 		if on:
 			set_state(false, color, out_dir)
@@ -173,6 +177,15 @@ func load_state(d: Dictionary) -> void:
 	if World.beams != null:
 		World.beams.mark_dirty()
 	queue_redraw()
+
+
+func light_memory() -> Dictionary:
+	return {"prev": _prev} if _primed else {}
+
+
+func recall_light(d: Dictionary) -> void:
+	_recalled = d.has("prev")
+	_prev = bool(d.get("prev", false))
 
 
 ## Байт состояния: включена (бит 0), цвет (биты 1–3), выход (биты 4–6); байт нажатий E.
