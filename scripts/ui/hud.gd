@@ -551,7 +551,7 @@ const SHADOW_HINT_REACH: float = 160.0
 const SHADOW_HIT_SEC: float = 4.0
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"   # i18n: таблица
-## Сруб кузнеца в Снегу: у него лавка курорта (HouseInterior.snow_shop, ADR-020 § 6).
+## Лавка в доме жителя: в Снегу — у кузнеца, в Мурграде — у разведчика (HouseInterior.HOME_SHOPS).
 const HINT_HOUSE_SHOP: String = "[E] — в гости: %s, у него лавка"   # i18n: таблица
 const HINT_HOUSE_HOME: String = "[E] — домой"   # i18n: таблица
 const HINT_TOWN_HOUSE: String = "[E] — в гости к горожанину"   # i18n: таблица
@@ -1416,7 +1416,7 @@ func _hint_for(_pos: Vector2) -> String:
 			return town_door_hint(door.trade())
 		if owner < 0:
 			return tr(HINT_HOUSE_HOME)
-		return tr(HINT_HOUSE_SHOP if HouseInterior.snow_shop(door) else HINT_HOUSE_IN) % Village.shown_name(owner)
+		return tr(HINT_HOUSE_SHOP if HouseInterior.home_shop(door) != "" else HINT_HOUSE_IN) % Village.shown_name(owner)
 	# Котолёт: дверца рядом — сесть (доска склада или сундук могут быть ближе).
 	if player.rocket_entry() != null:
 		return tr(HINT_ROCKET_IN)
