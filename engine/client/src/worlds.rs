@@ -1,9 +1,12 @@
-//! Миры игрока из версии на Godot. Файлы только читаем.
+//! Миры и профиль игрока из версии на Godot. Файлы только читаем.
 
-use crate::HOTBAR;
 use mur_glitch_core::{
+    godot::ConfigFile,
+    inventory::Inventory,
     legacy_save::{Error, LegacySave},
-    world::GameWorld,
+    profile::Profile,
+    skills::Skills,
+    world::{GameWorld, Player},
 };
 use std::{
     cmp::Reverse,
@@ -13,6 +16,7 @@ use std::{
 
 /// Папки данных игры: нынешняя и та, из которой она переезжает (`DataMove.OLD_NAMES`).
 const FOLDERS: [&str; 2] = ["Мур-Глитч", "ГЛИТЧ-КОРЕ"];
+const PHONE: bool = cfg!(target_os = "android");
 
 /// Сохранения игрока, новые первыми. `root` — папка, где Godot держит данные всех проектов.
 pub(crate) fn list(root: &Path) -> Vec<PathBuf> {
@@ -31,6 +35,30 @@ pub(crate) fn list(root: &Path) -> Vec<PathBuf> {
     files.into_iter().map(|(_, path)| path).collect()
 }
 
+/// Профиль: вид котика, навыки и настройки. Запись могла оборваться, тогда берём, что уцелело.
+pub(crate) fn profile(root: &Path) -> Profile {
+    let mut paths = FOLDERS
+        .iter()
+        .map(|folder| root.join(folder).join("profile.cfg"));
+    let file = paths.find_map(|path| fs::read(path).ok());
+    let config = ConfigFile::parse(&file.unwrap_or_default());
+    Profile::read(&config.unwrap_or_else(|partial| partial))
+}
+
+/// Что мир узнаёт из профиля. На телефоне шесть ячеек в быстром ряду, на ПК десять.
+pub(crate) fn player(profile: &Profile) -> Player {
+    let [phone, desktop] = Inventory::HOTBARS;
+    Player {
+        hotbar: match profile.hotbar {
+            0 if PHONE => phone,
+            0 => desktop,
+            chosen => chosen.into(),
+        },
+        skills: Skills(profile.skills),
+        auto_step: PHONE && profile.auto_step,
+    }
+}
+
 /// Имя слота (`Save.slots`). Файлы тестов с «~t» и другие края той же игры с «@» — не слоты.
 fn slot(path: &Path) -> Option<&str> {
     let name = path.file_name()?.to_str()?;
@@ -45,9 +73,9 @@ pub(crate) fn name(path: &Path) -> String {
 }
 
 /// Открыть мир. Вместо ошибки — слова для экрана.
-pub(crate) fn open(path: &Path) -> Result<GameWorld, &'static str> {
+pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static str> {
     let file = fs::read(path).map_err(|_| "Файл не читается")?;
-    let world = LegacySave::read(&file).and_then(|save| GameWorld::open(save, HOTBAR));
+    let world = LegacySave::read(&file).and_then(|save| GameWorld::open(save, player));
     world.map_err(|error| match error {
         Error::Old => "Мир из старой игры. Открой его в новой и сохрани",
         Error::Newer => "Мир из более новой игры",

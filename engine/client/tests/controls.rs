@@ -1,4 +1,4 @@
-use mur_episode::{Action, App, HEIGHT, WIDTH};
+use mur_episode::{Action, App, HEIGHT, SECOND, WIDTH};
 use std::fs;
 
 #[test]
@@ -108,7 +108,7 @@ fn touch_and_keys_repeat_across_pause_at_different_frame_rates() {
 }
 
 #[test]
-fn cat_walks_digs_and_pours_in_a_world_opened_from_the_map() {
+fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     let dir = std::env::temp_dir().join(format!("mur-world-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let mut app = App::open(&dir).unwrap();
@@ -125,7 +125,6 @@ fn cat_walks_digs_and_pours_in_a_world_opened_from_the_map() {
     tap(&mut app, 545, 29);
     // Палец, открывший мир, в нём не копает. Котик встаёт рядом с клеткой карты (400, 60).
     app.pointer(0, 400, 90 + 60, true);
-    let water = number(&app, "water=");
     let (x, y) = (number(&app, "x="), number(&app, "y="));
     assert!(
         (x - 6408).abs() < 200 && (y - 968).abs() < 200,
@@ -136,20 +135,32 @@ fn cat_walks_digs_and_pours_in_a_world_opened_from_the_map() {
     app.render(&mut before);
     app.pointer(0, 0, 0, false);
 
-    // Ведро выливает восемь порций, кирка роет яму под лапами, и котик в неё падает.
-    tap(&mut app, 542, 325);
-    tap(&mut app, 320, 150);
-    let poured = number(&app, "water=") - water;
-    assert!(poured == 8 || poured == 0, "налито {poured}");
-    tap(&mut app, 482, 325);
+    // Держим землю под лапами: котик роет, падает в яму и подбирает, что накопал.
     let floor = number(&app, "y=");
-    tap(&mut app, 320, 200);
-    app.advance(250);
-    app.advance(250);
+    assert_eq!(number(&app, "bag="), 0);
+    app.pointer(0, 320, 200, true);
+    (0..16).for_each(|_| app.advance(250));
+    app.pointer(0, 0, 0, false);
     assert!(number(&app, "y=") > floor + 8);
+    let bag = number(&app, "bag=");
+    assert!(bag > 0);
     let mut frame = before.clone();
     app.render(&mut frame);
     assert!(frame != before);
+
+    // Находка лежит в первой ячейке. Правая кнопка ставит её над головой, даже если щёлкнули
+    // между кадрами. Пустая ячейка ничего не ставит.
+    let click = |app: &mut App| {
+        app.pointer(SECOND, 320, 150, true);
+        app.pointer(SECOND, 320, 150, false);
+        app.advance(100);
+    };
+    app.select(9);
+    click(&mut app);
+    assert_eq!(number(&app, "bag="), bag);
+    app.scroll(1);
+    click(&mut app);
+    assert_eq!(number(&app, "bag="), bag - 1);
 
     // Назад на ту же карту и в лагерь: идём вправо, потом прыгаем.
     tap(&mut app, 545, 29);

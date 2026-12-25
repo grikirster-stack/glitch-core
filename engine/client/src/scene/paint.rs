@@ -1,22 +1,23 @@
-//! Как выглядит мир: небо, тайлы, растения, лианы, котик и кнопки.
+//! Как выглядит мир: небо, тайлы, растения, лианы, вещи на земле, котик и кнопки.
 use super::{Scene, Tool, FRAME};
-use crate::render::{blend, Canvas};
+use crate::render::{blend, Canvas, DIGITS};
 use crate::{Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
+    art::icon,
     art::{hollow, plank_wall, variant, Atlas, Picture, Style, SIZE, TEXTURES},
-    canvas::{Draw, Rect},
-    cat::{self, Look, Outfit},
-    catalog::{Rgba, Tile},
+    canvas::{self, Draw, Rect},
+    cat::{self, Outfit},
+    catalog::{Catalog, Item, Rgba, Tile},
     flora::{self, Flora},
     hero,
+    inventory::Stack,
     math::Vec2,
     pixels::Image,
     shadow,
     terrain::{self, tile, Biome},
 };
+use std::rc::Rc;
 
-/// Котик по умолчанию (`Profile.DEFAULT_LOOK`).
-const CAT: Look = Look(0x0240);
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
 
@@ -24,12 +25,14 @@ const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
 
-/// Картинки тайлов и растений. Рисуются кодом один раз на все края.
+/// Картинки тайлов, растений и вещей. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
     tiles: Atlas,
     /// Фоны клеток по их кодам: обшивка, дощатая стенка, дупло.
     backs: [Picture; 3],
     flora: Flora,
+    /// Значки по номерам предметов. У построек вместо значка пока только цвет.
+    icons: Vec<Result<Rc<Image>, Rgba>>,
 }
 
 impl Gallery {
@@ -42,10 +45,53 @@ impl Gallery {
                 *part = (f32::from(*part) * share).round() as u8;
             }
         }
+        let catalog = Catalog::new(Biome::Meadow);
+        let icons = (0..Item::COUNT as u16).map(Item).map(|item| {
+            let def = catalog.item(item);
+            let picture = icon(&tiles, item, def).ok_or(def.color)?;
+            Ok(Rc::new(Image::from(&picture)))
+        });
         Self {
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
+            icons: icons.collect(),
             tiles,
+        }
+    }
+
+    /// Значок предмета или его цвет, если значка ещё нет.
+    pub(super) fn icon(&self, item: Item) -> Result<&Rc<Image>, Rgba> {
+        match self.icons.get(usize::from(item.0)) {
+            Some(Ok(icon)) => Ok(icon),
+            Some(Err(color)) => Err(*color),
+            None => Err(Rgba::WHITE),
+        }
+    }
+
+    /// Вещь на земле (`ItemEntity._draw`): значок и, если она не одна, сколько их.
+    fn draw_thing(&self, sketch: &mut canvas::Canvas, item: Item, count: u32, alpha: f64) {
+        let to = Rect::new(-7., -7., 14., 14.);
+        match self.icon(item) {
+            Ok(icon) => {
+                let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+                sketch.region(icon, to, whole, Rgba::WHITE.alpha(alpha));
+            }
+            Err(color) => sketch.rect(to.grow(-1.), color.alpha(alpha)),
+        }
+        if count < 2 {
+            return;
+        }
+        let dark = Rgba::rgb(0., 0., 0.).alpha(0.45 * alpha);
+        sketch.rect(Rect::new(-7., -9., 14., 8.), dark);
+        let digits = count.min(999).to_string();
+        let left = -2. * digits.len() as f32 + 0.5;
+        for (i, digit) in digits.bytes().enumerate() {
+            let bits = DIGITS[usize::from(digit - b'0')];
+            for dot in (0..15).filter(|dot| bits >> (14 - dot) & 1 == 1) {
+                let x = (left + (i * 4 + dot % 3) as f32).floor();
+                let dot = Rect::new(x, -8. + (dot / 3) as f32, 1., 1.);
+                sketch.rect(dot, Rgba::WHITE.alpha(alpha));
+            }
         }
     }
 }
@@ -101,13 +147,26 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        for drop in &world.drops.list {
+            // Под конец срока вещь мигает.
+            let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
+            sketch.move_to(drop.position);
+            let Stack { item, count, .. } = drop.stack;
+            let alpha = if fades { 0.4 } else { 0.95 };
+            self.gallery.draw_thing(&mut sketch, item, count, alpha);
+        }
+        for loot in &world.loot {
+            sketch.move_to(loot.drop.position);
+            let item = loot.drop.stack.item;
+            self.gallery.draw_thing(&mut sketch, item, 1, 0.95);
+        }
         let hero = &world.hero;
         let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
         shadow::draw(&mut sketch, &space, feet, hero.on_ground, shadow::CAT);
         sketch.move_to(hero.position);
         cat::draw(
             &mut sketch,
-            CAT,
+            self.look,
             &self.gait.pose(hero),
             &self.gait.mood(),
             &Outfit::of(biome),
@@ -124,10 +183,11 @@ impl Scene {
         let corner = self.corner();
         self.draw_tiles(&mut canvas, corner);
         canvas.play(&self.sketch.list, corner);
+        self.draw_hud(&mut canvas);
         for (action, x, y) in BUTTONS {
             let color = match action {
-                Action::Dig if self.tool == Tool::Pick => GOLD,
-                Action::Place if self.tool == Tool::Bucket => MINT,
+                Action::Dig if self.tool == Tool::Dig => GOLD,
+                Action::Place if self.tool == Tool::Build => MINT,
                 Action::Dig | Action::Place | Action::Left | Action::Right | Action::Jump => IVORY,
                 Action::Atlas => MINT,
                 _ => continue,
@@ -185,7 +245,7 @@ fn share(alpha: u8) -> i32 {
     (i32::from(alpha) * 256 + 127) / 255
 }
 
-fn bytes(color: Rgba) -> [u8; 4] {
+pub(super) fn bytes(color: Rgba) -> [u8; 4] {
     [color.r, color.g, color.b, color.a].map(|part| (part * 255.).round() as u8)
 }
 
@@ -234,7 +294,7 @@ impl Canvas<'_> {
         }
     }
 
-    fn fill(&mut self, rect: Rect, [r, g, b, a]: [u8; 4], (left, top): (i32, i32)) {
+    pub(super) fn fill(&mut self, rect: Rect, [r, g, b, a]: [u8; 4], (left, top): (i32, i32)) {
         let (x, right) = (edge(rect.x, left), edge(rect.right(), left));
         let (y, bottom) = (edge(rect.y, top), edge(rect.bottom(), top));
         let ink = u32::from_be_bytes([0, r, g, b]);
@@ -250,7 +310,7 @@ impl Canvas<'_> {
     }
 
     /// Кусок картинки без сглаживания, цвет умножается на оттенок.
-    fn picture(
+    pub(super) fn picture(
         &mut self,
         image: &Image,
         to: Rect,
