@@ -14,9 +14,6 @@ const DT := 1.0 / 60.0
 const SIZE := Vector2(12.0, 22.0)   # Player.SIZE
 ## Порядок бит — engine/src/hero.rs, Keys.
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
-## Из чего сложены полосы. Чаще всего — обычный камень.
-const FLOORS: Array[int] = [IDs.T.STONE, IDs.T.STONE, IDs.T.GRASS, IDs.T.ICE, IDs.T.MUSH_CAP, IDs.T.RUBBER, IDs.T.SNOW,
-		IDs.T.SNOW_HALF]
 const FALL_DEEP := 40
 const FALL_SHALLOW := 11
 ## Особые полосы: случайная почти не заводит героя туда, где работают эти правила.
@@ -27,6 +24,7 @@ const QUESTION_MAPS := 10
 const QUESTIONS := 3000
 
 var _world: Node
+var _track: RefCounted   # engine/tools/track.gd
 var _rng := RandomNumberGenerator.new()
 var _file: FileAccess
 
@@ -37,6 +35,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_world = root.get_node("World")
+	_track = load("res://engine/tools/track.gd").new(_world, _rng)
 	_world.blind = true
 	_world.generate(31337)
 	_world.village_houses.clear()
@@ -63,11 +62,8 @@ func _run() -> void:
 	for i in TRACKS:
 		_rng.seed = 31337 + i
 		var tough := i % 2 == 0
-		_track(FALL_DEEP if tough else FALL_SHALLOW)
-		var start := Vector2i(8, 0)
-		while not _world.is_solid_cell(start + Vector2i(0, 2)):
-			start.y += 1
-		_walk(start, tough, i % 4 >= 2)
+		_world.tiles = _track.build(FALL_DEEP if tough else FALL_SHALLOW)
+		_walk(_track.start(), tough, i % 4 >= 2)
 	for i in SPECIAL.size() * 2:
 		_rng.seed = 12345 + i
 		_special(SPECIAL[i / 2])
@@ -77,45 +73,14 @@ func _run() -> void:
 	_file.store_32(QUESTIONS)
 	for i in QUESTION_MAPS:
 		_rng.seed = 777 + i
-		_track(FALL_DEEP)
+		_world.tiles = _track.build(FALL_DEEP)
 		_questions()
 	_file.close()
 	print("Герой — %d прогулок по %d кадров, %d вопросов о клетках" % [walks, TICKS, QUESTION_MAPS * QUESTIONS])
 	quit(0)
 
 
-# ---------------------------------------------------------------- ПОЛОСА ПРЕПЯТСТВИЙ
-
-## Пол с перепадами до deep клеток, сверху — потолки, стенки, бассейны, лава и горки.
-func _track(deep: int) -> void:
-	var tiles: PackedByteArray = _world.tiles
-	tiles.fill(IDs.T.AIR)
-	var top := 66
-	var x := 0
-	while x < _world.W:
-		var length := _rng.randi_range(3, 14)
-		var ground: int = FLOORS[_rng.randi_range(0, FLOORS.size() - 1)]
-		var layers := _rng.randi_range(1, 4)
-		var pool := _rng.randi_range(0, 9)
-		for k in range(x, mini(x + length, _world.W)):
-			for y in range(top, _world.H):
-				tiles[y * _world.W + k] = ground if y < top + layers and (ground != IDs.T.SNOW_HALF or y == top) else IDs.T.STONE
-			# Бассейн или лава между бортиками.
-			if pool < 3 and k > x and k < x + length - 1:
-				for y in range(top, top + 2 + layers * 2):
-					tiles[y * _world.W + k] = IDs.T.LAVA if pool == 0 else IDs.T.WATER
-		if pool >= 3:
-			_obstacle(tiles, x, length, top)
-		x += length
-		if _rng.randi_range(0, 2) == 0:
-			top = _ramp(tiles, x, top)
-			x += 8
-		else:
-			top = clampi(top + _rng.randi_range(-3, 3), 66 - deep / 2, 66 + deep)
-			if _rng.randi_range(0, 7) == 0:
-				top = 66 + _rng.randi_range(-deep / 2, deep)
-	_world.tiles = tiles
-
+# ---------------------------------------------------------------- ОСОБЫЕ ПОЛОСЫ
 
 ## flooded — затопленный ход без воздуха, low_steps — ступеньки под низким потолком,
 ## mushroom_cliffs — обрывы в шестнадцать клеток на шляпки гриба, buried — ровная земля.
@@ -129,58 +94,18 @@ func _special(kind: String) -> void:
 		elif kind == "mushroom_cliffs" and x % 24 >= 12:
 			top = 78
 		for y in range(top, _world.H):
-			_put(tiles, x, y, IDs.T.MUSH_CAP if top == 78 and y == top else IDs.T.STONE)
+			_track.put(tiles, x, y, IDs.T.MUSH_CAP if top == 78 and y == top else IDs.T.STONE)
 		if kind == "flooded":
 			for y in range(56, 62):
-				_put(tiles, x, y, IDs.T.WATER)
-			_put(tiles, x, 55, IDs.T.STONE)
+				_track.put(tiles, x, y, IDs.T.WATER)
+			_track.put(tiles, x, 55, IDs.T.STONE)
 		elif kind == "low_steps":
-			_put(tiles, x, 58 + _rng.randi_range(0, 1), IDs.T.STONE)
+			_track.put(tiles, x, 58 + _rng.randi_range(0, 1), IDs.T.STONE)
 		elif kind == "mushroom_cliffs" and x % 24 == 23:
 			# Из ямы наверх: лесенка, по которой котик залезает на присосках.
 			for y in range(62, 78):
-				_put(tiles, x, y, IDs.T.STONE)
+				_track.put(tiles, x, y, IDs.T.STONE)
 	_world.tiles = tiles
-
-
-## Стенка, ступенька, потолок, колодец из резины или открытая дверь.
-func _obstacle(tiles: PackedByteArray, x: int, length: int, top: int) -> void:
-	var at := x + _rng.randi_range(0, length - 1)
-	var tile: int = [IDs.T.STONE, IDs.T.RUBBER, IDs.T.STONE, IDs.T.ICE][_rng.randi_range(0, 3)]
-	match _rng.randi_range(0, 5):
-		0:
-			for y in _rng.randi_range(1, 7):
-				_put(tiles, at, top - 1 - y, tile)
-		1:
-			_put(tiles, at, top - 1, tile)
-		2:
-			for k in length:
-				_put(tiles, x + k, top - _rng.randi_range(2, 5), tile)
-		3:
-			for y in range(2, 14):
-				_put(tiles, at, top - y, IDs.T.RUBBER)
-				_put(tiles, at + 3, top - y, IDs.T.RUBBER)
-		4:
-			_put(tiles, at, top - 1, IDs.T.DOOR_OPEN)
-			_put(tiles, at, top - 3, IDs.T.SNOW_HALF)
-
-
-## Горка вверх или вниз из снега, иногда с полублоком на стыке. Возвращает новую высоту.
-func _ramp(tiles: PackedByteArray, x: int, top: int) -> int:
-	var up := _rng.randi_range(0, 1) == 1 and top > 40
-	for k in 8:
-		var y := top - 1 - k if up else top + k
-		for row in range(y + 1, _world.H):
-			_put(tiles, x + k, row, IDs.T.SNOW if row < y + 3 else IDs.T.STONE)
-		_put(tiles, x + k, y, IDs.T.SNOW_RAMP_R if up else IDs.T.SNOW_RAMP_L)
-		if _rng.randi_range(0, 9) == 0:
-			_put(tiles, x + k, y, IDs.T.SNOW_HALF)
-	return top - 8 if up else top + 8
-
-
-func _put(tiles: PackedByteArray, x: int, y: int, tile: int) -> void:
-	if x >= 0 and x < _world.W and y >= 0 and y < _world.H:
-		tiles[y * _world.W + x] = tile
 
 
 # ---------------------------------------------------------------- ПРОГУЛКА
@@ -241,7 +166,7 @@ func _questions() -> void:
 	# Шлюз — стена только для тени; листва и ствол — преграда только для копки.
 	for n in 900:
 		var at := _spot()
-		_put(tiles, at.x, at.y, [IDs.T.AIRLOCK_OPEN, IDs.T.TREE, IDs.T.FOLIAGE][n % 3])
+		_track.put(tiles, at.x, at.y, [IDs.T.AIRLOCK_OPEN, IDs.T.TREE, IDs.T.FOLIAGE][n % 3])
 	_world.tiles = tiles
 	for i in tiles.size():
 		_world.fluid[i] = 8 if tiles[i] == IDs.T.WATER else 0

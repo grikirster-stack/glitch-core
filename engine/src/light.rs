@@ -14,8 +14,8 @@ const ACROSS: i32 = WIDTH.div_ceil(8) as i32;
 const DOWN: i32 = HEIGHT.div_ceil(8) as i32;
 /// Клетка светится, если она ярче.
 const DIMMEST: f64 = 0.05;
-const RADIUS: f64 = 46.;
-const RADIUS_PER_POWER: f64 = 60.;
+pub(crate) const RADIUS: f64 = 46.;
+pub(crate) const RADIUS_PER_POWER: f64 = 60.;
 /// Радиус и сила света у вентиляции и терминала.
 const VENT: (f64, f64) = (26., 0.35);
 const TERMINAL: (f64, f64) = (40., 0.4);

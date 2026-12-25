@@ -80,7 +80,11 @@ impl World {
             .collect();
         // Без линзы лестница в небо ни к чему, она лежит всегда.
         items.push(Stack::new(Item::LENS, 1));
-        self.place_machine(cache.chest, Machine::Chest(items));
+        let hoard = Machine::Chest {
+            items,
+            permanent: true,
+        };
+        self.place_machine(cache.chest, hoard);
         self.sky_cache = Some(cache);
     }
 

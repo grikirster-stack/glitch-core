@@ -66,6 +66,10 @@ const KINDS: [PlantKind; 11] = [
 ];
 
 impl Plant {
+    pub(super) fn wild(plant: worldgen::Plant) -> Self {
+        Self::new(plant.kind, plant.ground, plant.anchor)
+    }
+
     fn new(kind: PlantKind, ground: Cell, anchor: bool) -> Self {
         let (_, fruit, _) = traits(kind);
         Self {
@@ -82,18 +86,10 @@ impl Plant {
     }
 }
 
-/// Растения генератора с тем, что записано в файле. `specs` — вид, клетка, когда посажено,
+/// Положить записанное в файле на растения генератора. `specs` — вид, клетка, когда посажено,
 /// растёт ли, ДНК и ник, `fruit` — плоды по номерам.
-pub(super) fn restore(
-    wild: &[worldgen::Plant],
-    specs: &[Variant],
-    fruit: &[Variant],
-) -> Vec<Plant> {
-    let mut plants: Vec<_> = wild
-        .iter()
-        .map(|plant| Plant::new(plant.kind, plant.ground, plant.anchor))
-        .collect();
-    let mut taken = vec![false; wild.len()];
+pub(super) fn restore(plants: &mut Vec<Plant>, specs: &[Variant], fruit: &[Variant]) {
+    let mut taken = vec![false; plants.len()];
     for (number, spec) in specs.iter().enumerate() {
         let Some([name, x, y, born, alive, rest @ ..]) = spec.as_array() else {
             continue;
@@ -105,11 +101,11 @@ pub(super) fn restore(
             continue;
         };
         // Номер сходится, пока в генераторе те же растения. Иначе ищем по виду и клетке.
-        let here = |&i: &usize| !taken[i] && wild[i].kind == kind && wild[i].ground == ground;
+        let here = |&i: &usize| !taken[i] && plants[i].kind == kind && plants[i].ground == ground;
         let found = Some(number)
-            .filter(|&i| i < wild.len())
+            .filter(|&i| i < taken.len())
             .filter(here)
-            .or_else(|| (0..wild.len()).find(here));
+            .or_else(|| (0..taken.len()).find(here));
         let born = match born.as_float() {
             Some(born) if born >= 0.0 || born == WILD => born,
             _ => GROWN,
@@ -147,7 +143,6 @@ pub(super) fn restore(
             plant.fruit = ripe.clamp(0, plant.fruit.into()) as u8;
         }
     }
-    plants
 }
 
 fn place(x: &Variant, y: &Variant) -> Option<Cell> {

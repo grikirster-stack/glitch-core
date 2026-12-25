@@ -217,7 +217,7 @@ fn describe_greens(world: &World, out: &mut Vec<String>) {
 
 fn machine(machine: &Machine) -> String {
     match machine {
-        Machine::Chest(items) => {
+        Machine::Chest { items, .. } => {
             let items: Vec<_> = items
                 .iter()
                 .map(|stack| format!("{}×{}", stack.item.0, stack.count))

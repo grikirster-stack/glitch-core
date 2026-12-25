@@ -4,8 +4,9 @@ use mur_glitch_core::{
     catalog::{Item, Machine, Tile},
     godot::{Dictionary, Variant},
     legacy_save::{Error, LegacySave},
+    math::Vec2,
     terrain::{Biome, HEIGHT, WIDTH},
-    world::{GameWorld, WILD},
+    world::{GameWorld, STEP, WILD},
     worldgen::{Cell, Place, World},
 };
 
@@ -108,6 +109,81 @@ fn beam_works_from_the_first_moment() {
     assert_eq!(world.beams.light()[&at(105, 5)].any, RED);
     assert_eq!(world.cells.tile(110, 5), Tile::LIGHT_DOOR_OPEN.0);
     assert_eq!(world.cells.tile(200, 5), door);
+}
+
+fn number(world: &GameWorld, kind: Machine) -> usize {
+    let found = world.buildings.iter().position(|b| b.kind == kind);
+    found.expect("постройка на месте")
+}
+
+fn live(world: &mut GameWorld, seconds: f64) {
+    for _ in 0..(seconds / STEP) as usize {
+        world.step();
+    }
+}
+
+#[test]
+fn burner_feeds_from_the_chest_beside_it_and_goes_out() {
+    let mut save = fresh();
+    let coal = i64::from(Item::COAL.0);
+    let slots = Variant::Array(vec![ints(&[coal, 1])]);
+    let machines = vec![
+        machine("Chest", [99, 5], [("slots", slots)]),
+        machine("Burner", [100, 5], []),
+        machine("SignalLamp", [106, 5], []),
+    ];
+    build(&mut save, machines);
+    let mut world = GameWorld::open(save, HOTBAR).unwrap();
+    let dark = world.lights.at(106, 5);
+    live(&mut world, 1.0);
+    assert_eq!(world.beams.light()[&at(103, 5)].strong, RED);
+    assert!(world.buildings[0].chest.as_ref().unwrap().slots[0].is_empty());
+    assert!(world.lights.at(106, 5) > dark, "лампа горит");
+    // Одна единица угля горит 22 секунды, другой взять негде.
+    live(&mut world, 22.0);
+    assert!(world.beams.light().is_empty());
+    assert_eq!(world.lights.at(106, 5), dark);
+}
+
+#[test]
+fn door_waits_for_the_hero_to_leave() {
+    let mut save = fresh();
+    layer(&mut save, "tiles")[at(110, 5)] = Tile::LIGHT_DOOR.0;
+    let ember = [("color", Variant::Int(1)), ("coal", Variant::Int(3))];
+    let machines = vec![
+        machine("Ember", [100, 5], ember),
+        machine("Lever", [105, 5], [("on", Variant::Bool(true))]),
+    ];
+    build(&mut save, machines);
+    let mut world = GameWorld::open(save, HOTBAR).unwrap();
+    let open = |world: &GameWorld| world.cells.tile(110, 5) == Tile::LIGHT_DOOR_OPEN.0;
+    assert!(open(&world));
+    world.hero.position = Vec2::new(110.5 * 16.0, 5.5 * 16.0);
+    let lever = number(&world, Machine::Lever);
+    world.flip(lever);
+    live(&mut world, 1.0);
+    assert!(open(&world), "дверь не прихлопнула героя");
+    world.hero.position = Vec2::new(5000.0, 300.0);
+    live(&mut world, 0.3);
+    assert!(!open(&world));
+}
+
+#[test]
+fn a_day_is_long_and_the_sun_lights_embers() {
+    let mut save = fresh();
+    let ember = [("color", Variant::Int(2)), ("coal", Variant::Int(0))];
+    build(&mut save, vec![machine("Ember", [100, 5], ember)]);
+    set(&mut save, "game", "time_of_day", Variant::Float(0.04));
+    let mut world = GameWorld::open(save, HOTBAR).unwrap();
+    // День и сумерки — четыре с половиной минуты, ночь — ещё полторы.
+    live(&mut world, 269.0);
+    assert!(!world.clock.is_night() && !world.beams.light().is_empty());
+    live(&mut world, 2.0);
+    assert!(world.clock.is_night() && world.beams.light().is_empty());
+    assert_eq!(world.clock.day, 5);
+    live(&mut world, 90.0);
+    assert!(!world.clock.is_night() && !world.beams.light().is_empty());
+    assert_eq!(world.clock.day, 6);
 }
 
 #[test]
