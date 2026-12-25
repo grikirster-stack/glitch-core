@@ -2943,6 +2943,15 @@ func start(main_scene: Node, names: Array) -> void:
 	_ui_scale0 = UI.ui_scale
 	_queue = names.duplicate()
 	scenarios_total = _queue.size()
+	# Сторож времени тикает и на паузе дерева: окно с паузой, оставленное сценарием, останавливало
+	# и часы wait(), и сам сторож — прогон висел молча, пока его не убьют снаружи.
+	var watch: Timer = Timer.new()
+	watch.process_mode = Node.PROCESS_MODE_ALWAYS
+	watch.ignore_time_scale = true
+	watch.wait_time = 0.5
+	watch.timeout.connect(_watch)
+	add_child(watch)
+	watch.start()
 	_next_scenario()
 
 
@@ -3030,12 +3039,21 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	proc_time += delta
+
+
+## Сценарий не уложился в отведённое время — провал и следующий. Осталась пауза — снимаем: иначе встанут и остальные.
+func _watch() -> void:
 	if _current == null or not is_instance_valid(_current):
 		return
-	if Time.get_ticks_msec() - _started_ms > _timeout_ms:
-		ok("сценарий уложился в отведённое время", false,
-				"%.0f с" % (float(_timeout_ms) / 1000.0))
-		_next_scenario()
+	if Time.get_ticks_msec() - _started_ms <= _timeout_ms:
+		return
+	var stuck: bool = get_tree().paused
+	ok("сценарий уложился в отведённое время", false, "%.0f с%s" % [float(_timeout_ms) / 1000.0,
+			"; игра стоит на паузе" if stuck else ""])
+	if stuck:
+		UI.pause.close()
+		get_tree().paused = false
+	_next_scenario()
 
 
 # ------------------------------------------------------------------ ЧЕРЕЗ МЕНЮ (#119)
