@@ -2169,6 +2169,8 @@ static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {
 		heard: bool = false) -> void:
 	var at: Vector2 = World.cell_to_world(center)
 	var reach: float = toss_reach(r)
+	if is_instance_valid(World.volcano):
+		World.volcano.on_blast(center, r, atomic)   # взрыв в кратере будит вулкан
 	for h in Game.players:
 		var hero: Player = h as Player
 		if hero != null and is_instance_valid(hero) and _wave_hits(hero.global_position - at, r):
@@ -2219,6 +2221,8 @@ static func _wave_hits(delta: Vector2, r: int) -> bool:
 static func on_fx(at: Vector2, arg: int, scenery: Dictionary = {}, rocks: PackedByteArray = PackedByteArray()) -> void:
 	var r: int = arg & (FX_ATOMIC - 1)
 	var atomic: bool = (arg & FX_ATOMIC) != 0
+	if not Net.is_authority() and is_instance_valid(World.volcano):
+		World.volcano.on_blast(World.world_to_cell(at), r, atomic)
 	if is_instance_valid(UI.world_fx):
 		if scenery.is_empty() and atomic and r > 0:
 			# На клиенте событие приходит перед обычной пачкой тайлов в том же канале.

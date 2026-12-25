@@ -531,6 +531,7 @@ func on_mobs(d: Dictionary) -> void:
 		if is_instance_valid(flask_puppets[fid]):
 			var gone_f: WaterFlask = flask_puppets[fid]
 			WaterFlask.burst(gone_f.global_position, gone_f.liquid())
+			NpcSpell.splash(gone_f.global_position, gone_f.potion, int(fid))   # жители у каждого свои (ADR-029 § 25)
 			flasks_seen_broken += 1
 			gone_f.queue_free()
 		flask_puppets.erase(fid)

@@ -27,14 +27,20 @@ var _game: Node
 var _world: Node
 var _biomes: GDScript
 var _brew: GDScript
+var _mix: GDScript
 var _balance: GDScript
 var _errors := PackedStringArray()
 
 
-## Герой для проверки рецептов: DB смотрит только на его рюкзак.
+## Герой для проверки рецептов: DB смотрит на его рюкзак и на то, заколдован ли он.
 class Hero:
-	extends RefCounted
+	extends Node
 	var inv := Inventory.new()
+	## Порода, из которой заколдованный делает «Расколдунчик». NONE — он не заколдован.
+	var cure_item: int = IDs.I.NONE
+
+	func cursed() -> bool:
+		return cure_item != IDs.I.NONE
 
 
 func _initialize() -> void:
@@ -47,8 +53,12 @@ func _run() -> void:
 	_world = root.get_node("World")
 	_biomes = load("res://scripts/world/biomes.gd")
 	_brew = load("res://scripts/core/brew.gd")
+	_mix = load("res://scripts/entities/potion_mix.gd")
 	_balance = load(BALANCE)
 	var files := {"ids.rs": _ids(), "tables.rs": _tables(), "balance.rs": _numbers()}
+	for file: String in files:
+		if files[file] == "":   # ошибка GDScript обрывает функцию — пустотой хороший файл не затираем
+			_errors.append("%s не собрался: ошибка GDScript выше" % file)
 	if _errors.is_empty():
 		for file: String in files:
 			_sync(ROOT + file, files[file])
@@ -223,6 +233,8 @@ func _reveal(recipe: Dictionary) -> String:
 			return "Reveal::Snow"
 		"stall":
 			return "Reveal::Village"
+		"cure":
+			return "Reveal::Cure"
 		"own", "chip":
 			return "Reveal::Quiet(&[])"
 		"elytra":
@@ -448,13 +460,16 @@ func _recipe_answers() -> PackedStringArray:
 					_game.blueprints = _game.blueprint_order().duplicate() if blueprints else PackedStringArray()
 					_game.village = [[0, 0], [1 if village else 0, 0]]
 					_game.mission = self if mission else null
-					var known := "%s\t%d\t%d\t%d" % [biome, int(blueprints), int(village), int(mission)]
+					var team := "%s\t%d\t%d\t%d" % [biome, int(blueprints), int(village), int(mission)]
+					var known := team + "\t0"
 					for i in finds.size():
 						hero.inv.seen_items = finds[i]
-						var open := ""
-						for recipe: Dictionary in _db.recipes:
-							open += str(int(_db.recipe_unlocked(recipe, hero)))
-						rows.append("open\t%s\t%s\t%s" % [known, _seen(finds[i]), open])
+						rows.append("open\t%s\t%s\t%s" % [known, _seen(finds[i]), _open(hero)])
+						if i == 0 or i == finds.size() - 1:
+							for rock: int in _mix.CURES:
+								hero.cure_item = rock
+								rows.append("open\t%s\t%d\t%s\t%s" % [team, rock, _seen(finds[i]), _open(hero)])
+							hero.cure_item = IDs.I.NONE
 						# «Что откроет находка» от задания и главы не зависит, а наборов хватает пустого,
 						# нескольких случайных и полного: на каждый — двести находок.
 						if not village and not mission and (i == 0 or i % 40 == 0 or i == finds.size() - 1):
@@ -463,7 +478,16 @@ func _recipe_answers() -> PackedStringArray:
 										func(recipe: Dictionary) -> String: return str(_db.recipes.find(recipe)))
 								rows.append("news\t%s\t%s\t%d\t%s" % [known, _seen(finds[i]), id, ",".join(fresh)])
 	_game.mission = null
+	hero.free()
 	return rows
+
+
+## По знаку на рецепт: 1 — открыт.
+func _open(hero: Hero) -> String:
+	var out := ""
+	for recipe: Dictionary in _db.recipes:
+		out += str(int(_db.recipe_unlocked(recipe, hero)))
+	return out
 
 
 ## Что герой уже находил: ничего, каждый предмет поодиночке, случайные наборы, всё сразу.

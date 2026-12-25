@@ -6,7 +6,8 @@ extends ScenarioBase
 ##    книга рецептов и карточка зелья;
 ##  * выпить: правая кнопка — ящерица на Balance.POTION_TIME секунд; плашка с зельем в лапе, на телефоне
 ##    его пьют; лапы работают, тело — котика; плашка считает секунды;
-##  * два превращения разом не бывает; мышка, птичка, улитка, мячик и белка ящерицей не станут;
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    мышка, птичка, улитка, мячик и белка ящерицей не станут;
 ##  * чутьё: кости в песчанике в двенадцати клетках — в тумане у котика (контроль), у ящерицы
 ##    проступили; песчаник рядом и кости дальше круга — в тумане;
 ##  * песок: котик на песке «вниз» стоит (контроль); ящерица «вниз» — нырнула, плывёт вниз, вбок и
@@ -230,24 +231,21 @@ func _two_forms() -> void:
 	await _lizard_at(HERO)
 	var left: float = player.lizard_t
 	aim(player.global_position + Vector2(-60.0, -60.0))
-	for id in [IDs.I.SAND_POTION, IDs.I.FOREST_POTION, IDs.I.MOUSE_POTION, IDs.I.FEATHER]:
-		_hand(int(id), 1)
-		UI.hud.clear_notes()
-		await _rmb()
-		ok("ящерица не берёт «%s»: вещь цела, она всё ещё ящерица, сказано почему" % DB.item_name(int(id)),
-				player.inv.count_of(int(id)) == 1 and player.is_lizard() and not player.is_squirrel()
-				and not player.is_mouse() and not player.is_bird() and player.lizard_t < left
-				and note_has("два превращения разом не бывает"), _notes())
-		_take(int(id))
-	player.lizard_reset()
-	player.mole_begin()
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
 	_hand(IDs.I.SAND_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("крот песчаное зелье не пьёт и слышит почему", player.inv.count_of(IDs.I.SAND_POTION) == 1
-			and player.is_mole() and not player.is_lizard() and note_has("два превращения разом не бывает"), _notes())
-	player.mole_reset()
+	ok("ящерица второе песчаное зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.SAND_POTION) == 1 and player.is_lizard() and player.mix_head == 0
+			and player.lizard_t < left and note_has("Это зелье на тебе уже есть"), _notes())
 	_take(IDs.I.SAND_POTION)
+	_hand(IDs.I.FEATHER, 1)
+	UI.hud.clear_notes()
+	await _rmb()
+	ok("ящерица пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_lizard() and note_has("Перо с зельем не смешать"), _notes())
+	_take(IDs.I.FEATHER)
+	player.lizard_reset()
 	var became: Array = []
 	player.mouse_begin()
 	player.lizard_begin()

@@ -268,8 +268,9 @@ impl Item {
     pub const ATOM_GLASS: Self = Self(197);
     pub const SCREEN: Self = Self(198);
     pub const STATUE: Self = Self(199);
+    pub const CURE_CANDY: Self = Self(200);
     /// Сколько номеров занято. Новые добавляют только в конец.
-    pub const COUNT: usize = 200;
+    pub const COUNT: usize = 201;
 }
 
 /// Виды построек. Имя варианта — ключ в сохранении Godot и в файле мира.
