@@ -5,6 +5,7 @@
 
 extern crate alloc;
 
+pub mod art;
 pub mod beams;
 pub mod catalog;
 pub mod cells;
@@ -14,10 +15,12 @@ pub mod godot;
 mod hash;
 pub mod inventory;
 pub mod legacy_save;
+pub mod light;
 pub mod lore;
 pub mod profile;
 mod rng;
 pub mod sort;
 pub mod terrain;
+pub mod view;
 pub mod world;
 pub mod worldgen;
