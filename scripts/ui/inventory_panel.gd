@@ -225,6 +225,8 @@ func open_chest(p: Player, c: Chest) -> void:
 	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = c
+	_cargo_row = false
+	_cargo_sync()
 	watch_finds(p)
 	_rows_fresh()
 	_goals_lead()
@@ -519,7 +521,7 @@ func _put_all_rect() -> Rect2:
 ## Стоя — отдельной строкой под сеткой. Пустой прямоугольник — клик не ловит. У своего
 ## сундука на ПК и стоя правый конец строки отдан кнопке замочка (_stash_rect).
 func _mark_rect() -> Rect2:
-	var r: Rect2 = _mark_full()
+	var r: Rect2 = _mark_full()   # ниже строки «Груз на склад», если она есть
 	if not r.has_area() or lay() == Lay.WIDE or not _stash_shown():
 		return r
 	return Rect2(r.position, Vector2(r.size.x - _stash_w() - STASH_GAP, r.size.y))
@@ -537,11 +539,68 @@ func _mark_full() -> Rect2:
 			# Ящику червя и ящику заказа метка базы ни к чему: на её месте — их ряд.
 			if _row_on():
 				return Rect2()
-			return Rect2(o + Vector2(16, _chest_end_y() + 8.0), Vector2(_panel_size().x - 32.0, 44.0 if UI.touch_on else 30.0))
+			return Rect2(o + Vector2(16, _chest_end_y() + 8.0 + _cargo_h()), Vector2(_panel_size().x - 32.0, 44.0 if UI.touch_on else 30.0))
 	if _row_on():
 		return Rect2()
 	# Под «Забрать/Сложить». Сетка инвентаря ниже.
-	return Rect2(o + Vector2(16, _chest_end_y() + 26.0), Vector2(_chest_w(), 22))
+	return Rect2(o + Vector2(16, _chest_end_y() + 26.0 + _cargo_h()), Vector2(_chest_w(), 22))
+
+
+# ---- «Груз на склад»: недостающий груз котолёта уезжает на склад прямо из своего сундука
+# Игра ребёнка 24.12.2026: в окне сундука — треть вечера, хозяйство в ста клетках от доски склада, а склад
+# за 85 минут остался 0 из 7.
+
+## Строка кнопки есть. Появилась — остаётся до закрытия сундука: после нажатия она бледнеет, а не исчезает,
+## иначе метка базы прыгнула бы под второй щелчок.
+var _cargo_row: bool = false
+
+
+## Груз, который уехал бы из открытого сундука и рюкзака; "" — нечего.
+func _cargo_list() -> String:
+	var v: Voyage = Game.voyage
+	if v == null or not (chest is Chest) or not v.cargo_source(chest as Chest, player):
+		return ""
+	return v.cargo_words([chest])
+
+
+func _cargo_sync() -> void:
+	if chest != null and not _cargo_row and _cargo_list() != "":
+		_cargo_row = true
+
+
+## Сколько места строка отнимает под сеткой сундука.
+func _cargo_h() -> float:
+	if chest == null or not _cargo_row:
+		return 0.0
+	return 26.0 if lay() == Lay.DESK else (52.0 if UI.touch_on else 38.0)
+
+
+## Кнопка «Груз на склад»: ПК — под «Забрать/Сложить», телефон — под сеткой во всю ширину.
+func _cargo_rect() -> Rect2:
+	if _cargo_h() <= 0.0:
+		return Rect2()
+	var o: Vector2 = _panel_pos()
+	if lay() == Lay.DESK:
+		return Rect2(o + Vector2(16, _chest_end_y() + 26.0), Vector2(_chest_w(), 22))
+	return Rect2(o + Vector2(_chest_x(), _chest_end_y() + 8.0),
+			Vector2(_panel_size().x - _chest_x() - 16.0, _cargo_h() - 8.0))
+
+
+## Подпись: с грузом, если он влезает в кнопку.
+func _cargo_label() -> String:
+	var said: String = tr("Груз на склад")
+	var list: String = _cargo_list()
+	return _btn_label(_cargo_rect(), said + " · " + list, said) if list != "" else said
+
+
+## Нажатие. Хост и одиночная игра отправляют сами, клиент шлёт команду — ответ придёт уведомлением.
+func send_cargo() -> void:
+	if _cargo_list() == "":
+		_feedback(tr("Всё нужное складу отсюда уже уехало."), C_WARN)
+		return
+	var said: String = Game.voyage.put_cargo(player, true)
+	if said != "":
+		_feedback(Tr.shown(said), C_OK)
 
 
 ## Ширина кнопки метки базы в шапке окна телефона.
@@ -679,7 +738,7 @@ func _chest_block_end() -> float:
 		return _asks_end_y()
 	if lay() == Lay.TALL:
 		return _mark_rect().end.y - _panel_pos().y
-	return _chest_end_y()
+	return _chest_end_y() + _cargo_h()
 
 
 ## «Переложить»: тот же перенос стопки, что Shift+ЛКМ. Только у пальца и только при
@@ -912,7 +971,7 @@ func _cell() -> int:
 		return TOUCH_CELL
 	if _cell_try > 0:
 		return _cell_try
-	var mode: int = 0 if chest == null else (2 if _row_on() else 1)
+	var mode: int = 0 if chest == null else (2 if _row_on() else (3 if _cargo_row else 1))
 	var slots: int = player.inv.size if player != null and player.inv != null else 0
 	if _panel_size() == _cell_for and mode == _cell_mode and slots == _cell_slots:
 		return _cell_val
@@ -1294,6 +1353,8 @@ func _focus_rect(f: Dictionary) -> Rect2:
 					r = _mark_rect()
 				"stash":
 					r = _stash_rect()
+				"cargo":
+					r = _cargo_rect()
 				"ask":
 					r = _ask_rect(i) if _asks_on() and i >= 0 and i < WormPets.CARGO.size() else Rect2()
 				"order":
@@ -1311,7 +1372,7 @@ func _focus_targets() -> Array:
 	if chest:
 		for i in Chest.CAP:
 			cand.append({"kind": "chest", "i": i})
-		for kind in ["take_all", "put_all", "mark", "stash"]:
+		for kind in ["take_all", "put_all", "cargo", "mark", "stash"]:
 			cand.append({"kind": kind, "i": 0})
 		for k in WormPets.CARGO.size():
 			cand.append({"kind": "ask", "i": k})
@@ -1657,6 +1718,7 @@ func _draw() -> void:
 	if text_audit != null:
 		text_audit.clear()     ## аудит — только последний кадр
 	_count_inventory()
+	_cargo_sync()   # у клиента содержимое сундука приходит уже в открытое окно
 	var origin: Vector2 = _panel_pos()
 	# Окно на весь экран: мир за ним гаснет, чтобы узкие поля по краям не отвлекали.
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
@@ -1862,6 +1924,8 @@ func _draw_chest(origin: Vector2) -> void:
 	_button(_put_all_rect(), tr("Сложить") if short else tr("Сложить всё"), has_pack)
 	if _mark_rect().has_area():
 		_button(_mark_rect(), _mark_shown(), _mark_enabled())
+	if _cargo_rect().has_area():
+		_button(_cargo_rect(), _cargo_label(), _cargo_list() != "")
 	if _stash_rect().has_area():
 		_draw_stash(_stash_rect())
 	if UI.touch_on:
@@ -2603,6 +2667,8 @@ func _hover_target() -> Dictionary:
 			return {"kind": "mark"}
 		if _stash_rect().has_point(p):
 			return {"kind": "stash"}
+		if _cargo_rect().has_point(p):
+			return {"kind": "cargo"}
 		if _move_rect().has_point(p):
 			return {"kind": "move"}
 		if _asks_on():
@@ -2719,6 +2785,11 @@ func _tooltip_for(t: Dictionary) -> Array:
 			else:
 				out.append(_line(tr("Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."), C_TEXT))
 				out.append(_line(tr("Раздатчик, тележка и горелка вплотную берут, как раньше."), C_DIM))
+		"cargo":
+			var list: String = _cargo_list()
+			out.append(_line(Tr.f("Недостающий груз котолёта уедет на склад сам: {list}.", {"list": list}) if list != ""
+					else tr("Всё нужное складу отсюда уже уехало."), C_TEXT))
+			out.append(_line(tr("Берёт из сундука и рюкзака ровно столько, сколько не хватает. Лишнее останется."), C_DIM))
 		"move":
 			out.append(_line(tr("Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена."), C_TEXT))
 		"inspect":
@@ -3351,6 +3422,11 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 		if _mark_rect().has_point(pos) and not right:
 			_quick_latch = false
 			mark_base()
+			queue_redraw()
+			return
+		if _cargo_rect().has_point(pos) and not right:
+			_quick_latch = false
+			send_cargo()
 			queue_redraw()
 			return
 		if _stash_rect().has_point(pos) and not right:
