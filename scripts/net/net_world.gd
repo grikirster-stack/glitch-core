@@ -3,11 +3,11 @@ extends Node
 ## Мир по сети (ADR-002, MP-C #88; § 3 D4, D5; § 4.2.1, § 4.2.2, § 4.2.6, § 4.3).
 ## Узел живёт под Game (секция «СЕТЬ» game.gd) всю жизнь процесса; без сессии молчит.
 ##
-## Вход (D4): клиент строит мир по сиду из рукопожатия (main.gd), затем просит снимок —
-##   кадр SNAPSHOT без данных по каналу 2 («ready_for_snapshot»; повтор, если ответа
-##   нет REQUEST_RETRY_MS). Хост сначала отдаёт накопленные дельты остальным, потом шлёт
-##   Save.encode(Save.gather_join(peer)) по каналу 0 и с этого момента включает клиента в
-##   рассылку: дельты идут тем же каналом после снимка — порядок гарантирует ENet.
+## Вход (D4): клиент строит мир по сиду из рукопожатия (main.gd), затем просит снимок и раз в
+##   SnapFeed.ASK_MS говорит, каких частей ещё нет. Хост сначала отдаёт накопленные дельты
+##   остальным, потом собирает Save.encode(Save.gather_join(peer)), с этого момента включает
+##   клиента в рассылку и шлёт снимок частями ненадёжным каналом (SnapFeed). Дельты идут каналом
+##   0; те, что новее снимка, клиент придерживает до него (Net.hold_main).
 ##   Клиент кладёт снимок Save.apply_join() — без героя и без пересчёта питания.
 ## Тайлы и вода (D5): World отмечает изменённые клетки (секция «СЕТЬ» world.gd); раз в
 ##   сетевой такт — каждый TICK_FRAMES-й физический кадр, 20 Гц — хост шлёт TILES и
@@ -33,8 +33,6 @@ signal snapshot_applied
 
 ## Сетевой такт: каждый 3-й физический кадр (60 / 20 Гц).
 const TICK_FRAMES: int = 3
-## Клиент: повтор просьбы о снимке, если хост не ответил, мс.
-const REQUEST_RETRY_MS: int = 2000
 ## Хост: снимков подряд одному клиенту и секунд на возврат одного (_snapshot_allowed).
 const SNAPSHOT_BURST: float = 2.0
 const SNAPSHOT_REFILL_SEC: float = 2.0
@@ -60,6 +58,8 @@ var snapshots_sent: int = 0
 ## Запас снимков клиента: peer_id → [сколько осталось, мс последнего счёта].
 var _snap_budget: Dictionary = {}
 var snapshots_refused: int = 0
+## Снимки в пути: peer_id → SnapFeed.Out.
+var _out: Dictionary = {}
 var hash_sent: int = 0
 ## Замер: Б полезной нагрузки (с байтом типа) TILES + FLUID на одного клиента.
 var world_bytes_total: int = 0
@@ -114,6 +114,11 @@ var _win_sum: int = 0
 var _tick_bytes: int = 0
 var _want_snapshot: bool = false
 var _req_ms: int = 0
+## Клиент: приёмник снимка и сколько раз ещё сказать хосту «всё получено».
+var _feed: SnapFeed = SnapFeed.new()
+var _done_left: int = 0
+## Клиент: с какого момента ждём снимок, мс.
+var _want_ms: int = 0
 var _hero_cells: Dictionary = {}
 ## Луч фонарика товарищей (#1229): ключ прошлого открытия по герою (World.beam_tick).
 var _beam_keys: Dictionary = {}
@@ -161,6 +166,7 @@ func _on_session_started() -> void:
 		GhostPlan.announce_again()   # мир открыт посреди стройки — свой призрак в список команды
 		synced.clear()
 		_snap_budget.clear()
+		_out.clear()
 		snapshots_refused = 0
 		snapshots_sent = 0
 		hash_sent = 0
@@ -179,8 +185,7 @@ func _on_session_started() -> void:
 		tiles_rx = 0
 		fluid_rx = 0
 		globals_rx = 0
-		_want_snapshot = true
-		_req_ms = 0
+		_begin_request()
 		Threat.set_process(false)
 	set_physics_process(true)
 
@@ -189,8 +194,11 @@ func _on_session_ended(_reason: String) -> void:
 	GhostPlan.team_reset()
 	World.net_track(false)
 	synced.clear()
+	_out.clear()
 	is_joined = false
 	_want_snapshot = false
+	_done_left = 0
+	_feed.forget()
 	Threat.set_process(true)
 	set_physics_process(false)
 
@@ -198,6 +206,7 @@ func _on_session_ended(_reason: String) -> void:
 func _on_peer_left(id: int, _info: Dictionary) -> void:
 	synced.erase(id)
 	_snap_budget.erase(id)
+	_out.erase(id)
 	if Net.is_host():
 		GhostPlan.peer_gone(id)   # ушёл — его призрак схемы тоже
 
@@ -241,6 +250,7 @@ func _host_tick(delta: float) -> void:
 	_frame += 1
 	_global_t += delta
 	_hash_t += delta
+	_feed_out()
 	if _frame % TICK_FRAMES != 0:
 		return
 	flush()
@@ -260,11 +270,43 @@ func _host_tick(delta: float) -> void:
 			_hash_now = false
 
 
-func _client_tick() -> void:
-	if not _want_snapshot:
+## Хост: части снимков — тем, кто их ждёт.
+func _feed_out() -> void:
+	if _out.is_empty():
 		return
 	var now: int = Time.get_ticks_msec()
-	if _req_ms != 0 and now - _req_ms < REQUEST_RETRY_MS:
+	for id in _out:
+		var o: SnapFeed.Out = _out[id]
+		for part in o.take(SnapFeed.PARTS_PER_FRAME, now):
+			Net.send(NetCodec.Msg.SNAPSHOT, part, int(id))
+		if not o.done and now - o.asked_ms > SnapFeed.IDLE_MS:
+			o.finish()
+			print("СЕТЬ: пир %d больше не просит снимок — убран" % id)
+
+
+func _begin_request() -> void:
+	_want_snapshot = true
+	_req_ms = 0
+	_want_ms = Time.get_ticks_msec()
+	_done_left = 0
+	_feed.begin()
+	Net.hold_main()
+
+
+## Клиент: сколько мира получено (0..1) — для экрана входа.
+func snapshot_progress() -> float:
+	return _feed.progress() if _want_snapshot else 1.0
+
+
+func _client_tick() -> void:
+	var now: int = Time.get_ticks_msec()
+	if _req_ms != 0 and now - _req_ms < SnapFeed.ASK_MS:
+		return
+	if not _want_snapshot:
+		if _done_left > 0:
+			_done_left -= 1
+			_req_ms = now
+			Net.send_on(3, NetCodec.Msg.SNAPSHOT, _feed.ask(true))
 		return
 	# Мир по сиду готов (main.gd строит его в том же кадре, что и вход).
 	var p = Game.player
@@ -272,7 +314,7 @@ func _client_tick() -> void:
 			or World.world_seed != int(Net.session.get("seed", World.world_seed)):
 		return
 	_req_ms = now
-	Net.send_on(2, NetCodec.Msg.SNAPSHOT, PackedByteArray())
+	Net.send_on(3, NetCodec.Msg.SNAPSHOT, _feed.ask())
 
 
 ## Туман общий: круг открывается и вокруг чужих героев (свой — World._explore_tick).
@@ -458,17 +500,53 @@ func publish_global() -> void:
 
 func _on_snapshot(sender: int, payload: PackedByteArray) -> void:
 	if Net.is_host():
-		if sender != 1 and Net.peers.has(sender) and _snapshot_allowed(sender):
-			send_snapshot(sender)
-	elif Net.is_client() and sender == 1:
-		_apply_snapshot(payload)
+		if sender != 1 and Net.peers.has(sender):
+			_on_ask(sender, NetCodec.decode_snap_ask(payload))
+	elif Net.is_client() and sender == 1 and _want_snapshot:
+		_on_part(NetCodec.decode_snap_part(payload))
+
+
+## Хост: просьба игрока. Новый номер — новый снимок, прежний — чего не хватает или «всё получено».
+func _on_ask(sender: int, d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	var o: SnapFeed.Out = _out.get(sender)
+	if o == null or o.want != int(d["want"]) or (o.done and o.bytes.is_empty() and not o.confirmed and not bool(d["done"])):
+		if not bool(d["done"]) and _snapshot_allowed(sender):
+			send_snapshot(sender, int(d["want"]))
+		return
+	var was: bool = o.confirmed
+	o.asked(d, Time.get_ticks_msec())
+	if o.confirmed and not was:
+		Net.join_settled(sender)   # снимок у игрока: ещё JOIN_GRACE_MS связь терпеливая, дальше обычная
+		print("СЕТЬ: снимок у пира %d: частей %d, отправлено с повторами %d" % [sender, o.count, o.sent])
+
+
+## Клиент, сценарии mp_*: доля частей снимка, которые «теряются» по дороге.
+var test_loss: float = 0.0
+
+
+## Клиент: часть снимка. Собрался весь — применить.
+func _on_part(d: Dictionary) -> void:
+	if test_loss > 0.0 and randf() < test_loss:
+		return
+	var was: int = _feed.after
+	if not _feed.take(d):
+		return
+	if _feed.after != was:
+		var asked: int = _feed.want
+		Net.hold_after(_feed.after)
+		if not _want_snapshot or _feed.want != asked:
+			return   # среди кадров до снимка был перелёт: этот снимок уже не нужен
+	if _feed.complete():
+		_apply_snapshot(_feed.bytes())
 
 
 ## Хост: можно ли отдать снимок этому клиенту сейчас. Снимок — это весь мир, собранный в
 ## главном потоке (десятки мс), и сброс кэша машин у всех клиентов; просить его мог любой
 ## клиент сколько угодно раз в секунду. Честному хватает запаса: вход и сразу снимок
 ## заново (перелёт, сверка) — два подряд, дальше один в SNAPSHOT_REFILL_SEC. Лишняя
-## просьба молча пропускается — клиент повторит её сам через REQUEST_RETRY_MS.
+## просьба молча пропускается — клиент повторит её сам через SnapFeed.ASK_MS.
 func _snapshot_allowed(peer: int) -> bool:
 	var now: int = Time.get_ticks_msec()
 	var st: Array = _snap_budget.get(peer, [SNAPSHOT_BURST, now])
@@ -483,16 +561,23 @@ func _snapshot_allowed(peer: int) -> bool:
 
 ## Хост: снимок мира клиенту. Сначала дельты остальным — после этого тень воды равна
 ## миру, и новый клиент встаёт в рассылку с тем же состоянием, что у всех.
-func send_snapshot(peer: int) -> void:
+func send_snapshot(peer: int, want: int) -> void:
 	flush(true)
 	var t0: int = Time.get_ticks_usec()
-	var bytes: PackedByteArray = Save.encode(Save.gather_join(peer))
+	var d: Dictionary = Save.gather_join(peer)
+	if not d.has("version") or not (d.get("world") is Dictionary):
+		printerr("СЕТЬ: снимок пиру %d не собран (%s)" % [peer, Save.last_error])   # i18n: нет — журнал сервера
+		return
+	var bytes: PackedByteArray = Save.encode(d)
+	if SnapFeed.part_count(bytes.size()) > NetCodec.SNAP_PARTS_MAX:
+		printerr("СЕТЬ: снимок пиру %d слишком большой: %d Б" % [peer, bytes.size()])   # i18n: нет — журнал сервера
+		return
 	last_gather_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	snapshot_bytes = bytes.size()
-	Net.send(NetCodec.Msg.SNAPSHOT, bytes, peer)
+	# Всё, что уйдёт каналом 0 после этой строки, клиент применит после снимка.
+	_out[peer] = SnapFeed.Out.new(want, Net.main_seq, bytes, Time.get_ticks_msec())
 	_fluid_sent = World.fluid.duplicate()
 	synced[peer] = true
-	Net.join_settled(peer)   # снимок отдан: ещё JOIN_GRACE_MS связь терпеливая, дальше обычная
 	snapshots_sent += 1
 	_global_dirty = true
 	# Хроника — в снимке: единственному клиенту слать её следом незачем.
@@ -519,18 +604,29 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 	var d: Dictionary = Save.decode(payload)
 	if d.is_empty() or not Save.apply_join(d):
 		push_warning("СЕТЬ: снимок не применён: %s" % Save.last_error)
-		_want_snapshot = true
-		_req_ms = Time.get_ticks_msec()
+		var since: int = _want_ms
+		_begin_request()
+		_want_ms = since
 		return
 	last_apply_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	snapshot_bytes = payload.size()
 	snapshots_got += 1
 	_want_snapshot = false
+	_done_left = SnapFeed.DONE_TIMES
+	_req_ms = 0
+	_feed.forget()
 	Net.join_settled(1)   # снимок разобран: ещё JOIN_GRACE_MS связь терпеливая, дальше обычная
 	snapshot_applied.emit()
 	if is_joined:
 		print("СЕТЬ: снимок заново: %d Б, %.1f мс" % [payload.size(), last_apply_ms])
-		return
+	else:
+		_enter(d, payload.size())
+	# Изменения мира, пришедшие, пока снимок шёл, — после него и по порядку.
+	Net.release_main()
+
+
+## Клиент: первый снимок сессии применён — герой в мире хоста.
+func _enter(d: Dictionary, bytes: int) -> void:
 	if d.get("mission") is Dictionary:   # ADR-004: глава кампании — марионеткой
 		Campaign.net_apply(d["mission"])
 		if Game.first_flight() and is_instance_valid(Game.player):
@@ -540,7 +636,7 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 	# обработчике session_started — раньше или позже нашего), просьба и снимок.
 	join_total_ms = Time.get_ticks_msec() - int(Net._join_t0)
 	print("СЕТЬ: мир хоста получен: снимок %d Б, применён за %.1f мс; вход %d мс" % [
-			payload.size(), last_apply_ms, join_total_ms])
+			bytes, last_apply_ms, join_total_ms])
 	joined.emit()
 
 
@@ -675,8 +771,7 @@ func stop_for_travel() -> void:
 ## Просить снимок заново (расхождение сверки).
 func request_snapshot() -> void:
 	if Net.is_client():
-		_want_snapshot = true
-		_req_ms = 0
+		_begin_request()
 
 
 # ------------------------------------------------------------------ КЛИЕНТ: ДЕЛЬТЫ

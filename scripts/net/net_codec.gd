@@ -21,7 +21,7 @@ const FAIR_TRADER_UID := 0x6E42000000000002
 enum Msg {
 	NONE,
 	ROSTER,        ## 0: список игроков сессии (хост → все)
-	SNAPSHOT,      ## 0: Save.encode(gather_join()) — MP-C
+	SNAPSHOT,      ## снимок мира Save.encode(gather_join()) частями: 3 — просьба клиента, 4 — часть от хоста (SnapFeed)
 	TILES,         ## 0: батч тайлов
 	FLUID,         ## 0: батч уровней воды
 	MACHINE_ADD,   ## 0: var_to_bytes(save_state()) машины
@@ -374,6 +374,64 @@ static func decode_roster(b: PackedByteArray):
 		e["tag"] = String(tag)
 		out.append(e)
 	return out if s.get_available_bytes() == 0 else null
+
+
+# ------------------------------------------------------------------ СНИМОК МИРА ЧАСТЯМИ (SnapFeed)
+## Просьба клиента: u16 want (номер просьбы), u8 1 — «всё получено», u32 after + 1 (0 — ни одной
+## части ещё нет), u16 сколько частей, битовая карта полученных.
+## Часть хоста: u16 want, u32 after (номер последнего кадра канала 0 до снимка), u16 номер части,
+## u16 сколько частей, u32 размер снимка, байты.
+
+const SNAP_ASK_HEAD: int = 9
+const SNAP_PART_HEAD: int = 14
+## Больше частей не бывает: снимок до 9 МБ (настоящие — десятки и сотни КБ).
+const SNAP_PARTS_MAX: int = 8192
+
+
+static func encode_snap_ask(want: int, after: int, parts: int, have: PackedByteArray, done: bool) -> PackedByteArray:
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(SNAP_ASK_HEAD)
+	out.encode_u16(0, want & 0xFFFF)
+	out.encode_u8(2, 1 if done else 0)
+	out.encode_u32(3, (after + 1) & 0xFFFFFFFF)
+	out.encode_u16(7, parts)
+	out.append_array(have)
+	return out
+
+
+## {want, done, after, parts, have} или {} у битого.
+static func decode_snap_ask(b: PackedByteArray) -> Dictionary:
+	if b.size() < SNAP_ASK_HEAD:
+		return {}
+	var parts: int = b.decode_u16(7)
+	if parts > SNAP_PARTS_MAX or b.size() != SNAP_ASK_HEAD + (parts + 7) / 8:
+		return {}
+	return {"want": b.decode_u16(0), "done": b.decode_u8(2) == 1, "after": b.decode_u32(3) - 1,
+			"parts": parts, "have": b.slice(SNAP_ASK_HEAD)}
+
+
+static func encode_snap_part(want: int, after: int, i: int, parts: int, size: int, data: PackedByteArray) -> PackedByteArray:
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(SNAP_PART_HEAD)
+	out.encode_u16(0, want & 0xFFFF)
+	out.encode_u32(2, after & 0xFFFFFFFF)
+	out.encode_u16(6, i)
+	out.encode_u16(8, parts)
+	out.encode_u32(10, size)
+	out.append_array(data)
+	return out
+
+
+## {want, after, i, parts, size, data} или {} у битого.
+static func decode_snap_part(b: PackedByteArray) -> Dictionary:
+	if b.size() <= SNAP_PART_HEAD:
+		return {}
+	var i: int = b.decode_u16(6)
+	var parts: int = b.decode_u16(8)
+	if parts == 0 or parts > SNAP_PARTS_MAX or i >= parts:
+		return {}
+	return {"want": b.decode_u16(0), "after": b.decode_u32(2), "i": i, "parts": parts,
+			"size": b.decode_u32(10), "data": b.slice(SNAP_PART_HEAD)}
 
 
 # ------------------------------------------------------------------ МИР: ТАЙЛЫ И ВОДА
@@ -1336,6 +1394,8 @@ static func schema_sample() -> PackedByteArray:
 				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85, "shine": 0x15,
 				"crew": "00066000000660006666666606666660006666000660066066000066", "otag": 0x1234,
 				"hat": "60066006660660666666666666466466", "tag": "0123456789ab"}]),
+		encode_snap_ask(3, 70000, 9, PackedByteArray([0xFF, 0x01]), true),
+		encode_snap_part(3, 70000, 8, 9, 8805, PackedByteArray([1, 2, 3])),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),
 		encode_u32(0x01020304),

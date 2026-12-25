@@ -23,6 +23,7 @@ class Client:
 	var error: String = ""
 	var roster_size: int = 0
 	var snapshot: bool = false
+	var feed: SnapFeed = SnapFeed.new()
 	var next_snapshot: int = 0
 	var position: Vector2 = Vector2.INF
 	var frames: int = 0
@@ -66,7 +67,8 @@ func _start_client(room: Room, i: int, retries: int = 0) -> Client:
 	client.net.session_ended.connect(func(reason: String): client.error = reason)
 	client.net.roster_changed.connect(func(): client.roster_size = client.net.peers.size())
 	client.net.on(NetCodec.Msg.SNAPSHOT, func(_from: int, payload: PackedByteArray):
-		client.snapshot = payload.size() > 12 and payload.slice(0, 4).get_string_from_ascii() == "GCSV")
+		if not client.snapshot and client.feed.take(NetCodec.decode_snap_part(payload)) and client.feed.complete():
+			client.snapshot = client.feed.bytes().slice(0, 4).get_string_from_ascii() == "GCSV")
 	client.net.on(NetCodec.Msg.STATE, func(_from: int, payload: PackedByteArray):
 		client.frames += 1
 		if client.position.is_finite() and client.state_slots == _players:
@@ -89,8 +91,8 @@ func _tick_inputs() -> void:
 	for room in _rooms:
 		for client in room.clients:
 			if client.slot > 0 and not client.snapshot and now >= client.next_snapshot:
-				client.next_snapshot = now + 800
-				client.net.send_on(2, NetCodec.Msg.SNAPSHOT, PackedByteArray())
+				client.next_snapshot = now + SnapFeed.ASK_MS
+				client.net.send_on(3, NetCodec.Msg.SNAPSHOT, client.feed.ask())
 			if not client.position.is_finite() or now < client.next_input:
 				continue
 			client.next_input = now + 50
