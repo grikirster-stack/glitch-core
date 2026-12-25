@@ -209,22 +209,17 @@ impl World {
             .as_ref()
             .is_some_and(|village| (village.cell.x > CAMP) == right);
         let distance = if beside { 32 } else { 21 };
-        let x = if right {
-            CAMP + distance
+        let (x, title) = if right {
+            (CAMP + distance, "Вулкан →")
         } else {
-            CAMP - distance
+            (CAMP - distance, "← Вулкан")
         };
         self.place_sign(Sign {
             cell: Cell {
                 x,
                 y: self.top(x) - 1,
             },
-            title: if right {
-                "Вулкан →"
-            } else {
-                "← Вулкан"
-            }
-            .to_string(),
+            title: title.to_string(),
             notice: "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, \
                      а в них обсидиан и сера"
                 .to_string(),
