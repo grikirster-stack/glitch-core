@@ -131,18 +131,3 @@ static func harvest_note(kind: int, owned: int, have: int) -> String:
 		return Tr.f("Лепестков хватает на {which} нитку света: возьми их в лапу и поставь, как блок.",
 				{"which": _which(kind)})
 	return Tr.f("На {which} нитку света: {have} из {n} лепестков.", {"which": _which(kind), "have": have, "n": price(kind)})
-
-
-## Строка ателье в меню: сколько ниток света у котика и откуда они берутся. Стоит и у того,
-## кто цветка света ещё не видел: это цель, а не секрет.
-static func menu_line(owned: int) -> String:
-	if Atelier.light_count(owned) == 0:
-		return Tr.s("Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок.")
-	if Atelier.light_count(owned) >= Atelier.LIGHT_KINDS:
-		return Tr.s("Нитки света: все восемь — рисунок светится целиком и переливается.")
-	var names: PackedStringArray = PackedStringArray()
-	for kind in range(1, Atelier.LIGHT_KINDS + 1):
-		if Atelier.light_has(owned, kind):
-			names.append(Atelier.light_name(kind))
-	return Tr.f("Нитки света: {n} из {all} — {names}.", {"n": names.size(), "all": Atelier.LIGHT_KINDS,
-			"names": ", ".join(names)})

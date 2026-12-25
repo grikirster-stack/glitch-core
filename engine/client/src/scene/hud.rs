@@ -1,6 +1,6 @@
 //! Поверх мира: быстрый ряд, здоровье, воздух, прицел и строка, которая отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
-use super::{paint::bytes, Scene, FRAME};
+use super::{Scene, FRAME};
 use crate::{
     render::{blend, Canvas},
     text,
@@ -152,10 +152,8 @@ impl Scene {
     fn draw_item(&self, canvas: &mut Canvas, stack: Stack, (x, y): (i32, i32), size: i32) {
         let to = Rect::new(x as f32, y as f32, size as f32, size as f32);
         let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
-        match self.gallery.icon(stack.item) {
-            Ok(icon) => canvas.picture(icon, to, whole, [255; 4], (0, 0)),
-            Err(color) => canvas.fill(to.grow(-2.), bytes(color), (0, 0)),
-        }
+        let icon = self.gallery.album.icon(stack.item);
+        canvas.picture(icon, to, whole, [255; 4], (0, 0));
         if stack.count > 1 {
             let count = stack.count.to_string();
             let right = x + size + 4 - text::width(&count, 1);

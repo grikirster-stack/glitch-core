@@ -43,6 +43,7 @@ pub mod art;
 pub mod canvas;
 pub mod cat;
 pub mod flora;
+pub mod machines;
 pub mod pixels;
 pub mod shadow;
 pub mod view;

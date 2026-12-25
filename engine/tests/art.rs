@@ -1,7 +1,7 @@
 //! Картинки тайлов без Godot: отпечаток сверенного атласа и свойства, которые видит игрок.
 use mur_glitch_core::{
     art::{icon, variant, Atlas, Picture, Style, LEFT, NONE, RIGHT, TILES, TOP, VARIANTS},
-    catalog::{Catalog, Item, Place, Tile},
+    catalog::{Catalog, Item, Tile},
     cells::Cells,
     terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH},
     view::View,
@@ -37,18 +37,20 @@ fn atlas_keeps_the_bytes_checked_against_godot() {
 const FINGERPRINT: u64 = 0x7c0e_4e5a_5394_cc47;
 
 #[test]
-fn every_item_but_a_machine_has_the_icon_checked_against_godot() {
+fn every_item_has_the_icon_checked_against_godot() {
+    // Вещи сверяет verify_art, а значки построек игра снимает видеокартой: с её снимком
+    // они один раз сверены до байта.
     let (atlas, catalog) = (atlas(), catalog());
     let icons: Vec<Picture> = (1..Item::COUNT as u16)
         .map(|id| (Item(id), catalog.item(Item(id))))
-        .filter(|(_, def)| !def.legacy && !matches!(def.place, Place::Machine(_)))
-        .map(|(item, def)| icon(&atlas, item, def).expect(def.name))
+        .filter(|(_, def)| !def.legacy)
+        .map(|(item, def)| icon(&atlas, &catalog, item).expect(def.name))
         .collect();
-    assert_eq!(icons.len(), 113);
+    assert_eq!(icons.len(), 171);
     assert_eq!(fingerprint(&icons), ICONS);
 }
 
-const ICONS: u64 = 0xa9a2_da1a_eeee_7669;
+const ICONS: u64 = 0x612c_766e_d1e8_8246;
 
 #[test]
 fn every_tile_is_drawn_and_solid_ground_has_no_holes() {

@@ -10,7 +10,13 @@ mod liquid;
 mod ore;
 pub mod pal;
 
-use crate::{catalog, catalog::Rgba, pixels::Image, rng::Rng, terrain::wave};
+use crate::{
+    catalog,
+    catalog::Rgba,
+    math::{round, sin},
+    pixels::Image,
+    rng::Rng,
+};
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use built::{hollow, plank_wall, Pattern, Style};
@@ -347,21 +353,4 @@ fn brush(id: u8, ground: usize, texture: usize, salt: i64) -> Rng {
 
 fn chance(rng: &mut Rng, share: f64) -> bool {
     f64::from(rng.randf()) < share
-}
-
-fn sin(angle: f64) -> f64 {
-    if angle < 0.0 {
-        -wave(-angle)
-    } else {
-        wave(angle)
-    }
-}
-
-/// `round` из Godot: половина уходит от нуля.
-fn round(value: f64) -> i32 {
-    if value < 0.0 {
-        (value - 0.5) as i32
-    } else {
-        (value + 0.5) as i32
-    }
 }

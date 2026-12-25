@@ -4141,8 +4141,8 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, Color(0.10, 0.11, 0.14))
 			# Цвета — те же, что у лучей, в порядке радуги; седьмой — белый.
 			var arcs: Array[Color] = []
-			for mask in Beams.RAINBOW:
-				arcs.append(Beams.COLOR[mask])
+			for mask in BeamColors.RAINBOW:
+				arcs.append(BeamColors.COLOR[mask])
 			arcs.append(Color.WHITE)
 			for i in arcs.size():
 				_px(img, 3 + i, 3, arcs[i])

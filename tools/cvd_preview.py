@@ -1,7 +1,7 @@
 """Как видит лучи ребёнок с дальтонизмом (docs/adr/0030-color-marks.md).
 
 Симуляция Machado, Oliveira, Fernandes (2009) полной силы, в линейном RGB; разница цветов —
-ΔE CIE76 в Lab (D65). Цвета луча — Beams.COLOR из scripts/world/beams.gd.
+ΔE CIE76 в Lab (D65). Цвета луча — BeamColors.COLOR из scripts/world/beam_colors.gd.
 
     python tools/cvd_preview.py --pairs
         ближайшие пары цветов луча: обычное зрение, протанопия, дейтеранопия, тританопия;
@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-BEAMS = ROOT / "scripts" / "world" / "beams.gd"
+BEAMS = ROOT / "scripts" / "world" / "beam_colors.gd"
 NAMES = ["красный", "зелёный", "жёлтый", "синий", "пурпурный", "голубой", "белый"]
 
 CVD = {

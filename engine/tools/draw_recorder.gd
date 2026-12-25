@@ -9,10 +9,13 @@ extends RefCounted
 ##   canvas.save("res://engine/target/cat.bin")
 ##
 ## Свои данные, например позу, пишут в canvas.out до рисунка. Читает файл
-## engine/examples/common/recording.rs.
+## engine/examples/common/mod.rs.
 
 const RECT := 0
 const PICTURE := 1
+const LINE := 2
+const CIRCLE := 3
+const TRIANGLE := 4
 
 var out := StreamPeerBuffer.new()
 var _commands := StreamPeerBuffer.new()
@@ -28,19 +31,23 @@ static func open(path: String, swaps := {}) -> GDScript:
 	return _compile(path, _source(path), swaps)
 
 
-## Куда рисуют узлы из open_node.
+const PEN := 'const Pen := preload("res://engine/tools/draw_recorder.gd")'
+## Куда рисуют узлы из open_node и open_family.
 static var pen = null
 
 
 ## Узел, который рисует сам себя: его draw_* идут в запись Pen.pen. Константу видят и вложенные
 ## классы, а свою переменную скрипта — нет.
 static func open_node(path: String, swaps := {}) -> GDScript:
-	var source := _source(path)
-	var own := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|texture|texture_rect_region)\\()")
-	source = own.sub(source, "Pen.pen.$1", true)
+	return _compile(path, _with_pen(_source(path)), swaps)
+
+
+## Свои draw_* скрипта зовутся на записи. Pen видят и дети: константы наследуются.
+static func _with_pen(source: String) -> String:
+	var own := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|line|circle|colored_polygon|texture"
+			+ "|texture_rect|texture_rect_region|string|set_transform)\\()")
 	var head := RegEx.create_from_string("(?m)^extends .*$")
-	var pen_line := 'const Pen := preload("res://engine/tools/draw_recorder.gd")'
-	return _compile(path, head.sub(source, "$0\n" + pen_line), swaps)
+	return head.sub(own.sub(source, "Pen.pen.$1", true), "$0\n" + PEN)
 
 
 ## В Windows Git отдаёт файлы с CRLF, а замены написаны с переводом строки как в Linux.
@@ -48,17 +55,65 @@ static func _source(path: String) -> String:
 	return FileAccess.get_file_as_string(path).replace("\r\n", "\n")
 
 
+## Узлы, которые наследуют друг у друга, как постройки. Копии их скриптов ложатся в FAMILY,
+## и наследник находит там же своего предка. Ответ: имя файла без .gd → скрипт.
+## swaps — имя файла → замены текста в нём.
+const FAMILY := "res://engine/target/draw/"
+## Часы вместо Time.get_ticks_msec().
+static var clock := 0
+
+
+static func open_family(paths: Array, swaps := {}) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(FAMILY))
+	var files := {}
+	var sources := {}
+	for path: String in paths:
+		var file := path.get_file().get_basename()
+		sources[file] = _source(path)
+		var name := RegEx.create_from_string("(?m)^class_name (\\w+)").search(sources[file])
+		files[name.get_string(1)] = file
+	var parent := RegEx.create_from_string("(?m)^extends (\\w+)")
+	var brush := RegEx.create_from_string("(\\bdraw\\w*\\()self\\b")
+	var itself := RegEx.create_from_string("\\bself\\b(?!\\.)")
+	for file: String in sources:
+		var source := _swapped(file, sources[file], swaps.get(file, {}))
+		# Вместо себя узел отдаёт рисунку запись. В остальных местах типы чужих параметров
+		# ждут настоящую постройку, а копия ею не числится.
+		source = itself.sub(brush.sub(source, "$1Pen.pen", true), "Pen.me(self)", true)
+		source = source.replace("Time.get_ticks_msec()", "Pen.clock").replace("PixelCanvas.can_draw()", "true")
+		for name: String in files:
+			source = source.replace(name + ".draw_", 'preload("%s%s.gd").draw_' % [FAMILY, files[name]])
+		var base := parent.search(source).get_string(1)
+		source = _with_pen(source)
+		if files.has(base):
+			source = parent.sub(source.replace(PEN, ""), 'extends "%s%s.gd"' % [FAMILY, files[base]])
+		var copy := FileAccess.open(FAMILY + file + ".gd", FileAccess.WRITE)
+		copy.store_string(source)
+		copy.close()
+	for file: String in sources:
+		sources[file] = load(FAMILY + file + ".gd")
+	return sources
+
+
+static func me(node: Object) -> Variant:
+	return node
+
+
 static func _compile(path: String, source: String, swaps: Dictionary) -> GDScript:
+	var script := GDScript.new()
+	script.source_code = _swapped(path, source, swaps)
+	var error := script.reload()
+	assert(error == OK, "Не собрался " + path)
+	return script
+
+
+static func _swapped(path: String, source: String, swaps: Dictionary) -> String:
 	for old: String in swaps:
 		assert(source.contains(old), "В %s нет «%s»" % [path, old])
 		source = source.replace(old, swaps[old])
 	var typed := RegEx.create_from_string("\\b(canvas|ci): (?:CanvasItem|Node2D)")
 	source = typed.sub(source, "$1", true)
-	var script := GDScript.new()
-	script.source_code = RegEx.create_from_string("(?m)^class_name .*$").sub(source, "")
-	var error := script.reload()
-	assert(error == OK, "Не собрался " + path)
-	return script
+	return RegEx.create_from_string("(?m)^class_name .*$").sub(source, "")
 
 
 func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
@@ -81,6 +136,49 @@ func draw_texture_rect_region(texture: Texture2D, rect: Rect2, src_rect: Rect2, 
 	_rect(src_rect)
 	_color(modulate)
 	_count += 1
+
+
+func draw_texture_rect(texture: Texture2D, rect: Rect2, tile: bool, modulate := Color.WHITE) -> void:
+	assert(not tile, "Плитку запись ещё не умеет")
+	draw_texture_rect_region(texture, rect, Rect2(Vector2.ZERO, texture.get_size()), modulate)
+
+
+func draw_line(from: Vector2, to: Vector2, color: Color, width := -1.0, antialiased := false) -> void:
+	assert(width > 0.0 and not antialiased, "Такую линию запись ещё не умеет")
+	_commands.put_u8(LINE)
+	_point(from)
+	_point(to)
+	_commands.put_float(width)
+	_color(color)
+	_count += 1
+
+
+func draw_circle(at: Vector2, radius: float, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
+	assert(filled and width < 0.0 and not antialiased, "Кольцо запись ещё не умеет")
+	_commands.put_u8(CIRCLE)
+	_point(at)
+	_commands.put_float(radius)
+	_color(color)
+	_count += 1
+
+
+func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
+	assert(points.size() == 3, "Из многоугольников запись умеет только треугольник")
+	_commands.put_u8(TRIANGLE)
+	for point in points:
+		_point(point)
+	_color(color)
+	_count += 1
+
+
+## Строк ядро пока не рисует: своего шрифта у него нет.
+func draw_string(_font: Font, _at: Vector2, _text: String, _align := HORIZONTAL_ALIGNMENT_LEFT, _width := -1.0, _size := 16,
+		_color := Color.WHITE) -> void:
+	pass
+
+
+func draw_set_transform(position: Vector2, rotation := 0.0, scale := Vector2.ONE) -> void:
+	assert(position == Vector2.ZERO and rotation == 0.0 and scale == Vector2.ONE, "Сдвиг запись ещё не умеет")
 
 
 ## Рисунок в мировых координатах: у записи нет своего места в сцене.
@@ -122,8 +220,13 @@ func _number(texture: Texture2D) -> int:
 
 
 func _rect(rect: Rect2) -> void:
-	for value in [rect.position.x, rect.position.y, rect.size.x, rect.size.y]:
-		_commands.put_float(value)
+	_point(rect.position)
+	_point(rect.size)
+
+
+func _point(point: Vector2) -> void:
+	_commands.put_float(point.x)
+	_commands.put_float(point.y)
 
 
 func _color(color: Color) -> void:

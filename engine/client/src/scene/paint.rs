@@ -1,38 +1,38 @@
-//! Как выглядит мир: небо, тайлы, растения, лианы, вещи на земле, котик и кнопки.
+//! Как выглядит мир: небо, тайлы, растения, лианы, постройки, вещи на земле, котик и кнопки.
 use super::{Scene, Tool, FRAME};
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
-    art::icon,
     art::{hollow, plank_wall, variant, Atlas, Picture, Style, SIZE, TEXTURES},
     canvas::{self, Draw, Rect},
     cat::{self, Outfit},
-    catalog::{Catalog, Item, Rgba, Tile},
+    catalog::{Catalog, Item, Machine, Rgba, Tile},
     flora::{self, Flora},
     hero,
     inventory::Stack,
+    machines::{self, Album, Pen},
     math::Vec2,
     pixels::Image,
     shadow,
     terrain::{self, tile, Biome},
 };
-use std::rc::Rc;
 
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
+/// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
+const TALL: (i32, i32) = (56, 72);
 
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
 
-/// Картинки тайлов, растений и вещей. Рисуются кодом один раз на все края.
+/// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
     tiles: Atlas,
     /// Фоны клеток по их кодам: обшивка, дощатая стенка, дупло.
     backs: [Picture; 3],
     flora: Flora,
-    /// Значки по номерам предметов. У построек вместо значка пока только цвет.
-    icons: Vec<Result<Rc<Image>, Rgba>>,
+    pub(super) album: Album,
 }
 
 impl Gallery {
@@ -45,39 +45,20 @@ impl Gallery {
                 *part = (f32::from(*part) * share).round() as u8;
             }
         }
-        let catalog = Catalog::new(Biome::Meadow);
-        let icons = (0..Item::COUNT as u16).map(Item).map(|item| {
-            let def = catalog.item(item);
-            let picture = icon(&tiles, item, def).ok_or(def.color)?;
-            Ok(Rc::new(Image::from(&picture)))
-        });
         Self {
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
-            icons: icons.collect(),
+            album: Album::new(&tiles, &Catalog::new(Biome::Meadow)),
             tiles,
-        }
-    }
-
-    /// Значок предмета или его цвет, если значка ещё нет.
-    pub(super) fn icon(&self, item: Item) -> Result<&Rc<Image>, Rgba> {
-        match self.icons.get(usize::from(item.0)) {
-            Some(Ok(icon)) => Ok(icon),
-            Some(Err(color)) => Err(*color),
-            None => Err(Rgba::WHITE),
         }
     }
 
     /// Вещь на земле (`ItemEntity._draw`): значок и, если она не одна, сколько их.
     fn draw_thing(&self, sketch: &mut canvas::Canvas, item: Item, count: u32, alpha: f64) {
         let to = Rect::new(-7., -7., 14., 14.);
-        match self.icon(item) {
-            Ok(icon) => {
-                let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
-                sketch.region(icon, to, whole, Rgba::WHITE.alpha(alpha));
-            }
-            Err(color) => sketch.rect(to.grow(-1.), color.alpha(alpha)),
-        }
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        let icon = self.album.icon(item);
+        sketch.region(icon, to, whole, Rgba::WHITE.alpha(alpha));
         if count < 2 {
             return;
         }
@@ -147,6 +128,25 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        let middle = |cell: i32| cell * SIZE + SIZE / 2;
+        let mut built: Vec<usize> = (0..world.buildings.len())
+            .filter(|&i| {
+                let cell = world.buildings[i].cell;
+                (left - TALL.0..left + FRAME.0 + TALL.0).contains(&middle(cell.x))
+                    && (top - SIZE..top + FRAME.1 + TALL.1).contains(&middle(cell.y))
+            })
+            .collect();
+        built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
+        let place = |i: usize| {
+            let cell = world.buildings[i].cell;
+            let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
+            ((cell.x, cell.y), at)
+        };
+        for &i in &built {
+            let (cell, at) = place(i);
+            sketch.move_to(at);
+            Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+        }
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -160,6 +160,7 @@ impl Scene {
             let item = loot.drop.stack.item;
             self.gallery.draw_thing(&mut sketch, item, 1, 0.95);
         }
+        sketch.move_to(Vec2::default());
         let hero = &world.hero;
         let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
         shadow::draw(&mut sketch, &space, feet, hero.on_ground, shadow::CAT);
@@ -171,6 +172,13 @@ impl Scene {
             &self.gait.mood(),
             &Outfit::of(biome),
         );
+        for &i in &built {
+            if world.buildings[i].kind == Machine::CatBed {
+                let (cell, at) = place(i);
+                sketch.move_to(at);
+                Pen::new(&mut sketch, cell, time).cat_bed_front();
+            }
+        }
         self.sketch = sketch;
     }
 
@@ -245,7 +253,7 @@ fn share(alpha: u8) -> i32 {
     (i32::from(alpha) * 256 + 127) / 255
 }
 
-pub(super) fn bytes(color: Rgba) -> [u8; 4] {
+fn bytes(color: Rgba) -> [u8; 4] {
     [color.r, color.g, color.b, color.a].map(|part| (part * 255.).round() as u8)
 }
 
@@ -290,6 +298,21 @@ impl Canvas<'_> {
                     from,
                     tint,
                 } => self.picture(image, *to, *from, bytes(*tint), corner),
+                _ => self.shape(draw, corner),
+            }
+        }
+    }
+
+    /// Линия, круг, треугольник: точку красим, если внутри её середина.
+    fn shape(&mut self, draw: &Draw, (left, top): (i32, i32)) {
+        let area = draw.bounds();
+        for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(FRAME.1) {
+            for u in edge(area.x, left).max(0)..edge(area.right(), left).min(FRAME.0) {
+                let middle = |place: i32| place as f32 + 0.5;
+                if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
+                    let [r, g, b, a] = bytes(ink);
+                    self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
+                }
             }
         }
     }

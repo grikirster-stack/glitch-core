@@ -1,5 +1,5 @@
 class_name PlaytestLog
-extends Node
+extends PlaytestFiles
 ## Запись живого прогона (#318, ADR-005 § 12.1): взрослый включает «Запись прогона»
 ## в настройках, даёт игру ребёнку и потом читает файл. Агент ребёнка не заменит —
 ## но протокол должен сниматься сам, без секундомера и без подсказок взрослого.
@@ -32,7 +32,6 @@ extends Node
 ##
 ## Протокол читает взрослый — строки файла не переводятся (tools/i18n/extract.py, SKIP_FILES).
 
-const DIR: String = "user://playtest/"
 ## Столько секунд без единого нажатия — простой (живой игрок, не бот: порог выше, чем
 ## «ожидание без дела» § 12.1, чтобы не ловить чтение карточки).
 const IDLE_SEC: float = 20.0
@@ -507,18 +506,6 @@ static func damage_words(dmg: String) -> String:
 static func machine_words(kind: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
 	return kind if item == IDs.I.NONE else DB.item_name(item)
-
-
-## Самая свежая запись в папке dir ("" — записей нет): имена файлов — дата и время, по
-## алфавиту они идут по времени.
-static func latest_path(dir: String = DIR) -> String:
-	var best: String = ""
-	if not DirAccess.dir_exists_absolute(dir):
-		return ""
-	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".md") and f > best:
-			best = f
-	return "" if best == "" else dir.path_join(best)
 
 
 func _summary() -> void:

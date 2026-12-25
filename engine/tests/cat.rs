@@ -28,7 +28,7 @@ fn pose(facing: i32) -> Pose {
 fn rects(canvas: &Canvas) -> impl Iterator<Item = (Rect, Rgba)> + '_ {
     canvas.list.iter().map(|draw| match *draw {
         Draw::Rect(rect, color) => (rect, color),
-        Draw::Picture { .. } => panic!("картинка в рисунке котика"),
+        _ => panic!("котик нарисован не прямоугольником"),
     })
 }
 

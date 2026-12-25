@@ -90,7 +90,8 @@
 
 | Где код | Что |
 |---|---|
-| `scripts/core/creative.gd` | слоты, каталог, размер стопки, вступление |
+| `scripts/core/creative_slots.gd` | слоты, холсты, край и номер новой мастерской — то, что нужно меню |
+| `scripts/core/creative.gd` | каталог, размер стопки, вступление |
 | `scripts/autoload/game.gd` | флаг `creative`: сохранение, сброс, рыбки |
 | `scripts/world/world_pack.gd` | `peaceful` поверх правил мира |
 | `scripts/ui/inventory_panel.gd`, `scripts/net/inv_ops.gd` | каталог в окне рюкзака, строка без входов |
@@ -223,7 +224,8 @@
 
 | Где код | Что |
 |---|---|
-| `scripts/core/creative.gd` | `CANVASES`, `canvas_text`, `play_map`, `free_map_title`; край и номер — `next_biome`, `random_seed`, `seed_from`, `start_biome`, `world_line` |
+| `scripts/core/creative_slots.gd` | `CANVASES`; край и номер — `next_biome`, `random_seed`, `seed_from` |
+| `scripts/core/creative.gd` | `canvas_text`, `play_map`, `free_map_title`, `start_biome`, `world_line` |
 | `scripts/main.gd` | холст и край новой мастерской — до генерации мира |
 | `scripts/ui/main_menu.gd` | кнопки холста и края, поле номера мира на экране «Мастерская» |
 | `scripts/ui/pause_menu.gd` | кнопка «Играть на этой карте» |
