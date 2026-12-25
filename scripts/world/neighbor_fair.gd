@@ -1898,6 +1898,9 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if y.has("heists") and (not _numbers(y["heists"], 2, 9999) or y["heists"].size() != 2):
 		return false
+	# Сколько раз заводной котик спугнул замок (FairHeist.toy): «день, раз», необязательное поле.
+	if y.has("toy_reds") and (not _numbers(y["toy_reds"], 2, 0x7fffffff) or y["toy_reds"].size() != 2):
+		return false
 	# Чему сосед научился на вылазках (FairHeist.hooks) и значки вражды (FairMarks): необязательные.
 	if not y.get("wise", 0) is int or y.get("wise", 0) < 0 or y.get("wise", 0) > Balance.HEIST_WISE \
 			or not y.get("marks", 0) is int or y.get("marks", 0) < 0 or y.get("marks", 0) > Heist.Marks.ALL:
@@ -2032,7 +2035,6 @@ func restore(raw: Variant) -> void:
 	_trapped = {} if stale else _traps(raw.get("trapped"), loaded)
 	spy.restore(raw.get("spy_held"), _members)
 	heist.runs.clear()
-	heist._toy_reds.clear()
 	_raiding.clear()
 	_absent.clear()
 	# Кто был впереди до сохранения, тому уже сказали (_tell_lead).

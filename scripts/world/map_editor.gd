@@ -95,8 +95,10 @@ const ROW_PX: float = 16.0
 ## Жест «два пальца по тачпаду» (InputEventPanGesture): пикселей экрана на единицу жеста —
 ## как у самого Godot (ViewPanner): карта идёт за пальцами один к одному.
 const PAN_GESTURE: float = 32.0
-## Растения ближе трёх клеток друг к другу не сажают; дальше стольких клеток по высоте —
-## другой ярус, он не мешает (роща на островке над лесом).
+## Рамка и «сеятель» сажают рощу просторно: растения не ближе трёх клеток друг к другу; дальше
+## стольких клеток по высоте — другой ярус, он не мешает (роща на островке над лесом). Кистью и
+## наброском — по правилу лап (World.seed_denial): грядку, которую игрок посадил сам, редактор
+## копирует целиком.
 const PLANT_TIER: int = 10
 ## Редактор сам записывает мастерскую, если с прошлой записи что-то нарисовано: день в нём
 ## стоит, и рассвета с автосохранением не бывает. Раз в столько секунд.
@@ -1449,7 +1451,7 @@ func plant(c: Vector2i, item: int, fresh: bool = true, with_dna: bool = false) -
 	var kind: String = World.seed_kind(item)
 	if kind == "" or World.machines.has(c):
 		return false
-	var why: String = World.plant_denial(kind, c, PLANT_TIER)
+	var why: String = World.seed_denial(kind, c)
 	if why != "":
 		if fresh:
 			_deny(why)
@@ -1734,7 +1736,7 @@ func _fill_items(r: Rect2i, item: int) -> int:
 
 
 ## Семечком b — рощу в рамке r: в каждом столбце — нижняя клетка, где можно сажать; растения
-## не теснее трёх клеток, как в игре. Сколько посажено.
+## не теснее трёх клеток, как сажает рассвет (PLANT_TIER). Сколько посажено.
 func _fill_plants(r: Rect2i, b: Dictionary) -> int:
 	var n: int = 0
 	var item: int = int(b["id"])
@@ -1969,7 +1971,7 @@ func place_sketch(c: Vector2i) -> int:
 	for row in s["plants"]:
 		var g: Vector2i = r.position + Vector2i(int(row[0]), int(row[1]))
 		var kind: String = String(row[2])
-		if World.plant_denial(kind, g + Vector2i(0, -1), PLANT_TIER) != "":
+		if World.seed_denial(kind, g + Vector2i(0, -1)) != "":
 			trees_left += 1
 			continue
 		World.add_planted(kind, g.x, g.y, Plant.BORN_GROWN, int(row[3]), String(row[4]))
@@ -1986,7 +1988,7 @@ func place_sketch(c: Vector2i) -> int:
 	if not kept.is_empty():
 		Game.notify(tr("Тайник руин и пост соседа остались на месте — их клетки набросок обошёл."), C_DENY)
 	if trees_left > 0:
-		Game.notify(tr("Не все деревья встали: им нужна трава и три клетки до соседних растений."), C_DENY)
+		Game.notify(tr("Не все растения встали: им нужны своя почва, место сверху и свободная клетка до соседних деревьев."), C_DENY)
 	return n
 
 
@@ -2610,7 +2612,7 @@ func _item_fits(c: Vector2i, b: Dictionary) -> bool:
 	if m != null and is_instance_valid(m) and bool(m.can_turn):
 		return true
 	if EditorPalette.is_seed(b):
-		return World.plant_denial(World.seed_kind(int(b["id"])), c, PLANT_TIER) == ""
+		return World.seed_denial(World.seed_kind(int(b["id"])), c) == ""
 	var p: Player = _player()
 	# В воде и лаве постройка не стоит (MachineBase.place_machine).
 	return p != null and (not EditorPalette.is_machine(b)

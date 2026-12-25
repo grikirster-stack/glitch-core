@@ -22,7 +22,9 @@ extends ScenarioBase
 ##  * канатка: две опоры кистью — канат натянулся сам; гондола кистью по опоре — шаг отмены; ластик по опоре
 ##    снимает её с канатом и гондолой, Ctrl+Z возвращает всё; ластик по кабинке снимает гондолу;
 ##    набросок берёт канат и гондолу, вставка натягивает канат между новыми опорами и вешает
-##    гондолу у той же станции (зеркально — у другой), отмена снимает их; альбом помнит канатку.
+##    гондолу у той же станции (зеркально — у другой), отмена снимает их; альбом помнит канатку;
+##  * густая грядка (колоски вплотную, яблони через клетку — так сажают лапами) садится кистью и
+##    копируется наброском целиком: правило у редактора и у лап одно (World.seed_denial).
 
 const WORKSHOP: int = 3
 const LMB: int = MOUSE_BUTTON_LEFT
@@ -80,6 +82,7 @@ func run() -> void:
 	await _rename_and_delete()
 	await _empty_frame()
 	await _cable()
+	await _dense_bed()
 	ed.test_input = {}
 	if panel.naming():
 		panel.cancel_name()
@@ -108,6 +111,34 @@ func run() -> void:
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
+
+## Грядка, какую ребёнок сажает лапами: четыре колоска подряд и две яблони через клетку.
+func _dense_bed() -> void:
+	_ground()
+	var src: Rect2i = Rect2i(org.x + 2, org.y + 2, 9, 5)
+	var ground: int = src.end.y - 1
+	for x in range(src.position.x, src.end.x):
+		World.set_tile(x, ground, IDs.T.GRASS)
+	var put_by_brush: int = 0
+	for spot in [[0, IDs.I.WHEAT], [1, IDs.I.WHEAT], [2, IDs.I.WHEAT], [3, IDs.I.WHEAT],
+			[5, IDs.I.SEED_APPLE], [7, IDs.I.SEED_APPLE]]:
+		if ed.plant(Vector2i(src.position.x + int(spot[0]), ground - 1), int(spot[1])):
+			put_by_brush += 1
+	ok("кистью — как лапами: колоски вплотную, яблони через клетку", put_by_brush == 6 and _plants_in(src) == 6,
+			"посажено %d · %s" % [put_by_brush, str(note_texts())])
+	ok("яблоня вплотную к яблоне — отказ с той же причиной, что у лап",
+			not ed.plant(Vector2i(src.position.x + 6, ground - 1), IDs.I.SEED_APPLE)
+			and note_has("Дереву тесно"), str(note_texts()))
+	var id: int = Sketches.add(Sketches.capture(src))
+	ed.pick(EditorPalette.sketch(id))
+	var dst: Vector2i = Vector2i(org.x + 20, org.y + 2)
+	UI.hud.clear_notes()
+	ed.place_sketch(dst + Vector2i(src.size.x / 2, src.size.y - 1))
+	await _frames(2)
+	ok("набросок грядки встал целиком: шесть растений из шести", _plants_in(Rect2i(dst, src.size)) == 6
+			and not note_has("Не все растения встали"), "встало %d · %s" % [_plants_in(Rect2i(dst, src.size)), str(note_texts())])
+	Sketches.remove(id)
+
 
 ## Площадка 60 × 22 воздуха вдали от лагеря и Мурграда, камера над ней.
 func _ground() -> void:

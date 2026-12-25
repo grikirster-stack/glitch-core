@@ -141,12 +141,18 @@ static func name_of(logical_code: int) -> String:
 	return key_name(physical(logical_code))
 
 
-## Подсказка с клавишами в квадратных скобках — «[E] — открыть» — с теми клавишами, что сейчас:
-## действие на R — «[R] — открыть». Разом, поэтому обмен местами не путает подписи.
+## Строка с теми клавишами, что сейчас: действие на R — «[E] — открыть» читается «[R] — открыть», а
+## «нажми E» — «нажми R» (KeyWords). Разом, поэтому обмен местами не путает подписи.
 static func relabel(text: String) -> String:
-	if not remapped() or not text.contains("["):
+	if not remapped():
 		return text
 	var swap: Dictionary = _name_swaps()
+	var bare: Dictionary = swap.duplicate()
+	if physical(KEY_SPACE) != KEY_SPACE:
+		bare[KeyWords.SPACE] = name_of(KEY_SPACE)
+	text = KeyWords.swap(text, bare)
+	if not text.contains("["):
+		return text
 	var re: RegEx = RegEx.create_from_string("\\[([^\\[\\]]{1,12})\\]")
 	var out: String = ""
 	var at: int = 0

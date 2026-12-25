@@ -6946,6 +6946,10 @@ msgstr "Friend's blueprint"
 msgid "ПКМ"
 msgstr "right click"
 
+#: scripts/core/game_pad.gd
+msgid "левый стик"
+msgstr "left stick"
+
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
 msgstr "A new flower in the light herbarium: {name}. Collected: {n} of {all}."
@@ -17280,10 +17284,6 @@ msgid "«Ракета» — салют!"
 msgstr "“Rocket” — fireworks!"
 
 #: scripts/ui/hud.gd
-msgid "«Строить» · тап по коллектору"
-msgstr "“Build” · tap the collector"
-
-#: scripts/ui/hud.gd
 msgid "«журнал» — путевой журнал"
 msgstr "“journal” — travel log"
 
@@ -17324,10 +17324,6 @@ msgid "Выбери панель для стены · %s у лагеря"
 msgstr "Pick a wall panel · %s by the camp"
 
 #: scripts/ui/hud.gd
-msgid "Выход полон — забери"
-msgstr "Output is full — collect it"
-
-#: scripts/ui/hud.gd
 msgid "Гондола едет — подожди у опоры"
 msgstr "The gondola is moving — wait by the pylon"
 
@@ -17344,6 +17340,7 @@ msgid "Горелка стоит: светит красный луч"
 msgstr "Burner is off: a red beam is on it"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "The bed grows under a white beam"
 
@@ -17446,6 +17443,7 @@ msgid "Забери волокно"
 msgstr "Collect the fiber"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "Забери волокно: %s у грядки"
 msgstr "Collect the fiber: %s by the bed"
 
@@ -17630,10 +17628,6 @@ msgid "Луч в ядро — не белый"
 msgstr "Beam into the core — not white"
 
 #: scripts/ui/hud.gd
-msgid "Луч перекрыт: стена (%d, %d)"
-msgstr "Beam blocked: wall (%d, %d)"
-
-#: scripts/ui/hud.gd
 msgid "Мало дуг · [X] забрать ядро"
 msgstr "Arcs missing · [X] pick up core"
 
@@ -17686,10 +17680,6 @@ msgid "НОЧЬ ЧЕРЕЗ %d с"
 msgstr "NIGHT IN %d s"
 
 #: scripts/ui/hud.gd
-msgid "На уровне грядки, под открытым небом"
-msgstr "Level with the bed, under open sky"
-
-#: scripts/ui/hud.gd
 msgid "Накопай руды"
 msgstr "Dig some ore"
 
@@ -17706,27 +17696,16 @@ msgid "Ниндзя заколдован: ЛКМ по звёздочке ото�
 msgstr "The ninja is cursed: click a star to bat it back"
 
 #: scripts/ui/hud.gd
-msgid "Ночь: свет гаснет"
-msgstr "Night: the light is fading"
-
-#: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
 msgstr "Make room in your backpack"
-
-#: scripts/ui/hud.gd
-msgid "Оставь прямой проход для луча"
-msgstr "Leave a straight path for the beam"
 
 #: scripts/ui/hud.gd
 msgid "Отдых %d %% · %s — проснуться"
 msgstr "Rest %d %% · %s — wake up"
 
 #: scripts/ui/hud.gd
-msgid "Открой небо над коллектором"
-msgstr "Open the sky above the collector"
-
-#: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 #: scripts/world/farm_goal.gd
 #: scripts/world/voyage.gd
 msgid "Открой рецепт на карточке"
@@ -17893,10 +17872,6 @@ msgid "Переживи ночь"
 msgstr "Survive the night"
 
 #: scripts/ui/hud.gd
-msgid "Поверни коллектор к грядке"
-msgstr "Turn the collector to the bed"
-
-#: scripts/ui/hud.gd
 msgid "Подведи белый луч"
 msgstr "Bring in a white beam"
 
@@ -17933,14 +17908,6 @@ msgid "Поставь дверь"
 msgstr "Place a door"
 
 #: scripts/ui/hud.gd
-msgid "Поставь коллектор на уровне грядки"
-msgstr "Set the collector level with bed"
-
-#: scripts/ui/hud.gd
-msgid "Поставь коллектор у грядки"
-msgstr "Place a collector by the bed"
-
-#: scripts/ui/hud.gd
 msgid "Поставь панель у лагеря"
 msgstr "Place a panel by the camp"
 
@@ -17957,10 +17924,6 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Place a lamp · the worm fears light"
 
 #: scripts/ui/hud.gd
-msgid "Почини коллектор"
-msgstr "Fix the collector"
-
-#: scripts/ui/hud.gd
 msgid "Почини после налёта"
 msgstr "Fix up after the raid"
 
@@ -17973,10 +17936,6 @@ msgid "Почини: камень или хлам на устройство"
 msgstr "Fix: stone or scrap on the device"
 
 #: scripts/ui/hud.gd
-msgid "Правая кнопка мыши по коллектору"
-msgstr "Right-click the collector"
-
-#: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
 msgstr "Hug the wall and hold jump — you'll climb out"
 
@@ -17987,10 +17946,6 @@ msgstr "Space in the air"
 #: scripts/ui/hud.gd
 msgid "Пробел — выпрыгнуть"
 msgstr "Space — jump out"
-
-#: scripts/ui/hud.gd
-msgid "Проверь путь от коллектора до грядки"
-msgstr "Check the path from collector to bed"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
@@ -18032,10 +17987,6 @@ msgstr "Sleds ride on snow — find a slope"
 #: scripts/ui/hud.gd
 msgid "Санки, лыжи и доска едут по снегу — найди снежную горку"
 msgstr "Sled, skis and board ride on snow — find a snowy slope"
-
-#: scripts/ui/hud.gd
-msgid "Сделай коллектор"
-msgstr "Craft a collector"
 
 #: scripts/ui/hud.gd
 msgid "Сделай споровую грядку"
@@ -18306,10 +18257,6 @@ msgid "УСТАЛОСТЬ"
 msgstr "TIREDNESS"
 
 #: scripts/ui/hud.gd
-msgid "Убери крышу над коллектором"
-msgstr "Remove the roof above the collector"
-
-#: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Hold [E] with stone or scrap"
 
@@ -18548,6 +18495,7 @@ msgid "тап"
 msgstr "tap"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "тап [E]"
 msgstr "tap [E]"
 
@@ -22570,6 +22518,10 @@ msgid "‹ Журнал"
 msgstr "‹ Journal"
 
 #: scripts/ui/scheme_book.gd
+msgid "↑↓ — листать   B — закрыть   Back — журнал"
+msgstr "↑↓ — scroll   B — close   Back — journal"
+
+#: scripts/ui/scheme_book.gd
 msgid "★ Задание Звездочёта: собери у обсерватории. "
 msgstr "★ The Stargazer's task: build it at the observatory. "
 
@@ -22883,6 +22835,10 @@ msgstr "Been there: %s. Going back costs a quarter of the cargo"
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "This server lives in one land. The catcopter will fly around the planet if you gather cargo: place a storage board and chests nearby!"
 
+#: scripts/ui/telescope_view.gd
+msgid "◀ ▶ — смотреть миры   A — летим туда   B — закрыть"
+msgstr "◀ ▶ — look at worlds   A — fly there   B — close"
+
 #: scripts/ui/touch_controls.gd
 msgid "«{меню}» → «{навыки}»"
 msgstr "“{меню}” → “{навыки}”"
@@ -23015,6 +22971,66 @@ msgstr "you need two burners: the core mixes their beams"
 #: scripts/world/arc_goal.gd
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "next to the core or in line with it"
+
+#: scripts/world/beam_goal.gd
+msgid "«Строить» · тап по коллектору"
+msgstr "“Build” · tap the collector"
+
+#: scripts/world/beam_goal.gd
+msgid "Выход полон — забери"
+msgstr "Output is full — collect it"
+
+#: scripts/world/beam_goal.gd
+msgid "Луч перекрыт: стена (%d, %d)"
+msgstr "Beam blocked: wall (%d, %d)"
+
+#: scripts/world/beam_goal.gd
+msgid "На уровне грядки, под открытым небом"
+msgstr "Level with the bed, under open sky"
+
+#: scripts/world/beam_goal.gd
+msgid "Ночь: свет гаснет"
+msgstr "Night: the light is fading"
+
+#: scripts/world/beam_goal.gd
+msgid "Оставь прямой проход для луча"
+msgstr "Leave a straight path for the beam"
+
+#: scripts/world/beam_goal.gd
+msgid "Открой небо над коллектором"
+msgstr "Open the sky above the collector"
+
+#: scripts/world/beam_goal.gd
+msgid "Поверни коллектор к грядке"
+msgstr "Turn the collector to the bed"
+
+#: scripts/world/beam_goal.gd
+msgid "Поставь коллектор на уровне грядки"
+msgstr "Set the collector level with bed"
+
+#: scripts/world/beam_goal.gd
+msgid "Поставь коллектор у грядки"
+msgstr "Place a collector by the bed"
+
+#: scripts/world/beam_goal.gd
+msgid "Почини коллектор"
+msgstr "Fix the collector"
+
+#: scripts/world/beam_goal.gd
+msgid "Правая кнопка мыши по коллектору"
+msgstr "Right-click the collector"
+
+#: scripts/world/beam_goal.gd
+msgid "Проверь путь от коллектора до грядки"
+msgstr "Check the path from collector to bed"
+
+#: scripts/world/beam_goal.gd
+msgid "Сделай коллектор"
+msgstr "Craft a collector"
+
+#: scripts/world/beam_goal.gd
+msgid "Убери крышу над коллектором"
+msgstr "Remove the roof above the collector"
 
 #: scripts/world/beams.gd
 msgid "Белый"
@@ -26142,8 +26158,8 @@ msgid "Набросок ставит кисть: тапни по карте."
 msgstr "Sketches are placed with the brush: tap the map."
 
 #: scripts/world/map_editor.gd
-msgid "Не все деревья встали: им нужна трава и три клетки до соседних растений."
-msgstr "Not all trees were planted: they need grass and three cells to the nearest plants."
+msgid "Не все растения встали: им нужны своя почва, место сверху и свободная клетка до соседних деревьев."
+msgstr "Not all plants took: they need the right soil, room above, and a free block between trees."
 
 #: scripts/world/map_editor.gd
 msgid "Область"
