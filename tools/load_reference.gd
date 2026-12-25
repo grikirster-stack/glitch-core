@@ -79,12 +79,28 @@ func _run() -> void:
 		printerr("Не удалось создать ", OUTPUT)
 		quit(1)
 		return
-	out.store_buffer(var_to_bytes(cases))
+	out.store_buffer(var_to_bytes({"worlds": cases, "fresh": _fresh()}))
 	var ok := out.get_error() == OK
 	out.close()
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])
 	quit(0 if ok else 1)
+
+
+## Файлы миров, в которых ещё ничего не случилось: с ними сверяется новая игра.
+func _fresh() -> Array:
+	var files: Array = []
+	for i in SEEDS.size():
+		_save._clear_world_nodes()
+		_world.biome = ["city", "snow", "meadow"][i]
+		_world.generate(SEEDS[i])
+		_game.time_of_day = 0.04
+		_game.day_number = 1
+		_game.game_time = 0.0
+		_game.flora = []
+		_save.title = ""
+		files.append(_save.encode(_save.gather()))
+	return files
 
 
 # ------------------------------------------------------------------ ЖИЗНЬ МИРА

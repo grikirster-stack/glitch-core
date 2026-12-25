@@ -8,11 +8,11 @@ use crate::{
         balance::{ACCUMULATOR_CAP, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
         Machine as Kind,
     },
-    godot::Variant,
+    godot::{Dictionary, Variant},
     inventory::Stack,
-    worldgen::Cell,
+    worldgen::{self, Cell},
 };
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chest {
@@ -243,6 +243,41 @@ impl Building {
             _ => Device::Wall { lit: 0 },
         }
     }
+}
+
+/// Постройки генератора теми же записями, что и в файле.
+pub(super) fn records(machines: Vec<(Cell, worldgen::Machine)>) -> Vec<Variant> {
+    let number = |n: u32| Variant::Int(n.into());
+    let record = |(cell, machine): (Cell, worldgen::Machine)| {
+        let (kind, own) = match machine {
+            worldgen::Machine::Chest(items) => {
+                let slot = |stack: Stack| {
+                    let id = Variant::Int(stack.item.0.into());
+                    Variant::Array(vec![id, number(stack.count)])
+                };
+                let slots = Variant::Array(items.into_iter().map(slot).collect());
+                let fields = vec![("slots", slots), ("permanent", Variant::Bool(true))];
+                (Kind::Chest, fields)
+            }
+            worldgen::Machine::Pylon => (Kind::Pylon, Vec::new()),
+            worldgen::Machine::SkiRental => (Kind::SkiRental, Vec::new()),
+            worldgen::Machine::Scoreboard => (Kind::Scoreboard, Vec::new()),
+            worldgen::Machine::Lever { on } => (Kind::Lever, vec![("on", Variant::Bool(on))]),
+            worldgen::Machine::Ember { dir, coal } => {
+                let fields = vec![("dir", number(dir.into())), ("coal", number(coal.into()))];
+                (Kind::Ember, fields)
+            }
+        };
+        let place = Variant::Vector2i([cell.x, cell.y]);
+        let common = [
+            ("kind", Variant::String(kind.key().into())),
+            ("cell", place),
+        ];
+        let fields = common.into_iter().chain(own);
+        let fields = fields.map(|(key, value)| (Variant::String(key.into()), value));
+        Variant::Dictionary(Dictionary(fields.collect()))
+    };
+    machines.into_iter().map(record).collect()
 }
 
 fn chest(kind: Kind, record: &Variant) -> Chest {

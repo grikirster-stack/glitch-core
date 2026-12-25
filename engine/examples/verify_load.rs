@@ -20,10 +20,9 @@ fn main() {
     let path = std::env::args().nth(1).unwrap_or(default.into());
     let file =
         std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/load_reference.gd");
-    let Some(Variant::Array(cases)) = Variant::decode(&file) else {
-        panic!("Выгрузка {path} не читается");
-    };
-    let mut failures = 0;
+    let dump = Variant::decode(&file).expect("Выгрузка не читается");
+    let cases = dump.list("worlds");
+    let mut failures = fresh(dump.list("fresh"));
     let (mut opened, mut lived) = (Duration::ZERO, Duration::ZERO);
     let (mut buildings, mut steps) = (0, 0);
     for (number, case) in cases.iter().enumerate() {
@@ -70,6 +69,26 @@ fn main() {
         "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
         lived / steps
     );
+}
+
+/// Новая игра в ядре — тот же мир, что игра записала сразу после генерации.
+fn fresh(files: &[Variant]) -> usize {
+    let same = |file: &Variant| {
+        let save = LegacySave::read(file.as_bytes().unwrap()).expect("файл читается");
+        let saved = GameWorld::open(save, HOTBAR).expect("мир открывается");
+        let (seed, biome) = (saved.land.seed, saved.land.biome);
+        let new = GameWorld::new(seed, biome, HOTBAR);
+        let parts = describe(&new).into_iter().zip(describe(&saved));
+        // Туман и героя новой игре задаёт её начало, а не генератор.
+        let parts = parts.filter(|((part, _), _)| !matches!(*part, "hero" | "explored"));
+        let wrong = parts.filter(|(new, saved)| new != saved);
+        let wrong = wrong.inspect(|((part, new), (_, saved))| {
+            let places = differ(saved, new);
+            eprintln!("Новая игра, {seed}, {}, {part}: {places}", biome.id());
+        });
+        wrong.count()
+    };
+    files.iter().map(same).sum()
 }
 
 fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> usize {
