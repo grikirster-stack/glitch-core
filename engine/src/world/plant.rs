@@ -1,9 +1,10 @@
 //! Растения: те, что поставил генератор, и посаженные котиками (`World.apply_plant_specs`).
 
-use super::inside;
+use super::{inside, GameWorld};
 use crate::{
     catalog::Item,
     godot::Variant,
+    terrain::tile::{AIR, DIRT, GRASS, MOSS},
     worldgen::{self, Cell, PlantKind},
 };
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
@@ -65,7 +66,27 @@ const KINDS: [PlantKind; 11] = [
     PlantKind::Boletus,
 ];
 
+/// За сколько секунд росток становится взрослым.
+fn grow_time(kind: PlantKind) -> f64 {
+    match kind {
+        PlantKind::Bush | PlantKind::Wheat => 90.0,
+        PlantKind::Apple | PlantKind::Mushroom => 200.0,
+        PlantKind::Sakura | PlantKind::Spruce | PlantKind::Rubber => 240.0,
+        PlantKind::Palm => 260.0,
+        PlantKind::Nest | PlantKind::Cow | PlantKind::Boletus => 1.0,
+    }
+}
+
 impl Plant {
+    /// Доля роста на этой секунде игры. Единица — взрослое, на нём бывают плоды.
+    pub fn growth(&self, seconds: f64) -> f64 {
+        if self.born < 0.0 {
+            1.0
+        } else {
+            ((seconds - self.born) / grow_time(self.kind)).clamp(0.0, 1.0)
+        }
+    }
+
     pub(super) fn wild(plant: worldgen::Plant) -> Self {
         Self::new(plant.kind, plant.ground, plant.anchor)
     }
@@ -86,9 +107,42 @@ impl Plant {
     }
 }
 
-/// Положить записанное в файле на растения генератора. `specs` — вид, клетка, когда посажено,
-/// растёт ли, ДНК и ник, `fruit` — плоды по номерам.
-pub(super) fn restore(plants: &mut Vec<Plant>, specs: &[Variant], fruit: &[Variant]) {
+/// Сколько свободных клеток над землёй нужно растению, которое генератор научился сажать позже
+/// прочих: в старом мире его место могло быть занято. У прочих — `None`.
+pub(super) fn headroom(plant: &worldgen::Plant) -> Option<i32> {
+    match plant.kind {
+        PlantKind::Rubber => Some(4),
+        _ if plant.late => Some(4),
+        PlantKind::Wheat | PlantKind::Nest | PlantKind::Cow | PlantKind::Boletus => Some(2),
+        _ => None,
+    }
+}
+
+impl GameWorld {
+    /// Растения из файла поверх тех, что поставил генератор. `headroom` — по номерам генератора.
+    pub(super) fn restore_plants(&mut self, game: &Variant, headroom: &[Option<i32>]) {
+        let known = restore(&mut self.plants, game.list("plants"), game.list("flora"));
+        for (i, &height) in headroom.iter().enumerate() {
+            // Яблоня двора стоит последней и растёт только у Большого дерева.
+            let homeless = self.land.has_yard && i + 1 == headroom.len() && !self.yard_stands();
+            let fits = height.is_none_or(|height| self.has_room(self.plants[i].ground, height));
+            if !known[i] && (homeless || !fits) {
+                self.plants[i].alive = false;
+            }
+        }
+    }
+
+    /// Земля, на которой растут, и над ней столько пустых клеток.
+    fn has_room(&self, Cell { x, y }: Cell, height: i32) -> bool {
+        let taken = |cell| self.buildings.iter().any(|b| b.cell == cell);
+        matches!(self.cells.tile(x, y), GRASS | DIRT | MOSS)
+            && (y - height..y).all(|y| self.cells.tile(x, y) == AIR && !taken(Cell { x, y }))
+    }
+}
+
+/// `specs` — вид, клетка, когда посажено, растёт ли, ДНК и ник, `fruit` — плоды по номерам.
+/// Возвращает, про какие растения генератора файл знает.
+fn restore(plants: &mut Vec<Plant>, specs: &[Variant], fruit: &[Variant]) -> Vec<bool> {
     let mut taken = vec![false; plants.len()];
     for (number, spec) in specs.iter().enumerate() {
         let Some([name, x, y, born, alive, rest @ ..]) = spec.as_array() else {
@@ -143,6 +197,7 @@ pub(super) fn restore(plants: &mut Vec<Plant>, specs: &[Variant], fruit: &[Varia
             plant.fruit = ripe.clamp(0, plant.fruit.into()) as u8;
         }
     }
+    taken
 }
 
 fn place(x: &Variant, y: &Variant) -> Option<Cell> {

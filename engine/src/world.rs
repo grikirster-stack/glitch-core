@@ -8,6 +8,7 @@ mod building;
 mod clock;
 mod plant;
 mod power;
+mod refit;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
@@ -21,6 +22,7 @@ use crate::{
         Catalog, Item,
     },
     cells::{Cells, WATER_FULL},
+    flora,
     godot::Variant,
     hero::Hero,
     inventory::{Inventory, Stack},
@@ -28,18 +30,14 @@ use crate::{
     light::{Light, LightId, Lights},
     math::Vec2,
     terrain::{Biome, HEIGHT, WIDTH},
-    worldgen::{Cell, Place, Terminal, World},
+    worldgen::{yard, Cell, Place, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
 
 /// Кто-то стоит в проёме двери — пробуем закрыть её через столько секунд.
 const DOOR_RETRY: f64 = 0.25;
 
-/// Последние перестройки мира, которые игра доделывает в старых файлах: дорога в спрятанный
-/// Мурград, проходы под курортом и кварталы города (`World.VILLAGE_WAY`, `SKI_ARCHES`,
-/// `CITY_LAYOUT`).
-const VILLAGE_WAY: i64 = 1;
-const SKI_ARCHES: i64 = 1;
+/// Город котиков из кварталов (`World.CITY_LAYOUT`). Прежний игра перестраивает при загрузке.
 const CITY_LAYOUT: i64 = 3;
 
 /// Вещь на земле. Положение и скорость — в пикселях мира.
@@ -188,17 +186,20 @@ impl GameWorld {
                 (true, _) => Pace::Stopped,
             },
         };
-        let records = match rest.take("machines") {
+        let mut records = match rest.take("machines") {
             Variant::Array(records) => records,
             _ => Vec::new(),
         };
         let cells = restore_cells(&Catalog::new(biome), &mut file);
+        records.extend(refit::core_records(&cells));
+        let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let mut world = Self::found(land, cells, clock, records, hotbar);
         world.title = summary.title;
         world.restore_land(&file);
+        world.refit(&file);
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
-        plant::restore(&mut world.plants, game.list("plants"), game.list("flora"));
+        world.restore_plants(&game, &headroom);
         world.loot = rest.list("items").iter().map(Loot::read).collect();
         let player = rest.get("player").unwrap_or(&Variant::Nil);
         world.hero = read_hero(player, world.spawn);
@@ -306,6 +307,28 @@ impl GameWorld {
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
     }
 
+    /// Стоит ли над лагерем Большое дерево.
+    pub fn yard_stands(&self) -> bool {
+        yard::stands(self.land.camp, self.land.biome, |x, y| {
+            self.cells.tile(x, y)
+        })
+    }
+
+    /// Видимые куски лианы по её номеру: сдвиг от верха и длина (`World.liana_runs`). Без своего
+    /// дерева лианы нет. Последняя в списке висит у ствола Большого дерева.
+    pub fn liana_runs(&self, number: usize) -> Vec<(i32, i32)> {
+        let liana = &self.land.lianas[number];
+        let held = match liana.anchor {
+            Some(tree) => self.plants[tree].alive,
+            None => number + 1 < self.land.lianas.len() || self.yard_stands(),
+        };
+        if held {
+            flora::runs(&self.cells, liana)
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Один шаг игры, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода, часы,
     /// постройки. Героя ведёт тот, кто читает ввод.
     pub fn step(&mut self) {
@@ -400,11 +423,9 @@ impl GameWorld {
     }
 }
 
-/// Где стоит деревня. Файлу, записанному до последних перестроек мира, нужны починки из игры.
+/// Где стоит деревня. Файл, который этого не помнит, записан до первой спрятанной деревни:
+/// игра ищет её по клеткам (`Save._fit_village`).
 fn refuge(file: &Variant) -> Result<Place, Error> {
-    if file.int("village_way", 0) < VILLAGE_WAY || file.int("ski_arches", 0) < SKI_ARCHES {
-        return Err(Error::Old);
-    }
     match file.int("village_mode", -1) {
         0 => Ok(Place::Surface),
         1 => Ok(Place::Sky),
