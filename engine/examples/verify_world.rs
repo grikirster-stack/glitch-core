@@ -1,7 +1,8 @@
-//! Сверка миров до деревни со свежей выгрузкой tools/world_reference.gd.
+//! Сверка миров до озёр со свежей выгрузкой tools/world_reference.gd.
 use mur_glitch_core::lore::ROLES;
 use mur_glitch_core::terrain::{Biome, HEIGHT, WIDTH};
-use mur_glitch_core::worldgen::{Cell, World};
+use mur_glitch_core::worldgen::house::{Kind, Roof, Tree};
+use mur_glitch_core::worldgen::{Area, Cell, Lot, Place, World};
 use std::io::{self, Read};
 
 fn read<const N: usize>(data: &mut &[u8]) -> io::Result<[u8; N]> {
@@ -19,9 +20,105 @@ fn text<'a>(data: &mut &'a [u8]) -> io::Result<&'a str> {
     std::str::from_utf8(text).map_err(io::Error::other)
 }
 
+fn cell(c: Cell) -> String {
+    format!("{} {}", c.x, c.y)
+}
+
+fn area(a: Area) -> String {
+    format!("{} {} {} {}", a.x, a.y, a.w, a.h)
+}
+
+/// Числа с дробной частью сверяем точными битами, как `_bits` в инструменте.
+fn bits(n: impl Into<f64>) -> String {
+    (n.into().to_bits() as i64).to_string()
+}
+
+/// Чертёж дома, как `_house` в инструменте.
+fn house(lot: &Lot) -> String {
+    let house = &lot.house;
+    let (left, right) = house.footprint();
+    let mut out = vec![format!(
+        "{}, style {}, cols {}, lot {left} {right}, door {}",
+        cell(lot.cell),
+        house.style,
+        house.cols,
+        bits(house.door)
+    )];
+    for b in &house.blocks {
+        let roof = match b.roof {
+            Roof::Gable => "gable",
+            Roof::Steep => "steep",
+            Roof::ShedLeft => "shed_l",
+            Roof::ShedRight => "shed_r",
+            Roof::Flat => "flat",
+            Roof::Dome => "dome",
+            Roof::Observatory => "obs",
+            Roof::Ledge => "ledge",
+            Roof::None => "none",
+        };
+        out.push(format!(
+            "block {} {} {} {} {roof} {}{}{}{}",
+            b.cols.0,
+            b.cols.1,
+            b.rows.0,
+            b.rows.1,
+            bits(b.rise),
+            if b.wing { " wing" } else { "" },
+            if b.tower { " tower" } else { "" },
+            if b.crenel { " crenel" } else { "" }
+        ));
+    }
+    for w in &house.windows {
+        let shape = if w.round { "round" } else { "sq" };
+        out.push(format!(
+            "window {} {} {shape} {}",
+            bits(w.x),
+            bits(w.y),
+            bits(w.size)
+        ));
+    }
+    for &(x, y, width) in &house.flower_boxes {
+        out.push(format!("box {} {} {}", bits(x), bits(y), bits(width)));
+    }
+    for &(x, y) in &house.balconies {
+        out.push(format!("balcony {} {}", bits(x), bits(y)));
+    }
+    if let Some(c) = house.chimney {
+        let [x, width, top, base] = [c.x, c.width, c.top, c.base].map(bits);
+        out.push(format!("chimney {x} {width} {top} {base}"));
+    }
+    if let Some(g) = house.garden {
+        let tree = g.tree.map_or(String::new(), |(tree, col)| match tree {
+            Tree::Apple => format!("apple {col}"),
+            Tree::Sakura => format!("sakura {col}"),
+        });
+        out.push(format!(
+            "garden {} {} {} fence {} bush {} tree {tree} tulips {} {}",
+            g.side,
+            g.cols.0,
+            g.cols.1,
+            g.fence,
+            g.bush.map_or(String::new(), |col| col.to_string()),
+            g.tulips,
+            g.tulip_seed
+        ));
+    }
+    let trade = match (house.kind, house.awning) {
+        (Kind::Hall, _) => "hall",
+        (Kind::Bakery, _) => "bakery",
+        (Kind::Town, Some(shop)) => ["fish", "green", "bank", "toys"][shop],
+        (Kind::Town, None) => "home",
+        _ => "",
+    };
+    out.push(format!(
+        "bush {} sunflower {} trade {trade}",
+        house.big_bush, house.sunflower
+    ));
+    out.join("; ")
+}
+
 /// Те же строки, что пишет `_lines` в инструменте Godot.
 fn describe(world: &World) -> String {
-    let cell = |c: Cell| format!("{} {}", c.x, c.y);
     let lore = &world.lore;
     let mut out = Vec::new();
     for cat in &lore.crew {
@@ -68,7 +165,81 @@ fn describe(world: &World) -> String {
     );
     out.push(format!("camp {}", cell(world.camp)));
     out.push(format!("rng {}", world.rng_state));
+    describe_village(world, &mut out);
+    describe_city(world, &mut out);
     out.join("\n")
+}
+
+fn describe_village(world: &World, out: &mut Vec<String>) {
+    out.extend(
+        world
+            .houses
+            .iter()
+            .map(|lot| format!("house {}", house(lot))),
+    );
+    for lamp in &world.lamps {
+        out.push(format!("lamp {}, {}", cell(lamp.post), lamp.side));
+    }
+    for liana in &world.lianas {
+        out.push(format!("liana {}, {}", cell(liana.top), liana.len));
+    }
+    for &rect in &world.protected {
+        out.push(format!("protected {}", area(rect)));
+    }
+    let Some(village) = &world.village else {
+        return;
+    };
+    let place = match village.place {
+        Place::Surface => "surface",
+        Place::Sky => "sky",
+        Place::Deep => "deep",
+    };
+    out.push(format!(
+        "village {place}, {}, star {}, burrow {}, liana {}",
+        cell(village.cell),
+        cell(village.star),
+        area(village.burrow),
+        village.burrow_liana
+    ));
+    out.extend(
+        village
+            .homes
+            .iter()
+            .map(|&home| format!("home {}", cell(home))),
+    );
+}
+
+fn describe_city(world: &World, out: &mut Vec<String>) {
+    let Some(city) = &world.city else {
+        return;
+    };
+    let index = |house: Option<usize>| house.map_or(-1, |i| i as i32);
+    out.push(format!(
+        "city {} {}, bakery {}, hall {}",
+        city.span.0,
+        city.span.1,
+        index(city.bakery),
+        index(city.hall)
+    ));
+    out.extend(city.lots.iter().map(|(a, b)| format!("lot {a} {b}")));
+    for (kind, cells) in [
+        ("tree", &city.trees),
+        ("wheat", &city.wheat),
+        ("nest", &city.nests),
+        ("rubber", &city.rubber),
+    ] {
+        out.extend(cells.iter().map(|&c| format!("{kind} {}", cell(c))));
+    }
+    if let Some(cable) = &city.cable {
+        let pylons: Vec<_> = cable.pylons.iter().map(|&c| cell(c)).collect();
+        out.push(format!(
+            "cable {}, lever {}, ember {}, {}",
+            pylons.join(" "),
+            cell(cable.lever),
+            cell(cable.ember),
+            if cable.to_village { "village" } else { "edge" }
+        ));
+    }
 }
 
 fn main() -> io::Result<()> {
@@ -108,7 +279,9 @@ fn main() -> io::Result<()> {
         }
         let actual = describe(&world);
         if actual != expected {
-            let (mut godot, mut rust) = (expected.lines(), actual.lines());
+            // В длинной строке дома показываем только ту часть, где он разошёлся.
+            let mut godot = expected.split('\n').flat_map(|line| line.split("; "));
+            let mut rust = actual.split('\n').flat_map(|line| line.split("; "));
             let (a, b) = std::iter::from_fn(|| Some((godot.next(), rust.next())))
                 .find(|(a, b)| a != b)
                 .unwrap();

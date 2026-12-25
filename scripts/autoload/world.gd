@@ -559,15 +559,20 @@ func _place_stations(rng: RandomNumberGenerator) -> void:
 	_place_vents(rng)
 
 
-func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
-	var bx: int = W / 2
-	_place_stations(rng)
-
+## Шаг 10a: деревня и город. Сверяется с Rust вместе с шагами 8–10.
+func _place_settlements() -> void:
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
 	_place_village()
 	# --- 10a+. Город котиков: кварталы у площадки котолёта и до Мурграда, пекарня, ратуша.
 	_place_city()
+
+
+func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+	var bx: int = W / 2
+	_place_stations(rng)
+
+	_place_settlements()
 	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
 	# растут пальмы, в воде — живность. В Адском краю оазисов нет — там лава.
 	_place_lakes()

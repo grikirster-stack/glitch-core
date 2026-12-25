@@ -1,5 +1,5 @@
 extends SceneTree
-## Эталон ADR-037: мир после рельефа, руин, лагеря и вентиляции — до деревни и озёр.
+## Эталон ADR-037: мир после рельефа, руин, лагеря, вентиляции, деревни и города — до озёр.
 ## Клетки и высоты идут байтами, постройки и лор — строками. Ту же запись собирает
 ## engine/examples/verify_world.rs из мира Rust и сверяет её целиком.
 ##
@@ -43,6 +43,7 @@ func _write_worlds() -> bool:
 			world.biome = biome
 			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
 			world._place_stations(rng)
+			world._place_settlements()
 			file.store_64(seed_value)
 			file.store_pascal_string(biome)
 			for y in world.surface:
@@ -52,7 +53,7 @@ func _write_worlds() -> bool:
 			count += 1
 	var ok := file.get_error() == OK
 	file.close()
-	print("Миры до деревни — %d в %s" % [count, OUTPUT])
+	print("Миры до озёр — %d в %s" % [count, OUTPUT])
 	return ok
 
 
@@ -79,7 +80,85 @@ func _lines(world: Node, lore: Node, rng: RandomNumberGenerator) -> PackedString
 		out.append("vent %s" % _cell(c))
 	out.append("camp %s" % _cell(world.beacon_cell))
 	out.append("rng %d" % rng.state)
+	_village(world, out)
+	_city(world, out)
 	return out
+
+
+func _village(world: Node, out: PackedStringArray) -> void:
+	for house in world.village_houses:
+		out.append("house %s" % _house(house))
+	# Классы с автозагрузками внутри в режиме --script называть нельзя, поэтому load().
+	var lamp := load("res://scripts/entities/village_lamp.gd")
+	for node in world.village_decor:
+		if node.get_script() == lamp:
+			var post: Vector2i = world.world_to_cell(node.position - Vector2(0.0, 1.0)) + Vector2i.DOWN
+			out.append("lamp %s, %d" % [_cell(post), node.side])
+	for liana in world.village_lianas:
+		out.append("liana %d %d, %d" % [liana.x, liana.y, liana.z])
+	for area in world.protected_rects:
+		out.append("protected %s" % _area(area))
+	if world.village_cell.x < 0:
+		return
+	out.append("village %s, %s, star %s, burrow %s, liana %d" % [
+			["surface", "sky", "deep"][world.village_mode], _cell(world.village_cell),
+			_cell(world.star_island), _area(world.village_burrow), world._burrow_liana])
+	for cat in world.village_npcs:
+		out.append("home %s" % _cell(world.world_to_cell(cat.position) + Vector2i.DOWN))
+
+
+## Чертёж дома: числа с дробной частью — точными битами, чтобы не спорить об округлении.
+func _house(house: Node) -> String:
+	var out := PackedStringArray(["%d %d, style %d, cols %d, lot %s, door %s" % [
+			int(house.floor_left.x) / 16, int(house.floor_left.y) / 16, house.style, house.body_cols,
+			_cell(house.footprint()), _bits(house.door_left)]])
+	for p in house.parts:
+		out.append("block %d %d %d %d %s %s%s%s%s" % [p["c0"], p["c1"], p["r0"], p["r1"], p["roof"],
+				_bits(p["rise"]), "" if p["main"] else " wing", " tower" if p.get("tower", false) else "",
+				" crenel" if p["crenel"] else ""])
+	for w in house.windows:
+		out.append("window %s %s %s %s" % [_bits(w[0].x), _bits(w[0].y), w[1], _bits(w[2])])
+	for b in house.flower_boxes:
+		out.append("box %s %s %s" % [_bits(b[0].x), _bits(b[0].y), _bits(b[1])])
+	for b in house.deco.get("balconies", []):
+		out.append("balcony %s %s" % [_bits(b.position.x), _bits(b.position.y)])
+	if not house.chimney.is_empty():
+		var c: Dictionary = house.chimney
+		out.append("chimney %s %s %s %s" % [_bits(c["x"]), _bits(c["w"]), _bits(c["top"]), _bits(c["base"])])
+	if not house.garden.is_empty():
+		var g: Dictionary = house.garden
+		out.append("garden %d %d %d fence %s bush %s tree %s tulips %d %d" % [g["side"], g["c0"], g["c1"],
+				g["fence"], "" if g["bush"] == "" else str(g["bush_c"]),
+				"" if g["tree"] == "" else "%s %d" % [g["tree"], g["tree_c"]], g["tulips"], g["tulip_seed"]])
+	out.append("bush %d sunflower %s trade %s" % [house.deco.get("bigbush", 0),
+			house.deco.get("sunflower", false), house.trade()])
+	return "; ".join(out)
+
+
+func _city(world: Node, out: PackedStringArray) -> void:
+	if world.city_span.x < 0:
+		return
+	out.append("city %s, bakery %d, hall %d" % [_cell(world.city_span),
+			world.village_houses.find(world.bakery), world.village_houses.find(world.town_hall)])
+	for lot in world.city_lots:
+		out.append("lot %s" % _cell(lot))
+	for c in world.city_trees:
+		out.append("tree %s" % _cell(c))
+	for kind in world.city_spots:
+		for c in world.city_spots[kind]:
+			out.append("%s %s" % [kind, _cell(c)])
+	var cable: Dictionary = world.city_cable
+	if not cable.is_empty():
+		out.append("cable %s, lever %s, ember %s, %s" % [" ".join(cable["pylons"].map(_cell)),
+				_cell(cable["lever"]), _cell(cable["ember"]), cable["to"]])
+
+
+func _bits(n: float) -> String:
+	return str(PackedFloat64Array([n]).to_byte_array().decode_s64(0))
+
+
+func _area(r: Rect2i) -> String:
+	return "%d %d %d %d" % [r.position.x, r.position.y, r.size.x, r.size.y]
 
 
 func _cell(c: Vector2i) -> String:

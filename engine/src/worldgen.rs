@@ -1,12 +1,18 @@
-//! Мир после рельефа: руины, лагерь и вентиляция (ADR-037).
+//! Мир после рельефа: руины, лагерь, вентиляция, деревня и город (ADR-037).
 //! Порядок шагов и расход случайных чисел — как в World.generate.
 
 mod camp;
+mod city;
 mod hidden;
+pub mod house;
 mod ruins;
 mod vents;
+mod village;
 
+pub use city::{Cable, City};
+pub use hidden::Place;
 pub use ruins::Ruin;
+pub use village::{Lamp, Liana, Lot, Village};
 
 use crate::lore::Lore;
 use crate::rng::Rng;
@@ -17,11 +23,27 @@ const W: i32 = WIDTH as i32;
 const H: i32 = HEIGHT as i32;
 /// Столбец лагеря, середина карты.
 const CAMP: i32 = W / 2;
+/// Ряд уровня моря.
+const SEA: i32 = 52;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Cell {
     pub x: i32,
     pub y: i32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Area {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Area {
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        (self.x..self.x + self.w).contains(&x) && (self.y..self.y + self.h).contains(&y)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -62,6 +84,14 @@ pub struct World {
     /// Общая последовательность мира кончается на вентиляции. Дальше у каждого
     /// шага своя, от сида.
     pub rng_state: i64,
+    /// Места нет, если деревне помешали все кандидаты.
+    pub village: Option<Village>,
+    pub city: Option<City>,
+    pub houses: Vec<Lot>,
+    pub lamps: Vec<Lamp>,
+    pub lianas: Vec<Liana>,
+    /// Фундаменты: эти клетки нельзя выкопать.
+    pub protected: Vec<Area>,
 }
 
 impl World {
@@ -86,13 +116,29 @@ impl World {
             vents: Vec::new(),
             camp: Cell { x: CAMP, y: 0 },
             rng_state: 0,
+            village: None,
+            city: None,
+            houses: Vec::new(),
+            lamps: Vec::new(),
+            lianas: Vec::new(),
+            protected: Vec::new(),
         };
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);
         world.place_camp();
         world.place_vents(&mut rng);
         world.rng_state = rng.state();
+        world.place_village();
+        world.place_city();
         world
+    }
+
+    pub fn is_protected(&self, x: i32, y: i32) -> bool {
+        self.protected.iter().any(|area| area.contains(x, y))
+    }
+
+    fn protect(&mut self, x: i32, y: i32, w: i32, h: i32) {
+        self.protected.push(Area { x, y, w, h });
     }
 
     /// За боковыми и нижним краями карты — коренная порода, выше неба пусто.

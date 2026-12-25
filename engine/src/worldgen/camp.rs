@@ -11,7 +11,7 @@ const RAINBOW_CORE: u16 = 48;
 
 impl World {
     pub(super) fn place_camp(&mut self) {
-        self.flatten(CAMP, HALF);
+        self.flatten(CAMP, HALF, None);
         let base = self.top(CAMP);
         for x in CAMP - 12..=CAMP + 12 {
             self.set(x, base, STEEL);
@@ -46,13 +46,17 @@ impl World {
         self.vents.push(Cell { x: CAMP - 13, y });
     }
 
-    /// Ровный грунт по самой высокой траве площадки и открытое небо над ним.
-    fn flatten(&mut self, cx: i32, half: i32) {
+    /// Ровный грунт и открытое небо над ним. Пол — на заданной высоте, а без неё —
+    /// по самой высокой траве площадки.
+    pub(super) fn flatten(&mut self, cx: i32, half: i32, floor: Option<i32>) {
         let columns = (cx - half).max(0)..=(cx + half).min(W - 1);
-        let base = columns.clone().map(|x| self.top(x)).min().unwrap();
+        let highest = columns.clone().map(|x| self.top(x)).min().unwrap();
+        let base = floor.unwrap_or(highest);
         for x in columns {
+            // Если площадку срезали глубже прежней травы, засыпаем и её.
+            let bottom = (base + 16).max(floor.map_or(0, |_| self.top(x) + 1));
             self.surface[x as usize] = base as u8;
-            for y in 0..(base + 16).min(H) {
+            for y in 0..bottom.min(H) {
                 let material = match y - base {
                     ..0 => AIR,
                     0 => GRASS,

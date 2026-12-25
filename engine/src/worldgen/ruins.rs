@@ -1,7 +1,8 @@
 //! Шаг 8: семь погребённых мастерских с терминалами и тайниками.
 //! Комната вырезается в породе, а ход ведёт в пещеру, а не на траву.
 
-use super::{clamp, hidden, index, Cell, Stack, Terminal, World, CAMP, H, W};
+use super::hidden::Hollow;
+use super::{clamp, index, Cell, Stack, Terminal, World, CAMP, H, W};
 use crate::rng::Rng;
 use crate::terrain::tile::*;
 use alloc::{vec, vec::Vec};
@@ -74,7 +75,7 @@ impl Spot {
 
 impl World {
     pub(super) fn place_ruins(&mut self, rng: &mut Rng) {
-        let hollow = hidden::sky_hollow(self.seed, self.biome, &self.surface);
+        let hollow = self.sky_hollow();
         for i in 0..COUNT {
             let middle = (i as f64 + 0.5) / COUNT as f64 * f64::from(W);
             let mut cx = clamp(middle as i32 + rng.int(-18, 18), 12, W - 20);
@@ -86,7 +87,7 @@ impl World {
         }
     }
 
-    fn place_ruin(&mut self, cx: i32, rng: &mut Rng, i: usize, hollow: Option<hidden::Hollow>) {
+    fn place_ruin(&mut self, cx: i32, rng: &mut Rng, i: usize, hollow: Option<Hollow>) {
         let half = rng.int(3, 6);
         // Когда-то руины стояли на траве, и здесь выбиралась высота каждой стены.
         // Числа тратим по-прежнему, иначе сдвинется остальной мир.
@@ -130,7 +131,7 @@ impl World {
         self.place_cache(i, &spot);
     }
 
-    fn bury(&self, cx: i32, half: i32, i: usize, hollow: Option<hidden::Hollow>) -> Spot {
+    fn bury(&self, cx: i32, half: i32, i: usize, hollow: Option<Hollow>) -> Spot {
         let n = i as i32;
         let seed = (self.seed ^ DEPTH_SALT).wrapping_add(i64::from(n) * 7919);
         let mut rng = Rng::new(seed);
