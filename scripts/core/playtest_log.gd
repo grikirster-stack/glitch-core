@@ -128,9 +128,11 @@ var idle_max: float = 0.0
 var deaths: int = 0
 
 
-## Включена ли запись: флаг --playtest или настройка профиля.
-static func wanted() -> bool:
-	return flagged() or Profile.read_playtest()
+## Включена ли запись: флаг --playtest или настройка профиля. Процесс без окна настройку не слушает:
+## игрока у него нет. 25.12.2026 сетевая проверка поднимала сервер из исходников, он читал профиль
+## ребёнка и клал пустые записи «простой ≥ 20 с» рядом с его играми.
+static func wanted(windowless: bool = DisplayServer.get_name() == "headless") -> bool:
+	return flagged() or (not windowless and Profile.read_playtest())
 
 
 ## Игру запустил взрослый с --playtest: прогон по протоколу #318, а не обычная игра.

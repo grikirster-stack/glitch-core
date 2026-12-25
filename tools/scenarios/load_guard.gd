@@ -12,10 +12,15 @@ const BROKEN_NAME: String = "load_guard_broken"
 const BROKEN_FILE: String = "load_guard_broken.gd"
 const NEXT_NAME: String = "load_guard_next"
 const NEXT_FILE: String = "load_guard_next.gd"
+## Сценарий, который поставил игру на паузу и не кончился: сторож времени обязан его снять.
+const HANG_NAME: String = "load_guard_hang"
+const HANG_FILE: String = "load_guard_hang.gd"
+const HANG_MS: int = 600
 
 
 var _broken_abs: String = ""
 var _next_abs: String = ""
+var _hang_abs: String = ""
 var _saved_queue: Array = []
 var _saved_total: int = 0
 var _saved_checks: int = 0
@@ -38,6 +43,7 @@ func run() -> void:
 	runner.checks = 0
 	runner.fails = 0
 	runner.quiet_banner = ""
+	runner._current = null   # иначе очередь освободит саму пробу, а она ещё не кончилась
 	runner._next_scenario()
 	var advanced: bool = await wait_until(func() -> bool:
 		return runner._current != null and runner._current != self, 8.0)
@@ -66,8 +72,44 @@ func run() -> void:
 	ok("следующий сценарий продолжился", advanced and neighbor == NEXT_FILE, neighbor)
 	ok("проба не повисла: очередь дошла до соседа", _probe_checks >= 1,
 			"проверок пробы %d" % _probe_checks)
+	await _hang()
 	_sweep()
 	finish()
+
+
+## Окно с паузой осталось открытым: часы wait() стоят, но сторож пишет провал, снимает паузу и зовёт следующего.
+func _hang() -> void:
+	var checks_now: int = runner.checks
+	var fails_now: int = runner.fails
+	runner.quiet_fail = true
+	runner.skip_reset = true
+	runner._queue = [HANG_NAME, NEXT_NAME]
+	runner.fails = 0
+	runner._current = null   # иначе очередь освободит саму пробу
+	runner._next_scenario()
+	var froze: bool = get_tree().paused
+	var from: int = Time.get_ticks_msec()
+	var next: String = ""
+	while next != NEXT_FILE and Time.get_ticks_msec() - from < 8000:
+		await get_tree().process_frame
+		if runner._current != null and is_instance_valid(runner._current):
+			next = runner._current.get_script().resource_path.get_file()
+	var hang_fails: int = runner.fails
+	var still: bool = get_tree().paused
+	get_tree().paused = false
+	if runner._current != null and is_instance_valid(runner._current) and runner._current != self:
+		runner._current.queue_free()
+	runner._current = self
+	runner._started_ms = Time.get_ticks_msec()
+	runner._timeout_ms = ScenarioRunner.TIMEOUT_MS
+	runner._queue = _saved_queue
+	runner.checks = checks_now
+	runner.fails = fails_now
+	runner.quiet_fail = false
+	runner.skip_reset = false
+	ok("сценарий застрял на паузе — провал по времени, пауза снята, пошёл следующий",
+			froze and not still and hang_fails == 1 and next == NEXT_FILE,
+			"пауза %s → %s, провалов %d, следующий %s" % [froze, still, hang_fails, next])
 
 
 ## Положить битый файл и две записи. Живой сосед — smoke.gd, он уже в реестре:
@@ -87,8 +129,15 @@ func _plant() -> void:
 	_next_abs = ProjectSettings.globalize_path(ScenarioRunner.DIR + NEXT_FILE)
 	var g: FileAccess = FileAccess.open(_next_abs, FileAccess.WRITE)
 	if g != null:
-		g.store_string("extends ScenarioBase\nfunc run() -> void:\n\tawait get_tree().process_frame\n\tfinish()\n")
+		# Проба снимает соседа сама: кончись он раньше, пустая очередь завершила бы прогон.
+		g.store_string("extends ScenarioBase\nfunc run() -> void:\n\tawait get_tree().create_timer(20.0).timeout\n\tfinish()\n")
 		g.close()
+	ScenarioRunner._probe_registry[HANG_NAME] = {"file": HANG_FILE, "title": "застрявший сценарий пробы", "timeout_ms": HANG_MS}
+	_hang_abs = ProjectSettings.globalize_path(ScenarioRunner.DIR + HANG_FILE)
+	var h: FileAccess = FileAccess.open(_hang_abs, FileAccess.WRITE)
+	if h != null:
+		h.store_string("extends ScenarioBase\nfunc run() -> void:\n\tget_tree().paused = true\n")
+		h.close()
 
 
 func finish() -> void:
@@ -99,6 +148,7 @@ func finish() -> void:
 func _sweep() -> void:
 	ScenarioRunner._probe_registry.erase(BROKEN_NAME)
 	ScenarioRunner._probe_registry.erase(NEXT_NAME)
+	ScenarioRunner._probe_registry.erase(HANG_NAME)
 	if _broken_abs != "" and FileAccess.file_exists(_broken_abs):
 		DirAccess.remove_absolute(_broken_abs)
 	if _broken_abs != "" and FileAccess.file_exists(_broken_abs + ".uid"):
@@ -107,6 +157,9 @@ func _sweep() -> void:
 		DirAccess.remove_absolute(_next_abs)
 	if _next_abs != "" and FileAccess.file_exists(_next_abs + ".uid"):
 		DirAccess.remove_absolute(_next_abs + ".uid")
+	for path: String in [_hang_abs, _hang_abs + ".uid"]:
+		if _hang_abs != "" and FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 	if runner != null:
 		runner.quiet_fail = false
 		runner.skip_reset = false

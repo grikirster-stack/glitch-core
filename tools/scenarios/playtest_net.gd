@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * прыжок часов (у клиента часы подтягиваются к хосту каждым пакетом) не взводит простой
 ##    заново: без нажатий простой один;
 ##  * окно игры в фоне — строкой, простой там не копится, возвращение — сколько было в фоне;
-##  * в шапке записи — сеть: клиент чьего сервера и своя ли это сеть, хост — какой игры.
+##  * в шапке записи — сеть: клиент чьего сервера и своя ли это сеть, хост — какой игры;
+##  * настройку «Запись прогона» слушает только игра с окном: у сервера игрока нет.
 
 var _log: PlaytestLog = null
 
@@ -18,6 +19,7 @@ func run() -> void:
 	scene.add_child(_log)
 	await wait(0.3)
 	_header()
+	_windowless()
 	await _first_inv()
 	await _clock_jumps()
 	await _background()
@@ -56,6 +58,16 @@ func _header() -> void:
 	ok("своя сеть: 10.*, 172.16–31.*, 192.168.*, петля", PlaytestLog.local_address("10.0.0.5")
 			and PlaytestLog.local_address("172.20.1.1") and not PlaytestLog.local_address("172.40.1.1")
 			and PlaytestLog.local_address("127.0.0.1") and not PlaytestLog.local_address("woody-departing.tun.ply.gg"))
+
+
+## Настройка в профиле включена: игра с окном пишет, сервер без окна — нет.
+func _windowless() -> void:
+	var was: bool = Profile.read_playtest()
+	Profile.write_playtest(true)
+	var played: bool = PlaytestLog.wanted(false)
+	var served: bool = PlaytestLog.wanted(true)
+	Profile.write_playtest(was)
+	ok("настройка включена: игра пишет запись, сервер без окна — нет", played and not served, "%s, %s" % [played, served])
 
 
 ## Пакет инвентаря клиента, как его шлёт хост: слоты героя и весь список виденного.
@@ -120,7 +132,7 @@ func _background() -> void:
 	var idles0: int = _log.idles
 	Engine.time_scale = 8.0
 	var t0: float = _log._now()
-	await wait_until(func() -> bool: return _log._now() - t0 > 30.0, 30.0)
+	await wait_until(func() -> bool: return _log._now() - t0 > 31.0, 60.0)   # предел с запасом: часы игры и физики расходятся
 	ok("окно в фоне: простой не копится", _log.idles == idles0, str(_log.idles - idles0))
 	_log.came_back()
 	await wait_until(func() -> bool: return _log.idles > idles0, 30.0)

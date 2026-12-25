@@ -43,6 +43,7 @@ var trail: Array = []
 var steps: int = STEPS
 var bag_open: int = Skills.BAG_BASE
 var broke: bool = false
+var stuck: int = 0   ## сколько раз Esc не вывел со страницы навыков
 
 
 func run() -> void:
@@ -101,6 +102,9 @@ func run() -> void:
 			_dump()
 			break
 	ok("за %d шагов ни одна вещь не пропала и не появилась" % steps, not broke)
+	if UI.pause.visible:
+		await _leave_skills()
+	ok("со страницы навыков Esc возвращает в игру", stuck == 0, str(stuck))
 	if panel.visible:
 		panel.close()
 	await wait(0.1)
@@ -141,6 +145,8 @@ func _rand_stack() -> ItemStack:
 # ------------------------------------------------------------------ ШАГ
 
 func _one_step() -> String:
+	if UI.pause.visible:
+		return await _leave_skills()
 	if not panel.visible:
 		return await _reopen()
 	if UI.touch_on and rng.randf() < 0.12:
@@ -200,6 +206,18 @@ func _touch_button() -> String:
 		return "тап «осмотр/бросить», в руке было %s → %s; осмотр %s" % [hand, str(panel.held), panel._inspect]
 	await _click(panel._close_rect().get_center(), MOUSE_BUTTON_LEFT, false)
 	return "тап «закрыть»"
+
+
+## Запертая ячейка открывает страницу навыков, и мир встаёт на паузу. Выходим, как игрок, — Esc. Раньше проба
+## шла дальше на паузе (добыча с земли не подбиралась), а кончилась на ней — прогон висел (сид 90125).
+func _leave_skills() -> String:
+	key_event(KEY_ESCAPE)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if UI.pause.visible or get_tree().paused:
+		stuck += 1
+		UI.pause.close()
+	return "со страницы навыков — Esc, рюкзак %s" % ("открыт" if panel.visible else "закрыт")
 
 
 func _reopen() -> String:
