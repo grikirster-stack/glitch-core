@@ -1,4 +1,4 @@
-//! Последовательность RandomNumberGenerator из Godot 4.7.2 для генерации мира.
+//! Последовательность RandomNumberGenerator из Godot 4.7.2.
 //! Правила выборки — `core/math/random_pcg.{h,cpp}` Godot,
 //! алгоритм [PCG32 XSH-RR](https://www.pcg-random.org/) — M. E. O’Neill.
 
@@ -6,28 +6,45 @@ const MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 // Godot передаёт PCG_DEFAULT_INC_64 как номер потока, а не готовое приращение.
 const INCREMENT: u64 = (1_442_695_040_888_963_407 << 1) | 1;
 
-pub(super) struct Rng(u64);
+pub(crate) struct Rng(u64);
 
 impl Rng {
-    pub(super) fn new(seed: i64) -> Self {
+    pub(crate) fn new(seed: i64) -> Self {
         // Первый шаг из нуля даёт INCREMENT. После прибавления сида нужен ещё шаг.
         let mut rng = Self(INCREMENT.wrapping_add(seed as u64));
         rng.word();
         rng
     }
 
-    pub(super) fn state(&self) -> i64 {
+    /// Продолжить последовательность с места, где её оставил прошлый этап.
+    pub(crate) fn resume(state: i64) -> Self {
+        Self(state as u64)
+    }
+
+    pub(crate) fn state(&self) -> i64 {
         self.0 as i64
     }
 
-    pub(super) fn word(&mut self) -> u32 {
+    /// Номер варианта из count, как `rng.randi() % count` в GDScript.
+    pub(crate) fn pick(&mut self, count: usize) -> usize {
+        self.word() as usize % count
+    }
+
+    /// Перемешивание Фишера — Йетса с конца, как в Lore._shuffle и тайниках руин.
+    pub(crate) fn shuffle<T>(&mut self, list: &mut [T]) {
+        for i in (1..list.len()).rev() {
+            list.swap(i, self.int(0, i as i32) as usize);
+        }
+    }
+
+    pub(crate) fn word(&mut self) -> u32 {
         let old = self.0;
         self.0 = old.wrapping_mul(MULTIPLIER).wrapping_add(INCREMENT);
         let x = ((old ^ (old >> 18)) >> 27) as u32;
         x.rotate_right((old >> 59) as u32)
     }
 
-    pub(super) fn randf(&mut self) -> f32 {
+    pub(crate) fn randf(&mut self) -> f32 {
         let zeros = self.word().leading_zeros();
         if zeros == 32 {
             return 0.0; // Второе слово в этом случае не расходуется.
@@ -37,11 +54,11 @@ impl Rng {
         (self.word() | 0x8000_0001) as f32 * scale
     }
 
-    pub(super) fn range(&mut self, from: f32, to: f32) -> f32 {
+    pub(crate) fn range(&mut self, from: f32, to: f32) -> f32 {
         self.randf() * (to - from) + from
     }
 
-    pub(super) fn int(&mut self, from: i32, to: i32) -> i32 {
+    pub(crate) fn int(&mut self, from: i32, to: i32) -> i32 {
         let offset = match from.abs_diff(to) {
             0 => return from,
             u32::MAX => self.word(),

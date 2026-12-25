@@ -534,7 +534,9 @@ func _generate_terrain(p_seed: int) -> RandomNumberGenerator:
 	return rng
 
 
-func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+## Шаги 8–10: руины, лагерь, вентиляция. На вентиляции кончается общее ГСЧ мира — дальше у каждого
+## шага своё. Этот мир, до деревни и озёр, сверяется с Rust (tools/world_reference.gd, ADR-037).
+func _place_stations(rng: RandomNumberGenerator) -> void:
 	# --- 8. Руины станции -----------------------------------------------------
 	# Большинство под землёй: прогулка по траве не снимает главы и тайники.
 	# База (шаг 9) и небесный тайник (шаг 11) не трогаются.
@@ -555,6 +557,11 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 
 	# --- 10. Вентиляция -------------------------------------------------------
 	_place_vents(rng)
+
+
+func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+	var bx: int = W / 2
+	_place_stations(rng)
 
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.

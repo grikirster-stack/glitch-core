@@ -1,0 +1,194 @@
+{
+ "code": "race",
+ "title": "Гонка летающих кресел",
+ "about": "Гость и Мудрец летят наперегонки к самому небу. Наверху кое-кто спит.",
+ "seconds": 13.7,
+ "take": "hall",
+ "video": "videos/star-seed-shorts/race/race.mp4",
+ "cover": {
+  "second": 4.0,
+  "phrase": "Гонка кресел"
+ },
+ "shots": [
+  {
+   "name": "старт",
+   "from": 0.0,
+   "seconds": 3.0
+  },
+  {
+   "name": "подъём",
+   "from": 3.0,
+   "seconds": 8.1
+  },
+  {
+   "name": "посадка",
+   "from": 11.1,
+   "seconds": 2.6
+  }
+ ],
+ "voice": [
+  {
+   "at": 0.0,
+   "key": "race_31",
+   "who": "лицо3_1",
+   "voice": "face_man",
+   "spoken": "Три!"
+  },
+  {
+   "at": 0.0,
+   "key": "race_32",
+   "who": "лицо3_3",
+   "voice": "face_lady",
+   "spoken": "Три!"
+  },
+  {
+   "at": 0.0,
+   "key": "race_33",
+   "who": "лицо4_4",
+   "voice": "face_boy",
+   "spoken": "Три!"
+  },
+  {
+   "at": 0.55,
+   "key": "race_21",
+   "who": "лицо3_1",
+   "voice": "face_man",
+   "spoken": "Два!"
+  },
+  {
+   "at": 0.55,
+   "key": "race_22",
+   "who": "лицо3_3",
+   "voice": "face_lady",
+   "spoken": "Два!"
+  },
+  {
+   "at": 0.55,
+   "key": "race_23",
+   "who": "лицо4_4",
+   "voice": "face_boy",
+   "spoken": "Два!"
+  },
+  {
+   "at": 1.12,
+   "key": "odd_boy",
+   "who": "лицо4_1",
+   "voice": "face_boy",
+   "spoken": "Мяу!"
+  },
+  {
+   "at": 1.12,
+   "key": "odd_girl",
+   "who": "лицо3_4",
+   "voice": "face_girl",
+   "spoken": "Мяу!"
+  },
+  {
+   "at": 1.12,
+   "key": "odd_lady",
+   "who": "лицо2_2",
+   "voice": "face_lady",
+   "spoken": "Мяу!"
+  },
+  {
+   "at": 1.12,
+   "key": "odd_man",
+   "who": "лицо2_0",
+   "voice": "face_man",
+   "spoken": "Мяу!"
+  },
+  {
+   "at": 1.12,
+   "key": "odd_queen",
+   "who": "лицо1_3",
+   "voice": "face_queen",
+   "spoken": "Мяу!"
+  },
+  {
+   "at": 3.25,
+   "key": "race_g1",
+   "who": "Гость",
+   "voice": "guest",
+   "spoken": "Догоняй!"
+  },
+  {
+   "at": 4.6,
+   "key": "race_m1",
+   "who": "Мудрец",
+   "voice": "sage",
+   "spoken": "Турбо."
+  },
+  {
+   "at": 8.4,
+   "key": "race_p1",
+   "who": "Соня",
+   "voice": "star",
+   "spoken": "Тс-с. Я сплю."
+  },
+  {
+   "at": 11.82,
+   "key": "race_g2",
+   "who": "Гость",
+   "voice": "guest",
+   "spoken": "Ничья?"
+  },
+  {
+   "at": 12.45,
+   "key": "race_m2",
+   "who": "Мудрец",
+   "voice": "sage",
+   "spoken": "Ничья."
+  }
+ ],
+ "captions": [
+  {
+   "from": 0.0,
+   "to": 0.51,
+   "who": "Синие лица",
+   "text": "Три!"
+  },
+  {
+   "from": 0.51,
+   "to": 1.08,
+   "who": "Синие лица",
+   "text": "Два!"
+  },
+  {
+   "from": 1.08,
+   "to": 2.161,
+   "who": "Синие лица",
+   "text": "Мяу!"
+  },
+  {
+   "from": 3.21,
+   "to": 4.288,
+   "who": "Гость",
+   "text": "Догоняй!"
+  },
+  {
+   "from": 4.56,
+   "to": 5.462,
+   "who": "Мудрец",
+   "text": "Турбо."
+  },
+  {
+   "from": 8.36,
+   "to": 10.659,
+   "who": "Зёрнышко",
+   "text": "Тс-с. Я сплю."
+  },
+  {
+   "from": 11.78,
+   "to": 12.41,
+   "who": "Гость",
+   "text": "Ничья?"
+  },
+  {
+   "from": 12.41,
+   "to": 13.595,
+   "who": "Мудрец",
+   "text": "Ничья."
+  }
+ ],
+ "marks": []
+}
