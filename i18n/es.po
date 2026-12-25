@@ -1197,6 +1197,7 @@ msgstr "PON UN QUEMADOR"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Положи уголь в горелку"
 msgstr "Pon carbón en el quemador"
 
@@ -23520,11 +23521,13 @@ msgid "Звёздочка на штампе: помощь соседу этог�
 msgstr "La estrella del sello: ayudaste al vecino de este mundo"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Включи горелку"
 msgstr "Enciende el quemador"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Saca del cofre"
@@ -23542,10 +23545,12 @@ msgid "Между горелкой и ядром должно быть пуст�
 msgstr "Entre el quemador y el núcleo no debe haber nada"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Cava carbón"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Переставь горелку"
 msgstr "Cambia el quemador de sitio"
 
@@ -23566,6 +23571,7 @@ msgid "Поставь горелку у ядра"
 msgstr "Pon un quemador junto al núcleo"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Убери блоки перед лучом"
 msgstr "Quita los bloques delante del rayo"
 
@@ -23582,6 +23588,7 @@ msgid "её луч зажигает дуги ядра"
 msgstr "el rayo de un quemador enciende los arcos"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "нажми E у горелки пустой лапой"
 msgstr "pulsa E junto al quemador con la pata vacía"
 
@@ -26572,6 +26579,165 @@ msgstr "El dueño de esa granja no viene desde hace mucho, ahora es de todos. To
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"
 msgstr "una cosa nueva"
+
+#: scripts/world/knock.gd
+msgid "[E] — взять подарок снизу"
+msgstr "[E] — tomar el regalo de abajo"
+
+#: scripts/world/knock.gd
+msgid "[E] — ответить на стук"
+msgstr "[E] — responder a la llamada"
+
+#: scripts/world/knock.gd
+msgid "[E] — позвонить: снизу повторят"
+msgstr "[E] — tocar: abajo lo repiten"
+
+#: scripts/world/knock.gd
+msgid "[E] — стучи ещё, в любом ритме!"
+msgstr "[E] — ¡sigue tocando, a tu ritmo!"
+
+#: scripts/world/knock.gd
+msgid "Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук"
+msgstr "La Abuela Ronrón vive en Murgrad desde hace mucho y ha oído esa llamada"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Бип! Когда я летел один, я стучал так же: вдруг кто-нибудь отзовётся. Ему просто нужен друг."
+msgstr "¡Bip! Cuando volaba solo, yo llamaba igual, por si alguien respondía. Solo necesita un amigo."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир."
+msgstr "En el telescopio hay un hueco vacío, y las estrellas de alrededor esperan. Creo que llama un mundo nuevo."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
+msgstr "Dos cortos y uno largo: «¡Estoy aquí, respóndeme!» Los Primeros Siete también lo oyeron. Salieron a buscar y aún buscan."
+
+#: scripts/world/knock.gd
+msgid "Днём внизу спят. Позвони вечером — отзовутся!"
+msgstr "De día, abajo duermen. ¡Toca al anochecer y responderán!"
+
+#: scripts/world/knock.gd
+msgid "Загляни под колокольчик"
+msgstr "Mira bajo la campanita"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Клац! Это трубы в кузне остывают, говорю тебе как мастер. Хотя… трубы ведь не мурчат."
+msgstr "¡Clanc! Son los tubos de la forja, que se enfrían; te lo dice un maestro. Aunque… los tubos no ronronean."
+
+#: scripts/world/knock.gd
+msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
+msgstr "La campanita del Gran Árbol sonó sola: dos toques cortos y uno largo. ¡Alguien llama desde abajo!"
+
+#: scripts/world/knock.gd
+msgid "Красный луч — будет красный цветок"
+msgstr "Con rayo rojo, flor roja"
+
+#: scripts/world/knock.gd
+msgid "Кто стучит?"
+msgstr "¿Quién llama?"
+
+#. сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
+#: scripts/world/knock.gd
+msgid "Кто стучит? Версий собрано: %d из %d."
+msgstr "¿Quién llama? Teorías reunidas: %d de %d."
+
+#: scripts/world/knock.gd
+msgid "Луч горелки растит росток света"
+msgstr "El rayo del quemador hace crecer el brote de luz"
+
+#: scripts/world/knock.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ростком"
+msgstr "El rayo va recto o en diagonal: ponlo en línea con el brote"
+
+#: scripts/world/knock.gd
+msgid "Между горелкой и ростком должно быть пусто"
+msgstr "Entre el quemador y el brote no debe haber nada"
+
+#: scripts/world/knock.gd
+msgid "На траву или землю, над ростком — пустая клетка"
+msgstr "En hierba o tierra, con una casilla vacía encima del brote"
+
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
+msgstr "¡Te ha oído! Pregunta en Murgrad quién es: los gatitos llevan mucho tiempo tratando de adivinarlo."
+
+#: scripts/world/knock.gd
+msgid "Ответь на стук"
+msgstr "Responde a la llamada"
+
+#: scripts/world/knock.gd
+msgid "Поверни горелку к ростку"
+msgstr "Gira el quemador hacia el brote"
+
+#: scripts/world/knock.gd
+msgid "Под колокольчиком у Большого дерева что-то светится. Загляни!"
+msgstr "Algo brilla bajo la campanita del Gran Árbol. ¡Ve a ver!"
+
+#: scripts/world/knock.gd
+msgid "Подарок снизу — росток света! Посади его на траву и посвети на него горелкой."
+msgstr "Un regalo de abajo: ¡un brote de luz! Plántalo en la hierba y alúmbralo con un quemador."
+
+#: scripts/world/knock.gd
+msgid "Позвони в колокольчик под Большим деревом"
+msgstr "Toca la campanita bajo el Gran Árbol"
+
+#: scripts/world/knock.gd
+msgid "Посади росток света"
+msgstr "Planta el brote de luz"
+
+#: scripts/world/knock.gd
+msgid "Поставь горелку у ростка"
+msgstr "Pon el quemador junto al brote"
+
+#: scripts/world/knock.gd
+msgid "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!"
+msgstr "Vuelven a llamar desde abajo: dos cortos y uno largo. ¡Responde: toca la campanita del Gran Árbol!"
+
+#: scripts/world/knock.gd
+msgid "Снизу повторили твой стук, а потом постучали по-своему. Тебя услышали!"
+msgstr "Abajo repitieron tu ritmo y luego llamaron a su manera. ¡Te han oído!"
+
+#: scripts/world/knock.gd
+msgid "Спроси, кто стучит"
+msgstr "Pregunta quién llama"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Там кто-то маленький. По вечерам все мои цветы наклоняются к земле, будто слушают."
+msgstr "Es alguien pequeñito. Al anochecer todas mis flores se inclinan hacia el suelo, como si escucharan."
+
+#: scripts/world/knock.gd
+msgid "Там что-то светится"
+msgstr "Algo brilla ahí"
+
+#: scripts/world/knock.gd
+msgid "Топливо для горелки"
+msgstr "Combustible para el quemador"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Тс-с! Я спускался так глубоко, что усы нагрелись. А стучит ещё глубже. Ровно, как сердце."
+msgstr "¡Chis! Bajé tan hondo que se me calentaron los bigotes. Y llaman aún más abajo. Parejito, como un corazón."
+
+#: scripts/world/knock.gd
+msgid "Тс-с… слушай!"
+msgstr "Chis… ¡escucha!"
+
+#: scripts/world/knock.gd
+msgid "Шесть котиков — шесть ответов. Придётся узнать самому!"
+msgstr "Seis gatitos, seis respuestas. ¡Tendrás que averiguarlo tú!"
+
+#: scripts/world/knock.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"
+msgstr "Haz clic derecho en el quemador hasta que el rayo dé en el brote"
+
+#: scripts/world/knock.gd
+msgid "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"
+msgstr "¡No he sido yo, de verdad! Alguien llama desde abajo. ¡Contéstale con la campanita!"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."

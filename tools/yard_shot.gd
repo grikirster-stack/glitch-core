@@ -42,7 +42,7 @@ const VIEWS: Dictionary = {
 	"signpost": {"out": "res://docs/img/shots/yard_signpost.png", "time": 0.30, "zoom": 2.6, "cam": Vector2i(10, 4),
 			"hero": Vector2i(12, 0), "hud": false},
 	# «Кто стучит?» (Knock): первые сумерки, ответ снизу и подарок утром под колокольчиком.
-	"knock": {"out": "res://docs/img/shots/yard_knock.png", "time": 0.62, "zoom": 2.0, "cam": Vector2i(3, 2),
+	"knock": {"out": "res://docs/img/shots/yard_knock.png", "time": 0.62, "zoom": 1.9, "cam": Vector2i(1, 3),
 			"hero": Vector2i(-2, 0), "hud": true, "knock": "call"},
 	"knock_answer": {"out": "res://docs/img/shots/yard_knock_answer.png", "time": 0.64, "zoom": 2.2, "cam": Vector2i(3, 0),
 			"hero": Vector2i(-2, 0), "hud": true, "knock": "answer"},
