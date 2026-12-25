@@ -5,6 +5,8 @@
 
 // SortArray © участники Godot Engine, лицензия MIT в engine/THIRD_PARTY.txt.
 
+use alloc::vec::Vec;
+
 /// Отрезки короче досортировываются вставками, без перестановки равных.
 const THRESHOLD: usize = 16;
 
@@ -111,6 +113,18 @@ fn sift<T: Copy>(items: &mut [T], top: usize, less: &impl Fn(&T, &T) -> bool) {
         items[hole] = items[child - 1];
         hole = child - 1;
     }
+    items[hole] = value;
+    raise(items, hole, top, less);
+}
+
+/// push_heap: элемент поднимается к своему месту, но не выше top.
+pub(crate) fn raise<T: Copy>(
+    items: &mut [T],
+    mut hole: usize,
+    top: usize,
+    less: &impl Fn(&T, &T) -> bool,
+) {
+    let value = items[hole];
     while hole > top {
         let parent = (hole - 1) / 2;
         if !less(&items[parent], &value) {
@@ -120,4 +134,15 @@ fn sift<T: Copy>(items: &mut [T], top: usize, less: &impl Fn(&T, &T) -> bool) {
         hole = parent;
     }
     items[hole] = value;
+}
+
+/// pop_heap: вершина кучи уходит, порядок остальных — как в движке.
+pub(crate) fn pop<T: Copy>(heap: &mut Vec<T>, less: &impl Fn(&T, &T) -> bool) -> Option<T> {
+    let last = heap.len().checked_sub(1)?;
+    heap.swap(0, last);
+    let best = heap.pop();
+    if last > 1 {
+        sift(heap, 0, less);
+    }
+    best
 }

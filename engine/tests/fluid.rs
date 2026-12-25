@@ -1,15 +1,20 @@
 //! Игровые свойства воды и лавы из tools/scenarios — fluid, fluid_pools, lava, lava_quench.
 //! Стенды стоят в пустом мире, рельеф на результат не влияет.
 use mur_glitch_core::{
+    catalog::Catalog,
     cells::{Cells, LAVA_FULL, WATER_FULL},
-    terrain::{tile::*, HEIGHT, WIDTH},
+    terrain::{tile::*, Biome, HEIGHT, WIDTH},
 };
 
 const FLOOR: i32 = 100;
 const LEFT: i32 = 200;
 
+fn catalog() -> Catalog {
+    Catalog::new(Biome::Meadow)
+}
+
 fn empty() -> Cells {
-    Cells::new(vec![AIR; WIDTH * HEIGHT].into())
+    Cells::new(&catalog(), vec![AIR; WIDTH * HEIGHT].into())
 }
 
 fn fill(cells: &mut Cells, x: std::ops::Range<i32>, y: std::ops::Range<i32>, tile: u8) {
@@ -219,6 +224,7 @@ fn reloaded_world_flows_exactly_as_if_it_was_never_closed() {
             cells.step();
         }
         let mut loaded = Cells::restore(
+            &catalog(),
             cells.tiles().into(),
             cells.water().into(),
             cells.water_queue(),

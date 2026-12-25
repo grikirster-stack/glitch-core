@@ -1,0 +1,523 @@
+//! Каталог игры: клетки, предметы, рецепты и числа баланса.
+//! Таблицы выгружает из Godot tools/catalog_reference.gd, правила над ними
+//! (scripts/autoload/db.gd) написаны здесь.
+
+#[allow(clippy::approx_constant)]
+#[rustfmt::skip]
+pub mod balance;
+#[rustfmt::skip]
+mod ids;
+#[allow(clippy::excessive_precision)]
+#[rustfmt::skip]
+mod tables;
+
+pub use ids::Machine;
+
+use crate::terrain::Biome;
+use alloc::{string::String, vec::Vec};
+
+/// Клетка мира. Номер из IDs.T лежит в массиве мира и в сохранении.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Tile(pub u8);
+
+/// Предмет. Номер из IDs.I лежит в рюкзаках, сундуках и сохранении.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Item(pub u16);
+
+/// Цвет с точностью Color из Godot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rgba {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
+}
+
+impl Rgba {
+    pub const fn hex(rgba: u32) -> Self {
+        let [r, g, b, a] = rgba.to_be_bytes();
+        Self {
+            r: r as f32 / 255.,
+            g: g as f32 / 255.,
+            b: b as f32 / 255.,
+            a: a as f32 / 255.,
+        }
+    }
+}
+
+/// По какой поверхности герой идёт внутри клетки.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Slope {
+    Full,
+    /// Поднимается вправо ◢.
+    Right,
+    /// Поднимается влево ◣.
+    Left,
+    Half,
+}
+
+impl Slope {
+    /// Высота поверхности над низом клетки в точке x от её левого края, в пикселях.
+    pub fn height(self, x: f64) -> f64 {
+        match self {
+            Self::Full => 16.,
+            Self::Right => x.clamp(0., 16.),
+            Self::Left => (16. - x).clamp(0., 16.),
+            Self::Half => 8.,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TileDef {
+    /// Русское имя служит и ключом перевода.
+    pub name: &'static str,
+    pub solid: bool,
+    /// Секунды копки голыми лапами.
+    pub hard: f64,
+    pub drop: Item,
+    /// Сила свечения.
+    pub light: f64,
+    /// Роет ли клетку тень-копатель.
+    pub dig: bool,
+    pub bouncy: bool,
+    pub slippery: bool,
+    /// Прыгучая клетка со своими числами RUBBER_*.
+    pub rubber: bool,
+    pub slope: Slope,
+    /// Цвет осколков.
+    pub color: Rgba,
+}
+
+/// Что делает предмет в лапе по правой кнопке.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Place {
+    None,
+    Tile(Tile),
+    Machine(Machine),
+    /// Фон клетки. 1 — обшивка, 2 — дощатая стенка, 3 — дупло.
+    Sheath(u8),
+    /// Лепит из снега горку.
+    Shaper,
+    /// Вешается на канат.
+    Gondola,
+    Throw(Throw),
+    Bucket(Bucket),
+    /// Пустая склянка, её наполняют у воды.
+    Flask,
+    /// Превращает героя.
+    Wave(Form),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Throw {
+    Star,
+    Ball,
+    Flask,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Bucket {
+    Empty,
+    Water,
+    Fish,
+}
+
+/// Кем герой становится от пера или зелья.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Form {
+    Bird,
+    Mouse,
+    Salamander,
+    Penguin,
+    Mole,
+    Snail,
+    Ball,
+    Squirrel,
+    Lizard,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ItemDef {
+    pub name: &'static str,
+    pub color: Rgba,
+    /// Какой рисунок иконки берёт художник.
+    pub shape: &'static str,
+    pub stack: u16,
+    pub place: Place,
+    /// Сколько здоровья даёт. Ноль — не едят.
+    pub food: f64,
+    /// Предмет снят, но встречается в старых сохранениях.
+    pub legacy: bool,
+}
+
+/// Когда рецепт появляется в списке. Сама вещь в рюкзаке открывает его всегда,
+/// кроме Ingredient.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Reveal {
+    Always,
+    /// Нашёлся любой из ингредиентов.
+    Ingredient,
+    /// Нашлась любая вещь из списка, и игра об этом говорит.
+    Found(&'static [Item]),
+    /// То же, но молча.
+    Quiet(&'static [Item]),
+    /// Нашёлся снег. В Снегу открыт сразу.
+    Snow,
+    /// Команда помогла хоть одному жителю Мурграда.
+    Village,
+    /// Заколдованному склянкой, из породы, которую игра выбрала для него.
+    Cure,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Recipe {
+    pub out: Item,
+    pub amount: u16,
+    inputs: [(Item, u16); Self::MAX_INPUTS],
+    count: usize,
+    pub reveal: Reveal,
+}
+
+impl Recipe {
+    /// Больше не бывает и в файле мира (WorldPack._parse_recipes).
+    pub const MAX_INPUTS: usize = 4;
+
+    pub const fn new(out: Item, amount: u16, inputs: &[(Item, u16)], reveal: Reveal) -> Self {
+        let mut own = [(Item::NONE, 0); Self::MAX_INPUTS];
+        let mut i = 0;
+        while i < inputs.len() {
+            own[i] = inputs[i];
+            i += 1;
+        }
+        Self {
+            out,
+            amount,
+            inputs: own,
+            count: inputs.len(),
+            reveal,
+        }
+    }
+
+    pub fn inputs(&self) -> &[(Item, u16)] {
+        &self.inputs[..self.count]
+    }
+}
+
+/// Множество предметов — находки героя, чертежи команды.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ItemSet([u64; Item::COUNT.div_ceil(64)]);
+
+impl ItemSet {
+    pub fn contains(&self, item: Item) -> bool {
+        let i = usize::from(item.0);
+        self.0
+            .get(i / 64)
+            .is_some_and(|word| word >> (i % 64) & 1 == 1)
+    }
+
+    /// true — предмета в множестве ещё не было. Незнакомый номер не запоминается.
+    pub fn insert(&mut self, item: Item) -> bool {
+        let i = usize::from(item.0);
+        let new = i < Item::COUNT && !self.contains(item);
+        if new {
+            self.0[i / 64] |= 1 << (i % 64);
+        }
+        new
+    }
+
+    fn remove(&mut self, item: Item) {
+        if self.contains(item) {
+            self.0[usize::from(item.0) / 64] &= !(1 << (item.0 % 64));
+        }
+    }
+
+    fn intersects(&self, other: &Self) -> bool {
+        self.0.iter().zip(other.0).any(|(a, b)| a & b != 0)
+    }
+}
+
+impl FromIterator<Item> for ItemSet {
+    fn from_iter<I: IntoIterator<Item = Item>>(items: I) -> Self {
+        let mut set = Self::default();
+        for item in items {
+            set.insert(item);
+        }
+        set
+    }
+}
+
+/// Что знают герой и его команда. От этого зависит, какие рецепты открыты.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Known {
+    /// Побывало в рюкзаке этого героя.
+    pub seen: ItemSet,
+    pub blueprints: ItemSet,
+    pub helped_village: bool,
+    /// Идёт глава кампании.
+    pub in_mission: bool,
+    /// Порода для «Расколдунчика», если герой заколдован.
+    pub cure: Option<Item>,
+}
+
+/// Свой блок мира сервера (docs/world-packs.md). Порядок в файле — номер слота.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PackBlock {
+    pub name: String,
+    pub solid: bool,
+    pub hard: f64,
+    pub light: f64,
+    pub bouncy: bool,
+    pub slippery: bool,
+    pub color: Rgba,
+}
+
+/// Каталог одного мира. Край меняет имена и добычу, файл мира добавляет блоки и рецепты.
+#[derive(Clone, Debug)]
+pub struct Catalog {
+    pub biome: Biome,
+    tiles: [TileDef; Tile::COUNT],
+    items: [ItemDef; Item::COUNT],
+    recipes: Vec<Recipe>,
+    pack_names: Vec<String>,
+}
+
+impl Catalog {
+    pub fn new(biome: Biome) -> Self {
+        Self {
+            biome,
+            tiles: tables::TILES,
+            items: tables::ITEMS,
+            recipes: tables::RECIPES.to_vec(),
+            pack_names: Vec::new(),
+        }
+    }
+
+    pub fn with_pack(biome: Biome, blocks: &[PackBlock], recipes: &[Recipe]) -> Self {
+        let mut catalog = Self::new(biome);
+        for (block, slot) in blocks.iter().zip(0..Tile::CUSTOM_SLOTS) {
+            let tile = Tile(Tile::CUSTOM_0.0 + slot);
+            catalog.tiles[usize::from(tile.0)] = TileDef {
+                solid: block.solid,
+                hard: block.hard,
+                light: block.light,
+                bouncy: block.bouncy,
+                slippery: block.slippery,
+                color: block.color,
+                ..tables::TILES[usize::from(tile.0)]
+            };
+            let item = &mut catalog.items[usize::from(tile.def().drop.0)];
+            item.color = block.color;
+            item.legacy = false;
+            catalog.pack_names.push(block.name.clone());
+        }
+        catalog.recipes.extend_from_slice(recipes);
+        catalog
+    }
+
+    /// Незнакомый номер ведёт себя как воздух.
+    pub fn tile(&self, tile: Tile) -> &TileDef {
+        self.tiles
+            .get(usize::from(tile.0))
+            .unwrap_or(&self.tiles[0])
+    }
+
+    pub fn item(&self, item: Item) -> &ItemDef {
+        self.items
+            .get(usize::from(item.0))
+            .unwrap_or(&self.items[0])
+    }
+
+    fn pack_name(&self, slot: Option<usize>) -> Option<&str> {
+        self.pack_names.get(slot?).map(String::as_str)
+    }
+
+    pub fn tile_name(&self, tile: Tile) -> &str {
+        let local = tables::BIOME_NAMES
+            .iter()
+            .find(|&&(t, biome, _)| t == tile && biome == self.biome);
+        let slot = usize::from(tile.0).checked_sub(usize::from(Tile::CUSTOM_0.0));
+        local
+            .map(|&(.., name)| name)
+            .or_else(|| self.pack_name(slot))
+            .unwrap_or(self.tile(tile).name)
+    }
+
+    pub fn item_name(&self, item: Item) -> &str {
+        let slot = usize::from(item.0).checked_sub(usize::from(Item::CUSTOM_0.0));
+        self.pack_name(slot).unwrap_or(self.item(item).name)
+    }
+
+    fn snow_ground(&self, tile: Tile) -> bool {
+        self.biome == Biome::Snow && matches!(tile, Tile::GRASS | Tile::MOSS)
+    }
+
+    /// Что выпадает из клетки. Земля Снега сверху даёт снег.
+    pub fn drop(&self, tile: Tile) -> Item {
+        if self.snow_ground(tile) {
+            Item::SNOW
+        } else {
+            self.tile(tile).drop
+        }
+    }
+
+    /// Едут ли по клетке санки и лыжи.
+    pub fn snowy(&self, tile: Tile) -> bool {
+        matches!(
+            tile,
+            Tile::SNOW | Tile::SNOW_RAMP_R | Tile::SNOW_RAMP_L | Tile::SNOW_HALF | Tile::ICE
+        ) || self.snow_ground(tile)
+    }
+
+    /// Следующая форма снега под шейпером. None — это не снег.
+    pub fn shape_next(&self, tile: Tile) -> Option<Tile> {
+        match tile {
+            Tile::SNOW => Some(Tile::SNOW_RAMP_R),
+            Tile::SNOW_RAMP_R => Some(Tile::SNOW_RAMP_L),
+            Tile::SNOW_RAMP_L => Some(Tile::SNOW_HALF),
+            Tile::SNOW_HALF => Some(Tile::SNOW),
+            _ => self.snow_ground(tile).then_some(Tile::SNOW_RAMP_R),
+        }
+    }
+
+    /// Порядок постоянный: номер рецепта уходит в сеть.
+    pub fn recipes(&self) -> &[Recipe] {
+        &self.recipes
+    }
+
+    pub fn recipe_for(&self, item: Item) -> Option<&Recipe> {
+        self.recipes.iter().find(|recipe| recipe.out == item)
+    }
+
+    /// Виден ли рецепт герою (DB.recipe_unlocked).
+    pub fn unlocked(&self, recipe: &Recipe, known: &Known) -> bool {
+        let seen = |item| known.seen.contains(item);
+        let needs = |item| recipe.inputs().iter().any(|&(input, _)| input == item);
+        // Первый урожай грядки открывает пресс и без чертежа.
+        if recipe.out == Item::PRESS && !known.in_mission && seen(Item::SPORE_FIBER) {
+            return true;
+        }
+        if !known.has_blueprint(recipe.out) {
+            return false;
+        }
+        match recipe.reveal {
+            Reveal::Always => true,
+            Reveal::Ingredient => recipe.inputs().iter().any(|&(item, _)| seen(item)),
+            Reveal::Found(items) | Reveal::Quiet(items) => {
+                seen(recipe.out) || items.iter().any(|&item| seen(item))
+            }
+            Reveal::Snow => self.biome == Biome::Snow || seen(Item::SNOW) || seen(recipe.out),
+            Reveal::Village => known.helped_village || seen(recipe.out),
+            Reveal::Cure => known.cure.is_some_and(needs),
+        }
+    }
+
+    /// Номера рецептов, которые откроет находка item (DB.recipes_opened_by).
+    /// Отвечает одинаково и до находки, и сразу после неё.
+    pub fn opened_by(&self, item: Item, known: &Known) -> impl Iterator<Item = usize> + '_ {
+        let known = *known;
+        let mut before = known.seen;
+        before.remove(item);
+        self.recipes
+            .iter()
+            .enumerate()
+            .filter(move |(_, recipe)| {
+                let keys: ItemSet = match recipe.reveal {
+                    Reveal::Found(items) => items.iter().copied().collect(),
+                    Reveal::Ingredient => recipe.inputs().iter().map(|&(key, _)| key).collect(),
+                    Reveal::Snow if self.biome != Biome::Snow => [Item::SNOW].into_iter().collect(),
+                    _ => ItemSet::default(),
+                };
+                let owned = recipe.reveal != Reveal::Ingredient && before.contains(recipe.out);
+                keys.contains(item)
+                    && !owned
+                    && known.has_blueprint(recipe.out)
+                    && !keys.intersects(&before)
+            })
+            .map(|(i, _)| i)
+    }
+}
+
+impl Known {
+    /// Есть ли чертёж. Вещам не из списка чертежей он не нужен.
+    pub fn has_blueprint(&self, item: Item) -> bool {
+        !balance::BLUEPRINT_ORDER.contains(&item) || self.blueprints.contains(item)
+    }
+}
+
+impl Tile {
+    /// Слотов под свои блоки мира сервера.
+    pub const CUSTOM_SLOTS: u8 = Self::CUSTOM_7.0 - Self::CUSTOM_0.0 + 1;
+
+    fn def(self) -> &'static TileDef {
+        &tables::TILES[usize::from(self.0)]
+    }
+
+    pub fn is_liquid(self) -> bool {
+        matches!(self, Self::WATER | Self::LAVA)
+    }
+}
+
+impl Item {
+    /// Снаряжение, на котором едут по снегу. Прокатное ведёт себя как своё.
+    pub fn ski_gear(self) -> Option<Self> {
+        balance::RENT_ITEM
+            .iter()
+            .find(|&&(own, rented)| self == own || self == rented)
+            .map(|&(own, _)| own)
+    }
+
+    pub fn is_rented(self) -> bool {
+        self.ski_gear().is_some_and(|own| own != self)
+    }
+
+    /// Ступень кирки, 0 — это не кирка.
+    pub fn pick_tier(self) -> usize {
+        balance::CLAW_PICKS
+            .iter()
+            .position(|&(pick, _)| pick == self)
+            .map_or(0, |i| i + 1)
+    }
+
+    /// Склянка для розыгрыша с этим зельем.
+    pub fn flask(self) -> Option<Self> {
+        let row = tables::FLASKS.iter().find(|&&(potion, _)| potion == self);
+        row.map(|&(_, flask)| flask)
+    }
+
+    /// Какое зелье в этой склянке.
+    pub fn flask_potion(self) -> Option<Self> {
+        let row = tables::FLASKS.iter().find(|&&(_, flask)| flask == self);
+        row.map(|&(potion, _)| potion)
+    }
+
+    pub fn is_potion(self) -> bool {
+        self.flask().is_some()
+    }
+}
+
+/// Во сколько раз быстрее копает кирка ступени tier.
+pub fn pick_speed(tier: usize) -> f64 {
+    let pick = tier.checked_sub(1).and_then(|i| balance::CLAW_PICKS.get(i));
+    pick.map_or(1., |&(_, speed)| speed)
+}
+
+impl Machine {
+    pub fn key(self) -> &'static str {
+        ids::MACHINES[self as usize].1
+    }
+
+    /// None — такой постройки больше нет, она встречается только в старых сохранениях.
+    pub fn from_key(key: &str) -> Option<Self> {
+        let row = ids::MACHINES.iter().find(|&&(_, name)| name == key);
+        row.map(|&(machine, _)| machine)
+    }
+
+    /// Предмет, из которого ставят постройку. У поста хранителя его нет.
+    pub fn item(self) -> Option<Item> {
+        let mut items = tables::ITEMS.iter().zip(0..);
+        items
+            .find(|(def, _)| def.place == Place::Machine(self))
+            .map(|(_, id)| Item(id))
+    }
+}
