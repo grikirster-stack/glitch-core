@@ -7,6 +7,8 @@ extends SceneTree
 ##     … -- --seeds=1,2,3   — другие миры для проверки у себя
 
 const SEEDS := [31337, 4242, 12345]
+## Сид дома, откуда прилетели в чужой край: семёрка от него, места — от сида края (ADR-039).
+const HOME := 2026
 const OUTPUT := "res://engine/target/world.bin"
 
 
@@ -28,6 +30,7 @@ func _seeds() -> Array:
 func _write_worlds() -> bool:
 	var world := root.get_node("World")
 	var lore := root.get_node("Lore")
+	var voyage: Object = root.get_node("Game").voyage
 	# Класс Biomes может обратиться к World лишь после автозагрузок.
 	var biomes := load("res://scripts/world/biomes.gd")
 	world.blind = true
@@ -43,6 +46,7 @@ func _write_worlds() -> bool:
 	for seed_value in _seeds():
 		for biome in biomes.ORDER:
 			world.biome = biome
+			voyage.home_seed = seed_value if biome == biomes.MEADOW else HOME
 			# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
 			var start := Time.get_ticks_usec()
 			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
@@ -50,6 +54,7 @@ func _write_worlds() -> bool:
 			var stats: Dictionary = world.gen_stats
 			spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
 			file.store_64(seed_value)
+			file.store_64(voyage.home_seed)
 			file.store_pascal_string(biome)
 			for y in world.surface:
 				file.store_8(y)
