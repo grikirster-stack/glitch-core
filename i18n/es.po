@@ -9361,8 +9361,8 @@ msgstr "no hay registro"
 
 #. приписка двойника — тени, которая повторяет котика; {тот_р} — кличка этого котика. О себе двойник говорит без рода
 #: scripts/core/seven_letters.gd
-msgid "P. S. Это уже я, двойник. Карандаш {тот_р} у меня! А имени у меня нет. Придумаешь?"
-msgstr "P. D. Ahora soy yo, el doble. ¡Tengo el lápiz de {тот_р}! Pero no tengo nombre. ¿Me inventas uno?"
+msgid "P.S. Это уже я, двойник. Карандаш {тот_р} у меня! А имени у меня нет. Придумаешь?"
+msgstr "P.D. Ahora soy yo, el doble. ¡Tengo el lápiz de {тот_р}! Pero no tengo nombre. ¿Me inventas uno?"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
 #: scripts/core/seven_letters.gd
