@@ -50,6 +50,7 @@ def build(tmp):
         "-o", raw)
     with zipfile.ZipFile(raw, "a", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(tmp / "classes.dex", "classes.dex")
+        archive.write(ENGINE / "THIRD_PARTY.txt", "assets/THIRD_PARTY.txt")
         for target, abi in TARGETS.items():
             lib = native(tmp, ndk, target, abi)
             archive.write(lib, f"lib/{abi}/{lib.name}")

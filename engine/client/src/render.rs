@@ -52,6 +52,7 @@ pub(crate) fn draw(
     scene.counter(world.blocks);
     for (action, cx, cy) in BUTTONS {
         let color = match action {
+            Action::Atlas => MINT,
             Action::Dig if target == DIRT => GOLD,
             Action::Place if can_place => MINT,
             Action::Save => match message {
@@ -72,16 +73,16 @@ fn grain(x: i32, y: i32) -> i32 {
     ((m ^ (m >> 13)) & 0x7fff) as i32
 }
 
-fn blend(a: u32, b: u32, k: i32) -> u32 {
+pub(super) fn blend(a: u32, b: u32, k: i32) -> u32 {
     let k = k.clamp(0, 256) as u32;
     let pair = |mask| (((a & mask) * (256 - k) + (b & mask) * k) >> 8) & mask;
     pair(0xff00ff) | pair(0x00ff00)
 }
 
-struct Canvas<'a>(&'a mut [u32]);
+pub(super) struct Canvas<'a>(pub(super) &'a mut [u32]);
 
 impl Canvas<'_> {
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+    pub(super) fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
         let left = x.max(0);
         let right = (x + w).min(WIDTH as i32);
         if left >= right {
@@ -100,7 +101,7 @@ impl Canvas<'_> {
         }
     }
 
-    fn spark(&mut self, x: i32, y: i32, color: u32) {
+    pub(super) fn spark(&mut self, x: i32, y: i32, color: u32) {
         self.rect(x - 2, y, 5, 1, color);
         self.rect(x, y - 2, 1, 5, color);
     }
@@ -425,7 +426,7 @@ impl Canvas<'_> {
         }
     }
 
-    fn panel(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+    pub(super) fn panel(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
         self.rect(x + 5, y, w - 10, h, color);
         self.rect(x + 2, y + 2, w - 4, h - 4, color);
         self.rect(x, y + 5, w, h - 10, color);
@@ -535,6 +536,18 @@ impl Canvas<'_> {
                     self.rect(x - 5, y + 5, 9, 2, color);
                 }
             },
+            Action::Atlas => {
+                // Складки бумажной карты и метка маршрута.
+                for i in 0..8 {
+                    self.rect(x - 12 + i, y - 8 - i / 2, 1, 18, IVORY);
+                    self.rect(x - 4 + i, y - 11 + i / 2, 1, 18, 0xd29b79);
+                    self.rect(x + 4 + i, y - 8 - i / 2, 1, 18, IVORY);
+                }
+                self.rect(x - 10, y + 2, 5, 3, 0x37988c);
+                self.rect(x - 5, y - 1, 8, 3, 0x37988c);
+                self.rect(x + 3, y - 4, 4, 3, 0x37988c);
+                self.rect(x + 5, y - 7, 5, 5, 0xe94e67);
+            }
             Action::Reset => {}
         }
     }

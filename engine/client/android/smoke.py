@@ -47,11 +47,11 @@ def test(adb):
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         return wait("PAUSE")
 
-    def press(x, duration=0):
+    def press(x, duration=0, y=325):
         nonlocal offset
         area = [line for line in events() if line.startswith("AREA ")][-1]
         left, top, width, height = map(float, area.split()[1:])
-        point = str(round(left + width * x / 640)), str(round(top + height * 325 / 360))
+        point = str(round(left + width * x / 640)), str(round(top + height * y / 360))
         offset = len(events())
         if duration:
             adb("shell", "input", "swipe", *point, *point, str(duration))
@@ -86,6 +86,15 @@ def test(adb):
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
     check(start() == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
+    time.sleep(1)
+    check(press(545, y=29) == {"seed": 31337, "biome": 0}, "Не открылся атлас")
+    check(press(38)["biome"] == 7, "Не открылся Костяной край")
+    check(press(542) == {"seed": 4242, "biome": 7}, "Смена сида сбросила биом")
+    game = press(602)
+    check(game["blocks"] == 0 and game["gate"] == 1, "Атлас изменил состояние шлюза")
+    check(press(545, y=29)["biome"] == 0, "Атлас не открылся повторно")
+    for biome in range(1, 5):
+        check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
     time.sleep(1)
 
 
