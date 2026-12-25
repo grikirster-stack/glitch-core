@@ -39,6 +39,8 @@ pub mod world;
 pub mod art;
 pub mod canvas;
 pub mod cat;
+pub mod flora;
+pub mod pixels;
 pub mod shadow;
 pub mod view;
 

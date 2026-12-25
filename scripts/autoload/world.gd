@@ -1072,7 +1072,7 @@ func _place_volcano_sign() -> void:
 	var beside: bool = village_cell.x >= 0 and (village_cell.x > W / 2) == (dir > 0)
 	var x: int = W / 2 + dir * (32 if beside else 21)
 	var before: int = village_signs.size()
-	_ski_sign(x, surface[x], Tr.s("Вулкан →") if dir > 0 else Tr.s("← Вулкан"),
+	_village_sign_at(x, Tr.s("Вулкан →") if dir > 0 else Tr.s("← Вулкан"),
 			Tr.s("Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"))
 	if village_signs.size() > before:
 		volcano.sign_node = village_signs[-1] as Node2D

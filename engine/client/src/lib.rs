@@ -6,10 +6,9 @@ mod atlas;
 mod render;
 mod scene;
 
-use mur_glitch_core::art::{Atlas, Style};
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::terrain::{Biome, Terrain};
-use scene::Scene;
+use scene::{Gallery, Scene};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
@@ -61,8 +60,8 @@ pub struct App {
     map: Option<Terrain>,
     /// Мир, открытый с карты атласа. Закроется — вернёмся к той же карте.
     scene: Option<Box<Scene>>,
-    /// Картинки тайлов рисуются один раз, при первом входе в мир.
-    pictures: Option<Rc<Atlas>>,
+    /// Рисуется один раз, при первом входе в мир.
+    gallery: Option<Rc<Gallery>>,
     slot: PathBuf,
     keys: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
@@ -89,7 +88,7 @@ impl App {
             world,
             map: None,
             scene: None,
-            pictures: None,
+            gallery: None,
             slot,
             keys: [false; ACTIONS],
             touches: BTreeMap::new(),
@@ -141,10 +140,8 @@ impl App {
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let Some(map) = &self.map else { return };
         let (seed, biome) = (map.seed, map.biome);
-        let pictures = self
-            .pictures
-            .get_or_insert_with(|| Rc::new(Atlas::new(&[Style::default(); 8])));
-        self.scene = Some(Box::new(Scene::new(pictures.clone(), seed, biome, cell)));
+        let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
+        self.scene = Some(Box::new(Scene::new(gallery.clone(), seed, biome, cell)));
         self.change_screen();
     }
 

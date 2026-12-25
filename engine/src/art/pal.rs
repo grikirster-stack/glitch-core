@@ -5,6 +5,20 @@ const fn c(rgb: u32) -> Rgba {
     Rgba::opaque(rgb)
 }
 
+/// Тона одного материала, от блика к тени.
+pub type Tones<const N: usize> = [Rgba; N];
+
+/// Тона из чисел палитры.
+pub const fn tones<const N: usize>(rgb: [u32; N]) -> Tones<N> {
+    let mut list = [Rgba::WHITE; N];
+    let mut i = 0;
+    while i < N {
+        list[i] = c(rgb[i]);
+        i += 1;
+    }
+    list
+}
+
 // Поверхность: глина, лишайник.
 pub const S_BASE: Rgba = c(0xB58A72);
 pub const S_DARK: Rgba = c(0x94685A);
