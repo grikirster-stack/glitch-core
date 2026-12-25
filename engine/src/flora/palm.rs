@@ -1,0 +1,140 @@
+//! Пальма у воды: ствол кольцами с наклоном, перья веером, кокосы под кроной.
+
+use super::{shadow, Plant};
+use crate::{
+    art::{pal::id, variant, Atlas},
+    canvas::{Canvas, Rect},
+    catalog::Rgba,
+    math::{sqrt, Vec2},
+    pixels::{edge, material, Grid, Image, Sheet},
+};
+use alloc::rc::Rc;
+
+const TRUNK: Rgba = Rgba::opaque(0xC8A06A);
+const LEAF: Rgba = Rgba::opaque(0x7CC08A);
+const VEIN: Rgba = Rgba::opaque(0x5E9E70);
+const NUT: Rgba = Rgba::opaque(0x8E623E);
+const RINGS: i32 = 12;
+/// Место кроны и кокосов над корнем.
+const CROWN: f64 = -92.;
+const AREA: Rect = Rect::new(-52., -136., 104., 142.);
+
+pub(super) struct Palm {
+    trunk: Rc<Image>,
+    crown: Rc<Image>,
+}
+
+/// Точка ствола на доле высоты `t`, он чуть изогнут вправо.
+fn bend(t: f64) -> Vec2 {
+    Vec2::new(10. * t * t, -88. * t)
+}
+
+impl Palm {
+    pub fn new(atlas: &Atlas) -> Self {
+        let fabric = |tile: u8, tint: Rgba| {
+            let slot = atlas.slot(tile, variant(0, 1, 0));
+            let picture = &atlas.tiles[usize::from(slot)];
+            let image = Image {
+                width: 16,
+                height: 16,
+                pixels: picture.0.to_vec(),
+            };
+            material(&image, tint)
+        };
+        Self {
+            trunk: Rc::new(trunk(fabric(id::TREE, TRUNK))),
+            crown: Rc::new(crown(fabric(id::LEAVES, LEAF))),
+        }
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, plant: &Plant) {
+        shadow(canvas, plant, 40.);
+        let corner = Vec2::new(AREA.x.into(), AREA.y.into());
+        canvas.picture(&self.trunk, corner, Rgba::WHITE);
+        canvas.picture(&self.crown, corner.offset(plant.sway, 0.), Rgba::WHITE);
+        let top = Vec2::new(plant.sway, CROWN).offset(bend(1.).x(), 6.);
+        for k in 0..plant.fruit {
+            let nut = top.offset(-5. + k as f64 * 5., (k % 2) as f64 * 2.);
+            canvas.circle(nut, 3.5, edge(NUT));
+            canvas.circle(nut, 2.5, NUT);
+        }
+    }
+}
+
+fn trunk(fabric: Image) -> Image {
+    let mut sheet = Sheet::new(AREA);
+    let ring = |i: i32| {
+        let at = bend(f64::from(i) / f64::from(RINGS));
+        (at, 9. - f64::from(i) * 0.25)
+    };
+    let slab = |at: Vec2, width: f64, up: f64, height: f64| {
+        let left = (at.x() - width * 0.5) as f32;
+        Rect::new(left, (at.y() - up) as f32, width as f32, height as f32)
+    };
+    for i in 0..RINGS {
+        let (at, width) = ring(i);
+        let mut rect = slab(at, width, 8., 9.);
+        rect.x = (at.x() - width * 0.5 - 1.) as f32;
+        rect.w = (width + 2.) as f32;
+        sheet.rect(rect, edge(TRUNK));
+    }
+    sheet.fabric = Some(fabric);
+    for i in 0..RINGS {
+        let (at, width) = ring(i);
+        sheet.rect(slab(at, width, 7., 7.), TRUNK);
+    }
+    sheet.fabric = None;
+    for i in 0..RINGS {
+        let (at, width) = ring(i);
+        sheet.rect(slab(at, width, 1., 1.), TRUNK.darkened(0.2));
+    }
+    sheet.image
+}
+
+fn crown(fabric: Image) -> Image {
+    let top = Vec2::new(0., CROWN).offset(bend(1.).x(), 0.);
+    // Перо: основание, два бока и кончик. Vector2 в игре считает в f32.
+    let fronds = [
+        (-1., 0.15),
+        (-1., -0.35),
+        (-0.5, -0.9),
+        (0.5, -0.9),
+        (1., -0.35),
+        (1., 0.15_f32),
+    ]
+    .map(|(x, y): (f32, f32)| {
+        let long = sqrt((x * x + y * y).into()) as f32;
+        let (x, y) = (x / long, y / long);
+        let along = |by: f32| Vec2 {
+            x: top.x + x * by,
+            y: top.y + y * by,
+        };
+        let droop = if x.abs() > 0.6 { 10. } else { 0. };
+        let tip = along(30.).offset(0., droop);
+        let side = Vec2 {
+            x: -y * 5.,
+            y: x * 5.,
+        };
+        let waist = along(12.);
+        let shift = |sign: f32| Vec2 {
+            x: waist.x + side.x * sign,
+            y: waist.y + side.y * sign,
+        };
+        [top, shift(1.), tip, shift(-1.)]
+    });
+    let mut sheet = Sheet::new(AREA);
+    for frond in &fronds {
+        for (k, &from) in frond.iter().enumerate() {
+            sheet.line(from, frond[(k + 1) % 4], edge(LEAF), 2);
+        }
+    }
+    sheet.fabric = Some(fabric);
+    for frond in &fronds {
+        sheet.polygon(frond, LEAF);
+    }
+    sheet.fabric = None;
+    for frond in &fronds {
+        sheet.line(frond[0], frond[2], VEIN, 1);
+    }
+    sheet.image
+}

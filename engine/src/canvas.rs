@@ -1,8 +1,8 @@
 //! Холст: рисунок как список вызовов `CanvasItem` из Godot. Пиксели по списку считает
 //! клиент, а сам список сверяется с игрой без экрана.
 
-use crate::{catalog::Rgba, math::Vec2};
-use alloc::vec::Vec;
+use crate::{catalog::Rgba, math::Vec2, pixels::Image};
+use alloc::{rc::Rc, vec::Vec};
 
 /// Rect2 из Godot.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -33,10 +33,17 @@ impl Rect {
 }
 
 /// Команда рисования. Новые добавляем, когда их просит перенесённый рисунок.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Draw {
     /// `draw_rect(rect, color)`.
     Rect(Rect, Rgba),
+    /// `draw_texture_rect_region(image, to, from, tint)`, точки без сглаживания.
+    Picture {
+        image: Rc<Image>,
+        to: Rect,
+        from: Rect,
+        tint: Rgba,
+    },
 }
 
 /// Команды по порядку, последняя лежит сверху.
@@ -58,12 +65,36 @@ impl Canvas {
         self.origin = origin;
     }
 
-    pub fn rect(&mut self, rect: Rect, color: Rgba) {
-        let place = Rect {
+    fn place(&self, rect: Rect) -> Rect {
+        Rect {
             x: self.origin.x + rect.x,
             y: self.origin.y + rect.y,
             ..rect
+        }
+    }
+
+    pub fn rect(&mut self, rect: Rect, color: Rgba) {
+        self.list.push(Draw::Rect(self.place(rect), color));
+    }
+
+    /// Картинка целиком, `at` — её левый верхний угол.
+    pub fn picture(&mut self, image: &Rc<Image>, at: Vec2, tint: Rgba) {
+        let from = Rect::new(0., 0., image.width as f32, image.height as f32);
+        let to = Rect {
+            x: at.x,
+            y: at.y,
+            ..from
         };
-        self.list.push(Draw::Rect(place, color));
+        self.region(image, to, from, tint);
+    }
+
+    /// Кусок картинки `from` на место `to`.
+    pub fn region(&mut self, image: &Rc<Image>, to: Rect, from: Rect, tint: Rgba) {
+        self.list.push(Draw::Picture {
+            image: image.clone(),
+            to: self.place(to),
+            from,
+            tint,
+        });
     }
 }
