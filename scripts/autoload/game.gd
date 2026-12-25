@@ -3564,7 +3564,7 @@ func _core_pos() -> Vector2:
 ## ближайшая свободная. Нет ядра — капсула лагеря.
 func respawn_point() -> Vector2:
 	if not core_placed():
-		return World.spawn_point
+		return World.safe_spawn()
 	var above: Vector2i = core_cell + Vector2i(0, -1)
 	if _stand_free(above):
 		return _stand_pos(above)
@@ -3585,7 +3585,7 @@ func respawn_point() -> Vector2:
 		if best.x >= 0:
 			break
 	if best.x < 0:
-		return World.spawn_point
+		return World.safe_spawn()
 	return _stand_pos(best)
 
 

@@ -298,6 +298,13 @@ func snapshot_progress() -> float:
 	return _feed.progress() if _want_snapshot else 1.0
 
 
+## Клиент вошёл, а мира хоста ещё нет: перед ним мир-заготовка по сиду. Пока это так, герой стоит, а
+## игрок видит экран входа (LoadingScreen). В перелёте котолёта ждать есть где — там свой показ.
+func entering() -> bool:
+	return Net.is_client() and _want_snapshot and not is_joined and not Net.hopping \
+			and (Game.voyage == null or Game.voyage.flight < 0.0)
+
+
 func _client_tick() -> void:
 	var now: int = Time.get_ticks_msec()
 	if _req_ms != 0 and now - _req_ms < SnapFeed.ASK_MS:

@@ -2978,7 +2978,18 @@ func _keeper_floor(x: int) -> int:
 
 ## Пост хранителя этого мира (null — хранителя нет).
 func keeper_post() -> KeeperPost:
-	return machines.get(keeper_cell) as KeeperPost
+	# Сначала живая ли: `as` над удалённой машиной в выпускной сборке — вылет игры (#1516).
+	var m = machines.get(keeper_cell)
+	return m if is_instance_valid(m) and m is KeeperPost else null
+
+
+## Сцена игры закрыта (main.gd): её постройки и растения удалены вместе с ней, а World и UI живут и в
+## меню. Ссылок на удалённое не держим: HUD спрашивал пост хранителя и за закрытой игрой — телефон
+## вылетал (#1516).
+func forget_scene() -> void:
+	machines.clear()
+	plants.clear()
+	keeper_cell = Vector2i(-1, -1)
 
 
 # ------------------------------------------------------------------ ПОРТ КОТОЛЁТОВ
@@ -4814,6 +4825,41 @@ func rect_solid_hero(r: Rect2) -> bool:
 ## То же для ящерицы-песчанки (ADR-029 § 22): песок и песчаник ей не стена.
 func rect_solid_lizard(r: Rect2) -> bool:
 	return _rect_solid_by(r, _lizard_solid_tbl)
+
+
+## Ближайшее к pos место, где тело size не в блоках, не в постройке и не в воде с лавой: клетка,
+## ближняя по кругу, и лучше с полом под лапами. Героя, который оказался внутри блоков, ставят сюда.
+## Свободного нет в radius клетках — pos.
+func free_spot(pos: Vector2, size: Vector2, radius: int = 48) -> Vector2:
+	var from: Vector2i = world_to_cell(pos)
+	var air: Vector2 = Vector2.INF
+	for r in range(0, radius + 1):
+		var best: Vector2 = Vector2.INF
+		for dy in range(-r, r + 1):
+			var edge: bool = absi(dy) == r
+			for dx in range(-r, r + 1, 1 if edge or r == 0 else 2 * r):
+				var c: Vector2i = from + Vector2i(dx, dy)
+				if not in_bounds(c.x, c.y) or is_hero_solid_cell(c) or machines.has(c) \
+						or fluid_level(c) > 0 or get_tile_v(c) == IDs.T.LAVA:
+					continue
+				var at: Vector2 = Vector2(cell_to_world(c).x, float((c.y + 1) * TILE) - size.y * 0.5 - 1.0)
+				if rect_solid_hero(Rect2(at - size * 0.5, size)):
+					continue
+				if not is_hero_solid_cell(c + Vector2i(0, 1)):
+					if air == Vector2.INF:
+						air = at
+				elif best == Vector2.INF or at.distance_squared_to(pos) < best.distance_squared_to(pos):
+					best = at
+		if best != Vector2.INF:
+			return best
+	return air if air != Vector2.INF else pos
+
+
+## Место появления, где котик точно не в блоках: у своего лагеря могли построить что угодно.
+func safe_spawn() -> Vector2:
+	if rect_solid_hero(Rect2(spawn_point - Player.SIZE * 0.5, Player.SIZE)):
+		return free_spot(spawn_point, Player.SIZE)
+	return spawn_point
 
 
 func _rect_solid_by(r: Rect2, solid_tbl: PackedByteArray) -> bool:

@@ -112,6 +112,8 @@ func run() -> void:
 		_cleanup()
 		return
 	await _frames(3)
+	ok("в меню ссылок на постройки закрытой игры нет: HUD и мир живут дальше (#1516)", World.machines.is_empty()
+			and World.plants.is_empty() and World.keeper_post() == null, "построек %d" % World.machines.size())
 	ok("в меню «Продолжить» — этот забег (день %d)" % DAY, menu.continue_button.visible
 			and not menu.continue_button.disabled and menu.continue_button.text.contains("день %d" % DAY)
 			and String(menu.continue_info.get("slot", "")) == Save.slot, menu.continue_button.text)

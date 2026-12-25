@@ -146,6 +146,7 @@ func _on_joined(p) -> void:
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
 	Game.fair.reconnect(p)
 	Links.greet(p)
+	p.unbury()   # пока его не было, на этом месте могли построить (#1516)
 
 
 func _on_left(p) -> void:
@@ -246,7 +247,8 @@ static func untouched(e: Dictionary) -> bool:
 	var st = e.get("state", {})
 	if not (st is Dictionary) or not ((st as Dictionary).get("pos") is Vector2):
 		return false
-	if ((st as Dictionary)["pos"] as Vector2).distance_to(World.spawn_point) > IDLE_DIST:
+	if ((st as Dictionary)["pos"] as Vector2).distance_to(World.spawn_point) > IDLE_DIST \
+			and ((st as Dictionary)["pos"] as Vector2).distance_to(World.safe_spawn()) > IDLE_DIST:
 		return false
 	# Взял подарок рассвета (Perks) — уже играл: такого героя помним.
 	if int((st as Dictionary).get("perks", 0)) != 0:

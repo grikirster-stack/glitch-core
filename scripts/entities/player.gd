@@ -273,6 +273,9 @@ func _physics_process(delta: float) -> void:
 	if editing:   # редактор карты: котика на карте нет (ADR-011, этап М5)
 		_edit_tick()
 		return
+	if net_role == NetRole.OWNER and Game.net_world != null and Game.net_world.entering():
+		vel = Vector2.ZERO   # вокруг ещё мир-заготовка: герой ждёт настоящий (#1516)
+		return
 	var dt: float = delta
 	if net_role == NetRole.PROXY:
 		_net_indoor_view()
@@ -329,6 +332,7 @@ func _physics_process(delta: float) -> void:
 			_integrate(dt, sprint)
 			_ride_catch()
 
+	_tick_buried(dt)
 	_tick_air(dt)
 	_tick_fall()
 	if _net_takes_damage():
@@ -813,8 +817,8 @@ func _roof_greet() -> void:
 	# Подоконник первого этажа — ещё не крыша; навес крыльца, пристройка и всё, что выше, — уже.
 	if global_position.y + body.y * 0.5 > h.floor_left.y - ROOF_GREET_LEVEL:
 		return
-	var cat: VillageCat = World.village_npcs[who] as VillageCat
-	if cat == null or not is_instance_valid(cat) or h.inside or cat.say_t > 0.0 \
+	var cat: VillageCat = World.village_npcs[who] if is_instance_valid(World.village_npcs[who]) else null
+	if cat == null or h.inside or cat.say_t > 0.0 \
 			or absf(cat.global_position.x - global_position.x) > ROOF_GREET_REACH:
 		return
 	var lines: Array = Village.ROOF_LINES[who]
@@ -9328,6 +9332,62 @@ func drop_hotbar_bag() -> ItemEntity:
 	e.global_position = global_position
 	World.add_world_node(e)
 	return e
+
+
+# --- Герой внутри блоков (#1516): вернулся на место, которое без него застроили, или стену
+## поставили прямо на него. Ходить он не может — ставим рядом. Решает тот, кто считает героя
+## (одиночная игра и хост); владельцу место приходит обычной поправкой.
+## Насколько тело должно быть в блоке со всех сторон, px: касание стены и пола не в счёт.
+const BURIED_INSET: float = 3.0
+const BURIED_CHECK: float = 0.25
+## Столько герой ждёт сам: дверь откроется, песок осядет, лапы выкопают.
+const BURIED_WAIT: float = 1.5
+var _buried_t: float = 0.0
+var _buried_next: float = 0.0
+## Сколько раз героя вынули из блоков (сценарии).
+var unburied: int = 0
+
+
+## Тело сейчас внутри блоков.
+func buried() -> bool:
+	if dead or sleeping or indoors() or riding >= 0 or net_ride or editing or server_ghost:
+		return false
+	var size: Vector2 = body - Vector2.ONE * BURIED_INSET * 2.0
+	var core: Rect2 = Rect2(global_position - size * 0.5, size)
+	return World.rect_solid_lizard(core) if is_lizard() else World.rect_solid_hero(core)
+
+
+func _tick_buried(dt: float) -> void:
+	if net_role == NetRole.OWNER:
+		return
+	_buried_next -= dt
+	if _buried_next > 0.0:
+		return
+	_buried_next = BURIED_CHECK
+	if not buried():
+		_buried_t = 0.0
+		return
+	_buried_t += BURIED_CHECK
+	if _buried_t >= BURIED_WAIT:
+		unbury()
+
+
+## Герой в блоках — на ближайшее свободное место. Не в блоках или места рядом нет — ничего.
+func unbury() -> void:
+	_buried_t = 0.0
+	if not buried():
+		return
+	var at: Vector2 = World.free_spot(global_position, body)
+	if at == global_position:
+		return
+	print("ГЕРОЙ: %s был в блоках (%s) — стоит рядом (%s)" % [nick, World.world_to_cell(global_position), World.world_to_cell(at)])
+	global_position = at
+	vel = Vector2.ZERO
+	_fall_from = INF
+	_fall_prev = Vector2.INF
+	unburied += 1
+	if camera != null:
+		camera.reset_smoothing()
 
 
 ## Респаун в капсуле на базе: полное здоровье, короткая неуязвимость.

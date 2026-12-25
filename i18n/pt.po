@@ -19965,6 +19965,26 @@ msgstr "▼ mais — role"
 msgid "▼ ещё %d — листай"
 msgstr "▼ mais %d — role"
 
+#: scripts/ui/loading_screen.gd
+msgid "В меню"
+msgstr "Ao menu"
+
+#: scripts/ui/loading_screen.gd
+msgid "Готово %d%%"
+msgstr "Pronto: %d%%"
+
+#: scripts/ui/loading_screen.gd
+msgid "Заходим в мир…"
+msgstr "Entrando no mundo…"
+
+#: scripts/ui/loading_screen.gd
+msgid "Мир не пришёл: связь слишком плохая. Попробуй ещё раз поближе к Wi-Fi."
+msgstr "O mundo não chegou: a conexão está muito fraca. Tente de novo mais perto do Wi-Fi."
+
+#: scripts/ui/loading_screen.gd
+msgid "Связь слабая — ждём, мир придёт."
+msgstr "Conexão fraca — espere, o mundo está chegando."
+
 #: scripts/ui/main_menu.gd
 msgid ""
 "\n"

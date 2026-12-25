@@ -124,8 +124,8 @@ static func apply(rest: float) -> Dictionary:
 	var was_grown: PackedByteArray = PackedByteArray()
 	was_grown.resize(plants0)
 	for i in plants0:
-		var p0: Plant = World.plants[i] as Plant
-		was_grown[i] = 1 if p0 != null and is_instance_valid(p0) and p0.grown() else 0
+		var p0: Plant = World.plants[i] if is_instance_valid(World.plants[i]) else null
+		was_grown[i] = 1 if p0 != null and p0.grown() else 0
 	var fish0: float = _fish_total()
 	var clock0: float = Game.game_time
 	var farm: AwayFarm = AwayFarm.new()
@@ -165,8 +165,8 @@ static func apply(rest: float) -> Dictionary:
 	for i in farm.plants:
 		tended[i] = true
 	for i in World.plants.size():
-		var p: Plant = World.plants[i] as Plant
-		if p == null or not is_instance_valid(p) or not p.alive:
+		var p: Plant = World.plants[i] if is_instance_valid(World.plants[i]) else null
+		if p == null or not p.alive:
 			continue
 		var info: Dictionary = Plant.info(p.kind)
 		if not tended.has(i) and p.grown() and i < Game.flora.size():
@@ -185,8 +185,8 @@ static func apply(rest: float) -> Dictionary:
 	# уже бывал: про сад за туманом он не знает.
 	var ripe: Dictionary = out["ripe"]
 	for i in World.plants.size():
-		var p: Plant = World.plants[i] as Plant
-		if p == null or not is_instance_valid(p) or not p.alive:
+		var p: Plant = World.plants[i] if is_instance_valid(World.plants[i]) else null
+		if p == null or not p.alive:
 			continue
 		if i < plants0 and was_grown[i] == 0 and p.grown():
 			out["grown"] = int(out["grown"]) + 1
@@ -481,8 +481,8 @@ static func preview() -> String:
 	var saplings: int = 0
 	var unripe: bool = false
 	for i in World.plants.size():
-		var p: Plant = World.plants[i] as Plant
-		if p == null or not is_instance_valid(p) or not p.alive:
+		var p: Plant = World.plants[i] if is_instance_valid(World.plants[i]) else null
+		if p == null or not p.alive:
 			continue
 		if not p.grown():
 			saplings += 1
