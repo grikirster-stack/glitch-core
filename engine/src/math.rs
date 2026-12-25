@@ -1,0 +1,104 @@
+//! Арифметика, которой нет в core, с теми же ответами, что у Godot на любом
+//! процессоре: в правилах игры системной libm не пользуемся.
+
+/// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
+/// и округляет, только когда кладёт результат обратно в вектор.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vec2 {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Vec2 {
+    /// Vector2(x, y) из чисел GDScript.
+    pub fn new(x: f64, y: f64) -> Self {
+        Self {
+            x: x as f32,
+            y: y as f32,
+        }
+    }
+
+    /// Сложение векторов идёт в f32.
+    pub fn offset(self, x: f64, y: f64) -> Self {
+        let by = Self::new(x, y);
+        Self {
+            x: self.x + by.x,
+            y: self.y + by.y,
+        }
+    }
+
+    pub fn x(self) -> f64 {
+        self.x.into()
+    }
+
+    pub fn y(self) -> f64 {
+        self.y.into()
+    }
+}
+
+/// Наибольшее целое не больше x. Для координат мира и его клеток.
+pub fn floor(x: f64) -> i32 {
+    let whole = x as i32;
+    whole - i32::from(f64::from(whole) > x)
+}
+
+/// Ближайшее целое, половина округляется от нуля.
+pub fn round(x: f64) -> i32 {
+    let half = if x < 0. { -0.5 } else { 0.5 };
+    (x + half) as i32
+}
+
+/// Корень с правильным округлением до последнего бита.
+pub fn sqrt(x: f64) -> f64 {
+    const FRACTION: u32 = 52;
+    let bits = x.to_bits();
+    let exponent = (bits >> FRACTION) as i32 - 1023;
+    // Правилам игры хватает обычных положительных чисел.
+    if !(-1022..=1023).contains(&exponent) {
+        return if x == 0. { x } else { f64::NAN };
+    }
+    // x = mantissa · 2^(exponent − 52). Чётная степень выносится из-под корня,
+    // а мантисса сдвигается так, чтобы у целого корня было 54 бита.
+    let mantissa = u128::from(bits & ((1 << FRACTION) - 1) | 1 << FRACTION);
+    let odd = exponent & 1;
+    let root = (mantissa << (FRACTION as i32 + 2 + odd)).isqrt() as u64;
+    // Лишний бит округляем вверх: ровно половины у корня из 53-битного числа не бывает.
+    let rounded = (root + 1) >> 1;
+    let half = (exponent - odd) / 2;
+    rounded as f64 * f64::from_bits(((1023 + half - FRACTION as i32) as u64) << FRACTION)
+}
+
+/// Приближает from к to не больше чем на step.
+pub fn move_toward(from: f64, to: f64, step: f64) -> f64 {
+    if (to - from).abs() <= step {
+        to
+    } else {
+        from + (to - from).signum() * step
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn root_matches_the_processor() {
+        let mut bits = 0x3ff0_0000_0000_0000_u64;
+        for i in 0..200_000_u64 {
+            let x = f64::from_bits(bits);
+            assert_eq!(sqrt(x).to_bits(), x.sqrt().to_bits(), "{x:e}");
+            // Мантиссы и степени без видимого порядка, от 2^-500 до 2^500.
+            bits = (i.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 12) | (523 + i % 1000) << 52;
+        }
+        assert_eq!(
+            [sqrt(0.), sqrt(1.), sqrt(144.), sqrt(2.25)],
+            [0., 1., 12., 1.5]
+        );
+    }
+
+    #[test]
+    fn cells_left_of_zero_round_down() {
+        assert_eq!([-0.1, 0., 0.9, 16., -16.].map(floor), [-1, 0, 0, 16, -16]);
+        assert_eq!([6.5, 6.49, -6.5].map(round), [7, 6, -7]);
+    }
+}
