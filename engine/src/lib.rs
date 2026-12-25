@@ -5,12 +5,16 @@
 
 extern crate alloc;
 
+pub mod beams;
 pub mod catalog;
 pub mod cells;
 pub mod episode;
 pub mod flight_beam;
 pub mod godot;
+mod hash;
+pub mod inventory;
 pub mod legacy_save;
+pub mod light;
 pub mod lore;
 pub mod profile;
 mod rng;
