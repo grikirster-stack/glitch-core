@@ -76,6 +76,12 @@ pub struct Traits {
     pub swim: f64,
     pub air: f64,
     pub lava: f64,
+    /// Копка: навык «Острые коготки».
+    pub dig: f64,
+    /// Насколько сильнее лечит еда.
+    pub food: f64,
+    /// Насколько дальше тянутся вещи: подарок «Магнитный хвост».
+    pub magnet: f64,
     pub max_hp: f64,
     /// С какой высоты в клетках падение не ушибает.
     pub safe_fall: f64,
@@ -96,6 +102,9 @@ impl Default for Traits {
             swim: 1.,
             air: 1.,
             lava: 1.,
+            dig: 1.,
+            food: 1.,
+            magnet: 1.,
             max_hp: MAX_HP,
             safe_fall: FALL_SAFE_TILES,
             world_gravity: 1.,
@@ -178,6 +187,16 @@ impl Hero {
 
     pub fn is_dead(&self) -> bool {
         self.hp <= 0.
+    }
+
+    /// Съедает плод и возвращает, сколько он вылечил. None — здоровье полное.
+    pub fn eat(&mut self, food: f64, traits: &Traits) -> Option<f64> {
+        if self.hp >= traits.max_hp {
+            return None;
+        }
+        let heal = traits.max_hp.min(self.hp + food * traits.food) - self.hp;
+        self.hp += heal;
+        Some(heal)
     }
 
     /// Задевает ли тело квадрат со стороной side. corner — его левый верхний угол.
@@ -334,12 +353,7 @@ impl Hero {
         jumped: bool,
         dt: f64,
     ) {
-        // Vector2 * float считается в f32.
-        let dt = dt as f32;
-        let motion = Vec2 {
-            x: self.velocity.x * dt,
-            y: self.velocity.y * dt,
-        };
+        let motion = self.velocity * dt;
         let moved = space.move_hero(self.position, motion, SIZE, self.on_ground && !jumped);
         self.position = moved.position;
         let impact = self.velocity.y();

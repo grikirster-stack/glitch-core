@@ -57,6 +57,8 @@ pub struct Cells {
     moved: Vec<u32>,
     front: Vec<u32>,
     seen: Marks,
+    /// Сколько раз клетка становилась твёрдой или переставала ею быть (`solid_rev`).
+    revision: u32,
     /// Ряды, где уровень воды менялся с прошлого показа (`_water_rows`).
     stirred: [bool; HEIGHT],
 }
@@ -122,6 +124,7 @@ impl Cells {
             moved: Vec::new(),
             front: Vec::new(),
             seen: Marks::new(),
+            revision: 0,
             stirred: [false; HEIGHT],
         }
     }
@@ -154,6 +157,12 @@ impl Cells {
         &self.solid
     }
 
+    /// Номер растёт, когда меняется твёрдость хоть одной клетки. По нему то, что опирается
+    /// на клетки, узнаёт, не пора ли проверить опору.
+    pub fn revision(&self) -> u32 {
+        self.revision
+    }
+
     /// Ряды, где вода изменилась с прошлого вызова. Для рисования.
     pub fn take_stirred(&mut self) -> [bool; HEIGHT] {
         core::mem::replace(&mut self.stirred, [false; HEIGHT])
@@ -174,6 +183,7 @@ impl Cells {
         let Some(i) = cell(x, y) else { return };
         let old = core::mem::replace(&mut self.tiles[i], tile);
         let hard = self.solid(tile);
+        self.revision = self.revision.wrapping_add((hard != self.solid(old)).into());
         if tile != LAVA {
             self.lava[i] = 0;
         } else if self.lava[i] == 0 {
