@@ -19,6 +19,7 @@ const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector
 const FLAMES := [1, 2, 4, 7]
 const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
 const NICKS: Array[String] = ["Мурзик", "Tom 7", ""]
+const RELEASES: Array[String] = ["v0.60.0", "v0.93.4"]
 ## Столько секунд мир живёт после загрузки.
 const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
@@ -61,6 +62,9 @@ func _run() -> void:
 	# Деревня стоит не там, где её теперь ставит генератор: миру больше месяца.
 	for i in 4:
 		files.append(_live(SEEDS[1 + i % 2], ["meadow", "snow", "hell", "forest"][i], i))
+	# Миры прошлых релизов, как их записала сама старая игра.
+	for tag in RELEASES:
+		files.append(FileAccess.get_file_as_bytes("res://tools/fixtures/saves/%s.sav" % tag))
 	var cases: Array = []
 	for file: PackedByteArray in files:
 		var data: Dictionary = _save.decode(file)
@@ -138,7 +142,28 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	if shift >= 0:
 		# Этого дерева тогда ещё не сажал и генератор: номера остальных на единицу меньше.
 		(data["game"]["plants"] as Array).remove_at(0)
+		_age(data["world"])
 	return _save.encode(data)
+
+
+## Файл времён, когда дороги в спрятанный Мурград и проходов под курортом ещё не было:
+## на их месте порода. Игра пробьёт их при загрузке.
+func _age(layers: Dictionary) -> void:
+	layers.erase("village_way")
+	layers.erase("ski_arches")
+	var places: Array[Vector2i] = []
+	var well: Vector3i = _world.village_well
+	for y in range(well.y, well.z + 1):
+		places.append(Vector2i(well.x, y))
+	if not _world.ski_resort.is_empty():
+		for x: int in _world.SKI_POSTS:
+			for k in _world.SKI_ARCH:
+				places.append(Vector2i(_world.ski_resort["x0"] + x, _world.ski_resort["gy"] - 1 - k))
+	var tiles: PackedByteArray = layers["tiles"]
+	for c in places:
+		if _world.in_bounds(c.x, c.y) and _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c):
+			tiles[c.y * _world.W + c.x] = IDs.T.STONE
+	layers["tiles"] = tiles
 
 
 func _somewhere() -> Vector2i:
@@ -613,9 +638,9 @@ func _state(m: Node) -> PackedInt64Array:
 		"Delay":
 			return PackedInt64Array([m._in, m._in_now, m.out_code, m._head]) + PackedInt64Array(Array(m._buf))
 		"Latch":
-			return [m.on, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled]
+			return [m.on, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled or m._primed]
 		"Counter":
-			return [m.value, m._carry_until if m.carry else -1, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled]
+			return [m.value, m._carry_until if m.carry else -1, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled or m._primed]
 		"Neuron":
 			return [m.firing, m._in, m._in_now, m.weights[0], m.weights[1], m.weights[2], m.weights[3], m.threshold]
 		"Accumulator":

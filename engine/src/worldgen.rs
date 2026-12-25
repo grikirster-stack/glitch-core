@@ -16,7 +16,7 @@ mod vents;
 mod village;
 mod volcano;
 mod way;
-mod yard;
+pub(crate) mod yard;
 
 pub use city::{Cable, City};
 pub use hidden::Place;

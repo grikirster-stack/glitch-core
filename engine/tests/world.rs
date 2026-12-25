@@ -252,27 +252,45 @@ fn files_this_version_cannot_continue_are_refused() {
     let field = |section: &'static str, key: &'static str, value: Variant| {
         refuse(&|save| set(save, section, key, value.clone()))
     };
-    let zero = Variant::Int(0);
-    assert_eq!(
-        field("world", "village_mode", Variant::Int(-1)),
-        Some(Error::Old)
-    );
-    assert_eq!(
-        field("world", "village_way", zero.clone()),
-        Some(Error::Old)
-    );
-    assert_eq!(field("world", "ski_arches", zero), Some(Error::Old));
+    let hidden = Variant::Int(-1);
+    assert_eq!(field("world", "village_mode", hidden), Some(Error::Old));
     assert_eq!(field("world", "w", Variant::Int(320)), Some(Error::Grid));
     let rename = |key, value| refuse(&|save| *save.data.get_mut(key).unwrap() = text(value));
     assert_eq!(rename("biome", "moon"), Some(Error::Newer));
     assert_eq!(rename("world_pack", "[world]"), Some(Error::Pack));
 
-    for file in [
-        include_bytes!("../../tools/fixtures/saves/v0.20.0.sav").as_slice(),
-        include_bytes!("../../tools/fixtures/saves/v0.60.0.sav"),
-    ] {
-        let save = LegacySave::read(file).unwrap();
-        assert_eq!(GameWorld::open(save, HOTBAR).err(), Some(Error::Old));
+    let first = include_bytes!("../../tools/fixtures/saves/v0.20.0.sav");
+    let save = LegacySave::read(first).unwrap();
+    assert_eq!(GameWorld::open(save, HOTBAR).err(), Some(Error::Old));
+}
+
+/// Миры прошлых релизов открываются, как в игре: чего тогда не было, встаёт на своё место.
+#[test]
+fn worlds_of_past_releases_open() {
+    let open = |file: &[u8]| GameWorld::open(LegacySave::read(file).unwrap(), HOTBAR).unwrap();
+    let older = open(include_bytes!("../../tools/fixtures/saves/v0.60.0.sav"));
+    let newer = open(include_bytes!("../../tools/fixtures/saves/v0.93.4.sav"));
+    // Двор у Большого дерева появился между ними: без него не растёт и его яблоня.
+    assert!(!older.yard_stands() && newer.yard_stands());
+    let apple = |world: &GameWorld| {
+        let cell = Cell { x: 306, y: 44 };
+        world
+            .plants
+            .iter()
+            .find(|plant| plant.ground == cell)
+            .unwrap()
+            .alive
+    };
+    assert!(!apple(&older) && apple(&newer));
+    // Ядро из клетки стало постройкой.
+    for world in [older, newer] {
+        assert!(!world.cells.tiles().contains(&Tile::RELAY_CORE.0));
+        let core = Cell { x: 42, y: 3 };
+        let core = world
+            .buildings
+            .iter()
+            .find(|building| building.cell == core);
+        assert!(core.is_some_and(|core| (core.kind, core.hp) == (Machine::RainbowCore, 300.0)));
     }
 }
 
