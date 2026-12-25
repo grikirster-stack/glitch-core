@@ -520,11 +520,8 @@ fn wooden(tile: Tile) -> bool {
     matches!(tile, Tile::TREE | Tile::LEAVES)
 }
 
-/// Задевает ли клетка героя. Касание не в счёт.
+/// Налезает ли клетка на героя. Касание не в счёт.
 fn covers((x, y): Cell, hero: &Hero) -> bool {
-    let overlap = |cell: i32, middle: f32, size: f32| {
-        let (from, to) = ((cell * TILE as i32) as f32, middle - size * 0.5);
-        from < to + size && from + TILE as f32 > to
-    };
-    overlap(x, hero.position.x, SIZE.x) && overlap(y, hero.position.y, SIZE.y)
+    let corner = Vec2::new(f64::from(x) * TILE, f64::from(y) * TILE);
+    hero.touches(corner, TILE as f32)
 }
