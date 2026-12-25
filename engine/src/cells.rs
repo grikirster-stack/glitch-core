@@ -149,6 +149,11 @@ impl Cells {
         self.solid[usize::from(tile)]
     }
 
+    /// Твёрдость по номеру клетки целиком, для лучей и света.
+    pub fn solids(&self) -> &[bool] {
+        &self.solid
+    }
+
     /// Ряды, где вода изменилась с прошлого вызова. Для рисования.
     pub fn take_stirred(&mut self) -> [bool; HEIGHT] {
         core::mem::replace(&mut self.stirred, [false; HEIGHT])
