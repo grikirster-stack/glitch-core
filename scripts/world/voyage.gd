@@ -2508,9 +2508,13 @@ func own_chest(id: int, left: int) -> Chest:
 	var best: Chest = null
 	var best_far: int = CARGO_CHEST_FAR + 1
 	for c: Vector2i in World.machines:
-		var box := World.machines[c] as Chest
+		# Снесённая постройка доживает в словаре до конца кадра: сначала «жива ли», потом «сундук ли».
+		var built = World.machines[c]
+		if not is_instance_valid(built) or not (built is Chest):
+			continue
+		var box: Chest = built
 		# is_empty у клиента — по слову хоста: взятое другими из памяти клиента само не пропадает.
-		if box == null or not is_instance_valid(box) or box.owner_uid < 0 or box.is_empty() or not box.calls_to(hero):
+		if box.owner_uid < 0 or box.is_empty() or not box.calls_to(hero):
 			continue
 		if board_cell.x >= 0 and maxi(absi(c.x - board_cell.x), absi(c.y - board_cell.y)) <= STORE_RADIUS:
 			continue

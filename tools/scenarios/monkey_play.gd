@@ -10,6 +10,7 @@ extends ScenarioBase
 ## сцены (в меню, выйти, сначала), проба не жмёт. Долгая проба руками:
 ##   godot --headless --fixed-fps 60 --path . -- --scenario=monkey_play --seed=7 --fuzz-ops=5000
 ##   … --touch --fuzz-canvas=1600x720 — телефон лёжа.
+##   … --fuzz-save=C:/копия/save_1.sav — в настоящем мире игрока (файл только читаем), а не на площадке.
 
 const STEPS: int = 250
 const SLOT: String = "monkey_play"
@@ -28,6 +29,7 @@ var items: Array = []
 var trail: Array = []
 var bad: Dictionary = {}
 var done_kinds: Dictionary = {}
+var world_file: String = ""
 
 
 func run() -> void:
@@ -40,15 +42,23 @@ func run() -> void:
 			var wh: PackedStringArray = a.get_slice("=", 1).split("x")
 			UI.force_canvas = Vector2(float(wh[0]), float(wh[1]))
 			UI.hud._lay_sig = -1
+		elif a.begins_with("--fuzz-save="):
+			world_file = a.get_slice("=", 1)
 	for k in DB.item_defs.keys():
 		# Снятые предметы (#170) бывают только в старых сохранениях: загрузка меняет их на другие вещи.
 		if int(k) != IDs.I.NONE and not DB.item_legacy(int(k)):
 			items.append(int(k))
 	items.sort()
-	stand_in_corridor(3)
+	if world_file != "":
+		var own_world: bool = Save.apply(Save.decode(FileAccess.get_file_as_bytes(world_file)))
+		ok("мир игрока загружен", own_world, "%s; построек %d" % [Save.last_error, World.machines.size()])
+		await wait(1.0)
+	else:
+		stand_in_corridor(3)
 	Save.slot = SLOT
 	_new_hands()
-	_yard()
+	if world_file == "":
+		_yard()
 	Game.mobs_in_scenario = true
 	await wait(0.3)
 	for step in steps:
@@ -66,7 +76,7 @@ func run() -> void:
 					int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 					int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 	await _can_play()
-	for label in ["пауза без окна", "окно закрывается", "котик на месте", "котик идёт", "рюкзак цел"]:
+	for label in ["пауза без окна", "окно закрывается", "котик на месте", "котик идёт", "рюкзак цел", "сохранение цело"]:
 		ok("за %d шагов: %s" % [steps, label], not bad.has(label), str(bad.get(label, "")))
 	print("  действий по видам: %s" % str(done_kinds))
 	UI.force_canvas = Vector2.ZERO
@@ -290,16 +300,43 @@ func _windows() -> String:
 
 
 func _save_and_load() -> String:
+	var before: Dictionary = _belongings()
 	if not Save.save_game(SLOT):
 		return _did("не сохранилось: %s" % Save.last_error, "не сохранилось")
-	await wait(0.1)
 	if rng.randf() < 0.5:
 		var loaded: bool = Save.load_game(SLOT)
+		var after: Dictionary = _belongings()
+		if loaded and after != before:
+			for key in before:
+				if after.get(key) != before[key]:
+					_mark("сохранение цело", "%s: было %s, стало %s" % [key, str(before[key]), str(after.get(key))])
 		await wait(0.2)
 		if not loaded:
 			_mark("рюкзак цел", "загрузка: %s" % Save.last_error)
 		return _did("сохранить и загрузить")
 	return _did("сохранить")
+
+
+## Чего загрузка терять не должна: постройки, вещи в рюкзаке и в сундуках, рыбки, день.
+func _belongings() -> Dictionary:
+	var kinds: Dictionary = {}
+	var stored: Dictionary = {}
+	for c in World.machines:
+		var m = World.machines[c]
+		if not is_instance_valid(m):
+			continue
+		kinds[String(m.kind)] = int(kinds.get(String(m.kind), 0)) + 1
+		if m is Chest:
+			for s: ItemStack in (m as Chest).slots:
+				if not s.is_empty():
+					stored[s.id] = int(stored.get(s.id, 0)) + s.count
+	var bag: Dictionary = {}
+	for s: ItemStack in player.inv.slots:
+		if not s.is_empty():
+			bag[s.id] = int(bag.get(s.id, 0)) + s.count
+	for d: Dictionary in [kinds, stored, bag]:
+		d.sort()
+	return {"постройки": kinds, "сундуки": stored, "рюкзак": bag, "рыбки": Game.wallet(), "день": Game.day_number}
 
 
 # ------------------------------------------------------------------ ПРОВЕРКИ

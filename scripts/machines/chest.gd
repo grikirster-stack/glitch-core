@@ -143,7 +143,7 @@ func is_empty() -> bool:
 	if net_fill != 0 and Net.is_client():
 		return net_fill == FILL_EMPTY
 	for s in slots:
-		if not s.is_empty():
+		if s != null and not s.is_empty():
 			return false
 	return true
 

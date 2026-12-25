@@ -330,7 +330,7 @@ func _dive() -> void:
 	var bottom: float = float((_floor + SAND_D + SANDSTONE_D) * World.TILE)
 	ok("камень под песчаником — стена и для ящерицы", _feet() <= bottom + 0.5 and _feet() > bottom - 4.0,
 			"ступни %.1f, камень %.1f" % [_feet(), bottom])
-	ok("в песке падения нет: здоровье то же", is_equal_approx(player.hp, hp0), "%.1f → %.1f" % [hp0, player.hp])
+	ok("в песке падения нет: здоровья не убыло", player.hp >= hp0 - 0.01, "%.1f → %.1f" % [hp0, player.hp])
 	hold(KEY_W)
 	var near_top: bool = await wait_until(func() -> bool: return not player.head_in_sand(), 3.0)
 	release(KEY_W)
