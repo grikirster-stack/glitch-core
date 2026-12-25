@@ -33,7 +33,15 @@ def test(adb):
 
     def start():
         adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
-        return wait("FRAME")
+        frame = wait("FRAME")
+        # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
+        for _ in range(20):
+            focus = [line for line in adb("shell", "dumpsys", "window").splitlines()
+                     if "mCurrentFocus" in line]
+            if any(PACKAGE in line for line in focus):
+                return frame
+            time.sleep(0.3)
+        raise RuntimeError(f"Ввод не у игры. Фокус окна {focus}")
 
     def home():
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
@@ -60,6 +68,7 @@ def test(adb):
     time.sleep(1)
     saved = home()
     check("blocks=1 gate=0 " in saved and "tick=0 " not in saved, saved)
+    check("water=0" not in saved, "Вода не попала в канал")
     time.sleep(1)
 
     offset = len(events())
@@ -67,7 +76,10 @@ def test(adb):
     check(not any(line.startswith("OPEN ") for line in events()[offset:]),
           "Вместо возобновления Activity создана заново")
     time.sleep(1)
-    (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+    closed = press(542)
+    check(closed["blocks"] == 0 and closed["gate"] == 1, "Не удалось поставить блок")
+    check(press(602, 260)["y"] < 240, "Герой не прыгнул")
+    check(press(38, 300)["x"] < 190, "Герой не двигается")
 
     offset = len(events())
     saved = home()
@@ -75,10 +87,6 @@ def test(adb):
     offset = len(events())
     check(start() == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
     time.sleep(1)
-    closed = press(542)
-    check(closed["blocks"] == 0 and closed["gate"] == 1, "Не удалось поставить блок")
-    check(press(602, 260)["y"] < 240, "Герой не прыгнул")
-    check(press(38, 300)["x"] < 190, "Герой не двигается")
 
 
 def main():
@@ -99,7 +107,10 @@ def main():
     try:
         test(adb)
     finally:
-        adb("uninstall", PACKAGE)
+        try:
+            (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+        finally:
+            adb("uninstall", PACKAGE)
 
 
 if __name__ == "__main__":
