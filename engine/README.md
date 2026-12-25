@@ -185,7 +185,7 @@ python3 -B tools/ci_tool.py res://tools/flight_beam_reference.gd
 python3 -B tools/ci_tool.py res://tools/flight_beam_reference.gd -- --write
 ```
 
-## Старые миры
+## Старые миры и профиль
 
 [LegacySave::read](src/legacy_save.rs) открывает миры, записанные версией на Godot, —
 слот `save_*.sav`, а [Bundle::read](src/legacy_save.rs) — файл для друга `.mursave`
@@ -198,6 +198,11 @@ python3 -B tools/ci_tool.py res://tools/flight_beam_reference.gd -- --write
 Через `Variant::decode` можно прочитать и любой эталон, который Godot выгрузил
 функцией `var_to_bytes`.
 
+[Profile::read](src/profile.rs) берёт из `profile.cfg` номер и вид героя, настройки,
+рыбок, навыки, покупки и звёзды глав. Остальные разделы отдаёт
+[ConfigFile::get](src/godot/config.rs), пока их системы не перенесены. Из файла,
+который оборвался посреди записи, остаются поля до места обрыва, как в игре.
+
 [Тесты](tests/legacy_save.rs) открывают [настоящие сохранения](../tools/fixtures/saves/)
 версий 0.20.0, 0.60.0 и 0.93.4 и сверяют их с описью мира, которую составила сама старая
 версия, — постройки по клеткам, вещи в сундуках и у героя, его место и здоровье.
@@ -209,5 +214,5 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 ```
 
 [Инструмент Godot](../tools/save_reference.gd) описывает значения всех типов, наборы
-сжатых данных, целые миры и файлы для друга, в том числе испорченные, с причиной отказа.
+сжатых данных, целые миры, файлы для друга и профили, в том числе испорченные, с причиной отказа.
 [Проверка Rust](examples/verify_save.rs) читает те же байты и сравнивает описания.

@@ -13,6 +13,7 @@ pub mod godot;
 pub mod inventory;
 pub mod legacy_save;
 pub mod lore;
+pub mod profile;
 mod rng;
 pub mod sort;
 pub mod terrain;

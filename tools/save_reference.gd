@@ -1,5 +1,5 @@
 extends SceneTree
-## Эталон ADR-037: что Godot видит в двоичном Variant, в сжатых данных и в файлах миров.
+## Эталон ADR-037: что Godot видит в двоичном Variant, в сжатых данных, в файлах миров и в профиле.
 ## Выгрузку читает engine/examples/verify_save.rs. Клиенту этот файл не нужен.
 
 const OUTPUT := "res://engine/target/save.bin"
@@ -19,6 +19,8 @@ func _run() -> void:
 	_values()
 	_packed()
 	_worlds()
+	_configs()
+	_profiles()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if file == null:
@@ -39,9 +41,14 @@ func _case(kind: String, name: String, input: PackedByteArray, expect: Variant) 
 # ------------------------------------------------------------------ ЗНАЧЕНИЯ
 
 func _values() -> void:
+	for value: Variant in _samples():
+		_case("variant", type_string(typeof(value)), var_to_bytes(value), _text(value))
+
+
+func _samples() -> Array:
 	var ints: Array[int] = [7, -7]
 	var by_cell: Dictionary[Vector2i, String] = {Vector2i(3, -4): "клетка"}
-	var samples: Array = [
+	return [
 		null, true, false, 0, -1, 2147483647, -2147483648, 2147483648, -9223372036854775807,
 		0.0, -0.0, 0.5, 0.1, -1.0e300, INF, NAN, "", "котик", "кот\nи 🐟 «рыбка»", "абвг",
 		Vector2(1.5, -2.25), Vector2i(-3, 40000), Rect2(1.5, 2.5, 3.5, 4.5), Rect2i(-1, 2, 3, 4),
@@ -53,8 +60,6 @@ func _values() -> void:
 		PackedColorArray([Color.RED, Color(0.1, 0.2, 0.3, 0.4)]),
 		{"вложено": [{1: [&"ключ", 2.5]}, null], Vector2i(1, 2): {true: "да"}, &"имя": 1},
 	]
-	for value: Variant in samples:
-		_case("variant", type_string(typeof(value)), var_to_bytes(value), _text(value))
 
 
 ## Одно и то же значение Godot и Rust печатают независимо. Вещественные — битами.
@@ -196,9 +201,7 @@ func _worlds() -> void:
 ## Мир по словам игры: почему не открывается, что покажет меню и всё содержимое.
 func _world(name: String, file: PackedByteArray) -> void:
 	var path: String = _save.path_for("rust")
-	var out := FileAccess.open(path, FileAccess.WRITE)
-	out.store_buffer(file)
-	out.close()
+	_put(path, file)
 	var info: Dictionary = _save.slot_info("rust")
 	_save.remove("rust")
 	for own in ["slot", "time", "ok", "error", "net", "players"]:
@@ -217,3 +220,151 @@ func _bundle(name: String, file: PackedByteArray) -> void:
 		"error": String(body.get("error", "")),
 		"body": _text([body.get("title"), body.get("main"), body.get("parks")]),
 	})
+
+
+# ------------------------------------------------------------------ ПРОФИЛЬ
+
+func _configs() -> void:
+	var config := ConfigFile.new()
+	var samples := _samples()
+	for i in samples.size():
+		config.set_value("все типы", "v%d" % i, samples[i])
+	config.set_value("скобки [внутри]", "ключ = с пробелом", "«да»; \"нет\" \\ \n\tи табуляция")
+	config.set_value("", "без раздела", -7)
+	config.set_value("числа", "a", 1.0e-7)
+	config.set_value("числа", "b", 123456789.125)
+	config.set_value("числа", "c", 0.30000000000000004)
+	config.set_value("пустой", "k", 1)
+	config.set_value("пустой", "k", null)
+	var text := config.encode_to_text().to_utf8_buffer()
+	_config("все типы", text)
+	for cut in range(0, text.size(), 97):
+		_config("обрыв на %d" % cut, text.slice(0, cut))
+	_config("руками", """; пояснение
+extra = 5
+[ раздел ] a=1 ; хвост
+b = [1, 2,]
+c = {"x": Vector2( 1 , 2.5 ), &"y": [ ], }
+a = 2
+[второй]
+пусто=null
+d=-inf
+e=Array[int]([1, -2])
+f="две
+строки"
+""".to_utf8_buffer())
+	_config("не профиль", "GCSV\u0001 = ???".to_utf8_buffer())
+
+
+func _config(name: String, text: PackedByteArray) -> void:
+	var path := TestEnv.file("user://rust.cfg")
+	_put(path, text)
+	var config := ConfigFile.new()
+	var loaded := config.load(path) == OK
+	DirAccess.remove_absolute(path)
+	var values: Array = []
+	for section in config.get_sections():
+		for key in config.get_section_keys(section):
+			values.append([section, key, config.get_value(section, key)])
+	_case("config", name, text, {"loaded": str(loaded), "values": _text(values)})
+
+
+func _profiles() -> void:
+	var profile: GDScript = load("res://scripts/core/profile.gd")
+	var path := TestEnv.file("user://rust.cfg")
+	DirAccess.remove_absolute(path)
+	_profile("пустой", profile, PackedByteArray())
+	# Файл, каким его пишет сама игра.
+	var hero: RefCounted = profile.load_or_create(path)
+	hero.nick = "Мурзик 7"
+	hero.look = 0x1347
+	hero.recent_ips = PackedStringArray(["10.0.0.7", "192.168.1.5:24643"])
+	hero.less_glitch = true
+	hero.campaign_done = PackedStringArray(["shaft", "city"])
+	hero.save_to(path)
+	profile.write_sound(1, path)
+	profile.write_language("pt_BR", path)
+	profile.write_zoom(1.25, path)
+	profile.write_ui_scale(1.1, path)
+	profile.write_hotbar(7, path)
+	profile.write_shop(1234, PackedStringArray(["1:3", "2:4"]), path)
+	profile.write_skills(0x123456789, path)
+	profile.write_best_stars("shaft", 2, path)
+	profile.write_best_stars("city", 3, path)
+	profile.write_jump_best(77, path)
+	profile.write_colors_seen(0b1011010, path)
+	profile.write_fatigue(false, path)
+	profile.write_auto_step(false, path)
+	profile.write_wheel_zoom(true, path)
+	profile.write_color_marks(true, path)
+	profile.write_playtest(true, path)
+	profile.write_schemes([{"name": "Двор", "cells": [[Vector2i(1, 2), "Lever"]]}], path)
+	profile.write_muted({"cat-0a1b2c": "Tom"}, path)
+	var full := FileAccess.get_file_as_bytes(path)
+	DirAccess.remove_absolute(path)
+	_profile("полный", profile, full)
+	for cut in range(20, full.size(), 61):
+		_profile("обрыв на %d" % cut, profile, full.slice(0, cut))
+	_profile("до котиков", profile, """[profile]
+uid=-9223372036854775807
+nick="Аня"
+look=291
+[campaign]
+done=["shaft", 5, "shaft"]
+""".to_utf8_buffer())
+	_profile("чужие типы", profile, """[profile]
+uid="строка"
+look=2.5
+cats=1
+[net]
+recent_ips=["1", 2, "3", "4", "5", "6", "7", "8", "9", "10"]
+port=99999
+[access]
+less_glitch=1
+ui_scale=-1.5
+hotbar=-3
+sound=9
+fatigue="нет"
+[ui]
+language="слишком длинный"
+[view]
+zoom=3
+[wallet]
+fish=-5
+[shop]
+owned=["1:1", 7, "1:1", "2:2"]
+[campaign]
+stars={"a": 7, 3: 1, "b": "x", "c": -1}
+[play]
+trampoline_best=5000
+colors_seen=2.0
+""".to_utf8_buffer())
+
+
+## Поля профиля по словам игры. Готовый файл читают и отдельные Profile.read_*, а
+## испорченный — только load_or_create: он берёт уцелевшие поля и записывает файл заново.
+func _profile(name: String, profile: GDScript, text: PackedByteArray) -> void:
+	var path := TestEnv.file("user://rust.cfg")
+	_put(path, text)
+	var config := ConfigFile.new()
+	var loaded := config.load(path) == OK
+	var expect := {}
+	if loaded:
+		expect["settings"] = _text([profile.read_sound(path), profile.read_fatigue(path),
+				profile.read_auto_step(path), profile.read_wheel_zoom(path), profile.read_color_marks(path),
+				profile.read_playtest(path), profile.read_language(path), profile.read_zoom(path)])
+		expect["progress"] = _text([profile.read_fish(path), profile.read_skills(path),
+				Array(profile.read_owned(path)), profile.read_stars(path), profile.read_jump_best(path),
+				profile.read_colors_seen(path)])
+	var saved_uid: Variant = config.get_value("profile", "uid", 0)
+	var hero: RefCounted = profile.load_or_create(path)
+	DirAccess.remove_absolute(path)
+	expect["hero"] = _text([hero.uid if saved_uid is int and saved_uid != 0 else 0, hero.nick, hero.look, Array(hero.recent_ips),
+			hero.port, hero.less_glitch, hero.ui_scale, hero.hotbar, Array(hero.campaign_done)])
+	_case("profile", name, text, expect)
+
+
+func _put(path: String, bytes: PackedByteArray) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
