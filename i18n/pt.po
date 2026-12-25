@@ -23435,6 +23435,7 @@ msgid "Включи горелку"
 msgstr "Ligue o queimador"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Tire do baú"
@@ -25847,6 +25848,11 @@ msgid "Корзина ждёт сундук"
 msgstr "A cesta espera um baú"
 
 #: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "No seu baú: %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Toque no cartão"
 
@@ -27899,10 +27905,6 @@ msgstr "Gatocóptero: volta ao planeta"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Para onde voa o gatocóptero, a Estrelinha mostra: o telescópio fica no observatório da ilhota do céu"
-
-#: scripts/world/voyage.gd
-msgid "Лежит в твоём сундуке: %d"
-msgstr "No seu baú: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."

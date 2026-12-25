@@ -253,6 +253,8 @@ func _remind() -> void:
 	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] + Voyage.CARGO_REMIND_DEEP + 2))
 	ok("под землёй не отзывает", _look().begins_with("Собери груз · "), _seen())
 	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	ok("выглянул на секунду — цель не мигает", _look().begins_with("Собери груз · "), _seen())
+	Game.game_time += Voyage.CARGO_REMIND_UP + 0.1
 	ok("наверху — снова нести", _look() == "Неси груз на склад", _seen())
 	_dug(IDs.I.STONE, 1, 1.0)
 	ok("пошёл камень — снова собирать", _look() == "Собери груз · Камень", _seen())

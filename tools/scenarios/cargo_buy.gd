@@ -289,7 +289,12 @@ func _card() -> void:
 	var id: int = IDs.I.STONE
 	var early: Dictionary = CargoBuy.card(_v, id, CargoBuy.CARD_IDLE - 1.0, title)
 	var now: Dictionary = CargoBuy.card(_v, id, CargoBuy.CARD_IDLE + 1.0, title)
+	var began: float = Game.game_time
+	Game.game_time = began + CargoBuy.CARD_SHOW + 1.0
 	var later: Dictionary = CargoBuy.card(_v, id, CargoBuy.CARD_IDLE + CargoBuy.CARD_SHOW + 1.0, title)
+	Game.game_time = began + CargoBuy.CARD_EVERY + 1.0
+	ok("через четыре минуты — напоминает снова", not CargoBuy.card(_v, id, CargoBuy.CARD_EVERY * 9.7, title).is_empty())
+	Game.game_time = began
 	ok("груз стоит две минуты — карточка зовёт к доске на минуту", early.is_empty() and later.is_empty()
 			and String(now.get("text", "")) == "Докупи груз за рыбки" and String(now["detail"]).contains("Камень ×%d" % _need(id)), str(now))
 	_wallet(1)

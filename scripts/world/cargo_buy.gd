@@ -24,7 +24,8 @@ const COST_MAX: int = 200
 ## Команда покупки (InvOp.NEURON): на месте клетки — предмет, arg — сколько рыбок заплачено. Номер — свой:
 ## 0xF0 — учёба работника, 0xF1 — детали схемы, 0xF2 — праздник во дворе (сверяет сценарий cargo_buy).
 const ACT_BUY: int = 0xF3
-## Карточка «Докупи груз»: груз не растёт столько секунд игры — и из каждых CARD_EVERY она стоит CARD_SHOW.
+## Карточка «Докупи груз»: груз не растёт столько секунд игры — она стоит CARD_SHOW и снова придёт через
+## CARD_EVERY. Минута идёт с первого показа, а не с простоя: игравший под землёй её не пропустит.
 const CARD_IDLE: float = 120.0
 const CARD_EVERY: float = 240.0
 const CARD_SHOW: float = 60.0
@@ -122,11 +123,16 @@ static func deliver(p, id: int, paid: int) -> Dictionary:
 static func card(v, id: int, idle: float, title: String) -> Dictionary:
 	var hero = Game.player
 	if hero == null or not is_instance_valid(hero) or hero.inv == null or idle < CARD_IDLE \
-			or fmod(idle - CARD_IDLE, CARD_EVERY) >= CARD_SHOW or (Game.scenario_mode and not Game.fish_in_scenario):
+			or (Game.scenario_mode and not Game.fish_in_scenario):
+		return {}
+	var shown: float = Game.game_time - v.buy_card_at
+	if shown >= CARD_SHOW and shown < CARD_EVERY:
 		return {}
 	var sum: int = cost(v, id, hero.inv)
 	if sum == 0 or denial(v, Game.wallet(), sum) != "":
 		return {}
+	if shown < 0.0 or shown >= CARD_EVERY:
+		v.buy_card_at = Game.game_time
 	return {"text": "Докупи груз за рыбки", "icon": id, "at": World.cell_to_world(v.board_cell), "title": title,   # i18n: таблица
 			"have": v.cargo_lines_covered(), "need": v.cargo_need.size(), "counter": Tr.s("Груз"),
 			"detail": Tr.s("%s ×%d за %s · открой доску") % [Tr.s(DB.item_name(id)), missing(v, id, hero.inv), CityShop.price_text(sum)]}

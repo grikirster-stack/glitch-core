@@ -94,6 +94,9 @@ const CARGO_LOOK: float = 0.5
 ## и вдали от доски. Не глубже CARGO_REMIND_DEEP клеток: спустившегося за рудой не отзывать.
 const CARGO_REMIND: float = 60.0
 const CARGO_REMIND_DEEP: int = 6
+## Поднялся — столько секунд игры подряд наверху, прежде чем снова звать к доске: у входа в пещеру
+## глубина скачет с каждым прыжком (запись игры ребёнка 25.12.2026: пятнадцать смен цели за восемь минут).
+const CARGO_REMIND_UP: float = 10.0
 ## Карточка «Неси груз»: сколько предметов назвать в строке под целью.
 const CARGO_NAMES: int = 2
 ## Груз лежит в своём сундуке: вся недостача — карточка ведёт к нему не дальше CARGO_CHEST_FAR клеток, а
@@ -211,6 +214,10 @@ var _cargo_grew: float = -INF
 var _cargo_sum: Dictionary = {}
 ## Когда в последний раз выросла любая недобранная строка груза (Game.game_time).
 var _cargo_moved: float = 0.0
+## Когда герой в последний раз был глубоко (_cargo_deep, Game.game_time).
+var _cargo_down: float = -INF
+## С какой секунды игры стоит карточка «Докупи груз» (CargoBuy.card).
+var buy_card_at: float = -INF
 ## Строки груза, о которых уже сказано «хватит», и список, к которому это относится.
 var _cargo_told: Dictionary = {}
 var _cargo_list: int = 0
@@ -327,6 +334,8 @@ func reset_world() -> void:
 	_cargo_grew = -INF
 	_cargo_sum = {}
 	_cargo_moved = 0.0
+	_cargo_down = -INF
+	buy_card_at = -INF
 	_cargo_told = {}
 	_cargo_list = 0
 	_link_title = ""
@@ -619,8 +628,7 @@ func _cargo_carry() -> bool:
 func _cargo_waits() -> bool:
 	if Game.game_time - _cargo_moved < CARGO_REMIND:
 		return false
-	var here: Vector2i = World.world_to_cell(Game.player.global_position)
-	if here.y - World.surface[clampi(here.x, 0, World.W - 1)] > CARGO_REMIND_DEEP:
+	if _cargo_deep():
 		return false
 	for id in cargo_need:
 		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
@@ -632,10 +640,17 @@ func _cargo_waits() -> bool:
 ## Сколько секунд игры не росла ни одна недобранная строка груза. Под землёй — ноль: спустившегося за рудой
 ## к доске не зовём.
 func _cargo_idle() -> float:
+	return 0.0 if _cargo_deep() else Game.game_time - _cargo_moved
+
+
+## Герой под землёй — или поднялся только что (CARGO_REMIND_UP).
+func _cargo_deep() -> bool:
 	var here: Vector2i = World.world_to_cell(Game.player.global_position)
 	if here.y - World.surface[clampi(here.x, 0, World.W - 1)] > CARGO_REMIND_DEEP:
-		return 0.0
-	return Game.game_time - _cargo_moved
+		_cargo_down = Game.game_time
+		return true
+	var up: float = Game.game_time - _cargo_down
+	return up >= 0.0 and up < CARGO_REMIND_UP
 
 
 ## Что из рюкзака положить на склад: «Уголь ×20, Бревно ×19» — сначала то, чего хватает на всю
@@ -2216,6 +2231,10 @@ func _errand_card(ask: Dictionary, title: String, end: String) -> Dictionary:
 		var climb: String = _way_words(home)
 		return {"text": "%s · %s ×%d" % [Tr.s("Отнеси жителям"), item_name, left], "icon": item, "at": home,
 				"title": title, "detail": "%s · %s" % [climb, give] if climb != "" else give}
+	var stored: Dictionary = FarmGoal.from_chest(item, left - int(ask["have"]))
+	if not stored.is_empty():
+		return stored.merged({"title": title, "have": ask["have"], "need": left,
+				"detail": " · ".join(PackedStringArray([stored["detail"], Village.shown_name(who), end]))}, true)
 	var plant: Plant = _nearest_source_plant(item)
 	var how: String = _source_words(item, plant)
 	var parts: PackedStringArray = []
@@ -2281,6 +2300,9 @@ func _make_step(item: int, left: int, depth: int = 0, keep: bool = false) -> Dic
 		var have: int = _in_bag(int(id))
 		if have >= need:
 			continue
+		var box: Chest = own_chest(int(id), need - have)
+		if box != null:   # лежит в своём сундуке — раньше любой добычи
+			return {"raw": int(id), "have": have, "need": need, "box": box}
 		var step: Dictionary = _make_step(int(id), need - have, depth + 1, keep) if depth < MAKE_DEPTH else {}
 		if step.is_empty():
 			step = {"raw": int(id), "have": have, "need": need}
@@ -2335,12 +2357,17 @@ func _with_make(card: Dictionary, item: int, left: int, plant: Plant, tail: Pack
 				Tr.cap(Tr.s("сделай лапками: %s") % ("%s ×%d" % [Tr.lower(Tr.s(DB.item_name(part))), int(step["times"])])))
 	else:
 		var raw: int = int(step["raw"])
-		var bush: Plant = _nearest_source_plant(raw)
 		words.append("%s %d/%d" % [Tr.s(DB.item_name(raw)), int(step["have"]), int(step["need"])])
-		var how: String = _source_words(raw, bush)
-		if how != "":
-			words.append(how)
-		card["at"] = _source_at(raw, bush)
+		var box: Chest = step.get("box")
+		if box != null:
+			words.append(Tr.s("Лежит в твоём сундуке: %d") % _in_box(box, raw))
+			card["at"] = World.cell_to_world(box.cell)
+		else:
+			var bush: Plant = _nearest_source_plant(raw)
+			var how: String = _source_words(raw, bush)
+			if how != "":
+				words.append(how)
+			card["at"] = _source_at(raw, bush)
 		var lost: Dictionary = FarmGoal.gather_or_free(Game.player, {"icon": raw})
 		if lost.size() > 1:   # сырьё лежит под лапами, а рюкзак полон
 			return card.merged(lost, true)
@@ -2478,19 +2505,31 @@ func cargo_closes(box: Chest) -> bool:
 
 ## Свой сундук, где лежит недостающий груз id (null — такого нет): ближний к герою. Игра ребёнка 24.12.2026:
 ## карточка двенадцать минут звала копать камень, «60/80», а в сундуке у его дома лежало 67 камней; туда же
-## складывает руду «Заводной шахтёр». Склад уже в счёте, ящики заказа и запроса — для своих дел, а
-## содержимое сундуков клиенту хост не шлёт: у него карточка прежняя.
+## складывает руду «Заводной шахтёр». Склад уже в счёте, ящики заказа и запроса — для своих дел.
+## Клиент знает сундуки, у которых уже был: хост шлёт содержимое тем, кто рядом.
 func cargo_chest(id: int) -> Chest:
+	return own_chest(id, int(cargo_need.get(id, 0)) - _cargo_total(id))
+
+
+## Свой сундук, где лежит предмет id, которого не хватает left штук: с полным недостатком — подальше,
+## с заметной частью — рядом. Ближний раньше дальнего. Сундуки склада не в счёт: там уже груз. null — нет.
+## Запись прогона ребёнка 25.12.2026: в рюкзаке 4 бревна из 6, ещё 4 — в сундуке под лапами, а
+## карточка десять минут вела рубить дерево за 55 клеток.
+func own_chest(id: int, left: int) -> Chest:
 	var hero = Game.player
-	var left: int = int(cargo_need.get(id, 0)) - _cargo_total(id)
 	if left <= 0 or hero == null or not is_instance_valid(hero):
 		return null
 	var here: Vector2i = World.world_to_cell(hero.global_position)
 	var best: Chest = null
 	var best_far: int = CARGO_CHEST_FAR + 1
 	for c: Vector2i in World.machines:
-		var box := World.machines[c] as Chest
-		if box == null or not is_instance_valid(box) or box.owner_uid < 0 or not box.calls_to(hero):
+		# Снесённая постройка доживает в словаре до конца кадра: сначала «жива ли», потом «сундук ли».
+		var built = World.machines[c]
+		if not is_instance_valid(built) or not (built is Chest):
+			continue
+		var box: Chest = built
+		# is_empty у клиента — по слову хоста: взятое другими из памяти клиента само не пропадает.
+		if box.owner_uid < 0 or box.is_empty() or not box.calls_to(hero):
 			continue
 		if board_cell.x >= 0 and maxi(absi(c.x - board_cell.x), absi(c.y - board_cell.y)) <= STORE_RADIUS:
 			continue
@@ -2654,9 +2693,15 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 	var lost: Dictionary = FarmGoal._lost(p, item)
 	if not lost.is_empty():
 		return {"title": title, "icon": item}.merged(lost)
+	var stored: Dictionary = FarmGoal.from_chest(item, 1)
+	if not stored.is_empty():
+		return stored.merged({"title": title})
 	var inputs: Dictionary = DB.find_recipe_for(item)["in"]
 	var logs: int = p.inv.count_of(IDs.I.LOG)
 	if logs < int(inputs.get(IDs.I.LOG, 0)):
+		stored = FarmGoal.from_chest(IDs.I.LOG, int(inputs[IDs.I.LOG]) - logs)
+		if not stored.is_empty():
+			return stored.merged({"title": title, "have": logs, "need": inputs[IDs.I.LOG]})
 		var tree: Plant = _nearest_log_plant(p.global_position)
 		var action := "Собери брёвна для склада"   # i18n: таблица
 		var hint := Tr.s("Сруби дерево и подбери брёвна")
@@ -2680,9 +2725,15 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 		lost = FarmGoal._lost(p, IDs.I.COPPER_INGOT)
 		if not lost.is_empty():
 			return {"title": title, "icon": IDs.I.COPPER_INGOT}.merged(lost)
+		stored = FarmGoal.from_chest(IDs.I.COPPER_INGOT, need - ingots)
+		if not stored.is_empty():
+			return stored.merged({"title": title, "have": ingots, "need": need})
 		var ore: int = p.inv.count_of(IDs.I.COPPER_ORE)
 		var per_ingot: int = int(DB.find_recipe_for(IDs.I.COPPER_INGOT)["in"][IDs.I.COPPER_ORE])
 		if ore < per_ingot:
+			stored = FarmGoal.from_chest(IDs.I.COPPER_ORE, (need - ingots) * per_ingot - ore)
+			if not stored.is_empty():
+				return stored.merged({"title": title, "have": ore, "need": (need - ingots) * per_ingot})
 			return FarmGoal.gather_or_free(p, {"text": "Добудь медную руду", "have": ore,   # i18n: таблица
 					"need": (need - ingots) * per_ingot, "icon": IDs.I.COPPER_ORE, "title": title,
 					"detail": Tr.s("Из руды сделай слитки для склада")})
