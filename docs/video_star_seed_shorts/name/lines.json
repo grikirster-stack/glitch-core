@@ -1,0 +1,89 @@
+{
+ "code": "name",
+ "title": "Мир, где у вещей нет имён",
+ "about": "Гость называет вещи — и они появляются. А потом встречает того, у кого имени нет.",
+ "seconds": 12.2,
+ "take": "dream",
+ "video": "videos/star-seed-shorts/name/name.mp4",
+ "cover": {
+  "second": 5.6,
+  "phrase": "Мир без имён"
+ },
+ "shots": [
+  {
+   "name": "name",
+   "from": 0.0,
+   "seconds": 12.2
+  }
+ ],
+ "voice": [
+  {
+   "at": 0.12,
+   "key": "name_g1",
+   "who": "Гость",
+   "voice": "guest",
+   "spoken": "Ты — дерево."
+  },
+  {
+   "at": 2.15,
+   "key": "name_g2",
+   "who": "Гость",
+   "voice": "guest",
+   "spoken": "Ты — дом."
+  },
+  {
+   "at": 4.2,
+   "key": "name_g3",
+   "who": "Гость",
+   "voice": "guest",
+   "spoken": "Ты — фонарь."
+  },
+  {
+   "at": 6.7,
+   "key": "name_g4",
+   "who": "Гость",
+   "voice": "guest",
+   "spoken": "А ты кто?"
+  },
+  {
+   "at": 8.3,
+   "key": "name_g5",
+   "who": "Никто",
+   "voice": "guest",
+   "spoken": "А ты?"
+  }
+ ],
+ "captions": [
+  {
+   "from": 0.0,
+   "to": 1.201,
+   "who": "Гость",
+   "text": "Ты — дерево."
+  },
+  {
+   "from": 2.11,
+   "to": 3.018,
+   "who": "Гость",
+   "text": "Ты — дом."
+  },
+  {
+   "from": 4.16,
+   "to": 5.298,
+   "who": "Гость",
+   "text": "Ты — фонарь."
+  },
+  {
+   "from": 6.66,
+   "to": 7.689,
+   "who": "Гость",
+   "text": "А ты кто?"
+  },
+  {
+   "from": 8.26,
+   "to": 9.1,
+   "who": "Никто",
+   "text": "А ты?"
+  }
+ ],
+ "marks": []
+}

@@ -42,6 +42,8 @@ const GAP_MS: Dictionary = {
 	"fuse": 200,
 	"blast": 60,
 	"atom_rumble": 140,
+	"trex_roar": 250,
+	"mix_sneeze": 250,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -71,6 +73,9 @@ const LAZY: Dictionary = {
 	"fuse": RATE,
 	"blast": RATE,
 	"atom_rumble": RATE_LOW,
+	# Рык тирекса (ADR-029 § 26): громкий, но смешной — рычит же котик.
+	"trex_roar": RATE,
+	"mix_sneeze": RATE,
 	# «Кто стучит?» (KnockFx): короткий и длинный удар колокольчика двора и такие же — снизу.
 	"knock_ding": RATE,
 	"knock_dong": RATE,
@@ -316,6 +321,10 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_blast()
 		"atom_rumble":
 			return _syn_atom_rumble()
+		"trex_roar":
+			return _syn_trex_roar()
+		"mix_sneeze":
+			return _syn_mix_sneeze()
 		"knock_ding":
 			return _syn_knock_bell(false)
 		"knock_dong":
@@ -641,6 +650,53 @@ func _syn_atom_rumble() -> PackedFloat32Array:
 		grain += (rng.randf_range(-1.0, 1.0) - grain) * 0.18
 		var tone: float = sin(TAU * 94.0 * t) * 0.14 + sin(TAU * 212.0 * t) * 0.09
 		data[i] = envelope * (grain * 0.44 + pulse * tone)
+	return data
+
+
+## «Ап-ЧХИ!» (ADR-029 § 27): тонкий голос набирает воздух всё выше, короткая тишина — и шумный выдох,
+## который быстро падает.
+func _syn_mix_sneeze() -> PackedFloat32Array:
+	var n: int = int(0.62 * RATE)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 27029
+	var phase: float = 0.0
+	var air: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(RATE)
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		air += (noise - air) * 0.45
+		if t < 0.24:   # «ап…»
+			var up: float = t / 0.24
+			phase += TAU * lerpf(430.0, 820.0, up * up) / float(RATE)
+			data[i] = (sin(phase) * 0.7 + sin(phase * 2.0) * 0.3) * sin(PI * minf(up * 1.05, 1.0)) * 0.42
+		elif t >= 0.28:   # «…ЧХИ!»
+			var out: float = (t - 0.28) / 0.34
+			phase += TAU * lerpf(900.0, 360.0, minf(out * 1.6, 1.0)) / float(RATE)
+			var envelope: float = minf(1.0, out * 40.0) * pow(maxf(0.0, 1.0 - out), 2.2)
+			data[i] = clampf((noise - air) * 0.75 + air * 0.5 + sin(phase) * 0.45, -1.0, 1.0) * envelope * 0.7
+	return data
+
+
+## «РРРЫ!»: низкий голос поднимается и падает, а частая дрожь даёт раскатистое «р-р-р». Обертоны до
+## 600 Гц — чтобы рык был слышен и на телефоне.
+func _syn_trex_roar() -> PackedFloat32Array:
+	var n: int = int(0.85 * RATE)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 26029
+	var phase: float = 0.0
+	var breath: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		phase += TAU * (74.0 + 58.0 * sin(PI * pow(t, 0.7))) / float(RATE)
+		breath += (rng.randf_range(-1.0, 1.0) - breath) * 0.22
+		var tone: float = sin(phase) * 0.6 + sin(phase * 2.0) * 0.4 + sin(phase * 3.0) * 0.32 + sin(phase * 5.0) * 0.2
+		var roll: float = 0.55 + 0.45 * sin(TAU * 27.0 * float(i) / float(RATE))
+		var envelope: float = minf(1.0, t * 14.0) * pow(1.0 - t, 0.8)
+		data[i] = clampf((tone + breath * 0.7) * 1.3, -1.0, 1.0) * roll * envelope * 0.62
 	return data
 
 

@@ -195,6 +195,7 @@ func reset_run() -> void:
 	muro_by = ""
 	muro_seen = []
 	_muro_t = 0.0
+	volcano_seen = []       # кто поднимался к вулкану
 	city_board_key = ""
 	city_board_done = 0
 	city_salute_key = ""
@@ -2977,6 +2978,27 @@ func kitten_gone(_k: Kitten) -> void:
 	kitten_key = kitten_event_key()
 
 
+# ------------------------------------------------- ВУЛКАН АДСКОГО КРАЯ (Volcano)
+## Кто из героев (uid профиля) уже поднимался к кратеру в этом мире: рыбки за подъём — один раз.
+var volcano_seen: Array = []
+
+
+## Герой hero у кратера. true — впервые: слово герою и рыбки. Считает хост.
+func volcano_visit(hero) -> bool:
+	if hero == null or not is_instance_valid(hero) or not Net.is_authority():
+		return false
+	var uid: int = WormPets.uid_of(hero)
+	if volcano_seen.has(uid):
+		return false
+	if volcano_seen.size() < MURO_SEEN_MAX:
+		volcano_seen.append(uid)
+	if hero.has_method("tell"):
+		hero.tell("Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень.", Volcano.COLOR,
+				IDs.I.DYNAMITE)
+	give_fish(hero, Balance.VOLCANO_FISH, "volcano_%s_%d" % [fish_run, uid], 1, "volcano")
+	return true
+
+
 # ------------------------------------------------- СКЕЛЕТ МУРОЗАВРА (#1263, этап 2)
 ## Найден ли скелет мурозавра в этом мире, кем (ник; "" — ник неизвестен) и кто из героев (uid
 ## профиля, WormPets.uid_of) уже получил за него рыбок: награда — одна на героя в мире. Считает хост.
@@ -3659,6 +3681,7 @@ const SAVE_FIELDS: Array[String] = [
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
 	"kittens_saved", "kitten_key",       # котёнок на крыше (ADR-027)
 	"muro_found", "muro_by", "muro_seen",   # скелет мурозавра: найден ли, кем, кому уже дали рыбок (#1263)
+	"volcano_seen",                      # кто уже поднимался к вулкану Адского края
 	"neighbour_state",                   # Пушок-сосед: первое задание (ADR-012, этап Д3б)
 	"city_board_key", "city_board_done", "city_salute_key",   # поручение города (ADR-028)
 ]
@@ -3695,6 +3718,7 @@ func save_state() -> Dictionary:
 	if not prologue.is_empty():
 		d["knock"] = prologue
 	d["muro_seen"] = muro_seen.duplicate()
+	d["volcano_seen"] = volcano_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
 	if fair_rule != NeighborFair.Rule.OPEN:
@@ -3746,6 +3770,13 @@ func load_state(d: Dictionary) -> void:
 	# Файл до котят на крышах: никого ещё не спасали, событие этой смены не разыграно.
 	kittens_saved = maxi(0, int(d.get("kittens_saved", 0)))
 	kitten_key = String(d.get("kitten_key", ""))
+	# Файл до вулкана: к нему ещё никто не поднимался.
+	volcano_seen = []
+	var climbed = d.get("volcano_seen", [])
+	if climbed is Array:
+		for uid in climbed:
+			if (uid is int or uid is float) and not volcano_seen.has(int(uid)) and volcano_seen.size() < MURO_SEEN_MAX:
+				volcano_seen.append(int(uid))
 	# Файл до мурозавра: его ещё никто не нашёл, рыбок за него никому не давали.
 	muro_found = bool(d.get("muro_found", false))
 	muro_by = Chronicle.clean_text(d.get("muro_by", ""), Chronicle.NICK_MAX) if muro_found else ""

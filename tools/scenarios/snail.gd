@@ -11,7 +11,8 @@ extends ScenarioBase
 ##    (котик без прыжка — нет, контроль); у потолка держится и не падает, ползёт по нему; S —
 ##    отцепилась и упала с высоты мягко (котик с той же высоты ушибается, контроль);
 ##  * срок вышел на потолке — котик падает, но садится мягко; перед концом рисунок мигает;
-##  * два превращения разом не бывает: саламандра грибное не пьёт; мышка, птичка и герой с
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    мышка, птичка и герой с
 ##    зельем края улиткой не станут;
 ##  * байт формы 8 в пакетах сети, форма из пакета у клиента; сохранение улитки.
 ## Зал вырезан в камне под землёй Грибного леса: высокий, чтобы с потолка было больно падать.
@@ -324,22 +325,27 @@ func _over_on_ceiling() -> void:
 func _two_forms() -> void:
 	_take_all()
 	await _snail_at(8)
-	_hand(IDs.I.MUSHROOM_POTION, 1)
-	aim(player.global_position + Vector2(60.0, -60.0))
 	var left: float = player.snail_t
-	await _rmb()
-	ok("улитка второе грибное зелье не пьёт: лапок нет, зелье цело", player.inv.count_of(IDs.I.MUSHROOM_POTION) == 1
-			and player.is_snail() and player.snail_t < left)
-	player.snail_reset()
-	player.salamander_begin()
+	aim(player.global_position + Vector2(60.0, -60.0))
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
+	_hand(IDs.I.MUSHROOM_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("саламандра грибное зелье не пьёт и слышит почему", player.inv.count_of(IDs.I.MUSHROOM_POTION) == 1
-			and player.is_salamander() and not player.is_snail() and note_has("два превращения разом не бывает"), _notes())
+	ok("улитка второе грибное зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.MUSHROOM_POTION) == 1 and player.is_snail() and player.mix_head == 0
+			and player.snail_t < left and note_has("Это зелье на тебе уже есть"), _notes())
+	_take(IDs.I.MUSHROOM_POTION)
+	_hand(IDs.I.FEATHER, 1)
+	UI.hud.clear_notes()
+	await _rmb()
+	ok("улитка пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_snail() and note_has("Перо с зельем не смешать"), _notes())
+	_take(IDs.I.FEATHER)
+	player.snail_reset()
+	player.salamander_begin()
 	player.snail_begin()
 	var fire_snail: bool = player.is_snail()
 	player.salamander_reset()
-	_take(IDs.I.MUSHROOM_POTION)
 	player.mouse_begin()
 	player.snail_begin()
 	var mouse_snail: bool = player.is_snail()

@@ -18,7 +18,8 @@ extends ScenarioBase
 ##    сети — пинок: мячик летит без вспышки (котику — вспышка, контроль); отскок товарища
 ##    слышен по скорости из сети;
 ##  * перед концом рисунок мигает; срок вышел высоко в прыжке — котик падает, но садится мягко;
-##  * два превращения разом не бывает: саламандра городское не пьёт; мышка, птичка, улитка и
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    мышка, птичка, улитка и
 ##    герой с зельем края мячиком не станут, мячик — улиткой;
 ##  * байт формы 9 в пакетах сети, форма из пакета у клиента; сохранение мячика.
 ## Зал вырезан в камне под землёй Города котиков: высокий, чтобы мячику было куда скакать.
@@ -499,23 +500,27 @@ func _over() -> void:
 func _two_forms() -> void:
 	_take_all()
 	await _ball_at(8)
-	_hand(IDs.I.CITY_POTION, 1)
-	aim(player.global_position + Vector2(60.0, -60.0))
 	var left: float = player.ball_t
-	await _rmb()
-	ok("мячик второе городское зелье не пьёт: лапок нет, зелье цело", player.inv.count_of(IDs.I.CITY_POTION) == 1
-			and player.is_ball() and player.ball_t < left)
-	player.ball_reset()
-	await _stand(8)
-	player.salamander_begin()
+	aim(player.global_position + Vector2(60.0, -60.0))
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
+	_hand(IDs.I.CITY_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("саламандра городское зелье не пьёт и слышит почему", player.inv.count_of(IDs.I.CITY_POTION) == 1
-			and player.is_salamander() and not player.is_ball() and note_has("два превращения разом не бывает"), _notes())
+	ok("мячик второе городское зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.CITY_POTION) == 1 and player.is_ball() and player.mix_head == 0
+			and player.ball_t < left and note_has("Это зелье на тебе уже есть"), _notes())
+	_take(IDs.I.CITY_POTION)
+	_hand(IDs.I.FEATHER, 1)
+	UI.hud.clear_notes()
+	await _rmb()
+	ok("мячик пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_ball() and note_has("Перо с зельем не смешать"), _notes())
+	_take(IDs.I.FEATHER)
+	player.ball_reset()
+	player.salamander_begin()
 	player.ball_begin()
 	var fire_ball: bool = player.is_ball()
 	player.salamander_reset()
-	_take(IDs.I.CITY_POTION)
 	player.mouse_begin()
 	player.ball_begin()
 	var mouse_ball: bool = player.is_ball()
