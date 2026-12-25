@@ -2,6 +2,7 @@
 //! процессоре: в правилах игры системной libm не пользуемся.
 
 use crate::terrain::wave;
+use core::ops::{Add, Mul, Sub};
 
 /// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
 /// и округляет, только когда кладёт результат обратно в вектор.
@@ -22,10 +23,38 @@ impl Vec2 {
 
     /// Сложение векторов идёт в f32.
     pub fn offset(self, x: f64, y: f64) -> Self {
-        let by = Self::new(x, y);
+        self + Self::new(x, y)
+    }
+
+    fn length(self) -> f32 {
+        sqrt((self.x * self.x + self.y * self.y).into()) as f32
+    }
+
+    pub fn distance_to(self, other: Self) -> f64 {
+        (other - self).length().into()
+    }
+
+    /// Направление длиной в единицу. У нулевого вектора его нет.
+    pub fn normalized(self) -> Self {
+        let length = self.length();
+        if length == 0. {
+            return self;
+        }
         Self {
-            x: self.x + by.x,
-            y: self.y + by.y,
+            x: self.x / length,
+            y: self.y / length,
+        }
+    }
+
+    /// Тот же вектор, но не длиннее limit.
+    pub fn limit_length(self, limit: f64) -> Self {
+        let (length, limit) = (self.length(), limit as f32);
+        if limit >= length {
+            return self;
+        }
+        Self {
+            x: self.x / length * limit,
+            y: self.y / length * limit,
         }
     }
 
@@ -35,6 +64,40 @@ impl Vec2 {
 
     pub fn y(self) -> f64 {
         self.y.into()
+    }
+}
+
+impl Add for Vec2 {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            x: self.x + other.x,
+            y: self.y + other.y,
+        }
+    }
+}
+
+impl Sub for Vec2 {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self {
+            x: self.x - other.x,
+            y: self.y - other.y,
+        }
+    }
+}
+
+/// Vector2 * float считается в f32.
+impl Mul<f64> for Vec2 {
+    type Output = Self;
+
+    fn mul(self, by: f64) -> Self {
+        Self {
+            x: self.x * by as f32,
+            y: self.y * by as f32,
+        }
     }
 }
 
@@ -57,7 +120,8 @@ pub fn sqrt(x: f64) -> f64 {
     let exponent = (bits >> FRACTION) as i32 - 1023;
     // Правилам игры хватает обычных положительных чисел.
     if !(-1022..=1023).contains(&exponent) {
-        return if x == 0. { x } else { f64::NAN };
+        let edge = x == 0. || x == f64::INFINITY;
+        return if edge { x } else { f64::NAN };
     }
     // x = mantissa · 2^(exponent − 52). Чётная степень выносится из-под корня,
     // а мантисса сдвигается так, чтобы у целого корня было 54 бита.

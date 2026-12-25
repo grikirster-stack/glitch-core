@@ -63,7 +63,11 @@ impl World {
                         self.backs.push((Cell { x, y }, back));
                         if symbol == b'C' {
                             let gifts = GIFTS.map(|(item, count)| Stack::new(item, count));
-                            self.place_machine(Cell { x, y }, Machine::Chest(gifts.to_vec()));
+                            let gifts = Machine::Chest {
+                                items: gifts.to_vec(),
+                                permanent: false,
+                            };
+                            self.place_machine(Cell { x, y }, gifts);
                         }
                         continue;
                     }

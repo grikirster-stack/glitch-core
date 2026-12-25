@@ -1719,7 +1719,8 @@ func _hint_for(_pos: Vector2) -> String:
 		var toy: ToyBall = tg.get("node") as ToyBall
 		return tr(HINT_BASKETBALL if toy != null and toy.basket else HINT_BALL)
 	if kind == player.ET_BELL:
-		return tr(HINT_BELL)
+		var knock: String = Game.knock.bell_hint()   # снизу стучат или под ним подарок
+		return tr(knock if knock != "" else HINT_BELL)
 	if kind == player.ET_GIANT:
 		var g = tg["node"]
 		if not bool(g.call("angry")):

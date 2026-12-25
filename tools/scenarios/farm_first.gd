@@ -272,7 +272,7 @@ func _terminals() -> void:
 		return _chapter(cell) >= Lore.BASE_TERMINALS and FarmGoal._depth(cell) <= Balance.WORM_DEPTH)
 	_look()
 	ok("потом терминал лагеря: стрелка к нему и какой чертёж даст", camp.size() == Lore.BASE_TERMINALS and _reads(camp)
-			and _hud.tracker_detail.contains(tr(DB.item_name(int(IDs.I[Game.next_blueprint_name()])))), _seen())
+			and _hud.tracker_detail.contains(tr(DB.item_name(IDs.I.id_of(Game.next_blueprint_name())))), _seen())
 	_texts[_hud.card_text] = true
 	for cell: Vector2i in camp:
 		_pass(FarmGoal.KEEP_SEC - 1.0)

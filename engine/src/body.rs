@@ -12,6 +12,8 @@ const H: i32 = HEIGHT as i32;
 const GAP: f64 = 0.01;
 /// На столько герой сам шагает вверх, стоя на земле. Полублок — да, клетка — нет.
 pub const SLOPE_STEP: f64 = 8.;
+/// Прочнее стольких секунд — жидкости и коренная порода, их не копают.
+pub const UNBREAKABLE: f64 = 100.;
 /// Делений пополам при поиске точки касания с горкой.
 const BISECT: usize = 10;
 
@@ -45,6 +47,17 @@ pub struct Space<'a> {
 
 fn cell(p: f64) -> i32 {
     floor(p / TILE)
+}
+
+/// Клетка, в которой точка мира.
+pub fn cell_of(p: Vec2) -> (i32, i32) {
+    (cell(p.x()), cell(p.y()))
+}
+
+/// Середина клетки в мире.
+pub fn center((x, y): (i32, i32)) -> Vec2 {
+    let middle = |cell| f64::from(cell) * TILE + TILE * 0.5;
+    Vec2::new(middle(x), middle(y))
 }
 
 /// Ряды или столбцы, которые задевает отрезок от from длиной size. Касание не в счёт.
@@ -148,6 +161,19 @@ impl Space<'_> {
         moved
     }
 
+    /// Резина вплотную к телу: (0, 1) — под ним, (0, −1) — над ним, (±1, 0) — сбоку.
+    pub fn rubber_beside(&self, center: Vec2, size: Vec2, (dx, dy): (i32, i32)) -> bool {
+        let half = size * 0.5;
+        [-0.8, 0., 0.8].iter().any(|k| {
+            let p = if dy != 0 {
+                center.offset(half.x() * k, f64::from(dy) * (half.y() + 2.))
+            } else {
+                center.offset(f64::from(dx) * (half.x() + 2.), half.y() * k)
+            };
+            self.def_at(p).rubber
+        })
+    }
+
     /// Есть ли горка рядом с телом и его ходом, с запасом в клетку.
     fn slopes_near(&self, from: Vec2, motion: Vec2, size: Vec2) -> bool {
         let reach = |from: f32, motion: f32, size: f32| {
@@ -244,8 +270,7 @@ impl Space<'_> {
             }
             let tile = self.tile(x, y);
             let def = self.catalog.tile(tile);
-            // Прочнее ста секунд — жидкости и коренная порода.
-            let breaks = tile != Tile::AIR && !tile.is_liquid() && def.hard <= 100.;
+            let breaks = tile != Tile::AIR && !tile.is_liquid() && def.hard <= UNBREAKABLE;
             def.solid || occupied(x, y) || ray == Ray::Dig && breaks
         };
         let mut x = Axis::new(from.x, to.x);

@@ -73,7 +73,11 @@ impl Area {
 /// Постройки, которые ставит генератор.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Machine {
-    Chest(Vec<Stack>),
+    Chest {
+        items: Vec<Stack>,
+        /// Разобрать нельзя. Такие все, кроме сундука у Большого дерева.
+        permanent: bool,
+    },
     /// Опора канатки.
     Pylon,
     SkiRental,

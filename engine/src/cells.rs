@@ -57,8 +57,12 @@ pub struct Cells {
     moved: Vec<u32>,
     front: Vec<u32>,
     seen: Marks,
+    /// Сколько раз клетка становилась твёрдой или переставала ею быть (`solid_rev`).
+    revision: u32,
     /// Ряды, где уровень воды менялся с прошлого показа (`_water_rows`).
     stirred: [bool; HEIGHT],
+    /// Клетки, где сменился номер тайла. Вода сюда не попадает: она не светит и луч не держит.
+    changed: Vec<u32>,
 }
 
 impl Cells {
@@ -122,13 +126,16 @@ impl Cells {
             moved: Vec::new(),
             front: Vec::new(),
             seen: Marks::new(),
+            revision: 0,
             stirred: [false; HEIGHT],
+            changed: Vec::new(),
         }
     }
 
     /// Один шаг симуляции, 1/60 секунды. В Godot таймеры сбрасываются без остатка,
     /// и при другой частоте кадров жидкости текут медленнее. Эталон — 60 кадров.
     pub fn step(&mut self) {
+        self.changed.clear();
         self.lava_wait += 1;
         if self.lava_wait == LAVA_STEPS {
             self.lava_wait = 0;
@@ -154,9 +161,20 @@ impl Cells {
         &self.solid
     }
 
+    /// Номер растёт, когда меняется твёрдость хоть одной клетки. По нему то, что опирается
+    /// на клетки, узнаёт, не пора ли проверить опору.
+    pub fn revision(&self) -> u32 {
+        self.revision
+    }
+
     /// Ряды, где вода изменилась с прошлого вызова. Для рисования.
     pub fn take_stirred(&mut self) -> [bool; HEIGHT] {
         core::mem::replace(&mut self.stirred, [false; HEIGHT])
+    }
+
+    /// Клетки, которые с прошлого раза сменил игрок или лава. Свету и лучам надо их пересчитать.
+    pub(crate) fn take_changed(&mut self) -> Vec<u32> {
+        core::mem::take(&mut self.changed)
     }
 
     /// За боковыми краями и дном мира камень, над миром воздух.
@@ -173,7 +191,11 @@ impl Cells {
     pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
         let Some(i) = cell(x, y) else { return };
         let old = core::mem::replace(&mut self.tiles[i], tile);
+        if old != tile {
+            self.changed.push(i as u32);
+        }
         let hard = self.solid(tile);
+        self.revision = self.revision.wrapping_add((hard != self.solid(old)).into());
         if tile != LAVA {
             self.lava[i] = 0;
         } else if self.lava[i] == 0 {
@@ -193,6 +215,12 @@ impl Cells {
             self.water[i] = WATER_FULL;
         }
         self.wake_water(i, [LEFT, RIGHT, UP, DOWN]);
+        // Клетка открылась — сюда стечёт и вода с края ямки: она стоит наискосок сверху.
+        if matches!(tile, AIR | WATER) {
+            for next in [(-1, -1), (1, -1)].into_iter().filter_map(|d| near(i, d)) {
+                self.water_queue.push(next);
+            }
+        }
     }
 }
 

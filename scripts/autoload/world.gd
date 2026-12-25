@@ -205,27 +205,64 @@ func _build_atlas_cache() -> void:
 ## окном и игра рисуют, как рисовали.
 var blind: bool = false
 
+## Игра ту же секунду с лишним до меню не ждёт: тайлы заводит рабочий поток, пока грузится
+## остальное. Источник, который ещё набирается, в тайлсете не стоит — слои о нём не знают;
+## готовый встаёт целиком (_attach_tiles). Мир, который построили раньше, его дождётся (_sync_all).
+var _tiles_src: TileSetAtlasSource = null
+var _tiles_task: int = -1          ## задача WorkerThreadPool; -1 — источник на месте
+var _tiles_stop: bool = false      ## игру закрывают, пока тайлы ещё заводятся
+
 
 func _build_tileset() -> void:
 	var ts: TileSet = TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
-	var src: TileSetAtlasSource = TileSetAtlasSource.new()
-	src.texture = DB.atlas_texture
-	src.texture_region_size = Vector2i(TILE, TILE)
+	_tiles_src = TileSetAtlasSource.new()
+	# Картинку с полями движок собирает по списку тайлов в основном потоке: включаем готовому.
+	_tiles_src.use_texture_padding = false
+	_tiles_src.texture = DB.atlas_texture
+	_tiles_src.texture_region_size = Vector2i(TILE, TILE)
 	if not blind:
-		for ac in DB.atlas_cells:
-			src.create_tile(ac)
-	ts.add_source(src, 0)
+		_tiles_task = WorkerThreadPool.add_task(_fill_tiles.bind(_tiles_src, DB.atlas_cells.duplicate()), true)
 	tilemap = TileMapLayer.new()
 	tilemap.name = "Tiles"
 	tilemap.tile_set = ts
 	add_child(tilemap)
+	if blind:
+		_attach_tiles()   # пустой: рисовать им нечего
 	decor = preload("res://scripts/world/decor.gd").new()   # ADR-003 V2: декор-слой флоры
 	add_child(decor)
 	cableway = Cableway.new()
 	cableway.name = "Cableway"
 	add_child(cableway)
 	_build_sheath_layer(ts)
+
+
+## Рабочий поток. Список клеток у него свой: перерисовка атласа собирает DB.atlas_cells заново.
+func _fill_tiles(src: TileSetAtlasSource, cells: Array) -> void:
+	for ac in cells:
+		if _tiles_stop:
+			return
+		src.create_tile(ac)
+	_attach_tiles.call_deferred()
+
+
+## Источник с тайлами — в тайлсет: набрался сам или понадобился уже сейчас (тогда ждём).
+func _attach_tiles() -> void:
+	if _tiles_src == null:
+		return
+	if _tiles_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		_tiles_task = -1
+	_tiles_src.use_texture_padding = true
+	tilemap.tile_set.add_source(_tiles_src, 0)
+	_tiles_src = null
+
+
+func _exit_tree() -> void:
+	if _tiles_task >= 0:   # закрыли раньше, чем тайлы набрались: поток бросает список на полпути
+		_tiles_stop = true
+		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		_tiles_task = -1
 
 
 # ------------------------------------------------------------ ГЕНЕРАЦИЯ
@@ -4506,6 +4543,10 @@ func set_tile(x: int, y: int, id: int) -> void:
 	_fluid_mark_cell(x + 1, y)
 	_fluid_mark_cell(x, y - 1)
 	_fluid_mark_cell(x, y + 1)
+	# Клетка открылась — сюда стечёт и вода с края ямки: она стоит наискосок сверху.
+	if _fluid_open(id):
+		_fluid_mark_cell(x - 1, y - 1)
+		_fluid_mark_cell(x + 1, y - 1)
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
 	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.
@@ -6255,6 +6296,7 @@ func _sync_all() -> void:
 		if decor:
 			decor.reset()
 		return
+	_attach_tiles()   # мир строят сразу после запуска: тайлы могли ещё не набраться
 	# Пустые клетки пропускаем: тайлмап после очистки и так пуст.
 	_flush_water_rows()
 	# Вариант клетки (ADR-003 V1) считается здесь же, без вызовов на клетку:
