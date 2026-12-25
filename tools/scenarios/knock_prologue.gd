@@ -80,6 +80,11 @@ func _to_bell() -> void:
 	player.inv.selected = maxi(0, empty_slot())
 
 
+## Убрать из рюкзака все вещи id: remove_id с числом больше имеющегося не убирает ничего.
+func _drop_all(id: int) -> void:
+	player.inv.remove_id(id, player.inv.count_of(id))
+
+
 func _press_e() -> void:
 	hold(KEY_E)
 	await wait(0.12)
@@ -251,7 +256,7 @@ func _theories() -> void:
 	player.inv.add(int(smith["item"]), int(smith["need"]))
 	var first: String = Tr.shown(Game.village_talk(player, Village.SMITH))
 	ok("принёс, что просили, — сначала задание", first.contains("Новое задание") and Game.knock.told == 0, first)
-	player.inv.remove_id(int(Village.quest(Village.SMITH, 1)["item"]), 999)
+	_drop_all(int(Village.quest(Village.SMITH, 1)["item"]))
 	var wrong: Array = []
 	for i in Village.count():
 		var said: String = Game.village_talk(player, i)
@@ -308,7 +313,7 @@ func _to_the_flower() -> void:
 	Game.time_of_day = 0.3
 	Game.light_blooms = 0
 	for id in [IDs.I.STONE, IDs.I.CLAY, IDs.I.BURNER, IDs.I.COAL]:
-		player.inv.remove_id(int(id), 999)
+		_drop_all(int(id))
 	FarmGoal.reset()
 	# Зов — не раньше минуты дня, потом шаг за шагом: сделал один — на карточке сразу следующий.
 	var early0: Dictionary = FarmGoal.early(player)
@@ -323,7 +328,7 @@ func _to_the_flower() -> void:
 	World.set_tile(spot.x, base, IDs.T.GRASS)
 	var bud: LightBud = put_machine("LightBud", spot, 0) as LightBud
 	bud.stamp(player)
-	player.inv.remove_id(IDs.I.LIGHT_BUD, 999)
+	_drop_all(IDs.I.LIGHT_BUD)
 	ok("посадил, горелки нет — «Накопай 4 камня»", _step_text() == "Накопай 4 камня", _step_text())
 	player.inv.add(IDs.I.STONE, 4)
 	player.inv.add(IDs.I.CLAY, 2)
