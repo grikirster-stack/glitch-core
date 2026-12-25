@@ -64,6 +64,7 @@ impl Yard {
             cells: &mut self.cells,
             sheath: &mut self.sheath,
             built: &|x, y| (x, y) == built,
+            turns: &|_, _| false,
             guarded: &|x, y| (x, y) == guarded,
             vent: &|_, _| false,
         };
@@ -97,6 +98,7 @@ impl Yard {
             cells: &mut self.cells,
             sheath: &mut self.sheath,
             built: &|_, _| false,
+            turns: &|_, _| false,
             guarded: &|_, _| false,
             vent: &|_, _| false,
         };

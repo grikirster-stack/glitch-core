@@ -8,11 +8,13 @@ mod building;
 mod clock;
 mod plant;
 mod power;
+mod registry;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use plant::{Plant, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
+pub use registry::{Denial, Taken};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -21,6 +23,7 @@ use crate::{
         Catalog, Item,
     },
     cells::{Cells, WATER_FULL},
+    drops::Drop,
     godot::Variant,
     hero::Hero,
     inventory::{Inventory, Stack},
@@ -134,6 +137,8 @@ pub struct GameWorld {
     beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
     pub loot: Vec<Loot>,
+    /// Что высыпалось из построек и ещё не лежит на земле.
+    pub spilled: Vec<Drop>,
     pub hero: Hero,
     pub bag: Inventory,
     pub clock: Clock,
@@ -245,6 +250,7 @@ impl GameWorld {
             explored: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
             plants: wild.into_iter().map(Plant::wild).collect(),
             loot: Vec::new(),
+            spilled: Vec::new(),
             hero: Hero::new(spawn),
             bag: Inventory::new(hotbar),
             spawn,

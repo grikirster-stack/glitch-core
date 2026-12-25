@@ -5,7 +5,7 @@ use super::{power::Work, stack, stack_of};
 use crate::{
     beams::{Accumulator, Delay, Device, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
-        balance::{ACCUMULATOR_CAP, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
+        balance::{ACCUMULATOR_CAP, BLINK_TICKS, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
         Machine as Kind,
     },
     godot::{Dictionary, Variant},
@@ -98,16 +98,38 @@ impl Building {
         })
     }
 
-    /// Положение: сторона, наклон зеркала или настройка — у кого что.
-    pub(super) fn dir(&self) -> u8 {
-        let positions = match self.kind {
+    /// Сколько положений у постройки: сторон, наклонов или настроек. Одно — её не крутят.
+    pub(super) fn positions(&self) -> u8 {
+        match self.kind {
             Kind::Burner | Kind::Mirror | Kind::Piano | Kind::RequestBox => 8,
             Kind::Sensor => 7,
-            Kind::Delay => DELAY_TICKS.len() as i64,
+            Kind::Delay => DELAY_TICKS.len() as u8,
+            Kind::Blinker => BLINK_TICKS.len() as u8,
+            Kind::Counter => COUNTER_BASES.len() as u8,
+            Kind::Accumulator
+            | Kind::Cart
+            | Kind::Collector
+            | Kind::Dispenser
+            | Kind::Ember
+            | Kind::Mixer
+            | Kind::Neuron
+            | Kind::Press
+            | Kind::Prism
+            | Kind::SporeBed => 4,
             Kind::SkiRental => 3,
             Kind::Shutter | Kind::Clockwork | Kind::Goal | Kind::Hoop => 2,
-            _ => 4,
-        };
+            _ => 1,
+        }
+    }
+
+    /// Повернёт ли её правая кнопка.
+    pub fn turns(&self) -> bool {
+        self.positions() > 1
+    }
+
+    /// Положение из файла.
+    pub(super) fn dir(&self) -> u8 {
+        let positions = self.positions().into();
         self.record.int("dir", 0).rem_euclid(positions) as u8
     }
 
@@ -134,6 +156,7 @@ impl Building {
             Kind::Collector => Device::Collector {
                 on: sunny && !self.broken,
             },
+            // Про солнце огонёк узнаёт на первом шаге: до него светит только уголь.
             Kind::Ember => {
                 let fuel = saved.float("burn_left", 0.0) > 0.0 || saved.int("coal", 0) > 0;
                 Device::Ember {
@@ -141,7 +164,7 @@ impl Building {
                         color @ (RED | GREEN | BLUE) => color,
                         _ => RED,
                     },
-                    on: !self.broken && (sunny || fuel),
+                    on: !self.broken && fuel,
                 }
             }
             Kind::Accumulator => {
@@ -268,16 +291,20 @@ pub(super) fn records(machines: Vec<(Cell, worldgen::Machine)>) -> Vec<Variant> 
                 (Kind::Ember, fields)
             }
         };
-        let place = Variant::Vector2i([cell.x, cell.y]);
-        let common = [
-            ("kind", Variant::String(kind.key().into())),
-            ("cell", place),
-        ];
-        let fields = common.into_iter().chain(own);
-        let fields = fields.map(|(key, value)| (Variant::String(key.into()), value));
-        Variant::Dictionary(Dictionary(fields.collect()))
+        self::record(kind, cell, own)
     };
     machines.into_iter().map(record).collect()
+}
+
+/// Запись новой постройки: вид, клетка и своё у каждого вида.
+pub(super) fn record(kind: Kind, cell: Cell, own: Vec<(&str, Variant)>) -> Variant {
+    let common = [
+        ("kind", Variant::String(kind.key().into())),
+        ("cell", Variant::Vector2i([cell.x, cell.y])),
+    ];
+    let fields = common.into_iter().chain(own);
+    let fields = fields.map(|(key, value)| (Variant::String(key.into()), value));
+    Variant::Dictionary(Dictionary(fields.collect()))
 }
 
 fn chest(kind: Kind, record: &Variant) -> Chest {
