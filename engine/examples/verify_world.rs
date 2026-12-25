@@ -1,9 +1,10 @@
-//! Сверка миров до растений со свежей выгрузкой tools/world_reference.gd.
+//! Сверка готовых миров со свежей выгрузкой tools/world_reference.gd.
 use mur_glitch_core::lore::ROLES;
 use mur_glitch_core::terrain::{Biome, HEIGHT, WIDTH};
-use mur_glitch_core::worldgen::house::{Kind, Roof, Tree};
-use mur_glitch_core::worldgen::{Area, Cell, Lot, Machine, Place, World};
+use mur_glitch_core::worldgen::house::{Kind, Roof};
+use mur_glitch_core::worldgen::{sky, Area, Cell, Lot, Machine, Place, PlantKind, World};
 use std::io::{self, Read};
+use std::time::{Duration, Instant};
 
 fn read<const N: usize>(data: &mut &[u8]) -> io::Result<[u8; N]> {
     let mut buf = [0; N];
@@ -88,9 +89,8 @@ fn house(lot: &Lot) -> String {
         out.push(format!("chimney {x} {width} {top} {base}"));
     }
     if let Some(g) = house.garden {
-        let tree = g.tree.map_or(String::new(), |(tree, col)| match tree {
-            Tree::Apple => format!("apple {col}"),
-            Tree::Sakura => format!("sakura {col}"),
+        let tree = g.tree.map_or(String::new(), |(kind, col)| {
+            format!("{} {col}", plant(kind))
         });
         out.push(format!(
             "garden {} {} {} fence {} bush {} tree {tree} tulips {} {}",
@@ -163,7 +163,56 @@ fn describe(world: &World) -> String {
     describe_village(world, &mut out);
     describe_city(world, &mut out);
     describe_landscape(world, &mut out);
+    describe_greens(world, &mut out);
     out.join("\n")
+}
+
+/// Виды растений, как в Plant.KINDS.
+fn plant(kind: PlantKind) -> &'static str {
+    match kind {
+        PlantKind::Sakura => "sakura",
+        PlantKind::Apple => "apple",
+        PlantKind::Bush => "bush",
+        PlantKind::Palm => "palm",
+        PlantKind::Spruce => "spruce",
+        PlantKind::Mushroom => "mushroom",
+        PlantKind::Rubber => "rubber",
+        PlantKind::Wheat => "wheat",
+        PlantKind::Nest => "nest",
+        PlantKind::Cow => "cow",
+        PlantKind::Boletus => "boletus",
+    }
+}
+
+fn describe_greens(world: &World, out: &mut Vec<String>) {
+    for p in &world.plants {
+        out.push(format!(
+            "plant {} {}{}{}",
+            plant(p.kind),
+            cell(p.ground),
+            if p.anchor { " anchor" } else { "" },
+            if p.late { " late" } else { "" }
+        ));
+    }
+    for liana in &world.lianas {
+        let anchor = liana.anchor.map_or(-1, |i| i as i32);
+        out.push(format!(
+            "liana {}, {}, {anchor}",
+            cell(liana.top),
+            liana.len
+        ));
+    }
+    if let Some(cache) = world.sky_cache {
+        out.push(format!(
+            "sky {} {} {}, chest {}, {} Первой семёрки, debris {}",
+            cache.left,
+            cache.right,
+            cache.floor,
+            cell(cache.chest),
+            sky::PLACES[cache.name],
+            cache.debris.map_or("нет".to_string(), cell)
+        ));
+    }
 }
 
 fn machine(machine: &Machine) -> String {
@@ -193,9 +242,6 @@ fn describe_village(world: &World, out: &mut Vec<String>) {
     for lamp in &world.lamps {
         out.push(format!("lamp {}, {}", cell(lamp.post), lamp.side));
     }
-    for liana in &world.lianas {
-        out.push(format!("liana {}, {}", cell(liana.top), liana.len));
-    }
     for &rect in &world.protected {
         out.push(format!("protected {}", area(rect)));
     }
@@ -208,11 +254,10 @@ fn describe_village(world: &World, out: &mut Vec<String>) {
         Place::Deep => "deep",
     };
     out.push(format!(
-        "village {place}, {}, star {}, burrow {}, liana {}",
+        "village {place}, {}, star {}, burrow {}",
         cell(village.cell),
         cell(village.star),
-        area(village.burrow),
-        village.burrow_liana
+        area(village.burrow)
     ));
     out.extend(
         village
@@ -316,6 +361,7 @@ fn main() -> io::Result<()> {
     let bytes = std::fs::read(path)?;
     let mut input = bytes.as_slice();
     let (mut worlds, mut failures, mut lines) = (0, 0, 0);
+    let mut spent = Duration::ZERO;
     while !input.is_empty() {
         let seed = i64::from_le_bytes(read(&mut input)?);
         // Порядок биомов проверяем тоже, чтобы пропуск мира ронял CI.
@@ -326,7 +372,9 @@ fn main() -> io::Result<()> {
         input.read_exact(&mut tiles)?;
         let expected = text(&mut input)?;
 
+        let start = Instant::now();
         let world = World::generate(seed, biome);
+        spent += start.elapsed();
         let mut same = true;
         for (field, godot, rust) in [
             ("высота", &surface[..], &world.surface[..]),
@@ -369,8 +417,10 @@ fn main() -> io::Result<()> {
     assert!(worlds >= 3 * Biome::ALL.len() && worlds % Biome::ALL.len() == 0);
     assert_eq!(failures, 0, "Количество миров с расхождениями");
     println!(
-        "Godot и Rust совпали. Миров {worlds}, клеток {}, построек и имён {lines}",
-        worlds * WIDTH * HEIGHT
+        "Godot и Rust совпали. Миров {worlds}, клеток {}, построек, растений и имён {lines}. \
+         В среднем {:.0} мс на мир",
+        worlds * WIDTH * HEIGHT,
+        spent.as_secs_f64() * 1000.0 / worlds as f64
     );
     Ok(())
 }

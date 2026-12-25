@@ -1,8 +1,9 @@
 //! Дорога в спрятанный Мурград: лианы с краёв острова или колодец в пещеру.
 
 use super::hidden::{Place, CAVE, HALF};
-use super::{Cell, World, CAMP, H, W};
+use super::{clamp, Cell, Sign, World, CAMP, H, W};
 use crate::terrain::tile::*;
+use alloc::{format, string::ToString, vec::Vec};
 
 /// Лиана начинается на столько рядов выше земли, на которой растёт её сакура.
 const LIFT: i32 = 4;
@@ -25,9 +26,11 @@ pub struct Well {
 pub struct Way {
     pub well: Option<Well>,
     /// Клетки земли под сакурами.
-    pub trees: alloc::vec::Vec<Cell>,
-    /// Номер лианы в World::lianas и номер её сакуры.
-    pub lianas: alloc::vec::Vec<(usize, usize)>,
+    pub trees: Vec<Cell>,
+    /// Номер лианы среди деревенских и номер её сакуры.
+    pub lianas: Vec<(usize, usize)>,
+    /// Номера этих сакур в World::plants.
+    pub plants: Vec<usize>,
 }
 
 impl World {
@@ -65,7 +68,7 @@ impl World {
     fn hang_way(&mut self, x: i32, top: i32, bottom: i32, tree: Cell) {
         self.way
             .lianas
-            .push((self.lianas.len(), self.way.trees.len()));
+            .push((self.village_lianas.len(), self.way.trees.len()));
         self.hang(x, top, bottom);
         self.way.trees.push(tree);
     }
@@ -79,7 +82,7 @@ impl World {
             (&LEFT[..], &RIGHT[..])
         };
         // Лиана звездочёта свисает до травы. Колодец под ней продлевает её вниз.
-        let star = self.lianas[0].top;
+        let star = self.village_lianas[0].top;
         for offset in near.iter().chain(far).chain(&LAST) {
             let x = village.x + offset;
             if !self.well_fits(x, village.y) {
@@ -108,7 +111,7 @@ impl World {
                 bottom: village.y - 1,
             });
             if x == star.x {
-                self.lianas[0].len = village.y - star.y;
+                self.village_lianas[0].len = village.y - star.y;
             } else if let Some(side) = tree {
                 let ground = self.top(x + side);
                 let tree = Cell {
@@ -151,6 +154,87 @@ impl World {
     fn well_tree_fits(&self, well: i32, x: i32) -> bool {
         let y = self.top(x);
         (y - self.top(well)).abs() <= 1 && self.tile(x, y - 1) == AIR && rock(self.tile(x, y))
+    }
+
+    /// Таблички по траве от лагеря к деревне или к началу дороги в спрятанную.
+    pub(super) fn place_way_signs(&mut self) {
+        let Some(village) = &self.village else {
+            return;
+        };
+        let (middle, place) = (village.cell.x, village.place);
+        let dir = if middle > CAMP { 1 } else { -1 };
+        // Ближний к лагерю край острова. Лиана висит сразу за ним, если туда
+        // не поднимается гора.
+        let edge = middle - dir * (HALF + 2);
+        let goal = match (place, self.way.well) {
+            (Place::Surface, _) | (Place::Deep, None) => middle,
+            (Place::Deep, Some(well)) => well.x - dir * 2,
+            (Place::Sky, _) if self.way.trees.iter().any(|tree| tree.x == edge) => edge - dir * 3,
+            (Place::Sky, _) => middle - dir * (HALF - 4),
+        };
+        let stop = if place == Place::Surface {
+            HALF + 6
+        } else {
+            12
+        };
+        let arrow = if dir > 0 {
+            "Мурград →"
+        } else {
+            "← Мурград"
+        };
+        let mut x = CAMP + dir * 24;
+        while (goal - x) * dir > stop {
+            let steps = (goal - x).abs();
+            let word = match (steps % 10, steps % 100) {
+                (_, 11..=14) => "шагов",
+                (1, _) => "шаг",
+                (2..=4, _) => "шага",
+                _ => "шагов",
+            };
+            let notice = format!("До Мурграда ещё {steps} {word} — по табличкам");
+            self.place_way_sign(x, arrow, &notice);
+            x += dir * 36;
+        }
+        match place {
+            Place::Surface => (),
+            Place::Sky => {
+                let notice = if self.way.lianas.is_empty() {
+                    "Мурград — на острове в небе! Ищи дорогу наверх"
+                } else {
+                    "Мурград — на острове в небе! Лезь вверх по лиане"
+                };
+                self.place_way_sign(goal, "↑ Мурград в небе!", notice);
+            }
+            Place::Deep => {
+                let notice = if self.way.well.is_some() {
+                    "Мурград — глубоко под землёй. Лезь вниз по лиане!"
+                } else {
+                    "Мурград — глубоко под землёй. Копай вниз прямо здесь!"
+                };
+                self.place_way_sign(goal, "↓ Мурград глубоко!", notice);
+            }
+        }
+    }
+
+    /// На сухой траве не дальше четырёх столбцов от нужного места.
+    fn place_way_sign(&mut self, x: i32, title: &str, notice: &str) {
+        let place = [0, 1, -1, 2, -2, 3, -3, 4, -4]
+            .into_iter()
+            .map(|dx| clamp(x + dx, 2, W - 3))
+            .find(|&x| {
+                let y = self.top(x);
+                self.tile(x, y - 1) == AIR && solid(self.tile(x, y))
+            });
+        if let Some(x) = place {
+            self.signs.push(Sign {
+                cell: Cell {
+                    x,
+                    y: self.top(x) - 1,
+                },
+                title: title.to_string(),
+                notice: notice.to_string(),
+            });
+        }
     }
 }
 

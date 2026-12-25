@@ -614,12 +614,8 @@ func _place_landscape(bx: int) -> void:
 	_top_up_sand()
 
 
-func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
-	var bx: int = W / 2
-	_place_stations(rng)
-
-	_place_settlements()
-	_place_landscape(bx)
+## Растения, лианы и таблички — по готовой земле. Сверяется с Rust (ADR-037).
+func _place_greens() -> void:
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -629,6 +625,9 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 	# --- 10e. Горы (#1297): козы-котики-альпинисты у вершин — рисунок у каждого игрока свой.
 	_place_goats(int(Biomes.gen(biome, "goats", 0)))
 
+
+## Последние клетки мира: страховка, небесный тайник и городская канатка. Сверяется с Rust (ADR-037).
+func _place_sky() -> void:
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
 	_settle_vents()
@@ -638,6 +637,16 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 	# --- 11+. Городская канатка — по готовому небу, с мачтами и табличками.
 	if _build_city_cable():
 		_city_cable_decor()
+
+
+func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+	var bx: int = W / 2
+	_place_stations(rng)
+
+	_place_settlements()
+	_place_landscape(bx)
+	_place_greens()
+	_place_sky()
 
 	# --- 11a. Вода и лава: уровни по готовому миру ---------------------------
 	_init_fluid_from_tiles()

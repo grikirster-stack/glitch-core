@@ -1,4 +1,4 @@
-//! Мир после рельефа: руины, лагерь, деревня с городом и чудеса краёв (ADR-037).
+//! Готовый мир: рельеф, руины, лагерь, деревня с городом, чудеса краёв и растения (ADR-037).
 //! Порядок шагов и расход случайных чисел — как в World.generate.
 
 mod camp;
@@ -6,9 +6,12 @@ mod city;
 mod hidden;
 pub mod house;
 mod lakes;
+mod lianas;
 mod nature;
+mod plants;
 mod ruins;
 mod ski;
+pub mod sky;
 mod vents;
 mod village;
 mod way;
@@ -18,8 +21,10 @@ pub use city::{Cable, City};
 pub use hidden::Place;
 pub use lakes::Lake;
 pub use nature::Murosaur;
+pub use plants::{Plant, PlantKind};
 pub use ruins::Ruin;
 pub use ski::Resort;
+pub use sky::SkyCache;
 pub use village::{Lamp, Liana, Lot, Village};
 pub use way::{Way, Well};
 
@@ -122,7 +127,9 @@ pub struct World {
     pub city: Option<City>,
     pub houses: Vec<Lot>,
     pub lamps: Vec<Lamp>,
+    /// Сначала дикие, за ними деревенские, последняя — у Большого дерева.
     pub lianas: Vec<Liana>,
+    village_lianas: Vec<Liana>,
     pub way: Way,
     /// Фундаменты: эти клетки нельзя выкопать.
     pub protected: Vec<Area>,
@@ -138,6 +145,9 @@ pub struct World {
     /// Вершины с друзами, у них живут козы.
     pub peaks: Vec<Cell>,
     pub added_sand: Vec<Cell>,
+    pub plants: Vec<Plant>,
+    pub sky_cache: Option<SkyCache>,
+    pub has_city_cable: bool,
 }
 
 impl World {
@@ -169,6 +179,7 @@ impl World {
             houses: Vec::new(),
             lamps: Vec::new(),
             lianas: Vec::new(),
+            village_lianas: Vec::new(),
             way: Way::default(),
             protected: Vec::new(),
             signs: Vec::new(),
@@ -179,6 +190,9 @@ impl World {
             murosaur: None,
             peaks: Vec::new(),
             added_sand: Vec::new(),
+            plants: Vec::new(),
+            sky_cache: None,
+            has_city_cable: false,
         };
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);
@@ -188,6 +202,12 @@ impl World {
         world.place_village();
         world.place_city();
         world.place_landscape();
+        world.place_plants();
+        world.place_lianas();
+        world.place_way_signs();
+        world.settle_vents();
+        world.place_sky_cache();
+        world.build_city_cable();
         world
     }
 

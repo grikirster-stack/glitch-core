@@ -1,5 +1,5 @@
 extends SceneTree
-## Эталон ADR-037: мир до растений — рельеф, руины, лагерь, деревня, город и ландшафт краёв.
+## Эталон ADR-037: готовый мир — рельеф, руины, лагерь, деревня, город, чудеса краёв, растения.
 ## Клетки и высоты идут байтами, постройки и лор — строками. Ту же запись собирает
 ## engine/examples/verify_world.rs из мира Rust и сверяет её целиком.
 ##
@@ -38,13 +38,18 @@ func _write_worlds() -> bool:
 		printerr("Не удалось создать ", OUTPUT)
 		return false
 	var count := 0
+	var spent := 0
 	for seed_value in _seeds():
 		for biome in biomes.ORDER:
 			world.biome = biome
+			var start := Time.get_ticks_usec()
 			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
 			world._place_stations(rng)
 			world._place_settlements()
 			world._place_landscape(world.W / 2)
+			world._place_greens()
+			world._place_sky()
+			spent += Time.get_ticks_usec() - start
 			file.store_64(seed_value)
 			file.store_pascal_string(biome)
 			for y in world.surface:
@@ -54,7 +59,7 @@ func _write_worlds() -> bool:
 			count += 1
 	var ok := file.get_error() == OK
 	file.close()
-	print("Миры до растений — %d в %s" % [count, OUTPUT])
+	print("Готовые миры — %d в %s, в среднем %.0f мс на мир" % [count, OUTPUT, spent / 1000.0 / count])
 	return ok
 
 
@@ -80,6 +85,7 @@ func _lines(world: Node, lore: Node, rng: RandomNumberGenerator) -> PackedString
 	_village(world, out)
 	_city(world, out)
 	_landscape(world, out)
+	_greens(world, out)
 	return out
 
 
@@ -107,15 +113,12 @@ func _village(world: Node, out: PackedStringArray) -> void:
 		if node.get_script() == lamp:
 			var post: Vector2i = world.world_to_cell(node.position - Vector2(0.0, 1.0)) + Vector2i.DOWN
 			out.append("lamp %s, %d" % [_cell(post), node.side])
-	for liana in world.village_lianas:
-		out.append("liana %d %d, %d" % [liana.x, liana.y, liana.z])
 	for area in world.protected_rects:
 		out.append("protected %s" % _area(area))
 	if world.village_cell.x < 0:
 		return
-	out.append("village %s, %s, star %s, burrow %s, liana %d" % [
-			["surface", "sky", "deep"][world.village_mode], _cell(world.village_cell),
-			_cell(world.star_island), _area(world.village_burrow), world._burrow_liana])
+	out.append("village %s, %s, star %s, burrow %s" % [["surface", "sky", "deep"][world.village_mode],
+			_cell(world.village_cell), _cell(world.star_island), _area(world.village_burrow)])
 	for cat in world.village_npcs:
 		out.append("home %s" % _cell(world.world_to_cell(cat.position) + Vector2i.DOWN))
 
@@ -175,7 +178,10 @@ func _landscape(world: Node, out: PackedStringArray) -> void:
 		out.append("links %s, %s" % [_cell(c), " ".join(world.cableway.links[c].map(_cell))])
 	for cabin in world.cableway.cabins:
 		out.append("cabin %s" % _cell(cabin["a"]))
-	for sign in world.village_signs:
+	# Таблички деревни и пекарни лежат отдельно, в мире Rust они первые в общем списке.
+	var signs := [world._village_sign] if world._village_sign != null else []
+	signs += world.village_decor.filter(func(n: Node) -> bool: return "notice" in n)
+	for sign in signs + world.village_signs:
 		out.append("sign %s, %s, %s" % [_cell(world.world_to_cell(sign.position)), sign.title, sign.notice])
 	for i in world.sheath.size():
 		if world.sheath[i] != 0:
@@ -193,6 +199,22 @@ func _landscape(world: Node, out: PackedStringArray) -> void:
 	for c in world.sand_added:
 		out.append("sand %s" % _cell(c))
 	out.append("trees %s" % " ".join(world.tree_spots.map(str)))
+
+
+func _greens(world: Node, out: PackedStringArray) -> void:
+	for p in world.plants:
+		var ground: Vector2i = world.world_to_cell(p.position + Vector2(0.0, 1.0))
+		out.append("plant %s %s%s%s" % [p.kind, _cell(ground), " anchor" if p.no_chop else "",
+				" late" if p.late else ""])
+	for i in world.lianas.size():
+		var l: Vector3i = world.lianas[i]
+		var anchor = world._liana_anchor.get(i)
+		out.append("liana %d %d, %d, %d" % [l.x, l.y, l.z, -1 if anchor == null else anchor.index])
+	var sky: Dictionary = world.sky_cache
+	if not sky.is_empty():
+		out.append("sky %d %d %d, chest %s, %s, debris %s" % [sky["x0"], sky["x1"], sky["floor_y"],
+				_cell(sky["cell"]), sky["name"],
+				"%d %d" % [sky["debris_x"], sky["debris_y"]] if sky["debris"] else "нет"])
 
 
 func _bits(n: float) -> String:

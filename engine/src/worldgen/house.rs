@@ -2,6 +2,7 @@
 //! Размеры в пикселях считаем от левого нижнего угла корпуса, вверх — минус.
 //! Краски, вещи у стены и лестница на крышу пока остаются в Godot.
 
+use super::plants::PlantKind;
 use crate::rng::Rng;
 use crate::terrain::Biome;
 use alloc::{vec, vec::Vec};
@@ -95,12 +96,6 @@ pub struct Chimney {
     pub base: f64,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Tree {
-    Apple,
-    Sakura,
-}
-
 /// Участок сбоку от дома. Столбцы считаем от левого края корпуса.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Garden {
@@ -109,7 +104,7 @@ pub struct Garden {
     pub cols: (i32, i32),
     pub fence: bool,
     pub bush: Option<i32>,
-    pub tree: Option<(Tree, i32)>,
+    pub tree: Option<(PlantKind, i32)>,
     pub tulips: i32,
     pub tulip_seed: u32,
 }
@@ -210,6 +205,20 @@ impl House {
     /// Хозяин стоит справа от дома.
     pub fn owner_col(&self) -> i32 {
         self.cols + 1
+    }
+
+    /// Куст у стены, куст и дерево садика со столбцами от левого края корпуса.
+    pub fn plants(&self) -> Vec<(PlantKind, i32)> {
+        let mut out = Vec::new();
+        if self.big_bush != 0 {
+            let col = if self.big_bush < 0 { -1 } else { self.cols };
+            out.push((PlantKind::Bush, col));
+        }
+        if let Some(garden) = self.garden {
+            out.extend(garden.bush.map(|col| (PlantKind::Bush, col)));
+            out.extend(garden.tree);
+        }
+        out
     }
 
     fn cottage(&mut self, rng: &mut Rng, budget: i32, biome: Biome) {
@@ -483,9 +492,9 @@ impl House {
         };
         if rng.chance(if self.kind == Kind::Garden { 1.0 } else { 0.75 }) {
             let tree = if rng.chance(0.55) {
-                Tree::Apple
+                PlantKind::Apple
             } else {
-                Tree::Sakura
+                PlantKind::Sakura
             };
             garden.tree = Some((tree, far));
             if cols <= 3 {

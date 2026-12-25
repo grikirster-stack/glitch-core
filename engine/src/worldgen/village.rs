@@ -2,10 +2,10 @@
 
 use super::hidden::{self, Place, CAVE, HALF, ISLAND};
 use super::house::House;
-use super::{Area, Cell, World, H, W};
+use super::{Area, Cell, Sign, World, H, W};
 use crate::rng::Rng;
 use crate::terrain::tile::*;
-use alloc::vec::Vec;
+use alloc::{string::ToString, vec::Vec};
 
 const SALT: i64 = 0x6d75_7267;
 /// Улица — от -34 до 38 клеток от середины деревни.
@@ -23,8 +23,6 @@ pub struct Village {
     pub star: Cell,
     /// Пол норы разведчика.
     pub burrow: Area,
-    /// Лиана в нору, номер в World::lianas.
-    pub burrow_liana: usize,
 }
 
 /// Дом на своём месте. cell — левый нижний угол корпуса, ряд пола.
@@ -45,7 +43,13 @@ pub struct Lamp {
 pub struct Liana {
     pub top: Cell,
     pub len: i32,
+    /// Растение, с кроны которого она свисает. Без него держится за потолок.
+    pub anchor: Option<usize>,
 }
+
+/// Порядок первых лиан деревни: к звездочёту, два корешка, в нору.
+pub(super) const STAR_LIANA: usize = 0;
+pub(super) const BURROW_LIANA: usize = 3;
 
 impl World {
     pub(super) fn place_village(&mut self) {
@@ -154,8 +158,15 @@ impl World {
             x: star.x + 10,
             y: star.y,
         };
-        let burrow_liana = self.lianas.len();
         self.hang(well, floor - 4, bottom);
+        self.signs.push(Sign {
+            cell: Cell {
+                x: cx + 48,
+                y: floor - 1,
+            },
+            title: "Мурград".to_string(),
+            notice: "Деревня котиков «Мурград»".to_string(),
+        });
         self.village = Some(Village {
             place,
             cell,
@@ -167,7 +178,6 @@ impl World {
                 w: 13,
                 h: 1,
             },
-            burrow_liana,
         });
     }
 
@@ -324,11 +334,19 @@ impl World {
         self.protect(left, site.y, right - left + 1, 3);
     }
 
+    /// Ближе gap столбцов к площадке деревни.
+    pub(super) fn beside_village(&self, x: i32, gap: i32) -> bool {
+        self.village
+            .as_ref()
+            .is_some_and(|village| (x - village.cell.x).abs() < HALF + gap)
+    }
+
     /// Лиана от верхней клетки до ряда bottom, не включая его.
     pub(super) fn hang(&mut self, x: i32, top: i32, bottom: i32) {
-        self.lianas.push(Liana {
+        self.village_lianas.push(Liana {
             top: Cell { x, y: top },
             len: bottom - top,
+            anchor: None,
         });
     }
 }

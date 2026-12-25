@@ -4,10 +4,10 @@
 use super::hidden::HALF;
 use super::house::{House, Kind};
 use super::village::Lot;
-use super::{clamp, Cell, World, CAMP, H, SEA, W};
+use super::{clamp, Cell, Sign, World, CAMP, H, SEA, W};
 use crate::rng::Rng;
 use crate::terrain::{tile::*, Biome, WIDTH};
-use alloc::{vec, vec::Vec};
+use alloc::{string::ToString, vec, vec::Vec};
 
 const SALT: i64 = 0x4349_5459;
 /// Полуширина площади. От её краёв начинаются кварталы.
@@ -52,6 +52,12 @@ pub struct Cable {
     pub lever: Cell,
     pub ember: Cell,
     pub to_village: bool,
+}
+
+impl Cable {
+    pub fn ends(&self) -> (Cell, Cell) {
+        (self.pylons[0], self.pylons[self.pylons.len() - 1])
+    }
 }
 
 /// Отрезок улицы: первая клетка, направление и сколько клеток впереди.
@@ -263,7 +269,18 @@ impl World {
                 self.protect(lot, floor, b - a, 2);
                 city.lots.push((lot, lot + b - a));
                 match house.kind {
-                    Kind::Bakery => city.bakery = Some(self.houses.len()),
+                    Kind::Bakery => {
+                        city.bakery = Some(self.houses.len());
+                        self.signs.push(Sign {
+                            cell: Cell {
+                                x: lot,
+                                y: floor - 1,
+                            },
+                            title: "Пекарня".to_string(),
+                            notice: "Пекарня: печь внутри — мука, яйцо, вишни и уголь в пирог"
+                                .to_string(),
+                        });
+                    }
                     Kind::Hall => city.hall = Some(self.houses.len()),
                     _ => (),
                 }

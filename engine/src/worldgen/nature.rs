@@ -25,12 +25,6 @@ pub struct Murosaur {
 }
 
 impl World {
-    fn beside_village(&self, x: i32, gap: i32) -> bool {
-        self.village
-            .as_ref()
-            .is_some_and(|village| (x - village.cell.x).abs() < HALF + gap)
-    }
-
     pub(super) fn place_murosaur(&mut self) {
         if self.biome != Biome::Bones {
             return;
