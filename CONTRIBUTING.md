@@ -77,6 +77,7 @@
 | Баланс | `scripts/core/balance.gd` (только константы) |
 | Сеть | `scripts/autoload/net.gd`, `scripts/net/` |
 | Тесты и инструменты | `tools/` |
+| Ядро на Rust | `engine/`, `tools/*_reference.gd`, `tools/engine_check.py` |
 | Сборка и релиз | `.github/workflows/`, `export_presets.cfg` |
 
 ## Тесты
@@ -91,6 +92,18 @@
   на нагруженной машине кадры идут медленнее.
 - Тестовые сохранения и профиль изолированы (`scripts/core/test_env.gd`), параллельные
   прогоны не мешают друг другу.
+
+## Ядро на Rust
+
+Часть правил игры уже повторена в `engine/` ([ADR-037](docs/adr/0037-rust-engine.md)),
+и джоба «Ядро на Rust — сверка с Godot» сравнивает их на каждом PR. Список перенесённого —
+в [engine/README.md](engine/README.md).
+
+- Поменяли клетку, предмет, рецепт или число в `Balance` — обновите таблицы Rust в том же PR.
+  Код на Rust при этом писать не нужно:
+  `python3 -B tools/ci_tool.py res://tools/catalog_reference.gd -- --write`.
+- Поменяли само правило из списка — поправьте его и в Rust. Проверить одну систему:
+  `python3 -B tools/engine_check.py <система>`.
 
 ## Тексты для игрока
 
