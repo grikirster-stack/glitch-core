@@ -64,6 +64,8 @@ var walk_to: float = 0.0
 
 ## Игра с мячиком (ADR-022, § 9): подбежать к мячику на своей улице и отдать пас герою.
 var chaser: BallChaser = BallChaser.new()
+## Чары склянки зелья (ADR-029, § 25; null — он котик).
+var spell: NpcSpell = null
 ## Балкончик, на котором он стоит (мировые px: перила сверху, плита снизу); пусто — на улице.
 var balcony: Rect2 = Rect2()
 var rail_color: Color = Color.BLACK
@@ -268,7 +270,8 @@ func _draw() -> void:
 			false, swing)
 	if swing:
 		draw_set_transform(Vector2(0.0, -2.0))
-	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
+	if spell == null:   # заколдованного рисует NpcSpell
+		Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
 	if swing:
 		draw_set_transform(Vector2.ZERO)
 	if on_balcony_now():

@@ -189,6 +189,8 @@ var auto_steps: int = 0
 var _stun: float = 0.0
 var _hit_flash: float = 0.0
 var _shake: float = 0.0
+## Сколько секунд пасть ещё открыта: рычит (TrexRoar, ADR-029 § 26).
+var roar_t: float = 0.0
 var _noise_level: float = 0.0
 var _step_gap: float = 0.0
 ## Клавиша прошлого кадра: E срабатывает по фронту нажатия.
@@ -265,7 +267,8 @@ func _physics_process(delta: float) -> void:
 		_ball_tick(delta)
 		_squirrel_tick(delta)
 		_lizard_tick(delta)
-		_prank_tick()
+		_mix_tick(delta)
+		_prank_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -281,6 +284,7 @@ func _physics_process(delta: float) -> void:
 		_net_indoor_view()
 	_gift_tick(dt)   # подарок рассвета: часы игры героя — пауза между подарками (ADR-021, § 8)
 	_bird_tick(dt)   # перо ночной птицы: сколько герой ещё птичка (ADR-025)
+	_mix_hold()   # голова саламандры (§ 24): посреди лавы зелье не кончается
 	_mouse_tick(dt)   # мышиное зелье: сколько герой ещё мышка (ADR-029)
 	_salamander_tick(dt)   # огненное зелье: сколько герой ещё саламандра (ADR-029 § 14)
 	_penguin_tick(dt)   # ледяное зелье: сколько герой ещё пингвин (ADR-029 § 15)
@@ -289,7 +293,8 @@ func _physics_process(delta: float) -> void:
 	_ball_tick(dt)   # городское зелье: сколько герой ещё мячик (§ 18)
 	_squirrel_tick(dt)   # лесное зелье: сколько герой ещё белка и что она замечает (§ 21)
 	_lizard_tick(dt)   # песчаное зелье: сколько герой ещё ящерица и какие кости она чует (§ 22)
-	_prank_tick()   # брызги склянки (§ 19): кончилось превращение — кончился и короткий срок
+	_mix_tick(dt)   # смесь зелий (§ 24): что чует голова
+	_prank_tick(dt)   # чары склянки (§ 19) и смесь: кончилось превращение — кончились и они
 	invuln = maxf(0.0, invuln - dt)
 	blast_soft = maxf(0.0, blast_soft - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
@@ -299,6 +304,7 @@ func _physics_process(delta: float) -> void:
 	if _bird_splash_tuck > 0.0:
 		_bird_splash_tuck = maxf(0.0, _bird_splash_tuck - dt)
 	_stun = maxf(0.0, _stun - dt)
+	roar_t = maxf(0.0, roar_t - dt)
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
 	crouch = maxf(0.0, crouch - dt)
@@ -430,16 +436,16 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# На скате крыши скорость — вдоль ската: на крутой крыше котик идёт медленнее (ADR-026).
 	if on_slope and on_ground:
 		target_speed /= sqrt(1.0 + _slope_k * _slope_k)
-	if unseen():   # мышиное зелье (ADR-029): пока оно действует, мышка бежит быстрее котика
+	if mouse_t > 0.0:   # мышиное зелье (ADR-029): пока оно действует, мышка бежит быстрее котика
 		target_speed *= Balance.POTION_SPEED_K
 	var swimming: bool = in_water()
 	if swimming:
 		# Пингвин (ADR-029 § 15) в воде плывёт со скоростью шага по земле.
-		target_speed *= Balance.PENGUIN_SWIM_K if is_penguin() else minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
+		target_speed *= Balance.PENGUIN_SWIM_K if dives_free() else minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
 	# Лава вязкая: в ней еле идёшь и медленно тонешь (и она жжётся — выбирайся прыжком).
 	# Саламандра (ADR-029 § 14) в лаве плывёт, как котик в воде, и почти не теряет шага.
 	var lava_here: bool = in_lava()
-	var lava_swim: bool = lava_here and is_salamander()
+	var lava_swim: bool = lava_here and lavaproof()
 	if lava_here:
 		target_speed *= Balance.SALAMANDER_LAVA_K if lava_swim else 0.35
 	# Пингвин по земле ковыляет; по снегу он едет на пузе (ski_gear — санки), в воде плывёт.
@@ -504,6 +510,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 		if is_squirrel():
 			vel.y *= Balance.SQUIRREL_JUMP_K
 			_sq_from = _sq_branch
+		# Голова мячика (смесь зелий, § 24): прыжок с пола выше. С резины — нет: там и так выше.
+		if mix_head == PotionMix.BALL and spring <= 1.0:
+			vel.y *= Balance.MIX_BALL_K
 		if hop > 0.0:
 			vel.y = -hop
 			auto_steps += 1
@@ -934,14 +943,14 @@ func _drop_splash() -> void:
 ## В лапе перо (место предмета "wave:"): правая кнопка взмахивает им, куда бы ни смотрел курсор.
 func waves_in_hand() -> bool:
 	var st: ItemStack = inv.selected_stack()
-	return not st.is_empty() and DB.item_place(st.id).begins_with("wave:")
+	return not st.is_empty() and (DB.item_place(st.id).begins_with("wave:") or cures_in_hand())
 
 
 ## Взмах пером из лапы: перо потрачено, герой — птичка. Зовёт тот, кто считает героя.
 func _wave_feather() -> void:
 	if is_bird() or dead or editing:
 		return
-	if land_formed():   # два превращения разом не бывает (ADR-029 § 14)
+	if transformed():   # перо с зельем не смешать (ADR-029 § 24)
 		_two_forms()
 		return
 	_spend_hand()
@@ -1107,12 +1116,20 @@ func is_shaped() -> bool:
 ## Тени, ниндзя и дикий червь героя не замечают: он мышка и зелье ещё действует. Ночные
 ## птицы — видят.
 func unseen() -> bool:
-	return mouse_t > 0.0
+	return mouse_t > 0.0 or mix_head == PotionMix.MOUSE
 
 
 ## Форма героя для пакетов сети. Превращение со сроком от брызг склянки (§ 19) — ещё и с битом
-## NetCodec.FORM_SHORT: срок у него короткий.
+## NetCodec.FORM_SHORT: он заколдован. Смесь зелий (§ 24) — с головой в трёх старших битах.
 func net_form() -> int:
+	var form: int = _body_form()
+	if mix_head != 0 and form_left() > 0.0:
+		form |= PotionMix.head_code(body_kind(), mix_head) << NetCodec.FORM_HEAD_SHIFT
+	return form
+
+
+## То же без головы смеси.
+func _body_form() -> int:
 	var short: int = NetCodec.FORM_SHORT if prank_short else 0
 	if mouse_t > 0.0:
 		return FORM_MOUSE | short
@@ -1150,6 +1167,8 @@ func wave_kind() -> String:
 	var st: ItemStack = inv.selected_stack()
 	if st.is_empty():
 		return ""
+	if cures_in_hand():
+		return "cure"
 	# Без сборки строк: кнопки телефона спрашивают это каждый кадр.
 	match DB.item_place(st.id):
 		"wave:bird":
@@ -1176,6 +1195,8 @@ func wave_kind() -> String:
 ## Правая кнопка с пером или зельем в лапе: взмахнуть или выпить.
 func _wave_hand() -> void:
 	match wave_kind():
+		"cure":
+			_eat_cure()
 		"bird":
 			_wave_feather()
 		"mouse":
@@ -1199,15 +1220,12 @@ func _wave_hand() -> void:
 ## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
 func drinks_in_hand() -> bool:
 	var k: String = wave_kind()
-	return k != "" and k != "bird"
+	return k != "" and k != "bird" and k != "cure"
 
 
 ## Выпить зелье из лапы: зелье потрачено, герой — мышка. Зовёт тот, кто считает героя.
 func _drink_potion() -> void:
-	if is_shaped() or dead or editing:
-		return
-	if land_formed():   # два превращения разом не бывает (ADR-029 § 14)
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.MOUSE):
 		return
 	_spend_hand()
 	mouse_begin()
@@ -1316,11 +1334,19 @@ func _mouse_tick(dt: float) -> void:
 ## Владелец входит в «мышку без срока» по слову хоста, а растёт сам: пока хост не узнал об
 ## этом из его ввода, форма в пакетах ещё прежняя — её не слушаем.
 func _net_apply_form(form: int) -> void:
-	# Бит FORM_SHORT (§ 19): превращение от брызг склянки — срок короткий, его и считаем.
+	# Бит FORM_SHORT (§ 19): превращение от брызг склянки — срок у чар свой, его и считаем.
 	var short: bool = (form & NetCodec.FORM_SHORT) != 0
+	var head: int = (form & NetCodec.FORM_HEAD_MASK) >> NetCodec.FORM_HEAD_SHIFT
 	form = form & NetCodec.FORM_MASK
 	var t: float = Balance.PRANK_TIME if short else Balance.POTION_TIME
 	prank_short = short and form != 0
+	# Смесь зелий (§ 24): тело прежнее, а голова сменилась — срок у хоста пошёл заново.
+	var kind: int = int(PotionMix.FORM_BODIES.get(form, 0))
+	head = PotionMix.head_of(kind, head)
+	if head != mix_head:
+		_set_head(head)
+		if head != 0 and body_kind() == kind and form_left() > 0.0:
+			_become(kind, t)
 	var was: int = _net_form
 	_net_form = form
 	# Зелья краёв (ADR-029 § 14–15): срок и выход из лавы или воды решает хост — форма из пакета
@@ -1441,6 +1467,10 @@ func recipe_book() -> int:
 ## счётом, шестой — салют. Птичий альбом (BirdAlbum): птица края, пойманная сачком, — как
 ## превращение пером (_album_note). Мастерская профиль не трогает.
 func album_granted(album: int, value: int) -> void:
+	if album == NetCodec.ALBUM_CURE:   # не альбом: из чего герою клиента делать «Расколдунчик» (§ 24)
+		if value >= 0 and value < PotionMix.CURES.size():
+			cure_item = int(PotionMix.CURES[value])
+		return
 	if (album != NetCodec.ALBUM_RECIPES and album != NetCodec.ALBUM_BIRDS) or not _net_view() or Game.creative:
 		return
 	if value < 0 or value >= Biomes.ORDER.size():
@@ -1490,7 +1520,7 @@ var salamander_turns: int = 0
 const FIRE_COLOR: Color = Color(1.0, 0.66, 0.4)
 const FIRE_GO: String = "Ты саламандра! Лава не жжётся: ныряй, плавай и копай под ней. Полминуты."   # i18n: таблица
 const FIRE_HOT: String = "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."   # i18n: таблица
-const TWO_FORMS: String = "Сначала пусть кончится зелье: два превращения разом не бывает."   # i18n: таблица
+const TWO_FORMS: String = "Перо с зельем не смешать: сначала стань котиком."   # i18n: таблица
 ## Форма героя в пакетах сети: FORM_SALAMANDER — саламандра по зелью, FORM_HOT — без срока, в лаве.
 const FORM_SALAMANDER: int = 3
 const FORM_HOT: int = 4
@@ -1501,31 +1531,21 @@ func is_salamander() -> bool:
 	return salamander_t > 0.0 or salamander_hot
 
 
-## Котик хоть как-то превращён — птичка, мышка или зельем края: второе превращение не начнётся.
+## Котик хоть как-то превращён — птичка, мышка или зельем края: второе зелье смешается (§ 24).
 ## Лапы у саламандры, пингвина, крота и белки работают (is_shaped — нет): копать — их дело.
 func transformed() -> bool:
 	return is_shaped() or land_formed()
 
 
-## Превращён зельем края (саламандра, пингвин, крот, белка, ящерица): лапы работают, но второе
-## зелье и перо не идут.
+## Превращён зельем края (саламандра, пингвин, крот, белка, ящерица): лапы работают.
 func land_formed() -> bool:
 	return is_salamander() or is_penguin() or is_mole() or is_squirrel() or is_lizard()
 
 
-## Второе превращение не начнётся, пока не кончилось первое: сказать почему — значком того
-## зелья, что действует.
+## Перо с зельем не смешать: сказать это значком того зелья, что действует.
 func _two_forms() -> void:
-	if is_penguin():
-		_notify(TWO_FORMS, ICE_COLOR, IDs.I.ICE_POTION)
-	elif is_mole():
-		_notify(TWO_FORMS, MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
-	elif is_squirrel():
-		_notify(TWO_FORMS, SQUIRREL_COLOR, IDs.I.FOREST_POTION)
-	elif is_lizard():
-		_notify(TWO_FORMS, LIZARD_COLOR, IDs.I.SAND_POTION)
-	else:
-		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
+	var potion: int = PotionMix.potion_of(body_kind())
+	_notify(TWO_FORMS, DB.item_color(potion), potion)
 
 
 ## Середина героя — в лаве.
@@ -1546,10 +1566,7 @@ func head_in_lava() -> bool:
 
 ## Выпить огненное зелье из лапы: зелье потрачено, герой — саламандра. Зовёт тот, кто считает героя.
 func _drink_fire() -> void:
-	if dead or editing:
-		return
-	if transformed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.FIRE):
 		return
 	_spend_hand()
 	salamander_begin()
@@ -1667,10 +1684,7 @@ func is_penguin() -> bool:
 
 ## Выпить ледяное зелье из лапы: зелье потрачено, герой — пингвин. Зовёт тот, кто считает героя.
 func _drink_ice() -> void:
-	if dead or editing:
-		return
-	if transformed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.ICE):
 		return
 	_spend_hand()
 	penguin_begin()
@@ -1771,10 +1785,7 @@ func is_mole() -> bool:
 
 ## Выпить горное зелье из лапы: зелье потрачено, герой — крот. Зовёт тот, кто считает героя.
 func _drink_mole() -> void:
-	if dead or editing:
-		return
-	if transformed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.MOLE):
 		return
 	_spend_hand()
 	mole_begin()
@@ -1895,10 +1906,7 @@ func is_snail() -> bool:
 
 ## Выпить грибное зелье из лапы: зелье потрачено, герой — улитка. Зовёт тот, кто считает героя.
 func _drink_snail() -> void:
-	if is_shaped() or dead or editing:
-		return
-	if land_formed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.SNAIL):
 		return
 	_spend_hand()
 	snail_begin()
@@ -1967,7 +1975,8 @@ func _snail_tick(dt: float) -> void:
 ## «вверх» у стены), S — вниз; от стены — отцепиться. Под потолком с «вверх» или со стены —
 ## держится за потолок и ползёт по нему; S — отцепиться. Пока держится, вниз не тянет.
 func _snail_crawl(move_dir: float, up_held: bool) -> void:
-	var sp: float = SPEED * Balance.SNAIL_SPEED_K
+	# Улитка не прыгает: голова мячика (§ 24) вместо прыжка делает её быстрее.
+	var sp: float = SPEED * Balance.SNAIL_SPEED_K * (Balance.MIX_BALL_K if mix_head == PotionMix.BALL else 1.0)
 	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
 	var wall: int = 0
 	if touching_wall(1) and (move_dir > 0.01 or (_snail_wall == 1 and move_dir > -0.01)):
@@ -2063,10 +2072,7 @@ func is_ball() -> bool:
 
 ## Выпить городское зелье из лапы: зелье потрачено, герой — мячик. Зовёт тот, кто считает героя.
 func _drink_ball() -> void:
-	if is_shaped() or dead or editing:
-		return
-	if land_formed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.BALL):
 		return
 	_spend_hand()
 	ball_begin()
@@ -2315,10 +2321,7 @@ func is_squirrel() -> bool:
 
 ## Выпить лесное зелье из лапы: зелье потрачено, герой — белка. Зовёт тот, кто считает героя.
 func _drink_squirrel() -> void:
-	if dead or editing:
-		return
-	if transformed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.SQUIRREL):
 		return
 	_spend_hand()
 	squirrel_begin()
@@ -2650,7 +2653,7 @@ func _squirrel_marks_show() -> void:
 ## Метки: над тем, что белка заметила в кадре, покачивается значок плода; за краем экрана — стрелка
 ## у края к ближнему месту с шишками и к ближнему с грибами, рядом со стрелкой — значок.
 func _draw_squirrel_marks() -> void:
-	if not is_squirrel() or not PixelCanvas.can_draw():
+	if (not is_squirrel() and mix_head != PotionMix.SQUIRREL) or not PixelCanvas.can_draw():
 		return
 	var xf: Transform2D = get_viewport().get_canvas_transform()
 	var zoom: float = maxf(xf.get_scale().x, 0.01)
@@ -2740,10 +2743,7 @@ func head_in_sand() -> bool:
 
 ## Выпить песчаное зелье из лапы: зелье потрачено, герой — ящерица. Зовёт тот, кто считает героя.
 func _drink_lizard() -> void:
-	if dead or editing:
-		return
-	if transformed():
-		_two_forms()
+	if dead or editing or _drink_mix(PotionMix.TREX):
 		return
 	_spend_hand()
 	lizard_begin()
@@ -2917,59 +2917,370 @@ func _sand_swim(dt: float, move_dir: float, up_held: bool, jump_fresh: bool) -> 
 # --- Розыгрыш: склянка зелья (ADR-029 § 19, этап К4) ------------------------------------
 ## Сколько раз этого героя облили зельем из склянки (сценарии).
 var pranks_got: int = 0
-## Превращён брызгами склянки: срок короткий (Balance.PRANK_TIME). Владельцу и марионеткам он
-## идёт битом NetCodec.FORM_SHORT байта формы — их плашка и мигание считают тот же срок.
+## Заколдован: превращён брызгами склянки. Чары держатся Balance.PRANK_TIME секунд или пока он не
+## съест «Расколдунчик» (§ 24). Владельцу и марионеткам это идёт битом NetCodec.FORM_SHORT байта
+## формы — их плашка и мигание считают тот же срок.
 var prank_short: bool = false
 ## Кем становится облитый зельем края — словом для строки «ты …» (переводит получатель).
 # i18n: таблица
 const PRANK_FORMS: Dictionary = {IDs.I.MOUSE_POTION: "мышка", IDs.I.FIRE_POTION: "саламандра",
 		IDs.I.ICE_POTION: "пингвин", IDs.I.MOUNTAIN_POTION: "крот", IDs.I.MUSHROOM_POTION: "улитка",
 		IDs.I.CITY_POTION: "мячик", IDs.I.FOREST_POTION: "белка", IDs.I.SAND_POTION: "ящерица"}
-const PRANK_GOT: String = "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
-const PRANK_GOT_ANON: String = "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
+const PRANK_GOT: String = "Розыгрыш от {nick}: брызги зелья — и ты {form}!"   # i18n: таблица
+const PRANK_GOT_ANON: String = "Розыгрыш: брызги зелья — и ты {form}!"   # i18n: таблица
+const PRANK_MIX: String = "Розыгрыш от {nick}: зелья смешались — ты {form}! {gift}"   # i18n: таблица
 
 
-## Брызги склянки с зельем potion задели героя: он превращается на Balance.PRANK_TIME секунд, как от
-## выпитого зелья, и слышит, кто его разыграл (by — кто бросил). Зовёт тот, кто считает мир
-## (склянка у хоста). Уже превращённого, спящего, едущего и героя в гостях брызги не берут —
-## два превращения разом не бывает. Возвращает, превратился ли.
+## Брызги склянки с зельем potion задели героя: он заколдован — превращён, пока не съест
+## «Расколдунчик» или не выйдет срок (Balance.PRANK_TIME), — и слышит, кто его разыграл (by — кто
+## бросил). Уже превращённому второе зелье достаётся наполовину: телу или голове (mix_in). Зовёт
+## тот, кто считает мир (склянка у хоста). Птичку, спящего, едущего и героя в гостях брызги не
+## берут. Возвращает, превратился ли.
 func splashed(potion: int, by: Node2D) -> bool:
-	if dead or sleeping or editing or indoors() or transformed() or riding >= 0 or net_ride:
+	if dead or sleeping or editing or indoors() or is_bird() or riding >= 0 or net_ride:
 		return false
-	var t: float = Balance.PRANK_TIME
-	match potion:
-		IDs.I.MOUSE_POTION:
-			mouse_begin(t)
-		IDs.I.FIRE_POTION:
-			salamander_begin(t)
-		IDs.I.ICE_POTION:
-			penguin_begin(t)
-		IDs.I.MOUNTAIN_POTION:
-			mole_begin(t)
-		IDs.I.MUSHROOM_POTION:
-			snail_begin(t)
-		IDs.I.CITY_POTION:
-			ball_begin(t)
-		IDs.I.FOREST_POTION:
-			squirrel_begin(t)
-		IDs.I.SAND_POTION:
-			lizard_begin(t)
-	if not transformed():
+	var kind: int = PotionMix.kind_of(potion)
+	if kind == 0:
 		return false
+	var fresh: bool = not cursed()
+	if transformed():
+		if not mix_in(kind, Balance.PRANK_TIME):
+			return false
+	else:
+		_become(kind, Balance.PRANK_TIME)
 	prank_short = true
 	pranks_got += 1
 	var who: String = String(by.get("nick")) if by != null and is_instance_valid(by) else ""
-	var args: Dictionary = {"nick": who, "form": Tr.word(String(PRANK_FORMS.get(potion, ""))), "s": int(t)}
-	_notify(Tr.pack(PRANK_GOT if who != "" else PRANK_GOT_ANON, args), DB.item_color(potion), Brew.flask_of(potion))
+	var line: String = ""
+	if mix_head != 0:
+		line = Tr.pack(PRANK_MIX if who != "" else MIX_GO, _mix_words({"nick": who}))
+		_mix_sound()
+	else:
+		var form: String = Tr.word(String(PRANK_FORMS.get(potion, "")))
+		line = Tr.pack(PRANK_GOT if who != "" else PRANK_GOT_ANON, {"nick": who, "form": form})
+	_notify(line, DB.item_color(potion), Brew.flask_of(potion))
+	if fresh or cure_item == 0:
+		_pick_cure()
+		_notify(Tr.pack(CURE_HOW, {"what": Tr.word(DB.item_name(cure_item), true), "n": Balance.CURE_PARTS,
+				"s": int(Balance.PRANK_TIME)}), CURE_COLOR, IDs.I.CURE_CANDY)
 	return true
 
 
-## Превращение от брызг кончилось (или стало «без срока» — мышка в тесноте): короткого срока
-## больше нет, следующее выпитое зелье — на полный.
-func _prank_tick() -> void:
-	if prank_short and not (mouse_t > 0.0 or salamander_t > 0.0 or penguin_t > 0.0 or mole_t > 0.0 \
-			or snail_t > 0.0 or ball_t > 0.0 or squirrel_t > 0.0 or lizard_t > 0.0):
+## Превращение кончилось (или стало «без срока» — мышка в тесноте): чар и головы смеси больше нет.
+func _prank_tick(dt: float = 0.0) -> void:
+	if form_left() <= 0.0:
 		prank_short = false
+		if mix_head == PotionMix.ICE:
+			air = max_air()   # голова пингвина ушла под водой — воздух котику полный, как у пингвина
+		_set_head(0)
+		return
+	# Герою клиента — из чего его «Расколдунчик»: повтор — для вошедшего в игру уже заколдованным.
+	if prank_short and net_role == NetRole.PROXY and cure_item != 0:
+		_cure_say_t -= dt
+		if _cure_say_t <= 0.0:
+			_cure_say_t = Balance.CURE_SAY_GAP
+			Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_album(global_position, NetCodec.ALBUM_CURE,
+					PotionMix.CURES.find(cure_item)), peer_id)
+
+
+# --- Смесь зелий и «Расколдунчик» (ADR-029 § 24) ----------------------------------------
+## Голова смеси — вид второго зелья (PotionMix, 1…8), 0 — превращение обычное. Тело — то
+## превращение, чей срок идёт; голова кончается вместе с ним.
+var mix_head: int = 0
+## Какой исход смеси взять (номер в PotionMix.ways) вместо случайного: −1 — случайный (сценарии).
+var mix_pick: int = -1
+## Сколько раз зелья смешались и сколько раз герой расколдовался сам (сценарии).
+var mixes: int = 0
+var cures: int = 0
+## Из чего заколдованному делать «Расколдунчик» (одно из PotionMix.CURES). Верно, пока cursed().
+var cure_item: int = 0
+var _cure_say_t: float = 0.0
+const CURE_COLOR: Color = Color(1.0, 0.72, 0.88)
+const MIX_GO: String = "Зелья смешались — ты {form}! {gift}"   # i18n: таблица
+const MIX_SAME: String = "Это зелье на тебе уже есть. Возьми другое — смешаются!"   # i18n: таблица
+const MIX_TIGHT: String = "Здесь зелья не смешать: выберись на простор."   # i18n: таблица
+const CURE_HOW: String = "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"   # i18n: таблица
+const CURE_DONE: String = "Ням! Чары рассеялись!"   # i18n: таблица
+const CURE_LAVA: String = "Сначала выберись из лавы: котику в ней горячо!"   # i18n: таблица
+
+
+## Заколдован склянкой: расколдует «Расколдунчик».
+func cursed() -> bool:
+	return prank_short
+
+
+## Чьё тело сейчас у героя (PotionMix; и «без срока»), 0 — котик или птичка.
+func body_kind() -> int:
+	if is_mouse():
+		return PotionMix.MOUSE
+	if is_salamander():
+		return PotionMix.FIRE
+	if is_penguin():
+		return PotionMix.ICE
+	if is_mole():
+		return PotionMix.MOLE
+	if is_snail():
+		return PotionMix.SNAIL
+	if is_ball():
+		return PotionMix.BALL
+	if is_squirrel():
+		return PotionMix.SQUIRREL
+	return PotionMix.TREX if is_lizard() else 0
+
+
+## Сколько секунд превращению осталось (0 — не превращён или без срока).
+func form_left() -> float:
+	return maxf(maxf(maxf(mouse_t, salamander_t), maxf(penguin_t, mole_t)),
+			maxf(maxf(snail_t, ball_t), maxf(squirrel_t, lizard_t)))
+
+
+## Тому же превращению — другой срок (кукла жителя, NpcSpell): ничего не начинается заново.
+func set_form_left(seconds: float) -> void:
+	match body_kind():
+		PotionMix.MOUSE:
+			mouse_t = seconds
+		PotionMix.FIRE:
+			salamander_t = seconds
+		PotionMix.ICE:
+			penguin_t = seconds
+		PotionMix.MOLE:
+			mole_t = seconds
+		PotionMix.SNAIL:
+			snail_t = seconds
+		PotionMix.BALL:
+			ball_t = seconds
+		PotionMix.SQUIRREL:
+			squirrel_t = seconds
+		PotionMix.TREX:
+			lizard_t = seconds
+
+
+## Лава не жжётся, и в ней плывут: саламандра или её голова.
+func lavaproof() -> bool:
+	return is_salamander() or mix_head == PotionMix.FIRE
+
+
+## Под водой воздух не кончается, плывёт быстро: пингвин или его голова.
+func dives_free() -> bool:
+	return is_penguin() or mix_head == PotionMix.ICE
+
+
+func _become(kind: int, seconds: float) -> void:
+	match kind:
+		PotionMix.MOUSE:
+			mouse_begin(seconds)
+		PotionMix.FIRE:
+			salamander_begin(seconds)
+		PotionMix.ICE:
+			penguin_begin(seconds)
+		PotionMix.MOLE:
+			mole_begin(seconds)
+		PotionMix.SNAIL:
+			snail_begin(seconds)
+		PotionMix.BALL:
+			ball_begin(seconds)
+		PotionMix.SQUIRREL:
+			squirrel_begin(seconds)
+		PotionMix.TREX:
+			lizard_begin(seconds)
+
+
+## Сразу котик, что бы на нём ни было, — кроме птички. Погиб, ушёл в редактор карты, меняет тело.
+func _reset_forms() -> void:
+	mouse_reset()
+	salamander_reset()
+	penguin_reset()
+	mole_reset()
+	snail_reset()
+	ball_reset()
+	squirrel_reset()
+	lizard_reset()
+
+
+func _set_head(kind: int) -> void:
+	if kind == mix_head:
+		return
+	if mix_head == PotionMix.SQUIRREL:
+		_squirrel_let_go()
+	if kind == PotionMix.SQUIRREL:
+		_sq_known.clear()
+		_sq_sense_t = 0.0
+	mix_head = kind
+	queue_redraw()
+
+
+## Второе зелье (kind) на уже превращённом: достаётся телу или голове — случайно. Тело меняется,
+## только если новому хватит места, а в лаве одна из половин обязана быть саламандрой. Срок —
+## заново, seconds. false — смешать нечего или негде.
+func mix_in(kind: int, seconds: float) -> bool:
+	var body_was: int = body_kind()
+	var fits: Array = []
+	for way in PotionMix.ways(body_was, mix_head, kind):
+		if int(way[0]) != body_was and not cat_fits():
+			continue
+		if touches_lava() and not way.has(PotionMix.FIRE):
+			continue
+		fits.append(way)
+	if fits.is_empty():
+		return false
+	var way_now: Array = fits[clampi(mix_pick, 0, fits.size() - 1) if mix_pick >= 0 else randi() % fits.size()]
+	var body_now: int = int(way_now[0])
+	if body_now != body_was:
+		_reset_forms()
+	_set_head(int(way_now[1]))
+	_become(body_now, seconds)
+	if body_now != body_was:
+		_soft_fall = not on_ground   # улитка на стене, мячик в прыжке: сменил тело — сядет мягко
+	mixes += 1
+	return true
+
+
+## Зелье kind выпито уже превращённым: смешать. true — с зельем разобрались (смешали или сказали,
+## почему нельзя), false — герой не превращён, пить как обычно.
+func _drink_mix(kind: int) -> bool:
+	if not transformed():
+		return false
+	if is_bird():
+		return true
+	var potion: int = PotionMix.potion_of(kind)
+	var color: Color = DB.item_color(potion)
+	if PotionMix.ways(body_kind(), mix_head, kind).is_empty():
+		_notify(MIX_SAME, color, potion)
+		return true
+	if not mix_in(kind, Balance.PRANK_TIME if cursed() else Balance.POTION_TIME):
+		_notify(MIX_TIGHT, color, potion)
+		return true
+	_spend_hand()
+	_mix_sound()
+	_notify(Tr.pack(MIX_GO, _mix_words({})), color, potion)
+	return true
+
+
+func _mix_words(args: Dictionary) -> Dictionary:
+	args["form"] = PotionMix.name_pack(body_kind(), mix_head)
+	args["gift"] = Tr.word(String(PotionMix.gift(mix_head, mix_voice())))
+	return args
+
+
+## Есть ли в смеси тирекс: он рычит — «РЫК [Q]» вместо импульса (§ 26). Целая ящерица не рычит.
+func roars() -> bool:
+	return mix_head == PotionMix.TREX or (mix_head != 0 and is_lizard())
+
+
+## Голос смеси — что делает её Q: PotionMix.TREX — рык, FIRE и ICE — чих (§ 27), 0 — обычный импульс.
+## Тирекс громче всех; из огня и льда чихает голова.
+func mix_voice() -> int:
+	if mix_head == 0:
+		return 0
+	if roars():
+		return PotionMix.TREX
+	for kind in [mix_head, body_kind()]:
+		if kind == PotionMix.FIRE or kind == PotionMix.ICE:
+			return kind
+	return 0
+
+
+## Смесь слышно: тирекс рычит басом, остальные мяукают чужим голосом.
+func _mix_sound() -> void:
+	var trex: bool = roars()
+	if trex:
+		roar_t = TrexRoar.TIME
+	_sfx_here("cat_meow", -3.0 if trex else -8.0, 0.5 if trex else 1.7)
+
+
+## Голова саламандры посреди лавы: зелье ждёт берега — котик иначе очутился бы в лаве. Считает тот,
+## кто ведёт срок.
+func _mix_hold() -> void:
+	if mix_head != PotionMix.FIRE or net_role == NetRole.OWNER or net_role == NetRole.PUPPET or not touches_lava():
+		return
+	var left: float = form_left()
+	if left > 0.0 and left < Balance.MIX_LAVA_HOLD:
+		_become(body_kind(), Balance.MIX_LAVA_HOLD)
+
+
+## Чутьё головы: крот — руда, белка — шишки и грибы, тирекс — кости (как у целых зверей).
+func _mix_tick(dt: float) -> void:
+	if mix_head == 0 or form_left() <= 0.0:
+		return
+	match mix_head:
+		PotionMix.MOLE:
+			_mole_sense_t -= dt
+			if _mole_sense_t <= 0.0:
+				_mole_sense_t = Balance.MOLE_SENSE_PERIOD
+				_mole_sense()
+		PotionMix.TREX:
+			_lz_sense_t -= dt
+			if _lz_sense_t <= 0.0:
+				_lz_sense_t = Balance.LIZARD_SENSE_PERIOD
+				_lizard_sense()
+		PotionMix.SQUIRREL:
+			_sq_sense_t -= dt
+			if _sq_sense_t <= 0.0 and net_role != NetRole.PUPPET:
+				_sq_sense_t = Balance.SQUIRREL_SENSE_PERIOD
+				_squirrel_sense()
+			if _net_view():
+				_squirrel_marks_show()
+
+
+## Из чего заколдованному делать «Расколдунчик»: то, что лежит в земле рядом и чего в рюкзаке ещё не
+## хватает, — сбегать и накопать; такого нет — что лежит рядом; и его нет — что уже есть; иначе
+## камень. Решает тот, кто считает мир.
+func _pick_cure() -> void:
+	var found: Dictionary = {}
+	var c: Vector2i = World.world_to_cell(global_position)
+	var r: int = Balance.CURE_REACH
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var cell: Vector2i = c + Vector2i(dx, dy)
+			var id: int = DB.tile_drop(World.get_tile_v(cell))
+			if PotionMix.CURES.has(id) and World.is_explored(cell) and not World.is_protected(cell):
+				found[id] = int(found.get(id, 0)) + 1
+	var near: Array = PotionMix.CURES.filter(func(id: int) -> bool: return int(found.get(id, 0)) >= Balance.CURE_PARTS)
+	var lacking: Array = near.filter(func(id: int) -> bool: return inv.count_of(id) < Balance.CURE_PARTS)
+	var bagged: Array = PotionMix.CURES.filter(func(id: int) -> bool: return inv.count_of(id) >= Balance.CURE_PARTS)
+	var pool: Array = [IDs.I.STONE]
+	for group in [bagged, near, lacking]:
+		if not group.is_empty():
+			pool = group
+	cure_item = int(pool[randi() % pool.size()])
+	_cure_say_t = 0.0
+
+
+## В лапе «Расколдунчик», а герой заколдован: правая кнопка его съест — где бы ни был курсор.
+func cures_in_hand() -> bool:
+	return cursed() and inv.selected_stack().id == IDs.I.CURE_CANDY
+
+
+## Съесть «Расколдунчик»: чары спадают сразу, даже если котик сыт.
+func _eat_cure() -> void:
+	if not cures_in_hand() or dead:
+		return
+	if mix_head == PotionMix.FIRE and not is_salamander() and touches_lava():
+		_notify(CURE_LAVA, FIRE_COLOR, IDs.I.CURE_CANDY)
+		return
+	inv.remove_at(inv.selected, 1)
+	PlayDiary.act(self, "eat", IDs.I.CURE_CANDY)
+	cures += 1
+	_sfx_here("pickup", -6.0, 1.5)
+	_notify(CURE_DONE, CURE_COLOR, IDs.I.CURE_CANDY)
+	match body_kind():
+		PotionMix.MOUSE:
+			mouse_over()
+		PotionMix.FIRE:
+			salamander_over()
+		PotionMix.ICE:
+			penguin_over()
+		PotionMix.MOLE:
+			mole_over()
+		PotionMix.SNAIL:
+			snail_over()
+		PotionMix.BALL:
+			ball_over()
+		PotionMix.SQUIRREL:
+			squirrel_over()
+		PotionMix.TREX:
+			lizard_over()
+	_prank_tick()
 
 
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
@@ -2989,14 +3300,8 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		return
 	if on:
 		bird_end()
-		mouse_reset()
-		salamander_reset()
-		penguin_reset()
-		mole_reset()
-		snail_reset()
-		ball_reset()
-		squirrel_reset()
-		lizard_reset()
+		_reset_forms()
+		_prank_tick()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -3850,7 +4155,7 @@ func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 		vel.y = JUMP_VELOCITY * 0.85
 		return
 	# Пингвин (ADR-029 § 15) ныряет и всплывает быстрее; срок вышел под водой — всплывает сам.
-	var k: float = Balance.PENGUIN_DIVE_K if is_penguin() else Perks.swim_k(perks)
+	var k: float = Balance.PENGUIN_DIVE_K if dives_free() else Perks.swim_k(perks)
 	var target: float = SWIM_SINK
 	if penguin_wet:
 		target = -SWIM_UP * k if head_in_water() else 0.0
@@ -3868,7 +4173,7 @@ func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 func _tick_air(dt: float) -> void:
 	if dead:
 		return
-	if is_penguin():   # пингвину под водой воздуха хватает (ADR-029 § 15)
+	if dives_free():   # пингвину под водой воздуха хватает (ADR-029 § 15)
 		air = max_air()
 		_drown_t = 0.0
 		_air_warned = false
@@ -3904,7 +4209,7 @@ var _lava_said: float = -1.0e9
 func _tick_lava(dt: float) -> void:
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
 	# Карта домика лежит и над лавой — там не жжёт; саламандру лава не жжёт совсем (ADR-029 § 14).
-	if dead or here != IDs.T.LAVA or indoors() or is_salamander():
+	if dead or here != IDs.T.LAVA or indoors() or lavaproof():
 		_lava_t = Balance.LAVA_BITE_GAP           # новая лава обожжёт сразу
 		return
 	if _net_view() and not Game.creative and absf(Game.game_time - _lava_said) >= Balance.LAVA_WARN_GAP:
@@ -4044,7 +4349,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	# Улитка падает на домик (ADR-029 § 17), мячик отскакивает (§ 18), белка — на пушистый хвост
 	# (§ 21) — и котик, у которого зелье кончилось на стене, на потолке, в прыжке или на ели,
 	# садится так же мягко.
-	if is_snail() or is_ball() or is_squirrel() or _soft_fall:
+	if is_snail() or is_ball() or is_squirrel() or _soft_fall or mix_head == PotionMix.SNAIL or mix_head == PotionMix.BALL:
 		_soft_fall = false
 		return
 	# Взрывная волна (ADR-035): взрыв не ранит — после неё котик садится мягко с любой высоты.
@@ -5354,16 +5659,38 @@ func _handle_input(dt: float) -> void:
 			inv.selected = 9
 
 	# Птичка (ADR-025) летает и может сбросить плюх, но не копает, не строит и не даёт
-	# обычный импульс. У мышки и других форм остаются свои движения, не действия лапами.
+	# обычный импульс. У мышки, улитки и мячика — свои движения, не действия лапами; но заколдованный
+	# (§ 24) копает и бросает, иначе «Расколдунчик» ему не собрать.
 	if is_shaped():
-		_drop_world_aim()
+		var paws: bool = not is_bird() and net_role != NetRole.OWNER and riding < 0 and not net_ride \
+				and house == null and not _end_screen_open() and not _ui_blocking() and not _pointer_on_hud()
+		var works: bool = paws and cursed()
+		var held: bool = _place_cd > 0.0   # до _drop_world_aim: она забывает нажатие
+		if works:
+			var at: Vector2 = _mouse_pos()
+			building_cell = _aim_cell(at)
+			_pointer_actions(dt, at, World.world_to_cell(at), building_cell, at.distance_to(global_position) <= REACH)
+		else:
+			_drop_world_aim()
 		if splash_mode and fresh_splash and _bird_splash_cd <= 0.0 and not editing \
 				and not _ui_blocking() and not _end_screen_open():
 			_drop_splash()
+		# Рык и чих — не лапами: мышка, улитка и мячик с чужой головой умеют их тоже (§ 26, 27).
+		if mix_voice() != 0 and _key(KEY_Q) and emp_cd <= 0.0 and net_role != NetRole.OWNER and riding < 0 and not net_ride \
+				and house == null and not editing and not _ui_blocking() and not _end_screen_open():
+			_empulse()
 		# Правая кнопка зажата с самого взмаха: когда перо погаснет, это не новое нажатие —
 		# второе перо само не взмахнёт и блок не встанет.
-		if _mouse_raw(MOUSE_BUTTON_RIGHT):
-			_place_cd = 0.16
+		if not works:
+			var pressed: bool = _mouse_raw(MOUSE_BUTTON_RIGHT)
+			var fresh_press: bool = pressed and not held
+			if pressed:
+				_place_cd = 0.16
+			elif not is_bird():
+				_place_cd = 0.0
+			# Выпил сам: лапки заняты, но второе зелье выпить можно — смешаются.
+			if fresh_press and paws and waves_in_hand():
+				_wave_hand()
 		task_progress = 0.0
 		_e_took = false
 		_e_used = false
@@ -5533,6 +5860,13 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 				_throw_flask(mouse)
 			else:
 				_throw_star(mouse)
+	elif rmb and is_shaped():
+		# Заколдованная мышка, улитка или мячик: блоки не ставит, но плод съест.
+		var first_bite: bool = _place_cd == 0.0
+		_place_cd = 0.16
+		var bite: int = inv.selected_stack().id
+		if first_bite and DB.item_food(bite) > 0.0:
+			_eat(bite, DB.item_food(bite))
 	elif rmb:
 		var fresh: bool = _place_cd == 0.0   # первый кадр нажатия: поворот — только по нему
 		_place_cd -= dt
@@ -5637,7 +5971,7 @@ var _e_mute: bool = false
 ## (_use_step).
 func _mouse_down(btn: int) -> bool:
 	var down: bool = _mouse_raw(btn)
-	if btn == MOUSE_BUTTON_RIGHT and net_role != NetRole.PROXY and net_role != NetRole.PUPPET:
+	if btn == MOUSE_BUTTON_RIGHT and net_role != NetRole.PROXY and net_role != NetRole.PUPPET and not is_shaped():
 		var ghost: bool = _ghost_veto(down)
 		var used: bool = _use_veto(down and not ghost)
 		return down and not ghost and not used
@@ -6299,20 +6633,40 @@ func _deflect_shuriken(mouse: Vector2) -> bool:
 func _empulse() -> void:
 	emp_max = EMP_BASE * Skills.pulse_k(skills)   # «Заряд Зелёнчика»
 	emp_cd = emp_max
-	_sfx_here("power", -8.0)
-	_fx(NetCodec.Fx.RING_EMP, global_position)
+	var roar: bool = roars()   # в смеси тирекс (§ 26): голос у рыка свой (TrexRoar)
+	var voice: int = mix_voice()
+	if voice == 0:
+		_sfx_here("power", -8.0)
+		_fx(NetCodec.Fx.RING_EMP, global_position)
+	else:
+		_fx(NetCodec.Fx.RING_EMP, global_position, TrexRoar.FX_ARG if roar else MixSneeze.arg_of(voice))
+	if voice != 0 and not roar:
+		MixSneeze.blow(self, voice)
 	for p in get_tree().get_nodes_in_group("phantom"):
-		if p.global_position.distance_to(global_position) < 130.0:
+		var far: float = p.global_position.distance_to(global_position)
+		if roar and _fears_roar(p):
+			if far < 130.0:
+				p.take_damage(10.0, global_position)
+			if far < Balance.ROAR_R:
+				p.force_flee(Balance.ROAR_TIME, global_position)
+		elif far < 130.0:
 			# Тень с рыбками из копилки бросает их, как от сирены (docs/workers.md): игра
 			# обещает это хозяину, а удар ниже возвращает тень в погоню с добычей.
 			p.drop_fish()
 			p.apply_stun(3.0)
 			p.take_damage(10.0, global_position)
 	# Импульс задевает и котиков-мобов: ниндзя — урон, Большого Мура — обижает.
-	for group in ["ninja", "worm", "giant_cat"]:
+	# Рык Мура не трогает: он сам так шипит на теней.
+	for group in ["ninja", "worm"] if roar else ["ninja", "worm", "giant_cat"]:
 		for m in get_tree().get_nodes_in_group(group):
 			if not bool(m.get("net_puppet")) and (m as Node2D).global_position.distance_to(global_position) < 130.0:
 				m.take_damage(30.0, global_position, self)
+
+
+## Бежит ли тень от рыка. Налёт на базу и осада идут своим курсом (как мимо Большого Мура), лазутчика
+## ярмарки ловят, а не гонят: им рык — обычный импульс.
+static func _fears_roar(p: Node) -> bool:
+	return not bool(p.get("raid")) and not p._on_siege() and int(p.get("spy")) <= 0
 
 
 ## Клетка, которую копнёт ЛКМ с курсором в точке mouse: первая твёрдая клетка на луче от
@@ -9282,14 +9636,8 @@ func _die() -> void:
 	dead = true
 	gliding = false
 	bird_end()   # птичкой не погибают: перо гаснет вместе с героем (ADR-025)
-	mouse_reset()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
-	salamander_reset()   # и саламандрой (ADR-029 § 14)
-	penguin_reset()   # и пингвином (§ 15)
-	mole_reset()   # и кротом (§ 16)
-	snail_reset()   # и улиткой (§ 17)
-	ball_reset()   # и мячиком (§ 18)
-	squirrel_reset()   # и белкой (§ 21)
-	lizard_reset()   # и ящерицей (§ 22)
+	_reset_forms()   # и никем другим: зелье, смесь и чары кончаются вместе с героем (ADR-029)
+	_prank_tick()
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -9599,24 +9947,28 @@ func _draw_mouse() -> void:
 	_mouse_px(-5.0, y0 + 5.0, 8.0, 4.0, coat)
 	_mouse_px(-4.0, y0 + 9.0, 6.0, 1.0, belly)
 	_mouse_px(-5.0, y0 + 5.0, 3.0, 1.0, coat.lightened(0.18))
-	# Голова с острой мордочкой.
-	_mouse_px(1.0, y0 + 3.0, 6.0, 7.0, dark)
-	_mouse_px(7.0, y0 + 6.0, 2.0, 3.0, dark)
-	_mouse_px(2.0, y0 + 4.0, 4.0, 5.0, coat)
-	_mouse_px(6.0, y0 + 6.0, 1.0, 2.0, coat)
-	_mouse_px(7.0, y0 + 7.0, 1.0, 1.0, pink)
-	_mouse_px(4.0, y0 + 5.0, 1.0, 2.0, dark)
-	# Большие круглые ушки, розовые внутри.
-	_mouse_px(0.0, y0 + ear, 4.0, 4.0, dark)
-	_mouse_px(1.0, y0 + 1.0 + ear, 2.0, 2.0, pink)
-	_mouse_px(4.0, y0 + 1.0 + ear, 3.0, 3.0, dark)
-	_mouse_px(5.0, y0 + 2.0 + ear, 1.0, 1.0, pink)
+	if mix_head != 0:
+		_draw_mix_head(Vector2(4.0, y0 + 5.0))
+	else:
+		# Голова с острой мордочкой.
+		_mouse_px(1.0, y0 + 3.0, 6.0, 7.0, dark)
+		_mouse_px(7.0, y0 + 6.0, 2.0, 3.0, dark)
+		_mouse_px(2.0, y0 + 4.0, 4.0, 5.0, coat)
+		_mouse_px(6.0, y0 + 6.0, 1.0, 2.0, coat)
+		_mouse_px(7.0, y0 + 7.0, 1.0, 1.0, pink)
+		_mouse_px(4.0, y0 + 5.0, 1.0, 2.0, dark)
+		# Большие круглые ушки, розовые внутри.
+		_mouse_px(0.0, y0 + ear, 4.0, 4.0, dark)
+		_mouse_px(1.0, y0 + 1.0 + ear, 2.0, 2.0, pink)
+		_mouse_px(4.0, y0 + 1.0 + ear, 3.0, 3.0, dark)
+		_mouse_px(5.0, y0 + 2.0 + ear, 1.0, 1.0, pink)
 	# Бубенчик на шее — как у котика.
 	_mouse_px(1.0, y0 + 8.0, 1.0, 1.0, Color("#F2C230"))
 	# Лапки семенят: шаг — пара вперёд, пара назад.
 	var shift: float = 1.0 if step == 1 else 0.0
 	_mouse_px(-4.0 - shift, foot - 1.0, 2.0, 1.0, pink)
 	_mouse_px(1.0 + shift, foot - 1.0, 2.0, 1.0, pink)
+	_draw_mining_fx(Vector2(float(facing) * 4.0, y0 + 7.0))   # заколдованная мышка копает (§ 24)
 
 
 ## Прямоугольник рисунка мышки: x — вперёд по взгляду, зеркалится по facing.
@@ -9667,20 +10019,23 @@ func _draw_salamander() -> void:
 	_mouse_px(2.0, y0 + 10.0, 5.0, 3.0, dark)
 	_mouse_px(3.0, y0 + 11.0, 3.0, 1.0, skin)
 	_mouse_px(6.0, y0 + 11.0, 1.0, 1.0, belly)
-	# Голова: круглая, с мордочкой вперёд; большой глаз и улыбка.
-	_mouse_px(-3.0, y0 + 0.0, 10.0, 8.0, dark)
-	_mouse_px(7.0, y0 + 3.0, 2.0, 4.0, dark)
-	_mouse_px(-2.0, y0 + 1.0, 8.0, 6.0, skin)
-	_mouse_px(6.0, y0 + 4.0, 2.0, 2.0, skin)
-	_mouse_px(-2.0, y0 + 1.0, 2.0, 2.0, shade)
-	_mouse_px(3.0, y0 + 2.0, 2.0, 2.0, Color.WHITE)
-	_mouse_px(4.0, y0 + 2.0, 1.0, 2.0, dark)
-	_mouse_px(4.0, y0 + 5.0, 3.0, 1.0, dark)
-	_mouse_px(-1.0, y0 + 4.0, 1.0, 1.0, spot)
-	# Гребешок над головой — три язычка пламени, дрожат.
-	_mouse_px(-1.0, y0 - 1.0, 1.0, 1.0, belly)
-	_mouse_px(1.0, y0 - 2.0 + flick, 1.0, 2.0, Color("#FFB347"))
-	_mouse_px(3.0, y0 - 1.0, 1.0, 1.0, belly)
+	if mix_head != 0:
+		_draw_mix_head(Vector2(1.0, y0 + 4.0))
+	else:
+		# Голова: круглая, с мордочкой вперёд; большой глаз и улыбка.
+		_mouse_px(-3.0, y0 + 0.0, 10.0, 8.0, dark)
+		_mouse_px(7.0, y0 + 3.0, 2.0, 4.0, dark)
+		_mouse_px(-2.0, y0 + 1.0, 8.0, 6.0, skin)
+		_mouse_px(6.0, y0 + 4.0, 2.0, 2.0, skin)
+		_mouse_px(-2.0, y0 + 1.0, 2.0, 2.0, shade)
+		_mouse_px(3.0, y0 + 2.0, 2.0, 2.0, Color.WHITE)
+		_mouse_px(4.0, y0 + 2.0, 1.0, 2.0, dark)
+		_mouse_px(4.0, y0 + 5.0, 3.0, 1.0, dark)
+		_mouse_px(-1.0, y0 + 4.0, 1.0, 1.0, spot)
+		# Гребешок над головой — три язычка пламени, дрожат.
+		_mouse_px(-1.0, y0 - 1.0, 1.0, 1.0, belly)
+		_mouse_px(1.0, y0 - 2.0 + flick, 1.0, 2.0, Color("#FFB347"))
+		_mouse_px(3.0, y0 - 1.0, 1.0, 1.0, belly)
 	# Бубенчик на шее — как у котика.
 	_mouse_px(1.0, y0 + 7.0, 2.0, 2.0, Color("#F2C230"))
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
@@ -9690,6 +10045,9 @@ func _draw_salamander() -> void:
 ## спине — в окрасе котика, на шее — его бубенчик. В песке — сквозь песок: чуть прозрачная, вокруг
 ## клубятся песчинки. Рисунок — от хвоста к носу; зеркалит _mouse_px.
 func _draw_lizard() -> void:
+	if mix_head != 0:   # в смеси песок — не ящерка, а тирекс (§ 24)
+		_draw_trex_body()
+		return
 	var sunk: bool = body_in_sand()
 	if not sunk:
 		GroundShadow.draw(self, foot_point(), on_ground, 14.0)
@@ -9751,6 +10109,190 @@ func _draw_lizard() -> void:
 	_draw_mining_fx(Vector2(float(facing) * 10.0, y0 + 3.0))
 
 
+## Тело тирекса — песчаное зелье в смеси (ADR-029 § 24): зелёный динозавр на двух толстых лапах, хвост
+## бревном, крошечные ручки, гребень в окрасе котика и его бубенчик; голова — от второго зелья. В
+## песке — чуть прозрачный, как ящерица. Рисунок зеркалит _mouse_px.
+func _draw_trex_body() -> void:
+	var sunk: bool = body_in_sand()
+	if not sunk:
+		GroundShadow.draw(self, foot_point(), on_ground, 16.0)
+	var a: float = 0.85 if sunk else 1.0
+	var skin: Color = Color(TREX_SKIN, a)
+	var shade: Color = Color(TREX_SHADE, a)
+	var belly: Color = Color(TREX_BELLY, a)
+	var dark: Color = Color(TREX_DARK, a)
+	var spike: Color = Color(Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#E8843A"), a)
+	if _hit_flash > 0.0:
+		skin = skin.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var moving: bool = vel.length() > MOVE_EPS if sunk else absf(vel.x) > MOVE_EPS
+	var step: float = float((int(walk_anim / (PI * 0.5)) % 2) if moving else 0)
+	var wag: float = roundf(sin(_breath * 3.0))
+	var foot: float = body.y * 0.5
+	var y0: float = foot - 20.0 - step   # топает: на каждом шаге тело подпрыгивает
+	# Хвост бревном, к кончику тоньше; кончик качается.
+	_mouse_px(-12.0, y0 + 8.0, 8.0, 7.0, dark)
+	_mouse_px(-11.0, y0 + 9.0, 7.0, 5.0, skin)
+	_mouse_px(-17.0, y0 + 7.0 + wag, 6.0, 5.0, dark)
+	_mouse_px(-16.0, y0 + 8.0 + wag, 6.0, 3.0, shade)
+	_mouse_px(-19.0, y0 + 6.0 + wag * 2.0, 3.0, 3.0, dark)
+	# Лапы: топ-топ.
+	_mouse_px(-5.0 - step, foot - 7.0, 5.0, 7.0, dark)
+	_mouse_px(1.0 + step, foot - 7.0, 6.0, 7.0, dark)
+	_mouse_px(-4.0 - step, foot - 7.0, 3.0, 6.0, shade)
+	_mouse_px(2.0 + step, foot - 7.0, 3.0, 6.0, skin)
+	_mouse_px(5.0 + step, foot - 2.0, 1.0, 1.0, belly)
+	# Тело: кромка, зелёная кожа, светлое брюшко.
+	_mouse_px(-7.0, y0 + 5.0, 13.0, 11.0, dark)
+	_mouse_px(-3.0, y0 + 1.0, 8.0, 6.0, dark)
+	_mouse_px(-6.0, y0 + 6.0, 11.0, 9.0, skin)
+	_mouse_px(-2.0, y0 + 2.0, 6.0, 5.0, skin)
+	_mouse_px(2.0, y0 + 6.0, 3.0, 8.0, belly)
+	# Гребень на спине — в окрасе котика.
+	for p in [Vector2(-10.0, 7.0), Vector2(-7.0, 4.0), Vector2(-4.0, 2.0)]:
+		_mouse_px(p.x, y0 + p.y, 2.0, 2.0, spike)
+	# Крошечные ручки — у тирекса они смешные.
+	_mouse_px(5.0, y0 + 8.0, 4.0, 2.0, dark)
+	_mouse_px(5.0, y0 + 8.0, 3.0, 1.0, skin)
+	_draw_mix_head(Vector2(3.0, y0 - 1.0))
+	_mouse_px(2.0, y0 + 4.0, 2.0, 2.0, Color(0.95, 0.76, 0.19, a))
+	if sunk:
+		for k in 6:
+			var ph: float = _breath * 2.6 + float(k) * 1.7
+			draw_rect(Rect2(sin(ph) * 14.0, y0 + 9.0 + cos(ph * 1.3) * 10.0, 1.0, 1.0), Color(0.96, 0.85, 0.6, 0.8))
+	_draw_mining_fx(Vector2(float(facing) * 8.0, y0 + 9.0))
+
+
+const TREX_SKIN: Color = Color("#6FBF4A")
+const TREX_SHADE: Color = Color("#4A9134")
+const TREX_BELLY: Color = Color("#E4EFA8")
+const TREX_DARK: Color = Color("#1E2A1C")
+
+
+## Чужая голова на теле смеси (ADR-029 § 24), at — её середина. Черты крупнее, чем у целых зверей: с
+## одного взгляда ясно, чья она. Рисунок зеркалит _mouse_px.
+func _draw_mix_head(at: Vector2) -> void:
+	var x: float = at.x
+	var y: float = at.y
+	var is_cat: bool = Avatar.is_cat(look)
+	var coat: Color = Avatar.cat_coat(look)["base"] if is_cat else Color("#B9B4C6")
+	var dark: Color = Color("#2A1E24")
+	var pink: Color = Color("#F2A0B4")
+	var roaring: bool = roar_t > 0.0
+	if roaring and not GlitchFx.calm:
+		x += roundf(sin(roar_t * 45.0))   # голова дрожит от собственного рыка
+	match mix_head:
+		PotionMix.TREX when roaring:   # пасть нараспашку
+			_mouse_px(x - 6.0, y - 9.0, 10.0, 13.0, TREX_DARK)
+			_mouse_px(x + 3.0, y - 9.0, 8.0, 6.0, TREX_DARK)
+			_mouse_px(x, y + 3.0, 10.0, 4.0, TREX_DARK)
+			_mouse_px(x + 2.0, y - 3.0, 5.0, 6.0, Color("#B8323C"))
+			_mouse_px(x + 3.0, y + 1.0, 5.0, 2.0, pink)
+			_mouse_px(x - 5.0, y - 8.0, 8.0, 11.0, TREX_SKIN)
+			_mouse_px(x + 3.0, y - 8.0, 7.0, 4.0, TREX_SKIN)
+			_mouse_px(x, y + 4.0, 9.0, 2.0, TREX_SHADE)
+			_mouse_px(x - 5.0, y - 8.0, 3.0, 2.0, TREX_SHADE)
+			_mouse_px(x + 9.0, y - 8.0, 1.0, 1.0, TREX_DARK)
+			for tooth in [x + 3.0, x + 5.0, x + 7.0, x + 9.0]:
+				_mouse_px(tooth, y - 4.0, 1.0, 2.0, Color.WHITE)
+				_mouse_px(tooth, y + 2.0, 1.0, 2.0, Color.WHITE)
+			_mouse_px(x, y - 7.0, 3.0, 3.0, Color.WHITE)
+			_mouse_px(x + 1.0, y - 7.0, 2.0, 2.0, TREX_DARK)
+			_mouse_px(x - 1.0, y - 9.0, 4.0, 1.0, TREX_DARK)
+		PotionMix.MOUSE:   # огромные круглые уши и острая мордочка
+			_mouse_px(x - 7.0, y - 8.0, 6.0, 6.0, dark)
+			_mouse_px(x - 6.0, y - 7.0, 4.0, 4.0, pink)
+			_mouse_px(x + 1.0, y - 8.0, 5.0, 6.0, dark)
+			_mouse_px(x + 2.0, y - 7.0, 3.0, 4.0, pink)
+			_mouse_px(x - 4.0, y - 4.0, 8.0, 8.0, dark)
+			_mouse_px(x + 4.0, y - 1.0, 4.0, 4.0, dark)
+			_mouse_px(x - 3.0, y - 3.0, 6.0, 6.0, coat)
+			_mouse_px(x + 3.0, y, 4.0, 2.0, coat.lightened(0.2))
+			_mouse_px(x + 7.0, y, 1.0, 2.0, pink)
+			_mouse_px(x + 1.0, y - 2.0, 2.0, 2.0, dark)
+		PotionMix.FIRE:   # огненная, с гребешком пламени
+			var flick: float = roundf(sin(_breath * 6.0))
+			_mouse_px(x - 3.0, y - 7.0, 2.0, 3.0, Color("#FFD27A"))
+			_mouse_px(x - 1.0, y - 9.0 + flick, 2.0, 5.0, Color("#FFB347"))
+			_mouse_px(x + 1.0, y - 7.0, 2.0, 3.0, Color("#FFD27A"))
+			_mouse_px(x - 5.0, y - 4.0, 10.0, 8.0, dark)
+			_mouse_px(x + 5.0, y - 1.0, 2.0, 4.0, dark)
+			_mouse_px(x - 4.0, y - 3.0, 8.0, 6.0, Color("#FF8A3D"))
+			_mouse_px(x + 4.0, y, 2.0, 2.0, Color("#FF8A3D"))
+			_mouse_px(x - 4.0, y - 3.0, 2.0, 2.0, Color("#D9531E"))
+			_mouse_px(x + 1.0, y - 2.0, 2.0, 2.0, Color.WHITE)
+			_mouse_px(x + 2.0, y - 2.0, 1.0, 2.0, dark)
+			_mouse_px(x + 2.0, y + 1.0, 3.0, 1.0, dark)
+		PotionMix.ICE:   # белая щека и большой оранжевый клюв
+			var back: Color = Color("#2A2F3C").lerp(coat, 0.35)
+			_mouse_px(x - 5.0, y - 4.0, 9.0, 8.0, Color("#1B1F2A"))
+			_mouse_px(x - 4.0, y - 5.0, 7.0, 1.0, Color("#1B1F2A"))
+			_mouse_px(x - 4.0, y - 4.0, 7.0, 7.0, back)
+			_mouse_px(x, y - 2.0, 3.0, 5.0, Color("#F4F8FF"))
+			_mouse_px(x + 1.0, y - 2.0, 1.0, 2.0, Color("#1B1F2A"))
+			_mouse_px(x + 4.0, y - 1.0, 5.0, 2.0, Color("#FFA23A"))
+			_mouse_px(x + 4.0, y + 1.0, 3.0, 1.0, Color("#E07F1C"))
+		PotionMix.MOLE:   # длинный розовый нос-хоботок
+			var fur: Color = Color("#3A3036").lerp(coat, 0.18)
+			_mouse_px(x - 5.0, y - 4.0, 9.0, 8.0, Color("#1E181C"))
+			_mouse_px(x - 4.0, y - 3.0, 7.0, 6.0, fur)
+			_mouse_px(x - 3.0, y - 3.0, 4.0, 1.0, fur.lightened(0.18))
+			_mouse_px(x + 4.0, y - 1.0, 4.0, 3.0, Color("#1E181C"))
+			_mouse_px(x + 3.0, y - 1.0, 4.0, 2.0, pink)
+			_mouse_px(x + 7.0, y - 2.0, 2.0, 3.0, Color("#F27A98"))
+			_mouse_px(x + 1.0, y - 1.0, 1.0, 1.0, Color.WHITE)
+		PotionMix.SNAIL:   # рожки с глазками
+			var skin: Color = Color("#DCD27E")
+			for horn in [x - 3.0, x + 2.0]:
+				_mouse_px(horn, y - 8.0, 1.0, 5.0, Color("#A89A50"))
+				_mouse_px(horn - 1.0, y - 10.0, 3.0, 3.0, dark)
+				_mouse_px(horn, y - 10.0, 2.0, 2.0, Color.WHITE)
+				_mouse_px(horn + 1.0, y - 10.0, 1.0, 2.0, dark)
+			_mouse_px(x - 5.0, y - 4.0, 10.0, 8.0, dark)
+			_mouse_px(x - 4.0, y - 3.0, 8.0, 6.0, skin)
+			_mouse_px(x + 1.0, y + 1.0, 3.0, 1.0, dark)
+			_mouse_px(x - 1.0, y, 1.0, 1.0, pink)
+		PotionMix.BALL:   # круглая, как мяч, мордочка котика
+			for ear in [x - 5.0, x + 2.0]:
+				_mouse_px(ear, y - 8.0, 3.0, 4.0, dark)
+				_mouse_px(ear + 1.0, y - 7.0, 1.0, 2.0, Avatar.CAT_PINK)
+			_ball_rows(Vector2(x * float(facing), y - 1.0), 7.0, 6.0, dark)
+			_ball_rows(Vector2(x * float(facing), y - 1.0), 6.0, 5.0, coat if is_cat else BALL_COLOR)
+			_mouse_px(x - 1.0, y - 3.0, 2.0, 2.0, dark)
+			_mouse_px(x + 3.0, y - 3.0, 2.0, 2.0, dark)
+			_mouse_px(x + 1.0, y, 2.0, 1.0, Avatar.CAT_PINK)
+			_mouse_px(x, y + 1.0, 4.0, 1.0, dark)
+		PotionMix.SQUIRREL:   # высокие ушки с кисточками и зубки
+			var red: Color = Color("#C8682E").lerp(coat, 0.3)
+			for ear in [x - 4.0, x + 1.0]:
+				_mouse_px(ear, y - 7.0, 4.0, 4.0, dark)
+				_mouse_px(ear + 1.0, y - 8.0, 1.0, 1.0, dark)
+				_mouse_px(ear + 1.0, y - 6.0, 2.0, 3.0, red)
+			_mouse_px(x - 5.0, y - 4.0, 10.0, 8.0, dark)
+			_mouse_px(x - 4.0, y - 3.0, 8.0, 6.0, red)
+			_mouse_px(x + 2.0, y - 1.0, 4.0, 3.0, red.lightened(0.22))
+			_mouse_px(x + 5.0, y - 1.0, 1.0, 1.0, dark)
+			_mouse_px(x + 1.0, y - 2.0, 1.0, 2.0, dark)
+			_mouse_px(x + 3.0, y + 2.0, 2.0, 2.0, Color.WHITE)
+		PotionMix.TREX:   # большая пасть с зубами — больше самого зверька
+			_mouse_px(x - 6.0, y - 8.0, 10.0, 11.0, TREX_DARK)
+			_mouse_px(x + 3.0, y - 6.0, 8.0, 6.0, TREX_DARK)
+			_mouse_px(x + 1.0, y, 9.0, 4.0, TREX_DARK)
+			_mouse_px(x - 5.0, y - 7.0, 8.0, 9.0, TREX_SKIN)
+			_mouse_px(x + 3.0, y - 5.0, 7.0, 4.0, TREX_SKIN)
+			_mouse_px(x + 1.0, y + 1.0, 8.0, 2.0, TREX_SHADE)
+			_mouse_px(x - 5.0, y - 7.0, 3.0, 2.0, TREX_SHADE)
+			_mouse_px(x + 9.0, y - 5.0, 1.0, 1.0, TREX_DARK)
+			for tooth in [x + 3.0, x + 5.0, x + 7.0, x + 9.0]:
+				_mouse_px(tooth, y - 1.0, 1.0, 2.0, Color.WHITE)
+			_mouse_px(x, y - 6.0, 3.0, 3.0, Color.WHITE)
+			_mouse_px(x + 1.0, y - 6.0, 2.0, 2.0, TREX_DARK)
+			_mouse_px(x - 1.0, y - 8.0, 4.0, 1.0, TREX_DARK)
+	if roaring and mix_head != PotionMix.TREX:   # рычит тело, рот — чужой: маленький, но старается
+		_mouse_px(x, y + 1.0, 6.0, 5.0, dark)
+		_mouse_px(x + 1.0, y + 2.0, 4.0, 3.0, Color("#B8323C"))
+		_mouse_px(x + 1.0, y + 4.0, 3.0, 1.0, pink)
+
+
 ## Пингвин (ледяное зелье, ADR-029 § 15): ростом с котика, спинка — окрас котика в тёмном, белое
 ## брюшко, оранжевые клюв и лапки, на шее — бубенчик. На снегу (едет, как на санках) и в воде на
 ## ходу — лежит на пузе. Рисунок зеркалит _mouse_px.
@@ -9773,11 +10315,14 @@ func _draw_penguin() -> void:
 		_mouse_px(-9.0, y1 + 2.0, 16.0, 6.0, back)
 		_mouse_px(-8.0, y1 + 6.0, 14.0, 2.0, belly)
 		_mouse_px(-3.0, y1 + 2.0, 5.0, 2.0, dark)
-		_mouse_px(6.0, y1, 6.0, 7.0, dark)
-		_mouse_px(7.0, y1 + 1.0, 4.0, 5.0, back)
-		_mouse_px(9.0, y1 + 2.0, 2.0, 2.0, belly)
-		_mouse_px(10.0, y1 + 2.0, 1.0, 1.0, dark)
-		_mouse_px(12.0, y1 + 3.0, 3.0, 2.0, beak)
+		if mix_head != 0:
+			_draw_mix_head(Vector2(9.0, y1 + 2.0))
+		else:
+			_mouse_px(6.0, y1, 6.0, 7.0, dark)
+			_mouse_px(7.0, y1 + 1.0, 4.0, 5.0, back)
+			_mouse_px(9.0, y1 + 2.0, 2.0, 2.0, belly)
+			_mouse_px(10.0, y1 + 2.0, 1.0, 1.0, dark)
+			_mouse_px(12.0, y1 + 3.0, 3.0, 2.0, beak)
 		_mouse_px(5.0, y1 + 6.0, 2.0, 2.0, bell)
 		return
 	var running: bool = absf(vel.x) > MOVE_EPS
@@ -9793,12 +10338,15 @@ func _draw_penguin() -> void:
 	_mouse_px(-1.0 + sway, y0 + 8.0, 4.0, 10.0, belly)
 	# Крылышко.
 	_mouse_px(-5.0 + sway, y0 + 9.0, 2.0, 6.0, dark)
-	# Голова: щёчка, глаз, клюв.
-	_mouse_px(-4.0 + sway, y0, 8.0, 7.0, dark)
-	_mouse_px(-3.0 + sway, y0 + 1.0, 6.0, 5.0, back)
-	_mouse_px(1.0 + sway, y0 + 2.0, 2.0, 3.0, belly)
-	_mouse_px(2.0 + sway, y0 + 2.0, 1.0, 1.0, dark)
-	_mouse_px(4.0 + sway, y0 + 3.0, 3.0, 2.0, beak)
+	if mix_head != 0:
+		_draw_mix_head(Vector2(sway, y0 + 3.0))
+	else:
+		# Голова: щёчка, глаз, клюв.
+		_mouse_px(-4.0 + sway, y0, 8.0, 7.0, dark)
+		_mouse_px(-3.0 + sway, y0 + 1.0, 6.0, 5.0, back)
+		_mouse_px(1.0 + sway, y0 + 2.0, 2.0, 3.0, belly)
+		_mouse_px(2.0 + sway, y0 + 2.0, 1.0, 1.0, dark)
+		_mouse_px(4.0 + sway, y0 + 3.0, 3.0, 2.0, beak)
 	# Бубенчик на шее — как у котика.
 	_mouse_px(0.0 + sway, y0 + 6.0, 2.0, 2.0, bell)
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
@@ -9828,13 +10376,16 @@ func _draw_mole() -> void:
 	_mouse_px(-5.0, y0 + 4.0, 10.0, 14.0, dark)
 	_mouse_px(-4.0, y0 + 5.0, 8.0, 12.0, fur)
 	_mouse_px(-1.0, y0 + 8.0, 4.0, 8.0, fur_hi)
-	# Голова: кромка, шубка, нос-хоботок, глазок.
-	_mouse_px(-4.0, y0, 8.0, 6.0, dark)
-	_mouse_px(-3.0, y0 + 1.0, 6.0, 4.0, fur)
-	_mouse_px(4.0, y0 + 2.0, 3.0, 2.0, dark)
-	_mouse_px(4.0, y0 + 2.0, 3.0, 1.0, pink)
-	_mouse_px(7.0, y0 + 2.0, 1.0, 2.0, pink)
-	_mouse_px(2.0, y0 + 2.0, 1.0, 1.0, dark)
+	if mix_head != 0:
+		_draw_mix_head(Vector2(0.0, y0 + 2.0))
+	else:
+		# Голова: кромка, шубка, нос-хоботок, глазок.
+		_mouse_px(-4.0, y0, 8.0, 6.0, dark)
+		_mouse_px(-3.0, y0 + 1.0, 6.0, 4.0, fur)
+		_mouse_px(4.0, y0 + 2.0, 3.0, 2.0, dark)
+		_mouse_px(4.0, y0 + 2.0, 3.0, 1.0, pink)
+		_mouse_px(7.0, y0 + 2.0, 1.0, 2.0, pink)
+		_mouse_px(2.0, y0 + 2.0, 1.0, 1.0, dark)
 	# Лапы-лопатки вперёд, с коготками: копать — его дело.
 	_mouse_px(3.0, y0 + 8.0, 5.0, 3.0, dark)
 	_mouse_px(4.0, y0 + 8.0, 4.0, 2.0, pink)
@@ -9876,15 +10427,18 @@ func _draw_squirrel() -> void:
 		_mouse_px(-5.0, foot - 8.0, 3.0, 2.0, fur_d)
 		_mouse_px(-1.0, foot - 7.0, 3.0, 2.0, fur_d)
 		_mouse_px(0.0, foot - 16.0, 2.0, 2.0, fur_d)
-		_mouse_px(-6.0, foot - 25.0, 7.0, 7.0, dark)
-		_mouse_px(-5.0, foot - 24.0, 5.0, 5.0, fur)
-		_mouse_px(-1.0, foot - 26.0, 2.0, 2.0, dark)
-		_mouse_px(-1.0, foot - 25.0, 1.0, 1.0, fur_hi)
-		_mouse_px(1.0, foot - 26.0, 1.0, 1.0, dark)
-		_mouse_px(-2.0, foot - 22.0, 1.0, 1.0, dark)
-		_mouse_px(-6.0, foot - 27.0, 1.0, 3.0, dark)
-		_mouse_px(-4.0, foot - 28.0, 1.0, 4.0, dark)
-		_mouse_px(-5.0, foot - 26.0, 1.0, 1.0, fur)
+		if mix_head != 0:
+			_draw_mix_head(Vector2(-3.0, foot - 22.0))
+		else:
+			_mouse_px(-6.0, foot - 25.0, 7.0, 7.0, dark)
+			_mouse_px(-5.0, foot - 24.0, 5.0, 5.0, fur)
+			_mouse_px(-1.0, foot - 26.0, 2.0, 2.0, dark)
+			_mouse_px(-1.0, foot - 25.0, 1.0, 1.0, fur_hi)
+			_mouse_px(1.0, foot - 26.0, 1.0, 1.0, dark)
+			_mouse_px(-2.0, foot - 22.0, 1.0, 1.0, dark)
+			_mouse_px(-6.0, foot - 27.0, 1.0, 3.0, dark)
+			_mouse_px(-4.0, foot - 28.0, 1.0, 4.0, dark)
+			_mouse_px(-5.0, foot - 26.0, 1.0, 1.0, fur)
 		_mouse_px(-1.0, foot - 19.0, 2.0, 2.0, bell)
 		return
 	if not on_ground:
@@ -9896,12 +10450,15 @@ func _draw_squirrel() -> void:
 		_mouse_px(-6.0, y1, 12.0, 6.0, dark)
 		_mouse_px(-5.0, y1 + 1.0, 10.0, 4.0, fur)
 		_mouse_px(-3.0, y1 + 4.0, 7.0, 1.0, belly)
-		_mouse_px(4.0, y1 - 3.0, 7.0, 7.0, dark)
-		_mouse_px(5.0, y1 - 2.0, 5.0, 5.0, fur)
-		_mouse_px(10.0, y1, 1.0, 1.0, dark)
-		_mouse_px(7.0, y1 - 1.0, 1.0, 1.0, dark)
-		_mouse_px(5.0, y1 - 5.0, 1.0, 2.0, dark)
-		_mouse_px(8.0, y1 - 5.0, 1.0, 2.0, dark)
+		if mix_head != 0:
+			_draw_mix_head(Vector2(7.0, y1 - 1.0))
+		else:
+			_mouse_px(4.0, y1 - 3.0, 7.0, 7.0, dark)
+			_mouse_px(5.0, y1 - 2.0, 5.0, 5.0, fur)
+			_mouse_px(10.0, y1, 1.0, 1.0, dark)
+			_mouse_px(7.0, y1 - 1.0, 1.0, 1.0, dark)
+			_mouse_px(5.0, y1 - 5.0, 1.0, 2.0, dark)
+			_mouse_px(8.0, y1 - 5.0, 1.0, 2.0, dark)
 		_mouse_px(9.0, y1 + 5.0, 3.0, 1.0, fur_d)
 		_mouse_px(-7.0, y1 + 5.0, 3.0, 2.0, fur_d)
 		_mouse_px(3.0, y1 + 3.0, 2.0, 2.0, bell)
@@ -9928,19 +10485,22 @@ func _draw_squirrel() -> void:
 	_mouse_px(-5.0, y0 + 15.0, 6.0, 5.0, dark)
 	_mouse_px(-4.0, y0 + 16.0, 4.0, 3.0, fur_d)
 	_mouse_px(-3.0 + float(step), foot - 1.0, 6.0, 1.0, fur_d)
-	# Голова: мордочка вперёд, глазок, нос; ушки с кисточками.
-	_mouse_px(-1.0, y0 + 3.0, 8.0, 7.0, dark)
-	_mouse_px(0.0, y0 + 4.0, 6.0, 5.0, fur)
-	_mouse_px(5.0, y0 + 6.0, 2.0, 2.0, fur_hi)
-	_mouse_px(7.0, y0 + 6.0, 1.0, 1.0, dark)
-	_mouse_px(3.0, y0 + 5.0, 1.0, 1.0, dark)
-	_mouse_px(2.0, y0 + 8.0, 3.0, 1.0, belly)
-	_mouse_px(0.0, y0, 2.0, 3.0, dark)
-	_mouse_px(0.0, y0 - 1.0, 1.0, 1.0, dark)
-	_mouse_px(1.0, y0 + 1.0, 1.0, 2.0, fur)
-	_mouse_px(3.0, y0, 2.0, 3.0, dark)
-	_mouse_px(4.0, y0 - 1.0, 1.0, 1.0, dark)
-	_mouse_px(3.0, y0 + 1.0, 1.0, 2.0, fur)
+	if mix_head != 0:
+		_draw_mix_head(Vector2(3.0, y0 + 6.0))
+	else:
+		# Голова: мордочка вперёд, глазок, нос; ушки с кисточками.
+		_mouse_px(-1.0, y0 + 3.0, 8.0, 7.0, dark)
+		_mouse_px(0.0, y0 + 4.0, 6.0, 5.0, fur)
+		_mouse_px(5.0, y0 + 6.0, 2.0, 2.0, fur_hi)
+		_mouse_px(7.0, y0 + 6.0, 1.0, 1.0, dark)
+		_mouse_px(3.0, y0 + 5.0, 1.0, 1.0, dark)
+		_mouse_px(2.0, y0 + 8.0, 3.0, 1.0, belly)
+		_mouse_px(0.0, y0, 2.0, 3.0, dark)
+		_mouse_px(0.0, y0 - 1.0, 1.0, 1.0, dark)
+		_mouse_px(1.0, y0 + 1.0, 1.0, 2.0, fur)
+		_mouse_px(3.0, y0, 2.0, 3.0, dark)
+		_mouse_px(4.0, y0 - 1.0, 1.0, 1.0, dark)
+		_mouse_px(3.0, y0 + 1.0, 1.0, 2.0, fur)
 	# Передние лапки у груди и бубенчик на шее.
 	_mouse_px(3.0, y0 + 12.0, 2.0, 2.0, fur_d)
 	_mouse_px(1.0, y0 + 10.0, 2.0, 2.0, bell)
@@ -9982,13 +10542,16 @@ func _draw_snail() -> void:
 	# Тельце вдоль того, за что держится.
 	_mouse_px(-9.0, y - 4.0, 19.0, 4.0, dark)
 	_mouse_px(-8.0, y - 3.0, 17.0, 2.0, skin)
-	# Шейка и голова впереди, рожки с глазками.
-	_mouse_px(6.0, y - 8.0, 5.0, 5.0, dark)
-	_mouse_px(7.0, y - 7.0, 3.0, 4.0, skin)
-	_mouse_px(7.0, y - 12.0, 1.0, 5.0, skin_dk)
-	_mouse_px(9.0, y - 11.0, 1.0, 4.0, skin_dk)
-	_mouse_px(7.0, y - 13.0, 1.0, 1.0, dark)
-	_mouse_px(9.0, y - 12.0, 1.0, 1.0, dark)
+	if mix_head != 0:
+		_draw_mix_head(Vector2(9.0, y - 8.0))
+	else:
+		# Шейка и голова впереди, рожки с глазками.
+		_mouse_px(6.0, y - 8.0, 5.0, 5.0, dark)
+		_mouse_px(7.0, y - 7.0, 3.0, 4.0, skin)
+		_mouse_px(7.0, y - 12.0, 1.0, 5.0, skin_dk)
+		_mouse_px(9.0, y - 11.0, 1.0, 4.0, skin_dk)
+		_mouse_px(7.0, y - 13.0, 1.0, 1.0, dark)
+		_mouse_px(9.0, y - 12.0, 1.0, 1.0, dark)
 	# Домик-спиралька.
 	_mouse_px(-6.0, y - 14.0, 9.0, 11.0, dark)
 	_mouse_px(-7.0, y - 13.0, 11.0, 9.0, dark)
@@ -10001,6 +10564,7 @@ func _draw_snail() -> void:
 	_mouse_px(5.0, y - 5.0, 2.0, 2.0, Color("#F2C230"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	facing = keep
+	_draw_mining_fx(Vector2.ZERO)   # заколдованная улитка копает (§ 24)
 
 
 ## Мячик (городское зелье, ADR-029 § 18): круглый котик в своём окрасе — ушки, глазки, пятнышко,
@@ -10021,7 +10585,7 @@ func _draw_ball() -> void:
 	var c: Vector2 = Vector2(0.0, roundf(body.y * 0.5 - b - 1.0))
 	GroundShadow.draw(self, foot_point(), on_ground, a * 2.0)
 	# Ушки торчат над кругом: тёмная кромка, внутри розовое.
-	for ear in [Vector2(-4.0, -8.5), Vector2(3.5, -8.5)]:
+	for ear in [Vector2(-4.0, -8.5), Vector2(3.5, -8.5)] if mix_head == 0 else []:
 		var e: Vector2 = _ball_pt(c, a, b, ear)
 		_ball_rect(e, Vector2(4.0, 4.0), dark)
 		_ball_rect(e + Vector2(0.0, 0.5), Vector2(2.0, 2.0), Avatar.CAT_PINK)
@@ -10029,16 +10593,20 @@ func _draw_ball() -> void:
 	_ball_rows(c, a, b, coat)
 	_ball_rect(_ball_pt(c, a, b, Vector2(-4.0, -3.0)), Vector2(3.0, 3.0), spot)
 	_ball_rect(_ball_pt(c, a, b, Vector2(-1.0, 4.0)), Vector2(2.0, 2.0), spot)
-	# Глазки и носик — к тому краю, куда мячик смотрит.
-	for eye in [Vector2(0.5, -2.0), Vector2(4.5, -2.0)]:
-		var p: Vector2 = _ball_pt(c, a, b, eye)
-		_ball_rect(p, Vector2(2.0, 2.0), dark)
-		_ball_rect(p + Vector2(0.0, -0.5), Vector2(1.0, 1.0), iris)
-	_ball_rect(_ball_pt(c, a, b, Vector2(6.0, 0.5)), Vector2(1.0, 1.0), Avatar.CAT_PINK)
+	if mix_head != 0:   # чужая голова торчит над мячиком и не катится вместе с ним
+		_draw_mix_head(Vector2(2.0, c.y - b - 2.0))
+	else:
+		# Глазки и носик — к тому краю, куда мячик смотрит.
+		for eye in [Vector2(0.5, -2.0), Vector2(4.5, -2.0)]:
+			var p: Vector2 = _ball_pt(c, a, b, eye)
+			_ball_rect(p, Vector2(2.0, 2.0), dark)
+			_ball_rect(p + Vector2(0.0, -0.5), Vector2(1.0, 1.0), iris)
+		_ball_rect(_ball_pt(c, a, b, Vector2(6.0, 0.5)), Vector2(1.0, 1.0), Avatar.CAT_PINK)
 	# Бубенчик на шее — как у котика.
 	var bell: Vector2 = _ball_pt(c, a, b, Vector2(2.5, 4.5))
 	_ball_rect(bell, Vector2(2.0, 2.0), Color("#F2C230"))
 	_ball_rect(bell + Vector2(0.0, 1.0), Vector2(1.0, 1.0), Color("#B8861A"))
+	_draw_mining_fx(c)   # заколдованный мячик копает (§ 24)
 
 
 ## Точка рисунка мячика: local — от середины круга, «лицом вправо», без сплющивания. Поворот на
@@ -10562,6 +11130,8 @@ func save_state() -> Dictionary:
 		"squirrel": squirrel_t,
 		# Песчаное зелье (§ 22): сколько секунд герой ещё ящерица и выбирается ли из песка без срока.
 		"sand": lizard_t, "sand_in": lizard_sanded,
+		# Чары склянки и смесь зелий (§ 24): заколдован ли, чья голова, из чего «Расколдунчик».
+		"prank": prank_short, "mix": mix_head, "cure": cure_item,
 	}
 	var mark: Variant = BirdSplash.saved_at(self)
 	if mark != null:
@@ -10658,7 +11228,9 @@ func load_state(d: Dictionary) -> void:
 	mouse_t = 0.0
 	mouse_tight = false
 	body = SIZE
-	var mouse_left: float = clampf(float(d.get("mouse", 0.0)), 0.0, Balance.POTION_TIME)
+	prank_short = bool(d.get("prank", false))
+	var most: float = Balance.PRANK_TIME if prank_short else Balance.POTION_TIME
+	var mouse_left: float = clampf(float(d.get("mouse", 0.0)), 0.0, most)
 	if (mouse_left > 0.0 or bool(d.get("mouse_tight", false))) and not is_bird():
 		body = MOUSE_SIZE
 		mouse_t = mouse_left
@@ -10668,7 +11240,7 @@ func load_state(d: Dictionary) -> void:
 	# из лавы без срока — всплывает дальше.
 	salamander_t = 0.0
 	salamander_hot = false
-	var fire_left: float = clampf(float(d.get("fire", 0.0)), 0.0, Balance.POTION_TIME)
+	var fire_left: float = clampf(float(d.get("fire", 0.0)), 0.0, most)
 	if (fire_left > 0.0 or bool(d.get("fire_hot", false))) and not is_shaped():
 		salamander_t = fire_left
 		salamander_hot = fire_left <= 0.0
@@ -10676,42 +11248,52 @@ func load_state(d: Dictionary) -> void:
 	# Ледяное зелье (§ 15): записался пингвином — пингвином и загрузился.
 	penguin_t = 0.0
 	penguin_wet = false
-	var ice_left: float = clampf(float(d.get("ice", 0.0)), 0.0, Balance.POTION_TIME)
+	var ice_left: float = clampf(float(d.get("ice", 0.0)), 0.0, most)
 	if (ice_left > 0.0 or bool(d.get("ice_wet", false))) and not is_shaped() and not is_salamander():
 		penguin_t = ice_left
 		penguin_wet = ice_left <= 0.0
 		penguin_turns += 1
 	# Горное зелье (§ 16): записался кротом — кротом и загрузился.
 	mole_t = 0.0
-	var mole_left: float = clampf(float(d.get("mole", 0.0)), 0.0, Balance.POTION_TIME)
+	var mole_left: float = clampf(float(d.get("mole", 0.0)), 0.0, most)
 	if mole_left > 0.0 and not is_shaped() and not is_salamander() and not is_penguin():
 		mole_t = mole_left
 		mole_turns += 1
 	# Грибное зелье (§ 17): записался улиткой — улиткой и загрузился.
 	snail_t = 0.0
-	var snail_left: float = clampf(float(d.get("snail", 0.0)), 0.0, Balance.POTION_TIME)
+	var snail_left: float = clampf(float(d.get("snail", 0.0)), 0.0, most)
 	if snail_left > 0.0 and not is_shaped() and not land_formed():
 		snail_t = snail_left
 		snail_turns += 1
 	# Городское зелье (§ 18): записался мячиком — мячиком и загрузился.
 	ball_t = 0.0
-	var ball_left: float = clampf(float(d.get("ball", 0.0)), 0.0, Balance.POTION_TIME)
+	var ball_left: float = clampf(float(d.get("ball", 0.0)), 0.0, most)
 	if ball_left > 0.0 and not is_shaped() and not land_formed():
 		ball_t = ball_left
 		ball_turns += 1
 	# Лесное зелье (§ 21): записался белкой — белкой и загрузился.
 	squirrel_reset()
-	var squirrel_left: float = clampf(float(d.get("squirrel", 0.0)), 0.0, Balance.POTION_TIME)
+	var squirrel_left: float = clampf(float(d.get("squirrel", 0.0)), 0.0, most)
 	if squirrel_left > 0.0 and not is_shaped() and not land_formed():
 		squirrel_t = squirrel_left
 		squirrel_turns += 1
 	# Песчаное зелье (§ 22): записался ящерицей — ящерицей и загрузился; в песке без срока — тоже.
 	lizard_reset()
-	var lizard_left: float = clampf(float(d.get("sand", 0.0)), 0.0, Balance.POTION_TIME)
+	var lizard_left: float = clampf(float(d.get("sand", 0.0)), 0.0, most)
 	if (lizard_left > 0.0 or bool(d.get("sand_in", false))) and not is_shaped() and not land_formed():
 		lizard_t = lizard_left
 		lizard_sanded = lizard_left <= 0.0
 		lizard_turns += 1
+	# Смесь и чары (§ 24): голова не бывает той же, что тело; из чего лекарство — одно из четырёх.
+	_set_head(0)
+	var head_saved: int = int(d.get("mix", 0))
+	if form_left() > 0.0 and head_saved >= 1 and head_saved <= PotionMix.COUNT and head_saved != body_kind():
+		_set_head(head_saved)
+	cure_item = int(d.get("cure", 0))
+	if not PotionMix.CURES.has(cure_item):
+		cure_item = IDs.I.STONE if prank_short else 0
+	if form_left() <= 0.0:
+		prank_short = false
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -11418,6 +12000,7 @@ func _shares_room() -> bool:
 
 ## Кадр марионетки: позицию ставит NetPlayers; здесь анимация, шаги, вспышка.
 func _net_puppet_tick(dt: float) -> void:
+	roar_t = maxf(0.0, roar_t - dt)
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
 	var prev_phase: float = walk_anim

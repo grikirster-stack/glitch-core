@@ -983,7 +983,13 @@ static func play_fx(kind: int, pos: Vector2, arg: int, rocks: PackedByteArray = 
 		NetCodec.Fx.CHIP_REPAIR:
 			UI.spawn_chip(World.world_to_cell(pos), Color(0.75, 0.7, 0.6))
 		NetCodec.Fx.RING_EMP:
-			UI.flash_ring(pos, Color(0.4, 0.9, 1.0))
+			var sneeze: int = MixSneeze.kind_of(arg)
+			var warm: bool = arg == TrexRoar.FX_ARG or sneeze == PotionMix.FIRE
+			UI.flash_ring(pos, TrexRoar.C_WAVE if warm else Color(0.4, 0.9, 1.0))
+			if arg == TrexRoar.FX_ARG:
+				TrexRoar.roar(pos)
+			elif sneeze != 0:
+				MixSneeze.sneeze(pos, sneeze)
 		NetCodec.Fx.SLASH:
 			UI.spawn_slash(pos)
 		NetCodec.Fx.FIREWORK:

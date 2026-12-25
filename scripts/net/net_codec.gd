@@ -149,10 +149,13 @@ const PF2_PICK_MASK: int = 96
 ## 10 и 11 — ящерица-песчанка (PROTO 166; 11 — срок вышел в песке), 12 — белка (PROTO 164); с
 ## улиткой маска выросла до четырёх бит (PROTO 131).
 const FORM_MASK: int = 15
-## Бит над формой (PROTO 133): превращение от брызг склянки зелья (ADR-029 § 19) — срок
-## короткий, Balance.PRANK_TIME, а не срок выпитого зелья. Форма с ним в байте — FORM_WIRE.
+## Бит над формой (PROTO 133): превращение от брызг склянки зелья (ADR-029 § 19) — герой заколдован,
+## срок — Balance.PRANK_TIME, а не срок выпитого зелья. Форма со всеми битами в байте — FORM_WIRE.
 const FORM_SHORT: int = 16
-const FORM_WIRE: int = FORM_MASK | FORM_SHORT
+## Три старших бита (PROTO 197): голова смеси зелий (§ 24) — PotionMix.head_code, 0 — головы нет.
+const FORM_HEAD_SHIFT: int = 5
+const FORM_HEAD_MASK: int = 224
+const FORM_WIRE: int = FORM_MASK | FORM_SHORT | FORM_HEAD_MASK
 ## Байт дома — последний в строке игрока STATE (PROTO 119, #1044): в каком доме герой в гостях.
 ## HOUSE_NONE — ни в каком (на улице или хост не знает), 1…254 — номер дома в World.village_houses
 ## плюс один, HOUSE_CABIN — каюта котолёта. Клиент, вошедший в мир, когда товарищ уже стоял в доме
@@ -1066,9 +1069,12 @@ static func encode_thread(pos: Vector2, kind: int) -> PackedByteArray:
 ## Альбомы лежат в профиле клиента, хост их не видит: записывает сам владелец. Первый такой
 ## альбом — книга рецептов (RecipeAlbum, ADR-029): value — номер края в Biomes.ORDER, где
 ## герой сварил зелье по рецепту мира. Второй — птичий альбом (BirdAlbum, ADR-025 § 11): value —
-## номер края, чью птицу герой поймал сачком (превращение пером владелец пишет сам).
+## номер края, чью птицу герой поймал сачком (превращение пером владелец пишет сам). ALBUM_CURE —
+## не альбом, а такое же слово владельцу: из какой породы (номер в PotionMix.CURES) ему делать
+## «Расколдунчик» (ADR-029 § 24).
 const ALBUM_RECIPES: int = 1
 const ALBUM_BIRDS: int = 2
+const ALBUM_CURE: int = 3
 
 
 static func encode_album(pos: Vector2, album: int, value: int) -> PackedByteArray:
@@ -1450,7 +1456,8 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
 	out.append_array(var_to_bytes([PF_BIRD, OF_BIRD]))   # перо ночной птицы: герой птичка (ADR-025)
 	out.append_array(var_to_bytes([FORM_MASK, PLAYER_BYTES]))   # мышиное зелье: байт формы (ADR-029)
-	out.append_array(var_to_bytes([FORM_SHORT, FORM_WIRE]))   # брызги склянки зелья: короткий срок (§ 19)
+	out.append_array(var_to_bytes([FORM_SHORT, FORM_WIRE]))   # брызги склянки зелья: чары (§ 19)
+	out.append_array(var_to_bytes([FORM_HEAD_SHIFT, FORM_HEAD_MASK, ALBUM_CURE]))   # смесь зелий (§ 24)
 	out.append_array(var_to_bytes([BIT_INSIDE, BIT_SMALL]))   # верхние биты маски ввода: в гостях, малое тело
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(var_to_bytes([HOUSE_NONE, HOUSE_CABIN]))   # байт дома в строке игрока (#1044)
@@ -1495,7 +1502,7 @@ enum Fx {
 	NONE,
 	CHIP_TILE,     ## крошка тайла в клетке точки (id тайла — цвет)
 	CHIP_REPAIR,   ## крошка ремонта в клетке точки
-	RING_EMP,      ## кольцо импульса Q
+	RING_EMP,      ## кольцо импульса Q (TrexRoar.FX_ARG — рык тирекса, MixSneeze.*_ARG — чих)
 	SLASH,         ## удар по фантому
 	FIREWORK,      ## салют: ракета вверх и разноцветный взрыв (сид цвета)
 	FOUNTAIN,      ## фонтан желаний: вид события << 4 | цветов в чаше (VillageFountain.Ev)

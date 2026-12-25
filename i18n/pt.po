@@ -596,6 +596,10 @@ msgid "Раздатчик"
 msgstr "Dispensador"
 
 #: scripts/autoload/db.gd
+msgid "Расколдунчик"
+msgstr "Biscoito antifeitiço"
+
+#: scripts/autoload/db.gd
 msgid "Резиновый блок"
 msgstr "Bloco de borracha"
 
@@ -7151,6 +7155,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Parede de troncos. Madeira para portas, caminha, armazém e teleférico"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "Jogue num amigo ou morador para enfeitiçar! O “Biscoito antifeitiço” cura o amigo"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Jogue num amigo: quem levar o respingo vira um esquilo por um tempo"
 
@@ -7193,10 +7201,6 @@ msgstr "Jogue e chute: corra até ela, pule embaixo ou dê uma patada. E perto �
 #: scripts/core/item_notes.gd
 msgid "Брось на лаву издалека: склянка разобьётся, а лава застынет камнем"
 msgstr "Jogue na lava de longe: o frasco quebra, e a lava vira pedra"
-
-#: scripts/core/item_notes.gd
-msgid "Брось склянку в друга: брызги превратят того, кого заденут, на {prank_s} секунд"
-msgstr "Jogue o frasco num amigo: o respingo transforma quem acertar por {prank_s} segundos"
 
 #: scripts/core/item_notes.gd
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
@@ -7405,6 +7409,10 @@ msgstr "As três cores juntas — branco. Aponte a saída do misturador para o n
 #: scripts/core/item_notes.gd
 msgid "Вставь в маяк (E с линзой в лапе) — маяк достанет дальше и ударит сильнее"
 msgstr "Coloque no farol (E com a lente na pata): alcança mais longe e bate mais forte"
+
+#: scripts/core/item_notes.gd
+msgid "Вторая склянка с другим зельем смешает их: из двух зверей выйдет один смешной"
+msgstr "Um segundo frasco com outra poção mistura tudo: dois bichos viram um engraçado"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
@@ -7963,6 +7971,10 @@ msgid "Не роняй: тебе скажут, сколько раз подря�
 msgstr "Não deixe cair: você ouve quantas vezes seguidas a bola subiu. Em dois — passem a bola"
 
 #: scripts/core/item_notes.gd
+msgid "Не хочется искать — чары пройдут и сами: через {prank_s} секунд"
+msgstr "Sem vontade de procurar? O feitiço passa sozinho em {prank_s} segundos"
+
+#: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
 msgstr "Duas estrelinhas libertam um ninja. A rebatida com patada ainda conta como uma"
 
@@ -7991,6 +8003,10 @@ msgid "Нужен работник-котик, за ходку — до {cart_lo
 msgstr "Precisa de um gatinho trabalhador; até {cart_load} coisas por viagem. Gire para o outro lado"
 
 #: scripts/core/item_notes.gd
+msgid "Облили зельем — накопай то, что просит плашка внизу: оно лежит рядом"
+msgstr "Levou poção? Cave o que o aviso de baixo pede: está pertinho"
+
+#: scripts/core/item_notes.gd
 msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
 msgstr "Também se forma obsidiana na borda fundida da explosão atômica"
 
@@ -8005,6 +8021,10 @@ msgstr "Parece com você: mude o visual ou os desenhos no ateliê e a estátua m
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Ela quica na tabela e no aro. Chute e faça embaixadinhas como a bolinha; E perto — pegar"
+
+#: scripts/core/item_notes.gd
+msgid "Открой рюкзак, сделай «Расколдунчик», возьми в лапу и съешь правой кнопкой"
+msgstr "Abra a mochila, faça um “Biscoito antifeitiço”, segure e coma com o clique direito"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -8331,6 +8351,10 @@ msgid "Рецепт откроется, когда такой блок побы�
 msgstr "A receita é liberada quando este bloco passar pela sua mochila"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда тебя заколдуют склянкой зелья"
+msgstr "A receita abre quando enfeitiçarem você com um frasco de poção"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
 msgstr "Ingredientes de forno liberam a receita: trigo, um ovo ou leite"
 
@@ -8397,10 +8421,6 @@ msgstr "A luz também escreve: dois lampejos fazem uma letra. Quais, a janela da
 #: scripts/core/item_notes.gd
 msgid "Сделай лапками: {what}{made}"
 msgstr "Faça com as patas: {what}{made}"
-
-#: scripts/core/item_notes.gd
-msgid "Себя брызги не берут, уже превращённого — тоже: тогда зелье пропадёт зря"
-msgstr "O respingo não pega em você nem em quem já mudou de forma: a poção se perde"
 
 #: scripts/core/item_notes.gd
 msgid "Сзади тележки — сундук, откуда брать. Впереди по прямой (до {cart_reach} клеток) — куда везти"
@@ -8525,6 +8545,10 @@ msgstr "Coma — devolve 50 de saúde e anima. Assam onde crescem macieiras"
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Coma — devolve 50 de saúde. Depois da torta, a minhoca leva mais"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь, если тебя облили зельем, — и чары рассеются: снова станешь котиком"
+msgstr "Coma quando levar um banho de poção e volte a ser um gatinho"
 
 #: scripts/core/item_notes.gd
 msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
@@ -8789,6 +8813,10 @@ msgstr "faça no caldeirão de Neve com a receita secreta do mundo"
 #: scripts/core/item_notes.gd
 msgid "свари в котле по секретному рецепту этого мира"
 msgstr "faça no caldeirão com a receita secreta deste mundo"
+
+#: scripts/core/item_notes.gd
+msgid "сделай лапками, когда тебя заколдуют склянкой"
+msgstr "faça com as patas quando enfeitiçarem você com um frasco"
 
 #: scripts/core/item_notes.gd
 #: scripts/world/voyage.gd
@@ -10140,6 +10168,15 @@ msgstr "Filhote"
 msgid "мяу!"
 msgstr "miau!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "ATCHIM!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Pavio apagado."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "Mée-au!"
@@ -10163,6 +10200,82 @@ msgstr "Gatinho ninja libertado: “Miau, obrigado!” A cesta e o carrinho apar
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "O feitiço rachou! Mais um golpe — e o gatinho ninja estará livre."
+
+#: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "Saúde!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "Isso sim é um rugido!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "Misturou tudo: eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "Mamãe! Ah, é você…"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "Miau?! Eu sou {form}! Uau!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "Não vá se resfriar!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "Uau! Agora eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "Ai! Tem um tiranossauro aqui!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "Ai! Agora eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "Nossa, que espirro!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "Ai, que engraçado! Olhem: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "GRRR! Vamos rugir juntos!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "GRRR! Não tenha medo, eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "GRRR! Ops, desculpe… Eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "GRRR! Eu também sou um tiranossauro!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "Já acabou? Eu estava gostando!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "Ufa, sou um gatinho de novo!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "Ha-ha! Meu vizinho é {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "Que cócegas! Olha, eu sou {form}!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -10518,6 +10631,10 @@ msgid "Заряд стоит: подойди к нему — E подожжёт 
 msgstr "A carga está posta: chegue perto dela — E acende o pavio; depois afaste-se."
 
 #: scripts/entities/player.gd
+msgid "Здесь зелья не смешать: выберись на простор."
+msgstr "Aqui as poções não se misturam: saia para um lugar aberto."
+
+#: scripts/entities/player.gd
 msgid "Здесь хозяйство соседа по ярмарке."
 msgstr "Aqui fica a fazenda de um vizinho da feira."
 
@@ -10540,6 +10657,10 @@ msgstr "A poção acabou — você é um gatinho de novo."
 #: scripts/entities/player.gd
 msgid "Зелье кончилось, но котику тут тесно. Выберись на простор — и снова станешь котиком."
 msgstr "A poção acabou, mas aqui não cabe um gatinho. Saia para um lugar aberto e você vira gatinho de novo."
+
+#: scripts/entities/player.gd
+msgid "Зелья смешались — ты {form}! {gift}"
+msgstr "As poções se misturaram — você é {form}! {gift}"
 
 #: scripts/entities/player.gd
 msgid "Канат натянут сам: %s (трос из рюкзака)"
@@ -10736,6 +10857,10 @@ msgid "Ням! %s: %s"
 msgstr "Nham! %s: %s"
 
 #: scripts/entities/player.gd
+msgid "Ням! Чары рассеялись!"
+msgstr "Nham! O feitiço acabou!"
+
+#: scripts/entities/player.gd
 msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
 msgstr "Bigodes à prova de fogo: a lava queima duas vezes menos. Mas saia mesmo assim!"
 
@@ -10778,6 +10903,10 @@ msgstr "A pena apagou — você é um gatinho de novo."
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик. Пёрышко опустит мягко."
 msgstr "A pena apagou — você é um gatinho de novo. A peninha leva você para baixo devagar."
+
+#: scripts/entities/player.gd
+msgid "Перо с зельем не смешать: сначала стань котиком."
+msgstr "A pena não se mistura com poção: primeiro volte a ser um gatinho."
 
 #: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — и ни царапинки!"
@@ -10914,12 +11043,16 @@ msgid "Решётку ставят на вентиляцию."
 msgstr "A grade se põe sobre a ventilação."
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "Pegadinha de {nick}: um respingo de poção — e você é {form} por {s} segundos!"
+msgid "Розыгрыш от {nick}: брызги зелья — и ты {form}!"
+msgstr "Pegadinha de {nick}: um respingo de poção — e você é {form}!"
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "Pegadinha: um respingo de poção — e você é {form} por {s} segundos!"
+msgid "Розыгрыш от {nick}: зелья смешались — ты {form}! {gift}"
+msgstr "Pegadinha de {nick}: as poções se misturaram — você é {form}! {gift}"
+
+#: scripts/entities/player.gd
+msgid "Розыгрыш: брызги зелья — и ты {form}!"
+msgstr "Pegadinha: um respingo de poção — e você é {form}!"
 
 #: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
@@ -10970,8 +11103,8 @@ msgid "Склянку наполняют водой: наведи на воду.
 msgstr "O frasco se enche de água: mire na água."
 
 #: scripts/entities/player.gd
-msgid "Сначала пусть кончится зелье: два превращения разом не бывает."
-msgstr "Primeiro deixe a poção acabar: não dá para se transformar duas vezes ao mesmo tempo."
+msgid "Сначала выберись из лавы: котику в ней горячо!"
+msgstr "Primeiro saia da lava: é quente demais para um gatinho!"
 
 #: scripts/entities/player.gd
 msgid "Сноуборд крутит сальто! "
@@ -11098,6 +11231,10 @@ msgid "Чертёж: %s"
 msgstr "Projeto: %s"
 
 #: scripts/entities/player.gd
+msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"
+msgstr "Para quebrar o feitiço, faça na mochila um “Biscoito antifeitiço” e coma. Precisa de: {what} ×{n}. Passa sozinho em {s} s"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Чужой сундук. Метку базы ставит только хозяин."
 msgstr "Baú de outro. Só o dono põe a marca da base."
@@ -11117,6 +11254,10 @@ msgstr "Élitros! No pulo, aperte Espaço de novo para voar. W — subir, S — 
 #: scripts/entities/player.gd
 msgid "Элитры! В прыжке нажми прыжок ещё раз — полетишь"
 msgstr "Élitros! No pulo, aperte pular de novo para voar"
+
+#: scripts/entities/player.gd
+msgid "Это зелье на тебе уже есть. Возьми другое — смешаются!"
+msgstr "Esta poção já está em você. Pegue outra — elas se misturam!"
 
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — вырастить можно только свою"
@@ -11274,6 +11415,118 @@ msgstr "um lagarto"
 msgid "−%d усталости"
 msgstr "−%d de cansaço"
 
+#: scripts/entities/potion_mix.gd
+msgid "Видишь шишки и грибы издалека."
+msgstr "Você vê pinhas e cogumelos de longe."
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "A lava não te queima, e seu espirro acende pavios!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт."
+msgstr "A lava não queima você."
+
+#: scripts/entities/potion_mix.gd
+msgid "Падаешь мягко."
+msgstr "Você cai de leve."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "Debaixo d'água o ar não acaba, e seu espirro congela a água!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается."
+msgstr "O ar não acaba debaixo d'água."
+
+#: scripts/entities/potion_mix.gd
+msgid "Прыгаешь выше."
+msgstr "Você pula mais alto."
+
+#: scripts/entities/potion_mix.gd
+msgid "Тени тебя не замечают."
+msgstr "As sombras não notam você."
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "Você fareja ossos, e as sombras fogem do seu rugido!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь руду сквозь камень."
+msgstr "Você sente o minério através da pedra."
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "белка"
+msgstr "esquilo"
+
+#: scripts/entities/potion_mix.gd
+msgid "белко"
+msgstr "esquilo-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "крот"
+msgstr "toupeira"
+
+#: scripts/entities/potion_mix.gd
+msgid "крото"
+msgstr "toupeira-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мышка"
+msgstr "rato"
+
+#: scripts/entities/potion_mix.gd
+msgid "мышко"
+msgstr "rato-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мячик"
+msgstr "bola"
+
+#: scripts/entities/potion_mix.gd
+msgid "мячико"
+msgstr "bola-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "пингвин"
+msgstr "pinguim"
+
+#: scripts/entities/potion_mix.gd
+msgid "пингвино"
+msgstr "pinguim-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "саламандра"
+msgstr "salamandra"
+
+#: scripts/entities/potion_mix.gd
+msgid "саламандро"
+msgstr "salamandra-"
+
+#: scripts/entities/potion_mix.gd
+msgid "тирекс"
+msgstr "tiranossauro-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "тирекс"
+msgstr "tiranossauro"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "улитка"
+msgstr "caracol"
+
+#: scripts/entities/potion_mix.gd
+msgid "улитко"
+msgstr "caracol-"
+
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — выйти из котолёта"
 msgstr "[E] — sair do gatocóptero"
@@ -11372,6 +11625,10 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "vez"
 msgstr[1] "vezes"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "GRRR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -12383,10 +12640,6 @@ msgstr "Pavio aceso: %d s · [E] — apagar"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "O pavio está aceso: apague primeiro — E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "Pavio apagado."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -17558,6 +17811,10 @@ msgid "Вернуться в редактор карты [C]"
 msgstr "Voltar ao editor de mapas [C]"
 
 #: scripts/ui/hud.gd
+msgid "Возьми «Расколдунчик» в лапу и съешь! · {s} с"
+msgstr "Segure o “Biscoito antifeitiço” e coma! · {s} s"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Hora do dia [T]: passa sozinha → manhã → dia → noite"
 
@@ -17978,6 +18235,10 @@ msgid "Открой рюкзак (Tab)"
 msgstr "Abra a mochila (Tab)"
 
 #: scripts/ui/hud.gd
+msgid "Открой рюкзак и сделай «Расколдунчик»! · {s} с"
+msgstr "Abra a mochila e faça um “Biscoito antifeitiço”! · {s} s"
+
+#: scripts/ui/hud.gd
 msgid "Отсчёт идёт"
 msgstr "A contagem está correndo"
 
@@ -18038,8 +18299,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Clique direito — jogar a bolinha"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Clique direito — jogar o frasco: molhe um amigo com a poção"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Clique direito — jogar o frasco: molhe um amigo ou morador"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18104,6 +18365,10 @@ msgstr "Clique direito — pôr conforme o projeto: %s"
 #: scripts/ui/hud.gd
 msgid "ПКМ — съесть"
 msgstr "Clique direito — comer"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — съесть «Расколдунчик» и стать котиком"
+msgstr "Clique direito — comer o “Biscoito antifeitiço” e voltar a ser gatinho"
 
 #: scripts/ui/hud.gd
 msgid "ПЛЮХ"
@@ -18213,6 +18478,14 @@ msgstr "Leia um terminal"
 #: scripts/ui/hud.gd
 msgid "Прыжок в воздухе — элитры"
 msgstr "Pulo no ar — élitros"
+
+#: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "RUGIDO"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "RUGIDO [Q]"
 
 #: scripts/ui/hud.gd
 msgid "Рано запускать"
@@ -18407,8 +18680,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Toque — jogar a bolinha"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Toque — jogar o frasco · molhe um amigo com a poção"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Toque — jogar o frasco · molhe um amigo ou morador"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
@@ -18455,6 +18728,10 @@ msgid "Тапни — съесть"
 msgstr "Toque — comer"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — съесть «Расколдунчик»"
+msgstr "Toque — comer o “Biscoito antifeitiço”"
+
+#: scripts/ui/hud.gd
 msgid "Тень рядом! ЛКМ по ней — бить лапой"
 msgstr "Sombra por perto! Clique nela: dê uma patada"
 
@@ -18465,6 +18742,10 @@ msgstr "Cabo: [E] num poste — esticar até o poste mais perto"
 #: scripts/ui/hud.gd
 msgid "Трос: [E] у опоры — натянуть канат"
 msgstr "Cabo: [E] perto de um poste — esticar o cabo"
+
+#: scripts/ui/hud.gd
+msgid "Ты {form}! Ещё {s} с"
+msgstr "Você é {form}! Faltam {s} s"
 
 #: scripts/ui/hud.gd
 msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
@@ -18531,12 +18812,24 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Cores encontradas: %d de 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "ESPIRRO"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "ESPIRRO [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "Minhoca teme a luz: pegue a lanterna, botão dir.: pôr"
 
 #: scripts/ui/hud.gd
 msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
 msgstr "A minhoca morde: clique nela para bater. Ou fuja!"
+
+#: scripts/ui/hud.gd
+msgid "Чтобы расколдоваться, накопай: {what} {k}/{n} · {s} с"
+msgstr "Para quebrar o feitiço, cave: {what} {k}/{n} · {s} s"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
@@ -23187,12 +23480,24 @@ msgid "редактор"
 msgstr "editor"
 
 #: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "rugido"
+
+#: scripts/ui/touch_controls.gd
 msgid "строить"
 msgstr "construir"
 
 #: scripts/ui/touch_controls.gd
+msgid "съесть"
+msgstr "comer"
+
+#: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "chat"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "espirro"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
