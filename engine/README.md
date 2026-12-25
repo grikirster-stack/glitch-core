@@ -73,8 +73,7 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 Рисование воды, пар, звук и рассылка по сети пока остаются в игре.
 
 ```sh
-python3 -B tools/ci_tool.py res://tools/fluid_reference.gd --quit-after 2
-cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example verify_fluid -- engine/target/fluid.bin
+python3 -B tools/engine_check.py fluid
 ```
 
 [Инструмент Godot](../tools/fluid_reference.gd) берёт 24 мира из сверки рельефа, роет у водоёмов,
