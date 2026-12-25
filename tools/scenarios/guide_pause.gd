@@ -113,7 +113,10 @@ func run() -> void:
 func _recover(hud: HUD, bed: SporeBed, blocker: Vector2i) -> void:
 	var was_pos: Vector2 = player.global_position
 	var stand: Vector2i = blocker + Vector2i.LEFT
-	World.set_tile(stand.x, stand.y + 1, IDs.T.STONE)
+	# Пол и под панелью, и под грядкой: стенд вырыт на три клетки вниз, и выпавшая панель иногда
+	# скатывалась туда, дальше притяжения героя.
+	for dx in 4:
+		World.set_tile(stand.x + dx, stand.y + 1, IDs.T.STONE)
 	stand_at_cell(stand)
 	player.vel = Vector2.ZERO
 	for i in player.inv.hotbar_size:
@@ -139,7 +142,8 @@ func _recover(hud: HUD, bed: SporeBed, blocker: Vector2i) -> void:
 	ok("снятая панель вернулась в рюкзак", back, "%d → %d" % [panels0, player.inv.count_of(IDs.I.PANEL)])
 	clear_input()
 	World.set_tile(blocker.x, blocker.y, IDs.T.ROOM_PANEL)
-	World.set_tile(stand.x, stand.y + 1, IDs.T.AIR)
+	for dx in 4:
+		World.set_tile(stand.x + dx, stand.y + 1, IDs.T.AIR)
 	player.global_position = was_pos
 	player.vel = Vector2.ZERO
 	_flush()
