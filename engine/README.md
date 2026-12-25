@@ -8,6 +8,28 @@
 cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline
 ```
 
+## Сверка с игрой одной командой
+
+Пока игра выходит на Godot, эталон — она. Импортируйте проект в Godot 4.7.2
+и запустите из корня
+
+```sh
+godot --headless --path . --import
+python3 -B tools/engine_check.py
+```
+
+Команда прогоняет тесты Cargo, спрашивает ответы у игры и сравнивает их с ядром.
+То же делает CI в джобе «Ядро на Rust — сверка с Godot». С именем системы, например
+`tools/engine_check.py terrain`, проверяется только она. Godot и Cargo можно указать
+переменными `GODOT` и `CARGO`.
+
+Систему находят [по именам файлов](../tools/engine_check.py), списка нигде нет.
+`tools/<система>_reference.gd` спрашивает игру и пишет `engine/target/<система>.bin`,
+`examples/verify_<система>.rs` считает то же самое на Rust. Если эталон маленький
+и лежит в репозитории, второго файла не нужно. Инструмент Godot сверяет его сам.
+
+## Ядро
+
 Ядро работает с `no_std` без внешних пакетов Cargo. Для клеток мира и списка деревьев
 нужен `alloc`. [Пульт световой почты](src/flight_beam.rs) обходится без выделения памяти.
 Действующая игра пока использует GDScript. Код шума перенесён из FastNoiseLite.
@@ -51,8 +73,7 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 Рисование воды, пар, звук и рассылка по сети пока остаются в игре.
 
 ```sh
-python3 -B tools/ci_tool.py res://tools/fluid_reference.gd --quit-after 2
-cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example verify_fluid -- engine/target/fluid.bin
+python3 -B tools/engine_check.py fluid
 ```
 
 [Инструмент Godot](../tools/fluid_reference.gd) берёт 24 мира из сверки рельефа, роет у водоёмов,
@@ -99,8 +120,7 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 для её ряда. Декор на лишайнике, туман, свет и ночное свечение пока рисует только игра.
 
 ```sh
-python3 -B tools/ci_tool.py res://tools/art_reference.gd --quit-after 2
-cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example verify_art -- engine/target/art.bin
+python3 -B tools/engine_check.py art
 ```
 
 [Инструмент Godot](../tools/art_reference.gd) выгружает атлас игры, все десять узоров своих блоков
