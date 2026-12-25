@@ -35,6 +35,7 @@ func run() -> void:
 		await _receiver()
 		await _receiver_troubles()
 		await _narrow_screen()
+		await _two_windows()
 	ShareCodes.service_override = ""
 	ShareCodes.transport = Callable()
 	for path in [_profile, _profile + Profile.TMP]:
@@ -99,6 +100,7 @@ func _open_window(send: Dictionary, room: Vector2 = Vector2.ZERO) -> void:
 
 func _close() -> void:
 	if _layer != null:
+		_layer.hide()   # до конца кадра окно ещё в дереве
 		_layer.queue_free()
 	_layer = null
 
@@ -394,6 +396,27 @@ func _narrow_screen() -> void:
 		ok("у отправителя всё на экране %s" % room, _inside([_panel._picture, _panel._preview, _panel._code_big, _panel._code_go,
 				_panel._code_stop, _panel._back]))
 	_close()
+
+
+## Два окна разом (старое доживает кадр) не отбирают друг у друга фокус геймпада без конца.
+func _two_windows() -> void:
+	var nav: bool = GamePad.nav
+	GamePad.nav = true
+	_open_window(_patch())
+	var old: CanvasLayer = _layer
+	_layer = null
+	_open_window(_patch(3))
+	var older: FriendSharePanel = old.get_child(0)
+	var turns: Array = [0]
+	var count: Callable = func(_c: Control) -> void: turns[0] += 1
+	get_viewport().gui_focus_changed.connect(count)
+	_panel._back.grab_focus()
+	get_viewport().gui_focus_changed.disconnect(count)
+	ok("два окна обмена не спорят за фокус без конца", older.is_visible_in_tree() and turns[0] <= 3, str(turns[0]))
+	GamePad.nav = nav
+	old.queue_free()
+	_close()
+	await _settle()
 
 
 func _inside(controls: Array) -> bool:

@@ -32,6 +32,7 @@ var _paste: Button
 var _draft_index: int = 0
 var _remove_armed: bool = false
 var _frame: PanelContainer
+var _taking_focus: bool = false
 var _title: Label
 var _note: Label
 var _picture: TextureRect
@@ -237,8 +238,13 @@ func _input(event: InputEvent) -> void:
 ## Фокус ушёл под окно (стрелки, Tab, крестовина, экран под окном взял его себе) — обратно на
 ## кнопку окна: кнопку под затемнением не нажать.
 func _keep_focus(focused: Control) -> void:
-	if is_visible_in_tree() and focused != null and not is_ancestor_of(focused):
-		GamePad.focus_first(_frame)
+	if _taking_focus or not is_visible_in_tree() or focused == null or is_ancestor_of(focused):
+		return
+	# Взял фокус — сигнал пришёл всем. Второе такое же окно ответит тем же, и без отметки они
+	# отбирали бы его друг у друга без конца.
+	_taking_focus = true
+	GamePad.focus_first(_frame)
+	_taking_focus = false
 
 
 ## Закрыли («Назад», Esc, закрылась тетрадь) — окна больше нет: открывают новое.
