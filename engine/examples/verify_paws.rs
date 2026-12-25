@@ -182,6 +182,7 @@ fn main() {
                 cells: &mut cells,
                 sheath: &mut sheath,
                 built: &built,
+                turns: &|_, _| false,
                 guarded: &guarded,
                 vent: &vent,
             };
@@ -214,7 +215,9 @@ fn main() {
                         Place::None => "еда".into(),
                         place => format!("{place:?}"),
                     },
-                    Event::Foreign { item, .. } => panic!("Лапы не применяют {item:?}"),
+                    Event::Foreign { .. } | Event::Turned { .. } => {
+                        panic!("Лапы не применяют {event:?}")
+                    }
                     Event::Refused { why, .. } => {
                         if why == Refusal::Blocked {
                             blocked = true;

@@ -1,0 +1,387 @@
+//! Постройки в лапах и под ударом: поставить, повернуть, забрать, починить, сломать.
+//! Правила — `_do_place`, `_try_pickup` и `_repair` из scripts/entities/player.gd, `take_damage`,
+//! `destroy` и `dismantle` из scripts/machines.
+
+use super::{building, index, stack_of, Building, GameWorld, Pharos, Work};
+use crate::{
+    beams::GREEN,
+    body::center,
+    catalog::{
+        balance::{LIGHT_BUD_PETALS, PRESS_FIBER_IN, REPAIR_PER_SCRAP},
+        Item, Machine as Kind, Place, Tile,
+    },
+    drops::Drop,
+    godot::Variant,
+    inventory::Stack,
+    math::Vec2,
+    worldgen::Cell,
+};
+use alloc::{vec, vec::Vec};
+
+/// С таким шансом от сломанной постройки остаётся её предмет (`DESTROY_DROP_CHANCE`).
+const SPARED: f64 = 0.5;
+/// Прочность постройки, которую остановил налёт, не выше этой.
+const HALTED_HP: f64 = 20.0;
+/// Положение датчика «ГОНКА». Оно для участников ярмарки, а её в ядре ещё нет: при повороте
+/// датчик его пропускает.
+const RACE: u8 = 6;
+/// Высыпанное ложится чуть выше середины клетки.
+const OVER: Shift = (0.0, -4.0);
+
+/// Сдвиг от середины постройки, пиксели.
+type Shift = (f64, f64);
+
+/// Почему постройку не поставить, не повернуть или не забрать. Слова для игрока подбирает клиент.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Denial {
+    Busy,
+    /// В воде и в лаве постройка не стоит.
+    Wet,
+    /// Наверху или сбоку занято, а постройка выше клетки.
+    Cramped,
+    /// Росток света сажают на траву или землю.
+    Soil,
+    /// Постройка базы или главы.
+    Permanent,
+    /// Её держит сосед по миру. Крутить можно, забрать нельзя.
+    Kept,
+    /// В сундуке вещи.
+    NotEmpty,
+    /// Доска порта общая.
+    Shared,
+    /// За этой постройкой стоит система, которой в ядре ещё нет.
+    Unready,
+}
+
+/// Что вышло, когда постройку забрали.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Taken {
+    pub item: Item,
+    /// Маяк отдал и линзу.
+    pub lens: bool,
+    /// Рюкзак полон, постройка лежит под ногами.
+    pub dropped: bool,
+}
+
+impl GameWorld {
+    /// Номер постройки в клетке, он же номер её записи в `beams`. Годится, пока ни одну
+    /// постройку не сняли.
+    pub fn building_at(&self, cell: Cell) -> Option<usize> {
+        self.buildings.iter().position(|b| b.cell == cell)
+    }
+
+    /// Поставить постройку из лапы. Дотянется ли герой и не стоит ли он сам в этой клетке,
+    /// проверяют лапы.
+    pub fn build_held(&mut self, cell: Cell) -> Result<(), Denial> {
+        let held = self.bag.selected_stack().item;
+        if let Place::Machine(kind) = self.catalog.item(held).place {
+            self.build(kind, cell)?;
+            self.bag.spend_held();
+        }
+        Ok(())
+    }
+
+    /// Поставить новую постройку героя.
+    pub fn build(&mut self, kind: Kind, cell: Cell) -> Result<(), Denial> {
+        self.check_site(kind, cell)?;
+        let record = building::record(kind, cell, vec![("owner_uid", Variant::Int(0))]);
+        let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
+        let sunny = self.clock.is_sunny() && self.is_open(cell);
+        let device = building.device(sunny);
+        self.beams.place(index(cell), building.dir(), device);
+        self.buildings.push(building);
+        Ok(())
+    }
+
+    fn check_site(&self, kind: Kind, at: Cell) -> Result<(), Denial> {
+        let tile = |down| Tile(self.cells.tile(at.x, at.y + down));
+        let tall = |height| (0..height).all(|up| self.is_free(at, (0, -up)));
+        let rooted = matches!(tile(1), Tile::GRASS | Tile::DIRT | Tile::MOSS);
+        let fits = match kind {
+            Kind::Goal => tall(3),
+            Kind::Scoreboard => tall(4),
+            Kind::Hoop => tall(4) && self.ring_fits(at, 1),
+            // Цветок вырастет выше клетки.
+            Kind::LightBud => at.y == 0 || self.is_free(at, (0, -1)),
+            _ => true,
+        };
+        let wet = tile(0).is_liquid();
+        if is_waiting(kind) {
+            Err(Denial::Unready)
+        } else if self.building_at(at).is_some() || !wet && !self.is_free(at, (0, 0)) {
+            Err(Denial::Busy)
+        } else if kind == Kind::LightBud && !rooted {
+            Err(Denial::Soil)
+        } else if !fits {
+            Err(Denial::Cramped)
+        } else if wet {
+            Err(Denial::Wet)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Свободна ли клетка рядом с `at`: воздух без построек.
+    fn is_free(&self, at: Cell, (right, down): (i32, i32)) -> bool {
+        let (x, y) = (at.x + right, at.y + down);
+        super::inside(x.into(), y.into()).is_some_and(|cell| {
+            self.cells.tile(x, y) == Tile::AIR.0 && self.building_at(cell).is_none()
+        })
+    }
+
+    /// Повиснет ли кольцо с этой стороны стойки.
+    fn ring_fits(&self, at: Cell, side: i32) -> bool {
+        (2..=3).all(|up| self.is_free(at, (side, -up)))
+    }
+
+    /// Повернуть постройку или переключить её настройку на следующую.
+    pub fn turn(&mut self, i: usize) -> Result<(), Denial> {
+        let building = &self.buildings[i];
+        let (kind, cell, positions) = (building.kind, building.cell, building.positions());
+        // Кольцо перекидывается на другую сторону щита.
+        let side = i32::from(self.beams.placed()[i].dir) * 2 - 1;
+        let fits = kind != Kind::Hoop || self.ring_fits(cell, side);
+        if building.permanent && !building.turn_free {
+            return Err(Denial::Permanent);
+        } else if is_waiting(kind) {
+            return Err(Denial::Unready);
+        } else if !fits {
+            return Err(Denial::Cramped);
+        }
+        if let Some(placed) = self.beams.at_mut(index(cell)) {
+            placed.turn(positions);
+            if kind == Kind::Sensor && placed.dir == RACE {
+                placed.turn(positions);
+            }
+        }
+        if let Work::Sensor(wait) = &mut self.buildings[i].work {
+            *wait = 0.0;
+        }
+        Ok(())
+    }
+
+    /// Забрать постройку в рюкзак. То, что было внутри, высыпается на землю.
+    pub fn pick_up(&mut self, i: usize) -> Result<Taken, Denial> {
+        let building = &mut self.buildings[i];
+        if building.permanent && building.kept {
+            return Err(Denial::Kept);
+        } else if building.permanent {
+            return Err(Denial::Permanent);
+        }
+        let item = building.kind.item();
+        let item = item.filter(|_| !is_waiting(building.kind));
+        let item = item.ok_or(Denial::Unready)?;
+        let chest = building.chest.as_ref();
+        if chest.is_some_and(|chest| !chest.slots.iter().all(Stack::is_empty)) {
+            return Err(Denial::NotEmpty);
+        } else if building.is_shared() {
+            return Err(Denial::Shared);
+        }
+        let lens = match &mut building.work {
+            Work::Pharos(pharos) => core::mem::take(&mut pharos.lens),
+            _ => false,
+        };
+        self.remove(i, false);
+        let dropped = !self.hand_over(item);
+        if !dropped {
+            self.bag.hold(item);
+        }
+        if lens {
+            self.hand_over(Item::LENS);
+        }
+        Ok(Taken {
+            item,
+            lens,
+            dropped,
+        })
+    }
+
+    /// Положить вещь в рюкзак, а если он полон — под ноги. `true` — влезла.
+    fn hand_over(&mut self, item: Item) -> bool {
+        let left = self.bag.add(&self.catalog, Stack::new(item, 1));
+        self.spill(left, self.hero.position, false);
+        left.is_empty()
+    }
+
+    /// Починить постройку камнем или хламом из лапы. `false` — нечем или незачем.
+    pub fn repair_held(&mut self, i: usize) -> bool {
+        let building = &mut self.buildings[i];
+        let hurt = building.hp < building.max_hp || building.broken;
+        let held = self.bag.selected_stack().item;
+        if !hurt || !matches!(held, Item::STONE | Item::SCRAP) {
+            return false;
+        }
+        building.hp = (building.hp + REPAIR_PER_SCRAP).min(building.max_hp);
+        building.broken = false;
+        self.bag.spend_held();
+        true
+    }
+
+    /// Налёт остановил постройку. Она стоит, пока её не починят.
+    pub fn halt(&mut self, i: usize) {
+        let building = &mut self.buildings[i];
+        building.broken = true;
+        building.hp = building.hp.min(HALTED_HP);
+    }
+
+    /// Удар по постройке. `luck` — случайное число от 0 до 1: по нему решается, останется ли
+    /// от сломанной её предмет. `true` — сломалась.
+    pub fn damage(&mut self, i: usize, amount: f64, luck: f64) -> bool {
+        let building = &self.buildings[i];
+        let (kind, cell) = (building.kind, building.cell);
+        let green = matches!(&building.work, Work::Pharos(pharos) if pharos.color == GREEN);
+        if amount <= 0.0 || green || is_waiting(kind) || building.is_shared() {
+            return false;
+        }
+        if let Some(pharos) = self.dome_over(cell) {
+            pharos.absorb(amount);
+            return false;
+        }
+        let hp = &mut self.buildings[i].hp;
+        *hp = (*hp - amount).max(0.0);
+        if *hp > 0.0 {
+            return false;
+        }
+        self.remove(i, true);
+        if let Some(item) = kind.item().filter(|_| luck < SPARED) {
+            self.spill(Stack::new(item, 1), beside(cell, OVER), true);
+        }
+        true
+    }
+
+    /// Маяк, чей купол накрывает клетку. Из нескольких — тот, что посинел раньше.
+    fn dome_over(&mut self, at: Cell) -> Option<&mut Pharos> {
+        let domes = self.buildings.iter_mut().filter_map(|building| {
+            let away = (building.cell.x - at.x).abs() + (building.cell.y - at.y).abs();
+            match &mut building.work {
+                Work::Pharos(pharos) if pharos.shelters(away) => Some(pharos),
+                _ => None,
+            }
+        });
+        domes.min_by_key(|pharos| pharos.since)
+    }
+
+    /// Убрать постройку из мира и высыпать то, что в ней лежало.
+    fn remove(&mut self, i: usize, broken: bool) {
+        let mut building = self.buildings.remove(i);
+        self.beams.remove(index(building.cell));
+        if let Some(light) = building.work.take_light() {
+            self.lights.remove(light);
+        }
+        // Высыпанное ждёт хозяина, но не уголь огонька и не топливо снятой горелки.
+        let keeps = match building.work {
+            Work::Ember(_) => false,
+            Work::Burner(_) => broken,
+            _ => true,
+        };
+        for (stack, shift) in building.contents() {
+            self.spill(stack, beside(building.cell, shift), keeps);
+        }
+    }
+
+    /// Положить вещь на землю. `keeps` — она ждёт без срока.
+    fn spill(&mut self, stack: Stack, at: Vec2, keeps: bool) {
+        if !stack.is_empty() {
+            let mut drop = Drop::new(stack, at);
+            drop.keeps = keeps;
+            self.spilled.push(drop);
+        }
+    }
+}
+
+fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
+    center((x, y)).offset(right, down)
+}
+
+/// Жители, канатка, черви, взрывы и праздники придут со своими системами. До тех пор их
+/// постройки не ставят и не трогают: иначе пропало бы то, что в них лежит.
+fn is_waiting(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::AtomBomb
+            | Kind::Basket
+            | Kind::Bench
+            | Kind::Cart
+            | Kind::Clockwork
+            | Kind::Dynamite
+            | Kind::Guard
+            | Kind::KeeperPost
+            | Kind::Lumber
+            | Kind::Mail
+            | Kind::OrderBox
+            | Kind::Pail
+            | Kind::Pylon
+            | Kind::RainbowCore
+            | Kind::RequestBox
+            | Kind::Rod
+            | Kind::SkiRental
+            | Kind::Stall
+            | Kind::Statue
+            | Kind::WormBurrow
+    )
+}
+
+impl Building {
+    /// Доска порта: без неё из мира не улететь.
+    fn is_shared(&self) -> bool {
+        self.kind == Kind::Storage && self.record.get("port").is_some()
+    }
+
+    /// Что лежит внутри и где окажется на земле.
+    fn contents(&self) -> Vec<(Stack, Shift)> {
+        let saved = &self.record;
+        let some = |item: Item, count: i64| stack_of(item.0.into(), count, 0);
+        let over = |stack| (stack, OVER);
+        let each = |key| saved.list(key).iter().filter_map(Variant::as_int);
+        let one = |id| over(stack_of(id, 1, 0));
+        // Лепестков по цвету луча семь, восьмой — радужный.
+        let petals = |color: i64, count| match color {
+            1..=7 => {
+                let id = i64::from(Item::PETAL_R.0) + color - 1;
+                vec![over(stack_of(id, count, 0))]
+            }
+            8 => vec![over(some(Item::PETAL_RAINBOW, count))],
+            _ => Vec::new(),
+        };
+        match (&self.work, self.kind) {
+            (Work::Burner(burner), _) => burner.fuel.iter().copied().map(over).collect(),
+            (Work::Ember(ember), _) => vec![over(some(Item::COAL, ember.coal.into()))],
+            (Work::Pharos(pharos), _) => vec![(some(Item::LENS, pharos.lens.into()), (0.0, -6.0))],
+            (_, Kind::Chest) => {
+                let slots = self.chest.iter().flat_map(|chest| chest.slots);
+                // Семечко из разбитого сундука забывает своё дерево: так и в игре.
+                let slots = slots.map(|slot| Stack::new(slot.item, slot.count));
+                slots.map(over).collect()
+            }
+            (_, Kind::SporeBed) => vec![over(some(Item::SPORE_FIBER, saved.int("tray", 0)))],
+            (_, Kind::Press) => {
+                let queued = saved.int("queued", 0).saturating_mul(PRESS_FIBER_IN.into());
+                let fiber = queued.saturating_add(saved.int("batch", 0));
+                vec![
+                    (some(Item::SPORE_FIBER, fiber), (-4.0, -4.0)),
+                    (some(Item::PANEL, saved.int("out_buf", 0)), (4.0, -4.0)),
+                ]
+            }
+            (_, Kind::Cauldron) => each("pot").map(one).collect(),
+            (_, Kind::WormFeeder) => each("stock").map(one).collect(),
+            (_, Kind::Oven) => {
+                let parts = ["stock", "in_work"]
+                    .into_iter()
+                    .filter_map(|key| saved.get(key));
+                let parts = parts
+                    .filter_map(Variant::as_dictionary)
+                    .flat_map(|all| &all.0);
+                let parts = parts.filter_map(|(id, count)| {
+                    Some(over(stack_of(id.as_int()?, count.as_int()?, 0)))
+                });
+                parts.collect()
+            }
+            (_, Kind::Dispenser) => {
+                vec![over(some(Item::FLOWER, saved.flag("gift", false).into()))]
+            }
+            (_, Kind::FlowerLamp) => petals(saved.int("petal", 0), 1),
+            (_, Kind::LightBud) => petals(saved.int("bloom", 0), LIGHT_BUD_PETALS.into()),
+            _ => Vec::new(),
+        }
+    }
+}

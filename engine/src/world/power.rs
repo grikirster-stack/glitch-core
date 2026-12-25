@@ -7,9 +7,10 @@ use crate::{
     catalog::{
         balance::{
             ACCUMULATOR_CAP, BUTTON_SECONDS, EMBER_COAL_SECONDS, EMBER_FUEL_MAX, FUEL, LENS_MUL,
-            LENS_WHITE_RADIUS, PHAROS_DOME_HP, PHAROS_GREEN_HEAL, PHAROS_GREEN_PERIOD,
-            PHAROS_GREEN_RADIUS, PHAROS_HP, PHAROS_LURE_HP, PHAROS_WHITE_PERIOD,
-            PHAROS_WHITE_RADIUS, PHAROS_YELLOW_POWER, SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
+            LENS_RADIUS_BONUS, LENS_WHITE_RADIUS, PHAROS_DOME_DOWN, PHAROS_DOME_HP,
+            PHAROS_DOME_RADIUS, PHAROS_GREEN_HEAL, PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS,
+            PHAROS_HP, PHAROS_LURE_HP, PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS,
+            PHAROS_YELLOW_POWER, SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
         },
         Item, Machine as Kind, Tile,
     },
@@ -108,6 +109,8 @@ pub struct Pharos {
     pub dome_up: bool,
     pub dome_hp: f64,
     dome_wait: f64,
+    /// Какая по счёту картина лучей дала маяку нынешний цвет.
+    pub(super) since: u64,
     heal: f64,
     reveal: f64,
     light: Option<LightId>,
@@ -169,11 +172,21 @@ impl Work {
                 dome_up: saved.flag("dome_up", true),
                 dome_hp: saved.float("dome_hp", PHAROS_DOME_HP),
                 dome_wait: saved.float("dome_down", 0.0),
+                since: 0,
                 heal: saved.float("heal_t", 0.0),
                 reveal: saved.float("white_t", 0.0),
                 light: None,
             }),
             _ => Self::Idle,
+        }
+    }
+
+    /// Лампа, которую постройка держит в клетке. Её гасят, когда постройку снимают.
+    pub(super) fn take_light(&mut self) -> Option<LightId> {
+        match self {
+            Self::Lamp(_, light) => light.take(),
+            Self::Pharos(pharos) => pharos.light.take(),
+            _ => None,
         }
     }
 }
@@ -266,6 +279,21 @@ impl Pharos {
         } else {
             *max_hp = PHAROS_HP;
             *hp = hp.min(PHAROS_HP);
+        }
+    }
+
+    /// Накрывает ли купол постройку на таком расстоянии.
+    pub(super) fn shelters(&self, away: i32) -> bool {
+        let lens = if self.lens { LENS_RADIUS_BONUS } else { 0 };
+        self.dome_up && away <= PHAROS_DOME_RADIUS + lens
+    }
+
+    /// Удар пришёлся в купол.
+    pub(super) fn absorb(&mut self, amount: f64) {
+        self.dome_hp = (self.dome_hp - amount).max(0.0);
+        if self.dome_hp <= 0.0 {
+            self.dome_up = false;
+            self.dome_wait = PHAROS_DOME_DOWN;
         }
     }
 }
@@ -426,6 +454,7 @@ impl GameWorld {
                 }
                 (Work::Pharos(pharos), Device::Wall { lit }) if pharos.color != *lit => {
                     pharos.color = *lit;
+                    pharos.since = self.beams.changed();
                     pharos.heal = 0.0;
                     pharos.reveal = 0.0;
                     pharos.settle(&mut building.hp, &mut building.max_hp);
