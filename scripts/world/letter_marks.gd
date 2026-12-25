@@ -160,8 +160,11 @@ func _draw() -> void:
 			_draw_envelope(World.cell_to_world(c) - Vector2(0.0, LIFT + hop(_t)))
 
 
-## На сколько px подпрыгнул конверт в секунду t от начала стука: два раза коротко и раз длинно.
+## На сколько px подпрыгнул конверт в секунду t от начала стука: два раза коротко и раз длинно. При настройке
+## «Меньше глитча и мерцания» конверт висит спокойно.
 static func hop(t: float) -> float:
+	if GlitchFx.calm:
+		return 0.0
 	for k in KNOCKS:
 		var from: float = float(k[0])
 		if t >= from and t < from + float(k[1]):
