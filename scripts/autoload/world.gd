@@ -581,6 +581,10 @@ func generate(p_seed: int) -> void:
 	# --- 10a'''''. Костяной край (#1263, этап 2): пещера со скелетом мурозавра — подальше от
 	# лагеря, деревни, руин и озёр, до растений и лиан. Своё ГСЧ.
 	_place_murosaur()
+	# --- 10a'''''+. Вулкан Адского края (Volcano): до потоков обсидиана, растений и табличек.
+	if is_instance_valid(volcano):
+		volcano.queue_free()
+	volcano = Volcano.place()
 	# --- 10a''''''. Адский край (#1286): застывшие потоки лавы — по готовой земле, мимо лагеря и
 	# деревни, до растений (на обсидиане они не растут).
 	if float(Biomes.gen(biome, "obsidian", 0.0)) > 0.0:
@@ -597,6 +601,7 @@ func generate(p_seed: int) -> void:
 	_place_lianas()
 	# --- 10d. Таблички «Мурград →» от лагеря — по готовой траве (озёра уже вырыты).
 	_place_village_signs()
+	_place_volcano_sign()
 	# --- 10e. Горы (#1297): козы-котики-альпинисты у вершин — рисунок у каждого игрока свой.
 	_place_goats(int(Biomes.gen(biome, "goats", 0)))
 
@@ -1034,6 +1039,25 @@ func _place_fossils(k: float) -> void:
 		var wy: int = surface[wall_x] + r.randi_range(1, 2)
 		_fossil_cells([Vector2i(wall_x, wy), Vector2i(wall_x + into, wy), Vector2i(wall_x + 2 * into, wy),
 				Vector2i(wall_x + 2 * into, wy - 1)])
+
+
+## Вулкан Адского края (null — в этом мире его нет).
+var volcano: Volcano = null
+
+
+## Табличка «Вулкан →» у площадки лагеря: гора за краем экрана, а с неё начинается край.
+func _place_volcano_sign() -> void:
+	if volcano == null:
+		return
+	var dir: int = 1 if volcano.cx > W / 2 else -1
+	# Со стороны деревни первая табличка «Мурград →» стоит в 24 столбцах: встаём поодаль.
+	var beside: bool = village_cell.x >= 0 and (village_cell.x > W / 2) == (dir > 0)
+	var x: int = W / 2 + dir * (32 if beside else 21)
+	var before: int = village_signs.size()
+	_ski_sign(x, surface[x], Tr.s("Вулкан →") if dir > 0 else Tr.s("← Вулкан"),
+			Tr.s("Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"))
+	if village_signs.size() > before:
+		volcano.sign_node = village_signs[-1] as Node2D
 
 
 ## Скелет мурозавра (#1263, этап 2, docs/bones.md): пещера под уступами Костяного края, в ней —
@@ -6875,6 +6899,8 @@ func load_state(d: Dictionary) -> bool:
 		wreck.opened = bool(sky.get("opened", false))
 	explore_cells = explored.count(1)
 	_explore_cell = Vector2i(-9999, -9999)
+	if is_instance_valid(volcano):
+		volcano.reset()
 	explored_reset.emit()
 	var oi: Dictionary = d.get("ore_initial", {})
 	if oi is Dictionary and not oi.is_empty():

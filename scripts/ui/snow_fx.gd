@@ -101,8 +101,10 @@ func _process(delta: float) -> void:
 			f[1] = fmod(float(f[1]) + float(f[2]) * delta, 1.0)
 			f[0] = fposmod(float(f[0]) - 0.02 * delta + sin(_t * 1.3 + float(f[4])) * 0.01 * delta, 1.0)
 	else:
+		# Адский край: пока вулкан извергается, искры летят втрое быстрее.
+		var rush: float = 1.0 + 2.0 * Volcano.heat() if mode == "embers" else 1.0
 		for s in _spores:
-			s[1] = fposmod(float(s[1]) - float(s[2]) * delta, 1.0)
+			s[1] = fposmod(float(s[1]) - float(s[2]) * rush * delta, 1.0)
 			s[0] = fposmod(float(s[0]) + sin(_t * 0.7 + float(s[4])) * 0.006 * delta, 1.0)
 	queue_redraw()
 
@@ -155,8 +157,9 @@ func _draw() -> void:
 		return
 	var night: float = _night()
 	if mode == "embers":
+		var heat: float = Volcano.heat()
 		for e in _spores:
-			var es: float = float(e[3]) * 2.0
+			var es: float = float(e[3]) * 2.0 + (2.0 if heat > float(e[4]) / TAU else 0.0)
 			var flick: float = 0.55 + 0.45 * sin(_t * 7.0 + float(e[4]) * 5.0)
 			var ec: Color = Color("#FFB040") if int(float(e[4]) * 3.0) % 3 != 0 else Color("#FF6A2A")
 			if int(float(e[4]) * 7.0) % 5 == 0:

@@ -1315,6 +1315,10 @@ msgid "Тени"
 msgstr "Sombra"
 
 #: scripts/autoload/game.gd
+msgid "Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень."
+msgstr "¡Estás en el volcán! La dinamita en el cráter despierta la montaña, y el agua enfría la lava y la vuelve piedra."
+
+#: scripts/autoload/game.gd
 msgid "УДЕРЖИ СИГНАЛ"
 msgstr "MANTÉN LA SEÑAL"
 
@@ -3519,6 +3523,14 @@ msgid "Воздушная почта"
 msgstr "Estación de correo aéreo"
 
 #: scripts/autoload/world.gd
+msgid "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"
+msgstr "¡Volcán a la vista! Si la montaña retumba, viene una erupción: caen rocas calientes con obsidiana y azufre dentro"
+
+#: scripts/autoload/world.gd
+msgid "Вулкан →"
+msgstr "Volcán →"
+
+#: scripts/autoload/world.gd
 msgid "Горнолыжный курорт"
 msgstr "Estación de esquí"
 
@@ -3691,6 +3703,10 @@ msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "paso"
 msgstr[1] "pasos"
+
+#: scripts/autoload/world.gd
+msgid "← Вулкан"
+msgstr "← Volcán"
 
 #: scripts/autoload/world.gd
 msgid "← Курорт"
@@ -23521,6 +23537,7 @@ msgid "Ёлочный лес"
 msgstr "Bosque de abetos"
 
 #: scripts/world/biomes.gd
+#: scripts/world/volcano.gd
 msgid "Адский край"
 msgstr "Tierra de Lava"
 
@@ -27442,6 +27459,38 @@ msgstr "vecino"
 #: scripts/world/village.gd
 msgid "старейшина"
 msgstr "anciana"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан ещё не отдохнул после извержения. Попробуй чуть позже."
+msgstr "El volcán aún descansa después de la erupción. Prueba un poco más tarde."
+
+#: scripts/world/volcano.gd
+msgid "Вулкан затих. У горы остыли обсидиан, сера и кристаллы — собирай!"
+msgstr "El volcán se calmó. Junto a la montaña se enfriaron obsidiana, azufre y cristales: ¡recógelos!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан просыпается: гора гудит и дымит. Скоро извержение!"
+msgstr "El volcán despierta: la montaña retumba y echa humo. ¡Pronto habrá una erupción!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан разбужен! Беги вниз — сейчас рванёт!"
+msgstr "¡El volcán despertó! ¡Corre hacia abajo, va a estallar!"
+
+#: scripts/world/volcano.gd
+msgid "Извержение! Смотри на метки: туда падают огненные камни."
+msgstr "¡Erupción! Mira las marcas: ahí caen las rocas de fuego."
+
+#: scripts/world/volcano.gd
+msgid "Поднимись к вулкану"
+msgstr "Sube al volcán"
+
+#: scripts/world/volcano.gd
+msgid "извержение! подожди внизу, пока гора не затихнет"
+msgstr "¡erupción! espera abajo hasta que la montaña se calme"
+
+#: scripts/world/volcano.gd
+msgid "лава в кратере жжётся — стой на краю"
+msgstr "la lava del cráter quema: quédate en el borde"
 
 #. в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
 #: scripts/world/voyage.gd

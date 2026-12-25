@@ -1315,6 +1315,10 @@ msgid "Тени"
 msgstr "Bayangan"
 
 #: scripts/autoload/game.gd
+msgid "Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень."
+msgstr "Kamu di puncak gunung api! Dinamit di kawah membangunkan gunung, dan air mendinginkan lava jadi batu."
+
+#: scripts/autoload/game.gd
 msgid "УДЕРЖИ СИГНАЛ"
 msgstr "JAGA SINYAL"
 
@@ -3518,6 +3522,14 @@ msgid "Воздушная почта"
 msgstr "Stasiun pos udara"
 
 #: scripts/autoload/world.gd
+msgid "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"
+msgstr "Ada gunung api di depan! Kalau gunung bergemuruh, sebentar lagi meletus: batu panas berjatuhan, isinya obsidian dan belerang"
+
+#: scripts/autoload/world.gd
+msgid "Вулкан →"
+msgstr "Gunung api →"
+
+#: scripts/autoload/world.gd
 msgid "Горнолыжный курорт"
 msgstr "Resor ski"
 
@@ -3689,6 +3701,10 @@ msgstr "ke tepi kota"
 msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "langkah"
+
+#: scripts/autoload/world.gd
+msgid "← Вулкан"
+msgstr "← Gunung api"
 
 #: scripts/autoload/world.gd
 msgid "← Курорт"
@@ -23501,6 +23517,7 @@ msgid "Ёлочный лес"
 msgstr "Hutan cemara"
 
 #: scripts/world/biomes.gd
+#: scripts/world/volcano.gd
 msgid "Адский край"
 msgstr "Negeri Lava"
 
@@ -27419,6 +27436,38 @@ msgstr "tetangga"
 #: scripts/world/village.gd
 msgid "старейшина"
 msgstr "tetua"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан ещё не отдохнул после извержения. Попробуй чуть позже."
+msgstr "Gunung api masih beristirahat setelah letusan. Coba lagi nanti."
+
+#: scripts/world/volcano.gd
+msgid "Вулкан затих. У горы остыли обсидиан, сера и кристаллы — собирай!"
+msgstr "Gunung api sudah tenang. Obsidian, belerang, dan kristal sudah dingin di dekat gunung — ayo kumpulkan!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан просыпается: гора гудит и дымит. Скоро извержение!"
+msgstr "Gunung api mulai bangun: gunung bergemuruh dan berasap. Sebentar lagi meletus!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан разбужен! Беги вниз — сейчас рванёт!"
+msgstr "Gunung api terbangun! Lari ke bawah — sebentar lagi meletus!"
+
+#: scripts/world/volcano.gd
+msgid "Извержение! Смотри на метки: туда падают огненные камни."
+msgstr "Gunung meletus! Perhatikan tandanya: di situ batu api jatuh."
+
+#: scripts/world/volcano.gd
+msgid "Поднимись к вулкану"
+msgstr "Daki gunung api"
+
+#: scripts/world/volcano.gd
+msgid "извержение! подожди внизу, пока гора не затихнет"
+msgstr "gunung meletus! tunggu di bawah sampai gunung tenang"
+
+#: scripts/world/volcano.gd
+msgid "лава в кратере жжётся — стой на краю"
+msgstr "lava di kawah panas — berdirilah di tepinya"
 
 #. в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
 #: scripts/world/voyage.gd
