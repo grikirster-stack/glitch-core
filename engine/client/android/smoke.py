@@ -130,7 +130,15 @@ def test(adb):
     check(press(545, y=29)["biome"] == 0, "Атлас не открылся повторно")
     for biome in range(1, 5):
         check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
-    time.sleep(1)
+
+    world = press(400, y=120)
+    check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
+    press(542)
+    check(press(320, y=60)["water"] == world["water"] + 8, "Ведро не вылило воду")
+    check(press(98, 300)["x"] > world["x"], "Камера не идёт вправо")
+    saved = home()
+    check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
+    resume(saved)
 
 
 def main():

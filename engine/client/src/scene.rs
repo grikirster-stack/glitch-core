@@ -53,8 +53,10 @@ pub(crate) struct Scene {
 
 impl Scene {
     /// Открывает мир так, чтобы клетка оказалась в середине кадра.
-    pub fn new(atlas: Rc<Atlas>, seed: i64, biome: Biome, cell: (i32, i32)) -> Self {
+    /// Без клетки показывает лагерь, откуда в игре начинает герой.
+    pub fn new(atlas: Rc<Atlas>, seed: i64, biome: Biome, cell: Option<(i32, i32)>) -> Self {
         let world = World::generate(seed, biome);
+        let (x, y) = cell.unwrap_or((world.camp.x, world.camp.y));
         let cells = Cells::new(world.tiles);
         let mut scene = Self {
             atlas,
@@ -67,14 +69,8 @@ impl Scene {
             tool: Tool::Pick,
             drag: None,
         };
-        scene.look(cell.0 * SIZE - FRAME.0 / 2, cell.1 * SIZE - FRAME.1 / 2);
+        scene.look(x * SIZE - FRAME.0 / 2, y * SIZE - FRAME.1 / 2);
         scene
-    }
-
-    /// Середина лагеря, откуда в игре начинает герой.
-    pub fn camp(seed: i64, biome: Biome) -> (i32, i32) {
-        let camp = World::generate(seed, biome).camp;
-        (camp.x, camp.y)
     }
 
     fn look(&mut self, x: i32, y: i32) {
@@ -90,11 +86,10 @@ impl Scene {
     }
 
     pub fn step(&mut self, held: impl Fn(Action) -> bool) {
-        let axis = |less, more| i32::from(held(more)) - i32::from(held(less));
-        let (dx, dy) = (
-            axis(Action::Left, Action::Right),
-            axis(Action::Up, Action::Down),
-        );
+        let dx = i32::from(held(Action::Right)) - i32::from(held(Action::Left));
+        // Клавиша S в эпизоде сохраняет, а здесь вместе со стрелкой ведёт вниз.
+        let down = held(Action::Down) || held(Action::Save);
+        let dy = i32::from(down) - i32::from(held(Action::Up));
         self.look(self.camera.0 + dx * SPEED, self.camera.1 + dy * SPEED);
         self.cells.step();
     }

@@ -70,6 +70,7 @@ pub(crate) fn draw(pixels: &mut [u32], map: &Terrain) {
         }
     }
     c.label(94, 16, 2, "АТЛАС МИРОВ", MINT);
+    c.label(326, 16, 2, "КОСНИСЬ КАРТЫ", GOLD);
     c.label(94, 39, 4, name, IVORY);
     c.label(590, 16, 2, "СИД", GOLD);
     let mut seed = map.seed.unsigned_abs();

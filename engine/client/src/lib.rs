@@ -146,7 +146,6 @@ impl App {
         let pictures = self
             .pictures
             .get_or_insert_with(|| Rc::new(Atlas::new(&[Style::default(); 8])));
-        let cell = cell.unwrap_or_else(|| Scene::camp(seed, biome));
         self.scene = Some(Box::new(Scene::new(pictures.clone(), seed, biome, cell)));
         self.change_screen();
     }
