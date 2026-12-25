@@ -26142,8 +26142,8 @@ msgid "Набросок ставит кисть: тапни по карте."
 msgstr "O esboço se põe com o pincel: toque no mapa."
 
 #: scripts/world/map_editor.gd
-msgid "Не все деревья встали: им нужна трава и три клетки до соседних растений."
-msgstr "Nem todas as árvores foram plantadas: elas precisam de grama e três casas até as plantas vizinhas."
+msgid "Не все растения встали: им нужны своя почва, место сверху и свободная клетка до соседних деревьев."
+msgstr "Nem todas as plantas couberam: elas precisam do solo certo, espaço em cima e um bloco livre entre as árvores."
 
 #: scripts/world/map_editor.gd
 msgid "Область"

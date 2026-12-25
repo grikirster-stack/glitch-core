@@ -26142,8 +26142,8 @@ msgid "Набросок ставит кисть: тапни по карте."
 msgstr "Eskizi fırça koyar: haritaya dokun."
 
 #: scripts/world/map_editor.gd
-msgid "Не все деревья встали: им нужна трава и три клетки до соседних растений."
-msgstr "Ağaçların hepsi dikilmedi: çimen ve komşu bitkilere üç kare mesafe gerekir."
+msgid "Не все растения встали: им нужны своя почва, место сверху и свободная клетка до соседних деревьев."
+msgstr "Bitkilerin hepsi sığmadı: uygun toprak, üstte boşluk ve ağaçlar arasında bir boş blok gerekiyor."
 
 #: scripts/world/map_editor.gd
 msgid "Область"

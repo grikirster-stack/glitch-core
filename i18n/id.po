@@ -26119,8 +26119,8 @@ msgid "Набросок ставит кисть: тапни по карте."
 msgstr "Sketsa dipasang dengan kuas: ketuk peta."
 
 #: scripts/world/map_editor.gd
-msgid "Не все деревья встали: им нужна трава и три клетки до соседних растений."
-msgstr "Tidak semua pohon tertanam: perlu rumput dan jarak tiga petak dari tanaman lain."
+msgid "Не все растения встали: им нужны своя почва, место сверху и свободная клетка до соседних деревьев."
+msgstr "Tidak semua tanaman muat: mereka butuh tanah yang cocok, ruang di atas, dan satu blok kosong di antara pohon."
 
 #: scripts/world/map_editor.gd
 msgid "Область"

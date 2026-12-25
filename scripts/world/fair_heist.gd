@@ -15,6 +15,9 @@ extends RefCounted
 ## «жди» — пауза между ними. Котик железный и рыбкой не откупается: спугнул замок — можно поправить
 ## ленту и пустить его снова, HEIST_TOY_TRIES раза за ночь.
 ##
+## Сколько раз котик спугнул замок этой ночью, помнит книга двора (toy_reds: [день, раз]): перезапуск
+## игры новых попыток не даёт.
+##
 ## Живёт у NeighborFair. Нажатия считает хост; клиент сам видит замок (FishPail.locked) и знает из
 ## своей таблицы, открыта ли вылазка (open_for).
 
@@ -29,8 +32,6 @@ enum Toy { NOT_NOW, RED, HOOK, WON }
 ## uid игрока → вылазка: rival, n (снято), t (секунд с прошлого нажатия), fresh (замок с тех пор горел),
 ## toy (снимает заводной котик).
 var runs: Dictionary = {}
-## uid игрока → [день, сколько раз в эту ночь его заводной котик спугнул замок].
-var _toy_reds: Dictionary = {}
 ## Номер соседа → сколько секунд подряд горит его замок; замок погас — записи нет.
 var _red: Dictionary = {}
 var _look_t: float = 0.0
@@ -214,9 +215,10 @@ func toy(bank: FishPail) -> int:
 	var rival: int = y["target"]
 	if _is_red(rival):
 		runs.erase(uid)
-		var reds: Array = _toy_reds.get(uid, [0, 0])
+		var reds: Array = y.get("toy_reds", [0, 0])
 		var n: int = (int(reds[1]) if int(reds[0]) == Game.day_number else 0) + 1
-		_toy_reds[uid] = [Game.day_number, n]
+		y["toy_reds"] = [Game.day_number, n]
+		Game.fair._dirty = true
 		if n < Balance.HEIST_TOY_TRIES:
 			hero.tell(Tr.pack("Замок горел! Поправь ленту и пусти котика снова · попыток: %d.", [Balance.HEIST_TOY_TRIES - n]), Game.fair.NOTE_COLOR)
 			return Toy.RED

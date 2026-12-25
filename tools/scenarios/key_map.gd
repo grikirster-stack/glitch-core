@@ -45,6 +45,8 @@ func _logic() -> void:
 	ok("подсказка «[E] — открыть» — «[R] — открыть»; без скобок и чужие скобки — как были",
 			KeyMap.relabel("[E] — открыть") == "[R] — открыть" and KeyMap.relabel("E — открыть") == "E — открыть"
 			and KeyMap.relabel("[1] и [Esc]") == "[1] и [Esc]", KeyMap.relabel("[E] — открыть"))
+	ok("лента называет ту же клавишу, что плашка: «потряси её [E]» — «[R]»",
+			HUD.device_words("потряси её [E]") == "потряси её [R]", HUD.device_words("потряси её [E]"))
 	var swap: Dictionary = KeyMap.assign(USE, KEY_A)
 	ok("«Действие» на A — «Идти влево» встаёт на R, где было действие: обмен местами, все на разных клавишах",
 			bool(swap["ok"]) and int(swap["swapped"]) == LEFT and KeyMap.key_of(USE) == KEY_A and KeyMap.key_of(LEFT) == KEY_R

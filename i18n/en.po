@@ -26142,8 +26142,8 @@ msgid "Набросок ставит кисть: тапни по карте."
 msgstr "Sketches are placed with the brush: tap the map."
 
 #: scripts/world/map_editor.gd
-msgid "Не все деревья встали: им нужна трава и три клетки до соседних растений."
-msgstr "Not all trees were planted: they need grass and three cells to the nearest plants."
+msgid "Не все растения встали: им нужны своя почва, место сверху и свободная клетка до соседних деревьев."
+msgstr "Not all plants took: they need the right soil, room above, and a free block between trees."
 
 #: scripts/world/map_editor.gd
 msgid "Область"
