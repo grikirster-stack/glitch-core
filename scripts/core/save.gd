@@ -122,6 +122,9 @@ static func gather() -> Dictionary:
 			var mark: Variant = BirdSplash.saved_at(m)
 			if mark != null:
 				rec["bird_splash"] = mark
+			var glow: Dictionary = m.light_memory()
+			if not glow.is_empty():
+				rec["beam_memory"] = glow
 			machines.append(rec)
 	var d: Dictionary = {
 		"version": VERSION,
@@ -466,6 +469,8 @@ static func _place_machines(list: Array, refund: Array = []) -> void:
 			continue
 		World.machines[c].load_state(md)
 		BirdSplash.restore(World.machines[c], md.get("bird_splash"))
+		if md.get("beam_memory") is Dictionary:
+			World.machines[c].recall_light(md["beam_memory"])
 	# Лента: один слиток за две штуки на весь файл, не на каждую клетку.
 	if belts > 0:
 		refund.append([IDs.I.IRON_INGOT, (belts + 1) / 2])

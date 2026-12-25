@@ -23219,6 +23219,7 @@ msgid "Включи горелку"
 msgstr "Turn the burner on"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Take from the chest"
@@ -25571,6 +25572,10 @@ msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "A fish travels to the pond in a bucket of water"
 
 #: scripts/world/farm_goal.gd
+msgid "Веди ниндзя к рабочему месту"
+msgstr "Lead the ninja to the workplace"
+
+#: scripts/world/farm_goal.gd
 msgid "Ведро воды — в лапу, потом закинь удочку"
 msgstr "Hold the water bucket, then cast the rod"
 
@@ -25612,6 +25617,10 @@ msgid "Добудь песок"
 msgstr "Dig up sand"
 
 #: scripts/world/farm_goal.gd
+msgid "Жди ниндзя у рабочего места"
+msgstr "Wait for ninjas at the workplace"
+
+#: scripts/world/farm_goal.gd
 msgid "Зачерпни ведро воды"
 msgstr "Scoop a bucket of water"
 
@@ -25632,6 +25641,15 @@ msgid "Корзина ждёт сундук"
 msgstr "Basket needs a chest"
 
 #: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "In your chest: %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Место ждёт работника"
+msgstr "A workplace needs a worker"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Tap the card"
 
@@ -25648,12 +25666,24 @@ msgid "Не дальше %d клеток от ящика — и покупате
 msgstr "Within %d squares of the box — and customers will ask for the crops"
 
 #: scripts/world/farm_goal.gd
+msgid "Ночью придут котики-ниндзя. Расколдуешь — котик останется работать"
+msgstr "Ninja kitties come tonight. Break the spell and one will stay to work"
+
+#: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "It is on the ground · pick a spare stack in the backpack and press Q"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "It is on the ground · pick a spare stack in the backpack and tap “throw”"
+
+#: scripts/world/farm_goal.gd
+msgid "Он идёт за тобой. Расколдуй его не дальше %d клеток от места"
+msgstr "It follows you. Break the spell within %d tiles of the workplace"
+
+#: scripts/world/farm_goal.gd
+msgid "Отбей звёздочку или ударь дважды — котик останется работать"
+msgstr "Bat back a star or hit it twice, and the kitty will stay to work"
 
 #: scripts/world/farm_goal.gd
 msgid "Отлей памятник"
@@ -25740,8 +25770,16 @@ msgid "Работники ждут копилку"
 msgstr "Workers need a fish bank"
 
 #: scripts/world/farm_goal.gd
+msgid "Расколдуй котика-ниндзя"
+msgstr "Break the ninja kitty's spell"
+
+#: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Ruin, depth %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на памятник"
+msgstr "Enough fish for a statue"
 
 #: scripts/world/farm_goal.gd
 msgid "Рыбок хватает на учёбу"
@@ -27716,10 +27754,6 @@ msgstr "Catcopter: flight around the planet"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Starry will show where the catcopter flies: the telescope is in the observatory on the little sky island"
-
-#: scripts/world/voyage.gd
-msgid "Лежит в твоём сундуке: %d"
-msgstr "In your chest: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."

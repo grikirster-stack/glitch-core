@@ -1,0 +1,191 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+use mur_episode::{Action, App, HEIGHT, WIDTH};
+use std::io;
+use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+mod windows;
+
+// Один и тот же прямоугольник для вывода кадра и перевода клика в координаты мира.
+struct View {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+}
+
+impl View {
+    fn fit(w: i32, h: i32) -> Self {
+        let fw = w.min(h * WIDTH as i32 / HEIGHT as i32);
+        let fh = h.min(w * HEIGHT as i32 / WIDTH as i32);
+        Self {
+            x: (w - fw) / 2,
+            y: (h - fh) / 2,
+            w: fw,
+            h: fh,
+        }
+    }
+
+    fn point(&self, x: i32, y: i32) -> Option<(i32, i32)> {
+        let (x, y) = (x - self.x, y - self.y);
+        if x < 0 || y < 0 || x >= self.w || y >= self.h {
+            return None;
+        }
+        Some((x * WIDTH as i32 / self.w, y * HEIGHT as i32 / self.h))
+    }
+}
+
+struct Client {
+    app: App,
+    last: Option<Instant>,
+}
+
+impl Client {
+    fn key(&mut self, vk: u32, shift: bool, down: bool) {
+        let action = match char::from_u32(vk) {
+            Some('A') => Action::Left,
+            Some('D') => Action::Right,
+            Some(' ') => Action::Jump,
+            Some('E') => Action::Dig,
+            Some('Q') => Action::Place,
+            Some('S') => Action::Save,
+            Some('M') => Action::Atlas,
+            Some('R') if shift || !down => Action::Reset,
+            _ => return,
+        };
+        self.app.key(action, down);
+    }
+
+    fn tick(&mut self, now: Instant) {
+        if let Some(last) = &mut self.last {
+            // Оставляем дробную часть миллисекунды до следующего кадра.
+            let ms = now.saturating_duration_since(*last).as_millis() as u64;
+            *last += Duration::from_millis(ms);
+            self.app.advance(ms.min(u32::MAX as u64) as u32);
+        }
+    }
+
+    fn pause(&mut self) -> io::Result<()> {
+        self.last = None;
+        self.app.pause()
+    }
+}
+
+// Этот путь никогда не открывает слот игрока, даже если его сохранение повреждено.
+fn smoke() -> io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("mur-episode-smoke-{}", std::process::id()));
+    std::fs::create_dir(&dir)?;
+    let result = (|| {
+        let app = App::open(&dir)?;
+        let start = Instant::now();
+        let mut client = Client {
+            app,
+            last: Some(start),
+        };
+        let (start_x, start_y) = (client.app.world().x, client.app.world().y);
+        // Сначала проверяем клавиши на заслонке перед героем.
+        client.key('E' as u32, false, true);
+        client.key('E' as u32, false, false);
+        if client.app.world().blocks != 1 {
+            return Err(io::Error::other("Клавиша E не открыла шлюз"));
+        }
+        client.key('Q' as u32, false, true);
+        client.key('Q' as u32, false, false);
+        if client.app.world().blocks != 0 {
+            return Err(io::Error::other("Клавиша Q не закрыла шлюз"));
+        }
+        client.key('D' as u32, false, true);
+        client.key(' ' as u32, false, true);
+        client.tick(start + Duration::from_millis(100));
+        client.key(' ' as u32, false, false);
+        client.key('D' as u32, false, false);
+        // Клик по той же клетке (11, 11) в растянутом окне с полями.
+        let (x, y) = View::fit(1280, 800).point(460, 500).unwrap();
+        client.app.pointer(0, x, y, true);
+        client.tick(start + Duration::from_millis(200));
+        client.app.pointer(0, x, y, false);
+        let mut pixels = vec![0; WIDTH * HEIGHT];
+        client.app.render(&mut pixels);
+        let world = client.app.world();
+        if world.x <= start_x || world.y >= start_y || world.blocks != 1 {
+            return Err(io::Error::other("Не сработали движение, прыжок или клик"));
+        }
+        if pixels.iter().all(|p| *p == pixels[0]) {
+            return Err(io::Error::other("Пустой кадр"));
+        }
+        let before = client.app.summary();
+        for key in ['M', 'D', 'Q'] {
+            client.key(key as u32, false, true);
+            client.key(key as u32, false, false);
+        }
+        client.app.render(&mut pixels);
+        if client.app.summary() != "seed=4242 biome=1" {
+            return Err(io::Error::other("Не удалось сменить биом или сид"));
+        }
+        client.key('M' as u32, false, true);
+        client.key('M' as u32, false, false);
+        if client.app.summary() != before {
+            return Err(io::Error::other("Атлас изменил состояние игры"));
+        }
+        client.pause()?;
+        let paused = client.app.summary();
+        client.tick(start + Duration::from_secs(30));
+        if client.app.summary() != paused || App::open(&dir)?.summary() != paused {
+            return Err(io::Error::other(
+                "Состояние изменилось на паузе или при загрузке",
+            ));
+        }
+        #[cfg(windows)]
+        {
+            windows::window(&mut client, true)?;
+            let saved = client.app.summary();
+            if saved == paused || App::open(&dir)?.summary() != saved {
+                return Err(io::Error::other("Ошибка шага или записи при закрытии окна"));
+            }
+        }
+        println!("smoke OK: {}", client.app.summary());
+        Ok(())
+    })();
+    let cleanup = std::fs::remove_dir_all(dir);
+    result.and(cleanup)
+}
+
+fn main() -> io::Result<()> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
+        return smoke();
+    }
+    #[cfg(windows)]
+    {
+        windows::run().inspect_err(windows::show_error)
+    }
+    #[cfg(not(windows))]
+    {
+        eprintln!("Для запуска с окном нужна Windows. Проверка без окна доступна с --smoke.");
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clicks_skip_bars_and_preserve_edges() {
+        let wide = View::fit(1000, 360);
+        assert_eq!(wide.point(179, 0), None);
+        assert_eq!(wide.point(180, 0), Some((0, 0)));
+        assert_eq!(wide.point(819, 359), Some((639, 359)));
+        assert_eq!(wide.point(820, 359), None);
+        let tall = View::fit(1280, 800);
+        assert_eq!(tall.point(0, 39), None);
+        assert_eq!(tall.point(1279, 759), Some((639, 359)));
+        assert_eq!(tall.point(0, 760), None);
+        assert_eq!(View::fit(0, 0).point(0, 0), None);
+    }
+
+    #[test]
+    fn desktop_round_trip() -> io::Result<()> {
+        smoke()
+    }
+}

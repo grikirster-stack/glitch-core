@@ -23,6 +23,8 @@ const NOTE_OUT: Color = Color(0.8, 0.92, 1.0)
 const HISS_EVERY: float = 0.45
 ## Самый длинный фитиль в записи сети: байт — десятые доли секунды.
 const NET_FUSE_MAX: float = 25.5
+## Догоревший фитиль, чья очередь ещё не подошла (Blast.take_turn): тлеет до следующего кадра.
+const WAIT_TURN: float = 0.001
 ## Загрузка мира: столько секунд заряд ждёт, пока лучи перестроятся. Луч, который светил в него
 ## и до сохранения, — не новый: фитиль он уже поджигал (или его потушили, или здесь нельзя).
 const BEAM_SETTLE: float = 1.0
@@ -36,6 +38,8 @@ var lights: int = 0
 ## Фитиль зажёг луч, а не лапа: в сети это чья-то схема — например, «Охрана двора» у копилки
 ## (ADR-034, «Ловушка»). Такой фитиль чужой не потушит (interact).
 var by_beam: bool = false
+## Фитиль зажёг взрыв соседа: бомба рванёт на дне его воронки (Blast.chain_floor).
+var by_chain: bool = false
 ## Такт физики, на котором фитиль зажёг луч: с него (и чуть раньше, SEEN_SLACK) датчик хозяина
 ## видел тех, кого ловушка должна спугнуть (explode → NeighborFair.trap_fired).
 var _beam_frame: int = 0
@@ -118,7 +122,10 @@ func _process(delta: float) -> void:
 	if lit():
 		fuse_left -= delta
 		if fuse_left <= 0.0:
-			explode(true)
+			if Blast.take_turn(atomic()):
+				explode(true)
+			else:
+				fuse_left = WAIT_TURN
 
 
 ## Поджечь фитиль на time секунд (меньше нуля — на обычный срок). uid — кто поджёг. Итог —
@@ -131,6 +138,7 @@ func ignite(uid: int, time: float = -1.0) -> String:
 		return why
 	lit_by = uid
 	by_beam = false
+	by_chain = false
 	fuse_left = minf(time if time > 0.0 else fuse_time(), NET_FUSE_MAX)
 	lights += 1
 	if atomic():
@@ -155,8 +163,10 @@ func snuff() -> void:
 func chain(uid: int) -> bool:
 	if lit():
 		fuse_left = minf(fuse_left, Balance.BLAST_CHAIN_FUSE)
-		return true
-	return ignite(uid, Balance.BLAST_CHAIN_FUSE) == "" and lit()
+	else:
+		ignite(uid, Balance.BLAST_CHAIN_FUSE)
+	by_chain = lit()
+	return by_chain
 
 
 ## Фитиль догорел. Пока он горел, рядом могли поставить дом — тогда фитиль гаснет, взрыва нет.
@@ -169,26 +179,39 @@ func explode(paced: bool = false) -> void:
 	if Blast.refusal_pack(cell, radius(), uid) != "":
 		snuff()
 		return
+	var center: Vector2i = Blast.chain_floor(cell, radius(), uid) if by_chain and atomic() else cell
 	# Редактор карты: взрыв — шаг отмены, мир до него запоминаем целиком.
 	if Game.editing and is_instance_valid(MapEditor.instance):
-		MapEditor.instance.note_blast(self)
-	_destroyed = true
-	fuse_left = 0.0
-	destroyed.emit(self)
-	if World.machines.get(cell) == self:
-		World.machines.erase(cell)
+		MapEditor.instance.note_blast(self, center)
+	_leave_world()
 	if World.beams != null:
 		World.beams.note_machines()
-	queue_free()
 	# Ловушка у копилки (ADR-034): кого датчик «ЧУЖОЙ» хозяина видел, пока горел фитиль от луча,
 	# тому двор закрыт до рассвета — достанет его волна или нет. Иначе налётчик слышал шипение и
 	# отбегал: датчик видит на 8 клеток, а волна динамита достаёт на 5,6.
 	if by_beam and Net.is_host():
 		Game.fair.trap_fired(placed_by, cell, BeamSensor.seen_since(placed_by, cell, _beam_frame - SEEN_SLACK))
 	if paced and atomic():
-		Blast.detonate_paced(cell, radius(), uid)
+		Blast.detonate_paced(center, radius(), uid, center.y - cell.y)
 	else:
-		Blast.detonate(cell, radius(), atomic(), uid)
+		Blast.detonate(center, radius(), atomic(), uid, center.y - cell.y)
+
+
+## Сгореть в чужом взрыве без своего: лишняя бомба большого склада (Blast.surplus). Лучи
+## пересчитывает тот, кто зовёт, — один раз на весь склад.
+func burn_up() -> void:
+	if Net.is_authority() and not _destroyed:
+		_leave_world()
+
+
+## Заряда больше нет: клетка свободна.
+func _leave_world() -> void:
+	_destroyed = true
+	fuse_left = 0.0
+	destroyed.emit(self)
+	if World.machines.get(cell) == self:
+		World.machines.erase(cell)
+	queue_free()
 
 
 ## E: одно нажатие — одно действие (держать E не тушит только что зажжённый фитиль).

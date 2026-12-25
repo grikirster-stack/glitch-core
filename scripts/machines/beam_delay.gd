@@ -115,6 +115,24 @@ func _draw() -> void:
 	_draw_lamp(Vector2(5.0, -5.0), Beams.COLOR[out_code & 7] if lit else C_SCREEN)
 
 
+## Что идёт по часикам: кольцо от старого такта к новому, вход и выход (MachineBase.light_memory).
+func light_memory() -> Dictionary:
+	if _in == 0 and out_code == 0 and _buf.count(0) == BUF:
+		return {}
+	return {"buf": _buf.slice(_head) + _buf.slice(0, _head), "in": _in, "out": out_code}
+
+
+func recall_light(d: Dictionary) -> void:
+	var buf: Variant = d.get("buf")
+	if not (buf is PackedByteArray) or (buf as PackedByteArray).size() != BUF:
+		return
+	_buf = (buf as PackedByteArray).duplicate()
+	_head = 0
+	_in = int(d.get("in", 0)) & 0x7F
+	_in_now = _in
+	out_code = int(d.get("out", 0)) & 0x7F
+
+
 ## Задержка (0..5) — свой байт: в общем байте флагов помещается только 0..3.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()

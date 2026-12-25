@@ -339,6 +339,18 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
+## Горящие входы и выход: нейрон решает по прошлому перестроению, без них после загрузки он
+## на такт гаснет (MachineBase.light_memory).
+func light_memory() -> Dictionary:
+	return {"in": _in, "fire": firing} if _in != 0 or firing else {}
+
+
+func recall_light(d: Dictionary) -> void:
+	_in = int(d.get("in", 0)) & 15
+	_in_now = _in
+	firing = bool(d.get("fire", false))
+
+
 ## Веса (4 Б, вес − W_MIN) · порог (порог − T_MIN) · уроки u16 · ошибки u16.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()

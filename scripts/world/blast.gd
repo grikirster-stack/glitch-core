@@ -1702,14 +1702,16 @@ static func _tally(center: Vector2i, r: int, atomic: bool) -> Dictionary:
 
 
 ## Взорвать заряд после удаления фитиля. Динамит выбивает клетки и даёт предметы;
-## бомба переносит камень и оставляет оплавленный след одним ходом хоста.
-static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Dictionary:
+## бомба переносит камень и оставляет оплавленный след одним ходом хоста. fell — на сколько клеток
+## заряд упал перед взрывом (chain_floor): соседей зажигает оттуда, где стоял.
+static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0, fell: int = 0) -> Dictionary:
 	finish()   # снимок плана (_scan_begin) один на всех: недосчитанный взрыв сначала досчитываем
 	var out: Dictionary = _tally(center, r, atomic)
 	if not Net.is_authority():
 		return out
 	if atomic:
 		var job := AtomJob.new(center, r, uid, out)
+		job.fell = fell
 		while job.step():
 			pass
 		return out
@@ -1745,13 +1747,14 @@ static var _job: AtomJob = null
 ## по шагу за кадр. На эти три-четыре кадра часы игры стоят (Game.clock_hold, как у веса удара):
 ## вода, герой и тени ждут, и мир между шагами не меняется. Где часы не остановить — в сети, в
 ## ускоренном сценарии — взрыв считается одним кадром, как раньше.
-static func detonate_paced(center: Vector2i, r: int, uid: int = 0) -> void:
+static func detonate_paced(center: Vector2i, r: int, uid: int = 0, fell: int = 0) -> void:
 	finish()
 	if not Net.is_authority() or Net.no_view or not Game.clock_hold():
-		detonate(center, r, true, uid)
+		detonate(center, r, true, uid, fell)
 		return
 	_job = AtomJob.new(center, r, uid, _tally(center, r, true))
 	_job.heard = true
+	_job.fell = fell
 	_sound(World.cell_to_world(center), true)
 	World.get_tree().process_frame.connect(_job_part)
 	_job_part()
@@ -1803,6 +1806,8 @@ class AtomJob extends RefCounted:
 	var stage: int = 0
 	## Гром этого взрыва уже звучит (detonate_paced).
 	var heard: bool = false
+	## На сколько клеток бомба упала перед взрывом (chain_floor).
+	var fell: int = 0
 	var _guards: Dictionary = {}
 	var _footprint: Array[Vector2i] = []
 	var _pond: Dictionary[Vector2i, int] = {}
@@ -1933,7 +1938,7 @@ class AtomJob extends RefCounted:
 			Blast._reveal_queue.append_array(_footprint)
 			if not World.get_tree().process_frame.is_connected(Blast._reveal_part):
 				World.get_tree().process_frame.connect(Blast._reveal_part)
-		out["chained"] = Blast._chain(center, r, uid)
+		out["chained"] = Blast._chain(center - Vector2i(0, fell), r, uid)
 
 
 	## Мир записан: коровки летят, волна расходится.
@@ -1944,6 +1949,7 @@ class AtomJob extends RefCounted:
 		out["cows_moved"] = _cow_hops.size()
 		if not _cow_hops.is_empty():
 			Game.mark_cow_moved()
+		Blast.hush()
 		Blast.wave(center, r, true, _scenery, _rocks, heard)
 		Blast.last = out
 		Blast.count += 1
@@ -2058,10 +2064,59 @@ static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Diction
 		i += 1
 
 
+## Очередь зарядов: кадр последнего взрыва динамита и сколько их в нём было.
+static var _turn_frame: int = -1
+static var _turn_count: int = 0
+
+
+## Можно ли догоревшему заряду взорваться в этом кадре. Пока считается атомный взрыв, ждут все;
+## динамита за кадр — не больше Balance.DYNAMITE_PER_FRAME. Бомбы разводит во времени hush.
+static func take_turn(atomic: bool) -> bool:
+	if busy():
+		return false
+	if atomic:
+		return true
+	var frame: int = Engine.get_process_frames()
+	if frame != _turn_frame:
+		_turn_frame = frame
+		_turn_count = 0
+	if _turn_count >= Balance.DYNAMITE_PER_FRAME:
+		return false
+	_turn_count += 1
+	return true
+
+
+## Бомба взорвалась: остальные горящие бомбы мира догорят не раньше чем через BLAST_CHAIN_FUSE.
+## Раньше бомбы с одинаковым фитилём взрывались в одном кадре: игра вставала, и видна была одна
+## вспышка. Паузы 0,4 с держат вспышки реже трёх в секунду.
+static func hush() -> void:
+	for c in World.machines:
+		var bomb: AtomBomb = World.machines[c] as AtomBomb
+		if bomb != null and bomb.lit():
+			bomb.fuse_left = maxf(bomb.fuse_left, Balance.BLAST_CHAIN_FUSE)
+
+
+## Каким бомбам склада bombs сгореть в этом взрыве: всем, кроме BLAST_CHAIN_BOMBS. Оставшиеся
+## стоят от центра через равные промежутки — склад рвёт землю по всей своей длине.
+static func surplus(bombs: Array[Vector2i], center: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if bombs.size() <= Balance.BLAST_CHAIN_BOMBS:
+		return out
+	bombs.sort_custom(_nearer.bind(center))
+	var kept: int = 0
+	for i in bombs.size():
+		if (i + 1) * Balance.BLAST_CHAIN_BOMBS / bombs.size() > kept:
+			kept += 1
+		else:
+			out.append(bombs[i])
+	return out
+
+
 ## Заряды в круге взрыва загораются коротким фитилём (горящие — догорают быстрее): ряд хлопает
 ## по очереди. Сколько зажглось. Отвечает за них тот же, кто поджёг первый.
 static func _chain(center: Vector2i, r: int, uid: int) -> int:
 	var n: int = 0
+	var bombs: Array[Vector2i] = []
 	var ry: int = depth(r)
 	for c in World.machines:
 		var m = World.machines[c]
@@ -2069,7 +2124,23 @@ static func _chain(center: Vector2i, r: int, uid: int) -> int:
 				and _inside(c.x - center.x, c.y - center.y, r, ry):
 			if (m as Dynamite).chain(uid):
 				n += 1
+				if (m as Dynamite).atomic():
+					bombs.append(c)
+	var extra: Array[Vector2i] = surplus(bombs, center)
+	for c in extra:
+		(World.machines[c] as Dynamite).burn_up()
+	if not extra.is_empty() and World.beams != null:
+		World.beams.note_machines()   # раз на весь склад: пересчёт обходит все постройки мира
 	return n
+
+
+## Где рванёт бомба из клетки c, которую зажёг взрыв соседа: она падает на дно его воронки. Иначе
+## следующие взрывы приходились бы в пустоту, и склад рыл бы немногим больше одной бомбы.
+static func chain_floor(c: Vector2i, r: int, uid: int) -> Vector2i:
+	var at: Vector2i = c
+	while at.y - c.y < depth(r) and at.y + 1 < World.H and not World.is_solid_cell(at + Vector2i.DOWN):
+		at.y += 1
+	return at if at == c or refusal_pack(at, r, uid) == "" else c
 
 
 # ------------------------------------------------------------------ ВОЛНА
