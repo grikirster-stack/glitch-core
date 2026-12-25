@@ -39,6 +39,8 @@ func run_host() -> void:
 	p0.inv.slots[hot] = ItemStack.new(IDs.I.GLASS, 6)
 	p0.inv.slots[0] = ItemStack.new(IDs.I.GLASS, 2)
 	p0.inv.changed.emit()
+	# Самый неудачный миг: что внутри, сказано раньше, чем сам сундук ушёл клиенту.
+	InvOps.inst._push_peeks()
 	share_put("plan", {"chest": [chest_c.x, chest_c.y], "host": [host_c.x, host_c.y]})
 	await barrier("plan")
 	await barrier("seen", -1, 40.0)
