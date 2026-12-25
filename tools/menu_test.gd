@@ -667,6 +667,8 @@ class Runner extends Node:
 				and Profile.Look.part(saved, Profile.Look.HELMET) == 5
 				and Profile.Look.part(saved, Profile.Look.PACK) == Avatar.VARIANTS[3] - 1
 				and menu.preview.look == saved, "look=%04x" % saved)
+		var pose_diff: String = MenuTest._pose_unlike_hero()
+		_ok("превью стоит, как герой в игре: раскладка та же, что у Player.body_layout", pose_diff == "", pose_diff)
 		_ok("подпись части — имя варианта и номер", String(menu.look_labels[1].text).begins_with(
 				Avatar.variant_name(1, 5)) and String(menu.look_labels[1].text).ends_with("2/4"),
 				String(menu.look_labels[1].text))
@@ -3119,6 +3121,29 @@ func _ok(label: String, cond: bool, extra: String = "") -> void:
 	else:
 		_fails += 1
 		print("  FAIL %s %s" % [label, extra])
+
+
+## Превью меню раскладывает котика само — без героя, чтобы не тянуть за собой мир (#1516). Чем
+## его раскладка отличается от раскладки стоящего героя ("" — ничем): виды, обе стороны, вдох и
+## выдох.
+static func _pose_unlike_hero() -> String:
+	var menu_script: Variant = load("res://scripts/ui/main_menu.gd")
+	var pv: Node2D = menu_script.AvatarPreview.new()
+	var hero: Node2D = load("res://scripts/entities/player.gd").new()
+	var diff: String = ""
+	for look in [0, Profile.DEFAULT_LOOK, Profile.Look.pack(PackedInt32Array([3, 5, 1, 2])),
+			Profile.Look.pack(PackedInt32Array([15, 7, 3, 3]))]:
+		for t in [0.0, 0.5, 0.9, 1.9, 2.1, 2.7, 3.4]:
+			pv.look = look
+			pv.t = t
+			hero.look = look
+			hero._breath = t
+			hero.facing = pv.facing()
+			if pv.pose() != hero.body_layout():
+				diff = "вид %04x, t=%.1f" % [look, t]
+	pv.free()
+	hero.free()
+	return diff
 
 
 ## «Одиночная игра»: меню — текущая сцена, как при запуске без аргументов.
