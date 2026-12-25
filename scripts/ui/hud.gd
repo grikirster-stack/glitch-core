@@ -850,6 +850,9 @@ var _intro_done: bool = false
 var _pharos_seen: int = 0
 const DAY_RECAP = preload("res://scripts/ui/day_recap.gd")
 var day_recap = null
+## Листок письма Первой семёрки (LetterMarks.Paper), px HUD; пусто — листка нет. Закрыл ленту — её строки
+## ждут, пока письмо читают (feed_under_paper).
+var paper_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -944,7 +947,8 @@ func _process(delta: float) -> void:
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	hurt_t = maxf(0.0, hurt_t - delta)
-	_age_notes(delta)
+	if not feed_under_paper():
+		_age_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
 	if not is_visible_in_tree():
 		stat_us += Time.get_ticks_usec() - t0
@@ -1071,7 +1075,7 @@ func _fill_key() -> void:
 	_key[64] = card_have
 	_key[65] = card_need
 	_key[66] = 1 if card_mark_on else (2 if card_at != Vector2.INF else 0)
-	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0)
+	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0) + (4 if feed_under_paper() else 0)
 	_fill_team_key()   # СЕТЬ (MP-J): [46..61]
 	if player == null:
 		_key[12] = 0
@@ -6659,7 +6663,7 @@ func _draw() -> void:
 	_draw_team(font, w)
 
 	# ---- Уведомления --------------------------------------------------------
-	if _lay.has("notes") and not under_end_screen():
+	if _lay.has("notes") and not under_end_screen() and not feed_under_paper():
 		var nr: Rect2 = _lay["notes"]
 		var lines: Array = _lay["note_lines"]
 		# Телефон, длинное оповещение: мелкий кегль и свой шаг строк (_place_touch_strip).
@@ -7139,6 +7143,11 @@ func _feed_on() -> bool:
 		return false
 	_ensure_layout()
 	return _lay.has("notes")
+
+
+## Лента под листком письма: её не рисуем, и время строк не идёт.
+func feed_under_paper() -> bool:
+	return paper_rect.has_area() and _lay.has("notes") and paper_rect.intersects(_lay["notes"])
 
 
 ## Раскладка пересчитана: у каждого оповещения — в ленте ли оно сейчас, и целиком ли ("on").

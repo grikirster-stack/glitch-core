@@ -1,0 +1,261 @@
+extends ScenarioBase
+## Первая семёрка — одна на всю игру, и письма из семи краёв (ADR-039, глава 2; SevenLetters).
+##
+## Котик читает две главы дома и облетает все края по порядку котолёта. В каждом:
+##  * семёрка, дневник и записки — те же, что дома; сид края — от сида дома;
+##  * хозяева мастерских, тайники и таблички — от сида края (кто где работал, раскладка не меняла), а
+##    клички на табличках — наших котиков;
+##  * три любых терминала отдают письмо по порядку, дальше терминалы читают главы дневника, которых ещё нет,
+##    а кончились главы — записки;
+##  * над терминалами — конверты, пока письмо не сложено; прочитанный кусочек — на листке.
+## В «Снегу» терминал читают клавишей, как игрок, а мир сохраняют и загружают. Потом — домой.
+
+const SLOT: String = "seven_scn"
+
+var _slot0: String = ""
+var _home: int = 0
+var _was: Array = []
+var _marks: LetterMarks = null
+
+
+func run() -> void:
+	_slot0 = Save.slot
+	Save.slot = SLOT
+	player.invuln = 1.0e9
+	await wait(0.3)
+	var v: Voyage = Game.voyage
+	_home = World.world_seed
+	for n in get_tree().current_scene.get_children():
+		if n is LetterMarks:
+			_marks = n
+	ok("узел писем в сцене есть, дома писем нет", _marks != null and Lore.letter_land() == -1 and Tech.next_letter_page() == -1)
+	if _marks == null:
+		_done()
+		return
+	_was = _seven()
+	ok("дома терминалы читают главы", _read(0) == [0] and _read(3) == [3], str(Tech.read_chapters))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 77
+	Tech.add_fragment(Lore.note(rng))
+	var note: String = Lore.read(String(Tech.fragments[0]))
+	_check_texts()
+
+	for land in SevenLetters.LANDS.size():
+		var b: String = SevenLetters.LANDS[land]
+		ok("%s: долетели" % Biomes.name_of(b), v.travel(b) and World.biome == b and Lore.letter_land() == land)
+		await wait(0.4)
+		ok("%s: сид края — от сида дома" % Biomes.name_of(b), World.world_seed == Biomes.world_seed(_home, b)
+				and v.home_seed == _home, "%d, дом %d" % [World.world_seed, v.home_seed])
+		ok("%s: семёрка и дневник те же, записка тоже" % Biomes.name_of(b), _seven() == _was
+				and Lore.read(String(Tech.fragments[0])) == note)
+		_check_ruins(b)
+		if land == 0:
+			await _read_by_hand()
+			await _check_save(v)
+		_read_letter(land)
+
+	ok("все семь писем сложены", Tech.letters_done() == 7 and Tech.chapters_read() == 9, str(Tech.read_chapters))
+	ok("домой: семёрка та же, писем тут нет", v.travel(Biomes.MEADOW) and World.world_seed == _home and _seven() == _was
+			and Lore.letter_land() == -1)
+	_check_lost(v)
+	await _check_journal()
+	_done()
+
+
+func _done() -> void:
+	clear_input()
+	for b in Biomes.ORDER:
+		Save.remove(Game.voyage.park_slot(b))
+	Save.remove(SLOT)
+	Save.slot = _slot0
+	finish()
+
+
+## Слепок семёрки и дневника: клички, двойник, главы с авторами и местами.
+func _seven() -> Array:
+	var out: Array = [String(Lore.impostor["full"])]
+	for c in Lore.crew:
+		out.append("%s %s «%s»" % [c["role"], c["full"], c["callsign"]])
+	for i in Lore.chapter_count():
+		out.append("%s / %s / %s" % [Lore.chapter_place(i), Lore.chapter_author(i)["full"], Lore.chapter(i)])
+	return out
+
+
+## Прочитать терминал главы chapter — как Player по E; итог — какие страницы прибавились.
+func _read(chapter: int) -> Array:
+	for t in World.terminals:
+		if int(World.terminal_chapters.get(t, -1)) == chapter:
+			var had: int = Tech.read_chapters.size()
+			player._read_terminal(t)
+			return Tech.read_chapters.slice(had)
+	return []
+
+
+## Тексты писем: одна подпись с припиской двойника — у котика с двойником, у остальных только позывной.
+func _check_texts() -> void:
+	var twins: Array = []
+	var long: Array = []
+	for land in SevenLetters.LANDS.size():
+		var who: Dictionary = Lore.letter_author(land)
+		if String(who["role"]) != SevenLetters.ROLES[land] or not Lore.letter_sign(land).contains(String(who["callsign"])):
+			long.append("подпись %d" % land)
+		if Lore.letter_twin(land) != "":
+			twins.append(String(who["full"]))
+		for part in SevenLetters.PARTS:
+			if Lore.letter_part(land, part).length() > SevenLetters.MAX_LEN:
+				long.append("%d.%d" % [land, part])
+	ok("письма: автор — по роли края, кусочек не длиннее %d знаков" % SevenLetters.MAX_LEN, long.is_empty(), str(long))
+	ok("приписка двойника — ровно под одним письмом, его котика", twins == [String(Lore.impostor["full"])], str(twins))
+	ok("письмо кончается именем того, кто ищет дальше", Lore.letter_part(0, 2).contains(String(Lore.letter_author(1)["name"])),
+			Lore.letter_part(0, 2))
+
+
+## Мастерские края: роли, места и тайники — как у лора, собранного от сида края целиком (так было до
+## ADR-039), а клички на табличках — наши.
+func _check_ruins(b: String) -> void:
+	var quiet0: bool = Lore.quiet
+	Lore.quiet = true
+	Lore.generate(World.world_seed)
+	var roles: Array = []
+	for i in Lore.RUIN_COUNT:
+		roles.append(String(Lore.ruin_owner(i)["role"]))
+	Lore._built = false   # собрать заново, как в игре: семёрка — от дома
+	var bad: Array = []
+	for rc in World.ruin_caches:
+		var i: int = int(rc["index"])
+		var owner: Dictionary = Lore.ruin_owner(i)
+		if String(rc["role"]) != roles[i] or String(owner["role"]) != roles[i]:
+			bad.append("%d: роль" % i)
+		if String(rc["name"]) != Lore.place_name("ruin", i) or rc["sign"].title != rc["name"] or rc["owner"] != owner["full"]:
+			bad.append("%d: табличка «%s»" % [i, rc["name"]])
+		if Lore.terminal_place(Lore.BASE_TERMINALS + i) != String(rc["name"]):
+			bad.append("%d: место терминала" % i)
+		var items: Array = []
+		for s in (rc["chest"] as Chest).slots:
+			if not s.is_empty():
+				items.append([s.id, s.count])
+		if items != World.ruin_cache_loot(i, roles[i]):
+			bad.append("%d: тайник" % i)
+	Lore.quiet = quiet0
+	ok("%s: мастерские и тайники — от сида края, клички — наши" % Biomes.name_of(b), bad.is_empty()
+			and World.ruin_caches.size() == Lore.RUIN_COUNT, str(bad))
+
+
+## «Снег», первый терминал — клавишей: подойти к лагерю и держать E.
+func _read_by_hand() -> void:
+	var t: Vector2i = Vector2i(-1, -1)
+	for c in World.terminals:
+		if int(World.terminal_chapters.get(c, -1)) == 1:
+			t = c
+	ok("конверт висит над каждым терминалом края", _marks.cells.size() == World.terminals.size() and _marks.cells.has(t),
+			"%d из %d" % [_marks.cells.size(), World.terminals.size()])
+	stand_beside(t)
+	await wait(0.4)
+	hold(KEY_E)
+	var read: bool = await wait_until(func() -> bool: return Tech.letter_parts(0) == 1, 4.0)
+	release(KEY_E)
+	ok("E у терминала: первый кусочек письма, а не глава", read and Tech.read_chapters.back() == SevenLetters.page(0, 0),
+			str(Tech.read_chapters))
+	ok("в ленте — какое письмо и который кусочек", note_has("Письмо из Снега: кусочек 1 из 3"), str(note_texts()))
+	ok("и место терминала с подарком", note_has("кусочек письма") and note_has(Lore.terminal_place(1)), str(note_texts()))
+	await wait(0.3)
+	var paper: LetterMarks.Paper = _marks.paper
+	ok("над терминалом листок с этим кусочком", paper.visible and paper.title == "Письмо из Снега · 1/3"
+			and paper.text == HUD.device_words(Lore.letter_part(0, 0)), paper.text)
+	ok("конвертов стало на один меньше", _marks.cells.size() == World.terminals.size() and not _marks.cells.has(t))
+
+
+## Сохранить и загрузить в «Снегу», начав с другого сида дома: семёрка вернётся из файла.
+func _check_save(v: Voyage) -> void:
+	ok("сохранение в «Снегу»", Save.save_game(SLOT))
+	Tech.reset()
+	v.home_seed = _home + 1
+	var other: bool = _seven() != _was
+	ok("загрузка в «Снег»", Save.load_game(SLOT), Save.last_error)
+	await wait(0.3)
+	ok("после загрузки — семёрка дома, кусочек письма и таблички с её кличками", other and _seven() == _was
+			and Tech.letter_parts(0) == 1 and World.ruin_caches[0]["sign"].title == Lore.place_name("ruin", 0),
+			"%s, %s" % [str(Tech.read_chapters), World.ruin_caches[0]["sign"].title])
+
+
+## Дочитать письмо края land любыми терминалами, потом — главу и записку.
+func _read_letter(land: int) -> void:
+	var order: Array = [6, 1, 4, 0, 8, 2, 5, 7]   # терминалы вразнобой: письмо всё равно по порядку
+	var want: Array = range(SevenLetters.page(land, Tech.letter_parts(land)), SevenLetters.page(land + 1, 0))
+	var got: Array = []
+	while not Tech.letter_done(land) and not order.is_empty():
+		got.append_array(_read(int(order.pop_front())))
+	ok("%s: письмо сложилось по порядку" % Biomes.name_of(SevenLetters.LANDS[land]), got == want, "%s / %s" % [str(got), str(want)])
+	_marks._poll()
+	ok("%s: письмо сложено — конвертов нет" % Biomes.name_of(SevenLetters.LANDS[land]), _marks.cells.is_empty()
+			and Tech.next_letter_page() == -1)
+	# Дальше терминал читает главу, которой ещё нет, а прочитаны все — записку.
+	var notes0: int = Tech.fragments.size()
+	var chapters0: int = Tech.chapters_read()
+	var fresh: int = 0
+	for c in order:
+		fresh += _read(int(c)).size()
+	ok("%s: дальше — главы, которых ещё нет, и записки" % Biomes.name_of(SevenLetters.LANDS[land]),
+			fresh == mini(order.size(), Lore.chapter_count() - chapters0) and Tech.chapters_read() == chapters0 + fresh
+			and Tech.fragments.size() == notes0 + order.size() - fresh,
+			"глав +%d, записок +%d" % [fresh, Tech.fragments.size() - notes0])
+
+
+## Старая игра: все терминалы края прочли до того, как в игре появились письма. Письмо не пропадает —
+## его отдаёт посадка.
+func _check_lost(v: Voyage) -> void:
+	Tech.read_chapters = [0, 3]
+	ok("назад в «Снег»", v.travel(Biomes.SNOW))
+	World.terminals.resize(1)
+	Tech.find_lost_letter()
+	ok("терминал остался один — два кусочка отдала посадка", Tech.letter_parts(0) == 2, str(Tech.read_chapters))
+	World.terminals.clear()
+	Tech.find_lost_letter()
+	Tech.find_lost_letter()
+	ok("терминалов нет — письмо сложено", Tech.letter_done(0) and Tech.read_chapters.size() == 5, str(Tech.read_chapters))
+	v.visited = PackedStringArray([Biomes.SNOW])
+	ok("игра началась не дома (край дня) — писем нет", Lore.letter_land() == -1)
+	v.visited = PackedStringArray([Biomes.MEADOW, Biomes.SNOW])
+
+
+## Журнал: письмо — второй список, листок помещается в окно на ПК и на телефоне.
+func _check_journal() -> void:
+	var journal: JournalPanel = UI.journal
+	Tech.read_chapters = [0, 3]
+	journal.open()
+	await wait(0.2)
+	ok("писем нет — вкладок в списке нет", not journal.list_tab_rect(true).has_area() and journal.header_stats().begins_with("глав 2/9 · записок"),
+			journal.header_stats())
+	journal.close()
+	Tech.read_chapters = [0, 3, SevenLetters.page(0, 0), SevenLetters.page(0, 1), SevenLetters.page(0, 2), SevenLetters.page(1, 0)]
+	journal.open()
+	await wait(0.2)
+	ok("журнал открылся на последнем письме", journal.show_letters and journal.selected == SevenLetters.FIRST_PAGE + 1, str(journal.selected))
+	ok("счёт: главы отдельно, письма отдельно", journal.header_stats() == "глав 2/9 · писем 1/7", journal.header_stats())
+	ok("строка письма: край и кусочки", journal.letter_label(0) == "Снег · 3/3" and journal.letter_label(1) == "Грибной лес · 1/3"
+			and journal.letter_label(2).contains(JournalPanel.LOCKED), "%s, %s" % [journal.letter_label(1), journal.letter_label(2)])
+	var kinds: Callable = func(land: int) -> Array:
+		return journal.letter_pieces(land, 400.0).map(func(piece: Dictionary) -> String: return String(piece["kind"]))
+	ok("чего не хватает, видно, и где искать — сказано", kinds.call(1) == ["piece", "hole", "hole"]
+			and String(journal.letter_pieces(1, 400.0)[1]["text"]).contains("Грибной лес"), str(kinds.call(1)))
+	var signed: Array = ["piece", "piece", "piece", "sign"] + (["twin"] if Lore.letter_twin(0) != "" else [])
+	ok("под сложенным письмом — подпись", kinds.call(0) == signed, str(kinds.call(0)))
+	journal._click(journal.list_tab_rect(false).get_center())
+	ok("вкладка «ГЛАВЫ» — последняя прочитанная глава", not journal.show_letters and journal.selected == 3)
+	journal._click(journal.list_tab_rect(true).get_center())
+	journal._click(journal._chapter_rect(0).get_center())
+	ok("клик по строке письма открывает его", journal.selected == SevenLetters.FIRST_PAGE, str(journal.selected))
+	journal._click(journal._chapter_rect(4).get_center())
+	ok("ненайденное письмо не открывается", journal.selected == SevenLetters.FIRST_PAGE, str(journal.selected))
+	var touch0: bool = UI.touch_on
+	for touch in [false, true]:
+		UI.touch_on = touch
+		journal._lay_key = []
+		var room: Rect2 = journal._block("text")
+		var need: float = journal._text_need(room.size.x)
+		var rows: Rect2 = journal._chapter_rect(8)
+		ok("письмо целиком и девять строк списка помещаются (%s)" % ("телефон" if touch else "ПК"), need <= room.size.y + 1.0
+				and rows.end.y <= journal._block("chapters").end.y + 1.0, "нужно %.0f, есть %.0f" % [need, room.size.y])
+	UI.touch_on = touch0
+	journal._lay_key = []
+	journal.close()

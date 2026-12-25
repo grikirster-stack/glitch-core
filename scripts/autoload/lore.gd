@@ -9,9 +9,14 @@ extends Node
 ## загадкой и одной подсказкой по игре (свет у входа, перекличка, цвета лучей, решётки).
 ##
 ## Только данные: UI (дневник на J, #28) и игровые крюки (терминалы, передышка, победа,
-## #29 и #32) подключают другие PR. Всё детерминировано сидом мира: один сид — одна
+## #29 и #32) подключают другие PR. Всё детерминировано сидом: один сид дома — одна
 ## семёрка и один дневник. `World.generate` не трогаем — Lore сам пересобирается
-## лениво при обращении, если `World.world_seed` сменился с прошлого раза.
+## лениво при обращении, если сид дома или мира сменился с прошлого раза.
+##
+## Семёрка одна на всю игру (ADR-039): в чужом краю её котики, дневник и записки — из сида дома
+## (`Voyage.home_seed`), а от сида края — только места: таблички мастерских, хозяева, норы. Раньше
+## каждый край собирал свою семёрку, и после перелёта в журнале были другие котики и другие главы.
+## Письма семёрки из чужих краёв — в SevenLetters, подстановки в них — здесь.
 ##
 ## Шаблоны (словари ниже правятся без кода). Подстановки в фигурных скобках:
 ##   {имя} {фамилия} {роль} {Роль} {позывной}  — «герой» записи (subject);
@@ -196,11 +201,11 @@ const CHAPTERS: Array = [
 				"В пещерах легко заблудиться, поэтому у нас перекличка: один звонит — остальные отвечают.",
 				"{Роль} {имя} просидел{~|а} у колокольчика весь вечер и теперь узнаёт каждого из нас по звону.",
 				"{n} {#звонок|звонка|звонков} — и ни одной ошибки. Только раз кто-то ответил дважды. Наверное, эхо.",
-				"Правило простое: заблудишься — стой на месте и звони. Тебя найдут.",
+				"Заблудишься — стой на месте и звони: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»",
 			],
 			[
 				"Мы протянули свет от лагеря к дальней норе: горелка, зеркало и маяк на конце.",
-				"Лучом можно мигать, как фонариком: {n} {#вспышка|вспышки|вспышек} за вечер — и все знают, что ужин готов.",
+				"Лучом можно мигать, как фонариком: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»",
 				"{Роль} {имя} говорит, что свет быстрее любого гонца. Мы {n} {#раз|раза|раз} бегали наперегонки с лучом и ни разу не обогнали.",
 				"Эту страницу хранит терминал в точке {место}. Увидишь такой же — держи E: там продолжение.",
 			],
@@ -362,27 +367,27 @@ const CHAPTERS: Array = [
 			],
 		],
 	},
-	{ # 9. Письмо тебе. n — шагов до лучшего места (100–999).
+	{ # 9. Письмо тебе: семёрка улетает искать, кто стучит (письма — SevenLetters). n — шагов до лучшего места (100–999).
 		"title": "Письмо тебе",
 		"authors": ["звонарь", "летун"],
 		"subject": [],
 		"n": [100, 999],
 		"variants": [
 			[
-				"Это последняя страница. Мы улетаем открывать новые края, а дневник оставляем тебе.",
+				"Это последняя страница. Из-под земли опять стучат, и мы летим искать, кто это: по котику на край.",
 				"Лучшее место для ядра — в {n} {#шаге|шагах|шагах} от точки {место}, там, где кристаллы звенят громче всего.",
-				"Зажигай его, когда стемнеет: так радугу видно дальше.",
+				"Дневник оставляем тебе, а письма ищи в чужих краях — там, где терминалы.",
 				"А встретишь двойника {имя_р} — не пугайся. Позови его: вдруг он уже научился отвечать.",
 			],
 			[
 				"Запиши, пока помнишь: {пустошь} — самое звонкое место на Мурре. Иди туда, где звон становится песней.",
 				"Мы прошли {n} {#шаг|шага|шагов} вглубь и всюду оставили подарки: в тайниках лежат слитки, стекло и кристаллы.",
-				"Этот дневник я {положил|положила} на видное место. {имя} и {~его|её} двойник передают тебе привет.",
-				"До встречи! Или здравствуй — смотря с какой стороны читать.",
+				"Дневник я {положил|положила} на видное место. {имя} и {~его|её} двойник передают привет.",
+				"Завтра разлетаемся искать, кто стучит: по котику на край. Письма — в терминалах. До встречи!",
 			],
 			[
-				"До точки {место} — {n} {#ступенька|ступеньки|ступенек}: мы считали все вместе и два раза сбились.",
-				"Улетели мы на рассвете. Двойник {имя_р} махал нам лапой — точь-в-точь как {имя}, только чуть позже.",
+				"На рассвете летим искать, кто стучит из-под земли: по котику на край. Письма оставим в терминалах.",
+				"Двойник {имя_р} уже машет нам лапой — точь-в-точь как {имя}, только чуть позже.",
 				"Свет, друзья и тёплая лежанка — вот и весь секрет. Остальное — дело лап.",
 				"Мур! Твои друзья, Первая семёрка.",
 			],
@@ -495,8 +500,9 @@ var last_gen_ms: float = 0.0
 
 var _crew: Array = []
 var _impostor: Dictionary = {}
-var _places: Dictionary = {}
-var _ruin_owner: Array = []          ## i-я руина → индекс хозяина в _crew
+var _places: Dictionary = {}         ## места края, где мы сейчас
+var _ruin_owner: Array = []          ## i-я руина этого края → индекс хозяина в _crew
+var _home_places: Dictionary = {}    ## места дома: их называют главы и записки
 var _chapters: Array = []            ## тексты глав (String)
 var _chapter_meta: Array = []        ## [{author: int, subject: int, place: String}]
 var _ep_pick: Array = [0, 0, 0]      ## выбранные абзацы эпилога
@@ -505,7 +511,9 @@ var _epitaph_n: int = 0
 var _epitaph_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _built: bool = false
 var _world_seed_seen: int = 0
+var _home_seed_seen: int = 0
 var _seed_used: int = 0              ## сид последней сборки: смена языка пересобирает с ним же
+var _land_used: int = 0              ## и сид мест (дома — тот же)
 var _lang_seen: String = ""          ## язык последней сборки (Tr.language())
 var _notes_read: Dictionary = {}     ## записка → её текст на нынешнем языке (журнал рисует каждый кадр)
 
@@ -535,16 +543,24 @@ func _init() -> void:
 ## Собирает лор по сиду. Вызывать вручную не нужно: Lore сам пересоберётся,
 ## когда сменится `World.world_seed`. Прямой вызов нужен инструментам (тесты, дамп).
 func generate(p_seed: int) -> void:
+	_build(p_seed, p_seed)
+
+
+## Семёрка, дневник и записки — от сида дома p_seed, места — от сида края land_seed (дома он тот же).
+func _build(p_seed: int, land_seed: int) -> void:
 	var t0: int = Time.get_ticks_usec()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = p_seed ^ SEED_SALT
 	_built = true
 	_world_seed_seen = World.world_seed
+	_home_seed_seen = _home_seed()
 	_seed_used = p_seed
+	_land_used = land_seed
 	_lang_seen = Tr.language()
 	_notes_read.clear()
 	_make_crew(rng)
 	_make_places(rng)
+	_home_places = _places
 	_make_chapters(rng)
 	_ep_pick = [rng.randi() % EPILOGUE_A.size(), rng.randi() % EPILOGUE_B.size(), rng.randi() % EPILOGUE_C.size()]
 	_epitaph_order = range(EPITAPHS.size())
@@ -552,6 +568,8 @@ func generate(p_seed: int) -> void:
 	_epitaph_n = 0
 	_epitaph_rng = RandomNumberGenerator.new()
 	_epitaph_rng.seed = (p_seed ^ SEED_SALT) + 1
+	if land_seed != p_seed:
+		_make_land(land_seed)
 	last_gen_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	if not quiet:
 		print("[Lore] сид=%d котиков=%d глав=%d записок=%d шаблонов=%d за %.2f мс" % [
@@ -592,7 +610,7 @@ func chapter_author(i: int) -> Dictionary:
 	return _crew[int(_chapter_meta[i]["author"])]
 
 
-## Где лежит глава i: имя места (базовый терминал или руина).
+## Где лежит глава i: имя места (базовый терминал или руина) дома, где её писали.
 func chapter_place(i: int) -> String:
 	_ensure()
 	if i < 0 or i >= _chapter_meta.size():
@@ -600,22 +618,88 @@ func chapter_place(i: int) -> String:
 	return String(_chapter_meta[i]["place"])
 
 
-## Хозяин i-й руины (словарь из `crew`): от его роли зависит тип руины.
+## Где стоит терминал главы i в этом краю: дома — то же, что chapter_place, в чужом краю место своё.
+func terminal_place(i: int) -> String:
+	_ensure()
+	return _place_of(i) if i >= 0 and i < CHAPTERS.size() else ""
+
+
+## Хозяин i-й руины этого края (словарь из `crew`): от его роли зависит тип руины.
 func ruin_owner(i: int) -> Dictionary:
 	_ensure()
 	return _crew[int(_ruin_owner[posmod(i, _ruin_owner.size())])]
 
 
-## Имя места: kind — "crystal" (кристальный биом), "tunnel" (0..3), "ruin" (0..6),
+## Имя места в этом краю: kind — "crystal" (кристальный биом), "tunnel" (0..3), "ruin" (0..6),
 ## "base" (0 — лагерь, 1 — посадочная площадка). Индекс замыкается по кругу.
 func place_name(kind: String, i: int) -> String:
 	_ensure()
-	if not _places.has(kind):
+	return _named(_places, kind, i)
+
+
+## То же дома: места, которые называют главы и записки. Записку читают в журнале в любом краю
+## (read собирает её заново), и слова в ней после перелёта остаются прежними.
+func _home_place(kind: String, i: int) -> String:
+	return _named(_home_places, kind, i)
+
+
+func _named(places: Dictionary, kind: String, i: int) -> String:
+	if not places.has(kind):
 		return Tr.s("Неизвестное место")
-	var arr: Array = _places[kind]
+	var arr: Array = places[kind]
 	if arr.is_empty():
 		return Tr.s("Неизвестное место")
 	return String(arr[posmod(i, arr.size())])
+
+
+# --- ПИСЬМА (SevenLetters): по котику на край
+
+## Письмо этого края: 0 — Снег … 6 — Костяной край. −1 — писем тут нет: дома, в мире со своим файлом, в
+## главе кампании, в мастерской и там, где игра началась не в Мурграде (край дня, ADR-023).
+func letter_land() -> int:
+	if WorldPack.active() or Game.in_mission() or Game.creative or Game.voyage == null \
+			or not Game.voyage.visited.has(Biomes.MEADOW):
+		return -1
+	return SevenLetters.index_of(World.biome)
+
+
+## Кто из семёрки искал в краю письма land (словарь из `crew`).
+func letter_author(land: int) -> Dictionary:
+	_ensure()
+	return _crew[ROLES.find(SevenLetters.ROLES[posmod(land, SevenLetters.ROLES.size())])]
+
+
+## Название письма: «Письмо из Снега».
+func letter_title(land: int) -> String:
+	return Tr.s(SevenLetters.TITLES[land]) if land >= 0 and land < SevenLetters.TITLES.size() else ""
+
+
+## Кусочек part (с нуля) письма land.
+func letter_part(land: int, part: int) -> String:
+	if land < 0 or land >= SevenLetters.TEXTS.size() or part < 0 or part >= SevenLetters.PARTS:
+		return ""
+	return _letter_say(String(SevenLetters.TEXTS[land][part]), land)
+
+
+## Подпись под сложенным письмом: позывной автора.
+func letter_sign(land: int) -> String:
+	return _letter_say(SevenLetters.SIGN, land)
+
+
+## Приписка двойника — под письмом котика, у которого он завёлся; под остальными "".
+func letter_twin(land: int) -> String:
+	return _letter_say(SevenLetters.SIGN_DOUBLE, land) if bool(letter_author(land)["impostor"]) else ""
+
+
+## Строка после посадки: кто здесь побывал и где искать его письмо.
+func letter_hint(land: int) -> String:
+	var who: Dictionary = letter_author(land)
+	return _render(Tr.s(SevenLetters.HINT), _make_ctx(who, who))
+
+
+## Шаблон письма land: автор — кто искал здесь, «герой» — автор письма следующего края.
+func _letter_say(tpl: String, land: int) -> String:
+	return _render(Tr.s(tpl), _make_ctx(letter_author(land), letter_author(land + 1)))
 
 
 ## Число записок для шкатулок теней.
@@ -670,8 +754,8 @@ func fragment_at(i: int, rng: RandomNumberGenerator) -> String:
 	var subject: Dictionary = rest[rng.randi() % rest.size()]
 	var ctx: Dictionary = _make_ctx(author, subject)
 	var ore: Array = ORES[rng.randi() % ORES.size()]
-	var ruin: String = place_name("ruin", rng.randi() % RUIN_COUNT)
-	var tunnel: String = place_name("tunnel", rng.randi() % TUNNEL_COUNT)
+	var ruin: String = _home_place("ruin", rng.randi() % RUIN_COUNT)
+	var tunnel: String = _home_place("tunnel", rng.randi() % TUNNEL_COUNT)
 	_add_places(ctx, ore, ruin, tunnel)
 	ctx["n"] = rng.randi_range(2, 9)
 	return _render(Tr.s(String(FRAGMENTS[posmod(i, FRAGMENTS.size())])), ctx)
@@ -749,14 +833,36 @@ func render(tpl: String, vars: Dictionary = {}) -> String:
 # ВНУТРЕННЕЕ
 # ----------------------------------------------------------------------------
 
-## Лениво пересобирает лор, если с прошлого обращения сменился сид мира; сменился язык —
+## Лениво пересобирает лор, если с прошлого обращения сменился сид мира или дома; сменился язык —
 ## пересобирает с тем же сидом (котики и места те же, тексты — на новом языке).
 func _ensure() -> void:
 	var ws: int = World.world_seed
-	if not _built or ws != _world_seed_seen:
-		generate(ws)
+	var home: int = _home_seed()
+	if not _built or ws != _world_seed_seen or home != _home_seed_seen:
+		_build(home, ws)
 	elif Tr.language() != _lang_seen:
-		generate(_seed_used)
+		_build(_seed_used, _land_used)
+
+
+## Сид, от которого собрана семёрка: сид дома. В Мурграде и в мире со своим файлом это сид самого мира.
+func _home_seed() -> int:
+	if World.biome == Biomes.MEADOW or WorldPack.active() or Game.voyage == null:
+		return World.world_seed
+	return int(Game.voyage.home_seed)
+
+
+## Места чужого края. Поток случайных чисел — тот же, что у лора с этим сидом целиком: хозяева мастерских,
+## а с ними типы руин, тайники (World.ruin_cache_loot) и подарки терминалов стоят там же, где стояли до
+## ADR-039. Клички в названиях — наших котиков, из дома.
+func _make_land(land_seed: int) -> void:
+	var seven: Array = _crew
+	var double: Dictionary = _impostor
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = land_seed ^ SEED_SALT
+	_make_crew(rng)   # только ради потока: сама семёрка — из дома
+	_crew = seven
+	_impostor = double
+	_make_places(rng)
 
 
 func _make_crew(rng: RandomNumberGenerator) -> void:
@@ -935,7 +1041,7 @@ func _make_chapters(rng: RandomNumberGenerator) -> void:
 		var place: String = _place_of(i)
 		var ctx: Dictionary = _make_ctx(author, subject)
 		ctx["n"] = rng.randi_range(int(span[0]), int(span[1]))
-		_add_places(ctx, ore, place, place_name("tunnel", rng.randi() % TUNNEL_COUNT))
+		_add_places(ctx, ore, place, _home_place("tunnel", rng.randi() % TUNNEL_COUNT))
 		var parts: PackedStringArray = PackedStringArray()
 		for phrase in v:
 			parts.append(_render(Tr.s(String(phrase)), ctx))
@@ -951,11 +1057,11 @@ func _add_places(ctx: Dictionary, ore: Array, place: String, tunnel: String) -> 
 		"руда_р": Tr.s(String(ore[1])),
 		"место": _q(place),
 		"тоннель": _q(tunnel),
-		"пустошь": _q(place_name("crystal", 0)),
+		"пустошь": _q(_home_place("crystal", 0)),
 	}, true)
 
 
-## Место, где лежит глава i: два терминала базы, дальше — руины по порядку.
+## Место терминала главы i: два терминала базы, дальше — руины по порядку.
 func _place_of(i: int) -> String:
 	if i < BASE_TERMINALS:
 		return String(_places["base"][i])
