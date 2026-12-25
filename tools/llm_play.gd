@@ -2631,7 +2631,8 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
 ##   "stock": [[x, y, id, n], …], "pond": [[x, y, рыб], …], "audit": true,
 ##   "backdrop": {"far": png, "mid": png, "colors": {…}, "glow": "#hex"}, "relief": [[x0, x1, ряд], …],
-##   "flight_tap": [["crate", "0"], ["pipe", "0013"], …], "flight_escort": шагов}}
+##   "flight_tap": [["crate", "0"], ["pipe", "0013"], …], "flight_escort": шагов,
+##   "cast": {"script": "res://tools/video/….gd", "do": [приказы]} | false}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
 ## него). probe — карта тайлов в ack.probe. flight_tap — станции главы «Первого рейса» без
@@ -2756,6 +2757,9 @@ func _setup(s: Dictionary) -> void:
 		elif s["folk"] is bool and not bool(s["folk"]):
 			folk.clear()
 		_probe["folk"] = folk.report()
+	if s.has("cast"):
+		# Актёры и реквизит выпуска, которых в игре нет; что с ними сейчас — в ack.probe.cast.
+		_film_cast(s["cast"])
 	if s.has("sheath"):
 		# Обшивка (фон клетки) прямоугольником [x0, y0, x1, y1, код] — у себя (фон в кадре хоста).
 		var sh: Array = s["sheath"]
@@ -2772,15 +2776,19 @@ func _setup(s: Dictionary) -> void:
 			if is_instance_valid(n):
 				n.visible = bool(s["decor"])
 	if s.has("hide"):
-		# Съёмка: убрать из кадра узлы мира по имени класса, растения и живность озёр в полосе
-		# столбцов — {"classes": ["SkyWreck"], "plants": [x0, x1], "critters": [x0, x1]}. Только у
-		# себя (кадр хоста): мир не меняется.
+		# Съёмка: убрать из кадра узлы мира по имени класса, растения, живность озёр и ореолы
+		# вентиляции и терминалов в полосе столбцов — {"classes": ["SkyWreck", "RuinSign"],
+		# "plants": [x0, x1], "critters": [x0, x1], "lights": [x0, x1]}. Только у себя (кадр
+		# хоста): мир не меняется.
 		var hd: Dictionary = s["hide"]
 		var classes: Array = hd.get("classes", [])
 		# Узлы мира живут в сцене, а поставленные при генерации до её старта — у самого World.
 		for n in current_scene.get_children() + world.get_children():
 			var sc = n.get_script()
 			if sc != null and n is CanvasItem and classes.has(String(sc.get_global_name())):
+				(n as CanvasItem).visible = false
+			# Табличка руины — тоже вложенный класс World: узнаём её по полям.
+			elif classes.has("RuinSign") and n is CanvasItem and n.get("announced") != null and n.get("title") != null:
 				(n as CanvasItem).visible = false
 		# Небесный тайник — вложенный класс World: имени у скрипта нет, узел лежит в sky_cache.
 		var cache = world.get("sky_cache")
@@ -2801,6 +2809,21 @@ func _setup(s: Dictionary) -> void:
 				var cx: int = int(floor((c["pos"] as Vector2).x / 16.0))
 				if cx >= int(pond[0]) and cx <= int(pond[1]):
 					c["gone"] = 1.0e9
+		# Вентиляция и терминалы засыпанных пещер: их ореол не от тайла и сам не гаснет.
+		var dim: Array = hd.get("lights", [])
+		if dim.size() == 2:
+			# Подменяем списки только на время пересчёта света. Сами точки нужны миру и после съёмки.
+			var original: Dictionary = {}
+			for key in ["vents", "terminals"]:
+				original[key] = world.get(key)
+				var lit_spots: Array[Vector2i] = []
+				for spot: Vector2i in original[key]:
+					if spot.x < int(dim[0]) or spot.x > int(dim[1]):
+						lit_spots.append(spot)
+				world.set(key, lit_spots)
+			world.call("_rebuild_lights")
+			for key in original:
+				world.set(key, original[key])
 	if s.has("backdrop"):
 		_film_backdrop(s["backdrop"])
 	if s.has("house"):
@@ -3486,6 +3509,34 @@ func _film() -> Node2D:
 		_film_fx.set("game", game)
 		world.add_world_node(_film_fx)
 	return _film_fx
+
+
+## Актёры и реквизит одного выпуска (setup "cast"): узел с рисунками из tools/video/, в саму игру
+## он не входит. {"script": "res://tools/video/….gd", "do": [приказ, …], "fresh": true — перечитать
+## файл и поставить узел заново}; false — убрать всех. У узла: order(приказ), head_of(имя), report().
+func _film_cast(cs) -> void:
+	var node: Node = get_first_node_in_group("film_cast")
+	var fresh: bool = cs is Dictionary and bool(cs.get("fresh", false))
+	if node != null and (fresh or not cs is Dictionary):
+		node.remove_from_group("film_cast")
+		node.queue_free()
+		node = null
+	if not cs is Dictionary:
+		_probe["cast"] = []
+		return
+	var path: String = String(cs.get("script", ""))
+	if node == null and path.begins_with("res://tools/video/") and not path.contains(".."):
+		var mode: int = ResourceLoader.CACHE_MODE_IGNORE if fresh else ResourceLoader.CACHE_MODE_REUSE
+		var code: GDScript = ResourceLoader.load(path, "GDScript", mode)
+		if code != null and code.can_instantiate():
+			node = code.new()
+			world.add_world_node(node)
+	if node == null:
+		_probe["cast"] = "нет узла: " + path
+		return
+	for one in cs.get("do", []):
+		node.call("order", one)
+	_probe["cast"] = node.call("report")
 
 
 ## Отдельный пакет съёмки: обычная игра его пропускает. Хост раздаёт серию
