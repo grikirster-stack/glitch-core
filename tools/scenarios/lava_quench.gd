@@ -324,12 +324,14 @@ func _hell_sea() -> void:
 ## Ближайший к лагерю край моря с пологим берегом: Vector2i(столбец края, в какую сторону
 ## от берега море) или (-1, 0). Земля берега не выше трёх клеток над лавой — с обрыва ведро
 ## до лавы не достаёт. Море, а не лужа (_sea_width): лаву в две клетки ведро застудит всю,
-## а остаток воды ляжет лужей (сид 7331).
+## а остаток воды ляжет лужей (сид 7331). Озеро в кратере вулкана — не море (сид 4242).
 func _sea_edge(camp: int) -> Vector2i:
 	for d in range(1, World.W):
 		for side in [1, -1]:
 			var x: int = camp + int(side) * d
 			if x < 3 or x > World.W - 4 or _top_lava(x) < 0:
+				continue
+			if World.volcano != null and absi(x - World.volcano.cx) <= Volcano.HALF:
 				continue
 			for way in [1, -1]:
 				var sx: int = x - int(way)

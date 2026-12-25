@@ -225,7 +225,7 @@ impl World {
     }
 
     /// На сухой траве не дальше четырёх столбцов от нужного места.
-    fn place_way_sign(&mut self, x: i32, title: &str, notice: &str) {
+    pub(super) fn place_way_sign(&mut self, x: i32, title: &str, notice: &str) {
         let place = [0, 1, -1, 2, -2, 3, -3, 4, -4]
             .into_iter()
             .map(|dx| clamp(x + dx, 2, W - 3))
