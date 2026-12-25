@@ -1,0 +1,442 @@
+//! Директор ночи из scripts/autoload/threat.gd: какие тени выйдут, когда и откуда.
+//! Теней он не водит, а только сообщает о них событиями. Налёты на базу сюда не входят.
+
+mod exit;
+mod plan;
+
+pub use exit::Ground;
+pub use plan::{budget, crowd_limit, interval, is_quiet, Shadow, Tonight};
+
+use crate::catalog::balance::*;
+use crate::math::Vec2;
+use crate::rng::Rng;
+use crate::worldgen::Cell;
+use alloc::{collections::VecDeque, vec::Vec};
+use exit::{center, distance};
+
+/// Половину минуты тени подходят, половину — дают передышку.
+const WAVE: f64 = 30.;
+/// Сколько теней выходит за одну волну. Тихой ночью одна.
+const WAVE_SIZE: u32 = 2;
+/// Кто-то стоит ближе стольких пикселей к базе столько секунд — все отходят на REST
+/// и ещё PAUSE секунд не копят новую стоянку.
+const RING: f64 = 112.;
+const HOLD: f64 = 10.;
+const REST: f64 = 20.;
+const PAUSE: f64 = 6.;
+/// Сколько секунд тень идёт сквозь свет в тихую ночь. В обычную — до конца волны.
+const QUIET_SEEK: f64 = 90.;
+
+/// Герой, за которым могут охотиться.
+#[derive(Clone, Copy, Debug)]
+pub struct Hero {
+    pub at: Vec2,
+    /// Сколько теней уже гонится за ним.
+    pub chased: usize,
+}
+
+/// Тень в мире глазами директора.
+#[derive(Clone, Copy, Debug)]
+pub struct Body {
+    pub kind: Shadow,
+    /// Номер стаи, 0 — сама по себе.
+    pub pack: u32,
+    /// Пикселей до своего героя или до машины базы.
+    pub gap: f64,
+    /// Отдыхает после общего выдоха.
+    pub resting: bool,
+    /// Налёт до удара и осада идут своим курсом.
+    pub on_duty: bool,
+    /// Лазутчик соседа, в счёт ночи не идёт.
+    pub spy: bool,
+}
+
+/// Что происходит в этом шаге.
+#[derive(Clone, Copy, Debug)]
+pub struct Scene<'a> {
+    pub tonight: Tonight,
+    /// На часах ночь.
+    pub dark: bool,
+    /// Волны ведёт глава кампании, директор выпускает только её тени.
+    pub scripted: bool,
+    /// Правило мира сервера. 1 — обычная ночь, 0 — ночь без теней.
+    pub danger: f64,
+    /// Первым идёт хозяин мира. Тех, кого сейчас не тронуть, в списке нет.
+    pub heroes: &'a [Hero],
+    /// Точка возрождения у лагеря. От неё считают, если героев нет.
+    pub home: Vec2,
+    pub bodies: &'a [Body],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    /// Из вентиляции пошёл пар. Через VENT_TELEGRAPH секунд оттуда выйдет тень.
+    Warning { cell: Cell, kind: Shadow },
+    /// Тень вышла, стая выходит несколькими событиями.
+    Arrival {
+        kind: Shadow,
+        at: Vec2,
+        pack: u32,
+        /// Столько секунд идёт к герою сквозь свет.
+        seek: Option<f64>,
+    },
+    /// Волна кончилась, все отходят от базы на столько секунд.
+    Retreat { seconds: f64 },
+    /// Тени засиделись у базы. Те, кто в кольце, отходят и потом отдыхают.
+    Breath { rest: f64, pause: f64 },
+}
+
+/// Тень, которая вот-вот выйдет.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pending {
+    pub cell: Cell,
+    pub kind: Shadow,
+    pub seconds: f64,
+}
+
+pub struct Night {
+    pub active: bool,
+    /// Смена, в которую ночь началась.
+    pub day: i32,
+    pub budget: f64,
+    /// Кто ещё выйдет.
+    pub roster: VecDeque<Shadow>,
+    pub pending: Vec<Pending>,
+    /// Секунд до следующей тени.
+    pub spawn_timer: f64,
+    /// Секунд с начала ночи, по ним чередуются волны.
+    pub clock: f64,
+    /// Вышло в этой волне.
+    pub sent: u32,
+    /// Сколько секунд подряд у базы кто-то стоит.
+    pub crowded: f64,
+    players: i32,
+    resting: bool,
+    retreat_due: bool,
+    relay_seen: bool,
+    packs: u32,
+    rng: Rng,
+    /// Тени этого шага вместе с только что вышедшими.
+    bodies: Vec<Body>,
+}
+
+impl Night {
+    pub fn new(seed: i64) -> Self {
+        Self {
+            active: false,
+            day: 0,
+            budget: 0.,
+            roster: VecDeque::new(),
+            pending: Vec::new(),
+            players: 1,
+            spawn_timer: 0.,
+            clock: 0.,
+            sent: 0,
+            resting: false,
+            retreat_due: false,
+            crowded: 0.,
+            relay_seen: false,
+            packs: 0,
+            rng: Rng::new(seed),
+            bodies: Vec::new(),
+        }
+    }
+
+    /// Один шаг длиной dt секунд. События дописываются в events по порядку.
+    pub fn step(&mut self, dt: f64, scene: &Scene, ground: &mut Ground, events: &mut Vec<Event>) {
+        let tonight = &scene.tonight;
+        self.bodies.clear();
+        self.bodies.extend_from_slice(scene.bodies);
+        self.release(dt, scene, ground, events);
+        if scene.scripted {
+            return;
+        }
+        let is_night = scene.dark || tonight.relay;
+        if is_night && !self.active {
+            self.begin(scene);
+        } else if !is_night && self.active {
+            self.end();
+        }
+        if !self.active {
+            return;
+        }
+        self.breathe(dt, events);
+        if tonight.relay && !self.relay_seen {
+            // Релей запустили посреди ночи, его очки добавляются к ночным.
+            self.relay_seen = true;
+            let extra = NIGHT_BUDGET_PER_T * THREAT_RELAY * plan::team_factor(self.players);
+            self.budget += extra;
+            let more = tonight.roster(extra, self.day, self.doppels());
+            self.roster.extend(more);
+            self.hurry_doppel(0);
+        }
+        self.clock += dt;
+        let quiet = is_quiet(self.day, tonight.relay);
+        if !quiet && self.clock % (WAVE * 2.) >= WAVE {
+            if !self.resting {
+                events.push(Event::Retreat { seconds: WAVE });
+                self.retreat_due = true;
+            }
+            self.resting = true;
+            return;
+        }
+        let pause = interval(tonight.level(), tonight.players);
+        if self.resting {
+            self.resting = false;
+            self.sent = 0;
+            self.spawn_timer = pause.min(1.5);
+        }
+        self.spawn_timer -= dt;
+        if self.spawn_timer > 0. || self.roster.is_empty() {
+            return;
+        }
+        let crowd = self.units() + self.pending.len();
+        let limit = crowd_limit(tonight.level(), tonight.players, self.day, tonight.relay);
+        if crowd as i32 >= limit || self.sent >= if quiet { 1 } else { WAVE_SIZE } {
+            return;
+        }
+        self.spawn_timer = pause;
+        let Some(kind) = self.roster.pop_front() else {
+            return;
+        };
+        if kind == Shadow::Doppel && self.doppels() > 0 {
+            return;
+        }
+        if self.call(kind, scene, ground, events) {
+            self.sent += 1;
+        } else {
+            self.roster.push_front(kind);
+        }
+    }
+
+    /// Состояние генератора случайных чисел.
+    pub fn rng_state(&self) -> i64 {
+        self.rng.state()
+    }
+
+    /// Выпустить тень из этой вентиляции. Так же зовёт своих глава кампании.
+    pub fn warn(&mut self, cell: Cell, kind: Shadow, events: &mut Vec<Event>) {
+        self.pending.push(Pending {
+            cell,
+            kind,
+            seconds: VENT_TELEGRAPH,
+        });
+        events.push(Event::Warning { cell, kind });
+    }
+
+    fn begin(&mut self, scene: &Scene) {
+        let tonight = &scene.tonight;
+        self.active = true;
+        self.day = tonight.day;
+        self.players = tonight.players;
+        self.relay_seen = tonight.relay;
+        let points = budget(tonight.level(), self.players, self.day, tonight.relay);
+        self.budget = points * scene.danger;
+        let mut rest = tonight.roster(self.budget, self.day, self.doppels());
+        // Первым эхо на разведку, сразу за ним стая: иначе эхо займут все места.
+        let mut roster = VecDeque::new();
+        if rest.front() == Some(&Shadow::Echo) {
+            roster.extend(rest.pop_front());
+        }
+        if let Some(i) = rest.iter().position(|&kind| kind == Shadow::Swarm) {
+            roster.extend(rest.remove(i));
+        }
+        self.rng.shuffle(rest.make_contiguous());
+        roster.append(&mut rest);
+        self.roster = roster;
+        if tonight.relay {
+            self.hurry_doppel(1);
+        }
+        self.spawn_timer = interval(tonight.level(), self.players).min(3.);
+        self.sent = 0;
+        self.clock = 0.;
+        self.resting = false;
+        self.crowded = 0.;
+    }
+
+    fn end(&mut self) {
+        self.active = false;
+        self.roster.clear();
+        self.sent = 0;
+        self.clock = 0.;
+        self.resting = false;
+        self.retreat_due = false;
+        self.crowded = 0.;
+        self.relay_seen = false;
+    }
+
+    /// Стая считается за одну тень.
+    fn units(&self) -> usize {
+        let bodies = &self.bodies;
+        let counted = bodies.iter().enumerate().filter(|(i, body)| {
+            let packmate = |other: &Body| !other.spy && other.pack == body.pack;
+            !body.spy && (body.pack == 0 || !bodies[..*i].iter().any(packmate))
+        });
+        counted.count()
+    }
+
+    /// Двойники в мире и те, что уже выходят.
+    fn doppels(&self) -> usize {
+        let bodies = self.bodies.iter().map(|body| body.kind);
+        let pending = self.pending.iter().map(|exit| exit.kind);
+        bodies
+            .chain(pending)
+            .filter(|&kind| kind == Shadow::Doppel)
+            .count()
+    }
+
+    /// При удержании сигнала двойник не ждёт конца перемешанного состава.
+    fn hurry_doppel(&mut self, place: usize) {
+        let found = self.roster.iter().position(|&kind| kind == Shadow::Doppel);
+        if let Some(i) = found.filter(|&i| i > place) {
+            self.roster.remove(i);
+            self.roster.insert(place, Shadow::Doppel);
+        }
+    }
+
+    /// База под давлением непрерывно, даже если тени меняются. Считаем это время
+    /// и отзываем всех разом.
+    fn breathe(&mut self, dt: f64, events: &mut Vec<Event>) {
+        let mut ring = self.bodies.iter().filter(|body| !body.on_duty && !body.spy);
+        let near = ring.any(|body| body.gap <= RING);
+        if !near || self.bodies.iter().any(|body| body.resting) {
+            self.crowded = 0.;
+            return;
+        }
+        self.crowded += dt;
+        if self.crowded >= HOLD {
+            self.crowded = 0.;
+            events.push(Event::Breath {
+                rest: REST,
+                pause: PAUSE,
+            });
+        }
+    }
+
+    /// Выходят те, чей телеграф кончился.
+    fn release(&mut self, dt: f64, scene: &Scene, ground: &mut Ground, events: &mut Vec<Event>) {
+        // Волну отзывают ещё раз: эти тени в момент первого отзыва только выходили.
+        if core::mem::take(&mut self.retreat_due) {
+            events.push(Event::Retreat { seconds: WAVE });
+        }
+        for mut exit in core::mem::take(&mut self.pending) {
+            exit.seconds -= dt;
+            if exit.seconds > 0. {
+                self.pending.push(exit);
+            } else {
+                self.arrive(exit.kind, center(exit.cell), scene, ground, events);
+            }
+        }
+    }
+
+    /// Найти место и выпустить. false — выходить неоткуда.
+    fn call(
+        &mut self,
+        kind: Shadow,
+        scene: &Scene,
+        ground: &mut Ground,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let hero = target(scene);
+        let vent = ground.pick_vent(&mut self.rng, hero, kind).or_else(|| {
+            let flee = kind.spec().light_flee;
+            kind.seeks()
+                .then(|| ground.dark_mouth(hero, flee))
+                .flatten()
+        });
+        if let Some(vent) = vent {
+            self.warn(vent, kind, events);
+            return true;
+        }
+        let cave = ground.cave(&mut self.rng, hero);
+        if let Some(cave) = cave {
+            self.arrive(kind, center(cave), scene, ground, events);
+        }
+        cave.is_some()
+    }
+
+    fn arrive(
+        &mut self,
+        kind: Shadow,
+        mut at: Vec2,
+        scene: &Scene,
+        ground: &mut Ground,
+        events: &mut Vec<Event>,
+    ) {
+        let hero = nearest(scene.heroes, at);
+        let mut seek = None;
+        if let Some(hero) = hero.filter(|_| kind.seeks()) {
+            at = ground.recheck(at, hero);
+            let quiet = scene.scripted || is_quiet(self.day, scene.tonight.relay);
+            seek = Some(if quiet { QUIET_SEEK } else { WAVE });
+        }
+        let mut count = 1;
+        let mut pack = 0;
+        if kind == Shadow::Swarm {
+            let size = kind.spec().pack.unwrap_or(1);
+            count = self
+                .rng
+                .int(size - SWARM_PACK_SPREAD, size + SWARM_PACK_SPREAD);
+            self.packs += 1;
+            pack = self.packs;
+        }
+        for _ in 0..count {
+            if self.bodies.len() as i32 >= MAX_PHANTOMS {
+                break;
+            }
+            let mut at = at;
+            if count > 1 {
+                at.x += self.rng.range(-10., 10.);
+                at.y += self.rng.range(-8., 4.);
+            }
+            let gap = scene
+                .heroes
+                .first()
+                .map_or(f64::INFINITY, |hero| distance(at, hero.at));
+            self.bodies.push(Body {
+                kind,
+                pack,
+                gap,
+                resting: false,
+                on_duty: false,
+                spy: false,
+            });
+            events.push(Event::Arrival {
+                kind,
+                at,
+                pack,
+                seek,
+            });
+        }
+    }
+}
+
+/// Герой, за которым гонится меньше всего теней. Из равных — дальний от базы.
+fn target(scene: &Scene) -> Vec2 {
+    let mut best: Option<(&Hero, f64)> = None;
+    for hero in scene.heroes {
+        let far = distance(hero.at, scene.home);
+        let better = best.is_none_or(|(other, distance)| {
+            hero.chased < other.chased || hero.chased == other.chased && far > distance
+        });
+        if better {
+            best = Some((hero, far));
+        }
+    }
+    best.map_or(scene.home, |(hero, _)| hero.at)
+}
+
+/// Герой, у которого тень вышла.
+fn nearest(heroes: &[Hero], at: Vec2) -> Option<Vec2> {
+    let gap = |hero: &Hero| {
+        let (dx, dy) = (hero.at.x - at.x, hero.at.y - at.y);
+        dx * dx + dy * dy
+    };
+    let mut heroes = heroes.iter();
+    let first = heroes.next()?;
+    let closest = heroes.fold(
+        first,
+        |best, hero| if gap(hero) < gap(best) { hero } else { best },
+    );
+    Some(closest.at)
+}

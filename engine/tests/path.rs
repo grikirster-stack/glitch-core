@@ -2,7 +2,7 @@
 use mur_glitch_core::catalog::{Catalog, Tile};
 use mur_glitch_core::path::Paths;
 use mur_glitch_core::terrain::{tile::*, Biome, HEIGHT, WIDTH};
-use mur_glitch_core::worldgen::Cell;
+use mur_glitch_core::worldgen::{Cell, World};
 
 /// Каменный мир, в котором вырезана комната.
 fn room(width: i32, height: i32) -> Paths {
@@ -57,4 +57,26 @@ fn no_way_through_rock_or_off_the_map() {
     assert_eq!(walk(&mut paths, (2, 0), (2, 0)), [(2, 0)]);
     assert!(walk(&mut paths, (30, 0), (30, 0)).is_empty());
     assert!(!paths.is_solid(Cell { x: -1, y: 0 }));
+}
+
+#[test]
+fn one_flood_answers_for_every_cell() {
+    let world = World::generate(4242, Biome::Mushroom);
+    let mut paths = Paths::new(&Catalog::new(world.biome), &world.tiles);
+    let hero = world.camp;
+    // Клетки вразброс по всей карте, из каждой ищем дорогу к лагерю.
+    let cells: Vec<Cell> = (0..400)
+        .map(|k| Cell {
+            x: k * 97 % 640,
+            y: k * 41 % 180,
+        })
+        .collect();
+    let found: Vec<bool> = cells
+        .iter()
+        .map(|&cell| !paths.find(cell, hero).is_empty())
+        .collect();
+    let reach = paths.flood(hero);
+    let flooded: Vec<bool> = cells.iter().map(|&cell| paths.leads(reach, cell)).collect();
+    assert_eq!(found, flooded);
+    assert!(found.contains(&true) && found.contains(&false));
 }

@@ -16,6 +16,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     light::{Light, LightId, RADIUS, RADIUS_PER_POWER},
+    math::Vec2,
     terrain::WIDTH,
     worldgen::Cell,
 };
@@ -546,8 +547,8 @@ impl GameWorld {
     /// Стоит ли на плитке герой. Жители, тени и мячик придут со своими системами.
     fn is_pressed(&self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
-        let hero = self.hero.as_ref();
-        hero.is_some_and(|hero| hero.touches([x, y].map(|n| (n * 16 + 2) as f32), 12.0))
+        let corner = Vec2::new(f64::from(x * 16 + 2), f64::from(y * 16 + 2));
+        self.hero.touches(corner, 12.0)
     }
 
     /// Условие датчика. Врага, чужака и гонку ярмарки увидит, когда они появятся в ядре.
