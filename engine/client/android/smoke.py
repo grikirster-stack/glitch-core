@@ -1,0 +1,117 @@
+"""На чистом эмуляторе проверьте копание, паузу и загрузку после остановки процесса."""
+from pathlib import Path
+import re
+import subprocess
+import time
+
+
+OUT = Path(__file__).resolve().parents[2] / "target" / "android"
+PACKAGE = "com.glitchcore.episode"
+
+
+def check(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def test(adb):
+    def events():
+        return adb("logcat", "-d", "-v", "raw", "-s", "MurEpisode:I").splitlines()
+
+    def wait(kind):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            lines = events()[offset:]
+            for line in lines:
+                check(not line.startswith("ERROR "), line)
+            matches = [line for line in lines if line.startswith(kind + " ")]
+            if matches:
+                print(matches[-1], flush=True)
+                return matches[-1].split(" ", 1)[1]
+            time.sleep(0.3)
+        raise RuntimeError(f"Нет события {kind}. Журнал: {lines}")
+
+    def start():
+        adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
+        frame = wait("FRAME")
+        # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
+        for _ in range(20):
+            focus = [line for line in adb("shell", "dumpsys", "window").splitlines()
+                     if "mCurrentFocus" in line]
+            if any(PACKAGE in line for line in focus):
+                return frame
+            time.sleep(0.3)
+        raise RuntimeError(f"Ввод не у игры. Фокус окна {focus}")
+
+    def home():
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        return wait("PAUSE")
+
+    def press(x, duration=0):
+        nonlocal offset
+        area = [line for line in events() if line.startswith("AREA ")][-1]
+        left, top, width, height = map(float, area.split()[1:])
+        point = str(round(left + width * x / 640)), str(round(top + height * 325 / 360))
+        offset = len(events())
+        if duration:
+            adb("shell", "input", "swipe", *point, *point, str(duration))
+        else:
+            adb("shell", "input", "tap", *point)
+        return {k: int(v) for k, v in (p.split("=") for p in wait("RELEASE").split())}
+
+    offset = len(events())
+    first = start()
+    check("seed=31337 " in first and "blocks=0 gate=1 " in first, first)
+    # Берём фактическую область после поворота экрана и скрытия системных панелей.
+    time.sleep(1)
+    check(press(482)["gate"] == 0, "Шлюз не открылся")
+    time.sleep(1)
+    saved = home()
+    check("blocks=1 gate=0 " in saved and "tick=0 " not in saved, saved)
+    check("water=0" not in saved, "Вода не попала в канал")
+    time.sleep(1)
+
+    offset = len(events())
+    check(start() == saved, "При возврате из фона изменилось состояние")
+    check(not any(line.startswith("OPEN ") for line in events()[offset:]),
+          "Вместо возобновления Activity создана заново")
+    time.sleep(1)
+    closed = press(542)
+    check(closed["blocks"] == 0 and closed["gate"] == 1, "Не удалось поставить блок")
+    check(press(602, 260)["y"] < 240, "Герой не прыгнул")
+    check(press(38, 300)["x"] < 190, "Герой не двигается")
+
+    offset = len(events())
+    saved = home()
+    adb("shell", "am", "force-stop", PACKAGE)
+    offset = len(events())
+    check(start() == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
+    time.sleep(1)
+
+
+def main():
+    devices = subprocess.check_output(["adb", "devices"], text=True, timeout=30)
+    emulators = re.findall(r"^(emulator-\d+)\s+device$", devices, re.MULTILINE)
+    check(len(emulators) == 1, "Нужен один работающий эмулятор Android")
+
+    def adb(*args, binary=False):
+        result = subprocess.check_output(["adb", "-s", emulators[0], *args],
+                                         text=not binary, timeout=60)
+        return result if binary else result.strip()
+
+    check(adb("shell", "getprop", "ro.kernel.qemu") == "1", "Только для эмулятора")
+    check(not adb("shell", "pm", "list", "packages", PACKAGE),
+          "Тестовый пакет уже установлен, остановка без перезаписи")
+    result = adb("install", "-t", OUT / "mur-episode-debug.apk")
+    check("Success" in result, result)
+    try:
+        test(adb)
+    finally:
+        try:
+            (OUT / "episode.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+        finally:
+            adb("uninstall", PACKAGE)
+
+
+if __name__ == "__main__":
+    main()

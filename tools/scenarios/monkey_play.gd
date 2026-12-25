@@ -30,6 +30,8 @@ var trail: Array = []
 var bad: Dictionary = {}
 var done_kinds: Dictionary = {}
 var world_file: String = ""
+## Клиент чужого мира (сценарий mp_monkey): вещи, время, двор и место котика раздаёт хост.
+var online: bool = false
 
 
 func run() -> void:
@@ -134,6 +136,8 @@ func _one_step() -> String:
 		return await _use_mouse(MOUSE_BUTTON_LEFT)
 	if r < 0.88:
 		return await _near_machine()
+	if online and r < 0.97:
+		return await _window_click()
 	if r < 0.93:
 		_new_hands()
 		return _did("новые вещи в руках")
@@ -221,13 +225,16 @@ func _step_out() -> void:
 ## Подойти к случайной постройке и нажать E (или подержать).
 func _near_machine() -> String:
 	var cells: Array = World.machines.keys()
+	if online:
+		cells = cells.filter(func(c: Vector2i) -> bool:
+			return World.cell_to_world(c).distance_to(player.global_position) < 64.0)
 	if cells.is_empty():
 		return _did("построек нет")
 	var m = World.machines[cells[rng.randi_range(0, cells.size() - 1)]]
 	if not is_instance_valid(m):
 		return _did("постройка исчезла")
 	var kind: String = String(m.kind)
-	if rng.randf() < 0.7:
+	if not online and rng.randf() < 0.7:
 		_step_out()
 		player.global_position = m.global_position + Vector2(rng.randf_range(-20.0, 20.0), -8.0)
 		player.vel = Vector2.ZERO
