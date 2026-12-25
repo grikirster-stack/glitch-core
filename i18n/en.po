@@ -8182,7 +8182,7 @@ msgstr "Put a chest within {chest_cells} blocks of the stump: logs, seeds and fr
 
 #: scripts/core/item_notes.gd
 msgid "Поставь у базы: нужна клетка и три пустые над ней. Отлитый памятник больше котика"
-msgstr "Place it by the base: it needs one cell and three empty ones above. It grows bigger than you"
+msgstr "Place it by the base: one cell plus three empty ones above. It grows bigger than you"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь у воды: E — закинуть, поплавок нырнул — тяни. Работник рыбачит сам"
