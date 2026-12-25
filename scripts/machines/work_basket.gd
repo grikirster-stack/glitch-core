@@ -194,6 +194,19 @@ func _on_destroyed() -> void:
 ## корзина ждёт плодов. Совет — когда под топором половина её растений или больше: кусты не
 ## рубят, и с ними корзина работает.
 func advice() -> String:
+	var tip: String = _orchard_advice()
+	return tip if tip != "" else _shop_advice()
+
+
+## Урожай этой корзины копится в ящике, до которого прилавок хозяина не достаёт (Stall.far_harvest).
+func _shop_advice() -> String:
+	var shop: Stall = Stall.open_of(owner_uid) if owner_uid >= 0 else null
+	if shop == null or shop.far_word() == "" or Stall.cells_to(cell, shop.cell) <= Balance.WORK_CHEST_CELLS:
+		return ""
+	return shop.far_word()
+
+
+func _orchard_advice() -> String:
 	var stumps: Array = []
 	for w in Workers.places():
 		if w is WorkLumber and (w as WorkLumber).worker > 0:

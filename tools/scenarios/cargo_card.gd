@@ -271,6 +271,11 @@ func _send() -> void:
 	var here: Vector2 = player.global_position
 	var x: int = _board.x + Voyage.CARGO_CHEST_NEAR + 12
 	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	for i in 60:   # не у двери жителя: [E] там зовёт в гости
+		if _hud._hint_for(player.global_position) == "":
+			break
+		x += 1
+		player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
 	var at: Vector2i = Vector2i(x + 2, World.surface[x] - 1)
 	clear_cells(at, at)
 	var box: Chest = put_machine("Chest", at, 0) as Chest
@@ -283,8 +288,15 @@ func _send() -> void:
 			and _hud.card_at == World.cell_to_world(at), _seen())
 	ok("в строке — что нажать и что уедет", _hud.tracker_detail.begins_with("Открой сундук: кнопка «Груз на склад» · Уголь ×20"),
 			_hud.tracker_detail)
+	ok("и под названием — тоже, прицел у сундука её не прячет", _hud._voyage_caption().ends_with("Открой сундук — там жёлтая кнопка"),
+			_hud._voyage_caption())
+	var hint: String = _hud._hint_for(player.global_position)
+	ok("подсказка у этого сундука — про груз", hint == HUD.HINT_CHEST_CARGO, hint)
+	ok("кнопка в окне — жёлтая: отсюда закрывается строка", _v.cargo_closes(box))
 	_v._cargo_moved = Game.game_time
 	ok("груз растёт — не отвлекает", _look().begins_with("Собери груз · "), _seen())
+	hint = _hud._hint_for(player.global_position)
+	ok("карточка о другом — у сундука обычная подсказка", hint == HUD.HINT_CHEST, hint)
 	remove_machine(at)
 	player.global_position = here
 

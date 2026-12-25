@@ -248,10 +248,10 @@ func _market_budget() -> void:
 	var fruit_order: Array = [fruit, 5, 1]
 	var full: Dictionary = {fruit: 15}
 	var high: Array = Farm.make_plan(plan_seed, 4, World.biome, full)
-	ok("четыре звезды: два покупателя берут плоды с полной полки по обычной цене",
-			high.size() == 4 and high.count(fruit_order) == 2, str(high))
+	ok("четыре звезды: плоды с полной полки берут двое, богатый — двойную порцию за двойную цену",
+			high.size() == 4 and high.count(fruit_order) == 1 and high.count([fruit, 10, 2]) == 1, str(high))
 	ok("другие покупатели по-прежнему спрашивают дорогие товары",
-			high.filter(func(order: Array) -> bool: return order[2] == 2).size() == 2)
+			high.filter(func(order: Array) -> bool: return order[2] == 2 and order[0] != fruit).size() == 2)
 	var scarce: Array = Farm.make_plan(plan_seed, 4, World.biome, {fruit: 5})
 	ok("запас на один заказ не обещают второму покупателю", scarce.count(fruit_order) == 1)
 	ok("прилавок только планирует — товар остаётся в сундуке", full[fruit] == 15)
