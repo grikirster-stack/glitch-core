@@ -26678,8 +26678,8 @@ msgid "Под колокольчиком у Большого дерева что
 msgstr "Algo brilla bajo la campanita del Gran Árbol. ¡Ve a ver!"
 
 #: scripts/world/knock.gd
-msgid "Подарок снизу — росток света! Посади его на траву и посвети на него горелкой."
-msgstr "Un regalo de abajo: ¡un brote de luz! Plántalo en la hierba y alúmbralo con un quemador."
+msgid "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."
+msgstr "Un regalo de abajo: ¡un brote de luz! A alguien de ahí le gustó cómo llamas."
 
 #: scripts/world/knock.gd
 msgid "Позвони в колокольчик под Большим деревом"

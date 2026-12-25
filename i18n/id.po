@@ -26655,8 +26655,8 @@ msgid "Под колокольчиком у Большого дерева что
 msgstr "Ada yang bersinar di bawah lonceng Pohon Besar. Coba lihat!"
 
 #: scripts/world/knock.gd
-msgid "Подарок снизу — росток света! Посади его на траву и посвети на него горелкой."
-msgstr "Hadiah dari bawah: tunas cahaya! Tanam di rumput dan sinari dengan pembakar."
+msgid "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."
+msgstr "Hadiah dari bawah: tunas cahaya! Di sana ada yang suka ketukanmu."
 
 #: scripts/world/knock.gd
 msgid "Позвони в колокольчик под Большим деревом"
