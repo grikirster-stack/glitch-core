@@ -43,7 +43,8 @@ func run_host() -> void:
 	ok("хост: сундук клиента вдали от склада", far.x >= 0 and absi(far.x - spot.x) > Voyage.STORE_RADIUS
 			and MachineBase.place_machine("Chest", far), str(far))
 	var own: Chest = World.machines.get(far) as Chest
-	var stones: int = int(v.cargo_need.get(IDs.I.STONE, 0))
+	# Стартовые камни клиента уехали ещё с доски: здесь — остаток строки.
+	var stones: int = int(v.cargo_need.get(IDs.I.STONE, 0)) - int(v.cargo_have.get(IDs.I.STONE, 0))
 	if own != null:
 		own.owner_uid = WormPets.uid_of(guest)
 		own.receive_item(IDs.I.STONE, stones + SPARE)
@@ -52,7 +53,7 @@ func run_host() -> void:
 	share_put("stones", stones)
 	await barrier("own_chest")
 	await barrier("own_sent")
-	ok("хост: камень клиента уехал на склад, лишний — в его сундуке", stones > 0 and int(v.cargo_have[IDs.I.STONE]) == stones
+	ok("хост: камень клиента уехал на склад, лишний — в его сундуке", stones > 0 and int(v.cargo_have[IDs.I.STONE]) == int(v.cargo_need[IDs.I.STONE])
 			and own != null and Voyage._in_box(own, IDs.I.STONE) == SPARE, str(v.cargo_have))
 	if own != null:
 		own.dismantle()
@@ -141,7 +142,7 @@ func run_client(i: int) -> void:
 			UI.panel._cargo_list())
 	UI.panel.send_cargo()
 	ok("c%d: одно нажатие — камень на складе" % i, await wait_until(func() -> bool:
-		return int(v.cargo_have.get(IDs.I.STONE, 0)) == stones, 6.0), str(v.cargo_have))
+		return int(v.cargo_have.get(IDs.I.STONE, 0)) == int(v.cargo_need[IDs.I.STONE]), 6.0), str(v.cargo_have))
 	UI.panel.close()
 	await barrier("own_sent")
 	await barrier("rocket")
