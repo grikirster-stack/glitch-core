@@ -20,6 +20,7 @@ pub mod legacy_save;
 pub mod light;
 pub mod lore;
 pub mod math;
+pub mod path;
 pub mod paws;
 pub mod profile;
 mod rng;
