@@ -1,0 +1,463 @@
+extends ScenarioBase
+## «Кто стучит?» — пролог сквозной истории (Knock, docs/home-yard.md, «Кто стучит?»).
+##  * день — тихо; сумерки, а котик в шахте — стук ждёт, пока он поднимется; поднялся — колокольчик
+##    звонит сам: два коротких, один длинный, Пушок говорит, что это не он; карточка зовёт к колокольчику;
+##  * E у колокольчика — ответ: стучи в любом ритме, а замолчал — снизу повторяют удар в удар и в первый
+##    раз добавляют свой позывной; пока снизу отвечают, E не перебивает; днём внизу спят;
+##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание;
+##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
+##  * карточка ведёт дальше: посади → горелка → уголь → поверни → росток растёт → спроси в Мурграде;
+##    зовёт раз в день, а сделал шаг — следующий сразу;
+##  * не ответил — три вечера словами, четвёртый только звон; вечером на звон отзываются снова;
+##  * сохранение; файл до пролога и мусор в нём; где пролога нет — мастерская, карта из мастерской,
+##    другой край, проверки;
+##  * реплики не длиннее 140 знаков, влезают в ленту и не выдают, кто стучит.
+
+const LINES_MAX: int = 140
+## Чего пролог не говорит: ответ — в письмах Семёрки (ADR-039); и чем не пугает.
+const SECRETS: Array[String] = ["котён", "кошк", "луминар", "погиб", "страш", "злой", "злая"]
+
+var _seed0: int = 0
+
+
+func run() -> void:
+	_seed0 = World.world_seed
+	player.invuln = 1.0e9
+	World.yard_skip = false
+	World.village_force = World.V_SURFACE
+	Knock.staged = true
+	Game.time_of_day = 0.3
+	_make()
+	await wait(0.4)
+	_texts()
+	await _first_evening()
+	await _answer()
+	_theories()
+	await _gift()
+	await _to_the_flower()
+	_saved()
+	await _three_evenings()
+	_where_not()
+	Knock.staged = false
+	Game.knock.reset()
+	World.village_force = -1
+	_make()
+	clear_input()
+	finish()
+
+
+# ---------------------------------------------------------------- ПОМОЩНИКИ
+
+func _make() -> void:
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(_seed0)
+	Game.reset_run()
+	Threat.reset()
+	Game.tasks_total = World.terminals.size()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	player.hp = player.max_hp()
+
+
+func _at(x: int, h: int) -> Vector2i:
+	return HomeYard.at(World.beacon_cell, x, h)
+
+
+func _dusk() -> void:
+	Game.time_of_day = Balance.DUSK_START + 0.001
+
+
+func _next_day() -> void:
+	Game.day_number += 1
+	Game.time_of_day = 0.3
+
+
+## Встать у колокольчика двора.
+func _to_bell() -> void:
+	player.global_position = HomeYard.bell_pos(World.beacon_cell) + Vector2(0.0, -11.0)
+	player.vel = Vector2.ZERO
+	player.inv.selected = maxi(0, empty_slot())
+
+
+## Убрать из рюкзака все вещи id: remove_id с числом больше имеющегося не убирает ничего.
+func _drop_all(id: int) -> void:
+	player.inv.remove_id(id, player.inv.count_of(id))
+
+
+func _press_e() -> void:
+	hold(KEY_E)
+	await wait(0.12)
+	release(KEY_E)
+	await wait(0.12)
+
+
+func _rung() -> bool:
+	return await wait_until(func() -> bool: return not KnockFx.playing(), 8.0)
+
+
+func _card() -> Dictionary:
+	return Game.voyage.card(true)
+
+
+# ---------------------------------------------------------------- СЛОВА
+
+func _texts() -> void:
+	var all: Array = [Knock.FIRST, Knock.AGAIN, Knock.REPLIED, Knock.PUSHOK_CALL, Knock.PUSHOK_REPLY,
+			Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.ALL_TOLD]
+	all.append_array(Knock.THEORIES)
+	var long: Array = []
+	var told: Array = []
+	for text in all:
+		if String(text).length() > LINES_MAX or not fits_feed(String(text)):
+			long.append(text)
+		for word in SECRETS:
+			if String(text).to_lower().contains(word):   # i18n: регистр — ищем по русским словам
+				told.append(text)
+	ok("реплики пролога не длиннее %d знаков и влезают в ленту" % LINES_MAX, long.is_empty(), " | ".join(PackedStringArray(long)))
+	ok("пролог не говорит, кто стучит, и не пугает", told.is_empty(), " | ".join(PackedStringArray(told)))
+	ok("версий столько же, сколько жителей", Knock.THEORIES.size() == Village.count())
+
+
+# ---------------------------------------------------------------- ПЕРВЫЙ ВЕЧЕР
+
+func _first_evening() -> void:
+	var bell: YardBell = World.yard_bell
+	var nb: YardNeighbour = World.yard_neighbour
+	UI.hud.clear_notes()
+	await wait(1.2)
+	ok("день — снизу тихо", Game.knock.state == Knock.St.QUIET and not KnockFx.playing())
+	# Котик в шахте: колокольчика он не слышит, стук его дождётся.
+	var pit: Vector2i = Vector2i(World.beacon_cell.x + 30, 0)
+	pit.y = int(World.surface[pit.x]) + Knock.DEEP + 4
+	clear_cells(pit + Vector2i(-1, -1), pit + Vector2i(1, 0))
+	stand_at_cell(pit)
+	_dusk()
+	await wait(1.4)
+	ok("сумерки, а котик в шахте — стук его ждёт", Game.knock.state == Knock.St.QUIET and Game.knock.rang == 0)
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	_dusk()
+	var called: bool = await wait_until(func() -> bool: return Game.knock.state == Knock.St.CALLED, 3.0)
+	await wait(0.1)
+	ok("поднялся — колокольчик звонит сам, Пушок проснулся: «Это не я звонил»", called and KnockFx.playing()
+			and bell._swing_t > 0.0 and nb.awake and nb.say_text == HUD.device_words(Tr.shown(Knock.PUSHOK_CALL))
+			and note_has("зазвонил сам") and note_has("Это не я звонил"), " | ".join(PackedStringArray(note_texts())))
+	ok("гирлянды Большого дерева на месте — есть чему мигать", KnockFx.lanterns().size() >= 8, str(KnockFx.lanterns().size()))
+	var fx: KnockFx = KnockFx.live
+	var struck: Array = [0]
+	while is_instance_valid(fx) and KnockFx.live == fx:
+		struck[0] = fx.struck
+		await wait(0.05)
+	ok("три удара: два коротких, один длинный", struck[0] == 3 and not bool(KnockFx.CALL[0][2]) and not bool(KnockFx.CALL[1][2])
+			and bool(KnockFx.CALL[2][2]), str(struck[0]))
+	var c: Dictionary = _card()
+	ok("карточка «Сейчас» зовёт ответить и ведёт к колокольчику", String(c.get("text", "")) == "Ответь на стук"
+			and Vector2(c.get("at", Vector2.INF)) == bell.bell_center(), str(c))
+	UI.hud._compute_tracker()
+	ok("та же карточка на экране", UI.hud.card_text == tr("Ответь на стук"), UI.hud.card_text)
+	var rang: int = Game.knock.rang
+	await wait(1.2)
+	ok("за один вечер колокольчик звонит сам один раз", Game.knock.rang == rang and not KnockFx.playing() and Game.knock.calls == 1)
+
+
+# ---------------------------------------------------------------- ОТВЕТ
+
+## Постучать в колокольчик: E в моменты at (секунды от первого удара).
+func _knock_like(at: Array) -> void:
+	for i in at.size():
+		if i > 0:
+			await wait(maxf(0.0, float(at[i]) - float(at[i - 1]) - 0.1))
+		hold(KEY_E)
+		await wait(0.05)
+		release(KEY_E)
+		await wait(0.05)
+
+
+## Промежутки между ударами [секунда, кто, длинный] того, кто звенит who, с сотыми долями.
+func _gaps(score: Array, who: int) -> Array:
+	var at: Array = []
+	for hit in score:
+		if int(hit[1]) == who:
+			at.append(float(hit[0]))
+	var out: Array = []
+	for i in range(1, at.size()):
+		out.append(snappedf(at[i] - at[i - 1], 0.01))
+	return out
+
+
+func _answer() -> void:
+	var bell: YardBell = World.yard_bell
+	var diary: PlayDiary = PlayDiary.new()
+	diary.hero = player
+	diary.start()
+	_to_bell()
+	var hinted: bool = await wait_until(func() -> bool: return UI.hud.hint_text == tr(Knock.HINT_ANSWER), 2.0)
+	ok("у колокольчика плашка «ответить на стук»", hinted, UI.hud.hint_text)
+	UI.hud.clear_notes()
+	var rings0: int = bell.rings
+	await _knock_like([0.0, 0.3, 0.9])
+	var fx: KnockFx = KnockFx.live
+	ok("E — удар сразу, и фразу слушают дальше: плашка зовёт стучать ещё", Game.knock.state == Knock.St.ANSWERED
+			and bell.rings == rings0 + 3 and fx != null and fx.taps.size() == 3 and KnockFx.listening()
+			and UI.hud.hint_text == tr(Knock.HINT_MORE) and not note_has("повторили"), UI.hud.hint_text)
+	var echoed: bool = await wait_until(func() -> bool: return KnockFx.live != fx or fx.score.size() > 3, 3.0)
+	var score: Array = fx.score.duplicate() if is_instance_valid(fx) else []
+	var mine: Array = _gaps(score, KnockFx.BELL)
+	var below: Array = _gaps(score, KnockFx.BELOW)
+	ok("замолчал — снизу повторяют удар в удар, а потом стучат по-своему: два коротких, один длинный", echoed
+			and score.size() == 9 and below.slice(0, 2) == mine and below.slice(3) == [0.46, 0.46]
+			and bool(score[8][2]) and not bool(score[7][2]), "%s | %s" % [mine, below])
+	await wait(0.2)
+	await _press_e()
+	ok("пока снизу отвечают, E не перебивает: «слушай!»", KnockFx.live == fx and bell.rings == rings0 + 3
+			and UI.hud.hint_text == tr(Knock.HINT_LISTEN), UI.hud.hint_text)
+	var ended: bool = await _rung()
+	ok("отзвенело — тебя услышали, Пушок зовёт спросить в Мурграде", ended and note_has("Тебя услышали")
+			and note_has("Он тебя услышал"), " | ".join(PackedStringArray(note_texts())))
+	ok("ответил — карточка вернулась к своему делу", String(_card().get("text", "")) != "Ответь на стук")
+	diary.stop()
+	var lines: String = " | ".join(PackedStringArray(diary.out.map(func(e) -> String: return String(e[1]))))
+	ok("в дневнике игры — «ответил на стук»", lines.contains("история: ответил на стук"), lines)
+	# Дальше — игрушка: вечером любой ритм возвращается, без слов и без позывного.
+	UI.hud.clear_notes()
+	await _knock_like([0.0, 0.2, 0.4, 0.6, 0.8])
+	var again: KnockFx = KnockFx.live
+	await wait_until(func() -> bool: return KnockFx.live != again or again.score.size() > 5, 3.0)
+	var toy: Array = again.score.duplicate() if is_instance_valid(again) else []
+	ok("вечером снизу повторяют любой ритм — без слов и без позывного", toy.size() == 10
+			and _gaps(toy, KnockFx.BELL) == _gaps(toy, KnockFx.BELOW) and note_texts().is_empty(), str(toy))
+	await _rung()
+	# Барабанит без остановки: фраза кончается сама, вспышек не больше, чем раз в FLASH_GAP.
+	for i in KnockFx.TAPS_MAX + 3:
+		await _knock_like([0.0])
+	ok("барабанит без остановки — после %d ударов отвечают" % KnockFx.TAPS_MAX, KnockFx.playing()
+			and KnockFx.live.taps.size() == KnockFx.TAPS_MAX and KnockFx.busy())
+	await _rung()
+	Game.time_of_day = 0.3
+	UI.hud.clear_notes()
+	World.yard_neighbour.say_t = 0.0
+	await _press_e()
+	var day: bool = not KnockFx.playing() and note_has("Днём внизу спят")
+	UI.hud.clear_notes()
+	await wait(0.5)
+	await _press_e()
+	ok("днём внизу спят: Пушок говорит об этом один раз, дальше — обычный звон", day and not KnockFx.playing()
+			and not note_has("Днём внизу спят"), " | ".join(PackedStringArray(note_texts())))
+	_dusk()
+
+
+# ---------------------------------------------------------------- ВЕРСИИ ЖИТЕЛЕЙ
+
+func _theories() -> void:
+	UI.hud.clear_notes()
+	# Рыжику принесли, что он просил: сначала задание, версия — следующим разговором.
+	var smith: Dictionary = Village.quest(Village.SMITH, 0)
+	player.inv.add(int(smith["item"]), int(smith["need"]))
+	var first: String = Tr.shown(Game.village_talk(player, Village.SMITH))
+	ok("принёс, что просили, — сначала задание", first.contains("Новое задание") and Game.knock.told == 0, first)
+	_drop_all(int(Village.quest(Village.SMITH, 1)["item"]))
+	var wrong: Array = []
+	for i in Village.count():
+		var said: String = Game.village_talk(player, i)
+		if said != Knock.THEORIES[i] or Game.knock.told_count() != i + 1:
+			wrong.append("%d: %s" % [i, said])
+		var next: String = Game.village_talk(player, i)
+		if Knock.THEORIES.has(next) or next == "":
+			wrong.append("%d, второй раз: %s" % [i, next])
+	ok("у каждого из шести жителей своя версия — по разу, дальше обычный разговор", wrong.is_empty(),
+			" | ".join(PackedStringArray(wrong)))
+	ok("счёт версий в ленте, после шестой — «а кто же прав?»", note_has("Версий собрано: 5 из 6")
+			and note_has("А кто же прав?"), " | ".join(PackedStringArray(note_texts())))
+
+
+# ---------------------------------------------------------------- УТРО
+
+func _gift() -> void:
+	UI.hud.clear_notes()
+	Game.time_of_day = Balance.NIGHT_START + 0.02
+	await wait(0.8)
+	ok("та же ночь — подарка ещё нет", Game.knock.state == Knock.St.ANSWERED)
+	_next_day()
+	var waits: bool = await wait_until(func() -> bool: return Game.knock.state == Knock.St.GIFT, 3.0)
+	ok("утро — под колокольчиком что-то светится", waits and Game.knock.gift_waits() and note_has("что-то светится"))
+	var c: Dictionary = Game.knock.step(player)
+	ok("шаг карточки — «Загляни под колокольчик»", String(c.get("text", "")) == "Загляни под колокольчик", str(c))
+	_to_bell()
+	var hinted: bool = await wait_until(func() -> bool: return UI.hud.hint_text == tr(Knock.HINT_GIFT), 2.0)
+	var had: int = player.inv.count_of(IDs.I.LIGHT_BUD)
+	await _press_e()
+	ok("E — росток света в рюкзаке, пролог передал его котику", hinted and Game.knock.state == Knock.St.DONE
+			and player.inv.count_of(IDs.I.LIGHT_BUD) == had + 1 and note_has("Подарок снизу"), UI.hud.hint_text)
+	# Полный рюкзак: росток не пропадает, а ложится под ноги.
+	var kept: Array = player.inv.slots.duplicate()
+	for i in player.inv.slots.size():
+		player.inv.slots[i] = ItemStack.new(IDs.I.SAND, 999)
+	Game.knock.state = Knock.St.GIFT
+	Game.knock.ring(player, World.yard_bell)
+	var fell: ItemEntity = ItemEntity.near(player, IDs.I.LIGHT_BUD, 6)
+	ok("рюкзак полон — росток лежит под ногами", Game.knock.state == Knock.St.DONE and fell != null)
+	if fell != null:
+		fell.free()
+	for i in kept.size():
+		player.inv.slots[i] = kept[i]
+
+
+# ---------------------------------------------------------------- К ПЕРВОМУ ЦВЕТКУ
+
+func _step_text() -> String:
+	return String(Game.knock.step(player).get("text", ""))
+
+
+func _to_the_flower() -> void:
+	Game.time_of_day = 0.3
+	Game.light_blooms = 0
+	for id in [IDs.I.STONE, IDs.I.CLAY, IDs.I.BURNER, IDs.I.COAL]:
+		_drop_all(int(id))
+	FarmGoal.reset()
+	# Зов — не раньше минуты дня, потом шаг за шагом: сделал один — на карточке сразу следующий.
+	var early0: Dictionary = FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	var early1: Dictionary = FarmGoal.early(player)
+	ok("минута дня прошла — карточка зовёт посадить росток", early0.is_empty()
+			and String(early1.get("text", "")) == "Посади росток света", "%s → %s" % [early0, early1])
+	# Площадка справа от ядра: ростку — земля и пустая клетка сверху, горелке — тот же ряд.
+	var base: int = stand_in_corridor(2)
+	var spot: Vector2i = Vector2i(World.beacon_cell.x + 13, base - 1)
+	clear_cells(spot + Vector2i(-8, -3), spot + Vector2i(1, 0))
+	World.set_tile(spot.x, base, IDs.T.GRASS)
+	var bud: LightBud = put_machine("LightBud", spot, 0) as LightBud
+	bud.stamp(player)
+	_drop_all(IDs.I.LIGHT_BUD)
+	ok("посадил, горелки нет — «Накопай 4 камня»", _step_text() == "Накопай 4 камня", _step_text())
+	player.inv.add(IDs.I.STONE, 4)
+	player.inv.add(IDs.I.CLAY, 2)
+	Game.game_time += FarmGoal.EARLY_SEC - 5.0
+	ok("дело сдвинулось — карточка держится дальше: «Сделай горелку»",
+			String(FarmGoal.early(player).get("text", "")) == "Сделай горелку", str(FarmGoal.early(player)))
+	player.inv.remove_id(IDs.I.STONE, 4)
+	player.inv.remove_id(IDs.I.CLAY, 2)
+	player.inv.add(IDs.I.BURNER, 1)
+	ok("горелка в рюкзаке — «Поставь горелку у ростка»", _step_text() == "Поставь горелку у ростка", _step_text())
+	player.inv.remove_id(IDs.I.BURNER, 1)
+	var burner: Burner = put_machine("Burner", spot + Vector2i(-5, 0), 2) as Burner   # носиком вверх
+	var fuel: String = _step_text()
+	ok("горелка пустая, угля нет — накопать или взять из сундука", fuel == "Накопай уголь"
+			or fuel == "%s · %s" % [tr("Возьми из сундука"), tr(DB.item_name(IDs.I.COAL))], fuel)
+	player.inv.add(IDs.I.COAL, 3)
+	ok("уголь в рюкзаке — «Положи уголь в горелку»", _step_text() == "Положи уголь в горелку", _step_text())
+	burner.add_fuel(IDs.I.COAL, 3)
+	burner.enabled = false
+	ok("горелка выключена — «Включи горелку»", _step_text() == "Включи горелку", _step_text())
+	burner.enabled = true
+	var up: int = Beams.DIR.find(Vector2i(0, -1))
+	while burner.dir != up:
+		burner.turn()
+	ok("светит мимо — «Поверни горелку к ростку»", _step_text() == "Поверни горелку к ростку", _step_text())
+	var right: int = Beams.DIR.find(Vector2i(1, 0))
+	while burner.dir != right:
+		burner.turn()
+	World.set_tile(spot.x - 2, spot.y, IDs.T.STONE)
+	await wait(0.3)
+	ok("на пути камень — «Убери блоки перед лучом»", bud.lit == 0 and _step_text() == "Убери блоки перед лучом", _step_text())
+	World.set_tile(spot.x - 2, spot.y, IDs.T.AIR)
+	var lit: bool = await wait_until(func() -> bool: return bud.lit != 0, 3.0)
+	ok("луч на ростке — он растёт, а Бабушку уже спросили: пролог всё сказал", lit and Game.knock.step(player).is_empty(),
+			"луч %d, шаг %s" % [bud.lit, Game.knock.step(player)])
+	Game.knock.told = 0
+	var ask: Dictionary = Game.knock.step(player)
+	ok("не спросили — пока росток растёт, карточка ведёт к Бабушке Мурлыке", String(ask.get("text", "")) == "Спроси, кто стучит"
+			and Vector2(ask["at"]) == World.village_npcs[Village.ELDER].home, str(ask))
+	# Горелка не в ряд с ростком.
+	remove_machine(burner.cell)
+	var askew: Burner = put_machine("Burner", spot + Vector2i(-4, -1), right) as Burner
+	askew.add_fuel(IDs.I.COAL, 3)
+	bud.lit = 0
+	ok("не в один ряд — «Переставь горелку»", _step_text() == "Переставь горелку", _step_text())
+	Game.light_blooms = 1
+	ok("первый цветок раскрылся — о ростке карточка молчит", _step_text() == "Спроси, кто стучит", _step_text())
+	remove_machine(askew.cell)
+	remove_machine(spot)
+	# Раз в день: минута вышла, а шаг не сделан — до завтра не зовём.
+	Game.game_time += FarmGoal.EARLY_SEC + 1.0
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	var again: Dictionary = FarmGoal.early(player)
+	ok("не заинтересовало — в этот день больше не зовём", String(again.get("title", "")) != "Кто стучит?", str(again))
+	Game.day_number += 1
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	ok("завтра — ещё раз", String(FarmGoal.early(player).get("title", "")) == "Кто стучит?")
+	FarmGoal.reset()
+
+
+# ---------------------------------------------------------------- СОХРАНЕНИЕ
+
+func _saved() -> void:
+	Game.knock.told = 5
+	var saved: Dictionary = Game.save_state()
+	var was: Dictionary = Game.knock.save_state()
+	Game.knock.reset()
+	Game.load_state(saved)
+	ok("пролог пишется в сохранение и читается обратно", saved.get("knock", {}) == was and Game.knock.save_state() == was
+			and Game.knock.state == Knock.St.DONE, str(was))
+	saved.erase("knock")
+	Game.load_state(saved)
+	ok("файл до пролога — снизу ещё не стучали", Game.knock.state == Knock.St.QUIET and Game.knock.told == 0)
+	for bad in ["пять", [1, 2], {"state": 99, "told": -4, "rang": "вчера"}]:
+		Game.knock.load_state(bad)
+	ok("мусор в файле пролог не ломает", Game.knock.state == Knock.St.DONE and Game.knock.told == 0 and Game.knock.rang == 0)
+	Game.knock.reset()
+	ok("новый мир: в файле о прологе ни слова", Game.knock.save_state().is_empty() and not Game.save_state().has("knock"))
+
+
+# ---------------------------------------------------------------- НЕ ОТВЕЧАЮТ
+
+func _three_evenings() -> void:
+	Game.knock.reset()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	var words: Array = []
+	var rung: Array = []
+	for evening in Knock.CALLS + 1:
+		_next_day()
+		UI.hud.clear_notes()
+		_dusk()
+		rung.append(await wait_until(func() -> bool: return KnockFx.playing(), 3.0))
+		words.append([note_has("зазвонил сам"), note_has("Снизу опять стучат"), String(_card().get("text", "")) == "Ответь на стук"])
+		await _rung()
+	ok("не ответил — зовут три вечера, четвёртый колокольчик только звенит", rung == [true, true, true, true]
+			and words == [[true, false, true], [false, true, true], [false, true, true], [false, false, false]], str(words))
+	_to_bell()
+	await wait(0.2)
+	await _press_e()
+	ok("ответить можно и потом", Game.knock.state == Knock.St.ANSWERED)
+	await _rung()
+
+
+# ---------------------------------------------------------------- ГДЕ ПРОЛОГА НЕТ
+
+func _where_not() -> void:
+	var here: bool = Knock.enabled()
+	Game.creative = true
+	var workshop: bool = Knock.enabled()
+	Game.creative = false
+	Game.handmade = true
+	var drawn: bool = Knock.enabled()
+	Game.handmade = false
+	var biome0: String = World.biome
+	World.biome = Biomes.SNOW
+	var snow: bool = Knock.enabled()
+	World.biome = biome0
+	Knock.staged = false
+	var check: bool = Knock.enabled()
+	Knock.staged = true
+	ok("пролог — на лугу у своего дома: не в мастерской, не на её карте, не в другом краю и не в проверках", here
+			and not workshop and not drawn and not snow and not check, str([here, workshop, drawn, snow, check]))
+	Game.knock.state = Knock.St.CALLED
+	Knock.staged = false
+	ok("где пролога нет, колокольчик звенит как раньше", not Game.knock.ring(player, World.yard_bell)
+			and Game.knock.bell_hint() == "" and Game.knock.theory(player, 0) == "" and Game.knock.call_card(player).is_empty())
+	Knock.staged = true

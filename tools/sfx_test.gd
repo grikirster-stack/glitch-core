@@ -19,8 +19,9 @@ class_name SfxTest
 ## недоступно — узел берём через get_node(), типы не указываем.
 
 # --------------------------------------------------------------- КОНСТАНТЫ
-## Новые звуки зоны PR-M и «пш-ш» остывшей лавы (#1031).
-const NEW_SOUNDS: Array = ["vent_hum", "turret_zap", "swarm", "doppel_whisper", "siren", "lava_hiss"]
+## Новые звуки зоны PR-M, «пш-ш» остывшей лавы (#1031) и стук снизу (KnockFx).
+const NEW_SOUNDS: Array = ["vent_hum", "turret_zap", "swarm", "doppel_whisper", "siren", "lava_hiss",
+		"knock_ding", "knock_dong", "knock_deep", "knock_purr"]
 ## Звуки, которые были до PR-M, — не должны пропасть.
 const OLD_SOUNDS: Array = ["mine", "break", "place", "pickup", "craft", "place_machine",
 		"hit", "alarm", "power", "step"]
