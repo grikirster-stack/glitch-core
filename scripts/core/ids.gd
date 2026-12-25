@@ -108,6 +108,10 @@ class T:
 	static func id_of(key: String, missing: int = -1) -> int:
 		return int(_all.get(key, missing))
 
+	## Имя по номеру; такого номера нет — null.
+	static func find_key(id: int) -> Variant:
+		return _all.find_key(id)
+
 
 class I:
 	enum {
@@ -402,6 +406,10 @@ class I:
 	## Номер по имени; такого имени нет — missing.
 	static func id_of(key: String, missing: int = -1) -> int:
 		return int(_all.get(key, missing))
+
+	## Имя по номеру; такого номера нет — null.
+	static func find_key(id: int) -> Variant:
+		return _all.find_key(id)
 
 
 const TILE_COUNT := T.ATOM_GLASS + 1
