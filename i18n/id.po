@@ -18969,6 +18969,22 @@ msgid "Замочек"
 msgstr "Gembok"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Груз на склад"
+msgstr "Kirim muatan"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Всё нужное складу отсюда уже уехало."
+msgstr "Semua yang dibutuhkan gudang sudah dikirim dari sini."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Недостающий груз котолёта уедет на склад сам: {list}."
+msgstr "Muatan yang kurang akan berangkat sendiri ke gudang: {list}."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Берёт из сундука и рюкзака ровно столько, сколько не хватает. Лишнее останется."
+msgstr "Mengambil dari peti dan ransel tepat sebanyak yang kurang. Sisanya tetap."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
 msgstr "Gembok terpasang: pekerja, lapak, dan roket tak menyentuh peti ini — tak mengambil, tak menaruh."
 
@@ -27538,6 +27554,18 @@ msgstr "Bawa tiket ke peti pelabuhan"
 #: scripts/world/voyage.gd
 msgid "Неси груз на склад"
 msgstr "Bawa muatan ke gudang"
+
+#: scripts/world/voyage.gd
+msgid "Отправь груз на склад"
+msgstr "Kirim muatan ke gudang"
+
+#: scripts/world/voyage.gd
+msgid "Открой сундук: кнопка «Груз на склад» · %s"
+msgstr "Buka peti: tombol “Kirim muatan” · %s"
+
+#: scripts/world/voyage.gd
+msgid "там кнопка «Груз на склад»"
+msgstr "ada tombol “Kirim muatan”"
 
 #: scripts/world/voyage.gd
 msgid "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт."

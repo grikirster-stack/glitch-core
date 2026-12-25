@@ -18986,6 +18986,22 @@ msgid "Замочек"
 msgstr "Kilit"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Груз на склад"
+msgstr "Yükü gönder"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Всё нужное складу отсюда уже уехало."
+msgstr "Deponun ihtiyacı olan her şey buradan gitti."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Недостающий груз котолёта уедет на склад сам: {list}."
+msgstr "Eksik yük depoya kendi gidecek: {list}."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Берёт из сундука и рюкзака ровно столько, сколько не хватает. Лишнее останется."
+msgstr "Sandıktan ve çantadan tam eksik kadarını alır. Fazlası kalır."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
 msgstr "Asma kilit takılı: işçiler, tezgâh ve roket bu sandığa dokunmaz — ne alır ne koyar."
 
@@ -27561,6 +27577,18 @@ msgstr "Bileti limanın sandığına götür"
 #: scripts/world/voyage.gd
 msgid "Неси груз на склад"
 msgstr "Yükü depoya taşı"
+
+#: scripts/world/voyage.gd
+msgid "Отправь груз на склад"
+msgstr "Yükü depoya gönder"
+
+#: scripts/world/voyage.gd
+msgid "Открой сундук: кнопка «Груз на склад» · %s"
+msgstr "Sandığı aç: “Yükü gönder” düğmesi · %s"
+
+#: scripts/world/voyage.gd
+msgid "там кнопка «Груз на склад»"
+msgstr "“Yükü gönder” düğmesi orada"
 
 #: scripts/world/voyage.gd
 msgid "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт."
