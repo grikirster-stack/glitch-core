@@ -1,18 +1,15 @@
 //! Шаг 10: вентиляция на полу пещер, из неё ночью выходят фантомы.
 
 use super::{Cell, World, H, W};
+use crate::catalog::balance::{VENTS_RANDOM, VENT_MIN_GAP as GAP};
 use crate::rng::Rng;
 use crate::terrain::tile::*;
-
-/// Balance.VENTS_RANDOM и VENT_MIN_GAP.
-const COUNT: usize = 14;
-const GAP: i32 = 16;
 
 impl World {
     /// Первая вентиляция уже стоит у лагеря.
     pub(super) fn place_vents(&mut self, rng: &mut Rng) {
-        let full = self.vents.len() + COUNT;
-        for _ in 0..COUNT * 40 {
+        let full = self.vents.len() + VENTS_RANDOM as usize;
+        for _ in 0..VENTS_RANDOM * 40 {
             if self.vents.len() == full {
                 break;
             }
