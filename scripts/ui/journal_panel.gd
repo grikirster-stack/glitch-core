@@ -2304,7 +2304,7 @@ func _draw_blueprints(font: Font) -> void:
 			continue
 		draw_rect(r, Color(0.12, 0.13, 0.1, 0.9))
 		draw_rect(r, Color(0.75, 0.68, 0.45, 0.55), false, 1.0)
-		var id: int = int(IDs.I.get(Game.blueprints[i], -1))
+		var id: int = IDs.I.id_of(Game.blueprints[i])
 		var tex: ImageTexture = DB.item_texture(id) if id >= 0 else null
 		if tex:
 			draw_texture_rect(tex, Rect2(r.position + Vector2(4, floorf((r.size.y - icon) * 0.5)), Vector2(icon, icon)), false)

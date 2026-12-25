@@ -5,7 +5,11 @@ extends ScenarioBase
 ##  * QuickStart — первая автозагрузка, Boot — вторая;
 ##  * чужих классов и автозагрузок в нём нет: они собирались бы ещё по-старому;
 ##  * на скрипт отвечает «GDScript», про остальное молчит и сам ничего не загружает;
-##  * заставка есть, и это не логотип движка.
+##  * заставка есть, и это не логотип движка;
+##  * номера предметов и тайлов — не именованные перечисления: у именованного движок копирует
+##    весь список имён на каждом упоминании, и старт снова стал бы на треть длиннее;
+##  * картинки блоков нарезаны рабочим потоком и к первому миру стоят на месте все до одной;
+##  * словари чужих языков не читаются, пока язык не выбрали.
 
 const PATH: String = "res://scripts/autoload/quick_start.gd"
 
@@ -41,4 +45,39 @@ func run() -> void:
 	ok("своих классов и автозагрузок в нём нет", used.is_empty(), ", ".join(used))
 	var splash: String = String(ProjectSettings.get_setting("application/boot_splash/image", ""))
 	ok("заставка своя, а не логотип движка", splash != "" and ResourceLoader.exists(splash), splash)
+	_numbers()
+	_tiles()
+	_catalogs()
 	finish()
+
+
+func _numbers() -> void:
+	var constants: Dictionary = (load("res://scripts/core/ids.gd") as GDScript).get_script_constant_map()
+	ok("IDs.I и IDs.T — классы, а не именованные перечисления", constants["I"] is GDScript and constants["T"] is GDScript)
+	ok("номера предметов идут подряд с нуля", IDs.I.values() == range(IDs.I.size()), "%d предметов" % IDs.I.size())
+	ok("номера тайлов идут подряд с нуля", IDs.T.values() == range(IDs.TILE_COUNT), "%d тайлов" % IDs.T.size())
+	ok("имя → номер и обратно", IDs.I.id_of("STATUE") == IDs.I.STATUE and IDs.I.find_key(IDs.I.STATUE) == "STATUE"
+			and IDs.I.id_of("нет такого") == -1 and IDs.T.find_key(IDs.TILE_COUNT) == null)
+
+
+func _tiles() -> void:
+	var tiles: TileSet = World.tilemap.tile_set
+	ok("картинки блоков на месте: рабочий поток закончил", World._tiles_task == -1 and World._tiles_src == null and tiles.has_source(0))
+	var source: TileSetAtlasSource = tiles.get_source(0) as TileSetAtlasSource
+	var cut: int = source.get_tiles_count() if source != null else 0
+	ok("нарезаны все клетки атласа", cut == DB.atlas_cells.size() and source.use_texture_padding, "%d из %d" % [cut, DB.atlas_cells.size()])
+
+
+## Разбираем языки ещё раз, как на старте: прошлые сценарии могли их уже менять.
+func _catalogs() -> void:
+	var was: String = Tr.language()
+	Tr._booted = false
+	Tr._catalogs = {}
+	Tr.boot()
+	var expected: Array = [] if Tr.language() == Tr.SOURCE else [Tr.language()]
+	ok("языки известны, чужие словари не прочитаны", Tr.languages().size() > 3 and Tr._catalogs.keys() == expected,
+			"языков %d, прочитано %s" % [Tr.languages().size(), Tr._catalogs.keys()])
+	Tr.set_language("en", false)
+	ok("выбрали английский — словарь появился", Tr._catalogs.has("en") and Tr._catalogs.size() <= expected.size() + 1
+			and Tr.s("Настройки") != "Настройки", Tr.s("Настройки"))
+	Tr.set_language(was, false)

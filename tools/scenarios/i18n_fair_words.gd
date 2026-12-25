@@ -53,7 +53,7 @@ func run() -> void:
 
 
 func _words(lang: String) -> void:
-	var catalog: Translation = TranslationServer.get_translation_object(lang)
+	var catalog: Translation = Tr.catalog(lang)
 	var peace: String = Tr.s("Мир", "fair_result")
 	ok("%s: итог вражды «Мир» — не вкладка журнала «Мир»" % lang, peace != "" and peace != Tr.s("Мир") and not has_cyrillic(peace),
 			"%s / %s" % [peace, Tr.s("Мир")])

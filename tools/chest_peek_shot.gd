@@ -67,7 +67,7 @@ func _run() -> void:
 	game.set("bag_limit", true)
 	player.call("apply_skills", {})
 	if lang != "":
-		TranslationServer.set_locale(lang)
+		Tr.set_language(lang, false)
 	if ui_scale > 0.0:
 		ui.call("set_ui_scale", ui_scale, false)
 	if phone:

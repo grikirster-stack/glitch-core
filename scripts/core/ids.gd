@@ -4,8 +4,16 @@ class_name IDs
 ## Новые значения добавляются только в конец перечислений: id тайлов лежат
 ## в PackedByteArray мира, id предметов — в инвентарях и рецептах, их сдвиг
 ## ломает сохранения и тесты. Резерв под ADR-001 (#24) помечен ниже.
+##
+## Перечисления безымянные и лежат в классах T и I: от этого зависит, сколько игра запускается.
+## Имя перечисления — тип, и движок, собирая скрипты, на каждом упоминании IDs.I.STONE копировал
+## вместе с ним весь список имён: 201 предмет, три-четыре тысячи упоминаний — треть всего старта
+## до меню. У безымянного копировать нечего. Пишут как раньше: IDs.I.STONE, IDs.T.keys(),
+## IDs.I.size(); номер по имени, которое известно только в игре, — IDs.I.id_of("STONE").
+## Строки внутри enum стоят без второго отступа: добавлять в конец, как и раньше.
 
-enum T {
+class T:
+	enum {
 	AIR,
 	STONE,
 	DIRT,
@@ -80,9 +88,33 @@ enum T {
 	OBSIDIAN,      ## Обсидиан: застывшая лава у лавовых морей Адского края; крепче стали.
 	# --- Взрывы (ADR-035, #1527). Только в конец. ---
 	ATOM_GLASS,    ## Атомное стекло: нижний край следа атомной бомбы; зелёное, светится само.
-}
+	}
 
-enum I {
+	static var _all: Dictionary = IDs.numbers(T)
+
+	static func keys() -> Array:
+		return _all.keys()
+
+	static func values() -> Array:
+		return _all.values()
+
+	static func size() -> int:
+		return _all.size()
+
+	static func has(key: String) -> bool:
+		return _all.has(key)
+
+	## Номер по имени; такого имени нет — missing.
+	static func id_of(key: String, missing: int = -1) -> int:
+		return int(_all.get(key, missing))
+
+	## Имя по номеру; такого номера нет — null.
+	static func find_key(id: int) -> Variant:
+		return _all.find_key(id)
+
+
+class I:
+	enum {
 	NONE,
 	# Сырьё
 	COPPER_ORE,
@@ -355,6 +387,39 @@ enum I {
 	STATUE,             ## Памятник самому себе: постамент из камня, фигура — за рыбки, по ступеням.
 	# --- Смесь зелий (ADR-029 § 24). Только в конец. ---
 	CURE_CANDY,         ## «Расколдунчик»: леденец, который снимает чары склянки зелья.
-}
+	}
+
+	static var _all: Dictionary = IDs.numbers(I)
+
+	static func keys() -> Array:
+		return _all.keys()
+
+	static func values() -> Array:
+		return _all.values()
+
+	static func size() -> int:
+		return _all.size()
+
+	static func has(key: String) -> bool:
+		return _all.has(key)
+
+	## Номер по имени; такого имени нет — missing.
+	static func id_of(key: String, missing: int = -1) -> int:
+		return int(_all.get(key, missing))
+
+	## Имя по номеру; такого номера нет — null.
+	static func find_key(id: int) -> Variant:
+		return _all.find_key(id)
+
 
 const TILE_COUNT := T.ATOM_GLASS + 1
+
+
+## Имя → номер, по порядку номеров. Имена отдаёт сам движок: второго списка вести не надо.
+static func numbers(holder: GDScript) -> Dictionary:
+	var out: Dictionary = {}
+	var constants: Dictionary = holder.get_script_constant_map()
+	for key in constants:
+		out[String(key)] = int(constants[key])
+	out.make_read_only()
+	return out

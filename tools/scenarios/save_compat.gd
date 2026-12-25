@@ -88,7 +88,7 @@ func _tiles(tag: String, file_tiles: PackedByteArray) -> void:
 		var want: int = a
 		var name: String = String(names[a]) if a < names.size() else str(a)
 		if MIGRATED.has(name):
-			want = IDs.T.get(MIGRATED[name], a)
+			want = IDs.T.id_of(MIGRATED[name], a)
 		if b == want:
 			kept[a] = int(kept.get(a, 0)) + 1
 		elif a != b:
