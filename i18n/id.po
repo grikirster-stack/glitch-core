@@ -23183,6 +23183,7 @@ msgid "Включи горелку"
 msgstr "Nyalakan pembakar"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Ambil dari peti"
@@ -25593,6 +25594,11 @@ msgid "Корзина ждёт сундук"
 msgstr "Keranjang menunggu peti"
 
 #: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "Di petimu: %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Ketuk kartunya"
 
@@ -27644,10 +27650,6 @@ msgstr "Kucingkopter: keliling planet"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Ke mana kucingkopter terbang, Bintang Kecil yang tunjukkan: teleskopnya di observatorium di pulau kecil langit"
-
-#: scripts/world/voyage.gd
-msgid "Лежит в твоём сундуке: %d"
-msgstr "Di petimu: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."

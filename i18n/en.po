@@ -23203,6 +23203,7 @@ msgid "Включи горелку"
 msgstr "Turn the burner on"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Take from the chest"
@@ -25615,6 +25616,11 @@ msgid "Корзина ждёт сундук"
 msgstr "Basket needs a chest"
 
 #: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "In your chest: %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Tap the card"
 
@@ -27667,10 +27673,6 @@ msgstr "Catcopter: flight around the planet"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Starry will show where the catcopter flies: the telescope is in the observatory on the little sky island"
-
-#: scripts/world/voyage.gd
-msgid "Лежит в твоём сундуке: %d"
-msgstr "In your chest: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."
