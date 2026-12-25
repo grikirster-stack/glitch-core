@@ -1,9 +1,11 @@
 //! Сверка лучей и логики со свежей выгрузкой tools/beam_reference.gd.
 //! Поля, постройки и действия берутся из файла, итог каждого шага Rust считает сам.
 use mur_glitch_core::{
-    beams::{Beams, Device, Doors, Placed, Signal},
+    beams::{Beams, Cell, Device, Doors, Placed, Signal},
+    canvas::{Canvas, Draw},
     catalog::Tile,
     godot::Variant,
+    machines::rays,
     terrain::{HEIGHT, WIDTH},
 };
 use std::fmt::Debug;
@@ -78,6 +80,7 @@ fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), Str
             }
         }
         compare(&beams, &tiles, step)
+            .and_then(|()| compare_lines(&beams, &tiles, solid, step))
             .map_err(|message| format!("шаг {number} {action:?}\n{message}"))?;
         segments += beams.segments().len();
         lit += beams.light().len();
@@ -231,6 +234,62 @@ fn compare(beams: &Beams, tiles: &[u8], step: &Variant) -> Result<(), String> {
     same("запас накопителей", expected, &stored)?;
     let changed = step.get("changed").and_then(Variant::as_int).unwrap();
     same("смен картины", &changed, &beams.changed())
+}
+
+/// Лучи на экране: где начало и конец каждой линии, где крест обрыва и куда он смотрит.
+fn compare_lines(
+    beams: &Beams,
+    tiles: &[u8],
+    solid: &[bool],
+    step: &Variant,
+) -> Result<(), String> {
+    let is_solid = |[x, y]: Cell| {
+        // За краем мира коренная порода, над миром воздух.
+        let inside = (0..WIDTH as i32).contains(&x) && y < HEIGHT as i32;
+        let tile = |cell: usize| solid[usize::from(tiles[cell])];
+        y >= 0 && (!inside || tile(y as usize * WIDTH + x as usize))
+    };
+    let mut canvas = Canvas::default();
+    rays(&mut canvas, beams, is_solid, 1.);
+    let lines: Vec<_> = canvas
+        .list
+        .iter()
+        .map(|draw| match draw {
+            Draw::Line { from, to, .. } => [from.x, from.y, to.x, to.y],
+            other => panic!("Луч нарисован не линией: {other:?}"),
+        })
+        .collect();
+    let (spans, crosses) = lines.split_at(beams.segments().len());
+    let mut rust = spans.concat();
+    for cross in crosses.chunks(2) {
+        // Первый штрих поперёк луча, 10 точек, второй вдоль, 7 точек.
+        let [x0, y0, x1, y1] = cross[1];
+        let face = [(x1 - x0) / 7., (y1 - y0) / 7.];
+        let at = [(x0 + x1) / 2., (y0 + y1) / 2.];
+        let side = [-face[1] * 5., face[0] * 5.];
+        let across = [
+            at[0] - side[0],
+            at[1] - side[1],
+            at[0] + side[0],
+            at[1] + side[1],
+        ];
+        assert_eq!(cross[0], across, "Штрихи креста стоят не поперёк");
+        rust.extend([at[0], at[1], face[0], face[1]]);
+    }
+    let Some(Variant::PackedFloat32Array(godot)) = step.get("lines") else {
+        panic!("шаг без линий")
+    };
+    let mut godot = godot.clone();
+    for cross in godot[spans.len() * 4..].chunks_mut(4) {
+        // Без луча рядом крест стоит по осям мира.
+        if cross[2..] == [0., 0.] {
+            cross[2] = 1.;
+        }
+    }
+    if godot == rust {
+        return Ok(());
+    }
+    Err(format!("  линии\n  Godot {godot:?}\n  Rust  {rust:?}"))
 }
 
 fn stored(placed: &Placed) -> Option<f64> {

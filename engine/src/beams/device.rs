@@ -3,9 +3,12 @@
 //! `beam_reset_inputs` и `logic_step`.
 
 use super::{BLUE, GREEN, RED, WHITE};
-use crate::catalog::balance::{
-    ACCUMULATOR_CAP, BEAM_BLOCK_COST, BEAM_LEN, BEAM_LEN_EMBER, BEAM_LEN_WHITE, BLINK_TICKS,
-    COUNTER_BASES, COUNTER_CARRY_TICKS, DELAY_TICKS,
+use crate::{
+    catalog::balance::{
+        ACCUMULATOR_CAP, BEAM_BLOCK_COST, BEAM_LEN, BEAM_LEN_EMBER, BEAM_LEN_WHITE, BLINK_TICKS,
+        COUNTER_BASES, COUNTER_CARRY_TICKS, DELAY_TICKS,
+    },
+    terrain::WIDTH,
 };
 use core::mem::take;
 
@@ -323,6 +326,11 @@ fn one(dir: u8, color: u8) -> Outs {
 }
 
 impl Placed {
+    /// Клетка столбцом и рядом.
+    pub fn at(&self) -> super::Cell {
+        [self.cell % WIDTH, self.cell / WIDTH].map(|part| part as i32)
+    }
+
     /// Следующее положение, как по ПКМ. Память входов при этом стирается.
     pub fn turn(&mut self) {
         self.dir = (self.dir + 1) % self.device.positions();

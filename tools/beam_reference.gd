@@ -23,6 +23,8 @@ var _beams: RefCounted
 var _rng := RandomNumberGenerator.new()
 var _corner := Vector2i.ZERO
 var _weak_segments := 0
+## Рисунок лучей: его правила лежат в WorldFX.
+var _fx: Node2D
 
 
 func _initialize() -> void:
@@ -33,6 +35,7 @@ func _run() -> void:
 	# Постройки обращаются к автозагрузкам: в режиме --script они есть только сейчас.
 	_world = root.get_node("World")
 	_machines = load("res://scripts/machines/machine_base.gd")
+	_fx = load("res://scripts/ui/world_fx.gd").new()
 	root.get_node("Game").time_of_day = 0.5
 	var fields: Array = []
 	for seed_value in SEEDS:
@@ -50,6 +53,7 @@ func _run() -> void:
 	file.close()
 	if _weak_segments > 0:
 		printerr("Сила отрезка бывает не единицей: ", _weak_segments)
+	_fx.free()
 	print("Лучи — %d полей по %d шагов в %s" % [fields.size(), STEPS, OUTPUT])
 	quit(0 if ok else 1)
 
@@ -78,6 +82,9 @@ func _field(number: int) -> Dictionary:
 		var at := _somewhere()
 		if _world.tiles[at] == IDs.T.AIR and not _world.machines.has(_cell(at)):
 			placed.append(_place(at))
+	for cell in _world.machines:
+		if _rng.randf() < 0.25:
+			rock.append_array(_shut_corner(cell))
 	var steps: Array = []
 	var time := _rng.randf_range(0.0, 500.0)
 	for i in STEPS:
@@ -99,6 +106,17 @@ func _field(number: int) -> Dictionary:
 		m.free()
 	_world.machines = {}
 	return {"rock": rock, "placed": placed, "steps": steps}
+
+
+## Две стены у угла постройки: наискосок луч к ней не пройдёт.
+func _shut_corner(cell: Vector2i) -> PackedInt32Array:
+	var walls := PackedInt32Array()
+	for side in [Vector2i([-1, 1][_rng.randi_range(0, 1)], 0), Vector2i(0, [-1, 1][_rng.randi_range(0, 1)])]:
+		var wall: Vector2i = cell + side
+		if _world.in_bounds(wall.x, wall.y) and not _world.machines.has(wall):
+			walls.append_array([wall.y * _world.W + wall.x, IDs.T.STONE])
+			_world.tiles[walls[-2]] = IDs.T.STONE
+	return walls
 
 
 func _somewhere() -> int:
@@ -249,7 +267,21 @@ func _result(action: Array, time: float) -> Dictionary:
 		if m.kind == "Accumulator":
 			stored.append(m.stored)
 	return {"action": action, "time": time, "changed": _beams.changed, "segments": segments, "breaks": breaks,
-			"light": light, "doors": doors, "open": open, "sources": sources, "states": states, "stored": stored}
+			"light": light, "doors": doors, "open": open, "sources": sources, "states": states, "stored": stored,
+			"lines": _lines()}
+
+
+## Линии на экране: луч от и до, потом кресты обрывов — где стоят и куда смотрят.
+func _lines() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for s in _beams.segments:
+		var span: Dictionary = _fx.beam_span(s)
+		out.append_array([span["a"].x, span["a"].y, span["b"].x, span["b"].y])
+	for b in _beams.break_points:
+		var at: Vector2 = _fx.break_mark_at(b["cell"], b["reason"])
+		var face: Vector2 = _fx._break_face(b["cell"])
+		out.append_array([at.x, at.y, face.x, face.y])
+	return out
 
 
 ## Память постройки: что она увидела на прошлом проходе, что на текущем и что решила.
