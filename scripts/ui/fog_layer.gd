@@ -19,7 +19,8 @@ extends Node2D
 ##  * рисуются только чанки в кадре камеры (как отсечение света в WorldFX, #13);
 ##    узел перерисовывается, только когда сменился набор чанков в кадре.
 ##  * луч фонарика (#1229) — тоже в шейдере: в конусе вперёд (beam_dir, beam_cos)
-##    до beam_len тумана нет, край конуса и конец луча мягкие.
+##    до beam_len тумана нет, край конуса и конец луча мягкие;
+##  * зарево вулкана (Volcano.light) — там же: пока гора извергается, полутени вокруг неё нет.
 
 const CHUNK: int = 32
 const APRON: int = 1
@@ -41,6 +42,7 @@ uniform float beam_on = 0.0;
 uniform vec2 beam_dir = vec2(1.0, 0.0);
 uniform float beam_len = 224.0;
 uniform float beam_cos = 0.88;
+uniform vec4 fire = vec4(0.0);
 varying vec2 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
@@ -55,6 +57,7 @@ void fragment() {
 	shade *= 1.0 - lit * beam_on;
 	vec2 away = max(max(home.xy - wpos, wpos - home.zw), vec2(0.0));
 	shade *= mix(1.0, smoothstep(0.0, home_edge, length(away)), home_on);
+	shade *= 1.0 - fire.w * (1.0 - smoothstep(fire.z * 0.6, fire.z, distance(wpos, fire.xy)));
 	COLOR = vec4(0.0, 0.0, 0.0, mix(1.0, shade, seen));
 }
 """
@@ -256,6 +259,10 @@ func _process(delta: float) -> void:
 			_mat.set_shader_parameter("vis_far", _radius)
 			_mat.set_shader_parameter("vis_near", maxf(0.0, _radius - float(Balance.FOG_EDGE * World.TILE)))
 		_sync_beam(p)
+	var fire: Vector4 = Volcano.light()
+	if fire != _fire:
+		_fire = fire
+		_mat.set_shader_parameter("fire", fire)
 	# Перерисовка — только если сменился набор чанков в кадре; набор пересчитываем,
 	# только когда сдвинулась камера (канвас-трансформ вьюпорта).
 	var ct: Transform2D = get_viewport().get_canvas_transform()
@@ -266,6 +273,10 @@ func _process(delta: float) -> void:
 			_range = r
 			queue_redraw()
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Зарево вулкана в шейдере сейчас (Vector4.ZERO — нет).
+var _fire: Vector4 = Vector4.ZERO
 
 
 ## Луч фонарика своего героя (#1229, World.flashlight_beam) в шейдер — только когда он сменился.

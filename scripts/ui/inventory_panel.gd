@@ -3264,6 +3264,9 @@ func _check_cache() -> void:
 	var seen_n: int = player.inv.seen_items.size() if player != null and player.inv != null else 0
 	var bp_n: int = Game.blueprints.size()
 	var key: int = DB.recipes.size() * 1000 + seen_n * 10 + bp_n + (50000000 if Game.creative else 0)
+	# Заколдованному виден «Расколдунчик» из его породы (ADR-029 § 24).
+	if player != null and player.cursed():
+		key += player.cure_item * 100000000
 	if _cache_size == key:
 		return
 	_cache_size = key

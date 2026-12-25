@@ -166,6 +166,8 @@ pub enum Reveal {
     Snow,
     /// Команда помогла хоть одному жителю Мурграда.
     Village,
+    /// Заколдованному склянкой, из породы, которую игра выбрала для него.
+    Cure,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -254,6 +256,8 @@ pub struct Known {
     pub helped_village: bool,
     /// Идёт глава кампании.
     pub in_mission: bool,
+    /// Порода для «Расколдунчика», если герой заколдован.
+    pub cure: Option<Item>,
 }
 
 /// Свой блок мира сервера (docs/world-packs.md). Порядок в файле — номер слота.
@@ -388,6 +392,7 @@ impl Catalog {
     /// Виден ли рецепт герою (DB.recipe_unlocked).
     pub fn unlocked(&self, recipe: &Recipe, known: &Known) -> bool {
         let seen = |item| known.seen.contains(item);
+        let needs = |item| recipe.inputs().iter().any(|&(input, _)| input == item);
         // Первый урожай грядки открывает пресс и без чертежа.
         if recipe.out == Item::PRESS && !known.in_mission && seen(Item::SPORE_FIBER) {
             return true;
@@ -403,6 +408,7 @@ impl Catalog {
             }
             Reveal::Snow => self.biome == Biome::Snow || seen(Item::SNOW) || seen(recipe.out),
             Reveal::Village => known.helped_village || seen(recipe.out),
+            Reveal::Cure => known.cure.is_some_and(needs),
         }
     }
 

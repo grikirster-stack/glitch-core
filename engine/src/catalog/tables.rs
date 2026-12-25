@@ -528,9 +528,11 @@ pub(super) const ITEMS: [ItemDef; Item::COUNT] = [
     ItemDef { name: "Экран", color: Rgba::hex(0x3FBF7FFF), shape: "mixer", stack: 99, place: Place::Machine(Machine::Screen), food: 0.0, legacy: false },
     // STATUE
     ItemDef { name: "Памятник", color: Rgba::hex(0xE0A020FF), shape: "statue", stack: 10, place: Place::Machine(Machine::Statue), food: 0.0, legacy: false },
+    // CURE_CANDY
+    ItemDef { name: "Расколдунчик", color: Rgba::hex(0xF29AD0FF), shape: "cookie", stack: 30, place: Place::None, food: 5.0, legacy: false },
 ];
 
-pub(super) const RECIPES: [Recipe; 106] = [
+pub(super) const RECIPES: [Recipe; 110] = [
     Recipe::new(Item::COPPER_INGOT, 1, &[(Item::COPPER_ORE, 2)], Reveal::Ingredient),
     Recipe::new(Item::IRON_INGOT, 1, &[(Item::IRON_ORE, 2)], Reveal::Ingredient),
     Recipe::new(Item::GLASS, 1, &[(Item::SAND, 2)], Reveal::Ingredient),
@@ -637,6 +639,10 @@ pub(super) const RECIPES: [Recipe; 106] = [
     Recipe::new(Item::ATOM_BOMB, 1, &[(Item::DYNAMITE, 7), (Item::IRON_INGOT, 4), (Item::CRYSTAL, 13)], Reveal::Found(&[Item::DYNAMITE])),
     Recipe::new(Item::SCREEN, 2, &[(Item::COPPER_INGOT, 1), (Item::GLASS, 2)], Reveal::Found(&[Item::PLATE, Item::SENSOR, Item::SHUTTER, Item::PIANO, Item::DELAY, Item::BLINKER, Item::NEURON])),
     Recipe::new(Item::STATUE, 1, &[(Item::STONE, 8), (Item::COPPER_INGOT, 2)], Reveal::Found(&[Item::COPPER_INGOT])),
+    Recipe::new(Item::CURE_CANDY, 1, &[(Item::CLAY, 3)], Reveal::Cure),
+    Recipe::new(Item::CURE_CANDY, 1, &[(Item::STONE, 3)], Reveal::Cure),
+    Recipe::new(Item::CURE_CANDY, 1, &[(Item::SAND, 3)], Reveal::Cure),
+    Recipe::new(Item::CURE_CANDY, 1, &[(Item::SNOW, 3)], Reveal::Cure),
 ];
 
 /// Имена поверхности по краям: рельеф один, а называется по-своему.

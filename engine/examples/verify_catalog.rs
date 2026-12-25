@@ -33,7 +33,7 @@ fn world(name: &str) -> Catalog {
 
 fn known(cells: &[&str]) -> Known {
     let flag = |cell: &str| cell == "1";
-    let seen: ItemSet = cells[4]
+    let seen: ItemSet = cells[5]
         .split(',')
         .filter(|id| !id.is_empty())
         .map(|id| Item(id.parse().unwrap()))
@@ -48,6 +48,7 @@ fn known(cells: &[&str]) -> Known {
         },
         helped_village: flag(cells[2]),
         in_mission: flag(cells[3]),
+        cure: Some(Item(cells[4].parse().unwrap())).filter(|&rock| rock != Item::NONE),
     }
 }
 
@@ -109,8 +110,8 @@ fn answer(row: &[&str], step: usize) -> String {
         }
         "news" => {
             let world = world(row[1]);
-            let item = Item(row[6].parse().unwrap());
-            let fresh = world.opened_by(item, &known(&row[1..6]));
+            let item = Item(row[7].parse().unwrap());
+            let fresh = world.opened_by(item, &known(&row[1..7]));
             fresh.map(|i| i.to_string()).collect::<Vec<_>>().join(",")
         }
         kind => panic!("Незнакомый вопрос {kind}"),
@@ -134,8 +135,8 @@ fn main() {
         let question = match row[0] {
             "item" => 2,
             "tile" | "slope" => 3,
-            "open" => 6,
-            _ => 7,
+            "open" => 7,
+            _ => 8,
         };
         assert!(row.len() > question, "В строке нет ответа: {line}");
         let expected = row[question..].join("\t");
