@@ -1496,6 +1496,7 @@ msgstr "bijih %d"
 #: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
+#: scripts/world/yard_feast.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "ikan"
@@ -24618,6 +24619,10 @@ msgid "Работник ещё не вышел на смену. Учти его 
 msgstr "Pekerja belum mulai giliran. Perhitungkan upahnya."
 
 #: scripts/world/farm_board.gd
+msgid "Работников без дела: %d — прилавок столько не продаёт. Поставь почтовую площадку: ракета увезёт лишнее за рыбки."
+msgstr "Pekerja menganggur: %d — lapak tidak menjual sebanyak itu. Pasang landasan pos: roket akan membawa sisanya dan membayar ikan."
+
+#: scripts/world/farm_board.gd
 msgid "Разминка"
 msgstr "Pemanasan"
 
@@ -27920,6 +27925,42 @@ msgstr "Cacing liar"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Tanah bergetar di dekat kotak cacing! Cacing liar datang: pasang lentera di dekatnya atau usir dia."
+
+#: scripts/world/yard_feast.gd
+msgid "%d %s из копилок · салют над двором, раз в день"
+msgstr "%d %s dari celengan · kembang api di atas halaman, sekali sehari"
+
+#: scripts/world/yard_feast.gd
+msgid "В копилках накопилось рыбок: %d. Устрой праздник двора — журнал, вкладка «Хозяйство»."
+msgstr "Ikan terkumpul di celengan: %d. Adakan pesta halaman — jurnal, tab “Kebun”."
+
+#: scripts/world/yard_feast.gd
+msgid "На праздник мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете."
+msgstr "Ikan kurang untuk pesta: ada %d di celengan, perlu %d — termasuk upah saat fajar."
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора"
+msgstr "Pesta halaman"
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора у котика %s — смотри, салют!"
+msgstr "Pesta halaman kucing %s — lihat, kembang api!"
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора! Над крышами салют, котики поют. Праздников уже: %d."
+msgstr "Pesta halaman! Kembang api di atas atap, kucing-kucing bernyanyi. Jumlah pesta: %d."
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник сегодня уже был. Следующий — на рассвете."
+msgstr "Hari ini sudah ada pesta. Berikutnya saat fajar."
+
+#: scripts/world/yard_feast.gd
+msgid "Устроить праздник двора"
+msgstr "Adakan pesta halaman"
+
+#: scripts/world/yard_feast.gd
+msgid "сегодня уже был, следующий — на рассвете · всего: %d"
+msgstr "hari ini sudah, berikutnya saat fajar · total: %d"
 
 #: worlds/clockwork_yard.json
 msgid "{nick}, забей гол за озером: луч пройдёт сквозь ворота и запустит салют."

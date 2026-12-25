@@ -746,11 +746,12 @@ static func tip_school(w: Workplace) -> void:
 	var hero: Node2D = w._owner_hero()
 	if hero == null or not hero.has_method("tell"):
 		return
-	var said: int = int(hero.get_meta("school_tips", 0))
-	if said >= SCHOOL_TIPS or int(hero.get_meta("school_tip_day", -1)) == Game.day_number:
-		return
 	var mine: Array = places().filter(func(m) -> bool: return (m as Workplace).owner_uid == w.owner_uid)
-	if mine.any(func(m) -> bool: return (m as Workplace).skill > 0) or pupil(mine) == null:
+	if YardFeast.ripe(mine):
+		YardFeast.tip(w, hero)
+		return
+	var said: int = int(hero.get_meta("school_tips", 0))
+	if said >= SCHOOL_TIPS or int(hero.get_meta("school_tip_day", -1)) == Game.day_number or pupil(mine) == null:
 		return
 	var have: int = FishPail.treasury(w.owner_uid)
 	if have < Balance.WORKER_SKILL_PRICE[0] + wages(w.owner_uid) * 3:

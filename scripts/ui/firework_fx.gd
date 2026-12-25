@@ -15,9 +15,12 @@ extends Node2D
 
 const MAX_SPARKS: int = 420
 const MAX_ROCKETS: int = 12
-## Ракета салюта: скорость вверх, px/с, и время до хлопка, с.
-const ROCKET_SPEED: float = 330.0
-const ROCKET_FUSE: float = 0.95
+## Ракета салюта: скорость вверх, px/с, и время до хлопка, с. Хлопает она в 112 px (семь клеток) над
+## стартом: при обычном зуме над героем видно 163 px, а шару искр нужно ещё около 45. Прежние 235 px
+## уводили хлопок за край экрана — слышно, а не видно (rise() сверяет сценарий fireworks).
+const ROCKET_SPEED: float = 170.0
+const ROCKET_FUSE: float = 0.85
+const ROCKET_DRAG: float = 0.6
 ## Взрыв: искр в шаре и их скорость, px/с.
 const BURST_SPARKS: int = 56
 const BURST_SPEED: float = 105.0
@@ -67,6 +70,11 @@ func launch(pos: Vector2, seed: int) -> void:
 			"t": 0.0, "seed": seed})
 	stat_launches += 1
 	_wake()
+
+
+## На сколько px ракета поднимается до хлопка.
+static func rise() -> float:
+	return ROCKET_SPEED * (1.0 - exp(-ROCKET_DRAG * ROCKET_FUSE)) / ROCKET_DRAG
 
 
 ## Хлопок в точке: шар искр двух цветов (сид — тот же у всех в сети).
@@ -138,7 +146,7 @@ func _process(delta: float) -> void:
 	while i >= 0:
 		var r: Dictionary = rockets[i]
 		r["t"] = float(r["t"]) + delta
-		r["v"] = Vector2(r["v"]) * (1.0 - 0.6 * delta)
+		r["v"] = Vector2(r["v"]) * (1.0 - ROCKET_DRAG * delta)
 		r["p"] = Vector2(r["p"]) + Vector2(r["v"]) * delta
 		# Хвост ракеты — те же искры, что у героя.
 		if _rng.randf() < 0.8:

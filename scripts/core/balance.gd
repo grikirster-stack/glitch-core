@@ -1143,6 +1143,9 @@ const WORKER_NIGHT_PAY: int = 1           ## и ещё столько — за �
 ## ходка с каждой. Мастеру — все звёзды — ночь под белым лучом бесплатна.
 const WORKER_SKILL_PRICE: Array[int] = [8, 15, 25]
 const WORKER_SKILL_SPEED: float = 0.15
+## Праздник двора (YardFeast): рыбок из копилок, раз в смену. Вместе с рассветом восьми работников влезает
+## в одну копилку (PAIL_CAP), а развитому двору это треть дохода смены.
+const YARD_FEAST_PRICE: int = 20
 const WORKER_PAY_CHECK: float = 3.0       ## голодный работник заглядывает в копилку раз в столько секунд
 const PAIL_CAP: int = 30                  ## рыбок в копилке
 const PAIL_STEP: int = 5                  ## рыбок кладёт одно нажатие E

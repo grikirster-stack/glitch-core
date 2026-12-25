@@ -1496,6 +1496,7 @@ msgstr "minério %d"
 #: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
+#: scripts/world/yard_feast.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "peixe"
@@ -24639,6 +24640,10 @@ msgid "Работник ещё не вышел на смену. Учти его 
 msgstr "O trabalhador ainda não começou. Considere o salário dele."
 
 #: scripts/world/farm_board.gd
+msgid "Работников без дела: %d — прилавок столько не продаёт. Поставь почтовую площадку: ракета увезёт лишнее за рыбки."
+msgstr "Trabalhadores sem tarefa: %d — a barraca não vende tanto. Ponha uma plataforma do correio: o foguete leva o que sobra em troca de peixes."
+
+#: scripts/world/farm_board.gd
 msgid "Разминка"
 msgstr "Aquecimento"
 
@@ -27945,6 +27950,42 @@ msgstr "Minhoca selvagem"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "A terra está tremendo perto da caixa da minhoca! Uma minhoca selvagem está vindo: ponha uma lanterna perto ou espante-a."
+
+#: scripts/world/yard_feast.gd
+msgid "%d %s из копилок · салют над двором, раз в день"
+msgstr "%d %s dos cofrinhos · fogos sobre o quintal, uma vez por dia"
+
+#: scripts/world/yard_feast.gd
+msgid "В копилках накопилось рыбок: %d. Устрой праздник двора — журнал, вкладка «Хозяйство»."
+msgstr "Peixes guardados nos cofrinhos: %d. Faça uma festa do quintal — diário, aba “Fazenda”."
+
+#: scripts/world/yard_feast.gd
+msgid "На праздник мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете."
+msgstr "Faltam peixes para a festa: há %d nos cofrinhos e são precisos %d — com o salário do amanhecer."
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора"
+msgstr "Festa do quintal"
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора у котика %s — смотри, салют!"
+msgstr "Festa no quintal do gatinho %s — olha, fogos!"
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора! Над крышами салют, котики поют. Праздников уже: %d."
+msgstr "Festa do quintal! Fogos sobre os telhados e gatinhos cantando. Festas até agora: %d."
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник сегодня уже был. Следующий — на рассвете."
+msgstr "Hoje já teve festa. A próxima é ao amanhecer."
+
+#: scripts/world/yard_feast.gd
+msgid "Устроить праздник двора"
+msgstr "Fazer uma festa do quintal"
+
+#: scripts/world/yard_feast.gd
+msgid "сегодня уже был, следующий — на рассвете · всего: %d"
+msgstr "hoje já teve, a próxima ao amanhecer · total: %d"
 
 #: worlds/clockwork_yard.json
 msgid "{nick}, забей гол за озером: луч пройдёт сквозь ворота и запустит салют."

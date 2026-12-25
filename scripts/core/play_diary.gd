@@ -183,6 +183,8 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 			_say("сложил груз на склад: %s ×%d" % [name, count])
 		"teach":
 			_say("научил работника: %s" % name)
+		"feast":
+			_say("устроил праздник двора")
 		"full":
 			_say("рюкзак полон")
 		"spend":
@@ -354,6 +356,8 @@ func _kind_line(kind: String, per: Dictionary, top: int) -> String:
 			return "сложил на склад: %s" % list
 		"teach":
 			return "учил работников: %s" % list
+		"feast":
+			return "праздников двора: %d" % sum
 		"full":
 			return "рюкзак полон: %d" % sum
 		"fish":
@@ -576,7 +580,7 @@ func summary_lines() -> PackedStringArray:
 		lines.append("| %s | %s | %d %% |" % [a, clock(s), int(round(100.0 * s / all))])
 	lines.append("")
 	var did: PackedStringArray = PackedStringArray()
-	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "teach", "full", "kill"]:
+	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "teach", "feast", "full", "kill"]:
 		var per: Dictionary = totals.get(kind, {})
 		if not per.is_empty():
 			did.append("- " + _kind_line(kind, per, TOP_SUMMARY))
