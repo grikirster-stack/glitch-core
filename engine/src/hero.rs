@@ -129,7 +129,8 @@ pub struct Hero {
     pub invuln: f64,
     /// От чего ушибся в последний раз.
     pub hurt: Option<Hurt>,
-    regen: f64,
+    /// Секунды с последнего лечения.
+    pub regen: f64,
     stun: f64,
     coyote: f64,
     jump_buffer: f64,
@@ -177,6 +178,12 @@ impl Hero {
 
     pub fn is_dead(&self) -> bool {
         self.hp <= 0.
+    }
+
+    /// Задевает ли тело квадрат со стороной side. corner — его левый верхний угол.
+    pub fn touches(&self, corner: Vec2, side: f32) -> bool {
+        let Vec2 { x, y } = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+        x < corner.x + side && corner.x < x + SIZE.x && y < corner.y + side && corner.y < y + SIZE.y
     }
 
     /// Один шаг игры длиной dt секунд. occupied отвечает, стоит ли в клетке постройка:

@@ -98,6 +98,52 @@ impl Variant {
             _ => None,
         }
     }
+
+    pub fn as_array(&self) -> Option<&[Self]> {
+        match self {
+            Self::Array(items) => Some(items),
+            _ => None,
+        }
+    }
+
+    /// Поле словаря, приведённое к числу: `int(d.get(key, default))`.
+    pub fn int(&self, key: &str, default: i64) -> i64 {
+        self.get(key).and_then(Self::as_int).unwrap_or(default)
+    }
+
+    pub fn float(&self, key: &str, default: f64) -> f64 {
+        self.get(key).and_then(Self::as_float).unwrap_or(default)
+    }
+
+    /// `bool(d.get(key, default))`: любое число, кроме нуля, — да.
+    pub fn flag(&self, key: &str, default: bool) -> bool {
+        let value = self.get(key).and_then(Self::as_float);
+        value.map_or(default, |value| value != 0.0)
+    }
+
+    pub fn text<'a>(&'a self, key: &str, default: &'a str) -> &'a str {
+        self.get(key).and_then(Self::as_str).unwrap_or(default)
+    }
+
+    /// Массив словаря. Поля нет или в нём другое — пусто.
+    pub fn list(&self, key: &str) -> &[Self] {
+        self.get(key).and_then(Self::as_array).unwrap_or_default()
+    }
+
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Self> {
+        let Self::Dictionary(fields) = self else {
+            return None;
+        };
+        let mut fields = fields.0.iter_mut();
+        let found = fields.find(|(name, _)| name.as_str() == Some(key));
+        found.map(|(_, value)| value)
+    }
+
+    /// Забрать поле, на его месте останется `Nil`. Отсутствующее — тоже `Nil`.
+    pub fn take(&mut self, key: &str) -> Self {
+        let field = self.get_mut(key);
+        field.map_or(Self::Nil, |value| core::mem::replace(value, Self::Nil))
+    }
 }
 
 struct Reader<'a>(&'a [u8]);

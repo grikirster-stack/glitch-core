@@ -32,6 +32,9 @@ pub mod body;
 pub mod hero;
 pub mod inventory;
 
+// Мир, в котором играют: всё это вместе.
+pub mod world;
+
 // Картинка.
 pub mod art;
 pub mod canvas;

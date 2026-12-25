@@ -29,6 +29,9 @@ const FROM: int = 68
 const TO: int = 270
 ## Ниже этого гора не бывает (места в небе мало) — тогда это не вулкан, а холм.
 const TALL_MIN: int = 16
+## Серных пятен на голых склонах: каждое два столбца на две клетки. Больше нельзя: гора стоит у
+## лагеря, и сера с неё сделала бы бомбу выгоднее копания (tools/economy_audit.py).
+const SULFUR_SPOTS: int = 3
 ## Камень летит столько секунд; метка на земле видна всё это время.
 const ROCK_FLY: float = 1.8
 const ROCK_REACH: float = 24.0
@@ -224,10 +227,24 @@ func shell_cells() -> Dictionary:
 	return out
 
 
+## Клетки серных пятен: по очереди справа и слева от кратера, вдоль склона, часть — прямо на виду.
+func sulfur_cells() -> Dictionary:
+	var out: Dictionary = {}
+	for i in SULFUR_SPOTS:
+		var side: int = 1 if i % 2 == 0 else -1
+		var from: int = RIM + 2 + (i / 2) * 6 + posmod(_mix(i, 2000), 4)
+		var under: int = posmod(_mix(i, 2001), 2)
+		for dx in range(from, from + 2):
+			for row in 2:
+				out[Vector2i(cx + side * dx, slope_y(dx) + under + row)] = true
+	return out
+
+
 ## Насыпать гору: землю не ниже природной, пустоты под ней заполнить, в кратер — лаву.
 func _raise() -> void:
 	old_from = cx - HALF - FOOT
 	old_surface.clear()
+	var sulfur: Dictionary = sulfur_cells()
 	for x in range(old_from, cx + HALF + FOOT + 1):
 		var was: int = World.surface[x]
 		old_surface.append(was)
@@ -235,7 +252,7 @@ func _raise() -> void:
 		if top >= was:
 			continue
 		for y in range(top, was):
-			World.set_tile_raw(x, y, _stuff(x, y, top))
+			World.set_tile_raw(x, y, IDs.T.SULFUR_ORE if sulfur.has(Vector2i(x, y)) else _stuff(x, y, top))
 		if World.get_tile(x, was) == IDs.T.GRASS:
 			World.set_tile_raw(x, was, IDs.T.DIRT)
 		World.surface[x] = top
@@ -245,8 +262,8 @@ func _raise() -> void:
 		World.set_tile_raw(c.x, c.y, IDs.T.LAVA)
 
 
-## Из чего клетка горы: верх — голая скала с чёрными подтёками обсидиана, низ — в траве; внутри
-## серные жилы, под самым кратером — кристаллы. По хэшу клетки: ГСЧ мира не сдвигается.
+## Из чего клетка горы: верх — голая скала с чёрными подтёками обсидиана, низ — в траве; под самым
+## кратером — кристаллы (сера — sulfur_cells). По хэшу клетки: ГСЧ мира не сдвигается.
 func _stuff(x: int, y: int, top: int) -> int:
 	var deep: int = y - top
 	var bare: bool = top < peak + (base - peak) * 6 / 10
@@ -258,9 +275,6 @@ func _stuff(x: int, y: int, top: int) -> int:
 		return IDs.T.OBSIDIAN
 	if absi(x - cx) <= 6 and y >= peak + 10 and y <= peak + 16 and posmod(_mix(x, y), 100) < 16:
 		return IDs.T.CRYSTAL_ORE
-	# Сера — пятнами две на две клетки, часть выходит на голый склон.
-	if posmod(_mix(x / 2, 1000 + y / 2), 100) < (9 if bare else 4):
-		return IDs.T.SULFUR_ORE
 	return IDs.T.STONE
 
 

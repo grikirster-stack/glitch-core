@@ -1,0 +1,290 @@
+//! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
+//! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
+
+use super::{stack, stack_of};
+use crate::{
+    beams::{Accumulator, Delay, Device, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
+    catalog::{
+        balance::{ACCUMULATOR_CAP, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
+        Machine as Kind,
+    },
+    godot::Variant,
+    inventory::Stack,
+    worldgen::Cell,
+};
+use alloc::vec::Vec;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chest {
+    pub slots: [Stack; Self::SIZE],
+    /// Хозяин. `None` — сундук ничей.
+    pub owner: Option<i64>,
+    /// Висит замочек.
+    pub locked: bool,
+}
+
+impl Chest {
+    pub const SIZE: usize = 24;
+}
+
+/// Постройка мира. Куда она повёрнута и что делает с лучом, хранят [`Beams`](crate::beams::Beams):
+/// у каждой постройки там запись с тем же номером.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Building {
+    pub kind: Kind,
+    pub cell: Cell,
+    pub hp: f64,
+    pub max_hp: f64,
+    /// Доля готовности.
+    pub progress: f64,
+    /// Секунды полезной работы.
+    pub work_time: f64,
+    /// Готовое, которое ещё не отдали.
+    pub output: Vec<Stack>,
+    /// Поставил мир или глава, разобрать нельзя. `turn_free` всё же разрешает крутить.
+    pub permanent: bool,
+    pub turn_free: bool,
+    /// Держит сосед по миру, забрать нельзя.
+    pub kept: bool,
+    /// Остановлена налётом, пока не починят.
+    pub broken: bool,
+    /// Кто поставил. 0 — мир или неизвестно кто.
+    pub builder: i64,
+    /// Есть у сундука, ящика заказа и ящика червя.
+    pub chest: Option<Chest>,
+    /// Запись целиком, как в файле. Своё из неё возьмёт система этого вида, когда её перенесут.
+    pub record: Variant,
+}
+
+impl Building {
+    /// `None` — такой постройки в игре больше нет или клетка за краем мира.
+    pub(super) fn read(record: Variant) -> Option<Self> {
+        let kind = Kind::from_key(record.text("kind", ""))?;
+        let cell = super::cell(record.get("cell")?)?;
+        let output = record.get("output").and_then(Variant::as_dictionary);
+        let output = output.map_or(&[][..], |output| &output.0).iter();
+        let holds = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
+        Some(Self {
+            kind,
+            cell,
+            hp: record.float("hp", MACHINE_HP),
+            max_hp: record.float("max_hp", MACHINE_HP),
+            progress: record.float("progress", 0.0),
+            work_time: record.float("work_time", 0.0),
+            output: output
+                .filter_map(|(id, count)| Some(stack_of(id.as_int()?, count.as_int()?, 0)))
+                .filter(|stack| !stack.is_empty())
+                .collect(),
+            permanent: record.flag("permanent", false),
+            turn_free: record.flag("turn_free", false),
+            kept: record.flag("kept", false),
+            broken: record.flag("raid_stopped", false),
+            builder: record.int("by", 0),
+            chest: holds.then(|| chest(kind, &record)),
+            record,
+        })
+    }
+
+    /// Положение: сторона, наклон зеркала или настройка — у кого что.
+    pub(super) fn dir(&self) -> u8 {
+        let positions = match self.kind {
+            Kind::Burner | Kind::Mirror | Kind::Piano | Kind::RequestBox => 8,
+            Kind::Sensor => 7,
+            Kind::Delay => DELAY_TICKS.len() as i64,
+            Kind::SkiRental => 3,
+            Kind::Shutter | Kind::Clockwork | Kind::Goal | Kind::Hoop => 2,
+            _ => 4,
+        };
+        self.record.int("dir", 0).rem_euclid(positions) as u8
+    }
+
+    /// Что постройка делает с лучом. `sunny` — день, и над ней открытое небо.
+    pub(super) fn device(&self, sunny: bool) -> Device {
+        let saved = &self.record;
+        let memory = saved.get("beam_memory").unwrap_or(&Variant::Nil);
+        let color = |data: &Variant, key| (data.int(key, 0) & 7) as u8;
+        let or_red = |color| if color == 0 { RED } else { color };
+        let signal = |data, side: &str| Signal {
+            dir: (Variant::int(data, side, 0) & 7) as u8,
+            color: or_red(color(data, "color")),
+        };
+        match self.kind {
+            Kind::Burner => {
+                let burns = saved.flag("enabled", true) && saved.float("burn_left", 0.0) > 0.0;
+                let stopped = saved.flag("light_stop", false);
+                Device::Burner {
+                    flame: if burns { color(saved, "color") } else { 0 },
+                    stopped,
+                    order: stopped,
+                }
+            }
+            Kind::Collector => Device::Collector {
+                on: sunny && !self.broken,
+            },
+            Kind::Ember => {
+                let fuel = saved.float("burn_left", 0.0) > 0.0 || saved.int("coal", 0) > 0;
+                Device::Ember {
+                    color: match color(saved, "color") {
+                        color @ (RED | GREEN | BLUE) => color,
+                        _ => RED,
+                    },
+                    on: !self.broken && (sunny || fuel),
+                }
+            }
+            Kind::Accumulator => {
+                let stored = saved.float("stored", 0.0).clamp(0.0, ACCUMULATOR_CAP);
+                let color = if stored > 0.0 {
+                    color(saved, "color")
+                } else {
+                    0
+                };
+                let giving = saved.int("mode", 0) == 1;
+                Device::Accumulator(Accumulator {
+                    stored,
+                    color,
+                    giving,
+                    // Есть ли вход, пока неизвестно: «копить» молчит, «отдавать» светит сразу.
+                    idle: 0.0,
+                    emitting: giving && color != 0,
+                    fed: Seen::default(),
+                })
+            }
+            Kind::Mirror => Device::Mirror {
+                split: saved.flag("half", false),
+            },
+            Kind::Prism => Device::Prism,
+            Kind::Mixer => Device::mixer(),
+            Kind::ColorGlass => Device::glass(match saved.int("filter", 0) {
+                filter @ 1..7 => filter as u8,
+                _ => RED,
+            }),
+            Kind::Shutter => {
+                let held = color(memory, "held");
+                Device::Shutter {
+                    yes: saved.int("mode", 0) == 1,
+                    side: Seen {
+                        last: held,
+                        now: held,
+                    },
+                    passed: Seen::default(),
+                }
+            }
+            Kind::Lever | Kind::Button | Kind::Plate | Kind::Sensor => {
+                Device::gate(saved.flag("on", false))
+            }
+            Kind::Piano => Device::gate(true),
+            // Открыты, пока мигает забитый мяч.
+            Kind::Goal | Kind::Hoop => Device::gate(false),
+            Kind::Blinker => Device::Blinker {
+                open: !memory.flag("off", false),
+                passed: Seen::default(),
+            },
+            Kind::Delay => delay(memory),
+            Kind::Latch => Device::Latch {
+                on: saved.flag("on", false),
+                out: signal(saved, "out_dir"),
+                input: pulse(memory),
+            },
+            Kind::Counter => {
+                let base = i64::from(COUNTER_BASES[usize::from(self.dir())]);
+                Device::Counter {
+                    value: saved.int("value", 0).clamp(0, base - 1) as u8,
+                    carry: memory.get("until").and_then(Variant::as_int),
+                    out: signal(memory, "out_dir"),
+                    input: pulse(memory),
+                }
+            }
+            Kind::Neuron => {
+                let weights = saved.list("weights");
+                let weight = |side| weights.get(side).and_then(Variant::as_int).unwrap_or(0);
+                let lit = (memory.int("in", 0) & 15) as u8;
+                Device::Neuron {
+                    weights: [0, 1, 2, 3].map(|side| weight(side).clamp(-5, 5) as i8),
+                    threshold: saved.int("threshold", 1).clamp(-5, 9) as i8,
+                    firing: memory.flag("fire", false),
+                    sides: Seen {
+                        last: lit,
+                        now: lit,
+                    },
+                }
+            }
+            Kind::SignalLamp
+            | Kind::Dispenser
+            | Kind::Launcher
+            | Kind::Pylon
+            | Kind::Dynamite
+            | Kind::Screen
+            | Kind::Clockwork
+            | Kind::Pail
+            | Kind::Stall
+            | Kind::OrderBox
+            | Kind::Basket
+            | Kind::Cart
+            | Kind::Rod
+            | Kind::Bench
+            | Kind::Guard
+            | Kind::Lumber => Device::Eye(Seen::default()),
+            _ => Device::Wall { lit: 0 },
+        }
+    }
+}
+
+fn chest(kind: Kind, record: &Variant) -> Chest {
+    let mut slots = [Stack::EMPTY; Chest::SIZE];
+    for (slot, saved) in slots.iter_mut().zip(record.list("slots")) {
+        *slot = stack(saved);
+    }
+    let owner = Some(record.int("owner_uid", -1)).filter(|&owner| owner >= 0);
+    // Сколько плодов принёс сборщик, помнит только собственный сундук хозяйства.
+    let own = kind == Kind::Chest
+        && owner.is_some()
+        && !record.flag("kept", false)
+        && !record.flag("permanent", false);
+    if let Some(Variant::Dictionary(crops)) = record.get("garden_crop").filter(|_| own) {
+        for (slot, count) in &crops.0 {
+            let slot = slot.as_int().and_then(|slot| usize::try_from(slot).ok());
+            if let Some(slot) = slot.and_then(|slot| slots.get_mut(slot)) {
+                slot.crop = count.as_int().unwrap_or(0).clamp(0, slot.count.into()) as u32;
+            }
+        }
+    }
+    Chest {
+        slots,
+        owner,
+        locked: record.flag("stash", false),
+    }
+}
+
+/// Горел ли вход перед сохранением. По нему защёлка и счётчик узнают настоящее зажигание.
+fn pulse(memory: &Variant) -> Pulse {
+    Pulse {
+        was_lit: memory.flag("prev", false),
+        primed: memory.get("prev").is_some(),
+        ..Pulse::default()
+    }
+}
+
+/// Свет внутри задержки: кольцо от старого такта к новому, вход и выход.
+fn delay(memory: &Variant) -> Device {
+    let ring = memory.get("buf").and_then(Variant::as_bytes);
+    let Some(ring) = ring.and_then(|ring| <&[u8; 32]>::try_from(ring).ok()) else {
+        return Device::delay();
+    };
+    let input = code(memory.int("in", 0));
+    Device::Delay(Delay {
+        ring: ring.map(|byte| code(byte.into())),
+        head: 0,
+        last: input,
+        now: input,
+        out: code(memory.int("out", 0)),
+    })
+}
+
+/// Луч одним числом: 64 — есть, сторона, цвет.
+fn code(code: i64) -> Option<Signal> {
+    let color = code as u8 & WHITE;
+    (color != 0).then_some(Signal {
+        dir: (code >> 3) as u8 & 7,
+        color,
+    })
+}
