@@ -757,6 +757,9 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			if int(a["act"]) == Workplace.ACT_TEACH:
 				var taught: Dictionary = Workers.teach(p, int(a["arg"]))
 				return {"ok": bool(taught["ok"]), "text": String(taught["text"]), "chest": null}
+			if int(a["act"]) == YardFeast.ACT_FEAST:
+				var feast: Dictionary = YardFeast.hold(p)
+				return {"ok": bool(feast["ok"]), "text": String(feast["text"]), "chest": null}
 			# Детали схемы за рыбки (SchemeKit): клетки тоже нет, хост считает по призраку игрока.
 			if int(a["act"]) == SchemeKit.ACT_KIT:
 				var sent: Dictionary = SchemeKit.hand_out(p, int(a["arg"]))

@@ -7,12 +7,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## смену, подсказка); E открывает окно груза (ADR-007, этап 0): наверху — чем занят работник, и
 ## хост его гладит — сердечко клиенту приходит записью сети. Новая смена: работник ждёт рыбку — клиент по E
 ## кладёт рыбки в копилку, у хоста они в копилке, работник берёт одну и снова возит. Клиент учит
-## работника строкой доски хозяйства: два тапа подряд — одна звезда, её видно и клиенту.
+## работника строкой доски хозяйства: два тапа подряд — одна звезда, её видно и клиенту. Той же доской
+## он устраивает праздник двора (YardFeast): два тапа — один праздник.
 ## Чужую копилку клиенту не открыть. Сундук, который наполнила тележка, клиент не открывал —
 ## его ячеек у клиента нет, но по слову хоста он «с вещами»: кнопки «Забрать» у него не будет.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "school", "own", "foreign", "done"]
+const BARS: Array[String] = ["plan", "hired", "petted", "rest", "paid", "school", "feast", "own", "foreign", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -86,6 +87,15 @@ func run_host() -> void:
 	ok("хост: два тапа клиента — одна звезда за %d рыбок" % Balance.WORKER_SKILL_PRICE[0], cart.skill == 1
 			and pail.fish == before - Balance.WORKER_SKILL_PRICE[0], "звёзд %d, рыбок %d из %d" % [cart.skill, pail.fish, before])
 
+	# --- Праздник двора: тоже со своей доски, рыбка на рассвет остаётся.
+	pail.fish += Balance.YARD_FEAST_PRICE
+	var rich: int = pail.fish
+	var uid: int = WormPets.uid_of(p0)
+	share_put("feast", rich)
+	await barrier("feast", -1, 40.0)
+	ok("хост: два тапа клиента — один праздник за %d рыбок" % Balance.YARD_FEAST_PRICE, YardFeast.held(uid) == 1
+			and pail.fish == rich - Balance.YARD_FEAST_PRICE, "праздников %d, рыбок %d из %d" % [YardFeast.held(uid), pail.fish, rich])
+
 	# --- Свою копилку клиент снимает [X]: хост спрашивает про его героя, а не про своего
 	# (раньше отвечал «это копилка котика …» самому хозяину).
 	var spare_c: Vector2i = spot + Vector2i(-2, 0)
@@ -104,7 +114,7 @@ func run_host() -> void:
 	await wait(0.6)
 	ok("хост: в чужую копилку рыбки клиента не легли", pail.fish == fish0, "%d" % pail.fish)
 	await barrier("done")
-	share_clear(["plan", "name", "school", "spare"])
+	share_clear(["plan", "name", "school", "feast", "spare"])
 	finish()
 
 
@@ -216,6 +226,20 @@ func run_client(_i: int) -> void:
 	ok("c0: второй тап вторую звезду не купил", cart.skill == 1 and cart.tag_name().ends_with(" ★"), cart.tag_name())
 	await barrier("school")
 
+	# --- Праздник двора со своей доски.
+	await wait_until(func() -> bool: return int(share_get("feast") if share_get("feast") != null else 0) > 0, WAIT)
+	var party: Dictionary = {}
+	await wait_until(func() -> bool:
+		party.merge(YardFeast.board_row(_mine()).get("action", {}), true)
+		return party.has("feast"), WAIT)
+	ok("c0: рыбок хватает — на доске строка «Устроить праздник двора»", party.has("feast"), str(party))
+	UI.hud.clear_notes()
+	for tap in 2:
+		UI.journal._fair_action(party)
+	ok("c0: праздник удался — сказано хозяину", await wait_until(func() -> bool: return note_has("Праздников уже: 1"), WAIT))
+	ok("c0: второй тап за смену — отказ словами", await wait_until(func() -> bool: return note_has("сегодня уже был"), WAIT))
+	await barrier("feast")
+
 	# --- Свою вторую копилку: [X] забирает. Хост ставит её и пишет клетку в файл обмена уже
 	# после барьера «paid», а пакет «проходи» уходит клиенту сразу: быстрый клиент читал файл
 	# раньше, чем хост его записал, получал пустоту и двадцать секунд ждал копилку в клетке
@@ -245,8 +269,11 @@ func run_client(_i: int) -> void:
 
 ## Действие строки «Научить» с доски хозяйства клиента ({} — строки нет или рыбок мало).
 func _school_action() -> Dictionary:
-	var mine: Array = Workers.places().filter(func(w) -> bool: return (w as Workplace).mine(player))
-	return FarmBoard._school(mine).get("action", {})
+	return FarmBoard._school(_mine()).get("action", {})
+
+
+func _mine() -> Array:
+	return Workers.places().filter(func(w) -> bool: return (w as Workplace).mine(player))
 
 
 func _press_e() -> void:

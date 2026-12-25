@@ -1500,6 +1500,7 @@ msgstr "cevher %d"
 #: scripts/world/farm_goal.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
+#: scripts/world/yard_feast.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "balık"
@@ -24813,6 +24814,10 @@ msgid "Работник ещё не вышел на смену. Учти его 
 msgstr "İşçi vardiyaya başlamadı. Ücretini hesaba kat."
 
 #: scripts/world/farm_board.gd
+msgid "Работников без дела: %d — прилавок столько не продаёт. Поставь почтовую площадку: ракета увезёт лишнее за рыбки."
+msgstr "Boşta işçi: %d — tezgâh bu kadarını satamaz. Posta rampası koy: roket fazlasını balık karşılığı götürür."
+
+#: scripts/world/farm_board.gd
 msgid "Разминка"
 msgstr "Isınma"
 
@@ -28147,6 +28152,42 @@ msgstr "Yabani solucan"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Solucan kutusunun yanında yer sarsılıyor! Yabani bir solucan geliyor: yanına fener koy ya da onu kov."
+
+#: scripts/world/yard_feast.gd
+msgid "%d %s из копилок · салют над двором, раз в день"
+msgstr "kumbaralardan %d %s · avlunun üstünde havai fişek, günde bir kez"
+
+#: scripts/world/yard_feast.gd
+msgid "В копилках накопилось рыбок: %d. Устрой праздник двора — журнал, вкладка «Хозяйство»."
+msgstr "Kumbaralarda biriken balık: %d. Avlu şenliği yap — defter, “Çiftlik” sekmesi."
+
+#: scripts/world/yard_feast.gd
+msgid "На праздник мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете."
+msgstr "Şenlik için balık az: kumbaralarda %d var, %d gerek — şafaktaki maaş dahil."
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора"
+msgstr "Avlu şenliği"
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора у котика %s — смотри, салют!"
+msgstr "%s adlı kedinin avlusunda şenlik var — bak, havai fişek!"
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник двора! Над крышами салют, котики поют. Праздников уже: %d."
+msgstr "Avlu şenliği! Çatıların üstünde havai fişek, kediler şarkı söylüyor. Şenlik sayısı: %d."
+
+#: scripts/world/yard_feast.gd
+msgid "Праздник сегодня уже был. Следующий — на рассвете."
+msgstr "Bugün şenlik yapıldı. Sıradaki şafakta."
+
+#: scripts/world/yard_feast.gd
+msgid "Устроить праздник двора"
+msgstr "Avlu şenliği yap"
+
+#: scripts/world/yard_feast.gd
+msgid "сегодня уже был, следующий — на рассвете · всего: %d"
+msgstr "bugün yapıldı, sıradaki şafakta · toplam: %d"
 
 #: worlds/clockwork_yard.json
 msgid "{nick}, забей гол за озером: луч пройдёт сквозь ворота и запустит салют."
