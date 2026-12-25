@@ -3,7 +3,7 @@
 mod hud;
 mod paint;
 
-use crate::{Action, HEIGHT, WIDTH};
+use crate::{Action, HEIGHT, PHONE, WIDTH};
 use mur_glitch_core::{
     art::SIZE,
     body::Space,
@@ -130,16 +130,20 @@ impl Scene {
         match action {
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
-            Action::Use => self.use_door(at),
+            Action::Use => {
+                self.use_door(at, true);
+            }
             _ => (),
         }
     }
 
-    /// Дверь под указателем или рядом с котиком.
-    fn use_door(&mut self, at: (i32, i32)) {
-        if let Some(Err(why)) = self.world.use_door(self.under(at)) {
+    /// Дверь под указателем, а с `nearest` — и рядом с котиком. `false` — её там нет.
+    fn use_door(&mut self, at: (i32, i32), nearest: bool) -> bool {
+        let done = self.world.use_door(self.under(at), nearest);
+        if let Some(Err(why)) = done {
             self.say(hud::refusal(why));
         }
+        done.is_some()
     }
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
@@ -163,14 +167,15 @@ impl Scene {
         self.select(next.rem_euclid(count) as usize);
     }
 
-    /// Касание быстрого ряда. Палец потом ставит вещь, которую взял, а с пустой лапой копает.
-    /// `false` — палец мимо.
-    pub fn touch(&mut self, at: (i32, i32)) -> bool {
+    /// Нажали на быстрый ряд или на дверь. `false` — мимо них, место достанется лапам.
+    /// Дверь открывают палец и правая кнопка (`second`), левая её копает.
+    pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
         let Some(slot) = self.slot_at(at) else {
-            return false;
+            return (second || PHONE) && self.use_door(at, false);
         };
         self.select(slot);
-        if cfg!(target_os = "android") {
+        if PHONE {
+            // Палец ставит вещь, которую взял, а с пустой лапой копает.
             let empty = self.world.bag.selected_stack().is_empty();
             self.tool = if empty { Tool::Dig } else { Tool::Build };
         }

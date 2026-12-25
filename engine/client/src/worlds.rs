@@ -1,5 +1,6 @@
 //! Миры и профиль игрока из версии на Godot. Файлы только читаем.
 
+use crate::PHONE;
 use mur_glitch_core::{
     godot::ConfigFile,
     inventory::Inventory,
@@ -16,7 +17,6 @@ use std::{
 
 /// Папки данных игры: нынешняя и та, из которой она переезжает (`DataMove.OLD_NAMES`).
 const FOLDERS: [&str; 2] = ["Мур-Глитч", "ГЛИТЧ-КОРЕ"];
-const PHONE: bool = cfg!(target_os = "android");
 
 /// Сохранения игрока, новые первыми. `root` — папка, где Godot держит данные всех проектов.
 pub(crate) fn list(root: &Path) -> Vec<PathBuf> {

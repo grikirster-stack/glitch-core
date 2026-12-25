@@ -418,12 +418,12 @@ impl GameWorld {
         self.hero.air = MAX_AIR * self.traits.air;
     }
 
-    /// Открыть или закрыть дверь под курсором, а если там её нет — ближайшую к котику.
-    /// `None` — рядом двери нет.
-    pub fn use_door(&mut self, at: Vec2) -> Option<Result<(), Refusal>> {
+    /// Открыть или закрыть дверь в точке `at`. Там её нет, а `nearest` велит искать —
+    /// ближайшую к котику. `None` — лапа до двери не достаёт.
+    pub fn use_door(&mut self, at: Vec2, nearest: bool) -> Option<Result<(), Refusal>> {
         self.with_land(|land, hero, _, _, _| {
             let door = land.door_near(hero, cell_of(at))?;
-            Some(land.toggle_door(hero, door))
+            (nearest || door == cell_of(at)).then(|| land.toggle_door(hero, door))
         })
     }
 

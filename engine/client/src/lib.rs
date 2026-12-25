@@ -24,6 +24,7 @@ use std::rc::Rc;
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
+const PHONE: bool = cfg!(target_os = "android");
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 /// Короткий щелчок держит кнопку столько шагов, иначе он потерялся бы между кадрами.
 const TAP: u8 = 3;
@@ -297,7 +298,9 @@ impl App {
             return;
         }
         *held = down;
-        if down {
+        // В мире ставит правая кнопка мыши, клавиша Q там ничего не значит.
+        let idle = action == Action::Place && self.scene.is_some();
+        if down && !idle {
             self.trigger(action);
         }
     }
@@ -337,10 +340,14 @@ impl App {
         }
         let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
         if id == SECOND {
-            if in_view && self.scene.is_some() {
+            // Вне мира правая кнопка ничего не значит и ждёт, пока её отпустят.
+            let scene = self.scene.as_mut().filter(|_| in_view);
+            if scene.is_some_and(|scene| !scene.touch((x, y), true)) {
                 self.touches.insert(id, Touch::Field);
                 self.mouse = (x, y);
                 self.taps[1] = TAP;
+            } else {
+                self.touches.insert(id, Touch::Blocked);
             }
             return;
         }
@@ -361,7 +368,7 @@ impl App {
         } else if let Some(scene) = &mut self.scene {
             if previous.is_some() {
                 self.touches.insert(id, Touch::Stray);
-            } else if scene.touch((x, y)) || !in_view {
+            } else if scene.touch((x, y), false) || !in_view {
                 self.touches.insert(id, Touch::Blocked);
             } else {
                 self.mouse = (x, y);

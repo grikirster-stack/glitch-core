@@ -136,6 +136,9 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     app.pointer(0, 0, 0, false);
 
     // Держим землю под лапами: котик роет, падает в яму и подбирает, что накопал.
+    // Клавиша Q тут не при чём.
+    app.key(Action::Place, true);
+    app.key(Action::Place, false);
     let floor = number(&app, "y=");
     assert_eq!(number(&app, "bag="), 0);
     app.pointer(0, 320, 200, true);

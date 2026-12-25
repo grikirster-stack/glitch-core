@@ -441,13 +441,17 @@ fn village_foundation_is_not_dug() {
 fn door_opens_beside_the_hero_and_does_not_close_on_him() {
     let mut world = GameWorld::open(fresh(), PLAYER).unwrap();
     island(&mut world, 100, 10);
-    let nowhere = middle(300, 5);
-    assert_eq!(world.use_door(nowhere), None);
+    let (door, nowhere) = (middle(101, 10), middle(300, 5));
+    assert_eq!(world.use_door(nowhere, true), None);
     world.set_tile(101, 10, Tile::DOOR.0);
-    assert_eq!(world.use_door(nowhere), Some(Ok(())));
+    assert_eq!(world.use_door(nowhere, false), None);
+    assert_eq!(world.use_door(door, false), Some(Ok(())));
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);
-    world.hero.position = middle(101, 10);
-    assert!(world.use_door(nowhere).unwrap().is_err());
+    assert_eq!(world.use_door(nowhere, true), Some(Ok(())));
+    assert_eq!(world.cells.tile(101, 10), Tile::DOOR.0);
+    assert_eq!(world.use_door(door, true), Some(Ok(())));
+    world.hero.position = door;
+    assert!(world.use_door(door, true).unwrap().is_err());
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);
 }
 
