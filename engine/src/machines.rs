@@ -114,6 +114,16 @@ impl<'a> Pen<'a> {
     }
 }
 
+/// Кто поверх кого: нажимная плитка под лапами, за ней лежанка и большие вывески, потом
+/// остальные. Все они за спиной у героя (`z_index`).
+pub fn layer(kind: Machine) -> u8 {
+    match kind {
+        Machine::Plate => 1,
+        Machine::CatBed | Machine::Scoreboard | Machine::SkiRental => 2,
+        _ => 3,
+    }
+}
+
 /// Что игра рисует на значке постройки: её саму в покое, а высокие — уменьшенными в клетку.
 /// `coal` — значок угля, он наклеен на ящик червя.
 pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
