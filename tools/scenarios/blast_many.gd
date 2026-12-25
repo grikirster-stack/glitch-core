@@ -151,7 +151,13 @@ func _undone() -> void:
 	Save.title = Creative.title(3)
 	ed.open()
 	await wait(0.3)
+	# Площадка склада могла подкопать пруд: ждём, пока вода стечёт, иначе снимок «до» устареет сам.
 	var was: PackedByteArray = World.tiles.duplicate()
+	for i in 30:
+		await wait(0.5)
+		if World.tiles == was:
+			break
+		was = World.tiles.duplicate()
 	pile[0].ignite(0, 0.2)
 	var blasts: int = await _burn()
 	var dug: bool = World.tiles != was
@@ -159,8 +165,9 @@ func _undone() -> void:
 	var did: bool = ed.undo()
 	var undo_ms: float = float(Time.get_ticks_usec() - at) / 1000.0
 	print("  ОТМЕНА: взрывов %d, вернули за %d мс" % [blasts, int(undo_ms)])
-	ok("в редакторе «Отменить» возвращает землю и весь склад", did and dug and World.tiles == was and _left() == 60,
-			"зарядов %d, взрывов %d" % [_left(), blasts])
+	var wrong: Array[String] = _wrong(was)
+	ok("в редакторе «Отменить» возвращает землю и весь склад", did and dug and wrong.is_empty() and _left() == 60,
+			"зарядов %d, взрывов %d, не вернулось %d: %s" % [_left(), blasts, wrong.size(), ", ".join(wrong.slice(0, 12))])
 	ed.redo()
 	ok("повтор снова убирает весь склад", _left() == 0 and World.tiles != was)
 	ed.close()
@@ -172,3 +179,14 @@ func _undone() -> void:
 	Save.slot = slot0
 	Save.title = title0
 	Save.delete_world(Creative.slot(3))
+
+
+## Клетки, где порода не та, что в снимке was: «столбец,строка было→стало».
+func _wrong(was: PackedByteArray) -> Array[String]:
+	var out: Array[String] = []
+	if World.tiles == was:
+		return out
+	for i in was.size():
+		if World.tiles[i] != was[i]:
+			out.append("%d,%d %d→%d" % [i % World.W, i / World.W, was[i], World.tiles[i]])
+	return out
