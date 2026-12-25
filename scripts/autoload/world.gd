@@ -222,8 +222,7 @@ func _build_tileset() -> void:
 	_tiles_src.texture = DB.atlas_texture
 	_tiles_src.texture_region_size = Vector2i(TILE, TILE)
 	if not blind:
-		_tiles_task = WorkerThreadPool.add_task(_fill_tiles.bind(_tiles_src, DB.atlas_cells.duplicate()),
-				true, "тайлы атласа")
+		_tiles_task = WorkerThreadPool.add_task(_fill_tiles.bind(_tiles_src, DB.atlas_cells.duplicate()), true)
 	tilemap = TileMapLayer.new()
 	tilemap.name = "Tiles"
 	tilemap.tile_set = ts
