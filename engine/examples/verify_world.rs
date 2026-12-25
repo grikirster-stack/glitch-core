@@ -1,8 +1,8 @@
-//! Сверка миров до озёр со свежей выгрузкой tools/world_reference.gd.
+//! Сверка миров до растений со свежей выгрузкой tools/world_reference.gd.
 use mur_glitch_core::lore::ROLES;
 use mur_glitch_core::terrain::{Biome, HEIGHT, WIDTH};
 use mur_glitch_core::worldgen::house::{Kind, Roof, Tree};
-use mur_glitch_core::worldgen::{Area, Cell, Lot, Place, World};
+use mur_glitch_core::worldgen::{Area, Cell, Lot, Machine, Place, World};
 use std::io::{self, Read};
 
 fn read<const N: usize>(data: &mut &[u8]) -> io::Result<[u8; N]> {
@@ -149,13 +149,8 @@ fn describe(world: &World) -> String {
         let place = cell(terminal.cell);
         out.push(format!("terminal {place}, {}", terminal.chapter));
     }
-    for chest in &world.chests {
-        let items: Vec<_> = chest
-            .items
-            .iter()
-            .map(|stack| format!("{}×{}", stack.item, stack.count))
-            .collect();
-        out.push(format!("chest {}, {}", cell(chest.cell), items.join(" ")));
+    for (at, m) in &world.machines {
+        out.push(format!("machine {}, {}", cell(*at), machine(m)));
     }
     out.extend(
         world
@@ -167,7 +162,25 @@ fn describe(world: &World) -> String {
     out.push(format!("rng {}", world.rng_state));
     describe_village(world, &mut out);
     describe_city(world, &mut out);
+    describe_landscape(world, &mut out);
     out.join("\n")
+}
+
+fn machine(machine: &Machine) -> String {
+    match machine {
+        Machine::Chest(items) => {
+            let items: Vec<_> = items
+                .iter()
+                .map(|stack| format!("{}×{}", stack.item, stack.count))
+                .collect();
+            format!("Chest {}", items.join(" "))
+        }
+        Machine::Pylon => "Pylon".to_string(),
+        Machine::SkiRental => "SkiRental".to_string(),
+        Machine::Scoreboard => "Scoreboard".to_string(),
+        Machine::Lever { on } => format!("Lever {on}"),
+        Machine::Ember { dir, coal } => format!("Ember {dir} {coal}"),
+    }
 }
 
 fn describe_village(world: &World, out: &mut Vec<String>) {
@@ -240,6 +253,62 @@ fn describe_city(world: &World, out: &mut Vec<String>) {
             if cable.to_village { "village" } else { "edge" }
         ));
     }
+}
+
+fn describe_landscape(world: &World, out: &mut Vec<String>) {
+    let cells = |list: &[Cell]| list.iter().map(|&c| cell(c)).collect::<Vec<_>>();
+    for lake in &world.lakes {
+        let fish = lake.fish.map_or(String::new(), |fish| format!(" {fish}"));
+        out.push(format!(
+            "lake {} {} {} {}{fish}",
+            lake.x, lake.w, lake.y, lake.depth
+        ));
+    }
+    if let Some(resort) = world.resort {
+        out.push(format!("resort {} {}", resort.x, resort.floor));
+    }
+    // В Godot канат записан у обеих опор, в порядке их появления.
+    let mut links: Vec<(Cell, Vec<Cell>)> = Vec::new();
+    for &(a, b) in &world.cables {
+        for (from, to) in [(a, b), (b, a)] {
+            match links.iter_mut().find(|(c, _)| *c == from) {
+                Some((_, ends)) => ends.push(to),
+                None => links.push((from, vec![to])),
+            }
+        }
+    }
+    for (from, ends) in links {
+        out.push(format!("links {}, {}", cell(from), cells(&ends).join(" ")));
+    }
+    out.extend(cells(&world.cabins).iter().map(|c| format!("cabin {c}")));
+    for sign in &world.signs {
+        let place = cell(sign.cell);
+        out.push(format!("sign {place}, {}, {}", sign.title, sign.notice));
+    }
+    let mut backs = world.backs.clone();
+    backs.sort_unstable_by_key(|(c, _)| (c.y, c.x));
+    for (c, back) in backs {
+        out.push(format!("back {}, {back}", cell(c)));
+    }
+    let well = world.way.well;
+    let [x, top, bottom] = well.map_or([-1; 3], |well| [well.x, well.top, well.bottom]);
+    out.push(format!("well {x} {top} {bottom}"));
+    out.extend(
+        cells(&world.way.trees)
+            .iter()
+            .map(|c| format!("way tree {c}")),
+    );
+    for (liana, tree) in &world.way.lianas {
+        out.push(format!("way liana {liana} {tree}"));
+    }
+    if let Some(murosaur) = world.murosaur {
+        let cave = area(murosaur.cave);
+        out.push(format!("murosaur {cave}, mark {}", cell(murosaur.mark)));
+    }
+    out.extend(cells(&world.peaks).iter().map(|c| format!("peak {c}")));
+    out.extend(cells(&world.added_sand).iter().map(|c| format!("sand {c}")));
+    let spots: Vec<_> = world.tree_spots.iter().map(u16::to_string).collect();
+    out.push(format!("trees {}", spots.join(" ")));
 }
 
 fn main() -> io::Result<()> {

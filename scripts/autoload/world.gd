@@ -568,11 +568,9 @@ func _place_settlements() -> void:
 	_place_city()
 
 
-func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
-	var bx: int = W / 2
-	_place_stations(rng)
-
-	_place_settlements()
+## Шаги 10a' и дальше, до растений: вода, курорт, постройки файла мира, двор, дорога в Мурград,
+## чудеса краёв. Порядок важен: каждый обходит то, что уже стоит. Сверяется с Rust (ADR-037).
+func _place_landscape(bx: int) -> void:
 	# --- 10a'. Озёра-оазисы с песчаными берегами (своё ГСЧ): воды больше, на берегах
 	# растут пальмы, в воде — живность. В Адском краю оазисов нет — там лава.
 	_place_lakes()
@@ -614,6 +612,14 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 	# --- 10a''''''''. Песок у лагеря (#1615): Мурград и улицы Города срезают карманы шага 8 —
 	# досыпаем, если на стекло для заданий не хватает. Своё ГСЧ; где хватает — мир прежний.
 	_top_up_sand()
+
+
+func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+	var bx: int = W / 2
+	_place_stations(rng)
+
+	_place_settlements()
+	_place_landscape(bx)
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.

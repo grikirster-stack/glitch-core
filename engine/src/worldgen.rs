@@ -1,23 +1,32 @@
-//! Мир после рельефа: руины, лагерь, вентиляция, деревня и город (ADR-037).
+//! Мир после рельефа: руины, лагерь, деревня с городом и чудеса краёв (ADR-037).
 //! Порядок шагов и расход случайных чисел — как в World.generate.
 
 mod camp;
 mod city;
 mod hidden;
 pub mod house;
+mod lakes;
+mod nature;
 mod ruins;
+mod ski;
 mod vents;
 mod village;
+mod way;
+mod yard;
 
 pub use city::{Cable, City};
 pub use hidden::Place;
+pub use lakes::Lake;
+pub use nature::Murosaur;
 pub use ruins::Ruin;
+pub use ski::Resort;
 pub use village::{Lamp, Liana, Lot, Village};
+pub use way::{Way, Well};
 
 use crate::lore::Lore;
 use crate::rng::Rng;
 use crate::terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH};
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 const W: i32 = WIDTH as i32;
 const H: i32 = HEIGHT as i32;
@@ -53,11 +62,31 @@ pub struct Stack {
     pub count: u16,
 }
 
-/// Сундук генератора. Разобрать его нельзя.
+/// Постройки, которые ставит генератор.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Chest {
+pub enum Machine {
+    Chest(Vec<Stack>),
+    /// Опора канатки.
+    Pylon,
+    SkiRental,
+    Scoreboard,
+    Lever {
+        on: bool,
+    },
+    /// Огонёк светит в сторону dir: 0 вправо, 2 влево.
+    Ember {
+        dir: u8,
+        coal: u8,
+    },
+}
+
+/// Табличка: название видно издалека, подсказка приходит при первом подходе.
+/// Тексты русские, они же ключи перевода.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sign {
     pub cell: Cell,
-    pub items: Vec<Stack>,
+    pub title: String,
+    pub notice: String,
 }
 
 /// Терминал открывает главу журнала: две в лагере, дальше по одной на руину.
@@ -77,7 +106,11 @@ pub struct World {
     pub lore: Lore,
     pub ruins: Vec<Ruin>,
     pub terminals: Vec<Terminal>,
-    pub chests: Vec<Chest>,
+    /// В порядке постройки, в клетке не больше одной.
+    pub machines: Vec<(Cell, Machine)>,
+    /// Канаты между опорами и опоры, у которых ждут гондолы.
+    pub cables: Vec<(Cell, Cell)>,
+    pub cabins: Vec<Cell>,
     pub vents: Vec<Cell>,
     /// Середина площадки лагеря, сюда игрок обычно ставит ядро.
     pub camp: Cell,
@@ -90,8 +123,21 @@ pub struct World {
     pub houses: Vec<Lot>,
     pub lamps: Vec<Lamp>,
     pub lianas: Vec<Liana>,
+    pub way: Way,
     /// Фундаменты: эти клетки нельзя выкопать.
     pub protected: Vec<Area>,
+    pub signs: Vec<Sign>,
+    /// Последней идёт лужа двора, если он есть.
+    pub lakes: Vec<Lake>,
+    pub resort: Option<Resort>,
+    /// Большое дерево встало над лагерем.
+    pub has_yard: bool,
+    /// Фон клеток (стенка домика, дупло), коды World.SHEATH_*.
+    pub backs: Vec<(Cell, u8)>,
+    pub murosaur: Option<Murosaur>,
+    /// Вершины с друзами, у них живут козы.
+    pub peaks: Vec<Cell>,
+    pub added_sand: Vec<Cell>,
 }
 
 impl World {
@@ -112,7 +158,9 @@ impl World {
             lore: Lore::generate(seed),
             ruins: Vec::new(),
             terminals: Vec::new(),
-            chests: Vec::new(),
+            machines: Vec::new(),
+            cables: Vec::new(),
+            cabins: Vec::new(),
             vents: Vec::new(),
             camp: Cell { x: CAMP, y: 0 },
             rng_state: 0,
@@ -121,7 +169,16 @@ impl World {
             houses: Vec::new(),
             lamps: Vec::new(),
             lianas: Vec::new(),
+            way: Way::default(),
             protected: Vec::new(),
+            signs: Vec::new(),
+            lakes: Vec::new(),
+            resort: None,
+            has_yard: false,
+            backs: Vec::new(),
+            murosaur: None,
+            peaks: Vec::new(),
+            added_sand: Vec::new(),
         };
         let mut rng = Rng::resume(rng_state);
         world.place_ruins(&mut rng);
@@ -130,7 +187,23 @@ impl World {
         world.rng_state = rng.state();
         world.place_village();
         world.place_city();
+        world.place_landscape();
         world
+    }
+
+    /// Шаги 10a' — 10a''. Порядок важен: каждый обходит то, что уже стоит.
+    fn place_landscape(&mut self) {
+        self.place_lakes();
+        if self.biome == Biome::Snow {
+            self.freeze_water();
+            self.place_resort();
+        }
+        self.place_yard();
+        self.place_way();
+        self.place_murosaur();
+        self.place_obsidian_flows();
+        self.place_peak_crystals();
+        self.top_up_sand();
     }
 
     pub fn is_protected(&self, x: i32, y: i32) -> bool {
@@ -163,11 +236,18 @@ impl World {
         i32::from(self.surface[x as usize])
     }
 
-    // Как MachineBase.place_machine: постройка встаёт только в пустую клетку.
-    fn place_chest(&mut self, cell: Cell, items: Vec<Stack>) {
-        if self.tile(cell.x, cell.y) == AIR && self.chests.iter().all(|c| c.cell != cell) {
-            self.chests.push(Chest { cell, items });
+    pub fn machine(&self, cell: Cell) -> Option<&Machine> {
+        let (_, machine) = self.machines.iter().find(|(at, _)| *at == cell)?;
+        Some(machine)
+    }
+
+    /// Как MachineBase.place_machine: постройка встаёт только в пустую клетку.
+    fn place_machine(&mut self, cell: Cell, machine: Machine) -> bool {
+        let free = self.tile(cell.x, cell.y) == AIR && self.machine(cell).is_none();
+        if free {
+            self.machines.push((cell, machine));
         }
+        free
     }
 }
 

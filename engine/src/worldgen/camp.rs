@@ -1,6 +1,6 @@
 //! Шаг 9: ровная площадка лагеря с полом, терминалами и стартовым сундуком.
 
-use super::{Cell, Stack, Terminal, World, CAMP, H, W};
+use super::{Cell, Machine, Stack, Terminal, World, CAMP, H, W};
 use crate::terrain::tile::*;
 
 const HALF: i32 = 17;
@@ -22,12 +22,9 @@ impl World {
         self.set(CAMP, y, AIR);
         let chest = Cell { x: CAMP - 10, y };
         self.set(chest.x, y, AIR);
-        self.place_chest(
-            chest,
-            [(LAMP, 3), (COAL, 8), (RAINBOW_CORE, 1)]
-                .map(|(item, count)| Stack { item, count })
-                .to_vec(),
-        );
+        let kit = [(LAMP, 3), (COAL, 8), (RAINBOW_CORE, 1)];
+        let kit = kit.map(|(item, count)| Stack { item, count });
+        self.place_machine(chest, Machine::Chest(kit.to_vec()));
         for (chapter, x) in [CAMP - 6, CAMP + 6].into_iter().enumerate() {
             self.set(x, y, TERMINAL);
             self.terminals.push(Terminal {

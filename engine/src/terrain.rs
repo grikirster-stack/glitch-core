@@ -310,7 +310,7 @@ impl Terrain {
 
 // Для волн тоннелей и глины нужны только небольшие положительные углы.
 // Приводим к [-π/2, π/2] и считаем синус до члена x^21 без системной libm.
-fn wave(angle: f64) -> f64 {
+pub(crate) fn wave(angle: f64) -> f64 {
     use core::f64::consts::{FRAC_PI_2, PI, TAU};
     let mut x = angle % TAU;
     if x > PI {

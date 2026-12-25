@@ -2,7 +2,7 @@
 //! Комната вырезается в породе, а ход ведёт в пещеру, а не на траву.
 
 use super::hidden::Hollow;
-use super::{clamp, index, Cell, Stack, Terminal, World, CAMP, H, W};
+use super::{clamp, index, Cell, Machine, Stack, Terminal, World, CAMP, H, W};
 use crate::rng::Rng;
 use crate::terrain::tile::*;
 use alloc::{vec, vec::Vec};
@@ -396,7 +396,8 @@ impl World {
             x: chest,
             y: base - 1,
         };
-        self.place_chest(chest, loot(self.seed, i, self.lore.ruin_owner[i]));
+        let items = loot(self.seed, i, self.lore.ruin_owner[i]);
+        self.place_machine(chest, Machine::Chest(items));
 
         let sign = if self.is_floor(cx - half + 1, base) && cx - half + 1 != chest.x {
             cx - half + 1

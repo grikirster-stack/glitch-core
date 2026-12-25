@@ -1,5 +1,5 @@
 extends SceneTree
-## Эталон ADR-037: мир после рельефа, руин, лагеря, вентиляции, деревни и города — до озёр.
+## Эталон ADR-037: мир до растений — рельеф, руины, лагерь, деревня, город и ландшафт краёв.
 ## Клетки и высоты идут байтами, постройки и лор — строками. Ту же запись собирает
 ## engine/examples/verify_world.rs из мира Rust и сверяет её целиком.
 ##
@@ -44,6 +44,7 @@ func _write_worlds() -> bool:
 			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
 			world._place_stations(rng)
 			world._place_settlements()
+			world._place_landscape(world.W / 2)
 			file.store_64(seed_value)
 			file.store_pascal_string(biome)
 			for y in world.surface:
@@ -53,7 +54,7 @@ func _write_worlds() -> bool:
 			count += 1
 	var ok := file.get_error() == OK
 	file.close()
-	print("Миры до озёр — %d в %s" % [count, OUTPUT])
+	print("Миры до растений — %d в %s" % [count, OUTPUT])
 	return ok
 
 
@@ -71,18 +72,30 @@ func _lines(world: Node, lore: Node, rng: RandomNumberGenerator) -> PackedString
 	for c in world.terminals:
 		out.append("terminal %s, %d" % [_cell(c), world.terminal_chapters[c]])
 	for c in world.machines:
-		var items := PackedStringArray()
-		for stack in world.machines[c].slots:
-			if not stack.is_empty():
-				items.append("%d×%d" % [stack.id, stack.count])
-		out.append("chest %s, %s" % [_cell(c), " ".join(items)])
+		out.append("machine %s, %s" % [_cell(c), _machine(world.machines[c])])
 	for c in world.vents:
 		out.append("vent %s" % _cell(c))
 	out.append("camp %s" % _cell(world.beacon_cell))
 	out.append("rng %d" % rng.state)
 	_village(world, out)
 	_city(world, out)
+	_landscape(world, out)
 	return out
+
+
+func _machine(m: Node) -> String:
+	match m.kind:
+		"Chest":
+			var items := PackedStringArray()
+			for stack in m.slots:
+				if not stack.is_empty():
+					items.append("%d×%d" % [stack.id, stack.count])
+			return "Chest " + " ".join(items)
+		"Lever":
+			return "Lever %s" % m.on
+		"Ember":
+			return "Ember %d %d" % [m.dir, m.coal]
+	return m.kind
 
 
 func _village(world: Node, out: PackedStringArray) -> void:
@@ -151,6 +164,35 @@ func _city(world: Node, out: PackedStringArray) -> void:
 	if not cable.is_empty():
 		out.append("cable %s, lever %s, ember %s, %s" % [" ".join(cable["pylons"].map(_cell)),
 				_cell(cable["lever"]), _cell(cable["ember"]), cable["to"]])
+
+
+func _landscape(world: Node, out: PackedStringArray) -> void:
+	for l in world.lakes:
+		out.append("lake %s" % " ".join(l.map(str)))
+	if not world.ski_resort.is_empty():
+		out.append("resort %d %d" % [world.ski_resort["x0"], world.ski_resort["gy"]])
+	for c in world.cableway.links:
+		out.append("links %s, %s" % [_cell(c), " ".join(world.cableway.links[c].map(_cell))])
+	for cabin in world.cableway.cabins:
+		out.append("cabin %s" % _cell(cabin["a"]))
+	for sign in world.village_signs:
+		out.append("sign %s, %s, %s" % [_cell(world.world_to_cell(sign.position)), sign.title, sign.notice])
+	for i in world.sheath.size():
+		if world.sheath[i] != 0:
+			out.append("back %d %d, %d" % [i % world.W, i / world.W, world.sheath[i]])
+	var well: Vector3i = world.village_well
+	out.append("well %d %d %d" % [well.x, well.y, well.z])
+	for c in world.village_way_trees:
+		out.append("way tree %s" % _cell(c))
+	for pair in world._village_way_lianas:
+		out.append("way liana %d %d" % pair)
+	if world.murosaur_rect.size.x > 0:
+		out.append("murosaur %s, mark %s" % [_area(world.murosaur_rect), _cell(world.murosaur_mark_at / 16.0)])
+	for c in world.peak_cells:
+		out.append("peak %s" % _cell(c))
+	for c in world.sand_added:
+		out.append("sand %s" % _cell(c))
+	out.append("trees %s" % " ".join(world.tree_spots.map(str)))
 
 
 func _bits(n: float) -> String:
