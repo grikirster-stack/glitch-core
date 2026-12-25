@@ -8,6 +8,8 @@ extern crate alloc;
 pub mod cells;
 pub mod episode;
 pub mod flight_beam;
+pub mod godot;
+pub mod legacy_save;
 pub mod lore;
 mod rng;
 pub mod sort;
