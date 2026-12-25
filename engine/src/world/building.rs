@@ -1,11 +1,11 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{power::Work, stack, stack_of};
+use super::{power::Work, stack};
 use crate::{
     beams::{Accumulator, Delay, Device, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
-        balance::{ACCUMULATOR_CAP, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
+        balance::{ACCUMULATOR_CAP, BLINK_TICKS, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
         Machine as Kind,
     },
     godot::{Dictionary, Variant},
@@ -39,8 +39,6 @@ pub struct Building {
     pub progress: f64,
     /// Секунды полезной работы.
     pub work_time: f64,
-    /// Готовое, которое ещё не отдали.
-    pub output: Vec<Stack>,
     /// Поставил мир или глава, разобрать нельзя. `turn_free` всё же разрешает крутить.
     pub permanent: bool,
     pub turn_free: bool,
@@ -64,8 +62,6 @@ impl Building {
     pub(super) fn read(record: Variant, open: impl Fn(Cell) -> bool) -> Option<Self> {
         let kind = Kind::from_key(record.text("kind", ""))?;
         let cell = super::cell(record.get("cell")?)?;
-        let output = record.get("output").and_then(Variant::as_dictionary);
-        let output = output.map_or(&[][..], |output| &output.0).iter();
         let holds = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
         let mut hp = record.float("hp", MACHINE_HP);
         let mut max_hp = record.float("max_hp", MACHINE_HP);
@@ -83,10 +79,6 @@ impl Building {
             max_hp,
             progress: record.float("progress", 0.0),
             work_time: record.float("work_time", 0.0),
-            output: output
-                .filter_map(|(id, count)| Some(stack_of(id.as_int()?, count.as_int()?, 0)))
-                .filter(|stack| !stack.is_empty())
-                .collect(),
             permanent: record.flag("permanent", false),
             turn_free: record.flag("turn_free", false),
             kept: record.flag("kept", false),
@@ -98,16 +90,38 @@ impl Building {
         })
     }
 
-    /// Положение: сторона, наклон зеркала или настройка — у кого что.
-    pub(super) fn dir(&self) -> u8 {
-        let positions = match self.kind {
+    /// Сколько положений у постройки: сторон, наклонов или настроек. Одно — её не крутят.
+    pub(super) fn positions(&self) -> u8 {
+        match self.kind {
             Kind::Burner | Kind::Mirror | Kind::Piano | Kind::RequestBox => 8,
             Kind::Sensor => 7,
-            Kind::Delay => DELAY_TICKS.len() as i64,
+            Kind::Delay => DELAY_TICKS.len() as u8,
+            Kind::Blinker => BLINK_TICKS.len() as u8,
+            Kind::Counter => COUNTER_BASES.len() as u8,
+            Kind::Accumulator
+            | Kind::Cart
+            | Kind::Collector
+            | Kind::Dispenser
+            | Kind::Ember
+            | Kind::Mixer
+            | Kind::Neuron
+            | Kind::Press
+            | Kind::Prism
+            | Kind::SporeBed => 4,
             Kind::SkiRental => 3,
             Kind::Shutter | Kind::Clockwork | Kind::Goal | Kind::Hoop => 2,
-            _ => 4,
-        };
+            _ => 1,
+        }
+    }
+
+    /// Повернёт ли её правая кнопка.
+    pub fn turns(&self) -> bool {
+        self.positions() > 1
+    }
+
+    /// Положение из файла.
+    pub(super) fn dir(&self) -> u8 {
+        let positions = self.positions().into();
         self.record.int("dir", 0).rem_euclid(positions) as u8
     }
 

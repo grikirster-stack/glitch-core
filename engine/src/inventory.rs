@@ -220,6 +220,14 @@ impl Inventory {
         self.slots.get(self.selected).copied().unwrap_or_default()
     }
 
+    /// Берёт в лапу вещь из хотбара, если она там есть.
+    pub fn hold(&mut self, item: Item) {
+        let bar = &self.slots[..self.hotbar];
+        if let Some(slot) = bar.iter().position(|slot| slot.item == item) {
+            self.selected = slot;
+        }
+    }
+
     /// Тратит одну вещь из лапы.
     pub fn spend_held(&mut self) {
         if let Some(slot) = self.slots.get_mut(self.selected) {

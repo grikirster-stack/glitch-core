@@ -46,6 +46,8 @@ pub enum Action {
     Sprint,
     /// Клавиша E. В мире открывает двери, в эпизоде копает.
     Use,
+    /// Клавиша X: забрать постройку.
+    Take,
     Enter,
 }
 
@@ -288,6 +290,7 @@ impl App {
             | Action::Up
             | Action::Down
             | Action::Sprint
+            | Action::Take
             | Action::Enter => (),
         }
     }

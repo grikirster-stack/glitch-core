@@ -9,11 +9,13 @@ mod clock;
 mod plant;
 mod power;
 mod refit;
+mod registry;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use plant::{Plant, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
+pub use registry::{Denial, Taken};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -31,7 +33,7 @@ use crate::{
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
     math::Vec2,
-    paws::{Event, Hands, Land, Paws, Refusal},
+    paws::{Event, Hands, Land, Paws, Refusal, REACH},
     rng::Rng,
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
@@ -62,6 +64,8 @@ pub struct Player {
 pub struct Input {
     pub keys: Keys,
     pub hands: Hands,
+    /// Клавиша X — забрать постройку, на которую показывают `hands`.
+    pub take: bool,
 }
 
 /// Мешок погибшего героя или вещь, которая ждёт одного игрока. Система, которая их
@@ -158,6 +162,12 @@ pub struct GameWorld {
     pub hero: Hero,
     pub traits: Traits,
     pub paws: Paws,
+    /// Почему на последнем шаге постройка не встала, не повернулась или не далась в лапы.
+    pub denied: Option<Denial>,
+    /// Постройка, которую на последнем шаге забрали.
+    pub taken: Option<Taken>,
+    /// Клавишу X ещё не отпустили.
+    taking: bool,
     pub bag: Inventory,
     pub clock: Clock,
     /// Случай, от которого зависят правила.
@@ -299,6 +309,9 @@ impl GameWorld {
             hero,
             traits,
             paws: Paws::default(),
+            denied: None,
+            taken: None,
+            taking: false,
             bag,
             spawn,
             catalog,
@@ -392,23 +405,64 @@ impl GameWorld {
                 paws.step(land, hero, bag, traits, input.hands, STEP);
             }
         });
+        let lying = self.drops.list.len();
+        self.scatter();
+        self.denied = self.build_by_hand().err();
+        self.taken = None;
+        let held = core::mem::replace(&mut self.taking, input.take);
+        if input.take && !held {
+            self.take_from(input.hands.at);
+        }
+        // Что выпало на этом шаге, полетит со следующего.
+        let fresh = self.drops.list.split_off(lying);
         let Self {
             hero, bag, traits, ..
         } = self;
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
-        // Что выпало на этом шаге, полетит со следующего.
+        self.drops.list.extend(fresh);
+        self.step();
+    }
+
+    /// Положить на землю то, что выкопали лапы.
+    fn scatter(&mut self) {
         for event in &self.paws.events {
             let &Event::Dropped { stack, at } = event else {
                 continue;
             };
             self.drops.toss(stack, at);
-            if ORES.contains(&stack.item) && self.rng.chance(traits.luck) {
+            if ORES.contains(&stack.item) && self.rng.chance(self.traits.luck) {
                 // «Котячья удача»: в руде лежала вторая.
                 self.drops.toss(stack, at.offset(0.0, -4.0));
             }
         }
-        self.step();
+    }
+
+    /// Лапы нажали на постройку, которая крутится, или держат ту, что пора поставить.
+    fn build_by_hand(&mut self) -> Result<(), Denial> {
+        for event in &self.paws.events {
+            match *event {
+                Event::Turned { cell: (x, y) } => {
+                    let building = self.building_at(Cell { x, y });
+                    return building.map_or(Ok(()), |i| self.turn(i));
+                }
+                Event::Foreign { cell: (x, y), .. } => return self.build_held(Cell { x, y }),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Забрать постройку в точке `at`, если лапа до неё достаёт.
+    fn take_from(&mut self, at: Vec2) {
+        let (x, y) = cell_of(at);
+        let near = !self.hero.is_dead() && at.distance_to(self.hero.position) <= REACH;
+        if let Some(i) = self.building_at(Cell { x, y }).filter(|_| near) {
+            match self.pick_up(i) {
+                Ok(taken) => self.taken = Some(taken),
+                Err(denial) => self.denied = Some(denial),
+            }
+        }
     }
 
     /// Погибший котик возвращается домой. Мешок с вещами он пока не теряет.
@@ -432,11 +486,13 @@ impl GameWorld {
         &mut self,
         act: impl FnOnce(&mut Land, &mut Hero, &mut Inventory, &mut Paws, &Traits) -> T,
     ) -> T {
+        let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let mut land = Land {
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.backs,
-            built: &|x, y| self.buildings.iter().any(|b| b.cell == Cell { x, y }),
+            built: &|x, y| building(x, y).is_some(),
+            turns: &|x, y| building(x, y).is_some_and(Building::turns),
             guarded: &|x, y| self.land.is_protected(x, y),
             vent: &|x, y| self.land.vents.contains(&Cell { x, y }),
         };

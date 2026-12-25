@@ -308,7 +308,7 @@ fn nonsense_in_a_file_does_not_crash() {
         let mut save = fresh();
         let slots = Variant::Array(vec![ints(&[61, 5, 0x1111])]);
         let machines = vec![
-            machine("Chest", [100, 6], [("slots", slots), ("output", table([]))]),
+            machine("Chest", [100, 6], [("slots", slots)]),
             machine("Counter", [101, 6], [("value", Variant::Int(3))]),
             machine("Accumulator", [102, 6], [("stored", Variant::Float(5.0))]),
         ];
@@ -352,7 +352,7 @@ fn nonsense_in_a_file_does_not_crash() {
         }
         if let Some(Variant::Array(machines)) = save.data.get_mut("machines") {
             for machine in machines {
-                for key in ["slots", "output", "value", "stored"] {
+                for key in ["slots", "value", "stored"] {
                     if let Some(field) = machine.get_mut(key) {
                         *field = junk.clone();
                     }

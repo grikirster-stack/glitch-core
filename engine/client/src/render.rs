@@ -554,6 +554,7 @@ impl Canvas<'_> {
             | Action::Down
             | Action::Sprint
             | Action::Use
+            | Action::Take
             | Action::Enter => {}
         }
     }

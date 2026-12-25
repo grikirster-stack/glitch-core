@@ -235,7 +235,6 @@ fn building(world: &GameWorld, number: usize) -> String {
             m.permanent, m.turn_free, m.kept, m.broken, m.builder
         ),
     ];
-    out.extend(m.output.iter().map(|item| format!("out {}", stack(item))));
     if let Some(chest) = &m.chest {
         out.push(format!(
             "owner {} {}",

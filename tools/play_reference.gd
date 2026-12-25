@@ -1,7 +1,8 @@
 extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: игрок в живом мире. В каждом крае инструмент строит в небе запертую комнату —
 ## холмы, руда, пруд, двери, схемы на лучах, — ставит туда котика, пишет файл и открывает его.
-## Дальше котик кадр за кадром бегает, копает, строит, черпает воду и подбирает вещи, а мир живёт.
+## Дальше котик кадр за кадром бегает, копает, строит, крутит и забирает постройки, черпает воду
+## и подбирает вещи, а мир живёт.
 ## В engine/target/play.bin — файлы, ввод и что вышло после каждого кадра. То же самое повторяет
 ## engine/examples/verify_play.rs.
 ##
@@ -72,8 +73,10 @@ func _build_room(seed_value: int, biome: String) -> PackedByteArray:
 	_hero.invuln = 0.0
 	_hero.perks = _rng.randi() & 0xFF
 	for i in _hero.inv.slots.size():
-		var id: int = POCKETS[_rng.randi_range(0, POCKETS.size() - 1)] if _rng.randi_range(0, 2) > 0 else IDs.I.NONE
-		_hero.inv.slots[i] = ItemStack.new(id, 0 if id == IDs.I.NONE else _rng.randi_range(1, 60))
+		var id: int = POCKETS[_rng.randi_range(0, POCKETS.size() - 1)]
+		if _rng.randi_range(0, 2) == 0:
+			id = _machines.machine_item_id(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)])
+		_hero.inv.slots[i] = ItemStack.new(id, _rng.randi_range(1, 60)) if _rng.randi_range(0, 3) > 0 else ItemStack.new()
 	_hero.inv.slots[_hero.inv.hotbar_size] = ItemStack.new(IDs.I.CLAW_PICK_CRYSTAL, 1)
 	return _save.encode(_save.gather())
 
@@ -137,7 +140,7 @@ func _play() -> Array:
 	for m in _world.machines.values():
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
-	for key in KEYS:
+	for key: Key in KEYS + [KEY_X]:
 		_held[key] = false
 	_buttons = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
@@ -156,7 +159,7 @@ func _play() -> Array:
 			var bits := 0
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
-			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 7
+			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 7 | int(_held[KEY_X]) << 8
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
 			var start := Time.get_ticks_usec()
 			for e: Node2D in _whole_frame():
@@ -218,15 +221,22 @@ func _decide() -> void:
 		_buttons[MOUSE_BUTTON_RIGHT] = not dig
 		_aim_left = _rng.randi_range(30, 120) if dig else _rng.randi_range(3, 20)
 		_drag = Vector2(_rng.randf_range(-1.5, 1.5), _rng.randf_range(-1.5, 1.5)) if _rng.randi_range(0, 3) == 0 else Vector2.ZERO
-		for attempt in 40:
+		var near: Array = _world.machines.values().filter(func(m: Node2D) -> bool:
+			return m.global_position.distance_to(_hero.global_position) < 80.0)
+		var machine: bool = not dig and not near.is_empty() and _rng.randi_range(0, 2) == 0
+		if machine:
+			_aim = near[_rng.randi_range(0, near.size() - 1)].global_position
+		for attempt in 0 if machine else 40:
 			_aim = _hero.global_position + Vector2(_rng.randf_range(-5.5, 5.5), _rng.randf_range(-5.5, 5.5)) * 16.0
 			if (_hero.dig_target(_aim).x >= 0) if dig else (_hero.place_denial(_world.world_to_cell(_aim)) == ""):
 				break
 	_aim += _drag
-	# Постройку под курсором ПКМ поворачивает, а семечки, постройки и броски — дело других систем.
+	# Постройку, которая не крутится, ПКМ открывает, как E, а семечки и броски — дело других систем.
+	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
 	var held: ItemStack = _hero.inv.selected_stack()
 	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
-	var own: bool = place == "" or place.begins_with("tile:") or place.begins_with("sheath:") or place.begins_with("bucket")
-	if _world.machines.has(_world.world_to_cell(_aim)) or not own:
+	var own: bool = place == "" or place.get_slice(":", 0) in ["tile", "sheath", "bucket", "machine"]
+	if (pointed != null and not pointed.can_turn) or not own:
 		_buttons[MOUSE_BUTTON_RIGHT] = false
+	_held[KEY_X] = pointed != null and _rng.randi_range(0, 30) == 0
 	_hero.test_input["mouse"] = _aim

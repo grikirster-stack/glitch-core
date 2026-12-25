@@ -179,7 +179,7 @@ func _act() -> Array:
 		0, 1, 2, 3:
 			if m != null and m.can_turn:
 				m.turn()
-				return ["turn", _index(m)]
+				return ["turn", _index(m), m.turn_steps]
 		4, 5:
 			if m != null and m.kind == "Lever":
 				m.set_on(not m.on)

@@ -301,8 +301,6 @@ func _build(kind: String, c: Vector2i) -> void:
 	m.turn_free = m.permanent and _rng.randf() < 0.5
 	m.placed_by = _rng.randi() if _rng.randf() < 0.3 else 0
 	m.raid_stopped = _rng.randf() < 0.1
-	if _rng.randf() < 0.2:
-		m._output = {_thing(): _rng.randi_range(1, 9)}
 	if m is Object and "slots" in m:
 		for i in _rng.randi_range(0, m.slots.size()):
 			m.slots[_rng.randi_range(0, m.slots.size() - 1)] = _stack()
@@ -629,8 +627,6 @@ func _building(m: Node) -> String:
 	var out := PackedStringArray(["%s %s, %d, hp %s %s, %s %s" % [m.kind, _cell(m.cell), m.dir, _bits(m.hp), _bits(m.max_hp),
 			_bits(m.progress), _bits(m.work_time)], "%s %s %s %s by %d" % [m.permanent, m.turn_free, m.kept, m.raid_stopped,
 			m.placed_by]])
-	for id in m._output:
-		out.append("out %s" % _stack_line(id, m._output[id], 0))
 	if "slots" in m:
 		out.append("owner %d %s" % [m.owner_uid, m.stash])
 		for stack in m.slots:

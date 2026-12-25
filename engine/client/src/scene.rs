@@ -6,15 +6,15 @@ mod paint;
 use crate::{Action, HEIGHT, PHONE, WIDTH};
 use mur_glitch_core::{
     art::SIZE,
-    body::Space,
+    body::{cell_of, Space},
     canvas::Canvas,
     cat::{Gait, Look},
     hero::{self, Keys},
     math::Vec2,
-    paws::Hands,
+    paws::{Hands, REACH},
     terrain,
     view::View,
-    world::{GameWorld, Input, STEP},
+    world::{Building, GameWorld, Input, STEP},
     worldgen::Cell,
 };
 use std::rc::Rc;
@@ -56,6 +56,10 @@ pub(crate) struct Scene {
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
     tool: Tool,
+    /// Где последний раз видели мышь или палец, точка кадра.
+    pointer: (i32, i32),
+    /// Нажали плашку «Забрать».
+    take: bool,
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
     sketch: Canvas,
@@ -82,6 +86,8 @@ impl Scene {
             gait: Gait::default(),
             camera: (0., 0.),
             tool: Tool::Dig,
+            pointer: (0, 0),
+            take: false,
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
         };
@@ -123,6 +129,15 @@ impl Scene {
     fn under(&self, (x, y): (i32, i32)) -> Vec2 {
         let (left, top) = self.corner();
         Vec2::new((left + x).into(), (top + y).into())
+    }
+
+    /// Постройка под указателем, если лапа до неё достаёт.
+    fn pointed(&self) -> Option<&Building> {
+        let at = self.under(self.pointer);
+        let (x, y) = cell_of(at);
+        let i = self.world.building_at(Cell { x, y })?;
+        let near = at.distance_to(self.world.hero.position) <= REACH;
+        near.then(|| &self.world.buildings[i])
     }
 
     /// Клавиша или кнопка, которую нажали один раз. `at` — где сейчас мышь.
@@ -167,9 +182,13 @@ impl Scene {
         self.select(next.rem_euclid(count) as usize);
     }
 
-    /// Нажали на быстрый ряд или на дверь. `false` — мимо них, место достанется лапам.
-    /// Дверь открывают палец и правая кнопка (`second`), левая её копает.
+    /// Нажали на быстрый ряд, плашку «Забрать» или дверь. `false` — мимо них, место достанется
+    /// лапам. Дверь открывают палец и правая кнопка (`second`), левая её копает.
     pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
+        if PHONE && self.on_plate(at) {
+            self.take = true;
+            return true;
+        }
         let Some(slot) = self.slot_at(at) else {
             return (second || PHONE) && self.use_door(at, false);
         };
@@ -197,12 +216,17 @@ impl Scene {
             jump: held(Action::Jump),
             sprint: held(Action::Sprint),
         };
+        self.pointer = press.at;
+        // Палец поворачивает постройку и с киркой в лапе.
+        let turns = PHONE && self.pointed().is_some_and(Building::turns);
+        let build = self.tool == Tool::Build || turns;
         let hands = Hands {
             at: self.under(press.at),
-            dig: press.main && self.tool == Tool::Dig,
-            place: press.second || press.main && self.tool == Tool::Build,
+            dig: press.main && !build,
+            place: press.second || press.main && build,
         };
-        self.world.play(Input { keys, hands });
+        let take = held(Action::Take) || std::mem::take(&mut self.take);
+        self.world.play(Input { keys, hands, take });
         if self.world.hero.is_dead() {
             self.world.respawn();
             self.say("Котик проснулся дома");
@@ -210,7 +234,7 @@ impl Scene {
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
         if let Some(words) = self.news() {
-            self.say(words);
+            self.say(&words);
         }
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

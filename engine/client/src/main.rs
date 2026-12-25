@@ -60,6 +60,7 @@ impl Client {
             Some('\r') => Action::Enter,
             Some(' ') => Action::Jump,
             Some('E') => Action::Use,
+            Some('X') => Action::Take,
             Some('Q') => Action::Place,
             Some('S') => Action::Save,
             Some('M') => Action::Atlas,

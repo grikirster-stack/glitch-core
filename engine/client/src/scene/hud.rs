@@ -1,17 +1,20 @@
-//! Поверх мира: быстрый ряд, здоровье, воздух, прицел и строка, которая отвечает игроку.
+//! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки и строка, которая
+//! отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
 use super::{Scene, FRAME};
 use crate::{
     render::{blend, Canvas},
-    text,
+    text, PHONE,
 };
 use mur_glitch_core::{
     art::SIZE,
     canvas::Rect,
+    catalog::Place,
     drops,
     hero::MAX_AIR,
     inventory::Stack,
     paws::{self, Refusal},
+    world::{Denial, Taken},
 };
 
 const PLATE: u32 = 0x221a20;
@@ -24,7 +27,7 @@ const HAZARD: u32 = 0xe3b341;
 /// Плашка чуть прозрачна.
 const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 
-/// Почему ничего не вышло, словами игры.
+/// Почему ничего не вышло, словами игры. Длиннее 45 букв не влезет между кнопками.
 pub(super) fn refusal(why: Refusal) -> &'static str {
     match why {
         Refusal::Far => "Далеко",
@@ -39,6 +42,21 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
         Refusal::NoRoom => "Сюда воду не вылить: клетка занята",
         Refusal::Full => "Котик сыт, здоровье полное",
         Refusal::Blocked => "",
+    }
+}
+
+/// То же о постройке.
+fn denial(why: Denial) -> &'static str {
+    match why {
+        Denial::Busy => "Сюда нельзя поставить",
+        Denial::Wet => "В воде и в лаве постройка не стоит",
+        Denial::Cramped => "Тут тесно: нужно пустое место",
+        Denial::Soil => "Росток света сажают на траву или землю",
+        Denial::Permanent => "Это постройка базы, её не трогают",
+        Denial::Kept => "Это штука соседа, её можно только крутить",
+        Denial::NotEmpty => "Сундук не пуст",
+        Denial::Shared => "Доска порта общая, её не забрать",
+        Denial::Unready => "Эта постройка пока не работает",
     }
 }
 
@@ -58,19 +76,59 @@ impl Scene {
         })
     }
 
-    /// Что сказать игроку о прошедшем шаге.
-    pub(super) fn news(&self) -> Option<&'static str> {
-        let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
-        if self.world.drops.events.iter().any(full) {
-            return Some("Рюкзак полон");
-        }
-        self.world.paws.events.iter().find_map(|event| match event {
-            paws::Event::Refused { why, .. } => {
-                Some(refusal(*why)).filter(|words| !words.is_empty())
-            }
-            paws::Event::Foreign { .. } => Some("Постройки пока не ставятся"),
-            _ => None,
+    /// Плашка постройки, на которую показывают: место в кадре и надпись. Её может нажать палец.
+    fn plate(&self) -> Option<([i32; 4], String)> {
+        let building = self.pointed().filter(|building| !building.permanent)?;
+        let name = self.world.catalog.item_name(building.kind.item()?);
+        let (words, tall) = if PHONE {
+            (format!("Забрать: {name}"), 26)
+        } else {
+            (format!("{name}. X - забрать"), 13)
+        };
+        let (_, top, _) = self.slot(0);
+        let wide = text::width(&words, 1) + tall;
+        Some(([(FRAME.0 - wide) / 2, top - 17 - tall, wide, tall], words))
+    }
+
+    pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
+        self.plate().is_some_and(|([x, y, wide, tall], _)| {
+            (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
         })
+    }
+
+    /// Что сказать игроку о прошедшем шаге.
+    pub(super) fn news(&self) -> Option<String> {
+        let world = &self.world;
+        if let Some(Taken {
+            item,
+            lens,
+            dropped,
+        }) = world.taken
+        {
+            let name = world.catalog.item_name(item);
+            let lens = if lens { " и линза" } else { "" };
+            return Some(if dropped {
+                format!("Рюкзак полон: {name}{lens} у ног")
+            } else {
+                format!("Забрано: {name}{lens}")
+            });
+        }
+        let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
+        let words = if let Some(why) = world.denied {
+            denial(why)
+        } else if world.drops.events.iter().any(full) {
+            "Рюкзак полон"
+        } else {
+            world.paws.events.iter().find_map(|event| match *event {
+                paws::Event::Refused { why, .. } => Some(refusal(why)),
+                paws::Event::Foreign { item, .. } => {
+                    let place = world.catalog.item(item).place;
+                    (!matches!(place, Place::Machine(_))).then_some("Это пока не работает")
+                }
+                _ => None,
+            })?
+        };
+        Some(words.to_owned()).filter(|words| !words.is_empty())
     }
 
     pub(super) fn draw_hud(&self, canvas: &mut Canvas) {
@@ -78,6 +136,11 @@ impl Scene {
         self.draw_life(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
+        }
+        if let Some(([x, y, wide, tall], words)) = self.plate() {
+            let area = Rect::new(x as f32, y as f32, wide as f32, tall as f32);
+            canvas.fill(area, VEIL, (0, 0));
+            canvas.label(x + tall / 2, y + tall / 2 - 3, 1, &words, CHOSEN);
         }
         let (words, left) = &self.notice;
         if *left > 0. && !words.is_empty() {

@@ -17,6 +17,8 @@ const FRAMES: usize = 60;
 /// Чисел на кадр в записи ввода и в записи ответов.
 const ASKED: usize = 5;
 const TOLD: usize = 12;
+/// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки.
+const TAKEN: usize = 7;
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/play.bin");
@@ -27,7 +29,7 @@ fn main() {
     let rooms = dump.list("rooms");
     let (mut failures, mut frames) = (0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
-    let mut events = [0; 6];
+    let mut events = [0; TAKEN + 1];
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -46,16 +48,14 @@ fn main() {
                 slowest = slowest.max(time);
                 frames += 1;
                 // Куда подпрыгнула новая вещь, в игре решает случай. Берём, как вышло там.
-                let dropped = |event: &&Event| matches!(event, Event::Dropped { .. });
-                let fresh = world.paws.events.iter().filter(dropped).count();
-                let first = world.drops.list.len() - fresh;
-                for drop in &mut world.drops.list[first..] {
+                for drop in world.drops.list.iter_mut().filter(|drop| drop.age == 0.0) {
                     let &[x, y] = tosses.next().expect("в игре выпало меньше вещей");
                     drop.velocity = Vec2::new(x, y);
                 }
                 for event in &world.paws.events {
-                    events[kind(event)] += 1;
+                    events[kind(event, world.denied.is_some())] += 1;
                 }
+                events[TAKEN] += usize::from(world.taken.is_some());
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
                 if godot != rust {
@@ -77,11 +77,11 @@ fn main() {
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
-    let [struck, broken, dropped, used, foreign, refused] = events;
+    let [struck, broken, dropped, used, refused, built, turned, taken] = events;
     println!(
         "Godot и Rust сыграли одинаково. Комнат {}, кадров {frames}: ударов {struck}, выкопано \
-         {broken}, выпало {dropped}, поставлено и съедено {used}, отказов {refused}, чужих вещей \
-         {foreign}",
+         {broken}, выпало {dropped}, поставлено блоков и съедено {used}, отказов {refused}, \
+         построек поставлено {built}, повёрнуто {turned}, забрано {taken}",
         rooms.len()
     );
     println!(
@@ -119,6 +119,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
             dig: on(6),
             place: on(7),
         },
+        take: on(8),
     }
 }
 
@@ -157,13 +158,16 @@ fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
     parts
 }
 
-fn kind(event: &Event) -> usize {
+/// Место события в счёте. `denied` — постройка не далась.
+fn kind(event: &Event, denied: bool) -> usize {
     match event {
         Event::Struck { .. } => 0,
         Event::Broken { .. } => 1,
         Event::Dropped { .. } => 2,
         Event::Used { .. } => 3,
-        Event::Foreign { .. } => 4,
-        Event::Refused { .. } => 5,
+        Event::Foreign { .. } | Event::Turned { .. } if denied => 4,
+        Event::Refused { .. } => 4,
+        Event::Foreign { .. } => 5,
+        Event::Turned { .. } => 6,
     }
 }
