@@ -7,6 +7,7 @@ extends ScenarioBase
 ##  * сундук ушедшей хозяйки не отдаёт вещи чужим постройкам: раздатчик, горелка, огонёк, пресс,
 ##    тележка, заводной котик, кормушка, прилавок, верстак, почтовая площадка и склад котолёта;
 ##    её собственные постройки и постройки без отметки работают, как раньше;
+##  * обменом стопок взять из него тоже нельзя — ни другую вещь, ни семечко с другой памятью;
 ##  * раздатчик и тележка говорят почему (подсказка, подпись над работником, запись сети), а
 ##    тому, кто поставил постройку, — строка в ленту, один раз;
 ##  * тележка и заводной котик хозяйки груз из её сундука возят только в её же постройки: чужой
@@ -71,6 +72,7 @@ func run() -> void:
 	player.nick = "Борис"
 	await wait(0.3)
 	_stamps()
+	_hands()
 	_dispenser()
 	_fuel()
 	_press()
@@ -190,6 +192,38 @@ func _stamps() -> void:
 	cart.owner_uid = -1
 	ok("место, ставшее ничьим, помнит, кто его ставил", NetLapse.owner_of(cart) < 0 and NetLapse.keeper_of(cart) == ANNA)
 	_drop([_c(30), _c(31), _c(32), _c(33)])
+
+
+# ------------------------------------------------------------------ ЛАПЫ
+
+## Команда клиента «положить с обменом» (InvOps, MOVE_SWAP) в запертый сундук: положить к такой же стопке
+## можно, а обмен вынес бы чужое — и другую вещь, и семечко с другой памятью.
+func _hands() -> void:
+	var tree: int = Dna.with_coat(Dna.from_patch(Atelier.guide_cells(0)), 0)
+	var chest: Chest = _place("Chest", _c(40), ANNA) as Chest
+	chest.slots[0] = ItemStack.new(IDs.I.SEED_APPLE, 3, tree)
+	chest.slots[1] = ItemStack.new(IDs.I.COAL, 3)
+	var at: Vector2 = player.global_position
+	player.global_position = chest.global_position
+	var bag: Array = player.inv.slots
+	var kept: ItemStack = bag[0]
+	var ops: InvOps = InvOps.new()
+	var put: Callable = func(stack: ItemStack, cell: int) -> bool:
+		bag[0] = stack
+		return bool(ops._exec_move(player, NetCodec.InvOp.MOVE, {"from": NetCodec.Box.INV, "fslot": 0,
+				"to": NetCodec.Box.CHEST, "tslot": cell, "id": stack.id, "n": stack.count,
+				"flags": NetCodec.MOVE_SWAP, "cell": InvOps.cell_of(chest)})["ok"])
+	var plain: bool = put.call(ItemStack.new(IDs.I.SEED_APPLE, 2), 0)
+	var other: bool = put.call(ItemStack.new(IDs.I.SEED_APPLE, 2), 1)
+	ok("обменом из запертого сундука не взять ни другую вещь, ни семечко с другой памятью", not plain and not other
+			and chest.slots[0].count == 3 and chest.slots[0].dna == tree and chest.slots[1].id == IDs.I.COAL,
+			"%s; %s" % [chest.slots[0], chest.slots[1]])
+	ok("к такому же семечку положить можно", put.call(ItemStack.new(IDs.I.SEED_APPLE, 2, tree), 0)
+			and chest.slots[0].count == 5 and bag[0].is_empty(), str(chest.slots[0]))
+	ops.free()
+	bag[0] = kept
+	player.global_position = at
+	_drop([_c(40)])
 
 
 # ------------------------------------------------------------------ РАЗДАТЧИК
