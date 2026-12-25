@@ -2089,6 +2089,10 @@ func card(always: bool = false) -> Dictionary:
 	if not scheme.is_empty():
 		store_step = int(scheme["item"])
 		return scheme
+	# Двор зарабатывает: на ярмарку и на учёбу зовут на минуту раз в день, чем бы ни был занят хозяин.
+	var call: Dictionary = FarmGoal.early(Game.player)
+	if not call.is_empty():
+		return call
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.
@@ -2117,14 +2121,14 @@ func card(always: bool = false) -> Dictionary:
 				var farm_step: Dictionary = _farm_beside("cargo|" + tb, _cargo_gathered())
 				if not farm_step.is_empty():
 					return farm_step
-				var send: Dictionary = _send_card(title) if _cargo_idle() >= CARGO_REMIND else {}
+				var send: Dictionary = _send_card() if _cargo_idle() >= CARGO_REMIND else {}
 				if not send.is_empty():
 					return send
 				if not _cargo_waits():
 					var parcel: Dictionary = CargoBuy.card(self, pick, _cargo_idle(), title)
 					return parcel if not parcel.is_empty() else _cargo_card(pick, title)
 			else:
-				var ship: Dictionary = _send_card(title)
+				var ship: Dictionary = _send_card()
 				if not ship.is_empty():
 					return ship
 		var bag: String = _cargo_in_bag()
@@ -2438,7 +2442,7 @@ func _cargo_card(item: int, title: String) -> Dictionary:
 
 ## Склад далеко, а рядом свой сундук, и с ним и рюкзаком закрывается хотя бы одна строка груза: карточка зовёт
 ## к сундуку, а не к доске — оттуда груз уедет сам. {} — нести к доске (она близко, такого сундука нет).
-func _send_card(title: String) -> Dictionary:
+func _send_card() -> Dictionary:
 	var hero = Game.player
 	if hero == null or not is_instance_valid(hero) or hero.inv == null:
 		return {}
@@ -2452,18 +2456,19 @@ func _send_card(title: String) -> Dictionary:
 		if far >= best_far:
 			continue
 		var box := World.machines[c] as Chest
-		if cargo_source(box, hero) and _cargo_closes(box):
+		if cargo_source(box, hero) and cargo_closes(box):
 			best = box
 			best_far = far
 	if best == null:
 		return {}
 	return {"text": "Отправь груз на склад", "have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1),   # i18n: таблица
-			"counter": Tr.s("Груз"), "icon": _missing_icon(), "at": World.cell_to_world(best.cell), "title": title,
+			"counter": Tr.s("Груз"), "icon": _missing_icon(), "at": World.cell_to_world(best.cell),
+			"title": "Открой сундук — там жёлтая кнопка", "send": true,   # i18n: таблица
 			"detail": Tr.s("Открой сундук: кнопка «Груз на склад» · %s") % cargo_words([best])}
 
 
 ## Закроет ли строку груза то, что лежит в сундуке box и в рюкзаке вместе.
-func _cargo_closes(box: Chest) -> bool:
+func cargo_closes(box: Chest) -> bool:
 	for id in cargo_need:
 		var short: int = int(cargo_need[id]) - int(cargo_have.get(id, 0))
 		if short > 0 and _in_bag(int(id)) + _in_box(box, int(id)) >= short:

@@ -806,7 +806,8 @@ static func sold_in(only: String, biome: String) -> bool:
 ## второй покупатель (STOCK_EVERY) ищет товар из запаса. Если на полке нет товара точно
 ## на его бюджет, берёт самый дорогой из доступных дешевле: рост звёзд не отменяет сбыт
 ## обычных товаров. Остальные заказы по-прежнему дают повод вырастить новую цепочку.
-## Пустой stock — план как раньше. Товары «с полки» (SHELF_ONLY) без запаса не спрашивают, кроме
+## У покупателя кошелёк на две рыбки, а товара мастера на полке нет — он берёт двойную порцию
+## урожая (_stock_offers): за плод та же цена. Пустой stock — план как раньше. Товары «с полки» (SHELF_ONLY) без запаса не спрашивают, кроме
 ## open — тех, что хозяину уже под силу (Stall.open_goods: своя каучуковая роща).
 static func make_plan(seed: int, star_count: int, biome: String, stock: Dictionary = {}, open: Array = []) -> Array:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -847,7 +848,10 @@ static func make_plan(seed: int, star_count: int, biome: String, stock: Dictiona
 	return out
 
 
-## Из оставшегося запаса — полные заказы по наибольшей цене не выше бюджета покупателя.
+## Из оставшегося запаса — полные заказы по наибольшей цене не выше бюджета покупателя. Дешевле бюджета
+## и это урожай — двойная порция за двойную цену, если её хватает. Игра ребёнка 25.12.2026: на четвёртой
+## звезде трое из четырёх приходят с двумя рыбками, а с яблок оставляли по одной — как с камня, и семь
+## корзин с тысячей плодов ничего к выручке не прибавляли. Камень и уголь порцией не берут.
 static func _stock_offers(pool: Array, left: Dictionary, used: Dictionary, budget: int) -> Array:
 	var offers: Array = []
 	var best_price: int = 0
@@ -862,7 +866,21 @@ static func _stock_offers(pool: Array, left: Dictionary, used: Dictionary, budge
 			offers.clear()
 			best_price = price
 		offers.append(goods_row)
-	return offers
+	if best_price <= 0 or best_price * 2 > budget:
+		return offers
+	var doubled: Array = []
+	for goods_row in offers:
+		if is_harvest(int(goods_row[0])) and int(left.get(int(goods_row[0]), 0)) >= int(goods_row[1]) * 2:
+			doubled.append([goods_row[0], int(goods_row[1]) * 2, int(goods_row[2]) * 2])
+	return doubled if not doubled.is_empty() else offers
+
+
+## Растёт ли предмет id на растении: плод, цветок, молоко.
+static func is_harvest(id: int) -> bool:
+	for info in Plant.KINDS.values():
+		if int(info["item"]) == id:
+			return true
+	return false
 
 
 ## Товар id в краю biome — «с полки»: за ним приходят, только когда он лежит в сундуках.

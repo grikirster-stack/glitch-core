@@ -11199,8 +11199,10 @@ msgstr "por %s"
 
 #: scripts/entities/player.gd
 #: scripts/machines/pylon.gd
+#: scripts/machines/stall.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/graves.gd
 msgid "клетка"
 msgid_plural "клеток"
@@ -13688,6 +13690,10 @@ msgid "[E] — просят: %s"
 msgstr "[E] — pedem: %s"
 
 #: scripts/machines/stall.gd
+msgid "[E] — урожай далеко: %d %s, а надо до %d"
+msgstr "[E] — colheita longe: %d %s, máximo %d"
+
+#: scripts/machines/stall.gd
 msgid "[E] — что спросят завтра"
 msgstr "[E] — o que vão pedir amanhã"
 
@@ -13804,6 +13810,11 @@ msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
 msgstr "Sequência de %d! Suas vendas ×2, as do vendedor ×1,5."
 
 #: scripts/machines/stall.gd
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "Dica: %s."
+
+#: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
 msgstr "Na barraca está %s: pede %s."
 
@@ -13822,6 +13833,10 @@ msgstr "Esta é a barraca do gatinho %s"
 #: scripts/machines/stall.gd
 msgid "в полтора раза больше"
 msgstr "uma vez e meia mais"
+
+#: scripts/machines/stall.gd
+msgid "урожай лежит далеко, прилавок его не видит. Сними прилавок и поставь рядом с ящиком урожая"
+msgstr "a colheita está longe e a barraca não a vê. Recolha a barraca e ponha ao lado da caixa da colheita"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -14546,10 +14561,6 @@ msgstr "%s: lugar livre. Um trabalhador vem sozinho quando aparecer trabalho aqu
 #: scripts/machines/workplace.gd
 msgid "{кто} {что}"
 msgstr "{кто} {что}"
-
-#: scripts/machines/workplace.gd
-msgid "Совет: %s."
-msgstr "Dica: %s."
 
 #: scripts/machines/workplace.gd
 msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d), руды хватает. Рюкзак, раздел «Хозяйство»; сундук поставь не дальше %d клеток."
@@ -17251,6 +17262,10 @@ msgid "[E] — выйти · прыжок — выпрыгнуть"
 msgstr "[E] — sair · pulo — pular fora"
 
 #: scripts/ui/hud.gd
+msgid "[E] — груз на склад"
+msgstr "[E] — enviar carga"
+
+#: scripts/ui/hud.gd
 msgid "[E] — домой"
 msgstr "[E] — para casa"
 
@@ -17317,6 +17332,10 @@ msgstr "[E] — abrir o baú"
 #: scripts/ui/hud.gd
 msgid "[E] — открыть сундук · [X] — забрать"
 msgstr "[E] — abrir o baú · [X] — pegar"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть сундук: груз на склад"
+msgstr "[E] — abrir o baú: enviar carga"
 
 #: scripts/ui/hud.gd
 msgid "[E] — открыть. Пустой можно забрать"
@@ -17913,6 +17932,10 @@ msgstr "NOITE %d s"
 #: scripts/ui/hud.gd
 msgid "НОЧЬ ЧЕРЕЗ %d с"
 msgstr "NOITE EM %d s"
+
+#: scripts/ui/hud.gd
+msgid "Нажми [J] или на карточку"
+msgstr "Aperte [J] ou o cartão"
 
 #: scripts/ui/hud.gd
 msgid "Накопай руды"
@@ -25535,6 +25558,10 @@ msgid "Двух хватит — дальше рыба разведётся са
 msgstr "Dois bastam — depois eles se multiplicam sozinhos"
 
 #: scripts/world/farm_goal.gd
+msgid "До урожая %d %s, а прилавок достаёт на %d. Перенеси его к ящику"
+msgstr "A colheita está a %d %s e a barraca alcança %d. Leve-a para perto da caixa"
+
+#: scripts/world/farm_goal.gd
 msgid "Добудь железную руду"
 msgstr "Consiga minério de ferro"
 
@@ -25578,6 +25605,10 @@ msgstr "Cave pedra"
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"
 msgstr "Ensine um trabalhador"
+
+#: scripts/world/farm_goal.gd
+msgid "Не дальше %d клеток от ящика — и покупатели спросят плоды"
+msgstr "A até %d quadrados da caixa, os clientes vão pedir a colheita"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
@@ -25640,6 +25671,10 @@ msgid "Поставь прилавок у базы"
 msgstr "Ponha uma barraca na base"
 
 #: scripts/world/farm_goal.gd
+msgid "Поставь прилавок у урожая"
+msgstr "Ponha a barraca junto à colheita"
+
+#: scripts/world/farm_goal.gd
 msgid "Поставь сундук у верстака"
 msgstr "Ponha um baú perto da bancada"
 
@@ -25654,6 +25689,10 @@ msgstr "Ponha um baú perto do toco"
 #: scripts/world/farm_goal.gd
 msgid "Поставь удочку у озера"
 msgstr "Ponha uma vara perto do lago"
+
+#: scripts/world/farm_goal.gd
+msgid "Прилавок не видит урожай"
+msgstr "A barraca não vê a colheita"
 
 #: scripts/world/farm_goal.gd
 msgid "Пруд ждёт мальков"
@@ -25720,6 +25759,10 @@ msgstr "Faça um baú"
 #: scripts/world/farm_goal.gd
 msgid "Сделай удочку"
 msgstr "Faça uma vara"
+
+#: scripts/world/farm_goal.gd
+msgid "Сними прилавок"
+msgstr "Recolha a barraca"
 
 #: scripts/world/farm_goal.gd
 msgid "Собери брёвна"
@@ -27715,6 +27758,10 @@ msgstr "Libera a receita da barraca"
 #: scripts/world/voyage.gd
 msgid "Открой доску · %s"
 msgstr "Abra o quadro · %s"
+
+#: scripts/world/voyage.gd
+msgid "Открой сундук — там жёлтая кнопка"
+msgstr "Abra o baú: há um botão amarelo"
 
 #: scripts/world/voyage.gd
 msgid "Открой сундук: кнопка «Груз на склад» · %s"

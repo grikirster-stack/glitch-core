@@ -894,7 +894,7 @@ func toggle_journal() -> void:
 		return
 	if journal.visible:
 		journal.close()
-	else:
+	elif hud == null or not hud.open_card_board():
 		panel.close()
 		schemes.close()
 		journal.open()

@@ -5,6 +5,8 @@ extends ScenarioBase
 ##  * двор за прошлую смену принёс три рыбки, груз стоит пять минут — «Соседи зовут на ярмарку»;
 ##    принёс две — не зовёт;
 ##  * тап открывает журнал на «Хозяйстве», где кнопка «Включить ярмарку», и больше карточка не зовёт;
+##  * застоя не ждёт: минута на траве — и зовёт, на минуту; под землёй молчит; [J] открывает то же, что тап
+##    (игра ребёнка 25.12.2026: груз всё время рос, и за девятнадцать дней карточка не позвала ни разу);
 ##  * не заинтересовала — через пять минут снова груз; раз в день и не больше трёх раз за игру,
 ##    после загрузки мира — тоже;
 ##  * участнику, в мире без ярмарки, в мире, где дворы входят сами, и в мастерской — молчит;
@@ -39,6 +41,7 @@ func run() -> void:
 	Game.fair_rule = Fair.Rule.OPEN
 	ok("склад стоит, на ярмарке нас нет", stood and Game.fair.available() and not Game.fair.takes_part(_uid))
 	_calls()
+	_busy()
 	_limits()
 	_silent()
 	_words()
@@ -83,6 +86,40 @@ func _calls() -> void:
 	Game.day_number += 1
 	_yard(3, false)
 	ok("и больше не зовёт", not _wait_card(), _seen())
+
+
+## Груз растёт, хозяин занят — приглашение приходит всё равно.
+func _busy() -> void:
+	var here: Vector2 = player.global_position
+	_yard(3)
+	_look()
+	Game.game_time += FarmGoal.EARLY_WAIT - 5.0
+	ok("меньше минуты — груз", not _look(), _seen())
+	var x: int = World.world_to_cell(here).x
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] + FarmGoal.EARLY_DEEP + 2))
+	Game.game_time += 10.0
+	ok("под землёй не отвлекает", not _look(), _seen())
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	var night: float = Game.time_of_day
+	Game.time_of_day = 0.9
+	ok("ночью — тоже", Game.is_night() and not _look(), _seen())
+	Game.time_of_day = night
+	ok("наверху — зовёт, застоя не ждёт", _look(), _seen())
+	ok("под названием — что нажать", _hud._voyage_caption().contains("[J]"), _hud._voyage_caption())
+	Game.game_time += FarmGoal.EARLY_SEC + 1.0
+	ok("через минуту — снова груз", not _look(), _seen())
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	ok("в тот же день больше не отвлекает", not _look() and Farm.state(_uid)["fair_cards"] == 1, _seen())
+	Game.day_number += 1
+	_yard(3, false)
+	_look()
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	ok("назавтра зовёт снова", _look(), _seen())
+	UI.toggle_journal()
+	ok("[J] — журнал сразу на «Хозяйстве»", UI.journal.visible and UI.journal.page == JournalPanel.PAGE_FARM)
+	UI.journal.close()
+	ok("прочитал — снова груз", not _look(), _seen())
+	player.global_position = here
 
 
 func _limits() -> void:

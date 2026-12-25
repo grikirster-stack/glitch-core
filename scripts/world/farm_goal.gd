@@ -82,7 +82,15 @@ const CAMP_TERMINAL: int = -101
 const RUIN_TERMINAL: int = -102
 ## И приглашение на ярмарку: раз в день и не больше FAIR_TIMES раз за игру.
 const FAIR: int = -103
+## И прилавок, который не видит урожая (Stall.far_harvest): перенести его к ящику. Зовёт только early,
+## раз в день: в очередь построек это не входит — прилавок уже есть.
+const MOVE_SHOP: int = -8
 const FAIR_TIMES: int = 3
+## Ярмарка и учёба ждать пяти минут застоя не могут: у занятого ребёнка его не бывает (early). Сколько
+## секунд игры копить и сколько держать приглашение на карточке; глубже EARLY_DEEP клеток — не звать.
+const EARLY_WAIT: float = 60.0
+const EARLY_SEC: float = 60.0
+const EARLY_DEEP: int = 6
 const PUT: Dictionary = {
 	IDs.I.WORK_ROD: "Поставь удочку у озера",   # i18n: таблица
 	IDs.I.STALL: "Поставь прилавок у базы",   # i18n: таблица
@@ -116,6 +124,15 @@ static var _side_what: String = ""
 static var _side_wait: Array = []
 static var _side: bool = false
 static var _side_key: String = ""
+## Приглашение вне очереди (early): что зовёт, с какого времени игры ждёт или стоит, день прошлого зова
+## на учёбу.
+static var _early: int = IDs.I.NONE
+static var _early_from: float = -1.0
+static var _school_day: int = -1
+## День прошлого зова перенести прилавок, где ящик с урожаем, и снят ли прилавок по этому зову.
+static var _shop_day: int = -1
+static var _shop_at: Vector2 = Vector2.INF
+static var _shop_taken: bool = false
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -127,6 +144,12 @@ static func reset() -> void:
 	_offer_turn = 0
 	_side_what = ""
 	_side_reset()
+	_early = IDs.I.NONE
+	_early_from = -1.0
+	_school_day = -1
+	_shop_day = -1
+	_shop_at = Vector2.INF
+	_shop_taken = false
 	SchemeGoal.reset()
 
 
@@ -134,6 +157,59 @@ static func _side_reset() -> void:
 	_side_wait.clear()
 	_side = false
 	_side_key = ""
+
+
+## Позвать на ярмарку, на учёбу работника или к прилавку, который не видит урожая, не дожидаясь застоя: раз в день каждое, на минуту. Игра
+## ребёнка 25.12.2026: двор девятнадцать дней приносил рыбки, в копилках лежало 58, а карточка не позвала
+## ни разу — он всё время что-нибудь собирал, и пять минут без прибавки груза не набирались. Ночью и под
+## землёй молчит. {} — звать не с чем.
+static func early(p) -> Dictionary:
+	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
+		return {}
+	var now: float = Game.game_time
+	if _early != IDs.I.NONE:
+		if now >= _early_from and now - _early_from < EARLY_SEC and not _has_early(p, _early):
+			var step: Dictionary = _first_step(p, _early)
+			if not step.is_empty():
+				return step
+		_early = IDs.I.NONE
+		_early_from = -1.0
+		return {}
+	var what: int = IDs.I.NONE
+	if _shop_day != Game.day_number and not _shop_step(p).is_empty():
+		what = MOVE_SHOP
+	elif _fair_turn(p):
+		what = FAIR
+	elif _school_day != Game.day_number and not _school_step(p).is_empty():
+		what = SCHOOL
+	if what == IDs.I.NONE:
+		_early_from = -1.0
+		return {}
+	if _early_from < 0.0 or now < _early_from:
+		_early_from = now
+	if now - _early_from < EARLY_WAIT or Game.is_night() \
+			or _depth(World.world_to_cell(p.global_position)) > EARLY_DEEP:
+		return {}
+	_early = what
+	_early_from = now
+	if what == FAIR:
+		_fair_called(p)
+	elif what == MOVE_SHOP:
+		_shop_day = Game.day_number
+	else:
+		_school_day = Game.day_number
+	return _first_step(p, what)
+
+
+## Приглашение уже ни к чему: на ярмарку вступили.
+static func _has_early(p, what: int) -> bool:
+	return what == FAIR and _has_place(p, FAIR)
+
+
+static func _fair_called(p) -> void:
+	var st: Dictionary = Farm.state(WormPets.uid_of(p))
+	st["fair_cards"] = int(st["fair_cards"]) + 1
+	st["fair_card_day"] = Game.day_number
 
 
 ## Шаг к доске склада стоит на месте KEEP_SEC секунд: предложить герою p следующую постройку
@@ -225,9 +301,7 @@ static func _pick(p) -> int:
 			continue
 		if not _has_place(p, item) and not _first_step(p, item).is_empty():
 			if item == FAIR:
-				var st: Dictionary = Farm.state(WormPets.uid_of(p))
-				st["fair_cards"] = int(st["fair_cards"]) + 1
-				st["fair_card_day"] = Game.day_number
+				_fair_called(p)
 			return item
 	return IDs.I.NONE
 
@@ -273,6 +347,8 @@ static func _first_step(p, item: int) -> Dictionary:
 		return _read_step(item)
 	if item == SCHOOL:
 		return _school_step(p)
+	if item == MOVE_SHOP:
+		return _shop_step(p)
 	if item == FAIR:
 		return {"item": IDs.I.NONE, "text": "Соседи зовут на ярмарку", "title": "Ярмарка соседей", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
 				"at": Vector2.INF, "done": 0, "board": "fair",
@@ -322,6 +398,32 @@ static func _school_step(p) -> Dictionary:
 			"at": Vector2.INF, "done": 0, "board": "teach", "detail": "%s · %s" % [Tr.s("Нажми на карточку"), gain]}
 
 
+## Прилавок далеко от урожая: снять его и поставить у ящика. Снял — минута начинается заново: карточка
+## ведёт поставить. {} — прилавок урожай видит или его нет.
+static func _shop_step(p) -> Dictionary:
+	var out: Dictionary = {"item": IDs.I.NONE, "title": "Прилавок не видит урожай", "icon": IDs.I.STALL, "done": 0}   # i18n: таблица
+	var shops: Array = (FarmBoard.own(p)["stalls"] as Array).filter(func(m) -> bool: return m.why != Stall.Why.SPARE)
+	if not shops.is_empty():
+		var shop: Stall = shops[0]
+		var box: Chest = shop.far_harvest()
+		_shop_taken = false
+		if box == null:
+			_shop_at = Vector2.INF
+			return {}
+		_shop_at = box.global_position
+		var away: int = Stall.cells_to(shop.cell, box.cell)
+		return out.merged({"text": "Сними прилавок", "at": shop.global_position,   # i18n: таблица
+				"detail": Tr.s("До урожая %d %s, а прилавок достаёт на %d. Перенеси его к ящику") % [
+						away, Tr.n(away, ["клетка", "клетки", "клеток"]), Balance.WORK_CHEST_CELLS]})
+	if _early != MOVE_SHOP or _shop_at == Vector2.INF or p.inv.count_of(IDs.I.STALL) <= 0:
+		return {}
+	if not _shop_taken:
+		_shop_taken = true
+		_early_from = Game.game_time
+	return out.merged({"text": "Поставь прилавок у урожая", "at": _shop_at, "done": 1,   # i18n: таблица
+			"detail": Tr.s("Не дальше %d клеток от ящика — и покупатели спросят плоды") % Balance.WORK_CHEST_CELLS})
+
+
 ## Можно ли звать героя p на ярмарку: в неё вступают по желанию (Rule.OPEN), двор за прошлую смену сам
 ## принёс, сколько нужно (как у строки NeighborFair.invite_line), а хозяин ещё не вошёл. Дворы и книгу
 ## рыбок знает хост: у клиента сети карточка молчит.
@@ -348,6 +450,9 @@ static func fair_opened(p) -> void:
 	if _offer == FAIR:
 		_offer_turn = START.find(FAIR) + 1
 		_offer = IDs.I.NONE
+	if _early == FAIR:
+		_early = IDs.I.NONE
+		_early_from = -1.0
 
 
 ## Рецепт прилавка закрыт, пока жителям никто не помог, а сказать об этом было некому: в записи игры

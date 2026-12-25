@@ -116,6 +116,7 @@ const HINT_BEACON_WAIT: String = "Рано запускать — ядро на 
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"   # i18n: таблица
 const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"   # i18n: таблица
 const HINT_CHEST: String = "[E] — открыть сундук"   # i18n: таблица
+const HINT_CHEST_CARGO: String = "[E] — открыть сундук: груз на склад"   # i18n: таблица
 ## Сундук, который помяли тени: чем его чинят. Камень в лапе — и та же плашка зовёт «починить».
 const HINT_CHEST_DENTED: String = "Сундук помят: возьми в лапу камень · [E] — открыть"   # i18n: таблица
 ## Дверь — цель E (Player.ET_DOOR): раньше подсказки у неё не было, и что дверь открывается
@@ -277,6 +278,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BEACON_ARCS: "Не хватает дуг",
 	HINT_BEACON_HOLD: "Отсчёт идёт",
 	HINT_CHEST: "[E] — открыть сундук",
+	HINT_CHEST_CARGO: "[E] — груз на склад",
 	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL_FIXED,
 	HINT_BURNER_FUEL_PICK: TOUCH_BURNER_FUEL,
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
@@ -687,6 +689,7 @@ var _card_recipe: bool = false
 var _card_make: int = 0        ## чей рецепт открыть тапом (0 — предмета на карточке)
 var _card_scheme: int = -1     ## какую страницу тетради схем открыть тапом (−1 — никакой)
 var _card_board: String = ""   ## на какой кнопке доски хозяйства открыть журнал тапом ("" — ни на какой)
+var _card_send: bool = false   ## карточка зовёт отправить груз из сундука card_at
 ## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
 ## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
@@ -1648,6 +1651,9 @@ func _hint_for(_pos: Vector2) -> String:
 			return _pickup_with(tr(HINT_CHEST_DENTED), tg["node"]) if UI.touch_on else tr(HINT_CHEST_DENTED)
 		if _can_show_pickup(tg["node"]):
 			return tr(HINT_CHEST_PICKUP)
+		# Карточка «Отправь груз на склад» привела сюда: пустой прицел с её строкой у сундука кончается.
+		if _card_send and _voyage_leads() and card_at == World.cell_to_world((tg["node"] as Chest).cell):
+			return tr(HINT_CHEST_CARGO)
 		# Телефон: свой сундук с вещами — кнопки «Забрать» нет, пока он не пуст; говорим об этом.
 		return tr(TOUCH_CHEST_FULL if UI.touch_on and _pickup_when_empty(tg["node"]) else HINT_CHEST)
 	if kind == player.ET_BED:
@@ -2283,6 +2289,7 @@ func _set_voyage_card(always: bool) -> bool:
 	if not _cards_off():
 		_card_scheme = int(c.get("scheme", -1))
 		_card_board = String(c.get("board", ""))
+		_card_send = bool(c.get("send", false))
 	return true
 
 
@@ -2876,6 +2883,7 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 	_card_make = 0
 	_card_scheme = -1
 	_card_board = ""
+	_card_send = false
 	_card_recipe = text.begins_with("Сделай")   # i18n: нет — сверка с ключом карточки
 	if Game.creative:
 		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
@@ -3069,10 +3077,7 @@ func _on_card_input(event: InputEvent) -> void:
 	# «Научи работника» и «Соседи зовут на ярмарку»: тап открывает доску хозяйства на нужной кнопке.
 	if _card_board != "" and player != null:
 		_card_hit.accept_event()
-		if _card_board == "fair":
-			FarmGoal.fair_opened(player)
-		UI.open_farm_page()
-		UI.journal.show_farm_row(_card_board)
+		open_card_board()
 		return
 	if card_at == Vector2.INF or player == null or player.camera == null:
 		return
@@ -3089,6 +3094,19 @@ func _on_card_input(event: InputEvent) -> void:
 	cam.position_smoothing_enabled = false
 	cam.position = _card_cam_aim
 	cam.position_smoothing_enabled = smooth
+
+
+## Карточка зовёт на доску хозяйства: открыть журнал на нужной кнопке — тапом по карточке или [J]
+## (UI.toggle_journal). false — карточка о другом.
+func open_card_board() -> bool:
+	if _card_board == "" or player == null or not _voyage_leads():
+		return false
+	var row: String = _card_board
+	if row == "fair":
+		FarmGoal.fair_opened(player)
+	UI.open_farm_page()
+	UI.journal.show_farm_row(row)
+	return true
 
 
 ## Сценарий кончился посреди показа: камера и флаги не должны утечь в следующий.
@@ -7271,6 +7289,8 @@ func _card_width() -> float:
 
 
 func _voyage_caption() -> String:
+	if _card_board != "":
+		return device_words(tr("Нажми [J] или на карточку"))
 	if card_need > 1:
 		return "%s · %s" % [_voyage_progress(), tracker_title]
 	return tracker_title
