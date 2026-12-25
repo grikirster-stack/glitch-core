@@ -15,6 +15,8 @@ extends RefCounted
 ##
 ## Лавки других краёв (#1328): в Снегу у кузнеца Рыжика — лавка курорта ("counter_snow"). Устроена
 ## так же, только стоит в срубе жителя (HouseInterior.counters_of) и труд её товара — по Снегу.
+## Дома, в Мурграде, — лавка разведчика Уголька ("counter_home", #1877): рыбкам есть куда деться и
+## до первого полёта; на рассвете о ней говорит home_line.
 ##
 ## Цена (ADR-020): не меньше трёх цен труда в товаре (рыбка — около 15 секунд труда,
 ## docs/economy.md, § 1) и не меньше двух цен, которые за тот же товар дают покупатели у
@@ -48,10 +50,17 @@ const GOODS: Dictionary = {
 	# нарочно: их выдаёт прокат, рыбки за него — хозяину проката.
 	"counter_snow": [[IDs.I.SHAPER, 1, 4], [IDs.I.PYLON, 1, 5], [IDs.I.CABLE, 2, 5], [IDs.I.GONDOLA, 1, 7],
 			[IDs.I.SCOREBOARD, 1, 7]],
+	# Лавка разведчика (ADR-020 § 9, #1877): у Уголька в Мурграде — то, что он «принёс из похода»:
+	# игры для двора, свет и защита. Ничего из этого нет в других лавках.
+	"counter_home": [[IDs.I.BASKETBALL, 1, 3], [IDs.I.HOOP, 1, 3], [IDs.I.FLASHLIGHT, 1, 4], [IDs.I.CAT_BED, 1, 3],
+			[IDs.I.FLOWER_LAMP, 1, 3], [IDs.I.SIREN, 1, 6], [IDs.I.PHAROS, 1, 7]],
 }
 ## Край лавки: где считать труд её товара (ревизия экономики) — у лавок Города свой Город,
-## у лавки курорта — Снег. Нет в списке — Город.
-const KIND_BIOME: Dictionary = {"counter_snow": Biomes.SNOW}
+## у лавки курорта — Снег, у лавки разведчика — Мурград. Нет в списке — Город.
+const KIND_BIOME: Dictionary = {"counter_snow": Biomes.SNOW, "counter_home": Biomes.MEADOW}
+## Лавка разведчика: её прилавок — и цвет строки рассвета о ней (home_line).
+const HOME_COUNTER: String = "counter_home"
+const HOME_COLOR: Color = Color(0.62, 0.92, 0.74)
 
 ## Редкий товар (ADR-020 § 6, #1323): в смены 4, 8, 12… одна лавка — по кругу RARE_ORDER —
 ## кладёт на прилавок вместо товара дня свою редкость: [предмет, сколько, цена в рыбках]. Того, что
@@ -145,6 +154,23 @@ static func dawn_line(day: int) -> String:
 	return Tr.f("Сегодня {where} редкость: {what}!", _rare_words(day))
 
 
+## Строка рассвета дома, в Мурграде: что сегодня в лавке разведчика и почём (#1877). Говорит, только
+## когда рыбок в кошельке fish хватает: это приглашение, а не реклама. "" — рыбок мало, край другой,
+## глава кампании или домика разведчика нет.
+static func home_line(day: int, fish: int) -> String:
+	if World.biome != Biomes.MEADOW or Game.mission != null or WorldPack.active():
+		return ""
+	var deal: Array = offer(HOME_COUNTER, day)
+	if deal.is_empty() or fish < int(deal[2]):
+		return ""
+	for h in World.village_houses:
+		if HouseInterior.home_shop(h) == HOME_COUNTER:
+			return Tr.f("Лавка в Мурграде: сегодня {what} за {price}. Хозяин — {who}.", {
+				"what": ware_text(int(deal[0]), int(deal[1])), "price": price_text(int(deal[2])),
+				"who": Village.shown_name(h.owner_index())})
+	return ""
+
+
 ## Сделка по предмету id — в любой день: [предмет, сколько, цена, вещь]. [] — лавки такого
 ## не продают. Хост сверяет покупку клиента по ней: какой сегодня товар дня, клиент решил сам.
 static func deal_of(id: int) -> Array:
@@ -188,7 +214,7 @@ static func price_text(price: int) -> String:
 	return "%d %s" % [price, Tr.n(price, ["рыбку", "рыбки", "рыбок"])]
 
 
-## Дом с лавкой (Город котиков; в Снегу — кузница), в которой стоит герой p и где продают
+## Дом с лавкой (Город котиков; в Снегу — кузница, в Мурграде — нора разведчика), в которой стоит герой p и где продают
 ## предмет id (null — нет).
 ## И свой герой, и герой клиента у хоста — по дому, в который вошёл (Player.guest_house: у
 ## прокси он запомнен на входе, #1037). Прежде хост искал дом клиента по месту — среди всех,
@@ -203,8 +229,8 @@ static func shop_of(p, id: int) -> VillageHouse:
 	return null
 
 
-## В доме h стоит вещь kind: в Городе — по его делу (HouseInterior.TRADE_ITEMS), в Снегу у
-## кузнеца — прилавок лавки курорта (HouseInterior.counters_of).
+## В доме h стоит вещь kind: в Городе — по его делу (HouseInterior.TRADE_ITEMS), в других краях —
+## прилавок в доме жителя (HouseInterior.HOME_SHOPS).
 static func _has_counter(h: VillageHouse, kind: String) -> bool:
 	return HouseInterior.counters_of(h).has(kind)
 

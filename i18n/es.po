@@ -23705,6 +23705,10 @@ msgid "Завтра в Городе редкость: {what} — {where}."
 msgstr "Mañana hay una rareza en la Ciudad: {what} — {where}."
 
 #: scripts/world/city_shop.gd
+msgid "Лавка в Мурграде: сегодня {what} за {price}. Хозяин — {who}."
+msgstr "Tienda de Murgrad: hoy {what} por {price}. La lleva {who}."
+
+#: scripts/world/city_shop.gd
 msgid "Лавка далеко: покупают у прилавка"
 msgstr "La tienda está lejos: se compra en el mostrador"
 

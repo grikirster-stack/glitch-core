@@ -109,7 +109,7 @@ const ACTIONS: Dictionary = {
 ## Ширина вещи в клетках.
 const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2, "oven": 2,
 		"counter_fish": 2, "aquarium": 2, "counter_green": 2, "teller": 2, "counter_toys": 2,
-		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3, "counter_snow": 2}
+		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3, "counter_snow": 2, "counter_home": 2}
 ## Вещи края (Village.biome, как VillageHouse.BIOME_LOOK снаружи): в Снегу печка, в
 ## Горах кирки горняков и печка, в Адском краю вентилятор и лавовая лампа, в Грибном
 ## лесу грибочки-ночники, в Городе часы и картина, в Ёлочном лесу — печка в срубе, в Костяном
@@ -167,14 +167,20 @@ const SELLERS: Dictionary = {
 	"counter_pie": [Color("#D8B890"), Color("#FFF8EA"), "baker", OUT],
 	# Лавка курорта в Снегу (#1328): подмастерье кузнеца — серый, в ушанке и кожаном фартуке.
 	"counter_snow": [Color("#B8B4BE"), Color("#7A5038"), "ushanka", OUT],
+	# Лавка разведчика в Мурграде (#1877): помощник Уголька — песочный, в мятном фартуке.
+	"counter_home": [Color("#E2C08A"), Color("#4FA890"), "", OUT],
 }
 ## Насколько шапка продавца выше головы, px: уши, колпак пекаря, ушанка.
 const SELLER_HAT: Dictionary = {"": 3.0, "baker": 6.0, "ushanka": 5.0}
-## Лавка курорта (ADR-020 § 6, #1328): в Снегу прилавок стоит в срубе кузнеца — вид дома
-## (VillageHouse.STYLES, "kind") и край (Village.biome).
-const SNOW_SHOP_HOUSE: String = "smith"
-const SNOW_SHOP_BIOME: String = "snow"
-const SNOW_COUNTER: String = "counter_snow"
+## Лавки вне Города стоят в домах жителей (ADR-020 § 6 и § 9): край (Village.biome) → [вид дома
+## (VillageHouse.STYLES, "kind"), прилавок]. В Снегу — лавка курорта в срубе кузнеца (#1328), в
+## Мурграде — лавка разведчика в его норе (#1877).
+const HOME_SHOPS: Dictionary = {
+	"snow": ["smith", "counter_snow"],
+	"meadow": ["scout", "counter_home"],
+}
+## На столько клеток шире комната домика в один этаж, где стоит такой прилавок.
+const HOME_SHOP_COLS: int = 3
 ## Голова продавца с рамкой — квадрат стольких px; верх головы — на столько выше пола: глаза
 ## (на 4 px ниже верха) над самым высоким товаром прилавка (верх товара — 22 px над полом).
 const SELLER_W: float = 10.0
@@ -414,21 +420,24 @@ func cell(c: int, r: int) -> int:
 	return grid[r * cols + c]
 
 
-## В срубе кузнеца в Снегу — лавка курорта (ADR-020 § 6, #1328): лавки других краёв стоят в
-## домах жителей, а не в городских домах.
-static func snow_shop(h) -> bool:
-	return h != null and Village.biome == SNOW_SHOP_BIOME and String(h.s()["kind"]) == SNOW_SHOP_HOUSE
+## Прилавок лавки в доме жителя h (HOME_SHOPS): лавки других краёв стоят в домах жителей, а не в
+## городских домах. "" — в этом доме не торгуют.
+static func home_shop(h) -> String:
+	var shop: Array = HOME_SHOPS.get(Village.biome, [])
+	if h == null or shop.is_empty() or String(h.s()["kind"]) != String(shop[0]):
+		return ""
+	return String(shop[1])
 
 
 ## Вещи-прилавки дома h, где продают за рыбки (CityShop): в Городе — по делу дома (TRADE_ITEMS),
-## в Снегу у кузнеца — прилавок лавки курорта. Хост сверяет по ним покупку героя клиента: карты
+## в других краях — прилавок в доме жителя (HOME_SHOPS). Хост сверяет по ним покупку героя клиента: карты
 ## чужого дома у него нет, а вид дома и край — есть.
 static func counters_of(h: VillageHouse) -> Array:
 	if h == null:
 		return []
 	var out: Array = (TRADE_ITEMS.get(h.trade(), []) as Array).filter(func(k) -> bool: return CityShop.sells(String(k)))
-	if snow_shop(h):
-		out.append(SNOW_COUNTER)
+	if home_shop(h) != "":
+		out.append(home_shop(h))
 	return out
 
 
@@ -447,10 +456,10 @@ func _place_items() -> void:
 	if trade != "":
 		_place_trade(trade, taken)
 		return
-	# Лавка курорта у кузнеца Снега — первой: прилавку нужны две клетки подряд, а вещей у кузнеца
-	# много (наковальня, горн, печка).
-	if snow_shop(house):
-		_add(SNOW_COUNTER, 0, taken, Vector2i(-1, -1), true)
+	# Лавка в доме жителя — первой: прилавку нужны две клетки подряд, а вещей у хозяина много (у
+	# кузнеца наковальня, горн и печка, у разведчика карта и рюкзак).
+	if home_shop(house) != "":
+		_add(home_shop(house), 0, taken, Vector2i(-1, -1), true)
 	# Секретик — в кладовке, наверху или где найдётся; лежанка — в спальне наверху.
 	if store.x >= 0 and floors == 1:
 		_add("secret", 0, taken, store)
@@ -678,9 +687,11 @@ func ladder_x() -> float:
 	return global_position.x + (float(ladder_c) + 0.5) * C
 
 
-## Ширина карты дома h, клеток со стенами.
+## Ширина карты дома h, клеток со стенами. Домик в один этаж с лавкой (HOME_SHOPS) — шире: прилавок
+## не должен выживать вещи хозяина (карту и рюкзак разведчика).
 static func cols_of(h: VillageHouse) -> int:
-	return clampi(h.body_cols + 4, TRADE_MIN_COLS if h.trade() != "" else 10, 15)
+	var shop: int = HOME_SHOP_COLS if home_shop(h) != "" and not h.has_upper() else 0
+	return clampi(h.body_cols + 4 + shop, TRADE_MIN_COLS if h.trade() != "" else 10, 15)
 
 
 ## Колонка двери на карте шириной cols: там же, где снаружи, — по доле ширины дома.
@@ -1684,6 +1695,19 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 16.0, b.y - 19.0, 4.0, 3.0), Color("#8E9AA8"))
 			cv.draw_rect(Rect2(b.x + 17.0, b.y - 18.0, 2.0, 1.0), Color("#3A4250"))
 			cv.draw_rect(Rect2(b.x + 16.0, b.y - 19.0, 2.0, 1.0), Color("#C8D0DC"))
+		"counter_home":
+			# Лавка разведчика в Мурграде (#1877): прилавок под мятной скатертью, на нём — баскетбольный
+			# мяч и фонарик-светлячок; за прилавком помощник Уголька.
+			_seller(String(it["kind"]), b, w)
+			_counter(b, w, Color("#4FA890"))
+			var ball: Vector2 = Vector2(b.x + 7.0, b.y - 19.0)
+			cv.draw_circle(ball, 4.5, OUT)
+			cv.draw_circle(ball, 3.5, Color("#E8762C"))
+			cv.draw_rect(Rect2(ball.x - 3.0, ball.y, 6.0, 1.0), Color("#8A3E14"))
+			cv.draw_rect(Rect2(ball.x, ball.y - 3.0, 1.0, 6.0), Color("#8A3E14"))
+			cv.draw_rect(Rect2(b.x + 13.0, b.y - 19.0, 8.0, 4.0), OUT)
+			cv.draw_rect(Rect2(b.x + 14.0, b.y - 18.0, 4.0, 2.0), Color("#4A5A8C"))
+			cv.draw_rect(Rect2(b.x + 18.0, b.y - 18.0, 2.0, 2.0), Color("#FFE27A"))
 		"flour":
 			# Мешки с мукой: нижний с колоском, верхний лежит на нём.
 			cv.draw_rect(Rect2(b.x + 1.0, b.y - 11.0, 14.0, 11.0), OUT)
