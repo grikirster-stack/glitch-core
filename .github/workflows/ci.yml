@@ -11,6 +11,9 @@ name: CI
 #    секунд. Страницы и их сборщик проверяет свой прогон — .github/workflows/pages.yml,
 #    карточку магазина (папка store/) — .github/workflows/card.yml.
 #    Адрес сайта (tools/store/site.json) — уже игра: его сверяет проверка меню.
+#    Ядро на Rust (engine/) и его эталоны (tools/*_reference.gd) в сборку игры не входят: PR
+#    только с ними гоняет одну джобу — сверку Rust с Godot, а не все семнадцать джоб игры
+#    (замер 25.12.2026: 131 минута машинного времени на прогон, сама сверка — 36 секунд).
 #  * Новый коммит в PR отменяет прогон прежнего. На main прогоны идут очередью: один идёт, один
 #    ждёт — самый свежий; промежуточные коммиты пачки слияний не гоняются, их код проверяет
 #    следующий прогон. У аккаунта лимит GitHub Free — 20 заданий одновременно, а в прогоне их
@@ -48,6 +51,7 @@ jobs:
       pull-requests: read
     outputs:
       game: ${{ steps.diff.outputs.game }}
+      engine: ${{ steps.diff.outputs.engine }}
     steps:
       - id: diff
         env:
@@ -59,6 +63,7 @@ jobs:
         run: |
           set -uo pipefail
           game=true
+          engine=true
           if [ -n "$PR" ]; then
             files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename') || files=""
           else
@@ -80,14 +85,38 @@ jobs:
           fi
           if [ -n "$files" ]; then
             other=$(echo "$files" | grep -vE '^(docs/|tools/video/[^ ]*\.(py|md|json|txt)$|tools/store/[^ ]*\.(py|md)$|store/|[^/]+\.md$|LICENSE$|\.github/ISSUE_TEMPLATE/|\.github/workflows/(pages|card)\.yml$)' || true)
-            if [ -z "$other" ]; then game=false; fi
+            if [ -z "$other" ]; then engine=false; fi
+            # Ядро на Rust и его сверка с игрой: сама игра этих файлов не читает.
+            inside=$(echo "$other" | grep -vE '^(engine/|tools/[a-z0-9_]+_reference\.gd(\.uid)?$|tools/engine_check\.py$|\.github/workflows/episode\.yml$)' || true)
+            if [ -z "$inside" ]; then game=false; fi
             echo "файлов: $(echo "$files" | wc -l); вне документов и видео:"
             echo "${other:-нет}" | head -20
           else
             echo "список файлов не получен — гоняем всё"
           fi
           echo "game=$game" >> "$GITHUB_OUTPUT"
-          echo "игра затронута: $game"
+          echo "engine=$engine" >> "$GITHUB_OUTPUT"
+          echo "игра затронута: $game, сверка Rust нужна: $engine"
+
+  # Перенос на Rust (docs/adr/0037-rust-engine.md): ответы игры сравниваются с ядром на Rust.
+  # Идёт и на правках игры: поменяли правило уже перенесённой системы — здесь видно, где Rust
+  # отстал. Новый эталон находится по имени файла, дописывать сюда ничего не надо.
+  engine:
+    name: Ядро на Rust — сверка с Godot
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Эталоны Godot, проверки Rust и тесты Cargo
+        timeout-minutes: 9
+        run: python3 -B tools/engine_check.py
 
   tests:
     name: Автотесты логики
@@ -118,15 +147,6 @@ jobs:
       - uses: ./.github/actions/godot
         with:
           version: ${{ env.GODOT_VERSION }}
-
-      - name: Световая почта, шлюз и рельеф — сверка Godot и ядра на Rust
-        timeout-minutes: 4
-        run: |
-          python3 -B tools/ci_tool.py res://tools/flight_beam_reference.gd
-          python3 -B tools/ci_tool.py res://tools/episode_reference.gd
-          python3 -B tools/ci_tool.py res://tools/terrain_reference.gd --quit-after 2
-          cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example verify_terrain -- engine/target/terrain.bin
-          cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline
 
       - name: Файловый драйвер агента, одиночная игра и два кота в лобби
         timeout-minutes: 6
