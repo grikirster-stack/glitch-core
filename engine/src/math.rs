@@ -1,7 +1,7 @@
 //! Арифметика, которой нет в core, с теми же ответами, что у Godot на любом
 //! процессоре: в правилах игры системной libm не пользуемся.
 
-use core::ops::{Add, Sub};
+use core::ops::{Add, Mul, Sub};
 
 /// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
 /// и округляет, только когда кладёт результат обратно в вектор.
@@ -31,6 +31,18 @@ impl Vec2 {
 
     pub fn distance_to(self, other: Self) -> f64 {
         (other - self).length().into()
+    }
+
+    /// Направление длиной в единицу. У нулевого вектора его нет.
+    pub fn normalized(self) -> Self {
+        let length = self.length();
+        if length == 0. {
+            return self;
+        }
+        Self {
+            x: self.x / length,
+            y: self.y / length,
+        }
     }
 
     /// Тот же вектор, но не длиннее limit.
@@ -72,6 +84,18 @@ impl Sub for Vec2 {
         Self {
             x: self.x - other.x,
             y: self.y - other.y,
+        }
+    }
+}
+
+/// Vector2 * float считается в f32.
+impl Mul<f64> for Vec2 {
+    type Output = Self;
+
+    fn mul(self, by: f64) -> Self {
+        Self {
+            x: self.x * by as f32,
+            y: self.y * by as f32,
         }
     }
 }

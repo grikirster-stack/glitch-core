@@ -29,6 +29,7 @@ pub mod path;
 
 // Герой и его вещи.
 pub mod body;
+pub mod drops;
 pub mod hero;
 pub mod inventory;
 pub mod paws;

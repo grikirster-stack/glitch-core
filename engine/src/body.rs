@@ -161,6 +161,19 @@ impl Space<'_> {
         moved
     }
 
+    /// Резина вплотную к телу: (0, 1) — под ним, (0, −1) — над ним, (±1, 0) — сбоку.
+    pub fn rubber_beside(&self, center: Vec2, size: Vec2, (dx, dy): (i32, i32)) -> bool {
+        let half = size * 0.5;
+        [-0.8, 0., 0.8].iter().any(|k| {
+            let p = if dy != 0 {
+                center.offset(half.x() * k, f64::from(dy) * (half.y() + 2.))
+            } else {
+                center.offset(f64::from(dx) * (half.x() + 2.), half.y() * k)
+            };
+            self.def_at(p).rubber
+        })
+    }
+
     /// Есть ли горка рядом с телом и его ходом, с запасом в клетку.
     fn slopes_near(&self, from: Vec2, motion: Vec2, size: Vec2) -> bool {
         let reach = |from: f32, motion: f32, size: f32| {
