@@ -30,7 +30,7 @@ pub use village::{Lamp, Liana, Lot, Village};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
 
-use crate::catalog::Item;
+use crate::inventory::Stack;
 use crate::lore::Lore;
 use crate::rng::Rng;
 use crate::terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH};
@@ -68,12 +68,6 @@ impl Area {
             && self.y < other.y + other.h
             && other.y < self.y + self.h
     }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Stack {
-    pub item: Item,
-    pub count: u16,
 }
 
 /// Постройки, которые ставит генератор.

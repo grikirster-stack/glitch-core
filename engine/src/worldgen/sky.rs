@@ -1,9 +1,10 @@
 //! Конец генерации: вентиляция по готовым пещерам, небесный тайник и городская канатка.
 
 use super::hidden::{Place, HALF};
-use super::{Cell, Machine, Sign, Stack, World, CAMP, H, W};
+use super::{Cell, Machine, Sign, World, CAMP, H, W};
 use crate::catalog::{balance::SKY_LOOT, Item};
 use crate::hash;
+use crate::inventory::Stack;
 use crate::rng::Rng;
 use crate::terrain::tile::*;
 use alloc::{format, string::ToString, vec::Vec};
@@ -75,16 +76,10 @@ impl World {
         rng.shuffle(&mut pool);
         let mut items: Vec<Stack> = pool[..kinds]
             .iter()
-            .map(|&(item, [from, to])| Stack {
-                item,
-                count: rng.int(from, to) as u16,
-            })
+            .map(|&(item, [from, to])| Stack::new(item, rng.int(from, to) as u32))
             .collect();
         // Без линзы лестница в небо ни к чему, она лежит всегда.
-        items.push(Stack {
-            item: Item::LENS,
-            count: 1,
-        });
+        items.push(Stack::new(Item::LENS, 1));
         self.place_machine(cache.chest, Machine::Chest(items));
         self.sky_cache = Some(cache);
     }

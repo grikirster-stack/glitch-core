@@ -1,9 +1,10 @@
 //! Свойства готового мира из tools/scenarios. Полная сверка с Godot — verify_world.
 use mur_glitch_core::catalog::Item;
+use mur_glitch_core::inventory::Stack;
 use mur_glitch_core::lore::{Lore, ROLES};
 use mur_glitch_core::terrain::{tile::*, Biome, WIDTH};
 use mur_glitch_core::worldgen::house::Kind;
-use mur_glitch_core::worldgen::{Cell, Machine, Place, PlantKind, Stack, World};
+use mur_glitch_core::worldgen::{Cell, Machine, Place, PlantKind, World};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 

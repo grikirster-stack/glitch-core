@@ -2,8 +2,9 @@
 //! Комната вырезается в породе, а ход ведёт в пещеру, а не на траву.
 
 use super::hidden::Hollow;
-use super::{clamp, index, Cell, Machine, Stack, Terminal, World, CAMP, H, W};
+use super::{clamp, index, Cell, Machine, Terminal, World, CAMP, H, W};
 use crate::catalog::{balance::ELYTRA_RUIN_CHANCE, Item};
+use crate::inventory::Stack;
 use crate::rng::Rng;
 use crate::terrain::tile::*;
 use alloc::{vec, vec::Vec};
@@ -480,17 +481,11 @@ fn loot(seed: i64, i: usize, role: usize) -> Vec<Stack> {
     rng.shuffle(&mut pool);
     let mut items: Vec<Stack> = pool[..kinds]
         .iter()
-        .map(|&(item, from, to)| Stack {
-            item,
-            count: rng.int(from, to) as u16,
-        })
+        .map(|&(item, from, to)| Stack::new(item, rng.int(from, to) as u32))
         .collect();
     let mut rare = Rng::new((seed ^ RARE_SALT).wrapping_add(n * 104_729));
     if f64::from(rare.randf()) < ELYTRA_RUIN_CHANCE {
-        items.push(Stack {
-            item: Item::ELYTRA,
-            count: 1,
-        });
+        items.push(Stack::new(Item::ELYTRA, 1));
     }
     items
 }

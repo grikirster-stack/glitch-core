@@ -1,8 +1,9 @@
 //! Двор у Большого дерева над лагерем (ADR-012). Встаёт только на лугу.
 
 use super::lakes::Lake;
-use super::{Cell, Machine, Stack, World};
+use super::{Cell, Machine, World};
 use crate::catalog::Item;
+use crate::inventory::Stack;
 use crate::terrain::{tile::*, Biome};
 
 /// Рисунок сверху вниз из scripts/world/home_yard.gd. L — листва, T — кора, p — доски,
@@ -37,7 +38,7 @@ const ROWS: [&str; 23] = [
 const PLANK: u8 = 2;
 const HOLLOW: u8 = 3;
 /// HomeYard.GIFTS.
-const GIFTS: [(Item, u16); 4] = [
+const GIFTS: [(Item, u32); 4] = [
     (Item::APPLE, 6),
     (Item::FIREWORK, 6),
     (Item::SEED_APPLE, 2),
@@ -61,7 +62,7 @@ impl World {
                         let back = if symbol == b'h' { HOLLOW } else { PLANK };
                         self.backs.push((Cell { x, y }, back));
                         if symbol == b'C' {
-                            let gifts = GIFTS.map(|(item, count)| Stack { item, count });
+                            let gifts = GIFTS.map(|(item, count)| Stack::new(item, count));
                             self.place_machine(Cell { x, y }, Machine::Chest(gifts.to_vec()));
                         }
                         continue;

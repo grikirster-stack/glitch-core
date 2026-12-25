@@ -1,7 +1,8 @@
 //! Шаг 9: ровная площадка лагеря с полом, терминалами и стартовым сундуком.
 
-use super::{Cell, Machine, Stack, Terminal, World, CAMP, H, W};
+use super::{Cell, Machine, Terminal, World, CAMP, H, W};
 use crate::catalog::Item;
+use crate::inventory::Stack;
 use crate::terrain::tile::*;
 
 const HALF: i32 = 17;
@@ -21,7 +22,7 @@ impl World {
         self.set(chest.x, y, AIR);
         // Радужное ядро лежит в сундуке, игрок сам решает, куда его поставить.
         let kit = [(Item::LAMP, 3), (Item::COAL, 8), (Item::RAINBOW_CORE, 1)];
-        let kit = kit.map(|(item, count)| Stack { item, count });
+        let kit = kit.map(|(item, count)| Stack::new(item, count));
         self.place_machine(chest, Machine::Chest(kit.to_vec()));
         for (chapter, x) in [CAMP - 6, CAMP + 6].into_iter().enumerate() {
             self.set(x, y, TERMINAL);
