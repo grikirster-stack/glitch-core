@@ -21,11 +21,22 @@ pub const GLASS: u8 = 19;
 pub const LIGHT_CRYSTAL: u8 = 23;
 pub const MOSS: u8 = 24;
 pub const TREE: u8 = 26;
+pub const ICE: u8 = 34;
+pub const SNOW: u8 = 46;
+/// Горки ◢ и ◣.
+pub const SNOW_RAMP_R: u8 = 47;
+pub const SNOW_RAMP_L: u8 = 48;
+pub const RUBBER: u8 = 50;
 pub const SULFUR_ORE: u8 = 51;
+pub const BARK: u8 = 52;
+pub const FOLIAGE: u8 = 53;
+pub const PLANKS: u8 = 54;
+pub const ROOF: u8 = 55;
+pub const GARLAND: u8 = 56;
 pub const FOSSIL: u8 = 58;
 pub const OBSIDIAN: u8 = 59;
 
 /// DB.tile_solid для клеток, которые встречаются при генерации.
 pub fn solid(id: u8) -> bool {
-    !matches!(id, AIR | WATER | LAVA | TREE | LEAVES)
+    !matches!(id, AIR | WATER | LAVA | TREE | LEAVES | FOLIAGE | GARLAND)
 }

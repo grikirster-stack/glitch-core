@@ -9,6 +9,12 @@ const IVORY: u32 = 0xfff4d0;
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 
+/// Ряд мира под точкой кадра, если она на карте.
+pub(crate) fn row_at(y: i32) -> Option<i32> {
+    let row = y - TOP as i32;
+    (0..terrain::HEIGHT as i32).contains(&row).then_some(row)
+}
+
 pub(crate) fn draw(pixels: &mut [u32], map: &Terrain) {
     // Значки и цвета биомов с карты котолёта (Biomes.MARKS и Biomes.COLORS).
     #[rustfmt::skip]
@@ -64,6 +70,7 @@ pub(crate) fn draw(pixels: &mut [u32], map: &Terrain) {
         }
     }
     c.label(94, 16, 2, "АТЛАС МИРОВ", MINT);
+    c.label(326, 16, 2, "КОСНИСЬ КАРТЫ", GOLD);
     c.label(94, 39, 4, name, IVORY);
     c.label(590, 16, 2, "СИД", GOLD);
     let mut seed = map.seed.unsigned_abs();
