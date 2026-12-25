@@ -5,6 +5,7 @@
 
 extern crate alloc;
 
+pub mod catalog;
 pub mod episode;
 pub mod flight_beam;
 pub mod terrain;
