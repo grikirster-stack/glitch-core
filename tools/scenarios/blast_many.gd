@@ -3,6 +3,8 @@ extends ScenarioBase
 ## мастерской прямоугольник из 400 атомных бомб — все они догорали в одном кадре, и игра вставала.
 ##  * за кадр — не больше одной атомной бомбы и двух динамитов, остальные ждут очереди;
 ##  * склад бомб взрывается не дольше Balance.BLAST_CHAIN_BOMBS взрывов: лишние сгорают в первом;
+##  * склад роет больше чем вдвое против одной бомбы: следующие падают на дно воронки;
+##  * полоса бомб через весь мир догорает до края;
 ##  * после склада часы идут, зарядов не осталось, сохранение посреди очереди её не теряет;
 ##  * в редакторе карты «Отменить» возвращает и землю, и все заряды.
 ##  --charges=N — сколько бомб в складе (по умолчанию 60).
@@ -28,8 +30,10 @@ func run() -> void:
 			many = int(arg.get_slice("=", 1))
 	await _store("AtomBomb", many, 1)
 	ok("склад бомб: взрывов не больше %d" % (Balance.BLAST_CHAIN_BOMBS + 1), _blasts <= Balance.BLAST_CHAIN_BOMBS + 1, str(_blasts))
+	await _deeper(many)
 	await _store("Dynamite", 120, Balance.DYNAMITE_PER_FRAME)
 	await _few()
+	await _strip()
 	await _saved()
 	await _undone()
 	Blast.finish()
@@ -73,13 +77,13 @@ func _left() -> int:
 
 
 ## Ждать, пока все заряды не догорят; попутно — самый долгий кадр и сколько взрывов в одном кадре.
-func _burn() -> int:
+func _burn(wait_ms: int = WAIT_MS) -> int:
 	var count0: int = Blast.count
 	var start: int = Time.get_ticks_msec()
 	_longest_ms = 0.0
 	_most = 0
 	_frames = 0
-	while (_left() > 0 or Blast.busy()) and Time.get_ticks_msec() - start < WAIT_MS:
+	while (_left() > 0 or Blast.busy()) and Time.get_ticks_msec() - start < wait_ms:
 		var before: int = Blast.count
 		var at: int = Time.get_ticks_usec()
 		await get_tree().process_frame
@@ -103,12 +107,51 @@ func _store(kind: String, n: int, per_frame: int) -> void:
 	ok("%s: зарядов не осталось, часы идут" % kind, _left() == 0 and Engine.time_scale == 1.0)
 
 
+## Сколько твёрдых клеток опустело, если взорвать склад из n бомб.
+func _dug(n: int) -> int:
+	var pile: Array[Dynamite] = await _pile("AtomBomb", n)
+	var was: PackedByteArray = World.tiles.duplicate()
+	pile[0].ignite(0, 0.2)
+	await _burn()
+	var gone: int = 0
+	for i in was.size():
+		if DB.tile_solid(was[i]) and not DB.tile_solid(World.tiles[i]):
+			gone += 1
+	return gone
+
+
+func _deeper(many: int) -> void:
+	var one: int = await _dug(1)
+	var store: int = await _dug(many)
+	ok("склад роет больше чем вдвое против одной бомбы", one > 0 and store > one * 2, "%d против %d" % [store, one])
+
+
 ## Несколько бомб рядом — у каждой свой взрыв: лишних нет.
 func _few() -> void:
 	var pile: Array[Dynamite] = await _pile("AtomBomb", 4)
 	pile[0].ignite(0, 0.2)
 	var blasts: int = await _burn()
 	ok("четыре бомбы рядом взрываются все четыре", blasts == 4 and _most == 1, "взрывов %d" % blasts)
+
+
+## Полоса через весь мир: упавшая на дно воронки бомба зажигает соседей оттуда, где стояла.
+func _strip() -> void:
+	make_biome(Biomes.MEADOW, _seed0)
+	await get_tree().process_frame
+	Game.creative = true   # в мастерской взрывать можно всюду, и у домов
+	var first: Dynamite = null
+	for x in range(20, World.W - 20, 24):
+		var c := Vector2i(x, maxi(World.surface[x] - 1, 2))
+		World.set_tile(c.x, c.y, IDs.T.AIR)
+		var bomb: Dynamite = put_machine("AtomBomb", c, 0) as Dynamite
+		if first == null:
+			first = bomb
+	var stood: int = _left()
+	first.ignite(0, 0.2)
+	var blasts: int = await _burn(60000)   # оборвётся цепь — бомбы останутся целы и не догорят
+	Game.creative = false
+	ok("полоса бомб через весь мир догорает до края", stood > 20 and _left() == 0 and _most == 1,
+			"бомб %d, взрывов %d, осталось %d" % [stood, blasts, _left()])
 
 
 ## Сохранение посреди очереди: непогоревшие заряды в файле горят и после загрузки взрываются.

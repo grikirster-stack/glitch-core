@@ -2405,17 +2405,17 @@ func _apply(s: Dictionary, back: bool) -> void:
 
 # ------------------------------------------------------------------ ВЗРЫВ В ОТМЕНЕ
 
-## Заряд charge сейчас взорвётся: запомнить, что вокруг, — «Отменить» вернёт карту и сам заряд
+## Заряд charge сейчас взорвётся в клетке center (бомба склада — ниже, на дне воронки): запомнить, что вокруг, — «Отменить» вернёт карту и сам заряд
 ## (карту строят часами, а сундук динамита в мастерской бесплатный). Построек взрыв не трогает:
 ## в снимке порода, вода, растения, срез неба и заряды.
-func note_blast(charge: Dynamite) -> void:
+func note_blast(charge: Dynamite, center: Vector2i) -> void:
 	if not active:
 		return
 	_finish_stroke()
 	var r: int = charge.radius()
 	var side: int = r + BLAST_MARGIN
 	var up: int = Blast.depth(r) + BLAST_ABOVE
-	var box: Rect2i = Rect2i(charge.cell - Vector2i(side, up),
+	var box: Rect2i = Rect2i(center - Vector2i(side, up),
 			Vector2i(side * 2 + 1, up + Blast.depth(r) + BLAST_MARGIN + 1)).intersection(Rect2i(0, 0, World.W, World.H))
 	var now: int = Time.get_ticks_msec()
 	var b: Dictionary = (_undo.back() as Dictionary).get("blast", {}) if not _undo.is_empty() else {}
