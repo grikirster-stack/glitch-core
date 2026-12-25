@@ -78,6 +78,8 @@ pub struct Traits {
     pub lava: f64,
     /// Копка: навык «Острые коготки».
     pub dig: f64,
+    /// Шанс второй руды: навык «Котячья удача».
+    pub luck: f64,
     /// Насколько сильнее лечит еда.
     pub food: f64,
     /// Насколько дальше тянутся вещи: подарок «Магнитный хвост».
@@ -103,6 +105,7 @@ impl Default for Traits {
             air: 1.,
             lava: 1.,
             dig: 1.,
+            luck: 0.,
             food: 1.,
             magnet: 1.,
             max_hp: MAX_HP,

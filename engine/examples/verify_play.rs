@@ -1,0 +1,169 @@
+//! Повтор игры из tools/play_reference.gd: тот же ввод в том же мире, кадр за кадром.
+#[path = "common/world.rs"]
+mod look;
+
+use look::{compare, hero, player, relive, things, trace};
+use mur_glitch_core::{
+    godot::Variant,
+    hero::Keys,
+    legacy_save::LegacySave,
+    math::Vec2,
+    paws::{Event, Hands},
+    world::{GameWorld, Input},
+};
+use std::time::{Duration, Instant};
+
+const FRAMES: usize = 60;
+/// Чисел на кадр в записи ввода и в записи ответов.
+const ASKED: usize = 5;
+const TOLD: usize = 12;
+
+fn main() {
+    let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/play.bin");
+    let path = std::env::args().nth(1).unwrap_or(default.into());
+    let file =
+        std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/play_reference.gd");
+    let dump = Variant::decode(&file).expect("Выгрузка не читается");
+    let rooms = dump.list("rooms");
+    let (mut failures, mut frames) = (0, 0);
+    let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
+    let mut events = [0; 6];
+    for (number, room) in rooms.iter().enumerate() {
+        let file = room.get("file").and_then(Variant::as_bytes).unwrap();
+        let save = LegacySave::read(file).expect("файл читается");
+        let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
+        let title = format!("Комната {number}, {}", world.land.biome.id());
+        for (second, expected) in room.list("seconds").iter().enumerate() {
+            let input = numbers(expected, "input");
+            let answers = numbers(expected, "frames");
+            let mut tosses = numbers(expected, "tosses").as_chunks::<2>().0.iter();
+            for frame in 0..FRAMES {
+                let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
+                let start = Instant::now();
+                world.play(input);
+                let time = start.elapsed();
+                spent += time;
+                slowest = slowest.max(time);
+                frames += 1;
+                // Куда подпрыгнула новая вещь, в игре решает случай. Берём, как вышло там.
+                let dropped = |event: &&Event| matches!(event, Event::Dropped { .. });
+                let fresh = world.paws.events.iter().filter(dropped).count();
+                let first = world.drops.list.len() - fresh;
+                for drop in &mut world.drops.list[first..] {
+                    let &[x, y] = tosses.next().expect("в игре выпало меньше вещей");
+                    drop.velocity = Vec2::new(x, y);
+                }
+                for event in &world.paws.events {
+                    events[kind(event)] += 1;
+                }
+                let godot = &answers[frame * TOLD..][..TOLD];
+                let rust = look(&world);
+                if godot != rust {
+                    failures += 1;
+                    if failures < 8 {
+                        let tick = second * FRAMES + frame;
+                        eprintln!(
+                            "{title}, кадр {tick}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}"
+                        );
+                    }
+                }
+            }
+            failures += tosses.count();
+            let when = format!("{title}, секунда {}", second + 1);
+            failures += compare(&when, expected, state(&world));
+            if failures > 0 {
+                break; // Дальше миры живут каждый по-своему.
+            }
+        }
+    }
+    assert_eq!(failures, 0, "Количество расхождений");
+    let [struck, broken, dropped, used, foreign, refused] = events;
+    println!(
+        "Godot и Rust сыграли одинаково. Комнат {}, кадров {frames}: ударов {struck}, выкопано \
+         {broken}, выпало {dropped}, поставлено и съедено {used}, отказов {refused}, чужих вещей \
+         {foreign}",
+        rooms.len()
+    );
+    println!(
+        "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
+        spent / frames as u32
+    );
+}
+
+fn numbers<'a>(case: &'a Variant, key: &str) -> &'a [f64] {
+    match case.get(key) {
+        Some(Variant::PackedFloat64Array(numbers)) => numbers,
+        other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+/// Клавиши и мышь, как их записал инструмент. Вещь в лапе и лечение он тоже меняет сам.
+fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
+    let &[bits, x, y, selected, hp] = saved else {
+        unreachable!()
+    };
+    world.bag.selected = selected as usize;
+    world.hero.hp = hp;
+    let on = |bit: u8| bits as u32 >> bit & 1 == 1;
+    Input {
+        keys: Keys {
+            left: on(0),
+            right: on(1),
+            up: on(2),
+            down: on(3),
+            jump: on(4),
+            sprint: on(5),
+        },
+        hands: Hands {
+            at: Vec2::new(x, y),
+            dig: on(6),
+            place: on(7),
+        },
+    }
+}
+
+/// Кадр в числах, как в инструменте.
+fn look(world: &GameWorld) -> [f64; TOLD] {
+    let (hero, paws) = (&world.hero, &world.paws);
+    let (x, y) = paws.target.unwrap_or((-1, -1));
+    let [gates, rays] = trace(world);
+    let things = world.drops.list.len() + world.loot.len();
+    [
+        hero.position.x(),
+        hero.position.y(),
+        hero.velocity.x(),
+        hero.velocity.y(),
+        hero.hp,
+        hero.air,
+        x.into(),
+        y.into(),
+        paws.progress,
+        things as f64,
+        gates.into(),
+        rays.into(),
+    ]
+}
+
+fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+    let mut parts = relive(world);
+    parts.retain(|(part, _)| !matches!(*part, "clock" | "explored"));
+    parts.push((
+        "fluid",
+        Variant::PackedByteArray(world.cells.water().to_vec()),
+    ));
+    parts.push(("backs", Variant::PackedByteArray(world.backs.to_vec())));
+    parts.push(("loot", things(world)));
+    parts.push(("hero", Variant::String(hero(world))));
+    parts
+}
+
+fn kind(event: &Event) -> usize {
+    match event {
+        Event::Struck { .. } => 0,
+        Event::Broken { .. } => 1,
+        Event::Dropped { .. } => 2,
+        Event::Used { .. } => 3,
+        Event::Foreign { .. } => 4,
+        Event::Refused { .. } => 5,
+    }
+}
