@@ -25,6 +25,16 @@ impl Rng {
         self.0 as i64
     }
 
+    /// `rng.randf() < share` в GDScript, где сравнение идёт в f64.
+    pub(crate) fn chance(&mut self, share: f64) -> bool {
+        f64::from(self.randf()) < share
+    }
+
+    /// `randf_range`, результат которого в GDScript сразу становится f64.
+    pub(crate) fn between(&mut self, from: f32, to: f32) -> f64 {
+        f64::from(self.range(from, to))
+    }
+
     /// Номер варианта из count, как `rng.randi() % count` в GDScript.
     pub(crate) fn pick(&mut self, count: usize) -> usize {
         self.word() as usize % count

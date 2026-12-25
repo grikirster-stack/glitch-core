@@ -59,6 +59,41 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 перед руинами. Файл `terrain.bin` нужен только для сверки. [Тесты биомов](tests/terrain.rs)
 работают и без него, в том числе проверяют голые вершины Гор на сиде `7331`.
 
+## Готовый мир
+
+[World::generate](src/worldgen.rs) продолжает рельеф всеми остальными шагами
+[World.generate](../scripts/autoload/world.gd).
+
+- [Руины](src/worldgen/ruins.rs), [лагерь](src/worldgen/camp.rs) и [вентиляция](src/worldgen/vents.rs)
+  тратят общую последовательность случайных чисел мира. Дальше у каждого шага своя.
+- [Деревня](src/worldgen/village.rs) встаёт на траву, [остров или в пещеру](src/worldgen/hidden.rs),
+  к спрятанной ведёт [дорога](src/worldgen/way.rs) с колодцем, лианами и табличками.
+  У домов готовы [чертежи](src/worldgen/house.rs) до бита.
+- [Город котиков](src/worldgen/city.rs) получает улицу, площадь, лавки и канатку.
+- [Озёра](src/worldgen/lakes.rs), лёд и [курорт](src/worldgen/ski.rs),
+  [двор с Большим деревом](src/worldgen/yard.rs), [вулкан](src/worldgen/volcano.rs),
+  [мурозавр, обсидиан и друзы](src/worldgen/nature.rs) меняют клетки.
+  [Растения](src/worldgen/plants.rs) и [лианы](src/worldgen/lianas.rs) встают поверх.
+  Последним идёт [небесный тайник](src/worldgen/sky.rs).
+
+[Lore::generate](src/lore.rs) собирает котиков семёрки и названия мест, как
+[Lore](../scripts/autoload/lore.gd). Роль хозяина решает, что лежит в тайнике.
+
+В Godot остаются настройки серверных миров `WorldPack`, жители, козы и живность, краски домов,
+главы дневника, извержения вулкана и починки старых сохранений (`refit_*`, `ensure_*`).
+
+```sh
+python3 -B tools/engine_check.py world
+```
+
+[Инструмент Godot](../tools/world_reference.gd) строит 24 мира настоящей `World._finish_generation`
+(восемь биомов на трёх сидах) и выгружает клетки, высоты, постройки, предметы в сундуках, чертежи
+домов, растения, лианы, таблички, имена и состояние ГСЧ. [Проверка Rust](examples/verify_world.rs)
+строит те же миры и сверяет их целиком. Другие сиды задаёт флаг `-- --seeds=1,2,3` у инструмента.
+[Тесты](tests/worldgen.rs) работают и без выгрузки.
+
+`hash()` из Godot лежит в [hash.rs](src/hash.rs): берите его там, где игра делает из него сид.
+
 ## Вода и лава
 
 [Cells](src/cells.rs) хранит породу, [воду](src/cells/water.rs) и [лаву](src/cells/lava.rs) мира.
@@ -84,29 +119,6 @@ python3 -B tools/engine_check.py fluid
 Порядок равных элементов после `sort_custom` в Godot зависит от хода алгоритма, и ведро черпает
 клетки именно в этом порядке. [Точная копия](src/sort.rs) лежит отдельно: берите её для всех
 перенесённых правил, где GDScript вызывает `sort_custom`.
-
-## Мастерские, лагерь и вентиляция
-
-[World::generate](src/worldgen.rs) продолжает рельеф шагами 8–10 из
-[World._place_stations](../scripts/autoload/world.gd). Он вырезает в породе семь
-мастерских Первой семёрки с терминалами, тайниками и ходом в пещеру, выравнивает
-площадку лагеря со стартовым сундуком и ставит вентиляцию на пол пещер. На вентиляции
-кончается общая последовательность случайных чисел мира. Дальше у каждого шага своя.
-
-[Lore::generate](src/lore.rs) собирает котиков семёрки и названия мест, как
-[Lore](../scripts/autoload/lore.gd). Роль хозяина решает, что лежит в тайнике.
-Главы дневника, деревня, озёра и растения пока остаются в Godot.
-
-```sh
-python3 -B tools/ci_tool.py res://tools/world_reference.gd --quit-after 2
-cargo run --manifest-path engine/Cargo.toml --release --locked --offline --example verify_world -- engine/target/world.bin
-```
-
-[Инструмент Godot](../tools/world_reference.gd) выгружает 24 мира (восемь биомов на трёх
-сидах) с клетками, высотами, комнатами, предметами в сундуках, именами и состоянием ГСЧ.
-[Проверка Rust](examples/verify_world.rs) строит те же миры и сверяет их целиком. Другие
-сиды задаёт флаг `-- --seeds=1,2,3` у инструмента. [Тесты](tests/worldgen.rs) работают
-и без выгрузки.
 
 ## Каталог и баланс
 
