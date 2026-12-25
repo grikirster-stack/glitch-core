@@ -17,6 +17,8 @@ pub mod inventory;
 pub mod legacy_save;
 pub mod light;
 pub mod lore;
+pub mod math;
+pub mod night;
 pub mod path;
 pub mod profile;
 mod rng;

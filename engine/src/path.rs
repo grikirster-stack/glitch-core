@@ -27,6 +27,10 @@ struct Node {
     closed: u32,
 }
 
+/// Клетки, из которых есть дорога в одно место. Действует до следующего поиска.
+#[derive(Clone, Copy, Debug)]
+pub struct Reach(u32);
+
 pub struct Paths {
     /// Стена для тени — любая твёрдая клетка и шлюз, даже открытый.
     walls: [bool; 256],
@@ -86,6 +90,36 @@ impl Paths {
         }
         path.reverse();
         path
+    }
+
+    /// Отметить все клетки, из которых есть дорога в эту. Один такой обход дешевле,
+    /// чем искать дорогу из каждой клетки.
+    pub fn flood(&mut self, to: Cell) -> Reach {
+        self.search += 1;
+        self.heap.clear();
+        if let Some(i) = index(to).filter(|&i| !self.solid[i]) {
+            self.nodes[i].closed = self.search;
+            self.heap.push(i as u32);
+        }
+        // По диагонали идут, только когда свободны оба угла, поэтому хватает прямых шагов.
+        while let Some(i) = self.heap.pop() {
+            let Cell { x, y } = place(i as usize);
+            for (x, y) in [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)] {
+                if let Some(next) = index(Cell { x, y }) {
+                    if !self.solid[next] && self.nodes[next].closed != self.search {
+                        self.nodes[next].closed = self.search;
+                        self.heap.push(next as u32);
+                    }
+                }
+            }
+        }
+        Reach(self.search)
+    }
+
+    /// Есть ли дорога из этой клетки туда, откуда шёл обход.
+    pub fn leads(&self, reach: Reach, from: Cell) -> bool {
+        debug_assert_eq!(reach.0, self.search, "обход устарел");
+        index(from).is_some_and(|i| self.nodes[i].closed == reach.0)
     }
 
     fn solve(&mut self, start: usize, goal: usize, to: Cell) -> bool {
