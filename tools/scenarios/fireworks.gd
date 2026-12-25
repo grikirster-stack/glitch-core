@@ -217,6 +217,10 @@ func _salute() -> void:
 	var popped: bool = await wait_until(func() -> bool: return fx.stat_bursts > bursts, 2.0)
 	ok("ракета хлопнула разноцветным шаром", popped and fx.sparks.size() >= FireworkFx.BURST_SPARKS / 2,
 			"искр %d" % fx.sparks.size())
+	var above: float = get_viewport().get_visible_rect().size.y * 0.5 / ViewZoom.DEFAULT
+	var ball: float = FireworkFx.BURST_SPEED / FireworkFx.SPARK_DRAG
+	ok("хлопок и шар искр — в кадре при обычном зуме", FireworkFx.rise() + ball <= above and FireworkFx.rise() >= 80.0,
+			"подъём %.0f, шар %.0f, над героем видно %.0f" % [FireworkFx.rise(), ball, above])
 	_strip(IDs.I.FIREWORK)
 	launches = fx.stat_launches
 	await wait(Balance.FIREWORK_COOLDOWN + 0.1)

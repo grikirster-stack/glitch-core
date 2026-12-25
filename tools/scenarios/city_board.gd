@@ -292,8 +292,10 @@ func _salute() -> void:
 	var shots: int = UI.fireworks.stat_launches - shots0
 	var first: Vector2 = CityBoard.salute_point(0)
 	var last: Vector2 = CityBoard.salute_point(CityBoard.SALUTE_SHOTS - 1)
-	ok("вечером той же смены над ратушей салют: ракеты веером над дверью, героям сказано", all and told
-			and shots == CityBoard.SALUTE_SHOTS and first.y < hall.door_pos().y - 40.0 and absf(first.x - last.x) > 100.0
+	var top: float = hall.door_pos().y - first.y + FireworkFx.rise()
+	var above: float = get_viewport().get_visible_rect().size.y * 0.5 / ViewZoom.DEFAULT
+	ok("вечером той же смены над ратушей салют: ракеты веером над дверью, хлопки в кадре, героям сказано", all and told
+			and shots == CityBoard.SALUTE_SHOTS and top > 80.0 and top + FireworkFx.BURST_SPEED / FireworkFx.SPARK_DRAG <= above and absf(first.x - last.x) > 100.0
 			and absf((first.x + last.x) * 0.5 - hall.door_pos().x) < 1.0, "ракет %d; %s" % [shots, _notes()])
 	Game.time_of_day = Balance.NIGHT_START + 0.05
 	await wait(1.5)

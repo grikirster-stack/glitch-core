@@ -3069,12 +3069,16 @@ func _salute_shot(shot: int) -> void:
 	if not at.is_finite():
 		_salute_left = 0
 		return
-	var look: int = (int(World.world_seed) + day_number * 7 + shot * 3) & 0xFF
+	firework(at, (int(World.world_seed) + day_number * 7 + shot * 3) & 0xFF, 0.9 + 0.04 * float(shot % 3))
+
+
+## Ракета салюта в точке at (хост): видят и слышат все в сети. look — цвет и узор.
+func firework(at: Vector2, look: int, pitch: float = 1.0) -> void:
 	NetPlayers.play_fx(NetCodec.Fx.FIREWORK, at, look)
-	Sfx.play_at("firework_whoosh", at, -6.0, 0.9 + 0.04 * float(shot % 3))
+	Sfx.play_at("firework_whoosh", at, -6.0, pitch)
 	if Net.is_host():
 		NetPlayers.send_fx(NetCodec.Fx.FIREWORK, at, look)
-		NetPlayers.send_sound(at, "firework_whoosh", -6.0, 0.9 + 0.04 * float(shot % 3))
+		NetPlayers.send_sound(at, "firework_whoosh", -6.0, pitch)
 
 
 ## Большой Мур: один на мир, живёт на лугу у Мурграда. Пропал (новый мир, сценарий

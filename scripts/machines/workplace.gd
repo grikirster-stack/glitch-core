@@ -664,6 +664,14 @@ func _note_pay(n: int) -> void:
 	_sound("pickup", -12.0, 1.5)
 
 
+## Котик радуется (праздник двора, YardFeast; хост): сердечко и «мяу», номер turn — своя нота.
+func cheer(turn: int) -> void:
+	_pet_t = 1.6
+	if turn < 3:
+		_sound("cat_meow", -10.0, 1.1 + 0.15 * float(turn))
+	queue_redraw()
+
+
 ## «спит до рассвета» — и когда проснётся (сторож — «до заката»).
 func _sleep_text() -> String:
 	return Tr.shown(_sleep_word())

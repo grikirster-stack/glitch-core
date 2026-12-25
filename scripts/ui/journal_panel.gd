@@ -632,6 +632,8 @@ func _release(pos: Vector2) -> void:
 func _fair_action(action: Dictionary) -> void:
 	if action.has("teach"):
 		_teach_action(int(action["teach"]))
+	elif action.has("feast"):
+		_feast_action()
 	elif Net.is_client():
 		InvOps.send(NetCodec.InvOp.FAIR, action, _fair_reply)
 	else:
@@ -646,6 +648,21 @@ func _teach_action(arg: int) -> void:
 	else:
 		var reply: Dictionary = Workers.teach(UI.player, arg)
 		_fair_reply(bool(reply["ok"]), String(reply["text"]))
+
+
+## Праздник двора (YardFeast): удался — журнал закрывается, чтобы было видно салют.
+func _feast_action() -> void:
+	if Net.is_client():
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": 0, "act": YardFeast.ACT_FEAST, "arg": 0}, _feast_reply)
+	else:
+		var reply: Dictionary = YardFeast.hold(UI.player)
+		_feast_reply(bool(reply["ok"]), String(reply["text"]))
+
+
+func _feast_reply(ok: bool, message: String) -> void:
+	_fair_reply(ok, message)
+	if ok and visible:
+		close()
 
 
 func _fair_reply(_ok: bool, message: String) -> void:

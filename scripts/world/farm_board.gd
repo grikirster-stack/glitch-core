@@ -138,6 +138,9 @@ static func build(hero) -> Dictionary:
 		var limit: int = Workers.limit_of(hero) if Net.is_authority() \
 				else Balance.WORKERS_PER_HERO + Farm.worker_bonus(maxi(1, stars))
 		sections.append(_workers(places, hired, limit))
+		var spare: String = _spare_hands(places, stall, pad)
+		if spare != "":
+			(sections[-1]["rows"] as Array).append(_info(spare))
 		if not orders.is_empty():
 			sections.append(_orders(orders))
 		var cabins: Array = _cabins_of(orders)
@@ -1276,7 +1279,26 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 	var school: Dictionary = _school(places)
 	if not school.is_empty():
 		rows.append(school)
+	var feast: Dictionary = YardFeast.board_row(places)
+	if not feast.is_empty():
+		rows.append(feast)
 	return {"title": Tr.s("РАБОТНИКИ"), "note": Tr.s("%d из %d") % [hired, limit], "rows": rows}
+
+
+## Работников больше, чем дел: двое и больше простояли почти всю смену, а лишнее продать некому — есть
+## прилавок, но нет почты. В партии ребёнка 24.12.2026 пять корзин стояли 60–80 % дня при полном ящике, а
+## в рюкзаке лежало сто с лишним плодов. "" — совета нет.
+const SPARE_IDLE: int = 60
+const SPARE_HANDS: int = 2
+
+
+static func _spare_hands(places: Array, stall: Stall, pad: MailPad) -> String:
+	if stall == null or pad != null:
+		return ""
+	var idle: int = places.filter(func(w) -> bool: return (w as Workplace).idle_share() >= SPARE_IDLE).size()
+	if idle < SPARE_HANDS:
+		return ""
+	return Tr.s("Работников без дела: %d — прилавок столько не продаёт. Поставь почтовую площадку: ракета увезёт лишнее за рыбки.") % idle
 
 
 ## Учёба работника (Workers.teach): строка-кнопка «научить», когда рыбок в копилках хватает и на

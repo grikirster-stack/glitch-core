@@ -92,7 +92,8 @@ static var _led_sent: Dictionary = {}
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
 			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh(),
-			"best": 0, "goods": {}, "gone": [], "fair_told": false, "fair_cards": 0, "fair_card_day": 0}
+			"best": 0, "goods": {}, "gone": [], "fair_told": false, "fair_cards": 0, "fair_card_day": 0,
+			"feasts": 0, "feast_day": -1}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -126,6 +127,9 @@ static func clean(v) -> Dictionary:
 	# Карточка о ярмарке (FarmGoal.FAIR): сколько раз звала и в какой день — в последний.
 	for k in ["fair_cards", "fair_card_day"]:
 		out[k] = maxi(0, v[k]) if v.get(k) is int else 0
+	# Праздники двора (YardFeast): сколько их было и в какую смену последний.
+	out["feasts"] = clampi(v["feasts"], 0, 9999) if v.get("feasts") is int else 0
+	out["feast_day"] = maxi(-1, v["feast_day"]) if v.get("feast_day") is int else -1
 	return out
 
 

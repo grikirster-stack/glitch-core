@@ -1,7 +1,8 @@
 extends SceneTree
 ## Кадры «Учёба работников» (docs/workers.md, § 3 «Учёба»), телефон 1600×720, интерфейс 150 %:
 ##  * docs/img/shots/worker_school.png — двор: таблички учёных котиков со звёздами;
-##  * docs/img/shots/worker_school_board.png — журнал, «Хозяйство»: строка «Научить».
+##  * docs/img/shots/worker_school_board.png — журнал, «Хозяйство»: строка «Научить»;
+##  * docs/img/shots/yard_feast.png — праздник двора: салют над теми же верстаками.
 ##
 ## Headless не рисует. Окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --windowed --position -10000,-10000 \
@@ -137,6 +138,17 @@ func _run() -> void:
 	journal.queue_redraw()
 	await _frames(10)
 	fine = _save("worker_school_board.png") and at >= 0 and fine
+	# --- Праздник двора (YardFeast): десятый, ракет много.
+	journal.call("close")
+	hud.visible = false
+	var farm: Dictionary = load("res://scripts/world/farm.gd").call("state", int(team[0].get("owner_uid")))
+	farm["feasts"] = 9
+	cam.zoom = Vector2.ONE * float(load("res://scripts/ui/view_zoom.gd").get_script_constant_map()["DEFAULT"])   # как у игрока: хлопки обязаны быть в кадре
+	cam.reset_smoothing()
+	var feast: Dictionary = load("res://scripts/world/yard_feast.gd").call("hold", _player)
+	print("праздник: %s" % str(feast))
+	await create_timer(3.4).timeout
+	fine = _save("yard_feast.png") and bool(feast["ok"]) and fine
 	quit(0 if fine else 1)
 
 
