@@ -23203,6 +23203,7 @@ msgid "Включи горелку"
 msgstr "Yakıcıyı aç"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Sandıktan al"
@@ -25615,6 +25616,11 @@ msgid "Корзина ждёт сундук"
 msgstr "Sepet sandık bekliyor"
 
 #: scripts/world/farm_goal.gd
+#: scripts/world/voyage.gd
+msgid "Лежит в твоём сундуке: %d"
+msgstr "Sandığında: %d"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Karta dokun"
 
@@ -27667,10 +27673,6 @@ msgstr "Kedikopter: gezegen turu"
 #: scripts/world/voyage.gd
 msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
 msgstr "Kedikopterin nereye uçtuğunu Yıldızcık gösterir: teleskop, gök adacığındaki gözlemevinde"
-
-#: scripts/world/voyage.gd
-msgid "Лежит в твоём сундуке: %d"
-msgstr "Sandığında: %d"
 
 #: scripts/world/voyage.gd
 msgid "Лететь пока некуда."

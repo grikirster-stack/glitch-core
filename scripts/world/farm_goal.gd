@@ -102,6 +102,8 @@ const PUT: Dictionary = {
 const CAST: Array[String] = ["Отлей памятник", "Перелей памятник в серебро", "Перелей памятник в золото", "Сделай памятник радужным"]   # i18n: таблица
 ## Ступени дороги к малькам для счёта «дело сдвинулось»: сырья на вещь всегда меньше ROD_READY.
 const ROD_READY: int = 500
+## Вещь лежит в своём сундуке: дальше любого сырья, но ещё не в рюкзаке.
+const IN_CHEST: int = 400
 ## Вещь уже сделана — для того же счёта у первой удочки и доски склада.
 const GOT: int = 1000
 const ROD_STANDS: int = 600
@@ -753,14 +755,32 @@ static func gather_or_free(p, card: Dictionary) -> Dictionary:
 	return card.merged(_lost(p, item), true)
 
 
-## Шаг к вещи item, которой в рюкзаке нет: брёвна → руда → слиток → «сделай». {} — рецепт закрыт или
-## сменился. "done" — сколько сырья уже собрано.
+## Предмет item (не хватает left штук) лежит в своём сундуке — взять его, а не добывать заново.
+## {} — не лежит. Счёт have/need дописывает тот, кто спросил.
+static func from_chest(item: int, left: int) -> Dictionary:
+	var box: Chest = Game.voyage.own_chest(item, left)
+	if box == null:
+		return {}
+	return {"text": "%s · %s" % [Tr.s("Возьми из сундука"), Tr.s(DB.item_name(item))], "icon": item,
+			"at": World.cell_to_world(box.cell), "detail": Tr.s("Лежит в твоём сундуке: %d") % Voyage._in_box(box, item)}
+
+
+## Шаг к вещи item, которой в рюкзаке нет: она или её сырьё в своём сундуке — взять; иначе брёвна →
+## руда → слиток → «сделай». {} — рецепт закрыт или сменился. "done" — сколько сырья уже собрано.
 static func _make(p, item: int) -> Dictionary:
+	var stored: Dictionary = from_chest(item, 1)
+	if not stored.is_empty():
+		return stored.merged({"done": IN_CHEST})
 	var inputs: Dictionary = DB.find_recipe_for(item).get("in", {})
 	var step: Dictionary = {}
 	for id in inputs:
 		var want: int = int(inputs[id])
 		var have: int = p.inv.count_of(int(id))
+		if have < want and step.is_empty():
+			step = from_chest(int(id), want - have)
+			if not step.is_empty():
+				step.merge({"have": have, "need": want})
+				continue
 		if int(id) == IDs.I.LOG:
 			if have < want and step.is_empty():
 				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
@@ -789,6 +809,10 @@ static func _make(p, item: int) -> Dictionary:
 		if have >= want or not step.is_empty():
 			continue
 		if ore < per:
+			step = from_chest(ore_id, ore_need - ore)
+			if not step.is_empty():
+				step.merge({"have": ore, "need": ore_need})
+				continue
 			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id,
 					"at": OreGoal.aim_at(p, ore_id),
 					"detail": Tr.s(MAKE[item][1])}
