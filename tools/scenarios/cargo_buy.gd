@@ -113,6 +113,11 @@ func _table() -> void:
 					best = maxf(best, float(m[2]) * Balance.MAIL_DEMAND_MAX / float(m[1]))
 		if float(CargoBuy.PRICES[id]) / 10.0 < best * float(CityShop.RESALE_MARKUP):
 			resale.append("%s: %.1f, покупатель до %.2f" % [DB.item_name(id), float(CargoBuy.PRICES[id]) / 10.0, best])
+	# Команды одного InvOp.NEURON без клетки: два одинаковых номера — и хост вместо посылки устроит праздник.
+	var acts: Dictionary = {}
+	for act in [Workplace.ACT_TEACH, SchemeKit.ACT_KIT, YardFeast.ACT_FEAST, CargoBuy.ACT_BUY]:
+		acts[act] = true
+	ok("у учёбы, деталей схемы, праздника и посылки — разные номера команд", acts.size() == 4, str(acts.keys()))
 	ok("перепродать посылку — в убыток", resale.is_empty(), "; ".join(resale))
 
 
