@@ -5507,6 +5507,18 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "Benang habis: butuh gulungan"
 
 #: scripts/core/atelier.gd
+msgid "Нитки света: {n} из {all} — {names}."
+msgstr "Benang cahaya: {n} dari {all} — {names}."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
+msgstr "Benang cahaya: kedelapannya — seluruh gambar bersinar dan berkilauan."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
+msgstr "Benang cahaya: belum ada. Tumbuhkan bunga cahaya — kelopaknya akan menyalakan gambarmu."
+
+#: scripts/core/atelier.gd
 msgid "Ниток хватает на все наряды и шапку"
 msgstr "Benangnya cukup untuk semua baju dan topi"
 
@@ -5836,7 +5848,7 @@ msgid "Котик: ушки"
 msgstr "Kucing: telinga"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Красный"
 msgstr "Merah"
 
@@ -5915,7 +5927,7 @@ msgid "Сиамка"
 msgstr "Siam"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Синий"
 msgstr "Biru"
 
@@ -6626,10 +6638,6 @@ msgid "Край: {krai} · мир № {n}"
 msgstr "Negeri: {krai} · dunia no. {n}"
 
 #: scripts/core/creative.gd
-msgid "Мастерская %d"
-msgstr "Bengkel %d"
-
-#: scripts/core/creative.gd
 msgid "Мастерская: всё есть и ничего не грозит."
 msgstr "Bengkel: semua ada dan aman."
 
@@ -6662,10 +6670,6 @@ msgid "Редактор карты: выбери блок слева и рису
 msgstr "Editor: pilih balok di kiri lalu gambar."
 
 #: scripts/core/creative.gd
-msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
-msgstr "Tanah datar tanpa bukit, gua, atau bijih, hampir tanpa hutan: bangun dari nol."
-
-#: scripts/core/creative.gd
 msgid "Ровная площадка"
 msgstr "Tanah datar"
 
@@ -6676,10 +6680,6 @@ msgstr "Simpan permainan (F5) — akan ada di “Muat”."
 #: scripts/core/creative.gd
 msgid "Сохрани игру — останется в «Загрузить»."
 msgstr "Simpan permainan — akan ada di “Muat”."
-
-#: scripts/core/creative.gd
-msgid "Холмы, пещеры, руда и деревья — как в игре."
-msgstr "Bukit, gua, bijih, dan pohon — seperti di permainan."
 
 #: scripts/core/creative.gd
 msgid "Холст мастерской: ровная земля без холмов, пещер и руды."
@@ -6704,14 +6704,6 @@ msgid_plural "ночей"
 msgstr[0] "malam"
 
 #: scripts/core/creative.gd
-msgid "обычный мир"
-msgstr "dunia biasa"
-
-#: scripts/core/creative.gd
-msgid "ровная площадка"
-msgstr "tanah datar"
-
-#: scripts/core/creative.gd
 msgid "слишком много карт с названием «%s» — удали лишние в «Загрузить»"
 msgstr "terlalu banyak peta bernama “%s” — hapus sebagian di “Muat”"
 
@@ -6726,6 +6718,26 @@ msgstr "permainan ini tidak dimulai dari bengkel"
 #: scripts/core/creative.gd
 msgid "это не мастерская"
 msgstr "ini bukan bengkel"
+
+#: scripts/core/creative_slots.gd
+msgid "Мастерская %d"
+msgstr "Bengkel %d"
+
+#: scripts/core/creative_slots.gd
+msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
+msgstr "Tanah datar tanpa bukit, gua, atau bijih, hampir tanpa hutan: bangun dari nol."
+
+#: scripts/core/creative_slots.gd
+msgid "Холмы, пещеры, руда и деревья — как в игре."
+msgstr "Bukit, gua, bijih, dan pohon — seperti di permainan."
+
+#: scripts/core/creative_slots.gd
+msgid "обычный мир"
+msgstr "dunia biasa"
+
+#: scripts/core/creative_slots.gd
+msgid "ровная площадка"
+msgstr "tanah datar"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -9027,18 +9039,6 @@ msgid "Нитки света вшивают в настоящей игре: ма
 msgstr "Benang cahaya dijahit di permainan sungguhan: bengkel tak menyentuh lencanamu."
 
 #: scripts/core/light_threads.gd
-msgid "Нитки света: {n} из {all} — {names}."
-msgstr "Benang cahaya: {n} dari {all} — {names}."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
-msgstr "Benang cahaya: kedelapannya — seluruh gambar bersinar dan berkilauan."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
-msgstr "Benang cahaya: belum ada. Tumbuhkan bunga cahaya — kelopaknya akan menyalakan gambarmu."
-
-#: scripts/core/light_threads.gd
 msgid "Ниток света: {n} из {all}."
 msgstr "Benang cahaya: {n} dari {all}."
 
@@ -9179,20 +9179,20 @@ msgid "раз в день встаёт на лапы после удара, ко
 msgstr "sekali sehari mendarat dengan kaki setelah pukulan yang bisa menjatuhkan"
 
 #: scripts/core/phone_calls.gd
-msgid "Зов хозяйства"
-msgstr "Panggilan kebun"
-
-#: scripts/core/phone_calls.gd
-msgid "Когда твоё дело ждёт тебя"
-msgstr "Saat pekerjaan yang kamu mulai menunggumu"
-
-#: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда %s вернётся из рейсов?"
 msgstr "Panggil kamu saat %s pulang dari perjalanan?"
 
 #: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда раскроется следующий цветок света?"
 msgstr "Panggil kamu saat bunga cahaya berikutnya mekar?"
+
+#: scripts/core/phone_switch.gd
+msgid "Зов хозяйства"
+msgstr "Panggilan kebun"
+
+#: scripts/core/phone_switch.gd
+msgid "Когда твоё дело ждёт тебя"
+msgstr "Saat pekerjaan yang kamu mulai menunggumu"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -9218,11 +9218,6 @@ msgstr "Negeri baru di buku resep: {name}. Terkumpul {n} dari {all}."
 msgid "КНИГА РЕЦЕПТОВ: %d ИЗ %d"
 msgstr "BUKU RESEP: %d DARI %d"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "%s_день_%d"
-msgstr "%s_hari_%d"
-
 #: scripts/core/save.gd
 msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
 msgstr "Kota membangun kereta gantung: gondola berjalan di atas atap dari alun-alun kucingkopter."
@@ -9236,14 +9231,6 @@ msgid "Город котиков вырос: кварталы стоят у са
 msgstr "Kota Kucing makin besar: bloknya kini di dekat landasan kucingkopter, dan jam balai kota berdetak."
 
 #: scripts/core/save.gd
-msgid "Мир друга"
-msgstr "Dunia teman"
-
-#: scripts/core/save.gd
-msgid "Прежний мир"
-msgstr "Dunia sebelumnya"
-
-#: scripts/core/save.gd
 msgid "Эта копия доступна только в одиночной игре."
 msgstr "Salinan ini hanya tersedia di mode pemain tunggal."
 
@@ -9252,16 +9239,8 @@ msgid "в главе кампании сохранений нет — её мо�
 msgstr "bab kampanye tak punya simpanan — bisa diulang dari awal"
 
 #: scripts/core/save.gd
-msgid "в названии нужны буквы или цифры"
-msgstr "nama butuh huruf atau angka"
-
-#: scripts/core/save.gd
 msgid "в сети загрузка — из меню при создании игры"
 msgstr "di permainan online, memuat lewat menu saat membuat permainan"
-
-#: scripts/core/save.gd
-msgid "введи название"
-msgstr "masukkan nama"
 
 #: scripts/core/save.gd
 msgid "версия файла %d, игра знает до %d"
@@ -9275,23 +9254,6 @@ msgstr "permainan selesai"
 msgid "котик отдыхает"
 msgstr "kucingmu sedang istirahat"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "мир_%d_день_%d"
-msgstr "dunia_%d_hari_%d"
-
-#: scripts/core/save.gd
-msgid "не открыть %s: %s"
-msgstr "tidak bisa membuka %s: %s"
-
-#: scripts/core/save.gd
-msgid "не переименовать %s"
-msgstr "tidak bisa mengganti nama %s"
-
-#: scripts/core/save.gd
-msgid "нет доступа к user://"
-msgstr "tidak ada akses ke user://"
-
 #: scripts/core/save.gd
 msgid "нет игрока"
 msgstr "tidak ada pemain"
@@ -9301,10 +9263,12 @@ msgid "путевой журнал автоматически сохраняет
 msgstr "jurnal perjalanan menyimpan tiap tahap sendiri"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сетка мира в файле повреждена"
 msgstr "kisi dunia di file rusak"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сохранения нет"
 msgstr "tidak ada simpanan"
 
@@ -9313,30 +9277,68 @@ msgid "сохраняет хост"
 msgstr "tuan rumah yang menyimpan"
 
 #: scripts/core/save.gd
-msgid "файл из более новой версии игры — обнови игру"
-msgstr "file dari versi permainan yang lebih baru — perbarui permainan"
-
-#: scripts/core/save.gd
 msgid "файл мира в сохранении: %s"
 msgstr "file dunia di simpanan: %s"
 
-#: scripts/core/save.gd
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "%s_день_%d"
+msgstr "%s_hari_%d"
+
+#: scripts/core/save_files.gd
+msgid "Мир друга"
+msgstr "Dunia teman"
+
+#: scripts/core/save_files.gd
+msgid "Прежний мир"
+msgstr "Dunia sebelumnya"
+
+#: scripts/core/save_files.gd
+msgid "в названии нужны буквы или цифры"
+msgstr "nama butuh huruf atau angka"
+
+#: scripts/core/save_files.gd
+msgid "введи название"
+msgstr "masukkan nama"
+
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "мир_%d_день_%d"
+msgstr "dunia_%d_hari_%d"
+
+#: scripts/core/save_files.gd
+msgid "не открыть %s: %s"
+msgstr "tidak bisa membuka %s: %s"
+
+#: scripts/core/save_files.gd
+msgid "не переименовать %s"
+msgstr "tidak bisa mengganti nama %s"
+
+#: scripts/core/save_files.gd
+msgid "нет доступа к user://"
+msgstr "tidak ada akses ke user://"
+
+#: scripts/core/save_files.gd
+msgid "файл из более новой версии игры — обнови игру"
+msgstr "file dari versi permainan yang lebih baru — perbarui permainan"
+
+#: scripts/core/save_files.gd
 msgid "файл новее игры (версия %d)"
 msgstr "file lebih baru dari permainan (versi %d)"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл повреждён"
 msgstr "file rusak"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл слишком большой"
 msgstr "file terlalu besar"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл мира"
 msgstr "ini bukan file dunia"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл сохранения"
 msgstr "ini bukan file simpanan"
 
@@ -17299,20 +17301,20 @@ msgstr "Beberapa bangunan dan pengaturan tidak disalin."
 msgid "Эту работу по коду отправить нельзя. Измени её и попробуй ещё раз."
 msgstr "Karya ini tidak bisa dibagikan lewat kode. Ubah lalu coba lagi."
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
 msgstr "Tanpa efek glitch di layar; bayangan tak berkedip"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Меньше глитча и мерцания: %s"
 msgstr "Lebih sedikit glitch dan kedip: %s"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "да"
 msgstr "ya"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "нет"
 msgstr "tidak"
@@ -23580,6 +23582,26 @@ msgstr "perlu dua pembakar: inti mencampur sinarnya"
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "di sebelah inti atau segaris dengannya"
 
+#: scripts/world/beam_colors.gd
+msgid "Белый"
+msgstr "Putih"
+
+#: scripts/world/beam_colors.gd
+msgid "Голубой"
+msgstr "Biru muda"
+
+#: scripts/world/beam_colors.gd
+msgid "Жёлтый"
+msgstr "Kuning"
+
+#: scripts/world/beam_colors.gd
+msgid "Зелёный"
+msgstr "Hijau"
+
+#: scripts/world/beam_colors.gd
+msgid "Пурпурный"
+msgstr "Ungu"
+
 #: scripts/world/beam_goal.gd
 msgid "«Строить» · тап по коллектору"
 msgstr "“Bangun” · ketuk pengumpul"
@@ -23639,26 +23661,6 @@ msgstr "Buat pengumpul"
 #: scripts/world/beam_goal.gd
 msgid "Убери крышу над коллектором"
 msgstr "Bongkar atap di atas pengumpul"
-
-#: scripts/world/beams.gd
-msgid "Белый"
-msgstr "Putih"
-
-#: scripts/world/beams.gd
-msgid "Голубой"
-msgstr "Biru muda"
-
-#: scripts/world/beams.gd
-msgid "Жёлтый"
-msgstr "Kuning"
-
-#: scripts/world/beams.gd
-msgid "Зелёный"
-msgstr "Hijau"
-
-#: scripts/world/beams.gd
-msgid "Пурпурный"
-msgstr "Ungu"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd

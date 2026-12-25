@@ -56,7 +56,7 @@ static func set_on(on: bool) -> void:
 	rev += 1
 
 
-## Клетки бусины 8×8 под блоками основы (Beams.R, Beams.G или Beams.B; другое — пусто).
+## Клетки бусины 8×8 под блоками основы (BeamColors.R, BeamColors.G или BeamColors.B; другое — пусто).
 static func strokes(base: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for b in BLOCKS.get(base, []):
@@ -69,7 +69,7 @@ static func strokes(base: int) -> Array[Vector2i]:
 ## Клетки знака цвета mask (1…7): сумма штрихов его основ, без повторов. Ключ — Vector2i.
 static func glyph(mask: int) -> Dictionary:
 	var out: Dictionary = {}
-	for base in [Beams.R, Beams.G, Beams.B]:
+	for base in [BeamColors.R, BeamColors.G, BeamColors.B]:
 		if mask & base:
 			for c in strokes(base):
 				out[c] = true
@@ -105,7 +105,7 @@ static func draw(item: CanvasItem, rect: Rect2, mask: int, tint: Color) -> void:
 
 
 ## Где на лучах стоят бусины: [{"cell": Vector2i, "mask": int}]. segments и cells — как у
-## Beams. Бусина — в клетке воздуха на ходу луча, по сетке мира через STEP клеток (вдоль
+## BeamColors. Бусина — в клетке воздуха на ходу луча, по сетке мира через STEP клеток (вдоль
 ## столбца — по y, иначе по x); отрезок короче, где такой клетки нет, — бусина в его середине.
 ## На перекрёстке (в клетке есть и чужой цвет) бусины нет: чей это знак, было бы не понять.
 static func beads(segments: Array, cells: Dictionary) -> Array:
@@ -116,7 +116,7 @@ static func beads(segments: Array, cells: Dictionary) -> Array:
 		var air: int = int(s.get("air", 0))
 		if mask == 0 or air <= 0:
 			continue
-		var step: Vector2i = Beams.DIR[int(s["dir"]) & 7]
+		var step: Vector2i = BeamColors.DIR[int(s["dir"]) & 7]
 		var from: Vector2i = s["from"]
 		var free: Array[Vector2i] = []
 		var placed: bool = false
