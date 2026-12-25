@@ -1319,6 +1319,10 @@ msgid "Тени"
 msgstr "Gölge"
 
 #: scripts/autoload/game.gd
+msgid "Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень."
+msgstr "Yanardağdasın! Kraterdeki dinamit dağı uyandırır, su ise lavı soğutup taşa çevirir."
+
+#: scripts/autoload/game.gd
 msgid "УДЕРЖИ СИГНАЛ"
 msgstr "SİNYALİ TUT"
 
@@ -3523,6 +3527,14 @@ msgid "Воздушная почта"
 msgstr "Hava postası"
 
 #: scripts/autoload/world.gd
+msgid "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"
+msgstr "İleride yanardağ var! Dağ gürlüyorsa patlama yakındır: içinde obsidyen ve kükürt olan sıcak taşlar düşer"
+
+#: scripts/autoload/world.gd
+msgid "Вулкан →"
+msgstr "Yanardağ →"
+
+#: scripts/autoload/world.gd
 msgid "Горнолыжный курорт"
 msgstr "Kayak merkezi"
 
@@ -3695,6 +3707,10 @@ msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "adım"
 msgstr[1] "adım"
+
+#: scripts/autoload/world.gd
+msgid "← Вулкан"
+msgstr "← Yanardağ"
 
 #: scripts/autoload/world.gd
 msgid "← Курорт"
@@ -23827,6 +23843,7 @@ msgid "Ёлочный лес"
 msgstr "Köknar ormanı"
 
 #: scripts/world/biomes.gd
+#: scripts/world/volcano.gd
 msgid "Адский край"
 msgstr "Lav Diyarı"
 
@@ -27785,6 +27802,38 @@ msgstr "komşu"
 #: scripts/world/village.gd
 msgid "старейшина"
 msgstr "köyün büyüğü"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан ещё не отдохнул после извержения. Попробуй чуть позже."
+msgstr "Yanardağ patlamadan sonra hâlâ dinleniyor. Biraz sonra tekrar dene."
+
+#: scripts/world/volcano.gd
+msgid "Вулкан затих. У горы остыли обсидиан, сера и кристаллы — собирай!"
+msgstr "Yanardağ duruldu. Dağın yanında obsidyen, kükürt ve kristaller soğudu — hadi topla!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан просыпается: гора гудит и дымит. Скоро извержение!"
+msgstr "Yanardağ uyanıyor: dağ gürlüyor ve tütüyor. Birazdan patlayacak!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан разбужен! Беги вниз — сейчас рванёт!"
+msgstr "Yanardağ uyandı! Aşağı koş — şimdi patlayacak!"
+
+#: scripts/world/volcano.gd
+msgid "Извержение! Смотри на метки: туда падают огненные камни."
+msgstr "Patlama! İşaretlere bak: ateşli taşlar oraya düşüyor."
+
+#: scripts/world/volcano.gd
+msgid "Поднимись к вулкану"
+msgstr "Yanardağa tırman"
+
+#: scripts/world/volcano.gd
+msgid "извержение! подожди внизу, пока гора не затихнет"
+msgstr "patlama! dağ durulana kadar aşağıda bekle"
+
+#: scripts/world/volcano.gd
+msgid "лава в кратере жжётся — стой на краю"
+msgstr "kraterdeki lav yakar — kenarda dur"
 
 #. в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
 #: scripts/world/voyage.gd
