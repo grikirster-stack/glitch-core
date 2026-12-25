@@ -1,0 +1,360 @@
+//! Win32/GDI — единственное место с системными вызовами настольного клиента.
+use super::{App, Client, View, HEIGHT, WIDTH};
+use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
+
+type Handle = *mut c_void;
+type WindowProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;
+
+#[repr(C)]
+struct WindowClass {
+    style: u32,
+    proc: WindowProc,
+    class_extra: i32,
+    window_extra: i32,
+    instance: Handle,
+    icon: Handle,
+    cursor: Handle,
+    background: Handle,
+    menu: *const u16,
+    name: *const u16,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+#[repr(C)]
+struct Message {
+    window: Handle,
+    id: u32,
+    key: usize,
+    param: isize,
+    time: u32,
+    point: [i32; 2],
+    private: u32,
+}
+
+#[repr(C)]
+struct Paint {
+    dc: Handle,
+    erase: i32,
+    rect: Rect,
+    restore: i32,
+    update: i32,
+    reserved: [u8; 32],
+}
+
+#[repr(C)]
+struct BitmapHeader {
+    size: u32,
+    width: i32,
+    height: i32,
+    planes: u16,
+    bits: u16,
+    // BI_RGB, несжатое изображение, без палитры и сведений о принтере.
+    rest: [u32; 6],
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetModuleHandleW(name: *const u16) -> Handle;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn SetProcessDPIAware() -> i32;
+    fn GetSystemMetrics(index: i32) -> i32;
+    fn RegisterClassW(class: *const WindowClass) -> u16;
+    fn LoadCursorW(instance: Handle, name: *const u16) -> Handle;
+    fn CreateWindowExW(
+        ex_style: u32,
+        class: *const u16,
+        title: *const u16,
+        style: u32,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        parent: Handle,
+        menu: Handle,
+        instance: Handle,
+        param: Handle,
+    ) -> Handle;
+    fn AdjustWindowRect(rect: *mut Rect, style: u32, menu: i32) -> i32;
+    fn ShowWindow(window: Handle, command: i32) -> i32;
+    fn DefWindowProcW(window: Handle, msg: u32, wp: usize, lp: isize) -> isize;
+    fn GetMessageW(msg: *mut Message, window: Handle, min: u32, max: u32) -> i32;
+    fn DispatchMessageW(msg: *const Message) -> isize;
+    fn PostMessageW(window: Handle, msg: u32, wp: usize, lp: isize) -> i32;
+    fn PostQuitMessage(code: i32);
+    fn GetKeyState(key: i32) -> i16;
+    fn SetTimer(window: Handle, id: usize, ms: u32, callback: *const c_void) -> usize;
+    fn GetClientRect(window: Handle, rect: *mut Rect) -> i32;
+    fn BeginPaint(window: Handle, paint: *mut Paint) -> Handle;
+    fn EndPaint(window: Handle, paint: *const Paint) -> i32;
+    fn InvalidateRect(window: Handle, rect: *const Rect, erase: i32) -> i32;
+    fn SetCapture(window: Handle) -> Handle;
+    fn GetCapture() -> Handle;
+    fn ReleaseCapture() -> i32;
+    fn MessageBoxW(owner: Handle, text: *const u16, title: *const u16, flags: u32) -> i32;
+}
+
+#[link(name = "gdi32")]
+extern "system" {
+    fn PatBlt(dc: Handle, x: i32, y: i32, w: i32, h: i32, op: u32) -> i32;
+    fn StretchDIBits(
+        dc: Handle,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        sx: i32,
+        sy: i32,
+        sw: i32,
+        sh: i32,
+        bits: *const u32,
+        info: *const BitmapHeader,
+        usage: u32,
+        op: u32,
+    ) -> i32;
+}
+
+const WM_DESTROY: u32 = 2;
+const WM_SETFOCUS: u32 = 7;
+const WM_KILLFOCUS: u32 = 8;
+const WM_PAINT: u32 = 15;
+const WM_CLOSE: u32 = 16;
+const WM_KEYDOWN: u32 = 0x100;
+const WM_KEYUP: u32 = 0x101;
+const WM_TIMER: u32 = 0x113;
+const WM_LBUTTONDOWN: u32 = 0x201;
+const WM_LBUTTONUP: u32 = 0x202;
+const WM_CAPTURECHANGED: u32 = 0x215;
+const FOCUS_CHANGED: u32 = 0x8001;
+const CAPTURE_LOST: u32 = 0x8002;
+
+// Процедура окна может вызываться также при перемещении и растягивании окна.
+// Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
+thread_local! {
+    static FRAME: RefCell<Vec<u32>> = RefCell::new(vec![0; WIDTH * HEIGHT]);
+}
+
+unsafe fn client_size(window: Handle) -> Rect {
+    let mut r = Rect::default();
+    GetClientRect(window, &mut r);
+    r
+}
+
+unsafe fn paint(window: Handle) {
+    let mut ps: Paint = std::mem::zeroed();
+    let dc = BeginPaint(window, &mut ps);
+    let r = client_size(window);
+    let v = View::fit(r.right, r.bottom);
+    const BLACKNESS: u32 = 0x42;
+    const SRCCOPY: u32 = 0xcc0020;
+    if v.w < r.right {
+        PatBlt(dc, 0, 0, v.x, r.bottom, BLACKNESS);
+        PatBlt(dc, v.x + v.w, 0, r.right - v.x - v.w, r.bottom, BLACKNESS);
+    }
+    if v.h < r.bottom {
+        PatBlt(dc, 0, 0, r.right, v.y, BLACKNESS);
+        PatBlt(dc, 0, v.y + v.h, r.right, r.bottom - v.y - v.h, BLACKNESS);
+    }
+    let info = BitmapHeader {
+        size: std::mem::size_of::<BitmapHeader>() as u32,
+        width: WIDTH as i32,
+        height: -(HEIGHT as i32), // Первая строка в памяти — верхняя.
+        planes: 1,
+        bits: 32,
+        rest: [0; 6],
+    };
+    FRAME.with_borrow(|pixels| {
+        StretchDIBits(
+            dc,
+            v.x,
+            v.y,
+            v.w,
+            v.h,
+            0,
+            0,
+            info.width,
+            -info.height,
+            pixels.as_ptr(),
+            &info,
+            0,
+            SRCCOPY,
+        );
+    });
+    EndPaint(window, &ps);
+}
+
+unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: isize) -> isize {
+    match msg {
+        WM_PAINT => paint(window),
+        WM_DESTROY => PostQuitMessage(0),
+        WM_SETFOCUS | WM_KILLFOCUS => {
+            PostMessageW(window, FOCUS_CHANGED, usize::from(msg == WM_SETFOCUS), 0);
+        }
+        WM_CAPTURECHANGED => {
+            PostMessageW(window, CAPTURE_LOST, 0, 0);
+        }
+        _ => return DefWindowProcW(window, msg, wp, lp),
+    }
+    0
+}
+
+unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
+    let mut msg: Message = std::mem::zeroed();
+    loop {
+        match GetMessageW(&mut msg, null_mut(), 0, 0) {
+            -1 => return Err(io::Error::last_os_error()),
+            0 => return Ok(()),
+            _ => {}
+        }
+        if msg.window != window {
+            DispatchMessageW(&msg);
+            continue;
+        }
+        match msg.id {
+            FOCUS_CHANGED if msg.key == 0 => {
+                ReleaseCapture();
+                client.pause()?;
+            }
+            FOCUS_CHANGED => client.last = Some(Instant::now()),
+            WM_TIMER if msg.key == 1 && client.last.is_some() => {
+                client.tick(Instant::now());
+                FRAME.with_borrow_mut(|pixels| client.app.render(pixels));
+                InvalidateRect(msg.window, null_mut(), 0);
+            }
+            WM_KEYDOWN | WM_KEYUP => {
+                let down = msg.id == WM_KEYDOWN;
+                // Бит 30 отличает автоповтор от первого нажатия.
+                if client.last.is_some() && (!down || msg.param & (1 << 30) == 0) {
+                    client.key(msg.key as u32, GetKeyState(0x10) < 0, down);
+                }
+            }
+            WM_LBUTTONDOWN if client.last.is_some() => {
+                let r = client_size(msg.window);
+                let x = msg.param as i16 as i32;
+                let y = (msg.param >> 16) as i16 as i32;
+                if let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) {
+                    SetCapture(msg.window);
+                    client.app.pointer(0, x, y, true);
+                }
+            }
+            WM_LBUTTONUP => {
+                client.app.pointer(0, 0, 0, false);
+                ReleaseCapture();
+            }
+            CAPTURE_LOST if GetCapture() != window => client.app.pointer(0, 0, 0, false),
+            _ => {
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+const TITLE: &str = "Мур-Глитч  ·  Шлюз";
+
+pub fn show_error(error: &io::Error) {
+    unsafe {
+        MessageBoxW(
+            null_mut(),
+            wide(&error.to_string()).as_ptr(),
+            wide(TITLE).as_ptr(),
+            0x10,
+        );
+    }
+}
+
+pub fn run() -> io::Result<()> {
+    let root = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
+    let app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    let mut client = Client { app, last: None };
+    window(&mut client, false)
+}
+
+pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
+    FRAME.with_borrow_mut(|pixels| client.app.render(pixels));
+    // Строки живут до возврата из Win32, все дескрипторы обслуживает этот поток.
+    unsafe {
+        SetProcessDPIAware();
+        let instance = GetModuleHandleW(null_mut());
+        let class = wide("MurGlitchEpisode");
+        let wc = WindowClass {
+            style: 3, // CS_HREDRAW | CS_VREDRAW
+            proc: window_proc,
+            class_extra: 0,
+            window_extra: 0,
+            instance,
+            icon: null_mut(),
+            cursor: LoadCursorW(null_mut(), 32512 as *const u16), // IDC_ARROW
+            background: null_mut(),
+            menu: null_mut(),
+            name: class.as_ptr(),
+        };
+        const OVERLAPPED: u32 = 0x00cf0000;
+        let size = View::fit(
+            (GetSystemMetrics(0) - 32).clamp(WIDTH as i32, 2 * WIDTH as i32),
+            (GetSystemMetrics(1) - 100).clamp(HEIGHT as i32, 2 * HEIGHT as i32),
+        );
+        let mut r = Rect {
+            right: size.w,
+            bottom: size.h,
+            ..Rect::default()
+        };
+        if RegisterClassW(&wc) == 0 || AdjustWindowRect(&mut r, OVERLAPPED, 0) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let window = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            wide(TITLE).as_ptr(),
+            OVERLAPPED,
+            i32::MIN,
+            0,
+            r.right - r.left,
+            r.bottom - r.top,
+            null_mut(),
+            null_mut(),
+            instance,
+            null_mut(),
+        );
+        if window.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        if hidden {
+            // --smoke проверяет очередь и GDI без показа окна и перехвата ввода.
+            client.last = Some(Instant::now() - std::time::Duration::from_millis(100));
+            for (msg, key) in [
+                (WM_KEYDOWN, b'A' as usize),
+                (WM_TIMER, 1),
+                (WM_PAINT, 0),
+                (WM_KEYUP, b'A' as usize),
+                (WM_CLOSE, 0),
+            ] {
+                if PostMessageW(window, msg, key, 0) == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+        } else {
+            if SetTimer(window, 1, 16, null_mut()) == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            ShowWindow(window, 5);
+        }
+        let result = play(window, client);
+        client.pause()?;
+        result
+    }
+}

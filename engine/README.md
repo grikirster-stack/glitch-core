@@ -1,5 +1,12 @@
 # Ядро «Мур-Глитч» на Rust
 
+Во втором этапе появился [игровой эпизод со шлюзом для Windows и Android](client/README.md).
+Его можно запустить без Godot. Для проверки всех пакетов из корня репозитория выполните
+
+```sh
+cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline
+```
+
 Первый этап [ADR-037](../docs/adr/0037-rust-engine.md) переносит
 [пульт световой почты](src/flight_beam.rs). Библиотека работает без Godot, окна,
 кучи и внешних зависимостей. Действующая игра пока использует GDScript.
