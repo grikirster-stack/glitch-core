@@ -32,7 +32,7 @@ const SITE: Vector2i = Vector2i(12, 8)
 const PALETTE: Array = ["RUBBER", "STONE", "GLASS", "LOG"]
 const PROMPT: String = "Ты весёлый котик. Любишь батуты и башенки."
 ## Миры созвездия, у которых сосед строит своё: файл → сколько у него площадок.
-const WORLDS: Dictionary = {"murgrad": 6, "rubber_forest": 4, "clockwork_yard": 4}
+const WORLDS: Dictionary = {"murgrad": 3, "rubber_forest": 2, "clockwork_yard": 1}
 ## Что «придумывает» сценарий вместо службы.
 const TOWER: Dictionary = {"name": "Башенка", "note": "Сложил башенку — с неё видно поляну.",
 		"rows": ["..G..", ".SGS.", ".S.S.", "SSSSS"], "legend": {"S": "STONE", "G": "GLASS"}}

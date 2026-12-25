@@ -39,7 +39,7 @@ func run() -> void:
 	player.invuln = 1.0e9
 	_seed0 = World.world_seed
 	var plain_hash: int = hash(World.tiles)
-	var src: String = FileAccess.get_file_as_string(FILE)
+	var src: String = _first_yard(FileAccess.get_file_as_string(FILE))
 	_file(src)
 	ok("файл мира применён", WorldPack.apply_text(src) == "" and WorldPack.has_keeper())
 	ok("в мире без теней рассвет про тени не говорит: «Доброе утро»", is_zero_approx(WorldPack.night_danger())
@@ -66,6 +66,19 @@ func run() -> void:
 
 
 # ------------------------------------------------------------------ ФАЙЛ
+
+## «Заводной двор», каким он открылся: четыре постройки и запас под них. Остальное, что сосед
+## строит теперь (поля, кольца, стена из экранов, ёлка), проверяет сценарий live_worlds.
+func _first_yard(src: String) -> String:
+	var j: Dictionary = JSON.parse_string(src)
+	j["structures"] = (j["structures"] as Array).slice(0, 4)
+	j["keeper"]["library"] = ["Шарманка", "Эстафета"]
+	j["keeper"]["keeps"] = ["Часовой", "Салютная пушка", "Шарманка", "Эстафета"]
+	j["keeper"]["stock"] = [["COAL", 12], ["EMBER", 6], ["PLATE", 9], ["CLOCKWORK", 4], ["BLINKER", 1],
+			["SIGNAL_LAMP", 1], ["LAUNCHER", 2], ["PIANO", 8], ["DELAY", 6], ["IRON_BLOCK", 120],
+			["COPPER_BLOCK", 120], ["GLASS", 40]]
+	return JSON.stringify(j)
+
 
 func _file(src: String) -> void:
 	var r: Dictionary = WorldPack.parse(src)

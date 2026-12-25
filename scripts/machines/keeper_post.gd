@@ -80,6 +80,9 @@ const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "
 ## Голова (KeeperHead): рисунок, который не подошёл, он просит заново не больше стольких раз
 ## подряд — потом отдыхает и просит уже новый.
 const HEAD_RETRIES: int = 2
+## Мяч площадки (structures.ball): выкатывает его, когда герой или мяч не дальше стольких клеток от
+## края постройки.
+const BALL_NEAR: int = 10
 ## Помнит стольких, с кем здоровался.
 const CHAT_MEMORY: int = 64
 ## Слышит готовые фразы чата от героев не дальше стольких px и отвечает, как ответил бы игрок:
@@ -178,6 +181,10 @@ var sown: int = 0
 var grown: int = 0
 ## Какой по счёту запас файла мира (keeper.kit) уже лежал в его сундуке.
 var kit_n: int = 0
+## Хост: что из запаса файла не влезло в его сундук (предмет → штук): доложит, когда место будет.
+var _kit_left: Dictionary = {}
+## Хост: в какую смену он в последний раз выкладывал мяч на площадку постройки (имя → смена).
+var _ball_days: Dictionary = {}
 ## Снимки областей устава: какими хранитель их застал (по порядку keeper.areas).
 var area_shots: Array = []
 ## Снимок площадки порта (port_rect): пусто — ещё не снят или порта нет.
@@ -495,6 +502,7 @@ static func port_rect() -> Rect2i:
 ## нечем — идёт добывать сам (_gather); добыть негде — ждёт, пока блоки принесут.
 func _plan() -> void:
 	_kit_check()
+	_ball_step()
 	var faults: Array = KeeperRules.faults(blueprint(), cell, SCAN_MAX)
 	_short.clear()
 	if faults.is_empty():
@@ -512,6 +520,9 @@ func _plan() -> void:
 		return
 	var box: Chest = chest()
 	var have: Dictionary = own_stock()
+	# Запас, который ещё не влез в сундук, — тоже его.
+	for item in _kit_left:
+		have[item] = int(have.get(item, 0)) + int(_kit_left[item])
 	var limit: int = clampi(int(rules().get("carry", 8)), 1, 24)
 	var target: Vector2i = Vector2i(-9999, -9999)
 	var picked: Array = []
@@ -519,8 +530,11 @@ func _plan() -> void:
 	# О чём он скажет, уходя: чинит (блок или машина), подкидывает уголь или только убирает.
 	var mends: bool = false
 	var fuels: bool = false
-	for f in faults:
+	# Всё стоит, просят только угля: это не повод бросать стройку.
+	var built: bool = faults.size() < SCAN_MAX
+	for f in _free_first(faults):
 		var c: Vector2i = f["cell"]
+		built = built and String(f.get("fix", "")) == "fuel"
 		var need: Dictionary = KeeperRules.needs(f)
 		var item: int = int(need["item"])
 		var short: bool = item != IDs.I.NONE and int(have.get(item, 0)) <= 0
@@ -545,6 +559,8 @@ func _plan() -> void:
 		picked.append(c)
 	asks = _asks_now()
 	if picked.is_empty():
+		if built and _library_step():
+			return
 		# Чинить есть что, а нечем. Что копается или растёт — добывает сам; остального ждёт, а
 		# пока ждёт — засевает гелем пустоты своих шахт, если пора.
 		if _gather() or _sow():
@@ -562,7 +578,13 @@ func _plan() -> void:
 		return
 	_head_stall = 0.0
 	for item in take:
-		_take_from(box, int(item), int(take[item]))
+		var spare: int = mini(int(_kit_left.get(int(item), 0)), int(take[item]))
+		if spare > 0:
+			_kit_left[int(item)] = int(_kit_left[int(item)]) - spare
+			if int(_kit_left[int(item)]) <= 0:
+				_kit_left.erase(int(item))
+		if int(take[item]) > spare:
+			_take_from(box, int(item), int(take[item]) - spare)
 		_bag[int(item)] = int(_bag.get(int(item), 0)) + int(take[item])
 	_owes_fit()
 	_todo = picked
@@ -572,6 +594,21 @@ func _plan() -> void:
 	# Строит своё — об этом он уже сказал («придумал»): «чиню» и «убираю чужое» тут не к месту.
 	if not head_busy():
 		_say("fix" if mends else ("fuel" if fuels else "tidy"))
+
+
+## Те же поломки, но клетки, где кто-то стоит, — в конце: блок на голову он не ставит, и один
+## зритель посреди площадки не должен держать всю стройку.
+func _free_first(faults: Array) -> Array:
+	var free: Array = []
+	var taken: Array = []
+	for f in faults:
+		var want: int = int(f["want"])
+		if want != IDs.T.AIR and DB.tile_solid(want) and _someone_in(f["cell"]):
+			taken.append(f)
+		else:
+			free.append(f)
+	free.append_array(taken)
+	return free
 
 
 ## Выйти из дома к клетке to (смещение от поста): дорога, время в пути, счёт ходок.
@@ -1053,18 +1090,104 @@ func _gel_load(v) -> void:
 ## Запас файла мира (keeper.stock) — стартовый: сундук получает его один раз. Номер запаса в
 ## файле вырос (keeper.kit) — сундук получает запас ещё раз: так живому миру выдают новое,
 ## не раздавая блоки без счёта.
+## В сундуке нет места — остаток ждёт у него и ложится туда, как место появится.
 func _kit_check() -> void:
 	var kit: int = int(rules().get("kit", 0))
-	if kit <= kit_n:
+	if kit > kit_n:
+		kit_n = kit
+		for e in rules().get("stock", []):
+			_kit_left[int(e[0])] = int(_kit_left.get(int(e[0]), 0)) + int(e[1])
+	if _kit_left.is_empty():
 		return
-	kit_n = kit
 	var box: Chest = chest()
 	if box == null:
 		return
-	for e in rules().get("stock", []):
-		Inventory.stack_into(box.slots, int(e[0]), int(e[1]))
-	box.queue_redraw()
-	_owes_fit()
+	var put: bool = false
+	for item in _kit_left.keys():
+		var left: int = Inventory.stack_into(box.slots, int(item), int(_kit_left[item]))
+		put = put or left < int(_kit_left[item])
+		if left > 0:
+			_kit_left[item] = left
+		else:
+			_kit_left.erase(item)
+	if put:
+		box.queue_redraw()
+		_owes_fit()
+
+
+# ------------------------------------------------------------------ МЯЧ НА ПЛОЩАДКЕ
+
+## Мяч площадки (structures.ball файла мира): постройка с кольцом или воротами готова, рядом
+## герой, а мяча там нет — сосед выкатывает свой, из сундука. Раз в смену на площадку: унесли —
+## следующий завтра; мячи в сундуке кончились — ждёт, пока подарят. Зовёт _plan.
+func _ball_step() -> void:
+	if not WorldPack.active():
+		return
+	var defs: Array = WorldPack.data["structures"]
+	var library: Array = rules().get("library", [])
+	var keeps: Array = rules().get("keeps", [])
+	for i in mini(defs.size(), World.pack_structures.size()):
+		var item: int = int(defs[i].get("ball", IDs.I.NONE))
+		var nm: String = String(defs[i]["name"])
+		var rec: Dictionary = World.pack_structures[i]
+		if item == IDs.I.NONE or not bool(rec["ok"]) or int(_ball_days.get(nm, -1)) == Game.day_number:
+			continue
+		if (not keeps.is_empty() and not keeps.has(nm)) or library.find(nm) >= lib_n:
+			continue
+		if lib_busy and thing_name() == nm:
+			continue   # ещё строит: мяч — когда закончит
+		var rect: Rect2i = rec["rect"]
+		var at: Vector2 = World.cell_to_world(rect.get_center())
+		var reach: float = float((rect.size.x / 2 + BALL_NEAR) * World.TILE)
+		if not _hero_near(at, reach) or _ball_near(at, reach) or int(own_stock().get(item, 0)) <= 0:
+			continue
+		# Свободная клетка над полом у середины площадки.
+		var spot: Vector2i = _ball_spot(rect)
+		if spot.x < 0:
+			continue
+		_take_from(chest(), item, 1)
+		_owes_fit()
+		_ball_days[nm] = Game.day_number
+		var ball: ToyBall = ToyBall.create(World.cell_to_world(spot), Vector2(0.0, -120.0))
+		ball.basket = item == IDs.I.BASKETBALL
+		World.add_world_node(ball)
+		Sfx.play_at("boing", ball.global_position, -10.0, 1.4)
+		if Net.is_host():
+			NetPlayers.send_sound(ball.global_position, "boing", -10.0, 1.4)
+		return
+
+
+## Есть ли живой герой ближе reach px от точки at.
+static func _hero_near(at: Vector2, reach: float) -> bool:
+	for h in Game.players:
+		if _alive(h) and (h as Node2D).global_position.distance_to(at) <= reach:
+			return true
+	return false
+
+
+## Лежит ли у площадки мяч — на поле или предметом на земле.
+func _ball_near(at: Vector2, reach: float) -> bool:
+	if ToyBall.near(get_tree(), at, reach) != null:
+		return true
+	for e in Save._item_nodes():
+		if ((e as ItemEntity).item_id == IDs.I.BALL or (e as ItemEntity).item_id == IDs.I.BASKETBALL) \
+				and (e as ItemEntity).global_position.distance_to(at) <= reach:
+			return true
+	return false
+
+
+## Куда положить мяч: пустая клетка на полу, ближняя к середине постройки rect ((-1, -1) — нет).
+static func _ball_spot(rect: Rect2i) -> Vector2i:
+	for d in rect.size.x:
+		for x in [rect.get_center().x + d, rect.get_center().x - d]:
+			if x < rect.position.x or x >= rect.end.x:
+				continue
+			for y in range(rect.end.y, rect.position.y, -1):
+				var c: Vector2i = Vector2i(x, y)
+				if World.get_tile_v(c) == IDs.T.AIR and World.get_tile(x, y - 1) == IDs.T.AIR \
+						and not World.machines.has(c) and DB.tile_solid(World.get_tile(x, y + 1)):
+					return c
+	return Vector2i(-1, -1)
 
 
 ## Починить одну клетку ходки. false — на этом месте дел больше нет.
@@ -1711,6 +1834,9 @@ func wanted() -> Dictionary:
 			var item: int = KeeperRules.cost_item(int(want))
 			if item != IDs.I.NONE:
 				_wanted[item] = true
+	for def in (WorldPack.data["structures"] if WorldPack.active() else []):
+		if int((def as Dictionary).get("ball", IDs.I.NONE)) != IDs.I.NONE:
+			_wanted[int(def["ball"])] = true
 	var pal: Dictionary = KeeperHead.palette(rules())
 	for key in pal:
 		var block: int = KeeperRules.cost_item(int(pal[key]))
@@ -2567,6 +2693,10 @@ func save_state() -> Dictionary:
 		d["gel"] = gel
 	if kit_n != 0:
 		d["kit"] = kit_n
+	if not _kit_left.is_empty():
+		d["kitl"] = _kit_left.duplicate()
+	if not _ball_days.is_empty():
+		d["balls"] = _ball_days.duplicate()
 	if patch_no != 0 or patch_done != 0:
 		d["patch"] = [patch_no, patch_done, patch_day]
 	if lib_n != 0 or lib_day != 0:
@@ -2659,6 +2789,12 @@ func load_state(d: Dictionary) -> void:
 	mines = clampi(int(d.get("mines", 1)), 1, KeeperRules.MINES_MAX)
 	_gel_load(d.get("gel", null))
 	kit_n = maxi(0, int(d.get("kit", 0)))
+	_kit_left = MachineBase.load_counts(d.get("kitl", {}))
+	_ball_days = {}
+	var balls = d.get("balls", {})
+	if balls is Dictionary:
+		for spot in balls:
+			_ball_days[String(spot)] = int(balls[spot])
 	job = Job.FIX
 	var patch = d.get("patch", [])
 	var has_patch: bool = patch is Array and patch.size() == 3
