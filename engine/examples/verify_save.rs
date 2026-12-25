@@ -1,7 +1,8 @@
 //! Сверка чтения старых сохранений со свежей выгрузкой tools/save_reference.gd.
 use mur_glitch_core::{
-    godot::{zstd, Variant},
+    godot::{zstd, ConfigFile, Variant},
     legacy_save::{Bundle, Error, LegacySave, Summary},
+    profile::Profile,
 };
 use std::collections::BTreeMap;
 
@@ -30,6 +31,8 @@ fn main() {
             }
             "world" => compare(expect, world(input)),
             "bundle" => compare(expect, bundle(input)),
+            "config" => compare(expect, config(input)),
+            "profile" => compare(expect, profile(input)),
             _ => panic!("Неизвестная проверка {kind}"),
         };
         for (godot, rust) in pairs {
@@ -45,7 +48,7 @@ fn main() {
         *checked.entry(kind).or_insert(0) += 1;
     }
     assert_eq!(failures, 0, "Количество расхождений");
-    assert_eq!(checked.len(), 4, "Проверены не все части: {checked:?}");
+    assert_eq!(checked.len(), 6, "Проверены не все части: {checked:?}");
     println!("Godot и Rust прочитали одинаково: {checked:?}");
 }
 
@@ -140,6 +143,65 @@ fn bundle(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
         )
     });
     vec![("error", Some(error.into())), ("body", body)]
+}
+
+fn config(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
+    let parsed = ConfigFile::parse(file);
+    let loaded = parsed.is_ok();
+    let values = parsed.unwrap_or_else(|partial| partial).values;
+    let rows = list(&values, |(section, key, value)| {
+        format!("Array[\"{section}\", \"{key}\", {}]", text(value))
+    });
+    vec![
+        ("loaded", Some(loaded.to_string())),
+        ("values", Some(format!("Array[{rows}]"))),
+    ]
+}
+
+/// Поля в том порядке, в котором их складывает `_profile` в save_reference.gd.
+fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
+    let parsed = ConfigFile::parse(file);
+    let loaded = parsed.is_ok();
+    let p = Profile::read(&parsed.unwrap_or_else(|partial| partial));
+    let float = |v: f64| text(&Variant::Float(v));
+    let strings = |items: &[String]| format!("Array[{}]", list(items, |v| format!("\"{v}\"")));
+    let hero = format!(
+        "Array[{}, \"{}\", {}, {}, {}, {}, {}, {}, {}]",
+        p.uid,
+        p.nick.as_deref().unwrap_or("Игрок"),
+        p.look,
+        strings(&p.recent_ips),
+        p.port,
+        p.less_glitch,
+        float(p.ui_scale),
+        p.hotbar,
+        strings(&p.campaign_done),
+    );
+    let settings = format!(
+        "Array[{}, {}, {}, {}, {}, {}, \"{}\", {}]",
+        p.sound,
+        p.fatigue,
+        p.auto_step,
+        p.wheel_zoom,
+        p.color_marks,
+        p.playtest,
+        p.language,
+        float(p.zoom),
+    );
+    let progress = format!(
+        "Array[{}, {}, {}, {{{}}}, {}, {}]",
+        p.fish,
+        p.skills,
+        strings(&p.owned),
+        list(&p.stars, |(chapter, best)| format!("\"{chapter}\": {best}")),
+        p.jump_best,
+        p.colors_seen,
+    );
+    vec![
+        ("hero", Some(hero)),
+        ("settings", loaded.then_some(settings)),
+        ("progress", loaded.then_some(progress)),
+    ]
 }
 
 /// То же представление, что в save_reference.gd. Вещественные числа — битами.
