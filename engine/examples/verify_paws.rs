@@ -11,6 +11,7 @@ use mur_glitch_core::{
     terrain::{Biome, HEIGHT, WIDTH},
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
 
 const AREA: usize = WIDTH * HEIGHT;
 const LAYERS: [&str; 4] = ["клетки", "вода", "лава", "обшивка"];
@@ -126,6 +127,7 @@ fn main() {
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
     let (mut mined, mut ore) = (0, 0);
     let mut failures = 0;
+    let mut spent = Duration::ZERO;
     for map in 0..maps {
         let catalog = Catalog::new(Biome::ALL[usize::from(input.u8())]);
         let mut cells = Cells::new(&catalog, input.bytes(AREA).into());
@@ -184,8 +186,10 @@ fn main() {
                 vent: &vent,
             };
             let dt = 1. / 60.;
+            let start = Instant::now();
             hero.step(&land.space(), built, &traits, keys, dt);
             paws.step(&mut land, &mut hero, &mut bag, &traits, hands, dt);
+            spent += start.elapsed();
             let act = key(6);
             let mut refusals: Vec<u8> = Vec::new();
             let mut drops = Vec::new();
@@ -278,10 +282,15 @@ fn main() {
             }
         }
     }
+    let godot = Duration::from_micros(u64::from_le_bytes(input.take()));
     assert!(input.0.is_empty(), "В конце эталона остались данные");
     assert_eq!(failures, 0, "Карт с расхождениями из {maps}");
+    let frames = maps * ticks;
+    println!("Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {frames}, {done:?}");
+    let each = |time: Duration| time.as_secs_f64() * 1e6 / f64::from(frames);
     println!(
-        "Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {}, {done:?}",
-        maps * ticks
+        "Кадр героя с лапами — GDScript {:.0} мкс, Rust {:.2} мкс",
+        each(godot),
+        each(spent)
     );
 }

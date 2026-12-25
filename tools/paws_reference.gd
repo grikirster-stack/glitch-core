@@ -44,6 +44,7 @@ var _aim := Vector2.ZERO
 var _drag := Vector2.ZERO
 var _aim_left := 0
 var _works := false
+var _spent := 0   # микросекунд на кадры героя
 
 
 func _initialize() -> void:
@@ -85,8 +86,10 @@ func _run() -> void:
 		_file.store_8(map % 8)
 		_build(DRIFT if map % 4 == 2 else SOFT)
 		_work(map)
+	_file.store_64(_spent)
 	_file.close()
-	print("Лапы — %d карт по %d кадров: выкопано %d, поставлено %d" % [MAPS, TICKS, _game.stats_mined, _game.day_placed])
+	print("Лапы — %d карт по %d кадров: выкопано %d, поставлено %d, кадр героя %d мкс" % [
+			MAPS, TICKS, _game.stats_mined, _game.day_placed, _spent / (MAPS * TICKS)])
 	quit(0)
 
 
@@ -292,7 +295,9 @@ func _frame(hero: Node2D, held: Dictionary, buttons: Dictionary) -> void:
 	_file.store_double(hero.hp)
 	_said.clear()
 	var before := _world.get_child_count()
+	var started := Time.get_ticks_usec()
 	hero._physics_process(DT)
+	_spent += Time.get_ticks_usec() - started
 	_world._process(DT)
 	_vector(hero.global_position)
 	_file.store_double(hero.hp)
