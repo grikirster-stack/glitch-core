@@ -1,6 +1,6 @@
 extends SceneTree
-## Эталон картинок тайлов для ядра на Rust (ADR-037): атлас игры до байта, узоры своих
-## блоков, фоны клеток и выбор картинки в каждой клетке восьми краёв с текущей водой.
+## Эталон картинок тайлов и значков предметов для ядра на Rust (ADR-037): атлас игры до байта,
+## узоры своих блоков, фоны клеток и выбор картинки в каждой клетке восьми краёв с текущей водой.
 ## Сверяет engine/examples/verify_art.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/art_reference.gd --quit-after 2
@@ -33,6 +33,7 @@ func _write() -> bool:
 		printerr("Не удалось создать ", OUTPUT)
 		return false
 	_atlas()
+	_icons()
 	for k in biomes.ORDER.size():
 		_cells(biomes.ORDER[k], k)
 	_own_blocks()
@@ -58,6 +59,16 @@ func _atlas() -> void:
 		_image(img.get_region(Rect2i(cell * db.TILE_SIZE, Vector2i.ONE * db.TILE_SIZE)))
 	for code in db.BACK_CODES:
 		_image(db.back_image(code))
+
+
+## Значок постройки игра снимает с неё самой, а снятые вещи меняются на новые при загрузке мира.
+func _icons() -> void:
+	var ids: Array = db.item_defs.keys().filter(func(id: int) -> bool:
+		return id > 0 and not db.item_def(id).get("legacy", false) and not db.item_place(id).begins_with("machine:"))
+	file.store_16(ids.size())
+	for id: int in ids:
+		file.store_16(id)
+		_image(db.item_texture(id).get_image())
 
 
 func _image(img: Image) -> void:
@@ -119,3 +130,4 @@ func _own_blocks() -> void:
 			db.custom_style[k] = {"colors": colors, "pattern": db.CUSTOM_PATTERNS[pattern]}
 		for k in db.CUSTOM_SLOTS:
 			_image(db.variant_image(IDs.T.CUSTOM_0 + k, 0, 0, 0))
+			_image(db.block_icon(IDs.T.CUSTOM_0 + k))
