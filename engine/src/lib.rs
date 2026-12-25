@@ -5,8 +5,13 @@
 
 extern crate alloc;
 
+pub mod art;
 pub mod cells;
 pub mod episode;
 pub mod flight_beam;
+pub mod lore;
+mod rng;
 pub mod sort;
 pub mod terrain;
+pub mod view;
+pub mod worldgen;
