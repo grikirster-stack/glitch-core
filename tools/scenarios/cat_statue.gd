@@ -11,7 +11,9 @@ extends ScenarioBase
 ##  * сохранение помнит ступень, вид, рыбки и счёт; запись сети — тоже, но сколько вложено — нет;
 ##    откат мира к записи, где памятник ещё стоял, второй раз рыбки не отдаёт;
 ##  * карточка «Сейчас»: рыбок мало — молчит; хватает — камень, медь, сделать, поставить, отлить,
-##    перелить; всё отлито — молчит.
+##    перелить; всё отлито — молчит;
+##  * рыбок вдвое больше цены — карточка зовёт, не дожидаясь застоя: раз в день, три раза; дело сдвинулось —
+##    минута заново; под землёй, ночью и с последними рыбками — молчит.
 
 const STRANGER: int = 424242
 
@@ -43,6 +45,7 @@ func run() -> void:
 		_rollback()
 		await _lapsed()
 	_card()
+	_early()
 	player.look = _look0
 	_purse(0)
 	Game.fish_in_scenario = false
@@ -279,3 +282,56 @@ func _card() -> void:
 	for id in [item, IDs.I.STONE, IDs.I.COPPER_INGOT]:
 		while player.inv.count_of(id) > 0:
 			player.inv.remove_id(id, player.inv.count_of(id))
+
+
+## Вне очереди (FarmGoal.early): на сервере 25.12.2026 в кошельке лежало 354 рыбки, потрачено ноль.
+func _early() -> void:
+	var here: Vector2 = player.global_position
+	var time0: float = Game.game_time
+	var day0: int = Game.day_number
+	var x: int = World.world_to_cell(here).x
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	Game.time_of_day = 0.3
+	FarmGoal.reset()
+	_purse(CatStatue.price_of(1) * FarmGoal.STATUE_SPARE - 1)
+	ok("рыбок в обрез — вне очереди не зовёт", not _call(), str(FarmGoal.early(player)))
+	_purse(354)
+	ok("меньше минуты — молчит", FarmGoal.early(player).is_empty())
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	Game.time_of_day = 0.9
+	ok("ночью — молчит", Game.is_night() and FarmGoal.early(player).is_empty())
+	Game.time_of_day = 0.3
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] + FarmGoal.EARLY_DEEP + 2))
+	ok("под землёй — молчит", FarmGoal.early(player).is_empty())
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	var step: Dictionary = FarmGoal.early(player)
+	ok("354 рыбки, день, трава — «Рыбок хватает на памятник»", step.get("title") == "Рыбок хватает на памятник"
+			and step.get("item") == IDs.I.STATUE, str(step))
+	Game.game_time += FarmGoal.EARLY_SEC - 5.0
+	player.inv.add(IDs.I.STONE, 8)
+	step = FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_SEC - 5.0
+	ok("накопал камня — минута заново", not step.is_empty() and not FarmGoal.early(player).is_empty(), str(step))
+	Game.game_time += 10.0
+	ok("дело встало — через минуту карточка о своём", FarmGoal.early(player).is_empty())
+	ok("в тот же день второй раз не зовёт", not _call())
+	var times: int = 1
+	for i in 5:
+		Game.day_number += 1
+		if _call():
+			times += 1
+		Game.game_time += FarmGoal.EARLY_SEC + 1.0
+		FarmGoal.early(player)
+	ok("не больше трёх раз", times == FarmGoal.STATUE_TIMES, str(times))
+	player.inv.remove_id(IDs.I.STONE, 8)
+	FarmGoal.reset()
+	Game.day_number = day0
+	Game.game_time = time0
+	player.global_position = here
+
+
+## Подождать минуту и спросить карточку вне очереди: зовёт ли к памятнику.
+func _call() -> bool:
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	return FarmGoal.early(player).get("item", IDs.I.NONE) == IDs.I.STATUE

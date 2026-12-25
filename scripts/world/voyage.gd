@@ -2104,9 +2104,11 @@ func card(always: bool = false) -> Dictionary:
 	if not scheme.is_empty():
 		store_step = int(scheme["item"])
 		return scheme
-	# Двор зарабатывает: на ярмарку и на учёбу зовут на минуту раз в день, чем бы ни был занят хозяин.
+	# Двор зарабатывает, рыбки копятся: на ярмарку, на учёбу и к памятнику зовут на минуту раз в день, чем
+	# бы ни был занят хозяин.
 	var call: Dictionary = FarmGoal.early(Game.player)
 	if not call.is_empty():
+		store_step = int(call["item"])
 		return call
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный

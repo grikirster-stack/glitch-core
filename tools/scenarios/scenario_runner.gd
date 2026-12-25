@@ -2998,6 +2998,9 @@ func _next_scenario() -> void:
 	_biome_now = Biomes.MEADOW if bool(entry.get("meadow", false)) else scenario_biome()
 	if not skip_reset:
 		_reset_world()
+		# И пустой кошелёк: рыбки прошлых сценариев копятся в профиле. Набралось на две цены
+		# памятника — карточка «Сейчас» звала к нему посреди чужой проверки (FarmGoal.early).
+		Profile.spend_fish(Game.wallet(), "", Game.fish_account())
 	var path: String = DIR + String(entry["file"])
 	var scr: Script = _load_scenario(path)
 	if scr == null or not scr.can_instantiate():

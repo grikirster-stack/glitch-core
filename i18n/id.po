@@ -25711,6 +25711,10 @@ msgid "Руина, глубина %d"
 msgstr "Reruntuhan, kedalaman %d"
 
 #: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на памятник"
+msgstr "Ikan cukup untuk patung"
+
+#: scripts/world/farm_goal.gd
 msgid "Рыбок хватает на учёбу"
 msgstr "Ikan cukup untuk pelatihan"
 
