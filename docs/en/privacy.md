@@ -157,4 +157,4 @@ page has the same table, and the test compares them.
 | Moderator records and reports — 30 days | `tools/server/moderator.py` (`prune_journal`); the world also erases reports and its own decision log — `scripts/net/chat_watch.gd` (`prune_old`) |
 | Playtest recording — a file on the device | `scripts/core/playtest_log.gd`, diary — `scripts/core/play_diary.gd` |
 | Session diary — a file on the server, no chat and no uid, `--diary=off` turns it off | `scripts/net/server_diary.gd` |
-| The game schedules notifications itself on the device, and only when calls are on | `scripts/core/phone_calls.gd` (`leaving`, `set_on`) |
+| The game schedules notifications itself on the device, and only when calls are on | `scripts/core/phone_calls.gd` (`leaving`), `scripts/core/phone_switch.gd` (`set_on`) |

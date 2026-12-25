@@ -1,19 +1,11 @@
 class_name Campaign
-extends RefCounted
+extends Chapters
 ## Кампания — пять глав «Первого рейса Мурграда» от почты до Снега.
 ##
 ## Запуск: меню «Кампания» (одиночная) или «Создать игру» → «Режим» (сеть) кладут id
 ## главы в Net.session["mission"]; для отладки — флаг --mission=<id>. main.gd строит
-## мир по SEED и зовёт start(). Пройденные главы — в профиле (Profile.campaign_done):
-## следующая открывается, когда пройдена предыдущая.
-
-## Мир кампании. На нём сняты картинки README; база глав рассчитана на его рельеф.
-const SEED: int = 31337
-const CHAPTERS: Array[String] = ["postcard", "post_radio", "post_cargo", "post_launch", "post_snow"]
-
-
-static func has(id: String) -> bool:
-	return CHAPTERS.has(id)
+## мир по SEED и зовёт start(). Список глав, их названия и что открыто — в основе (Chapters):
+## её зовёт меню, пока самой игры ещё нет.
 
 
 ## Новая глава (ещё не в дереве). Неизвестный id — null.
@@ -24,33 +16,6 @@ static func create(id: String) -> Mission:
 	m.call("configure", id, CHAPTERS.find(id) + 1)
 	m.name = "Mission"
 	return m
-
-
-## Описание главы для меню: {id, chapter, title, brief, teaches}.
-static func info(id: String) -> Dictionary:
-	var m: Mission = create(id)
-	if m == null:
-		return {}
-	var d: Dictionary = {"id": id, "chapter": m.chapter, "title": m.title, "brief": m.brief,
-			"teaches": m.teaches}
-	m.free()
-	return d
-
-
-## Следующая глава ("" — последняя или id неизвестен).
-static func next_of(id: String) -> String:
-	var i: int = CHAPTERS.find(id)
-	if i < 0 or i + 1 >= CHAPTERS.size():
-		return ""
-	return CHAPTERS[i + 1]
-
-
-## Открыта ли глава: первая — всегда, остальные — после предыдущей.
-static func unlocked(id: String, done: PackedStringArray) -> bool:
-	var i: int = CHAPTERS.find(id)
-	if i < 0:
-		return false
-	return i == 0 or done.has(CHAPTERS[i - 1])
 
 
 ## Хост и одиночная: глава id в сцене игры (мир сида SEED уже построен).

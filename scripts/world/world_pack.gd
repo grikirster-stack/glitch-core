@@ -1160,6 +1160,7 @@ static func apply_text(src: String) -> String:
 static func apply(p: Dictionary, src: String) -> void:
 	data = p
 	text = src
+	Biomes.own_plants = plant_kinds()
 	_slots.clear()
 	for k in (p["blocks"] as Array).size():
 		_slots[String(p["blocks"][k]["key"])] = k
@@ -1176,6 +1177,7 @@ static func clear() -> void:
 		return
 	data = {}
 	text = ""
+	Biomes.own_plants = []
 	_slots.clear()
 	DB.reset_world_pack()
 	Village.overrides = {}
