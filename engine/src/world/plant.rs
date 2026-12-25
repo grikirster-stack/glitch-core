@@ -66,7 +66,27 @@ const KINDS: [PlantKind; 11] = [
     PlantKind::Boletus,
 ];
 
+/// За сколько секунд росток становится взрослым.
+fn grow_time(kind: PlantKind) -> f64 {
+    match kind {
+        PlantKind::Bush | PlantKind::Wheat => 90.0,
+        PlantKind::Apple | PlantKind::Mushroom => 200.0,
+        PlantKind::Sakura | PlantKind::Spruce | PlantKind::Rubber => 240.0,
+        PlantKind::Palm => 260.0,
+        PlantKind::Nest | PlantKind::Cow | PlantKind::Boletus => 1.0,
+    }
+}
+
 impl Plant {
+    /// Доля роста на этой секунде игры. Единица — взрослое, на нём бывают плоды.
+    pub fn growth(&self, seconds: f64) -> f64 {
+        if self.born < 0.0 {
+            1.0
+        } else {
+            ((seconds - self.born) / grow_time(self.kind)).clamp(0.0, 1.0)
+        }
+    }
+
     pub(super) fn wild(plant: worldgen::Plant) -> Self {
         Self::new(plant.kind, plant.ground, plant.anchor)
     }

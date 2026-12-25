@@ -279,7 +279,10 @@ pub fn show_error(error: &io::Error) {
 pub fn run() -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    if let Some(roaming) = std::env::var_os("APPDATA") {
+        app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
+    }
     let mut client = Client { app, last: None };
     window(&mut client, false)
 }

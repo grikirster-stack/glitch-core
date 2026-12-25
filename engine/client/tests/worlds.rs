@@ -1,0 +1,95 @@
+//! Миры игрока из версии на Godot: какие видно в атласе и как они открываются.
+use mur_episode::{Action, App, HEIGHT, WIDTH};
+use mur_glitch_core::{godot::Variant, legacy_save::LegacySave};
+use std::{
+    fs::{self, File},
+    path::Path,
+    time::{Duration, SystemTime},
+};
+
+const RELEASE: &[u8] = include_bytes!("../../../tools/fixtures/saves/v0.93.4.sav");
+const OLD: &[u8] = include_bytes!("../../../tools/fixtures/saves/v0.20.0.sav");
+
+/// Файл, который записали столько минут назад.
+fn write(folder: &Path, name: &str, data: &[u8], minutes: u64) {
+    let path = folder.join(name);
+    fs::write(&path, data).unwrap();
+    let time = SystemTime::now() - Duration::from_secs(60 * minutes);
+    let file = File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+fn press(app: &mut App, action: Action) {
+    app.key(action, true);
+    app.key(action, false);
+}
+
+#[test]
+fn own_worlds_come_first_and_open_where_the_hero_stood() {
+    let dir = std::env::temp_dir().join(format!("mur-own-{}", std::process::id()));
+    let saves = dir.join("app_userdata");
+    let (now, before) = (saves.join("Мур-Глитч"), saves.join("ГЛИТЧ-КОРЕ"));
+    fs::create_dir_all(&now).unwrap();
+    fs::create_dir_all(&before).unwrap();
+    write(&now, "save_s_Замок.sav", RELEASE, 5);
+    write(&now, "save_1.sav", b"GCSV", 10);
+    write(&before, "save_1.sav", OLD, 15);
+    // Другой край той же игры, файл теста, отложенная копия и профиль — не миры игрока.
+    write(&now, "save_1@snow.sav", RELEASE, 1);
+    write(&now, "save_1~t77.sav", RELEASE, 1);
+    write(&now, "save_1.sav.1766000000.bak", RELEASE, 1);
+    write(&now, "profile.cfg", b"", 1);
+
+    let mut app = App::open(&dir).unwrap().with_saves(saves);
+    press(&mut app, Action::Atlas);
+    let castle = app.summary();
+    assert!(castle.starts_with("own=0 day=1 seed="), "{castle}");
+    let mut map = vec![0; WIDTH * HEIGHT];
+    app.render(&mut map);
+
+    // Из файла, который не открылся, в мир не попасть.
+    for reason in ["Файл повреждён", "Мир из старой игры"] {
+        press(&mut app, Action::Right);
+        assert!(app.summary().contains(reason), "{}", app.summary());
+        let mut page = map.clone();
+        app.render(&mut page);
+        assert!(page != map);
+        press(&mut app, Action::Enter);
+        app.pointer(0, 320, 180, true);
+        app.pointer(0, 320, 180, false);
+        assert!(app.summary().starts_with("own="));
+    }
+    press(&mut app, Action::Right);
+    assert_eq!(app.summary(), castle);
+
+    // Котик там, где его оставили, куда бы ни коснулись карты.
+    let save = LegacySave::read(RELEASE).unwrap();
+    let hero = save.data.get("player").and_then(|player| player.get("pos"));
+    let Some(&Variant::Vector2([x, y])) = hero else {
+        panic!("место героя {hero:?}");
+    };
+    app.pointer(0, 100, 120, true);
+    app.pointer(0, 100, 120, false);
+    let place = format!(" x={} y={} ", x as i32, y as i32);
+    assert!(app.summary().starts_with("world="));
+    assert!(app.summary().contains(&place), "{}{place}", app.summary());
+    let mut frame = map.clone();
+    app.advance(100);
+    app.render(&mut frame);
+    assert!(frame != map);
+    press(&mut app, Action::Atlas);
+    assert_eq!(app.summary(), castle);
+
+    // За последним сидом атлас снова показывает свои миры.
+    for page in [
+        "seed=31337 biome=0",
+        "seed=4242 biome=0",
+        "seed=12345 biome=0",
+    ] {
+        press(&mut app, Action::Place);
+        assert_eq!(app.summary(), page);
+    }
+    press(&mut app, Action::Place);
+    assert_eq!(app.summary(), castle);
+    fs::remove_dir_all(dir).unwrap();
+}

@@ -140,29 +140,39 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_save.title = ["", "Замок у синего озера"][_rng.randi_range(0, 1)]
 	var data: Dictionary = _save.gather()
 	if shift >= 0:
-		# Этого дерева тогда ещё не сажал и генератор: номера остальных на единицу меньше.
-		(data["game"]["plants"] as Array).remove_at(0)
-		_age(data["world"])
+		_age(data["world"], data["game"])
 	return _save.encode(data)
 
 
-## Файл времён, когда дороги в спрятанный Мурград и проходов под курортом ещё не было:
-## на их месте порода. Игра пробьёт их при загрузке.
-func _age(layers: Dictionary) -> void:
+## Состарить файл. Дороги в спрятанный Мурград и проходов под курортом ещё нет, на их месте
+## порода: игра пробьёт её при загрузке, но не в столбе, который игрок перестроил. Колосков,
+## каучука и прочих поздних растений файл не помнит, а место под ними кое-где занято.
+func _age(layers: Dictionary, game: Dictionary) -> void:
 	layers.erase("village_way")
 	layers.erase("ski_arches")
-	var places: Array[Vector2i] = []
+	var blocks: Dictionary = {}
 	var well: Vector3i = _world.village_well
 	for y in range(well.y, well.z + 1):
-		places.append(Vector2i(well.x, y))
+		blocks[Vector2i(well.x, y)] = IDs.T.STONE
 	if not _world.ski_resort.is_empty():
 		for x: int in _world.SKI_POSTS:
 			for k in _world.SKI_ARCH:
-				places.append(Vector2i(_world.ski_resort["x0"] + x, _world.ski_resort["gy"] - 1 - k))
+				var rebuilt: bool = x == _world.SKI_POSTS[2] and k == 1
+				blocks[Vector2i(_world.ski_resort["x0"] + x, _world.ski_resort["gy"] - 1 - k)] = IDs.T.LOG if rebuilt else IDs.T.STONE
+	var late: Array = load("res://scripts/entities/plant.gd").LATE_KINDS
+	var specs: Array = []
+	for i in _world.plants.size():
+		var p: Node2D = _world.plants[i]
+		if p.born >= 0.0 or not (late.has(p.kind) or p.late):
+			specs.append(game["plants"][i])
+		elif _rng.randi_range(0, 1) == 0:
+			blocks[_world.world_to_cell(p.home_pos) - Vector2i(0, _rng.randi_range(1, 5))] = IDs.T.LOG
+	# Первого дерева тогда не сажал и генератор: номера остальных на единицу меньше.
+	game["plants"] = specs.slice(1)
 	var tiles: PackedByteArray = layers["tiles"]
-	for c in places:
+	for c: Vector2i in blocks:
 		if _world.in_bounds(c.x, c.y) and _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c):
-			tiles[c.y * _world.W + c.x] = IDs.T.STONE
+			tiles[c.y * _world.W + c.x] = blocks[c]
 	layers["tiles"] = tiles
 
 
