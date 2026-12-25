@@ -11,12 +11,14 @@ use alloc::{boxed::Box, vec};
 
 /// Клеток воды над точкой, от которых ещё темнеет цвет (`DB.WATER_DEPTH`).
 const DEPTH: usize = 4;
+/// Мостовая среди видов поверхности (`DB.BIO_PAVED`).
+const PAVED: u8 = 5;
 
 /// Вид поверхности края и глубины, на которых он меняется.
 #[derive(Clone, PartialEq)]
 pub struct View {
-    /// Поверхность по столбцам. В городе улицы вымощены, вокруг луг.
-    pub ground: [u8; WIDTH],
+    /// Поверхность по столбцам.
+    ground: [u8; WIDTH],
     middle: [i32; WIDTH],
     deep: [i32; WIDTH],
     /// Высота воды в клетке, пикселей. У спокойной глади она общая на весь ряд.
@@ -50,6 +52,11 @@ impl View {
             view.level(cells, y);
         }
         view
+    }
+
+    /// Мостит улицы Города котиков, оба края включены.
+    pub fn pave(&mut self, (from, to): (i32, i32)) {
+        self.ground[from as usize..=to as usize].fill(PAVED);
     }
 
     /// Обновляет гладь там, где вода изменилась. Зовём раз на кадр, а не на каждый перелив.

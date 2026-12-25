@@ -59,11 +59,15 @@ impl Scene {
         let world = World::generate(seed, biome);
         let (x, y) = cell.unwrap_or((world.camp.x, world.camp.y));
         let cells = Cells::new(&Catalog::new(biome), world.tiles);
+        let mut view = View::new(biome, &world.surface, &cells);
+        if let Some(city) = &world.city {
+            view.pave(city.span);
+        }
         let mut scene = Self {
             atlas,
             seed,
             biome,
-            view: View::new(biome, &world.surface, &cells),
+            view,
             surface: world.surface,
             cells,
             camera: (0, 0),

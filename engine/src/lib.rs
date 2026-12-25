@@ -12,6 +12,7 @@ pub mod cells;
 pub mod episode;
 pub mod flight_beam;
 pub mod godot;
+mod hash;
 pub mod inventory;
 pub mod legacy_save;
 pub mod lore;
