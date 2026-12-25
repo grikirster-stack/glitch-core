@@ -220,6 +220,19 @@ impl Inventory {
         self.slots.get(self.selected).copied().unwrap_or_default()
     }
 
+    /// Тратит одну вещь из лапы.
+    pub fn spend_held(&mut self) {
+        if let Some(slot) = self.slots.get_mut(self.selected) {
+            slot.take(1);
+        }
+    }
+
+    /// Ступень лучшей кирки в рюкзаке. В лапу её не берут.
+    pub fn pick_tier(&self) -> usize {
+        let tiers = self.slots.iter().map(|slot| slot.item.pick_tier());
+        tiers.max().unwrap_or(0)
+    }
+
     /// Кладёт вещи в рюкзак и возвращает то, чему не хватило места. Новая находка
     /// попадает в seen, по нему открываются рецепты.
     pub fn add(&mut self, world: &Catalog, parcel: Stack) -> Stack {

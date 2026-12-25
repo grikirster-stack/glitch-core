@@ -1,7 +1,7 @@
 //! Картинки тайлов без Godot: отпечаток сверенного атласа и свойства, которые видит игрок.
 use mur_glitch_core::{
-    art::{variant, Atlas, Picture, Style, LEFT, NONE, RIGHT, TILES, TOP, VARIANTS},
-    catalog::{Catalog, Tile},
+    art::{icon, variant, Atlas, Picture, Style, LEFT, NONE, RIGHT, TILES, TOP, VARIANTS},
+    catalog::{Catalog, Item, Place, Tile},
     cells::Cells,
     terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH},
     view::View,
@@ -35,6 +35,20 @@ fn atlas_keeps_the_bytes_checked_against_godot() {
 }
 
 const FINGERPRINT: u64 = 0x7c0e_4e5a_5394_cc47;
+
+#[test]
+fn every_item_but_a_machine_has_the_icon_checked_against_godot() {
+    let (atlas, catalog) = (atlas(), catalog());
+    let icons: Vec<Picture> = (1..Item::COUNT as u16)
+        .map(|id| (Item(id), catalog.item(Item(id))))
+        .filter(|(_, def)| !def.legacy && !matches!(def.place, Place::Machine(_)))
+        .map(|(item, def)| icon(&atlas, item, def).expect(def.name))
+        .collect();
+    assert_eq!(icons.len(), 113);
+    assert_eq!(fingerprint(&icons), ICONS);
+}
+
+const ICONS: u64 = 0xa9a2_da1a_eeee_7669;
 
 #[test]
 fn every_tile_is_drawn_and_solid_ground_has_no_holes() {

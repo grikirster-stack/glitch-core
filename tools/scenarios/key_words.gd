@@ -66,7 +66,7 @@ func _sorted(text: String, lang: String) -> Array:
 
 func _catalogs() -> void:
 	for code in LANGS:
-		var catalog: Translation = TranslationServer.get_translation_object(String(code))
+		var catalog: Translation = Tr.catalog(String(code))
 		var bad: PackedStringArray = []
 		var with_keys: int = 0
 		for message in catalog.get_message_list():

@@ -7,6 +7,9 @@ extends Node2D
 ## Это узел, а не тайл: проходу под стволом не мешает, лучом и копкой не задевается. Звон
 ## слышат все рядом (хост рассылает звук героя, Player._sfx_here); качается колокольчик у
 ## того, кто звонил, и у хоста.
+##
+## По вечерам он звонит и сам — на стук снизу (пролог истории: Knock, KnockFx). Ответил на стук —
+## утром под ним светится росток света: рисунок здесь, правила — в Knock.
 
 ## Дотягиваются до колокольчика ближе стольких px (от середины колокольчика).
 const REACH: float = 28.0
@@ -57,12 +60,17 @@ static func near(p: Vector2, reach: float = REACH) -> YardBell:
 ## ответил: облачка над ним сейчас не было (звонят подряд — он не повторяет одно и то же).
 func ring() -> bool:
 	rings += 1
-	_swing_t = SWING_TIME
+	sway()
 	var n = World.yard_neighbour
 	if n == null or not is_instance_valid(n) or not (n as YardNeighbour).visible or (n as YardNeighbour).say_t > 0.0:
 		return false
 	(n as YardNeighbour).say(YardNeighbour.BELL_WAKE)
 	return true
+
+
+## Качнуться: от звона котика или от стука снизу.
+func sway() -> void:
+	_swing_t = SWING_TIME
 
 
 func _process(delta: float) -> void:
@@ -75,7 +83,7 @@ func _process(delta: float) -> void:
 	if _swing_t > 0.0:
 		_swing_t = maxf(0.0, _swing_t - delta)
 		queue_redraw()
-	elif int(_t * 2.0) != int((_t - delta) * 2.0):
+	elif Game.knock.gift_waits() or int(_t * 2.0) != int((_t - delta) * 2.0):
 		queue_redraw()
 
 
@@ -110,3 +118,28 @@ func _draw() -> void:
 	draw_rect(Rect2(-2.0, 5.0, 1.0, 1.0), BRASS_HI)
 	draw_rect(Rect2(0.0, 2.0 + float(DOME.size()) + 1.0, 1.0, 2.0), OUT)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if Game.knock.gift_waits():
+		_draw_gift()
+
+
+## Росток света под колокольчиком — подарок снизу: ореол дышит, почка чуть парит, вверх летят искорки.
+func _draw_gift() -> void:
+	var breath: float = 0.5 + 0.5 * sin(_t * 2.2)
+	var at: Vector2 = Vector2(6.0, 0.0)
+	if DB.glow_texture != null:
+		for r in [26.0 + 3.0 * breath, 12.0]:
+			draw_texture_rect(DB.glow_texture, Rect2(at + Vector2(-r, -7.0 - r), Vector2(r, r) * 2.0), false,
+					Color(LightBud.C_PALE, 0.7 + 0.2 * breath))
+	draw_rect(Rect2(at + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), LightBud.C_STEM)
+	draw_rect(Rect2(at + Vector2(0.0, -5.0), Vector2(1.0, 5.0)), LightBud.C_STEM_D)
+	draw_rect(Rect2(at + Vector2(-4.0, -3.0), Vector2(3.0, 2.0)), LightBud.C_LEAF)
+	draw_rect(Rect2(at + Vector2(1.0, -3.0), Vector2(3.0, 2.0)), LightBud.C_LEAF.darkened(0.12))
+	var top: float = -7.0 - roundf(breath)
+	draw_rect(Rect2(at + Vector2(-2.0, top), Vector2(4.0, 3.0)), LightBud.C_PALE)
+	draw_rect(Rect2(at + Vector2(-1.0, top - 1.0), Vector2(2.0, 1.0)), LightBud.C_PALE)
+	draw_rect(Rect2(at + Vector2(-1.0, top), Vector2(1.0, 1.0)), Color.WHITE)
+	for k in 4:
+		var age: float = fposmod(_t * 0.4 + float(k) * 0.25, 1.0)
+		var drift: float = roundf(sin(_t * 1.1 + float(k) * 2.4) * 5.0)
+		draw_rect(Rect2(at + Vector2(drift, -9.0 - roundf(age * 20.0)), Vector2.ONE),
+				Color(1.0, 0.95, 0.75, 1.0 - age))

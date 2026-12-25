@@ -214,7 +214,7 @@ func _button() -> void:
 
 func _fits() -> void:
 	var touch: bool = UI.touch_on
-	var lang: String = TranslationServer.get_locale()
+	var lang: String = Tr.language()
 	var bad: Array = []
 	var seen: int = 0
 	player.inv.slots[player.inv.hotbar_size] = ItemStack.new(IDs.I.STONE, 5)
@@ -222,7 +222,7 @@ func _fits() -> void:
 		UI.touch_on = bool(screen[1])
 		UI.force_canvas = screen[0]
 		for code in LANGS:
-			TranslationServer.set_locale(String(code))
+			Tr.set_language(String(code), false)
 			panel.open(player)
 			await _frames(2)
 			var where: String = "%s, %s" % [screen[2], code]
@@ -234,7 +234,7 @@ func _fits() -> void:
 				bad.append("%s: кнопка мала %s" % [where, str(r.size)])
 			bad.append_array(_hits(where, r))
 			await _words(where, r, bad)
-	TranslationServer.set_locale(lang)
+	Tr.set_language(lang, false)
 	UI.force_canvas = Vector2.ZERO
 	UI.touch_on = touch
 	ok("четыре экрана, шесть языков: кнопка в окне, ничего не задевает, подписи целы", bad.is_empty() and seen == 24,
