@@ -171,7 +171,7 @@ impl GameWorld {
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let land = World::generate_at(summary.home_seed, summary.seed, biome, refuge(&file)?);
+        let land = World::visit_at(summary.home_seed, summary.seed, biome, refuge(&file)?);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }

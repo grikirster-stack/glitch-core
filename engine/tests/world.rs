@@ -27,7 +27,7 @@ fn ints(numbers: &[i64]) -> Variant {
 
 /// Файл только что созданного мира: 4242, Мурград на лугу.
 fn fresh() -> LegacySave {
-    let world = World::generate_at(4242, 4242, Biome::Meadow, Place::Surface);
+    let world = World::generate_at(4242, Biome::Meadow, Place::Surface);
     let water = world
         .tiles
         .iter()
@@ -220,7 +220,7 @@ fn chest_keeps_its_things_and_unknown_machines_are_skipped() {
 #[test]
 fn planted_tree_joins_the_wild_ones() {
     let mut save = fresh();
-    let wild = World::generate_at(4242, 4242, Biome::Meadow, Place::Surface).plants;
+    let wild = World::generate_at(4242, Biome::Meadow, Place::Surface).plants;
     let planted = Variant::Array(vec![
         text("sakura"),
         Variant::Int(50),

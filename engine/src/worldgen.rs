@@ -168,12 +168,17 @@ impl World {
 
     /// Край, куда прилетели из дома с этим сидом. От дома здесь только Первая семёрка.
     pub fn visit(home_seed: i64, seed: i64, biome: Biome) -> Self {
-        Self::generate_at(home_seed, seed, biome, hidden::place(seed, biome))
+        Self::visit_at(home_seed, seed, biome, hidden::place(seed, biome))
+    }
+
+    /// Мир сам себе дом, а деревня стоит, где велели.
+    pub fn generate_at(seed: i64, biome: Biome, refuge: Place) -> Self {
+        Self::visit_at(seed, seed, biome, refuge)
     }
 
     /// Мир из сохранения: где стоит деревня, помнит файл. По сиду это место решает генератор,
     /// а он от версии к версии меняется.
-    pub fn generate_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
+    pub fn visit_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
         // Мурград — всегда дом.
         let home_seed = if biome == Biome::Meadow {
             seed
