@@ -92,7 +92,7 @@ fn main() {
         let cells = Cells::restore(&Catalog::new(biome), tiles, water, &[], 0.0);
         let mut view = View::new(biome, &surface, &cells);
         if biome == Biome::City {
-            view.ground[200..=330].fill(5);
+            view.pave((200, 330));
         }
         for y in 0..HEIGHT {
             for x in 0..WIDTH {

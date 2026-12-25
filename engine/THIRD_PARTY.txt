@@ -27,7 +27,8 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 
 Godot Engine 4.7.2 — https://github.com/godotengine/godot
-Перенос сортировки SortArray в src/sort.rs и правил выборки RandomPCG в src/rng.rs
+Перенос сортировки SortArray в src/sort.rs, правил выборки RandomPCG в src/rng.rs
+и функций hash_* из hashfuncs.h в src/hash.rs
 
 MIT License
 
