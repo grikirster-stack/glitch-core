@@ -139,9 +139,11 @@ func _table() -> void:
 		for trade in HouseInterior.TRADE_ITEMS:
 			if (HouseInterior.TRADE_ITEMS[trade] as Array).has(kind):
 				where.append(trade)
-		# Лавка курорта (#1328) стоит не в городском доме, а в срубе кузнеца Снега (сценарий snow_shop).
-		if kind == HouseInterior.SNOW_COUNTER:
-			if not where.is_empty() or CityShop.KIND_BIOME.get(kind, "") != Biomes.SNOW:
+		# Лавки других краёв стоят не в городских домах, а у жителей: курорт — у кузнеца Снега (сценарий
+		# snow_shop), лавка разведчика — в Мурграде (home_shop).
+		var home: String = CityShop.KIND_BIOME.get(kind, "")
+		if home != "":
+			if not where.is_empty() or (HouseInterior.HOME_SHOPS.get(home, ["", ""]) as Array)[1] != kind:
 				bad.append("%s стоит в %s" % [kind, where])
 		elif where.size() != 1 or where[0] == "bank" or where[0] == "home" or where[0] == "hall":
 			bad.append("%s стоит в %s" % [kind, where])

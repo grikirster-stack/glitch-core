@@ -453,12 +453,16 @@ const DAWN_COLOR: Color = Color(0.9, 0.9, 0.7)
 
 
 ## Строки рассвета: смена, а в Городе котиков в редкую смену — какая сегодня в лавках редкость
-## (CityShop.dawn_line, #1323). Одинаково у хоста и у клиента (net_apply_global).
+## (CityShop.dawn_line, #1323); дома, в Мурграде, — что сегодня в лавке разведчика, если рыбок на это
+## хватает (CityShop.home_line). Одинаково у хоста и у клиента (net_apply_global).
 func _dawn_notes(day: int) -> void:
 	notify(dawn_line(day), DAWN_COLOR)
 	var rare: String = CityShop.dawn_line(day)
 	if rare != "":
 		notify(rare, CityShop.RARE_COLOR)
+	var home: String = CityShop.home_line(day, Profile.read_fish())
+	if home != "":
+		notify(home, CityShop.HOME_COLOR)
 
 
 # ------------------------------------------------------------ ИТОГ СМЕНЫ (ADR-016, В2)
