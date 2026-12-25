@@ -426,8 +426,11 @@ impl World {
             x: chest,
             y: base - 1,
         };
-        let items = loot(self.seed, i, self.lore.ruin_owner[i]);
-        self.place_machine(chest, Machine::Chest(items));
+        let hoard = Machine::Chest {
+            items: loot(self.seed, i, self.lore.ruin_owner[i]),
+            permanent: true,
+        };
+        self.place_machine(chest, hoard);
 
         let sign = if self.is_floor(cx - half + 1, base) && cx - half + 1 != chest.x {
             cx - half + 1

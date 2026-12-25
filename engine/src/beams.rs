@@ -200,6 +200,11 @@ impl Beams {
         self.placed.iter_mut().find(|placed| placed.cell == cell)
     }
 
+    /// Поправить постройку по номеру. Лучи перестроятся, если `change` ответит `true`.
+    pub(crate) fn tune(&mut self, number: usize, change: impl FnOnce(&mut Device) -> bool) {
+        self.dirty |= change(&mut self.placed[number].device);
+    }
+
     pub fn place(&mut self, cell: usize, dir: u8, device: Device) {
         self.placed.push(Placed { cell, dir, device });
         self.dirty = true;

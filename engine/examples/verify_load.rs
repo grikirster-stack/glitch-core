@@ -1,13 +1,13 @@
 //! Сверка открытия миров из файлов игры со свежей выгрузкой tools/load_reference.gd.
 use mur_glitch_core::{
     beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
-    catalog::{Item, Machine},
+    catalog::{Item, Machine, Tile},
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
     terrain::WIDTH,
-    world::{Building, GameWorld, Loot, Plant},
+    world::{Building, GameWorld, Loot, Plant, Work},
     worldgen::{Cell, Place, PlantKind},
 };
 use std::time::{Duration, Instant};
@@ -20,35 +20,42 @@ fn main() {
     let path = std::env::args().nth(1).unwrap_or(default.into());
     let file =
         std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/load_reference.gd");
-    let Some(Variant::Array(cases)) = Variant::decode(&file) else {
-        panic!("Выгрузка {path} не читается");
-    };
-    let mut failures = 0;
-    let mut spent = Duration::ZERO;
-    let mut buildings = 0;
+    let dump = Variant::decode(&file).expect("Выгрузка не читается");
+    let cases = dump.list("worlds");
+    let mut failures = fresh(dump.list("fresh"));
+    let (mut opened, mut lived) = (Duration::ZERO, Duration::ZERO);
+    let (mut buildings, mut steps) = (0, 0);
     for (number, case) in cases.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let start = Instant::now();
         let save = LegacySave::read(file).expect("файл читается");
-        let world = GameWorld::open(save, HOTBAR).expect("мир открывается");
-        spent += start.elapsed();
+        let mut world = GameWorld::open(save, HOTBAR).expect("мир открывается");
+        opened += start.elapsed();
         buildings += world.buildings.len();
-        for (part, actual) in describe(&world) {
-            let expected = case.get(part).expect(part);
-            if *expected != actual {
-                failures += 1;
-                let name = &world.land.biome.id();
-                eprintln!(
-                    "Мир {number}, {name}, {part}: {}",
-                    differ(expected, &actual)
-                );
+        let title = format!("Мир {number}, {}", world.land.biome.id());
+        failures += compare(&format!("{title}, открыт"), case, describe(&world));
+        for (second, expected) in case.list("life").iter().enumerate() {
+            for action in expected.list("actions") {
+                act(&mut world, action.as_array().unwrap());
             }
+            let mut frames = Vec::new();
+            for _ in 0..60 {
+                let start = Instant::now();
+                world.step();
+                lived += start.elapsed();
+                frames.extend(trace(&world));
+            }
+            steps += 60;
+            let when = format!("{title}, секунда {}", second + 1);
+            let mut parts = relive(&world);
+            parts.insert(0, ("trace", Variant::PackedInt32Array(frames)));
+            failures += compare(&when, expected, parts);
         }
         for (place, godot) in lit(case) {
             let rust = world.lights.at(place.x, place.y);
             if godot.to_bits() != rust.to_bits() {
                 failures += 1;
-                eprintln!("Мир {number}, свет в {}: {godot} и {rust}", cell(place));
+                eprintln!("{title}, свет в {}: {godot} и {rust}", cell(place));
             }
         }
     }
@@ -56,8 +63,113 @@ fn main() {
     println!(
         "Godot и Rust открыли одинаково {} миров, построек {buildings}, в среднем {:.0?} на мир",
         cases.len(),
-        spent / cases.len() as u32
+        opened / cases.len() as u32
     );
+    println!(
+        "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
+        lived / steps
+    );
+}
+
+/// Новая игра в ядре — тот же мир, что игра записала сразу после генерации.
+fn fresh(files: &[Variant]) -> usize {
+    let same = |file: &Variant| {
+        let save = LegacySave::read(file.as_bytes().unwrap()).expect("файл читается");
+        let saved = GameWorld::open(save, HOTBAR).expect("мир открывается");
+        let (seed, biome) = (saved.land.seed, saved.land.biome);
+        let new = GameWorld::new(seed, biome, HOTBAR);
+        let parts = describe(&new).into_iter().zip(describe(&saved));
+        // Туман и героя новой игре задаёт её начало, а не генератор.
+        let parts = parts.filter(|((part, _), _)| !matches!(*part, "hero" | "explored"));
+        let wrong = parts.filter(|(new, saved)| new != saved);
+        let wrong = wrong.inspect(|((part, new), (_, saved))| {
+            let places = differ(saved, new);
+            eprintln!("Новая игра, {seed}, {}, {part}: {places}", biome.id());
+        });
+        wrong.count()
+    };
+    files.iter().map(same).sum()
+}
+
+fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> usize {
+    let differs = |(part, actual): &(&str, Variant)| expected.get(part).expect(part) != actual;
+    let wrong: Vec<_> = parts.into_iter().filter(differs).collect();
+    for (part, actual) in &wrong {
+        let places = differ(expected.get(part).unwrap(), actual);
+        eprintln!("{when}, {part}: {places}");
+    }
+    wrong.len()
+}
+
+/// Действие игрока из выгрузки, `_act` в инструменте.
+fn act(world: &mut GameWorld, action: &[Variant]) {
+    let Some(name) = action.first().and_then(Variant::as_str) else {
+        return;
+    };
+    let number = |i: usize| action[i].as_int().unwrap();
+    match name {
+        "tile" => world.set_tile(number(1) as i32, number(2) as i32, number(3) as u8),
+        "pour" => {
+            world.pour(number(1) as i32, number(2) as i32, number(3) as i32);
+        }
+        "hero" => {
+            let Variant::Vector2([x, y]) = action[1] else {
+                panic!("место героя {:?}", action[1]);
+            };
+            world.hero.position = Vec2 { x, y };
+        }
+        "press" => {
+            world.press(number(1) as usize);
+            world.flip(number(1) as usize);
+        }
+        "fuel" => {
+            let parcel = Stack::new(Item(number(2) as u16), number(3) as u32);
+            world.feed(number(1) as usize, parcel);
+        }
+        "chest" => {
+            let chest = world.buildings[number(1) as usize].chest.as_mut().unwrap();
+            for (slot, saved) in chest.slots.iter_mut().zip(action[2].as_array().unwrap()) {
+                let [item, count] = [0, 1].map(|i| saved.as_array().unwrap()[i].as_int().unwrap());
+                *slot = Stack::new(Item(item as u16), count as u32);
+            }
+        }
+        _ => panic!("неизвестное действие {name}"),
+    }
+}
+
+/// Кадр в двух числах, как `_trace` в инструменте.
+fn trace(world: &GameWorld) -> [i32; 2] {
+    let gate = |i: usize| match world.buildings[i].kind {
+        Machine::Lever | Machine::Button | Machine::Plate | Machine::Sensor => {
+            matches!(
+                world.beams.placed()[i].device,
+                Device::Gate { open: true, .. }
+            )
+        }
+        _ => false,
+    };
+    let numbers = (0..world.buildings.len()).filter(|&i| gate(i));
+    let gates = numbers.map(|i| (i as i32 + 1).pow(2)).sum();
+    let doors = world.cells.tiles().iter();
+    let doors = doors
+        .filter(|&&tile| tile == Tile::LIGHT_DOOR_OPEN.0)
+        .count();
+    [gates, (world.beams.segments().len() * 1000 + doors) as i32]
+}
+
+/// Что меняется, пока мир живёт.
+fn relive(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+    let bytes = |layer: &[u8]| Variant::PackedByteArray(layer.to_vec());
+    let clock = world.clock;
+    let clock = format!("{} {} {}", clock.day, bits(clock.time), bits(clock.seconds));
+    let buildings = lines(0..world.buildings.len(), |i| building(world, i));
+    vec![
+        ("clock", Variant::String(clock)),
+        ("tiles", bytes(world.cells.tiles())),
+        ("buildings", buildings),
+        ("rays", rays(world)),
+        ("explored", bytes(&world.explored)),
+    ]
 }
 
 /// Клетки, в которых игра измерила свет.
@@ -96,8 +208,15 @@ fn differ(godot: &Variant, rust: &Variant) -> String {
         }
         (Variant::PackedInt32Array(godot), Variant::PackedInt32Array(rust)) => {
             let first = godot.iter().zip(rust).position(|(a, b)| a != b);
+            let from = first.unwrap_or(godot.len().min(rust.len()));
+            let part =
+                |numbers: &[i32]| format!("{:?}", &numbers[from..numbers.len().min(from + 8)]);
             let (a, b) = (godot.len(), rust.len());
-            format!("чисел {a} и {b}, первое другое — {first:?}")
+            format!(
+                "чисел {a} и {b}, с {from}: {} и {}",
+                part(godot),
+                part(rust)
+            )
         }
         _ => format!("{godot:?} и {rust:?}"),
     }
@@ -252,10 +371,29 @@ fn building(world: &GameWorld, number: usize) -> String {
         let numbers: Vec<_> = state.iter().map(i64::to_string).collect();
         out.push(format!("beam {}", numbers.join(" ")));
     }
-    if let Device::Accumulator(store) = &placed.device {
-        out.push(bits(store.stored).to_string());
+    if let Some(work) = work(&m.work, &placed.device) {
+        out.push(format!("work {work}"));
     }
     out.join("; ")
+}
+
+/// То же, что `_work` в инструменте.
+fn work(work: &Work, device: &Device) -> Option<String> {
+    Some(match (work, device) {
+        (Work::Burner(burner), _) => {
+            let fuel: Vec<_> = burner.fuel.iter().map(stack).collect();
+            let (left, color) = (bits(burner.left), burner.color);
+            format!("{}, {left} {color} {}", fuel.join("; "), burner.enabled)
+        }
+        (Work::Ember(ember), _) => format!("{} {}", ember.coal, bits(ember.left)),
+        (_, Device::Accumulator(store)) => bits(store.stored).to_string(),
+        (Work::Button(left), _) => bits(*left).to_string(),
+        (Work::Pharos(pharos), _) => {
+            let (color, dome) = (pharos.color, bits(pharos.dome_hp));
+            format!("{color} {} {dome}", pharos.dome_up)
+        }
+        _ => return None,
+    })
 }
 
 /// Луч одним числом, как у задержки: 64 — есть, сторона, цвет.
