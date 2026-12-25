@@ -317,6 +317,17 @@ func load_state(d: Dictionary) -> void:
 	gift = bool(d.get("gift", false))
 
 
+## Луч горел и до сохранения: после загрузки это не вспышка (MachineBase.light_memory).
+func light_memory() -> Dictionary:
+	return {"lit": true} if lit else {}
+
+
+func recall_light(d: Dictionary) -> void:
+	lit = bool(d.get("lit", false))
+	_lit_now = lit
+	_was_lit = lit
+
+
 func _draw() -> void:
 	# Ящик с воронкой сверху и носиком в сторону выдачи; выдал — носик вспыхивает.
 	_draw_body(BODY, true, true)

@@ -9,6 +9,7 @@ extends ScenarioBase
 ## Клавиши и щелчки в окнах — настоящими событиями, котик — через шов ввода. Кнопки, которые уводят из
 ## сцены (в меню, выйти, сначала), проба не жмёт. Долгая проба руками:
 ##   godot --headless --fixed-fps 60 --path . -- --scenario=monkey_play --seed=7 --fuzz-ops=5000
+##   … --fuzz-often — чаще сохранять и загружать: после загрузки мир сверяется целиком (Save.gather).
 ##   … --touch --fuzz-canvas=1600x720 — телефон лёжа.
 ##   … --fuzz-save=C:/копия/save_1.sav — в настоящем мире игрока (файл только читаем), а не на площадке.
 
@@ -30,6 +31,8 @@ var trail: Array = []
 var bad: Dictionary = {}
 var done_kinds: Dictionary = {}
 var world_file: String = ""
+## Чаще сохранять и загружать (--fuzz-often): примерно каждый девятый шаг вместо каждого пятидесятого.
+var often: bool = false
 ## Клиент чужого мира (сценарий mp_monkey): вещи, время, двор и место котика раздаёт хост.
 var online: bool = false
 
@@ -44,6 +47,8 @@ func run() -> void:
 			var wh: PackedStringArray = a.get_slice("=", 1).split("x")
 			UI.force_canvas = Vector2(float(wh[0]), float(wh[1]))
 			UI.hud._lay_sig = -1
+		elif a == "--fuzz-often":
+			often = true
 		elif a.begins_with("--fuzz-save="):
 			world_file = a.get_slice("=", 1)
 	for k in DB.item_defs.keys():
@@ -105,7 +110,10 @@ func _yard() -> void:
 		clear_box(cell - Vector2i(1, 3), 4, 4)
 		for dx in range(-1, 3):
 			World.set_tile(cell.x + dx, cell.y + 1, IDs.T.STEEL)
-		if put_machine(String(kinds[i]), cell, rng.randi_range(0, 3)) != null:
+		var m: MachineBase = put_machine(String(kinds[i]), cell, rng.randi_range(0, 3))
+		if m != null:
+			# Поворот, которого у постройки нет, правит загрузка: пусть будет верным сразу.
+			m.load_state(m.save_state())
 			stood += 1
 	print("  двор: построек %d из %d видов" % [stood, kinds.size()])
 
@@ -134,18 +142,18 @@ func _one_step() -> String:
 		return await _use_mouse(MOUSE_BUTTON_RIGHT)
 	if r < 0.74:
 		return await _use_mouse(MOUSE_BUTTON_LEFT)
-	if r < 0.88:
+	if r < (0.88 if not often else 0.82):
 		return await _near_machine()
 	if online and r < 0.97:
 		return await _window_click()
-	if r < 0.93:
+	if r < (0.93 if not often else 0.86):
 		_new_hands()
 		return _did("новые вещи в руках")
-	if r < 0.95:
+	if r < (0.95 if not often else 0.88):
 		Game.time_of_day = rng.randf()
 		await wait(0.1)
 		return _did("время суток %.2f" % Game.time_of_day, "время суток")
-	if r < 0.97:
+	if r < (0.97 if not often else 0.99):
 		return await _save_and_load()
 	return await _window_click()
 
@@ -307,12 +315,20 @@ func _windows() -> String:
 
 
 func _save_and_load() -> String:
+	# Шкатулка теней открывается сама, когда рюкзак меняется: пусть откроется до слепка, а не после загрузки.
+	player.inv.changed.emit()
 	var before: Dictionary = _belongings()
+	var whole: Dictionary = Save.gather()
 	if not Save.save_game(SLOT):
 		return _did("не сохранилось: %s" % Save.last_error, "не сохранилось")
 	if rng.randf() < 0.5:
 		var loaded: bool = Save.load_game(SLOT)
 		var after: Dictionary = _belongings()
+		if loaded:
+			var lost: Array = []
+			_differs("", whole, Save.gather(), lost)
+			if not lost.is_empty():
+				_mark("сохранение цело", "%d мест, первое %s: было %s, стало %s" % [lost.size(), lost[0][0], lost[0][1], lost[0][2]])
 		if loaded and after != before:
 			for key in before:
 				if after.get(key) != before[key]:
@@ -322,6 +338,36 @@ func _save_and_load() -> String:
 			_mark("рюкзак цел", "загрузка: %s" % Save.last_error)
 		return _did("сохранить и загрузить")
 	return _did("сохранить")
+
+
+## Где два слепка мира (Save.gather) расходятся: [путь, было, стало]. Память лучей (beam_memory) не
+## сверяем: защёлка прочтёт вход заново на первом такте (за ней следит logic_reload). Табличка
+## рекорда канатки (rt) гаснет по настоящим часам — тоже мимо.
+func _differs(path: String, a: Variant, b: Variant, out: Array) -> void:
+	if out.size() >= 60:
+		return
+	if typeof(a) != typeof(b):
+		out.append([path, str(a).left(200), str(b).left(200)])
+	elif a is Dictionary:
+		for k in a:
+			if str(k) == "beam_memory" or (path == "/world/cable" and str(k) == "rt"):
+				continue
+			if not b.has(k):
+				out.append(["%s/%s" % [path, k], str(a[k]).left(200), "нет"])
+			else:
+				_differs("%s/%s" % [path, k], a[k], b[k], out)
+		for k in b:
+			if not a.has(k) and str(k) != "beam_memory":
+				out.append(["%s/%s" % [path, k], "нет", str(b[k]).left(200)])
+	elif a is Array and a.size() == b.size():
+		for i in a.size():
+			var name: String = str(a[i].get("kind", "")) if a[i] is Dictionary else ""
+			_differs("%s/%d%s" % [path, i, name], a[i], b[i], out)
+	elif a is float:
+		if absf(a - b) > 0.01:
+			out.append([path, str(a), str(b)])
+	elif var_to_bytes(a) != var_to_bytes(b):
+		out.append([path, str(a).left(200), str(b).left(200)])
 
 
 ## Чего загрузка терять не должна: постройки, вещи в рюкзаке и в сундуках, рыбки, день.
