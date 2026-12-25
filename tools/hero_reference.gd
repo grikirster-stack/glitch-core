@@ -24,7 +24,7 @@ const QUESTION_MAPS := 10
 const QUESTIONS := 3000
 
 var _world: Node
-var _track: RefCounted   # tools/engine_track.gd
+var _track: RefCounted   # engine/tools/track.gd
 var _rng := RandomNumberGenerator.new()
 var _file: FileAccess
 
@@ -35,7 +35,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_world = root.get_node("World")
-	_track = load("res://tools/engine_track.gd").new(_world, _rng)
+	_track = load("res://engine/tools/track.gd").new(_world, _rng)
 	_world.blind = true
 	_world.generate(31337)
 	_world.village_houses.clear()

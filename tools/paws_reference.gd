@@ -33,7 +33,7 @@ const REFUSALS: Array = [["Далеко"], ["Занято"], ["Пересека�
 var _world: Node
 var _game: Node
 var _db: Node
-var _track: RefCounted   # tools/engine_track.gd
+var _track: RefCounted   # engine/tools/track.gd
 var _blocks: Array[int] = []
 var _drop_script: GDScript
 var _said := PackedByteArray()
@@ -54,7 +54,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_world = root.get_node("World")
 	_game = root.get_node("Game")
-	_track = load("res://tools/engine_track.gd").new(_world, _rng)
+	_track = load("res://engine/tools/track.gd").new(_world, _rng)
 	_drop_script = load("res://scripts/entities/item_entity.gd")
 	_game.connect("notification", _heard)
 	_db = root.get_node("DB")
