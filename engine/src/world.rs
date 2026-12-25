@@ -21,9 +21,11 @@ use crate::{
     },
     cells::{Cells, WATER_FULL},
     godot::Variant,
+    hero::Hero,
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
+    math::Vec2,
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, Place, Terminal, World},
 };
@@ -70,8 +72,8 @@ impl Clock {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loot {
     pub stack: Stack,
-    pub position: [f32; 2],
-    pub velocity: [f32; 2],
+    pub position: Vec2,
+    pub velocity: Vec2,
     /// Лежит, а не падает.
     pub grounded: bool,
     /// Сколько секунд лежит.
@@ -108,51 +110,28 @@ impl Loot {
     }
 }
 
-/// Герой: где стоит, как себя чувствует и что у него с собой.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Hero {
-    pub position: [f32; 2],
-    pub velocity: [f32; 2],
-    pub on_ground: bool,
-    pub facing: i32,
-    pub hp: f64,
-    pub invuln: f64,
-    pub regen: f64,
-    pub inventory: Inventory,
+fn read_hero(saved: &Variant, spawn: Vec2) -> Hero {
+    let mut hero = Hero::new(point(saved, "pos").unwrap_or(spawn));
+    hero.velocity = point(saved, "vel").unwrap_or_default();
+    hero.on_ground = saved.flag("on_ground", false);
+    hero.facing = if saved.int("facing", 1) < 0 { -1 } else { 1 };
+    hero.hp = saved.float("hp", hero.hp);
+    hero.invuln = saved.float("invuln", 0.0);
+    hero.regen = saved.float("regen", 0.0);
+    hero
 }
 
-impl Hero {
-    fn read(saved: &Variant, hotbar: usize) -> Option<Self> {
-        let position = point(saved, "pos")?;
-        let mut inventory = Inventory::new(hotbar);
-        for (slot, saved) in inventory.slots.iter_mut().zip(saved.list("inv")) {
-            *slot = stack(saved);
-        }
-        let last = inventory.hotbar() as i64 - 1;
-        inventory.selected = saved.int("selected", 0).clamp(0, last) as usize;
-        let seen = saved.list("seen").iter().filter_map(Variant::as_int);
-        inventory.seen = seen.map(item).collect();
-        Some(Self {
-            position,
-            velocity: point(saved, "vel").unwrap_or_default(),
-            on_ground: saved.flag("on_ground", false),
-            facing: if saved.int("facing", 1) < 0 { -1 } else { 1 },
-            hp: saved.float("hp", 100.0),
-            invuln: saved.float("invuln", 0.0),
-            regen: saved.float("regen", 0.0),
-            inventory,
-        })
+/// Рюкзак героя. `hotbar` — сколько ячеек в быстром ряду на этом устройстве.
+fn read_bag(saved: &Variant, hotbar: usize) -> Inventory {
+    let mut bag = Inventory::new(hotbar);
+    for (slot, saved) in bag.slots.iter_mut().zip(saved.list("inv")) {
+        *slot = stack(saved);
     }
-
-    /// Стоит ли в клетке. Дверь на луче его не прихлопнет.
-    fn stands_in(&self, cell: usize) -> bool {
-        let corner = [cell % WIDTH, cell / WIDTH].map(|n| (n * 16) as f32 + 1.0);
-        let half = [6.0, 11.0];
-        (0..2).all(|i| {
-            let from = self.position[i] - half[i];
-            from < corner[i] + 14.0 && corner[i] < from + 2.0 * half[i]
-        })
-    }
+    let last = bag.hotbar() as i64 - 1;
+    bag.selected = saved.int("selected", 0).clamp(0, last) as usize;
+    let seen = saved.list("seen").iter().filter_map(Variant::as_int);
+    bag.seen = seen.map(item).collect();
+    bag
 }
 
 pub struct GameWorld {
@@ -179,10 +158,11 @@ pub struct GameWorld {
     beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
     pub loot: Vec<Loot>,
-    pub hero: Option<Hero>,
+    pub hero: Hero,
+    pub bag: Inventory,
     pub clock: Clock,
     /// Где герой встаёт после гибели, пиксели мира.
-    pub spawn: [f32; 2],
+    pub spawn: Vec2,
     /// Файл без того, что переехало в поля выше. Отсюда возьмут своё деревня, хозяйство, угроза
     /// и другие системы, когда до них дойдёт перенос.
     pub rest: Variant,
@@ -234,6 +214,8 @@ impl GameWorld {
         let wild = core::mem::take(&mut land.plants);
         // Открытые двери на луче ищут заново, даже если светить нечему.
         beams.mark_dirty();
+        let spawn = point(&file, "spawn_point").unwrap_or_default();
+        let player = rest.get("player").unwrap_or(&Variant::Nil);
         let mut world = Self {
             title: summary.title,
             catalog,
@@ -242,8 +224,9 @@ impl GameWorld {
             explored: layer(&mut file, "explored"),
             plants: plant::restore(&wild, game.list("plants"), game.list("flora")),
             loot: rest.list("items").iter().map(Loot::read).collect(),
-            hero: rest.get("player").and_then(|hero| Hero::read(hero, hotbar)),
-            spawn: point(&file, "spawn_point").unwrap_or_default(),
+            hero: read_hero(player, spawn),
+            bag: read_bag(player, hotbar),
+            spawn,
             land,
             cells,
             buildings,
@@ -282,8 +265,12 @@ impl GameWorld {
         if self.beams.changed() != before {
             self.light_beams();
         }
-        let hero = self.hero.as_ref();
-        let busy = |cell| hero.is_some_and(|hero| hero.stands_in(cell));
+        // Дверь не прихлопнет того, кто стоит в проёме.
+        let busy = |cell| {
+            let Cell { x, y } = place(cell);
+            let corner = Vec2::new(f64::from(x * 16 + 1), f64::from(y * 16 + 1));
+            self.hero.touches(corner, 14.0)
+        };
         let lit = self.beams.lit_doors();
         for (cell, tile) in self.doors.update(lit, self.cells.tiles(), busy) {
             let Cell { x, y } = place(cell);
@@ -439,9 +426,9 @@ fn inside(x: i64, y: i64) -> Option<Cell> {
     })
 }
 
-fn point(saved: &Variant, key: &str) -> Option<[f32; 2]> {
+fn point(saved: &Variant, key: &str) -> Option<Vec2> {
     match saved.get(key) {
-        Some(&Variant::Vector2(point)) => Some(point),
+        Some(&Variant::Vector2([x, y])) => Some(Vec2 { x, y }),
         _ => None,
     }
 }

@@ -5,8 +5,9 @@ use mur_glitch_core::{
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
+    math::Vec2,
     terrain::WIDTH,
-    world::{Building, GameWorld, Hero, Loot, Plant},
+    world::{Building, GameWorld, Loot, Plant},
     worldgen::{Cell, Place, PlantKind},
 };
 use std::time::{Duration, Instant};
@@ -105,7 +106,6 @@ fn differ(godot: &Variant, rust: &Variant) -> String {
 fn describe(world: &GameWorld) -> Vec<(&'static str, Variant)> {
     let bytes = |layer: &[u8]| Variant::PackedByteArray(layer.to_vec());
     let queue = world.cells.water_queue().iter().map(|&i| i as i32);
-    let hero = world.hero.as_ref().map_or(String::new(), hero);
     vec![
         ("tiles", bytes(world.cells.tiles())),
         ("fluid", bytes(world.cells.water())),
@@ -123,7 +123,7 @@ fn describe(world: &GameWorld) -> Vec<(&'static str, Variant)> {
         ("rays", rays(world)),
         ("plants", lines(&world.plants, plant)),
         ("loot", lines(&world.loot, loot)),
-        ("hero", Variant::String(hero)),
+        ("hero", Variant::String(hero(world))),
     ]
 }
 
@@ -141,7 +141,7 @@ fn cell(Cell { x, y }: Cell) -> String {
     format!("{x} {y}")
 }
 
-fn point([x, y]: [f32; 2]) -> String {
+fn point(Vec2 { x, y }: Vec2) -> String {
     format!("{} {}", bits(x.into()), bits(y.into()))
 }
 
@@ -420,8 +420,8 @@ fn loot(loot: &Loot) -> String {
     )
 }
 
-fn hero(hero: &Hero) -> String {
-    let bag = &hero.inventory;
+fn hero(world: &GameWorld) -> String {
+    let (hero, bag) = (&world.hero, &world.bag);
     let slots: Vec<_> = bag.slots.iter().map(stack).collect();
     let items = (0..Item::COUNT as u16).filter(|&id| bag.seen.contains(Item(id)));
     let seen: Vec<_> = items.map(|id| id.to_string()).collect();
