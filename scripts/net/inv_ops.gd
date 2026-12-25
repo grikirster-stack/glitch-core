@@ -764,6 +764,10 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			if int(a["act"]) == SchemeKit.ACT_KIT:
 				var sent: Dictionary = SchemeKit.hand_out(p, int(a["arg"]))
 				return {"ok": bool(sent["ok"]), "text": String(sent["text"]), "chest": null}
+			# Груз котолёта за рыбки (CargoBuy): на месте клетки — предмет строки.
+			if int(a["act"]) == CargoBuy.ACT_BUY:
+				var parcel: Dictionary = CargoBuy.deliver(p, int(a["cell"]), int(a["arg"]))
+				return {"ok": bool(parcel["ok"]), "text": String(parcel["text"]), "chest": null}
 			var nc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var nm = World.machines.get(nc)
 			var sampled: bool = nm is Workplace and (nm as Workplace).takes_sample()

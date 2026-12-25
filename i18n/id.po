@@ -10702,6 +10702,7 @@ msgid "На могилке %s уже полно цветов."
 msgstr "Makam %s sudah penuh bunga."
 
 #: scripts/entities/player.gd
+#: scripts/world/cargo_buy.gd
 msgid "Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы"
 msgstr "Ikan kurang: butuh {need}, kamu punya {have}. Ikan didapat dari tugas kucing, memancing, dan fajar"
 
@@ -10832,6 +10833,11 @@ msgstr "Sudah ditanam! Tunas mengambil DNA-mu — {colors}: tumbuh menurut lenca
 #: scripts/entities/player.gd
 msgid "Посажено! Росток вырастет в дерево."
 msgstr "Sudah ditanam! Tunasnya akan tumbuh jadi pohon."
+
+#: scripts/entities/player.gd
+#: scripts/world/cargo_buy.gd
+msgid "Посылка не вышла — рыбки вернулись"
+msgstr "Paketnya gagal — ikanmu kembali"
 
 #: scripts/entities/player.gd
 msgid "Прокат забрал %s: срок не оплачен"
@@ -22774,6 +22780,10 @@ msgid "Маршрут открыт. %s"
 msgstr "Rute terbuka. %s"
 
 #: scripts/ui/storage_panel.gd
+msgid "Нажми ещё раз — придёт %s за %s"
+msgstr "Tekan sekali lagi — %s akan datang seharga %s"
+
+#: scripts/ui/storage_panel.gd
 msgid "ОТДАТЬ БИЛЕТ!"
 msgstr "SERAHKAN TIKET!"
 
@@ -22790,6 +22800,7 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "BANGUN KUCINGKOPTER!"
 
 #: scripts/ui/storage_panel.gd
+#: scripts/world/cargo_buy.gd
 #: scripts/world/voyage.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Pasang peti di dekat papan — itulah gudangnya."
@@ -23421,6 +23432,36 @@ msgstr "Rekor resor: %d km/jam!"
 #: scripts/world/cableway.gd
 msgid "Эти опоры уже связаны"
 msgstr "Tiang-tiang ini sudah terhubung"
+
+#: scripts/world/cargo_buy.gd
+msgid "%s ×%d за %s · открой доску"
+msgstr "%s ×%d seharga %s · buka papan"
+
+#: scripts/world/cargo_buy.gd
+#: scripts/world/voyage.gd
+msgid "Груз"
+msgstr "Muatan"
+
+#: scripts/world/cargo_buy.gd
+msgid "Докупи груз за рыбки"
+msgstr "Beli muatan dengan ikan"
+
+#: scripts/world/cargo_buy.gd
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Dekati papan gudang."
+
+#: scripts/world/cargo_buy.gd
+msgid "Посылка за эту смену уже пришла. Следующая — после рассвета"
+msgstr "Paket giliran ini sudah datang. Berikutnya setelah fajar"
+
+#: scripts/world/cargo_buy.gd
+msgid "Посылка пришла на склад: %s. Груз %d/%d."
+msgstr "Paket tiba di gudang: %s. Muatan %d/%d."
+
+#: scripts/world/cargo_buy.gd
+msgid "Посылка пришла: %s. В сундуки влезло не всё — остальное у тебя"
+msgstr "Paket tiba: %s. Tidak semuanya muat di peti — sisanya ada padamu"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
@@ -27285,10 +27326,6 @@ msgid "Глюк шлёт новый отряд — встречай у кото�
 msgstr "Glitch mengirim pasukan baru — hadang di dekat kucingkopter!"
 
 #: scripts/world/voyage.gd
-msgid "Груз"
-msgstr "Muatan"
-
-#: scripts/world/voyage.gd
 msgid "Груз в трюме котолёта! Впереди облёт планеты."
 msgstr "Muatan di palka kucingkopter! Berikutnya keliling planet."
 
@@ -27566,10 +27603,6 @@ msgstr "Tenda"
 #: scripts/world/voyage.gd
 msgid "Перенеси ядро к котолёту"
 msgstr "Pindahkan inti ke kucingkopter"
-
-#: scripts/world/voyage.gd
-msgid "Подойди к доске склада."
-msgstr "Dekati papan gudang."
 
 #: scripts/world/voyage.gd
 msgid "Поручение · %s"

@@ -3,6 +3,8 @@ extends Control
 ## Окно склада (E у доски склада; docs/rocket.md). Крупно и по-детски:
 ##   * куда летим — ◀ биом ▶ (только открытые) и что там;
 ##   * список груза: картинка, имя, «12 / 30» и полоска; собрано — зелёная галочка;
+##   * у неполной строки справа — кнопка с ценой в рыбках (CargoBuy): второе нажатие подряд покупает
+##     недостающее, посылка приходит в сундуки склада, одна за смену;
 ##   * внизу — большая кнопка: в рюкзаке есть груз из списка — «СЛОЖИТЬ ГРУЗ», всё собрано —
 ##     «ПОСТРОИТЬ КОТОЛЁТ», иначе — подсказка, куда класть (сундуки не дальше 8 клеток от доски).
 ## Состояние — из Game.voyage (у клиента — кадр ROCKET), кнопки — команды Voyage.
@@ -20,6 +22,8 @@ const MAX_TALL: Vector2 = Vector2(640, 980)
 const ROW_MIN: float = 30.0
 const ROW_MAX: float = 52.0
 const ICON: float = 30.0
+## Полоска груза уже этой не рисуется: счёт рядом говорит то же самое.
+const BAR_MIN: float = 24.0
 const C_BG: Color = Color(0.07, 0.08, 0.11, 0.96)
 const C_EDGE: Color = Color(0.95, 0.62, 0.32, 0.9)
 const C_TEXT: Color = Color(0.96, 0.93, 0.85)
@@ -36,6 +40,16 @@ var _note_t: float = 0.0
 ## Груз только что сложен: кнопка становится «Построить», и второй щелчок подряд её нажал бы.
 const PUT_PAUSE_MS: int = 700
 var _put_ms: int = -PUT_PAUSE_MS
+## Кнопка «докупить» у строки груза: ширина столбца, сколько секунд ждём второго нажатия и какая строка его ждёт.
+const BUY_W: float = 78.0
+const BUY_ASK: float = 5.0
+## Место кошелька в подвале окна, пока есть что докупить.
+const WALLET_W: float = 86.0
+const C_BUY: Color = Color(0.2, 0.36, 0.5)
+const C_ASK: Color = Color(0.25, 0.58, 0.32)
+var _ask: int = IDs.I.NONE
+var _ask_cost: int = 0
+var _ask_t: float = 0.0
 
 
 func _ready() -> void:
@@ -47,6 +61,7 @@ func _ready() -> void:
 func open(p) -> void:
 	player = p
 	note = ""
+	_ask = IDs.I.NONE
 	visible = true
 	if Game.voyage != null and not Game.voyage.changed.is_connected(queue_redraw):
 		Game.voyage.changed.connect(queue_redraw)
@@ -64,6 +79,10 @@ func _process(delta: float) -> void:
 		_note_t -= delta
 		if _note_t <= 0.0:
 			note = ""
+	if _ask_t > 0.0:
+		_ask_t -= delta
+		if _ask_t <= 0.0:
+			_ask = IDs.I.NONE
 	# Отошёл от доски или доски нет — окно само закрывается.
 	var v = Game.voyage
 	if v == null or player == null or not is_instance_valid(player) or v.board_cell.x < 0 \
@@ -169,6 +188,61 @@ func click(pos: Vector2) -> void:
 		return
 	if build_rect().has_point(pos):
 		build()
+		return
+	for id in v.cargo_need:
+		if buy_cost(int(id)) > 0 and buy_rect(int(id)).has_point(pos):
+			buy(int(id))
+			return
+
+
+## Высота строки груза: строки делят высоту блока, но не выше ROW_MAX.
+func _row_h() -> float:
+	return clampf(floorf(_cargo.size.y / float(maxi(Game.voyage.cargo_need.size(), 1))), ROW_MIN, ROW_MAX)
+
+
+## Сколько рыбок стоит недостающее в строке id (0 — кнопки нет).
+func buy_cost(id: int) -> int:
+	if player == null or not is_instance_valid(player) or player.inv == null:
+		return 0
+	return CargoBuy.cost(Game.voyage, id, player.inv)
+
+
+## Есть ли в списке хоть одна строка с кнопкой: тогда под столбец кнопок отдано место.
+func _sells() -> bool:
+	for id in Game.voyage.cargo_need:
+		if buy_cost(int(id)) > 0:
+			return true
+	return false
+
+
+## Кнопка «докупить» строки id — у правого края груза.
+func buy_rect(id: int) -> Rect2:
+	_layout()
+	var row: float = _row_h()
+	var at: int = Game.voyage.cargo_need.keys().find(id)
+	return Rect2(_cargo.end.x - BUY_W, _cargo.position.y + row * float(at) + 2.0, BUY_W, row - 4.0)
+
+
+## Первое нажатие спрашивает, второе подряд — покупает. Цена за это время сменилась — спросить снова.
+func buy(id: int) -> void:
+	var sum: int = buy_cost(id)
+	if sum == 0:
+		return
+	var no: String = CargoBuy.denial(Game.voyage, sum if Game.scenario_mode and not Game.fish_in_scenario else Game.wallet(), sum)
+	if no != "":
+		_ask = IDs.I.NONE
+		_say(no)
+		return
+	if _ask != id or _ask_cost != sum:
+		_ask = id
+		_ask_cost = sum
+		_ask_t = BUY_ASK
+		_say(Tr.pack("Нажми ещё раз — придёт %s за %s", [CargoBuy.parcel(id, CargoBuy.missing(Game.voyage, id, player.inv)), CityShop.price_text(sum)]))
+		_note_t = BUY_ASK
+		Sfx.play("pickup", -12.0, 1.2)
+		return
+	_ask = IDs.I.NONE
+	player.cargo_buy(id, _say)
 
 
 ## Большая кнопка: сложить груз из рюкзака, а когда он собран — построить котолёт.
@@ -250,12 +324,12 @@ func _draw() -> void:
 				_side.size.x, fs, 3, C_DIM)
 	else:
 		draw_string(font, mid.position + Vector2(0, 28), String(dest[0]), HORIZONTAL_ALIGNMENT_LEFT, mid.size.x, fb, C_DIM)
-	# Груз: строки делят высоту блока, но не выше ROW_MAX.
 	var ids: Array = v.cargo_need.keys()
-	var row: float = clampf(floorf(_cargo.size.y / float(maxi(ids.size(), 1))), ROW_MIN, ROW_MAX)
+	var row: float = _row_h()
 	var icon: float = minf(ICON + (4.0 if row >= 44.0 else 0.0), row - 6.0)
 	var x: float = _cargo.position.x
-	var cw: float = _cargo.size.x
+	var sells: bool = _sells()
+	var cw: float = _cargo.size.x - (BUY_W + 8.0 if sells else 0.0)
 	# Груз уже отдан: сундук к этому мигу пуст, и «0 / 4» читалось бы как «билета нет».
 	var loaded: bool = bool(v.is_loaded())
 	var count_w: float = 124.0 if loaded else 104.0
@@ -264,7 +338,8 @@ func _draw() -> void:
 	var name_w: float = 0.0
 	for id in ids:
 		name_w = maxf(name_w, font.get_string_size(tr(DB.item_name(int(id))), HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x + 6.0)
-	name_w = minf(name_w, floorf((cw - icon - 12.0 - count_w - 16.0) * 0.7))
+	var free_w: float = cw - icon - 12.0 - count_w - 16.0
+	name_w = minf(name_w, free_w if sells else floorf(free_w * 0.7))   # со столбцом кнопок имя важнее полоски
 	var y: float = _cargo.position.y
 	if ids.is_empty() and in_port and bool(v.ticket_free()):
 		# Порт с рейсами даром: список пуст не по ошибке — так записано в файле мира.
@@ -278,14 +353,19 @@ func _draw() -> void:
 		var tex: ImageTexture = DB.item_texture(int(id))
 		if tex:
 			draw_texture_rect(tex, Rect2(Vector2(x + 2.0, mid_y - floorf(icon * 0.5)), Vector2(icon, icon)), false)
-		draw_string(font, Vector2(x + icon + 12.0, mid_y + 7.0), tr(DB.item_name(int(id))), HORIZONTAL_ALIGNMENT_LEFT, name_w, fb,
+		var title: String = tr(DB.item_name(int(id)))
+		draw_string(font, Vector2(x + icon + 12.0, mid_y + 7.0), title, HORIZONTAL_ALIGNMENT_LEFT, name_w, name_size(font, title, name_w),
 				C_OK if done else C_TEXT)
 		var bar: Rect2 = Rect2(x + icon + 12.0 + name_w + 8.0, mid_y - 7.0, cw - icon - 12.0 - name_w - 8.0 - count_w - 8.0, 14.0)
-		draw_rect(bar, Color(0.18, 0.17, 0.16))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(have) / float(maxi(need, 1)), bar.size.y)),
-				C_OK if done else C_BAR)
+		if bar.size.x >= BAR_MIN:
+			draw_rect(bar, Color(0.18, 0.17, 0.16))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(have) / float(maxi(need, 1)), bar.size.y)),
+					C_OK if done else C_BAR)
 		draw_string(font, Vector2(x + cw - count_w, mid_y + 7.0), count_text(have, need, loaded),
 				HORIZONTAL_ALIGNMENT_RIGHT, count_w, fb, C_OK if done else C_TEXT)
+		var sum: int = buy_cost(int(id))
+		if sum > 0:
+			_draw_buy(buy_rect(int(id)), int(id), sum, font, fb)
 		y += row
 	# Кнопка и подсказка над ней.
 	var br: Rect2 = build_rect()
@@ -304,7 +384,41 @@ func _draw() -> void:
 	draw_multiline_string(font, Vector2(br.position.x, br.position.y - 12.0 - float(lines - 1) * font.get_height(fs)), said,
 			HORIZONTAL_ALIGNMENT_LEFT, br.size.x, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
 	draw_string(font, o + Vector2(16, _pr.size.y - 9), footer_text(UI.touch_on), HORIZONTAL_ALIGNMENT_LEFT,
-			_pr.size.x - 32.0, fs, C_DIM)
+			_pr.size.x - 32.0 - (WALLET_W if sells else 0.0), fs, C_DIM)
+	if sells:   # сколько рыбок в кошельке — рядом с ценами
+		draw_string(font, o + Vector2(_pr.size.x - 16.0 - WALLET_W, _pr.size.y - 9), str(Game.wallet()),
+				HORIZONTAL_ALIGNMENT_RIGHT, WALLET_W - 26.0, fs, C_TEXT)
+		_draw_fish(o + Vector2(_pr.size.x - 30.0, _pr.size.y - 14), Color(1.0, 0.72, 0.35))
+
+
+## Кегль имени строки: обычный, а длинному имени — меньше, пока не влезет в w (не мельче подписи).
+static func name_size(font: Font, title: String, w: float) -> int:
+	var fit: int = UI.FONT["body"]
+	while fit > int(UI.FONT["small"]) and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > w:
+		fit -= 1
+	return fit
+
+
+## Кнопка «докупить»: цена и рыбка; ждёт второго нажатия — зелёная с галочкой; сейчас нельзя — серая.
+func _draw_buy(r: Rect2, id: int, sum: int, font: Font, fb: int) -> void:
+	var asks: bool = _ask == id
+	var wallet: int = sum if Game.scenario_mode and not Game.fish_in_scenario else Game.wallet()
+	var can: bool = CargoBuy.denial(Game.voyage, wallet, sum) == ""
+	draw_rect(r, C_ASK if asks else (C_BUY if can else C_BTN_OFF))
+	draw_rect(r, Color(1, 1, 1, 0.5) if can else Color(1, 1, 1, 0.15), false, 1.0)
+	var ink: Color = Color.WHITE if can else C_DIM
+	var text: String = ("✓ %d" if asks else "%d") % sum
+	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x
+	var x: float = r.position.x + floorf((r.size.x - wide - 24.0) * 0.5)
+	draw_string(font, Vector2(x, r.get_center().y + 7.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fb, ink)
+	_draw_fish(Vector2(x + wide + 14.0, r.get_center().y), Color(1.0, 0.72, 0.35) if can else C_DIM)
+
+
+func _draw_fish(c: Vector2, fish: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-3, -5), c + Vector2(3, -4), c + Vector2(6, 0),
+			c + Vector2(3, 4), c + Vector2(-3, 5)]), fish)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(5, 0), c + Vector2(11, -5), c + Vector2(11, 5)]), fish)
+	draw_circle(c + Vector2(-4, -1), 1.2, Color(0.1, 0.1, 0.12))
 
 
 ## Заголовок окна: доска склада или доска порта.
