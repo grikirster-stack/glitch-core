@@ -202,6 +202,7 @@ impl Cells {
 
     /// Тайл следует за уровнем. Лава рядом с пришедшей водой застынет на своём шаге.
     pub(super) fn show_water(&mut self, i: usize) {
+        self.stirred[i / WIDTH] = true;
         let tile = if self.water[i] >= VISIBLE { WATER } else { AIR };
         if self.tiles[i] != tile {
             self.tiles[i] = tile;

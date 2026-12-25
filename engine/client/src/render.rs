@@ -456,7 +456,7 @@ impl Canvas<'_> {
         }
     }
 
-    fn button(
+    pub(super) fn button(
         &mut self,
         x: i32,
         y: i32,
@@ -548,7 +548,7 @@ impl Canvas<'_> {
                 self.rect(x + 3, y - 4, 4, 3, 0x37988c);
                 self.rect(x + 5, y - 7, 5, 5, 0xe94e67);
             }
-            Action::Reset => {}
+            Action::Reset | Action::Up | Action::Down | Action::Enter => {}
         }
     }
 }
