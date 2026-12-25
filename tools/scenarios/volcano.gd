@@ -93,6 +93,12 @@ func _hill(v: Volcano) -> void:
 		if World.get_tile_v(c) == IDs.T.OBSIDIAN:
 			glass += 1
 	ok("в кратере лавовое озеро, стенки — обсидиан", lava and glass == v.shell_cells().size(), "обсидиана %d" % glass)
+	var sulfur: int = 0
+	for i in v.old_surface.size():
+		for y in range(World.surface[v.old_from + i], v.old_surface[i]):
+			sulfur += 1 if World.get_tile(v.old_from + i, y) == IDs.T.SULFUR_ORE else 0
+	ok("серы на горе — несколько пятен, а не россыпь: бомба не должна стать дешевле копания",
+			sulfur > 0 and sulfur <= Volcano.SULFUR_SPOTS * 4, "клеток %d" % sulfur)
 	ok("у лагеря табличка «Вулкан»", v.sign_node != null and is_instance_valid(v.sign_node))
 	var at: int = v.cx
 	var top: int = v.peak
@@ -327,4 +333,4 @@ func _old_world() -> void:
 	Game.time_of_day = Game.play_phase(Balance.VOLCANO_AT - Balance.VOLCANO_WARN + 1.0)
 	await wait(0.5)
 	ok("в мире из прежнего файла вулкана нет: ни горы, ни извержения, ни карточки, ни таблички", not v.alive
-			and v.key == 0 and not v.visible and Volcano.card().is_empty() and not v.sign_node.visible)
+			and v.key == 0 and not v.visible and Volcano.card().is_empty() and v.sign_node != null and not v.sign_node.visible)
