@@ -52,7 +52,8 @@ ORANGE = (255, 150, 70)
 GREEN = (120, 210, 110)
 SLOPE = np.array([-0.86, 0.5])   # «вниз по склону» в кадре: влево и вниз
 
-MARKS = json.loads((VID / "raw" / "k1_marks.json").read_text(encoding="utf-8"))
+_MARKS = VID / "raw" / "k1_marks.json"      # записи «Космосклона» может не быть: движок берут и другие ролики
+MARKS = json.loads(_MARKS.read_text(encoding="utf-8")) if _MARKS.exists() else {"marks": [], "vo": []}
 VO = {k: int(f) for k, f in MARKS["vo"]}
 SPEAKER = {"yt_hook": "kir", "a01": "tim", "a02": "kir", "a03": "tim", "a04": "kir", "a05": "tim", "b01": "tim", "b02": "kir",
            "b03": "tim", "b04": "kir", "c01": "tim", "c02": "kir", "c03": "tim", "c04": "kir", "c05": "tim",
@@ -942,8 +943,8 @@ class Renderer:
         a = 0.0
         for t0, t1, kind, p in self.tl["events"]:
             if kind == "title" and t0 - 0.2 <= t <= t1:
-                a = max(a, 0.75 * min(ease_out((t - t0 + 0.2) / 0.35),
-                                      1 - ease_in((t - (t1 - 0.6)) / 0.5) if t > t1 - 0.6 else 1))
+                a = max(a, p.get("dof", 0.75) * min(ease_out((t - t0 + 0.2) / 0.35),
+                                                    1 - ease_in((t - (t1 - 0.6)) / 0.5) if t > t1 - 0.6 else 1))
         return a
 
     def frame_h(self, sg, j, t):
