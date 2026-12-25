@@ -197,7 +197,8 @@ impl Canvas {
         self.list.push(Draw::Rect(self.place(rect), color));
     }
 
-    pub fn line(&mut self, from: Vec2, to: Vec2, width: f64, color: Rgba) {
+    /// Гладкая линия. По сетке точек её чертит [`Grid::line`](crate::pixels::Grid::line).
+    pub fn stroke(&mut self, from: Vec2, to: Vec2, width: f64, color: Rgba) {
         self.list.push(Draw::Line {
             from: self.point(from),
             to: self.point(to),
@@ -206,7 +207,8 @@ impl Canvas {
         });
     }
 
-    pub fn circle(&mut self, center: Vec2, radius: f64, color: Rgba) {
+    /// Гладкий круг.
+    pub fn disk(&mut self, center: Vec2, radius: f64, color: Rgba) {
         self.list.push(Draw::Circle {
             center: self.point(center),
             radius: radius as f32,

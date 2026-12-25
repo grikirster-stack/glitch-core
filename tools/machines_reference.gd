@@ -143,6 +143,7 @@ func _run() -> void:
 		canvas.end_list()
 		node.free()
 	var ok: bool = canvas.save(OUTPUT)
+	Recorder.pen = null
 	print("Постройки — %d видов по %d состояний" % [kinds.size(), LOOKS])
 	quit(0 if ok else 1)
 
@@ -208,8 +209,7 @@ func _look(kind: String) -> void:
 			node.fuel = [[IDs.I.COAL, stock]] if stock > 0 else []
 			_put(stock)
 		"Pharos":
-			_pick("color", 7)
-			_flag("active")
+			node.active = _pick("color", 7) != 0
 			_flag("lens")
 			var flash := rng.randf() < 0.5
 			node._cooldown = Balance.PHAROS_RED_PERIOD - (0.0 if flash else 0.2)

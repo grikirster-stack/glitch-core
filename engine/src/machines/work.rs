@@ -118,8 +118,8 @@ impl Pen<'_> {
         if lit && halo {
             let lantern = Vec2::new(3.5, -1.);
             let glow = |green: f32, blue: f32, a: f64| Rgba::rgb(1.0, green, blue).alpha(a);
-            self.canvas.circle(lantern, 15., glow(0.85, 0.4, 0.10));
-            self.canvas.circle(lantern, 9., glow(0.9, 0.5, 0.16));
+            self.canvas.disk(lantern, 15., glow(0.85, 0.4, 0.10));
+            self.canvas.disk(lantern, 9., glow(0.9, 0.5, 0.16));
         }
         let flame = if lit { GOLD } else { Rgba::opaque(0x8A7A5A) };
         self.parts(&[

@@ -249,7 +249,7 @@ impl Pen<'_> {
         let turn = TAU * f64::from(wait + 1) / (DELAY_TICKS.len() + 1) as f64;
         let [x, y] = [sin(turn), sin(turn - FRAC_PI_2)].map(|part| part as f32 * 2.6);
         let middle = Vec2::default();
-        self.canvas.line(middle, Vec2 { x, y }, 1., NIGHT);
+        self.canvas.stroke(middle, Vec2 { x, y }, 1., NIGHT);
         self.rect(-0.5, -0.5, 1., 1., Rgba::opaque(0xC0392B));
         for i in 0..=wait as i8 {
             self.part([-5 + i * 2, 5, 1, 1], YELLOW);

@@ -48,13 +48,13 @@ impl Pen<'_> {
             let y = lerp(top + 2., floor - 1., k);
             let end = lerp(post - side * 6., back, k);
             self.canvas
-                .line(Vec2::new(post, y), Vec2::new(end, y), 1., NET);
+                .stroke(Vec2::new(post, y), Vec2::new(end, y), 1., NET);
         }
         for column in 0..6 {
             let k = f64::from(column) / 5.;
             let from = Vec2::new(lerp(post, post - side * 6., k), top + 2.);
             let to = Vec2::new(lerp(post, back, k), floor - 1.);
-            self.canvas.line(from, to, 1., NET);
+            self.canvas.stroke(from, to, 1., NET);
         }
         let bar = post.min(post - side * 6.) - 1.;
         self.rect(bar, top, 8., 2., PAPER);
@@ -70,12 +70,12 @@ impl Pen<'_> {
             let row = f64::from(row);
             let y = -4. + row * 3.;
             let end = Vec2::new(-1. - row * 1.4, y);
-            self.canvas.line(Vec2::new(5., y), end, 1., NET);
+            self.canvas.stroke(Vec2::new(5., y), end, 1., NET);
         }
         for column in 0..4 {
             let k = f64::from(column);
             let (from, to) = (Vec2::new(4. - k * 2., -5.), Vec2::new(4. - k * 3.6, 8.));
-            self.canvas.line(from, to, 1., NET);
+            self.canvas.stroke(from, to, 1., NET);
         }
         self.parts(&[
             (PAPER, [-2, -7, 9, 2]),
@@ -107,14 +107,14 @@ impl Pen<'_> {
             let k = f64::from(k) / 4.;
             let top = Vec2::new(lerp(from, to, k), -37.);
             let low = lerp(from + side * 3., to - side * 3., k) + sway;
-            self.canvas.line(top, Vec2::new(low, -28.), 1., NET);
+            self.canvas.stroke(top, Vec2::new(low, -28.), 1., NET);
         }
         let drift = sway * 0.5;
         let (a, b) = (from + side * 1.5 + drift, to - side * 1.5 + drift);
         self.canvas
-            .line(Vec2::new(a, -33.), Vec2::new(b, -33.), 1., NET);
+            .stroke(Vec2::new(a, -33.), Vec2::new(b, -33.), 1., NET);
         self.canvas
-            .line(Vec2::new(from, -38.), Vec2::new(to, -38.), 2., RIM);
+            .stroke(Vec2::new(from, -38.), Vec2::new(to, -38.), 2., RIM);
     }
 
     pub(super) fn hoop_icon(&mut self) {
@@ -125,12 +125,12 @@ impl Pen<'_> {
             (RIM, [-3, -4, 1, 3]),
         ]);
         self.canvas
-            .line(Vec2::new(-2., 1.), Vec2::new(5., 1.), 1.5, RIM);
+            .stroke(Vec2::new(-2., 1.), Vec2::new(5., 1.), 1.5, RIM);
         for k in 0..4 {
             let k = f64::from(k) / 3.;
             let (from, to) = (lerp(-2., 5., k), lerp(-0.5, 3.5, k));
             self.canvas
-                .line(Vec2::new(from, 2.), Vec2::new(to, 6.), 1., NET);
+                .stroke(Vec2::new(from, 2.), Vec2::new(to, 6.), 1., NET);
         }
     }
 

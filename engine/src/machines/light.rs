@@ -308,10 +308,9 @@ impl Pen<'_> {
     }
 
     /// `flash` — красный маяк только что выстрелил.
-    pub fn pharos(&mut self, color: u8, active: bool, lens: bool, flash: bool) {
-        let shines = active && color != 0;
-        let glass = if shines { beam(color) } else { SCREEN };
-        self.body([-7, -1, 14, 9], active, true);
+    pub fn pharos(&mut self, color: u8, lens: bool, flash: bool) {
+        let glass = if color == 0 { SCREEN } else { beam(color) };
+        self.body([-7, -1, 14, 9], color != 0, true);
         self.parts(&[
             (FRAME, [-2, -6, 4, 4]),
             (FRAME, [-5, -8, 10, 4]),
@@ -322,11 +321,11 @@ impl Pen<'_> {
             self.part([-1, -10, 2, 2], Rgba::rgb(1.0, 0.98, 0.85));
         }
         match color {
-            1 if active && flash => self.part([-3, -10, 6, 2], glass),
-            3 if active => self.part([-8, -12, 16, 6], glass.alpha(0.18)),
-            2 if active => self.part([-3, -7, 2, 1], glass.lightened(0.3)),
-            4 if active => self.parts(&[(glass, [-6, -11, 2, 2]), (glass, [4, -11, 2, 2])]),
-            7 if active => self.part([-1, -11, 2, 2], Rgba::WHITE),
+            1 if flash => self.part([-3, -10, 6, 2], glass),
+            2 => self.part([-3, -7, 2, 1], glass.lightened(0.3)),
+            3 => self.part([-8, -12, 16, 6], glass.alpha(0.18)),
+            4 => self.parts(&[(glass, [-6, -11, 2, 2]), (glass, [4, -11, 2, 2])]),
+            7 => self.part([-1, -11, 2, 2], Rgba::WHITE),
             _ => (),
         }
     }
@@ -408,8 +407,8 @@ impl Pen<'_> {
         let glass = if color == 0 { DARK_GLASS } else { beam(color) };
         if color != 0 && halo {
             let middle = Vec2::new(0., -3.);
-            self.canvas.circle(middle, 11., glass.alpha(0.18));
-            self.canvas.circle(middle, 7., glass.alpha(0.25));
+            self.canvas.disk(middle, 11., glass.alpha(0.18));
+            self.canvas.disk(middle, 7., glass.alpha(0.25));
         }
         self.parts(&[(FRAME, [-4, -8, 8, 12]), (glass, [-3, -7, 6, 10])]);
         if color == 0 {
@@ -432,8 +431,8 @@ impl Pen<'_> {
         if color.is_some() && halo {
             let glow = 0.20 + 0.06 * sin(self.time * 2.2);
             let middle = Vec2::new(0., -2.);
-            self.canvas.circle(middle, 12., glass.alpha(glow * 0.5));
-            self.canvas.circle(middle, 8., glass.alpha(glow));
+            self.canvas.disk(middle, 12., glass.alpha(glow * 0.5));
+            self.canvas.disk(middle, 8., glass.alpha(glow));
         }
         self.parts(&[
             (FRAME, [-4, -6, 8, 9]),
@@ -481,7 +480,7 @@ impl Pen<'_> {
             // Луч лёг на росток: отклик виден сразу, а не через минуты роста.
             let pulse = 0.18 + 0.07 * sin(self.time * 4.);
             let head = Vec2::new(0., f64::from(top) - 1.);
-            self.canvas.circle(head, 8., beam(look.lit).alpha(pulse));
+            self.canvas.disk(head, 8., beam(look.lit).alpha(pulse));
         }
         if sprout {
             self.parts(&[
@@ -516,8 +515,8 @@ impl Pen<'_> {
     fn blossom(&mut self, tint: Glow, color: Rgba, y: i8) {
         let glow = 0.20 + 0.07 * sin(self.time * 2.4);
         let head = Vec2::new(0., y.into());
-        self.canvas.circle(head, 13., color.alpha(glow * 0.55));
-        self.canvas.circle(head, 9., color.alpha(glow));
+        self.canvas.disk(head, 13., color.alpha(glow * 0.55));
+        self.canvas.disk(head, 9., color.alpha(glow));
         let petals = [(0, -5), (5, -1), (3, 4), (-3, 4), (-5, -1)];
         for (k, (dx, dy)) in (0..).zip(petals) {
             let petal = tint.color(self.time, k).unwrap_or(color);

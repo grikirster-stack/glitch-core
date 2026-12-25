@@ -3,12 +3,14 @@
 //! Кисть [`Pen`] получает только то, что видно снаружи: куда постройка повёрнута, горит ли,
 //! сколько в ней лежит. Начало координат холста — середина клетки.
 
+mod building;
 mod home;
 mod light;
 mod logic;
 mod toys;
 mod work;
 
+pub use building::Album;
 pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub use logic::{Dispenser, Neuron};
@@ -127,7 +129,7 @@ pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
             burn: 0.,
             stock: 0,
         }),
-        Machine::Pharos => pen.pharos(0, false, false, false),
+        Machine::Pharos => pen.pharos(0, false, false),
         Machine::Mirror => pen.mirror(0, false),
         Machine::Mixer => pen.mixer(0, 0),
         Machine::Prism => pen.prism(0),

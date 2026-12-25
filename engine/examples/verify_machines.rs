@@ -84,11 +84,6 @@ fn draw(
         (_, true) => Lock::Own,
         _ => Lock::None,
     };
-    let glow = |mask: u8| match mask {
-        0 => Glow::None,
-        8 => Glow::Rainbow,
-        color => Glow::Beam(color),
-    };
     match kind {
         Machine::Chest => {
             let own = state.flag();
@@ -106,7 +101,7 @@ fn draw(
                 stock: state.count(),
             });
         }
-        Machine::Pharos => pen.pharos(state.byte(), state.flag(), state.flag(), state.flag()),
+        Machine::Pharos => pen.pharos(state.byte(), state.flag(), state.flag()),
         Machine::Mirror => pen.mirror(state.byte(), state.flag()),
         Machine::Mixer => pen.mixer(state.byte(), state.byte()),
         Machine::Prism => pen.prism(state.byte()),
@@ -281,12 +276,12 @@ fn draw(
                 grow: state.number(),
                 picked: state.flag(),
                 open: state.flag(),
-                tint: glow(state.byte()),
+                tint: Glow::of(state.byte()),
                 lit: state.byte(),
             };
             pen.light_bud(&look, false);
         }
-        Machine::FlowerLamp => pen.flower_lamp(glow(state.byte()), true),
+        Machine::FlowerLamp => pen.flower_lamp(Glow::of(state.byte()), true),
         Machine::Cauldron => {
             let (brewing, hits, known) = (state.flag(), state.number(), state.flag());
             let pot: Vec<_> = (0..state.count())
