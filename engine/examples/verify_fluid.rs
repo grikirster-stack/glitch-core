@@ -1,7 +1,8 @@
 //! Сверка воды и лавы с Godot по свежей выгрузке tools/fluid_reference.gd.
 //! Повторяет те же действия и после каждого такта сравнивает отпечатки состояния.
 use mur_glitch_core::{
-    cells::{Cells, Stats, SOLID},
+    catalog::{Catalog, Tile},
+    cells::{Cells, Stats},
     sort::sort_custom,
     terrain::{tile::AIR, Biome, Terrain, HEIGHT, WIDTH},
 };
@@ -81,8 +82,10 @@ fn main() {
     let data = std::fs::read(path).expect("Не удалось прочитать эталон");
     let mut input = Input(&data);
     let count = usize::from(input.u8());
+    let catalog = Catalog::new(Biome::Meadow);
     for (id, &solid) in input.bytes(count).iter().enumerate() {
-        assert_eq!(SOLID[id], solid != 0, "твёрдость тайла {id}");
+        let actual = catalog.tile(Tile(id as u8)).solid;
+        assert_eq!(actual, solid != 0, "твёрдость тайла {id}");
     }
     for case in 0..input.u16() {
         let size = input.u16();
@@ -121,7 +124,8 @@ fn replay(input: &mut Input, seed: i64, biome: Biome, total: &mut Total) -> Resu
     for _ in 0..input.u8() {
         tiles[input.u32() as usize] = AIR;
     }
-    let mut cells = Cells::new(tiles);
+    let catalog = Catalog::new(biome);
+    let mut cells = Cells::new(&catalog, tiles);
     // Отпечаток говорит, на каком такте разошлись. Клетку покажет ближайший полный снимок.
     let mut broken = None;
     for action in 0.. {
@@ -235,7 +239,8 @@ fn replay(input: &mut Input, seed: i64, biome: Biome, total: &mut Total) -> Resu
                 };
                 let timer = f64::from_bits(input.u64());
                 let stats = cells.stats;
-                cells = Cells::restore(cells.tiles().into(), cells.water().into(), queue, timer);
+                let (tiles, water) = (cells.tiles().into(), cells.water().into());
+                cells = Cells::restore(&catalog, tiles, water, queue, timer);
                 cells.stats = stats;
             }
             _ => return Err(format!("неизвестное действие {code}")),
