@@ -14,6 +14,7 @@ pub mod godot;
 mod hash;
 pub mod inventory;
 pub mod legacy_save;
+pub mod light;
 pub mod lore;
 pub mod profile;
 mod rng;
