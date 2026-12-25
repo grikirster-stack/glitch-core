@@ -99,8 +99,7 @@ fn calm_water_has_one_height_for_the_whole_surface() {
     for _ in 0..240 {
         cells.step();
     }
-    let mut view = View::new(Biome::Meadow, &[100; WIDTH], &cells);
-    view.refresh_water(&cells, 100);
+    let view = View::new(Biome::Meadow, &[100; WIDTH], &cells);
     let top: Vec<u16> = (10..20)
         .map(|x| view.slot(&atlas, &cells, x, 100))
         .collect();
@@ -113,4 +112,40 @@ fn calm_water_has_one_height_for_the_whole_surface() {
         view.slot(&atlas, &cells, 12, 101),
         "глубже вода темнее"
     );
+}
+
+#[test]
+fn settled_water_looks_the_same_as_in_a_fresh_view() {
+    // Гладь обновляем только в задетых рядах. Не отметили ряд — на экране осталась бы старая вода.
+    let map = Terrain::generate(31337, Biome::Meadow);
+    let surface = map.surface;
+    let caves: Vec<(i32, i32)> = (0..WIDTH * HEIGHT)
+        .filter(|&i| map.tiles[i] == AIR && i / WIDTH > usize::from(surface[i % WIDTH]) + 4)
+        .step_by(211)
+        .map(|i| ((i % WIDTH) as i32, (i / WIDTH) as i32))
+        .collect();
+    assert!(caves.len() > 60, "пещер {}", caves.len());
+    let mut cells = Cells::new(map.tiles);
+    let mut view = View::new(Biome::Meadow, &surface, &cells);
+    for (k, (x, y)) in caves.into_iter().enumerate() {
+        cells.pour(x, y, 60);
+        view.settle(&mut cells);
+        let still = view.clone();
+        match k % 6 {
+            0 => cells.set_tile(x, y + 1, AIR),
+            1 => cells.set_tile(x, y, STONE),
+            2 => cells.set_tile(x, y - 1, LAVA),
+            3 => cells.lift_water(&[(y as usize * WIDTH + x as usize) as u32]),
+            4 => drop(cells.scoop(x, y, 8)),
+            _ => cells.set_water(x, y, 3),
+        }
+        // Правки между кадрами копятся: сводим гладь то сразу, то через несколько шагов.
+        for _ in 0..k % 9 {
+            cells.step();
+        }
+        view.settle(&mut cells);
+        let fresh = View::new(Biome::Meadow, &surface, &cells);
+        assert!(view == fresh, "правка {k} у клетки ({x}, {y})");
+        assert!(view != still || k % 6 == 0, "правка {k} не изменила воду");
+    }
 }

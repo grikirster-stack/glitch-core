@@ -13,6 +13,7 @@ use alloc::{boxed::Box, vec};
 const DEPTH: usize = 4;
 
 /// Вид поверхности края и глубины, на которых он меняется.
+#[derive(Clone, PartialEq)]
 pub struct View {
     /// Поверхность по столбцам. В городе улицы вымощены, вокруг луг.
     pub ground: [u8; WIDTH],
@@ -46,14 +47,23 @@ impl View {
             water: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
         };
         for y in 0..HEIGHT {
-            view.refresh_water(cells, y);
+            view.level(cells, y);
         }
         view
     }
 
+    /// Обновляет гладь там, где вода изменилась. Зовём раз на кадр, а не на каждый перелив.
+    pub fn settle(&mut self, cells: &mut Cells) {
+        for (y, stirred) in cells.take_stirred().into_iter().enumerate() {
+            if stirred {
+                self.level(cells, y);
+            }
+        }
+    }
+
     /// Пересчитывает высоту воды в ряду. Порции в спокойном ряду делятся с остатком,
     /// поэтому округляем всю гладь разом. Одинокая плёнка на суше не видна.
-    pub fn refresh_water(&mut self, cells: &Cells, y: usize) {
+    fn level(&mut self, cells: &Cells, y: usize) {
         let row = y * WIDTH..(y + 1) * WIDTH;
         let levels = &cells.water()[row.clone()];
         let heights = &mut self.water[row];
@@ -113,16 +123,21 @@ impl View {
             .into_iter()
             .filter(|&(dx, dy, _)| open(dx, dy))
             .fold(0, |mask, (_, _, side)| mask | side);
-        let ground = if line >= self.deep[x] {
+        let hash = (x as i64 * 374_761_393 + y as i64 * 668_265_263) >> 15;
+        let texture = hash as usize & (TEXTURES - 1);
+        atlas.slot(tile, variant(self.ground_at(x, y), texture, mask))
+    }
+
+    /// Какая порода на этой глубине: поверхности, средних пещер или у лавы.
+    pub fn ground_at(&self, x: usize, y: usize) -> usize {
+        let line = y as i32;
+        if line >= self.deep[x] {
             2
         } else if line >= self.middle[x] {
             1
         } else {
-            self.ground[x]
-        };
-        let hash = (x as i64 * 374_761_393 + y as i64 * 668_265_263) >> 15;
-        let texture = hash as usize & (TEXTURES - 1);
-        atlas.slot(tile, variant(usize::from(ground), texture, mask))
+            usize::from(self.ground[x])
+        }
     }
 
     /// Высота столба воды от низа клетки. Под потолком светлой кромки нет.

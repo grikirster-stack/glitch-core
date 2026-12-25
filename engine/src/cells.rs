@@ -73,6 +73,8 @@ pub struct Cells {
     moved: Vec<u32>,
     front: Vec<u32>,
     seen: Marks,
+    /// Ряды, где уровень воды менялся с прошлого показа (`_water_rows`).
+    stirred: [bool; HEIGHT],
 }
 
 impl Cells {
@@ -130,6 +132,7 @@ impl Cells {
             moved: Vec::new(),
             front: Vec::new(),
             seen: Marks::new(),
+            stirred: [false; HEIGHT],
         }
     }
 
@@ -150,6 +153,11 @@ impl Cells {
 
     pub fn tiles(&self) -> &[u8] {
         &self.tiles
+    }
+
+    /// Ряды, где вода изменилась с прошлого вызова. Для рисования.
+    pub fn take_stirred(&mut self) -> [bool; HEIGHT] {
+        core::mem::replace(&mut self.stirred, [false; HEIGHT])
     }
 
     /// За боковыми краями и дном мира камень, над миром воздух.
@@ -173,6 +181,7 @@ impl Cells {
             self.lava[i] = LAVA_FULL;
         }
         self.wake_lava(i);
+        self.stirred[i / WIDTH] = true;
         if old == LAVA && hard {
             self.stats.cooled += 1;
         }
