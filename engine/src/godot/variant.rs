@@ -6,7 +6,7 @@ use alloc::{string::String, vec::Vec};
 /// Число записано в восьми байтах вместо четырёх.
 const WIDE: u32 = 1 << 16;
 /// Вложенность данных игры меньше десяти. Предел бережёт стек от испорченного файла.
-const DEPTH_MAX: usize = 100;
+pub(super) const DEPTH_MAX: usize = 100;
 
 /// Значение Godot. Типов трёхмерной графики и ссылок на объекты в данных игры нет,
 /// их чтение заканчивается отказом.
@@ -82,6 +82,13 @@ impl Variant {
             Self::Float(value) => Some(value as i64),
             Self::Bool(value) => Some(i64::from(value)),
             _ => None,
+        }
+    }
+
+    pub fn as_float(&self) -> Option<f64> {
+        match *self {
+            Self::Float(value) => Some(value),
+            _ => self.as_int().map(|value| value as f64),
         }
     }
 
