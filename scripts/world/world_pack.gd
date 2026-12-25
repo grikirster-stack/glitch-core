@@ -29,7 +29,12 @@ const MAX_MACHINE_STATE: int = 8
 ## хозяйства. Сундук — по-прежнему слово "chest" (у него содержимое).
 const MACHINES_OK: Array = ["Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
 		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Clockwork", "Mirror", "Prism", "Mixer",
-		"Counter", "CatBed", "Barrel", "Screen"]
+		"Counter", "CatBed", "Barrel", "Screen", "Goal", "Hoop", "Oven", "Cauldron", "FlowerLamp"]
+## Мячи, которые сосед выкладывает на площадку своей постройки (structures.ball).
+const BALLS_OK: Array = ["BALL", "BASKETBALL"]
+## Строк в запасе хранителя (keeper.stock): в его сундуке 24 места, остальные — под то, что он
+## добудет и что принесут.
+const KEEPER_STOCK: int = 22
 const MAX_RECIPES: int = 16
 const MAX_INTRO: int = 6
 ## Все края игры (Biomes.ORDER): у каждого мира сервера может быть свой.
@@ -632,8 +637,15 @@ static func _parse_structures(v, p: Dictionary, slots: Dictionary, errors: Array
 		if not ["ground", "sky", "underground"].has(place):
 			warns.append("structures «%s»: place «%s» — можно ground, sky, underground" % [nm, place])
 			place = "ground"
-		out.append({"name": nm, "x": clampi(int(s.get("x", 40)), -300, 300), "place": place,
-				"depth": clampi(int(s.get("depth", 12)), 0, 60), "rows": rows, "legend": legend,
+		var ball: int = IDs.I.NONE
+		if s.has("ball"):
+			if BALLS_OK.has(s["ball"]):
+				ball = item_id(String(s["ball"]), slots)
+			else:
+				errors.append("structures «%s»: ball — мяч площадки: %s" % [nm, ", ".join(PackedStringArray(BALLS_OK))])
+		out.append({"name": nm, "x": clampi(int(s.get("x", 40)), -300, 300), "place": place, "ball": ball,
+				"depth": clampi(int(s.get("depth", 12)), 0, 60),
+				"ground": clampi(int(s.get("ground", 0)), 0, 160), "rows": rows, "legend": legend,
 				"machines": machines,
 				"chest": _items(s.get("chest", []), slots, errors, "structures «%s».chest" % nm, 8)})
 	p["structures"] = out
@@ -852,8 +864,8 @@ static func _keeper_stock(v, slots: Dictionary, errors: Array) -> Array:
 		if not (e is Array) or e.size() != 2:
 			errors.append("keeper.stock: элемент — [\"ПРЕДМЕТ\", сколько]")
 			continue
-		if out.size() >= 12:
-			errors.append("keeper.stock: не больше 12 строк")
+		if out.size() >= KEEPER_STOCK:
+			errors.append("keeper.stock: не больше %d строк" % KEEPER_STOCK)
 			break
 		var key: String = String(e[0])
 		var id: int = item_id(key, slots)
