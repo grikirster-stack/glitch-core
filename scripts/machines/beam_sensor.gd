@@ -211,7 +211,7 @@ func enemy_near() -> bool:
 ## E — следующий режим (как ПКМ).
 func interact(_p) -> void:
 	turn()
-	Sfx.play_at("power", global_position, -12.0, 1.2)
+	sound_here("power", -12.0, 1.2)
 
 
 ## «ГОНКА» — только участнику ярмарки: мирному строителю лишний режим ни к чему. Поставленный схемой

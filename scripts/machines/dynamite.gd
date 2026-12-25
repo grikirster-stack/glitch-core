@@ -205,7 +205,7 @@ func interact(p) -> void:
 			_tell(p, Tr.word("Этот фитиль зажёг луч хозяина: потушить его может только хозяин."), Blast.NOTE_COLOR)
 			return
 		snuff()
-		Sfx.play_at("place", global_position, -10.0, 0.7)
+		sound_here("place", -10.0, 0.7)
 		_tell(p, Tr.word("Фитиль потушен."), NOTE_OUT)
 		return
 	var why: String = ignite(WormPets.uid_of(p) if p != null else 0)

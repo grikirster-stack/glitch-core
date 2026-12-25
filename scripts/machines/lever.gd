@@ -36,7 +36,7 @@ func beam_pass(in_dir: int, color: int) -> Array:
 
 func interact(_p) -> void:
 	set_on(not on)
-	Sfx.play_at("power", global_position, -10.0, 1.1 if on else 0.8)
+	sound_here("power", -10.0, 1.1 if on else 0.8)
 
 
 func set_on(v: bool) -> void:

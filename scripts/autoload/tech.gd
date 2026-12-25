@@ -49,6 +49,9 @@ func is_chapter_read(i: int) -> bool:
 func add_fragment(text: String) -> bool:
 	if text == "" or fragments.has(text):
 		return false
+	# Та же записка из старого сохранения — без хвоста (Lore.note).
+	if text.contains(Tr.NOTE) and fragments.has(text.get_slice(Tr.NOTE, 0)):
+		return false
 	fragments.append(text)
 	fragment_found.emit(text)
 	return true

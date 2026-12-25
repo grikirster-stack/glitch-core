@@ -1097,25 +1097,27 @@ func _on_inventory_changed() -> void:
 		return
 	pl.inv.remove_id(IDs.I.BLACK_BOX, n)
 	for i in n:
-		open_black_box()
+		open_black_box(pl)
 
 
 ## Открыть шкатулку (#169): 2 кристалла в инвентарь (не влезло — на пол) и записка.
-func open_black_box() -> void:
-	var hero = Game.player
+## Кристаллы — тому, кто её подобрал (hero): раньше на сервере их получал герой хозяина. Записка —
+## в общий журнал, поэтому о ней слышит вся команда, каждый на своём языке.
+func open_black_box(hero = Game.player) -> void:
 	var n: int = Balance.BLACK_BOX_CRYSTALS
 	var left: int = n
 	if hero != null and is_instance_valid(hero):
 		left = hero.inv.add(IDs.I.CRYSTAL, n)
 		if left > 0:
 			ItemEntity.drop(IDs.I.CRYSTAL, left, hero.global_position)
-	var text: String = Lore.fragment(_rng)
+	var text: String = Lore.note(_rng)
 	Tech.add_fragment(text)
-	var where: String = tr("на пол") if left == n else (tr("в инвентарь") if left == 0 else tr("часть на пол"))
-	Game.notify(tr("Шкатулка: +%d кристалла (%s). Записка: «%s»") % [n, where, text], Color(0.95, 0.6, 0.35))
-	if Net.is_host():   # СЕТЬ (ADR-002 § 4.2.5): обрывок — команде, уведомление всем (на языке хоста — Л3)
-		Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(Vector2.ZERO,
-				tr("Шкатулка: +%d кристалла. Записка: «%s»") % [n, text], Color(0.95, 0.6, 0.35)))
+	var where: String = Tr.word("на пол") if left == n else (Tr.word("в рюкзак") if left == 0 else Tr.word("часть на пол"))
+	var color: Color = Color(0.95, 0.6, 0.35)
+	MachineBase.answer(hero, Tr.pack("Шкатулка: +%d кристалла (%s). Записка: «%s»", [n, where, text]), color)
+	for h in Game.players:
+		if h != hero and is_instance_valid(h) and h.has_method("tell"):
+			h.tell(Tr.pack("Шкатулка: +%d кристалла. Записка: «%s»", [n, text]), color)
 
 
 # ------------------------------------------------------------------ СЛУЖЕБНОЕ
@@ -1921,4 +1923,4 @@ func _net_on_inventory_changed(hero: Node) -> void:
 		return
 	hero.inv.remove_id(IDs.I.BLACK_BOX, n)
 	for i in n:
-		open_black_box()
+		open_black_box(hero)

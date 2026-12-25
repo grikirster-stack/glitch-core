@@ -67,11 +67,11 @@ func beam_pass(in_dir: int, color: int) -> Array:
 	return []
 
 
-func interact(_p) -> void:
+func interact(p) -> void:
 	set_mode(MODE_YES if mode == MODE_NOT else MODE_NOT)
-	Sfx.play_at("power", global_position, -12.0, 1.0 if mode == MODE_YES else 0.75)
-	Game.notify(tr("Заслонка: %s") % (tr("луч в бок ОТКРЫВАЕТ проход (ДА)") if mode == MODE_YES
-			else tr("луч в бок ЗАКРЫВАЕТ проход (НЕ)")), Color(0.6, 1.0, 0.6) if mode == MODE_YES else Color(1.0, 0.7, 0.5))
+	sound_here("power", -12.0, 1.0 if mode == MODE_YES else 0.75)
+	answer(p, Tr.pack("Заслонка: %s", [Tr.word("луч в бок ОТКРЫВАЕТ проход (ДА)") if mode == MODE_YES
+			else Tr.word("луч в бок ЗАКРЫВАЕТ проход (НЕ)")]), Color(0.6, 1.0, 0.6) if mode == MODE_YES else Color(1.0, 0.7, 0.5))
 
 
 func set_mode(m: int) -> void:

@@ -62,16 +62,16 @@ func ready() -> bool:
 
 
 ## E при полном заряде. Возвращает false, если жать ещё рано.
-func trigger() -> bool:
+func trigger(p = null) -> bool:
 	if not Net.is_authority() or not ready():
 		return false
 	var n: int = blast()
 	charge = 0.0
 	blasts += 1
 	_ring = 0.7
-	Sfx.play_at("siren", global_position, -4.0, 1.0)
+	sound_here("siren", -4.0)
 	UI.flash_ring(global_position, Color(1.0, 0.55, 0.15))
-	Game.notify(tr("Сирена: %d бегут.") % n, Color(1.0, 0.7, 0.35))
+	answer(p, Tr.pack("Сирена: %d бегут.", [n]), Color(1.0, 0.7, 0.35))
 	queue_redraw()
 	return true
 
@@ -94,19 +94,19 @@ func blast() -> int:
 
 
 ## E: один раз на нажатие, как у горелки. Неполный заряд — только подсказка.
-func interact(_p) -> void:
+func interact(p) -> void:
 	var f: int = Engine.get_physics_frames()
 	var fresh: bool = f - _interact_frame > 1
 	_interact_frame = f
 	if not fresh:
 		return
-	if trigger():
+	if trigger(p):
 		return
 	var left: int = ceili(Balance.SIREN_RECHARGE - charge)
 	if charging:
-		Game.notify(tr("Сирена заряжается: %d с.") % left, Color(1.0, 0.85, 0.4))
+		answer(p, Tr.pack("Сирена заряжается: %d с.", [left]), Color(1.0, 0.85, 0.4))
 	else:
-		Game.notify("Сирене нужен луч.", Color(1.0, 0.55, 0.35))
+		answer(p, Tr.word("Сирене нужен луч."), Color(1.0, 0.55, 0.35))
 
 
 var _interact_frame: int = -10

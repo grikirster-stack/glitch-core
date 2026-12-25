@@ -61,6 +61,7 @@ func run() -> void:
 	_lengths()
 	_switch_rebuilds()
 	_journal_notice()
+	_note_follows_language()
 	_crew_rows()
 	Tr.set_language(Tr.SOURCE, false)
 	_back_to_russian(ru)
@@ -274,6 +275,28 @@ func _journal_notice() -> void:
 			and phone.contains("journal") and not has_cyrillic(phone))
 	if not had:
 		Tech.read_chapters.erase(0)
+
+
+## Записка, найденная по-русски, читается на нынешнем языке — и у клиента, которому длинная
+## запись пришла обрезанной до 255 байт (здесь текст нарочно удлинён).
+func _note_follows_language() -> void:
+	var broken: PackedStringArray = PackedStringArray()
+	for k in 60:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 500 + k * 31
+		Tr.set_language(Tr.SOURCE, false)
+		var kept: String = Lore.note(rng)
+		var ru: String = Lore.read(kept)
+		var got: Dictionary = NetCodec.decode_tech(NetCodec.encode_tech(NetCodec.TechEv.FRAGMENT, 0, 0, "ы".repeat(200) + kept))   # i18n: нет
+		var wire: String = String(got.get("text", ""))
+		var same: bool = kept.begins_with(ru + Tr.NOTE) and Lore.read(wire) == ru
+		Tr.set_language(EN, false)
+		var en: String = Lore.read(wire)
+		if not same or has_cyrillic(en) or en != Lore.read(kept) or en.contains(Tr.NOTE):
+			broken.append("%s → %s" % [ru, en])
+	ok("записка из шкатулки следует за языком, и по сети с обрезкой тоже",
+			broken.is_empty(), "" if broken.is_empty() else broken[0])
+	ok("записка старого сохранения — как записана", Lore.read("просто текст") == "просто текст")   # i18n: нет
 
 
 ## Строка «Кто есть кто» в журнале: самая широкая кличка с самым широким позывным и ролью.

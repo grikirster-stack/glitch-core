@@ -167,7 +167,7 @@ func interact(p) -> void:
 	var left: int = p.inv.add(IDs.I.SPORE_FIBER, got)
 	if left > 0:
 		ItemEntity.drop(IDs.I.SPORE_FIBER, left, p.global_position)
-	Game.notify(tr("Забрано: %s ×%d") % [tr(DB.item_name(IDs.I.SPORE_FIBER)), got],
+	answer(p, Tr.pack("Забрано: %s ×%d", [Tr.word(DB.item_name(IDs.I.SPORE_FIBER)), got]),
 			DB.item_color(IDs.I.SPORE_FIBER), IDs.I.SPORE_FIBER)
 
 

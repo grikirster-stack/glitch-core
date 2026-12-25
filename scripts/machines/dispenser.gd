@@ -203,7 +203,7 @@ func _sound(id: String, db: float, pitch: float) -> void:
 
 func interact(_p) -> void:
 	turn()
-	Sfx.play_at("power", global_position, -12.0, 1.1)
+	_sound("power", -12.0, 1.1)
 
 
 ## Дарит ли раздатчик вещь из сундука chest: на нём цветок, и взята она по праву — раздатчик

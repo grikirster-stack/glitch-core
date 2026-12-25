@@ -45,11 +45,11 @@ func beam_halves() -> bool:
 	return half
 
 
-func interact(_p) -> void:
+func interact(p) -> void:
 	set_half(not half)
-	Sfx.play_at("place", global_position, -12.0, 1.6 if half else 1.2)
-	Game.notify(tr("Зеркало раздваивает луч: он идёт и прямо, и в сторону") if half
-			else tr("Зеркало поворачивает весь луч"), Color(0.75, 0.92, 1.0))
+	sound_here("place", -12.0, 1.6 if half else 1.2)
+	answer(p, Tr.word("Зеркало раздваивает луч: он идёт и прямо, и в сторону") if half
+			else Tr.word("Зеркало поворачивает весь луч"), Color(0.75, 0.92, 1.0))
 
 
 func set_half(on: bool) -> void:

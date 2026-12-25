@@ -811,7 +811,7 @@ func _draw() -> void:
 			sr.size.x, fb, lines, Color(1.0, 0.55, 0.45) if console.state == ClockworkConsole.St.FAIL else C_TEXT)
 	_draw_note(font, fs)
 	draw_string(font, o + Vector2(PAD, ph - 10.0), tr("Тап по кнопкам   × — закрыть") if UI.touch_on
-			else tr("ЛКМ по кнопкам   E/ESC — закрыть"), HORIZONTAL_ALIGNMENT_LEFT, pw - 2.0 * PAD, fs, C_DIM)
+			else tr("ЛКМ по кнопкам   E / Esc — закрыть"), HORIZONTAL_ALIGNMENT_LEFT, pw - 2.0 * PAD, fs, C_DIM)
 	if picking:
 		_draw_picker(bs, font, fb, fs)
 	if carding:

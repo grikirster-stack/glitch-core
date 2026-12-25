@@ -773,15 +773,15 @@ static func footer_text(p_page: String, touch: bool) -> String:
 	match p_page:
 		PAGE_FINDS:
 			return Tr.s("Тап по предмету — что это и где взять   палец — листать") if touch \
-					else Tr.s("ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть")
+					else Tr.s("ЛКМ по предмету — что это и где взять   колесо — листать   J / Esc — закрыть")
 		PAGE_FARM:
 			return Tr.s("Тап по строке — покажу дорогу   палец — листать   × — закрыть") if touch \
-					else Tr.s("ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть")
+					else Tr.s("ЛКМ по строке — покажу дорогу   колесо — листать   J / Esc — закрыть")
 		PAGE_WORLD:
 			return Tr.s("Новые записи — сверху   палец — листать   × — закрыть") if touch \
-					else Tr.s("Новые записи — сверху   колесо — листать   J/ESC — закрыть")
+					else Tr.s("Новые записи — сверху   колесо — листать   J / Esc — закрыть")
 	return Tr.s("Тап по главе — читать   палец — листать записки   × — закрыть") if touch \
-			else Tr.s("ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть")
+			else Tr.s("ЛКМ по главе — читать   колесо — листать записки   J / Esc — закрыть")
 
 
 ## Подпись вкладки страницы p_page на языке игрока.
@@ -2323,7 +2323,7 @@ func _draw_fragments(font: Font) -> void:
 	var i: int = Tech.fragments.size() - 1 - frag_scroll
 	var lh: float = _line_h()
 	while i >= 0:
-		var text: String = "— " + String(Tech.fragments[i])
+		var text: String = "— " + Lore.read(String(Tech.fragments[i]))
 		var hgt: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"]).y
 		var lines: int = clampi(int(ceil(hgt / lh - 0.05)), 1, 3)
 		if y - 14.0 + lines * lh > r.end.y + 2.0:

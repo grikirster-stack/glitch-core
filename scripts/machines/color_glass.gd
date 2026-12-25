@@ -39,10 +39,10 @@ func beam_pass(in_dir: int, color: int) -> Array:
 	return [[in_dir & 7, out]]
 
 
-func interact(_p) -> void:
+func interact(p) -> void:
 	set_filter(FILTERS[(FILTERS.find(filter) + 1) % FILTERS.size()])
-	Sfx.play_at("place", global_position, -12.0, 1.4)
-	Game.notify(tr("Цветное стекло: пропускает %s") % Tr.lower(tr(Beams.NAME[filter])), Beams.COLOR[filter])
+	sound_here("place", -12.0, 1.4)
+	answer(p, Tr.pack("Цветное стекло: пропускает %s", [Tr.word(Beams.NAME[filter], true)]), Beams.COLOR[filter])
 
 
 func set_filter(f: int) -> void:

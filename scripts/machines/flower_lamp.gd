@@ -90,7 +90,7 @@ func interact(p) -> void:
 		var left: int = p.inv.add(petal_item(was), 1)
 		if left > 0:
 			ItemEntity.drop(petal_item(was), left, p.global_position)
-	Sfx.play_at("pickup", global_position, -8.0, 1.3)
+	sound_here("pickup", -8.0, 1.3)
 	var shines: String = Tr.pack("Фонарик-цветок светит: %s.", [Tr.word(LightBud.BLOOM[petal])])
 	if was != 0:
 		shines = Tr.join([shines, Tr.word("Прежний лепесток — снова в рюкзаке.")], " ")

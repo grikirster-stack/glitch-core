@@ -154,7 +154,7 @@ func beam_emit() -> Array:
 func interact(_p) -> void:
 	_presses = (_presses + 1) & 0xFF
 	set_value(0)
-	Sfx.play_at("power", global_position, -10.0, 0.8)
+	sound_here("power", -10.0, 0.8)
 
 
 ## ПКМ — следующее основание; счёт начинается с нуля.

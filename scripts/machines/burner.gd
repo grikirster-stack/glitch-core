@@ -210,9 +210,9 @@ static func color_of(item: int) -> int:
 
 
 ## «красный», «зелёный», «синий» — имя луча от топлива ("" — не топливо).
-static func beam_name(item: int) -> String:
+static func beam_word(item: int) -> String:
 	var c: int = color_of(item)
-	return Tr.lower(Tr.s(Beams.NAME[c])) if c > 0 and c < Beams.NAME.size() else ""
+	return Tr.word(Beams.NAME[c], true) if c > 0 and c < Beams.NAME.size() else ""
 
 
 ## Лежит или горит ли в горелке другое топливо, не item: E с item его заменит.
@@ -285,17 +285,17 @@ func _on_interact(p) -> void:
 		var added: int = add_fuel(item, st.count)
 		if added > 0:
 			p.inv.remove_at(p.inv.selected, added)
-			Sfx.play("craft", -12.0)
-			_say(p, tr("Топливо загружено: %s луч, в топке %d из %d.%s") % [beam_name(item), fuel_units(), FUEL_MAX,
-					"" if enabled else tr(" Горелка выключена: E пустой лапой — включить.")], Beams.COLOR[color_of(item)])
+			sound_here("craft", -12.0)
+			answer(p, Tr.pack("Топливо загружено: %s луч, в топке %d из %d.%s", [beam_word(item), fuel_units(), FUEL_MAX,
+					"" if enabled else Tr.word(" Горелка выключена: E пустой лапой — включить.")]), Beams.COLOR[color_of(item)])
 		else:
-			_say(p, tr("Топка горелки полна: %d из %d.") % [fuel_units(), FUEL_MAX], Color(1.0, 0.7, 0.4))
+			answer(p, Tr.pack("Топка горелки полна: %d из %d.", [fuel_units(), FUEL_MAX]), Color(1.0, 0.7, 0.4))
 		return
 	if not st.is_empty():
 		# Не топливо: раньше E молчала — и было не понять, почему «ничего не происходит».
-		_say(p, FUEL_HELP, Color(1.0, 0.85, 0.6))
+		answer(p, FUEL_HELP, Color(1.0, 0.85, 0.6))
 		return
-	set_enabled(not enabled)
+	set_enabled(not enabled, p)
 
 
 ## Сменить топливо (E с другим топливом в лапе): прежний запас возвращается в рюкзак — что не
@@ -305,7 +305,7 @@ func _on_interact(p) -> void:
 func _swap_fuel(p, st: ItemStack) -> void:
 	var item: int = st.id
 	var keep: Array = []
-	var back: PackedStringArray = PackedStringArray()
+	var back: Array = []
 	for e in fuel:
 		var id: int = int(e[0])
 		var n: int = int(e[1])
@@ -315,7 +315,7 @@ func _swap_fuel(p, st: ItemStack) -> void:
 			var left: int = int(p.inv.add(id, n))
 			if left > 0:
 				ItemEntity.drop(id, left, global_position + Vector2(0.0, -4.0))
-			back.append("%s × %d" % [Tr.lower(tr(DB.item_name(id))), n])
+			back.append(Tr.pack("%s × %d", [Tr.word(DB.item_name(id), true), n]))
 	fuel = keep
 	burn_left = 0.0
 	color = 0
@@ -324,32 +324,24 @@ func _swap_fuel(p, st: ItemStack) -> void:
 		p.inv.remove_at(p.inv.selected, added)
 	p.inv.changed.emit()
 	_mark_beam()
-	Sfx.play("craft", -12.0, 1.15)
-	var text: String = tr("Горелка: теперь %s — %s луч.") % [Tr.lower(tr(DB.item_name(item))), beam_name(item)]
+	sound_here("craft", -12.0, 1.15)
+	var said: Array = [Tr.pack("Горелка: теперь %s — %s луч.", [Tr.word(DB.item_name(item), true), beam_word(item)])]
 	if not back.is_empty():
-		text += tr(" В рюкзак вернулось: %s.") % ", ".join(back)
+		said.append(Tr.pack(" В рюкзак вернулось: %s.", [Tr.join(back)]))
 	if not enabled:
-		text += tr(" Горелка выключена: E пустой лапой — включить.")
-	_say(p, text, Beams.COLOR[color_of(item)])
-
-
-## Слово тому, кто нажал E: своему герою — тостом, прокси клиента — его владельцу.
-static func _say(p, text: String, tone: Color) -> void:
-	if p != null and is_instance_valid(p) and p.has_method("tell"):
-		p.tell(text, tone)
-	else:
-		Game.notify(text, tone)
+		said.append(Tr.word(" Горелка выключена: E пустой лапой — включить."))
+	answer(p, Tr.join(said, ""), Beams.COLOR[color_of(item)])
 
 
 ## Рубильник. Выключение не сжигает текущую единицу — burn_left стоит на паузе.
-func set_enabled(on: bool) -> void:
+func set_enabled(on: bool, p = null) -> void:
 	if on == enabled:
 		return
 	enabled = on
 	_mark_beam()
 	queue_redraw()
-	Sfx.play("power", -10.0, 1.0 if on else 0.7)
-	Game.notify(tr("Горелка: %s") % (tr("ВКЛ") if on else tr("ВЫКЛ")),
+	sound_here("power", -10.0, 1.0 if on else 0.7)
+	answer(p, Tr.pack("Горелка: %s", [Tr.word("ВКЛ") if on else Tr.word("ВЫКЛ")]),
 			Color(0.6, 1.0, 0.6) if on else Color(1.0, 0.7, 0.4))
 
 

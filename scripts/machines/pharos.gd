@@ -66,7 +66,7 @@ func _init() -> void:
 	set_physics_process_priority(100)
 
 
-func interact(_p) -> void:
+func interact(p) -> void:
 	# Тап по жёлтому маяку гасит и зажигает прожектор. Луч при этом остаётся:
 	# цвет башни не меняется, меняется только свет. Другие цвета тап не трогает.
 	if color != Beams.Y or not active or _destroyed:
@@ -77,7 +77,7 @@ func interact(_p) -> void:
 	_lamp_frame = f
 	lamp_off = not lamp_off
 	_sync_light()
-	Game.notify(tr("Прожектор: %s") % (tr("погашен") if lamp_off else tr("горит")),
+	answer(p, Tr.pack("Прожектор: %s", [Tr.word("погашен") if lamp_off else Tr.word("горит")]),
 			Color(1.0, 0.85, 0.4) if lamp_off else Color(1.0, 0.95, 0.55), IDs.I.PHAROS)
 
 
@@ -603,8 +603,8 @@ func insert_lens(p) -> bool:
 	if _lit:
 		relight()
 	queue_redraw()
-	Sfx.play("craft", -8.0, 1.2)
-	Game.notify("Линза вставлена в маяк.", Color(0.85, 0.95, 1.0))
+	sound_here("craft", -8.0, 1.2)
+	answer(p, Tr.word("Линза вставлена в маяк."), Color(0.85, 0.95, 1.0))
 	return true
 
 

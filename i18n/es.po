@@ -3402,7 +3402,8 @@ msgid "база"
 msgstr "la base"
 
 #: scripts/autoload/threat.gd
-msgid "в инвентарь"
+#: scripts/net/inv_ops.gd
+msgid "в рюкзак"
 msgstr "a la mochila"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
@@ -11156,6 +11157,7 @@ msgid "за %s"
 msgstr "por %s"
 
 #: scripts/entities/player.gd
+#: scripts/machines/pylon.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
@@ -14946,20 +14948,12 @@ msgid "За дверь: {item} ×{n}. Отойди и вернись — воз�
 msgstr "Tras la puerta: {item} ×{n}. Vuelve luego a por ello."
 
 #: scripts/net/inv_ops.gd
-msgid "Забрано в инвентарь: %s ×%d"
+msgid "Забрано в рюкзак: %s ×%d"
 msgstr "Recogido: %s ×%d"
 
 #: scripts/net/inv_ops.gd
 msgid "Забрано из сундука: %d шт."
 msgstr "Sacado del cofre: %d."
-
-#: scripts/net/inv_ops.gd
-msgid "Инвентарь полон — некуда забрать %s."
-msgstr "La mochila está llena: no hay sitio para %s."
-
-#: scripts/net/inv_ops.gd
-msgid "Инвентарь полон: забрано %d, в сундуке осталось %d."
-msgstr "La mochila está llena: tomaste %d, quedan %d en el cofre."
 
 #: scripts/net/inv_ops.gd
 msgid "Команда не распознана."
@@ -15026,6 +15020,14 @@ msgid "Рецепт ещё закрыт: сначала подбери ингр�
 msgstr "La receta aún está cerrada: primero recoge un ingrediente."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак полон — некуда забрать %s."
+msgstr "La mochila está llena: no hay sitio para %s."
+
+#: scripts/net/inv_ops.gd
+msgid "Рюкзак полон: забрано %d, в сундуке осталось %d."
+msgstr "La mochila está llena: tomaste %d, quedan %d en el cofre."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "La mochila está llena: libera un hueco y tómalo."
 
@@ -15046,7 +15048,7 @@ msgid "Скрафчено: %s ×%d"
 msgstr "Hecho: %s ×%d"
 
 #: scripts/net/inv_ops.gd
-msgid "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами."
+msgid "Скрафчено: %s ×%d — рюкзак полон, лежит под ногами."
 msgstr "Hecho: %s ×%d; la mochila está llena, está en el suelo."
 
 #: scripts/net/inv_ops.gd
@@ -15084,10 +15086,6 @@ msgstr "Este cofre no puede ser la marca de la base."
 #: scripts/net/inv_ops.gd
 msgid "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."
 msgstr "Hueco cerrado: la habilidad «Mochila grande» amplía la mochila (pausa → «Habilidades del gatito»)."
-
-#: scripts/net/inv_ops.gd
-msgid "в рюкзак"
-msgstr "a la mochila"
 
 #: scripts/net/inv_ops.gd
 msgid "в сундук"
@@ -15754,8 +15752,8 @@ msgstr "El gatito se paró: arregla la cinta y pulsa «arrancar»."
 
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/neuron_panel.gd
-msgid "ЛКМ по кнопкам   E/ESC — закрыть"
-msgstr "Clic en los botones   E/ESC — cerrar"
+msgid "ЛКМ по кнопкам   E / Esc — закрыть"
+msgstr "Clic en los botones   E / Esc — cerrar"
 
 #: scripts/ui/clockwork_panel.gd
 msgid "Лента записана на карту %d."
@@ -18560,7 +18558,7 @@ msgid " — все вещи игры, даром"
 msgstr " — todas las cosas del juego, gratis"
 
 #: scripts/ui/inventory_panel.gd
-msgid " — руками, сразу в инвентарь%s"
+msgid " — руками, сразу в рюкзак%s"
 msgstr " — con la pata, a la mochila%s"
 
 #: scripts/ui/inventory_panel.gd
@@ -18696,15 +18694,15 @@ msgid "Shift+Enter — переложить"
 msgstr "Shift+Enter — mover"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
+msgid "Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком."
 msgstr "Shift+clic mueve un montón entre el cofre y la mochila."
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ — забрать стопку в инвентарь"
+msgid "Shift+ЛКМ — забрать стопку в рюкзак"
 msgstr "Shift+clic — tomar el montón"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ — переложить в сундук/инвентарь"
+msgid "Shift+ЛКМ — переложить в сундук/рюкзак"
 msgstr "Shift+clic — mover al cofre/mochila"
 
 #: scripts/ui/inventory_panel.gd
@@ -18840,7 +18838,7 @@ msgid "Заказы хозяина: менять нельзя"
 msgstr "Pedidos del dueño: no se pueden cambiar"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Закрыть инвентарь. Предмет в руке вернётся в ячейку."
+msgid "Закрыть рюкзак. Предмет в руке вернётся в ячейку."
 msgstr "Cerrar la mochila. La cosa que sostienes vuelve a su hueco."
 
 #: scripts/ui/inventory_panel.gd
@@ -18976,7 +18974,7 @@ msgid "Переложить весь рюкзак в сундук. Хотбар 
 msgstr "Pasar toda la mochila al cofre. La barra rápida (fila de arriba) se queda contigo."
 
 #: scripts/ui/inventory_panel.gd
-msgid "Переложить всё из сундука в инвентарь (что влезет)."
+msgid "Переложить всё из сундука в рюкзак (что влезет)."
 msgstr "Pasar todo del cofre a tu mochila (lo que quepa)."
 
 #: scripts/ui/inventory_panel.gd
@@ -19188,7 +19186,7 @@ msgid "есть %d из %d"
 msgstr "tienes %d de %d"
 
 #: scripts/ui/inventory_panel.gd
-msgid "закроешь панель — вернётся в инвентарь"
+msgid "закроешь панель — вернётся в рюкзак"
 msgstr "cierra el panel: volverá a la mochila"
 
 #: scripts/ui/inventory_panel.gd
@@ -19444,16 +19442,16 @@ msgid "Кто больше рыбок за смену — ты или сосед
 msgstr "¿Quién gana más peces por turno, tú o tus vecinos? Es para siempre."
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
-msgstr "Clic en un capítulo: leer   rueda: desplazar notas   J/ESC: cerrar"
+msgid "ЛКМ по главе — читать   колесо — листать записки   J / Esc — закрыть"
+msgstr "Clic en un capítulo: leer   rueda: desplazar notas   J / Esc: cerrar"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
-msgstr "Clic en una cosa: qué es y dónde conseguirla   rueda: desplazar   J/ESC: cerrar"
+msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J / Esc — закрыть"
+msgstr "Clic en una cosa: qué es y dónde conseguirla   rueda: desplazar   J / Esc: cerrar"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "Clic en una línea: te enseño el camino   rueda: desplazar   J/ESC: cerrar"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J / Esc — закрыть"
+msgstr "Clic en una línea: te enseño el camino   rueda: desplazar   J / Esc: cerrar"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -19477,8 +19475,8 @@ msgid "Не трогать"
 msgstr "No tocar"
 
 #: scripts/ui/journal_panel.gd
-msgid "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
-msgstr "Las entradas más nuevas, arriba   rueda: desplazar   J/ESC: cerrar"
+msgid "Новые записи — сверху   колесо — листать   J / Esc — закрыть"
+msgstr "Las entradas más nuevas, arriba   rueda: desplazar   J / Esc: cerrar"
 
 #: scripts/ui/journal_panel.gd
 msgid "Новые записи — сверху   палец — листать   × — закрыть"
@@ -21341,12 +21339,12 @@ msgid "ВЕРСТАК — что делать мастеру"
 msgstr "MESA DE TRABAJO — qué hace el artesano"
 
 #: scripts/ui/sample_panel.gd
-msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E/ESC — закрыть"
-msgstr "Clic — a la cola o fuera   rueda, ↑ ↓ — desplazar   E/ESC — cerrar"
+msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E / Esc — закрыть"
+msgstr "Clic — a la cola o fuera   rueda, ↑ ↓ — desplazar   E / Esc — cerrar"
 
 #: scripts/ui/sample_panel.gd
-msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
-msgstr "Clic — elegir   rueda, ↑ ↓ — desplazar   E/ESC — cerrar"
+msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E / Esc — закрыть"
+msgstr "Clic — elegir   rueda, ↑ ↓ — desplazar   E / Esc — cerrar"
 
 #: scripts/ui/sample_panel.gd
 msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
@@ -22638,8 +22636,8 @@ msgid "Котолёт порта заправлен. Садись в кабин�
 msgstr "El gatocóptero del puerto tiene el depósito lleno. Sube a la cabina, y el botón rojo."
 
 #: scripts/ui/storage_panel.gd
-msgid "ЛКМ по стрелкам — куда летим   E/ESC — закрыть"
-msgstr "Clic en las flechas: adónde volamos   E/ESC: cerrar"
+msgid "ЛКМ по стрелкам — куда летим   E / Esc — закрыть"
+msgstr "Clic en las flechas: adónde volamos   E / Esc: cerrar"
 
 #: scripts/ui/storage_panel.gd
 msgid "Лететь пока некуда"
