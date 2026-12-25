@@ -25860,6 +25860,10 @@ msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "Balık gölete su dolu kovada taşınır"
 
 #: scripts/world/farm_goal.gd
+msgid "Веди ниндзя к рабочему месту"
+msgstr "Ninjayı iş yerine götür"
+
+#: scripts/world/farm_goal.gd
 msgid "Ведро воды — в лапу, потом закинь удочку"
 msgstr "Su kovasını eline al, sonra oltayı at"
 
@@ -25901,6 +25905,10 @@ msgid "Добудь песок"
 msgstr "Kum çıkar"
 
 #: scripts/world/farm_goal.gd
+msgid "Жди ниндзя у рабочего места"
+msgstr "Ninjaları iş yerinde bekle"
+
+#: scripts/world/farm_goal.gd
 msgid "Зачерпни ведро воды"
 msgstr "Kovayı suyla doldur"
 
@@ -25926,6 +25934,10 @@ msgid "Лежит в твоём сундуке: %d"
 msgstr "Sandığında: %d"
 
 #: scripts/world/farm_goal.gd
+msgid "Место ждёт работника"
+msgstr "İş yeri çalışan bekliyor"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Karta dokun"
 
@@ -25942,12 +25954,24 @@ msgid "Не дальше %d клеток от ящика — и покупате
 msgstr "Kutuya en fazla %d kare uzakta olsun, müşteriler ürün ister"
 
 #: scripts/world/farm_goal.gd
+msgid "Ночью придут котики-ниндзя. Расколдуешь — котик останется работать"
+msgstr "Bu gece ninja kediler gelecek. Büyüyü boz, kedi çalışmak için kalsın"
+
+#: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve Q’ya bas"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
+
+#: scripts/world/farm_goal.gd
+msgid "Он идёт за тобой. Расколдуй его не дальше %d клеток от места"
+msgstr "Seni takip ediyor. Büyüyü iş yerinden en fazla %d kare uzakta boz"
+
+#: scripts/world/farm_goal.gd
+msgid "Отбей звёздочку или ударь дважды — котик останется работать"
+msgstr "Yıldızı geri çevir ya da iki kez vur, kedi çalışmak için kalsın"
 
 #: scripts/world/farm_goal.gd
 msgid "Отлей памятник"
@@ -26034,8 +26058,16 @@ msgid "Работники ждут копилку"
 msgstr "İşçiler kumbara bekliyor"
 
 #: scripts/world/farm_goal.gd
+msgid "Расколдуй котика-ниндзя"
+msgstr "Ninja kedinin büyüsünü boz"
+
+#: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Harabe, derinlik %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на памятник"
+msgstr "Heykel için balık yeterli"
 
 #: scripts/world/farm_goal.gd
 msgid "Рыбок хватает на учёбу"

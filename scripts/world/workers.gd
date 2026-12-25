@@ -411,6 +411,21 @@ static func count_of(hero) -> int:
 	return n
 
 
+## Ждёт ли хозяйство героя первого работника: своё место свободно, а не нанят ещё никто.
+static func waits_first(hero) -> bool:
+	if hero == null or not is_instance_valid(hero) or not waiting_of(WormPets.uid_of(hero)).is_empty():
+		return false
+	var free: bool = false
+	for m in places():
+		var w: Workplace = m
+		if not w.mine(hero):
+			continue
+		if w.worker > 0:
+			return false
+		free = free or w.open_for_hire()
+	return free
+
+
 static func count_world() -> int:
 	var n: int = 0
 	for m in places():

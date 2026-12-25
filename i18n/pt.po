@@ -25860,6 +25860,10 @@ msgid "В ведре с водой рыбка доедет до пруда"
 msgstr "No balde com água o peixe chega ao laguinho"
 
 #: scripts/world/farm_goal.gd
+msgid "Веди ниндзя к рабочему месту"
+msgstr "Leve o ninja até o posto"
+
+#: scripts/world/farm_goal.gd
 msgid "Ведро воды — в лапу, потом закинь удочку"
 msgstr "Segure o balde de água e lance a vara"
 
@@ -25901,6 +25905,10 @@ msgid "Добудь песок"
 msgstr "Consiga areia"
 
 #: scripts/world/farm_goal.gd
+msgid "Жди ниндзя у рабочего места"
+msgstr "Espere os ninjas no posto"
+
+#: scripts/world/farm_goal.gd
 msgid "Зачерпни ведро воды"
 msgstr "Encha o balde de água"
 
@@ -25926,6 +25934,10 @@ msgid "Лежит в твоём сундуке: %d"
 msgstr "No seu baú: %d"
 
 #: scripts/world/farm_goal.gd
+msgid "Место ждёт работника"
+msgstr "Um posto espera trabalhador"
+
+#: scripts/world/farm_goal.gd
 msgid "Нажми на карточку"
 msgstr "Toque no cartão"
 
@@ -25942,12 +25954,24 @@ msgid "Не дальше %d клеток от ящика — и покупате
 msgstr "A até %d quadrados da caixa, os clientes vão pedir a colheita"
 
 #: scripts/world/farm_goal.gd
+msgid "Ночью придут котики-ниндзя. Расколдуешь — котик останется работать"
+msgstr "Esta noite virão gatinhos ninja. Quebre o feitiço e um deles ficará para trabalhar"
+
+#: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
 msgstr "Está no chão · pegue algo que sobra na mochila e aperte Q"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми «бросить»"
 msgstr "Está no chão · pegue algo que sobra na mochila e toque em “largar”"
+
+#: scripts/world/farm_goal.gd
+msgid "Он идёт за тобой. Расколдуй его не дальше %d клеток от места"
+msgstr "Ele segue você. Quebre o feitiço a até %d blocos do posto"
+
+#: scripts/world/farm_goal.gd
+msgid "Отбей звёздочку или ударь дважды — котик останется работать"
+msgstr "Rebata uma estrela ou acerte duas vezes, e o gatinho ficará para trabalhar"
 
 #: scripts/world/farm_goal.gd
 msgid "Отлей памятник"
@@ -26034,8 +26058,16 @@ msgid "Работники ждут копилку"
 msgstr "Os trabalhadores esperam um cofrinho"
 
 #: scripts/world/farm_goal.gd
+msgid "Расколдуй котика-ниндзя"
+msgstr "Quebre o feitiço do ninja"
+
+#: scripts/world/farm_goal.gd
 msgid "Руина, глубина %d"
 msgstr "Ruína, profundidade %d"
+
+#: scripts/world/farm_goal.gd
+msgid "Рыбок хватает на памятник"
+msgstr "Há peixes para uma estátua"
 
 #: scripts/world/farm_goal.gd
 msgid "Рыбок хватает на учёбу"

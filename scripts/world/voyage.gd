@@ -2099,14 +2099,20 @@ func card(always: bool = false) -> Dictionary:
 					"at": door, "title": title, "detail": Tr.s("ждём: %s") % waiting_shown()}
 		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 				"at": door, "title": title, "detail": Tr.s("все на борту")}
+	# Место ждёт первого работника, а ниндзя рядом или вот-вот придут: до рассвета — об этом.
+	var first_hand: Dictionary = FarmGoal.hire(Game.player)
+	if not first_hand.is_empty():
+		return first_hand
 	# Игрок поставил призрак схемы: карточка ведёт за её деталями.
 	var scheme: Dictionary = SchemeGoal.build(Game.player)
 	if not scheme.is_empty():
 		store_step = int(scheme["item"])
 		return scheme
-	# Двор зарабатывает: на ярмарку и на учёбу зовут на минуту раз в день, чем бы ни был занят хозяин.
+	# Двор зарабатывает, рыбки копятся: на ярмарку, на учёбу и к памятнику зовут на минуту раз в день, чем
+	# бы ни был занят хозяин.
 	var call: Dictionary = FarmGoal.early(Game.player)
 	if not call.is_empty():
+		store_step = int(call["item"])
 		return call
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный

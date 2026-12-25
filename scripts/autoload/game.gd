@@ -185,6 +185,7 @@ func reset_run() -> void:
 	_bird_night = -1
 	# Котики-мобы и червь — у каждого забега свои (новая игра не наследует обиды и отдых).
 	_ninja_night = -1
+	_ninja_came = -1
 	ninjas_freed = 0
 	kittens_saved = 0
 	kitten_key = ""
@@ -2732,6 +2733,7 @@ var _waters_t: float = 0.0
 ## Сценарии: мобов нет, пока сценарий сам не разрешит.
 var mobs_in_scenario: bool = false
 var _ninja_night: int = -1
+var _ninja_came: int = -1   ## смена, в чью ночь отряд приходил (ninjas_tonight)
 var _giant: Node2D = null
 var _giant_seed: int = -1
 const NINJA_SALT: int = 0x4E494E4A   # «NINJ»
@@ -2750,8 +2752,32 @@ func _tick_mobs() -> void:
 	if not is_night() or _ninja_night == day_number or not WorldPack.mob_on("ninja"):
 		return
 	_ninja_night = day_number
-	if day_number >= Balance.NINJA_NIGHT_FROM and ninja_night_roll(World.world_seed, day_number):
+	if ninjas_tonight():
+		_ninja_came = day_number
 		spawn_ninja_squad()
+
+
+## Придут ли ниндзя этой ночью (хост). Жребий смены; а пока у кого-то свободно рабочее место и нет ни
+## одного работника — не реже чем через ночь: у ребёнка (игра 25.12.2026) десять мест стояли пустыми, а
+## жребий мог молчать и три ночи подряд.
+func ninjas_tonight() -> bool:
+	if not Net.is_authority() or day_number < Balance.NINJA_NIGHT_FROM or not WorldPack.mob_on("ninja") \
+			or mission != null or (scenario_mode and not mobs_in_scenario):
+		return false
+	if ninja_night_roll(World.world_seed, day_number):
+		return true
+	return _ninja_came != day_number - 1 and _ninja_heroes().any(func(h) -> bool: return Workers.waits_first(h))
+
+
+## К кому может прийти отряд: живые герои, без тех, кто вышел с сервера.
+func _ninja_heroes() -> Array:
+	var heroes: Array = []
+	for h in players:
+		if h != null and is_instance_valid(h) and not bool(h.get("dead")) and not bool(h.get("server_ghost")):
+			heroes.append(h)
+	if heroes.is_empty() and local_player != null and is_instance_valid(local_player):
+		heroes.append(local_player)
+	return heroes
 
 
 ## Придут ли ниндзя в ночь смены day мира seed (шанс NINJA_NIGHT_CHANCE).
@@ -2767,17 +2793,15 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 	var out: Array = []
 	if not Net.is_authority():
 		return out
-	var heroes: Array = []
-	for h in players:
-		if h != null and is_instance_valid(h) and not bool(h.get("dead")) and not bool(h.get("server_ghost")):
-			heroes.append(h)
-	if heroes.is_empty() and local_player != null and is_instance_valid(local_player):
-		heroes.append(local_player)
+	var heroes: Array = _ninja_heroes()
 	if heroes.is_empty():
 		return out
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = seed if seed >= 0 else (World.world_seed ^ NINJA_SALT) + day_number * 977
-	var hero: Node2D = heroes[r.randi_range(0, heroes.size() - 1)]
+	# Чьё-то место ждёт первого работника — отряд идёт к такому хозяину.
+	var waits: Array = heroes.filter(func(h) -> bool: return Workers.waits_first(h))
+	var near: Array = heroes if waits.is_empty() else waits
+	var hero: Node2D = near[r.randi_range(0, near.size() - 1)]
 	var n: int = mini(Balance.NINJA_SQUAD_MAX, Balance.NINJA_SQUAD + maxi(0, heroes.size() - 1)
 			+ (1 if day_number >= 5 else 0))
 	var script: GDScript = load("res://scripts/entities/ninja_cat.gd")

@@ -68,6 +68,15 @@ func _on_turned() -> void:
 	queue_redraw()
 
 
+## Мигалка погашена: новая горит до первого такта, и схема за ней увидела бы лишнюю вспышку.
+func light_memory() -> Dictionary:
+	return {} if on else {"off": true}
+
+
+func recall_light(d: Dictionary) -> void:
+	on = not bool(d.get("off", false))
+
+
 func logic_hint() -> String:
 	return tr("Мигалка: такт %s · [E] или ПКМ — другой") % seconds_text()
 

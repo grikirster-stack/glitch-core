@@ -50,6 +50,7 @@ impl Client {
             Some('E') => Action::Dig,
             Some('Q') => Action::Place,
             Some('S') => Action::Save,
+            Some('M') => Action::Atlas,
             Some('R') if shift || !down => Action::Reset,
             _ => return,
         };
@@ -112,6 +113,20 @@ fn smoke() -> io::Result<()> {
         }
         if pixels.iter().all(|p| *p == pixels[0]) {
             return Err(io::Error::other("Пустой кадр"));
+        }
+        let before = client.app.summary();
+        for key in ['M', 'D', 'Q'] {
+            client.key(key as u32, false, true);
+            client.key(key as u32, false, false);
+        }
+        client.app.render(&mut pixels);
+        if client.app.summary() != "seed=4242 biome=1" {
+            return Err(io::Error::other("Не удалось сменить биом или сид"));
+        }
+        client.key('M' as u32, false, true);
+        client.key('M' as u32, false, false);
+        if client.app.summary() != before {
+            return Err(io::Error::other("Атлас изменил состояние игры"));
         }
         client.pause()?;
         let paused = client.app.summary();

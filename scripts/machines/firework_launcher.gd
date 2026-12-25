@@ -58,6 +58,17 @@ func logic_hint() -> String:
 	return tr("Салютница: луч зажёгся — салют в небо")
 
 
+## Луч горел и до сохранения: после загрузки это не вспышка (MachineBase.light_memory).
+func light_memory() -> Dictionary:
+	return {"lit": true} if lit else {}
+
+
+func recall_light(d: Dictionary) -> void:
+	lit = bool(d.get("lit", false))
+	_lit_now = lit
+	_was_lit = lit
+
+
 func _draw() -> void:
 	# Ящик с тремя трубками; заряжена — фитили горят.
 	draw_rect(Rect2(-7.0, 1.0, 14.0, 7.0), C_FRAME)

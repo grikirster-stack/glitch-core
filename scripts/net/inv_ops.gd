@@ -897,8 +897,12 @@ static func _takes_from_locked(p: Player, ch: Chest, from: int, to: int, tslot: 
 		return true
 	if to != Box.CHEST or (int(a["flags"]) & NetCodec.MOVE_SWAP) == 0 or tslot < 0 or tslot >= ch.slots.size():
 		return false
+	# Семечки с разной памятью — разные вещи (xfer): обмен вынес бы чужие.
 	var there: ItemStack = ch.slots[tslot]
-	return not there.is_empty() and there.id != int(a["id"])
+	var src = _arr(p, ch, from)
+	var at: int = int(a.get("fslot", -1))
+	var mine: int = (src[at] as ItemStack).dna if src != null and at >= 0 and at < src.size() else Dna.NONE
+	return not there.is_empty() and not there.same(int(a["id"]), mine)
 
 
 ## Ячейка arr[i] держит предмет id не меньше n штук.

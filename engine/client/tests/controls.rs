@@ -2,6 +2,51 @@ use mur_episode::{Action, App, HEIGHT, WIDTH};
 use std::fs;
 
 #[test]
+fn atlas_pauses_game_and_isolates_touches_until_release() {
+    let dir = std::env::temp_dir().join(format!("mur-atlas-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let mut app = App::open(&dir).unwrap();
+    let before = app.world().clone();
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    app.pointer(0, 98, 325, true);
+    app.pointer(1, 545, 29, true);
+    app.pointer(1, 545, 29, false);
+    app.pointer(0, 98, 325, true);
+    assert_eq!(app.summary(), "seed=31337 biome=0");
+    app.render(&mut pixels);
+    let meadow = pixels.clone();
+    app.pointer(2, 230, 230, true);
+    app.pointer(2, 230, 230, false);
+    app.key(Action::Dig, true);
+    app.key(Action::Left, true);
+    assert_eq!(app.summary(), "seed=31337 biome=7");
+    app.render(&mut pixels);
+    assert_ne!(
+        &pixels[90 * WIDTH..270 * WIDTH],
+        &meadow[90 * WIDTH..270 * WIDTH]
+    );
+    app.key(Action::Right, true);
+    app.render(&mut pixels);
+    assert_eq!(pixels, meadow);
+    for seed in [4242, 12345, 31337] {
+        app.pointer(3, 542, 325, true);
+        app.pointer(3, 542, 325, true);
+        app.pointer(3, 542, 325, false);
+        assert_eq!(app.summary(), format!("seed={seed} biome=0"));
+        app.advance(250);
+    }
+    app.pointer(1, 602, 325, true);
+    app.pointer(1, 482, 325, true);
+    app.pointer(0, 98, 325, true);
+    assert_eq!(app.world(), &before);
+    app.advance(100);
+    assert_eq!(app.world().x, before.x);
+    assert_eq!(app.world().y, before.y);
+    assert_eq!(app.world().tick, before.tick + 6);
+    fs::remove_dir(dir).unwrap();
+}
+
+#[test]
 fn touch_and_keys_repeat_across_pause_at_different_frame_rates() {
     let dir = std::env::temp_dir().join(format!("mur-controls-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();

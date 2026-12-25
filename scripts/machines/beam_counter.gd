@@ -42,6 +42,8 @@ var _prev: bool = false
 ## не ловим — счётчик, поставленный в горящий луч или загруженный, сам не считает.
 var _primed: bool = false
 var _rebuilt: bool = false
+## Был ли вход горящим, известно из файла (recall_light): фронт, не прочитанный до сохранения, цел.
+var _recalled: bool = false
 ## Обнуления и смены основания руками (хост) — клиент видит новое и применяет сразу.
 var _presses: int = 0
 # --- клиент: последнее состояние хоста
@@ -94,10 +96,12 @@ func logic_step(tick: int) -> void:
 		queue_redraw()
 	var lit: bool = _in != 0
 	if not _primed:
-		if _rebuilt:
-			_primed = true
+		if not _rebuilt:
+			return
+		_primed = true
+		if not _recalled:
 			_prev = lit
-		return
+			return
 	if lit and not _prev:
 		count_one(_in & 7, (_in >> 3) & 7, tick)
 	_prev = lit
@@ -212,6 +216,26 @@ func load_state(d: Dictionary) -> void:
 	if World.beams != null:
 		World.beams.mark_dirty()
 	queue_redraw()
+
+
+## Перенос, который ещё горит: следующий разряд мог его не прочитать. Такт — от часов забега,
+## они в том же файле.
+func light_memory() -> Dictionary:
+	var d: Dictionary = {"prev": _prev} if _primed else {}
+	if carry:
+		d["color"] = color
+		d["out_dir"] = out_dir
+		d["until"] = _carry_until
+	return d
+
+
+func recall_light(d: Dictionary) -> void:
+	_recalled = d.has("prev")
+	_prev = bool(d.get("prev", false))
+	carry = d.has("until")
+	color = int(d.get("color", color)) & 7
+	out_dir = int(d.get("out_dir", out_dir)) & 7
+	_carry_until = int(d.get("until", 0))
 
 
 ## Хвост: цифра (младшие четыре бита) и байт нажатий. Основание — dir в байте флагов базы.

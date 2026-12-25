@@ -36,6 +36,8 @@ extends RefCounted
 ##
 ## И памятник: в той же записи в кошельке 272 рыбки, а потратил он ноль — дома их девать некуда. Рыбок
 ## хватает на бронзу — карточка зовёт поставить постамент, а потом отлить каждую ступень, на которую хватает.
+## На сервере 25.12.2026 очередь до памятника не дошла: 354 рыбки, потрачено ноль, а груз всё рос. Рыбок вдвое
+## больше цены ступени — карточка зовёт к нему, не дожидаясь застоя (early).
 ##
 ## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
 ## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
@@ -86,6 +88,14 @@ const FAIR: int = -103
 ## раз в день: в очередь построек это не входит — прилавок уже есть.
 const MOVE_SHOP: int = -8
 const FAIR_TIMES: int = 3
+## К памятнику вне очереди (early) — раз в день и не больше стольких раз с загрузки мира, и только когда рыбок
+## во столько раз больше цены ступени: последние на неё не просим.
+const STATUE_TIMES: int = 3
+const STATUE_SPARE: int = 2
+## К первому работнику (hire): вечером зовём не больше стольких раз с загрузки мира, ночью — пока ниндзя
+## не дальше стольких клеток.
+const HIRE_TIMES: int = 3
+const HIRE_NEAR: int = 60
 ## Ярмарка и учёба ждать пяти минут застоя не могут: у занятого ребёнка его не бывает (early). Сколько
 ## секунд игры копить и сколько держать приглашение на карточке; глубже EARLY_DEEP клеток — не звать.
 const EARLY_WAIT: float = 60.0
@@ -130,11 +140,19 @@ static var _side_key: String = ""
 ## на учёбу.
 static var _early: int = IDs.I.NONE
 static var _early_from: float = -1.0
+## Сколько сделано в позванном деле: сдвинулось — минута карточки заново.
+static var _early_done: int = 0
 static var _school_day: int = -1
 ## День прошлого зова перенести прилавок, где ящик с урожаем, и снят ли прилавок по этому зову.
 static var _shop_day: int = -1
 static var _shop_at: Vector2 = Vector2.INF
 static var _shop_taken: bool = false
+## День прошлого зова к памятнику и сколько раз звали.
+static var _statue_day: int = -1
+static var _statue_calls: int = 0
+## Вечер прошлого зова встретить ниндзя у рабочего места и сколько вечеров звали.
+static var _hire_day: int = -1
+static var _hire_calls: int = 0
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -148,10 +166,15 @@ static func reset() -> void:
 	_side_reset()
 	_early = IDs.I.NONE
 	_early_from = -1.0
+	_early_done = 0
 	_school_day = -1
 	_shop_day = -1
 	_shop_at = Vector2.INF
 	_shop_taken = false
+	_statue_day = -1
+	_statue_calls = 0
+	_hire_day = -1
+	_hire_calls = 0
 	SchemeGoal.reset()
 
 
@@ -161,7 +184,8 @@ static func _side_reset() -> void:
 	_side_key = ""
 
 
-## Позвать на ярмарку, на учёбу работника или к прилавку, который не видит урожая, не дожидаясь застоя: раз в день каждое, на минуту. Игра
+## Позвать на ярмарку, на учёбу работника, к прилавку, который не видит урожая, или к памятнику, на который
+## рыбок с запасом, не дожидаясь застоя: раз в день каждое, на минуту (дело сдвинулось — ещё на минуту). Игра
 ## ребёнка 25.12.2026: двор девятнадцать дней приносил рыбки, в копилках лежало 58, а карточка не позвала
 ## ни разу — он всё время что-нибудь собирал, и пять минут без прибавки груза не набирались. Ночью и под
 ## землёй молчит. {} — звать не с чем.
@@ -173,6 +197,9 @@ static func early(p) -> Dictionary:
 		if now >= _early_from and now - _early_from < EARLY_SEC and not _has_early(p, _early):
 			var step: Dictionary = _first_step(p, _early)
 			if not step.is_empty():
+				if int(step.get("done", 0)) > _early_done:
+					_early_done = int(step["done"])
+					_early_from = now
 				return step
 		_early = IDs.I.NONE
 		_early_from = -1.0
@@ -184,6 +211,8 @@ static func early(p) -> Dictionary:
 		what = FAIR
 	elif _school_day != Game.day_number and not _school_step(p).is_empty():
 		what = SCHOOL
+	elif _statue_turn(p):
+		what = IDs.I.STATUE
 	if what == IDs.I.NONE:
 		_early_from = -1.0
 		return {}
@@ -198,14 +227,76 @@ static func early(p) -> Dictionary:
 		_fair_called(p)
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
+	elif what == IDs.I.STATUE:
+		_statue_day = Game.day_number
+		_statue_calls += 1
 	else:
 		_school_day = Game.day_number
-	return _first_step(p, what)
+	var called: Dictionary = _first_step(p, what)
+	_early_done = int(called.get("done", 0))
+	return called
 
 
-## Приглашение уже ни к чему: на ярмарку вступили.
+## Приглашение уже ни к чему: на ярмарку вступили, на следующую ступень памятника рыбок нет.
 static func _has_early(p, what: int) -> bool:
-	return what == FAIR and _has_place(p, FAIR)
+	return (what == FAIR or what == IDs.I.STATUE) and _has_place(p, what)
+
+
+## Пора ли звать героя p к памятнику вне очереди: рыбок в STATUE_SPARE раз больше цены следующей ступени.
+static func _statue_turn(p) -> bool:
+	if _statue_day == Game.day_number or _statue_calls >= STATUE_TIMES or _has_place(p, IDs.I.STATUE) \
+			or not DB.recipe_unlocked(DB.find_recipe_for(IDs.I.STATUE), p):
+		return false
+	var figure: CatStatue = _statue_of(p)
+	var price: int = figure.next_price() if figure != null else CatStatue.price_of(1)
+	return Game.wallet() >= price * STATUE_SPARE and not _first_step(p, IDs.I.STATUE).is_empty()
+
+
+## Первый работник: место стоит, а не нанят никто. Игра ребёнка 25.12.2026: десять рабочих мест и семь
+## копилок пусты четвёртый день — как нанять, знали только подсказки самих построек. Вечером, если ночью
+## придут ниндзя, карточка зовёт к месту; ночью ведёт к ближайшему ниндзя, а расколдованный так далеко
+## не остался бы — сначала к месту: ниндзя идёт за героем. {} — работник есть, места нет, ниндзя не ждём.
+static func hire(p) -> Dictionary:
+	if p == null or not is_instance_valid(p) or Game.creative or not (Game.is_night() or Game.is_dusk()) \
+			or not Workers.waits_first(p):
+		return {}
+	var out: Dictionary = {"title": "Место ждёт работника", "icon": IDs.I.NINJA_STAR}   # i18n: таблица
+	if Game.is_dusk():
+		if not Game.ninjas_tonight():
+			return {}
+		if _hire_day != Game.day_number:
+			if _hire_calls >= HIRE_TIMES:
+				return {}
+			_hire_day = Game.day_number
+			_hire_calls += 1
+		return out.merged({"text": "Жди ниндзя у рабочего места", "at": _open_place(p, p.global_position).global_position,   # i18n: таблица
+				"detail": Tr.s("Ночью придут котики-ниндзя. Расколдуешь — котик останется работать")})
+	var cat: NinjaCat = null
+	var best: float = float(HIRE_NEAR * World.TILE)
+	for n in p.get_tree().get_nodes_in_group("ninja"):
+		var d: float = (n as Node2D).global_position.distance_to(p.global_position)
+		if n is NinjaCat and (n as NinjaCat).alive and d < best:
+			best = d
+			cat = n
+	if cat == null:
+		return {}
+	var place: Workplace = _open_place(p, cat.global_position)
+	if place.global_position.distance_to(cat.global_position) > float(Balance.WORKER_HIRE_CELLS * World.TILE):
+		return out.merged({"text": "Веди ниндзя к рабочему месту", "at": place.global_position,   # i18n: таблица
+				"detail": Tr.s("Он идёт за тобой. Расколдуй его не дальше %d клеток от места") % Balance.WORKER_HIRE_CELLS})
+	return out.merged({"text": "Расколдуй котика-ниндзя", "at": cat.global_position,   # i18n: таблица
+			"detail": Tr.s("Отбей звёздочку или ударь дважды — котик останется работать")})
+
+
+## Ближайшее к точке at свободное рабочее место героя (Workers.waits_first — оно есть).
+static func _open_place(p, at: Vector2) -> Workplace:
+	var best: Workplace = null
+	for m in Workers.places():
+		var w: Workplace = m
+		if w.worker <= 0 and w.mine(p) and w.open_for_hire() and (best == null
+				or w.global_position.distance_to(at) < best.global_position.distance_to(at)):
+			best = w
+	return best
 
 
 static func _fair_called(p) -> void:
@@ -363,6 +454,8 @@ static func _first_step(p, item: int) -> Dictionary:
 				"at": figure.global_position, "done": GOT + 1 + figure.level,
 				"detail": Tr.s("Стоит %d, а в кошельке у тебя %d. Снимешь — рыбки вернутся") % [figure.next_price(), Game.wallet()]}
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
+	if item == IDs.I.STATUE:
+		out["title"] = "Рыбок хватает на памятник"   # i18n: таблица
 	var at: Vector2 = World.cell_to_world(Game.base_mark_cell())
 	if item == IDs.I.WORK_ROD:
 		# Озёра знает хост: клиенту удочку не предлагаем.

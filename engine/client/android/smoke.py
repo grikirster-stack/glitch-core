@@ -44,14 +44,30 @@ def test(adb):
         raise RuntimeError(f"Ввод не у игры. Фокус окна {focus}")
 
     def home():
+        nonlocal offset
+        offset = len(events())
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
-        return wait("PAUSE")
+        # При переходе на рабочий стол экран может повернуться. Дожидаемся,
+        # когда окно скрыто, и сверяем состояние с моментом постановки на паузу.
+        paused = wait("PAUSE")
+        check(wait("STOP") == paused, "Мир изменился до ухода в фон")
+        check(not any(line.startswith("OPEN ") for line in events()[offset:]),
+              "При сворачивании повторно открыт слот")
+        return paused
 
-    def press(x, duration=0):
+    def resume(saved):
+        nonlocal offset
+        offset = len(events())
+        check(start() == saved, "При возврате из фона изменилось состояние")
+        check(not any(line.startswith("OPEN ") for line in events()[offset:]),
+              "Вместо возобновления Activity создана заново")
+        time.sleep(1)
+
+    def press(x, duration=0, y=325):
         nonlocal offset
         area = [line for line in events() if line.startswith("AREA ")][-1]
         left, top, width, height = map(float, area.split()[1:])
-        point = str(round(left + width * x / 640)), str(round(top + height * 325 / 360))
+        point = str(round(left + width * x / 640)), str(round(top + height * y / 360))
         offset = len(events())
         if duration:
             adb("shell", "input", "swipe", *point, *point, str(duration))
@@ -71,21 +87,28 @@ def test(adb):
     check("water=0" not in saved, "Вода не попала в канал")
     time.sleep(1)
 
-    offset = len(events())
-    check(start() == saved, "При возврате из фона изменилось состояние")
-    check(not any(line.startswith("OPEN ") for line in events()[offset:]),
-          "Вместо возобновления Activity создана заново")
-    time.sleep(1)
+    resume(saved)
     closed = press(542)
     check(closed["blocks"] == 0 and closed["gate"] == 1, "Не удалось поставить блок")
     check(press(602, 260)["y"] < 240, "Герой не прыгнул")
     check(press(38, 300)["x"] < 190, "Герой не двигается")
 
-    offset = len(events())
     saved = home()
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
     check(start() == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
+    time.sleep(1)
+    check(press(545, y=29) == {"seed": 31337, "biome": 0}, "Не открылся атлас")
+    check(press(38)["biome"] == 7, "Не открылся Костяной край")
+    check(press(542) == {"seed": 4242, "biome": 7}, "Смена сида сбросила биом")
+    saved = home()
+    check(saved == "seed=4242 biome=7", "Атлас закрылся при сворачивании")
+    resume(saved)
+    game = press(602)
+    check(game["blocks"] == 0 and game["gate"] == 1, "Атлас изменил состояние шлюза")
+    check(press(545, y=29)["biome"] == 0, "Атлас не открылся повторно")
+    for biome in range(1, 5):
+        check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
     time.sleep(1)
 
 

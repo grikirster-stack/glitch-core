@@ -134,6 +134,16 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
+## Луч в боку: заслонка, которая держит сама себя, — память, и загрузка её не стирает.
+func light_memory() -> Dictionary:
+	return {"held": _held} if _held != 0 else {}
+
+
+func recall_light(d: Dictionary) -> void:
+	_held = int(d.get("held", 0)) & 7
+	_ctrl = _held
+
+
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	b.append(mode & 1)

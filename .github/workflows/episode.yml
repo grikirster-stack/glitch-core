@@ -29,11 +29,14 @@ jobs:
       - run: cargo build --package mur-episode --bin mur-episode --release --locked --offline
       - run: |
           $app = Start-Process -FilePath '.\target\release\mur-episode.exe' -WindowStyle Hidden -ArgumentList '--smoke' -Wait -PassThru
+          Copy-Item -LiteralPath 'THIRD_PARTY.txt' -Destination 'target/release/' -ErrorAction Stop
           exit $app.ExitCode
       - uses: actions/upload-artifact@v4
         with:
           name: mur-episode-windows
-          path: engine/target/release/mur-episode.exe
+          path: |
+            engine/target/release/mur-episode.exe
+            engine/target/release/THIRD_PARTY.txt
           if-no-files-found: error
 
   android:
