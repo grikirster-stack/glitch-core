@@ -1,4 +1,4 @@
-//! Как выглядит мир: небо, тайлы, растения, лианы, котик и кнопки.
+//! Как выглядит мир: небо, тайлы, растения, лианы, постройки, котик, лучи и кнопки.
 use super::{Scene, Tool, FRAME};
 use crate::render::{blend, Canvas};
 use crate::{Action, BUTTONS, WIDTH};
@@ -22,6 +22,8 @@ const CAT: Look = Look(0x0240);
 const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
+/// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
+const ZOOM: f64 = 2.;
 
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
@@ -144,6 +146,11 @@ impl Scene {
                 Pen::new(&mut sketch, cell, time).cat_bed_front();
             }
         }
+        sketch.move_to(Vec2::default());
+        let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
+        let view =
+            [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
+        machines::rays(&mut sketch, &world.beams, solid, view, ZOOM);
         self.sketch = sketch;
     }
 

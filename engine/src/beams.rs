@@ -3,9 +3,11 @@
 
 mod device;
 mod doors;
+mod garlands;
 
 pub use device::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal};
 pub use doors::Doors;
+pub use garlands::Garland;
 
 use crate::{
     catalog::{balance::LOGIC_HZ, Tile},
@@ -185,6 +187,7 @@ pub struct Beams {
     changed: u64,
     dirty: bool,
     tick: Option<i64>,
+    garlands: garlands::Garlands,
     /// Номер постройки в клетке плюс один. Память живёт между перестроениями.
     at: Vec<u32>,
 }
@@ -253,9 +256,14 @@ impl Beams {
             .map(|(&cell, (_, sources))| (cell, sources.as_slice()))
     }
 
+    /// Гирлянды, по которым бегут огоньки, по клетке левого фонарика.
+    pub fn garlands(&self) -> &BTreeMap<usize, Garland> {
+        &self.garlands.lines
+    }
+
     /// Довести логику до времени забега. Первый вызов, загрузка и большой скачок ставят
     /// часы сразу. Небольшой шаг назад (поправка по сети) просто ждём.
-    pub fn clock(&mut self, seconds: f64) {
+    pub fn clock(&mut self, seconds: f64, tiles: &[u8]) {
         // Округление вниз без libm.
         let ticks = seconds * f64::from(LOGIC_HZ);
         let want = ticks as i64 - i64::from(ticks as i64 as f64 > ticks);
@@ -271,6 +279,7 @@ impl Beams {
             for placed in &mut self.placed {
                 self.dirty |= placed.step(tick);
             }
+            self.garlands.step(tick, &self.light, self.changed, tiles);
         }
         self.tick = Some(tick.max(want));
     }
