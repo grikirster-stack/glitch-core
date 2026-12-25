@@ -1,6 +1,8 @@
 //! Арифметика, которой нет в core, с теми же ответами, что у Godot на любом
 //! процессоре: в правилах игры системной libm не пользуемся.
 
+use crate::terrain::wave;
+
 /// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
 /// и округляет, только когда кладёт результат обратно в вектор.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -66,6 +68,15 @@ pub fn sqrt(x: f64) -> f64 {
     let rounded = (root + 1) >> 1;
     let half = (exponent - odd) / 2;
     rounded as f64 * f64::from_bits(((1023 + half - FRACTION as i32) as u64) << FRACTION)
+}
+
+/// Синус с ответами `sin()` из Godot.
+pub fn sin(angle: f64) -> f64 {
+    if angle < 0. {
+        -wave(-angle)
+    } else {
+        wave(angle)
+    }
 }
 
 /// Приближает from к to не больше чем на step.

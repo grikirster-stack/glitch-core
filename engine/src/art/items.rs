@@ -2,23 +2,37 @@
 //! Блок в рюкзаке такой же, как в мире, руда — самородки из жилы, остальное нарисовано
 //! буквами в items.txt.
 use super::{kind, ore, pal::id, variant, Atlas, Kind, Picture, Rgba, SIZE, TOP};
-use crate::catalog::{Item, ItemDef, Place};
+use crate::{
+    catalog::{Catalog, Item, Place},
+    machines,
+    pixels::Image,
+};
+use alloc::rc::Rc;
 
 /// Тёмный контур значков и кромка блоков.
 const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
 const DRAWN: &str = include_str!("items.txt");
 
-/// Значок предмета. У постройки его пока нет: игра снимает его с самой постройки.
-/// Не нужен он и снятым вещам, при загрузке старого мира они превращаются в новые.
-pub fn icon(atlas: &Atlas, item: Item, def: &ItemDef) -> Option<Picture> {
-    if let Place::Tile(tile) = def.place {
-        return Some(block(atlas, tile.0));
-    }
-    let mut t = match def.shape {
-        "nug_coal" => ore::nuggets(id::COAL_ORE, false, false),
-        "nug_iron" => ore::nuggets(id::IRON_ORE, false, false),
-        "nug_copper" => ore::nuggets(id::COPPER_ORE, false, false),
-        shape => drawn(shape, def.color)?,
+/// Значок предмета. Его нет только у снятых вещей: при загрузке старого мира они
+/// превращаются в новые.
+pub fn icon(atlas: &Atlas, catalog: &Catalog, item: Item) -> Option<Picture> {
+    let def = catalog.item(item);
+    let mut t = match (def.place, def.shape) {
+        (Place::Tile(tile), _) => return Some(block(atlas, tile.0)),
+        (Place::Machine(kind), _) => {
+            // Постройка на значке — она сама с кромкой, как у блока (`MachineIcons`).
+            let coal = Image::from(&icon(atlas, catalog, Item::COAL)?);
+            let portrait = machines::portrait(kind, catalog, &Rc::new(coal));
+            let mut sheet = Image::new(SIZE, SIZE);
+            sheet.play(&portrait.list, SIZE / 2);
+            let mut t = Picture(sheet.pixels.try_into().expect("256 точек"));
+            rim(&mut t, false);
+            t
+        }
+        (_, "nug_coal") => ore::nuggets(id::COAL_ORE, false, false),
+        (_, "nug_iron") => ore::nuggets(id::IRON_ORE, false, false),
+        (_, "nug_copper") => ore::nuggets(id::COPPER_ORE, false, false),
+        (_, shape) => drawn(shape, def.color)?,
     };
     t.outline(OUTLINE);
     if item.is_rented() {
@@ -30,8 +44,7 @@ pub fn icon(atlas: &Atlas, item: Item, def: &ItemDef) -> Option<Picture> {
     Some(t)
 }
 
-/// Блок с тёмной кромкой и скруглёнными углами. Прозрачные места кромку не получают,
-/// у стекла она есть всегда.
+/// Блок такой же, как в мире, с кромкой. У стекла она есть всегда.
 fn block(atlas: &Atlas, tile: u8) -> Picture {
     let mask = match (tile, kind(tile)) {
         (id::GARLAND, _) => 15,
@@ -39,16 +52,21 @@ fn block(atlas: &Atlas, tile: u8) -> Picture {
         _ => 0,
     };
     let mut t = atlas.tiles[usize::from(atlas.slot(tile, variant(0, 0, mask)))].clone();
+    rim(&mut t, tile == id::GLASS);
+    t
+}
+
+/// Тёмная кромка и скруглённые углы. Прозрачные места её не получают, если не `whole`.
+fn rim(t: &mut Picture, whole: bool) {
     let last = SIZE - 1;
     for k in 0..SIZE {
         for (x, y) in [(k, 0), (k, last), (0, k), (last, k)] {
-            if tile == id::GLASS || t.alpha(x, y) > 12 {
+            if whole || t.alpha(x, y) > 12 {
                 t.set(x, y, OUTLINE);
             }
         }
     }
     t.dots(&[(0, 0), (last, 0), (0, last), (last, last)], Rgba::hex(0));
-    t
 }
 
 /// Рисунок из items.txt цветом предмета. Как он записан, сказано в начале файла.

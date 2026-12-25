@@ -1,0 +1,447 @@
+//! Места работников, прилавок, почта и копилка. Сами котики приходят вместе со своей работой.
+
+use super::{Pen, LAMP_OFF};
+use crate::{
+    art::pal::{BEAM, BIO, FRAME, HAZARD, METAL, METAL_D, METAL_HI, SCREEN, WOOD, WOOD_D, WOOD_HI},
+    beams::STEPS,
+    catalog::Rgba,
+    math::Vec2,
+};
+
+/// Чем занят заводной котик.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clockwork {
+    Idle,
+    Running,
+    /// Лента дошла до конца.
+    Done,
+    /// Упёрся и ждёт помощи.
+    Stuck,
+}
+
+/// Тележка у стоянки.
+#[derive(Clone, Copy, Debug)]
+pub struct Cart {
+    /// Куда возит.
+    pub dir: u8,
+    /// Цвет груза, если она не пуста.
+    pub cargo: Option<Rgba>,
+}
+
+const APPLE: Rgba = Rgba::opaque(0xE03A3A);
+const APPLE_HI: Rgba = Rgba::opaque(0xFF8A7A);
+/// Светлое дерево верстака, пенька и прилавка.
+const OAK: Rgba = Rgba::opaque(0xB07A48);
+const OAK_D: Rgba = Rgba::opaque(0x7A5230);
+const OAK_HI: Rgba = Rgba::opaque(0xD8A66C);
+const IRON: Rgba = Rgba::opaque(0x6B7486);
+const STEEL: Rgba = Rgba::opaque(0x9AA4B4);
+const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
+const RED: Rgba = Rgba::opaque(0xE0483E);
+const GOLD: Rgba = Rgba::opaque(0xFFD24A);
+const FISH: Rgba = Rgba::opaque(0x6FB8E8);
+const FISH_D: Rgba = Rgba::opaque(0x4E8FC0);
+/// Белая эмаль ракеты и копилки.
+const HULL: Rgba = Rgba::opaque(0xF4EEE6);
+const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
+
+impl Pen<'_> {
+    /// `full` — сборщик уже что-то принёс.
+    pub fn basket(&mut self, full: bool) {
+        const WICKER: Rgba = Rgba::opaque(0xC89A5A);
+        const DARK: Rgba = Rgba::opaque(0x8E6636);
+        self.parts(&[
+            (DARK, [-6, 1, 12, 7]),
+            (WICKER, [-5, 2, 10, 5]),
+            (DARK, [-5, 2, 1, 5]),
+            (DARK, [-1, 2, 1, 5]),
+            (DARK, [3, 2, 1, 5]),
+            (Rgba::opaque(0xE6C088), [-6, 1, 12, 1]),
+            (DARK, [-5, -3, 1, 4]),
+            (DARK, [4, -3, 1, 4]),
+            (DARK, [-5, -4, 10, 1]),
+        ]);
+        if full {
+            for x in [-4, -1, 2] {
+                self.parts(&[(APPLE, [x, -1, 3, 3]), (APPLE_HI, [x, -1, 1, 1])]);
+            }
+        }
+    }
+
+    /// `icon` — тележка ближе к столбику, чтобы влезть в клетку.
+    pub fn cart(&mut self, look: &Cart, icon: bool) {
+        const ARROW: Rgba = Rgba::opaque(0xFFE070);
+        const WHEEL: Rgba = Rgba::opaque(0x3A3340);
+        self.parts(&[
+            (WOOD_D, [-1, -2, 2, 10]),
+            (WOOD, [-4, -6, 8, 5]),
+            (WOOD_HI, [-4, -6, 8, 1]),
+        ]);
+        let (x, y) = STEPS[usize::from(look.dir & 3)];
+        let (x, y) = (f64::from(x) * 2., f64::from(y) * 2. - 3.5);
+        self.rect(x - 1., y - 1., 2., 2., ARROW);
+        self.rect(-0.5, -4., 1., 1., ARROW);
+        let x = if icon { 1 } else { 7 };
+        self.parts(&[
+            (WOOD_D, [x - 6, 1, 12, 5]),
+            (WOOD, [x - 5, 2, 10, 3]),
+            (WOOD_HI, [x - 6, 1, 12, 1]),
+            (WHEEL, [x - 5, 6, 3, 2]),
+            (WHEEL, [x + 2, 6, 3, 2]),
+        ]);
+        if let Some(cargo) = look.cargo {
+            self.parts(&[
+                (cargo, [x - 4, -2, 8, 3]),
+                (cargo.lightened(0.3), [x - 4, -2, 8, 1]),
+            ]);
+        }
+    }
+
+    pub fn bench(&mut self) {
+        self.parts(&[
+            (OAK_D, [-7, 0, 14, 3]),
+            (OAK_HI, [-7, 0, 14, 2]),
+            (OAK, [-6, 3, 2, 5]),
+            (OAK, [4, 3, 2, 5]),
+            (OAK_D, [-6, 5, 12, 1]),
+            (IRON, [-6, -3, 4, 3]),
+            (STEEL, [-5, -3, 2, 2]),
+            (IRON, [-7, -2, 1, 1]),
+            (STEEL, [2, -2, 4, 2]),
+            (OAK_D, [3, -1, 1, 1]),
+            (OAK, [0, -1, 3, 1]),
+        ]);
+    }
+
+    /// Пост сторожа. `halo` — свет вокруг фонаря, у значка его нет.
+    pub fn guard(&mut self, lit: bool, halo: bool) {
+        if lit && halo {
+            let lantern = Vec2::new(3.5, -1.);
+            let glow = |green: f32, blue: f32, a: f64| Rgba::rgb(1.0, green, blue).alpha(a);
+            self.canvas.circle(lantern, 15., glow(0.85, 0.4, 0.10));
+            self.canvas.circle(lantern, 9., glow(0.9, 0.5, 0.16));
+        }
+        let flame = if lit { GOLD } else { Rgba::opaque(0x8A7A5A) };
+        self.parts(&[
+            (OAK_D, [-5, -7, 2, 15]),
+            (OAK, [-5, -7, 1, 15]),
+            (OAK_D, [-7, 7, 6, 1]),
+            (OAK_D, [-5, -8, 10, 1]),
+            (IRON, [3, -7, 1, 2]),
+            (IRON, [1, -5, 6, 1]),
+            (flame, [2, -4, 4, 5]),
+            (IRON, [1, 1, 6, 1]),
+        ]);
+        if lit {
+            self.part([3, -3, 2, 3], Rgba::opaque(0xFFF4C8));
+        }
+        self.parts(&[
+            (IRON, [-2, -7, 1, 1]),
+            (Rgba::opaque(0xE8A848), [-3, -6, 3, 2]),
+            (IRON, [-2, -4, 1, 1]),
+        ]);
+    }
+
+    /// Пенёк с топором. `log` — рядом лежит полено.
+    pub fn lumber(&mut self, log: bool) {
+        const RING: Rgba = Rgba::opaque(0xE8C48A);
+        const BLADE: Rgba = Rgba::opaque(0xC8D0DC);
+        self.parts(&[
+            (WOOD_D, [-6, 2, 12, 6]),
+            (WOOD, [-5, 2, 10, 5]),
+            (WOOD_D, [-7, 7, 3, 1]),
+            (WOOD_D, [4, 7, 3, 1]),
+            (WOOD_D, [-3, 3, 1, 4]),
+            (WOOD_D, [2, 4, 1, 3]),
+            (OAK_HI, [-6, 0, 12, 2]),
+            (RING, [-4, 0, 8, 1]),
+            (RING, [-2, 1, 4, 1]),
+        ]);
+        for k in 0..6 {
+            self.part([k - 1, -1 - k, 2, 1], WOOD_D);
+        }
+        self.parts(&[
+            (BLADE, [-4, -3, 4, 3]),
+            (Rgba::opaque(0x7A8496), [-4, -1, 4, 1]),
+            (BLADE, [-5, -2, 1, 2]),
+        ]);
+        if log {
+            self.parts(&[(OAK, [5, 5, 3, 3]), (OAK_HI, [5, 5, 3, 1])]);
+        }
+    }
+
+    /// Удочка с намотанной леской. `left` — вода слева.
+    pub fn rod(&mut self, left: bool) {
+        let side = if left { -1 } else { 1 };
+        let hook = -3 * side;
+        self.parts(&[
+            (OAK_D, [hook - 1, 1, 2, 7]),
+            (OAK_D, [hook - 2, 0, 1, 2]),
+            (OAK_D, [hook + 1, 0, 1, 2]),
+        ]);
+        for i in 0..14 {
+            let x = (i - 6) * side - i8::from(left);
+            let color = if i < 9 { OAK_D } else { OAK };
+            self.part([x, 6 - i, 1, if i < 6 { 2 } else { 1 }], color);
+        }
+        self.part([-5 * side - 1, 3, 2, 2], STEEL);
+        let tip = 7 * side;
+        self.parts(&[
+            (Rgba::rgb(0.92, 0.92, 0.96).alpha(0.9), [tip, -7, 1, 5]),
+            (RED, [tip - 1, -2, 2, 2]),
+            (Rgba::opaque(0xFFF4EA), [tip - 1, 0, 2, 1]),
+        ]);
+    }
+
+    /// Прилавок. Навес и вывеска богаче с каждой звездой, `night` — фонарики горят ярче.
+    pub fn stall(&mut self, stars: u8, night: bool, icon: bool) {
+        const CLOTH: Rgba = Rgba::opaque(0xF4EAD8);
+        self.parts(&[
+            (OAK_D, [-7, -6, 1, 7]),
+            (OAK_D, [6, -6, 1, 7]),
+            (OAK_D, [-8, 1, 16, 7]),
+            (OAK, [-7, 2, 14, 5]),
+            (OAK_D, [-3, 2, 1, 5]),
+            (OAK_D, [1, 2, 1, 5]),
+            (OAK_D, [5, 2, 1, 5]),
+            (OAK_HI, [-8, 0, 16, 2]),
+            (APPLE, [-5, -2, 2, 2]),
+            (FISH, [-1, -2, 3, 2]),
+            (FISH_D, [2, -3, 1, 3]),
+            (GOLD, [4, -3, 2, 3]),
+            (CLOTH, [-8, -8, 16, 3]),
+            (CLOTH.darkened(0.18), [-8, -6, 16, 1]),
+        ]);
+        if stars >= 2 {
+            for x in [-8, -4, 0, 4] {
+                self.parts(&[(RED, [x, -8, 2, 3]), (RED.darkened(0.2), [x, -5, 2, 1])]);
+            }
+        }
+        if stars >= 5 {
+            self.part([-8, -8, 16, 1], GOLD);
+        }
+        if icon {
+            return;
+        }
+        if stars >= 3 {
+            self.parts(&[
+                (OAK_D, [-5, -14, 10, 6]),
+                (if stars >= 5 { GOLD } else { OAK_HI }, [-4, -13, 8, 4]),
+                (FISH, [-2, -12, 3, 2]),
+                (FISH_D, [1, -13, 1, 4]),
+            ]);
+        }
+        if stars >= 4 {
+            let glow = if night { 1.0 } else { 0.75 };
+            for (x, light) in [(-5, GOLD), (-1, Rgba::opaque(0xFF6A8A)), (3, FISH)] {
+                self.part([x, -5, 2, 2], light.alpha(glow));
+            }
+        }
+        let y = if stars >= 3 { -21 } else { -15 };
+        for k in 0..5 {
+            let color = if k < stars {
+                GOLD
+            } else {
+                Rgba::rgb(0.16, 0.13, 0.17).alpha(0.85)
+            };
+            let x = -14 + k as i8 * 6;
+            self.parts(&[
+                (color, [x + 2, y, 1, 1]),
+                (color, [x + 1, y + 1, 3, 1]),
+                (color, [x, y + 2, 5, 1]),
+                (color, [x + 1, y + 3, 3, 1]),
+                (color, [x + 1, y + 4, 1, 1]),
+                (color, [x + 3, y + 4, 1, 1]),
+            ]);
+        }
+    }
+
+    /// Площадка почтовой ракеты. `away` — ракета в пути.
+    pub fn mail(&mut self, away: bool) {
+        const PAD: Rgba = Rgba::opaque(0x4A5262);
+        self.parts(&[(PAD, [-8, 4, 16, 4]), (IRON, [-8, 4, 16, 1])]);
+        for x in [-7, -3, 1, 5] {
+            self.part([x, 6, 2, 1], GOLD);
+        }
+        if away {
+            return;
+        }
+        self.parts(&[
+            (OUTLINE, [-4, -13, 8, 17]),
+            (HULL, [-3, -12, 6, 15]),
+            (HULL_D, [1, -12, 2, 15]),
+            (OUTLINE, [-3, -16, 6, 4]),
+            (RED, [-2, -15, 4, 3]),
+            (RED, [-1, -17, 2, 2]),
+            (OUTLINE, [-2, -8, 4, 4]),
+            (FISH, [-1, -7, 2, 2]),
+            (RED, [-6, -1, 3, 5]),
+            (RED, [3, -1, 3, 5]),
+            (Rgba::opaque(0xF4EAD8), [-2, -2, 4, 3]),
+            (RED, [-1, -1, 2, 1]),
+        ]);
+    }
+
+    /// Кошка-копилка. `level` — уровень, `fish` — сколько рыбок, `locked` — замок под красным
+    /// лучом, `wins` — победы на ярмарке, до трёх флажков.
+    pub fn pail(&mut self, level: u8, fish: usize, locked: bool, wins: u8) {
+        const EAR: Rgba = Rgba::opaque(0xFF9AB0);
+        for (x, tip) in [(-6, -5), (2, 4)] {
+            self.parts(&[
+                (HULL_D, [x, -5, 4, 2]),
+                (HULL_D, [tip - 1, -6, 3, 1]),
+                (HULL_D, [tip, -7, 1, 1]),
+                (EAR, [tip, -6, 1, 2]),
+            ]);
+        }
+        self.parts(&[
+            (HULL_D, [-6, -3, 12, 11]),
+            (HULL, [-5, -3, 10, 10]),
+            (Rgba::WHITE, [-5, -3, 1, 10]),
+            (OUTLINE, [-2, -3, 4, 1]),
+            (OUTLINE, [-3, 0, 1, 2]),
+            (OUTLINE, [2, 0, 1, 2]),
+            (EAR, [-1, 2, 2, 1]),
+            (RED, [-5, 4, 10, 1]),
+        ]);
+        let bells: &[i8] = match level {
+            0 | 1 => &[-1],
+            2 => &[-3, 1],
+            _ => &[-4, -1, 2],
+        };
+        for &x in bells {
+            self.part([x, 5, 2, 2], GOLD);
+        }
+        // Рыбий хвост из прорези: чем больше рыбок, тем выше.
+        let tail = fish.div_ceil(8).min(4) as i8;
+        if tail > 0 {
+            let top = -3 - tail;
+            self.parts(&[(FISH_D, [-2, top, 1, 1]), (FISH_D, [1, top, 1, 1])]);
+            if tail > 1 {
+                self.part([-2, top + 1, 4, tail - 1], FISH);
+            }
+        }
+        if locked {
+            self.parts(&[
+                (OUTLINE, [-2, -2, 4, 1]),
+                (OUTLINE, [-2, -1, 1, 1]),
+                (OUTLINE, [1, -1, 1, 1]),
+                (OUTLINE, [-3, 0, 6, 4]),
+                (BEAM[1], [-2, 0, 4, 3]),
+                (OUTLINE, [-1, 1, 2, 1]),
+            ]);
+        }
+        // Больше трёх побед игра пишет числом у двух флажков, строк у ядра пока нет.
+        let flags = if wins > 3 { 2 } else { wins as i8 };
+        for i in 0..flags {
+            let x = [-7, -11, -14][flags as usize - 1] + i * 7;
+            self.parts(&[(POLE, [x, -18, 1, 9]), (GOLD, [x, -19, 1, 1])]);
+            for (row, width) in (0..).zip([2, 4, 5, 4, 2]) {
+                let color = if row < 2 { Rgba::opaque(0xFF7A5C) } else { RED };
+                self.part([x + 1, -18 + row, width, 1], color);
+            }
+        }
+    }
+
+    /// Столбик хранителя мира с отпечатком лапы.
+    pub fn keeper_post(&mut self) {
+        const DARK: Rgba = Rgba::opaque(0x5E3F27);
+        self.parts(&[
+            (DARK, [-1, -2, 3, 10]),
+            (POLE, [-1, -2, 2, 10]),
+            (DARK, [-7, -8, 14, 9]),
+            (Rgba::opaque(0xE9D7A8), [-6, -7, 12, 7]),
+            (POLE, [-2, -3, 4, 2]),
+            (POLE, [-4, -5, 2, 2]),
+            (POLE, [-1, -6, 2, 2]),
+            (POLE, [2, -5, 2, 2]),
+        ]);
+    }
+
+    /// Пульт заводного котика. `left` — котик живёт слева от него.
+    pub fn clockwork(&mut self, left: bool, state: Clockwork) {
+        let light = match state {
+            Clockwork::Idle => FRAME,
+            Clockwork::Running => BIO,
+            Clockwork::Done => HAZARD,
+            Clockwork::Stuck => LAMP_OFF,
+        };
+        self.body([-5, -8, 10, 16], true, false);
+        self.parts(&[
+            (SCREEN, [-3, -6, 6, 5]),
+            (light, [-1, -5, 2, 3]),
+            (FRAME, [-3, 1, 6, 2]),
+            (INK, [-2, 2, 4, 1]),
+            (METAL_D, [-3, 5, 6, 1]),
+        ]);
+        // Ключик — с той стороны, где котика нет.
+        let x = if left { 5 } else { -7 };
+        if state == Clockwork::Running && self.time % 0.4 < 0.2 {
+            self.part([x, -1, 2, 2], HAZARD);
+        } else {
+            self.part([x, -2, 2, 4], HAZARD);
+        }
+    }
+
+    /// Заводной котик, `(x, y)` — где он стоит. `wound` — заведён: ключик крутится.
+    pub fn clockwork_cat(&mut self, (x, y): (f64, f64), left: bool, wound: bool) {
+        let bob = if wound && self.time % 0.25 < 0.125 {
+            1.
+        } else {
+            0.
+        };
+        let turned = wound && self.time % 0.4 < 0.2;
+        for (row, line) in CAT.iter().enumerate() {
+            let line = match row {
+                4..=6 if turned => KEY_TURNED[row - 4],
+                _ => line,
+            };
+            for (column, letter) in line.bytes().enumerate() {
+                let color = match letter {
+                    b'o' => FRAME,
+                    b'b' => METAL,
+                    b'h' => METAL_HI,
+                    b'd' => METAL_D,
+                    b'e' | b'w' => SCREEN,
+                    b'n' => Rgba::opaque(0xF2B8A0),
+                    b'k' => HAZARD,
+                    _ => continue,
+                };
+                let column = if left { 11 - column } else { column };
+                let (x, y) = (x - 6. + column as f64, y - 12. - bob + row as f64);
+                self.rect(x, y, 1., 1., color);
+            }
+        }
+    }
+
+    pub(super) fn clockwork_icon(&mut self) {
+        self.body([-8, -8, 6, 16], true, false);
+        self.parts(&[
+            (SCREEN, [-7, -6, 4, 4]),
+            (BIO, [-6, -5, 2, 2]),
+            (INK, [-7, 1, 4, 1]),
+        ]);
+        self.clockwork_cat((3., 8.), false, false);
+    }
+}
+
+const POLE: Rgba = Rgba::opaque(0x8E623E);
+const INK: Rgba = Rgba::opaque(0xFFE7A0);
+
+/// Заводной котик 12 × 12, смотрит вправо: рама, эмаль, блик, тень, глаз, нос, ключик, колёса.
+const CAT: [&str; 12] = [
+    "....o.....o.",
+    "...obo...obo",
+    "...obboooobo",
+    "...obhhhhbbo",
+    "k..obebbbebo",
+    "kk.obbbnbbbo",
+    "koooobbbbbo.",
+    ".obhhbooooo.",
+    ".obbbbbbbdo.",
+    ".obbbbbbbdo.",
+    "..owwoowwo..",
+    "...ww..ww...",
+];
+/// Ряды 4–6, когда ключик повернулся.
+const KEY_TURNED: [&str; 3] = ["...obebbbebo", "kkkobbbnbbbo", ".oooobbbbbo."];

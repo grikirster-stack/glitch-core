@@ -12,11 +12,11 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
     cells::Cells,
-    math::{round, Vec2},
+    math::{round, sin, Vec2},
     pixels::Image,
     terrain::{
         tile::{FOLIAGE, LEAVES},
-        wave, Biome,
+        Biome,
     },
     worldgen::{Liana, PlantKind},
 };
@@ -298,14 +298,6 @@ impl Brush<'_> {
         self.rect(x - 2., y - 1., 3., 1., petal);
         self.rect(x - 1., y, 1., 1., petal);
         self.rect(x - 1., y - 1., 1., 1., heart);
-    }
-}
-
-fn sin(angle: f64) -> f64 {
-    if angle < 0. {
-        -wave(-angle)
-    } else {
-        wave(angle)
     }
 }
 

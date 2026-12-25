@@ -42,7 +42,7 @@ fn every_item_but_a_machine_has_the_icon_checked_against_godot() {
     let icons: Vec<Picture> = (1..Item::COUNT as u16)
         .map(|id| (Item(id), catalog.item(Item(id))))
         .filter(|(_, def)| !def.legacy && !matches!(def.place, Place::Machine(_)))
-        .map(|(item, def)| icon(&atlas, item, def).expect(def.name))
+        .map(|(item, def)| icon(&atlas, &catalog, item).expect(def.name))
         .collect();
     assert_eq!(icons.len(), 113);
     assert_eq!(fingerprint(&icons), ICONS);

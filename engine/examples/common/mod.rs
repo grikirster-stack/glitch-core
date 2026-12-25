@@ -1,7 +1,11 @@
 //! Чтение записей engine/tools/draw_recorder.gd: картинки и команды рисования игры.
+// Каждая проверка берёт отсюда своё.
+#![allow(dead_code)]
+
 use mur_glitch_core::{
     canvas::{Canvas, Draw, Rect},
     catalog::Rgba,
+    math::Vec2,
     pixels::Image,
 };
 use std::{fmt::Debug, rc::Rc};
@@ -58,9 +62,22 @@ impl Recording {
         f64::from_le_bytes(self.bytes())
     }
 
+    /// `put_utf8_string`: длина и байты.
+    pub fn text(&mut self) -> String {
+        let length = u32::from_le_bytes(self.bytes()) as usize;
+        let text = self.data[self.at..][..length].to_vec();
+        self.at += length;
+        String::from_utf8(text).unwrap()
+    }
+
     pub fn color(&mut self) -> Rgba {
         let [r, g, b, a] = std::array::from_fn(|_| self.f32());
         Rgba { r, g, b, a }
+    }
+
+    fn point(&mut self) -> Vec2 {
+        let [x, y] = std::array::from_fn(|_| self.f32());
+        Vec2 { x, y }
     }
 
     fn rect(&mut self) -> Rect {
@@ -74,7 +91,7 @@ impl Recording {
         for i in 0..count.max(actual.list.len()) {
             let expected = (i < count).then(|| match self.u8() {
                 0 => Draw::Rect(self.rect(), self.color()),
-                _ => {
+                1 => {
                     let number = usize::from(self.u16());
                     let image = self.images[number].clone();
                     let (to, from) = (self.rect(), self.rect());
@@ -85,6 +102,19 @@ impl Recording {
                         tint: self.color(),
                     }
                 }
+                2 => Draw::Line {
+                    from: self.point(),
+                    to: self.point(),
+                    width: self.f32(),
+                    color: self.color(),
+                },
+                3 => Draw::Circle {
+                    center: self.point(),
+                    radius: self.f32(),
+                    color: self.color(),
+                },
+                4 => Draw::Triangle(std::array::from_fn(|_| self.point()), self.color()),
+                other => panic!("незнакомая команда {other}"),
             });
             let ours = actual.list.get(i);
             if expected.as_ref() != ours {

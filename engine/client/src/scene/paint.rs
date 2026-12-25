@@ -205,6 +205,21 @@ impl Canvas<'_> {
                     from,
                     tint,
                 } => self.picture(image, *to, *from, bytes(*tint), corner),
+                _ => self.shape(draw, corner),
+            }
+        }
+    }
+
+    /// Линия, круг, треугольник: точку красим, если внутри её середина.
+    fn shape(&mut self, draw: &Draw, (left, top): (i32, i32)) {
+        let area = draw.bounds();
+        for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(FRAME.1) {
+            for u in edge(area.x, left).max(0)..edge(area.right(), left).min(FRAME.0) {
+                let middle = |place: i32| place as f32 + 0.5;
+                if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
+                    let [r, g, b, a] = bytes(ink);
+                    self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
+                }
             }
         }
     }
