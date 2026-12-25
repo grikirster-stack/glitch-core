@@ -23,6 +23,8 @@ const NOTE_OUT: Color = Color(0.8, 0.92, 1.0)
 const HISS_EVERY: float = 0.45
 ## Самый длинный фитиль в записи сети: байт — десятые доли секунды.
 const NET_FUSE_MAX: float = 25.5
+## Догоревший фитиль, чья очередь ещё не подошла (Blast.take_turn): тлеет до следующего кадра.
+const WAIT_TURN: float = 0.001
 ## Загрузка мира: столько секунд заряд ждёт, пока лучи перестроятся. Луч, который светил в него
 ## и до сохранения, — не новый: фитиль он уже поджигал (или его потушили, или здесь нельзя).
 const BEAM_SETTLE: float = 1.0
@@ -118,7 +120,10 @@ func _process(delta: float) -> void:
 	if lit():
 		fuse_left -= delta
 		if fuse_left <= 0.0:
-			explode(true)
+			if Blast.take_turn(atomic()):
+				explode(true)
+			else:
+				fuse_left = WAIT_TURN
 
 
 ## Поджечь фитиль на time секунд (меньше нуля — на обычный срок). uid — кто поджёг. Итог —
@@ -172,14 +177,9 @@ func explode(paced: bool = false) -> void:
 	# Редактор карты: взрыв — шаг отмены, мир до него запоминаем целиком.
 	if Game.editing and is_instance_valid(MapEditor.instance):
 		MapEditor.instance.note_blast(self)
-	_destroyed = true
-	fuse_left = 0.0
-	destroyed.emit(self)
-	if World.machines.get(cell) == self:
-		World.machines.erase(cell)
+	_leave_world()
 	if World.beams != null:
 		World.beams.note_machines()
-	queue_free()
 	# Ловушка у копилки (ADR-034): кого датчик «ЧУЖОЙ» хозяина видел, пока горел фитиль от луча,
 	# тому двор закрыт до рассвета — достанет его волна или нет. Иначе налётчик слышал шипение и
 	# отбегал: датчик видит на 8 клеток, а волна динамита достаёт на 5,6.
@@ -189,6 +189,23 @@ func explode(paced: bool = false) -> void:
 		Blast.detonate_paced(cell, radius(), uid)
 	else:
 		Blast.detonate(cell, radius(), atomic(), uid)
+
+
+## Сгореть в чужом взрыве без своего: лишняя бомба большого склада (Blast.surplus). Лучи
+## пересчитывает тот, кто зовёт, — один раз на весь склад.
+func burn_up() -> void:
+	if Net.is_authority() and not _destroyed:
+		_leave_world()
+
+
+## Заряда больше нет: клетка свободна.
+func _leave_world() -> void:
+	_destroyed = true
+	fuse_left = 0.0
+	destroyed.emit(self)
+	if World.machines.get(cell) == self:
+		World.machines.erase(cell)
+	queue_free()
 
 
 ## E: одно нажатие — одно действие (держать E не тушит только что зажжённый фитиль).
