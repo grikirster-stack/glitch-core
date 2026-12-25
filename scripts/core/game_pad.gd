@@ -333,12 +333,12 @@ static func _assist(from: Vector2, dir: Vector2) -> Vector2:
 	return best
 
 
-## Подсказка с клавишами в квадратных скобках — с кнопками геймпада: «[E] — открыть» →
-## «[X] — открыть»; кнопки мыши — курками: «ПКМ — поставить» → «LT — поставить». Клавиши, у
+## Строка с клавишами — с кнопками геймпада: «[E] — открыть» → «[X] — открыть», «нажми E» →
+## «нажми X» (KeyWords); кнопки мыши — курками: «ПКМ — поставить» → «LT — поставить». Клавиши, у
 ## которых кнопки нет, остаются. Зовут один раз — там, где строку показывают (плашка HUD,
 ## HUD.device_words): второй проход сделал бы из «[X]» бывшей E «[R3]».
 static func relabel(text: String) -> String:
-	text = _mouse_words(text)
+	text = KeyWords.swap(_mouse_words(text), LABELS, Tr.s("левый стик"))
 	if not text.contains("["):
 		return text
 	var re: RegEx = RegEx.create_from_string("\\[([^\\[\\]]{1,12})\\]")

@@ -2883,8 +2883,8 @@ func _about_lines(id: int) -> Array:
 	var out: Array = []
 	var about: String = ItemNotes.about(id)
 	if about != "":
-		out.append(_line(about, C_ABOUT))
-	var where: String = ItemNotes.source(id)
+		out.append(_line(HUD.device_words(about), C_ABOUT))
+	var where: String = HUD.device_words(ItemNotes.source(id))
 	if where != "":
 		out.append(_line(Tr.s("Где взять: %s") % where, C_DIM))
 	var goal: String = _ingredient_goal(id)
@@ -2911,7 +2911,7 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	# стекло», а для чего она, было неизвестно, пока не сделаешь.
 	var about: String = ItemNotes.about(out_id)
 	if about != "":
-		out.append(_line(about, C_ABOUT))
+		out.append(_line(HUD.device_words(about), C_ABOUT))
 	if bool(rec.get("free", false)):
 		out.append(_line(Tr.s("Мастерская: бери сколько нужно."), C_DIM))
 		out.append(_line(tr("%s — стопка сразу в рюкзаке.") % (tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")), C_OK))
@@ -2933,7 +2933,7 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 			continue
 		# Чего не хватает — тут же, как это добыть: раньше подсказка называла нехватку, а где
 		# взять слиток или цветок, надо было искать в журнале.
-		var how: String = ItemNotes.how_to_get(int(id))
+		var how: String = HUD.device_words(ItemNotes.how_to_get(int(id)))
 		if how != "":
 			out.append(_line(how, C_DIM, IDs.I.NONE, TIP_ICON_PAD))
 		else:
@@ -3139,7 +3139,7 @@ func _lack_how(rec: Dictionary) -> String:
 	for id in rec["in"].keys():
 		if _have(id) >= int(rec["in"][id]):
 			continue
-		var how: String = ItemNotes.how_to_get(int(id))
+		var how: String = HUD.device_words(ItemNotes.how_to_get(int(id)))
 		if how == "":
 			return ""
 		if miss.size() == 1:

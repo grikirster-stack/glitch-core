@@ -541,7 +541,8 @@ func _draw_info(font: Font, v) -> void:
 	draw_string(font, plate.position + Vector2(64, 46), say, HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 76.0, fs,
 			C_WARN if note != "" else (CityShop.RARE_COLOR if rare else C_TEXT))
 	var keys: String = tr("Тап по планете или ◀ ▶ — смотреть миры   × — закрыть") if UI.touch_on \
-			else tr("A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть")
+			else (tr("◀ ▶ — смотреть миры   A — летим туда   B — закрыть") if GamePad.active
+			else HUD.device_words(tr("A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть")))
 	draw_string(font, Vector2(0, float(lay["keys"]) + fs), keys, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, C_DIM)
 
 
