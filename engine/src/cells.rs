@@ -1,0 +1,276 @@
+//! Клетки мира: порода, вода и лава. Правила `set_tile` и разделов «ВОДА» и «ЛАВА»
+//! из scripts/autoload/world.gd без рисования, звука и сети.
+//! Порядок очередей повторяет игру: от него зависит, куда уйдёт каждая порция.
+
+mod lava;
+mod water;
+
+use crate::terrain::{tile::*, HEIGHT, WIDTH};
+use alloc::{boxed::Box, vec, vec::Vec};
+
+pub use lava::LAVA_FULL;
+pub use water::{VISIBLE, WATER_FULL};
+
+const AREA: usize = WIDTH * HEIGHT;
+/// Шагов по 1/60 секунды между пересчётами: `FLUID_STEP` 0,05 с и `LAVA_STEP` 0,3 с.
+const WATER_STEPS: u32 = 3;
+const LAVA_STEPS: u32 = 18;
+
+/// Проходимые тайлы из `DB.TILES`: воздух, листья, вода, лава, ствол, открытый шлюз,
+/// решётка, две открытые двери, листва и гирлянда. Остальные номера до 60 твёрдые.
+const PASSABLE: [usize; 11] = [0, 7, 13, 14, 26, 29, 30, 33, 45, 53, 56];
+
+/// Твёрдость тайлов. Свои блоки мира сервера могут её менять.
+pub const SOLID: [bool; 256] = {
+    let mut table = [false; 256];
+    let mut tile = 0;
+    while tile <= 60 {
+        table[tile] = true;
+        tile += 1;
+    }
+    let mut k = 0;
+    while k < PASSABLE.len() {
+        table[PASSABLE[k]] = false;
+        k += 1;
+    }
+    table
+};
+
+type Dir = (i32, i32);
+const UP: Dir = (0, -1);
+const DOWN: Dir = (0, 1);
+const LEFT: Dir = (-1, 0);
+const RIGHT: Dir = (1, 0);
+
+/// Счётчики мира, по которым игра и сценарии судят о ходе симуляции.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    /// `fluid_ticks`: пересчётов воды с непустой очередью.
+    pub water_ticks: u32,
+    /// `fluid_steps`: пересчитано клеток воды.
+    pub water_steps: u32,
+    /// `fluid_scan_cells`: клеток просмотрено в поисках берегов.
+    pub scanned: u32,
+    /// `lava_ticks`: пересчётов лавы с непустой очередью.
+    pub lava_ticks: u32,
+    /// `lava_hisses`: клеток лавы стало твёрдыми.
+    pub cooled: u32,
+    /// `water_boiled`: порций воды ушло паром.
+    pub boiled: u32,
+}
+
+pub struct Cells {
+    tiles: Box<[u8]>,
+    water: Box<[u8]>,
+    lava: Box<[u8]>,
+    pub solid: [bool; 256],
+    pub stats: Stats,
+    water_queue: Queue,
+    lava_queue: Queue,
+    water_wait: u32,
+    lava_wait: u32,
+    // Буферы пересчёта живут вместе с миром, чтобы шаг не выделял память.
+    moved: Vec<u32>,
+    front: Vec<u32>,
+    seen: Marks,
+}
+
+impl Cells {
+    /// Мир сразу после генерации: водоёмы и лава полные. Вода над пустотой
+    /// ждёт пересчёта, лава стоит, пока её не потревожат.
+    pub fn new(tiles: Box<[u8]>) -> Self {
+        let water = tiles
+            .iter()
+            .map(|&t| if t == WATER { WATER_FULL } else { 0 })
+            .collect();
+        let mut cells = Self::with_water(tiles, water);
+        for i in 0..AREA {
+            let (x, y) = place(i);
+            let below = cells.tile(x, y + 1);
+            if cells.tiles[i] == WATER && below != WATER && !cells.solid[usize::from(below)] {
+                cells.water_queue.push(i);
+            }
+        }
+        cells
+    }
+
+    /// Мир из сохранения: уровни воды, её очередь и секунды с последнего такта
+    /// (`fluid`, `fluid_queue`, `fluid_timer`). Уровней лавы в файле нет,
+    /// каждая её клетка снова полная.
+    pub fn restore(tiles: Box<[u8]>, water: Box<[u8]>, queue: &[u32], timer: f64) -> Self {
+        let mut cells = Self::with_water(tiles, water);
+        cells.water_wait = ((timer * 60.0 + 0.5) as u32).min(WATER_STEPS - 1);
+        for &cell in queue {
+            if (cell as usize) < AREA {
+                cells.water_queue.push(cell as usize);
+            }
+        }
+        if cells.water_queue.is_empty() {
+            cells.wake_slopes();
+        }
+        cells
+    }
+
+    fn with_water(tiles: Box<[u8]>, water: Box<[u8]>) -> Self {
+        assert_eq!((tiles.len(), water.len()), (AREA, AREA));
+        let lava = tiles
+            .iter()
+            .map(|&t| if t == LAVA { LAVA_FULL } else { 0 })
+            .collect();
+        Self {
+            tiles,
+            water,
+            lava,
+            solid: SOLID,
+            stats: Stats::default(),
+            water_queue: Queue::new(),
+            lava_queue: Queue::new(),
+            water_wait: 0,
+            lava_wait: 0,
+            moved: Vec::new(),
+            front: Vec::new(),
+            seen: Marks::new(),
+        }
+    }
+
+    /// Один шаг симуляции, 1/60 секунды. В Godot таймеры сбрасываются без остатка,
+    /// и при другой частоте кадров жидкости текут медленнее. Эталон — 60 кадров.
+    pub fn step(&mut self) {
+        self.lava_wait += 1;
+        if self.lava_wait == LAVA_STEPS {
+            self.lava_wait = 0;
+            self.flow_lava();
+        }
+        self.water_wait += 1;
+        if self.water_wait == WATER_STEPS {
+            self.water_wait = 0;
+            self.flow_water();
+        }
+    }
+
+    pub fn tiles(&self) -> &[u8] {
+        &self.tiles
+    }
+
+    /// За боковыми краями и дном мира камень, над миром воздух.
+    pub fn tile(&self, x: i32, y: i32) -> u8 {
+        match cell(x, y) {
+            Some(i) => self.tiles[i],
+            None if y < 0 && (0..WIDTH as i32).contains(&x) => AIR,
+            None => BEDROCK,
+        }
+    }
+
+    /// Меняет клетку и будит соседние жидкости. Твёрдый блок вытесняет воду
+    /// к поверхности, новая вода и лава занимают клетку целиком.
+    pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
+        let Some(i) = cell(x, y) else { return };
+        let old = core::mem::replace(&mut self.tiles[i], tile);
+        let hard = self.solid[usize::from(tile)];
+        if tile != LAVA {
+            self.lava[i] = 0;
+        } else if self.lava[i] == 0 {
+            self.lava[i] = LAVA_FULL;
+        }
+        self.wake_lava(i);
+        if old == LAVA && hard {
+            self.stats.cooled += 1;
+        }
+        if tile != WATER {
+            let pushed = core::mem::take(&mut self.water[i]);
+            if hard {
+                self.push_water_out(i, i32::from(pushed));
+            }
+        } else if self.water[i] < VISIBLE {
+            self.water[i] = WATER_FULL;
+        }
+        self.wake_water(i, [LEFT, RIGHT, UP, DOWN]);
+    }
+}
+
+/// Клетки, ждущие пересчёта, по порядку и без повторов.
+struct Queue {
+    cells: Vec<u32>,
+    waiting: Box<[bool]>,
+    spare: Vec<u32>,
+}
+
+impl Queue {
+    fn new() -> Self {
+        Self {
+            cells: Vec::new(),
+            waiting: vec![false; AREA].into_boxed_slice(),
+            spare: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, i: usize) {
+        if !core::mem::replace(&mut self.waiting[i], true) {
+            self.cells.push(i as u32);
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+
+    /// Отдаёт накопленное. Клетка вернётся в очередь только после `release`.
+    fn take(&mut self) -> Vec<u32> {
+        core::mem::replace(&mut self.cells, core::mem::take(&mut self.spare))
+    }
+
+    fn release(&mut self, i: usize) {
+        self.waiting[i] = false;
+    }
+
+    fn recycle(&mut self, mut batch: Vec<u32>) {
+        batch.clear();
+        self.spare = batch;
+    }
+}
+
+/// Отметки «уже были здесь» для обходов. Новый обход не чистит всю карту.
+struct Marks {
+    stamps: Box<[u32]>,
+    now: u32,
+}
+
+impl Marks {
+    fn new() -> Self {
+        Self {
+            stamps: vec![0; AREA].into_boxed_slice(),
+            now: 0,
+        }
+    }
+
+    fn start(&mut self) {
+        self.now = self.now.wrapping_add(1);
+        if self.now == 0 {
+            self.stamps.fill(0);
+            self.now = 1;
+        }
+    }
+
+    fn has(&self, i: usize) -> bool {
+        self.stamps[i] == self.now
+    }
+
+    /// Возвращает `true` при первом посещении.
+    fn visit(&mut self, i: usize) -> bool {
+        core::mem::replace(&mut self.stamps[i], self.now) != self.now
+    }
+}
+
+fn cell(x: i32, y: i32) -> Option<usize> {
+    ((0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y))
+        .then(|| y as usize * WIDTH + x as usize)
+}
+
+fn place(i: usize) -> (i32, i32) {
+    ((i % WIDTH) as i32, (i / WIDTH) as i32)
+}
+
+fn near(i: usize, (dx, dy): Dir) -> Option<usize> {
+    let (x, y) = place(i);
+    cell(x + dx, y + dy)
+}

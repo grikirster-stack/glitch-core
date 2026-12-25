@@ -1,0 +1,172 @@
+//! Профиль игрока из версии на Godot: `profile.cfg`, правила `scripts/core/profile.gd`.
+//! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (ателье,
+//! схемы, перфокарты, «не слушать»), доступны через [`ConfigFile::get`].
+
+use crate::godot::{ConfigFile, Variant};
+use alloc::{borrow::ToOwned, string::String, vec::Vec};
+
+/// Котик по рисунку ребёнка: окрас «Пятныш», голова с ушками, рюкзачок.
+const DEFAULT_LOOK: u16 = 0x0240;
+const DEFAULT_PORT: u16 = 24642;
+const RECENT_IPS_MAX: usize = 8;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Profile {
+    /// Случайный номер игрока. Ноль — его ещё нет, нужно создать и записать.
+    pub uid: i64,
+    /// Ник без пробелов по краям. Правила и фильтр слов проверяет тот, кто его показывает.
+    pub nick: Option<String>,
+    /// Вид котика — окрас, голова, одёжка и рюкзак по четыре бита.
+    pub look: u16,
+    pub recent_ips: Vec<String>,
+    pub port: u16,
+
+    /// «Меньше глитча и мерцания».
+    pub less_glitch: bool,
+    /// Ноль — размер интерфейса не выбирали.
+    pub ui_scale: f64,
+    /// 6 или 10 ячеек. Ноль — не выбирали.
+    pub hotbar: u8,
+    /// От 0 (выключен) до 3.
+    pub sound: u8,
+    pub fatigue: bool,
+    pub auto_step: bool,
+    pub wheel_zoom: bool,
+    pub color_marks: bool,
+    pub playtest: bool,
+    /// Код языка. Пусто — не выбирали.
+    pub language: String,
+    /// Ноль — зум не меняли.
+    pub zoom: f64,
+
+    pub fish: i64,
+    /// Уровни навыков, упакованные `Skills.pack`.
+    pub skills: i64,
+    /// Купленные варианты вида, «часть:индекс».
+    pub owned: Vec<String>,
+    /// Пройденные главы кампании.
+    pub campaign_done: Vec<String>,
+    /// Лучший результат главы, от 0 до 3 звёзд.
+    pub stars: Vec<(String, u8)>,
+    pub jump_best: u16,
+    /// Найденные цвета луча, бит `1 << маска`.
+    pub colors_seen: i64,
+}
+
+impl Profile {
+    /// Файл мог оборваться посреди записи. Тогда игра сначала пробует соседний
+    /// `profile.cfg.tmp`, а без него берёт из испорченного файла поля до места обрыва.
+    pub fn read(config: &ConfigFile) -> Self {
+        let int = |section, key| match config.get(section, key) {
+            Some(Variant::Int(value)) => Some(*value),
+            _ => None,
+        };
+        let flag = |section, key, default| match config.get(section, key) {
+            Some(Variant::Bool(value)) => *value,
+            _ => default,
+        };
+        let number = |section, key| match config.get(section, key) {
+            Some(value @ (Variant::Int(_) | Variant::Float(_))) => value.as_float(),
+            _ => None,
+        };
+        let text = |section, key| match config.get(section, key) {
+            Some(Variant::String(text)) => Some(text.as_str()),
+            _ => None,
+        };
+
+        let look = int("profile", "look").map_or(DEFAULT_LOOK, |value| value as u16);
+        let cats = config.get("profile", "cats").and_then(Variant::as_int);
+        let mut recent_ips = strings(config.get("net", "recent_ips"));
+        recent_ips.truncate(RECENT_IPS_MAX);
+        let stars = config
+            .get("campaign", "stars")
+            .and_then(Variant::as_dictionary);
+        Self {
+            uid: int("profile", "uid").unwrap_or(0),
+            nick: text("profile", "nick").map(|nick| nick.trim_matches(|c| c <= ' ').to_owned()),
+            look: if cats.unwrap_or(0) != 0 {
+                look
+            } else {
+                into_cat(look)
+            },
+            recent_ips,
+            port: int("net", "port")
+                .and_then(|port| u16::try_from(port).ok())
+                .filter(|&port| port > 0)
+                .unwrap_or(DEFAULT_PORT),
+
+            less_glitch: flag("access", "less_glitch", false),
+            ui_scale: number("access", "ui_scale").unwrap_or(0.0).max(0.0),
+            hotbar: match int("access", "hotbar") {
+                Some(1..8) => 6,
+                Some(8..) => 10,
+                _ => 0,
+            },
+            sound: int("access", "sound").unwrap_or(3).clamp(0, 3) as u8,
+            fatigue: flag("access", "fatigue", true),
+            auto_step: flag("access", "auto_step", true),
+            wheel_zoom: flag("access", "wheel_zoom", false),
+            color_marks: flag("access", "color_marks", false),
+            playtest: flag("access", "playtest", false),
+            language: text("ui", "language")
+                .unwrap_or("")
+                .chars()
+                .take(8)
+                .collect(),
+            zoom: number("view", "zoom").unwrap_or(0.0),
+
+            fish: int("wallet", "fish").unwrap_or(0).max(0),
+            skills: int("skills", "levels").unwrap_or(0),
+            owned: unique(strings(config.get("shop", "owned"))),
+            campaign_done: unique(strings(config.get("campaign", "done"))),
+            stars: stars.map_or(Vec::new(), |stars| {
+                let known = stars
+                    .0
+                    .iter()
+                    .filter_map(|(chapter, best)| match (chapter, best) {
+                        (Variant::String(chapter), Variant::Int(best)) => {
+                            Some((chapter.clone(), (*best).clamp(0, 3) as u8))
+                        }
+                        _ => None,
+                    });
+                known.collect()
+            }),
+            jump_best: int("play", "trampoline_best").unwrap_or(0).clamp(0, 999) as u16,
+            colors_seen: int("play", "colors_seen").unwrap_or(0),
+        }
+    }
+}
+
+/// До котиков герой ходил в скафандре. Он получает кошачью голову, остальное остаётся.
+fn into_cat(look: u16) -> u16 {
+    match look {
+        0 => DEFAULT_LOOK,
+        _ if (look >> 4) & 15 >= 4 => look,
+        _ => (look & !0x00f0) | 0x0040,
+    }
+}
+
+/// Список строк игра принимает в обоих видах — `PackedStringArray` и обычный массив.
+fn strings(value: Option<&Variant>) -> Vec<String> {
+    match value {
+        Some(Variant::PackedStringArray(items)) => items.clone(),
+        Some(Variant::Array(items)) => {
+            let known = items.iter().filter_map(|item| match item {
+                Variant::String(text) => Some(text.clone()),
+                _ => None,
+            });
+            known.collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn unique(items: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in items {
+        if !out.contains(&item) {
+            out.push(item);
+        }
+    }
+    out
+}
