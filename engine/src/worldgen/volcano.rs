@@ -1,10 +1,10 @@
 //! Вулкан Адского края: гора с лавовым озером в кратере недалеко от лагеря.
 
 use super::hidden::{Place, HALF as VILLAGE};
-use super::{Area, Cell, Sign, World, CAMP, SEA, W};
+use super::{Area, Cell, World, CAMP, SEA, W};
 use crate::hash;
 use crate::terrain::{tile::*, Biome};
-use alloc::{string::ToString, vec::Vec};
+use alloc::vec::Vec;
 
 const SALT: i64 = 0x564f_4c43;
 /// Полуширина горы, её высота и полуширина кромки кратера.
@@ -22,6 +22,9 @@ const SPAN: i32 = HALF + FOOT;
 /// От лагеря до середины горы.
 const FROM: i32 = 68;
 const TO: i32 = 270;
+/// Серных пятен на голых склонах, каждое два столбца на две клетки. Больше нельзя: гора
+/// у лагеря, и бомба стала бы выгоднее копания.
+const SULFUR_SPOTS: i32 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Volcano {
@@ -145,13 +148,19 @@ impl World {
 
     /// Насыпать гору не ниже природной земли, обложить кратер обсидианом и залить лавой.
     fn raise(&mut self, volcano: Volcano) {
+        let sulfur = self.sulfur_cells(volcano);
         for x in volcano.x - SPAN..=volcano.x + SPAN {
             let (was, top) = (self.top(x), volcano.top(x));
             if top >= was {
                 continue;
             }
             for y in top..was {
-                self.set(x, y, self.lava_rock(volcano, x, y, top));
+                let rock = if sulfur.contains(&Cell { x, y }) {
+                    SULFUR_ORE
+                } else {
+                    self.lava_rock(volcano, x, y, top)
+                };
+                self.set(x, y, rock);
             }
             if self.tile(x, was) == GRASS {
                 self.set(x, was, DIRT);
@@ -175,8 +184,25 @@ impl World {
         }
     }
 
-    /// Верх горы — голая скала с подтёками обсидиана, низ в траве. Внутри серные жилы,
-    /// под самым кратером кристаллы.
+    /// Серные пятна по очереди справа и слева от кратера, вдоль склона.
+    fn sulfur_cells(&self, volcano: Volcano) -> Vec<Cell> {
+        let part = |a: i32, b: i32, n: u32| (hash::vector3i(a, b, self.seed ^ SALT) % n) as i32;
+        let mut cells = Vec::new();
+        for spot in 0..SULFUR_SPOTS {
+            let side = if spot % 2 == 0 { 1 } else { -1 };
+            let from = RIM + 2 + spot / 2 * 6 + part(spot, 2000, 4);
+            let under = part(spot, 2001, 2);
+            for d in from..from + 2 {
+                let x = volcano.x + side * d;
+                let y = volcano.top(x) + under;
+                cells.extend([Cell { x, y }, Cell { x, y: y + 1 }]);
+            }
+        }
+        cells
+    }
+
+    /// Верх горы — голая скала с подтёками обсидиана, низ в траве. Под самым кратером
+    /// кристаллы.
     fn lava_rock(&self, volcano: Volcano, x: i32, y: i32, top: i32) -> u8 {
         let Volcano { peak, base, .. } = volcano;
         let part = |a: i32, b: i32| hash::vector3i(a, b, self.seed ^ SALT) % 100;
@@ -191,8 +217,6 @@ impl World {
             {
                 CRYSTAL_ORE
             }
-            // Сера лежит пятнами две на две клетки.
-            _ if part(x / 2, 1000 + y / 2) < if bare { 9 } else { 4 } => SULFUR_ORE,
             _ => STONE,
         }
     }
@@ -214,15 +238,11 @@ impl World {
         } else {
             (CAMP - distance, "← Вулкан")
         };
-        self.place_sign(Sign {
-            cell: Cell {
-                x,
-                y: self.top(x) - 1,
-            },
-            title: title.to_string(),
-            notice: "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, \
-                     а в них обсидиан и сера"
-                .to_string(),
-        });
+        self.place_way_sign(
+            x,
+            title,
+            "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, \
+             а в них обсидиан и сера",
+        );
     }
 }

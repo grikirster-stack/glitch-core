@@ -142,11 +142,13 @@ def test(adb):
     for biome in range(1, 5):
         check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
 
-    world = press(400, y=120)
+    world = press(300, y=120)
     check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
     press(542)
     check(press(320, y=60)["water"] == world["water"] + 8, "Ведро не вылило воду")
-    check(press(98, 300)["x"] > world["x"], "Камера не идёт вправо")
+    check(press(98, 300)["x"] > world["x"] + 8, "Котик не идёт вправо")
+    check(press(602, 260)["y"] < world["y"], "Котик не прыгнул")
+    time.sleep(1)
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
     resume(saved)

@@ -6,10 +6,9 @@ mod atlas;
 mod render;
 mod scene;
 
-use mur_glitch_core::art::{Atlas, Style};
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::terrain::{Biome, Terrain};
-use scene::Scene;
+use scene::{Gallery, Scene};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
@@ -32,6 +31,7 @@ pub enum Action {
     Atlas,
     Up,
     Down,
+    Sprint,
     Enter,
 }
 
@@ -60,8 +60,8 @@ pub struct App {
     map: Option<Terrain>,
     /// Мир, открытый с карты атласа. Закроется — вернёмся к той же карте.
     scene: Option<Box<Scene>>,
-    /// Картинки тайлов рисуются один раз, при первом входе в мир.
-    pictures: Option<Rc<Atlas>>,
+    /// Рисуется один раз, при первом входе в мир.
+    gallery: Option<Rc<Gallery>>,
     slot: PathBuf,
     keys: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
@@ -88,7 +88,7 @@ impl App {
             world,
             map: None,
             scene: None,
-            pictures: None,
+            gallery: None,
             slot,
             keys: [false; ACTIONS],
             touches: BTreeMap::new(),
@@ -119,9 +119,6 @@ impl App {
         self.touches.clear();
         self.jump = false;
         self.remainder = 0;
-        if let Some(scene) = &mut self.scene {
-            scene.cancel();
-        }
         self.save()
     }
 
@@ -139,14 +136,12 @@ impl App {
         self.remainder = 0;
     }
 
-    /// Открывает мир с карты атласа. Без клетки — у лагеря, где начинает герой.
+    /// Открывает край с карты атласа, герой встаёт у этой клетки. Без неё — в лагере.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let Some(map) = &self.map else { return };
         let (seed, biome) = (map.seed, map.biome);
-        let pictures = self
-            .pictures
-            .get_or_insert_with(|| Rc::new(Atlas::new(&[Style::default(); 8])));
-        self.scene = Some(Box::new(Scene::new(pictures.clone(), seed, biome, cell)));
+        let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
+        self.scene = Some(Box::new(Scene::new(gallery.clone(), seed, biome, cell)));
         self.change_screen();
     }
 
@@ -204,7 +199,12 @@ impl App {
                 let status = if self.save().is_ok() { "OK" } else { "!" };
                 self.notice = Some((status, self.world.tick.saturating_add(90)));
             }
-            Action::Left | Action::Right | Action::Up | Action::Down | Action::Enter => (),
+            Action::Left
+            | Action::Right
+            | Action::Up
+            | Action::Down
+            | Action::Sprint
+            | Action::Enter => (),
         }
     }
 
@@ -221,24 +221,17 @@ impl App {
 
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
         if !down {
-            if let (Some(Touch::Field), Some(scene)) = (self.touches.remove(&id), &mut self.scene) {
-                scene.release(id);
-            }
+            self.touches.remove(&id);
             return;
         }
         if self.touches.get(&id) == Some(&Touch::Blocked) {
             return;
         }
         let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
-        if let (Some(Touch::Field), Some(scene)) = (self.touches.get(&id), &mut self.scene) {
-            scene.press(id, x, y); // Палец ведёт камеру и над кнопками.
-            return;
-        }
         let button = BUTTONS
             .iter()
             .filter(|(action, _, _)| match action {
-                Action::Left | Action::Right | Action::Place => true,
-                Action::Jump => self.scene.is_none(),
+                Action::Left | Action::Right | Action::Place | Action::Jump => true,
                 Action::Dig | Action::Atlas => self.map.is_none() || self.scene.is_some(),
                 _ => self.map.is_none(),
             })
@@ -250,8 +243,9 @@ impl App {
                 self.trigger(action);
             }
         } else if let Some(scene) = &mut self.scene {
-            if in_view {
-                scene.press(id, x, y);
+            // Палец, который ведут по миру, не копает цепочку клеток.
+            if in_view && previous.is_none() {
+                scene.tap(x, y);
             }
         } else if let Some(row) = atlas::row_at(y).filter(|_| self.map.is_some() && in_view) {
             self.enter(Some((x, row)));
