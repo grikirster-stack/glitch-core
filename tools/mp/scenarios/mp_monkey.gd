@@ -3,6 +3,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## случайные шаги, что у monkey_play), а хост раздаёт ему случайные вещи и носит по двору, где стоит по
 ## одной постройке каждого вида. После этого у хоста и клиента должны сойтись постройки, рюкзак и клетки
 ## двора, а окна — закрываться. Любая ошибка скрипта роняет прогон.
+## mp_monkey_server — то же на выделенном сервере, и клиентов двое: так играют в четырёх мирах.
 ##
 ## Долгая проба руками: -- --mp-scenario=mp_monkey --seed=7 --fuzz-ops=2000
 
@@ -30,10 +31,10 @@ func _steps() -> int:
 func run_host() -> void:
 	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
 	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
-	var p0: Player = hero_of(0)
 	var spot: Vector2i = flat_cell()
-	if p0 == null or spot.x < 0:
-		ok("прокси клиента и ровная площадка есть", false)
+	var heroes: Array = range(clients).map(func(i: int) -> Player: return hero_of(i))
+	if heroes.has(null) or spot.x < 0:
+		ok("прокси клиентов и ровная площадка есть", false)
 		await barrier("yard")
 		await barrier("played")
 		await barrier("done")
@@ -43,39 +44,55 @@ func run_host() -> void:
 	player.invuln = 1.0e9
 	var hands: ScenarioBase = _monkey()
 	hands._yard()
-	hands.player = p0
-	hands._new_hands()
-	await teleport_proxy(p0, World.cell_to_world(spot))
+	for p: Player in heroes:
+		hands.player = p
+		hands._new_hands()
+		await teleport_proxy(p, World.cell_to_world(spot))
 	var steps: int = _steps()
 	share_put("plan", {"steps": steps, "seed": _rng.seed})
 	await barrier("yard")
-	var before: Dictionary = _state(p0)
+	var before: Array = heroes.map(_state)
 	var t0: float = now()
-	while share_get("played") == null and now() - t0 < 60.0 + steps * 1.5:
-		await wait(_rng.randf_range(0.4, 1.5))
-		_carry(p0, hands)
+	while now() - t0 < 60.0 + steps * 1.5 and range(clients).any(func(i: int) -> bool: return share_get("played%d" % i) == null):
+		await wait(_rng.randf_range(0.4, 1.5) / clients)
+		_carry(heroes[_rng.randi_range(0, clients - 1)], hands)
 	await barrier("played", -1, 60.0)
-	p0.invuln = 1.0e9
-	await wait_until(func() -> bool: return not p0.dead, 20.0)
-	if p0.house == null:
-		await teleport_proxy(p0, World.cell_to_world(spot))
+	for p: Player in heroes:
+		if not is_instance_valid(p):
+			continue
+		p.invuln = 1.0e9
+		await wait_until(func() -> bool: return not p.dead, 20.0)
+		if p.house == null:
+			await teleport_proxy(p, World.cell_to_world(spot))
 	share_put("spot", [spot.x, spot.y])
-	var why: Array = ["клиент не прислал"]
-	var same: bool = await wait_until(func() -> bool:
-		var theirs = share_get("client")
-		if not (theirs is Dictionary):
-			return false
-		why.assign(_differs(_state(p0), theirs))
-		return why.is_empty(), SETTLE)
-	ok("у хоста и клиента один мир: постройки, рюкзак, клетки двора", same, "; ".join(why))
-	var after: Dictionary = _state(p0)
-	for part in after:
-		print("  %s: сверено %d, за игру сменилось %d" % [part, after[part].size(), _changed(before[part], after[part])])
+	for i in clients:
+		await _compare(i, heroes[i], before[i])
 	share_put("compared", true)
 	await barrier("done", -1, 60.0)
-	share_clear(["plan", "played", "spot", "client", "compared"])
+	var keys: Array = ["plan", "spot", "compared"]
+	for i in clients:
+		keys.append_array(["played%d" % i, "client%d" % i])
+	share_clear(keys)
 	hands.queue_free()
 	finish()
+
+
+## Мир у хоста и у клиента i: ждём, пока последние записи дойдут, и сверяем.
+func _compare(i: int, hero: Player, before: Dictionary) -> void:
+	if not is_instance_valid(hero):
+		ok("c%d: герой клиента на месте" % i, false)
+		return
+	var why: Array = ["клиент не прислал"]
+	var same: bool = await wait_until(func() -> bool:
+		var theirs = share_get("client%d" % i)
+		if not (theirs is Dictionary):
+			return false
+		why.assign(_differs(_state(hero), theirs))
+		return why.is_empty(), SETTLE)
+	ok("c%d: у хоста и клиента один мир: постройки, рюкзак, клетки двора" % i, same, "; ".join(why))
+	var after: Dictionary = _state(hero)
+	for part in after:
+		print("  c%d %s: сверено %d, за игру сменилось %d" % [i, part, after[part].size(), _changed(before[part], after[part])])
 
 
 ## Хост между делом: перенести котика к случайной постройке, дать вещей, сменить время суток.
@@ -97,17 +114,17 @@ func _carry(p0: Player, hands: ScenarioBase) -> void:
 
 # ------------------------------------------------------------------ КЛИЕНТ
 
-func run_client(_i: int) -> void:
+func run_client(i: int) -> void:
 	await barrier("yard")
 	var plan = share_get("plan")
 	if not (plan is Dictionary):
-		ok("c0: план получен", false)
+		ok("c%d: план получен" % i, false)
 		await barrier("played")
 		await barrier("done")
 		finish()
 		return
 	var hands: ScenarioBase = _monkey()
-	hands.rng.seed = int(plan["seed"]) + 1
+	hands.rng.seed = int(plan["seed"]) + 1 + i
 	for step in int(plan["steps"]):
 		hands.trail.append("%d %s" % [step, await hands._one_step()])
 		if hands.trail.size() > 12:
@@ -125,15 +142,15 @@ func run_client(_i: int) -> void:
 		await hands._key(KEY_ESCAPE)
 	if UI.blocking():
 		hands._mark("окно закрывается", "десять Esc не помогли: %s" % hands._windows())
-	share_put("played", true)
-	await barrier("played", -1, 60.0)
+	share_put("played%d" % i, true)
+	await barrier("played", -1, 60.0 + int(plan["steps"]))
 	await wait_until(func() -> bool: return share_get("spot") != null, 40.0)
 	var t0: float = now()
-	while share_get("compared") == null and now() - t0 < SETTLE + 10.0:
-		share_put("client", _state(player))
+	while share_get("compared") == null and now() - t0 < SETTLE * clients + 10.0:
+		share_put("client%d" % i, _state(player))
 		await wait(0.5)
 	for label in ["в игре", "пауза без окна", "окно закрывается", "котик на месте", "рюкзак цел"]:
-		ok("c0: за %d шагов: %s" % [int(plan["steps"]), label], not hands.bad.has(label), str(hands.bad.get(label, "")))
+		ok("c%d: за %d шагов: %s" % [i, int(plan["steps"]), label], not hands.bad.has(label), str(hands.bad.get(label, "")))
 	print("  действий по видам: %s" % str(hands.done_kinds))
 	hands.queue_free()
 	await barrier("done", -1, 60.0)
