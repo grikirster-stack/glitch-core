@@ -141,6 +141,8 @@ var board_cell: Vector2i = Vector2i(-1, -1)
 var cargo_need: Dictionary = {}
 var cargo_have: Dictionary = {}
 var cargo_ready: bool = false
+## Смена, в которую груз уже докупали за рыбки (CargoBuy): одна посылка за смену на мир.
+var bought_day: int = -1
 ## Котолёт: клетка над серединой площадки (низ корпуса — верх этой клетки + 1). −1 — нет.
 var rocket_cell: Vector2i = Vector2i(-1, -1)
 ## Сборка 0..1 (анимация ступеней).
@@ -296,6 +298,7 @@ func reset_world() -> void:
 	cargo_need = {}
 	cargo_have = {}
 	cargo_ready = false
+	bought_day = -1
 	rocket_cell = Vector2i(-1, -1)
 	rocket_build = 0.0
 	loaded_for = ""
@@ -622,6 +625,15 @@ func _cargo_waits() -> bool:
 		if short > 0 and _in_bag(int(id)) >= short:
 			return true
 	return false
+
+
+## Сколько секунд игры не росла ни одна недобранная строка груза. Под землёй — ноль: спустившегося за рудой
+## к доске не зовём.
+func _cargo_idle() -> float:
+	var here: Vector2i = World.world_to_cell(Game.player.global_position)
+	if here.y - World.surface[clampi(here.x, 0, World.W - 1)] > CARGO_REMIND_DEEP:
+		return 0.0
+	return Game.game_time - _cargo_moved
 
 
 ## Что из рюкзака положить на склад: «Уголь ×20, Бревно ×19» — сначала то, чего хватает на всю
@@ -2064,7 +2076,8 @@ func card(always: bool = false) -> Dictionary:
 				if not farm_step.is_empty():
 					return farm_step
 				if not _cargo_waits():
-					return _cargo_card(pick, title)
+					var parcel: Dictionary = CargoBuy.card(self, pick, _cargo_idle(), title)
+					return parcel if not parcel.is_empty() else _cargo_card(pick, title)
 		var bag: String = _cargo_in_bag()
 		# Порт созвездия: это не стройка котолёта, а билет на готовый рейс.
 		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",   # i18n: таблица
@@ -2975,7 +2988,7 @@ func state_dict() -> Dictionary:
 			"ab": aboard_n, "al": alive_n, "wait": waiting_for, "vd": village_done, "fn": flights,
 			"fu": snappedf(fuel, 0.01), "fg": fueling, "fp": fuel_paused, "hp": roundf(rocket_hp),
 			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for, "lk": planet_locked(),
-			"ln": _links_wire(), "pt": port_mode(), "hd": hold.wire()}
+			"ln": _links_wire(), "pt": port_mode(), "hd": hold.wire(), "bd": bought_day}
 
 
 ## Соседние миры для кадра ROCKET: [[имя, название, биом, почему нельзя, сосед, чего он ждёт], …];
@@ -3062,6 +3075,7 @@ func apply_state(d: Dictionary) -> void:
 		for k in hv:
 			cargo_have[int(k)] = int(hv[k])
 	cargo_ready = bool(d.get("ready", false))
+	bought_day = int(d.get("bd", -1))
 	var rc: Vector2i = d.get("rc", Vector2i(-1, -1))
 	if rc != rocket_cell:
 		rocket_cell = rc
@@ -3223,6 +3237,8 @@ func save_state() -> Dictionary:
 	var d: Dictionary = {"biome": biome, "visited": Array(visited), "home_seed": home_seed, "flights": flights,
 			"intro_done": intro_done, "target": target, "rocket_cell": rocket_cell, "rocket_build": rocket_build,
 			"fuel": fuel, "rocket_hp": rocket_hp, "loaded_for": loaded_for}
+	if bought_day >= 0:
+		d["bought_day"] = bought_day
 	# Ключ есть только у котолёта с оплаченным «обратно» (созвездие): обычные файлы не растут.
 	if free_leg:
 		d["free_leg"] = true
@@ -3255,6 +3271,7 @@ func load_state(d: Dictionary) -> void:
 	rocket_hp = float(d.get("rocket_hp", ROCKET_HP))
 	loaded_for = String(d.get("loaded_for", ""))
 	free_leg = bool(d.get("free_leg", false))
+	bought_day = int(d.get("bought_day", -1))
 	hold.load_rows(d.get("holds", []))
 	_sync_rocket_node()
 	_tick_t = 0.0

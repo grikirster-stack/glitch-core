@@ -10709,6 +10709,7 @@ msgid "На могилке %s уже полно цветов."
 msgstr "La tumbita de %s ya tiene muchas flores."
 
 #: scripts/entities/player.gd
+#: scripts/world/cargo_buy.gd
 msgid "Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы"
 msgstr "Faltan peces: necesitas {need}, tienes {have}. Los peces se consiguen con las tareas de los gatitos, la pesca y los amaneceres"
 
@@ -10839,6 +10840,11 @@ msgstr "¡Plantado! El brote tomó tu ADN, {colors}: crecerá según tu parche."
 #: scripts/entities/player.gd
 msgid "Посажено! Росток вырастет в дерево."
 msgstr "¡Plantado! El brote crecerá hasta ser un árbol."
+
+#: scripts/entities/player.gd
+#: scripts/world/cargo_buy.gd
+msgid "Посылка не вышла — рыбки вернулись"
+msgstr "El paquete no salió: tus peces volvieron"
 
 #: scripts/entities/player.gd
 msgid "Прокат забрал %s: срок не оплачен"
@@ -22793,6 +22799,10 @@ msgid "Маршрут открыт. %s"
 msgstr "Ruta abierta. %s"
 
 #: scripts/ui/storage_panel.gd
+msgid "Нажми ещё раз — придёт %s за %s"
+msgstr "Pulsa otra vez: llegará %s por %s"
+
+#: scripts/ui/storage_panel.gd
 msgid "ОТДАТЬ БИЛЕТ!"
 msgstr "¡ENTREGAR EL BILLETE!"
 
@@ -22809,6 +22819,7 @@ msgid "ПОСТРОИТЬ КОТОЛЁТ!"
 msgstr "¡CONSTRUIR EL GATOCÓPTERO!"
 
 #: scripts/ui/storage_panel.gd
+#: scripts/world/cargo_buy.gd
 #: scripts/world/voyage.gd
 msgid "Поставь сундуки рядом с доской — это и есть склад."
 msgstr "Pon cofres junto al tablón: ese es el almacén."
@@ -23440,6 +23451,36 @@ msgstr "Récord de la estación: ¡%d km/h!"
 #: scripts/world/cableway.gd
 msgid "Эти опоры уже связаны"
 msgstr "Estos postes ya están conectados"
+
+#: scripts/world/cargo_buy.gd
+msgid "%s ×%d за %s · открой доску"
+msgstr "%s ×%d por %s · abre el tablón"
+
+#: scripts/world/cargo_buy.gd
+#: scripts/world/voyage.gd
+msgid "Груз"
+msgstr "Carga"
+
+#: scripts/world/cargo_buy.gd
+msgid "Докупи груз за рыбки"
+msgstr "Compra carga con peces"
+
+#: scripts/world/cargo_buy.gd
+#: scripts/world/voyage.gd
+msgid "Подойди к доске склада."
+msgstr "Acércate al tablón del almacén."
+
+#: scripts/world/cargo_buy.gd
+msgid "Посылка за эту смену уже пришла. Следующая — после рассвета"
+msgstr "El paquete de este turno ya llegó. El próximo, tras el amanecer"
+
+#: scripts/world/cargo_buy.gd
+msgid "Посылка пришла на склад: %s. Груз %d/%d."
+msgstr "Llegó un paquete al almacén: %s. Carga %d/%d."
+
+#: scripts/world/cargo_buy.gd
+msgid "Посылка пришла: %s. В сундуки влезло не всё — остальное у тебя"
+msgstr "Llegó un paquete: %s. No todo cupo en los cofres: el resto lo tienes tú"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
@@ -27303,10 +27344,6 @@ msgid "Глюк шлёт новый отряд — встречай у кото�
 msgstr "Glitch envía otra patrulla: ¡recíbela junto al gatocóptero!"
 
 #: scripts/world/voyage.gd
-msgid "Груз"
-msgstr "Carga"
-
-#: scripts/world/voyage.gd
 msgid "Груз в трюме котолёта! Впереди облёт планеты."
 msgstr "¡La carga está en la bodega del gatocóptero! Ahora toca la vuelta al planeta."
 
@@ -27584,10 +27621,6 @@ msgstr "Tienda de campaña"
 #: scripts/world/voyage.gd
 msgid "Перенеси ядро к котолёту"
 msgstr "Lleva el núcleo al gatocóptero"
-
-#: scripts/world/voyage.gd
-msgid "Подойди к доске склада."
-msgstr "Acércate al tablón del almacén."
 
 #: scripts/world/voyage.gd
 msgid "Поручение · %s"

@@ -26,6 +26,8 @@ var _bx: int = 0
 var _hud: HUD = null
 var _had: Dictionary = {}
 var _time0: float = 0.0
+## Рыбки прежних сценариев: с ними карточка звала бы к памятнику (CatStatue).
+var _purse: int = 0
 var _terms: Array = []
 ## Слова шагов, что показала карточка хозяйства: проверяются на всех языках.
 var _texts: Dictionary = {}
@@ -33,6 +35,8 @@ var _texts: Dictionary = {}
 
 func run() -> void:
 	Game.fish_in_scenario = false
+	_purse = Game.wallet()
+	Profile.spend_fish(_purse, "", Game.fish_account())
 	player.invuln = 1.0e9
 	Game.time_of_day = 0.3
 	_row = stand_in_corridor(1) - 1
@@ -357,6 +361,7 @@ func _empty_bag() -> void:
 
 
 func _cleanup() -> void:
+	Profile.add_fish(_purse, "", Game.fish_account())
 	_empty_bag()
 	for id in _had:
 		if int(_had[id]) > 0:

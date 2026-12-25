@@ -7867,6 +7867,35 @@ func scheme_kit_buy() -> void:
 	told.call(bool(res["ok"]), String(res["text"]))
 
 
+## Груз котолёта за рыбки (CargoBuy): недостающее строки id приходит в сундуки склада. Рыбки — из своего
+## кошелька, груз кладёт хост; told(текст) — ответ окну склада (отказ — рыбки назад).
+func cargo_buy(id: int, told: Callable) -> void:
+	var cost: int = CargoBuy.cost(Game.voyage, id, inv)
+	if cost == 0:
+		return
+	var account: String = Game.fish_account()
+	var free: bool = Game.scenario_mode and not Game.fish_in_scenario
+	var no: String = CargoBuy.denial(Game.voyage, cost if free else Game.wallet(), cost)
+	if no == "" and not free and not Profile.spend_fish(cost, "", account):
+		no = CargoBuy.denial(Game.voyage, 0, cost)
+	if no != "":
+		told.call(no)
+		return
+	if not free:
+		PlayDiary.paid(cost, "cargo")
+	var done: Callable = func(ok: bool, text: String) -> void:
+		if not ok and not free:
+			_fish_back(cost, account, "cargo")
+		if ok:
+			_sfx_self("coin", -6.0)
+		told.call(text if text != "" else "Посылка не вышла — рыбки вернулись")   # i18n: таблица
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.NEURON, {"cell": id, "act": CargoBuy.ACT_BUY, "arg": cost}, done)
+		return
+	var res: Dictionary = CargoBuy.deliver(self, id, cost)
+	done.call(bool(res["ok"]), String(res["text"]))
+
+
 ## Поручение города (CityBoard, ADR-028): сдать у стола с печатью в ратуше. Рюкзак героя — у
 ## того, кто его считает: свой — сразу, герою клиента — хост по InvOp.ERRAND.
 func city_errand() -> void:

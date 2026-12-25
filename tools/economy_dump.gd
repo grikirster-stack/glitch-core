@@ -186,6 +186,8 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Детали схемы за рыбки (docs/logic.md, «Детали за рыбки»; ADR-020 § 8): цена штуки и сколько
 			# стоят детали каждой страницы тетради.
 			"scheme_kit": {"prices": _kit_prices(ik), "pages": _kit_pages()},
+			# Груз котолёта за рыбки (docs/rocket.md, «Докупить груз»; #1875): цена за десять штук.
+			"cargo_buy": {"prices": _cargo_prices(ik), "cost_max": CargoBuy.COST_MAX},
 			# Поручения города (docs/city.md, «Доска ратуши»; ADR-028): что ратуша просит и что
 			# даёт взамен — [предмет, сколько, предмет, сколько] по кругу, одно на смену.
 			"city_board": {"orders": _board_orders(ik)},
@@ -446,6 +448,14 @@ static func _kit_prices(ik: Array) -> Dictionary:
 	var out: Dictionary = {}
 	for id in SchemeKit.PRICES:
 		out[String(ik[int(id)])] = int(SchemeKit.PRICES[id])
+	return out
+
+
+## Груз котолёта за рыбки (CargoBuy.PRICES): предмет → рыбок за десять штук.
+static func _cargo_prices(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for id in CargoBuy.PRICES:
+		out[String(ik[int(id)])] = int(CargoBuy.PRICES[id])
 	return out
 
 

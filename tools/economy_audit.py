@@ -1472,6 +1472,57 @@ def main():
         metric("Первая схема двора — по карману", "детали «Пруд дышит» / доход за смену", "10–50 %",
                f"{pond} рыбок, {pond / income_1 * 100:.0f} %", 0.1 <= pond / income_1 <= 0.5,
                "дороже — копят и бросают, дешевле — рыбкам снова некуда деться")
+    # 7.19а′ Груз котолёта за рыбки (docs/rocket.md, «Докупить груз»; #1875): кнопка с ценой у неполной строки
+    # склада. Правила цены — те же; труд — по самому дорогому краю, где вещь добывают: груз собирают
+    # в любом мире. Посылка одна за смену, поэтому рейс за рыбки — несколько смен, а не один щелчок.
+    parcel = e.get("cargo_buy")
+    if cs and parcel:
+        limit = cs["fish_seconds"] / cs["labor_markup"]
+        rows, unknown, resale = [], [], []
+        for item, ten in parcel["prices"].items():
+            known = [vals[b][item] for b in vals if item in vals[b]] + ([base[item]] if item in base else [])
+            if not known:
+                unknown.append(name(item))
+                continue
+            rows.append((max(known) * 10 / ten, name(item), ten, max(known)))
+            sell = best_buyer.get(item, 0.0)
+            if sell and ten / 10 < sell * cs["resale_markup"]:
+                resale.append(f"{name(item)}: {ten / 10:.1f} посылкой, {sell:.1f} у покупателя")
+        w("\nГруз котолёта докупают за рыбки у доски склада: кнопка с ценой у неполной строки, одна посылка за смену на мир. "
+          f"Правило цены — как у лавок: не больше {limit:g} с труда за рыбку (труд — по самому дорогому краю) и вдвое дороже покупателей.\n")
+        w("| Груз | Рыбок за 10 шт. | Труд штуки | Труда за рыбку |")
+        w("|---|---|---|---|")
+        for per, title, ten, labor in rows:
+            w(f"| {title} | {ten} | {fmt(labor)} | {per:.1f} с |")
+        w("")
+        lines, whole, lost = [], [], []
+        for b, cg in d["cargo"].items():
+            total = 0
+            for item, n in cg.items():
+                if item not in parcel["prices"]:
+                    lost.append(f"{name(item)} ({BIOME_RU.get(b, b)})")
+                    continue
+                price = math.ceil(n * parcel["prices"][item] / 10)
+                total += price
+                lines.append((price, f"{name(item)} × {n} — {BIOME_RU.get(b, b)}"))
+            whole.append((total, BIOME_RU.get(b, b)))
+        lines.sort()
+        whole.sort()
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        rows.sort()
+        metric("Груз дороже труда", "цена труда штуки / цена в рыбках", f"≤ {limit:g} с",
+               f"{rows[0][0]:.1f}–{rows[-1][0]:.1f} с ({rows[0][1]} — {rows[-1][1]})", rows[-1][0] <= limit,
+               "дешевле — рейс проще купить, чем собрать")
+        metric("Груз: всё есть в прайсе", "строки груза без цены или без известного труда", "нет",
+               "у всех" if not unknown and not lost else "; ".join(unknown + lost), not unknown and not lost)
+        metric("Груз: перепродажа в убыток", "цена посылкой / лучшая цена покупателя и почты", f"≥ {cs['resale_markup']}",
+               "выгодной нет" if not resale else "; ".join(resale), not resale, "иначе склад печатает рыбки")
+        metric("Груз: рейс целиком за рыбки", "весь список края / доход за смену", "≥ 4 смен",
+               f"{whole[0][0]} ({whole[0][1]}) — {whole[-1][0]} ({whole[-1][1]}) рыбок, {whole[0][0] / income_1:.1f}–{whole[-1][0] / income_1:.1f} смены",
+               whole[0][0] / income_1 >= 4.0, "дешевле — котолёт покупают, а не строят")
+        metric("Груз: самая дорогая строка", "цена строки / предел цены посылки", f"≤ {parcel['cost_max']}",
+               f"{lines[-1][0]} рыбок ({lines[-1][1]}), {lines[-1][0] / income_1:.1f} смены", lines[-1][0] <= parcel["cost_max"])
     # 7.19б Котёл и зелья краёв (ADR-029, § 4; этап К3 — зелья как товар между мирами; § 14 —
     # «Огненное зелье» Адского края): зелье не даёт ни вещей, ни рыбок. Меряем его цену труда —
     # три дара края из кладовой — и что скупки нет: трюм котолёта возит его в другой мир (#1078),
