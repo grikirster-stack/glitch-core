@@ -7,6 +7,7 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
+    hero::{Hero, SPEED},
     terrain::{wave, Biome},
 };
 
@@ -244,6 +245,61 @@ pub struct Mood {
     pub tint: Option<(Rgba, f64)>,
     /// Двойник. `true` — глаза вспыхнули.
     pub impostor: Option<bool>,
+}
+
+/// Секунды приседа после толчка и красноты после ушиба.
+const CROUCH: f64 = 0.08;
+const FLASH: f64 = 0.3;
+/// Быстрее этого вверх уносит только прыжок или отскок, не лазание и не вода.
+const LEAP: f64 = 150.;
+
+/// Фазы рисунка, которые копятся между кадрами: шаг, дыхание, присед и краснота.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gait {
+    walk: f64,
+    breath: f64,
+    crouch: f64,
+    flash: f64,
+    leaping: bool,
+    hp: f64,
+}
+
+impl Gait {
+    /// Зовём после каждого шага героя.
+    pub fn step(&mut self, hero: &Hero, dt: f64) {
+        self.crouch = (self.crouch - dt).max(0.);
+        self.flash = (self.flash - dt).max(0.);
+        let leaping = hero.velocity.y() < -LEAP;
+        if leaping && !self.leaping {
+            self.crouch = CROUCH;
+        }
+        if hero.hp < self.hp {
+            self.flash = FLASH;
+        }
+        (self.leaping, self.hp) = (leaping, hero.hp);
+        let speed = hero.velocity.x().abs();
+        self.walk += speed * dt * 0.08;
+        self.breath += dt * if speed > 10. { 2. } else { 1. };
+    }
+
+    pub fn pose(&self, hero: &Hero) -> Pose {
+        Pose {
+            facing: hero.facing,
+            walk: self.walk,
+            breath: self.breath,
+            speed: hero.velocity.x().abs() / SPEED,
+            air: !hero.on_ground && hero.velocity.y().abs() > 40.,
+            work: false,
+            crouch: self.crouch > 0.,
+        }
+    }
+
+    pub fn mood(&self) -> Mood {
+        Mood {
+            hurt: self.flash / FLASH,
+            ..Mood::default()
+        }
+    }
 }
 
 /// Части котика от середины корпуса, лицом вправо.

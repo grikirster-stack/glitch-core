@@ -54,9 +54,9 @@ impl Input<'_> {
                 },
             )
         });
-        Canvas {
-            list: list.collect(),
-        }
+        let mut canvas = Canvas::default();
+        canvas.list.extend(list);
+        canvas
     }
 }
 
@@ -110,7 +110,7 @@ fn main() {
                 k => Outfit::of(Biome::ALL[k - 1]),
             }
         };
-        canvas.list.clear();
+        canvas.clear();
         cat::draw(&mut canvas, look, &pose, &mood, &outfit);
         same(&canvas, &input.canvas(), (look, pose, mood, outfit));
         commands += canvas.list.len();
@@ -130,7 +130,7 @@ fn main() {
         };
         let grounded = input.u8() == 1;
         let width = f64::from(input.f32());
-        canvas.list.clear();
+        canvas.clear();
         shadow::draw(&mut canvas, &space, feet, grounded, width);
         same(&canvas, &input.canvas(), (feet, grounded, width));
         dropped += usize::from(!canvas.list.is_empty());

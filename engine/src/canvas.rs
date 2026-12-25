@@ -1,7 +1,7 @@
 //! Холст: рисунок как список вызовов `CanvasItem` из Godot. Пиксели по списку считает
 //! клиент, а сам список сверяется с игрой без экрана.
 
-use crate::catalog::Rgba;
+use crate::{catalog::Rgba, math::Vec2};
 use alloc::vec::Vec;
 
 /// Rect2 из Godot.
@@ -43,10 +43,27 @@ pub enum Draw {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Canvas {
     pub list: Vec<Draw>,
+    /// Начало координат следующих команд, как место узла в сцене Godot.
+    origin: Vec2,
 }
 
 impl Canvas {
+    pub fn clear(&mut self) {
+        self.list.clear();
+        self.origin = Vec2::default();
+    }
+
+    /// Дальше рисуем вокруг этой точки.
+    pub fn move_to(&mut self, origin: Vec2) {
+        self.origin = origin;
+    }
+
     pub fn rect(&mut self, rect: Rect, color: Rgba) {
-        self.list.push(Draw::Rect(rect, color));
+        let place = Rect {
+            x: self.origin.x + rect.x,
+            y: self.origin.y + rect.y,
+            ..rect
+        };
+        self.list.push(Draw::Rect(place, color));
     }
 }
