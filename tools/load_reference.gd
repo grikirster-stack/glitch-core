@@ -105,7 +105,11 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 			_world.beams.rebuild()
 			_world.update_light_doors()
 	_save.title = ["", "Замок у синего озера"][_rng.randi_range(0, 1)]
-	return _save.encode(_save.gather())
+	var data: Dictionary = _save.gather()
+	if shift >= 0:
+		# Этого дерева тогда ещё не сажал и генератор: номера остальных на единицу меньше.
+		(data["game"]["plants"] as Array).remove_at(0)
+	return _save.encode(data)
 
 
 func _somewhere() -> Vector2i:
@@ -327,7 +331,8 @@ func _describe(file: PackedByteArray) -> Dictionary:
 		"walls": walls,
 		"places": "\n".join(_places()),
 		"buildings": "\n".join(_world.machines.values().map(_building)),
-		"light": _light(),
+		"rays": _rays(),
+		"lit": _lit(),
 		"plants": "\n".join(range(_world.plants.size()).map(_plant)),
 		"loot": "\n".join(_save._item_nodes().map(_thing_line)),
 		"hero": _hero_line(),
@@ -425,7 +430,7 @@ func _state(m: Node) -> PackedInt64Array:
 
 
 ## Отрезки, обрывы и освещённые клетки: числа подряд.
-func _light() -> PackedInt32Array:
+func _rays() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for s in _world.beams.segments:
 		out.append_array([s["from"].x, s["from"].y, s["to"].x, s["to"].y, s["dir"], s["color"], s["air"], int(s.get("faint", false))])
@@ -439,6 +444,26 @@ func _light() -> PackedInt32Array:
 	for c: Vector2i in lit:
 		out.append_array([c.y * _world.W + c.x, cells[c], _world.beams.strong_cells.get(c, 0)])
 	return out
+
+
+## Свет в случайных клетках, чаще у лучей: место и сила. Построек, которые светят сами, в ядре
+## пока нет, поэтому их лампы гасим.
+func _lit() -> Array:
+	var rays: Array = _world._beam_lights.values()
+	for lamp: Dictionary in _world._extra_lights.duplicate():
+		if not rays.any(func(ray: Dictionary) -> bool: return is_same(ray, lamp)):
+			_world.remove_light_source(lamp)
+	var strong: Array = _world.beams.strong_cells.keys()
+	var cells := PackedInt32Array()
+	var power := PackedFloat64Array()
+	for i in 2000:
+		var c := _somewhere()
+		if i % 2 == 0 and not strong.is_empty():
+			c = strong[_rng.randi_range(0, strong.size() - 1)] + Vector2i(_rng.randi_range(-3, 3), _rng.randi_range(-3, 3))
+		if _world.in_bounds(c.x, c.y):
+			cells.append(c.y * _world.W + c.x)
+			power.append(_world.light_at(c))
+	return [cells, power]
 
 
 func _plant(i: int) -> String:

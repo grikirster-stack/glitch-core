@@ -11,15 +11,19 @@ pub use building::{Building, Chest};
 pub use plant::{Plant, GROWN, WILD};
 
 use crate::{
-    beams::{Beams, Doors},
+    beams::{Beams, Doors, WHITE},
     catalog::{
-        balance::{COLLECTOR_MIN_DAYLIGHT, NIGHT_END, NIGHT_START},
-        Item,
+        balance::{
+            BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, COLLECTOR_MIN_DAYLIGHT, NIGHT_END,
+            NIGHT_START,
+        },
+        Catalog, Item,
     },
     cells::{Cells, WATER_FULL},
     godot::Variant,
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
+    light::{Light, LightId, Lights},
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, Place, Terminal, World},
 };
@@ -154,6 +158,7 @@ impl Hero {
 pub struct GameWorld {
     /// Название игры. Пусто — без названия.
     pub title: String,
+    pub catalog: Catalog,
     /// Сид, край и всё, что генератор поставил раз и навсегда: дома, таблички, озёра, лианы.
     /// Высоты, лагерь, терминалы и вентиляция здесь уже из файла. Клетки, постройки и растения
     /// переехали в поля ниже.
@@ -168,7 +173,10 @@ pub struct GameWorld {
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     pub beams: Beams,
-    pub doors: Doors,
+    doors: Doors,
+    /// Свет клеток, вентиляции, терминалов и лучей. Построек, которые светят сами, пока нет.
+    pub lights: Lights,
+    beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
     pub loot: Vec<Loot>,
     pub hero: Option<Hero>,
@@ -197,8 +205,13 @@ impl GameWorld {
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
+        let catalog = Catalog::new(biome);
+        let cells = restore_cells(&catalog, &mut file);
+        // После загрузки игра не переносит лампы вентиляции и терминалов: они светят там,
+        // где их ставит генератор, даже если в старом мире стояли иначе.
+        let terminals = land.terminals.iter().map(|terminal| terminal.cell);
+        let lights = Lights::new(&catalog, cells.tiles(), &land.vents, terminals);
         let walls = restore_land(&mut land, &file);
-        let mut cells = restore_cells(&mut file);
 
         let game = rest.take("game");
         let clock = Clock {
@@ -212,51 +225,87 @@ impl GameWorld {
         };
         let (buildings, mut beams) = restore_buildings(records, &cells, &clock);
         // Сундука в небе больше нет — обломку висеть не над чем.
-        let stands = |cell| {
-            let chests = buildings.iter().filter(|b| b.chest.is_some());
-            chests.into_iter().any(|b| b.cell == cell)
+        let chest = |cell| {
+            buildings
+                .iter()
+                .any(|b: &Building| b.cell == cell && b.chest.is_some())
         };
-        land.sky_cache = land.sky_cache.filter(|cache| stands(cache.chest));
+        land.sky_cache = land.sky_cache.filter(|cache| chest(cache.chest));
         let wild = core::mem::take(&mut land.plants);
-        let plants = plant::restore(&wild, game.list("plants"), game.list("flora"));
-        let loot = rest.list("items").iter().map(Loot::read).collect();
-        let hero = rest.get("player").and_then(|hero| Hero::read(hero, hotbar));
-
-        beams.rebuild(cells.tiles(), &cells.solid);
-        let mut doors = Doors::default();
-        let busy = |cell| hero.as_ref().is_some_and(|hero| hero.stands_in(cell));
-        for (cell, tile) in doors.update(beams.lit_doors(), cells.tiles(), busy) {
-            cells.set_tile((cell % WIDTH) as i32, (cell / WIDTH) as i32, tile);
-            beams.mark_dirty();
-        }
-        let world = Self {
+        // Открытые двери на луче ищут заново, даже если светить нечему.
+        beams.mark_dirty();
+        let mut world = Self {
             title: summary.title,
+            catalog,
             backs: restore_backs(&file),
             walls,
             explored: layer(&mut file, "explored"),
+            plants: plant::restore(&wild, game.list("plants"), game.list("flora")),
+            loot: rest.list("items").iter().map(Loot::read).collect(),
+            hero: rest.get("player").and_then(|hero| Hero::read(hero, hotbar)),
             spawn: point(&file, "spawn_point").unwrap_or_default(),
             land,
             cells,
             buildings,
             beams,
-            doors,
-            plants,
-            loot,
-            hero,
+            doors: Doors::default(),
+            lights,
+            beam_lights: Vec::new(),
             clock,
             rest,
         };
-        Ok(world.keep(file, game))
-    }
-
-    /// Вернуть в остаток разделы, из которых взято не всё.
-    fn keep(mut self, world: Variant, game: Variant) -> Self {
-        for (key, section) in [("world", world), ("game", game)] {
-            if let Some(place) = self.rest.get_mut(key) {
+        // Из этих разделов взято не всё.
+        for (key, section) in [("world", file), ("game", game)] {
+            if let Some(place) = world.rest.get_mut(key) {
                 *place = section;
             }
         }
-        self
+        world.settle_beams();
+        Ok(world)
+    }
+
+    /// Сменить клетку. Жидкости, свет и лучи узнают об этом сами.
+    pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
+        self.cells.set_tile(x, y, tile);
+        self.lights.set_tile(x, y, tile);
+        self.beams.mark_dirty();
+    }
+
+    /// Перестроить лучи, если рядом что-то изменилось: их свет ложится в клетки, двери
+    /// на луче открываются и закрываются (`World._beams_tick`).
+    pub fn settle_beams(&mut self) {
+        if !self.beams.is_dirty() {
+            return;
+        }
+        let before = self.beams.changed();
+        self.beams.rebuild(self.cells.tiles(), self.cells.solids());
+        if self.beams.changed() != before {
+            self.light_beams();
+        }
+        let hero = self.hero.as_ref();
+        let busy = |cell| hero.is_some_and(|hero| hero.stands_in(cell));
+        let lit = self.beams.lit_doors();
+        for (cell, tile) in self.doors.update(lit, self.cells.tiles(), busy) {
+            let Cell { x, y } = place(cell);
+            self.set_tile(x, y, tile);
+        }
+    }
+
+    /// Каждая клетка сильного луча светит сама (`World._apply_beam_lights`).
+    fn light_beams(&mut self) {
+        for light in self.beam_lights.drain(..) {
+            self.lights.remove(light);
+        }
+        for (&cell, light) in self.beams.light() {
+            let power = match light.strong {
+                0 => continue,
+                WHITE => BEAM_LIGHT_WHITE,
+                _ => BEAM_LIGHT,
+            };
+            let Cell { x, y } = place(cell);
+            let light = Light::in_cell(x, y, BEAM_LIGHT_RADIUS, power);
+            self.beam_lights.push(self.lights.add(light));
+        }
     }
 }
 
@@ -283,7 +332,9 @@ fn restore_land(land: &mut World, file: &Variant) -> [u8; WIDTH] {
     }
     land.camp = file.get("beacon_cell").and_then(cell).unwrap_or(land.camp);
     land.vents = file.list("vents").iter().filter_map(cell).collect();
-    let chapters = file.get("terminal_chapters").and_then(Variant::as_dictionary);
+    let chapters = file
+        .get("terminal_chapters")
+        .and_then(Variant::as_dictionary);
     let terminals = file.list("terminals").iter().filter_map(|place| {
         let (_, chapter) = chapters?.0.iter().find(|(key, _)| key == place)?;
         Some(Terminal {
@@ -307,15 +358,17 @@ fn restore_land(land: &mut World, file: &Variant) -> [u8; WIDTH] {
     walls
 }
 
-fn restore_cells(file: &mut Variant) -> Cells {
+fn restore_cells(catalog: &Catalog, file: &mut Variant) -> Cells {
     let queue: Vec<_> = match file.take("fluid_queue") {
         Variant::PackedInt32Array(queue) => queue.into_iter().map(|i| i as u32).collect(),
         _ => Vec::new(),
     };
     let timer = file.float("fluid_timer", 0.0);
     let mut water = layer(file, "fluid");
-    water.iter_mut().for_each(|level| *level = (*level).min(WATER_FULL));
-    Cells::restore(layer(file, "tiles"), water, &queue, timer)
+    water
+        .iter_mut()
+        .for_each(|level| *level = (*level).min(WATER_FULL));
+    Cells::restore(catalog, layer(file, "tiles"), water, &queue, timer)
 }
 
 /// Фон записан только там, где он есть: x и y по два байта, код и пустой байт.
@@ -332,7 +385,11 @@ fn restore_backs(file: &Variant) -> Box<[u8]> {
 }
 
 /// Поставить постройки (`Save._place_machines`). Снятых с производства видов здесь нет.
-fn restore_buildings(records: Vec<Variant>, cells: &Cells, clock: &Clock) -> (Vec<Building>, Beams) {
+fn restore_buildings(
+    records: Vec<Variant>,
+    cells: &Cells,
+    clock: &Clock,
+) -> (Vec<Building>, Beams) {
     let day = clock.daylight() >= COLLECTOR_MIN_DAYLIGHT;
     let mut taken = BTreeSet::new();
     let mut buildings = Vec::new();
@@ -342,9 +399,9 @@ fn restore_buildings(records: Vec<Variant>, cells: &Cells, clock: &Clock) -> (Ve
         if !taken.insert(building.cell) {
             continue;
         }
-        let sunny = day && (0..y).all(|y| !cells.solid[usize::from(cells.tile(x, y))]);
-        let place = y as usize * WIDTH + x as usize;
-        beams.place(place, building.dir(), building.device(sunny));
+        let sunny = day && (0..y).all(|y| !cells.solid(cells.tile(x, y)));
+        let index = y as usize * WIDTH + x as usize;
+        beams.place(index, building.dir(), building.device(sunny));
         buildings.push(building);
     }
     (buildings, beams)
@@ -355,6 +412,14 @@ fn layer(file: &mut Variant, key: &str) -> Box<[u8]> {
     match file.take(key) {
         Variant::PackedByteArray(cells) => cells.into(),
         _ => Box::default(),
+    }
+}
+
+/// Клетка по её месту в слоях карты.
+fn place(index: usize) -> Cell {
+    Cell {
+        x: (index % WIDTH) as i32,
+        y: (index / WIDTH) as i32,
     }
 }
 

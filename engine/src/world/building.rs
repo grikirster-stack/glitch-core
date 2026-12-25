@@ -133,7 +133,11 @@ impl Building {
             }
             Kind::Accumulator => {
                 let stored = saved.float("stored", 0.0).clamp(0.0, ACCUMULATOR_CAP);
-                let color = if stored > 0.0 { color(saved, "color") } else { 0 };
+                let color = if stored > 0.0 {
+                    color(saved, "color")
+                } else {
+                    0
+                };
                 let giving = saved.int("mode", 0) == 1;
                 Device::Accumulator(Accumulator {
                     stored,
@@ -165,10 +169,8 @@ impl Building {
                     passed: Seen::default(),
                 }
             }
-            Kind::Lever | Kind::Plate | Kind::Sensor => Device::gate(saved.flag("on", false)),
-            Kind::Button => {
-                let held = saved.float("hold_left", 0.0) > 0.0;
-                Device::gate(held && saved.flag("on", false))
+            Kind::Lever | Kind::Button | Kind::Plate | Kind::Sensor => {
+                Device::gate(saved.flag("on", false))
             }
             Kind::Piano => Device::gate(true),
             // Открыты, пока мигает забитый мяч.

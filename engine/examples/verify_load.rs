@@ -37,7 +37,17 @@ fn main() {
             if *expected != actual {
                 failures += 1;
                 let name = &world.land.biome.id();
-                eprintln!("Мир {number}, {name}, {part}: {}", differ(expected, &actual));
+                eprintln!(
+                    "Мир {number}, {name}, {part}: {}",
+                    differ(expected, &actual)
+                );
+            }
+        }
+        for (place, godot) in lit(case) {
+            let rust = world.lights.at(place.x, place.y);
+            if godot.to_bits() != rust.to_bits() {
+                failures += 1;
+                eprintln!("Мир {number}, свет в {}: {godot} и {rust}", cell(place));
             }
         }
     }
@@ -47,6 +57,20 @@ fn main() {
         cases.len(),
         spent / cases.len() as u32
     );
+}
+
+/// Клетки, в которых игра измерила свет.
+fn lit(case: &Variant) -> impl Iterator<Item = (Cell, f64)> + '_ {
+    let [Variant::PackedInt32Array(places), Variant::PackedFloat64Array(power)] = case.list("lit")
+    else {
+        panic!("в выгрузке нет света");
+    };
+    let width = WIDTH as i32;
+    let cells = places.iter().map(move |i| Cell {
+        x: i % width,
+        y: i / width,
+    });
+    cells.zip(power.iter().copied())
 }
 
 /// Где разошлись: первая строка текста или первый байт слоя.
@@ -92,8 +116,11 @@ fn describe(world: &GameWorld) -> Vec<(&'static str, Variant)> {
         ("surface", bytes(&world.land.surface)),
         ("walls", bytes(&world.walls)),
         ("places", Variant::String(places(world))),
-        ("buildings", lines(0..world.buildings.len(), |i| building(world, i))),
-        ("light", light(world)),
+        (
+            "buildings",
+            lines(0..world.buildings.len(), |i| building(world, i)),
+        ),
+        ("rays", rays(world)),
         ("plants", lines(&world.plants, plant)),
         ("loot", lines(&world.loot, loot)),
         ("hero", Variant::String(hero)),
@@ -129,7 +156,11 @@ fn stack(stack: &Stack) -> String {
 
 fn places(world: &GameWorld) -> String {
     let land = &world.land;
-    let title = if world.title.is_empty() { "-" } else { &world.title };
+    let title = if world.title.is_empty() {
+        "-"
+    } else {
+        &world.title
+    };
     let village = land.village.as_ref().expect("деревня есть в каждом мире");
     let mode = match village.place {
         Place::Surface => 0,
@@ -141,17 +172,38 @@ fn places(world: &GameWorld) -> String {
         title.to_owned(),
         land.biome.id().to_owned(),
         land.seed.to_string(),
-        format!("day {}, {}, {}", clock.day, bits(clock.time), bits(clock.seconds)),
+        format!(
+            "day {}, {}, {}",
+            clock.day,
+            bits(clock.time),
+            bits(clock.seconds)
+        ),
         format!("camp {}", cell(land.camp)),
         format!("spawn {}", point(world.spawn)),
-        format!("village {mode} {}, star {}", cell(village.cell), cell(village.star)),
+        format!(
+            "village {mode} {}, star {}",
+            cell(village.cell),
+            cell(village.star)
+        ),
         format!("sky {}", land.sky_cache.is_some()),
     ];
     for terminal in &land.terminals {
-        out.push(format!("terminal {}, {}", cell(terminal.cell), terminal.chapter));
+        out.push(format!(
+            "terminal {}, {}",
+            cell(terminal.cell),
+            terminal.chapter
+        ));
     }
-    out.extend(land.vents.iter().map(|&vent| format!("vent {}", cell(vent))));
-    out.extend(land.houses.iter().map(|lot| format!("house {}", cell(lot.cell))));
+    out.extend(
+        land.vents
+            .iter()
+            .map(|&vent| format!("vent {}", cell(vent))),
+    );
+    out.extend(
+        land.houses
+            .iter()
+            .map(|lot| format!("house {}", cell(lot.cell))),
+    );
     let lianas = land.lianas.iter();
     out.extend(lianas.map(|liana| format!("liana {} {}", cell(liana.top), liana.len)));
     out.join("\n")
@@ -161,7 +213,10 @@ fn building(world: &GameWorld, number: usize) -> String {
     let m: &Building = &world.buildings[number];
     let placed = &world.beams.placed()[number];
     let place = m.cell.y as usize * WIDTH + m.cell.x as usize;
-    assert_eq!(placed.cell, place, "постройки и лучи идут под одними номерами");
+    assert_eq!(
+        placed.cell, place,
+        "постройки и лучи идут под одними номерами"
+    );
     let mut out = vec![
         format!(
             "{} {}, {}, hp {} {}, {} {}",
@@ -180,7 +235,11 @@ fn building(world: &GameWorld, number: usize) -> String {
     ];
     out.extend(m.output.iter().map(|item| format!("out {}", stack(item))));
     if let Some(chest) = &m.chest {
-        out.push(format!("owner {} {}", chest.owner.unwrap_or(-1), chest.locked));
+        out.push(format!(
+            "owner {} {}",
+            chest.owner.unwrap_or(-1),
+            chest.locked
+        ));
         let slots = chest.slots.iter();
         out.extend(slots.map(|slot| format!("{} +{}", stack(slot), slot.crop)));
     }
@@ -250,7 +309,16 @@ fn state(device: &Device) -> Vec<i64> {
             let [last, now, was_lit, recalled] = pulse(input);
             let (color, dir) = (out.color.into(), out.dir.into());
             let until = carry.unwrap_or(-1);
-            vec![(*value).into(), until, color, dir, last, now, was_lit, recalled]
+            vec![
+                (*value).into(),
+                until,
+                color,
+                dir,
+                last,
+                now,
+                was_lit,
+                recalled,
+            ]
         }
         Device::Neuron {
             weights,
@@ -267,13 +335,19 @@ fn state(device: &Device) -> Vec<i64> {
         Device::Accumulator(store) => {
             let [fed_last, fed_now] = seen(&store.fed);
             let color = store.color.into();
-            vec![color, store.emitting.into(), fed_last, fed_now, store.fed.now.into()]
+            vec![
+                color,
+                store.emitting.into(),
+                fed_last,
+                fed_now,
+                store.fed.now.into(),
+            ]
         }
         _ => Vec::new(),
     }
 }
 
-fn light(world: &GameWorld) -> Variant {
+fn rays(world: &GameWorld) -> Variant {
     let mut out: Vec<i32> = Vec::new();
     for &Segment {
         from,

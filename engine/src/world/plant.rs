@@ -105,9 +105,7 @@ pub(super) fn restore(
             continue;
         };
         // Номер сходится, пока в генераторе те же растения. Иначе ищем по виду и клетке.
-        let here = |&i: &usize| {
-            !taken[i] && wild[i].kind == kind && wild[i].ground == ground
-        };
+        let here = |&i: &usize| !taken[i] && wild[i].kind == kind && wild[i].ground == ground;
         let found = Some(number)
             .filter(|&i| i < wild.len())
             .filter(here)
