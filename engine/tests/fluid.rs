@@ -57,7 +57,7 @@ fn all_lava(cells: &Cells) -> u32 {
 }
 
 #[test]
-fn water_stays_put_on_flat_ground_and_flows_into_a_dip() {
+fn water_stays_put_on_flat_ground() {
     let mut cells = empty();
     fill(&mut cells, LEFT..LEFT + 48, FLOOR..FLOOR + 1, STONE);
     cells.set_tile(LEFT + 21, FLOOR - 1, STONE);
@@ -70,15 +70,39 @@ fn water_stays_put_on_flat_ground_and_flows_into_a_dip() {
         "ровная земля держит столбик"
     );
 
-    // Клетку пола рядом выкопали. Сама вода этого не замечает: `set_tile` будит только
-    // четырёх соседей, а она стоит наискосок. Проснулась — вся ушла в ямку.
-    cells.set_tile(LEFT + 25, FLOOR + 1, STONE);
-    cells.set_tile(LEFT + 25, FLOOR, AIR);
+    // Ямка через клетку от воды: по ровному месту она до неё не доползает.
+    cells.set_tile(LEFT + 26, FLOOR + 1, STONE);
+    cells.set_tile(LEFT + 26, FLOOR, AIR);
     seconds(&mut cells, 2.0);
     assert_eq!(cells.water_at(LEFT + 24, FLOOR - 1), 8);
-    cells.set_water(LEFT + 24, FLOOR - 1, WATER_FULL);
-    seconds(&mut cells, 2.0);
-    assert_eq!(cells.water_at(LEFT + 25, FLOOR), 8);
+}
+
+#[test]
+fn water_on_the_rim_flows_into_a_dip_dug_beside_it() {
+    let rim = LEFT + 24;
+    for dip in [rim - 1, rim + 1] {
+        let mut cells = empty();
+        fill(&mut cells, LEFT..LEFT + 48, FLOOR..FLOOR + 3, STONE);
+        cells.set_water(rim, FLOOR - 1, WATER_FULL);
+        seconds(&mut cells, 1.0);
+        assert_eq!(cells.water_at(rim, FLOOR - 1), 8);
+
+        // Ямка от воды наискосок снизу, среди четырёх соседей её нет.
+        cells.set_tile(dip, FLOOR, AIR);
+        seconds(&mut cells, 2.0);
+        assert_eq!(cells.water_at(rim, FLOOR - 1), 0);
+        assert_eq!(cells.water_at(dip, FLOOR), 8);
+
+        // Полная ямка больше не берёт. Углубили — ушло и то, что ждало сверху.
+        cells.set_water(rim, FLOOR - 1, WATER_FULL);
+        seconds(&mut cells, 1.0);
+        assert_eq!(row(&cells, 48, FLOOR - 1).iter().sum::<u8>(), 8);
+        cells.set_tile(dip, FLOOR + 1, AIR);
+        seconds(&mut cells, 2.0);
+        assert_eq!(cells.water_at(dip, FLOOR), 8);
+        assert_eq!(cells.water_at(dip, FLOOR + 1), 8);
+        assert_eq!(all_water(&cells), 16);
+    }
 }
 
 #[test]

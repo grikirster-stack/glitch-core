@@ -193,6 +193,12 @@ impl Cells {
             self.water[i] = WATER_FULL;
         }
         self.wake_water(i, [LEFT, RIGHT, UP, DOWN]);
+        // Клетка открылась — сюда стечёт и вода с края ямки: она стоит наискосок сверху.
+        if matches!(tile, AIR | WATER) {
+            for next in [(-1, -1), (1, -1)].into_iter().filter_map(|d| near(i, d)) {
+                self.water_queue.push(next);
+            }
+        }
     }
 }
 
