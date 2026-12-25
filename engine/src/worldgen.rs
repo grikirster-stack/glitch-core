@@ -14,6 +14,7 @@ mod ski;
 pub mod sky;
 mod vents;
 mod village;
+mod volcano;
 mod way;
 mod yard;
 
@@ -26,6 +27,7 @@ pub use ruins::Ruin;
 pub use ski::Resort;
 pub use sky::SkyCache;
 pub use village::{Lamp, Liana, Lot, Village};
+pub use volcano::Volcano;
 pub use way::{Way, Well};
 
 use crate::lore::Lore;
@@ -57,6 +59,13 @@ pub struct Area {
 impl Area {
     pub fn contains(&self, x: i32, y: i32) -> bool {
         (self.x..self.x + self.w).contains(&x) && (self.y..self.y + self.h).contains(&y)
+    }
+
+    pub fn intersects(&self, other: &Self) -> bool {
+        self.x < other.x + other.w
+            && other.x < self.x + self.w
+            && self.y < other.y + other.h
+            && other.y < self.y + self.h
     }
 }
 
@@ -142,6 +151,7 @@ pub struct World {
     /// Фон клеток (стенка домика, дупло), коды World.SHEATH_*.
     pub backs: Vec<(Cell, u8)>,
     pub murosaur: Option<Murosaur>,
+    pub volcano: Option<Volcano>,
     /// Вершины с друзами, у них живут козы.
     pub peaks: Vec<Cell>,
     pub added_sand: Vec<Cell>,
@@ -188,6 +198,7 @@ impl World {
             has_yard: false,
             backs: Vec::new(),
             murosaur: None,
+            volcano: None,
             peaks: Vec::new(),
             added_sand: Vec::new(),
             plants: Vec::new(),
@@ -205,6 +216,7 @@ impl World {
         world.place_plants();
         world.place_lianas();
         world.place_way_signs();
+        world.place_volcano_sign();
         world.settle_vents();
         world.place_sky_cache();
         world.build_city_cable();
@@ -221,6 +233,7 @@ impl World {
         self.place_yard();
         self.place_way();
         self.place_murosaur();
+        self.place_volcano();
         self.place_obsidian_flows();
         self.place_peak_crystals();
         self.top_up_sand();

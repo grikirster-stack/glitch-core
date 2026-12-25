@@ -8,6 +8,7 @@ extern crate alloc;
 pub mod cells;
 pub mod episode;
 pub mod flight_beam;
+mod hash;
 pub mod lore;
 mod rng;
 pub mod sort;

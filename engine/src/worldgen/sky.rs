@@ -2,6 +2,7 @@
 
 use super::hidden::{Place, HALF};
 use super::{Cell, Machine, Sign, Stack, World, CAMP, H, W};
+use crate::hash;
 use crate::rng::Rng;
 use crate::terrain::tile::*;
 use alloc::{format, string::ToString, vec::Vec};
@@ -231,37 +232,5 @@ impl World {
 /// У соседних сидов первые числа PCG почти одинаковы, поэтому Godot перемешивает сид,
 /// соль и номер потока через hash([seed, SALT, stream]).
 fn sky_rng(seed: i64, stream: i64) -> Rng {
-    Rng::new(i64::from(hash_ints(&[seed, SALT, stream])))
-}
-
-/// Variant::hash для массива целых чисел, core/variant/array.cpp Godot 4.7.2.
-fn hash_ints(list: &[i64]) -> u32 {
-    const ARRAY: u32 = 28;
-    let step = |h: u32, word: u32| {
-        let part = word
-            .wrapping_mul(0xcc9e_2d51)
-            .rotate_left(15)
-            .wrapping_mul(0x1b87_3593);
-        (h ^ part)
-            .rotate_left(13)
-            .wrapping_mul(5)
-            .wrapping_add(0xe654_6b64)
-    };
-    let start = step(0x07f0_7c65, ARRAY);
-    let h = list.iter().fold(start, |h, &n| step(h, hash_int(n)));
-    let h = (h ^ (h >> 16)).wrapping_mul(0x85eb_ca6b);
-    let h = (h ^ (h >> 13)).wrapping_mul(0xc2b2_ae35);
-    h ^ (h >> 16)
-}
-
-/// hash_one_uint64 из core/templates/hashfuncs.h.
-fn hash_int(n: i64) -> u32 {
-    let mut v = n as u64;
-    v = (!v).wrapping_add(v << 18);
-    v ^= v >> 31;
-    v = v.wrapping_mul(21);
-    v ^= v >> 11;
-    v = v.wrapping_add(v << 6);
-    v ^= v >> 22;
-    v as u32
+    Rng::new(i64::from(hash::ints(&[seed, SALT, stream])))
 }

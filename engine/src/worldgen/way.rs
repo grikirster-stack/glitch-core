@@ -1,7 +1,7 @@
 //! Дорога в спрятанный Мурград: лианы с краёв острова или колодец в пещеру.
 
 use super::hidden::{Place, CAVE, HALF};
-use super::{clamp, Cell, Sign, World, CAMP, H, W};
+use super::{clamp, Cell, Sign, Village, World, CAMP, H, W};
 use crate::terrain::tile::*;
 use alloc::{format, string::ToString, vec::Vec};
 
@@ -156,22 +156,30 @@ impl World {
         (y - self.top(well)).abs() <= 1 && self.tile(x, y - 1) == AIR && rock(self.tile(x, y))
     }
 
+    /// Столбец последней таблички. У деревни на траве это её середина, у спрятанной —
+    /// место перед лианой или колодцем со стороны лагеря.
+    pub(super) fn way_start(&self, village: &Village) -> i32 {
+        let middle = village.cell.x;
+        let dir = if middle > CAMP { 1 } else { -1 };
+        // Ближний к лагерю край острова. Лиана висит сразу за ним, если туда
+        // не поднимается гора.
+        let edge = middle - dir * (HALF + 2);
+        match (village.place, self.way.well) {
+            (Place::Surface, _) | (Place::Deep, None) => middle,
+            (Place::Deep, Some(well)) => well.x - dir * 2,
+            (Place::Sky, _) if self.way.trees.iter().any(|tree| tree.x == edge) => edge - dir * 3,
+            (Place::Sky, _) => middle - dir * (HALF - 4),
+        }
+    }
+
     /// Таблички по траве от лагеря к деревне или к началу дороги в спрятанную.
     pub(super) fn place_way_signs(&mut self) {
         let Some(village) = &self.village else {
             return;
         };
-        let (middle, place) = (village.cell.x, village.place);
-        let dir = if middle > CAMP { 1 } else { -1 };
-        // Ближний к лагерю край острова. Лиана висит сразу за ним, если туда
-        // не поднимается гора.
-        let edge = middle - dir * (HALF + 2);
-        let goal = match (place, self.way.well) {
-            (Place::Surface, _) | (Place::Deep, None) => middle,
-            (Place::Deep, Some(well)) => well.x - dir * 2,
-            (Place::Sky, _) if self.way.trees.iter().any(|tree| tree.x == edge) => edge - dir * 3,
-            (Place::Sky, _) => middle - dir * (HALF - 4),
-        };
+        let place = village.place;
+        let goal = self.way_start(village);
+        let dir = if village.cell.x > CAMP { 1 } else { -1 };
         let stop = if place == Place::Surface {
             HALF + 6
         } else {

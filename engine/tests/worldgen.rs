@@ -186,6 +186,7 @@ fn every_land_has_its_wonder() {
         let biome = world.biome;
         assert_eq!(world.murosaur.is_some(), biome == Biome::Bones, "{place}");
         assert_eq!(world.resort.is_some(), biome == Biome::Snow, "{place}");
+        assert_eq!(world.volcano.is_some(), biome == Biome::Hell, "{place}");
         assert_eq!(
             !world.peaks.is_empty(),
             biome == Biome::Mountains,
@@ -205,6 +206,34 @@ fn every_land_has_its_wonder() {
         let sand = (240..400).flat_map(|x| (0..180).map(move |y| (x, y)));
         let sand = sand.filter(|&(x, y)| world.tile(x, y) == SAND).count();
         assert!(sand >= 20, "{place}, песка {sand}");
+    }
+}
+
+#[test]
+fn volcano_can_be_climbed_and_holds_its_lava() {
+    // volcano.gd.
+    for world in worlds() {
+        let Some(volcano) = world.volcano else {
+            continue;
+        };
+        assert!(volcano.base - volcano.peak >= 16);
+        assert!((volcano.x - world.camp.x).abs() >= 66, "у лагеря");
+        for x in volcano.x - 34..volcano.x + 34 {
+            if (volcano.x - 7..volcano.x + 7).contains(&x) {
+                continue;
+            }
+            // Уступ не выше трёх клеток, его берут прыжком.
+            assert!((top(world, x) - top(world, x + 1)).abs() <= 3, "{x}");
+            assert!(solid(world.tile(x, top(world, x))));
+        }
+        for Cell { x, y } in volcano.pool() {
+            assert_eq!(world.tile(x, y), LAVA);
+            // Лава не вытечет: по бокам и снизу она сама или обсидиан.
+            for near in [(x - 1, y), (x + 1, y), (x, y + 1)] {
+                assert!(matches!(world.tile(near.0, near.1), LAVA | OBSIDIAN));
+            }
+        }
+        assert!(world.signs.iter().any(|sign| sign.title.contains("Вулкан")));
     }
 }
 

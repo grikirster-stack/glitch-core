@@ -350,6 +350,9 @@ fn describe_landscape(world: &World, out: &mut Vec<String>) {
         let cave = area(murosaur.cave);
         out.push(format!("murosaur {cave}, mark {}", cell(murosaur.mark)));
     }
+    if let Some(v) = world.volcano {
+        out.push(format!("volcano {} {} {}", v.x, v.peak, v.base));
+    }
     out.extend(cells(&world.peaks).iter().map(|c| format!("peak {c}")));
     out.extend(cells(&world.added_sand).iter().map(|c| format!("sand {c}")));
     let spots: Vec<_> = world.tree_spots.iter().map(u16::to_string).collect();
