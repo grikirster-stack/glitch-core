@@ -145,7 +145,8 @@ func _rub(m: CatStatue) -> void:
 	m.owner_uid = STRANGER
 	m.owner_nick = "Боря"
 	m.level = 1
-	await wait(0.2)
+	# Подсказку HUD обновляет не каждый кадр: на занятом компьютере 0,2 с ей не хватало.
+	await wait_until(func() -> bool: return UI.hud.hint_text.contains("Боря"), 3.0)
 	ok("чужой: подсказка говорит, чей он, и зовёт потереть нос", UI.hud.hint_text.contains("Боря")
 			and UI.hud.hint_text.contains("нос"), UI.hud.hint_text)
 	await _press_e()
