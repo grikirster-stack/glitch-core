@@ -250,13 +250,13 @@ pub(super) fn records(machines: Vec<(Cell, worldgen::Machine)>) -> Vec<Variant> 
     let number = |n: u32| Variant::Int(n.into());
     let record = |(cell, machine): (Cell, worldgen::Machine)| {
         let (kind, own) = match machine {
-            worldgen::Machine::Chest(items) => {
+            worldgen::Machine::Chest { items, permanent } => {
                 let slot = |stack: Stack| {
                     let id = Variant::Int(stack.item.0.into());
                     Variant::Array(vec![id, number(stack.count)])
                 };
                 let slots = Variant::Array(items.into_iter().map(slot).collect());
-                let fields = vec![("slots", slots), ("permanent", Variant::Bool(true))];
+                let fields = vec![("slots", slots), ("permanent", Variant::Bool(permanent))];
                 (Kind::Chest, fields)
             }
             worldgen::Machine::Pylon => (Kind::Pylon, Vec::new()),
