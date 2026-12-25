@@ -7155,6 +7155,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "A log wall. Wood for doors, a cat bed, storage and the cable car"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "Throw it at a friend or villager to curse them! A friend is cured by an “Uncurse cookie”"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Throw it at a friend — the splash briefly turns them into a squirrel"
 
@@ -7185,10 +7189,6 @@ msgstr "Throw it at a friend — the splash briefly turns them into a snail"
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в ящерицу"
 msgstr "Throw it at a friend — the splash briefly turns them into a sand lizard"
-
-#: scripts/core/item_notes.gd
-msgid "Брось в друга: брызги заколдуют. Расколдуется — сделает и съест «Расколдунчик»"
-msgstr "Throw it at a friend: they get cursed until they make and eat an “Uncurse cookie”"
 
 #: scripts/core/item_notes.gd
 msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
@@ -10191,6 +10191,50 @@ msgstr "Ninja kitty freed: “Meow, thank you!” The basket and the cart are no
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "The spell cracked! One more hit and the ninja kitty is free."
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "All mixed up: I'm {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "Meow?! I'm {form}! Wow!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "Whoa! I'm {form} now!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "Oh! I'm {form} now!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "Oh, I can't! Look: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "RAWR! Don't be scared, I'm {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "RAWR! Oops, sorry… I'm {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "Over already? I liked it!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "Phew, I'm a kitty again!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "Ha-ha! My neighbor is {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "That tickles! Look, I'm {form}!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -18206,8 +18250,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Right click — throw the ball"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Right click — throw the flask: splash a friend with the potion"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Right click — throw the flask: splash a friend or a villager"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18579,8 +18623,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Tap — throw the ball"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Tap — throw the flask · splash a friend with the potion"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Tap — throw the flask · splash a friend or a villager"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"

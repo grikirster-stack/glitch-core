@@ -7148,6 +7148,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Dinding kayu gelondong. Kayu untuk pintu, kasur, gudang, dan kereta gantung"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "Lempar ke teman atau warga, mereka kena sihir! Teman sembuh dengan “Kue penawar”"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Lempar ke teman — cipratannya sebentar mengubahnya jadi tupai"
 
@@ -7178,10 +7182,6 @@ msgstr "Lempar ke teman — cipratannya sebentar mengubahnya jadi siput"
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в ящерицу"
 msgstr "Lempar ke teman — cipratannya sebentar mengubahnya jadi kadal pasir"
-
-#: scripts/core/item_notes.gd
-msgid "Брось в друга: брызги заколдуют. Расколдуется — сделает и съест «Расколдунчик»"
-msgstr "Lempar ke teman: ia kena sihir sampai membuat dan memakan “Kue penawar”"
 
 #: scripts/core/item_notes.gd
 msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
@@ -10183,6 +10183,50 @@ msgstr "Kucing ninja bebas dari sihir: “Meong, terima kasih!” Keranjang dan 
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "Sihirnya retak! Satu pukulan lagi, dan kucing ninja bebas."
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "Semua tercampur: aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "Meong?! Aku {form}! Wah!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "Wow! Sekarang aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "Ups! Sekarang aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "Aduh, lucunya! Lihat: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "RAWR! Jangan takut, aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "RAWR! Ups, maaf… Aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "Sudah selesai? Padahal seru!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "Fiuh, aku kucing lagi!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "Haha! Tetanggaku jadi {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "Geli! Lihat, aku {form}!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -18189,8 +18233,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Klik kanan — lempar bola"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Klik kanan — lempar botol: ciprati teman dengan ramuan"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Klik kanan — lempar botol: ciprati teman atau warga"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18562,8 +18606,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Ketuk — lempar bola"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Ketuk — lempar botol · ciprati teman dengan ramuan"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Ketuk — lempar botol · ciprati teman atau warga"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"

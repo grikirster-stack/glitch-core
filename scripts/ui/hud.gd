@@ -154,8 +154,8 @@ const TOUCH_THROW_BASKET: String = "Тапни — бросить мяч · це
 const HINT_THROW_FLASK: String = "ПКМ — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
 const TOUCH_THROW_FLASK: String = "Тапни — бросить склянку · разобьётся, вода остудит лаву"   # i18n: таблица
 ## Склянка зелья для розыгрыша в лапе (ADR-029 § 19).
-const HINT_THROW_PRANK: String = "ПКМ — бросить склянку: облить друга зельем"   # i18n: таблица
-const TOUCH_THROW_PRANK: String = "Тапни — бросить склянку · облить друга зельем"   # i18n: таблица
+const HINT_THROW_PRANK: String = "ПКМ — бросить склянку: облить друга или жителя"   # i18n: таблица
+const TOUCH_THROW_PRANK: String = "Тапни — бросить склянку · облить друга или жителя"   # i18n: таблица
 const HINT_FLASK_FILL: String = "ПКМ по воде — набрать склянку"   # i18n: таблица
 const TOUCH_FLASK_FILL: String = "Тапни воду — набрать склянку"   # i18n: таблица
 const TOUCH_THROW: String = "Тап — бросить звёздочку · целься во врага"   # i18n: таблица
@@ -1415,6 +1415,9 @@ func _hint_for(_pos: Vector2) -> String:
 		if not station.is_empty():
 			_hint_target = _cell_rect(station.cell)
 			return "[E] — " + String(station.label)
+	# Склянка зелья в лапе и курсор на жителе: указали на него — речь о броске, даже у самой двери.
+	if _aims_flask_at_cat():
+		return tr(HINT_THROW_PRANK)
 	# Домики Мурграда: дверь рядом — войти или выйти.
 	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
 	if door != null:
@@ -1948,6 +1951,14 @@ func _curse_line() -> String:
 
 
 ## Предмет в руке ставится: куда тапнуть или кликнуть. Пустая рука — пусто.
+## Склянка зелья в лапе, а курсор на жителе (NpcSpell). На телефоне курсора нет: там последний тап.
+func _aims_flask_at_cat() -> bool:
+	if UI.touch_on or player.house != null:
+		return false
+	var st: ItemStack = player.inv.selected_stack()
+	return not st.is_empty() and Brew.flask_potion(st.id) != 0 and NpcSpell.cat_at(player._mouse_pos()) != null
+
+
 func _place_hint() -> String:
 	if player == null:
 		return ""

@@ -3031,6 +3031,27 @@ func form_left() -> float:
 			maxf(maxf(snail_t, ball_t), maxf(squirrel_t, lizard_t)))
 
 
+## Тому же превращению — другой срок (кукла жителя, NpcSpell): ничего не начинается заново.
+func set_form_left(seconds: float) -> void:
+	match body_kind():
+		PotionMix.MOUSE:
+			mouse_t = seconds
+		PotionMix.FIRE:
+			salamander_t = seconds
+		PotionMix.ICE:
+			penguin_t = seconds
+		PotionMix.MOLE:
+			mole_t = seconds
+		PotionMix.SNAIL:
+			snail_t = seconds
+		PotionMix.BALL:
+			ball_t = seconds
+		PotionMix.SQUIRREL:
+			squirrel_t = seconds
+		PotionMix.TREX:
+			lizard_t = seconds
+
+
 ## Лава не жжётся, и в ней плывут: саламандра или её голова.
 func lavaproof() -> bool:
 	return is_salamander() or mix_head == PotionMix.FIRE

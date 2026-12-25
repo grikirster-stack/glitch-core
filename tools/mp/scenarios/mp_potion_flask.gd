@@ -14,11 +14,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * вторая склянка, песчаная (§ 24): у хоста прокси — «тирексомячик», голова едет в том же байте
 ##    формы; клиент — та же смесь, и из чего его «Расколдунчик», он знает от хоста;
 ##  * хост кладёт герою клиента три куска, клиент сам делает «Расколдунчик», берёт в лапу и ест —
-##    котик у обоих, вещь ушла из рюкзака.
+##    котик у обоих, вещь ушла из рюкзака;
+##  * хост бросает две склянки в жителя (§ 25). Жители у каждого свои: клиент превращает своего там,
+##    где разбилась марионетка склянки. Смесь выбирает номер склянки — у обоих одна и та же.
 
 const WAIT: float = 8.0
 const LONG: float = 40.0
-const BARS: Array[String] = ["placed", "thrown", "host_throw", "mixed", "cured", "done"]
+const BARS: Array[String] = ["placed", "thrown", "host_throw", "mixed", "cured", "cat_here", "cat_turned", "cat_mixed", "done"]
 const LANE_LEFT: int = 12
 const LANE_RIGHT: int = 20
 
@@ -124,13 +126,44 @@ func run_host() -> void:
 			and p0.inv.count_of(IDs.I.CURE_CANDY) == 0 and p0.inv.count_of(p0.cure_item) == 0,
 			"съел %d, превращён %s" % [p0.cures, p0.transformed()])
 	await barrier("cured", -1, LONG)
+
+	# --- 5. Две склянки в жителя.
+	var cat_at: Vector2 = Vector2(host_at.x - float(4 * World.TILE), host_at.y)
+	share_put("cat_at", [cat_at.x, cat_at.y])
+	player.global_position = host_at
+	player.vel = Vector2.ZERO
+	var cat: VillageCat = _bring_cat(cat_at)
+	await barrier("cat_here", -1, LONG)
+	await _throw_at(cat, IDs.I.FLASK_ICE)
+	ok("хост: склянка разбилась о жителя — он пингвин, хост котик", await wait_until(func() -> bool:
+		return cat.spell != null and cat.spell.body_kind == PotionMix.ICE, WAIT) and not player.transformed(), _cat_state(cat))
+	await barrier("cat_turned", -1, LONG)
+	await _throw_at(cat, IDs.I.FLASK_SAND)
+	ok("хост: вторая склянка — житель смешался", await wait_until(func() -> bool:
+		return cat.spell != null and cat.spell.head_kind != 0, WAIT), _cat_state(cat))
+	share_put("cat_mix", _cat_state(cat))
+	await barrier("cat_mixed", -1, LONG)
 	await barrier("done")
-	share_clear(["host_at", "cure"])
+	share_clear(["host_at", "cure", "cat_at", "cat_mix"])
 	finish()
 
 
-## Хост берёт в лапу склянку flask и бросает её в героя at.
-func _throw_at(at: Player, flask: int) -> void:
+## Первый житель Мурграда — в точку at. Жители у каждого свои: ставит его и хост, и клиент.
+func _bring_cat(at: Vector2) -> VillageCat:
+	var cat: VillageCat = World.village_npcs[0]
+	cat.home = at
+	cat.global_position = at
+	cat._target_x = at.x
+	return cat
+
+
+## Тело и голова жителя: «3+8».
+func _cat_state(cat: VillageCat) -> String:
+	return "%d+%d" % [cat.spell.body_kind, cat.spell.head_kind] if cat.spell != null else "котик"
+
+
+## Хост берёт в лапу склянку flask и бросает её в героя или жителя at.
+func _throw_at(at: Node2D, flask: int) -> void:
 	for k in player.inv.hotbar_size:
 		if player.inv.slots[k].is_empty():
 			player.inv.slots[k] = ItemStack.new(flask, 1)
@@ -215,6 +248,20 @@ func run_client(i: int) -> void:
 	ok("c%d: съел — снова котик" % i, await wait_until(func() -> bool: return not player.transformed(), WAIT)
 			and player.mix_head == 0 and player.inv.count_of(IDs.I.CURE_CANDY) == 0)
 	await barrier("cured", -1, LONG)
+
+	# --- 5. Хост бросает две склянки в жителя.
+	await wait_until(func() -> bool: return share_get("cat_at") != null, WAIT)
+	var spot: Array = share_get("cat_at")
+	var cat: VillageCat = _bring_cat(Vector2(float(spot[0]), float(spot[1])))
+	await barrier("cat_here", -1, LONG)
+	ok("c%d: житель и у клиента пингвин" % i, await wait_until(func() -> bool:
+		return cat.spell != null and cat.spell.body_kind == PotionMix.ICE, WAIT), _cat_state(cat))
+	await barrier("cat_turned", -1, LONG)
+	await wait_until(func() -> bool: return cat.spell != null and cat.spell.head_kind != 0, WAIT)
+	var mine: String = _cat_state(cat)
+	await barrier("cat_mixed", -1, LONG)
+	ok("c%d: и смешался так же, как у хоста" % i, mine.contains("+") and not mine.ends_with("+0")
+			and mine == str(share_get("cat_mix")), "%s, у хоста %s" % [mine, share_get("cat_mix")])
 	await barrier("done")
 	finish()
 

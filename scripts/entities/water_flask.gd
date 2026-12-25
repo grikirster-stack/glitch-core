@@ -90,10 +90,10 @@ func _physics_process(delta: float) -> void:
 	_spin += delta * 12.0
 	if net_puppet:
 		# Марионетка летит сама между строками хоста, но в стену и в лаву не залетает: ждёт у
-		# преграды — там её и разобьёт пропавшая строка.
+		# преграды и у жителя — там её и разобьёт пропавшая строка.
 		vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * delta, MAX_FALL)
 		var ahead: Vector2 = global_position + vel * delta
-		if not _blocks(World.world_to_cell(ahead)):
+		if not _blocks(World.world_to_cell(ahead)) and not _on_cat(global_position):
 			global_position = ahead
 		queue_redraw()
 		return
@@ -110,8 +110,8 @@ func _physics_process(delta: float) -> void:
 		if _blocks(World.world_to_cell(next)):
 			shatter(at)
 			return
-		# Склянка зелья разбивается и о героя, в которого попала (§ 19): не о бросившего.
-		if potion != 0 and _hero_at(next) != null:
+		# Склянка зелья разбивается и о героя, в которого попала (§ 19): не о бросившего, — и о жителя (§ 25).
+		if potion != 0 and (_hero_at(next) != null or _on_cat(next)):
 			shatter(next)
 			return
 		at = next
@@ -172,12 +172,19 @@ func _hero_at(at: Vector2) -> Player:
 	return null
 
 
+## Склянка зелья попала в жителя или горожанина (§ 25).
+func _on_cat(at: Vector2) -> bool:
+	return potion != 0 and NpcSpell.cat_at(at) != null
+
+
 ## Брызги склянки зелья в точке at: каждый герой не дальше Balance.PRANK_SPLASH px от неё
-## заколдован (Player.splashed); уже превращённому зелье достаётся наполовину — смесь (ADR-029 § 24).
+## заколдован (Player.splashed); уже превращённому зелье достаётся наполовину — смесь (ADR-029 § 24). Жителей рядом
+## они превращают тоже (NpcSpell).
 func _splash(at: Vector2) -> void:
 	for p in _targets():
 		if Player.box_of(p).grow(Balance.PRANK_SPLASH).has_point(at) and (p as Player).splashed(potion, thrower):
 			pranked += 1
+	NpcSpell.splash(at, potion, net_id)
 
 
 ## Цвет того, что в склянке: вода или зелье края.

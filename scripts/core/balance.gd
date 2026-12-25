@@ -851,6 +851,11 @@ const CURE_SAY_GAP: float = 5.0
 ## держит превращение: ему всегда осталось не меньше MIX_LAVA_HOLD секунд — хватит шагнуть на берег.
 const MIX_BALL_K: float = 1.3
 const MIX_LAVA_HOLD: float = 0.5
+## Склянка в жителя (§ 25): зверёк он NPC_SPELL_TIME секунд — хватит сходить за второй склянкой и
+## смешать. Через NPC_SPELL_LAUGH секунд засмеётся сосед, если он не дальше NPC_LAUGH_DIST px.
+const NPC_SPELL_TIME: float = 40.0
+const NPC_SPELL_LAUGH: float = 1.6
+const NPC_LAUGH_DIST: float = 260.0
 
 # ---------------------------------------- Котёнок на крыше (docs/adr/0027-roof-kitten.md)
 ## Событие дня в Мурграде: малыш жителя сидит на крыше своего дома и боится слезть. Наград

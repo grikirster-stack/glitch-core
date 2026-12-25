@@ -7155,6 +7155,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Kütük duvar. Kapı, kedi yatağı, depo ve teleferik için ahşap"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "Arkadaşına ya da bir sakine at, büyülensin! Arkadaşını “Büyü bozan kurabiye” kurtarır"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre sincap yapar"
 
@@ -7185,10 +7189,6 @@ msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre salyangoz yapa
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в ящерицу"
 msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre kertenkele yapar"
-
-#: scripts/core/item_notes.gd
-msgid "Брось в друга: брызги заколдуют. Расколдуется — сделает и съест «Расколдунчик»"
-msgstr "Arkadaşına at: “Büyü bozan kurabiye” yapıp yiyene dek büyülü kalır"
 
 #: scripts/core/item_notes.gd
 msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
@@ -10191,6 +10191,50 @@ msgstr "Ninja kedinin büyüsü bozuldu: “Miyav, teşekkürler!” Tariflere s
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "Büyü çatladı! Bir vuruş daha — ninja kedi özgür."
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "Her şey karıştı: {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "Miyav?! Ben {form} oldum! Vay!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "Vay! Ben artık {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "Ay! Ben artık {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "Ay, çok komik! Bakın: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "RAAR! Korkma, ben {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "RAAR! Ay, pardon… {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "Bitti mi? Hoşuma gitmişti!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "Oh, yine kedi oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "Ha-ha! Komşum {form} oldu!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "Gıdıklandım! Bak, {form} oldum!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -18206,8 +18250,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Sağ tık — topu fırlat"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Sağ tık — şişeyi fırlat: arkadaşına iksir sıçrat"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Sağ tık — şişeyi fırlat: arkadaşına ya da bir sakine sıçrat"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18579,8 +18623,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Dokun — topu fırlat"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Dokun — şişeyi fırlat · arkadaşına iksir sıçrat"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Dokun — şişeyi fırlat · arkadaşına ya da bir sakine sıçrat"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"

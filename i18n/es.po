@@ -7155,6 +7155,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Una pared de troncos. Madera para puertas, camitas, el almacén y el teleférico"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "¡Lánzalo a un amigo o habitante: quedará hechizado! La «Galleta antihechizo» cura al amigo"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Lánzalo a un amigo: quien reciba la salpicadura será una ardilla un rato"
 
@@ -7185,10 +7189,6 @@ msgstr "Lánzalo a un amigo: quien reciba la salpicadura será un caracol un rat
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в ящерицу"
 msgstr "Lánzalo a un amigo: quien reciba la salpicadura será una lagartija un rato"
-
-#: scripts/core/item_notes.gd
-msgid "Брось в друга: брызги заколдуют. Расколдуется — сделает и съест «Расколдунчик»"
-msgstr "Lánzalo a un amigo: quedará hechizado hasta comer una «Galleta antihechizo»"
 
 #: scripts/core/item_notes.gd
 msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
@@ -10191,6 +10191,50 @@ msgstr "Gatito ninja liberado: «¡Miau, gracias!». La cesta y el carrito ya es
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "¡El hechizo se agrietó! Un golpe más y el gatito ninja será libre."
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "Todo se mezcló: ¡soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "¿Miau? ¡Soy {form}! ¡Hala!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "¡Guau! ¡Ahora soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "¡Ay! ¡Ahora soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "¡Ay, qué risa! ¡Mirad: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "¡GRRR! No temas, ¡soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "¡GRRR! Uy, perdón… ¡Soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "¿Ya está? ¡Me gustaba!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "¡Uf, vuelvo a ser un gatito!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "¡Ja, ja! ¡Mi vecino es {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "¡Qué cosquillas! ¡Mira, soy {form}!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -18206,8 +18250,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Clic derecho — lanzar la pelota"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Clic derecho — lanzar el frasco: salpica a un amigo con la poción"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Clic derecho — lanzar el frasco: salpica a un amigo o habitante"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18579,8 +18623,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Toca — lanzar la pelota"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Toca — lanzar el frasco · salpica a un amigo con la poción"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Toca — lanzar el frasco · salpica a un amigo o habitante"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
