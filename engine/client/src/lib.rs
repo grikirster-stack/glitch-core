@@ -6,7 +6,7 @@ mod atlas;
 mod render;
 
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
-use mur_glitch_core::terrain::{Biome, Terrain};
+use mur_glitch_core::terrain::Biome;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
@@ -42,13 +42,14 @@ pub const BUTTONS: [(Action, i32, i32); 7] = [
 enum Touch {
     Button(Action),
     Field,
+    Explore,
     // После перехода между экранами ждём отпускания этого пальца.
     Blocked,
 }
 
 pub struct App {
     world: World,
-    map: Option<Terrain>,
+    map: Option<atlas::Atlas>,
     slot: PathBuf,
     keys: [bool; 8],
     touches: BTreeMap<i32, Touch>,
@@ -120,11 +121,23 @@ impl App {
         self.map = self
             .map
             .is_none()
-            .then(|| Terrain::generate(SEEDS[0], Biome::Meadow));
+            .then(|| atlas::Atlas::new(SEEDS[0], Biome::Meadow));
     }
 
     fn trigger(&mut self, action: Action) {
-        if let Some(map) = &self.map {
+        if let Some(atlas) = &mut self.map {
+            // Старая траектория не должна продолжиться на новой карте.
+            if matches!(
+                action,
+                Action::Left | Action::Right | Action::Place | Action::Dig
+            ) {
+                for touch in self.touches.values_mut() {
+                    if *touch == Touch::Explore {
+                        *touch = Touch::Blocked;
+                    }
+                }
+            }
+            let map = &atlas.terrain;
             let all = Biome::ALL;
             let index = map.biome as usize;
             let (seed, biome) = match action {
@@ -134,10 +147,11 @@ impl App {
                     let i = SEEDS.iter().position(|&s| s == map.seed).unwrap();
                     (SEEDS[(i + 1) % SEEDS.len()], map.biome)
                 }
+                Action::Dig => return atlas.toggle_fog(),
                 Action::Atlas | Action::Jump => return self.toggle_atlas(),
                 _ => return,
             };
-            self.map = Some(Terrain::generate(seed, biome));
+            *atlas = atlas::Atlas::new(seed, biome);
             return;
         }
         let (x, y) = self.world.target();
@@ -174,15 +188,45 @@ impl App {
         }
     }
 
+    /// Перемещение указателя в атласе не задевает кнопки за краем карты.
+    pub fn drag_atlas(&mut self, id: i32, x: i32, y: i32) -> bool {
+        if self.touches.get(&id) != Some(&Touch::Explore) {
+            return false;
+        }
+        if let Some(atlas) = &mut self.map {
+            atlas.visit(x, y, true);
+        }
+        true
+    }
+
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
         if !down {
             self.touches.remove(&id);
             return;
         }
-        if self.touches.get(&id) == Some(&Touch::Blocked) {
+        if self.touches.get(&id) == Some(&Touch::Blocked) || self.drag_atlas(id, x, y) {
             return;
         }
         let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
+        if let Some(atlas) = &mut self.map {
+            if in_view && !self.touches.contains_key(&id) {
+                if atlas::Atlas::switch_hit(x, y) {
+                    self.touches.insert(id, Touch::Blocked);
+                    self.trigger(Action::Dig);
+                    return;
+                }
+                if atlas.field_hit(x, y) {
+                    // Два пальца не должны открывать полосу между собой.
+                    if self.touches.values().any(|t| *t == Touch::Explore) {
+                        self.touches.insert(id, Touch::Blocked);
+                    } else {
+                        self.touches.insert(id, Touch::Explore);
+                        atlas.visit(x, y, false);
+                    }
+                    return;
+                }
+            }
+        }
         let button = BUTTONS
             .iter()
             .filter(|(action, _, _)| {
@@ -225,7 +269,7 @@ impl App {
 
     pub fn render(&self, pixels: &mut [u32]) {
         if let Some(map) = &self.map {
-            atlas::draw(pixels, map);
+            map.draw(pixels);
             return;
         }
         let message = self
@@ -237,7 +281,10 @@ impl App {
 
     pub fn summary(&self) -> String {
         if let Some(map) = &self.map {
-            return format!("seed={} biome={}", map.seed, map.biome as usize);
+            return format!(
+                "seed={} biome={}",
+                map.terrain.seed, map.terrain.biome as usize
+            );
         }
         let w = &self.world;
         format!(

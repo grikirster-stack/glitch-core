@@ -1,6 +1,9 @@
 //! Разрез мира до строительства. Одна клетка занимает один пиксель кадра.
+mod shade;
+
 use crate::render::{blend, Canvas};
 use crate::{HEIGHT, WIDTH};
+use mur_glitch_core::fog::{radius_at, Fog, Player, Sight};
 use mur_glitch_core::terrain::{self, tile, Biome, Terrain};
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
@@ -9,7 +12,158 @@ const IVORY: u32 = 0xfff4d0;
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 
-pub(crate) fn draw(pixels: &mut [u32], map: &Terrain) {
+const SWITCH_X: i32 = 414;
+const SWITCH_Y: i32 = 21;
+const SWITCH_W: i32 = 84;
+const SWITCH_H: i32 = 46;
+
+pub(super) struct Atlas {
+    pub terrain: Terrain,
+    preview: Option<Preview>,
+}
+
+#[derive(Default)]
+struct Preview {
+    fog: Fog,
+    sight: Sight,
+    player: Player,
+}
+
+impl Atlas {
+    pub fn new(seed: i64, biome: Biome) -> Self {
+        Self {
+            terrain: Terrain::generate(seed, biome),
+            preview: None,
+        }
+    }
+
+    pub fn toggle_fog(&mut self) {
+        if self.preview.take().is_none() {
+            let mut view = Preview::default();
+            let x = WIDTH / 2;
+            view.visit(
+                &self.terrain,
+                x as i32,
+                i32::from(self.terrain.surface[x]) - 1,
+            );
+            self.preview = Some(view);
+        }
+    }
+
+    pub fn switch_hit(x: i32, y: i32) -> bool {
+        (SWITCH_X..SWITCH_X + SWITCH_W).contains(&x) && (SWITCH_Y..SWITCH_Y + SWITCH_H).contains(&y)
+    }
+
+    pub fn field_hit(&self, x: i32, y: i32) -> bool {
+        self.preview.is_some()
+            && (0..WIDTH as i32).contains(&x)
+            && (TOP..TOP + terrain::HEIGHT).contains(&(y as usize))
+    }
+
+    pub fn visit(&mut self, x: i32, y: i32, drag: bool) {
+        if !self.field_hit(x, y) {
+            return;
+        }
+        let Some(view) = &mut self.preview else {
+            return;
+        };
+        if !drag {
+            view.visit(&self.terrain, x, y - TOP as i32);
+            return;
+        }
+        // Между событиями мыши или касания могло пройти несколько клеток.
+        let (x0, y0) = view.player.cell;
+        let (dx, dy) = (x - x0, y - TOP as i32 - y0);
+        let steps = dx.abs().max(dy.abs());
+        for i in 1..=steps {
+            view.visit(&self.terrain, x0 + i * dx / steps, y0 + i * dy / steps);
+        }
+    }
+
+    pub fn draw(&self, pixels: &mut [u32]) {
+        draw_map(pixels, &self.terrain);
+        let mut c = Canvas(pixels);
+        let active = self.preview.is_some();
+        c.panel(
+            SWITCH_X,
+            SWITCH_Y,
+            SWITCH_W,
+            SWITCH_H,
+            if active { MINT } else { 0x735985 },
+        );
+        c.panel(
+            SWITCH_X + 2,
+            SWITCH_Y + 2,
+            SWITCH_W - 4,
+            SWITCH_H - 4,
+            if active { 0x22525b } else { INK },
+        );
+        c.label(
+            SWITCH_X + 13,
+            SWITCH_Y + 16,
+            2,
+            "ТУМАН",
+            if active { MINT } else { IVORY },
+        );
+        if let Some(view) = &self.preview {
+            view.draw(&mut c, &self.terrain);
+        }
+    }
+}
+
+impl Preview {
+    fn visit(&mut self, map: &Terrain, x: i32, y: i32) {
+        self.player.facing = match x - self.player.cell.0 {
+            0 if self.player.cell == (x, y) => -self.player.facing,
+            0 => self.player.facing,
+            dx => dx.signum(),
+        };
+        self.player.cell = (x, y);
+        self.player.flashlight = true;
+        self.sight
+            .tick(&mut self.fog, Some(&map.surface), self.player, |_| {});
+    }
+
+    fn draw(&self, c: &mut Canvas<'_>, map: &Terrain) {
+        let (cx, cy) = self.player.cell;
+        let radius = radius_at(Some(&map.surface), self.player.cell, self.player.perks);
+        let beam = self.sight.beam_direction();
+        let field = &mut c.0[TOP * WIDTH..(TOP + terrain::HEIGHT) * WIDTH];
+        for (i, (pixel, &seen)) in field.iter_mut().zip(self.fog.mask()).enumerate() {
+            *pixel = if seen == 0 {
+                0xff000000
+            } else {
+                let dx = (i % WIDTH) as i32 - cx;
+                let dy = (i / WIDTH) as i32 - cy;
+                0xff000000 | blend(*pixel, 0, shade::darkness(dx, dy, radius, beam))
+            };
+        }
+        c.rect(cx, TOP as i32 + cy, 1, 1, GOLD);
+        c.label(238, 16, 2, "ОТКРЫТО", IVORY);
+        for (i, digit) in self.fog.total().to_string().chars().enumerate() {
+            c.symbol(334 + i as i32 * 12, 16, 2, &glyph(digit), 5, GOLD);
+        }
+        // В атласе клетка занимает один пиксель. Вместо легенды показываем
+        // участок вокруг указателя крупно, с теми же цветами и затемнением.
+        c.rect(127, 274, 382, 86, INK);
+        c.rect(141, 280, 168, 72, 0x735985);
+        c.rect(143, 282, 164, 68, 0);
+        for dy in -8..=8 {
+            for dx in -20..=20 {
+                let (x, y) = ((cx + dx) as usize, (cy + dy) as usize);
+                if x < WIDTH && y < terrain::HEIGHT {
+                    let color = c.0[(y + TOP) * WIDTH + x];
+                    c.rect(223 + dx * 4, 314 + dy * 4, 4, 4, color);
+                }
+            }
+        }
+        c.label(330, 284, 2, "ВЕДИ ПО КАРТЕ", MINT);
+        c.label(330, 309, 2, "КОСНИСЬ СНОВА", IVORY);
+        c.label(330, 330, 2, "ДЛЯ ПОВОРОТА", GOLD);
+    }
+}
+
+fn draw_map(pixels: &mut [u32], map: &Terrain) {
     // Значки и цвета биомов с карты котолёта (Biomes.MARKS и Biomes.COLORS).
     #[rustfmt::skip]
     let (name, accent, mark) = match map.biome {
@@ -204,6 +358,7 @@ fn glyph(ch: char) -> [u8; 7] {
         'М' => [17, 27, 21, 21, 17, 17, 17],
         'Н' => [17, 17, 17, 31, 17, 17, 17],
         'О' | '0' => [14, 17, 17, 17, 17, 17, 14],
+        'П' => [31, 17, 17, 17, 17, 17, 17],
         'Р' => [30, 17, 17, 30, 16, 16, 16],
         'С' => [15, 16, 16, 16, 16, 16, 15],
         'Т' => [31, 4, 4, 4, 4, 4, 4],
