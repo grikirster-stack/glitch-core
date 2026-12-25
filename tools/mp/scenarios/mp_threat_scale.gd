@@ -151,21 +151,23 @@ func _spawn_side() -> void:
 	clear_phantoms()
 
 
-## Чёрный ящик, подобранный товарищем, вскрывает хост: 2 кристалла в инвентарь
-## хоста (клиентский ящик хост видит через инвентарь прокси) и обрывок журнала.
+## Чёрный ящик, подобранный товарищем, вскрывает хост: 2 кристалла — подобравшему (раньше их
+## получал герой хоста, а на сервере без игрока — никто) и обрывок в общий журнал.
 func _black_box() -> void:
 	var p1: Player = hero_of(1)
 	if p1 == null:
 		return
-	var c0: int = player.inv.count_of(IDs.I.CRYSTAL)
+	var c0: int = p1.inv.count_of(IDs.I.CRYSTAL)
+	var own: int = player.inv.count_of(IDs.I.CRYSTAL)
 	var f0: int = Tech.fragments.size()
 	p1.inv.add(IDs.I.BLACK_BOX, 1)
 	await wait(0.2)
 	ok("чёрный ящик клиента 1 вскрыт хостом: +%d кристалла" % Balance.BLACK_BOX_CRYSTALS,
 			p1.inv.count_of(IDs.I.BLACK_BOX) == 0
-			and player.inv.count_of(IDs.I.CRYSTAL) >= c0 + Balance.BLACK_BOX_CRYSTALS
+			and p1.inv.count_of(IDs.I.CRYSTAL) == c0 + Balance.BLACK_BOX_CRYSTALS
+			and player.inv.count_of(IDs.I.CRYSTAL) == own
 			and Tech.fragments.size() == f0 + 1,
-			"кристаллов %d → %d" % [c0, player.inv.count_of(IDs.I.CRYSTAL)])
+			"у клиента %d → %d" % [c0, p1.inv.count_of(IDs.I.CRYSTAL)])
 
 
 ## Шлюз снят (#170): тайл остаётся закрытым и у героя рядом, и когда тот ушёл.
