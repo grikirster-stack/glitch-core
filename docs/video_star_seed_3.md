@@ -139,3 +139,70 @@
 - Полный монтаж YouTube 1920×1080, 60 кадров/с, русские субтитры SRT и обложку. Для обложки снять отдельный кадр анфас, где видны лицо и два включённых монитора.
 - Чистую вертикальную версию Instagram 1080×1920 со всей историей, без заставки и финального призыва YouTube.
 - Проверить оба файла через [verify_export.py](../tools/video/verify_export.py) с соответствующим `--size`. Прослушать реплики и хор, сверить губы Адеквита, синхронность мониторов и последнюю реплику с субтитрами. В монтаж идут собственные игровые кадры, голоса и музыка. Референсы нужны для сверки.
+
+## Как повторить съёмку
+
+Команды выполняются из корня проекта. Понадобятся Godot 4.7.2, Python 3 с NumPy, SciPy и Pillow, FFmpeg и FFprobe. Пути ищет [physics_env.py](../tools/video/physics_env.py). На машине без системных шрифтов Windows монтаж загружает Noto Sans в `.tools/fonts/`. Для записи и примерки нужен графический сеанс. Проверка актёров работает и без экрана.
+
+```sh
+godot --headless --path . --import
+godot --headless --path . --script res://tools/video/star3_smoke.gd
+python3 tools/video/star3_backdrop.py
+```
+
+Для повторной сборки сохраните отдельно папку `videos/star-seed-3/`. В ней лежат голоса и их параметры (`voice/`), дубли AVI с одноимёнными JSON и фильмы MOV (`raw/`), изображение для мониторов (`feed/`) и результаты монтажа (`motion/`). Для широкого выпуска также нужны `videos/brand/kirborgg_intro.mp4` и `videos/brand/cats/zel_stand.png`, `zel_jump.png`. Git пропускает `videos/` и `.work/`.
+
+### Голоса и декорации
+
+Сначала подготовьте голоса. От них зависят движения губ и длительность реплик. Если готовые WAV и `voice/_done.json` уже есть, пропустите генерацию. Команда `python3 tools/video/star3_voice.py` вызывает MiniMax для отсутствующих или изменившихся реплик. Для этого нужен `MINIMAX_API_KEY`. Для новой записи одной реплики укажите её код, например `g01`. Тексты и параметры голосов лежат в [star3_lines.py](../tools/video/star3_lines.py).
+
+Сначала снимите Мурлугу широким планом. Команда `--feed` берёт из этого дубля планы «холм», «розовый» и «втроём» для двух экранов Адеквита. После их пересъёмки повторите `--feed` и доснимите затронутые планы зала в обоих форматах.
+
+```sh
+python3 tools/video/star3_director.py --take murluga --view wide --mode movie
+python3 tools/video/star3_director.py --feed
+python3 tools/video/star3_director.py --take murluga --view tall --mode movie
+for view in wide tall
+do
+    python3 tools/video/star3_director.py --take dream --view "$view" --mode movie
+    python3 tools/video/star3_director.py --take hall --view "$view" --mode movie
+    python3 tools/video/star3_film.py "$view"
+done
+python3 tools/video/star3_check.py timings
+```
+
+Для раскадровки замените `--mode movie` на `--mode board`. Кадры появятся в `.work/star3/stills/board/`. Параметр `--shots поклон,обложка` ограничивает съёмку указанными планами зала. Новая запись получает следующий номер. При сборке для каждого плана берётся последний дубль с готовым JSON. После досъёмки повторите `star3_film.py` и монтаж нужного формата.
+
+### Монтаж и проверка
+
+Выполните в Bash после сборки фильмов. Для `wide` добавляются вступление и концовка YouTube. Версия `tall` идёт с подписями и без этих вставок.
+
+```sh
+set -e
+for view in wide tall
+do
+    python3 tools/video/star3_motion.py "$view" audio
+    for k in 1 2 3 4
+    do
+        python3 tools/video/star3_motion.py "$view" video --part "$k/4"
+    done
+    python3 tools/video/star3_motion.py "$view" join
+done
+python3 tools/video/star3_motion.py wide srt
+python3 tools/video/star3_motion.py wide cover
+out=videos/star-seed-3/motion
+python3 tools/video/verify_export.py "$out/star_seed_3_motion.mp4" --size 1920x1080 --fps 60
+python3 tools/video/verify_export.py "$out/star_seed_3_instagram.mp4" --size 1080x1920 --fps 60
+```
+
+`join` сверяет номера и длину фрагментов с WAV и сохраняет исходные части. Если меняете количество частей, перенесите старый комплект из `motion/` в отдельную папку. Для выпуска YouTube при кодировании применена поправка −0,5 дБ.
+
+### Что можно использовать в следующем фильме
+
+| Задача | Где искать |
+|---|---|
+| Блоки, фон, камера, расстановка реквизита | [star3_world.json](../tools/video/star3_world.json), [star3_backdrop.py](../tools/video/star3_backdrop.py), функции `build`, `batch` и `cast` в [star3_director.py](../tools/video/star3_director.py) |
+| Персонажи и речь | [star3_folk.gd](../tools/video/star3_folk.gd) принимает команды `setup.cast`. Для реплики над головой используйте `@cast:Адеквит`. Видение гостя рисует [star3_dream.gd](../tools/video/star3_dream.gd) |
+| Примерка вне игры | [star3_play.gd](../tools/video/star3_play.gd) и [star3_stage.gd](../tools/video/star3_stage.gd) содержат пять пробных планов. Например, `--shot=T_ADEKVIT --still=0.5,2 --out=.work/star3/probe` |
+| Переход через экран, музыка и выразительность речи | [star3_film.py](../tools/video/star3_film.py), [star3_score.py](../tools/video/star3_score.py), [star3_motion.py](../tools/video/star3_motion.py) |
+| Проверка материала | [star3_check.py](../tools/video/star3_check.py) сверяет тайминги, показывает длительность подписей, извлекает кадры, делает пробы обложки и сохраняет отдельные звуковые дорожки. Для необязательной команды `words` нужен `faster-whisper`, при первом запуске он загружает модель `small` |
