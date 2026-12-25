@@ -1692,19 +1692,29 @@ func _os_key(code: int) -> void:
 		Input.parse_input_event(k)
 
 
+## Подождать n шагов физики после события, отданного движку. Очередь ввода движок разбирает раз в
+## кадр, а на занятом компьютере в одном кадре несколько шагов физики подряд: шаги проходили раньше,
+## чем редактор видел событие, и проверка падала через раз. Поэтому сначала — новый кадр.
+func _os_frames(n: int = 3) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _frames(n)
+
+
+
 ## Короткий щелчок: нажатие и отпускание пришли между двумя шагами физики (тачпад, просадка
 ## кадров). Редактор опрашивает кнопку раз в шаг — и раньше такой щелчок не видел вовсе.
 func _tick_click(pos: Vector2, btn: int = MOUSE_BUTTON_LEFT) -> void:
 	_os_motion(pos)
-	await _frames(3)
+	await _os_frames(3)
 	_os_button(pos, btn, true)
 	_os_button(pos, btn, false)
-	await _frames(6)
+	await _os_frames(6)
 
 
 func _short_clicks() -> void:
 	var g: Vector2i = _stage()
-	await _frames(3)
+	await _os_frames(3)
 	var a: Vector2i = g + Vector2i(-3, 1)
 	ed.set_tool(MapEditor.Tool.BRUSH)
 	ed.sizes[MapEditor.Tool.BRUSH] = 1
@@ -1731,7 +1741,7 @@ func _short_clicks() -> void:
 func _engine_events() -> void:
 	var panel: EditorPanel = UI.editor
 	var g: Vector2i = _stage()
-	await _frames(3)
+	await _os_frames(3)
 	ed.set_tool(MapEditor.Tool.BRUSH)
 	ed.sizes[MapEditor.Tool.BRUSH] = 1
 	ed.pick(EditorPalette.tile(IDs.T.CRYSTAL_BLOCK))
@@ -1740,20 +1750,20 @@ func _engine_events() -> void:
 	var s0: int = ed.strokes
 	# Мышь: навёл — рамка кисти; нажал и повёл — мазок; правая кнопка стирает.
 	_os_motion(_at(a))
-	await _frames(3)
+	await _os_frames(3)
 	var hovered: bool = ed.hover == a
 	_os_button(_at(a), MOUSE_BUTTON_LEFT, true)
-	await _frames(3)
+	await _os_frames(3)
 	_os_motion(_at(b), MOUSE_BUTTON_MASK_LEFT)
-	await _frames(3)
+	await _os_frames(3)
 	_os_button(_at(b), MOUSE_BUTTON_LEFT, false)
-	await _frames(3)
+	await _os_frames(3)
 	var drawn: int = _tiles_in(Rect2i(a, Vector2i(7, 1)), IDs.T.CRYSTAL_BLOCK)
 	var one: bool = ed.strokes == s0 + 1
 	_os_button(_at(b), MOUSE_BUTTON_RIGHT, true)
-	await _frames(3)
+	await _os_frames(3)
 	_os_button(_at(b), MOUSE_BUTTON_RIGHT, false)
-	await _frames(3)
+	await _os_frames(3)
 	ok("мышь через движок: навёл — рамка кисти в клетке, левая кнопка ведёт мазок без пропусков, правая стирает",
 			hovered and drawn == 7 and one and World.get_tile_v(b) == IDs.T.AIR and ed.strokes == s0 + 2,
 			"рамка %s, в мазке %d клеток, мазков %d" % [str(hovered), drawn, ed.strokes - s0])
@@ -1763,24 +1773,24 @@ func _engine_events() -> void:
 	var z0: float = ed.zoom_target
 	_os_button(_at(g), MOUSE_BUTTON_WHEEL_UP, true)
 	_os_button(_at(g), MOUSE_BUTTON_WHEEL_UP, false)
-	await _frames(3)
+	await _os_frames(3)
 	var z1: float = ed.zoom_target
 	_os_button(_at(g), MOUSE_BUTTON_WHEEL_DOWN, true)
 	_os_button(_at(g), MOUSE_BUTTON_WHEEL_DOWN, false)
-	await _frames(3)
+	await _os_frames(3)
 	# Нажатие по кнопке панели: инструмент сменился, мир под кнопкой цел.
 	_view(g)
-	await _frames(2)
+	await _os_frames(2)
 	var bar: Vector2 = panel.button_screen_rect("tool%d" % MapEditor.Tool.HAND).get_center()
 	var under: Vector2i = World.world_to_cell(ed.screen_to_world(bar))
 	var before: int = World.get_tile_v(under)
 	var s1: int = ed.strokes
 	_os_motion(bar)
-	await _frames(2)
+	await _os_frames(2)
 	_os_button(bar, MOUSE_BUTTON_LEFT, true)
-	await _frames(3)
+	await _os_frames(3)
 	_os_button(bar, MOUSE_BUTTON_LEFT, false)
-	await _frames(3)
+	await _os_frames(3)
 	ok("колесо через движок — масштаб редактора: вещи котика не листаются, его камера стоит; клик по кнопке панели меняет инструмент и мир не трогает",
 			is_equal_approx(z1, z0 * MapEditor.ZOOM_STEP) and is_equal_approx(ed.zoom_target, z0) and player.inv.selected == sel0
 			and player.camera.zoom == hero_zoom and ed.tool == MapEditor.Tool.HAND and World.get_tile_v(under) == before
@@ -1790,25 +1800,25 @@ func _engine_events() -> void:
 	var lc: Vector2i = g + Vector2i(2, -2)
 	var lever: Lever = put_machine("Lever", lc, 0) as Lever
 	_os_motion(_at(lc))
-	await _frames(3)
+	await _os_frames(3)
 	_os_key(KEY_X)
-	await _frames(3)
+	await _os_frames(3)
 	var erasing: bool = ed.tool == MapEditor.Tool.ERASER
 	_os_key(KEY_TAB)
-	await _frames(3)
+	await _os_frames(3)
 	var bag: bool = UI.panel.visible
 	_os_key(KEY_E)
-	await _frames(3)
+	await _os_frames(3)
 	var closed: bool = not UI.panel.visible and not lever.on
 	# E в окне глушит E у котика на время (UI._mute_e) — редактору это не мешает.
 	_os_key(KEY_E)
-	await _frames(3)
+	await _os_frames(3)
 	var used: bool = lever.on
 	_os_key(KEY_N)
-	await _frames(3)
+	await _os_frames(3)
 	var book: bool = UI.schemes.visible
 	_os_key(KEY_ESCAPE)
-	await _frames(3)
+	await _os_frames(3)
 	ok("клавиши через движок: X — ластик, Tab — рюкзак; E закрывает рюкзак и рычаг под курсором не трогает, E без окон — щёлкает; N — тетрадь, Esc её закрывает",
 			erasing and bag and closed and used and book and not UI.schemes.visible and not UI.pause.visible and ed.active,
 			"ластик %s, рюкзак %s, закрыт %s, рычаг %s, тетрадь %s" % [str(erasing), str(bag), str(closed), str(used), str(book)])
@@ -1820,23 +1830,23 @@ func _engine_events() -> void:
 	tc.set_enabled(true)
 	g = _stage()
 	ed.set_tool(MapEditor.Tool.BRUSH)
-	await _frames(3)
+	await _os_frames(3)
 	var s2: int = ed.strokes
 	var t: Vector2i = g + Vector2i(-2, -1)
 	_os_finger(0, _at(t), true)
-	await _frames(1)
+	await _os_frames(1)
 	_os_finger(0, _at(t), false)
-	await _frames(6)
+	await _os_frames(6)
 	var tapped: bool = World.get_tile_v(t) == IDs.T.CRYSTAL_BLOCK and ed.strokes == s2 + 1
 	var calm: bool = ed.hover == MapEditor.NO_CELL and not ed._mouse_real
 	var d0: Vector2i = g + Vector2i(-2, 2)
 	_os_finger(0, _at(d0), true)
-	await _frames(5)
+	await _os_frames(5)
 	for i in range(1, 5):
 		_os_finger_move(0, _at(d0 + Vector2i(i, 0)), Vector2(World.TILE * ed.zoom, 0.0))
-		await _frames(1)
+		await _os_frames(1)
 	_os_finger(0, _at(d0 + Vector2i(4, 0)), false)
-	await _frames(6)
+	await _os_frames(6)
 	var line_n: int = _tiles_in(Rect2i(d0, Vector2i(5, 1)), IDs.T.CRYSTAL_BLOCK)
 	ok("палец через движок: тап ставит один блок, палец ведёт мазок; «мышь», которую движок шлёт вместе с касанием, второй раз не рисует",
 			tapped and calm and line_n == 5 and ed.strokes == s2 + 2 and ed.hover == MapEditor.NO_CELL
@@ -1848,10 +1858,10 @@ func _engine_events() -> void:
 	# Курсор движка — туда, где он лежит у всех прочих сценариев: в угол окна.
 	var home: InputEventMouseMotion = InputEventMouseMotion.new()
 	Input.parse_input_event(home)
-	await _frames(2)
+	await _os_frames(2)
 	_stage()
 	_aim(org + Vector2i(1, 1))
-	await _frames(3)
+	await _os_frames(3)
 
 
 # ------------------------------------------------------------------ «ПРОЙТИСЬ КОТИКОМ»
