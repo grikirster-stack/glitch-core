@@ -108,7 +108,7 @@ fn touch_and_keys_repeat_across_pause_at_different_frame_rates() {
 }
 
 #[test]
-fn world_opens_from_the_map_and_reacts_to_pick_bucket_and_drag() {
+fn cat_walks_digs_and_pours_in_a_world_opened_from_the_map() {
     let dir = std::env::temp_dir().join(format!("mur-world-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let mut app = App::open(&dir).unwrap();
@@ -123,45 +123,50 @@ fn world_opens_from_the_map_and_reacts_to_pick_bucket_and_drag() {
         app.pointer(0, x, y, false);
     };
     tap(&mut app, 545, 29);
-    // Клетка карты (400, 60) встаёт в середину кадра. Палец, открывший мир, в нём не копает.
+    // Палец, открывший мир, в нём не копает. Котик встаёт рядом с клеткой карты (400, 60).
     app.pointer(0, 400, 90 + 60, true);
-    assert_eq!((number(&app, "x="), number(&app, "y=")), (6080, 780));
     let water = number(&app, "water=");
-    app.pointer(0, 300, 200, true);
-    app.pointer(0, 300, 200, false);
-    assert_eq!(number(&app, "x="), 6080);
+    let (x, y) = (number(&app, "x="), number(&app, "y="));
+    assert!(
+        (x - 6408).abs() < 200 && (y - 968).abs() < 200,
+        "({x}, {y})"
+    );
     let mut before = vec![0; WIDTH * HEIGHT];
+    app.advance(500);
     app.render(&mut before);
+    app.pointer(0, 0, 0, false);
 
-    // Перетаскивание ведёт камеру за пальцем и не копает, второй палец не мешает.
-    app.pointer(1, 300, 180, true);
-    app.pointer(2, 100, 100, true);
-    app.pointer(1, 260, 200, true);
-    app.pointer(2, 500, 100, true);
-    app.pointer(1, 0, 0, false);
-    app.pointer(2, 0, 0, false);
-    assert_eq!((number(&app, "x="), number(&app, "y=")), (6120, 760));
-    app.pointer(1, 260, 200, true);
-    app.pointer(1, 300, 180, true);
-    app.pointer(1, 0, 0, false);
-    let mut frame = before.clone();
-    app.render(&mut frame);
-    assert!(frame == before, "вернулись на место — тот же кадр");
-
-    // Ведро выливает восемь порций, кирка меняет кадр. Мир живёт шагами по 1/60 секунды.
+    // Ведро выливает восемь порций, кирка роет яму под лапами, и котик в неё падает.
     tap(&mut app, 542, 325);
-    tap(&mut app, 320, 20);
+    tap(&mut app, 320, 150);
     let poured = number(&app, "water=") - water;
     assert!(poured == 8 || poured == 0, "налито {poured}");
     tap(&mut app, 482, 325);
-    tap(&mut app, 320, 180);
-    app.advance(500);
+    let floor = number(&app, "y=");
+    tap(&mut app, 320, 200);
+    app.advance(250);
+    app.advance(250);
+    assert!(number(&app, "y=") > floor + 8);
+    let mut frame = before.clone();
     app.render(&mut frame);
     assert!(frame != before);
 
-    // Назад на ту же карту, потом в игру: эпизод стоял на паузе.
+    // Назад на ту же карту и в лагерь: идём вправо, потом прыгаем.
     tap(&mut app, 545, 29);
     assert_eq!(app.summary(), "seed=31337 biome=0");
+    app.key(Action::Enter, true);
+    app.key(Action::Enter, false);
+    app.advance(250);
+    let (x, y) = (number(&app, "x="), number(&app, "y="));
+    app.pointer(1, 98, 325, true);
+    app.pointer(2, 602, 325, true);
+    app.advance(250);
+    assert!(number(&app, "x=") > x + 10 && number(&app, "y=") < y - 10);
+    app.pointer(1, 0, 0, false);
+    app.pointer(2, 0, 0, false);
+
+    // Эпизод всё это время стоял на паузе.
+    tap(&mut app, 545, 29);
     tap(&mut app, 602, 325);
     assert_eq!(app.world(), &game);
     fs::remove_dir(dir).unwrap();

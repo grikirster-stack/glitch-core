@@ -37,6 +37,9 @@ pub mod world;
 
 // Картинка.
 pub mod art;
+pub mod canvas;
+pub mod cat;
+pub mod shadow;
 pub mod view;
 
 // Миры и профиль из версии на Godot.
