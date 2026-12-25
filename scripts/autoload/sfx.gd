@@ -36,6 +36,7 @@ const GAP_MS: Dictionary = {
 	"firework_pop": 90,
 	"ski_swish": 110,
 	"gondola_bell": 400,
+	"knock_ding": 90,
 	"boing": 70,
 	"lava_hiss": 90,
 	"fuse": 200,
@@ -70,6 +71,11 @@ const LAZY: Dictionary = {
 	"fuse": RATE,
 	"blast": RATE,
 	"atom_rumble": RATE_LOW,
+	# «Кто стучит?» (KnockFx): короткий и длинный удар колокольчика двора и такие же — снизу.
+	"knock_ding": RATE,
+	"knock_dong": RATE,
+	"knock_deep": RATE_LOW,
+	"knock_purr": RATE_LOW,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -310,6 +316,14 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_blast()
 		"atom_rumble":
 			return _syn_atom_rumble()
+		"knock_ding":
+			return _syn_knock_bell(false)
+		"knock_dong":
+			return _syn_knock_bell(true)
+		"knock_deep":
+			return _syn_knock_deep(false)
+		"knock_purr":
+			return _syn_knock_deep(true)
 	return PackedFloat32Array()
 
 
@@ -782,6 +796,51 @@ func _syn_gondola_bell() -> PackedFloat32Array:
 			var f: float = float(note[1])
 			v += (sin(TAU * f * dt) + 0.35 * sin(TAU * f * 2.01 * dt)) * exp(-dt * 4.5) * 0.32
 		data[i] = v
+	return data
+
+
+## Колокольчик двора, «Кто стучит?» (KnockFx): одна чистая нота, а не «динь-дон» станции — по ней
+## слышно ритм. Короткий удар — «соль», гаснет быстро; длинный (long) — «до» выше и долго звенит.
+func _syn_knock_bell(long: bool) -> PackedFloat32Array:
+	var n: int = int((1.3 if long else 0.6) * RATE)
+	var f: float = 1046.5 if long else 784.0
+	var fade: float = 2.8 if long else 7.0
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	for i in n:
+		var s: float = float(i) / float(RATE)
+		var v: float = sin(TAU * f * s) * 0.42 + sin(TAU * f * 2.0 * s) * exp(-s * 5.0) * 0.16 \
+				+ sin(TAU * f * 3.01 * s) * exp(-s * 11.0) * 0.12
+		data[i] = v * exp(-s * fade) * minf(1.0, s * 500.0) * minf(1.0, 12.0 * float(n - i) / float(n))
+	return data
+
+
+## Удар снизу, сквозь землю: мягкий «тук» на две октавы ниже колокольчика. Призвуки 2,4 и 4,1 тона —
+## стук костяшкой: басов ниже 300 Гц динамик телефона не играет. У длинного (long) в хвосте тихое
+## мурлыканье — 24 толчка в секунду: то ли трубы, то ли нет.
+func _syn_knock_deep(long: bool) -> PackedFloat32Array:
+	var n: int = int((1.6 if long else 0.4) * RATE_LOW)
+	var f: float = 261.6 if long else 196.0
+	var fade: float = 4.2 if long else 10.0
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 1207
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var phase: float = 0.0
+	for i in n:
+		var s: float = float(i) / float(RATE_LOW)
+		phase += TAU * f * (1.0 + 0.3 * exp(-s * 45.0)) / float(RATE_LOW)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.14
+		var v: float = (sin(phase) * 0.40 + sin(phase * 0.5) * 0.22) * exp(-s * fade) + lp * exp(-s * 38.0) * 0.5 \
+				+ sin(phase * 2.4) * exp(-s * 24.0) * 0.30 + sin(phase * 4.1) * exp(-s * 40.0) * 0.16
+		if long:
+			var push: float = maxf(0.0, sin(TAU * 24.0 * s))
+			var swell: float = sin(PI * clampf((s - 0.25) / 1.25, 0.0, 1.0))
+			var hum: float = 0.7 * sin(TAU * 98.0 * s) + 0.8 * sin(TAU * 196.0 * s) + 0.7 * sin(TAU * 392.0 * s) \
+					+ 0.4 * sin(TAU * 588.0 * s)
+			v += (hum * 0.12 + lp * 0.45) * push * push * swell
+		data[i] = v * minf(1.0, s * 160.0) * minf(1.0, 12.0 * float(n - i) / float(n))
 	return data
 
 

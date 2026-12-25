@@ -16,7 +16,8 @@ extends RefCounted
 ##   craft — сделал: id вещи × сколько;       talk  — поговорил: номер жителя (Village);
 ##   kill  — рассеял тень: её вид;            hurt  — котику досталось (для «в бою»);
 ##   fish  — рыбки пришли в кошелёк: откуда;  spend — рыбки ушли: на что (FISH_WORDS; возврат —
-##           с минусом). По ним сверяют баланс первых дней с живой игрой (#1516).
+##           с минусом). По ним сверяют баланс первых дней с живой игрой (#1516);
+##   story — шаг сквозной истории (ADR-039): ключ из STORY_WORDS. По ним видно, дошёл ли до неё ребёнок.
 ##
 ## Строки дневника читает взрослый — не переводятся (tools/i18n/extract.py, SKIP_FILES).
 
@@ -64,6 +65,10 @@ const FISH_WORDS: Dictionary = {
 	"rod": "удочка-место", "fisher": "улов работника мимо копилки", "stall": "прилавок", "mail": "почта",
 	"pail": "из копилки", "statue_back": "памятник снят", "rental": "свой прокат", "lap": "облёт", "net": "от хозяина сервера",
 	"pail_in": "в копилку", "statue": "памятник", "pond": "рыбки в пруд", "rent": "прокат", "shop": "лавки города", "kit": "детали схем", "cargo": "груз котолёта", "skill": "навыки", "": "неизвестно",
+}
+## Шаги сквозной истории (story) — словами для взрослого. Незнакомый ключ пишется как есть.
+const STORY_WORDS: Dictionary = {
+	"knock": "услышал стук снизу", "answer": "ответил на стук", "gift": "взял росток из-под колокольчика",
 }
 ## То же самое снова не позже чем через столько секунд — серия: вторая строка не нужна, сколько
 ## всего — в строке минуты. В записи ребёнка 21.12.2026 динамит занял больше ста строк подряд.
@@ -187,6 +192,8 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 			_say("устроил праздник двора")
 		"full":
 			_say("рюкзак полон")
+		"story":
+			_say("история: %s" % name)
 		"spend":
 			if count > 0 and String(what) not in FISH_MOVED:
 				_say("потратил рыбок: %d — %s" % [count, name])
@@ -360,6 +367,8 @@ func _kind_line(kind: String, per: Dictionary, top: int) -> String:
 			return "праздников двора: %d" % sum
 		"full":
 			return "рюкзак полон: %d" % sum
+		"story":
+			return "история: %s" % list
 		"fish":
 			return "рыбки +%d (%s)" % [sum, _fish_list(per)]
 		"spend":
@@ -476,6 +485,8 @@ func _name_of(kind: String, what: Variant) -> String:
 			return "тень"
 		"fish", "spend":
 			return String(FISH_WORDS.get(String(what), String(what)))
+		"story":
+			return String(STORY_WORDS.get(String(what), String(what)))
 	return str(what)
 
 
@@ -580,7 +591,7 @@ func summary_lines() -> PackedStringArray:
 		lines.append("| %s | %s | %d %% |" % [a, clock(s), int(round(100.0 * s / all))])
 	lines.append("")
 	var did: PackedStringArray = PackedStringArray()
-	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "teach", "feast", "full", "kill"]:
+	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "teach", "feast", "story", "full", "kill"]:
 		var per: Dictionary = totals.get(kind, {})
 		if not per.is_empty():
 			did.append("- " + _kind_line(kind, per, TOP_SUMMARY))

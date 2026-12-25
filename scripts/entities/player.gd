@@ -4139,6 +4139,8 @@ var _talk_e_prev: bool = false
 func _ring_bell(b) -> void:
 	if b == null or not is_instance_valid(b):
 		return
+	if Game.knock.ring(self, b as YardBell):   # снизу стучат, ответ или подарок (пролог истории)
+		return
 	if (b as YardBell).ring():
 		_notify(Village.note_pack(Village.NEIGHBOUR, YardNeighbour.BELL_WAKE), Color(1.0, 0.92, 0.75))
 	_sfx_here("gondola_bell", -6.0, randf_range(1.05, 1.2))
