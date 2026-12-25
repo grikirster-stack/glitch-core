@@ -6946,6 +6946,10 @@ msgstr "Arkadaş planı"
 msgid "ПКМ"
 msgstr "sağ tık"
 
+#: scripts/core/game_pad.gd
+msgid "левый стик"
+msgstr "sol analog"
+
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
 msgstr "Işık herbaryumunda yeni çiçek: {name}. Toplanan: {n} / {all}."
@@ -17280,10 +17284,6 @@ msgid "«Ракета» — салют!"
 msgstr "“Roket” — havai fişek!"
 
 #: scripts/ui/hud.gd
-msgid "«Строить» · тап по коллектору"
-msgstr "“İnşa” · toplayıcıya dokun"
-
-#: scripts/ui/hud.gd
 msgid "«журнал» — путевой журнал"
 msgstr "“defter” — seyir defteri"
 
@@ -17324,10 +17324,6 @@ msgid "Выбери панель для стены · %s у лагеря"
 msgstr "Duvar paneli seç · kampın yanında %s"
 
 #: scripts/ui/hud.gd
-msgid "Выход полон — забери"
-msgstr "Çıkış dolu — al"
-
-#: scripts/ui/hud.gd
 msgid "Гондола едет — подожди у опоры"
 msgstr "Gondol gidiyor — direkte bekle"
 
@@ -17344,6 +17340,7 @@ msgid "Горелка стоит: светит красный луч"
 msgstr "Yakıcı duruyor: üstünde kırmızı ışın var"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "Tarh beyaz ışın altında büyür"
 
@@ -17446,6 +17443,7 @@ msgid "Забери волокно"
 msgstr "Lifi al"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "Забери волокно: %s у грядки"
 msgstr "Lifi al: tarhın yanında %s"
 
@@ -17630,10 +17628,6 @@ msgid "Луч в ядро — не белый"
 msgstr "Çekirdeğe giden ışın — beyaz değil"
 
 #: scripts/ui/hud.gd
-msgid "Луч перекрыт: стена (%d, %d)"
-msgstr "Işın kesildi: duvar (%d, %d)"
-
-#: scripts/ui/hud.gd
 msgid "Мало дуг · [X] забрать ядро"
 msgstr "Yay eksik · [X] çekirdeği al"
 
@@ -17686,10 +17680,6 @@ msgid "НОЧЬ ЧЕРЕЗ %d с"
 msgstr "GECEYE %d sn"
 
 #: scripts/ui/hud.gd
-msgid "На уровне грядки, под открытым небом"
-msgstr "Tarhla aynı seviyede, açık gök altında"
-
-#: scripts/ui/hud.gd
 msgid "Накопай руды"
 msgstr "Cevher kaz"
 
@@ -17706,27 +17696,16 @@ msgid "Ниндзя заколдован: ЛКМ по звёздочке ото�
 msgstr "Ninja büyülenmiş: yıldıza tıkla, ona geri sektir"
 
 #: scripts/ui/hud.gd
-msgid "Ночь: свет гаснет"
-msgstr "Gece: ışık sönüyor"
-
-#: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
 msgstr "Çantanda yer aç"
-
-#: scripts/ui/hud.gd
-msgid "Оставь прямой проход для луча"
-msgstr "Işın için düz bir yol bırak"
 
 #: scripts/ui/hud.gd
 msgid "Отдых %d %% · %s — проснуться"
 msgstr "Dinlenme %%%d · %s — uyan"
 
 #: scripts/ui/hud.gd
-msgid "Открой небо над коллектором"
-msgstr "Toplayıcının üstünü aç"
-
-#: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 #: scripts/world/farm_goal.gd
 #: scripts/world/voyage.gd
 msgid "Открой рецепт на карточке"
@@ -17893,10 +17872,6 @@ msgid "Переживи ночь"
 msgstr "Geceyi atlat"
 
 #: scripts/ui/hud.gd
-msgid "Поверни коллектор к грядке"
-msgstr "Toplayıcıyı tarha çevir"
-
-#: scripts/ui/hud.gd
 msgid "Подведи белый луч"
 msgstr "Beyaz ışın getir"
 
@@ -17933,14 +17908,6 @@ msgid "Поставь дверь"
 msgstr "Kapı koy"
 
 #: scripts/ui/hud.gd
-msgid "Поставь коллектор на уровне грядки"
-msgstr "Toplayıcıyı tarhla aynı seviyeye koy"
-
-#: scripts/ui/hud.gd
-msgid "Поставь коллектор у грядки"
-msgstr "Tarhın yanına toplayıcı koy"
-
-#: scripts/ui/hud.gd
 msgid "Поставь панель у лагеря"
 msgstr "Kampın yanına panel koy"
 
@@ -17957,10 +17924,6 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Fener koy · solucan ışıktan korkar"
 
 #: scripts/ui/hud.gd
-msgid "Почини коллектор"
-msgstr "Toplayıcıyı onar"
-
-#: scripts/ui/hud.gd
 msgid "Почини после налёта"
 msgstr "Baskından sonra onar"
 
@@ -17973,10 +17936,6 @@ msgid "Почини: камень или хлам на устройство"
 msgstr "Onar: cihaza taş ya da hurda"
 
 #: scripts/ui/hud.gd
-msgid "Правая кнопка мыши по коллектору"
-msgstr "Toplayıcıya sağ tık"
-
-#: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
 msgstr "Duvara yaslan ve zıplamayı tut — çıkarsın"
 
@@ -17987,10 +17946,6 @@ msgstr "Havada Boşluk"
 #: scripts/ui/hud.gd
 msgid "Пробел — выпрыгнуть"
 msgstr "Boşluk — dışarı atla"
-
-#: scripts/ui/hud.gd
-msgid "Проверь путь от коллектора до грядки"
-msgstr "Toplayıcıdan tarha yolu kontrol et"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
@@ -18032,10 +17987,6 @@ msgstr "Kızak karda gider — bir yokuş bul"
 #: scripts/ui/hud.gd
 msgid "Санки, лыжи и доска едут по снегу — найди снежную горку"
 msgstr "Kızak, kayak ve snowboard karda gider — karlı bir yokuş bul"
-
-#: scripts/ui/hud.gd
-msgid "Сделай коллектор"
-msgstr "Toplayıcı yap"
 
 #: scripts/ui/hud.gd
 msgid "Сделай споровую грядку"
@@ -18306,10 +18257,6 @@ msgid "УСТАЛОСТЬ"
 msgstr "YORGUNLUK"
 
 #: scripts/ui/hud.gd
-msgid "Убери крышу над коллектором"
-msgstr "Toplayıcının üstündeki çatıyı kaldır"
-
-#: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Taş ya da hurdayla [E]'yi basılı tut"
 
@@ -18548,6 +18495,7 @@ msgid "тап"
 msgstr "dokun"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "тап [E]"
 msgstr "dokun [E]"
 
@@ -22570,6 +22518,10 @@ msgid "‹ Журнал"
 msgstr "‹ Defter"
 
 #: scripts/ui/scheme_book.gd
+msgid "↑↓ — листать   B — закрыть   Back — журнал"
+msgstr "↑↓ — kaydır   B — kapat   Back — defter"
+
+#: scripts/ui/scheme_book.gd
 msgid "★ Задание Звездочёта: собери у обсерватории. "
 msgstr "★ Astronom'un görevi: gözlemevinde kur. "
 
@@ -22883,6 +22835,10 @@ msgstr "Gidilenler: %s. Geri dönüş — yükün dörtte biri"
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Bu sunucuda tek diyar var. Yük toplanırsa kedikopter gezegeni dolaşır: depo panosu ve yanına sandıklar koy!"
 
+#: scripts/ui/telescope_view.gd
+msgid "◀ ▶ — смотреть миры   A — летим туда   B — закрыть"
+msgstr "◀ ▶ — dünyalara bak   A — oraya uç   B — kapat"
+
 #: scripts/ui/touch_controls.gd
 msgid "«{меню}» → «{навыки}»"
 msgstr "“{меню}” → “{навыки}”"
@@ -23015,6 +22971,66 @@ msgstr "iki yakıcı gerek: çekirdek ışınlarını karıştırır"
 #: scripts/world/arc_goal.gd
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "çekirdeğin yanına ya da aynı hizaya"
+
+#: scripts/world/beam_goal.gd
+msgid "«Строить» · тап по коллектору"
+msgstr "“İnşa” · toplayıcıya dokun"
+
+#: scripts/world/beam_goal.gd
+msgid "Выход полон — забери"
+msgstr "Çıkış dolu — al"
+
+#: scripts/world/beam_goal.gd
+msgid "Луч перекрыт: стена (%d, %d)"
+msgstr "Işın kesildi: duvar (%d, %d)"
+
+#: scripts/world/beam_goal.gd
+msgid "На уровне грядки, под открытым небом"
+msgstr "Tarhla aynı seviyede, açık gök altında"
+
+#: scripts/world/beam_goal.gd
+msgid "Ночь: свет гаснет"
+msgstr "Gece: ışık sönüyor"
+
+#: scripts/world/beam_goal.gd
+msgid "Оставь прямой проход для луча"
+msgstr "Işın için düz bir yol bırak"
+
+#: scripts/world/beam_goal.gd
+msgid "Открой небо над коллектором"
+msgstr "Toplayıcının üstünü aç"
+
+#: scripts/world/beam_goal.gd
+msgid "Поверни коллектор к грядке"
+msgstr "Toplayıcıyı tarha çevir"
+
+#: scripts/world/beam_goal.gd
+msgid "Поставь коллектор на уровне грядки"
+msgstr "Toplayıcıyı tarhla aynı seviyeye koy"
+
+#: scripts/world/beam_goal.gd
+msgid "Поставь коллектор у грядки"
+msgstr "Tarhın yanına toplayıcı koy"
+
+#: scripts/world/beam_goal.gd
+msgid "Почини коллектор"
+msgstr "Toplayıcıyı onar"
+
+#: scripts/world/beam_goal.gd
+msgid "Правая кнопка мыши по коллектору"
+msgstr "Toplayıcıya sağ tık"
+
+#: scripts/world/beam_goal.gd
+msgid "Проверь путь от коллектора до грядки"
+msgstr "Toplayıcıdan tarha yolu kontrol et"
+
+#: scripts/world/beam_goal.gd
+msgid "Сделай коллектор"
+msgstr "Toplayıcı yap"
+
+#: scripts/world/beam_goal.gd
+msgid "Убери крышу над коллектором"
+msgstr "Toplayıcının üstündeki çatıyı kaldır"
 
 #: scripts/world/beams.gd
 msgid "Белый"

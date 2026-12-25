@@ -1140,8 +1140,10 @@ func tab_text() -> String:
 
 ## Строка управления внизу окна.
 func help_line(touch: bool) -> String:
+	if GamePad.active and not touch:
+		return tr("↑↓ — листать   B — закрыть   Back — журнал")
 	return tr("Тап по схеме — открыть   палец — листать   × — закрыть") if touch \
-			else tr("ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал")
+			else HUD.device_words(tr("ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал"))
 
 
 func _draw_list(font: Font) -> void:
@@ -1324,7 +1326,7 @@ static func lack_how(s: Dictionary, has: int = -1) -> String:
 	if not r.is_empty() and not DB.recipe_unlocked(r, p):
 		var lines: Array = ItemNotes.where_lines(id, p)
 		how = String(lines[0]) if not lines.is_empty() else how
-	return "" if how == "" else "%s: %s" % [Tr.s(DB.item_name(id)), how]
+	return "" if how == "" else "%s: %s" % [Tr.s(DB.item_name(id)), HUD.device_words(how)]
 
 
 ## Предмет постройки, о которой совет e (−1 — совет не о постройке): она уже стоит, и схема встанет к ней.

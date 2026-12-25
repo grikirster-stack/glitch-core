@@ -6939,6 +6939,10 @@ msgstr "Rancangan teman"
 msgid "ПКМ"
 msgstr "klik kanan"
 
+#: scripts/core/game_pad.gd
+msgid "левый стик"
+msgstr "stik kiri"
+
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
 msgstr "Bunga baru di herbarium cahaya: {name}. Terkumpul {n} dari {all}."
@@ -17263,10 +17267,6 @@ msgid "«Ракета» — салют!"
 msgstr "“Roket” — kembang api!"
 
 #: scripts/ui/hud.gd
-msgid "«Строить» · тап по коллектору"
-msgstr "“Bangun” · ketuk pengumpul"
-
-#: scripts/ui/hud.gd
 msgid "«журнал» — путевой журнал"
 msgstr "“jurnal” — jurnal perjalanan"
 
@@ -17307,10 +17307,6 @@ msgid "Выбери панель для стены · %s у лагеря"
 msgstr "Pilih panel dinding · %s di dekat kemah"
 
 #: scripts/ui/hud.gd
-msgid "Выход полон — забери"
-msgstr "Keluaran penuh — ambil"
-
-#: scripts/ui/hud.gd
 msgid "Гондола едет — подожди у опоры"
 msgstr "Gondola berjalan — tunggu di tiang"
 
@@ -17327,6 +17323,7 @@ msgid "Горелка стоит: светит красный луч"
 msgstr "Pembakar berhenti: kena sinar merah"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "Bedeng tumbuh di bawah sinar putih"
 
@@ -17429,6 +17426,7 @@ msgid "Забери волокно"
 msgstr "Ambil seratnya"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "Забери волокно: %s у грядки"
 msgstr "Ambil seratnya: %s di bedeng"
 
@@ -17613,10 +17611,6 @@ msgid "Луч в ядро — не белый"
 msgstr "Sinar ke inti — bukan putih"
 
 #: scripts/ui/hud.gd
-msgid "Луч перекрыт: стена (%d, %d)"
-msgstr "Sinar terhalang: dinding (%d, %d)"
-
-#: scripts/ui/hud.gd
 msgid "Мало дуг · [X] забрать ядро"
 msgstr "Busur kurang · [X] ambil inti"
 
@@ -17669,10 +17663,6 @@ msgid "НОЧЬ ЧЕРЕЗ %d с"
 msgstr "MALAM DALAM %d dtk"
 
 #: scripts/ui/hud.gd
-msgid "На уровне грядки, под открытым небом"
-msgstr "Sejajar bedeng, di bawah langit terbuka"
-
-#: scripts/ui/hud.gd
 msgid "Накопай руды"
 msgstr "Gali bijih"
 
@@ -17689,27 +17679,16 @@ msgid "Ниндзя заколдован: ЛКМ по звёздочке ото�
 msgstr "Ninja kena sihir: klik bintangnya untuk menangkis balik"
 
 #: scripts/ui/hud.gd
-msgid "Ночь: свет гаснет"
-msgstr "Malam: cahaya meredup"
-
-#: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
 msgid "Освободи место в рюкзаке"
 msgstr "Kosongkan tempat di ransel"
-
-#: scripts/ui/hud.gd
-msgid "Оставь прямой проход для луча"
-msgstr "Sisakan jalur lurus untuk sinar"
 
 #: scripts/ui/hud.gd
 msgid "Отдых %d %% · %s — проснуться"
 msgstr "Istirahat %d %% · %s — bangun"
 
 #: scripts/ui/hud.gd
-msgid "Открой небо над коллектором"
-msgstr "Buka langit di atas pengumpul"
-
-#: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 #: scripts/world/farm_goal.gd
 #: scripts/world/voyage.gd
 msgid "Открой рецепт на карточке"
@@ -17876,10 +17855,6 @@ msgid "Переживи ночь"
 msgstr "Bertahan semalam"
 
 #: scripts/ui/hud.gd
-msgid "Поверни коллектор к грядке"
-msgstr "Putar pengumpul ke bedeng"
-
-#: scripts/ui/hud.gd
 msgid "Подведи белый луч"
 msgstr "Bawa sinar putih"
 
@@ -17916,14 +17891,6 @@ msgid "Поставь дверь"
 msgstr "Pasang pintu"
 
 #: scripts/ui/hud.gd
-msgid "Поставь коллектор на уровне грядки"
-msgstr "Pasang pengumpul sejajar bedeng"
-
-#: scripts/ui/hud.gd
-msgid "Поставь коллектор у грядки"
-msgstr "Pasang pengumpul di dekat bedeng"
-
-#: scripts/ui/hud.gd
 msgid "Поставь панель у лагеря"
 msgstr "Pasang panel di dekat kemah"
 
@@ -17940,10 +17907,6 @@ msgid "Поставь фонарь · червь боится света"
 msgstr "Pasang lentera · cacing takut cahaya"
 
 #: scripts/ui/hud.gd
-msgid "Почини коллектор"
-msgstr "Perbaiki pengumpul"
-
-#: scripts/ui/hud.gd
 msgid "Почини после налёта"
 msgstr "Perbaiki setelah serbuan"
 
@@ -17956,10 +17919,6 @@ msgid "Почини: камень или хлам на устройство"
 msgstr "Perbaiki: batu atau rongsokan ke alat"
 
 #: scripts/ui/hud.gd
-msgid "Правая кнопка мыши по коллектору"
-msgstr "Klik kanan pengumpul"
-
-#: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
 msgstr "Menempel ke dinding dan tahan lompat — kamu keluar"
 
@@ -17970,10 +17929,6 @@ msgstr "Spasi di udara"
 #: scripts/ui/hud.gd
 msgid "Пробел — выпрыгнуть"
 msgstr "Spasi — lompat keluar"
-
-#: scripts/ui/hud.gd
-msgid "Проверь путь от коллектора до грядки"
-msgstr "Periksa jalur dari pengumpul ke bedeng"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
@@ -18015,10 +17970,6 @@ msgstr "Kereta luncur jalan di salju — cari lereng"
 #: scripts/ui/hud.gd
 msgid "Санки, лыжи и доска едут по снегу — найди снежную горку"
 msgstr "Kereta luncur, ski, dan papan jalan di salju — cari lereng bersalju"
-
-#: scripts/ui/hud.gd
-msgid "Сделай коллектор"
-msgstr "Buat pengumpul"
 
 #: scripts/ui/hud.gd
 msgid "Сделай споровую грядку"
@@ -18289,10 +18240,6 @@ msgid "УСТАЛОСТЬ"
 msgstr "LELAH"
 
 #: scripts/ui/hud.gd
-msgid "Убери крышу над коллектором"
-msgstr "Bongkar atap di atas pengumpul"
-
-#: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Tahan [E] dengan batu atau rongsokan"
 
@@ -18531,6 +18478,7 @@ msgid "тап"
 msgstr "ketuk"
 
 #: scripts/ui/hud.gd
+#: scripts/world/beam_goal.gd
 msgid "тап [E]"
 msgstr "ketuk [E]"
 
@@ -22550,6 +22498,10 @@ msgid "‹ Журнал"
 msgstr "‹ Jurnal"
 
 #: scripts/ui/scheme_book.gd
+msgid "↑↓ — листать   B — закрыть   Back — журнал"
+msgstr "↑↓ — gulir   B — tutup   Back — jurnal"
+
+#: scripts/ui/scheme_book.gd
 msgid "★ Задание Звездочёта: собери у обсерватории. "
 msgstr "★ Tugas Astronom: rakit di observatorium. "
 
@@ -22863,6 +22815,10 @@ msgstr "Sudah dikunjungi: %s. Kembali ke sana — seperempat muatan"
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Server ini hanya punya satu negeri. Kucingkopter akan keliling planet kalau muatannya terkumpul: pasang papan gudang dan peti di dekatnya!"
 
+#: scripts/ui/telescope_view.gd
+msgid "◀ ▶ — смотреть миры   A — летим туда   B — закрыть"
+msgstr "◀ ▶ — lihat dunia   A — terbang ke sana   B — tutup"
+
 #: scripts/ui/touch_controls.gd
 msgid "«{меню}» → «{навыки}»"
 msgstr "“{меню}” → “{навыки}”"
@@ -22995,6 +22951,66 @@ msgstr "perlu dua pembakar: inti mencampur sinarnya"
 #: scripts/world/arc_goal.gd
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "di sebelah inti atau segaris dengannya"
+
+#: scripts/world/beam_goal.gd
+msgid "«Строить» · тап по коллектору"
+msgstr "“Bangun” · ketuk pengumpul"
+
+#: scripts/world/beam_goal.gd
+msgid "Выход полон — забери"
+msgstr "Keluaran penuh — ambil"
+
+#: scripts/world/beam_goal.gd
+msgid "Луч перекрыт: стена (%d, %d)"
+msgstr "Sinar terhalang: dinding (%d, %d)"
+
+#: scripts/world/beam_goal.gd
+msgid "На уровне грядки, под открытым небом"
+msgstr "Sejajar bedeng, di bawah langit terbuka"
+
+#: scripts/world/beam_goal.gd
+msgid "Ночь: свет гаснет"
+msgstr "Malam: cahaya meredup"
+
+#: scripts/world/beam_goal.gd
+msgid "Оставь прямой проход для луча"
+msgstr "Sisakan jalur lurus untuk sinar"
+
+#: scripts/world/beam_goal.gd
+msgid "Открой небо над коллектором"
+msgstr "Buka langit di atas pengumpul"
+
+#: scripts/world/beam_goal.gd
+msgid "Поверни коллектор к грядке"
+msgstr "Putar pengumpul ke bedeng"
+
+#: scripts/world/beam_goal.gd
+msgid "Поставь коллектор на уровне грядки"
+msgstr "Pasang pengumpul sejajar bedeng"
+
+#: scripts/world/beam_goal.gd
+msgid "Поставь коллектор у грядки"
+msgstr "Pasang pengumpul di dekat bedeng"
+
+#: scripts/world/beam_goal.gd
+msgid "Почини коллектор"
+msgstr "Perbaiki pengumpul"
+
+#: scripts/world/beam_goal.gd
+msgid "Правая кнопка мыши по коллектору"
+msgstr "Klik kanan pengumpul"
+
+#: scripts/world/beam_goal.gd
+msgid "Проверь путь от коллектора до грядки"
+msgstr "Periksa jalur dari pengumpul ke bedeng"
+
+#: scripts/world/beam_goal.gd
+msgid "Сделай коллектор"
+msgstr "Buat pengumpul"
+
+#: scripts/world/beam_goal.gd
+msgid "Убери крышу над коллектором"
+msgstr "Bongkar atap di atas pengumpul"
 
 #: scripts/world/beams.gd
 msgid "Белый"

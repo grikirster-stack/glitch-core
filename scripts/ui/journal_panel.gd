@@ -470,7 +470,7 @@ func _line_h() -> float:
 func _text_need(w: float) -> float:
 	var lines: int = CHAPTER_LINES
 	if selected >= 0:
-		var hgt: float = ThemeDB.fallback_font.get_multiline_string_size(Lore.chapter(selected),
+		var hgt: float = ThemeDB.fallback_font.get_multiline_string_size(HUD.device_words(Lore.chapter(selected)),
 				HORIZONTAL_ALIGNMENT_LEFT, w, UI.FONT["small"]).y
 		lines = maxi(3, int(ceil(hgt / _line_h() - 0.05)))
 	return 46.0 + float(lines) * _line_h() + 6.0
@@ -1831,7 +1831,7 @@ func find_lines(id: int) -> Array:
 	var seen: bool = find_seen(id)
 	out.append([Tr.s(DB.item_name(id)) if seen else "???", C_GOLD, true])
 	if seen:
-		out.append([ItemNotes.about(id), Color(0.92, 0.93, 0.95), false])
+		out.append([HUD.device_words(ItemNotes.about(id)), Color(0.92, 0.93, 0.95), false])
 	else:
 		out.append([Tr.s("Ещё не найдено. Подсказка — ниже."), Color(0.62, 0.65, 0.72), false])
 	# Шаги — сразу под описанием: «что это» и «что с этим делать» читают подряд.
@@ -1845,7 +1845,7 @@ func find_lines(id: int) -> Array:
 	if not where.is_empty():
 		out.append([Tr.s("ГДЕ ВЗЯТЬ"), C_HEAD, true])
 		for line in where:
-			out.append([String(line), Color(0.8, 0.84, 0.9), false])
+			out.append([HUD.device_words(String(line)), Color(0.8, 0.84, 0.9), false])
 	var uses: String = ItemNotes.used_for(id) if seen else ""
 	if uses != "":
 		out.append([Tr.s("НУЖЕН ДЛЯ"), C_HEAD, true])
@@ -2262,7 +2262,7 @@ func _draw_text(font: Font) -> void:
 	draw_string(font, Vector2(x, y + 34), meta, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
 	# Строк — сколько помещается в блок: он посчитан под эту главу и эту ширину.
 	var lines: int = maxi(1, int(floor((r.size.y - 46.0) / _line_h() + 0.05)))
-	draw_multiline_string(font, Vector2(x, y + 58), Lore.chapter(selected), HORIZONTAL_ALIGNMENT_LEFT,
+	draw_multiline_string(font, Vector2(x, y + 58), HUD.device_words(Lore.chapter(selected)), HORIZONTAL_ALIGNMENT_LEFT,
 			r.size.x, UI.FONT["small"], lines, Color(0.85, 0.87, 0.9))
 
 
