@@ -300,7 +300,7 @@ func rob() -> bool:
 	fish -= 1
 	mail_fish = mini(mail_fish, fish)
 	Farm.note(owner_uid, "lost", 1)
-	Sfx.play_at("pickup", global_position, -10.0, 0.6)
+	sound_here("pickup", -10.0, 0.6)
 	# Птичкой хозяин мог стать и после первой кражи: про плюх ему говорим один раз за ночь.
 	var bird: bool = _owner_splashes()
 	if first or (bird and _bird_told_day != Game.day_number):
@@ -326,7 +326,7 @@ func give_back(n: int) -> void:
 		Game.give_fish(_owner_hero(), n - got, "", 0, "back")
 	robbed = maxi(0, _robbed_now() - n)
 	Farm.note(owner_uid, "lost", -n)
-	Sfx.play_at("coin", global_position, -8.0, 1.2)
+	sound_here("coin", -8.0, 1.2)
 	_tell_owner(Tr.pack("Тень бросила рыбки: %s — снова в копилке.", [fishes_word(n)]) if got >= n
 			else Tr.pack("Тень бросила рыбки: %s — тебе в кошелёк.", [fishes_word(n)]), Color(0.75, 1.0, 0.7))
 
@@ -583,7 +583,7 @@ func grow(p) -> String:
 	queue_redraw()
 	if WormPets.is_local(p):
 		_zone_t = ZONE_FLASH
-	Sfx.play_at("coin", global_position, -6.0, 1.3)
+	sound_here("coin", -6.0, 1.3)
 	return Tr.pack("Копилка выросла: уровень %d из %d, зона — %s.", [level, max_level(), steps_word(reach())])
 
 

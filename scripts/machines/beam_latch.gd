@@ -101,7 +101,7 @@ func beam_emit() -> Array:
 func interact(_p) -> void:
 	_presses = (_presses + 1) & 0xFF
 	set_state(not on, color, out_dir)
-	Sfx.play_at("power", global_position, -10.0, 1.15 if on else 0.8)
+	sound_here("power", -10.0, 1.15 if on else 0.8)
 
 
 func logic_hint() -> String:

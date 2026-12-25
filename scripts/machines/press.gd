@@ -48,6 +48,8 @@ func _process(delta: float) -> void:
 		flash = maxf(0.0, flash - delta)
 	# СЕТЬ (ADR-002): партию и буфер считает хост. Клиент рисует по net_state.
 	if not Net.is_authority() or raid_stopped:
+		if Net.is_client():
+			_say()
 		queue_redraw()
 		return
 	# Сначала отдать готовую панель. Иначе полный сундук не успевает
@@ -188,7 +190,7 @@ func _say() -> void:
 	var text: String = status_text()
 	if text == _notified:
 		return
-	if text != ST_WAIT and text != ST_WORK:
+	if text != ST_WAIT and text != ST_WORK and said_near(global_position):
 		Game.notify(text, DB.item_color(IDs.I.PANEL), IDs.I.PANEL)
 	_notified = text
 
@@ -276,7 +278,7 @@ func interact(p) -> void:
 	var left: int = p.inv.add(IDs.I.PANEL, got)
 	if left > 0:
 		ItemEntity.drop(IDs.I.PANEL, left, p.global_position)
-	Game.notify(tr("Забрано: %s ×%d") % [tr(DB.item_name(IDs.I.PANEL)), got],
+	answer(p, Tr.pack("Забрано: %s ×%d", [Tr.word(DB.item_name(IDs.I.PANEL)), got]),
 			DB.item_color(IDs.I.PANEL), IDs.I.PANEL)
 
 

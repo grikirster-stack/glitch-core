@@ -3401,7 +3401,8 @@ msgid "база"
 msgstr "markas"
 
 #: scripts/autoload/threat.gd
-msgid "в инвентарь"
+#: scripts/net/inv_ops.gd
+msgid "в рюкзак"
 msgstr "ke ransel"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
@@ -11148,6 +11149,7 @@ msgid "за %s"
 msgstr "seharga %s"
 
 #: scripts/entities/player.gd
+#: scripts/machines/pylon.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
@@ -14929,20 +14931,12 @@ msgid "За дверь: {item} ×{n}. Отойди и вернись — воз�
 msgstr "Di luar pintu: {item} ×{n}. Menjauh dulu, lalu ambil."
 
 #: scripts/net/inv_ops.gd
-msgid "Забрано в инвентарь: %s ×%d"
+msgid "Забрано в рюкзак: %s ×%d"
 msgstr "Diambil: %s ×%d"
 
 #: scripts/net/inv_ops.gd
 msgid "Забрано из сундука: %d шт."
 msgstr "Diambil dari peti: %d."
-
-#: scripts/net/inv_ops.gd
-msgid "Инвентарь полон — некуда забрать %s."
-msgstr "Ransel penuh — tak ada tempat untuk %s."
-
-#: scripts/net/inv_ops.gd
-msgid "Инвентарь полон: забрано %d, в сундуке осталось %d."
-msgstr "Ransel penuh: diambil %d, sisa di peti %d."
 
 #: scripts/net/inv_ops.gd
 msgid "Команда не распознана."
@@ -15009,6 +15003,14 @@ msgid "Рецепт ещё закрыт: сначала подбери ингр�
 msgstr "Resep masih terkunci: ambil dulu bahannya."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак полон — некуда забрать %s."
+msgstr "Ransel penuh — tak ada tempat untuk %s."
+
+#: scripts/net/inv_ops.gd
+msgid "Рюкзак полон: забрано %d, в сундуке осталось %d."
+msgstr "Ransel penuh: diambil %d, sisa di peti %d."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Ransel penuh: kosongkan satu slot, lalu ambil."
 
@@ -15029,7 +15031,7 @@ msgid "Скрафчено: %s ×%d"
 msgstr "Dibuat: %s ×%d"
 
 #: scripts/net/inv_ops.gd
-msgid "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами."
+msgid "Скрафчено: %s ×%d — рюкзак полон, лежит под ногами."
 msgstr "Dibuat: %s ×%d — ransel penuh, ada di tanah."
 
 #: scripts/net/inv_ops.gd
@@ -15067,10 +15069,6 @@ msgstr "Peti ini tak bisa jadi penanda markas."
 #: scripts/net/inv_ops.gd
 msgid "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."
 msgstr "Slot terkunci: keahlian “Ransel Besar” memperbesar ransel (jeda → “Keahlian kucing”)."
-
-#: scripts/net/inv_ops.gd
-msgid "в рюкзак"
-msgstr "ke ransel"
 
 #: scripts/net/inv_ops.gd
 msgid "в сундук"
@@ -15737,8 +15735,8 @@ msgstr "Kucing berhenti: perbaiki pitanya dan tekan “jalan”."
 
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/neuron_panel.gd
-msgid "ЛКМ по кнопкам   E/ESC — закрыть"
-msgstr "Klik tombol   E/ESC — tutup"
+msgid "ЛКМ по кнопкам   E / Esc — закрыть"
+msgstr "Klik tombol   E / Esc — tutup"
 
 #: scripts/ui/clockwork_panel.gd
 msgid "Лента записана на карту %d."
@@ -18543,7 +18541,7 @@ msgid " — все вещи игры, даром"
 msgstr " — semua barang permainan, gratis"
 
 #: scripts/ui/inventory_panel.gd
-msgid " — руками, сразу в инвентарь%s"
+msgid " — руками, сразу в рюкзак%s"
 msgstr " — buatan tangan, ke ransel%s"
 
 #: scripts/ui/inventory_panel.gd
@@ -18679,15 +18677,15 @@ msgid "Shift+Enter — переложить"
 msgstr "Shift+Enter — pindahkan"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
+msgid "Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком."
 msgstr "Shift+klik memindah tumpukan antara peti dan ransel."
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ — забрать стопку в инвентарь"
+msgid "Shift+ЛКМ — забрать стопку в рюкзак"
 msgstr "Shift+klik — ambil tumpukan"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ — переложить в сундук/инвентарь"
+msgid "Shift+ЛКМ — переложить в сундук/рюкзак"
 msgstr "Shift+klik — pindah ke peti/ransel"
 
 #: scripts/ui/inventory_panel.gd
@@ -18823,7 +18821,7 @@ msgid "Заказы хозяина: менять нельзя"
 msgstr "Pesanan pemilik: tak bisa diubah"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Закрыть инвентарь. Предмет в руке вернётся в ячейку."
+msgid "Закрыть рюкзак. Предмет в руке вернётся в ячейку."
 msgstr "Tutup ransel. Barang di tangan kembali ke slotnya."
 
 #: scripts/ui/inventory_panel.gd
@@ -18959,7 +18957,7 @@ msgid "Переложить весь рюкзак в сундук. Хотбар 
 msgstr "Pindahkan seluruh ransel ke peti. Bilah cepat (baris atas) tetap bersamamu."
 
 #: scripts/ui/inventory_panel.gd
-msgid "Переложить всё из сундука в инвентарь (что влезет)."
+msgid "Переложить всё из сундука в рюкзак (что влезет)."
 msgstr "Pindahkan semua dari peti ke ransel (yang muat)."
 
 #: scripts/ui/inventory_panel.gd
@@ -19170,7 +19168,7 @@ msgid "есть %d из %d"
 msgstr "ada %d dari %d"
 
 #: scripts/ui/inventory_panel.gd
-msgid "закроешь панель — вернётся в инвентарь"
+msgid "закроешь панель — вернётся в рюкзак"
 msgstr "tutup panel — kembali ke ransel"
 
 #: scripts/ui/inventory_panel.gd
@@ -19425,16 +19423,16 @@ msgid "Кто больше рыбок за смену — ты или сосед
 msgstr "Siapa dapat ikan terbanyak per giliran — kamu atau tetangga? Ikut untuk seterusnya."
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
-msgstr "Klik bab — baca   roda — gulir catatan   J/ESC — tutup"
+msgid "ЛКМ по главе — читать   колесо — листать записки   J / Esc — закрыть"
+msgstr "Klik bab — baca   roda — gulir catatan   J / Esc — tutup"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
-msgstr "Klik barang — apa itu dan didapat dari mana   roda — gulir   J/ESC — tutup"
+msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J / Esc — закрыть"
+msgstr "Klik barang — apa itu dan didapat dari mana   roda — gulir   J / Esc — tutup"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "Klik baris — kutunjukkan jalannya   roda — gulir   J/ESC — tutup"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J / Esc — закрыть"
+msgstr "Klik baris — kutunjukkan jalannya   roda — gulir   J / Esc — tutup"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -19458,8 +19456,8 @@ msgid "Не трогать"
 msgstr "Biarkan saja"
 
 #: scripts/ui/journal_panel.gd
-msgid "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
-msgstr "Catatan baru di atas   roda — gulir   J/ESC — tutup"
+msgid "Новые записи — сверху   колесо — листать   J / Esc — закрыть"
+msgstr "Catatan baru di atas   roda — gulir   J / Esc — tutup"
 
 #: scripts/ui/journal_panel.gd
 msgid "Новые записи — сверху   палец — листать   × — закрыть"
@@ -21321,12 +21319,12 @@ msgid "ВЕРСТАК — что делать мастеру"
 msgstr "MEJA KERJA — apa yang dibuat perajin"
 
 #: scripts/ui/sample_panel.gd
-msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E/ESC — закрыть"
-msgstr "Klik — masuk atau keluar antrean   roda, ↑ ↓ — gulir   E/ESC — tutup"
+msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E / Esc — закрыть"
+msgstr "Klik — masuk atau keluar antrean   roda, ↑ ↓ — gulir   E / Esc — tutup"
 
 #: scripts/ui/sample_panel.gd
-msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
-msgstr "Klik — pilih   roda, ↑ ↓ — gulir   E/ESC — tutup"
+msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E / Esc — закрыть"
+msgstr "Klik — pilih   roda, ↑ ↓ — gulir   E / Esc — tutup"
 
 #: scripts/ui/sample_panel.gd
 msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
@@ -22618,8 +22616,8 @@ msgid "Котолёт порта заправлен. Садись в кабин�
 msgstr "Kucingkopter pelabuhan sudah diisi. Masuk kabin — dan tombol merah."
 
 #: scripts/ui/storage_panel.gd
-msgid "ЛКМ по стрелкам — куда летим   E/ESC — закрыть"
-msgstr "Klik panah — ke mana terbang   E/ESC — tutup"
+msgid "ЛКМ по стрелкам — куда летим   E / Esc — закрыть"
+msgstr "Klik panah — ke mana terbang   E / Esc — tutup"
 
 #: scripts/ui/storage_panel.gd
 msgid "Лететь пока некуда"

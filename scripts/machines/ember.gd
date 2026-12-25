@@ -139,15 +139,15 @@ func interact(p) -> void:
 		var added: int = add_coal(st.count)
 		if added > 0:
 			p.inv.remove_at(p.inv.selected, added)
-			Sfx.play_at("craft", global_position, -12.0)
-			Game.notify(tr("Уголь в огоньке: %d из %d. Один горит 10 минут.") % [coal, Balance.EMBER_FUEL_MAX],
+			sound_here("craft", -12.0)
+			answer(p, Tr.pack("Уголь в огоньке: %d из %d. Один горит 10 минут.", [coal, Balance.EMBER_FUEL_MAX]),
 					Beams.COLOR[color])
 		else:
-			Game.notify("Топка огонька полна.", Color(1.0, 0.7, 0.4))
+			answer(p, Tr.word("Топка огонька полна."), Color(1.0, 0.7, 0.4))
 		return
 	set_color(COLORS[(COLORS.find(color) + 1) % COLORS.size()])
-	Sfx.play_at("power", global_position, -12.0, 1.3)
-	Game.notify(tr("Огонёк: %s луч") % Tr.lower(tr(Beams.NAME[color])), Beams.COLOR[color])
+	sound_here("power", -12.0, 1.3)
+	answer(p, Tr.pack("Огонёк: %s луч", [Tr.word(Beams.NAME[color], true)]), Beams.COLOR[color])
 
 
 func set_color(c: int) -> void:

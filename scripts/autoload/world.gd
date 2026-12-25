@@ -2131,7 +2131,7 @@ func sky_cache_loot() -> Array:
 
 ## Записка в шкатулке небесного чердака: свой поток (2), тот же сид — тот же текст.
 func sky_fragment() -> String:
-	return Lore.fragment(_sky_rng(2))
+	return Lore.note(_sky_rng(2))
 
 
 ## ГСЧ тайника: сид мира, соль и номер потока перемешаны через hash() — у соседних
@@ -5685,7 +5685,7 @@ func update_light_doors() -> void:
 	for idx in want.keys():
 		if tiles[idx] == IDs.T.LIGHT_DOOR:
 			set_tile(idx % W, idx / W, IDs.T.LIGHT_DOOR_OPEN)
-			Sfx.play_at("place", cell_to_world(Vector2i(idx % W, idx / W)), -14.0, 1.5)
+			_door_sound(cell_to_world(Vector2i(idx % W, idx / W)), 1.5)
 		_light_open[idx] = true
 	var waiting: bool = false
 	for idx in _light_open.keys():
@@ -5699,9 +5699,16 @@ func update_light_doors() -> void:
 			waiting = true
 			continue
 		set_tile(c.x, c.y, IDs.T.LIGHT_DOOR)
-		Sfx.play_at("place", cell_to_world(c), -14.0, 0.8)
+		_door_sound(cell_to_world(c), 0.8)
 		_light_open.erase(idx)
 	_light_door_wait = LIGHT_DOOR_RETRY if waiting else 0.0
+
+
+## Створку считает хост: её звук слышат и герои рядом по сети.
+func _door_sound(at: Vector2, pitch: float) -> void:
+	Sfx.play_at("place", at, -14.0, pitch)
+	if Net.is_host():
+		NetPlayers.send_sound(at, "place", -14.0, pitch)
 
 
 ## Связные клетки двери на луче (закрытые и открытые) вокруг idx, не больше группы.
@@ -5780,6 +5787,8 @@ func _note_beam_breaks() -> void:
 	var budget: bool = false
 	var sink: String = ""
 	for p in beams.break_points:
+		if not MachineBase.said_near(cell_to_world(p["cell"])):
+			continue   # общий мир: луч соседа упёрся в стену у него, а не у тебя
 		if str(p.get("reason", "")) == "wall":
 			wall = true
 		else:

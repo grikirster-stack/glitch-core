@@ -57,7 +57,7 @@ func interact(p) -> void:
 		_tie(p)
 		return
 	if cw.linked(cell).is_empty():
-		_tell(p, tr("К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре"))
+		_tell(p, Tr.word("К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре"))
 		return
 	# Гондола стоит у этой опоры, герой рядом с кабинкой: он садится сам
 	# (Player._cabin_at_pylon решает у себя), звать и говорить нечего.
@@ -66,7 +66,7 @@ func interact(p) -> void:
 			and p.global_position.distance_to(cw.seat(here)) <= Player.PYLON_BOARD + 8.0:
 		return
 	_tell(p, cw.call_to(cell))
-	Sfx.play_at("power", global_position, -12.0, 1.2)
+	sound_here("power", -12.0, 1.2)
 
 
 ## Натянуть канат к ближайшей опоре, потратив один трос героя p.
@@ -75,15 +75,16 @@ func _tie(p) -> void:
 	var best: Dictionary = cw.best_link(cell)
 	if not best.has("to"):
 		var why: String = String(best.get("why", ""))
-		_tell(p, why if why != "" else tr("Рядом нет второй опоры — поставь её не дальше %d клеток") % int(Balance.CABLE_RANGE))
+		_tell(p, why if why != "" else Tr.pack("Рядом нет второй опоры — поставь её не дальше %d клеток", [int(Balance.CABLE_RANGE)]))
 		return
 	var to: Vector2i = best["to"]
 	cw.link(cell, to)
 	p.inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(cell).distance_to(Cableway.station(to)) / float(World.TILE))
-	_tell(p, tr("Канат натянут: %s. Теперь гондола — ПКМ ею у опоры") % Graves.cells(tiles) if cw.cabin_on_line(cell).is_empty()
-			else tr("Канат натянут: %s") % Graves.cells(tiles))
-	Sfx.play_at("place", global_position, -8.0, 0.8)
+	var length: String = Tr.join([tiles, Tr.plural(tiles, ["клетка", "клетки", "клеток"])], " ")
+	_tell(p, Tr.pack("Канат натянут: %s. Теперь гондола — ПКМ ею у опоры", [length]) if cw.cabin_on_line(cell).is_empty()
+			else Tr.pack("Канат натянут: %s", [length]))
+	sound_here("place", -8.0, 0.8)
 
 
 func _tell(p, text: String) -> void:

@@ -524,7 +524,7 @@ func _label_rows(pr: Rect2, tall: bool, touch: bool) -> Array:
 	# Заголовок: лёжа — до кнопки «карты», стоя — до крестика.
 	var title_end: float = (lb["close"] as Rect2).position.x if tall else cards.position.x
 	rows.append([Tr.s("ПУЛЬТ — лента заводного котика") if tall else Tr.s("ЗАВОДНОЙ КОТИК"), title, title_end - pr.position.x - 28.0])
-	rows.append([Tr.s("Тап по кнопкам   × — закрыть") if touch else Tr.s("ЛКМ по кнопкам   E/ESC — закрыть"), _small,
+	rows.append([Tr.s("Тап по кнопкам   × — закрыть") if touch else Tr.s("ЛКМ по кнопкам   E / Esc — закрыть"), _small,
 			pr.size.x - 2.0 * pad])
 	# Перфокарты.
 	var cl: Dictionary = ClockworkPanel.cards_layout(pr, tall, ClockworkPanel.CARDS_MAX)

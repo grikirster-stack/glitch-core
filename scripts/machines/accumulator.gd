@@ -152,7 +152,7 @@ func emitting() -> bool:
 
 
 ## Рубильник «отдавать». Пока вход жив, запас не растёт — только тратится.
-func set_mode(next: int) -> void:
+func set_mode(next: int, p = null) -> void:
 	var m: int = MODE_EMIT if next == MODE_EMIT else MODE_STORE
 	if m == mode:
 		return
@@ -163,18 +163,18 @@ func set_mode(next: int) -> void:
 		_emitting = on
 	_mark_beam()
 	queue_redraw()
-	Sfx.play("power", -10.0, 1.0 if mode == MODE_EMIT else 0.7)
-	Game.notify(tr("Накопитель: %s") % (tr("отдавать") if mode == MODE_EMIT else tr("копить")),
+	sound_here("power", -10.0, 1.0 if mode == MODE_EMIT else 0.7)
+	answer(p, Tr.pack("Накопитель: %s", [Tr.word("отдавать") if mode == MODE_EMIT else Tr.word("копить")]),
 			Color(0.6, 1.0, 0.6) if mode == MODE_EMIT else Color(1.0, 0.85, 0.45))
 
 
 ## E пустой рукой — рубильник. Вызов идёт каждый кадр, пока E зажата.
-func interact(_p) -> void:
+func interact(p) -> void:
 	var f: int = Engine.get_physics_frames()
 	var fresh: bool = f - _interact_frame > 1
 	_interact_frame = f
 	if fresh:
-		set_mode(MODE_STORE if mode == MODE_EMIT else MODE_EMIT)
+		set_mode(MODE_STORE if mode == MODE_EMIT else MODE_EMIT, p)
 
 
 func _on_turned() -> void:

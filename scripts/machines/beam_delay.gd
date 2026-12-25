@@ -80,10 +80,10 @@ func beam_emit() -> Array:
 
 
 ## E — то же, что ПКМ: следующая задержка по кругу.
-func interact(_p) -> void:
+func interact(p) -> void:
 	turn()
-	Sfx.play_at("power", global_position, -12.0, 1.2)
-	Game.notify(tr("Задержка: %s") % seconds_text(), Color(0.95, 0.85, 0.6))
+	sound_here("power", -12.0, 1.2)
+	answer(p, Tr.pack("Задержка: %s", [Tr.pack("%.1f с", [seconds()])]), Color(0.95, 0.85, 0.6))
 
 
 func _on_turned() -> void:

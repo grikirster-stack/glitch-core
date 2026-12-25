@@ -22,7 +22,7 @@ func run() -> void:
 	var ru_built: Dictionary = _packs()
 	var ru: Dictionary = _shown(ru_built)
 	ok("по-русски ответы прежние: «%s», «%s», «%s»" % [ru.get("забрать стопку"), ru.get("бросить"), ru.get("сундук пуст")],
-			String(ru.get("забрать стопку", "")) == "Забрано в инвентарь: %s ×5" % DB.item_name(IDs.I.COAL)
+			String(ru.get("забрать стопку", "")) == "Забрано в рюкзак: %s ×5" % DB.item_name(IDs.I.COAL)
 			and String(ru.get("бросить", "")).begins_with("Брошено: %s ×2." % DB.item_name(IDs.I.GLASS))
 			and String(ru.get("сундук пуст", "")) == "Сундук пуст."
 			and String(ru.get("не забрать/копилка", "")) == "Это копилка котика %s" % NICK)

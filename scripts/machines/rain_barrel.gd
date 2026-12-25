@@ -104,7 +104,7 @@ func interact(p) -> void:
 	if left > 0:
 		ItemEntity.drop(IDs.I.BUCKET_WATER, left, p.global_position)
 	water -= 1.0
-	Sfx.play_at("pickup", global_position, -10.0, 0.8)
+	sound_here("pickup", -10.0, 0.8)
 	p.tell(Tr.pack("Ведро воды набрано. В бочке осталось: %d из %d.", [buckets(), Balance.BARREL_CAP]), Color(0.75, 0.95, 1.0))
 	queue_redraw()
 

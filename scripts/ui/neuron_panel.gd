@@ -274,7 +274,7 @@ func _draw() -> void:
 	draw_multiline_string(font, Vector2(o.x + 16.0, o.y + ph - 34.0 - float(lines - 1) * lh), said,
 			HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
 	draw_string(font, o + Vector2(16, ph - 10), tr("Тап по кнопкам   × — закрыть") if UI.touch_on
-			else tr("ЛКМ по кнопкам   E/ESC — закрыть"), HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, C_DIM)
+			else tr("ЛКМ по кнопкам   E / Esc — закрыть"), HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, C_DIM)
 
 
 func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:

@@ -157,8 +157,8 @@ static func quick_from_chest(inv: Inventory, chest: Chest, index: int) -> Dictio
 	s.take(moved)
 	chest.queue_redraw()
 	if moved > 0:
-		return op_said(moved, Tr.pack("Забрано в инвентарь: %s ×%d", [Tr.word(DB.item_name(id)), moved]), Tone.OK)
-	return op_said(0, Tr.pack("Инвентарь полон — некуда забрать %s.", [Tr.word(DB.item_name(id))]), Tone.BAD)
+		return op_said(moved, Tr.pack("Забрано в рюкзак: %s ×%d", [Tr.word(DB.item_name(id)), moved]), Tone.OK)
+	return op_said(0, Tr.pack("Рюкзак полон — некуда забрать %s.", [Tr.word(DB.item_name(id))]), Tone.BAD)
 
 
 ## Shift+ЛКМ по ячейке инвентаря: с открытым сундуком — стопку в сундук, без
@@ -207,7 +207,7 @@ static func take_all(inv: Inventory, chest: Chest) -> Dictionary:
 		left_total += s.count
 	chest.queue_redraw()
 	if left_total > 0:
-		return op_said(moved, Tr.pack("Инвентарь полон: забрано %d, в сундуке осталось %d.", [moved, left_total]), Tone.WARN)
+		return op_said(moved, Tr.pack("Рюкзак полон: забрано %d, в сундуке осталось %d.", [moved, left_total]), Tone.WARN)
 	if moved > 0:
 		return op_said(moved, Tr.pack("Забрано из сундука: %d шт.", [moved]), Tone.OK)
 	return op_said(0, "Сундук пуст.", Tone.DIM)   # i18n: таблица — ключ, переводит op_said (и клиент)
@@ -457,7 +457,7 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 		elif left > 0:
 			# Инвентарь полон — результат не пропадает, падает под ноги.
 			ItemEntity.drop(out_id, left, p.global_position)
-			out = op_said(0, Tr.pack("Скрафчено: %s ×%d — инвентарь полон, лежит под ногами.", [item, amount]), Tone.WARN)
+			out = op_said(0, Tr.pack("Скрафчено: %s ×%d — рюкзак полон, лежит под ногами.", [item, amount]), Tone.WARN)
 		elif bool(rec.get("free", false)):
 			# Каталог мастерской (Creative): вещь не сделана, а взята.
 			out = op_said(0, Tr.pack("В рюкзаке: %s ×%d.", [item, amount]), Tone.OK)

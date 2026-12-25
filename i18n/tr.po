@@ -3402,7 +3402,8 @@ msgid "база"
 msgstr "üs"
 
 #: scripts/autoload/threat.gd
-msgid "в инвентарь"
+#: scripts/net/inv_ops.gd
+msgid "в рюкзак"
 msgstr "çantaya"
 
 #. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
@@ -11156,6 +11157,7 @@ msgid "за %s"
 msgstr "%s karşılığı"
 
 #: scripts/entities/player.gd
+#: scripts/machines/pylon.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/graves.gd
@@ -14946,20 +14948,12 @@ msgid "За дверь: {item} ×{n}. Отойди и вернись — воз�
 msgstr "Kapı dışında: {item} ×{n}. Uzaklaşıp dönünce al."
 
 #: scripts/net/inv_ops.gd
-msgid "Забрано в инвентарь: %s ×%d"
+msgid "Забрано в рюкзак: %s ×%d"
 msgstr "Alındı: %s ×%d"
 
 #: scripts/net/inv_ops.gd
 msgid "Забрано из сундука: %d шт."
 msgstr "Sandıktan alındı: %d adet."
-
-#: scripts/net/inv_ops.gd
-msgid "Инвентарь полон — некуда забрать %s."
-msgstr "Çanta dolu — %s için yer yok."
-
-#: scripts/net/inv_ops.gd
-msgid "Инвентарь полон: забрано %d, в сундуке осталось %d."
-msgstr "Çanta dolu: %d alındı, sandıkta %d kaldı."
 
 #: scripts/net/inv_ops.gd
 msgid "Команда не распознана."
@@ -15026,6 +15020,14 @@ msgid "Рецепт ещё закрыт: сначала подбери ингр�
 msgstr "Tarif henüz kapalı: önce malzemeyi topla."
 
 #: scripts/net/inv_ops.gd
+msgid "Рюкзак полон — некуда забрать %s."
+msgstr "Çanta dolu — %s için yer yok."
+
+#: scripts/net/inv_ops.gd
+msgid "Рюкзак полон: забрано %d, в сундуке осталось %d."
+msgstr "Çanta dolu: %d alındı, sandıkta %d kaldı."
+
+#: scripts/net/inv_ops.gd
 msgid "Рюкзак полон: освободи ячейку — и бери."
 msgstr "Çanta dolu: bir yuva boşalt — ve al."
 
@@ -15046,7 +15048,7 @@ msgid "Скрафчено: %s ×%d"
 msgstr "Yapıldı: %s ×%d"
 
 #: scripts/net/inv_ops.gd
-msgid "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами."
+msgid "Скрафчено: %s ×%d — рюкзак полон, лежит под ногами."
 msgstr "Yapıldı: %s ×%d — çanta dolu, ayağının dibinde."
 
 #: scripts/net/inv_ops.gd
@@ -15084,10 +15086,6 @@ msgstr "Bu sandık üs işareti olamaz."
 #: scripts/net/inv_ops.gd
 msgid "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."
 msgstr "Yuva kilitli: “Büyük Çanta” yeteneği çantayı büyütür (duraklat → “Kedi yetenekleri”)."
-
-#: scripts/net/inv_ops.gd
-msgid "в рюкзак"
-msgstr "çantaya"
 
 #: scripts/net/inv_ops.gd
 msgid "в сундук"
@@ -15754,8 +15752,8 @@ msgstr "Kedi durdu: şeridi düzelt ve “başlat”a bas."
 
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/neuron_panel.gd
-msgid "ЛКМ по кнопкам   E/ESC — закрыть"
-msgstr "Düğmelere tıkla   E/ESC — kapat"
+msgid "ЛКМ по кнопкам   E / Esc — закрыть"
+msgstr "Düğmelere tıkla   E / Esc — kapat"
 
 #: scripts/ui/clockwork_panel.gd
 msgid "Лента записана на карту %d."
@@ -18560,7 +18558,7 @@ msgid " — все вещи игры, даром"
 msgstr " — oyundaki her eşya, bedava"
 
 #: scripts/ui/inventory_panel.gd
-msgid " — руками, сразу в инвентарь%s"
+msgid " — руками, сразу в рюкзак%s"
 msgstr " — patiyle, doğrudan çantaya%s"
 
 #: scripts/ui/inventory_panel.gd
@@ -18696,15 +18694,15 @@ msgid "Shift+Enter — переложить"
 msgstr "Shift+Enter — taşı"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
+msgid "Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком."
 msgstr "Shift+tık yığını sandık ile çanta arasında taşır."
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ — забрать стопку в инвентарь"
+msgid "Shift+ЛКМ — забрать стопку в рюкзак"
 msgstr "Shift+tık — yığını çantaya al"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Shift+ЛКМ — переложить в сундук/инвентарь"
+msgid "Shift+ЛКМ — переложить в сундук/рюкзак"
 msgstr "Shift+tık — sandığa/çantaya taşı"
 
 #: scripts/ui/inventory_panel.gd
@@ -18840,7 +18838,7 @@ msgid "Заказы хозяина: менять нельзя"
 msgstr "Sahibin siparişleri: değiştirilemez"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Закрыть инвентарь. Предмет в руке вернётся в ячейку."
+msgid "Закрыть рюкзак. Предмет в руке вернётся в ячейку."
 msgstr "Çantayı kapat. Eldeki eşya yuvasına döner."
 
 #: scripts/ui/inventory_panel.gd
@@ -18976,7 +18974,7 @@ msgid "Переложить весь рюкзак в сундук. Хотбар 
 msgstr "Bütün çantayı sandığa taşı. Hızlı sıra (üst sıra) sende kalır."
 
 #: scripts/ui/inventory_panel.gd
-msgid "Переложить всё из сундука в инвентарь (что влезет)."
+msgid "Переложить всё из сундука в рюкзак (что влезет)."
 msgstr "Sandıktaki her şeyi çantaya taşı (sığdığı kadar)."
 
 #: scripts/ui/inventory_panel.gd
@@ -19188,7 +19186,7 @@ msgid "есть %d из %d"
 msgstr "var %d / %d"
 
 #: scripts/ui/inventory_panel.gd
-msgid "закроешь панель — вернётся в инвентарь"
+msgid "закроешь панель — вернётся в рюкзак"
 msgstr "paneli kapatırsan çantaya döner"
 
 #: scripts/ui/inventory_panel.gd
@@ -19444,16 +19442,16 @@ msgid "Кто больше рыбок за смену — ты или сосед
 msgstr "Kim daha çok balık kazanıyor: sen mi, komşuların mı? Katılım kalıcıdır."
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
-msgstr "Bölüme tıkla — oku   tekerlek — notları kaydır   J/ESC — kapat"
+msgid "ЛКМ по главе — читать   колесо — листать записки   J / Esc — закрыть"
+msgstr "Bölüme tıkla — oku   tekerlek — notları kaydır   J / Esc — kapat"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
-msgstr "Eşyaya tıkla — ne bu ve nereden bulunur   tekerlek — kaydır   J/ESC — kapat"
+msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J / Esc — закрыть"
+msgstr "Eşyaya tıkla — ne bu ve nereden bulunur   tekerlek — kaydır   J / Esc — kapat"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "Satıra tıkla — yolu gösteririm   tekerlek — kaydır   J/ESC — kapat"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J / Esc — закрыть"
+msgstr "Satıra tıkla — yolu gösteririm   tekerlek — kaydır   J / Esc — kapat"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -19477,8 +19475,8 @@ msgid "Не трогать"
 msgstr "Dokunma"
 
 #: scripts/ui/journal_panel.gd
-msgid "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
-msgstr "Yeni kayıtlar üstte   tekerlek — kaydır   J/ESC — kapat"
+msgid "Новые записи — сверху   колесо — листать   J / Esc — закрыть"
+msgstr "Yeni kayıtlar üstte   tekerlek — kaydır   J / Esc — kapat"
 
 #: scripts/ui/journal_panel.gd
 msgid "Новые записи — сверху   палец — листать   × — закрыть"
@@ -21341,12 +21339,12 @@ msgid "ВЕРСТАК — что делать мастеру"
 msgstr "ÇALIŞMA MASASI — usta ne yapsın"
 
 #: scripts/ui/sample_panel.gd
-msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E/ESC — закрыть"
-msgstr "Tıkla — sıraya ekle ya da çıkar   tekerlek, ↑ ↓ — kaydır   E/ESC — kapat"
+msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E / Esc — закрыть"
+msgstr "Tıkla — sıraya ekle ya da çıkar   tekerlek, ↑ ↓ — kaydır   E / Esc — kapat"
 
 #: scripts/ui/sample_panel.gd
-msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
-msgstr "Tıkla — seç   tekerlek, ↑ ↓ — kaydır   E/ESC — kapat"
+msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E / Esc — закрыть"
+msgstr "Tıkla — seç   tekerlek, ↑ ↓ — kaydır   E / Esc — kapat"
 
 #: scripts/ui/sample_panel.gd
 msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
@@ -22638,8 +22636,8 @@ msgid "Котолёт порта заправлен. Садись в кабин�
 msgstr "Limanın kedikopteri dolu. Kabine gir — ve kırmızı düğme."
 
 #: scripts/ui/storage_panel.gd
-msgid "ЛКМ по стрелкам — куда летим   E/ESC — закрыть"
-msgstr "Oklara tıkla — nereye uçuyoruz   E/ESC — kapat"
+msgid "ЛКМ по стрелкам — куда летим   E / Esc — закрыть"
+msgstr "Oklara tıkla — nereye uçuyoruz   E / Esc — kapat"
 
 #: scripts/ui/storage_panel.gd
 msgid "Лететь пока некуда"

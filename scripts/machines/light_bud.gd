@@ -319,7 +319,7 @@ func interact(p) -> void:
 			ItemEntity.drop(IDs.I.FIREWORK, spare, p.global_position)
 		p.tell("Гербарий света собран: все восемь цветков выросли у тебя! Держи салют в честь сада.",
 				Color(1.0, 0.9, 0.55))
-	Sfx.play_at("pickup", global_position, -8.0, 1.2)
+	sound_here("pickup", -8.0, 1.2)
 	_close()
 
 

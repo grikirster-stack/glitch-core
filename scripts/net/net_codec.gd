@@ -2152,13 +2152,19 @@ static func decode_chest(b: PackedByteArray) -> Dictionary:
 
 ## TECH: вид u8 (TechEv) · данные u16 (заглушка 0, #169: счётчик снят) · дальше по виду:
 ## UNLOCK — узел u8 (больше не применяется), CHAPTER — глава u8, FRAGMENT — u8 длина + UTF-8.
+## Записка длиннее 255 байт теряет конец текста, но не хвост Tr.NOTE: по нему клиент соберёт её целиком.
 ## Битовая маска чертежей в global — после очереди PROTO (эпик #182), не здесь.
 static func encode_tech(kind: int, research: int, arg: int, text: String = "") -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	s.put_u8(kind & 0xFF)
 	s.put_u16(clampi(research, 0, 0xFFFF))
 	if kind == TechEv.FRAGMENT:
-		_put_str8(s, text)
+		var at: int = text.find(Tr.NOTE)
+		var tail: String = text.substr(at) if at >= 0 else ""
+		var body: String = text.left(at) if at >= 0 else text
+		while tail != "" and body.to_utf8_buffer().size() + tail.length() > 255:
+			body = body.left(-1)
+		_put_str8(s, body + tail)
 	else:
 		s.put_u8(arg & 0xFF)
 	return s.data_array

@@ -25,7 +25,7 @@ func _process(delta: float) -> void:
 
 func interact(_p) -> void:
 	press()
-	Sfx.play_at("power", global_position, -10.0, 1.4)
+	sound_here("power", -10.0, 1.4)
 
 
 ## Нажать: луч проходит BUTTON_SECONDS, повторное нажатие продлевает.

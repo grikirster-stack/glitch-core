@@ -507,6 +507,7 @@ var _built: bool = false
 var _world_seed_seen: int = 0
 var _seed_used: int = 0              ## сид последней сборки: смена языка пересобирает с ним же
 var _lang_seen: String = ""          ## язык последней сборки (Tr.language())
+var _notes_read: Dictionary = {}     ## записка → её текст на нынешнем языке (журнал рисует каждый кадр)
 
 ## Первая семёрка: 7 словарей {idx, role, name, name_r/d/v/t (падежи), surname,
 ## surname_m, surname_gen, callsign, gender ("m"/"f"), impostor, full}. Порядок и роли фиксированы.
@@ -523,6 +524,10 @@ var impostor: Dictionary:
 		return _impostor
 
 
+func _init() -> void:
+	Tr.note_reader = read
+
+
 # ----------------------------------------------------------------------------
 # ПУБЛИЧНЫЙ API
 # ----------------------------------------------------------------------------
@@ -537,6 +542,7 @@ func generate(p_seed: int) -> void:
 	_world_seed_seen = World.world_seed
 	_seed_used = p_seed
 	_lang_seen = Tr.language()
+	_notes_read.clear()
 	_make_crew(rng)
 	_make_places(rng)
 	_make_chapters(rng)
@@ -620,6 +626,33 @@ func fragment_count() -> int:
 ## Случайная записка. Всё случайное берётся из переданного rng: тот же rng — та же записка.
 func fragment(rng: RandomNumberGenerator) -> String:
 	return fragment_at(rng.randi() % FRAGMENTS.size(), rng)
+
+
+## Записка для журнала: текст и, за знаком Tr.NOTE, состояние rng, из которого она собрана.
+## В общем мире записку находит один, а читают все: по этому хвосту Lore.read соберёт её у
+## каждого на его языке, и после смены языка она не останется на прежнем.
+func note(rng: RandomNumberGenerator) -> String:
+	var from: String = "%d:%d" % [rng.seed, rng.state]
+	return fragment(rng) + Tr.NOTE + from
+
+
+## Записка на языке игрока. Без хвоста (старое сохранение) — как записана.
+func read(text: String) -> String:
+	var at: int = text.find(Tr.NOTE)
+	if at < 0:
+		return text
+	_ensure()
+	if _notes_read.has(text):
+		return _notes_read[text]
+	var from: PackedStringArray = text.substr(at + 1).split(":")
+	var mine: String = text.left(at)
+	if from.size() == 2 and from[0].is_valid_int() and from[1].is_valid_int():
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = from[0].to_int()
+		rng.state = from[1].to_int()
+		mine = fragment(rng)
+	_notes_read[text] = mine
+	return mine
 
 
 ## Записка номер i (с нуля): автор, «герой», руда, места и число берутся из rng.

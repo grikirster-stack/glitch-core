@@ -1820,7 +1820,7 @@ func _draw_chest(origin: Vector2) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, box)
 		var y: float = 132.0 - up
 		var hint: String = tr("Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. ")
-		hint += tr("«переложить» переносит стопку.") if UI.touch_on else tr("Shift+ЛКМ перекладывает стопку между сундуком и инвентарём.")
+		hint += tr("«переложить» переносит стопку.") if UI.touch_on else tr("Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.")
 		for line in _wrap(hint, tw, UI.FONT["small"], 5):
 			_text(origin + Vector2(28, y), line, tw, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, box)
 			y += 18.0
@@ -2203,7 +2203,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	if _lay == Lay.DESK:
 		# С разделами пояснение под списком уступило место их полосе: что слиток — это две
 		# руды, договаривает шапка.
-		var plain: String = tr(" — руками, сразу в инвентарь%s") % (tr(". Слиток — две руды.") if cats_on() else "")
+		var plain: String = tr(" — руками, сразу в рюкзак%s") % (tr(". Слиток — две руды.") if cats_on() else "")
 		if Game.creative:
 			plain = tr(" — все вещи игры, даром")
 		_text(Vector2(rx, head - 26.0), "%s%s" % [_list_title(), picked if picked != "" else plain], rw, UI.FONT["small"], C_HEAD)
@@ -2405,13 +2405,13 @@ func _draw_bottom(origin: Vector2) -> void:
 	elif not held.is_empty() and GamePad.active:
 		# Стопка в лапе с геймпада (ADR-032, § 2.10): кладут кнопками, мышью нечем.
 		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("A — положить"),
-				tr("X — положить 1"), tr("закроешь панель — вернётся в инвентарь")]
+				tr("X — положить 1"), tr("закроешь панель — вернётся в рюкзак")]
 	elif not held.is_empty() and _focus_kind() != "":
 		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("Enter — положить"),
-				tr("закроешь панель — вернётся в инвентарь")]
+				tr("закроешь панель — вернётся в рюкзак")]
 	elif not held.is_empty():
 		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("ЛКМ по ячейке — положить"),
-				tr("ПКМ — положить 1"), tr("Q или клик мимо окна — бросить"), tr("закроешь панель — вернётся в инвентарь")]
+				tr("ПКМ — положить 1"), tr("Q или клик мимо окна — бросить"), tr("закроешь панель — вернётся в рюкзак")]
 	elif UI.touch_on:
 		parts = [tr("осмотр — что это"), tr("переложить — стопка") if chest else tr("тап — взять")]
 		# Подсказки, которые раньше стояли под сеткой: теперь сетка занимает всю высоту.
@@ -2428,7 +2428,7 @@ func _draw_bottom(origin: Vector2) -> void:
 		parts = [tr("Enter — взять/положить"), tr("Shift+Enter — переложить"), tr("E / Esc — закрыть")]
 	else:
 		parts = [tr("ЛКМ — взять/положить"), tr("ПКМ — половина")]
-		parts.append(tr("Shift+ЛКМ — переложить в сундук/инвентарь") if chest else tr("Shift+ЛКМ — хотбар/рюкзак"))
+		parts.append(tr("Shift+ЛКМ — переложить в сундук/рюкзак") if chest else tr("Shift+ЛКМ — хотбар/рюкзак"))
 		parts.append_array([tr("E / Esc — закрыть"), tr("наведи — подсказка")])
 	if _neighbour() != null and held.is_empty():
 		parts.push_front(tr("сундук соседа: положить можно, взять — только своё"))
@@ -2683,7 +2683,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line(tr("Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить"), C_DIM))
 			else:
 				if from_chest:
-					out.append(_line(tr("Shift+ЛКМ — забрать стопку в инвентарь"), C_HEAD))
+					out.append(_line(tr("Shift+ЛКМ — забрать стопку в рюкзак"), C_HEAD))
 				elif chest:
 					out.append(_line(tr("Shift+ЛКМ — положить стопку в сундук"), C_HEAD))
 				elif int(t["i"]) < player.inv.hotbar_size:
@@ -2705,7 +2705,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 			elif _chest_locked():
 				out.append(_line(_locked_line(), C_WARN))
 			else:
-				out.append(_line(tr("Переложить всё из сундука в инвентарь (что влезет)."), C_TEXT))
+				out.append(_line(tr("Переложить всё из сундука в рюкзак (что влезет)."), C_TEXT))
 		"put_all":
 			out.append(_line(tr("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе."), C_TEXT))
 		"mark":
@@ -2732,7 +2732,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 			out.append(_line(tr("Вещи рюкзака уйдут в свои сундуки рядом: туда, где такие уже лежат, и в ящик заказа."), C_TEXT))
 			out.append(_line(tr("Хотбар остаётся в лапах."), C_DIM))
 		"close":
-			out.append(_line(tr("Закрыть инвентарь. Предмет в руке вернётся в ячейку."), C_TEXT))
+			out.append(_line(tr("Закрыть рюкзак. Предмет в руке вернётся в ячейку."), C_TEXT))
 		"tab":
 			out.append(_line(tr("Всё делается лапками: без станка, сразу в рюкзак."), C_TEXT))
 		"cat":

@@ -6792,7 +6792,7 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 	if id == IDs.I.BUCKET_WATER and _can_rinse_splash(cell) and BirdSplash.rinse(cell):
 		_swap_bucket(IDs.I.BUCKET)
 		_sfx_here("place", -10.0, 0.85)
-		_notify(tr("Вода смыла плюх!"), Color(0.75, 0.95, 1.0), IDs.I.BUCKET)
+		_notify("Вода смыла плюх!", Color(0.75, 0.95, 1.0), IDs.I.BUCKET)
 		return
 	var target: Vector2i = _pour_cell(cell)
 	if id == IDs.I.BUCKET_WATER:
@@ -10866,8 +10866,8 @@ func _chip_self(cell: Vector2i, color: Color) -> void:
 
 
 ## Уведомление этому герою снаружи (птица, событие мира): своему — тостом, прокси — владельцу.
-func tell(text: String, color: Color = Color(0.85, 0.9, 1.0)) -> void:
-	_notify(text, color)
+func tell(text: String, color: Color = Color(0.85, 0.9, 1.0), icon: int = 0) -> void:
+	_notify(text, color, icon)
 
 
 ## Личное уведомление: видит только этот игрок. Прокси — владельцу (канал 2).

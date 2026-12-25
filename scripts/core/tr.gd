@@ -245,6 +245,10 @@ const CAPITAL: String = "\u0005"
 ## Самая глубокая строка игры — итог рассвета почты: строки через пробел (Tr.join) → «Ракета
 ## улетела: …» → заказы через запятую → «кому — что» → «Миру «…»» и «Бревно × 30» — шесть уровней.
 const PACK_DEPTH: int = 8
+## Знак записки Первой семёрки (Lore.note): за ним — чем её собрать заново. Собранную фразу
+## каталог не переведёт, поэтому записку читает Lore.read — на языке того, кто смотрит.
+const NOTE: String = "\u0006"
+static var note_reader: Callable = Callable()   ## Lore.read: Tr сам о лоре не знает
 
 
 static func pack(template: String, args = [], context: String = "") -> String:
@@ -399,7 +403,8 @@ static func _unpack_arg(a, depth: int):
 			return ""
 		"p":
 			return _unpack(a[1], depth + 1) if a[1] is Dictionary else ""
-	return str(a[1])
+	var text: String = str(a[1])
+	return note_reader.call(text) if text.contains(NOTE) and note_reader.is_valid() else text
 
 
 ## Разобрать JSON упакованной строки; кривая запись — null, без ошибки в журнале движка

@@ -466,6 +466,35 @@ func _draw_plate_layer() -> void:
 	draw_plate(_plate_layer, r, lift)
 
 
+## Ответ постройки тому, кто нажал E. Нажатие по сети считает хост: Game.notify показал бы строку
+## ему, а не игроку, поэтому говорим через Player.tell — своему герою здесь, чужому на его экран.
+## text — ключ каталога или Tr.pack: переводит тот, кто видит. p == null (сценарий) — своя лента.
+static func answer(p, text: String, color: Color = Color(0.85, 0.9, 1.0), icon: int = 0) -> void:
+	if p != null and is_instance_valid(p) and p.has_method("tell"):
+		p.tell(text, color, icon)
+	else:
+		Game.notify(text, color, icon)
+
+
+## Звук постройки от нажатия E: слышат все, кто рядом, и тот, кто нажал по сети.
+func sound_here(id: String, volume_db: float, pitch: float = 1.0) -> void:
+	Sfx.play_at(id, global_position, volume_db, pitch)
+	if Net.is_host():
+		NetPlayers.send_sound(global_position, id, volume_db, pitch)
+
+
+## Видит ли постройку игрок этого экрана: в общем мире строка о чужом станке за тридевять земель
+## ему ни к чему. В одиночной игре всё своё — видит всегда.
+const SAY_REACH: float = 40.0 * 16.0
+
+
+static func said_near(at: Vector2) -> bool:
+	if not Net.is_online():
+		return true
+	var hero = Game.local_player
+	return hero != null and is_instance_valid(hero) and hero.global_position.distance_to(at) <= SAY_REACH
+
+
 ## Принимает предмет. Возвращает количество, которое НЕ принято (0 — принято всё).
 func receive_item(_item_id: int, count: int) -> int:
 	return count
