@@ -2710,6 +2710,10 @@ func _place_pack_blocks() -> void:
 							set_tile_raw(x, y, tid)
 
 
+## Насколько земля, названная автором постройки (ground), может расходиться с генератором.
+const PACK_GROUND_OFF := 10
+
+
 ## Куда постройки файла не встают: лагерь и деревня — отрезки колонок [x0, x1).
 func _pack_keepout() -> Array:
 	var out: Array = [Vector2i(W / 2 - 20, W / 2 + 20)]
@@ -2753,7 +2757,12 @@ func _place_pack_structures() -> void:
 		if x0 != want:
 			rec["why"] = "сдвинута на %d от лагеря, деревни или другой постройки" % (x0 - want)   # i18n: нет — отчёт автору
 		rec["rect"] = Rect2i(x0, 0, wdt, hgt)
+		# Автор назвал высоту земли сам (ground): мир из прежней записи помнит свою землю, а
+		# генератор новой версии насыпал бы её иначе — и постройка повисла бы в воздухе.
+		# Мир с другим сидом такой высоты не знает: там верим генератору (PACK_GROUND_OFF).
 		var gy: int = surface[x0 + wdt / 2]
+		if int(s.get("ground", 0)) > 0 and absi(int(s["ground"]) - gy) <= PACK_GROUND_OFF:
+			gy = int(s["ground"])
 		var bottom: int = gy - 1
 		match String(s["place"]):
 			"ground":
@@ -2851,6 +2860,11 @@ func pack_machine_apply(m: MachineBase, spec: Dictionary) -> void:
 	m.queue_redraw()
 
 
+## Что в машине постройки меняют игрой: точки экрана (рисуй и пиши поверх). С этим машина встаёт,
+## но назад сосед его не возвращает.
+const PACK_PLAY_KEYS: Array = ["dots"]
+
+
 ## Та ли машина стоит, что описана в файле мира: вид, поворот и названные ключи состояния.
 ## Остальное (горит ли лампа, где сейчас заводной котик) — её жизнь, а не настройка.
 static func pack_machine_same(m: MachineBase, spec: Dictionary) -> bool:
@@ -2864,7 +2878,7 @@ static func pack_machine_same(m: MachineBase, spec: Dictionary) -> bool:
 		return true
 	var have: Dictionary = m.save_state()
 	for k in state:
-		if not _same_setting(have.get(k), state[k]):
+		if not PACK_PLAY_KEYS.has(k) and not _same_setting(have.get(k), state[k]):
 			return false
 	return true
 

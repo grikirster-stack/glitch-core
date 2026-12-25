@@ -82,6 +82,8 @@ static func for_client(state: Dictionary) -> Dictionary:
 	state.erase("by")
 	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
 	state.erase("gel")    # выкопанные соседом клетки и посеянный гель (KeeperPost) — считает хост
+	state.erase("kitl")   # что из запаса файла ещё не влезло в сундук соседа, и когда он
+	state.erase("balls")  # выкладывал мячи на площадки (KeeperPost), — считает хост
 	state.erase("bhelp")  # кто помогал соседу на этой стройке (KeeperPost) — табличку ставит хост
 	# Экран: где чат — только готовые фразы, букв на нём нет ни у кого.
 	var live: Variant = World.machines.get(state.get("cell", Vector2i(-1, -1)))

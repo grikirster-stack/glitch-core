@@ -27922,8 +27922,16 @@ msgid "Земля дрожит у ящика червя! Ползёт дикий
 msgstr "Tanah bergetar di dekat kotak cacing! Cacing liar datang: pasang lentera di dekatnya atau usir dia."
 
 #: worlds/clockwork_yard.json
+msgid "{nick}, забей гол за озером: луч пройдёт сквозь ворота и запустит салют."
+msgstr "{nick}, cetak gol di seberang danau: sinar akan menembus gawang dan meluncurkan kembang api."
+
+#: worlds/clockwork_yard.json
 msgid "{nick}, заходи! Ленту у пульта можно переписать — жми E."
 msgstr "{nick}, masuklah! Pita di konsol bisa ditulis ulang — tekan E."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, нарисуй что-нибудь на моей стене из экранов. Стирать не буду!"
+msgstr "{nick}, gambarlah sesuatu di dinding layarku. Tidak akan kuhapus!"
 
 #: worlds/clockwork_yard.json
 msgid "{nick}, смотри: новое изобретение. Сейчас соберу!"
@@ -27934,8 +27942,19 @@ msgid "{nick}, смотри: строю «{thing}»!"
 msgstr "{nick}, lihat: aku membangun “{thing}”!"
 
 #: worlds/clockwork_yard.json
+#: worlds/kosmosklon.json
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
+msgid "Ёлка с огнями"
+msgstr "Pohon berlampu"
+
+#: worlds/clockwork_yard.json
 msgid "Ага, тут не так. Чиню!"
 msgstr "Aha, ini tidak beres. Kuperbaiki!"
+
+#: worlds/clockwork_yard.json
+msgid "Баскетбол с салютом"
+msgstr "Basket kembang api"
 
 #: worlds/clockwork_yard.json
 msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
@@ -27966,6 +27985,10 @@ msgid "Дошил нашивку. Свою можно вышить в атель
 msgstr "Lencanaku selesai. Kamu bisa menyulam milikmu di butik — ada di menu utama."
 
 #: worlds/clockwork_yard.json
+msgid "За озером Винтик строит поле с воротами, кольца и стену из экранов: нажми E у экрана и рисуй."
+msgstr "Di seberang danau, Baut membangun lapangan dengan gawang, ring, dan dinding layar: tekan E di dekat layar lalu menggambarlah."
+
+#: worlds/clockwork_yard.json
 msgid "Как собрать такое же"
 msgstr "Cara merakit yang sama"
 
@@ -27982,6 +28005,7 @@ msgid "Лишнее — в сундук. Заберёшь, если твоё."
 msgstr "Yang lebih masuk peti. Ambil kalau itu milikmu."
 
 #: worlds/clockwork_yard.json
+#: worlds/kosmosklon.json
 #: worlds/murgrad.json
 msgid "Огоньку нужен уголь. Несу!"
 msgstr "Bara butuh batu bara. Kubawakan!"
@@ -28003,6 +28027,10 @@ msgid "Придумал новую штуку — «{thing}». Сейчас со
 msgstr "Aku punya ide alat baru — “{thing}”. Segera kurakit!"
 
 #: worlds/clockwork_yard.json
+msgid "Рисовальная стена"
+msgstr "Dinding gambar"
+
+#: worlds/clockwork_yard.json
 msgid "Салютная пушка"
 msgstr "Meriam kembang api"
 
@@ -28013,6 +28041,10 @@ msgstr "Lihat, {nick}, lencanaku — roda gigi!"
 #: worlds/clockwork_yard.json
 msgid "Тикает как надо!"
 msgstr "Berdetak dengan pas!"
+
+#: worlds/clockwork_yard.json
+msgid "Футбольное поле с салютом"
+msgstr "Lapangan bola kembang api"
 
 #: worlds/clockwork_yard.json
 msgid "Часовой"
@@ -28123,6 +28155,19 @@ msgid "E у опоры — позвать гондолу, E у кабины — 
 msgstr "E di tiang — panggil gondola, E di kabin — naik. Jalur atas dan bawah membentang sepanjang gunung."
 
 #: worlds/kosmosklon.json
+#: worlds/murgrad.json
+msgid "{nick}, гляди: строю «{thing}»."
+msgstr "{nick}, tengok: aku membangun “{thing}”."
+
+#: worlds/kosmosklon.json
+msgid "{nick}, забей мяч на катке — и взлетит салют!"
+msgstr "{nick}, cetak gol di arena es — dan kembang api akan meluncur!"
+
+#: worlds/kosmosklon.json
+msgid "{nick}, замёрз? В домике у катка — печка, котёл и лежанка."
+msgstr "{nick}, kedinginan? Di pondok dekat arena ada oven, kuali, dan kasur kucing."
+
+#: worlds/kosmosklon.json
 msgid "{nick}, с горы — влево и вниз! Обратно привезёт гондола."
 msgstr "{nick}, turuni gunung — ke kiri dan ke bawah! Gondola akan membawamu kembali."
 
@@ -28147,8 +28192,16 @@ msgid "Держи направление влево. После каждого �
 msgstr "Tetap mengarah ke kiri. Setelah tiap lompatan lintasan berlanjut, dan di dekat gua lava ada area datar supaya kamu sempat mengerem."
 
 #: worlds/kosmosklon.json
+msgid "Домик у катка"
+msgstr "Pondok dekat arena"
+
+#: worlds/kosmosklon.json
 msgid "Золотой фонарь"
 msgstr "Lentera emas"
+
+#: worlds/kosmosklon.json
+msgid "Ледовый каток"
+msgstr "Arena es"
 
 #: worlds/kosmosklon.json
 msgid "Лишнее со склона — в сундук."
@@ -28171,6 +28224,10 @@ msgid "На трассе яма. Сейчас заровняю."
 msgstr "Ada lubang di lintasan. Segera kuratakan."
 
 #: worlds/kosmosklon.json
+msgid "Подкину уголька: огоньки греют даже на снегу."
+msgstr "Kutambah batu bara: bara menghangatkan bahkan di atas salju."
+
+#: worlds/kosmosklon.json
 msgid "Положишь снега в мой сундук — заровняю."
 msgstr "Taruh salju di petiku — nanti kuratakan."
 
@@ -28189,6 +28246,18 @@ msgstr "Lerengnya digali. Kuperbaiki!"
 #: worlds/kosmosklon.json
 msgid "Снег кончился, а взять его негде."
 msgstr "Saljunya habis, dan tak ada tempat mengambilnya."
+
+#: worlds/kosmosklon.json
+msgid "Снега навалило — построю «{thing}»!"
+msgstr "Salju menumpuk — aku akan membangun “{thing}”!"
+
+#: worlds/kosmosklon.json
+msgid "Снеговик"
+msgstr "Manusia salju"
+
+#: worlds/kosmosklon.json
+msgid "Снежок живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
+msgstr "Kapas tinggal di padang dekat pelabuhan, jauh di kiri. Di sana ia membangun arena es, pondok dengan oven, manusia salju, dan pohon."
 
 #: worlds/kosmosklon.json
 msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
@@ -28215,12 +28284,16 @@ msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, lihat apa yang kurencanakan! Sedang kubangun."
 
 #: worlds/murgrad.json
-msgid "{nick}, гляди: строю «{thing}»."
-msgstr "{nick}, tengok: aku membangun “{thing}”."
+msgid "{nick}, забей мяч — и над площадкой взлетит салют!"
+msgstr "{nick}, masukkan bola — dan kembang api meluncur di atas lapangan!"
 
 #: worlds/murgrad.json
-msgid "{nick}, с возвращением! Под навесом у порта можно переждать ночь."
-msgstr "{nick}, selamat datang kembali! Di bawah naungan dekat pelabuhan kamu bisa menunggu malam berlalu."
+msgid "{nick}, с возвращением! Под навесом у порта — печка, котёл и лежанка: заходи."
+msgstr "{nick}, selamat datang kembali! Di bawah naungan pelabuhan ada oven, kuali, dan kasur kucing: masuklah."
+
+#: worlds/murgrad.json
+msgid "Баскетбольная площадка"
+msgstr "Lapangan basket"
 
 #: worlds/murgrad.json
 msgid "Вот так лучше."
@@ -28239,6 +28312,10 @@ msgid "Лишнее сложу к себе."
 msgstr "Yang lebih kusimpan di tempatku."
 
 #: worlds/murgrad.json
+msgid "Мяч у меня в сундуке. Приходи на площадку — выкачу один."
+msgstr "Bolanya ada di petiku. Datanglah ke lapangan — nanti kugelindingkan satu."
+
+#: worlds/murgrad.json
 msgid "Навес у порта"
 msgstr "Naungan pelabuhan"
 
@@ -28247,9 +28324,17 @@ msgid "Непорядок у порта. Чиню!"
 msgstr "Ada yang tak beres di pelabuhan. Kuperbaiki!"
 
 #: worlds/murgrad.json
+msgid "Под навесом — печка, котёл и лежанка: пеки пироги, вари зелье, отдыхай."
+msgstr "Di bawah naungan ada oven, kuali, dan kasur kucing: panggang pai, racik ramuan, beristirahatlah."
+
+#: worlds/murgrad.json
 #: worlds/rubber_forest.json
 msgid "Положишь блоков в мой сундук — дострою."
 msgstr "Taruh balok di petiku — nanti kuselesaikan."
+
+#: worlds/murgrad.json
+msgid "Пончик строит новое при тебе: ёлку, баскетбольную площадку справа от порта, футбольное поле слева от лагеря."
+msgstr "Donat membangun hal baru di depan matamu: pohon, lapangan basket di kanan pelabuhan, lapangan bola di kiri kemah."
 
 #: worlds/murgrad.json
 msgid "Праздничная пушка"
@@ -28272,16 +28357,32 @@ msgid "Фонарная аллея"
 msgstr "Lorong lentera"
 
 #: worlds/murgrad.json
+msgid "Футбольное поле"
+msgstr "Lapangan bola"
+
+#: worlds/murgrad.json
 msgid "Чужой блок на площадке. Уберу в сундук — заберёшь."
 msgstr "Ada balok orang lain di lahan ini. Kusimpan di peti — nanti kamu ambil."
+
+#: worlds/murgrad.json
+msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
+msgstr "Ini Murgrad, rumah rasi bintang. Di kanan kemah ada Donat, naungan, dan pelabuhan dengan kucingkopter."
 
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, lihat — aku membangun barang baru!"
 
 #: worlds/rubber_forest.json
+msgid "{nick}, забьёшь гол — будет салют. Мяч я выкачу."
+msgstr "{nick}, kalau kamu cetak gol, ada kembang api. Bolanya nanti kukeluarkan."
+
+#: worlds/rubber_forest.json
 msgid "{nick}, заходи в беседку. Сломаешь — починю, не беда."
 msgstr "{nick}, masuklah ke gazebo. Kalau rusak, kuperbaiki — tak apa."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, разбегись, подпрыгни на резине — и мяч в кольцо!"
+msgstr "{nick}, ambil ancang-ancang, memantul di karet — dan masukkan bola ke ring!"
 
 #: worlds/rubber_forest.json
 msgid "{nick}, смотри: строю «{thing}»."
@@ -28304,8 +28405,8 @@ msgid "Ой, что я придумал! Сейчас построю."
 msgstr "Wah, aku punya ide! Segera kubangun."
 
 #: worlds/rubber_forest.json
-msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Раз в пару смен он строит новый батут."
-msgstr "Si Loncat melapisi karet pada semua yang bisa ia jangkau. Karetnya ia masak dari getah pohon karet dan belerang — resepnya ada di bagian “Balok”. Setiap beberapa hari ia membangun trampolin baru."
+msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Каждую смену он строит что-нибудь прыгучее."
+msgstr "Si Loncat melapisi karet semua yang bisa dijangkaunya. Karetnya dibuat dari getah pohon karet dan belerang — resepnya ada di bagian “Balok”. Setiap giliran ia membangun sesuatu yang memantul."
 
 #: worlds/rubber_forest.json
 msgid "Привет, {nick}! Я Попрыгун. Батут — общий, прыгай сколько хочешь."
@@ -28316,8 +28417,20 @@ msgid "Придумал новое — «{thing}». Сейчас обложу р
 msgstr "Aku punya ide baru — “{thing}”. Segera kulapisi karet!"
 
 #: worlds/rubber_forest.json
+msgid "Прыгучий баскетбол"
+msgstr "Basket memantul"
+
+#: worlds/rubber_forest.json
+msgid "Прыгучий футбол"
+msgstr "Bola memantul"
+
+#: worlds/rubber_forest.json
 msgid "Резиновая горка"
 msgstr "Perosotan karet"
+
+#: worlds/rubber_forest.json
+msgid "Слева от лагеря Попрыгун строит площадки с резиновым полом: прыгни повыше и забрось мяч в кольцо."
+msgstr "Di kiri kemah, Si Loncat membangun lapangan berlantai karet: melompatlah tinggi dan masukkan bola ke ring."
 
 #: worlds/rubber_forest.json
 msgid "Сломаешь что-нибудь — Попрыгун починит. Остальной лес — твой: строй что хочешь."
