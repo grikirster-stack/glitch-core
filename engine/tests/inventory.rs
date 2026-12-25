@@ -91,8 +91,8 @@ fn phone_hotbar_moves_the_rest_to_the_bag() {
     // hotbar_test.gd, сужение 10 → 6: ничего не пропадает.
     let world = meadow();
     let mut bag = Inventory::new(10);
-    for i in 0..10 {
-        bag.slots[i] = Stack::new(Item::STONE, 1 + i as u32);
+    for (slot, count) in bag.slots.iter_mut().take(10).zip(1..) {
+        *slot = Stack::new(Item::STONE, count);
     }
     for slot in &mut bag.slots[10..35] {
         *slot = Stack::new(Item::COAL, 99);
