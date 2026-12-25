@@ -88,9 +88,9 @@ fn main() {
     let icons = input.u16();
     let wrong = (0..icons).filter(|_| {
         let item = Item(input.u16());
-        let def = catalog.item(item);
-        let icon = icon(&atlas, item, def).unwrap_or_else(|| panic!("нет значка: {}", def.name));
-        !same(&mut input, &icon, def.name)
+        let name = catalog.item_name(item);
+        let icon = icon(&atlas, &catalog, item).unwrap_or_else(|| panic!("нет значка: {name}"));
+        !same(&mut input, &icon, name)
     });
     assert_eq!(wrong.count(), 0, "значков с расхождением");
 
@@ -141,7 +141,7 @@ fn main() {
             let tile = &atlas.tiles[usize::from(atlas.slot(Tile::CUSTOM_0.0 + k, 0))];
             assert!(same(&mut input, tile, &format!("свой блок {style:?}")));
             let item = Item(Item::CUSTOM_0.0 + u16::from(k));
-            let icon = icon(&atlas, item, catalog.item(item)).unwrap();
+            let icon = icon(&atlas, &catalog, item).unwrap();
             assert!(same(&mut input, &icon, &format!("его значок {style:?}")));
         }
     }
