@@ -14,13 +14,35 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def focus(adb):
+    """Окна, которые получают ввод."""
+    windows = adb("shell", "dumpsys", "window").splitlines()
+    return [line.strip() for line in windows if "mCurrentFocus" in line]
+
+
+def wait_for_launcher(adb):
+    """Дождаться рабочего стола. sys.boot_completed наступает раньше, а смена размера
+    экрана запускает его ещё раз."""
+    deadline = time.monotonic() + 120
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    calm = 0
+    while calm < 6:
+        windows = focus(adb)
+        check(time.monotonic() < deadline, f"Рабочий стол не запустился. Фокус окна {windows}")
+        # У окна «Приложение не отвечает» в имени тоже есть лаунчер, но нет Activity после «/».
+        ready = any(re.search(r"launcher\S*/\S+", line, re.IGNORECASE) for line in windows)
+        calm = calm + 1 if ready else 0
+        time.sleep(0.5)
+
+
 def test(adb):
     def events():
         return adb("logcat", "-d", "-v", "raw", "-s", "MurEpisode:I").splitlines()
 
-    def wait(kind):
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
+    def find(kind, seconds):
+        """Последнее событие этого вида. None, если за отведённое время его не было."""
+        deadline = time.monotonic() + seconds
+        while True:
             lines = events()[offset:]
             for line in lines:
                 check(not line.startswith("ERROR "), line)
@@ -28,27 +50,37 @@ def test(adb):
             if matches:
                 print(matches[-1], flush=True)
                 return matches[-1].split(" ", 1)[1]
+            if time.monotonic() >= deadline:
+                return None
             time.sleep(0.3)
-        raise RuntimeError(f"Нет события {kind}. Журнал: {lines}")
+
+    def wait(kind):
+        state = find(kind, 20)
+        check(state is not None, f"Нет события {kind}. Журнал: {events()[offset:]}")
+        return state
 
     def start():
         adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
         frame = wait("FRAME")
         # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
         for _ in range(20):
-            focus = [line for line in adb("shell", "dumpsys", "window").splitlines()
-                     if "mCurrentFocus" in line]
-            if any(PACKAGE in line for line in focus):
+            windows = focus(adb)
+            if any(PACKAGE in line for line in windows):
                 return frame
             time.sleep(0.3)
-        raise RuntimeError(f"Ввод не у игры. Фокус окна {focus}")
+        raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
 
     def home():
         nonlocal offset
         offset = len(events())
-        adb("shell", "input", "keyevent", "KEYCODE_HOME")
-        # При переходе на рабочий стол экран может повернуться. Дожидаемся,
-        # когда окно скрыто, и сверяем состояние с моментом постановки на паузу.
+        # Рабочий стол уже нарисован, но первые секунды занят своим запуском. Тогда система
+        # возвращает игру наверх без паузы, и «Домой» нужно нажать ещё раз.
+        for _ in range(5):
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            if find("STOP", 6) is not None:
+                break
+        # При переходе на рабочий стол экран может повернуться. Игра уже скрыта:
+        # сверяем состояние с моментом постановки на паузу.
         paused = wait("PAUSE")
         check(wait("STOP") == paused, "Мир изменился до ухода в фон")
         check(not any(line.startswith("OPEN ") for line in events()[offset:]),
@@ -128,6 +160,7 @@ def main():
     result = adb("install", "-t", OUT / "mur-episode-debug.apk")
     check("Success" in result, result)
     try:
+        wait_for_launcher(adb)
         test(adb)
     finally:
         try:

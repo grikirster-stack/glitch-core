@@ -596,6 +596,10 @@ msgid "Раздатчик"
 msgstr "Dispenser"
 
 #: scripts/autoload/db.gd
+msgid "Расколдунчик"
+msgstr "Kue penawar"
+
+#: scripts/autoload/db.gd
 msgid "Резиновый блок"
 msgstr "Balok karet"
 
@@ -1313,6 +1317,10 @@ msgstr "Ditebang: %s — biji: %d%s. Tanam biji (klik kanan) dan pohon baru akan
 #: scripts/world/biome_style.gd
 msgid "Тени"
 msgstr "Bayangan"
+
+#: scripts/autoload/game.gd
+msgid "Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень."
+msgstr "Kamu di puncak gunung api! Dinamit di kawah membangunkan gunung, dan air mendinginkan lava jadi batu."
 
 #: scripts/autoload/game.gd
 msgid "УДЕРЖИ СИГНАЛ"
@@ -3526,6 +3534,14 @@ msgid "Воздушная почта"
 msgstr "Stasiun pos udara"
 
 #: scripts/autoload/world.gd
+msgid "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"
+msgstr "Ada gunung api di depan! Kalau gunung bergemuruh, sebentar lagi meletus: batu panas berjatuhan, isinya obsidian dan belerang"
+
+#: scripts/autoload/world.gd
+msgid "Вулкан →"
+msgstr "Gunung api →"
+
+#: scripts/autoload/world.gd
 msgid "Горнолыжный курорт"
 msgstr "Resor ski"
 
@@ -3697,6 +3713,10 @@ msgstr "ke tepi kota"
 msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "langkah"
+
+#: scripts/autoload/world.gd
+msgid "← Вулкан"
+msgstr "← Gunung api"
 
 #: scripts/autoload/world.gd
 msgid "← Курорт"
@@ -7152,6 +7172,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Dinding kayu gelondong. Kayu untuk pintu, kasur, gudang, dan kereta gantung"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "Lempar ke teman atau warga, mereka kena sihir! Teman sembuh dengan “Kue penawar”"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Lempar ke teman — cipratannya sebentar mengubahnya jadi tupai"
 
@@ -7194,10 +7218,6 @@ msgstr "Lempar dan tendang: tabrak, lompat di bawahnya, kibas kaki. E dekat bola
 #: scripts/core/item_notes.gd
 msgid "Брось на лаву издалека: склянка разобьётся, а лава застынет камнем"
 msgstr "Lempar ke lava dari jauh: botol pecah, lava membeku jadi batu"
-
-#: scripts/core/item_notes.gd
-msgid "Брось склянку в друга: брызги превратят того, кого заденут, на {prank_s} секунд"
-msgstr "Lempar botol ke teman: yang kena cipratan berubah selama {prank_s} detik"
 
 #: scripts/core/item_notes.gd
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
@@ -7406,6 +7426,10 @@ msgstr "Ketiga warna bersama jadi putih. Arahkan keluaran pencampur ke inti atau
 #: scripts/core/item_notes.gd
 msgid "Вставь в маяк (E с линзой в лапе) — маяк достанет дальше и ударит сильнее"
 msgstr "Pasang di mercusuar (E sambil pegang): jangkauan lebih jauh, pukulan lebih kuat"
+
+#: scripts/core/item_notes.gd
+msgid "Вторая склянка с другим зельем смешает их: из двух зверей выйдет один смешной"
+msgstr "Botol kedua dengan ramuan lain mencampurnya: dua hewan jadi satu yang lucu"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
@@ -7964,6 +7988,10 @@ msgid "Не роняй: тебе скажут, сколько раз подря�
 msgstr "Jaga agar tak jatuh: kamu diberi tahu berapa kali berturut-turut. Berdua — saling oper"
 
 #: scripts/core/item_notes.gd
+msgid "Не хочется искать — чары пройдут и сами: через {prank_s} секунд"
+msgstr "Malas mencari? Sihirnya hilang sendiri dalam {prank_s} detik"
+
+#: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
 msgstr "Dua bintang membebaskan ninja. Bintangnya sendiri yang ditangkis — cukup satu"
 
@@ -7992,6 +8020,10 @@ msgid "Нужен работник-котик, за ходку — до {cart_lo
 msgstr "Butuh kucing pekerja; sampai {cart_load} barang sekali jalan. Putar gerobak untuk arah lain"
 
 #: scripts/core/item_notes.gd
+msgid "Облили зельем — накопай то, что просит плашка внизу: оно лежит рядом"
+msgstr "Terkena ramuan? Gali yang diminta petunjuk di bawah: letaknya dekat"
+
+#: scripts/core/item_notes.gd
 msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
 msgstr "Obsidian juga terbentuk di tepi batuan yang meleleh akibat ledakan atom"
 
@@ -8006,6 +8038,10 @@ msgstr "Mirip kamu: ganti penampilan atau gambar di atelier, patungnya ikut berg
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Bola memantul dari papan dan ring. Tendang dan timang seperti bola; E dekat bola — ambil"
+
+#: scripts/core/item_notes.gd
+msgid "Открой рюкзак, сделай «Расколдунчик», возьми в лапу и съешь правой кнопкой"
+msgstr "Buka ransel, buat “Kue penawar”, pegang, lalu makan dengan klik kanan"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -8332,6 +8368,10 @@ msgid "Рецепт откроется, когда такой блок побы�
 msgstr "Resep terbuka setelah balok ini pernah ada di ranselmu"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда тебя заколдуют склянкой зелья"
+msgstr "Resep terbuka saat kamu disihir dengan botol ramuan"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
 msgstr "Bahan panggangan membuka resep ini: gandum, telur, atau susu"
 
@@ -8398,10 +8438,6 @@ msgstr "Cahaya juga bisa menulis: dua kilat warna jadi satu huruf. Lihat di jend
 #: scripts/core/item_notes.gd
 msgid "Сделай лапками: {what}{made}"
 msgstr "Buat sendiri: {what}{made}"
-
-#: scripts/core/item_notes.gd
-msgid "Себя брызги не берут, уже превращённого — тоже: тогда зелье пропадёт зря"
-msgstr "Cipratan tak mengenai dirimu atau yang sudah berubah: ramuannya terbuang"
 
 #: scripts/core/item_notes.gd
 msgid "Сзади тележки — сундук, откуда брать. Впереди по прямой (до {cart_reach} клеток) — куда везти"
@@ -8526,6 +8562,10 @@ msgstr "Makan — pulih 50 kesehatan dan segar. Dipanggang di tempat pohon apel 
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Makan — pulih 50 kesehatan. Setelah pai cacing membawa lebih banyak"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь, если тебя облили зельем, — и чары рассеются: снова станешь котиком"
+msgstr "Makan ini kalau kamu terkena ramuan, dan kamu jadi kucing lagi"
 
 #: scripts/core/item_notes.gd
 msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
@@ -8790,6 +8830,10 @@ msgstr "racik di kuali Salju dengan resep rahasia dunia ini"
 #: scripts/core/item_notes.gd
 msgid "свари в котле по секретному рецепту этого мира"
 msgstr "racik di kuali dengan resep rahasia dunia ini"
+
+#: scripts/core/item_notes.gd
+msgid "сделай лапками, когда тебя заколдуют склянкой"
+msgstr "buat dengan cakar saat kamu disihir dengan botol"
 
 #: scripts/core/item_notes.gd
 #: scripts/world/voyage.gd
@@ -10295,6 +10339,15 @@ msgstr "Anak kucing"
 msgid "мяу!"
 msgstr "meong!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "HACHIU!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Sumbu padam."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "Mbee-ong!"
@@ -10318,6 +10371,82 @@ msgstr "Kucing ninja bebas dari sihir: “Meong, terima kasih!” Keranjang dan 
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "Sihirnya retak! Satu pukulan lagi, dan kucing ninja bebas."
+
+#: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "Sehat selalu!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "Wah, auman yang hebat!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "Semua tercampur: aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "Mama! Oh, ternyata kamu…"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "Meong?! Aku {form}! Wah!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "Jangan sampai pilek!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "Wow! Sekarang aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "Aduh! Ada tireks di sini!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "Ups! Sekarang aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "Wah, bersin yang hebat!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "Aduh, lucunya! Lihat: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "RAWR! Ayo mengaum bersama!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "RAWR! Jangan takut, aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "RAWR! Ups, maaf… Aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "RAWR! Aku juga tireks!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "Sudah selesai? Padahal seru!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "Fiuh, aku kucing lagi!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "Haha! Tetanggaku jadi {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "Geli! Lihat, aku {form}!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -10677,6 +10806,10 @@ msgid "Заряд стоит: подойди к нему — E подожжёт 
 msgstr "Bahan peledak terpasang: dekati dulu — E menyalakan sumbu, lalu menjauhlah."
 
 #: scripts/entities/player.gd
+msgid "Здесь зелья не смешать: выберись на простор."
+msgstr "Ramuan tak bisa dicampur di sini: keluarlah ke tempat lapang."
+
+#: scripts/entities/player.gd
 msgid "Здесь хозяйство соседа по ярмарке."
 msgstr "Ini kebun tetangga di bazar."
 
@@ -10699,6 +10832,10 @@ msgstr "Ramuan habis — kamu jadi kucing lagi."
 #: scripts/entities/player.gd
 msgid "Зелье кончилось, но котику тут тесно. Выберись на простор — и снова станешь котиком."
 msgstr "Ramuan habis, tapi di sini terlalu sempit untuk kucing. Keluar ke tempat lapang — dan kamu jadi kucing lagi."
+
+#: scripts/entities/player.gd
+msgid "Зелья смешались — ты {form}! {gift}"
+msgstr "Ramuan tercampur — kamu jadi {form}! {gift}"
 
 #: scripts/entities/player.gd
 msgid "Канат натянут сам: %s (трос из рюкзака)"
@@ -10895,6 +11032,10 @@ msgid "Ням! %s: %s"
 msgstr "Nyam! %s: %s"
 
 #: scripts/entities/player.gd
+msgid "Ням! Чары рассеялись!"
+msgstr "Nyam! Sihirnya hilang!"
+
+#: scripts/entities/player.gd
 msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
 msgstr "Kumis tahan api: lava membakar setengahnya. Tapi tetap lompat keluar!"
 
@@ -10937,6 +11078,10 @@ msgstr "Bulunya padam — kamu jadi kucing lagi."
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик. Пёрышко опустит мягко."
 msgstr "Bulunya padam — kamu jadi kucing lagi. Ia akan menurunkanmu pelan-pelan."
+
+#: scripts/entities/player.gd
+msgid "Перо с зельем не смешать: сначала стань котиком."
+msgstr "Bulu tak bisa dicampur ramuan: jadilah kucing dulu."
 
 #: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — и ни царапинки!"
@@ -11073,12 +11218,16 @@ msgid "Решётку ставят на вентиляцию."
 msgstr "Jeruji dipasang di ventilasi."
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "Kejutan dari {nick}: cipratan ramuan — kamu jadi {form} selama {s} detik!"
+msgid "Розыгрыш от {nick}: брызги зелья — и ты {form}!"
+msgstr "Kejutan dari {nick}: cipratan ramuan — kamu jadi {form}!"
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "Kejutan: cipratan ramuan — kamu jadi {form} selama {s} detik!"
+msgid "Розыгрыш от {nick}: зелья смешались — ты {form}! {gift}"
+msgstr "Kejutan dari {nick}: ramuan tercampur — kamu jadi {form}! {gift}"
+
+#: scripts/entities/player.gd
+msgid "Розыгрыш: брызги зелья — и ты {form}!"
+msgstr "Kejutan: cipratan ramuan — kamu jadi {form}!"
 
 #: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
@@ -11129,8 +11278,8 @@ msgid "Склянку наполняют водой: наведи на воду.
 msgstr "Botol diisi air: arahkan ke air."
 
 #: scripts/entities/player.gd
-msgid "Сначала пусть кончится зелье: два превращения разом не бывает."
-msgstr "Tunggu ramuan habis dulu: tak bisa berubah dua kali sekaligus."
+msgid "Сначала выберись из лавы: котику в ней горячо!"
+msgstr "Keluar dari lava dulu: terlalu panas untuk kucing!"
 
 #: scripts/entities/player.gd
 msgid "Сноуборд крутит сальто! "
@@ -11257,6 +11406,10 @@ msgid "Чертёж: %s"
 msgstr "Rancangan: %s"
 
 #: scripts/entities/player.gd
+msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"
+msgstr "Untuk lepas dari sihir, buat “Kue penawar” di ransel lalu makan. Perlu: {what} ×{n}. Hilang sendiri dalam {s} dtk"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Чужой сундук. Метку базы ставит только хозяин."
 msgstr "Bukan petimu. Hanya pemiliknya yang bisa memasang penanda markas."
@@ -11276,6 +11429,10 @@ msgstr "Elitra! Saat melompat, tekan spasi lagi untuk terbang. W — naik, S —
 #: scripts/entities/player.gd
 msgid "Элитры! В прыжке нажми прыжок ещё раз — полетишь"
 msgstr "Elitra! Saat melompat, tekan lompat lagi untuk terbang"
+
+#: scripts/entities/player.gd
+msgid "Это зелье на тебе уже есть. Возьми другое — смешаются!"
+msgstr "Ramuan ini sudah ada padamu. Ambil yang lain — nanti tercampur!"
 
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — вырастить можно только свою"
@@ -11443,6 +11600,118 @@ msgstr "kadal pasir"
 msgid "−%d усталости"
 msgstr "−%d lelah"
 
+#: scripts/entities/potion_mix.gd
+msgid "Видишь шишки и грибы издалека."
+msgstr "Kamu melihat biji cemara dan jamur dari jauh."
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "Lava tidak membakarmu, dan bersinmu menyalakan sumbu!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт."
+msgstr "Lava tidak membakarmu."
+
+#: scripts/entities/potion_mix.gd
+msgid "Падаешь мягко."
+msgstr "Kamu mendarat dengan lembut."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "Udaramu tak habis di bawah air, dan bersinmu membekukan air!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается."
+msgstr "Udaramu tak habis di dalam air."
+
+#: scripts/entities/potion_mix.gd
+msgid "Прыгаешь выше."
+msgstr "Kamu melompat lebih tinggi."
+
+#: scripts/entities/potion_mix.gd
+msgid "Тени тебя не замечают."
+msgstr "Bayangan tidak melihatmu."
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "Kamu mencium tulang, dan bayangan lari dari aumanmu!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь руду сквозь камень."
+msgstr "Kamu mencium bijih di balik batu."
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "белка"
+msgstr "tupai"
+
+#: scripts/entities/potion_mix.gd
+msgid "белко"
+msgstr "tupai-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "крот"
+msgstr "tikus tanah"
+
+#: scripts/entities/potion_mix.gd
+msgid "крото"
+msgstr "tikus tanah-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мышка"
+msgstr "tikus"
+
+#: scripts/entities/potion_mix.gd
+msgid "мышко"
+msgstr "tikus-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мячик"
+msgstr "bola"
+
+#: scripts/entities/potion_mix.gd
+msgid "мячико"
+msgstr "bola-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "пингвин"
+msgstr "penguin"
+
+#: scripts/entities/potion_mix.gd
+msgid "пингвино"
+msgstr "penguin-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "саламандра"
+msgstr "salamander"
+
+#: scripts/entities/potion_mix.gd
+msgid "саламандро"
+msgstr "salamander-"
+
+#: scripts/entities/potion_mix.gd
+msgid "тирекс"
+msgstr "tireks-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "тирекс"
+msgstr "tireks"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "улитка"
+msgstr "siput"
+
+#: scripts/entities/potion_mix.gd
+msgid "улитко"
+msgstr "siput-"
+
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — выйти из котолёта"
 msgstr "[E] — keluar dari kucingkopter"
@@ -11540,6 +11809,10 @@ msgstr "Menjaga bola {n} {times} berturut-turut!"
 msgid "раз"
 msgid_plural "раз"
 msgstr[0] "kali"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "RAWR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -12550,10 +12823,6 @@ msgstr "Sumbu menyala: %d dtk · [E] — padamkan"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "Sumbu sedang menyala: padamkan dulu — E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "Sumbu padam."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -17720,6 +17989,10 @@ msgid "Вернуться в редактор карты [C]"
 msgstr "Kembali ke editor peta [C]"
 
 #: scripts/ui/hud.gd
+msgid "Возьми «Расколдунчик» в лапу и съешь! · {s} с"
+msgstr "Pegang “Kue penawar” lalu makan! · {s} dtk"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Waktu [T]: berjalan sendiri → pagi → siang → malam"
 
@@ -18140,6 +18413,10 @@ msgid "Открой рюкзак (Tab)"
 msgstr "Buka ransel (Tab)"
 
 #: scripts/ui/hud.gd
+msgid "Открой рюкзак и сделай «Расколдунчик»! · {s} с"
+msgstr "Buka ransel dan buat “Kue penawar”! · {s} dtk"
+
+#: scripts/ui/hud.gd
 msgid "Отсчёт идёт"
 msgstr "Hitungan mundur"
 
@@ -18200,8 +18477,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Klik kanan — lempar bola"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Klik kanan — lempar botol: ciprati teman dengan ramuan"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Klik kanan — lempar botol: ciprati teman atau warga"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18266,6 +18543,10 @@ msgstr "Klik kanan — pasang sesuai rancangan: %s"
 #: scripts/ui/hud.gd
 msgid "ПКМ — съесть"
 msgstr "Klik kanan — makan"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — съесть «Расколдунчик» и стать котиком"
+msgstr "Klik kanan — makan “Kue penawar” dan jadi kucing lagi"
 
 #: scripts/ui/hud.gd
 msgid "ПЛЮХ"
@@ -18375,6 +18656,14 @@ msgstr "Baca terminal"
 #: scripts/ui/hud.gd
 msgid "Прыжок в воздухе — элитры"
 msgstr "Lompat di udara — elitra"
+
+#: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "AUMAN"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "AUMAN [Q]"
 
 #: scripts/ui/hud.gd
 msgid "Рано запускать"
@@ -18569,8 +18858,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Ketuk — lempar bola"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Ketuk — lempar botol · ciprati teman dengan ramuan"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Ketuk — lempar botol · ciprati teman atau warga"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
@@ -18617,6 +18906,10 @@ msgid "Тапни — съесть"
 msgstr "Ketuk — makan"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — съесть «Расколдунчик»"
+msgstr "Ketuk — makan “Kue penawar”"
+
+#: scripts/ui/hud.gd
 msgid "Тень рядом! ЛКМ по ней — бить лапой"
 msgstr "Ada bayangan! Klik untuk memukulnya"
 
@@ -18627,6 +18920,10 @@ msgstr "Kabel: [E] di tiang — rentangkan ke tiang terdekat"
 #: scripts/ui/hud.gd
 msgid "Трос: [E] у опоры — натянуть канат"
 msgstr "Kabel: [E] di tiang — rentangkan kabel"
+
+#: scripts/ui/hud.gd
+msgid "Ты {form}! Ещё {s} с"
+msgstr "Kamu {form}! Sisa {s} dtk"
 
 #: scripts/ui/hud.gd
 msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
@@ -18693,12 +18990,24 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "BERSIN"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "BERSIN [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "Cacing takut cahaya: ambil lentera, klik kanan: pasang"
 
 #: scripts/ui/hud.gd
 msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
 msgstr "Cacing menggigit: klik untuk memukul. Atau menjauh!"
+
+#: scripts/ui/hud.gd
+msgid "Чтобы расколдоваться, накопай: {what} {k}/{n} · {s} с"
+msgstr "Untuk lepas dari sihir, gali: {what} {k}/{n} · {s} dtk"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
@@ -23358,12 +23667,24 @@ msgid "редактор"
 msgstr "editor"
 
 #: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "auman"
+
+#: scripts/ui/touch_controls.gd
 msgid "строить"
 msgstr "bangun"
 
 #: scripts/ui/touch_controls.gd
+msgid "съесть"
+msgstr "makan"
+
+#: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "obrolan"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "bersin"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
@@ -23693,6 +24014,7 @@ msgid "Ёлочный лес"
 msgstr "Hutan cemara"
 
 #: scripts/world/biomes.gd
+#: scripts/world/volcano.gd
 msgid "Адский край"
 msgstr "Negeri Lava"
 
@@ -27648,6 +27970,38 @@ msgstr "tetangga"
 #: scripts/world/village.gd
 msgid "старейшина"
 msgstr "tetua"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан ещё не отдохнул после извержения. Попробуй чуть позже."
+msgstr "Gunung api masih beristirahat setelah letusan. Coba lagi nanti."
+
+#: scripts/world/volcano.gd
+msgid "Вулкан затих. У горы остыли обсидиан, сера и кристаллы — собирай!"
+msgstr "Gunung api sudah tenang. Obsidian, belerang, dan kristal sudah dingin di dekat gunung — ayo kumpulkan!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан просыпается: гора гудит и дымит. Скоро извержение!"
+msgstr "Gunung api mulai bangun: gunung bergemuruh dan berasap. Sebentar lagi meletus!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан разбужен! Беги вниз — сейчас рванёт!"
+msgstr "Gunung api terbangun! Lari ke bawah — sebentar lagi meletus!"
+
+#: scripts/world/volcano.gd
+msgid "Извержение! Смотри на метки: туда падают огненные камни."
+msgstr "Gunung meletus! Perhatikan tandanya: di situ batu api jatuh."
+
+#: scripts/world/volcano.gd
+msgid "Поднимись к вулкану"
+msgstr "Daki gunung api"
+
+#: scripts/world/volcano.gd
+msgid "извержение! подожди внизу, пока гора не затихнет"
+msgstr "gunung meletus! tunggu di bawah sampai gunung tenang"
+
+#: scripts/world/volcano.gd
+msgid "лава в кратере жжётся — стой на краю"
+msgstr "lava di kawah panas — berdirilah di tepinya"
 
 #. в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
 #: scripts/world/voyage.gd

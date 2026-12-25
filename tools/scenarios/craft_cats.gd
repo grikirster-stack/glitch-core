@@ -152,7 +152,9 @@ func _on_desk() -> void:
 	await _frame()
 	var all: Array = panel._recipes("hand")
 	var cats: Array = panel.cat_list()
-	ok("рецептов больше десяти — над списком разделы: «Всё» и все шесть", all.size() == DB.recipes.size() and panel.cats_on()
+	# «Расколдунчик» открыт только заколдованному (ADR-029 § 24): его строк здесь нет.
+	var open_to_cat: int = DB.recipes.size() - PotionMix.CURES.size()
+	ok("рецептов больше десяти — над списком разделы: «Всё» и все шесть", all.size() == open_to_cat and panel.cats_on()
 			and cats == [CraftCats.ALL, CraftCats.BASE, CraftCats.BEAMS, CraftCats.LOGIC, CraftCats.FARM, CraftCats.WORM,
 			CraftCats.RESORT] and panel.listed() == all, "рецептов %d, разделов %d" % [all.size(), cats.size()])
 	ok("на ПК разделы строк у списка не отнимают", panel.lay() == InventoryPanel.Lay.DESK and panel.recipe_rows() == _plain_rows()
