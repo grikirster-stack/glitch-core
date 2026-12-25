@@ -54,6 +54,9 @@ const THEORIES: Array[String] = [
 # TRANSLATORS: сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
 const TOLD: String = "Кто стучит? Версий собрано: %d из %d."   # i18n: таблица
 const ALL_TOLD: String = "Шесть котиков — шесть ответов. А кто же прав?"   # i18n: таблица
+## Подзаголовок карточки «Сейчас»: дома — про стук, у воды — про лапу.
+const TITLE: String = "Кто стучит?"   # i18n: таблица
+const PAW_TITLE: String = "Кто там, в озере?"   # i18n: таблица
 ## Плашка у колокольчика (HUD): что сделает E. Пока снизу отвечают, E не звонит — слушаем.
 const HINT_ANSWER: String = "[E] — ответить на стук"   # i18n: таблица
 const HINT_MORE: String = "[E] — стучи ещё, в любом ритме!"   # i18n: таблица
@@ -244,18 +247,47 @@ func call_card(p) -> Dictionary:
 			Tr.s("Позвони в колокольчик под Большим деревом"))
 
 
-## Следующий шаг пролога для котика p, как у FarmGoal: "done" растёт от шага к шагу. Подарок → росток
-## посажен → на него светит горелка → пока он растёт — спросить в Мурграде. {} — всё сделано.
+## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Подарок → росток
+## посажен → на него светит горелка → пока он растёт — спросить в Мурграде → раскрылся — лепесток к
+## лапе в озере (её зовём и того, кто на стук не ответил, а цветок вырастил). {} — всё сделано.
 func step(p) -> Dictionary:
-	if state < St.ANSWERED or not enabled() or not World.yard_stands():
+	if not enabled():
 		return {}
-	if state == St.GIFT:
+	var home: bool = state >= St.ANSWERED and World.yard_stands()
+	if home and state == St.GIFT:
 		return _card("Загляни под колокольчик", IDs.I.LIGHT_BUD, _bell_at(), 10, Tr.s("Там что-то светится"))   # i18n: таблица
-	if state == St.DONE and Game.light_blooms <= 0:
+	if home and state == St.DONE and Game.light_blooms <= 0:
 		var next: Dictionary = _light_step(p)
 		if not next.is_empty():
 			return next
+	var paw: Dictionary = _paw_step(p)
+	if not paw.is_empty() or not home:
+		return paw
 	return _ask_step()
+
+
+## Первый цветок раскрылся, и из озера тянется лапа (StarEcho): сорвать лепестки → отнести к воде.
+## Дал первое имя — карточка замолкает: к лапе возвращаются и без неё.
+func _paw_step(p) -> Dictionary:
+	var echo: StarEcho = Game.star_echo
+	if echo == null or not is_instance_valid(echo) or echo.bank == StarEcho.NO_BANK or not echo.enabled() \
+			or not Game.star_song.awake or Game.star_song.color != 0:
+		return {}
+	var petal: int = StarEchoSong.petal(p.inv)
+	if petal != 0:
+		return _card("Отнеси лепесток к озеру", Herbarium.petal(petal), World.cell_to_world(echo.bank), 72,   # i18n: таблица
+				Tr.s("Из воды тянется лапа: покажи ей цвет"), PAW_TITLE)
+	for m in World.machines.values():
+		var bud: LightBud = m as LightBud
+		if bud != null and is_instance_valid(bud) and bud.bloom != 0 and bud.mine(p):
+			return _card("Сорви лепестки", LightBud.petal_of(bud.bloom), bud.global_position, 70,   # i18n: таблица
+					Tr.s("Цветок раскрылся: нажми E"), PAW_TITLE)
+	for mask in Herbarium.ORDER:
+		var stored: Dictionary = _stored(Herbarium.petal(mask))
+		if not stored.is_empty():
+			return _card("", Herbarium.petal(mask), Vector2.INF, 71, Tr.s("Из воды тянется лапа: покажи ей цвет"),
+					PAW_TITLE).merged(stored, true)
+	return {}
 
 
 func _ask_step() -> Dictionary:
@@ -378,9 +410,8 @@ static func _bell_at() -> Vector2:
 
 
 ## "item" — вещь, которую копит шаг (FarmGoal, Voyage.store_step): пролог рюкзак не считает.
-static func _card(text: String, icon: int, at: Vector2, done: int, detail: String) -> Dictionary:
-	return {"item": IDs.I.NONE, "title": "Кто стучит?", "text": text, "icon": icon, "at": at, "done": done,   # i18n: таблица
-			"detail": detail}
+static func _card(text: String, icon: int, at: Vector2, done: int, detail: String, title: String = TITLE) -> Dictionary:
+	return {"item": IDs.I.NONE, "title": title, "text": text, "icon": icon, "at": at, "done": done, "detail": detail}
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ

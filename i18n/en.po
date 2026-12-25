@@ -27090,6 +27090,10 @@ msgstr "They sleep down there by day. Ring in the evening and they'll answer!"
 msgid "Загляни под колокольчик"
 msgstr "Look under the bell"
 
+#: scripts/world/knock.gd
+msgid "Из воды тянется лапа: покажи ей цвет"
+msgstr "A paw is reaching out of the water: show it the color"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Клац! Это трубы в кузне остывают, говорю тебе как мастер. Хотя… трубы ведь не мурчат."
@@ -27111,6 +27115,10 @@ msgstr "Who's knocking?"
 #: scripts/world/knock.gd
 msgid "Кто стучит? Версий собрано: %d из %d."
 msgstr "Who's knocking? Theories collected: %d of %d."
+
+#: scripts/world/knock.gd
+msgid "Кто там, в озере?"
+msgstr "Who's there in the lake?"
 
 #: scripts/world/knock.gd
 msgid "Луч горелки растит росток света"
@@ -27135,6 +27143,10 @@ msgstr "It heard you! Ask in Murgrad who it is: the kitties have been guessing f
 #: scripts/world/knock.gd
 msgid "Ответь на стук"
 msgstr "Answer the knock"
+
+#: scripts/world/knock.gd
+msgid "Отнеси лепесток к озеру"
+msgstr "Take the petal to the lake"
 
 #: scripts/world/knock.gd
 msgid "Поверни горелку к ростку"
@@ -27169,6 +27181,10 @@ msgid "Снизу повторили твой стук, а потом посту
 msgstr "They repeated your rhythm down there, then knocked their own way. You were heard!"
 
 #: scripts/world/knock.gd
+msgid "Сорви лепестки"
+msgstr "Pick the petals"
+
+#: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Ask who's knocking"
 
@@ -27193,6 +27209,10 @@ msgstr "Shh! I went so deep that my whiskers got warm. And the knocking is deepe
 #: scripts/world/knock.gd
 msgid "Тс-с… слушай!"
 msgstr "Shh… listen!"
+
+#: scripts/world/knock.gd
+msgid "Цветок раскрылся: нажми E"
+msgstr "The flower has opened: press E"
 
 #: scripts/world/knock.gd
 msgid "Шесть котиков — шесть ответов. А кто же прав?"
