@@ -70,14 +70,32 @@ pub enum Refusal {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// Клетка держится, от неё летит крошка.
-    Struck { cell: Cell, tile: Tile },
-    Broken { cell: Cell, tile: Tile },
-    Dropped { stack: Stack, at: Vec2 },
+    Struck {
+        cell: Cell,
+        tile: Tile,
+    },
+    Broken {
+        cell: Cell,
+        tile: Tile,
+    },
+    Dropped {
+        stack: Stack,
+        at: Vec2,
+    },
     /// Вещь из лапы сработала: блок встал, вода вылита, плод съеден.
-    Used { cell: Cell, item: Item },
+    Used {
+        cell: Cell,
+        item: Item,
+    },
     /// Вещь применяет другая система: постройка, семечко, зелье, бросок.
-    Foreign { cell: Cell, item: Item },
-    Refused { cell: Cell, why: Refusal },
+    Foreign {
+        cell: Cell,
+        item: Item,
+    },
+    Refused {
+        cell: Cell,
+        why: Refusal,
+    },
 }
 
 /// Мир под лапами. Чего не видно по клеткам, отвечают замыкания.
@@ -266,7 +284,10 @@ impl Paws {
         }
         let fresh = self.pause == 0.;
         let item = bag.selected_stack().item;
-        let anywhere = matches!(land.catalog.item(item).place, Place::Throw(_) | Place::Wave(_));
+        let anywhere = matches!(
+            land.catalog.item(item).place,
+            Place::Throw(_) | Place::Wave(_)
+        );
         self.pause -= dt;
         if anywhere {
             // Бросок и зелье клетки не ждут. Одно нажатие — одна вещь.
@@ -336,7 +357,11 @@ impl Paws {
             self.progress = 0.;
         }
         let tile = land.tile(aim);
-        let tired = if traits.exhausted { balance::FATIGUE_SLOW } else { 1. };
+        let tired = if traits.exhausted {
+            balance::FATIGUE_SLOW
+        } else {
+            1.
+        };
         let speed = tired * traits.dig * pick_speed(bag.pick_tier());
         self.progress += dt / land.catalog.tile(tile).hard.max(SOFTEST) * speed;
         if self.progress % STRIKE < dt {

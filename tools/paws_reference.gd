@@ -17,6 +17,7 @@ const WATER: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.FLASK]
 const SNOW: Array[int] = [IDs.I.SHAPER, IDs.I.SNOW, IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.BARK_HOLLOW]
 const FOOD: Array[int] = [IDs.I.APPLE, IDs.I.CHERRY, IDs.I.PIE]
 const SOFT: Array[int] = [IDs.T.DIRT, IDs.T.SAND, IDs.T.GRASS, IDs.T.SNOW, IDs.T.LEAVES]
+const DRIFT: Array[int] = [IDs.T.SNOW, IDs.T.SNOW_RAMP_R, IDs.T.SNOW_RAMP_L, IDs.T.SNOW_HALF]
 ## Отказы словами игры — по порядку Refusal из engine/src/paws.rs.
 const REFUSALS: Array = [["Далеко"], ["Занято"], ["Пересекается с героем"],
 		["Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!",
@@ -82,7 +83,7 @@ func _run() -> void:
 		_rng.seed = 31337 + map
 		_world.biome = load("res://scripts/world/biomes.gd").ORDER[map % 8]
 		_file.store_8(map % 8)
-		_build()
+		_build(DRIFT if map % 4 == 2 else SOFT)
 		_work(map)
 	_file.close()
 	print("Лапы — %d карт по %d кадров: выкопано %d, поставлено %d" % [MAPS, TICKS, _game.stats_mined, _game.day_placed])
@@ -98,14 +99,14 @@ func _heard(text: String, _color: Color) -> void:
 # ---------------------------------------------------------------- КАРТА
 
 ## Полоса препятствий, а в ней — руда, двери, деревья, обшивка, вентиляция и занятые клетки.
-func _build() -> void:
+func _build(soft: Array[int]) -> void:
 	var tiles: PackedByteArray = _track.build(11)
 	var sheath := PackedByteArray()
 	sheath.resize(tiles.size())
 	_world.tiles = tiles
 	for n in 12000:
 		var at := _ground(_rng.randi_range(0, 9))
-		var id: int = SOFT[_rng.randi_range(0, SOFT.size() - 1)] if n % 3 > 0 else _rng.randi_range(1, IDs.TILE_COUNT - 1)
+		var id: int = soft[_rng.randi_range(0, soft.size() - 1)] if n % 3 > 0 else _rng.randi_range(1, IDs.TILE_COUNT - 1)
 		# Открытую дверь на луче без луча закрыла бы система лучей.
 		_track.put(tiles, at.x, at.y, id if id != IDs.T.LIGHT_DOOR_OPEN else IDs.T.LIGHT_DOOR)
 	for n in 60:
@@ -152,7 +153,7 @@ func _ground(depth: int) -> Vector2i:
 ## Яма с водой или лавой, рядом с которой есть где стоять.
 func _well(tiles: PackedByteArray) -> void:
 	var corner := _ground(0)
-	var liquid: int = IDs.T.WATER if _rng.randi_range(0, 4) > 0 else IDs.T.LAVA
+	var liquid: int = IDs.T.WATER if _rng.randi_range(0, 2) > 0 else IDs.T.LAVA
 	for x in _rng.randi_range(2, 4):
 		for y in 3:
 			_track.put(tiles, corner.x + x, corner.y + y, liquid)
@@ -273,7 +274,8 @@ func _fits(tile: int, item: int, dig: bool) -> bool:
 		return _db.tile_solid(tile)
 	if item == IDs.I.SHAPER:
 		return _db.shape_next(tile) >= 0
-	if item == IDs.I.BUCKET or item == IDs.I.FLASK:
+	# Полное ведро льют и на сухое место, и в полный пруд, и на лаву.
+	if item == IDs.I.BUCKET or item == IDs.I.FLASK or (item == IDs.I.BUCKET_WATER and _rng.randi_range(0, 9) > 0):
 		return _db.is_liquid(tile)
 	return not _db.tile_solid(tile)
 

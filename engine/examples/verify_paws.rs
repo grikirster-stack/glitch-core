@@ -128,7 +128,7 @@ fn main() {
     let mut failures = 0;
     for map in 0..maps {
         let catalog = Catalog::new(Biome::ALL[usize::from(input.u8())]);
-        let mut cells = Cells::new(input.bytes(AREA).into());
+        let mut cells = Cells::new(&catalog, input.bytes(AREA).into());
         let mut sheath = input.bytes(AREA).to_vec();
         let (machines, vents) = (input.cells(), input.cells());
         let areas: Vec<[i32; 4]> = (0..input.i32())
@@ -254,12 +254,17 @@ fn main() {
         }
         let (all_mined, all_ore) = (input.i32(), input.i32());
         if !lost {
-            assert_eq!((mined, ore), (all_mined, all_ore), "счёт добычи, карта {map}");
+            assert_eq!(
+                (mined, ore),
+                (all_mined, all_ore),
+                "счёт добычи, карта {map}"
+            );
         }
         (mined, ore) = (all_mined, all_ore);
-        for (name, layer) in LAYERS
-            .iter()
-            .zip([cells.tiles(), cells.water(), cells.lava(), &sheath])
+        for (name, layer) in
+            LAYERS
+                .iter()
+                .zip([cells.tiles(), cells.water(), cells.lava(), &sheath])
         {
             let expected = input.bytes(AREA);
             if let Some(i) = (0..AREA).find(|&i| layer[i] != expected[i]) {
@@ -275,5 +280,8 @@ fn main() {
     }
     assert!(input.0.is_empty(), "В конце эталона остались данные");
     assert_eq!(failures, 0, "Карт с расхождениями из {maps}");
-    println!("Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {}, {done:?}", maps * ticks);
+    println!(
+        "Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {}, {done:?}",
+        maps * ticks
+    );
 }
