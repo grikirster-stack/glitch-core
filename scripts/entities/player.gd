@@ -5670,7 +5670,7 @@ func _mouse_raw(btn: int) -> bool:
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_GIFT, ET_PHAROS,
 		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_STATUE, ET_LOAD,
-		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME, ET_HEIST]
+		ET_GONDOLA, ET_ENTRY, ET_BELL, ET_SCHEME, ET_HEIST, ET_STAR_ECHO]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
 const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
 ## Житель, Большой Мур, червь, фонтан, могилка и гондола стоят не по клеткам: курсор или
@@ -5848,6 +5848,8 @@ func _use_points_at(tg: Dictionary, at: Vector2, cell: Vector2i) -> bool:
 		return tc == cell
 	if kind == ET_GIANT:
 		return _giant_box(tg["node"]).has_point(at - Vector2(tg["pos"]))
+	if kind == ET_STAR_ECHO:
+		return StarEcho.HIT.has_point(at - Vector2(tg["pos"]))
 	return USE_BOX.has_point(at - Vector2(tg["pos"]))
 
 
@@ -7249,6 +7251,7 @@ const ET_STALL: String = "stall"                ## прилавок: E — от�
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 const ET_ENTRY: String = "entry"                ## дверь домика Мурграда, дверца котолёта: E — войти (ПКМ и тап — Player.use_target)
 const ET_BELL: String = "bell"                  ## колокольчик двора у Большого дерева: E — позвонить (ADR-012, Д3б)
+const ET_STAR_ECHO: String = "star_echo"
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -7284,6 +7287,15 @@ func interact_target() -> Dictionary:
 	var aimed_door: Dictionary = _door_at(building_cell, pos)
 	if not aimed_door.is_empty():
 		return aimed_door
+	# Нажатие на саму лапу или на поющую голову. Обычная E без прицела
+	# уступает удочкам и другим постройкам на берегу.
+	var paw: bool = is_instance_valid(Game.star_echo) and Game.star_echo.in_reach(pos)
+	if paw:
+		var at: Vector2 = Game.star_echo.global_position
+		if StarEcho.HIT.has_point(World.cell_to_world(building_cell) - at):
+			return Game.star_echo.target()
+		if is_instance_valid(World.water_life) and World.water_life.near(pos) >= 0:
+			paw = false   # E у рыбки — поймать. Нажатие по самой лапе по-прежнему за ней.
 	# Житель Мурграда рядом — поговорить (docs/cats.md). Кроме одного случая: карточка «Сейчас»
 	# привела к растению у его дома, и плоды на нём есть.
 	var npc: Dictionary = _village_target(pos)
@@ -7356,6 +7368,8 @@ func interact_target() -> Dictionary:
 	if bell != null:
 		return {"kind": ET_BELL, "cell": World.world_to_cell(bell.bell_center()), "node": bell,
 				"pos": bell.bell_center()}
+	if paw:
+		return Game.star_echo.target()
 	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
 	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
 	var pl = World.plant_near(pos, Plant.REACH)
@@ -7607,7 +7621,11 @@ func _local_interaction_input() -> void:
 		_enter_house(h)
 		return
 	var tgk: Dictionary = interact_target()
-	if tgk.get("kind") == ET_STORAGE:
+	if tgk.get("kind") == ET_STAR_ECHO:
+		_e_took = true
+		_e_used = true
+		Game.star_echo.interact(self)
+	elif tgk.get("kind") == ET_STORAGE:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.1)
 		UI.open_storage()

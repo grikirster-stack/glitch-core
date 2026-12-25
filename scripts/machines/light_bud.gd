@@ -189,6 +189,8 @@ func _open() -> void:
 	_seen_t = 0.0
 	anim = 1.0
 	Game.light_blooms += 1
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.bloomed(self)
 	_relight()
 	if not Game.on_paper:   # без хозяина цветок раскрывается молча
 		Sfx.play_at("pickup", global_position, -8.0, 1.5)
@@ -477,6 +479,11 @@ func _draw() -> void:
 				draw_rect(Rect2(head.x + o.x - 2.0, head.y + o.y - 2.0, 1.0, 1.0), pc.lightened(0.45))
 			draw_rect(Rect2(head.x - 2.0, head.y - 2.0, 4.0, 4.0), Color.WHITE)
 			draw_rect(Rect2(head.x - 1.0, head.y - 1.0, 2.0, 2.0), C_PALE)
+			if not icon and Game.star_song.color == bloom and is_instance_valid(Game.star_echo) and Game.star_echo.enabled():
+				draw_rect(Rect2(head.x - 1.0, head.y - 1.0, 1, 2), C_SOIL)
+				draw_rect(Rect2(head.x + 1.0, head.y - 1.0, 1, 2), C_SOIL)
+				if Game.star_echo.echo_pulse > 0.0:
+					draw_circle(head, 11.0, Color(col, 0.45 * Game.star_echo.echo_pulse))
 	if grow > 0.0 and bloom == 0 and not icon:
 		_draw_progress(9.0)
 

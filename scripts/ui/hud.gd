@@ -1427,6 +1427,10 @@ func _hint_for(_pos: Vector2) -> String:
 	# было вокруг. Рыбка у берега и «как плыть» раньше закрывали плашку «Забрать» у удочки,
 	# до которой дотянулся из воды («на телефоне непонятно, как забрать удочку», декабрь 2026).
 	var aimed_m = _aimed_pickup()
+	if is_instance_valid(Game.star_echo) and Game.star_echo.in_reach(player.global_position) \
+			and player.interact_target().get("kind") == player.ET_STAR_ECHO:
+		_hint_target = Rect2()
+		return Game.star_echo.hint(player)
 	# Рыбка или рачок рядом — поймать.
 	if aimed_m == null and World.water_life != null and is_instance_valid(World.water_life):
 		var ci: int = World.water_life.near(player.global_position)

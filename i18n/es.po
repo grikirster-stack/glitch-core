@@ -27192,6 +27192,66 @@ msgstr "Canelo, el herrero, mandó piezas: %s"
 msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
 msgstr "Canelo, el herrero, mandó piezas: %s. No cupo todo en la mochila: el resto está a tus patas"
 
+#: scripts/world/star_echo.gd
+msgid "[E] — позвать рощу «%s»"
+msgstr "[E] — llamar al bosque «%s»"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — показать лепесток. Он останется у тебя"
+msgstr "[E] — mostrar el pétalo. Te lo quedas"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — спеть «%s». Шаг ближе — три слога"
+msgstr "[E] — cantar «%s». Acércate para 3 sílabas"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — спеть «%s». Шаг назад — два слога"
+msgstr "[E] — cantar «%s». Da un paso atrás para 2 sílabas"
+
+#: scripts/world/star_echo.gd
+msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
+msgstr "«¡%s!» Mira, ¡creció un bosque al otro lado del lago! ¡Te responde cantando!"
+
+#: scripts/world/star_echo.gd
+msgid "Из озера тянется лапа! Покажи ей лепесток света."
+msgstr "¡Una pata sale del lago! Muéstrale un pétalo de luz."
+
+#: scripts/world/star_echo.gd
+msgid "Лапа ждёт лепесток света"
+msgstr "La pata espera un pétalo de luz"
+
+#: scripts/world/star_echo.gd
+msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
+msgstr "Hay una marca de pétalo en la pata. Apunta un rayo al brote y trae un pétalo aquí."
+
+#: scripts/world/star_echo_song.gd
+msgid "Ви"
+msgstr "Vi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Лу"
+msgstr "Lu"
+
+#: scripts/world/star_echo_song.gd
+msgid "Ля"
+msgstr "La"
+
+#: scripts/world/star_echo_song.gd
+msgid "Ми"
+msgstr "Mi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Мур"
+msgstr "Mur"
+
+#: scripts/world/star_echo_song.gd
+msgid "На"
+msgstr "Na"
+
+#: scripts/world/star_echo_song.gd
+msgid "Ра"
+msgstr "Ra"
+
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd
 msgid "%s %s × %d. Новое задание — %s"

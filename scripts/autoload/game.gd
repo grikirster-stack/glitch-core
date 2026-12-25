@@ -170,6 +170,9 @@ func reset_run() -> void:
 	_neighbour_tip = 0
 	brew_state = 0
 	light_blooms = 0
+	star_song.load_state({}, false)
+	if is_instance_valid(star_echo):
+		star_echo.reset()
 	rest_used = 0.0
 	squirrel_fed.clear()   # отдых белок — у каждого мира свой (#1245)
 	world_schemes = []
@@ -828,6 +831,9 @@ var signal_sent: bool = false
 var signal_sends: int = 0
 ## Сколько цветков света раскрылось в этом мире (LightBud): самый первый растёт быстрее.
 var light_blooms: int = 0
+## Счёт цветков свой у каждого края, а голос рощи один на весь путь.
+var star_song: StarEchoSong = StarEchoSong.new()
+var star_echo: StarEcho = null
 ## Метка базы (ADR-006 § 4, #315). Одна на мир. Пока не переносили — капсула.
 ## base_mark_set отличает «ещё у капсулы» от «игрок выбрал клетку»: старый файл
 ## поля не пишет, и метка снова рождается у капсулы, а не в (0, 0).
@@ -3684,6 +3690,12 @@ func save_state() -> Dictionary:
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["world_cards"] = world_cards.duplicate(true)
 	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
+	# В открытом для друзей мире встреча выключена. Уже спетое имя
+	# всё равно оставляем в файле хозяина на случай возврата в одиночную.
+	if not Net.is_online() or star_song.fallen:
+		var song := star_song.save_state()
+		if not song.is_empty():
+			d["star_echo"] = song
 	d["muro_seen"] = muro_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
@@ -3719,6 +3731,9 @@ func load_state(d: Dictionary) -> void:
 	brew_state = int(d.get("brew_state", 0)) & (BREW_KNOWN | BREW_HINT)
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
+	star_song.load_state(d.get("star_echo"), light_blooms > 0)
+	if is_instance_valid(star_echo):
+		star_echo.reset()
 	offline_friend_map = bool(d.get("offline_friend_map", false))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
 	if Net.is_host():

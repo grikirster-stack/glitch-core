@@ -149,6 +149,9 @@ uniform vec3 glow2;
 
 uniform sampler2D far_mask : filter_nearest, repeat_enable;
 uniform sampler2D mid_mask : filter_nearest, repeat_enable;
+uniform sampler2D grove : filter_nearest, repeat_disable;
+uniform float grove_x = 0.28;
+uniform float echo_pulse = -1.0; // до первого имени рощи нет
 
 varying vec2 bpos;
 
@@ -279,6 +282,18 @@ void fragment() {
 				col = mm < 1.5 ? mid1 : (mm < 2.5 ? mid2 : mix(mid1, bio, phase.y + phase.z));
 			}
 		}
+		// На стороне берега, чтобы сама лапа не закрывала отклик рощи.
+		// При крупном зуме оставляем место между карточкой «Сейчас» и героем.
+		if (echo_pulse >= 0.0) {
+			ivec2 dims = textureSize(grove, 0);
+			float cy = clamp(hz - min(anchor * 0.36, 110.0), anchor * 0.60, anchor * 0.74);
+			ivec2 g = p - ivec2(int(view.x * grove_x), int(cy)) + dims / 2;
+			if (g.x >= 0 && g.y >= 0 && g.x < dims.x && g.y < dims.y) {
+				vec4 ink = texelFetch(grove, g, 0);
+				vec3 lit = mix(ink.rgb, vec3(1.0, 0.97, 0.83), 0.48 * echo_pulse);
+				col = mix(col, lit, ink.a * (0.86 + 0.14 * echo_pulse));
+			}
+		}
 		// 7. Споры в воздухе: медленные квадратики, ночью светятся бирюзой.
 		vec2 sq = pf + floor(cam * par.z) + floor(vec2(-TIME * 3.0, TIME * 1.6));
 		ivec2 sc = ivec2(floor(sq / 22.0));
@@ -316,6 +331,9 @@ var _pal: Array[Dictionary] = []
 ## Биом, под который собраны палитры (сменился перелётом — пересобрать).
 var _pal_biome: String = ""
 var _pal_pack: int = 0
+var _grove_color: Color = Color.TRANSPARENT
+var _echo_pulse: float = -1.0
+var _grove_x: float = 0.28
 
 # ---------------------------------------------- СЧЁТЧИКИ (для замеров)
 ## Время в _process и отрисовке неба, мкс (tools/hud_probe.gd).
@@ -370,6 +388,7 @@ func _process(delta: float) -> void:
 			_cam = c
 			_mat.set_shader_parameter("cam", c)
 		sync_focus(_size, z)
+	_sync_grove()
 	# Цвета фазы суток и солнце: сверка раз в GRADIENT_CHECK_SEC, в 8-битной точности.
 	_grad_t -= delta
 	if _pal_biome != World.biome or _pal_pack != WorldPack.text.hash():
@@ -380,6 +399,70 @@ func _process(delta: float) -> void:
 		_grad_t = GRADIENT_CHECK_SEC
 		_update_phase()
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Роща летит с героями между краями. Картинку запекаем один раз на цвет,
+## при отклике меняется только яркость, до первого имени нет даже текстуры.
+func _sync_grove() -> void:
+	var echo = Game.star_echo
+	var tint: Color = echo.grove_color() if is_instance_valid(echo) else Color.TRANSPARENT
+	if tint != _grove_color:
+		_grove_color = tint
+		if tint.a > 0.0:
+			_mat.set_shader_parameter("grove", ImageTexture.create_from_image(_bake_grove(tint)))
+		else:
+			_mat.set_shader_parameter("grove", null)
+	var pulse: float = echo.echo_pulse if tint.a > 0.0 else -1.0
+	if tint.a > 0.0:
+		var x := 0.72 if echo.bank.x >= 0 and echo.bank.x > echo.global_position.x / World.TILE else 0.28
+		if _grove_x != x:
+			_grove_x = x
+			_mat.set_shader_parameter("grove_x", x)
+	if pulse != _echo_pulse:
+		_echo_pulse = pulse
+		_mat.set_shader_parameter("echo_pulse", pulse)
+
+
+## Парящий кусочек земли, три дерева цвета лепестка и та самая звезда над макушкой.
+static func _bake_grove(tint: Color) -> Image:
+	var img: Image = Image.create_empty(73, 51, false, Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	var bark: Color = Color("#544063").lerp(tint, 0.18)
+	var shade: Color = bark.lerp(tint, 0.48)
+	var light: Color = tint.lerp(Color("#FFF3CA"), 0.60)
+	var star: Color = Color("#FFF9DA")
+	# Низ островка обломан ступеньками, по краям висят корешки.
+	img.fill_rect(Rect2i(7, 35, 59, 3), bark)
+	img.fill_rect(Rect2i(12, 38, 48, 3), bark)
+	img.fill_rect(Rect2i(22, 41, 32, 3), bark)
+	img.fill_rect(Rect2i(31, 44, 13, 3), bark)
+	img.fill_rect(Rect2i(33, 47, 6, 2), bark)
+	img.fill_rect(Rect2i(16, 40, 2, 5), shade)
+	img.fill_rect(Rect2i(56, 40, 1, 3), shade)
+	img.fill_rect(Rect2i(20, 38, 19, 3), shade)
+	img.fill_rect(Rect2i(28, 41, 7, 3), shade)
+	_dome(img, 36, 36, 31, 4, shade)
+	img.fill_rect(Rect2i(5, 35, 62, 1), light)
+	for tree: Vector3i in [Vector3i(16, 25, 6), Vector3i(56, 23, 7), Vector3i(36, 19, 10)]:
+		var x: int = tree.x
+		var y: int = tree.y
+		var r: int = tree.z
+		img.fill_rect(Rect2i(x - 1, y, 3, 35 - y), bark)
+		img.fill_rect(Rect2i(x - 1, y, 1, 34 - y), light)
+		_disc(img, x, y, r, shade)
+		_disc(img, x - r * 3 / 4, y + 2, r * 2 / 3, tint)
+		_disc(img, x + r * 3 / 4, y + 1, r * 2 / 3, shade)
+		_disc(img, x, y - 2, r - 2, tint)
+		_disc(img, x - r / 3, y - r / 2, r / 3, light)
+		img.fill_rect(Rect2i(x + 2, y + 1, 2, 2), star)
+		img.set_pixel(x - r, y + 2, star)
+	_disc(img, 36, 5, 5, Color(tint, 0.25))
+	_disc(img, 36, 5, 2, light)
+	for at: Vector2i in [Vector2i(36, 5), Vector2i(11, 14), Vector2i(63, 11), Vector2i(49, 47)]:
+		var k: int = 4 if at.x == 36 else 1
+		img.fill_rect(Rect2i(at.x - k, at.y, 2 * k + 1, 1), star)
+		img.fill_rect(Rect2i(at.x, at.y - k, 1, 2 * k + 1), star)
+	return img
 
 
 ## Сдвиг камеры ниже героя (ViewZoom.portrait_focus) для холста canvas и зума z — в шейдер,
