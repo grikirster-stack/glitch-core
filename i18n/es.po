@@ -4061,6 +4061,7 @@ msgstr "Poste derecho  →"
 
 #: scripts/campaign/flight_crossing.gd
 #: scripts/campaign/flight_instrument.gd
+#: scripts/ui/friend_share_panel.gd
 msgid "Проверить"
 msgstr "Comprobar"
 
@@ -16818,8 +16819,16 @@ msgid " · Блоков: %d"
 msgstr " · Bloques: %d"
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Введи код друга. Или выбери файл карты, или вставь текст схемы или нашивки."
+msgstr "Escribe el código de tu amigo. O elige un archivo de mapa, o pega el texto de un plano o un parche."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Версия копии новее игры."
 msgstr "Esta copia necesita una versión más reciente del juego."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Взрослый ещё смотрит твою работу. Загляни сюда позже."
+msgstr "Un adulto todavía está mirando tu trabajo. Vuelve más tarde."
 
 #: scripts/ui/friend_share_panel.gd
 msgid "Взять как подсказку"
@@ -16844,6 +16853,26 @@ msgstr "Elige un archivo de mapa o pega el texto de un plano o un parche."
 #: scripts/ui/friend_share_panel.gd
 msgid "Выбрать файл"
 msgstr "Elegir archivo"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Или короткий код: работу посмотрит взрослый, и появится код для друга."
+msgstr "O un código corto: un adulto mira tu trabajo y luego recibes un código para un amigo."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Код больше не действует. Кто взял копию — у того она останется."
+msgstr "El código ya no funciona. Quien guardó una copia la conserva."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Код или текст от друга"
+msgstr "Código o texto de tu amigo"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Код не действует. Попроси друга прислать новый."
+msgstr "Este código no funciona. Pídele a tu amigo uno nuevo."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Код скопирован. Отправь его другу."
+msgstr "Código copiado. Envíalo a un amigo."
 
 #: scripts/ui/friend_share_panel.gd
 msgid "Копировать текст"
@@ -16881,6 +16910,10 @@ msgid "Нашивки от друзей"
 msgstr "Parches de amigos"
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Не получилось. Попробуй ещё раз."
+msgstr "No ha funcionado. Inténtalo otra vez."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Не проверено — принимай только от знакомого."
 msgstr "No revisado. Acéptalo solo si viene de alguien que conoces."
 
@@ -16889,10 +16922,26 @@ msgid "Нет места для копии. Удали ненужную рабо
 msgstr "No hay espacio para la copia. Borra algo que ya no necesites."
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Нет связи. Попробуй позже или отдай файл или текст."
+msgstr "Sin conexión. Prueba más tarde o comparte un archivo o texto."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Нет связи. Попробуй позже или прими файл или текст."
+msgstr "Sin conexión. Prueba más tarde o usa un archivo o texto."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Перестать делиться"
+msgstr "Dejar de compartir"
+
+#: scripts/ui/friend_share_panel.gd
 #: scripts/ui/main_menu.gd
 #: scripts/ui/scheme_book.gd
 msgid "Поделиться"
 msgstr "Compartir"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Пожаловаться"
+msgstr "Denunciar"
 
 #: scripts/ui/friend_share_panel.gd
 msgid "Пока нет принятых нашивок."
@@ -16901,6 +16950,10 @@ msgstr "Todavía no tienes parches de amigos."
 #: scripts/ui/friend_share_panel.gd
 msgid "Пока нечего отправить."
 msgstr "Aún no hay nada que compartir."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Получить код"
+msgstr "Obtener código"
 
 #: scripts/ui/friend_share_panel.gd
 msgid "Посмотреть"
@@ -16912,12 +16965,52 @@ msgid "Принять от друга"
 msgstr "De un amigo"
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Работу не успели посмотреть. Попроси код ещё раз."
+msgstr "Nadie tuvo tiempo de mirar tu trabajo. Pide el código otra vez."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Работу посмотрел взрослый. Код действует до %s."
+msgstr "Un adulto ha revisado este trabajo. El código funciona hasta el %s."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Сейчас много работ на проверке. Попробуй завтра."
+msgstr "Hay muchos trabajos por revisar. Prueba mañana."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Скажи код другу. Копию возьмёт тот, кто знает код. Действует до %s."
+msgstr "Dile el código a tu amigo. Quien lo sepa puede guardar una copia. Funciona hasta el %s."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Скопировать код"
+msgstr "Copiar código"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Слишком часто. Подожди немного."
+msgstr "Demasiados intentos. Espera un poco."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Сохранить файл"
 msgstr "Guardar archivo"
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Спасибо! Код закрыт, взрослый посмотрит работу ещё раз."
+msgstr "¡Gracias! El código está cerrado y un adulto volverá a mirar el trabajo."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Спрашиваю…"
+msgstr "Preguntando…"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Старый код кончился. Можно получить новый."
+msgstr "El código anterior ha terminado. Puedes obtener uno nuevo."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Текст скопирован. Отправь его другу."
 msgstr "Texto copiado. Envíalo a un amigo."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Точно перестать?"
+msgstr "¿Seguro que quieres dejarlo?"
 
 #: scripts/ui/friend_share_panel.gd
 #: scripts/ui/main_menu.gd
@@ -16937,6 +17030,10 @@ msgstr "El archivo está listo. Envíalo a un amigo."
 #: scripts/ui/friend_share_panel.gd
 msgid "Часть построек и настроек не переносится."
 msgstr "Algunas construcciones y ajustes no se incluyen."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Эту работу по коду отправить нельзя. Измени её и попробуй ещё раз."
+msgstr "Este trabajo no se puede compartir con código. Cámbialo e inténtalo otra vez."
 
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
@@ -18886,6 +18983,10 @@ msgid "Без «осмотра»: тап — взять в лапу, тап по
 msgstr "Sin «mirar»: toca para tomar en la pata, toca otro hueco para dejarlo"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Берёт из сундука и рюкзака ровно столько, сколько не хватает. Лишнее останется."
+msgstr "Toma del cofre y la mochila justo lo que falta. Lo demás se queda."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Больше"
 msgstr "Más"
 
@@ -18926,6 +19027,10 @@ msgid "Всё делается лапками: без станка, сразу �
 msgstr "Todo se hace con la pata: sin mesa de trabajo, directo a la mochila."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Всё нужное складу отсюда уже уехало."
+msgstr "Todo lo que el almacén necesita ya salió de aquí."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Всё открыто"
 msgstr "Todo abierto"
 
@@ -18936,6 +19041,10 @@ msgstr "Elegido. %s — quitar%s"
 #: scripts/ui/inventory_panel.gd
 msgid "Где взять: %s"
 msgstr "Dónde conseguirlo: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Груз на склад"
+msgstr "Enviar carga"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Делается лапками · сразу"
@@ -18984,22 +19093,6 @@ msgstr "Cerrar la mochila. La cosa que sostienes vuelve a su hueco."
 #: scripts/ui/inventory_panel.gd
 msgid "Замочек"
 msgstr "Candado"
-
-#: scripts/ui/inventory_panel.gd
-msgid "Груз на склад"
-msgstr "Enviar carga"
-
-#: scripts/ui/inventory_panel.gd
-msgid "Всё нужное складу отсюда уже уехало."
-msgstr "Todo lo que el almacén necesita ya salió de aquí."
-
-#: scripts/ui/inventory_panel.gd
-msgid "Недостающий груз котолёта уедет на склад сам: {list}."
-msgstr "La carga que falta irá sola al almacén: {list}."
-
-#: scripts/ui/inventory_panel.gd
-msgid "Берёт из сундука и рюкзака ровно столько, сколько не хватает. Лишнее останется."
-msgstr "Toma del cofre y la mochila justo lo que falta. Lo demás se queda."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
@@ -19104,6 +19197,10 @@ msgstr "Falta: %s."
 #: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s. %s — %s."
 msgstr "Falta: %s. %s — %s."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Недостающий груз котолёта уедет на склад сам: {list}."
+msgstr "La carga que falta irá sola al almacén: {list}."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Нужен %s: надень на червя (E у норы)"
@@ -27579,18 +27676,6 @@ msgid "Неси груз на склад"
 msgstr "Lleva la carga al almacén"
 
 #: scripts/world/voyage.gd
-msgid "Отправь груз на склад"
-msgstr "Envía la carga al almacén"
-
-#: scripts/world/voyage.gd
-msgid "Открой сундук: кнопка «Груз на склад» · %s"
-msgstr "Abre el cofre: botón «Enviar carga» · %s"
-
-#: scripts/world/voyage.gd
-msgid "там кнопка «Груз на склад»"
-msgstr "allí está el botón «Enviar carga»"
-
-#: scripts/world/voyage.gd
 msgid "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт."
 msgstr "Hace falta un billete al mundo «%s»: ponlo en el cofre junto al tablón del almacén y carga el gatocóptero."
 
@@ -27632,8 +27717,16 @@ msgid "Открой доску · %s"
 msgstr "Abre el tablón · %s"
 
 #: scripts/world/voyage.gd
+msgid "Открой сундук: кнопка «Груз на склад» · %s"
+msgstr "Abre el cofre: botón «Enviar carga» · %s"
+
+#: scripts/world/voyage.gd
 msgid "Отнеси жителям"
 msgstr "Llévalo a los habitantes"
+
+#: scripts/world/voyage.gd
+msgid "Отправь груз на склад"
+msgstr "Envía la carga al almacén"
 
 #: scripts/world/voyage.gd
 msgid "Отсчёт остановлен."
@@ -27906,6 +27999,10 @@ msgid "стопка"
 msgid_plural "стопок"
 msgstr[0] "montón"
 msgstr[1] "montones"
+
+#: scripts/world/voyage.gd
+msgid "там кнопка «Груз на склад»"
+msgstr "allí está el botón «Enviar carga»"
 
 #: scripts/world/voyage.gd
 msgid "тени ушли — собирайся в путь · бак %d%%"

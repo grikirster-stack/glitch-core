@@ -545,7 +545,10 @@ func _on_chest(sender: int, payload: PackedByteArray) -> void:
 		var open_c = UI.panel.chest if UI.panel != null else null
 		if open_c != null and (not is_instance_valid(open_c) or cell_of(open_c) == int(d["cell"])):
 			UI.panel.close()
+		if flags == 0:
+			_early[int(d["cell"])] = [payload, Time.get_ticks_msec() + EARLY_MS]
 		return
+	_early.erase(int(d["cell"]))
 	var slots: Array = d["slots"]
 	for i in mini(slots.size(), c.slots.size()):
 		var e: Array = slots[i]
@@ -585,6 +588,7 @@ func _on_session_ended(_reason: String = "") -> void:
 	_sent_hash.clear()
 	_open_ms.clear()
 	_peeks.clear()
+	_early.clear()
 
 
 # ------------------------------------------------------------------ ХОСТ: ВЫПОЛНЕНИЕ
@@ -1067,6 +1071,19 @@ const PEEK_SEC: float = 0.5
 var _peek_t: float = 0.0
 ## Хост: peer_id → {клетка: хэш отправленного}. Отошёл — сундук забыт, вернётся — придёт заново.
 var _peeks: Dictionary = {}
+## Клиент: что внутри, пришло раньше самого сундука (постройки идут другим каналом): индекс клетки →
+## [кадр, до какого времени ждать]. Хост второй раз не скажет, пока содержимое не сменится.
+const EARLY_MS: int = 5000
+var _early: Dictionary = {}
+
+
+func _apply_early() -> void:
+	for idx in _early.keys():
+		var kept: Array = _early[idx]
+		if Time.get_ticks_msec() > int(kept[1]):
+			_early.erase(idx)
+		elif World.machines.get(NetCodec.idx_cell(idx)) is Chest:
+			_on_chest(1, kept[0])
 
 
 ## Содержимое закрытых своих сундуков рядом (Chest.peek_for) — каждому клиенту, и только когда оно
@@ -1098,6 +1115,8 @@ func _push_peeks() -> void:
 ## сверяем хэш содержимого; сундука больше нет — окно закрыть.
 func _process(delta: float) -> void:
 	if not Net.is_host():
+		if not _early.is_empty():
+			_apply_early()
 		return
 	_peek_t += delta
 	if _peek_t >= PEEK_SEC:

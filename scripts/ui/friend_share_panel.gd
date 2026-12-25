@@ -32,6 +32,7 @@ var _paste: Button
 var _draft_index: int = 0
 var _remove_armed: bool = false
 var _frame: PanelContainer
+var _taking_focus: bool = false
 var _title: Label
 var _note: Label
 var _picture: TextureRect
@@ -43,6 +44,21 @@ var _accept: Button
 var _delete: Button
 var _previous: Button
 var _next: Button
+## Код друга (ShareCodes): строки кода есть, только когда у игры есть адрес службы.
+var _codes: ShareCodes
+var _code_box: VBoxContainer
+var _code_big: Label
+var _code_note: Label
+var _code_go: Button
+var _code_stop: Button
+var _report: Button
+var _record: Dictionary = {}
+var _asking: bool = false
+var _stop_armed: bool = false
+## У друга: код, который посмотрели, вид работы и номер попытки взять её.
+var _code: String = ""
+var _code_kind: String = ""
+var _take_op: String = ""
 
 
 func open_receive(profile_path: String = "") -> void:
@@ -56,6 +72,9 @@ func open_receive(profile_path: String = "") -> void:
 	_paste.visible = DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
 	_accept.visible = true
 	_accept.disabled = true
+	if ShareCodes.enabled():
+		_note.text = _receive_hint()
+		_edit.placeholder_text = tr("Код или текст от друга")
 	_open()
 
 
@@ -75,6 +94,8 @@ func open_send(payload: Dictionary) -> void:
 		_note.text += "\n" + tr("Копия без имени и прогресса игрока.")
 		if _payload["kind"] == FriendShare.MAP:
 			_note.text += "\n" + tr("Часть построек и настроек не переносится.")
+		if ShareCodes.enabled():
+			_open_code()
 	_open()
 
 
@@ -170,13 +191,16 @@ func _build() -> void:
 	_previous.hide()
 	_next.hide()
 	_delete.hide()
+	if ShareCodes.enabled():
+		_build_code(box)
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
 	_back = _button(actions, tr("Назад"), hide)
 	_accept = _button(actions, tr("Взять копию"), _take)
 	_accept.hide()
 	resized.connect(_fit)
-	_frame.resized.connect(_fit)
+	# Раскладывая окно, контейнер возвращает ему масштаб 1 — свой ставим после раскладки.
+	center.sort_children.connect(_fit)
 	visibility_changed.connect(_on_visibility_changed)
 	if is_inside_tree():
 		get_viewport().gui_focus_changed.connect(_keep_focus)
@@ -200,6 +224,8 @@ func _fit() -> void:
 	var k: float = minf(1.0, minf(room.x / _frame.size.x, room.y / _frame.size.y))
 	_frame.pivot_offset = _frame.size * 0.5
 	_frame.scale = Vector2(k, k)
+	# Контейнер не бывает ниже своего окна: на низком экране его середина ниже середины экрана.
+	_frame.position = ((size - _frame.size) * 0.5).floor()
 
 
 ## Esc и B геймпада закрывают окно, а не экран под ним.
@@ -212,8 +238,13 @@ func _input(event: InputEvent) -> void:
 ## Фокус ушёл под окно (стрелки, Tab, крестовина, экран под окном взял его себе) — обратно на
 ## кнопку окна: кнопку под затемнением не нажать.
 func _keep_focus(focused: Control) -> void:
-	if is_visible_in_tree() and focused != null and not is_ancestor_of(focused):
-		GamePad.focus_first(_frame)
+	if _taking_focus or not is_visible_in_tree() or focused == null or is_ancestor_of(focused):
+		return
+	# Взял фокус — сигнал пришёл всем. Второе такое же окно ответит тем же, и без отметки они
+	# отбирали бы его друг у друга без конца.
+	_taking_focus = true
+	GamePad.focus_first(_frame)
+	_taking_focus = false
 
 
 ## Закрыли («Назад», Esc, закрылась тетрадь) — окна больше нет: открывают новое.
@@ -224,9 +255,16 @@ func _on_visibility_changed() -> void:
 
 func _clear_selection(_value: String) -> void:
 	_payload = {}
+	_forget_code()
 	_accept.disabled = true
 	_picture.hide()
-	_note.text = tr("Выбери файл карты или вставь текст схемы или нашивки.")
+	_note.text = _receive_hint()
+
+
+func _receive_hint() -> String:
+	if ShareCodes.enabled():
+		return tr("Введи код друга. Или выбери файл карты, или вставь текст схемы или нашивки.")
+	return tr("Выбери файл карты или вставь текст схемы или нашивки.")
 
 
 func _show(payload: Dictionary) -> bool:
@@ -374,6 +412,11 @@ func _text_action() -> void:
 			_edit.grab_focus()
 			_edit.select_all()
 		return
+	var code: String = ShareCodes.read_code(_edit.text) if ShareCodes.enabled() else ""
+	if code != "":
+		_look_at_code(code)
+		return
+	_forget_code()
 	_show(FriendShare.from_text(_edit.text))
 
 
@@ -401,6 +444,7 @@ func _pick_file() -> void:
 func _file_selected(path: String) -> void:
 	if not _sending:
 		_edit.clear()
+		_forget_code()
 		_show(FriendShare.from_file(path))
 		return
 	var bytes: PackedByteArray = FriendShare.encode(_payload)
@@ -412,6 +456,8 @@ func _file_selected(path: String) -> void:
 
 
 func _take() -> void:
+	if _code != "" and _payload.is_empty():
+		await _fetch_by_code()
 	if _payload.is_empty():
 		return
 	if _archive:
@@ -462,3 +508,198 @@ func _delete_draft() -> void:
 	else:
 		_remove_armed = true
 		_delete.text = tr("Точно удалить?")
+
+
+# ------------------------------------------------------------------ КОД ДРУГА
+
+func _build_code(box: VBoxContainer) -> void:
+	_codes = ShareCodes.new()
+	add_child(_codes)
+	_code_box = VBoxContainer.new()
+	_code_box.add_theme_constant_override("separation", 7)
+	box.add_child(_code_box)
+	_code_big = Label.new()
+	_code_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code_big.add_theme_font_size_override("font_size", 38)
+	_code_big.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
+	_code_box.add_child(_code_big)
+	_code_note = Label.new()
+	_code_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_code_note.custom_minimum_size = _note.custom_minimum_size
+	_code_note.add_theme_font_size_override("font_size", 17)
+	_code_box.add_child(_code_note)
+	var row := HBoxContainer.new()
+	_code_box.add_child(row)
+	_code_go = _button(row, "", _code_action)
+	_code_stop = _button(row, "", _stop_sharing)
+	_report = _button(row, tr("Пожаловаться"), _complain)
+	_code_box.hide()
+
+
+## Отправитель открыл работу. Код для неё уже просил — сразу узнаём, что с ним.
+func _open_code() -> void:
+	_code_box.show()
+	_report.hide()
+	_record = ShareCodes.record_of(_payload, _own_path())
+	_show_record()
+	if _record.get("state", "") in ["wait", "ok"]:
+		_ask_code(_codes.refresh.bind(_record, _own_path()))
+
+
+func _own_path() -> String:
+	return _path if _path != "" else Profile.default_path()
+
+
+func _show_record() -> void:
+	var state: String = _record.get("state", "")
+	_stop_armed = false
+	_code_big.visible = state == "ok"
+	_code_stop.visible = state in ["wait", "ok"]
+	_code_go.visible = state != "no"
+	_code_stop.text = tr("Перестать делиться")
+	_code_go.text = tr("Получить код")
+	match state:
+		"ok":
+			_code_big.text = ShareCodes.show_code(_record["code"])
+			_code_note.text = tr("Скажи код другу. Копию возьмёт тот, кто знает код. Действует до %s.") % ShareCodes.day_text(int(_record["until"]))
+			_code_go.text = tr("Скопировать код")
+		"wait":
+			_code_note.text = tr("Взрослый ещё смотрит твою работу. Загляни сюда позже.")
+			_code_go.text = tr("Проверить")
+		"no":
+			_code_note.text = tr("Эту работу по коду отправить нельзя. Измени её и попробуй ещё раз.")
+		"late":
+			_code_note.text = tr("Работу не успели посмотреть. Попроси код ещё раз.")
+		"gone":
+			_code_note.text = tr("Старый код кончился. Можно получить новый.")
+		"stopped":
+			_code_note.text = tr("Код больше не действует. Кто взял копию — у того она останется.")
+		_:
+			_code_note.text = tr("Или короткий код: работу посмотрит взрослый, и появится код для друга.")
+
+
+func _code_action() -> void:
+	match _record.get("state", ""):
+		"ok":
+			if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+				DisplayServer.clipboard_set(ShareCodes.show_code(_record["code"]))
+				_code_note.text = tr("Код скопирован. Отправь его другу.")
+		"wait":
+			_ask_code(_codes.refresh.bind(_record, _own_path()))
+		_:
+			_ask_code(_codes.share.bind(_payload, _own_path()))
+
+
+## Второе нажатие — отзыв: код пропадает насовсем.
+func _stop_sharing() -> void:
+	if not _stop_armed:
+		_stop_armed = true
+		_code_stop.text = tr("Точно перестать?")
+		return
+	_ask_code(_codes.stop.bind(_record, _own_path()))
+
+
+func _ask_code(request: Callable) -> void:
+	if _asking:
+		return
+	_busy_code(true)
+	_code_note.text = tr("Спрашиваю…")
+	var answer: Dictionary = await request.call()
+	_busy_code(false)
+	if not answer.has("error"):
+		_record = answer
+	else:
+		_record = ShareCodes.record_of(_payload, _own_path())
+	_show_record()
+	if answer.has("error"):
+		_code_note.text = _trouble(answer["error"])
+
+
+func _busy_code(on: bool) -> void:
+	_asking = on
+	for b in [_code_go, _code_stop, _report]:
+		b.disabled = on
+	if not _sending:
+		_preview.disabled = on
+
+
+func _trouble(why: String) -> String:
+	match why:
+		"offline": return tr("Нет связи. Попробуй позже или отдай файл или текст.") if _sending \
+				else tr("Нет связи. Попробуй позже или прими файл или текст.")
+		"slow": return tr("Слишком часто. Подожди немного.")
+		"busy": return tr("Сейчас много работ на проверке. Попробуй завтра.")
+		"gone": return tr("Код не действует. Попроси друга прислать новый.")
+		"version":
+			if not _sending:
+				return tr("Версия копии новее игры.")
+	return tr("Не получилось. Попробуй ещё раз.")
+
+
+func _forget_code() -> void:
+	_code = ""
+	_code_kind = ""
+	if _code_box != null and not _sending:
+		_code_box.hide()
+
+
+func _look_at_code(code: String) -> void:
+	if _asking:
+		return
+	_payload = {}
+	_forget_code()
+	_accept.disabled = true
+	_picture.hide()
+	_note.text = tr("Спрашиваю…")
+	_busy_code(true)
+	var seen: Dictionary = await _codes.look_at(code)
+	_busy_code(false)
+	if ShareCodes.read_code(_edit.text) != code:
+		return   # пока спрашивали, в поле уже другое
+	if seen.has("error"):
+		_note.text = _trouble(seen["error"])
+		return
+	_code = code
+	_code_kind = seen["kind"]
+	_take_op = ShareCodes._token()
+	_picture.texture = ImageTexture.create_from_image(seen["picture"])
+	_picture.show()
+	_accept.disabled = false
+	_note.text = FriendShare.shown_kind(_code_kind) + "\n" + tr("Работу посмотрел взрослый. Код действует до %s.") % ShareCodes.day_text(seen["until"])
+	_code_box.show()
+	_code_big.hide()
+	_code_note.hide()
+	_code_go.hide()
+	_code_stop.hide()
+	_report.show()
+
+
+## Работа приходит только сейчас, по «Взять копию»; дальше — обычный приём с той же проверкой.
+func _fetch_by_code() -> void:
+	if _asking:
+		return
+	var code: String = _code
+	_accept.disabled = true
+	_busy_code(true)
+	var got: Dictionary = await _codes.take(code, _code_kind, _take_op)
+	_busy_code(false)
+	if _code != code:
+		return
+	_accept.disabled = false
+	if got.has("error"):
+		_note.text = _trouble(got["error"])
+		return
+	_payload = got
+
+
+func _complain() -> void:
+	if _asking or _code == "":
+		return
+	_busy_code(true)
+	var sent: bool = await _codes.report(_code)
+	_busy_code(false)
+	if not sent:
+		_note.text = _trouble("offline")
+		return
+	_clear_selection("")
+	_note.text = tr("Спасибо! Код закрыт, взрослый посмотрит работу ещё раз.")
