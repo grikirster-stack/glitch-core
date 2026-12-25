@@ -126,6 +126,8 @@ var _receivers: Array = []
 var _emitters: Array = []
 ## Сколько построек на карте пропускают луч. 0 — одного прохода хватает (C1).
 var _passers: int = 0
+## Постройки менялись, а списки выше ещё прежние (note_machines → _sync_machines).
+var _stale: bool = false
 ## Такт логики (docs/logic.md, пакет 3): номер — floor(game_time · LOGIC_HZ), у хоста и
 ## клиентов один и тот же (часы забега приходят от хоста). Защёлка, задержка и мигалка
 ## делают logic_step(такт) раз в такт и читают вход последнего перестроения луча.
@@ -183,6 +185,7 @@ const LOGIC_BACK: int = 2
 
 
 func clock(game_time: float) -> void:
+	_sync_machines()
 	var want: int = int(floor(game_time * float(Balance.LOGIC_HZ)))
 	if logic_tick < 0 or want < logic_tick - LOGIC_BACK or want > logic_tick + 4 * Balance.LOGIC_HZ:
 		logic_tick = want
@@ -207,6 +210,7 @@ func clock(game_time: float) -> void:
 ## каждым проходом его inputs сбрасывается, а выход стабилен со второго.
 ## Возвращает мкс. Лишний вызов без изменений карты changed не растит.
 func rebuild() -> int:
+	_sync_machines()
 	var t0: int = Time.get_ticks_usec()
 	dirty = false
 	var next_cells: Dictionary = {}
@@ -293,9 +297,19 @@ func _cells_from_segs(into: Dictionary, segs: Array) -> void:
 			y += step.y
 
 
-## Один проход: источники → очередь лучей → клетки и сегменты.
-## Постройка появилась или исчезла: обновить список источников.
+## Постройка появилась или исчезла: список источников обновит _sync_machines, когда он понадобится.
+## Сразу собирать его нельзя: кто ставит или убирает сотни построек разом (заливка области, цепь
+## бомб, загрузка), тот платил бы полным проходом по всем постройкам за каждую.
 func note_machines() -> void:
+	_stale = true
+	dirty = true
+
+
+## Обновить список источников, если постройки менялись.
+func _sync_machines() -> void:
+	if not _stale:
+		return
+	_stale = false
 	_emitters.clear()
 	_receivers.clear()
 	_clocked.clear()
@@ -314,7 +328,6 @@ func note_machines() -> void:
 		if m.has_method("beam_pass") and bool(m.get("beam_passer")) and not bool(m.get("beam_end")):
 			_passers += 1
 	_fill_occ()
-	dirty = true
 
 
 func _fill_occ() -> void:
@@ -375,8 +388,8 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 	var w: int = World.W
 	var h: int = World.H
 	if _emitters.is_empty() and not World.machines.is_empty():
-		note_machines()
-		dirty = false
+		_stale = true
+		_sync_machines()
 	for ei in _emitters.size():
 		var m = _emitters[ei]
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
