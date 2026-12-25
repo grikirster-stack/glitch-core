@@ -75,11 +75,14 @@ func teleport_proxy(p: Player, pos: Vector2, timeout: float = 3.0) -> bool:
 ## Ровное место у лагеря под склад и котолёт: 11 клеток одной высоты, небо над ними, под ногами
 ## земля, а не вода, и озера рядом нет (сид 4242: «ровное место» было песком на берегу озера —
 ## выброшенное уплывало, вода затекала в выкопанный пруд, очередь прилавка упиралась в воду).
-func flat_cell() -> Vector2i:
+## away — клетка, от которой держаться дальше gap клеток по x (склад и сундук «вдали от него»).
+func flat_cell(away: int = -1, gap: int = 0) -> Vector2i:
 	var bx: int = World.beacon_cell.x
 	for dx in range(20, 120):
 		for side in [1, -1]:
 			var x: int = bx + side * dx
+			if away >= 0 and absi(x - away) <= gap:
+				continue
 			var g: int = World.surface[x]
 			var flat: bool = true
 			for cc in range(x - 3, x + 8):

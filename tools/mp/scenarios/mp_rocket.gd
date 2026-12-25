@@ -2,7 +2,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_rocket: котолёт по сети (docs/rocket.md) — вся компания летит вместе.
 ##
 ## Хост ставит доску склада и сундук; клиент сдаёт брёвна кнопкой «Сложить груз» (Act.CARGO_PUT) —
-## из рюкзака, который считает хост. Остальной груз кладёт хост и строит котолёт; сам садится в кабину.
+## из рюкзака, который считает хост, — а камень кнопкой «Груз на склад» из своего сундука вдали от доски. Остальной груз кладёт хост и строит котолёт; сам садится в кабину.
 ## У клиента котолёт тоже стоит (кадр ROCKET), на борту 1 из 2 — ждём его. Клиент садится
 ## (InvOp.VOYAGE), хост жмёт кнопку: отсчёт, полёт, кадр TRAVEL — клиент строит мир «Снега»
 ## по сиду и просит снимок. После посадки у клиента тот же сид и биом, котолёт, рюкзак на
@@ -38,6 +38,24 @@ func run_host() -> void:
 	await barrier("cargo_put")
 	ok("хост: брёвна клиента — в сундуке склада, лишние — у него", logs > 0 and int(v.cargo_have[IDs.I.LOG]) == logs
 			and guest.inv.count_of(IDs.I.LOG) == SPARE, "%s, у клиента %d" % [str(v.cargo_have), guest.inv.count_of(IDs.I.LOG)])
+	# Свой сундук клиента вдали от доски: кнопка окна «Груз на склад» увозит из него камень.
+	var far: Vector2i = flat_cell(spot.x, Voyage.STORE_RADIUS + 6)
+	ok("хост: сундук клиента вдали от склада", far.x >= 0 and absi(far.x - spot.x) > Voyage.STORE_RADIUS
+			and MachineBase.place_machine("Chest", far), str(far))
+	var own: Chest = World.machines.get(far) as Chest
+	var stones: int = int(v.cargo_need.get(IDs.I.STONE, 0))
+	if own != null:
+		own.owner_uid = WormPets.uid_of(guest)
+		own.receive_item(IDs.I.STONE, stones + SPARE)
+	ok("хост: клиент у своего сундука", await teleport_proxy(guest, World.cell_to_world(far), 6.0))
+	share_put("own", far)
+	share_put("stones", stones)
+	await barrier("own_chest")
+	await barrier("own_sent")
+	ok("хост: камень клиента уехал на склад, лишний — в его сундуке", stones > 0 and int(v.cargo_have[IDs.I.STONE]) == stones
+			and own != null and Voyage._in_box(own, IDs.I.STONE) == SPARE, str(v.cargo_have))
+	if own != null:
+		own.dismantle()
 	if chest != null:
 		for id in v.cargo_need:
 			chest.receive_item(int(id), int(v.cargo_need[id]) - int(v.cargo_have.get(id, 0)))
@@ -87,7 +105,7 @@ func run_host() -> void:
 	for b in Biomes.ORDER:
 		Save.remove(v.park_slot(b))
 	Save.remove(v.main_slot())
-	share_clear(["logs", "rocket_door", "snow_seed", "tile"])
+	share_clear(["logs", "own", "stones", "rocket_door", "snow_seed", "tile"])
 	finish()
 
 
@@ -110,6 +128,22 @@ func run_client(i: int) -> void:
 		return note_has("Сложено на склад: "), 4.0))
 	UI.storage.close()
 	await barrier("cargo_put")
+	await barrier("own_chest")
+	var own: Vector2i = share_get("own")
+	var stones: int = int(share_get("stones"))
+	ok("c%d: свой сундук виден" % i, await wait_until(func() -> bool:
+		var seen := World.machines.get(own) as Chest
+		return seen != null and v.cargo_source(seen, player), 6.0), str(own))
+	player._open_chest(World.machines.get(own))
+	ok("c%d: содержимое пришло — в окне кнопка «Груз на склад»" % i, await wait_until(func() -> bool:
+		UI.panel._cargo_sync()
+		return UI.panel._cargo_rect().has_area() and UI.panel._cargo_list().begins_with("Камень ×%d" % stones), 6.0),
+			UI.panel._cargo_list())
+	UI.panel.send_cargo()
+	ok("c%d: одно нажатие — камень на складе" % i, await wait_until(func() -> bool:
+		return int(v.cargo_have.get(IDs.I.STONE, 0)) == stones, 6.0), str(v.cargo_have))
+	UI.panel.close()
+	await barrier("own_sent")
 	await barrier("rocket")
 	var marks: int = player.inv.count_of(MARK_ITEM)
 	ok("c%d: котолёт стоит и у клиента (ROCKET)" % i, await wait_until(func() -> bool:
