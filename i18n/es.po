@@ -18986,6 +18986,22 @@ msgid "Замочек"
 msgstr "Candado"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Груз на склад"
+msgstr "Enviar carga"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Всё нужное складу отсюда уже уехало."
+msgstr "Todo lo que el almacén necesita ya salió de aquí."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Недостающий груз котолёта уедет на склад сам: {list}."
+msgstr "La carga que falta irá sola al almacén: {list}."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Берёт из сундука и рюкзака ровно столько, сколько не хватает. Лишнее останется."
+msgstr "Toma del cofre y la mochila justo lo que falta. Lo demás se queda."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
 msgstr "El candado está puesto: los trabajadores, el puesto y el cohete no tocan este cofre: ni sacan ni guardan."
 
@@ -27557,6 +27573,18 @@ msgstr "Lleva el billete al cofre del puerto"
 #: scripts/world/voyage.gd
 msgid "Неси груз на склад"
 msgstr "Lleva la carga al almacén"
+
+#: scripts/world/voyage.gd
+msgid "Отправь груз на склад"
+msgstr "Envía la carga al almacén"
+
+#: scripts/world/voyage.gd
+msgid "Открой сундук: кнопка «Груз на склад» · %s"
+msgstr "Abre el cofre: botón «Enviar carga» · %s"
+
+#: scripts/world/voyage.gd
+msgid "там кнопка «Груз на склад»"
+msgstr "allí está el botón «Enviar carga»"
 
 #: scripts/world/voyage.gd
 msgid "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт."

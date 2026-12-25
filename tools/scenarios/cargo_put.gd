@@ -7,6 +7,8 @@ extends ScenarioBase
 ##  * сундук полон — легло, что влезло, и сказано про ещё один сундук; груз не пропал;
 ##  * сундук с замочком и ящик заказа не тронуты, пока есть обычный;
 ##  * нет сундуков, далеко от доски, нечего нести — ничего не взято;
+##  * из своего сундука вдали от склада: кнопка «Груз на склад» увозит недостающее из него и рюкзака, лишнее
+##    на месте; чужой, ничейный, с замочком, ящик заказа и сундук самого склада такой кнопки не дают;
 ##  * последняя строка сдана — кнопка «ПОСТРОИТЬ КОТОЛЁТ!», второй щелчок подряд её не нажимает.
 
 const EXTRA: int = 5
@@ -34,6 +36,7 @@ func run() -> void:
 	_one_press()
 	_full_chest()
 	_reach()
+	_from_chest()
 	_last_line()
 	_cleanup()
 	finish()
@@ -154,6 +157,95 @@ func _reach() -> void:
 	player.inv.remove_id(IDs.I.COAL, 12)
 	said = Tr.shown(_v.put_cargo(player))
 	ok("груза из списка нет — глина осталась", said.begins_with("В рюкзаке нет") and player.inv.count_of(IDs.I.CLAY) == 7, said)
+
+
+## Игра ребёнка 24.12.2026: хозяйство в ста клетках от доски, в сундуке 67 камней, в рюкзаке 60 — склад 0 из 7.
+func _from_chest() -> void:
+	var store: Chest = _chest(1)
+	_empty(store)
+	var at: Vector2i = Vector2i(_board.x + Voyage.STORE_RADIUS + 12, _board.y)
+	clear_cells(at, at)
+	var box: Chest = put_machine("Chest", at, 0) as Chest
+	player.global_position = World.cell_to_world(at)
+	box.receive_item(IDs.I.STONE, 67)
+	box.receive_item(IDs.I.CLAY, 9)
+	player.inv.add(IDs.I.STONE, 60)
+	player.inv.add(IDs.I.COAL, 12)
+	_v._recount()
+	var inv: InventoryPanel = UI.panel
+	inv.open_chest(player, box)
+	ok("ничейный сундук — кнопки нет", not inv._cargo_rect().has_area())
+	box.owner_uid = 777
+	inv.open_chest(player, box)
+	ok("чужой — тоже", not inv._cargo_rect().has_area())
+	box.owner_uid = WormPets.uid_of(player)
+	box.stash = true
+	inv.open_chest(player, box)
+	ok("с замочком — тоже", not inv._cargo_rect().has_area())
+	ok("и груз из него не берут", Tr.shown(_v.put_cargo(player, true)) == InvOps.SORT_NO_HOME and _in(box, IDs.I.STONE) == 67)
+	box.stash = false
+	store.owner_uid = WormPets.uid_of(player)
+	inv.open_chest(player, store)
+	ok("сундук склада — тоже: он уже склад", not inv._cargo_rect().has_area())
+	inv.open_chest(player, box)
+	var need: int = _need(IDs.I.STONE)
+	ok("свой сундук — кнопка есть, в подсказке груз", inv._cargo_rect().has_area()
+			and inv._cargo_list() == "Камень ×%d, Уголь ×12" % need, inv._cargo_list())
+	_apart(inv)
+	var press: Vector2 = inv._cargo_rect().get_center()
+	inv._click(press, false)
+	print("  ЗАМЕР одно нажатие у сундука в %d клетках от доски: камня %d/%d, угля %d" % [at.x - _board.x,
+			_in(store, IDs.I.STONE), need, _in(store, IDs.I.COAL)])
+	ok("одно нажатие — камень и уголь на складе", _in(store, IDs.I.STONE) == need and _in(store, IDs.I.COAL) == 12
+			and int(_v.cargo_have[IDs.I.STONE]) == need)
+	ok("сначала из сундука, лишнее — в рюкзаке", _in(box, IDs.I.STONE) == 0 and _in(box, IDs.I.CLAY) == 9
+			and player.inv.count_of(IDs.I.STONE) == 127 - need, "%d" % player.inv.count_of(IDs.I.STONE))
+	ok("окно говорит, что уехало", inv.last_feedback.begins_with("Сложено на склад: ")
+			and inv.last_feedback.contains("Камень ×%d" % need), inv.last_feedback)
+	ok("кнопка осталась на месте, но увозить нечего", inv._cargo_rect().has_point(press) and inv._cargo_list() == "")
+	inv._click(press, false)
+	ok("второй щелчок ничего не берёт", player.inv.count_of(IDs.I.STONE) == 127 - need
+			and inv.last_feedback.begins_with("Всё нужное складу"), inv.last_feedback)
+	inv.close()
+	player.inv.remove_id(IDs.I.STONE, 127 - need)
+	remove_machine(at)
+	_empty(store)
+	store.owner_uid = -1
+	player.global_position = World.cell_to_world(_board)
+	_v._recount()
+
+
+## Кнопка не наезжает на соседей — на ПК, телефоне лёжа и стоя — и подпись в неё входит.
+func _apart(inv: InventoryPanel) -> void:
+	var clash: PackedStringArray = PackedStringArray()
+	var was: int = inv._lay
+	var frame: Rect2 = inv._pr
+	var touch: bool = UI.touch_on
+	for lay in [InventoryPanel.Lay.DESK, InventoryPanel.Lay.WIDE, InventoryPanel.Lay.TALL]:
+		UI.touch_on = lay != InventoryPanel.Lay.DESK
+		inv._sync()
+		inv._lay = lay
+		inv._pr = Rect2(Vector2.ZERO, InventoryPanel.MIN_SIZE[lay])
+		var r: Rect2 = inv._cargo_rect()
+		var others: Dictionary = {"забрать": inv._take_all_rect(), "сложить": inv._put_all_rect(), "метка": inv._mark_rect(),
+				"замочек": inv._stash_rect(), "переложить": inv._move_rect(), "осмотр": inv._inspect_rect()}
+		for i in Chest.CAP:
+			others["ячейка %d" % i] = inv._chest_slot_rect(i)
+		for i in player.inv.size:
+			if inv._inv_slot_hit(i):
+				others["рюкзак %d" % i] = inv._inv_slot_rect(i)
+		for k in others:
+			if (others[k] as Rect2).has_area() and r.intersects(others[k]):
+				clash.append("%d: %s" % [lay, k])
+		if not inv._pr.encloses(r) or r.size.y < (44.0 if UI.touch_on else 20.0):
+			clash.append("%d: %s в окне %s" % [lay, r, inv._pr])
+		if inv._inv_end_y() > inv._goal_y() and lay == InventoryPanel.Lay.DESK:
+			clash.append("рюкзак наехал на строку дуг")
+	UI.touch_on = touch
+	inv._sync()
+	inv._lay = was
+	inv._pr = frame
+	ok("кнопка ни на что не наезжает на трёх раскладках", clash.is_empty(), " | ".join(clash.slice(0, 6)))
 
 
 func _last_line() -> void:

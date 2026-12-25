@@ -83,7 +83,10 @@ func _own_chest() -> void:
 	player.inv.add(IDs.I.STONE, need - 20)
 	var card: Dictionary = _v._cargo_card(IDs.I.STONE, "")
 	ok("недостача лежит в своём сундуке — карточка ведёт к нему", card["at"] == World.cell_to_world(at) and card["have"] == need - 20
-			and String(card["detail"]).begins_with("Лежит в твоём сундуке: 67 · собрано"), str(card))
+			and String(card["detail"]) == "Лежит в твоём сундуке: 67 · там кнопка «Груз на склад»", str(card))
+	box.stash = true
+	ok("на сундуке замочек — о кнопке молчит", String(_v._cargo_card(IDs.I.STONE, "")["detail"]).begins_with("Лежит в твоём сундуке: 67 · собрано"))
+	box.stash = false
 	ok("и копать ничего не надо", _v.cargo_to_dig(IDs.I.STONE) == 0)
 	player.inv.remove_id(IDs.I.STONE, need - 20)
 	ok("сундук закрывает часть недостачи и он рядом — тоже к нему", _v.cargo_chest(IDs.I.STONE) == box
@@ -211,6 +214,7 @@ func _carry() -> void:
 	player.global_position = World.cell_to_world(_board + Vector2i(Voyage.STORE_RADIUS + 6, 0))
 	ok("отошёл — снова собирать", _look().begins_with("Собери груз · "), _seen())
 	_remind()
+	_send()
 	var junk: int = 0
 	while not player.inv.is_full():
 		junk += 50 - player.inv.add(IDs.I.CLAY, 50)
@@ -262,6 +266,29 @@ func _remind() -> void:
 
 
 ## Груз грибного леса и Города: вещи, которые делают (#1516, прогон «Снега» 24.12.2026).
+## Игра ребёнка 24.12.2026: «Неси груз на склад» тринадцать раз — доска в ста клетках, а сундук под боком.
+func _send() -> void:
+	var here: Vector2 = player.global_position
+	var x: int = _board.x + Voyage.CARGO_CHEST_NEAR + 12
+	player.global_position = World.cell_to_world(Vector2i(x, World.surface[x] - 1))
+	var at: Vector2i = Vector2i(x + 2, World.surface[x] - 1)
+	clear_cells(at, at)
+	var box: Chest = put_machine("Chest", at, 0) as Chest
+	box.receive_item(IDs.I.STONE, 1)
+	_look()
+	_v._cargo_moved = Game.game_time - Voyage.CARGO_REMIND - 1.0
+	ok("сундук ничей — по-прежнему к доске", _look() == "Неси груз на склад", _seen())
+	box.owner_uid = WormPets.uid_of(player)
+	ok("доска далеко, свой сундук рядом — «Отправь груз на склад», стрелка к сундуку", _look() == "Отправь груз на склад"
+			and _hud.card_at == World.cell_to_world(at), _seen())
+	ok("в строке — что нажать и что уедет", _hud.tracker_detail.begins_with("Открой сундук: кнопка «Груз на склад» · Уголь ×20"),
+			_hud.tracker_detail)
+	_v._cargo_moved = Game.game_time
+	ok("груз растёт — не отвлекает", _look().begins_with("Собери груз · "), _seen())
+	remove_machine(at)
+	player.global_position = here
+
+
 func _craft() -> void:
 	var here: Vector2 = player.global_position
 	var need0: Dictionary = _v.cargo_need
