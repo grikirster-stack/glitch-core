@@ -38,18 +38,17 @@ func _write_worlds() -> bool:
 		printerr("Не удалось создать ", OUTPUT)
 		return false
 	var count := 0
-	var spent := 0
+	# Миллисекунды без отрисовки, света и поиска пути: их Rust в этой сверке не считает.
+	var spent := 0.0
 	for seed_value in _seeds():
 		for biome in biomes.ORDER:
 			world.biome = biome
+			# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
 			var start := Time.get_ticks_usec()
 			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
-			world._place_stations(rng)
-			world._place_settlements()
-			world._place_landscape(world.W / 2)
-			world._place_greens()
-			world._place_sky()
-			spent += Time.get_ticks_usec() - start
+			world._finish_generation(rng, start)
+			var stats: Dictionary = world.gen_stats
+			spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
 			file.store_64(seed_value)
 			file.store_pascal_string(biome)
 			for y in world.surface:
@@ -59,7 +58,7 @@ func _write_worlds() -> bool:
 			count += 1
 	var ok := file.get_error() == OK
 	file.close()
-	print("Готовые миры — %d в %s, в среднем %.0f мс на мир" % [count, OUTPUT, spent / 1000.0 / count])
+	print("Готовые миры — %d в %s, в среднем %.0f мс на мир" % [count, OUTPUT, spent / count])
 	return ok
 
 
@@ -194,6 +193,8 @@ func _landscape(world: Node, out: PackedStringArray) -> void:
 		out.append("way liana %d %d" % pair)
 	if world.murosaur_rect.size.x > 0:
 		out.append("murosaur %s, mark %s" % [_area(world.murosaur_rect), _cell(world.murosaur_mark_at / 16.0)])
+	if world.volcano != null:
+		out.append("volcano %d %d %d" % [world.volcano.cx, world.volcano.peak, world.volcano.base])
 	for c in world.peak_cells:
 		out.append("peak %s" % _cell(c))
 	for c in world.sand_added:

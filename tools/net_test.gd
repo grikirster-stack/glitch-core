@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 196
-const SCHEMA_HASH: String = "1f94d6fce69a7cc48814de9a8d121769"
+const SCHEMA_PROTO: int = 197
+const SCHEMA_HASH: String = "503520a2151d49537c43417bb235e793"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -655,6 +655,18 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(short_own))["form"]) == short_form
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": short_form}], [], []))["players"][0]["form"]) == short_form
 			and (short_form & NetCodec.FORM_MASK) == 1 and NetCodec.FORM_SHORT > NetCodec.FORM_MASK)
+	# PROTO 197: голова смеси (§ 24) — три старших бита байта формы (PotionMix.head_code, 1…7).
+	var mix_bad: PackedStringArray = PackedStringArray()
+	for f in [1, 3, 5, 7, 8, 9, 10, 12]:
+		for code in range(1, 8):
+			var mixed: int = int(f) | NetCodec.FORM_SHORT | (code << NetCodec.FORM_HEAD_SHIFT)
+			var mix_own: Dictionary = own.duplicate()
+			mix_own["form"] = mixed
+			if int(NetCodec.decode_own(NetCodec.encode_own(mix_own))["form"]) != mixed \
+					or int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": mixed}], [], []))["players"][0]["form"]) != mixed \
+					or (mixed & NetCodec.FORM_HEAD_MASK) >> NetCodec.FORM_HEAD_SHIFT != code or (mixed & NetCodec.FORM_MASK) != int(f):
+				mix_bad.append("%d+%d" % [f, code])
+	ok("голова смеси — в том же байте формы, туда-обратно в OWN и в строке игрока: все 56 пар", mix_bad.is_empty(), ", ".join(mix_bad))
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
