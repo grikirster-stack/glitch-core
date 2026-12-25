@@ -42,6 +42,7 @@ const GAP_MS: Dictionary = {
 	"blast": 60,
 	"atom_rumble": 140,
 	"trex_roar": 250,
+	"mix_sneeze": 250,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -73,6 +74,7 @@ const LAZY: Dictionary = {
 	"atom_rumble": RATE_LOW,
 	# Рык тирекса (ADR-029 § 26): громкий, но смешной — рычит же котик.
 	"trex_roar": RATE,
+	"mix_sneeze": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -315,6 +317,8 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_atom_rumble()
 		"trex_roar":
 			return _syn_trex_roar()
+		"mix_sneeze":
+			return _syn_mix_sneeze()
 	return PackedFloat32Array()
 
 
@@ -632,6 +636,32 @@ func _syn_atom_rumble() -> PackedFloat32Array:
 		grain += (rng.randf_range(-1.0, 1.0) - grain) * 0.18
 		var tone: float = sin(TAU * 94.0 * t) * 0.14 + sin(TAU * 212.0 * t) * 0.09
 		data[i] = envelope * (grain * 0.44 + pulse * tone)
+	return data
+
+
+## «Ап-ЧХИ!» (ADR-029 § 27): тонкий голос набирает воздух всё выше, короткая тишина — и шумный выдох,
+## который быстро падает.
+func _syn_mix_sneeze() -> PackedFloat32Array:
+	var n: int = int(0.62 * RATE)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 27029
+	var phase: float = 0.0
+	var air: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(RATE)
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		air += (noise - air) * 0.45
+		if t < 0.24:   # «ап…»
+			var up: float = t / 0.24
+			phase += TAU * lerpf(430.0, 820.0, up * up) / float(RATE)
+			data[i] = (sin(phase) * 0.7 + sin(phase * 2.0) * 0.3) * sin(PI * minf(up * 1.05, 1.0)) * 0.42
+		elif t >= 0.28:   # «…ЧХИ!»
+			var out: float = (t - 0.28) / 0.34
+			phase += TAU * lerpf(900.0, 360.0, minf(out * 1.6, 1.0)) / float(RATE)
+			var envelope: float = minf(1.0, out * 40.0) * pow(maxf(0.0, 1.0 - out), 2.2)
+			data[i] = clampf((noise - air) * 0.75 + air * 0.5 + sin(phase) * 0.45, -1.0, 1.0) * envelope * 0.7
 	return data
 
 

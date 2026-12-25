@@ -864,6 +864,10 @@ const ROAR_TIME: float = 4.0
 const ROAR_HEAR: float = 200.0
 const ROAR_VOICES: int = 2
 const ROAR_ANSWER: float = 1.1
+## Чих смеси с саламандрой или пингвином (§ 27) — импульс, который достаёт ещё и вперёд: фитили на
+## SNEEZE_R px (семь клеток), вода, лёд и лава — на SNEEZE_CELLS столбцов перед мордочкой.
+const SNEEZE_R: float = 112.0
+const SNEEZE_CELLS: int = 6
 
 # ---------------------------------------- Котёнок на крыше (docs/adr/0027-roof-kitten.md)
 ## Событие дня в Мурграде: малыш жителя сидит на крыше своего дома и боится слезть. Наград

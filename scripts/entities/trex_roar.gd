@@ -32,7 +32,7 @@ var _word: String = ""
 static func roar(at: Vector2) -> void:
 	count += 1
 	var facing: int = 1
-	var hero: Player = _roarer(at)
+	var hero: Player = voiced(at, PotionMix.TREX)
 	if hero != null:
 		hero.roar_t = TIME
 		facing = hero.facing
@@ -54,12 +54,12 @@ static func voice(at: Vector2, facing: int, volume: float, pitch: float) -> void
 	World.add_world_node(fx)
 
 
-## Кто рычал: ближайший к точке герой, в котором есть тирекс.
-static func _roarer(at: Vector2) -> Player:
+## Чей это голос voice (Player.mix_voice): ближайший к точке герой с таким.
+static func voiced(at: Vector2, voice: int) -> Player:
 	var best: Player = null
 	var near: float = NEAR
 	for h in Game.players + [Game.local_player]:
-		if h == null or not is_instance_valid(h) or not (h is Player) or not (h as Player).roars():
+		if h == null or not is_instance_valid(h) or not (h is Player) or (h as Player).mix_voice() != voice:
 			continue
 		var d: float = (h as Player).global_position.distance_to(at)
 		if d < near:

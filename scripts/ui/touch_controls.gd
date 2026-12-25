@@ -1669,7 +1669,7 @@ func _look_key() -> PackedInt32Array:
 	var look: PackedInt32Array = _key.duplicate()
 	look[2] = 0
 	look[3] = 0
-	look[9] = _key[9] & 96
+	look[9] = _key[9] & 224
 	look[11] = 0
 	look[12] = 0
 	return look
@@ -1734,7 +1734,8 @@ func _fill_key() -> void:
 	_key[8] = int(_layout_size.y)
 	if p == null:
 		return
-	_key[9] = int(24.0 * p.impulse_charge()) + (32 if p.bird_splash_mode() else 0) + (64 if p.roars() else 0)
+	_key[9] = int(24.0 * p.impulse_charge()) + (32 if p.bird_splash_mode() else 0) \
+			+ (64 if p.roars() else 128 if p.mix_voice() != 0 else 0)
 	# Ячейка 15 была кнопкой «укрытие» (#705), теперь — счётчик зовов хозяйства. Номера остальных
 	# не сдвигаем: их читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
 	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2) \
@@ -1922,6 +1923,9 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 	var roar: bool = id == "q" and p.roars()
 	if roar:
 		cap = tr("рык")
+	var sneeze: bool = id == "q" and not roar and p.mix_voice() != 0
+	if sneeze:
+		cap = tr("чих")
 	var c: Vector2 = btn_center[id]
 	var r: float = float(btn_radius[id])
 	var k: float = stick_radius / STICK_R if id in ["build", "e", "run", "jump", "fw", "pick"] else _k
@@ -2067,6 +2071,12 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 						o + Vector2(4, 11) * k, o + Vector2(-15, 11) * k]), ink)
 				_pad.draw_arc(o + Vector2(2, 1) * k, 10.0 * k, -0.7, 0.7, 10, ink, 2.0 * k, true)
 				_pad.draw_arc(o + Vector2(2, 1) * k, 15.0 * k, -0.7, 0.7, 12, Color(ink, 0.6), 2.0 * k, true)
+			elif sneeze:
+				# Облачко чиха: из точки-носа — три струйки, на концах клубы.
+				_pad.draw_circle(o + Vector2(-13, 0) * k, 3.0 * k, ink)
+				for ray in [Vector2(9, -9), Vector2(13, 0), Vector2(9, 9)]:
+					_pad.draw_line(o + Vector2(-8, 0) * k + ray * 0.2 * k, o + ray * 0.6 * k, ink, 2.0 * k, true)
+					_pad.draw_circle(o + ray * k, 3.5 * k, ink)
 			else:
 				_pad.draw_circle(o, 4.5 * k, ink)
 				_pad.draw_arc(o, 10.0 * k, 0.0, TAU, 32, ink, 2.5 * k, true)

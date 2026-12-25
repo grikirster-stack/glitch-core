@@ -34,6 +34,8 @@ extends SceneTree
 ##   тирекспингвин и рычит, сосед смеётся, рядом мышка и мячик (--cats).
 ##   docs/img/shots/trex_roar.png — рык тирекса (§ 26): герой-тирекспингвин рычит, тени бегут,
 ##   житель-тирекс рычит в ответ (--roar).
+##   docs/img/shots/mix_sneeze.png — чих смеси (§ 27): герой-саламандрокрот чихнул огнём, фитиль
+##   динамита загорелся; за спиной прудик, замороженный прошлым чихом, котики говорят «Будь здоров!» (--sneeze).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -52,6 +54,7 @@ const OUT_LIZARD: String = "res://docs/img/shots/sand_lizard.png"
 const OUT_MIX: String = "res://docs/img/shots/potion_mix.png"
 const OUT_CATS: String = "res://docs/img/shots/potion_cats.png"
 const OUT_ROAR: String = "res://docs/img/shots/trex_roar.png"
+const OUT_SNEEZE: String = "res://docs/img/shots/mix_sneeze.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -110,6 +113,7 @@ func _run() -> void:
 	var all: bool = false
 	var cats: bool = false
 	var roar: bool = false
+	var sneeze: bool = false
 	var pose: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -140,6 +144,8 @@ func _run() -> void:
 			cats = true
 		elif a == "--roar":
 			roar = true
+		elif a == "--sneeze":
+			sneeze = true
 		elif a == "--climb" or a == "--leap":
 			pose = a.substr(2)
 	if out == "":
@@ -158,6 +164,8 @@ func _run() -> void:
 			out = OUT_CATS
 		elif roar:
 			out = OUT_ROAR
+		elif sneeze:
+			out = OUT_SNEEZE
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -180,7 +188,7 @@ func _run() -> void:
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
 	var side: int = SIDE_LAVA if lava or snail or ball or prank or lizard or mix else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
-	if (mix and not all) or cats or roar:
+	if (mix and not all) or cats or roar or sneeze:
 		side = SIDE_MIX
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
@@ -198,6 +206,8 @@ func _run() -> void:
 		await _cats_scene(world, player, here, zoom)
 	elif roar:
 		await _roar_scene(world, player, here, zoom)
+	elif sneeze:
+		await _sneeze_scene(world, player, here, zoom)
 	elif snail:
 		await _snail_scene(world, player, here)
 	elif ball:
@@ -633,6 +643,57 @@ func _roar_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node) -> voi
 	for shade in shades:
 		shade.set_physics_process(true)
 	await _frames(16)
+	root.get_node("UI").get("hud").call("clear_notes")
+
+
+## Чих смеси (§ 27): сначала герой с головой пингвина морозит прудик слева, потом с головой саламандры
+## чихает вправо, на динамит. Мир меняет сама игра: сцена только ставит всех на места.
+func _sneeze_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node) -> void:
+	var mixes: GDScript = load("res://scripts/entities/potion_mix.gd")
+	here.y -= 34   # высоко: у домов котиков фитиль не загорается (Blast.refusal_pack)
+	for dx in range(-13, 14):
+		for down in 8:
+			world.call("set_tile", here.x + dx, here.y + 1 + down, IDs.T.STONE)
+		for up in range(0, 7):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+	for dx in range(-9, -1):
+		for down in 2:
+			world.call("set_tile", here.x + dx, here.y + 1 + down, IDs.T.AIR)
+			world.call("set_tile", here.x + dx, here.y + 1 + down, IDs.T.WATER)
+	zoom.set("target", 4.4)
+	zoom.set("current", 4.4)
+	zoom.call("_apply")
+	var feet: float = float((here.y + 1) * 16)
+	var mid: float = float(here.x * 16) + 8.0
+	player.call("_become", mixes.MOLE, 71.0)
+	player.call("_set_head", mixes.ICE)
+	player.global_position = Vector2(mid, feet - (player.get("body") as Vector2).y * 0.5)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", -1)
+	player.set("on_ground", true)
+	player.set_physics_process(false)
+	load("res://scripts/machines/machine_base.gd").call("place_machine", "Dynamite", here + Vector2i(5, 0))
+	player.call("_empulse")
+	var people: Array = world.get("village_npcs")
+	var at: Array = [-46.0, -92.0]
+	for i in at.size():
+		var cat: Node2D = people[i]
+		var spot: Vector2 = Vector2(mid + float(at[i]), feet - 11.0)
+		cat.set("home", spot)
+		cat.global_position = spot
+		cat.set("_target_x", spot.x)
+	await _frames(70)
+	for n in people:
+		n.set("say_t", 0.0)
+	player.call("_set_head", mixes.FIRE)
+	player.set("facing", 1)
+	player.set("emp_cd", 0.0)
+	player.call("_empulse")
+	player.queue_redraw()
+	var charge: Node2D = (world.get("machines") as Dictionary)[here + Vector2i(5, 0)]
+	if not bool(charge.call("lit")):
+		push_error("cauldron_shot: фитиль не загорелся")
+	await _frames(10)
 	root.get_node("UI").get("hud").call("clear_notes")
 
 

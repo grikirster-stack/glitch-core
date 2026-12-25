@@ -10160,6 +10160,15 @@ msgstr "Anak kucing"
 msgid "мяу!"
 msgstr "meong!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "HACHIU!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Sumbu padam."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "Mbee-ong!"
@@ -10185,6 +10194,10 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "Sihirnya retak! Satu pukulan lagi, dan kucing ninja bebas."
 
 #: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "Sehat selalu!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Вот это рык!"
 msgstr "Wah, auman yang hebat!"
 
@@ -10201,6 +10214,10 @@ msgid "Мяу?! Я {form}! Вот это да!"
 msgstr "Meong?! Aku {form}! Wah!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "Jangan sampai pilek!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ого! Я теперь {form}!"
 msgstr "Wow! Sekarang aku {form}!"
 
@@ -10211,6 +10228,10 @@ msgstr "Aduh! Ada tireks di sini!"
 #: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Ups! Sekarang aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "Wah, bersin yang hebat!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Ой, не могу! Глядите: {form}!"
@@ -11389,12 +11410,20 @@ msgid "Видишь шишки и грибы издалека."
 msgstr "Kamu melihat biji cemara dan jamur dari jauh."
 
 #: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "Lava tidak membakarmu, dan bersinmu menyalakan sumbu!"
+
+#: scripts/entities/potion_mix.gd
 msgid "Лава тебя не жжёт."
 msgstr "Lava tidak membakarmu."
 
 #: scripts/entities/potion_mix.gd
 msgid "Падаешь мягко."
 msgstr "Kamu mendarat dengan lembut."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "Udaramu tak habis di bawah air, dan bersinmu membekukan air!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Под водой воздух не кончается."
@@ -12599,10 +12628,6 @@ msgstr "Sumbu menyala: %d dtk · [E] — padamkan"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "Sumbu sedang menyala: padamkan dulu — E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "Sumbu padam."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -18770,6 +18795,14 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Warna ditemukan: %d dari 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "BERSIN"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "BERSIN [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "Cacing takut cahaya: ambil lentera, klik kanan: pasang"
 
@@ -23441,6 +23474,10 @@ msgstr "makan"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "obrolan"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "bersin"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

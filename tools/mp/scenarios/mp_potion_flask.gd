@@ -13,6 +13,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    сказано, кто его разыграл; бросивший не превратился;
 ##  * вторая склянка, песчаная (§ 24): у хоста прокси — «тирексомячик», голова едет в том же байте
 ##    формы; клиент — та же смесь, и из чего его «Расколдунчик», он знает от хоста;
+##  * голова сменилась на саламандру — клиент чихает [Q] (§ 27): фитиль у хоста загорелся, лёд растаял
+##    у обоих;
 ##  * тирексомячик клиента рычит [Q] (§ 26): у хоста тень в десяти клетках бежит, у клиента рык
 ##    слышен и виден ровно один раз;
 ##  * хост кладёт герою клиента три куска, клиент сам делает «Расколдунчик», берёт в лапу и ест —
@@ -22,7 +24,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 
 const WAIT: float = 8.0
 const LONG: float = 40.0
-const BARS: Array[String] = ["placed", "thrown", "host_throw", "mixed", "roar_ready", "roared", "cured", "cat_here", "cat_turned", "cat_mixed", "done"]
+const BARS: Array[String] = ["placed", "thrown", "host_throw", "mixed", "roar_ready", "roared", "sneeze_ready", "sneezed", "cured", "cat_here", "cat_turned", "cat_mixed", "done"]
 const LANE_LEFT: int = 12
 const LANE_RIGHT: int = 20
 
@@ -132,6 +134,30 @@ func run_host() -> void:
 	if is_instance_valid(shade):
 		shade.queue_free()
 	await barrier("roared", -1, LONG)
+
+	# --- 3б. Клиент чихает огнём: фитиль и лёд считает хост.
+	p0._set_head(PotionMix.FIRE)
+	var side: int = p0.facing
+	var foot: Vector2i = World.world_to_cell(p0.global_position + Vector2(0.0, p0.body.y * 0.5 - 2.0))
+	var ice: Vector2i = foot + Vector2i(2 * side, 1)
+	var fuse_at: Vector2i = foot + Vector2i(4 * side, 0)
+	var under: int = World.get_tile_v(ice)
+	World.set_tile(ice.x, ice.y, IDs.T.ICE)
+	var charge: Dynamite = put_machine("Dynamite", fuse_at, 0) as Dynamite
+	share_put("ice", [ice.x, ice.y])
+	p0.emp_cd = 0.0
+	var sneezes: int = MixSneeze.count
+	await barrier("sneeze_ready", -1, LONG)
+	ok("хост: герой клиента чихнул один раз — фитиль горит, поджёг он, лёд растаял", await wait_until(func() -> bool:
+		return charge != null and charge.lit(), WAIT) and charge.lit_by == WormPets.uid_of(p0)
+			and MixSneeze.count == sneezes + 1 and World.get_tile_v(ice) != IDs.T.ICE,
+			"чихов %d, лёд %s" % [MixSneeze.count - sneezes, World.get_tile_v(ice) == IDs.T.ICE])
+	if charge != null:
+		charge.snuff()
+	await barrier("sneezed", -1, LONG)
+	remove_machine(fuse_at)
+	World.set_fluid(ice, 0)
+	World.set_tile(ice.x, ice.y, under)
 
 	# --- 4. Клиент расколдовывается сам: хост кладёт ему только породу.
 	for id in PotionMix.CURES:
@@ -258,6 +284,22 @@ func run_client(i: int) -> void:
 	await wait(0.8)
 	ok("c%d: рык один, не двойной" % i, TrexRoar.count == roars + 1, "рыков %d" % (TrexRoar.count - roars))
 	await barrier("roared", -1, LONG)
+
+	# --- 3б. Чих: голова от хоста — саламандра; лёд перед мордочкой тает и здесь.
+	var sneezes: int = MixSneeze.count
+	await barrier("sneeze_ready", -1, LONG)
+	var at: Array = share_get("ice")
+	var ice: Vector2i = Vector2i(int(at[0]), int(at[1]))
+	ok("c%d: голова саламандры и лёд доехали" % i, await wait_until(func() -> bool:
+		return player.mix_voice() == PotionMix.FIRE and World.get_tile_v(ice) == IDs.T.ICE and player.emp_cd <= 0.0, WAIT))
+	hold(KEY_Q)
+	await wait(0.3)
+	release(KEY_Q)
+	ok("c%d: чихнул — рот открыт, лёд растаял" % i, await wait_until(func() -> bool:
+		return MixSneeze.count > sneezes and World.get_tile_v(ice) != IDs.T.ICE, WAIT) and player.roar_t > 0.0)
+	await wait(0.8)
+	ok("c%d: чих один, не двойной" % i, MixSneeze.count == sneezes + 1, "чихов %d" % (MixSneeze.count - sneezes))
+	await barrier("sneezed", -1, LONG)
 
 	# --- 4. Сделать «Расколдунчик» и съесть.
 	ok("c%d: порода от хоста в рюкзаке" % i, await wait_until(func() -> bool:

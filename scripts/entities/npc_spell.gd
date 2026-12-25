@@ -39,6 +39,10 @@ const ROAR_BACK: Array = ["РРРЫ! Я тоже тирекс!", "РРРЫ! Да
 # i18n: таблица
 const ROAR_HEARD: Array = ["Ой! Тут тирекс!", "Вот это рык!", "Мама! А, это ты…"]
 
+## Что говорят жители, когда рядом чихнул герой (§ 27).
+# i18n: таблица
+const BLESS: Array = ["Будь здоров!", "Ой, какой чих!", "Не простудись!"]
+
 ## Сколько раз склянка заколдовала жителя, смешала зелья и сколько раз сосед засмеялся (сценарии).
 static var turns: int = 0
 static var mixes: int = 0
@@ -46,6 +50,8 @@ static var laughs: int = 0
 ## Сколько раз житель зарычал в ответ и сколько раз сказал про рык (сценарии).
 static var answers: int = 0
 static var heard: int = 0
+## Сколько раз жители пожелали здоровья (сценарии).
+static var blessed: int = 0
 ## Какой исход смеси взять вместо выбранного номером склянки: −1 — как в игре (сценарии).
 static var pick: int = -1
 
@@ -99,9 +105,20 @@ static func splash(at: Vector2, potion: int, flask_id: int) -> int:
 	return hit
 
 
-## Герой-тирекс зарычал в точке at. Житель-тирекс рычит в ответ, ближние котики говорят про это — не
-## больше Balance.ROAR_VOICES и только те, кто молчит. Наград нет.
+## Герой-тирекс зарычал в точке at. Житель-тирекс рычит в ответ, ближние котики говорят про это.
 static func hear_roar(at: Vector2) -> void:
+	heard += _speak(at, ROAR_HEARD, heard, true)
+
+
+## Герой чихнул в точке at: ближние котики желают ему здоровья.
+static func hear_sneeze(at: Vector2) -> void:
+	blessed += _speak(at, BLESS, blessed, false)
+
+
+## Котики рядом с точкой at говорят по фразе из lines, начиная с номера first: не больше
+## Balance.ROAR_VOICES и только те, кто молчит. Возвращает, сколько сказали. Наград нет.
+## answer — жители-тирексы вместо слов зарычат в ответ.
+static func _speak(at: Vector2, lines: Array, first: int, answer: bool) -> int:
 	var near: Array = []
 	for n in _cats():
 		var d: float = (n as Node2D).global_position.distance_to(at)
@@ -112,12 +129,12 @@ static func hear_roar(at: Vector2) -> void:
 	for pair in near:
 		var cat: Node2D = pair[1]
 		var s: NpcSpell = cat.get("spell")
-		if s != null and is_instance_valid(s) and s.doll.roars():
+		if answer and s != null and is_instance_valid(s) and s.doll.roars():
 			s._answer_t = Balance.ROAR_ANSWER
 		elif voices < Balance.ROAR_VOICES and float(cat.get("say_t")) <= 0.0:
-			cat.call("say", Tr.s(String(ROAR_HEARD[heard % ROAR_HEARD.size()])))
-			heard += 1
+			cat.call("say", Tr.s(String(lines[(first + voices) % lines.size()])))
 			voices += 1
+	return voices
 
 
 ## Житель-тирекс рычит в ответ герою.

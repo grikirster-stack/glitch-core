@@ -10168,6 +10168,15 @@ msgstr "Kitten"
 msgid "мяу!"
 msgstr "meow!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "ACHOO!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "The fuse is out."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "Maa-ow!"
@@ -10193,6 +10202,10 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "The spell cracked! One more hit and the ninja kitty is free."
 
 #: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "Bless you!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Вот это рык!"
 msgstr "Now that's a roar!"
 
@@ -10209,6 +10222,10 @@ msgid "Мяу?! Я {form}! Вот это да!"
 msgstr "Meow?! I'm {form}! Wow!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "Don't catch a cold!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ого! Я теперь {form}!"
 msgstr "Whoa! I'm {form} now!"
 
@@ -10219,6 +10236,10 @@ msgstr "Eek! There's a T-rex here!"
 #: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Oh! I'm {form} now!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "Wow, what a sneeze!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Ой, не могу! Глядите: {form}!"
@@ -11399,12 +11420,20 @@ msgid "Видишь шишки и грибы издалека."
 msgstr "You spot cones and mushrooms from afar."
 
 #: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "Lava doesn't burn you, and your sneeze lights fuses!"
+
+#: scripts/entities/potion_mix.gd
 msgid "Лава тебя не жжёт."
 msgstr "Lava doesn't burn you."
 
 #: scripts/entities/potion_mix.gd
 msgid "Падаешь мягко."
 msgstr "You land softly."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "You never run out of air underwater, and your sneeze freezes water!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Под водой воздух не кончается."
@@ -12611,10 +12640,6 @@ msgstr "Fuse burning: %d s · [E] — put it out"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "The fuse is burning: put it out first — E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "The fuse is out."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -18787,6 +18812,14 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Colors found: %d of 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "SNEEZE"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "SNEEZE [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "The worm fears light: grab a lamp, right-click: place"
 
@@ -23461,6 +23494,10 @@ msgstr "eat"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "chat"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "sneeze"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

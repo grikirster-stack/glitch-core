@@ -25,6 +25,11 @@ const GIFTS: Array = ["", "Тени тебя не замечают.", "Лава 
 		"Чуешь руду сквозь камень.", "Падаешь мягко.", "Прыгаешь выше.", "Видишь шишки и грибы издалека.",
 		"Чуешь кости, а от рыка тени бегут!"]
 
+## То же, когда голова ещё и чихает на Q (§ 27). С телом тирекса она рычит — тогда слова из GIFTS.
+# i18n: таблица
+const SNEEZE_GIFTS: Dictionary = {FIRE: "Лава тебя не жжёт, а чих поджигает фитили!",
+		ICE: "Под водой воздух не кончается, а чих морозит воду!"}
+
 ## Из чего делают «Расколдунчик» (рецепты с reveal "cure", в этом же порядке): что есть в земле
 ## любого края. Какой из них нужен, решает Player._pick_cure — то, что лежит рядом с героем.
 const CURES: Array = [IDs.I.CLAY, IDs.I.STONE, IDs.I.SAND, IDs.I.SNOW]
@@ -36,6 +41,11 @@ const FORM_BODIES: Dictionary = {1: MOUSE, 3: FIRE, 5: ICE, 7: MOLE, 8: SNAIL, 9
 ## Вид превращения от зелья potion (0 — такого нет).
 static func kind_of(potion: int) -> int:
 	return Brew.FLASK_POTIONS.find(potion) + 1
+
+
+## Что даёт голова head, если у смеси голос voice (Player.mix_voice).
+static func gift(head: int, voice: int) -> String:
+	return String(SNEEZE_GIFTS[head]) if voice == head and SNEEZE_GIFTS.has(head) else String(GIFTS[head])
 
 
 ## Зелье вида kind.

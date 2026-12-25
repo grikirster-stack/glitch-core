@@ -3158,13 +3158,26 @@ func _drink_mix(kind: int) -> bool:
 
 func _mix_words(args: Dictionary) -> Dictionary:
 	args["form"] = PotionMix.name_pack(body_kind(), mix_head)
-	args["gift"] = Tr.word(String(PotionMix.GIFTS[mix_head]))
+	args["gift"] = Tr.word(String(PotionMix.gift(mix_head, mix_voice())))
 	return args
 
 
 ## Есть ли в смеси тирекс: он рычит — «РЫК [Q]» вместо импульса (§ 26). Целая ящерица не рычит.
 func roars() -> bool:
 	return mix_head == PotionMix.TREX or (mix_head != 0 and is_lizard())
+
+
+## Голос смеси — что делает её Q: PotionMix.TREX — рык, FIRE и ICE — чих (§ 27), 0 — обычный импульс.
+## Тирекс громче всех; из огня и льда чихает голова.
+func mix_voice() -> int:
+	if mix_head == 0:
+		return 0
+	if roars():
+		return PotionMix.TREX
+	for kind in [mix_head, body_kind()]:
+		if kind == PotionMix.FIRE or kind == PotionMix.ICE:
+			return kind
+	return 0
 
 
 ## Смесь слышно: тирекс рычит басом, остальные мяукают чужим голосом.
@@ -5662,8 +5675,8 @@ func _handle_input(dt: float) -> void:
 		if splash_mode and fresh_splash and _bird_splash_cd <= 0.0 and not editing \
 				and not _ui_blocking() and not _end_screen_open():
 			_drop_splash()
-		# Рык — не лапами: мышка, улитка и мячик с тирексом рычат тоже (§ 26).
-		if roars() and _key(KEY_Q) and emp_cd <= 0.0 and net_role != NetRole.OWNER and riding < 0 and not net_ride \
+		# Рык и чих — не лапами: мышка, улитка и мячик с чужой головой умеют их тоже (§ 26, 27).
+		if mix_voice() != 0 and _key(KEY_Q) and emp_cd <= 0.0 and net_role != NetRole.OWNER and riding < 0 and not net_ride \
 				and house == null and not editing and not _ui_blocking() and not _end_screen_open():
 			_empulse()
 		# Правая кнопка зажата с самого взмаха: когда перо погаснет, это не новое нажатие —
@@ -6621,9 +6634,14 @@ func _empulse() -> void:
 	emp_max = EMP_BASE * Skills.pulse_k(skills)   # «Заряд Зелёнчика»
 	emp_cd = emp_max
 	var roar: bool = roars()   # в смеси тирекс (§ 26): голос у рыка свой (TrexRoar)
-	if not roar:
+	var voice: int = mix_voice()
+	if voice == 0:
 		_sfx_here("power", -8.0)
-	_fx(NetCodec.Fx.RING_EMP, global_position, TrexRoar.FX_ARG if roar else 0)
+		_fx(NetCodec.Fx.RING_EMP, global_position)
+	else:
+		_fx(NetCodec.Fx.RING_EMP, global_position, TrexRoar.FX_ARG if roar else MixSneeze.arg_of(voice))
+	if voice != 0 and not roar:
+		MixSneeze.blow(self, voice)
 	for p in get_tree().get_nodes_in_group("phantom"):
 		var far: float = p.global_position.distance_to(global_position)
 		if roar and _fears_roar(p):

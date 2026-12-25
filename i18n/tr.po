@@ -10168,6 +10168,15 @@ msgstr "Yavru kedi"
 msgid "мяу!"
 msgstr "miyav!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "HAPŞU!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Fitil söndü."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "Mee-yav!"
@@ -10193,6 +10202,10 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "Büyü çatladı! Bir vuruş daha — ninja kedi özgür."
 
 #: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "Çok yaşa!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Вот это рык!"
 msgstr "İşte kükreme diye buna denir!"
 
@@ -10209,6 +10222,10 @@ msgid "Мяу?! Я {form}! Вот это да!"
 msgstr "Miyav?! Ben {form} oldum! Vay!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "Sakın üşütme!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ого! Я теперь {form}!"
 msgstr "Vay! Ben artık {form} oldum!"
 
@@ -10219,6 +10236,10 @@ msgstr "Ay! Burada bir tireks var!"
 #: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Ay! Ben artık {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "Vay, ne hapşırık!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Ой, не могу! Глядите: {form}!"
@@ -11399,12 +11420,20 @@ msgid "Видишь шишки и грибы издалека."
 msgstr "Kozalak ve mantarları uzaktan görürsün."
 
 #: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "Lav seni yakmaz, hapşırığın da fitilleri yakar!"
+
+#: scripts/entities/potion_mix.gd
 msgid "Лава тебя не жжёт."
 msgstr "Lav seni yakmaz."
 
 #: scripts/entities/potion_mix.gd
 msgid "Падаешь мягко."
 msgstr "Yumuşak düşersin."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "Su altında havan bitmez, hapşırığın da suyu dondurur!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Под водой воздух не кончается."
@@ -12611,10 +12640,6 @@ msgstr "Fitil yanıyor: %d sn · [E] — söndür"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "Fitil yanıyor: önce söndür — E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "Fitil söndü."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -18787,6 +18812,14 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Bulunan renk: %d / 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "HAPŞIR"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "HAPŞIR [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "Solucan ışıktan korkar: feneri al, sağ tıkla koy"
 
@@ -23461,6 +23494,10 @@ msgstr "ye"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "sohbet"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "hapşır"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"

@@ -10168,6 +10168,15 @@ msgstr "Minino"
 msgid "мяу!"
 msgstr "¡miau!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "¡ACHÍS!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Mecha apagada."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "¡Mee-au!"
@@ -10193,6 +10202,10 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "¡El hechizo se agrietó! Un golpe más y el gatito ninja será libre."
 
 #: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "¡Salud!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Вот это рык!"
 msgstr "¡Eso sí que es un rugido!"
 
@@ -10209,6 +10222,10 @@ msgid "Мяу?! Я {form}! Вот это да!"
 msgstr "¿Miau? ¡Soy {form}! ¡Hala!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "¡No te resfríes!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ого! Я теперь {form}!"
 msgstr "¡Guau! ¡Ahora soy {form}!"
 
@@ -10219,6 +10236,10 @@ msgstr "¡Ay! ¡Aquí hay un tirex!"
 #: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "¡Ay! ¡Ahora soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "¡Vaya estornudo!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Ой, не могу! Глядите: {form}!"
@@ -11399,12 +11420,20 @@ msgid "Видишь шишки и грибы издалека."
 msgstr "Ves piñas y setas desde lejos."
 
 #: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "La lava no te quema, ¡y tu estornudo enciende mechas!"
+
+#: scripts/entities/potion_mix.gd
 msgid "Лава тебя не жжёт."
 msgstr "La lava no te quema."
 
 #: scripts/entities/potion_mix.gd
 msgid "Падаешь мягко."
 msgstr "Caes con suavidad."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "Bajo el agua no se te acaba el aire, ¡y tu estornudo congela el agua!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Под водой воздух не кончается."
@@ -12611,10 +12640,6 @@ msgstr "La mecha arde: %d s · [E] — apagar"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "La mecha está ardiendo: apágala primero con E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "Mecha apagada."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -18787,6 +18812,14 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Colores encontrados: %d de 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "ACHÍS"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "ACHÍS [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "El gusano teme la luz: toma un farol, clic der.: poner"
 
@@ -23461,6 +23494,10 @@ msgstr "comer"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "chat"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "achís"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
