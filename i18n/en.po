@@ -27949,8 +27949,16 @@ msgid "Земля дрожит у ящика червя! Ползёт дикий
 msgstr "The ground shakes by the worm box! A wild worm is coming: put a lamp nearby or chase it off."
 
 #: worlds/clockwork_yard.json
+msgid "{nick}, забей гол за озером: луч пройдёт сквозь ворота и запустит салют."
+msgstr "{nick}, score a goal beyond the lake: a beam will pass through the goal and launch fireworks."
+
+#: worlds/clockwork_yard.json
 msgid "{nick}, заходи! Ленту у пульта можно переписать — жми E."
 msgstr "{nick}, come on in! You can rewrite the tape at the console — press E."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, нарисуй что-нибудь на моей стене из экранов. Стирать не буду!"
+msgstr "{nick}, draw something on my wall of screens. I won't wipe it off!"
 
 #: worlds/clockwork_yard.json
 msgid "{nick}, смотри: новое изобретение. Сейчас соберу!"
@@ -27961,8 +27969,19 @@ msgid "{nick}, смотри: строю «{thing}»!"
 msgstr "{nick}, look: I'm building “{thing}”!"
 
 #: worlds/clockwork_yard.json
+#: worlds/kosmosklon.json
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
+msgid "Ёлка с огнями"
+msgstr "Tree with Lights"
+
+#: worlds/clockwork_yard.json
 msgid "Ага, тут не так. Чиню!"
 msgstr "Aha, this isn't right. Fixing it!"
+
+#: worlds/clockwork_yard.json
+msgid "Баскетбол с салютом"
+msgstr "Basketball with Fireworks"
 
 #: worlds/clockwork_yard.json
 msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
@@ -27993,6 +28012,10 @@ msgid "Дошил нашивку. Свою можно вышить в атель
 msgstr "I've finished my patch. You can sew your own in the atelier — it's in the main menu."
 
 #: worlds/clockwork_yard.json
+msgid "За озером Винтик строит поле с воротами, кольца и стену из экранов: нажми E у экрана и рисуй."
+msgstr "Beyond the lake Sprocket is building a field with goals, hoops and a wall of screens: press E at a screen and draw."
+
+#: worlds/clockwork_yard.json
 msgid "Как собрать такое же"
 msgstr "How to Build One Like It"
 
@@ -28009,6 +28032,7 @@ msgid "Лишнее — в сундук. Заберёшь, если твоё."
 msgstr "Extras go in the chest. Take them if they're yours."
 
 #: worlds/clockwork_yard.json
+#: worlds/kosmosklon.json
 #: worlds/murgrad.json
 msgid "Огоньку нужен уголь. Несу!"
 msgstr "The fire light needs coal. Bringing some!"
@@ -28030,6 +28054,10 @@ msgid "Придумал новую штуку — «{thing}». Сейчас со
 msgstr "I've thought up a new gadget — “{thing}”. Building it now!"
 
 #: worlds/clockwork_yard.json
+msgid "Рисовальная стена"
+msgstr "Drawing Wall"
+
+#: worlds/clockwork_yard.json
 msgid "Салютная пушка"
 msgstr "Fireworks Cannon"
 
@@ -28040,6 +28068,10 @@ msgstr "Look, {nick}, what a patch I have — a gear!"
 #: worlds/clockwork_yard.json
 msgid "Тикает как надо!"
 msgstr "Ticking just right!"
+
+#: worlds/clockwork_yard.json
+msgid "Футбольное поле с салютом"
+msgstr "Football Field with Fireworks"
 
 #: worlds/clockwork_yard.json
 msgid "Часовой"
@@ -28150,6 +28182,19 @@ msgid "E у опоры — позвать гондолу, E у кабины — 
 msgstr "E at a pylon calls the gondola, E at the cabin gets you in. The upper and lower lines run along the mountain."
 
 #: worlds/kosmosklon.json
+#: worlds/murgrad.json
+msgid "{nick}, гляди: строю «{thing}»."
+msgstr "{nick}, see: I'm building “{thing}”."
+
+#: worlds/kosmosklon.json
+msgid "{nick}, забей мяч на катке — и взлетит салют!"
+msgstr "{nick}, score a goal on the ice rink — and fireworks will go up!"
+
+#: worlds/kosmosklon.json
+msgid "{nick}, замёрз? В домике у катка — печка, котёл и лежанка."
+msgstr "{nick}, are you cold? The cabin by the rink has an oven, a cauldron and a cat bed."
+
+#: worlds/kosmosklon.json
 msgid "{nick}, с горы — влево и вниз! Обратно привезёт гондола."
 msgstr "{nick}, down the mountain — left and down! The gondola will bring you back."
 
@@ -28174,8 +28219,16 @@ msgid "Держи направление влево. После каждого �
 msgstr "Keep heading left. After each jump the run goes on, and by the lava caves there is a flat run-out so you have time to brake."
 
 #: worlds/kosmosklon.json
+msgid "Домик у катка"
+msgstr "Cabin by the Rink"
+
+#: worlds/kosmosklon.json
 msgid "Золотой фонарь"
 msgstr "Golden lantern"
+
+#: worlds/kosmosklon.json
+msgid "Ледовый каток"
+msgstr "Ice Rink"
 
 #: worlds/kosmosklon.json
 msgid "Лишнее со склона — в сундук."
@@ -28198,6 +28251,10 @@ msgid "На трассе яма. Сейчас заровняю."
 msgstr "There's a hole in the run. I'll smooth it out."
 
 #: worlds/kosmosklon.json
+msgid "Подкину уголька: огоньки греют даже на снегу."
+msgstr "I'll add some coal: the fire lights keep you warm even in the snow."
+
+#: worlds/kosmosklon.json
 msgid "Положишь снега в мой сундук — заровняю."
 msgstr "Put some snow in my chest and I'll smooth it out."
 
@@ -28216,6 +28273,18 @@ msgstr "Someone dug up the slope. Fixing it!"
 #: worlds/kosmosklon.json
 msgid "Снег кончился, а взять его негде."
 msgstr "I'm out of snow, and there's nowhere to get more."
+
+#: worlds/kosmosklon.json
+msgid "Снега навалило — построю «{thing}»!"
+msgstr "So much snow — I'm going to build “{thing}”!"
+
+#: worlds/kosmosklon.json
+msgid "Снеговик"
+msgstr "Snowman"
+
+#: worlds/kosmosklon.json
+msgid "Снежок живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
+msgstr "Snowball lives in the meadow by the port, far to the left. There he is building an ice rink, a cabin with an oven, a snowman and a tree."
 
 #: worlds/kosmosklon.json
 msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
@@ -28242,12 +28311,16 @@ msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, look what I'm up to! Building it."
 
 #: worlds/murgrad.json
-msgid "{nick}, гляди: строю «{thing}»."
-msgstr "{nick}, see: I'm building “{thing}”."
+msgid "{nick}, забей мяч — и над площадкой взлетит салют!"
+msgstr "{nick}, score — and fireworks will go up over the court!"
 
 #: worlds/murgrad.json
-msgid "{nick}, с возвращением! Под навесом у порта можно переждать ночь."
-msgstr "{nick}, welcome back! You can wait out the night under the shelter by the port."
+msgid "{nick}, с возвращением! Под навесом у порта — печка, котёл и лежанка: заходи."
+msgstr "{nick}, welcome back! Under the shelter by the port there's an oven, a cauldron and a cat bed: come on in."
+
+#: worlds/murgrad.json
+msgid "Баскетбольная площадка"
+msgstr "Basketball Court"
 
 #: worlds/murgrad.json
 msgid "Вот так лучше."
@@ -28266,6 +28339,10 @@ msgid "Лишнее сложу к себе."
 msgstr "I'll keep the extras with mine."
 
 #: worlds/murgrad.json
+msgid "Мяч у меня в сундуке. Приходи на площадку — выкачу один."
+msgstr "I keep a ball in my chest. Come to the court and I'll roll one out."
+
+#: worlds/murgrad.json
 msgid "Навес у порта"
 msgstr "Port Shelter"
 
@@ -28274,9 +28351,17 @@ msgid "Непорядок у порта. Чиню!"
 msgstr "Something's out of place at the port. Fixing it!"
 
 #: worlds/murgrad.json
+msgid "Под навесом — печка, котёл и лежанка: пеки пироги, вари зелье, отдыхай."
+msgstr "Under the shelter there's an oven, a cauldron and a cat bed: bake pies, brew potions, take a rest."
+
+#: worlds/murgrad.json
 #: worlds/rubber_forest.json
 msgid "Положишь блоков в мой сундук — дострою."
 msgstr "Put some blocks in my chest and I'll finish building."
+
+#: worlds/murgrad.json
+msgid "Пончик строит новое при тебе: ёлку, баскетбольную площадку справа от порта, футбольное поле слева от лагеря."
+msgstr "Donut builds new things while you watch: a tree, a basketball court to the right of the port, a football field to the left of the camp."
 
 #: worlds/murgrad.json
 msgid "Праздничная пушка"
@@ -28299,16 +28384,32 @@ msgid "Фонарная аллея"
 msgstr "Lantern Lane"
 
 #: worlds/murgrad.json
+msgid "Футбольное поле"
+msgstr "Football Field"
+
+#: worlds/murgrad.json
 msgid "Чужой блок на площадке. Уберу в сундук — заберёшь."
 msgstr "Someone's block is on the site. I'll put it in the chest — you can take it back."
+
+#: worlds/murgrad.json
+msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
+msgstr "This is Murgrad, the home of the constellation. To the right of the camp are Donut, the shelter and the port with the catcopter."
 
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, look — I'm building a new thing!"
 
 #: worlds/rubber_forest.json
+msgid "{nick}, забьёшь гол — будет салют. Мяч я выкачу."
+msgstr "{nick}, score a goal and there will be fireworks. I'll roll out the ball."
+
+#: worlds/rubber_forest.json
 msgid "{nick}, заходи в беседку. Сломаешь — починю, не беда."
 msgstr "{nick}, come into the gazebo. If you break it, I'll fix it — no problem."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, разбегись, подпрыгни на резине — и мяч в кольцо!"
+msgstr "{nick}, take a run, bounce off the rubber — and put the ball in the hoop!"
 
 #: worlds/rubber_forest.json
 msgid "{nick}, смотри: строю «{thing}»."
@@ -28331,8 +28432,8 @@ msgid "Ой, что я придумал! Сейчас построю."
 msgstr "Oh, what an idea I've had! I'll build it right now."
 
 #: worlds/rubber_forest.json
-msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Раз в пару смен он строит новый батут."
-msgstr "Hopper covers everything he can reach in rubber. He cooks the rubber from rubber tree sap and sulfur — the recipe is in the “Blocks” section. Every couple of days he builds a new trampoline."
+msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Каждую смену он строит что-нибудь прыгучее."
+msgstr "Hopper covers everything he can reach with rubber. He makes it from rubber tree sap and sulfur — the recipe is in the “Blocks” section. Every shift he builds something bouncy."
 
 #: worlds/rubber_forest.json
 msgid "Привет, {nick}! Я Попрыгун. Батут — общий, прыгай сколько хочешь."
@@ -28343,8 +28444,20 @@ msgid "Придумал новое — «{thing}». Сейчас обложу р
 msgstr "I've thought up something new — “{thing}”. I'll cover it in rubber right away!"
 
 #: worlds/rubber_forest.json
+msgid "Прыгучий баскетбол"
+msgstr "Bouncy Basketball"
+
+#: worlds/rubber_forest.json
+msgid "Прыгучий футбол"
+msgstr "Bouncy Football"
+
+#: worlds/rubber_forest.json
 msgid "Резиновая горка"
 msgstr "Rubber Slide"
+
+#: worlds/rubber_forest.json
+msgid "Слева от лагеря Попрыгун строит площадки с резиновым полом: прыгни повыше и забрось мяч в кольцо."
+msgstr "To the left of the camp Hopper is building courts with a rubber floor: jump high and drop the ball in the hoop."
 
 #: worlds/rubber_forest.json
 msgid "Сломаешь что-нибудь — Попрыгун починит. Остальной лес — твой: строй что хочешь."

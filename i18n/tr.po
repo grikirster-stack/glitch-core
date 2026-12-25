@@ -27949,8 +27949,16 @@ msgid "Земля дрожит у ящика червя! Ползёт дикий
 msgstr "Solucan kutusunun yanında yer sarsılıyor! Yabani bir solucan geliyor: yanına fener koy ya da onu kov."
 
 #: worlds/clockwork_yard.json
+msgid "{nick}, забей гол за озером: луч пройдёт сквозь ворота и запустит салют."
+msgstr "{nick}, gölün ötesinde gol at: ışın kaleden geçip havai fişekleri ateşler."
+
+#: worlds/clockwork_yard.json
 msgid "{nick}, заходи! Ленту у пульта можно переписать — жми E."
 msgstr "{nick}, gel! Konsoldaki şeridi yeniden yazabilirsin — E'ye bas."
+
+#: worlds/clockwork_yard.json
+msgid "{nick}, нарисуй что-нибудь на моей стене из экранов. Стирать не буду!"
+msgstr "{nick}, ekran duvarıma bir şeyler çiz. Silmeyeceğim!"
 
 #: worlds/clockwork_yard.json
 msgid "{nick}, смотри: новое изобретение. Сейчас соберу!"
@@ -27961,8 +27969,19 @@ msgid "{nick}, смотри: строю «{thing}»!"
 msgstr "{nick}, bak: “{thing}” kuruyorum!"
 
 #: worlds/clockwork_yard.json
+#: worlds/kosmosklon.json
+#: worlds/murgrad.json
+#: worlds/rubber_forest.json
+msgid "Ёлка с огнями"
+msgstr "Işıklı ağaç"
+
+#: worlds/clockwork_yard.json
 msgid "Ага, тут не так. Чиню!"
 msgstr "Hah, burası olmamış. Onarıyorum!"
+
+#: worlds/clockwork_yard.json
+msgid "Баскетбол с салютом"
+msgstr "Havai fişekli basketbol"
 
 #: worlds/clockwork_yard.json
 msgid "В рюкзаке — твой пульт, огонёк и плитка: собери свою штуку рядом."
@@ -27993,6 +28012,10 @@ msgid "Дошил нашивку. Свою можно вышить в атель
 msgstr "Armamı bitirdim. Kendininkini Terzihane'de işleyebilirsin — ana menüde."
 
 #: worlds/clockwork_yard.json
+msgid "За озером Винтик строит поле с воротами, кольца и стену из экранов: нажми E у экрана и рисуй."
+msgstr "Gölün ötesinde Vida kaleli bir saha, potalar ve ekranlardan bir duvar yapıyor: ekranın yanında E'ye bas ve çiz."
+
+#: worlds/clockwork_yard.json
 msgid "Как собрать такое же"
 msgstr "Aynısı nasıl kurulur"
 
@@ -28009,6 +28032,7 @@ msgid "Лишнее — в сундук. Заберёшь, если твоё."
 msgstr "Fazlası sandığa. Seninse al."
 
 #: worlds/clockwork_yard.json
+#: worlds/kosmosklon.json
 #: worlds/murgrad.json
 msgid "Огоньку нужен уголь. Несу!"
 msgstr "Kora kömür lazım. Getiriyorum!"
@@ -28030,6 +28054,10 @@ msgid "Придумал новую штуку — «{thing}». Сейчас со
 msgstr "Yeni bir alet düşündüm — “{thing}”. Hemen kuruyorum!"
 
 #: worlds/clockwork_yard.json
+msgid "Рисовальная стена"
+msgstr "Çizim duvarı"
+
+#: worlds/clockwork_yard.json
 msgid "Салютная пушка"
 msgstr "Havai fişek topu"
 
@@ -28040,6 +28068,10 @@ msgstr "Bak {nick}, armam nasıl — bir dişli!"
 #: worlds/clockwork_yard.json
 msgid "Тикает как надо!"
 msgstr "Tam olması gerektiği gibi tıkırdıyor!"
+
+#: worlds/clockwork_yard.json
+msgid "Футбольное поле с салютом"
+msgstr "Havai fişekli futbol sahası"
 
 #: worlds/clockwork_yard.json
 msgid "Часовой"
@@ -28150,6 +28182,19 @@ msgid "E у опоры — позвать гондолу, E у кабины — 
 msgstr "Direkte E — gondolu çağır, kabinde E — bin. Üst ve alt hatlar dağ boyunca uzanır."
 
 #: worlds/kosmosklon.json
+#: worlds/murgrad.json
+msgid "{nick}, гляди: строю «{thing}»."
+msgstr "{nick}, baksana: “{thing}” kuruyorum."
+
+#: worlds/kosmosklon.json
+msgid "{nick}, забей мяч на катке — и взлетит салют!"
+msgstr "{nick}, buz pistinde gol at — havai fişekler yükselsin!"
+
+#: worlds/kosmosklon.json
+msgid "{nick}, замёрз? В домике у катка — печка, котёл и лежанка."
+msgstr "{nick}, üşüdün mü? Pistin yanındaki evcikte fırın, kazan ve kedi yatağı var."
+
+#: worlds/kosmosklon.json
 msgid "{nick}, с горы — влево и вниз! Обратно привезёт гондола."
 msgstr "{nick}, dağdan aşağı — sola ve aşağı! Gondol seni geri getirir."
 
@@ -28174,8 +28219,16 @@ msgid "Держи направление влево. После каждого �
 msgstr "Sola doğru gitmeye devam et. Her rampadan sonra pist sürer, lav mağaralarının yanında da fren yapmaya yetişmen için düz bir duruş alanı var."
 
 #: worlds/kosmosklon.json
+msgid "Домик у катка"
+msgstr "Pistin yanındaki evcik"
+
+#: worlds/kosmosklon.json
 msgid "Золотой фонарь"
 msgstr "Altın fener"
+
+#: worlds/kosmosklon.json
+msgid "Ледовый каток"
+msgstr "Buz pisti"
 
 #: worlds/kosmosklon.json
 msgid "Лишнее со склона — в сундук."
@@ -28198,6 +28251,10 @@ msgid "На трассе яма. Сейчас заровняю."
 msgstr "Pistte bir çukur var. Hemen düzeltiyorum."
 
 #: worlds/kosmosklon.json
+msgid "Подкину уголька: огоньки греют даже на снегу."
+msgstr "Biraz kömür atayım: korlar karda bile ısıtır."
+
+#: worlds/kosmosklon.json
 msgid "Положишь снега в мой сундук — заровняю."
 msgstr "Sandığıma kar koyarsan düzeltirim."
 
@@ -28216,6 +28273,18 @@ msgstr "Yamacı kazmışlar. Onarıyorum!"
 #: worlds/kosmosklon.json
 msgid "Снег кончился, а взять его негде."
 msgstr "Kar bitti, alacak yer de yok."
+
+#: worlds/kosmosklon.json
+msgid "Снега навалило — построю «{thing}»!"
+msgstr "Ne çok kar yağmış — “{thing}” yapacağım!"
+
+#: worlds/kosmosklon.json
+msgid "Снеговик"
+msgstr "Kardan adam"
+
+#: worlds/kosmosklon.json
+msgid "Снежок живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
+msgstr "Kartopu limanın yanındaki çayırda, çok solda yaşıyor. Orada buz pisti, fırınlı bir evcik, kardan adam ve ağaç yapıyor."
 
 #: worlds/kosmosklon.json
 msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
@@ -28242,12 +28311,16 @@ msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, bak neye giriştim! Kuruyorum."
 
 #: worlds/murgrad.json
-msgid "{nick}, гляди: строю «{thing}»."
-msgstr "{nick}, baksana: “{thing}” kuruyorum."
+msgid "{nick}, забей мяч — и над площадкой взлетит салют!"
+msgstr "{nick}, topu potaya at — sahanın üstünde havai fişekler patlasın!"
 
 #: worlds/murgrad.json
-msgid "{nick}, с возвращением! Под навесом у порта можно переждать ночь."
-msgstr "{nick}, tekrar hoş geldin! Limanın yanındaki sundurmanın altında geceyi geçirebilirsin."
+msgid "{nick}, с возвращением! Под навесом у порта — печка, котёл и лежанка: заходи."
+msgstr "{nick}, yeniden hoş geldin! Limandaki sundurmanın altında fırın, kazan ve kedi yatağı var: buyur."
+
+#: worlds/murgrad.json
+msgid "Баскетбольная площадка"
+msgstr "Basketbol sahası"
 
 #: worlds/murgrad.json
 msgid "Вот так лучше."
@@ -28266,6 +28339,10 @@ msgid "Лишнее сложу к себе."
 msgstr "Fazlasını kendi sandığıma koyarım."
 
 #: worlds/murgrad.json
+msgid "Мяч у меня в сундуке. Приходи на площадку — выкачу один."
+msgstr "Toplar sandığımda. Sahaya gel — birini çıkarayım."
+
+#: worlds/murgrad.json
 msgid "Навес у порта"
 msgstr "Liman sundurması"
 
@@ -28274,9 +28351,17 @@ msgid "Непорядок у порта. Чиню!"
 msgstr "Limanda bir düzensizlik var. Onarıyorum!"
 
 #: worlds/murgrad.json
+msgid "Под навесом — печка, котёл и лежанка: пеки пироги, вари зелье, отдыхай."
+msgstr "Sundurmanın altında fırın, kazan ve kedi yatağı var: turta pişir, iksir kaynat, dinlen."
+
+#: worlds/murgrad.json
 #: worlds/rubber_forest.json
 msgid "Положишь блоков в мой сундук — дострою."
 msgstr "Sandığıma blok koyarsan yapıyı bitiririm."
+
+#: worlds/murgrad.json
+msgid "Пончик строит новое при тебе: ёлку, баскетбольную площадку справа от порта, футбольное поле слева от лагеря."
+msgstr "Lokma gözünün önünde yeni şeyler yapıyor: bir ağaç, limanın sağında basketbol sahası, kampın solunda futbol sahası."
 
 #: worlds/murgrad.json
 msgid "Праздничная пушка"
@@ -28299,16 +28384,32 @@ msgid "Фонарная аллея"
 msgstr "Fener Yolu"
 
 #: worlds/murgrad.json
+msgid "Футбольное поле"
+msgstr "Futbol sahası"
+
+#: worlds/murgrad.json
 msgid "Чужой блок на площадке. Уберу в сундук — заберёшь."
 msgstr "Alanda başkasının bloğu var. Sandığa kaldırırım — sonra alırsın."
+
+#: worlds/murgrad.json
+msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
+msgstr "Burası Murgrad, takımyıldızın evi. Kampın sağında Lokma, sundurma ve kedikopterli liman var."
 
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, bak — yeni bir şey kuruyorum!"
 
 #: worlds/rubber_forest.json
+msgid "{nick}, забьёшь гол — будет салют. Мяч я выкачу."
+msgstr "{nick}, gol atarsan havai fişek var. Topu ben çıkarırım."
+
+#: worlds/rubber_forest.json
 msgid "{nick}, заходи в беседку. Сломаешь — починю, не беда."
 msgstr "{nick}, çardağa gel. Kırarsan onarırım, dert değil."
+
+#: worlds/rubber_forest.json
+msgid "{nick}, разбегись, подпрыгни на резине — и мяч в кольцо!"
+msgstr "{nick}, koş, kauçukta zıpla — top potaya!"
 
 #: worlds/rubber_forest.json
 msgid "{nick}, смотри: строю «{thing}»."
@@ -28331,8 +28432,8 @@ msgid "Ой, что я придумал! Сейчас построю."
 msgstr "Ay, aklıma ne geldi! Hemen kuruyorum."
 
 #: worlds/rubber_forest.json
-msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Раз в пару смен он строит новый батут."
-msgstr "Zıpzıp uzanabildiği her şeyi kauçukla kaplar. Kauçuğu, kauçuk ağacının özsuyu ile kükürtten pişirir — tarifi “Bloklar” bölümünde. Birkaç günde bir yeni bir trambolin kurar."
+msgid "Попрыгун обкладывает резиной всё, до чего дотянется. Резину он варит из сока каучукового дерева и серы — рецепт в разделе «Блоки». Каждую смену он строит что-нибудь прыгучее."
+msgstr "Zıpzıp uzanabildiği her şeyi kauçukla kaplıyor. Kauçuğu, kauçuk ağacının özsuyu ve kükürtle yapıyor — tarifi “Bloklar” bölümünde. Her vardiyada zıplatan bir şey yapıyor."
 
 #: worlds/rubber_forest.json
 msgid "Привет, {nick}! Я Попрыгун. Батут — общий, прыгай сколько хочешь."
@@ -28343,8 +28444,20 @@ msgid "Придумал новое — «{thing}». Сейчас обложу р
 msgstr "Yeni bir şey düşündüm — “{thing}”. Hemen kauçukla kaplıyorum!"
 
 #: worlds/rubber_forest.json
+msgid "Прыгучий баскетбол"
+msgstr "Zıplayan basketbol"
+
+#: worlds/rubber_forest.json
+msgid "Прыгучий футбол"
+msgstr "Zıplayan futbol"
+
+#: worlds/rubber_forest.json
 msgid "Резиновая горка"
 msgstr "Kauçuk kaydırak"
+
+#: worlds/rubber_forest.json
+msgid "Слева от лагеря Попрыгун строит площадки с резиновым полом: прыгни повыше и забрось мяч в кольцо."
+msgstr "Kampın solunda Zıpzıp kauçuk zeminli sahalar yapıyor: yükseğe zıpla ve topu potaya at."
 
 #: worlds/rubber_forest.json
 msgid "Сломаешь что-нибудь — Попрыгун починит. Остальной лес — твой: строй что хочешь."
