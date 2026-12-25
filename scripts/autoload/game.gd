@@ -2506,7 +2506,7 @@ func cash_out(hero, n: int, source: String) -> bool:
 	if creative or (scenario_mode and not fish_in_scenario and not Net.is_online()):
 		return true   # песочница без выплат в профиль
 	var serial: int = int(fish_draws.get(source, 0)) + n
-	if not give_fish(hero, n, _cash_prefix() + source, serial, "mail" if source.begins_with("mail_") else "pail"):
+	if not give_fish(hero, n, _cash_prefix() + source, serial, "mail" if source.begins_with("mail_") else "statue_back" if source.begins_with("statue_") else "pail"):
 		return false
 	fish_draws[source] = serial
 	return true
@@ -2558,6 +2558,11 @@ func restore_cash(saved: Variant) -> void:
 			var box = World.machines.get(at)
 			if box is FishPail:
 				box.fish = maxi(box.mail_fish, box.fish - outstanding)
+		elif source.begins_with("statue_"):
+			# Памятник сняли уже после этой записи: рыбки в кошельке, а он снова стоит — второй раз не вернём.
+			var figure = World.machines.get(NetCodec.idx_cell(source.trim_prefix("statue_").to_int()))
+			if figure is CatStatue:
+				figure.paid = maxi(0, figure.paid - outstanding)
 
 
 ## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.

@@ -768,6 +768,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.ATOM_GLASS, "Атомное стекло", Color("#7BD84A"), "block", 99, "tile:%d" % IDs.T.ATOM_GLASS)   # i18n: таблица
 	# Экран (docs/logic.md): матрица 8×8 точек — буква, рисунок; рядом — одно большое табло.
 	_add_item_def(IDs.I.SCREEN, "Экран", Color("#3FBF7F"), "mixer", 99, "machine:Screen")   # i18n: таблица
+	_add_item_def(IDs.I.STATUE, "Памятник", Color("#E0A020"), "statue", 10, "machine:Statue")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1051,6 +1052,8 @@ func _build_recipes() -> void:
 			IDs.I.CRYSTAL: Balance.BOMB_CRYSTAL}, "hand", 0.0, "", "bomb")
 	# Экран (docs/logic.md): слово — это пять-десять штук, поэтому дёшево и сразу парой.
 	_recipe(IDs.I.SCREEN, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 2}, "hand", 0.0, "", "automation")
+	# Постамент памятника дешёвый: главное в памятнике — рыбки (Balance.STATUE_COST).
+	_recipe(IDs.I.STATUE, 1, {IDs.I.STONE: 8, IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "", "copper")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -4883,6 +4886,28 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, seam if on_seam else (c.darkened(0.22) if qx + qy > 4 else c))
 			for p in [Vector2i(6, 4), Vector2i(6, 5)]:
 				_px(img, p.x, p.y, Color("#FFD9B0"))
+		"statue":
+			# Каменный постамент и золотой котик на нём: ушки, глаза, хвост.
+			for x in range(2, 14):
+				_px(img, x, 14, Color("#5C5868"))
+				_px(img, x, 11, Color("#B9B5C4"))
+			for y in range(12, 14):
+				for x in range(3, 13):
+					_px(img, x, y, Color("#8E8A98"))
+			for x in range(6, 10):
+				_px(img, x, 12, c)
+			for y in range(7, 11):
+				for x in range(6, 10):
+					_px(img, x, y, c if y < 9 else c.darkened(0.3))
+			for y in range(2, 7):
+				for x in range(5, 11):
+					_px(img, x, y, c if y > 2 or x < 7 or x > 8 else Color(0, 0, 0, 0))
+			for x in range(5, 11):
+				_px(img, x, 3, c.lightened(0.55))
+			for p in [Vector2i(6, 5), Vector2i(9, 5)]:
+				_px(img, p.x, p.y, Color("#5A3208"))
+			for p in [Vector2i(10, 10), Vector2i(11, 9), Vector2i(11, 8), Vector2i(12, 7)]:
+				_px(img, p.x, p.y, c.darkened(0.3))
 		"hoop":
 			# Кольцо сбоку, как оно встаёт на землю: слева стойка и белый щит с оранжевым квадратом, от щита
 			# вправо — оранжевое кольцо и сетка под ним.

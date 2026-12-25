@@ -240,6 +240,8 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				# наряда и после всех трёх (катушки дорожают по счёту купленных, какой холст ни шей).
 				"hat_cells": Atelier.HAT_CELLS, "hat_first": _spool_range(Atelier.CELLS, Atelier.HAT_CELLS),
 				"hat_last": _spool_range(Atelier.CELLS * Atelier.OUTFITS, Atelier.HAT_CELLS)},
+			# Памятник самому себе (#1872): рыбок за бронзу, серебро, золото и радугу.
+			"statue": Balance.STATUE_COST,
 			# Шахты и гель соседа (ADR-009 § 21): клеток геля за ходку, секунд между ходками и до
 			# всхода; как медленно он копает (с на единицу твёрдости), сколько несёт за ходку и
 			# сколько клеток в шахте под постом и во всех его шахтах.

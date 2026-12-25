@@ -491,6 +491,10 @@ msgid "Опора канатки"
 msgstr "Teleferik direği"
 
 #: scripts/autoload/db.gd
+msgid "Памятник"
+msgstr "Heykel"
+
+#: scripts/autoload/db.gd
 msgid "Панель"
 msgstr "Panel"
 
@@ -7053,6 +7057,10 @@ msgid "E у опоры с тросом в лапе — канат натянет
 msgstr "Patide halatla direkte E — halat yandaki direğe gerilir"
 
 #: scripts/core/item_notes.gd
+msgid "E у памятника — отлить себя за рыбки из кошелька. Дальше — серебро, золото и радуга"
+msgstr "Heykelin yanında E: cüzdandaki balıkla kendini dök. Sonra gümüş, altın ve gökkuşağı"
+
+#: scripts/core/item_notes.gd
 msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
 msgstr "Fırında E — gerekenler çantadan kendi gider. Turta {oven_s} saniyede pişer"
 
@@ -7990,6 +7998,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
+msgid "Он похож на тебя: сменишь вид или рисунки в ателье — переоденется и памятник"
+msgstr "Sana benzer: atölyede görünümünü ya da çizimlerini değiştir, heykel de değişir"
+
+#: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Top panyadan ve çemberden seker. Top gibi tekmele ve sektir; yanında E — al"
 
@@ -8000,6 +8012,10 @@ msgstr "İçine ışın tutuldukça açık. Otomatik kapı ve kilitler için"
 #: scripts/core/item_notes.gd
 msgid "Отойдёшь на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
 msgstr "{stall_at} kare uzaklaşınca (işçiyle {stall_self}) yalnızca sandıktaki için gelirler"
+
+#: scripts/core/item_notes.gd
+msgid "Памятник самому себе: сначала бронзовый, потом серебряный, золотой и радужный"
+msgstr "Kendi heykelin: önce bronz, sonra gümüş, altın ve gökkuşağı"
 
 #: scripts/core/item_notes.gd
 msgid "Память схемы: один импульс луча включает её, следующий — выключает"
@@ -8164,6 +8180,10 @@ msgstr "Sandığı sepetten {chest_cells} kare, ağacı ya da çalıyı {basket_
 #: scripts/core/item_notes.gd
 msgid "Поставь сундук не дальше {chest_cells} клеток от пенька: туда лесоруб несёт брёвна, семечки и плоды"
 msgstr "Sandığı kütükten {chest_cells} kare içine koy: oduncu kütük, tohum ve meyveyi oraya taşır"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь у базы: нужна клетка и три пустые над ней. Отлитый памятник больше котика"
+msgstr "Üssün yanına koy: bir kare ve üstünde üç boş kare gerekir. Heykel senden büyük olur"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь у воды: E — закинуть, поплавок нырнул — тяни. Работник рыбачит сам"
@@ -8412,6 +8432,10 @@ msgstr "Kar bloğu. Şekillendiriciyle ondan rampa ve atlama yapılır"
 #: scripts/core/item_notes.gd
 msgid "Сноуборд из проката: едет как свой, но на срок — он виден в ячейке хотбара"
 msgstr "Kiralık snowboard: kendininki gibi gider ama süreli — süre hızlı sırada görünür"
+
+#: scripts/core/item_notes.gd
+msgid "Снял памятник — все рыбки вернулись в кошелёк. Гости могут потереть ему нос на удачу"
+msgstr "Kaldırırsan bütün balıklar cüzdana döner. Misafirler uğur için burnunu ovabilir"
 
 #: scripts/core/item_notes.gd
 msgid "Ставится блоком земли. С камнем — горелка, с брёвнами — нора червя"
@@ -10641,6 +10665,10 @@ msgid "Лаву ведром не зачерпнуть: горячо! Её ос�
 msgstr "Kovayla lav alınmaz: sıcak! Onu su soğutur — lavın üstüne dolu kova dök."
 
 #: scripts/entities/player.gd
+msgid "Металл ещё остывает — подожди чуть-чуть"
+msgstr "Metal hâlâ soğuyor — azıcık bekle"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Метка базы перенесена на этот сундук."
 msgstr "Üs işareti bu sandığa taşındı."
@@ -10732,6 +10760,10 @@ msgstr "Direğe yer gerek: bir kare ve üstünde iki boş kare"
 #: scripts/entities/player.gd
 msgid "Отсчёт уже идёт"
 msgstr "Geri sayım zaten sürüyor"
+
+#: scripts/entities/player.gd
+msgid "Памятнику нужно место: клетка и ещё три над ней — пустые"
+msgstr "Heykele yer gerek: bir kare ve üstünde üç kare daha, hepsi boş"
 
 #: scripts/entities/player.gd
 msgid "Пересекается с героем"
@@ -11144,6 +11176,7 @@ msgid "глава журнала, чертёж и подарок"
 msgstr "bir defter bölümü, plan ve hediye"
 
 #: scripts/entities/player.gd
+#: scripts/machines/cat_statue.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/mail_pad.gd
 #: scripts/machines/ski_rental.gd
@@ -11587,6 +11620,106 @@ msgstr "Yakıcının ocağı dolu: %d / %d."
 #: scripts/machines/burner.gd
 msgid "Топливо загружено: %s луч, в топке %d из %d.%s"
 msgstr "Yakıt yüklendi: %s ışın, ocakta %d / %d.%s"
+
+#: scripts/machines/cat_statue.gd
+msgid "%s трёт нос твоему памятнику — на удачу. Уже %d!"
+msgstr "%s uğur için heykelinin burnunu ovuyor. Şimdiden %d!"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — отлить себя из бронзы: %s"
+msgstr "[E] — kendini bronzdan dök: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — перелить в золото: %s"
+msgstr "[E] — altından yeniden dök: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — перелить в серебро: %s"
+msgstr "[E] — gümüşten yeniden dök: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — потереть себе нос · гости тёрли: %d"
+msgstr "[E] — burnunu ov · misafirler ovdu: %d"
+
+#: scripts/machines/cat_statue.gd
+msgid "[E] — сделать радужным: %s"
+msgstr "[E] — gökkuşağı yap: %s"
+
+#: scripts/machines/cat_statue.gd
+msgid "Говорят, теперь клюнет крупная рыбка"
+msgstr "Artık büyük bir balık gelir derler"
+
+#: scripts/machines/cat_statue.gd
+msgid "Золото! Блестит на весь двор"
+msgstr "Altın! Bütün avluda parlıyor"
+
+#: scripts/machines/cat_statue.gd
+msgid "Котик %s · [E] — потереть нос"
+msgstr "Kedi %s · [E] — burnunu ov"
+
+#: scripts/machines/cat_statue.gd
+msgid "Нос блестит ещё ярче"
+msgstr "Burnu daha da parlıyor"
+
+#: scripts/machines/cat_statue.gd
+msgid "Нос тёплый. К удаче!"
+msgstr "Burnu ılık. Uğur getirir!"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник отлит из бронзы. Похож!"
+msgstr "Heykel bronzdan döküldü. Tıpkı sen!"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник переплавлен: %s — снова в кошельке"
+msgstr "Heykel eritildi: %s yine cüzdanda"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятник подмигнул. Или показалось?"
+msgstr "Heykel göz kırptı. Yoksa öyle mi geldi?"
+
+#: scripts/machines/cat_statue.gd
+msgid "Памятнику не щекотно. А тебе?"
+msgstr "Heykel gıdıklanmıyor. Ya sen?"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент"
+msgstr "Boş kaide"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент · %s ещё копит"
+msgstr "Boş kaide · %s hâlâ biriktiriyor"
+
+#: scripts/machines/cat_statue.gd
+msgid "Пустой постамент: %s ещё копит рыбки на памятник"
+msgstr "Boş kaide: %s heykel için hâlâ balık biriktiriyor"
+
+#: scripts/machines/cat_statue.gd
+msgid "Радужный! Ночью он светится сам"
+msgstr "Gökkuşağı! Geceleri kendi kendine parlar"
+
+#: scripts/machines/cat_statue.gd
+msgid "Серебро! Памятник вырос вдвое"
+msgstr "Gümüş! Heykel iki kat büyüdü"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь бронзовый памятник"
+msgstr "%s artık bronz bir heykele sahip"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь золотой памятник!"
+msgstr "%s artık altın bir heykele sahip!"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь радужный памятник!"
+msgstr "%s artık gökkuşağı bir heykele sahip!"
+
+#: scripts/machines/cat_statue.gd
+msgid "У котика %s теперь серебряный памятник"
+msgstr "%s artık gümüş bir heykele sahip"
+
+#: scripts/machines/cat_statue.gd
+msgid "Это памятник котика %s"
+msgstr "Bu heykel %s adlı kedinin"
 
 #: scripts/machines/cauldron.gd
 msgid "Было: {pot} — верных {hits} из 3"
@@ -25281,6 +25414,10 @@ msgid "Нажми на карточку"
 msgstr "Karta dokun"
 
 #: scripts/world/farm_goal.gd
+msgid "Накопай камня"
+msgstr "Taş kaz"
+
+#: scripts/world/farm_goal.gd
 msgid "Научи работника"
 msgstr "Bir işçiyi eğit"
 
@@ -25293,8 +25430,24 @@ msgid "Нужное лежит на земле · лишнее возьми в �
 msgstr "Yerde duruyor · çantadan fazla bir eşyayı al ve “at”a dokun"
 
 #: scripts/world/farm_goal.gd
+msgid "Отлей памятник"
+msgstr "Heykeli dök"
+
+#: scripts/world/farm_goal.gd
+msgid "Памятник тебе"
+msgstr "Senin heykelin"
+
+#: scripts/world/farm_goal.gd
 msgid "Пенёк ждёт сундук"
 msgstr "Kütük sandık bekliyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Перелей памятник в золото"
+msgstr "Heykeli altından dök"
+
+#: scripts/world/farm_goal.gd
+msgid "Перелей памятник в серебро"
+msgstr "Heykeli gümüşten dök"
 
 #: scripts/world/farm_goal.gd
 msgid "Подбери вещь с земли"
@@ -25315,6 +25468,10 @@ msgstr "İşçinin yanına kumbara koy"
 #: scripts/world/farm_goal.gd
 msgid "Поставь корзину у деревьев"
 msgstr "Ağaçların yanına sepet koy"
+
+#: scripts/world/farm_goal.gd
+msgid "Поставь памятник у базы"
+msgstr "Heykeli üssün yanına koy"
 
 #: scripts/world/farm_goal.gd
 msgid "Поставь почтовую площадку у базы"
@@ -25378,6 +25535,14 @@ msgid "Сделай медный слиток"
 msgstr "Bakır külçe yap"
 
 #: scripts/world/farm_goal.gd
+msgid "Сделай памятник"
+msgstr "Bir heykel yap"
+
+#: scripts/world/farm_goal.gd
+msgid "Сделай памятник радужным"
+msgstr "Heykeli gökkuşağı yap"
+
+#: scripts/world/farm_goal.gd
 msgid "Сделай почтовую площадку"
 msgstr "Posta rampası yap"
 
@@ -25409,6 +25574,10 @@ msgstr "Çiçek topla"
 #: scripts/world/farm_goal.gd
 msgid "Соседи зовут на ярмарку"
 msgstr "Komşular seni panayıra çağırıyor"
+
+#: scripts/world/farm_goal.gd
+msgid "Стоит %d, а в кошельке у тебя %d. Снимешь — рыбки вернутся"
+msgstr "%d balık tutar, cüzdanında %d var. Kaldırırsan balıklar geri gelir"
 
 #: scripts/world/farm_goal.gd
 msgid "Сундук — не дальше %d клеток от места работы"

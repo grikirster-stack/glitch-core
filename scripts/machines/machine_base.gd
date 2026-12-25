@@ -80,6 +80,7 @@ static func for_client(state: Dictionary) -> Dictionary:
 	if int(state.get("owner_uid", -1)) >= 0:
 		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
 	state.erase("by")
+	state.erase("statue_paid")   # сколько рыбок вложено в памятник, считает хост
 	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
 	state.erase("gel")    # выкопанные соседом клетки и посеянный гель (KeeperPost) — считает хост
 	state.erase("kitl")   # что из запаса файла ещё не влезло в сундук соседа, и когда он
@@ -270,6 +271,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Экран: знакоместо 8×8 (docs/logic.md) ---
 		"Screen":
 			m = LightScreen.new()
+		# --- Памятник самому себе ---
+		"Statue":
+			m = CatStatue.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

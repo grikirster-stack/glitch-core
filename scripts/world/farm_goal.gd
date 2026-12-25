@@ -34,6 +34,9 @@ extends RefCounted
 ## В записи 24.12.2026 двор ребёнка пять дней подряд приносил рыбки, а в ярмарку не вошёл: карточка о
 ## ней молчала. Вступать или нет — решает он сам: карточка только открывает журнал.
 ##
+## И памятник: в той же записи в кошельке 272 рыбки, а потратил он ноль — дома их девать некуда. Рыбок
+## хватает на бронзу — карточка зовёт поставить постамент, а потом отлить каждую ступень, на которую хватает.
+##
 ## Склад начат — то же рядом с грузом и поручениями (beside). Игра ребёнка 23.12.2026: доску склада он
 ## поставил на первой минуте, и до конца вечера карточка вела только к грузу и к мастерской; копилку,
 ## сундук у корзины и прилавок (на сорок пятой минуте) он нашёл сам.
@@ -62,12 +65,13 @@ const MAKE: Dictionary = {
 	IDs.I.STALL: ["Сделай прилавок", ItemNotes.ABOUT[IDs.I.STALL]],   # i18n: таблица
 	IDs.I.WORK_BASKET: ["Сделай корзину", ItemNotes.ABOUT[IDs.I.WORK_BASKET]],   # i18n: таблица
 	IDs.I.MAIL_PAD: ["Сделай почтовую площадку", ItemNotes.ABOUT[IDs.I.MAIL_PAD]],   # i18n: таблица
+	IDs.I.STATUE: ["Сделай памятник", ItemNotes.ABOUT[IDs.I.STATUE]],   # i18n: таблица
 }
 
 ## Что карточка предлагает построить, пока склад стоит без дела, — от простого к дорогому.
 ## Учёба и ярмарка — первыми: новичок их не увидит (обе ждут двора, который уже зарабатывает сам), а по
 ## пять минут на каждую постройку до них ребёнок не доигрывал.
-const START: Array[int] = [SCHOOL, FAIR, IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
+const START: Array[int] = [SCHOOL, FAIR, IDs.I.WORK_ROD, CAMP_TERMINAL, IDs.I.STALL, IDs.I.STATUE, IDs.I.WORK_BASKET, IDs.I.MAIL_PAD, RUIN_TERMINAL, SCHEME]
 ## Не вещь, а страница тетради: схема, которая поможет тому, что уже построено (SchemeGoal).
 const SCHEME: int = -7
 ## И не вещь, а строка «Научить» на доске хозяйства: первая звезда работника (Workers.teach). Она первая в
@@ -84,7 +88,10 @@ const PUT: Dictionary = {
 	IDs.I.STALL: "Поставь прилавок у базы",   # i18n: таблица
 	IDs.I.WORK_BASKET: "Поставь корзину у деревьев",   # i18n: таблица
 	IDs.I.MAIL_PAD: "Поставь почтовую площадку у базы",   # i18n: таблица
+	IDs.I.STATUE: "Поставь памятник у базы",   # i18n: таблица
 }
+## Памятник стоит, рыбок на следующую ступень хватает (CatStatue): что сказать про каждую.
+const CAST: Array[String] = ["Отлей памятник", "Перелей памятник в серебро", "Перелей памятник в золото", "Сделай памятник радужным"]   # i18n: таблица
 ## Ступени дороги к малькам для счёта «дело сдвинулось»: сырья на вещь всегда меньше ROD_READY.
 const ROD_READY: int = 500
 ## Вещь уже сделана — для того же счёта у первой удочки и доски склада.
@@ -236,8 +243,26 @@ static func _has_place(p, item: int) -> bool:
 			return not (FarmBoard.own(p)["stalls"] as Array).is_empty()
 		IDs.I.MAIL_PAD:
 			return not (FarmBoard.own(p)["mails"] as Array).is_empty()
+		IDs.I.STATUE:
+			# Кошелёк — в профиле, поэтому зовём только героя этого экрана. Не хватает рыбок — и не зовём.
+			var figure: CatStatue = _statue_of(p)
+			if not WormPets.is_local(p) or (figure != null and figure.level >= CatStatue.max_level()):
+				return true
+			return Game.wallet() < (figure.next_price() if figure != null else CatStatue.price_of(1))
 	return Workers.places().any(func(m) -> bool:
 		return int(FarmBoard.KIND_ITEMS.get(m.kind, IDs.I.NONE)) == item and m.mine(p))
+
+
+## Свой памятник, который ещё можно перелить; все радужные — радужный (null — своего нет).
+static func _statue_of(p) -> CatStatue:
+	var best: CatStatue = null
+	for m in p.get_tree().get_nodes_in_group(CatStatue.GROUP):
+		var figure: CatStatue = m as CatStatue
+		if figure == null or not figure.mine(p):
+			continue
+		if best == null or best.level >= CatStatue.max_level():
+			best = figure
+	return best
 
 
 ## Постройка item по шагам: сырьё → сделать → поставить на место.
@@ -254,6 +279,11 @@ static func _first_step(p, item: int) -> Dictionary:
 				"detail": "%s · %s" % [Tr.s("Нажми на карточку"), Tr.s("Кто больше рыбок за смену — ты или соседи? Вступают насовсем.")]}
 	if item == IDs.I.STALL and not DB.recipe_unlocked(DB.find_recipe_for(item), p):
 		return _meet()
+	var figure: CatStatue = _statue_of(p) if item == IDs.I.STATUE else null
+	if figure != null:
+		return {"item": IDs.I.NONE, "text": CAST[mini(figure.level, CAST.size() - 1)], "title": "Памятник тебе", "icon": item,   # i18n: таблица
+				"at": figure.global_position, "done": GOT + 1 + figure.level,
+				"detail": Tr.s("Стоит %d, а в кошельке у тебя %d. Снимешь — рыбки вернутся") % [figure.next_price(), Game.wallet()]}
 	var out: Dictionary = {"item": item, "icon": item, "title": "Хозяйство"}   # i18n: таблица
 	var at: Vector2 = World.cell_to_world(Game.base_mark_cell())
 	if item == IDs.I.WORK_ROD:
@@ -631,6 +661,11 @@ static func _make(p, item: int) -> Dictionary:
 				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
 				step = {"text": "Собери брёвна", "have": have, "need": want, "icon": IDs.I.LOG,   # i18n: таблица
 						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+			continue
+		if int(id) == IDs.I.STONE:
+			if have < want and step.is_empty():
+				step = {"text": "Накопай камня", "have": have, "need": want, "icon": IDs.I.STONE,   # i18n: таблица
+						"at": Vector2.INF, "detail": Tr.s(MAKE[item][1])}
 			continue
 		if int(id) == IDs.I.FLOWER:
 			if have < want and step.is_empty():
