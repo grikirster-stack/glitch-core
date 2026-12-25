@@ -232,7 +232,9 @@ func _seg_sig(segs: Array) -> int:
 	var h: int = segs.size() * 97
 	for s in segs:
 		h = (h * 33) ^ (int(s["from"].x) * 73856093) ^ (int(s["from"].y) * 19349663)
-		h ^= (int(s["to"].x) * 83492791) ^ int(s["to"].y) ^ (int(s["color"]) << 8) ^ int(s["air"])
+		# Ряду и длине нужны свои множители: луч вниз из ряда 8 на 2 и на 16 клеток давал одно
+		# число, и картина не обновлялась.
+		h ^= (int(s["to"].x) * 83492791) ^ (int(s["to"].y) * 49979687) ^ (int(s["color"]) << 8) ^ (int(s["air"]) * 32452843)
 		if bool(s.get("faint", false)):
 			h ^= 0x5A5A5A
 	return h
