@@ -3233,6 +3233,7 @@ func _reset_world() -> void:
 	p.on_ground = false
 	p.noise = 0.0
 	p.invuln = 0.0
+	p.hold_buried = false
 	p.mining_progress = 0.0
 	p.mining_cell = Vector2i(-1, -1)
 	p.trees_chopped = 0   # карточка учит рубить заново (#1475): дерево рубят многие сценарии

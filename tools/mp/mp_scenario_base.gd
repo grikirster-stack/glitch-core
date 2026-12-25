@@ -17,6 +17,9 @@ var mp_name: String = ""
 ## true — раннер сам запускает всех клиентов до run_host(); false — сценарий
 ## запускает их сам (launch), например чтобы лишний игрок пришёл в полную игру.
 var auto_launch: bool = true
+## true — run_client() начинается сразу, ещё до снимка мира; false — когда герой вошёл. До снимка
+## перед игроком экран входа, и ввод у мира забран (NetWorld.entering).
+var early_client: bool = false
 
 
 func mp_setup(p_role: int, p_clients: int, p_name: String) -> void:

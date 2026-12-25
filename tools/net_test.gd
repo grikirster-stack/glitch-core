@@ -136,6 +136,22 @@ func _snapshot_feed() -> void:
 	put.call(8, NetCodec.Msg.TILES)
 	put.call(9, NetCodec.Msg.TRAVEL)
 	ok("канал 0: перелёт хоста снимка не ждёт", seen == [[NetCodec.Msg.TILES, 8], [NetCodec.Msg.TRAVEL, 9]], str(seen))
+	# Личное (канал 2) и изменения мира (канал 0) считаются одним счётом: после снимка — в порядке
+	# отправки, даже если каналы обогнали друг друга.
+	seen.clear()
+	net.hold_main()
+	net.hold_after(20)
+	put.call(23, NetCodec.Msg.EVENT)
+	put.call(21, NetCodec.Msg.TILES)
+	put.call(22, NetCodec.Msg.TILES)
+	ok("личное новее снимка ждёт его", seen.is_empty(), str(seen))
+	net.on(NetCodec.Msg.LOBBY, func(_from: int, payload: PackedByteArray): seen.append([NetCodec.Msg.LOBBY, int(payload[0])]))
+	put.call(24, NetCodec.Msg.LOBBY)
+	ok("лобби снимка не ждёт: в нём мира ещё нет", seen == [[NetCodec.Msg.LOBBY, 24]], str(seen))
+	seen.clear()
+	net.release_main()
+	ok("после снимка каналы 0 и 2 — в порядке отправки", seen == [[NetCodec.Msg.TILES, 21],
+			[NetCodec.Msg.TILES, 22], [NetCodec.Msg.EVENT, 23]], str(seen))
 	net.free()
 
 

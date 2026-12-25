@@ -776,6 +776,9 @@ func _client_flow(name: String) -> void:
 	_sc_done = false
 	_sc.done.connect(func(): _sc_done = true)
 	_deadline = Time.get_ticks_msec() + int(reg.get("timeout_ms", MP_TIMEOUT_MS))
+	while not _sc.early_client and Game.net_world != null and Game.net_world.entering() \
+			and Time.get_ticks_msec() < _deadline:
+		await get_tree().process_frame
 	_sc.run_client(mp_role)
 	while not _sc_done and Time.get_ticks_msec() < _deadline:
 		await get_tree().process_frame

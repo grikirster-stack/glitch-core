@@ -1008,7 +1008,7 @@ func send_on(channel: int, msg: int, payload: PackedByteArray, peer: int = 0) ->
 	if peer > 1 and is_host() and not peer_live(peer):
 		return
 	var data: PackedByteArray = NetCodec.frame(msg, payload)
-	if channel == 0:
+	if channel == 0 or (channel == 2 and is_host()):
 		# Номер кадра в хвосте: по нему клиент отличает, что было до снимка мира, а что после.
 		main_seq += 1
 		data.append_array(NetCodec.encode_u32(main_seq))
@@ -1073,6 +1073,11 @@ func _live_peers() -> Array[int]:
 
 @rpc("authority", "call_remote", "reliable", 0)
 func _rx0(data: PackedByteArray) -> void:
+	_rx_numbered(data)
+
+
+## Клиент: надёжный кадр хоста (канал 0 или 2) — в хвосте его номер.
+func _rx_numbered(data: PackedByteArray) -> void:
 	if not is_client() or multiplayer.get_remote_sender_id() != 1 or data.size() < 5:
 		return
 	var body: int = data.size() - 4
@@ -1086,7 +1091,10 @@ func _rx1(data: PackedByteArray) -> void:
 
 @rpc("any_peer", "call_remote", "reliable", 2)
 func _rx2(data: PackedByteArray) -> void:
-	_dispatch(data)
+	if is_client():
+		_rx_numbered(data)
+	else:
+		_dispatch(data)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 3)
@@ -1101,13 +1109,15 @@ func _rx4(data: PackedByteArray) -> void:
 	_dispatch(data)
 
 
-# ------------------------------------------------------------------ КАНАЛ 0 И СНИМОК МИРА
-## Снимок идёт своим каналом, а изменения мира — каналом 0, и порядка между каналами нет. Его
-## держит номер кадра: хост пишет его в хвост каждого кадра канала 0 (main_seq), а в снимке стоит
-## after — номер последнего кадра до сборки. Пока клиент ждёт снимок, кадры с номером больше after
-## лежат в _held и идут после него; кадры до снимка обрабатываются сразу, как раньше.
+# ------------------------------------------------------------------ НАДЁЖНЫЕ КАНАЛЫ И СНИМОК МИРА
+## Снимок идёт своим каналом, изменения мира — каналом 0, личное (рюкзак, ярмарка, ответы на
+## команды) — каналом 2, и порядка между каналами нет. Его держит номер кадра: хост пишет его в
+## хвост каждого кадра каналов 0 и 2 (счёт общий, main_seq), а в снимке стоит after — номер
+## последнего кадра до сборки. Пока клиент ждёт снимок, кадры с номером больше after лежат в _held
+## и идут после него; кадры до снимка обрабатываются сразу, как раньше. Без этого свежая таблица
+## ярмарки, обогнавшая снимок, затиралась им навсегда: хост шлёт её только при изменении.
 
-## Хост: номер последнего отправленного кадра канала 0.
+## Хост: номер последнего отправленного кадра каналов 0 и 2.
 var main_seq: int = 0
 var _holding: bool = false
 var _snap_after: int = -1
@@ -1115,9 +1125,11 @@ var _held: Array = []
 ## Что в снимке уже учтено: такой кадр, опоздавший к своему снимку, больше не нужен.
 const IN_SNAPSHOT: Array = [NetCodec.Msg.TILES, NetCodec.Msg.FLUID, NetCodec.Msg.MACHINE_ADD,
 		NetCodec.Msg.MACHINE_DEL, NetCodec.Msg.MACHINES, NetCodec.Msg.GLOBAL]
+## Что от мира не зависит и снимка не ждёт: состав, лобби (в нём снимка ещё и не просили), чат.
+const PAST_SNAPSHOT: Array = [NetCodec.Msg.ROSTER, NetCodec.Msg.LOBBY, NetCodec.Msg.CHAT]
 
 
-## Клиент ждёт снимок мира: кадры канала 0 придержать.
+## Клиент ждёт снимок мира: кадры каналов 0 и 2 придержать.
 func hold_main() -> void:
 	_holding = true
 	_snap_after = -1
@@ -1129,9 +1141,10 @@ func hold_after(after: int) -> void:
 	_replay()
 
 
-## Снимок применён: придержанное — по порядку.
+## Снимок применён: придержанное — по порядку отправки, каналы 0 и 2 вместе.
 func release_main() -> void:
 	_holding = false
+	_held.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
 	_replay()
 
 
@@ -1158,7 +1171,7 @@ func _main_frame(n: int, data: PackedByteArray) -> void:
 		# Хост улетел в другой мир: снимок прежнего уже ни к чему — клиент попросит новый.
 		release_main()
 		_deliver(1, data)
-	elif msg == NetCodec.Msg.ROSTER or n <= _snap_after:
+	elif PAST_SNAPSHOT.has(msg) or n <= _snap_after:
 		_deliver(1, data)
 	else:
 		_held.append([n, data])

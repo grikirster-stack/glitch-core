@@ -41,6 +41,10 @@ const LOST_WAIT_SEC: float = 19.0
 const LINK_NOTE: String = "Связь с хостом прерывается…"
 
 
+func _init() -> void:
+	early_client = true   # первая заминка — ещё до снимка
+
+
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:

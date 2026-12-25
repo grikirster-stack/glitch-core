@@ -7,6 +7,7 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * Аня возвращается: её герой в парковке, а место, где он стоял, — глубоко в породе;
 ##  * первые DEAF_SEC до клиента не доходит ни одна часть снимка, потом теряется доля LOSS;
 ##  * пока снимка нет, у клиента экран входа: ввод у мира забран, герой стоит на месте;
+##  * личное сообщение, ушедшее после сборки снимка, обогнало его — и всё равно применяется после;
 ##  * снимок собрался — экран закрыт, герой в мире хоста, не в блоках и там же, где у хоста;
 ##  * стену поставили прямо на героя — через Player.BURIED_WAIT он стоит рядом, у хоста и у клиента.
 
@@ -14,11 +15,14 @@ const DEAF_SEC: float = 2.5
 const LOSS: float = 0.5
 ## Глубина под поверхностью, где «стоял» герой Ани, клеток.
 const DEEP: int = 24
+## Личная строка клиенту: уходит, пока снимок ещё в пути.
+const NOTE: String = "Письмо обогнало снимок"
 const KEYS: Array = ["lossy_spot", "lossy_after"]
 
 
 func _init() -> void:
 	auto_launch = false
+	early_client = true
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -38,6 +42,10 @@ func run_host() -> void:
 
 	launch([0])
 	ok("клиент подключился", await wait_players(2, 45.0))
+	ok("хост: снимок собран и уходит", await wait_until(func() -> bool:
+		return Game.net_world.snapshots_sent > 0, 20.0))
+	Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_notify(player.global_position, NOTE, Color.WHITE, 0),
+			peer_of_uid(client_uid(0)))
 	await barrier("joined", 1, 60.0)
 	var p: Player = hero_of(0)
 	ok("хост: герой Ани есть", p != null)
@@ -108,6 +116,7 @@ func run_client(_i: int) -> void:
 	release(KEY_D)
 	ok("пока мира нет, герой стоит", Game.net_world.entering() and player.global_position.distance_to(from) < 1.0,
 			"сдвинулся на %.1f px" % player.global_position.distance_to(from))
+	ok("личное сообщение новее снимка ждёт его", not note_has(NOTE))
 	Game.net_world.test_loss = LOSS
 	var t0: float = now()
 	ok("половина частей теряется — снимок всё равно собран", await wait_until(func() -> bool:
@@ -118,6 +127,7 @@ func run_client(_i: int) -> void:
 		finish()
 		return
 	await wait(0.3)
+	ok("после снимка личное сообщение на месте", note_has(NOTE))
 	ok("экран входа закрыт, игра принимает ввод", not screen.visible and screen.shown == 1 and not UI.blocking())
 	await barrier("joined")
 	await barrier("spot")

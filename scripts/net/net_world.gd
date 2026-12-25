@@ -7,7 +7,7 @@ extends Node
 ##   SnapFeed.ASK_MS говорит, каких частей ещё нет. Хост сначала отдаёт накопленные дельты
 ##   остальным, потом собирает Save.encode(Save.gather_join(peer)), с этого момента включает
 ##   клиента в рассылку и шлёт снимок частями ненадёжным каналом (SnapFeed). Дельты идут каналом
-##   0; те, что новее снимка, клиент придерживает до него (Net.hold_main).
+##   0, личное — 2; что новее снимка, клиент придерживает до него (Net.hold_main).
 ##   Клиент кладёт снимок Save.apply_join() — без героя и без пересчёта питания.
 ## Тайлы и вода (D5): World отмечает изменённые клетки (секция «СЕТЬ» world.gd); раз в
 ##   сетевой такт — каждый TICK_FRAMES-й физический кадр, 20 Гц — хост шлёт TILES и
@@ -581,7 +581,7 @@ func send_snapshot(peer: int, want: int) -> void:
 		return
 	last_gather_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	snapshot_bytes = bytes.size()
-	# Всё, что уйдёт каналом 0 после этой строки, клиент применит после снимка.
+	# Всё, что уйдёт каналами 0 и 2 после этой строки, клиент применит после снимка.
 	_out[peer] = SnapFeed.Out.new(want, Net.main_seq, bytes, Time.get_ticks_msec())
 	_fluid_sent = World.fluid.duplicate()
 	synced[peer] = true

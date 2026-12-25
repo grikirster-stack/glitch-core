@@ -9346,6 +9346,8 @@ var _buried_t: float = 0.0
 var _buried_next: float = 0.0
 ## Сколько раз героя вынули из блоков (сценарии).
 var unburied: int = 0
+## Сценарий нарочно держит героя в тесной норе или породе — не переставлять.
+var hold_buried: bool = false
 
 
 ## Тело сейчас внутри блоков.
@@ -9358,7 +9360,7 @@ func buried() -> bool:
 
 
 func _tick_buried(dt: float) -> void:
-	if net_role == NetRole.OWNER:
+	if net_role == NetRole.OWNER or hold_buried:
 		return
 	_buried_next -= dt
 	if _buried_next > 0.0:
