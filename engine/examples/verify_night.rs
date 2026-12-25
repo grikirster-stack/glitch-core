@@ -133,7 +133,7 @@ impl Stage {
         let catalog = Catalog::new(biome);
         let terminals = world.terminals.iter().map(|terminal| terminal.cell);
         Self {
-            cells: Cells::new(world.tiles.clone()),
+            cells: Cells::new(&catalog, world.tiles.clone()),
             lights: Lights::new(&catalog, &world.tiles, &world.vents, terminals),
             paths: Paths::new(&catalog, &world.tiles),
             sealed: Vec::new(),
@@ -163,7 +163,7 @@ impl Stage {
             self.lights.set_tile(x, y, tile as u8);
         }
         if !edits.is_empty() {
-            self.cells = Cells::new(self.world.tiles.clone());
+            self.cells = Cells::new(&self.catalog, self.world.tiles.clone());
         }
         if let Some(vent) = part.get("grate").map(cell) {
             match self.sealed.iter().position(|&other| other == vent) {

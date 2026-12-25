@@ -26,7 +26,7 @@ impl Camp {
         let catalog = Catalog::new(world.biome);
         let terminals = world.terminals.iter().map(|terminal| terminal.cell);
         Self {
-            cells: Cells::new(world.tiles.clone()),
+            cells: Cells::new(&catalog, world.tiles.clone()),
             lights: Lights::new(&catalog, &world.tiles, &world.vents, terminals),
             paths: Paths::new(&catalog, &world.tiles),
             hero: Vec2 {
