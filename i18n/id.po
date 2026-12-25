@@ -26705,8 +26705,8 @@ msgid "Тс-с… слушай!"
 msgstr "Ssst… dengar!"
 
 #: scripts/world/knock.gd
-msgid "Шесть котиков — шесть ответов. Придётся узнать самому!"
-msgstr "Enam kucing, enam jawaban. Kamu harus cari tahu sendiri!"
+msgid "Шесть котиков — шесть ответов. А кто же прав?"
+msgstr "Enam kucing, enam jawaban. Siapa yang benar?"
 
 #: scripts/world/knock.gd
 msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"

@@ -26728,8 +26728,8 @@ msgid "Тс-с… слушай!"
 msgstr "Shh… listen!"
 
 #: scripts/world/knock.gd
-msgid "Шесть котиков — шесть ответов. Придётся узнать самому!"
-msgstr "Six kitties, six answers. You'll have to find out yourself!"
+msgid "Шесть котиков — шесть ответов. А кто же прав?"
+msgstr "Six kitties, six answers. So who's right?"
 
 #: scripts/world/knock.gd
 msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"
