@@ -5,6 +5,7 @@
 
 extern crate alloc;
 
+pub mod beams;
 pub mod catalog;
 pub mod cells;
 pub mod episode;
