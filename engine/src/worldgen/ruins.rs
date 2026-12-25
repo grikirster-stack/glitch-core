@@ -3,6 +3,7 @@
 
 use super::hidden::Hollow;
 use super::{clamp, index, Cell, Machine, Stack, Terminal, World, CAMP, H, W};
+use crate::catalog::{balance::ELYTRA_RUIN_CHANCE, Item};
 use crate::rng::Rng;
 use crate::terrain::tile::*;
 use alloc::{vec, vec::Vec};
@@ -15,37 +16,65 @@ const COVER: i32 = 9;
 const DEPTH_SALT: i64 = 0x4255_5259;
 const LOOT_SALT: i64 = 0x5255_4e53;
 const RARE_SALT: i64 = 0x454c_5954;
-/// Balance.ELYTRA_RUIN_CHANCE, шанс найти элитры.
-const RARE_CHANCE: f64 = 0.05;
-
-// Номера IDs.I для RUIN_LOOT.
-const COPPER: u16 = 1;
-const IRON: u16 = 2;
-const CRYSTAL: u16 = 3;
-const COAL: u16 = 4;
-const SCRAP: u16 = 5;
-const SAND_ITEM: u16 = 6;
-const ROCK: u16 = 8;
-const COPPER_INGOT: u16 = 9;
-const IRON_INGOT: u16 = 10;
-const GLASS_ITEM: u16 = 11;
-const CHEST: u16 = 21;
-const LAMP: u16 = 24;
-const BURNER: u16 = 39;
-const PHAROS: u16 = 40;
-const COLLECTOR: u16 = 44;
-const ELYTRA: u16 = 55;
 
 /// Предмет, от и до. Строка — роль хозяина, номера как в [`crate::lore::ROLES`].
-#[rustfmt::skip]
-const LOOT: [[(u16, i32, i32); 6]; 7] = [
-    [(CRYSTAL, 2, 4), (GLASS_ITEM, 2, 4), (IRON_INGOT, 3, 6), (COPPER_INGOT, 2, 4), (LAMP, 1, 3), (COLLECTOR, 1, 1)],
-    [(COPPER_INGOT, 4, 8), (IRON_INGOT, 4, 8), (COAL, 4, 8), (GLASS_ITEM, 2, 6), (BURNER, 1, 1), (CHEST, 1, 1)],
-    [(SCRAP, 4, 10), (GLASS_ITEM, 3, 6), (SAND_ITEM, 4, 8), (LAMP, 1, 2), (CRYSTAL, 1, 3), (COAL, 2, 4)],
-    [(COPPER, 6, 12), (IRON, 6, 12), (CRYSTAL, 2, 5), (COAL, 6, 12), (ROCK, 6, 12), (IRON_INGOT, 2, 4)],
-    [(COPPER_INGOT, 3, 6), (CRYSTAL, 2, 5), (GLASS_ITEM, 2, 4), (IRON_INGOT, 2, 4), (PHAROS, 1, 1), (COLLECTOR, 1, 1)],
-    [(COAL, 8, 16), (CRYSTAL, 1, 2), (IRON_INGOT, 3, 6), (GLASS_ITEM, 2, 4), (BURNER, 1, 1), (LAMP, 1, 3)],
-    [(IRON_INGOT, 3, 6), (COPPER_INGOT, 3, 6), (GLASS_ITEM, 2, 6), (CHEST, 1, 2), (COAL, 4, 8), (ROCK, 4, 8)],
+const LOOT: [[(Item, i32, i32); 6]; 7] = [
+    [
+        (Item::CRYSTAL, 2, 4),
+        (Item::GLASS, 2, 4),
+        (Item::IRON_INGOT, 3, 6),
+        (Item::COPPER_INGOT, 2, 4),
+        (Item::LAMP, 1, 3),
+        (Item::COLLECTOR, 1, 1),
+    ],
+    [
+        (Item::COPPER_INGOT, 4, 8),
+        (Item::IRON_INGOT, 4, 8),
+        (Item::COAL, 4, 8),
+        (Item::GLASS, 2, 6),
+        (Item::BURNER, 1, 1),
+        (Item::CHEST, 1, 1),
+    ],
+    [
+        (Item::SCRAP, 4, 10),
+        (Item::GLASS, 3, 6),
+        (Item::SAND, 4, 8),
+        (Item::LAMP, 1, 2),
+        (Item::CRYSTAL, 1, 3),
+        (Item::COAL, 2, 4),
+    ],
+    [
+        (Item::COPPER_ORE, 6, 12),
+        (Item::IRON_ORE, 6, 12),
+        (Item::CRYSTAL, 2, 5),
+        (Item::COAL, 6, 12),
+        (Item::STONE, 6, 12),
+        (Item::IRON_INGOT, 2, 4),
+    ],
+    [
+        (Item::COPPER_INGOT, 3, 6),
+        (Item::CRYSTAL, 2, 5),
+        (Item::GLASS, 2, 4),
+        (Item::IRON_INGOT, 2, 4),
+        (Item::PHAROS, 1, 1),
+        (Item::COLLECTOR, 1, 1),
+    ],
+    [
+        (Item::COAL, 8, 16),
+        (Item::CRYSTAL, 1, 2),
+        (Item::IRON_INGOT, 3, 6),
+        (Item::GLASS, 2, 4),
+        (Item::BURNER, 1, 1),
+        (Item::LAMP, 1, 3),
+    ],
+    [
+        (Item::IRON_INGOT, 3, 6),
+        (Item::COPPER_INGOT, 3, 6),
+        (Item::GLASS, 2, 6),
+        (Item::CHEST, 1, 2),
+        (Item::COAL, 4, 8),
+        (Item::STONE, 4, 8),
+    ],
 ];
 
 /// Комната занимает столбцы cx ± half, стальной пол лежит в ряду floor.
@@ -457,9 +486,9 @@ fn loot(seed: i64, i: usize, role: usize) -> Vec<Stack> {
         })
         .collect();
     let mut rare = Rng::new((seed ^ RARE_SALT).wrapping_add(n * 104_729));
-    if f64::from(rare.randf()) < RARE_CHANCE {
+    if f64::from(rare.randf()) < ELYTRA_RUIN_CHANCE {
         items.push(Stack {
-            item: ELYTRA,
+            item: Item::ELYTRA,
             count: 1,
         });
     }

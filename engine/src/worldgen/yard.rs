@@ -2,6 +2,7 @@
 
 use super::lakes::Lake;
 use super::{Cell, Machine, Stack, World};
+use crate::catalog::Item;
 use crate::terrain::{tile::*, Biome};
 
 /// Рисунок сверху вниз из scripts/world/home_yard.gd. L — листва, T — кора, p — доски,
@@ -35,8 +36,13 @@ const ROWS: [&str; 23] = [
 /// Коды World.SHEATH_PLANK и SHEATH_HOLLOW.
 const PLANK: u8 = 2;
 const HOLLOW: u8 = 3;
-/// Яблоки, фейерверки, семечки и фонари из HomeYard.GIFTS.
-const GIFTS: [(u16, u16); 4] = [(56, 6), (79, 6), (61, 2), (24, 4)];
+/// HomeYard.GIFTS.
+const GIFTS: [(Item, u16); 4] = [
+    (Item::APPLE, 6),
+    (Item::FIREWORK, 6),
+    (Item::SEED_APPLE, 2),
+    (Item::LAMP, 4),
+];
 
 impl World {
     pub(super) fn place_yard(&mut self) {

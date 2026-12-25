@@ -220,7 +220,7 @@ fn machine(machine: &Machine) -> String {
         Machine::Chest(items) => {
             let items: Vec<_> = items
                 .iter()
-                .map(|stack| format!("{}×{}", stack.item, stack.count))
+                .map(|stack| format!("{}×{}", stack.item.0, stack.count))
                 .collect();
             format!("Chest {}", items.join(" "))
         }

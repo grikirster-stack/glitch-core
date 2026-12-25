@@ -2,6 +2,7 @@
 
 use super::hidden::{Place, HALF};
 use super::{Cell, Machine, Sign, Stack, World, CAMP, H, W};
+use crate::catalog::{balance::SKY_LOOT, Item};
 use crate::hash;
 use crate::rng::Rng;
 use crate::terrain::tile::*;
@@ -15,19 +16,6 @@ pub const PLACES: [&str; 4] = [
     "Смотровая вышка",
     "Воздушная почта",
 ];
-/// Balance.SKY_LOOT: слитки, стекло, кристаллы, уголь, коллектор, маяк, горелка и фейерверки.
-const LOOT: [(u16, i32, i32); 9] = [
-    (10, 2, 4),
-    (9, 2, 4),
-    (11, 2, 4),
-    (3, 3, 6),
-    (4, 4, 8),
-    (44, 1, 1),
-    (40, 1, 1),
-    (39, 1, 1),
-    (79, 3, 6),
-];
-const LENS: u16 = 47;
 
 /// Обломок воздушной почты над землёй. Нос слева открыт, к нему приходит лестница.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -83,18 +71,18 @@ impl World {
         }
         let mut rng = sky_rng(self.seed, 1);
         let kinds = rng.int(3, 6) as usize;
-        let mut pool = LOOT;
+        let mut pool = SKY_LOOT;
         rng.shuffle(&mut pool);
         let mut items: Vec<Stack> = pool[..kinds]
             .iter()
-            .map(|&(item, from, to)| Stack {
+            .map(|&(item, [from, to])| Stack {
                 item,
                 count: rng.int(from, to) as u16,
             })
             .collect();
         // Без линзы лестница в небо ни к чему, она лежит всегда.
         items.push(Stack {
-            item: LENS,
+            item: Item::LENS,
             count: 1,
         });
         self.place_machine(cache.chest, Machine::Chest(items));

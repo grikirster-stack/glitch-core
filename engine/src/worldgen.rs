@@ -30,6 +30,7 @@ pub use village::{Lamp, Liana, Lot, Village};
 pub use volcano::Volcano;
 pub use way::{Way, Well};
 
+use crate::catalog::Item;
 use crate::lore::Lore;
 use crate::rng::Rng;
 use crate::terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH};
@@ -71,8 +72,7 @@ impl Area {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Stack {
-    /// Номер IDs.I.
-    pub item: u16,
+    pub item: Item,
     pub count: u16,
 }
 

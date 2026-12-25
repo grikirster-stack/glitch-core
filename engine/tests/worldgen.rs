@@ -1,4 +1,5 @@
 //! Свойства готового мира из tools/scenarios. Полная сверка с Godot — verify_world.
+use mur_glitch_core::catalog::Item;
 use mur_glitch_core::lore::{Lore, ROLES};
 use mur_glitch_core::terrain::{tile::*, Biome, WIDTH};
 use mur_glitch_core::worldgen::house::Kind;
@@ -7,7 +8,6 @@ use std::collections::HashSet;
 use std::sync::OnceLock;
 
 const SEEDS: [i64; 4] = [31337, 4242, 12345, -5];
-const ELYTRA: u16 = 55;
 
 /// Общие для всех тестов миры, генератор в отладочной сборке небыстрый.
 fn worlds() -> &'static [World] {
@@ -69,7 +69,7 @@ fn caches_hold_three_to_six_kinds_and_a_rare_find() {
     for world in worlds() {
         for ruin in &world.ruins {
             let items = chest(world, ruin.chest);
-            let rare = items.iter().any(|s| s.item == ELYTRA);
+            let rare = items.iter().any(|s| s.item == Item::ELYTRA);
             let kinds: HashSet<_> = items.iter().map(|s| s.item).collect();
             assert_eq!(kinds.len(), items.len());
             assert!((3..=6).contains(&(kinds.len() - usize::from(rare))));
@@ -100,8 +100,10 @@ fn camp_is_flat_and_keeps_the_starting_kit() {
             },
         );
         let kit: Vec<_> = kit.iter().map(|s| (s.item, s.count)).collect();
-        // Фонари, уголь и Радужное ядро.
-        assert_eq!(kit, [(24, 3), (4, 8), (48, 1)]);
+        assert_eq!(
+            kit,
+            [(Item::LAMP, 3), (Item::COAL, 8), (Item::RAINBOW_CORE, 1)]
+        );
         let base = &world.terminals[7..];
         assert_eq!(base.iter().map(|t| t.chapter).collect::<Vec<_>>(), [0, 1]);
     }
@@ -272,7 +274,10 @@ fn sky_cache_always_holds_a_lens() {
         let cache = world.sky_cache.unwrap();
         assert!(solid(world.tile(cache.chest.x, cache.floor)));
         let items = chest(world, cache.chest);
-        assert_eq!(items.last().map(|s| (s.item, s.count)), Some((47, 1)));
+        assert_eq!(
+            items.last().map(|s| (s.item, s.count)),
+            Some((Item::LENS, 1))
+        );
         // Допрыгнуть нельзя, только достроиться.
         let ground = (cache.floor + 3..180).find(|&y| solid(world.tile(cache.left, y)));
         assert!(ground.unwrap() - cache.floor >= 9);
