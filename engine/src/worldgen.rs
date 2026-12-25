@@ -155,7 +155,19 @@ pub struct World {
 }
 
 impl World {
+    /// Мир, с которого началась игра. Он сам себе дом.
     pub fn generate(seed: i64, biome: Biome) -> Self {
+        Self::visit(seed, seed, biome)
+    }
+
+    /// Край, куда прилетели из дома с этим сидом. От дома здесь только Первая семёрка.
+    pub fn visit(home_seed: i64, seed: i64, biome: Biome) -> Self {
+        // Мурград — всегда дом.
+        let home_seed = if biome == Biome::Meadow {
+            seed
+        } else {
+            home_seed
+        };
         let Terrain {
             tiles,
             surface,
@@ -169,7 +181,7 @@ impl World {
             tiles,
             surface,
             tree_spots,
-            lore: Lore::generate(seed),
+            lore: Lore::generate(home_seed, seed),
             ruins: Vec::new(),
             terminals: Vec::new(),
             machines: Vec::new(),

@@ -288,7 +288,7 @@ fn sky_cache_always_holds_a_lens() {
 #[test]
 fn seven_cats_share_seven_workshops() {
     // На сиде 31337 идёт кампания. Имена сняты в Godot 4.7.2.
-    let lore = Lore::generate(31337);
+    let lore = Lore::generate(31337, 31337);
     assert_eq!(
         lore.crew.map(|cat| cat.full_name()),
         [
@@ -314,13 +314,33 @@ fn seven_cats_share_seven_workshops() {
         ]
     );
     for seed in 0..200 {
-        let lore = Lore::generate(seed);
+        let lore = Lore::generate(seed, seed);
         let owners: HashSet<_> = lore.ruin_owner.into_iter().collect();
         assert_eq!(owners.len(), ROLES.len());
         let cats: HashSet<_> = lore.crew.iter().map(|cat| cat.name).collect();
         assert_eq!(cats.len(), ROLES.len());
         assert_eq!(HashSet::from(lore.tunnels).len(), 4);
     }
+}
+
+#[test]
+fn the_seven_stay_the_same_in_every_land() {
+    let home = Lore::generate(31337, 31337);
+    let land = Lore::generate(31337, 4242);
+    assert_eq!(land.crew, home.crew);
+    assert_eq!(land.impostor, home.impostor);
+    // Хозяева мастерских, а с ними тайники — от сида края, какими и были.
+    assert_eq!(land.ruin_owner, Lore::generate(4242, 4242).ruin_owner);
+    // В названиях клички наших котиков, а не тех, что были бы у края своими.
+    let names: Vec<_> = home.crew.iter().map(|cat| cat.genitive()).collect();
+    let owned = land.ruins.iter().filter(|ruin| !ruin.contains('-'));
+    assert!(owned
+        .clone()
+        .all(|ruin| names.iter().any(|name| ruin.ends_with(name.as_str()))));
+    assert!(owned.count() > 0);
+    // Мурград — дом, откуда бы ни прилетели.
+    let meadow = World::visit(5, 4242, Biome::Meadow);
+    assert_eq!(meadow.lore.crew, Lore::generate(4242, 4242).crew);
 }
 
 #[test]
