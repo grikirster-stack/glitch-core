@@ -173,7 +173,7 @@ func _hero_at(at: Vector2) -> Player:
 
 
 ## Брызги склянки зелья в точке at: каждый герой не дальше Balance.PRANK_SPLASH px от неё
-## превращается (Player.splashed: уже превращённого брызги не берут).
+## заколдован (Player.splashed); уже превращённому зелье достаётся наполовину — смесь (ADR-029 § 24).
 func _splash(at: Vector2) -> void:
 	for p in _targets():
 		if Player.box_of(p).grow(Balance.PRANK_SPLASH).has_point(at) and (p as Player).splashed(potion, thrower):

@@ -27,6 +27,9 @@ extends SceneTree
 ##   с --climb белка держится за ствол, с --leap — летит с ели на соседнюю).
 ##   docs/img/shots/sand_lizard.png — песчаное зелье Костяного края (§ 22): ящерица-песчанка плывёт
 ##   сквозь песок, под ним в песчанике — окаменелые кости (--lizard; запуск с --biome=bones).
+##   docs/img/shots/potion_mix.png — смесь двух зелий (§ 24): герой — заколдованный тирекспингвин,
+##   плашка зовёт съесть «Расколдунчик», рядом друзья — мышкоулитка, саламандрокрот и другие (--mix).
+##   С --all — вся таблица: восемь тел на семь голов, для проверки рисунков глазами.
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -42,6 +45,7 @@ const OUT_BALL: String = "res://docs/img/shots/city_ball.png"
 const OUT_PRANK: String = "res://docs/img/shots/potion_flask.png"
 const OUT_SQUIRREL: String = "res://docs/img/shots/squirrel.png"
 const OUT_LIZARD: String = "res://docs/img/shots/sand_lizard.png"
+const OUT_MIX: String = "res://docs/img/shots/potion_mix.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -50,6 +54,8 @@ const SIDE_HOLE: int = 21
 const SIDE_LAVA: int = 18
 ## Озеро подо льдом — тоже за краем площадки лагеря (в Снегу).
 const SIDE_ICE: int = 18
+## Смеси зелий — правее дорожного указателя.
+const SIDE_MIX: int = 28
 
 var _elapsed: float = 0.0
 
@@ -94,6 +100,8 @@ func _run() -> void:
 	var prank: bool = false
 	var squirrel: bool = false
 	var lizard: bool = false
+	var mix: bool = false
+	var all: bool = false
 	var pose: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -116,6 +124,10 @@ func _run() -> void:
 			squirrel = true
 		elif a == "--lizard":
 			lizard = true
+		elif a == "--mix":
+			mix = true
+		elif a == "--all":
+			all = true
 		elif a == "--climb" or a == "--leap":
 			pose = a.substr(2)
 	if out == "":
@@ -128,6 +140,8 @@ func _run() -> void:
 			out = OUT_SQUIRREL
 		elif lizard:
 			out = OUT_LIZARD
+		elif mix:
+			out = OUT_MIX
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -149,7 +163,9 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	var side: int = SIDE_LAVA if lava or snail or ball or prank or lizard else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
+	var side: int = SIDE_LAVA if lava or snail or ball or prank or lizard or mix else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
+	if mix and not all:
+		side = SIDE_MIX
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
@@ -160,6 +176,8 @@ func _run() -> void:
 		await _squirrel_scene(world, player, zoom, pose)
 	elif lizard:
 		await _lizard_scene(world, player, here)
+	elif mix:
+		await _mix_scene(world, player, here, zoom, all)
 	elif snail:
 		await _snail_scene(world, player, here)
 	elif ball:
@@ -441,6 +459,75 @@ func _prank_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.queue_redraw()
 	root.get_node("UI").get("hud").call("clear_notes")
 	await _frames(30)
+
+
+## Смеси двух зелий (§ 24). Герой — тирекспингвин: его облили, плашка зовёт съесть «Расколдунчик»;
+## справа и слева — друзья-марионетки. all — вся таблица без героя:
+## строка — тело, столбец — голова.
+func _mix_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node, all: bool) -> void:
+	var mixes: GDScript = load("res://scripts/entities/potion_mix.gd")
+	if not all:
+		here.y -= 14   # над площадкой: позади только небо, дома и статуи кадр не загораживают
+	var rows: int = 8 if all else 1
+	var wide: int = 16 if all else 13
+	for row in rows:
+		var floor_y: int = here.y + 1 - row * 3
+		for dx in range(-wide, wide + 1):
+			for down in (1 if all else 8):
+				world.call("set_tile", here.x + dx, floor_y + down, IDs.T.STONE)
+			for up in range(1, 3 if row < rows - 1 else 7):
+				world.call("set_tile", here.x + dx, floor_y - up, IDs.T.AIR)
+	var feet: float = float((here.y + 1) * 16)
+	var mid: float = float(here.x * 16) + 8.0
+	if all:
+		zoom.set("target", 1.7)
+		zoom.set("current", 1.7)
+		zoom.call("_apply")
+		player.visible = false
+		for tag in 8:
+			var kind: int = tag + 1
+			var col: int = 0
+			for head in range(1, 9):
+				if head == kind:
+					continue
+				_mix_friend(kind, head, Vector2(mid + (float(col) - 3.0) * 64.0, feet - float(tag) * 48.0))
+				col += 1
+		player.global_position = Vector2(mid, feet - 11.0 - 168.0)
+	else:
+		zoom.set("target", 5.0)
+		zoom.set("current", 5.0)
+		zoom.call("_apply")
+		_mix_friend(mixes.SNAIL, mixes.MOUSE, Vector2(mid - 96.0, feet))
+		_mix_friend(mixes.MOLE, mixes.FIRE, Vector2(mid - 48.0, feet))
+		_mix_friend(mixes.BALL, mixes.SQUIRREL, Vector2(mid + 48.0, feet))
+		_mix_friend(mixes.TREX, mixes.ICE, Vector2(mid + 96.0, feet))
+		player.call("_become", mixes.ICE, 71.0)
+		player.call("_set_head", mixes.TREX)
+		player.set("prank_short", true)
+		player.set("cure_item", int(IDs.I.CLAY))
+		player.global_position = Vector2(mid, feet - (player.get("body") as Vector2).y * 0.5)
+		player.set("facing", 1)
+	player.set("vel", Vector2.ZERO)
+	player.set("on_ground", true)
+	player.set_physics_process(false)
+	player.queue_redraw()
+	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(30)
+
+
+## Марионетка-смесь ступнями в точке feet.
+func _mix_friend(kind: int, head: int, feet: Vector2) -> void:
+	var friend: Node2D = load("res://scripts/entities/player.gd").new()
+	friend.set("net_role", 3)
+	friend.set("look", 0x0142)   # Рыжик с бантиком
+	friend.set("facing", 1)
+	current_scene.add_child(friend)
+	friend.call("_become", kind, 60.0)
+	friend.call("_set_head", head)
+	friend.set("on_ground", true)
+	friend.global_position = feet - Vector2(0.0, (friend.get("body") as Vector2).y * 0.5)
+	friend.set_physics_process(false)
+	friend.queue_redraw()
 
 
 ## Белка (лесное зелье, § 21) у лагеря Ёлочного леса: стоит на лапе ели, мордочкой к соседней

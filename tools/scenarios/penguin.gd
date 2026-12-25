@@ -7,8 +7,8 @@ extends ScenarioBase
 ##    рецепт и зелье; книга рецептов и карточка зелья; старая книжка на полке — про ледяное;
 ##  * выпить: правая кнопка — пингвин на Balance.POTION_TIME секунд; плашка с зельем в лапе, на
 ##    телефоне его пьют; лапы работают, тело как у котика;
-##  * два превращения разом не бывает: второе ледяное, огненное, мышиное зелье и перо пингвин не
-##    берёт; саламандра ледяное не пьёт; мышка его не пьёт; птичка и мышка пингвином не станут;
+##  * второе такое же зелье и перо не берёт (другое зелье смешивается — сценарий potion_mix);
+##    птичка и мышка пингвином не станут;
 ##  * по камню ковыляет (Balance.PENGUIN_WALK_K шага котика); на снегу едет на пузе, как на
 ##    санках, — без санок в лапе, с горки быстрее бега; котик на том же снегу идёт пешком;
 ##  * пробивает лёд над озером, ныряет; под водой воздух не кончается, плашка считает секунды;
@@ -227,30 +227,22 @@ func _two_forms() -> void:
 	await _penguin_at(6)
 	var left: float = player.penguin_t
 	aim(player.global_position + Vector2(260.0, -60.0))
-	for id in [IDs.I.ICE_POTION, IDs.I.FIRE_POTION, IDs.I.MOUSE_POTION, IDs.I.FEATHER]:
-		_hand(int(id), 1)
-		UI.hud.clear_notes()
-		await _rmb()
-		ok("пингвин не берёт «%s»: вещь цела, он всё ещё пингвин, сказано почему" % DB.item_name(int(id)),
-				player.inv.count_of(int(id)) == 1 and player.is_penguin() and not player.is_salamander()
-				and not player.is_mouse() and not player.is_bird() and player.penguin_t < left
-				and note_has("два превращения разом не бывает"), _notes())
-		_take(int(id))
-	# Саламандра ледяное не пьёт.
-	player.penguin_reset()
-	player.salamander_begin()
+	# Второе такое же зелье смешивать не с чем; другое — смесь (сценарий potion_mix).
 	_hand(IDs.I.ICE_POTION, 1)
 	UI.hud.clear_notes()
 	await _rmb()
-	ok("саламандра ледяное зелье не пьёт и слышит почему", player.inv.count_of(IDs.I.ICE_POTION) == 1
-			and player.is_salamander() and not player.is_penguin() and note_has("два превращения разом не бывает"), _notes())
-	player.salamander_reset()
-	# Мышка: лапки малы — ледяное зелье не пьёт.
-	player.mouse_begin()
-	await _rmb()
-	ok("мышка ледяное зелье не пьёт: оно цело, мышка не стала пингвином", player.inv.count_of(IDs.I.ICE_POTION) == 1
-			and player.is_mouse() and not player.is_penguin())
+	ok("пингвин второе ледяное зелье не пьёт: оно цело, срок не начался заново, сказано почему",
+			player.inv.count_of(IDs.I.ICE_POTION) == 1 and player.is_penguin() and player.mix_head == 0
+			and player.penguin_t < left and note_has("Это зелье на тебе уже есть"), _notes())
 	_take(IDs.I.ICE_POTION)
+	_hand(IDs.I.FEATHER, 1)
+	UI.hud.clear_notes()
+	await _rmb()
+	ok("пингвин пером не взмахнёт: оно цело, сказано почему", player.inv.count_of(IDs.I.FEATHER) == 1
+			and not player.is_bird() and player.is_penguin() and note_has("Перо с зельем не смешать"), _notes())
+	_take(IDs.I.FEATHER)
+	player.penguin_reset()
+	player.mouse_begin()
 	player.penguin_begin()
 	var mouse_ice: bool = player.is_penguin()
 	player.mouse_reset()

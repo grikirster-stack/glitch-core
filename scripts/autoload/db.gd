@@ -732,7 +732,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.SAND_POTION, "Песчаное зелье", Color("#E2B866"), "potion", 10, "wave:lizard")   # i18n: таблица
 	# Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в пустую склянку. Бросают,
 	# как склянку воды (ПКМ — дугой в точку курсора); брызги превращают героя, которого задели,
-	# на Balance.PRANK_TIME секунд. Цвет — цвет зелья.
+	# пока он не съест «Расколдунчик» (или Balance.PRANK_TIME секунд). Цвет — цвет зелья.
 	_add_item_def(IDs.I.FLASK_MOUSE, "Мышиная склянка", Color("#B985F2"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_FIRE, "Огненная склянка", Color("#FF7A3A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_ICE, "Ледяная склянка", Color("#8FD8FF"), "flask_potion", 20, "throw:flask")   # i18n: таблица
@@ -769,6 +769,9 @@ func _build_item_defs() -> void:
 	# Экран (docs/logic.md): матрица 8×8 точек — буква, рисунок; рядом — одно большое табло.
 	_add_item_def(IDs.I.SCREEN, "Экран", Color("#3FBF7F"), "mixer", 99, "machine:Screen")   # i18n: таблица
 	_add_item_def(IDs.I.STATUE, "Памятник", Color("#E0A020"), "statue", 10, "machine:Statue")   # i18n: таблица
+	# «Расколдунчик» (ADR-029 § 24): леденец из породы под ногами. Делает его заколдованный склянкой;
+	# съел (ПКМ) — снова котик. Не заколдован — просто маленькое угощение.
+	_add_item_def(IDs.I.CURE_CANDY, "Расколдунчик", Color("#F29AD0"), "cookie", 30, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -804,7 +807,7 @@ func item_legacy(id: int) -> bool:
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
 const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0,
 		IDs.I.PIE: 50.0, IDs.I.EGG: 8.0, IDs.I.BREAD: 30.0, IDs.I.APPLE_PIE: 50.0, IDs.I.COOKIE: 15.0,
-		IDs.I.MILK: 10.0, IDs.I.PANCAKE: 20.0}
+		IDs.I.MILK: 10.0, IDs.I.PANCAKE: 20.0, IDs.I.CURE_CANDY: 5.0}
 
 
 func item_food(id: int) -> float:
@@ -1054,6 +1057,10 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SCREEN, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 2}, "hand", 0.0, "", "automation")
 	# Постамент памятника дешёвый: главное в памятнике — рыбки (Balance.STATUE_COST).
 	_recipe(IDs.I.STATUE, 1, {IDs.I.STONE: 8, IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "", "copper")
+	# «Расколдунчик» (ADR-029 § 24): четыре строки, видна одна и только заколдованному — та, чью породу
+	# игра выбрала для него (Player.cure_item).
+	for rock in PotionMix.CURES:
+		_recipe(IDs.I.CURE_CANDY, 1, {rock: Balance.CURE_PARTS}, "hand", 0.0, "", "cure")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -1097,6 +1104,9 @@ const REVEAL_ITEMS: Dictionary = {
 ## закрытое панель не рисует.
 func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	var out_id: int = int(r.get("out", -1))
+	if String(r.get("reveal", "")) == "cure":   # «Расколдунчик»: только заколдованному, из его породы
+		var hero: Node = who if who != null else Game.local_player
+		return hero != null and is_instance_valid(hero) and hero.cursed() and r["in"].has(hero.cure_item)
 	# Первый урожай открывает автоматизацию мастерской. Старые чертежи
 	# пресса также действуют, в том числе у вернувшегося игрока.
 	if out_id == IDs.I.PRESS and not Game.in_mission() and _seen_now(IDs.I.SPORE_FIBER, who):

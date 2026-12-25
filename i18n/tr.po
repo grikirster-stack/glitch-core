@@ -596,6 +596,10 @@ msgid "Раздатчик"
 msgstr "Dağıtıcı"
 
 #: scripts/autoload/db.gd
+msgid "Расколдунчик"
+msgstr "Büyü bozan kurabiye"
+
+#: scripts/autoload/db.gd
 msgid "Резиновый блок"
 msgstr "Kauçuk blok"
 
@@ -7183,6 +7187,10 @@ msgid "Брось в друга — брызги ненадолго превра
 msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre kertenkele yapar"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга: брызги заколдуют. Расколдуется — сделает и съест «Расколдунчик»"
+msgstr "Arkadaşına at: “Büyü bozan kurabiye” yapıp yiyene dek büyülü kalır"
+
+#: scripts/core/item_notes.gd
 msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
 msgstr "Gösterdiğin yere kavisle at: potaya nişan al. Top gibi zıplar ve tekmelenir"
 
@@ -7193,10 +7201,6 @@ msgstr "At ve tekmele: üstüne koş, altında zıpla ya da pati salla. Yanında
 #: scripts/core/item_notes.gd
 msgid "Брось на лаву издалека: склянка разобьётся, а лава застынет камнем"
 msgstr "Lava uzaktan at: şişe kırılır, lav da taşa döner"
-
-#: scripts/core/item_notes.gd
-msgid "Брось склянку в друга: брызги превратят того, кого заденут, на {prank_s} секунд"
-msgstr "Şişeyi arkadaşına fırlat: iksir kime sıçrarsa {prank_s} saniye dönüşür"
 
 #: scripts/core/item_notes.gd
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
@@ -7405,6 +7409,10 @@ msgstr "Üç renk birlikte beyaz olur. Karıştırıcının çıkışını çeki
 #: scripts/core/item_notes.gd
 msgid "Вставь в маяк (E с линзой в лапе) — маяк достанет дальше и ударит сильнее"
 msgstr "Deniz fenerine tak (patide mercekle E): fener daha uzağa ulaşır, sert vurur"
+
+#: scripts/core/item_notes.gd
+msgid "Вторая склянка с другим зельем смешает их: из двух зверей выйдет один смешной"
+msgstr "Başka iksirli ikinci şişe onları karıştırır: iki hayvandan komik bir tane çıkar"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
@@ -7963,6 +7971,10 @@ msgid "Не роняй: тебе скажут, сколько раз подря�
 msgstr "Düşürme: sana kaç kez art arda sektirdiğin söylenir. İkiniz — birbirinize paslaşın"
 
 #: scripts/core/item_notes.gd
+msgid "Не хочется искать — чары пройдут и сами: через {prank_s} секунд"
+msgstr "Aramak istemiyor musun? Büyü {prank_s} saniyede kendi geçer"
+
+#: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
 msgstr "Ninjanın büyüsünü iki yıldız bozar. Pati darbesiyle sekenden biri yeter"
 
@@ -7991,6 +8003,10 @@ msgid "Нужен работник-котик, за ходку — до {cart_lo
 msgstr "İşçi kedi gerek, seferde {cart_load} eşyaya kadar. Arabayı çevir — öbür yöne taşır"
 
 #: scripts/core/item_notes.gd
+msgid "Облили зельем — накопай то, что просит плашка внизу: оно лежит рядом"
+msgstr "Üstüne iksir mi sıçradı? Alttaki ipucunun istediğini kaz: hemen yakında"
+
+#: scripts/core/item_notes.gd
 msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
 msgstr "Atom patlamasının erimiş kenarında da obsidyen oluşur"
 
@@ -8005,6 +8021,10 @@ msgstr "Sana benzer: atölyede görünümünü ya da çizimlerini değiştir, he
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Top panyadan ve çemberden seker. Top gibi tekmele ve sektir; yanında E — al"
+
+#: scripts/core/item_notes.gd
+msgid "Открой рюкзак, сделай «Расколдунчик», возьми в лапу и съешь правой кнопкой"
+msgstr "Çantayı aç, “Büyü bozan kurabiye” yap, eline al ve sağ tıkla ye"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -8331,6 +8351,10 @@ msgid "Рецепт откроется, когда такой блок побы�
 msgstr "Bu blok bir kez çantana girince tarif açılır"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда тебя заколдуют склянкой зелья"
+msgstr "Tarif, bir iksir şişesiyle büyülendiğinde açılır"
+
+#: scripts/core/item_notes.gd
 msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
 msgstr "Tarifi fırın malzemeleri açar: buğday, yumurta ya da süt"
 
@@ -8397,10 +8421,6 @@ msgstr "Işık da yazabilir: iki renkli parıltı bir harf eder. Hangileri, penc
 #: scripts/core/item_notes.gd
 msgid "Сделай лапками: {what}{made}"
 msgstr "Patiyle yap: {what}{made}"
-
-#: scripts/core/item_notes.gd
-msgid "Себя брызги не берут, уже превращённого — тоже: тогда зелье пропадёт зря"
-msgstr "İksir seni ve zaten dönüşmüş olanı tutmaz: o zaman boşa gider"
 
 #: scripts/core/item_notes.gd
 msgid "Сзади тележки — сундук, откуда брать. Впереди по прямой (до {cart_reach} клеток) — куда везти"
@@ -8525,6 +8545,10 @@ msgstr "Ye — 50 sağlık verir, canlandırır. Elma ağacı olan yerde pişer"
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Ye — 50 sağlık verir. Turtadan sonra solucan daha çok taşır"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь, если тебя облили зельем, — и чары рассеются: снова станешь котиком"
+msgstr "Üstüne iksir sıçradıysa ye: büyü dağılır, yine kedi olursun"
 
 #: scripts/core/item_notes.gd
 msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
@@ -8789,6 +8813,10 @@ msgstr "Kar'ın kazanında bu dünyanın gizli tarifiyle pişir"
 #: scripts/core/item_notes.gd
 msgid "свари в котле по секретному рецепту этого мира"
 msgstr "kazanda bu dünyanın gizli tarifiyle pişir"
+
+#: scripts/core/item_notes.gd
+msgid "сделай лапками, когда тебя заколдуют склянкой"
+msgstr "bir şişeyle büyülenince patilerinle yap"
 
 #: scripts/core/item_notes.gd
 #: scripts/world/voyage.gd
@@ -10518,6 +10546,10 @@ msgid "Заряд стоит: подойди к нему — E подожжёт 
 msgstr "Patlayıcı yerinde: yanına git — E fitili yakar, sonra uzaklaş."
 
 #: scripts/entities/player.gd
+msgid "Здесь зелья не смешать: выберись на простор."
+msgstr "İksirler burada karışmaz: açıklığa çık."
+
+#: scripts/entities/player.gd
 msgid "Здесь хозяйство соседа по ярмарке."
 msgstr "Burası panayırdaki komşunun çiftliği."
 
@@ -10540,6 +10572,10 @@ msgstr "İksir bitti — yine kedisin."
 #: scripts/entities/player.gd
 msgid "Зелье кончилось, но котику тут тесно. Выберись на простор — и снова станешь котиком."
 msgstr "İksir bitti ama burası kedi için dar. Açığa çık — yine kedi olursun."
+
+#: scripts/entities/player.gd
+msgid "Зелья смешались — ты {form}! {gift}"
+msgstr "İksirler karıştı — {form} oldun! {gift}"
 
 #: scripts/entities/player.gd
 msgid "Канат натянут сам: %s (трос из рюкзака)"
@@ -10736,6 +10772,10 @@ msgid "Ням! %s: %s"
 msgstr "Nyam! %s: %s"
 
 #: scripts/entities/player.gd
+msgid "Ням! Чары рассеялись!"
+msgstr "Ham! Büyü bozuldu!"
+
+#: scripts/entities/player.gd
 msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
 msgstr "Yanmaz Bıyıklar: lav yarı yarıya az yakar. Yine de dışarı atla!"
 
@@ -10778,6 +10818,10 @@ msgstr "Tüy söndü — yine kedisin."
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик. Пёрышко опустит мягко."
 msgstr "Tüy söndü — yine kedisin. Tüy seni yumuşakça indirir."
+
+#: scripts/entities/player.gd
+msgid "Перо с зельем не смешать: сначала стань котиком."
+msgstr "Tüy iksirle karışmaz: önce yine kedi ol."
 
 #: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — и ни царапинки!"
@@ -10914,12 +10958,16 @@ msgid "Решётку ставят на вентиляцию."
 msgstr "Izgara havalandırmaya konur."
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "Şaka! {nick} iksir sıçrattı — {s} saniye boyunca {form} oldun!"
+msgid "Розыгрыш от {nick}: брызги зелья — и ты {form}!"
+msgstr "Şaka! {nick} iksir sıçrattı — {form} oldun!"
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "Şaka! İksir sıçradı — {s} saniye boyunca {form} oldun!"
+msgid "Розыгрыш от {nick}: зелья смешались — ты {form}! {gift}"
+msgstr "Şaka! {nick} iksirleri karıştırdı — {form} oldun! {gift}"
+
+#: scripts/entities/player.gd
+msgid "Розыгрыш: брызги зелья — и ты {form}!"
+msgstr "Şaka! İksir sıçradı — {form} oldun!"
 
 #: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
@@ -10970,8 +11018,8 @@ msgid "Склянку наполняют водой: наведи на воду.
 msgstr "Şişeye su doldurulur: suya nişan al."
 
 #: scripts/entities/player.gd
-msgid "Сначала пусть кончится зелье: два превращения разом не бывает."
-msgstr "Önce iksir bitsin: aynı anda iki dönüşüm olmaz."
+msgid "Сначала выберись из лавы: котику в ней горячо!"
+msgstr "Önce lavdan çık: kedi için çok sıcak!"
 
 #: scripts/entities/player.gd
 msgid "Сноуборд крутит сальто! "
@@ -11098,6 +11146,10 @@ msgid "Чертёж: %s"
 msgstr "Plan: %s"
 
 #: scripts/entities/player.gd
+msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"
+msgstr "Büyüyü bozmak için çantada “Büyü bozan kurabiye” yap ve ye. Gereken: {what} ×{n}. {s} sn sonra kendi geçer"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Чужой сундук. Метку базы ставит только хозяин."
 msgstr "Başkasının sandığı. Üs işaretini yalnızca sahibi koyar."
@@ -11117,6 +11169,10 @@ msgstr "Elytra! Zıplarken boşluğa bir daha bas — uçarsın. W — yukarı, 
 #: scripts/entities/player.gd
 msgid "Элитры! В прыжке нажми прыжок ещё раз — полетишь"
 msgstr "Elytra! Zıplarken zıplamaya bir daha bas — uçarsın"
+
+#: scripts/entities/player.gd
+msgid "Это зелье на тебе уже есть. Возьми другое — смешаются!"
+msgstr "Bu iksir zaten üstünde. Başkasını al — karışırlar!"
 
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — вырастить можно только свою"
@@ -11273,6 +11329,110 @@ msgstr "kertenkele"
 #: scripts/entities/player.gd
 msgid "−%d усталости"
 msgstr "−%d yorgunluk"
+
+#: scripts/entities/potion_mix.gd
+msgid "Видишь шишки и грибы издалека."
+msgstr "Kozalak ve mantarları uzaktan görürsün."
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт."
+msgstr "Lav seni yakmaz."
+
+#: scripts/entities/potion_mix.gd
+msgid "Падаешь мягко."
+msgstr "Yumuşak düşersin."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается."
+msgstr "Su altında havan bitmez."
+
+#: scripts/entities/potion_mix.gd
+msgid "Прыгаешь выше."
+msgstr "Daha yükseğe zıplarsın."
+
+#: scripts/entities/potion_mix.gd
+msgid "Тени тебя не замечают."
+msgstr "Gölgeler seni fark etmez."
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь кости. РРРЫ!"
+msgstr "Kemiklerin kokusunu alırsın. GRRR!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь руду сквозь камень."
+msgstr "Cevheri taşın içinden sezersin."
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "белка"
+msgstr "sincap"
+
+#: scripts/entities/potion_mix.gd
+msgid "белко"
+msgstr "sincap-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "крот"
+msgstr "köstebek"
+
+#: scripts/entities/potion_mix.gd
+msgid "крото"
+msgstr "köstebek-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мышка"
+msgstr "fare"
+
+#: scripts/entities/potion_mix.gd
+msgid "мышко"
+msgstr "fare-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мячик"
+msgstr "top"
+
+#: scripts/entities/potion_mix.gd
+msgid "мячико"
+msgstr "top-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "пингвин"
+msgstr "penguen"
+
+#: scripts/entities/potion_mix.gd
+msgid "пингвино"
+msgstr "penguen-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "саламандра"
+msgstr "semender"
+
+#: scripts/entities/potion_mix.gd
+msgid "саламандро"
+msgstr "semender-"
+
+#: scripts/entities/potion_mix.gd
+msgid "тирекс"
+msgstr "tireks-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "тирекс"
+msgstr "tireks"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "улитка"
+msgstr "salyangoz"
+
+#: scripts/entities/potion_mix.gd
+msgid "улитко"
+msgstr "salyangoz-"
 
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — выйти из котолёта"
@@ -17558,6 +17718,10 @@ msgid "Вернуться в редактор карты [C]"
 msgstr "Harita editörüne dön [C]"
 
 #: scripts/ui/hud.gd
+msgid "Возьми «Расколдунчик» в лапу и съешь! · {s} с"
+msgstr "“Büyü bozan kurabiye”yi eline al ve ye! · {s} sn"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Günün saati [T]: kendi akar → sabah → gündüz → gece"
 
@@ -17978,6 +18142,10 @@ msgid "Открой рюкзак (Tab)"
 msgstr "Çantayı aç (Tab)"
 
 #: scripts/ui/hud.gd
+msgid "Открой рюкзак и сделай «Расколдунчик»! · {s} с"
+msgstr "Çantayı aç ve “Büyü bozan kurabiye” yap! · {s} sn"
+
+#: scripts/ui/hud.gd
 msgid "Отсчёт идёт"
 msgstr "Geri sayım sürüyor"
 
@@ -18104,6 +18272,10 @@ msgstr "Sağ tık — plana göre koy: %s"
 #: scripts/ui/hud.gd
 msgid "ПКМ — съесть"
 msgstr "Sağ tık — ye"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — съесть «Расколдунчик» и стать котиком"
+msgstr "Sağ tık — “Büyü bozan kurabiye”yi ye ve yine kedi ol"
 
 #: scripts/ui/hud.gd
 msgid "ПЛЮХ"
@@ -18455,6 +18627,10 @@ msgid "Тапни — съесть"
 msgstr "Dokun — ye"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — съесть «Расколдунчик»"
+msgstr "Dokun — “Büyü bozan kurabiye”yi ye"
+
+#: scripts/ui/hud.gd
 msgid "Тень рядом! ЛКМ по ней — бить лапой"
 msgstr "Yakında gölge var! Tıkla: pati at"
 
@@ -18465,6 +18641,10 @@ msgstr "Halat: direkte [E] — halatı en yakın direğe ger"
 #: scripts/ui/hud.gd
 msgid "Трос: [E] у опоры — натянуть канат"
 msgstr "Halat: direkte [E] — halatı ger"
+
+#: scripts/ui/hud.gd
+msgid "Ты {form}! Ещё {s} с"
+msgstr "Sen {form} oldun! {s} sn kaldı"
 
 #: scripts/ui/hud.gd
 msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
@@ -18537,6 +18717,10 @@ msgstr "Solucan ışıktan korkar: feneri al, sağ tıkla koy"
 #: scripts/ui/hud.gd
 msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
 msgstr "Solucan ısırıyor: vurmak için tıkla. Ya da uzaklaş!"
+
+#: scripts/ui/hud.gd
+msgid "Чтобы расколдоваться, накопай: {what} {k}/{n} · {s} с"
+msgstr "Büyüyü bozmak için kaz: {what} {k}/{n} · {s} sn"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
@@ -23189,6 +23373,10 @@ msgstr "editör"
 #: scripts/ui/touch_controls.gd
 msgid "строить"
 msgstr "inşa"
+
+#: scripts/ui/touch_controls.gd
+msgid "съесть"
+msgstr "ye"
 
 #: scripts/ui/touch_controls.gd
 msgid "чат"

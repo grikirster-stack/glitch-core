@@ -224,6 +224,14 @@ const HINT_LIZARD_SAND: String = "Ты в песке: плыви. У повер�
 const HINT_LIZARD_SANDED: String = "Зелье кончилось — выбирайся из песка!"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
+## Заколдован склянкой (ADR-029 § 24): что сделать, чтобы снова стать котиком, — по шагам, и сколько
+## чарам осталось самим. Смесь зелий без чар: кто ты и сколько ещё.
+const HINT_CURE_DIG: String = "Чтобы расколдоваться, накопай: {what} {k}/{n} · {s} с"   # i18n: таблица
+const HINT_CURE_MAKE: String = "Открой рюкзак и сделай «Расколдунчик»! · {s} с"   # i18n: таблица
+const HINT_CURE_TAKE: String = "Возьми «Расколдунчик» в лапу и съешь! · {s} с"   # i18n: таблица
+const HINT_CURE_EAT: String = "ПКМ — съесть «Расколдунчик» и стать котиком"   # i18n: таблица
+const TOUCH_CURE_EAT: String = "Тапни — съесть «Расколдунчик»"   # i18n: таблица
+const HINT_MIX: String = "Ты {form}! Ещё {s} с"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -1386,13 +1394,13 @@ func _hint_for(_pos: Vector2) -> String:
 	if player.is_mouse():
 		if player.mouse_tight:
 			return tr(HINT_MOUSE_TIGHT)
-		return tr(HINT_MOUSE) % ceili(player.mouse_t)
+		return _form_line(tr(HINT_MOUSE) % ceili(player.mouse_t))
 	# Улитка (грибное зелье, ADR-029 § 17): лапок нет — плашка считает секунды.
 	if player.is_snail():
-		return tr(HINT_SNAIL) % ceili(player.snail_t)
+		return _form_line(tr(HINT_SNAIL) % ceili(player.snail_t))
 	# Мячик (городское зелье, § 18): лапок нет — плашка говорит, как скакать, и считает секунды.
 	if player.is_ball():
-		return tr(TOUCH_BALL_CAT if UI.touch_on else HINT_BALL_CAT) % ceili(player.ball_t)
+		return _form_line(tr(TOUCH_BALL_CAT if UI.touch_on else HINT_BALL_CAT) % ceili(player.ball_t))
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
 		var ih: String = player.house.interior.hint_at(player.global_position)
@@ -1434,19 +1442,20 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(HINT_CATCH) % tr(World.water_life.critter_name(ci))
 	# Пингвин в воде (ADR-029 § 15): сколько ещё; срок вышел — всплывать. На суше — обычные
 	# подсказки: лапы у него работают.
-	if aimed_m == null and player.is_penguin() and player.in_water():
+	if aimed_m == null and player.dives_free() and player.in_water():
 		if player.penguin_wet:
 			return tr(HINT_PENGUIN_WET)
-		return tr(HINT_PENGUIN) % ceili(player.penguin_t)
+		return _form_line(tr(HINT_PENGUIN) % ceili(player.penguin_t))
 	# Под водой — как плыть.
 	if aimed_m == null and player.head_in_water():
 		return tr(HINT_SWIM)
 	# Саламандра в лаве: сколько ещё; срок вышел — всплывать (на берегу — обычные подсказки:
 	# лапы у неё работают).
-	if aimed_m == null and player.is_salamander() and player.touches_lava():
-		if player.salamander_hot:
+	if aimed_m == null and player.lavaproof() and player.touches_lava():
+		# С головой саламандры (§ 24) превращение ждёт берега: счёт дошёл до нуля — всплывать.
+		if player.salamander_hot or player.form_left() <= Balance.MIX_LAVA_HOLD:
 			return tr(HINT_SALAMANDER_HOT)
-		return tr(HINT_SALAMANDER) % ceili(player.salamander_t)
+		return _form_line(tr(HINT_SALAMANDER) % ceili(player.salamander_t))
 	# Ящерица в песке (ADR-029 § 22) — так же: как плыть и сколько ещё, а срок вышел — выбираться.
 	# Это важнее сундука рядом: на сиде 2024 у песка стоит сундук руины, и закопанная ящерица с
 	# кончившимся зельем вместо «выбирайся» читала «[E] — открыть сундук».
@@ -1484,6 +1493,9 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(TOUCH_GRAVE_CARRY if UI.touch_on else HINT_GRAVE_CARRY)
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
+	# Заколдован склянкой (ADR-029 § 24): как расколдоваться — важнее того, что в лапе.
+	if player.cursed():
+		place = _curse_line()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
 	var tg: Dictionary = player.interact_target()
@@ -1531,7 +1543,10 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(TOUCH_LEDGE) if UI.touch_on else tr(HINT_LEDGE)
 		if place == "" and not player.on_ledge and player.ledge_lands < HINT_LEDGE_TIMES and player.under_ledge():
 			return tr(TOUCH_LEDGE_UP) if UI.touch_on else tr(HINT_LEDGE_UP)
-		# Крот (ADR-029 § 16): когда сказать больше нечего — сколько ещё он чует руду.
+		# Смесь зелий (§ 24): когда сказать больше нечего — кто ты и сколько ещё.
+		if place == "" and player.mix_head != 0:
+			return _form_line("")
+		# Крот (ADR-029 § 16): то же — сколько ещё он чует руду.
 		if place == "" and player.is_mole():
 			return tr(HINT_MOLE) % ceili(player.mole_t)
 		# Белка (§ 21): то же — как лезть на ёлку и сколько ещё.
@@ -1903,6 +1918,33 @@ func _pickup_line(m) -> String:
 			return tr(HINT_BURNER_FUEL_PICK)
 		return fuel + tr(HINT_PICKUP_TAIL)
 	return tr(HINT_PICKUP) % name
+
+
+## Плашка превращённого: заколдованному — как расколдоваться, смеси зелий — кто ты и сколько ещё
+## (ADR-029 § 24), остальным — own, строка своего зелья.
+func _form_line(own: String) -> String:
+	if player.cursed():
+		return _curse_line()
+	if player.mix_head == 0:
+		return own
+	return tr(HINT_MIX).format({"form": PotionMix.name_here(player.body_kind(), player.mix_head),
+			"s": ceili(player.form_left())})
+
+
+## Как расколдоваться — следующий шаг: накопать, сделать, взять в лапу, съесть.
+func _curse_line() -> String:
+	var left: int = ceili(player.form_left())
+	if player.cures_in_hand():
+		return tr(TOUCH_CURE_EAT) if UI.touch_on else tr(HINT_CURE_EAT)
+	if player.inv.count_of(IDs.I.CURE_CANDY) > 0:
+		return tr(HINT_CURE_TAKE).format({"s": left})
+	if player.cure_item == 0:   # слово хоста о породе ещё в пути
+		return ""
+	var have: int = player.inv.count_of(player.cure_item)
+	if have >= Balance.CURE_PARTS:
+		return tr(HINT_CURE_MAKE).format({"s": left})
+	return tr(HINT_CURE_DIG).format({"what": Tr.lower(tr(DB.item_name(player.cure_item))), "k": have,
+			"n": Balance.CURE_PARTS, "s": left})
 
 
 ## Предмет в руке ставится: куда тапнуть или кликнуть. Пустая рука — пусто.
@@ -2910,9 +2952,13 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 ## Предметы, рецепты которых карточка «Сейчас» зовёт сделать: сначала тот, что назван на ней
 ## («Сделай медный слиток»), затем то, ради чего он нужен, — доска склада или сундук у неё
 ## (Voyage.store_step), если в рюкзаке их ещё нет. Пусто — карточка молчит или ведёт к другому делу.
-## Их рецепты рюкзак показывает первыми и с пометкой «цель» (InventoryPanel).
+## Их рецепты рюкзак показывает первыми и с пометкой «цель» (InventoryPanel). Заколдованному раньше
+## всех — «Расколдунчик».
 func recipe_goals() -> Array:
 	var out: Array = []
+	# Заколдован склянкой (ADR-029 § 24): «Расколдунчик» — первой строкой рюкзака.
+	if player != null and is_instance_valid(player) and player.cursed() and player.cure_item != 0:
+		out.append(IDs.I.CURE_CANDY)
 	if card_text == "":
 		return out
 	if _card_recipe and card_icon > 0:
