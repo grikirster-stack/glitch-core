@@ -510,6 +510,21 @@ static func light_colors_text(kind: int) -> String:
 	return names[0] if names.size() == 1 else ""
 
 
+## Строка ателье в меню: сколько ниток света у котика и откуда они берутся. Стоит и у того,
+## кто цветка света ещё не видел: это цель, а не секрет.
+static func light_line(owned: int) -> String:
+	if light_count(owned) == 0:
+		return Tr.s("Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок.")
+	if light_count(owned) >= LIGHT_KINDS:
+		return Tr.s("Нитки света: все восемь — рисунок светится целиком и переливается.")
+	var names: PackedStringArray = PackedStringArray()
+	for kind in range(1, LIGHT_KINDS + 1):
+		if light_has(owned, kind):
+			names.append(light_name(kind))
+	return Tr.f("Нитки света: {n} из {all} — {names}.", {"n": names.size(), "all": LIGHT_KINDS,
+			"names": ", ".join(names)})
+
+
 # ------------------------------------------------------------------ БЛЕСТЯЩИЕ НИТКИ
 
 ## Бит блестящей нитки kind в маске (0 — такой нитки нет).

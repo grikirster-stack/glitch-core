@@ -1,5 +1,5 @@
 class_name Creative
-extends RefCounted
+extends CreativeSlots
 ## Мастерская — режим «креатив» (docs/adr/0011-workshop.md, этап М1). Владелец, 09.12.2026:
 ## «режим креатив, чтобы игрок мог создавать свою карту сам и проверял схемы — разные, как
 ## они работают». В мастерской всё есть и ничего не грозит:
@@ -9,11 +9,10 @@ extends RefCounted
 ##   * свои сохранения — названные слоты «Мастерская 1…3».
 ## С этапа М5 мастерская открывается редактором карты (MapEditor): котика на карте нет,
 ## блоки — из палитры (EditorPalette); прежний режим с котиком — «пройтись котиком».
-## Флаг режима — Game.creative (живёт в сохранении). Здесь — слоты, каталог, слова, игра на
-## карте (play_map) и возврат из неё в редактор (back_to_editor).
+## Флаг режима — Game.creative (живёт в сохранении). Здесь — каталог, слова, игра на карте
+## (play_map) и возврат из неё в редактор (back_to_editor). Слоты, холсты и номер мира — в
+## основе, CreativeSlots: их спрашивает меню, пока самой игры ещё нет.
 
-## Сколько мастерских в меню.
-const SLOTS: int = 3
 ## Один тап по строке каталога кладёт в рюкзак целую стопку, но не больше стольких.
 const BATCH: int = 99
 ## Служебные вещи: в каталог не идут.
@@ -98,18 +97,6 @@ const CLOCK_TIMES: Array[float] = [-1.0, 0.10, 0.42, 0.85]
 const CLOCK_NAMES: Array[String] = ["идёт само", "утро", "день", "ночь"]   # i18n: таблица
 
 
-## Холсты новой мастерской (этап М4): на каком мире она строится. «world» — обычный мир
-## сида; «flat» — ровная земля без холмов, пещер, руды и озёр, леса почти нет: чистый лист.
-## Лагерь, Мурград и то, что растёт у лагеря по сюжету (каучук, колоски, гнёзда), остаются на
-## обоих. Холст — файл мира (WorldPack) с настройками генератора; он живёт в сохранении, как
-## любой свой мир сервера.
-const CANVASES: Array[String] = ["world", "flat"]
-const CANVAS_NAMES: Dictionary = {"world": "обычный мир", "flat": "ровная площадка"}   # i18n: таблица
-# i18n: таблица
-const CANVAS_ABOUT: Dictionary = {
-	"world": "Холмы, пещеры, руда и деревья — как в игре.",
-	"flat": "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа.",
-}
 ## Название карты, в которую превращается мастерская («Играть на этой карте»): название
 ## сохранения — на языке игрока, как имя файла.
 const MAP_TITLE: String = "Моя карта"   # i18n: таблица
@@ -130,38 +117,6 @@ static func canvas_text(canvas: String, biome: String = Biomes.MEADOW) -> String
 			"ores": {"coal": 0.0, "copper": 0.0, "iron": 0.0, "crystal": 0.0, "scrap": 0.0, "sulfur": 0.0},
 			"plants": {"density": 0.0}},
 	})
-
-
-## Следующий холст по кругу (кнопка на экране «Мастерская»).
-static func next_canvas(canvas: String) -> String:
-	return CANVASES[(maxi(0, CANVASES.find(canvas)) + 1) % CANVASES.size()]
-
-
-## Номер мира новой мастерской (#1523): не длиннее пяти цифр — его легко запомнить и сказать
-## другу. Тот же номер и тот же край — тот же мир.
-const SEED_MAX: int = 99999
-
-
-## Случайный номер мира для новой мастерской.
-static func random_seed() -> int:
-	return randi_range(1, SEED_MAX)
-
-
-## Номер мира из строки меню: пусто — случайный; число — как есть; другой текст — по нему
-## (как «Номер мира» свободной игры: слово тоже даёт свой мир).
-static func seed_from(text: String) -> int:
-	var s: String = text.strip_edges()
-	if s == "":
-		return random_seed()
-	if s.is_valid_int() and int(s) >= 0:
-		return int(s)
-	return absi(hash(s))
-
-
-## Край новой мастерской — следующий по кругу (кнопка на экране «Мастерская»). Все восемь краёв:
-## в мастерской всё открыто, котолёт не нужен.
-static func next_biome(biome: String) -> String:
-	return Biomes.ORDER[(maxi(0, Biomes.ORDER.find(biome)) + 1) % Biomes.ORDER.size()]
 
 
 ## Край, в котором начинается мир по сессии меню: новая мастерская — выбранный край; мир из
@@ -276,34 +231,6 @@ static func back_to_editor() -> bool:
 	play_slot = ""
 	play_writes = -1
 	return true
-
-
-## Название мастерской k (1…SLOTS) — оно же название сохранения: его не переводят, иначе
-## на другом языке мастерская потеряла бы свой файл. Игроку показывают shown_title.
-static func title(k: int) -> String:
-	return "Мастерская %d" % clampi(k, 1, SLOTS)   # i18n: нет
-
-
-## Название мастерской k на языке игрока — для меню.
-static func shown_title(k: int) -> String:
-	return Tr.s("Мастерская %d") % clampi(k, 1, SLOTS)
-
-
-## Слот сохранения мастерской k: названный, как у «Сохранить как…».
-static func slot(k: int) -> String:
-	return Save.title_slot(title(k))
-
-
-## Сессия новой мастерской k для main.gd (формат Net.session). canvas — холст (CANVASES):
-## у обычного мира ключа нет. biome — край (#1523; у Мурграда ключа нет), number — номер мира
-## (−1 — случайный).
-static func session(k: int, canvas: String = "world", biome: String = Biomes.MEADOW, number: int = -1) -> Dictionary:
-	var s: Dictionary = {"mode": "single", "seed": maxi(-1, number), "hardcore": false, "creative": clampi(k, 1, SLOTS)}
-	if canvas != "world" and CANVASES.has(canvas):
-		s["canvas"] = canvas
-	if biome != Biomes.MEADOW and Biomes.is_known(biome):
-		s["biome"] = biome
-	return s
 
 
 ## Вещь есть в каталоге: настоящая, не снятая, не прокатная и не служебная.

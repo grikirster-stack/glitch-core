@@ -153,6 +153,11 @@ impl Look {
         &COATS[usize::from(self.0 & 15)]
     }
 
+    /// Главный цвет шёрстки. Им же повязаны бантики питомцев.
+    pub fn fur(self) -> Rgba {
+        self.coat().base
+    }
+
     fn head(self) -> Head {
         use Head::*;
         // Первые четыре номера — шлемы скафандра, теперь это те же головы котика.

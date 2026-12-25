@@ -5517,6 +5517,18 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "Out of thread: you need a spool"
 
 #: scripts/core/atelier.gd
+msgid "Нитки света: {n} из {all} — {names}."
+msgstr "Light threads: {n} of {all} — {names}."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
+msgstr "Light threads: all eight — the whole design glows and shimmers."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
+msgstr "Light threads: none yet. Grow a light flower — its petals will light up your design."
+
+#: scripts/core/atelier.gd
 msgid "Ниток хватает на все наряды и шапку"
 msgstr "You have enough thread for all outfits and the hat"
 
@@ -5847,7 +5859,7 @@ msgid "Котик: ушки"
 msgstr "Kitty: ears"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Красный"
 msgstr "Red"
 
@@ -5926,7 +5938,7 @@ msgid "Сиамка"
 msgstr "Siamese"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Синий"
 msgstr "Blue"
 
@@ -6639,10 +6651,6 @@ msgid "Край: {krai} · мир № {n}"
 msgstr "Land: {krai} · world No. {n}"
 
 #: scripts/core/creative.gd
-msgid "Мастерская %d"
-msgstr "Workshop %d"
-
-#: scripts/core/creative.gd
 msgid "Мастерская: всё есть и ничего не грозит."
 msgstr "Workshop: it's all here, and it's safe."
 
@@ -6675,10 +6683,6 @@ msgid "Редактор карты: выбери блок слева и рису
 msgstr "Map editor: pick a block on the left, draw."
 
 #: scripts/core/creative.gd
-msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
-msgstr "Flat land with no hills, caves or ore, and hardly any forest: build from a clean slate."
-
-#: scripts/core/creative.gd
 msgid "Ровная площадка"
 msgstr "Flat ground"
 
@@ -6689,10 +6693,6 @@ msgstr "Save the game (F5) — it stays in “Load”."
 #: scripts/core/creative.gd
 msgid "Сохрани игру — останется в «Загрузить»."
 msgstr "Save the game — it stays in “Load”."
-
-#: scripts/core/creative.gd
-msgid "Холмы, пещеры, руда и деревья — как в игре."
-msgstr "Hills, caves, ore and trees — just like in the game."
 
 #: scripts/core/creative.gd
 msgid "Холст мастерской: ровная земля без холмов, пещер и руды."
@@ -6719,14 +6719,6 @@ msgstr[0] "night"
 msgstr[1] "nights"
 
 #: scripts/core/creative.gd
-msgid "обычный мир"
-msgstr "regular world"
-
-#: scripts/core/creative.gd
-msgid "ровная площадка"
-msgstr "flat ground"
-
-#: scripts/core/creative.gd
 msgid "слишком много карт с названием «%s» — удали лишние в «Загрузить»"
 msgstr "too many maps named “%s” — delete some in “Load”"
 
@@ -6741,6 +6733,26 @@ msgstr "this game didn't start in the workshop"
 #: scripts/core/creative.gd
 msgid "это не мастерская"
 msgstr "this isn't the workshop"
+
+#: scripts/core/creative_slots.gd
+msgid "Мастерская %d"
+msgstr "Workshop %d"
+
+#: scripts/core/creative_slots.gd
+msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
+msgstr "Flat land with no hills, caves or ore, and hardly any forest: build from a clean slate."
+
+#: scripts/core/creative_slots.gd
+msgid "Холмы, пещеры, руда и деревья — как в игре."
+msgstr "Hills, caves, ore and trees — just like in the game."
+
+#: scripts/core/creative_slots.gd
+msgid "обычный мир"
+msgstr "regular world"
+
+#: scripts/core/creative_slots.gd
+msgid "ровная площадка"
+msgstr "flat ground"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -9042,18 +9054,6 @@ msgid "Нитки света вшивают в настоящей игре: ма
 msgstr "Light threads are sewn in a real game: the workshop does not touch your patch."
 
 #: scripts/core/light_threads.gd
-msgid "Нитки света: {n} из {all} — {names}."
-msgstr "Light threads: {n} of {all} — {names}."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
-msgstr "Light threads: all eight — the whole design glows and shimmers."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
-msgstr "Light threads: none yet. Grow a light flower — its petals will light up your design."
-
-#: scripts/core/light_threads.gd
 msgid "Ниток света: {n} из {all}."
 msgstr "Light threads: {n} of {all}."
 
@@ -9194,20 +9194,20 @@ msgid "раз в день встаёт на лапы после удара, ко
 msgstr "once a day, lands on its paws after a hit that would knock it out"
 
 #: scripts/core/phone_calls.gd
-msgid "Зов хозяйства"
-msgstr "Farm calls"
-
-#: scripts/core/phone_calls.gd
-msgid "Когда твоё дело ждёт тебя"
-msgstr "When a job you started is waiting for you"
-
-#: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда %s вернётся из рейсов?"
 msgstr "Shall we call you when %s is back from the trips?"
 
 #: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда раскроется следующий цветок света?"
 msgstr "Shall we call you when the next light flower opens?"
+
+#: scripts/core/phone_switch.gd
+msgid "Зов хозяйства"
+msgstr "Farm calls"
+
+#: scripts/core/phone_switch.gd
+msgid "Когда твоё дело ждёт тебя"
+msgstr "When a job you started is waiting for you"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -9233,11 +9233,6 @@ msgstr "A new land in the recipe book: {name}. Collected: {n} of {all}."
 msgid "КНИГА РЕЦЕПТОВ: %d ИЗ %d"
 msgstr "RECIPE BOOK: %d OF %d"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "%s_день_%d"
-msgstr "%s_day_%d"
-
 #: scripts/core/save.gd
 msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
 msgstr "A cable car has been built in the city: the gondola runs above the rooftops from the catcopter square."
@@ -9251,14 +9246,6 @@ msgid "Город котиков вырос: кварталы стоят у са
 msgstr "Cat City has grown: its blocks now stand right by the catcopter pad, and the town hall clock is ticking."
 
 #: scripts/core/save.gd
-msgid "Мир друга"
-msgstr "Friend's world"
-
-#: scripts/core/save.gd
-msgid "Прежний мир"
-msgstr "Previous world"
-
-#: scripts/core/save.gd
 msgid "Эта копия доступна только в одиночной игре."
 msgstr "This copy is only available in single-player."
 
@@ -9267,16 +9254,8 @@ msgid "в главе кампании сохранений нет — её мо�
 msgstr "a campaign chapter has no saves — you can restart it"
 
 #: scripts/core/save.gd
-msgid "в названии нужны буквы или цифры"
-msgstr "the name needs letters or numbers"
-
-#: scripts/core/save.gd
 msgid "в сети загрузка — из меню при создании игры"
 msgstr "online, you load from the menu when you create a game"
-
-#: scripts/core/save.gd
-msgid "введи название"
-msgstr "enter a name"
 
 #: scripts/core/save.gd
 msgid "версия файла %d, игра знает до %d"
@@ -9290,23 +9269,6 @@ msgstr "the game is over"
 msgid "котик отдыхает"
 msgstr "your kitty is resting"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "мир_%d_день_%d"
-msgstr "world_%d_day_%d"
-
-#: scripts/core/save.gd
-msgid "не открыть %s: %s"
-msgstr "can't open %s: %s"
-
-#: scripts/core/save.gd
-msgid "не переименовать %s"
-msgstr "can't rename %s"
-
-#: scripts/core/save.gd
-msgid "нет доступа к user://"
-msgstr "no access to user://"
-
 #: scripts/core/save.gd
 msgid "нет игрока"
 msgstr "no player"
@@ -9316,10 +9278,12 @@ msgid "путевой журнал автоматически сохраняет
 msgstr "the flight log saves each stage of the flight by itself"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сетка мира в файле повреждена"
 msgstr "the world grid in the file is damaged"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сохранения нет"
 msgstr "there is no save"
 
@@ -9328,30 +9292,68 @@ msgid "сохраняет хост"
 msgstr "the host saves"
 
 #: scripts/core/save.gd
-msgid "файл из более новой версии игры — обнови игру"
-msgstr "the file is from a newer version of the game — update the game"
-
-#: scripts/core/save.gd
 msgid "файл мира в сохранении: %s"
 msgstr "world file in the save: %s"
 
-#: scripts/core/save.gd
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "%s_день_%d"
+msgstr "%s_day_%d"
+
+#: scripts/core/save_files.gd
+msgid "Мир друга"
+msgstr "Friend's world"
+
+#: scripts/core/save_files.gd
+msgid "Прежний мир"
+msgstr "Previous world"
+
+#: scripts/core/save_files.gd
+msgid "в названии нужны буквы или цифры"
+msgstr "the name needs letters or numbers"
+
+#: scripts/core/save_files.gd
+msgid "введи название"
+msgstr "enter a name"
+
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "мир_%d_день_%d"
+msgstr "world_%d_day_%d"
+
+#: scripts/core/save_files.gd
+msgid "не открыть %s: %s"
+msgstr "can't open %s: %s"
+
+#: scripts/core/save_files.gd
+msgid "не переименовать %s"
+msgstr "can't rename %s"
+
+#: scripts/core/save_files.gd
+msgid "нет доступа к user://"
+msgstr "no access to user://"
+
+#: scripts/core/save_files.gd
+msgid "файл из более новой версии игры — обнови игру"
+msgstr "the file is from a newer version of the game — update the game"
+
+#: scripts/core/save_files.gd
 msgid "файл новее игры (версия %d)"
 msgstr "the file is newer than the game (version %d)"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл повреждён"
 msgstr "the file is damaged"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл слишком большой"
 msgstr "the file is too big"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл мира"
 msgstr "this isn't a world file"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл сохранения"
 msgstr "this isn't a save file"
 
@@ -17495,20 +17497,20 @@ msgstr "Some buildings and settings are left out."
 msgid "Эту работу по коду отправить нельзя. Измени её и попробуй ещё раз."
 msgstr "This work can't be shared by code. Change it and try again."
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
 msgstr "No screen glitch effects; shadows don't flicker"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Меньше глитча и мерцания: %s"
 msgstr "Less glitch and flicker: %s"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "да"
 msgstr "yes"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "нет"
 msgstr "no"
@@ -23791,6 +23793,26 @@ msgstr "you need two burners: the core mixes their beams"
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "next to the core or in line with it"
 
+#: scripts/world/beam_colors.gd
+msgid "Белый"
+msgstr "White"
+
+#: scripts/world/beam_colors.gd
+msgid "Голубой"
+msgstr "Cyan"
+
+#: scripts/world/beam_colors.gd
+msgid "Жёлтый"
+msgstr "Yellow"
+
+#: scripts/world/beam_colors.gd
+msgid "Зелёный"
+msgstr "Green"
+
+#: scripts/world/beam_colors.gd
+msgid "Пурпурный"
+msgstr "Magenta"
+
 #: scripts/world/beam_goal.gd
 msgid "«Строить» · тап по коллектору"
 msgstr "“Build” · tap the collector"
@@ -23850,26 +23872,6 @@ msgstr "Craft a collector"
 #: scripts/world/beam_goal.gd
 msgid "Убери крышу над коллектором"
 msgstr "Remove the roof above the collector"
-
-#: scripts/world/beams.gd
-msgid "Белый"
-msgstr "White"
-
-#: scripts/world/beams.gd
-msgid "Голубой"
-msgstr "Cyan"
-
-#: scripts/world/beams.gd
-msgid "Жёлтый"
-msgstr "Yellow"
-
-#: scripts/world/beams.gd
-msgid "Зелёный"
-msgstr "Green"
-
-#: scripts/world/beams.gd
-msgid "Пурпурный"
-msgstr "Magenta"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd

@@ -33,7 +33,7 @@ fn plant(kind: PlantKind, number: usize, biome: Biome) -> Plant {
 fn pictures(canvas: &Canvas) -> Vec<Rc<Image>> {
     let list = canvas.list.iter().filter_map(|draw| match draw {
         Draw::Picture { image, .. } => Some(image.clone()),
-        Draw::Rect(..) => None,
+        _ => None,
     });
     list.collect()
 }

@@ -73,7 +73,7 @@
 | Фантомы и угроза | `scripts/entities/phantom.gd`, `scripts/autoload/threat.gd` |
 | Игрок и вид героя | `scripts/entities/player.gd`, `scripts/core/avatar.gd` |
 | Интерфейс | `scripts/ui/`, `scripts/autoload/ui.gd` |
-| Сохранение и профиль | `scripts/core/save.gd`, `scripts/core/profile.gd` |
+| Сохранение и профиль | `scripts/core/save.gd`, `scripts/core/save_files.gd`, `scripts/core/profile.gd` |
 | Баланс | `scripts/core/balance.gd` (только константы) |
 | Сеть | `scripts/autoload/net.gd`, `scripts/net/` |
 | Тесты и инструменты | `tools/` |

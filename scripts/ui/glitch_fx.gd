@@ -1,5 +1,5 @@
 class_name GlitchFx
-extends CanvasLayer
+extends GlitchCalm
 ## Глитч по событию (ADR-003 V7, #108): короткие экранные эффекты — только сигнал угрозы.
 ##
 ## Концепт A: живой мир спокоен, глитч чужероден и появляется лишь вокруг угрозы
@@ -20,7 +20,7 @@ extends CanvasLayer
 ## сильное (PRIORITY).
 ##
 ## Доступность: настройка профиля «Меньше глитча и мерцания» (Profile.less_glitch,
-## user://profile.cfg; переключатель в меню — menu_toggle). Флаг — GlitchFx.calm: при
+## user://profile.cfg; переключатель в меню — GlitchCalm.menu_toggle). Флаг — GlitchFx.calm: при
 ## нём шейдер не включается вовсе, важные события (релей запущен, двойник раскрыт)
 ## дают спокойную вспышку — ровная полупрозрачная заливка, гаснет плавно, без мерцания.
 ## Тот же флаг читают фантомы: расслоение силуэта стоит на месте, а не мигает
@@ -66,11 +66,6 @@ const PRIORITY: Array[int] = [3, 1, 5, 4, 2, 0]
 const CALM_FLASH: Array[bool] = [true, false, true, false, false, false]
 const NAMES: Array[String] = ["relay_start", "relay_signal", "doppel_reveal", "doppel_strike",
 		"brownout", "vent"]
-
-## Меньше глитча и мерцания (доступность). Общий флаг: читают и фантомы.
-static var calm: bool = false
-## Флаг уже взят из профиля (меню или первый запуск сцены).
-static var _calm_known: bool = false
 
 var _rect: ColorRect = null
 var _mat: ShaderMaterial = null
@@ -327,33 +322,6 @@ func _on_screen(at: Vector2) -> bool:
 		return false
 	var p: Vector2 = get_viewport().get_canvas_transform() * at
 	return get_viewport().get_visible_rect().grow(SCREEN_MARGIN).has_point(p)
-
-
-# ------------------------------------------------------------------ НАСТРОЙКА
-
-## Переключатель «Меньше глитча и мерцания» для меню: настраивает данную кнопку
-## (её создаёт меню — в своей теме), пишет выбор в профиль и в GlitchFx.calm.
-static func menu_toggle(btn: Button, p: Profile, path: String) -> Button:
-	set_calm(p.less_glitch)
-	btn.toggle_mode = true
-	btn.button_pressed = p.less_glitch
-	btn.text = _toggle_text(p.less_glitch)
-	btn.tooltip_text = "Без экранных глитч-эффектов; тени не мерцают"
-	btn.toggled.connect(func(on: bool) -> void:
-			btn.text = _toggle_text(on)
-			p.less_glitch = on
-			p.save_to(path)
-			set_calm(on))
-	return btn
-
-
-static func _toggle_text(on: bool) -> String:
-	return Tr.s("Меньше глитча и мерцания: %s") % (Tr.s("да") if on else Tr.s("нет"))
-
-
-static func set_calm(on: bool) -> void:
-	calm = on
-	_calm_known = true
 
 
 # ------------------------------------------------------------------ ШЕЙДЕР

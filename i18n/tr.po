@@ -5517,6 +5517,18 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "İplik bitti: makara lazım"
 
 #: scripts/core/atelier.gd
+msgid "Нитки света: {n} из {all} — {names}."
+msgstr "Işık iplikleri: {n} / {all} — {names}."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
+msgstr "Işık iplikleri: sekizi de tamam — bütün desen parlıyor ve ışıldıyor."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
+msgstr "Işık iplikleri: henüz yok. Bir ışık çiçeği yetiştir — taç yaprakları deseni yakacak."
+
+#: scripts/core/atelier.gd
 msgid "Ниток хватает на все наряды и шапку"
 msgstr "İplik bütün kıyafetlere ve şapkaya yetiyor"
 
@@ -5847,7 +5859,7 @@ msgid "Котик: ушки"
 msgstr "Kedi: kulaklar"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Красный"
 msgstr "Kırmızı"
 
@@ -5926,7 +5938,7 @@ msgid "Сиамка"
 msgstr "Siyam"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Синий"
 msgstr "Mavi"
 
@@ -6639,10 +6651,6 @@ msgid "Край: {krai} · мир № {n}"
 msgstr "Diyar: {krai} · dünya no. {n}"
 
 #: scripts/core/creative.gd
-msgid "Мастерская %d"
-msgstr "Atölye %d"
-
-#: scripts/core/creative.gd
 msgid "Мастерская: всё есть и ничего не грозит."
 msgstr "Atölye: her şey var, tehlike yok."
 
@@ -6675,10 +6683,6 @@ msgid "Редактор карты: выбери блок слева и рису
 msgstr "Harita editörü: soldan bir blok seç ve çiz."
 
 #: scripts/core/creative.gd
-msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
-msgstr "Tepesiz, mağarasız, cevhersiz düz arazi, orman da neredeyse yok: sıfırdan inşa et."
-
-#: scripts/core/creative.gd
 msgid "Ровная площадка"
 msgstr "Düz arazi"
 
@@ -6689,10 +6693,6 @@ msgstr "Oyunu kaydet (F5) — “Yükle”de kalır."
 #: scripts/core/creative.gd
 msgid "Сохрани игру — останется в «Загрузить»."
 msgstr "Oyunu kaydet — “Yükle”de kalır."
-
-#: scripts/core/creative.gd
-msgid "Холмы, пещеры, руда и деревья — как в игре."
-msgstr "Tepeler, mağaralar, cevher ve ağaçlar — oyundaki gibi."
 
 #: scripts/core/creative.gd
 msgid "Холст мастерской: ровная земля без холмов, пещер и руды."
@@ -6719,14 +6719,6 @@ msgstr[0] "gece"
 msgstr[1] "gece"
 
 #: scripts/core/creative.gd
-msgid "обычный мир"
-msgstr "normal dünya"
-
-#: scripts/core/creative.gd
-msgid "ровная площадка"
-msgstr "düz arazi"
-
-#: scripts/core/creative.gd
 msgid "слишком много карт с названием «%s» — удали лишние в «Загрузить»"
 msgstr "“%s” adlı çok fazla harita var — “Yükle”de fazlalarını sil"
 
@@ -6741,6 +6733,26 @@ msgstr "bu oyun atölyeden başlamadı"
 #: scripts/core/creative.gd
 msgid "это не мастерская"
 msgstr "burası atölye değil"
+
+#: scripts/core/creative_slots.gd
+msgid "Мастерская %d"
+msgstr "Atölye %d"
+
+#: scripts/core/creative_slots.gd
+msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
+msgstr "Tepesiz, mağarasız, cevhersiz düz arazi, orman da neredeyse yok: sıfırdan inşa et."
+
+#: scripts/core/creative_slots.gd
+msgid "Холмы, пещеры, руда и деревья — как в игре."
+msgstr "Tepeler, mağaralar, cevher ve ağaçlar — oyundaki gibi."
+
+#: scripts/core/creative_slots.gd
+msgid "обычный мир"
+msgstr "normal dünya"
+
+#: scripts/core/creative_slots.gd
+msgid "ровная площадка"
+msgstr "düz arazi"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -9042,18 +9054,6 @@ msgid "Нитки света вшивают в настоящей игре: ма
 msgstr "Işık iplikleri gerçek oyunda dikilir: atölye armaya dokunmaz."
 
 #: scripts/core/light_threads.gd
-msgid "Нитки света: {n} из {all} — {names}."
-msgstr "Işık iplikleri: {n} / {all} — {names}."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
-msgstr "Işık iplikleri: sekizi de tamam — bütün desen parlıyor ve ışıldıyor."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
-msgstr "Işık iplikleri: henüz yok. Bir ışık çiçeği yetiştir — taç yaprakları deseni yakacak."
-
-#: scripts/core/light_threads.gd
 msgid "Ниток света: {n} из {all}."
 msgstr "Işık ipliği: {n} / {all}."
 
@@ -9194,20 +9194,20 @@ msgid "раз в день встаёт на лапы после удара, ко
 msgstr "günde bir kez, devirecek bir darbeden sonra ayağa kalkar"
 
 #: scripts/core/phone_calls.gd
-msgid "Зов хозяйства"
-msgstr "Çiftlik çağrısı"
-
-#: scripts/core/phone_calls.gd
-msgid "Когда твоё дело ждёт тебя"
-msgstr "Başlattığın bir iş seni beklediğinde"
-
-#: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда %s вернётся из рейсов?"
 msgstr "%s seferlerden dönünce seni çağıralım mı?"
 
 #: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда раскроется следующий цветок света?"
 msgstr "Bir sonraki ışık çiçeği açınca seni çağıralım mı?"
+
+#: scripts/core/phone_switch.gd
+msgid "Зов хозяйства"
+msgstr "Çiftlik çağrısı"
+
+#: scripts/core/phone_switch.gd
+msgid "Когда твоё дело ждёт тебя"
+msgstr "Başlattığın bir iş seni beklediğinde"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -9233,11 +9233,6 @@ msgstr "Tarif kitabında yeni diyar: {name}. Toplanan: {n} / {all}."
 msgid "КНИГА РЕЦЕПТОВ: %d ИЗ %d"
 msgstr "TARİF KİTABI: %d / %d"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "%s_день_%d"
-msgstr "%s_gun_%d"
-
 #: scripts/core/save.gd
 msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
 msgstr "Şehirde teleferik kuruldu: gondol kedikopter meydanından çatıların üstünde gider."
@@ -9251,14 +9246,6 @@ msgid "Город котиков вырос: кварталы стоят у са
 msgstr "Kedi Şehri büyüdü: mahalleler kedikopter pistinin dibinde, belediye binasının saati çalışıyor."
 
 #: scripts/core/save.gd
-msgid "Мир друга"
-msgstr "Arkadaşın dünyası"
-
-#: scripts/core/save.gd
-msgid "Прежний мир"
-msgstr "Eski oyun"
-
-#: scripts/core/save.gd
 msgid "Эта копия доступна только в одиночной игре."
 msgstr "Bu kopya yalnızca tek oyunculu modda kullanılabilir."
 
@@ -9267,16 +9254,8 @@ msgid "в главе кампании сохранений нет — её мо�
 msgstr "kampanya bölümünde kayıt yok — baştan başlanabilir"
 
 #: scripts/core/save.gd
-msgid "в названии нужны буквы или цифры"
-msgstr "adda harf ya da rakam olmalı"
-
-#: scripts/core/save.gd
 msgid "в сети загрузка — из меню при создании игры"
 msgstr "çevrimiçi oyunda yükleme — oyun kurulurken menüden"
-
-#: scripts/core/save.gd
-msgid "введи название"
-msgstr "bir ad yaz"
 
 #: scripts/core/save.gd
 msgid "версия файла %d, игра знает до %d"
@@ -9290,23 +9269,6 @@ msgstr "oyun bitti"
 msgid "котик отдыхает"
 msgstr "kedin dinleniyor"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "мир_%d_день_%d"
-msgstr "dunya_%d_gun_%d"
-
-#: scripts/core/save.gd
-msgid "не открыть %s: %s"
-msgstr "%s açılamadı: %s"
-
-#: scripts/core/save.gd
-msgid "не переименовать %s"
-msgstr "%s yeniden adlandırılamadı"
-
-#: scripts/core/save.gd
-msgid "нет доступа к user://"
-msgstr "user:// erişimi yok"
-
 #: scripts/core/save.gd
 msgid "нет игрока"
 msgstr "oyuncu yok"
@@ -9316,10 +9278,12 @@ msgid "путевой журнал автоматически сохраняет
 msgstr "seyir defteri yolculuğun aşamalarını kendi kaydeder"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сетка мира в файле повреждена"
 msgstr "dosyadaki dünya ızgarası bozuk"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сохранения нет"
 msgstr "kayıt yok"
 
@@ -9328,30 +9292,68 @@ msgid "сохраняет хост"
 msgstr "ev sahibi kaydeder"
 
 #: scripts/core/save.gd
-msgid "файл из более новой версии игры — обнови игру"
-msgstr "dosya oyunun daha yeni bir sürümünden — oyunu güncelle"
-
-#: scripts/core/save.gd
 msgid "файл мира в сохранении: %s"
 msgstr "kayıttaki dünya dosyası: %s"
 
-#: scripts/core/save.gd
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "%s_день_%d"
+msgstr "%s_gun_%d"
+
+#: scripts/core/save_files.gd
+msgid "Мир друга"
+msgstr "Arkadaşın dünyası"
+
+#: scripts/core/save_files.gd
+msgid "Прежний мир"
+msgstr "Eski oyun"
+
+#: scripts/core/save_files.gd
+msgid "в названии нужны буквы или цифры"
+msgstr "adda harf ya da rakam olmalı"
+
+#: scripts/core/save_files.gd
+msgid "введи название"
+msgstr "bir ad yaz"
+
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "мир_%d_день_%d"
+msgstr "dunya_%d_gun_%d"
+
+#: scripts/core/save_files.gd
+msgid "не открыть %s: %s"
+msgstr "%s açılamadı: %s"
+
+#: scripts/core/save_files.gd
+msgid "не переименовать %s"
+msgstr "%s yeniden adlandırılamadı"
+
+#: scripts/core/save_files.gd
+msgid "нет доступа к user://"
+msgstr "user:// erişimi yok"
+
+#: scripts/core/save_files.gd
+msgid "файл из более новой версии игры — обнови игру"
+msgstr "dosya oyunun daha yeni bir sürümünden — oyunu güncelle"
+
+#: scripts/core/save_files.gd
 msgid "файл новее игры (версия %d)"
 msgstr "dosya oyundan yeni (sürüm %d)"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл повреждён"
 msgstr "dosya bozuk"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл слишком большой"
 msgstr "dosya çok büyük"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл мира"
 msgstr "bu bir dünya dosyası değil"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл сохранения"
 msgstr "bu bir kayıt dosyası değil"
 
@@ -17495,20 +17497,20 @@ msgstr "Bazı yapılar ve ayarlar kopyalanmaz."
 msgid "Эту работу по коду отправить нельзя. Измени её и попробуй ещё раз."
 msgstr "Bu çalışma kodla paylaşılamaz. Değiştirip tekrar dene."
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
 msgstr "Ekranda glitch efekti yok; gölgeler titremez"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Меньше глитча и мерцания: %s"
 msgstr "Daha az glitch ve titreme: %s"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "да"
 msgstr "evet"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "нет"
 msgstr "hayır"
@@ -23791,6 +23793,26 @@ msgstr "iki yakıcı gerek: çekirdek ışınlarını karıştırır"
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "çekirdeğin yanına ya da aynı hizaya"
 
+#: scripts/world/beam_colors.gd
+msgid "Белый"
+msgstr "Beyaz"
+
+#: scripts/world/beam_colors.gd
+msgid "Голубой"
+msgstr "Turkuaz"
+
+#: scripts/world/beam_colors.gd
+msgid "Жёлтый"
+msgstr "Sarı"
+
+#: scripts/world/beam_colors.gd
+msgid "Зелёный"
+msgstr "Yeşil"
+
+#: scripts/world/beam_colors.gd
+msgid "Пурпурный"
+msgstr "Mor"
+
 #: scripts/world/beam_goal.gd
 msgid "«Строить» · тап по коллектору"
 msgstr "“İnşa” · toplayıcıya dokun"
@@ -23850,26 +23872,6 @@ msgstr "Toplayıcı yap"
 #: scripts/world/beam_goal.gd
 msgid "Убери крышу над коллектором"
 msgstr "Toplayıcının üstündeki çatıyı kaldır"
-
-#: scripts/world/beams.gd
-msgid "Белый"
-msgstr "Beyaz"
-
-#: scripts/world/beams.gd
-msgid "Голубой"
-msgstr "Turkuaz"
-
-#: scripts/world/beams.gd
-msgid "Жёлтый"
-msgstr "Sarı"
-
-#: scripts/world/beams.gd
-msgid "Зелёный"
-msgstr "Yeşil"
-
-#: scripts/world/beams.gd
-msgid "Пурпурный"
-msgstr "Mor"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd

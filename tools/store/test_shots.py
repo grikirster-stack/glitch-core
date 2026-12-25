@@ -65,8 +65,8 @@ class ViewTests(unittest.TestCase):
 
     def test_story_chapter_is_in_the_campaign(self):
         chapter = next(flag for flag in shots.VIEWS["story"][1] if flag.startswith("--mission="))[10:]
-        campaign = (shots.ROOT / "scripts" / "campaign" / "campaign.gd").read_text(encoding="utf-8")
-        chapters = re.search(r"const CHAPTERS: Array\[String\] = \[(.*?)\]", campaign).group(1)
+        listing = (shots.ROOT / "scripts" / "campaign" / "chapters.gd").read_text(encoding="utf-8")
+        chapters = re.search(r"const CHAPTERS: Array\[String\] = \[(.*?)\]", listing).group(1)
         self.assertIn(f'"{chapter}"', chapters)
 
     def test_game_runs_with_a_phone_sized_window_off_the_screen(self):

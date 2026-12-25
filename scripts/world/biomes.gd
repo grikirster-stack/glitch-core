@@ -142,12 +142,16 @@ static func cargo(b: String, route_open: bool, from: String = "") -> Dictionary:
 const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM,
 		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM, FOREST: IDs.I.SEED_SPRUCE, BONES: IDs.I.COCONUT}
 const FRUIT_PLANT: Dictionary = {IDs.I.CHERRY: "sakura", IDs.I.APPLE: "apple", IDs.I.COCONUT: "palm"}
+## Свой список растений мира сервера (plants.kinds): его ставит WorldPack, когда применяет файл
+## мира, и убирает, когда снимает. Пусто — растёт то, что положено краю. Сам Biomes файлов мира не
+## читает: он нужен и меню, а разбор файла мира тянет за собой всю игру (#1516).
+static var own_plants: Array = []
 
 
 static func local_item(b: String, id: int) -> int:
 	if not LOCAL_FRUIT.has(b) or not FRUIT_PLANT.has(id):
 		return id
-	if WorldPack.plant_kinds().has(String(FRUIT_PLANT[id])):
+	if own_plants.has(String(FRUIT_PLANT[id])):
 		return id
 	return int(LOCAL_FRUIT[b])
 
@@ -250,8 +254,7 @@ static func native_trees(b: String) -> bool:
 ## Растёт ли в краю каучуковое дерево (docs/rubber.md): в тёплых краях, где свои сакуры и
 ## яблони. В свой мир сервера с собственным списком растений — только если оно в нём названо.
 static func rubber_grows(b: String) -> bool:
-	var own: Array = WorldPack.plant_kinds()
-	return native_trees(b) and (own.is_empty() or own.has("rubber"))
+	return native_trees(b) and (own_plants.is_empty() or own_plants.has("rubber"))
 
 
 ## Нарисовать значок края b (MARKS) на холсте ci: at — левый верхний угол квадрата

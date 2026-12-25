@@ -3,7 +3,7 @@
 //! пальмы и домики, а мелочь, что меняется каждый кадр, рисуется сразу на холсте.
 
 use crate::{
-    canvas::{Canvas, Rect},
+    canvas::{Canvas, Draw, Rect},
     catalog::Rgba,
     math::{round, sqrt, Vec2},
 };
@@ -43,6 +43,31 @@ impl Image {
             .map_or(Rgba::rgb(0., 0., 0.).alpha(0.), |i| {
                 Rgba::from_bytes(self.pixels[i])
             })
+    }
+}
+
+impl Image {
+    /// Рисует команды, как видеокарта на прозрачном листе. Начало координат — в точке `origin`.
+    pub fn play(&mut self, list: &[Draw], origin: i32) {
+        let middle = |place: i32| (place - origin) as f32 + 0.5;
+        for draw in list {
+            for y in 0..self.height {
+                for x in 0..self.width {
+                    let Some(ink) = draw.ink(middle(x), middle(y)) else {
+                        continue;
+                    };
+                    // Ровно половину видеокарта округляет вниз, смешивает уже округлённое.
+                    let near = |part: f64| (part + 0.4999) as u32;
+                    let [r, g, b, a] =
+                        [ink.r, ink.g, ink.b, ink.a].map(|part| near(f64::from(part) * 255.));
+                    let under = &mut self.pixels[(y * self.width + x) as usize];
+                    for (under, part) in under.iter_mut().zip([r, g, b, 255]) {
+                        let sum = part * a + u32::from(*under) * (255 - a);
+                        *under = near(f64::from(sum) / 255.) as u8;
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -23,6 +23,11 @@ pub fn ints(list: &[i64]) -> u32 {
     finish(list.iter().fold(start, |h, &n| mix(h, int(n))))
 }
 
+/// hash(Vector2i(x, y)).
+pub fn vector2i(x: i32, y: i32) -> u32 {
+    finish([x as u32, y as u32].into_iter().fold(SEED, mix))
+}
+
 /// hash(Vector3i(x, y, z)). Из z Godot берёт младшие 32 бита, поэтому сид можно отдавать целиком.
 pub fn vector3i(x: i32, y: i32, z: i64) -> u32 {
     finish([x as u32, y as u32, z as u32].into_iter().fold(SEED, mix))

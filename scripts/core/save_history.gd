@@ -3,7 +3,7 @@ extends RefCounted
 ## История мира (#749): копии игры рядом с её основным файлом. По ним мир возвращают назад:
 ## меню «Загрузить» → «Автосохранения».
 ##
-## Запись истории — тот же файл мира, что уходит другу (Save.pack_bundle: основной слот и миры
+## Запись истории — тот же файл мира, что уходит другу (SaveFiles.pack_bundle: основной слот и миры
 ## биомов, куда летал котолёт), только лежит в папке игры: user://auto_<слот>.<ключ>.gcpk.
 ## Мир возвращается целиком. Вернуть один основной файл, а миры биомов оставить из «будущего»,
 ## значило бы раздвоить вещи, которые герой возил с собой.
@@ -15,7 +15,7 @@ extends RefCounted
 ## делится на STEP. Смена идёт четыре минуты: «пять последних» кончались бы через двадцать
 ## минут, а ошибку замечают позже.
 ## Сетевая игра и выделенный сервер истории не ведут: мир вселенной пишут процессы биомов.
-## В списке сохранений записей нет (Save.slots смотрит только save_*.sav). Тестовый прогон
+## В списке сохранений записей нет (SaveFiles.slots смотрит только save_*.sav). Тестовый прогон
 ## (TestEnv) видит и пишет только файлы своего процесса.
 
 const PREFIX: String = "auto_"
@@ -30,7 +30,7 @@ const STEP: int = 5
 const SPARSE: int = 3
 
 
-## Файл записи. В тестовом прогоне — с суффиксом процесса, как у слотов (Save.path_for).
+## Файл записи. В тестовом прогоне — с суффиксом процесса, как у слотов (SaveFiles.path_for).
 static func path_for(slot: String, key: String) -> String:
 	return "user://%s%s.%s%s.%s" % [PREFIX, slot, key, TestEnv.suffix(), EXT]
 
@@ -86,7 +86,7 @@ static func read(slot: String, key: String) -> Dictionary:
 		out["error"] = "записи нет"   # i18n: таблица — причину переводит меню
 		return out
 	out["time"] = int(FileAccess.get_modified_time(path))
-	var body: Dictionary = Save.unpack_bundle(FileAccess.get_file_as_bytes(path))
+	var body: Dictionary = SaveFiles.unpack_bundle(FileAccess.get_file_as_bytes(path))
 	if body.has("error"):
 		out["error"] = String(body["error"])
 		return out
@@ -107,7 +107,7 @@ static func list(slot: String) -> Array:
 		var info: Dictionary = {"copy": true, "slot": slot, "key": key, "kind": e["kind"], "day": e["day"],
 				"time": e["time"], "ok": false, "error": String(e["error"]), "seed": 0, "title": ""}
 		if bool(e["ok"]):
-			var world: Dictionary = Save.peek(e["main"])
+			var world: Dictionary = SaveFiles.peek(e["main"])
 			info["ok"] = bool(world["ok"])
 			info["error"] = String(world["error"])
 			if bool(world["ok"]):
@@ -127,14 +127,14 @@ static func list(slot: String) -> Array:
 ## Положить запись: основной файл слота и миры биомов, как они лежат на диске, под ключом
 ## вида kind и смены day. Запись с тем же ключом заменяется. main — байты основного файла,
 ## если они на руках (только что записаны): тогда файл не перечитывается. false — слота
-## нет или файл не записать (Save.last_error не трогаем: рассвет сам уже записан).
+## нет или файл не записать (SaveFiles.last_error не трогаем: рассвет сам уже записан).
 static func keep(slot: String, kind: String, day: int, main: PackedByteArray = PackedByteArray()) -> bool:
 	var key: String = key_for(kind, day)
 	if kind_of(key) == "" or slot == "":
 		return false
 	var at: int = int(Time.get_unix_time_from_system())
 	if main.is_empty():
-		var main_path: String = Save.path_for(slot)
+		var main_path: String = SaveFiles.path_for(slot)
 		if not FileAccess.file_exists(main_path):
 			return false
 		main = FileAccess.get_file_as_bytes(main_path)
@@ -142,9 +142,9 @@ static func keep(slot: String, kind: String, day: int, main: PackedByteArray = P
 	if main.is_empty():
 		return false
 	var parks: Dictionary = {}
-	for b in Save.park_biomes(slot):
-		parks[b] = FileAccess.get_file_as_bytes(Save.path_for("%s@%s" % [slot, b]))
-	var bytes: PackedByteArray = Save.pack_bundle("", main, parks, {"at": at, "day": maxi(day, 0), "kind": kind})
+	for b in SaveFiles.park_biomes(slot):
+		parks[b] = FileAccess.get_file_as_bytes(SaveFiles.path_for("%s@%s" % [slot, b]))
+	var bytes: PackedByteArray = SaveFiles.pack_bundle("", main, parks, {"at": at, "day": maxi(day, 0), "kind": kind})
 	return _write(path_for(slot, key), bytes)
 
 
@@ -233,29 +233,29 @@ static func restore(slot: String, key: String) -> Dictionary:
 		res["error"] = String(e["error"])
 		return res
 	var main: PackedByteArray = e["main"]
-	var why: String = Save.world_error(main)
+	var why: String = SaveFiles.world_error(main)
 	if why != "":
 		res["error"] = why
 		return res
 	var now: PackedByteArray = _slot_bytes(slot)
 	if not now.is_empty() and now != main and not has_state(slot, now):
 		_drop_kind(slot, UNDO)
-		keep(slot, UNDO, int(Save.peek(now)["day"]))
-	var err0: String = Save.last_error
-	if not Save._write_slot(slot, main):
-		res["error"] = Save.last_error
-		Save.last_error = err0
+		keep(slot, UNDO, int(SaveFiles.peek(now)["day"]))
+	var err0: String = SaveFiles.last_error
+	if not SaveFiles._write_slot(slot, main):
+		res["error"] = SaveFiles.last_error
+		SaveFiles.last_error = err0
 		return res
 	var parks: Dictionary = e["parks"]
-	for b in Save.park_biomes(slot):
+	for b in SaveFiles.park_biomes(slot):
 		if not parks.has(b):
-			Save.remove("%s@%s" % [slot, b])
+			SaveFiles.remove("%s@%s" % [slot, b])
 	for b in parks:
-		if not Save._write_slot("%s@%s" % [slot, b], parks[b]):
-			res["error"] = Save.last_error
-			Save.last_error = err0
+		if not SaveFiles._write_slot("%s@%s" % [slot, b], parks[b]):
+			res["error"] = SaveFiles.last_error
+			SaveFiles.last_error = err0
 			return res
-	Save.last_error = err0
+	SaveFiles.last_error = err0
 	res["ok"] = true
 	return res
 
@@ -298,7 +298,7 @@ static func copy(from: String, to: String) -> void:
 
 
 static func _slot_bytes(slot: String) -> PackedByteArray:
-	var path: String = Save.path_for(slot)
+	var path: String = SaveFiles.path_for(slot)
 	return FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
 
 
@@ -308,7 +308,7 @@ static func _drop_kind(slot: String, kind: String) -> void:
 			remove(slot, key)
 
 
-## Байты — в файл: через временный и переименование, как слот (Save._write_slot).
+## Байты — в файл: через временный и переименование, как слот (SaveFiles._write_slot).
 static func _write(path: String, bytes: PackedByteArray) -> bool:
 	var tmp: String = path + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)

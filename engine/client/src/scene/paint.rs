@@ -6,9 +6,10 @@ use mur_glitch_core::{
     art::{hollow, plank_wall, variant, Atlas, Picture, Style, SIZE, TEXTURES},
     canvas::{Draw, Rect},
     cat::{self, Look, Outfit},
-    catalog::{Rgba, Tile},
+    catalog::{Catalog, Machine, Rgba, Tile},
     flora::{self, Flora},
     hero,
+    machines::{self, Album, Pen},
     math::Vec2,
     pixels::Image,
     shadow,
@@ -19,17 +20,20 @@ use mur_glitch_core::{
 const CAT: Look = Look(0x0240);
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
+/// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
+const TALL: (i32, i32) = (56, 72);
 
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
 
-/// Картинки тайлов и растений. Рисуются кодом один раз на все края.
+/// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
     tiles: Atlas,
     /// Фоны клеток по их кодам: обшивка, дощатая стенка, дупло.
     backs: [Picture; 3],
     flora: Flora,
+    album: Album,
 }
 
 impl Gallery {
@@ -45,6 +49,7 @@ impl Gallery {
         Self {
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
+            album: Album::new(&tiles, &Catalog::new(Biome::Meadow)),
             tiles,
         }
     }
@@ -101,6 +106,26 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        let middle = |cell: i32| cell * SIZE + SIZE / 2;
+        let mut built: Vec<usize> = (0..world.buildings.len())
+            .filter(|&i| {
+                let cell = world.buildings[i].cell;
+                (left - TALL.0..left + FRAME.0 + TALL.0).contains(&middle(cell.x))
+                    && (top - SIZE..top + FRAME.1 + TALL.1).contains(&middle(cell.y))
+            })
+            .collect();
+        built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
+        let place = |i: usize| {
+            let cell = world.buildings[i].cell;
+            let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
+            ((cell.x, cell.y), at)
+        };
+        for &i in &built {
+            let (cell, at) = place(i);
+            sketch.move_to(at);
+            Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+        }
+        sketch.move_to(Vec2::default());
         let hero = &world.hero;
         let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
         shadow::draw(&mut sketch, &space, feet, hero.on_ground, shadow::CAT);
@@ -112,6 +137,13 @@ impl Scene {
             &self.gait.mood(),
             &Outfit::of(biome),
         );
+        for &i in &built {
+            if world.buildings[i].kind == Machine::CatBed {
+                let (cell, at) = place(i);
+                sketch.move_to(at);
+                Pen::new(&mut sketch, cell, time).cat_bed_front();
+            }
+        }
         self.sketch = sketch;
     }
 
@@ -230,6 +262,21 @@ impl Canvas<'_> {
                     from,
                     tint,
                 } => self.picture(image, *to, *from, bytes(*tint), corner),
+                _ => self.shape(draw, corner),
+            }
+        }
+    }
+
+    /// Линия, круг, треугольник: точку красим, если внутри её середина.
+    fn shape(&mut self, draw: &Draw, (left, top): (i32, i32)) {
+        let area = draw.bounds();
+        for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(FRAME.1) {
+            for u in edge(area.x, left).max(0)..edge(area.right(), left).min(FRAME.0) {
+                let middle = |place: i32| place as f32 + 0.5;
+                if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
+                    let [r, g, b, a] = bytes(ink);
+                    self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
+                }
             }
         }
     }

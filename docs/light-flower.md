@@ -262,8 +262,8 @@
 | `Burner.paper_ignite` | без хозяина догоревшая горелка берёт следующую единицу из топки и сундука вплотную |
 | `Away.light_lines`, `Away.preview` | строки карточки и обещание паузы |
 | `IDs.I.LIGHT_BUD`, `PETAL_R` … `PETAL_W` | предметы; лепесток — `LightBud.petal_of(маска цвета)` |
-| `LightThreads` | нитки света: цена, проверки и слова — почему нельзя (`denial`), вопрос (`ask_text`), слова хозяину новой нитки (`granted_text`), плашка (`hint`), строка после сбора лепестков (`harvest_note`), строка ателье (`menu_line`) |
-| `Atelier` | какие нитки что зажигают (`LIGHT_COLORS`, `lit_colors`), маска ниток в профиле (`read_light`, `grant_light`), свечение в полосках рисунка (`runs` с маской), рисование без затемнения (`draw`, `unlit`, `rainbow_color`) |
+| `LightThreads` | нитки света: цена, проверки и слова — почему нельзя (`denial`), вопрос (`ask_text`), слова хозяину новой нитки (`granted_text`), плашка (`hint`), строка после сбора лепестков (`harvest_note`) |
+| `Atelier` | какие нитки что зажигают (`LIGHT_COLORS`, `lit_colors`), маска ниток в профиле (`read_light`, `grant_light`), свечение в полосках рисунка (`runs` с маской), рисование без затемнения (`draw`, `unlit`, `rainbow_color`), строка про нитки в меню (`light_line`) |
 | `Player._thread_press`, `thread_granted` | правая кнопка с лепестками в лапе: спросить, списать лепестки, записать нитку; у героя клиента — событие `NetCodec.Ev.THREAD` его владельцу |
 | `Net.grant_light`, `NetPlayers._on_roster_changed` | бит нитки в списке игроков и переодевание героев без перезахода |
 | `tools/economy_audit.py`, § 7.18 | цена света по цветам и четыре метрики |
