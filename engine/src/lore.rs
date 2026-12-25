@@ -122,18 +122,24 @@ impl Place {
 }
 
 impl Lore {
-    /// Мир, где началась игра: и котики, и места — от его сида.
     pub fn generate(world_seed: i64) -> Self {
-        Self::abroad(world_seed, world_seed)
-    }
-
-    /// Чужой край: семёрка — из дома, места и хозяева мастерских — от сида края
-    /// (docs/adr/0039-answer-me.md).
-    pub fn abroad(home_seed: i64, land_seed: i64) -> Self {
-        let (crew, impostor) = seven(&mut Rng::new(home_seed ^ SALT));
-        let mut rng = Rng::new(land_seed ^ SALT);
-        // Места продолжают последовательность, поэтому семёрку края выбираем и здесь.
-        seven(&mut rng);
+        let mut rng = Rng::new(world_seed ^ SALT);
+        let mut signs = CALLSIGNS;
+        rng.shuffle(&mut signs);
+        let mut men = NAMES_M.to_vec();
+        let mut women = NAMES_F.to_vec();
+        let mut surnames = SURNAMES.to_vec();
+        let crew = signs.first_chunk::<7>().unwrap().map(|callsign| {
+            let female = rng.randf() < 0.5;
+            let names = if female { &mut women } else { &mut men };
+            Cat {
+                name: take(names, &mut rng),
+                surname: take(&mut surnames, &mut rng),
+                callsign,
+                female,
+            }
+        });
+        let impostor = rng.pick(crew.len());
 
         let adjective = CRYSTAL_ADJ[rng.pick(CRYSTAL_ADJ.len())];
         let noun = CRYSTAL_NOUN[rng.pick(CRYSTAL_NOUN.len())];
@@ -170,27 +176,6 @@ impl Lore {
             crystal: format!("{adjective} {noun}"),
         }
     }
-}
-
-/// Семь котиков и номер того, у кого есть двойник.
-fn seven(rng: &mut Rng) -> ([Cat; 7], usize) {
-    let mut signs = CALLSIGNS;
-    rng.shuffle(&mut signs);
-    let mut men = NAMES_M.to_vec();
-    let mut women = NAMES_F.to_vec();
-    let mut surnames = SURNAMES.to_vec();
-    let crew = signs.first_chunk::<7>().unwrap().map(|callsign| {
-        let female = rng.randf() < 0.5;
-        let names = if female { &mut women } else { &mut men };
-        Cat {
-            name: take(names, rng),
-            surname: take(&mut surnames, rng),
-            callsign,
-            female,
-        }
-    });
-    let impostor = rng.pick(crew.len());
-    (crew, impostor)
 }
 
 // Выбранное слово уходит из списка, остальные сохраняют порядок.

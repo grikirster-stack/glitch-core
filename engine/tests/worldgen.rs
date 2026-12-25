@@ -324,23 +324,6 @@ fn seven_cats_share_seven_workshops() {
 }
 
 #[test]
-fn seven_cats_stay_the_same_abroad() {
-    let home = Lore::generate(31337);
-    let land = Lore::generate(4242);
-    let abroad = Lore::abroad(31337, 4242);
-    assert_eq!(abroad.crew, home.crew);
-    assert_eq!(abroad.impostor, home.impostor);
-    assert_eq!(abroad.ruin_owner, land.ruin_owner);
-    assert_eq!(abroad.crystal, land.crystal);
-    // Где мастерская названа по хозяину, там кличка нашего котика, а не здешнего.
-    for (i, ruin) in abroad.ruins.iter().enumerate() {
-        let owner = home.crew[land.ruin_owner[i]].genitive();
-        let named = !land.ruins[i].contains('-');
-        assert_eq!(ruin.ends_with(&owner), named, "{ruin}");
-    }
-}
-
-#[test]
 fn far_coordinates_are_rock_and_sky() {
     let world = World::generate(4242, Biome::Meadow);
     assert_eq!(world.tile(-1, 20), BEDROCK);

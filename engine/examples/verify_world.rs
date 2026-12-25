@@ -1,5 +1,5 @@
 //! Сверка готовых миров со свежей выгрузкой tools/world_reference.gd.
-use mur_glitch_core::lore::{Lore, ROLES};
+use mur_glitch_core::lore::ROLES;
 use mur_glitch_core::terrain::{Biome, HEIGHT, WIDTH};
 use mur_glitch_core::worldgen::house::{Kind, Roof};
 use mur_glitch_core::worldgen::{sky, Area, Cell, Lot, Machine, Place, PlantKind, World};
@@ -367,7 +367,6 @@ fn main() -> io::Result<()> {
     let mut spent = Duration::ZERO;
     while !input.is_empty() {
         let seed = i64::from_le_bytes(read(&mut input)?);
-        let home = i64::from_le_bytes(read(&mut input)?);
         // Порядок биомов проверяем тоже, чтобы пропуск мира ронял CI.
         let biome = Biome::ALL[worlds % Biome::ALL.len()];
         assert_eq!(text(&mut input)?, biome.id());
@@ -377,9 +376,8 @@ fn main() -> io::Result<()> {
         let expected = text(&mut input)?;
 
         let start = Instant::now();
-        let mut world = World::generate(seed, biome);
+        let world = World::generate(seed, biome);
         spent += start.elapsed();
-        world.lore = Lore::abroad(home, seed);
         let mut same = true;
         for (field, godot, rust) in [
             ("высота", &surface[..], &world.surface[..]),
