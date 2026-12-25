@@ -5,14 +5,16 @@
 mod built;
 mod flora;
 mod ground;
+mod items;
 mod liquid;
 mod ore;
 pub mod pal;
 
-use crate::{catalog, catalog::Rgba, rng::Rng, terrain::wave};
+use crate::{catalog, catalog::Rgba, pixels::Image, rng::Rng, terrain::wave};
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use built::{hollow, plank_wall, Pattern, Style};
+pub use items::icon;
 
 /// Сторона тайла в пикселях.
 pub const SIZE: i32 = 16;
@@ -37,6 +39,8 @@ pub const LEFT: u8 = 8;
 const PAVED: usize = 5;
 const FOREST: usize = 6;
 const BONES: usize = 7;
+
+const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
 /// Действия над цветом с точностью Color из Godot.
 impl Rgba {
@@ -154,8 +158,27 @@ impl Picture {
         }
     }
 
+    fn alpha(&self, x: i32, y: i32) -> u8 {
+        self.0[(y * SIZE + x) as usize][3]
+    }
+
     fn empty(&self, x: i32, y: i32) -> bool {
-        self.0[(y * SIZE + x) as usize][3] < 128
+        self.alpha(x, y) < 128
+    }
+
+    /// Контур в одну точку вокруг нарисованного (`DB.outline_icon`).
+    fn outline(&mut self, color: Rgba) {
+        let drawn = self.clone();
+        let inside = |x: i32, y: i32| (0..SIZE).contains(&x) && (0..SIZE).contains(&y);
+        let solid = |x: i32, y: i32| inside(x, y) && !drawn.empty(x, y);
+        for y in 0..SIZE {
+            for x in 0..SIZE {
+                let beside = SIDES.iter().any(|(dx, dy)| solid(x + dx, y + dy));
+                if beside && drawn.alpha(x, y) <= 25 {
+                    self.set(x, y, color);
+                }
+            }
+        }
     }
 
     /// `Image.blend_rect` на всю клетку.
@@ -165,6 +188,16 @@ impl Picture {
                 let mixed = Rgba::from_bytes(over).over(Rgba::from_bytes(*under));
                 *under = mixed.bytes();
             }
+        }
+    }
+}
+
+impl From<&Picture> for Image {
+    fn from(picture: &Picture) -> Self {
+        Self {
+            width: SIZE,
+            height: SIZE,
+            pixels: picture.0.to_vec(),
         }
     }
 }

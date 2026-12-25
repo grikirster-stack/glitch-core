@@ -1,7 +1,7 @@
-//! Сверка картинок тайлов с Godot по свежей выгрузке tools/art_reference.gd.
+//! Сверка картинок тайлов и значков с Godot по свежей выгрузке tools/art_reference.gd.
 use mur_glitch_core::{
-    art::{hollow, plank_wall, Atlas, Pattern, Picture, Style, SIZE, TILES, VARIANTS},
-    catalog::{Catalog, Rgba},
+    art::{hollow, icon, plank_wall, Atlas, Pattern, Picture, Style, SIZE, TILES, VARIANTS},
+    catalog::{Catalog, Item, Rgba, Tile},
     cells::Cells,
     terrain::{Biome, HEIGHT, WIDTH},
     view::View,
@@ -84,6 +84,16 @@ fn main() {
     assert!(same(&mut input, &plank_wall(), "дощатая стенка"));
     assert!(same(&mut input, &hollow(), "дупло"));
 
+    let catalog = Catalog::new(Biome::Meadow);
+    let icons = input.u16();
+    let wrong = (0..icons).filter(|_| {
+        let item = Item(input.u16());
+        let def = catalog.item(item);
+        let icon = icon(&atlas, item, def).unwrap_or_else(|| panic!("нет значка: {}", def.name));
+        !same(&mut input, &icon, def.name)
+    });
+    assert_eq!(wrong.count(), 0, "значков с расхождением");
+
     let mut shown = 0;
     for biome in Biome::ALL {
         let surface: [u8; WIDTH] = input.bytes(WIDTH).try_into().unwrap();
@@ -127,9 +137,12 @@ fn main() {
             pattern: PATTERNS[usize::from(input.bytes(1)[0])],
         });
         let atlas = Atlas::new(&styles);
-        for (k, style) in styles.iter().enumerate() {
-            let tile = &atlas.tiles[usize::from(atlas.slot(36 + k as u8, 0))];
+        for (k, style) in (0..).zip(&styles) {
+            let tile = &atlas.tiles[usize::from(atlas.slot(Tile::CUSTOM_0.0 + k, 0))];
             assert!(same(&mut input, tile, &format!("свой блок {style:?}")));
+            let item = Item(Item::CUSTOM_0.0 + u16::from(k));
+            let icon = icon(&atlas, item, catalog.item(item)).unwrap();
+            assert!(same(&mut input, &icon, &format!("его значок {style:?}")));
         }
     }
     assert!(input.0.is_empty(), "в конце эталона остались данные");
@@ -138,6 +151,7 @@ fn main() {
         atlas.tiles.len(),
         TILES * VARIANTS
     );
+    println!("Значков предметов — {icons}");
     println!(
         "Атлас на Rust рисуется за {:.0} мс",
         spent.as_secs_f64() * 1e3
