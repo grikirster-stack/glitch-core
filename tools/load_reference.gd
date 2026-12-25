@@ -1,0 +1,463 @@
+extends SceneTree
+## Эталон ADR-037: мир из сохранения целиком. Игра строит мир и живёт в нём: копает, льёт воду,
+## ставит все постройки, сажает, бросает вещи. Потом пишет файл и открывает его своим Save.apply.
+## В engine/target/load.bin — сами файлы и то, что вышло после загрузки. Те же файлы открывает
+## engine/examples/verify_load.rs.
+##
+##     python3 -B tools/ci_tool.py res://tools/load_reference.gd --quit-after 2
+
+const OUTPUT := "res://engine/target/load.bin"
+const SEEDS := [31337, 4242, 12345]
+const FRAME := 1.0 / 60.0
+const TILES: Array[int] = [IDs.T.AIR, IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.SAND, IDs.T.GLASS, IDs.T.LOG, IDs.T.DOOR,
+	IDs.T.DOOR_OPEN, IDs.T.STEEL_WALL, IDs.T.ICE, IDs.T.WATER, IDs.T.LAVA, IDs.T.LIGHT_CRYSTAL]
+## Из чего складываются схемы. Чаще всего — источники и оптика.
+const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector", "Mirror", "Mirror", "Prism", "Mixer",
+	"ColorGlass", "Shutter", "Lever", "Button", "Blinker", "Delay", "Delay", "Latch", "Latch", "Counter", "Counter",
+	"Neuron", "Accumulator", "SignalLamp", "Piano", "Dispenser", "Launcher"]
+const FLAMES := [1, 2, 4, 7]
+const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
+const NICKS: Array[String] = ["Мурзик", "Tom 7", ""]
+
+var _world: Node
+var _game: Node
+var _save: GDScript
+var _machines: GDScript
+var _items: GDScript
+var _hero: Node2D
+var _rng := RandomNumberGenerator.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	# Классы игры обращаются к автозагрузкам: в режиме --script они есть только сейчас.
+	_world = root.get_node("World")
+	_game = root.get_node("Game")
+	_save = load("res://scripts/core/save.gd")
+	_machines = load("res://scripts/machines/machine_base.gd")
+	_items = load("res://scripts/entities/item_entity.gd")
+	_world.blind = true
+	_hero = load("res://scripts/entities/player.gd").new()
+	root.add_child(_hero)
+	_hero.set_physics_process(false)
+	_game.player = _hero
+	_game.local_player = _hero
+	var files: Array = []
+	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
+	for i in biomes.size():
+		files.append(_live(SEEDS[i % SEEDS.size()], biomes[i], -1))
+	# Деревня стоит не там, где её теперь ставит генератор: миру больше месяца.
+	for i in 4:
+		files.append(_live(SEEDS[1 + i % 2], ["meadow", "snow", "hell", "forest"][i], i))
+	var cases: Array = []
+	for file: PackedByteArray in files:
+		var data: Dictionary = _save.decode(file)
+		_save.title = data.get("title", "")
+		if not _save.apply(data):
+			printerr("Игра не открыла свой файл: ", _save.last_error)
+			quit(1)
+			return
+		cases.append(_describe(file))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
+	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
+	if out == null:
+		printerr("Не удалось создать ", OUTPUT)
+		quit(1)
+		return
+	out.store_buffer(var_to_bytes(cases))
+	var ok := out.get_error() == OK
+	out.close()
+	print("Миры из файлов — %d в %s" % [cases.size(), OUTPUT])
+	quit(0 if ok else 1)
+
+
+# ------------------------------------------------------------------ ЖИЗНЬ МИРА
+
+## Построить мир, прожить в нём и записать. shift ≥ 0 — увести деревню на другое место.
+func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
+	_rng.seed = seed_value + biome.hash() + shift
+	_world.biome = biome
+	_world.village_force = -1
+	if shift >= 0:
+		_world.world_seed = seed_value
+		_world.village_force = (_world._pick_village_mode() + 1 + shift % 2) % 3
+	_save._clear_world_nodes()
+	_world.generate(seed_value)
+	_world.village_force = -1
+	_game.time_of_day = _rng.randf()
+	_game.day_number = _rng.randi_range(1, 90)
+	_game.game_time = _rng.randf_range(0.0, 40000.0)
+	_terrain()
+	_buildings()
+	_plants()
+	_loot()
+	_pose()
+	# Схемы прожили несколько секунд: по проводам бежит свет, вода ещё течёт.
+	for frame in 90:
+		_game.game_time += FRAME
+		if frame % 3 == 0:
+			_world._fluid_tick()
+		_world.beams.clock(_game.game_time)
+		if _world.beams.dirty:
+			_world.beams.rebuild()
+			_world.update_light_doors()
+	_save.title = ["", "Замок у синего озера"][_rng.randi_range(0, 1)]
+	return _save.encode(_save.gather())
+
+
+func _somewhere() -> Vector2i:
+	return Vector2i(_rng.randi_range(4, _world.W - 5), _rng.randi_range(4, _world.H - 6))
+
+
+## Свободная клетка в небе над рельефом.
+func _aloft() -> Vector2i:
+	while true:
+		var x: int = _rng.randi_range(6, _world.W - 7)
+		var c := Vector2i(x, _rng.randi_range(2, maxi(3, _world.surface[x] - 3)))
+		if _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c):
+			return c
+	return Vector2i.ZERO
+
+
+func _terrain() -> void:
+	for i in 500:
+		var c := _somewhere()
+		if _world.get_tile_v(c) != IDs.T.BEDROCK:
+			_world.set_tile(c.x, c.y, TILES[_rng.randi_range(0, TILES.size() - 1)])
+	for i in 12:
+		_world.pour_fluid(_aloft(), _rng.randi_range(4, 60))
+	for i in 200:
+		_world.set_sheath(_somewhere(), _rng.randi_range(0, 3))
+	var cut: Dictionary[int, int] = {}
+	for i in 40:
+		cut[_rng.randi_range(0, _world.W - 1)] = _rng.randi_range(20, 120)
+	_world.cut_sky(cut)
+	var seen: PackedByteArray = _world.explored
+	for i in 30:
+		var at := _somewhere()
+		for y in range(at.y, mini(at.y + 12, _world.H)):
+			for x in range(at.x, mini(at.x + 20, _world.W)):
+				seen[y * _world.W + x] = 1
+	_world.explored = seen
+
+
+func _buildings() -> void:
+	var kinds: Array[String] = ["Pylon", "Scoreboard", "SkiRental"]
+	for def: Dictionary in root.get_node("DB").item_defs.values():
+		var place := String(def.get("place", ""))
+		if place.begins_with("machine:"):
+			kinds.append(place.trim_prefix("machine:"))
+	for kind in kinds:
+		_build(kind, _aloft())
+	# Тесная схема высоко в небе: постройки светят друг в друга и открывают двери.
+	for number in 3:
+		var corner := Vector2i(60 + 180 * number + _rng.randi_range(0, 60), 3)
+		for i in 24:
+			var c := corner + Vector2i(_rng.randi_range(0, 23), _rng.randi_range(0, 9))
+			_world.set_tile(c.x, c.y, [IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN, IDs.T.GLASS][_rng.randi_range(0, 2)])
+		for i in 70:
+			_build(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)],
+					corner + Vector2i(_rng.randi_range(0, 23), _rng.randi_range(0, 9)))
+	# В одних мирах небесный сундук уже забрали, в других он на месте.
+	var sky: Vector2i = _world.sky_cache.get("cell", Vector2i(-1, -1))
+	if _world.machines.has(sky) and _rng.randi_range(0, 1) == 0:
+		var chest: Node = _world.machines[sky]
+		_world.machines.erase(sky)
+		chest.free()
+
+
+func _build(kind: String, c: Vector2i) -> void:
+	if not _machines.place_machine(kind, c):
+		return
+	var m: Node = _world.machines[c]
+	m.dir = _rng.randi_range(0, m.turn_steps - 1) if m.can_turn else 0
+	m.max_hp = 100.0 + _rng.randi_range(0, 3) * 50.0
+	m.hp = m.max_hp * _rng.randf()
+	m.progress = _rng.randf()
+	m.work_time = _rng.randf_range(0.0, 900.0)
+	m.permanent = _rng.randf() < 0.1
+	m.turn_free = m.permanent and _rng.randf() < 0.5
+	m.placed_by = _rng.randi() if _rng.randf() < 0.3 else 0
+	m.raid_stopped = _rng.randf() < 0.1
+	if _rng.randf() < 0.2:
+		m._output = {_thing(): _rng.randi_range(1, 9)}
+	if m is Object and "slots" in m:
+		for i in _rng.randi_range(0, m.slots.size()):
+			m.slots[_rng.randi_range(0, m.slots.size() - 1)] = _stack()
+		m.owner_uid = _rng.randi() if _rng.randf() < 0.5 else -1
+		m.stash = _rng.randf() < 0.3
+		if m.owner_uid >= 0:
+			for stack in m.slots:
+				stack.garden_crop = _rng.randi_range(0, stack.count)
+	_tune(m)
+	# Маяк выводит прочность из цвета, печка — готовность из начинки: пусть запись будет такой,
+	# какая бывает в игре.
+	m.load_state(m.save_state())
+
+
+## Настройки построек, от которых зависит луч.
+func _tune(m: Node) -> void:
+	match m.kind:
+		"Burner":
+			m.color = FLAMES[_rng.randi_range(0, 3)]
+			m.burn_left = _rng.randf_range(-20.0, 60.0)
+			m.enabled = _rng.randf() < 0.9
+		"Ember":
+			m.color = 1 << _rng.randi_range(0, 2)
+			# Огонёк без угля солнце зажжёт только в следующем кадре, ядро — сразу.
+			m.coal = _rng.randi_range(1, 8)
+			m.burn_left = _rng.randf_range(0.0, 60.0)
+		"Mirror":
+			m.half = _rng.randf() < 0.3
+		"ColorGlass":
+			m.filter = m.FILTERS[_rng.randi_range(0, 5)]
+		"Shutter":
+			m.mode = _rng.randi_range(0, 1)
+		"Lever", "Sensor", "Plate":
+			m.on = _rng.randi_range(0, 1) == 1
+		"Button":
+			m.hold_left = _rng.randf_range(-1.0, 1.0)
+			m.on = _rng.randi_range(0, 1) == 1
+		"Neuron":
+			for side in 4:
+				m.weights[side] = _rng.randi_range(m.W_MIN, m.W_MAX)
+			m.threshold = _rng.randi_range(-2, 4)
+		"Accumulator":
+			m.color = FLAMES[_rng.randi_range(0, 3)]
+			m.stored = maxf(0.0, _rng.randf_range(-30.0, 120.0))
+			m.mode = _rng.randi_range(0, 1)
+		"Counter":
+			m.value = _rng.randi_range(0, m.base() - 1)
+
+
+func _plants() -> void:
+	for p in _world.plants:
+		p.alive = _rng.randf() > 0.1
+		if p.kind == "cow" and _rng.randf() < 0.5:
+			p.set_cow_landing(_aloft(), false)
+	for i in 12:
+		var kind := SEEDLINGS[_rng.randi_range(0, SEEDLINGS.size() - 1)]
+		var born: float = _rng.randf_range(0.0, _game.game_time) if i % 4 > 0 else -2.0
+		var x: int = _rng.randi_range(4, _world.W - 5)
+		_world.add_planted(kind, x, _world.surface[x], born, _dna() if i % 3 > 0 else 0, NICKS[i % 3])
+	_game._ensure_flora()
+	for i in _game.flora.size():
+		_game.flora[i] = _rng.randi_range(0, _game.flora[i])
+
+
+## ДНК с нашивки: три цвета, сколько вышито, рамка рисунка и окрас.
+func _dna() -> int:
+	return _rng.randi_range(1, 15) | _rng.randi_range(1, 15) << 4 | _rng.randi_range(1, 15) << 8 \
+			| _rng.randi_range(1, 56) << 12 | _rng.randi_range(0, 7) << 18 | _rng.randi_range(0, 6) << 21 \
+			| _rng.randi_range(0, 6) << 24 | _rng.randi_range(0, 63) << 27 | _rng.randi_range(0, 16) << 33
+
+
+func _thing() -> int:
+	while true:
+		var id: int = _rng.randi_range(1, IDs.I.size() - 1)
+		if not root.get_node("DB").item_legacy(id):
+			return id
+	return 0
+
+
+func _stack() -> RefCounted:
+	var id: int = _thing() if _rng.randf() < 0.8 else IDs.I.SEED_APPLE
+	var plant: GDScript = load("res://scripts/entities/plant.gd")
+	return load("res://scripts/core/item_stack.gd").new(id, _rng.randi_range(1, 99), plant.seed_memory(id, _dna()))
+
+
+## Вещи лежат далеко друг от друга: соседние кучки игра при загрузке сливает.
+func _loot() -> void:
+	for i in 25:
+		var stack := _stack()
+		var at := Vector2(200.0 + i * 380.0 + _rng.randf_range(0.0, 90.0), _rng.randf_range(100.0, 2500.0))
+		var e: Node2D = _items.drop(stack.id, stack.count, at, stack.dna)
+		e.vel = Vector2(_rng.randf_range(-90.0, 90.0), _rng.randf_range(-200.0, 200.0))
+		e.grounded = _rng.randf() < 0.6
+		e.age = _rng.randf_range(0.0, 290.0)
+		e.despawn = _rng.randf() < 0.7
+		e.pickup_delay = _rng.randf_range(-0.5, 0.45)
+		e.dropped_by = _items.DROPPED_ANY if _rng.randf() < 0.2 else 0
+		e.kept_for = _rng.randi() if _rng.randf() < 0.1 else 0
+		if i % 8 == 0:
+			e.item_id = IDs.I.LOOT_BAG
+			e.dna = 0
+			e.bag_owner = _rng.randi()
+			for k in _rng.randi_range(1, 6):
+				var inside := _stack()
+				e.bag.append([inside.id, inside.count] if inside.dna == 0 else [inside.id, inside.count, inside.dna])
+
+
+## Поставить героя и собрать ему рюкзак.
+func _pose() -> void:
+	_hero.global_position = _world.cell_to_world(_aloft()) + Vector2(_rng.randf(), _rng.randf())
+	_hero.vel = Vector2(_rng.randf_range(-200.0, 200.0), _rng.randf_range(-300.0, 500.0))
+	_hero.on_ground = _rng.randf() < 0.5
+	_hero.facing = [-1, 1][_rng.randi_range(0, 1)]
+	_hero.hp = _rng.randf_range(1.0, 100.0)
+	_hero.invuln = _rng.randf_range(0.0, 0.6)
+	_hero._regen = _rng.randf_range(0.0, 6.0)
+	for i in _hero.inv.slots.size():
+		_hero.inv.slots[i] = _stack() if _rng.randf() < 0.6 else load("res://scripts/core/item_stack.gd").new()
+	_hero.inv.selected = _rng.randi_range(0, _hero.inv.hotbar_size - 1)
+	_hero.inv.seen_items = {}
+	for i in 20:
+		_hero.inv.seen_items[_thing()] = true
+	_world.spawn_point = _world.cell_to_world(_aloft())
+
+
+# ------------------------------------------------------------------ ЧТО ВЫШЛО
+
+func _describe(file: PackedByteArray) -> Dictionary:
+	var walls := PackedByteArray()
+	for x in _world.W:
+		walls.append(_world.wall_top(x))
+	return {
+		"file": file,
+		"tiles": _world.tiles.duplicate(),
+		"fluid": _world.fluid.duplicate(),
+		"lava": _world.lava.duplicate(),
+		"queue": _world._fluid_queue.duplicate(),
+		"explored": _world.explored.duplicate(),
+		"backs": _world.sheath.duplicate(),
+		"surface": PackedByteArray(Array(_world.surface)),
+		"walls": walls,
+		"places": "\n".join(_places()),
+		"buildings": "\n".join(_world.machines.values().map(_building)),
+		"light": _light(),
+		"plants": "\n".join(range(_world.plants.size()).map(_plant)),
+		"loot": "\n".join(_save._item_nodes().map(_thing_line)),
+		"hero": _hero_line(),
+	}
+
+
+func _bits(value: float) -> String:
+	var bytes := PackedByteArray()
+	bytes.resize(8)
+	bytes.encode_double(0, value)
+	return str(bytes.decode_s64(0))
+
+
+func _cell(c: Vector2i) -> String:
+	return "%d %d" % [c.x, c.y]
+
+
+func _point(p: Vector2) -> String:
+	return "%s %s" % [_bits(p.x), _bits(p.y)]
+
+
+func _stack_line(id: int, count: int, dna: int) -> String:
+	return "-" if count <= 0 else "%d×%d %d" % [id, count, dna]
+
+
+func _places() -> PackedStringArray:
+	var out := PackedStringArray([_save.title if _save.title != "" else "-", _world.biome, str(_world.world_seed),
+			"day %d, %s, %s" % [_game.day_number, _bits(_game.time_of_day), _bits(_game.game_time)],
+			"camp %s" % _cell(_world.beacon_cell), "spawn %s" % _point(_world.spawn_point),
+			"village %d %s, star %s" % [_world.village_mode, _cell(_world.village_cell), _cell(_world.star_island)],
+			"sky %s" % _world.sky_cache.has("cell")])
+	for c in _world.terminals:
+		out.append("terminal %s, %d" % [_cell(c), _world.terminal_chapters[c]])
+	for c in _world.vents:
+		out.append("vent %s" % _cell(c))
+	for house in _world.village_houses:
+		out.append("house %s" % _cell(_world.world_to_cell(house.floor_left)))
+	for l: Vector3i in _world.lianas:
+		out.append("liana %d %d %d" % [l.x, l.y, l.z])
+	return out
+
+
+func _building(m: Node) -> String:
+	var out := PackedStringArray(["%s %s, %d, hp %s %s, %s %s" % [m.kind, _cell(m.cell), m.dir, _bits(m.hp), _bits(m.max_hp),
+			_bits(m.progress), _bits(m.work_time)], "%s %s %s %s by %d" % [m.permanent, m.turn_free, m.kept, m.raid_stopped,
+			m.placed_by]])
+	for id in m._output:
+		out.append("out %s" % _stack_line(id, m._output[id], 0))
+	if "slots" in m:
+		out.append("owner %d %s" % [m.owner_uid, m.stash])
+		for stack in m.slots:
+			out.append("%s +%d" % [_stack_line(stack.id, stack.count, stack.dna), stack.garden_crop])
+	var state := _state(m)
+	if not state.is_empty():
+		out.append("beam %s" % " ".join(Array(state).map(func(v: float) -> String: return str(int(v)))))
+	if m.kind == "Accumulator":
+		out.append(_bits(m.stored))
+	return "; ".join(out)
+
+
+## Память постройки на луче, как в tools/beam_reference.gd.
+func _state(m: Node) -> PackedInt64Array:
+	match m.kind:
+		"Burner":
+			return [m.light_stop, m._stop_now]
+		"Mixer":
+			return [m._held, m.inputs, m._held_budget, m._best_budget]
+		"ColorGlass":
+			return [m._passed, m._passed_now]
+		"Shutter":
+			return [m._held, m._ctrl, m._through, m._through_now]
+		"Lever", "Button", "Sensor", "Plate":
+			return [m.on, m._passed, m._passed_now]
+		"Blinker":
+			return [m.on, m._passed, m._passed_now]
+		"Delay":
+			return PackedInt64Array([m._in, m._in_now, m.out_code, m._head]) + PackedInt64Array(Array(m._buf))
+		"Latch":
+			return [m.on, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled]
+		"Counter":
+			return [m.value, m._carry_until if m.carry else -1, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled]
+		"Neuron":
+			return [m.firing, m._in, m._in_now, m.weights[0], m.weights[1], m.weights[2], m.weights[3], m.threshold]
+		"Accumulator":
+			return [m.color, m._emitting, m._fed_pass, m._fed, m._seen]
+		"SignalLamp":
+			return [m._beam_color, m._color_now]
+		"Pharos":
+			return [m.color]
+		"Piano":
+			return [1, m.lit, m._lit_now]
+		"Goal", "Hoop":
+			return [0, 0, 0]
+	return []
+
+
+## Отрезки, обрывы и освещённые клетки: числа подряд.
+func _light() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for s in _world.beams.segments:
+		out.append_array([s["from"].x, s["from"].y, s["to"].x, s["to"].y, s["dir"], s["color"], s["air"], int(s.get("faint", false))])
+	out.append(-1)
+	for b in _world.beams.break_points:
+		out.append_array([b["cell"].x, b["cell"].y, b["color"], int(b["reason"] == "wall")])
+	out.append(-1)
+	var cells: Dictionary = _world.beams.cells
+	var lit := cells.keys()
+	lit.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y * _world.W + a.x < b.y * _world.W + b.x)
+	for c: Vector2i in lit:
+		out.append_array([c.y * _world.W + c.x, cells[c], _world.beams.strong_cells.get(c, 0)])
+	return out
+
+
+func _plant(i: int) -> String:
+	var p: Node2D = _world.plants[i]
+	return "%s %s, %s %s, %s, dna %d «%s», fruit %d, %s" % [p.kind, _cell(_world.world_to_cell(p.home_pos)), p.no_chop, p.alive,
+			_bits(p.born), p.dna, p.by, _game.flora_at(i), _cell(p.cow_blast_landing)]
+
+
+func _thing_line(e: Node2D) -> String:
+	var bag: Array = e.bag.map(func(s: Array) -> String: return _stack_line(s[0], s[1], s[2] if s.size() > 2 else 0))
+	return "%s, %s, %s, %s, %s %s %s, bag %d [%s], %s %d" % [_stack_line(e.item_id, e.count, e.dna), _point(e.global_position),
+			_point(e.vel), e.grounded, _bits(e.age), e.despawn, _bits(e.pickup_delay), e.bag_owner, "; ".join(bag),
+			e.dropped_by == _items.DROPPED_ANY, e.kept_for]
+
+
+func _hero_line() -> String:
+	var slots: Array = _hero.inv.slots.map(func(s: RefCounted) -> String: return _stack_line(s.id, s.count, s.dna))
+	var seen: Array = _hero.inv.seen_items.keys()
+	seen.sort()
+	return "%s, %s, %s %d, hp %s, %s %s, slot %d of %d, [%s], seen %s" % [_point(_hero.global_position), _point(_hero.vel),
+			_hero.on_ground, _hero.facing, _bits(_hero.hp), _bits(_hero.invuln), _bits(_hero._regen), _hero.inv.selected,
+			_hero.inv.hotbar_size, "; ".join(slots), " ".join(seen.map(str))]

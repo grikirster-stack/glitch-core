@@ -19,4 +19,5 @@ pub mod profile;
 mod rng;
 pub mod sort;
 pub mod terrain;
+pub mod world;
 pub mod worldgen;

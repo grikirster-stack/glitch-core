@@ -125,6 +125,8 @@ pub struct World {
     /// Общая последовательность мира кончается на вентиляции. Дальше у каждого
     /// шага своя, от сида.
     pub rng_state: i64,
+    /// Где спрятать деревню. Не нашлось там места — она встанет проще.
+    refuge: Place,
     /// Места нет, если деревне помешали все кандидаты.
     pub village: Option<Village>,
     pub city: Option<City>,
@@ -156,6 +158,12 @@ pub struct World {
 
 impl World {
     pub fn generate(seed: i64, biome: Biome) -> Self {
+        Self::generate_at(seed, biome, hidden::place(seed, biome))
+    }
+
+    /// Мир из сохранения: где стоит деревня, помнит файл. По сиду это место решает генератор,
+    /// а он от версии к версии меняется.
+    pub fn generate_at(seed: i64, biome: Biome, refuge: Place) -> Self {
         let Terrain {
             tiles,
             surface,
@@ -178,6 +186,7 @@ impl World {
             vents: Vec::new(),
             camp: Cell { x: CAMP, y: 0 },
             rng_state: 0,
+            refuge,
             village: None,
             city: None,
             houses: Vec::new(),
