@@ -19,6 +19,7 @@ const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector
 const FLAMES := [1, 2, 4, 7]
 const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
 const NICKS: Array[String] = ["Мурзик", "Tom 7", ""]
+const RELEASES: Array[String] = ["v0.60.0", "v0.93.4"]
 ## Столько секунд мир живёт после загрузки.
 const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
@@ -61,6 +62,9 @@ func _run() -> void:
 	# Деревня стоит не там, где её теперь ставит генератор: миру больше месяца.
 	for i in 4:
 		files.append(_live(SEEDS[1 + i % 2], ["meadow", "snow", "hell", "forest"][i], i))
+	# Миры прошлых релизов, как их записала сама старая игра.
+	for tag in RELEASES:
+		files.append(FileAccess.get_file_as_bytes("res://tools/fixtures/saves/%s.sav" % tag))
 	var cases: Array = []
 	for file: PackedByteArray in files:
 		var data: Dictionary = _save.decode(file)
@@ -136,9 +140,40 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_save.title = ["", "Замок у синего озера"][_rng.randi_range(0, 1)]
 	var data: Dictionary = _save.gather()
 	if shift >= 0:
-		# Этого дерева тогда ещё не сажал и генератор: номера остальных на единицу меньше.
-		(data["game"]["plants"] as Array).remove_at(0)
+		_age(data["world"], data["game"])
 	return _save.encode(data)
+
+
+## Состарить файл. Дороги в спрятанный Мурград и проходов под курортом ещё нет, на их месте
+## порода: игра пробьёт её при загрузке, но не в столбе, который игрок перестроил. Колосков,
+## каучука и прочих поздних растений файл не помнит, а место под ними кое-где занято.
+func _age(layers: Dictionary, game: Dictionary) -> void:
+	layers.erase("village_way")
+	layers.erase("ski_arches")
+	var blocks: Dictionary = {}
+	var well: Vector3i = _world.village_well
+	for y in range(well.y, well.z + 1):
+		blocks[Vector2i(well.x, y)] = IDs.T.STONE
+	if not _world.ski_resort.is_empty():
+		for x: int in _world.SKI_POSTS:
+			for k in _world.SKI_ARCH:
+				var rebuilt: bool = x == _world.SKI_POSTS[2] and k == 1
+				blocks[Vector2i(_world.ski_resort["x0"] + x, _world.ski_resort["gy"] - 1 - k)] = IDs.T.LOG if rebuilt else IDs.T.STONE
+	var late: Array = load("res://scripts/entities/plant.gd").LATE_KINDS
+	var specs: Array = []
+	for i in _world.plants.size():
+		var p: Node2D = _world.plants[i]
+		if p.born >= 0.0 or not (late.has(p.kind) or p.late):
+			specs.append(game["plants"][i])
+		elif _rng.randi_range(0, 1) == 0:
+			blocks[_world.world_to_cell(p.home_pos) - Vector2i(0, _rng.randi_range(1, 5))] = IDs.T.LOG
+	# Первого дерева тогда не сажал и генератор: номера остальных на единицу меньше.
+	game["plants"] = specs.slice(1)
+	var tiles: PackedByteArray = layers["tiles"]
+	for c: Vector2i in blocks:
+		if _world.in_bounds(c.x, c.y) and _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c):
+			tiles[c.y * _world.W + c.x] = blocks[c]
+	layers["tiles"] = tiles
 
 
 func _somewhere() -> Vector2i:
@@ -613,9 +648,9 @@ func _state(m: Node) -> PackedInt64Array:
 		"Delay":
 			return PackedInt64Array([m._in, m._in_now, m.out_code, m._head]) + PackedInt64Array(Array(m._buf))
 		"Latch":
-			return [m.on, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled]
+			return [m.on, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled or m._primed]
 		"Counter":
-			return [m.value, m._carry_until if m.carry else -1, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled]
+			return [m.value, m._carry_until if m.carry else -1, m.color, m.out_dir, m._in, m._in_now, m._prev, m._recalled or m._primed]
 		"Neuron":
 			return [m.firing, m._in, m._in_now, m.weights[0], m.weights[1], m.weights[2], m.weights[3], m.threshold]
 		"Accumulator":

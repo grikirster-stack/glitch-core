@@ -510,7 +510,7 @@ func _words() -> void:
 			about_ok and short and steps_ok and steps[1].contains("возьми 6 лепестков") and steps[2].contains("нужно 9 лепестков"),
 			"; ".join(steps))
 	ok("строка ателье: без ниток — где их взять, с нитками — какие есть",
-			LightThreads.menu_line(0) == "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
-			and LightThreads.menu_line(0b101) == "Нитки света: 2 из 8 — красная, жёлтая."
-			and LightThreads.menu_line(0xFF) == "Нитки света: все восемь — рисунок светится целиком и переливается.",
-			LightThreads.menu_line(0b101))
+			Atelier.light_line(0) == "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
+			and Atelier.light_line(0b101) == "Нитки света: 2 из 8 — красная, жёлтая."
+			and Atelier.light_line(0xFF) == "Нитки света: все восемь — рисунок светится целиком и переливается.",
+			Atelier.light_line(0b101))

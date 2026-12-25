@@ -142,6 +142,17 @@ pub const PLANK_NAIL: Rgba = c(0xC98A4B);
 pub const TERMINAL_EAR: Rgba = c(0xF2A8B8);
 pub const TERMINAL_BACK: Rgba = c(0x4A4650);
 pub const IRON_METAL: Rgba = Rgba::rgb(0.80, 0.84, 0.89);
+/// Цвета луча по маске: красный — 1, зелёный — 2, синий — 4 (`Beams.COLOR`).
+pub const BEAM: [Rgba; 8] = [
+    Rgba::hex(0),
+    c(0xFF5A52),
+    c(0x5BE07A),
+    c(0xFFE14D),
+    c(0x4D9BFF),
+    c(0xF06BE8),
+    c(0x5CF2F2),
+    Rgba::WHITE,
+];
 // Двор у Большого дерева. В тройках основа, тень и блик.
 pub const YARD_BARK: [Rgba; 3] = [c(0x7A4E36), c(0x553422), c(0x9C6A48)];
 pub const YARD_LEAF: [Rgba; 3] = [c(0x4FB89A), c(0x2F7F72), c(0x8FE0C0)];

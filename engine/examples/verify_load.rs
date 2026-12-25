@@ -434,9 +434,9 @@ fn state(device: &Device) -> Vec<i64> {
             state
         }
         Device::Latch { on, out, input } => {
-            let [last, now, was_lit, recalled] = pulse(input);
+            let [last, now, was_lit, known] = pulse(input);
             let (color, dir) = (out.color.into(), out.dir.into());
-            vec![(*on).into(), color, dir, last, now, was_lit, recalled]
+            vec![(*on).into(), color, dir, last, now, was_lit, known]
         }
         Device::Counter {
             value,
