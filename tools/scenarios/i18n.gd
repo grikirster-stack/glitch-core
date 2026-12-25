@@ -63,7 +63,7 @@ func _source() -> void:
 func _english() -> void:
 	Tr.set_language("en", false)
 	ok("язык переключён на английский", Tr.language() == "en" and TranslationServer.get_locale() == "en")
-	var en: Translation = TranslationServer.get_translation_object("en")
+	var en: Translation = Tr.catalog("en")
 	var want: String = String(en.get_message(KNOWN)) if en != null else ""
 	ok("строка с переводом выходит переведённой — ровно как в каталоге",
 			want != "" and want != KNOWN and Tr.s(KNOWN) == want and tr(KNOWN) == want, "%s → %s" % [KNOWN, Tr.s(KNOWN)])

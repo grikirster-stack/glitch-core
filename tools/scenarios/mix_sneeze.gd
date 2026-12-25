@@ -312,15 +312,15 @@ func _village() -> void:
 			said.append(String(n.get("say_text")))
 	ok("котики рядом желают здоровья — двое, разными словами", NpcSpell.blessed == blessed + 2 and said.size() == 2
 			and said[0] != said[1], str(said))
-	var was: String = TranslationServer.get_locale()
+	var was: String = Tr.language()
 	var bad: Array = []
 	for locale in ["en", "es", "id", "pt", "tr"]:
-		TranslationServer.set_locale(locale)
+		Tr.set_language(locale, false)
 		for line in NpcSpell.BLESS + PotionMix.SNEEZE_GIFTS.values() + [MixSneeze.WORD, "ЧИХ [Q]", "ЧИХ", "чих"]:
 			var shown: String = Tr.s(String(line))
 			if shown == "" or RegEx.create_from_string("[А-Яа-я]").search(shown) != null:
 				bad.append("%s: %s" % [locale, shown])
-	TranslationServer.set_locale(was)
+	Tr.set_language(was, false)
 	ok("слова чиха — на всех языках", bad.is_empty(), str(bad))
 	for i in 4:
 		World.village_npcs[i].position = homes[i]
