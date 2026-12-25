@@ -15,6 +15,7 @@ extends RefCounted
 ##   plant — посадил: id вещи;                eat   — съел: id вещи;
 ##   craft — сделал: id вещи × сколько;       talk  — поговорил: номер жителя (Village);
 ##   kill  — рассеял тень: её вид;            hurt  — котику досталось (для «в бою»);
+##   read  — прочитал терминал: страница журнала — глава или кусочек письма (Tech.read_chapters);
 ##   fish  — рыбки пришли в кошелёк: откуда;  spend — рыбки ушли: на что (FISH_WORDS; возврат —
 ##           с минусом). По ним сверяют баланс первых дней с живой игрой (#1516);
 ##   story — шаг сквозной истории (ADR-039): ключ из STORY_WORDS. По ним видно, дошёл ли до неё ребёнок.
@@ -190,6 +191,8 @@ func note(kind: String, what: Variant, count: int = 1) -> void:
 			_say("научил работника: %s" % name)
 		"feast":
 			_say("устроил праздник двора")
+		"read":
+			_say("прочитал: %s" % name)
 		"full":
 			_say("рюкзак полон")
 		"story":
@@ -365,6 +368,8 @@ func _kind_line(kind: String, per: Dictionary, top: int) -> String:
 			return "учил работников: %s" % list
 		"feast":
 			return "праздников двора: %d" % sum
+		"read":
+			return "прочитал: %s" % list
 		"full":
 			return "рюкзак полон: %d" % sum
 		"story":
@@ -481,6 +486,11 @@ func _name_of(kind: String, what: Variant) -> String:
 			return Village.shown_name(int(what))
 		"teach":
 			return Workers.worker_name(int(what))
+		"read":
+			var land: int = SevenLetters.land_of(int(what))
+			if land < 0:
+				return "глава %d" % (int(what) + 1)
+			return "%s, кусочек %d" % [SevenLetters.TITLES[land], SevenLetters.part_of(int(what)) + 1]
 		"kill":
 			return "тень"
 		"fish", "spend":
@@ -591,7 +601,8 @@ func summary_lines() -> PackedStringArray:
 		lines.append("| %s | %s | %d %% |" % [a, clock(s), int(round(100.0 * s / all))])
 	lines.append("")
 	var did: PackedStringArray = PackedStringArray()
-	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "teach", "feast", "story", "full", "kill"]:
+	for kind in ["build", "place", "dig", "chop", "craft", "plant", "eat", "cargo", "read", "teach", "feast", "story", "full",
+			"kill"]:
 		var per: Dictionary = totals.get(kind, {})
 		if not per.is_empty():
 			did.append("- " + _kind_line(kind, per, TOP_SUMMARY))

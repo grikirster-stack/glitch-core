@@ -6,7 +6,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## У клиента котолёт тоже стоит (кадр ROCKET), на борту 1 из 2 — ждём его. Клиент садится
 ## (InvOp.VOYAGE), хост жмёт кнопку: отсчёт, полёт, кадр TRAVEL — клиент строит мир «Снега»
 ## по сиду и просит снимок. После посадки у клиента тот же сид и биом, котолёт, рюкзак на
-## месте, а дельты мира снова идут (хост ставит блок — клиент его видит).
+## месте, а дельты мира снова идут (хост ставит блок — клиент его видит). Первая семёрка у обоих одна и та
+## же (сид дома, ADR-039): хост читает терминал — кусочек письма и листок с ним у клиента тоже.
 
 const MARK_ITEM: int = IDs.I.LAMP
 ## Брёвен у клиента больше, чем просит груз, — на столько.
@@ -92,6 +93,12 @@ func run_host() -> void:
 	World.set_tile(c.x, c.y, IDs.T.STONE)
 	share_put("tile", c)
 	await barrier("tile")
+	# Письмо края: семёрка и таблички мастерских у клиента — те же.
+	share_put("seven", _seven())
+	await barrier("seven")
+	me._read_terminal(World.terminals[0])
+	ok("хост: терминал «Снега» отдал кусочек письма", Tech.letter_parts(0) == 1, str(Tech.read_chapters))
+	await barrier("letter")
 	await barrier("done")
 	await wait_exit([0], 15.0)   # клиент ушёл — перелёт обратно ему уже не шлётся
 	# Хост живёт дальше для следующих сценариев: обратно в Мурград того же сида, без
@@ -106,8 +113,19 @@ func run_host() -> void:
 	for b in Biomes.ORDER:
 		Save.remove(v.park_slot(b))
 	Save.remove(v.main_slot())
-	share_clear(["logs", "own", "stones", "rocket_door", "snow_seed", "tile"])
+	Tech.reset()
+	share_clear(["logs", "own", "stones", "rocket_door", "snow_seed", "tile", "seven"])
 	finish()
+
+
+## Семёрка дома и таблички мастерских края — одной строкой.
+func _seven() -> String:
+	var out: PackedStringArray = PackedStringArray([String(Lore.impostor["full"])])
+	for cat in Lore.crew:
+		out.append(String(cat["full"]))
+	for rc in World.ruin_caches:
+		out.append(String(rc["sign"].title))
+	return ", ".join(out)
 
 
 # ------------------------------------------------------------------ КЛИЕНТ
@@ -189,5 +207,20 @@ func run_client(i: int) -> void:
 	var c = share_get("tile")
 	ok("c%d: дельты мира идут после перелёта" % i, c is Vector2i and await wait_until(func() -> bool:
 		return World.get_tile_v(c) == IDs.T.STONE, 5.0))
+	await barrier("seven")
+	ok("c%d: Первая семёрка и таблички края — те же, что у хоста" % i, String(share_get("seven")) == _seven(),
+			"%s / %s" % [str(share_get("seven")), _seven()])
+	await barrier("letter")
+	ok("c%d: кусочек письма пришёл всей команде" % i, await wait_until(func() -> bool:
+		return Tech.letter_parts(0) == 1, 5.0), str(Tech.read_chapters))
+	ok("c%d: листок с ним на экране" % i, await wait_until(_paper_shown, 3.0))
 	await barrier("done")
 	finish()
+
+
+## Виден ли листок с кусочком письма (LetterMarks).
+func _paper_shown() -> bool:
+	for n in get_tree().current_scene.get_children():
+		if n is LetterMarks:
+			return n.paper.visible and n.paper.text == Lore.letter_part(0, 0)
+	return false

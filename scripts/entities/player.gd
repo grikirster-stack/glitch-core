@@ -9511,42 +9511,58 @@ func _arm_touch_build(item: int) -> void:
 	tc.set("build_mode", true)
 
 
-## Терминал отработал (#169): глава журнала этого места, следующий чертёж
-## (если они ещё не кончились) и подарок на пол перед терминалом.
+## Терминал отработал (#169): глава журнала этого места, а в чужом краю — кусочек письма (ADR-039),
+## следующий чертёж (если они ещё не кончились) и подарок на пол перед терминалом.
 func _read_terminal(t: Vector2i) -> void:
 	var chapter: int = int(World.terminal_chapters.get(t, -1))
 	World.terminals.erase(t)
 	World.set_tile(t.x, t.y, IDs.T.PANEL)
 	_e_used = true
 	Game.complete_task()
-	if chapter >= 0:
-		Tech.read_chapter(chapter)
+	var said: int = Tech.read_terminal(chapter)
+	if said == Tech.Page.CHAPTER or said == Tech.Page.LETTER:
+		PlayDiary.act(self, "read", Tech.read_chapters.back())   # дневник прогона: дошла ли история
 	var bp: int = Game.give_next_blueprint()
 	var gift: Array = World.terminal_gift(chapter) if chapter >= 0 else []
 	var drop_at: Vector2 = global_position + Vector2(0.0, -10.0)
 	for e in gift:
 		ItemEntity.drop(int(e[0]), int(e[1]), drop_at)
 	_sfx_here("craft", -6.0)
-	_announce_terminal(chapter, bp, gift)
-	_net_terminal_read(chapter, bp)   # СЕТЬ (ADR-002 § 4.7): терминал — один раз на команду
+	_announce_terminal(chapter, said, bp, gift)
+	_net_terminal_read(chapter, said, bp)   # СЕТЬ (ADR-002 § 4.7): терминал — один раз на команду
 
 
-## Уведомление терминала: место, глава, чертёж (если выдан) и подарок.
+## Уведомление терминала: место, что он рассказал (said — Tech.Page), чертёж (если выдан) и подарок.
 ## Кольцо не рисуем: цвет кольца сеть не несёт, а импульс Q занимает свой FX.
-func _announce_terminal(chapter: int, blueprint_id: int, gift: Array) -> void:
-	var place: String = Lore.chapter_place(chapter) if chapter >= 0 else ""
+func _announce_terminal(chapter: int, said: int, blueprint_id: int, gift: Array) -> void:
+	var place: String = Lore.terminal_place(chapter)
 	var where: String = Tr.pack("Терминал «%s»", [place]) if place != "" else Tr.word("Терминал")
 	if blueprint_id >= 0:
 		var label: String = Game.blueprint_label(Game.blueprint_name(blueprint_id))
 		_notify(Tr.pack("Чертёж: %s", [Tr.word(label)]), Color(0.45, 0.9, 1.0))
-		_notify(Tr.pack("%s: глава журнала, чертёж и подарок.", [where]), Color(0.4, 0.95, 0.6))
-	else:
-		_notify(Tr.pack("%s: глава журнала и подарок.", [where]), Color(0.4, 0.95, 0.6))
+	_notify(Tr.pack("%s: %s.", [where, _terminal_got(said, blueprint_id)]), Color(0.4, 0.95, 0.6))
+	if said == Tech.Page.NOTE:
+		_notify(Tr.pack("Записка: «%s»", [String(Tech.fragments.back())]), Color(0.95, 0.9, 0.72))
 	if not gift.is_empty():
 		var parts: Array = []
 		for e in gift:
 			parts.append(Tr.pack("%s ×%d", [Tr.word(DB.item_name(int(e[0]))), int(e[1])]))
 		_notify(Tr.pack("Подарок: %s", [Tr.join(parts)]), Color(0.85, 0.8, 0.45))
+
+
+## Что дал терминал: «кусочек письма, чертёж и подарок» — для своего уведомления и для команды.
+func _terminal_got(said: int, blueprint_id: int) -> String:
+	var page: String = ""
+	match said:
+		Tech.Page.CHAPTER:
+			page = Tr.word("глава журнала")
+		Tech.Page.LETTER:
+			page = Tr.word("кусочек письма")
+		Tech.Page.NOTE:
+			page = Tr.word("записка")
+	if page == "":
+		return Tr.word("чертёж и подарок") if blueprint_id >= 0 else Tr.word("подарок")
+	return Tr.pack("%s, чертёж и подарок", [page]) if blueprint_id >= 0 else Tr.pack("%s и подарок", [page])
 
 
 ## Ремонт хламом: +Balance.REPAIR_PER_SCRAP HP машине-цели E (ET_REPAIR) за
@@ -12029,16 +12045,16 @@ var net_uid: int = 0
 var net_stats: Dictionary = {"deaths": 0}
 
 
-## Терминал прочитан (хост): всем — кто прочёл и где. Глава, чертёж и подарок —
+## Терминал прочитан (хост): всем — кто прочёл и где. Глава или письмо, чертёж и подарок —
 ## один раз на команду: терминал ушёл из World.terminals, второй его уже не найдёт.
 ## Сам чертёж клиенту ещё не уходит (маска в global ждёт очереди PROTO, #182).
-func _net_terminal_read(chapter: int, blueprint_id: int) -> void:
+func _net_terminal_read(chapter: int, said: int, blueprint_id: int) -> void:
 	if not Net.is_host():
 		return
-	var place: String = Lore.chapter_place(chapter) if chapter >= 0 else ""
+	var place: String = Lore.terminal_place(chapter)
 	var what: String = Tr.pack("терминал «%s»", [place]) if place != "" else Tr.word("терминал")
-	var got: String = Tr.word("глава журнала, чертёж и подарок") if blueprint_id >= 0 else Tr.word("глава журнала и подарок")
-	NetCoop.team_notify(Tr.pack("%s: %s прочитан — %s.", [nick, what, got]), Color(0.4, 0.95, 0.6))
+	NetCoop.team_notify(Tr.pack("%s: %s прочитан — %s.", [nick, what, _terminal_got(said, blueprint_id)]),
+			Color(0.4, 0.95, 0.6))
 
 
 ## Мешок с хотбаром погибшего — MP_BAG_OWNER_LOCK с поднимает только владелец (по uid).
