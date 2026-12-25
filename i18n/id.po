@@ -10185,8 +10185,16 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "Sihirnya retak! Satu pukulan lagi, dan kucing ninja bebas."
 
 #: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "Wah, auman yang hebat!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Всё смешалось: я {form}!"
 msgstr "Semua tercampur: aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "Mama! Oh, ternyata kamu…"
 
 #: scripts/entities/npc_spell.gd
 msgid "Мяу?! Я {form}! Вот это да!"
@@ -10197,6 +10205,10 @@ msgid "Ого! Я теперь {form}!"
 msgstr "Wow! Sekarang aku {form}!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "Aduh! Ada tireks di sini!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Ups! Sekarang aku {form}!"
 
@@ -10205,12 +10217,20 @@ msgid "Ой, не могу! Глядите: {form}!"
 msgstr "Aduh, lucunya! Lihat: {form}!"
 
 #: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "RAWR! Ayo mengaum bersama!"
+
+#: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Не бойся, я {form}!"
 msgstr "RAWR! Jangan takut, aku {form}!"
 
 #: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Ой, простите… Я {form}!"
 msgstr "RAWR! Ups, maaf… Aku {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "RAWR! Aku juga tireks!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Уже всё? А мне понравилось!"
@@ -11389,8 +11409,8 @@ msgid "Тени тебя не замечают."
 msgstr "Bayangan tidak melihatmu."
 
 #: scripts/entities/potion_mix.gd
-msgid "Чуешь кости. РРРЫ!"
-msgstr "Kamu mencium tulang. GRAAAR!"
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "Kamu mencium tulang, dan bayangan lari dari aumanmu!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Чуешь руду сквозь камень."
@@ -11565,6 +11585,10 @@ msgstr "Menjaga bola {n} {times} berturut-turut!"
 msgid "раз"
 msgid_plural "раз"
 msgstr[0] "kali"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "RAWR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -18414,6 +18438,14 @@ msgid "Прыжок в воздухе — элитры"
 msgstr "Lompat di udara — elitra"
 
 #: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "AUMAN"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "AUMAN [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Рано запускать"
 msgstr "Terlalu cepat"
 
@@ -23393,6 +23425,10 @@ msgstr "roket"
 #: scripts/ui/touch_controls.gd
 msgid "редактор"
 msgstr "editor"
+
+#: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "auman"
 
 #: scripts/ui/touch_controls.gd
 msgid "строить"

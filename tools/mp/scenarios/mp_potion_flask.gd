@@ -13,6 +13,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    сказано, кто его разыграл; бросивший не превратился;
 ##  * вторая склянка, песчаная (§ 24): у хоста прокси — «тирексомячик», голова едет в том же байте
 ##    формы; клиент — та же смесь, и из чего его «Расколдунчик», он знает от хоста;
+##  * тирексомячик клиента рычит [Q] (§ 26): у хоста тень в десяти клетках бежит, у клиента рык
+##    слышен и виден ровно один раз;
 ##  * хост кладёт герою клиента три куска, клиент сам делает «Расколдунчик», берёт в лапу и ест —
 ##    котик у обоих, вещь ушла из рюкзака;
 ##  * хост бросает две склянки в жителя (§ 25). Жители у каждого свои: клиент превращает своего там,
@@ -20,7 +22,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 
 const WAIT: float = 8.0
 const LONG: float = 40.0
-const BARS: Array[String] = ["placed", "thrown", "host_throw", "mixed", "cured", "cat_here", "cat_turned", "cat_mixed", "done"]
+const BARS: Array[String] = ["placed", "thrown", "host_throw", "mixed", "roar_ready", "roared", "cured", "cat_here", "cat_turned", "cat_mixed", "done"]
 const LANE_LEFT: int = 12
 const LANE_RIGHT: int = 20
 
@@ -115,6 +117,21 @@ func run_host() -> void:
 			(int(p0.net_own(0, 0, false)["form"]) & NetCodec.FORM_HEAD_MASK) >> NetCodec.FORM_HEAD_SHIFT == PotionMix.head_code(PotionMix.BALL, PotionMix.TREX))
 	share_put("cure", p0.cure_item)
 	await barrier("mixed", -1, LONG)
+
+	# --- 3а. Клиент рычит: тени считает хост.
+	var shade: Phantom = Phantom.create("shade")
+	shade.position = p0.global_position + Vector2(10.0 * World.TILE, -4.0)
+	World.add_world_node(shade)
+	shade.set_physics_process(false)
+	p0.emp_cd = 0.0
+	var roars: int = TrexRoar.count
+	await barrier("roar_ready", -1, LONG)
+	ok("хост: герой клиента зарычал — тень в десяти клетках бежит, пасть у прокси открыта", await wait_until(func() -> bool:
+		return TrexRoar.count == roars + 1 and p0.roar_t > 0.0, WAIT) and is_instance_valid(shade)
+			and shade.state == Phantom.St.FLEE and p0.emp_cd > 0.0, "рыков %d" % (TrexRoar.count - roars))
+	if is_instance_valid(shade):
+		shade.queue_free()
+	await barrier("roared", -1, LONG)
 
 	# --- 4. Клиент расколдовывается сам: хост кладёт ему только породу.
 	for id in PotionMix.CURES:
@@ -228,6 +245,19 @@ func run_client(i: int) -> void:
 	var cure: int = int(share_get("cure"))
 	ok("c%d: из чего «Расколдунчик», знает от хоста" % i, await wait_until(func() -> bool:
 		return player.cure_item == cure, WAIT) and PotionMix.CURES.has(cure), "%d, у хоста %d" % [player.cure_item, cure])
+
+	# --- 3а. Рык: свой голос и своя пасть — по событию хоста, один раз.
+	var roars: int = TrexRoar.count
+	await barrier("roar_ready", -1, LONG)
+	await wait(0.4)
+	hold(KEY_Q)
+	await wait(0.3)
+	release(KEY_Q)
+	ok("c%d: зарычал — пасть открыта" % i, await wait_until(func() -> bool:
+		return TrexRoar.count > roars and player.roar_t > 0.0, WAIT), "рыков %d" % (TrexRoar.count - roars))
+	await wait(0.8)
+	ok("c%d: рык один, не двойной" % i, TrexRoar.count == roars + 1, "рыков %d" % (TrexRoar.count - roars))
+	await barrier("roared", -1, LONG)
 
 	# --- 4. Сделать «Расколдунчик» и съесть.
 	ok("c%d: порода от хоста в рюкзаке" % i, await wait_until(func() -> bool:

@@ -983,7 +983,9 @@ static func play_fx(kind: int, pos: Vector2, arg: int, rocks: PackedByteArray = 
 		NetCodec.Fx.CHIP_REPAIR:
 			UI.spawn_chip(World.world_to_cell(pos), Color(0.75, 0.7, 0.6))
 		NetCodec.Fx.RING_EMP:
-			UI.flash_ring(pos, Color(0.4, 0.9, 1.0))
+			UI.flash_ring(pos, TrexRoar.C_WAVE if arg == TrexRoar.FX_ARG else Color(0.4, 0.9, 1.0))
+			if arg == TrexRoar.FX_ARG:
+				TrexRoar.roar(pos)
 		NetCodec.Fx.SLASH:
 			UI.spawn_slash(pos)
 		NetCodec.Fx.FIREWORK:

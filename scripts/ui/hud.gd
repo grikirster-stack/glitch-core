@@ -1090,6 +1090,7 @@ func _fill_key() -> void:
 	_key[14] = int(player.hp)
 	# Импульс и воздух под водой (пузырьки) — в одном слоте ключа.
 	_key[15] = int(148.0 * player.impulse_charge()) + (200 if player.bird_splash_mode() else 0) \
+			+ (400 if player.roars() else 0) \
 			+ 1000 * int(ceil(player.air * 2.0))
 	# Усталость и сон: полоса, затемнение сна и надпись.
 	_key[68] = int(player.fatigue)
@@ -6656,6 +6657,8 @@ func _draw() -> void:
 			var action: String = tr("ИМПУЛЬС [Q]") if not UI.touch_on else tr("ИМПУЛЬС")
 			if player.bird_splash_mode():
 				action = tr("ПЛЮХ [Q]") if not UI.touch_on else tr("ПЛЮХ")
+			elif player.roars():
+				action = tr("РЫК [Q]") if not UI.touch_on else tr("РЫК")
 			_text_outlined(font, emp_rect.position + Vector2(6, 13), action, fs, Color(C_LINE, 0.95))
 			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
 			# Пузырьков всегда десять: с подарком «Рыбий хвост» каждый — на вдвое больше воздуха.

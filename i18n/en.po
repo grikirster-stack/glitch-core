@@ -10193,8 +10193,16 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "The spell cracked! One more hit and the ninja kitty is free."
 
 #: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "Now that's a roar!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Всё смешалось: я {form}!"
 msgstr "All mixed up: I'm {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "Yikes! Oh, it's you…"
 
 #: scripts/entities/npc_spell.gd
 msgid "Мяу?! Я {form}! Вот это да!"
@@ -10205,6 +10213,10 @@ msgid "Ого! Я теперь {form}!"
 msgstr "Whoa! I'm {form} now!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "Eek! There's a T-rex here!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Oh! I'm {form} now!"
 
@@ -10213,12 +10225,20 @@ msgid "Ой, не могу! Глядите: {form}!"
 msgstr "Oh, I can't! Look: {form}!"
 
 #: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "RAWR! Let's roar together!"
+
+#: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Не бойся, я {form}!"
 msgstr "RAWR! Don't be scared, I'm {form}!"
 
 #: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Ой, простите… Я {form}!"
 msgstr "RAWR! Oops, sorry… I'm {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "RAWR! I'm a T-rex too!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Уже всё? А мне понравилось!"
@@ -11399,8 +11419,8 @@ msgid "Тени тебя не замечают."
 msgstr "Shadows don't notice you."
 
 #: scripts/entities/potion_mix.gd
-msgid "Чуешь кости. РРРЫ!"
-msgstr "You sniff out bones. RAWR!"
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "You sniff out bones, and shadows run from your roar!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Чуешь руду сквозь камень."
@@ -11576,6 +11596,10 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "time"
 msgstr[1] "times"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "RAWR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -18431,6 +18455,14 @@ msgid "Прыжок в воздухе — элитры"
 msgstr "Jump in the air — elytra"
 
 #: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "ROAR"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "ROAR [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Рано запускать"
 msgstr "Too early"
 
@@ -23413,6 +23445,10 @@ msgstr "rocket"
 #: scripts/ui/touch_controls.gd
 msgid "редактор"
 msgstr "editor"
+
+#: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "roar"
 
 #: scripts/ui/touch_controls.gd
 msgid "строить"

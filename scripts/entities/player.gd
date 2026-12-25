@@ -189,6 +189,8 @@ var auto_steps: int = 0
 var _stun: float = 0.0
 var _hit_flash: float = 0.0
 var _shake: float = 0.0
+## Сколько секунд пасть ещё открыта: рычит (TrexRoar, ADR-029 § 26).
+var roar_t: float = 0.0
 var _noise_level: float = 0.0
 var _step_gap: float = 0.0
 ## Клавиша прошлого кадра: E срабатывает по фронту нажатия.
@@ -302,6 +304,7 @@ func _physics_process(delta: float) -> void:
 	if _bird_splash_tuck > 0.0:
 		_bird_splash_tuck = maxf(0.0, _bird_splash_tuck - dt)
 	_stun = maxf(0.0, _stun - dt)
+	roar_t = maxf(0.0, roar_t - dt)
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
 	crouch = maxf(0.0, crouch - dt)
@@ -3159,9 +3162,16 @@ func _mix_words(args: Dictionary) -> Dictionary:
 	return args
 
 
+## Есть ли в смеси тирекс: он рычит — «РЫК [Q]» вместо импульса (§ 26). Целая ящерица не рычит.
+func roars() -> bool:
+	return mix_head == PotionMix.TREX or (mix_head != 0 and is_lizard())
+
+
 ## Смесь слышно: тирекс рычит басом, остальные мяукают чужим голосом.
 func _mix_sound() -> void:
-	var trex: bool = mix_head == PotionMix.TREX or is_lizard()
+	var trex: bool = roars()
+	if trex:
+		roar_t = TrexRoar.TIME
 	_sfx_here("cat_meow", -3.0 if trex else -8.0, 0.5 if trex else 1.7)
 
 
@@ -5652,6 +5662,10 @@ func _handle_input(dt: float) -> void:
 		if splash_mode and fresh_splash and _bird_splash_cd <= 0.0 and not editing \
 				and not _ui_blocking() and not _end_screen_open():
 			_drop_splash()
+		# Рык — не лапами: мышка, улитка и мячик с тирексом рычат тоже (§ 26).
+		if roars() and _key(KEY_Q) and emp_cd <= 0.0 and net_role != NetRole.OWNER and riding < 0 and not net_ride \
+				and house == null and not editing and not _ui_blocking() and not _end_screen_open():
+			_empulse()
 		# Правая кнопка зажата с самого взмаха: когда перо погаснет, это не новое нажатие —
 		# второе перо само не взмахнёт и блок не встанет.
 		if not works:
@@ -6606,20 +6620,35 @@ func _deflect_shuriken(mouse: Vector2) -> bool:
 func _empulse() -> void:
 	emp_max = EMP_BASE * Skills.pulse_k(skills)   # «Заряд Зелёнчика»
 	emp_cd = emp_max
-	_sfx_here("power", -8.0)
-	_fx(NetCodec.Fx.RING_EMP, global_position)
+	var roar: bool = roars()   # в смеси тирекс (§ 26): голос у рыка свой (TrexRoar)
+	if not roar:
+		_sfx_here("power", -8.0)
+	_fx(NetCodec.Fx.RING_EMP, global_position, TrexRoar.FX_ARG if roar else 0)
 	for p in get_tree().get_nodes_in_group("phantom"):
-		if p.global_position.distance_to(global_position) < 130.0:
+		var far: float = p.global_position.distance_to(global_position)
+		if roar and _fears_roar(p):
+			if far < 130.0:
+				p.take_damage(10.0, global_position)
+			if far < Balance.ROAR_R:
+				p.force_flee(Balance.ROAR_TIME, global_position)
+		elif far < 130.0:
 			# Тень с рыбками из копилки бросает их, как от сирены (docs/workers.md): игра
 			# обещает это хозяину, а удар ниже возвращает тень в погоню с добычей.
 			p.drop_fish()
 			p.apply_stun(3.0)
 			p.take_damage(10.0, global_position)
 	# Импульс задевает и котиков-мобов: ниндзя — урон, Большого Мура — обижает.
-	for group in ["ninja", "worm", "giant_cat"]:
+	# Рык Мура не трогает: он сам так шипит на теней.
+	for group in ["ninja", "worm"] if roar else ["ninja", "worm", "giant_cat"]:
 		for m in get_tree().get_nodes_in_group(group):
 			if not bool(m.get("net_puppet")) and (m as Node2D).global_position.distance_to(global_position) < 130.0:
 				m.take_damage(30.0, global_position, self)
+
+
+## Бежит ли тень от рыка. Налёт на базу и осада идут своим курсом (как мимо Большого Мура), лазутчика
+## ярмарки ловят, а не гонят: им рык — обычный импульс.
+static func _fears_roar(p: Node) -> bool:
+	return not bool(p.get("raid")) and not p._on_siege() and int(p.get("spy")) <= 0
 
 
 ## Клетка, которую копнёт ЛКМ с курсором в точке mouse: первая твёрдая клетка на луче от
@@ -10130,7 +10159,27 @@ func _draw_mix_head(at: Vector2) -> void:
 	var coat: Color = Avatar.cat_coat(look)["base"] if is_cat else Color("#B9B4C6")
 	var dark: Color = Color("#2A1E24")
 	var pink: Color = Color("#F2A0B4")
+	var roaring: bool = roar_t > 0.0
+	if roaring and not GlitchFx.calm:
+		x += roundf(sin(roar_t * 45.0))   # голова дрожит от собственного рыка
 	match mix_head:
+		PotionMix.TREX when roaring:   # пасть нараспашку
+			_mouse_px(x - 6.0, y - 9.0, 10.0, 13.0, TREX_DARK)
+			_mouse_px(x + 3.0, y - 9.0, 8.0, 6.0, TREX_DARK)
+			_mouse_px(x, y + 3.0, 10.0, 4.0, TREX_DARK)
+			_mouse_px(x + 2.0, y - 3.0, 5.0, 6.0, Color("#B8323C"))
+			_mouse_px(x + 3.0, y + 1.0, 5.0, 2.0, pink)
+			_mouse_px(x - 5.0, y - 8.0, 8.0, 11.0, TREX_SKIN)
+			_mouse_px(x + 3.0, y - 8.0, 7.0, 4.0, TREX_SKIN)
+			_mouse_px(x, y + 4.0, 9.0, 2.0, TREX_SHADE)
+			_mouse_px(x - 5.0, y - 8.0, 3.0, 2.0, TREX_SHADE)
+			_mouse_px(x + 9.0, y - 8.0, 1.0, 1.0, TREX_DARK)
+			for tooth in [x + 3.0, x + 5.0, x + 7.0, x + 9.0]:
+				_mouse_px(tooth, y - 4.0, 1.0, 2.0, Color.WHITE)
+				_mouse_px(tooth, y + 2.0, 1.0, 2.0, Color.WHITE)
+			_mouse_px(x, y - 7.0, 3.0, 3.0, Color.WHITE)
+			_mouse_px(x + 1.0, y - 7.0, 2.0, 2.0, TREX_DARK)
+			_mouse_px(x - 1.0, y - 9.0, 4.0, 1.0, TREX_DARK)
 		PotionMix.MOUSE:   # огромные круглые уши и острая мордочка
 			_mouse_px(x - 7.0, y - 8.0, 6.0, 6.0, dark)
 			_mouse_px(x - 6.0, y - 7.0, 4.0, 4.0, pink)
@@ -10220,6 +10269,10 @@ func _draw_mix_head(at: Vector2) -> void:
 			_mouse_px(x, y - 6.0, 3.0, 3.0, Color.WHITE)
 			_mouse_px(x + 1.0, y - 6.0, 2.0, 2.0, TREX_DARK)
 			_mouse_px(x - 1.0, y - 8.0, 4.0, 1.0, TREX_DARK)
+	if roaring and mix_head != PotionMix.TREX:   # рычит тело, рот — чужой: маленький, но старается
+		_mouse_px(x, y + 1.0, 6.0, 5.0, dark)
+		_mouse_px(x + 1.0, y + 2.0, 4.0, 3.0, Color("#B8323C"))
+		_mouse_px(x + 1.0, y + 4.0, 3.0, 1.0, pink)
 
 
 ## Пингвин (ледяное зелье, ADR-029 § 15): ростом с котика, спинка — окрас котика в тёмном, белое
@@ -11929,6 +11982,7 @@ func _shares_room() -> bool:
 
 ## Кадр марионетки: позицию ставит NetPlayers; здесь анимация, шаги, вспышка.
 func _net_puppet_tick(dt: float) -> void:
+	roar_t = maxf(0.0, roar_t - dt)
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
 	var prev_phase: float = walk_anim

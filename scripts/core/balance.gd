@@ -856,6 +856,14 @@ const MIX_LAVA_HOLD: float = 0.5
 const NPC_SPELL_TIME: float = 40.0
 const NPC_SPELL_LAUGH: float = 1.6
 const NPC_LAUGH_DIST: float = 260.0
+## Рык тирекса (§ 26) — импульс смеси с тирексом: тени не дальше ROAR_R px (13 клеток) бегут ROAR_TIME
+## секунд. Сирена гонит их десять, но ближе (десять клеток). Жители слышат рык за ROAR_HEAR px;
+## отвечают не больше ROAR_VOICES котиков разом, житель-тирекс рычит через ROAR_ANSWER секунд.
+const ROAR_R: float = 208.0
+const ROAR_TIME: float = 4.0
+const ROAR_HEAR: float = 200.0
+const ROAR_VOICES: int = 2
+const ROAR_ANSWER: float = 1.1
 
 # ---------------------------------------- Котёнок на крыше (docs/adr/0027-roof-kitten.md)
 ## Событие дня в Мурграде: малыш жителя сидит на крыше своего дома и боится слезть. Наград

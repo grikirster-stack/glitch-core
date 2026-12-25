@@ -10193,8 +10193,16 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "O feitiço rachou! Mais um golpe — e o gatinho ninja estará livre."
 
 #: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "Isso sim é um rugido!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Всё смешалось: я {form}!"
 msgstr "Misturou tudo: eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "Mamãe! Ah, é você…"
 
 #: scripts/entities/npc_spell.gd
 msgid "Мяу?! Я {form}! Вот это да!"
@@ -10205,6 +10213,10 @@ msgid "Ого! Я теперь {form}!"
 msgstr "Uau! Agora eu sou {form}!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "Ai! Tem um tiranossauro aqui!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Ai! Agora eu sou {form}!"
 
@@ -10213,12 +10225,20 @@ msgid "Ой, не могу! Глядите: {form}!"
 msgstr "Ai, que engraçado! Olhem: {form}!"
 
 #: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "GRRR! Vamos rugir juntos!"
+
+#: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Не бойся, я {form}!"
 msgstr "GRRR! Não tenha medo, eu sou {form}!"
 
 #: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Ой, простите… Я {form}!"
 msgstr "GRRR! Ops, desculpe… Eu sou {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "GRRR! Eu também sou um tiranossauro!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Уже всё? А мне понравилось!"
@@ -11399,8 +11419,8 @@ msgid "Тени тебя не замечают."
 msgstr "As sombras não notam você."
 
 #: scripts/entities/potion_mix.gd
-msgid "Чуешь кости. РРРЫ!"
-msgstr "Você fareja ossos. RRROAR!"
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "Você fareja ossos, e as sombras fogem do seu rugido!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Чуешь руду сквозь камень."
@@ -11576,6 +11596,10 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "vez"
 msgstr[1] "vezes"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "GRRR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -18431,6 +18455,14 @@ msgid "Прыжок в воздухе — элитры"
 msgstr "Pulo no ar — élitros"
 
 #: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "RUGIDO"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "RUGIDO [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Рано запускать"
 msgstr "Cedo demais para ativar"
 
@@ -23413,6 +23445,10 @@ msgstr "foguete"
 #: scripts/ui/touch_controls.gd
 msgid "редактор"
 msgstr "editor"
+
+#: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "rugido"
 
 #: scripts/ui/touch_controls.gd
 msgid "строить"

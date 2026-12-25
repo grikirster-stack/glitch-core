@@ -32,6 +32,8 @@ extends SceneTree
 ##   С --all — вся таблица: восемь тел на семь голов, для проверки рисунков глазами.
 ##   docs/img/shots/potion_cats.png — склянка зелья в жителя (§ 25): житель Мурграда —
 ##   тирекспингвин и рычит, сосед смеётся, рядом мышка и мячик (--cats).
+##   docs/img/shots/trex_roar.png — рык тирекса (§ 26): герой-тирекспингвин рычит, тени бегут,
+##   житель-тирекс рычит в ответ (--roar).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -49,6 +51,7 @@ const OUT_SQUIRREL: String = "res://docs/img/shots/squirrel.png"
 const OUT_LIZARD: String = "res://docs/img/shots/sand_lizard.png"
 const OUT_MIX: String = "res://docs/img/shots/potion_mix.png"
 const OUT_CATS: String = "res://docs/img/shots/potion_cats.png"
+const OUT_ROAR: String = "res://docs/img/shots/trex_roar.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -106,6 +109,7 @@ func _run() -> void:
 	var mix: bool = false
 	var all: bool = false
 	var cats: bool = false
+	var roar: bool = false
 	var pose: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -134,6 +138,8 @@ func _run() -> void:
 			all = true
 		elif a == "--cats":
 			cats = true
+		elif a == "--roar":
+			roar = true
 		elif a == "--climb" or a == "--leap":
 			pose = a.substr(2)
 	if out == "":
@@ -150,6 +156,8 @@ func _run() -> void:
 			out = OUT_MIX
 		elif cats:
 			out = OUT_CATS
+		elif roar:
+			out = OUT_ROAR
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -172,7 +180,7 @@ func _run() -> void:
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
 	var side: int = SIDE_LAVA if lava or snail or ball or prank or lizard or mix else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
-	if (mix and not all) or cats:
+	if (mix and not all) or cats or roar:
 		side = SIDE_MIX
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
@@ -188,6 +196,8 @@ func _run() -> void:
 		await _mix_scene(world, player, here, zoom, all)
 	elif cats:
 		await _cats_scene(world, player, here, zoom)
+	elif roar:
+		await _roar_scene(world, player, here, zoom)
 	elif snail:
 		await _snail_scene(world, player, here)
 	elif ball:
@@ -567,6 +577,62 @@ func _cats_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node) -> voi
 	player.queue_redraw()
 	# Сосед засмеётся через Balance.NPC_SPELL_LAUGH, 1,6 с; ещё чуть — и облачко раскрылось.
 	await _frames(125)
+	root.get_node("UI").get("hud").call("clear_notes")
+
+
+## Рык тирекса (§ 26): герой-тирекспингвин рычит влево, две тени там бегут, позади житель-тирекс
+## рычит в ответ, рядом котик. Рычит сама игра: сцена только ставит всех на места.
+func _roar_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node) -> void:
+	var mixes: GDScript = load("res://scripts/entities/potion_mix.gd")
+	var spells: GDScript = load("res://scripts/entities/npc_spell.gd")
+	here.y -= 14   # над площадкой, как у смесей: позади только небо
+	for dx in range(-13, 14):
+		for down in 8:
+			world.call("set_tile", here.x + dx, here.y + 1 + down, IDs.T.STONE)
+		for up in range(0, 7):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+	zoom.set("target", 4.4)
+	zoom.set("current", 4.4)
+	zoom.call("_apply")
+	var feet: float = float((here.y + 1) * 16)
+	var mid: float = float(here.x * 16) + 8.0
+	player.call("_become", mixes.ICE, 71.0)
+	player.call("_set_head", mixes.TREX)
+	player.set("prank_short", true)
+	player.set("cure_item", int(IDs.I.CLAY))
+	player.global_position = Vector2(mid, feet - (player.get("body") as Vector2).y * 0.5)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", -1)
+	player.set("on_ground", true)
+	player.set_physics_process(false)
+	var people: Array = world.get("village_npcs")
+	var at: Array = [58.0, 100.0]
+	for i in at.size():
+		var cat: Node2D = people[i]
+		var spot: Vector2 = Vector2(mid + float(at[i]), feet - 11.0)
+		cat.set("home", spot)
+		cat.global_position = spot
+		cat.set("_target_x", spot.x)
+	await _frames(4)
+	spells.set("pick", 0)
+	_spell_cat(spells, people[0], [mixes.SNAIL, mixes.TREX])
+	var phantom: GDScript = load("res://scripts/entities/phantom.gd")
+	var shades: Array = []
+	for x in [-48.0, -88.0]:
+		var shade: Node2D = phantom.call("create", "shade")
+		shade.position = Vector2(mid + float(x), feet - 24.0)
+		world.call("add_world_node", shade)
+		shade.set_physics_process(false)
+		shades.append(shade)
+	await _frames(110)   # облачко «кто я?!» погасло
+	for n in people:
+		n.set("say_t", 0.0)
+	player.set("emp_cd", 0.0)
+	player.call("_empulse")
+	player.queue_redraw()   # физика героя стоит — перерисовать, с открытой пастью
+	for shade in shades:
+		shade.set_physics_process(true)
+	await _frames(16)
 	root.get_node("UI").get("hud").call("clear_notes")
 
 

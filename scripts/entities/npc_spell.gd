@@ -33,10 +33,19 @@ const BACK: Array = ["Фух, я снова котик!", "Уже всё? А м�
 # i18n: таблица
 const LAUGHED: Array = ["Ха-ха! Сосед — {form}!", "Ой, не могу! Глядите: {form}!"]
 
+## Что говорит житель, когда рядом зарычал герой-тирекс (§ 26): сам тирекс — в ответ, остальные — вслух.
+# i18n: таблица
+const ROAR_BACK: Array = ["РРРЫ! Я тоже тирекс!", "РРРЫ! Давай рычать вместе!"]
+# i18n: таблица
+const ROAR_HEARD: Array = ["Ой! Тут тирекс!", "Вот это рык!", "Мама! А, это ты…"]
+
 ## Сколько раз склянка заколдовала жителя, смешала зелья и сколько раз сосед засмеялся (сценарии).
 static var turns: int = 0
 static var mixes: int = 0
 static var laughs: int = 0
+## Сколько раз житель зарычал в ответ и сколько раз сказал про рык (сценарии).
+static var answers: int = 0
+static var heard: int = 0
 ## Какой исход смеси взять вместо выбранного номером склянки: −1 — как в игре (сценарии).
 static var pick: int = -1
 
@@ -48,6 +57,8 @@ var doll: Player = null
 ## Через сколько секунд засмеётся сосед; меньше нуля — уже.
 var _laugh_t: float = -1.0
 var _lines: int = 0
+## Через сколько секунд зарычит в ответ; меньше нуля — не собирается.
+var _answer_t: float = -1.0
 
 
 ## Коты, которых может заколдовать склянка: на улице и на виду. Хозяин, который принимает героя у
@@ -88,6 +99,37 @@ static func splash(at: Vector2, potion: int, flask_id: int) -> int:
 	return hit
 
 
+## Герой-тирекс зарычал в точке at. Житель-тирекс рычит в ответ, ближние котики говорят про это — не
+## больше Balance.ROAR_VOICES и только те, кто молчит. Наград нет.
+static func hear_roar(at: Vector2) -> void:
+	var near: Array = []
+	for n in _cats():
+		var d: float = (n as Node2D).global_position.distance_to(at)
+		if d <= Balance.ROAR_HEAR:
+			near.append([d, n])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var voices: int = 0
+	for pair in near:
+		var cat: Node2D = pair[1]
+		var s: NpcSpell = cat.get("spell")
+		if s != null and is_instance_valid(s) and s.doll.roars():
+			s._answer_t = Balance.ROAR_ANSWER
+		elif voices < Balance.ROAR_VOICES and float(cat.get("say_t")) <= 0.0:
+			cat.call("say", Tr.s(String(ROAR_HEARD[heard % ROAR_HEARD.size()])))
+			heard += 1
+			voices += 1
+
+
+## Житель-тирекс рычит в ответ герою.
+func _roar_back() -> void:
+	var cat: Node2D = get_parent()
+	doll.roar_t = TrexRoar.TIME
+	TrexRoar.voice(cat.global_position, int(cat.get("facing")), -5.0, 1.25)
+	if float(cat.get("say_t")) <= 0.0:
+		_say(ROAR_BACK)
+	answers += 1
+
+
 ## Чары этого кота; не было — новые.
 static func _on(cat: Node2D) -> NpcSpell:
 	var was: NpcSpell = cat.get("spell")
@@ -122,6 +164,7 @@ func turn(kind: int, flask_id: int) -> void:
 		mixes += 1
 	left = Balance.NPC_SPELL_TIME
 	turns += 1
+	_answer_t = -1.0
 	doll._reset_forms()
 	doll._set_head(head_kind)
 	doll._become(body_kind, left)
@@ -153,6 +196,11 @@ func _process(delta: float) -> void:
 		_laugh_t -= delta
 		if _laugh_t < 0.0:
 			_neighbour_laughs()
+	doll.roar_t = maxf(0.0, doll.roar_t - delta)
+	if _answer_t >= 0.0:
+		_answer_t -= delta
+		if _answer_t < 0.0:
+			_roar_back()
 	_pose()
 
 

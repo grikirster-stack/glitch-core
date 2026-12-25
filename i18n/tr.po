@@ -10193,8 +10193,16 @@ msgid "Чары треснули! Ещё один удар — и котик-н�
 msgstr "Büyü çatladı! Bir vuruş daha — ninja kedi özgür."
 
 #: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "İşte kükreme diye buna denir!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Всё смешалось: я {form}!"
 msgstr "Her şey karıştı: {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "Anneciğim! Ha, senmişsin…"
 
 #: scripts/entities/npc_spell.gd
 msgid "Мяу?! Я {form}! Вот это да!"
@@ -10205,6 +10213,10 @@ msgid "Ого! Я теперь {form}!"
 msgstr "Vay! Ben artık {form} oldum!"
 
 #: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "Ay! Burada bir tireks var!"
+
+#: scripts/entities/npc_spell.gd
 msgid "Ой! Я теперь {form}!"
 msgstr "Ay! Ben artık {form} oldum!"
 
@@ -10213,12 +10225,20 @@ msgid "Ой, не могу! Глядите: {form}!"
 msgstr "Ay, çok komik! Bakın: {form}!"
 
 #: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "RAAR! Hadi birlikte kükreyelim!"
+
+#: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Не бойся, я {form}!"
 msgstr "RAAR! Korkma, ben {form} oldum!"
 
 #: scripts/entities/npc_spell.gd
 msgid "РРРЫ! Ой, простите… Я {form}!"
 msgstr "RAAR! Ay, pardon… {form} oldum!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "RAAR! Ben de tireksim!"
 
 #: scripts/entities/npc_spell.gd
 msgid "Уже всё? А мне понравилось!"
@@ -11399,8 +11419,8 @@ msgid "Тени тебя не замечают."
 msgstr "Gölgeler seni fark etmez."
 
 #: scripts/entities/potion_mix.gd
-msgid "Чуешь кости. РРРЫ!"
-msgstr "Kemiklerin kokusunu alırsın. GRRR!"
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "Kemiklerin kokusunu alırsın, gölgeler de kükremenden kaçar!"
 
 #: scripts/entities/potion_mix.gd
 msgid "Чуешь руду сквозь камень."
@@ -11576,6 +11596,10 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "kez"
 msgstr[1] "kez"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "RAAR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -18431,6 +18455,14 @@ msgid "Прыжок в воздухе — элитры"
 msgstr "Havada zıpla — elytra"
 
 #: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "KÜKRE"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "KÜKRE [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Рано запускать"
 msgstr "Başlatmak için erken"
 
@@ -23413,6 +23445,10 @@ msgstr "roket"
 #: scripts/ui/touch_controls.gd
 msgid "редактор"
 msgstr "editör"
+
+#: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "kükre"
 
 #: scripts/ui/touch_controls.gd
 msgid "строить"

@@ -41,6 +41,7 @@ const GAP_MS: Dictionary = {
 	"fuse": 200,
 	"blast": 60,
 	"atom_rumble": 140,
+	"trex_roar": 250,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -70,6 +71,8 @@ const LAZY: Dictionary = {
 	"fuse": RATE,
 	"blast": RATE,
 	"atom_rumble": RATE_LOW,
+	# Рык тирекса (ADR-029 § 26): громкий, но смешной — рычит же котик.
+	"trex_roar": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -310,6 +313,8 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_blast()
 		"atom_rumble":
 			return _syn_atom_rumble()
+		"trex_roar":
+			return _syn_trex_roar()
 	return PackedFloat32Array()
 
 
@@ -627,6 +632,27 @@ func _syn_atom_rumble() -> PackedFloat32Array:
 		grain += (rng.randf_range(-1.0, 1.0) - grain) * 0.18
 		var tone: float = sin(TAU * 94.0 * t) * 0.14 + sin(TAU * 212.0 * t) * 0.09
 		data[i] = envelope * (grain * 0.44 + pulse * tone)
+	return data
+
+
+## «РРРЫ!»: низкий голос поднимается и падает, а частая дрожь даёт раскатистое «р-р-р». Обертоны до
+## 600 Гц — чтобы рык был слышен и на телефоне.
+func _syn_trex_roar() -> PackedFloat32Array:
+	var n: int = int(0.85 * RATE)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 26029
+	var phase: float = 0.0
+	var breath: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		phase += TAU * (74.0 + 58.0 * sin(PI * pow(t, 0.7))) / float(RATE)
+		breath += (rng.randf_range(-1.0, 1.0) - breath) * 0.22
+		var tone: float = sin(phase) * 0.6 + sin(phase * 2.0) * 0.4 + sin(phase * 3.0) * 0.32 + sin(phase * 5.0) * 0.2
+		var roll: float = 0.55 + 0.45 * sin(TAU * 27.0 * float(i) / float(RATE))
+		var envelope: float = minf(1.0, t * 14.0) * pow(1.0 - t, 0.8)
+		data[i] = clampf((tone + breath * 0.7) * 1.3, -1.0, 1.0) * roll * envelope * 0.62
 	return data
 
 
