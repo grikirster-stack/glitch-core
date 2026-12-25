@@ -85,6 +85,7 @@ const C_OK: Color = Color(0.45, 0.95, 0.55)
 const C_BAD: Color = Color(1.0, 0.5, 0.45)
 const C_WARN: Color = Color(1.0, 0.72, 0.35)
 const C_CHEST: Color = Color(1.0, 0.8, 0.4)
+const C_ON_GOLD: Color = Color(0.13, 0.09, 0.03)   ## тёмная подпись на жёлтой кнопке
 ## Своё в сундуке соседа: рамка и лапка на ячейке (ADR-009 § 21).
 const C_MINE_CELL: Color = Color(0.55, 0.92, 0.6)
 ## Рамка рецепта, выбранного клавишами или крестовиной (pick).
@@ -1925,7 +1926,7 @@ func _draw_chest(origin: Vector2) -> void:
 	if _mark_rect().has_area():
 		_button(_mark_rect(), _mark_shown(), _mark_enabled())
 	if _cargo_rect().has_area():
-		_button(_cargo_rect(), _cargo_label(), _cargo_list() != "")
+		_draw_cargo(_cargo_rect())
 	if _stash_rect().has_area():
 		_draw_stash(_stash_rect())
 	if UI.touch_on:
@@ -1934,6 +1935,21 @@ func _draw_chest(origin: Vector2) -> void:
 		_draw_asks(origin)
 	elif _orders_on():
 		_draw_orders(origin)
+
+
+## Кнопка «Груз на склад»: жёлтая, когда отсюда закрывается целая строка груза, — сюда и привела карточка
+## «Отправь груз на склад». Игра ребёнка 25.12.2026: карточка звала семь раз за вечер, сундук он открыл
+## два десятка раз, а синей кнопки среди таких же не заметил.
+func _draw_cargo(r: Rect2) -> void:
+	var live: bool = _cargo_list() != ""
+	if not live or not Game.voyage.cargo_closes(chest as Chest):
+		_button(r, _cargo_label(), live)
+		return
+	draw_rect(r, C_CHEST.lightened(0.25) if r.has_point(mouse_pos) else C_CHEST)
+	draw_rect(r, C_TEXT, false, 1.0)
+	var fs: int = UI.FONT["small"]
+	var base_y: float = 16.0 if r.size.y < 30.0 else floorf(r.size.y * 0.5 + float(fs) * 0.35)
+	_text(r.position + Vector2(4, base_y), _cargo_label(), r.size.x - 8, fs, C_ON_GOLD, HORIZONTAL_ALIGNMENT_CENTER, r)
 
 
 ## Кнопка замочка: значок замка — закрытый латунный, когда замочек висит, открытый серый — когда

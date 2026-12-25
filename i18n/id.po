@@ -11191,8 +11191,10 @@ msgstr "seharga %s"
 
 #: scripts/entities/player.gd
 #: scripts/machines/pylon.gd
+#: scripts/machines/stall.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/farm_board.gd
+#: scripts/world/farm_goal.gd
 #: scripts/world/graves.gd
 msgid "клетка"
 msgid_plural "клеток"
@@ -13671,6 +13673,10 @@ msgid "[E] — просят: %s"
 msgstr "[E] — mereka minta: %s"
 
 #: scripts/machines/stall.gd
+msgid "[E] — урожай далеко: %d %s, а надо до %d"
+msgstr "[E] — hasil panen jauh: %d %s, maksimal %d"
+
+#: scripts/machines/stall.gd
 msgid "[E] — что спросят завтра"
 msgstr "[E] — permintaan besok"
 
@@ -13787,6 +13793,11 @@ msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
 msgstr "%d berturut-turut! Penjualanmu ×2, penjualan penjaga lapak ×1,5."
 
 #: scripts/machines/stall.gd
+#: scripts/machines/workplace.gd
+msgid "Совет: %s."
+msgstr "Saran: %s."
+
+#: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
 msgstr "Di lapak ada %s: minta %s."
 
@@ -13805,6 +13816,10 @@ msgstr "Ini lapak kucing %s"
 #: scripts/machines/stall.gd
 msgid "в полтора раза больше"
 msgstr "1,5 kali lebih banyak"
+
+#: scripts/machines/stall.gd
+msgid "урожай лежит далеко, прилавок его не видит. Сними прилавок и поставь рядом с ящиком урожая"
+msgstr "hasil panen terlalu jauh, lapak tak melihatnya. Ambil lapak lalu pasang di dekat kotak hasil panen"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -14529,10 +14544,6 @@ msgstr "%s: tempat kosong. Pekerja datang sendiri saat di sini ada kerjaan dan i
 #: scripts/machines/workplace.gd
 msgid "{кто} {что}"
 msgstr "{кто} {что}"
-
-#: scripts/machines/workplace.gd
-msgid "Совет: %s."
-msgstr "Saran: %s."
 
 #: scripts/machines/workplace.gd
 msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d), руды хватает. Рюкзак, раздел «Хозяйство»; сундук поставь не дальше %d клеток."
@@ -17234,6 +17245,10 @@ msgid "[E] — выйти · прыжок — выпрыгнуть"
 msgstr "[E] — turun · lompat — lompat keluar"
 
 #: scripts/ui/hud.gd
+msgid "[E] — груз на склад"
+msgstr "[E] — kirim muatan"
+
+#: scripts/ui/hud.gd
 msgid "[E] — домой"
 msgstr "[E] — pulang"
 
@@ -17300,6 +17315,10 @@ msgstr "[E] — buka peti"
 #: scripts/ui/hud.gd
 msgid "[E] — открыть сундук · [X] — забрать"
 msgstr "[E] — buka peti · [X] — ambil"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть сундук: груз на склад"
+msgstr "[E] — buka peti: kirim muatan"
 
 #: scripts/ui/hud.gd
 msgid "[E] — открыть. Пустой можно забрать"
@@ -17896,6 +17915,10 @@ msgstr "MALAM %d dtk"
 #: scripts/ui/hud.gd
 msgid "НОЧЬ ЧЕРЕЗ %d с"
 msgstr "MALAM DALAM %d dtk"
+
+#: scripts/ui/hud.gd
+msgid "Нажми [J] или на карточку"
+msgstr "Tekan [J] atau kartunya"
 
 #: scripts/ui/hud.gd
 msgid "Накопай руды"
@@ -25533,6 +25556,10 @@ msgid "Двух хватит — дальше рыба разведётся са
 msgstr "Dua cukup — selanjutnya ikan berkembang biak sendiri"
 
 #: scripts/world/farm_goal.gd
+msgid "До урожая %d %s, а прилавок достаёт на %d. Перенеси его к ящику"
+msgstr "Hasil panen berjarak %d %s, lapak menjangkau %d. Pindahkan ke dekat kotak"
+
+#: scripts/world/farm_goal.gd
 msgid "Добудь железную руду"
 msgstr "Gali bijih besi"
 
@@ -25576,6 +25603,10 @@ msgstr "Gali batu"
 #: scripts/world/farm_goal.gd
 msgid "Научи работника"
 msgstr "Latih pekerja"
+
+#: scripts/world/farm_goal.gd
+msgid "Не дальше %d клеток от ящика — и покупатели спросят плоды"
+msgstr "Paling jauh %d petak dari kotak, dan pembeli akan minta hasil panen"
 
 #: scripts/world/farm_goal.gd
 msgid "Нужное лежит на земле · лишнее возьми в рюкзаке и жми Q"
@@ -25638,6 +25669,10 @@ msgid "Поставь прилавок у базы"
 msgstr "Pasang lapak di dekat markas"
 
 #: scripts/world/farm_goal.gd
+msgid "Поставь прилавок у урожая"
+msgstr "Pasang lapak di dekat hasil panen"
+
+#: scripts/world/farm_goal.gd
 msgid "Поставь сундук у верстака"
 msgstr "Pasang peti di dekat meja kerja"
 
@@ -25652,6 +25687,10 @@ msgstr "Pasang peti di dekat tunggul"
 #: scripts/world/farm_goal.gd
 msgid "Поставь удочку у озера"
 msgstr "Pasang joran di tepi danau"
+
+#: scripts/world/farm_goal.gd
+msgid "Прилавок не видит урожай"
+msgstr "Lapak tak melihat hasil panen"
 
 #: scripts/world/farm_goal.gd
 msgid "Пруд ждёт мальков"
@@ -25718,6 +25757,10 @@ msgstr "Buat peti"
 #: scripts/world/farm_goal.gd
 msgid "Сделай удочку"
 msgstr "Buat joran"
+
+#: scripts/world/farm_goal.gd
+msgid "Сними прилавок"
+msgstr "Ambil lapak"
 
 #: scripts/world/farm_goal.gd
 msgid "Собери брёвна"
@@ -27712,6 +27755,10 @@ msgstr "Membuka resep lapak"
 #: scripts/world/voyage.gd
 msgid "Открой доску · %s"
 msgstr "Buka papan · %s"
+
+#: scripts/world/voyage.gd
+msgid "Открой сундук — там жёлтая кнопка"
+msgstr "Buka peti — ada tombol kuning"
 
 #: scripts/world/voyage.gd
 msgid "Открой сундук: кнопка «Груз на склад» · %s"

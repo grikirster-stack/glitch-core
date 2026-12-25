@@ -94,6 +94,15 @@ const NOTE_WAIT: String = "У прилавка ждут тебя: просят %
 const NOTE_FIRST_DAY: String = "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."   # i18n: таблица
 const NOTE_FIRST_NIGHT: String = "Ночью покупатели спят. Утром придёт первый — подожди его у прилавка."   # i18n: таблица
 
+## Урожай, до которого прилавок не достаёт (far_harvest): сколько плодов — уже потеря, сколько своих под
+## боком — потери нет, и раз в сколько секунд игры считать.
+const FAR_HARVEST: int = 60
+const FAR_NEAR: int = 10
+const FAR_SEC: float = 2.0
+## С этой звезды среди покупателей есть те, кто платит за двойную порцию урожая (Farm.make_plan).
+const FAR_STARS: int = 3
+const FAR_WORD: String = "урожай лежит далеко, прилавок его не видит. Сними прилавок и поставь рядом с ящиком урожая"   # i18n: таблица
+
 ## Чей прилавок: uid профиля (−1 — ничей, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
 var owner_nick: String = ""
@@ -122,6 +131,8 @@ var owner_away: bool = false
 var waits_owner: bool = false
 ## О каком покупателе дня хозяину уже сказано «ждут тебя» (день × 16 + номер; _tell_wait).
 var _wait_told: int = -1
+var _far: Chest = null
+var _far_at: float = -1.0
 ## Пол дорожки очереди: px от середины прилавка вниз до ног в клетках 0…n по стороне side
 ## (0 — клетка самого прилавка). Пересчёт — раз в полсекунды, пока есть очередь.
 var _lane: PackedFloat32Array = PackedFloat32Array([8.0])
@@ -596,6 +607,94 @@ func _stores() -> Array:
 	return out
 
 
+## Урожай лежит там, куда прилавок не достаёт: ближний ящик своих корзин, где плодов хотя бы половина
+## FAR_HARVEST, — если во всех таких вместе их не меньше FAR_HARVEST, а в сундуках самого прилавка почти
+## нет (null — всё в порядке). Игра ребёнка 25.12.2026: пять корзин сложили пятьсот плодов в ящики за
+## девять клеток и дальше, прилавок их не видел, просил камень — и выручка дня упала с восьми рыбок до
+## трёх, а сказать об этом было некому. Почта рядом с ящиком или плод нужен котолёту — это запас, не затор.
+func far_harvest() -> Chest:
+	if _far_at >= 0.0 and Game.game_time >= _far_at and Game.game_time - _far_at < FAR_SEC \
+			and (_far == null or (is_instance_valid(_far) and not _far.is_queued_for_deletion())):
+		return _far
+	_far_at = Game.game_time
+	_far = _find_far()
+	return _far
+
+
+func _find_far() -> Chest:
+	if owner_uid < 0 or why == Why.SPARE or why == Why.NOBODY or Game.fair.sites.bot_id(owner_uid) != 0:
+		return null
+	var sells: Dictionary = {}
+	for row in Farm.goods(World.biome, Farm.stars(hearts)):
+		var id: int = int(row[0])
+		if _is_harvest(id):
+			sells[id] = 0
+	var near: int = 0
+	var mine_boxes: Array = _stores()
+	for m in mine_boxes:
+		for id in sells:
+			near += chest_count(m, id)
+	if near >= FAR_NEAR:
+		return null
+	# У новичка покупатели платят по рыбке, а камень и уголь на полке уже есть: урожай выручки не прибавит.
+	if Farm.stars(hearts) < FAR_STARS and _covers_plain(mine_boxes):
+		return null
+	var pads: Array = World.machines.values().filter(func(m) -> bool:
+		return is_instance_valid(m) and m is MailPad and (m as MailPad).owner_uid == owner_uid)
+	var seen: Dictionary = {}
+	var total: int = 0
+	var best: Chest = null
+	for w in Workers.places():
+		if not (w is WorkBasket) or w.owner_uid != owner_uid or w.worker <= 0:
+			continue
+		for m in Workplace.chests_near(w.cell):
+			var box: Chest = m
+			if seen.has(box) or mine_boxes.has(box) or not box.gives_to(self):
+				continue
+			seen[box] = true
+			if pads.any(func(p) -> bool: return cells_to(p.cell, box.cell) <= Balance.WORK_CHEST_CELLS):
+				continue
+			var n: int = 0
+			for id in sells:
+				var here: int = chest_count(box, id)
+				sells[id] = int(sells[id]) + here
+				n += here
+			if n * 2 >= FAR_HARVEST and (best == null or cells_to(cell, box.cell) < cells_to(cell, best.cell)):
+				best = box
+	# Чего ещё ждёт котолёт — это груз, а не товар.
+	for id in sells:
+		total += maxi(0, int(sells[id]) - (Game.voyage._kept(id) if Game.voyage != null else 0))
+	return best if total >= FAR_HARVEST else null
+
+
+static func cells_to(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## Хватит ли товара по рыбке из сундуков mine на целый день.
+static func _covers_plain(mine_boxes: Array) -> bool:
+	var orders: int = 0
+	for row in Farm.goods(World.biome, 1):
+		for m in mine_boxes:
+			orders += chest_count(m, int(row[0])) / int(row[1])
+	return orders >= (Farm.PLANS[0] as Array).size()
+
+
+## Совет хозяину: что сделать, чтобы урожай пошёл в продажу ("" — советовать нечего). Говорят прилавок
+## и корзина, чей ящик он не видит.
+func far_word() -> String:
+	return Tr.word(FAR_WORD) if far_harvest() != null else ""
+
+
+## Прилавок хозяина uid, который торгует (null — такого нет).
+static func open_of(uid: int) -> Stall:
+	for m in World.machines.values():
+		if is_instance_valid(m) and m is Stall and (m as Stall).owner_uid == uid and (m as Stall).why != Why.SPARE \
+				and not m.is_queued_for_deletion():
+			return m
+	return null
+
+
 func _in_queue(who: int) -> bool:
 	for c in queue:
 		if int(c["who"]) == who:
@@ -679,10 +778,7 @@ func seller_sell(c: Dictionary) -> bool:
 
 ## Продажа камня или товара мастера — нормальная работа, но не повод советовать разделить урожай.
 static func _is_harvest(id: int) -> bool:
-	for info in Plant.KINDS.values():
-		if int(info["item"]) == id:
-			return true
-	return false
+	return Farm.is_harvest(id)
 
 
 ## Покупатели берут товар из сундуков рядом сами — по одному за раз, первый в очереди первым.
@@ -844,6 +940,8 @@ func interact(p) -> void:
 	if mine(p):
 		seller.pet()
 	p.tell(status_pack(), Color(0.85, 0.9, 1.0))
+	if mine(p) and far_word() != "":
+		p.tell(Tr.pack("Совет: %s.", [far_word()]), Color(1.0, 0.85, 0.6))
 
 
 ## Что сейчас с прилавком — полной строкой на языке игрока.
@@ -944,6 +1042,10 @@ func logic_hint() -> String:
 		return tr("Покупатели ждут хозяина у прилавка")
 	if not has_chest:
 		return tr("Поставь рядом сундук с товаром")
+	var box: Chest = far_harvest() if mine(Game.player) else null
+	if box != null:
+		return tr("[E] — урожай далеко: %d %s, а надо до %d") % [cells_to(cell, box.cell),
+				Tr.n(cells_to(cell, box.cell), ["клетка", "клетки", "клеток"]), Balance.WORK_CHEST_CELLS]
 	if seller.worker > 0 and seller.state != Workplace.St.COME:
 		return tr("[E] — за прилавком %s, ждём покупателя") % seller.worker_name()
 	return tr("[E] — прилавок открыт, ждём покупателя")
