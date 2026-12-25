@@ -5,7 +5,10 @@
     <application android:label="Мур-Глитч · Эпизод" android:debuggable="true"
         android:allowBackup="false" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- При сворачивании рабочий стол меняет ориентацию. GameView.onSizeChanged
+             пересчитывает кадр и касания, не открывая заново слот во время паузы. -->
         <activity android:name=".Episode" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:launchMode="singleTask" android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
