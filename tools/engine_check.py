@@ -3,6 +3,7 @@
 
     python3 -B tools/engine_check.py              # все системы и тесты Cargo
     python3 -B tools/engine_check.py terrain      # одна система, без тестов Cargo
+    python3 -B tools/engine_check.py --part 1/2   # первая половина, с тестами Cargo (так в CI)
 
 Новую систему дописывать сюда не надо: её находят по именам файлов.
 
@@ -108,13 +109,19 @@ def check(name: str, asked: bool, checked: bool, data: str) -> str:
 
 def main(argv: list[str]) -> int:
     known = systems()
+    part, parts = 1, 1
+    if argv[:1] == ["--part"]:
+        part, parts = map(int, argv[1].split("/"))
+        argv = argv[2:]
     unknown = [name for name in argv if name not in known]
     if unknown:
         print(f"Нет такой системы: {', '.join(unknown)}. Есть: {', '.join(known)}")
         return 2
-    chosen = argv or list(known)
+    chosen = (argv or list(known))[part - 1 :: parts]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, ThreadPoolExecutor(JOBS) as pool:
-        jobs = [] if argv else [pool.submit(run, "Тесты Cargo", *cargo("test", "--workspace"))]
+        jobs = []
+        if not argv and part == 1:
+            jobs.append(pool.submit(run, "Тесты Cargo", *cargo("test", "--workspace")))
         jobs += [pool.submit(check, name, *known[name], str(Path(data) / name)) for name in chosen]
         troubles = [trouble for trouble in (job.result() for job in jobs) if trouble]
     print()
