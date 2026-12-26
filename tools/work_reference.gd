@@ -1,0 +1,447 @@
+extends "res://tools/play_reference.gd"
+## Эталон ADR-037: хозяйство с работниками. В каждом крае — запертый двор: сад с корзинами, тележки с
+## сундуками и приёмниками, копилки, огоньки и горелки, которые светят на места приказами. Котики
+## собирают, возят, просят рыбку, спят, переходят с места на место. Двор вокруг меняется: рассветает и
+## темнеет, котиков нанимают, сундуки набивают и опустошают, проходы закладывают, места ломают. Сам
+## котик гладит работников, кормит и растит копилки, ставит, крутит и забирает места.
+## В engine/target/work.bin — файлы, ввод и что вышло после каждого кадра. То же самое повторяет
+## engine/examples/verify_work.rs.
+##
+##     python3 -B tools/ci_tool.py res://tools/work_reference.gd --quit-after 2
+
+const WORK_OUTPUT := "res://engine/target/work.bin"
+const WORK_SECONDS := 40
+const FRUIT: Array[int] = [IDs.I.CHERRY, IDs.I.APPLE, IDs.I.FLOWER, IDs.I.COCONUT, IDs.I.MUSHROOM, IDs.I.WHEAT, IDs.I.MILK,
+	IDs.I.EGG, IDs.I.LATEX, IDs.I.SEED_SPRUCE]
+## Что возят тележки: и то, что приёмники берут, и то, что нет.
+const FREIGHT: Array[int] = [IDs.I.COAL, IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL, IDs.I.SPORE_FIBER, IDs.I.SPORE_FIBER,
+	IDs.I.FLOUR, IDs.I.EGG, IDs.I.CHERRY, IDs.I.MILK, IDs.I.APPLE, IDs.I.STONE, IDs.I.COCONUT, IDs.I.PIE]
+const ENDS: Array[String] = ["Chest", "Chest", "Chest", "OrderBox", "OrderBox", "Burner", "Ember", "Press", "Oven", "WormFeeder",
+	"RequestBox", "Barrel"]
+const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+const PLACES: Array[String] = ["Basket", "Cart"]
+const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.FISH_PAIL, IDs.I.CHEST, IDs.I.COAL, IDs.I.CHERRY,
+	IDs.I.NONE, IDs.I.NONE, IDs.I.SPORE_FIBER]
+## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
+## по вызовам: эти файлы и эти функции котика.
+const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "workers.gd", "fish_pail.gd"]
+const PAIL_WORDS: Array[String] = ["_pail_put", "_pail_grow"]
+
+var _workers: GDScript
+var _farm_book: GDScript
+var _pails: GDScript
+var _panel: GDScript
+var _yard := Rect2i()
+var _plan := ""
+var _plan_left := 0
+var _mark: Node2D = null
+## Записи этой секунды: что случилось в её начале, где работники в каждом кадре, что сказала игра.
+var _acts: Array = []
+var _spots := PackedFloat64Array()
+var _words: Array = []
+var _heard: Array = []
+
+
+func _run() -> void:
+	_prepare()
+	_workers = load("res://scripts/world/workers.gd")
+	_farm_book = load("res://scripts/world/farm.gd")
+	_pails = load("res://scripts/machines/fish_pail.gd")
+	_panel = load("res://scripts/ui/sample_panel.gd")
+	_game.connect("notification", _hear)
+	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
+
+
+func _length() -> int:
+	return WORK_SECONDS
+
+
+func _hear(text: String, _color: Color) -> void:
+	for call: Dictionary in get_stack():
+		if String(call["source"]).get_file() in SPEAKERS or call["function"] in PAIL_WORDS:
+			_heard.append(text)
+			return
+
+
+# ------------------------------------------------------------------ ДВОР
+
+func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArray:
+	_game.farm = {}
+	_game.workers_waiting = {}
+	super(seed_value, biome, true)
+	_game.day_number = _rng.randi_range(2, 9)
+	_game.time_of_day = [_rng.randf_range(0.1, 0.5), 0.655, 0.035][_rng.randi_range(0, 2)]
+	if _rng.randi_range(0, 1) == 0:
+		_farm_book.state(0)["hearts"] = _rng.randi_range(0, 40)
+	if _rng.randi_range(0, 1) == 0:
+		_game.workers_waiting = {0: [[_rng.randi_range(0, 15), _game.day_number], [_rng.randi_range(0, 15), 1, 2]]}
+	for i in _hero.inv.slots.size():
+		_hero.inv.slots[i] = ItemStack.new()
+	for i in HELD.size():
+		if HELD[i] != IDs.I.NONE:
+			_hero.inv.slots[i] = ItemStack.new(HELD[i], _rng.randi_range(4, 20))
+	for id: int in [IDs.I.COPPER_INGOT, IDs.I.COPPER_ORE]:
+		_hero.inv.slots[_hero.inv.hotbar_size + id % 9] = ItemStack.new(id, _rng.randi_range(1, 9))
+	return _save.encode(_save.gather())
+
+
+## Два этажа с проёмами, стенки с дверями и без, пруд. На траве — сад, вокруг него корзины, повсюду
+## тележки и копилки.
+func _furnish(room: Rect2i, _circuit: int) -> void:
+	_yard = room
+	var top := room.end.y - 4
+	for x in range(room.position.x, room.end.x):
+		if _rng.randi_range(0, 6) == 0:
+			top = clampi(top + _rng.randi_range(-1, 1), room.end.y - 6, room.end.y - 3)
+		for y in range(top, room.end.y):
+			_world.set_tile(x, y, IDs.T.GRASS if y == top else IDs.T.DIRT)
+	var floor_y := room.position.y + _rng.randi_range(6, 8)
+	var gap := _rng.randi_range(room.position.x + 4, room.end.x - 8)
+	for x in range(room.position.x + _rng.randi_range(0, 9), room.end.x - _rng.randi_range(0, 9)):
+		if x < gap or x > gap + 3:
+			_world.set_tile(x, floor_y, IDs.T.STONE)
+	for i in 3:
+		var x := _rng.randi_range(room.position.x + 3, room.end.x - 4)
+		var upper := _rng.randi_range(0, 1) == 0
+		var from := room.position.y if upper else floor_y
+		var to := floor_y if upper else room.end.y - 3
+		for y in range(from, to):
+			_world.set_tile(x, y, IDs.T.GLASS)
+		if _rng.randi_range(0, 2) > 0:
+			_world.set_tile(x, to - 1, [IDs.T.DOOR, IDs.T.LIGHT_DOOR, IDs.T.AIR][_rng.randi_range(0, 2)])
+			_world.set_tile(x, to - 2, IDs.T.AIR)
+	var pond := _rng.randi_range(room.position.x + 2, room.end.x - 8)
+	for x in range(pond, pond + 4):
+		for y in range(room.end.y - 5, room.end.y - 3):
+			_world.set_tile(x, y, IDs.T.WATER)
+	for i in 4:
+		_orchard()
+	for i in 6:
+		_haul()
+	for i in 4:
+		_place("Pail", _free())
+	for i in 3:
+		_place(["Chest", "Chest", "OrderBox"][i], _free())
+	for m: Node2D in _world.machines.values():
+		if m.kind in PLACES + ["Pail"] and _yard.has_point(m.cell) and _rng.randi_range(0, 2) > 0:
+			_order_light(m.cell)
+	_staff()
+
+
+## Свободная клетка двора, чаще на полу.
+func _free() -> Vector2i:
+	var c := _inside(_yard.grow(1))
+	while _rng.randi_range(0, 3) > 0 and _yard.has_point(c + Vector2i.DOWN) and _empty(c + Vector2i.DOWN):
+		c.y += 1
+	return c
+
+
+func _empty(c: Vector2i) -> bool:
+	return _yard.has_point(c) and _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c)
+
+
+## Поставить постройку хозяйства и наполнить её.
+func _place(kind: String, c: Vector2i) -> Node2D:
+	if not _empty(c) or not _machines.place_machine(kind, c):
+		return null
+	var m: Node2D = _world.machines[c]
+	if m.can_turn:
+		m.dir = _rng.randi_range(0, m.turn_steps - 1)
+	m.placed_by = 0
+	if "slots" in m:
+		# У ящика заказа есть место носильщика, а его дела в ядре ещё нет: хозяин ящика — тот, у кого
+		# нет ни одного работника.
+		m.owner_uid = [-1, 78][_rng.randi_range(0, 1)] if kind == "OrderBox" else [0, 0, 0, -1, 77][_rng.randi_range(0, 4)]
+		m.stash = kind == "Chest" and _rng.randi_range(0, 9) == 0
+		_load_chest(m)
+	if kind == "OrderBox":
+		for k in _rng.randi_range(0, 4):
+			var id: int = (FRUIT + FREIGHT)[_rng.randi_range(0, FRUIT.size() + FREIGHT.size() - 1)]
+			if m.row_of(id) < 0:
+				m.want_id[k] = id
+				m.want_n[k] = _rng.randi_range(1, 9)
+	if kind in PLACES or kind == "Pail":
+		m.stamp(_hero)
+		m.owner_uid = [0, 0, 0, 0, 0, 0, -1, 77][_rng.randi_range(0, 7)]
+		if m.owner_uid != 0:
+			m.owner_nick = "Сосед" if m.owner_uid > 0 else ""
+	if kind == "Pail":
+		m.level = _rng.randi_range(1, 3)
+		m.fish = _rng.randi_range(0, 9)
+		m.mail_fish = _rng.randi_range(0, m.fish)
+	if kind == "Cart" and _rng.randi_range(0, 3) == 0:
+		m.only = FREIGHT[_rng.randi_range(0, FREIGHT.size() - 1)]
+	_tune_target(m)
+	return m
+
+
+## Приёмники тележек: почти полные, пустые, с топливом другого цвета.
+func _tune_target(m: Node2D) -> void:
+	match m.kind:
+		"Burner":
+			m.add_fuel(FUEL[_rng.randi_range(0, 2)], _rng.randi_range(1, 11))
+		"Ember":
+			m.coal = _rng.randi_range(0, 8)
+		"Press":
+			m.queued = _rng.randi_range(0, 1)
+			m.batch = 2 if m.queued > 0 else 0
+		"WormFeeder":
+			for i in _rng.randi_range(0, 8):
+				m.stock.append(IDs.I.APPLE)
+		"Oven":
+			_fill_oven(m)
+
+
+func _load_chest(m: Node2D) -> void:
+	var kinds: Array[int] = FRUIT if _rng.randi_range(0, 3) == 0 else FREIGHT
+	var full := _rng.randi_range(0, 6) == 0
+	for i in m.slots.size():
+		if full or _rng.randi_range(0, 7) == 0:
+			m.slots[i] = ItemStack.new(kinds[_rng.randi_range(0, kinds.size() - 1)], 99 if full else _rng.randi_range(1, 12))
+		else:
+			m.slots[i] = ItemStack.new()
+
+
+## Три-пять растений, корзина не дальше восьми клеток от них и сундук недалеко от неё.
+func _orchard() -> void:
+	var x := _rng.randi_range(_yard.position.x + 2, _yard.end.x - 12)
+	for i in _rng.randi_range(3, 5):
+		x += _rng.randi_range(1, 3)
+		var y := _yard.end.y - 7
+		while y < _yard.end.y - 1 and not _world.is_solid_cell(Vector2i(x, y)):
+			y += 1
+		if _empty(Vector2i(x, y - 1)):
+			var kind := GROVE[_rng.randi_range(0, GROVE.size() - 1)]
+			var born: float = -2.0 if _rng.randi_range(0, 3) > 0 else _game.game_time - _rng.randf_range(0.0, 260.0)
+			_world.add_planted(kind, x, y, born, 0, "")
+	var at := Vector2i(x - _rng.randi_range(0, 7), _yard.end.y - _rng.randi_range(4, 9))
+	if _place("Basket", at) == null:
+		return
+	for i in _rng.randi_range(0, 2):
+		_place(["Chest", "Chest", "OrderBox"][_rng.randi_range(0, 2)], at + Vector2i(_rng.randi_range(-6, 6), _rng.randi_range(-2, 2)))
+
+
+## Тележка: сундук за спиной и приёмники на прямой перед ней.
+func _haul() -> void:
+	var c := _free()
+	var cart := _place("Cart", c)
+	if cart == null:
+		return
+	var way := WAYS[cart.dir]
+	if _rng.randi_range(0, 7) > 0:
+		_place("Chest", c - way)
+	var k := 0
+	for i in _rng.randi_range(0, 3):
+		k += _rng.randi_range(1, 5)
+		_place((["Basket", "Pail"] + ENDS)[_rng.randi_range(0, ENDS.size() + 1)], c + way * k)
+
+
+## Луч-приказ: огонёк шлёт тонкий, горелка — сильный. Иногда между ними рычаг.
+func _order_light(c: Vector2i) -> void:
+	var way := WAYS[_rng.randi_range(0, 3)]
+	var far := _rng.randi_range(2, 6)
+	for k in range(1, far + 1):
+		if not _empty(c + way * k):
+			return
+	var strong := _rng.randi_range(0, 1) == 0
+	var lamp := _place("Burner" if strong else "Ember", c + way * far)
+	if lamp == null:
+		return
+	lamp.dir = (WAYS.find(way) + 2) % 4
+	lamp.color = [1, 2, 7, 7, 4][_rng.randi_range(0, 4)] if strong else [1, 2, 4][_rng.randi_range(0, 2)]
+	lamp.burn_left = 4000.0
+	if not strong:
+		lamp.coal = 8
+	if far > 2 and _rng.randi_range(0, 1) == 0:
+		var lever := _place("Lever", c + way)
+		if lever != null:
+			lever.set_on(_rng.randi_range(0, 1) == 0)
+
+
+## Часть мест уже с работниками: разная выучка, кто-то ещё не получил рыбку, у кого-то груз на руках.
+func _staff() -> void:
+	for m: Node2D in _world.machines.values():
+		if m.kind not in PLACES or _rng.randi_range(0, 2) == 0:
+			continue
+		m.worker = _rng.randi_range(1, 16)
+		m.skill = [0, 0, 1, 2, 3][_rng.randi_range(0, 4)]
+		m.paid_day = _rng.randi_range(0, 9)
+		m.moved = _rng.randi_range(0, 30)
+		m.moved_day = _rng.randi_range(1, 9)
+		m.night_day = _rng.randi_range(-1, 9)
+		if m.kind == "Cart" and _rng.randi_range(0, 2) == 0:
+			m._carry_id = FREIGHT[_rng.randi_range(0, FREIGHT.size() - 1)]
+			m._carry_n = _rng.randi_range(1, 4)
+
+
+func _plant_room(_room: Rect2i, _gap: int) -> void:
+	_game._ensure_flora()
+	for i in _game.flora.size():
+		_game.flora[i] = _rng.randi_range(0, _game.flora[i])
+
+
+# ------------------------------------------------------------------ СМЕНА
+
+func _call_shades() -> Array:
+	_acts = []
+	_spots = PackedFloat64Array()
+	_words = []
+	for i in 2:
+		var act := _happen()
+		if not act.is_empty():
+			_acts.append(act)
+	_ears.take()
+	_heard = []
+	return []
+
+
+func _pick(kinds: Array) -> int:
+	var found: Array = []
+	var all: Array = _world.machines.values()
+	for i in all.size():
+		if all[i].kind in kinds and _yard.has_point(all[i].cell):
+			found.append(i)
+	return found[_rng.randi_range(0, found.size() - 1)] if not found.is_empty() else -1
+
+
+## Что случилось во дворе в начале секунды.
+func _happen() -> Array:
+	var all: Array = _world.machines.values()
+	match _rng.randi_range(0, 19):
+		0:
+			if _rng.randi_range(0, 2) == 0:
+				_game.time_of_day = [0.6595, 0.0395, 0.2, 0.9][_rng.randi_range(0, 3)]
+				return ["clock", _game.time_of_day]
+		1:
+			var at: Vector2 = _world.cell_to_world(_free())
+			_workers.hire(_hero, at)
+			return ["hire", at]
+		2, 3, 4:
+			var c := _free()
+			if _rng.randi_range(0, 1) == 0:
+				c = _yard.position + Vector2i(_rng.randi_range(0, _yard.size.x - 1), _rng.randi_range(0, _yard.size.y - 4))
+			if not _world.machines.has(c) and _world.world_to_cell(_hero.global_position).distance_to(c) > 2.0:
+				var id: int = [IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.DOOR, IDs.T.WATER][_rng.randi_range(0, 4)]
+				_world.set_tile(c.x, c.y, id)
+				return ["tile", c.x, c.y, id]
+		5, 6, 7:
+			var number := _pick(["Chest", "OrderBox"])
+			if number >= 0:
+				if _rng.randi_range(0, 2) == 0:
+					for i in all[number].slots.size():
+						all[number].slots[i] = ItemStack.new()
+				else:
+					_load_chest(all[number])
+				return ["chest", number, all[number].slots.map(func(s: ItemStack) -> Array: return [s.id, s.count])]
+		8, 9, 10, 11, 12:
+			var near: Array = range(_world.plants.size()).filter(func(i: int) -> bool:
+				return _yard.has_point(_world.world_to_cell(_world.plants[i].global_position) + Vector2i.UP))
+			if not near.is_empty():
+				var i: int = near[_rng.randi_range(0, near.size() - 1)]
+				var info: Dictionary = _game._plant_info(i)
+				_game.flora[i] = _rng.randi_range(0, info["max"]) if _world.plants[i].alive else 0
+				return ["fruit", i, _game.flora[i]]
+		13:
+			var number := _pick(["Lever"])
+			if number >= 0:
+				all[number].set_on(not all[number].on)
+				return ["press", number]
+		14:
+			var number := _pick(PLACES + PLACES + ["Pail", "Chest"])
+			if number >= 0 and _rng.randi_range(0, 2) == 0:
+				return ["break", number, _break(all[number])]
+		_:
+			# К месту, где есть что делать: пешком котик дошёл бы не скоро.
+			var number := _pick(PLACES + ["Pail"])
+			if number >= 0:
+				var c: Vector2i = all[number].cell + Vector2i(_rng.randi_range(-1, 1), _rng.randi_range(-1, 1))
+				var at: Vector2 = _world.cell_to_world(c) + Vector2(0.0, -3.5)
+				if not _world.rect_solid_hero(Rect2(at - Vector2(6.0, 11.0), Vector2(12.0, 22.0))):
+					_hero.global_position = at
+					_hero.vel = Vector2.ZERO
+					_mark = all[number]
+					return ["stand", at]
+	return []
+
+
+## Сломать постройку. Вернуть, куда подпрыгнуло всё, что из неё высыпалось.
+func _break(m: Node2D) -> PackedFloat64Array:
+	var before: Array = _save._item_nodes()
+	m.destroy()
+	m.free()
+	var tosses := PackedFloat64Array()
+	for e: Node2D in _save._item_nodes():
+		if before.has(e):
+			continue
+		if String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
+			e.free()   # останется ли от неё предмет, решает случай
+		else:
+			tosses.append_array([e.vel.x, e.vel.y, e.count])
+	return tosses
+
+
+func _note_frame() -> void:
+	for m: Node2D in _world.machines.values():
+		if m.kind == "Pail":
+			_spots.append(m.fish + m.level * 100 + int(m.locked) * 1000 + m._robbed_now() * 10000)
+		elif m.kind in PLACES:
+			var spot: Dictionary = m.worker_spot() if m.worker > 0 else {"at": Vector2.ZERO, "face": 0, "walk": false, "smoke": false,
+					"climb": false}
+			var code: int = m.state | m.why << 3 | int(spot["face"] > 0) << 7 | int(spot["walk"]) << 8 | int(spot["smoke"]) << 9 \
+					| int(spot["climb"]) << 10 | int(m._pet_t > 0.0) << 11 | m.light_cmd << 12 | m.worker << 15 | m.skill << 20
+			_spots.append_array([code, m._timer, spot["at"].x * 4096.0 + spot["at"].y])
+	_words.append("\n".join(_heard))
+	_heard = []
+
+
+func _noted() -> Dictionary:
+	return {"acts": _acts, "spots": _spots, "said": _words}
+
+
+# ------------------------------------------------------------------ КОТИК
+
+func _let_go() -> void:
+	pass
+
+
+## Затея на полсекунды: погладить, накормить копилку, поставить, повернуть, забрать.
+func _decide() -> void:
+	_hero._void_e_prev = true   # E мимо построек открыла бы рюкзак
+	_plan_left -= 1
+	if _plan_left <= 0:
+		_plan = ["visit", "visit", "visit", "visit", "build", "turn", "take", "rest"][_rng.randi_range(0, 7)]
+		_plan_left = _rng.randi_range(20, 50)
+		_hero.inv.selected = _rng.randi_range(0, _hero.inv.hotbar_size - 1)
+		if _rng.randi_range(0, 2) == 0 or not is_instance_valid(_mark):
+			var near: Array = _world.machines.values().filter(func(m: Node2D) -> bool:
+				return m.global_position.distance_to(_hero.global_position) < 80.0)
+			_mark = near[_rng.randi_range(0, near.size() - 1)] if not near.is_empty() else null
+		if _mark != null:
+			_aim = _mark.global_position
+			if _mark.kind in PLACES and _rng.randi_range(0, 2) == 0:
+				_aim += Vector2(-11.0, -8.0) + Vector2(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-16.0, 16.0))
+		if _plan == "build":
+			_hero.inv.selected = _rng.randi_range(0, 4)
+			for attempt in 20:
+				_aim = _hero.global_position + Vector2(_rng.randf_range(-5.0, 5.0), _rng.randf_range(-5.0, 5.0)) * 16.0
+				if _empty(_world.world_to_cell(_aim)):
+					break
+	var pulse: bool = _plan_left % 12 < 3
+	_held[KEY_E] = _plan == "visit" and pulse and _is_visit()
+	_held[KEY_X] = _plan == "take" and pulse
+	_buttons[MOUSE_BUTTON_RIGHT] = _plan == "build" and pulse \
+			or _plan == "turn" and pulse and is_instance_valid(_mark) and _mark.kind == "Cart"
+	# Кадры физики здесь стоят, а по ним постройки узнают новое нажатие.
+	for m: Node2D in _world.machines.values():
+		for mark: String in ["_interact_frame", "_lamp_frame"]:
+			if mark in m:
+				m.set(mark, m.get(mark) - 1)
+	_hero.test_input["mouse"] = _aim
+
+
+## Достанется ли E месту или копилке. У тележки без готового образца в лапе она открыла бы окно.
+func _is_visit() -> bool:
+	_hero.building_cell = _hero._aim_cell(_aim)
+	var target: Dictionary = _hero.interact_target()
+	var kind: String = target.get("kind", "")
+	return kind == "pail" or kind == "workplace" and not _panel.wants(target["node"], _hero)

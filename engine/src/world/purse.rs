@@ -1,0 +1,150 @@
+//! Кошелёк котика: рыбки за добрые дела (`Game.give_fish`, `Profile.credit_fish`). Он общий на все миры,
+//! поэтому в файл мира не попадает: кто открыл мир, тот его и даёт.
+
+use super::GameWorld;
+use crate::{
+    godot::{Dictionary, Variant},
+    worldgen::Cell,
+};
+use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
+
+/// Рыбок за каждый рассвет, до которого котик дожил (`Game.FISH_DAWN`).
+const DAWN: i32 = 3;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Purse {
+    /// `None` — рыбки тут даром, но и заработать их нельзя: так в мастерской.
+    pub fish: Option<i64>,
+    /// Сколько рыбок пришло на последнем шаге.
+    pub earned: i64,
+    /// Сколько уже выдала каждая касса каждого мира. По этим распискам кошелёк не возьмёт те же
+    /// рыбки второй раз, если игрок вернётся к старой записи мира.
+    pub paid: BTreeMap<String, i64>,
+}
+
+impl Purse {
+    pub(super) fn earn(&mut self, count: i32) {
+        if let Some(fish) = self.fish.as_mut().filter(|_| count > 0) {
+            *fish += i64::from(count);
+            self.earned += i64::from(count);
+        }
+    }
+
+    /// Взять рыбок по расписке `serial`: она должна быть новее прежней.
+    fn credit(&mut self, key: String, serial: i64, count: i32) -> bool {
+        let known = self.paid.get(&key).copied().unwrap_or(0);
+        let fresh = count > 0 && self.fish.is_some() && serial > known;
+        if fresh {
+            self.paid.insert(key, serial);
+            self.earn(count);
+        }
+        fresh
+    }
+
+    /// Потратить столько рыбок или сколько есть. Возвращает, сколько потрачено.
+    pub(super) fn spend_up_to(&mut self, count: i32) -> i32 {
+        let Some(fish) = &mut self.fish else {
+            return count;
+        };
+        let spent = i64::from(count).min(*fish).max(0);
+        *fish -= spent;
+        spent as i32
+    }
+}
+
+/// Целое число, с минусом или без (`String.is_valid_int`).
+fn is_number(word: &str) -> bool {
+    let digits = word.strip_prefix(['-', '+']).unwrap_or(word);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+impl GameWorld {
+    /// Дать миру кошелёк. `run` — случайное число: по нему расписки нового мира отличаются от
+    /// расписок другого мира с тем же сидом. Мир из файла свой номер уже знает. Рыбок, которые
+    /// кошелёк уже получил, старая запись мира лишается (`Game.restore_cash`).
+    pub fn take_purse(&mut self, purse: Purse, run: i64) {
+        self.purse = purse;
+        if self.is_workshop() {
+            self.purse.fish = None;
+        }
+        if self.rest.get("world").is_none() {
+            self.set_game("fish_run", format!("{run}").as_str().into());
+        }
+        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
+        let before = game.get("fish_draws").cloned().unwrap_or(Variant::Nil);
+        let mut draws = Variant::Dictionary(Dictionary::default());
+        if self.purse.fish.is_some() {
+            let prefix = self.cash_prefix();
+            let receipts = self.purse.paid.iter();
+            let receipts = receipts.filter_map(|(key, &total)| {
+                let source = key.strip_prefix(&prefix)?;
+                (total >= 0).then(|| (source.to_owned(), total))
+            });
+            for (source, total) in receipts.collect::<Vec<_>>() {
+                self.settle_cash(&source, total - before.int(&source, 0).max(0));
+                draws.set(&source, total);
+            }
+        }
+        self.set_game("fish_draws", draws);
+    }
+
+    /// Убрать из кассы рыбок, которые из неё уже забрали.
+    fn settle_cash(&mut self, source: &str, count: i64) {
+        let cell = |number: &str| {
+            let number: usize = number.parse().ok()?;
+            Some(super::place(number))
+        };
+        let count = i32::try_from(count).unwrap_or(i32::MAX);
+        if count <= 0 {
+            return;
+        }
+        if let Some(cell) = source.strip_prefix("pail_").and_then(cell) {
+            self.drain_pail(cell, count);
+        } else if let Some(Ok(owner)) = source.strip_prefix("mail_").map(str::parse) {
+            self.drain_mail(owner, count);
+        }
+    }
+
+    /// Начало расписок этого мира (`Game._cash_prefix`).
+    fn cash_prefix(&self) -> String {
+        let land = &self.land;
+        format!("cash_{}_{}_{}_", self.run(), land.seed, land.biome.id())
+    }
+
+    /// Номер игры. Копии старого мира, который своего номера не знает, считаются одним миром.
+    fn run(&self) -> String {
+        let game = self.rest.get("game");
+        let run = game.map_or("", |game| game.text("fish_run", ""));
+        if is_number(run) || run.strip_prefix("old_").is_some_and(is_number) {
+            run.to_owned()
+        } else {
+            format!("old_{}", self.land.seed)
+        }
+    }
+
+    /// Выдать рыбок из кассы мира — из копилки или с почты (`Game.cash_out`).
+    pub(super) fn cash_out(&mut self, source: &str, count: i32) {
+        let game = self.rest.get("game");
+        let draws = game.and_then(|game| game.get("fish_draws"));
+        let mut draws = draws.cloned().unwrap_or(Variant::Nil);
+        let serial = draws.int(source, 0) + i64::from(count);
+        let key = format!("{}{source}", self.cash_prefix());
+        if self.purse.credit(key, serial, count) {
+            draws.set(source, serial);
+            self.set_game("fish_draws", draws);
+        }
+    }
+
+    /// Живой котик встретил рассвет.
+    pub(super) fn pay_dawn(&mut self) {
+        if !self.hero.is_dead() {
+            let key = format!("dawn_{}_{}", self.run(), super::work::SELF);
+            self.purse.credit(key, self.clock.day, DAWN);
+        }
+    }
+}
+
+/// Касса копилки в этой клетке.
+pub(super) fn pail_source(cell: Cell) -> String {
+    format!("pail_{}", super::index(cell))
+}

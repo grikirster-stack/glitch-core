@@ -64,9 +64,23 @@ func _play_rooms(output: String, title: String) -> void:
 		room["read"] = _hero.recipe_book()
 		room.merge(_sum_up())
 		rooms.append(room)
-	print("%s — %d комнат по %d кадров, кадр %d мкс" % [title, rooms.size(), PLAY_SECONDS * 60,
-			_spent / (rooms.size() * PLAY_SECONDS * 60)])
+	print("%s — %d комнат по %d кадров, кадр %d мкс" % [title, rooms.size(), _length() * 60,
+			_spent / (rooms.size() * _length() * 60)])
 	_finish(output, {"rooms": rooms, "tires": _game.fatigue_on()})
+
+
+## Сколько секунд играть.
+func _length() -> int:
+	return PLAY_SECONDS
+
+
+## Записать что-то своё после кадра и отдать записанное в конце секунды.
+func _note_frame() -> void:
+	pass
+
+
+func _noted() -> Dictionary:
+	return {}
 
 
 ## Что ещё сверить, когда комната сыграна.
@@ -227,7 +241,7 @@ func _play() -> Array:
 	_shades.dice.seed = 1
 	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []
-	for second in PLAY_SECONDS:
+	for second in _length():
 		var calls := _call_shades()
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
@@ -251,6 +265,7 @@ func _play() -> Array:
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
+			_note_frame()
 			sounds.append(_ears.take())
 			hums.append(_ears.hums())
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
@@ -278,7 +293,7 @@ func _play() -> Array:
 			"hero": _hero_line(),
 			"plants": _all_plants(),
 			"graves": _all_graves(),
-		})
+		}.merged(_noted()))
 	return out
 
 
@@ -340,7 +355,7 @@ func _all_shades() -> Array:
 	for p: Node2D in pack:
 		out.append_array([SHADES.find(p.kind), p.state, p.global_position.x, p.global_position.y, p.vel.x, p.vel.y, p.facing,
 				int(p.on_ground), p.hp, p.stun, int(p.frozen), p.jitter, p.pack_id, p.path.size() - p.path_i, p._forced_flee,
-				p.approach_t, p._touch_s, p._breath])
+				p.approach_t, p._touch_s, p._breath, p.loot_fish])
 	return out
 
 

@@ -226,25 +226,29 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         world.buildings.len() as f64,
         game.int("stats_kills", 0) as f64,
         world.grates.len() as f64,
-        world
-            .omens
-            .iter()
-            .map(news)
-            .fold(0, |all, bit| all | bit)
-            .into(),
+        news(world).into(),
     ]
 }
 
 /// Что игра сказала бы о ниндзя: бит из списка `NEWS` в инструменте.
-fn news(omen: &Omen) -> u8 {
-    match omen {
+fn news(world: &GameWorld) -> u8 {
+    let omens = world.omens.iter().map(|omen| match omen {
         Omen::Ambush => 1,
         Omen::Cracked { tell: true, .. } => 2,
-        Omen::Freed { first: true, .. } => 4,
-        Omen::Freed { credit: true, .. } => 8,
         Omen::Stuck { teach: true, .. } => 16,
         _ => 0,
-    }
+    });
+    // Остальное ядро говорит уже словами.
+    let said = world.said.iter().map(|words| {
+        if words.contains("появились корзина и тележка") {
+            4
+        } else if words.contains("Котик-ниндзя расколдован: «Мяу, спасибо!»") {
+            8
+        } else {
+            0
+        }
+    });
+    omens.chain(said).fold(0, |all, bit| all | bit)
 }
 
 fn rolls(world: &GameWorld) -> [i64; ROLLED] {

@@ -284,6 +284,15 @@ impl Press {
         portions * PRESS_FIBER_IN
     }
 
+    /// Волокно привезла тележка. Возвращает, сколько штук пресс взял, а полный показывает отказ.
+    pub(super) fn deliver(&mut self, count: u32) -> u32 {
+        let taken = self.load(count as i32);
+        if taken == 0 && self.room() == 0 {
+            self.refusal = Some(PressState::Full);
+        }
+        taken as u32
+    }
+
     /// Панели ушли. Появилось место — отказ снят.
     fn release(&mut self, count: i32) {
         self.panels -= count;

@@ -113,7 +113,8 @@ impl Phantom {
             }
             return;
         }
-        if self.touch_gap(world) > RING {
+        // С рыбками она не давит, а убегает: отход увёл бы её к вентиляции, хоть сквозь пруд.
+        if self.catch.fish > 0 || self.touch_gap(world) > RING {
             self.breath.touch = 0.0;
             self.breath.mates = 0;
             return;
@@ -246,6 +247,7 @@ impl Phantom {
     pub(in crate::world) fn forget(&mut self, gone: &[Cell]) {
         self.breath.base.retain(|cell| !gone.contains(cell));
         self.prey = self.prey.filter(|cell| !gone.contains(cell));
+        self.catch.pail = self.catch.pail.filter(|cell| !gone.contains(cell));
     }
 
     fn notice_stuck(&mut self, world: &GameWorld) {

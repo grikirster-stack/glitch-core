@@ -157,17 +157,9 @@ fn a_parried_star_frees_the_ninja_at_once() {
     assert!(world.stars[0].golden && world.hero.hp == 100.);
     assert!(!world.bag.seen.contains(Item::WORK_BASKET));
     until(&mut world, idle, |omen| {
-        let first = matches!(
-            omen,
-            Omen::Freed {
-                credit: true,
-                first: true,
-                ..
-            }
-        );
-        assert!(first || !matches!(omen, Omen::Freed { .. }));
-        first
+        matches!(omen, Omen::Freed { credit: true, .. })
     });
+    assert!(world.said[0].contains("В рецептах появились корзина и тележка"));
     assert!(world.bag.seen.contains(Item::WORK_BASKET) && world.stars.is_empty());
     assert_eq!(world.ninjas[0].act, Act::Freed);
     let fled = until(&mut world, idle, |omen| matches!(omen, Omen::Puff { .. }));

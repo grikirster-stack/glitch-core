@@ -233,7 +233,7 @@ fn draw(
             let (dir, full) = (state.byte(), state.flag());
             let cargo = catalog.item(Item(state.number() as u16)).color;
             let cargo = full.then_some(cargo);
-            pen.cart(&Cart { dir, cargo }, false);
+            pen.cart(&Cart { dir, at: Cart::PARKED, cargo });
         }
         Machine::Pail => pen.pail(state.byte(), state.count(), state.flag(), state.byte()),
         Machine::Stall => {

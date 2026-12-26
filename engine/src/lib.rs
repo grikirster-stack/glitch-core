@@ -62,6 +62,7 @@ pub mod sky;
 pub mod sparks;
 pub mod street;
 pub mod view;
+pub mod worker;
 
 // Звук.
 pub mod sound;

@@ -16,7 +16,7 @@ pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub use logic::{Dispenser, Neuron};
 pub use rays::{lantern, rays};
-pub use work::{Cart, Clockwork};
+pub use work::{order, Cart, Clockwork};
 
 use crate::{
     art::pal::{
@@ -214,8 +214,11 @@ pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
         Machine::RequestBox => pen.request_box(coal, false, false),
         Machine::Basket => pen.basket(true),
         Machine::Cart => {
-            let cargo = Some(Rgba::opaque(0x8E9AA8));
-            pen.cart(&Cart { dir: 0, cargo }, true);
+            pen.cart(&Cart {
+                dir: 0,
+                at: Cart::ICON,
+                cargo: Some(Rgba::opaque(0x8E9AA8)),
+            });
         }
         Machine::Pail => pen.pail(1, 24, false, 0),
         Machine::Stall => pen.stall(2, false, true),

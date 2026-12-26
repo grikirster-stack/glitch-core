@@ -25,12 +25,14 @@ mod phantom;
 mod plant;
 mod plight;
 mod power;
+mod purse;
 mod refit;
 mod registry;
 pub mod save;
 mod star;
 mod threat;
 mod touch;
+pub mod work;
 
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
@@ -54,16 +56,19 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
+pub use purse::Purse;
 pub use registry::{Denial, Taken};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
+pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
 use ninja::Squad;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
+use work::Crew;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -224,6 +229,12 @@ pub struct GameWorld {
     pub events: Vec<FarmEvent>,
     /// Сколько цветков света раскрылось в этом мире: первый растёт вдвое быстрее.
     pub blooms: i64,
+    /// Работники, которые ждут места.
+    pub crew: Crew,
+    /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
+    pub purse: Purse,
+    /// Что игра сказала котику на последнем шаге.
+    pub said: Vec<String>,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -396,6 +407,7 @@ impl GameWorld {
         read_bag(hero, &mut world.bag);
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
+        world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
         world.secret = Secret::read(&game);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
@@ -505,6 +517,9 @@ impl GameWorld {
             cells,
             buildings,
             events: Vec::new(),
+            crew: Crew::default(),
+            purse: Purse::default(),
+            said: Vec::new(),
             blooms: 0,
             book: Book::default(),
             secret: Secret::default(),
@@ -567,6 +582,8 @@ impl GameWorld {
     /// и всё остальное.
     pub fn play(&mut self, input: Input) {
         self.hush();
+        self.said.clear();
+        self.purse.earned = 0;
         (self.denied, self.taken, self.tended) = (None, None, None);
         (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
@@ -619,8 +636,8 @@ impl GameWorld {
         } else {
             None
         };
-        let (x, y) = cell_of(input.hands.at);
-        self.reply = self.touch(Cell { x, y }, input.touch).or(taken);
+        let aim = self.aim_cell(input.hands.at);
+        self.reply = self.touch(aim, input.touch).or(taken);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
@@ -673,8 +690,7 @@ impl GameWorld {
     /// Клавиша X в точке `at`: забрать постройку или гондолу, а если их там нет — взять в лапы
     /// могилку. Ту, что уже в лапах, поставить.
     fn take_from(&mut self, at: Vec2) -> Option<Reply> {
-        let (x, y) = cell_of(at);
-        let cell = Cell { x, y };
+        let cell = self.aim_cell(at);
         if at.distance_to(self.hero.position) > REACH {
             return self.reach_for_grave(cell);
         }
@@ -720,6 +736,7 @@ impl GameWorld {
     /// Один шаг мира без игрока, 1/60 секунды. Тени и ниндзя в нём появляются, но стоят на месте.
     pub fn step(&mut self) {
         self.hush();
+        self.said.clear();
         self.omens.clear();
         self.live();
     }

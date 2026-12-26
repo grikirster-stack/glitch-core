@@ -107,6 +107,8 @@ impl GameWorld {
         });
         self.sprout_trees(day);
         self.sprout_wheat(day);
+        self.pay_dawn();
+        self.close_farm_day();
     }
 
     /// Не на глазах ли у котика этот столбец.

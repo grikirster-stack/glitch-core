@@ -8,6 +8,7 @@ use crate::{
     catalog::Rgba,
     math::{round, sin, Vec2},
     terrain::Biome,
+    worker,
 };
 use core::f64::consts::{FRAC_PI_2, TAU};
 
@@ -100,6 +101,22 @@ impl Clan {
     }
 }
 
+impl Clan {
+    /// Повязка клана на лбу и хвостики за спиной (`NinjaCat.draw_band`). Остаётся и на работнике.
+    pub fn tie(&self, canvas: &mut Canvas, pose: &Pose) {
+        let (head, color) = (cat::head(pose), self.band);
+        canvas.rect(Rect { h: 2.0, ..head }, color);
+        let shade = Rect::new(head.x, head.y + 1.0, head.w, 1.0);
+        canvas.rect(shade, color.darkened(0.3));
+        let right = pose.facing > 0;
+        let back = if right { head.x - 2.0 } else { head.right() };
+        let behind = if right { back - 2.0 } else { back + 2.0 };
+        let flutter = round(sin(pose.breath * 9.0)) as f32;
+        canvas.rect(Rect::new(back, head.y + 1.0 + flutter, 2.0, 1.0), color);
+        canvas.rect(Rect::new(behind, head.y + 2.0 - flutter, 2.0, 1.0), color);
+    }
+}
+
 /// Чары на котике.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Spell {
@@ -124,6 +141,8 @@ pub struct Figure {
     /// Светлый после удара.
     pub hurt: bool,
     pub spell: Spell,
+    /// Остаётся работать: номер имени. Шубка побелела, и на нём уже фартук.
+    pub hired: Option<u8>,
 }
 
 impl Figure {
@@ -147,6 +166,13 @@ fn dot(x: f32, y: f32) -> Rect {
 /// Рисует ниндзя вокруг начала координат. Зрачки поверх кладёт [`eyes`].
 pub fn draw(canvas: &mut Canvas, figure: &Figure, clan: &Clan) {
     let pose = figure.pose();
+    if let Some(name) = figure.hired {
+        worker::cat(canvas, &pose, name, clan);
+        if let Spell::Broken(ago) = figure.spell {
+            heart(canvas, round(-26.0 - ago * 10.0) as f32);
+        }
+        return;
+    }
     let mood = Mood {
         hurt: if figure.hurt { 1.0 } else { 0.0 },
         ..Mood::default()
@@ -164,7 +190,7 @@ pub fn draw(canvas: &mut Canvas, figure: &Figure, clan: &Clan) {
     if !clan.outfit.respirator {
         canvas.rect(Rect::new(head.x, head.y + 6.0, head.w, 3.0), MASK);
     }
-    band(canvas, head, figure, clan.band);
+    clan.tie(canvas, &pose);
     spell(canvas, head, figure.breath, sparks);
     if figure.aims {
         let glove = cat::glove(&pose);
@@ -191,19 +217,6 @@ pub fn eyes(canvas: &mut Canvas, figure: &Figure) {
         };
         canvas.rect(Rect::new(x, eye.y + 1.0, 1.0, 2.0), EYE_GLOW);
     }
-}
-
-/// Повязка клана на лбу и хвостики за спиной.
-fn band(canvas: &mut Canvas, head: Rect, figure: &Figure, color: Rgba) {
-    canvas.rect(Rect { h: 2.0, ..head }, color);
-    let shade = Rect::new(head.x, head.y + 1.0, head.w, 1.0);
-    canvas.rect(shade, color.darkened(0.3));
-    let right = figure.facing > 0;
-    let back = if right { head.x - 2.0 } else { head.right() };
-    let behind = if right { back - 2.0 } else { back + 2.0 };
-    let flutter = round(sin(figure.breath * 9.0)) as f32;
-    canvas.rect(Rect::new(back, head.y + 1.0 + flutter, 2.0, 1.0), color);
-    canvas.rect(Rect::new(behind, head.y + 2.0 - flutter, 2.0, 1.0), color);
 }
 
 /// Искорки чар над головой покачиваются. После первого удара остаётся одна.

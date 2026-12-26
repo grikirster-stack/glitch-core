@@ -1,11 +1,18 @@
-//! Места работников, прилавок, почта и копилка. Сами котики приходят вместе со своей работой.
+//! Места работников, прилавок, почта и копилка. Котика рисует его место, как и в игре.
 
 use super::{Pen, LAMP_OFF};
 use crate::{
     art::pal::{BEAM, BIO, FRAME, HAZARD, METAL, METAL_D, METAL_HI, SCREEN, WOOD, WOOD_D, WOOD_HI},
-    beams::STEPS,
-    catalog::Rgba,
+    beams::{self, STEPS},
+    canvas::{Canvas, Rect},
+    catalog::{Item, Rgba},
     math::Vec2,
+    ninja::Clan,
+    worker::{self, Act, Worker},
+    world::{
+        work::{Duty, Job, Why, Workplace},
+        GameWorld,
+    },
 };
 
 /// Чем занят заводной котик.
@@ -19,13 +26,21 @@ pub enum Clockwork {
     Stuck,
 }
 
-/// Тележка у стоянки.
+/// Стоянка тележки и сама тележка.
 #[derive(Clone, Copy, Debug)]
 pub struct Cart {
     /// Куда возит.
     pub dir: u8,
+    /// Где тележка: от середины клетки стоянки. `None` — в дыму вместе с котиком.
+    pub at: Option<Vec2>,
     /// Цвет груза, если она не пуста.
     pub cargo: Option<Rgba>,
+}
+
+impl Cart {
+    /// Без дела она стоит у столбика, а на значке ближе к нему, чтобы влезть в клетку.
+    pub const PARKED: Option<Vec2> = Some(Vec2 { x: 7., y: 4. });
+    pub const ICON: Option<Vec2> = Some(Vec2 { x: 1., y: 4. });
 }
 
 const APPLE: Rgba = Rgba::opaque(0xE03A3A);
@@ -41,11 +56,110 @@ const RED: Rgba = Rgba::opaque(0xE0483E);
 const GOLD: Rgba = Rgba::opaque(0xFFD24A);
 const FISH: Rgba = Rgba::opaque(0x6FB8E8);
 const FISH_D: Rgba = Rgba::opaque(0x4E8FC0);
+/// Груз тележки, о котором ничего не известно.
+const LOAD: Rgba = Rgba::opaque(0x8E9AA8);
 /// Белая эмаль ракеты и копилки.
 const HULL: Rgba = Rgba::opaque(0xF4EEE6);
 const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
 
+/// Чем работник занят в этом кадре.
+fn act(place: &Workplace) -> Act {
+    match place.duty {
+        Duty::Sleeps => Act::Sleeps,
+        Duty::Works | Duty::Comes => Act::Walks,
+        Duty::Hungry => Act::Hungry,
+        _ if place.why.is_some_and(|why| why != Why::Stop) => Act::Puzzled,
+        _ => Act::Stands,
+    }
+}
+
+/// Приказ луча — знаком в углу клетки: красный квадрат «стой», зелёная стрелка «сюда», белый
+/// полумесяц «ночная смена». Форма у каждого своя: цвет различают не все (ADR-030).
+pub fn order(canvas: &mut Canvas, light: u8) {
+    const STOP: Rgba = Rgba::opaque(0xFF5A5A);
+    const CALL: Rgba = Rgba::opaque(0x6BE86B);
+    const NIGHT: Rgba = Rgba::opaque(0xF4F0FF);
+    let (color, sign): (Rgba, &[[i8; 4]]) = match light {
+        light if light & beams::RED != 0 => (STOP, &[[1, 1, 4, 4]]),
+        light if light & beams::GREEN != 0 => {
+            (CALL, &[[2, 0, 2, 6], [1, 1, 4, 1], [0, 2, 6, 1]])
+        }
+        light if light & beams::BLUE != 0 => {
+            (NIGHT, &[[1, 0, 3, 1], [0, 1, 2, 4], [1, 5, 3, 1]])
+        }
+        _ => return,
+    };
+    let mut part = |[x, y, w, h]: [i8; 4], color| {
+        let (x, y) = (4. + f32::from(x), -11. + f32::from(y));
+        canvas.rect(Rect::new(x, y, w.into(), h.into()), color);
+    };
+    part([-1, -1, 8, 8], OUTLINE);
+    sign.iter().for_each(|&place| part(place, color));
+}
+
 impl Pen<'_> {
+    /// Корзина и её сборщик: обратно он несёт плод.
+    pub(super) fn picker(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        self.basket(place.moved > 0);
+        let cargo = place.stand.returns.then_some(APPLE);
+        self.worker(world, i, place, (place.stand.facing, cargo, false));
+    }
+
+    /// Тележка и возчик. Котик катит её перед собой, а по стене несёт над головой. Берёт он её только
+    /// в ходку: пока идёт сюда с прежнего места, она стоит.
+    pub(super) fn hauler(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        let dir = world.beams.placed()[i].dir;
+        let (stand, hauls) = (place.stand, place.stand.walks && place.duty == Duty::Works);
+        let ahead = STEPS[usize::from(dir & 3)].0;
+        let facing = if stand.walks || ahead == 0 {
+            stand.facing
+        } else {
+            ahead
+        };
+        let load = match place.job {
+            Job::Cart(cart) if place.duty == Duty::Works && !stand.returns => Some(cart.cargo),
+            _ => None,
+        };
+        self.cart(&Cart {
+            dir,
+            at: match stand.at {
+                _ if !hauls => Cart::PARKED,
+                _ if world.is_worker_inside(i) => None,
+                feet if stand.climbs => Some(feet.offset(0., -26.)),
+                feet => Some(feet.offset(11. * f64::from(facing), -4.)),
+            },
+            cargo: load.map(|load| match load.item {
+                Item::NONE => LOAD,
+                item => world.catalog.item(item).color,
+            }),
+        });
+        self.worker(world, i, place, (facing, None, hauls));
+    }
+
+    fn worker(
+        &mut self,
+        world: &GameWorld,
+        i: usize,
+        place: &Workplace,
+        (facing, cargo, pushes): (i32, Option<Rgba>, bool),
+    ) {
+        let Some(cat) = place.worker else { return };
+        let look = Worker {
+            name: cat.name,
+            facing,
+            act: act(place),
+            cargo,
+            pushes,
+            joy: place.joy,
+        };
+        let (clan, time) = (Clan::of(world.land.biome), self.time);
+        if world.is_worker_inside(i) {
+            worker::smoke(self.canvas, place.stand.at, time);
+        } else {
+            worker::draw(self.canvas, place.stand.at, &look, &clan, time);
+        }
+    }
+
     /// `full` — сборщик уже что-то принёс.
     pub fn basket(&mut self, full: bool) {
         const WICKER: Rgba = Rgba::opaque(0xC89A5A);
@@ -68,8 +182,7 @@ impl Pen<'_> {
         }
     }
 
-    /// `icon` — тележка ближе к столбику, чтобы влезть в клетку.
-    pub fn cart(&mut self, look: &Cart, icon: bool) {
+    pub fn cart(&mut self, look: &Cart) {
         const ARROW: Rgba = Rgba::opaque(0xFFE070);
         const WHEEL: Rgba = Rgba::opaque(0x3A3340);
         self.parts(&[
@@ -81,19 +194,16 @@ impl Pen<'_> {
         let (x, y) = (f64::from(x) * 2., f64::from(y) * 2. - 3.5);
         self.rect(x - 1., y - 1., 2., 2., ARROW);
         self.rect(-0.5, -4., 1., 1., ARROW);
-        let x = if icon { 1 } else { 7 };
-        self.parts(&[
-            (WOOD_D, [x - 6, 1, 12, 5]),
-            (WOOD, [x - 5, 2, 10, 3]),
-            (WOOD_HI, [x - 6, 1, 12, 1]),
-            (WHEEL, [x - 5, 6, 3, 2]),
-            (WHEEL, [x + 2, 6, 3, 2]),
-        ]);
+        let Some(at) = look.at else { return };
+        let (x, y) = (at.x(), at.y());
+        self.rect(x - 6., y - 3., 12., 5., WOOD_D);
+        self.rect(x - 5., y - 2., 10., 3., WOOD);
+        self.rect(x - 6., y - 3., 12., 1., WOOD_HI);
+        self.rect(x - 5., y + 2., 3., 2., WHEEL);
+        self.rect(x + 2., y + 2., 3., 2., WHEEL);
         if let Some(cargo) = look.cargo {
-            self.parts(&[
-                (cargo, [x - 4, -2, 8, 3]),
-                (cargo.lightened(0.3), [x - 4, -2, 8, 1]),
-            ]);
+            self.rect(x - 4., y - 6., 8., 3., cargo);
+            self.rect(x - 4., y - 6., 8., 1., cargo.lightened(0.3));
         }
     }
 

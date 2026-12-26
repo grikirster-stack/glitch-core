@@ -1,15 +1,17 @@
 //! Тень в мире: решает, куда идти, идёт и бьёт (scripts/entities/phantom.gd).
 //!
 //! Какие тени выйдут и когда, решает директор ночи ([`crate::night`]), с миром их связывает
-//! `threat.rs`. Налёт на базу, лазутчик ярмарки, осада глав, кража рыбок и игра по сети
-//! придут со своими системами.
+//! `threat.rs`. Налёт на базу, лазутчик ярмарки, осада глав и игра по сети придут со своими
+//! системами.
 
 mod breath;
 mod flight;
 mod route;
+mod thief;
 mod work;
 
 pub(super) use breath::RING;
+pub(super) use thief::Catch;
 
 use super::{clock::STEP, GameWorld, Omen};
 use crate::{
@@ -107,6 +109,8 @@ pub struct Phantom {
     before: Mood,
     /// Постройка, ради которой забыла о герое.
     prey: Option<Cell>,
+    /// Рыбки из копилки.
+    catch: Catch,
     /// Столько секунд идёт к точке `lead`. `bold` — и сквозь свет.
     approach: f64,
     lead: Vec2,
@@ -200,6 +204,7 @@ impl Phantom {
             goal: Vec2::default(),
             before: Mood::Still,
             prey: None,
+            catch: Catch::default(),
             approach: 0.0,
             lead: Vec2::default(),
             bold: false,
@@ -260,7 +265,7 @@ impl Phantom {
     }
 
     /// Тень в числах: по ним её сверяют с игрой шаг за шагом.
-    pub fn numbers(&self) -> [f64; 18] {
+    pub fn numbers(&self) -> [f64; 19] {
         [
             f64::from(self.kind as u8),
             f64::from(self.mood as u8),
@@ -280,6 +285,7 @@ impl Phantom {
             self.approach,
             self.breath.touch,
             self.breath.left(),
+            self.catch.fish.into(),
         ]
     }
 
@@ -377,6 +383,7 @@ impl Phantom {
             self.pace(hero_light) * world.chill_at(self.position)
         };
         let way = self.steer(world, gap, travels);
+        let way = self.keep_dry(world, way);
         if way.length() > 0.01 && way.x().abs() > 0.05 {
             self.facing = sign(way.x());
         }
@@ -483,6 +490,7 @@ impl Phantom {
             Shadow::Swarm => (gap < NOTICE, 2.0),
             Shadow::Burrower => (gap < crate::catalog::balance::BURROWER_HUNT_PX, 2.0),
             Shadow::Doppel => (gap < DOPPEL_HUNT, self.alert),
+            Shadow::Shade if self.catch.fish > 0 => return self.sneak(world, gap),
             Shadow::Echo | Shadow::Shade => return self.listen(world, gap),
         };
         if hunts {
@@ -514,7 +522,7 @@ impl Phantom {
     /// Выбрать, куда идти. `true` — идёт дорогой по клеткам, а не напрямик.
     fn aim(&mut self, world: &mut GameWorld) -> bool {
         let walks = self.mood == Mood::Flee && !self.flies();
-        let runs = walks && !self.fear.wave && self.fear.left > 0.0;
+        let runs = walks && !self.fear.wave && (self.fear.left > 0.0 || self.catch.fish > 0);
         if runs {
             // Дороги у бега нет, но застрявшей такая тень не считается.
             self.route.lost = false;
@@ -594,7 +602,9 @@ impl Phantom {
             return speed * share;
         }
         let speed = ECHO_SPEED * share;
-        if self.mood == Mood::Chase {
+        // С добычей она убегает во весь дух, и всё же медленнее котика.
+        let hurries = self.mood == Mood::Flee && self.catch.fish > 0;
+        if self.mood == Mood::Chase || hurries {
             speed
         } else {
             speed * 0.6

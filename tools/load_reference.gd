@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano"]
+	"Piano", "Basket", "Cart", "Pail"]
 
 var _world: Node
 var _game: Node
@@ -655,6 +655,38 @@ func _tune(m: Node) -> void:
 			m.mode = _rng.randi_range(0, 1)
 		"Counter":
 			m.value = _rng.randi_range(0, m.base() - 1)
+		"Basket", "Cart":
+			_hire_someone(m)
+		"Pail":
+			m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
+			m.owner_nick = NICKS[_rng.randi_range(0, 2)]
+			m.fish = _rng.randi_range(0, 30)
+			m.mail_fish = _rng.randi_range(0, m.fish)
+			m.level = _rng.randi_range(1, 3)
+			if _rng.randi_range(0, 1) == 0:
+				m.robbed = _rng.randi_range(1, 5)
+				m.robbed_day = _game.day_number - _rng.randi_range(0, 2)
+
+
+## Место, где кто-то уже работает: что он умеет, за что уплачено и что у него в лапах.
+func _hire_someone(m: Node) -> void:
+	m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
+	m.owner_nick = NICKS[_rng.randi_range(0, 2)]
+	if m.kind == "Cart":
+		m.only = _thing() if _rng.randi_range(0, 1) == 0 else IDs.I.NONE
+	if _rng.randi_range(0, 3) == 0:
+		return
+	var day: int = _game.day_number
+	m.worker = _rng.randi_range(1, 16)
+	m.skill = _rng.randi_range(0, 3)
+	m.paid_day = day - _rng.randi_range(-1, 1)
+	m.moved = _rng.randi_range(0, 9999)
+	m.moved_day = day - _rng.randi_range(0, 1)
+	m.night_day = [-1, day][_rng.randi_range(0, 1)]
+	m.light_cmd = _rng.randi_range(0, 7)
+	if m.kind == "Cart" and _rng.randi_range(0, 1) == 0:
+		m._carry_id = _thing()
+		m._carry_n = _rng.randi_range(1, 4)
 
 
 ## Росток света: раскрытый, почти выросший или только посаженный. Рос он под разными лучами.
@@ -1189,7 +1221,21 @@ func _work(m: Node) -> String:
 			return _bits(m.hold_left)
 		"Pharos":
 			return "%d %s %s" % [m.color, m.dome_up, _bits(m.dome_hp)]
+		"Basket", "Cart":
+			return "%d «%s», %d %d, %s" % [m.owner_uid, m.owner_nick, m.worker, m.skill, " ".join(_shift(m).map(_bits))]
+		"Pail":
+			return "%d %d %d, %d «%s», %d %d %d" % [m.fish, m.mail_fish, m.level, m.owner_uid, m.owner_nick, m.robbed, m.robbed_day,
+					m._lock_day]
 	return ""
+
+
+## Работник в числах, как `Workplace::numbers` ядра.
+func _shift(m: Node) -> Array:
+	var hired: bool = m.worker > 0
+	return [m.state, m.why, m.moved, m.moved_day, m.trip_cells.x, m.trip_cells.y, m._timer, m._trip, float(m._mid), m._pay_t,
+			m._no_work, m._said_pay_day, m._idle_t, m._watch_t, m._want_t, m._want_tick, m._night_why, m._pet_t,
+			m._carry_id if m._carry_n > 0 else 0, m._carry_n, m.only if m.kind == "Cart" else 0,
+			m.paid_day if hired else -1, m.night_day if hired else -1]
 
 
 func _rows(counts: Dictionary) -> String:
@@ -1231,6 +1277,10 @@ func _state(m: Node) -> PackedInt64Array:
 			return [1, m.lit, m._lit_now]
 		"Goal", "Hoop":
 			return [0, 0, 0]
+		"Basket", "Cart", "Rod", "Bench", "Lumber":
+			return [m.light_cmd, m._light_now]
+		"Pail":
+			return [m.locked, m._lock_now]
 	return []
 
 
