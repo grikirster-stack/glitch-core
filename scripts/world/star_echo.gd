@@ -439,6 +439,15 @@ func _sing(tune: Array[int], at: Vector2, reply: bool, shape: int) -> void:
 	_next = 0.0
 
 
+## Голос цвета mask прозвучал не у берега (перекличка, RollCallFx): островок с этим именем на горизонте мигает в
+## ответ.
+func wink(mask: int) -> void:
+	var shape := Game.star_song.shape_for(mask)
+	if shape >= 0 and grove_color().a > 0.0:
+		voice_shape = shape
+		echo_pulse = 1.0
+
+
 func _tick_song(delta: float) -> void:
 	_pulse = maxf(0.0, _pulse - delta / BEAT)
 	echo_pulse = maxf(0.0, echo_pulse - delta / BEAT)
@@ -467,8 +476,8 @@ func _tick_guest(p, delta: float) -> void:
 		return
 	if _guest_time <= 0.0:
 		var stage := 7 if song.words.size() >= 6 else (5 if song.words.size() >= 4 else 3)
-		if song.dream >= stage or not Game.is_night() or _left > 0 or _keys > 0 or preview != 0:
-			return
+		if song.dream >= stage or not Game.is_night() or _left > 0 or _keys > 0 or preview != 0 or RollCallFx.playing():
+			return   # поют там — Гость подождёт
 		if FarmGoal._depth(World.world_to_cell(p.global_position)) > 2:
 			return
 		_guest_stage = stage

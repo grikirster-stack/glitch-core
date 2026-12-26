@@ -1,6 +1,6 @@
 //! Базовый рельеф мира до размещения руин и выравнивания лагеря (ADR-037).
 //! Вход — сид конкретного мира, как у World.generate, и его биом.
-//! Карты сервера с переопределениями WorldPack пока не участвуют.
+//! Из WorldPack поддержана ровная площадка мастерской.
 
 mod deposits;
 mod noise;
@@ -103,6 +103,15 @@ pub struct Terrain {
 
 impl Terrain {
     pub fn generate(seed: i64, biome: Biome) -> Self {
+        Self::build(seed, biome, false)
+    }
+
+    /// Ровная площадка мастерской (`Creative.canvas_text("flat", biome)`).
+    pub fn flat(seed: i64, biome: Biome) -> Self {
+        Self::build(seed, biome, true)
+    }
+
+    fn build(seed: i64, biome: Biome, flat: bool) -> Self {
         let mut map = Self {
             seed,
             biome,
@@ -112,15 +121,21 @@ impl Terrain {
             rng_state: 0,
         };
         let mut rng = Rng::new(seed);
-        map.rock(&mut rng);
-        map.caves(&mut rng);
-        map.veins();
-        map.deposits();
-        map.liquids();
-        if biome == Biome::Hell {
-            map.obsidian();
+        map.rock(&mut rng, flat);
+        if !flat {
+            map.caves(&mut rng);
+            map.veins();
         }
-        map.plants(&mut rng);
+        // Песчаные карманы, глина и кости не зависят от богатства руд WorldPack.
+        map.deposits();
+        // Ровная площадка целиком выше моря, без пещер и лавы.
+        if !flat {
+            map.liquids();
+            if biome == Biome::Hell {
+                map.obsidian();
+            }
+        }
+        map.plants(&mut rng, flat);
         map.rng_state = rng.state();
         map
     }
@@ -134,11 +149,15 @@ impl Terrain {
         )
     }
 
-    fn rock(&mut self, rng: &mut Rng) {
+    fn rock(&mut self, rng: &mut Rng, flat: bool) {
         let height = self.noise(0, 0.0065, 4, true);
         let hill = self.noise(11, 0.021, 2, false);
         let crystal = self.noise(51, 0.0085, 2, true);
-        let (base, hills, _) = self.biome.relief();
+        let (base, hills, _) = if flat {
+            (44., 0., 0.)
+        } else {
+            self.biome.relief()
+        };
         for (x, top) in self.surface.iter_mut().enumerate() {
             let h = base
                 + f64::from(height.line(x as f32)) * 15.0 * hills
@@ -153,7 +172,8 @@ impl Terrain {
         } else {
             0
         };
-        // Кристаллы расходуют общий ГСЧ по столбцам, даже у нижней границы.
+        // Кристаллы расходуют общий ГСЧ даже у нижней границы и при нулевом шансе.
+        let chance = if flat { 0.0 } else { 0.05 };
         for (x, &row) in self.surface.iter().enumerate() {
             let top = usize::from(row);
             let rich = f64::from(crystal.line(x as f32)) > 0.34;
@@ -173,7 +193,7 @@ impl Terrain {
                 } else {
                     STONE
                 };
-                if rich && y > top + 2 && f64::from(rng.randf()) < 0.05 {
+                if rich && y > top + 2 && f64::from(rng.randf()) < chance {
                     t = CRYSTAL_ORE;
                 }
                 if top >= SEA_LEVEL && y <= top + 3 && matches!(t, STONE | DIRT) {
@@ -274,10 +294,17 @@ impl Terrain {
         }
     }
 
-    fn plants(&mut self, rng: &mut Rng) {
+    fn plants(&mut self, rng: &mut Rng, flat: bool) {
         use Biome::*;
         if matches!(self.biome, Meadow | City) {
-            let chance = if self.biome == City { 0.10 * 0.3 } else { 0.10 };
+            // На площадке броски для деревьев по-прежнему сдвигают ГСЧ перед мхом.
+            let chance = if flat {
+                0.0
+            } else if self.biome == City {
+                0.10 * 0.3
+            } else {
+                0.10
+            };
             let mut last = -6;
             for x in 2..WIDTH - 2 {
                 let top = usize::from(self.surface[x]);

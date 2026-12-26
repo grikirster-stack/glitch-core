@@ -1,0 +1,205 @@
+//! Мастерские в атласе. Край и сид нужны только пустому слоту.
+use super::{
+    look,
+    marks::{centered, panel},
+    Canvas, GOLD, INK, IVORY, MINT,
+};
+use crate::{keys::Labels, worlds, Action, App, Device, Touch, SEEDS};
+use mur_glitch_core::{terrain::Biome, world::GameWorld};
+use std::path::PathBuf;
+
+pub(super) const OPEN: [i32; 4] = [6, 3, 82, 81];
+const BACK: [i32; 4] = [222, 262, 196, 50];
+const SLOTS: [[i32; 4]; 3] = [[56, 117, 168, 98], [236, 117, 168, 98], [416, 117, 168, 98]];
+
+pub(crate) struct Card {
+    slots: [Option<PathBuf>; 3],
+    selected: usize,
+    error: Option<&'static str>,
+    seed: i64,
+    biome: Biome,
+}
+
+impl App {
+    pub(crate) fn choose_workshop(&mut self, action: Action) {
+        let Some(card) = &mut self.workshop else {
+            let Some(page) = &self.page else { return };
+            let (seed, biome) = page
+                .map()
+                .map(|map| (map.seed, map.biome))
+                .unwrap_or((SEEDS[0], Biome::Meadow));
+            // Сняли палец с карты, но ждём отпускания клавиши, открывшей окно.
+            self.controller.mute_all();
+            self.touches
+                .values_mut()
+                .for_each(|touch| *touch = Touch::Blocked);
+            self.refusal = None;
+            self.workshop = Some(Card {
+                slots: worlds::workshop_slots(&self.worlds, self.saves.as_deref()),
+                selected: 0,
+                error: None,
+                seed,
+                biome,
+            });
+            return;
+        };
+        match action {
+            Action::Close | Action::Atlas | Action::Jump | Action::WorkshopClock => {
+                self.workshop = None;
+            }
+            Action::Left | Action::Right => {
+                let step = if action == Action::Left { 2 } else { 1 };
+                card.selected = (card.selected + step) % SLOTS.len();
+                card.error = None;
+            }
+            Action::Enter => {
+                let index = card.selected;
+                let player = worlds::player(&self.profile, self.home);
+                let godot = self.saves.as_deref();
+                let new = card.slots[index].is_none();
+                let opened = match &card.slots[index] {
+                    Some(path) => {
+                        worlds::open_workshop(&self.worlds, godot, index + 1, path, player)
+                    }
+                    None => {
+                        let world =
+                            GameWorld::new_workshop(card.seed, card.biome, player, index + 1);
+                        worlds::create_workshop(&self.worlds, godot, index + 1, &world)
+                            .map(|path| (path, world))
+                            .map_err(|e| match e.kind() {
+                                std::io::ErrorKind::AlreadyExists => "Место уже занято",
+                                _ => "Мир не записался",
+                            })
+                    }
+                };
+                match opened {
+                    Ok((path, world)) => {
+                        self.file = path;
+                        self.start_world(world, None);
+                        if new {
+                            self.welcome_to_workshop();
+                        }
+                    }
+                    Err(why) => {
+                        card.slots = worlds::workshop_slots(&self.worlds, godot);
+                        card.error = Some(why);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn welcome_to_workshop(&mut self) {
+        let Some(scene) = self.scene.as_mut() else {
+            return;
+        };
+        scene.say("Мастерская: всё есть и ничего не грозит.");
+        scene.say("Открой рюкзак: там все вещи игры, бери даром.");
+        match self.device {
+            Device::Keys => {
+                scene.say("Прыжок дважды — полёт: W и S — вверх и вниз.");
+                scene.say("T — время суток: утро, день, ночь.");
+            }
+            Device::Touch => {
+                scene.say("Кнопка «полёт» — летать.");
+                scene.say("Кнопка «время» — день и ночь.");
+            }
+            Device::Gamepad => {
+                scene.say("Нажми пробел дважды, чтобы летать.");
+                scene.say("Левый стик — вверх и вниз.");
+            }
+        }
+    }
+
+    pub(crate) fn tap_workshop(&mut self, x: i32, y: i32, fresh: bool) -> bool {
+        let hit = |[u, v, w, h]: [i32; 4]| (u..u + w).contains(&x) && (v..v + h).contains(&y);
+        if let Some(card) = &mut self.workshop {
+            if fresh {
+                if hit(BACK) {
+                    self.choose_workshop(Action::Close);
+                } else if let Some(i) = SLOTS.iter().copied().position(hit) {
+                    card.selected = i;
+                    self.choose_workshop(Action::Enter);
+                }
+            }
+            true
+        } else if fresh && hit(OPEN) {
+            self.choose_workshop(Action::WorkshopClock);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(crate) fn draw_workshop(&self, c: &mut Canvas) {
+        if self.marks.open() {
+            return;
+        }
+        let labels = Labels {
+            device: self.device,
+            keys: self.profile.keys,
+        };
+        let (key, back, hint) = match self.device {
+            Device::Keys => (
+                labels.key("T"),
+                "Esc  Назад",
+                labels.line("A и D — выбор, Enter — войти"),
+            ),
+            Device::Touch => ("", "Назад", "Коснись места, чтобы войти".into()),
+            Device::Gamepad => ("L3", "B  Назад", "Стик — выбор, A — войти".into()),
+        };
+        centered(c, 47, 72, 1, "Мастерская", GOLD);
+        if !key.is_empty() {
+            let w = super::text::width(key, 1) + 6;
+            c.rect(84 - w, 7, w, 11, INK);
+            c.label(87 - w, 9, 1, key, IVORY);
+        }
+        let Some(card) = &self.workshop else { return };
+        for y in 0..c.size.1 {
+            for dot in c.row(y) {
+                *dot = 0xff000000 | super::blend(*dot, 0x110e21, 182);
+            }
+        }
+        panel(c, [32, 22, 576, 316], 0x9675a3, INK);
+        centered(c, 320, 40, 3, "Мастерская", IVORY);
+        let (name, tint, _) = look(card.biome);
+        let label = format!("{}   Сид {}", name, card.seed);
+        if card.slots.iter().any(Option::is_none) {
+            centered(c, 320, 72, 1, "Для новой мастерской", GOLD);
+            let scale = if super::text::width(&label, 2) <= 540 {
+                2
+            } else {
+                1
+            };
+            centered(c, 320, 88, scale, &label, tint);
+        } else {
+            centered(c, 320, 84, 2, "Все три места заняты", GOLD);
+        }
+        for (i, area) in SLOTS.into_iter().enumerate() {
+            let x = area[0] + area[2] / 2;
+            let (rim, fill) = if card.selected == i {
+                (MINT, 0x22525b)
+            } else {
+                (0x92799e, 0x352843)
+            };
+            panel(c, area, rim, fill);
+            centered(c, x, 132, 4, &(i + 1).to_string(), GOLD);
+            let word = if card.slots[i].is_some() {
+                "Продолжить"
+            } else {
+                "Создать"
+            };
+            centered(c, x, 181, 2, word, IVORY);
+        }
+        let (line, color) = card.error.map_or((hint.as_str(), IVORY), |why| (why, GOLD));
+        let scale = if super::text::width(line, 2) <= 540 {
+            2
+        } else {
+            1
+        };
+        centered(c, 320, 231, scale, line, color);
+        panel(c, BACK, 0x92799e, 0x352843);
+        centered(c, 320, 280, 2, back, IVORY);
+    }
+}

@@ -574,7 +574,7 @@ impl Scene {
         };
         canvas.outlined(middle(&pulse), y + 17, &pulse, LINE);
         let mut low = y + 28;
-        if self.world.tires {
+        if self.world.fatigue_on() {
             veil(canvas, low, 13.);
             self.draw_fatigue(canvas, (x, low + 2), wide);
             low += 14;

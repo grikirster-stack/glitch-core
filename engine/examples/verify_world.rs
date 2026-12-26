@@ -381,10 +381,25 @@ fn main() -> io::Result<()> {
     let mut input = bytes.as_slice();
     let (mut worlds, mut failures, mut lines) = (0, 0, 0);
     let mut spent = Duration::ZERO;
+    let batch = 2 * Biome::ALL.len();
+    let mut batch_seed = 0;
     while !input.is_empty() {
         let home_seed = i64::from_le_bytes(read(&mut input)?);
         let seed = i64::from_le_bytes(read(&mut input)?);
-        // Порядок биомов проверяем тоже, чтобы пропуск мира ронял CI.
+        // На каждом сиде (в том числе из --seeds) оба холста и все края в одном порядке.
+        if worlds % batch == 0 {
+            batch_seed = seed;
+        }
+        assert_eq!(seed, batch_seed);
+        let flat = worlds % batch >= Biome::ALL.len();
+        let canvas = if flat { "flat" } else { "world" };
+        assert_eq!(text(&mut input)?, canvas);
+        let home = if flat || worlds < batch {
+            seed
+        } else {
+            seed.wrapping_add(7)
+        };
+        assert_eq!(home_seed, home);
         let biome = Biome::ALL[worlds % Biome::ALL.len()];
         assert_eq!(text(&mut input)?, biome.id());
         let surface = read::<WIDTH>(&mut input)?;
@@ -393,7 +408,11 @@ fn main() -> io::Result<()> {
         let expected = text(&mut input)?;
 
         let start = Instant::now();
-        let world = World::visit(home_seed, seed, biome);
+        let world = if flat {
+            World::flat(seed, biome)
+        } else {
+            World::visit(home_seed, seed, biome)
+        };
         spent += start.elapsed();
         let mut same = true;
         for (field, godot, rust) in [
@@ -403,7 +422,7 @@ fn main() -> io::Result<()> {
             let mut diffs = (0..godot.len()).filter(|&i| godot[i] != rust[i]);
             if let Some(i) = diffs.next() {
                 eprintln!(
-                    "{seed} {} — {field} ({}, {}), Godot {}, Rust {}, всего отличий {}",
+                    "{seed} {canvas} {} — {field} ({}, {}), Godot {}, Rust {}, всего отличий {}",
                     biome.id(),
                     i % WIDTH,
                     i / WIDTH,
@@ -423,7 +442,7 @@ fn main() -> io::Result<()> {
                 .find(|(a, b)| a != b)
                 .unwrap();
             eprintln!(
-                "{seed} {} — Godot «{}», Rust «{}»",
+                "{seed} {canvas} {} — Godot «{}», Rust «{}»",
                 biome.id(),
                 a.unwrap_or("конец"),
                 b.unwrap_or("конец")
@@ -434,7 +453,7 @@ fn main() -> io::Result<()> {
         failures += usize::from(!same);
         worlds += 1;
     }
-    assert!(worlds >= 3 * Biome::ALL.len() && worlds % Biome::ALL.len() == 0);
+    assert!(worlds >= 3 * batch && worlds % batch == 0);
     assert_eq!(failures, 0, "Количество миров с расхождениями");
     println!(
         "Godot и Rust совпали. Миров {worlds}, клеток {}, построек, растений и имён {lines}. \
