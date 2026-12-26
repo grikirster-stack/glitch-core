@@ -58,6 +58,7 @@ fn lived_in(biome: Biome) -> GameWorld {
     slots[7] = Stack::new(Item::IRON_ORE, 40);
     world.bag.slots[2] = Stack::new(Item::GLASS, 12);
     world.bag.selected = 2;
+    world.set_tile(x - 2, y + 1, Tile::STONE.0);
     world.hero.position = Vec2::new(f64::from(x * 16 - 24), f64::from(y * 16));
     world.pour(x + 40, 5, 20);
     world

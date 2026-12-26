@@ -17,6 +17,7 @@ mod garden;
 mod kitchen;
 mod phantom;
 mod plant;
+mod plight;
 mod power;
 mod refit;
 mod registry;
@@ -38,12 +39,14 @@ pub use kitchen::{
 };
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
+pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 
 use dawn::{Ores, Regrowth};
+use plight::Doze;
 use save::save_stack;
 use threat::Threat;
 
@@ -52,7 +55,9 @@ use crate::{
     body::{cell_of, Space},
     brew::Book,
     catalog::{
-        balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, GRATE_HP, START_TIME},
+        balance::{
+            BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP, START_TIME,
+        },
         Catalog, Item, Known, Tile,
     },
     cells::{Cells, WATER_FULL},
@@ -107,8 +112,8 @@ pub struct Input {
     pub busy: bool,
 }
 
-/// Мешок погибшего героя или вещь, которая ждёт одного игрока. Система, которая их
-/// отдаёт, ещё не перенесена, и они лежат на месте.
+/// Мешок погибшего героя или вещь, которая на сервере ждала одного игрока. Кучек они не
+/// образуют, а в остальном это обычные вещи.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loot {
     pub drop: Drop,
@@ -155,6 +160,7 @@ fn read_hero(saved: &Variant, spawn: Vec2, traits: &Traits) -> Hero {
     hero.claws = saved.float("slash_cd", 0.0);
     hero.pulse = saved.float("emp_cd", 0.0);
     hero.noise = saved.float("noise", 0.0);
+    hero.fatigue = saved.float("fatigue", 0.0).clamp(0.0, FATIGUE_MAX);
     hero
 }
 
@@ -242,6 +248,11 @@ pub struct GameWorld {
     pub loot: Vec<Loot>,
     pub hero: Hero,
     pub traits: Traits,
+    /// Устаёт ли котик. Решает игрок в настройках.
+    pub tires: bool,
+    doze: Doze,
+    /// Что случилось с котиком на последнем шаге: устал, уснул, погиб.
+    pub plight: Option<Plight>,
     pub paws: Paws,
     /// Почему на последнем шаге постройка или растение не дались в лапы.
     pub denied: Option<Denial>,
@@ -347,6 +358,8 @@ impl GameWorld {
             ..Traits::of(player.skills, Perks(hero.int("perks", 0)))
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
+        world.hero.safe = summary.creative;
+        world.doze.life_day = hero.int("life_day", -1);
         read_bag(hero, &mut world.bag);
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
@@ -430,6 +443,9 @@ impl GameWorld {
             loot: Vec::new(),
             hero,
             traits,
+            tires: false,
+            doze: Doze::default(),
+            plight: None,
             paws: Paws::default(),
             denied: None,
             taken: None,
@@ -536,19 +552,39 @@ impl GameWorld {
     /// тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
         (self.denied, self.taken, self.tended) = (None, None, None);
+        (self.reply, self.plight) = (None, None);
         self.omens.clear();
         self.distracted = input.busy;
+        // Что выпало на этом шаге, полетит со следующего.
+        let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         self.walk(input.keys);
-        let lying = self.drops.list.len();
+        if self.hero.is_dead() {
+            self.paws.events.clear();
+        } else if self.hero.nap.is_some() {
+            self.stir(input.keys);
+        } else {
+            self.use_paws(input);
+        }
+        let fresh = self.drops.list.split_off(lying);
+        let Self {
+            hero, bag, traits, ..
+        } = self;
+        self.drops
+            .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
+        self.drops.list.extend(fresh);
+        self.step_loot(sacks);
+        self.move_phantoms();
+        self.live();
+        self.wait_home();
+    }
+
+    /// Всё, что котик делает лапами: бьёт, рубит, копает, строит, нажимает E и X.
+    fn use_paws(&mut self, input: Input) {
         if self.slash(input) {
             self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at));
         } else if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {
-                if hero.is_dead() {
-                    paws.release();
-                } else {
-                    paws.step(land, hero, bag, traits, input.hands, STEP);
-                }
+                paws.step(land, hero, bag, traits, input.hands, STEP);
             });
             self.scatter();
             self.denied = self.use_held().err();
@@ -561,25 +597,18 @@ impl GameWorld {
             self.take_from(input.hands.at);
         }
         let (x, y) = cell_of(input.hands.at);
-        let held = input.touch && !self.hero.is_dead();
-        self.reply = self.touch(Cell { x, y }, held);
+        self.reply = self.touch(Cell { x, y }, input.touch);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
-        // Что выпало на этом шаге, полетит со следующего.
-        let fresh = self.drops.list.split_off(lying);
-        let Self {
-            hero, bag, traits, ..
-        } = self;
-        self.drops
-            .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
-        self.drops.list.extend(fresh);
-        self.move_phantoms();
-        self.live();
     }
 
     /// Ход котика.
     fn walk(&mut self, keys: Keys) {
+        self.hero.recover(&self.traits, STEP);
+        if !self.hero.is_dead() {
+            self.tire(keys.sprint);
+        }
         let Self {
             hero,
             traits,
@@ -592,7 +621,7 @@ impl GameWorld {
         let tiles = cells.tiles();
         let space = Space { catalog, tiles };
         let built = |x, y| buildings.iter().any(|b| b.cell == Cell { x, y });
-        hero.step_over(
+        hero.go(
             &space,
             built,
             |x, y| is_soft(land, cells, x, y),
@@ -600,6 +629,7 @@ impl GameWorld {
             keys,
             STEP,
         );
+        self.check_life();
     }
 
     /// Положить на землю то, что выкопали лапы.
@@ -641,20 +671,13 @@ impl GameWorld {
     /// Забрать постройку в точке `at`, если лапа до неё достаёт.
     fn take_from(&mut self, at: Vec2) {
         let (x, y) = cell_of(at);
-        let near = !self.hero.is_dead() && at.distance_to(self.hero.position) <= REACH;
+        let near = at.distance_to(self.hero.position) <= REACH;
         if let Some(i) = self.building_at(Cell { x, y }).filter(|_| near) {
             match self.pick_up(i) {
                 Ok(taken) => self.taken = Some(taken),
                 Err(denial) => self.denied = Some(denial),
             }
         }
-    }
-
-    /// Погибший котик возвращается домой. Мешок с вещами он пока не теряет.
-    pub fn respawn(&mut self) {
-        self.hero = Hero::new(self.spawn);
-        self.hero.hp = self.traits.max_hp;
-        self.hero.air = MAX_AIR * self.traits.air;
     }
 
     /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.

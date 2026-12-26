@@ -180,20 +180,27 @@ func draw_string(_font: Font, _at: Vector2, _text: String, _align := HORIZONTAL_
 	pass
 
 
-## Сдвиг и размер следующих прямоугольников и картинок. Остальные фигуры запись пока не двигает.
+## Сдвиг, размер и поворот следующих прямоугольников и картинок. Остальные фигуры запись пока
+## не двигает. Повернуть умеет только на четверть оборота: 1 — по часовой стрелке, −1 — против.
 var _origin := Vector2.ZERO
 var _zoom := Vector2.ONE
+var _quarter := 0
 
 
 func draw_set_transform(position: Vector2, rotation := 0.0, scale := Vector2.ONE) -> void:
-	assert(rotation == 0.0, "Поворот запись ещё не умеет")
+	_quarter = roundi(rotation / (PI * 0.5))
+	assert(is_equal_approx(rotation, _quarter * PI * 0.5) and absi(_quarter) < 2, "Такой поворот запись ещё не умеет")
 	_origin = position
 	_zoom = scale
 
 
 ## Отражённый прямоугольник остаётся прямоугольником: от левого верхнего угла, без минусов.
 func _moved(rect: Rect2) -> Rect2:
-	return Rect2(_origin + rect.position * _zoom, rect.size * _zoom).abs()
+	if _quarter == 0:
+		return Rect2(_origin + rect.position * _zoom, rect.size * _zoom).abs()
+	assert(_zoom == Vector2.ONE, "Поворот с растяжением запись ещё не умеет")
+	var at := Vector2(-rect.end.y, rect.position.x) if _quarter > 0 else Vector2(rect.position.y, -rect.end.x)
+	return Rect2(_origin + at, Vector2(rect.size.y, rect.size.x))
 
 
 ## Рисунок в мировых координатах: у записи нет своего места в сцене.
