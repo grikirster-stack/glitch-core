@@ -1,20 +1,23 @@
 //! Котолёт: склад у доски, груз на рейс, куда летим и сам корабль на площадке. Правила —
 //! scripts/world/voyage.gd и `_check_ground` из scripts/entities/rocket.gd. Заправка и последняя
-//! ночь — в [`siege`], кабина и перелёт придут следом.
+//! ночь — в [`siege`], отсчёт и перелёт — в [`flight`].
 
 mod cargo;
+mod flight;
 mod shop;
 mod siege;
 mod words;
 
+pub use flight::{Hitch, FLIGHT};
 pub use siege::{Siege, Watch};
 
 use super::{cell, Building, GameWorld, STEP};
 use crate::{
-    body::center,
+    body::{center, TILE},
     catalog::{Item, Machine as Kind, Tile},
     godot::Variant,
     inventory::{stow, Stack},
+    math::Vec2,
     sound::Sound,
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::Cell,
@@ -76,6 +79,16 @@ pub enum VoyageEvent {
     },
     /// Бак полон.
     Full,
+    /// Красную кнопку нажали: до старта в этот край десять секунд.
+    Count(Biome),
+    /// Отсчёт остановили кнопкой.
+    Stopped,
+    /// Отсчёт прервался: котик выскочил из кабины.
+    Bailed,
+    /// Котолёт сел.
+    Landed,
+    /// В этом краю своя одёжка.
+    Dressed,
 }
 
 /// Что ответила доска. Словами это скажет [`Answer::words`].
@@ -100,6 +113,8 @@ pub enum Answer {
     Packed,
     /// Лететь пока некуда.
     NoRoute,
+    /// Отсчёт уже идёт, и курс не сменить.
+    Counting,
     /// Груза не хватает.
     Short,
     /// Рядом с доской нет ровного места под небом.
@@ -151,6 +166,16 @@ impl Rocket {
             wait: 0.0,
         }
     }
+
+    /// Середина проёма дверцы, пиксели мира.
+    pub(super) fn hatch(&self) -> Vec2 {
+        center((self.cell.x, self.cell.y)).offset(0.0, -TILE * 0.5)
+    }
+
+    /// Где встаёт тот, кто вышел.
+    pub(super) fn porch(&self) -> Vec2 {
+        self.hatch().offset(0.0, 4.0)
+    }
 }
 
 /// Перелёты этой игры и склад этого мира.
@@ -170,6 +195,13 @@ pub struct Voyage {
     pub ready: bool,
     pub rocket: Option<Rocket>,
     pub siege: Siege,
+    /// Сколько секунд до старта и сколько котолёт уже летит.
+    pub countdown: Option<f64>,
+    pub flight: Option<f64>,
+    /// Мир посреди этого полёта уже сменился.
+    swapped: bool,
+    /// На какой секунде отсчёт пищал в последний раз.
+    beeped: i32,
     /// Сколько заданий выполнила деревня, когда склад считали в последний раз.
     helped: i64,
     count: f64,
@@ -206,6 +238,10 @@ impl Voyage {
             ready: false,
             rocket: None,
             siege: Siege::default(),
+            countdown: None,
+            flight: None,
+            swapped: false,
+            beeped: 0,
             helped: 0,
             count: 0.0,
             look: 0.0,
@@ -295,12 +331,16 @@ impl GameWorld {
             self.voyage.count = COUNT;
             self.count_cargo();
         }
-        self.tend_siege();
+        if self.voyage.flight.is_none() {
+            self.tend_siege();
+        }
+        self.tend_flight();
     }
 
     /// Подкопали — котолёт съезжает вниз до земли, а не висит в воздухе.
     pub(super) fn drop_rocket(&mut self) {
-        let Some(rocket) = &mut self.voyage.rocket else {
+        let grounded = self.voyage.flight.is_none();
+        let Some(rocket) = self.voyage.rocket.as_mut().filter(|_| grounded) else {
             return;
         };
         rocket.wait -= STEP;
@@ -313,6 +353,10 @@ impl GameWorld {
         let stands = |x: i32| self.catalog.tile(Tile(self.cells.tile(x, under))).solid;
         if under < HEIGHT as i32 - 1 && !(x - 1..=x + 1).any(stands) {
             rocket.cell.y += 1;
+            if let Some(room) = &mut self.room {
+                // Кабина съезжает вместе с ним.
+                room.corner.y += TILE as f32;
+            }
         }
     }
 
@@ -648,6 +692,8 @@ impl GameWorld {
     pub fn set_course(&mut self, to: Biome) -> Answer {
         if !self.can_fly(to) {
             return Answer::Shut(to);
+        } else if self.voyage.countdown.is_some() || self.voyage.flight.is_some() {
+            return Answer::Counting;
         }
         self.voyage.target = Some(to);
         self.count_cargo();

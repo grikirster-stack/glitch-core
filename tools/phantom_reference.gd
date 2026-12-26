@@ -9,7 +9,6 @@ extends "res://tools/play_reference.gd"
 ##     python3 -B tools/ci_tool.py res://tools/phantom_reference.gd --quit-after 2
 
 const NIGHT_OUTPUT := "res://engine/target/phantom.bin"
-const NIGHT_SECONDS := 40
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 ## Цвета маяков базы: красный, синий, жёлтый, пурпурный, голубой.
 const BEACONS: Array[int] = [1, 4, 3, 5, 6]
@@ -18,6 +17,9 @@ const RUBBLE: Array[int] = [IDs.T.AIR, IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.
 ## Что игра говорит о ниндзя. Место в списке — бит в `_told`.
 const NEWS: Array[String] = ["Пришли котики-ниндзя клана", "Чары треснули!", "В рецептах появились корзина и тележка",
 	"Мяу, спасибо!", "Звёздочка воткнулась рядом!"]
+
+## Сколько секунд длится ночь.
+var _length := 40
 
 
 func _run() -> void:
@@ -35,8 +37,11 @@ func _hear(text: String, _color: Color) -> void:
 func _spend_nights(output: String, title: String, luck: int) -> void:
 	_game.connect("notification", _hear)   # так же зовут и метод узла, через точку не подключиться
 	var nights: Array = []
+	var frames := 0
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in biomes.size():
+		if OS.has_environment("ONLY") and i != int(OS.get_environment("ONLY")):
+			continue
 		_rng.seed = luck + i
 		seed(luck + i)   # этим случаем игра подбрасывает выпавшие вещи
 		var file := _build_base(SEEDS[i % SEEDS.size()], biomes[i], i)
@@ -48,8 +53,8 @@ func _spend_nights(output: String, title: String, luck: int) -> void:
 		night["seconds"] = _spend_night()
 		night["lived"] = var_to_bytes(_save.gather())
 		nights.append(night)
-	print("%s — %d миров по %d кадров, кадр %d мкс" % [title, nights.size(), NIGHT_SECONDS * 60,
-			_spent / (nights.size() * NIGHT_SECONDS * 60)])
+		frames += _length * 60
+	print("%s — %d миров, %d кадров, кадр %d мкс" % [title, nights.size(), frames, _spent / frames])
 	_finish(output, {"nights": nights})
 
 
@@ -160,7 +165,7 @@ func _spend_night() -> Array:
 	_shades.dice.seed = _rng.randi()
 	_ears.forget()
 	var out: Array = [{"dice": _shades.dice.seed}]
-	for second in NIGHT_SECONDS:
+	for second in _length:
 		var orders: Array = []
 		for i in 3:
 			orders.append(_order())
@@ -181,7 +186,8 @@ func _spend_night() -> Array:
 			var bits := 0
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
-			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8
+			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8 \
+					| int(_held[KEY_E]) << 9
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
 			_told = 0
 			var start := Time.get_ticks_usec()

@@ -12,6 +12,7 @@ use crate::{
     catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
+    room::Fixture,
     sound::Sound,
     worldgen::Cell,
 };
@@ -26,7 +27,7 @@ const REPAIR_REACH: f64 = 44.0;
 const BED_REACH: f64 = 26.0;
 /// Гондола, житель и могилка стоят не по клеткам: на них показывают в такой рамке от середины
 /// гондолы и котика и от подножия могилки (`USE_BOX`).
-const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
+pub(super) const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
 /// Столько секунд держат E, чтобы разобрать постройку.
 const HOLD: f64 = 0.9;
 /// Столько секунд чинит один камень.
@@ -60,6 +61,11 @@ pub enum Deed {
     Talk,
     /// Запустить сигнал Радужного ядра, если держать, а пока дуг не хватает — узнать, какую зажигать.
     Launch,
+    /// Войти в котолёт и выйти из него. Это решает [`GameWorld::visit_room`].
+    Enter,
+    Leave,
+    /// Тронуть вещь в комнате.
+    Handle(Fixture),
     /// Разобрать, если держать.
     Dismantle,
 }
@@ -163,8 +169,9 @@ impl Key {
         }
     }
 
+    /// Клавишу нажали только что, и это нажатие ещё не сработало.
     pub(super) fn is_fresh(&self, held: bool) -> bool {
-        held && !self.held
+        held && !self.held && !self.used
     }
 
     /// Нажатие уже сработало мимо построек.
@@ -175,6 +182,7 @@ impl Key {
     /// Шаг, на котором до построек дела нет.
     pub(super) fn wait(&mut self, held: bool) {
         (self.held, self.counts, self.last) = (held, false, None);
+        self.used &= held;
         self.leave_core();
         self.rest = (self.rest - STEP).max(0.0);
     }
@@ -186,14 +194,28 @@ impl Key {
 }
 
 impl GameWorld {
-    /// Кому достанется E: гондоле рядом, потом тому, на что показывает `aim`, а если там ничего
-    /// нет — ближайшему.
+    /// Кому достанется E: гондоле рядом, дверце котолёта, потом тому, на что показывает `aim`, а
+    /// если там ничего нет — ближайшему. В комнате — её двери и вещам.
     pub fn target(&self, aim: Cell) -> Option<Target> {
+        if let Some(room) = &self.room {
+            return self.room_target(room);
+        }
         if let Some(cabin) = self.cabin_at_hand() {
             let (x, y) = cell_of(cabin.floor().offset(0.0, -8.0));
             let (cell, deed) = (Cell { x, y }, Deed::Ride);
             return Some(Target { cell, deed });
         }
+        let thing = self.thing_at_hand(aim);
+        let Some(hatch) = self.hatch(aim, thing) else {
+            return thing;
+        };
+        let (x, y) = cell_of(hatch);
+        let (cell, deed) = (Cell { x, y }, Deed::Enter);
+        Some(Target { cell, deed })
+    }
+
+    /// Кому досталась бы E, не будь рядом ни гондолы, ни дверцы.
+    pub(super) fn thing_at_hand(&self, aim: Cell) -> Option<Target> {
         let away = self.away(aim);
         let aimed = self.building_at(aim).and_then(|i| {
             let idle = || (away < REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
@@ -327,6 +349,9 @@ impl GameWorld {
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
     /// зеркала.
     pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
+        if let Some(room) = &self.room {
+            return self.tap_in_room(room, at);
+        }
         if self.hero.ride.is_some() {
             return None;
         }
@@ -365,6 +390,10 @@ impl GameWorld {
             )
         };
         let target = self.target(cell);
+        let enters = target.is_some_and(|target| target.deed == Deed::Enter);
+        if enters && self.shows_hatch(at) {
+            return Some(Tap::Use);
+        }
         let free = match target.map(|target| target.deed) {
             Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
             Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
@@ -422,7 +451,7 @@ impl GameWorld {
                 return Some(Reply::Repaired(cell));
             }
             _ if key.used => return None,
-            (Deed::Ride, _) => {
+            (Deed::Ride | Deed::Enter | Deed::Leave | Deed::Handle(_), _) => {
                 key.used = true;
                 return None;
             }

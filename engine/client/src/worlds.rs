@@ -205,13 +205,7 @@ pub(crate) fn receive(
 ) -> Result<PathBuf, &'static str> {
     let (save, title, parks) = match Bundle::read(file) {
         Ok(bundle) => (LegacySave::read(&bundle.main), bundle.title, bundle.parks),
-        Err(Error::Foreign) => {
-            let save = match save::decode(file) {
-                Err(Error::Foreign) => LegacySave::read(file),
-                save => save,
-            };
-            (save, String::new(), Vec::new())
-        }
+        Err(Error::Foreign) => (save::read(file), String::new(), Vec::new()),
         Err(error) => return Err(refusal(error)),
     };
     let mut save = save.map_err(|error| match error {

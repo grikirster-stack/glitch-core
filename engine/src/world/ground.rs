@@ -7,6 +7,7 @@ use crate::{
     hero::{self, Ground, Traits},
     houses::Ledges,
     math::Vec2,
+    room::Room,
     worldgen::{yard, Cell, Liana, Place},
 };
 use alloc::vec::Vec;
@@ -110,6 +111,10 @@ impl Ground for GameWorld {
 
     fn ledges(&self) -> &[Ledges] {
         &self.ledges
+    }
+
+    fn room(&self) -> Option<&Room> {
+        self.room.as_ref()
     }
 
     fn seat(&self, cabin: i64) -> Option<Vec2> {

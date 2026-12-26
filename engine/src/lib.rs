@@ -36,6 +36,7 @@ pub mod drops;
 pub mod hero;
 pub mod inventory;
 pub mod paws;
+pub mod room;
 pub mod skills;
 
 // Мир, в котором играют: всё это вместе.

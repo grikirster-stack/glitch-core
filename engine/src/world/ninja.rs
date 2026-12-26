@@ -455,10 +455,11 @@ impl Ninja {
 }
 
 impl GameWorld {
-    /// Живой герой ближе стольких пикселей от точки (`CatMob.nearest_hero`).
+    /// Живой герой ближе стольких пикселей от точки (`CatMob.nearest_hero`). Того, кто сидит в
+    /// комнате, с улицы не видно.
     pub(super) fn hero_near(&self, at: Vec2, limit: f64) -> Option<Vec2> {
         let hero = self.hero.position;
-        let near = !self.hero.is_dead() && hero.distance_to(at) < limit;
+        let near = self.hero.is_outside() && hero.distance_to(at) < limit;
         near.then_some(hero)
     }
 

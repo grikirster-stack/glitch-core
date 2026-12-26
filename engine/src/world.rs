@@ -20,6 +20,7 @@ mod garden;
 mod grave;
 mod ground;
 mod hear;
+mod indoors;
 mod kitchen;
 mod lift;
 mod ninja;
@@ -72,7 +73,7 @@ pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
-pub use voyage::{Answer, Line, Rocket, Siege, Voyage, VoyageEvent, Watch};
+pub use voyage::{Answer, Hitch, Line, Rocket, Siege, Voyage, VoyageEvent, Watch, FLIGHT};
 pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
@@ -105,6 +106,7 @@ use crate::{
     path::Paths,
     paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
+    room::{Fixture, Room},
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, Place, PlantKind, Terminal, World},
@@ -310,6 +312,10 @@ pub struct GameWorld {
     pub loot: Vec<Loot>,
     pub hero: Hero,
     pub traits: Traits,
+    /// Комната, в которой котик в гостях.
+    room: Option<Room>,
+    /// Какую её вещь он тронул на последнем шаге.
+    pub handled: Option<Fixture>,
     /// Могилки, старые первыми.
     pub graves: Vec<Grave>,
     /// При каком номере клеток могилки смотрели, есть ли под ними земля.
@@ -352,9 +358,17 @@ pub struct GameWorld {
 impl GameWorld {
     /// Новая игра: мир только что построен, рассвет первого дня, рюкзак пуст.
     pub fn new(seed: i64, biome: Biome, player: Player) -> Self {
-        let mut land = World::generate(seed, biome);
+        Self::start(World::generate(seed, biome), player)
+    }
+
+    /// Край, куда ещё не прилетали. Игра началась в мире с сидом `home`.
+    fn discover(home: i64, biome: Biome, player: Player) -> Self {
+        Self::start(World::visit(home, biome.seed(home), biome), player)
+    }
+
+    fn start(mut land: World, player: Player) -> Self {
         let ores = Ores::count(&land.tiles);
-        let cells = Cells::new(&Catalog::new(biome), core::mem::take(&mut land.tiles));
+        let cells = Cells::new(&Catalog::new(land.biome), core::mem::take(&mut land.tiles));
         let machines = core::mem::take(&mut land.machines);
         let clock = Clock {
             time: START_TIME,
@@ -528,6 +542,8 @@ impl GameWorld {
             grave_watch: None,
             hero,
             traits,
+            room: None,
+            handled: None,
             tires: false,
             doze: Doze::default(),
             plight: None,
@@ -628,6 +644,7 @@ impl GameWorld {
         self.purse.earned = 0;
         (self.denied, self.taken, self.tended) = (None, None, None);
         (self.reply, self.plight, self.lift) = (None, None, None);
+        self.handled = None;
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
@@ -643,7 +660,7 @@ impl GameWorld {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else if !self.ride(Cell { x, y }, input.touch) {
+        } else if !self.ride(Cell { x, y }, input.touch) && !self.visit_room(input) {
             self.use_paws(input);
         }
         let fresh = self.drops.list.split_off(lying);
