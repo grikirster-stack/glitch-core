@@ -79,7 +79,7 @@ fn world_goes_through_the_file_unchanged() {
         assert_eq!(opened.bag, world.bag);
         assert!(opened.cells.tiles() == world.cells.tiles() && opened.backs == world.backs);
         assert_eq!(opened.beams.segments(), world.beams.segments());
-        assert_eq!(opened.beams.segments().len() > 0, true, "луч горелки");
+        assert!(!opened.beams.segments().is_empty(), "луч горелки");
         assert_eq!(opened.plants, world.plants);
         // Второй раз пишется то же самое.
         assert!(opened.save() == world.save(), "{biome:?}");

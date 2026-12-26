@@ -156,6 +156,15 @@ def test(adb):
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
     resume(saved)
 
+    home()
+    adb("shell", "am", "force-stop", PACKAGE)
+    offset = len(events())
+    start()
+    time.sleep(1)
+    check(press(545, y=29) == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, "Мир не записался")
+    again = press(300, y=120)
+    check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
+
 
 def main():
     devices = subprocess.check_output(["adb", "devices"], text=True, timeout=30)
