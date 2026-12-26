@@ -1,6 +1,6 @@
-//! «Первая семёрка» и названия мест из scripts/autoload/lore.gd.
-//! Главы, записки и эпилог пока остаются в Godot. Они продолжают ту же
-//! последовательность случайных чисел, поэтому порядок выборки менять нельзя.
+//! «Первая семёрка», названия мест и добрые слова погибшему из scripts/autoload/lore.gd.
+//! Главы, записки и эпилог пока остаются в Godot. Они берут числа из той же случайной
+//! последовательности, поэтому порядок выборки менять нельзя.
 
 use crate::rng::Rng;
 use alloc::{format, string::String, vec::Vec};
@@ -59,6 +59,20 @@ const RUIN_TYPES: [[&str; 2]; 7] = [
 ];
 const TUNNEL_TYPES: [&str; 4] = ["Нора", "Лаз", "Спуск", "Ход"];
 const LETTERS: [&str; 6] = ["А", "Б", "В", "Г", "Д", "Е"];
+/// Что котик слышит, когда выбился из сил. Вместо `{место}` встанет название руины.
+const COMFORTS: [&str; 7] = [
+    "Котик выбился из сил и свернулся клубочком. Мурград ждёт — отдохни и возвращайся!",
+    "Тени подкрались слишком близко. Ничего: у котиков девять жизней.",
+    "Бубенчик звякнул в последний раз за эту ночь. Утром котик снова в строю.",
+    "Бабушка Мурлыка говорит: «Свет у входа — и тени не подойдут». Попробуй ещё!",
+    "Котик устал. Зелёнчик укрыл его плащом до рассвета.",
+    "Даже самые смелые котики иногда прячутся под лежанку. Набирайся сил!",
+    "Тень у {место} оказалась хитрее. Запомни дорогу — и обойди её завтра.",
+];
+/// Столько чисел между местами и порядком утешений берут главы и эпилог. Главе нужны четыре:
+/// вид текста, руда, тоннель и сколько чего, но у одной из девяти это «сколько» одно.
+const CHAPTER_ROLLS: usize = 9 * 4 - 1;
+const EPILOGUE_ROLLS: usize = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Cat {
@@ -131,8 +145,10 @@ impl Lore {
             // Числа края всё равно потрачены: от них зависят хозяева мастерских и тайники.
             seven = pick_seven(&mut Rng::new(home_seed ^ SALT));
         }
-        let (crew, impostor) = seven;
+        Self::name_places(seven, &mut rng)
+    }
 
+    fn name_places((crew, impostor): ([Cat; 7], usize), rng: &mut Rng) -> Self {
         let adjective = CRYSTAL_ADJ[rng.pick(CRYSTAL_ADJ.len())];
         let noun = CRYSTAL_NOUN[rng.pick(CRYSTAL_NOUN.len())];
         // У каждого котика ровно одна мастерская.
@@ -143,7 +159,7 @@ impl Lore {
             let place = if rng.randf() < 0.5 {
                 Place::Owned(kind, cat)
             } else {
-                Place::numbered(kind, &mut rng)
+                Place::numbered(kind, rng)
             };
             place.name(&crew)
         });
@@ -151,7 +167,7 @@ impl Lore {
         while tunnels.len() < 4 {
             let kind = TUNNEL_TYPES[rng.pick(TUNNEL_TYPES.len())];
             let place = if rng.randf() < 0.5 {
-                Place::numbered(kind, &mut rng)
+                Place::numbered(kind, rng)
             } else {
                 Place::Owned(kind, rng.pick(crew.len()))
             };
@@ -167,6 +183,41 @@ impl Lore {
             tunnels: core::array::from_fn(|i| tunnels[i].name(&crew)),
             crystal: format!("{adjective} {noun}"),
         }
+    }
+}
+
+/// Утешения погибшему по кругу. Порядок решает сид дома, как и семёрку.
+pub struct Comfort {
+    order: [usize; COMFORTS.len()],
+    said: usize,
+    rng: Rng,
+}
+
+impl Comfort {
+    pub fn new(home_seed: i64) -> Self {
+        let mut rng = Rng::new(home_seed ^ SALT);
+        let seven = pick_seven(&mut rng);
+        Lore::name_places(seven, &mut rng);
+        for _ in 0..CHAPTER_ROLLS + EPILOGUE_ROLLS {
+            rng.pick(1);
+        }
+        let mut order = core::array::from_fn(|i| i);
+        rng.shuffle(&mut order);
+        Self {
+            order,
+            said: 0,
+            rng: Rng::new((home_seed ^ SALT) + 1),
+        }
+    }
+
+    /// Следующие слова. `lore` — лор края, где котик погиб.
+    pub fn say(&mut self, lore: &Lore) -> String {
+        // Игра каждый раз выбирает ещё и котика, но по имени здесь никого не зовут.
+        self.rng.pick(lore.crew.len() - 1);
+        let ruin = &lore.ruins[self.rng.pick(lore.ruins.len())];
+        let words = COMFORTS[self.order[self.said % COMFORTS.len()]];
+        self.said += 1;
+        words.replace("{место}", &format!("«{ruin}»"))
     }
 }
 

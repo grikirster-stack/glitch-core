@@ -5,6 +5,10 @@ mod bag;
 mod hud;
 mod light;
 mod paint;
+mod rest;
+mod street;
+#[cfg(test)]
+mod tests;
 mod words;
 
 use crate::{atlas, Action, HEIGHT, PHONE, TAP, WIDTH};
@@ -12,20 +16,24 @@ use bag::Window;
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center, Space},
-    canvas::Canvas,
+    canvas::{Canvas, Rect},
     cat::{Gait, Look},
     catalog::balance::LAUNCHER_HEIGHT,
     drops,
     firework::Fireworks,
     fog::Fog,
-    hero::{self, Keys},
-    houses::Facade,
+    hero::{self, Hurt, Keys},
+    lore::Comfort,
     math::Vec2,
+    nap::Doze,
     paws::{self, Hands, REACH},
     sky::Sky,
+    sparks::Sparks,
     terrain::{self, Biome},
     view::View,
-    world::{Building, Deed, FarmEvent, GameWorld, Input, Picked, Reply, Tap, Target, STEP},
+    world::{
+        Building, Deed, FarmEvent, GameWorld, Input, Omen, Picked, Plight, Reply, Tap, Target, STEP,
+    },
     worldgen::Cell,
 };
 use std::cell::RefCell;
@@ -33,6 +41,8 @@ use std::rc::Rc;
 
 use light::{Light, Material};
 pub(crate) use paint::Gallery;
+use rest::Respite;
+use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
 const EDGE: (i32, i32) = (
@@ -41,6 +51,13 @@ const EDGE: (i32, i32) = (
 );
 /// Скорость, с которой камера догоняет героя (`position_smoothing_speed`).
 const FOLLOW: f64 = 9.;
+/// Палец не дальше стольких точек от тени бьёт её, а не копает за ней (`PHANTOM_GRAB`).
+const GRAB: f64 = 26.;
+/// После ушиба камера трясётся столько секунд и не дальше стольких точек.
+const SHAKE: f64 = 0.22;
+const SHAKE_FAR: f64 = 4.;
+/// Столько секунд помним, что котика ударила тень.
+const BITTEN: f64 = 4.;
 
 /// Что делают палец и левая кнопка мыши. Правая кнопка всегда ставит.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -73,6 +90,8 @@ pub(crate) struct Scene {
     pointer: (i32, i32),
     /// Нажали плашку «Забрать».
     take: bool,
+    /// Нажали импульс.
+    pulse: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
     tapped: (Vec2, u8),
     /// Клавишу E держали на прошлом шаге.
@@ -82,6 +101,18 @@ pub(crate) struct Scene {
     window: Window,
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
+    /// Вспышка ушиба на весь кадр, от 1 до 0.
+    flash: f64,
+    /// Сколько ещё секунд камера трясётся и мы помним об ударе тени.
+    shake: f64,
+    bitten: f64,
+    /// Как котик лежит и слипаются ли у него глазки.
+    doze: Doze,
+    /// Что ему скажут, когда он выбьется из сил, и экран с этими словами.
+    comfort: Comfort,
+    respite: Option<Respite>,
+    /// Уже говорили, что ночь не проспать.
+    told_night: bool,
     /// Новости, которым пока нет места. Они появятся следом.
     later: Vec<String>,
     /// Сколько раз постройки уже рассказывали о себе.
@@ -93,10 +124,12 @@ pub(crate) struct Scene {
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
-    /// Дома деревни и города и их левые нижние углы.
-    houses: Vec<(Vec2, Facade)>,
+    /// То, что стоит за клетками.
+    behind: Canvas,
+    sights: Sights,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
+    sparks: Sparks,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
     fireworks: Fireworks,
     flashes: Canvas,
@@ -119,7 +152,8 @@ impl Scene {
             view.pave(city.span);
         }
         let sky = Sky::new(land.biome, FRAME, &world.clock);
-        let houses = gallery.facades(land);
+        let sights = Sights::new(&gallery, land);
+        let comfort = Comfort::new(world.home);
         let mut scene = Self {
             gallery,
             touched: false,
@@ -132,17 +166,27 @@ impl Scene {
             tool: Tool::Dig,
             pointer: (0, 0),
             take: false,
+            pulse: false,
             tapped: (Vec2::default(), 0),
             using: false,
             muted: false,
             window: Window::default(),
             notice: (String::new(), 0.),
+            flash: 0.,
+            shake: 0.,
+            bitten: 0.,
+            doze: Doze::default(),
+            comfort,
+            respite: None,
+            told_night: false,
             later: Vec::new(),
             asked: 0,
             sketch: Canvas::default(),
             seams: Vec::new(),
-            houses,
+            behind: Canvas::default(),
+            sights,
             crosses: Canvas::default(),
+            sparks: Sparks::new(0),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
             fog: Fog::default(),
@@ -179,9 +223,25 @@ impl Scene {
         (axis(at.x(), FRAME.0, EDGE.0), axis(at.y(), FRAME.1, EDGE.1))
     }
 
-    /// Угол кадра целыми точками.
+    /// Угол кадра целыми точками. После ушиба кадр дрожит (`Player._update_shake`).
     fn corner(&self) -> (i32, i32) {
-        (self.camera.0.round() as i32, self.camera.1.round() as i32)
+        let (left, t) = (self.shake / SHAKE, SHAKE - self.shake);
+        let wave = [(83. * t).sin(), (71. * t).cos()];
+        let ripple = [(131. * t).sin(), (157. * t).sin()];
+        let axis = |i: usize, place: f64, edge: i32| {
+            let shift = (wave[i] + 0.5 * ripple[i]) * SHAKE_FAR * left * left / 1.5;
+            ((place + shift).round() as i32).clamp(0, edge)
+        };
+        (
+            axis(0, self.camera.0, EDGE.0),
+            axis(1, self.camera.1, EDGE.1),
+        )
+    }
+
+    /// Кадр в точках мира.
+    fn frame(&self) -> Rect {
+        let (left, top) = self.corner();
+        Rect::new(left as f32, top as f32, FRAME.0 as f32, FRAME.1 as f32)
     }
 
     /// Точка мира под точкой кадра.
@@ -197,6 +257,18 @@ impl Scene {
         let i = self.world.building_at(Cell { x, y })?;
         let near = at.distance_to(self.world.hero.position) <= REACH;
         near.then(|| &self.world.buildings[i])
+    }
+
+    /// Тень под пальцем, которую котик достаёт лапой.
+    fn prey(&self, at: (i32, i32)) -> Option<Vec2> {
+        let (at, hero) = (self.under(at), self.world.hero.position);
+        let mut shades = self.world.phantoms.iter().map(|shade| shade.position);
+        shades.find(|shade| shade.distance_to(at) <= GRAB && shade.distance_to(hero) <= REACH)
+    }
+
+    /// Котик на ногах: не спит и не погиб.
+    fn is_up(&self) -> bool {
+        self.world.hero.nap.is_none() && !self.world.hero.is_dead()
     }
 
     /// Кому достанется клавиша E.
@@ -219,10 +291,12 @@ impl Scene {
                 self.muted = true;
             }
             Action::Place if self.has_window() => self.throw_from_window(),
+            _ if self.respite.is_some() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.close_window(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
+            Action::Pulse => self.pulse = !self.has_window(),
             _ => (),
         }
     }
@@ -279,6 +353,9 @@ impl Scene {
             return true;
         }
         let Some(slot) = self.slot_at(at) else {
+            if PHONE && self.tool == Tool::Dig && self.prey(at).is_some() {
+                return false;
+            }
             return (second || PHONE) && self.tap(at, second || self.tool == Tool::Build);
         };
         self.select(slot);
@@ -323,8 +400,11 @@ impl Scene {
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )
         };
-        world.taken.is_some()
+        let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
+        matches!(world.plight, Some(Plight::Fell | Plight::Home))
+            || world.taken.is_some()
             || world.tended.is_some()
+            || world.omens.iter().any(won)
             || world.reply.is_some_and(answered)
             || world.denied.is_none() && world.paws.events.iter().any(done)
             || world.drops.events.iter().any(taken)
@@ -381,8 +461,9 @@ impl Scene {
     }
 
     pub fn say(&mut self, text: &str) {
-        const SECONDS: f64 = 1.8;
-        self.notice = (text.to_owned(), SECONDS);
+        // Длиннее одного ряда — и висит дольше.
+        let extra = text.chars().count().saturating_sub(45);
+        self.notice = (text.to_owned(), 1.8 + 0.05 * extra as f64);
     }
 
     /// Что клавиши, мышь и пальцы значат для котика.
@@ -396,11 +477,13 @@ impl Scene {
             jump: held(Action::Jump),
             sprint: held(Action::Sprint),
         };
-        // Палец поворачивает постройку и с киркой в лапе.
-        let turns = PHONE && self.pointed().is_some_and(Building::turns);
+        // Палец поворачивает постройку и с киркой в лапе, а рядом с тенью бьёт её.
+        let digs = PHONE && self.tool == Tool::Dig;
+        let prey = self.prey(press.at).filter(|_| digs);
+        let turns = digs && prey.is_none() && self.pointed().is_some_and(Building::turns);
         let build = self.tool == Tool::Build || turns;
         let mut hands = Hands {
-            at: self.under(press.at),
+            at: prey.unwrap_or(self.under(press.at)),
             dig: press.main && !build,
             place: press.second || press.main && build,
         };
@@ -415,6 +498,22 @@ impl Scene {
             hands,
             take,
             touch: tapped || self.using,
+            pulse: std::mem::take(&mut self.pulse) || held(Action::Pulse),
+            busy: false,
+        }
+    }
+
+    /// Котику больно: экран вспыхивает, камера дрожит. `hp` — сколько сил было до шага.
+    fn feel(&mut self, hp: f64) {
+        self.flash = (self.flash - 2. * STEP).max(0.);
+        self.shake = (self.shake - STEP).max(0.);
+        self.bitten = (self.bitten - STEP).max(0.);
+        let hero = &self.world.hero;
+        if hero.hp < hp {
+            (self.flash, self.shake) = (1., SHAKE);
+            if hero.hurt == Some(Hurt::Shadow) {
+                self.bitten = BITTEN;
+            }
         }
     }
 
@@ -426,28 +525,39 @@ impl Scene {
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак.
-        let idle = fresh && !busy && self.target().is_none();
+        let idle = fresh && !busy && self.is_up() && self.target().is_none();
         let input = if busy {
-            Input::default()
+            Input {
+                busy,
+                ..Input::default()
+            }
         } else {
             self.read_input(held, press)
         };
-        let (seen, book) = (self.world.bag.seen, self.world.book);
+        let (seen, hp, book) = (self.world.bag.seen, self.world.hero.hp, self.world.book);
         self.world.play(input);
         self.touched |= self.has_changed();
+        self.feel(hp);
+        self.sparks.step(&self.world, self.frame());
         self.fog.step(&self.world, STEP);
         if self.world.vista {
             self.say("С макушки видно далеко — карта открылась!");
         }
+        let hero = self.world.hero.position;
+        self.sights.step(hero, STEP);
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
         if self.notice.1 <= 0. && !self.later.is_empty() {
             let words = self.later.remove(0);
             self.say(&words);
         }
+        if let Some(words) = self.sights.read(hero) {
+            self.announce(words);
+        }
         if let Some(words) = self.news() {
             self.say(&words);
         }
+        self.live_through();
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
         self.salute(self.world.book != book);
         self.discover(seen);
@@ -457,11 +567,6 @@ impl Scene {
             }
             _ if idle => self.open_window(None),
             _ => self.step_window(),
-        }
-        if self.world.hero.is_dead() {
-            self.close_window();
-            self.world.respawn();
-            self.say("Котик проснулся дома");
         }
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

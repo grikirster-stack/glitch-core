@@ -72,6 +72,7 @@ impl Camp {
                 heroes: &heroes,
                 home: self.hero,
                 bodies: &bodies,
+                base: &[],
             };
             let mut events = Vec::new();
             night.step(STEP, &scene, &mut self.ground(&[]), &mut events);

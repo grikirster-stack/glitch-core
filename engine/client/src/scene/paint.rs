@@ -5,26 +5,28 @@ use super::{
     Scene, Tool, FRAME,
 };
 use crate::render::{blend, Canvas, DIGITS};
-use crate::{Action, BUTTONS, WIDTH};
+use crate::{text, Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, Outfit},
+    cat::Outfit,
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     flora::{self, Flora},
     fog, glow, hero,
-    houses::{self, Facade, Moment},
     inventory::Stack,
     machines::{self, Album, Pen},
     math::Vec2,
+    nap,
+    night::Shadow,
     pixels::Image,
-    shadow,
+    shades, shadow,
     sky::Hour,
+    street::Street,
     terrain::{self, Biome},
     world::Pace,
-    worldgen::{Cell, Lot, World},
+    worldgen::World,
 };
 use std::ops::Range;
 
@@ -32,14 +34,16 @@ use std::ops::Range;
 const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
-/// Столбик фонаря не выше и не шире этого.
-const LAMP: f32 = 56.;
+/// Тень со всем, что над ней нарисовано, не выходит дальше за середину тела.
+const SHADE: f32 = 40.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
 
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
+/// Имя над двойником.
+const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
 
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
@@ -73,13 +77,21 @@ impl Gallery {
         }
     }
 
-    /// Дома мира и их левые нижние углы.
-    pub fn facades(&self, land: &World) -> Vec<(Vec2, Facade)> {
-        let facade = |lot: &Lot| {
-            let facade = Facade::new(&lot.house, land.biome, &self.tiles);
-            (corner(lot.cell), facade)
-        };
-        land.houses.iter().map(facade).collect()
+    /// Что стоит в мире. Фасады домов пекутся здесь же.
+    pub fn street(&self, land: &World) -> Street {
+        Street::new(land, &self.tiles)
+    }
+
+    /// Мешок погибшего (`ItemEntity._draw_bag`): куль с завязкой и значок первой вещи в нём.
+    fn draw_sack(&self, sketch: &mut canvas::Canvas, item: Item) {
+        let cloth = Rgba::rgb(0.30, 0.24, 0.18);
+        sketch.disk(Vec2::new(0., 1.), 7., cloth);
+        sketch.rect(Rect::new(-3., -8., 6., 4.), cloth);
+        sketch.rect(Rect::new(-4., -5., 8., 1.5), Rgba::rgb(0.85, 0.30, 0.28));
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        let to = Rect::new(-4., -2., 8., 8.);
+        let icon = self.album.icon(item);
+        sketch.region(icon, to, whole, Rgba::WHITE.alpha(0.9));
     }
 
     /// Вещь на земле (`ItemEntity._draw`): значок и, если она не одна, сколько их.
@@ -116,8 +128,10 @@ impl Scene {
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         let mut sketch = std::mem::take(&mut self.sketch);
+        let mut behind = std::mem::take(&mut self.behind);
         let mut crosses = std::mem::take(&mut self.crosses);
         sketch.clear();
+        behind.clear();
         crosses.clear();
         let mut seams = Vec::new();
         let mut done = |sketch: &canvas::Canvas, material| {
@@ -130,13 +144,11 @@ impl Scene {
         let down = top..top + FRAME.1 + CROWN.1;
         let world = &self.world;
         let (biome, time) = (world.land.biome, world.clock.seconds);
-        self.draw_street(&mut sketch, frame);
+        self.draw_street(&mut behind, -1, frame);
+        self.draw_street(&mut sketch, 1, frame);
         done(&sketch, Material::Plain);
         if world.clock.is_night() {
-            for (at, facade) in self.houses_in(frame) {
-                sketch.move_to(*at);
-                facade.draw_lit(&mut sketch, self.moment());
-            }
+            self.draw_lit_windows(&mut sketch, frame);
         }
         done(&sketch, Material::Lit);
         for (number, plant) in world.plants.iter().enumerate() {
@@ -177,6 +189,8 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        self.draw_street(&mut sketch, 2, frame);
+        self.draw_street(&mut sketch, 3, frame);
         let middle = |cell: i32| cell * SIZE + SIZE / 2;
         let mut built: Vec<usize> = (0..world.buildings.len())
             .filter(|&i| {
@@ -198,6 +212,7 @@ impl Scene {
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
         }
         done(&sketch, Material::Glowing);
+        self.draw_overhead(&mut sketch, frame);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -208,21 +223,40 @@ impl Scene {
         }
         for loot in &world.loot {
             sketch.move_to(loot.drop.position);
-            let item = loot.drop.stack.item;
-            self.gallery.draw_thing(&mut sketch, item, 1, 0.95);
+            let Stack { item, count, .. } = loot.drop.stack;
+            if loot.bag.is_empty() {
+                self.gallery.draw_thing(&mut sketch, item, count, 0.95);
+            } else {
+                self.gallery.draw_sack(&mut sketch, item);
+            }
         }
         sketch.move_to(Vec2::default());
         let hero = &world.hero;
-        let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
-        shadow::draw(&mut sketch, &space, feet, hero.on_ground, shadow::CAT);
-        sketch.move_to(hero.position);
-        cat::draw(
-            &mut sketch,
-            self.look,
-            &self.gait.pose(hero),
-            &self.gait.mood(),
-            &Outfit::of(biome),
-        );
+        let pose = self.gait.pose(hero);
+        if !hero.is_dead() {
+            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
+            let wide = self.doze.shadow();
+            shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            let (mood, outfit) = (self.gait.mood(), Outfit::of(biome));
+            let drawing = (&pose, &mood, &outfit);
+            nap::draw(&mut sketch, hero.position, &self.doze, self.look, drawing);
+        }
+        let near = self.frame().grow(SHADE);
+        for shade in &world.phantoms {
+            let at = shade.position;
+            if near.contains(at.x, at.y) {
+                sketch.move_to(Vec2::default());
+                shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
+                sketch.move_to(at);
+                shades::draw(&mut sketch, &shade.shade(), biome, (self.look, &pose));
+                if shade.kind == Shadow::Doppel {
+                    // Двойник притворяется одним из котиков посёлка.
+                    let lore = &world.land.lore;
+                    let name = lore.crew[lore.impostor].full_name();
+                    text::sign(&mut sketch, -24, &name, NAME);
+                }
+            }
+        }
         done(&sketch, Material::Plain);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
@@ -234,53 +268,24 @@ impl Scene {
         sketch.move_to(Vec2::default());
         let tile = |x: i32, y: i32| world.cells.tile(x, y);
         glow::glows(&mut sketch, &world.lights, tile, night, frame);
+        self.sparks.draw(&mut sketch, world, frame);
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view =
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
         done(&sketch, Material::Glowing);
-        (self.sketch, self.seams, self.crosses) = (sketch, seams, crosses);
+        (self.sketch, self.seams) = (sketch, seams);
+        (self.behind, self.crosses) = (behind, crosses);
         self.flashes.clear();
         self.fireworks.draw(&mut self.flashes);
     }
 
-    fn moment(&self) -> Moment {
-        Moment {
-            time: self.world.clock.seconds,
-            day: self.world.clock.time,
-            // Секретики придут вместе с профилем игрока.
-            has_secret: false,
-        }
-    }
-
-    fn houses_in(&self, frame: Rect) -> impl Iterator<Item = &(Vec2, Facade)> {
-        let is_seen =
-            move |(at, facade): &&(Vec2, Facade)| facade.bounds().moved(*at).intersects(frame);
-        self.houses.iter().filter(is_seen)
-    }
-
-    /// Дома, столбики фонарей и крышка колодца в нору.
-    fn draw_street(&self, sketch: &mut canvas::Canvas, frame: Rect) {
-        for (at, facade) in self.houses_in(frame) {
-            sketch.move_to(*at);
-            facade.draw(sketch, self.moment());
-        }
-        let near = frame.grow(LAMP);
-        for lamp in &self.world.land.lamps {
-            let foot = corner(lamp.post).offset(f64::from(SIZE / 2), 0.);
-            if near.contains(foot.x, foot.y) {
-                sketch.move_to(foot);
-                houses::lamp_post(sketch, lamp.side);
-            }
-        }
-        if let Some(village) = &self.world.land.village {
-            sketch.move_to(corner(village.lid()));
-            houses::well_lid(sketch);
-        }
-        sketch.move_to(Vec2::default());
-    }
-
     pub fn draw(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
+        self.draw_world(pixels, pressed);
+        self.draw_respite(&mut Canvas(pixels));
+    }
+
+    fn draw_world(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
         let corner = self.corner();
         let mut light = self.light.borrow_mut();
         light.seen = self.seen(corner);
@@ -302,6 +307,7 @@ impl Scene {
         }
         let crosses = &self.crosses.list;
         canvas.play(crosses, corner, &mut light, Material::Glowing);
+        self.draw_titles(&mut canvas);
         self.draw_hud(&mut canvas);
         if self.has_window() {
             self.draw_window(&mut canvas);
@@ -311,7 +317,9 @@ impl Scene {
             let color = match action {
                 Action::Dig if self.tool == Tool::Dig => GOLD,
                 Action::Place if self.tool == Tool::Build => MINT,
-                Action::Dig | Action::Place | Action::Left | Action::Right | Action::Jump => IVORY,
+                Action::Pulse if self.world.charge() >= 1. => MINT,
+                Action::Dig | Action::Place | Action::Pulse => IVORY,
+                Action::Left | Action::Right | Action::Jump => IVORY,
                 Action::Atlas | Action::Bag => MINT,
                 _ => continue,
             };
@@ -337,17 +345,43 @@ impl Scene {
         (top / SIZE..=(top + FRAME.1 - 1) / SIZE).map(row).collect()
     }
 
-    /// Небо, задняя стена пещер, фоны, тайлы и декор. Того, что закроет туман, не рисуем.
-    fn draw_ground(&self, canvas: &mut Canvas, light: &mut Light, (left, top): (i32, i32)) {
-        let atlas = &self.gallery.tiles;
+    /// Небо, задняя стена пещер, фоны, тайлы и декор. Между фонами и тайлами лежит то, что
+    /// стоит за клетками, но бывает оно редко.
+    fn draw_ground(&self, canvas: &mut Canvas, light: &mut Light, corner: (i32, i32)) {
+        let behind = &self.behind.list;
+        self.draw_sky(canvas, corner);
+        if behind.is_empty() {
+            self.draw_cells(canvas, light, corner, (true, true));
+            return;
+        }
+        self.draw_cells(canvas, light, corner, (true, false));
+        canvas.play(behind, corner, light, Material::Plain);
+        self.draw_cells(canvas, light, corner, (false, true));
+    }
+
+    fn draw_sky(&self, canvas: &mut Canvas, (left, top): (i32, i32)) {
         let world = &self.world;
-        let decor = Decor::new(&world.land, world.cells.tiles(), &self.view);
         let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
         let walls = &world.walls[*columns.start() as usize..=*columns.end() as usize];
         // Небо видно до самого низкого столбца рельефа.
         let sky = (i32::from(walls.iter().copied().max().unwrap_or(0)) + 1) * SIZE - top;
-        let time = world.clock.seconds;
-        self.sky.draw(canvas.0, sky, (left, top), time);
+        self.sky
+            .draw(canvas.0, sky, (left, top), world.clock.seconds);
+    }
+
+    /// Клетки кадра: стена с фоном, тайл с декором или всё вместе. Того, что закроет туман,
+    /// не рисуем.
+    fn draw_cells(
+        &self,
+        canvas: &mut Canvas,
+        light: &mut Light,
+        (left, top): (i32, i32),
+        (has_back, has_front): (bool, bool),
+    ) {
+        let atlas = &self.gallery.tiles;
+        let world = &self.world;
+        let decor = Decor::new(&world.land, world.cells.tiles(), &self.view);
+        let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
         for y in top / SIZE..=(top + FRAME.1 - 1) / SIZE {
             for x in columns.clone() {
                 if self.is_foggy() && fog::hides(&world.explored, x, y) {
@@ -358,7 +392,7 @@ impl Scene {
                 let slot = self.view.slot(atlas, &world.cells, column, row);
                 light.light_up(atlas, slot);
                 let front = light.tiles.get(&slot);
-                if !front.is_some_and(|tile| tile.solid) {
+                if has_back && !front.is_some_and(|tile| tile.solid) {
                     if y > i32::from(world.walls[column]) {
                         let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
                         canvas.block(&wall, true, at);
@@ -367,6 +401,9 @@ impl Scene {
                     if let Some(back) = back.checked_sub(1).and_then(|code| light.backs.get(code)) {
                         canvas.block(&back.dots, back.solid, at);
                     }
+                }
+                if !has_front {
+                    continue;
                 }
                 if let Some(front) = front {
                     canvas.block(&front.dots, front.solid, at);
@@ -379,11 +416,6 @@ impl Scene {
             }
         }
     }
-}
-
-/// Левый верхний угол клетки в точках мира.
-fn corner(cell: Cell) -> Vec2 {
-    Vec2::new((cell.x * SIZE).into(), (cell.y * SIZE).into())
 }
 
 /// Видеокарта красит точку, если её середина внутри фигуры.

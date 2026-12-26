@@ -4,7 +4,7 @@
 //! Здесь тело и здоровье. Уступы домов, лианы, крылья, лыжи и превращения
 //! от зелий остаются в Godot.
 
-use crate::body::{Space, Walker, TILE};
+use crate::body::{cell_of, Space, Walker, TILE};
 use crate::catalog::{balance::*, Tile};
 use crate::math::{move_toward, round, sqrt, Vec2};
 
@@ -30,6 +30,19 @@ const JUMP_BUFFER: f64 = 0.12;
 /// Сколько после удара герой не слушается.
 const HIT_STUN: f64 = 0.12;
 const HIT_INVULN: f64 = 0.6;
+/// Столько секунд неуязвим тот, кто проснулся дома после гибели.
+const HOME_INVULN: f64 = 2.;
+/// Дальше стольких пикселей за шаг герой не падал, а переместился.
+const TELEPORT: f64 = 96.;
+/// Шум шага, бега и прыжка. По нему котика слышат тени.
+const NOISE_WALK: f64 = 14.;
+const NOISE_RUN: f64 = 40.;
+const NOISE_JUMP: f64 = 20.;
+/// Насколько за секунду шаг становится громче, а тишина наступает.
+const NOISE_RAMP: f64 = 70.;
+const NOISE_FADE: f64 = 40.;
+/// Медленнее стольких пикселей в секунду котик стоит.
+const STANDS: f64 = 12.;
 const ICE_GRIP: f64 = 0.12;
 
 const SWIM_SPEED_K: f64 = 0.62;
@@ -50,7 +63,7 @@ const BURIED_INSET: f64 = 3.;
 const BURIED_CHECK: f64 = 0.25;
 /// Столько терпим, прежде чем переставить его на свободное место.
 const BURIED_WAIT: f64 = 1.5;
-const BURIED_RADIUS: i32 = 48;
+pub(crate) const BURIED_RADIUS: i32 = 48;
 
 /// На телефоне котик сам запрыгивает на ступеньку, на столько пикселей.
 const AUTO_STEP_RISE: f64 = 23.;
@@ -84,6 +97,10 @@ pub struct Traits {
     pub food: f64,
     /// Насколько дальше тянутся вещи: подарок «Магнитный хвост».
     pub magnet: f64,
+    /// Насколько дольше ждать следующего импульса: навык «Заряд Зелёнчика».
+    pub pulse: f64,
+    /// Насколько быстрее копится усталость: навык «Бодрый котик».
+    pub weariness: f64,
     pub max_hp: f64,
     /// С какой высоты в клетках падение не ушибает.
     pub safe_fall: f64,
@@ -96,6 +113,8 @@ pub struct Traits {
     pub auto_step: bool,
     /// Очень устал: бега нет, шаг медленнее.
     pub exhausted: bool,
+    /// Подарок «Девять жизней»: раз в день смертельный удар оставляет котика на лапах.
+    pub lives: bool,
 }
 
 impl Default for Traits {
@@ -110,6 +129,8 @@ impl Default for Traits {
             luck: 0.,
             food: 1.,
             magnet: 1.,
+            pulse: 1.,
+            weariness: 1.,
             max_hp: MAX_HP,
             safe_fall: FALL_SAFE_TILES,
             sight: 0,
@@ -118,6 +139,7 @@ impl Default for Traits {
             world_fall_damage: 1.,
             auto_step: false,
             exhausted: false,
+            lives: false,
         }
     }
 }
@@ -127,6 +149,15 @@ pub enum Hurt {
     Fall,
     Drown,
     Lava,
+    /// Ударила тень.
+    Shadow,
+}
+
+/// Где котик спит: на лежанке или там, где свалился с ног.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Nap {
+    Bed,
+    Floor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -146,6 +177,20 @@ pub struct Hero {
     pub hurt: Option<Hurt>,
     /// Секунды с последнего лечения.
     pub regen: f64,
+    /// Через сколько секунд котик снова ударит когтями и даст импульс.
+    pub claws: f64,
+    pub pulse: f64,
+    /// Как громко он шумит.
+    pub noise: f64,
+    /// Усталость от 0 до 100.
+    pub fatigue: f64,
+    /// Спит. Удар его будит.
+    pub nap: Option<Nap>,
+    /// Удар только что разбудил.
+    pub(crate) startled: bool,
+    /// Удары не проходят совсем: в мастерской котику ничего не грозит.
+    pub safe: bool,
+    steps: f64,
     stun: f64,
     coyote: f64,
     jump_buffer: f64,
@@ -175,6 +220,14 @@ impl Hero {
             invuln: 0.,
             hurt: None,
             regen: 0.,
+            claws: 0.,
+            pulse: 0.,
+            noise: 0.,
+            fatigue: 0.,
+            nap: None,
+            startled: false,
+            safe: false,
+            steps: 0.,
             stun: 0.,
             coyote: 0.,
             jump_buffer: 0.,
@@ -195,13 +248,16 @@ impl Hero {
         self.hp <= 0.
     }
 
-    /// Съедает плод и возвращает, сколько он вылечил. None — здоровье полное.
-    pub fn eat(&mut self, food: f64, traits: &Traits) -> Option<f64> {
-        if self.hp >= traits.max_hp {
+    /// Съедает плод и возвращает, сколько он вылечил. Плод ещё и бодрит — снимает до `cheer`
+    /// усталости. None — котик сыт и бодр.
+    pub fn eat(&mut self, food: f64, cheer: f64, traits: &Traits) -> Option<f64> {
+        let cheer = cheer.min(self.fatigue);
+        if self.hp >= traits.max_hp && cheer < 1. {
             return None;
         }
         let heal = traits.max_hp.min(self.hp + food * traits.food) - self.hp;
         self.hp += heal;
+        self.fatigue -= cheer;
         Some(heal)
     }
 
@@ -221,22 +277,137 @@ impl Hero {
         keys: Keys,
         dt: f64,
     ) {
+        self.step_over(space, occupied, |_, _| false, traits, keys, dt);
+    }
+
+    /// То же там, где на клетку soft падать не больно с любой высоты.
+    pub fn step_over(
+        &mut self,
+        space: &Space,
+        occupied: impl Fn(i32, i32) -> bool,
+        soft: impl Fn(i32, i32) -> bool,
+        traits: &Traits,
+        keys: Keys,
+        dt: f64,
+    ) {
+        self.recover(traits, dt);
+        self.go(space, occupied, soft, traits, keys, dt);
+    }
+
+    /// Первая половина шага: проходят оглушение и неуязвимость, здоровье понемногу растёт.
+    pub fn recover(&mut self, traits: &Traits, dt: f64) {
         if self.is_dead() {
             return;
         }
-        for timer in [&mut self.invuln, &mut self.stun] {
+        for timer in [
+            &mut self.invuln,
+            &mut self.stun,
+            &mut self.claws,
+            &mut self.pulse,
+        ] {
             *timer = (*timer - dt).max(0.);
         }
+        self.noise = (self.noise - dt * NOISE_FADE).max(0.);
         self.regen += dt;
         if self.regen > 6. && self.hp < traits.max_hp {
             self.regen = 0.;
             self.hp = (self.hp + 6.).min(traits.max_hp);
         }
-        self.walk(space, traits, keys, dt);
+    }
+
+    /// Вторая половина: котик идёт, а если спит — лежит.
+    pub fn go(
+        &mut self,
+        space: &Space,
+        occupied: impl Fn(i32, i32) -> bool,
+        soft: impl Fn(i32, i32) -> bool,
+        traits: &Traits,
+        keys: Keys,
+        dt: f64,
+    ) {
+        if self.is_dead() {
+            return;
+        }
+        match self.nap {
+            Some(nap) => self.lie(space, traits, nap, dt),
+            None => self.walk(space, traits, keys, dt),
+        }
         self.dig_out(space, occupied, dt);
         self.breathe(space, traits, dt);
-        self.fall(space, traits);
+        self.fall(space, soft, traits);
         self.touch_lava(space, traits, dt);
+        self.rustle(keys.sprint && !traits.exhausted, dt);
+    }
+
+    /// Шум шагов нарастает, пока котик идёт, и быстро стихает, когда он встал.
+    fn rustle(&mut self, runs: bool, dt: f64) {
+        let level = match self.velocity.x().abs() > STANDS {
+            true if runs => NOISE_RUN,
+            true => NOISE_WALK,
+            false => 0.,
+        };
+        self.steps = move_toward(self.steps, level, NOISE_RAMP * dt);
+        self.noise = if level > 0. {
+            self.noise.max(self.steps)
+        } else {
+            (self.noise - dt * NOISE_RAMP).max(0.)
+        };
+    }
+
+    /// Котик чем-то громко занят.
+    pub fn make_noise(&mut self, level: f64) {
+        self.noise = self.noise.max(level);
+    }
+
+    /// Удар со стороны: ранит, толкает и сбивает шаг. `false` — сейчас он не прошёл.
+    pub fn strike(&mut self, amount: f64, push: Vec2, cause: Hurt) -> bool {
+        if self.safe || self.invuln > 0. || self.is_dead() {
+            return false;
+        }
+        self.velocity = self.velocity + push;
+        self.hit(amount, cause);
+        true
+    }
+
+    /// Встаёт дома: здоров, бодр и какое-то время неуязвим.
+    pub(crate) fn revive(&mut self, home: Vec2, traits: &Traits) {
+        if home.distance_to(self.position) > TELEPORT {
+            self.fall_from = None;
+        }
+        self.position = home;
+        self.velocity = Vec2::default();
+        self.hp = traits.max_hp;
+        self.invuln = HOME_INVULN;
+        (self.fatigue, self.nap) = (0., None);
+        (self.stun, self.regen) = (0., 0.);
+    }
+
+    /// Спящего держит лежанка, а на земле — только земля.
+    fn lie(&mut self, space: &Space, traits: &Traits, nap: Nap, dt: f64) {
+        if nap == Nap::Bed {
+            self.velocity = Vec2::default();
+            return;
+        }
+        self.velocity.x = move_toward(self.velocity.x(), 0., FRICTION * dt) as f32;
+        let down = self.velocity.y() + GRAVITY * traits.world_gravity * dt;
+        self.velocity.y = down.min(MAX_FALL) as f32;
+        let moved = space.move_hero(self.position, self.velocity * dt, SIZE, self.on_ground);
+        self.position = moved.position;
+        if moved.hit_y {
+            self.on_ground |= self.velocity.y > 0.;
+            self.velocity.y = 0.;
+        } else {
+            self.on_ground = false;
+        }
+        if moved.hit_x {
+            self.velocity.x = 0.;
+        }
+    }
+
+    /// Ляжет и уснёт. Ничего другого он до пробуждения не делает.
+    pub fn sleep(&mut self, nap: Nap) {
+        self.nap = Some(nap);
+        self.velocity = Vec2::default();
     }
 
     fn walk(&mut self, space: &Space, traits: &Traits, keys: Keys, dt: f64) {
@@ -281,6 +452,7 @@ impl Hero {
             self.on_ground = false;
             self.coyote = 0.;
             self.jump_buffer = 0.;
+            self.make_noise(NOISE_JUMP);
         }
 
         let mut down = self.velocity.y();
@@ -533,7 +705,7 @@ impl Hero {
         };
         // Шляпка гасит падение целиком, резина только смягчает.
         if let Some(from) = self.fall_from.filter(|_| layers > 0) {
-            self.land(space, traits, self.position.y() - from);
+            self.land(space, |_, _| false, traits, self.position.y() - from);
             if self.is_dead() {
                 return;
             }
@@ -561,12 +733,13 @@ impl Hero {
     }
 
     fn hit(&mut self, amount: f64, cause: Hurt) {
-        if self.invuln > 0. || self.is_dead() {
+        if self.safe || self.invuln > 0. || self.is_dead() {
             return;
         }
         self.hp -= amount;
         self.invuln = HIT_INVULN;
         self.hurt = Some(cause);
+        self.startled |= self.nap.take().is_some();
         // Ушиб при приземлении ход не прерывает.
         if cause != Hurt::Fall {
             self.stun = HIT_STUN;
@@ -581,7 +754,7 @@ impl Hero {
         }
         self.buried_check = BURIED_CHECK;
         let core = Vec2::new(SIZE.x() - BURIED_INSET * 2., SIZE.y() - BURIED_INSET * 2.);
-        if !space.blocked(Walker::Hero, self.position, core) {
+        if self.nap.is_some() || !space.blocked(Walker::Hero, self.position, core) {
             self.buried = 0.;
             return;
         }
@@ -614,14 +787,14 @@ impl Hero {
     }
 
     /// Высоту падения считаем с места, где герой полетел камнем.
-    fn fall(&mut self, space: &Space, traits: &Traits) {
+    fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> bool, traits: &Traits) {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
         if self.climbing || self.in_tile(space, Tile::WATER) {
             self.fall_from = None;
         } else if self.on_ground {
             if let Some(from) = self.fall_from.take() {
-                self.land(space, traits, y - from);
+                self.land(space, soft, traits, y - from);
             }
         } else if !falling {
             self.fall_from = None;
@@ -631,7 +804,13 @@ impl Hero {
         }
     }
 
-    fn land(&mut self, space: &Space, traits: &Traits, height: f64) {
+    fn land(
+        &mut self,
+        space: &Space,
+        soft: impl Fn(i32, i32) -> bool,
+        traits: &Traits,
+        height: f64,
+    ) {
         let tiles = f64::from(round(height / TILE));
         let layers = self.rubber_layers(space);
         let (safe, softness) = if layers > 0 {
@@ -643,7 +822,8 @@ impl Hero {
             (traits.safe_fall, 1.)
         };
         let hurt = (tiles - safe) * FALL_DMG_PER_TILE * softness * traits.world_fall_damage;
-        if hurt > 0. {
+        let (x, y) = cell_of(self.feet(0.));
+        if hurt > 0. && (layers > 0 || !soft(x, y)) {
             self.hit(hurt, Hurt::Fall);
         }
     }
