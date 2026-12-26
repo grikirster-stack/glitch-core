@@ -5,6 +5,8 @@ extends ScenarioBase
 ##    к колокольчику;
 ##  * E у колокольчика — ответ: стучи в любом ритме, а замолчал — снизу повторяют удар в удар и в первый
 ##    раз добавляют свой позывной; пока снизу отвечают, E не перебивает; днём внизу спят;
+##  * с первого стука над терминалом лагеря, где про него написано, прыгает конверт; снизу ответили — Пушок и
+##    карточка посылают туда, а глава открывается на листке; прочли — конверта нет, карточка молчит;
 ##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание;
 ##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
 ##  * карточка ведёт дальше: посади → горелка → уголь → поверни → росток растёт → спроси в Мурграде;
@@ -110,11 +112,28 @@ func _card() -> Dictionary:
 	return Game.voyage.card(true)
 
 
+## Узел с конвертами и листком; что над чем висит, он сверяет четыре раза в секунду — здесь сразу.
+func _marks() -> LetterMarks:
+	for n in get_tree().current_scene.get_children():
+		if n is LetterMarks:
+			n._poll()
+			return n
+	return null
+
+
+## Терминал лагеря с главой «Звоночки».
+func _diary_at() -> Vector2i:
+	for c in World.terminals:
+		if int(World.terminal_chapters.get(c, -1)) == Knock.DIARY:
+			return c
+	return Vector2i(-1, -1)
+
+
 # ---------------------------------------------------------------- СЛОВА
 
 func _texts() -> void:
 	var all: Array = [Knock.FIRST, Knock.AGAIN, Knock.REPLIED, Knock.PUSHOK_CALL, Knock.PUSHOK_REPLY,
-			Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD]
+			Knock.PUSHOK_DIARY, Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD]
 	all.append_array(Knock.THEORIES)
 	var long: Array = []
 	var told: Array = []
@@ -127,6 +146,12 @@ func _texts() -> void:
 	ok("реплики пролога не длиннее %d знаков и влезают в ленту" % LINES_MAX, long.is_empty(), " | ".join(PackedStringArray(long)))
 	ok("пролог не говорит, кто стучит, и не пугает", told.is_empty(), " | ".join(PackedStringArray(told)))
 	ok("версий столько же, сколько жителей", Knock.THEORIES.size() == Village.count())
+	var chapter: Dictionary = Lore.CHAPTERS[Knock.DIARY]
+	var silent: Array = (chapter["variants"] as Array).filter(func(lines: Array) -> bool:
+		var page: String = " ".join(PackedStringArray(lines))
+		return not (page.contains("две короткие") and page.contains("«Я здесь, отзовись!»")))
+	ok("глава, куда посылает Пушок, объясняет стук — какой вариант дневника ни выпади", chapter["title"] == "Звоночки"
+			and silent.is_empty(), str(silent))
 
 
 # ---------------------------------------------------------------- ПЕРВЫЙ ВЕЧЕР
@@ -136,7 +161,8 @@ func _first_evening() -> void:
 	var nb: YardNeighbour = World.yard_neighbour
 	UI.hud.clear_notes()
 	await wait(1.2)
-	ok("день — снизу тихо", Game.knock.state == Knock.St.QUIET and not KnockFx.playing())
+	ok("день — снизу тихо, и конвертов в лагере нет", Game.knock.state == Knock.St.QUIET and not KnockFx.playing()
+			and _marks().cells.is_empty())
 	# Котик в шахте: колокольчика он не слышит, стук его дождётся.
 	var pit: Vector2i = Vector2i(World.beacon_cell.x + 30, 0)
 	pit.y = int(World.surface[pit.x]) + Knock.DEEP + 4
@@ -171,6 +197,8 @@ func _first_evening() -> void:
 			and Vector2(c.get("at", Vector2.INF)) == bell.bell_center(), str(c))
 	UI.hud._compute_tracker()
 	ok("та же карточка на экране", UI.hud.card_text == tr("Ответь на стук"), UI.hud.card_text)
+	ok("над терминалом, где про этот стук написано, прыгает конверт — и только над ним", _diary_at().x >= 0
+			and _marks().cells == ([_diary_at()] as Array[Vector2i]), str(_marks().cells))
 	var rang: int = Game.knock.rang
 	await wait(1.2)
 	ok("за один вечер колокольчик звонит сам один раз", Game.knock.rang == rang and not KnockFx.playing() and Game.knock.calls == 1)
@@ -225,15 +253,20 @@ func _answer() -> void:
 			and bool(score[8][2]) and not bool(score[7][2]), "%s | %s" % [mine, below])
 	await wait(0.2)
 	await _press_e()
-	ok("пока снизу отвечают, E не перебивает: «слушай!»", KnockFx.live == fx and bell.rings == rings0 + 3
-			and UI.hud.hint_text == tr(Knock.HINT_LISTEN), UI.hud.hint_text)
+	ok("пока снизу отвечают, E не перебивает: «слушай!», и карточка никуда не торопит", KnockFx.live == fx
+			and bell.rings == rings0 + 3 and UI.hud.hint_text == tr(Knock.HINT_LISTEN)
+			and String(_card().get("text", "")) == "Ответь на стук", "%s, %s" % [UI.hud.hint_text, _card()])
 	var ended: bool = await _rung()
-	ok("отзвенело — тебя услышали, Пушок зовёт спросить в Мурграде", ended and note_has("Тебя услышали")
-			and note_has("Он тебя услышал"), " | ".join(PackedStringArray(note_texts())))
-	ok("ответил — карточка вернулась к своему делу", String(_card().get("text", "")) != "Ответь на стук")
+	ok("отзвенело — тебя услышали, Пушок посылает к дневнику Первой семёрки", ended and note_has("Тебя услышали")
+			and note_has("Ищи конверт над терминалом"), " | ".join(PackedStringArray(note_texts())))
+	var c: Dictionary = _card()
+	ok("туда же ведёт карточка", String(c.get("text", "")) == "Прочитай терминал"
+			and Vector2(c.get("at", Vector2.INF)) == World.cell_to_world(_diary_at()), str(c))
 	diary.stop()
 	var lines: String = " | ".join(PackedStringArray(diary.out.map(func(e) -> String: return String(e[1]))))
 	ok("в дневнике игры — «ответил на стук»", lines.contains("история: ответил на стук"), lines)
+	var world_log: String = " | ".join(Chronicle.lines())
+	ok("и в хронике мира, один раз", world_log.count("На стук снизу ответили") == 1, world_log)
 	# Дальше — игрушка: вечером любой ритм возвращается, без слов и без позывного.
 	UI.hud.clear_notes()
 	await _knock_like([0.0, 0.2, 0.4, 0.6, 0.8])
@@ -259,7 +292,10 @@ func _answer() -> void:
 	await _press_e()
 	ok("днём внизу спят: Пушок говорит об этом один раз, дальше — обычный звон", day and not KnockFx.playing()
 			and not note_has("Днём внизу спят"), " | ".join(PackedStringArray(note_texts())))
+	var by_day: Dictionary = Game.knock.call_card(player)
 	_dusk()
+	ok("к дневнику без очереди зовут только в вечер ответа, днём — как все дела", by_day.is_empty()
+			and not Game.knock.call_card(player).is_empty(), str(by_day))
 
 
 # ---------------------------------------------------------------- ВЕРСИИ ЖИТЕЛЕЙ
@@ -340,6 +376,7 @@ func _to_the_flower() -> void:
 	var base: int = stand_in_corridor(2)
 	var spot: Vector2i = Vector2i(World.beacon_cell.x + 13, base - 1)
 	clear_cells(spot + Vector2i(-8, -3), spot + Vector2i(1, 0))
+	World.set_tile(_diary_at().x, _diary_at().y, IDs.T.TERMINAL)   # терминал лагеря стоял на этой же площадке
 	World.set_tile(spot.x, base, IDs.T.GRASS)
 	var bud: LightBud = put_machine("LightBud", spot, 0) as LightBud
 	bud.stamp(player)
@@ -381,7 +418,10 @@ func _to_the_flower() -> void:
 	ok("на пути камень — «Убери блоки перед лучом»", bud.lit == 0 and _step_text() == "Убери блоки перед лучом", _step_text())
 	World.set_tile(spot.x - 2, spot.y, IDs.T.AIR)
 	var lit: bool = await wait_until(func() -> bool: return bud.lit != 0, 3.0)
-	ok("луч на ростке — он растёт, а Бабушку уже спросили: пролог всё сказал", lit and Game.knock.step(player).is_empty(),
+	ok("луч на ростке — он растёт, Бабушку уже спросили: осталось прочитать дневник", lit
+			and _step_text() == "Прочитай терминал", "луч %d, шаг %s" % [bud.lit, Game.knock.step(player)])
+	await _read_diary()
+	ok("прочитали — пролог всё сказал", bud.lit != 0 and Game.knock.step(player).is_empty(),
 			"луч %d, шаг %s" % [bud.lit, Game.knock.step(player)])
 	Game.knock.told = 0
 	var ask: Dictionary = Game.knock.step(player)
@@ -410,6 +450,33 @@ func _to_the_flower() -> void:
 	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
 	ok("завтра — ещё раз", String(FarmGoal.early(player).get("title", "")) == "Кто стучит?")
 	FarmGoal.reset()
+
+
+## Терминал с конвертом: E — и глава, где этот стук объяснён, открыта на листке; больше к ней не зовут.
+func _read_diary() -> void:
+	var at: Vector2i = _diary_at()
+	var marks: LetterMarks = _marks()
+	var hung: bool = marks.cells.has(at)
+	var told0: int = Game.knock.told
+	Game.knock.told = 0
+	var first: String = _step_text()
+	Game.knock.told = told0
+	ok("дневник к Бабушке не загораживает: не спросили — сначала к ней", hung and first == "Спроси, кто стучит", first)
+	stand_beside(at)
+	player.inv.selected = maxi(0, empty_slot())
+	await wait(0.4)
+	hold(KEY_E)
+	var read: bool = await wait_until(func() -> bool: return Tech.is_chapter_read(Knock.DIARY), 4.0)
+	release(KEY_E)
+	await wait(0.3)
+	var said: String = " ".join(PackedStringArray(LetterMarks.chapter_sheets(Knock.DIARY).map(
+			func(sheet: Array) -> String: return String(sheet[1]))))
+	ok("E у терминала — глава «Звоночки» на листке прямо над ним", read and marks.paper.visible
+			and marks.paper.title == "Глава 2. Звоночки" and said == Lore.chapter(Knock.DIARY)
+			and said.contains("две короткие"), "%s: %s" % [marks.paper.title, marks.paper.text])
+	ok("конверта больше нет", _marks().cells.is_empty() and Game.knock.diary_cell() == Vector2i(-1, -1))
+	marks._sheets.clear()
+	marks.paper.close()
 
 
 # ---------------------------------------------------------------- СОХРАНЕНИЕ
@@ -549,7 +616,10 @@ func _three_evenings() -> void:
 	await wait(0.2)
 	await _press_e()
 	ok("ответить можно и потом", Game.knock.state == Knock.St.ANSWERED)
+	UI.hud.clear_notes()
 	await _rung()
+	ok("дневник уже прочитан — Пушок зовёт спросить в Мурграде, карточка вернулась к своему делу",
+			note_has("Спроси в Мурграде") and Game.knock.call_card(player).is_empty(), " | ".join(PackedStringArray(note_texts())))
 
 
 # ---------------------------------------------------------------- ГДЕ ПРОЛОГА НЕТ

@@ -6,6 +6,7 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
+    globe::emblem,
     machines::DIGITS,
     math::{cos, floor, round, sin, Vec2},
     pixels::{Grid, Image, Sheet},
@@ -32,16 +33,16 @@ const SPARK: Rgba = Rgba::opaque(0xFFF200);
 const FUR: [Rgba; 2] = [Rgba::opaque(0x2F6E66), Rgba::opaque(0x3F8A7C)];
 /// Чёрточка над краем, где котолёт сейчас.
 const HERE: Rgba = Rgba::opaque(0xFFD84A);
-/// Края на карте кольцом вокруг серединки, цвет — по порядку [`Biome::ALL`].
-const LANDS: [((i32, i32), Rgba); 8] = [
-    ((-6, -2), Rgba::opaque(0x7ED957)),
-    ((-2, -6), Rgba::opaque(0xE8F4FF)),
-    ((2, -6), Rgba::opaque(0xC78CF0)),
-    ((6, -2), Rgba::opaque(0xF2B866)),
-    ((6, 2), Rgba::opaque(0x9AA4B4)),
-    ((2, 6), Rgba::opaque(0xF0603A)),
-    ((-2, 6), Rgba::opaque(0x3E8A5A)),
-    ((-6, 2), Rgba::opaque(0xE2B878)),
+/// Края на карте кольцом вокруг серединки, по порядку [`Biome::ALL`].
+const LANDS: [(i32, i32); 8] = [
+    (-6, -2),
+    (-2, -6),
+    (2, -6),
+    (6, -2),
+    (6, 2),
+    (2, 6),
+    (-2, 6),
+    (-6, 2),
 ];
 /// Сторона клетки.
 const SIDE: i32 = 16;
@@ -267,11 +268,11 @@ fn map(canvas: &mut Canvas, (x, y): (i32, i32), dials: &Dials) {
     canvas.circle(middle, 10.0, FUR[0]);
     canvas.circle(middle.offset(-1.0, -1.0), 9.0, FUR[1]);
     let blinks = dials.time % 0.8 < 0.4;
-    for ((land, open), ((dx, dy), color)) in Biome::ALL.into_iter().zip(dials.open).zip(LANDS) {
+    for ((land, open), (dx, dy)) in Biome::ALL.into_iter().zip(dials.open).zip(LANDS) {
         let color = if blinks && dials.target == Some(land) {
             Rgba::WHITE
         } else if open || land == dials.here {
-            color
+            Rgba::opaque(emblem(land).0)
         } else {
             Rgba::rgb(0.3, 0.32, 0.38)
         };

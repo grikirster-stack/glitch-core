@@ -40,7 +40,10 @@ const SNOW: [(Item, u32); 7] = [
 
 /// Ровный двор под открытым небом, доска и котик рядом с ней.
 fn yard() -> GameWorld {
-    let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
+    prepare_yard(GameWorld::new(4242, Biome::Meadow, PLAYER))
+}
+
+fn prepare_yard(mut world: GameWorld) -> GameWorld {
     for x in HOME - 40..=HOME + 40 {
         for y in 0..FLOOR {
             world.set_tile(x, y, Tile::AIR.0);
@@ -101,7 +104,10 @@ fn stored(parts: &[(Item, u32)], full: bool) -> Option<Answer> {
 
 /// Двор, где в сундуке у доски уже лежит весь груз.
 fn packed_yard() -> GameWorld {
-    let mut world = yard();
+    pack(yard())
+}
+
+fn pack(mut world: GameWorld) -> GameWorld {
     let store = chest(&mut world, 1);
     let next = chest(&mut world, 2);
     for (slot, (item, need)) in SNOW.into_iter().enumerate() {
@@ -489,6 +495,42 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);
     assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+#[test]
+fn flat_ground_and_the_home_canvas_travel_both_ways() {
+    let flat = GameWorld::new_flat_workshop(4242, Biome::Meadow, PLAYER, 1);
+    let mut world = pack(prepare_yard(flat));
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    world.set_tile(HOME + 20, FLOOR - 3, Tile::STEEL.0);
+    // У чужого края тот же дом, но обычный рельеф. Брать его вместо площадки нельзя.
+    let mut foreign = GameWorld::new(7, Biome::Snow, PLAYER);
+    foreign.home = world.home;
+    let mut parks = Variant::Nil;
+    parks.set("snow", encode(&foreign.save()));
+    world.rest.set("parks", parks);
+    let profile = GameWorld::flat_text(Biome::Meadow);
+    fly(&mut world);
+    assert!(world.is_workshop() && world.land.resort.is_none());
+    assert_eq!(world.land.biome, Biome::Snow);
+    assert_eq!(world.land.seed, Biome::Snow.seed(4242));
+    assert_eq!(world.save().text("world_pack", ""), profile);
+
+    let file = encode(&world.save());
+    let mut world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    assert!(world.land.resort.is_none());
+    assert_eq!(
+        world.set_course(Biome::Meadow),
+        Answer::Course(Biome::Meadow)
+    );
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert!(world.is_workshop() && !world.land.has_yard);
+    assert_eq!(world.land.biome, Biome::Meadow);
+    assert_eq!(world.save().text("world_pack", ""), profile);
+    assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
 }
 
 #[test]

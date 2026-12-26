@@ -272,6 +272,7 @@ func give_name(p, shape: int, mask: int, second: int, size: int) -> String:
 		song.color = mask
 		song.beats = clampi(size, 2, 3)
 		tune = song.tune(mask)
+		Chronicle.note("grove", "", "", song.color * 10 + song.beats)   # хроника мира
 	else:
 		if song.shape_for(second) < 0 and second != mask:
 			return TAKEN

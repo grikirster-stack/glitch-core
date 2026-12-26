@@ -1,6 +1,7 @@
 //! Сверка готовых миров со свежей выгрузкой tools/world_reference.gd.
 use mur_glitch_core::lore::ROLES;
 use mur_glitch_core::terrain::{Biome, HEIGHT, WIDTH};
+use mur_glitch_core::world::GameWorld;
 use mur_glitch_core::worldgen::house::{Kind, Roof};
 use mur_glitch_core::worldgen::{Area, Cell, Lot, Machine, Place, PlantKind, World};
 use std::io::{self, Read};
@@ -402,6 +403,12 @@ fn main() -> io::Result<()> {
         assert_eq!(home_seed, home);
         let biome = Biome::ALL[worlds % Biome::ALL.len()];
         assert_eq!(text(&mut input)?, biome.id());
+        let profile = text(&mut input)?;
+        if flat {
+            assert_eq!(profile, GameWorld::flat_text(biome), "Холст {biome:?}");
+        } else {
+            assert!(profile.is_empty());
+        }
         let surface = read::<WIDTH>(&mut input)?;
         let mut tiles = vec![0; WIDTH * HEIGHT];
         input.read_exact(&mut tiles)?;

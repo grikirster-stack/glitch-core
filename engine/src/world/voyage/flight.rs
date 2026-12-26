@@ -187,7 +187,7 @@ impl GameWorld {
         let known = file.and_then(|file| self.unpack(file));
         let known = known.and_then(|save| Self::restore(save, player).ok());
         let is_known = known.is_some();
-        let mut next = known.unwrap_or_else(|| Self::discover(self.home, to, player));
+        let mut next = known.unwrap_or_else(|| self.discover(to, player));
         if is_known {
             next.night.keep_pace(&self.night);
             next.squad = self.squad;
@@ -212,7 +212,7 @@ impl GameWorld {
         game.set("day_number", self.clock.day);
         game.set("time_of_day", self.clock.time);
         game.set("game_time", self.clock.seconds);
-        (home == self.home).then_some(save)
+        (home == self.home && self.same_canvas(&save.data)).then_some(save)
     }
 
     /// Взять из прежнего мира котика со всеми его вещами и всё, что у игры одно на все края.
@@ -227,6 +227,7 @@ impl GameWorld {
         self.sower = core::mem::take(&mut old.sower);
         self.book = old.book;
         self.crew.remember(&old.crew);
+        self.waters.keep_pace(&old.waters);
         self.team = Known {
             blueprints: old.team.blueprints,
             cure: old.team.cure,

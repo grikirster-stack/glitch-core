@@ -5375,6 +5375,7 @@ msgstr "BÖLÜM BAŞARISIZ"
 
 #: scripts/campaign/mission.gd
 #: scripts/ui/journal_panel.gd
+#: scripts/world/letter_marks.gd
 msgid "Глава %d. %s"
 msgstr "Bölüm %d. %s"
 
@@ -10563,8 +10564,8 @@ msgid "%s не пуст: открой [E] и вынь всё, потом нав�
 msgstr "%s boş değil: [E] ile aç ve her şeyi çıkar, sonra nişan al ve X'e bas"
 
 #: scripts/entities/player.gd
-msgid "%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
-msgstr "%s yenildi — kiralama standı artık sahipsiz. Standda ilk E'ye basan sahibi olur"
+msgid "%s отдыхает — прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
+msgstr "%s dinleniyor — kiralama standı artık sahipsiz. Standda ilk E'ye basan sahibi olur"
 
 #: scripts/entities/player.gd
 msgid "%s — подойди к призраку ближе"
@@ -14053,8 +14054,8 @@ msgid "Прокат ничей — сначала займи его: нажми 
 msgstr "Kiralama sahipsiz — önce devral: E'ye bas"
 
 #: scripts/machines/ski_rental.gd
-msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
-msgstr "Kiralama artık senin: bedava kay, misafirlerin balıkları sana. Yenilirsen kiralama boşa çıkar"
+msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Выбьешься из сил — прокат освободится"
+msgstr "Kiralama artık senin: bedava kay, misafirlerin balıkları sana. Yorgun düşersen kiralama boşa çıkar"
 
 #: scripts/machines/ski_rental.gd
 msgid "Прокат уже занят: хозяин — %s"
@@ -18695,6 +18696,7 @@ msgstr "Boşluk — dışarı atla"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 msgid "Прочитай терминал"
 msgstr "Bir terminal oku"
 
@@ -24323,6 +24325,11 @@ msgstr "Uzun süre terk edilmiş çiftlik ortak oldu — yapı: %d"
 msgid "Дни %d–%d"
 msgstr "Gün %d–%d"
 
+#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
+#: scripts/world/chronicle.gd
+msgid "За озером выросла роща «%s»"
+msgstr "Gölün öbür yanında “%s” korusu büyüdü"
+
 #: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
 msgstr "Yıldızlara %d. sinyal gitti"
@@ -24334,6 +24341,14 @@ msgstr "%s adlı yavru kedi çatıdan indirildi"
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши — герой дня: %s"
 msgstr "%s adlı yavru kedi çatıdan indirildi — günün kahramanı: %s"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили"
+msgstr "Aşağıdan gelen tıklamaya cevap verildi"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили — %s"
+msgstr "Aşağıdan gelen tıklamaya cevap verildi — %s"
 
 #: scripts/world/chronicle.gd
 msgid "Найден секретный рецепт края"
@@ -24386,6 +24401,11 @@ msgstr "Atlayış rekoru: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Hız rekoru: %d km/sa — %s"
+
+#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
+#: scripts/world/chronicle.gd
+msgid "Сложено: %s"
+msgstr "Tamamlandı: %s"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
@@ -27090,6 +27110,11 @@ msgstr "Yakıcı ile filiz arası boş olmalı"
 msgid "На траву или землю, над ростком — пустая клетка"
 msgstr "Çimene ya da toprağa, filizin üstünde boş bir kare olsun"
 
+#. над терминалом с дневником прыгает конверт — по нему терминал и узнают
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Про этот стук написано в дневнике Первой семёрки. Ищи конверт над терминалом у лагеря!"
+msgstr "Seni duydu! İlk Yedi'nin günlüğünde bu tıklama yazıyor. Kampın yanındaki terminalin üstünde zarfı ara!"
+
 #: scripts/world/knock.gd
 msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
 msgstr "Seni duydu! Murgrad'da kim olduğunu sor: kediler uzun zamandır tahmin yürütüyor."
@@ -27141,6 +27166,10 @@ msgstr "Taç yapraklarını topla"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Kimin tıkladığını sor"
+
+#: scripts/world/knock.gd
+msgid "Там дневник Первой семёрки: они тоже слышали этот стук"
+msgstr "İlk Yedi'nin günlüğü orada: bu tıklamayı onlar da duymuş"
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
