@@ -177,15 +177,15 @@ jobs:
 
       - name: Автотесты (сид 31337)
         timeout-minutes: 5
-        run: godot --headless --path . -- --test --seed=7
+        run: godot --headless --path . -- --test --seed=99
 
       - name: Автотесты (сид 4242)
         timeout-minutes: 5
-        run: godot --headless --path . -- --test --seed=31415
+        run: godot --headless --path . -- --test --seed=5150
 
       - name: Автотесты (сид 12345)
         timeout-minutes: 5
-        run: godot --headless --path . -- --test --seed=424242
+        run: godot --headless --path . -- --test --seed=20261226
 
       # Автотест анимаций отдельным запуском: он умеет работать и сам по себе
       # (--script), без флага --test. Шаг ловит, что отдельная точка входа
@@ -299,7 +299,7 @@ jobs:
 
       - name: Сетевые сценарии (часть ${{ matrix.shard }}/7)
         timeout-minutes: 9
-        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7 --seed=7
+        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7 --seed=99
 
   # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
   # --fixed-fps 60: кадр — ровно 1/60 с игрового времени, часы стены не ждём. Весь реестр
@@ -321,7 +321,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [7, 31415, 424242]
+        seed: [99, 5150, 20261226]
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
