@@ -7,6 +7,8 @@ use common::Recording;
 use mur_glitch_core::{
     art::{Atlas, Style},
     canvas::{Canvas, Rect},
+    catalog::{Catalog, Item},
+    machines::{Album, Plate},
     math::Vec2,
     skills::Skills,
     street::{self, Board, CabinLook, Fountain, Skeleton, Street, Thing, Wreck},
@@ -61,6 +63,8 @@ fn main() {
             fountain.draw_lit(canvas, time, flowers);
         });
     }
+    let atlas = Atlas::new(&[Style::default(); 8]);
+    let album = Album::new(&atlas, &Catalog::new(Biome::Meadow));
     for _ in 0..40 {
         let [x, y, to_x, to_y] = std::array::from_fn(|_| recording.i32());
         let look = CabinLook {
@@ -89,11 +93,13 @@ fn main() {
             &|canvas| {
                 canvas.move_to(floor);
                 street::cabin_front(canvas);
+                if let Some(plate) = Plate::cargo(Item::COAL, look.load) {
+                    plate.draw(canvas, album.icon(plate.item), 0.);
+                }
             },
         );
     }
     commands += ski_posts(&mut recording);
-    let atlas = Atlas::new(&[Style::default(); 8]);
     let mut things = 0;
     for _ in 0..recording.u8() {
         let land = land(&mut recording);

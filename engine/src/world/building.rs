@@ -265,7 +265,7 @@ impl Building {
                 }
             }
             // Счёт «пока тебя не было» идёт раньше первого перестроения лучей: приказ помнит файл.
-            Device::Order(seen) if self.kind != Kind::Pail => {
+            Device::Order(seen) if !self.forgets_order() => {
                 file.set_or_drop("light", Some(seen.last).filter(|&order| order != 0));
             }
             Device::Eye(_)
@@ -276,6 +276,11 @@ impl Building {
             | Device::Mixer { .. } => {}
         }
         memory
+    }
+
+    /// Приказ луча копилке и носильщику в файл не пишется.
+    fn forgets_order(&self) -> bool {
+        matches!(self.kind, Kind::OrderBox | Kind::Pail)
     }
 
     /// Сколько положений у постройки: сторон, наклонов или настроек. Одно — её не крутят.
@@ -431,11 +436,16 @@ impl Building {
             | Kind::Dynamite
             | Kind::Screen
             | Kind::Clockwork
-            | Kind::Stall
-            | Kind::OrderBox => Device::Eye(Seen::default()),
-            Kind::Basket | Kind::Bench | Kind::Cart | Kind::Lumber | Kind::Pail | Kind::Rod => {
+            | Kind::Stall => Device::Eye(Seen::default()),
+            Kind::Basket
+            | Kind::Bench
+            | Kind::Cart
+            | Kind::Lumber
+            | Kind::OrderBox
+            | Kind::Pail
+            | Kind::Rod => {
                 let order = color(saved, "light");
-                let known = if self.kind == Kind::Pail { 0 } else { order };
+                let known = if self.forgets_order() { 0 } else { order };
                 Device::Order(Seen {
                     last: known,
                     now: known,

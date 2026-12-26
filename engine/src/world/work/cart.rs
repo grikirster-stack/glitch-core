@@ -2,7 +2,7 @@
 //! это примет (scripts/machines/work_cart.gd). Что нести, решает приёмник: горелка берёт только
 //! топливо, печка — припасы, ящик заказа — заказанное.
 
-use super::{Cell, GameWorld, Job, Why, Workplace};
+use super::{Cell, GameWorld, Job, Why};
 use crate::{
     beams::STEPS,
     catalog::{
@@ -14,7 +14,6 @@ use crate::{
     sound::Sound,
     world::{Building, Work},
 };
-use alloc::{format, string::String, vec, vec::Vec};
 
 /// Чем кормят ручного червя (`WormPets.is_feed`).
 const FEED: [Item; 6] = [
@@ -69,7 +68,7 @@ impl Cart {
         file.set_or_drop("cargo", row);
     }
 
-    fn takes(&self, item: Item) -> bool {
+    pub(super) fn takes(&self, item: Item) -> bool {
         self.only == Item::NONE || self.only == item
     }
 }
@@ -126,9 +125,9 @@ impl GameWorld {
         ours && (!self.is_neighbors(building) || self.buildings[i].kept)
     }
 
-    /// Встречает ли тележка тут приёмник. Рабочие места и копилки она проезжает.
+    /// Встречает ли тележка тут приёмник. Рабочие места и копилки она проезжает, а ящик заказа — нет.
     fn stops_at(building: &Building) -> bool {
-        !matches!(building.work, Work::Place(_) | Work::Pail(_))
+        building.chest.is_some() || !matches!(building.work, Work::Place(_) | Work::Pail(_))
     }
 
     /// Постройка впереди, в которую вообще возят.
@@ -202,18 +201,11 @@ impl GameWorld {
         };
         // Лишнего в ящик заказа не катаем.
         let most = match &self.buildings[target] {
-            building if building.kind == Kind::OrderBox => building.ordered(plan.item),
+            building if building.kind == Kind::OrderBox => building.wanted(plan.item),
             _ => u32::MAX,
         };
-        let mut cargo = Stack::EMPTY;
-        if let Some(chest) = &mut self.buildings[source].chest {
-            let mut left = most.min(CART_LOAD as u32);
-            for slot in chest.slots.iter_mut().filter(|slot| slot.item == plan.item) {
-                let taken = slot.take(left);
-                left -= taken.count;
-                cargo = Stack::new(plan.item, cargo.count + taken.count);
-            }
-        }
+        let load = Stack::new(plan.item, most.min(CART_LOAD as u32));
+        let cargo = self.buildings[source].take_out(load);
         *self.cart(i) = Cart {
             dest,
             cargo,
@@ -278,98 +270,5 @@ impl GameWorld {
             None => cargo,
         };
         self.put_out(i, left, false);
-    }
-
-    /// Годится ли вещь в образец груза: такая лежит в сундуке за тележкой — или она уже образец,
-    /// и её показывают, чтобы снять.
-    pub fn samples(&self, i: usize, item: Item) -> bool {
-        let Some(Workplace {
-            job: Job::Cart(cart),
-            ..
-        }) = self.workplace(i)
-        else {
-            return false;
-        };
-        let lies = |n: usize| {
-            let chest = self.buildings[n].chest.iter();
-            chest
-                .flat_map(|chest| &chest.slots)
-                .any(|slot| slot.item == item && !slot.is_empty())
-        };
-        item != Item::NONE && (item == cart.only || self.cart_source(i).is_some_and(lies))
-    }
-
-    /// Откроет ли E окно образца: тележка своя или ничья, а в лапе не то, что она повезёт сразу.
-    pub fn asks_sample(&self, i: usize) -> bool {
-        let Some(place) = self.workplace(i) else {
-            return false;
-        };
-        let held = self.bag.selected_stack().item;
-        matches!(place.job, Job::Cart(_)) && place.is_ours() && !self.samples(i, held)
-    }
-
-    /// Что показать в окне образца: «всё подряд», вещи из сундука за тележкой, нынешний образец и
-    /// вещи из рюкзака, каждая один раз.
-    pub fn sample_choices(&self, i: usize) -> Vec<Item> {
-        let mut choices = vec![Item::NONE];
-        let source = self
-            .cart_source(i)
-            .and_then(|n| self.buildings[n].chest.as_ref());
-        let only = match self.workplace(i) {
-            Some(place) => match place.job {
-                Job::Cart(cart) => cart.only,
-                _ => Item::NONE,
-            },
-            None => Item::NONE,
-        };
-        let stacks = |slots: &[Stack]| -> Vec<Item> {
-            let full = slots.iter().filter(|slot| !slot.is_empty());
-            full.map(|slot| slot.item).collect()
-        };
-        let stored = source.map_or(Vec::new(), |chest| stacks(&chest.slots));
-        for item in [stored, vec![only], stacks(&self.bag.slots)].concat() {
-            if !choices.contains(&item) {
-                choices.push(item);
-            }
-        }
-        choices
-    }
-
-    /// Выбор в окне образца. [`Item::NONE`] — возить всё подряд. Возвращает, что ответить.
-    pub fn choose_sample(&mut self, i: usize, item: Item) -> String {
-        let place = self.place(i);
-        let Job::Cart(Cart { only, .. }) = place.job else {
-            return String::new();
-        };
-        if !place.is_ours() {
-            let nick = match place.nick.as_str() {
-                "" => "другой игрок",
-                nick => nick,
-            };
-            return format!("Груз выбирает хозяин тележки — {nick}.");
-        }
-        let name = self.catalog.item_name(item).to_lowercase();
-        if item == only {
-            return match item {
-                Item::NONE => "Тележка и так возит всё подряд.".into(),
-                _ => format!("Тележка и так возит только: {name}."),
-            };
-        }
-        self.choose_cargo(i, item);
-        match item {
-            Item::NONE => "Тележка снова возит всё подряд.".into(),
-            _ => format!("Тележка возит только: {name}."),
-        }
-    }
-
-    /// Возить только эту вещь, а показали её снова — всё подряд.
-    pub(super) fn choose_cargo(&mut self, i: usize, item: Item) {
-        let cart = self.cart(i);
-        cart.only = if cart.only == item { Item::NONE } else { item };
-        let place = self.place_mut(i);
-        if place.duty == super::Duty::Idle {
-            place.timer = place.timer.min(0.2);
-        }
-        self.hear_place(i, Sound::Pickup, -10., 1.2);
     }
 }

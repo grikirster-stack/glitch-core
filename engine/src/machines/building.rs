@@ -233,7 +233,7 @@ impl Pen<'_> {
                 let asks = saved.int("asks", 1) & 0xff;
                 self.request_box(cargo, asks.count_ones() > 1, false);
             }
-            (Machine::OrderBox, ..) => self.order_box(false),
+            (Machine::OrderBox, Work::Place(place), _) => self.porter(world, i, place),
             (Machine::WormFeeder, ..) => {
                 let stock = saved.list("stock").iter();
                 let pie = i64::from(Item::PIE.0);
@@ -242,9 +242,9 @@ impl Pen<'_> {
             }
             (Machine::WormBurrow, ..) => self.saved_burrow(world.land.biome, saved),
             (Machine::Basket, Work::Place(place), _) => self.picker(world, i, place),
-            (Machine::Lumber, ..) => self.lumber(moved(saved)),
+            (Machine::Lumber, Work::Place(place), _) => self.feller(world, i, place),
             (Machine::Cart, Work::Place(place), _) => self.hauler(world, i, place),
-            (Machine::Bench, ..) => self.bench(),
+            (Machine::Bench, Work::Place(place), _) => self.crafter(world, i, place),
             (Machine::Guard, ..) => self.guard(false, false),
             (Machine::Rod, ..) => self.rod(water_is_left(world, building.cell)),
             (_, Work::Pail(pail), Device::Order(order)) => {
@@ -358,12 +358,6 @@ impl Glow {
             color => Self::Beam(color & 7),
         }
     }
-}
-
-/// Работник здесь уже что-то принёс.
-fn moved(saved: &Variant) -> bool {
-    let worker = saved.get("worker");
-    worker.is_some_and(|worker| worker.int("moved", 0) > 0)
 }
 
 /// Дальше стольких клеток удочка не видит и через лёд (`WorkRod.ICE_REACH`).

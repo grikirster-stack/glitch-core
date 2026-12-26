@@ -8,6 +8,7 @@ mod home;
 mod light;
 mod logic;
 pub mod marks;
+mod plates;
 mod rays;
 mod toys;
 mod work;
@@ -17,8 +18,9 @@ pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub use logic::{Dispenser, Neuron};
+pub use plates::{Ladder, Plate};
 pub use rays::{lantern, rays};
-pub use work::{order, sample, Cart, Clockwork, SAMPLE};
+pub use work::{order, Cart, Clockwork};
 
 use crate::{
     art::pal::{

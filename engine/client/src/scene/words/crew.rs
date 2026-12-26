@@ -18,6 +18,8 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
     let place = world.workplace(i)?;
     Some(match place.job {
         Job::Cart(_) if world.asks_sample(i) => "что возить",
+        Job::Bench(_) if world.asks_sample(i) => "выбрать образец",
+        Job::Bench(_) if world.samples(i, held) && place.is_ours() => "сделать образцом",
         Job::Cart(cart) if place.is_ours() && cart.only == held => "возить всё подряд",
         Job::Cart(_) if place.is_ours() => "возить только это",
         _ if place.worker.is_some() && place.is_ours() => "погладить",
