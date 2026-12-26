@@ -335,7 +335,7 @@ impl World {
     }
 
     /// Ближе gap столбцов к площадке деревни.
-    pub(super) fn beside_village(&self, x: i32, gap: i32) -> bool {
+    pub(crate) fn beside_village(&self, x: i32, gap: i32) -> bool {
         self.village
             .as_ref()
             .is_some_and(|village| (x - village.cell.x).abs() < HALF + gap)
