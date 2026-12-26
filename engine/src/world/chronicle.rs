@@ -33,7 +33,7 @@ fn add(events: &mut Vec<Variant>, kind: &str, who: &str, count: i64) {
         let Some(written) = written else { return };
         let before = written.as_int().unwrap_or(0);
         if !is_record {
-            *written = (before + count).into();
+            *written = before.saturating_add(count).into();
             return;
         }
         if count < before {

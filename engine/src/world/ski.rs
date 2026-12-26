@@ -69,7 +69,8 @@ impl Records {
             records.jump = (tiles.as_float().unwrap_or(0.), text(nick));
         }
         if let [speed, nick] = file.list("rs") {
-            records.speed = (speed.as_int().unwrap_or(0) as i32, text(nick));
+            let speed = speed.as_int().unwrap_or(0);
+            records.speed = (i32::try_from(speed).unwrap_or(0), text(nick));
         }
         if let [kind, number, nick, crashed] = file.list("rl") {
             let number = number.as_float().unwrap_or(0.);
@@ -81,7 +82,8 @@ impl Records {
             };
             records.last = run.map(|run| (run, text(nick)));
         }
-        records.since = millis(now) - FRESH + file.int("rt", 0);
+        let left = file.int("rt", 0).clamp(0, FRESH);
+        records.since = millis(now).saturating_sub(FRESH - left);
         records
     }
 
@@ -105,7 +107,7 @@ impl Records {
     }
 
     fn age(&self, now: f64) -> i64 {
-        millis(now) - self.since
+        millis(now).saturating_sub(self.since)
     }
 
     /// Рекорд только что поставили, табло мигает.
