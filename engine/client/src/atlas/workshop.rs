@@ -95,6 +95,7 @@ impl App {
                 match opened {
                     Ok((path, world)) => {
                         self.file = path;
+                        self.first_write = false;
                         self.start_world(world, None);
                         if new {
                             self.welcome_to_workshop();

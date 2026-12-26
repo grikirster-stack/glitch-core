@@ -515,6 +515,147 @@ fn reach(scene: &mut Scene, sheet: &Sheet) {
 }
 
 #[test]
+fn play_map_keeps_the_workshop_and_opens_a_named_survival_game() {
+    use mur_glitch_core::world::save;
+    for home in [Device::Keys, Device::Touch] {
+        let mut p = Player::start("play", home);
+        p.app.scene = None;
+        p.press(Action::Atlas);
+        p.press(Action::WorkshopClock);
+        p.press(Action::Use);
+        p.press(Action::Enter);
+        for _ in 0..3 {
+            p.press(Action::WorkshopClock);
+        }
+        let original = p.app.file.clone();
+        p.press(Action::Close);
+        let sheet = p.scene().pause_sheet();
+        check(&sheet, p.scene().sizes().big);
+        reach(p.scene(), &sheet);
+        assert!(!sheet
+            .buttons
+            .iter()
+            .any(|b| matches!(b.0, Button::Turn(Page::Skills(_)))));
+        p.click("Играть на этой карте");
+        assert!(p.page().is_none());
+        assert!(!p.scene().world.is_workshop());
+        let map = p.app.worlds.join("s_Моя_карта.mgw");
+        assert_eq!(p.app.file, map);
+        let open = |path| save::decode(&std::fs::read(path).unwrap()).unwrap();
+        let workshop = open(&original);
+        let saved = open(&map);
+        assert!(workshop.summary().creative);
+        assert_eq!(workshop.data.get("game").unwrap().int("clock_mode", -1), 3);
+        assert!(!saved.summary().creative);
+        assert_eq!(saved.summary().title, "Моя карта");
+        assert_eq!(saved.data.get("game").unwrap().int("clock_mode", -1), 0);
+        assert_eq!(
+            saved.data.text("world_pack", ""),
+            workshop.data.text("world_pack", "")
+        );
+        let before = std::fs::read(&original).unwrap();
+        p.press(Action::Close);
+        let menu = p.scene().pause_sheet();
+        assert!(menu
+            .buttons
+            .iter()
+            .any(|b| matches!(b.0, Button::Turn(Page::Skills(_)))));
+        assert!(!menu.buttons.iter().any(|b| b.0 == Button::PlayMap));
+        p.app.grant(Some(Wish::PlayMap));
+        assert!(!p.app.worlds.join("s_Моя_карта_2.mgw").exists());
+        p.click("К мирам");
+        p.press(Action::Enter);
+        assert_eq!(p.app.file, map);
+        assert_eq!(std::fs::read(&original).unwrap(), before);
+    }
+}
+
+#[test]
+fn play_map_never_replaces_a_file_claimed_while_the_workshop_was_open() {
+    let mut p = Player::start("play-collision", Device::Keys);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::WorkshopClock);
+    p.press(Action::Enter);
+    // Как при открытии из папки Godot: имя копии выбрано, но файл ещё не создан.
+    p.app.file = p.app.worlds.join("s_Вторая.mgw");
+    p.app.first_write = true;
+    let reserved = p.app.file.clone();
+    std::fs::write(&reserved, b"other").unwrap();
+    p.push(PadButton::Start);
+    for _ in 0..3 {
+        p.push(PadButton::Down);
+    }
+    p.push(PadButton::A);
+    assert!(!p.scene().world.is_workshop());
+    assert_eq!(std::fs::read(&reserved).unwrap(), b"other");
+    assert!(p.app.worlds.join("s_Вторая_2.mgw").exists());
+    assert_eq!(p.app.file, p.app.worlds.join("s_Моя_карта.mgw"));
+}
+
+#[test]
+fn handmade_stars_go_to_the_map_and_skills_use_the_profile() {
+    let mut p = Player::start("map-fish", Device::Keys);
+    let godot = p.dir.join("godot");
+    let path = godot.join("Мур-Глитч/profile.cfg");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let profile = "[wallet]\nfish=60\nmap_123=12\nmap_456=20\n";
+    std::fs::write(&path, profile).unwrap();
+    p.app.saves = Some(godot);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::WorkshopClock);
+    p.press(Action::Enter);
+    p.scene()
+        .world
+        .rest
+        .get_mut("game")
+        .unwrap()
+        .set("fish_run", "123");
+    p.press(Action::Close);
+    p.click("Играть на этой карте");
+    let balance = |p: &mut Player| {
+        let purse = &p.scene().world.purse;
+        (purse.fish.unwrap(), purse.skill_fish().unwrap())
+    };
+    assert_eq!(balance(&mut p), (12, 60));
+    assert!(p.scene().world.wish());
+    p.app.keep_purse();
+    p.press(Action::Skills);
+    p.pick(Button::Learn(Skill::Health));
+    assert_eq!(balance(&mut p), (13, 35));
+    p.press(Action::Close);
+    p.press(Action::Atlas);
+    let file = crate::worlds::purse(&p.app.worlds, &p.app.profile);
+    assert_eq!(file.fish, Some(35));
+    assert_eq!((file.maps["map_123"], file.maps["map_456"]), (13, 20));
+    p.press(Action::Enter);
+    assert_eq!(balance(&mut p), (13, 35));
+    assert!(!p.scene().world.wish(), "звезда уже оплачена");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), profile);
+}
+
+#[test]
+fn play_map_stays_in_pause_if_the_workshop_did_not_save() {
+    let mut p = Player::start("play-failed", Device::Keys);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::WorkshopClock);
+    p.press(Action::Enter);
+    let original = p.app.file.clone();
+    // У файла сохранения дочерней папки быть не может.
+    p.app.file = original.join("s_ошибка.mgw");
+    p.press(Action::Close);
+    p.click("Играть на этой карте");
+    assert_eq!(p.told(), "Мастерская не записалась");
+    assert!(p.scene().world.is_workshop());
+    assert!(!p.app.worlds.join("s_Моя_карта.mgw").exists());
+    p.app.file = original;
+    p.click("Играть на этой карте");
+    assert!(!p.scene().world.is_workshop());
+}
+
+#[test]
 fn a_lost_setting_is_told_in_the_menu() {
     let mut player = Player::start("lost", Device::Keys);
     player.press(Action::Close);
