@@ -192,8 +192,10 @@ func run_client(i: int) -> void:
 			and String(knock.call_card(player).get("text", "")) == "Прочитай терминал", str(knock.call_card(player)))
 	await barrier("answered")
 	await wait_until(func() -> bool: return share_get("phrase") != null and not KnockFx.playing(), WAIT)
-	for _k in 3:
+	for k in 3:   # у хоста затянулся кадр — короткое нажатие пропало: жмём ещё раз, пока внизу слушают
 		await _press_e()
+		if not await wait_until(func() -> bool: return KnockFx.playing() and KnockFx.live.taps.size() > k, 0.3):
+			await _press_e()
 	var phrase: bool = await wait_until(func() -> bool: return KnockFx.playing() and KnockFx.live.taps.size() == 3, 4.0)
 	ok("c%d: три удара подряд — одна фраза, и снизу её повторяют" % i, phrase
 			and await wait_until(func() -> bool: return KnockFx.playing() and KnockFx.live.score.size() == 6, 4.0),

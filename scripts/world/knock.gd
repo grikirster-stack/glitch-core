@@ -360,8 +360,10 @@ func show(what: int, at: Vector2 = Vector2.ZERO) -> void:
 			Game.notify(WAITS, COLOR, IDs.I.LIGHT_BUD)
 		Show.ROLL:
 			RollCallFx.play(RollCall.answers())
+			RollCall.mark_heard(false)
 		Show.SING:
 			RollCallFx.play(RollCall.answers(), RollCall.unpack_tune(at))
+			RollCall.mark_heard(true)
 
 
 # ------------------------------------------------------------------ ВЕРСИИ ЖИТЕЛЕЙ
