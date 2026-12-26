@@ -321,7 +321,6 @@ impl Cableway {
         cable
     }
 
-    /// Рекорды курорта, которые лежат рядом, не трогаем: лыжников в ядре ещё нет.
     pub(super) fn save(&self, file: &mut Variant) {
         let rope = |(from, to): (Cell, Cell)| [from.x, from.y, to.x, to.y].into_iter().collect();
         file.set("l", self.ropes().map(rope).collect::<Vec<Variant>>());
@@ -330,14 +329,6 @@ impl Cableway {
             self.cabins.iter().map(Cabin::save).collect::<Variant>(),
         );
         file.set("n", self.next);
-        if file.get("rj").is_none() {
-            let nobody = || Variant::from("");
-            file.set("rj", Variant::Array([0.0.into(), nobody()].into()));
-            file.set("rs", Variant::Array([0_i64.into(), nobody()].into()));
-            let last = [nobody(), 0.0.into(), nobody(), false.into()];
-            file.set("rl", Variant::Array(last.into()));
-            file.set("rt", 0_i64);
-        }
     }
 
     /// Канаты в том порядке, в котором их рисует и пишет игра. Каждый начинается у той опоры,

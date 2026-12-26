@@ -4,7 +4,7 @@
 
 use crate::{
     canvas::{Canvas, Rect},
-    cat::{self, Look, Mood, Outfit, Pose},
+    cat::{self, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
     math::{round, sin, Vec2},
     terrain::Biome,
@@ -136,6 +136,7 @@ impl Figure {
             air: !self.on_ground,
             work: self.aims,
             crouch: false,
+            stance: Stance::Free,
         }
     }
 }

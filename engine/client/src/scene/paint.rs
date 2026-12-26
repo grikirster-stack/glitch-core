@@ -23,6 +23,7 @@ use mur_glitch_core::{
     night::Shadow,
     pixels::Image,
     shades, shadow,
+    skis::{Ride, Stand},
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
@@ -243,6 +244,9 @@ impl Scene {
             let (cell, at) = place(i);
             sketch.move_to(at);
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+            if world.buildings[i].kind == Machine::Scoreboard {
+                self.draw_records(&mut sketch);
+            }
         }
         done(&sketch, Material::Glowing);
         self.draw_overhead(&mut sketch, frame);
@@ -269,14 +273,18 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         let hero = &world.hero;
-        let pose = self.gait.pose(hero);
+        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
+        let pose = self.gait.pose(hero, ride.stance);
         if !hero.is_dead() {
             let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
-            shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            if !ride.has_own_shadow() || self.doze.lie > 0. {
+                shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(biome));
             let drawing = (&pose, &mood, &outfit);
-            nap::draw(&mut sketch, hero.position, &self.doze, self.look, drawing);
+            let body = (&self.doze, &ride);
+            nap::draw(&mut sketch, hero.position, body, self.look, drawing);
         }
         let near = self.frame().grow(SHADE);
         for shade in &world.phantoms {

@@ -5,7 +5,7 @@ use super::{words, Scene};
 use crate::text;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
-    cat::{self, Mood, Outfit, Pose},
+    cat::{self, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
     math::Vec2,
     world::{Mark, Speech, Villager, Walker, NPCS},
@@ -116,6 +116,7 @@ fn draw_cat(sketch: &mut Canvas, walker: &Walker, outfit: &Outfit) {
         air: false,
         work: false,
         crouch: false,
+        stance: Stance::Free,
     };
     sketch.move_to(walker.at);
     cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);

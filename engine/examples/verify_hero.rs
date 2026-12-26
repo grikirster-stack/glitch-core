@@ -1,11 +1,11 @@
 //! Повтор прогулок настоящего героя из tools/hero_reference.gd. Каждый кадр
-//! сравниваются положение, скорость, здоровье, воздух, опора под лапами и звуки.
+//! сравниваются положение, скорость, здоровье, воздух, опора под лапами, езда и звуки.
 #[path = "common/sounds.rs"]
 mod sounds;
 
 use mur_glitch_core::{
     body::{Moved, Ray, Space, Walker},
-    catalog::Catalog,
+    catalog::{Catalog, Item},
     hero::{Hero, Keys, Traits, SIZE},
     math::Vec2,
     terrain::{Biome, HEIGHT, WIDTH},
@@ -14,6 +14,14 @@ use mur_glitch_core::{
 use sounds::Heard;
 use std::collections::BTreeSet;
 use std::io::{self, Read};
+
+/// Снаряжение по номерам из записи.
+const GEAR: [Option<Item>; 4] = [
+    None,
+    Some(Item::SLED),
+    Some(Item::SKIS),
+    Some(Item::SNOWBOARD),
+];
 
 struct Input<'a>(&'a [u8]);
 
@@ -60,6 +68,10 @@ struct Look {
     right: bool,
     hp: f64,
     air: f64,
+    launched: bool,
+    eased: bool,
+    gear: Option<Item>,
+    trick: f64,
 }
 
 /// Ходы, лучи и свободные места из случайных точек, в том числе внутри горок.
@@ -139,6 +151,7 @@ fn main() -> io::Result<()> {
     let mut failures = 0;
     let mut climbed = 0;
     let mut hurt = 0;
+    let [mut slid, mut launched, mut eased] = [0; 3];
     let mut heard = Heard::default();
     for walk in 0..walks {
         let mut tiles = vec![0; WIDTH * HEIGHT];
@@ -147,7 +160,7 @@ fn main() -> io::Result<()> {
             catalog: &catalog,
             tiles: &tiles,
         };
-        let traits = Traits {
+        let mut traits = Traits {
             auto_step: input.byte()? == 1,
             ..Traits::default()
         };
@@ -165,6 +178,7 @@ fn main() -> io::Result<()> {
                 jump: key(4),
                 sprint: key(5),
             };
+            traits.gear = GEAR[usize::from(input.byte()?)];
             hero.hp = input.double()?;
             let before = hero;
             let (position, velocity, flags) = (input.vector()?, input.vector()?, input.byte()?);
@@ -174,8 +188,12 @@ fn main() -> io::Result<()> {
                 on_ground: flags & 1 == 1,
                 climbing: flags >> 1 & 1 == 1,
                 right: flags >> 2 & 1 == 1,
+                launched: flags >> 3 & 1 == 1,
+                eased: flags >> 4 & 1 == 1,
                 hp: input.double()?,
                 air: input.double()?,
+                gear: GEAR[usize::from(input.byte()?)],
+                trick: input.double()?,
             };
             hero.step(&space, &(), &traits, keys, 1. / 60.);
             let actual = Look {
@@ -186,9 +204,16 @@ fn main() -> io::Result<()> {
                 right: hero.facing > 0,
                 hp: hero.hp,
                 air: hero.air,
+                launched: hero.feats.launched,
+                eased: hero.feats.eased.is_some(),
+                gear: hero.gear,
+                trick: hero.trick().unwrap_or(0.),
             };
             climbed += u32::from(actual.climbing);
             hurt += u32::from(actual.hp < before.hp);
+            slid += u32::from(actual.gear.is_some());
+            launched += u32::from(actual.launched);
+            eased += u32::from(actual.eased);
             let mut numbers = [0.0; 5 * 8];
             let count = usize::from(input.byte()?);
             for number in &mut numbers[..count] {
@@ -212,7 +237,7 @@ fn main() -> io::Result<()> {
     );
     assert_eq!(failures, 0, "Прогулок с расхождениями из {walks}");
     println!(
-        "Герой прошёл {walks} прогулок шаг в шаг с Godot. Кадров {}, на стене {climbed}, ушибов {hurt}, звуков {} {:?}",
+        "Герой прошёл {walks} прогулок шаг в шаг с Godot. Кадров {}, на стене {climbed}, ушибов {hurt}, ехал {slid}, взлетел с трамплина {launched}, мягко сел {eased}, звуков {} {:?}",
         walks * ticks,
         heard.total(),
         heard.counts()

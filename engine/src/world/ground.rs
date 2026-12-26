@@ -20,7 +20,8 @@ impl GameWorld {
         }
     }
 
-    /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает.
+    /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает. Рекорды лыжника считает
+    /// табло.
     pub(super) fn walk(&mut self, input: Input) {
         self.hero.recover(&self.traits, STEP);
         let alive = !self.hero.is_dead();
@@ -30,6 +31,8 @@ impl GameWorld {
         let digs = input.hands.dig || self.paws.progress > 0.;
         let traits = Traits {
             auto_step: self.traits.auto_step && !digs,
+            lives: self.has_spare_life(),
+            gear: self.bag.selected_stack().item.ski_gear(),
             ..self.traits
         };
         let mut hero = self.hero;
@@ -41,6 +44,7 @@ impl GameWorld {
         }
         self.check_life();
         if alive {
+            self.score();
             let runs = input.keys.sprint && !self.traits.exhausted;
             self.hero.rustle(runs, STEP);
             self.ear.follow(&self.hero, runs);

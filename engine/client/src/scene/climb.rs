@@ -78,12 +78,13 @@ impl Scene {
         self.climb.words(&self.world.hero, &self.world)
     }
 
-    /// Нужна ли сейчас стрелка вниз: на лиане, над ней, на уступе и в воде.
+    /// Нужна ли сейчас стрелка вниз: на лиане, над ней, на уступе и в воде, а на санках это
+    /// тормоз.
     pub fn has_way_down(&self) -> bool {
         let hero = &self.world.hero;
         let is_wet = self.space().tile_at(hero.position).is_liquid();
         let climbs = hero.on_liana || hero.ledge.is_some() || hero.hangs_over_liana(&self.world);
-        hero.ride.is_none() && (climbs || is_wet)
+        hero.ride.is_none() && (climbs || is_wet || hero.gear.is_some())
     }
 
     /// Клавиша «вверх» над лианой, под которой стоит котик.

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Эталон рисунка котика для ядра на Rust (ADR-037): что рисует Avatar.draw на всех окрасах,
-## головах, одёжке и рюкзаках в случайных позах, и куда ложится тень GroundShadow.
+## головах, одёжке и рюкзаках в случайных позах, в том числе на санках, лыжах и доске, и куда
+## ложится тень GroundShadow.
 ## Сверяет engine/examples/verify_cat.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/cat_reference.gd --quit-after 2
@@ -49,6 +50,7 @@ func _cats(Recorder: GDScript, canvas) -> int:
 		var air := rng.randf() < 0.2
 		var work := rng.randf() < 0.2
 		var crouch := rng.randf() < 0.2
+		var stance: int = rng.randi_range(1, 6) if rng.randf() < 0.4 else 0
 		var hurt: float = rng.randf() if rng.randf() < 0.2 else 0.0
 		var tint := Color(rng.randf(), rng.randf(), rng.randf())
 		var share: float = rng.randf() if rng.randf() < 0.2 else 0.0
@@ -68,6 +70,7 @@ func _cats(Recorder: GDScript, canvas) -> int:
 				canvas.out.put_float(part)
 		canvas.out.put_u8(maxi(impostor, -1) + 1)
 		canvas.out.put_u8(maxi(biome, -1) + 1)
+		canvas.out.put_u8(stance)
 
 		var outfit: Dictionary = style.outfit(biomes[biome]).duplicate() if biome >= 0 else {}
 		if apron:
@@ -80,7 +83,7 @@ func _cats(Recorder: GDScript, canvas) -> int:
 		if impostor >= 0:
 			state["impostor"] = true
 			state["lit"] = impostor == 1
-		var lay: Dictionary = avatar.layout(look, facing, walk, breath, speed, air, work)
+		var lay: Dictionary = avatar.layout(look, facing, walk, breath, speed, air, work, stance)
 		if crouch:
 			lay = lay.duplicate()
 			avatar.squash(lay)

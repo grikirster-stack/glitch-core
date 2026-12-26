@@ -2,7 +2,7 @@
 use mur_glitch_core::{
     body::Space,
     canvas::{Canvas, Draw, Rect},
-    cat::{self, Gait, Look, Mood, Outfit, Pose},
+    cat::{self, Gait, Look, Mood, Outfit, Pose, Stance},
     catalog::{Catalog, Rgba},
     hero::{Hero, Keys, Traits},
     math::Vec2,
@@ -21,6 +21,7 @@ fn pose(facing: i32) -> Pose {
         air: false,
         work: false,
         crouch: false,
+        stance: Stance::Free,
     }
 }
 
@@ -93,7 +94,7 @@ fn cat_crouches_on_takeoff_and_blushes_when_hurt() {
             hero.step(&space, &(), &Traits::default(), keys, STEP);
             gait.step(hero, STEP);
         }
-        (gait.pose(hero), gait.mood())
+        (gait.pose(hero, Stance::Free), gait.mood())
     };
     let (standing, calm) = live(&mut hero, Keys::default(), 30);
     assert!(!standing.air && !standing.crouch && calm.hurt == 0.);

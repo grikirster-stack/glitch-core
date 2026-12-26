@@ -10,6 +10,7 @@ mod light;
 mod ninja;
 mod paint;
 mod rest;
+mod ski;
 mod street;
 #[cfg(test)]
 mod tests;
@@ -52,6 +53,7 @@ use ninja::Swing;
 pub(crate) use paint::Gallery;
 use paint::Stones;
 use rest::Respite;
+use ski::Skis;
 use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -145,6 +147,7 @@ pub(crate) struct Scene {
     behind: Canvas,
     sights: Sights,
     climb: Climb,
+    skis: Skis,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     sparks: Sparks,
@@ -210,6 +213,7 @@ impl Scene {
             behind: Canvas::default(),
             sights,
             climb: Climb::default(),
+            skis: Skis::default(),
             crosses: Canvas::default(),
             sparks: Sparks::new(0),
             stones: Stones::default(),
@@ -645,6 +649,7 @@ impl Scene {
             self.say(&words);
         }
         self.hear_lift();
+        self.cheer();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();
