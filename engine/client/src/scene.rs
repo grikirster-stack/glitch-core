@@ -151,8 +151,8 @@ pub(crate) struct Scene {
     sights: Sights,
     climb: Climb,
     skis: Skis,
-    /// Кресты на обрывах лучей, они видны и сквозь туман.
-    crosses: Canvas,
+    /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
+    shine: Canvas,
     sparks: Sparks,
     /// Запечённые камни могилок.
     stones: Stones,
@@ -217,7 +217,7 @@ impl Scene {
             sights,
             climb: Climb::default(),
             skis: Skis::default(),
-            crosses: Canvas::default(),
+            shine: Canvas::default(),
             sparks: Sparks::new(0),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),

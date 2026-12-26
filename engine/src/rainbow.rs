@@ -60,7 +60,10 @@ pub fn trail(canvas: &mut Canvas, dots: impl Iterator<Item = (Vec2, f64)> + Clon
             continue;
         }
         let way = way.normalized();
-        let mut up = Vec2 { x: -way.y, y: way.x };
+        let mut up = Vec2 {
+            x: -way.y,
+            y: way.x,
+        };
         if up.y > 0.0 || up.y.abs() < 0.00001 && up.x > 0.0 {
             up = Vec2 { x: -up.x, y: -up.y };
         }

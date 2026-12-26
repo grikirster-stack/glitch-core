@@ -107,11 +107,11 @@ func _run() -> void:
 		fx._view = Rect2(view, VIEW)
 		_put_point(view)
 		_events(rng.randi_range(0, 3) if frame % STORM else 400)
-		# Дуги то горят все, то нет, а сигнал держат в своём ритме.
-		game.core_arcs = 0x3F if frame % 300 < 170 else 0x2F
+		# Дуги горят то все, то как придётся, а сигнал держат в своём ритме.
+		game.core_arcs = 0x3F if frame % 300 < 170 else frame % 0x40
 		game.relay_active = frame % 220 < 90
 		fx._now = frame / 60.0
-		canvas.out.put_u8(int(game.core_arcs == 0x3F))
+		canvas.out.put_u8(game.core_arcs)
 		canvas.out.put_u8(int(game.relay_active))
 		canvas.out.put_double(fx._now)
 		# Кот летит, замирает и поворачивает. След за ним — точка раз в три кадра, а порой кота нет.

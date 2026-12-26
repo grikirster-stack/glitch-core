@@ -87,11 +87,12 @@ struct Breath {
     wait: f64,
 }
 
-/// Радужное ядро: горят ли в нём все дуги и идёт ли отсчёт сигнала.
+/// Радужное ядро: какие дуги в нём горят и идёт ли отсчёт сигнала.
 #[derive(Clone, Copy, Debug)]
 pub struct Beacon {
     pub cell: Cell,
-    pub full: bool,
+    /// Бит на дугу, как в [`ARCS`].
+    pub arcs: u8,
     pub calls: bool,
     /// Часы, по которым бьётся кольцо вокруг ядра.
     pub time: f64,
@@ -102,7 +103,7 @@ impl Beacon {
         let rainbow = &world.rainbow;
         Some(Self {
             cell: rainbow.cell?,
-            full: rainbow.lit() as usize == ARCS.len(),
+            arcs: rainbow.arcs,
             calls: rainbow.hold.is_some(),
             time: world.clock.seconds,
         })
@@ -437,11 +438,22 @@ impl Sparks {
         for ring in &self.rings {
             let share = ring.age / RING;
             let color = fade(ring.color, (1. - share) * 0.8);
-            arc(canvas, ring.shape, 10. + share * 120., (0., TAU), 40, 3., color);
+            arc(
+                canvas,
+                ring.shape,
+                10. + share * 120.,
+                (0., TAU),
+                40,
+                3.,
+                color,
+            );
         }
         for puff in &self.puffs {
             let share = (puff.left / puff.whole).clamp(0., 1.);
             canvas.disk(puff.at, puff.size, fade(STEAM, puff.alpha * share));
+        }
+        if let Some(beacon) = beacon {
+            self::arcs(canvas, beacon);
         }
         self::domes(canvas, domes, view);
         for bolt in &self.bolts {
@@ -514,7 +526,7 @@ fn vents(canvas: &mut Canvas, vents: &[Cell], view: Rect) {
 /// Кольцо вокруг ядра, в котором горят все дуги, и столб, пока держат сигнал.
 fn beacon(canvas: &mut Canvas, beacon: Beacon, view: Rect) {
     let at = middle(beacon.cell);
-    if beacon.full {
+    if beacon.arcs.count_ones() as usize == ARCS.len() {
         let pulse = 0.5 + 0.5 * sin(beacon.time * 3.);
         let color = Rgba::WHITE.alpha(0.55);
         arc(canvas, at, 18. + pulse * 4., (0., TAU), 28, 2., color);
@@ -527,6 +539,30 @@ fn beacon(canvas: &mut Canvas, beacon: Beacon, view: Rect) {
     if beacon.calls && view.grow(32.).intersects(shaft) {
         rainbow::column(canvas, beacon.cell);
     }
+}
+
+/// Пластина над ядром: столбик на каждую дугу, над зажжённым — сама дуга.
+fn arcs(canvas: &mut Canvas, beacon: Beacon) {
+    const DIM: Rgba = Rgba::rgb(0.42, 0.44, 0.48).alpha(0.9);
+    const PLATE: Rgba = Rgba::rgb(0.08, 0.09, 0.12).alpha(0.92);
+    canvas.move_to(middle(beacon.cell));
+    canvas.rect(Rect::new(-12., -14., 22., 8.), PLATE);
+    for (arc, color) in ARCS.into_iter().enumerate() {
+        let x = arc as f32 * 3. - 10.;
+        let is_lit = beacon.arcs >> arc & 1 == 1;
+        let ink = if is_lit {
+            BEAM[usize::from(color)]
+        } else {
+            DIM
+        };
+        canvas.rect(Rect::new(x, -12., 2., 5.), ink);
+        if is_lit {
+            for (left, top) in [(x, -16.), (x - 1., -18.), (x + 1., -18.)] {
+                canvas.rect(Rect::new(left, top, 2., 2.), ink);
+            }
+        }
+    }
+    canvas.move_to(Vec2::default());
 }
 
 /// Купола голубых маяков. Погашенный не виден: защита кончилась.

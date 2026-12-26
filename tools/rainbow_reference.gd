@@ -86,13 +86,15 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 	return _save.encode(_save.gather())
 
 
-## Ядра под горелками: в одно светит одна, в другое — сразу две или три разного цвета.
+## Ядра на полу под горелками: в одно светит одна, в другое — сразу две или три разного цвета.
 func _furnish(room: Rect2i, circuit: int) -> void:
 	super(room, circuit / 5)
 	for i in 4:
 		var core := _inside(room)
+		while not _world.is_solid_cell(core + Vector2i.DOWN) and core.y < room.end.y - 1:
+			core.y += 1
 		_build("RainbowCore", core)
-		var sides := SIDES.duplicate()
+		var sides := SIDES.slice(0, 3)   # снизу — пол
 		for side in _rng.randi_range(1, 3):
 			_shine(core, sides.pop_at(_rng.randi_range(0, sides.size() - 1)), room)
 
@@ -135,7 +137,7 @@ func _call_shades() -> Array:
 				cats[0].age = Balance.CAT_TIME - _rng.randf_range(0.0, 2.0)
 				cats[0].tail_phase = cats[0].age
 				return ["age", cats[0].age]
-		5, 6:
+		5, 6 when _press <= 0:
 			_game.core_arcs = [0, 0, 0x1F, 0x3F, 0x3F][_rng.randi_range(0, 4)]
 			return ["arcs", _game.core_arcs]
 	if _calls < 0 or get_nodes_in_group("phantom").size() > 5:
@@ -161,7 +163,7 @@ func _decide() -> void:
 	# Чуть ближе, чем достаёт E: дальше она открыла бы соседнюю постройку.
 	if not _game.core_placed() or _world.cell_to_world(_game.core_cell).distance_to(_hero.global_position) > 48.0:
 		return
-	if _press < -20 and _rng.randi_range(0, 30) == 0:
+	if _press < -20 and _rng.randi_range(0, 12) == 0:
 		_press = [3, 40, 200, 200, 400][_rng.randi_range(0, 4)]
 	if _press <= 0:
 		return

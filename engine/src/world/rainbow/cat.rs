@@ -326,9 +326,8 @@ impl GameWorld {
     /// Ближайшая клетка, где нет стены.
     fn free_near(&self, at: Vec2) -> Option<Cell> {
         let (x, y) = cell_of(at);
-        let free = |x: i32, y: i32| {
-            inside(x.into(), y.into()).filter(|&cell| !self.paths.is_solid(cell))
-        };
+        let free =
+            |x: i32, y: i32| inside(x.into(), y.into()).filter(|&cell| !self.paths.is_solid(cell));
         free(x, y).or_else(|| {
             (1..6).find_map(|r: i32| {
                 let ring = (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (dx, dy)));

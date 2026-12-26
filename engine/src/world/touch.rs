@@ -352,12 +352,7 @@ impl GameWorld {
         let acts = |deed: &Deed| {
             matches!(
                 deed,
-                Deed::Door
-                    | Deed::Open
-                    | Deed::Collect
-                    | Deed::Load
-                    | Deed::Use
-                    | Deed::Launch
+                Deed::Door | Deed::Open | Deed::Collect | Deed::Load | Deed::Use | Deed::Launch
             )
         };
         let target = self.target(cell);

@@ -189,7 +189,10 @@ fn signal_goes_away_after_ninety_seconds_and_the_file_remembers_it() {
     let file = encode(&world.save());
     let mut copy = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
     assert_eq!(copy.rainbow.cell, Some(CORE));
-    assert_eq!((copy.rainbow.arcs, copy.rainbow.hold), (ALL, world.rainbow.hold));
+    assert_eq!(
+        (copy.rainbow.arcs, copy.rainbow.hold),
+        (ALL, world.rainbow.hold)
+    );
     let told = live(&mut copy, wait(), RELAY_TIME);
     let [first, second, third] = [60, 30, 10].map(RainbowEvent::Left);
     let marks: Vec<_> = told
@@ -243,7 +246,12 @@ fn cat_hunts_the_shades_of_the_night_then_goes_home_to_drink_light() {
     for right in [-14, 15] {
         world.beckon(near(right), Shadow::Echo);
     }
-    let kills = |world: &GameWorld| world.rest.get("game").map_or(0, |game| game.int("stats_kills", 0));
+    let kills = |world: &GameWorld| {
+        world
+            .rest
+            .get("game")
+            .map_or(0, |game| game.int("stats_kills", 0))
+    };
     let before = kills(&world);
     live(&mut world, wait(), 6.0);
     assert!(kills(&world) >= before + 2, "кот никого не догнал");
@@ -252,14 +260,20 @@ fn cat_hunts_the_shades_of_the_night_then_goes_home_to_drink_light() {
     assert!((20..=30).contains(&cat.trail.len()), "{}", cat.trail.len());
     let told = live(&mut world, wait(), CAT_TIME);
     assert_eq!(told, [RainbowEvent::CatHome]);
-    assert_eq!((world.rainbow.cat.is_none(), world.rainbow.charge), (true, 0.0));
+    assert_eq!(
+        (world.rainbow.cat.is_none(), world.rainbow.charge),
+        (true, 0.0)
+    );
     // Ночь одна — и выход один. Без луча кот не наедается, с лучом — за минуту.
     live(&mut world, wait(), 5.0);
     assert_eq!(world.rainbow.charge, 0.0);
     shine(&mut world, 0, Item::COAL);
     let told = live(&mut world, wait(), CAT_RECHARGE + 1.0);
     assert!(told.contains(&RainbowEvent::CatReady));
-    assert!(!told.contains(&RainbowEvent::CatOut), "вылетел второй раз за ночь");
+    assert!(
+        !told.contains(&RainbowEvent::CatOut),
+        "вылетел второй раз за ночь"
+    );
 }
 
 #[test]

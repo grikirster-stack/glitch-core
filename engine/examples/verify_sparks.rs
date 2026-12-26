@@ -71,7 +71,7 @@ fn main() {
         }
         let beacon = Beacon {
             cell: core,
-            full: recording.u8() == 1,
+            arcs: recording.u8(),
             calls: recording.u8() == 1,
             time: recording.f64(),
         };

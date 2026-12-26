@@ -32,13 +32,12 @@ impl Scene {
         }
     }
 
-    /// Кот и лента за ним. Светят они сами.
-    pub(super) fn draw_rainbow_cat(&self, sketch: &mut canvas::Canvas) {
+    /// Кот и лента за ним. Светят они сами, и лента видна сквозь туман.
+    pub(super) fn draw_rainbow_cat(&self, sketch: &mut canvas::Canvas, shine: &mut canvas::Canvas) {
         let Some(cat) = &self.world.rainbow.cat else {
             return;
         };
-        sketch.move_to(Vec2::default());
-        rainbow::trail(sketch, cat.trail.iter().map(|dot| (dot.at, dot.age)));
+        rainbow::trail(shine, cat.trail.iter().map(|dot| (dot.at, dot.age)));
         sketch.move_to(cat.position);
         rainbow::cat(sketch, cat.facing, cat.age);
         sketch.move_to(Vec2::default());
@@ -91,7 +90,9 @@ mod tests {
         for (dx, dy) in (-4..=4).flat_map(|dx| (1..=5).map(move |dy| (dx, dy))) {
             world.set_tile(x + dx, y - dy, 0);
         }
-        world.build(Machine::RainbowCore, Cell { x, y: y - 1 }).unwrap();
+        world
+            .build(Machine::RainbowCore, Cell { x, y: y - 1 })
+            .unwrap();
         world.rainbow.arcs = arcs;
         let look = Look(0);
         let place = Some((x + 2, y - 1));
@@ -157,7 +158,10 @@ mod tests {
     fn every_arc_has_its_words() {
         for (number, color) in (1..).zip(ARCS) {
             let words = words::event(RainbowEvent::Lit(color, number));
-            assert!(words.ends_with(&format!("зажглась: {number} из 6")), "{words}");
+            assert!(
+                words.ends_with(&format!("зажглась: {number} из 6")),
+                "{words}"
+            );
             assert!(!words.starts_with(' '), "цвет {color} без имени");
         }
     }
