@@ -104,20 +104,23 @@ func _favors() -> Array:
 ## то верно, то нет. Возвращает клетку, откуда на него посмотрит звездочёт.
 func _lock(corner: Vector2i) -> Vector2i:
 	for y in range(corner.y - 5, corner.y + 10):
-		for x in range(corner.x - 1, corner.x + 14):
+		for x in range(corner.x - 1, corner.x + 20):
 			_world.set_tile(x, y, IDs.T.AIR)
 	for level: int in [0, 7] if _rng.randi_range(0, 1) == 0 else [0]:
 		var at := corner + Vector2i(0, level)
-		var columns := _rng.randi_range(1, 4)
+		var columns: int = [1, 2, 2, 3, 4][_rng.randi_range(0, 4)]
 		_part("Ember", at)
 		for k in columns:
 			var c := at + Vector2i(2 + 2 * k, 0)
 			_part("Shutter", c)
 			_part("Ember", c + Vector2i(0, -3), 1)
 			_part("Lever", c + Vector2i(0, -2))
+		# Дверь рядом или так далеко, как достаёт огонёк: дальний рычаг тогда в 14 клетках от неё.
+		var gap: int = [0, 0, 0, 14 - 2 * columns][_rng.randi_range(0, 3)]
+		var door := at + Vector2i(2 + 2 * columns + gap, 0)
 		for y in 2:
 			if _rng.randi_range(0, 9) > 0:
-				_world.set_tile(at.x + 2 + 2 * columns, at.y - y, IDs.T.LIGHT_DOOR)
+				_world.set_tile(door.x, door.y - y, IDs.T.LIGHT_DOOR)
 	return corner + Vector2i(_rng.randi_range(-11, 4), _rng.randi_range(-3, 6))
 
 

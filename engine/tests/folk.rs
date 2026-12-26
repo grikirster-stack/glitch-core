@@ -141,8 +141,10 @@ fn a_passerby_says_hello_once_in_a_while() {
     let speech = |world: &GameWorld| world.citizens[0].body.speech.is_some();
     assert!(speech(&world) && world.citizens[0].body.facing == -1);
     live(&mut world, 6.0);
-    assert!(!speech(&world), "и снова поздоровается не скоро");
-    live(&mut world, 40.0);
+    assert!(!speech(&world), "облачко погасло");
+    live(&mut world, 38.7);
+    assert!(!speech(&world), "и здороваться снова рано");
+    live(&mut world, 0.4);
     assert!(speech(&world));
 }
 
