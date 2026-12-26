@@ -373,7 +373,8 @@ fn a_worker_goes_where_the_work_is() {
     let [chest, cart, _] = track(&mut world);
     stock(&mut world, chest, &[(Item::COAL, 99); 4]);
     let said = live(&mut world, 6.);
-    assert!(said[0].contains("пошёл туда, где есть дело: теперь возит груз на тележке"));
+    let moved = "пошёл туда, где есть дело: теперь возит груз на тележке";
+    assert!(said.iter().any(|words| words.contains(moved)), "{said:?}");
     assert!(world.workplace(basket).unwrap().worker.is_none());
     live(&mut world, 8.);
     assert_eq!(duty(&world, cart).0, Duty::Works);

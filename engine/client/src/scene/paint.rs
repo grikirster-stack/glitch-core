@@ -1,5 +1,7 @@
 //! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
 //! котик, лучи и кнопки.
+mod editor;
+
 use super::{
     cabin::BACKDROP,
     crew,
@@ -8,7 +10,10 @@ use super::{
     Scene,
 };
 use crate::render::{blend, Canvas, DIGITS};
-use crate::{screen::Device, text};
+use crate::{
+    screen::{Device, LONGEST},
+    text,
+};
 use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
     beams::{Beams, Cell},
@@ -177,7 +182,7 @@ impl Scene {
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         self.settle_telescope();
-        if self.settle_room() {
+        if self.editor_camera().is_none() && self.settle_room() {
             return;
         }
         let mut sketch = std::mem::take(&mut self.sketch);
@@ -187,13 +192,14 @@ impl Scene {
         sketch.clear();
         behind.clear();
         shine.clear();
-        let mut seams = Vec::new();
+        let mut seams = std::mem::take(&mut self.seams);
+        seams.clear();
         let mut done = |sketch: &canvas::Canvas, material| {
             seams.push((sketch.list.len(), material));
         };
         let (left, top) = self.corner();
-        let (right, bottom) = (left + self.shape.size.0, top + self.shape.size.1);
         let frame = self.frame();
+        let (right, bottom) = (frame.right().ceil() as i32, frame.bottom().ceil() as i32);
         let space = self.space();
         let across = left - CROWN.0..right + CROWN.0;
         let down = top..bottom + CROWN.1;
@@ -307,7 +313,7 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         let pose = self.draw_hero(&mut sketch);
-        let near = self.frame().grow(SHADE);
+        let near = frame.grow(SHADE);
         for shade in &world.phantoms {
             let at = shade.position;
             if near.contains(at.x, at.y) {
@@ -350,8 +356,10 @@ impl Scene {
         glow::glows(&mut sketch, &world.lights, tile, night, frame);
         self.sparks.draw(&mut sketch, world, frame);
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
-        let view = [(left, top), (right, bottom)].map(|(x, y)| [x / SIZE, y / SIZE]);
-        machines::rays(&mut sketch, &mut shine, &world.beams, solid, view, ZOOM);
+        let view =
+            [(left, top), (right, bottom)].map(|(x, y)| [x.div_euclid(SIZE), y.div_euclid(SIZE)]);
+        let zoom = self.editor_camera().map_or(ZOOM, |camera| camera.zoom());
+        machines::rays(&mut sketch, &mut shine, &world.beams, solid, view, zoom);
         if self.color_marks {
             self.beads.draw(&mut sketch, &world.beams, view);
             for &i in &built {
@@ -365,15 +373,24 @@ impl Scene {
                 );
             }
         }
-        self.draw_zones(&mut sketch);
+        if self.editor_camera().is_none() {
+            self.draw_zones(&mut sketch);
+        }
         done(&sketch, Material::Glowing);
         self.draw_speech(&mut sketch, frame);
         done(&sketch, Material::Lit);
+        let mut flashes = std::mem::take(&mut self.flashes);
+        flashes.clear();
+        self.fireworks.draw(&mut flashes);
+        if let Some(camera) = self.editor_camera() {
+            for layer in [&mut behind, &mut sketch, &mut shine, &mut flashes] {
+                editor::project(camera, &mut layer.list);
+            }
+        }
+        self.flashes = flashes;
         (self.sketch, self.seams, self.tags) = (sketch, seams, tags);
         (self.behind, self.shine) = (behind, shine);
         self.stones = stones;
-        self.flashes.clear();
-        self.fireworks.draw(&mut self.flashes);
     }
 
     /// Котик с тенью и тем, на чём едет. Его позу повторяет двойник.
@@ -382,7 +399,7 @@ impl Scene {
         let hero = &world.hero;
         let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
         let pose = self.gait.pose(hero, ride.stance);
-        if !hero.is_dead() {
+        if !hero.is_dead() && self.editor_camera().is_none() {
             let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
             if !ride.has_own_shadow() || self.doze.lie > 0. {
@@ -402,10 +419,17 @@ impl Scene {
     }
 
     fn draw_world(&self, canvas: &mut Canvas) {
-        let corner = self.corner();
+        let editor = self.editor_camera();
+        let corner = if editor.is_some() {
+            (0, 0)
+        } else {
+            self.corner()
+        };
         let mut light = self.light.borrow_mut();
-        let outside = self.indoors.is_none();
-        if outside {
+        let outside = editor.is_some() || self.indoors.is_none();
+        if let Some(camera) = editor {
+            self.draw_editor_ground(canvas, &mut light, camera);
+        } else if outside {
             light.seen = self.seen(corner);
             self.draw_ground(canvas, &mut light, corner);
         } else {
@@ -419,12 +443,19 @@ impl Scene {
         if outside {
             self.draw_air(canvas, &mut light, corner);
         }
-        self.draw_hud(canvas);
-        self.draw_voyage(canvas, &mut light);
+        if editor.is_some() {
+            self.draw_editor(canvas);
+        } else {
+            self.draw_hud(canvas);
+            self.draw_voyage(canvas, &mut light);
+        }
         if self.has_window() {
             self.draw_window(canvas, &mut light);
-        } else if self.device == Device::Touch {
-            self.draw_pad(canvas);
+        } else if editor.is_none() {
+            if self.device == Device::Touch {
+                self.draw_pad(canvas);
+            }
+            self.draw_editor_button(canvas);
         }
     }
 
@@ -441,7 +472,9 @@ impl Scene {
                 .draw(canvas.whole(), self.shape.size, corner, explored);
         }
         canvas.play(&self.shine.list, corner, light, Material::Lit);
-        self.draw_titles(canvas);
+        if self.editor_camera().is_none() {
+            self.draw_titles(canvas);
+        }
     }
 
     /// В мастерской карта своя и видна целиком.
@@ -496,7 +529,6 @@ impl Scene {
         (left, top): (i32, i32),
         (has_back, has_front): (bool, bool),
     ) {
-        let atlas = &self.gallery.tiles;
         let world = &self.world;
         let decor = Decor::new(&world.land, world.cells.tiles(), &self.view);
         let (wide, tall) = self.shape.size;
@@ -506,33 +538,55 @@ impl Scene {
                 if self.is_foggy() && fog::hides(&world.explored, x, y) {
                     continue;
                 }
-                let (column, row) = (x as usize, y as usize);
                 let at = (x * SIZE - left, y * SIZE - top);
-                let slot = self.view.slot(atlas, &world.cells, column, row);
-                light.light_up(atlas, slot);
-                let front = light.tiles.get(&slot);
-                if has_back && !front.is_some_and(|tile| tile.solid) {
-                    if y > i32::from(world.walls[column]) {
-                        let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
-                        canvas.block(&wall, true, at);
-                    }
-                    let back = usize::from(world.backs[row * terrain::WIDTH + column]);
-                    if let Some(back) = back.checked_sub(1).and_then(|code| light.backs.get(code)) {
-                        canvas.block(&back.dots, back.solid, at);
-                    }
-                }
-                if !has_front {
-                    continue;
-                }
-                if let Some(front) = front {
-                    canvas.block(&front.dots, front.solid, at);
-                }
-                if let Some(picture) = decor.at(column, row) {
-                    let slot = self.gallery.decor + picture as u16;
-                    light.light_up(atlas, slot);
-                    canvas.block(&light.tiles[&slot].dots, false, at);
-                }
+                self.draw_tile_layers(
+                    light,
+                    &decor,
+                    (x, y),
+                    (has_back, has_front),
+                    |dots, solid| {
+                        canvas.block(dots, solid, at);
+                    },
+                );
             }
+        }
+    }
+
+    /// Общий порядок слоёв клетки. В редакторе меняется только вывод готовой картинки.
+    fn draw_tile_layers(
+        &self,
+        light: &mut Light,
+        decor: &Decor<'_>,
+        (x, y): (i32, i32),
+        (has_back, has_front): (bool, bool),
+        mut block: impl FnMut(&[u32; 256], bool),
+    ) {
+        let atlas = &self.gallery.tiles;
+        let world = &self.world;
+        let (column, row) = (x as usize, y as usize);
+        let slot = self.view.slot(atlas, &world.cells, column, row);
+        light.light_up(atlas, slot);
+        let front = light.tiles.get(&slot);
+        if has_back && !front.is_some_and(|tile| tile.solid) {
+            if y > i32::from(world.walls[column]) {
+                let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
+                block(&wall, true);
+            }
+            let back = usize::from(world.backs[row * terrain::WIDTH + column]);
+            if let Some(back) = back.checked_sub(1).and_then(|code| light.backs.get(code)) {
+                block(&back.dots, back.solid);
+            }
+        }
+        if !has_front {
+            return;
+        }
+        if let Some(front) = front {
+            block(&front.dots, front.solid);
+        }
+        if let Some(picture) = decor.at(column, row) {
+            let slot = self.gallery.decor + picture as u16;
+            light.light_up(atlas, slot);
+            block(&light.tiles[&slot].dots, false);
         }
     }
 }
@@ -678,18 +732,25 @@ impl Canvas<'_> {
             (texel as usize).min(glow::SIDE - 1)
         };
         let columns = edge(rect.x, left).max(0)..edge(rect.right(), left).min(self.size.0);
-        let places: Vec<_> = columns
-            .clone()
-            .map(|u| texel(u + left, rect.x, rect.w))
-            .collect();
-        let (mut row, mut ready) = (vec![0; places.len()], usize::MAX);
+        if columns.is_empty() {
+            return;
+        }
+        // При отъезде камеры в кадре десятки ореолов. Обе таблицы ограничены
+        // шириной экрана, каждый раз просить под них память не нужно.
+        let mut places = [0u8; LONGEST.0 as usize];
+        let mut row = [0; LONGEST.0 as usize];
+        let row = &mut row[..columns.len()];
+        for (place, u) in places.iter_mut().zip(columns.clone()) {
+            *place = texel(u + left, rect.x, rect.w) as u8;
+        }
+        let mut ready = usize::MAX;
         for v in edge(rect.y, top).max(0)..edge(rect.bottom(), top).min(self.size.1) {
             // Точка картинки ореола занимает несколько рядов кадра: доли у них общие.
             let texel = texel(v + top, rect.y, rect.h);
             if texel != ready {
                 ready = texel;
                 for (share, &place) in row.iter_mut().zip(&places) {
-                    *share = shares[usize::from(light.fade[texel][place])];
+                    *share = shares[usize::from(light.fade[texel][usize::from(place)])];
                 }
             }
             let Some(first) = row.iter().position(|&share| share > 0) else {
@@ -782,10 +843,11 @@ impl Canvas<'_> {
         let (wide, tall) = (from.w / to.w, from.h / to.h);
         let across = edge(to.x, left).max(0)..edge(to.right(), left).min(self.size.0);
         for v in edge(to.y, top).max(0)..edge(to.bottom(), top).min(self.size.1) {
-            let row = texel(v + top, to.y, from.y, tall) * image.width;
+            // Дробный масштаб иногда округляет последнюю точку до самой границы картинки.
+            let row = texel(v + top, to.y, from.y, tall).min(image.height - 1) * image.width;
             let line = self.row(v);
             for u in across.clone() {
-                let column = texel(u + left, to.x, from.x, wide);
+                let column = texel(u + left, to.x, from.x, wide).min(image.width - 1);
                 let dot = image.pixels[(row + column) as usize];
                 if dot[3] != 0 {
                     dab(&mut line[u as usize], ink(dot));
