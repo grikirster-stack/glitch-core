@@ -154,7 +154,9 @@ mod tests {
         assert_eq!(plate(&scene)[0], "Скорость 71 км/ч, Мурзик");
         scene.world.bests = vec![Best::Speed(80), Best::Jump(12)];
         scene.cheer();
-        assert_eq!(scene.notice.0, words::best(Best::Speed(80)));
-        assert_eq!(scene.later, [words::best(Best::Jump(12))]);
+        let speed = words::best(Best::Speed(80));
+        let jump = words::best(Best::Jump(12));
+        assert_eq!(scene.notes.notes().len(), 2);
+        scene.check_news(&speed, &jump);
     }
 }

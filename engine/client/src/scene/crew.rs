@@ -118,21 +118,17 @@ fn lift(tag: Rect, placed: &[Rect]) -> f32 {
 }
 
 impl Scene {
-    /// Хозяйство заговорило. Ответ на клавишу E виден сразу, остальное ждёт своей очереди.
-    pub(super) fn hear_crew(&mut self, asked: bool) {
-        for (i, words) in std::mem::take(&mut self.world.said).into_iter().enumerate() {
-            self.touched = true;
-            if asked && i == 0 {
-                self.say(&words);
-            } else {
-                self.announce(words);
-            }
-        }
+    /// Хозяйство заговорило или в кошельке прибавилось: всё это — в ленту.
+    pub(super) fn hear_crew(&mut self) {
+        let mut news = std::mem::take(&mut self.world.said);
         let purse = &self.world.purse;
         if let (1.., Some(fish)) = (purse.earned, purse.fish) {
-            self.touched = true;
             let earned = words::fishes(purse.earned as i32);
-            self.announce(format!("+{earned} — всего {fish}"));
+            news.push(format!("+{earned} — всего {fish}"));
+        }
+        for words in news {
+            self.touched = true;
+            self.announce(words);
         }
     }
 
@@ -409,10 +405,8 @@ mod tests {
             }
         };
         look(&mut scene, 2, 0.05, &[Action::Use]);
-        assert!(
-            scene.has_window() && scene.notice.1 <= 0.,
-            "слова ему не нужны"
-        );
+        let silent = scene.notes.notes().is_empty();
+        assert!(scene.has_window() && silent, "слова ему не нужны");
         look(&mut scene, 2, 0.05, &[]);
         // Вторая клетка списка — уголь из сундука за тележкой.
         scene.press_window((270, 115), false, false);
@@ -443,8 +437,10 @@ mod tests {
             app.advance(17);
         }
         assert_eq!(fish(&app), Some(3), "котик встретил рассвет");
-        let said = &app.scene.as_ref().unwrap().notice.0;
-        assert_eq!(said, "+3 рыбки — всего 3");
+        let scene = app.scene.as_ref().unwrap();
+        assert!(scene
+            .visible_notes()
+            .any(|note| note == "+3 рыбки — всего 3"));
         // Программу закрыли без записи мира, а кошелёк уже на диске.
         drop(app);
         assert_eq!(fish(&enter(&dir)), Some(3));

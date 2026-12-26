@@ -56,6 +56,7 @@ pub mod machines;
 pub mod minimap;
 pub mod nap;
 pub mod ninja;
+pub mod notes;
 pub mod pixels;
 pub mod rainbow;
 pub mod shades;
