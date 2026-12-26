@@ -71,6 +71,7 @@ func _prepare() -> void:
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
 	_game.mobs_in_scenario = true
+	_game.gifts_in_scenario = true
 	_tame_shades()
 	# Экрана здесь нет, и на могилки смотрит котик: дальше от него их не видно и не слышно.
 	var grave: GDScript = load("res://scripts/entities/grave.gd")

@@ -174,7 +174,7 @@ impl GameWorld {
         }
     }
 
-    fn in_water(&self) -> bool {
+    pub fn in_water(&self) -> bool {
         self.space().tile_at(self.hero.position) == Tile::WATER
     }
 
@@ -340,7 +340,7 @@ impl GameWorld {
             // Проиграна только ночь: день у погибшего днём идёт дальше.
             self.clock.time = NIGHT_END - BEFORE_DAWN + OVER_DAWN;
             self.clock.day += 1;
-            self.dawn();
+            self.dawn(false);
         } else {
             self.clock.time = NIGHT_END;
         }

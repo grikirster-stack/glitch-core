@@ -375,6 +375,7 @@ impl Scene {
             self.draw_liana_key(canvas);
         }
         self.draw_life(canvas);
+        self.draw_gifts(canvas);
         self.draw_day(canvas);
         self.draw_countdown(canvas);
         self.draw_siege(canvas);

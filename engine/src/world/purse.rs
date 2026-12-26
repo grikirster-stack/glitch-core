@@ -142,10 +142,8 @@ impl GameWorld {
 
     /// Живой котик встретил рассвет.
     pub(super) fn pay_dawn(&mut self) {
-        if !self.hero.is_dead() {
-            let key = format!("dawn_{}_{}", self.run(), super::work::SELF);
-            self.purse.credit(key, self.clock.day, DAWN);
-        }
+        let key = format!("dawn_{}_{}", self.run(), super::work::SELF);
+        self.purse.credit(key, self.clock.day, DAWN);
     }
 }
 
