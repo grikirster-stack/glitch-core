@@ -3,7 +3,7 @@
 
 use crate::terrain::wave;
 use core::{
-    f64::consts::FRAC_PI_2,
+    f64::consts::{FRAC_PI_2, LN_2},
     ops::{Add, Mul, Sub},
 };
 
@@ -177,6 +177,21 @@ pub fn pow(base: f64, power: f64) -> f64 {
         rest *= 2.;
     }
     result
+}
+
+/// Экспонента с точностью до последних битов. Для мелкого и отрицательного: затухания и громкость.
+pub fn exp(x: f64) -> f64 {
+    // e^x = 2^k · e^rest, где rest не больше половины ln 2 и ряд сходится за дюжину членов.
+    let k = round(x / LN_2);
+    if k < -1022 {
+        return 0.;
+    }
+    let rest = x - f64::from(k) * LN_2;
+    let mut sum = 1.;
+    for n in (1..=13).rev() {
+        sum = 1. + sum * rest / f64::from(n);
+    }
+    sum * f64::from_bits(((1023 + k) as u64) << 52)
 }
 
 /// Плавная ступень от нуля до единицы, `smoothstep` шейдеров.

@@ -57,6 +57,9 @@ pub mod shadow;
 pub mod sky;
 pub mod view;
 
+// Звук.
+pub mod sound;
+
 // Миры и профиль из версии на Godot.
 pub mod godot;
 pub mod legacy_save;
