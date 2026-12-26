@@ -110,6 +110,20 @@ fn an_oven_bakes_from_the_bag_into_the_chest() {
     assert_eq!([locked, near].map(|i| stored(&world, i, Item::PIE)), [0, 2]);
 }
 
+/// С края досягаемости печка берёт из лапы сколько влезет, остальное остаётся в рюкзаке.
+#[test]
+fn an_oven_takes_from_afar_only_what_fits() {
+    let mut world = world(Biome::Meadow);
+    build(&mut world, Machine::Oven, HEARTH);
+    give(&mut world, &[(Item::FLOUR, 20)]);
+    world.hero.position = center((HEARTH.x, HEARTH.y)).offset(42.0, 0.0);
+    let reply = world.touch(HEARTH, true);
+    assert_eq!(reply, Some(Reply::Loaded(HEARTH)));
+    // Пирогу нужна одна мука, а закладок в печке бывает четыре.
+    assert_eq!(world.bag.count_of(Item::FLOUR), 16);
+    assert_eq!(world.touch(HEARTH, true), None);
+}
+
 /// Молоко в лапе просит блинчики. Вишни они не берут, а начатый пирог допекается.
 #[test]
 fn a_change_of_mind_returns_the_supplies() {

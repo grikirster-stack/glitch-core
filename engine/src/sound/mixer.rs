@@ -21,7 +21,7 @@ pub const HEARING: f64 = 720.0;
 /// Насколько звук у края экрана уходит в ближнее ухо.
 const PAN: f32 = 0.25;
 /// Децибелы уровней «Звук» из настроек: выключен, тихо, средне, громко.
-const LEVELS: [f32; 4] = [0.0, -18.0, -8.0, 0.0];
+const LEVELS: [Option<f32>; 4] = [None, Some(-18.0), Some(-8.0), Some(0.0)];
 /// Доля звука в 65 536-х частях отсчёта.
 const FRACTION: u32 = 16;
 
@@ -289,11 +289,7 @@ impl Mixer {
             }
         }
         self.voices.retain(|voice| !voice.over);
-        let loud = if self.level == 0 {
-            0.0
-        } else {
-            linear(LEVELS[self.level])
-        };
+        let loud = LEVELS[self.level].map_or(0.0, linear);
         out.map(|pair| pair.map(|value| (value * loud).clamp(-1.0, 1.0)))
     }
 }

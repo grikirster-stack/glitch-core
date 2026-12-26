@@ -205,7 +205,7 @@ impl GameWorld {
         self.hear(Sound::Place, -14.0, 1.3);
     }
 
-    /// Что слышно ночью. Удар по котику и сломанная постройка звучат сами.
+    /// Что слышно ночью. Удар по котику, сирена и сломанная постройка звучат сами.
     pub(super) fn hear_omens(&mut self) {
         let middle = |Cell { x, y }: Cell| Some(center((x, y)));
         for omen in &self.omens {
@@ -224,12 +224,12 @@ impl GameWorld {
                     let pharos = from.offset(0.0, MUZZLE);
                     (Sound::TurretZap, Some(pharos), -8.0, (0.92..=1.08).into())
                 }
-                Omen::Blare { at } => (Sound::Siren, Some(at), -4.0, 1.0.into()),
                 Omen::Steam { .. }
                 | Omen::Arrived { .. }
                 | Omen::Reborn { .. }
                 | Omen::Bite { .. }
                 | Omen::Wrecked { .. }
+                | Omen::Blare { .. }
                 | Omen::Frost { .. } => continue,
             };
             self.ear.cues.push(Cue {
