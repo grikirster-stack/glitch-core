@@ -204,14 +204,14 @@ impl Scene {
         self.end_touch();
         self.world.greet(i);
         self.cues.append(&mut self.world.ear.cues);
-        self.chirp(-12., 1.2);
+        self.chirp(1.2);
         self.offer(i, None);
     }
 
     /// Открыть список вещей для строки заказа поверх окна ящика.
     pub(super) fn open_order(&mut self, row: usize) {
         if let Some(i) = self.opened_box() {
-            self.chirp(-16., 1.1);
+            self.click(-16., 1.1);
             self.offer(i, Some(row));
         }
     }
@@ -236,7 +236,11 @@ impl Scene {
     }
 
     /// Щелчок окна.
-    pub(super) fn chirp(&mut self, volume: f32, pitch: f64) {
+    pub(super) fn chirp(&mut self, pitch: f64) {
+        self.click(-12., pitch);
+    }
+
+    fn click(&mut self, volume: f32, pitch: f64) {
         self.cues.push(Cue {
             sound: Sound::Pickup,
             at: None,
@@ -334,7 +338,7 @@ impl Scene {
             self.touched = true;
         }
         self.cues.append(&mut self.world.ear.cues);
-        self.chirp(-12., 1.25);
+        self.chirp(1.25);
     }
 
     pub(super) fn draw_sample(&self, canvas: &mut Canvas, sample: &Sample) {

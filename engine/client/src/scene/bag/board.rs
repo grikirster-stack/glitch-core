@@ -119,7 +119,7 @@ impl Scene {
     pub(in crate::scene) fn open_board(&mut self) {
         self.end_touch();
         self.board = Some(Board::default());
-        self.chirp(-12., 1.1);
+        self.chirp(1.1);
     }
 
     /// Прошёл шаг мира. Отошёл от доски или её забрали — окно закрывается само.
@@ -147,7 +147,7 @@ impl Scene {
                 let answer = self.world.set_course(to);
                 self.tell_board(Some(answer));
             }
-            self.chirp(-12., 1.2);
+            self.chirp(1.2);
         } else if sheet.button.holds(at) {
             self.push_button();
         }
