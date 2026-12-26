@@ -7,7 +7,7 @@ use super::{
 use crate::{
     art::pal,
     catalog::Rgba,
-    math::{floor, pow, sin},
+    math::{floor, pow, sin, smooth},
 };
 use alloc::vec::Vec;
 use core::array::from_fn;
@@ -51,12 +51,6 @@ pub(super) fn stars((width, height): (i32, i32)) -> Vec<(i32, i32, f32)> {
         .filter(|&(x, y)| chance(x, y, 5) < 0.0009)
         .map(|(x, y)| (x, y, 0.35 + chance(x, y, 6) * 0.65))
         .collect()
-}
-
-/// Плавная ступень `smoothstep` из GLSL.
-fn smooth(from: f32, to: f32, value: f32) -> f32 {
-    let share = ((value - from) / (to - from)).clamp(0., 1.);
-    share * share * (3. - 2. * share)
 }
 
 impl Sky {

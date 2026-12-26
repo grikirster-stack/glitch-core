@@ -204,6 +204,7 @@ func _play() -> Array:
 			"tiles": _world.tiles.duplicate(),
 			"fluid": _world.fluid.duplicate(),
 			"backs": _world.sheath.duplicate(),
+			"explored": _world.explored.duplicate(),
 			"buildings": "\n".join(_world.machines.values().map(_building)),
 			"rays": _rays(),
 			"loot": _things(),
