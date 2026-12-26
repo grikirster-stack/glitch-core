@@ -5,8 +5,9 @@ mod look;
 mod sounds;
 
 use look::{
-    beckon, compare, compare_save, floats, graves, happen, hero, meet, meet_ninjas, meet_workers,
-    numbers, player, relive, settle, sower, sweep_wrecks, things, trace, tree,
+    beckon, compare, compare_save, compare_talk, floats, graves, happen, hero, meet, meet_ninjas,
+    meet_workers, numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace,
+    tree,
 };
 use mur_glitch_core::{
     brew::Book,
@@ -21,6 +22,7 @@ use mur_glitch_core::{
         Best, Cabin, GameWorld, Input, Lift, Picked, Plight, RainbowCat, RainbowEvent, Reply, Snag,
         Tended,
     },
+    worldgen::Cell,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -51,7 +53,7 @@ pub fn check(system: &str) {
     let mut heard = sounds::Heard::default();
     let mut replies = 0;
     let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
-    let mut speech = BTreeMap::new();
+    let (mut speech, mut labor) = (BTreeMap::new(), BTreeMap::new());
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
@@ -63,6 +65,7 @@ pub fn check(system: &str) {
         world.roll_shadows(1);
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
+        let mut moved = BTreeMap::new();
         for (second, expected) in room.list("seconds").iter().enumerate() {
             match expected.list("calls") {
                 [] => (),
@@ -172,6 +175,10 @@ pub fn check(system: &str) {
                         same = false;
                     }
                     same &= meet_workers(&when, &world, &mut spots);
+                    for (cell, kind, now) in shift(&world) {
+                        let last = moved.insert(cell, now).unwrap_or(now);
+                        *labor.entry(kind).or_insert(0) += (now - last).max(0);
+                    }
                 }
                 failures += usize::from(!same);
                 if failures > before + 2 {
@@ -185,6 +192,10 @@ pub fn check(system: &str) {
                     eprintln!("{when}: в игре выпали ещё вещи: {missed:?}");
                 }
                 failures += missed.len();
+                if watched {
+                    share_luck(&mut world, expected);
+                    failures += compare_talk(&when, expected, &world);
+                }
                 failures += compare(&when, expected, state(&world));
             }
             if failures > before {
@@ -229,6 +240,7 @@ pub fn check(system: &str) {
     }
     if !speech.is_empty() {
         println!("Что сказано: {speech:?}");
+        println!("Сколько сделано на местах: {labor:?}");
     }
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");
@@ -246,6 +258,16 @@ pub fn check(system: &str) {
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
     );
+}
+
+/// Сколько перенёс за смену работник каждого места.
+fn shift(world: &GameWorld) -> impl Iterator<Item = ((i32, i32), &'static str, i64)> + '_ {
+    let built = world.buildings.iter().enumerate();
+    built.filter_map(|(i, building)| {
+        let place = world.workplace(i)?;
+        let Cell { x, y } = building.cell;
+        Some(((x, y), building.kind.key(), place.moved))
+    })
 }
 
 /// Начало строки без имени и чисел: по нему видно, какие строки прозвучали.

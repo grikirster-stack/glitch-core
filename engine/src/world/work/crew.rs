@@ -2,7 +2,7 @@
 //! делать нечего, и как нанимается расколдованный котик.
 
 use super::{
-    ledger, walk, words, Cell, Duty, GameWorld, Job, Variant, Worker, Workplace, NAMES, SELF,
+    ledger, walk, words, Cell, Duty, GameWorld, Variant, Worker, Workplace, NAMES, SELF,
 };
 use crate::{
     body::{cell_of, center, TILE},
@@ -168,7 +168,7 @@ impl GameWorld {
             *i != from
                 && place.worker.is_none()
                 && place.owner == owner
-                && place.job != Job::Unready
+                && place.is_hiring()
                 && self.is_near(*i, from)
                 && !self.is_zoneless(*i)
         };
@@ -233,7 +233,7 @@ impl GameWorld {
                     && place.worker.is_none()
                     && self.told_call(*i)
                     && place.owner == owner
-                    && place.job != Job::Unready
+                    && place.is_hiring()
                     && (!night || self.told_night(*i))
                     && self.is_near(*i, from)
             };
@@ -400,7 +400,7 @@ impl GameWorld {
         let ours: Vec<_> = ours.filter(|place| place.owner == Some(SELF)).collect();
         self.crew.queue(SELF).is_empty()
             && ours.iter().all(|place| place.worker.is_none())
-            && ours.iter().any(|place| place.job != Job::Unready)
+            && ours.iter().any(|place| place.is_hiring())
     }
 
     /// Ближайшее к точке свободное место игрока. Место в зоне копилки лучше места вне зон.
@@ -408,7 +408,7 @@ impl GameWorld {
         let reach = f64::from(WORKER_HIRE_CELLS) * TILE;
         let mut best: Option<(bool, f64, usize)> = None;
         for (i, place) in self.places() {
-            let open = place.worker.is_none() && place.job != Job::Unready;
+            let open = place.worker.is_none() && place.is_hiring();
             let Cell { x, y } = self.buildings[i].cell;
             let far = center((x, y)).distance_to(at);
             if place.owner != Some(SELF) || !open || far > reach {

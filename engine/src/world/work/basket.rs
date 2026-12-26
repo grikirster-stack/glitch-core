@@ -118,15 +118,21 @@ impl GameWorld {
             found: Some(plant),
             cargo: Stack::EMPTY,
         };
-        // Корень — в твёрдой клетке земли, а идёт котик к той, что над ней.
+        let trip = self.trip_to_plant(i, plant);
+        let road = self.set_out(i, trip);
+        // В обход стены дольше.
+        self.leave(i, (walk(road as i32) * 2.).max(BASKET_EVERY));
+    }
+
+    /// Сколько клеток от места до ствола. Корень — в твёрдой клетке земли, а идёт котик к той, что
+    /// над ней.
+    pub(super) fn trip_to_plant(&self, i: usize, plant: usize) -> (i32, i32) {
         let (x, mut y) = self.plants[plant].stands();
         if self.cells.solid(self.cells.tile(x, y)) {
             y -= 1;
         }
         let cell = self.buildings[i].cell;
-        let road = self.set_out(i, (x - cell.x, y - cell.y));
-        // В обход стены дольше.
-        self.leave(i, (walk(road as i32) * 2.).max(BASKET_EVERY));
+        (x - cell.x, y - cell.y)
     }
 
     /// У дерева: потрясти и взять плоды прямо в лапы (`Game.plant_take`).

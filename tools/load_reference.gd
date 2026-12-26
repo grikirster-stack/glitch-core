@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Pail"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail"]
 
 var _world: Node
 var _game: Node
@@ -80,6 +80,10 @@ func _prepare() -> void:
 	var cat: GDScript = load("res://scripts/entities/village_cat.gd")
 	cat.source_code = cat.source_code.replace("\t\t_outfit_notice(hero, hp)\n", "")
 	cat.reload()
+	# План ходки носильщик помнит тридцать кадров физики, а они здесь стоят.
+	var carrier: GDScript = load("res://scripts/machines/work_carrier.gd")
+	carrier.source_code = carrier.source_code.replace("PLAN_KEEP: int = 30", "PLAN_KEEP: int = 0")
+	carrier.reload()
 	var scene := Node2D.new()   # тени и вещи живут в сцене
 	root.add_child(scene)
 	current_scene = scene
@@ -674,8 +678,10 @@ func _tune(m: Node) -> void:
 			m.mode = _rng.randi_range(0, 1)
 		"Counter":
 			m.value = _rng.randi_range(0, m.base() - 1)
-		"Basket", "Cart":
+		"Basket", "Cart", "Bench", "Lumber":
 			_hire_someone(m)
+		"OrderBox":
+			_write_orders(m)
 		"Pail":
 			m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
 			m.owner_nick = NICKS[_rng.randi_range(0, 2)]
@@ -693,8 +699,44 @@ func _hire_someone(m: Node) -> void:
 	m.owner_nick = NICKS[_rng.randi_range(0, 2)]
 	if m.kind == "Cart":
 		m.only = _thing() if _rng.randi_range(0, 1) == 0 else IDs.I.NONE
+	elif m.kind == "Bench":
+		_queue_samples(m)
 	if _rng.randi_range(0, 3) == 0:
 		return
+	_employ(m)
+	if m.kind == "Cart" and _rng.randi_range(0, 1) == 0:
+		m._carry_id = _thing()
+		m._carry_n = _rng.randi_range(1, 4)
+
+
+## Очередь верстака, нынешний образец из неё, а иногда и припасы, взятые на вещь в работе.
+func _queue_samples(m: Node) -> void:
+	var recipes: Array = root.get_node("DB").recipes
+	var queue: Array = []
+	for i in _rng.randi_range(0, 5):
+		queue.append(int(recipes[_rng.randi_range(0, recipes.size() - 1)]["out"]))
+	m._set_queue(queue)
+	if m.queue.size() > 0:
+		m._now = m.queue[_rng.randi_range(0, m.queue.size() - 1)]
+		if _rng.randi_range(0, 1) == 0:
+			m._making = 1
+			m._taken = {_thing(): _rng.randi_range(1, 9), _thing(): _rng.randi_range(1, 9)}
+
+
+## Что держать в ящике и кто при нём носит.
+func _write_orders(m: Node) -> void:
+	m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
+	for k in m.ROWS:
+		var id := _thing()
+		if _rng.randi_range(0, 1) == 0 and m.can_order(id) and m.row_of(id) < 0:
+			m.want_id[k] = id
+			m.want_n[k] = _rng.randi_range(1, 99)
+	m.carrier.follow_box()
+	if _rng.randi_range(0, 1) == 0:
+		_employ(m.carrier)
+
+
+func _employ(m: Node) -> void:
 	var day: int = _game.day_number
 	m.worker = _rng.randi_range(1, 16)
 	m.skill = _rng.randi_range(0, 3)
@@ -703,9 +745,6 @@ func _hire_someone(m: Node) -> void:
 	m.moved_day = day - _rng.randi_range(0, 1)
 	m.night_day = [-1, day][_rng.randi_range(0, 1)]
 	m.light_cmd = _rng.randi_range(0, 7)
-	if m.kind == "Cart" and _rng.randi_range(0, 1) == 0:
-		m._carry_id = _thing()
-		m._carry_n = _rng.randi_range(1, 4)
 
 
 ## Росток света: раскрытый, почти выросший или только посаженный. Рос он под разными лучами.
@@ -1018,6 +1057,8 @@ func _frame() -> void:
 	for m in _world.machines.values():
 		if WORKING.has(m.kind):
 			m._process(FRAME)
+		if m.kind == "OrderBox":
+			m.carrier._process(FRAME)
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
 
 
@@ -1257,21 +1298,58 @@ func _work(m: Node) -> String:
 			return _bits(m.hold_left)
 		"Pharos":
 			return "%d %s %s" % [m.color, m.dome_up, _bits(m.dome_hp)]
-		"Basket", "Cart":
-			return "%d «%s», %d %d, %s" % [m.owner_uid, m.owner_nick, m.worker, m.skill, " ".join(_shift(m).map(_bits))]
+		"Basket", "Cart", "Bench", "Lumber":
+			return _workplace(m)
+		"OrderBox":
+			return _workplace(m.carrier)
 		"Pail":
 			return "%d %d %d, %d «%s», %d %d %d" % [m.fish, m.mail_fish, m.level, m.owner_uid, m.owner_nick, m.robbed, m.robbed_day,
 					m._lock_day]
 	return ""
 
 
+func _workplace(m: Node) -> String:
+	return "%d «%s», %d %d, %s; %s" % [m.owner_uid, m.owner_nick, m.worker, m.skill, " ".join(_shift(m).map(_bits)), _details(m)]
+
+
+## Своё у верстака, пенька и ящика заказа, как `Workplace::details` ядра.
+func _details(m: Node) -> Array[int]:
+	var out: Array[int] = []
+	match m.kind:
+		"Bench":
+			for k: int in m.QUEUE:
+				out.append(m.queue[k] if k < m.queue.size() else 0)
+			out.append_array([m.missing, m._making, m._turn, _sum(m._taken.values())])
+		"Lumber":
+			for row: Array in m._carry:
+				out.append_array([row[0], row[1]])
+		"Carrier":
+			for k: int in m.box.ROWS:
+				out.append_array([m.box.want_id[k], m.box.want_n[k], m.box.auto_row[k]])
+			out.append_array([_sum(m.box._promised.values()), m._promised_n])
+	return out
+
+
+func _sum(counts: Array) -> int:
+	return counts.reduce(func(sum: int, count: int) -> int: return sum + count, 0)
+
+
+## Что у работника в лапах и его образец.
+func _burden(m: Node) -> Array:
+	match m.kind:
+		"Bench":
+			return [0, 0, m.sample]
+		"Lumber":
+			return [m._carry[0][0], m._carry[0][1], 0] if not m._carry.is_empty() else [0, 0, 0]
+	return [m._carry_id if m._carry_n > 0 else 0, m._carry_n, m.only if m.kind == "Cart" else 0]
+
+
 ## Работник в числах, как `Workplace::numbers` ядра.
 func _shift(m: Node) -> Array:
 	var hired: bool = m.worker > 0
 	return [m.state, m.why, m.moved, m.moved_day, m.trip_cells.x, m.trip_cells.y, m._timer, m._trip, float(m._mid), m._pay_t,
-			m._no_work, m._said_pay_day, m._idle_t, m._watch_t, m._want_t, m._want_tick, m._night_why, m._pet_t,
-			m._carry_id if m._carry_n > 0 else 0, m._carry_n, m.only if m.kind == "Cart" else 0,
-			m.paid_day if hired else -1, m.night_day if hired else -1]
+			m._no_work, m._said_pay_day, m._idle_t, m._watch_t, m._want_t, m._want_tick, m._night_why, m._pet_t] + _burden(m) \
+			+ [m.paid_day if hired else -1, m.night_day if hired else -1]
 
 
 func _rows(counts: Dictionary) -> String:
@@ -1315,6 +1393,8 @@ func _state(m: Node) -> PackedInt64Array:
 			return [0, 0, 0]
 		"Basket", "Cart", "Rod", "Bench", "Lumber":
 			return [m.light_cmd, m._light_now]
+		"OrderBox":
+			return [m.carrier.light_cmd, m.carrier._light_now]
 		"Pail":
 			return [m.locked, m._lock_now]
 	return []

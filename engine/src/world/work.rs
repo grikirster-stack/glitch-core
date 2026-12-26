@@ -2,20 +2,29 @@
 //! (scripts/machines/workplace.gd, scripts/world/workers.gd). Дело задаёт сама постройка, рыбку за смену
 //! котик берёт из копилки, ночью спит. Нет дела — уходит на свободное место, где оно есть.
 //!
-//! Верстак, удочка, пенёк и пост сторожа пока стоят: работников на них видно и в счёт они идут,
-//! но что там делать, ядро ещё не знает.
+//! Удочка и пост сторожа пока стоят: работников на них видно и в счёт они идут, но что там делать,
+//! ядро ещё не знает.
 
 mod basket;
+mod bench;
 mod cart;
+mod chain;
 mod crew;
+mod freight;
 mod ledger;
+mod lumber;
+mod orders;
 mod pail;
 mod path;
+mod sample;
 pub mod words;
 
 pub use basket::Basket;
+pub use bench::Bench;
 pub use cart::Cart;
 pub use crew::Crew;
+pub use lumber::Lumber;
+pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
 
 use super::{Building, Cell, GameWorld, Work, STEP};
@@ -44,8 +53,10 @@ pub(super) const SELF: i64 = 0;
 const NAMES: usize = words::NAMES.len();
 /// Звёзд у мастера.
 const MASTER: u8 = WORKER_SKILL_PRICE.len() as u8;
-/// Где работник стоит у своего места: ноги, точек от середины клетки.
+/// Где работник стоит у своего места: ноги, точек от середины клетки. Мастер — чуть дальше, лицом к
+/// верстаку.
 const HOME: Vec2 = Vec2 { x: -11., y: 8. };
+const BY_BENCH: Vec2 = Vec2 { x: -15., y: 8. };
 /// Рамка котика от его ног: по ней на него показывают.
 const BODY: Rect = Rect::new(-8., -30., 16., 30.);
 /// Столько букв ника помнит постройка.
@@ -127,6 +138,10 @@ const AT_HOME: Stand = Stand {
 pub enum Job {
     Basket(Basket),
     Cart(Cart),
+    Bench(Bench),
+    Lumber(Lumber),
+    /// Носильщик при ящике заказа.
+    Box(Orders),
     /// Ядро этого дела ещё не знает.
     Unready,
 }
@@ -208,10 +223,13 @@ impl Workplace {
         let job = match kind {
             Kind::Basket => Job::Basket(Basket::default()),
             Kind::Cart => Job::Cart(Cart::read(saved)),
-            Kind::Bench | Kind::Guard | Kind::Lumber | Kind::Rod => Job::Unready,
+            Kind::Bench => Job::Bench(Bench::read(saved)),
+            Kind::Lumber => Job::Lumber(Lumber::default()),
+            Kind::OrderBox => Job::Box(Orders::read(saved)),
+            Kind::Guard | Kind::Rod => Job::Unready,
             _ => return None,
         };
-        let known = saved.get("worker");
+        let known = saved.get(who(&job));
         let known = known.filter(|worker| worker.as_dictionary().is_some());
         let worker = known.map(|saved| Worker {
             night: saved.int("night", -1),
@@ -255,7 +273,10 @@ impl Workplace {
     }
 
     pub(super) fn save(&self, file: &mut Variant, day: i64) {
-        save_owner(file, self.owner, &self.nick);
+        let is_box = matches!(self.job, Job::Box(_));
+        if !is_box {
+            save_owner(file, self.owner, &self.nick);
+        }
         let worker = self.worker.map(|worker| {
             let mut saved = Variant::Nil;
             saved.set("name", worker.name);
@@ -263,12 +284,17 @@ impl Workplace {
             saved.set("moved", self.moved);
             saved.set("day", self.moved_day);
             saved.set("skill", worker.stars);
-            saved.set_or_drop("night", Some(worker.night).filter(|&night| night == day));
+            // Оплаченную ночь носильщика игра не пишет.
+            let night = Some(worker.night).filter(|&night| night == day && !is_box);
+            saved.set_or_drop("night", night);
             saved
         });
-        file.set_or_drop("worker", worker);
-        if let Job::Cart(cart) = &self.job {
-            cart.save(file);
+        file.set_or_drop(who(&self.job), worker);
+        match &self.job {
+            Job::Cart(cart) => cart.save(file),
+            Job::Bench(bench) => bench.save(file),
+            Job::Box(orders) => orders.save(file),
+            Job::Basket(_) | Job::Lumber(_) | Job::Unready => {}
         }
     }
 
@@ -277,8 +303,9 @@ impl Workplace {
         let why = |why: Option<Why>| why.map_or(0, |why| why as u8 + 1).into();
         let day = |day: i64| day as f64;
         let cargo = self.cargo();
-        let only = match self.job {
+        let only = match &self.job {
             Job::Cart(cart) => cart.only.0,
+            Job::Bench(bench) => bench.sample.0,
             _ => 0,
         };
         let worker = self.worker.as_ref();
@@ -309,6 +336,19 @@ impl Workplace {
         ]
     }
 
+    /// Своё у верстака, пенька и ящика заказа: по этим числам их тоже сверяют с игрой.
+    pub fn details(&self) -> Vec<i64> {
+        match &self.job {
+            Job::Bench(bench) => bench.numbers(),
+            Job::Lumber(lumber) => {
+                let row = |parcel: &Stack| [parcel.item.0.into(), parcel.count.into()];
+                lumber.cargo.iter().flat_map(row).collect()
+            }
+            Job::Box(orders) => orders.numbers(),
+            Job::Basket(_) | Job::Cart(_) | Job::Unready => Vec::new(),
+        }
+    }
+
     /// Слушается ли место игрока: своё или ничьё.
     pub fn is_ours(&self) -> bool {
         self.owner.is_none_or(|owner| owner == SELF)
@@ -324,12 +364,31 @@ impl Workplace {
         (1. - self.timer / self.span.max(0.1)).clamp(0., 1.)
     }
 
-    /// Котик что-то несёт: цвет ноши.
-    fn cargo(&self) -> Stack {
+    /// Что у котика в лапах.
+    pub fn cargo(&self) -> Stack {
         match &self.job {
             Job::Basket(basket) => basket.cargo,
             Job::Cart(cart) => cart.cargo,
-            Job::Unready => Stack::EMPTY,
+            Job::Lumber(lumber) => lumber.cargo.first().copied().unwrap_or_default(),
+            Job::Box(orders) => orders.cargo,
+            Job::Bench(_) | Job::Unready => Stack::EMPTY,
+        }
+    }
+
+    /// Берут ли сюда котика (`Workplace.open_for_hire`). Носильщику нужен ящик хозяина с заказом.
+    fn is_hiring(&self) -> bool {
+        match &self.job {
+            Job::Box(orders) => self.owner.is_some() && !orders.is_empty(),
+            Job::Unready => false,
+            _ => true,
+        }
+    }
+
+    /// Где его ноги, точек от середины места. Дорога кончается у стоянки, а мастер встаёт к верстаку.
+    pub fn feet(&self) -> Vec2 {
+        match self.job {
+            Job::Bench(_) if !self.stand.walks => BY_BENCH,
+            _ => self.stand.at,
         }
     }
 
@@ -409,6 +468,14 @@ impl Workplace {
     }
 }
 
+/// Под каким именем в файле лежит работник.
+fn who(job: &Job) -> &'static str {
+    match job {
+        Job::Box(_) => "carrier",
+        _ => "worker",
+    }
+}
+
 impl GameWorld {
     /// Рабочее место под этим номером постройки.
     pub fn workplace(&self, i: usize) -> Option<&Workplace> {
@@ -431,8 +498,10 @@ impl GameWorld {
         let stands = |&Cell { x, y }: &Cell| {
             let place = self.building_at(Cell { x, y });
             let place = place.and_then(|i| self.workplace(i));
-            let from = at - (center((x, y)) + HOME);
-            place.is_some_and(Workplace::is_home) && BODY.contains(from.x, from.y)
+            place.is_some_and(|place| {
+                let from = at - (center((x, y)) + place.feet());
+                place.is_home() && BODY.contains(from.x, from.y)
+            })
         };
         near.find(stands).unwrap_or(cell)
     }
@@ -452,6 +521,7 @@ impl GameWorld {
     pub(super) fn is_strangers(&self, i: usize) -> bool {
         let stranger = |owner: Option<i64>| owner.is_some_and(|owner| owner != SELF);
         match &self.buildings[i].work {
+            Work::Place(place) if matches!(place.job, Job::Box(_)) => false,
             Work::Place(place) => place.worker.is_some() && stranger(place.owner),
             Work::Pail(pail) => stranger(pail.owner),
             _ => false,
@@ -467,6 +537,17 @@ impl GameWorld {
 
     fn place(&self, i: usize) -> &Workplace {
         self.workplace(i).expect("рабочее место")
+    }
+
+    fn is_hiring(&self, i: usize) -> bool {
+        self.workplace(i).is_some_and(Workplace::is_hiring)
+    }
+
+    /// Доля ходки на постройке. У ящика заказа она своя, носильщик её не трогает.
+    fn show_progress(&mut self, i: usize, share: f64) {
+        if !matches!(self.place(i).job, Job::Box(_)) {
+            self.buildings[i].progress = share;
+        }
     }
 
     /// Сказать хозяину. Чужому игроку говорить некому.
@@ -505,8 +586,11 @@ impl GameWorld {
     /// Шаг рабочего места (`Workplace._process`).
     pub(super) fn run_place(&mut self, i: usize) {
         let day = self.clock.day;
-        if self.place(i).job == Job::Unready {
-            return;
+        match self.place(i).job {
+            Job::Unready => return,
+            Job::Bench(_) => self.return_parts(i),
+            Job::Box(_) => self.run_box(i),
+            _ => {}
         }
         self.buildings[i].work_time += STEP;
         let place = self.place_mut(i);
@@ -526,7 +610,7 @@ impl GameWorld {
             let why = place.night_why.filter(|_| shown);
             if place.duty != Duty::Sleeps {
                 place.trip = (0, 0);
-                self.buildings[i].progress = 0.;
+                self.show_progress(i, 0.);
             }
             return self.turn_to(i, Duty::Sleeps, why);
         }
@@ -540,7 +624,7 @@ impl GameWorld {
         place.timer -= STEP;
         let (share, over) = (place.share(), place.timer <= 0.);
         if place.duty == Duty::Comes {
-            self.buildings[i].progress = share;
+            self.show_progress(i, share);
             if over {
                 self.settle(i);
                 self.place_mut(i).timer = 0.2;
@@ -551,7 +635,7 @@ impl GameWorld {
         if place.duty == Duty::Works {
             let arrives = !place.turned && share >= 0.5;
             place.turned |= arrives;
-            self.buildings[i].progress = share;
+            self.show_progress(i, share);
             if arrives {
                 self.arrive(i);
             }
@@ -604,9 +688,14 @@ impl GameWorld {
 
     fn turn_to(&mut self, i: usize, duty: Duty, why: Option<Why>) {
         let place = self.place(i);
-        if place.duty == Duty::Works && duty != Duty::Works && !place.cargo().is_empty() {
+        if place.duty == Duty::Works && duty != Duty::Works {
             // Ходку прервали закат или погасший луч: ноша не пропадает.
-            self.bring_home(i);
+            match place.job {
+                Job::Bench(_) => self.drop_craft(i),
+                Job::Box(_) => self.drop_errand(i, false),
+                _ if place.cargo().is_empty() => {}
+                _ => self.bring_home(i),
+            }
         }
         let place = self.place_mut(i);
         (place.duty, place.why) = (duty, why);
@@ -614,7 +703,7 @@ impl GameWorld {
 
     /// Встал у места, через секунду возьмётся за дело.
     fn settle(&mut self, i: usize) {
-        self.buildings[i].progress = 0.;
+        self.show_progress(i, 0.);
         let place = self.place_mut(i);
         place.timer = 1.;
         place.trip = (0, 0);
@@ -647,7 +736,7 @@ impl GameWorld {
 
     /// Ходка займёт столько секунд, у учёного — меньше.
     fn leave(&mut self, i: usize, seconds: f64) {
-        self.buildings[i].progress = 0.;
+        self.show_progress(i, 0.);
         let place = self.place_mut(i);
         place.span = (seconds / place.haste()).max(0.5);
         place.timer = place.span;
@@ -693,7 +782,7 @@ impl GameWorld {
         if self.is_paid(i) {
             return true;
         }
-        self.buildings[i].progress = 0.;
+        self.show_progress(i, 0.);
         let place = self.place_mut(i);
         place.trip = (0, 0);
         match place.lacks {
@@ -820,6 +909,9 @@ impl GameWorld {
         match self.place(i).job {
             Job::Basket(_) => self.basket_why(i),
             Job::Cart(_) => self.cart_plan(i).err(),
+            Job::Bench(_) => self.bench_why(i),
+            Job::Lumber(_) => self.lumber_why(i),
+            Job::Box(_) => self.find_errand(i).err(),
             Job::Unready => Some(Why::Nothing),
         }
     }
@@ -847,6 +939,9 @@ impl GameWorld {
         match self.place(i).job {
             Job::Basket(_) => self.go_picking(i),
             Job::Cart(_) => self.go_carting(i),
+            Job::Bench(_) => self.go_crafting(i),
+            Job::Lumber(_) => self.go_felling(i),
+            Job::Box(_) => self.go_fetching(i),
             Job::Unready => {}
         }
     }
@@ -856,6 +951,9 @@ impl GameWorld {
         match self.place(i).job {
             Job::Basket(_) => self.pick_fruit(i),
             Job::Cart(_) => self.hand_cargo(i),
+            Job::Bench(_) => self.turn_craft(i),
+            Job::Lumber(_) => self.fell_tree(i),
+            Job::Box(_) => self.take_errand(i),
             Job::Unready => {}
         }
     }
@@ -865,6 +963,9 @@ impl GameWorld {
         match self.place(i).job {
             Job::Basket(_) => self.store_fruit(i, false),
             Job::Cart(_) => self.return_cargo(i),
+            Job::Bench(_) => self.store_craft(i),
+            Job::Lumber(_) => self.store_wood(i),
+            Job::Box(_) => self.deliver(i),
             Job::Unready => {}
         }
     }
@@ -878,13 +979,19 @@ impl GameWorld {
 
     /// Сундуки не дальше шести клеток, ближние первыми. Сундук с замочком и ящик червя хозяйство
     /// не трогает.
-    pub(super) fn chests_near(&self, Cell { x, y }: Cell) -> Vec<usize> {
+    pub(super) fn chests_near(&self, cell: Cell) -> Vec<usize> {
+        let mut near = self.stores_near(cell);
+        near.retain(|&n| self.buildings[n].kind != Kind::RequestBox);
+        near
+    }
+
+    /// Те же сундуки вместе с ящиками червя: из них берут мастер и гондола.
+    fn stores_near(&self, Cell { x, y }: Cell) -> Vec<usize> {
         let near = |building: &Building| {
             let (dx, dy) = (building.cell.x - x, building.cell.y - y);
             let inside = dx.abs() <= WORK_CHEST_CELLS && dy.abs() <= WORK_CHEST_CELLS;
             let open = building.chest.as_ref().is_some_and(|chest| !chest.locked);
-            let near = inside && open && building.kind != Kind::RequestBox;
-            near.then_some((dx * dx + dy * dy, dx, dy))
+            (inside && open).then_some((dx * dx + dy * dy, dx, dy))
         };
         let found = self.buildings.iter().enumerate();
         let mut found: Vec<_> = found.filter_map(|(n, b)| Some((near(b)?, n))).collect();
@@ -924,7 +1031,7 @@ impl GameWorld {
     /// Есть ли в сундуке место под вещь. Ящик заказа берёт только заказанное и пока его мало.
     fn takes_item(&self, n: usize, item: Item) -> bool {
         let building = &self.buildings[n];
-        if building.kind == Kind::OrderBox && building.ordered(item) == 0 {
+        if building.kind == Kind::OrderBox && building.wanted(item) == 0 {
             return false;
         }
         let limit = self.catalog.item(item).stack.into();
@@ -959,6 +1066,9 @@ impl GameWorld {
         match self.place(i).job {
             Job::Basket(_) => self.store_fruit(i, true),
             Job::Cart(cart) => self.put_out(i, cart.cargo, true),
+            Job::Bench(_) => self.spill_craft(i),
+            Job::Lumber(_) => self.spill_wood(i),
+            Job::Box(_) => self.drop_errand(i, true),
             Job::Unready => {}
         }
         self.rehome_worker(i);
@@ -972,12 +1082,18 @@ impl GameWorld {
         !near.is_empty() && plain.next().is_none()
     }
 
+    /// Ящики заказа рядом, где эту вещь держат, ближние первыми.
+    fn order_boxes(&self, i: usize, item: Item) -> Vec<usize> {
+        let mut near = self.own_chests(i);
+        near.retain(|&n| self.buildings[n].is_ordered(item));
+        near
+    }
+
     /// Сколько ещё таких вещей ждут ящики заказа рядом. `None` — её никто не заказывал.
     fn order_left(&self, i: usize, item: Item) -> Option<u32> {
-        let near = self.own_chests(i).into_iter();
-        let boxes = near.map(|n| &self.buildings[n]);
-        let boxes = boxes.filter(|b| b.kind == Kind::OrderBox && b.is_ordered(item));
-        boxes.map(|b| b.ordered(item)).reduce(|a, b| a + b)
+        let boxes = self.order_boxes(i, item).into_iter();
+        let wants = boxes.map(|n| self.buildings[n].wanted(item));
+        wants.reduce(|a, b| a + b)
     }
 
     /// Не заказывал ли рядом никто того, что принёс бы работник.
@@ -987,6 +1103,11 @@ impl GameWorld {
                 let fruit = self.plants[plant].kind.breed().fruit;
                 self.order_left(i, fruit).is_none()
             }),
+            Job::Lumber(lumber) => self.is_wood_unordered(i, lumber),
+            Job::Bench(bench) => {
+                let sample = bench.sample;
+                sample != Item::NONE && self.orders_left(i, sample).is_none()
+            }
             _ => false,
         }
     }

@@ -14,7 +14,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::WIDTH,
     world::{
-        work::Job, Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work,
+        work::{Job, Order},
+        Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work,
     },
     worldgen::{Cell, Place, PlantKind},
 };
@@ -175,6 +176,78 @@ fn worker(numbers: &[f64]) -> String {
     )
 }
 
+/// Что игра ответила на выбор образца или заказа.
+fn answer(act: &[Variant], at: usize, said: &str) {
+    assert_eq!(act[at].as_str(), Some(said), "ответ на {:?}", &act[..at]);
+}
+
+/// Из чего она предлагала выбрать.
+fn offer(act: &[Variant], at: usize, choices: &[Item]) {
+    let godot = act[at].as_array().unwrap().iter();
+    let godot: Vec<i64> = godot.filter_map(Variant::as_int).collect();
+    let rust: Vec<i64> = choices.iter().map(|item| item.0.into()).collect();
+    assert_eq!(godot, rust, "список для {:?}", &act[..3]);
+}
+
+/// Что лесорубы несут, в игре отчасти решает случай: он даёт второе семечко. Берём, как вышло.
+pub fn share_luck(world: &mut GameWorld, expected: &Variant) {
+    for row in expected.list("luck") {
+        let [place, carried] = row.as_array().unwrap() else {
+            panic!("не ноша, а {row:?}");
+        };
+        let carried = carried.as_array().unwrap().iter().map(|row| {
+            let row = row.as_array().unwrap();
+            let [id, count] = [0, 1].map(|i| row[i].as_int().unwrap());
+            Stack::new(Item(id as u16), count as u32)
+        });
+        let godot: Vec<Stack> = carried.collect();
+        let building = &mut world.buildings[place.as_int().unwrap() as usize];
+        let Work::Place(place) = &mut building.work else {
+            panic!("не рабочее место: {:?}", building.kind);
+        };
+        let Job::Lumber(lumber) = &mut place.job else {
+            panic!("не пенёк: {:?}", place.job);
+        };
+        // Одна ноша длиннее другой ровно на семечко.
+        let spare = |long: &[Stack], short: &[Stack]| {
+            let mut seeds = (1..long.len()).filter(|&i| long[i].count == 1);
+            seeds.any(|i| [&long[..i], &long[i + 1..]].concat() == short)
+        };
+        if spare(&godot, &lumber.cargo) || spare(&lumber.cargo, &godot) {
+            lumber.cargo = godot;
+        }
+    }
+}
+
+/// Сверить, что игра говорит о каждом месте и о каждом заказе (`_talk` в инструменте).
+pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize {
+    let places = (0..world.buildings.len()).filter(|&i| {
+        let place = world.workplace(i);
+        place.is_some_and(|place| place.job != Job::Unready)
+    });
+    let mut wrong = 0;
+    let rows = expected.list("talk");
+    let places: Vec<usize> = places.collect();
+    assert_eq!(rows.len(), places.len(), "{when}: рабочих мест");
+    for (row, i) in rows.iter().zip(places) {
+        let words = row.as_array().unwrap().iter().filter_map(Variant::as_str);
+        let godot: Vec<&str> = words.collect();
+        let note = world.note_over(i).unwrap_or_default();
+        let mut rust = vec![world.place_status(i), note.to_owned()];
+        if let Some(orders) = world.buildings[i].orders() {
+            rust.push(world.orders_line(i));
+            let trouble = |order: &Order| world.order_trouble(i, order.item).unwrap_or_default();
+            rust.extend(orders.rows.iter().flatten().map(trouble));
+        }
+        if godot != rust {
+            let kind = world.buildings[i].kind;
+            eprintln!("{when}, {kind:?} {i} говорит\n  Godot {godot:?}\n  Rust  {rust:?}");
+            wrong += 1;
+        }
+    }
+    wrong
+}
+
 /// Что случилось во дворе в начале секунды (`_happen` в инструменте).
 pub fn happen(world: &mut GameWorld, act: &Variant) {
     let act = act.as_array().unwrap();
@@ -195,6 +268,23 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             });
             let chest = world.buildings[number(1) as usize].chest.as_mut().unwrap();
             chest.slots = slots.collect::<Vec<_>>().try_into().unwrap();
+        }
+        "sample" => {
+            let i = number(1) as usize;
+            let choices = world.sample_choices(i);
+            answer(act, 3, &world.choose_sample(i, Item(number(2) as u16)));
+            offer(act, 4, &choices);
+        }
+        "step" => {
+            let more = matches!(act[3], Variant::Bool(true));
+            let said = world.step_order(number(1) as usize, number(2) as usize, more);
+            answer(act, 4, &said);
+        }
+        "order" => {
+            let (i, row) = (number(1) as usize, number(2) as usize);
+            let choices = world.order_choices(i, row);
+            answer(act, 4, &world.choose_order(i, row, Item(number(3) as u16)));
+            offer(act, 5, &choices);
         }
         "fruit" => world.plants[number(1) as usize].fruit = number(2) as u8,
         "press" => world.flip(number(1) as usize),
@@ -708,7 +798,8 @@ fn work(m: &Building, device: &Device) -> Option<String> {
             let (name, stars) = place.worker.map_or((0, 0), |cat| (cat.name + 1, cat.stars));
             let numbers = place.numbers().map(|number| bits(number).to_string());
             let (owner, nick) = (place.owner.unwrap_or(-1), &place.nick);
-            format!("{owner} «{nick}», {name} {stars}, {}", numbers.join(" "))
+            let (numbers, details) = (numbers.join(" "), place.details());
+            format!("{owner} «{nick}», {name} {stars}, {numbers}; {details:?}")
         }
         (Work::Pail(pail), _) => {
             let [fish, mail, level, robbed, day, held] = pail.numbers();

@@ -102,7 +102,10 @@ impl GameWorld {
     pub fn build(&mut self, kind: Kind, cell: Cell) -> Result<(), Denial> {
         self.check_site(kind, cell)?;
         // Хозяина помнят не все (`Player._stamp_placed`), а его ник — только хозяйство.
-        let farm = matches!(kind, Kind::Basket | Kind::Cart | Kind::Pail);
+        let farm = matches!(
+            kind,
+            Kind::Basket | Kind::Bench | Kind::Cart | Kind::Lumber | Kind::Pail
+        );
         let owned = farm
             || matches!(
                 kind,
@@ -124,9 +127,8 @@ impl GameWorld {
         let device = building.device(sunny);
         self.beams.place(index(cell), building.dir(), device);
         self.buildings.push(building);
-        let built = self.buildings.len() - 1;
-        if self.workplace(built).is_some() {
-            self.settle_waiting(built);
+        if farm && kind != Kind::Pail {
+            self.settle_waiting(self.buildings.len() - 1);
         }
         if kind == Kind::RainbowCore {
             self.rainbow.cell = Some(cell);
@@ -398,14 +400,11 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
         Kind::AtomBomb
-            | Kind::Bench
             | Kind::Clockwork
             | Kind::Dynamite
             | Kind::Guard
             | Kind::KeeperPost
-            | Kind::Lumber
             | Kind::Mail
-            | Kind::OrderBox
             | Kind::RequestBox
             | Kind::Rod
             | Kind::SkiRental
@@ -439,7 +438,7 @@ impl Building {
             (Work::Burner(burner), _) => burner.fuel.iter().copied().map(over).collect(),
             (Work::Ember(ember), _) => vec![over(some(Item::COAL, ember.coal.into()))],
             (Work::Pharos(pharos), _) => vec![(some(Item::LENS, pharos.lens.into()), (0.0, -6.0))],
-            (_, Kind::Chest) => {
+            (_, Kind::Chest | Kind::OrderBox) => {
                 let slots = self.chest.iter().flat_map(|chest| chest.slots);
                 // Семечко из разбитого сундука забывает своё дерево: так и в игре.
                 let slots = slots.map(|slot| Stack::new(slot.item, slot.count));

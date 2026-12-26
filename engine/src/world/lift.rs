@@ -64,7 +64,7 @@ impl GameWorld {
         lit.map(|(building, _)| building.cell).collect()
     }
 
-    fn is_pylon(&self, cell: Cell) -> bool {
+    pub(super) fn is_pylon(&self, cell: Cell) -> bool {
         let built = self.building_at(cell);
         built.is_some_and(|i| self.buildings[i].kind == Kind::Pylon)
     }
@@ -91,8 +91,15 @@ impl GameWorld {
             catalog: &self.catalog,
             tiles: self.cells.tiles(),
         };
-        let heard = self.cable.step(&space, &lit, rider);
-        self.ear.cues.extend(heard);
+        for halt in self.cable.step(&space, &lit, rider) {
+            if let Some(pylon) = halt.pylon.filter(|_| halt.leaves) {
+                self.trade(halt.cabin, pylon);
+            }
+            self.ear.cues.push(halt.cue);
+            if let Some(pylon) = halt.pylon.filter(|_| !halt.leaves) {
+                self.trade(halt.cabin, pylon);
+            }
+        }
     }
 
     /// E в гондоле — выйти, рядом с ней — сесть. `true` — котик едет, и лапы у него заняты.
@@ -179,6 +186,11 @@ impl GameWorld {
             return None;
         }
         let id = cabin.id;
+        // Позвали ту, что стоит: она берёт у своей станции то, что заказано на линии.
+        let here = cabin.stop().filter(|_| !cabin.is_moving);
+        if let Some(here) = here {
+            self.trade(id, here);
+        }
         let heard = self.cable.call(id, pylon);
         self.ear.cues.extend(heard);
         Some(Lift::Called)
