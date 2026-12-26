@@ -129,6 +129,22 @@ pub enum Hurt {
     Lava,
 }
 
+/// Что случилось с телом за шаг: по этому играет звук и летят брызги.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Feats {
+    /// Полез по стене.
+    pub climbed: bool,
+    /// Отскочил от шляпки гриба.
+    pub sprang: bool,
+    /// Отскочил от резины под лапами, сила от нуля до единицы.
+    pub bounced: Option<f64>,
+    /// Отскочил от резиновой стены и от резинового потолка.
+    pub off_wall: bool,
+    pub off_ceiling: bool,
+    /// Ушибся, когда упал. `true` — резина смягчила.
+    pub fell: Option<bool>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hero {
     pub position: Vec2,
@@ -146,6 +162,8 @@ pub struct Hero {
     pub hurt: Option<Hurt>,
     /// Секунды с последнего лечения.
     pub regen: f64,
+    /// Что было с телом на последнем шаге.
+    pub feats: Feats,
     stun: f64,
     coyote: f64,
     jump_buffer: f64,
@@ -175,6 +193,7 @@ impl Hero {
             invuln: 0.,
             hurt: None,
             regen: 0.,
+            feats: Feats::default(),
             stun: 0.,
             coyote: 0.,
             jump_buffer: 0.,
@@ -221,6 +240,7 @@ impl Hero {
         keys: Keys,
         dt: f64,
     ) {
+        self.feats = Feats::default();
         if self.is_dead() {
             return;
         }
@@ -300,8 +320,10 @@ impl Hero {
         self.velocity.y = down as f32;
 
         // Присоски: в воздухе у стены с зажатым прыжком лезем вверх.
+        let climbed = self.climbing;
         self.climbing =
             !swimming && !self.on_ground && held && way != 0 && self.touches_wall(space, way);
+        self.feats.climbed = self.climbing && !climbed;
         if self.climbing {
             self.velocity.y = self.velocity.y().min(-CLIMB_SPEED) as f32;
         }
@@ -368,6 +390,7 @@ impl Hero {
             self.velocity.y = 0.;
             if impact <= -RUBBER_CEIL_MIN && !moved.on_ground && self.under_rubber(space) {
                 self.velocity.y = (-impact * RUBBER_CEIL_K) as f32;
+                self.feats.off_ceiling = true;
             }
         }
         if moved.hit_x {
@@ -542,6 +565,13 @@ impl Hero {
         self.on_ground = false;
         self.coyote = 0.;
         self.fall_from = None;
+        if layers > 0 {
+            // Сильнее всего бьёт самый толстый слой.
+            let most = RUBBER_BOUNCE_MAX[RUBBER_BOUNCE_MAX.len() - 1];
+            self.feats.bounced = Some(up / most);
+        } else {
+            self.feats.sprang = true;
+        }
     }
 
     /// Резиновая стена отбрасывает. С зажатым прыжком она ещё и подкидывает.
@@ -558,6 +588,7 @@ impl Hero {
         self.wall_fly = RUBBER_WALL_FLY;
         self.wall_side = side;
         self.wall_pause = RUBBER_WALL_GAP;
+        self.feats.off_wall = true;
     }
 
     fn hit(&mut self, amount: f64, cause: Hurt) {
@@ -643,7 +674,8 @@ impl Hero {
             (traits.safe_fall, 1.)
         };
         let hurt = (tiles - safe) * FALL_DMG_PER_TILE * softness * traits.world_fall_damage;
-        if hurt > 0. {
+        if hurt > 0. && self.invuln <= 0. {
+            self.feats.fell = Some(layers > 0);
             self.hit(hurt, Hurt::Fall);
         }
     }

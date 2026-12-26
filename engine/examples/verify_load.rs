@@ -1,6 +1,8 @@
 //! Сверка открытия миров из файлов игры со свежей выгрузкой tools/load_reference.gd.
 #[path = "common/world.rs"]
 mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
 
 use look::{
     cell, compare, compare_save, describe, differ, player, relive, settle, sower, trace, tree,
@@ -32,6 +34,7 @@ fn main() {
     failures += grown.0;
     let (mut opened, mut lived) = (Duration::ZERO, Duration::ZERO);
     let (mut buildings, mut steps) = (0, 0);
+    let mut heard = sounds::Heard::default();
     for (number, case) in cases.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let start = Instant::now();
@@ -61,11 +64,15 @@ fn main() {
                 panic!("в выгрузке нет выпавших вещей");
             };
             let mut tosses = tosses.as_chunks().0.iter();
-            for _ in 0..60 {
+            for (frame, noise) in expected.list("sounds").iter().enumerate() {
                 let lying = world.drops.list.len();
                 let start = Instant::now();
                 world.step();
                 lived += start.elapsed();
+                if let Some(wrong) = heard.compare(&world.ear.cues, sounds::rows(noise)) {
+                    failures += 1;
+                    eprintln!("{title}, секунда {}, кадр {frame}, {wrong}", second + 1);
+                }
                 // Раздатчик бросает вещь всегда одинаково, она ждёт меньше остальных.
                 let fresh = world.drops.list.iter_mut().skip(lying);
                 let fresh = fresh.filter(|drop| drop.delay > 0.3);
@@ -96,8 +103,10 @@ fn main() {
         opened / cases.len() as u32
     );
     println!(
-        "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
-        lived / steps
+        "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг, звуков {} {:?}",
+        lived / steps,
+        heard.total(),
+        heard.counts()
     );
     println!(
         "Рассветы вернули столько же: всходов {}, руды {}",

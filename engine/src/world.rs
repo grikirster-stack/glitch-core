@@ -13,6 +13,7 @@ mod dawn;
 mod explore;
 mod farm;
 mod garden;
+mod hear;
 mod kitchen;
 mod plant;
 mod power;
@@ -26,9 +27,10 @@ pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
-    Barrel, Dispenser, FarmEvent, Launcher, Press, PressState, Siren, SporeBed,
+    Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use hear::Ear;
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
@@ -47,7 +49,7 @@ use crate::{
     brew::Book,
     catalog::{
         balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, START_TIME},
-        Catalog, Item, Known,
+        Catalog, Item, Known, Tile,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -231,6 +233,8 @@ pub struct GameWorld {
     /// Что знает команда. Находки героя — в `bag.seen`.
     pub team: Known,
     pub clock: Clock,
+    /// Что слышно на последнем шаге.
+    pub ear: Ear,
     /// Случай, от которого зависят правила.
     rng: Rng,
     /// Где герой встаёт после гибели, пиксели мира.
@@ -386,6 +390,7 @@ impl GameWorld {
             regrowth: None,
             drops: Drops::new(land.seed),
             rng: Rng::new(land.seed ^ clock.seconds.to_bits() as i64),
+            ear: Ear::default(),
             loot: Vec::new(),
             hero,
             traits,
@@ -488,10 +493,12 @@ impl GameWorld {
     /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему,
     /// потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
+        self.hush();
         (self.denied, self.taken, self.tended) = (None, None, None);
         self.with_land(|land, hero, _, _, traits| {
             hero.step(&land.space(), land.built, traits, input.keys, STEP);
         });
+        self.hear_body(input.keys.sprint && !self.traits.exhausted);
         let lying = self.drops.list.len();
         if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {
@@ -502,6 +509,7 @@ impl GameWorld {
                 }
             });
             self.scatter();
+            self.hear_paws();
             self.denied = self.use_held().err();
         }
         let held = core::mem::replace(&mut self.taking, input.take);
@@ -522,7 +530,8 @@ impl GameWorld {
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
-        self.step();
+        self.hear_loot();
+        self.live();
     }
 
     /// Положить на землю то, что выкопали лапы.
@@ -604,6 +613,11 @@ impl GameWorld {
     /// Один шаг мира без игрока, 1/60 секунды. Порядок — как в кадре Godot: разведка, лучи,
     /// лава, вода, часы, растения, постройки.
     pub fn step(&mut self) {
+        self.hush();
+        self.live();
+    }
+
+    fn live(&mut self) {
         self.explore();
         if self.door_wait > 0.0 {
             self.door_wait -= STEP;
@@ -611,7 +625,9 @@ impl GameWorld {
                 self.move_doors();
             }
         }
-        self.beams.clock(self.clock.seconds, self.cells.tiles());
+        if self.beams.clock(self.clock.seconds, self.cells.tiles()) {
+            self.strike_pianos();
+        }
         self.settle_beams();
         self.cells.step();
         self.notice();
@@ -643,6 +659,9 @@ impl GameWorld {
             self.lights.set_tile(x, y, self.cells.tile(x, y));
             self.beams.mark_dirty();
             self.look_up(x);
+        }
+        for i in self.cells.take_cooled() {
+            self.hear_lava(place(i as usize));
         }
     }
 
@@ -679,6 +698,7 @@ impl GameWorld {
         for (cell, tile) in changes {
             let Cell { x, y } = place(cell);
             self.set_tile(x, y, tile);
+            self.hear_door(Cell { x, y }, Tile(tile));
         }
     }
 

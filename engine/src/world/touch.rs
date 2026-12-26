@@ -9,6 +9,7 @@ use crate::{
     catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
+    sound::Sound,
     worldgen::Cell,
 };
 
@@ -106,9 +107,10 @@ pub struct Key {
     used: bool,
     /// Горелка или накопитель, которым E досталась на прошлом шаге.
     last: Option<Cell>,
-    /// Постройка, которую разбирают, и сколько секунд.
+    /// Постройка, которую разбирают, сколько секунд и шёл ли отсчёт на последнем шаге.
     target: Option<Cell>,
     time: f64,
+    counts: bool,
     /// Сколько ждать следующего камня.
     rest: f64,
 }
@@ -116,7 +118,11 @@ pub struct Key {
 impl Key {
     /// Сколько уже продержали E над постройкой, которую разбирают. Единица — разобрана.
     pub fn progress(&self) -> f64 {
-        self.time / HOLD
+        if self.counts {
+            self.time / HOLD
+        } else {
+            0.0
+        }
     }
 }
 
@@ -275,7 +281,7 @@ impl GameWorld {
     fn advance_key(&mut self, key: &mut Key, aim: Cell, held: bool) -> Option<Reply> {
         let fresh = held && !key.held;
         let last = key.last.take();
-        key.held = held;
+        (key.held, key.counts) = (held, false);
         key.rest = (key.rest - STEP).max(0.0);
         if !held {
             (key.used, key.time) = (false, 0.0);
@@ -299,6 +305,7 @@ impl GameWorld {
             (Deed::Pick, _) => {
                 key.used = true;
                 let plant = self.plant_near().filter(|_| fresh)?;
+                self.hear_pick(plant);
                 return Some(Reply::Picked(self.pick_plant(plant)));
             }
             (Deed::Collect, Some(i)) => {
@@ -334,6 +341,7 @@ impl GameWorld {
         if idle {
             key.time += STEP;
         }
+        key.counts = true;
         if key.time < HOLD {
             return reply;
         }
@@ -350,6 +358,7 @@ impl GameWorld {
             _ => Tile::DOOR,
         };
         self.set_tile(cell.x, cell.y, next.0);
+        self.hear_door(cell, next);
         Reply::Switched(cell)
     }
 
@@ -360,7 +369,9 @@ impl GameWorld {
             Work::Oven(_) => self.load_oven(i),
             _ => self.load_press(i),
         };
-        reply.filter(|reply| matches!(reply, Reply::Loaded(_)))
+        let reply = reply.filter(|reply| matches!(reply, Reply::Loaded(_)))?;
+        self.hear(Sound::Place, -12.0, 1.0);
+        Some(reply)
     }
 
     /// Дать постройке то, что в лапе, или переключить её.
@@ -369,7 +380,13 @@ impl GameWorld {
         let held = self.bag.selected_stack().item;
         match kind {
             Kind::Burner => return Some(self.stoke(i)),
-            Kind::Ember if held == Item::COAL => return Some(self.add_coal(i)),
+            Kind::Ember if held == Item::COAL => {
+                let reply = self.add_coal(i);
+                if matches!(reply, Reply::Loaded(_)) {
+                    self.hear_at(cell, Sound::Craft, -12.0, 1.0);
+                }
+                return Some(reply);
+            }
             Kind::Pharos => return Some(self.tend_lighthouse(i)),
             Kind::Lever => self.flip(i),
             Kind::Button => self.press(i),
@@ -381,10 +398,15 @@ impl GameWorld {
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
             Kind::Oven => return Some(self.stock_oven(i)),
             Kind::Cauldron => return Some(self.tend_cauldron(i)),
+            Kind::Piano => {
+                self.play_note(i);
+                return Some(Reply::Switched(cell));
+            }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}
             _ => return Some(Reply::Foreign(cell)),
         }
+        self.hear_switch(i);
         Some(Reply::Switched(cell))
     }
 
@@ -432,6 +454,7 @@ impl GameWorld {
             burner.enabled = !burner.enabled;
             self.beams.mark_dirty();
             self.feed(i, Stack::EMPTY);
+            self.hear_switch(i);
             return Reply::Switched(cell);
         }
         if !burner.burns(held.item) {
@@ -448,6 +471,8 @@ impl GameWorld {
         let taken = self.feed(i, held);
         self.spend(taken);
         if taken > 0 || swapped.is_some() {
+            let pitch = if swapped.is_some() { 1.15 } else { 1.0 };
+            self.hear_at(cell, Sound::Craft, -12.0, pitch);
             Reply::Loaded(cell)
         } else {
             Reply::Full(cell)
@@ -491,6 +516,7 @@ impl GameWorld {
         }
         self.relight(i);
         if lens {
+            self.hear_at(cell, Sound::Craft, -8.0, 1.2);
             Reply::Loaded(cell)
         } else {
             Reply::Switched(cell)

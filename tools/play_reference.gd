@@ -203,11 +203,13 @@ func _play() -> Array:
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
 	_works = false
+	_ears.take()
 	var out: Array = []
 	for second in PLAY_SECONDS:
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
 		var frames := PackedFloat64Array()
+		var sounds: Array = []
 		for frame in 60:
 			_decide()
 			_hero.fatigue = 0.0
@@ -223,6 +225,7 @@ func _play() -> Array:
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
+			sounds.append(_ears.take())
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress, _save._item_nodes().size()])
 			frames.append_array(Array(_trace()))
@@ -230,6 +233,7 @@ func _play() -> Array:
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
+			"sounds": sounds,
 			"tiles": _world.tiles.duplicate(),
 			"fluid": _world.fluid.duplicate(),
 			"backs": _world.sheath.duplicate(),

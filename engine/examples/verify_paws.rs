@@ -212,7 +212,8 @@ fn main() {
                         Place::None => "еда".into(),
                         place => format!("{place:?}"),
                     },
-                    Event::Foreign { .. } | Event::Turned { .. } => {
+                    Event::Stripped { .. } => "обшивка снята".into(),
+                    Event::Foreign { .. } | Event::Turned { .. } | Event::Clicked { .. } => {
                         panic!("Лапы не применяют {event:?}")
                     }
                     Event::Refused { why, .. } => {

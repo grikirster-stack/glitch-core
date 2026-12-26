@@ -1,5 +1,7 @@
 //! Сверка салюта со свежей записью tools/firework_reference.gd.
 mod common;
+#[path = "common/sounds.rs"]
+mod sounds;
 
 use common::Recording;
 use mur_glitch_core::{canvas::Canvas, firework::Fireworks, math::Vec2, world::STEP};
@@ -10,6 +12,7 @@ const FRAMES: usize = 150;
 fn main() {
     let mut recording = Recording::open();
     let mut commands = 0;
+    let mut heard = sounds::Heard::default();
     for show in 0..SHOWS {
         let mut fireworks = Fireworks::new(show as i64);
         for frame in 0..FRAMES {
@@ -23,7 +26,10 @@ fn main() {
                 3 => fireworks.trail(at, ahead),
                 _ => {}
             }
-            fireworks.step(STEP);
+            let pops = fireworks.step(STEP);
+            let numbers: Vec<f64> = (0..recording.u8()).map(|_| recording.f64()).collect();
+            let noise = heard.compare(&pops, numbers.as_chunks().0);
+            assert_eq!(noise, None, "показ {show}, кадр {frame}");
             let mut canvas = Canvas::default();
             fireworks.draw(&mut canvas);
             commands += recording.check(&canvas, format!("показ {show}, кадр {frame}"));
@@ -31,7 +37,8 @@ fn main() {
     }
     recording.finish();
     println!(
-        "Салют Godot и Rust совпал: кадров {}, команд рисования {commands}",
-        SHOWS * FRAMES
+        "Салют Godot и Rust совпал: кадров {}, команд рисования {commands}, хлопков {}",
+        SHOWS * FRAMES,
+        heard.total()
     );
 }

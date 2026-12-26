@@ -1,12 +1,17 @@
 //! Повтор прогулок настоящего героя из tools/hero_reference.gd. Каждый кадр
-//! сравниваются положение, скорость, здоровье, воздух и опора под лапами.
+//! сравниваются положение, скорость, здоровье, воздух, опора под лапами и звуки.
+#[path = "common/sounds.rs"]
+mod sounds;
+
 use mur_glitch_core::{
     body::{Moved, Ray, Space, Walker},
     catalog::Catalog,
     hero::{Hero, Keys, Traits, SIZE},
     math::Vec2,
     terrain::{Biome, HEIGHT, WIDTH},
+    world::Ear,
 };
+use sounds::Heard;
 use std::collections::BTreeSet;
 use std::io::{self, Read};
 
@@ -134,6 +139,7 @@ fn main() -> io::Result<()> {
     let mut failures = 0;
     let mut climbed = 0;
     let mut hurt = 0;
+    let mut heard = Heard::default();
     for walk in 0..walks {
         let mut tiles = vec![0; WIDTH * HEIGHT];
         input.0.read_exact(&mut tiles)?;
@@ -146,6 +152,7 @@ fn main() -> io::Result<()> {
             ..Traits::default()
         };
         let mut hero = Hero::new(input.vector()?);
+        let mut ear = Ear::default();
         let mut lost = None;
         for tick in 0..ticks {
             let bits = input.byte()?;
@@ -182,10 +189,18 @@ fn main() -> io::Result<()> {
             };
             climbed += u32::from(actual.climbing);
             hurt += u32::from(actual.hp < before.hp);
-            if actual != expected && lost.is_none() {
+            let mut numbers = [0.0; 5 * 8];
+            let count = usize::from(input.byte()?);
+            for number in &mut numbers[..count] {
+                *number = input.double()?;
+            }
+            ear.cues.clear();
+            ear.follow(&hero, keys.sprint);
+            let noise = heard.compare(&ear.cues, numbers[..count].as_chunks().0);
+            if (actual != expected || noise.is_some()) && lost.is_none() {
                 lost = Some(tick);
                 failures += 1;
-                eprintln!("Прогулка {walk}, кадр {tick}, {keys:?}\n  было  {before:?}\n  Godot {expected:?}\n  Rust  {actual:?}");
+                eprintln!("Прогулка {walk}, кадр {tick}, {keys:?}\n  было  {before:?}\n  Godot {expected:?}\n  Rust  {actual:?}\n  {}", noise.unwrap_or_default());
             }
         }
     }
@@ -197,8 +212,10 @@ fn main() -> io::Result<()> {
     );
     assert_eq!(failures, 0, "Прогулок с расхождениями из {walks}");
     println!(
-        "Герой прошёл {walks} прогулок шаг в шаг с Godot. Кадров {}, на стене {climbed}, ушибов {hurt}",
-        walks * ticks
+        "Герой прошёл {walks} прогулок шаг в шаг с Godot. Кадров {}, на стене {climbed}, ушибов {hurt}, звуков {} {:?}",
+        walks * ticks,
+        heard.total(),
+        heard.counts()
     );
     Ok(())
 }

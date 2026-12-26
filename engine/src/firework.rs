@@ -6,6 +6,7 @@ use crate::{
     catalog::Rgba,
     math::{cos, round, sin, Vec2},
     rng::Rng,
+    sound::{Cue, Sound},
 };
 use alloc::vec::Vec;
 use core::f64::consts::TAU;
@@ -185,8 +186,9 @@ impl Fireworks {
         });
     }
 
-    /// Прошло `delta` секунд.
-    pub fn step(&mut self, delta: f64) {
+    /// Прошло `delta` секунд. Возвращает хлопки ракет, которые рассыпались.
+    pub fn step(&mut self, delta: f64) -> Vec<Cue> {
+        let mut pops = Vec::new();
         for i in (0..self.rockets.len()).rev() {
             let rocket = &mut self.rockets[i];
             rocket.age += delta;
@@ -200,6 +202,12 @@ impl Fireworks {
             if done {
                 self.burst(at, seed);
                 self.rockets.remove(i);
+                pops.push(Cue {
+                    sound: Sound::FireworkPop,
+                    at: Some(at),
+                    volume: -4.0,
+                    pitch: (0.9 + 0.2 * (seed % 5) as f64 / 4.0).into(),
+                });
             }
         }
         let keep = (1.0 - DRAG * delta).max(0.0);
@@ -209,6 +217,7 @@ impl Fireworks {
             spark.at = spark.at + spark.velocity * delta;
             spark.age < spark.life
         });
+        pops
     }
 
     /// Салют светится сам, ночь его не гасит.
