@@ -12,7 +12,8 @@ extends ScenarioBase
 ##    с камня с санками в руке — нет;
 ##  * трюки в полёте: на доске сальто с грэбом, на лыжах «ножницы»; товарищам по сети
 ##    трюк показывает их же процесс (время трюка по «слетел быстро — сел»);
-##  * трамплин: с края горки вверх подбрасывает; сел на склон по ходу — без урона;
+##  * трамплин: с края горки вверх подбрасывает при любом разбеге; сел на склон по ходу — без
+##    урона;
 ##    склон «лесенкой» из снежных блоков — тоже склон: посадка на ступень по ходу мягкая;
 ##  * с высоты на ровный снег и с санками больно (элитр нет — внизу не спастись).
 
@@ -311,6 +312,7 @@ func _slide_and_jump() -> void:
 	for i in land_n:
 		World.set_tile(lx0 + i, run_row - 2 + i, IDs.T.SNOW_RAMP_L)
 	_floor(lx0 + land_n, lx0 + land_n + 20, run_row - 2 + land_n)
+	_every_run(x0, top, float((jx + 2) * World.TILE))
 	stand_at_cell(Vector2i(x0 + 3, top - 1))
 	_hold(IDs.I.SLED)
 	player.hp = player.max_hp()
@@ -349,6 +351,31 @@ func _slide_and_jump() -> void:
 	if player.dead:
 		player.respawn_at(World.cell_to_world(Vector2i(x0 + 3, top - 1)))
 	_clear(Rect2i(x0 - 1, 0, 108, 37))
+
+
+## Разбег с сорока мест плато через 0,4 px: котик подъезжает к краю трамплина (lip, px) в любой фазе
+## шага. Кадры считаем сами, без ожидания.
+func _every_run(x0: int, top: int, lip: float) -> void:
+	player.set_physics_process(false)
+	hold(KEY_D)
+	var missed: Array = []
+	for id in [IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]:
+		_hold(id)
+		for start in 40:
+			stand_at_cell(Vector2i(x0 + 2, top - 1))
+			player.global_position.x += float(start) * 0.4
+			player.on_ground = true
+			var jumps: int = player.ski_jumps
+			for frame in 240:
+				player._integrate(1.0 / 60.0, false)
+				if player.global_position.x > lip + 16.0:
+					break
+			if player.ski_jumps == jumps:
+				missed.append("%s с %.1f px" % [DB.item_name(id), float(start) * 0.4])
+	release(KEY_D)
+	player.set_physics_process(true)
+	ok("трамплин подбрасывает при любом разбеге", missed.is_empty(), "не подбросил %d раз из 120: %s"
+			% [missed.size(), ", ".join(missed.slice(0, 5))])
 
 
 func _landings() -> void:
