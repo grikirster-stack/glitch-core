@@ -11,6 +11,7 @@ use mur_glitch_core::{
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
+    terrain::WIDTH,
     world::{Building, GameWorld, Notice, Slot},
     worldgen::Cell,
 };
@@ -34,7 +35,8 @@ fn main() {
         let before = failures;
         for (count, step) in case.list("steps").iter().enumerate() {
             let act = step.get("act").unwrap();
-            let kept = act.text("do", "") != "deal" && act.text("do", "") != "open";
+            // Открыли окно заново — и список в нём собран заново.
+            let kept = !matches!(act.text("do", ""), "deal" | "open" | "stuff");
             let notice = play(&mut world, act);
             if kept {
                 if !world.is_workshop() {
@@ -113,6 +115,16 @@ fn play(world: &mut GameWorld, act: &Variant) -> Option<Notice> {
             world.bag.add(&world.catalog, found);
             None
         }
+        "stuff" => {
+            let empty = world.bag.slots.iter_mut().filter(|slot| slot.is_empty());
+            empty.for_each(|slot| *slot = Stack::new(Item::GLASS, 99));
+            fill(
+                std::slice::from_mut(&mut world.hand),
+                act.get("hand").unwrap(),
+            );
+            world.open_bag(None);
+            None
+        }
         "wait" => None,
         other => panic!("неизвестное действие {other}"),
     }
@@ -131,7 +143,6 @@ fn world_line(world: &GameWorld, act: &Variant) -> Line {
 /// Раздать вещи заново.
 fn deal(world: &mut GameWorld, act: &Variant) {
     world.close_bag();
-    world.drops.list.clear();
     let &Variant::Vector2([x, y]) = act.get("hero").unwrap() else {
         panic!("место героя")
     };
@@ -217,8 +228,14 @@ fn look(
         Line::Recipe(number) => number as i32,
         Line::Free(item) => item.0.into(),
     });
+    let homes = world.homes().into_iter().map(|i| {
+        let Cell { x, y } = world.buildings[i].cell;
+        y * WIDTH as i32 + x
+    });
+    let homes = Variant::PackedInt32Array(homes.collect());
     let goal = world.goal_words(book, Item(step.int("asked", 0) as u16));
     let mut parts = vec![
+        ("homes", homes),
         ("goal", Variant::String(goal)),
         ("hand", packed(&[world.hand])),
         ("bag", packed(&world.bag.slots)),

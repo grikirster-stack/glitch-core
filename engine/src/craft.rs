@@ -2,7 +2,7 @@
 //! (scripts/ui/inventory_panel.gd, каталог мастерской — scripts/core/creative.gd).
 
 use crate::catalog::{Catalog, Item, Known, Section};
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 
 /// Разделы нужны, когда строк больше этого.
 const CROWD: usize = 10;
@@ -74,19 +74,14 @@ impl Book {
     /// Разделы над списком и сколько строк в каждом. Первый, без названия, — «Всё». Пусто, если
     /// строк мало.
     pub fn sections(&self, catalog: &Catalog) -> Vec<(Option<Section>, usize)> {
-        let mut found = Vec::new();
-        if self.lines.len() > CROWD {
-            found.push((None, self.lines.len()));
-            for section in Section::ALL {
-                // Раздел встаёт по своим рецептам, а не по тем, что показаны в нём заодно.
-                if self
-                    .lines
-                    .iter()
-                    .any(|line| line.section(catalog) == section)
-                {
-                    let count = self.listed(catalog, Some(section)).len();
-                    found.push((Some(section), count));
-                }
+        if self.lines.len() <= CROWD {
+            return Vec::new();
+        }
+        let mut found = vec![(None, self.lines.len())];
+        for section in Section::ALL {
+            let count = self.listed(catalog, Some(section)).len();
+            if count > 0 {
+                found.push((Some(section), count));
             }
         }
         found

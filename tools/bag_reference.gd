@@ -23,6 +23,7 @@ func _goals_now() -> Array:
 	return []
 """
 
+var _ops: GDScript
 var _panel: Control
 var _boxes: Array = []
 var _party := 0
@@ -32,6 +33,7 @@ var _memory: Array[int] = [0]
 
 func _run() -> void:
 	_prepare()
+	_ops = load("res://scripts/net/inv_ops.gd")
 	var script := GDScript.new()
 	script.source_code = PANEL
 	script.reload()
@@ -82,7 +84,7 @@ func _yard(seed_value: int, biome: String, creative: bool) -> PackedByteArray:
 	var middle := Vector2i(_world.W / 2, 14)
 	for i in 14:
 		var c := middle + Vector2i(_rng.randi_range(-9, 9), _rng.randi_range(-5, 5))
-		var kind: String = BOXES[_rng.randi_range(0, BOXES.size() - 1)]
+		var kind: String = BOXES[_rng.randi_range(0, BOXES.size() - 1)] if i > 0 else "Chest"
 		if not _machines.place_machine(kind, c):
 			continue
 		var box: Node = _world.machines[c]
@@ -90,8 +92,9 @@ func _yard(seed_value: int, biome: String, creative: bool) -> PackedByteArray:
 		box.permanent = _rng.randf() < 0.15
 		box.stash = kind == "Chest" and _rng.randf() < 0.2
 		if i == 0:
+			# Сундук лагеря — всегда свой, даже если его нельзя разобрать, и замочка на нём не бывает.
 			_world.camp_chest_cell = c
-			box.permanent = true
+			box.permanent = seed_value != SEEDS[0]
 		if kind == "OrderBox":
 			for k in _rng.randi_range(0, 4):
 				box.set_order(k, POOL[_rng.randi_range(0, POOL.size() - 1)])
@@ -151,7 +154,7 @@ func _move() -> Dictionary:
 	var kind := "chest" if chest != null and _rng.randf() < 0.5 else "bag"
 	var i := _rng.randi_range(0, 23 if kind == "chest" else 35)
 	var act := {"kind": kind, "i": i, "second": second}
-	match _rng.randi_range(0, 23):
+	match _rng.randi_range(0, 24):
 		0, 1, 2:
 			var box: Node = _boxes[_rng.randi_range(0, _boxes.size() - 1)] if _rng.randf() < 0.7 else null
 			if box == null:
@@ -184,6 +187,16 @@ func _move() -> Dictionary:
 			return act
 		13, 14, 15, 16:
 			return _make()
+		18:
+			# Окно закрывают, а рюкзак забит: стопке из лапы остаются сундук и земля.
+			for slot in _hero.inv.slots.size():
+				if _hero.inv.slots[slot].is_empty():
+					_hero.inv.slots[slot] = ItemStack.new(IDs.I.GLASS, 99)
+			_panel.held = _some() if second else ItemStack.new(IDs.I.RENT_SLED, 1)
+			act = {"do": "stuff", "hand": _slots([_panel.held])}
+			_panel.close()
+			_panel.open(_hero)
+			return act
 		17:
 			# Вещь прилетела в рюкзак, пока окно открыто: рецепты по ней встают в конец списка.
 			var id: int = _thing()
@@ -235,9 +248,10 @@ func _step(act: Dictionary) -> Dictionary:
 	var asked: int = POOL[_rng.randi_range(0, POOL.size() - 1)]
 	var out := {
 		"act": act,
+		"homes": PackedInt32Array(_ops.sort_homes(_hero).map(func(box: Node) -> int: return box.cell.y * _world.W + box.cell.x)),
 		"asked": asked,
 		"goal": _panel._ingredient_goal(asked),
-		"said": _panel.last_feedback if act["do"] not in ["deal", "open"] else "",
+		"said": _panel.last_feedback if act["do"] not in ["deal", "open", "stuff"] else "",
 		"hand": _slots([_panel.held]),
 		"bag": _slots(_hero.inv.slots),
 		"open": _hero.inv.open,
