@@ -221,6 +221,7 @@ func whole_game() -> bool:
 		return false
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	_cover_menu()
+	Late.draw_less(Late.COVER_FPS)
 	while not Late.awake():
 		await get_tree().process_frame
 	wait_cover.queue_free()
@@ -241,9 +242,14 @@ func _cover_menu() -> void:
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	wait_cover.add_child(words)
-	var breath: Tween = words.create_tween().set_loops()   # видно, что игра не зависла
-	breath.tween_property(words, "modulate:a", 0.4, 0.7)
-	breath.tween_property(words, "modulate:a", 1.0, 0.7)
+	# Точки прибавляются по одной: видно, что игра не зависла, а кадров хватает и четырёх в
+	# секунду (Late.COVER_FPS). Место под них занято сразу, строка не ёрзает.
+	words.text = words.text.replace("…", "...")
+	words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	var dots: Tween = words.create_tween().set_loops()
+	for shown in range(words.text.length() - 3, words.text.length() + 1):
+		dots.tween_callback(words.set_visible_characters.bind(shown))
+		dots.tween_interval(1.0 / Late.COVER_FPS)
 	wait_cover.focus_mode = Control.FOCUS_ALL
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		wait_cover.set_focus_neighbor(side, ^".")
