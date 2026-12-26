@@ -62,6 +62,26 @@ const STASH_FOREIGN: String = "Замочек вешает хозяин сунд
 const STASH_FIXED: String = "На этот сундук замочек не вешают"   # i18n: таблица
 ## Цвет своего замочка — латунь, как засов на крышке; чужой замок (сундук другого игрока) — сталь.
 const C_STASH: Color = Color("#FFC94A")
+## Замок со значками (LockSigns; ADR-018 § 3.5, решение владельца 25.12.2026, #984) — на выделенном сервере
+## вместо «сундук только хозяину»: три значка, 64 варианта, кто угадал, тот пользуется. Номер замка
+## 1…64, 0 — замка нет и сундук открыт всем, −1 — файл старше замков (NetLapse.adopt_locks). Номер знает
+## хост; хозяину и тем, кто угадал, он идёт личным кадром (NetLapse.lock_view), остальным — только «замок
+## висит» (NF_GUARD). Только у обычного сундука: ящики червя и заказа — как раньше, своего хозяина.
+var lock: int = 0
+## uid тех, кто угадал значки: им сундук открыт, пока хозяин значки не сменит.
+var solved: Array = []
+## Команды окна (InvOp.NEURON): хозяин вешает замок arg (0 — снять), гость пробует arg.
+const ACT_LOCK: int = 2
+const ACT_TRY: int = 3
+## Ответы: строки целиком, переводит тот, кто показывает.
+const LOCK_ON: String = "Замок повешен: кто угадает три значка, тот и пользуется"   # i18n: таблица
+const LOCK_OFF: String = "Замок снят: сундук открыт всем"   # i18n: таблица
+const LOCK_FOREIGN: String = "Замок вешает хозяин сундука"   # i18n: таблица
+const LOCK_FIXED: String = "На этот сундук замок со значками не вешают"   # i18n: таблица
+const LOCK_RIGHT: String = "Щёлк! Значки верные: теперь сундук открыт и для тебя"   # i18n: таблица
+const LOCK_WRONG: String = "Не подошло — попробуй другие значки"   # i18n: таблица
+const LOCK_SLOW: String = "Замок ещё щёлкает — подожди секунду"   # i18n: таблица
+const LOCK_FREE: String = "Сундук и так открыт"   # i18n: таблица
 
 
 func _init() -> void:
@@ -222,7 +242,11 @@ func _draw() -> void:
 		# Чужой сундук (хозяин в мире или нет): замок стальной и с дужкой — издали видно, что взять
 		# нельзя.
 		_draw_padlock(Vector2(0.0, -2.0))
+		if sign_lock():
+			_draw_lock_dots(C_LOCKED)
 		return
+	if sign_lock():
+		_draw_lock_dots(C_STASH)
 	if stash:
 		# Замочек хозяина: тот же замок с дужкой, но латунный — «моё, хозяйство не трогает».
 		_draw_padlock(Vector2(0.0, -2.0), C_STASH)
@@ -239,6 +263,18 @@ func _draw_padlock(at: Vector2, col: Color = C_LOCKED) -> void:
 	draw_rect(Rect2(at.x + 1.0, at.y - 3.0, 1.0, 2.0), col)
 	draw_rect(Rect2(at.x - 3.0, at.y - 1.0, 6.0, 5.0), col)
 	draw_rect(Rect2(at.x - 1.0, at.y + 1.0, 2.0, 2.0), C_FRAME)
+
+
+## Три точки под крышкой — «замок со значками»: стальные, пока не угадал, латунные — открыт для тебя.
+func _draw_lock_dots(col: Color) -> void:
+	draw_rect(Rect2(-5.0, 3.0, 10.0, 3.0), C_FRAME)
+	for i in LockSigns.PLACES:
+		draw_rect(Rect2(-4.0 + float(i) * 3.0, 4.0, 2.0, 1.0), col)
+
+
+## Висит ли на сундуке замок со значками. У клиента — по слову хоста (NF_GUARD).
+func sign_lock() -> bool:
+	return kind == "Chest" and neighbour() == null and (net_guard if Net.is_client() else lock > 0 and NetLapse.guarded(self))
 
 
 ## Сундук соседа по миру (KeeperPost, ADR-009 § 21): тот, что мир поставил справа от его
@@ -264,7 +300,7 @@ func locked_to(hero) -> bool:
 	if Net.is_client():
 		# Хозяин делит хозяйство с этим игроком (Ф2) — сундук у него на экране открыт, и пока хозяина
 		# нет в мире тоже: о друзьях клиенту говорит хост (Msg.FRIENDS, NetLapse.shares_with_me).
-		if not (net_locked or net_guard) or NetLapse.shares_with_me(owner_uid):
+		if not (net_locked or net_guard) or NetLapse.shares_with_me(owner_uid) or NetLapse.net_open.has(cell):
 			return false
 		return not owned_by(WormPets.uid_of(hero))
 	return NetLapse.locked(self, hero)
@@ -296,7 +332,8 @@ func locked_pack(pickup: bool = false) -> String:
 		# i18n: таблица
 		return "Это сундук соседа: забрать его нельзя." if pickup \
 				else "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
-	var line: String = NetLapse.locked_pack(0 if Net.is_client() else owner_uid, pickup, owner_away())
+	var line: String = NetLapse.sign_pack(0 if Net.is_client() else owner_uid) if sign_lock() and not pickup \
+			else NetLapse.locked_pack(0 if Net.is_client() else owner_uid, pickup, owner_away())
 	var soon: String = NetLapse.soon_pack(days_to_free())
 	return line if soon == "" else Tr.join([Tr.part(line), soon], " ")
 
@@ -307,6 +344,10 @@ func locked_pack(pickup: bool = false) -> String:
 func locked_hint() -> String:
 	if neighbour() != null:
 		return Tr.s("Сундук соседа: взять — только своё · [E] — открыть")
+	if sign_lock():
+		var left: String = NetLapse.soon_short(days_to_free())
+		return Tr.s("Замок: угадай три значка · [E] — открыть") if left == "" \
+				else Tr.f("Замок, {soon} · [E] — открыть", {"soon": left})
 	if not owner_away():
 		return Tr.s("Заперт: чужой сундук · [E] — открыть")
 	var soon: String = NetLapse.soon_short(days_to_free())
@@ -358,11 +399,55 @@ func set_stash(hero, on: bool) -> String:
 	return STASH_ON if on else STASH_OFF
 
 
-## Команда окна сундука от героя клиента (InvOps, InvOp.NEURON): у обычного сундука — замочек.
-## Ящики червя и заказа отвечают своими командами (их net_cmd).
+## Можно ли герою hero повесить, сменить или снять замок со значками: "" — можно, иначе ключ отказа.
+## Замок — правило выделенного сервера (NetLapse), и вешает его только хозяин обычного сундука.
+func lock_pack(hero) -> String:
+	if kind != "Chest" or permanent or cell == World.camp_chest_cell or neighbour() != null or not NetLapse.friends_on():
+		return LOCK_FIXED
+	return "" if owner_uid >= 0 and owned_by(WormPets.uid_of(hero)) else LOCK_FOREIGN
+
+
+## Повесить замок code (0 — снять) по просьбе героя hero (хост). Сменил значки — угадывать заново.
+func set_lock(hero, code: int) -> String:
+	var denied: String = lock_pack(hero)
+	if denied != "":
+		return denied
+	if code != lock:
+		lock = LockSigns.clean(code)
+		solved = []
+		queue_redraw()
+		NetLapse.publish_friends()
+	return LOCK_ON if lock > 0 else LOCK_OFF
+
+
+## Гость hero пробует значки code (хост). Подошло — сундук открыт ему, а хозяину об этом говорят.
+func try_lock(hero, code: int) -> String:
+	if not sign_lock() or not locked_to(hero):
+		return LOCK_FREE
+	var uid: int = WormPets.uid_of(hero)
+	if not NetLapse.may_try(uid):
+		return LOCK_SLOW
+	if code != lock:
+		return LOCK_WRONG
+	solved.append(uid)
+	while solved.size() > LockSigns.SOLVERS_MAX:
+		solved.pop_front()
+	queue_redraw()
+	NetLapse.tell_solved(self, hero)
+	NetLapse.publish_friends()
+	return LOCK_RIGHT
+
+
+## Команда окна сундука от героя клиента (InvOps, InvOp.NEURON): у обычного сундука — замочек и замок со
+## значками. Ящики червя и заказа отвечают своими командами (их net_cmd).
 func net_cmd(p, act: int, arg: int) -> String:
-	if act == ACT_STASH:
-		return set_stash(p, arg != 0)
+	match act:
+		ACT_STASH:
+			return set_stash(p, arg != 0)
+		ACT_LOCK:
+			return set_lock(p, arg)
+		ACT_TRY:
+			return try_lock(p, arg)
 	return ""
 
 
@@ -443,6 +528,12 @@ func save_state() -> Dictionary:
 	# Замочек — только когда висит: старый файл без ключа читается как сундук без него.
 	if stash:
 		d["stash"] = true
+	# Замок со значками. На сервере пишем и ноль: сундук без ключа — из файла старше замков, и ему хост даст
+	# замок наугад (NetLapse.adopt_locks), а с нулём хозяин сам решил, что сундук открыт всем.
+	if lock > 0 or (lock == 0 and owner_uid > 0 and NetLapse.active()):
+		d["lk"] = lock
+	if not solved.is_empty():
+		d["lw"] = solved.duplicate()
 	return d
 
 
@@ -460,6 +551,13 @@ func load_state(d: Dictionary) -> void:
 	# Ключа нет — сундук ничей, как до штампа.
 	owner_uid = int(d.get("owner_uid", -1))
 	stash = bool(d.get("stash", false))
+	lock = LockSigns.clean(int(d["lk"])) if d.get("lk") is int else -1
+	solved = []
+	var openers: Variant = d.get("lw")
+	if openers is Array:
+		for uid in openers:
+			if uid is int and uid > 0 and not solved.has(uid) and solved.size() < LockSigns.SOLVERS_MAX:
+				solved.append(uid)
 	var crop: Variant = d.get("garden_crop")
 	if crop is Dictionary and not Net.is_online() and stores_garden_crop(owner_uid):
 		for index in slots.size():

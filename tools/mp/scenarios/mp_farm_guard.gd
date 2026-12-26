@@ -61,6 +61,7 @@ func run_host() -> void:
 	hers.placed_by = anna
 	his.placed_by = boris
 	chest.owner_uid = anna
+	chest.lock = 30
 	chest.placed_by = anna
 	var mirror_item: int = MachineBase.machine_item_id("Mirror")
 	p1.inv.add(mirror_item, 1)

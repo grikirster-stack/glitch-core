@@ -2,10 +2,9 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## mp_lapse (docs/adr/0018-farmilka-calls.md, § 3.3 и § 3.5, этап С2): заброшенная ферма в
 ## сетевом мире — выделенный сервер и два игрока, часы сервера подменены.
 ##
-##  * у Ани в мире сундук с углём, пустой сундук и копилка; и пока она в мире, её сундук для
-##    Бориса заперт (решение владельца 19.12.2026, #984, п. 1; эпик #1516, Ф1): запись сети несёт
-##    «сундук хозяйский», плашка — «чужой сундук», хост отказывает с её ником, без «её нет в мире»;
-##    сама Аня из своего сундука берёт;
+##  * у Ани в мире сундук с углём, пустой сундук и копилка; на сундуках замки со значками (#984): и пока
+##    она в мире, Борису они заперты — запись сети несёт «заперт», плашка зовёт угадать значки, хост
+##    отказывает с её ником; сама Аня из своего сундука берёт. Как замок угадывают — mp_symbol_lock;
 ##  * Аня вышла: сервер запомнил час. На пятидесятый день она заходит и выходит — срок идёт
 ##    заново;
 ##  * сто первый день от первого ухода (пятьдесят первый от второго): сундук Ани заперт для
@@ -134,6 +133,8 @@ func run_host() -> void:
 	full.owner_uid = uid
 	full.receive_item(IDs.I.COAL, 5)
 	empty.owner_uid = uid
+	full.lock = 30
+	empty.lock = 31
 	pail.stamp(p0)
 	pail.put(6)
 	p0.inv.add(IDs.I.GLASS, 3)
@@ -315,11 +316,11 @@ func run_client(i: int) -> void:
 			and full.net_days == 0, "хозяйский %s, её нет %s" % [full.net_guard, full.net_locked])
 	aim(full.global_position)
 	await wait(0.4)
-	ok("c1: плашка при хозяйке — «чужой сундук»", String(UI.hud.hint_text) == "Заперт: чужой сундук · [E] — открыть",
+	ok("c1: плашка при хозяйке зовёт угадать значки", String(UI.hud.hint_text) == "Замок: угадай три значка · [E] — открыть",
 			"«%s»" % UI.hud.hint_text)
 	var first: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S1, 1)
-	ok("c1: Аня в мире — взять из её сундука всё равно нельзя: отказ хоста с её ником, без «её нет в мире»",
-			not bool(first[0]) and String(first[1]) == "Это сундук котика Аня: положить можно, взять — нет."
+	ok("c1: Аня в мире — взять из её сундука всё равно нельзя: отказ хоста с её ником",
+			not bool(first[0]) and String(first[1]) == "На сундуке котика Аня замок: угадай три значка — и он откроется."
 			and player.inv.count_of(IDs.I.COAL) == coal0, String(first[1]))
 	await barrier("open_take")
 	await barrier("v1", -1, 200.0)
@@ -334,15 +335,15 @@ func run_client(i: int) -> void:
 	aim(full.global_position)
 	await wait(0.4)
 	ok("c1: плашка у запертого сундука говорит о замке до того, как его открыли",
-			String(UI.hud.hint_text) == "Заперт: хозяина нет в мире · [E] — открыть", "«%s»" % UI.hud.hint_text)
+			String(UI.hud.hint_text) == "Замок: угадай три значка · [E] — открыть", "«%s»" % UI.hud.hint_text)
 	ok("c1: кнопки «Забрать» у запертого пустого сундука нет", empty != null and not UI.hud._can_show_pickup(empty)
 			and empty.pickup_denied() == "Хозяина этого сундука сейчас нет в мире: забрать его нельзя.",
 			empty.pickup_denied() if empty != null else "")
 	var take: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
 	ok("c1: Ани нет в мире — взять из её сундука нельзя, отказ называет хозяйку", not bool(take[0])
-			and String(take[1]) == "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет.", String(take[1]))
+			and String(take[1]) == "На сундуке котика Аня замок: угадай три значка — и он откроется.", String(take[1]))
 	var all: Array = await _send(NetCodec.InvOp.TAKE_ALL, {"cell": InvOps.cell_of(full)})
-	ok("c1: «Забрать всё» — тоже отказ", not bool(all[0]) and String(all[1]).contains("взять — нет"), String(all[1]))
+	ok("c1: «Забрать всё» — тоже отказ", not bool(all[0]) and String(all[1]).contains("угадай три значка"), String(all[1]))
 	var put: Array = await _move(full, NetCodec.Box.INV, _slot_with(IDs.I.COAL), NetCodec.Box.CHEST, 6, 1)
 	ok("c1: положить в её сундук можно", bool(put[0])
 			and await wait_until(func() -> bool: return player.inv.count_of(IDs.I.COAL) == coal0 - 1, WAIT), String(put[1]))
@@ -358,15 +359,15 @@ func run_client(i: int) -> void:
 	var opened: bool = await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest != null, WAIT)
 	release(KEY_E)
 	clear_input()
-	ok("c1: сундук открывается, строка говорит: положить можно, взять — нет", opened and await wait_until(func() -> bool:
-		return notes_with("положить можно, взять — нет") >= 1, WAIT), str(notes.slice(-3)))
+	ok("c1: сундук открывается, строка говорит про замок", opened and await wait_until(func() -> bool:
+		return notes_with("замок: угадай три значка") >= 1, WAIT), str(notes.slice(-3)))
 	# Окно знает о замке само: отказ — сразу, команда хосту не уходит.
 	var local_all: int = UI.panel.take_all()
 	var said_all: String = UI.panel.last_feedback
 	UI.panel._click_chest(0, false)
 	ok("c1: окно запертого сундука — заголовок с замком; «Забрать всё» и «взять в лапу» отказывают сразу, без хоста",
-			UI.panel._chest_locked() and UI.panel._chest_caption().contains("заперт") and local_all == 0
-			and said_all == "Хозяина этого сундука сейчас нет в мире: положить можно, взять — нет."
+			UI.panel._chest_locked() and UI.panel._chest_caption().contains("замок") and local_all == 0
+			and said_all == "На сундуке замок: угадай три значка — и он откроется."
 			and UI.panel.held.is_empty() and InvOps.pending_count() == 0,
 			"«%s» | «%s», ждёт ответа %d" % [UI.panel._chest_caption(), said_all, InvOps.pending_count()])
 	UI.panel.close()
@@ -384,7 +385,7 @@ func run_client(i: int) -> void:
 	ok("c1: раздатчик говорит, почему молчит, — подсказкой", await wait_until(func() -> bool:
 		return String(UI.hud.hint_text).begins_with("Сундук рядом заперт: он чужой"), WAIT), "«%s»" % UI.hud.hint_text)
 	ok("c1: и строкой в ленте — тому, кто его поставил", await wait_until(func() -> bool:
-		return notes_with("Раздатчик: сундук котика Аня заперт, пока его нет в мире, — из него не берёт.") >= 1, WAIT),
+		return notes_with("Раздатчик: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт.") >= 1, WAIT),
 			str(notes.slice(-3)))
 
 	# --- Хозяйство Ани работает на неё: её раздатчик бросил уголь — он лежит рядом и ждёт Аню.
@@ -423,12 +424,12 @@ func run_client(i: int) -> void:
 			and full.net_locked, "дней %d" % full.net_days)
 	aim(full.global_position)
 	await wait(0.4)
-	ok("c1: плашка и окно называют срок", String(UI.hud.hint_text) == "Заперт, через 1 день станет общим · [E] — открыть"
-			and full.locked_line() == "Хозяина этого сундука сейчас нет в мире: положить можно, взять — нет. Через 1 день он станет общим.",
+	ok("c1: плашка и окно называют срок", String(UI.hud.hint_text) == "Замок, через 1 день станет общим · [E] — открыть"
+			and full.locked_line() == "На сундуке замок: угадай три значка — и он откроется. Через 1 день он станет общим.",
 			"«%s» | «%s»" % [UI.hud.hint_text, full.locked_line()])
 	var late: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
 	ok("c1: отказ хоста — с ником хозяйки и сроком", not bool(late[0]) and String(late[1])
-			== "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет. Через 1 день он станет общим.",
+			== "На сундуке котика Аня замок: угадай три значка — и он откроется. Через 1 день он станет общим.",
 			String(late[1]))
 	await barrier("d149_done")
 

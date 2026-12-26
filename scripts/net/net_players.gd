@@ -818,6 +818,8 @@ func _on_friends(sender: int, payload: PackedByteArray) -> void:
 	for m in World.machines.values():
 		if m is Chest and is_instance_valid(m):
 			(m as Chest).queue_redraw()
+	if UI.panel != null and UI.panel.visible:
+		UI.panel.queue_redraw()   # окно сундука: замок со значками
 	if UI.pause != null and UI.pause.has_method("refresh_cats_if_open"):
 		UI.pause.refresh_cats_if_open()
 

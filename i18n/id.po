@@ -1501,6 +1501,7 @@ msgstr "bijih %d"
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
@@ -5571,6 +5572,7 @@ msgid "жёлтый"
 msgstr "kuning"
 
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 msgid "звезда"
 msgstr "bintang"
 
@@ -5625,6 +5627,7 @@ msgid "красный"
 msgstr "merah"
 
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 msgid "лапка"
 msgstr "kaki"
 
@@ -9074,6 +9077,10 @@ msgstr "pelangi"
 msgid "синих"
 msgstr "biru"
 
+#: scripts/core/lock_signs.gd
+msgid "луна"
+msgstr "bulan"
+
 #: scripts/core/passport.gd
 msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
 msgstr "Bintang di paspor: kamu membantu tetangga dunia “{title}”"
@@ -12368,6 +12375,30 @@ msgid "Это рецепт края %s из твоей книги рецепто
 msgstr "Ini resep negeri %s dari buku resepmu."
 
 #: scripts/machines/chest.gd
+msgid "Замок вешает хозяин сундука"
+msgstr "Kunci dipasang oleh pemilik peti"
+
+#: scripts/machines/chest.gd
+msgid "Замок ещё щёлкает — подожди секунду"
+msgstr "Kuncinya masih berbunyi klik — tunggu sebentar"
+
+#: scripts/machines/chest.gd
+msgid "Замок повешен: кто угадает три значка, тот и пользуется"
+msgstr "Terkunci: siapa yang menebak tiga simbol boleh memakainya"
+
+#: scripts/machines/chest.gd
+msgid "Замок снят: сундук открыт всем"
+msgstr "Kunci dilepas: peti terbuka untuk semua"
+
+#: scripts/machines/chest.gd
+msgid "Замок, {soon} · [E] — открыть"
+msgstr "Terkunci, {soon} · [E] — buka"
+
+#: scripts/machines/chest.gd
+msgid "Замок: угадай три значка · [E] — открыть"
+msgstr "Kunci: tebak tiga simbol · [E] — buka"
+
+#: scripts/machines/chest.gd
 msgid "Замочек вешает хозяин сундука"
 msgstr "Gembok dipasang oleh pemilik peti"
 
@@ -12392,12 +12423,28 @@ msgid "Заперт: чужой сундук · [E] — открыть"
 msgstr "Terkunci: bukan petimu · [E] — buka"
 
 #: scripts/machines/chest.gd
+msgid "На этот сундук замок со значками не вешают"
+msgstr "Peti ini tak bisa dipasangi kunci simbol"
+
+#: scripts/machines/chest.gd
 msgid "На этот сундук замочек не вешают"
 msgstr "Peti ini tak bisa diberi gembok"
 
 #: scripts/machines/chest.gd
+msgid "Не подошло — попробуй другие значки"
+msgstr "Belum tepat — coba simbol lain"
+
+#: scripts/machines/chest.gd
+msgid "Сундук и так открыт"
+msgstr "Peti ini sudah terbuka"
+
+#: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
 msgstr "Peti tetangga: ambil hanya milikmu · [E] — buka"
+
+#: scripts/machines/chest.gd
+msgid "Щёлк! Значки верные: теперь сундук открыт и для тебя"
+msgstr "Klik! Tepat: sekarang peti ini terbuka juga untukmu"
 
 #: scripts/machines/chest.gd
 msgid "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
@@ -15858,6 +15905,10 @@ msgid "{what} работает только с постройками своег
 msgstr "{what} hanya bekerja dengan bangunan pemiliknya selama pemiliknya tak ada di dunia. Bangunanmu di dekatnya ({where}) tak dihitung."
 
 #: scripts/net/net_lapse.gd
+msgid "{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт."
+msgstr "{what}: peti di sebelah terkunci, jadi tak mengambil apa-apa. Tebak simbolnya, nanti ia mengambil."
+
+#: scripts/net/net_lapse.gd
 msgid "{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт."
 msgstr "{what}: peti kucing {who} terkunci selama ia tak ada di dunia — tak diambil isinya."
 
@@ -15892,6 +15943,22 @@ msgstr "Kucing %s tak lagi membagi kebunnya denganmu."
 #: scripts/net/net_lapse.gd
 msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
 msgstr "Kucing %s membagi kebunnya denganmu: ambil dari peti-petinya."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s угадал значки твоего сундука! Смени их в его окне."
+msgstr "Kucing %s menebak simbol petimu! Ganti simbolnya di jendela peti."
+
+#: scripts/net/net_lapse.gd
+msgid "Кто-то угадал значки твоего сундука! Смени их в его окне."
+msgstr "Ada yang menebak simbol petimu! Ganti simbolnya di jendela peti."
+
+#: scripts/net/net_lapse.gd
+msgid "На сундуке замок: угадай три значка — и он откроется."
+msgstr "Peti ini terkunci: tebak tiga simbol dan peti terbuka."
+
+#: scripts/net/net_lapse.gd
+msgid "На сундуке котика %s замок: угадай три значка — и он откроется."
+msgstr "Peti kucing %s terkunci: tebak tiga simbol dan peti terbuka."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."
@@ -15984,6 +16051,10 @@ msgstr "Kucing itu sedang tak ada di permainan."
 #: scripts/net/net_lapse.gd
 msgid "Этот пруд доступен только хозяину и его друзьям."
 msgstr "Hanya pemilik dan teman-temannya yang boleh memakai kolam ini."
+
+#: scripts/net/net_lapse.gd
+msgid "Этот сундук открыт всем. Хочешь замок — нажми «Значки» в его окне."
+msgstr "Peti ini terbuka untuk semua. Mau dikunci? Tekan “Simbol” di jendelanya."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19279,6 +19350,14 @@ msgid " · взять — только своё"
 msgstr " · ambil hanya milikmu"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · замок"
+msgstr " · terkunci"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · замок: угадай три значка"
+msgstr " · terkunci: tebak tiga simbol"
+
+#: scripts/ui/inventory_panel.gd
 msgid " · заперт"
 msgstr " · terkunci"
 
@@ -19289,6 +19368,22 @@ msgstr " · terkunci: pemiliknya pergi"
 #: scripts/ui/inventory_panel.gd
 msgid " · заперт: чужой сундук"
 msgstr " · terkunci: bukan petimu"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · открыт всем"
+msgstr " · terbuka untuk semua"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · открыт всем: поставь значки"
+msgstr " · terbuka untuk semua: pasang simbol"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · под замком"
+msgstr " · dikunci"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · под замком со значками"
+msgstr " · dikunci dengan simbol"
 
 #: scripts/ui/inventory_panel.gd
 msgid " · положить можно, взять — только своё"
@@ -19611,6 +19706,10 @@ msgid "Закрыть рюкзак. Предмет в руке вернётся 
 msgstr "Tutup ransel. Barang di tangan kembali ke slotnya."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замок: {signs}. Скажи эти слова другу — или пусть угадывает."
+msgstr "Kunci: {signs}. Beri tahu temanmu kata-kata ini — atau biarkan ia menebak."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Замочек"
 msgstr "Gembok"
 
@@ -19619,8 +19718,16 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "Gembok terpasang: pekerja, lapak, dan roket tak menyentuh peti ini — tak mengambil, tak menaruh."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Запереть"
+msgstr "Kunci"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
 msgstr "Terkunci. Keahlian “Ransel Besar” membuka %d kotak lagi: %s."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Значки"
+msgstr "Simbol"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
@@ -19683,6 +19790,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Kurangi; di angka satu — hapus pesanan"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Метка базы"
+msgstr "Penanda"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Меткой не станет"
 msgstr "Tak bisa jadi penanda"
 
@@ -19705,6 +19816,10 @@ msgstr "Arahkan — apa ini. Klik — tumpukan ke ransel."
 #: scripts/ui/inventory_panel.gd
 msgid "Нажми на ячейку — выбери вещь"
 msgstr "Tekan slot untuk memilih barang"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Нажми — следующий значок"
+msgstr "Tekan untuk simbol berikutnya"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
@@ -19733,6 +19848,11 @@ msgstr "Hanya tumpukan utuh yang bisa ditukar: taruh dulu di slot kosong."
 #: scripts/ui/inventory_panel.gd
 msgid "Откроет: %s"
 msgstr "Membuka: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgctxt "замок сундука"
+msgid "Открыть"
+msgstr "Buka"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"
@@ -19765,6 +19885,10 @@ msgstr "Masih kosong. Gali batu dan tanah liat — resep pembakar muncul di sini
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
 msgstr "Ingat pohon asalnya — warna: {colors}. Tanam, dan tumbuh campuran pohon itu dan dirimu."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Проверено: {n}"
+msgstr "Sudah dicoba: {n}"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Пустая ячейка заказа"
@@ -19811,6 +19935,10 @@ msgid "Сделать меткой базы"
 msgstr "Jadikan penanda markas"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Сейчас сундук открыт всем. Поставь три значка — откроет его тот, кто их угадает."
+msgstr "Sekarang peti terbuka untuk semua. Pasang tiga simbol — yang menebaknya bisa membuka."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сложить"
 msgstr "Simpan"
 
@@ -19821,6 +19949,15 @@ msgstr "Simpan semua"
 #: scripts/ui/inventory_panel.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака"
 msgstr "Taruh dulu barang dari ransel di slot baris"
+
+#: scripts/ui/inventory_panel.gd
+msgctxt "замок сундука"
+msgid "Снять"
+msgstr "Lepas"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Снять замок"
+msgstr "Lepas"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"
@@ -19871,8 +20008,20 @@ msgid "Теперь можно сделать: %s"
 msgstr "Sekarang bisa dibuat: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Три места, на каждом один из четырёх значков: всего {n} варианта. Ошибка ничего не стоит."
+msgstr "Tiga tempat, masing-masing satu dari empat simbol: total {n} kemungkinan. Salah tebak tak apa-apa."
+
+#: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Tiap muatan punya angkanya sendiri: pilih muatan di baris, lalu “−” dan “+” mengubahnya"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Угадали: {who}. Сменишь значки — угадывать заново."
+msgstr "Sudah menebak: {who}. Ganti simbolnya dan mereka harus menebak lagi."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Уже было"
+msgstr "Sudah"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Хотбар остаётся в лапах."
@@ -20089,6 +20238,10 @@ msgstr "ketuk — buat"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "ketuk — tumpukan milikmu"
+
+#: scripts/ui/inventory_panel.gd
+msgid "угадай три значка — и сундук откроется"
+msgstr "tebak tiga simbol dan peti terbuka"
 
 #: scripts/ui/inventory_panel.gd
 msgid "цель"
