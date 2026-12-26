@@ -288,7 +288,7 @@ impl Scene {
         if calls {
             let way = match self.device {
                 Device::Keys => "Нажми P и выбери одно из трёх",
-                Device::Touch => "Кнопка «меню», потом «Подарок рассвета»",
+                Device::Touch => "Коснись золотой коробочки вверху",
                 Device::Gamepad => "Start, потом «Подарок рассвета»",
             };
             self.say(&format!("Подарок рассвета ждёт! {way}"));
