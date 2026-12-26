@@ -432,6 +432,8 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 		fair.dawn(day_number, dawn_skipped, heroes.any(
 				func(h) -> bool: return is_instance_valid(h) and not h.server_ghost))
 		farm_said = _farm_shifts()
+		if not dawn_skipped:
+			farm_said.append_array(Workers.dawn_guests(heroes))
 	if not dawn_skipped and not on_paper and not Net.is_online() and not creative and not in_mission() \
 			and is_instance_valid(local_player) and (yard_truce.upset or yard_truce.rested or yard_truce.traded):
 		yard_truce.next_shift()

@@ -4,6 +4,7 @@
 mod android;
 mod atlas;
 pub mod audio;
+mod meter;
 mod render;
 mod scene;
 mod text;
@@ -11,6 +12,7 @@ mod worlds;
 
 use atlas::Page;
 use audio::{Speaker, Voice};
+use meter::Meter;
 use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
@@ -18,12 +20,14 @@ use mur_glitch_core::godot::ConfigFile;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::GameWorld;
-use scene::{Gallery, Press, Scene};
+use scene::{on_clock, Gallery, Press, Scene};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Instant;
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
@@ -128,6 +132,7 @@ pub struct App {
     jump: bool,
     remainder: u32,
     notice: Option<(&'static str, u64)>,
+    meter: RefCell<Meter>,
 }
 
 impl App {
@@ -167,6 +172,7 @@ impl App {
             jump: false,
             remainder: 0,
             notice: None,
+            meter: RefCell::default(),
         })
     }
 
@@ -532,6 +538,10 @@ impl App {
         } else if let Some(scene) = &mut self.scene {
             if previous.is_some() {
                 self.touches.insert(id, Touch::Stray);
+            } else if on_clock((x, y)) {
+                let meter = self.meter.get_mut();
+                meter.shown = !meter.shown;
+                self.touches.insert(id, Touch::Blocked);
             } else if scene.touch((x, y), false) || !in_view {
                 self.touches.insert(id, Touch::Blocked);
             } else {
@@ -570,6 +580,7 @@ impl App {
         }
         self.remainder += elapsed_ms.min(250) * 60;
         if let Some(mut scene) = self.scene.take() {
+            let start = Instant::now();
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
                 scene.step(|action| self.pressed(action), self.press());
@@ -584,6 +595,7 @@ impl App {
             if dawned && self.store().is_err() {
                 self.scene.as_mut().unwrap().say("Мир не записался");
             }
+            self.meter.get_mut().stepped(elapsed_ms, start.elapsed());
             return;
         }
         let direction =
@@ -596,7 +608,13 @@ impl App {
 
     pub fn render(&self, pixels: &mut [u32]) {
         if let Some(scene) = &self.scene {
+            let start = Instant::now();
             scene.draw(pixels, |action| self.pressed(action));
+            let mut meter = self.meter.borrow_mut();
+            meter.drawn(start.elapsed());
+            if meter.shown {
+                meter.draw(&mut render::Canvas(pixels));
+            }
             return;
         }
         if let Some(page) = &self.page {
