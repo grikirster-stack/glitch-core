@@ -110,11 +110,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         Deed::Repair => Some("чинить"),
         Deed::Collect => Some("собрать"),
         Deed::Load => Some("положить волокно"),
-        Deed::Use => {
-            let building = world.building_at(target.cell);
-            let own = building.and_then(|i| farm::deed(world, i));
-            own.or(Some("нажать"))
-        }
+        Deed::Use => farm::deed(world, world.building_at(target.cell)?),
         // У растения свои слова, их знает `plant`.
         Deed::Pick | Deed::Dismantle => None,
     }

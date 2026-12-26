@@ -5,7 +5,7 @@ use mur_glitch_core::{
         balance::{BARREL_CAP, SIREN_RECHARGE, SPORE_BED_TRAY},
         Item,
     },
-    world::{FarmEvent, GameWorld, PressState, Work, RAINBOW},
+    world::{petal, FarmEvent, GameWorld, PressState, Work, RAINBOW},
 };
 
 /// Под каким лучом растёт росток, по его цвету.
@@ -64,24 +64,22 @@ pub(in crate::scene) fn status(world: &GameWorld, i: usize) -> Option<String> {
     })
 }
 
-/// Что с этой постройкой сделает клавиша E.
+/// Что с этой постройкой сделает клавиша E. `None` — только расскажет, как у неё дела.
 pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
     let held = world.bag.selected_stack().item;
-    Some(match &world.buildings[i].work {
-        Work::Barrel(_) => "набрать ведро",
-        Work::Siren(_) => "включить",
-        Work::Bud(bud) if bud.bloom != 0 => "сорвать лепестки",
-        Work::FlowerLamp(_) => "вложить лепесток",
-        Work::Dispenser(dispenser) if held == Item::FLOWER => {
-            if dispenser.gift {
-                "снять цветок"
-            } else {
-                "повязать цветок"
-            }
-        }
-        Work::Dispenser(_) => "повернуть",
-        _ => return None,
-    })
+    let has_petal = (1..=RAINBOW).any(|color| petal(color) == held);
+    match &world.buildings[i].work {
+        Work::Barrel(barrel) => (barrel.buckets() > 0).then_some("набрать ведро"),
+        Work::Siren(siren) => siren.is_ready().then_some("включить"),
+        Work::Bud(bud) => (bud.bloom != 0).then_some("сорвать лепестки"),
+        Work::FlowerLamp(_) => has_petal.then_some("вложить лепесток"),
+        Work::Dispenser(dispenser) => Some(match (held, dispenser.gift) {
+            (Item::FLOWER, true) => "снять цветок",
+            (Item::FLOWER, false) => "повязать цветок",
+            _ => "повернуть",
+        }),
+        _ => Some("нажать"),
+    }
 }
 
 /// Что постройка сделала сама.
