@@ -127,6 +127,8 @@ impl Controller {
     /// Всё, что держат сейчас, молчит до отпускания: сменился экран.
     pub fn mute_all(&mut self) {
         self.muted = self.now.buttons;
+        // L3 в атласе открывает мастерские. Бег в новый мир не переносим.
+        self.runs = false;
     }
 
     fn holds(&self, button: Button) -> bool {

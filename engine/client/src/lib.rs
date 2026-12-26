@@ -120,6 +120,7 @@ pub struct App {
     /// Открытая страница атласа.
     page: Option<Page>,
     marks: atlas::marks::Card,
+    workshop: Option<atlas::workshop::Card>,
     /// Где лежат миры этой версии и где Godot держит данные игры.
     worlds: PathBuf,
     saves: Option<PathBuf>,
@@ -192,6 +193,7 @@ impl App {
             world,
             page: None,
             marks: atlas::marks::Card::Hidden,
+            workshop: None,
             profile: worlds::profile(&worlds, None),
             worlds,
             saves: None,
@@ -277,6 +279,9 @@ impl App {
     /// «Назад» телефона: закрыть окно, в мире — поставить паузу, из атласа — к игре. `false` —
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
+        if self.workshop.take().is_some() {
+            return true;
+        }
         if self.marks.open() {
             self.marks = atlas::marks::Card::Hidden;
             return true;
@@ -391,6 +396,7 @@ impl App {
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
     fn change_screen(&mut self) {
+        self.workshop = None;
         self.marks = atlas::marks::Card::Hidden;
         self.keys.fill(false);
         self.controller.mute_all();
@@ -406,7 +412,7 @@ impl App {
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let player = worlds::player(&self.profile, self.home);
-        let (mut world, cell, from) = match &self.page {
+        let (world, cell, from) = match &self.page {
             Some(Page::New(map, _)) => {
                 let mut world = GameWorld::new(map.seed, map.biome, player);
                 world.give_kit();
@@ -422,6 +428,10 @@ impl App {
             None => return,
         };
         self.file = worlds::target(&self.worlds, from, &world);
+        self.start_world(world, cell);
+    }
+
+    fn start_world(&mut self, mut world: GameWorld, cell: Option<(i32, i32)>) {
         self.leaving = false;
         world.sower = worlds::sower(&self.profile);
         world.book = Book(self.profile.book.0 | self.book.0);
@@ -591,6 +601,10 @@ impl App {
             return;
         }
         if self.page.is_some() {
+            if self.workshop.is_some() || !self.marks.open() && action == Action::WorkshopClock {
+                self.choose_workshop(action);
+                return;
+            }
             if self.marks.open() || action == Action::Bag {
                 self.choose_marks(action);
                 return;
@@ -741,10 +755,11 @@ impl App {
         let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
         let leaned = leaned.filter(|_| menu);
         let marks = self.marks.open();
+        let workshop = self.workshop.is_some();
         for button in pressed.into_iter().chain(leaned) {
             self.push(button);
             // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
-            if self.marks.open() != marks {
+            if self.marks.open() != marks || self.workshop.is_some() != workshop {
                 break;
             }
         }
@@ -777,6 +792,7 @@ impl App {
         let Some(scene) = &mut self.scene else {
             let action = match button {
                 Button::A if self.page.is_some() => Action::Enter,
+                Button::LeftStick if self.page.is_some() => Action::WorkshopClock,
                 Button::RightStick if self.page.is_some() => Action::Bag,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
@@ -920,6 +936,10 @@ impl App {
         let (x, y) = (at.0 - left, at.1 - top);
         let in_view = STAGE.holds((x, y));
         if self.page.is_some() {
+            if !self.marks.open() && self.tap_workshop(x, y, touch.is_none() && id != SECOND) {
+                self.touches.insert(id, Touch::Blocked);
+                return;
+            }
             if let Some(action) = self
                 .marks
                 .button(x, y)
@@ -1085,6 +1105,7 @@ impl App {
             let hands = (self.home == Device::Touch, self.hides_mouse());
             atlas::draw(&mut stage, page, self.own.len(), self.refusal, hands);
             self.draw_marks(&mut stage);
+            self.draw_workshop(&mut stage);
             return;
         }
         let message = self

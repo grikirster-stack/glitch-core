@@ -1,6 +1,7 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
 pub(crate) mod marks;
 mod preview;
+pub(crate) mod workshop;
 
 use crate::render::{blend, Canvas};
 use crate::{text, worlds, HEIGHT, WIDTH};
@@ -101,13 +102,15 @@ fn sketch(world: &GameWorld) -> Terrain {
     for building in &world.buildings {
         mark(building.cell.x, building.cell.y, BUILT);
     }
-    for (i, &seen) in world.explored.iter().enumerate() {
-        if seen == 0 {
-            mark(
-                (i % terrain::WIDTH) as i32,
-                (i / terrain::WIDTH) as i32,
-                FOG,
-            );
+    if !world.is_workshop() {
+        for (i, &seen) in world.explored.iter().enumerate() {
+            if seen == 0 {
+                mark(
+                    (i % terrain::WIDTH) as i32,
+                    (i / terrain::WIDTH) as i32,
+                    FOG,
+                );
+            }
         }
     }
     let (x, y) = (
@@ -293,12 +296,13 @@ fn ink(color: Rgba) -> u32 {
 impl Canvas<'_> {
     /// Значок края, название мира и число справа.
     fn header(&mut self, page: &Page, count: usize, call: &str) {
+        marks::panel(self, workshop::OPEN, 0x735985, INK);
         if let Ok(map) = page.map() {
             let (_, accent, mark) = look(map.biome);
             for (r, color) in [(15i32, accent), (13, INK)] {
                 for dy in -r..=r {
                     let w = (r * (r + 1) - dy * dy).isqrt() * 2;
-                    self.rect(46 - w, 44 + dy * 2, 2 * w + 2, 2, color);
+                    self.rect(46 - w, 37 + dy * 2, 2 * w + 2, 2, color);
                 }
             }
             for (j, row) in mark.split(' ').enumerate() {
@@ -309,7 +313,7 @@ impl Canvas<'_> {
                         b'*' => IVORY,
                         _ => continue,
                     };
-                    self.rect(29 + i as i32 * 5, 27 + j as i32 * 5, 5, 5, color);
+                    self.rect(29 + i as i32 * 5, 20 + j as i32 * 5, 5, 5, color);
                 }
             }
             match page {

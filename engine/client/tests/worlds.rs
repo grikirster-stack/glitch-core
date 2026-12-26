@@ -181,13 +181,7 @@ fn world_of_the_godot_version_goes_on_in_a_copy() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
-    let dir = std::env::temp_dir().join(format!("mur-clock-{}", std::process::id()));
-    let saves = dir.join("app_userdata");
-    let folder = saves.join("Мур-Глитч");
-    fs::create_dir_all(&folder).unwrap();
-
+fn godot_workshop() -> Vec<u8> {
     // У слота из релиза оставляем заголовок GCSV с версией, меняем только настройки мира.
     let mut save = LegacySave::read(RELEASE).unwrap();
     let game = save.data.get_mut("game").unwrap();
@@ -197,6 +191,42 @@ fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
     let mut original = RELEASE[..8].to_vec();
     original.extend((raw.len() as u32).to_le_bytes());
     original.extend(mur_glitch_core::godot::zstd::compress(&raw));
+    original
+}
+
+#[test]
+fn workshop_slot_opens_a_godot_world_then_keeps_using_its_local_copy() {
+    let dir = std::env::temp_dir().join(format!("mur-creative-{}", std::process::id()));
+    let saves = dir.join("app_userdata");
+    let folder = saves.join("Мур-Глитч");
+    fs::create_dir_all(&folder).unwrap();
+    let original = godot_workshop();
+    let old = "save_s_Мастерская_1.sav";
+    write(&folder, old, &original, 5);
+    let copy = dir.join("worlds/s_Мастерская_1.mgw");
+    for mode in [1, 2] {
+        let mut app = App::open(&dir).unwrap().with_saves(saves.clone());
+        press(&mut app, Action::Atlas);
+        press(&mut app, Action::WorkshopClock);
+        press(&mut app, Action::Enter);
+        assert!(app.summary().starts_with("world="));
+        assert!(copy.is_file());
+        press(&mut app, Action::WorkshopClock);
+        press(&mut app, Action::Atlas);
+        let saved = decode(&fs::read(&copy).unwrap()).unwrap();
+        assert_eq!(saved.data.get("game").unwrap().int("clock_mode", -1), mode);
+        assert!(fs::read(folder.join(old)).unwrap() == original);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
+    let dir = std::env::temp_dir().join(format!("mur-clock-{}", std::process::id()));
+    let saves = dir.join("app_userdata");
+    let folder = saves.join("Мур-Глитч");
+    fs::create_dir_all(&folder).unwrap();
+    let original = godot_workshop();
     write(&folder, "save_s_Часы.sav", &original, 5);
 
     // Сначала открывается слот Godot, после перезапуска первой идёт его копия с утром.
