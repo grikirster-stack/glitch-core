@@ -8,8 +8,12 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -24,6 +28,8 @@ import java.nio.charset.StandardCharsets;
 public final class Episode extends Activity {
     private static final String TAG = "MurEpisode";
     private static final int W = 640, H = 360;
+    // Частота и размер порции звука, как в audio.rs. В порции левый и правый отсчёт по очереди.
+    private static final int RATE = 44100, BLOCK = 1024;
     private static final int PICK_FILE = 1;
     // Мир с восемью краями занимает около мегабайта. Больше этого — не наш файл.
     private static final int FILE_MAX = 64 << 20;
@@ -31,6 +37,7 @@ public final class Episode extends Activity {
 
     private static native String open(byte[] directory);
     private static native void frame(int elapsedMs, int[] pixels);
+    private static native void sound(short[] samples);
     private static native void pointer(int id, int x, int y, boolean down);
     private static native String pause();
     private static native String summary();
@@ -38,6 +45,7 @@ public final class Episode extends Activity {
     private static native boolean asksFile();
 
     private GameView game;
+    private Speaker speaker;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -143,10 +151,16 @@ public final class Episode extends Activity {
             game.last = 0;
             game.running = true;
             game.invalidate();
+            speaker = new Speaker();
+            speaker.start();
         }
     }
 
     @Override protected void onPause() {
+        if (speaker != null) {
+            speaker.on = false;
+            speaker = null;
+        }
         if (game != null) {
             game.running = false;
             String error = pause();
@@ -163,6 +177,44 @@ public final class Episode extends Activity {
     @Override protected void onStop() {
         super.onStop();
         if (game != null) Log.i(TAG, "STOP " + summary());
+    }
+
+    // Звук живёт в своём потоке: рисунок кадра его не задерживает. На паузе он замолкает.
+    private static final class Speaker extends Thread {
+        private volatile boolean on = true;
+
+        @Override public void run() {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
+            try {
+                play();
+            } catch (RuntimeException e) {
+                // Без динамиков играть можно.
+                Log.w(TAG, "Звука нет", e);
+            }
+        }
+
+        private void play() {
+            int channels = AudioFormat.CHANNEL_OUT_STEREO, bits = AudioFormat.ENCODING_PCM_16BIT;
+            int size = AudioTrack.getMinBufferSize(RATE, channels, bits);
+            AudioTrack track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
+                            .setChannelMask(channels).setEncoding(bits).build())
+                    .setBufferSizeInBytes(Math.max(size, BLOCK * 2)).build();
+            track.play();
+            short[] samples = new short[BLOCK];
+            int played = 0;
+            while (on) {
+                sound(samples);
+                // Запись ждёт, пока в очереди освободится место: она и задаёт темп.
+                int written = track.write(samples, 0, BLOCK);
+                if (written < 0) throw new IllegalStateException("AudioTrack " + written);
+                if (played < RATE && (played += written / 2) >= RATE) Log.i(TAG, "SOUND " + played);
+            }
+            track.release();
+        }
     }
 
     private final class GameView extends View {

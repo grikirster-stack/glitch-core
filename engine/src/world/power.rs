@@ -3,7 +3,7 @@
 
 use super::{
     clock::STEP, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven,
-    Phantom, Press, Siren, SporeBed,
+    Phantom, Piano, Press, Siren, SporeBed,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -79,6 +79,7 @@ pub enum Work {
     FlowerLamp(FlowerLamp),
     Dispenser(Dispenser),
     Launcher(Launcher),
+    Piano(Piano),
     Siren(Siren),
     Oven(Oven),
     Cauldron(Cauldron),
@@ -207,6 +208,7 @@ impl Work {
             Kind::FlowerLamp => Self::FlowerLamp(FlowerLamp::read(saved)),
             Kind::Dispenser => Self::Dispenser(Dispenser::read(saved)),
             Kind::Launcher => Self::Launcher(Launcher::read(saved)),
+            Kind::Piano => Self::Piano(Piano::read(saved)),
             Kind::Siren => Self::Siren(Siren::read(saved)),
             Kind::Oven => Self::Oven(Oven::read(saved)),
             Kind::Cauldron => Self::Cauldron(Cauldron::read(saved)),
@@ -272,6 +274,7 @@ impl Work {
             | Self::Plate(_)
             | Self::Sensor(_)
             | Self::Launcher(_)
+            | Self::Piano(_)
             | Self::Lamp(..) => {}
         }
     }

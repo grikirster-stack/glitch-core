@@ -111,6 +111,8 @@ def test(adb):
     offset = len(events())
     first = start()
     check("seed=31337 " in first and "blocks=0 gate=1 " in first, first)
+    # Первая секунда звука ушла в динамики.
+    wait("SOUND")
     # Берём фактическую область после поворота экрана и скрытия системных панелей.
     time.sleep(1)
     check(press(482)["gate"] == 0, "Шлюз не открылся")

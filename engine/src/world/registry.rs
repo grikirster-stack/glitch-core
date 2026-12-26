@@ -13,6 +13,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     math::Vec2,
+    sound::Sound,
     worldgen::{Cell, PlantKind},
 };
 use alloc::{vec, vec::Vec};
@@ -82,6 +83,10 @@ impl GameWorld {
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
             self.bag.spend_held();
+            self.hear(Sound::PlaceMachine, -8.0, 1.0);
+            if kind == Kind::Pylon {
+                self.raise_pylon(cell);
+            }
         }
         Ok(())
     }
@@ -109,7 +114,7 @@ impl GameWorld {
         let tall = |height| (0..height).all(|up| self.is_free(at, (0, -up)));
         let rooted = matches!(tile(1), Tile::GRASS | Tile::DIRT | Tile::MOSS);
         let fits = match kind {
-            Kind::Goal => tall(3),
+            Kind::Goal | Kind::Pylon => tall(3),
             Kind::Scoreboard => tall(4),
             Kind::Hoop => tall(4) && self.ring_fits(at, 1),
             // Цветок вырастет выше клетки.
@@ -147,20 +152,28 @@ impl GameWorld {
 
     /// Повернуть постройку или переключить её настройку на следующую.
     pub fn turn(&mut self, i: usize) -> Result<(), Denial> {
-        let building = &self.buildings[i];
-        let kind = building.kind;
+        self.check_turn(i)?;
+        self.hear_turn();
+        let Building { kind, cell, .. } = self.buildings[i];
         // Кольцо перекидывается на другую сторону щита.
         let side = i32::from(self.beams.placed()[i].dir) * 2 - 1;
-        let fits = kind != Kind::Hoop || self.ring_fits(building.cell, side);
-        if building.permanent && !building.turn_free {
-            return Err(Denial::Permanent);
-        } else if is_waiting(kind) {
-            return Err(Denial::Unready);
-        } else if !fits {
+        if kind == Kind::Hoop && !self.ring_fits(cell, side) {
             return Err(Denial::Cramped);
         }
         self.rotate(i);
         Ok(())
+    }
+
+    /// Даётся ли постройка лапам, если её крутить.
+    pub(super) fn check_turn(&self, i: usize) -> Result<(), Denial> {
+        let building = &self.buildings[i];
+        if building.permanent && !building.turn_free {
+            Err(Denial::Permanent)
+        } else if is_waiting(building.kind) {
+            Err(Denial::Unready)
+        } else {
+            Ok(())
+        }
     }
 
     /// Следующее положение без оглядки на то, чья это постройка.
@@ -213,6 +226,7 @@ impl GameWorld {
         if lens {
             self.hand_over(Stack::new(Item::LENS, 1));
         }
+        self.hear(Sound::Pickup, -10.0, 1.1);
         Ok(Taken {
             item,
             lens,
@@ -236,6 +250,7 @@ impl GameWorld {
         building.hp = (building.hp + REPAIR_PER_SCRAP).min(building.max_hp);
         building.broken = false;
         self.bag.spend_held();
+        self.hear(Sound::Place, -10.0, 1.2);
         self.rekindle(i);
         true
     }
@@ -279,6 +294,7 @@ impl GameWorld {
     pub(super) fn wreck(&mut self, i: usize, luck: f64) {
         let Building { kind, cell, .. } = self.buildings[i];
         self.remove(i, true);
+        self.hear(Sound::Break, -6.0, 0.8);
         if let Some(item) = kind.item().filter(|_| luck < SPARED) {
             self.spill(Stack::new(item, 1), beside(cell, OVER), true);
         }
@@ -306,6 +322,9 @@ impl GameWorld {
         if let Some(light) = building.work.take_light() {
             self.lights.remove(light);
         }
+        if kind == Kind::Pylon {
+            self.drop_ropes(cell);
+        }
         // Высыпанное ждёт хозяина, но не уголь огонька и не топливо снятой горелки.
         let keeps = match building.work {
             Work::Ember(_) => false,
@@ -329,8 +348,8 @@ fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
     center((x, y)).offset(right, down)
 }
 
-/// Жители, канатка, черви, взрывы и праздники придут со своими системами. До тех пор их
-/// постройки не ставят и не трогают: иначе пропало бы то, что в них лежит.
+/// Жители, черви, взрывы и праздники придут со своими системами. До тех пор их постройки
+/// не ставят и не трогают: иначе пропало бы то, что в них лежит.
 pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
@@ -346,7 +365,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Mail
             | Kind::OrderBox
             | Kind::Pail
-            | Kind::Pylon
             | Kind::RainbowCore
             | Kind::RequestBox
             | Kind::Rod

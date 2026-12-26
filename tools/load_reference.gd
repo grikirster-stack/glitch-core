@@ -36,7 +36,8 @@ const RELEASES: Array[String] = ["v0.60.0", "v0.93.4"]
 const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
-	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron"]
+	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
+	"Piano"]
 
 var _world: Node
 var _game: Node
@@ -46,6 +47,7 @@ var _machines: GDScript
 var _items: GDScript
 var _shades: GDScript
 var _hero: Node2D
+var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
 ## Микросекунды, за которые игра прожила открытые миры.
 var _spent := 0
@@ -65,9 +67,14 @@ func _prepare() -> void:
 	_threat = root.get_node("Threat")
 	_world.blind = true
 	_game.bag_limit = true   # рюкзак конечен, как в игре
+	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
 	_tame_shades()
+	# Экрана здесь нет, и на могилки смотрит котик: дальше от него их не видно и не слышно.
+	var grave: GDScript = load("res://scripts/entities/grave.gd")
+	grave.source_code = grave.source_code.replace("UI.eye()", "Game.local_player.global_position")
+	grave.reload()
 	var scene := Node2D.new()   # тени и вещи живут в сцене
 	root.add_child(scene)
 	current_scene = scene
@@ -98,6 +105,7 @@ func _enter() -> void:
 	_game.player = _hero
 	_game.local_player = _hero
 	_game.players = [_hero]
+	_ears.hero = _hero
 
 
 func _run() -> void:
@@ -809,24 +817,33 @@ func _relive() -> Array:
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
 	var life: Array = []
+	_ears.forget()
 	for second in SECONDS:
 		var actions: Array = []
 		for i in 12:
 			actions.append(_act())
 			actions.append(_tend())
+		_ears.take()
+		_world._hiss_from -= 1
 		var trace := PackedInt32Array()
 		var tosses := PackedFloat64Array()
+		var sounds: Array = []
+		var hums: Array = []
 		for frame in 60:
 			var start := Time.get_ticks_usec()
 			var before := current_scene.get_child_count()
 			_frame()
 			_spent += Time.get_ticks_usec() - start
+			sounds.append(_ears.take())
+			hums.append(_ears.hums())
 			trace.append_array(_trace())
 			for e in _fallen(before):
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 		life.append({
 			"actions": actions,
 			"trace": trace,
+			"sounds": sounds,
+			"hums": hums,
 			"tosses": tosses,
 			"clock": "%d %s %s" % [_game.day_number, _bits(_game.time_of_day), _bits(_game.game_time)],
 			"tiles": _world.tiles.duplicate(),
@@ -857,8 +874,29 @@ func _fallen(before: int) -> Array:
 	return nodes.filter(func(e: Node) -> bool: return e.get_script() == _items and e.pickup_delay > 0.3)
 
 
+## Могилки по порядку: запись целиком и где сейчас подножие.
+func _all_graves() -> String:
+	var lines: Array = []
+	for i in _world.graves.size():
+		var r: Dictionary = _world.graves[i]
+		lines.append("%d %d %s «%s» %d, %d %s %d %d %d %d, %s, %s" % [r["x"], r["y"], r["kind"], r["nick"], r["coat"], r["day"],
+				r["cause"], r["flowers"], r["life"], r["seed"], r["depth"], r.has("lift"),
+				_point(_world._grave_nodes[i].global_position)])
+	return "\n".join(lines)
+
+
+## Могилки за кадр: под одними выкопали землю, другие падают или едут над головой котика.
+func _tend_graves() -> void:
+	var standing: Array = _world._grave_nodes.duplicate()
+	_world._graves_fall()
+	if standing == _world._grave_nodes:   # новые узлы игра двигает со следующего кадра
+		for grave: Node2D in standing:
+			grave._process(FRAME)
+
+
 ## Кадр игры: World, Game, Threat, потом растения и постройки по порядку.
 func _frame() -> void:
+	_tend_graves()
 	_world._explore_tick()
 	_world._defense_tick(FRAME)
 	if _world._light_door_wait > 0.0:
@@ -884,7 +922,9 @@ func _frame() -> void:
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
 	var raid: int = _threat.last_raid_day
 	_threat.last_raid_day = _game.day_number
+	_game.scenario_mode = false   # в сценариях вентиляции в сумерках молчат
 	_threat.tick(FRAME)
+	_game.scenario_mode = true
 	_threat.last_raid_day = raid
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
@@ -892,6 +932,7 @@ func _frame() -> void:
 	for m in _world.machines.values():
 		if WORKING.has(m.kind):
 			m._process(FRAME)
+	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
 
 
 ## Случайное действие игрока. Постройка — её номер по порядку стройки.

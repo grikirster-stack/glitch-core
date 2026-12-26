@@ -146,7 +146,7 @@ impl Pen<'_> {
             (Machine::Button, ..) => self.button(open),
             (Machine::Plate, ..) => self.plate(open),
             (Machine::Sensor, ..) => self.sensor(dir, open),
-            (Machine::Piano, ..) => self.piano(dir, passed, 0.),
+            (_, Work::Piano(piano), _) => self.piano(dir, passed, piano.flash),
             (_, Work::Launcher(launcher), _) => self.launcher(launcher.rest <= 0.),
             (_, Work::Dispenser(dispenser), _) => {
                 self.dispenser(&Dispenser {

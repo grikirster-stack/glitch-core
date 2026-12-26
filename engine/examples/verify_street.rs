@@ -9,9 +9,9 @@ use mur_glitch_core::{
     canvas::{Canvas, Rect},
     math::Vec2,
     skills::Skills,
-    street::{self, Board, Fountain, Skeleton, Street, Thing, Wreck},
+    street::{self, Board, CabinLook, Fountain, Skeleton, Street, Thing, Wreck},
     terrain::Biome,
-    world::{GameWorld, Player},
+    world::{station, GameWorld, Player},
     worldgen::{Cell, World},
 };
 
@@ -63,7 +63,12 @@ fn main() {
     }
     for _ in 0..40 {
         let [x, y, to_x, to_y] = std::array::from_fn(|_| recording.i32());
-        let is_powered = recording.u8() != 0;
+        let look = CabinLook {
+            is_automatic: recording.u8() != 0,
+            is_moving: recording.u8() != 0,
+            load: recording.u8().into(),
+        };
+        let share = recording.f64();
         let (from, to) = (Cell { x, y }, Cell { x: to_x, y: to_y });
         // Игра тянет трос от опоры, которая выше и левее.
         let ends = if (y, x) < (to_y, to_x) {
@@ -71,17 +76,18 @@ fn main() {
         } else {
             (to, from)
         };
-        let name = format!("канатка {from:?} — {to:?}");
+        let name = format!("канатка {from:?} — {to:?}, {look:?}");
+        let floor = station(from).lerp(station(to), share).rounded();
         check(&mut recording, &name, &|canvas| {
             street::rope(canvas, ends.0, ends.1);
-            canvas.move_to(street::station(from));
-            street::cabin(canvas, is_powered);
+            canvas.move_to(floor);
+            street::cabin(canvas, look);
         });
         check(
             &mut recording,
             &format!("{name}, спереди"),
             &|canvas| {
-                canvas.move_to(street::station(from));
+                canvas.move_to(floor);
                 street::cabin_front(canvas);
             },
         );

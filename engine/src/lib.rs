@@ -50,6 +50,7 @@ pub mod firework;
 pub mod flora;
 pub mod fog;
 pub mod glow;
+pub mod graves;
 pub mod houses;
 pub mod machines;
 pub mod nap;
@@ -60,6 +61,9 @@ pub mod sky;
 pub mod sparks;
 pub mod street;
 pub mod view;
+
+// Звук.
+pub mod sound;
 
 // Миры и профиль из версии на Godot.
 pub mod godot;

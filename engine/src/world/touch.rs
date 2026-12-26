@@ -2,13 +2,15 @@
 //! `interact_target` и `_do_interact` из scripts/entities/player.gd, `interact` из
 //! scripts/machines.
 
-use super::{registry::is_waiting, Building, GameWorld, Picked, Taken, Work, STEP};
+use super::{registry::is_waiting, Building, Cabin, GameWorld, Picked, Taken, Work, STEP};
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
     body::{cell_of, center},
+    canvas::Rect,
     catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
+    sound::Sound,
     worldgen::Cell,
 };
 
@@ -20,6 +22,9 @@ const FILTERS: [u8; 6] = [RED, GREEN, BLUE, YELLOW, GREEN | BLUE, RED | BLUE];
 const REACH: f64 = 40.0;
 const REPAIR_REACH: f64 = 44.0;
 const BED_REACH: f64 = 26.0;
+/// Гондола и могилка стоят не по клеткам: на них показывают в такой рамке от середины гондолы
+/// и от подножия могилки (`USE_BOX`).
+const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
 /// Столько секунд держат E, чтобы разобрать постройку.
 const HOLD: f64 = 0.9;
 /// Столько секунд чинит один камень.
@@ -42,6 +47,10 @@ pub enum Deed {
     Load,
     /// Потрясти дерево или собрать то, что созрело.
     Pick,
+    /// Сесть в гондолу или выйти из неё. Это решает [`GameWorld::ride`].
+    Ride,
+    /// Прочесть надпись на могилке или положить цветок из лапы.
+    Grave,
     /// Разобрать, если держать.
     Dismantle,
 }
@@ -85,6 +94,18 @@ pub enum Reply {
     Repaired(Cell),
     Taken(Taken),
     Picked(Picked),
+    /// Могилка по её номеру в [`GameWorld::graves`]: прочли надпись, положили цветок, цветов
+    /// уже не прибавить.
+    Epitaph(usize),
+    Flowered(usize),
+    Overgrown(usize),
+    /// Клавиша X взяла могилку в лапы или поставила на новое место.
+    Lifted(usize),
+    Settled(usize),
+    /// Сюда могилку не поставить: нет земли или клетка занята.
+    Groundless,
+    /// До этого места с могилкой в лапах не дотянуться.
+    Distant,
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
 }
@@ -106,9 +127,10 @@ pub struct Key {
     used: bool,
     /// Горелка или накопитель, которым E досталась на прошлом шаге.
     last: Option<Cell>,
-    /// Постройка, которую разбирают, и сколько секунд.
+    /// Постройка, которую разбирают, сколько секунд и шёл ли отсчёт на последнем шаге.
     target: Option<Cell>,
     time: f64,
+    counts: bool,
     /// Сколько ждать следующего камня.
     rest: f64,
 }
@@ -116,13 +138,38 @@ pub struct Key {
 impl Key {
     /// Сколько уже продержали E над постройкой, которую разбирают. Единица — разобрана.
     pub fn progress(&self) -> f64 {
-        self.time / HOLD
+        if self.counts {
+            self.time / HOLD
+        } else {
+            0.0
+        }
+    }
+
+    pub(super) fn is_fresh(&self, held: bool) -> bool {
+        held && !self.held
+    }
+
+    /// Нажатие уже сработало мимо построек.
+    pub(super) fn spend(&mut self) {
+        self.used = true;
+    }
+
+    /// Шаг, на котором до построек дела нет.
+    pub(super) fn wait(&mut self, held: bool) {
+        (self.held, self.counts, self.last) = (held, false, None);
+        self.rest = (self.rest - STEP).max(0.0);
     }
 }
 
 impl GameWorld {
-    /// Кому достанется E: тому, на что показывает `aim`, а если там ничего нет — ближайшему.
+    /// Кому достанется E: гондоле рядом, потом тому, на что показывает `aim`, а если там ничего
+    /// нет — ближайшему.
     pub fn target(&self, aim: Cell) -> Option<Target> {
+        if let Some(cabin) = self.cabin_at_hand() {
+            let (x, y) = cell_of(cabin.floor().offset(0.0, -8.0));
+            let (cell, deed) = (Cell { x, y }, Deed::Ride);
+            return Some(Target { cell, deed });
+        }
         let away = self.away(aim);
         let aimed = self.building_at(aim).and_then(|i| {
             let idle = || (away < REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
@@ -146,9 +193,15 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Pick);
             Some(Target { cell, deed })
         };
+        let grave = || {
+            let i = self.grave_near(self.hero.position)?;
+            let (x, y) = cell_of(self.graves[i].at.offset(0.0, -8.0));
+            let (cell, deed) = (Cell { x, y }, Deed::Grave);
+            Some(Target { cell, deed })
+        };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
-        working.or_else(ripe).or_else(idle)
+        working.or_else(ripe).or_else(grave).or_else(idle)
     }
 
     /// Ближайшая к герою постройка, у которой нашлось дело, и расстояние до неё.
@@ -238,17 +291,35 @@ impl GameWorld {
         doors.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
-    /// Что значит правая кнопка или палец на клетке. `None` — решают лапы. Постройку, которая
+    /// Что значит правая кнопка или палец в этой точке. `None` — решают лапы. Постройку, которая
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
     /// зеркала.
-    pub fn tap(&self, cell: Cell, placing: bool) -> Option<Tap> {
+    pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
+        if self.hero.ride.is_some() {
+            return None;
+        }
+        let (x, y) = cell_of(at);
+        let cell = Cell { x, y };
         let building = self.building_at(cell);
         let turns = building.is_some_and(|i| self.buildings[i].turns());
         let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
         let held = self.catalog.item(self.bag.selected_stack().item).place;
-        let throws = placing && matches!(held, Place::Throw(_));
-        if throws || turns && (placing || mirror) {
+        let pylon = building.is_some_and(|i| self.buildings[i].kind == Kind::Pylon);
+        // Вещь в лапе сама знает, что с ней делать: звёздочку бросают, гондолу вешают.
+        let own = match held {
+            Place::Throw(_) => placing,
+            Place::Gondola => placing && pylon,
+            _ => false,
+        };
+        if own || turns && (placing || mirror) {
             return None;
+        }
+        let points = |cabin: &Cabin| {
+            let from = at - cabin.middle();
+            BOX.contains(from.x, from.y)
+        };
+        if self.cabin_at_hand().is_some_and(points) {
+            return Some(Tap::Use);
         }
         let acts = |deed: &Deed| {
             matches!(
@@ -256,7 +327,13 @@ impl GameWorld {
                 Deed::Door | Deed::Open | Deed::Collect | Deed::Load | Deed::Use
             )
         };
-        let target = self.target(cell).filter(|target| target.cell == cell);
+        let target = self.target(cell);
+        if target.is_some_and(|target| target.deed == Deed::Grave) {
+            let grave = self.grave_near(self.hero.position)?;
+            let spot = at - self.graves[grave].at;
+            return BOX.contains(spot.x, spot.y).then_some(Tap::Use);
+        }
+        let target = target.filter(|target| target.cell == cell);
         if target.is_some_and(|target| acts(&target.deed)) {
             return Some(Tap::Use);
         }
@@ -275,7 +352,7 @@ impl GameWorld {
     fn advance_key(&mut self, key: &mut Key, aim: Cell, held: bool) -> Option<Reply> {
         let fresh = held && !key.held;
         let last = key.last.take();
-        key.held = held;
+        (key.held, key.counts) = (held, false);
         key.rest = (key.rest - STEP).max(0.0);
         if !held {
             (key.used, key.time) = (false, 0.0);
@@ -296,10 +373,20 @@ impl GameWorld {
                 return Some(Reply::Repaired(cell));
             }
             _ if key.used => return None,
+            (Deed::Ride, _) => {
+                key.used = true;
+                return None;
+            }
             (Deed::Pick, _) => {
                 key.used = true;
                 let plant = self.plant_near().filter(|_| fresh)?;
+                self.hear_pick(plant);
                 return Some(Reply::Picked(self.pick_plant(plant)));
+            }
+            (Deed::Grave, _) => {
+                key.used = true;
+                let grave = self.grave_near(self.hero.position).filter(|_| fresh)?;
+                return Some(self.visit_grave(grave));
             }
             (Deed::Open, Some(i)) if self.buildings[i].kind == Kind::CatBed => {
                 key.used = true;
@@ -341,6 +428,7 @@ impl GameWorld {
         if idle {
             key.time += STEP;
         }
+        key.counts = true;
         if key.time < HOLD {
             return reply;
         }
@@ -357,6 +445,7 @@ impl GameWorld {
             _ => Tile::DOOR,
         };
         self.set_tile(cell.x, cell.y, next.0);
+        self.hear_door(cell, next);
         Reply::Switched(cell)
     }
 
@@ -367,7 +456,9 @@ impl GameWorld {
             Work::Oven(_) => self.load_oven(i),
             _ => self.load_press(i),
         };
-        reply.filter(|reply| matches!(reply, Reply::Loaded(_)))
+        let reply = reply.filter(|reply| matches!(reply, Reply::Loaded(_)))?;
+        self.hear(Sound::Place, -12.0, 1.0);
+        Some(reply)
     }
 
     /// Дать постройке то, что в лапе, или переключить её.
@@ -376,7 +467,13 @@ impl GameWorld {
         let held = self.bag.selected_stack().item;
         match kind {
             Kind::Burner => return Some(self.stoke(i)),
-            Kind::Ember if held == Item::COAL => return Some(self.add_coal(i)),
+            Kind::Ember if held == Item::COAL => {
+                let reply = self.add_coal(i);
+                if matches!(reply, Reply::Loaded(_)) {
+                    self.hear_at(cell, Sound::Craft, -12.0, 1.0);
+                }
+                return Some(reply);
+            }
             Kind::Pharos => return Some(self.tend_lighthouse(i)),
             Kind::Lever => self.flip(i),
             Kind::Button => self.press(i),
@@ -388,10 +485,19 @@ impl GameWorld {
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
             Kind::Oven => return Some(self.stock_oven(i)),
             Kind::Cauldron => return Some(self.tend_cauldron(i)),
+            Kind::Pylon => {
+                self.work_pylon(cell);
+                return None;
+            }
+            Kind::Piano => {
+                self.play_note(i);
+                return Some(Reply::Switched(cell));
+            }
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}
             _ => return Some(Reply::Foreign(cell)),
         }
+        self.hear_switch(i);
         Some(Reply::Switched(cell))
     }
 
@@ -439,6 +545,7 @@ impl GameWorld {
             burner.enabled = !burner.enabled;
             self.beams.mark_dirty();
             self.feed(i, Stack::EMPTY);
+            self.hear_switch(i);
             return Reply::Switched(cell);
         }
         if !burner.burns(held.item) {
@@ -455,6 +562,8 @@ impl GameWorld {
         let taken = self.feed(i, held);
         self.spend(taken);
         if taken > 0 || swapped.is_some() {
+            let pitch = if swapped.is_some() { 1.15 } else { 1.0 };
+            self.hear_at(cell, Sound::Craft, -12.0, pitch);
             Reply::Loaded(cell)
         } else {
             Reply::Full(cell)
@@ -498,6 +607,7 @@ impl GameWorld {
         }
         self.relight(i);
         if lens {
+            self.hear_at(cell, Sound::Craft, -8.0, 1.2);
             Reply::Loaded(cell)
         } else {
             Reply::Switched(cell)

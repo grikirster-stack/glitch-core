@@ -14,6 +14,7 @@ use crate::{
     inventory::Stack,
     math::Vec2,
     paws::{Hands, REACH},
+    sound::Sound,
     terrain::{
         tile::{AIR, DIRT, GRASS, MOSS, SAND},
         Biome,
@@ -40,11 +41,13 @@ const TIER: i32 = 3;
 const FOUNTAIN: i32 = -48;
 const POOL: (f64, f64) = (40.0, 48.0);
 
-/// Что дерево запомнит о том, кто его посадил.
+/// Что запомнят о котике дерево, которое он посадил, и его могилка.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sower {
     /// ДНК с нашивки и окраса, [`dna::of`]. Без нашивки 0.
     pub dna: i64,
+    /// Окрас, номер из вида котика.
+    pub coat: u8,
     /// Ник без пробелов по краям. Пусто — его нет.
     pub nick: String,
 }
@@ -138,7 +141,8 @@ impl GameWorld {
         let spent = same.map_or(0.0, |(_, spent)| spent) + STEP;
         let plant = &mut self.plants[number];
         let need = plant.kind.breed().chop;
-        if spent % STRIKE < STEP {
+        let struck = spent % STRIKE < STEP;
+        if struck {
             plant.shake = SWAY;
         }
         let done = spent >= need;
@@ -147,6 +151,9 @@ impl GameWorld {
         } else {
             (spent / need).clamp(0.0, 0.99)
         };
+        if struck {
+            self.hear(Sound::Mine, -12.0, 0.7..=0.9);
+        }
         self.with_land(|land, hero, _, paws, _| paws.chop(land, hero, hands.at, share));
         if !done {
             self.chopping = Some((number, spent));
@@ -281,6 +288,7 @@ impl GameWorld {
         self.bag.spend_held();
         let plant = self.plants.len() - 1;
         self.tended = Some(Tended::Sown { plant });
+        self.hear(Sound::Place, -10.0, 1.4);
         Ok(())
     }
 

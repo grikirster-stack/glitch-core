@@ -6,6 +6,7 @@ use mur_glitch_core::{
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
     math::Vec2,
+    night::Shadow,
     paws::Hands,
     skills::Skills,
     terrain::{Biome, HEIGHT, WIDTH},
@@ -153,7 +154,7 @@ fn burner_feeds_from_the_chest_beside_it_and_goes_out() {
 }
 
 #[test]
-fn door_waits_for_the_hero_to_leave() {
+fn door_waits_until_everyone_leaves() {
     let mut save = fresh();
     layer(&mut save, "tiles")[at(110, 5)] = Tile::LIGHT_DOOR.0;
     let ember = [("color", Variant::Int(1)), ("coal", Variant::Int(3))];
@@ -165,12 +166,23 @@ fn door_waits_for_the_hero_to_leave() {
     let mut world = GameWorld::open(save, PLAYER).unwrap();
     let open = |world: &GameWorld| world.cells.tile(110, 5) == Tile::LIGHT_DOOR_OPEN.0;
     assert!(open(&world));
+    // В проёме вышла тень, а теперь там ещё и котик.
+    world.beckon(Cell { x: 110, y: 5 }, Shadow::Doppel);
+    live(&mut world, 2.1);
+    assert_eq!(world.phantoms.len(), 1);
     world.hero.position = Vec2::new(110.5 * 16.0, 5.5 * 16.0);
     let lever = number(&world, Machine::Lever);
     world.flip(lever);
     live(&mut world, 1.0);
     assert!(open(&world), "дверь не прихлопнула героя");
+    let shades = std::mem::take(&mut world.phantoms);
+    live(&mut world, 1.0);
+    assert!(open(&world), "и одного его");
     world.hero.position = Vec2::new(5000.0, 300.0);
+    world.phantoms = shades;
+    live(&mut world, 1.0);
+    assert!(open(&world), "и тень");
+    world.phantoms.clear();
     live(&mut world, 0.3);
     assert!(!open(&world));
 }
@@ -448,8 +460,8 @@ fn door_opens_beside_the_hero_and_does_not_close_on_him() {
     };
     assert_eq!(press(&mut world, nowhere), None);
     world.set_tile(101, 10, Tile::DOOR.0);
-    assert_eq!(world.tap(nowhere, true), None);
-    assert_eq!(world.tap(door, true), Some(Tap::Use));
+    assert_eq!(world.tap(middle(300, 5), true), None);
+    assert_eq!(world.tap(middle(101, 10), true), Some(Tap::Use));
     assert_eq!(press(&mut world, nowhere), Some(Reply::Switched(door)));
     assert_eq!(world.touch(door, true), None, "клавишу ещё не отпустили");
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);

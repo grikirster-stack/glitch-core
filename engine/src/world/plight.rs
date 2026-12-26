@@ -13,6 +13,7 @@ use crate::{
     hero::{Keys, Nap, BURIED_RADIUS, SIZE},
     inventory::Stack,
     math::Vec2,
+    sound::Sound,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -30,7 +31,7 @@ const SACK_DELAY: f64 = 1.0;
 const BEFORE_DAWN: f64 = 0.0005;
 const OVER_DAWN: f64 = 0.001;
 
-/// Что случилось с котиком на последнем шаге. Слова и звук — дело клиента.
+/// Что случилось с котиком на последнем шаге. Слова — дело клиента.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Plight {
     /// Устал и зевает.
@@ -169,6 +170,7 @@ impl GameWorld {
         if fatigue >= FATIGUE_MAX && stands {
             self.fall_asleep(Nap::Floor);
             self.plight = Some(Plight::Collapsed);
+            self.hear(Sound::Place, -6.0, 0.55);
         }
     }
 
@@ -235,14 +237,17 @@ impl GameWorld {
             self.hero.hp = LIFE_HP.min(self.traits.max_hp);
             self.hero.invuln = LIFE_INVULN;
             self.plight = Some(Plight::Spared);
+            self.hear(Sound::Pickup, -4.0, 0.7);
             return;
         }
         self.hero.hp = 0.0;
         self.hero.velocity = Vec2::default();
+        self.hero.ride = None;
         self.paws.progress = 0.0;
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);
         self.drop_sack();
+        self.bury();
         self.plight = Some(Plight::Fell);
     }
 

@@ -19,3 +19,7 @@ jstring mur_text(JNIEnv *env, const jchar *text, jint n) {
 void mur_pixels(JNIEnv *env, jintArray dst, const jint *pixels, jint n) {
     (*env)->SetIntArrayRegion(env, dst, 0, n, pixels);
 }
+
+void mur_samples(JNIEnv *env, jshortArray dst, const jshort *samples, jint n) {
+    (*env)->SetShortArrayRegion(env, dst, 0, n, samples);
+}

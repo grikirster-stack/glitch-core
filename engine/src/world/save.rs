@@ -4,7 +4,7 @@
 //! не перенесена, проходит через файл нетронутым, а сверка сравнивает дерево с настоящей игрой.
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
-use super::{refit, GameWorld, Loot, CITY_LAYOUT};
+use super::{refit, GameWorld, Grave, Loot, CITY_LAYOUT};
 use crate::{
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
@@ -118,6 +118,9 @@ impl GameWorld {
         );
         file.set("vents", list(land.vents.iter().copied()));
         file.set("beacon_cell", land.camp);
+        let mut cable = file.take("cable");
+        self.cable.save(&mut cable);
+        file.set("cable", cable);
         if land.sky_cache.is_none() {
             // Обломок в небе исчез вместе с сундуком, рассказывать о нём нечего.
             file.set("sky", Variant::Dictionary(Dictionary::default()));
@@ -129,6 +132,7 @@ impl GameWorld {
             "vents_sealed",
             Variant::Dictionary(Dictionary(grates.collect())),
         );
+        file.set("graves", list(self.graves.iter().map(Grave::save)));
         self.ores.save(&mut file);
         file
     }
