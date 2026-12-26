@@ -773,7 +773,7 @@ fn places(world: &GameWorld) -> String {
         out.push(format!(
             "terminal {}, {}",
             cell(terminal.cell),
-            terminal.chapter
+            terminal.chapter.map_or(-1, i32::from)
         ));
     }
     out.extend(

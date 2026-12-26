@@ -1,12 +1,14 @@
 //! Журнал котика: какие страницы он прочёл и какие записки нашёл (scripts/autoload/tech.gd). Сами
 //! тексты — в [`Tales`], их даёт сид дома.
 //!
-//! Страницы читают на терминалах, записки лежат ещё и в шкатулках теней. Всё это летит с котиком
-//! в другой край.
+//! Страницы читают на терминалах, записки лежат ещё в шкатулках теней и в небесном тайнике. Всё
+//! это летит с котиком в другой край.
 
 use super::GameWorld;
 use crate::{
+    catalog::{balance::BLACK_BOX_CRYSTALS, Item},
     godot::Variant,
+    inventory::Stack,
     lore::{letter_title, note_words, Page, Tales, LETTER_COUNT, PARTS},
     terrain::Biome,
 };
@@ -164,6 +166,57 @@ impl GameWorld {
             }
         };
         self.said.push(words);
+    }
+
+    /// Шкатулки теней открываются сами, едва попадут в рюкзак: внутри кристаллы и записка.
+    pub(super) fn open_boxes(&mut self) {
+        let boxes = self.bag.count_of(Item::BLACK_BOX);
+        if boxes == 0 {
+            return;
+        }
+        self.bag.remove(Item::BLACK_BOX, boxes);
+        let tales = self.tales();
+        for _ in 0..boxes {
+            let crystals = Stack::new(Item::CRYSTAL, BLACK_BOX_CRYSTALS as u32);
+            let left = self.bag.add(&self.catalog, crystals);
+            let place = match left.count {
+                0 => "в рюкзак",
+                count if count == crystals.count => "на пол",
+                _ => "часть на пол",
+            };
+            if !left.is_empty() {
+                self.drops.toss(left, self.hero.position);
+            }
+            let (count, note) = (crystals.count, tales.next_note(self.night.rng()));
+            let words = note_words(&note);
+            self.said.push(format!(
+                "Шкатулка: +{count} кристалла ({place}). Записка: «{words}»"
+            ));
+            self.diary.keep(note);
+        }
+    }
+
+    /// В сундуке небесного тайника тоже записка. Её находят, когда открывают его впервые.
+    pub(super) fn find_sky_note(&mut self) {
+        let caches = self.land.sky_cache.iter();
+        if !caches.into_iter().any(|cache| Some(cache.chest) == self.chest) {
+            return;
+        }
+        let land = self.rest.get("world");
+        let sky = land.and_then(|land| land.get("sky"));
+        if sky.is_some_and(|sky| sky.flag("opened", false)) {
+            return;
+        }
+        let mut land = self.rest.take("world");
+        let mut sky = land.take("sky");
+        sky.set("opened", true);
+        land.set("sky", sky);
+        self.rest.set("world", land);
+        let note = self.tales().signed_note(self.land.sky_note_seed());
+        if self.diary.keep(note) {
+            let words = "Шкатулка: внутри записка для дневника (J).";
+            self.said.push(words.into());
+        }
     }
 
     /// Терминалов в краю меньше, чем не хватает кусочков: их прочли ещё до того, как в игре появились

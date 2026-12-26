@@ -187,6 +187,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         }
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
+        Deed::Read => Some("прочитать терминал (держи)"),
         Deed::Launch => rainbow::deed(world),
         Deed::Collect => Some("собрать"),
         Deed::Load | Deed::Use => {
@@ -341,8 +342,9 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -
             }
             Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
         },
-        // Ответ жителя — в облачке над ним.
+        // Ответ жителя — в облачке над ним, а что было в терминале, скажет сам мир.
         Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
+        Reply::Read(..) => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

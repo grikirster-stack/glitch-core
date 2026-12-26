@@ -757,6 +757,8 @@ impl GameWorld {
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
+        self.open_boxes();
+        self.find_sky_note();
         self.step_loot(sacks);
         self.hear_loot();
         self.move_foes(flying);

@@ -80,7 +80,11 @@ fn objects_need_the_center_of_the_pixel_and_camp_terminals_stay_hidden() {
     let mut world = meadow();
     let cell = Cell { x: 3, y: 3 };
     world.land.vents = vec![cell];
-    world.land.terminals = vec![Terminal { cell, chapter: 1 }, Terminal { cell, chapter: 2 }];
+    let read = |chapter| Terminal {
+        cell,
+        chapter: Some(chapter),
+    };
+    world.land.terminals = vec![read(1), read(2)];
     world.explored.fill(0);
     world.explored[3 * terrain::WIDTH + 3] = 1;
     assert!(!minimap::open(&world, 0, 0));

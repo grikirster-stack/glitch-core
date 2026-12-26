@@ -246,9 +246,18 @@ impl Tales {
 
     /// Записка от этого сида, какой её пишут в файл: с числами, из которых её собрали.
     pub(crate) fn signed_note(&self, seed: i64) -> String {
-        let mut rng = Rng::new(seed);
+        self.sign(seed, &mut Rng::new(seed))
+    }
+
+    /// Записка из последовательности, которая уже идёт. Её сида никто не помнит, а игре на Godot
+    /// хватает и состояния.
+    pub(crate) fn next_note(&self, rng: &mut Rng) -> String {
+        self.sign(0, rng)
+    }
+
+    fn sign(&self, seed: i64, rng: &mut Rng) -> String {
         let state = rng.state();
-        format!("{}{SOURCE}{seed}:{state}", self.note(&mut rng))
+        format!("{}{SOURCE}{seed}:{state}", self.note(rng))
     }
 
     // ------------------------------------------------------------------ ПИСЬМА

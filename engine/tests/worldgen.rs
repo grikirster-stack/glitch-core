@@ -57,7 +57,7 @@ fn stations_are_intact_and_deep() {
             assert!(near.contains(&AIR), "{place}, руина {i}");
             let desk = world.terminals[i];
             assert_eq!(world.tile(desk.cell.x, desk.cell.y), TERMINAL);
-            assert_eq!(usize::from(desk.chapter), i + 2);
+            assert_eq!(desk.chapter, Some(i as u8 + 2));
             assert!((desk.cell.x - ruin.chest.x).abs() >= 2);
         }
     }
@@ -106,7 +106,7 @@ fn camp_is_flat_and_keeps_the_starting_kit() {
             [(Item::LAMP, 3), (Item::COAL, 8), (Item::RAINBOW_CORE, 1)]
         );
         let base = &world.terminals[7..];
-        assert_eq!(base.iter().map(|t| t.chapter).collect::<Vec<_>>(), [0, 1]);
+        assert!(base.iter().map(|desk| desk.chapter).eq([Some(0), Some(1)]));
     }
 }
 

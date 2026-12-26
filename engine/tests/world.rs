@@ -355,9 +355,14 @@ fn nonsense_in_a_file_does_not_crash() {
             "sheath",
             "surface",
             "terminals",
+            "terminal_chapters",
             "vents",
+            "sky",
         ] {
             set(&mut save, "world", key, junk.clone());
+        }
+        for key in ["read_chapters", "fragments"] {
+            set(&mut save, "tech", key, junk.clone());
         }
         for key in ["time_of_day", "game_time", "plants", "flora"] {
             set(&mut save, "game", key, junk.clone());
