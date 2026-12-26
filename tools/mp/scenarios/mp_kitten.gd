@@ -147,7 +147,7 @@ func run_client(i: int) -> void:
 	var fish0: int = Profile.read_fish()
 	var bag0: int = _bag_total(player)
 	ok("c%d: герой недалеко от малыша — ему сказано, кто зовёт на помощь" % i, await wait_until(func() -> bool:
-		return note_has("Мяу-мяу! Пушок залез на крышу") and note_has("Бабушка Мурлыка зовёт на помощь"), WAIT), _notes())
+		return note_has("Мяу-мяу! Вареник залез на крышу") and note_has("Бабушка Мурлыка зовёт на помощь"), WAIT), _notes())
 
 	# --- 1. Марионетка малыша на крыше; хозяйка просит помочь.
 	var seen: bool = await wait_until(func() -> bool: return Kitten.of_owner(owner) != null, WAIT)
@@ -176,7 +176,7 @@ func run_client(i: int) -> void:
 	ok("c%d: малыш прыгнул на спину его героя — марионетка едет на нём" % i, rides,
 			"что делает %d, малыш %s, герой %s" % [k.state, str(k.global_position), str(player.global_position)])
 	ok("c%d: ему сказано, чей это малыш и куда его нести" % i, await wait_until(func() -> bool:
-		return note_has("Пушок прыгнул к тебе на спину") and note_has("Бабушка Мурлыка ждёт внизу"), WAIT), _notes())
+		return note_has("Вареник прыгнул к тебе на спину") and note_has("Бабушка Мурлыка ждёт внизу"), WAIT), _notes())
 	var stands: bool = await wait_until(func() -> bool: return player.on_ground and player.on_ledge, WAIT)
 	var height: float = cat.home.y - player.global_position.y
 	ok("c%d: герой с малышом стоит на крыше — выше подоконника" % i, stands and height >= Game.KITTEN_ROOF,
@@ -189,7 +189,7 @@ func run_client(i: int) -> void:
 	UI.hud.clear_notes()
 	await barrier("home", -1, 40.0)
 	ok("c%d: клиенту сказано, что малыш дома и сколько котят спасено" % i, await wait_until(func() -> bool:
-		return note_has("Пушок дома! Котят спасено: 1."), WAIT), _notes())
+		return note_has("Вареник дома! Котят спасено: 1."), WAIT), _notes())
 	ok("c%d: его Бабушка Мурлыка благодарит" % i, await wait_until(func() -> bool:
 		return cat.say_text == String(Village.KITTEN_THANKS[owner]), WAIT), "«%s»" % cat.say_text)
 	ok("c%d: наград нет — рыбок и вещей столько же" % i, Profile.read_fish() == fish0 and _bag_total(player) == bag0,

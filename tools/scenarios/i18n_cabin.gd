@@ -188,7 +188,7 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 	ok("кабина: «%s», «%s»" % [en.get("кабина/дверь"), en.get("кабина/пристегнулся, ждём")],
 			String(en.get("кабина/дверь", "")) == "[E] — get out of the catcopter"
 			and String(en.get("кабина/кнопка, отсчёт", "")) == "[E] — stop! Countdown: 5"
-			and String(en.get("кабина/карта", "")).begins_with("[E] — world map: where we fly")
+			and String(en.get("кабина/карта", "")).begins_with("[E] — map of Murra: where we fly")
 			and String(en.get("кабина/пристегнулся, ждём", "")) == "Buckled up! 1 of 2 aboard — waiting for: Murzik."
 			and String(en.get("кабина/датчик", "")) == "Tank: 50%. Hold: cargo for “Snow”. Fortress: 45 — Wooden Fort."
 			and String(en.get("кабина/датчик, пусто", "")).contains("Hold: empty."))
