@@ -97,10 +97,15 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ УСТАЛОСТЬ И СОН
 
+    /// Учитывать ли усталость в игре и на шкале (`Game.fatigue_on`).
+    pub fn fatigue_on(&self) -> bool {
+        self.tires && !self.is_workshop()
+    }
+
     /// Усталость копится, пока котик не спит, а во сне проходит.
     pub(super) fn tire(&mut self, sprint: bool) {
         self.doze.remind = (self.doze.remind - STEP).max(0.0);
-        let tires = self.tires;
+        let tires = self.fatigue_on();
         let hero = &mut self.hero;
         if let Some(nap) = hero.nap {
             let rate = match nap {
@@ -146,9 +151,7 @@ impl GameWorld {
                 gain += more;
             }
         }
-        if self.clock.pace == Pace::Game {
-            gain *= PLAY_FATIGUE_K;
-        }
+        gain *= PLAY_FATIGUE_K;
         if self.clock.is_night() {
             gain *= FATIGUE_NIGHT_K;
         }

@@ -113,7 +113,7 @@ use crate::{
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, Place, PlantKind, Terminal, World},
 };
-use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeSet, format, string::String, vec, vec::Vec};
 
 /// Руда, в которой «Котячья удача» находит вторую (`Player._ore_drop`).
 const ORES: [Item; 4] = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
@@ -394,6 +394,22 @@ impl GameWorld {
         world
     }
 
+    /// Мастерская на обычном холсте. Котик начинает в лагере с тем же набором, что и в игре.
+    pub fn new_workshop(seed: i64, biome: Biome, player: Player, number: usize) -> Self {
+        let mut world = Self::new(seed, biome, player);
+        world.title = format!("Мастерская {}", number.clamp(1, 3));
+        world.clock.pace = Pace::Workshop;
+        world.prepare_workshop();
+        world.give_kit();
+        world
+    }
+
+    /// В мастерской все ячейки открыты независимо от навыков котика.
+    fn prepare_workshop(&mut self) {
+        self.hero.safe = true;
+        self.bag.set_open(Inventory::SIZE);
+    }
+
     pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
         let mut world = Self::restore(save, player)?;
         world.settle_beams();
@@ -459,9 +475,11 @@ impl GameWorld {
             ..Traits::of(player.skills, world.gifts.worn)
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
-        world.hero.safe = summary.creative;
         world.doze.life_day = hero.int("life_day", -1);
         read_bag(hero, &mut world.bag);
+        if summary.creative {
+            world.prepare_workshop();
+        }
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
@@ -475,10 +493,6 @@ impl GameWorld {
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
         world.chopped = hero.int("chopped", once.into());
-        if summary.creative {
-            // В мастерской вещей сколько угодно, рюкзак открыт весь.
-            world.bag.set_open(Inventory::SIZE);
-        }
         // Из этих разделов взято не всё.
         for (key, section) in [("world", file), ("game", game)] {
             if let Some(place) = rest.get_mut(key) {
