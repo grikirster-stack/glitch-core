@@ -85,14 +85,13 @@ impl Hero {
 
     /// Снаряжение, на котором котик сейчас катится: по снегу или в полёте с разгона.
     pub(super) fn slides(&self, space: &Space, gear: Option<Item>) -> Option<&'static SkiGearRow> {
+        let (_, row) = SKI_GEAR.iter().find(|(item, _)| Some(*item) == gear)?;
         let is_sliding = if self.on_ground {
             self.is_on_snow(space)
         } else {
             self.rider.soars
         };
-        let gear = gear.filter(|_| is_sliding)?;
-        let (_, row) = SKI_GEAR.iter().find(|(item, _)| *item == gear)?;
-        Some(row)
+        is_sliding.then_some(row)
     }
 
     fn drift(&mut self, to: f64, step: f64) {

@@ -8,7 +8,8 @@ use mur_glitch_core::{
         Item, Machine, Tile,
     },
     godot::Variant,
-    hero::{Keys, SPEED},
+    hero::{Hero, Keys, SPEED},
+    houses::Ledges,
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -225,6 +226,45 @@ fn slope_ahead_is_soft_and_flat_snow_is_not() {
     assert!(!drop(&flat, Item::SLED), "ровный снег");
     assert!(!drop(&up, Item::SLED), "склон навстречу");
     assert!(!drop(&ramp, Item::STONE), "без снаряжения");
+}
+
+#[test]
+fn snowy_roof_is_a_slope_too() {
+    let mut world = GameWorld::new(31337, Biome::Snow, PLAYER);
+    let ledges = Ledges::of(&world.land);
+    let roofs = ledges.iter().flat_map(|house| &house.list);
+    let ridge = |line: &[Vec2]| (line.len() == 3).then(|| (line[0], line[1], line[2]));
+    let mut roofs = roofs.filter(|ledge| ledge.snowy);
+    let (left, top, right) = roofs.find_map(|ledge| ridge(&ledge.line)).unwrap();
+    hold(&mut world, Item::SLED);
+    // Соскользнул с конька и слетел со свеса на санках.
+    world.hero.position = top.offset(3., -11.5);
+    until(&mut world, NOTHING, |world| {
+        world.hero.gear.is_some() && speed(world) > 40.
+    });
+    assert_eq!(world.hero.snowy_roof().map(|slope| slope > 0.), Some(true));
+    // «Вниз» здесь — тормоз, а не прыжок с уступа.
+    let brakes = Keys {
+        right: true,
+        ..BRAKE
+    };
+    for _ in 0..20 {
+        play(&mut world, brakes);
+        assert!(world.hero.ledge.is_some());
+    }
+    until(&mut world, NOTHING, |world| world.hero.ledge.is_none());
+    assert!(world.hero.position.x() > right.x() && world.hero.gear.is_some());
+
+    // Упал с неба на скат по ходу — мягко, навстречу — больно. Пока падает, пролетает вперёд
+    // шесть клеток.
+    let high = (FALL_SAFE_TILES + 4.) * 16.;
+    for (x, is_soft) in [(top.x() + 25., true), (left.x() + 30., false)] {
+        world.hero = Hero::new(Vec2::new(x - 100., top.y() - high));
+        until(&mut world, PUSH, |world| world.hero.on_ground);
+        assert!(world.hero.ledge.is_some_and(|ledge| ledge.is_snowy));
+        assert_eq!(world.hero.feats.eased.is_some(), is_soft);
+        assert_eq!(world.hero.hp == world.traits.max_hp, is_soft);
+    }
 }
 
 /// События этой смены в хронике мира.
