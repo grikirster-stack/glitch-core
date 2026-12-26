@@ -5,11 +5,14 @@ use super::hidden::HALF;
 use super::house::{House, Kind};
 use super::village::Lot;
 use super::{clamp, Cell, Sign, World, CAMP, H, SEA, W};
+use crate::hash;
 use crate::rng::Rng;
 use crate::terrain::{tile::*, Biome, WIDTH};
 use alloc::{string::ToString, vec, vec::Vec};
 
 const SALT: i64 = 0x4349_5459;
+/// Жребий, кто из горожан стоит на балкончике.
+const BALCONY_SALT: i64 = 0x4241_4c43;
 /// Полуширина площади. От её краёв начинаются кварталы.
 const SQUARE: i32 = 20;
 /// Город не подходит к краю карты ближе.
@@ -39,9 +42,22 @@ pub struct City {
     pub bakery: Option<usize>,
     pub hall: Option<usize>,
     pub cable: Option<Cable>,
+    pub strolls: Vec<Stroll>,
     /// Выровненные под улицу столбцы.
     leveled: Vec<bool>,
     lamp_posts: Vec<i32>,
+}
+
+/// Где гуляет горожанин: вдоль своего квартала или по балкончику.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stroll {
+    /// Которая это вещь на улицах города. От неё вид котика и его случай.
+    pub number: i64,
+    /// Края прогулки и середина тела, пиксели мира.
+    pub walk: (f64, f64),
+    pub y: f64,
+    /// Номер дома и угол балкончика от угла этого дома.
+    pub balcony: Option<(usize, (f32, f32))>,
 }
 
 /// План канатки. Построит её конец генерации, когда небо над городом готово.
@@ -114,6 +130,7 @@ impl World {
             bakery: None,
             hall: None,
             cable: None,
+            strolls: Vec::new(),
             leveled: vec![false; WIDTH],
             lamp_posts: Vec::new(),
         };
@@ -192,6 +209,7 @@ impl World {
             }
         }
         self.sort_shops();
+        self.climb_balconies(&mut city);
         city.cable = self.plan_cable(&city, dir, to_village);
         self.city = Some(city);
     }
@@ -300,6 +318,13 @@ impl World {
                 });
                 count += 1;
             }
+            let side = |x: i32| f64::from(x * 16);
+            city.strolls.push(Stroll {
+                number: self.street_things(city),
+                walk: (side(from) + 12.0, side(to) - 12.0),
+                y: side(floor) - 11.0,
+                balcony: None,
+            });
             let post = if run.dir > 0 { alley } else { alley + gap - 1 };
             if !fits || !(3..W - 3).contains(&post) {
                 continue;
@@ -395,6 +420,39 @@ impl World {
         shops.sort_unstable();
         for (k, (_, _, i)) in shops.into_iter().enumerate() {
             self.houses[i].house.awning = Some([2, 0, 1, 3][k % 4]);
+        }
+    }
+
+    /// Сколько вещей уже стоит на улицах (`village_decor`): фонари, фонтан, вывеска пекарни
+    /// и сами горожане.
+    fn street_things(&self, city: &City) -> i64 {
+        let single = [self.village.is_some(), city.bakery.is_some()];
+        let single = single.into_iter().filter(|&stands| stands).count();
+        (self.lamps.len() + single + city.strolls.len()) as i64
+    }
+
+    /// В домах с балкончиком горожанин чаще всего стоит на одном из них. Жребий тянет чертёж
+    /// дома, поэтому прохожие и фонари от него не сдвигаются.
+    fn climb_balconies(&self, city: &mut City) {
+        for (i, Lot { cell, house }) in self.houses.iter().enumerate() {
+            if house.kind != Kind::Town || house.balconies.is_empty() {
+                continue;
+            }
+            let seed = i64::from(hash::text(&house.signature())) ^ BALCONY_SALT;
+            let mut rng = Rng::new(seed);
+            if !rng.chance(0.6) {
+                continue;
+            }
+            let last = house.balconies.len() as i32 - 1;
+            let corner = house.balconies[rng.int(0, last) as usize];
+            let left = f64::from((cell.x * 16) as f32 + corner.0);
+            let top = f64::from((cell.y * 16) as f32 + corner.1);
+            city.strolls.push(Stroll {
+                number: self.street_things(city),
+                walk: (left + 7.0, left + 27.0),
+                y: top - 4.0,
+                balcony: Some((i, corner)),
+            });
         }
     }
 

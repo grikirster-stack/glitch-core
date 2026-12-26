@@ -1,0 +1,313 @@
+//! Жители Мурграда и горожане в кадре: сами котики, а над головой — имя, метка о задании и
+//! облачко реплики (`_draw` из scripts/entities/village_cat.gd и city_cat.gd,
+//! scripts/ui/speech_bubble.gd).
+use super::{words, Scene};
+use crate::text;
+use mur_glitch_core::{
+    canvas::{Canvas, Rect},
+    cat::{self, Mood, Outfit, Pose},
+    catalog::Rgba,
+    math::Vec2,
+    world::{Mark, Speech, Villager, Walker, NPCS},
+};
+
+/// Котик со всем, что над ним нарисовано, не выходит за эту рамку.
+const REACH: Rect = Rect::new(-150., -170., 300., 190.);
+/// Низ букв имени над головой. Метка и облачко стоят выше.
+const NAME: i32 = -26;
+/// Облачко горожанина, у которого имени нет.
+const PASSERBY: i32 = -28;
+/// Букв в строке облачка.
+const COLUMNS: usize = 26;
+const CITY_COLUMNS: usize = 22;
+/// Секунд, за которые облачко вырастает и гаснет.
+const GROW: f64 = 0.2;
+const FADE: f64 = 0.4;
+/// Ближе стольких точек к краю кадра облачко не подходит.
+const MARGIN: f32 = 2.;
+
+const DARK: Rgba = Rgba::rgb(0.13, 0.10, 0.13);
+const CREAM: Rgba = Rgba::rgb(1., 0.95, 0.8);
+const EDGE: Rgba = Rgba::rgb(0.16, 0.12, 0.16);
+const PAPER: Rgba = Rgba::rgb(1., 0.97, 0.9);
+const INK: Rgba = Rgba::rgb(0.2, 0.14, 0.18);
+const QUEST: Rgba = Rgba::opaque(0xFFE27A);
+const READY: Rgba = Rgba::opaque(0x8CF08C);
+
+impl Scene {
+    /// Все, кто сейчас на улице и виден в кадре.
+    pub(super) fn draw_folk(&self, sketch: &mut Canvas, frame: Rect) {
+        let world = &self.world;
+        let outfit = Outfit::of(world.land.biome);
+        let seen = |walker: &Walker| REACH.moved(walker.at).intersects(frame);
+        let villagers = world.villagers.iter().enumerate();
+        let villagers = villagers.filter(|(_, villager)| seen(&villager.body));
+        let citizens = world.citizens.iter();
+        let citizens = citizens.filter(|citizen| citizen.outside && seen(&citizen.body));
+        for (_, villager) in villagers.clone() {
+            draw_cat(sketch, &villager.body, &outfit);
+        }
+        for citizen in citizens {
+            draw_cat(sketch, &citizen.body, &outfit);
+            if let Some((house, (x, y))) = citizen.balcony {
+                // Перила — перед котиком, лапки видно сквозь них.
+                let cell = world.land.houses[house].cell;
+                let corner = Vec2::new((cell.x * 16).into(), (cell.y * 16).into());
+                sketch.move_to(corner.offset(x.round().into(), y.round().into()));
+                self.sights.street.draw_rail(sketch, house);
+            }
+        }
+        let named = world.named_villager();
+        for (npc, Villager { body, mark, .. }) in villagers {
+            sketch.move_to(body.at);
+            if named == Some(npc) {
+                draw_name(sketch, NPCS[npc].name);
+            }
+            if body.speech.is_none() {
+                draw_mark(sketch, *mark, above(named == Some(npc)), body.breath);
+            }
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Облачка с репликами. В игре те же слова повторяет лента, а здесь прочесть их больше негде,
+    /// поэтому облачко светлое и ночью.
+    pub(super) fn draw_speech(&self, sketch: &mut Canvas, frame: Rect) {
+        let world = &self.world;
+        let named = world.named_villager();
+        let villagers = world.villagers.iter().enumerate().map(|(npc, villager)| {
+            let low = above(named == Some(npc)) - 2;
+            (&villager.body, COLUMNS, low)
+        });
+        let citizens = world.citizens.iter().filter(|citizen| citizen.outside);
+        let citizens = citizens.map(|citizen| (&citizen.body, CITY_COLUMNS, PASSERBY));
+        for (Walker { at, speech, .. }, columns, low) in villagers.chain(citizens) {
+            let Some(speech) = speech else { continue };
+            if REACH.moved(*at).intersects(frame) {
+                sketch.move_to(*at);
+                Bubble::new(speech, columns, low).draw(sketch, *at, frame);
+            }
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Плашка: с кем поговорит клавиша E.
+    pub(super) fn talk_words(&self) -> Option<String> {
+        let name = NPCS[self.companion()?].name;
+        Some(words::talk(name))
+    }
+}
+
+/// Где над головой кончается подпись и начинается метка или облачко.
+fn above(is_named: bool) -> i32 {
+    if is_named {
+        NAME - 12
+    } else {
+        NAME
+    }
+}
+
+fn draw_cat(sketch: &mut Canvas, walker: &Walker, outfit: &Outfit) {
+    let pose = Pose {
+        facing: walker.facing,
+        walk: walker.stride,
+        breath: walker.breath,
+        speed: if walker.stride > 0. { 1. } else { 0. },
+        air: false,
+        work: false,
+        crouch: false,
+    };
+    sketch.move_to(walker.at);
+    cat::draw(sketch, walker.look, &pose, &Mood::default(), outfit);
+}
+
+fn draw_name(sketch: &mut Canvas, name: &str) {
+    let wide = text::width(name, 1);
+    let left = -wide / 2;
+    let plate = Rect::new((left - 2) as f32, (NAME - 9) as f32, (wide + 3) as f32, 11.);
+    sketch.rect(plate, DARK.alpha(0.75));
+    text::write(sketch, (left, NAME - 7), name, CREAM);
+}
+
+/// Метка о задании: «!» — есть задание, «?» — хватит, чтобы сдать, «…» — часть уже принесли.
+/// Точка рисунка — две точки мира, тёмная кайма видна и на светлом небе.
+fn draw_mark(sketch: &mut Canvas, mark: Mark, low: i32, breath: f64) {
+    const SIDE: i32 = 5;
+    let (color, rows): (_, [u8; SIDE as usize]) = match mark {
+        Mark::Asks => (QUEST, [4, 4, 4, 0, 4]),
+        Mark::Ready => (READY, [12, 2, 4, 0, 4]),
+        Mark::Started => (QUEST, [0, 0, 0, 0, 21]),
+    };
+    let low = low + (breath * 3.).sin().round() as i32;
+    let (left, top) = (-SIDE, low - 2 * SIDE);
+    let mut print = |(dx, dy): (i32, i32), ink| {
+        for (row, bits) in (0..).zip(rows) {
+            for column in (0..SIDE).filter(|column| bits >> (SIDE - 1 - column) & 1 == 1) {
+                let (x, y) = (left + 2 * column + dx, top + 2 * row + dy);
+                sketch.rect(Rect::new(x as f32, y as f32, 2., 2.), ink);
+            }
+        }
+    };
+    for side in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+        print(side, DARK);
+    }
+    print((0, 0), color);
+}
+
+/// Облачко реплики: светлая плашка с хвостиком вниз, к говорящему.
+struct Bubble {
+    lines: Vec<String>,
+    /// Низ плашки.
+    low: i32,
+    /// Доля роста и непрозрачность.
+    grown: f64,
+    alpha: f64,
+}
+
+impl Bubble {
+    const ROW: i32 = 9;
+
+    fn new(speech: &Speech, columns: usize, low: i32) -> Self {
+        Self {
+            lines: text::wrap(&speech.text, columns),
+            low,
+            grown: speech.age / GROW,
+            alpha: (speech.left / FADE).clamp(0., 1.),
+        }
+    }
+
+    /// Рисует облачко над котиком в `at`. У края кадра оно сдвигается внутрь, а хвостик остаётся.
+    fn draw(&self, sketch: &mut Canvas, at: Vec2, frame: Rect) {
+        let longest = self.lines.iter().map(|line| text::width(line, 1)).max();
+        let wide = (longest.unwrap_or(0) + 5) as f32;
+        let tall = (Self::ROW * self.lines.len() as i32 + 4) as f32;
+        let low = self.low as f32;
+        let most = (wide * 0.5 - 4.).max(0.);
+        let (left, right) = (at.x - wide * 0.5, at.x + wide * 0.5);
+        let over = (frame.x + MARGIN - left).max(0.) - (right - frame.right() + MARGIN).max(0.);
+        let shift = over.round().clamp(-most, most);
+        // Растёт из хвостика с небольшим перелётом, низ стоит на месте.
+        let k = (self.grown.min(1.) - 1.) as f32;
+        let share = 0.3 + 0.7 * (1. + 2.7 * k * k * k + 1.7 * k * k);
+        let (w, h) = ((wide * share).round(), (tall * share).round());
+        let x = (shift * share - w * 0.5).round();
+        let paper = Rect::new(x, low - h, w, h);
+        sketch.rect(paper.grow(1.), EDGE.alpha(self.alpha));
+        sketch.rect(paper, PAPER.alpha(self.alpha));
+        sketch.rect(Rect::new(-1., low, 3., 2.), PAPER.alpha(self.alpha));
+        if self.grown < 0.8 {
+            return;
+        }
+        let left = (shift - wide * 0.5).round() as i32 + 3;
+        let top = self.low - tall as i32 + 3;
+        for (row, line) in (0..).zip(&self.lines) {
+            let place = (left, top + Self::ROW * row);
+            text::write(sketch, place, line, INK.alpha(self.alpha));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::{Gallery, Press},
+        *,
+    };
+    use crate::{worlds, Action};
+    use mur_glitch_core::{
+        canvas::Draw, cat::Look, catalog::Item, godot::ConfigFile, inventory::Stack,
+        profile::Profile, terrain::Biome, world::GameWorld,
+    };
+    use std::rc::Rc;
+
+    const ELDER: usize = 0;
+    const GARDENER: usize = 3;
+
+    /// Котик рядом с жителем Мурграда.
+    fn visit(npc: usize) -> Scene {
+        let player = worlds::player(&Profile::read(&ConfigFile::default()));
+        let mut world = GameWorld::new(31337, Biome::Meadow, player);
+        world.hero.position = world.villagers[npc].home.offset(-26., 0.);
+        let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), None);
+        live(&mut scene, 0.5);
+        scene
+    }
+
+    fn live(scene: &mut Scene, seconds: f64) {
+        for _ in 0..(seconds * 60.) as usize {
+            scene.step(|_| false, Press::default());
+        }
+    }
+
+    fn ask(scene: &mut Scene) {
+        scene.step(|action| action == Action::Use, Press::default());
+    }
+
+    /// Плашка облачка, если его видно.
+    fn paper(list: &[Draw]) -> Option<Rect> {
+        list.iter().find_map(|draw| match draw {
+            Draw::Rect(rect, color) if *color == PAPER && rect.w > 10. => Some(*rect),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn a_villager_answers_in_a_bubble_over_his_head() {
+        let mut scene = visit(ELDER);
+        let plate = scene.plate_words().map(|(lines, _)| lines.join(" "));
+        assert_eq!(plate.as_deref(), Some("Бабушка Мурлыка. E - поговорить"));
+        let place = scene.world.villagers[ELDER].body.at;
+        assert_eq!(scene.plate_deed(), Some(place));
+        let bubble = |scene: &mut Scene| {
+            scene.settle();
+            paper(&scene.sketch.list)
+        };
+        assert_eq!(bubble(&mut scene), None);
+        ask(&mut scene);
+        assert!(scene.notice.0.is_empty() && !scene.touched);
+        let sprout = bubble(&mut scene).unwrap();
+        live(&mut scene, 0.5);
+        let grown = bubble(&mut scene).unwrap();
+        assert!(sprout.w < grown.w && sprout.bottom() == grown.bottom());
+        assert!(
+            grown.bottom() < place.y + NAME as f32,
+            "имя под облачком видно"
+        );
+        live(&mut scene, 7.);
+        assert_eq!(bubble(&mut scene), None);
+    }
+
+    #[test]
+    fn a_bubble_does_not_leave_the_frame() {
+        let speech = Speech {
+            text: "Мур! С балкона весь город видно.".into(),
+            age: 1.,
+            left: 1.,
+        };
+        let frame = Rect::new(1000., 500., 640., 360.);
+        for x in [1012., 1300., 1628.] {
+            let (mut sketch, at) = (Canvas::default(), Vec2::new(x, 700.));
+            sketch.move_to(at);
+            Bubble::new(&speech, CITY_COLUMNS, PASSERBY).draw(&mut sketch, at, frame);
+            let paper = paper(&sketch.list).unwrap();
+            assert!(
+                paper.x > frame.x && paper.right() < frame.right(),
+                "{x}: {paper:?}"
+            );
+            assert!(
+                paper.x < at.x - 3. && paper.right() > at.x + 3.,
+                "хвостик под плашкой"
+            );
+        }
+    }
+
+    #[test]
+    fn news_of_the_first_quest_come_one_after_another() {
+        let mut scene = visit(GARDENER);
+        scene.world.bag.slots[4] = Stack::new(Item::FLOWER, 5);
+        ask(&mut scene);
+        assert!(scene.notice.0.starts_with("Мятка дарит росток света!") && scene.touched);
+        live(&mut scene, 5.);
+        assert_eq!(scene.notice.0, words::WELCOMED);
+    }
+}

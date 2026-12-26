@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod bag;
 mod climb;
+mod folk;
 mod hud;
 mod light;
 mod paint;
@@ -12,7 +13,7 @@ mod street;
 mod tests;
 mod words;
 
-use crate::{atlas, Action, HEIGHT, PHONE, TAP, WIDTH};
+use crate::{atlas, text, Action, HEIGHT, PHONE, TAP, WIDTH};
 use bag::Window;
 use climb::Climb;
 use mur_glitch_core::{
@@ -304,6 +305,21 @@ impl Scene {
         self.world.plant_near().filter(|_| picks)
     }
 
+    /// Житель, с которым заговорит клавиша E.
+    fn companion(&self) -> Option<usize> {
+        let talks = self.target()?.deed == Deed::Talk;
+        self.world.named_villager().filter(|_| talks)
+    }
+
+    /// Куда нажать клавишей E, если игрок тронул плашку. `None` — она не про E.
+    fn plate_deed(&self) -> Option<Vec2> {
+        if let Some(npc) = self.companion() {
+            return Some(self.world.villagers[npc].body.at);
+        }
+        let plant = self.pickable().filter(|_| self.pointed().is_none())?;
+        Some(self.world.plants[plant].root.offset(0., -8.))
+    }
+
     /// Кнопка, которую нажали один раз.
     pub fn choose(&mut self, action: Action) {
         match action {
@@ -362,12 +378,9 @@ impl Scene {
     /// место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая её копает.
     pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
         if PHONE && self.on_plate(at) {
-            match self.pickable().filter(|_| self.pointed().is_none()) {
-                // Плашка растения — та же клавиша E, прицел у ствола.
-                Some(plant) => {
-                    let trunk = self.world.plants[plant].root.offset(0., -8.);
-                    self.tapped = (trunk, TAP);
-                }
+            // Плашка жителя и растения — та же клавиша E, остальные забирают вещь.
+            match self.plate_deed() {
+                Some(at) => self.tapped = (at, TAP),
                 None => self.take = true,
             }
             return true;
@@ -490,7 +503,7 @@ impl Scene {
 
     pub fn say(&mut self, text: &str) {
         // Длиннее одного ряда — и висит дольше.
-        let extra = text.chars().count().saturating_sub(45);
+        let extra = text.chars().count().saturating_sub(text::LETTERS);
         self.notice = (text.to_owned(), 1.8 + 0.05 * extra as f64);
     }
 
@@ -573,9 +586,12 @@ impl Scene {
             self.read_input(held, press)
         };
         let (seen, hp, book) = (self.world.bag.seen, self.world.hero.hp, self.world.book);
+        // Просто поболтать с жителем — ещё не изменить мир.
+        let village = |world: &GameWorld| (world.favors, world.lock_quest, world.secret);
+        let before = village(&self.world);
         self.world.play(input);
         self.cues.append(&mut self.world.ear.cues);
-        self.touched |= self.has_changed();
+        self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);
         self.sparks.step(&self.world, self.frame());
         self.fog.step(&self.world, STEP);
@@ -597,9 +613,15 @@ impl Scene {
         if let Some(words) = self.news() {
             self.say(&words);
         }
-        if let Some(Reply::Epitaph(i)) = self.world.reply {
-            let epitaph = self.world.graves[i].epitaph();
-            self.announce(epitaph[2..].join(" "));
+        match self.world.reply {
+            Some(Reply::Epitaph(i)) => {
+                let epitaph = self.world.graves[i].epitaph();
+                self.announce(epitaph[2..].join(" "));
+            }
+            Some(Reply::Talked(talk)) if talk.welcomed => {
+                self.announce(words::WELCOMED.into());
+            }
+            _ => {}
         }
         self.live_through();
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));

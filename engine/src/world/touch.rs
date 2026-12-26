@@ -2,7 +2,7 @@
 //! `interact_target` и `_do_interact` из scripts/entities/player.gd, `interact` из
 //! scripts/machines.
 
-use super::{registry::is_waiting, Building, GameWorld, Picked, Taken, Work, STEP};
+use super::{registry::is_waiting, Building, GameWorld, Picked, Taken, Talk, Work, STEP};
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
     body::{cell_of, center},
@@ -46,6 +46,8 @@ pub enum Deed {
     Pick,
     /// Прочесть надпись на могилке или положить цветок из лапы.
     Grave,
+    /// Поговорить с жителем, отдать то, что он просил.
+    Talk,
     /// Разобрать, если держать.
     Dismantle,
 }
@@ -101,6 +103,8 @@ pub enum Reply {
     Groundless,
     /// До этого места с могилкой в лапах не дотянуться.
     Distant,
+    /// Житель ответил.
+    Talked(Talk),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
 }
@@ -152,6 +156,11 @@ impl GameWorld {
         let aimed = aimed.or((self.is_door(aim) && away <= REACH).then_some(Deed::Door));
         if let Some(deed) = aimed {
             return Some(Target { cell: aim, deed });
+        }
+        if let Some(npc) = self.talker() {
+            let (x, y) = cell_of(self.villagers[npc].body.at);
+            let (cell, deed) = (Cell { x, y }, Deed::Talk);
+            return Some(Target { cell, deed });
         }
         let working = self.nearest(|i, away| self.deed(i, away));
         let door = self.nearest_door().filter(|&(away, door)| {
@@ -269,7 +278,7 @@ impl GameWorld {
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
     /// зеркала.
     pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
-        /// Могилка стоит не по клеткам: на неё показывают в такой рамке от подножия.
+        /// Житель и могилка стоят не по клеткам: на них показывают в такой рамке.
         const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
         let (x, y) = cell_of(at);
         let cell = Cell { x, y };
@@ -288,9 +297,13 @@ impl GameWorld {
             )
         };
         let target = self.target(cell);
-        if target.is_some_and(|target| target.deed == Deed::Grave) {
-            let grave = self.grave_near(self.hero.position)?;
-            let spot = at - self.graves[grave].at;
+        let free = match target.map(|target| target.deed) {
+            Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
+            Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
+            _ => None,
+        };
+        if let Some(place) = free {
+            let spot = at - place;
             return BOX.contains(spot.x, spot.y).then_some(Tap::Use);
         }
         let target = target.filter(|target| target.cell == cell);
@@ -338,6 +351,11 @@ impl GameWorld {
                 let plant = self.plant_near().filter(|_| fresh)?;
                 self.hear_pick(plant);
                 return Some(Reply::Picked(self.pick_plant(plant)));
+            }
+            (Deed::Talk, _) => {
+                key.used = true;
+                let npc = self.talker().filter(|_| fresh)?;
+                return self.talk_to(npc);
             }
             (Deed::Grave, _) => {
                 key.used = true;

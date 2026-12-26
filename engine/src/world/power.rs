@@ -775,7 +775,7 @@ impl GameWorld {
         (0..y).all(|y| !self.cells.solid(self.cells.tile(x, y)))
     }
 
-    /// Стоит ли на плитке живой котик или тень. Жители и мячик придут со своими системами.
+    /// Стоит ли на плитке живой котик, житель или тень. Мячик придёт со своей системой.
     fn is_pressed(&self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
         let corner = |inset: i32| Vec2::new(f64::from(x * 16 + inset), f64::from(y * 16 + inset));
@@ -784,7 +784,9 @@ impl GameWorld {
             (from.x..from.x + 24.0).contains(&x) && (from.y..from.y + 24.0).contains(&y)
         };
         let stands = !self.hero.is_dead() && self.hero.touches(corner(2), 12.0);
-        stands || self.phantoms.iter().any(|shade| covers(shade.position))
+        stands
+            || self.villagers.iter().any(|cat| covers(cat.body.at))
+            || self.phantoms.iter().any(|shade| covers(shade.position))
     }
 
     /// Условие датчика. Чужака и гонку ярмарки увидит, когда они появятся в ядре.

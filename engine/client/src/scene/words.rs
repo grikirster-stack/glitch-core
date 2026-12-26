@@ -17,6 +17,12 @@ use mur_glitch_core::{
     worldgen::{Cell, PlantKind},
 };
 
+/// Садовница подарила росток света.
+const LIGHT_BUD: &str =
+    "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок";
+/// Первое задание в этом мире выполнено.
+pub(super) const WELCOMED: &str = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка";
+
 /// Тень гонится за котиком: чем отбиться.
 pub(super) const WARNING: &str = if PHONE {
     "Тапай по тени - бей её лапой"
@@ -114,6 +120,15 @@ fn barren(why: Barren) -> &'static str {
     }
 }
 
+/// Плашка жителя.
+pub(super) fn talk(name: &str) -> String {
+    if PHONE {
+        format!("Поговорить: {name}")
+    } else {
+        format!("{name}. E - поговорить")
+    }
+}
+
 /// Название растения и что с ним делает клавиша E.
 pub(super) fn plant(world: &GameWorld, number: usize) -> (&'static str, &'static str) {
     use PlantKind::*;
@@ -175,8 +190,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 _ => farm::deed(world, i),
             }
         }
-        // У растения свои слова, их знает `plant`.
-        Deed::Pick | Deed::Dismantle => None,
+        // У растения и жителя свои слова, их знают `plant` и `talk`.
+        Deed::Pick | Deed::Talk | Deed::Dismantle => None,
     }
 }
 
@@ -290,6 +305,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
             }
             Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
         },
+        // Ответ жителя — в облачке над ним.
+        Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }
