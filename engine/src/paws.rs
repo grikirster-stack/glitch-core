@@ -18,6 +18,8 @@ pub const REACH: f64 = 5.6 * 16.;
 const WATER_REACH: f64 = REACH + 8.;
 /// Секунды между блоками, пока кнопка зажата.
 const PLACE_GAP: f64 = 0.16;
+/// Сколько секунд горит красный крест на недоступной клетке (Player.DIG_DENIED_TIME).
+const DIG_DENIED_TIME: f64 = 0.3;
 /// Быстрее самой мягкой клетки лапы не копают.
 const SOFTEST: f64 = 0.15;
 /// Удар слышно через каждую такую долю раскопанной клетки.
@@ -241,10 +243,25 @@ pub struct Paws {
     /// Через сколько секунд лапы снова бросят звёздочку.
     pub(crate) throw: f64,
     digging: bool,
+    /// Клетку помним и после угасания креста, пока кнопка зажата.
     blocked: Option<Cell>,
+    denied_left: f64,
 }
 
 impl Paws {
+    /// Крест над нажатой клеткой и сколько секунд ему ещё гореть.
+    pub fn denied(&self) -> Option<(Cell, f64)> {
+        let cell = self.blocked?;
+        (self.denied_left > 0. && cell.0 >= 0).then_some((cell, self.denied_left))
+    }
+
+    /// В Player._pointer_actions отсчёт идёт и при ударе или рубке вместо копки.
+    fn point(&mut self, land: &Land, hero: &Hero, at: Vec2, dt: f64) {
+        self.events.clear();
+        self.aim = land.dig_target(hero, at);
+        self.denied_left = (self.denied_left - dt).max(0.);
+    }
+
     /// Один шаг игры. Зовётся после хода героя.
     pub fn step(
         &mut self,
@@ -255,10 +272,9 @@ impl Paws {
         hands: Hands,
         dt: f64,
     ) {
-        self.events.clear();
+        self.point(land, hero, hands.at, dt);
         let cell = cell_of(hands.at);
         let near = hands.at.distance_to(hero.position) <= REACH;
-        self.aim = land.dig_target(hero, hands.at);
         if hands.dig {
             self.dig(land, bag, traits, cell, near, dt);
             if self.aim.is_some() {
@@ -310,17 +326,15 @@ impl Paws {
     }
 
     /// Лапы заняты растением: оно ближе земли за ним. `done` — какая доля уже срублена.
-    pub fn chop(&mut self, land: &Land, hero: &Hero, at: Vec2, done: f64) {
-        self.events.clear();
-        self.aim = land.dig_target(hero, at);
+    pub fn chop(&mut self, land: &Land, hero: &Hero, at: Vec2, done: f64, dt: f64) {
+        self.point(land, hero, at, dt);
         self.progress = done;
         self.digging = true;
     }
 
     /// Лапы бьют врага. Клетка под ним копаться не начнёт, а начатая подождёт.
-    pub fn strike(&mut self, land: &Land, hero: &Hero, at: Vec2) {
-        self.events.clear();
-        self.aim = land.dig_target(hero, at);
+    pub fn strike(&mut self, land: &Land, hero: &Hero, at: Vec2, dt: f64) {
+        self.point(land, hero, at, dt);
         self.digging = true;
     }
 
@@ -329,6 +343,7 @@ impl Paws {
         *self = Self {
             events: core::mem::take(&mut self.events),
             blocked: self.blocked,
+            denied_left: self.denied_left,
             throw: self.throw,
             ..Self::default()
         };
@@ -357,6 +372,7 @@ impl Paws {
         let solid = land.catalog.tile(land.tile(cell)).solid;
         if solid && self.aim != Some(cell) && (fresh || self.blocked != Some(cell)) {
             self.blocked = Some(cell);
+            self.denied_left = DIG_DENIED_TIME;
             self.refuse(cell, Refusal::Blocked);
         }
         if fresh && near && (land.guarded)(cell.0, cell.1) {
