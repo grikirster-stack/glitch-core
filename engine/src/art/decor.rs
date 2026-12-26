@@ -99,8 +99,8 @@ fn hyphae(t: &mut Picture, kind: Kind, texture: i32) {
         let tip = top + length;
         t.rect(x, top, 1, length, thread);
         t.set(x, tip - 1, pal::M_GLOW);
-        let is_bright = (k + texture) % 3 == 0;
-        t.set(x, tip, if is_bright { pal::BIO_CORE } else { pal::M_GLOW });
+        let lights = [pal::BIO_CORE, pal::M_GLOW, pal::M_GLOW];
+        t.set(x, tip, lights[(k + texture) as usize % 3]);
     }
 }
 

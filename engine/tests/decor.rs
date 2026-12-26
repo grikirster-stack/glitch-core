@@ -97,7 +97,8 @@ fn streets_of_the_cat_city_stay_clean() {
         map.at(*x as usize, top - 1).is_some()
     };
     assert_eq!((from..=to).filter(on_grass).count(), 0);
-    assert!((0..from).chain(to + 1..WIDTH as i32).filter(on_grass).count() > 5);
+    let outside = (0..from).chain(to + 1..WIDTH as i32);
+    assert!(outside.filter(on_grass).count() > 5);
 }
 
 #[test]
