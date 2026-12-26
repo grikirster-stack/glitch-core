@@ -1,5 +1,6 @@
 //! Профиль, который записала сама игра на Godot (полный пример из tools/save_reference.gd).
 use mur_glitch_core::{
+    brew::Book,
     godot::{ConfigFile, Variant},
     profile::Profile,
 };
@@ -38,6 +39,7 @@ fn profile_written_by_godot_opens_completely() {
         stars: vec![("city".into(), 3), ("shaft".into(), 2)],
         jump_best: 77,
         colors_seen: 0b1011010,
+        book: Book(0b100010),
     };
     assert_eq!(Profile::read(&config), expected);
 

@@ -20,17 +20,26 @@ const KINDS: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "But
 	"Collector", "ColorGlass", "Counter", "Delay", "Dispenser", "Ember", "FlowerLamp", "Goal", "Hoop", "Latch", "Launcher",
 	"Lever", "LightBud", "Mirror", "Mixer", "Neuron", "Oven", "Pharos", "Piano", "Plate", "Press", "Prism", "Scoreboard",
 	"Screen", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Storage", "WormFeeder"]
+## Их во дворе всегда по одной сверх случайных: E у них делает больше всего разного.
+const FARM: Array[String] = ["Barrel", "Dispenser", "FlowerLamp", "LightBud", "LightBud", "Press", "Press", "Siren", "SporeBed",
+	"Oven", "Oven", "Oven", "Cauldron", "Cauldron"]
 ## Постройки, у которых E уже работает и в ядре. У остальных сверяем только, кому E достанется.
-const USABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay",
-	"Dispenser", "Ember", "Latch", "Launcher", "Lever", "Mirror", "Pharos", "Plate", "Sensor", "Shutter", "SignalLamp"]
+const USABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay",
+	"Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Pharos", "Plate", "Press", "Sensor",
+	"Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron"]
+## Что кладут в печку и в котёл, и то, что они не берут.
+const SUPPLIES: Array[int] = [IDs.I.FLOUR, IDs.I.FLOUR, IDs.I.EGG, IDs.I.EGG, IDs.I.COAL, IDs.I.COAL, IDs.I.CHERRY, IDs.I.APPLE,
+	IDs.I.COCONUT, IDs.I.MILK, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE, IDs.I.FLOWER, IDs.I.WHEAT, IDs.I.BREAD, IDs.I.COOKIE, IDs.I.CLAY]
 ## Цели E из Player и их имена — Deed из engine/src/world/touch.rs.
 const DEEDS := {
 	"door": "Door", "repair": "Repair", "dismantle": "Dismantle", "chest": "Open", "neuron": "Open", "storage": "Open",
-	"bed": "Open", "spore_bed": "Open", "press": "Open", "burner": "Use", "accumulator": "Use", "logic": "Use", "siren": "Use",
-	"lens": "Use", "pharos": "Use",
+	"bed": "Open", "spore_bed": "Collect", "press": "Collect", "load": "Load", "burner": "Use", "accumulator": "Use",
+	"logic": "Use", "siren": "Use", "lens": "Use", "pharos": "Use", "gift": "Use",
 }
 const HELD: Array[int] = [IDs.I.NONE, IDs.I.NONE, IDs.I.NONE, IDs.I.STONE, IDs.I.SCRAP, IDs.I.COAL, IDs.I.COAL, IDs.I.COPPER_ORE,
-	IDs.I.CRYSTAL, IDs.I.LENS, IDs.I.APPLE]
+	IDs.I.CRYSTAL, IDs.I.LENS, IDs.I.APPLE, IDs.I.BUCKET, IDs.I.SPORE_FIBER, IDs.I.FLOWER]
+const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
+	IDs.I.PETAL_RAINBOW]
 const BLOCKS: Array[int] = [IDs.T.STONE, IDs.T.STONE, IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS, IDs.T.WATER, IDs.T.LAVA,
 	IDs.T.LIGHT_DOOR, IDs.T.DOOR, IDs.T.DOOR_OPEN]
 const SOIL: Array[int] = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
@@ -42,7 +51,14 @@ const WORDS := {
 	"Над ростком света": "Cramped", "Росток света сажают": "Soil", "Это часть базы": "Permanent",
 	"Это постройка базы": "Permanent", "Это штука соседа": "Kept", "не пуст": "NotEmpty", "Это доска порта": "Shared",
 	"Забрано": "Taken", "Рюкзак полон": "Dropped", "и линза": "Lens", "полна": "Full", "Ремонт": "Repaired",
-	"Горелка жжёт топливо": "Unfit",
+	"Горелка жжёт топливо": "Unfit", "Бочке нужно": "Status", "дождя не бывает": "Status", "Бочка копит": "Status",
+	"Нужно пустое ведро": "Status", "Сирена заряжается": "Status", "Сирене нужен": "Status", "Росток света растёт": "Status",
+	"Темно: росток": "Status", "помят после": "Status", "Фонарик-цветок пуст": "Status", "другой лепесток": "Status",
+	"Такой лепесток": "Status", "Сорвано": "Plucked", "новый цветок": "Herbarium", "Раздатчик с цветком": "Tied",
+	"Цветок снят": "Untied", "Печка стоит": "Status", "Заложено!": "Stocked", "Не хватает": "Lacking",
+	"Котёл варит": "Status", "Прошлая варка": "Status", "Садовница назвала": "Status", "Секретный рецепт этого": "Status",
+	"Из твоей книги": "Status", "Это в котёл не": "Unfit", "Это дар другого": "Unfit", "В котле уже": "Repeated",
+	"Котёл закипел": "Boiled", "В котле:": "Added", "Из котла снова": "Returned",
 }
 
 var _world: Node
@@ -84,16 +100,12 @@ func _run() -> void:
 			printerr("Игра не открыла свой файл: ", _save.last_error)
 			quit(1)
 			return
-		# Кадров нет, поэтому свет держат только лампы и маяки: остальное ядро ещё не зажигает.
-		for m in _world.machines.values():
-			if m.kind in ["FlowerLamp", "LightBud"]:
-				_world.remove_light_source(m._light)
-				m._light = {}
 		var bag := _pack()
+		var book := _open_book()
 		var steps: Array = []
 		for i in ACTIONS:
 			steps.append(_step())
-		cases.append({"file": file, "bag": bag, "steps": steps})
+		cases.append({"file": file, "bag": bag, "book": book, "steps": steps})
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if out == null:
@@ -107,10 +119,25 @@ func _run() -> void:
 	quit(0 if ok else 1)
 
 
+## Рассказ постройки о себе бывает из нескольких строк, он считается за один.
 func _heard(text: String, _color: Color) -> void:
+	if text.contains("Припасы прошлой"):
+		_said.append("Swapped")
+		return
 	for word: String in WORDS:
-		if text.contains(word):
+		if text.contains(word) and not (WORDS[word] == "Status" and _said.has("Status")):
 			_said.append(WORDS[word])
+
+
+## Книга рецептов этого котика. Настоящая лежит в профиле.
+func _open_book() -> int:
+	var Album: GDScript = load("res://scripts/core/recipe_album.gd")
+	Album._load()
+	Album._known = {}
+	for land: String in Album.lands():
+		if _rng.randf() < 0.5:
+			Album._known[land] = true
+	return Album.mask()
 
 
 # ------------------------------------------------------------------ МИР
@@ -122,11 +149,18 @@ func _build_world(seed_value: int, biome: String) -> PackedByteArray:
 	_world.generate(seed_value)
 	_game.time_of_day = 0.3   # день: коллекторы светят
 	_game.game_time = 100.0
+	_game.brew_state = _rng.randi_range(0, 3)
+	_game.voyage.home_seed = 4242
 	_yards.clear()
 	for number in YARDS:
 		_yards.append(Vector2i(40 + 115 * number, 14))
 		_lay(_yards[number])
 	_save.title = ""
+	# Почти весь гербарий уже собран: последний цветок приносит салют.
+	_hero.inv.seen_items = {}
+	for petal in PETALS:
+		if _rng.randf() < 0.7:
+			_hero.inv.seen_items[petal] = true
 	return _save.encode(_save.gather())
 
 
@@ -146,6 +180,8 @@ func _lay(corner: Vector2i) -> void:
 				"permanent": number > 0, "turn_free": false})
 	for i in CROWD:
 		_furnish(KINDS[_rng.randi_range(0, KINDS.size() - 1)], _spot(corner), {})
+	for kind in FARM:
+		_furnish(kind, _spot(corner), {})
 
 
 func _spot(corner: Vector2i) -> Vector2i:
@@ -176,6 +212,8 @@ func _filling(kind: String) -> Dictionary:
 	match kind:
 		"Accumulator":
 			return {"stored": amount * 20.0, "color": [1, 2, 4, 7][amount], "mode": _rng.randi_range(0, 1)}
+		"Barrel":
+			return {"water": [0.5, 1.0, 2.5, 4.0][amount]}
 		"Burner":
 			if amount == 3:
 				return {"fuel": [[IDs.I.COAL, 12]], "color": 1, "burn_left": 60.0}
@@ -183,7 +221,7 @@ func _filling(kind: String) -> Dictionary:
 			return {"fuel": fuel, "color": 1 << _rng.randi_range(0, 2), "burn_left": _rng.randi_range(0, 1) * 60.0}
 		"Cauldron":
 			var gifts: Array = load("res://scripts/core/brew.gd").COMMON.map(func(row: Array) -> int: return row[1])
-			return {"pot": gifts.slice(0, amount)}
+			return {"pot": gifts.slice(0, amount), "brewing": _rng.randf() < 0.5, "job": 2.0, "last": gifts, "last_hits": amount}
 		"Chest":
 			return {"slots": range(amount).map(func(_i: int) -> Array: return _stack()),
 					"owner_uid": _rng.randi_range(-1, 1) * 77, "stash": _rng.randf() < 0.3}
@@ -200,19 +238,30 @@ func _filling(kind: String) -> Dictionary:
 		"Lever", "Sensor", "Plate":
 			return {"on": amount > 1}
 		"LightBud":
-			return {"bloom": _rng.randi_range(0, 8)}
+			var share := [0.0, 0.1, 0.1, 0.0, 0.2, 0.0, 0.0, 0.05]
+			share.shuffle()
+			return {"bloom": maxi(0, _rng.randi_range(-3, 8)), "grow": amount * 0.25, "share": share, "harvests": amount,
+					"seen": amount > 1, "owner_uid": _rng.randi_range(-1, 1)}
 		"Mirror":
 			return {"half": amount > 1}
 		"Oven":
 			var parts: Array = load("res://scripts/machines/oven.gd").all_part_ids()
-			return {"stock": {parts[amount]: amount, parts[0]: 2}, "in_work": {parts[1]: amount + 1}, "job": 1.0,
-					"baking": _rng.randf() < 0.5}
+			var stock := {parts[amount]: amount, parts[0]: 2}
+			if _rng.randf() < 0.6:
+				# Припасов почти на все четыре закладки.
+				for id: int in [IDs.I.FLOUR, IDs.I.EGG, IDs.I.COAL, IDs.I.CHERRY, IDs.I.APPLE, IDs.I.MILK, IDs.I.COCONUT]:
+					stock[id] = _rng.randi_range(6, 9)
+			return {"stock": stock, "in_work": {parts[1]: amount + 1}, "job": 1.0, "baking": _rng.randf() < 0.5,
+					"bake": _rng.randi_range(0, 4), "in_oven": _rng.randi_range(0, 4)}
 		"Pharos":
 			return {"lens": amount > 1}
 		"Press":
-			return {"batch": amount, "queued": _rng.randi_range(0, 2), "out_buf": _rng.randi_range(0, 3)}
+			return {"batch": [0, 0, 2, 2][amount], "queued": _rng.randi_range(0, 2), "job": amount * 2.5,
+					"out_buf": maxi(0, _rng.randi_range(-6, 8))}
+		"Siren":
+			return {"charge": [0.0, 7.4, 19.995, 20.0][amount], "charging": amount == 1}
 		"SporeBed":
-			return {"tray": amount}
+			return {"tray": amount, "grow": amount * 1.5}
 		"Storage":
 			return {"port": Vector2i(5, 5)} if amount == 3 else {}
 		"WormFeeder":
@@ -232,6 +281,8 @@ func _pack() -> PackedInt64Array:
 	for i in _hero.inv.slots.size():
 		var filled := full or _rng.randf() < 0.3
 		_hero.inv.slots[i] = ItemStack.new(IDs.I.GLASS, 99) if filled else ItemStack.new()
+		if _rng.randf() < 0.4:
+			_hero.inv.slots[i] = ItemStack.new(SUPPLIES[_rng.randi_range(0, SUPPLIES.size() - 1)], _rng.randi_range(1, 9))
 	return _bag()
 
 
@@ -319,7 +370,8 @@ func _act() -> Dictionary:
 			act["do"] = "tap"
 			act["placing"] = placing
 			act["use"] = not _hero.use_target(_world.cell_to_world(c), placing).is_empty()
-			act["far"] = placing and _hero._use_far(_world.cell_to_world(c)) != ""
+			# «Подойди к двери» — про домик Мурграда, а домики в ядро ещё не перенесены.
+			act["far"] = placing and _hero._use_far(_world.cell_to_world(c)).contains("Подойди ближе")
 			return act
 	return {"do": "pack", "cell": c, "bag": _pack()}
 
@@ -329,7 +381,10 @@ func _act() -> Dictionary:
 func _use(c: Vector2i) -> Dictionary:
 	var item: int = HELD[_rng.randi_range(0, HELD.size() - 1)]
 	if _rng.randf() < 0.4:
-		item = {"Burner": IDs.I.COAL, "Ember": IDs.I.COAL, "Pharos": IDs.I.LENS}.get(_world.machines[c].kind, item)
+		var petal: int = PETALS[_rng.randi_range(0, PETALS.size() - 1)]
+		var supply: int = SUPPLIES[_rng.randi_range(0, SUPPLIES.size() - 1)]
+		item = {"Barrel": IDs.I.BUCKET, "Burner": IDs.I.COAL, "Dispenser": IDs.I.FLOWER, "Ember": IDs.I.COAL, "FlowerLamp": petal,
+				"Pharos": IDs.I.LENS, "Press": IDs.I.SPORE_FIBER, "Oven": supply, "Cauldron": supply}.get(_world.machines[c].kind, item)
 	var act := _hold(item, c, 34.0)
 	act["do"] = "use"
 	_hero.building_cell = c if _rng.randf() < 0.6 else _near(c)
@@ -345,8 +400,8 @@ func _use(c: Vector2i) -> Dictionary:
 		var kind: String = target.get("kind", "")
 		var deed: String = DEEDS.get(kind, "")
 		var m: Node = target.get("node")
-		if kind != "" and (deed == "" or m != null and m.kind not in KINDS):
-			break   # житель, дерево, канатка: до них очередь в ядре ещё не дошла
+		if kind != "" and (deed == "" or m != null and m.kind not in KINDS or deed == "Load" and m.kind not in USABLE):
+			break   # житель, дерево, канатка, печка: до них очередь в ядре ещё не дошла
 		var step := {"aim": _hero.building_cell, "deed": deed, "cell": target.get("cell", Vector2i(-1, -1))}
 		steps.append(step)
 		if deed == "Open" or deed == "Use" and m.kind not in USABLE or deed == "Repair" and m.kind == "Ember":
@@ -400,27 +455,49 @@ func _building(m: Node) -> String:
 	match m.kind:
 		"Accumulator":
 			line += ", %d %d %s" % [m.color, m.mode, m.stored]
+		"Barrel":
+			line += ", %s" % m.water
 		"Burner":
 			line += ", %s %s %d %s" % [m.fuel, m.burn_left, m.color, m.enabled]
 		"Button":
 			line += ", %s %s" % [m.on, m.hold_left]
+		"Cauldron":
+			line += ", %s %s %s, %s %d" % [m.pot, m.brewing, m.job, m.last, m.last_hits]
 		"Chest":
 			line += ", owner %d" % m.owner_uid
 		"ColorGlass":
 			line += ", %d" % m.filter
 		"Counter":
 			line += ", %d" % m.value
+		"Dispenser":
+			line += ", %s" % m.gift
 		"Ember":
 			line += ", %d %d" % [m.coal, m.color]
+		"FlowerLamp":
+			line += ", %d" % m.petal
 		"Latch", "Lever":
 			line += ", %s" % m.on
+		"LightBud":
+			line += ", %s %d %d %d %d" % [m.progress, m.bloom, m.lit, m.lead(), m.harvests]
 		"Mirror":
 			line += ", %s" % m.half
+		"Oven":
+			line += ", %s %s, %d %d, %s %s, %s" % [_rows(m.stock), _rows(m._in_work), m.bake, m.in_oven, m.baking, m.job, m.progress]
 		"Pharos":
 			line += ", %d %s %s %s %s" % [m.color, m.lens, m.dome_up, m.dome_hp, m.lamp_off]
+		"Press":
+			line += ", %d %d %s %d %s" % [m.batch, m.queued, m.progress, m.out_buf, "сломан" if m.raid_stopped else m.status_text()]
 		"Shutter":
 			line += ", %d" % m.mode
+		"Siren":
+			line += ", %s %s" % [m.charge, m.charging]
+		"SporeBed":
+			line += ", %d %s %s %s" % [m.tray, m.grow, m.progress, m.lit]
 	return line
+
+
+func _rows(counts: Dictionary) -> Array:
+	return counts.keys().map(func(id: int) -> Array: return [id, counts[id]])
 
 
 func _rays() -> PackedInt32Array:

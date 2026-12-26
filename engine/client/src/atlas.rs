@@ -144,6 +144,11 @@ fn look(biome: Biome) -> (&'static str, u32, &'static str) {
     }
 }
 
+/// Название края.
+pub(crate) fn name(biome: Biome) -> &'static str {
+    look(biome).0
+}
+
 /// `count` — сколько у игрока своих миров, `refusal` — почему не открылся файл, который
 /// он принёс.
 pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Option<&str>) {
