@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard"]
 
 var _world: Node
 var _game: Node
@@ -735,7 +735,7 @@ func _tune(m: Node) -> void:
 			m.mode = _rng.randi_range(0, 1)
 		"Counter":
 			m.value = _rng.randi_range(0, m.base() - 1)
-		"Basket", "Cart", "Bench", "Lumber", "Rod":
+		"Basket", "Cart", "Bench", "Lumber", "Rod", "Guard":
 			_hire_someone(m)
 		"OrderBox":
 			_write_orders(m)
@@ -1387,7 +1387,7 @@ func _work(m: Node) -> String:
 			return _bits(m.hold_left)
 		"Pharos":
 			return "%d %s %s" % [m.color, m.dome_up, _bits(m.dome_hp)]
-		"Basket", "Cart", "Bench", "Lumber", "Rod":
+		"Basket", "Cart", "Bench", "Lumber", "Rod", "Guard":
 			return _workplace(m)
 		"OrderBox":
 			return _workplace(m.carrier)
@@ -1401,7 +1401,7 @@ func _workplace(m: Node) -> String:
 	return "%d «%s», %d %d, %s; %s" % [m.owner_uid, m.owner_nick, m.worker, m.skill, " ".join(_shift(m).map(_bits)), _details(m)]
 
 
-## Своё у верстака, пенька, ящика заказа и удочки, как `Workplace::details` ядра.
+## Своё у верстака, пенька, ящика заказа, удочки и поста, как `Workplace::details` ядра.
 func _details(m: Node) -> Array[int]:
 	var out: Array[int] = []
 	match m.kind:
@@ -1420,6 +1420,8 @@ func _details(m: Node) -> Array[int]:
 			for value: float in [m._cast_t, m._splash_t, m._look_t]:
 				out.append(_bits(value).to_int())
 			out.append_array([m.cast, m.water.x, m.water.y, m.fish_n, m.fish_cap, int(m.fed), m._carry])
+		"Guard":
+			out.append_array([int(m._side < 0), _bits(m._ring_t).to_int(), int(m._rang), int(not m._light.is_empty())])
 	return out
 
 
@@ -1432,7 +1434,7 @@ func _burden(m: Node) -> Array:
 	match m.kind:
 		"Bench":
 			return [0, 0, m.sample]
-		"Rod":
+		"Rod", "Guard":
 			return [0, 0, 0]
 		"Lumber":
 			return [m._carry[0][0], m._carry[0][1], 0] if not m._carry.is_empty() else [0, 0, 0]

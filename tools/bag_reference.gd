@@ -53,11 +53,13 @@ func _run() -> void:
 			steps.append(_step(_deal(party == 0 and not world[2])))
 			for move in MOVES:
 				steps.append(_step(_move()))
+		var chain := _unlock_chain()
 		_panel.close()
 		_sweep()
 		cases.append({
 			"file": file,
 			"skills": Skills.pack(_hero.skills),
+			"chain": chain,
 			"steps": steps,
 			"lived": var_to_bytes(_save.gather()),
 		})
@@ -212,6 +214,32 @@ func _move() -> Dictionary:
 	return act
 
 
+## Подсказка именно из окна: после первой находки и у бесплатных строк её нет.
+func _unlock_hint(rec: Dictionary) -> Variant:
+	for line in _panel._recipe_tooltip(rec):
+		var text: String = line["t"]
+		if text.begins_with("Откроет: "):
+			return text
+	return null
+
+
+## Со слитком зеркало уже открыто, стекло откроет только призму. Горелка и рычаг
+## открывают целые группы, а кнопка после рычага второй раз их не обещает.
+func _unlock_chain() -> Array:
+	if _game.creative:
+		return []
+	var saved: Dictionary = _hero.inv.seen_items
+	_hero.inv.seen_items = {IDs.I.SAND: true, IDs.I.COPPER_INGOT: true, IDs.I.STONE: true}
+	var rows: Array = []
+	for item in [IDs.I.GLASS, IDs.I.BURNER, IDs.I.LEVER, IDs.I.BUTTON, IDs.I.SENSOR]:
+		var rec: Dictionary = root.get_node("DB").find_recipe_for(item)
+		var before: Variant = _unlock_hint(rec)
+		_hero.inv.seen_items[item] = true
+		rows.append([item, before, _unlock_hint(rec)])
+	_hero.inv.seen_items = saved
+	return rows
+
+
 ## Сделать вещь — чаще ту, на которую всё есть.
 func _make() -> Dictionary:
 	var rows: Array = _panel._recipes("hand")
@@ -222,7 +250,9 @@ func _make() -> Dictionary:
 	var pick := rows if ready.is_empty() or _rng.randf() < 0.3 else ready
 	var rec: Dictionary = pick[_rng.randi_range(0, pick.size() - 1)]
 	var act := {"do": "craft", "made": _row(rec), "lack": [_panel._recipe_status(rec)["reason"], _panel._lack_how(rec)]}
+	act["before"] = _unlock_hint(rec)
 	_panel._craft(rec)
+	act["after"] = _unlock_hint(rec)
 	return act
 
 
@@ -266,6 +296,8 @@ func _step(act: Dictionary) -> Dictionary:
 		"section": _panel.cat,
 		"rows": PackedInt32Array(_panel.listed().map(_row)),
 	}
+	if act["do"] == "deal":
+		out["hints"] = _panel._recipes("hand").map(_unlock_hint)
 	_panel.last_feedback = ""
 	return out
 

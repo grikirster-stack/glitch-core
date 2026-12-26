@@ -70,7 +70,7 @@ impl Scene {
         self.window.steered || self.device == Device::Keys
     }
 
-    fn draw_panel(&self, canvas: &mut Canvas) {
+    pub(super) fn draw_panel(&self, canvas: &mut Canvas) {
         let plan = self.plan();
         let Area(x, y, wide, tall) = plan.frame;
         canvas.rect(x, y, wide, tall, PAPER);
@@ -95,6 +95,7 @@ impl Scene {
                 canvas.steered(area);
             }
         }
+        self.draw_progress(canvas);
         self.draw_foot(canvas);
     }
 
@@ -516,7 +517,7 @@ impl Scene {
     }
 
     /// Строки подсказки о том, на что показывают.
-    fn tip(&self, spot: Spot) -> Vec<(String, u32)> {
+    pub(super) fn tip(&self, spot: Spot) -> Vec<(String, u32)> {
         let world = &self.world;
         let catalog = &world.catalog;
         let mut lines = Vec::new();
@@ -576,6 +577,9 @@ impl Scene {
                     say("Это твоя цель сейчас", CHEST);
                 }
                 say(item.note().about, STORY);
+                if let Some(hint) = world.unlock_hint(item) {
+                    say(&hint, HEAD);
+                }
                 let known = world.known();
                 let mut ready = true;
                 for (input, need, have) in self.needs(line) {

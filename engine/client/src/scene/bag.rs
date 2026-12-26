@@ -5,6 +5,7 @@ mod board;
 mod draw;
 mod orders;
 mod pause;
+mod progress;
 mod sample;
 mod steer;
 mod telescope;
@@ -578,14 +579,8 @@ impl Scene {
         }
         let fresh = known.seen.iter().filter(|&item| !seen.contains(item));
         let opened = fresh.flat_map(|item| world.catalog.opened_by(item, &known));
-        let opened: Vec<_> = opened.collect();
-        if let Some(&first) = opened.first() {
-            let item = world.catalog.recipes()[first].out;
-            let mut words = format!("Теперь можно сделать: {}", world.catalog.item_name(item));
-            if opened.len() > 1 {
-                words += &format!(" (+{})", opened.len() - 1);
-            }
-            self.announce(words);
+        if let Some(names) = world.unlock_names(opened) {
+            self.announce(format!("Теперь можно сделать: {names}"));
         }
     }
 

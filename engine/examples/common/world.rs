@@ -117,7 +117,6 @@ fn share_bites(world: &mut GameWorld, saved: &[f64], cast: &mut BTreeSet<Cell>) 
         from += match &mut building.work {
             Work::Pail(_) => 1,
             Work::Place(place) => match &mut place.job {
-                Job::Unready => 0,
                 Job::Rod(rod) => {
                     let is_new = matches!(rod.cast, Cast::Waits(_)) && cast.insert(building.cell);
                     match &mut rod.cast {
@@ -160,7 +159,7 @@ pub fn meet_workers(
                 let locked = i64::from(world.is_pail_locked(i));
                 vec![(fish + level * 100 + locked * 1000 + robbed * 10000) as f64]
             }
-            Work::Place(place) if place.job != Job::Unready => {
+            Work::Place(place) => {
                 let numbers = place.numbers();
                 let [duty, why, ..] = numbers.map(|number| number as u32);
                 let order = match world.beams.placed()[i].device {
@@ -273,10 +272,7 @@ pub fn share_luck(world: &mut GameWorld, expected: &Variant) {
 
 /// Сверить, что игра говорит о каждом месте и о каждом заказе (`_talk` в инструменте).
 pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize {
-    let places = (0..world.buildings.len()).filter(|&i| {
-        let place = world.workplace(i);
-        place.is_some_and(|place| place.job != Job::Unready)
-    });
+    let places = (0..world.buildings.len()).filter(|&i| world.workplace(i).is_some());
     let mut wrong = 0;
     let rows = expected.list("talk");
     let places: Vec<usize> = places.collect();
@@ -917,7 +913,7 @@ fn work(m: &Building, device: &Device) -> Option<String> {
             let (color, dome) = (pharos.color, bits(pharos.dome_hp));
             format!("{color} {} {dome}", pharos.dome_up)
         }
-        (Work::Place(place), _) if place.job != Job::Unready => {
+        (Work::Place(place), _) => {
             let (name, stars) = place.worker.map_or((0, 0), |cat| (cat.name + 1, cat.stars));
             let numbers = place.numbers().map(|number| bits(number).to_string());
             let (owner, nick) = (place.owner.unwrap_or(-1), &place.nick);

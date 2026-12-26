@@ -1,8 +1,8 @@
 extends "res://tools/machines_reference.gd"
-## Эталон рисунка работников для ядра на Rust (ADR-037): корзина, тележка, верстак, пенёк, ящик заказа и
-## удочка с котиком — у места, в ходке, на стене, в камне, спит, ждёт рыбку, несёт груз, стучит молотком,
-## рыбачит, — знаки приказов света и таблички. А ещё рыбки, рачки и табличка запаса над водой. Где котик
-## и что он делает, выбирает случай. Сверяет engine/examples/verify_worker.rs.
+## Эталон рисунка работников для ядра на Rust (ADR-037): корзина, тележка, верстак, пенёк, ящик заказа,
+## удочка и пост с котиком — у места, в ходке, на стене, в камне, спит, ждёт рыбку, несёт груз, стучит
+## молотком, рыбачит, обходит дозором, — знаки приказов света и таблички. А ещё рыбки, рачки и табличка
+## запаса над водой. Где котик и что он делает, выбирает случай. Сверяет engine/examples/verify_worker.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/worker_reference.gd --quit-after 2
 
@@ -13,7 +13,8 @@ const CRITTERS := 400
 const CATS: Array[String] = ["res://scripts/core/avatar.gd", "res://scripts/entities/cat_mob.gd", "res://scripts/entities/ninja_cat.gd",
 	"res://scripts/world/workers.gd", "res://scripts/entities/water_life.gd"]
 ## Порядок — `PLACES` в verify_worker.rs. Носильщик работает при ящике, своей постройки у него нет.
-const CREW: Array[String] = ["work_basket", "work_cart", "work_bench", "work_lumber", "order_box", "work_rod"]
+const CREW: Array[String] = ["work_basket", "work_cart", "work_bench", "work_lumber", "order_box", "work_rod",
+	"work_guard"]
 ## Что на табличках: образцы и заказы. Построек тут нет: без экрана их значки не сняты.
 const GOODS: Array[int] = [IDs.I.NONE, IDs.I.GLASS, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.DOOR, IDs.I.STEEL_WALL]
 const PAINT := {
@@ -44,6 +45,7 @@ const PAINT := {
 		"Avatar.draw(canvas,": 'preload("res://engine/target/draw/avatar.gd").draw(canvas,',
 	},
 	"work_cart": {},
+	"work_guard": {},
 	"work_carrier": {"var box: OrderBox = null": "var box = null"},
 	"order_box": {
 		"locked_to(Game.player)": "foreign",
@@ -189,6 +191,8 @@ func _label(building: Node2D, kind: String) -> void:
 				_put(value)
 		"work_cart":
 			building.only = goods[0]
+		"work_guard":
+			_give("_ring_t", [0.0, rng.randf_range(0.0, 0.7)][rng.randi_range(0, 1)])
 		"work_bench":
 			building._set_queue(goods)
 		"order_box":
