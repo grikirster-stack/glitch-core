@@ -287,6 +287,6 @@ impl Mixer {
         }
         self.voices.retain(|voice| !voice.over);
         let loud = LEVELS[self.level].map_or(0.0, linear);
-        out.map(|pair| pair.map(|value| (value * loud).clamp(-1.0, 1.0)))
+        out.map(|pair| pair.map(|value| value * loud))
     }
 }

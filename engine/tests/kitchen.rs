@@ -213,6 +213,19 @@ fn a_recipe_from_the_book_is_brewed_abroad() {
     assert_eq!(world.book, Book(1 << land as u8));
 }
 
+/// Записать мир, испортить в файле запись этой постройки и открыть его снова.
+fn spoil(world: &GameWorld, i: usize, changes: Vec<(&str, Variant)>) -> Work {
+    let mut data = world.save();
+    let Some(Variant::Array(buildings)) = data.get_mut("machines") else {
+        panic!("в файле есть постройки")
+    };
+    for (key, value) in changes {
+        buildings[i].set(key, value);
+    }
+    let mut world = GameWorld::open(LegacySave { data }, PLAYER).expect("мир открывается");
+    world.buildings.remove(i).work
+}
+
 /// Из испорченного файла печка не берёт ни чужого, ни лишнего и без припасов в печи не печёт.
 #[test]
 fn a_broken_record_leaves_the_oven_cold() {
@@ -221,18 +234,12 @@ fn a_broken_record_leaves_the_oven_cold() {
     let read = |key: &str, stock: &[(Item, i64)], baking: bool| {
         let rows = stock.iter();
         let rows = rows.map(|&(item, count)| (item.0.into(), count.into()));
-        let mut data = world.save();
-        let Some(Variant::Array(buildings)) = data.get_mut("machines") else {
-            panic!("в файле есть постройки")
-        };
         let stock = Variant::Dictionary(Dictionary(rows.collect()));
-        buildings[oven].set(key, stock);
-        buildings[oven].set("baking", baking);
-        let world = GameWorld::open(LegacySave { data }, PLAYER).expect("мир открывается");
-        let Work::Oven(oven) = &world.buildings[oven].work else {
+        let Work::Oven(oven) = spoil(&world, oven, vec![(key, stock), ("baking", baking.into())])
+        else {
             panic!("это печка")
         };
-        ([oven.stock.clone(), oven.in_work.clone()], oven.job)
+        ([oven.stock, oven.in_work], oven.job)
     };
     let flour = |count| vec![Stack::new(Item::FLOUR, count)];
     let odd = [(Item::FLOUR, 500), (Item::STONE, 3), (Item::EGG, -2)];
@@ -240,6 +247,34 @@ fn a_broken_record_leaves_the_oven_cold() {
     let mix = [(Item::FLOUR, 1)];
     assert_eq!(read("in_work", &mix, false), ([vec![], vec![]], None));
     assert_eq!(read("in_work", &mix, true), ([vec![], flour(1)], Some(0.0)));
+}
+
+/// Котёл берёт из файла три разных дара, а варит, только когда их три.
+#[test]
+fn a_broken_record_leaves_the_cauldron_cold() {
+    let mut world = world(Biome::Meadow);
+    let cauldron = build(&mut world, Machine::Cauldron, HEARTH);
+    let read = |pot: &[Item]| {
+        let pot = pot.iter().map(|gift| gift.0).collect();
+        match spoil(
+            &world,
+            cauldron,
+            vec![("pot", pot), ("brewing", true.into())],
+        ) {
+            Work::Cauldron(cauldron) => (cauldron.pot, cauldron.job),
+            _ => panic!("это котёл"),
+        }
+    };
+    let gifts = larder(Biome::Meadow);
+    let [first, second, third, fourth] = [0, 1, 2, 3].map(|i| gifts[i]);
+    assert_eq!(
+        read(&[first, Item::BUCKET, first, second]),
+        (vec![first, second], None)
+    );
+    assert_eq!(
+        read(&[first, second, third, fourth]),
+        (vec![first, second, third], Some(0.0))
+    );
 }
 
 /// После загрузки котёл доваривает, но отдавать зелье некому: оно ложится рядом.
