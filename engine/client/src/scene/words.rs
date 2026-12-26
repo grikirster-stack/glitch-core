@@ -64,13 +64,13 @@ pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     })
 }
 
-/// Время суток. Днём его не называем, чтобы не повторять слово «день».
+/// Время суток (`Game.phase_name`).
 pub(super) fn hour(clock: &Clock) -> &'static str {
     match clock.time {
         _ if clock.is_night() => "ночь",
         _ if clock.is_dusk() => "сумерки",
         ..0.3 => "утро",
-        ..0.55 => "",
+        ..0.55 => "день",
         _ => "вечер",
     }
 }

@@ -599,6 +599,7 @@ impl Canvas<'_> {
             | Action::Shift
             | Action::Use
             | Action::Take
+            | Action::WorkshopClock
             | Action::File
             | Action::Enter => {}
         }

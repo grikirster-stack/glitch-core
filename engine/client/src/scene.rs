@@ -6,6 +6,7 @@ mod bag;
 mod cabin;
 mod cable;
 mod climb;
+mod clock;
 mod crew;
 mod discovery;
 mod flight;
@@ -461,6 +462,7 @@ impl Scene {
             Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
+            Action::WorkshopClock if !self.has_window() => self.cycle_clock(),
             Action::Pulse => self.pulse = !self.has_window(),
             _ => (),
         }
@@ -529,7 +531,11 @@ impl Scene {
     /// делает игра.
     pub fn dawned(&mut self) -> bool {
         let now = (self.world.land.seed, self.world.clock.day);
-        std::mem::replace(&mut self.day, now) != now
+        let before = std::mem::replace(&mut self.day, now);
+        if before.1 != now.1 && self.world.is_workshop() {
+            self.say("Утро в мастерской.");
+        }
+        before != now
     }
 
     /// Изменил ли игрок мир на прошедшем шаге.
@@ -718,7 +724,7 @@ impl Scene {
     fn notice_color(&mut self) {
         let mode = match self.world.clock.pace {
             Pace::Game => Mode::Game,
-            Pace::Workshop | Pace::Stopped => Mode::Workshop,
+            Pace::Workshop | Pace::Stopped(_) => Mode::Workshop,
         };
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {

@@ -12,13 +12,14 @@ extends SceneTree
 ##   docs/img/shots/yard_knock.png     — «Кто стучит?»: первые сумерки, колокольчик звонит сам;
 ##   docs/img/shots/yard_knock_answer.png — котик ответил, и снизу отозвались;
 ##   docs/img/shots/yard_knock_gift.png — утро: под колокольчиком росток света;
-##   docs/img/shots/yard_knock_two.png — то же вдвоём: подарок взяла Аня, росток получил каждый.
+##   docs/img/shots/yard_knock_two.png — то же вдвоём: подарок взяла Аня, росток получил каждый;
+##   docs/img/shots/yard_knock_far.png — котик живёт в сотне клеток от двора: стучат прямо под ним.
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/yard_shot.gd -- --seed=4242 --view=day
-## Ключи: --view=day|evening|top|intro|play|neighbour|signpost|knock|knock_answer|knock_gift|knock_two —
-## какой кадр; --out=путь — куда записать; --zoom=1.5 и
+## Ключи: --view=day|evening|top|intro|play|neighbour|signpost|knock|knock_answer|knock_gift|knock_two|
+## knock_far — какой кадр; --out=путь — куда записать; --zoom=1.5 и
 ## --cam=x,h — камера (столбец от лагеря и высота над настилом); --time=0.3 — время суток;
 ## --village=surface|sky|deep — где Мурград (по умолчанию — по сиду); --hud — оставить HUD;
 ## --at=секунды — кадр intro через столько секунд после старта (по умолчанию 0.8: общий план).
@@ -51,6 +52,8 @@ const VIEWS: Dictionary = {
 			"hero": Vector2i(-2, 0), "hud": true, "knock": "gift"},
 	"knock_two": {"out": "res://docs/img/shots/yard_knock_two.png", "time": 0.30, "zoom": 3.0, "cam": Vector2i(1, 2),
 			"hero": Vector2i(-2, 0), "hud": true, "knock": "two"},
+	"knock_far": {"out": "res://docs/img/shots/yard_knock_far.png", "time": 0.62, "zoom": 2.0, "cam": Vector2i(100, 3),
+			"hero": Vector2i(100, 0), "hud": true, "knock": "far"},
 	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
 	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
 			"hero": Vector2i.ZERO, "hud": true},
@@ -148,13 +151,17 @@ func _run() -> void:
 	await _frames(8)
 	var camp: Vector2i = world.get("beacon_cell")
 	var hero: Vector2i = view["hero"]
+	if String(view.get("knock", "")) == "far":
+		var spot: Vector2i = _farm(world, camp, hero.x)
+		hero += spot
+		cam_at += spot
 	player.global_position = world.cell_to_world(Vector2i(camp.x + hero.x, camp.y - hero.y)) + Vector2(0.0, -3.0)
 	player.set("vel", Vector2.ZERO)
 	player.set("facing", -1)
 	player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
 	player.set("invuln", 1.0e9)
 	player.get("inv").set("selected", 9)   # пустая лапа: без рамки «куда поставить» у курсора
-	world.call("reveal_around", Vector2i(camp.x, camp.y - 8), 46)
+	world.call("reveal_around", Vector2i(camp.x + cam_at.x, camp.y - 8), 46)
 	# Кадр с макушки: котик встал на ствол — карта открывается сама (World.yard_view).
 	await _frames(50 if name == "top" else 12)
 	var cam: Camera2D = player.get("camera")
@@ -184,9 +191,29 @@ func _run() -> void:
 	_save(out)
 
 
+## Свой уголок вдали от двора: самое ровное место не ближе from клеток от лагеря, на траве — три фонаря.
+## Возвращает, насколько оно дальше столбца from и выше настила.
+func _farm(world: Node, camp: Vector2i, from: int) -> Vector2i:
+	var surface: Array = Array(world.get("surface"))
+	var best: int = from
+	var least: int = 1000
+	for x in range(from, from + 60):
+		var cols: Array = range(camp.x + x - 8, camp.x + x + 9)
+		var rows: Array = cols.map(func(col: int) -> int: return int(surface[col]))
+		var bumps: int = int(rows.max()) - int(rows.min())
+		var dry: bool = cols.all(func(col: int) -> bool: return world.call("get_tile", col, int(surface[col])) == IDs.T.GRASS)
+		if dry and bumps < least:
+			best = x
+			least = bumps
+	for dx in [-6, -2, 4]:
+		var col: int = camp.x + best + dx
+		world.call("set_tile", col, int(surface[col]) - 1, IDs.T.LIGHT_CRYSTAL)
+	return Vector2i(best - from, camp.y - int(surface[camp.x + best]) + 1)
+
+
 ## Пролог «Кто стучит?» (Knock) к снимку: "call" — третий, длинный удар колокольчика; "answer" — котик
 ## ударил трижды, и снизу повторили; "gift" — росток под колокольчиком; "two" — игра вдвоём: подарок
-## взяла Аня, росток у каждого.
+## взяла Аня, росток у каждого; "far" — тот же третий удар, а котик далеко от двора.
 func _knock(stage: String, player: Node2D, world: Node, game: Node) -> void:
 	var rules: GDScript = load("res://scripts/world/knock.gd")
 	var fx: GDScript = load("res://scripts/entities/knock_fx.gd")

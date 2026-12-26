@@ -578,11 +578,10 @@ impl Scene {
         // В мастерской ночь — просто темнота.
         let game = clock.pace == Pace::Game;
         let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
-        let day = format!("День {}", clock.day);
-        let words = match words::hour(clock) {
-            "" => day,
-            hour => format!("{day} - {hour}"),
-        };
+        let words = self.day_label();
+        if !game && !self.has_window() {
+            self.draw_workshop_clock(canvas);
+        }
         let (all, tall) = self.shape.size;
         let (middle, top) = (all / 2, self.shape.insets[1]);
         let wide = text::width(&words, 1);
