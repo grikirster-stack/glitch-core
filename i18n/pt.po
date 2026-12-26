@@ -1057,10 +1057,6 @@ msgid "ЗАЖГИ ДУГИ"
 msgstr "ACENDA OS ARCOS"
 
 #: scripts/autoload/game.gd
-msgid "ЗАПУСТИ ЯДРО"
-msgstr "ATIVE O NÚCLEO"
-
-#: scripts/autoload/game.gd
 msgid "За день: %s."
 msgstr "Hoje: %s."
 
@@ -1202,6 +1198,10 @@ msgstr "SOBREVIVA À NOITE"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "COLOQUE UM QUEIMADOR"
+
+#: scripts/autoload/game.gd
+msgid "ПОШЛИ СИГНАЛ"
+msgstr "MANDE UM SINAL"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
@@ -17784,14 +17784,6 @@ msgid "[E] — закрыть дверь"
 msgstr "[E] — fechar a porta"
 
 #: scripts/ui/hud.gd
-msgid "[E] — запустить ядро"
-msgstr "[E] — ativar o núcleo"
-
-#: scripts/ui/hud.gd
-msgid "[E] — запустить ядро (удерживать 3 с)"
-msgstr "[E] — ativar o núcleo (segure 3 s)"
-
-#: scripts/ui/hud.gd
 msgid "[E] — линзу"
 msgstr "[E] — lente"
 
@@ -17858,6 +17850,14 @@ msgstr "[E] — porto: passagem do gatocóptero %d/%d"
 #: scripts/ui/hud.gd
 msgid "[E] — порт: куда летит котолёт"
 msgstr "[E] — porto: para onde voa o gatocóptero"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал"
+msgstr "[E] — mandar um sinal"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал (удерживать 3 с)"
+msgstr "[E] — mandar um sinal (segure 3 s)"
 
 #: scripts/ui/hud.gd
 msgid "[E] — поспать на лежанке"
@@ -18264,10 +18264,6 @@ msgstr "Feche o cômodo com uma porta: painéis e porta"
 #: scripts/ui/hud.gd
 msgid "Замок горит — замри!"
 msgstr "Cadeado aceso: não se mexa!"
-
-#: scripts/ui/hud.gd
-msgid "Запусти ядро"
-msgstr "Ative o núcleo"
 
 #: scripts/ui/hud.gd
 msgid "Зелье кончилось — всплывай из лавы"
@@ -18686,6 +18682,11 @@ msgstr "Conserte o trecho: espere um dia"
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
 msgstr "Conserte: pedra ou sucata no aparelho"
+
+#: scripts/ui/hud.gd
+#: scripts/world/roll_call.gd
+msgid "Пошли сигнал"
+msgstr "Mande um sinal"
 
 #: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
@@ -28040,6 +28041,25 @@ msgstr "Os Primeiros Sete estão todos na linha! O filhote por enquanto só repe
 #: scripts/world/roll_call.gd
 msgid "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится."
 msgstr "Os Primeiros Sete estão todos na linha! Mas o filhote por enquanto só repete: ainda está aprendendo."
+
+#. семь голосов — семь имён, которые игрок дал местам за озером; кто запоёт, не говорим: это сюрприз
+#: scripts/world/roll_call.gd
+msgid "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!"
+msgstr "Agora são 7 de 7 vozes. Segure E no Núcleo Arco-Íris — e ouça!"
+
+#. {n} — сколько котиков Первой семёрки отзовётся впервые, от 2 до 7
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — новых голосов будет {n}!"
+msgstr "Segure E no Núcleo Arco-Íris — {n} vozes novas vão responder!"
+
+#. {name} — позывной котика Первой семёрки, слово со звоночка: «Искра»
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — отзовётся «{name}»!"
+msgstr "Segure E no Núcleo Arco-Íris — “{name}” vai responder!"
+
+#: scripts/world/roll_call.gd
+msgid "Кто отзовётся?"
+msgstr "Quem vai responder?"
 
 #. облачко: семёрка здоровается с восьмым; {who} — имя котика игрока, несколько имён через запятую или «это ты»
 #: scripts/world/roll_call.gd

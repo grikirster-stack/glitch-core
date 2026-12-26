@@ -1950,6 +1950,7 @@ func _keep_global() -> Dictionary:
 		"signal_sent": Game.signal_sent, "signal_sends": Game.signal_sends,
 		"star_echo": Game.star_song.save_state(),
 		"signal_told": Game.signal_told,   # кто из жителей уже порадовался: по разу за игру
+		"signal_heard": Game.signal_heard,   # кого из Первой семёрки на сигнал уже слышали
 		"stats_mined": Game.stats_mined, "stats_ore": Game.stats_ore,
 		"nights_survived": Game.nights_survived, "stats_crafted": Game.stats_crafted,
 		"stats_kills": Game.stats_kills, "stats_deaths": Game.stats_deaths,
@@ -1978,6 +1979,7 @@ func _restore_global(k: Dictionary) -> void:
 	if is_instance_valid(Game.star_echo):
 		Game.star_echo.reset()
 	Game.signal_told = int(k["signal_told"])
+	Game.signal_heard = int(k.get("signal_heard", 0))
 	Game.stats_mined = int(k["stats_mined"])
 	Game.stats_ore = int(k["stats_ore"])
 	Game.nights_survived = int(k["nights_survived"])
@@ -2116,6 +2118,10 @@ func card(always: bool = false) -> Dictionary:
 			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,   # i18n: таблица
 					"detail": Tr.s("мир «%s» сейчас %s · выбери другой на доске склада") % [dest_shown(tb), Tr.s(link_block(tb))]}
 		if not me_in:
+			# Котолёт готов и подождёт, а ядро улетевшие оставят: раз в день на минуту зовём сперва к сигналу.
+			var signal_first: Dictionary = FarmGoal.early(Game.player, true)
+			if not signal_first.is_empty():
+				return signal_first
 			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
 					"at": door, "title": title, "detail": Tr.s("Войди через дверцу котолёта")}
 		if aboard_n < alive_n and not _riders_only():

@@ -306,7 +306,9 @@ func _lap(v: Voyage, out: Dictionary) -> void:
 		v.aboard_n = 0
 		out["облёт/кнопка, садитесь"] = Tr.shown(v.launch_block())
 		v.aboard[1] = true
+		var pages: Array = Tech.read_chapters.duplicate()
 		v._lap_done()
+		Tech.read_chapters = pages   # письмо с облёта на каждом языке одно и то же
 		v.aboard.clear()
 	Net.dedicated = false
 	v.target = ""
