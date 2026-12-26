@@ -5,6 +5,7 @@ extends ScenarioBase
 const SLOT: String = "star_echo_scn"
 
 var _slot0: String = ""
+var _diary := PlayDiary.new()
 
 
 func run() -> void:
@@ -86,22 +87,44 @@ func run() -> void:
 	stand_at_cell(echo.bank)
 	ok("шаг к воде меняет пробу на три слога", await wait_until(func() -> bool:
 		return echo.preview == Beams.B and echo._notes == 3 and echo.hint(player).contains("Ми-ми-ми"), 2.0))
+	_diary.hero = player
+	_diary.start()
 	await _tap_e()
 	ok("второе E у воды — синяя роща «Ми-ми-ми»", _named() and echo.preview == 0)
 	ok("роща отвечает на песню", await wait_until(func() -> bool: return echo.echo_pulse > 0.0, 4.0))
 	await _tap_e()
 	ok("ещё один зов не тратит лепесток и не меняет имя", _named())
+	ok("дневник отличает имя от повтора на месте", _story("grove") == 1 and _story("paw_return") == 0)
+	player.global_position = echo.global_position + Vector2(220, -60)
+	player.vel = Vector2.ZERO
+	await wait(0.15)
+	if not await _shore():
+		_done()
+		return
+	await _tap_e()
+	await _tap_e()
+	ok("ушли с берега и позвали снова — в дневнике одно возвращение", _story("paw_return") == 1)
 	ok("песня остаётся в файле хозяина, в снимок входа не попадает",
 			Game.save_state().has("star_echo") and not Save.gather_join()["game"].has("star_echo"))
 	_travel()
 	await _at_home()
+	await _piano()
 	_done()
+
+
+func _story(key: String) -> int:
+	return int(_diary.totals.get("story", {}).get(PlayDiary.STORY_WORDS[key], 0))
 
 
 func _song_rules() -> void:
 	var song := StarEchoSong.new()
 	song.load_state(null, true)
 	ok("старый мир с цветком будит лапу без готового имени", song.awake and song.color == 0 and song.beats == 0)
+	ok("один цветок не меняет формат старого файла", song.save_state(true).is_empty())
+	song.load_state(song.save_state(), false)
+	ok("в другом краю помнит цветение без местного счётчика", song.awake and not song.save_state(false).is_empty())
+	song.fallen = true
+	ok("после падения звезды запись нужна даже в краю с цветком", song.save_state(true).get("fallen") == true)
 	for bad in [42, {"color": "4", "beats": 2}, {"color": 8, "beats": 2}, {"color": 4, "beats": 7}]:
 		song.load_state(bad, false)
 		ok("битая запись не даёт имени: %s" % str(bad), song.save_state().is_empty())
@@ -189,7 +212,47 @@ func _at_home() -> void:
 		return Game.star_echo.echo_pulse > 0.0, 4.0))
 
 
+func _piano() -> void:
+	var echo := Game.star_echo
+	var cell := Vector2i(World.W / 2 + 38, 30)
+	World.set_tile(cell.x, cell.y + 1, IDs.T.GRASS)
+	var piano := put_machine("Piano", cell, 2) as MeowPiano
+	if not is_instance_valid(piano):
+		return
+	stand_at_cell(cell + Vector2i.RIGHT)
+	aim(piano.global_position)
+	ok("подсказка даёт имя, ноту и число нажатий", piano.logic_hint().contains("Ми-ми-ми")
+			and piano.logic_hint().contains("МИ × 3"))
+	await wait_until(func() -> bool: return echo._left == 0 and echo.echo_pulse == 0.0, 3.0)
+	for i in 3:
+		piano.play()
+	ok("автоматическая мелодия не заводит рощу", piano.plays == 3 and echo._keys == 0 and echo._left == 0)
+	piano.dir = 1
+	piano.interact(player)
+	ok("другая нота звучит как обычно", piano.plays == 4 and echo._keys == 0)
+	piano.dir = 2
+	await _tap_e()
+	ok("одна звезда над клавишами, ещё нет ответа", echo._keys == 1 and echo._left == 0)
+	piano.dir = 1
+	await wait(0.1)
+	ok("перенастроили инструмент — можно начать заново", echo._keys == 0)
+	piano.dir = 2
+	await _tap_e()
+	await wait(1.0)
+	await _tap_e()
+	ok("две ноты с паузой, роща ждёт третью", echo._keys == 2 and echo.echo_pulse == 0.0)
+	await _tap_e()
+	var plays := piano.plays
+	ok("третье нажатие заканчивает зов, в дневнике один дуэт", echo._keys == 3
+			and echo._left == 3 and echo.echo_pulse == 0.0 and _story("grove_piano") == 1)
+	ok("после паузы отвечает роща, без второго нажатия клавиш", await wait_until(func() -> bool:
+		return echo.echo_pulse > 0.0, 2.0) and echo._left == 2 and piano.plays == plays)
+	ok("после ответа звёзды гаснут, имя и лепестки целы", await wait_until(func() -> bool:
+		return echo._keys == 0 and echo.echo_pulse == 0.0, 3.0) and _named())
+
+
 func _done() -> void:
+	_diary.stop()
 	clear_input()
 	Game.raid_active = false
 	for b in Biomes.ORDER:

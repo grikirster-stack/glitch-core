@@ -96,7 +96,6 @@ static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool
 		return
 	if _paw == null:
 		_paw = _bake(PAW_ROWS, FUR, false)
-		_head = _bake(HEAD_ROWS, FACE, true)
 	var glow: Color = tint.lightened(0.35) if awake else LIGHT
 	_water(c, glow, t, pulse)
 	# Запястье остаётся в воде, пальцы чуть приподнимаются на каждый слог.
@@ -118,11 +117,25 @@ static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool
 		c.draw_rect(Rect2(seed + Vector2(4, -16), Vector2(4, 2)), Color("#D5FFD9"))
 	draw_star(c, seed, 0.78 + 0.09 * sin(t * 3.0) + 0.32 * pulse)
 	if awake:
-		_singer(c, tint, t, pulse)
+		_singer(c, Vector2(40, -44), tint, t, pulse)
 
 
-static func _singer(c: Node2D, tint: Color, t: float, pulse: float) -> void:
-	var at: Vector2 = Vector2(40, -44 + roundf(2.0 * sin(t * 2.6) - 6.0 * pulse))
+## Даже без звука видно, что из звёзд над клавишами выглянул тот же певец.
+static func draw_keys(c: Node2D, keys: int, beats: int, tint: Color, pulse: float) -> void:
+	for i in beats:
+		var dot := Vector2((i - (beats - 1) * 0.5) * 10.0, -16)
+		if i < keys:
+			draw_star(c, dot, 0.32)
+		else:
+			_spark(c, dot, 2.0, INK)
+	if pulse > 0.0:
+		_singer(c, Vector2(0, -32), tint, Game.game_time, pulse)
+
+
+static func _singer(c: Node2D, origin: Vector2, tint: Color, t: float, pulse: float) -> void:
+	if _head == null:
+		_head = _bake(HEAD_ROWS, FACE, true)
+	var at := origin + Vector2(0, roundf(2.0 * sin(t * 2.6) - 6.0 * pulse))
 	var singing: bool = pulse > 0.35
 	c.draw_circle(at, 14.0 + pulse * 4.0, Color(tint, 0.19 + pulse * 0.26))
 	c.draw_texture(_head, at - Vector2(10, 10), tint.lightened(0.28))

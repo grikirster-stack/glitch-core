@@ -2,12 +2,16 @@ extends SceneTree
 ## Быстрый вход для показа. Слот и профиль изолирует TestEnv, как у прочих --script.
 ## godot --path . --script res://tools/star_echo_demo.gd -- --seed=31337 --no-intro
 ## --out=res://.tools/echo.png — снять ответ рощи и выйти.
+## --piano — начать с «Ми-ми-ми» у клавиш после возвращения с озера.
 
 var _out: String = ""
+var _piano: bool = false
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a == "--piano":
+			_piano = true
 		if a.begins_with("--out="):
 			_out = a.substr(6)
 	if _out != "":
@@ -48,6 +52,24 @@ func _start() -> void:
 		return
 	var side: int = 1 if world.cell_to_world(echo.bank).x < echo.global_position.x else -1
 	var spot: Vector2i = echo.bank - Vector2i(2 * side, 0)
+	var piano
+	if _piano:
+		game.star_song.load_state({"color": 4, "beats": 3}, true)
+		spot = echo.bank - Vector2i(11 * side, 0)
+		var key := spot + Vector2i(3 * side, 0)
+		# Выровнять короткую площадку для показа на любом рельефе.
+		for x in range(mini(spot.x, key.x) - 1, maxi(spot.x, key.x) + 2):
+			for y in range(spot.y - 3, spot.y + 1):
+				world.set_tile(x, y, IDs.T.AIR)
+			world.set_tile(x, spot.y + 1, IDs.T.GRASS)
+		var maker = load("res://scripts/machines/machine_base.gd")
+		if not maker.place_machine("Piano", key):
+			push_error("Нет места для пианино")
+			quit(1)
+			return
+		piano = world.machines[key]
+		piano.dir = 2
+		piano.queue_redraw()
 	world.reveal_around(spot, 32)
 	hero.global_position = world.cell_to_world(spot) + Vector2(0, -6)
 	hero.vel = Vector2.ZERO
@@ -59,10 +81,16 @@ func _start() -> void:
 		return
 	for i in 45:
 		await process_frame
-	echo.interact(hero)
-	for i in 62:
-		await process_frame
-	echo.interact(hero)
+	if _piano:
+		for note in 3:
+			piano.interact(hero)
+			for i in 24:
+				await process_frame
+	else:
+		echo.interact(hero)
+		for i in 62:
+			await process_frame
+		echo.interact(hero)
 	for i in 120:
 		await process_frame
 		if echo.echo_pulse > 0.0:

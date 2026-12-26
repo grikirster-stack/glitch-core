@@ -65,8 +65,10 @@ func play() -> void:
 
 
 ## E: сыграть самому. Хост — ещё и всем по сети (у прокси E считает хост).
-func interact(_p) -> void:
+func interact(p) -> void:
 	play()
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.piano_note(self, p)
 	if Net.is_host():
 		NetPlayers.send_sound(global_position, "cat_meow", -4.0, pow(2.0, float(SEMI[dir % SEMI.size()]) / 12.0))
 
@@ -101,6 +103,11 @@ func apply_net_state(b: PackedByteArray) -> int:
 
 
 func logic_hint() -> String:
+	var song := Game.star_song
+	if song.color != 0 and is_instance_valid(Game.star_echo) and Game.star_echo.enabled():
+		return tr("%s · ПКМ — нота · [E] — сыграть · «%s» — %s × %d") % [
+				tr(NOTES[dir % NOTES.size()]), StarEchoSong.name_for(song.color, song.beats),
+				tr(NOTES[Herbarium.ORDER.find(song.color)]), song.beats]
 	return tr("Нота %s · ПКМ — другая нота · [E] — сыграть") % tr(NOTES[dir % NOTES.size()])
 
 
@@ -122,3 +129,5 @@ func _draw() -> void:
 	draw_rect(Rect2(4.0, -8.0, 2.0, 2.0), C_FRAME)
 	draw_rect(Rect2(-1.0, -4.0, 1.0, 3.0), Color("#FFD86E") if lit or _flash > 0.0 else Color("#5E6B78"))
 	draw_rect(Rect2(-1.0, -2.0, 2.0, 1.0), Color("#FFD86E") if lit or _flash > 0.0 else Color("#5E6B78"))
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.draw_piano(self)

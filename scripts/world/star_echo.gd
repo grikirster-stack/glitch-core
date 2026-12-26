@@ -25,6 +25,9 @@ var _source: Vector2
 var _voice: int = 0
 var _reply: bool = false
 var _call: bool = false
+var _away: bool = false
+var _piano: MeowPiano
+var _keys: int = 0
 var _daily_seed: int = -1
 var _daily_title: String
 var _daily: bool = false
@@ -49,6 +52,7 @@ func reset() -> void:
 	_search = 0.0
 	_fall = 0.0
 	_call = false
+	_away = false
 	_daily_seed = -1
 	preview = 0
 	_quiet()
@@ -147,7 +151,7 @@ func _process(delta: float) -> void:
 		song.awake = true
 	if Game.state != Game.State.PLAYING or not is_instance_valid(Game.player) \
 			or (not song.awake and _fall <= 0.0 and (song.fallen or Game.day_number < 2 or not Game.is_dusk())) or not enabled():
-		if visible or _left > 0:
+		if visible or _left > 0 or _keys > 0 or echo_pulse > 0.0:
 			reset()
 		return
 	var p = Game.player
@@ -157,6 +161,7 @@ func _process(delta: float) -> void:
 		_quiet()
 		return
 	_tick_song(delta)
+	_tick_piano(p)
 	_search -= delta
 	if _search <= 0.0:
 		_search = 1.0
@@ -164,6 +169,8 @@ func _process(delta: float) -> void:
 	if bank == NO_BANK:
 		hide()
 		return
+	if song.color != 0 and p.global_position.distance_squared_to(global_position) > 4.0 * REACH * REACH:
+		_away = true
 	if not song.fallen:
 		song.fallen = true
 		_fall = FLIGHT
@@ -217,6 +224,9 @@ func interact(p) -> void:
 		return
 	var song := Game.star_song
 	if song.color != 0:
+		if _away:
+			PlayDiary.act(p, "story", "paw_return")
+			_away = false
 		_sing(song.color, song.beats, global_position, true)
 		return
 	var mask := StarEchoSong.petal(p.inv)
@@ -229,6 +239,7 @@ func interact(p) -> void:
 	# Лапа снимает отпечаток. Не вынимаем предмет даже при полном рюкзаке.
 	song.color = StarEchoSong.voice(mask)
 	song.beats = _notes
+	PlayDiary.act(p, "story", "grove")
 	preview = 0
 	_sing(song.color, song.beats, global_position, true)
 	p.tell(Tr.pack("«%s!» Смотри, за озером выросла роща. Она поёт за тобой!", [
@@ -242,9 +253,62 @@ func _try_voice(p, mask: int) -> void:
 
 
 func _quiet() -> void:
+	_drop_piano()
 	_left = 0
 	_pulse = 0.0
 	echo_pulse = 0.0
+
+
+## У инструмента нет секундомера. Считаем только нажатия самого игрока.
+## Автоматика продолжает играть свои мелодии и не заводит бесконечное эхо.
+func piano_note(piano: MeowPiano, p) -> void:
+	var song := Game.star_song
+	if song.color == 0 or not is_instance_valid(p) or p != Game.player or not enabled() or not _peace() or p.dead or p.indoors():
+		return
+	if not _right_key(piano):
+		_drop_piano()
+		return
+	if _piano != piano or _keys == song.beats:
+		_quiet()
+		_piano = piano
+	_keys += 1
+	if _keys == song.beats:
+		# Игрок уже исполнил свою партию. После паузы слышна только роща.
+		_source = piano.global_position
+		_voice = song.color
+		_reply = true
+		_left = song.beats
+		_next = BEAT * 2.0
+		PlayDiary.act(p, "story", "grove_piano")
+
+
+func _right_key(piano: MeowPiano) -> bool:
+	return piano.dir == Herbarium.ORDER.find(Game.star_song.color)
+
+
+func _drop_piano() -> void:
+	if is_instance_valid(_piano):
+		_piano.queue_redraw()
+	_piano = null
+	_keys = 0
+
+
+func _tick_piano(p) -> void:
+	if _keys == 0:
+		return
+	if not is_instance_valid(_piano) or not _right_key(_piano) \
+			or p.global_position.distance_squared_to(_piano.global_position) > REACH * REACH:
+		_drop_piano()
+	elif _keys == Game.star_song.beats:
+		if _left == 0 and echo_pulse <= 0.0:
+			_drop_piano()
+		else:
+			_piano.queue_redraw()
+
+
+func draw_piano(piano: MeowPiano) -> void:
+	if piano == _piano and _keys > 0 and PixelCanvas.can_draw():
+		StarEchoArt.draw_keys(piano, _keys, Game.star_song.beats, grove_color(), echo_pulse)
 
 
 func _sing(mask: int, n: int, at: Vector2, reply: bool) -> void:

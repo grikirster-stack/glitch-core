@@ -13439,6 +13439,10 @@ msgstr "taruh di peti dekat sini"
 msgid "уже лежит в сундуке рядом"
 msgstr "sudah ada di peti dekat sini"
 
+#: scripts/machines/meow_piano.gd
+msgid "%s · ПКМ — нота · [E] — сыграть · «%s» — %s × %d"
+msgstr "%s · klik kanan — nada · [E] — main · “%s” — %s × %d"
+
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
 #: scripts/ui/scheme_book.gd
