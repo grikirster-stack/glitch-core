@@ -10,14 +10,17 @@ use mur_glitch_core::{
     cat::{self, Outfit},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     flora::{self, Flora},
-    hero,
+    fog, glow, hero,
     inventory::Stack,
     machines::{self, Album, Pen},
     math::Vec2,
     pixels::Image,
     shadow,
+    sky::Hour,
     terrain::{self, Biome},
+    world::Pace,
 };
+use std::ops::Range;
 
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
@@ -87,10 +90,13 @@ impl Scene {
     pub fn settle(&mut self) {
         self.view.settle(&mut self.world.cells);
         self.sky.turn(&self.world.clock);
-        let ambient = self.sky.hour().ambient;
+        let Hour { ambient, phase, .. } = *self.sky.hour();
+        let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         let mut sketch = std::mem::take(&mut self.sketch);
+        let mut crosses = std::mem::take(&mut self.crosses);
         sketch.clear();
+        crosses.clear();
         let mut seams = Vec::new();
         let (left, top) = self.corner();
         let space = self.space();
@@ -191,17 +197,21 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
+        let tile = |x: i32, y: i32| world.cells.tile(x, y);
+        let frame = Rect::new(left as f32, top as f32, FRAME.0 as f32, FRAME.1 as f32);
+        glow::glows(&mut sketch, &world.lights, tile, night, frame);
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view =
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
-        machines::rays(&mut sketch, &world.beams, solid, view, ZOOM);
+        machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
         seams.push(sketch.list.len());
-        (self.sketch, self.seams) = (sketch, seams);
+        (self.sketch, self.seams, self.crosses) = (sketch, seams, crosses);
     }
 
     pub fn draw(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
         let corner = self.corner();
         let mut light = self.light.borrow_mut();
+        light.seen = self.seen(corner);
         let mut canvas = Canvas(pixels);
         self.draw_ground(&mut canvas, &mut light, corner);
         let (mut from, mut glowing) = (0, true);
@@ -209,6 +219,11 @@ impl Scene {
             canvas.play(&self.sketch.list[from..to], corner, &light, glowing);
             (from, glowing) = (to, !glowing);
         }
+        if self.is_foggy() {
+            let explored = &self.world.explored;
+            self.fog.draw(canvas.0, FRAME, corner, explored);
+        }
+        canvas.play(&self.crosses.list, corner, &light, true);
         self.draw_hud(&mut canvas);
         if self.has_window() {
             self.draw_window(&mut canvas);
@@ -226,7 +241,25 @@ impl Scene {
         }
     }
 
-    /// Небо, задняя стена пещер, фоны и тайлы.
+    /// В мастерской карта своя и видна целиком.
+    fn is_foggy(&self) -> bool {
+        self.world.clock.pace == Pace::Game
+    }
+
+    /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
+    fn seen(&self, (left, top): (i32, i32)) -> Vec<Range<usize>> {
+        let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
+        let shown = |x: i32, y: i32| !self.is_foggy() || !fog::hides(&self.world.explored, x, y);
+        let row = |y: i32| {
+            let first = columns.clone().find(|&x| shown(x, y));
+            let last = columns.clone().rfind(|&x| shown(x, y));
+            let place = |x: i32| (x * SIZE - left).clamp(0, FRAME.0) as usize;
+            first.map_or(0..0, |first| place(first)..place(last.unwrap_or(first) + 1))
+        };
+        (top / SIZE..=(top + FRAME.1 - 1) / SIZE).map(row).collect()
+    }
+
+    /// Небо, задняя стена пещер, фоны и тайлы. Того, что закроет туман, не рисуем.
     fn draw_ground(&self, canvas: &mut Canvas, light: &mut Light, (left, top): (i32, i32)) {
         let atlas = &self.gallery.tiles;
         let world = &self.world;
@@ -238,6 +271,9 @@ impl Scene {
         self.sky.draw(canvas.0, sky, (left, top), time);
         for y in top / SIZE..=(top + FRAME.1 - 1) / SIZE {
             for x in columns.clone() {
+                if self.is_foggy() && fog::hides(&world.explored, x, y) {
+                    continue;
+                }
                 let (column, row) = (x as usize, y as usize);
                 let at = (x * SIZE - left, y * SIZE - top);
                 let slot = self.view.slot(atlas, &world.cells, column, row);
@@ -269,6 +305,12 @@ fn edge(place: f32, corner: i32) -> i32 {
 /// Непрозрачность 0..=255 в долях `blend`.
 fn share(alpha: u8) -> i32 {
     (i32::from(alpha) * 256 + 127) / 255
+}
+
+/// То же, что `blend`, но доля уже от 0 до 256: такие точки считаются пачками.
+fn mix(below: u32, ink: u32, share: u32) -> u32 {
+    let pair = |mask| (((below & mask) * (256 - share) + (ink & mask) * share) >> 8) & mask;
+    pair(0x00ff_00ff) | pair(0x0000_ff00)
 }
 
 /// Точка картинки, умноженная на оттенок.
@@ -344,7 +386,53 @@ impl Canvas<'_> {
                     };
                     self.fill(rect, light.on(bytes(*color), glowing), corner);
                 }
+                Draw::Glow(rect, color) => self.halo(*rect, *color, corner, light),
                 _ => self.shape(draw, corner, |color| light.on(bytes(color), glowing)),
+            }
+        }
+    }
+
+    /// Ореол: круг одного цвета, к краю он гаснет. Ночь его не темнит. Там, где клетку закроет
+    /// туман, не рисуем.
+    fn halo(&mut self, rect: Rect, color: Rgba, (left, top): (i32, i32), light: &Light) {
+        let [r, g, b, _] = bytes(glow::warm(color));
+        let ink = u32::from_be_bytes([0, r, g, b]);
+        // Сколько цвета ложится в точку при каждой плотности, в долях `blend`.
+        let shares: [u32; 256] =
+            std::array::from_fn(|dense| (dense as f32 * color.a * (256. / 255.)).round() as u32);
+        let texel = |place: i32, corner: f32, side: f32| {
+            let texel = (place as f32 + 0.5 - corner) * (glow::SIDE as f32 / side);
+            (texel as usize).min(glow::SIDE - 1)
+        };
+        let columns = edge(rect.x, left).max(0)..edge(rect.right(), left).min(FRAME.0);
+        let places: Vec<_> = columns
+            .clone()
+            .map(|u| texel(u + left, rect.x, rect.w))
+            .collect();
+        let (mut row, mut ready) = (vec![0; places.len()], usize::MAX);
+        for v in edge(rect.y, top).max(0)..edge(rect.bottom(), top).min(FRAME.1) {
+            // Точка картинки ореола занимает несколько рядов кадра: доли у них общие.
+            let texel = texel(v + top, rect.y, rect.h);
+            if texel != ready {
+                ready = texel;
+                for (share, &place) in row.iter_mut().zip(&places) {
+                    *share = shares[usize::from(light.fade[texel][place])];
+                }
+            }
+            let Some(first) = row.iter().position(|&share| share > 0) else {
+                continue;
+            };
+            let last = row.len() - row.iter().rev().take_while(|&&share| share == 0).count();
+            let seen = &light.seen[((v + top) / SIZE - top / SIZE) as usize];
+            let from = (columns.start as usize + first).max(seen.start);
+            let to = (columns.start as usize + last).min(seen.end);
+            if from >= to {
+                continue;
+            }
+            let line = &mut self.0[v as usize * WIDTH..][from..to];
+            let row = &row[from - columns.start as usize..];
+            for (below, &share) in line.iter_mut().zip(row) {
+                *below = 0xff000000 | mix(*below, ink, share);
             }
         }
     }

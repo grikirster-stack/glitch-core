@@ -435,7 +435,9 @@ fn a_frame_leaves_out_only_the_rays_it_does_not_show() {
             let tile = field.tiles[at(x as usize, y as usize)];
             field.solid[usize::from(tile)]
         };
-        rays(&mut canvas, &field.beams, solid, view, 2.);
+        let mut crosses = Canvas::default();
+        rays(&mut canvas, &mut crosses, &field.beams, solid, view, 2.);
+        canvas.list.append(&mut crosses.list);
         canvas.list
     };
     let all = draw([[0, 0], [WIDTH as i32, HEIGHT as i32]]);

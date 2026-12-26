@@ -167,7 +167,7 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
 
 fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
     let mut parts = relive(world);
-    parts.retain(|(part, _)| !matches!(*part, "clock" | "explored"));
+    parts.retain(|(part, _)| *part != "clock");
     parts.push((
         "fluid",
         Variant::PackedByteArray(world.cells.water().to_vec()),
