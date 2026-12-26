@@ -9664,6 +9664,7 @@ func _die() -> void:
 	_prank_tick()
 	sleeping = false
 	sleep_bed = false
+	riding = -1   # погиб в гондоле — дома он уже не седок, иначе его тут же вернуло бы в неё
 	vel = Vector2.ZERO
 	task_progress = 0.0
 	mining_progress = 0.0
@@ -11918,6 +11919,7 @@ func net_apply_own(d: Dictionary) -> void:
 	var now_dead: bool = (flags & NetCodec.OF_DEAD) != 0
 	if now_dead and not dead:
 		dead = true
+		riding = -1
 		vel = Vector2.ZERO
 		task_progress = 0.0
 		mining_progress = 0.0

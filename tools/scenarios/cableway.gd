@@ -6,6 +6,7 @@ extends ScenarioBase
 ##  * E с тросом по опоре — канат к ближайшей (лифт B — C);
 ##  * гондола вешается ПКМ у опоры; E — сесть: через 2 с едет на дальний конец, по
 ##    горизонтали и вверх лифтом; E в пути не выпускает; на опоре — выход на полочку;
+##  * погиб в гондоле — просыпается дома, а не снова в ней;
 ##  * E по опоре — позвать гондолу; луч огонька в опору — автоматика без седока;
 ##  * сохранение: канаты и гондола те же; снятая опора отдаёт тросы, гондола падает предметом.
 
@@ -27,6 +28,7 @@ func run() -> void:
 	_recipes()
 	await _place_pylons()
 	await _ride()
+	await _wake_at_home()
 	await _call_and_auto()
 	await _save_load()
 	await _remove_pylon()
@@ -151,6 +153,21 @@ func _ride() -> void:
 	await wait(0.6)
 	ok("и вышел обратно на полочку", player.riding < 0 and player.on_ground
 			and absf(player.foot_point().y - float((_o.y - 10) * World.TILE)) < 1.5, "ступни %.1f" % player.foot_point().y)
+	player.invuln = 1.0e9
+
+
+## Погибший в гондоле больше не седок: раньше первый же кадр после возрождения возвращал его в неё.
+func _wake_at_home() -> void:
+	player._ride_board(World.cableway.cabin_on_line(_c()))
+	await wait(0.1)
+	ok("перед гибелью котик в гондоле", player.riding >= 0)
+	player.invuln = 0.0
+	player.damage(1.0e6, Vector2.ZERO, "fall")
+	await wait_until(func() -> bool: return not player.dead, Balance.RESPAWN_DELAY + 2.0)
+	await wait(0.3)
+	var home: float = player.global_position.distance_to(Game.respawn_point())
+	ok("погиб в гондоле — проснулся дома, а не снова в ней", player.riding < 0 and home < 2.0 * World.TILE,
+			"в гондоле %d, до дома %.0f px" % [player.riding, home])
 	player.invuln = 1.0e9
 
 
