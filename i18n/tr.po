@@ -932,6 +932,11 @@ msgstr "%s Sağda hışırtı var."
 msgid "%s держит лиану — рубить нельзя."
 msgstr "%s bir sarmaşığı tutuyor — kesilmez."
 
+#. какая дуга ядра зажглась (с прописной: «Красная») и сколько уже горит
+#: scripts/autoload/game.gd
+msgid "%s дуга зажглась (%d/%d)"
+msgstr "%s yay yandı (%d/%d)"
+
 #: scripts/autoload/game.gd
 msgid "%s не трогают: возьми яйца [E] — пыхтуны снесут новые."
 msgstr "%s: kesme — yumurtaları al [E], püfler yenilerini yumurtlar."
@@ -1036,10 +1041,6 @@ msgstr "Gün %d. Gölgeler daha kurnaz oldu."
 #: scripts/autoload/game.gd
 msgid "Дуг %d из %d. Дальше %s: %s.%s"
 msgstr "Yay: %d / %d. Sıradaki — %s: %s.%s"
-
-#: scripts/autoload/game.gd
-msgid "Дуга «%s» зажглась (%d/%d)"
-msgstr "Yay yandı: %s (%d/%d)"
 
 #: scripts/autoload/game.gd
 msgid "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."
