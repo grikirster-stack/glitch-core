@@ -23,6 +23,7 @@ mod street;
 mod tests;
 mod touch;
 mod words;
+pub(crate) use words::color;
 
 use crate::{
     atlas,
