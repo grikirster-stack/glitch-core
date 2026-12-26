@@ -22,8 +22,6 @@ const ALL: int = (1 << SEATS) - 1
 ## белый, как снег; лекарь зелёный, как травы; мастер жёлтый, как окна; летун голубой, как небо; звонарь
 ## красный, как лава; вожак пурпурный, как черника; рудокоп синий, как кристалл. Нота — у цвета своя.
 const VOICES: Array[int] = [7, 2, 3, 6, 1, 5, 4]
-## Зелёнчик в Village.NPCS: сигнал — его мечта.
-const GREENY: int = 5
 const COLOR: Color = Color(1.0, 0.92, 0.62)
 
 # Строка ленты — не длиннее 140 знаков и без разгадки, пока не сложены письма (сценарий roll_call).
@@ -129,7 +127,7 @@ static func begin() -> void:
 		tune = song()
 	Game.knock.roll(tune)
 	if Game.signal_sends <= 1:
-		NetCoop.team_notify(Village.note_pack(GREENY, GREENY_SAYS), Knock.COLOR_CAT)
+		NetCoop.team_notify(Village.note_pack(Village.GREENIE, GREENY_SAYS), Knock.COLOR_CAT)
 
 
 ## Имя рощи в точке события сети: цвет и число слогов. Место в нём не нужно — где ядро, клиент знает сам.
