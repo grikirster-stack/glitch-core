@@ -18,7 +18,6 @@ use mur_glitch_core::{
     drops,
     hero::MAX_AIR,
     inventory::Stack,
-    machines::stall_height,
     math::Vec2,
     night::Shadow,
     paws,
@@ -481,13 +480,10 @@ impl Scene {
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
         } else {
-            // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек и звёзд прилавка
-            // она не закрывает.
+            // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек она не
+            // закрывает.
             let up = i32::from(target.deed == Deed::Pick);
-            let stall = self.world.building_at(target.cell);
-            let stall = stall.and_then(|i| self.world.stall(i));
-            let signs = stall.map_or(0, |stall| stall_height(stall) as i32);
-            let (x, y) = (x * SIZE, (y - up) * SIZE - 15 - signs);
+            let (x, y) = (x * SIZE, (y - up) * SIZE - 15);
             let key = Rect::new((x + 3) as f32, (y + 3) as f32, 11., 11.);
             let lift = crew::lift(key, &self.tags) as i32;
             (x - left, y - top - lift)

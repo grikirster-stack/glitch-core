@@ -272,6 +272,7 @@ impl Scene {
             }
             sketch.move_to(middle);
             machines::order(sketch, building.kind, world.order(i));
+            placed.extend(machines::stall_signs(place).map(|sign| sign.moved(middle)));
             if let Some((plate, lift)) = ladder.plate(i) {
                 plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
                 placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));

@@ -78,23 +78,13 @@ impl Pen<'_> {
         self.worker(world, i, place.feet(), seller);
         let stars = work::stars(stall.hearts);
         self.stall(stars as u8, world.clock.is_night(), false);
-        let on_duty = matches!(place.duty, Duty::Idle | Duty::Works | Duty::Comes);
-        let has_seller = place.worker.is_some() && on_duty;
-        let top = stars_top(stars);
-        if let Some(words) = streak_words(stall, has_seller) {
-            let wide = f64::from(plates::width(words));
-            let left = -wide * 0.5;
-            self.rect(left - 2., top - 16., wide + 4., 14., PLATE);
-            plates::write(self.canvas, (left as f32, (top - 14.) as f32), words, GOLD);
+        if let Some((area, words)) = flag(place, stall) {
+            self.canvas.rect(area, PLATE);
+            plates::write(self.canvas, (area.x + 2., area.y + 2.), words, GOLD);
         }
         let is_seen = self.guests(world, album, stall);
         if !is_seen && !stall.forecast.is_empty() {
-            let flag = if work::halves(stall.streak, false) > 2 {
-                16.
-            } else {
-                0.
-            };
-            self.forecast(album, &stall.forecast, top - 23. - flag);
+            self.forecast(album, &stall.forecast, board(stall));
         }
     }
 
@@ -214,11 +204,10 @@ impl Pen<'_> {
     }
 
     /// Что спросят завтра: до трёх значков, слева восходит солнце.
-    fn forecast(&mut self, album: &Album, items: &[Item], top: f64) {
-        let wide = items.len() as f64 * 18. + 15.;
-        let left = -f64::from(round(wide * 0.5));
-        self.rect(left - 1., top - 1., wide + 2., 22., OUTLINE);
-        self.rect(left, top, wide, 20., CLOTH);
+    fn forecast(&mut self, album: &Album, items: &[Item], area: Rect) {
+        self.canvas.rect(area.grow(1.), OUTLINE);
+        self.canvas.rect(area, CLOTH);
+        let (left, top) = (f64::from(area.x), f64::from(area.y));
         let (x, y) = (left + 2., top + 6.);
         for [dx, dy, w, h] in [
             [4., 0., 1., 1.],
@@ -317,23 +306,41 @@ fn stars_top(stars: usize) -> f64 {
     }
 }
 
-/// Во сколько раз больше платят из-за серии. С продавцом — не больше, чем в полтора.
-fn streak_words(stall: &Stall, has_seller: bool) -> Option<&'static str> {
-    match work::halves(stall.streak, has_seller) {
-        4 => Some("×2"),
-        3 => Some("×1,5"),
-        _ => None,
-    }
+/// Флажок серии над звёздами: во сколько раз больше платят. С продавцом — не больше, чем в полтора.
+fn flag(place: &Workplace, stall: &Stall) -> Option<(Rect, &'static str)> {
+    let on_duty = matches!(place.duty, Duty::Idle | Duty::Works | Duty::Comes);
+    let has_seller = place.worker.is_some() && on_duty;
+    let words = match work::halves(stall.streak, has_seller) {
+        4 => "×2",
+        3 => "×1,5",
+        _ => return None,
+    };
+    let wide = plates::width(words);
+    let top = stars_top(work::stars(stall.hearts)) as f32 - 16.;
+    Some((Rect::new(-wide * 0.5 - 2., top, wide + 4., 14.), words))
 }
 
-/// На сколько точек подписи прилавка выше его клетки: клавишу «E» рисуют над ними.
-pub fn stall_height(stall: &Stall) -> f64 {
-    let mut top = stars_top(work::stars(stall.hearts));
-    if streak_words(stall, false).is_some() {
-        top -= 16.;
-    }
-    if stall.queue.is_empty() && !stall.forecast.is_empty() {
-        top -= 24.;
-    }
-    -8. - top
+/// Табличка прогноза над звёздами и флажком.
+fn board(stall: &Stall) -> Rect {
+    let wide = stall.forecast.len() as f32 * 18. + 15.;
+    let flag = f64::from(work::halves(stall.streak, false) > 2);
+    let top = stars_top(work::stars(stall.hearts)) - 23. - 16. * flag;
+    let left = -round(f64::from(wide) * 0.5) as f32;
+    Rect::new(left, top as f32, wide, 20.)
+}
+
+/// Что висит над прилавком: звёзды, флажок и прогноз. Табличка продавца и клавиша E встают выше.
+pub fn stall_signs(place: &Workplace) -> impl Iterator<Item = Rect> {
+    let stall = match &place.job {
+        Job::Stall(stall) => Some(stall),
+        _ => None,
+    };
+    let signs = stall.map(|stall| {
+        let top = stars_top(work::stars(stall.hearts)) as f32;
+        let shows = stall.queue.is_empty() && !stall.forecast.is_empty();
+        let board = shows.then(|| board(stall).grow(1.));
+        let flag = flag(place, stall).map(|(area, _)| area);
+        [Some(Rect::new(-14., top, 29., 5.)), flag, board]
+    });
+    signs.into_iter().flatten().flatten()
 }

@@ -22,7 +22,7 @@ pub(crate) use logic::DIGITS;
 pub use logic::{Dispenser, Neuron};
 pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};
-pub use stall::stall_height;
+pub use stall::stall_signs;
 pub use work::{order, Cart, Clockwork};
 
 use crate::{
