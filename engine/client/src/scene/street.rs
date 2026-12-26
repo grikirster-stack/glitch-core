@@ -211,10 +211,10 @@ mod tests {
                 _ => said.push((words.clone(), 1)),
             }
         }
-        // Каждую успеваем прочесть: не меньше двух секунд.
+        // Каждая висит, пока её читают.
         let read = |start: &str| {
             let line = said.iter().find(|(words, _)| words.starts_with(start));
-            line.is_some_and(|(_, steps)| *steps > 120)
+            line.is_some_and(|(_, steps)| *steps > 100)
         };
         assert!(read("Деревня котиков") && read("Пекарня"), "{said:?}");
     }

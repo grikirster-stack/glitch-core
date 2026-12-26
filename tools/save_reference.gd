@@ -293,6 +293,8 @@ func _profiles() -> void:
 	profile.write_best_stars("city", 3, path)
 	profile.write_jump_best(77, path)
 	profile.write_colors_seen(0b1011010, path)
+	profile.write_flag("brews", "snow", path)
+	profile.write_flag("brews", "hell", path)
 	profile.write_fatigue(false, path)
 	profile.write_auto_step(false, path)
 	profile.write_wheel_zoom(true, path)
@@ -338,6 +340,11 @@ stars={"a": 7, 3: 1, "b": "x", "c": -1}
 [play]
 trampoline_best=5000
 colors_seen=2.0
+[brews]
+snow=1
+hell=0
+bones=0.5
+moon=true
 """.to_utf8_buffer())
 
 
@@ -355,13 +362,22 @@ func _profile(name: String, profile: GDScript, text: PackedByteArray) -> void:
 				profile.read_playtest(path), profile.read_language(path), profile.read_zoom(path)])
 		expect["progress"] = _text([profile.read_fish(path), profile.read_skills(path),
 				Array(profile.read_owned(path)), profile.read_stars(path), profile.read_jump_best(path),
-				profile.read_colors_seen(path)])
+				profile.read_colors_seen(path), _book(profile, path)])
 	var saved_uid: Variant = config.get_value("profile", "uid", 0)
 	var hero: RefCounted = profile.load_or_create(path)
 	DirAccess.remove_absolute(path)
 	expect["hero"] = _text([hero.uid if saved_uid is int and saved_uid != 0 else 0, hero.nick, hero.look, Array(hero.recent_ips),
 			hero.port, hero.less_glitch, hero.ui_scale, hero.hotbar, Array(hero.campaign_done)])
 	_case("profile", name, text, expect)
+
+
+## Книга рецептов маской краёв, как RecipeAlbum.mask.
+func _book(profile: GDScript, path: String) -> int:
+	var mask := 0
+	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
+	for i in lands.size():
+		mask |= int(profile.read_flag("brews", lands[i], path)) << i
+	return mask
 
 
 func _put(path: String, bytes: PackedByteArray) -> void:

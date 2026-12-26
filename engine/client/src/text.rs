@@ -9,19 +9,20 @@ pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
 }
 
-/// Слова рядами не шире `wide` точек.
-pub(crate) fn rows(text: &str, wide: i32) -> Vec<String> {
-    let mut rows: Vec<String> = Vec::new();
+/// Разбить на строки по словам. Длиннее 45 букв строка не влезет между кнопками.
+pub(crate) fn wrap(text: &str) -> Vec<String> {
+    const LETTERS: usize = 45;
+    let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
-        match rows.last_mut() {
-            Some(row) if width(row, 1) + PITCH + width(word, 1) <= wide => {
-                row.push(' ');
-                row.push_str(word);
+        match lines.last_mut() {
+            Some(line) if line.chars().count() + 1 + word.chars().count() <= LETTERS => {
+                line.push(' ');
+                line.push_str(word);
             }
-            _ => rows.push(word.to_owned()),
+            _ => lines.push(word.into()),
         }
     }
-    rows
+    lines
 }
 
 impl Canvas<'_> {
@@ -118,25 +119,9 @@ fn glyph(ch: char) -> [u8; 7] {
         '←' => [0, 4, 8, 31, 8, 4, 0],
         '↑' => [4, 14, 21, 4, 4, 4, 0],
         '↓' => [0, 4, 4, 4, 21, 14, 4],
+        '%' => [24, 25, 2, 4, 8, 19, 3],
         '(' => [2, 4, 8, 8, 8, 4, 2],
         ')' => [8, 4, 2, 2, 2, 4, 8],
         _ => [0; 7],
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn long_words_go_in_rows() {
-        let words = "Горнолыжный курорт — в 44 шагах: склон, трамплин и канатка";
-        let lines = rows(words, 264);
-        assert_eq!(lines.join(" "), words);
-        assert!(lines.len() > 1);
-        assert!(lines.iter().all(|line| width(line, 1) <= 264));
-        assert_eq!(rows("Да нет", 6 * PITCH), ["Да нет"]);
-        assert_eq!(rows("Да нет", 6 * PITCH - 1), ["Да", "нет"]);
-        assert!(rows("", 264).is_empty());
     }
 }

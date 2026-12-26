@@ -8,22 +8,24 @@ mod paint;
 mod street;
 mod words;
 
-use crate::{Action, HEIGHT, PHONE, TAP, WIDTH};
+use crate::{atlas, Action, HEIGHT, PHONE, TAP, WIDTH};
 use bag::Window;
 use mur_glitch_core::{
     art::SIZE,
-    body::{cell_of, Space},
+    body::{cell_of, center, Space},
     canvas::Canvas,
     cat::{Gait, Look},
+    catalog::balance::LAUNCHER_HEIGHT,
     drops,
+    firework::Fireworks,
     fog::Fog,
     hero::{self, Keys},
     math::Vec2,
     paws::{self, Hands, REACH},
     sky::Sky,
-    terrain,
+    terrain::{self, Biome},
     view::View,
-    world::{Building, Deed, GameWorld, Input, Picked, Reply, Tap, Target, STEP},
+    world::{Building, Deed, FarmEvent, GameWorld, Input, Picked, Reply, Tap, Target, STEP},
     worldgen::Cell,
 };
 use std::cell::RefCell;
@@ -81,6 +83,10 @@ pub(crate) struct Scene {
     window: Window,
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
+    /// Новости, которым пока нет места. Они появятся следом.
+    later: Vec<String>,
+    /// Сколько раз постройки уже рассказывали о себе.
+    asked: usize,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
     /// День, до которого мир уже записан.
@@ -93,6 +99,9 @@ pub(crate) struct Scene {
     sights: Sights,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
+    /// Салют и его рисунок: он светит сам, но туман его закрывает.
+    fireworks: Fireworks,
+    flashes: Canvas,
     fog: Fog,
     sky: Sky,
     light: RefCell<Light>,
@@ -130,11 +139,15 @@ impl Scene {
             muted: false,
             window: Window::default(),
             notice: (String::new(), 0.),
+            later: Vec::new(),
+            asked: 0,
             sketch: Canvas::default(),
             seams: Vec::new(),
             behind: Canvas::default(),
             sights,
             crosses: Canvas::default(),
+            fireworks: Fireworks::new(0),
+            flashes: Canvas::default(),
             fog: Fog::default(),
             sky,
             light: RefCell::new(Light::new()),
@@ -304,6 +317,11 @@ impl Scene {
                 reply,
                 Reply::Switched(_)
                     | Reply::Loaded(_)
+                    | Reply::Stocked(..)
+                    | Reply::Returned(_)
+                    | Reply::Collected(_)
+                    | Reply::Plucked(..)
+                    | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )
@@ -315,15 +333,60 @@ impl Scene {
             || world.drops.events.iter().any(taken)
     }
 
-    pub fn say(&mut self, text: &str) {
-        const SECONDS: f64 = 1.8;
-        self.notice = (text.to_owned(), SECONDS);
+    /// Запустить салют, если есть за что: сработала салютница, вышло зелье, собран гербарий или
+    /// книга рецептов. `noted` — в книге новый край.
+    fn salute(&mut self, noted: bool) {
+        let middle = |Cell { x, y }: Cell| center((x, y));
+        for event in &self.world.events {
+            match *event {
+                FarmEvent::Salute(cell) => {
+                    let at = middle(cell);
+                    let up = f64::from(LAUNCHER_HEIGHT * SIZE);
+                    let look = self.fireworks.look();
+                    self.fireworks.burst(at.offset(0., -up), look);
+                    self.fireworks
+                        .trail(at.offset(0., -6.), Vec2::new(0., -300.));
+                }
+                FarmEvent::Brewed(brewed) if brewed.land.is_some() => {
+                    let look = self.fireworks.look();
+                    self.fireworks
+                        .launch(middle(brewed.cell).offset(0., -10.), look);
+                }
+                _ => (),
+            }
+        }
+        let known = Biome::ALL
+            .into_iter()
+            .filter(|&land| self.world.book.has(land));
+        let (known, all) = (known.count(), Biome::ALL.len());
+        if noted {
+            let land = atlas::name(self.world.land.biome);
+            self.announce(format!(
+                "В книге рецептов новый край: {land}, {known} из {all}"
+            ));
+        }
+        let gathered = matches!(self.world.reply, Some(Reply::Plucked(_, Some(8))));
+        if gathered || noted && known == all {
+            let look = self.fireworks.look();
+            let head = self.world.hero.position.offset(0., -hero::SIZE.y());
+            self.fireworks.launch(head, look);
+        }
+        self.fireworks.step(STEP);
     }
 
-    /// Длинная строка: висит, пока её не прочтут.
-    fn tell(&mut self, text: &str) {
-        self.say(text);
-        self.notice.1 += text.chars().count() as f64 * 0.05;
+    /// Сказать новость, которую жалко потерять: если сейчас висит другая, эта встанет за ней.
+    pub(super) fn announce(&mut self, text: String) {
+        if self.notice.1 > 0. {
+            self.later.push(text);
+        } else {
+            self.say(&text);
+        }
+    }
+
+    pub fn say(&mut self, text: &str) {
+        // Длиннее одного ряда — и висит дольше.
+        let extra = text.chars().count().saturating_sub(45);
+        self.notice = (text.to_owned(), 1.8 + 0.05 * extra as f64);
     }
 
     /// Что клавиши, мышь и пальцы значат для котика.
@@ -363,7 +426,7 @@ impl Scene {
         self.pointer = press.at;
         self.muted &= held(Action::Use);
         let using = held(Action::Use) && !self.muted;
-        let fresh = using && !std::mem::replace(&mut self.using, using);
+        let fresh = !std::mem::replace(&mut self.using, using) && using;
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак.
@@ -373,7 +436,7 @@ impl Scene {
         } else {
             self.read_input(held, press)
         };
-        let seen = self.world.bag.seen;
+        let (seen, book) = (self.world.bag.seen, self.world.book);
         self.world.play(input);
         self.touched |= self.has_changed();
         self.fog.step(&self.world, STEP);
@@ -384,15 +447,18 @@ impl Scene {
         self.sights.step(hero, STEP);
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
-        // Таблички ждут, пока прочтут прошлую строку.
-        if self.notice.1 <= 0. {
-            if let Some(words) = self.sights.read(hero) {
-                self.tell(&words);
-            }
+        if self.notice.1 <= 0. && !self.later.is_empty() {
+            let words = self.later.remove(0);
+            self.say(&words);
+        }
+        if let Some(words) = self.sights.read(hero) {
+            self.announce(words);
         }
         if let Some(words) = self.news() {
             self.say(&words);
         }
+        self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
+        self.salute(self.world.book != book);
         self.discover(seen);
         match self.world.reply {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
