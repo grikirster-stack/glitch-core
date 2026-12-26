@@ -59,8 +59,8 @@ fn main() {
             noises.push(heard.compare(&cues, rows(step, "noise")));
             parts.push(("notes", Variant::Array(notes)));
             parts.push(("store", store(&world)));
-            let chest = step.list("window")[5].as_int().unwrap() as usize;
-            parts.push(("window", window(&world, &yard, chest)));
+            let [chest, wallet] = [5, 9].map(|i: usize| step.list("window")[i].as_int().unwrap());
+            parts.push(("window", window(&mut world, &yard, chest, wallet)));
             parts.push(("slots", slots(&world, &yard)));
             failures += compare(&when, step, parts);
             for noise in noises.into_iter().flatten() {
@@ -186,6 +186,21 @@ fn act(world: &mut GameWorld, yard: &[Cell], deed: &Variant) -> String {
             }
             None
         }
+        "buy" => {
+            let answer = world.buy_cargo(Item(number("item") as u16));
+            let fell = std::mem::take(&mut world.drops.list)
+                .into_iter()
+                .map(|drop| {
+                    let Stack { item, count, .. } = drop.stack;
+                    Variant::Array(vec![item.0.into(), count.into()])
+                });
+            assert_eq!(fell.collect::<Vec<_>>(), deed.list("fell"), "{deed:?}");
+            answer
+        }
+        "day" => {
+            world.clock.day += 1;
+            None
+        }
         "rest" => None,
         other => panic!("неизвестное дело {other}"),
     };
@@ -227,9 +242,17 @@ fn store(world: &GameWorld) -> Variant {
     ])
 }
 
-/// Слова окна склада и кнопки в окне сундука.
-fn window(world: &GameWorld, yard: &[Cell], chest: usize) -> Variant {
-    let i = world.building_at(yard[chest]).unwrap();
+/// Слова окна склада, кнопки в окне сундука и ценники с таким кошельком.
+fn window(world: &mut GameWorld, yard: &[Cell], chest: i64, wallet: i64) -> Variant {
+    let i = world.building_at(yard[chest as usize]).unwrap();
+    let lines = world.voyage.cargo.iter();
+    let prices = lines.map(|line| world.parcel_price(line.item).unwrap_or(0));
+    let prices: Vec<u32> = prices.collect();
+    let dearest = prices.iter().copied().max().filter(|&price| price > 0);
+    world.purse.fish = Some(wallet);
+    let refusal = dearest.and_then(|price| world.parcel_refusal(price));
+    let refusal = refusal.map_or(String::new(), |answer| answer.words(world));
+    world.purse.fish = None;
     let [head, blurb] = world.course_words();
     let (caption, hint, can) = world.board_button();
     Variant::Array(vec![
@@ -238,9 +261,12 @@ fn window(world: &GameWorld, yard: &[Cell], chest: usize) -> Variant {
         text(caption),
         text(hint),
         Variant::Bool(can),
-        Variant::Int(chest as i64),
+        Variant::Int(chest),
         text(world.packed_words(Some(i))),
         Variant::Bool(world.closes_cargo(i)),
+        prices.into_iter().map(Variant::from).collect(),
+        Variant::Int(wallet),
+        text(refusal),
     ])
 }
 
