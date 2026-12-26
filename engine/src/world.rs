@@ -72,7 +72,7 @@ pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
-pub use voyage::{Answer, Line, Rocket, Voyage, VoyageEvent};
+pub use voyage::{Answer, Line, Rocket, Siege, Voyage, VoyageEvent, Watch};
 pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};

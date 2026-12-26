@@ -14,8 +14,8 @@ use crate::{
     catalog::{
         balance::{
             BLACK_BOX_CHANCE, BURROWER_DROP_IRON, CLAW_CD, CLAW_DMG, GRATE_BREAK_TIME, GRATE_HP,
-            GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL, LENS_RANGE_TILES, PHANTOM_FISH,
-            PHAROS_BLUE_SLOW, PHAROS_BLUE_STUN, PHAROS_LURE_PX, PHAROS_RANGE_TILES,
+            GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL, LENS_RANGE_TILES, MAX_PHANTOMS,
+            PHANTOM_FISH, PHAROS_BLUE_SLOW, PHAROS_BLUE_STUN, PHAROS_LURE_PX, PHAROS_RANGE_TILES,
             PHAROS_RED_DAMAGE, PHAROS_RED_PERIOD, SHADE_DROP_COAL, SWARM_DROP_COPPER,
             TURRET_PRIORITY, TURRET_SCAN_PERIOD,
         },
@@ -686,6 +686,18 @@ impl GameWorld {
         let mut events = Vec::new();
         self.night.warn(cell, kind, &mut events);
         self.steam(cell, kind);
+    }
+
+    /// Тень выходит прямо здесь, без пара. Больше предела их в мире не бывает.
+    pub(super) fn summon(&mut self, kind: Shadow, at: Vec2) {
+        if self.phantoms.len() as i32 >= MAX_PHANTOMS {
+            return;
+        }
+        let mut phantom = Phantom::new(kind, at, 0, &mut self.threat.dice);
+        phantom.number = self.threat.spawned;
+        self.threat.spawned += 1;
+        self.omens.push(Omen::Arrived { kind, at });
+        self.phantoms.push(phantom);
     }
 
     /// Начать случай теней заново: сверка с игрой ведёт его с того же места.

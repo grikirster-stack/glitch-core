@@ -1,9 +1,13 @@
 //! Котолёт: склад у доски, груз на рейс, куда летим и сам корабль на площадке. Правила —
-//! scripts/world/voyage.gd и `_check_ground` из scripts/entities/rocket.gd. Заправка, последняя
-//! ночь, кабина и перелёт придут следом.
+//! scripts/world/voyage.gd и `_check_ground` из scripts/entities/rocket.gd. Заправка и последняя
+//! ночь — в [`siege`], кабина и перелёт придут следом.
 
 mod cargo;
+mod shop;
+mod siege;
 mod words;
+
+pub use siege::{Siege, Watch};
 
 use super::{cell, Building, GameWorld, STEP};
 use crate::{
@@ -16,6 +20,7 @@ use crate::{
     worldgen::Cell,
 };
 use alloc::vec::Vec;
+use siege::SHIELD;
 
 /// Склад — сундуки не дальше стольких клеток от доски.
 pub const STORE: i32 = 8;
@@ -33,7 +38,6 @@ const REACH: f64 = 130.0;
 const COUNT: f64 = 0.25;
 const LOOK: f64 = 0.5;
 const GROUND: f64 = 0.5;
-const HP: f64 = 100.0;
 
 /// Строка списка груза.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -61,6 +65,17 @@ pub enum VoyageEvent {
     Built,
     /// Груз ушёл в трюм, летим в этот край.
     Loaded(Biome),
+    /// Заправка началась, и сразу наступила ночь.
+    LastNight,
+    /// Заправка встала: враги сточили щит, а без `true` — у ядра погасли дуги.
+    Paused(bool),
+    Resumed,
+    /// Пришла следующая волна врагов.
+    Raid {
+        last: bool,
+    },
+    /// Бак полон.
+    Full,
 }
 
 /// Что ответила доска. Словами это скажет [`Answer::words`].
@@ -92,6 +107,21 @@ pub enum Answer {
     /// Туда пока нельзя.
     Shut(Biome),
     Course(Biome),
+    /// Посылка сегодня уже была.
+    Spent,
+    /// Не хватает рыбок.
+    Poor {
+        price: u32,
+        have: i64,
+    },
+    /// Груз успели донести, и посылка не понадобилась.
+    Unsold,
+    /// Пришла посылка. `spilled` — на склад влезло не всё.
+    Parcel {
+        item: Item,
+        count: u32,
+        spilled: bool,
+    },
 }
 
 /// Котолёт на площадке.
@@ -116,7 +146,7 @@ impl Rocket {
             cell,
             build,
             fuel: 0.0,
-            hp: HP,
+            hp: SHIELD,
             hold: None,
             wait: 0.0,
         }
@@ -129,6 +159,8 @@ pub struct Voyage {
     /// Где котики уже были: туда маршрут открыт.
     pub visited: Vec<Biome>,
     pub flights: i64,
+    /// В какой день пришла посылка за рыбок: больше одной в день не присылают.
+    bought: Option<i64>,
     /// Край, который выбрали сами. Без него летят в следующий по цепочке.
     target: Option<Biome>,
     /// Доска, которая считает склад. Остальные — запасные.
@@ -137,6 +169,7 @@ pub struct Voyage {
     /// На складе лежит всё из списка.
     pub ready: bool,
     pub rocket: Option<Rocket>,
+    pub siege: Siege,
     /// Сколько заданий выполнила деревня, когда склад считали в последний раз.
     helped: i64,
     count: f64,
@@ -166,11 +199,13 @@ impl Voyage {
         Self {
             visited: Vec::from([here]),
             flights: 0,
+            bought: None,
             target: None,
             board: None,
             cargo: Vec::new(),
             ready: false,
             rocket: None,
+            siege: Siege::default(),
             helped: 0,
             count: 0.0,
             look: 0.0,
@@ -187,7 +222,7 @@ impl Voyage {
         };
         let rocket = file.get("rocket_cell").and_then(cell).map(|cell| Rocket {
             fuel: file.float("fuel", 0.0),
-            hp: file.float("rocket_hp", HP),
+            hp: file.float("rocket_hp", SHIELD),
             hold: land(file.text("loaded_for", "")),
             ..Rocket::at(cell, file.float("rocket_build", 1.0))
         });
@@ -202,6 +237,7 @@ impl Voyage {
         Self {
             visited,
             flights: file.int("flights", 0),
+            bought: Some(file.int("bought_day", -1)).filter(|&day| day >= 0),
             target: land(file.text("target", "")),
             rocket,
             ..Self::new(here)
@@ -222,8 +258,16 @@ impl Voyage {
         file.set("rocket_cell", rocket.map_or(NOWHERE, |rocket| rocket.cell));
         file.set("rocket_build", rocket.map_or(0.0, |rocket| rocket.build));
         file.set("fuel", rocket.map_or(0.0, |rocket| rocket.fuel));
-        file.set("rocket_hp", rocket.map_or(HP, |rocket| rocket.hp));
+        file.set("rocket_hp", rocket.map_or(SHIELD, |rocket| rocket.hp));
         file.set("loaded_for", name(rocket.and_then(|rocket| rocket.hold)));
+        if let Some(day) = self.bought {
+            file.set("bought_day", day);
+        }
+    }
+
+    /// Доля бака.
+    fn fuel(&self) -> f64 {
+        self.rocket.as_ref().map_or(0.0, |rocket| rocket.fuel)
     }
 
     /// Самый дальний край, где уже были.
@@ -251,6 +295,7 @@ impl GameWorld {
             self.voyage.count = COUNT;
             self.count_cargo();
         }
+        self.tend_siege();
     }
 
     /// Подкопали — котолёт съезжает вниз до земли, а не висит в воздухе.

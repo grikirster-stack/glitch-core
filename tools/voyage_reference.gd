@@ -24,6 +24,7 @@ var _voyage: Node
 var _biomes: GDScript
 var _panel: GDScript
 var _words: GDScript
+var _shop: GDScript
 var _notes: Array[String] = []
 ## Сундуки двора: и склад, и поодаль.
 var _yard: Array[Vector2i] = []
@@ -37,6 +38,7 @@ func _run() -> void:
 	_biomes = load("res://scripts/world/biomes.gd")
 	_panel = load("res://scripts/ui/storage_panel.gd")
 	_words = load("res://scripts/core/tr.gd")
+	_shop = load("res://scripts/world/cargo_buy.gd")
 	_game.connect("notification", _hear)
 	var cases: Array = []
 	for i in _biomes.ORDER.size() * 2:
@@ -81,6 +83,7 @@ func _settle_yard(seed_value: int, biome: String) -> PackedByteArray:
 	_voyage.biome = biome
 	_voyage.home_seed = seed_value if biome == "meadow" else SEEDS[_rng.randi_range(0, 2)]
 	_voyage.flights = _rng.randi_range(0, 9)
+	_voyage.bought_day = [-1, -1, _game.day_number, _game.day_number - 1][_rng.randi_range(0, 3)]
 	_voyage.intro_done = _rng.randf() < 0.5
 	var been: Array = _biomes.ORDER.slice(0, _rng.randi_range(0, 8)).filter(func(_b: String) -> bool: return _rng.randf() < 0.7)
 	been.shuffle()
@@ -172,7 +175,7 @@ func _deed() -> Dictionary:
 		return _board(board)   # без доски складу делать нечего
 	if _voyage.loaded_for != "" and _rng.randf() < 0.3:
 		return _turn()   # загружен — пора собирать груз в другой край
-	match _rng.randi_range(0, 21):
+	match _rng.randi_range(0, 25):
 		0, 1, 2:
 			return {"do": "put", "reply": _voyage.put_cargo(_hero)}
 		3, 4, 5:
@@ -221,7 +224,27 @@ func _deed() -> Dictionary:
 		21:
 			_help()
 			return {"do": "help", "favors": _game.village.map(func(e: Array) -> int: return e[0])}
+		22, 23, 24:
+			return _buy()
+		25:
+			_game.day_number += 1   # посылку за рыбок присылают раз в день
+			return {"do": "day"}
 	return {}
+
+
+## Посылка с недостающим. Рыбки в сценарии даром, а упавшее к ногам сразу убираем.
+func _buy() -> Dictionary:
+	var ids: Array = _voyage.cargo_need.keys().filter(func(id: int) -> bool: return _shop.cost(_voyage, id, _hero.inv) > 0)
+	if ids.is_empty() or _rng.randf() < 0.1:
+		ids = _voyage.cargo_need.keys() + [IDs.I.CLAW_PICK_IRON]   # их не продадут
+	var id: int = ids[_rng.randi_range(0, ids.size() - 1)]
+	var said: Array = [""]
+	_hero.cargo_buy(id, func(text: String) -> void: said[0] = text)
+	var fell: Array = []
+	for e: Node in _save._item_nodes():
+		fell.append([e.item_id, e.count])
+		e.free()
+	return {"do": "buy", "item": id, "reply": said[0], "fell": fell}
 
 
 ## Стрелка у надписи «Летим в…».
@@ -270,12 +293,17 @@ func _store() -> Array:
 			_voyage.cargo_need.keys().map(func(id: int) -> Array: return [id, _voyage.cargo_need[id], _voyage.cargo_have.get(id, 0)])]
 
 
-## Что написано в окне склада и на кнопке «Груз на склад» в окне сундука.
+## Что написано в окне склада, на кнопке «Груз на склад» в окне сундука и на ценниках: сколько рыбок
+## стоит каждая строка и почему её не купить с таким кошельком.
 func _window() -> Array:
 	var box: Node = _world.machines[_yard[_rng.randi_range(0, _yard.size() - 1)]]
 	var sends: bool = _voyage.cargo_source(box, _hero)
+	var prices: Array = _voyage.cargo_need.keys().map(func(id: int) -> int: return _shop.cost(_voyage, id, _hero.inv))
+	var wallet: int = _rng.randi_range(0, 60)
+	var sum: int = prices.max() if not prices.is_empty() else 0
 	return _panel.dest_texts(_voyage, _voyage.target_biome()) + _panel.button_texts(_voyage, false) \
-			+ [_yard.find(box.cell), _voyage.cargo_words([box]) if sends else "", sends and _voyage.cargo_closes(box)]
+			+ [_yard.find(box.cell), _voyage.cargo_words([box]) if sends else "", sends and _voyage.cargo_closes(box),
+			prices, wallet, _words.shown(_shop.denial(_voyage, wallet, sum)) if sum > 0 else ""]
 
 
 ## Все ячейки рюкзака и сундуков двора подряд.
