@@ -1,11 +1,11 @@
 extends SceneTree
 ## Кадры «Замок на сундуке ушедшего хозяина» (docs/come-back.md, «Заброшенная ферма»; ADR-018
 ## § 3.5, #959): как игрок видит запертый сундук в мире выделенного сервера.
-##   docs/img/shots/lapse_lock_world.png — слева запертый сундук (хозяйки нет в мире: замок
-##     стальной, с дужкой), рядом свой (замок жёлтый), дальше её ящик червя и ящик заказа с
-##     замком в углу; над хотбаром — плашка;
+##   docs/img/shots/lapse_lock_world.png — слева её сундук под замком со значками (замок
+##     стальной, с дужкой, под крышкой три точки), рядом свой под своим замком (точки латунные), дальше
+##     её ящик червя и ящик заказа с замком в углу; над хотбаром — плашка;
 ##   docs/img/shots/lapse_lock.png — окно запертого сундука: заголовок, замочки на ячейках с
-##     вещами, выключенная «Забрать всё», строка о сроке внизу.
+##     вещами, выключенная «Забрать всё», три значка, строка о сроке внизу.
 ## До общего хозяйства три дня — срок виден в плашке и в окне.
 ##
 ## Headless не рисует — окно за экраном:
@@ -16,7 +16,7 @@ extends SceneTree
 ## Классы с автозагрузками в --script заранее не компилируются — мир, игра и правила замка
 ## берутся узлами и загруженными скриптами.
 
-const HARD_LIMIT: float = 30.0
+const HARD_LIMIT: float = 60.0
 const ANNA: int = 7101
 const BORIS: int = 7102
 const DAY: int = 86400
@@ -87,7 +87,9 @@ func _run() -> void:
 	var hers: Node2D = world.machines[hers_c]
 	var mine: Node2D = world.machines[mine_c]
 	hers.set("owner_uid", ANNA)
+	hers.set("lock", 30)
 	mine.set("owner_uid", BORIS)
+	mine.set("lock", 45)
 	for c in boxes:
 		world.machines[c].set("owner_uid", ANNA)
 	for e in [[IDs.I.COAL, 24], [IDs.I.APPLE, 12], [IDs.I.IRON_INGOT, 6], [IDs.I.GLASS, 9], [IDs.I.LOG, 30]]:
@@ -128,7 +130,7 @@ func _run() -> void:
 	var line: String = String(panel.call("_locked_line"))
 	var window_ok: bool = await _grab("lapse_lock.png")
 	print("lapse_lock_shot: плашка «%s»; заголовок «%s»; строка «%s»" % [hint, caption, line])
-	var said: bool = hint.to_lower().contains("заперт") and hint.contains("через 3 дня") and caption.contains("заперт") \
+	var said: bool = hint.contains("Замок") and hint.contains("через 3 дня") and caption.contains("замок") \
 			and line.contains("Через 3 дня")
 	if not said:
 		push_error("lapse_lock_shot: замка на экране нет — плашка «%s», заголовок «%s», строка «%s»" % [hint, caption, line])

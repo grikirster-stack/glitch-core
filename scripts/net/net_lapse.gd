@@ -6,11 +6,10 @@ extends RefCounted
 ## Мир на выделенном сервере помнит, когда каждого хозяина видели в нём последний раз (seen —
 ## в сохранении мира, рядом с героями). На этом стоят два правила:
 ##
-##   * Сундуки и ящики хозяина заперты для чужих (locked) — и пока его нет в мире, и при нём
-##     (решение владельца 19.12.2026, #984, п. 1; эпик #1516, Ф1): положить в них можно, взять,
-##     переложить и забрать сам сундук — только хозяину. Вход хозяина в мир сам по себе не даёт
-##     гостям права забирать его вещи. Отсутствие ничего не стоит (этап С1) — и от других игроков
-##     тоже.
+##   * На сундук хозяин вешает замок со значками (LockSigns; решение владельца 25.12.2026, #984): кто
+##     угадал три значка, тот и пользуется, пока хозяин их не сменит. Без замка сундук открыт всем. Ящики
+##     червя и заказа, как и раньше, — только хозяина (Ф1, эпик #1516): положить в них можно, взять и
+##     перенастроить — нет.
 ##   * Хозяина не было дольше Balance.FARM_LAPSE_DAYS дней — его хозяйство становится общим
 ##     (sweep): сундуки, ящики, копилки, рабочие места, норы, прилавок, площадка почты, прокат и
 ##     цветы света — ничьи. Работники уходят, червь возвращается к диким. Забрать, разобрать и
@@ -100,6 +99,7 @@ static func reset() -> void:
 	_told = {}
 	_friends_sent = {}
 	_marked = {}
+	_tried = {}
 
 
 ## Считает ли этот процесс сроки хозяев: выделенный сервер (сценарий — forced).
@@ -170,11 +170,16 @@ static func owner_of(m) -> int:
 	return int(owner) if owner != null else -1
 
 
-## Сундук m хозяйский: на выделенном сервере у него хозяин-игрок, а хозяйство не стало общим по
-## сроку (у общего хозяина нет). Брать из такого сундука может только хозяин — и при нём, и без
-## него (Ф1, #984): may_take. Ничьи сундуки — мира, соседа, лагеря, ставшие общими — без замка.
+## Сундук m заперт для чужих: на выделенном сервере у него хозяин-игрок, а хозяйство не стало общим по
+## сроку (у общего хозяина нет). Обычный сундук — если на нём висит замок со значками (Chest.lock), ящики
+## червя и заказа — всегда (Ф1, #984). Ничьи сундуки — мира, лагеря, ставшие общими — без замка, сундук
+## соседа по ярмарке заперт и без сервера.
 static func guarded(m) -> bool:
-	return is_instance_valid(m) and m is Chest and owner_of(m) > 0 and (active() or Game.fair.sites.bot_id(owner_of(m)) != 0)
+	if not is_instance_valid(m) or not (m is Chest) or owner_of(m) <= 0:
+		return false
+	if Game.fair.sites.bot_id(owner_of(m)) != 0:
+		return true
+	return active() and ((m as Chest).kind != "Chest" or (m as Chest).lock > 0)
 
 
 ## Может ли игрок uid брать из хозяйства игрока owner: сундук, его вещи, его постройки рядом. Сам
@@ -197,13 +202,18 @@ static func friends_of(uid: int) -> Array:
 	return (list as Array).duplicate() if list is Array else []
 
 
-## Заперт ли сундук m для героя hero: сундук хозяйский (guarded), а герой — не тот, кому можно брать
-## (may_take). Хозяин в мире или нет — всё равно (Ф1). Положить в такой сундук можно, взять из него,
+## Заперт ли сундук m для героя hero: сундук под замком (guarded), а герой — не тот, кому можно брать
+## (opens). Хозяин в мире или нет — всё равно (Ф1). Положить в такой сундук можно, взять из него,
 ## переложить в нём и забрать его самого — нет.
 static func locked(m, hero) -> bool:
 	if not guarded(m) or hero == null or not is_instance_valid(hero):
 		return false
-	return not may_take(owner_of(m), WormPets.uid_of(hero))
+	return not opens(m, WormPets.uid_of(hero))
+
+
+## Открыт ли запертый сундук m игроку uid: хозяину, другу хозяйства и тому, кто угадал значки.
+static func opens(m, uid: int) -> bool:
+	return may_take(owner_of(m), uid) or (m as Chest).solved.has(uid)
 
 
 ## Чья постройка m: её хозяин, а у построек без хозяина — тот, кто её поставил
@@ -227,7 +237,7 @@ static func locked_for(chest, taker) -> bool:
 	if not guarded(chest):
 		return false
 	var keeper: int = keeper_of(taker)
-	return keeper > 0 and not may_take(owner_of(chest), keeper)
+	return keeper > 0 and not opens(chest, keeper)
 
 
 ## Груз из сундука from не идёт в постройку to: хозяина сундука нет в мире, а to — другого игрока.
@@ -257,12 +267,11 @@ static func pond_pack(uid: int) -> String:
 	return Tr.pack("Пруд котика %s доступен только хозяину и его друзьям.", [who])
 
 
-## Хозяина сундука m нет в мире — сундук заперт для всех, кто сейчас в нём (хозяин бы открыл). Это
-## и уходит клиентам в записи сети сундука (Chest.NF_AWAY): «его сейчас нет в мире» в словах о
-## замке и срок до общего хозяйства. Что сундук заперт для чужих и при хозяине, клиент знает из
-## другого бита (Chest.NF_GUARD).
+## Хозяина запертого сундука m нет в мире. Это и уходит клиентам в записи сети сундука (Chest.NF_AWAY):
+## «его сейчас нет в мире» в словах о замке и срок до общего хозяйства. Что сундук заперт для чужих и при
+## хозяине, клиент знает из другого бита (Chest.NF_GUARD). Сундук без замка открыт всем и без хозяина.
 static func away(m) -> bool:
-	if not active() or not (m is Chest):
+	if not active() or not (m is Chest) or not guarded(m):
 		return false
 	var owner: int = owner_of(m)
 	return owner > 0 and not online(owner)
@@ -359,6 +368,94 @@ static func soon_short(left: int) -> String:
 	return Tr.f("через {n} {days} станет общим", {"n": left, "days": Tr.n(left, ["день", "дня", "дней"])})
 
 
+# ------------------------------------------------------------------ ЗАМОК СО ЗНАЧКАМИ (#984, ADR-018 § 3.5)
+
+## Пробовать значки не чаще, мс: 64 замка — это перебор на минуту, а не на миг.
+const TRY_MS: int = 1000
+## uid → когда он пробовал значки в последний раз (хост; в сохранение не идёт).
+static var _tried: Dictionary = {}
+## Клиент: сундуки, чьи значки этот игрок уже угадал (клетка → true), и замок сундука, чьё окно
+## открыто, — номер и кто его угадал ({} — хост о нём не сказал). Слово хоста, личный кадр (Msg.FRIENDS).
+static var net_open: Dictionary = {}
+static var net_lock: Dictionary = {}
+
+
+## Пора ли игроку uid пробовать значки снова. Да — отметка о попытке ставится сразу.
+static func may_try(uid: int) -> bool:
+	var now: int = Time.get_ticks_msec()
+	if now - int(_tried.get(uid, -TRY_MS)) < TRY_MS:
+		return false
+	_tried[uid] = now
+	return true
+
+
+## Гость hero угадал значки сундука chest: хозяин узнаёт сразу, если он в мире. Нет его — имя угадавшего
+## он увидит в окне сундука.
+static func tell_solved(chest, hero) -> void:
+	var owner: Node = hero_of(owner_of(chest))
+	if owner == null or not owner.has_method("tell"):
+		return
+	var who: String = nick_of(WormPets.uid_of(hero))
+	owner.tell(Tr.pack("Котик %s угадал значки твоего сундука! Смени их в его окне.", [who]) if who != "" \
+			else Tr.word("Кто-то угадал значки твоего сундука! Смени их в его окне."), NOTE_COLOR)
+
+
+## Первый сундук игрока в мире сервера: он открыт всем, и где поставить значки, новичок не знает.
+static func tell_open(hero) -> void:
+	if active() and _tell_once("o%d" % WormPets.uid_of(hero), hero):   # i18n: нет — ключ памяти
+		hero.tell(Tr.word("Этот сундук открыт всем. Хочешь замок — нажми «Значки» в его окне."), NOTE_COLOR)
+
+
+## Что игрок uid знает о замках: open — клетки сундуков, чьи значки он угадал; lock — замок сундука
+## at, чьё окно у него открыто: номер и кто угадал. Номер идёт только тому, кому сундук и так открыт:
+## остальным хост отвечает «подошло» или «нет», и разгадки в данных сети не видно.
+static func lock_view(uid: int, at: Vector2i) -> Dictionary:
+	var open: Array = []
+	for m in World.machines.values():
+		if m is Chest and is_instance_valid(m) and (m as Chest).solved.has(uid) and guarded(m) and open.size() < NetCodec.FRIENDS_WIRE_MAX:
+			open.append(NetCodec.cell_idx((m as Chest).cell))
+	var chest = World.machines.get(at)
+	if not (chest is Chest) or not is_instance_valid(chest) or (chest as Chest).kind != "Chest" or owner_of(chest) <= 0 \
+			or not opens(chest, uid):
+		return {"open": open, "lock": {}}
+	var who: Array = []
+	for solver in (chest as Chest).solved:
+		if nick_of(int(solver)) != "":
+			who.append(nick_of(int(solver)))
+	return {"open": open, "lock": {"at": NetCodec.cell_idx(at), "code": maxi(0, (chest as Chest).lock), "who": who}}
+
+
+## Замок открытого сундука для того, кто на него смотрит: {code, who} или {} — номера этот игрок не знает.
+static func lock_of(chest, hero) -> Dictionary:
+	if Net.is_client():
+		return net_lock if int(net_lock.get("at", -1)) == NetCodec.cell_idx(chest.cell) else {}
+	return lock_view(WormPets.uid_of(hero), chest.cell)["lock"]
+
+
+## Мир на сервере загружен: сундукам из файла старше замков — замок наугад. До значков их не открывал никто,
+## кроме хозяина, и сделать их разом открытыми нельзя. Хозяин сменит его или снимет.
+static func adopt_locks() -> int:
+	if not active():
+		return 0
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var n: int = 0
+	for m in World.machines.values():
+		if m is Chest and is_instance_valid(m) and (m as Chest).kind == "Chest" and (m as Chest).lock < 0:
+			var own: bool = owner_of(m) > 0 and Game.fair.sites.bot_id(owner_of(m)) == 0
+			(m as Chest).lock = LockSigns.random(rng) if own else 0
+			n += 1 if own else 0
+	return n
+
+
+## Что сказать о сундуке хозяина uid под замком со значками (Tr.pack: переведёт тот, кто прочтёт).
+static func sign_pack(uid: int) -> String:
+	var who: String = nick_of(uid)
+	if who != "":
+		return Tr.pack("На сундуке котика %s замок: угадай три значка — и он откроется.", [who])
+	return Tr.word("На сундуке замок: угадай три значка — и он откроется.")
+
+
 ## Кому уже сказано, что его постройка не берёт из запертого сундука: «постройка:сундук» → true
 ## (номера узлов). Память хоста на время его работы: в сохранение не идёт.
 static var _told: Dictionary = {}
@@ -375,7 +472,8 @@ static func tell_refused(chest, taker) -> void:
 	var key: String = "%d:%d" % [taker.get_instance_id(), chest.get_instance_id()]   # i18n: нет — ключ памяти
 	if not _tell_once(key, hero_of(keeper_of(taker))):
 		return
-	hero_of(keeper_of(taker)).tell(refused_text(owner_of(chest), String(taker.get("kind"))), NOTE_COLOR)
+	hero_of(keeper_of(taker)).tell(sign_refused(String(taker.get("kind"))) if (chest as Chest).sign_lock() \
+			else refused_text(owner_of(chest), String(taker.get("kind"))), NOTE_COLOR)
 
 
 ## Сказать герою hero строку под ключом key можно — и это отмечено: второй раз под тем же
@@ -434,6 +532,13 @@ static func waiting_text(uid: int) -> String:
 	if who != "":
 		return Tr.s("Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он.") % who
 	return Tr.s("Эта вещь ждёт хозяина: взять её может только он.")
+
+
+## То же, когда сундук под замком со значками: угадаешь — постройка возьмёт.
+static func sign_refused(kind: String) -> String:
+	var item: int = MachineBase.machine_item_id(kind)
+	return Tr.f("{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт.",
+			{"what": Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")})
 
 
 ## Что сказать хозяину постройки вида kind о запертом сундуке хозяина uid, из которого она не берёт.
@@ -625,7 +730,7 @@ static func friends_on() -> bool:
 
 ## Что игрок uid знает о друзьях хозяйства (Msg.FRIENDS): {on, mine: [[метка, ник], …] — с кем он
 ## делит своё хозяйство, me: [метка, …] — кто делит хозяйство с ним}.
-static func friends_view(uid: int) -> Dictionary:
+static func friends_view(uid: int, peer: int = 0) -> Dictionary:
 	var mine: Array = []
 	for f in friends_of(uid):
 		mine.append([Chest.owner_tag(int(f)), nick_of(int(f))])
@@ -633,7 +738,7 @@ static func friends_view(uid: int) -> Dictionary:
 	for owner in friends:
 		if is_friend(int(owner), uid):
 			me.append(Chest.owner_tag(int(owner)))
-	return {"on": active(), "mine": mine, "me": me}
+	return {"on": active(), "mine": mine, "me": me}.merged(lock_view(uid, InvOps.open_cell(peer)))
 
 
 ## С кем делит хозяйство герой этого экрана: [[метка, ник], …]. У хоста — из списка, у клиента — по
@@ -727,7 +832,7 @@ static func publish_friends() -> void:
 			continue
 		var peer: int = int(h.get("peer_id"))
 		alive[peer] = true
-		var bytes: PackedByteArray = NetCodec.encode_friends(friends_view(uid))
+		var bytes: PackedByteArray = NetCodec.encode_friends(friends_view(uid, peer))
 		var was: Array = _friends_sent.get(peer, [])
 		if was.is_empty() or was[0] != bytes or float(now - int(was[1])) >= FRIENDS_RESEND * 1000.0:
 			_friends_sent[peer] = [bytes, now]
@@ -745,10 +850,16 @@ static func net_apply_friends(d: Dictionary) -> bool:
 	var me: Dictionary = {}
 	for tag in d.get("me", []):
 		me[int(tag) & 0xFFFF] = true
-	var changed: bool = net_friends_on != bool(d.get("on", false)) or net_mine != d.get("mine", []) or net_me != me
+	var open: Dictionary = {}
+	for idx in d.get("open", []):
+		open[NetCodec.idx_cell(int(idx))] = true
+	var changed: bool = net_friends_on != bool(d.get("on", false)) or net_mine != d.get("mine", []) or net_me != me \
+			or net_open != open or net_lock != d.get("lock", {})
 	net_friends_on = bool(d.get("on", false))
 	net_mine = (d.get("mine", []) as Array).duplicate(true)
 	net_me = me
+	net_open = open
+	net_lock = (d.get("lock", {}) as Dictionary).duplicate(true)
 	return changed
 
 
@@ -757,6 +868,8 @@ static func net_reset_friends() -> void:
 	net_friends_on = false
 	net_mine = []
 	net_me = {}
+	net_open = {}
+	net_lock = {}
 
 
 ## Друзья хозяйства для записи мира: {uid хозяина: [uid друга, …]}.
@@ -967,6 +1080,9 @@ static func _free(m) -> void:
 	if m.has_method("lapse"):
 		m.lapse()
 	m.set("owner_uid", -1)
+	if m is Chest:
+		(m as Chest).lock = 0
+		(m as Chest).solved = []
 	if m.get("owner_nick") != null:
 		m.set("owner_nick", "")
 	if cells.size() < CELLS_MAX:
@@ -1106,3 +1222,4 @@ static func from_save(v, players: Dictionary = {}) -> void:
 		var e = players.get(uid)
 		var left: int = int(NetAway.clean((e as Dictionary).get("away")).get("at", 0)) if e is Dictionary else 0
 		seen[uid] = left if left > 0 and left <= now else now
+	adopt_locks()

@@ -83,6 +83,8 @@ func _place(kind: String, c: Vector2i, uid: int) -> MachineBase:
 		_as(uid)
 		player._stamp_placed(kind, c)
 		_as(BORIS)
+		if kind == "Chest":
+			(m as Chest).lock = 30   # замок со значками: без него сундук открыт всем (symbol_lock)
 	if not _cells.has(c):
 		_cells.append(c)
 	return m

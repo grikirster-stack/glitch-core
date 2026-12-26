@@ -1501,6 +1501,7 @@ msgstr "cevher %d"
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
@@ -5608,6 +5609,7 @@ msgid "жёлтый"
 msgstr "sarı"
 
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 msgid "звезда"
 msgstr "yıldız"
 
@@ -5662,6 +5664,7 @@ msgid "красный"
 msgstr "kırmızı"
 
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 msgid "лапка"
 msgstr "pati"
 
@@ -9121,6 +9124,10 @@ msgstr "gökkuşağı"
 msgid "синих"
 msgstr "mavi"
 
+#: scripts/core/lock_signs.gd
+msgid "луна"
+msgstr "ay"
+
 #: scripts/core/passport.gd
 msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
 msgstr "Pasaportuna yıldız: “{title}” dünyasının komşusuna yardım ettin"
@@ -12410,6 +12417,26 @@ msgid "Это рецепт края %s из твоей книги рецепто
 msgstr "Bu, tarif kitabındaki %s diyarının tarifi."
 
 #: scripts/machines/chest.gd
+msgid "Замок вешает хозяин сундука"
+msgstr "Kilidi sandığın sahibi takar"
+
+#: scripts/machines/chest.gd
+msgid "Замок ещё щёлкает — подожди секунду"
+msgstr "Kilit hâlâ tıklıyor — bir saniye bekle"
+
+#: scripts/machines/chest.gd
+msgid "Замок повешен: кто угадает три значка, тот и пользуется"
+msgstr "Kilitlendi: üç simgeyi bilen kullanabilir"
+
+#: scripts/machines/chest.gd
+msgid "Замок снят: сундук открыт всем"
+msgstr "Kilit kaldırıldı: sandık herkese açık"
+
+#: scripts/machines/chest.gd
+msgid "Замок: угадай три значка · [E] — открыть"
+msgstr "Kilit: üç simgeyi bil · [E] — aç"
+
+#: scripts/machines/chest.gd
 msgid "Замочек вешает хозяин сундука"
 msgstr "Asma kilidi sandığın sahibi takar"
 
@@ -12434,12 +12461,28 @@ msgid "Заперт: чужой сундук · [E] — открыть"
 msgstr "Kilitli: başkasının sandığı · [E] — aç"
 
 #: scripts/machines/chest.gd
+msgid "На этот сундук замок со значками не вешают"
+msgstr "Bu sandığa simgeli kilit takılmaz"
+
+#: scripts/machines/chest.gd
 msgid "На этот сундук замочек не вешают"
 msgstr "Bu sandığa asma kilit takılmaz"
 
 #: scripts/machines/chest.gd
+msgid "Не подошло — попробуй другие значки"
+msgstr "Olmadı — başka simgeler dene"
+
+#: scripts/machines/chest.gd
+msgid "Сундук и так открыт"
+msgstr "Sandık zaten açık"
+
+#: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
 msgstr "Komşunun sandığı: yalnızca kendi eşyanı al · [E] — aç"
+
+#: scripts/machines/chest.gd
+msgid "Щёлк! Значки верные: теперь сундук открыт и для тебя"
+msgstr "Tık! Doğru bildin: sandık artık sana da açık"
 
 #: scripts/machines/chest.gd
 msgid "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
@@ -15901,6 +15944,10 @@ msgid "{what} работает только с постройками своег
 msgstr "{what}, sahibi dünyada yokken yalnızca sahibinin yapılarıyla çalışır. Yanındaki yapın ({where}) sayılmaz."
 
 #: scripts/net/net_lapse.gd
+msgid "{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт."
+msgstr "{what}: yandaki sandık kilitli, içinden almıyor. Simgeleri bil, almaya başlar."
+
+#: scripts/net/net_lapse.gd
 msgid "{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт."
 msgstr "{what}: {who} adlı kedinin sandığı, sahibi dünyada yokken kilitli — ondan almaz."
 
@@ -15935,6 +15982,22 @@ msgstr "%s adlı kedi artık çiftliğini seninle paylaşmıyor."
 #: scripts/net/net_lapse.gd
 msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
 msgstr "%s adlı kedi çiftliğini seninle paylaşıyor: sandıklarından alabilirsin."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s угадал значки твоего сундука! Смени их в его окне."
+msgstr "%s adlı kedi sandığının simgelerini bildi! Sandık penceresinden değiştir."
+
+#: scripts/net/net_lapse.gd
+msgid "Кто-то угадал значки твоего сундука! Смени их в его окне."
+msgstr "Biri sandığının simgelerini bildi! Sandık penceresinden değiştir."
+
+#: scripts/net/net_lapse.gd
+msgid "На сундуке замок: угадай три значка — и он откроется."
+msgstr "Sandık kilitli: üç simgeyi bil, açılsın."
+
+#: scripts/net/net_lapse.gd
+msgid "На сундуке котика %s замок: угадай три значка — и он откроется."
+msgstr "%s adlı kedinin sandığı kilitli: üç simgeyi bil, açılsın."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."
@@ -16027,6 +16090,10 @@ msgstr "Bu kedi şu an oyunda değil."
 #: scripts/net/net_lapse.gd
 msgid "Этот пруд доступен только хозяину и его друзьям."
 msgstr "Bu göleti sadece sahibi ve arkadaşları kullanabilir."
+
+#: scripts/net/net_lapse.gd
+msgid "Этот сундук открыт всем. Хочешь замок — нажми «Значки» в его окне."
+msgstr "Bu sandık herkese açık. Kilit istersen penceresinde “Simgeler”e bas."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19322,6 +19389,14 @@ msgid " · взять — только своё"
 msgstr " · yalnızca kendi eşyanı al"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · замок"
+msgstr " · kilitli"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · замок: угадай три значка"
+msgstr " · kilitli: üç simgeyi bil"
+
+#: scripts/ui/inventory_panel.gd
 msgid " · заперт"
 msgstr " · kilitli"
 
@@ -19332,6 +19407,22 @@ msgstr " · kilitli: sahibi dünyada değil"
 #: scripts/ui/inventory_panel.gd
 msgid " · заперт: чужой сундук"
 msgstr " · kilitli: başkasının sandığı"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · открыт всем"
+msgstr " · herkese açık"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · открыт всем: поставь значки"
+msgstr " · herkese açık: simge koy"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · под замком"
+msgstr " · kilit takılı"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · под замком со значками"
+msgstr " · simgeli kilit takılı"
 
 #: scripts/ui/inventory_panel.gd
 msgid " · положить можно, взять — только своё"
@@ -19654,6 +19745,10 @@ msgid "Закрыть рюкзак. Предмет в руке вернётся 
 msgstr "Çantayı kapat. Eldeki eşya yuvasına döner."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замок: {signs}. Скажи эти слова другу — или пусть угадывает."
+msgstr "Kilit: {signs}. Bu sözleri arkadaşına söyle — ya da bırak tahmin etsin."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Замочек"
 msgstr "Kilit"
 
@@ -19662,8 +19757,16 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "Asma kilit takılı: işçiler, tezgâh ve roket bu sandığa dokunmaz — ne alır ne koyar."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Запереть"
+msgstr "Kilitle"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
 msgstr "Kilitli. “Büyük Çanta” yeteneği %d yuva daha açar: %s."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Значки"
+msgstr "Simgeler"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
@@ -19726,6 +19829,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Azalt; birde — siparişi kaldır"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Метка базы"
+msgstr "Üs işareti"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Меткой не станет"
 msgstr "İşaret olamaz"
 
@@ -19748,6 +19855,10 @@ msgstr "Üstüne gel — ne bu. Tık — yığın çantaya."
 #: scripts/ui/inventory_panel.gd
 msgid "Нажми на ячейку — выбери вещь"
 msgstr "Eşya seçmek için bir yuvaya bas"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Нажми — следующий значок"
+msgstr "Sonraki simge için bas"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
@@ -19776,6 +19887,11 @@ msgstr "Yalnızca bütün yığın değiştirilebilir: önce boş bir yuvaya koy
 #: scripts/ui/inventory_panel.gd
 msgid "Откроет: %s"
 msgstr "Açılacak: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgctxt "замок сундука"
+msgid "Открыть"
+msgstr "Aç"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"
@@ -19808,6 +19924,10 @@ msgstr "Şimdilik boş. Taş ve kil kaz — burada yakıcı tarifi belirir. Her 
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
 msgstr "Düştüğü ağacı hatırlar — renkleri: {colors}. Dikersen o ağaçla senin karışımın büyür."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Проверено: {n}"
+msgstr "Denenen: {n}"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Пустая ячейка заказа"
@@ -19854,6 +19974,10 @@ msgid "Сделать меткой базы"
 msgstr "Üs işareti yap"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Сейчас сундук открыт всем. Поставь три значка — откроет его тот, кто их угадает."
+msgstr "Sandık şimdi herkese açık. Üç simge koy — bilen açar."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сложить"
 msgstr "Koy"
 
@@ -19864,6 +19988,15 @@ msgstr "Hepsini koy"
 #: scripts/ui/inventory_panel.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака"
 msgstr "Önce sıradaki bir yuvaya çantandan bir eşya koy"
+
+#: scripts/ui/inventory_panel.gd
+msgctxt "замок сундука"
+msgid "Снять"
+msgstr "Kaldır"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Снять замок"
+msgstr "Kaldır"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"
@@ -19914,8 +20047,20 @@ msgid "Теперь можно сделать: %s"
 msgstr "Artık yapabilirsin: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Три места, на каждом один из четырёх значков: всего {n} варианта. Ошибка ничего не стоит."
+msgstr "Üç yer, her birinde dört simgeden biri: toplam {n} olasılık. Yanılmanın bedeli yok."
+
+#: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Her yükün kendi sayısı var: sıradan bir yük seç, “−” ve “+” onu değiştirir"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Угадали: {who}. Сменишь значки — угадывать заново."
+msgstr "Bilenler: {who}. Simgeleri değiştirirsen baştan tahmin ederler."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Уже было"
+msgstr "Denendi"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Хотбар остаётся в лапах."
@@ -20134,6 +20279,10 @@ msgstr "dokun — yap"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "dokun — yığın senin"
+
+#: scripts/ui/inventory_panel.gd
+msgid "угадай три значка — и сундук откроется"
+msgstr "üç simgeyi bil, sandık açılsın"
 
 #: scripts/ui/inventory_panel.gd
 msgid "цель"

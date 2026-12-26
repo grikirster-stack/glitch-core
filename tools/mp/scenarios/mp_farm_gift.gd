@@ -42,6 +42,7 @@ func run_host() -> void:
 		finish()
 		return
 	chest.owner_uid = anna
+	chest.lock = 30
 	chest.placed_by = anna
 	chest.receive_item(IDs.I.APPLE, 8)
 	disp.placed_by = anna

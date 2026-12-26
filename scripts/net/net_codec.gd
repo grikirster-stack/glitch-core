@@ -2046,9 +2046,12 @@ static func decode_fair(payload: PackedByteArray) -> Dictionary:
 
 # ------------------------------------------------------------------ ДРУЗЬЯ ХОЗЯЙСТВА (Ф2, #984)
 ## FRIENDS (хост → игроку, канал 2): var_to_bytes({on: bool, mine: [[метка u16, ник], …],
-## me: [метка u16, …]}). mine — с кем этот игрок делит своё хозяйство (кнопки в «Котиках в игре»,
-## и тех друзей, кого нет в игре), me — чьи хозяйства открыты ему: их сундуки у него на экране без
-## замка. Метка — Chest.owner_tag(uid): uid игроков клиентам не идёт. Объекты не декодируются.
+## me: [метка u16, …], open: [клетка, …], lock: {at, code, who}}). mine — с кем этот игрок делит своё
+## хозяйство (кнопки в «Котиках в игре», и тех друзей, кого нет в игре), me — чьи хозяйства открыты ему: их
+## сундуки у него на экране без замка. open — сундуки, чьи значки он угадал, lock — замок сундука,
+## чьё окно у него открыто: номер и ники угадавших, только хозяину и тем, кому сундук открыт
+## (NetLapse.lock_view). Нет ни того, ни другого — ключей нет. Метка — Chest.owner_tag(uid): uid игроков
+## клиентам не идёт. Объекты не декодируются.
 
 ## Друзей в списке и хозяев, открытых игроку, в кадре не больше; ник — не длиннее.
 const FRIENDS_WIRE_MAX: int = 64
@@ -2064,10 +2067,16 @@ static func encode_friends(d: Dictionary) -> PackedByteArray:
 	for tag in d.get("me", []):
 		if me.size() < FRIENDS_WIRE_MAX:
 			me.append(int(tag) & 0xFFFF)
-	return var_to_bytes({"on": bool(d.get("on", false)), "mine": mine, "me": me})
+	var out: Dictionary = {"on": bool(d.get("on", false)), "mine": mine, "me": me}
+	var open: Array = (d.get("open", []) as Array).slice(0, FRIENDS_WIRE_MAX)
+	if not open.is_empty():
+		out["open"] = open
+	if not (d.get("lock", {}) as Dictionary).is_empty():
+		out["lock"] = d["lock"]
+	return var_to_bytes(out)
 
 
-## {on, mine, me} — или {} у битого кадра.
+## {on, mine, me, open, lock} — или {} у битого кадра.
 static func decode_friends(b: PackedByteArray) -> Dictionary:
 	if b.size() < 4 or b.size() > 8192:
 		return {}
@@ -2084,7 +2093,27 @@ static func decode_friends(b: PackedByteArray) -> Dictionary:
 		if me.size() >= FRIENDS_WIRE_MAX:
 			return {}
 		me.append(int(tag) & 0xFFFF)
-	return {"on": bool(v.get("on", false)), "mine": mine, "me": me}
+	var open: Array = []
+	var cells: Variant = v.get("open", [])
+	if not cells is Array or cells.size() > FRIENDS_WIRE_MAX:
+		return {}
+	for idx in cells:
+		if not idx is int or idx < 0:
+			return {}
+		open.append(idx)
+	var lock: Dictionary = {}
+	var hung: Variant = v.get("lock", {})
+	if not hung is Dictionary:
+		return {}
+	if not hung.is_empty():
+		if not hung.get("at") is int or not hung.get("code") is int or not hung.get("who") is Array \
+				or hung["code"] < 0 or hung["code"] > LockSigns.CODES or hung["who"].size() > Chest.SOLVED_MAX:
+			return {}
+		var who: Array = []
+		for nick in hung["who"]:
+			who.append(String(nick).left(FRIENDS_NICK_MAX) if nick is String else "")
+		lock = {"at": hung["at"], "code": hung["code"], "who": who}
+	return {"on": bool(v.get("on", false)), "mine": mine, "me": me, "open": open, "lock": lock}
 
 
 # ------------------------------------------------------------------ КОТОЛЁТ (docs/rocket.md)

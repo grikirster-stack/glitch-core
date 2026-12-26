@@ -1501,6 +1501,7 @@ msgstr "mineral %d"
 #. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
@@ -5608,6 +5609,7 @@ msgid "жёлтый"
 msgstr "amarillo"
 
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 msgid "звезда"
 msgstr "estrella"
 
@@ -5662,6 +5664,7 @@ msgid "красный"
 msgstr "rojo"
 
 #: scripts/core/atelier.gd
+#: scripts/core/lock_signs.gd
 msgid "лапка"
 msgstr "patita"
 
@@ -9121,6 +9124,10 @@ msgstr "arcoíris"
 msgid "синих"
 msgstr "azules"
 
+#: scripts/core/lock_signs.gd
+msgid "луна"
+msgstr "luna"
+
 #: scripts/core/passport.gd
 msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
 msgstr "Una estrella para tu pasaporte: ayudaste al vecino de «{title}»"
@@ -12410,6 +12417,26 @@ msgid "Это рецепт края %s из твоей книги рецепто
 msgstr "Es la receta de la tierra %s de tu libro de recetas."
 
 #: scripts/machines/chest.gd
+msgid "Замок вешает хозяин сундука"
+msgstr "La cerradura la pone el dueño del cofre"
+
+#: scripts/machines/chest.gd
+msgid "Замок ещё щёлкает — подожди секунду"
+msgstr "La cerradura aún hace clic: espera un segundo"
+
+#: scripts/machines/chest.gd
+msgid "Замок повешен: кто угадает три значка, тот и пользуется"
+msgstr "Cerrado: quien adivine los tres símbolos podrá usarlo"
+
+#: scripts/machines/chest.gd
+msgid "Замок снят: сундук открыт всем"
+msgstr "Sin cerradura: el cofre está abierto para todos"
+
+#: scripts/machines/chest.gd
+msgid "Замок: угадай три значка · [E] — открыть"
+msgstr "Cerradura: adivina tres símbolos · [E] — abrir"
+
+#: scripts/machines/chest.gd
 msgid "Замочек вешает хозяин сундука"
 msgstr "El candado lo pone el dueño del cofre"
 
@@ -12434,12 +12461,28 @@ msgid "Заперт: чужой сундук · [E] — открыть"
 msgstr "Cerrado: no es tu cofre · [E] — abrir"
 
 #: scripts/machines/chest.gd
+msgid "На этот сундук замок со значками не вешают"
+msgstr "Este cofre no lleva cerradura de símbolos"
+
+#: scripts/machines/chest.gd
 msgid "На этот сундук замочек не вешают"
 msgstr "A este cofre no se le pone candado"
 
 #: scripts/machines/chest.gd
+msgid "Не подошло — попробуй другие значки"
+msgstr "No era eso: prueba otros símbolos"
+
+#: scripts/machines/chest.gd
+msgid "Сундук и так открыт"
+msgstr "El cofre ya está abierto"
+
+#: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
 msgstr "Cofre del vecino: toma solo lo tuyo · [E] — abrir"
+
+#: scripts/machines/chest.gd
+msgid "Щёлк! Значки верные: теперь сундук открыт и для тебя"
+msgstr "¡Clic! Son esos: ahora el cofre también está abierto para ti"
 
 #: scripts/machines/chest.gd
 msgid "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
@@ -15901,6 +15944,10 @@ msgid "{what} работает только с постройками своег
 msgstr "{what} solo funciona con las construcciones de su dueño mientras el dueño no esté en el mundo. Tu construcción cercana ({where}) no cuenta."
 
 #: scripts/net/net_lapse.gd
+msgid "{what}: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт."
+msgstr "{what}: el cofre de al lado tiene cerradura y no saca nada. Adivina los símbolos y lo hará."
+
+#: scripts/net/net_lapse.gd
 msgid "{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт."
 msgstr "{what}: el cofre de {who} está cerrado mientras no esté en el mundo; no toma nada de él."
 
@@ -15935,6 +15982,22 @@ msgstr "%s ya no comparte su granja contigo."
 #: scripts/net/net_lapse.gd
 msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
 msgstr "%s comparte su granja contigo: toma cosas de sus cofres."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s угадал значки твоего сундука! Смени их в его окне."
+msgstr "¡%s adivinó los símbolos de tu cofre! Cámbialos en su ventana."
+
+#: scripts/net/net_lapse.gd
+msgid "Кто-то угадал значки твоего сундука! Смени их в его окне."
+msgstr "¡Alguien adivinó los símbolos de tu cofre! Cámbialos en su ventana."
+
+#: scripts/net/net_lapse.gd
+msgid "На сундуке замок: угадай три значка — и он откроется."
+msgstr "El cofre tiene cerradura: adivina tres símbolos y se abrirá."
+
+#: scripts/net/net_lapse.gd
+msgid "На сундуке котика %s замок: угадай три значка — и он откроется."
+msgstr "El cofre de %s tiene cerradura: adivina tres símbolos y se abrirá."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."
@@ -16027,6 +16090,10 @@ msgstr "Ese gatito no está ahora en el juego."
 #: scripts/net/net_lapse.gd
 msgid "Этот пруд доступен только хозяину и его друзьям."
 msgstr "Solo el dueño y sus amigos pueden usar este estanque."
+
+#: scripts/net/net_lapse.gd
+msgid "Этот сундук открыт всем. Хочешь замок — нажми «Значки» в его окне."
+msgstr "Este cofre está abierto para todos. ¿Quieres cerradura? Pulsa «Símbolos» en su ventana."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19322,6 +19389,14 @@ msgid " · взять — только своё"
 msgstr " · tomar: solo lo tuyo"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · замок"
+msgstr " · cerradura"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · замок: угадай три значка"
+msgstr " · cerradura: adivina tres símbolos"
+
+#: scripts/ui/inventory_panel.gd
 msgid " · заперт"
 msgstr " · cerrado"
 
@@ -19332,6 +19407,22 @@ msgstr " · cerrado: el dueño no está en el mundo"
 #: scripts/ui/inventory_panel.gd
 msgid " · заперт: чужой сундук"
 msgstr " · cerrado: no es tu cofre"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · открыт всем"
+msgstr " · abierto para todos"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · открыт всем: поставь значки"
+msgstr " · abierto para todos: pon símbolos"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · под замком"
+msgstr " · con cerradura"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · под замком со значками"
+msgstr " · con cerradura de símbolos"
 
 #: scripts/ui/inventory_panel.gd
 msgid " · положить можно, взять — только своё"
@@ -19654,6 +19745,10 @@ msgid "Закрыть рюкзак. Предмет в руке вернётся 
 msgstr "Cerrar la mochila. La cosa que sostienes vuelve a su hueco."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замок: {signs}. Скажи эти слова другу — или пусть угадывает."
+msgstr "Cerradura: {signs}. Dile estas palabras a un amigo, o que las adivine."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Замочек"
 msgstr "Candado"
 
@@ -19662,8 +19757,16 @@ msgid "Замочек висит: работники, прилавок и рак
 msgstr "El candado está puesto: los trabajadores, el puesto y el cohete no tocan este cofre: ni sacan ni guardan."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Запереть"
+msgstr "Cerrar"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Заперто. Ещё %d ячеек откроет навык «Большой рюкзак»: %s."
 msgstr "Cerrado. La habilidad «Mochila grande» abre %d casillas más: %s."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Значки"
+msgstr "Símbolos"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
@@ -19726,6 +19829,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Menos; en uno: quitar el pedido"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Метка базы"
+msgstr "Marca base"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Меткой не станет"
 msgstr "No puede ser marca"
 
@@ -19748,6 +19855,10 @@ msgstr "Pasa el cursor: qué es. Clic: el montón a la mochila."
 #: scripts/ui/inventory_panel.gd
 msgid "Нажми на ячейку — выбери вещь"
 msgstr "Pulsa un hueco para elegir una cosa"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Нажми — следующий значок"
+msgstr "Pulsa para el siguiente símbolo"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
@@ -19776,6 +19887,11 @@ msgstr "Solo se puede intercambiar un montón entero: primero ponlo en un hueco 
 #: scripts/ui/inventory_panel.gd
 msgid "Откроет: %s"
 msgstr "Desbloquea: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgctxt "замок сундука"
+msgid "Открыть"
+msgstr "Abrir"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"
@@ -19808,6 +19924,10 @@ msgstr "Vacío por ahora. Cava piedra y arcilla: aquí aparecerá la receta del 
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
 msgstr "Recuerda el árbol del que cayó; colores: {colors}. Plántala y crecerá un cruce entre ese árbol y tú."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Проверено: {n}"
+msgstr "Probados: {n}"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Пустая ячейка заказа"
@@ -19854,6 +19974,10 @@ msgid "Сделать меткой базы"
 msgstr "Hacer marca de la base"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Сейчас сундук открыт всем. Поставь три значка — откроет его тот, кто их угадает."
+msgstr "Ahora el cofre está abierto para todos. Pon tres símbolos: lo abrirá quien los adivine."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сложить"
 msgstr "Guardar"
 
@@ -19864,6 +19988,15 @@ msgstr "Guardar todo"
 #: scripts/ui/inventory_panel.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака"
 msgstr "Primero pon una cosa de tu mochila en un hueco de la fila"
+
+#: scripts/ui/inventory_panel.gd
+msgctxt "замок сундука"
+msgid "Снять"
+msgstr "Quitar"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Снять замок"
+msgstr "Quitar"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"
@@ -19914,8 +20047,20 @@ msgid "Теперь можно сделать: %s"
 msgstr "Ahora puedes hacer: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Три места, на каждом один из четырёх значков: всего {n} варианта. Ошибка ничего не стоит."
+msgstr "Tres lugares, uno de cuatro símbolos en cada uno: {n} combinaciones en total. Fallar no cuesta nada."
+
+#: scripts/ui/inventory_panel.gd
 msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
 msgstr "Cada carga tiene su número: selecciona una carga en la fila, y «−» y «+» lo cambian"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Угадали: {who}. Сменишь значки — угадывать заново."
+msgstr "Lo adivinaron: {who}. Cambia los símbolos y tendrán que adivinar otra vez."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Уже было"
+msgstr "Ya probado"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Хотбар остаётся в лапах."
@@ -20134,6 +20279,10 @@ msgstr "toca: hacer"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "toca: el montón es tuyo"
+
+#: scripts/ui/inventory_panel.gd
+msgid "угадай три значка — и сундук откроется"
+msgstr "adivina tres símbolos y el cofre se abrirá"
 
 #: scripts/ui/inventory_panel.gd
 msgid "цель"

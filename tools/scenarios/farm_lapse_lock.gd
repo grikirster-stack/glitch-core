@@ -20,15 +20,15 @@ extends ScenarioBase
 ##    несёт «сундук хозяйский»; её постройки работают, как и без неё; склад котолёта при ней
 ##    сундук берёт, её тележка возит и в чужой сундук — это правило «пока хозяина нет» (#969);
 ##  * срок вышел, своя игра по сети — замка от построек нет.
+## Сундуки игроков здесь стоят под замком со значками (LOCK): без него сундук открыт всем (symbol_lock).
 
 const ANNA: int = 7101
 const BORIS: int = 7102
 const T0: int = 1900000000
 const DAY: int = NetLapse.DAY_SEC
-const REFUSED: String = "Раздатчик: сундук котика Аня заперт, пока его нет в мире, — из него не берёт."
-const REFUSED_HERE: String = "Раздатчик: сундук котика Аня чужой — из него не берёт."
-const LOCKED: String = "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет."
-const LOCKED_HERE: String = "Это сундук котика Аня: положить можно, взять — нет."
+const REFUSED: String = "Раздатчик: на сундуке рядом замок, из него не берёт. Угадай значки — и возьмёт."
+const LOCKED: String = "На сундуке котика Аня замок: угадай три значка — и он откроется."
+const LOCK: int = 30
 
 
 ## Игрок «в мире»: хозяйка вошла — её сундук по-прежнему заперт для чужих (Ф1).
@@ -105,6 +105,8 @@ func _place(kind: String, c: Vector2i, uid: int, d: int = 0) -> MachineBase:
 		player._stamp_placed(kind, c)
 		player.net_uid = was
 		player.nick = nick
+		if kind == "Chest":
+			(m as Chest).lock = LOCK
 	if not _cells.has(c):
 		_cells.append(c)
 	return m
@@ -267,14 +269,14 @@ func _dispenser() -> void:
 	# Хозяйка в мире — сундук всё равно заперт для постройки Бориса (Ф1); её раздатчик работает.
 	_anna_in()
 	NetLapse._told.clear()
-	var here0: int = _notes(REFUSED_HERE)
+	var here0: int = _notes(REFUSED)
 	got = his.dispense()
 	_sweep_item(his)
 	ok("Аня в мире — раздатчик Бориса из её сундука всё равно не берёт, подсказка о замке на месте", got == IDs.I.NONE
 			and chest_count(chest, IDs.I.COAL) == 3 and his._locked and NetLapse.locked_for(chest, his)
 			and his.logic_hint() == "Сундук рядом заперт: он чужой", "выдал %d" % got)
-	ok("тому, кто поставил раздатчик, — строка без «пока его нет в мире»: сундук просто чужой",
-			_notes(REFUSED_HERE) == here0 + 1, "строк %d" % (_notes(REFUSED_HERE) - here0))
+	ok("тому, кто поставил раздатчик, — та же строка о замке",
+			_notes(REFUSED) == here0 + 1, "строк %d" % (_notes(REFUSED) - here0))
 	got = hers.dispense()
 	_sweep_item(hers)
 	ok("Аня в мире — её раздатчик выдаёт из её сундука, как и без неё", got == IDs.I.COAL and chest_count(chest, IDs.I.COAL) == 2
@@ -531,11 +533,11 @@ func _window() -> void:
 	aim(chest.global_position)
 	await wait(0.3)
 	ok("плашка у запертого сундука говорит о замке раньше, чем его открыли", String(UI.hud.hint_text) == chest.locked_hint()
-			and chest.locked_hint() == "Заперт: хозяина нет в мире · [E] — открыть", "«%s»" % UI.hud.hint_text)
+			and chest.locked_hint() == "Замок: угадай три значка · [E] — открыть", "«%s»" % UI.hud.hint_text)
 	UI.panel.open_chest(player, chest)
 	await wait(0.1)
 	ok("окно сундука: заголовок говорит о замке, отказ — теми же словами, что у хоста", UI.panel._chest_locked()
-			and UI.panel._chest_caption() == "СУНДУК · заперт: хозяина нет в мире" and UI.panel._locked_line() == LOCKED,
+			and UI.panel._chest_caption() == "СУНДУК · замок: угадай три значка" and UI.panel._locked_line() == LOCKED,
 			"«%s» | «%s»" % [UI.panel._chest_caption(), UI.panel._locked_line()])
 	var taken: int = UI.panel.take_all()
 	ok("«Забрать всё» у запертого сундука не забирает и говорит почему", taken == 0 and chest_count(chest, IDs.I.COAL) == 5
@@ -564,7 +566,7 @@ func _window() -> void:
 			"камня в сундуке %d" % chest_count(chest, IDs.I.STONE))
 	UI.panel.close()
 	await wait(0.1)
-	# Хозяйка в мире — окно Бориса всё равно заперто (Ф1), только без «хозяина нет в мире». (Без
+	# Хозяйка в мире — окно Бориса заперто так же: замок не смотрит, тут ли она. (Без
 	# ожиданий: «гостья» — не герой, кадр с ней в списке игроков рисовать нечем.)
 	_anna_in()
 	UI.panel.open_chest(player, chest)
@@ -576,9 +578,9 @@ func _window() -> void:
 	var here_said: String = UI.panel.last_feedback
 	UI.panel.close()
 	_anna_out()
-	ok("хозяйка в мире — окно Бориса заперто: «чужой сундук», «Забрать всё» не забирает", here_caption == "СУНДУК · заперт: чужой сундук"
-			and here_line == LOCKED_HERE and here_take == 0 and here_said == LOCKED_HERE and chest_count(chest, IDs.I.COAL) == 5
-			and here_hint == "Заперт: чужой сундук · [E] — открыть",
+	ok("хозяйка в мире — окно Бориса заперто так же, «Забрать всё» не забирает", here_caption == "СУНДУК · замок: угадай три значка"
+			and here_line == LOCKED and here_take == 0 and here_said == LOCKED and chest_count(chest, IDs.I.COAL) == 5
+			and here_hint == "Замок: угадай три значка · [E] — открыть",
 			"«%s» | «%s» | «%s», забрано %d" % [here_caption, here_line, here_hint, here_take])
 	# Сама хозяйка у своего сундука — окно как окно.
 	player.net_uid = ANNA
@@ -612,7 +614,7 @@ func _soon() -> void:
 	Away.now_override = T0 + 97 * DAY
 	ok("о сроке говорят и отказ забрать сундук, и плашка", Tr.shown(chest.pickup_denied_for(player))
 			== "Это сундук котика Аня, а его сейчас нет в мире: забрать его нельзя. Через 3 дня он станет общим."
-			and chest.locked_hint() == "Заперт, через 3 дня станет общим · [E] — открыть", "%s | %s" % [
+			and chest.locked_hint() == "Замок, через 3 дня станет общим · [E] — открыть", "%s | %s" % [
 			Tr.shown(chest.pickup_denied_for(player)), chest.locked_hint()])
 	# Самый длинный срок входит в плашку ПК целиком; на телефоне от плашки остаётся состояние.
 	Away.now_override = T0 + 91 * DAY
@@ -620,7 +622,7 @@ func _soon() -> void:
 	Away.now_override = T0 + 97 * DAY
 	ok("плашка с самым длинным сроком влезает на ПК целиком, на телефоне остаётся сам замок и срок",
 			UI.hud._fit_text(longest, UI.FONT["body"], 584.0) == longest
-			and UI.hud._touch_hint(longest) == "Заперт, через 9 дней станет общим"
+			and UI.hud._touch_hint(longest) == "Замок, через 9 дней станет общим"
 			and UI.hud._touch_hint("Заперт: хозяина нет в мире · [E] — открыть") == "Заперт: хозяина нет в мире", longest)
 	var twin: Chest = Chest.new()
 	twin.apply_net_state(chest.net_state())
