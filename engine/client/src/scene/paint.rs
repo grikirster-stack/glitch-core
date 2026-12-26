@@ -9,6 +9,7 @@ use crate::render::{blend, Canvas, DIGITS};
 use crate::{screen::Device, text};
 use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
+    beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
     cat::Outfit,
@@ -17,7 +18,7 @@ use mur_glitch_core::{
     flora::{self, Flora},
     fog, glow, graves, hero,
     inventory::Stack,
-    machines::{self, Album, Pen},
+    machines::{self, marks, Album, Pen},
     math::Vec2,
     nap,
     night::Shadow,
@@ -32,6 +33,28 @@ use mur_glitch_core::{
 };
 use std::ops::Range;
 use std::rc::Rc;
+
+/// Как WorldFX._queue_beads, пересчитываем места знаков лишь при перемене
+/// лучей. При движении камеры меняется только видимая часть.
+#[derive(Default)]
+pub(super) struct Beads {
+    revision: Option<u64>,
+    points: Vec<(Cell, u8)>,
+}
+
+impl Beads {
+    fn draw(&mut self, canvas: &mut canvas::Canvas, beams: &Beams, [low, high]: [Cell; 2]) {
+        if self.revision != Some(beams.changed()) {
+            self.points = marks::beads(beams);
+            self.revision = Some(beams.changed());
+        }
+        for &(cell, mask) in &self.points {
+            if (0..2).all(|i| (low[i] - 2..=high[i] + 2).contains(&cell[i])) {
+                marks::draw(canvas, cell, mask);
+            }
+        }
+    }
+}
 
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
@@ -330,6 +353,19 @@ impl Scene {
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view = [(left, top), (right, bottom)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut shine, &world.beams, solid, view, ZOOM);
+        if self.color_marks {
+            self.beads.draw(&mut sketch, &world.beams, view);
+            for &i in &built {
+                let building = &world.buildings[i];
+                let cell = [building.cell.x, building.cell.y];
+                marks::machine(
+                    &mut sketch,
+                    cell,
+                    &world.beams.placed()[i].device,
+                    &building.work,
+                );
+            }
+        }
         self.draw_zones(&mut sketch);
         done(&sketch, Material::Glowing);
         self.draw_speech(&mut sketch, frame);
