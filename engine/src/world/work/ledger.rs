@@ -1,9 +1,9 @@
 //! Книга рыбок хозяйства (`Farm.ledger` из scripts/world/farm.gd): сколько пришло и ушло сегодня
 //! и вчера. Остальное состояние хозяйства — прилавок, почта, праздники — лежит рядом как в файле.
 
-use super::{GameWorld, Variant};
+use super::{words, GameWorld, Variant};
 use crate::godot::Dictionary;
-use alloc::vec::Vec;
+use alloc::{format, string::String, vec::Vec};
 
 /// Места чисел в книге: прилавок, почта, рыбалка, зарплата и то, что унесли тени.
 pub(super) const PAY: usize = 3;
@@ -114,7 +114,10 @@ impl GameWorld {
             Variant::Dictionary(farms) => farms,
             _ => Dictionary::default(),
         };
-        let known = farms.0.iter().position(|(uid, _)| uid.as_int() == Some(owner));
+        let known = farms
+            .0
+            .iter()
+            .position(|(uid, _)| uid.as_int() == Some(owner));
         let known = known.unwrap_or_else(|| {
             farms.0.push((owner.into(), fresh()));
             farms.0.len() - 1
@@ -158,24 +161,73 @@ impl GameWorld {
         });
     }
 
-    /// Рассвет: вчерашняя смена хозяйства закрыта, а рекорд запомнен (`Farm.close_day`).
+    /// Рассвет: вчерашняя смена хозяйства закрыта, рекорд запомнен, а хозяин слышит итог
+    /// (`Farm.close_day`, `Farm.shift_line`).
     pub(in crate::world) fn close_farm_day(&mut self) {
         let day = self.clock.day;
         if self.farm(super::SELF).is_none() {
             return;
         }
+        let mut words = None;
         self.edit_farm(super::SELF, |farm| {
             let mut book = farm.take("led");
             turn_page(&mut book, day);
             let was = book.list("was").iter().map(|n| n.as_int().unwrap_or(0));
             let was: Vec<i64> = was.collect();
-            if let &[stall, mail, fish, pay, lost] = &was[..] {
-                let net = stall + mail + fish - pay - lost - book.int("raid_was", 0);
-                if net > farm.int("best", 0) {
+            if let Ok(was) = <[i64; KEYS]>::try_from(was) {
+                let (raid, best) = (book.int("raid_was", 0), farm.int("best", 0));
+                let net = net(was, raid);
+                if net > best {
                     farm.set("best", net.min(MOST));
                 }
+                words = shift_line(day - 1, was, raid, best);
             }
             farm.set("led", book);
         });
+        self.said.extend(words.filter(|_| !self.is_workshop()));
     }
+}
+
+/// Сколько рыбок принесла смена. Меньше нуля — ушло больше, чем пришло.
+fn net([stall, mail, fish, pay, lost]: [i64; KEYS], raid: i64) -> i64 {
+    stall + mail + fish - pay - lost - raid
+}
+
+/// Итог смены: рыбки по книге и прежний рекорд. `None` — за смену хозяйство ничего не делало.
+fn shift_line(day: i64, was: [i64; KEYS], raid: i64, best: i64) -> Option<String> {
+    if raid <= 0 && was.iter().all(|&count| count <= 0) {
+        return None;
+    }
+    let net = net(was, raid);
+    let sign = match net {
+        1.. => "+",
+        0 => "",
+        _ => "−",
+    };
+    let total = words::fishes(net.abs() as i32);
+    let [stall, mail, fish, pay, lost] = was;
+    let parts = [
+        (stall, format!("прилавок {stall}")),
+        (mail, format!("почта {mail}")),
+        (fish, format!("рыбалка {fish}")),
+        (pay, format!("работникам −{pay}")),
+        (lost, format!("тени унесли {lost}")),
+        (raid, format!("налёт −{raid}")),
+    ];
+    let parts = parts.into_iter().filter(|(count, _)| *count > 0);
+    let parts: Vec<String> = parts.map(|(_, words)| words).collect();
+    let mut words = format!("Хозяйство за день {day}: {sign}{total}");
+    if !parts.is_empty() {
+        words += &format!(" — {}", parts.join(", "));
+    }
+    words += ".";
+    if net > best {
+        words += " Новый рекорд!";
+        if best > 0 {
+            words += &format!(" Прошлый — +{best}.");
+        }
+    } else if best > 0 {
+        words += &format!(" Рекорд — +{best}.");
+    }
+    Some(words)
 }

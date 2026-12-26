@@ -141,7 +141,11 @@ pub fn meet_workers(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
         *saved = rest;
         if godot != rust {
             let kind = building.kind;
-            eprintln!("{when}, {kind:?} {i}\n  Godot {}\n  Rust  {}", worker(godot), worker(&rust));
+            eprintln!(
+                "{when}, {kind:?} {i}\n  Godot {}\n  Rust  {}",
+                worker(godot),
+                worker(&rust)
+            );
             same = false;
         }
     }
@@ -617,9 +621,9 @@ fn building(world: &GameWorld, number: usize) -> String {
         (Machine::Dispenser | Machine::Launcher, Device::Eye(seen)) => {
             [seen.last, seen.now].map(|lit| (lit != 0).into()).to_vec()
         }
-        (Machine::Pail, Device::Order(seen)) => {
-            [seen.last, seen.now].map(|order| (order & 1).into()).to_vec()
-        }
+        (Machine::Pail, Device::Order(seen)) => [seen.last, seen.now]
+            .map(|order| (order & 1).into())
+            .to_vec(),
         (_, Device::Order(seen)) => vec![seen.last.into(), seen.now.into()],
         (_, device) => state(device),
     };

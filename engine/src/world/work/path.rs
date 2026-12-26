@@ -40,7 +40,10 @@ impl Ground<'_> {
     fn holds(&self, cell @ Cell { x, y }: Cell) -> bool {
         let wet = Tile(self.0.tile(x, y)).is_liquid();
         self.is_open(cell)
-            && (wet || [(0, 1), (-1, 0), (1, 0)].iter().any(|(dx, dy)| self.is_solid(x + dx, y + dy)))
+            && (wet
+                || [(0, 1), (-1, 0), (1, 0)]
+                    .iter()
+                    .any(|(dx, dy)| self.is_solid(x + dx, y + dy)))
     }
 
     /// Куда можно шагнуть отсюда.

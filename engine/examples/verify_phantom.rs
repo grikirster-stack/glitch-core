@@ -10,6 +10,7 @@ use look::{
     settle, sower, sweep_wrecks, things, tree,
 };
 use mur_glitch_core::{
+    drops::Drop,
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
@@ -77,9 +78,15 @@ pub fn check(system: &str) {
                 for omen in &world.omens {
                     *omens.entry(name(omen)).or_insert(0) += 1;
                 }
+                // Кража и возврат рыбок видны только в словах.
+                for words in &world.said {
+                    let words = words.split(' ').take(3).collect::<Vec<_>>().join(" ");
+                    *omens.entry(words).or_insert(0) += 1;
+                }
                 sweep_wrecks(&mut world);
-                let drops = &mut world.drops.list;
-                let fresh = drops.iter_mut().filter(|drop| drop.age == 0.0);
+                // Звёздочку, которая воткнулась в стену, случай не подбрасывает.
+                let is_fresh = |drop: &&mut Drop| drop.age == 0.0 && drop.pin.is_none();
+                let fresh = world.drops.list.iter_mut().filter(is_fresh);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let same = same(
@@ -242,7 +249,8 @@ fn news(world: &GameWorld) -> u8 {
     let said = world.said.iter().map(|words| {
         if words.contains("появились корзина и тележка") {
             4
-        } else if words.contains("Котик-ниндзя расколдован: «Мяу, спасибо!»") {
+        } else if words.contains("Котик-ниндзя расколдован: «Мяу, спасибо!»")
+        {
             8
         } else {
             0

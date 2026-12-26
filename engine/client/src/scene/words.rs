@@ -1,5 +1,6 @@
 //! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится.
 pub(super) mod cable;
+mod crew;
 mod farm;
 mod kitchen;
 pub(super) mod ski;
@@ -99,6 +100,7 @@ pub(super) fn denial(why: Denial) -> &'static str {
         Denial::Kept => "Это штука соседа, её можно только крутить",
         Denial::NotEmpty => "Сундук не пуст",
         Denial::Shared => "Доска порта общая, её не забрать",
+        Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Unready => "Эта постройка пока не работает",
         Denial::Barren(why) => barren(why),
         Denial::Anchor => "Дерево держит лиану, его не рубят",
@@ -161,7 +163,11 @@ pub(super) fn tended(world: &GameWorld, tended: Tended) -> String {
 }
 
 pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
-    let name = world.catalog.item_name(taken.item);
+    let mut name = world.catalog.item_name(taken.item).to_owned();
+    if taken.count > 1 {
+        // Выросшая копилка возвращается вместе с теми, что в неё вложили.
+        name += &format!(" ×{}", taken.count);
+    }
     let lens = if taken.lens { " и линза" } else { "" };
     if taken.dropped {
         format!("Рюкзак полон: {name}{lens} у ног")
@@ -193,6 +199,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 _ => farm::deed(world, i),
             }
         }
+        Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
         // У растения, жителя и гондолы свои слова: `plant`, `talk` и `Scene::cabin_words`.
         Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
     }
@@ -218,7 +225,15 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         Machine::Scoreboard => return Some(ski::status(world)),
         _ => (),
     }
-    farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
+    let hint = || world.place_hint(i).or_else(|| world.pail_hint(i));
+    let farm = farm::status(world, i).or_else(hint);
+    farm.or_else(|| kitchen::status(world, &world.buildings[i]))
+}
+
+/// Что делает правая кнопка мыши у постройки, если об этом стоит напомнить.
+pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
+    let place = world.workplace(world.building_at(cell)?)?;
+    (cart_at(world, cell) && place.worker.is_none()).then_some("ПКМ - повернуть")
 }
 
 /// Что постройка сделала сама.
@@ -297,7 +312,7 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
         // Сундук открывает окно, слова ему не нужны.
-        Reply::Foreign(cell) if chest_at(world, cell) => String::new(),
+        Reply::Foreign(cell) if chest_at(world, cell) || cart_at(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(picked) => match picked {
             Picked::Unripe => "Ещё зреет".into(),
@@ -323,6 +338,12 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
 pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
     let building = world.building_at(cell).map(|i| &world.buildings[i]);
     building.is_some_and(|building| building.chest.is_some())
+}
+
+/// Стоит ли в клетке тележка: у неё E открывает окно «что возить».
+pub(super) fn cart_at(world: &GameWorld, cell: Cell) -> bool {
+    let i = world.building_at(cell);
+    i.is_some_and(|i| world.buildings[i].kind == Machine::Cart)
 }
 
 /// Как постройка настроена теперь.

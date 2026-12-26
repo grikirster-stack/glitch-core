@@ -2,7 +2,7 @@
 //! это примет (scripts/machines/work_cart.gd). Что нести, решает приёмник: горелка берёт только
 //! топливо, печка — припасы, ящик заказа — заказанное.
 
-use super::{Cell, GameWorld, Job, Why, Workplace, SELF};
+use super::{Cell, GameWorld, Job, Why, Workplace};
 use crate::{
     beams::STEPS,
     catalog::{
@@ -64,7 +64,8 @@ impl Cart {
         let only = Some(self.only).filter(|&item| item != Item::NONE);
         file.set_or_drop("only", only.map(|item| item.0));
         let cargo = Some(self.cargo).filter(|cargo| !cargo.is_empty());
-        let row = cargo.map(|cargo| Variant::from_iter([i64::from(cargo.item.0), cargo.count.into()]));
+        let row =
+            cargo.map(|cargo| Variant::from_iter([i64::from(cargo.item.0), cargo.count.into()]));
         file.set_or_drop("cargo", row);
     }
 
@@ -107,7 +108,8 @@ impl GameWorld {
             Work::Press(press) => item == Item::SPORE_FIBER && press.room() > 0,
             Work::Oven(oven) => oven.room(item, self.land.biome) > 0,
             _ if building.kind == Kind::WormFeeder => {
-                FEED.contains(&item) && building.record.list("stock").len() < PET_FEEDER_CAP as usize
+                FEED.contains(&item)
+                    && building.record.list("stock").len() < PET_FEEDER_CAP as usize
             }
             _ => false,
         }
@@ -117,7 +119,10 @@ impl GameWorld {
     fn gives_to_cart(&self, source: usize, i: usize) -> bool {
         let building = &self.buildings[source];
         let owner = self.place(i).owner.unwrap_or(super::SELF);
-        let ours = building.chest.as_ref().is_some_and(|chest| chest.gives_to(owner));
+        let ours = building
+            .chest
+            .as_ref()
+            .is_some_and(|chest| chest.gives_to(owner));
         ours && (!self.is_neighbors(building) || self.buildings[i].kept)
     }
 
@@ -287,24 +292,29 @@ impl GameWorld {
         };
         let lies = |n: usize| {
             let chest = self.buildings[n].chest.iter();
-            chest.flat_map(|chest| &chest.slots).any(|slot| slot.item == item && !slot.is_empty())
+            chest
+                .flat_map(|chest| &chest.slots)
+                .any(|slot| slot.item == item && !slot.is_empty())
         };
         item != Item::NONE && (item == cart.only || self.cart_source(i).is_some_and(lies))
     }
 
     /// Откроет ли E окно образца: тележка своя или ничья, а в лапе не то, что она повезёт сразу.
-    pub(super) fn asks_sample(&self, i: usize) -> bool {
-        let place = self.place(i);
-        let ours = place.owner.is_none_or(|owner| owner == SELF);
+    pub fn asks_sample(&self, i: usize) -> bool {
+        let Some(place) = self.workplace(i) else {
+            return false;
+        };
         let held = self.bag.selected_stack().item;
-        matches!(place.job, Job::Cart(_)) && ours && !self.samples(i, held)
+        matches!(place.job, Job::Cart(_)) && place.is_ours() && !self.samples(i, held)
     }
 
     /// Что показать в окне образца: «всё подряд», вещи из сундука за тележкой, нынешний образец и
     /// вещи из рюкзака, каждая один раз.
     pub fn sample_choices(&self, i: usize) -> Vec<Item> {
         let mut choices = vec![Item::NONE];
-        let source = self.cart_source(i).and_then(|n| self.buildings[n].chest.as_ref());
+        let source = self
+            .cart_source(i)
+            .and_then(|n| self.buildings[n].chest.as_ref());
         let only = match self.workplace(i) {
             Some(place) => match place.job {
                 Job::Cart(cart) => cart.only,
@@ -331,7 +341,7 @@ impl GameWorld {
         let Job::Cart(Cart { only, .. }) = place.job else {
             return String::new();
         };
-        if place.owner.is_some_and(|owner| owner != SELF) {
+        if !place.is_ours() {
             let nick = match place.nick.as_str() {
                 "" => "другой игрок",
                 nick => nick,

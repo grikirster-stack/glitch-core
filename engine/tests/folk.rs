@@ -9,7 +9,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Favor, GameWorld, Player, Reply, Talk,
+        Favor, GameWorld, Player, Purse, Reply, Talk,
     },
     worldgen::Cell,
 };
@@ -23,10 +23,15 @@ const ELDER: usize = 0;
 const GARDENER: usize = 3;
 const STARGAZER: usize = 4;
 
-/// Утро, котик рядом с жителем.
+/// Утро, котик с пустым кошельком рядом с жителем.
 fn visit(biome: Biome, npc: usize) -> GameWorld {
     let mut world = GameWorld::new(31337, biome, PLAYER);
     world.hero.position = world.villagers[npc].home.offset(-20.0, 0.0);
+    let purse = Purse {
+        fish: Some(0),
+        ..Purse::default()
+    };
+    world.take_purse(purse, 1);
     world
 }
 
@@ -64,7 +69,7 @@ fn a_villager_takes_what_he_asked_for_and_pays() {
     assert!(words.contains("Фонарь × 4. Новое задание — Принеси: Вишня × 10"));
     assert!(news.welcomed && news.gift.is_none());
     let left = [Item::STONE, Item::LAMP].map(|item| world.bag.count_of(item));
-    assert_eq!(left, [22, 4]);
+    assert_eq!((left, world.purse.fish), ([22, 4], Some(5)));
 
     // Знакомому напоминают, чему здесь учат. Четыре задания — круг, на втором просят больше.
     live(&mut world, 4.0);
@@ -75,6 +80,10 @@ fn a_villager_takes_what_he_asked_for_and_pays() {
     live(&mut world, 4.0);
     let (words, _) = talk(&mut world, ELDER).unwrap();
     assert!(words.ends_with("Принеси: Камень × 30"), "{words}");
+    hand(&mut world, Item::STONE, 30);
+    live(&mut world, 4.0);
+    talk(&mut world, ELDER).unwrap();
+    assert_eq!(world.purse.fish, Some(5 + 8), "и платят больше");
 
     let file = encode(&world.save());
     let again = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
@@ -214,6 +223,7 @@ fn the_stargazer_accepts_a_lock_with_two_levers() {
     let gifts = [Item::BLINKER, Item::DELAY, Item::NEURON];
     assert_eq!(gifts.map(|item| world.bag.count_of(item)), [1, 4, 1]);
     assert!(!ask(&mut world).contains("Замок"), "второй раз не дарит");
+    assert_eq!(world.purse.fish, Some(12));
 }
 
 #[test]

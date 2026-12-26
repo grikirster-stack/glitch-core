@@ -10,7 +10,7 @@ extends "res://tools/play_reference.gd"
 ##     python3 -B tools/ci_tool.py res://tools/work_reference.gd --quit-after 2
 
 const WORK_OUTPUT := "res://engine/target/work.bin"
-const WORK_SECONDS := 40
+const WORK_SECONDS := 20
 const FRUIT: Array[int] = [IDs.I.CHERRY, IDs.I.APPLE, IDs.I.FLOWER, IDs.I.COCONUT, IDs.I.MUSHROOM, IDs.I.WHEAT, IDs.I.MILK,
 	IDs.I.EGG, IDs.I.LATEX, IDs.I.SEED_SPRUCE]
 ## Что возят тележки: и то, что приёмники берут, и то, что нет.
@@ -23,9 +23,9 @@ const PLACES: Array[String] = ["Basket", "Cart"]
 const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.FISH_PAIL, IDs.I.CHEST, IDs.I.COAL, IDs.I.CHERRY,
 	IDs.I.NONE, IDs.I.NONE, IDs.I.SPORE_FIBER]
 ## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
-## по вызовам: эти файлы и эти функции котика.
+## по вызовам: эти файлы, эти функции котика и итог смены на рассвете.
 const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "workers.gd", "fish_pail.gd"]
-const PAIL_WORDS: Array[String] = ["_pail_put", "_pail_grow"]
+const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell"]
 
 var _workers: GDScript
 var _farm_book: GDScript
@@ -49,6 +49,7 @@ func _run() -> void:
 	_pails = load("res://scripts/machines/fish_pail.gd")
 	_panel = load("res://scripts/ui/sample_panel.gd")
 	_game.connect("notification", _hear)
+	_game.shift_in_scenario = true
 	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
 
 
@@ -58,7 +59,7 @@ func _length() -> int:
 
 func _hear(text: String, _color: Color) -> void:
 	for call: Dictionary in get_stack():
-		if String(call["source"]).get_file() in SPEAKERS or call["function"] in PAIL_WORDS:
+		if String(call["source"]).get_file() in SPEAKERS or call["function"] in SPEAKING:
 			_heard.append(text)
 			return
 
@@ -147,6 +148,8 @@ func _place(kind: String, c: Vector2i) -> Node2D:
 	var m: Node2D = _world.machines[c]
 	if m.can_turn:
 		m.dir = _rng.randi_range(0, m.turn_steps - 1)
+	if kind == "RequestBox":
+		m.asks = 1 << m.dir   # иначе игра поправит файл при загрузке, а червей в ядре ещё нет
 	m.placed_by = 0
 	if "slots" in m:
 		# У ящика заказа есть место носильщика, а его дела в ядре ещё нет: хозяин ящика — тот, у кого

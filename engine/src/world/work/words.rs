@@ -54,7 +54,7 @@ pub(super) fn shifts(count: i32) -> String {
     many(count, ["смену", "смены", "смен"])
 }
 
-pub(super) fn steps(count: i32) -> String {
+pub fn steps(count: i32) -> String {
     many(count, ["шаг", "шага", "шагов"])
 }
 
@@ -231,8 +231,8 @@ impl GameWorld {
         })
     }
 
-    /// Что сейчас с местом — полной фразой, на клавишу E.
-    fn place_status(&self, i: usize) -> String {
+    /// Что сейчас с местом — полной фразой: на клавишу E и в окне образца.
+    pub fn place_status(&self, i: usize) -> String {
         let place = self.place(i);
         let kind = self.buildings[i].kind;
         let mut words = match place.worker {
@@ -354,10 +354,14 @@ impl GameWorld {
         let count = |item| self.bag.count_of(item);
         let needs = |item, of| {
             let mut parts = self.catalog.recipe_for(item)?.inputs().iter();
-            parts.find(|(part, _)| *part == of).map(|&(_, count)| u32::from(count))
+            parts
+                .find(|(part, _)| *part == of)
+                .map(|&(_, count)| u32::from(count))
         };
         let need = needs(Item::CHEST, Item::COPPER_INGOT).unwrap_or(3);
-        let per = needs(Item::COPPER_INGOT, Item::COPPER_ORE).unwrap_or(2).max(1);
+        let per = needs(Item::COPPER_INGOT, Item::COPPER_ORE)
+            .unwrap_or(2)
+            .max(1);
         let (ingots, ore) = (count(Item::COPPER_INGOT), count(Item::COPPER_ORE));
         if count(Item::CHEST) > 0 {
             format!("Сундук у тебя в рюкзаке: поставь его не дальше {REACH} клеток отсюда.")
@@ -393,7 +397,11 @@ impl GameWorld {
             if pail.is_grown() {
                 format!("Копилка самая большая: зона — {}", steps(pail.reach()))
             } else {
-                format!("Копилка, уровень {}. Зона — {}", pail.level, steps(pail.reach()))
+                format!(
+                    "Копилка, уровень {}. Зона — {}",
+                    pail.level,
+                    steps(pail.reach())
+                )
             }
         } else if pail.room() == 0 {
             format!("Копилка полна: {}, {lasts}", fishes(pail.fish))

@@ -1,7 +1,7 @@
 //! Рисунок теней: эхо, рой, тень, копатель и двойник (`_draw_*` из scripts/entities/phantom.gd).
 //! Двойник — тот же котик, что и герой, поэтому его рисует [`cat`].
 //!
-//! Рыбка в лапах у тени, шарф лазутчика и маска товарища по сети придут со своими системами.
+//! Шарф лазутчика и маска товарища по сети придут со своими системами.
 
 use crate::{
     art::pal::BEAM,
@@ -35,6 +35,13 @@ const STUNNED: Rgba = Rgba::rgb(0.6, 0.85, 1.0);
 /// Корка синего маяка, цвета его луча.
 const ICE: Rgba = BEAM[BLUE as usize];
 const FACE: Rgba = Rgba::rgb(0.05, 0.03, 0.07);
+/// Плашка под рыбкой, которую тень несёт из копилки.
+const CATCH: Rgba = Rgba {
+    r: 0.13,
+    g: 0.10,
+    b: 0.13,
+    a: 0.85,
+};
 const GLINT: Rgba = Rgba::rgb(1.0, 0.85, 0.9).alpha(0.75);
 /// Бур копателя: светлая и тёмная грани и остриё.
 const DRILL: [Rgba; 3] = [
@@ -171,6 +178,17 @@ pub fn draw(canvas: &mut Canvas, shade: &Shade, biome: Biome, hero: (Look, &Pose
         Shadow::Doppel => brush.doppel(hero, &Outfit::of(biome)),
     };
     brush.status(top);
+}
+
+/// Рыбка в лапах у тени-воровки: прогонишь тень — бросит. Знак светится и ночью, начало координат —
+/// тень, `phase` — часы её рисунка.
+pub fn catch(canvas: &mut Canvas, phase: f64) {
+    let y = -19.0 + round(sin(phase * 4.0)) as f32;
+    let mut part = |x, y, w, h, color| canvas.rect(Rect::new(x, y, w, h), color);
+    part(-5.0, y - 1.0, 9.0, 5.0, CATCH);
+    part(-4.0, y, 5.0, 3.0, Rgba::opaque(0x6FB8E8));
+    part(1.0, y - 1.0, 2.0, 5.0, Rgba::opaque(0x4E8FC0));
+    part(-3.0, y + 1.0, 1.0, 1.0, Rgba::opaque(0x2A1E24));
 }
 
 /// Части рисуются лицом вправо, влево тень отражается целиком.

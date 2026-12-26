@@ -60,9 +60,8 @@ impl GameWorld {
                 continue;
             }
             let far = dx * dx + dy * dy;
-            let better = best.is_none_or(|(room, near, _)| {
-                fits && !room || fits == room && far < near
-            });
+            let better =
+                best.is_none_or(|(room, near, _)| fits && !room || fits == room && far < near);
             if better {
                 best = Some((fits, far, number));
             }

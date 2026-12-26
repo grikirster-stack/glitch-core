@@ -76,6 +76,11 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 			_beacon(Vector2i(left + 2 + i * 6, floor_y - 1), BEACONS[i])
 	for kind: String in ["Burner", "Burner", "Burner", "Accumulator", "Mirror", "Prism", "Chest"]:
 		_build(kind, Vector2i(left + _rng.randi_range(0, 33), floor_y - _rng.randi_range(2, 4)))
+	_bank(Vector2i(left + _rng.randi_range(1, 32), floor_y - 1))
+	for i in 3:
+		# Поодаль от маяков: у базы воровка до копилки не доживает.
+		var x := left + 50 + i * 12 + _rng.randi_range(0, 8)
+		_bank(Vector2i(x, _world.surface[x] - 1))
 	for vent: Vector2i in _world.vents:
 		if _rng.randi_range(0, 5) == 0:
 			_world.set_tile(vent.x, vent.y, IDs.T.VENT_GRATE)
@@ -105,6 +110,25 @@ func _beacon(at: Vector2i, color: int) -> void:
 	burner.burn_left = _rng.randf_range(20.0, 90.0)
 	burner.max_hp = 100.0
 	burner.hp = _rng.randf_range(10.0, 100.0)
+
+
+## Копилка котика: ночью тени таскают из неё рыбок. На половину светит красный луч, это замок.
+func _bank(at: Vector2i) -> void:
+	_build("Pail", at)
+	var pail: Node = _world.machines.get(at)
+	if pail == null or pail.kind != "Pail":
+		return
+	pail.owner_uid = 0
+	pail.fish = _rng.randi_range(1, 30)
+	pail.mail_fish = 0
+	if _rng.randi_range(0, 1) == 0:
+		_build("Burner", at + Vector2i(-2, 0))
+		var burner: Node = _world.machines.get(at + Vector2i(-2, 0))
+		if burner != null and burner.kind == "Burner":
+			burner.dir = 0
+			burner.enabled = true
+			burner.color = 1
+			burner.burn_left = 90.0
 
 
 ## Место в пещере, недалеко от вентиляции.
@@ -198,6 +222,9 @@ func _order() -> Array:
 		2:
 			if _rng.randi_range(0, 2) == 0:
 				var at: Vector2 = _hero.global_position + Vector2(_rng.randf_range(-90.0, 90.0), _rng.randf_range(-40.0, 40.0))
+				for p: Node2D in pack:
+					if p.loot_fish > 0 and _rng.randi_range(0, 1) == 0:
+						at = p.global_position + Vector2(_rng.randf_range(-20.0, 20.0), 0.0)
 				var radius := _rng.randf_range(60.0, 220.0)
 				var seconds := _rng.randf_range(2.0, 10.0)
 				for p: Node2D in pack:
@@ -218,7 +245,18 @@ func _order() -> Array:
 			var id: int = IDs.T.AIR if _world.vents_sealed.has(vent) else IDs.T.VENT_GRATE
 			_world.set_tile(vent.x, vent.y, id)
 			return ["tile", vent.x, vent.y, id]
+		7:
+			var pails: Array = _world.machines.values().filter(func(m: Node2D) -> bool: return m.kind == "Pail" and m.owner_uid == 0)
+			if not pails.is_empty() and pack.size() < 9:
+				return _lure(pails[_rng.randi_range(0, pails.size() - 1)].cell)
 	return []
+
+
+## Тень выходит из пара прямо у копилки.
+func _lure(pail: Vector2i) -> Array:
+	var at := pail + Vector2i([-2, 2][_rng.randi_range(0, 1)], 0)
+	_threat.telegraph(at, "shade", _threat._seek_opts("shade", {}))
+	return ["call", at, SHADES.find("shade")]
 
 
 ## Котик ночью: то стоит, то ходит, бьёт тень, до которой достаёт, иногда копает и даёт импульс.

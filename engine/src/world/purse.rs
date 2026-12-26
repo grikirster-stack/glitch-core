@@ -10,6 +10,11 @@ use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec:
 
 /// Рыбок за каждый рассвет, до которого котик дожил (`Game.FISH_DAWN`).
 const DAWN: i32 = 3;
+/// За задание жителя, и на столько больше с каждым новым кругом его заданий (`Game.FISH_QUEST`).
+const QUEST: i32 = 5;
+const QUEST_LAP: i32 = 3;
+/// За кодовый замок звездочёту (`Game.LOCK_QUEST_FISH`).
+const LOCK: i32 = 12;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Purse {
@@ -141,6 +146,23 @@ impl GameWorld {
             let key = format!("dawn_{}_{}", self.run(), super::work::SELF);
             self.purse.credit(key, self.clock.day, DAWN);
         }
+    }
+}
+
+impl GameWorld {
+    /// Житель принял задание. `done` — сколько их он уже принял вместе с этим, `lap` — какой это
+    /// круг, считая с нуля.
+    pub(super) fn pay_quest(&mut self, npc: usize, done: i64, lap: i64) {
+        let (run, seed) = (self.run(), self.land.seed);
+        let key = format!("quest_{run}_{seed}_{npc}_{}", super::work::SELF);
+        let count = QUEST + QUEST_LAP * i32::try_from(lap).unwrap_or(0);
+        self.purse.credit(key, done, count);
+    }
+
+    /// Звездочёт принял замок.
+    pub(super) fn pay_lock(&mut self) {
+        let key = format!("lock_{}", self.run());
+        self.purse.credit(key, 1, LOCK);
     }
 }
 

@@ -27,7 +27,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
@@ -110,6 +110,8 @@ pub struct App {
     voice: Voice,
     /// Рецепты, которые открыли, пока программа запущена: в чужой профиль их не пишем.
     book: Book,
+    /// Сколько рыбок в кошельке, который лежит на диске.
+    fish: Option<i64>,
     /// Мир, открытый с карты атласа.
     scene: Option<Box<Scene>>,
     /// Файл, в который он пишется.
@@ -158,6 +160,7 @@ impl App {
             profile: Profile::read(&ConfigFile::default()),
             voice: Voice::default(),
             book: Book::default(),
+            fish: None,
             scene: None,
             file: PathBuf::new(),
             leaving: false,
@@ -223,9 +226,24 @@ impl App {
             Some(scene) if scene.touched || self.file.exists() => {
                 scene.close_window();
                 scene.wake_home();
-                worlds::write(&self.file, scene.world())
+                let purse = &scene.world().purse;
+                worlds::write_purse(&self.worlds, &self.profile, purse)
+                    .and(worlds::write(&self.file, scene.world()))
             }
             _ => Ok(()),
+        }
+    }
+
+    /// Рыбки пришли или ушли. Кошелёк общий на все миры и пишется сразу, а не вместе с миром.
+    fn keep_purse(&mut self) {
+        let Some(scene) = &mut self.scene else { return };
+        let purse = &scene.world().purse;
+        if purse.fish == self.fish {
+            return;
+        }
+        self.fish = purse.fish;
+        if worlds::write_purse(&self.worlds, &self.profile, purse).is_err() {
+            scene.say("Кошелёк не записался");
         }
     }
 
@@ -269,6 +287,10 @@ impl App {
         world.book = Book(self.profile.book.0 | self.book.0);
         self.voice.set_level(self.profile.sound);
         world.tires = self.profile.fatigue;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let run = now.map_or(0, |now| now.as_micros() as i64);
+        world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
+        self.fish = world.purse.fish;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));
@@ -592,6 +614,7 @@ impl App {
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let dawned = scene.dawned();
             self.scene = Some(scene);
+            self.keep_purse();
             if dawned && self.store().is_err() {
                 self.scene.as_mut().unwrap().say("Мир не записался");
             }

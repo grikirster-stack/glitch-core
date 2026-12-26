@@ -215,7 +215,11 @@ impl Workplace {
         let known = known.filter(|worker| worker.as_dictionary().is_some());
         let worker = known.map(|saved| Worker {
             night: saved.int("night", -1),
-            ..Worker::new(saved.int("name", 0), saved.int("paid", -1), saved.int("skill", 0))
+            ..Worker::new(
+                saved.int("name", 0),
+                saved.int("paid", -1),
+                saved.int("skill", 0),
+            )
         });
         let count = |key, other| known.map_or(other, |saved| saved.int(key, other));
         Some(Self {
@@ -305,6 +309,11 @@ impl Workplace {
         ]
     }
 
+    /// Слушается ли место игрока: своё или ничьё.
+    pub fn is_ours(&self) -> bool {
+        self.owner.is_none_or(|owner| owner == SELF)
+    }
+
     /// Во сколько раз быстрее ходит учёный котик.
     fn haste(&self) -> f64 {
         1. + WORKER_SKILL_SPEED * f64::from(self.worker.map_or(0, |worker| worker.stars))
@@ -347,14 +356,20 @@ impl Workplace {
             1
         };
         let point = |cell: &Cell| {
-            Vec2::new(f64::from(cell.x) * TILE, f64::from(cell.y) * TILE + HOME.y())
+            Vec2::new(
+                f64::from(cell.x) * TILE,
+                f64::from(cell.y) * TILE + HOME.y(),
+            )
         };
         // Дорога в клетках от места, а начинается она от стоянки.
         let mut points: Vec<Vec2> = self.road.iter().map(point).collect();
         if let Some(first) = points.first_mut() {
             *first = HOME;
         }
-        let length: f64 = points.windows(2).map(|leg| leg[1].distance_to(leg[0])).sum();
+        let length: f64 = points
+            .windows(2)
+            .map(|leg| leg[1].distance_to(leg[0]))
+            .sum();
         if points.len() < 2 || length <= 0. {
             let (x, y) = self.trip;
             let far = Vec2::new(x.into(), y.into()) * TILE * away;
@@ -463,8 +478,9 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ СВЕТ
 
-    /// Приказ луча (ADR-036): красный — «стой», зелёный — «сюда», сильный белый — ночная смена.
-    fn order(&self, i: usize) -> u8 {
+    /// Приказ луча (ADR-036): [`RED`] — «стой», [`GREEN`] — «сюда», [`BLUE`] — сильный белый,
+    /// ночная смена.
+    pub fn order(&self, i: usize) -> u8 {
         let listens = self.buildings[i].kind != Kind::Guard;
         match self.beams.placed()[i].device {
             Device::Order(seen) if listens => seen.last,
@@ -949,7 +965,9 @@ impl GameWorld {
 
     fn has_only_orders(&self, i: usize) -> bool {
         let near = self.own_chests(i);
-        let mut plain = near.iter().filter(|&&n| self.buildings[n].kind != Kind::OrderBox);
+        let mut plain = near
+            .iter()
+            .filter(|&&n| self.buildings[n].kind != Kind::OrderBox);
         !near.is_empty() && plain.next().is_none()
     }
 

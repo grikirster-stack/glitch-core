@@ -165,8 +165,12 @@ pub fn check(system: &str) {
                 }
             }
             if failures == before {
-                failures += tosses.count();
                 let when = format!("{title}, секунда {}", second + 1);
+                let missed: Vec<_> = tosses.collect();
+                if !missed.is_empty() {
+                    eprintln!("{when}: в игре выпали ещё вещи: {missed:?}");
+                }
+                failures += missed.len();
                 failures += compare(&when, expected, state(&world));
             }
             if failures > before {

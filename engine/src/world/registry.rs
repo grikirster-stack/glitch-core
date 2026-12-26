@@ -127,6 +127,14 @@ impl GameWorld {
         Ok(())
     }
 
+    /// Встанет ли сюда постройка из этой вещи.
+    pub fn fits(&self, item: Item, at: Cell) -> bool {
+        match self.catalog.item(item).place {
+            Place::Machine(kind) => self.check_site(kind, at).is_ok(),
+            _ => false,
+        }
+    }
+
     fn check_site(&self, kind: Kind, at: Cell) -> Result<(), Denial> {
         let tile = |down| Tile(self.cells.tile(at.x, at.y + down));
         let tall = |height| (0..height).all(|up| self.is_free(at, (0, -up)));

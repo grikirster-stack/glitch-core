@@ -64,7 +64,11 @@ impl Crew {
         let waiting = rows.unwrap_or_default().iter().filter_map(|(uid, queue)| {
             let queue = queue.as_array()?;
             let single = queue.first().is_some_and(|first| first.as_int().is_some());
-            let rows = if single { vec![queue] } else { queue.iter().filter_map(Variant::as_array).collect() };
+            let rows = if single {
+                vec![queue]
+            } else {
+                queue.iter().filter_map(Variant::as_array).collect()
+            };
             let read = |row: &[Variant]| {
                 let number = |i: usize| row.get(i).and_then(Variant::as_int);
                 Some(Worker::new(number(0)?, number(1)?, number(2).unwrap_or(0)))
@@ -81,7 +85,9 @@ impl Crew {
     pub(in crate::world) fn save(&self) -> Variant {
         let row = |worker: &Worker| {
             let stars = (worker.stars > 0).then_some(i64::from(worker.stars));
-            let numbers = [i64::from(worker.name), worker.paid].into_iter().chain(stars);
+            let numbers = [i64::from(worker.name), worker.paid]
+                .into_iter()
+                .chain(stars);
             Variant::from_iter(numbers)
         };
         let queue = |(uid, workers): &(i64, Vec<Worker>)| {
@@ -335,11 +341,18 @@ impl GameWorld {
         let open = self.open_places(from).into_iter();
         let ranked: Vec<_> = open
             .map(|to| {
-                let idle = if self.job_why(to).is_none() { 0 } else { NO_WORK };
+                let idle = if self.job_why(to).is_none() {
+                    0
+                } else {
+                    NO_WORK
+                };
                 (self.gap(from, to).0 + idle, to)
             })
             .collect();
-        ranked.into_iter().min_by_key(|&(far, _)| far).map(|(_, to)| to)
+        ranked
+            .into_iter()
+            .min_by_key(|&(far, _)| far)
+            .map(|(_, to)| to)
     }
 
     /// Место снимают: его работник идёт на свободное, а нет такого — ждёт, пока поставят новое.
@@ -402,9 +415,8 @@ impl GameWorld {
                 continue;
             }
             let zone = !self.is_zoneless(i);
-            let better = best.is_none_or(|(known, near, _)| {
-                zone && !known || zone == known && far <= near
-            });
+            let better =
+                best.is_none_or(|(known, near, _)| zone && !known || zone == known && far <= near);
             if better {
                 best = Some((zone, far, i));
             }
@@ -426,9 +438,8 @@ impl GameWorld {
         }
         let all = self.places().map(|(_, place)| place).filter(staff).count();
         if all >= WORKERS_PER_WORLD as usize {
-            let words = format!(
-                "В этом мире уже работают {WORKERS_PER_WORLD} котиков — новым места нет."
-            );
+            let words =
+                format!("В этом мире уже работают {WORKERS_PER_WORLD} котиков — новым места нет.");
             return (None, words);
         }
         let (x, y) = cell_of(at);
@@ -518,7 +529,8 @@ impl GameWorld {
 
     /// Рыбок на рассвете: по одной каждому работнику хозяина, и сторожам тоже.
     fn wages(&self, owner: Option<i64>) -> i32 {
-        let hired = |(_, place): &(usize, &Workplace)| place.worker.is_some() && place.owner == owner;
+        let hired =
+            |(_, place): &(usize, &Workplace)| place.worker.is_some() && place.owner == owner;
         self.places().filter(hired).count() as i32 * WORKER_PAY
     }
 

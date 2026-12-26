@@ -8,12 +8,14 @@ use crate::{
     catalog::{Item, Rgba},
     math::Vec2,
     ninja::Clan,
+    pixels::Image,
     worker::{self, Act, Worker},
     world::{
         work::{Duty, Job, Why, Workplace},
         GameWorld,
     },
 };
+use alloc::rc::Rc;
 
 /// Чем занят заводной котик.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +64,9 @@ const LOAD: Rgba = Rgba::opaque(0x8E9AA8);
 const HULL: Rgba = Rgba::opaque(0xF4EEE6);
 const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
 
+/// Рамка таблички с образцом груза.
+pub const SAMPLE: Rect = Rect::new(-6., -20., 12., 12.);
+
 /// Чем работник занят в этом кадре.
 fn act(place: &Workplace) -> Act {
     match place.duty {
@@ -81,12 +86,8 @@ pub fn order(canvas: &mut Canvas, light: u8) {
     const NIGHT: Rgba = Rgba::opaque(0xF4F0FF);
     let (color, sign): (Rgba, &[[i8; 4]]) = match light {
         light if light & beams::RED != 0 => (STOP, &[[1, 1, 4, 4]]),
-        light if light & beams::GREEN != 0 => {
-            (CALL, &[[2, 0, 2, 6], [1, 1, 4, 1], [0, 2, 6, 1]])
-        }
-        light if light & beams::BLUE != 0 => {
-            (NIGHT, &[[1, 0, 3, 1], [0, 1, 2, 4], [1, 5, 3, 1]])
-        }
+        light if light & beams::GREEN != 0 => (CALL, &[[2, 0, 2, 6], [1, 1, 4, 1], [0, 2, 6, 1]]),
+        light if light & beams::BLUE != 0 => (NIGHT, &[[1, 0, 3, 1], [0, 1, 2, 4], [1, 5, 3, 1]]),
         _ => return,
     };
     let mut part = |[x, y, w, h]: [i8; 4], color| {
@@ -95,6 +96,21 @@ pub fn order(canvas: &mut Canvas, light: u8) {
     };
     part([-1, -1, 8, 8], OUTLINE);
     sign.iter().for_each(|&place| part(place, color));
+}
+
+/// Табличка над столбиком тележки: издали видно, что она возит.
+pub fn sample(canvas: &mut Canvas, icon: &Rc<Image>) {
+    const PLATE: Rgba = Rgba {
+        r: 0.13,
+        g: 0.10,
+        b: 0.13,
+        a: 0.88,
+    };
+    canvas.rect(SAMPLE, PLATE);
+    canvas.rect(Rect::new(-1., -8., 2., 2.), PLATE);
+    let whole = Rect::new(0., 0., icon.width as f32, icon.height as f32);
+    let place = Rect::new(SAMPLE.x + 2., SAMPLE.y + 2., 8., 8.);
+    canvas.region(icon, place, whole, Rgba::WHITE);
 }
 
 impl Pen<'_> {

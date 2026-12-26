@@ -400,7 +400,8 @@ func _whole_frame() -> Array:
 	for e: Node2D in _save._item_nodes():
 		if not laid.has(e) and e.bag.is_empty() and String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
 			e.free()
-	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
+	# Звёздочку, которая воткнулась в стену, случай не подбрасывает.
+	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e) and not e.pinned)
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
 	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
 		if node.is_queued_for_deletion():

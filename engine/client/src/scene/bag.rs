@@ -2,6 +2,7 @@
 //! рисуют, и нажимают. Что из нажатия выходит — `engine/src/world/bag.rs`, как окно выглядит —
 //! в `bag/draw.rs`.
 mod draw;
+mod sample;
 
 use super::{Scene, FRAME};
 use crate::{text, PHONE};
@@ -12,6 +13,8 @@ use mur_glitch_core::{
     world::{Chest, GameWorld, Notice, Slot, STEP},
     worldgen::Cell,
 };
+
+pub(super) use sample::Sample;
 
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;
@@ -203,7 +206,7 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        self.window.open
+        self.window.open || self.sample.is_some()
     }
 
     /// Открыть рюкзак, а с клеткой — и сундук в ней.
@@ -221,6 +224,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
+        self.sample = None;
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -276,6 +280,10 @@ impl Scene {
     /// Нажали мышью или пальцем. `quick` — с Shift.
     pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) {
         self.pointer = at;
+        if self.sample.is_some() {
+            self.press_sample(at);
+            return;
+        }
         self.window.shown = None;
         match self.spot(at) {
             Some(Spot::Close) => self.close_window(),
@@ -379,6 +387,7 @@ impl Scene {
     /// Мышь или палец едут, не отрываясь.
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
+        self.slide_sample(at);
         if let Some((start, turned)) = &mut self.window.drag {
             let rows = (*start - at.1) / PLAN.step;
             let more = rows - std::mem::replace(turned, rows);
@@ -388,6 +397,7 @@ impl Scene {
 
     /// Палец отпустили. Если он не листал список, это нажатие на строку.
     pub fn release_window(&mut self) {
+        self.release_sample();
         let Some((start, turned)) = self.window.drag.take() else {
             return;
         };
@@ -398,6 +408,10 @@ impl Scene {
     }
 
     pub(super) fn scroll_window(&mut self, rows: i32) {
+        if self.sample.is_some() {
+            self.scroll_sample(rows);
+            return;
+        }
         let last = self.window.listed(&self.world).len();
         let last = last.saturating_sub(PLAN.lines);
         self.window.first = self
@@ -409,6 +423,9 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
+        if self.sample.is_some() {
+            return;
+        }
         let spot = self.spot(self.pointer);
         self.act(|scene| match spot {
             _ if !scene.world.hand.is_empty() => scene.world.throw_hand(u32::MAX),

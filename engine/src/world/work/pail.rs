@@ -5,9 +5,7 @@
 use super::{ledger, nick_of, owner_of, save_owner, Cell, GameWorld, Variant, RED, SELF};
 use crate::{
     catalog::{
-        balance::{
-            PAIL_CAP, PAIL_LOCK_LOSS, PAIL_NIGHT_LOSS, PAIL_REACH, PAIL_STEP, WORKER_PAY,
-        },
+        balance::{PAIL_CAP, PAIL_LOCK_LOSS, PAIL_NIGHT_LOSS, PAIL_REACH, PAIL_STEP, WORKER_PAY},
         Item, Tile,
     },
     sound::Sound,
@@ -63,10 +61,12 @@ impl Zone {
         let side = self.reach * 2 + 1;
         let corner = (self.middle.x - self.reach, self.middle.y - self.reach);
         let known = self.steps.iter().enumerate();
-        known.filter(|(_, &steps)| steps != OUTSIDE).map(move |(i, _)| Cell {
-            x: corner.0 + i as i32 % side,
-            y: corner.1 + i as i32 / side,
-        })
+        known
+            .filter(|(_, &steps)| steps != OUTSIDE)
+            .map(move |(i, _)| Cell {
+                x: corner.0 + i as i32 % side,
+                y: corner.1 + i as i32 / side,
+            })
     }
 }
 
@@ -120,6 +120,11 @@ impl Pail {
         PAIL_REACH[usize::from(self.level) - 1]
     }
 
+    /// Кладёт ли в неё рыбок игрок: своя или ничья.
+    pub fn is_ours(&self) -> bool {
+        self.owner.is_none_or(|owner| owner == SELF)
+    }
+
     pub fn is_grown(&self) -> bool {
         self.level >= LEVELS
     }
@@ -169,14 +174,19 @@ impl GameWorld {
             Work::Pail(pail) => Some((i, pail)),
             _ => None,
         });
-        pails.filter(move |(_, pail)| {
-            pail.owner.is_none() || owner.is_none() || pail.owner == owner
-        })
+        pails
+            .filter(move |(_, pail)| pail.owner.is_none() || owner.is_none() || pail.owner == owner)
     }
 
     /// Сколько рыбок во всех копилках хозяина.
     pub fn treasury(&self, owner: Option<i64>) -> i32 {
         self.pails(owner).map(|(_, pail)| pail.fish).sum()
+    }
+
+    /// Втекает ли зона в эту клетку. Твёрдое её держит, а закрытая дверь — нет.
+    pub fn lets_zone_in(&self, Cell { x, y }: Cell) -> bool {
+        let tile = self.cells.tile(x, y);
+        flows(tile, self.cells.solid(tile))
     }
 
     /// Зона, которая потекла бы из этой клетки.
@@ -201,11 +211,10 @@ impl GameWorld {
                     x: x + dx,
                     y: y + dy,
                 };
-                let tile = self.cells.tile(next.x, next.y);
                 let Some(place) = zone.place(next) else {
                     continue;
                 };
-                if zone.steps[place] == OUTSIDE && flows(tile, self.cells.solid(tile)) {
+                if zone.steps[place] == OUTSIDE && self.lets_zone_in(next) {
                     zone.steps[place] = steps + 1;
                     queue.push_back((next, steps + 1));
                 }
@@ -286,14 +295,15 @@ impl GameWorld {
         } else {
             self.fill_pail(i)
         };
-        self.said.push(words);
+        self.said
+            .extend(Some(words).filter(|words| !words.is_empty()));
     }
 
     fn fill_pail(&mut self, i: usize) -> String {
         let Some(pail) = self.pail(i) else {
             return String::new();
         };
-        if pail.owner.is_some_and(|owner| owner != SELF) {
+        if !pail.is_ours() {
             let nick = super::words::stranger(&pail.nick);
             return format!("Это копилка котика {nick} — свою поставь рядом со своими работниками");
         } else if pail.room() == 0 {
@@ -330,11 +340,13 @@ impl GameWorld {
             return String::new();
         };
         let steps = |reach| super::words::steps(reach);
-        if pail.owner.is_some_and(|owner| owner != SELF) {
+        if !pail.is_ours() {
             let nick = super::words::stranger(&pail.nick);
             return format!("Это копилка котика {nick} — вырастить можно только свою");
         } else if pail.is_grown() {
             return format!("Копилка уже самая большая: зона — {}.", steps(pail.reach()));
+        } else if pail.owner.is_none() {
+            return String::new(); // Ничья не растёт, и игра об этом молчит.
         }
         self.bag.remove(Item::FISH_PAIL, 1);
         let cell = self.buildings[i].cell;
@@ -434,7 +446,8 @@ impl GameWorld {
 
     fn tell_returned(&mut self, fish: i32, place: &str) {
         let fish = super::words::fishes(fish);
-        self.said.push(format!("Тень бросила рыбки: {fish} — {place}."));
+        self.said
+            .push(format!("Тень бросила рыбки: {fish} — {place}."));
     }
 
     /// Утро после кражи: сколько унесли и как это остановить.

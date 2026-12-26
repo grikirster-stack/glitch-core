@@ -16,7 +16,7 @@ pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub use logic::{Dispenser, Neuron};
 pub use rays::{lantern, rays};
-pub use work::{order, Cart, Clockwork};
+pub use work::{order, sample, Cart, Clockwork, SAMPLE};
 
 use crate::{
     art::pal::{
