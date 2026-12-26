@@ -41,7 +41,7 @@ const GLASS: [(u8, &str); 7] = [
 #[derive(Debug, Default)]
 pub(super) struct Memory {
     /// Сколько секунд до следующей проверки этапа.
-    wait: f64,
+    pub(super) wait: f64,
     /// Какими цветами уже горел маяк: бит на цвет.
     seen: u8,
 }

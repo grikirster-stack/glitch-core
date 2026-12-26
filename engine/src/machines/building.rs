@@ -5,9 +5,8 @@ use crate::{
     art::{icon, Atlas},
     beams::{Device, STEPS},
     brew::GIFTS,
-    catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM, ROD_REACH},
+    catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM},
     godot::Variant,
-    terrain::tile::{AIR, ICE, WATER},
     world::{GameWorld, PressState, Work, ARCS},
 };
 use alloc::vec::Vec;
@@ -246,7 +245,7 @@ impl Pen<'_> {
             (Machine::Cart, Work::Place(place), _) => self.hauler(world, i, place),
             (Machine::Bench, Work::Place(place), _) => self.crafter(world, i, place),
             (Machine::Guard, ..) => self.guard(false, false),
-            (Machine::Rod, ..) => self.rod(water_is_left(world, building.cell)),
+            (Machine::Rod, Work::Place(place), _) => self.angler(world, i, place),
             (_, Work::Pail(pail), Device::Order(order)) => {
                 self.pail(pail.level, pail.fish as usize, order.last & 1 != 0, 0);
             }
@@ -358,31 +357,4 @@ impl Glow {
             color => Self::Beam(color & 7),
         }
     }
-}
-
-/// Дальше стольких клеток удочка не видит и через лёд (`WorkRod.ICE_REACH`).
-const ICE_REACH: i32 = 7;
-
-/// С какой стороны от удочки вода (`WorkRod._find_water`). Лёд, промёрзший до дна, не в счёт:
-/// у берега замёрзшего озера лунка — за ним.
-fn water_is_left(world: &GameWorld, cell: crate::worldgen::Cell) -> bool {
-    let mut frozen = [0; 2];
-    for reach in 1..=ICE_REACH {
-        for (frozen, side) in frozen.iter_mut().zip([1, -1]) {
-            if reach - *frozen > ROD_REACH {
-                continue;
-            }
-            let mut ice = false;
-            for down in 0..5 {
-                match world.cells.tile(cell.x + side * reach, cell.y + down) {
-                    WATER => return side < 0,
-                    ICE => ice = true,
-                    AIR => (),
-                    _ => break,
-                }
-            }
-            *frozen += i32::from(ice);
-        }
-    }
-    false
 }

@@ -6,8 +6,8 @@ use super::logic::DIGITS;
 use crate::{
     art::SIZE,
     canvas::{Canvas, Rect},
-    catalog::{Item, Rgba},
-    math::Vec2,
+    catalog::{balance::FISH_MIN, Item, Rgba},
+    math::{round, Vec2},
     pixels::Image,
     world::{work::Job, GameWorld},
 };
@@ -38,6 +38,7 @@ const FILLED: Rgba = Rgba::opaque(0x7BE08A);
 const GLYPH: f32 = 4.;
 const DOT: f32 = 2.;
 const SLASH: [u8; 5] = [1, 1, 2, 4, 4];
+const BANG: [u8; 5] = [2, 2, 2, 0, 2];
 
 /// Что на табличке, кроме значка вещи.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,11 +142,37 @@ fn counted(count: &str) -> f32 {
     6. + count.len() as f32 * GLYPH * DOT * 0.5
 }
 
+/// Табличка запаса над водой: рыбка и «8/12». Цифры золотые, пока клюёт. `at` — середина верхнего края
+/// (`WorkRod.stock_plate`).
+pub fn stock(canvas: &mut Canvas, at: Vec2, fish: i32, cap: i32) {
+    const FISH: Rgba = Rgba::opaque(0x6FB8E8);
+    const TAIL: Rgba = Rgba::opaque(0x4E8FC0);
+    const SCARCE: Rgba = Rgba::rgb(1.0, 0.97, 0.86);
+    let count = format!("{fish}/{cap}");
+    let wide = (count.len() as f32 * GLYPH - 1.) * DOT;
+    let left = round(at.x() - f64::from(wide + 11.) * 0.5) as f32;
+    let top = round(at.y()) as f32;
+    let mut part = |x, y, w, h, color| canvas.rect(Rect::new(left + x, top + y, w, h), color);
+    part(-2., 0., wide + 15., 14., PLATE);
+    part(0., 5., 5., 4., FISH);
+    part(5., 3., 2., 8., TAIL);
+    let bites = f64::from(fish) >= FISH_MIN;
+    let color = if bites { COUNT } else { SCARCE.darkened(0.3) };
+    write(canvas, (left + 10., top + 2.), &count, color);
+}
+
+/// «!» на тёмной плашке, `at` — её левый верхний угол.
+pub(super) fn alarm(canvas: &mut Canvas, (left, top): (f32, f32)) {
+    canvas.rect(Rect::new(left, top, 10., 14.), PLATE);
+    write(canvas, (left + 2., top + 2.), "!", COUNT);
+}
+
 /// Счёт пиксельными цифрами (`PixelCanvas.draw_glyphs`).
 fn write(canvas: &mut Canvas, (left, top): (f32, f32), count: &str, color: Rgba) {
     for (n, sign) in count.bytes().enumerate() {
         let rows = match sign {
             b'0'..=b'9' => &DIGITS[usize::from(sign - b'0')],
+            b'!' => &BANG,
             _ => &SLASH,
         };
         let left = left + n as f32 * GLYPH * DOT;

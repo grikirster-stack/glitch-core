@@ -3,13 +3,14 @@
 use mur_glitch_core::{
     body::center,
     catalog::{Item, Machine, Tile},
+    godot::Variant,
     inventory::Stack,
     math::Vec2,
     skills::Skills,
     terrain::Biome,
     world::{
         save::{decode, encode},
-        Answer, Chest, GameWorld, Input, Player, Rocket, VoyageEvent, STEP,
+        Answer, Chest, GameWorld, Hitch, Input, Player, Rocket, VoyageEvent, STEP,
     },
     worldgen::Cell,
 };
@@ -416,4 +417,108 @@ fn rocket_and_course_live_through_the_file() {
     // Полезный груз не пропал: котолёт достроится и останется загруженным.
     live(&mut copy, 2.5);
     assert!(copy.is_loaded() && copy.voyage.rocket.as_ref().unwrap().build == 1.0);
+}
+
+// ------------------------------------------------------------------ КАБИНА И ПЕРЕЛЁТ
+
+/// Котик встаёт у дверцы, а бак полон и груз для выбранного края в трюме.
+fn beside_the_hatch(world: &mut GameWorld) {
+    let hold = world.destination();
+    let rocket = world.voyage.rocket.as_mut().unwrap();
+    (rocket.fuel, rocket.hold) = (1.0, hold);
+    let Cell { x, y } = rocket.cell;
+    world.hero.position = center((x, y));
+}
+
+fn ready_rocket() -> GameWorld {
+    let mut world = packed_yard();
+    assert_eq!(world.build_rocket(), None);
+    live(&mut world, 4.1);
+    beside_the_hatch(&mut world);
+    world
+}
+
+/// Нажать E.
+fn tap(world: &mut GameWorld) {
+    for touch in [true, false] {
+        world.play(Input {
+            touch,
+            ..Input::default()
+        });
+    }
+}
+
+/// Войти, подойти к красной кнопке, нажать её и долететь.
+fn fly(world: &mut GameWorld) {
+    tap(world);
+    let corner = world.room().expect("котик в кабине").corner;
+    world.hero.position = corner.offset(10.5 * 16.0, -11.0);
+    tap(world);
+    assert!(world.voyage.countdown.is_some());
+    live(world, 16.5);
+    assert!(world.voyage.flight.is_none() && world.room().is_none());
+}
+
+#[test]
+fn old_land_waits_and_everything_on_the_cat_flies() {
+    let mut world = ready_rocket();
+    let (home, seconds) = (world.land.seed, world.clock.seconds);
+    give(&mut world, Item::LAMP, 3);
+    world.gifts.waits = true;
+    world.set_tile(HOME + 20, FLOOR - 3, Tile::STEEL.0);
+    fly(&mut world);
+    assert!(world.gifts.waits, "подарок рассвета ждёт котика, а не край");
+    assert_eq!(world.land.biome, Biome::Snow);
+    assert_ne!(world.land.seed, home);
+    assert_eq!(world.bag.count_of(Item::LAMP), 3);
+    assert!(world.clock.seconds > seconds + 16.0);
+    let is_board = |world: &GameWorld| world.building_at(BOARD).is_some();
+    assert!(!is_board(&world));
+
+    // Игру закрыли уже в Снегу: Мурград лежит в том же файле.
+    let file = encode(&world.save());
+    let mut world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    assert_eq!(
+        world.set_course(Biome::Meadow),
+        Answer::Course(Biome::Meadow)
+    );
+    beside_the_hatch(&mut world);
+    fly(&mut world);
+    assert_eq!((world.land.biome, world.land.seed), (Biome::Meadow, home));
+    assert!(is_board(&world));
+    assert_eq!(world.cells.tile(HOME + 20, FLOOR - 3), Tile::STEEL.0);
+    assert_eq!(world.bag.count_of(Item::LAMP), 3);
+    assert_eq!(world.voyage.visited, [Biome::Meadow, Biome::Snow]);
+}
+
+#[test]
+fn land_of_another_game_is_built_anew() {
+    let file = encode(&ready_rocket().save());
+    let foreign = GameWorld::new(7, Biome::Snow, PLAYER);
+    for park in [encode(&foreign.save()), b"GCSV".to_vec()] {
+        let mut save = decode(&file).unwrap();
+        let mut parks = Variant::Nil;
+        parks.set("snow", park);
+        save.data.set("parks", parks);
+        let mut world = GameWorld::open(save, PLAYER).unwrap();
+        beside_the_hatch(&mut world);
+        fly(&mut world);
+        assert_eq!(world.land.biome, Biome::Snow);
+        assert_ne!(world.land.seed, foreign.land.seed);
+    }
+}
+
+#[test]
+fn button_names_what_is_missing_one_by_one() {
+    let mut world = ready_rocket();
+    assert_eq!(world.launch_hitch(), None);
+    world.voyage.rocket.as_mut().unwrap().fuel = 0.5;
+    assert_eq!(world.launch_hitch(), Some(Hitch::Dry(0, 6)));
+    world.voyage.rocket.as_mut().unwrap().hold = None;
+    assert_eq!(world.launch_hitch(), Some(Hitch::Empty(Biome::Snow)));
+    let Cell { x, y } = world.voyage.rocket.as_ref().unwrap().cell;
+    world.set_tile(x, y - 9, Tile::STONE.0);
+    assert_eq!(world.launch_hitch(), Some(Hitch::Covered));
+    world.voyage.rocket.as_mut().unwrap().build = 0.5;
+    assert_eq!(world.launch_hitch(), Some(Hitch::Unbuilt));
 }

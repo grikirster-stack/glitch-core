@@ -18,6 +18,10 @@ use alloc::{vec, vec::Vec};
 /// только их постройкам, а сундуки игрока — его.
 const YARDS: [i64; 2] = [0x6E42_0000_0000_0001, 0x6E42_0000_0000_0002];
 
+pub(super) fn is_fair_neighbor(owner: i64) -> bool {
+    YARDS.contains(&owner)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chest {
     pub slots: [Stack; Self::SIZE],

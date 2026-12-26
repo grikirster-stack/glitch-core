@@ -100,9 +100,9 @@ fn world_goes_through_the_file_unchanged() {
         assert!(!opened.plants[1].alive && sapling.by == "Мурзик" && sapling.dna != 0);
         // Второй раз пишется то же самое.
         assert!(opened.save() == world.save(), "{biome:?}");
-        // Дальше оба мира живут одинаково.
+        // Дальше оба мира живут одинаково. За две с небольшим секунды рыба подрастает в обоих.
         let walk = |world: &mut GameWorld| {
-            for _ in 0..120 {
+            for _ in 0..125 {
                 world.play(Input::default());
             }
             world.save()

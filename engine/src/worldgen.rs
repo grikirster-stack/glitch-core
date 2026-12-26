@@ -172,6 +172,11 @@ impl World {
         Self::visit(seed, seed, biome)
     }
 
+    /// Ровная площадка мастерской. На этом холсте Мурград всегда на поверхности.
+    pub fn flat(seed: i64, biome: Biome) -> Self {
+        Self::finish(seed, Terrain::flat(seed, biome), Place::Surface, true)
+    }
+
     /// Край, куда прилетели из дома с этим сидом. От дома здесь только Первая семёрка.
     pub fn visit(home_seed: i64, seed: i64, biome: Biome) -> Self {
         Self::visit_at(home_seed, seed, biome, hidden::place(seed, biome))
@@ -185,19 +190,24 @@ impl World {
     /// Мир из сохранения: где стоит деревня, помнит файл. По сиду это место решает генератор,
     /// а он от версии к версии меняется.
     pub fn visit_at(home_seed: i64, seed: i64, biome: Biome, refuge: Place) -> Self {
+        Self::finish(home_seed, Terrain::generate(seed, biome), refuge, false)
+    }
+
+    fn finish(home_seed: i64, land: Terrain, refuge: Place, flat: bool) -> Self {
+        let Terrain {
+            seed,
+            biome,
+            tiles,
+            surface,
+            tree_spots,
+            rng_state,
+        } = land;
         // Мурград — всегда дом.
         let home_seed = if biome == Biome::Meadow {
             seed
         } else {
             home_seed
         };
-        let Terrain {
-            tiles,
-            surface,
-            tree_spots,
-            rng_state,
-            ..
-        } = Terrain::generate(seed, biome);
         let mut world = Self {
             seed,
             biome,
@@ -242,8 +252,8 @@ impl World {
         world.rng_state = rng.state();
         world.place_village();
         world.place_city();
-        world.place_landscape();
-        world.place_plants();
+        world.place_landscape(flat);
+        world.place_plants(flat);
         world.place_lianas();
         world.place_way_signs();
         world.place_volcano_sign();
@@ -254,7 +264,16 @@ impl World {
     }
 
     /// Шаги 10a' — 10a''. Порядок важен: каждый обходит то, что уже стоит.
-    fn place_landscape(&mut self) {
+    fn place_landscape(&mut self, flat: bool) {
+        // Ровная площадка — встроенный файл мира. У неё нет озёр и крупных
+        // построек края, но снег замораживает воду, а в Аду остаётся обсидиан.
+        if flat {
+            if self.biome == Biome::Snow {
+                self.freeze_water();
+            }
+            self.place_obsidian_flows();
+            return;
+        }
         self.place_lakes();
         if self.biome == Biome::Snow {
             self.freeze_water();

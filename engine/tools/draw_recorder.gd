@@ -31,6 +31,15 @@ static func open(path: String, swaps := {}) -> GDScript:
 	return _compile(path, _source(path), swaps)
 
 
+## Пиксельный холст, который чертит в запись: его live берёт не только узел.
+static func pixels() -> GDScript:
+	return open("res://scripts/core/pixel_canvas.gd", {
+		"var target: CanvasItem": "var target",
+		"static func live(canvas: CanvasItem) -> PixelCanvas:\n\tvar pc: PixelCanvas = PixelCanvas.new()":
+				"static func live(canvas):\n\tvar pc = new()",
+	})
+
+
 const PEN := 'const Pen := preload("res://engine/tools/draw_recorder.gd")'
 ## Куда рисуют узлы из open_node и open_family.
 static var pen = null

@@ -57,6 +57,7 @@ fn main() {
             let words = godot[0].as_str().unwrap().split(" · ").next().unwrap();
             *told.entry(words.to_owned()).or_insert(0) += 1;
         }
+        leave(&mut world);
         if failures == before {
             failures += compare_save(&title, tree(case, "lived"), &world, true);
         }
@@ -142,7 +143,14 @@ fn land(name: &str) -> Option<Biome> {
     Biome::ALL.into_iter().find(|land| land.id() == name)
 }
 
+/// Котик на улице, и котолёт никуда не летит.
+fn leave(world: &mut GameWorld) {
+    world.hero.indoors = false;
+    (world.voyage.countdown, world.voyage.flight) = (None, None);
+}
+
 fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
+    leave(world);
     let int = |i: usize| deed[i].as_int().unwrap();
     let float = |i: usize| deed[i].as_float().unwrap();
     let flag = |i: usize| deed[i] == Variant::Bool(true);
@@ -224,10 +232,16 @@ fn act(world: &mut GameWorld, case: &Variant, deed: &[Variant]) {
             world.rainbow.sent = flag(4);
             world.rainbow.hold = flag(5).then(|| float(6));
         }
-        "rocket" => {
-            let rocket = world.voyage.rocket.as_mut().unwrap();
+        "rocket" | "cabin" => {
+            let voyage = &mut world.voyage;
+            let rocket = voyage.rocket.as_mut().unwrap();
             (rocket.fuel, rocket.hold) = (float(1), land(deed[2].as_str().unwrap()));
-            world.voyage.siege.fuels = false;
+            voyage.siege.fuels = false;
+            if let [_, _, _, countdown, flight] = deed {
+                world.hero.indoors = true;
+                let time = |time: &Variant| time.as_float().filter(|&time| time >= 0.0);
+                (voyage.countdown, voyage.flight) = (time(countdown), time(flight));
+            }
         }
         "purse" => {
             world.purse.fish = Some(int(1));

@@ -1,7 +1,7 @@
 //! Озёра с песчаными берегами и лёд Снежного края.
 
 use super::hidden::HALF;
-use super::{World, CAMP, H, SEA, W};
+use super::{Area, World, CAMP, H, SEA, W};
 use crate::rng::Rng;
 use crate::terrain::{tile::*, wave, Biome};
 use core::f64::consts::PI;
@@ -19,6 +19,24 @@ pub struct Lake {
     pub depth: i32,
     /// Сколько рыбы держит лужа двора. У озёр предел считает рыбалка.
     pub fish: Option<i32>,
+}
+
+impl Lake {
+    /// Вся чаша, вместе с песком по краям.
+    pub(crate) fn area(&self) -> Area {
+        Area {
+            x: self.x,
+            y: self.y,
+            w: self.w,
+            h: self.depth,
+        }
+    }
+
+    /// Сколько клеток воды в столбце: к середине чаша глубже.
+    pub(crate) fn depth_at(&self, x: i32) -> i32 {
+        let share = (f64::from(x - self.x) + 0.5) / f64::from(self.w);
+        ((f64::from(self.depth) * wave(PI * share) + 0.5) as i32).max(1)
+    }
 }
 
 impl World {
@@ -109,14 +127,13 @@ impl World {
             self.set(x, y, SAND);
             self.set(x, y + 1, SAND);
         }
-        for i in 0..w {
-            let t = (f64::from(i) + 0.5) / f64::from(w);
-            let d = ((f64::from(depth) * wave(PI * t) + 0.5) as i32).max(1);
-            for k in 0..d {
-                self.set(x + i, y + k, WATER);
+        for x in x..x + w {
+            let bottom = y + lake.depth_at(x);
+            for row in y..bottom {
+                self.set(x, row, WATER);
             }
-            self.set(x + i, y + d, SAND);
-            self.set(x + i, y + d + 1, SAND);
+            self.set(x, bottom, SAND);
+            self.set(x, bottom + 1, SAND);
         }
         // Дыры в стенках и дне закрываем песком, чтобы вода не ушла в пещеры.
         for x in x - 1..=x + w {

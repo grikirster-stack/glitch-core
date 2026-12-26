@@ -31,6 +31,7 @@ pub struct Crew {
     waiting: Vec<(i64, Vec<Worker>)>,
     taught_jobs: bool,
     pub(super) taught_night: bool,
+    pub(super) taught_rod: bool,
     school: Tip,
     feast: Tip,
     /// Сколько котиков расколдовано за эту игру.
@@ -93,6 +94,15 @@ impl Crew {
             ((*uid).into(), rows.into())
         };
         Variant::Dictionary(Dictionary(self.waiting.iter().map(queue).collect()))
+    }
+
+    /// Котики без места остались в прежнем краю, а чему хозяина уже научили и скольких он
+    /// расколдовал, помнит вся игра.
+    pub(in crate::world) fn remember(&mut self, old: &Self) {
+        *self = Self {
+            waiting: core::mem::take(&mut self.waiting),
+            ..old.clone()
+        };
     }
 
     fn queue(&self, owner: i64) -> &[Worker] {
@@ -309,7 +319,7 @@ impl GameWorld {
         } else {
             trip.0.abs() + trip.1.abs()
         };
-        self.buildings[to].progress = 0.;
+        self.show_progress(to, 0.);
         let place = self.place_mut(to);
         place.worker = Some(worker);
         // Рыбку за смену, если её ещё не было, берёт сразу.
@@ -323,7 +333,7 @@ impl GameWorld {
 
     /// Место осталось без работника.
     fn release(&mut self, i: usize) {
-        self.buildings[i].progress = 0.;
+        self.show_progress(i, 0.);
         let place = self.place_mut(i);
         place.worker = None;
         place.trip = (0, 0);

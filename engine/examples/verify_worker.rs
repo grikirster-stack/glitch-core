@@ -9,6 +9,7 @@ use mur_glitch_core::{
     body::{cell_of, center},
     canvas::Canvas,
     catalog::{Catalog, Item, Machine},
+    critters,
     inventory::Stack,
     machines::{self, Album, Ladder, Pen},
     math::Vec2,
@@ -16,8 +17,8 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{tile, Biome},
     world::{
-        work::{Duty, Job, Order, Stand, Why, Workplace},
-        GameWorld, Player, Work,
+        work::{Cast, Duty, Job, Order, Stand, Why, Workplace},
+        Critter, GameWorld, Player, Work,
     },
     worldgen::Cell,
 };
@@ -41,12 +42,13 @@ const WHYS: [Why; 9] = [
     Why::Locked,
     Why::Stop,
 ];
-const PLACES: [Machine; 5] = [
+const PLACES: [Machine; 6] = [
     Machine::Basket,
     Machine::Cart,
     Machine::Bench,
     Machine::Lumber,
     Machine::OrderBox,
+    Machine::Rod,
 ];
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -62,9 +64,9 @@ fn workplace(work: &mut Work) -> &mut Workplace {
 }
 
 /// Небо, в котором стоят все рабочие места, и у каждого один и тот же котик.
-fn yard(biome: Biome) -> (GameWorld, [Cell; 5]) {
+fn yard(biome: Biome) -> (GameWorld, [Cell; 6]) {
     let mut world = GameWorld::new(31337, biome, PLAYER);
-    let cells = [100, 130, 160, 190, 220].map(|x| Cell { x, y: 30 });
+    let cells = [100, 130, 160, 190, 220, 250].map(|x| Cell { x, y: 30 });
     for (kind, cell) in PLACES.into_iter().zip(cells) {
         for y in cell.y - 6..cell.y + 6 {
             for x in cell.x - 8..cell.x + 8 {
@@ -112,7 +114,8 @@ fn main() {
         place.why = WHYS.get((number() as usize).wrapping_sub(1)).copied();
         place.moved = number() as i64;
         let light = number() as u8;
-        let returns = number() >= 0.5 && place.duty == Duty::Works;
+        building.progress = number();
+        let returns = building.progress >= 0.5 && place.duty == Duty::Works;
         place.joy = number();
         let carried = Stack::new(Item(number() as u16), 1);
         match &mut place.job {
@@ -132,7 +135,17 @@ fn main() {
         };
         let inside = number() > 0.;
         let goods = [(); 4].map(|()| Item(number() as u16));
+        let mut ice = Vec::new();
         match &mut place.job {
+            Job::Rod(rod) => {
+                rod.water = (number() as i32, number() as i32);
+                let (across, down) = rod.water;
+                ice.extend((1..=number() as i32).map(|up| (x + across, y + down - up)));
+                (rod.fish, rod.cap) = (number() as i32, number() as i32);
+                rod.is_fed = number() > 0.;
+                rod.cast = [Cast::Idle, Cast::Waits(1.), Cast::Bites(1.)][number() as usize];
+                rod.splash = number();
+            }
             Job::Cart(cart) => cart.only = goods[0],
             Job::Bench(bench) => {
                 bench.queue = goods
@@ -157,6 +170,9 @@ fn main() {
         }
         let lift = number() as f32;
         let (feet_x, feet_y) = cell_of((center((x, y)) + at).offset(0., -6.));
+        for &(x, y) in &ice {
+            world.set_tile(x, y, tile::ICE);
+        }
         if inside {
             world.set_tile(feet_x, feet_y, tile::STONE);
         }
@@ -178,7 +194,9 @@ fn main() {
         }
         recording.check(&canvas, (view, kind, goods, lift));
         workplace(&mut world.buildings[i].work).worker = hired;
-        world.set_tile(feet_x, feet_y, tile::AIR);
+        for (x, y) in ice.into_iter().chain([(feet_x, feet_y)]) {
+            world.set_tile(x, y, tile::AIR);
+        }
     }
     let hired = recording.u16();
     for _ in 0..hired {
@@ -199,9 +217,29 @@ fn main() {
         ninja::draw(&mut canvas, &figure, &Clan::of(biome));
         commands += recording.check(&canvas, (biome, figure));
     }
+    let shoal = recording.u16();
+    let mut critter: Critter = yards[0].0.critters.list[0];
+    for _ in 0..shoal {
+        let mut number = || recording.f64();
+        let time = number();
+        critter.is_crab = number() > 0.;
+        critter.at = Vec2::new(number(), number());
+        critter.facing = number() as i32;
+        critter.color = number() as u8;
+        critter.phase = number();
+        canvas.clear();
+        critters::draw(&mut canvas, &critter, time);
+        commands += recording.check(&canvas, (time, critter));
+        let mut number = || recording.f64();
+        let at = Vec2::new(number(), number());
+        let (fish, cap) = (number() as i32, number() as i32);
+        canvas.clear();
+        machines::stock(&mut canvas, at, fish, cap);
+        commands += recording.check(&canvas, (at, fish, cap));
+    }
     recording.finish();
     println!(
         "Godot и Rust совпали. Работников {views}, приказов света {signs}, табличек {plates}, \
-         нанятых ниндзя {hired}, команд рисования {commands}"
+         нанятых ниндзя {hired}, живности {shoal}, команд рисования {commands}"
     );
 }

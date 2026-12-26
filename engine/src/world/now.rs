@@ -129,6 +129,13 @@ pub(super) struct Focus {
     signal: signal::Memory,
 }
 
+impl Focus {
+    /// Перелетели. О новом крае карточка ничего не знает, а на этапы сигнала смотрят, как смотрели.
+    pub(super) fn keep_pace(&mut self, old: &Self) {
+        self.signal.wait = old.signal.wait;
+    }
+}
+
 impl GameWorld {
     /// Что котику делать сейчас. `touch` — играют пальцами. `None` — в мастерской: там он сам
     /// решает, что строить.
@@ -209,10 +216,10 @@ impl GameWorld {
         self.focus.fell = Some((self.hero.position, self.clock.seconds));
     }
 
-    /// Пока котолёт заправляется, не до мешка.
+    /// Пока котолёт заправляется, не до мешка. Из гостей к нему тоже не зовут.
     fn sack_card(&mut self) -> Option<Card> {
         let (spot, when) = self.focus.fell?;
-        if self.hero.is_dead() || self.voyage.siege.fuels {
+        if !self.hero.is_outside() || self.voyage.siege.fuels {
             return None;
         }
         let known = self.clock.seconds - when < SACK;

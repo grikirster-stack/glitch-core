@@ -17,14 +17,19 @@ fn main() -> io::Result<()> {
     let mut failures = 0;
     let mut maps = 0;
     let mut trees = 0;
-    for seed in [31337, 4242, 12345] {
+    let cases = [31337, 4242, 12345]
+        .into_iter()
+        .flat_map(|seed| [(seed, "world"), (seed, "flat")]);
+    for (seed, canvas) in cases {
         for biome in Biome::ALL {
             // Порядок и состав выборки проверяем тоже, чтобы пропуск карты ронял CI.
             assert_eq!(u32::from_le_bytes(read(&mut input)?), seed);
             let name = biome.id();
-            assert_eq!(u32::from_le_bytes(read(&mut input)?) as usize, name.len());
-            assert!(input.starts_with(name.as_bytes()), "Ожидался биом {name}");
-            input = &input[name.len()..];
+            for label in [canvas, name] {
+                assert_eq!(u32::from_le_bytes(read(&mut input)?) as usize, label.len());
+                assert!(input.starts_with(label.as_bytes()), "Ожидалось {label}");
+                input = &input[label.len()..];
+            }
             let state = i64::from_le_bytes(read(&mut input)?);
             let count = u32::from_le_bytes(read(&mut input)?);
             let mut spots = Vec::new();
@@ -35,11 +40,15 @@ fn main() -> io::Result<()> {
             let mut tiles = vec![0; WIDTH * HEIGHT];
             input.read_exact(&mut tiles)?;
 
-            let map = Terrain::generate(i64::from(seed), biome);
+            let map = if canvas == "flat" {
+                Terrain::flat(i64::from(seed), biome)
+            } else {
+                Terrain::generate(i64::from(seed), biome)
+            };
             let mut mismatch = false;
             if state != map.rng_state || spots != map.tree_spots {
                 eprintln!(
-                    "{seed} {name} — ГСЧ {state} / {}, деревья {spots:?} / {:?}",
+                    "{seed} {canvas} {name} — ГСЧ {state} / {}, деревья {spots:?} / {:?}",
                     map.rng_state, map.tree_spots
                 );
                 mismatch = true;
@@ -55,7 +64,7 @@ fn main() -> io::Result<()> {
                     .filter(|(_, (a, b))| a != b);
                 if let Some((i, (a, b))) = diffs.next() {
                     eprintln!(
-                        "{seed} {name} — {field} ({}, {}), Godot {a}, Rust {b}, всего отличий {}",
+                        "{seed} {canvas} {name} — {field} ({}, {}), Godot {a}, Rust {b}, всего отличий {}",
                         i % WIDTH,
                         i / WIDTH,
                         1 + diffs.count()

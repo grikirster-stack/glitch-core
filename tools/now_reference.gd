@@ -2,7 +2,7 @@ extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: карточка «Сейчас». В каждом крае инструмент строит двор у лагеря: доску склада,
 ## сундуки с грузом, котолёт, ядро с горелками, споровую грядку и коллектор, — пишет мир в файл и
 ## открывает его. Дальше меняет всё, от чего зависит карточка: рюкзак, сундуки, вещи на земле, где
-## стоит котик, топливо и поворот горелок, поручения, груз, часы, этапы сигнала. После каждого дела
+## стоит котик, топливо и поворот горелок, поручения, груз, отсчёт, часы, этапы сигнала. После каждого дела
 ## мир живёт несколько кадров, и карточку спрашивают у настоящего HUD.
 ## О работниках, ярмарке, схемах и вулкане здесь молчат: их карточки в ядро ещё не перенесены.
 ## В engine/target/now.bin — файлы, дела и карточки. То же самое повторяет engine/examples/verify_now.rs.
@@ -73,10 +73,12 @@ func _run() -> void:
 		_voyage.home_seed = _game.voyage.home_seed
 		var deeds: Array = []
 		for i in DEEDS:
+			_leave()
 			var deed: Array = _deed()
 			var wait: int = [0, 1, 1, 2, 2, 16][_rng.randi_range(0, 5)]
-			# Сменилась карта лучей или время суток: дадим это заметить всем, как в игре.
-			wait = maxi(wait, {"burner": 1, "tile": 1, "clock": 16}.get(deed[0], 0))
+			# Сменилась карта лучей или время суток: дадим это заметить всем, как в игре. А в кабине
+			# котик только на один вопрос.
+			wait = maxi(wait, {"burner": 1, "tile": 1, "clock": 16}.get(deed[0], 0)) if deed[0] != "cabin" else 0
 			var start := Time.get_ticks_usec()
 			for frame in wait:
 				_frame()
@@ -87,6 +89,7 @@ func _run() -> void:
 			start = Time.get_ticks_usec()
 			deeds.append([deed, wait, touch, _ask(touch)])
 			thought += Time.get_ticks_usec() - start
+		_leave()
 		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "boxes": _boxes.duplicate(),
 				"burners": _burners.duplicate(), "deeds": deeds, "lived": var_to_bytes(_save.gather())})
 	_game.remove_child(_voyage)
@@ -327,7 +330,7 @@ func _numbers(s: ItemStack) -> Array:
 
 
 func _deed() -> Array:
-	match _rng.randi_range(0, 27):
+	match _rng.randi_range(0, 29):
 		0, 1, 2, 3:
 			var i: int = _rng.randi_range(0, _hero.inv.slots.size() - 1)
 			_hero.inv.slots[i] = _parcel() if _rng.randi_range(0, 3) > 0 else ItemStack.new()
@@ -415,7 +418,31 @@ func _deed() -> Array:
 		27:
 			if _rng.randi_range(0, 2) == 0:
 				return _sack()
+		28, 29:
+			if _voyage.rocket != null:
+				return _board()
 	return ["rest"]
+
+
+## Котик в кабине: заправлен ли котолёт, идёт ли отсчёт и не летит ли он уже.
+func _board() -> Array:
+	_voyage.fuel = [1.0, 1.0, 0.4][_rng.randi_range(0, 2)]
+	_voyage.loaded_for = _voyage.target_biome()
+	_voyage.fueling = false
+	_voyage.countdown = [-1.0, -1.0, _rng.randf_range(0.0, 10.0)][_rng.randi_range(0, 2)]
+	_voyage.flight = [-1.0, -1.0, -1.0, _rng.randf_range(0.0, 6.0)][_rng.randi_range(0, 3)]
+	_voyage.set_aboard(_hero, true)
+	_hero.house = _voyage.rocket
+	return ["cabin", _voyage.fuel, _voyage.loaded_for, _voyage.countdown, _voyage.flight]
+
+
+## Котик на улице, и котолёт никуда не летит.
+func _leave() -> void:
+	if _hero.house != null:
+		_voyage.set_aboard(_hero, false)
+	_hero.house = null
+	_voyage.countdown = -1.0
+	_voyage.flight = -1.0
 
 
 ## Блок у котолёта, у горелки или под лапами.

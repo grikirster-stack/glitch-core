@@ -3,15 +3,15 @@
 
 use super::{apart, light::arc_words, make::trunk, middle, Card, PART};
 use crate::{
-    catalog::{Item, Tile},
-    math::Vec2,
+    catalog::Item,
+    math::{floor, Vec2},
     terrain::Biome,
     world::{
         self,
         garden::CHOP_REACH,
-        voyage::{is_sky, next, siege::CORE, words::land, SKY, STORE, TALL},
+        voyage::{flight::COUNTDOWN, next, siege::CORE, words::land, STORE},
         work::words::plural,
-        GameWorld, Line,
+        GameWorld, Line, Rocket,
     },
     worldgen::{Cell, PlantKind},
 };
@@ -71,6 +71,10 @@ impl GameWorld {
             let [name, _] = land(to);
             format!("Котолёт → «{name}»")
         });
+        if self.voyage.flight.is_some() {
+            let card = Card::new("Котолёт в полёте", Item::STORAGE, None);
+            return Some(card.told("Дождись посадки").titled(&title));
+        }
         if self.is_loaded() {
             return Some(self.rocket_card().titled(&title));
         }
@@ -119,20 +123,30 @@ impl GameWorld {
     /// Груз в трюме: заправить котолёт дугами ядра, отстоять ночь и лететь.
     fn rocket_card(&mut self) -> Card {
         let core = Item::RAINBOW_CORE;
+        let rocket = self.voyage.rocket.as_ref();
+        let place = rocket.map_or(self.land.camp, |rocket| rocket.cell);
+        let door = rocket.map_or(middle(place), Rocket::hatch);
+        let card = |text: &str, detail| Card::new(text, Item::STORAGE, Some(door)).told(detail);
+        if let Some(left) = self.voyage.countdown {
+            let (left, all) = (-floor(-left), COUNTDOWN as i32);
+            let text = format!("Отсчёт: {left}…");
+            let card = card(&text, "выскочить — отсчёт остановится");
+            return card.counted((all - left) as u32, all as u32);
+        }
         if let Some(watch) = self.watch_rocket() {
             let card = Card::new(watch.text, core, Some(watch.at)).told(watch.detail);
             return card.counted(watch.have as u32, watch.need as u32);
         }
-        let place = self.voyage.rocket.as_ref().map(|rocket| rocket.cell);
-        let place = place.unwrap_or(self.land.camp);
-        let door = middle(place).offset(0.0, -8.0);
         let fuel = self.voyage.fuel();
-        if fuel >= 1.0 && !self.is_sky_open(place) {
-            let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
-            return card.told("Убери блоки над носом котолёта");
-        } else if fuel >= 1.0 {
-            let card = Card::new("Садись в котолёт", Item::STORAGE, Some(door));
-            return card.told("Войди через дверцу котолёта");
+        if fuel >= 1.0 {
+            return if !self.has_sky(place) {
+                let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
+                card.told("Убери блоки над носом котолёта")
+            } else if self.hero.indoors {
+                card("Жми красную кнопку!", "все на борту").counted(1, 1)
+            } else {
+                card("Садись в котолёт", "Войди через дверцу котолёта")
+            };
         }
         let siege = &self.voyage.siege;
         let (have, need) = (siege.arcs, siege.need);
@@ -182,15 +196,6 @@ impl GameWorld {
             return Card::new("Возьми ядро из сундука", core, Some(at)).told(detail);
         }
         Card::craft("Сделай Радужное ядро", core)
-    }
-
-    /// Пусто ли над носом котолёта. Листва не в счёт.
-    fn is_sky_open(&self, Cell { x, y }: Cell) -> bool {
-        let nose = y - TALL;
-        (x - 1..=x + 1).all(|x| {
-            let mut rows = (nose - SKY + 1).max(0)..=nose;
-            rows.all(|y| is_sky(Tile(self.cells.tile(x, y))))
-        })
     }
 
     // ------------------------------------------------------------------ СКЛАД

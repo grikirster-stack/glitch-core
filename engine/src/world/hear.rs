@@ -68,6 +68,12 @@ impl Ear {
         }
     }
 
+    /// Котик улетел в другой край: здешних вентиляций там не слышно.
+    pub(super) fn forget_vents(&mut self) {
+        self.warned.clear();
+        self.dusk.clear();
+    }
+
     /// Из этой вентиляции скоро выйдет тень.
     pub(super) fn warn(&mut self, vent: Cell) {
         let hum = self.hum(vent, WARNING);

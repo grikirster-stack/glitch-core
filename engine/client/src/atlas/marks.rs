@@ -142,12 +142,12 @@ impl App {
     }
 }
 
-fn panel(c: &mut Canvas, [x, y, w, h]: [i32; 4], rim: u32, fill: u32) {
+pub(super) fn panel(c: &mut Canvas, [x, y, w, h]: [i32; 4], rim: u32, fill: u32) {
     c.panel(x, y, w, h, rim);
     c.panel(x + 2, y + 2, w - 4, h - 4, fill);
 }
 
-fn centered(c: &mut Canvas, x: i32, y: i32, size: i32, line: &str, color: u32) {
+pub(super) fn centered(c: &mut Canvas, x: i32, y: i32, size: i32, line: &str, color: u32) {
     c.label(x - text::width(line, size) / 2, y, size, line, color);
 }
 
