@@ -11,7 +11,7 @@ const MAPS := 24
 const TICKS := 1200
 const DT := 1.0 / 60.0
 ## Порядок бит — engine/examples/verify_paws.rs.
-const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT, KEY_E]
+const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
 ## Что лежит в хотбаре: вода, снег с обшивкой, еда. Остальное — любые блоки.
 const WATER: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.FLASK]
 const SNOW: Array[int] = [IDs.I.SHAPER, IDs.I.SNOW, IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.BARK_HOLLOW]
@@ -240,7 +240,6 @@ func _play(hero: Node2D, held: Dictionary, buttons: Dictionary) -> void:
 		held[KEY_D] = not _works and _rng.randi_range(0, 9) < 7
 		held[KEY_A] = not _works and not held[KEY_D]
 	held[KEY_SPACE] = _rng.randi_range(0, 40) == 0 or (held[KEY_SPACE] and _rng.randi_range(0, 12) > 0)
-	held[KEY_E] = _rng.randi_range(0, 60) == 0
 	_aim_left -= 1
 	if _aim_left <= 0:
 		var work := _rng.randi_range(0, 9)

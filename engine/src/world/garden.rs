@@ -119,14 +119,17 @@ impl GameWorld {
             .map(|(number, _)| number)
     }
 
+    /// Растение, которое срубит лапа, протянутая к точке `at`.
+    pub fn chop_target(&self, at: Vec2) -> Option<usize> {
+        let near = |plant: &Plant| plant.root.distance_to(self.hero.position) <= CHOP_REACH;
+        self.plant_at(at).filter(|&plant| near(&self.plants[plant]))
+    }
+
     /// Рубить растение под лапой. `true` — лапы заняты им, копать и ставить некогда.
     pub(super) fn chop_by_hand(&mut self, hands: Hands) -> bool {
-        let aimed = self.plant_at(hands.at).filter(|&number| {
-            let away = self.plants[number].root.distance_to(self.hero.position);
-            hands.dig && !self.hero.is_dead() && away <= CHOP_REACH
-        });
         let before = self.chopping.take();
-        let Some(number) = aimed else {
+        let works = hands.dig && !self.hero.is_dead();
+        let Some(number) = self.chop_target(hands.at).filter(|_| works) else {
             return false;
         };
         let same = before.filter(|&(other, _)| other == number);
@@ -164,7 +167,9 @@ impl GameWorld {
     /// вышло семечек.
     pub fn fell(&mut self, number: usize) -> Result<u32, Denial> {
         let plant = &mut self.plants[number];
-        if plant.anchor {
+        if !plant.alive {
+            return Ok(0);
+        } else if plant.anchor {
             return Err(Denial::Anchor);
         } else if plant.kind.is_fixed() {
             return Err(Denial::Fixed(plant.kind));
@@ -347,7 +352,10 @@ impl GameWorld {
     /// Фонтан Мурграда стоит на траве, но клеток не занимает.
     fn check_fountain(&self, Cell { x, y }: Cell) -> Result<(), Barren> {
         let beside = self.land.village.as_ref().is_some_and(|village| {
-            let Cell { x: middle, y: grass } = village.cell;
+            let Cell {
+                x: middle,
+                y: grass,
+            } = village.cell;
             let away = f64::from(x * 16 + 8 - (middle + FOUNTAIN) * 16).abs();
             let above = f64::from(y * 16 + 8 - grass * 16).abs();
             away < POOL.0 && above < POOL.1

@@ -5,13 +5,14 @@
 use mur_glitch_core::{
     beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
     catalog::{Item, Machine, Tile},
+    dna,
     drops::Drop,
     godot::Variant,
     inventory::Stack,
     math::Vec2,
     skills::Skills,
     terrain::WIDTH,
-    world::{Building, GameWorld, Loot, Plant, Player, Work},
+    world::{Building, GameWorld, Loot, Plant, Player, Sower, Work},
     worldgen::{Cell, Place, PlantKind},
 };
 
@@ -22,6 +23,28 @@ pub fn player(case: &Variant) -> Player {
         skills: Skills(case.int("skills", 0)),
         auto_step: false,
     }
+}
+
+/// Нашивка, окрас и ник котика из выгрузки (`_dress` в инструменте).
+pub fn sower(case: &Variant) -> Sower {
+    let coat = case.int("look", 0) as u8;
+    Sower {
+        dna: dna::patch(case.text("patch", "")).map_or(0, |patch| dna::of(&patch, coat)),
+        nick: case.text("nick", "").into(),
+    }
+}
+
+/// Куда подпрыгнула новая вещь и два ли вышло семечка, в игре решает случай. Берём, как вышло
+/// там.
+pub fn settle(drop: &mut Drop, toss: Option<&[f64; 3]>) {
+    let &[x, y, count] = toss.expect("в игре выпало меньше вещей");
+    drop.velocity = Vec2::new(x, y);
+    let count = count as u32;
+    let lucky = PlantKind::from_seed(drop.stack.item).is_some() && (1..=2).contains(&count);
+    if lucky && (1..=2).contains(&drop.stack.count) {
+        drop.stack.count = count;
+    }
+    assert_eq!(drop.stack.count, count, "выпало {:?}", drop.stack);
 }
 
 pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> usize {

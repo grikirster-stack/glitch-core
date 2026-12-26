@@ -15,7 +15,9 @@ use crate::{
     worldgen::{self, Cell, PlantKind},
 };
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
-use PlantKind::{Apple, Boletus, Bush, Cow as Milker, Mushroom, Nest, Palm, Rubber, Sakura, Spruce, Wheat};
+use PlantKind::{
+    Apple, Boletus, Bush, Cow as Milker, Mushroom, Nest, Palm, Rubber, Sakura, Spruce, Wheat,
+};
 
 /// Выросло само, когда создавался мир.
 pub const WILD: f64 = -1.0;
@@ -137,6 +139,16 @@ impl PlantKind {
         found.next().map(|breed| breed.kind)
     }
 
+    /// Каким растение видно на этой доле роста.
+    pub fn stage(self, growth: f64) -> Stage {
+        let young = YOUNG.iter().find(|(from, _)| growth >= *from);
+        match young {
+            _ if growth >= 1.0 => Stage::Grown,
+            Some(&(_, size)) if self.is_tree() => Stage::Young(size),
+            _ => Stage::Sprout(growth),
+        }
+    }
+
     /// Дерево даёт брёвна. Остальным хватает клетки, соседям они не мешают.
     pub fn is_tree(self) -> bool {
         !self.breed().wood.is_empty()
@@ -191,13 +203,7 @@ impl Plant {
     }
 
     pub fn stage(&self, seconds: f64) -> Stage {
-        let growth = self.growth(seconds);
-        let young = YOUNG.iter().find(|(from, _)| growth >= *from);
-        match young {
-            _ if growth >= 1.0 => Stage::Grown,
-            Some(&(_, size)) if self.kind.is_tree() => Stage::Young(size),
-            _ => Stage::Sprout(growth),
-        }
+        self.kind.stage(self.growth(seconds))
     }
 
     pub fn is_grown(&self, seconds: f64) -> bool {
@@ -360,10 +366,7 @@ fn restore(plants: &mut Vec<Plant>, specs: &[Variant], fruit: &[Variant]) -> Vec
         plant.born = born;
         plant.alive = alive.as_int() != Some(0);
         if kind.takes_dna() {
-            plant.dna = rest
-                .first()
-                .and_then(Variant::as_int)
-                .map_or(0, dna::clean);
+            plant.dna = rest.first().and_then(Variant::as_int).map_or(0, dna::clean);
             let by = rest.get(1).and_then(Variant::as_str).unwrap_or("");
             plant.by = by.trim().to_owned();
         } else if let Some([x, y]) = rest

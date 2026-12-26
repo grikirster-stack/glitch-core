@@ -1,20 +1,21 @@
-//! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки и строка, которая
-//! отвечает игроку.
+//! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки или растения и строка,
+//! которая отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
-use super::{Scene, FRAME};
+use super::{words, Scene, FRAME};
 use crate::{
     render::{blend, Canvas},
     text, PHONE,
 };
 use mur_glitch_core::{
     art::SIZE,
+    body::cell_of,
     canvas::Rect,
     catalog::Place,
     drops,
     hero::MAX_AIR,
     inventory::Stack,
-    paws::{self, Refusal},
-    world::{Denial, Taken},
+    paws,
+    world::{Building, Deed, Target},
 };
 
 const PLATE: u32 = 0x221a20;
@@ -26,39 +27,6 @@ const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
 /// Плашка чуть прозрачна.
 const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
-
-/// Почему ничего не вышло, словами игры. Длиннее 45 букв не влезет между кнопками.
-pub(super) fn refusal(why: Refusal) -> &'static str {
-    match why {
-        Refusal::Far => "Далеко",
-        Refusal::Busy => "Занято",
-        Refusal::Hero => "Пересекается с героем",
-        Refusal::Guarded => "Это фундамент Мурграда, копать нельзя",
-        Refusal::NoVent => "Решётку ставят на вентиляцию",
-        Refusal::NotSnow => "Шейпер лепит только снег",
-        Refusal::NotWater => "Наведи на воду",
-        Refusal::Lava => "Лаву не зачерпнуть: горячо!",
-        Refusal::Shallow => "Воды тут на донышке",
-        Refusal::NoRoom => "Сюда воду не вылить: клетка занята",
-        Refusal::Full => "Котик сыт, здоровье полное",
-        Refusal::Blocked => "",
-    }
-}
-
-/// То же о постройке.
-fn denial(why: Denial) -> &'static str {
-    match why {
-        Denial::Busy => "Сюда нельзя поставить",
-        Denial::Wet => "В воде и в лаве постройка не стоит",
-        Denial::Cramped => "Тут тесно: нужно пустое место",
-        Denial::Soil => "Росток света сажают на траву или землю",
-        Denial::Permanent => "Это постройка базы, её не трогают",
-        Denial::Kept => "Это штука соседа, её можно только крутить",
-        Denial::NotEmpty => "Сундук не пуст",
-        Denial::Shared => "Доска порта общая, её не забрать",
-        Denial::Unready => "Эта постройка пока не работает",
-    }
-}
 
 impl Scene {
     /// Ячейка быстрого ряда: левый верхний угол и сторона. Шесть ячеек телефона — под палец.
@@ -76,18 +44,42 @@ impl Scene {
         })
     }
 
-    /// Плашка постройки, на которую показывают: место в кадре и надпись. Её может нажать палец.
+    /// Плашка постройки, на которую показывают, а без неё — растения рядом: место в кадре и
+    /// надпись. Её может нажать палец.
     fn plate(&self) -> Option<([i32; 4], String)> {
-        let building = self.pointed().filter(|building| !building.permanent)?;
-        let name = self.world.catalog.item_name(building.kind.item()?);
-        let (words, tall) = if PHONE {
-            (format!("Забрать: {name}"), 26)
-        } else {
-            (format!("{name}. X - забрать"), 13)
-        };
+        let words = match self.pointed() {
+            Some(building) => self.building_words(building),
+            None => self.plant_words(),
+        }?;
+        let tall = if PHONE { 26 } else { 13 };
         let (_, top, _) = self.slot(0);
         let wide = text::width(&words, 1) + tall;
         Some(([(FRAME.0 - wide) / 2, top - 17 - tall, wide, tall], words))
+    }
+
+    fn building_words(&self, building: &Building) -> Option<String> {
+        let name = self.world.catalog.item_name(building.kind.item()?);
+        let take = !building.permanent;
+        if PHONE {
+            return take.then(|| format!("Забрать: {name}"));
+        }
+        let target = self.target().filter(|target| target.cell == building.cell);
+        let deed = target.and_then(|target| words::deed(target.deed));
+        let deed = deed.map(|deed| format!("E - {deed}"));
+        let take = take.then(|| "X - забрать".to_owned());
+        let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
+        (!keys.is_empty()).then(|| format!("{name}. {}", keys.join(", ")))
+    }
+
+    fn plant_words(&self) -> Option<String> {
+        let number = self.pickable()?;
+        let (name, deed) = words::plant(&self.world, number);
+        match (self.world.plants[number].fruit, PHONE) {
+            (0, true) => None,
+            (0, false) => Some(format!("{name}. Ещё зреет")),
+            (_, true) => Some(format!("{name}: {deed}")),
+            (_, false) => Some(format!("{name}. E - {deed}")),
+        }
     }
 
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
@@ -99,40 +91,34 @@ impl Scene {
     /// Что сказать игроку о прошедшем шаге.
     pub(super) fn news(&self) -> Option<String> {
         let world = &self.world;
-        if let Some(Taken {
-            item,
-            lens,
-            dropped,
-        }) = world.taken
-        {
-            let name = world.catalog.item_name(item);
-            let lens = if lens { " и линза" } else { "" };
-            return Some(if dropped {
-                format!("Рюкзак полон: {name}{lens} у ног")
-            } else {
-                format!("Забрано: {name}{lens}")
-            });
-        }
         let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
-        let words = if let Some(why) = world.denied {
-            denial(why)
+        let words = if let Some(tended) = world.tended {
+            words::tended(world, tended)
+        } else if let Some(taken) = world.taken {
+            words::taken(world, taken)
+        } else if let Some(reply) = world.reply {
+            words::reply(world, reply)
+        } else if let Some(why) = world.denied {
+            words::denial(why).into()
         } else if world.drops.events.iter().any(full) {
-            "Рюкзак полон"
+            "Рюкзак полон".into()
         } else {
-            world.paws.events.iter().find_map(|event| match *event {
-                paws::Event::Refused { why, .. } => Some(refusal(why)),
+            let words = world.paws.events.iter().find_map(|event| match *event {
+                paws::Event::Refused { why, .. } => Some(words::refusal(why)),
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;
                     (!matches!(place, Place::Machine(_))).then_some("Это пока не работает")
                 }
                 _ => None,
-            })?
+            });
+            words?.into()
         };
-        Some(words.to_owned()).filter(|words| !words.is_empty())
+        Some(words).filter(|words| !words.is_empty())
     }
 
     pub(super) fn draw_hud(&self, canvas: &mut Canvas) {
         self.draw_aim(canvas);
+        self.draw_target(canvas);
         self.draw_life(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
@@ -153,18 +139,52 @@ impl Scene {
         }
     }
 
-    /// Рамка на клетке, которую копнёт лапа, и сколько уже раскопано.
+    /// Рамка на клетке, которую копнёт лапа, или у ствола, который она срубит, и сколько уже
+    /// сделано.
     fn draw_aim(&self, canvas: &mut Canvas) {
         let paws = &self.world.paws;
+        if let Some(plant) = self.world.chop_target(self.under(self.pointer)) {
+            let (x, y) = cell_of(self.world.plants[plant].root);
+            self.mark(canvas, (x, y - 1), HAZARD, paws.progress);
+            return;
+        }
         let Some((x, y)) = paws.aim else { return };
+        let progress = if paws.target == paws.aim {
+            paws.progress
+        } else {
+            0.
+        };
+        self.mark(canvas, (x, y), HAZARD, progress);
+    }
+
+    /// Буква E над тем, что она откроет или переключит. У клавиши, которую держат, чтобы
+    /// разобрать постройку, — ещё и сколько осталось.
+    fn draw_target(&self, canvas: &mut Canvas) {
+        let progress = self.world.key.progress();
+        let target = self.target().filter(|_| !PHONE);
+        let shown = target.filter(|target| target.deed != Deed::Dismantle || progress > 0.);
+        let Some(Target { cell, deed }) = shown else {
+            return;
+        };
+        // Клетка растения — земля под ним, а буква встаёт у ствола.
+        let y = cell.y - i32::from(deed == Deed::Pick);
+        let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);
+        canvas.rect(x + 3, y - 12, 11, 11, PLATE);
+        canvas.frame(x + 3, y - 12, 11, LINE);
+        canvas.label(x + 6, y - 10, 1, "E", CHOSEN);
+    }
+
+    /// Рамка на клетке мира и доля сделанного в ней. Возвращает, где клетка в кадре.
+    fn mark(&self, canvas: &mut Canvas, cell: paws::Cell, color: u32, done: f64) -> (i32, i32) {
         let (left, top) = self.corner();
-        let (x, y) = (x * SIZE - left, y * SIZE - top);
-        canvas.frame(x, y, SIZE, HAZARD);
-        if paws.target == paws.aim && paws.progress > 0. {
-            let done = (12. * paws.progress.min(1.)).round() as i32;
+        let (x, y) = (cell.0 * SIZE - left, cell.1 * SIZE - top);
+        canvas.frame(x, y, SIZE, color);
+        if done > 0. {
+            let done = (12. * done.min(1.)).round() as i32;
             canvas.rect(x + 2, y + SIZE - 5, 12, 3, PLATE);
             canvas.rect(x + 2, y + SIZE - 5, done, 3, CHOSEN);
         }
+        (x, y)
     }
 
     fn draw_life(&self, canvas: &mut Canvas) {

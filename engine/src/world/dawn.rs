@@ -11,9 +11,7 @@ use crate::{
     godot::{Dictionary, Variant},
     rng::Rng,
     terrain::{
-        tile::{
-            AIR, COAL_ORE, COPPER_ORE, CRYSTAL_ORE, GRASS, IRON_ORE, STONE, SULFUR_ORE,
-        },
+        tile::{AIR, COAL_ORE, COPPER_ORE, CRYSTAL_ORE, GRASS, IRON_ORE, STONE, SULFUR_ORE},
         HEIGHT, WIDTH,
     },
     worldgen::{Cell, PlantKind, SEA},
@@ -74,7 +72,10 @@ impl Ores {
     pub fn save(&self, file: &mut Variant) {
         let known = ORES.iter().zip(self.initial);
         let known = known.map(|(&(ore, _), n)| (ore.to_string().as_str().into(), n.into()));
-        file.set("ore_initial", Variant::Dictionary(Dictionary(known.collect())));
+        file.set(
+            "ore_initial",
+            Variant::Dictionary(Dictionary(known.collect())),
+        );
         file.set("ore_regrow_dawns", self.dawns);
     }
 }
@@ -128,7 +129,10 @@ impl GameWorld {
             let x = rng.int(3, W - 4);
             let ground = self.top(x);
             let crowded = |world: &Self| {
-                let mut tall = world.plants.iter().filter(|p| p.alive && p.kind.takes_dna());
+                let mut tall = world
+                    .plants
+                    .iter()
+                    .filter(|p| p.alive && p.kind.takes_dna());
                 tall.any(|plant| (plant.stands().0 - x).abs() < TREE_GAP)
             };
             if self.cells.tile(x, ground) != GRASS

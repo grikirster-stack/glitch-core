@@ -91,6 +91,7 @@ func _run() -> void:
 		if not _open(file):
 			return
 		var case := _describe(file)
+		case.merge(_dress(cases.size()))
 		case["aims"] = _aims()
 		case["beds"] = _beds()
 		case["save"] = var_to_bytes(_save.gather())
@@ -110,12 +111,26 @@ func _open(file: PackedByteArray) -> bool:
 	_hero.apply_skills(Skills.unpack(_rng.randi() & 0xFCFF))
 	var data: Dictionary = _save.decode(file)
 	_save.title = data.get("title", "")
-	_world.world_seed = -1   # тот же сид игра не перестраивает: остались бы растения прошлого мира
+	# Память прошлого мира: тот же сид игра не перестраивает, а сытую белку помнит до выхода.
+	_world.world_seed = -1
+	_game.squirrel_fed = {}
 	if _save.apply(data):
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
 	return false
+
+
+## Котик со своей нашивкой, окрасом и ником: их запомнит дерево, которое он посадит.
+func _dress(number: int) -> Dictionary:
+	var cells := PackedByteArray()
+	var threads: int = _rng.randi_range(1, 15)
+	for i in Atelier.CELLS:
+		cells.append(_rng.randi_range(1, threads) if _rng.randi_range(0, 2) == 0 and number % 4 > 0 else 0)
+	_hero.set_chest(cells)
+	_hero.look = _rng.randi_range(0, 0xFFFF)
+	_hero.nick = NICKS[number % NICKS.size()]
+	return {"patch": Atelier.encode(cells), "look": _hero.look, "nick": _hero.nick}
 
 
 func _finish(path: String, data: Dictionary) -> void:
@@ -478,18 +493,23 @@ func _aims() -> PackedFloat64Array:
 func _beds() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for i in 3000:
-		var x: int = _rng.randi_range(2, _world.W - 3)
-		if i % 3 == 0:
-			x = _world.village_cell.x + _rng.randi_range(-54, -42)
-		elif i % 3 == 1:
-			var p: Node2D = _world.plants[_rng.randi_range(0, _world.plants.size() - 1)]
-			x = clampi(_world.world_to_cell(p.global_position).x + _rng.randi_range(-3, 3), 0, _world.W - 1)
-		var c := Vector2i(x, _world.surface[x] - 1 + _rng.randi_range(-1, 1) * _rng.randi_range(0, 1))
-		if i % 3 == 0:
-			c.y = _world.village_cell.y - _rng.randi_range(1, 5)
+		var c := _bed()
 		var item: int = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
 		out.append_array([item, c.x, c.y, BARREN.find(_world.seed_denial(_world.seed_kind(item), c))])
 	return out
+
+
+## Клетка у земли: где придётся, рядом с растением или у фонтана.
+func _bed() -> Vector2i:
+	var near: int = _rng.randi_range(0, 2)
+	if near == 0:
+		var fountain: Vector2i = _world.village_cell - Vector2i(48, 0)
+		return fountain + Vector2i(_rng.randi_range(-6, 6), -_rng.randi_range(1, 5))
+	var x: int = _rng.randi_range(2, _world.W - 3)
+	if near == 1:
+		var p: Node2D = _world.plants[_rng.randi_range(0, _world.plants.size() - 1)]
+		x = clampi(_world.world_to_cell(p.global_position).x + _rng.randi_range(-3, 3), 0, _world.W - 1)
+	return Vector2i(x, _world.surface[x] - 1 + _rng.randi_range(-1, 1) * _rng.randi_range(0, 1))
 
 
 ## Идут часы, лучи, лава и вода, растут растения, работают постройки света, а игрок в начале
@@ -506,6 +526,7 @@ func _relive() -> Array:
 		var actions: Array = []
 		for i in 12:
 			actions.append(_act())
+			actions.append(_tend())
 		var trace := PackedInt32Array()
 		for frame in 60:
 			var start := Time.get_ticks_usec()
@@ -619,6 +640,36 @@ func _act() -> Array:
 					_stock(all[at], [0, 0, 1, 3][_rng.randi_range(0, 3)])
 					return ["chest", at, all[at].slots.map(func(s: RefCounted) -> Array: return [s.id, s.count])]
 	return []
+
+
+## Котик у растений: рубит, трясёт, кормит белку, сажает. Последним в действии — куда
+## подпрыгнули выпавшие вещи и сколько их.
+func _tend() -> Array:
+	var before: Array = _save._item_nodes()
+	var number: int = _rng.randi_range(0, _world.plants.size() - 1)
+	var action: Array = []
+	match _rng.randi_range(0, 3):
+		0:
+			_game.chop_plant(_hero, number)
+			action = ["fell", number]
+		1, 2:
+			var item: int = IDs.I.SEED_SPRUCE if _rng.randi_range(0, 1) == 0 else IDs.I.NONE
+			_hero.inv.slots[_hero.inv.selected] = load("res://scripts/core/item_stack.gd").new(item, 0 if item == IDs.I.NONE else 2)
+			_game.plant_pick(_hero, number)
+			action = ["pick", number, item]
+		3:
+			var c := _bed()
+			var item: int = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
+			var dna: int = load("res://scripts/entities/plant.gd").seed_memory(item, _dna()) if _rng.randi_range(0, 1) == 0 else 0
+			_hero.inv.slots[_hero.inv.selected] = load("res://scripts/core/item_stack.gd").new(item, 2, dna)
+			if _game.plant_seed(_hero, item, c, dna) == "":
+				_hero._spend_hand()
+			action = ["sow", item, dna, c]
+	var tosses := PackedFloat64Array()
+	for e: Node2D in _save._item_nodes():
+		if not before.has(e):
+			tosses.append_array([e.vel.x, e.vel.y, e.count])
+	return action + [tosses]
 
 
 # ------------------------------------------------------------------ ЧТО ВЫШЛО

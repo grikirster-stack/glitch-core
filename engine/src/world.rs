@@ -14,6 +14,7 @@ mod power;
 mod refit;
 mod registry;
 pub mod save;
+mod touch;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
@@ -21,6 +22,7 @@ pub use garden::{Barren, Picked, Sower, Tended};
 pub use plant::{Plant, Stage, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
+pub use touch::{Deed, Key, Reply, Tap, Target};
 
 use dawn::{Ores, Regrowth};
 use save::save_stack;
@@ -41,7 +43,7 @@ use crate::{
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
     math::Vec2,
-    paws::{Event, Hands, Land, Paws, Refusal, REACH},
+    paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
@@ -74,6 +76,8 @@ pub struct Input {
     pub hands: Hands,
     /// Клавиша X — забрать постройку, на которую показывают `hands`.
     pub take: bool,
+    /// Клавиша E — открыть дверь, переключить постройку, починить её или разобрать.
+    pub touch: bool,
 }
 
 /// Мешок погибшего героя или вещь, которая ждёт одного игрока. Система, которая их
@@ -187,6 +191,9 @@ pub struct GameWorld {
     pub taken: Option<Taken>,
     /// Клавишу X ещё не отпустили.
     taking: bool,
+    pub key: Key,
+    /// Что на последнем шаге вышло от клавиши E.
+    pub reply: Option<Reply>,
     pub bag: Inventory,
     pub clock: Clock,
     /// Случай, от которого зависят правила.
@@ -344,6 +351,8 @@ impl GameWorld {
             denied: None,
             taken: None,
             taking: false,
+            key: Key::default(),
+            reply: None,
             bag,
             spawn,
             catalog,
@@ -449,6 +458,12 @@ impl GameWorld {
         if input.take && !held {
             self.take_from(input.hands.at);
         }
+        let (x, y) = cell_of(input.hands.at);
+        let held = input.touch && !self.hero.is_dead();
+        self.reply = self.touch(Cell { x, y }, held);
+        if let Some(Reply::Taken(taken)) = self.reply {
+            self.taken = Some(taken);
+        }
         // Что выпало на этом шаге, полетит со следующего.
         let fresh = self.drops.list.split_off(lying);
         let Self {
@@ -513,15 +528,6 @@ impl GameWorld {
         self.hero = Hero::new(self.spawn);
         self.hero.hp = self.traits.max_hp;
         self.hero.air = MAX_AIR * self.traits.air;
-    }
-
-    /// Открыть или закрыть дверь в точке `at`. Там её нет, а `nearest` велит искать —
-    /// ближайшую к котику. `None` — лапа до двери не достаёт.
-    pub fn use_door(&mut self, at: Vec2, nearest: bool) -> Option<Result<(), Refusal>> {
-        self.with_land(|land, hero, _, _, _| {
-            let door = land.door_near(hero, cell_of(at))?;
-            (nearest || door == cell_of(at)).then(|| land.toggle_door(hero, door))
-        })
     }
 
     /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.

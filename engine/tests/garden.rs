@@ -1,0 +1,256 @@
+//! Растения в лапах и рассвет. Полная сверка с Godot — examples/verify_play.rs и verify_load.rs.
+use mur_glitch_core::{
+    catalog::{Item, Tile},
+    dna,
+    inventory::Stack,
+    math::Vec2,
+    paws::Hands,
+    skills::Skills,
+    terrain::Biome,
+    world::{Barren, Denial, GameWorld, Input, Picked, Player, Reply, Sower, Stage, Tended, STEP},
+    worldgen::{Cell, PlantKind},
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+/// Клетка над травой посреди островка [`island`].
+const BED: Cell = Cell { x: 100, y: 9 };
+
+/// Котик на травяном островке в небе, над ним и вокруг пусто.
+fn island(biome: Biome) -> GameWorld {
+    let mut world = GameWorld::new(4242, biome, PLAYER);
+    for x in BED.x - 4..=BED.x + 4 {
+        world.set_tile(x, BED.y + 1, Tile::GRASS.0);
+        for y in 0..=BED.y {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+    }
+    world.hero.position = Vec2::new(middle(BED).x() + 24.0, f64::from(BED.y * 16 + 5));
+    world
+}
+
+fn middle(Cell { x, y }: Cell) -> Vec2 {
+    Vec2::new(f64::from(x * 16 + 8), f64::from(y * 16 + 8))
+}
+
+/// Держать кнопку на клетке столько секунд.
+fn work(world: &mut GameWorld, cell: Cell, dig: bool, seconds: f64) {
+    let hands = Hands {
+        at: middle(cell),
+        dig,
+        place: !dig,
+    };
+    let input = Input {
+        hands,
+        ..Input::default()
+    };
+    for _ in 0..(seconds / STEP).ceil() as usize {
+        world.play(input);
+    }
+}
+
+fn sow(world: &mut GameWorld, seed: Item, cell: Cell) -> Option<Denial> {
+    world.bag.slots[world.bag.selected] = Stack::new(seed, 5);
+    work(world, cell, false, STEP);
+    world.play(Input::default());
+    let before = world.plants.len();
+    work(world, cell, false, STEP);
+    let denied = world.denied;
+    assert_eq!(world.plants.len(), before, "второе семечко рядом не встаёт");
+    world.play(Input::default());
+    denied
+}
+
+fn fallen(world: &GameWorld, item: Item) -> u32 {
+    let lying = world.drops.list.iter().map(|drop| drop.stack);
+    let bag = world.bag.slots.iter().copied();
+    let same = lying.chain(bag).filter(|stack| stack.item == item);
+    same.map(|stack| stack.count).sum()
+}
+
+#[test]
+fn seed_becomes_a_tree_with_fruit_and_the_tree_becomes_logs_and_seeds() {
+    let mut world = island(Biome::Meadow);
+    let denied = sow(&mut world, Item::SEED_APPLE, BED);
+    assert_eq!(denied, Some(Denial::Barren(Barren::Taken)));
+    let tree = world.plants.len() - 1;
+    assert!(matches!(
+        world.plants[tree].stage(world.clock.seconds),
+        Stage::Sprout(_)
+    ));
+    assert_eq!(world.bag.selected_stack().count, 4);
+
+    // Яблоня растёт двести секунд, плод зреет ещё шестьдесят.
+    world.clock.seconds += 130.0;
+    assert_eq!(
+        world.plants[tree].stage(world.clock.seconds),
+        Stage::Young(0.5)
+    );
+    world.clock.seconds += 80.0;
+    assert_eq!(
+        (world.plants[tree].fruit, fallen(&world, Item::APPLE)),
+        (0, 0)
+    );
+    for _ in 0..(121.0 / STEP) as usize {
+        world.step();
+    }
+    assert_eq!(world.plants[tree].fruit, 2);
+
+    let touch = Input {
+        touch: true,
+        ..Input::default()
+    };
+    world.play(touch);
+    let apples = Stack::new(Item::APPLE, 2);
+    assert_eq!(world.reply, Some(Reply::Picked(Picked::Fruit(apples))));
+    world.play(Input::default());
+    world.play(touch);
+    assert_eq!(world.reply, Some(Reply::Picked(Picked::Unripe)));
+
+    let seeds = fallen(&world, Item::SEED_APPLE);
+    work(&mut world, BED, true, 1.4 - STEP);
+    assert!(world.plants[tree].alive && world.paws.progress > 0.9);
+    let hands = Hands {
+        at: middle(BED),
+        dig: true,
+        place: false,
+    };
+    while world.tended.is_none() {
+        world.play(Input {
+            hands,
+            ..Input::default()
+        });
+    }
+    let Some(Tended::Felled { plant, seeds: more }) = world.tended else {
+        panic!("{:?}", world.tended);
+    };
+    assert!(plant == tree && !world.plants[tree].alive && (1..=2).contains(&more));
+    assert_eq!(fallen(&world, Item::LOG), 3);
+    assert_eq!(fallen(&world, Item::SEED_APPLE), seeds + more);
+    assert_eq!(world.can_sow(PlantKind::Apple, BED), Ok(()));
+}
+
+#[test]
+fn seed_is_refused_where_it_would_not_grow() {
+    let mut world = island(Biome::Meadow);
+    let beside = |right: i32| Cell {
+        x: BED.x + right,
+        ..BED
+    };
+    assert_eq!(world.can_sow(PlantKind::Palm, BED), Err(Barren::NoSand));
+    world.set_tile(BED.x, BED.y + 1, Tile::STONE.0);
+    assert_eq!(world.can_sow(PlantKind::Apple, BED), Err(Barren::NoSoil));
+    world.set_tile(BED.x, BED.y + 1, Tile::DIRT.0);
+    world.set_tile(BED.x, BED.y - 3, Tile::STONE.0);
+    assert_eq!(world.can_sow(PlantKind::Apple, BED), Err(Barren::Covered));
+    // Кусту хватает одной клетки над собой.
+    assert_eq!(world.can_sow(PlantKind::Bush, BED), Ok(()));
+    world.set_tile(BED.x, BED.y - 3, Tile::AIR.0);
+    sow(&mut world, Item::SEED_APPLE, BED);
+    assert_eq!(
+        world.can_sow(PlantKind::Sakura, beside(1)),
+        Err(Barren::Crowded)
+    );
+    assert_eq!(world.can_sow(PlantKind::Sakura, beside(2)), Ok(()));
+    assert_eq!(world.can_sow(PlantKind::Wheat, beside(1)), Ok(()));
+    let village = world.land.village.as_ref().unwrap().cell;
+    let pool = Cell {
+        x: village.x - 48,
+        y: village.y - 1,
+    };
+    assert_eq!(world.can_sow(PlantKind::Bush, pool), Err(Barren::Fountain));
+}
+
+#[test]
+fn tree_remembers_who_planted_it_and_grows_native_to_its_land() {
+    let mut world = island(Biome::Snow);
+    let patch = dna::patch(&format!("{:0>56}", "4456")).unwrap();
+    world.sower = Sower {
+        dna: dna::of(&patch, 2),
+        nick: "Мурзик".into(),
+    };
+    sow(&mut world, Item::SEED_APPLE, BED);
+    let tree = world.plants.last().unwrap();
+    assert_eq!((tree.kind, tree.by.as_str()), (PlantKind::Spruce, "Мурзик"));
+    // Две красные клетки, по одной оранжевой и жёлтой.
+    assert_eq!(tree.dna & 0xfff, 0x654);
+    assert_eq!(dna::clean(tree.dna), tree.dna);
+
+    // Семечко этого дерева помнит его: помесь берёт листву от одного, цветки от другого.
+    let other = dna::of(&dna::patch(&format!("{:0>56}", "78")).unwrap(), 5);
+    for salt in 0..20 {
+        let child = dna::cross(tree.dna, other, salt);
+        assert_eq!(dna::clean(child), child);
+        let colors = (child & 15, child >> 4 & 15);
+        assert!([(4, 8), (7, 5)].contains(&colors), "{colors:?}");
+    }
+    assert_eq!(dna::cross(0, other, 1), other);
+}
+
+#[test]
+fn night_brings_back_ore_and_trees() {
+    let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+    world.hero.position = world.spawn;
+    let ore = Tile::CRYSTAL_ORE.0;
+    let count = |world: &GameWorld| {
+        let tiles = world.cells.tiles().iter();
+        tiles.filter(|&&tile| tile == ore).count()
+    };
+    let whole = count(&world);
+    let veins: Vec<usize> = (0..world.cells.tiles().len())
+        .filter(|&i| world.cells.tiles()[i] == ore)
+        .collect();
+    let width = world.land.surface.len();
+    for i in &veins[..veins.len() / 2] {
+        world.set_tile((i % width) as i32, (i / width) as i32, Tile::STONE.0);
+    }
+    let (left, plants) = (count(&world), world.plants.len());
+    world.clock.time = 0.039;
+    for _ in 0..(20.0 / STEP) as usize {
+        world.step();
+    }
+    assert_eq!(world.clock.day, 2);
+    let grown = count(&world) - left;
+    assert!(
+        grown > 0 && count(&world) < whole,
+        "{left}, {grown}, {whole}"
+    );
+    assert!((1..=5).contains(&(world.plants.len() - plants)));
+    let sprouts = &world.plants[plants..];
+    assert!(sprouts
+        .iter()
+        .all(|sprout| sprout.fruit == 0 && sprout.born > 0.0));
+}
+
+#[test]
+fn cow_swims_when_her_meadow_floods() {
+    let mut world = island(Biome::Meadow);
+    let cow = world
+        .plants
+        .iter()
+        .position(|plant| plant.kind == PlantKind::Cow);
+    let cow = cow.expect("коровка есть на лугу");
+    world.step();
+    let dry = world.plants[cow].root;
+    assert!(!world.plants[cow].floats());
+    let Cell { x, y } = world.plants[cow].ground;
+    for column in x - 3..=x + 3 {
+        for row in y - 4..y {
+            let wall = (column - x).abs() == 3;
+            world.set_tile(
+                column,
+                row,
+                if wall { Tile::STONE.0 } else { Tile::WATER.0 },
+            );
+        }
+        world.set_tile(column, y, Tile::STONE.0);
+    }
+    for _ in 0..120 {
+        world.step();
+    }
+    assert!(world.plants[cow].floats() && world.plants[cow].root.y < dry.y);
+    assert_eq!(world.fell(cow), Err(Denial::Fixed(PlantKind::Cow)));
+}

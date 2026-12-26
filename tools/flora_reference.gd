@@ -1,13 +1,14 @@
 extends SceneTree
 ## Эталон растений и лиан для ядра на Rust (ADR-037): картинки PixelFlora и всё, что рисует
-## Plant._draw у взрослых растений во всех краях, с плодами, у обрывов и когда их трясут.
+## Plant._draw во всех краях — ростки, юные деревья и взрослые с плодами, у обрывов, когда их
+## трясут, и коровку на воде.
 ## Сверяет engine/examples/verify_flora.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/flora_reference.gd --quit-after 2
 
 const SEED := 31337
 const OUTPUT := "res://engine/target/flora.bin"
-const PLANTS := 6000
+const PLANTS := 9000
 const VINES := 400
 ## Порядок — engine/src/worldgen/plants.rs, PlantKind.
 const KINDS: Array[String] = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest", "cow",
@@ -36,6 +37,8 @@ func _run() -> void:
 
 func _plants(Recorder: GDScript, canvas) -> void:
 	var world: Node = root.get_node("World")
+	var game: Node = root.get_node("Game")
+	game.game_time = 1000.0
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	# Живой пиксельный холст пишет туда же. Белку пока не переносим.
 	var pixels: GDScript = Recorder.open("res://scripts/core/pixel_canvas.gd", {
@@ -69,12 +72,16 @@ func _plants(Recorder: GDScript, canvas) -> void:
 		plant._shake = rng.randf_range(0.0, 0.6) if rng.randf() < 0.3 else 0.0
 		plant._span_rev = world.solid_rev
 		plant._span = _ground()
+		plant.born = -1.0 if rng.randf() < 0.6 else game.game_time - rng.randf_range(0.0, plant.info(plant.kind)["grow"])
+		plant.floating = plant.kind == "cow" and rng.randf() < 0.5
 		for value in [biome, kind, plant.index, plant.fruit]:
 			canvas.out.put_u8(value)
 		canvas.out.put_float(plant._span.x)
 		canvas.out.put_float(plant._span.y)
 		canvas.out.put_double(plant._t)
 		canvas.out.put_double(roundf(sin(plant._t * 30.0) * plant._shake * 3.0))
+		canvas.out.put_double(plant.growth())
+		canvas.out.put_u8(int(plant.floating))
 		plant._draw()
 		canvas.end_list()
 		plant.free()

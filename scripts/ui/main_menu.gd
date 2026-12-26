@@ -8,9 +8,11 @@ extends Control
 ## номер версии в углу. Релизная сборка спрашивает свою площадку о новой версии
 ## и показывает кнопку «Обновить», если та новее (#300, ADR-015).
 ##
-## Показ: main.gd открывает scenes/menu.tscn только при запуске без аргументов
-## командной строки, не под --script и без сессии (Net.session) — тесты и CI
-## (--test, --scenario=, --mp-*, --script) стартуют как раньше.
+## Показ: StartTree открывает scenes/menu.tscn, когда игру запустили без аргументов командной
+## строки, — раньше, чем соберётся остальная игра (Late, docs/adr/0040-light-start.md); тесты и CI
+## (--test, --scenario=, --mp-*, --script) стартуют мимо меню. Поэтому здесь нельзя упоминать
+## классы игры (мир, постройки, окна): каждый потянул бы свою сборку к первому кадру. Кому нужна
+## вся игра — ждёт whole_game(), её классы — Late.of(). За этим следит tools/boot_weight.py.
 ##
 ## Профиль (ник, uid, вид) меню держит в Net.local_profile — его шлёт рукопожатие,
 ## по нему main.gd красит своего героя. «Одиночная игра» кладёт выбор в
@@ -194,17 +196,70 @@ static func _report_first_frame() -> void:
 
 # ------------------------------------------------------------------ ДЕЙСТВИЯ
 
-## «Одиночная игра»: выбор — в Net.session, дальше старт старым путём main.gd.
-func start_single() -> void:
-	if Net.nick_error(nick_edit.text) != "":
+## Уйти из меню в игру. Выбор session — в Net.session, дальше старт старым путём main.gd.
+func _enter_game(session: Dictionary) -> void:
+	if not await whole_game():
 		return
 	profile.save_to(profile_path)
 	_publish_profile()
-	# Номер — суббота края дня (ADR-023, § 9): мир начнётся в краю недели, как мир дня того дня.
-	Net.session = DailyWorld.krai_session(session_for(seed_edit.text, hardcore_box.button_pressed))
-	Net.session["fair"] = fair_box.button_pressed
+	Net.session = session
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Накидка «Игра просыпается…» поверх всего меню; null — ждать нечего.
+var wait_cover: ColorRect = null
+
+
+## Дождаться всей игры: меню встаёт раньше, чем она догрузится (Late). Обычно ждать нечего — пока
+## на меню смотрят, игра догружается сама, и ответ приходит сразу. Нажали раньше — меню накрыто,
+## пока она не проснётся. false — игры уже ждёт прошлое нажатие.
+func whole_game() -> bool:
+	if Late.awake():
+		return true
+	if wait_cover != null:
+		return false
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	_cover_menu()
+	while not Late.awake():
+		await get_tree().process_frame
+	wait_cover.queue_free()
+	wait_cover = null
+	if is_instance_valid(focused):
+		focused.grab_focus()
+	return true
+
+
+## Под накидкой ничего не нажать: щелчок остаётся на ней, фокус клавиатуры и геймпада — тоже.
+func _cover_menu() -> void:
+	wait_cover = ColorRect.new()
+	wait_cover.color = Color(0.02, 0.03, 0.06, 0.85)
+	wait_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wait_cover)
+	var words: Label = make_label("Игра просыпается…", 28, ACCENT)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	wait_cover.add_child(words)
+	var breath: Tween = words.create_tween().set_loops()   # видно, что игра не зависла
+	breath.tween_property(words, "modulate:a", 0.4, 0.7)
+	breath.tween_property(words, "modulate:a", 1.0, 0.7)
+	wait_cover.focus_mode = Control.FOCUS_ALL
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		wait_cover.set_focus_neighbor(side, ^".")
+	wait_cover.focus_next = ^"."
+	wait_cover.focus_previous = ^"."
+	wait_cover.grab_focus()
+
+
+## «Одиночная игра»: номер мира, хардкор и ярмарка — с экрана.
+func start_single() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	# Номер — суббота края дня (ADR-023, § 9): мир начнётся в краю недели, как мир дня того дня.
+	var session: Dictionary = DailyWorld.krai_session(session_for(seed_edit.text, hardcore_box.button_pressed))
+	session["fair"] = fair_box.button_pressed
+	_enter_game(session)
 
 
 ## Сессия одиночной игры для main.gd (формат Net.session, MP-A).
@@ -1624,13 +1679,10 @@ func start_daily() -> void:
 	var info: Dictionary = daily_info(date)
 	if not info.is_empty() and not hard:   # каким мир был при входе — запись его истории (#749)
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = daily_session(date, info, hard)
-	if not Net.session.has("load"):
-		Net.session["fair"] = fair_box.button_pressed
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	var session: Dictionary = daily_session(date, info, hard)
+	if not session.has("load"):
+		session["fair"] = fair_box.button_pressed
+	_enter_game(session)
 
 
 # ------------------------------------------------------------------ «МАСТЕРСКАЯ» (ADR-011)
@@ -1788,11 +1840,8 @@ func open_workshop(k: int) -> void:
 	var info: Dictionary = workshop_info(k)
 	if not info.is_empty():   # какой мастерская была при входе — запись её истории (#749)
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = workshop_session(k, info, workshop_canvas, workshop_biome, CreativeSlots.seed_from(workshop_seed_edit.text))
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	_enter_game(workshop_session(k, info, workshop_canvas, workshop_biome,
+			CreativeSlots.seed_from(workshop_seed_edit.text)))
 
 
 ## «Играть» у занятого слота: карта мастерской — и сразу обычная игра на ней (main.gd,
@@ -1801,13 +1850,8 @@ func play_workshop(k: int) -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
 	var info: Dictionary = workshop_info(k)
-	if info.is_empty():
-		return
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = workshop_play_session(k, info)
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	if not info.is_empty():
+		_enter_game(workshop_play_session(k, info))
 
 
 ## Сессия «Играть» для занятого слота k: та же, что открывает редактор, с пометкой play —
@@ -2384,8 +2428,8 @@ func _input(event: InputEvent) -> void:
 ## («Поделиться», «Принять от друга») — «Назад» закрывает только его: с главного экрана игра
 ## закрывалась, хотя ребёнок хотел закрыть окно.
 func go_back() -> void:
-	if close_friend_panel():
-		return
+	if wait_cover != null or close_friend_panel():
+		return   # игра просыпается (whole_game): нажатие уже принято
 	match current_screen:
 		"main":
 			get_tree().quit()
@@ -2818,6 +2862,8 @@ func create_game() -> void:
 	var f: Dictionary = host_form(host_name_edit.text, host_seed_edit.text, host_slots, host_port_edit.text)
 	if not bool(f["ok"]):
 		host_error_label.text = String(f["error"])
+		return
+	if not await whole_game():
 		return
 	var sd: int = int(f["seed"]) if int(f["seed"]) >= 0 else int(_rng.randi() & 0x7FFFFFFF)
 	if host_mission != "":
@@ -3304,7 +3350,7 @@ func _build_connecting_screen() -> void:
 
 ## Войти в игру ip:port; remember — что записать в «Недавние» при успехе.
 func connect_to(ip: String, port: int, remember: String = "") -> void:
-	if Net.nick_error(nick_edit.text) != "":
+	if Net.nick_error(nick_edit.text) != "" or not await whole_game():
 		return
 	profile.save_to(profile_path)
 	_publish_profile()
@@ -3880,50 +3926,54 @@ func _start_from_save(info: Dictionary) -> void:
 	# игру всё пошло не так. Сетевое сохранение в одиночной пишется в другой слот — ему незачем.
 	if not bool(info.get("net", false)):
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = load_session(info)
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	_enter_game(load_session(info))
 
 
-## Принятые карты видны в «Загрузить», а нашивки — в ателье как подсказки, не как наряд.
-## Окно — слой поверх экрана меню (в его масштабе); второе поверх первого не открывается.
-func _friend_panel() -> FriendSharePanel:
+## Окно обмена, открытое последним (FriendSharePanel). Принятые карты видны в «Загрузить», а
+## нашивки — в ателье как подсказки, не как наряд.
+var friend_window: Control = null
+
+
+## Новое окно обмена — слой поверх экрана меню (в его масштабе); второе поверх первого не
+## открывается. Показывает схемы и карты, поэтому нужна вся игра (whole_game).
+func _friend_panel() -> Control:
 	close_friend_panel()
-	var panel := FriendSharePanel.new()
-	add_child(panel)
-	return panel
+	friend_window = Late.of("FriendSharePanel").new()
+	add_child(friend_window)
+	return friend_window
 
 
 ## Закрыть открытое окно обмена; true — оно было открыто.
 func close_friend_panel() -> bool:
-	for n in get_children():
-		if n is FriendSharePanel and (n as FriendSharePanel).visible and not n.is_queued_for_deletion():
-			(n as FriendSharePanel).hide()
-			return true
-	return false
+	if not is_instance_valid(friend_window) or friend_window.is_queued_for_deletion() or not friend_window.visible:
+		return false
+	friend_window.hide()
+	return true
 
 
 func _receive_friend_copy() -> void:
-	var panel: FriendSharePanel = _friend_panel()
+	if not await whole_game():
+		return
+	var panel: Control = _friend_panel()
 	panel.accepted.connect(_friend_copy_received)
 	panel.open_receive(profile_path)
 
 
 func _friend_copy_received(copy: Dictionary) -> void:
-	if copy["kind"] == FriendShare.MAP:
+	if copy["kind"] == Late.of("FriendShare").MAP:
 		refresh_continue()
 
 
 func _share_map_copy() -> void:
-	if load_for != LOAD_SINGLE or not row_loadable(selected_save):
+	if load_for != LOAD_SINGLE or not row_loadable(selected_save) or not await whole_game():
 		return
-	_friend_panel().open_send(FriendShare.map_from_slot(String(saves[selected_save]["slot"])))
+	_friend_panel().open_send(Late.of("FriendShare").map_from_slot(String(saves[selected_save]["slot"])))
 
 
 func _share_patch_copy() -> void:
-	var copy: Dictionary = FriendShare.patch(atelier_editor.chest_now())
+	if not await whole_game():
+		return
+	var copy: Dictionary = Late.of("FriendShare").patch(atelier_editor.chest_now())
 	if copy.is_empty():
 		# Холст пустой: окну нечего показать, а «Копию не прочитать» ребёнку непонятно.
 		atelier_editor.last_note = tr("Сначала вышей рисунок — потом им можно поделиться.")
@@ -3933,7 +3983,9 @@ func _share_patch_copy() -> void:
 
 
 func _friend_patch_drafts() -> void:
-	var panel: FriendSharePanel = _friend_panel()
+	if not await whole_game():
+		return
+	var panel: Control = _friend_panel()
 	panel.guide_selected.connect(_show_friend_patch_guide)
 	panel.open_drafts(profile_path)
 
@@ -4365,13 +4417,8 @@ func pick_chapter(id: String) -> void:
 
 
 func start_campaign() -> void:
-	if campaign_pick == "" or Net.nick_error(nick_edit.text) != "":
-		return
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = campaign_session(campaign_pick)
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	if campaign_pick != "" and Net.nick_error(nick_edit.text) == "":
+		_enter_game(campaign_session(campaign_pick))
 
 
 ## Сессия главы кампании для main.gd (формат Net.session).

@@ -2,28 +2,23 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare, compare_save, hero, player, relive, things, trace, tree};
+use look::{compare, compare_save, hero, player, relive, settle, sower, things, trace, tree};
 use mur_glitch_core::{
-    dna,
-    drops::Drop,
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
     math::Vec2,
     paws::{Event, Hands},
-    world::{GameWorld, Input, Picked, Sower, Tended},
-    worldgen::PlantKind,
+    world::{GameWorld, Input, Picked, Reply, Tended},
 };
 use std::time::{Duration, Instant};
 
 const FRAMES: usize = 60;
-/// Бит клавиши E у растения в записи ввода.
-const PICK: u32 = 9;
 /// Чисел на кадр в записи ввода и в записи ответов.
 const ASKED: usize = 5;
 const TOLD: usize = 12;
 /// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки,
-/// срубленные, собранные и посаженные растения.
+/// срубленные, посаженные и собранные растения.
 const TAKEN: usize = 7;
 
 fn main() {
@@ -36,15 +31,12 @@ fn main() {
     let (mut failures, mut frames) = (0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut events = [0; TAKEN + 4];
+    let mut replies = 0;
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
-        let patch = dna::patch(room.text("patch", ""));
-        world.sower = Sower {
-            dna: patch.map_or(0, |patch| dna::of(&patch, room.int("look", 0) as u8)),
-            nick: room.text("nick", "").into(),
-        };
+        world.sower = sower(room);
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
         for (second, expected) in room.list("seconds").iter().enumerate() {
@@ -52,16 +44,7 @@ fn main() {
             let answers = numbers(expected, "frames");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             for frame in 0..FRAMES {
-                let input = &input[frame * ASKED..][..ASKED];
-                let picks = input[0] as u32 >> PICK & 1 == 1;
-                let input = read_input(&mut world, input);
-                let lying = world.drops.list.len();
-                if let Some(plant) = world.plant_near().filter(|_| picks) {
-                    let picked = world.pick_plant(plant);
-                    events[TAKEN + 2] += usize::from(picked != Picked::Unripe);
-                    let fallen = world.drops.list.iter_mut().skip(lying);
-                    fallen.for_each(|drop| settle(drop, tosses.next()));
-                }
+                let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
                 let start = Instant::now();
                 world.play(input);
                 let time = start.elapsed();
@@ -76,8 +59,14 @@ fn main() {
                 events[TAKEN] += usize::from(world.taken.is_some());
                 match world.tended {
                     Some(Tended::Felled { .. }) => events[TAKEN + 1] += 1,
-                    Some(Tended::Sown { .. }) => events[TAKEN + 3] += 1,
+                    Some(Tended::Sown { .. }) => events[TAKEN + 2] += 1,
                     None => (),
+                }
+                match world.reply {
+                    Some(Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))) => {
+                        events[TAKEN + 3] += 1;
+                    }
+                    reply => replies += usize::from(reply.is_some()),
                 }
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
@@ -103,32 +92,19 @@ fn main() {
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
-    let [struck, broken, dropped, used, refused, built, turned, taken, felled, picked, sown] =
+    let [struck, broken, dropped, used, refused, built, turned, taken, felled, sown, picked] =
         events;
     println!(
         "Godot и Rust сыграли одинаково. Комнат {}, кадров {frames}: ударов {struck}, выкопано \
          {broken}, выпало {dropped}, поставлено блоков и съедено {used}, отказов {refused}, \
-         построек поставлено {built}, повёрнуто {turned}, забрано {taken}, растений срублено \
-         {felled}, собрано {picked}, посажено {sown}",
+         построек поставлено {built}, повёрнуто {turned}, забрано {taken}, E сработала \
+         {replies}, растений срублено {felled}, посажено {sown}, собрано {picked}",
         rooms.len()
     );
     println!(
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
     );
-}
-
-/// Куда подпрыгнула новая вещь и два ли вышло семечка, в игре решает случай. Берём, как вышло
-/// там.
-fn settle(drop: &mut Drop, toss: Option<&[f64; 3]>) {
-    let &[x, y, count] = toss.expect("в игре выпало меньше вещей");
-    drop.velocity = Vec2::new(x, y);
-    let count = count as u32;
-    let lucky = PlantKind::from_seed(drop.stack.item).is_some() && (1..=2).contains(&count);
-    if lucky && (1..=2).contains(&drop.stack.count) {
-        drop.stack.count = count;
-    }
-    assert_eq!(drop.stack.count, count, "выпало {:?}", drop.stack);
 }
 
 fn numbers<'a>(case: &'a Variant, key: &str) -> &'a [f64] {
@@ -161,6 +137,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
             place: on(7),
         },
         take: on(8),
+        touch: on(9),
     }
 }
 

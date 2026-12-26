@@ -2,10 +2,18 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{cell, compare, compare_save, describe, differ, player, relive, trace, tree};
+use look::{
+    cell, compare, compare_save, describe, differ, player, relive, settle, sower, trace, tree,
+};
 use mur_glitch_core::{
-    catalog::Item, godot::Variant, inventory::Stack, legacy_save::LegacySave, math::Vec2,
-    terrain::WIDTH, world::GameWorld, worldgen::{Cell, PlantKind},
+    catalog::Item,
+    godot::Variant,
+    inventory::Stack,
+    legacy_save::LegacySave,
+    math::Vec2,
+    terrain::WIDTH,
+    world::GameWorld,
+    worldgen::{Cell, PlantKind},
 };
 use std::time::{Duration, Instant};
 
@@ -35,6 +43,7 @@ fn main() {
         failures += compare(&when, case, describe(&world));
         failures += grove(&title, case, &mut world);
         failures += compare_save(&when, tree(case, "save"), &world, whole);
+        world.sower = sower(case);
         for (second, expected) in case.list("life").iter().enumerate() {
             for action in expected.list("actions") {
                 act(&mut world, action.as_array().unwrap());
@@ -166,8 +175,39 @@ fn act(world: &mut GameWorld, action: &[Variant]) {
                 *slot = Stack::new(Item(item as u16), count as u32);
             }
         }
+        "fell" | "pick" | "sow" => tend(world, name, action),
         _ => panic!("неизвестное действие {name}"),
     }
+}
+
+/// Котик у растений, `_tend` в инструменте.
+fn tend(world: &mut GameWorld, name: &str, action: &[Variant]) {
+    let number = |i: usize| action[i].as_int().unwrap();
+    let lying = world.drops.list.len();
+    let held = world.bag.selected;
+    match name {
+        "fell" => {
+            let _ = world.fell(number(1) as usize);
+        }
+        "pick" => {
+            world.bag.slots[held] = Stack::new(Item(number(2) as u16), 2);
+            world.pick_plant(number(1) as usize);
+        }
+        _ => {
+            world.bag.slots[held] = Stack::with_dna(Item(number(1) as u16), 2, number(2));
+            let Variant::Vector2i([x, y]) = action[3] else {
+                panic!("клетка посадки {:?}", action[3]);
+            };
+            let _ = world.sow_held(Cell { x, y });
+        }
+    }
+    let Some(Variant::PackedFloat64Array(tosses)) = action.last() else {
+        panic!("в действии нет выпавших вещей");
+    };
+    let mut tosses = tosses.as_chunks().0.iter();
+    let fallen = world.drops.list.iter_mut().skip(lying);
+    fallen.for_each(|drop| settle(drop, tosses.next()));
+    assert_eq!(tosses.count(), 0, "в игре выпало больше вещей: {action:?}");
 }
 
 /// Клетки, в которых игра измерила свет.

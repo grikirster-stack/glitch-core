@@ -212,7 +212,7 @@ impl App {
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let player = worlds::player(&self.profile);
-        let (world, cell, from) = match &self.page {
+        let (mut world, cell, from) = match &self.page {
             Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, player), cell, None),
             Some(Page::Own(own)) => {
                 let path = &self.own[own.number];
@@ -225,6 +225,7 @@ impl App {
         };
         self.file = worlds::target(&self.worlds, from, &world);
         self.leaving = false;
+        world.sower = worlds::sower(&self.profile);
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));
@@ -339,7 +340,7 @@ impl App {
             if action == Action::Atlas {
                 self.leave();
             } else {
-                scene.choose(action, self.mouse);
+                scene.choose(action);
             }
             return;
         }
