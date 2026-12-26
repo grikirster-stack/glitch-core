@@ -1,6 +1,7 @@
 extends ScenarioBase
 ## Терминал без ТЭЦ (ADR-005 § 7, #170): подойти к терминалу базы и удерживать E.
-## Питания больше нет — задание засчитывается, глава журнала прочитана.
+## Питания больше нет — задание засчитывается, глава журнала прочитана и сразу раскрывается на листках над
+## терминалом (LetterMarks): дочитал — следующий, ушёл — остальное ждёт в журнале.
 
 var _hints: Array = []
 
@@ -33,7 +34,41 @@ func run() -> void:
 	ok("чертёж выдан", Game.blueprints.size() == bp_before + 1, str(Game.blueprints))
 	ok("глава прочитана", Tech.is_chapter_read(0))
 	ok("терминал отработал", not World.terminals.has(t))
+	await _on_sheets()
 	finish()
+
+
+func _on_sheets() -> void:
+	var paper: LetterMarks.Paper = null
+	for n in get_tree().current_scene.get_children():
+		if n is LetterMarks:
+			paper = n.paper
+	var wrong: Array = []
+	for i in Lore.chapter_count():
+		var lines: PackedStringArray = []
+		for sheet in LetterMarks.chapter_sheets(i):
+			lines.append(String(sheet[1]))
+			if lines[-1].length() > SevenLetters.MAX_LEN and HUD.sentences(lines[-1]).size() > 1:
+				wrong.append("%d: «%s»" % [i + 1, lines[-1]])
+		if " ".join(lines) != Lore.chapter(i) or lines.size() > 5:
+			wrong.append("%d: листков %d" % [i + 1, lines.size()])
+	ok("каждая глава ложится на листки целиком и по порядку, предложения не рвутся", wrong.is_empty(), " | ".join(PackedStringArray(wrong)))
+	var sheets: Array = LetterMarks.chapter_sheets(0)
+	ok("глава раскрылась прямо над терминалом", paper != null and paper.visible and paper.title == "Глава 1. Первая лежанка"
+			and paper.text == HUD.device_words(String(sheets[0][1])), "" if paper == null else "%s: %s" % [paper.title, paper.text])
+	if paper == null or sheets.size() < 3:
+		return
+	paper.left = 0.01
+	await wait(0.2)
+	ok("дочитал — следующий листок, уже без заголовка", paper.visible and paper.title == ""
+			and paper.text == HUD.device_words(String(sheets[1][1])), paper.text)
+	stand_at_cell(World.world_to_cell(player.global_position) + Vector2i(40, 0))
+	ok("ушёл — листка нет, остальное ждёт в журнале", await wait_until(func() -> bool: return not paper.visible, 3.0))
+	stand_at_cell(World.beacon_cell)
+	paper.close()
+	Tech.read_chapter(1)
+	await wait(0.2)
+	ok("главу прочли без терминала рядом — хватит строки в ленте", not paper.visible and note_has("глава «Звоночки»"), paper.title)
 
 
 func _on_hint(text: String, _color: Color) -> void:

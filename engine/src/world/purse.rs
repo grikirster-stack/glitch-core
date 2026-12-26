@@ -175,6 +175,13 @@ impl GameWorld {
         self.purse.credit(key, done, count);
     }
 
+    /// Упала первая за ночь звезда: котик загадал желание, и в кошельке рыбка. `false` — сегодня
+    /// желание уже было.
+    pub fn wish(&mut self) -> bool {
+        let key = format!("star_{}", self.run());
+        self.purse.credit(key, self.clock.day, 1)
+    }
+
     /// Звездочёт принял замок.
     pub(super) fn pay_lock(&mut self) {
         let key = format!("lock_{}", self.run());
