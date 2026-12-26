@@ -33,6 +33,7 @@ var _memory: Array[int] = [0]
 
 func _run() -> void:
 	_prepare()
+	_game.scenario_mode = false   # иначе новой игре не дадут стартовые чертежи
 	_ops = load("res://scripts/net/inv_ops.gd")
 	var script := GDScript.new()
 	script.source_code = PANEL

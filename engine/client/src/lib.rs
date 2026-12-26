@@ -55,6 +55,8 @@ pub enum Action {
     Bag,
     /// Клавиша Esc: закрыть окно.
     Close,
+    /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
+    Pulse,
     /// Кнопка в атласе телефона: принять файл мира.
     File,
     Enter,
@@ -62,7 +64,7 @@ pub enum Action {
 
 const ACTIONS: usize = Action::Enter as usize + 1;
 
-pub const BUTTONS: [(Action, i32, i32); 9] = [
+pub const BUTTONS: [(Action, i32, i32); 10] = [
     (Action::Left, 38, 325),
     (Action::Right, 98, 325),
     (Action::Jump, 602, 325),
@@ -72,6 +74,7 @@ pub const BUTTONS: [(Action, i32, i32); 9] = [
     (Action::Atlas, 545, 29),
     // В мире на месте записи — рюкзак.
     (Action::Bag, 605, 29),
+    (Action::Pulse, 602, 265),
     (Action::File, 606, 240),
 ];
 
@@ -414,21 +417,22 @@ impl App {
             | Action::Take
             | Action::Bag
             | Action::Close
+            | Action::Pulse
             | Action::File
             | Action::Enter => (),
         }
     }
 
     pub fn key(&mut self, action: Action, down: bool) {
+        // В мире ставит правая кнопка мыши, а клавиша Q даёт импульс. В окне она бросает вещь.
+        let world = self.scene.as_ref().is_some_and(|scene| !scene.has_window());
+        let pulse = self.keys[Action::Pulse as usize] || down && world;
+        let action = match action {
+            Action::Place if pulse => Action::Pulse,
+            action => action,
+        };
         let held = &mut self.keys[action as usize];
-        if *held == down {
-            return;
-        }
-        *held = down;
-        // В мире ставит правая кнопка мыши, клавиша Q там ничего не значит, а в окне бросает.
-        let world = self.scene.as_ref().filter(|scene| !scene.has_window());
-        let idle = action == Action::Place && world.is_some();
-        if down && !idle {
+        if std::mem::replace(held, down) != down && down {
             self.trigger(action);
         }
     }
@@ -504,7 +508,7 @@ impl App {
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
                 Action::Dig | Action::Atlas => self.page.is_none() || self.scene.is_some(),
-                Action::Bag => self.scene.is_some(),
+                Action::Bag | Action::Pulse => self.scene.is_some(),
                 Action::File => PHONE && self.page.is_some() && self.scene.is_none(),
                 _ => self.page.is_none(),
             })

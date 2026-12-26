@@ -41,9 +41,11 @@ const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "
 
 var _world: Node
 var _game: Node
+var _threat: Node
 var _save: GDScript
 var _machines: GDScript
 var _items: GDScript
+var _shades: GDScript
 var _hero: Node2D
 var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
@@ -62,10 +64,30 @@ func _prepare() -> void:
 	_save = load("res://scripts/core/save.gd")
 	_machines = load("res://scripts/machines/machine_base.gd")
 	_items = load("res://scripts/entities/item_entity.gd")
+	_threat = root.get_node("Threat")
 	_world.blind = true
 	_game.bag_limit = true   # рюкзак конечен, как в игре
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
+	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
+	_game.regrow_in_scenario = true
+	_tame_shades()
+	var scene := Node2D.new()   # тени и вещи живут в сцене
+	root.add_child(scene)
+	current_scene = scene
 	_enter()
+
+
+## Тени сверяются шаг в шаг, поэтому время и случай у них свои: вместо часов процессора — `now_ms`,
+## вместо общего генератора — `dice`, по нему видно каждый бросок.
+func _tame_shades() -> void:
+	_shades = load("res://scripts/entities/phantom.gd")
+	_shades.source_code = _shades.source_code.replace("Time.get_ticks_msec()", "now_ms") \
+			.replace("get_physics_process_delta_time()", "(1.0 / 60.0)") \
+			.replace("randf_range(", "dice.randf_range(").replace("randf()", "dice.randf()") \
+			+ "\n\nstatic var now_ms: int = 0\nstatic var dice := RandomNumberGenerator.new()\n"
+	if _shades.reload() != OK:
+		printerr("Тени не собрались")
+		quit(1)
 
 
 ## Котик входит в мир. В игре у каждой загрузки он новый.
@@ -120,9 +142,12 @@ func _open(file: PackedByteArray) -> bool:
 	_hero.apply_skills(Skills.unpack(_rng.randi() & 0xFCFF))
 	var data: Dictionary = _save.decode(file)
 	_save.title = data.get("title", "")
-	# Память прошлого мира: тот же сид игра не перестраивает, а сытую белку помнит до выхода.
+	# Память прошлого мира: тот же сид игра не перестраивает, сытую белку помнит до выхода, а часы
+	# волны — и после загрузки.
 	_world.world_seed = -1
 	_game.squirrel_fed = {}
+	_threat.reset()
+	_shades._shared_player_light_ms = -1000000
 	if _save.apply(data):
 		for cat in get_nodes_in_group("village_cat"):
 			cat.remove_from_group("village_cat")   # жителей в ядре ещё нет, а плитку они нажимают
@@ -167,6 +192,7 @@ func _fresh() -> Array:
 		_game.game_time = 0.0
 		_game.flora = []
 		_save.title = ""
+		_threat.reset()
 		files.append(_save.encode(_save.gather()))
 	return files
 
@@ -182,6 +208,7 @@ func _dawns() -> Array:
 		_world.generate(SEEDS[i % SEEDS.size()])
 		_game.day_number = _rng.randi_range(1, 90)
 		_game.game_time = _rng.randf_range(0.0, 40000.0)
+		_threat.reset()
 		_mine()
 		_thin_plants()
 		var file: PackedByteArray = _save.encode(_save.gather())
@@ -218,6 +245,7 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_game.time_of_day = [_rng.randf(), _rng.randf_range(0.036, 0.0395)][_rng.randi_range(0, 1)]
 	_game.day_number = _rng.randi_range(1, 90)
 	_game.game_time = _rng.randf_range(0.0, 40000.0)
+	_evening()
 	_game.light_blooms = _rng.randi_range(0, 1)
 	_game.brew_state = _rng.randi_range(0, 3)
 	_game.voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
@@ -273,6 +301,24 @@ func _age(layers: Dictionary, game: Dictionary) -> void:
 		if _world.in_bounds(c.x, c.y) and _world.get_tile_v(c) == IDs.T.AIR and not _world.machines.has(c):
 			tiles[c.y * _world.W + c.x] = blocks[c]
 	layers["tiles"] = tiles
+
+
+## Ночь застали где угодно: она не началась, идёт, кто-то вот-вот выйдет, волну уже отозвали.
+func _evening() -> void:
+	_threat.reset()
+	_threat._rng.seed = _rng.randi()
+	_threat.active = _game.is_night() and _rng.randi_range(0, 2) > 0
+	if not _threat.active:
+		return
+	_threat.night_day = _game.day_number
+	_threat.budget = _rng.randf_range(2.0, 12.0)
+	_threat.roster = _threat.plan_roster(_threat.budget, _game.day_number, false)
+	_threat.spawn_timer = _rng.randf_range(0.0, 3.0)
+	_threat.wave_pause = [0.0, 30.0][_rng.randi_range(0, 1)]
+	_threat._pack_seq = _rng.randi_range(0, 9)
+	_threat.spawned_total = _rng.randi_range(0, 40)
+	if _rng.randi_range(0, 1) == 0:
+		_threat.telegraph(_world.vents[_rng.randi_range(0, _world.vents.size() - 1)], "swarm")
 
 
 func _somewhere() -> Vector2i:
@@ -779,7 +825,7 @@ func _relive() -> Array:
 		var sounds: Array = []
 		for frame in 60:
 			var start := Time.get_ticks_usec()
-			var before := _world.get_child_count()
+			var before := current_scene.get_child_count()
 			_frame()
 			_spent += Time.get_ticks_usec() - start
 			sounds.append(_ears.take())
@@ -813,16 +859,17 @@ func _trace() -> PackedInt32Array:
 	return [gates, _world.beams.segments.size() * 1000 + _world.tiles.count(IDs.T.LIGHT_DOOR_OPEN)]
 
 
-## Что постройки уронили с тех пор, как в мире было столько узлов. Куда вещь подпрыгнет, решает
+## Что постройки уронили с тех пор, как в сцене было столько узлов. Куда вещь подпрыгнет, решает
 ## случай. Раздатчик бросает одинаково, его вещи ждут меньше.
 func _fallen(before: int) -> Array:
-	var nodes := range(before, _world.get_child_count()).map(func(i: int) -> Node: return _world.get_child(i))
+	var nodes := range(before, current_scene.get_child_count()).map(func(i: int) -> Node: return current_scene.get_child(i))
 	return nodes.filter(func(e: Node) -> bool: return e.get_script() == _items and e.pickup_delay > 0.3)
 
 
-## Кадр игры: World, Game, потом постройки по порядку.
+## Кадр игры: World, Game, Threat, потом растения и постройки по порядку.
 func _frame() -> void:
 	_world._explore_tick()
+	_world._defense_tick(FRAME)
 	if _world._light_door_wait > 0.0:
 		_world._light_door_wait -= FRAME
 		if _world._light_door_wait <= 0.0:
@@ -843,6 +890,11 @@ func _frame() -> void:
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
 	_game._tick_flora(FRAME)
 	_world.tick_dawn_regrow()
+	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
+	var raid: int = _threat.last_raid_day
+	_threat.last_raid_day = _game.day_number
+	_threat.tick(FRAME)
+	_threat.last_raid_day = raid
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
 			p._cow_tick(FRAME)

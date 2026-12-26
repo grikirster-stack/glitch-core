@@ -81,6 +81,7 @@ impl GameWorld {
         tree.set("world", self.save_land(section("world")));
         tree.set("game", self.save_game(section("game")));
         tree.set("player", self.save_hero(section("player")));
+        tree.set("threat", self.save_night(section("threat")));
         tree
     }
 
@@ -122,6 +123,12 @@ impl GameWorld {
             file.set("sky", Variant::Dictionary(Dictionary::default()));
         }
         file.set("spawn_point", self.spawn);
+        let grates = self.grates.iter();
+        let grates = grates.map(|&(cell, hp)| (cell.into(), hp.into()));
+        file.set(
+            "vents_sealed",
+            Variant::Dictionary(Dictionary(grates.collect())),
+        );
         self.ores.save(&mut file);
         file
     }
@@ -157,6 +164,9 @@ impl GameWorld {
         file.set("hp", hero.hp);
         file.set("invuln", hero.invuln);
         file.set("regen", hero.regen);
+        file.set("slash_cd", hero.claws);
+        file.set("emp_cd", hero.pulse);
+        file.set("noise", hero.noise);
         file.set("inv", list(bag.slots.iter().map(save_stack)));
         file.set("selected", bag.selected as i64);
         file.set("seen", list(bag.seen.iter().map(|item| item.0)));

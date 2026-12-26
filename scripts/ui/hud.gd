@@ -3229,8 +3229,8 @@ func _burner_near() -> bool:
 
 ## Целых секунд до ночи (вверх) в сумерках, иначе -1.
 func _night_countdown() -> int:
-	# В мастерской ночь ничем не грозит: отсчёта «до ночи» там нет.
-	if not Game.is_dusk() or Game.creative:
+	# В мастерской и в мире, где ночью никто не придёт, ночь ничем не грозит: отсчёта «до ночи» там нет.
+	if not Game.is_dusk() or Game.creative or WorldPack.calm_nights():
 		return -1
 	return int(ceil(Game.seconds_to_night()))
 

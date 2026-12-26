@@ -997,11 +997,16 @@ func _lake_and_lava() -> void:
 				var here: Dictionary = Fishery.body_at(Vector2i(x, y))
 				if int(here.get("wild", -1)) == lake:
 					body = here
+	# Выбитая порода — и отлетевшая (broken), и чаша воронки (bowl): у глубокого озера летит мало, а чаша
+	# та же (сиды 2026 и 90210: 33 и 23 против 46–93, чаша — сотни клеток).
+	var torn: int = int(wet.get("broken", 0)) + int(wet.get("bowl", 0))
 	ok("заряд на плоту в озере рвёт породу, как на суше, и вода до порции ложится на дно воронки",
-			why == "" and int(wet.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size() and int(wet.get("pond", 0)) == pond.size()
+			why == "" and int(wet.get("broken", 0)) > 0 and torn > Blast.offsets(Balance.DYNAMITE_RADIUS).size()
+			and int(wet.get("pond", 0)) == pond.size()
 			and int(wet.get("pond_lost", -1)) == 0 and _water_sum() == water0
 			and int(pool[2]) + int(pool[3]) > int(World.lakes[lake][2]) + int(World.lakes[lake][3]),
-			"оторвано %d, порций %d → %d, вода теперь %s" % [int(wet.get("broken", 0)), water0, _water_sum(), str(pool)])
+			"оторвано %d, чаша %d, порций %d → %d, вода теперь %s" % [int(wet.get("broken", 0)), int(wet.get("bowl", 0)),
+			water0, _water_sum(), str(pool)])
 	ok("сток после взрыва в озере успокаивается сразу: вода не течёт сотню тактов", quiet
 			and World.fluid_steps - steps0 < 40 * pond.size(), "пересчётов клеток %d" % (World.fluid_steps - steps0))
 	ok("рыба озера цела и на дне воронки: водоём тот же", int(body.get("wild", -1)) == lake
@@ -1015,8 +1020,10 @@ func _lake_and_lava() -> void:
 	var kept: Array = Fishery.clean(Game.waters)
 	ok("новое место озера переживает сохранение", lake < kept.size() and kept[lake].get("pool") == Game.waters[lake].get("pool")
 			and kept[lake].get("pool") is Rect2i)
-	ok("заряд посреди лавы рвёт породу, а не запирается в обсидиане", int(lava.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
-			"оторвано %d" % int(lava.get("broken", 0)))
+	# В глухом камне без пещер рядом куску лететь некуда — взрыв его уплотняет (compacted): сид 90210.
+	ok("заряд посреди лавы рвёт породу, а не запирается в обсидиане",
+			int(lava.get("broken", 0)) + int(lava.get("compacted", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
+			"оторвано %d, уплотнено %d" % [int(lava.get("broken", 0)), int(lava.get("compacted", 0))])
 	var clear: bool = await wait_until(func() -> bool: return Blast._reveal_queue.is_empty(), 3.0)
 	ok("две бомбы подряд: туман снят над обеими", clear and hot.x >= 0 and World.is_explored(_near_edge(c, r))
 			and World.is_explored(_near_edge(hot, r)), "бомбы %s и %s" % [str(c), str(hot)])

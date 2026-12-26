@@ -17,6 +17,8 @@ const DENIED: String = "Рядом постройки котика Аня: зд�
 ## Площадка: столько клеток влево и вправо от первого заряда.
 const LEFT: int = 6
 const RIGHT: int = 62
+## Столько клеток за краем площадки должны быть сухими.
+const BRIM: int = 2
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -168,26 +170,31 @@ func run_host() -> void:
 ## Клетка первого заряда: над ровной землёй, а вся площадка — там, где взрывать можно.
 func _site() -> Vector2i:
 	var bx: int = World.beacon_cell.x
-	for side in [1, -1]:
-		for k in range(8, 40):
-			var x0: int = bx + side * k * 5 - (RIGHT if side < 0 else 0)
-			if x0 - LEFT < 6 or x0 + RIGHT >= World.W - 6:
-				continue
-			var g: int = World.surface[x0 + 20]
-			var free: bool = not _wet(x0, g)
-			for dx in range(-LEFT, RIGHT + 1, 4):
-				if not free or Blast.refusal_pack(Vector2i(x0 + dx, g - 1), Balance.BOMB_NET_RADIUS, 0) != "":
-					free = false
-					break
-			if free:
-				return Vector2i(x0, g - 1)
+	# Сухого места на всю ширину нет (сид 99: озёра и дома) — годится и с водой внутри: её зальёт
+	# камнем _ground, лишь бы озеро не стояло у самого края.
+	for brim in [false, true]:
+		for side in [1, -1]:
+			for k in range(8, 40):
+				var x0: int = bx + side * k * 5 - (RIGHT if side < 0 else 0)
+				if x0 - LEFT < 6 or x0 + RIGHT >= World.W - 6:
+					continue
+				var g: int = World.surface[x0 + 20]
+				var free: bool = not _wet(x0, g, brim)
+				for dx in range(-LEFT, RIGHT + 1, 4):
+					if not free or Blast.refusal_pack(Vector2i(x0 + dx, g - 1), Balance.BOMB_NET_RADIUS, 0) != "":
+						free = false
+						break
+				if free:
+					return Vector2i(x0, g - 1)
 	return Vector2i(-1, -1)
 
 
 ## Вода или лава у площадки (_ground ставит воздух, но озеро рядом — нет): на сиде 2718 в клетке
-## бомбы стояла вода, и бомба не ставилась.
-func _wet(x0: int, g: int) -> bool:
-	for x in range(x0 - LEFT - 2, x0 + RIGHT + 3):
+## бомбы стояла вода, и бомба не ставилась. brim — смотреть только края: что внутри, _ground закроет.
+func _wet(x0: int, g: int, brim: bool) -> bool:
+	for x in range(x0 - LEFT - BRIM, x0 + RIGHT + BRIM + 1):
+		if brim and x >= x0 - LEFT and x <= x0 + RIGHT:
+			continue
 		for y in range(g - 14, g + 15):
 			var t: int = World.get_tile(x, y)
 			if t == IDs.T.WATER or t == IDs.T.LAVA:

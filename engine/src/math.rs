@@ -29,12 +29,16 @@ impl Vec2 {
         self + Self::new(x, y)
     }
 
-    fn length(self) -> f32 {
+    pub fn length(self) -> f64 {
+        self.span().into()
+    }
+
+    fn span(self) -> f32 {
         sqrt((self.x * self.x + self.y * self.y).into()) as f32
     }
 
     pub fn distance_to(self, other: Self) -> f64 {
-        (other - self).length().into()
+        (other - self).length()
     }
 
     /// Точка на доле пути до другой, `Vector2.lerp`.
@@ -49,7 +53,7 @@ impl Vec2 {
 
     /// Направление длиной в единицу. У нулевого вектора его нет.
     pub fn normalized(self) -> Self {
-        let length = self.length();
+        let length = self.span();
         if length == 0. {
             return self;
         }
@@ -61,13 +65,28 @@ impl Vec2 {
 
     /// Тот же вектор, но не длиннее limit.
     pub fn limit_length(self, limit: f64) -> Self {
-        let (length, limit) = (self.length(), limit as f32);
+        let (length, limit) = (self.span(), limit as f32);
         if limit >= length {
             return self;
         }
         Self {
             x: self.x / length * limit,
             y: self.y / length * limit,
+        }
+    }
+
+    /// Приближает вектор к другому не больше чем на step.
+    pub fn move_toward(self, to: Self, step: f64) -> Self {
+        const CLOSE: f32 = 0.00001;
+        let way = to - self;
+        let (length, step) = (way.span(), step as f32);
+        if length <= step || length < CLOSE {
+            return to;
+        }
+        let part = |way: f32| way / length * step;
+        self + Self {
+            x: part(way.x),
+            y: part(way.y),
         }
     }
 
