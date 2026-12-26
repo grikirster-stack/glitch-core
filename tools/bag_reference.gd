@@ -15,7 +15,7 @@ const BOXES: Array[String] = ["Chest", "Chest", "Chest", "OrderBox", "RequestBox
 ## Из этого складываются рюкзак и сундуки: стопки разных размеров, сырьё, семечки с памятью, прокатное.
 const POOL: Array[int] = [IDs.I.STONE, IDs.I.STONE, IDs.I.COAL, IDs.I.LOG, IDs.I.CLAY, IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT,
 	IDs.I.IRON_INGOT, IDs.I.GLASS, IDs.I.CRYSTAL, IDs.I.SEED_APPLE, IDs.I.BURNER, IDs.I.PLANKS, IDs.I.APPLE, IDs.I.RENT_SLED]
-## Окну не нужны карточка «Сейчас» и навыки: их в ядре ещё нет.
+## Окну не нужны карточка «Сейчас» и навыки.
 const PANEL := """extends "res://scripts/ui/inventory_panel.gd"
 func skills_on() -> bool:
 	return false

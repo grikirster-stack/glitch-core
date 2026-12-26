@@ -34,6 +34,7 @@ impl Scene {
         self.climb = Default::default();
         self.skis = Default::default();
         self.zones = Default::default();
+        self.now = Default::default();
         self.sparks = Sparks::new(0);
         self.fireworks = Fireworks::new(0);
         self.fog = Fog::default();

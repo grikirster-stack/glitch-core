@@ -1,0 +1,557 @@
+//! Карточка «Сейчас»: одно дело, ради чего оно и дорога к нему. Цель в кадре обводит мигающая
+//! рамка, к далёкой ведёт стрелка у края, а нажатие на карточку показывает цель камерой или
+//! открывает нужный рецепт (scripts/ui/hud.gd). Что на ней, решает engine/src/world/now.rs.
+use super::{
+    hud::{CHOSEN, LINE, PLATE, PLATE_HI, VEIL},
+    Scene, STEP,
+};
+use crate::{
+    render::{blend, Canvas},
+    screen::Device,
+    text,
+};
+use mur_glitch_core::{
+    art::SIZE, body::cell_of, canvas::Rect, catalog::Item, math::Vec2, world::Card,
+};
+
+/// Карточка смотрит, что изменилось, раз в столько секунд.
+const PERIOD: f64 = 0.25;
+/// Камера показывает цель столько секунд.
+const LOOK: f64 = 2.;
+/// Счёт и ради чего всё.
+const LIFE: u32 = 0x7fe6d2;
+/// Полоски бака и щита, пока котолёт заправляется.
+const TANK: u32 = 0xf2994a;
+pub(super) const SHIELD: u32 = 0x66d9ff;
+/// Высота карточки, поле с картинкой слева и сколько ещё занимают полоски.
+const TALL: i32 = 26;
+const ICON: i32 = 28;
+const BARS: i32 = 10;
+/// Столько точек от края кадра до середины стрелки и сколько у неё в высоту.
+const EDGE: i32 = 18;
+const SIGN: i32 = 20;
+/// Рамка на цели стоит, пока клетка не ближе стольких точек к краю.
+const INSIDE: i32 = 8;
+/// Занято — стрелка отходит на столько точек и пробует столько раз.
+const NUDGE: i32 = 6;
+const TRIES: i32 = 24;
+
+/// Левый верхний угол, ширина и высота в кадре.
+pub(super) type Area = [i32; 4];
+
+pub(super) fn holds([x, y, wide, tall]: Area, (u, v): (i32, i32)) -> bool {
+    (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
+}
+
+pub(super) fn grow([x, y, wide, tall]: Area, by: i32) -> Area {
+    [x - by, y - by, wide + 2 * by, tall + 2 * by]
+}
+
+fn rect(area: Area) -> Rect {
+    let [x, y, wide, tall] = area.map(|side| side as f32);
+    Rect::new(x, y, wide, tall)
+}
+
+fn crosses([x, y, wide, tall]: Area, [u, v, across, down]: Area) -> bool {
+    x < u + across && u < x + wide && y < v + down && v < y + tall
+}
+
+/// Строка не длиннее стольких букв. Не влезло — в конце многоточие.
+fn cut(words: &str, letters: usize) -> String {
+    if words.chars().count() <= letters {
+        return words.into();
+    }
+    let head: String = words.chars().take(letters.saturating_sub(1)).collect();
+    format!("{}…", head.trim_end())
+}
+
+/// Счёт и ради чего дело: «Груз 3/7 · Котолёт → «Снег»».
+fn caption(card: &Card) -> String {
+    let count = match card.need {
+        0 | 1 => String::new(),
+        need => format!("{} {}/{need}", card.counter, card.have),
+    };
+    let parts = [count.trim(), &card.title];
+    let parts = parts.into_iter().filter(|part| !part.is_empty());
+    parts.collect::<Vec<_>>().join(" · ")
+}
+
+#[derive(Default)]
+pub(super) struct Now {
+    pub card: Option<Card>,
+    /// Через сколько секунд смотреть снова.
+    wait: f64,
+    /// Что показывает камера и сколько ещё секунд.
+    look: Option<(Vec2, f64)>,
+    /// С какими целями рюкзак уже открывали.
+    pub led: Vec<Item>,
+}
+
+/// Стрелка к цели: где она стоит, в какую сторону ведёт и сколько до цели шагов.
+struct Way {
+    area: Area,
+    side: Vec2,
+    steps: String,
+}
+
+impl Scene {
+    pub(super) fn step_now(&mut self) {
+        self.now.wait -= STEP;
+        if self.now.wait <= 0. {
+            self.now.wait = PERIOD;
+            self.now.card = self.world.now(self.by_touch());
+        }
+        // Окно и ушиб возвращают камеру к котику.
+        let calm = !self.has_window() && self.flash < 1.;
+        let look = self.now.look.map(|(at, left)| (at, left - STEP));
+        self.now.look = look.filter(|&(_, left)| calm && left > 0.);
+    }
+
+    /// Куда смотрит камера: на котика или на цель, которую просили показать.
+    pub(super) fn focus(&self) -> Vec2 {
+        let shown = self.now.look.map(|(at, _)| at);
+        shown.unwrap_or(self.world.hero.position)
+    }
+
+    /// Слова игры написаны для мыши. Пальцем и курками делают то же самое иначе.
+    fn retell(&self, words: &str) -> String {
+        let swaps: &[(&str, &str)] = match self.device {
+            Device::Keys => &[],
+            Device::Touch => &[(
+                "Щёлкай по горелке правой кнопкой мыши",
+                "Тапай горелку в режиме «строить»",
+            )],
+            Device::Gamepad => &[
+                ("Открой рецепт на карточке", "Back - открыть рецепт"),
+                ("левую кнопку мыши", "RT"),
+                ("правой кнопкой мыши", "LT"),
+                ("Правая кнопка мыши", "LT"),
+            ],
+        };
+        let line = self.labels().line(&words.replace("[E]", "E"));
+        let told = swaps.iter();
+        told.fold(line, |line, (mouse, own)| line.replace(mouse, own))
+    }
+
+    /// Как сделать то, о чём карточка. Главное в этой строке — первое, и что не влезло,
+    /// пропадает справа.
+    pub(super) fn advice(&self) -> Option<String> {
+        let card = self.now.card.as_ref()?;
+        let mut words = self.retell(&card.detail);
+        let (room, rows) = match self.device {
+            Device::Touch => (self.pad.belt.len() as i32 - 22, 2),
+            Device::Keys | Device::Gamepad => (self.shape.size.0 - 40, 1),
+        };
+        while text::wrap(&words, text::fit(room)).len() > rows {
+            let Some(end) = words.rfind(" · ") else {
+                break;
+            };
+            words.truncate(end);
+        }
+        (!words.is_empty()).then_some(words)
+    }
+
+    // ------------------------------------------------------------------ КАРТОЧКА
+
+    /// Обе строки карточки. Половину кадра она не займёт.
+    fn card_words(&self) -> Option<[String; 2]> {
+        let card = self.now.card.as_ref()?;
+        let room = self.shape.size.0 / 2 - self.shape.insets[0] - 6 - ICON;
+        let lines = [self.retell(&card.text), caption(card)];
+        Some(lines.map(|line| cut(&line, text::fit(room))))
+    }
+
+    /// Карточка стоит под полосками котика.
+    pub(super) fn card_area(&self) -> Option<Area> {
+        let wide = self.card_words()?.map(|line| text::width(&line, 1));
+        let [left, top, ..] = self.shape.insets;
+        let low = if self.world.fatigue_on() { 62 } else { 48 };
+        let bars = if self.world.voyage.siege.fuels {
+            BARS
+        } else {
+            0
+        };
+        let wide = ICON + wide[0].max(wide[1]) + 4;
+        Some([left + 6, top + low, wide, TALL + bars])
+    }
+
+    pub(super) fn draw_now(&self, canvas: &mut Canvas) {
+        let (Some(area), Some(words)) = (self.card_area(), self.card_words()) else {
+            return;
+        };
+        let [x, y, wide, tall] = area;
+        canvas.fill(rect(area), VEIL, (0, 0));
+        canvas.border(x, y, wide, tall, blend(PLATE, LINE, 90));
+        canvas.rect(x + 3, y + 3, 20, 20, PLATE_HI);
+        let icon = self.now.card.as_ref().map(|card| card.icon);
+        match icon.filter(|&icon| icon != Item::NONE) {
+            Some(icon) => self.draw_icon(canvas, icon, (x + 5, y + 5), SIZE),
+            None => canvas.label(x + 8, y + 6, 2, "!", LIFE),
+        }
+        let [text, caption] = &words;
+        // Одна строка встаёт посередине.
+        let first = y + if caption.is_empty() { 10 } else { 5 };
+        canvas.label(x + ICON, first, 1, text, LINE);
+        canvas.label(x + ICON, y + 15, 1, caption, LIFE);
+        let voyage = &self.world.voyage;
+        let rocket = voyage.rocket.as_ref().filter(|_| voyage.siege.fuels);
+        let bars = rocket.map(|rocket| [(rocket.fuel, TANK), (rocket.hp / 100., SHIELD)]);
+        for (row, (share, ink)) in (0..).zip(bars.into_iter().flatten()) {
+            let (top, room) = (y + TALL + row * 4, wide - 6);
+            canvas.rect(x + 3, top, room, 3, blend(0, LINE, 60));
+            canvas.rect(x + 3, top, (share * f64::from(room)) as i32, 3, ink);
+        }
+    }
+
+    /// Нажали на карточку. `false` — мимо неё.
+    pub fn press_card(&mut self, at: (i32, i32)) -> bool {
+        let slop = if self.by_touch() { 6 } else { 0 };
+        let hit = self
+            .card_area()
+            .is_some_and(|area| holds(grow(area, slop), at));
+        if hit {
+            self.follow_card();
+        }
+        hit
+    }
+
+    /// Показать, что нужно карточке: рецепт в рюкзаке или место, куда идти.
+    pub fn follow_card(&mut self) {
+        let Some(card) = self.now.card.as_ref().filter(|_| self.is_up()) else {
+            return;
+        };
+        if let Some(item) = card.make {
+            self.open_recipe(item);
+        } else if let Some(at) = card.at.filter(|_| self.indoors.is_none()) {
+            self.now.look = Some((at, LOOK));
+        }
+    }
+
+    // ------------------------------------------------------------------ ДОРОГА
+
+    /// Цель карточки. Из комнаты и из окна к ней не ведут.
+    fn goal(&self) -> Option<Vec2> {
+        let shown = self.indoors.is_none() && !self.has_window();
+        self.now.card.as_ref()?.at.filter(|_| shown)
+    }
+
+    /// Рамка на клетке цели или стрелка к ней.
+    pub(super) fn draw_way(&self, canvas: &mut Canvas) {
+        let Some(at) = self.goal() else {
+            return;
+        };
+        let (cell, (left, top)) = (cell_of(at), self.corner());
+        let (x, y) = (cell.0 * SIZE - left, cell.1 * SIZE - top);
+        let (wide, tall) = self.shape.size;
+        let inside = |from: i32, room: i32| (INSIDE..=room - INSIDE - SIZE).contains(&from);
+        if inside(x, wide) && inside(y, tall) {
+            if (self.world.clock.seconds * 4.) as i64 % 2 == 0 {
+                canvas.frame(x - 1, y - 1, SIZE + 2, CHOSEN);
+                canvas.frame(x - 2, y - 2, SIZE + 4, CHOSEN);
+            }
+        } else if let Some(way) = self.way(at) {
+            self.draw_sign(canvas, &way);
+        }
+    }
+
+    fn way(&self, at: Vec2) -> Option<Way> {
+        let (wide, tall) = self.shape.size;
+        let middle = Vec2::new((wide / 2).into(), (tall / 2).into());
+        let (left, top) = self.corner();
+        let away = at - Vec2::new(left.into(), top.into()) - middle;
+        if away.length() < 1. {
+            return None;
+        }
+        let side = away / away.length();
+        // Точка у края кадра в той стороне, где цель.
+        let reach = |half: f64, part: f64| (half - f64::from(EDGE)) / part.abs().max(0.001);
+        let reach = reach(middle.x(), side.x()).min(reach(middle.y(), side.y()));
+        let tip = middle + side * reach;
+        let (from, to) = (cell_of(self.world.hero.position), cell_of(at));
+        let steps = ((from.0 - to.0).abs() + (from.1 - to.1).abs()).to_string();
+        let across = text::width(&steps, 1) + if self.goal_icon().is_some() { 26 } else { 8 };
+        let [low_x, low_y, high_x, high_y] = self.shape.insets;
+        let fit = |at: f64, size: i32, low: i32, high: i32| {
+            (at.round() as i32 - size / 2).clamp(low + 4, high - 4 - size)
+        };
+        let area = [
+            fit(tip.x(), across, low_x, wide - high_x),
+            fit(tip.y(), SIGN, low_y, tall - high_y),
+            across,
+            SIGN,
+        ];
+        let panels = self.panels();
+        let busy = |area: Area| {
+            let near = grow(area, 2);
+            let clear = !panels.iter().any(|&panel| crosses(near, panel));
+            !clear || self.by_touch() && !self.pad.leaves(near, |key| self.has_key(key))
+        };
+        let area = settle(area, side, self.shape.insets, self.shape.size, busy);
+        Some(Way { area, side, steps })
+    }
+
+    fn goal_icon(&self) -> Option<Item> {
+        let icon = self.now.card.as_ref()?.icon;
+        (icon != Item::NONE).then_some(icon)
+    }
+
+    /// Значок цели, сколько до неё шагов, и носик с её стороны.
+    fn draw_sign(&self, canvas: &mut Canvas, way: &Way) {
+        let [x, y, wide, tall] = way.area;
+        let nose = |from: i32, size: i32, side: f64| {
+            let half = f64::from(size) / 2.;
+            (f64::from(from) + half + side * (half + 1.)).round() as i32 - 2
+        };
+        let (u, v) = (nose(x, wide, way.side.x()), nose(y, tall, way.side.y()));
+        canvas.fill(rect(way.area), VEIL, (0, 0));
+        canvas.border(x, y, wide, tall, CHOSEN);
+        canvas.rect(u, v, 4, 4, CHOSEN);
+        let mut left = x + 5;
+        if let Some(icon) = self.goal_icon() {
+            self.draw_icon(canvas, icon, (x + 3, y + 2), SIZE);
+            left = x + 22;
+        }
+        canvas.label(left, y + 7, 1, &way.steps, LINE);
+    }
+}
+
+/// Где встать стрелке к цели в стороне `side`. Плашек и кнопок она не закрывает: ищет место вдоль
+/// бокового края, а если его нет, отходит к середине кадра (`_arrow_place`).
+fn settle(
+    mut area: Area,
+    side: Vec2,
+    [left, top, right, bottom]: [i32; 4],
+    (wide, tall): (i32, i32),
+    busy: impl Fn(Area) -> bool,
+) -> Area {
+    if !busy(area) {
+        return area;
+    }
+    let [x, y, across, down] = area;
+    let inside = |y: i32| y >= top + 4 && y + down <= tall - bottom - 4;
+    if side.y().abs() > side.x().abs() * 0.5 {
+        // Цель больше вверху или внизу: боковой край с её стороны, но не дальше середины.
+        let below = side.y() > 0.;
+        let x = if side.x() <= 0. {
+            left + 4
+        } else {
+            wide - right - 4 - across
+        };
+        for row in 0..TRIES {
+            let y = y + row * if below { -NUDGE } else { NUDGE };
+            let near = if below {
+                y * 10 >= tall * 4
+            } else {
+                (y + down) * 10 <= tall * 6
+            };
+            if !inside(y) || !near {
+                break;
+            }
+            if !busy([x, y, across, down]) {
+                return [x, y, across, down];
+            }
+        }
+    } else {
+        for row in 1..=TRIES {
+            for y in [y + row * NUDGE, y - row * NUDGE] {
+                if inside(y) && !busy([x, y, across, down]) {
+                    return [x, y, across, down];
+                }
+            }
+        }
+    }
+    let step = |side: f64| (side * f64::from(NUDGE)).round() as i32;
+    for _ in 0..2 * TRIES {
+        if !busy(area) {
+            break;
+        }
+        area[0] -= step(side.x());
+        area[1] -= step(side.y());
+    }
+    area
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::tests::{live, terrace},
+        *,
+    };
+    use crate::{screen::Screen, Action};
+    use mur_glitch_core::{craft::Line, inventory::Stack, terrain::Biome};
+
+    fn task(at: Option<Vec2>) -> Card {
+        Card {
+            text: "Неси груз на склад".into(),
+            title: "Котолёт → «Костяной край»".into(),
+            detail: "Открой доску · Медный слиток ×12 · Бревно ×30 · Стекло ×8".into(),
+            counter: "Груз",
+            have: 3,
+            need: 7,
+            icon: Item::STORAGE,
+            at,
+            make: None,
+            send: false,
+            aim: None,
+        }
+    }
+
+    /// Монитор, телефоны с вырезом и без, мелкие и плотные, планшет.
+    fn screens() -> Vec<Scene> {
+        let phones = [
+            ((2400, 1080), 420, [96, 0, 0, 0]),
+            ((2400, 1080), 420, [0, 0, 96, 0]),
+            ((1920, 1080), 480, [0; 4]),
+            ((1280, 720), 320, [0; 4]),
+            ((3088, 1440), 640, [0, 0, 120, 60]),
+            ((2048, 1536), 264, [0; 4]),
+        ];
+        let phones = phones.map(|(size, dpi, insets)| Screen { size, dpi, insets });
+        let phones = phones.into_iter().map(|screen| (screen, Device::Touch));
+        let all = [(Screen::default(), Device::Keys)]
+            .into_iter()
+            .chain(phones);
+        let fitted = all.map(|(screen, device)| {
+            let mut scene = terrace();
+            scene.fit(screen.frame(), device);
+            scene
+        });
+        fitted.collect()
+    }
+
+    #[test]
+    fn card_leaves_the_map_the_clock_and_every_key_alone() {
+        for mut scene in screens() {
+            scene.now.card = Some(task(None));
+            let area = scene.card_area().unwrap();
+            let shape = scene.shape;
+            assert!(!crosses(area, scene.map_area()), "{shape:?}: карта");
+            assert!(
+                scene.pad.leaves(area, |_| true),
+                "{shape:?}: пульт, {area:?}"
+            );
+            let bottom = area[1] + area[3];
+            assert!(area[0] + area[2] <= shape.size.0 / 2 && bottom < shape.size.1 / 2);
+
+            // На плашке — начало того, как это сделать, но не весь список.
+            let (lines, is_button) = scene.plate_words().unwrap();
+            assert!(lines[0].starts_with("Открой доску") && !is_button);
+            let (plate, rows) = scene.plate().unwrap();
+            assert!(rows.len() <= 2 && plate[0] >= 0, "{shape:?}: {rows:?}");
+        }
+    }
+
+    #[test]
+    fn arrow_stays_at_the_edge_and_covers_nothing() {
+        for mut scene in screens() {
+            scene.now.card = Some(task(None));
+            for turn in 0..48 {
+                let (up, along) = (f64::from(turn) / 48. * std::f64::consts::TAU).sin_cos();
+                let at = scene.world.hero.position.offset(along * 3000., up * 3000.);
+                let Way { area, steps, .. } = scene.way(at).unwrap();
+                let shape = scene.shape;
+                let clear = !scene.panels().iter().any(|&panel| crosses(area, panel));
+                assert!(clear, "{shape:?}, поворот {turn}: {area:?}");
+                let own = |key| scene.has_key(key);
+                assert!(
+                    !scene.by_touch() || scene.pad.leaves(area, own),
+                    "{shape:?} {turn}"
+                );
+                let [x, y, wide, tall] = area;
+                assert!(x >= 0 && y >= 0 && x + wide <= shape.size.0 && y + tall <= shape.size.1);
+                let far = steps.parse::<i32>().unwrap();
+                assert!((187..=266).contains(&far), "{far}");
+            }
+        }
+    }
+
+    #[test]
+    fn pressing_the_card_shows_the_goal_and_the_camera_comes_back() {
+        let mut scene = terrace();
+        let hero = scene.world.hero.position;
+        scene.now.card = Some(task(Some(hero.offset(900., 0.))));
+        scene.now.wait = 60.;
+        assert!(!scene.press_card((320, 180)), "мимо карточки");
+        let [x, y, ..] = scene.card_area().unwrap();
+        let home = scene.camera.0;
+        assert!(scene.press_card((x + 9, y + 9)));
+        live(&mut scene, 1.5);
+        assert!(scene.camera.0 - home > 800., "камера ушла к цели");
+        assert_eq!(scene.world.hero.position.x, hero.x, "а котик стоит");
+        live(&mut scene, 2.);
+        assert!((scene.camera.0 - home).abs() < 2.);
+
+        // Открыли окно — камера сразу идёт обратно.
+        scene.press_card((x + 9, y + 9));
+        scene.choose(Action::Bag);
+        live(&mut scene, 0.1);
+        assert!(scene.now.look.is_none());
+    }
+
+    #[test]
+    fn a_recipe_card_opens_the_bag_on_that_recipe() {
+        let mut scene = terrace();
+        scene.world.give_kit();
+        let board = Item::STORAGE;
+        for item in [
+            Item::LOG,
+            Item::COPPER_INGOT,
+            Item::STONE,
+            Item::CLAY,
+            Item::COAL,
+        ] {
+            scene
+                .world
+                .bag
+                .add(&scene.world.catalog, Stack::new(item, 9));
+        }
+        scene.world.voyage.visited = Biome::ALL[..2].to_vec();
+        scene.world.set_course(Biome::Snow);
+        live(&mut scene, 0.3);
+        let card = scene.now.card.clone().unwrap();
+        assert_eq!(
+            (card.text.as_str(), card.make),
+            ("Сделай доску склада", Some(board))
+        );
+        assert_eq!(scene.goals(), [board]);
+        scene.follow_card();
+        assert!(scene.has_window());
+        let first = |scene: &Scene| scene.listed()[0].output(&scene.world.catalog).0;
+        assert_eq!(first(&scene), board, "рецепт цели — первый в списке");
+        let line = scene.listed()[0];
+        assert!(matches!(line, Line::Recipe(_)));
+
+        // Сделали доску — карточка зовёт её ставить, а рецепт больше не цель.
+        scene.world.craft(line).unwrap();
+        live(&mut scene, 0.3);
+        assert_eq!(scene.now.card.clone().unwrap().text, "Поставь доску склада");
+        assert!(scene.goals().is_empty());
+        scene.close_window();
+        scene.open_window(None);
+        assert_ne!(first(&scene), board);
+    }
+
+    #[test]
+    fn words_fit_whatever_is_in_the_paws() {
+        let mut scene = terrace();
+        let mut said = |device, words: &str| {
+            scene.device = device;
+            scene.retell(words)
+        };
+        let turn = "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в ядро";
+        assert_eq!(said(Device::Keys, turn), turn);
+        assert_eq!(
+            said(Device::Touch, turn),
+            "Тапай горелку в режиме «строить», пока луч не попадёт в ядро"
+        );
+        assert_eq!(
+            said(Device::Gamepad, "Зажми левую кнопку мыши на стволе"),
+            "Зажми RT на стволе"
+        );
+        assert_eq!(
+            said(Device::Gamepad, "Забери волокно: [E] у грядки"),
+            "Забери волокно: X у грядки"
+        );
+        assert_eq!(cut("Забери свой мешок", 9), "Забери с…");
+    }
+}

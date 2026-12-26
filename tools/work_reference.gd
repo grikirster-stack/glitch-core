@@ -91,6 +91,7 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 	_game.farm = {}
 	_game.workers_waiting = {}
 	super(seed_value, biome, true)
+	_game.objective_stage = 6   # о целях свободной игры молчим: их сверяет now_reference.gd
 	_game.day_number = _rng.randi_range(2, 9)
 	_game.time_of_day = [_rng.randf_range(0.1, 0.5), 0.655, 0.035][_rng.randi_range(0, 2)]
 	if _rng.randi_range(0, 1) == 0:
