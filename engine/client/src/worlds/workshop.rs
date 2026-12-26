@@ -1,5 +1,5 @@
 //! Три именных слота мастерской и копии для обычной игры (`Creative.play_map`).
-use super::{godot_folders, OWN};
+use super::{godot_folders, MapFile, OWN};
 use mur_glitch_core::world::{save, GameWorld};
 use std::{
     fs, io,
@@ -79,7 +79,7 @@ pub(crate) fn create_map(
     own: &Path,
     godot: Option<&Path>,
     world: &mut GameWorld,
-) -> Result<PathBuf, &'static str> {
+) -> Result<(PathBuf, MapFile), &'static str> {
     if world.is_workshop() {
         return Err("Мир ещё в режиме мастерской");
     }
@@ -95,8 +95,13 @@ pub(crate) fn create_map(
             continue;
         }
         let previous = std::mem::replace(&mut world.title, title);
-        match first_save(own, &stem, world) {
-            Ok(path) => return Ok(path),
+        let path = own.join(format!("{stem}.{OWN}"));
+        let bytes = save::encode(&world.save());
+        match super::create(&path, &bytes) {
+            Ok(()) => {
+                let trial = MapFile::new(&path, bytes);
+                return Ok((path, trial));
+            }
             Err(error) => {
                 world.title = previous;
                 // Пока собирали файл, это имя могло занять другое окно.
@@ -204,7 +209,7 @@ mod tests {
             fs::write(path, b"?").unwrap();
         }
         let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
-        let path = create_map(&own, godot, &mut world).unwrap();
+        let (path, _) = create_map(&own, godot, &mut world).unwrap();
         assert_eq!(path, own.join("s_Моя_карта_5.mgw"));
         assert_eq!(world.title, "Моя карта 5");
         // Продолжение из атласа пишет в ту же копию.
@@ -216,9 +221,12 @@ mod tests {
         for n in 6..99 {
             fs::write(own.join(format!("s_Моя_карта_{n}.mgw")), b"?").unwrap();
         }
-        let last = create_map(&own, godot, &mut world).unwrap();
+        let (last, _) = create_map(&own, godot, &mut world).unwrap();
         assert_eq!(last, own.join("s_Моя_карта_99.mgw"));
-        assert_eq!(create_map(&own, godot, &mut world), Err(NO_TITLES));
+        assert!(matches!(
+            create_map(&own, godot, &mut world),
+            Err(NO_TITLES)
+        ));
         assert_eq!(world.title, "Моя карта 99");
         assert!(!own.join("s_Моя_карта_100.mgw").exists());
         for path in taken {
@@ -233,7 +241,10 @@ mod tests {
         let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
         world.title = "До записи".into();
         fs::write(&own, b"blocked").unwrap();
-        assert_eq!(create_map(&own, None, &mut world), Err(WRITE_FAILED));
+        assert!(matches!(
+            create_map(&own, None, &mut world),
+            Err(WRITE_FAILED)
+        ));
         assert_eq!(world.title, "До записи");
         assert_eq!(fs::read(&own).unwrap(), b"blocked");
         fs::remove_file(own).unwrap();
@@ -247,7 +258,7 @@ mod tests {
         let start = std::sync::Barrier::new(2);
         let create = |world: &mut GameWorld| {
             start.wait();
-            create_map(&own, None, world).unwrap()
+            create_map(&own, None, world).unwrap().0
         };
         let (first, second) = std::thread::scope(|scope| {
             let other = scope.spawn(|| create(&mut a));
