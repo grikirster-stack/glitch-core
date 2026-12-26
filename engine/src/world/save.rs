@@ -93,6 +93,7 @@ impl GameWorld {
         let mut voyage = section("voyage");
         self.voyage.save(&mut voyage, self.land.biome, self.home);
         tree.set("voyage", voyage);
+        tree.set("tech", self.diary.save());
         tree
     }
 
@@ -105,10 +106,9 @@ impl GameWorld {
         let city = if land.city.is_some() { CITY_LAYOUT } else { 0 };
         let queue = self.cells.water_queue().iter().map(|&i| i as i32);
         let surface = land.surface.iter().map(|&row| row.into());
-        let chapters = land.terminals.iter();
-        let chapters = chapters
-            .map(|t| (t.cell.into(), t.chapter.into()))
-            .collect();
+        let chapters = land.chapters.iter();
+        let chapters = chapters.map(|&(cell, chapter)| (cell.into(), chapter.into()));
+        let chapters = chapters.collect();
         file.set("w", WIDTH as i64);
         file.set("h", HEIGHT as i64);
         file.set("village_mode", super::village_mode(place));

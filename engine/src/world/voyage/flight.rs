@@ -8,6 +8,7 @@ use crate::{
     catalog::{Known, Tile},
     godot::{Dictionary, Variant},
     legacy_save::LegacySave,
+    lore::Page,
     math::floor,
     night::Night,
     sound::Sound,
@@ -151,6 +152,10 @@ impl GameWorld {
             if outfit(self.land.biome).is_some() {
                 self.voyage.events.push(VoyageEvent::Dressed);
             }
+            self.find_lost_letter();
+            if let Some(Page::Letter { land, .. }) = self.next_letter() {
+                self.voyage.events.push(VoyageEvent::Letter(land));
+            }
             self.hear(Sound::Place, -2.0, 0.6);
         }
     }
@@ -269,9 +274,8 @@ impl GameWorld {
                 game.set_or_drop(key, known.and_then(|known| known.get(key)).cloned());
             }
         }
-        for section in ["player", "tech"] {
-            self.rest.set(section, old.rest.take(section));
-        }
+        self.rest.set("player", old.rest.take("player"));
+        self.diary = core::mem::take(&mut old.diary);
         let told = old.rest.get("voyage");
         let told = told.is_some_and(|voyage| voyage.flag("intro_done", false));
         let mut voyage = Variant::Dictionary(Dictionary::default());

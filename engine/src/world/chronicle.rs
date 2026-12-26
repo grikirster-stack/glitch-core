@@ -1,6 +1,6 @@
 //! Хроника мира, страница «Мир» журнала (scripts/world/chronicle.gd). Живёт в файле мира. Пока
-//! ядро пишет в неё, кто нашёл секретный рецепт, кто поставил рекорд курорта и который сигнал ушёл
-//! к звёздам.
+//! ядро пишет в неё, кто нашёл секретный рецепт, кто поставил рекорд курорта, какое письмо сложили
+//! и который сигнал ушёл к звёздам.
 
 use super::GameWorld;
 use crate::godot::{Dictionary, Variant};
@@ -18,9 +18,9 @@ fn list(value: Variant) -> Vec<Variant> {
 
 /// Добавить событие к записанным. У такого же растёт счёт, а рекорд и номер сигнала остаются одни —
 /// последние.
-fn add(events: &mut Vec<Variant>, kind: &str, who: &str, count: i64) {
+fn add(events: &mut Vec<Variant>, [kind, who, what]: [&str; 3], count: i64) {
     let is_record = matches!(kind, "jump" | "speed" | "signal");
-    let head: [Variant; 3] = [kind.into(), who.into(), "".into()];
+    let head: [Variant; 3] = [kind.into(), who.into(), what.into()];
     let known = if is_record { &head[..1] } else { &head };
     let same = |event: &Variant| {
         event
@@ -44,14 +44,19 @@ fn add(events: &mut Vec<Variant>, kind: &str, who: &str, count: i64) {
         events.remove(place);
     }
     if events.len() < EVENTS_MAX {
-        let [kind, who, place] = head;
-        events.push(vec![kind, who, place, count.into()].into());
+        let [kind, who, what] = head;
+        events.push(vec![kind, who, what, count.into()].into());
     }
 }
 
 impl GameWorld {
     /// Записать событие этой смены.
     pub(super) fn note(&mut self, kind: &str, who: &str, count: i64) {
+        self.note_thing([kind, who, ""], count);
+    }
+
+    /// То же, когда надо назвать ещё и что: какое письмо сложили.
+    pub(super) fn note_thing(&mut self, event: [&str; 3], count: i64) {
         let day = self.clock.day;
         let nothing = || Variant::Dictionary(Dictionary::default());
         let nobody = || Variant::Array(Vec::new());
@@ -69,7 +74,7 @@ impl GameWorld {
         }
         if let Some(page) = pages.last_mut() {
             let mut events = list(page.take("ev"));
-            add(&mut events, kind, who, count);
+            add(&mut events, event, count);
             page.set("ev", events);
         }
         chronicle.set("v", 1);

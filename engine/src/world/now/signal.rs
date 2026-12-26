@@ -52,7 +52,7 @@ fn is_burner(building: &Building) -> bool {
 
 impl GameWorld {
     /// Счётчик из раздела игры, у которого в ядре нет своего поля.
-    fn tally(&self, key: &str) -> i64 {
+    pub(in crate::world) fn tally(&self, key: &str) -> i64 {
         let game = self.rest.get("game");
         game.map_or(0, |game| game.int(key, 0))
     }
@@ -234,9 +234,18 @@ impl GameWorld {
         Card::new(text, item, None)
     }
 
-    /// Сигнал ушёл: зажечь маяк цветом, которого ещё не было, а были все — дожить до рассвета.
-    /// К терминалам карточка не зовёт: читать их здесь ещё нельзя.
+    /// Сигнал ушёл: прочесть терминалы, потом зажечь маяк цветом, которого ещё не было, а были
+    /// все — дожить до рассвета.
     fn beacon_card(&mut self) -> Card {
+        let away = |at: &Vec2| at.distance_squared_to(self.hero.position);
+        let terminals = self.land.terminals.iter();
+        let terminals = terminals.map(|terminal| middle(terminal.cell));
+        if let Some(at) = terminals.min_by(|a, b| away(a).total_cmp(&away(b))) {
+            let done = self.tally("tasks_done").max(0) as u32;
+            let all = done + self.land.terminals.len() as u32;
+            let card = Card::new("Прочитай терминал", Item::NONE, Some(at));
+            return card.counted(done, all);
+        }
         let mut beacons: Vec<Vec2> = Vec::new();
         for building in &self.buildings {
             if let Work::Pharos(pharos) = &building.work {

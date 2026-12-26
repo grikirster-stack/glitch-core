@@ -83,7 +83,7 @@ const PACKED: [(Item, i32); 3] = [
     (Item::GLASS, STARTER_GLASS),
 ];
 /// Чертежи, с которыми начинают игру (`main._grant_starter_blueprints`).
-const PLANS: [&str; 2] = ["COLLECTOR", "SPORE_BED"];
+const PLANS: [Item; 2] = [Item::COLLECTOR, Item::SPORE_BED];
 
 /// Ячейка окна.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -204,16 +204,22 @@ impl GameWorld {
     /// В новом мире вместе с набором выдаются первые чертежи.
     pub fn give_kit(&mut self) {
         self.give_starter_items();
+        for plan in PLANS {
+            self.learn_plan(plan);
+        }
+    }
+
+    /// Выдать команде чертёж. В файле они лежат в том порядке, в каком их получили.
+    pub(super) fn learn_plan(&mut self, item: Item) {
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
-        let mut plans = plans(game).to_vec();
-        let known = |name: &&str| plans.iter().any(|plan| plan == name);
-        let fresh: Vec<_> = PLANS.into_iter().filter(|name| !known(name)).collect();
-        plans.extend(fresh.into_iter().map(String::from));
-        self.team.blueprints = plans
-            .iter()
-            .filter_map(|name| Known::blueprint(name))
-            .collect();
-        self.set_game("blueprints", Variant::PackedStringArray(plans));
+        let mut names = plans(game).to_vec();
+        let name = Known::blueprint_name(item);
+        let Some(name) = name.filter(|&name| names.iter().all(|known| known != name)) else {
+            return;
+        };
+        names.push(name.into());
+        self.team.blueprints.insert(item);
+        self.set_game("blueprints", Variant::PackedStringArray(names));
     }
 
     /// Записать в раздел игры то, для чего у ядра ещё нет своего поля.

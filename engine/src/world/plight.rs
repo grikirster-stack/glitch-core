@@ -185,7 +185,7 @@ impl GameWorld {
     fn fall_asleep(&mut self, nap: Nap) {
         self.hero.sleep(nap);
         self.paws.release();
-        self.key.leave_core();
+        self.key.leave_task();
         // Зажатая клавиша не будит в тот же миг.
         self.doze.stirs = true;
     }
@@ -254,7 +254,7 @@ impl GameWorld {
         self.hero.velocity = Vec2::default();
         self.hero.ride = None;
         self.paws.progress = 0.0;
-        self.key.leave_core();
+        self.key.leave_task();
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);
         self.mark_fall();

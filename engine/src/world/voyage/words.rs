@@ -254,6 +254,7 @@ impl VoyageEvent {
                 format!("Посадка! Это «{name}»: {blurb}.")
             }
             Self::Dressed => outfit(world.land.biome).unwrap_or_default().into(),
+            Self::Letter(land) => world.tales().letter_hint(land),
         }
     }
 }
