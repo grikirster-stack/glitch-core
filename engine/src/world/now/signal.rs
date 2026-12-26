@@ -145,7 +145,11 @@ impl GameWorld {
                 let card = Card::new("Накопай руды", Item::COAL, Some(middle(Cell { x, y })));
                 card.counted(self.tally("stats_ore") as u32, FREE_ORE_NEED as u32)
             }
-            3 => Card::new("Переживи ночь", Item::LAMP, camp),
+            3 => {
+                let (need, been) = (FREE_NIGHTS_NEED, self.tally("nights_survived"));
+                let card = Card::new("Переживи ночь", Item::LAMP, camp);
+                card.counted(been.min(need.into()) as u32, need as u32)
+            }
             4 => arcs("Зажги шесть дуг"),
             _ => arcs("Пошли сигнал"),
         }

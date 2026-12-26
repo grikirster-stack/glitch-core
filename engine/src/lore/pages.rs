@@ -301,15 +301,7 @@ pub(super) const ORES: [[&str; 2]; 4] = [
 ];
 
 /// Кто из семёрки искал в каждом краю, от Снега до Костяного.
-pub(super) const SEEKERS: [usize; 7] = [
-    LAMPLIGHTER,
-    HEALER,
-    MAKER,
-    FLYER,
-    RINGER,
-    LEADER,
-    MINER,
-];
+pub(super) const SEEKERS: [usize; 7] = [LAMPLIGHTER, HEALER, MAKER, FLYER, RINGER, LEADER, MINER];
 pub(super) const TITLES: [&str; 7] = [
     "Письмо из Снега",
     "Письмо из Грибного леса",
@@ -359,6 +351,7 @@ pub(super) const LETTERS: [[&str; 3]; 7] = [
 ];
 /// Подпись под сложенным письмом и приписка двойника: карандаш всегда таскает он.
 pub(super) const SIGN: &str = "Мой звоночек — «{автор_позывной}». Пошли сигнал — отзовусь!";
-pub(super) const TWIN: &str = "P.S. Это уже я, двойник. Карандаш {тот_р} у меня! А имени у меня нет. Придумаешь?";
+pub(super) const TWIN: &str =
+    "P.S. Это уже я, двойник. Карандаш {тот_р} у меня! А имени у меня нет. Придумаешь?";
 /// Что говорят после посадки, пока письмо этого края не сложено.
 pub(super) const HINT: &str = "Здесь побывал{~|а} {роль} {имя} и оставил{~|а} тебе письмо!";

@@ -53,7 +53,10 @@ impl Diary {
 
     pub(super) fn save(&self) -> Variant {
         let mut file = Variant::Nil;
-        file.set("read_chapters", Variant::from_iter(self.read.iter().copied()));
+        file.set(
+            "read_chapters",
+            Variant::from_iter(self.read.iter().copied()),
+        );
         let notes = self.notes.iter().map(String::as_str);
         file.set("fragments", Variant::from_iter(notes));
         file
@@ -61,7 +64,9 @@ impl Diary {
 
     /// Прочитанные страницы, последняя — в конце.
     pub fn pages(&self) -> impl DoubleEndedIterator<Item = Page> + '_ {
-        self.read.iter().filter_map(|&number| Page::from_number(number))
+        self.read
+            .iter()
+            .filter_map(|&number| Page::from_number(number))
     }
 
     pub fn has(&self, page: Page) -> bool {
@@ -199,7 +204,10 @@ impl GameWorld {
     /// В сундуке небесного тайника тоже записка. Её находят, когда открывают его впервые.
     pub(super) fn find_sky_note(&mut self) {
         let caches = self.land.sky_cache.iter();
-        if !caches.into_iter().any(|cache| Some(cache.chest) == self.chest) {
+        if !caches
+            .into_iter()
+            .any(|cache| Some(cache.chest) == self.chest)
+        {
             return;
         }
         let land = self.rest.get("world");

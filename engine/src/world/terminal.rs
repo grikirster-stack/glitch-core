@@ -42,14 +42,17 @@ impl GameWorld {
     /// Ближайший непрочитанный терминал, до которого достаёт E.
     pub(super) fn terminal_at_hand(&self) -> Option<(f64, Cell)> {
         let terminals = self.land.terminals.iter();
-        let near = terminals.filter_map(|terminal| Some((self.terminal_away(terminal)?, terminal.cell)));
+        let near =
+            terminals.filter_map(|terminal| Some((self.terminal_away(terminal)?, terminal.cell)));
         near.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
     /// E продержали до конца.
     pub(super) fn read_terminal(&mut self, cell: Cell) -> Option<Reply> {
         let terminals = &mut self.land.terminals;
-        let place = terminals.iter().position(|terminal| terminal.cell == cell)?;
+        let place = terminals
+            .iter()
+            .position(|terminal| terminal.cell == cell)?;
         let Terminal { chapter, .. } = terminals.remove(place);
         self.set_tile(cell.x, cell.y, Tile::PANEL.0);
         let done = self.tally("tasks_done") + 1;
@@ -64,14 +67,21 @@ impl GameWorld {
         }
         let gift = chapter.map_or(Vec::new(), |chapter| self.terminal_gift(chapter));
         for &stack in &gift {
-            self.drops.toss(stack, self.hero.position.offset(0.0, -10.0));
+            self.drops
+                .toss(stack, self.hero.position.offset(0.0, -10.0));
         }
         self.hear(Sound::Craft, -6.0, 1.0);
         self.tell_of_terminal(chapter, told, plan, &gift);
         Some(Reply::Read(cell, told))
     }
 
-    fn tell_of_terminal(&mut self, chapter: Option<u8>, told: Told, plan: Option<Item>, gift: &[Stack]) {
+    fn tell_of_terminal(
+        &mut self,
+        chapter: Option<u8>,
+        told: Told,
+        plan: Option<Item>,
+        gift: &[Stack],
+    ) {
         if let Some(item) = plan {
             let name = self.catalog.item_name(item);
             self.said.push(format!("Чертёж: {name}"));
@@ -89,7 +99,9 @@ impl GameWorld {
             (page, None) => format!("{page} и подарок"),
         };
         let place = chapter.map(|chapter| self.land.lore.terminal_place(chapter.into()));
-        let place = place.map_or("Терминал".into(), |place| format!("Терминал «{place}»"));
+        let place = place.map_or("Терминал".into(), |place| {
+            format!("Терминал «{place}»")
+        });
         self.said.push(format!("{place}: {got}."));
         if told == Told::Note {
             let note = self.diary.notes().next_back().unwrap_or_default();
@@ -112,7 +124,7 @@ impl GameWorld {
     }
 
     /// Подарок терминала этой главы. Чья мастерская, решает, что лежит в нём первым.
-    fn terminal_gift(&self, chapter: u8) -> Vec<Stack> {
+    pub fn terminal_gift(&self, chapter: u8) -> Vec<Stack> {
         let owners = &self.land.lore.ruin_owner;
         let role = match usize::from(chapter).checked_sub(CAMP) {
             Some(ruin) => ROLES[owners[ruin % owners.len()]],
@@ -136,6 +148,9 @@ impl GameWorld {
 
     /// Терминал без главы и страница, которую он даст, — для проверок и рисунка.
     pub fn is_unread(&self, cell: Cell) -> bool {
-        self.land.terminals.iter().any(|terminal| terminal.cell == cell)
+        self.land
+            .terminals
+            .iter()
+            .any(|terminal| terminal.cell == cell)
     }
 }

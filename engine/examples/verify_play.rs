@@ -92,6 +92,11 @@ pub fn check(system: &str) {
             } else {
                 &[]
             };
+            let held = if expected.get("holds").is_some() {
+                numbers(expected, "holds")
+            } else {
+                &[]
+            };
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
             let mut shades = floats(expected, "shades");
@@ -167,8 +172,8 @@ pub fn check(system: &str) {
                     & meet_ninjas(&when, &world, &mut ninjas)
                     & (godot == rust)
                     & noise.is_none();
-                if watched {
-                    let (heard, said) = (&expected.list("said")[frame], world.said.join("\n"));
+                if let Some(heard) = expected.list("said").get(frame) {
+                    let said = world.said.join("\n");
                     for words in &world.said {
                         *speech.entry(first_words(words)).or_insert(0) += 1;
                     }
@@ -176,6 +181,17 @@ pub fn check(system: &str) {
                         eprintln!("{when}, сказано\n  Godot {heard:?}\n  Rust  {said:?}");
                         same = false;
                     }
+                }
+                if let Some(&hold) = held.get(frame) {
+                    let done = world.key.progress();
+                    if done != hold {
+                        eprintln!("{when}, E продержали: Godot {hold}, Rust {done}");
+                        same = false;
+                    }
+                }
+                // Сундук, который открыли в начале секунды, уже закрыт.
+                world.close_bag();
+                if watched {
                     same &= meet_workers(&when, &mut world, &mut spots, &mut cast);
                     for (cell, kind, now) in shift(&world) {
                         let last = moved.insert(cell, now).unwrap_or(now);

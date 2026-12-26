@@ -67,6 +67,7 @@ fn fresh() -> LegacySave {
                 table([("pos", Variant::Vector2([5000.0, 300.0]))]),
             ),
             ("game", table([("day_number", Variant::Int(5))])),
+            ("tech", table([])),
         ]),
     }
 }

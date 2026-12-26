@@ -245,7 +245,7 @@ impl Tales {
     }
 
     /// Записка от этого сида, какой её пишут в файл: с числами, из которых её собрали.
-    pub(crate) fn signed_note(&self, seed: i64) -> String {
+    pub fn signed_note(&self, seed: i64) -> String {
         self.sign(seed, &mut Rng::new(seed))
     }
 

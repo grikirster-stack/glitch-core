@@ -34,6 +34,7 @@ var _village: GDScript
 ## Клетки двора: сундуки и горелки по порядку стройки.
 var _boxes: Array[Vector2i] = []
 var _burners: Array[Vector2i] = []
+var _rests := false
 
 
 func _run() -> void:
@@ -122,14 +123,16 @@ func _settle(number: int) -> PackedByteArray:
 	_world.village_force = [-1, 1, 2][_rng.randi_range(0, 2)]
 	_world.generate(SEEDS[(number + number / 8) % SEEDS.size()])
 	_world.village_force = -1
-	_world.terminals.clear()   # читать их в ядре ещё нельзя
-	_world.terminal_chapters.clear()
+	# Сигнал ушёл, а лететь некуда: карточка зовёт к терминалам, а прочли все — к маякам.
+	_rests = number % 4 == 3
+	if number % 8 < 4:
+		_world.terminals.clear()
 	_game.time_of_day = _rng.randf_range(0.1, 0.6)
 	_game.day_number = _rng.randi_range(1, 40)
 	_game.game_time = _rng.randf_range(0.0, 9000.0)
 	_game.relay_active = false
 	_game.relay_timer = 0.0
-	_game.signal_sent = _rng.randi_range(0, 5) == 0
+	_game.signal_sent = _rests or _rng.randi_range(0, 5) == 0
 	_game.core_arcs = [0, _rng.randi_range(0, 0x3F)][_rng.randi_range(0, 1)]
 	_game.objective_stage = _rng.randi_range(0, 5)
 	_game.stats_ore = _rng.randi_range(0, 14)
@@ -143,7 +146,9 @@ func _settle(number: int) -> PackedByteArray:
 	_voyage.flights = [0, 0, 3][_rng.randi_range(0, 2)]
 	var been: Array = _biomes.ORDER.slice(0, [_rng.randi_range(0, 8), _rng.randi_range(0, 8), 8][_rng.randi_range(0, 2)])
 	_voyage.visited = PackedStringArray(been if been.has(biome) else been + [biome])
-	if _rng.randi_range(0, 3) == 0:
+	if _rests:
+		_voyage.visited = PackedStringArray(_biomes.ORDER)
+	elif _rng.randi_range(0, 3) == 0:
 		_voyage.target = _biomes.ORDER[_rng.randi_range(0, 7)]
 	_hero.trees_chopped = [0, 5][_rng.randi_range(0, 1)]
 	_yard()
@@ -172,7 +177,7 @@ func _yard() -> void:
 	else:
 		_game.base_mark_set = false
 	var pad: Vector2i = _voyage.find_pad(board)
-	if pad.x >= 0 and _rng.randi_range(0, 2) > 0:
+	if pad.x >= 0 and _rng.randi_range(0, 2) > 0 and not _rests:
 		_voyage.rocket_cell = pad
 		_voyage.rocket_build = 1.0
 		_voyage.fuel = [0.0, 0.0, 0.4, 1.0][_rng.randi_range(0, 3)]

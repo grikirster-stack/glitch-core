@@ -5,7 +5,9 @@
 mod pages;
 mod tales;
 
-pub use tales::{letter_title, note_words, Chapter, Page, Tales, CAMP, LETTERS as LETTER_COUNT, PARTS};
+pub use tales::{
+    letter_title, note_words, Chapter, Page, Tales, CAMP, LETTERS as LETTER_COUNT, PARTS,
+};
 
 use crate::rng::Rng;
 use alloc::{format, string::String, vec::Vec};
@@ -123,7 +125,11 @@ impl Cat {
             return format!("{}{his}", self.name);
         }
         let mut letters = self.name.chars();
-        let end = if letters.next_back() == Some('я') { soft } else { hard };
+        let end = if letters.next_back() == Some('я') {
+            soft
+        } else {
+            hard
+        };
         format!("{}{end}", letters.as_str())
     }
 }
