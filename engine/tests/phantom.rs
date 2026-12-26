@@ -290,12 +290,25 @@ fn beacons_shoot_freeze_and_lure() {
 #[test]
 fn siren_drives_the_shadows_away() {
     let mut world = terrace();
+    world.build(Machine::Siren, at(1)).unwrap();
+    let siren = world.building_at(at(1)).unwrap();
+    let Work::Siren(siren) = &mut world.buildings[siren].work else {
+        panic!("это сирена")
+    };
+    siren.charge = 20.0;
     call(&mut world, &[(5, Shadow::Echo), (-6, Shadow::Doppel)]);
-    let hero = world.hero.position;
-    world.scare(hero, 200.0, 3.0);
+    let mut press = wait();
+    (press.touch, press.hands.at) = (true, middle(at(1)));
+    world.play(press);
+    let blare = Omen::Blare { at: middle(at(1)) };
+    assert!(world.omens.contains(&blare));
+    // Зарядить её нечем, и второй раз она не загудит.
+    world.play(wait());
+    world.play(press);
+    assert!(!world.omens.contains(&blare));
     live(&mut world, wait(), 2.0);
     for shade in &world.phantoms {
-        let gap = shade.position.distance_to(hero);
+        let gap = shade.position.distance_to(world.hero.position);
         assert!(shade.mood == Mood::Flee && gap > 200.0, "{gap}");
     }
     assert_eq!(world.hero.hp, 100.0);

@@ -1,6 +1,9 @@
-//! Как выглядит мир: небо, тайлы, декор, растения, лианы, постройки, вещи на земле, котик,
-//! лучи и кнопки.
-use super::{light::Light, Scene, Tool, FRAME};
+//! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
+//! котик, лучи и кнопки.
+use super::{
+    light::{Light, Material, Painted},
+    Scene, Tool, FRAME,
+};
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{text, Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
@@ -12,6 +15,7 @@ use mur_glitch_core::{
     decor::Decor,
     flora::{self, Flora},
     fog, glow, hero,
+    houses::{self, Facade, Moment},
     inventory::Stack,
     machines::{self, Album, Pen},
     math::Vec2,
@@ -21,6 +25,7 @@ use mur_glitch_core::{
     sky::Hour,
     terrain::{self, Biome},
     world::Pace,
+    worldgen::{Cell, Lot, World},
 };
 use std::ops::Range;
 
@@ -30,6 +35,8 @@ const CROWN: (i32, i32) = (160, 260);
 const TALL: (i32, i32) = (56, 72);
 /// Тень со всем, что над ней нарисовано, не выходит дальше за середину тела.
 const SHADE: f32 = 40.;
+/// Столбик фонаря не выше и не шире этого.
+const LAMP: f32 = 56.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
 
@@ -71,6 +78,15 @@ impl Gallery {
         }
     }
 
+    /// Дома мира и их левые нижние углы.
+    pub fn facades(&self, land: &World) -> Vec<(Vec2, Facade)> {
+        let facade = |lot: &Lot| {
+            let facade = Facade::new(&lot.house, land.biome, &self.tiles);
+            (corner(lot.cell), facade)
+        };
+        land.houses.iter().map(facade).collect()
+    }
+
     /// Вещь на земле (`ItemEntity._draw`): значок и, если она не одна, сколько их.
     fn draw_thing(&self, sketch: &mut canvas::Canvas, item: Item, count: u32, alpha: f64) {
         let to = Rect::new(-7., -7., 14., 14.);
@@ -109,12 +125,25 @@ impl Scene {
         sketch.clear();
         crosses.clear();
         let mut seams = Vec::new();
+        let mut done = |sketch: &canvas::Canvas, material| {
+            seams.push((sketch.list.len(), material));
+        };
         let (left, top) = self.corner();
+        let frame = Rect::new(left as f32, top as f32, FRAME.0 as f32, FRAME.1 as f32);
         let space = self.space();
         let across = left - CROWN.0..left + FRAME.0 + CROWN.0;
         let down = top..top + FRAME.1 + CROWN.1;
         let world = &self.world;
         let (biome, time) = (world.land.biome, world.clock.seconds);
+        self.draw_street(&mut sketch, frame);
+        done(&sketch, Material::Plain);
+        if world.clock.is_night() {
+            for (at, facade) in self.houses_in(frame) {
+                sketch.move_to(*at);
+                facade.draw_lit(&mut sketch, self.moment());
+            }
+        }
+        done(&sketch, Material::Lit);
         for (number, plant) in world.plants.iter().enumerate() {
             let root = plant.root;
             let seen = across.contains(&(root.x as i32)) && down.contains(&(root.y as i32));
@@ -139,7 +168,7 @@ impl Scene {
             sketch.move_to(root);
             self.gallery.flora.draw(&mut sketch, &look);
         }
-        seams.push(sketch.list.len());
+        done(&sketch, Material::Glowing);
         sketch.move_to(Vec2::default());
         for (number, liana) in world.land.lianas.iter().enumerate() {
             let x = liana.top.x * SIZE + SIZE / 2;
@@ -167,13 +196,13 @@ impl Scene {
             let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
             ((cell.x, cell.y), at)
         };
-        seams.push(sketch.list.len());
+        done(&sketch, Material::Plain);
         for &i in &built {
             let (cell, at) = place(i);
             sketch.move_to(at);
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
         }
-        seams.push(sketch.list.len());
+        done(&sketch, Material::Glowing);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -211,7 +240,7 @@ impl Scene {
                 }
             }
         }
-        seams.push(sketch.list.len());
+        done(&sketch, Material::Plain);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);
@@ -221,14 +250,52 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         let tile = |x: i32, y: i32| world.cells.tile(x, y);
-        glow::glows(&mut sketch, &world.lights, tile, night, self.frame());
-        self.sparks.draw(&mut sketch, world, self.frame());
+        glow::glows(&mut sketch, &world.lights, tile, night, frame);
+        self.sparks.draw(&mut sketch, world, frame);
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view =
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
-        seams.push(sketch.list.len());
+        done(&sketch, Material::Glowing);
         (self.sketch, self.seams, self.crosses) = (sketch, seams, crosses);
+        self.flashes.clear();
+        self.fireworks.draw(&mut self.flashes);
+    }
+
+    fn moment(&self) -> Moment {
+        Moment {
+            time: self.world.clock.seconds,
+            day: self.world.clock.time,
+            // Секретики придут вместе с профилем игрока.
+            has_secret: false,
+        }
+    }
+
+    fn houses_in(&self, frame: Rect) -> impl Iterator<Item = &(Vec2, Facade)> {
+        let is_seen =
+            move |(at, facade): &&(Vec2, Facade)| facade.bounds().moved(*at).intersects(frame);
+        self.houses.iter().filter(is_seen)
+    }
+
+    /// Дома, столбики фонарей и крышка колодца в нору.
+    fn draw_street(&self, sketch: &mut canvas::Canvas, frame: Rect) {
+        for (at, facade) in self.houses_in(frame) {
+            sketch.move_to(*at);
+            facade.draw(sketch, self.moment());
+        }
+        let near = frame.grow(LAMP);
+        for lamp in &self.world.land.lamps {
+            let foot = corner(lamp.post).offset(f64::from(SIZE / 2), 0.);
+            if near.contains(foot.x, foot.y) {
+                sketch.move_to(foot);
+                houses::lamp_post(sketch, lamp.side);
+            }
+        }
+        if let Some(village) = &self.world.land.village {
+            sketch.move_to(corner(village.lid()));
+            houses::well_lid(sketch);
+        }
+        sketch.move_to(Vec2::default());
     }
 
     pub fn draw(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
@@ -237,16 +304,22 @@ impl Scene {
         light.seen = self.seen(corner);
         let mut canvas = Canvas(pixels);
         self.draw_ground(&mut canvas, &mut light, corner);
-        let (mut from, mut glowing) = (0, true);
-        for &to in &self.seams {
-            canvas.play(&self.sketch.list[from..to], corner, &light, glowing);
-            (from, glowing) = (to, !glowing);
+        let mut from = 0;
+        for &(to, material) in &self.seams {
+            canvas.play(&self.sketch.list[from..to], corner, &mut light, material);
+            from = to;
+        }
+        for flash in &self.flashes.list {
+            if let Draw::Rect(rect, color) = flash {
+                canvas.fill(*rect, bytes(*color), corner);
+            }
         }
         if self.is_foggy() {
             let explored = &self.world.explored;
             self.fog.draw(canvas.0, FRAME, corner, explored);
         }
-        canvas.play(&self.crosses.list, corner, &light, true);
+        let crosses = &self.crosses.list;
+        canvas.play(crosses, corner, &mut light, Material::Glowing);
         self.draw_hud(&mut canvas);
         if self.has_window() {
             self.draw_window(&mut canvas);
@@ -328,6 +401,11 @@ impl Scene {
     }
 }
 
+/// Левый верхний угол клетки в точках мира.
+fn corner(cell: Cell) -> Vec2 {
+    Vec2::new((cell.x * SIZE).into(), (cell.y * SIZE).into())
+}
+
 /// Видеокарта красит точку, если её середина внутри фигуры.
 fn edge(place: f32, corner: i32) -> i32 {
     (place - 0.5).ceil() as i32 - corner
@@ -336,6 +414,15 @@ fn edge(place: f32, corner: i32) -> i32 {
 /// Непрозрачность 0..=255 в долях `blend`.
 fn share(alpha: u8) -> i32 {
     (i32::from(alpha) * 256 + 127) / 255
+}
+
+/// Кладёт готовую точку 0xAARRGGBB поверх кадра.
+fn lay(below: &mut u32, dot: u32) {
+    match (dot >> 24) as u8 {
+        0 => (),
+        255 => *below = dot,
+        alpha => *below = 0xff000000 | blend(*below, dot, share(alpha)),
+    }
 }
 
 /// То же, что `blend`, но доля уже от 0 до 256: такие точки считаются пачками.
@@ -367,11 +454,25 @@ impl Canvas<'_> {
                 continue;
             }
             for (below, &dot) in line.iter_mut().zip(row) {
-                match (dot >> 24) as u8 {
-                    0 => (),
-                    255 => *below = dot,
-                    alpha => *below = 0xff000000 | blend(*below, dot, share(alpha)),
-                }
+                lay(below, dot);
+            }
+        }
+    }
+
+    /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
+    fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
+        let (width, height) = (picture.image.width, picture.image.height);
+        let across = x.max(0)..(x + width).min(FRAME.0);
+        if across.is_empty() {
+            return;
+        }
+        for v in y.max(0)..(y + height).min(FRAME.1) {
+            let row = &picture.places[((v - y) * width) as usize..][..width as usize];
+            let row = &row[(across.start - x) as usize..(across.end - x) as usize];
+            let line = v as usize * WIDTH + across.start as usize;
+            let line = &mut self.0[line..line + row.len()];
+            for (below, &place) in line.iter_mut().zip(row) {
+                lay(below, picture.lit[usize::from(place)]);
             }
         }
     }
@@ -382,13 +483,12 @@ impl Canvas<'_> {
         *pixel = 0xff000000 | blend(*pixel, color, share(alpha));
     }
 
-    /// Команды холста в точках мира. `corner` — левый верхний угол кадра, `glowing` — светятся ли
-    /// они ночью сами.
-    fn play(&mut self, list: &[Draw], corner: (i32, i32), light: &Light, glowing: bool) {
+    /// Команды холста в точках мира. `corner` — левый верхний угол кадра.
+    fn play(&mut self, list: &[Draw], corner: (i32, i32), light: &mut Light, material: Material) {
         for draw in list {
             match draw {
                 Draw::Rect(rect, color) => {
-                    self.fill(*rect, light.on(bytes(*color), glowing), corner);
+                    self.fill(*rect, light.on(bytes(*color), material), corner);
                 }
                 Draw::Picture {
                     image,
@@ -396,9 +496,16 @@ impl Canvas<'_> {
                     from,
                     tint,
                 } => {
+                    if *tint == Rgba::WHITE && draw.is_whole() {
+                        if let Some(picture) = light.picture(image, material) {
+                            let at = (edge(to.x, corner.0), edge(to.y, corner.1));
+                            self.painted(picture, at);
+                            continue;
+                        }
+                    }
                     let tint = bytes(*tint);
                     self.stamp(image, *to, *from, corner, |dot| {
-                        light.on(tinted(dot, tint), glowing)
+                        light.on(tinted(dot, tint), material)
                     });
                 }
                 Draw::Line {
@@ -415,10 +522,10 @@ impl Canvas<'_> {
                     } else {
                         Rect::new(x - width / 2., y, *width, dy)
                     };
-                    self.fill(rect, light.on(bytes(*color), glowing), corner);
+                    self.fill(rect, light.on(bytes(*color), material), corner);
                 }
                 Draw::Glow(rect, color) => self.halo(*rect, *color, corner, light),
-                _ => self.shape(draw, corner, |color| light.on(bytes(color), glowing)),
+                _ => self.shape(draw, corner, |color| light.on(bytes(color), material)),
             }
         }
     }

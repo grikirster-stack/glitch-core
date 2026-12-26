@@ -371,7 +371,7 @@ impl Scene {
             if opened.len() > 1 {
                 words += &format!(" (+{})", opened.len() - 1);
             }
-            self.say(&words);
+            self.announce(words);
         }
     }
 

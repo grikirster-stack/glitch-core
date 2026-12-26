@@ -1,13 +1,19 @@
-//! Слова, которыми мир отвечает игроку. Длиннее 45 букв не влезет между кнопками.
+//! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится.
+mod farm;
+mod kitchen;
+
 use crate::PHONE;
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     catalog::{
-        balance::{BLINK_TICKS, DELAY_TICKS, LOGIC_HZ},
+        balance::{BLINK_TICKS, DELAY_TICKS, LIGHT_BUD_PETALS, LOGIC_HZ},
         Machine,
     },
     paws::Refusal,
-    world::{Barren, Clock, Deed, Denial, GameWorld, Picked, Reply, Taken, Tended, Work},
+    world::{
+        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Picked, Reply, Taken, Target, Tended,
+        Work,
+    },
     worldgen::{Cell, PlantKind},
 };
 
@@ -121,39 +127,95 @@ pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
 }
 
 /// Что сделает клавиша E. Разобрать постройку проще клавишей X, поэтому об этом молчим.
-pub(super) fn deed(deed: Deed) -> Option<&'static str> {
-    match deed {
+pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
+    match target.deed {
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
-        Deed::Use => Some("нажать"),
+        Deed::Collect => Some("собрать"),
+        Deed::Load | Deed::Use => {
+            let i = world.building_at(target.cell)?;
+            let building = &world.buildings[i];
+            match (target.deed, &building.work) {
+                (Deed::Load, Work::Press(_)) => Some("положить волокно"),
+                (Deed::Load, _) => Some("положить"),
+                (_, Work::Oven(_) | Work::Cauldron(_)) => kitchen::deed(world, building),
+                _ => farm::deed(world, i),
+            }
+        }
         // У растения свои слова, их знает `plant`.
         Deed::Pick | Deed::Dismantle => None,
     }
 }
 
-/// Что вышло от клавиши E. Пусто — видно и без слов.
-pub(super) fn reply(world: &GameWorld, reply: Reply) -> String {
+/// Как у постройки дела. `None` — рассказать ей нечего.
+pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
+    let i = world.building_at(cell)?;
+    farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
+}
+
+/// Что постройка сделала сама.
+pub(super) fn event(world: &GameWorld, event: FarmEvent) -> Option<String> {
+    match event {
+        FarmEvent::Press(_, state) => Some(farm::pressed(state).into()),
+        FarmEvent::Salute(_) => None,
+        FarmEvent::Brewed(brewed) => kitchen::brewed(world, brewed),
+    }
+}
+
+/// Что вышло от клавиши E. Пусто — видно и без слов. `turn` — какой по счёту это рассказ:
+/// котёл каждый раз говорит следующую строку.
+pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
+    let building = |cell| world.building_at(cell).map(|i| &world.buildings[i]);
     match reply {
         Reply::Switched(cell) => switched(world, cell).unwrap_or_default(),
+        Reply::Status(cell) => {
+            let story = building(cell).and_then(|building| kitchen::story(world, building, turn));
+            story.or_else(|| status(world, cell)).unwrap_or_default()
+        }
         Reply::Blocked(_) => refusal(Refusal::Hero).into(),
-        Reply::Loaded(cell) => {
-            let kind = world.building_at(cell).map(|i| world.buildings[i].kind);
-            let lens = kind == Some(Machine::Pharos);
-            let words = if lens {
-                "Линза вставлена"
-            } else {
-                "Топливо загружено"
-            };
-            words.into()
+        Reply::Loaded(cell) => match building(cell).map(|building| &building.work) {
+            Some(Work::Cauldron(cauldron)) => kitchen::added(world, cauldron),
+            Some(Work::Oven(_)) => "Припасы в печке".into(),
+            Some(Work::Pharos(_)) => "Линза вставлена".into(),
+            Some(Work::Press(_)) => "Волокно в прессе".into(),
+            _ => "Топливо загружено".into(),
+        },
+        Reply::Stocked(cell, returned) => match building(cell).map(|building| &building.work) {
+            Some(Work::Oven(oven)) => kitchen::stocked(world, oven, returned),
+            _ => String::new(),
+        },
+        Reply::Lacking(cell) => match building(cell).map(|building| &building.work) {
+            Some(Work::Oven(oven)) => kitchen::lacking(world, oven),
+            _ => String::new(),
+        },
+        Reply::Returned(gift) => {
+            let name = world.catalog.item_name(gift);
+            format!("Из котла снова в рюкзаке: {name}")
         }
-        Reply::Full(_) => "Топка полна".into(),
-        Reply::Unfit(_) => "Горелка жжёт уголь, медную руду, кристаллы".into(),
-        Reply::Repaired(cell) => {
-            let building = world.building_at(cell).map(|i| &world.buildings[i]);
-            building.map_or(String::new(), |building| {
-                format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
-            })
+        Reply::Repeated(_) => "Такой дар в котле уже есть. Нужны разные".into(),
+        Reply::Collected(stack) => {
+            let name = world.catalog.item_name(stack.item);
+            format!("Забрано: {name} ×{}", stack.count)
         }
+        Reply::Plucked(item, None) => {
+            let name = world.catalog.item_name(item);
+            format!("Сорвано: {name} ×{LIGHT_BUD_PETALS}")
+        }
+        Reply::Plucked(_, Some(8)) => "Гербарий собран! Держи салют".into(),
+        Reply::Plucked(_, Some(count)) => format!("Новый цветок в гербарии: {count} из 8"),
+        Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
+        Reply::Tied(false) => "Цветок с раздатчика снят".into(),
+        Reply::Full(cell) => match building(cell).map(|building| building.kind) {
+            Some(Machine::Oven) => "Печка полна: всё испечётся по очереди".into(),
+            _ => "Топка полна".into(),
+        },
+        Reply::Unfit(cell) => match building(cell).map(|building| building.kind) {
+            Some(Machine::Cauldron) => kitchen::refused(world),
+            _ => "Горелка жжёт уголь, медную руду, кристаллы".into(),
+        },
+        Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
+            format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
+        }),
         // Сундук открывает окно, слова ему не нужны.
         Reply::Foreign(cell) if chest_at(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
@@ -195,6 +257,11 @@ fn switched(world: &GameWorld, cell: Cell) -> Option<String> {
         (Work::Pharos(pharos), _) => {
             choose(pharos.lamp_off, "Прожектор погашен", "Прожектор горит")
         }
+        (Work::Barrel(barrel), _) => {
+            format!("Ведро воды набрано, осталось {}", barrel.buckets())
+        }
+        (Work::Siren(_), _) => "Сирена гудит".into(),
+        (Work::FlowerLamp(_), _) => farm::status(world, i)?,
         (Work::Sensor(_), _) => {
             let modes = [
                 "днём",

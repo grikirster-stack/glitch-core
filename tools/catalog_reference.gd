@@ -491,6 +491,7 @@ func _answers() -> String:
 				_brew.flask_potion(id), _brew.flask_of(id), int(_brew.is_potion(id))].map(str)))
 	rows.append_array(_recipe_answers())
 	rows.append_array(_ways())
+	rows.append_array(_kitchen())
 	rows.append("end\t%d" % rows.size())   # оборванный файл не сойдёт за полный
 	return "\n".join(rows) + "\n"
 
@@ -544,6 +545,29 @@ func _ways() -> PackedStringArray:
 					rows.append("\t".join(["how", biome, int(blueprints), 0, 0, rock, "", id, _notes.how_to_get(id)].map(str)))
 	_game.local_player = null
 	hero.free()
+	return rows
+
+
+## Кухня: рецепты печки, что она печёт с каждой вещью в лапе, дары края и секретные рецепты зелий.
+func _kitchen() -> PackedStringArray:
+	var rows := PackedStringArray()
+	var oven: GDScript = load("res://scripts/machines/oven.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31337
+	var homes: Array[int] = [0, 1, 31337, 1_999_999_999, 9_000_000_000_000]
+	for i in 60:
+		homes.append(rng.randi_range(0, 1_999_999_999))
+	for biome: String in _biomes.ORDER:
+		_world.biome = biome
+		for bake in oven.BAKES.size():
+			var parts: Array = oven.recipe(bake).map(func(part: Array) -> String: return "%s:%d" % ["|".join(part[0].map(str)), part[1]])
+			rows.append("\t".join(["bake", biome, bake, oven.item_of(bake), oven.out_of(bake), ",".join(parts)].map(str)))
+		for id in _db.item_defs.size():
+			rows.append("\t".join(["paw", biome, id, oven.bake_for(id)].map(str)))
+		var larder: String = ",".join(_brew.larder(biome).map(str))
+		for home in homes:
+			var recipe: String = ",".join(_brew.land_recipe(home, biome).map(str))
+			rows.append("\t".join(["brew", biome, home, _biomes.world_seed(home, biome), larder, recipe, _brew.potion_of(biome)].map(str)))
 	return rows
 
 

@@ -12,7 +12,7 @@ use mur_glitch_core::{
     math::Vec2,
     skills::Skills,
     terrain::WIDTH,
-    world::{Building, GameWorld, Loot, Plant, Player, Sower, Work},
+    world::{Building, GameWorld, Loot, Plant, Player, Press, PressState, Sower, Work},
     worldgen::{Cell, Place, PlantKind},
 };
 
@@ -72,9 +72,8 @@ const WAITING: [&str; 11] = [
     ".player.gift_at",
     ".player.perk_until",
 ];
-/// То же у построек: счётчики маяка, которые никто не читает, сирена и рабочее место, на которые
-/// упал луч.
-const MACHINES: [&str; 4] = [".heals", ".revealed", ".charging", ".light"];
+/// То же у построек: счётчики маяка, которые никто не читает.
+const MACHINES: [&str; 2] = [".heals", ".revealed"];
 
 /// Поле, которое в двух файлах разное. `None` — его там нет.
 struct Gap<'a> {
@@ -409,21 +408,76 @@ fn building(world: &GameWorld, number: usize) -> String {
     let state = match (m.kind, &placed.device) {
         (Machine::Pharos, Device::Wall { lit }) => vec![(*lit).into()],
         (Machine::SignalLamp, Device::Eye(seen)) => vec![seen.last.into(), seen.now.into()],
+        (Machine::Dispenser | Machine::Launcher, Device::Eye(seen)) => {
+            [seen.last, seen.now].map(|lit| (lit != 0).into()).to_vec()
+        }
         (_, device) => state(device),
     };
     if !state.is_empty() {
         let numbers: Vec<_> = state.iter().map(i64::to_string).collect();
         out.push(format!("beam {}", numbers.join(" ")));
     }
-    if let Some(work) = work(&m.work, &placed.device) {
+    if let Some(work) = work(m, &placed.device) {
         out.push(format!("work {work}"));
     }
     out.join("; ")
 }
 
+/// Чем занят пресс, словами его скрипта.
+pub fn press_state(broken: bool, press: &Press) -> &'static str {
+    match press.state() {
+        _ if broken => "сломан",
+        PressState::Idle => "Ждёт волокно",
+        PressState::Working => "Прессует",
+        PressState::Full => "Выход полон",
+        PressState::WrongSide => "Не та сторона",
+    }
+}
+
 /// То же, что `_work` в инструменте.
-fn work(work: &Work, device: &Device) -> Option<String> {
-    Some(match (work, device) {
+fn work(m: &Building, device: &Device) -> Option<String> {
+    Some(match (&m.work, device) {
+        (Work::Barrel(barrel), _) => format!("{} {}", bits(barrel.water), barrel.open),
+        (Work::Dispenser(dispenser), _) => {
+            let (gift, empty, locked) = (dispenser.gift, dispenser.empty, dispenser.locked);
+            let Item(waits) = dispenser.waits.unwrap_or_default();
+            let flash = bits(dispenser.flash);
+            format!("{gift} {empty} {locked} {waits} {flash}")
+        }
+        (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Oven(oven), _) => {
+            let rows = |stock: &[Stack]| {
+                let rows = stock.iter().map(|s| format!("{}×{}", s.item.0, s.count));
+                rows.collect::<Vec<_>>().join(" ")
+            };
+            let (stock, in_work) = (rows(&oven.stock), rows(&oven.in_work));
+            let (bake, inside) = (oven.bake as u8, oven.inside as u8);
+            let (baking, job) = (oven.job.is_some(), bits(oven.job.unwrap_or(0.0)));
+            format!("{stock}, {in_work}, {bake} {inside}, {baking} {job}")
+        }
+        (Work::Cauldron(cauldron), _) => {
+            let ids = |gifts: &[Item]| gifts.iter().map(|gift| gift.0).collect::<Vec<_>>();
+            let (pot, job) = (ids(&cauldron.pot), bits(cauldron.job.unwrap_or(0.0)));
+            let last = cauldron.last.as_ref();
+            let hits = last.map_or(-1, |last| i32::from(last.hits));
+            let last = last.map_or(Vec::new(), |last| ids(&last.pot));
+            let (brewing, puff) = (cauldron.job.is_some(), bits(cauldron.puff));
+            format!("{pot:?}, {brewing} {job}, {last:?}, {hits}, {puff}")
+        }
+        (Work::Launcher(launcher), _) => bits(launcher.rest).to_string(),
+        (Work::Bud(bud), _) => {
+            let (grow, lead, colors) = (bits(bud.grow), bud.lead(), bud.colors());
+            let (bloom, lit, harvests) = (bud.bloom, bud.lit, bud.harvests);
+            format!("{grow} {bloom} {lit} {lead} {colors} {harvests}")
+        }
+        (Work::Press(press), _) => {
+            let (batch, queued, panels) = (press.batch, press.queued, press.panels);
+            let (job, flash) = (bits(press.job), bits(press.flash));
+            let state = press_state(m.broken, press);
+            format!("{batch} {queued} {job} {panels} {flash} {state}")
+        }
+        (Work::Siren(siren), _) => format!("{} {}", bits(siren.charge), siren.charging),
+        (Work::SporeBed(bed), _) => format!("{} {} {}", bed.tray, bits(bed.grow), bed.lit),
         (Work::Burner(burner), _) => {
             let fuel: Vec<_> = burner.fuel.iter().map(stack).collect();
             let (left, color) = (bits(burner.left), burner.color);

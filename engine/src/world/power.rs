@@ -1,17 +1,21 @@
 //! Постройки, которые светят и кормят лучи: что они делают за шаг игры. Правила — `_process`
 //! их скриптов в scripts/machines.
 
-use super::{clock::STEP, Building, GameWorld};
+use super::{
+    clock::STEP, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven,
+    Press, Siren, SporeBed,
+};
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
     catalog::{
         balance::{
-            ACCUMULATOR_CAP, BUTTON_SECONDS, EMBER_COAL_SECONDS, EMBER_FUEL_MAX, FUEL, LENS_MUL,
-            LENS_RADIUS_BONUS, LENS_WHITE_RADIUS, PHAROS_BLUE_RADIUS, PHAROS_BLUE_STUN_PERIOD,
-            PHAROS_DOME_DOWN, PHAROS_DOME_HP, PHAROS_DOME_RADIUS, PHAROS_GREEN_HEAL,
-            PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS, PHAROS_HP, PHAROS_LURE_HP, PHAROS_RED_PERIOD,
-            PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS, PHAROS_YELLOW_POWER, SIGNAL_LAMP_LIGHT,
-            SIGNAL_LAMP_RADIUS,
+            ACCUMULATOR_CAP, BARREL_CAP, BUTTON_SECONDS, EMBER_COAL_SECONDS, EMBER_FUEL_MAX,
+            FLOWER_LAMP_LIGHT, FLOWER_LAMP_RADIUS, FUEL, LENS_MUL, LENS_RADIUS_BONUS,
+            LENS_WHITE_RADIUS, LIGHT_BUD_LIGHT, LIGHT_BUD_RADIUS, PHAROS_BLUE_RADIUS,
+            PHAROS_BLUE_STUN_PERIOD, PHAROS_DOME_DOWN, PHAROS_DOME_HP, PHAROS_DOME_RADIUS,
+            PHAROS_GREEN_HEAL, PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS, PHAROS_HP, PHAROS_LURE_HP,
+            PHAROS_RED_PERIOD, PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS, PHAROS_YELLOW_POWER,
+            SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
         },
         Item, Machine as Kind, Tile,
     },
@@ -37,9 +41,6 @@ const PLATE_PERIOD: f64 = 0.1;
 const FUEL_MAX: u32 = 12;
 /// Соседи по порядку, в котором у них ищут топливо.
 const SIDES: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
-/// Соседи по ярмарке (`NetCodec.FAIR_FISHER_UID`, `FAIR_TRADER_UID`). Их сундуки кормят
-/// только их горелки, а сундуки игрока — его.
-const YARDS: [i64; 2] = [0x6E42_0000_0000_0001, 0x6E42_0000_0000_0002];
 
 /// Руда, которую белый маяк показывает сквозь породу.
 const ORES: [Tile; 7] = [
@@ -70,6 +71,16 @@ pub enum Work {
     /// Цвет сигнальной лампы.
     Lamp(u8, Option<LightId>),
     Pharos(Pharos),
+    SporeBed(SporeBed),
+    Press(Press),
+    Barrel(Barrel),
+    Bud(Bud),
+    FlowerLamp(FlowerLamp),
+    Dispenser(Dispenser),
+    Launcher(Launcher),
+    Siren(Siren),
+    Oven(Oven),
+    Cauldron(Cauldron),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,7 +135,7 @@ pub struct Pharos {
 }
 
 /// Часы, которые срабатывают раз в `period`.
-fn tick(wait: &mut f64, period: f64) -> bool {
+pub(super) fn tick(wait: &mut f64, period: f64) -> bool {
     *wait -= STEP;
     let due = *wait <= 0.0;
     if due {
@@ -188,7 +199,29 @@ impl Work {
                 frost: saved.float("frost_t", 0.0),
                 light: None,
             }),
+            Kind::SporeBed => Self::SporeBed(SporeBed::read(saved)),
+            Kind::Press => Self::Press(Press::read(saved)),
+            Kind::Barrel => Self::Barrel(Barrel::read(saved)),
+            Kind::LightBud => Self::Bud(Bud::read(saved)),
+            Kind::FlowerLamp => Self::FlowerLamp(FlowerLamp::read(saved)),
+            Kind::Dispenser => Self::Dispenser(Dispenser::read(saved)),
+            Kind::Launcher => Self::Launcher(Launcher::read(saved)),
+            Kind::Siren => Self::Siren(Siren::read(saved)),
+            Kind::Oven => Self::Oven(Oven::read(saved)),
+            Kind::Cauldron => Self::Cauldron(Cauldron::read(saved)),
             _ => Self::Idle,
+        }
+    }
+
+    /// Доля готовности у тех, кто её считает.
+    pub(super) fn progress(&self) -> Option<f64> {
+        match self {
+            Self::SporeBed(bed) => Some(bed.progress()),
+            Self::Press(press) => Some(press.progress()),
+            Self::Bud(bud) => Some(bud.grow),
+            Self::Oven(oven) => oven.progress(),
+            Self::Cauldron(cauldron) => cauldron.progress(),
+            _ => None,
         }
     }
 
@@ -220,12 +253,24 @@ impl Work {
                 file.set("shots", pharos.shots);
                 file.set("frost_t", pharos.frost);
             }
+            Self::SporeBed(bed) => bed.save(file),
+            Self::Press(press) => press.save(file),
+            Self::Barrel(barrel) => file.set("water", barrel.water),
+            Self::Bud(bud) => bud.save(file),
+            Self::FlowerLamp(lamp) => file.set("petal", lamp.petal),
+            Self::Dispenser(dispenser) => {
+                file.set_or_drop("gift", dispenser.gift.then_some(true));
+            }
+            Self::Siren(siren) => siren.save(file),
+            Self::Oven(oven) => oven.save(file),
+            Self::Cauldron(cauldron) => cauldron.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
             | Self::Accumulator
             | Self::Plate(_)
             | Self::Sensor(_)
+            | Self::Launcher(_)
             | Self::Lamp(..) => {}
         }
     }
@@ -235,6 +280,8 @@ impl Work {
         match self {
             Self::Lamp(_, light) => light.take(),
             Self::Pharos(pharos) => pharos.light.take(),
+            Self::Bud(bud) => bud.light.take(),
+            Self::FlowerLamp(lamp) => lamp.light.take(),
             _ => None,
         }
     }
@@ -396,13 +443,13 @@ impl Pharos {
 impl GameWorld {
     /// Работа построек за шаг, по порядку стройки.
     pub(super) fn work(&mut self) {
+        self.events.clear();
         for i in 0..self.buildings.len() {
             let mut work = core::mem::take(&mut self.buildings[i].work);
             if work != Work::Idle {
                 self.buildings[i].work_time += STEP;
             }
             match &mut work {
-                Work::Idle | Work::Lamp(..) => {}
                 Work::Accumulator => self.beams.tune(i, |device| match device {
                     Device::Accumulator(store) => store.advance(STEP),
                     _ => false,
@@ -422,8 +469,12 @@ impl GameWorld {
                     }
                 }
                 Work::Pharos(pharos) => self.run_pharos(i, pharos),
+                Work::Oven(oven) => self.run_oven(i, oven),
+                Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
+                farm => self.run_farm(i, farm),
             }
             self.buildings[i].work = work;
+            self.kindle(i);
         }
         self.beams.notice();
     }
@@ -551,7 +602,7 @@ impl GameWorld {
         }
     }
 
-    /// Лампы и маяки узнают цвет луча сразу после перестроения.
+    /// Лампы, маяки и хозяйство узнают цвет луча сразу после перестроения.
     pub(super) fn receive_light(&mut self) {
         for i in 0..self.buildings.len() {
             let building = &mut self.buildings[i];
@@ -578,35 +629,56 @@ impl GameWorld {
                     pharos.aim = if *lit == RED { PHAROS_RED_PERIOD } else { 0.0 };
                     pharos.settle(&mut building.hp, &mut building.max_hp);
                 }
+                (Work::SporeBed(bed), Device::Wall { lit }) => bed.lit = *lit == WHITE,
+                (Work::Bud(bud), Device::Wall { lit }) => bud.lit = *lit,
+                (Work::Siren(siren), Device::Wall { lit }) => siren.charging = *lit != 0,
                 _ => {}
             }
-            self.sync_searchlight(i);
+            self.kindle(i);
         }
     }
 
-    /// Зажечь прожектор заново: сменилась линза или рубильник.
+    /// Зажечь свет заново: сменилась линза, рубильник или лепесток.
     pub(super) fn relight(&mut self, i: usize) {
         if let Some(light) = self.buildings[i].work.take_light() {
             self.lights.remove(light);
         }
-        self.sync_searchlight(i);
+        self.kindle(i);
     }
 
-    /// Жёлтый маяк — прожектор (`Pharos._sync_light`).
-    fn sync_searchlight(&mut self, i: usize) {
+    /// Зажечь или погасить то, что светит само: прожектор жёлтого маяка, раскрытый цветок и
+    /// фонарик с лепестком.
+    fn kindle(&mut self, i: usize) {
         let Building { work, cell, .. } = &mut self.buildings[i];
-        let Work::Pharos(pharos) = work else { return };
-        let wanted = pharos.color == YELLOW && !pharos.lamp_off;
-        if wanted && pharos.light.is_none() {
-            let lens = if pharos.lens { LENS_MUL } else { 1.0 };
-            let power = PHAROS_YELLOW_POWER * lens;
-            let radius = RADIUS + power * RADIUS_PER_POWER;
-            let light = Light::in_cell(cell.x, cell.y, radius, power);
-            pharos.light = Some(self.lights.add(light));
-        } else if !wanted {
-            if let Some(light) = pharos.light.take() {
-                self.lights.remove(light);
+        let (light, shine) = match work {
+            Work::Pharos(pharos) => {
+                let lens = if pharos.lens { LENS_MUL } else { 1.0 };
+                let power = PHAROS_YELLOW_POWER * lens;
+                let on = pharos.color == YELLOW && !pharos.lamp_off;
+                let shine = (RADIUS + power * RADIUS_PER_POWER, power);
+                (&mut pharos.light, on.then_some(shine))
             }
+            Work::Bud(bud) => {
+                let shine = (LIGHT_BUD_RADIUS * 16.0, LIGHT_BUD_LIGHT);
+                (&mut bud.light, (bud.bloom != 0).then_some(shine))
+            }
+            Work::FlowerLamp(lamp) => {
+                let shine = (FLOWER_LAMP_RADIUS * 16.0, FLOWER_LAMP_LIGHT);
+                (&mut lamp.light, (lamp.petal != 0).then_some(shine))
+            }
+            _ => return,
+        };
+        match shine {
+            Some((radius, power)) if light.is_none() => {
+                let shine = Light::in_cell(cell.x, cell.y, radius, power);
+                *light = Some(self.lights.add(shine));
+            }
+            None => {
+                if let Some(old) = light.take() {
+                    self.lights.remove(old);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -672,7 +744,6 @@ impl GameWorld {
     /// Взять одну вещь из соседнего сундука, если его хозяин не против.
     fn take_beside(&mut self, i: usize, wants: impl Fn(Item) -> bool) -> Stack {
         let Building { cell, builder, .. } = self.buildings[i];
-        let yard = |uid: i64| YARDS.iter().position(|&yard| yard == uid);
         for (dx, dy) in SIDES {
             let beside = Cell {
                 x: cell.x + dx,
@@ -684,7 +755,7 @@ impl GameWorld {
             let Some(chest) = &mut neighbour.chest else {
                 continue;
             };
-            if chest.owner.and_then(yard) != yard(builder) {
+            if !chest.gives_to(builder) {
                 continue;
             }
             let mut slots = chest.slots.iter_mut();
@@ -727,6 +798,7 @@ impl GameWorld {
         match (&self.buildings[i].work, &self.beams.placed()[i].device) {
             (Work::Burner(burner), _) => burner.units() >= FUEL_MAX,
             (Work::Ember(ember), _) => ember.coal >= EMBER_FUEL_MAX,
+            (Work::Barrel(barrel), _) => barrel.buckets() >= BARREL_CAP,
             (_, Device::Accumulator(store)) => store.stored >= ACCUMULATOR_CAP * 0.98,
             _ => {
                 let chest = self.plain_chest(i);
@@ -740,6 +812,7 @@ impl GameWorld {
         match (&self.buildings[i].work, &self.beams.placed()[i].device) {
             (Work::Burner(burner), _) => burner.fuel.is_empty(),
             (Work::Ember(ember), _) => ember.coal == 0,
+            (Work::Barrel(barrel), _) => barrel.buckets() <= 0,
             (_, Device::Accumulator(store)) => store.stored <= ACCUMULATOR_CAP * 0.1,
             _ => {
                 let chest = self.plain_chest(i);

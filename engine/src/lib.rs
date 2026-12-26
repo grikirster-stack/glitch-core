@@ -15,6 +15,7 @@ mod rng;
 pub mod sort;
 
 // Каталог и генерация мира.
+pub mod brew;
 pub mod catalog;
 pub mod lore;
 pub mod terrain;
@@ -45,9 +46,11 @@ pub mod art;
 pub mod canvas;
 pub mod cat;
 pub mod decor;
+pub mod firework;
 pub mod flora;
 pub mod fog;
 pub mod glow;
+pub mod houses;
 pub mod machines;
 pub mod pixels;
 pub mod shades;

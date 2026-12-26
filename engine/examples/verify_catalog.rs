@@ -2,8 +2,10 @@
 //! Строка файла — вопрос и ответ игры через табуляцию. По вопросу Rust строит
 //! такую же строку заново, совпасть должна вся.
 use mur_glitch_core::{
+    brew,
     catalog::{pick_speed, Catalog, Item, ItemSet, Known, Slope, Tile},
     terrain::Biome,
+    world::Bake,
 };
 use std::{collections::BTreeMap, fmt::Write};
 
@@ -26,9 +28,22 @@ fn id(item: Option<Item>) -> u16 {
     item.unwrap_or(Item::NONE).0
 }
 
-fn world(name: &str) -> Catalog {
+/// Выпечка по номерам из файла мира.
+const BAKES: [Bake; 5] = [
+    Bake::Pie,
+    Bake::ApplePie,
+    Bake::Bread,
+    Bake::Cookies,
+    Bake::Pancakes,
+];
+
+fn land(name: &str) -> Biome {
     let biome = Biome::ALL.into_iter().find(|b| b.id() == name);
-    Catalog::new(biome.expect("Незнакомый край"))
+    biome.expect("Незнакомый край")
+}
+
+fn world(name: &str) -> Catalog {
+    Catalog::new(land(name))
 }
 
 fn known(cells: &[&str]) -> Known {
@@ -118,6 +133,32 @@ fn answer(row: &[&str], step: usize) -> String {
             let item = Item(row[7].parse().unwrap());
             world(row[1]).how_to_get(item, &known(&row[1..7]))
         }
+        "bake" => {
+            let bake = BAKES[row[2].parse::<usize>().unwrap()];
+            let parts = bake.parts(land(row[1])).into_iter();
+            let parts = parts.map(|part| {
+                let any: Vec<_> = part.any.iter().map(|item| item.0.to_string()).collect();
+                format!("{}:{}", any.join("|"), part.count)
+            });
+            let parts: Vec<_> = parts.collect();
+            format!("{}\t{}\t{}", bake.item().0, bake.pieces(), parts.join(","))
+        }
+        "paw" => {
+            let item = Item(row[2].parse().unwrap());
+            let bake = Bake::chosen_by(item, land(row[1]));
+            bake.map_or(-1, |bake| bake as i32).to_string()
+        }
+        "brew" => {
+            let biome = land(row[1]);
+            let seed = biome.seed(row[2].parse().unwrap());
+            let ids = |items: &[Item]| {
+                let ids: Vec<_> = items.iter().map(|item| item.0.to_string()).collect();
+                ids.join(",")
+            };
+            let (larder, recipe) = (brew::larder(biome), brew::recipe(seed, biome));
+            let potion = brew::potion(biome).0;
+            format!("{seed}\t{}\t{}\t{potion}", ids(&larder), ids(&recipe))
+        }
         kind => panic!("Незнакомый вопрос {kind}"),
     }
 }
@@ -138,7 +179,7 @@ fn main() {
         let step = counts.entry(row[0]).or_insert(0);
         let question = match row[0] {
             "item" => 2,
-            "tile" | "slope" => 3,
+            "tile" | "slope" | "bake" | "paw" | "brew" => 3,
             "open" => 7,
             _ => 8,
         };

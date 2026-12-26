@@ -15,8 +15,8 @@ use crate::{
 const YELLOW: u8 = RED | GREEN;
 /// Что пропускает стекло, по кругу.
 const FILTERS: [u8; 6] = [RED, GREEN, BLUE, YELLOW, GREEN | BLUE, RED | BLUE];
-/// Докуда достаёт E, пиксели до середины клетки. Чинить можно чуть дальше, а к лежанке надо
-/// подойти вплотную.
+/// Докуда достаёт E, пиксели до середины клетки. Чинить и подбрасывать вещи можно чуть дальше,
+/// а к лежанке надо подойти вплотную.
 const REACH: f64 = 40.0;
 const REPAIR_REACH: f64 = 44.0;
 const BED_REACH: f64 = 26.0;
@@ -34,8 +34,12 @@ pub enum Deed {
     Repair,
     /// Переключить постройку или дать ей то, что в лапе. Если держать пустой лапой — разобрать.
     Use,
-    /// Открыть сундук, лечь спать, собрать волокно. Такую постройку E не разбирает.
+    /// Открыть сундук, лечь спать. Такую постройку E не разбирает.
     Open,
+    /// Забрать волокно с грядки, панели с пресса.
+    Collect,
+    /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк, припас в печку.
+    Load,
     /// Потрясти дерево или собрать то, что созрело.
     Pick,
     /// Разобрать, если держать.
@@ -54,14 +58,30 @@ pub struct Target {
 pub enum Reply {
     /// Дверь открылась или закрылась, постройка переключилась.
     Switched(Cell),
+    /// Постройка ничего не сделала, но расскажет о себе: сколько воды в бочке, как растёт росток.
+    Status(Cell),
     /// В проёме двери стоит герой.
     Blocked(Cell),
-    /// Вещь из лапы ушла в постройку: топливо, линза.
+    /// Вещь из лапы ушла в постройку: топливо, линза, волокно.
     Loaded(Cell),
-    /// Топка полна.
+    /// Забрали готовое.
+    Collected(Stack),
+    /// Сорвали лепестки цветка света. Новый цветок попал в гербарий, и там их теперь столько.
+    Plucked(Item, Option<usize>),
+    /// Цветок на раздатчике повязали или сняли.
+    Tied(bool),
+    /// Топка или печка полна.
     Full(Cell),
-    /// Такое горелка не жжёт.
+    /// Такое горелка не жжёт, а котёл не варит.
     Unfit(Cell),
+    /// Печка взяла припасы. `true` — прежние, ненужные новой выпечке, снова в рюкзаке.
+    Stocked(Cell, bool),
+    /// Припасов в рюкзаке не хватает. Каких, скажет [`GameWorld::oven_lacks`].
+    Lacking(Cell),
+    /// Последний дар из котла снова в рюкзаке.
+    Returned(Item),
+    /// Такой дар в котле уже есть.
+    Repeated(Cell),
     Repaired(Cell),
     Taken(Taken),
     Picked(Picked),
@@ -161,24 +181,35 @@ impl GameWorld {
         if away < REPAIR_REACH && building.mends_with(held) {
             return Some(Deed::Repair);
         }
-        let stocked = |key| building.record.int(key, 0) > 0;
-        let deed = match building.kind {
-            Kind::CatBed if away >= BED_REACH => return None,
-            Kind::CatBed | Kind::Chest | Kind::Neuron | Kind::Screen | Kind::Storage => Deed::Open,
-            Kind::SporeBed if stocked("tray") => Deed::Open,
-            Kind::Press if stocked("out_buf") => Deed::Open,
-            kind if is_waiting(kind) => Deed::Open,
-            Kind::Pharos => match &building.work {
-                Work::Pharos(pharos) if held == Item::LENS && !pharos.lens => Deed::Use,
-                Work::Pharos(pharos) if pharos.color == YELLOW => Deed::Use,
-                _ => return None,
-            },
-            Kind::Collector
-            | Kind::Mixer
-            | Kind::Press
-            | Kind::Prism
-            | Kind::Scoreboard
-            | Kind::SporeBed => return None,
+        let deed = match (building.kind, &building.work) {
+            (Kind::CatBed, _) if away >= BED_REACH => return None,
+            (Kind::CatBed | Kind::Chest | Kind::Neuron | Kind::Screen | Kind::Storage, _) => {
+                Deed::Open
+            }
+            (kind, _) if is_waiting(kind) => Deed::Open,
+            (_, Work::SporeBed(bed)) if bed.tray > 0 => Deed::Collect,
+            (_, Work::Press(press)) if press.panels > 0 && away < REACH => Deed::Collect,
+            (_, Work::Press(press)) if held == Item::SPORE_FIBER && press.room() > 0 => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Ember(_)) if held == Item::COAL && away >= REACH => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.land.biome) > 0 => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Pharos(pharos)) if held == Item::LENS && !pharos.lens => Deed::Use,
+            (_, Work::Pharos(pharos)) if pharos.color == YELLOW => Deed::Use,
+            (
+                Kind::Collector
+                | Kind::Mixer
+                | Kind::Pharos
+                | Kind::Press
+                | Kind::Prism
+                | Kind::Scoreboard
+                | Kind::SporeBed,
+                _,
+            ) => return None,
             _ => Deed::Use,
         };
         (away < REACH).then_some(deed)
@@ -219,7 +250,12 @@ impl GameWorld {
         if throws || turns && (placing || mirror) {
             return None;
         }
-        let acts = |deed: &Deed| matches!(deed, Deed::Door | Deed::Open | Deed::Use);
+        let acts = |deed: &Deed| {
+            matches!(
+                deed,
+                Deed::Door | Deed::Open | Deed::Collect | Deed::Load | Deed::Use
+            )
+        };
         let target = self.target(cell).filter(|target| target.cell == cell);
         if target.is_some_and(|target| acts(&target.deed)) {
             return Some(Tap::Use);
@@ -272,6 +308,10 @@ impl GameWorld {
                 }
                 return None;
             }
+            (Deed::Collect, Some(i)) => {
+                key.used = true;
+                return fresh.then(|| self.collect(i)).flatten();
+            }
             (Deed::Open, Some(i)) => {
                 key.used = true;
                 let chest = self.buildings[i].kind == Kind::Chest;
@@ -288,7 +328,9 @@ impl GameWorld {
         let eager = matches!(kind, Kind::Accumulator | Kind::Burner | Kind::Siren);
         let answers = if eager { last != Some(cell) } else { fresh };
         let mut reply = None;
-        if deed == Deed::Use {
+        if deed == Deed::Load {
+            reply = self.load(i);
+        } else if deed == Deed::Use {
             key.last = eager.then_some(cell);
             reply = answers.then(|| self.operate(i)).flatten();
         }
@@ -318,6 +360,16 @@ impl GameWorld {
         Reply::Switched(cell)
     }
 
+    /// Положить вещь из лапы. Пока E зажата, она кладёт снова, как только появится место.
+    fn load(&mut self, i: usize) -> Option<Reply> {
+        let reply = match self.buildings[i].work {
+            Work::Ember(_) => Some(self.add_coal(i)),
+            Work::Oven(_) => self.load_oven(i),
+            _ => self.load_press(i),
+        };
+        reply.filter(|reply| matches!(reply, Reply::Loaded(_)))
+    }
+
     /// Дать постройке то, что в лапе, или переключить её.
     fn operate(&mut self, i: usize) -> Option<Reply> {
         let Building { kind, cell, .. } = self.buildings[i];
@@ -328,9 +380,14 @@ impl GameWorld {
             Kind::Pharos => return Some(self.tend_lighthouse(i)),
             Kind::Lever => self.flip(i),
             Kind::Button => self.press(i),
-            // Цветок на раздатчик повяжет его система.
-            Kind::Dispenser if held == Item::FLOWER => return Some(Reply::Foreign(cell)),
+            Kind::Dispenser if held == Item::FLOWER => return Some(self.tie_flower(i)),
             Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
+            Kind::Barrel => return Some(self.draw_water(i)),
+            Kind::Siren => return Some(self.sound_siren(i)),
+            Kind::LightBud => return Some(self.pluck(i)),
+            Kind::FlowerLamp => return Some(self.light_lamp(i)),
+            Kind::Oven => return Some(self.stock_oven(i)),
+            Kind::Cauldron => return Some(self.tend_cauldron(i)),
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}
             _ => return Some(Reply::Foreign(cell)),
@@ -380,6 +437,7 @@ impl GameWorld {
         };
         if held.is_empty() {
             burner.enabled = !burner.enabled;
+            self.beams.mark_dirty();
             self.feed(i, Stack::EMPTY);
             return Reply::Switched(cell);
         }
@@ -387,6 +445,9 @@ impl GameWorld {
             return Reply::Unfit(cell);
         }
         let swapped = burner.make_room(held.item);
+        if swapped.is_some() {
+            self.beams.mark_dirty();
+        }
         for &stack in swapped.iter().flatten() {
             let left = self.bag.add(&self.catalog, stack);
             self.spill(left, center((cell.x, cell.y)).offset(0.0, -4.0), false);
@@ -443,7 +504,8 @@ impl GameWorld {
         }
     }
 
-    fn spend(&mut self, count: u32) {
+    /// Потратить столько из лапы.
+    pub(super) fn spend(&mut self, count: u32) {
         let held = self.bag.selected;
         self.bag.slots[held].take(count);
     }

@@ -2,7 +2,10 @@
 //! процессоре: в правилах игры системной libm не пользуемся.
 
 use crate::terrain::wave;
-use core::ops::{Add, Mul, Sub};
+use core::{
+    f64::consts::FRAC_PI_2,
+    ops::{Add, Mul, Sub},
+};
 
 /// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
 /// и округляет, только когда кладёт результат обратно в вектор.
@@ -36,6 +39,16 @@ impl Vec2 {
 
     pub fn distance_to(self, other: Self) -> f64 {
         (other - self).length()
+    }
+
+    /// Точка на доле пути до другой, `Vector2.lerp`.
+    pub fn lerp(self, to: Self, share: f64) -> Self {
+        self + (to - self) * share
+    }
+
+    /// Ближайшая целая точка.
+    pub fn rounded(self) -> Self {
+        Self::new(round(self.x()).into(), round(self.y()).into())
     }
 
     /// Направление длиной в единицу. У нулевого вектора его нет.
@@ -160,6 +173,11 @@ pub fn sin(angle: f64) -> f64 {
     } else {
         wave(angle)
     }
+}
+
+/// Косинус. Последние биты могут не совпасть с `cos()` из Godot: он нужен рисункам.
+pub fn cos(angle: f64) -> f64 {
+    sin(angle + FRAC_PI_2)
 }
 
 /// Положительное число в степени от нуля и выше. Дробная степень — корни из корней.

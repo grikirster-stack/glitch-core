@@ -4,7 +4,7 @@
 //! Звёздочки в стенах и вещи, которые ждут хозяина на сервере, остаются в Godot.
 
 use crate::body::{cell_of, center, Space, Walker, TILE};
-use crate::catalog::{balance::*, Catalog};
+use crate::catalog::{balance::*, Catalog, Item};
 use crate::cells::Cells;
 use crate::hero::{Hero, Traits};
 use crate::inventory::{Inventory, Stack};
@@ -27,8 +27,9 @@ const PULL_TO: f64 = 560.;
 const PULL_RAMP: f64 = 0.3;
 /// Когда снова попробовать, если рюкзак полон.
 const FULL_RETRY: f64 = 1.;
-/// Сколько секунд только что выпавшая вещь не идёт в лапы.
+/// Сколько секунд только что выпавшая вещь не идёт в лапы. Брошенная раздатчиком — чуть меньше.
 const FRESH: f64 = 0.45;
+const LAUNCHED: f64 = 0.3;
 /// Кучек, которые ждут без срока, больше не бывает.
 pub const KEEP_MAX: usize = 240;
 const GRAVITY: f64 = 900.;
@@ -48,6 +49,8 @@ pub struct Drop {
     pub delay: f64,
     /// Её выбросил герой. Пока он не отойдёт, в лапы она не вернётся.
     pub thrown: bool,
+    /// Номер вещи, которую бросила постройка. У остальных 0.
+    number: u32,
     /// Сколько секунд вещь уже летит к герою.
     pull: Option<f64>,
     bob: f32,
@@ -71,6 +74,8 @@ pub struct Drops {
     /// События последнего шага.
     pub events: Vec<Event>,
     rng: Rng,
+    /// Сколько вещей уже бросили постройки.
+    launched: u32,
 }
 
 impl Drops {
@@ -79,6 +84,7 @@ impl Drops {
             list: Vec::new(),
             events: Vec::new(),
             rng: Rng::new(seed),
+            launched: 0,
         }
     }
 
@@ -122,6 +128,30 @@ impl Drops {
             thrown: true,
             ..Drop::new(stack, hero.position.offset(0., -4.))
         });
+    }
+
+    /// Постройка бросает вещь с такой скоростью. Возвращает номер для [`Drops::find`].
+    pub(crate) fn launch(&mut self, stack: Stack, at: Vec2, velocity: Vec2) -> u32 {
+        self.launched += 1;
+        self.list.push(Drop {
+            velocity,
+            delay: LAUNCHED,
+            number: self.launched,
+            ..Drop::new(stack, at)
+        });
+        self.launched
+    }
+
+    /// Вещь с таким номером, если её ещё не подобрали и она не легла в чужую кучку.
+    pub(crate) fn find(&self, number: u32) -> Option<&Drop> {
+        let mut known = self.list.iter();
+        known.find(|drop| drop.number == number && !drop.stack.is_empty())
+    }
+
+    /// Лежит ли кучка таких вещей в клетке, которая подходит.
+    pub(crate) fn lies(&self, item: Item, fits: impl Fn(i32, i32) -> bool) -> bool {
+        let mut piles = self.list.iter().filter(|drop| drop.stack.item == item);
+        piles.any(|drop| drop.pile.is_some_and(|(x, y)| fits(x, y)))
     }
 
     /// Возвращает вещь из сохранения. Лежащая сразу складывается с такой же рядом.

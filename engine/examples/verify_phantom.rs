@@ -32,7 +32,7 @@ fn main() {
     let nights = dump.list("nights");
     let (mut failures, mut frames, mut moves) = (0, 0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
-    let mut omens = [0; 13];
+    let mut omens = [0; 14];
     for (number, night) in nights.iter().enumerate() {
         let file = night.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -102,7 +102,7 @@ fn main() {
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
-    let [steam, arrived, reborn, whisper, buzz, bite, slash, pulse, dug, zap, frost, dispelled, wrecked] =
+    let [steam, arrived, reborn, whisper, buzz, bite, slash, pulse, dug, zap, frost, dispelled, wrecked, _] =
         omens;
     println!(
         "Godot и Rust прожили одинаково {} ночей: кадров {frames}, ходов теней {moves}. Пар из \
@@ -267,5 +267,6 @@ fn place(omen: &Omen) -> usize {
         Omen::Frost { .. } => 10,
         Omen::Dispelled { .. } => 11,
         Omen::Wrecked { .. } => 12,
+        Omen::Blare { .. } => 13,
     }
 }

@@ -57,12 +57,22 @@ fn main() {
                 act(&mut world, action.as_array().unwrap());
             }
             let mut frames = Vec::new();
+            let Some(Variant::PackedFloat64Array(tosses)) = expected.get("tosses") else {
+                panic!("в выгрузке нет выпавших вещей");
+            };
+            let mut tosses = tosses.as_chunks().0.iter();
             for _ in 0..60 {
+                let lying = world.drops.list.len();
                 let start = Instant::now();
                 world.step();
                 lived += start.elapsed();
+                // Раздатчик бросает вещь всегда одинаково, она ждёт меньше остальных.
+                let fresh = world.drops.list.iter_mut().skip(lying);
+                let fresh = fresh.filter(|drop| drop.delay > 0.3);
+                fresh.for_each(|drop| settle(drop, tosses.next()));
                 frames.extend(trace(&world));
             }
+            failures += tosses.count();
             steps += 60;
             let when = format!("{title}, секунда {}", second + 1);
             let mut parts = relive(&world);
