@@ -12,6 +12,8 @@ use alloc::{borrow::ToOwned, string::String, vec::Vec};
 
 /// Котик по рисунку ребёнка: окрас «Пятныш», голова с ушками, рюкзачок.
 const DEFAULT_LOOK: u16 = 0x0240;
+/// Ник нового игрока.
+pub const DEFAULT_NICK: &str = "Игрок";
 const DEFAULT_PORT: u16 = 24642;
 const RECENT_IPS_MAX: usize = 8;
 

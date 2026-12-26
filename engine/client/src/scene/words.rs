@@ -1,4 +1,5 @@
 //! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится.
+pub(super) mod cable;
 mod farm;
 mod kitchen;
 
@@ -7,7 +8,7 @@ use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     catalog::{
         balance::{BLINK_TICKS, DELAY_TICKS, LIGHT_BUD_PETALS, LOGIC_HZ},
-        Machine,
+        Item, Machine,
     },
     paws::Refusal,
     world::{
@@ -157,6 +158,8 @@ pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
 pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
     let kind = |i: usize| world.buildings[i].kind;
     match target.deed {
+        Deed::Grave if has_flower(world) => Some("положить цветок"),
+        Deed::Grave => Some("прочитать"),
         Deed::Open if world.building_at(target.cell).map(kind) == Some(Machine::CatBed) => {
             Some("поспать")
         }
@@ -170,17 +173,33 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 (Deed::Load, Work::Press(_)) => Some("положить волокно"),
                 (Deed::Load, _) => Some("положить"),
                 (_, Work::Oven(_) | Work::Cauldron(_)) => kitchen::deed(world, building),
+                _ if building.kind == Machine::Pylon => cable::deed(world, target.cell),
                 _ => farm::deed(world, i),
             }
         }
-        // У растения свои слова, их знает `plant`.
-        Deed::Pick | Deed::Dismantle => None,
+        // У растения и гондолы свои слова: `plant` и `Scene::cabin_words`.
+        Deed::Pick | Deed::Ride | Deed::Dismantle => None,
     }
 }
+
+/// Цветок в лапе: у могилки его кладут, а не читают надпись.
+pub(super) fn has_flower(world: &GameWorld) -> bool {
+    world.bag.selected_stack().item == Item::FLOWER
+}
+
+/// Могилка в лапах: как её поставить.
+pub(super) const CARRIED: &str = if PHONE {
+    "Коснись земли — поставить могилку"
+} else {
+    "Могилка в лапах: X по земле — поставить"
+};
 
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
+    if world.buildings[i].kind == Machine::Pylon {
+        return cable::status(world, cell);
+    }
     farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
 }
 
@@ -197,7 +216,19 @@ pub(super) fn event(world: &GameWorld, event: FarmEvent) -> Option<String> {
 /// котёл каждый раз говорит следующую строку.
 pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
     let building = |cell| world.building_at(cell).map(|i| &world.buildings[i]);
+    let nick = |grave: usize| &world.graves[grave].nick;
     match reply {
+        // Надпись длинная, вторую половину скажут следом.
+        Reply::Epitaph(i) => world.graves[i].epitaph()[..2].join(". "),
+        Reply::Flowered(i) => format!("Цветок лёг на могилку {}. Мур!", nick(i)),
+        Reply::Overgrown(i) => format!("На могилке {} уже полно цветов", nick(i)),
+        Reply::Lifted(i) if PHONE => {
+            format!("Могилка {} в лапах: коснись земли — поставить", nick(i))
+        }
+        Reply::Lifted(i) => format!("Могилка {} в лапах: X у земли — поставить", nick(i)),
+        Reply::Settled(i) => format!("Могилка {} встала на новое место", nick(i)),
+        Reply::Groundless => "Сюда могилку не поставить: нужна свободная клетка над землёй".into(),
+        Reply::Distant => refusal(Refusal::Far).into(),
         Reply::Switched(cell) => switched(world, cell).unwrap_or_default(),
         Reply::Status(cell) => {
             let story = building(cell).and_then(|building| kitchen::story(world, building, turn));

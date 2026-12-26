@@ -90,9 +90,18 @@ impl Scene {
         if fatigue >= FATIGUE_EXHAUSTED && !self.target().is_some_and(|target| bed(target.cell)) {
             return hint(words::SLEEPY);
         }
+        if let Some((words, is_button)) = self.cabin_words() {
+            return Some((vec![words.to_owned()], is_button));
+        }
+        if self.world.carried_grave().is_some() {
+            return hint(words::CARRIED);
+        }
         let lines = match self.pointed() {
             Some(building) => self.building_words(building),
-            None => self.plant_words().map(|words| vec![words]),
+            None => {
+                let words = self.plant_words().or_else(|| self.grave_words());
+                words.map(|words| vec![words])
+            }
         };
         match lines {
             Some(lines) => Some((lines, true)),
@@ -143,7 +152,22 @@ impl Scene {
         }
     }
 
-    /// Палец на плашке постройки или растения. Остальные подсказки — не кнопки.
+    fn grave_words(&self) -> Option<String> {
+        let target = self.target().filter(|target| target.deed == Deed::Grave)?;
+        let grave = self.world.grave_near(self.world.hero.position)?;
+        let nick = &self.world.graves[grave].nick;
+        if PHONE {
+            return Some(format!("Забрать: могилка {nick}"));
+        }
+        let deed = words::deed(&self.world, target)?;
+        Some(if words::has_flower(&self.world) {
+            format!("Могилка {nick}. E - {deed}")
+        } else {
+            format!("Могилка {nick}. E - {deed}, X - перенести")
+        })
+    }
+
+    /// Палец на плашке постройки, растения или могилки. Остальные подсказки — не кнопки.
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
         let button = self.plate_words().is_some_and(|(_, button)| button);
         let plate = self.plate().filter(|_| button);
@@ -179,7 +203,8 @@ impl Scene {
                 }
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;
-                    (!matches!(place, Place::Machine(_))).then_some("Это пока не работает")
+                    let is_known = matches!(place, Place::Machine(_) | Place::Gondola);
+                    (!is_known).then_some("Это пока не работает")
                 }
                 _ => None,
             });
@@ -196,7 +221,8 @@ impl Scene {
             canvas.fill(all, [r, g, b, (self.flash * 64.) as u8], (0, 0));
         }
         self.draw_dream(canvas);
-        if self.is_up() {
+        // В гондоле лапы заняты.
+        if self.is_up() && self.world.hero.ride.is_none() {
             self.draw_aim(canvas);
             self.draw_target(canvas);
             self.draw_liana_key(canvas);
@@ -256,7 +282,11 @@ impl Scene {
     fn draw_target(&self, canvas: &mut Canvas) {
         let progress = self.world.key.progress();
         let target = self.target().filter(|_| !PHONE);
-        let shown = target.filter(|target| target.deed != Deed::Dismantle || progress > 0.);
+        let shown = target.filter(|target| match target.deed {
+            Deed::Dismantle => progress > 0.,
+            // О гондоле говорит плашка.
+            deed => deed != Deed::Ride,
+        });
         let Some(Target { cell, deed }) = shown else {
             return;
         };
