@@ -2,6 +2,7 @@
 mod farm;
 mod kitchen;
 
+use crate::PHONE;
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     catalog::{
@@ -10,10 +11,29 @@ use mur_glitch_core::{
     },
     paws::Refusal,
     world::{
-        Barren, Deed, Denial, FarmEvent, GameWorld, Picked, Reply, Taken, Target, Tended, Work,
+        Barren, Clock, Deed, Denial, FarmEvent, GameWorld, Picked, Reply, Taken, Target, Tended,
+        Work,
     },
     worldgen::{Cell, PlantKind},
 };
+
+/// Тень гонится за котиком: чем отбиться.
+pub(super) const WARNING: &str = if PHONE {
+    "Тапай по тени - бей её лапой"
+} else {
+    "Тень рядом! ЛКМ по ней - бить лапой"
+};
+
+/// Время суток. Днём его не называем, чтобы не повторять слово «день».
+pub(super) fn hour(clock: &Clock) -> &'static str {
+    match clock.time {
+        _ if clock.is_night() => "ночь",
+        _ if clock.is_dusk() => "сумерки",
+        ..0.3 => "утро",
+        ..0.55 => "",
+        _ => "вечер",
+    }
+}
 
 /// Почему у лап ничего не вышло.
 pub(super) fn refusal(why: Refusal) -> &'static str {

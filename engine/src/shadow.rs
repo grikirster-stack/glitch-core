@@ -91,18 +91,43 @@ fn cast(space: &Space, feet: Vec2, grounded: bool, half: f64) -> Option<Cast> {
 
 /// Рисует тень существа в точках мира. `feet` — низ ступней посередине тела.
 pub fn draw(canvas: &mut Canvas, space: &Space, feet: Vec2, grounded: bool, width: f64) {
+    strips(canvas, space, feet, grounded, width, ALPHA, 2);
+}
+
+/// То же одной полоской и своей силы: такая тень у эха.
+pub fn strip(
+    canvas: &mut Canvas,
+    space: &Space,
+    feet: Vec2,
+    grounded: bool,
+    width: f64,
+    alpha: f32,
+) {
+    strips(canvas, space, feet, grounded, width, alpha, 1);
+}
+
+fn strips(
+    canvas: &mut Canvas,
+    space: &Space,
+    feet: Vec2,
+    grounded: bool,
+    width: f64,
+    alpha: f32,
+    count: usize,
+) {
     let Some(cast) = cast(space, feet, grounded, width * 0.5) else {
         return;
     };
     let fade = |far: f64| far + (1. - far) * cast.strength;
     let color = Rgba {
-        a: (f64::from(ALPHA) * fade(FAR_ALPHA)) as f32,
+        a: (f64::from(alpha) * fade(FAR_ALPHA)) as f32,
         ..Rgba::rgb(0., 0., 0.)
     };
     // Чётная ширина, чтобы полоски оставались симметричными.
     let wide = (f64::from(round(width * fade(FAR_SCALE) * 0.5)) * 2.).max(4.);
     let y = cast.y as f32;
-    for (width, y) in [(wide, y), ((wide - STEP).max(2.), y + 1.)] {
+    let strips = [(wide, y), ((wide - STEP).max(2.), y + 1.)];
+    for (width, y) in strips.into_iter().take(count) {
         let left = (feet.x() - width * 0.5).max(cast.left);
         let right = (feet.x() + width * 0.5).min(cast.right);
         if right - left >= 1. {

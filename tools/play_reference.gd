@@ -32,6 +32,8 @@ var _aim := Vector2.ZERO
 var _drag := Vector2.ZERO
 var _aim_left := 0
 var _works := false
+## Ходов теней с начала выгрузки. По ним стареет то, что они запомнили.
+var _moves := 0
 
 
 func _run() -> void:
@@ -243,21 +245,35 @@ func _play() -> Array:
 	return out
 
 
-## Кадр Godot целиком: сначала физика — котик и вещи, — потом мир. Возвращает вещи, которые
+## Кадр Godot целиком: сначала физика — котик, вещи и тени, — потом мир. Возвращает вещи, которые
 ## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
 	var before: Array = _save._item_nodes()
+	var built: Array = _world.machines.values()
 	_hero._physics_process(FRAME)
-	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
 	for e: Node2D in before:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)
-	for e: Node2D in before:
-		if e.is_queued_for_deletion():
-			e.free()
-	var count := _world.get_child_count()
+	_haunt()
+	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
+	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
+	for node: Node in before + built + get_nodes_in_group("phantom"):
+		if node.is_queued_for_deletion():
+			node.free()
+	var count := current_scene.get_child_count()
 	_frame()
 	return fresh + _fallen(count)
+
+
+## Ход теней, а за ними красных маяков: у маяков приоритет физики ниже.
+func _haunt() -> void:
+	_shades.now_ms = _moves * 1000 / 60
+	_moves += 1
+	for p: Node2D in get_nodes_in_group("phantom"):
+		p._physics_process(FRAME)
+	for m: Node2D in _world.machines.values():
+		if m.kind == "Pharos":
+			m._physics_process(FRAME)
 
 
 ## Рубить растение рядом, иногда уводя с него курсор, или посадить семечко из лапы.

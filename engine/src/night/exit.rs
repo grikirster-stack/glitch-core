@@ -33,6 +33,10 @@ pub struct Ground<'a> {
 impl Ground<'_> {
     /// Ближайшие открытые вентиляции: не вплотную к герою и не за полмира.
     pub fn vents_near(&self, hero: Vec2) -> Vec<Cell> {
+        self.nearest_vents(hero, VENT_SPAWN_COUNT as usize)
+    }
+
+    fn nearest_vents(&self, hero: Vec2, count: usize) -> Vec<Cell> {
         let mut near: Vec<(f64, Cell)> = self
             .vents
             .iter()
@@ -41,7 +45,7 @@ impl Ground<'_> {
             .filter(|(gap, _)| (VENT_SPAWN_MIN_PX..=VENT_SPAWN_MAX_PX).contains(gap))
             .collect();
         sort_custom(&mut near, |a, b| a.0 < b.0);
-        near.truncate(VENT_SPAWN_COUNT as usize);
+        near.truncate(count);
         near.into_iter().map(|(_, vent)| vent).collect()
     }
 
@@ -148,6 +152,59 @@ impl Ground<'_> {
     /// Под ногами пол, и до героя есть дорога.
     fn stands(&self, cell: Cell, hero: Cell, reach: Reach) -> bool {
         cell != hero && self.paths.leads(reach, cell) && self.is_solid(cell.x, cell.y + 1)
+    }
+
+    /// Место второго захода: пустая клетка с полом и дорогой, ближняя к `at`. Ищем у восьми
+    /// вентиляций и в шести случайных пещерах.
+    pub(super) fn rebirth(
+        &mut self,
+        rng: &mut Rng,
+        at: Vec2,
+        anchor: Vec2,
+        avoid: Option<Cell>,
+    ) -> Option<Cell> {
+        const VENTS: usize = 8;
+        const CAVES: usize = 6;
+        let goal = cell_at(anchor);
+        let reach = self.paths.flood(goal);
+        let fits =
+            |cell: Cell| self.cells.tile(cell.x, cell.y) == AIR && self.stands(cell, goal, reach);
+        let vents = self.nearest_vents(anchor, VENTS).into_iter();
+        let mut places: Vec<Cell> = vents
+            .filter_map(|vent| {
+                let mut near: Vec<_> = (0..4)
+                    .flat_map(|dy| (-2..3).map(move |dx| (dx, dy)))
+                    .collect();
+                sort_custom(&mut near, |a: &(i32, i32), b| {
+                    a.0.abs() + a.1 < b.0.abs() + b.1
+                });
+                let near = near.into_iter().map(|(dx, dy)| Cell {
+                    x: vent.x + dx,
+                    y: vent.y - dy,
+                });
+                near.into_iter().find(|&cell| fits(cell))
+            })
+            .collect();
+        for _ in 0..CAVES {
+            let Some(cave) = self.cave(rng, anchor) else {
+                break;
+            };
+            if fits(cave) {
+                places.push(cave);
+            }
+        }
+        let nearest = |places: &mut dyn Iterator<Item = Cell>| {
+            let mut best = (f64::INFINITY, None);
+            for cell in places {
+                let gap = distance(center(cell), at);
+                if gap < best.0 {
+                    best = (gap, Some(cell));
+                }
+            }
+            best.1
+        };
+        let fresh = places.iter().copied().filter(|&cell| Some(cell) != avoid);
+        nearest(&mut fresh.into_iter()).or_else(|| nearest(&mut places.iter().copied()))
     }
 
     /// Пол пещеры не слишком близко к герою.

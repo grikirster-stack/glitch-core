@@ -22,6 +22,8 @@ const PLACE_GAP: f64 = 0.16;
 const SOFTEST: f64 = 0.15;
 /// Удар слышно через каждую такую долю раскопанной клетки.
 const STRIKE: f64 = 0.35;
+/// Копка шумит сильнее бега.
+const DIG_NOISE: f64 = 46.;
 /// Вода, вылитая на лаву, ложится сверху, если лавы над клеткой не больше.
 const LAVA_DEPTH: usize = 8;
 /// На столько клеток выше полного пруда ещё находится место для воды.
@@ -249,6 +251,9 @@ impl Paws {
         self.aim = land.dig_target(hero, hands.at);
         if hands.dig {
             self.dig(land, bag, traits, cell, near, dt);
+            if self.aim.is_some() {
+                hero.make_noise(DIG_NOISE);
+            }
         } else {
             self.progress = 0.;
             self.target = None;
@@ -296,6 +301,13 @@ impl Paws {
         self.events.clear();
         self.aim = land.dig_target(hero, at);
         self.progress = done;
+        self.digging = true;
+    }
+
+    /// Лапы бьют врага. Клетка под ним копаться не начнёт, а начатая подождёт.
+    pub fn strike(&mut self, land: &Land, hero: &Hero, at: Vec2) {
+        self.events.clear();
+        self.aim = land.dig_target(hero, at);
         self.digging = true;
     }
 

@@ -80,3 +80,26 @@ fn one_flood_answers_for_every_cell() {
     assert_eq!(found, flooded);
     assert!(found.contains(&true) && found.contains(&false));
 }
+
+#[test]
+fn the_way_down_does_not_lead_back_up() {
+    // Комната с ямой посередине: слева и справа от неё полки.
+    let mut paths = room(9, 5);
+    for x in [0, 1, 2, 6, 7, 8] {
+        for y in 2..5 {
+            paths.set_tile(10 + x, 10 + y, STONE);
+        }
+    }
+    let cell = |x: i32, y: i32| Cell {
+        x: 10 + x,
+        y: 10 + y,
+    };
+    let (shelf, pit) = (cell(1, 1), cell(4, 4));
+    let reach = paths.flood_downhill(pit);
+    assert!(paths.leads(reach, shelf) && paths.leads(reach, cell(8, 0)));
+    let reach = paths.flood_downhill(shelf);
+    assert!(paths.leads(reach, cell(7, 1)), "над ямой дорога ровная");
+    assert!(!paths.leads(reach, pit) && !paths.leads(reach, cell(4, 2)));
+    let reach = paths.flood(shelf);
+    assert!(paths.leads(reach, pit), "а просто дорога есть");
+}

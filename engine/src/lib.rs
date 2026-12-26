@@ -53,8 +53,10 @@ pub mod glow;
 pub mod houses;
 pub mod machines;
 pub mod pixels;
+pub mod shades;
 pub mod shadow;
 pub mod sky;
+pub mod sparks;
 pub mod view;
 
 // Миры и профиль из версии на Godot.

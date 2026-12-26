@@ -57,23 +57,23 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
-/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, шум, подарки рассвета.
+/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, подарки рассвета. Список
+/// шлюзов не читает и сама игра.
 const WAITING: [&str; 11] = [
     ".game.stats_mined",
     ".game.stats_ore",
     ".game.objective_stage",
     ".game.nights_survived",
     ".player.fatigue",
-    ".player.noise",
+    ".world.airlocks",
     ".player.gift",
     ".player.gift_dawns",
     ".player.gift_clock",
     ".player.gift_at",
     ".player.perk_until",
 ];
-/// То же у построек: счётчики маяка, которые никто не читает, и часы его красного и синего
-/// цвета.
-const MACHINES: [&str; 5] = [".shots", ".heals", ".revealed", ".cooldown", ".frost_t"];
+/// То же у построек: счётчики маяка, которые никто не читает.
+const MACHINES: [&str; 2] = [".heals", ".revealed"];
 
 /// Поле, которое в двух файлах разное. `None` — его там нет.
 struct Gap<'a> {
