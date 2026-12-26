@@ -13,6 +13,7 @@ mod dawn;
 mod explore;
 mod farm;
 mod garden;
+mod ground;
 mod kitchen;
 mod plant;
 mod power;
@@ -51,9 +52,9 @@ use crate::{
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
-    flora,
     godot::Variant,
     hero::{Hero, Keys, Traits, MAX_AIR},
+    houses::Ledges,
     inventory::{Inventory, Stack},
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
@@ -62,7 +63,7 @@ use crate::{
     rng::Rng,
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
-    worldgen::{yard, Cell, Place, PlantKind, Terminal, World},
+    worldgen::{Cell, Place, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
 
@@ -176,6 +177,8 @@ pub struct GameWorld {
     scout: explore::Scout,
     /// На последнем шаге карта открылась с макушки Большого дерева.
     pub vista: bool,
+    /// Уступы домов, по которым лазает котик.
+    ledges: Vec<Ledges>,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Что постройки сделали сами на последнем шаге.
@@ -402,6 +405,7 @@ impl GameWorld {
             spawn,
             catalog,
             home: land.seed,
+            ledges: Ledges::of(&land),
             land,
             cells,
             buildings,
@@ -463,35 +467,11 @@ impl GameWorld {
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
     }
 
-    /// Стоит ли над лагерем Большое дерево.
-    pub fn yard_stands(&self) -> bool {
-        yard::stands(self.land.camp, self.land.biome, |x, y| {
-            self.cells.tile(x, y)
-        })
-    }
-
-    /// Видимые куски лианы по её номеру: сдвиг от верха и длина (`World.liana_runs`). Без своего
-    /// дерева лианы нет. Последняя в списке висит у ствола Большого дерева.
-    pub fn liana_runs(&self, number: usize) -> Vec<(i32, i32)> {
-        let liana = &self.land.lianas[number];
-        let held = match liana.anchor {
-            Some(tree) => self.plants[tree].alive,
-            None => number + 1 < self.land.lianas.len() || self.yard_stands(),
-        };
-        if held {
-            flora::runs(&self.cells, liana)
-        } else {
-            Vec::new()
-        }
-    }
-
     /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему,
     /// потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
         (self.denied, self.taken, self.tended) = (None, None, None);
-        self.with_land(|land, hero, _, _, traits| {
-            hero.step(&land.space(), land.built, traits, input.keys, STEP);
-        });
+        self.walk(input.keys);
         let lying = self.drops.list.len();
         if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {

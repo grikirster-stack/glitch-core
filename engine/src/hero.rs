@@ -1,8 +1,17 @@
 //! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
 //! (_physics_process и _integrate из scripts/entities/player.gd).
 //!
-//! Здесь тело и здоровье. Уступы домов, лианы, крылья, лыжи и превращения
-//! от зелий остаются в Godot.
+//! Здесь тело и здоровье, а уступы домов и лианы — в [`ledges`] и [`liana`]. Крылья, лыжи
+//! и превращения от зелий остаются в Godot.
+
+mod ground;
+mod ledges;
+mod liana;
+
+pub use ground::Ground;
+pub use ledges::Footing;
+
+use ledges::Climber;
 
 use crate::body::{Space, Walker, TILE};
 use crate::catalog::{balance::*, Tile};
@@ -19,7 +28,7 @@ pub const MAX_AIR: f64 = 10.;
 const ACCEL: f64 = 1500.;
 const FRICTION: f64 = 1900.;
 const JUMP: f64 = 305.;
-/// Подъём по стене на присосках. Закопался глубже прыжка — вылезешь сам.
+/// Подъём по стене на присосках и по лиане. Закопался глубже прыжка — вылезешь сам.
 const CLIMB_SPEED: f64 = 84.;
 const GRAVITY: f64 = 900.;
 const MAX_FALL: f64 = 520.;
@@ -134,8 +143,11 @@ pub struct Hero {
     pub position: Vec2,
     pub velocity: Vec2,
     pub on_ground: bool,
-    /// Лезет по стене.
+    /// Лезет по стене или держится за лиану.
     pub climbing: bool,
+    pub on_liana: bool,
+    /// Уступ дома под лапами.
+    pub ledge: Option<Footing>,
     /// Куда смотрит: 1 — вправо, −1 — влево.
     pub facing: i32,
     pub hp: f64,
@@ -150,6 +162,8 @@ pub struct Hero {
     coyote: f64,
     jump_buffer: f64,
     jump_held: bool,
+    space_held: bool,
+    climber: Climber,
     /// Отлетел от резиновой стены и ещё не слушается руля.
     wall_fly: f64,
     wall_side: i32,
@@ -169,6 +183,8 @@ impl Hero {
             velocity: Vec2::default(),
             on_ground: false,
             climbing: false,
+            on_liana: false,
+            ledge: None,
             facing: 1,
             hp: MAX_HP,
             air: MAX_AIR,
@@ -179,6 +195,8 @@ impl Hero {
             coyote: 0.,
             jump_buffer: 0.,
             jump_held: false,
+            space_held: false,
+            climber: Climber::new(),
             wall_fly: 0.,
             wall_side: 0,
             wall_pause: 0.,
@@ -211,12 +229,11 @@ impl Hero {
         x < corner.x + side && corner.x < x + SIZE.x && y < corner.y + side && corner.y < y + SIZE.y
     }
 
-    /// Один шаг игры длиной dt секунд. occupied отвечает, стоит ли в клетке постройка:
-    /// ходить она не мешает, но выбраться из блоков в неё нельзя.
+    /// Один шаг игры длиной dt секунд. ground отвечает за постройки, лианы и уступы домов.
     pub fn step(
         &mut self,
         space: &Space,
-        occupied: impl Fn(i32, i32) -> bool,
+        ground: &impl Ground,
         traits: &Traits,
         keys: Keys,
         dt: f64,
@@ -232,17 +249,18 @@ impl Hero {
             self.regen = 0.;
             self.hp = (self.hp + 6.).min(traits.max_hp);
         }
-        self.walk(space, traits, keys, dt);
-        self.dig_out(space, occupied, dt);
+        self.walk(space, ground, traits, keys, dt);
+        self.dig_out(space, ground, dt);
         self.breathe(space, traits, dt);
         self.fall(space, traits);
         self.touch_lava(space, traits, dt);
     }
 
-    fn walk(&mut self, space: &Space, traits: &Traits, keys: Keys, dt: f64) {
+    fn walk(&mut self, space: &Space, ground: &impl Ground, traits: &Traits, keys: Keys, dt: f64) {
         let held = keys.jump || keys.up;
         let fresh = held && !self.jump_held;
         self.jump_held = held;
+        let leap = !core::mem::replace(&mut self.space_held, keys.jump) && keys.jump;
         if fresh {
             self.jump_buffer = JUMP_BUFFER;
         }
@@ -283,8 +301,12 @@ impl Hero {
             self.jump_buffer = 0.;
         }
 
+        let hangs = self.grab_liana(space, ground, keys, leap);
         let mut down = self.velocity.y();
-        if swimming {
+        if hangs {
+            self.climb_liana(space, ground, keys, dt);
+            down = self.velocity.y();
+        } else if swimming {
             down = self.swim(space, traits, held, fresh, keys.down, dt);
         } else if in_lava {
             // Лава вязкая: в ней медленно тонешь, а выбираешься прыжком.
@@ -300,13 +322,15 @@ impl Hero {
         self.velocity.y = down as f32;
 
         // Присоски: в воздухе у стены с зажатым прыжком лезем вверх.
-        self.climbing =
-            !swimming && !self.on_ground && held && way != 0 && self.touches_wall(space, way);
-        if self.climbing {
+        let is_free = !hangs && !swimming && !self.on_ground;
+        let on_wall = is_free && held && way != 0 && self.touches_wall(space, way);
+        if on_wall {
             self.velocity.y = self.velocity.y().min(-CLIMB_SPEED) as f32;
         }
+        self.climbing = hangs || on_wall;
 
-        self.advance(space, traits, keys.down, held, jumped, dt);
+        self.drop_from_ledge(keys.down, jumped, dt);
+        self.advance(space, ground, traits, keys, jumped, dt);
 
         self.coyote = if self.on_ground {
             COYOTE_TIME
@@ -330,6 +354,12 @@ impl Hero {
         let sprint = sprint && !traits.exhausted;
         let tired = if traits.exhausted { FATIGUE_SLOW } else { 1. };
         let mut target = if sprint { SPRINT_SPEED } else { SPEED } * tired * traits.speed;
+        if let Some(slope) = self.ledge.and_then(|ledge| ledge.slope) {
+            // На скате крыши скорость — вдоль ската: по крутому медленнее.
+            if self.on_ground {
+                target /= sqrt(1. + slope * slope);
+            }
+        }
         if swimming {
             target *= (SWIM_SPEED_K * traits.swim).min(1.);
         }
@@ -353,14 +383,17 @@ impl Hero {
     fn advance(
         &mut self,
         space: &Space,
+        ground: &impl Ground,
         traits: &Traits,
-        soft: bool,
-        held: bool,
+        keys: Keys,
         jumped: bool,
         dt: f64,
     ) {
+        let (soft, held) = (keys.down, keys.jump || keys.up);
         let motion = self.velocity * dt;
-        let moved = space.move_hero(self.position, motion, SIZE, self.on_ground && !jumped);
+        let mut moved = space.move_hero(self.position, motion, SIZE, self.on_ground && !jumped);
+        let up = keys.up && self.stun <= 0.;
+        let ledge = self.land_on_ledge(space, ground.ledges(), motion, &mut moved, up);
         self.position = moved.position;
         let impact = self.velocity.y();
         if moved.hit_y {
@@ -385,6 +418,7 @@ impl Hero {
         } else if impact > 0. && self.on_ground && !soft {
             self.bounce_up(space, traits, impact, held);
         }
+        self.stand_on(ledge);
     }
 
     fn feet(&self, dx: f64) -> Vec2 {
@@ -474,7 +508,7 @@ impl Hero {
     /// Скорость прыжка на ступеньку перед носом. 0 — прыгать незачем или опасно.
     fn hop_speed(&self, space: &Space, traits: &Traits, way: i32) -> f64 {
         use crate::body::SLOPE_STEP;
-        if !traits.auto_step || !self.on_ground || way == 0 {
+        if !traits.auto_step || !self.on_ground || self.on_liana || way == 0 {
             return 0.;
         }
         // Меряем телом: на горку и полублок котик шагает сам, прыгать незачем.
@@ -574,7 +608,7 @@ impl Hero {
     }
 
     /// Героя засыпало или застроило — через полторы секунды он окажется рядом.
-    fn dig_out(&mut self, space: &Space, occupied: impl Fn(i32, i32) -> bool, dt: f64) {
+    fn dig_out(&mut self, space: &Space, ground: &impl Ground, dt: f64) {
         self.buried_check -= dt;
         if self.buried_check > 0. {
             return;
@@ -588,7 +622,8 @@ impl Hero {
         self.buried += BURIED_CHECK;
         if self.buried >= BURIED_WAIT {
             self.buried = 0.;
-            if let Some(spot) = space.free_spot(self.position, SIZE, BURIED_RADIUS, occupied) {
+            let built = |x, y| ground.is_built(x, y);
+            if let Some(spot) = space.free_spot(self.position, SIZE, BURIED_RADIUS, built) {
                 self.position = spot;
                 self.velocity = Vec2::default();
                 self.fall_from = None;
