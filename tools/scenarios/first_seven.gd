@@ -18,6 +18,9 @@ var _was: Array = []
 var _marks: LetterMarks = null
 
 
+const OUR_WORLDS: Array[String] = ["murgrad", "kosmosklon", "rubber_forest", "clockwork_yard"]
+
+
 func run() -> void:
 	_slot0 = Save.slot
 	Save.slot = SLOT
@@ -50,6 +53,10 @@ func run() -> void:
 		ok("%s: семёрка и дневник те же, записка тоже" % Biomes.name_of(b), _seven() == _was
 				and Lore.read(String(Tech.fragments[0])) == note)
 		_check_ruins(b)
+		if land < 2:
+			var way: String = Tr.shown(Game.village_hint_text(player.global_position))
+			ok("%s: %s" % [Biomes.name_of(b), "первый чужой край — Мурград прилетел следом" if land == 0
+					else "дальше об этом не повторяют"], way.contains("прилетел следом") == (land == 0) and way.length() <= 140, way)
 		if land == 0:
 			await _read_by_hand()
 			await _check_save(v)
@@ -130,6 +137,16 @@ func _check_names() -> void:
 		if own.count(n) > 1 or (Farm.NAMES as Array).has(n):
 			same.append(n)
 	ok("у соседа, соперников, хранителей наших миров и котят имена тоже свои", same.is_empty(), str(same))
+	# Наши миры не стучат: имя у них уже есть, и дал его хранитель. Об этом — последняя строка приветствия.
+	var silent: Array = []
+	for file in OUR_WORLDS:
+		var pack: Dictionary = WorldPack.parse(WorldPack.read_file("res://worlds/%s.json" % file)).get("pack", {})
+		var keeper: String = String((pack.get("keeper", {}) as Dictionary).get("name", ""))
+		var intro: Array = (pack.get("lore", {}) as Dictionary).get("intro", [])
+		var last: String = String(intro[-1]) if not intro.is_empty() else ""
+		if keeper == "" or not last.contains("стучал") or not last.contains("%s отозвался" % keeper):
+			silent.append("%s: %s" % [file, last])
+	ok("приветствие наших миров говорит, кто отозвался на стук и дал миру имя", silent.is_empty(), " | ".join(PackedStringArray(silent)))
 
 
 ## Мастерские края: роли, места и тайники — как у лора, собранного от сида края целиком (так было до

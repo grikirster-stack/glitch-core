@@ -1126,6 +1126,15 @@ msgid "Мур! По ночам к телескопу лезут тени. Соб
 msgstr "Mrr! À noite, as sombras sobem até o telescópio. Construa um cadeado de código na entrada do observatório: uma porta de raio que só abre quando duas alavancas estão ligadas. O projeto está no caderno de projetos (J → “Caderno de projetos”). Quando estiver pronto, abra a porta com o seu código e me chame!"
 
 #: scripts/autoload/game.gd
+msgid "Мурград прилетел следом — вон его домики!"
+msgstr "Murgrad voou até aqui atrás de você: olhe, ali estão as casinhas!"
+
+#. первый полёт: вся деревня Мурград прилетела за котиком; %s — дорога к ней: «Котики Мурграда ждут тебя: иди …»
+#: scripts/autoload/game.gd
+msgid "Мурград прилетел следом! %s"
+msgstr "Murgrad voou até aqui atrás de você! %s"
+
+#: scripts/autoload/game.gd
 msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
 msgstr "Miau! Fazendo uma poção? Sei com certeza um presente da receita da nossa terra: %s. O caldeirão vai dizer o resto: conte as faíscas em cima dele!"
 
@@ -29761,6 +29770,10 @@ msgstr "Este é o pátio do Parafuso. Os gatinhos de corda, ele mesmo montou."
 msgid "Это не моя деталь. Уберу в сундук."
 msgstr "Esta peça não é minha. Vou guardar no baú."
 
+#: worlds/clockwork_yard.json
+msgid "Этот двор когда-то стучал, как часы. Винтик отозвался и дал ему имя."
+msgstr "Este pátio batia feito um relógio. O Parafuso respondeu e deu um nome a ele."
+
 #: worlds/keeper_glade.json
 #: worlds/rubber_forest.json
 msgid "Батут"
@@ -29974,6 +29987,10 @@ msgstr "Perto da chegada continua brilhando uma máscara feita de vidro rosa e r
 msgid "Четыре трамплина"
 msgstr "Quatro rampas"
 
+#: worlds/kosmosklon.json
+msgid "Эта гора когда-то стучала подо льдом. Иней отозвался и дал ей имя."
+msgstr "Esta montanha batia por baixo do gelo. O Geadinho respondeu e deu um nome a ela."
+
 #: worlds/murgrad.json
 msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, olha o que eu estou aprontando! Estou construindo."
@@ -30063,6 +30080,10 @@ msgstr "Tem um bloco de outra pessoa no canteiro. Vou guardar no baú — depois
 msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
 msgstr "Esta é Murgrad, o lar da constelação. À direita do acampamento ficam o Sonho, o abrigo e o porto com o gatocóptero."
 
+#: worlds/murgrad.json
+msgid "Этот мир когда-то тоже стучал. Пончик отозвался и дал ему имя."
+msgstr "Este mundo também batia. O Sonho respondeu e deu um nome a ele."
+
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, olha — estou construindo uma coisa nova!"
@@ -30134,6 +30155,10 @@ msgstr "Se você quebrar alguma coisa, o Pula-Pula conserta. O resto da floresta
 #: worlds/rubber_forest.json
 msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
 msgstr "Esta é a floresta do Pula-Pula. O trampolim é de todos: pule o quanto quiser."
+
+#: worlds/rubber_forest.json
+msgid "Этот лес когда-то стучал: тук-тук, бум! Попрыгун отозвался и дал ему имя."
+msgstr "Esta floresta batia: toc-toc, bum! O Pula-Pula respondeu e deu um nome a ela."
 
 #: worlds/star_garden.json
 msgid "Арка-пончик"
