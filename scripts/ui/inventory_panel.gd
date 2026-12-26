@@ -226,6 +226,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = c
+	_signs_off()
 	_cargo_row = false
 	_cargo_sync()
 	watch_finds(p)
@@ -272,6 +273,7 @@ func close() -> void:
 		InvOps.send(NetCodec.InvOp.CLOSE, {"cell": InvOps.cell_of(chest)})
 	visible = false
 	chest = null
+	_signs_off()
 
 
 ## Окно открыли или закрыли: рецепт клавишами не выбран — первое ↓ выберет верхнюю строку.
@@ -523,9 +525,12 @@ func _put_all_rect() -> Rect2:
 ## сундука на ПК и стоя правый конец строки отдан кнопке замочка (_stash_rect).
 func _mark_rect() -> Rect2:
 	var r: Rect2 = _mark_full()   # ниже строки «Груз на склад», если она есть
-	if not r.has_area() or lay() == Lay.WIDE or not _stash_shown():
-		return r
-	return Rect2(r.position, Vector2(r.size.x - _stash_w() - STASH_GAP, r.size.y))
+	if not r.has_area() or _signs_on():
+		return Rect2()   # на этом месте — три значка замка
+	if lay() == Lay.WIDE:
+		return r.grow_individual(-(_lock_w() + STASH_GAP), 0.0, 0.0, 0.0) if _lock_shown() else r
+	var taken: float = (_stash_w() + STASH_GAP if _stash_shown() else 0.0) + (_lock_w() + STASH_GAP if _lock_shown() else 0.0)
+	return Rect2(r.position, Vector2(r.size.x - taken, r.size.y))
 
 
 ## Строка метки базы целиком — до того, как от неё отрезана кнопка замочка.
@@ -635,7 +640,7 @@ func _stash_w() -> float:
 ## Кнопка замочка: на ПК и стоя — правый конец строки метки базы, на телефоне лёжа — квадрат в
 ## шапке левее метки. Пустой прямоугольник — кнопки нет.
 func _stash_rect() -> Rect2:
-	if not _stash_shown():
+	if not _stash_shown() or _signs_on():
 		return Rect2()
 	var r: Rect2 = _mark_full()
 	if not r.has_area():
@@ -644,6 +649,242 @@ func _stash_rect() -> Rect2:
 		return Rect2(r.position - Vector2(STASH_GAP + STASH_W_WIDE, 0.0), Vector2(STASH_W_WIDE, r.size.y))
 	var w: float = _stash_w()
 	return Rect2(Vector2(r.end.x - w, r.position.y), Vector2(w, r.size.y))
+
+
+# ---- Замок со значками (Chest.lock, LockSigns; ADR-018 § 3.5, решение владельца 25.12.2026)
+# Гость перед запертым сундуком видит на месте метки базы три значка и кнопку «Открыть». Хозяину тот же ряд
+# открывает кнопка «Значки».
+
+const LOCK_W_DESK: float = 78.0
+const LOCK_W_TALL: float = 104.0
+const SIGN_GAP: float = 4.0
+
+## Значки, набранные в ряду.
+var _signs: Array = [0, 0, 0]
+## Хозяин открыл ряд, чтобы поставить или сменить значки.
+var _lock_edit: bool = false
+## Гость: номера замков, которые уже не подошли, — пока окно открыто.
+var _sign_no: Dictionary = {}
+## До какого времени (мс) ждёт кнопка «Открыть»: хост пробует значки не чаще NetLapse.TRY_MS.
+var _sign_wait: int = 0
+
+
+func _signs_off() -> void:
+	_signs = [0, 0, 0]
+	_lock_edit = false
+	_sign_no = {}
+	_sign_wait = 0
+
+
+## Сундук под замком, и этому игроку его ещё угадывать.
+func _sign_guest() -> bool:
+	return chest is Chest and is_instance_valid(chest) and (chest as Chest).sign_lock() and _chest_locked()
+
+
+## Ряд значков стоит на месте метки базы.
+func _signs_on() -> bool:
+	return _sign_guest() or (_lock_edit and _lock_shown())
+
+
+## Кнопка «Значки» есть: свой обычный сундук в мире выделенного сервера.
+func _lock_shown() -> bool:
+	return chest is Chest and is_instance_valid(chest) and (chest as Chest).lock_pack(player) == ""
+
+
+func _lock_w() -> float:
+	match lay():
+		Lay.WIDE:
+			return STASH_W_WIDE
+		Lay.TALL:
+			return LOCK_W_TALL
+	return LOCK_W_DESK
+
+
+## Кнопка «Значки»: левее замочка. На телефоне лёжа — квадрат там, где начиналась метка базы.
+func _lock_rect() -> Rect2:
+	if not _lock_shown() or _signs_on():
+		return Rect2()
+	var r: Rect2 = _mark_full()
+	if not r.has_area():
+		return Rect2()
+	if lay() == Lay.WIDE:
+		return Rect2(r.position, Vector2(_lock_w(), r.size.y))
+	var right: float = r.end.x - (_stash_w() + STASH_GAP if _stash_shown() else 0.0)
+	return Rect2(Vector2(right - _lock_w(), r.position.y), Vector2(_lock_w(), r.size.y))
+
+
+## Ряд значков целиком: строка метки базы, а на телефоне лёжа — вместе с квадратом замочка слева от неё.
+func _signs_row() -> Rect2:
+	if not _signs_on():
+		return Rect2()
+	var r: Rect2 = _mark_full()
+	return r.grow_individual(STASH_W_WIDE + STASH_GAP, 0.0, 0.0, 0.0) if r.has_area() and lay() == Lay.WIDE else r
+
+
+func _sign_rect(i: int) -> Rect2:
+	var r: Rect2 = _signs_row()
+	if not r.has_area() or i < 0 or i >= LockSigns.PLACES:
+		return Rect2()
+	var w: float = maxf(34.0, r.size.y)
+	return Rect2(r.position + Vector2(float(i) * (w + SIGN_GAP), 0.0), Vector2(w, r.size.y))
+
+
+## Хозяин передумал: ряд закрыть, замок не трогать.
+func _sign_back_rect() -> Rect2:
+	var r: Rect2 = _signs_row()
+	if not r.has_area() or _sign_guest():
+		return Rect2()
+	var w: float = maxf(26.0, r.size.y)
+	return Rect2(Vector2(r.end.x - w, r.position.y), Vector2(w, r.size.y))
+
+
+## Кнопка ряда: у гостя «Открыть», у хозяина «Запереть» или «Снять».
+func _sign_go_rect() -> Rect2:
+	var r: Rect2 = _signs_row()
+	if not r.has_area():
+		return Rect2()
+	var from: float = _sign_rect(LockSigns.PLACES - 1).end.x + STASH_GAP
+	var to: float = r.end.x if _sign_guest() else _sign_back_rect().position.x - STASH_GAP
+	return Rect2(from, r.position.y, maxf(0.0, to - from), r.size.y)
+
+
+## Номер замка на открытом сундуке, если этот игрок вправе его знать (0 — замка нет или номер неизвестен).
+func _lock_code() -> int:
+	return int(NetLapse.lock_of(chest, player).get("code", 0)) if chest is Chest else 0
+
+
+## Можно ли нажать кнопку ряда: гостю — если такие значки ещё не пробовали и замок уже не щёлкает.
+func _sign_ready() -> bool:
+	return not _sign_guest() or (not _sign_no.has(LockSigns.code_of(_signs)) and Time.get_ticks_msec() >= _sign_wait)
+
+
+func _sign_go_label() -> String:
+	if _sign_guest():
+		return tr("Уже было") if _sign_no.has(LockSigns.code_of(_signs)) else tr("Открыть", "замок сундука")
+	return _btn_label(_sign_go_rect(), tr("Снять замок"), tr("Снять", "замок сундука")) if _lock_code() == LockSigns.code_of(_signs) \
+			else tr("Запереть")
+
+
+func _draw_signs() -> void:
+	for i in LockSigns.PLACES:
+		var r: Rect2 = _sign_rect(i)
+		var mark: int = int(_signs[i])
+		draw_rect(r, Color(0.14, 0.26, 0.34) if r.has_point(mouse_pos) else Color(0.08, 0.10, 0.14))
+		draw_rect(r, Color(LockSigns.COLORS[mark], 0.7), false, 1.0)
+		_draw_sign(mark, r)
+	_button(_sign_go_rect(), _sign_go_label(), _sign_ready())
+	if _sign_back_rect().has_area():
+		_button(_sign_back_rect(), "×", true)
+	if not _sign_ready() and Time.get_ticks_msec() < _sign_wait:
+		queue_redraw()   # кнопка оживёт сама
+
+
+## Значок посередине клетки r, целым увеличением.
+func _draw_sign(mark: int, r: Rect2) -> void:
+	var k: float = maxf(1.0, floorf((minf(r.size.x, r.size.y) - 4.0) / float(LockSigns.SIZE)))
+	var side: float = float(LockSigns.SIZE) * k
+	LockSigns.draw(self, mark, (r.position + (r.size - Vector2(side, side)) * 0.5).round(), k, LockSigns.COLORS[mark])
+
+
+## Кнопка хозяина: замок висит — его три значка, нет — слово «Значки» (на телефоне лёжа три точки).
+func _draw_signs_button(r: Rect2) -> void:
+	var code: int = _lock_code()
+	var hot: bool = r.has_point(mouse_pos)
+	draw_rect(r, C_ASK_ON if code > 0 else (Color(0.14, 0.26, 0.34) if hot else Color(0.11, 0.18, 0.24)))
+	draw_rect(r, Color(Chest.C_STASH, 0.95) if code > 0 else Color(0.45, 0.8, 1.0, 0.7), false, 1.0)
+	var label: String = tr("Значки")
+	if code == 0 and _w(label, UI.FONT["small"]) <= r.size.x - 8.0:
+		var base_y: float = 16.0 if r.size.y < 30.0 else floorf(r.size.y * 0.5 + float(UI.FONT["small"]) * 0.35)
+		_text(r.position + Vector2(4, base_y), label, r.size.x - 8.0, UI.FONT["small"], C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r)
+		return
+	var step: float = float(LockSigns.SIZE) + 2.0
+	var at: Vector2 = (r.get_center() - Vector2(step * 1.5 - 1.0, float(LockSigns.SIZE) * 0.5)).round()
+	for i in LockSigns.PLACES:
+		if code > 0:
+			var mark: int = int(LockSigns.signs_of(code)[i])
+			LockSigns.draw(self, mark, at + Vector2(float(i) * step, 0.0), 1.0, LockSigns.COLORS[mark])
+		else:
+			draw_rect(Rect2(at + Vector2(float(i) * step + 3.0, 3.0), Vector2(5, 5)), Color(0.72, 0.77, 0.86))
+
+
+## Хозяин открыл или закрыл ряд. Замок висит — набраны его значки, нет — первые попавшиеся.
+func toggle_signs() -> void:
+	if not _lock_shown():
+		return
+	_lock_edit = not _lock_edit
+	var code: int = _lock_code()
+	if _lock_edit:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		_signs = LockSigns.signs_of(code if code > 0 else LockSigns.random(rng))
+	Sfx.play("pickup", -16.0, 1.1)
+
+
+## Следующий значок на месте i (back — предыдущий).
+func turn_sign(i: int, back: bool = false) -> void:
+	_signs[i] = posmod(int(_signs[i]) + (-1 if back else 1), LockSigns.SIGNS)
+	Sfx.play("pickup", -18.0, 0.95 + 0.12 * float(int(_signs[i])))
+
+
+## Кнопка ряда. Хост и одиночная игра решают сами, клиент шлёт команду окна (InvOp.NEURON).
+func press_signs() -> void:
+	if not _signs_on() or not _sign_ready():
+		return
+	var box: Chest = chest
+	var code: int = LockSigns.code_of(_signs)
+	if _sign_guest():
+		_sign_wait = Time.get_ticks_msec() + NetLapse.TRY_MS + 100
+		if Net.is_client():
+			InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(box.cell), "act": Chest.ACT_TRY, "arg": code},
+					func(_ok: bool, said: String) -> void: _sign_said(box, code, said))
+			return
+		_sign_said(box, code, box.try_lock(player, code))
+		return
+	var want: int = 0 if code == _lock_code() else code
+	var fine: String = Chest.LOCK_ON if want > 0 else Chest.LOCK_OFF
+	_lock_edit = false
+	if Net.is_client():
+		_row_send(Chest.ACT_LOCK, want, fine)
+		return
+	_row_said(box.set_lock(player, want), fine)
+
+
+## Что вышло из попытки: подошло — сундук открыт, нет — эти значки больше не пробуем.
+func _sign_said(box: Chest, code: int, said: String) -> void:
+	if said == "" or chest != box:
+		return
+	if _row_good(said, Chest.LOCK_WRONG):
+		_sign_no[code] = true
+	var right: bool = _row_good(said, Chest.LOCK_RIGHT)
+	if right:
+		Sfx.play("coin", -8.0)
+	else:
+		Sfx.play("power", -14.0, 0.7)
+	_feedback(Tr.shown(said), C_OK if right else C_WARN)
+	queue_redraw()
+
+
+func _sign_tip(kind: String, i: int) -> Array:
+	var out: Array = []
+	match kind:
+		"sign":
+			out.append(_line(Tr.s(String(LockSigns.NAMES[int(_signs[i])])), C_TEXT))
+			out.append(_line(tr("Нажми — следующий значок"), C_HEAD))
+		"sign_go":
+			if _sign_guest():
+				out.append(_line(Tr.f("Три места, на каждом один из четырёх значков: всего {n} варианта. Ошибка ничего не стоит.",
+						{"n": LockSigns.CODES}), C_TEXT))
+				out.append(_line(Tr.f("Проверено: {n}", {"n": _sign_no.size()}), C_DIM))
+		"lock":
+			var code: int = _lock_code()
+			if code == 0:
+				out.append(_line(tr("Сейчас сундук открыт всем. Поставь три значка — откроет его тот, кто их угадает."), C_TEXT))
+				return out
+			out.append(_line(Tr.f("Замок: {signs}. Скажи эти слова другу — или пусть угадывает.", {"signs": LockSigns.words(code)}), C_TEXT))
+			var who: Array = NetLapse.lock_of(chest, player).get("who", [])
+			if not who.is_empty():
+				out.append(_line(Tr.f("Угадали: {who}. Сменишь значки — угадывать заново.", {"who": ", ".join(who)}), C_WARN))
+	return out
 
 
 # ---- Ящик червя: что носить червю
@@ -738,7 +979,7 @@ func _chest_block_end() -> float:
 	if _row_on() and lay() != Lay.DESK:
 		return _asks_end_y()
 	if lay() == Lay.TALL:
-		return _mark_rect().end.y - _panel_pos().y
+		return _mark_full().end.y - _panel_pos().y
 	return _chest_end_y() + _cargo_h()
 
 
@@ -1030,7 +1271,7 @@ func _inv_y() -> float:
 	if _row_on():
 		return _asks_end_y() + 26.0
 	if chest != null:
-		return _mark_rect().end.y - _panel_pos().y + 30.0
+		return _mark_full().end.y - _panel_pos().y + 30.0
 	return 258.0 - _desk_up()
 
 
@@ -1354,6 +1595,14 @@ func _focus_rect(f: Dictionary) -> Rect2:
 					r = _mark_rect()
 				"stash":
 					r = _stash_rect()
+				"lock":
+					r = _lock_rect()
+				"sign":
+					r = _sign_rect(i)
+				"sign_go":
+					r = _sign_go_rect()
+				"sign_back":
+					r = _sign_back_rect()
 				"cargo":
 					r = _cargo_rect()
 				"ask":
@@ -1373,7 +1622,11 @@ func _focus_targets() -> Array:
 	if chest:
 		for i in Chest.CAP:
 			cand.append({"kind": "chest", "i": i})
-		for kind in ["take_all", "put_all", "cargo", "mark", "stash"]:
+		for kind in ["take_all", "put_all", "cargo", "mark", "lock", "stash"]:
+			cand.append({"kind": kind, "i": 0})
+		for k in LockSigns.PLACES:
+			cand.append({"kind": "sign", "i": k})
+		for kind in ["sign_go", "sign_back"]:
 			cand.append({"kind": kind, "i": 0})
 		for k in WormPets.CARGO.size():
 			cand.append({"kind": "ask", "i": k})
@@ -1790,7 +2043,7 @@ func _mark_shown() -> String:
 		return _btn_label(_mark_rect(), full, tr("Меткой не станет"))
 	if _mark_foreign() and not _mark_here():
 		return _btn_label(_mark_rect(), full, tr("Метку ставит хозяин"))
-	return full
+	return _btn_label(_mark_rect(), full, tr("Метка базы"))
 
 
 ## Подпись label кнопки r — или короткая short, если полная в кнопку не входит: обрезанная с
@@ -1830,6 +2083,9 @@ const CHEST_TAILS: PackedStringArray = [" · пустой можно забра�
 ## Хвосты заголовка сундука с замочком (Chest.stash): что замочек значит — первым, раньше хвоста
 ## про забор.
 const STASH_TAILS: PackedStringArray = [" · с замочком: хозяйство его не трогает", " · с замочком"]   # i18n: таблица
+## Хвосты своего сундука в мире сервера: под замком со значками и без замка.
+const LOCK_TAILS: PackedStringArray = [" · под замком со значками", " · под замком"]   # i18n: таблица
+const OPEN_TAILS: PackedStringArray = [" · открыт всем: поставь значки", " · открыт всем"]   # i18n: таблица
 
 
 ## Заголовок над сеткой сундука. Своему сундуку и ящику червя (не тайнику руины, не
@@ -1843,14 +2099,21 @@ func _chest_caption() -> String:
 			tails = [tr(" · заперт: чужой сундук"), tr(" · заперт")]   # хозяин в мире — сундук всё равно чужой (Ф1)
 		if _neighbour() != null:
 			tails = [tr(" · положить можно, взять — только своё"), tr(" · взять — только своё")]
+		elif _sign_guest():
+			tails = [tr(" · замок: угадай три значка"), tr(" · замок")]
 		for tail in tails:
 			if _w(_chest_title + String(tail), UI.FONT["small"]) <= maxf(300.0, _chest_w()):
 				return _chest_title + String(tail)
 		return _chest_title
+	var hung_tails: PackedStringArray = []
 	if chest is Chest and (chest as Chest).stash:
+		hung_tails = STASH_TAILS
+	elif _lock_shown():
+		hung_tails = LOCK_TAILS if (chest as Chest).sign_lock() else OPEN_TAILS
+	if not hung_tails.is_empty():
 		if _font == null:
 			_font = ThemeDB.fallback_font
-		for tail in STASH_TAILS:
+		for tail in hung_tails:
 			var hung: String = tr(String(tail))
 			if _w(_chest_title + hung, UI.FONT["small"]) <= maxf(300.0, _chest_w()):
 				return _chest_title + hung
@@ -1929,6 +2192,10 @@ func _draw_chest(origin: Vector2) -> void:
 		_draw_cargo(_cargo_rect())
 	if _stash_rect().has_area():
 		_draw_stash(_stash_rect())
+	if _lock_rect().has_area():
+		_draw_signs_button(_lock_rect())
+	if _signs_on():
+		_draw_signs()
 	if UI.touch_on:
 		_button(_move_rect(), tr("переложить"), _quick_latch)
 	if _asks_on():
@@ -2514,7 +2781,8 @@ func _draw_bottom(origin: Vector2) -> void:
 		parts.push_front(tr("сундук соседа: положить можно, взять — только своё"))
 	elif _chest_locked() and held.is_empty():
 		var soon: String = NetLapse.soon_short((chest as Chest).days_to_free())
-		parts.push_front(tr("сундук заперт: положить можно, взять — нет") + ("" if soon == "" else "  ·  " + soon))
+		parts.push_front((tr("угадай три значка — и сундук откроется") if _sign_guest() else tr("сундук заперт: положить можно, взять — нет")) \
+				+ ("" if soon == "" else "  ·  " + soon))
 	# Части по важности: что не влезает целиком — пропускаем, не обрезаем.
 	var line: String = ""
 	for p in parts:
@@ -2683,6 +2951,13 @@ func _hover_target() -> Dictionary:
 			return {"kind": "mark"}
 		if _stash_rect().has_point(p):
 			return {"kind": "stash"}
+		if _lock_rect().has_point(p):
+			return {"kind": "lock"}
+		for k in LockSigns.PLACES:
+			if _sign_rect(k).has_point(p):
+				return {"kind": "sign", "i": k}
+		if _sign_go_rect().has_point(p):
+			return {"kind": "sign_go"}
 		if _cargo_rect().has_point(p):
 			return {"kind": "cargo"}
 		if _move_rect().has_point(p):
@@ -2801,6 +3076,8 @@ func _tooltip_for(t: Dictionary) -> Array:
 			else:
 				out.append(_line(tr("Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."), C_TEXT))
 				out.append(_line(tr("Раздатчик, тележка и горелка вплотную берут, как раньше."), C_DIM))
+		"lock", "sign", "sign_go":
+			out = _sign_tip(String(t["kind"]), int(t.get("i", 0)))
 		"cargo":
 			var list: String = _cargo_list()
 			out.append(_line(Tr.f("Недостающий груз котолёта уедет на склад сам: {list}.", {"list": list}) if list != ""
@@ -3451,6 +3728,22 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 		if _stash_rect().has_point(pos) and not right:
 			_quick_latch = false
 			toggle_stash()
+			queue_redraw()
+			return
+		if (_lock_rect().has_point(pos) or _sign_back_rect().has_point(pos)) and not right:
+			_quick_latch = false
+			toggle_signs()
+			queue_redraw()
+			return
+		for k in LockSigns.PLACES:
+			if _sign_rect(k).has_point(pos):
+				_quick_latch = false
+				turn_sign(k, right)
+				queue_redraw()
+				return
+		if _sign_go_rect().has_point(pos) and not right:
+			_quick_latch = false
+			press_signs()
 			queue_redraw()
 			return
 		if _asks_on() and not right:

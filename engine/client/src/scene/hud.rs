@@ -22,11 +22,11 @@ use mur_glitch_core::{
     world::{Building, Deed, Omen, Pace, Phantom, Target},
 };
 
-const PLATE: u32 = 0x221a20;
-const PLATE_HI: u32 = 0x3a2e34;
+pub(super) const PLATE: u32 = 0x221a20;
+pub(super) const PLATE_HI: u32 = 0x3a2e34;
 pub(super) const LINE: u32 = 0xefe8d8;
 const CHOSEN: u32 = 0xfff1a8;
-const HEALTH: u32 = 0xe8743b;
+pub(super) const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
 pub(super) const DANGER: u32 = 0xf0306a;
@@ -255,6 +255,7 @@ impl Scene {
         }
         self.draw_life(canvas);
         self.draw_day(canvas);
+        super::minimap::draw(canvas, &self.world, &self.minimap, PHONE);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }

@@ -754,7 +754,8 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# Та же команда «клетка, действие, аргумент» — у экрана (знак, точка, цвет), у копилки хозяйства (положил рыбки),
 			# у памятника (отлить ступень, потереть нос),
 			# у проката курорта (занять ничей прокат), у ящика червя (выбрать груз червю и число),
-			# у ящика заказа (образец и число заказа), у сундука (замочек хозяина, Chest.ACT_STASH),
+			# у ящика заказа (образец и число заказа), у сундука (замочек хозяина и замок со значками:
+			# Chest.ACT_STASH, ACT_LOCK, ACT_TRY),
 			# у пульта заводного котика (лента, пуск, стоп) и у верстака и тележки (окно образца,
 			# Workplace.ACT_SAMPLE). Учёба работника (ACT_TEACH) — команда хозяйства из журнала: место
 			# ищется по имени работника, и стоять рядом не надо.
@@ -1036,6 +1037,12 @@ func _open_for(peer: int, c: Chest) -> void:
 	var slots: Array = _chest_slots(c)
 	_sent_hash[c.cell] = _chest_hash(c, slots)
 	Net.send(NetCodec.Msg.CHEST, _chest_payload(c, NetCodec.CHEST_OPEN, slots, peer), peer)
+	NetLapse.publish_friends()   # следом — замок со значками, если этот игрок вправе его знать
+
+
+## Клетка сундука, чьё окно открыто у клиента peer ((−1, −1) — никакого).
+static func open_cell(peer: int) -> Vector2i:
+	return inst._sub_of.get(peer, Vector2i(-1, -1)) if inst != null else Vector2i(-1, -1)
 
 
 func _unsubscribe(peer: int) -> void:

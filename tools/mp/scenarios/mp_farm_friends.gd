@@ -19,7 +19,7 @@ const JOIN_WAIT: float = 100.0
 const VISIT_FLAG: String = "--ff-visit="
 const SHARED: String = "Хозяйство общее с котиком Борис: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
 const UNSHARED: String = "Хозяйство больше не общее с котиком Борис."
-const LOCKED_HERE: String = "Это сундук котика Аня: положить можно, взять — нет."
+const LOCKED_HERE: String = "На сундуке котика Аня замок: угадай три значка — и он откроется."
 const S1: int = 20
 const S2: int = 21
 
@@ -86,6 +86,7 @@ func run_host() -> void:
 		finish()
 		return
 	full.owner_uid = anna
+	full.lock = 30   # замок со значками: без него сундук открыт всем (mp_symbol_lock)
 	full.receive_item(IDs.I.COAL, 5)
 	var dispenser_cell: Vector2i = full_c + Vector2i.UP
 	World.set_tile(dispenser_cell.x, dispenser_cell.y, IDs.T.AIR)
