@@ -7,7 +7,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     machines::{Album, Burner, Clockwork, Lock, Pen},
     skills::Skills,
-    terrain::{Biome, HEIGHT, WIDTH},
+    terrain::{tile, Biome, HEIGHT, WIDTH},
     world::{GameWorld, Player},
     worldgen::{self, World},
 };
@@ -143,4 +143,37 @@ fn a_building_looks_the_way_its_record_says() {
             "{kind:?}"
         );
     }
+}
+
+#[test]
+fn a_rod_leans_to_the_hole_past_the_ice_frozen_to_the_bottom() {
+    let mut world = world(&[("Rod", &[])]);
+    let album = album();
+    let cell = world.buildings[0].cell;
+    // Слева у берега четыре столбца льда до дна, лунка — за ними, на пятой клетке.
+    for reach in 1..=4 {
+        world.set_tile(cell.x - reach, cell.y + 1, tile::ICE);
+        world.set_tile(cell.x - reach, cell.y + 2, tile::STONE);
+    }
+    assert_eq!(
+        drawn(&world, 0, &album),
+        by_hand(&world, 0, |pen| pen.rod(false)),
+        "воды рядом нет"
+    );
+    world.set_tile(cell.x - 5, cell.y + 1, tile::ICE);
+    world.set_tile(cell.x - 5, cell.y + 2, tile::WATER);
+    assert_eq!(
+        drawn(&world, 0, &album),
+        by_hand(&world, 0, |pen| pen.rod(true)),
+        "лунка слева"
+    );
+    // Земля у берега в счёт идёт: за четырьмя клетками земли воды не видно.
+    for reach in 1..=4 {
+        world.set_tile(cell.x - reach, cell.y + 1, tile::STONE);
+    }
+    assert_eq!(
+        drawn(&world, 0, &album),
+        by_hand(&world, 0, |pen| pen.rod(false)),
+        "вода далеко"
+    );
 }
