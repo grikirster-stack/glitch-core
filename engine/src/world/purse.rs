@@ -15,6 +15,8 @@ const QUEST: i32 = 5;
 const QUEST_LAP: i32 = 3;
 /// За кодовый замок звездочёту (`Game.LOCK_QUEST_FISH`).
 const LOCK: i32 = 12;
+/// Под подушкой в каждом домике.
+const SECRET: i32 = 2;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Purse {
@@ -42,6 +44,15 @@ impl Purse {
         if fresh {
             self.paid.insert(key, serial);
             self.earn(count);
+        }
+        fresh
+    }
+
+    /// Рыбки под подушкой этого дома: они там раз на мир. `false` — их уже забрали.
+    pub(super) fn find(&mut self, place: &str) -> bool {
+        let fresh = self.paid.insert(format!("secret_{place}"), 1).is_none();
+        if fresh {
+            self.earn(SECRET);
         }
         fresh
     }

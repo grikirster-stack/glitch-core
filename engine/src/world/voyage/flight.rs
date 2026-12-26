@@ -123,7 +123,7 @@ impl GameWorld {
     /// Шаг отсчёта и полёта.
     pub(super) fn tend_flight(&mut self) {
         if let Some(left) = self.voyage.countdown.take() {
-            if !self.hero.indoors {
+            if !self.is_aboard() {
                 self.voyage.events.push(VoyageEvent::Bailed);
             } else if left - STEP > 0.0 {
                 self.count_down(left - STEP);

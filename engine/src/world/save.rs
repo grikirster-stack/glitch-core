@@ -183,7 +183,9 @@ impl GameWorld {
 
     fn save_hero(&self, mut file: Variant) -> Variant {
         let (hero, bag) = (&self.hero, &self.bag);
-        file.set("pos", hero.position);
+        // Комната домика лежит поверх улицы: там, где в ней стоит котик, бывает и стена соседей.
+        let porch = self.visited().and_then(|_| self.porch());
+        file.set("pos", porch.unwrap_or(hero.position));
         file.set("vel", hero.velocity);
         file.set("on_ground", hero.on_ground);
         file.set("facing", hero.facing);

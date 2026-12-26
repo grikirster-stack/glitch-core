@@ -11,7 +11,7 @@ use crate::{
     keymap::Keymap,
     terrain::Biome,
 };
-use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, collections::BTreeMap, format, string::String, vec::Vec};
 
 /// Котик по рисунку ребёнка: окрас «Пятныш», голова с ушками, рюкзачок.
 const DEFAULT_LOOK: u16 = 0x0240;
@@ -54,7 +54,8 @@ pub struct Profile {
     pub zoom: f64,
 
     pub fish: i64,
-    /// Расписки за рыбок: сколько уже выдала каждая касса каждого мира ([`Purse::paid`]).
+    /// Расписки за рыбок: сколько уже выдала каждая касса каждого мира ([`Purse::paid`]). Сюда же
+    /// ложатся секретики домиков, которые котик нашёл.
     pub paid: BTreeMap<String, i64>,
     /// Уровни навыков, упакованные `Skills.pack`.
     pub skills: i64,
@@ -139,8 +140,9 @@ impl Profile {
             paid: config
                 .values
                 .iter()
-                .filter_map(|(section, key, value)| match value {
-                    Variant::Int(total) if section == "paid" => Some((key.clone(), *total)),
+                .filter_map(|(section, key, value)| match (&**section, value) {
+                    ("paid", Variant::Int(total)) => Some((key.clone(), *total)),
+                    ("secrets", value) if is_true(value) => Some((format!("secret_{key}"), 1)),
                     _ => None,
                 })
                 .collect(),

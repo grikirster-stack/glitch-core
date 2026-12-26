@@ -11,7 +11,7 @@ use crate::{
     math::{cos, floor, round, sin, Vec2},
     pixels::{Grid, Image, Sheet},
     rocket::{BODY, BODY_D, BODY_HI, DOOR, NOSE, RIVET, STRIPE},
-    room::{Fixture, Room},
+    room::{Fixture, Room, Spot, Thing},
     terrain::Biome,
     world::STEP,
 };
@@ -76,15 +76,16 @@ pub struct Flash {
 }
 
 impl Flash {
-    /// `place` — где стоит вещь, от угла комнаты. Бак молчит.
-    pub fn new(thing: Fixture, place: Vec2) -> Option<Self> {
-        let (up, left) = match thing {
+    /// Бак молчит.
+    pub fn new(room: &Room, thing: &Thing) -> Option<Self> {
+        let (up, left) = match thing.kind {
             Fixture::Seat => (12.0, 0.8),
             Fixture::Map => (30.0, 1.0),
             Fixture::Button => (20.0, 0.6),
-            Fixture::Gauge => return None,
+            _ => return None,
         };
-        let at = place.offset(0.0, -up);
+        let at = room.middle(thing).offset(0.0, -up);
+        let thing = thing.kind;
         Some(Self { thing, at, left })
     }
 
@@ -133,10 +134,9 @@ impl Interior {
         for column in WINDOWS {
             window(canvas, (column + 1) * SIDE, dials);
         }
-        for &(thing, column) in self.room.things {
-            let at = (column * SIDE, 0);
-            match thing {
-                Fixture::Seat => {}
+        for thing in &self.room.things {
+            let at = (thing.column * SIDE, 0);
+            match thing.kind {
                 Fixture::Map => map(canvas, (at.0 + 8, -38), dials),
                 Fixture::Gauge => {
                     let full = round(30.0 * dials.fuel.clamp(0.0, 1.0));
@@ -148,6 +148,7 @@ impl Interior {
                     canvas.bars(at, &[(5, -18 - full, 6, full.max(1), color)]);
                 }
                 Fixture::Button => button(canvas, at, dials),
+                _ => {}
             }
         }
         for flash in flashes {
@@ -182,7 +183,7 @@ fn bake(room: &Room) -> Sheet {
                     (4, 4, 8, 1, METAL_D),
                 ];
                 sheet.bars(cell, &grate);
-            } else if room.is_wall(column, row) {
+            } else if room.spot(column, row) == Spot::Wall {
                 let tank = [(0, 0, SIDE, SIDE, BODY_D), (7, 7, 2, 2, RIVET)];
                 sheet.bars(cell, &tank);
             }
@@ -202,8 +203,8 @@ fn bake(room: &Room) -> Sheet {
         (3, -40, 16, 2, BODY_HI),
     ];
     sheet.bars((room.door * SIDE - 3, 0), &door);
-    for &(thing, column) in room.things {
-        furnish(&mut sheet, thing, (column * SIDE, 0));
+    for thing in &room.things {
+        furnish(&mut sheet, thing.kind, (thing.column * SIDE, 0));
     }
     sheet
 }
@@ -240,6 +241,7 @@ fn furnish(sheet: &mut Sheet, thing: Fixture, at: (i32, i32)) {
             let stripes = [0, 4, 8, 12].map(|x| (x, -13, 2, 2, HAZARD));
             sheet.bars(at, &stripes);
         }
+        _ => {}
     }
 }
 

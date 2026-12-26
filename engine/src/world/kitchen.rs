@@ -1,5 +1,7 @@
-//! Кухня: печка и [котёл](cauldron). Правила — scripts/machines/oven.gd и cauldron.gd.
+//! Кухня: печка, [печь пекарни](bakery) и [котёл](cauldron). Правила — scripts/machines/oven.gd и
+//! cauldron.gd.
 
+mod bakery;
 pub(super) mod cauldron;
 
 use super::{Building, GameWorld, Reply, Work, STEP};

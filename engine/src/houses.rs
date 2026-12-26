@@ -15,10 +15,11 @@ mod roof;
 mod snow;
 
 pub use around::{lamp_post, well_lid};
+pub(crate) use front::draw_arch;
 pub(crate) use ledges::height as ledge_height;
 pub use ledges::{Ledge, Ledges};
 pub use live::Moment;
-pub(crate) use look::roofs;
+pub(crate) use look::{roofs, Inside};
 
 use crate::{
     art::{pal::id, variant, Atlas},
@@ -190,7 +191,7 @@ impl Painter<'_> {
 }
 
 /// Брёвна рядами по 8 точек: светлый верх, волокна и сучки, тёмный паз снизу.
-fn logs(tint: Rgba) -> Image {
+pub(crate) fn logs(tint: Rgba) -> Image {
     const WIDTH: i32 = 48;
     let mut image = Image::new(WIDTH, 8);
     let rows = [

@@ -129,7 +129,7 @@ impl Ground for GameWorld {
     }
 
     fn room(&self) -> Option<&Room> {
-        self.room.as_ref()
+        GameWorld::room(self)
     }
 
     fn seat(&self, cabin: i64) -> Option<Vec2> {
