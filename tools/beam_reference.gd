@@ -23,6 +23,8 @@ var _beams: RefCounted
 var _rng := RandomNumberGenerator.new()
 var _corner := Vector2i.ZERO
 var _weak_segments := 0
+## Рисунок лучей: его правила лежат в WorldFX.
+var _fx: Node2D
 
 
 func _initialize() -> void:
@@ -33,6 +35,7 @@ func _run() -> void:
 	# Постройки обращаются к автозагрузкам: в режиме --script они есть только сейчас.
 	_world = root.get_node("World")
 	_machines = load("res://scripts/machines/machine_base.gd")
+	_fx = load("res://scripts/ui/world_fx.gd").new()
 	root.get_node("Game").time_of_day = 0.5
 	var fields: Array = []
 	for seed_value in SEEDS:
@@ -45,11 +48,12 @@ func _run() -> void:
 		printerr("Не удалось создать ", OUTPUT)
 		quit(1)
 		return
-	file.store_buffer(var_to_bytes({"solid": _world._solid_tbl, "fields": fields}))
+	file.store_buffer(var_to_bytes({"solid": _world._solid_tbl, "lanterns": _lanterns(), "fields": fields}))
 	var ok := file.get_error() == OK and _weak_segments == 0
 	file.close()
 	if _weak_segments > 0:
 		printerr("Сила отрезка бывает не единицей: ", _weak_segments)
+	_fx.free()
 	print("Лучи — %d полей по %d шагов в %s" % [fields.size(), STEPS, OUTPUT])
 	quit(0 if ok else 1)
 
@@ -71,6 +75,8 @@ func _field(number: int) -> Dictionary:
 	var rock := PackedInt32Array()
 	for i in _rng.randi_range(0, 90):
 		rock.append_array([_somewhere(), _some_tile()])
+	for i in _rng.randi_range(0, 8):
+		rock.append_array(_garland())
 	for i in range(0, rock.size(), 2):
 		_world.tiles[rock[i]] = rock[i + 1]
 	var placed: Array = []
@@ -78,6 +84,9 @@ func _field(number: int) -> Dictionary:
 		var at := _somewhere()
 		if _world.tiles[at] == IDs.T.AIR and not _world.machines.has(_cell(at)):
 			placed.append(_place(at))
+	for cell in _world.machines:
+		if _rng.randf() < 0.25:
+			rock.append_array(_shut_corner(cell))
 	var steps: Array = []
 	var time := _rng.randf_range(0.0, 500.0)
 	for i in STEPS:
@@ -101,6 +110,30 @@ func _field(number: int) -> Dictionary:
 	return {"rock": rock, "placed": placed, "steps": steps}
 
 
+## Ряд фонариков. Изредка такой длинный, что огоньки бегут по нему не до конца.
+func _garland() -> PackedInt32Array:
+	var start := _cell(_somewhere())
+	var length := _rng.randi_range(1, 16)
+	if _rng.randf() < 0.05:
+		start.x = maxi(start.x - 90, 0)
+		length = 120
+	var row := PackedInt32Array()
+	for x in range(start.x, mini(start.x + length, _world.W)):
+		row.append_array([start.y * _world.W + x, IDs.T.GARLAND])
+	return row
+
+
+## Две стены у угла постройки: наискосок луч к ней не пройдёт.
+func _shut_corner(cell: Vector2i) -> PackedInt32Array:
+	var walls := PackedInt32Array()
+	for side in [Vector2i([-1, 1][_rng.randi_range(0, 1)], 0), Vector2i(0, [-1, 1][_rng.randi_range(0, 1)])]:
+		var wall: Vector2i = cell + side
+		if _world.in_bounds(wall.x, wall.y) and not _world.machines.has(wall):
+			walls.append_array([wall.y * _world.W + wall.x, IDs.T.STONE])
+			_world.tiles[walls[-2]] = IDs.T.STONE
+	return walls
+
+
 func _somewhere() -> int:
 	return (_corner.y + _rng.randi_range(0, SIZE.y - 1)) * _world.W + _corner.x + _rng.randi_range(0, SIZE.x - 1)
 
@@ -111,7 +144,7 @@ func _cell(index: int) -> Vector2i:
 
 func _some_tile() -> int:
 	return [IDs.T.STONE, IDs.T.STONE, IDs.T.GLASS, IDs.T.WATER, IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR_OPEN,
-			IDs.T.DOOR][_rng.randi_range(0, 6)]
+			IDs.T.DOOR, IDs.T.GARLAND, IDs.T.GARLAND][_rng.randi_range(0, 8)]
 
 
 ## Поставить случайную постройку. Возвращает её запись: клетка, вид, положение и настройки.
@@ -249,7 +282,50 @@ func _result(action: Array, time: float) -> Dictionary:
 		if m.kind == "Accumulator":
 			stored.append(m.stored)
 	return {"action": action, "time": time, "changed": _beams.changed, "segments": segments, "breaks": breaks,
-			"light": light, "doors": doors, "open": open, "sources": sources, "states": states, "stored": stored}
+			"light": light, "doors": doors, "open": open, "sources": sources, "states": states, "stored": stored,
+			"lines": _lines(), "garlands": _garlands()}
+
+
+## Нитки в работе: клетка левого фонарика и чем горит каждый.
+func _garlands() -> Array:
+	var out: Array = []
+	for left: Vector2i in _beams.garlands.lines:
+		var lit: PackedByteArray = _beams.garlands.lines[left]["lit"]
+		out.append(PackedInt32Array([left.y * _world.W + left.x]) + PackedInt32Array(Array(lit)))
+	return out
+
+
+## Холст для фонарика: прямоугольники подряд, место и цвет.
+class Rects extends RefCounted:
+	var list := PackedFloat32Array()
+
+	func draw_rect(rect: Rect2, color: Color) -> void:
+		list.append_array([rect.position.x, rect.position.y, rect.size.x, rect.size.y,
+				color.r, color.g, color.b, color.a])
+
+
+## Фонарик в работе, тёмный и всех цветов.
+func _lanterns() -> Array:
+	var garlands: GDScript = load("res://engine/tools/draw_recorder.gd").open("res://scripts/world/garlands.gd")
+	var out: Array = []
+	for light in 8:
+		var canvas := Rects.new()
+		garlands.draw_lantern(canvas, Vector2(48, 32), light)
+		out.append(canvas.list)
+	return out
+
+
+## Линии на экране: луч от и до, потом кресты обрывов — где стоят и куда смотрят.
+func _lines() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for s in _beams.segments:
+		var span: Dictionary = _fx.beam_span(s)
+		out.append_array([span["a"].x, span["a"].y, span["b"].x, span["b"].y])
+	for b in _beams.break_points:
+		var at: Vector2 = _fx.break_mark_at(b["cell"], b["reason"])
+		var face: Vector2 = _fx._break_face(b["cell"])
+		out.append_array([at.x, at.y, face.x, face.y])
+	return out
 
 
 ## Память постройки: что она увидела на прошлом проходе, что на текущем и что решила.

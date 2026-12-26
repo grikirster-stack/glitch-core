@@ -1,9 +1,11 @@
 //! Сверка лучей и логики со свежей выгрузкой tools/beam_reference.gd.
 //! Поля, постройки и действия берутся из файла, итог каждого шага Rust считает сам.
 use mur_glitch_core::{
-    beams::{Beams, Device, Doors, Placed, Signal},
+    beams::{Beams, Cell, Device, Doors, Garland, Placed, Signal},
+    canvas::{Canvas, Draw},
     catalog::Tile,
     godot::Variant,
+    machines::{lantern, rays},
     terrain::{HEIGHT, WIDTH},
 };
 use std::fmt::Debug;
@@ -24,6 +26,7 @@ fn main() {
         .iter()
         .map(|&v| v != 0)
         .collect();
+    check_lanterns(list(&data, "lanterns"));
     let (mut steps, mut segments, mut lit, mut failures) = (0, 0, 0, 0);
     let fields = list(&data, "fields");
     for (number, field) in fields.iter().enumerate() {
@@ -52,6 +55,21 @@ fn main() {
     );
 }
 
+/// Рисунок фонарика — тёмный и всех цветов, в клетке (3, 2).
+fn check_lanterns(godot: &[Variant]) {
+    assert_eq!(godot.len(), 8);
+    for (light, godot) in (0..).zip(godot) {
+        let mut canvas = Canvas::default();
+        lantern(&mut canvas, [3, 2], light);
+        let rust = canvas.list.iter().flat_map(|draw| match draw {
+            Draw::Rect(at, ink) => [at.x, at.y, at.w, at.h, ink.r, ink.g, ink.b, ink.a],
+            other => panic!("Фонарик нарисован не прямоугольниками: {other:?}"),
+        });
+        let rust = Variant::PackedFloat32Array(rust.collect());
+        assert_eq!(*godot, rust, "фонарик цвета {light}");
+    }
+}
+
 fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), String> {
     let mut tiles = vec![0; WIDTH * HEIGHT];
     for rock in ints(field, "rock").chunks(2) {
@@ -69,7 +87,7 @@ fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), Str
         let Some(Variant::Float(time)) = step.get("time") else {
             panic!("шаг без времени")
         };
-        beams.clock(*time);
+        beams.clock(*time, &tiles);
         if beams.is_dirty() {
             beams.rebuild(&tiles, solid);
             for (cell, tile) in doors.update(beams.lit_doors(), &tiles, |_| false) {
@@ -78,6 +96,7 @@ fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), Str
             }
         }
         compare(&beams, &tiles, step)
+            .and_then(|()| compare_lines(&beams, &tiles, solid, step))
             .map_err(|message| format!("шаг {number} {action:?}\n{message}"))?;
         segments += beams.segments().len();
         lit += beams.light().len();
@@ -229,8 +248,87 @@ fn compare(beams: &Beams, tiles: &[u8], step: &Variant) -> Result<(), String> {
         panic!("шаг без запасов")
     };
     same("запас накопителей", expected, &stored)?;
+    let mut garlands: Vec<_> = list(step, "garlands").iter().map(numbers).collect();
+    garlands.sort();
+    let lit = |(&start, garland): (&usize, &Garland)| {
+        let colors = garland.lit().map(i32::from);
+        [start as i32].into_iter().chain(colors).collect()
+    };
+    let rust: Vec<Vec<_>> = beams.garlands().iter().map(lit).collect();
+    same("гирлянды", &garlands, &rust)?;
     let changed = step.get("changed").and_then(Variant::as_int).unwrap();
     same("смен картины", &changed, &beams.changed())
+}
+
+/// Лучи на экране: где начало и конец каждой линии, где крест обрыва и куда он смотрит,
+/// на месте ли фонарики гирлянд.
+fn compare_lines(
+    beams: &Beams,
+    tiles: &[u8],
+    solid: &[bool],
+    step: &Variant,
+) -> Result<(), String> {
+    let is_solid = |[x, y]: Cell| {
+        // За краем мира коренная порода, над миром воздух.
+        let inside = (0..WIDTH as i32).contains(&x) && y < HEIGHT as i32;
+        let tile = |cell: usize| solid[usize::from(tiles[cell])];
+        y >= 0 && (!inside || tile(y as usize * WIDTH + x as usize))
+    };
+    let mut canvas = Canvas::default();
+    let world = [[0, 0], [WIDTH as i32, HEIGHT as i32]];
+    rays(&mut canvas, beams, is_solid, world, 1.);
+    let mut lanterns = Canvas::default();
+    for garland in list(step, "garlands") {
+        let garland = numbers(garland);
+        let [x, y] = [garland[0] % WIDTH as i32, garland[0] / WIDTH as i32];
+        for (x, &light) in (x..).zip(&garland[1..]) {
+            lantern(&mut lanterns, [x, y], light as u8);
+        }
+    }
+    let mut lines = Vec::new();
+    for draw in &canvas.list {
+        match draw {
+            Draw::Line { from, to, .. } => lines.push([from.x, from.y, to.x, to.y]),
+            other => assert!(lanterns.list.contains(other), "Лишнее: {other:?}"),
+        }
+    }
+    let drawn = canvas.list.len() - lines.len();
+    assert_eq!(
+        drawn,
+        lanterns.list.len(),
+        "Фонариков нарисовано не столько"
+    );
+    let (spans, crosses) = lines.split_at(beams.segments().len());
+    let mut rust = spans.concat();
+    for cross in crosses.chunks(2) {
+        // Первый штрих поперёк луча, 10 точек, второй вдоль, 7 точек.
+        let [x0, y0, x1, y1] = cross[1];
+        let face = [(x1 - x0) / 7., (y1 - y0) / 7.];
+        let at = [(x0 + x1) / 2., (y0 + y1) / 2.];
+        let side = [-face[1] * 5., face[0] * 5.];
+        let across = [
+            at[0] - side[0],
+            at[1] - side[1],
+            at[0] + side[0],
+            at[1] + side[1],
+        ];
+        assert_eq!(cross[0], across, "Штрихи креста стоят не поперёк");
+        rust.extend([at[0], at[1], face[0], face[1]]);
+    }
+    let Some(Variant::PackedFloat32Array(godot)) = step.get("lines") else {
+        panic!("шаг без линий")
+    };
+    let mut godot = godot.clone();
+    for cross in godot[spans.len() * 4..].chunks_mut(4) {
+        // Без луча рядом крест стоит по осям мира.
+        if cross[2..] == [0., 0.] {
+            cross[2] = 1.;
+        }
+    }
+    if godot == rust {
+        return Ok(());
+    }
+    Err(format!("  линии\n  Godot {godot:?}\n  Rust  {rust:?}"))
 }
 
 fn stored(placed: &Placed) -> Option<f64> {
