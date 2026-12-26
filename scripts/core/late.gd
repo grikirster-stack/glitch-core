@@ -39,8 +39,15 @@ const CLASSES: Dictionary[String, String] = {
 	"MachineIcons": "res://scripts/ui/machine_icons.gd",
 }
 const GAME_SCENE: String = "res://scenes/main.tscn"
+## Столько кадров в секунду рисует меню, пока игра догружается: на слабой машине рисование
+## отнимает у сборки ядро. Глазу этого хватает: котик дышит, кнопки нажимаются.
+const LOADING_FPS: int = 30
+## А столько — под накидкой «Игра просыпается…»: нажимать там нечего, только точки бегут.
+const COVER_FPS: int = 4
 
 static var stage: Stage = Stage.FULL
+## Предел кадров, который вернём, когда игра догрузится (0 — его не было).
+static var _fps_was: int = 0
 ## Настоящие скрипты автозагрузок из project.godot: имя → путь.
 static var _real: Dictionary[String, String] = {}
 ## Догруженное держим сами: без ссылки движок забыл бы его и собирал бы заново.
@@ -76,24 +83,41 @@ static func warm(tree: SceneTree) -> void:
 	if stage != Stage.LIGHT:
 		return
 	stage = Stage.LOADING
+	_fps_was = Engine.max_fps
+	draw_less(LOADING_FPS)
 	var from: int = Time.get_ticks_msec()
 	# Типы автозагрузок движок берёт из настроек проекта: игра должна собраться с полными.
 	for title in _real:
 		ProjectSettings.set_setting("autoload/" + title, "*" + _real[title])
-	for path in _real.values() + CLASSES.values() + [GAME_SCENE]:
-		var error: Error = ResourceLoader.load_threaded_request(path)
-		while error == OK and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			await tree.process_frame
-		var got: Resource = ResourceLoader.load_threaded_get(path) if error == OK else null
-		if got == null:
-			push_error("Late: не догрузился %s" % path)
-		_kept.append(got)
+	var worker: Thread = Thread.new()
+	worker.start(_load_all)
+	while worker.is_alive():
+		await tree.process_frame
+	worker.wait_to_finish()
 	var loaded: int = Time.get_ticks_msec()
+	Engine.max_fps = _fps_was   # до пробуждения: дальше пределом кадров правит игра (FocusHold)
 	_wake(tree)
 	stage = Stage.AWAKE
 	print("МЕНЮ: игра догружена через %d мс от запуска процесса (сборка рядом с меню — %d мс, пробуждение — %d мс)"
 			% [Time.get_ticks_msec(), loaded - from, Time.get_ticks_msec() - loaded])
 	of("MachineIcons").bake(tree)   # иконки построек — их вид в мире (не в headless)
+
+
+## Рабочий поток собирает всё за один проход: кадров под меню мало, и ждать кадра после каждого
+## файла значило бы терять время. Поток свой, а не из WorkerThreadPool: внутри задания пула
+## load() заводит ещё одно задание, и движок теряет его талон (утечка при выходе).
+static func _load_all() -> void:
+	for path in _real.values() + CLASSES.values() + [GAME_SCENE]:
+		var got: Resource = load(path)
+		if got == null:
+			push_error("Late: не догрузился %s" % path)
+		_kept.append(got)
+
+
+## Рисовать меню реже, пока игра догружается. Более строгий предел не ослабляем.
+static func draw_less(fps: int) -> void:
+	if stage == Stage.LOADING:
+		Engine.max_fps = fps if _fps_was <= 0 else mini(_fps_was, fps)
 
 
 ## Автозагрузки получают полные скрипты и проходят всё, что движок делает с ними при запуске: в
