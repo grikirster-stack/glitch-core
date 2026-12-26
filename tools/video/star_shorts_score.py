@@ -1,10 +1,11 @@
-"""Звук шортсов «Звёздное зёрнышко»: голоса, музыка и шумы шести роликов — свой синтез на numpy.
+"""Звук шортсов «Звёздное зёрнышко»: голоса, музыка и шумы десяти роликов — свой синтез на numpy.
 
     python3 tools/video/star_shorts_score.py paw      # .work/star-shorts/sound/paw.wav и громкость
     python3 tools/video/star_shorts_score.py all
 
 Инструменты, темп 80 уд/мин и тональности — второй и третьей частей (star2_score.py, star3_score.py):
-зал звучит в ре миноре, мир без имён и Мурлуга — в фа мажоре. Реплики встают ровно туда, где их
+зал звучит в ре миноре, мир без имён и Мурлуга — в фа мажоре. Норы первой части — тема Вечных нор
+колокольчиками, пустыня второй — её главы «Колесо», «Смотритель», «Пыхтуны», «Потоп». Реплики встают ровно туда, где их
 произносят губы в записи: секунды берутся из сценария (star_shorts_director.py). Монтаж
 (star_shorts_motion.py) зовёт build(code, секунды).
 """
@@ -38,6 +39,10 @@ CEILING = -1.6                   # dBTP до кодирования: AAC доб�
 SC2.STYLES.update({
     # Лёгкие щипки и колокольчики: дрессировка у бассейна.
     "play": dict(mode="major", pulse=0.0, lead=0.0, bell=0.55, arp=0.9, pad=0.5, drums="tick", vol=0.6),
+    # Глава «Колесо» без нарастания в конце: её обрывает не кульминация, а забастовка.
+    "spin": dict(mode="minor", pulse=1.0, lead=0.0, bell=0.0, arp=0.5, pad=0.5, drums="heart", vol=0.9),
+    # «Потоп» без тарелки в начале: музыка разгоняется вместе с колесом, тарелка — когда разогналась.
+    "rush": dict(mode="major", pulse=1.0, lead=1.0, bell=0.0, arp=0.8, pad=0.8, drums="heart", vol=0.95),
 })
 
 
@@ -668,6 +673,316 @@ def seed():
     return tr
 
 
+# ------------------------------------------------------------------ ПРИЁМЫ ПЕРВОЙ И ВТОРОЙ ЧАСТЕЙ
+def vary(sig, rate):
+    """Плёнка с переменной скоростью: rate — скорость на каждый отсчёт выхода (1 — как записано, 0 — стоит)."""
+    where = np.concatenate([[0.0], np.cumsum(rate[:-1])])
+    return np.interp(where, np.arange(len(sig)), sig, right=0.0)
+
+
+def burrows_air(sec, seed=251):
+    """Вечные норы первой части: гул под камнем и редкие капли где-то в глубине."""
+    out = SC3.wide(lambda s: SC3.edges(SC3.under(SC3.noise(sec, s), 300), 0.05, 0.05), seed, sec) * 0.05
+    rng = np.random.default_rng(seed)
+    at = rng.uniform(0.4, 1.2)
+    while at < sec - 0.3:
+        SC3.put(out, SC3.pan(SC3.drip(rng.uniform(900, 1700), rng.uniform(0.05, 0.1)), rng.uniform(-0.8, 0.8)), at)
+        at += rng.uniform(1.2, 2.6)
+    return SC3.echo(out, "hall", 0.25)
+
+
+def desert_wind(sec, seed=271):
+    """Пустыня второй части: ветер над барханами и шорох песка."""
+    wind = SC3.wide(lambda s: SC3.breeze(sec, s), seed, sec) * 0.4
+    sand = SC3.wide(lambda s: SC3.band(SC3.noise(sec, s), 2500, 7000) * (0.3 + 0.7 * SC3.wander(sec, 0.8, s + 7)), seed + 4, sec)
+    return wind + sand * 0.04
+
+
+def crickets(sec, seed=261, vol=0.03):
+    """Звёздный вечер в пустыне: редкие сверчки вдалеке."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((int((sec + 0.5) * SR), 2))
+    at = rng.uniform(0.2, 0.8)
+    while at < sec - 0.4:
+        f, side = rng.uniform(4200, 5200), rng.uniform(-0.9, 0.9)
+        t = clock(0.045)
+        trill = np.sin(2 * np.pi * f * t) * np.sin(np.pi * t / 0.045) ** 2 * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 220 * t)))
+        for k in range(int(rng.integers(2, 5))):
+            SC3.put(out, SC3.pan(trill * vol, side), at + k * 0.07)
+        at += rng.uniform(0.5, 1.4)
+    return out
+
+
+def stone_snore(vol=0.45, seed=0):
+    """Храп каменного Мурлита: храп спящей звезды на кварту ниже — и гул камня под ним."""
+    sig = resample_poly(snore(1.5, 1.0, seed), 4, 3)
+    return summed(sig, rumble(len(sig) / SR, 0.25, 20 + seed)) * vol
+
+
+def laser(sec, vol=0.025):
+    """Точка от осколка красного кристалла: тонкий звон с дрожью."""
+    t = clock(sec)
+    whine = SC3.glide(3150 + 60 * np.sin(2 * np.pi * 5.5 * t)) * (0.75 + 0.25 * np.sin(2 * np.pi * 31 * t))
+    return SC3.edges(whine, 0.04, 0.06) * vol
+
+
+def wiggle(count, step, vol=0.1):
+    """Котик виляет задом перед прыжком: тики всё выше и громче."""
+    out = np.zeros(int((count * step + 0.3) * SR))
+    for k in range(count):
+        add(out, SC2.sfx_tick(vol * (0.6 + 0.4 * k / max(count - 1, 1)), 1300 + 160 * k), k * step)
+    return out
+
+
+def slap(vol=0.35):
+    """Лапа по морде: один мягкий шлепок."""
+    t = clock(0.12)
+    fur = SC3.under(SC3.noise(0.12, 371), 1400) * np.exp(-t * 45) * 1.6
+    body = SC3.glide(160 * np.exp(-t * 8) + 60) * np.exp(-t * 30) * 0.4
+    return (fur + body) * vol
+
+
+def gulp(vol=0.4):
+    """Проглотил рыбку: «глоть» вниз и пузырёк."""
+    t = clock(0.22)
+    down = SC3.glide(520 * np.exp(-t * 7) + 140) * np.exp(-t * 14)
+    return summed(down, bloop(0, 0.2)) * vol
+
+
+def rainbow(sec, up=True, vol=0.05):
+    """Радужный кот летит: колокольчики радугой вверх (туда) или вниз (обратно), ноты фа мажора."""
+    notes = (72, 74, 76, 77, 79, 81, 84, 86, 88, 89, 91, 93, 96)
+    return SC3.shimmer(notes if up else notes[::-1], sec / len(notes), vol)
+
+
+def fish_flight(sec, vol=0.1):
+    """Рыбка летит по дуге: свист вверх и вниз."""
+    t = clock(sec)
+    return SC3.glide(850 * (1 + 0.8 * np.sin(np.pi * t / sec))) * np.sin(np.pi * t / sec) * vol
+
+
+def tube(up=True, vol=0.12):
+    """Подзорная труба: колена со щелчками выезжают (up) или задвигаются."""
+    out = np.zeros(int(0.6 * SR))
+    for k in range(3):
+        add(out, SC2.sfx_tick(vol, (1500, 1850, 2250)[k if up else 2 - k]), k * 0.07)
+    add(out, fwip(vol * 0.6, 700, 1600, 0.2) if up else fwip(vol * 0.6, 1600, 600, 0.2), 0.0)
+    return out
+
+
+def geyser(sec, vol=0.5, seed=281):
+    """Гейзер у колеса: струя бьёт вверх и шумит водой."""
+    water = SC3.wide(lambda s: SC2.sfx_water(sec, 0.6, s), seed, sec)
+    jet_noise = SC3.wide(lambda s: SC3.band(SC3.noise(sec, s), 300, 2400) * (0.7 + 0.3 * SC3.wander(sec, 9, s + 3)), seed + 2, sec)
+    return SC3.edges(water + jet_noise * 0.35, 0.15, 0.6) * vol
+
+
+def spokes(sec, vol=0.1):
+    """Колесо второй части по ходу из сценария (SD.wheel_turn): скрип оси и щелчок защёлки на каждой из 12 спиц.
+    Защёлка — между спицами: колесо, вставшее старшим наверх, не щёлкает, пока покачивается."""
+    t = clock(sec)
+    grid = np.arange(0, len(t) + 48, 48) / SR
+    angle = np.interp(t, grid, [SD.wheel_turn(x) for x in grid])
+    speed = np.abs(np.gradient(angle) * SR) / SD.SPIN["w0"]          # 1 — обычный ход
+    out = np.zeros(len(t) + int(0.3 * SR))
+    creak = SC3.band(SC3.noise(sec, 501), 160, 560) * (0.6 + 0.4 * SC3.glide(18 + 20 * np.clip(speed, 0, 3)))
+    out[:len(t)] += creak * np.clip(speed, 0, 1.6) * 0.35
+    marks = np.floor((angle - 15.0) / 30.0)
+    for k in np.nonzero(np.diff(marks))[0]:
+        add(out, SC2.sfx_tick(vol * min(1.0, 0.5 + 0.5 * speed[k]), (950, 1020, 980)[int(marks[k + 1]) % 3]), k / SR)
+    return out
+
+
+# ------------------------------------------------------------------ 7. «ЕЩЁ ПЯТЬ МИНУТОЧЕК»
+def wake():
+    """Норы: зёрнышко зажигает глаза Мурлита — гаснут, храп. Будит только рыбка: Радужный кот, хап — и снова сон."""
+    tr = Track("wake")
+    sec = tr.sec
+    hatch, grab, home = 7.15, 8.15, 9.267
+    take = home + 3.45
+    tr.fx(burrows_air(sec + 1), 0)
+    # Зёрнышко в нишу: глаза загораются.
+    tr.fx(fwip(0.1, 700, 1100, 0.12), 0.5, side=0.05)
+    tr.fx(plop(0.45), 0.92)
+    tr.fx(SC3.shimmer((74, 77, 81, 86), 0.06, 0.07), 0.95)
+    tr.fx(SC3.ember(1.8), 0.95, 0.55)
+    tr.fx(fwip(0.06, 900, 1400, 0.08), 1.2, side=-0.4)
+    tr.fx(fwip(0.06, 950, 1450, 0.08), 1.3, side=0.35)
+    # «Ещё пять минуточек…» — гаснут; храп.
+    tr.fx(fall(0.5, 900, 260, 0.1), 3.55)
+    for k, at in enumerate((3.8, 5.0, home + 0.75)):
+        tr.fx(stone_snore(0.45 - 0.03 * k, k), at)
+    # «Подъём!» — Тим топает так, что сыплются камешки.
+    tr.fx(summed(thud(0.5, 55, 4), rumble(0.6, 0.45, 6)), 4.2, side=-0.35)
+    tr.fx(pebbles(5, 441, 0.6, 0.6), 4.25)
+    tr.fx(thud(0.25, 70, 5), 4.5, side=-0.35)
+    # «Кис-кис-кис… Рыбка!» — глаза открылись, Радужный кот за рыбкой и обратно в рот.
+    tr.fx(summed(tone(91, 0.5, "bell", 0.05), SC3.drip(1900, 0.1)), 5.47, side=0.3)
+    tr.fx(SC3.ember(1.4), 7.0, 0.5)
+    tr.fx(SC3.shimmer((74, 77, 81, 86), 0.06, 0.07), 7.0)
+    tr.fx(swell(0.3, 0.25), hatch - 0.3)
+    tr.fx(SC2.sfx_whoosh(0.5, up=True, vol=0.3), hatch, side=0.1)
+    tr.fx(rainbow(grab - hatch, True), hatch, side=0.2)
+    tr.fx(summed(SC2.sfx_pop(0.35, 900), peek(1100, 0.25)), grab, side=0.3)
+    tr.fx(rainbow(home - grab, False, 0.045), grab, side=0.15)
+    tr.fx(SC2.sfx_whoosh(0.6, up=False, vol=0.25), home - 0.6)
+    tr.fx(gulp(0.35), home)
+    tr.fx(fall(0.45, 800, 280, 0.08), home + 0.08)
+    # Зёрнышко — обратно в лапки.
+    tr.fx(summed(fwip(0.12, 1100, 700, 0.15), SC3.drip(1500, 0.12)), take, side=0.05)
+    tr.fx(plop(0.25, 1), take + 0.4, side=0.05)
+    tr.fx(SC3.shimmer((84, 88, 91), 0.05, 0.04), take + 0.42, side=0.05)
+    tr.lines(place={"wake_c1": ("hall", 0.45), "wake_c2": ("hall", 0.45)} | {key: ("hall", 0.08) for key in ("wake_z1", "wake_z2", "wake_t1", "wake_k1")},
+             side={"wake_z1": 0.05, "wake_z2": 0.05, "wake_t1": -0.35, "wake_k1": 0.3})
+    # Музыка: тема Вечных нор колокольчиками; погасли глаза — плёнка встала. Сон — низкая квинта,
+    # Радужный кот — фа мажор, «Ням.» — снова стоп, в конце — тёплый аккорд.
+    theme = SC2.section("return", 4.1)
+    t = clock(4.1)
+    rate = np.clip(np.where(t < 3.55, 1.0, 1.0 - (t - 3.55) / 0.5), 0.0, 1.0)
+    tr.music(vary(theme, rate) * np.clip(rate / 0.35, 0, 1), 0.0, 0.85)
+    sleep = np.zeros(int(3.0 * SR))
+    SC3.chords(sleep, [(0.0, 2.9, 38, (50, 57))], 0.04)
+    tr.music(SC3.edges(sleep, 0.4, 0.3)[:int(2.9 * SR)], 4.1)
+    magic = np.zeros(int(2.6 * SR))
+    SC3.chords(magic, [(0.0, 2.4, 41, (60, 65, 69))], 0.05)
+    tr.music(SC3.edges(magic, 0.25, 0.1)[:int((home + 0.05 - 7.0) * SR)], 7.0)
+    tr.music(tape_stop((65, 69, 72), 0.45, 0.1), home + 0.05)
+    warm = np.zeros(int(3.6 * SR))
+    SC3.chords(warm, [(0.0, 3.3, 41, (60, 65, 69, 72))], 0.04)
+    tr.music(SC3.edges(warm, 0.4, 0.3)[:int((sec - 10.4) * SR)], 10.4)
+    for m, vol in ((77, 0.1), (72, 0.07), (69, 0.07)):
+        tr.music(tone(m, 1.2, "bell", vol), home + 1.3)
+    return tr
+
+
+# ------------------------------------------------------------------ 8. «КРАСНАЯ ТОЧКА»
+def dot():
+    """Норы: Зелёнчик не отдаёт зёрнышко — Кир светит точкой, прыжок, зёрнышко в нише. Потом точка достаётся и Киру."""
+    tr = Track("dot")
+    sec = tr.sec
+    jump = 4.5
+    tr.fx(burrows_air(sec + 1, 253), 0)
+    # Осколок красного кристалла — и точка на полу.
+    tr.fx(summed(SC3.shimmer((93, 98), 0.05, 0.04), blip(3200, 0.06)), 2.55, side=0.4)
+    tr.fx(blip(3000, 0.05), 2.85)
+    tr.fx(laser(jump + 0.38 - 2.85), 2.85, side=0.05)
+    tr.fx(summed(tone(88, 0.15, "pluck", 0.08), fwip(0.06, 900, 1500, 0.08)), 3.25, side=-0.1)
+    tr.fx(fwip(0.05, 600, 900, 0.1), 3.7, side=-0.1)
+    tr.fx(wiggle(6, 0.08), 4.0, side=-0.1)
+    # Прыг! — зёрнышко летит в нишу, глаза Мурлита горят.
+    tr.fx(summed(SC2.sfx_whoosh(0.35, up=True, vol=0.3), fwip(0.18, 900, 1700, 0.12)), jump, side=-0.1)
+    tr.fx(summed(thud(0.35, 65, 6), SC2.sfx_puff(0.25, 55)), jump + 0.38, side=-0.15)
+    tr.fx(plop(0.45, 2), jump + 0.42)
+    tr.fx(rumble(0.5, 0.45, 7), jump + 0.42)
+    tr.fx(SC3.ember(2.0), jump + 0.45, 0.55)
+    tr.fx(SC3.shimmer((74, 77, 81, 86), 0.06, 0.08), jump + 0.45)
+    tr.fx(fwip(0.06, 900, 1400, 0.08), jump + 0.7, side=0.2)
+    tr.fx(scratch(0.25), jump + 0.95, side=-0.1)
+    tr.fx(fwip(0.05, 600, 900, 0.1), jump + 1.6, side=-0.1)
+    # «Работает каждый раз.» — точка у его лап.
+    tr.fx(blip(3000, 0.05), jump + 3.55, side=0.35)
+    tr.fx(laser(sec - jump - 3.55), jump + 3.55, side=0.45)
+    tr.fx(summed(tone(90, 0.15, "pluck", 0.07), fwip(0.06, 950, 1550, 0.08)), jump + 3.7, side=0.35)
+    tr.fx(fwip(0.05, 600, 900, 0.1), jump + 4.1, side=0.4)
+    tr.fx(wiggle(4, 0.08), jump + 4.3, side=0.4)
+    tr.fx(summed(SC2.sfx_whoosh(0.35, up=True, vol=0.3), fwip(0.18, 900, 1700, 0.12)), jump + 4.65, side=0.4)
+    tr.fx(slap(0.35), jump + 5.0, side=0.15)
+    tr.fx(thud(0.3, 65, 7), jump + 5.1, side=0.55)
+    tr.fx(SC2.sfx_whoosh(0.3, up=True, vol=0.22), jump + 5.12, side=0.6)
+    tr.fx(thud(0.2, 65, 8), jump + 5.62, side=0.8)
+    tr.lines(place={key: ("hall", 0.08) for key in ("dot_t1", "dot_z1", "dot_z2", "dot_k1")},
+             side={"dot_t1": 0.2, "dot_z1": -0.1, "dot_z2": -0.1, "dot_k1": 0.35})
+    # Музыка: тема Вечных нор; на цыпочках за точкой; глаза горят — фа мажор, «…Эй!» — стоп;
+    # Кир доволен — «та-дам», и погоня под щипки.
+    tr.music(SC3.edges(SC2.section("return", 2.85), 0.02, 0.3), 0.0, 0.85)
+    for k, m in enumerate((62, 65, 62, 65, 67, 69, 70, 72)):
+        tr.music(tone(m + 12, 0.14, "pluck", 0.1), 2.9 + k * 0.2, side=0.1)
+    for k in range(6):
+        tr.music(tone(50 + k, 0.08, "pluck", 0.08), 4.0 + k * 0.08, side=-0.1)
+    lit = np.zeros(int(1.2 * SR))
+    SC3.chords(lit, [(0.0, 1.0, 41, (65, 69, 72, 77))], 0.05)
+    tr.music(SC3.edges(lit, 0.05, 0.15)[:int(0.55 * SR)], jump + 0.42)
+    tr.music(tape_stop((65, 69, 72), 0.3, 0.1), jump + 0.95)
+    for k, m in enumerate((72, 76, 79, 84)):
+        tr.music(tone(m, 0.25, "pluck", 0.1), jump + 3.42 + k * 0.06, side=0.3)
+    tr.music(SC3.edges(SC2.section("play", sec - jump - 3.55), 0.05, 0.3), jump + 3.55, 0.8)
+    return tr
+
+
+# ------------------------------------------------------------------ 9. «БЕЗ РЫБКИ НЕ КРУТИМ»
+def wheel():
+    """Пустыня: колесо крутят с песней, гейзер бьёт. Песня кончилась — колесо и музыка встали. За рыбку — потоп."""
+    tr = Track("wheel")
+    sec = tr.sec
+    slow, stop, go = SD.SPIN["slow"], SD.SPIN["stop"], SD.SPIN["go"]
+    fly, land = 6.6, 7.22
+    tr.fx(desert_wind(sec + 1), 0)
+    tr.fx(spokes(sec), 0)
+    tr.fx(geyser(3.8, 0.45), -0.6)
+    # Стоп: старший наверху, колесо покачивается.
+    tr.fx(summed(SC2.sfx_hit(0.25), wobble(0.5, 0.06)), stop)
+    # Рыбка — жалованье: прямо в рот. Сердечки.
+    tr.fx(summed(tone(91, 0.5, "bell", 0.05), SC3.drip(1900, 0.1)), fly + 0.02, side=0.4)
+    tr.fx(fish_flight(land - fly), fly, side=0.25)
+    tr.fx(gulp(0.4), land)
+    tr.fx(SC3.shimmer((84, 88, 91, 96), 0.06, 0.06), land + 0.02)
+    tr.fx(purr(0.8, 0.3), land + 0.1)
+    # «Другое дело!» — колесо летит, гейзер бьёт выше прежнего.
+    tr.fx(SC2.sfx_whoosh(0.6, up=True, vol=0.35), go - 0.1)
+    tr.fx(SC2.sfx_splash(0.7, 59), go + 0.3)
+    tr.fx(geyser(sec - go + 1.0, 0.6, 283), go + 0.3)
+    tr.fx(summed(SC2.sfx_splash(0.6, 61), rumble(0.6, 0.4, 9)), go + 0.5)
+    tr.fx(SC2.sfx_splash(0.45, 62), go + 1.3, side=-0.3)
+    tr.fx(SC2.sfx_splash(0.45, 63), go + 1.7, side=0.3)
+    tr.lines(place={key: ("air", 0.2) for key in ("wheel_w1", "wheel_w2", "wheel_w3")} | {key: ("air", 0.08) for key in ("wheel_b1", "wheel_b2")})
+    # Музыка: глава «Колесо»; колесо встаёт — плёнка вместе с ним (скорость плёнки — скорость колеса).
+    # Ждут — низкий ре минор; «Не крутим!» — фагот; за рыбку — «Потоп» разгоняется с колесом.
+    turning = SC2.section("spin", stop + 0.1)
+    t = clock(stop + 0.1)
+    rate = np.clip(np.where(t < slow, 1.0, 1.0 - (t - slow) / (stop - slow)), 0.0, 1.0)
+    tr.music(vary(turning, rate) * np.clip(rate / 0.3, 0, 1), 0.0, 0.85)
+    wait = np.zeros(int(3.0 * SR))
+    SC3.chords(wait, [(0.0, 2.8, 38, (50, 57, 62))], 0.03)
+    tr.music(SC3.edges(wait, 0.5, 0.3)[:int((6.45 - 3.7) * SR)], 3.7)
+    tr.music(SC3.reed(50, 0.18, 0.1), 6.33)
+    tr.music(SC3.reed(45, 0.3, 0.1), 6.5)
+    for k, m in enumerate((77, 81, 84)):
+        tr.music(tone(m, 0.9, "bell", 0.07), land + 0.05 + k * 0.08)
+    rush = SC2.section("rush", sec - go + 0.2)
+    t = clock(sec - go + 0.2)
+    tr.music(vary(rush, np.clip(t / SD.SPIN["ramp"], 0, 1)), go, 0.85)
+    tr.music(SC2.crash(0.3), go + SD.SPIN["ramp"])
+    return tr
+
+
+# ------------------------------------------------------------------ 10. «ПОДЗОРНАЯ ТРУБА»
+def scope():
+    """Звёздный вечер в пустыне: Смотритель ищет пыхтунов в трубу за барханами. Лицо во всю трубу. Они — рядом."""
+    tr = Track("scope")
+    sec = tr.sec
+    pov, peek_at, back = 1.5, 4.45, 5.9
+    tr.fx(desert_wind(sec + 1, 273), 0)
+    tr.fx(crickets(sec), 0)
+    tr.fx(summed(tube(True), SC2.sfx_whoosh(0.3, up=True, vol=0.15)), pov - 0.05)
+    tr.fx(sting(0.45), peek_at)
+    tr.fx(SC2.sfx_pop(0.2, 700), back)
+    tr.fx(peek(1500, 0.22), back + 0.2, side=0.35)
+    tr.fx(blip(2600, 0.06), 7.15, side=-0.2)
+    tr.fx(blip(2900, 0.06), 7.45, side=-0.2)
+    tr.fx(tube(False), 7.65, side=-0.2)
+    tr.fx(fwip(0.22), 9.15, side=0.25)
+    tr.fx(summed(fwip(0.2, 1500, 380), squeak(0.08)), 9.25, side=0.35)
+    tr.fx(tube(True), 9.6, side=-0.2)
+    tr.lines(place={"scope_c1": ("hall", 0.35), "scope_c2": ("hall", 0.35), "scope_p1": ("air", 0.1), "scope_u1": ("air", 0.1)},
+             side={"scope_c1": -0.15, "scope_c2": -0.2, "scope_p1": 0.0, "scope_u1": 0.35})
+    # Музыка второй части: глава «Смотритель», пока он ищет; лицо — удар; рядом — щипки «Пыхтунов».
+    tr.music(SC3.edges(SC2.section("watch", peek_at), 0.02, 0.05), 0.0, 0.85)
+    tr.music(SC3.edges(SC2.section("puffers", 9.6 - back), 0.3, 0.3), back + 0.05, 0.7)
+    tr.music(tone(84, 1.0, "bell", 0.08), 9.65)
+    tr.music(tone(79, 1.0, "bell", 0.05), 9.73)
+    return tr
+
+
 def _say_sig(self, sig, at, side, db, pan_to):
     """Спетая реплика (уже готовый моно-кусок) на голосовую дорожку: громкость db, сторона pan_to, эхо стены лиц."""
     dry = SC3.level(sig, db) if np.abs(sig).max() > 0 else sig
@@ -676,7 +991,8 @@ def _say_sig(self, sig, at, side, db, pan_to):
 
 
 Track.say_sig = _say_sig
-SHORTS = {"paw": paw, "odd": odd, "sage": sage, "race": race, "name": name, "seed": seed}
+SHORTS = {"paw": paw, "odd": odd, "sage": sage, "race": race, "name": name, "seed": seed,
+          "wake": wake, "dot": dot, "wheel": wheel, "scope": scope}
 
 
 # ------------------------------------------------------------------ СВЕДЕНИЕ

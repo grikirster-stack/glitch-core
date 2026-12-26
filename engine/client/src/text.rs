@@ -60,6 +60,26 @@ impl Canvas<'_> {
             self.symbol(x + i as i32 * n * PITCH, y, n, &glyph(ch), 5, color);
         }
     }
+
+    /// Исчезающий текст поверх мира. У каждой точки буквы свой фон.
+    pub fn fading_label(&mut self, x: i32, y: i32, text: &str, color: u32, alpha: u8) {
+        if alpha == 255 {
+            self.label(x, y, 1, text, color);
+            return;
+        }
+        for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
+            for (j, bits) in glyph(ch).into_iter().enumerate() {
+                for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
+                    let u = (x + i as i32 * PITCH + column) as usize;
+                    let v = (y + j as i32) as usize;
+                    if u < crate::WIDTH && v < crate::HEIGHT {
+                        let dot = &mut self.0[v * crate::WIDTH + u];
+                        *dot = 0xff000000 | crate::render::blend(*dot, color, i32::from(alpha));
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Семь строк по пять бит. Незнакомая буква в чужом названии остаётся пробелом.

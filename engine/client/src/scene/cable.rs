@@ -118,7 +118,9 @@ mod tests {
         };
         assert!(press(&mut scene, Action::Use).is_some());
         assert_eq!(plate(&scene), "E - выйти, пробел - выпрыгнуть");
-        assert_eq!(scene.notice.0, "Едет до конца каната, встаёт у площадок");
+        assert!(scene
+            .visible_notes()
+            .any(|s| s == "Едет до конца каната, встаёт у площадок"));
         assert_eq!(press(&mut scene, Action::Use), None);
         press(&mut scene, Action::Use);
         while !scene.world.cable.cabins[0].is_moving {
@@ -126,7 +128,9 @@ mod tests {
         }
         assert_eq!(plate(&scene), "Гондола едет. Пробел - выпрыгнуть");
         assert!(press(&mut scene, Action::Use).is_some(), "на ходу не выйти");
-        assert_eq!(scene.notice.0, "Гондола едет, выйти можно у опоры");
+        assert!(scene
+            .visible_notes()
+            .any(|s| s == "Гондола едет, выйти можно у опоры"));
         assert_eq!(press(&mut scene, Action::Jump), None);
     }
 

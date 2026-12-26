@@ -358,15 +358,21 @@ static func _arc(cv: CanvasItem, mid: Vector2, half: float, way: float, col: Col
 
 ## Короткая россыпь: what 0 — брызги, 1 — сердечки, 2 — пыль, 3 — искры, 4 — нотки, 5 — «z»,
 ## 6 — камешки, что всплывают вверх, 7 — пузыри, 8 — пот, 9 — «!», 10 — «?»; count, life (с),
-## wide и high — размах, size — крупность. Живёт life секунд и исчезает сама.
+## wide и high — размах, size — крупность, glow 1 — светится и в темноте (храп в сонных норах).
+## Живёт life секунд и исчезает сама.
 func _paint_burst(cv: CanvasItem, a: Actor) -> void:
-	if not int(a.v("what")) in [1, 3, 4, 9, 10]:
+	if not _glows(a):
 		_burst(cv, a)
 
 
 func _glow_burst(cv: CanvasItem, a: Actor) -> void:
-	if int(a.v("what")) in [1, 3, 4, 9, 10]:
+	if _glows(a):
 		_burst(cv, a)
+
+
+## Сердечки, искры, нотки и знаки светятся всегда, остальное — если попросили glow.
+func _glows(a: Actor) -> bool:
+	return int(a.v("what")) in [1, 3, 4, 9, 10] or a.v("glow") > 0.5
 
 
 func _burst(cv: CanvasItem, a: Actor) -> void:
@@ -955,3 +961,139 @@ func _paint_climb(cv: CanvasItem, a: Actor) -> void:
 		var tex: ImageTexture = _cloud(i % 3, 2)
 		var y: float = fposmod(_rnd(i, 6.0) * tall * 1.5 + a.phase * tall * 1.1, tall * 1.5) - half.y * 1.5
 		cv.draw_texture(tex, Vector2((_rnd(i, 7.0) * 2.0 - 1.0) * half.x - tex.get_width() * 0.5, y).round(), Color(0.62, 0.5, 0.78))
+
+
+# ------------------------------------------------------------------ ПЕРВАЯ И ВТОРАЯ ЧАСТИ
+
+const FISH: Array = [Color("#E4F2FB"), Color("#8DB8D8"), Color("#5A80A8")]     ## рыбка: брюшко, бока, плавники
+const LASER: Array = [Color("#FFF4F0"), Color("#FF3B3B"), Color("#7A1426")]    ## красная точка и осколок
+const SCOPE_DARK: Color = Color("#0B0810")
+const SCOPE_RIM: Array = [Color("#E0A070"), Color("#B4683F"), Color("#5A3020")]  ## медь трубы Смотрителя
+
+var _crew: Array = []                        ## лица работников колеса: по актёру-подставке на котика
+
+
+## Рыбка — жалованье работников хозяйства (как в игре: «Нет рыбки — работник отдыхает»).
+## spin — поворот, °; wag — хвост бьётся; hide — не рисовать.
+func _paint_fish(cv: CanvasItem, a: Actor) -> void:
+	if a.v("hide") > 0.5:
+		return
+	cv.draw_set_transform(a.at.round(), deg_to_rad(a.v("spin")) * float(a.face), Vector2(float(a.face), 1.0) * a.v("zoom", 1.0))
+	var flap: float = roundf(sin(a.age * 22.0)) if a.v("wag") > 0.5 else 0.0
+	_part(cv, [Rect2(-4.0, -2.0, 9.0, 5.0), Rect2(-2.0, -3.0, 5.0, 7.0), Rect2(5.0, -1.0, 1.0, 3.0),
+			Rect2(-6.0, -1.0 + flap, 2.0, 3.0), Rect2(-8.0, -3.0 + flap, 2.0, 3.0), Rect2(-8.0, 1.0 + flap, 2.0, 3.0)], FISH[1])
+	_fill(cv, [Rect2(-3.0, 1.0, 7.0, 2.0), Rect2(-1.0, 3.0, 3.0, 1.0)], FISH[0])
+	_fill(cv, [Rect2(-1.0, -3.0, 3.0, 1.0), Rect2(-8.0, -3.0 + flap, 1.0, 2.0), Rect2(-8.0, 2.0 + flap, 1.0, 2.0)], FISH[2])
+	_fill(cv, [Rect2(3.0, -1.0, 1.0, 1.0)], OUT)
+
+
+## Красная точка от осколка красного кристалла (свет того же луча, что под сводом нор): светится
+## сама. gem — осколок в лапке в точке (fx, fy) px мира; beam — бледный луч от осколка к точке;
+## lit — яркость точки (0 — погасла).
+func _glow_laser(cv: CanvasItem, a: Actor) -> void:
+	if a.v("hide") > 0.5:
+		return
+	var lit: float = a.v("lit", 1.0)
+	var gem: Vector2 = Vector2(a.v("fx"), a.v("fy")).round()
+	if lit > 0.05:
+		var p: float = 0.85 + 0.15 * sin(a.age * 11.0)
+		if a.v("gem") > 0.5 and a.v("beam") > 0.01:
+			cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			cv.draw_line(gem, a.at.round(), Color(LASER[1], 0.3 * a.v("beam") * lit), 1.0)
+		cv.draw_set_transform(a.at.round(), 0.0, Vector2.ONE)
+		cv.draw_rect(Rect2(-5.0, -1.0, 10.0, 2.0), Color(LASER[1], 0.18 * p * lit))
+		cv.draw_rect(Rect2(-3.0, -2.0, 6.0, 4.0), Color(LASER[1], 0.3 * p * lit))
+		cv.draw_rect(Rect2(-2.0, -1.0, 4.0, 2.0), Color(LASER[1], lit))
+		cv.draw_rect(Rect2(-1.0, -1.0, 2.0, 1.0), Color(LASER[0], lit))
+	if a.v("gem") > 0.5:
+		cv.draw_set_transform(gem, 0.0, Vector2.ONE)
+		cv.draw_rect(Rect2(-3.0, -3.0, 6.0, 6.0), Color(LASER[1], 0.18))
+		_part(cv, [Rect2(-1.0, -2.0, 2.0, 4.0), Rect2(-2.0, -1.0, 4.0, 2.0)], LASER[1], LASER[2])
+		_fill(cv, [Rect2(-1.0, -2.0, 1.0, 2.0)], LASER[0])
+
+
+## Колесо воды второй части (рисунок StrangeFolk): обод с лопастями, на каждой лопасти — белый
+## котик-работник в фартуке (Workers). Колесо игры крутится само и останавливается не там, где
+## нужно кадру, поэтому здесь его копия: turn — поворот, ° (котик 0 наверху при turn = 0, 360…).
+## crowd — лица работников (как mood котика), sing — все поют; boss — лицо старшего (котик 0),
+## gape — он раскрыл рот, smile — улыбка; губы старшего — по голосу (mouth).
+func _paint_wheel(cv: CanvasItem, a: Actor) -> void:
+	var turn: float = deg_to_rad(a.v("turn"))
+	var hub: Vector2 = a.at.round()
+	var rim: float = StrangeFolk.WHEEL_RIM
+	var tooth: float = StrangeFolk.WHEEL_TOOTH
+	for k in StrangeFolk.WHEEL_BLADES:
+		cv.draw_set_transform(hub, turn + TAU * float(k) / float(StrangeFolk.WHEEL_BLADES), Vector2.ONE)
+		cv.draw_rect(Rect2(-5.0, -(rim + tooth) - 1.0, 10.0, tooth + 3.0), StrangeFolk.C_WHEEL_D)
+		cv.draw_rect(Rect2(-4.0, -(rim + tooth), 8.0, tooth + 2.0), StrangeFolk.C_WHEEL)
+	cv.draw_set_transform(hub, turn, Vector2.ONE)
+	cv.draw_arc(Vector2.ZERO, rim - 5.0, 0.0, TAU, 64, StrangeFolk.C_WHEEL_D, 13.0)
+	cv.draw_arc(Vector2.ZERO, rim - 5.0, 0.0, TAU, 64, StrangeFolk.C_WHEEL, 10.0)
+	cv.draw_set_transform(hub, 0.0, Vector2.ONE)
+	cv.draw_arc(Vector2.ZERO, rim - 2.0, -0.6, 0.9, 16, Color("#F4ECFA"), 2.0)
+	cv.draw_set_transform(hub, turn, Vector2.ONE)
+	for k in 4:
+		var spoke: float = PI * 0.25 + PI * 0.5 * float(k)
+		cv.draw_line(Vector2.ZERO, Vector2(rim - 10.0, 0.0).rotated(spoke), StrangeFolk.C_WHEEL_D, 3.0)
+	cv.draw_circle(Vector2.ZERO, 8.0, StrangeFolk.C_WHEEL_D)
+	cv.draw_circle(Vector2.ZERO, 6.0, StrangeFolk.C_HUB)
+	var fur: Color = Avatar.cat_coat(Workers.look())["base"]
+	for k in StrangeFolk.WHEEL_BLADES:
+		var ang: float = turn + TAU * float(k) / float(StrangeFolk.WHEEL_BLADES)
+		var spot: Vector2 = hub + Vector2(0.0, -(rim + tooth + 11.0)).rotated(ang)
+		cv.draw_set_transform(spot, ang, Vector2(1.0 if k % 2 == 0 else -1.0, 1.0))
+		var breath: float = a.age + float(k) * 0.7
+		var lay: Dictionary = Avatar.layout(Workers.look(), 1, 0.0, breath, 0.0, false, false)
+		Workers.draw_cat(cv, lay, k, breath)
+		_mood(cv, _worker(a, k), lay, fur)
+
+
+## Подставка для лица котика k: _mood рисует по ней, как по котику-актёру.
+func _worker(a: Actor, k: int) -> Actor:
+	while _crew.size() <= k:
+		_crew.append(Actor.new())
+	var w: Actor = _crew[k]
+	w.age = a.age + float(k) * 1.3
+	w.now = {"mood": a.v("boss" if k == 0 else "crowd")}
+	if k == 0:
+		w.now["gape"] = a.v("gape")
+		w.now["smile"] = a.v("smile")
+		if a.now.has("mouth"):
+			w.now["mouth"] = a.v("mouth")
+	elif a.v("sing") > 0.5:
+		w.now["mouth"] = 1.0 if int(a.age * 8.0 + float(k) * 0.5) % 2 == 0 else 0.0
+	return w
+
+
+## Подзорная труба Смотрителя изнутри: темнота вокруг круглого окна и медный ободок, поверх кадра.
+## r — радиус окна (доля ширины кадра), open 0…1 — окно раскрывается из точки.
+func _paint_scope(cv: CanvasItem, a: Actor) -> void:
+	if _lens.is_empty():
+		return
+	var zoom: float = float(_lens.get("zoom", 1.0))
+	var c: Vector2 = _lens["at"]
+	var half: Vector2 = Vector2(544.0, 964.0) / zoom
+	var r: float = a.v("r", 0.45) * 1080.0 / zoom * a.v("open", 1.0)
+	var bands: Array = [[18.0 / zoom, SCOPE_RIM[1]], [6.0 / zoom, SCOPE_RIM[2]]]
+	var step: float = 2.0 / zoom
+	cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var y: float = c.y - half.y
+	while y < c.y + half.y:
+		var dy: float = y + step * 0.5 - c.y
+		if absf(dy) >= r:
+			cv.draw_rect(Rect2(c.x - half.x, y, half.x * 2.0, step), SCOPE_DARK)
+		else:
+			var w: float = sqrt(r * r - dy * dy)
+			cv.draw_rect(Rect2(c.x - half.x, y, half.x - w, step), SCOPE_DARK)
+			cv.draw_rect(Rect2(c.x + w, y, half.x - w, step), SCOPE_DARK)
+			var outer: float = w
+			var inner: float = r
+			for band in bands:
+				inner -= float(band[0])
+				var wi: float = sqrt(inner * inner - dy * dy) if absf(dy) < inner else 0.0
+				# Блик на верхней левой дуге ободка.
+				var tone: Color = SCOPE_RIM[0] if band[1] == SCOPE_RIM[1] and dy < -0.7 * r else band[1]
+				cv.draw_rect(Rect2(c.x - outer, y, outer - wi, step), tone)
+				cv.draw_rect(Rect2(c.x + wi, y, outer - wi, step), band[1])
+				outer = wi
+		y += step

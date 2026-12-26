@@ -1,8 +1,11 @@
 """Съёмка коротких вертикальных роликов по «Звёздному зёрнышку» (10–15 секунд, одна шутка, петля).
 
 Декорации, камера и способ записи — третьей части (tools/video/star3_director.py): зал под красным месяцем,
-мир без имён, холм Мурлуги. Новые актёры — tools/video/star_shorts_folk.gd. Каждый ролик снимается
-отдельным запуском игры, поэтому ролики можно снимать одновременно:
+мир без имён, холм Мурлуги. Ролики по первым двум частям стоят в их декорациях: норы и каменный Мурлит
+(tools/video/star_director.py), пустыня с колесом и башней Смотрителя (tools/video/star2_director.py).
+Новые актёры — tools/video/star_shorts_folk.gd. Каждый ролик снимается отдельным запуском игры, поэтому
+ролики можно снимать одновременно (тогда заранее положи override.cfg с качеством записи — см.
+docs/video_star_seed_shorts.md):
 
     python3 tools/video/star_shorts_director.py --short paw                  # раскадровка
     python3 tools/video/star_shorts_director.py --short paw --mode movie     # запись, 1080×1920, 60 к/с
@@ -16,10 +19,12 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import physics_env as ENV  # noqa: E402
+import star2_backdrop as BD2  # noqa: E402
 import star2_director as S2  # noqa: E402
 import star3_backdrop as BD  # noqa: E402
 import star3_director as D3  # noqa: E402
-from star3_director import FPS, T, at, cut, do, face_name, fly, frames_of, grow_steps, hill_ground, tree_cells, wipe  # noqa: E402
+import star_director as S1  # noqa: E402
+from star3_director import FPS, T, at, cut, do, face_name, frames_of, grow_steps, hill_ground, tree_cells, wipe  # noqa: E402
 from star_shorts_lines import LINES  # noqa: E402
 
 ROOT = D3.ROOT
@@ -32,7 +37,7 @@ D3.CAST = "res://tools/video/star_shorts_folk.gd"
 D3.VID, D3.RAW, D3.VOICE = VID, RAW, VOICE
 
 Z, G, M = "Зелёнчик", "Гость", "Мудрец"
-KEEP = {"hall": ["Стена", "лицо", "Проём", "Шар"], "dream": ["облако"], "murluga": []}
+KEEP = {"hall": ["Стена", "лицо", "Проём", "Шар"], "dream": ["облако"], "murluga": [], "burrows": [], "desert": []}
 FACES = [(row, col) for row in range(8) for col in range(7)]
 DROPS, HEARTS, DUST, SPARKS, NOTES, SNORE, PEBBLES, BUBBLES, SWEAT, BANG, WHAT = range(11)
 
@@ -562,9 +567,390 @@ def seed_shots():
                 board=(0.03, 0.3, 1.8, 3.2, 3.8, 5.2, 5.9, 6.5, 7.6, 8.4, 9.3, 9.9, 10.5, 11.3, 12.3, 13.3, 13.75, 14.15))]
 
 
+# ------------------------------------------------------------------ ПЕРВАЯ ЧАСТЬ: НОРЫ И КАМЕННЫЙ МУРЛИТ
+TIM, KIR = "Тим", "Кир"
+LOOK_TIM, LOOK_KIR = 73, 67                      # стражи нор — как в первой части
+FLOOR1 = S1.FLOOR                                # пол зала (трава)
+MOUTH = S1.cell_px(S1.HEAD_CX, 68)               # рот Мурлита: отсюда выходит Радужный кот, px
+NICHE_AT = (S1.NICHE[0] + 0.5, S1.NICHE[1] + 0.55)   # где лежит зёрнышко в нише шеи (клетки)
+BURROWS_WIDE = (336.5, 70.05, 3.8)               # голова целиком и котики у шеи
+
+
+def kitty(name, spot, face=-1, look=None, depth="front", **state):
+    """Котик-актёр: Зелёнчик (по умолчанию) или страж нор со своим окрасом."""
+    order = {"name": name, "kind": "cat", "depth": depth, "at": at(*spot), "face": face, "now": dict(state)}
+    if look is not None:
+        order["now"]["look"] = look
+    return order
+
+
+def lob(a, b, high, sec):
+    """Бросок по дуге из a в b (клетки) за sec секунд; high — высота дуги, клеток."""
+    return lambda t: (a[0] + (b[0] - a[0]) * t / sec, a[1] + (b[1] - a[1]) * t / sec - 4 * high * (t / sec) * (1 - t / sec))
+
+
+def seed_in():
+    """Зёрнышко в нише — это аккумулятор первой части: луч через шею зажигает глаза Мурлита."""
+    return {"build": [[*S1.NICHE, "Accumulator", 3]],
+            "machine_set": [[*S1.NICHE, {"stored": 900.0, "color": 7, "mode": 1}]]}
+
+
+def eyes(mode):
+    """Глаза Мурлита: 1 — зёрнышко светит, 0 — погасло. Рубильник «копить» без входа всё равно
+    отдаёт, поэтому гасим запасом: пустой накопитель луча не даёт."""
+    if mode:
+        return {"machine_set": [[*S1.NICHE, {"stored": 900.0, "color": 7, "mode": 1}]]}
+    return {"machine_set": [[*S1.NICHE, {"stored": 0.0, "color": 0}]]}
+
+
+def daylight(t, start, goal, sec, steps=8):
+    """Норы светлеют или темнеют, как в первой части: время суток от start к goal за sec секунд."""
+    return [(round(t + sec * k / steps, 4), {"time": round(start + (goal - start) * k / steps, 4), "freeze": True})
+            for k in range(1, steps + 1)]
+
+
+NOSE_SNORE = (S1.HEAD_CX + 1.8, 64.2)            # храп Мурлита — у носа, вверх и вправо
+
+
+def glide(start, goal, speed, vel=(0.0, 0.0), near=6.0):
+    """Радужный кот игры летит к точке, как в игре: мягкий подлёт (скорость не больше 3·расстояние,
+    разгон 3·speed px/с²). Кадры до точки near px от цели → [(x, y)], скорость в конце."""
+    x, y = start
+    vx, vy = vel
+    dots = []
+    for _ in range(FPS * 4):
+        dx, dy = goal[0] - x, goal[1] - y
+        dist = math.hypot(dx, dy)
+        if dist <= near:
+            break
+        want = min(speed, dist * 3.0)
+        tx, ty = dx / dist * want, dy / dist * want
+        gap = math.hypot(tx - vx, ty - vy)
+        step = max(speed, 60.0) * 3.0 / FPS
+        if gap <= step:
+            vx, vy = tx, ty
+        else:
+            vx, vy = vx + (tx - vx) / gap * step, vy + (ty - vy) / gap * step
+        x, y = x + vx / FPS, y + vy / FPS
+        dots.append((x, y))
+    return dots, (vx, vy)
+
+
+def wake_shots():
+    """Мурлит не просыпается от зёрнышка — только от рыбки. И то ненадолго."""
+    zel_x, tim_x, kir_x, row = 339.5, 331.0, 341.4, FLOOR1
+    wide, mid, near = BURROWS_WIDE, (338.4, 71.0, 5.0), (338.7, 71.9, 7.0)
+    seed, fish = "Зёрнышко", "Рыбка"
+    paw = (zel_x - 0.7, row - 1.05)
+    fish_at = (kir_x - 0.66, row - 1.75)                  # над поднятой лапкой Кира
+    fish_px = at(*fish_at)
+    snore = {"count": 3, "life": 2.4, "wide": 26, "high": 56, "size": 2, "spread": 0.6, "glow": 1}
+    # Радужный кот: из рта к рыбке, хап — и обратно в рот.
+    hatch, speed = 7.15, 240.0
+    there, vel = glide(MOUTH, fish_px, speed, near=7.0)
+    grab = hatch + (len(there) + 1) / FPS
+    back, _vel = glide(there[-1], MOUTH, speed, vel, near=5.0)
+    home = grab + (len(back) + 1) / FPS
+    steps = [
+        (-0.2, D3.hero(386, row)),
+        stage("burrows", kitty(Z, (zel_x, row), work=1), kitty(TIM, (tim_x, row), 1, LOOK_TIM),
+              kitty(KIR, (kir_x, row), -1, LOOK_KIR), {"name": seed, "kind": "seed", "at": at(*paw), "now": {}}),
+        # «Проснись, Мурлит!» — зёрнышко в нишу, глаза загораются.
+        *path(seed, 0.4, 0.5, lob(paw, NICHE_AT, 0.2, 0.4)),
+        do(0.92, {"name": seed, "remove": True}, now(Z, work=0),
+           burst("искры", SPARKS, NICHE_AT, count=10, life=0.6, wide=18, high=20)),
+        (0.92, seed_in()),
+        *daylight(0.92, S1.DUSK, S1.DAY, 0.8),
+        do(1.2, now(Z, mood=1), now(TIM, mood=1), now(KIR, mood=1)), *hop(TIM, 1.2, 4), *hop(KIR, 1.3, 4),
+        # «Ещё пять минуточек…» — гаснут, храп.
+        do(1.95, now(Z, mood=2, gy=-1), now(TIM, mood=2, gx=1, gy=-1), now(KIR, mood=2, gy=-1)),
+        (3.55, eyes(0)),
+        *daylight(3.55, S1.DAY, S1.DUSK, 0.5),
+        do(3.8, burst("храп", SNORE, NOSE_SNORE, **snore)),
+        do(4.0, now(Z, mood=5, gy=0), now(KIR, mood=5, gy=0)),
+        # «Подъём!»
+        do(4.2, now(TIM, mood=0, gx=0, gy=0, arms=2, gape=1), shake(2.2, 0.35)), *hop(TIM, 4.2, 10, 0.3),
+        do(4.9, now(TIM, arms=0, gape=0, mood=5)),
+        do(5.0, burst("храп", SNORE, NOSE_SNORE, **snore)),
+        # «Кис-кис-кис… Рыбка!»
+        do(5.45, now(KIR, arms=1, mood=1), now(Z, mood=0),
+           {"name": fish, "kind": "fish", "at": fish_px, "face": -1, "now": {"wag": 1}}),
+        (7.0, eyes(1)),
+        *daylight(7.0, S1.DUSK, S1.DAY, 0.4),
+        do(7.0, now(Z, mood=2, gy=-1), now(KIR, mood=2, gx=-1, gy=-1), now(TIM, mood=2, gx=1, gy=-1)),
+        (hatch, {"cat": {"hatch": MOUTH, "speed": speed}}),
+        (hatch + 1 / FPS, {"cat": {"to": fish_px, "speed": speed}}),
+        do(grab, {"name": fish, "remove": True},
+           burst("хап", SPARKS, fish_at, count=8, life=0.5, wide=16, high=14)),
+        (grab, {"cat": {"to": MOUTH, "speed": speed}}),
+        (home, {"cat": {"bye": True}}),
+        (home + 0.05, eyes(0)),
+        *daylight(home + 0.05, S1.DAY, S1.DUSK, 0.5),
+        do(home + 0.1, now(KIR, mood=5, gx=0, gy=0), now(TIM, mood=3, gx=0, gy=0), now(Z, mood=3, gy=0)),
+        do(home + 0.75, burst("храп", SNORE, NOSE_SNORE, **snore)),
+        do(home + 1.0, now(KIR, arms=0)),
+        # «Коты — они и в камне коты.» Зёрнышко — обратно в лапки.
+        do(home + 1.3, now(Z, mood=0, smile=1)),
+    ]
+    take = home + 1.3 + 2.15
+    steps += [
+        (take, {"unbuild": [list(S1.NICHE)]}),
+        do(take, {"name": seed, "kind": "seed", "at": at(*NICHE_AT), "now": {}}, now(Z, work=1, smile=0)),
+        *path(seed, 0.4, take, lob(NICHE_AT, paw, 0.2, 0.4)),
+        do(take + 0.5, now(TIM, mood=0), now(KIR, mood=0)),
+    ]
+    end = take + 0.95
+    say = [(0.1, "wake_z1", Z), (1.45, "wake_c1", None), (4.2, "wake_t1", TIM), (5.45, "wake_k1", KIR),
+           (home + 0.05, "wake_c2", None), (home + 1.3, "wake_z2", Z)]
+    lens = [(0, *near), (1.1, *near), (1.14, *wide), (5.3, *wide), (5.34, *mid), (home + 1.15, *mid),
+            (home + 1.19, *near), (end, *near)]
+    return [cut("wake", round(end, 2), lens, steps, say,
+                board=(0.05, 0.7, 1.3, 2.6, 3.9, 4.35, 5.6, 7.2, grab - 0.1, grab + 0.2, home - 0.1, home + 0.5,
+                       home + 1.6, take + 0.2, end - 0.05))]
+
+
+def dot_shots():
+    """Зелёнчик не отдаёт зёрнышко. Кир знает, что работает на любого кота. На любого."""
+    zel_x, tim_x, kir_x, row = 339.4, 341.0, 342.5, FLOOR1
+    mid, wide = (339.9, 71.3, 5.5), BURROWS_WIDE
+    zel_near, kir_near = (339.6, 72.2, 8.0), (341.4, 72.0, 7.5)
+    seed, dot = "Зёрнышко", "Точка"
+    gem = [round(kir_x * 16 - 10.5, 1), round(row * 16 - 24, 1)]     # осколок в поднятой лапке Кира
+    floor = row - 0.04
+
+    def spot(x):
+        return {"name": dot, "at": at(x, floor)}
+
+    def chase(start, sec, xs):
+        """Точка бегает по полу: xs — опорные столбцы, между ними плавно."""
+        out = []
+        for k in range(frames_of(sec) + 1):
+            u = k / frames_of(sec) * (len(xs) - 1)
+            i = min(int(u), len(xs) - 2)
+            out.append(do(start + k / FPS, spot(xs[i] + (xs[i + 1] - xs[i]) * smooth(u - i))))
+        return out
+
+    jump = 4.5
+    steps = [
+        (-0.2, D3.hero(386, row)),
+        stage("burrows", kitty(Z, (zel_x, row), 1, work=1), kitty(TIM, (tim_x, row), -1, LOOK_TIM),
+              kitty(KIR, (kir_x, row), -1, LOOK_KIR), {"name": seed, "kind": "seed", "at": at(zel_x + 0.7, row - 1.05), "now": {}}),
+        # «Зёрнышко — в нишу!» — «Не сейчас.»
+        do(0.1, now(TIM, arms=5)), do(1.45, now(TIM, arms=0)),
+        do(1.6, now(Z, mood=4, smile=1), to(Z, 0.3, tilt=-7)),
+        # Осколок красного кристалла — и точка на полу.
+        do(2.55, now(KIR, arms=1, mood=3, smile=1),
+           {"name": dot, "kind": "laser", "at": at(340.1, floor), "now": {"gem": 1, "fx": gem[0], "fy": gem[1], "beam": 1, "lit": 0}}),
+        do(2.85, to(dot, 0.15, lit=1)),
+        *chase(2.85, 0.4, [340.1, 340.4, 339.95, 340.2]),
+        do(3.25, now(Z, mood=2, smile=0, gx=1, gy=1), to(Z, 0.12, tilt=0)), *hop(Z, 3.25, 3, 0.16),
+        *chase(3.3, 0.55, [340.2, 339.6, 338.7]),
+        do(3.55, now(Z, gx=0)), do(3.7, {"name": Z, "face": -1, "now": {"gx": 1}}),
+        {"name": seed},
+        # Охота: присел, виляет задом — прыг!
+        do(3.9, to(Z, 0.2, tall=0.86, wide=1.1)),
+        *[do(4.0 + k * 0.08, to(Z, 0.07, tilt=4 if k % 2 == 0 else -4)) for k in range(6)],
+        do(jump, now(Z, arms=2, air=1, gape=1, tilt=0), to(Z, 0.1, tall=1.08, wide=0.94)),
+        *path(Z, 0.38, jump, lob((zel_x, row), (zel_x - 0.3, row), 0.9, 0.38)),
+        *path(seed, 0.4, jump, lob((zel_x - 0.7, row - 1.6), NICHE_AT, 0.7, 0.4), lambda t: {"spin": -700 * t}),
+        do(jump + 0.38, now(Z, air=0, arms=0, gape=0), to(Z, 0.12, tall=1, wide=1), now(dot, lit=0),
+           burst("пыль", DUST, (zel_x - 0.3, row), count=8, life=0.5, wide=20, high=8)),
+        do(jump + 0.42, {"name": seed, "remove": True}, burst("искры", SPARKS, NICHE_AT, count=12, life=0.7, wide=20, high=24),
+           shake(1.6, 0.3)),
+        (jump + 0.42, seed_in()),
+        *daylight(jump + 0.42, S1.DUSK, S1.DAY, 0.8),
+        # Глаза Мурлита горят. «…Эй!»
+        do(jump + 0.7, now(TIM, mood=1)), *hop(TIM, jump + 0.7, 4),
+        do(jump + 1.1, now(Z, mood=2, gx=0, gy=1, arms=5)),
+        do(jump + 1.6, now(Z, arms=0, gy=0), {"name": Z, "face": 1, "now": {"gx": 1}}),
+        # «Работает каждый раз.» — и точка уже у его лап.
+        do(jump + 3.55, to(dot, 0.12, lit=1), spot(kir_x - 0.2)),
+        do(jump + 3.7, now(KIR, mood=2, smile=0, gx=0, gy=1)), *hop(KIR, jump + 3.7, 3, 0.16),
+        *chase(jump + 3.9, 0.5, [kir_x - 0.2, kir_x + 0.6, kir_x + 1.3]),
+        do(jump + 4.1, {"name": KIR, "face": 1, "now": {"gx": 1}}),
+        do(jump + 4.2, to(KIR, 0.15, tall=0.86, wide=1.1)),
+        *[do(jump + 4.3 + k * 0.08, to(KIR, 0.07, tilt=4 if k % 2 == 0 else -4)) for k in range(4)],
+        do(jump + 4.65, now(KIR, air=1, tilt=0, gape=1), to(KIR, 0.1, tall=1.08, wide=0.94)),
+        *path(KIR, 0.45, jump + 4.65, lob((kir_x, row), (kir_x + 3.2, row), 1.0, 0.45)),
+        *[do(jump + 4.65 + k / FPS, {"name": dot, "now": {"fx": round((kir_x + 3.2 * k / frames_of(0.45)) * 16 + 10.5, 1),
+                                                          "fy": gem[1]}}) for k in range(0, frames_of(0.45) + 1, 2)],
+        *chase(jump + 4.65, 0.6, [kir_x + 1.3, kir_x + 3.6, kir_x + 5.2]),
+        do(jump + 5.1, now(KIR, air=0), to(KIR, 0.1, tall=1, wide=1)),
+        *path(KIR, 0.5, jump + 5.12, lob((kir_x + 3.2, row), (kir_x + 6.5, row), 0.8, 0.5)),
+        do(jump + 5.0, now(TIM, mood=4, arms=4)), do(jump + 5.2, now(Z, mood=3)),
+    ]
+    steps = [one for one in steps if isinstance(one, tuple)]
+    end = jump + 6.2
+    say = [(0.1, "dot_t1", TIM), (1.6, "dot_z1", Z), (jump + 1.15, "dot_z2", Z), (jump + 2.05, "dot_k1", KIR)]
+    lens = [(0, *mid), (jump + 0.55, *mid), (jump + 0.59, *wide), (jump + 1.0, *wide), (jump + 1.04, *zel_near),
+            (jump + 1.95, *zel_near), (jump + 1.99, *kir_near), (jump + 4.4, *kir_near), (jump + 5.0, *mid), (end, *mid)]
+    return [cut("dot", round(end, 2), lens, steps, say,
+                board=(0.05, 1.9, 2.95, 3.4, 4.1, jump + 0.15, jump + 0.4, jump + 0.7, jump + 1.3, jump + 2.4,
+                       jump + 3.8, jump + 4.45, jump + 4.9, end - 0.05))]
+
+
+# ------------------------------------------------------------------ ВТОРАЯ ЧАСТЬ: ПУСТЫНЯ
+WHEEL = "Колесо"
+WATCH, PYH, PUH = "Смотритель", "Пых", "Пух"
+NOZZLE_PX = [S2.WHEEL_AT[0] * 16, S2.NOZZLE[1] * 16]   # откуда бьёт гейзер, px
+
+
+def folk(t, *orders):
+    """Приказы существам игры (Смотритель, пыхтуны, струи) в секунду t."""
+    return t, S2.folk(*orders)
+
+
+# Ход колеса в «Без рыбки не крутим»: °/с обычного хода и хода за рыбку, секунды торможения, стопа и разгона,
+# угол стопа (старший наверху). По нему же звук ставит скрип и щелчки спиц (star_shorts_score.py).
+SPIN = {"w0": 300.0, "w1": 960.0, "slow": 2.0, "stop": 3.5, "go": 8.75, "ramp": 0.8, "rest": 720.0}
+
+
+def wheel_turn(t):
+    """Угол колеса, °, в секунду t: ровный ход, плавный стоп, покачивание на месте, разгон за рыбку."""
+    w0, w1, rest = SPIN["w0"], SPIN["w1"], SPIN["rest"]
+    slow, stop, go, ramp = SPIN["slow"], SPIN["stop"], SPIN["go"], SPIN["ramp"]
+    start = rest - w0 * slow - w0 * (stop - slow) / 2
+    if t < slow:
+        return start + w0 * t
+    if t < stop:
+        s = t - slow
+        return start + w0 * slow + w0 * s - w0 * s * s / (2 * (stop - slow))
+    if t < go:
+        s = t - stop
+        return rest + 4.0 * math.exp(-5.0 * s) * math.sin(13.0 * s)
+    s = t - go
+    if s < ramp:
+        return rest + w1 * s * s / (2 * ramp)
+    return rest + w1 * ramp / 2 + w1 * (s - ramp)
+
+
+def wheel_shots():
+    """Колесо второй части крутят белые котики-работники — за рыбку, как в игре. Без рыбки не крутят."""
+    hub = S2.WHEEL_AT
+    wide, mid, near = (hub[0], 41.9, 4.5), (hub[0], 40.2, 6.0), (198.6, 37.55, 8.5)
+    fish = "Рыбка"
+    boss_mouth = (198.84, 37.69)                         # рот старшего, когда он наверху (клетки)
+    go = SPIN["go"]
+    end = 10.9
+    toss, land = 6.6, 7.22
+    spray = {"count": 26, "life": 0.9, "wide": 70, "high": 60, "size": 2, "spread": 0.5}
+    steps = [
+        (-0.2, D3.hero(170, S2.ground(170))),
+        stage("desert", {"name": WHEEL, "kind": "wheel", "at": at(*hub), "now": {"turn": wheel_turn(0.0), "sing": 1, "crowd": 0,
+                                                                                  "boss": 0}}),
+        folk(-0.2, *S2.jet("geyser", NOZZLE_PX, 600, S2.GEYSER_WIDE)),
+        *[do(k / FPS, now(WHEEL, turn=round(wheel_turn(k / FPS), 2))) for k in range(frames_of(end) + 1)],
+        # Песня кончилась — колесо встало: старший наверху.
+        do(2.35, now(WHEEL, sing=0)),
+        folk(2.6, *S2.jet_off("geyser", len(S2.GEYSER_WIDE))),
+        do(3.7, now(WHEEL, boss=3)),
+        # «Не крутим!»
+        do(5.5, now(WHEEL, crowd=3, sing=1, gape=1)), do(6.32, now(WHEEL, sing=0, gape=0)),
+        # Рыбка — жалованье: прямо в рот.
+        do(toss, {"name": fish, "kind": "fish", "at": at(203.4, 30.4), "face": -1, "now": {"wag": 1}}),
+        do(toss + 0.15, now(WHEEL, boss=2, gx=1, gy=-1)),
+        do(toss + 0.3, now(WHEEL, gape=1)),
+        *path(fish, land - toss, toss, lob((203.4, 30.4), boss_mouth, 0.9, land - toss),
+              lambda t: {"spin": -260 * t / (land - toss), "zoom": 1.0 - 0.6 * smooth((t - 0.4) / 0.22)}),
+        do(land, {"name": fish, "remove": True}, now(WHEEL, gape=0, boss=6, smile=1),
+           burst("сердечки", HEARTS, (198.9, 36.4), count=6, life=1.2, wide=18, high=22, size=1, spread=0.5)),
+        do(7.5, now(WHEEL, smile=0)),
+        # «Другое дело!» — и колесо летит.
+        do(go, now(WHEEL, crowd=1, sing=1, boss=1)),
+        folk(go + 0.3, *S2.jet("geyser", NOZZLE_PX, 950, (5, 9, 14))),
+        do(go + 0.5, burst("брызги", DROPS, (hub[0], 36.2), **spray), shake(1.2, 0.5)),
+        do(go + 1.3, burst("брызги2", DROPS, (hub[0] - 2.5, 40.5), **spray)),
+        do(go + 1.7, burst("брызги3", DROPS, (hub[0] + 2.5, 40.0), **spray)),
+    ]
+    say = [(0.1, "wheel_w1", None), (3.95, "wheel_b1", WHEEL), (5.5, "wheel_w2", None), (7.5, "wheel_b2", WHEEL),
+           (go + 0.15, "wheel_w3", None)]
+    lens = [(0, *wide), (3.5, *wide), (3.75, *near), (5.42, *near), (5.46, *mid), (6.4, *mid), (6.44, *near),
+            (go - 0.05, *near), (go - 0.01, *wide), (end, *wide)]
+    one = cut("wheel", end, lens, steps, say,
+              board=(0.05, 1.2, 2.6, 3.4, 4.3, 5.8, 6.9, 7.1, 7.4, 8.2, go + 0.4, go + 1.2, end - 0.05))
+    one["stage"] = "wheel"
+    return [one]
+
+
+def scope_shots():
+    """Смотритель ищет пыхтунов в подзорную трубу за тридевять барханов. А они — вот."""
+    stair = lambda x: S2.stair_top(int(x))
+    pyh_at, puh_at = (52.4, stair(52.4)), (54.3, stair(54.3))
+    medium, wide = (49.8, 37.2, 7.0), (51.9, 39.0, 7.2)
+    valley_a, valley_b = (110.0, 49.5, 3.0), (134.0, 49.5, 3.0)
+    face = (pyh_at[0] - 1.4 * 7 / 16, pyh_at[1] - 1.4 * 14 / 16, 30.0)     # лицо Пыха во всю трубу
+    tip = [round(S2.WATCHER_AT[0] * 16 + 34), round(S2.WATCHER_AT[1] * 16 - 7)]
+    tube = "Труба"
+    pov, peek, back = 1.5, 4.45, 5.9
+    end = 10.3
+    steps = [
+        (-0.2, D3.hero(170, S2.ground(170))),
+        stage("desert"),
+        # «Добрые пыхтуны! Где же вы?» — и вид в трубу: пустая долина.
+        folk(0.1, {"name": WATCH, "talk": D3.DUR["scope_c1"]}),
+        do(pov, {"name": tube, "kind": "scope", "depth": "over", "at": at(*valley_a[:2]), "now": {"open": 0.3}},
+           to(tube, 0.25, open=1)),
+        folk(4.2, {"name": PYH, "out": 1, "now": True, "look": tip}),
+        # Лицо во всю трубу. «Мы тут!»
+        folk(peek + 0.5, {"name": PYH, "talk": D3.DUR["scope_p1"]}),
+        do(back, {"name": tube, "remove": True}),
+        # А они — вот. «И я!»
+        folk(back + 0.2, {"name": PUH, "out": 1}),
+        folk(back + 0.55, {"name": PUH, "talk": D3.DUR["scope_u1"], "look": tip}),
+        folk(7.15, {"name": WATCH, "eyes": 0}), folk(7.45, {"name": WATCH, "eyes": 1}),
+        folk(7.65, {"name": WATCH, "scope": False}),
+        folk(8.0, {"name": WATCH, "talk": D3.DUR["scope_c2"]}),
+        folk(9.15, {"name": PYH, "out": 0}), folk(9.25, {"name": PUH, "out": 0}),
+        folk(9.6, {"name": WATCH, "scope": True}),
+    ]
+    say = [(0.1, "scope_c1", None), (peek + 0.5, "scope_p1", None), (back + 0.55, "scope_u1", None),
+           (8.0, "scope_c2", None)]
+    lens = [(0, *medium), (pov - 0.02, *medium), (pov, *valley_a), (peek - 0.02, *valley_b, "ровно"), (peek, *face),
+            (back - 0.02, *face), (back, *wide), (9.6, *wide), (9.64, *medium), (end, *medium)]
+    one = cut("scope", end, lens, steps, say,
+              board=(0.05, 1.0, pov + 0.1, pov + 1.4, peek - 0.1, peek + 0.6, back + 0.1, back + 0.8, 7.3, 8.3,
+                     9.4, end - 0.05))
+    one["stage"] = "scope"
+    one["folk"] = [{"name": WATCH, "kind": "watcher", "at": S2.feet(*S2.WATCHER_AT), "face": 1},
+                   {"name": PYH, "kind": "pyh", "at": S2.feet(*pyh_at), "out": 0.0, "now": True, "face": -1},
+                   {"name": PUH, "kind": "puh", "at": S2.feet(*puh_at), "out": 0.0, "now": True, "face": -1},
+                   {"name": WATCH, "scope": True}]
+    return [one]
+
+
+HOME = {"burrows": (386, FLOOR1), "desert": (170, None)}      # где ждёт игровой Зелёнчик
+LIGHT = {"burrows": 0.25, "desert": D3.HERO_LIGHT}
+
+
+def build_more(cam, take, shots):
+    """Декорации первой и второй частей (третья часть знает только свои): норы Мурлита и пустыня."""
+    first = shots[0]["lens"][0]
+    if take == "burrows":
+        D3.clear_field(cam, (S1.HALL_X0 - 16, S1.TUNNEL[1] + 6))
+        for act in S1.scene_setup():
+            cam.act([act])
+        cam.act([{"setup": {"fill": [318, FLOOR1 + 7, 392, FLOOR1 + 24, T["STONE"]]}}])   # камень ниже кадра
+        look = {"time": S1.DUSK, "freeze": True}
+        hero = D3.hero(*HOME[take])
+    else:
+        S2.MASKS.update(BD2.build())
+        D3.clear_field(cam)
+        cam.act(S2.desert_setup())
+        look = {key: value for key, value in S2.scene(shots[0]["stage"], first[1:4]).items() if key != "cam"}
+        hero = D3.hero(HOME[take][0], S2.ground(HOME[take][0]))
+    cam.act([{"setup": {**hero, "clear_inv": True}}])
+    setup = {**look, **S2.shot(*first[1:4], 0.0), **D3.cast({"light": LIGHT[take]})}
+    if shots[0].get("folk"):
+        setup["folk"] = shots[0]["folk"]
+    cam.act([{"setup": setup}, {"wait": 0.3}])
+    D3.warm_up(cam, shots)
+
+
 # ------------------------------------------------------------------ ЗАПУСК
 SHORTS = {"paw": ("hall", paw_shots), "odd": ("hall", odd_shots), "sage": ("hall", sage_shots), "race": ("hall", race_shots),
-          "name": ("dream", name_shots), "seed": ("murluga", seed_shots)}
+          "name": ("dream", name_shots), "seed": ("murluga", seed_shots),
+          "wake": ("burrows", wake_shots), "dot": ("burrows", dot_shots),
+          "wheel": ("desert", wheel_shots), "scope": ("desert", scope_shots)}
 
 
 def film(code, mode, only=()):
@@ -593,7 +979,10 @@ def film(code, mode, only=()):
     started = time.time()
     cam = D3.launch(take, VIEW, movie, D3.SIZES[VIEW])
     try:
-        D3.build(cam, take, VIEW, shots)
+        if take in ("burrows", "desert"):
+            build_more(cam, take, shots)
+        else:
+            D3.build(cam, take, VIEW, shots)
         print(f"[ролик] {code}: декорация за {time.time() - started:.0f} с", flush=True)
         marks = D3.shoot(cam, take, VIEW, shots, board)
     finally:

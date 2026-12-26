@@ -133,8 +133,7 @@ mod tests {
             scene.step(hold, press);
         }
         assert!(scene.world.rainbow.hold.is_some());
-        assert_eq!(scene.notice.0, "Ядро запущено! Держись 90 секунд");
-        assert_eq!(scene.later, [words::HOLD_ON]);
+        scene.check_news("Ядро запущено! Держись 90 секунд", words::HOLD_ON);
         assert!(scene.touched);
         assert_eq!(words::countdown(89.2), "Держись у ядра 1:30");
         assert_eq!(words::countdown(-0.1), "Держись у ядра 0:00");
@@ -149,7 +148,7 @@ mod tests {
         };
         scene.step(|action| action == crate::Action::Use, press);
         assert_eq!(scene.world.reply, Some(Reply::Dim));
-        let said = &scene.notice.0;
+        let said = scene.notes.notes().first().unwrap().original();
         assert!(said.starts_with("Дуг 0 из 6. Дальше красная: поставь рядом горелку"));
         assert!(said.ends_with("Зажжённая дуга не гаснет."));
     }
