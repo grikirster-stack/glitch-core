@@ -110,7 +110,7 @@ pub struct Ninja {
 }
 
 /// Память об отрядах.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Squad {
     /// Ночь какой смены уже разыграна и в какую отряд приходил в последний раз.
     night: i64,
@@ -131,6 +131,19 @@ impl Default for Squad {
             next: 1,
             cracked: f64::NEG_INFINITY,
             taught: false,
+        }
+    }
+}
+
+impl Squad {
+    /// Котик улетел в другой край: отряды туда ещё не приходили, а номера и то, что уже сказано, у
+    /// игры одни на все края.
+    pub fn move_on(&self) -> Self {
+        let Self { night, came, .. } = Self::default();
+        Self {
+            night,
+            came,
+            ..*self
         }
     }
 }

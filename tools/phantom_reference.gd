@@ -40,8 +40,6 @@ func _spend_nights(output: String, title: String, luck: int) -> void:
 	var frames := 0
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in biomes.size():
-		if OS.has_environment("ONLY") and i != int(OS.get_environment("ONLY")):
-			continue
 		_rng.seed = luck + i
 		seed(luck + i)   # этим случаем игра подбрасывает выпавшие вещи
 		var file := _build_base(SEEDS[i % SEEDS.size()], biomes[i], i)

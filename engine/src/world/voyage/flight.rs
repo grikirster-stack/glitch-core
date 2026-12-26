@@ -186,12 +186,16 @@ impl GameWorld {
         };
         let file = parks.get(to.id()).and_then(Variant::as_bytes);
         let known = file.and_then(|file| self.unpack(file));
-        let known = known.and_then(|save| Self::open(save, player).ok());
+        let known = known.and_then(|save| Self::restore(save, player).ok());
         let is_known = known.is_some();
         let mut next = known.unwrap_or_else(|| Self::discover(self.home, to, player));
-        if !is_known {
+        if is_known {
+            next.night.keep_pace(&self.night);
+            next.squad = self.squad;
+        } else {
             // Дневник ночи новый, а случай у неё прежний.
             next.night = core::mem::replace(&mut self.night, Night::new(0)).forget();
+            next.squad = self.squad.move_on();
             next.voyage.count = self.voyage.count;
         }
         next.take_over(self);

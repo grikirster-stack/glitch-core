@@ -163,6 +163,11 @@ impl Night {
         }
     }
 
+    /// Ночь из записи края, куда котик вернулся. Часы волн у игры одни, и они идут дальше.
+    pub(crate) fn keep_pace(&mut self, old: &Self) {
+        (self.clock, self.resting) = (old.clock, old.resting);
+    }
+
     /// Один шаг длиной dt секунд. События дописываются в events по порядку.
     pub fn step(&mut self, dt: f64, scene: &Scene, ground: &mut Ground, events: &mut Vec<Event>) {
         let tonight = &scene.tonight;

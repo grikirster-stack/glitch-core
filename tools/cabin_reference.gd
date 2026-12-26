@@ -2,7 +2,7 @@ extends "res://tools/siege_reference.gd"
 ## Эталон ADR-037: кабина котолёта, отсчёт и перелёт. На базе из tools/siege_reference.gd стоит собранный
 ## котолёт. Котик входит в кабину и выходит, ходит, прыгает и трогает вещи, а у корпуса бродят тени.
 ## На третьей секунде котолёт заправлен и загружен, котик жмёт красную кнопку, иногда останавливает
-## отсчёт или выскакивает наружу и улетает — в каждый край по разу. Из трёх потом летит обратно:
+## отсчёт или выскакивает наружу и улетает — в каждый край по разу. Из трёх он потом летит обратно:
 ## прежний край ждёт в записи.
 ## В engine/target/cabin.bin — то же, что в phantom.bin, и после каждого кадра ещё котик в гостях,
 ## подсказка у вещи, отсчёт, полёт и слова игры. То же самое повторяет engine/examples/verify_cabin.rs.
@@ -20,16 +20,18 @@ const BUTTON := 10
 const MAP := 8
 ## Столько клеток двора в каждую сторону от котолёта не застраивают.
 const YARD := 7
-## На этих секундах котолёт заправлен и загружен: в другой край и обратно.
+## На этой секунде котолёт заправлен и загружен, а перед дорогой обратно — через столько после посадки.
 const COURSE := 3
-const RETURN := 26
+const STAY := 3
 ## Номер края, куда летят из каждого края по порядку Biomes.ORDER.
 const LANDS: Array[int] = [1, 4, 0, 6, 2, 7, 3, 5]
 
 var _home := ""
 var _away := ""
-var _second := 0
 var _calls := 0
+## Сколько раз котолёт летал до этого мира и на какой секунде он готов обратно. -1 — ещё не решено.
+var _flights := 0
+var _back := -1
 var _number := 0
 ## Куда идёт котик: столбец кабины, 0 — к дверце снаружи. -1 — никуда.
 var _goal := -1
@@ -70,11 +72,12 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	_forget_lands()
 	super(seed_value, biome, number)
 	_number = number
-	_length = 48 if number % 3 == 0 else 28
+	_length = 64 if number % 3 == 0 else 28
 	_home = biome
 	_away = load("res://scripts/world/biomes.gd").ORDER[LANDS[number]]
-	_second = 0
 	_calls = 0
+	_flights = _voyage.flights
+	_back = -1
 	_goal = -1
 	_rest = 0
 	_tap = 0
@@ -95,15 +98,16 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 
 ## Раз в секунду, и три раза подряд: мир у котолёта меняется сам.
 func _order() -> Array:
-	_second = _calls / 3
+	var second := _calls / 3
+	var part := _calls % 3
 	_calls += 1
-	var part := (_calls - 1) % 3
 	var pad: Vector2i = _voyage.rocket_cell
-	if part == 0:
-		print(_number, " ", _second, " ", _voyage.launch_block(), " | ", _voyage.countdown, " ", _voyage.flight, " ", _hero.house != null, " ", _goal, " ", _hero.global_position, " ", _spot, " ", _voyage.rocket.door_pos() if _voyage.rocket != null else null, " ", _hero.rocket_entry(), " ", _hero.interact_target().get("kind", ""), " ", _hero._ui_blocking())
 	if pad.x < 0:
 		return []
-	if _second == COURSE or (_second == RETURN and _number % 3 == 0):
+	var flew: bool = _voyage.flights > _flights
+	if flew and _voyage.flight < 0.0 and _back < 0 and part == 0 and _number % 3 == 0:
+		_back = second + STAY
+	if second == COURSE or second == _back:
 		match part:
 			0:
 				return _fill(Rect2i(pad.x - 1, maxi(0, pad.y - 18), 3, 12), IDs.T.AIR)
@@ -111,7 +115,7 @@ func _order() -> Array:
 				_voyage.fuel = 1.0
 				return ["fuel", 1.0]
 			_:
-				_voyage.pick_target(_hero, _home if _second == RETURN else _away)
+				_voyage.pick_target(_hero, _home if flew else _away)
 				_voyage.loaded_for = _voyage.target_biome()
 				return ["load", _voyage.loaded_for]
 	if _voyage.countdown >= 0.0 or _voyage.flight >= 0.0:
@@ -127,7 +131,7 @@ func _order() -> Array:
 			return _fill(Rect2i(pad.x + far, pad.y - 3, 1, 4), IDs.T.STONE)
 		4, 5:
 			# Над самым носом: взлететь нельзя, пока не уберут.
-			if _second < COURSE or (_second < RETURN and _voyage.flights > _number):
+			if second < maxi(COURSE, _back):
 				return _fill(Rect2i(pad.x, maxi(0, pad.y - 9), 1, 1), IDs.T.STONE)
 	return []
 

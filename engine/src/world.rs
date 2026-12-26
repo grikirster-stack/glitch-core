@@ -358,10 +358,13 @@ pub struct GameWorld {
 impl GameWorld {
     /// Новая игра: мир только что построен, рассвет первого дня, рюкзак пуст.
     pub fn new(seed: i64, biome: Biome, player: Player) -> Self {
-        Self::start(World::generate(seed, biome), player)
+        let mut world = Self::start(World::generate(seed, biome), player);
+        world.settle_beams();
+        world
     }
 
-    /// Край, куда ещё не прилетали. Игра началась в мире с сидом `home`.
+    /// Край, куда ещё не прилетали. Игра началась в мире с сидом `home`. Лучи сложатся на
+    /// следующем шаге, как в игре.
     fn discover(home: i64, biome: Biome, player: Player) -> Self {
         Self::start(World::visit(home, biome.seed(home), biome), player)
     }
@@ -379,11 +382,17 @@ impl GameWorld {
         world.ores = ores;
         world.reveal_start();
         world.receive_light();
-        world.settle_beams();
         world
     }
 
     pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
+        let mut world = Self::restore(save, player)?;
+        world.settle_beams();
+        Ok(world)
+    }
+
+    /// Мир из файла. Лучи в нём ещё не сложены.
+    fn restore(save: LegacySave, player: Player) -> Result<Self, Error> {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
@@ -472,7 +481,6 @@ impl GameWorld {
         world.rest = rest;
         world.restore_night();
         world.receive_light();
-        world.settle_beams();
         Ok(world)
     }
 
