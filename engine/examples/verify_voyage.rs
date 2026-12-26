@@ -14,7 +14,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     terrain::Biome,
-    world::{GameWorld, Voyage},
+    world::{GameWorld, Sighting, Voyage},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -62,6 +62,8 @@ fn main() {
             let [chest, wallet] = [5, 9].map(|i: usize| step.list("window")[i].as_int().unwrap());
             parts.push(("window", window(&mut world, &yard, chest, wallet)));
             parts.push(("slots", slots(&world, &yard)));
+            let land = step.list("lens")[0].as_int().unwrap();
+            parts.push(("lens", lens(&world, land)));
             failures += compare(&when, step, parts);
             for noise in noises.into_iter().flatten() {
                 eprintln!("{when}, {noise}");
@@ -267,6 +269,30 @@ fn window(world: &mut GameWorld, yard: &[Cell], chest: i64, wallet: i64) -> Vari
         prices.into_iter().map(Variant::from).collect(),
         Variant::Int(wallet),
         text(refusal),
+    ])
+}
+
+/// Что написано под линзой телескопа об этом краю, слова бортового компьютера и новости из писем.
+fn lens(world: &GameWorld, number: i64) -> Variant {
+    let land = Biome::ALL[number as usize];
+    let Sighting {
+        name,
+        is_known,
+        story,
+        cargo,
+        calls,
+    } = world.sighting(land);
+    let news = world.letter_news();
+    let news = [news.breathes, news.knocks, news.is_cat].map(Variant::Bool);
+    Variant::Array(vec![
+        Variant::Int(number),
+        text(name),
+        Variant::Bool(is_known),
+        text(story),
+        text(cargo),
+        Variant::Bool(calls),
+        text(world.computer_words(land)),
+        Variant::Array(news.to_vec()),
     ])
 }
 

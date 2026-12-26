@@ -4,8 +4,8 @@ extends "res://tools/load_reference.gd"
 ## что игрок в окне склада: складывает груз из рюкзака, отправляет из своего сундука, выбирает край,
 ## строит и грузит котолёт, подкапывает под ним землю, забирает доску. После каждого дела мир живёт
 ## ещё несколько кадров.
-## В engine/target/voyage.bin — файлы, дела, ответы доски и слова её окна. То же самое повторяет
-## engine/examples/verify_voyage.rs.
+## В engine/target/voyage.bin — файлы, дела, ответы доски, слова её окна и то, что написано под линзой
+## телескопа в кабине. То же самое повторяет engine/examples/verify_voyage.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/voyage_reference.gd --quit-after 2
 
@@ -25,6 +25,7 @@ var _biomes: GDScript
 var _panel: GDScript
 var _words: GDScript
 var _shop: GDScript
+var _scope: Control
 var _notes: Array[String] = []
 ## Сундуки двора: и склад, и поодаль.
 var _yard: Array[Vector2i] = []
@@ -39,6 +40,8 @@ func _run() -> void:
 	_panel = load("res://scripts/ui/storage_panel.gd")
 	_words = load("res://scripts/core/tr.gd")
 	_shop = load("res://scripts/world/cargo_buy.gd")
+	_scope = load("res://scripts/ui/telescope_view.gd").new()
+	_scope.cabin = true
 	_game.connect("notification", _hear)
 	var cases: Array = []
 	for i in _biomes.ORDER.size() * 2:
@@ -55,6 +58,7 @@ func _run() -> void:
 		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "yard": _yard.duplicate(), "deeds": deeds,
 				"lived": var_to_bytes(_save.gather())})
 	_game.remove_child(_voyage)
+	_scope.free()
 	print("Склад и котолёт — %d миров по %d дел" % [cases.size(), DEEDS])
 	_finish(VOYAGE_OUTPUT, {"worlds": cases})
 
@@ -88,6 +92,7 @@ func _settle_yard(seed_value: int, biome: String) -> PackedByteArray:
 	var been: Array = _biomes.ORDER.slice(0, _rng.randi_range(0, 8)).filter(func(_b: String) -> bool: return _rng.randf() < 0.7)
 	been.shuffle()
 	_voyage.visited = PackedStringArray(been if been.has(biome) else [biome] + been)
+	root.get_node("Tech").read_chapters = range(30).filter(func(_page: int) -> bool: return _rng.randf() < 0.8)
 	var camp: Vector2i = _world.beacon_cell
 	var x: int = camp.x + _rng.randi_range(-24, 24)
 	var board := Vector2i(x, _world.surface[x] - 1)
@@ -165,7 +170,7 @@ func _step() -> Dictionary:
 		_frame()
 		noise.append_array(_ears.take())
 	out.merge({"wait": wait, "noise": noise, "notes": _notes.duplicate(), "store": _store(), "window": _window(),
-			"slots": _slots()})
+			"slots": _slots(), "lens": _lens()})
 	return out
 
 
@@ -304,6 +309,19 @@ func _window() -> Array:
 	return _panel.dest_texts(_voyage, _voyage.target_biome()) + _panel.button_texts(_voyage, false) \
 			+ [_yard.find(box.cell), _voyage.cargo_words([box]) if sends else "", sends and _voyage.cargo_closes(box),
 			prices, wallet, _words.shown(_shop.denial(_voyage, wallet, sum)) if sum > 0 else ""]
+
+
+## Что написано под линзой телескопа, если из кабины навести её на любой край: как он называется, можно
+## ли его разглядеть, рассказ о нём, груз, зовёт ли кнопка «Летим туда!» и слова бортового компьютера.
+## И о чём рассказали письма Первой семёрки.
+func _lens() -> Array:
+	var number: int = _rng.randi_range(0, 7)
+	var land: String = _biomes.ORDER[number]
+	_scope.sel = number
+	var known: bool = _scope.known(number)
+	return [number, _biomes.name_of(land) if known else "Далёкий край", known, _scope.status_line(land),
+			_scope.cargo_line(land), _scope._fly_shown(), _scope.plate_line(),
+			["mountains", "hell", "bones"].map(func(name: String) -> bool: return _scope.told(name))]
 
 
 ## Все ячейки рюкзака и сундуков двора подряд.

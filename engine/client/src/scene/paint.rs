@@ -175,6 +175,7 @@ impl Scene {
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
+        self.settle_telescope();
         if self.settle_room() {
             return;
         }
@@ -414,7 +415,7 @@ impl Scene {
         self.draw_hud(canvas);
         self.draw_voyage(canvas, &mut light);
         if self.has_window() {
-            self.draw_window(canvas);
+            self.draw_window(canvas, &mut light);
         } else if self.device == Device::Touch {
             self.draw_pad(canvas);
         }

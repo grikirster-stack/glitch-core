@@ -2,6 +2,7 @@
 use super::{board, Area, Finger, Scene, Spot, FLASH};
 use crate::{
     render::{blend, Canvas},
+    scene::light::Light,
     screen::{Device, STAGE},
     text::{self, wrap},
 };
@@ -30,7 +31,7 @@ pub(super) const EDGE: u32 = 0x5a86b5;
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 
 impl Scene {
-    pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas) {
+    pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas, light: &mut Light) {
         if self.phone {
             let (wide, tall) = canvas.size;
             canvas.rect(0, 0, wide, tall, PAPER);
@@ -44,6 +45,10 @@ impl Scene {
         }
         if let Some(board) = &self.board {
             self.draw_board(&mut stage, board);
+            return;
+        }
+        if let Some(lookout) = &self.lookout {
+            self.draw_telescope(&mut stage, light, lookout);
             return;
         }
         if self.is_paused() {
@@ -386,6 +391,26 @@ impl Scene {
         );
         let color = if live { TEXT } else { DIM };
         canvas.centred(area, self.plan().big, words, color);
+    }
+
+    /// Кнопка своего цвета: бумага и рамка. Под мышью она светлее, а мёртвая не отзывается.
+    pub(super) fn draw_push(
+        &self,
+        canvas: &mut Canvas,
+        (area, big): (Area, i32),
+        words: &str,
+        (paper, edge): (u32, u32),
+        live: bool,
+    ) {
+        let Area(x, y, wide, tall) = area;
+        let hot = self.is_hot() && area.holds(self.cursor());
+        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
+        canvas.rect(x, y, wide, tall, paper);
+        canvas.border(x, y, wide, tall, blend(paper, edge, 120));
+        canvas.centred(area, big, words, if live { TEXT } else { DIM });
+        if hot && self.window.steered {
+            canvas.steered(area);
+        }
     }
 
     /// Уедет ли из открытого сундука хоть что-то на склад и закроется ли этим целая строка.

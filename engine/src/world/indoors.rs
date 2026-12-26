@@ -2,7 +2,7 @@
 //! `_enter_house`, `_leave_house`, `rocket_entry` и `_local_interaction_input` из
 //! scripts/entities/player.gd, вещи кабины — scripts/entities/rocket_cabin.gd.
 
-use super::{touch::BOX, Answer, Deed, GameWorld, Hitch, Input, Rocket, Tap, Target};
+use super::{touch::BOX, Deed, GameWorld, Hitch, Input, Rocket, Tap, Target};
 use crate::{
     body::{cell_of, center, TILE},
     cabin::Dials,
@@ -154,7 +154,8 @@ impl GameWorld {
     fn handle(&mut self, thing: Fixture) {
         let words = match thing {
             Fixture::Seat => "Ремни пристёгнуты! Все на борту — жми красную кнопку!".into(),
-            Fixture::Map => self.turn_map(),
+            // Карта Мурры открывает вид телескопа, это дело клиента.
+            Fixture::Map => String::new(),
             Fixture::Gauge => self.gauge_words(),
             Fixture::Button => self.press_button().map_or_else(String::new, Hitch::words),
         };
@@ -164,15 +165,5 @@ impl GameWorld {
         }
         self.key.spend();
         self.hear(Sound::Pickup, -10.0, 1.3);
-    }
-
-    /// Карта в кабине листает открытые края по кругу. В игре она открывает вид телескопа, он придёт
-    /// следом.
-    fn turn_map(&mut self) -> String {
-        let answer = match self.turn_course(1) {
-            Some(to) => self.set_course(to),
-            None => Answer::NoRoute,
-        };
-        answer.words(self)
     }
 }

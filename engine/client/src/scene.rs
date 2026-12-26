@@ -38,7 +38,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Pause, Sample, Surprise, Window};
+use bag::{Board, Lookout, Pause, Sample, Surprise, Window};
 use cabin::Indoors;
 use climb::Climb;
 use crew::Zones;
@@ -65,6 +65,7 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     space::Space as Stars,
     sparks::Sparks,
+    telescope::News,
     terrain::{self, Biome},
     view::View,
     world::{
@@ -153,9 +154,10 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Список вещей: образцы тележки и верстака или заказ ящика. И окно доски склада.
+    /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
     board: Option<Board>,
+    lookout: Option<Lookout>,
     pause: Option<Pause>,
     surprise: Surprise,
     /// Какие зоны копилок сейчас видны.
@@ -182,6 +184,8 @@ pub(crate) struct Scene {
     respite: Option<Respite>,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
+    /// О каких письмах Первой семёрки телескоп уже рассказал.
+    letters: News,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
     /// Сколько раз постройки уже рассказывали о себе.
@@ -278,6 +282,7 @@ impl Scene {
             window: Window::default(),
             sample: None,
             board: None,
+            lookout: None,
             pause: None,
             surprise: Surprise::default(),
             zones: Zones::default(),
@@ -295,6 +300,7 @@ impl Scene {
             comfort,
             respite: None,
             told_night: false,
+            letters: News::default(),
             has_ridden: false,
             asked: 0,
             cues: Vec::new(),
@@ -466,6 +472,7 @@ impl Scene {
             _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
+            Action::Jump if self.lookout.is_some() => self.fly_there(),
             Action::Skills => self.open_skills(),
             Action::Gift => self.open_gift(),
             Action::Dig => self.tool = Tool::Dig,
@@ -783,6 +790,7 @@ impl Scene {
             self.arrive();
         }
         self.step_room();
+        self.step_telescope();
         if self.world.hero.flying != flew {
             self.flight_changed();
         }

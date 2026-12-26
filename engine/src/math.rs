@@ -3,7 +3,7 @@
 
 use crate::terrain::wave;
 use core::{
-    f64::consts::{FRAC_PI_2, LN_2, SQRT_2},
+    f64::consts::{FRAC_PI_2, FRAC_PI_4, LN_2, PI, SQRT_2},
     ops::{Add, Div, Mul, Sub},
 };
 
@@ -49,6 +49,17 @@ impl Vec2 {
     /// Ближайшая целая точка.
     pub fn rounded(self) -> Self {
         Self::new(round(self.x()).into(), round(self.y()).into())
+    }
+
+    /// Угол к оси x, `Vector2.angle`.
+    pub fn angle(self) -> f64 {
+        f64::from(atan2(self.y(), self.x()) as f32)
+    }
+
+    /// Направление под таким углом, `Vector2.from_angle`.
+    pub fn from_angle(angle: f64) -> Self {
+        let angle = f64::from(angle as f32);
+        Self::new(cos(angle), sin(angle))
     }
 
     /// Направление длиной в единицу. У нулевого вектора его нет.
@@ -192,6 +203,39 @@ pub fn cos(angle: f64) -> f64 {
     sin(angle + FRAC_PI_2)
 }
 
+/// Угол вектора `(x, y)` от −π до π, вниз — плюс. Последние биты могут не совпасть
+/// с `atan2()` из Godot: он нужен рисункам.
+pub fn atan2(y: f64, x: f64) -> f64 {
+    let (near, far) = (x.abs().min(y.abs()), x.abs().max(y.abs()));
+    if far == 0. {
+        return 0.;
+    }
+    // Арктангенс доли до единицы. Дальше tan(π/8) вычитаем восьмую оборота, и ряд сходится быстро.
+    let share = near / far;
+    let (turn, rest) = if share > SQRT_2 - 1. {
+        (FRAC_PI_4, (share - 1.) / (share + 1.))
+    } else {
+        (0., share)
+    };
+    let square = -rest * rest;
+    let mut sum = 0.;
+    for n in (0..22).rev() {
+        sum = sum * square + 1. / f64::from(2 * n + 1);
+    }
+    let sharp = turn + rest * sum;
+    let steep = if y.abs() > x.abs() {
+        FRAC_PI_2 - sharp
+    } else {
+        sharp
+    };
+    let angle = if x < 0. { PI - steep } else { steep };
+    if y < 0. {
+        -angle
+    } else {
+        angle
+    }
+}
+
 /// Положительное число или ноль в степени от нуля и выше.
 pub fn pow(base: f64, power: f64) -> f64 {
     if power == 0. {
@@ -283,6 +327,20 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn angle_matches_the_library() {
+        for i in 0..2000 {
+            let turn = f64::from(i) * 0.013;
+            let (y, x) = (turn.sin() * (1. + turn), turn.cos() * (1. + turn));
+            assert!((atan2(y, x) - y.atan2(x)).abs() < 1e-14, "{y} {x}");
+        }
+        assert_eq!(
+            [atan2(0., 1.), atan2(1., 0.), atan2(0., 0.)],
+            [0., FRAC_PI_2, 0.]
+        );
+        assert_eq!(atan2(0., -1.), PI);
     }
 
     #[test]

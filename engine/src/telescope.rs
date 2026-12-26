@@ -1,0 +1,455 @@
+//! Вид в телескоп: в круглой линзе Мурра, маршрут котолёта, звёзды ночью и облачка днём
+//! (scripts/ui/telescope_view.gd). Планету печёт [`crate::globe`], а где стоит линза и что под ней
+//! написано, решает клиент.
+
+use crate::{
+    canvas::{Canvas, Rect},
+    catalog::Rgba,
+    globe::{self, land_at, Sight, LAND},
+    math::{cos, floor, round, sin, sqrt, Vec2},
+    pixels::Image,
+    rng::Rng,
+    terrain::Biome,
+};
+use alloc::{rc::Rc, vec::Vec};
+use core::f64::consts::{FRAC_PI_2, PI, TAU};
+
+const NIGHT: [Rgba; 2] = [Rgba::opaque(0x0B0E24), Rgba::opaque(0x23285A)];
+const DAY: [Rgba; 2] = [Rgba::opaque(0x6FA8E0), Rgba::opaque(0xCFE6F7)];
+const FRAME: Rgba = Rgba::opaque(0x2A1E24);
+const BRASS: Rgba = Rgba::opaque(0xC89A4A);
+const BRASS_HI: Rgba = Rgba::opaque(0xF0C878);
+const ROUTE: Rgba = Rgba::rgb(1.0, 0.9, 0.55);
+const POLE: Rgba = Rgba::rgb(0.96, 0.93, 0.85);
+const FLAG: Rgba = Rgba::opaque(0xE8483A);
+/// Радиус Мурры и на сколько её середина ниже середины линзы, в радиусах линзы: сверху место ушкам.
+const GLOBE: f64 = 0.76;
+const SINK: f64 = 0.05;
+/// На вдохе верхний бок поднимается на столько радиусов планеты, вдох и выдох — столько секунд.
+const BREATH: f64 = 0.035;
+const BREATH_TIME: f64 = 5.0;
+/// Пустое место в небе и звёзды вокруг него.
+const GAP: Vec2 = Vec2 {
+    x: -0.876,
+    y: 0.123,
+};
+const GAP_RADIUS: f64 = 0.075;
+const GAP_STARS: i32 = 7;
+/// Огонёк в серединке стучит: когда вспыхивает, на сколько секунд, и через сколько всё сначала.
+const KNOCKS: [(f64, f64); 3] = [(0.0, 0.18), (0.3, 0.18), (0.6, 0.5)];
+const KNOCK_EVERY: f64 = 3.0;
+/// Столько секунд падает звезда.
+const FALL: f64 = 0.9;
+/// Первой ждут столько секунд, а каждой следующей — от и до.
+const FIRST: f64 = 1.6;
+const NEXT: [f32; 2] = [4.0, 7.0];
+
+/// Место линзы в кадре.
+#[derive(Clone, Copy, Debug)]
+pub struct Lens {
+    pub center: Vec2,
+    pub radius: f64,
+}
+
+/// Падающая звезда: откуда, куда — в радиусах линзы — и сколько секунд она уже летит.
+#[derive(Clone, Copy, Debug)]
+pub struct Shot {
+    pub from: Vec2,
+    pub to: Vec2,
+    pub age: f64,
+}
+
+/// Кто следит за небом, пока смотрят в телескоп: ночью в нём падают звёзды.
+pub struct Falls {
+    wait: f64,
+    shot: Option<Shot>,
+    dice: Rng,
+}
+
+impl Falls {
+    pub fn new(seed: i64) -> Self {
+        Self {
+            wait: FIRST,
+            shot: None,
+            dice: Rng::new(seed),
+        }
+    }
+
+    /// Первая звезда подождёт столько секунд.
+    pub fn hold(&mut self, seconds: f64) {
+        self.wait = seconds;
+    }
+
+    /// Звезда, которая сейчас летит.
+    pub fn shot(&self) -> Option<Shot> {
+        self.shot
+    }
+
+    /// Прошло столько секунд. `true` — сорвалась новая звезда.
+    pub fn step(&mut self, seconds: f64, is_night: bool) -> bool {
+        if is_night {
+            self.wait -= seconds;
+        }
+        let falls = is_night && self.wait <= 0.0 && self.shot.is_none();
+        if falls {
+            let mut roll = |[low, high]: [f32; 2]| self.dice.range(low, high);
+            self.wait = roll(NEXT).into();
+            let [x, y] = [[-0.7, 0.2], [-0.8, -0.4]].map(&mut roll);
+            let from = Vec2 { x, y };
+            let [x, y] = [[0.4, 0.7], [0.15, 0.35]].map(&mut roll);
+            let to = from + Vec2 { x, y };
+            self.shot = Some(Shot { from, to, age: 0.0 });
+        }
+        if let Some(shot) = &mut self.shot {
+            shot.age += seconds;
+        }
+        self.shot = self.shot.filter(|shot| shot.age < FALL);
+        falls
+    }
+}
+
+/// Что рассказали о Мурре письма Первой семёрки: она дышит, внутри мигает огонёк, она кошка.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct News {
+    pub breathes: bool,
+    pub knocks: bool,
+    pub is_cat: bool,
+}
+
+/// Что видно в линзе. Списки — по порядку [`Biome::ALL`].
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    /// Часы рисунка.
+    pub time: f64,
+    pub is_night: bool,
+    pub here: Biome,
+    pub target: Option<Biome>,
+    /// Край, который разглядывают.
+    pub chosen: Biome,
+    /// Где уже были, что можно разглядеть и куда летают.
+    pub visited: [bool; 8],
+    pub known: [bool; 8],
+    pub open: [bool; 8],
+    pub news: News,
+    /// Меньше мерцания: огонёк горит ровно.
+    pub is_calm: bool,
+    pub shot: Option<Shot>,
+}
+
+/// Телескоп помнит своё небо и последнюю картинку планеты: печь её каждый кадр незачем.
+pub struct Telescope {
+    /// Место в радиусах линзы и яркость.
+    stars: Vec<(Vec2, f64)>,
+    globe: Option<(f64, Sight, Rc<Image>)>,
+}
+
+impl Default for Telescope {
+    fn default() -> Self {
+        let mut dice = Rng::new(4242);
+        let scattered = (0..140).map(|_| {
+            let (x, y) = (dice.range(-1.0, 1.0), dice.range(-1.0, 1.0));
+            (Vec2 { x, y }, dice.between(0.3, 1.0))
+        });
+        let mut stars: Vec<_> = scattered.collect();
+        stars.retain(|(at, _)| at.distance_to(GAP) > GAP_RADIUS * 1.5);
+        let ring = (0..GAP_STARS).map(|i| {
+            let turn = TAU * f64::from(i) / f64::from(GAP_STARS);
+            let at = GAP + Vec2::from_angle(turn) * GAP_RADIUS;
+            (at, f64::from(0.95_f32))
+        });
+        stars.extend(ring);
+        Self { stars, globe: None }
+    }
+}
+
+/// Планета в линзе: где её серединка, радиус и на сколько точек поднят верхний бок.
+#[derive(Clone, Copy)]
+struct Globe {
+    center: Vec2,
+    radius: f64,
+    breath: f64,
+}
+
+impl Globe {
+    fn new(lens: Lens, time: f64, news: News) -> Self {
+        let radius = f64::from(round(lens.radius * GLOBE));
+        let breath = if news.breathes {
+            let share = 0.5 - 0.5 * cos(time / BREATH_TIME * TAU);
+            round(radius * BREATH * share)
+        } else {
+            0
+        };
+        Self {
+            center: lens.center.offset(0.0, lens.radius * SINK).rounded(),
+            radius,
+            breath: breath.into(),
+        }
+    }
+
+    /// Середина края. Верхние поднимаются вместе с боком.
+    fn land(&self, i: usize) -> Vec2 {
+        let at = land_at(i);
+        let up = if at.y < 0.0 { self.breath } else { 0.0 };
+        (self.center + at * self.radius).rounded().offset(0.0, -up)
+    }
+
+    /// Радиус пятна.
+    fn spot(&self) -> f64 {
+        round(self.radius * LAND).into()
+    }
+}
+
+fn number(land: Biome) -> usize {
+    land as usize
+}
+
+/// Прямоугольник из чисел GDScript.
+fn area(x: f64, y: f64, w: f64, h: f64) -> Rect {
+    let [x, y, w, h] = [x, y, w, h].map(|side| side as f32);
+    Rect::new(x, y, w, h)
+}
+
+/// Дуга, как `draw_arc` из стольких точек.
+fn arc(
+    canvas: &mut Canvas,
+    (center, radius): (Vec2, f64),
+    (from, to): (f64, f64),
+    count: usize,
+    width: f64,
+    color: Rgba,
+) {
+    let point = |i: usize| {
+        let turn = i as f64 / (count - 1) as f64 * (to - from) + from;
+        center + Vec2::new(sin(turn + FRAC_PI_2), sin(turn)) * radius
+    };
+    for i in 1..count {
+        canvas.stroke(point(i - 1), point(i), width, color);
+    }
+}
+
+/// Край под пальцем: ближний, если он не дальше шести точек от пятна.
+pub fn land_near(lens: Lens, view: &View, at: Vec2) -> Option<Biome> {
+    let globe = Globe::new(lens, view.time, view.news);
+    let away = |i: usize| globe.land(i).distance_to(at);
+    let near = (0..8).filter(|&i| away(i) < globe.spot() + 6.0);
+    let near = near.min_by(|&a, &b| away(a).total_cmp(&away(b)));
+    near.map(|i| Biome::ALL[i])
+}
+
+impl Telescope {
+    pub fn draw(&mut self, canvas: &mut Canvas, lens: Lens, view: &View) {
+        let globe = Globe::new(lens, view.time, view.news);
+        self.sky(canvas, lens, view);
+        self.planet(canvas, globe, view);
+        route(canvas, globe, view);
+        markers(canvas, globe, view);
+        if let Some(shot) = view.shot {
+            let share = shot.age / FALL;
+            let (from, to) = (
+                lens.center + shot.from * lens.radius,
+                lens.center + shot.to * lens.radius,
+            );
+            let head = from.lerp(to, share);
+            let tail = from.lerp(to, (share - 0.3).max(0.0));
+            let light = Rgba::rgb(1.0, 1.0, 0.9);
+            canvas.stroke(tail, head, 2.0, light.alpha(0.8 * (1.0 - share)));
+            let head = head.rounded();
+            let spark = Rect::new(head.x - 1.0, head.y - 1.0, 3.0, 3.0);
+            canvas.rect(spark, light.alpha(1.0 - share * 0.5));
+        }
+        // Труба: латунное кольцо вокруг линзы.
+        let Lens { center, radius } = lens;
+        let whole = (0.0, TAU);
+        arc(canvas, (center, radius + 3.0), whole, 96, 6.0, BRASS);
+        let glint = (PI * 1.1, PI * 1.6);
+        arc(canvas, (center, radius + 0.5), glint, 24, 2.0, BRASS_HI);
+        arc(canvas, (center, radius + 7.0), whole, 96, 2.0, FRAME);
+    }
+
+    /// Небо полосами по четыре точки, ночью звёзды, днём облачка.
+    fn sky(&self, canvas: &mut Canvas, Lens { center, radius }: Lens, view: &View) {
+        let [top, bottom] = if view.is_night { NIGHT } else { DAY };
+        let mut y = -radius;
+        while y < radius {
+            let half = sqrt((radius * radius - (y + 2.0) * (y + 2.0)).max(0.0));
+            let depth = f64::from(floor((y + radius) / (2.0 * radius) * 8.0)) / 8.0;
+            let corner = Vec2::new(center.x() - half, center.y() + y).rounded();
+            let strip = area(corner.x(), corner.y(), half * 2.0, 4.0);
+            canvas.rect(strip, top.lerp(bottom, depth));
+            y += 4.0;
+        }
+        if view.is_night {
+            for &(place, bright) in &self.stars {
+                let at = center + place * radius * 0.97;
+                if at.distance_to(center) > radius - 3.0 {
+                    continue;
+                }
+                let twinkle = sin(view.time * (1.0 + bright * 2.0) + place.x() * 40.0);
+                let alpha = bright * (0.45 + 0.55 * (0.5 + 0.5 * twinkle));
+                let side = if bright > 0.85 { 2.0 } else { 1.0 };
+                let at = at.rounded();
+                let star = Rect::new(at.x, at.y, side, side);
+                canvas.rect(star, Rgba::rgb(1.0, 0.97, 0.85).alpha(alpha));
+            }
+            return;
+        }
+        for i in 0..3 {
+            let i = f64::from(i);
+            let drift = (view.time * 6.0 + i * 170.0) % (radius * 2.0) - radius;
+            let at = center + Vec2::new(drift, -radius * 0.55 + i * radius * 0.45);
+            if at.distance_to(center) < radius - 30.0 {
+                let white = Rgba::WHITE.alpha(0.55);
+                let (low, high) = (at.rounded(), at.offset(8.0, -4.0).rounded());
+                canvas.rect(Rect::new(low.x, low.y, 34.0, 6.0), white);
+                canvas.rect(Rect::new(high.x, high.y, 16.0, 4.0), white);
+            }
+        }
+    }
+
+    /// Планета. На вдохе верхняя половина приподнимается, и щель закрывает её же нижняя строка.
+    fn planet(&mut self, canvas: &mut Canvas, globe: Globe, view: &View) {
+        let sight = Sight {
+            seen: view.known,
+            open: core::array::from_fn(|i| {
+                view.visited[i] || view.open[i] || i == number(view.here)
+            }),
+            is_cat: view.news.is_cat,
+        };
+        let known = self.globe.take();
+        let known = known.filter(|(radius, old, _)| (*radius, *old) == (globe.radius, sight));
+        let (.., picture) = self.globe.insert(known.unwrap_or_else(|| {
+            let picture = globe::paint(globe.radius, &sight);
+            (globe.radius, sight, Rc::new(picture))
+        }));
+        let dot = f64::from(globe::dot(globe.radius));
+        let side = f64::from(picture.width);
+        let half = side * 0.5;
+        let Globe { center, breath, .. } = globe;
+        let (left, wide, tall) = (center.x() - half * dot, side * dot, half * dot);
+        let mut part = |y: f64, high: f64, from: f64, rows: f64| {
+            let to = area(left, y, wide, high);
+            canvas.region(picture, to, area(0.0, from, side, rows), Rgba::WHITE);
+        };
+        part(center.y(), tall, half, half);
+        if breath > 0.0 {
+            part(center.y() - breath, breath, half - 1.0, 1.0);
+        }
+        part(center.y() - breath - tall, tall, 0.0, half);
+        if view.news.knocks {
+            let at = center.offset(0.0, -breath * 0.5).rounded();
+            ember(canvas, at, dot, view);
+        }
+    }
+}
+
+/// Огонёк в серединке, там тот, кто стучит: две короткие, одна длинная.
+fn ember(canvas: &mut Canvas, at: Vec2, dot: f64, view: &View) {
+    let time = view.time % KNOCK_EVERY;
+    let knocks = |(from, long): (f64, f64)| time >= from && time < from + long;
+    let is_lit = view.is_calm || KNOCKS.into_iter().any(knocks);
+    let glow = if is_lit { 1.0 } else { 0.3 };
+    for (radius, alpha) in [(8.0, 0.10), (5.5, 0.16), (3.5, 0.28)] {
+        let halo = Rgba::rgb(1.0, 0.74, 0.36).alpha(alpha * glow);
+        canvas.disk(at, radius * dot, halo);
+    }
+    let core = Rgba::opaque(if is_lit { 0xFFE9A8 } else { 0xC98A4A });
+    let rays = core.darkened(0.12);
+    for (x, y, color) in [(2.5, 0.5, rays), (0.5, 2.5, rays), (1.5, 1.5, core)] {
+        let corner = at - Vec2::new(x, y) * dot;
+        let size = Vec2::new(x * 2.0, y * 2.0) * dot;
+        canvas.rect(Rect::new(corner.x, corner.y, size.x, size.y), color);
+    }
+}
+
+/// Пунктир от края к краю по цепочке перелётов. Пройденный ярче, значков он не перечёркивает.
+fn route(canvas: &mut Canvas, globe: Globe, view: &View) {
+    let skip = globe.spot() * 0.62;
+    for i in 0..7 {
+        let (from, to) = (globe.land(i), globe.land(i + 1));
+        let alpha = match (view.visited[i + 1], view.known[i + 1]) {
+            (true, _) => 0.9,
+            (_, true) => 0.6,
+            _ => 0.25,
+        };
+        let long = from.distance_to(to);
+        let mut way = skip;
+        while way < long - skip {
+            let at = from.lerp(to, way / long).rounded();
+            let dash = Rect::new(at.x, at.y, 2.0, 2.0);
+            canvas.rect(dash, ROUTE.alpha(alpha));
+            way += 6.0;
+        }
+    }
+}
+
+/// Флажок «мы здесь», кольцо у цели, котолёт на пути к ней и уголки вокруг выбранного края.
+fn markers(canvas: &mut Canvas, globe: Globe, view: &View) {
+    let spot = globe.spot();
+    let here = globe.land(number(view.here));
+    let top = here.offset(0.0, -spot - 2.0);
+    canvas.stroke(top, top.offset(0.0, -14.0), 2.0, POLE);
+    let flag = [(1.0, -14.0), (11.0, -11.0), (1.0, -8.0)];
+    canvas.triangle(flag.map(|(x, y)| top.offset(x, y)), FLAG);
+    if let Some(target) = view.target.filter(|&target| target != view.here) {
+        let at = globe.land(number(target));
+        let pulse = 0.5 + 0.5 * sin(view.time * 4.0);
+        let ring = (at, spot + 3.0 + pulse * 2.0);
+        let color = ROUTE.alpha(0.7 + 0.3 * pulse);
+        arc(canvas, ring, (0.0, TAU), 32, 2.0, color);
+        fly_over(canvas, globe, (here, at), view.time);
+    }
+    let at = globe.land(number(view.chosen));
+    let side = spot + 7.0;
+    let white = Rgba::WHITE.alpha(0.9);
+    for (x, y) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+        let corner = at + Vec2::new(x, y) * side;
+        canvas.stroke(corner, corner.offset(-x * 6.0, 0.0), 2.0, white);
+        canvas.stroke(corner, corner.offset(0.0, -y * 6.0), 2.0, white);
+    }
+}
+
+/// Котолёт летит над Муррой дугой наружу, а не сквозь серединку.
+fn fly_over(canvas: &mut Canvas, globe: Globe, (from, to): (Vec2, Vec2), time: f64) {
+    let away = (from + to) * 0.5 - globe.center;
+    let aside = to - from;
+    let out = if away.length() > 4.0 {
+        away.normalized()
+    } else {
+        let aside = Vec2 {
+            x: aside.y,
+            y: -aside.x,
+        };
+        aside.normalized()
+    };
+    let lift = globe.radius * 0.3;
+    let share = 0.1 + 0.8 * (time * 0.25 % 1.0);
+    let at = from.lerp(to, share) + out * sin(PI * share) * lift;
+    let way = to - from + out * cos(PI * share) * PI * lift;
+    let turn = way.normalized().angle();
+    let (sin, cos) = (sin(turn) as f32, cos(turn) as f32);
+    let at = at.rounded();
+    let mut part = |x: f32, y: f32, w: f32, h: f32, color: u32| {
+        let turned = |x: f32, y: f32| Vec2 {
+            x: cos * x - sin * y + at.x,
+            y: sin * x + cos * y + at.y,
+        };
+        let corners = [
+            turned(x, y),
+            turned(x + w, y),
+            turned(x + w, y + h),
+            turned(x, y + h),
+        ];
+        let [a, b, c, d] = corners;
+        canvas.triangle([a, b, c], Rgba::opaque(color));
+        canvas.triangle([a, c, d], Rgba::opaque(color));
+    };
+    part(-6.0, -3.0, 10.0, 6.0, 0xF09A4A);
+    part(4.0, -2.0, 3.0, 4.0, 0xE8483A);
+    part(-1.0, -1.0, 2.0, 2.0, 0x8EC8F0);
+    let flame = if time * 8.0 % 1.0 < 0.5 {
+        0xFFD86E
+    } else {
+        0xFF7A2E
+    };
+    part(-9.0, -2.0, 3.0, 4.0, flame);
+}
