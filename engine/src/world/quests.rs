@@ -31,9 +31,9 @@ pub struct Npc {
     lessons: &'static [&'static str],
 }
 
-pub(super) const SCOUT: usize = 2;
+const SCOUT: usize = 2;
 const GARDENER: usize = 3;
-pub(super) const STARGAZER: usize = 4;
+const STARGAZER: usize = 4;
 
 pub const NPCS: [Npc; 6] = [
     Npc {
