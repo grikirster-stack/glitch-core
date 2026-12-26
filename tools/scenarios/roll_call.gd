@@ -7,10 +7,13 @@ extends ScenarioBase
 ##  * семь писем, а имён нет — семёрка в сборе, снизу пока только повторяют;
 ##  * семь писем и семь имён — все замолкают, котёнок поёт имя рощи сам, роща на горизонте мигает, «А кто
 ##    восьмой?» — имя котика; имени нет — «Это ты»;
+##  * отзовётся кто-то новый, а ядро горит — карточка «Сейчас» через минуту зовёт к нему и говорит, кто; на
+##    день — один раз; послушали — молчит; семь имён за озером — зовёт ещё раз; ночью, под землёй и когда
+##    сигнал не послать, не зовёт; котолёт ждёт — зовёт, а о прочих делах молчит;
 ##  * телескоп ночью и журнал показывают, кто отозвался; говорят об этом один раз; чем позвать, сказано в
 ##    подписи под письмом;
 ##  * где переклички нет: проверки, мастерская, игра не из Мурграда; мир сменился — она прервалась; загрузка и
-##    перелёт её не начинают;
+##    перелёт её не начинают, а кого уже слышали — помнят;
 ##  * имя рощи доезжает по сети в точке события; строки влезают в ленту на шести языках и до писем не
 ##    говорят, кто стучит.
 
@@ -43,6 +46,7 @@ func run() -> void:
 	await _three_letters()
 	await _seven_letters()
 	await _kitten_sings()
+	await _card_calls()
 	_sky_and_journal()
 	await _cut_short()
 	_done()
@@ -143,8 +147,19 @@ func _texts() -> void:
 			for word in SECRETS:
 				if lang == Tr.SOURCE and early.has(text) and shown.to_lower().contains(word):   # i18n: регистр — ищем по русским словам
 					told.append(shown)
+		for text in [RollCall.CARD_TITLE, RollCall.CARD, HUD.HINT_BEACON, Tr.f(RollCall.CARD_ONE, {"name": ""}),
+				Tr.f(RollCall.CARD_MANY, {"n": 7}), Tr.s(RollCall.CARD_SONG)]:
+			var shown: String = Tr.s(text)
+			if text in [RollCall.CARD_TITLE, RollCall.CARD] and shown.split(" ", false).size() > HUD.CARD_WORDS:
+				long.append("%s, карточка: %s" % [lang, shown])
+			if lang != Tr.SOURCE and has_cyrillic(shown):
+				long.append("%s, без перевода: %s" % [lang, shown])
+			for word in SECRETS:
+				if lang == Tr.SOURCE and shown.to_lower().contains(word):   # i18n: регистр — ищем по русским словам
+					told.append(shown)
 	Tr.set_language(language, false)
-	ok("строки переклички влезают в ленту на всех языках", long.is_empty(), " | ".join(PackedStringArray(long)))
+	ok("строки переклички влезают в ленту, а слова карточки — в карточку на всех языках", long.is_empty(),
+			" | ".join(PackedStringArray(long)))
 	ok("пока письма не сложены, не сказано, кто стучит", told.is_empty(), " | ".join(PackedStringArray(told)))
 	var voices: Array = range(RollCall.SEATS).map(func(seat: int) -> String:
 		return "%s %s" % [SevenLetters.ROLES[RollCall.land_at(seat)], StarEchoSong.SYLLABLES[seat]])
@@ -349,6 +364,140 @@ func _kitten_sings() -> void:
 	ok("«Меньше глитча», котик далеко — строки те же", fx != null and note_has("Котёнок запел первым") and note_has("А кто восьмой?"), _notes())
 
 
+# ---------------------------------------------------------------- КАРТОЧКА ЗОВЁТ К ЯДРУ
+
+## Позовёт ли карточка «Сейчас» вне очереди (FarmGoal.early): подождать минуту и спросить ещё раз. bound — котолёт
+## готов и ждёт героя. Кадров между вопросами нет: карточку в это же время спрашивает и HUD.
+func _called(bound: bool = false) -> Dictionary:
+	FarmGoal._early = IDs.I.NONE
+	FarmGoal._early_from = -1.0
+	if not FarmGoal.early(player, bound).is_empty():
+		return {"text": "сразу, без минуты ожидания"}
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	return FarmGoal.early(player, bound)
+
+
+func _to_signal(step: Dictionary) -> bool:
+	return String(step.get("text", "")) == RollCall.CARD
+
+
+func _card_calls() -> void:
+	var core_at: Vector2 = World.cell_to_world(Game.core_cell)
+	Game.time_of_day = 0.3
+	FarmGoal.reset()
+	ok("всех, кто отзовётся, уже слышали — к ядру не зовём", RollCall.fresh() == 0 and _called().is_empty(),
+			"%d, ждут %d" % [Game.signal_heard, RollCall.fresh()])
+	Game.signal_heard = 0
+	_fold([4])
+	var step: Dictionary = _called()
+	ok("сложил письмо, а ядро горит — через минуту карточка зовёт к нему и говорит, кто отзовётся", _to_signal(step)
+			and step["title"] == RollCall.CARD_TITLE and step["at"] == core_at
+			and String(step["detail"]).contains("отзовётся «%s»!" % Lore.letter_author(4)["callsign"]), str(step))
+	Game.game_time += FarmGoal.EARLY_SEC - 5.0
+	var stays: bool = _to_signal(FarmGoal.early(player))
+	Game.game_time += 6.0
+	ok("постояла минуту и ушла", stays and FarmGoal.early(player).is_empty())
+	ok("в тот же день о том же больше не зовём", _called().is_empty())
+	_fold([4, 0])
+	step = _called()
+	ok("сложил ещё одно — зовёт в тот же день: новых голосов уже два", _to_signal(step)
+			and String(step["detail"]).contains("новых голосов будет 2!"), str(step))
+	Game.day_number += 1
+	ok("не послал — назавтра зовёт снова", _to_signal(_called()))
+	UI.hud._compute_tracker()
+	ok("в карточке — «Пошли сигнал», стрелка ведёт к ядру, а в подсказке — что нажать", UI.hud.card_text == "Пошли сигнал"
+			and UI.hud.card_at == core_at and UI.hud.tracker_title == "Кто отзовётся?"
+			and UI.hud.tracker_detail.begins_with("Держи E у Радужного ядра"), "%s | %s | %s" % [UI.hud.card_text,
+			UI.hud.tracker_title, UI.hud.tracker_detail])
+	Game.day_number += 1
+	ok("сигнал ушёл — пока у ядра звенят, карточка молчит", _signal() != null and RollCall.call_card().is_empty())
+	_spin()
+	ok("послушали — больше не зовёт", RollCall.fresh() == 0 and _called().is_empty())
+	_card_song()
+	_card_hush()
+	await _core_plate()
+	FarmGoal.reset()
+
+
+## Письма сложены, а имена за озером появились позже: сигнал зовёт ещё раз — ради песни.
+func _card_song() -> void:
+	_fold(range(7))
+	_names(3)
+	_signal()
+	_spin()
+	ok("вся семёрка отозвалась, а имён за озером три — звать не за чем", RollCall.fresh() == 0)
+	_names(6)
+	var step: Dictionary = _called()
+	ok("научил семи именам — зовёт послушать, а кто запоёт, не говорит", _to_signal(step)
+			and step["detail"] == RollCall.CARD_SONG and not String(step["detail"]).to_lower().contains("котён"), str(step))   # i18n: регистр
+	ok("запел котёнок — и о нём карточка помнит", _signal() != null and (Game.signal_heard & RollCall.SANG) != 0)
+	_spin()
+	Game.day_number += 1
+	ok("спел — больше не зовёт", RollCall.fresh() == 0 and _called().is_empty())
+
+
+## Когда к сигналу не зовут: послать его сейчас нельзя или не время.
+func _card_hush() -> void:
+	Game.signal_heard = 0
+	var loud: Array = []
+	var arcs: int = Game.core_arcs
+	Game.core_arcs = arcs & (arcs - 1)
+	if not RollCall.call_card().is_empty():
+		loud.append("дуг мало")
+	Game.core_arcs = arcs
+	var core: Vector2i = Game.core_cell
+	Game.core_cell = Vector2i(-1, -1)
+	if not RollCall.call_card().is_empty():
+		loud.append("ядра нет")
+	Game.core_cell = core
+	Game.relay_active = true
+	if not RollCall.call_card().is_empty():
+		loud.append("отсчёт уже идёт")
+	Game.relay_active = false
+	Game.voyage.fueling = true
+	if not RollCall.call_card().is_empty():
+		loud.append("котолёт заправляется")
+	Game.voyage.fueling = false
+	RollCall.staged = false
+	if not RollCall.call_card().is_empty():
+		loud.append("переклички в этой игре нет")
+	RollCall.staged = true
+	ok("сигнал сейчас не послать — не зовём", loud.is_empty() and not RollCall.call_card().is_empty(), str(loud))
+	Game.time_of_day = Balance.NIGHT_START + 0.05
+	var night: Dictionary = _called()
+	Game.time_of_day = 0.3
+	var at: Vector2 = player.global_position
+	player.global_position = World.cell_to_world(Vector2i(World.beacon_cell.x, World.surface[World.beacon_cell.x] + FarmGoal.EARLY_DEEP + 2))
+	var deep: Dictionary = _called()
+	player.global_position = at
+	ok("ночью и под землёй — тоже: до утра ядро подождёт", night.is_empty() and deep.is_empty(), "%s | %s" % [night, deep])
+	ok("а выбрался утром — зовёт", _to_signal(_called()))
+	# Котолёт готов и ждёт героя: дома дел больше нет, но услышать, кто отзовётся, ещё можно.
+	Game.day_number += 1
+	ok("котолёт ждёт — к сигналу зовём и тогда", _to_signal(_called(true)))
+	Game.signal_heard = RollCall.ALL | RollCall.SANG
+	Knock.staged = true
+	Game.knock.state = Knock.St.GIFT
+	var gift: Dictionary = _called()
+	FarmGoal.reset()
+	var bound: Dictionary = _called(true)
+	Knock.staged = false
+	Game.knock.reset()
+	ok("котолёт ждёт — о прочих делах молчим", not gift.is_empty() and not _to_signal(gift) and bound.is_empty(),
+			"%s | %s" % [gift, bound])
+
+
+## Плашка у ядра называет дело теми же словами, что письмо и карточка.
+func _core_plate() -> void:
+	ok("встали у ядра", stand_beside(Game.core_cell))
+	player.inv.selected = empty_slot()
+	aim(World.cell_to_world(Game.core_cell))
+	await wait(0.3)
+	ok("у готового ядра плашка — послать сигнал", UI.hud.hint_text == UI.hud.HINT_BEACON
+			and UI.hud.hint_text.contains("послать сигнал"), UI.hud.hint_text)
+	stand_in_corridor(4)
+
+
 # ---------------------------------------------------------------- НЕБО И ЖУРНАЛ
 
 func _sky_and_journal() -> void:
@@ -395,8 +544,11 @@ func _cut_short() -> void:
 	ok("сохранили после сигнала", Save.save_game(SLOT), Save.last_error)
 	var sends: int = Game.signal_sends
 	ok("идёт перекличка", _signal() != null)
+	Game.signal_heard = 0
 	ok("загрузили игру — перекличка прервалась и сама не началась", Save.load_game(SLOT) and Game.signal_sends == sends
 			and not RollCallFx.playing() and RollCall.lit() == RollCall.ALL, Save.last_error)
+	ok("кого слышали, помнит и файл: к ядру снова не зовём", Game.signal_heard == (RollCall.ALL | RollCall.SANG)
+			and RollCall.fresh() == 0, str(Game.signal_heard))
 	await wait(0.5)
 	ok("и через полсекунды тихо", not RollCallFx.playing())
 	_signal()
@@ -404,7 +556,16 @@ func _cut_short() -> void:
 	await wait(0.4)
 	ok("в другом краю её нет, а огоньки на небе горят", not RollCallFx.playing() and RollCall.lit() == RollCall.ALL
 			and Game.signal_sends == sends + 1, "%d" % Game.signal_sends)
+	ok("кого слышали дома, помним и здесь", RollCall.fresh() == 0, str(Game.signal_heard))
 	var fx: RollCallFx = _signal()
 	ok("ядра рядом нет — сигнал из лагеря", fx != null and fx.global_position == World.cell_to_world(World.beacon_cell))
 	_spin()
 	ok("домой", Game.voyage.travel(Biomes.MEADOW) and World.world_seed == _seed0)
+	var old: Dictionary = Game.save_state()
+	old.erase("signal_heard")
+	Game.load_state(old)
+	var before: int = Game.signal_heard
+	Game.signal_heard = RollCall.ALL
+	Game.reset_run()
+	ok("файл до зова к сигналу и новая игра — никого ещё не слышали", before == 0 and Game.signal_heard == 0,
+			"%d, %d" % [before, Game.signal_heard])

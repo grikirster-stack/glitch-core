@@ -4,6 +4,7 @@ extends ScenarioBase
 ##  * доска склада стоит, сундук рядом — склад; список груза для «Снега»;
 ##  * груз в сундуке — «Груз готов!», окно склада по E, кнопка «Построить котолёт»;
 ##  * груз ушёл из сундука, котолёт собрался на ровной площадке рядом;
+##  * бак полон, а на сигнал отзовётся кто-то новый — карточка сперва на минуту зовёт к ядру, потом — на борт;
 ##  * E у дверцы — кабина, на борту 1 из 1; красная кнопка — отсчёт; ещё раз — стоп;
 ##  * выскочил из кабины во время отсчёта — отсчёт отменён;
 ##  * отсчёт до нуля — полёт; мир сменился на «Снег» (свой сид), рюкзак тот же,
@@ -137,6 +138,7 @@ func run() -> void:
 	ok("котолёт собран", v.rocket_build >= 1.0)
 	ok("в трюме груз для «Снега»", v.is_loaded() and v.loaded_for == Biomes.SNOW)
 	await _fuel_and_fort(v)
+	_signal_first(v)
 	ok("карточка — садись", String(v.card().get("text", "")) == "Садись в котолёт", str(v.card()))
 	# --- На борт
 	player.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
@@ -282,6 +284,28 @@ func _fuel_and_fort(v: Voyage) -> void:
 		for n in get_tree().get_nodes_in_group(g):
 			n.queue_free()
 	Game.time_of_day = 0.3
+
+
+## Котолёт готов, шесть дуг горят, а письмо уже сложено (глава 4 истории): ядро улетевшие оставят, поэтому
+## карточка сперва на минуту зовёт послать сигнал — и снова «Садись в котолёт».
+func _signal_first(v: Voyage) -> void:
+	var chapters: Array = Tech.read_chapters.duplicate()
+	RollCall.staged = true
+	Tech.read_chapters = [SevenLetters.page(0, 0), SevenLetters.page(0, 1), SevenLetters.page(0, 2)]
+	FarmGoal.reset()
+	var soon: Dictionary = v.card()
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	var call: Dictionary = v.card()
+	Game.game_time += FarmGoal.EARLY_SEC + 1.0
+	var after: Dictionary = v.card()
+	ok("котолёт готов, а отзовётся кто-то новый — на минуту карточка зовёт послать сигнал", String(soon["text"]) == "Садись в котолёт"
+			and String(call["text"]) == "Пошли сигнал" and call["at"] == World.cell_to_world(Game.core_cell)
+			and String(after["text"]) == "Садись в котолёт", "%s → %s → %s" % [soon["text"], call["text"], after["text"]])
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	ok("не хочет — второй раз за день не отвлекаем", String(v.card()["text"]) == "Садись в котолёт", str(v.card()))
+	Tech.read_chapters = chapters
+	FarmGoal.reset()
+	RollCall.staged = false
 
 
 ## Вселенная на своём сервере (этап 4): герой во вселенной один (#779). Здесь — правила без
