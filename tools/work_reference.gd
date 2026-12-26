@@ -1,10 +1,11 @@
 extends "res://tools/play_reference.gd"
 ## Эталон ADR-037: хозяйство с работниками. В каждом крае — запертый двор: сад с корзинами и пеньками,
 ## тележки с сундуками и приёмниками, верстаки с очередью образцов, ящики заказа с носильщиками, удочки у
-## пруда, копилки, огоньки и горелки, которые светят на места приказами. Над двором канатка: гондола возит
-## заказанное от станции к станции. Котики собирают, рубят, возят, мастерят, носят, рыбачат,
-## просят рыбку, спят, переходят с места на место. Двор вокруг меняется: рассветает и темнеет, котиков
-## нанимают, сундуки набивают и опустошают, заказы и образцы меняют, проходы закладывают, места ломают.
+## пруда, посты сторожей, копилки, огоньки и горелки, которые светят на места приказами. Над двором
+## канатка: гондола возит заказанное от станции к станции. Котики собирают, рубят, возят, мастерят, носят,
+## рыбачат, сторожат, просят рыбку, спят, переходят с места на место. Двор вокруг меняется: рассветает и
+## темнеет, котиков нанимают, сундуки набивают и опустошают, заказы и образцы меняют, проходы закладывают,
+## места ломают.
 ## Сам котик гладит работников, кормит и растит копилки, ставит, крутит и забирает места.
 ## В engine/target/work.bin — файлы, ввод и что вышло после каждого кадра. То же самое повторяет
 ## engine/examples/verify_work.rs.
@@ -26,7 +27,7 @@ const SUPPLIES: Array[int] = [IDs.I.SAND, IDs.I.SAND, IDs.I.COPPER_ORE, IDs.I.CO
 const ENDS: Array[String] = ["Chest", "Chest", "Chest", "OrderBox", "OrderBox", "Burner", "Ember", "Press", "Oven", "WormFeeder",
 	"RequestBox", "Barrel"]
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
-const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod"]
+const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod", "Guard"]
 const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.WORKBENCH, IDs.I.WORK_LUMBER, IDs.I.ORDER_BOX,
 	IDs.I.GLASS, IDs.I.COAL, IDs.I.CHERRY, IDs.I.NONE]
 ## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
@@ -104,6 +105,8 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 			_hero.inv.slots[i] = ItemStack.new(HELD[i], _rng.randi_range(4, 20))
 	if _rng.randi_range(0, 1) == 0:
 		_hero.inv.slots[0] = ItemStack.new(IDs.I.WORK_ROD, 4)
+	if _rng.randi_range(0, 1) == 0:
+		_hero.inv.slots[1] = ItemStack.new(IDs.I.GUARD_POST, 4)
 	for id: int in [IDs.I.COPPER_INGOT, IDs.I.COPPER_ORE]:
 		_hero.inv.slots[_hero.inv.hotbar_size + id % 9] = ItemStack.new(id, _rng.randi_range(1, 9))
 	return _save.encode(_save.gather())
@@ -148,6 +151,8 @@ func _furnish(room: Rect2i, _circuit: int) -> void:
 		_shop()
 	for x: int in [pond - 1, pond + 7, pond - 2]:
 		_place("Rod", Vector2i(x, room.end.y - 5))
+	for i in 3:
+		_place("Guard", _free())
 	for i in 4:
 		_place("Pail", _free())
 	for i in 4:

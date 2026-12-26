@@ -30,6 +30,8 @@ use mur_glitch_core::{
 #[must_use]
 #[derive(Debug, PartialEq)]
 pub(crate) enum Wish {
+    Save,
+    Return,
     /// Сохранить мастерскую и начать обычную игру на её копии.
     PlayMap,
     /// Записать мир и вернуться к карте.
@@ -77,6 +79,8 @@ enum Page {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Button {
     Resume,
+    Save,
+    Return,
     PlayMap,
     Turn(Page),
     Leave,
@@ -193,6 +197,9 @@ impl Scene {
         }
         self.end_touch();
         self.close_window();
+        if let Some(start) = &mut self.map_start {
+            start.available = start.workshop.is_file();
+        }
         self.pause = Some(Pause::default());
         self.chirp(1.1);
         if self.device == Device::Gamepad {
@@ -292,6 +299,8 @@ impl Scene {
             Button::Turn(page) => self.turn_pause(page),
             Button::Leave => return Some(Wish::Leave),
             Button::PlayMap => return Some(Wish::PlayMap),
+            Button::Return => return Some(Wish::Return),
+            Button::Save => return Some(Wish::Save),
             Button::Quit => return Some(Wish::Quit),
             Button::Sound => {
                 let next = self.sound.checked_sub(1).unwrap_or(3);
@@ -363,6 +372,14 @@ impl Scene {
     pub fn warn(&mut self, words: &str) {
         match &mut self.pause {
             Some(pause) => pause.told = (words.into(), false),
+            None => self.say(words),
+        }
+    }
+
+    pub(crate) fn saved(&mut self) {
+        let words = "Игра сохранена";
+        match &mut self.pause {
+            Some(pause) => pause.told = (words.into(), true),
             None => self.say(words),
         }
     }
@@ -476,12 +493,21 @@ impl Scene {
             let words = format!("{name} (рыбок: {fish})");
             list.push((Button::Turn(Page::Skills(0)), words));
         }
+        list.push((Button::Save, "Сохранить".into()));
+        let start = self.map_start.as_ref().filter(|start| start.available);
+        if start.is_some() {
+            list.push((Button::Return, "В мастерскую".into()));
+        }
         list.push((Button::Leave, "К мирам".into()));
         if !self.phone {
             list.push((Button::Quit, "Выход из игры".into()));
         }
         let half = self.phone.then_some(300);
-        let lead = if self.world.is_workshop() {
+        let lead = if start.is_some_and(|s| s.trial) {
+            "При возврате проба исчезнет. Сохрани её"
+        } else if start.is_some() {
+            "При возврате игра останется в атласе"
+        } else if self.world.is_workshop() {
             "Обычная игра начнётся на копии карты"
         } else {
             "Мир ждёт тебя"

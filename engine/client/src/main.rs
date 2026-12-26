@@ -59,6 +59,13 @@ impl Client {
         if down && self.app.take_key(vk) {
             return;
         }
+        if vk == 0x74 {
+            // F5
+            if down {
+                self.app.quick_save();
+            }
+            return;
+        }
         if vk == SHIFT {
             self.app.key(Action::Shift, down);
         }
@@ -303,6 +310,28 @@ mod tests {
         assert_eq!(hold(&[b'E', b' ', SHIFT]), walked, "бег с Shift ушёл");
         assert!(hold(b"EL ") > walked + 20);
         assert_eq!(hold(b"D "), camp, "теперь это «Действие»");
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn f5_saves_an_untouched_land_but_waits_out_the_pause() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("mur-f5-{}", std::process::id()));
+        let mut client = Client {
+            app: App::open(&dir)?,
+            last: None,
+        };
+        let mut press = |key| {
+            client.key(key, false, true);
+            client.key(key, false, false);
+        };
+        let world = dir.join("worlds/meadow_31337.mgw");
+        for key in [b'M', b'\r', 0x1b, 0x74] {
+            press(key);
+        }
+        assert!(!world.exists());
+        press(0x1b);
+        press(0x74);
+        assert!(world.is_file());
         std::fs::remove_dir_all(dir)
     }
 

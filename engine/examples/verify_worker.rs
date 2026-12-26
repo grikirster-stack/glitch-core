@@ -42,13 +42,14 @@ const WHYS: [Why; 9] = [
     Why::Locked,
     Why::Stop,
 ];
-const PLACES: [Machine; 6] = [
+const PLACES: [Machine; 7] = [
     Machine::Basket,
     Machine::Cart,
     Machine::Bench,
     Machine::Lumber,
     Machine::OrderBox,
     Machine::Rod,
+    Machine::Guard,
 ];
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -64,9 +65,9 @@ fn workplace(work: &mut Work) -> &mut Workplace {
 }
 
 /// Небо, в котором стоят все рабочие места, и у каждого один и тот же котик.
-fn yard(biome: Biome) -> (GameWorld, [Cell; 6]) {
+fn yard(biome: Biome) -> (GameWorld, [Cell; 7]) {
     let mut world = GameWorld::new(31337, biome, PLAYER);
-    let cells = [100, 130, 160, 190, 220, 250].map(|x| Cell { x, y: 30 });
+    let cells = [100, 130, 160, 190, 220, 250, 280].map(|x| Cell { x, y: 30 });
     for (kind, cell) in PLACES.into_iter().zip(cells) {
         for y in cell.y - 6..cell.y + 6 {
             for x in cell.x - 8..cell.x + 8 {
@@ -87,6 +88,7 @@ fn yard(biome: Biome) -> (GameWorld, [Cell; 6]) {
 
 fn main() {
     let mut recording = Recording::open();
+    recording.slack = 1e-5; // круг звона
     let atlas = Atlas::new(&[Style::default(); 8]);
     let album = Album::new(&atlas, &Catalog::new(Biome::Meadow));
     let mut yards = Biome::ALL.map(yard);
@@ -113,7 +115,8 @@ fn main() {
         place.duty = DUTIES[number() as usize];
         place.why = WHYS.get((number() as usize).wrapping_sub(1)).copied();
         place.moved = number() as i64;
-        let light = number() as u8;
+        // Сторожу лучи не указ.
+        let light = number() as u8 * u8::from(kind != Machine::Guard);
         building.progress = number();
         let returns = building.progress >= 0.5 && place.duty == Duty::Works;
         place.joy = number();
@@ -147,6 +150,7 @@ fn main() {
                 rod.splash = number();
             }
             Job::Cart(cart) => cart.only = goods[0],
+            Job::Guard(guard) => guard.ring = number(),
             Job::Bench(bench) => {
                 bench.queue = goods
                     .into_iter()

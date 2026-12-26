@@ -265,7 +265,8 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     ShowCursor(1);
                 }
                 // Не записалось — игра всё равно цела в памяти, запишем при следующем случае.
-                if let Err(error) = client.pause() {
+                client.last = None;
+                if let Err(error) = client.app.lost_focus() {
                     show_error(&error);
                 }
             }

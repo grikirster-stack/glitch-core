@@ -1,7 +1,9 @@
 //! Миры игрока на диске и его профиль. Файлы версии на Godot только читаем, играют в них
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
+mod trial;
 mod workshop;
+pub(crate) use trial::MapFile;
 pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
 
 use crate::screen::Device;
@@ -246,7 +248,18 @@ pub(crate) fn name(path: &Path) -> String {
 
 /// Открыть мир. Вместо ошибки — слова для экрана.
 pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static str> {
+    open_checked(path, player, None)
+}
+
+pub(crate) fn open_checked(
+    path: &Path,
+    player: Player,
+    original: Option<&[u8]>,
+) -> Result<GameWorld, &'static str> {
     let file = fs::read(path).map_err(|_| "Файл не читается")?;
+    if original.is_some_and(|bytes| file != bytes) {
+        return Err("Мастерская изменилась. Игра продолжится");
+    }
     let save = if is_own(path) {
         save::decode(&file)
     } else {
@@ -317,7 +330,7 @@ pub(crate) fn receive(
     let letters = world.title.chars();
     let letters = letters.map(|c| if c.is_alphanumeric() { c } else { '_' });
     let path = free(own, &format!("s_{}", letters.collect::<String>()));
-    create_copy(&path, &world).map_err(|_| "Мир не записался")
+    create_copy(&path, &save::encode(&world.save())).map_err(|_| "Мир не записался")
 }
 
 /// Куда писать мир. Открытый из файла этой версии пишется в него же, а мир из Godot и новый
@@ -348,18 +361,17 @@ fn free(own: &Path, name: &str) -> PathBuf {
 
 /// Между выбором имени и записью могли занять слот. Выбираем следующий
 /// с тем же основанием. Обе копии останутся в атласе.
-pub(crate) fn create_copy(path: &Path, world: &GameWorld) -> io::Result<PathBuf> {
+pub(crate) fn create_copy(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     // AlreadyExists от папки означает, что на её месте файл. Только коллизия
     // имени самого мира даёт повод искать следующий номер.
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let stem = slot(path).ok_or(io::ErrorKind::InvalidInput)?;
-    let bytes = save::encode(&world.save());
     let mut next = path.to_owned();
     let mut number = 1;
     loop {
-        match create(&next, &bytes) {
+        match create(&next, bytes) {
             Ok(()) => return Ok(next),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 number += 1;
@@ -381,13 +393,12 @@ fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// Записать мир во временный файл, перечитать его и только тогда подменить прежний.
-pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let bytes = save::encode(&world.save());
     let temp = path.with_extension("tmp");
-    write_checked(&temp, File::create(&temp)?, &bytes)?;
+    write_checked(&temp, File::create(&temp)?, bytes)?;
     fs::rename(temp, path)
 }
 
