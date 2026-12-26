@@ -255,7 +255,7 @@ func _play() -> Array:
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.fatigue, _told, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress,
 					_save._item_nodes().size()])
-			frames.append_array(Array(_trace()))
+			frames.append_array(Array(_trace()) + _cabins())
 			shades.append_array(_all_shades())
 		out.append({
 			"calls": calls,
@@ -277,6 +277,16 @@ func _play() -> Array:
 			"graves": _all_graves(),
 		})
 	return out
+
+
+## Канатка в числах: в какой гондоле котик, сколько их едет и где они все.
+func _cabins() -> Array:
+	var moving := 0
+	var at := Vector2.ZERO
+	for cab: Dictionary in _world.cableway.cabins:
+		moving += int(cab["st"])
+		at += _world.cableway.cabin_floor(cab)
+	return [_hero.riding, moving, at.x, at.y]
 
 
 ## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, она открывает,
@@ -331,7 +341,7 @@ func _all_shades() -> Array:
 	return out
 
 
-## Кадр Godot целиком: сначала физика — котик, вещи и тени, — потом мир. Возвращает вещи, которые
+## Кадр Godot целиком: сначала физика — гондолы, котик, вещи и тени, — потом мир. Возвращает вещи, которые
 ## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
 	# Мешок ядро держит отдельно от вещей и двигает после них. В игре порядок — кто раньше выпал.
@@ -340,6 +350,7 @@ func _whole_frame() -> Array:
 	var before: Array = _save._item_nodes()
 	before = before.filter(is_thing) + before.filter(is_sack)
 	var built: Array = _world.machines.values()
+	_world.cableway._physics_process(FRAME)
 	_hero._physics_process(FRAME)
 	for e: Node2D in before:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет

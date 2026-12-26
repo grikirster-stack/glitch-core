@@ -16,7 +16,7 @@ use mur_glitch_core::{
     lore::Comfort,
     math::Vec2,
     paws::{Event, Hands},
-    world::{GameWorld, Input, Picked, Reply, Tended},
+    world::{Cabin, GameWorld, Input, Lift, Picked, Reply, Snag, Tended},
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 const FRAMES: usize = 60;
 /// Чисел на кадр в записи ввода и в записи ответов.
 const ASKED: usize = 6;
-const TOLD: usize = 14;
+const TOLD: usize = 18;
 /// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки,
 /// срубленные, посаженные и собранные растения.
 const TAKEN: usize = 7;
@@ -46,7 +46,7 @@ pub fn check(system: &str) {
     let mut events = [0; TAKEN + 4];
     let mut heard = sounds::Heard::default();
     let mut replies = 0;
-    let mut plights = BTreeMap::new();
+    let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -58,9 +58,13 @@ pub fn check(system: &str) {
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
         for (second, expected) in room.list("seconds").iter().enumerate() {
-            let call = expected.list("calls");
-            if !call.is_empty() {
-                beckon(&mut world, call);
+            match expected.list("calls") {
+                [] => (),
+                &[_, Variant::Vector2([x, y])] => {
+                    world.hero.position = Vec2 { x, y };
+                    world.hero.velocity = Vec2::default();
+                }
+                call => beckon(&mut world, call),
             }
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
@@ -106,6 +110,13 @@ pub fn check(system: &str) {
                 {
                     let name = told.split('(').next().unwrap();
                     *plights.entry(name.to_owned()).or_insert(0) += 1;
+                }
+                if let Some(lift) = world.lift {
+                    let name = match lift {
+                        Lift::Roped(..) => "Roped".into(),
+                        lift => format!("{lift:?}"),
+                    };
+                    *lifts.entry(name).or_insert(0) += 1;
                 }
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
@@ -162,6 +173,9 @@ pub fn check(system: &str) {
     if !plights.is_empty() {
         println!("Что было с котиком и у могилок: {plights:?}");
     }
+    if !lifts.is_empty() {
+        println!("Что было с канаткой: {lifts:?}");
+    }
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),
@@ -215,6 +229,8 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
     let (hero, paws) = (&world.hero, &world.paws);
     let (x, y) = paws.target.unwrap_or((-1, -1));
     let [gates, rays] = trace(world);
+    let cabins = world.cable.cabins.iter().map(Cabin::floor);
+    let cabins = cabins.fold(Vec2::default(), |sum, floor| sum + floor);
     let things = world.drops.list.len() + world.loot.len();
     [
         hero.position.x(),
@@ -224,16 +240,48 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         hero.hp,
         hero.air,
         hero.fatigue,
-        world
-            .plight
-            .map_or(0.0, |plight| f64::from(plight as u8 + 1)),
+        told(world),
         x.into(),
         y.into(),
         paws.progress,
         things as f64,
         gates.into(),
         rays.into(),
+        hero.ride.map_or(-1.0, |cabin| cabin as f64),
+        world.cable.cabins.iter().filter(|c| c.is_moving).count() as f64,
+        cabins.x(),
+        cabins.y(),
     ]
+}
+
+/// Что игра сказала о котике, а если о канатке — ещё сотня. У натянутого каната — и его длина.
+fn told(world: &GameWorld) -> f64 {
+    let lift = |lift| match lift {
+        Lift::Boarded => 1,
+        Lift::Moving => 2,
+        Lift::Called => 3,
+        Lift::Bare => 4,
+        Lift::Empty => 5,
+        Lift::Roped(cells, _) => 6 + 100 * cells,
+        Lift::Loose(None) => 7,
+        Lift::Loose(Some(snag)) => match snag {
+            Snag::Tied => 8,
+            Snag::Full => 9,
+            Snag::Looped => 10,
+            Snag::Far => 11,
+            Snag::Blocked => 12,
+        },
+        Lift::NoRope => 13,
+        Lift::Hung => 14,
+        Lift::NoPylon => 15,
+        Lift::Far => 16,
+        Lift::Taken => 17,
+    };
+    match (world.lift, world.plight) {
+        (Some(ride), _) => (100 + lift(ride)).into(),
+        (None, Some(plight)) => (plight as u8 + 1).into(),
+        (None, None) => 0.0,
+    }
 }
 
 fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
