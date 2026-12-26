@@ -220,8 +220,12 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГИБЕЛЬ
 
-    /// Удар уже прошёл. Если он свалил котика, того спасают «Девять жизней», а без них он гибнет.
+    /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают «Девять
+    /// жизней», а без них он гибнет.
     pub(super) fn check_life(&mut self) {
+        if core::mem::take(&mut self.hero.startled) {
+            self.wake(Some(Plight::Startled));
+        }
         if !self.hero.is_dead() || self.doze.lost.is_some() {
             return;
         }
@@ -301,14 +305,20 @@ impl GameWorld {
 
     /// Погибший лежит три секунды, потом просыпается дома.
     pub(super) fn wait_home(&mut self) {
-        let Some((left, day)) = &mut self.doze.lost else {
+        if let Some((left, _)) = &mut self.doze.lost {
+            *left -= STEP;
+            if *left <= 0.0 {
+                self.wake_home();
+            }
+        }
+    }
+
+    /// Погибший просыпается дома сразу. Без этого мир, который пишут в файл, пока он ещё лежит,
+    /// открылся бы с погибшим котиком.
+    pub fn wake_home(&mut self) {
+        let Some((_, day)) = self.doze.lost.take() else {
             return;
         };
-        *left -= STEP;
-        if *left > 0.0 {
-            return;
-        }
-        let day = *day;
         self.respawn();
         self.plight = Some(Plight::Home);
         if !self.clock.is_night() || self.clock.pace != Pace::Game {
@@ -325,7 +335,7 @@ impl GameWorld {
     }
 
     /// Котик снова дома, здоровый и бодрый.
-    pub fn respawn(&mut self) {
+    fn respawn(&mut self) {
         let built = |x, y| self.building_at(Cell { x, y }).is_some();
         let space = self.space();
         // У своего лагеря могли построить что угодно.
@@ -335,6 +345,5 @@ impl GameWorld {
             None
         };
         self.hero.revive(home.unwrap_or(self.spawn), &self.traits);
-        self.doze.lost = None;
     }
 }

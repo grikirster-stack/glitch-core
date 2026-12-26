@@ -11,6 +11,7 @@ use mur_glitch_core::{
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
+    lore::Comfort,
     math::Vec2,
     paws::{Event, Hands},
     world::{GameWorld, Input, Picked, Reply, Tended},
@@ -118,6 +119,14 @@ pub fn check(system: &str) {
         }
         if failures == before {
             failures += compare_save(&title, tree(room, "lived"), &world, true);
+            let mut comfort = Comfort::new(world.home);
+            for words in room.list("comforts") {
+                let said = comfort.say(&world.land.lore);
+                if words.as_str() != Some(&said) {
+                    failures += 1;
+                    eprintln!("{title}, утешение: {words:?} и {said}");
+                }
+            }
             let read = Book(room.int("read", 0) as u8);
             if world.book != read {
                 failures += 1;

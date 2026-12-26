@@ -403,6 +403,23 @@ pub fn frame(pose: &Pose) -> Rect {
     Rect::new(-6., top, 12., FEET - top)
 }
 
+/// Дальний глаз и ближний, лицом вправо. `head` — верх головы.
+fn eyes_under(head: f32) -> [Rect; 2] {
+    [
+        Rect::new(-2., head + 3., 2., 4.),
+        Rect::new(2., head + 3., 3., 4.),
+    ]
+}
+
+/// Глаза котика в этой позе.
+pub(crate) fn eyes(pose: &Pose) -> [Rect; 2] {
+    let left = pose.facing < 0;
+    eyes_under(Layout::new(pose).head).map(|eye| Rect {
+        x: if left { -eye.right() } else { eye.x },
+        ..eye
+    })
+}
+
 /// Рисует котика вокруг начала координат, лапками на высоте 11.
 pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &Outfit) {
     use Pattern::*;
@@ -611,10 +628,7 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
     } else {
         EYE
     };
-    for eye in [
-        Rect::new(-2., head + 3., 2., 4.),
-        Rect::new(2., head + 3., 3., 4.),
-    ] {
+    for eye in eyes_under(head) {
         brush.fill(&[eye], pupil);
         brush.fill(&[Rect::new(eye.right() - 1., eye.y + 2., 1., 2.)], iris);
         brush.fill(&[dot(eye.x, eye.y)], Rgba::WHITE);

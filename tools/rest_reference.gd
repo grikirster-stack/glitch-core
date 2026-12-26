@@ -35,6 +35,12 @@ func _run() -> void:
 	_main.free()
 
 
+## Ещё — что котик услышал бы на экране передышки девять раз подряд.
+func _sum_up() -> Dictionary:
+	var lore: Node = root.get_node("Lore")
+	return {"comforts": range(9).map(func(_i: int) -> String: return lore.epitaph())}
+
+
 func _hear(text: String, _color: Color) -> void:
 	for i in WORDS.size():
 		if text.begins_with(WORDS[i]):
@@ -44,7 +50,7 @@ func _hear(text: String, _color: Color) -> void:
 ## В комнате ещё лежанки, и проснётся котик тоже в ней: иногда прямо в земле, откуда его достанут.
 func _furnish(room: Rect2i, circuit: int) -> void:
 	super(room, circuit)
-	for i in 9:
+	for i in 24:
 		var c := _inside(room)
 		while not _world.is_solid_cell(c + Vector2i.DOWN) and c.y < room.end.y - 1:
 			c.y += 1
@@ -57,7 +63,10 @@ func _furnish(room: Rect2i, circuit: int) -> void:
 
 
 func _call_shades() -> Array:
-	if _rng.randi_range(0, 2) > 0 or get_nodes_in_group("phantom").size() > 3:
+	var pack := get_nodes_in_group("phantom").size()
+	if _hero.sleeping and pack < 6:
+		return _beckon(Vector2i(6, 4))
+	if _rng.randi_range(0, 2) > 0 or pack > 3:
 		return []
 	return _beckon(Vector2i(16, 8))
 
@@ -67,21 +76,21 @@ func _spare() -> void:
 	if _hero.dead:
 		return
 	if _rng.randi_range(0, 200) == 0:
-		_hero.fatigue = [0.3, 7.95, 25.2, 59.0, 69.95, 89.95, 99.98][_rng.randi_range(0, 6)]
+		_hero.fatigue = ([0.3, 25.2, 60.0] if _hero.sleeping else [7.95, 69.95, 89.95, 99.98, 99.98]).pick_random()
 	if _rng.randi_range(0, 200) == 0:
-		_hero.hp = [2.0, 9.0, 30.0, _hero.max_hp() - 1.0, _hero.max_hp()][_rng.randi_range(0, 4)]
+		_hero.hp = [2.0, 9.0, 30.0, _hero.max_hp() - 1.0, _hero.max_hp()].pick_random()
 
 
 func _decide() -> void:
 	var asleep: bool = _hero.sleeping
 	super()
 	for m: Node2D in _world.machines.values():
-		if m.kind == "CatBed" and m.global_position.distance_to(_hero.global_position) < 40.0 and _rng.randi_range(0, 40) == 0:
+		if m.kind == "CatBed" and m.global_position.distance_to(_hero.global_position) < 40.0 and _rng.randi_range(0, 12) == 0:
 			_aim = m.global_position
 			_hero.test_input["mouse"] = _aim
 			_held[KEY_E] = true
 	if not asleep:
-		_still = _rng.randi_range(0, 9) < 7
+		_still = _rng.randi_range(0, 9) < 5
 	elif _still:
 		for key: Key in [KEY_A, KEY_D, KEY_W, KEY_SPACE]:
 			_held[key] = false

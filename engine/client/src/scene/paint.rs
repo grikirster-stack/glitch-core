@@ -10,7 +10,7 @@ use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::{self, Outfit},
+    cat::Outfit,
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     flora::{self, Flora},
@@ -19,6 +19,7 @@ use mur_glitch_core::{
     inventory::Stack,
     machines::{self, Album, Pen},
     math::Vec2,
+    nap,
     night::Shadow,
     pixels::Image,
     shades, shadow,
@@ -85,6 +86,18 @@ impl Gallery {
             (corner(lot.cell), facade)
         };
         land.houses.iter().map(facade).collect()
+    }
+
+    /// Мешок погибшего (`ItemEntity._draw_bag`): куль с завязкой и значок первой вещи в нём.
+    fn draw_sack(&self, sketch: &mut canvas::Canvas, item: Item) {
+        let cloth = Rgba::rgb(0.30, 0.24, 0.18);
+        sketch.disk(Vec2::new(0., 1.), 7., cloth);
+        sketch.rect(Rect::new(-3., -8., 6., 4.), cloth);
+        sketch.rect(Rect::new(-4., -5., 8., 1.5), Rgba::rgb(0.85, 0.30, 0.28));
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        let to = Rect::new(-4., -2., 8., 8.);
+        let icon = self.album.icon(item);
+        sketch.region(icon, to, whole, Rgba::WHITE.alpha(0.9));
     }
 
     /// Вещь на земле (`ItemEntity._draw`): значок и, если она не одна, сколько их.
@@ -213,17 +226,24 @@ impl Scene {
         }
         for loot in &world.loot {
             sketch.move_to(loot.drop.position);
-            let item = loot.drop.stack.item;
-            self.gallery.draw_thing(&mut sketch, item, 1, 0.95);
+            let Stack { item, count, .. } = loot.drop.stack;
+            if loot.bag.is_empty() {
+                self.gallery.draw_thing(&mut sketch, item, count, 0.95);
+            } else {
+                self.gallery.draw_sack(&mut sketch, item);
+            }
         }
         sketch.move_to(Vec2::default());
         let hero = &world.hero;
-        let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
-        shadow::draw(&mut sketch, &space, feet, hero.on_ground, shadow::CAT);
-        sketch.move_to(hero.position);
         let pose = self.gait.pose(hero);
-        let mood = self.gait.mood();
-        cat::draw(&mut sketch, self.look, &pose, &mood, &Outfit::of(biome));
+        if !hero.is_dead() {
+            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
+            let wide = self.doze.shadow();
+            shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            let (mood, outfit) = (self.gait.mood(), Outfit::of(biome));
+            let drawing = (&pose, &mood, &outfit);
+            nap::draw(&mut sketch, hero.position, &self.doze, self.look, drawing);
+        }
         let near = self.frame().grow(SHADE);
         for shade in &world.phantoms {
             let at = shade.position;
@@ -299,6 +319,11 @@ impl Scene {
     }
 
     pub fn draw(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
+        self.draw_world(pixels, pressed);
+        self.draw_respite(&mut Canvas(pixels));
+    }
+
+    fn draw_world(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
         let corner = self.corner();
         let mut light = self.light.borrow_mut();
         light.seen = self.seen(corner);

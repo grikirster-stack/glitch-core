@@ -52,6 +52,7 @@ pub mod fog;
 pub mod glow;
 pub mod houses;
 pub mod machines;
+pub mod nap;
 pub mod pixels;
 pub mod shades;
 pub mod shadow;

@@ -358,6 +358,7 @@ impl GameWorld {
             ..Traits::of(player.skills, Perks(hero.int("perks", 0)))
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
+        world.hero.safe = summary.creative;
         world.doze.life_day = hero.int("life_day", -1);
         read_bag(hero, &mut world.bag);
         world.team = bag::team(&game, hero);
@@ -554,7 +555,6 @@ impl GameWorld {
         (self.reply, self.plight) = (None, None);
         self.omens.clear();
         self.distracted = input.busy;
-        let slept = self.hero.nap.is_some();
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         self.walk(input.keys);
@@ -574,9 +574,6 @@ impl GameWorld {
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
         self.move_phantoms();
-        if slept && self.hero.nap.is_none() {
-            self.plight = self.plight.or(Some(Plight::Startled));
-        }
         self.live();
         self.wait_home();
     }

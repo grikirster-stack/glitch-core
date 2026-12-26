@@ -61,10 +61,16 @@ func _play_rooms(output: String, title: String) -> void:
 		room["seconds"] = _play()
 		room["lived"] = var_to_bytes(_save.gather())
 		room["read"] = _hero.recipe_book()
+		room.merge(_sum_up())
 		rooms.append(room)
 	print("%s — %d комнат по %d кадров, кадр %d мкс" % [title, rooms.size(), PLAY_SECONDS * 60,
 			_spent / (rooms.size() * PLAY_SECONDS * 60)])
 	_finish(output, {"rooms": rooms, "tires": _game.fatigue_on()})
+
+
+## Что ещё сверить, когда комната сыграна.
+func _sum_up() -> Dictionary:
+	return {}
 
 
 ## Книга рецептов этого котика: в каких краях он уже сварил зелье. Настоящая лежит в профиле.
@@ -91,7 +97,8 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
 	_game.light_blooms = _rng.randi_range(0, 1)
 	_game.brew_state = _rng.randi_range(0, 3)
-	_game.voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
+	var home: int = SEEDS[_rng.randi_range(0, 2)]
+	_game.voyage.home_seed = seed_value if biome == "meadow" else home   # дом всегда на лугу
 	var room := Rect2i(_free_sky(), ROOM)
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
@@ -214,6 +221,7 @@ func _play() -> Array:
 	_aim_left = 0
 	_works = false
 	_shades.dice.seed = 1
+	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []
 	for second in PLAY_SECONDS:
 		var calls := _call_shades()

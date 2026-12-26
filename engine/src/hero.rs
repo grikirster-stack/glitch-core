@@ -32,6 +32,8 @@ const HIT_STUN: f64 = 0.12;
 const HIT_INVULN: f64 = 0.6;
 /// Столько секунд неуязвим тот, кто проснулся дома после гибели.
 const HOME_INVULN: f64 = 2.;
+/// Дальше стольких пикселей за шаг герой не падал, а переместился.
+const TELEPORT: f64 = 96.;
 /// Шум шага, бега и прыжка. По нему котика слышат тени.
 const NOISE_WALK: f64 = 14.;
 const NOISE_RUN: f64 = 40.;
@@ -184,6 +186,10 @@ pub struct Hero {
     pub fatigue: f64,
     /// Спит. Удар его будит.
     pub nap: Option<Nap>,
+    /// Удар только что разбудил.
+    pub(crate) startled: bool,
+    /// Удары не проходят совсем: в мастерской котику ничего не грозит.
+    pub safe: bool,
     steps: f64,
     stun: f64,
     coyote: f64,
@@ -219,6 +225,8 @@ impl Hero {
             noise: 0.,
             fatigue: 0.,
             nap: None,
+            startled: false,
+            safe: false,
             steps: 0.,
             stun: 0.,
             coyote: 0.,
@@ -353,7 +361,7 @@ impl Hero {
 
     /// Удар со стороны: ранит, толкает и сбивает шаг. `false` — сейчас он не прошёл.
     pub fn strike(&mut self, amount: f64, push: Vec2, cause: Hurt) -> bool {
-        if self.invuln > 0. || self.is_dead() {
+        if self.safe || self.invuln > 0. || self.is_dead() {
             return false;
         }
         self.velocity = self.velocity + push;
@@ -363,6 +371,9 @@ impl Hero {
 
     /// Встаёт дома: здоров, бодр и какое-то время неуязвим.
     pub(crate) fn revive(&mut self, home: Vec2, traits: &Traits) {
+        if home.distance_to(self.position) > TELEPORT {
+            self.fall_from = None;
+        }
         self.position = home;
         self.velocity = Vec2::default();
         self.hp = traits.max_hp;
@@ -722,13 +733,13 @@ impl Hero {
     }
 
     fn hit(&mut self, amount: f64, cause: Hurt) {
-        if self.invuln > 0. || self.is_dead() {
+        if self.safe || self.invuln > 0. || self.is_dead() {
             return;
         }
         self.hp -= amount;
         self.invuln = HIT_INVULN;
         self.hurt = Some(cause);
-        self.nap = None;
+        self.startled |= self.nap.take().is_some();
         // Ушиб при приземлении ход не прерывает.
         if cause != Hurt::Fall {
             self.stun = HIT_STUN;
