@@ -76,11 +76,13 @@ func run_host() -> void:
 			top - float(DROP * World.TILE) - 12.0)))
 	await barrier("built")
 	var hurt: bool = await wait_until(func() -> bool: return p0.last_fall_damage > 0.0 or p0.dead, 10.0)
-	var soft: float = (float(DROP) - float(Balance.RUBBER_SAFE_TILES[0])) * Balance.FALL_DMG_PER_TILE * Balance.RUBBER_FALL_K
-	var hard: float = (float(DROP) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE
+	# Урон клетки падения: в своём мире автор его убавляет («Резиновый лес», WorldPack.fall_damage).
+	var tile: float = Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
+	var soft: float = (float(DROP) - float(Balance.RUBBER_SAFE_TILES[0])) * tile * Balance.RUBBER_FALL_K
+	var hard: float = (float(DROP) - Balance.FALL_SAFE_TILES) * tile
 	# Пакет ввода приходит 30 раз в секунду: начало падения хост видит с опозданием до клетки.
 	ok("хост: прокси клиента отскочил от резины — падение засчитано и смягчено", hurt and not p0.dead
-			and p0.last_fall_damage <= soft + 0.01 and p0.last_fall_damage >= soft - 2.0 * Balance.FALL_DMG_PER_TILE * Balance.RUBBER_FALL_K
+			and p0.last_fall_damage <= soft + 0.01 and p0.last_fall_damage >= soft - 2.0 * tile * Balance.RUBBER_FALL_K
 			and p0.last_fall_damage < hard * 0.5 and p0.bounce_chain >= 1,
 			"урон %.0f (на камень было бы %.0f), клеток %.1f, отскоков %d" % [p0.last_fall_damage, hard, p0.last_fall_tiles,
 			p0.bounce_chain])
@@ -170,7 +172,7 @@ func run_client(i: int) -> void:
 	ok("c0: свой котик упал на резину и отскочил", bounced and player.rubber_under(Player.RUBBER_PROXY_REACH) == 1,
 			"отскок %.0f px/с" % player.last_bounce)
 	ok("c0: здоровье пришло с хоста — урон смягчён, котик жив", await wait_until(func() -> bool:
-		return player.hp < player.max_hp() - 30.0 and player.hp > 20.0, 5.0) and not player.dead, "здоровье %.0f" % player.hp)
+		return player.hp < player.max_hp() - 30.0 * WorldPack.fall_damage() and player.hp > 20.0, 5.0) and not player.dead, "здоровье %.0f" % player.hp)
 	hold(KEY_S)
 	await wait_until(func() -> bool: return player.on_ground, 6.0)
 	release(KEY_S)

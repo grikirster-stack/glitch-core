@@ -750,6 +750,19 @@ const HOWTO: Dictionary = {
 }
 
 
+## Мир без ниндзя: котики приходят работать сами, на рассвете (Workers.dawn_guests). Заметки, где сказано
+## «расколдуй», там звали бы туда, где расколдовывать некого: заметка → что говорить вместо неё (said).
+# i18n: таблица
+const ALONE: Dictionary = {
+	"Рабочее место: расколдованный котик трясёт деревья и носит плоды в сундук":
+			"Рабочее место: котик трясёт деревья и носит плоды в сундук",
+	"Работник — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды":
+			"Работник придёт сам: каждый рассвет — один котик на свободное место",
+	"Сторожа нанимают отдельно: расколдуй котика-ниндзя у поста. Днём он спит, плата — рыбка":
+			"Сторож придёт сам, на рассвете. Днём он спит, плата — рыбка",
+}
+
+
 ## Блоки, которые мир кладёт сам: копка такого блока — честный источник предмета. Копка
 ## блока, который игрок поставил тем же предметом (дверь, панель), источником не считается.
 const NATURAL_TILES: Array = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SNOW,
@@ -765,19 +778,21 @@ const NOT_FOUND: Array = [IDs.I.LOOT_BAG]
 const USES_SHOWN: int = 6
 
 
-## Заметка из таблицы на языке игрока ("" остаётся пустой строкой).
-static func _said(note: String) -> String:
-	return Tr.s(note) if note != "" else ""
+## Заметка из таблицы на языке игрока ("" остаётся пустой строкой); в мире без ниндзя — своя (ALONE).
+static func said(note: String) -> String:
+	if note == "":
+		return ""
+	return Tr.s(String(ALONE.get(note, note)) if Workers.come_alone() else note)
 
 
 ## Что это и зачем ("" — у снятого предмета и своего блока мира).
 static func about(id: int) -> String:
-	return _said(String(ABOUT.get(id, "")))
+	return said(String(ABOUT.get(id, "")))
 
 
 ## Где взять ("" — делается лапками или копается).
 static func source(id: int) -> String:
-	return _said(String(SOURCE.get(id, "")))
+	return said(String(SOURCE.get(id, "")))
 
 
 ## Числа для шагов «как пользоваться»: имя подстановки → значение из баланса. Функция, а не
@@ -878,7 +893,7 @@ static func howto(id: int) -> PackedStringArray:
 		return out
 	var nums: Dictionary = howto_nums()
 	for step in HOWTO[id]:
-		out.append(_said(String(step)).format(nums))
+		out.append(said(String(step)).format(nums))
 	return out
 
 
@@ -972,6 +987,7 @@ static func unlock_names(opened: Array) -> String:
 # i18n: таблица
 const REVEAL_HOW: Dictionary = {
 	"worker": "Рецепт откроет первый котик-ниндзя, которого ты расколдуешь: они приходят ночью",
+	"guest": "Рецепт откроет котик, который заглянет к тебе на рассвете",
 	"stall": "Рецепт откроет первое поручение, выполненное для жителя Мурграда",
 	"worm": "Рецепт откроет встреча с червём: он живёт глубоко под землёй",
 	"snow": "Рецепт откроет снег: возьми его в лапы",
@@ -989,6 +1005,8 @@ const REVEAL_HOW: Dictionary = {
 ## рецепт открывает его же сырьё или чертёж.
 static func reveal_pack(r: Dictionary) -> String:
 	var reveal: String = String(r.get("reveal", ""))
+	if reveal == "worker" and Workers.come_alone():
+		reveal = "guest"   # мир без ниндзя: расколдовать некого, котик придёт сам
 	if REVEAL_HOW.has(reveal):
 		return String(REVEAL_HOW[reveal])
 	if not DB.REVEAL_ITEMS.has(reveal):
@@ -1035,7 +1053,7 @@ static func how_to_get(id: int) -> String:
 			return Tr.s("нужен чертёж: чертежи дают терминалы")
 		return Tr.s("сделай лапками: %s") % _inputs(r)
 	if VEINS.has(id):
-		return _said(String(VEINS[id]))
+		return said(String(VEINS[id]))
 	var dug: String = _dug_words(id)
 	if dug != "":
 		return Tr.s("копай: %s") % dug

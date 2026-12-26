@@ -18,7 +18,7 @@ mod volcano;
 mod way;
 pub(crate) mod yard;
 
-pub use city::{Cable, City};
+pub use city::{Cable, City, Stroll};
 pub use hidden::Place;
 pub use lakes::Lake;
 pub use nature::Murosaur;

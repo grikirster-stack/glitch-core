@@ -14,6 +14,7 @@ mod cow;
 mod dawn;
 mod explore;
 mod farm;
+mod folk;
 mod garden;
 mod grave;
 mod ground;
@@ -25,6 +26,7 @@ mod phantom;
 mod plant;
 mod plight;
 mod power;
+mod quests;
 mod refit;
 mod registry;
 pub mod save;
@@ -41,6 +43,7 @@ pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
+pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
@@ -55,6 +58,7 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
+pub use quests::{Favor, Mark, Npc, Talk, NPCS};
 pub use registry::{Denial, Taken};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
@@ -235,6 +239,13 @@ pub struct GameWorld {
     pub book: Book,
     /// Что здесь уже знают о секретном рецепте.
     pub secret: Secret,
+    /// Жители Мурграда по номерам [`NPCS`] и как с ними ладит котик.
+    pub villagers: Vec<Villager>,
+    pub favors: [Favor; NPCS.len()],
+    /// Просил ли уже звездочёт кодовый замок и готов ли он.
+    pub lock_quest: i64,
+    /// Горожане на улицах Города котиков.
+    pub citizens: Vec<Citizen>,
     pub beams: Beams,
     doors: Doors,
     /// Через сколько секунд снова закрыть дверь, в которой кто-то стоит.
@@ -404,6 +415,8 @@ impl GameWorld {
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.secret = Secret::read(&game);
+        world.favors = Favor::read(game.list("village"));
+        world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
         world.chopped = hero.int("chopped", once.into());
@@ -456,6 +469,7 @@ impl GameWorld {
         let mut bag = Inventory::new(player.hotbar);
         bag.set_open(player.skills.bag_slots());
         let chance = land.seed ^ clock.seconds.to_bits() as i64;
+        let (villagers, citizens) = folk::settle(&land);
         Self {
             title: String::new(),
             backs,
@@ -517,6 +531,10 @@ impl GameWorld {
             blooms: 0,
             book: Book::default(),
             secret: Secret::default(),
+            villagers,
+            favors: [Favor::default(); NPCS.len()],
+            lock_quest: 0,
+            citizens,
             beams,
             doors: Doors::default(),
             door_wait: 0.0,
@@ -735,7 +753,7 @@ impl GameWorld {
     }
 
     /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, ночь,
-    /// растения, постройки.
+    /// жители, растения, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -757,6 +775,7 @@ impl GameWorld {
         }
         self.call_ninjas();
         self.watch_night();
+        self.move_folk();
         self.tend_plants();
         self.regrow_ores();
         self.work();

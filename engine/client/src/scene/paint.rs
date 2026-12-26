@@ -250,6 +250,7 @@ impl Scene {
         }
         done(&sketch, Material::Glowing);
         self.draw_overhead(&mut sketch, frame);
+        self.draw_folk(&mut sketch, frame);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -297,7 +298,8 @@ impl Scene {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
                     let name = lore.crew[lore.impostor].full_name();
-                    text::sign(&mut sketch, -24, &name, NAME);
+                    let left = -text::width(&name, 1) / 2;
+                    text::write(&mut sketch, (left, -24), &name, NAME);
                 }
             }
         }
@@ -322,6 +324,8 @@ impl Scene {
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
         done(&sketch, Material::Glowing);
+        self.draw_speech(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         (self.sketch, self.seams) = (sketch, seams);
         (self.behind, self.crosses) = (behind, crosses);
         self.stones = stones;

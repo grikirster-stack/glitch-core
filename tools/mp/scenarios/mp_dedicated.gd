@@ -41,7 +41,8 @@ func run_host() -> void:
 	ok("строка «сервера» в пакет состояния не идёт", _state_rows() == clients, "%d" % _state_rows())
 	_host_threat(ghost)
 	await barrier("in")
-	await _host_lap()
+	if not _at_port():
+		await _host_lap()
 	_host_fair(ghost)
 	await barrier("fair")
 	await barrier("done")
@@ -114,6 +115,11 @@ func _host_threat(ghost: Player) -> void:
 		UI.hud.raid_line = ""
 
 
+## В наших мирах котолёт стоит в порту хранителя, и своего у лагеря не строят: облёта там нет.
+func _at_port() -> bool:
+	return World.port_cell.x >= 0
+
+
 ## Облёт своей планеты: склад, груз, котолёт; на борту один из двух.
 func _host_lap() -> void:
 	var v: Voyage = Game.voyage
@@ -184,7 +190,8 @@ func run_client(i: int) -> void:
 	ok("c%d: героев в игре — только клиенты" % i, Game.players.size() == clients, "%d" % Game.players.size())
 	if i == 1:
 		await _client_probe()
-	await _client_lap(i)
+	if not _at_port():
+		await _client_lap(i)
 	await barrier("fair")
 	ok("c%d: личное дело, дуэль и оба бота без пятого двора сервера" % i, await wait_until(func() -> bool:
 		var me: Dictionary = Game.fair.view(player)

@@ -1192,6 +1192,8 @@ func status_pack() -> String:
 		if joins_pool() and Workers.pool_size(self) > 0:
 			return Tr.pack("%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s",
 					[place_word(true), tail])
+		if Workers.come_alone():
+			return Tr.pack("%s: место свободно. На рассвете придёт котик и останется работать.%s", [place_word(true), tail])
 		return Tr.pack("%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s",
 				[place_word(true), tail])
 	var who: String = worker_word()
@@ -1311,8 +1313,9 @@ func logic_hint() -> String:
 		var miss: String = lacks()
 		if miss != "":
 			return "%s: %s" % [Tr.cap(place_name()), miss]
-		# Работники у хозяина уже есть — свободный придёт сам; нет — нужен котик-ниндзя.
-		if joins_pool() and Workers.pool_size(self) > 0:
+		# Работники у хозяина уже есть — свободный придёт сам; нет — нужен котик-ниндзя. В мире без ниндзя
+		# котик придёт на рассвете (Workers.dawn_guests).
+		if (joins_pool() and Workers.pool_size(self) > 0) or Workers.come_alone():
 			return tr("%s ждёт работника") % Tr.cap(place_name())
 		return tr("%s ждёт котика-ниндзя") % Tr.cap(place_name())
 	return "[E] — %s" % short_line()

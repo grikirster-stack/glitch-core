@@ -13,12 +13,7 @@ pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
 }
 
-/// Надпись в мире, серединой над началом координат: она темнеет ночью вместе с тем, кто под ней.
-pub(crate) fn sign(sketch: &mut canvas::Canvas, y: i32, text: &str, color: Rgba) {
-    write(sketch, (-width(text, 1) / 2, y), text, color);
-}
-
-/// Надпись в мире от левого верхнего угла.
+/// Надпись в мире: она темнеет ночью вместе с тем, кто под ней. `(left, y)` — угол первой буквы.
 pub(crate) fn write(sketch: &mut canvas::Canvas, (left, y): (i32, i32), text: &str, color: Rgba) {
     for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
         for (row, bits) in glyph(ch).into_iter().enumerate() {
@@ -30,13 +25,15 @@ pub(crate) fn write(sketch: &mut canvas::Canvas, (left, y): (i32, i32), text: &s
     }
 }
 
-/// Разбить на строки по словам. Длиннее 45 букв строка не влезет между кнопками.
-pub(crate) fn wrap(text: &str) -> Vec<String> {
-    const LETTERS: usize = 45;
+/// Столько букв влезает в строку кадра между кнопками.
+pub(crate) const LETTERS: usize = 45;
+
+/// Разбить на строки по словам, не длиннее стольких букв.
+pub(crate) fn wrap(text: &str, letters: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {
-            Some(line) if line.chars().count() + 1 + word.chars().count() <= LETTERS => {
+            Some(line) if line.chars().count() + 1 + word.chars().count() <= letters => {
                 line.push(' ');
                 line.push_str(word);
             }

@@ -28,6 +28,18 @@ const PORT_TRIES: int = 10
 const LOOPBACK: String = "127.0.0.1"
 ## Клиент сам выходит, если сценарий завис дольше предела на столько, мс.
 const CLIENT_GRACE_MS: int = 5000
+## Сценарии не для чужого мира: с --scenario-world и --scenario-biome они идут в обычном. Одни
+## поднимают свой край или файл мира сами, другие строят котолёт у лагеря (в наших мирах он стоит в
+## порту), третьи держатся за Мурград: коровка с молоком, колоски, мышиное зелье, мир дня, пустой двор без
+## чужих пультов.
+const HOME_ONLY: Array = [
+	"mp_bones", "mp_cargo_buy", "mp_cauldron", "mp_city_board", "mp_city_shop", "mp_clockwork", "mp_daily_task",
+	"mp_forest", "mp_house_neighbors", "mp_keeper", "mp_keeper_plaques", "mp_links", "mp_lizard",
+	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
+	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
+	"mp_yard_neighbour", "mp_yard_play"]
+## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
+const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]
 
 const MP_REGISTRY: Dictionary = {
 	# --- Основа сети (MP-A, #86) ---
@@ -141,6 +153,8 @@ const MP_REGISTRY: Dictionary = {
 		"desc": "клиент дважды угощает червя по E — у хоста тот заселяется в нору клиента, у клиента нора показывает своего червя; вишни клиента — в кормушку, рейс приносит уголь в ящик червя; ПКМ клиента меняет образец; рост червя виден клиенту, E клиента надевает Каменный зуб и украшает нору; набег: предупреждение хозяину, дикий червь жуёт и у клиента, ящик опрокинут"},
 	"mp_workers": {"file": "mp_workers.gd", "title": "сеть: хозяйство — работники", "clients": 1, "timeout_ms": 120000,
 		"desc": "у тележки клиента остаётся расколдованный котик: клиент видит имя, счёт за смену и подсказку; E открывает окно груза — наверху чем занят работник, хост его гладит (сердечко записью сети); новая смена — работник ждёт рыбку, клиент по E кладёт рыбки в копилку, у хоста работник берёт одну и снова возит; чужую копилку не открыть"},
+	"mp_calm_workers": {"file": "mp_calm_workers.gd", "title": "сеть: мир без ниндзя — котик приходит работать сам", "clients": 1, "timeout_ms": 120000,
+		"desc": "файл мира без ниндзя: первый рассвет открывает клиенту рецепты хозяйства, строка о котике — ему; у клиента стоит корзина — на рассвете котик остаётся у него, к хосту без мест никто не нанялся; ниндзя рецепт и подсказки не поминают"},
 	"mp_stall": {"file": "mp_stall.gd", "title": "сеть: хозяйство — прилавок", "clients": 1, "timeout_ms": 120000,
 		"desc": "прилавок клиента считает хост: клиент видит очередь, заказ и терпение, по E отдаёт уголь из своего рюкзака — покупатель доволен, сердечко хозяйству, рыбка в кошелёк клиента; второй покупатель берёт из сундука сам; клиент снимает свой прилавок [X], сердечки остаются за ним"},
 	"mp_neighbor_fair": {"file": "mp_neighbor_fair.gd", "title": "сеть: ярмарка и вражда", "clients": 1, "timeout_ms": 480000,
@@ -524,8 +538,15 @@ func _host_one(name: String) -> void:
 	if script == null or not script.can_instantiate():
 		ok("сценарий загрузился", false, String(reg["file"]))
 		return
-	if _ran_any:
+	# Наш мир или край (--scenario-world=…, --scenario-biome=…): хост строит его сам, клиенты — по
+	# приветствию, как на настоящем сервере.
+	_world_now = "" if HOME_ONLY.has(name) else scenario_world()
+	_biome_now = Biomes.MEADOW if HOME_ONLY.has(name) else scenario_biome()
+	if _ran_any or _world_now != "" or _biome_now != Biomes.MEADOW:
 		_reset_world()
+	if NIGHT_ONLY.has(name) and WorldPack.calm_nights():
+		print("  в этом мире ночи спокойные — сценарий пропущен")
+		return
 	_ran_any = true
 	mp_name = name
 	_arrived.clear()
@@ -553,6 +574,9 @@ func _host_one(name: String) -> void:
 		World.blind = false
 		ok("сервер поднят на %s" % LOOPBACK, false, Net.last_error)
 		return
+	if _world_now != "" or _biome_now != Biomes.MEADOW:
+		Net.session["biome"] = World.biome
+		Net.session["pack"] = WorldPack.wire()
 	var host_hero: Player = scene.get("player") as Player
 	if host_hero != null:
 		host_hero.server_ghost = Net.dedicated
@@ -601,6 +625,18 @@ func _host_one(name: String) -> void:
 	_sc.queue_free()
 	_sc = null
 	await wait(0.2)
+
+
+## Набор новичка — обычный: сценарии раскладывают вещи по ячейкам и ждут пустую лапу, а набор
+## «Космосклона» занимает весь хотбар. Свой набор мира сверяет mp_world_pack.
+func _world_text() -> String:
+	var file: Variant = JSON.parse_string(super._world_text())
+	if not (file is Dictionary):
+		return ""
+	var rules: Dictionary = file.get("rules", {})
+	rules.erase("starter_kit")
+	rules.erase("starter_extra")
+	return JSON.stringify(file)
 
 
 func _open_server(name: String) -> bool:

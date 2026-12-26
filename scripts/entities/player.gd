@@ -11376,9 +11376,23 @@ var dna: int = 0
 var _dna_tip_said: bool = false
 
 
-## Что сказать посадившему семечко вида kind. Дерево взяло его ДНК — какие у неё цвета; ДНК
-## нет (нашивка не вышита) — один раз за игру, где её взять.
+## Что выросло вместо сакуры, яблони и пальмы в краю со своим деревом (World.native_kind).
+const SOWN_NATIVE: Dictionary = {
+	"spruce": "Посажено! В этом краю растут ёлочки — вырастет ёлочка.",   # i18n: таблица
+	"mushroom": "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб.",   # i18n: таблица
+	"palm": "Посажено! В этом краю растут пальмы — вырастет пальма.",   # i18n: таблица
+}
+
+
+## Что сказать посадившему семечко вида kind. Край растит своё — сказать, что вырастет: карточка семечка
+## обещает яблоню. Дерево взяло его ДНК — какие у неё цвета; ДНК нет (нашивка не вышита) — один раз
+## за игру, где её взять.
 func _seed_note(kind: String) -> String:
+	var grows: String = World.native_kind(kind)
+	if grows != kind:
+		var local: String = Tr.s(String(SOWN_NATIVE[grows]))
+		return local if dna == Dna.NONE else Tr.f("{planted} Росток взял твою ДНК — {colors}.",
+				{"planted": local, "colors": Dna.words(dna)})
 	var sown: Dictionary = Plant.info(kind)
 	if sown.has("planted"):
 		return String(sown["planted"])

@@ -357,3 +357,25 @@ fn a_ninja_and_its_star_are_drawn_with_glowing_eyes() {
     scene.world.ninjas[0].position.x += 900.;
     assert_eq!(commands(&mut scene), empty);
 }
+
+#[test]
+fn a_tap_on_the_clock_shows_how_long_a_frame_takes() {
+    let dir = std::env::temp_dir().join(format!("mur-meter-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    app.enter(None);
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    let mut tap = || {
+        let (x, y) = (WIDTH as i32 / 2, 12);
+        app.pointer(0, x, y, true);
+        // Лапам это нажатие не достаётся.
+        assert!(!app.press().main);
+        app.advance(17);
+        app.render(&mut pixels);
+        app.pointer(0, x, y, false);
+        pixels[64 * WIDTH + 6] == 0xff22_1a20
+    };
+    assert_eq!([tap(), tap(), tap()], [true, false, true]);
+    std::fs::remove_dir_all(dir).unwrap();
+}

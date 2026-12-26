@@ -78,6 +78,7 @@ const CI_SECONDS: Dictionary = {
 	"pond_card": 8,
 	"farm_first": 8,
 	"first_worker": 4,
+	"calm_workers": 4,
 	"farm_beside": 10,
 	"scheme_card": 12,
 	"scheme_kit": 8,
@@ -1462,6 +1463,11 @@ const REGISTRY: Dictionary = {
 		"file": "first_worker.gd",
 		"title": "первый работник: ниндзя приходят, пока место пустует, и карточка ведёт к ним",
 		"desc": "место свободно, не нанят никто — ниндзя не реже чем через ночь; вечером «Жди ниндзя у рабочего места», не больше трёх раз; ночью «Расколдуй котика-ниндзя», далеко от места — «Веди ниндзя к рабочему месту»; расколдовал — нанят, карточка о своём",
+	},
+	"calm_workers": {
+		"file": "calm_workers.gd",
+		"title": "мир без ниндзя: котики приходят работать сами, на рассвете",
+		"desc": "первый рассвет открывает рецепты хозяйства, дальше по одному котику на свободное место — первая смена даром, хозяин хоть где; предел работников, проспанная ночь, обычный мир и мастерская — никого; места, доска, справка и рецепт говорят про рассвет, раздела «ЧЕРВИ» в мире без червей нет; шесть языков",
 	},
 	"scheme_card": {
 		"file": "scheme_card.gd",
@@ -3213,6 +3219,11 @@ static func scenario_world() -> String:
 var _world_now: String = ""
 
 
+## Его текст. Харнесс сети убирает из него набор новичка (MpRunner._world_text).
+func _world_text() -> String:
+	return WorldPack.read_file(_world_now)
+
+
 ## Сбросить мир и игрока перед очередным сценарием: тот же сид — тот же мир.
 ## Свежий мир того же сида. Сценарий blueprint_order зовёт между двумя порядками чтения.
 func reset_world() -> void:
@@ -3276,8 +3287,8 @@ func _reset_world() -> void:
 	World.biome = _biome_now
 	WorldPack.clear()   # свой мир сервера прошлого сценария — не дальше
 	if _world_now != "":
-		var bad_world: String = WorldPack.apply_text(WorldPack.read_file(_world_now))
-		if bad_world != "":
+		var bad_world: String = WorldPack.apply_text(_world_text())
+		if bad_world != "" or not WorldPack.active():
 			ok("файл мира %s применён" % _world_now, false, bad_world)
 		World.biome = WorldPack.biome()
 	# И его созвездие: сценарий порта включает соседей себе сам, а оборвись он по таймауту —
