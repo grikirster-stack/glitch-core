@@ -266,7 +266,7 @@ func _fuel_and_fort(v: Voyage) -> void:
 	var started: bool = await wait_until(func() -> bool: return v.fueling, 2.0)
 	ok("шесть доступных дуг — заправка пошла", started and v.arcs_have == 6)
 	ok("последняя ночь: стемнело", Game.is_night())
-	ok("отряд Глюка у котолёта", get_tree().get_nodes_in_group("ninja").size() + get_tree().get_nodes_in_group("phantom").size() > 0)
+	ok("тени и ниндзя у котолёта", get_tree().get_nodes_in_group("ninja").size() + get_tree().get_nodes_in_group("phantom").size() > 0)
 	ok("уведомление о последней ночи", note_has("Последняя ночь"), _last_note())
 	ok("карточка — защищай котолёт", String(v.card().get("text", "")) == "Защищай котолёт!", str(v.card()))
 	v.fuel = 0.995

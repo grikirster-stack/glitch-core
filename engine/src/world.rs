@@ -12,7 +12,7 @@ mod chronicle;
 mod clock;
 mod cow;
 mod dawn;
-mod explore;
+pub mod explore;
 mod farm;
 mod folk;
 mod garden;

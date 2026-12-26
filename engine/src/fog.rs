@@ -159,6 +159,16 @@ impl Fog {
         }
     }
 
+    /// Затемнение в центре разведанной клетки атласа. Смещение и радиус — в клетках.
+    pub fn atlas_shade(dx: i32, dy: i32, radius: i32, beam: Option<i32>) -> f32 {
+        Self {
+            radius: f64::from(radius * TILE),
+            beam,
+            ..Self::default()
+        }
+        .shade((dx as f32 * SIDE, dy as f32 * SIDE))
+    }
+
     /// Насколько темно в точке разведанного мира.
     fn shade(&self, (x, y): (f32, f32)) -> f32 {
         let (dx, dy) = (x - self.hero.x, y - self.hero.y);
