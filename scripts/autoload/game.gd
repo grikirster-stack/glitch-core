@@ -1896,8 +1896,10 @@ var _village_hinted: bool = false
 
 func _tick_village_hint() -> void:
 	_tick_village_warmth()
-	# В мастерской никуда не зовут: игрок сам решает, что строить и куда идти.
-	if _village_hinted or creative or mission != null or scenario_mode or game_time < 12.0:
+	# В мастерской никуда не зовут: игрок сам решает, что строить и куда идти. Новый край строится, пока
+	# котолёт ещё в небе, — подсказка ждёт посадки, иначе её никто не прочтёт.
+	if _village_hinted or creative or mission != null or scenario_mode or game_time < 12.0 \
+			or (voyage != null and voyage.flight >= 0.0):
 		return
 	_village_hinted = true
 	var p = local_player
@@ -1908,10 +1910,23 @@ func _tick_village_hint() -> void:
 		notify(text, Color(1.0, 0.85, 0.7))
 
 
+## Подсказка в начале мира: дорога к котикам. В первом чужом краю она ещё и отвечает, откуда тут снова
+## Мурград и те же котики: прилетели следом (ADR-039, «Что спорит с историей»). Пусто — говорить не о чем.
+func village_hint_text(from: Vector2) -> String:
+	var way: String = _village_way(from)
+	if World.village_cell.x < 0 or World.biome == Biomes.MEADOW or WorldPack.active() or voyage == null \
+			or voyage.visited.size() != 2:
+		return way
+	if way == "":
+		return "Мурград прилетел следом — вон его домики!"   # i18n: таблица — переводит notify
+	# TRANSLATORS: первый полёт: вся деревня Мурград прилетела за котиком; %s — дорога к ней: «Котики Мурграда ждут тебя: иди …»
+	return Tr.pack("Мурград прилетел следом! %s", [way])
+
+
 ## Куда идти к котикам (docs/hidden_village.md): не только направо или налево, но и
 ## вверх или вниз — спрятанный Мурград бывает на острове в небе и в пещере глубоко.
 ## Пусто — деревня рядом и на виду.
-func village_hint_text(from: Vector2) -> String:
+func _village_way(from: Vector2) -> String:
 	if World.village_cell.x < 0:
 		return ""
 	var dx: float = World.cell_to_world(World.village_cell).x - from.x
