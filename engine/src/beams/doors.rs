@@ -5,12 +5,13 @@ use crate::{
     catalog::balance::LIGHT_DOOR_GROUP_MAX,
     terrain::{HEIGHT, WIDTH},
 };
-use alloc::{collections::BTreeSet, vec, vec::Vec};
+use alloc::{vec, vec::Vec};
 
 /// Двери, которые открыл луч.
 #[derive(Debug, Default)]
 pub struct Doors {
-    open: BTreeSet<usize>,
+    /// Клетки в том порядке, в каком открылись: так игра их и закрывает.
+    open: Vec<usize>,
     /// Открытые двери уже найдены. После генерации и загрузки их ищут в мире заново.
     known: bool,
     waiting: bool,
@@ -30,29 +31,28 @@ impl Doors {
             self.open
                 .extend((0..tiles.len()).filter(|&cell| tiles[cell] == DOOR_OPEN));
         }
-        let mut want = BTreeSet::new();
+        let mut want = Vec::new();
         for &cell in lit {
             if !want.contains(&cell) {
-                want.extend(leaf(cell, tiles));
+                join(&mut want, leaf(cell, tiles));
             }
         }
+        let shut = want.iter().filter(|&&cell| tiles[cell] == DOOR);
+        let mut changes: Vec<_> = shut.map(|&cell| (cell, DOOR_OPEN)).collect();
+        join(&mut self.open, want.iter().copied());
         self.waiting = false;
-        let mut changes = Vec::new();
-        for &cell in want.iter().filter(|&&cell| tiles[cell] == DOOR) {
-            changes.push((cell, DOOR_OPEN));
-        }
         self.open.retain(|&cell| {
-            if tiles[cell] != DOOR_OPEN || want.contains(&cell) {
+            if want.contains(&cell) {
+                return true;
+            } else if tiles[cell] != DOOR_OPEN {
                 return false;
-            }
-            if busy(cell) {
+            } else if busy(cell) {
                 self.waiting = true;
                 return true;
             }
             changes.push((cell, DOOR));
             false
         });
-        self.open.extend(want);
         changes
     }
 
@@ -62,8 +62,17 @@ impl Doors {
     }
 }
 
+/// Дописать клетки, которых в списке ещё нет.
+fn join(list: &mut Vec<usize>, cells: impl IntoIterator<Item = usize>) {
+    for cell in cells {
+        if !list.contains(&cell) {
+            list.push(cell);
+        }
+    }
+}
+
 /// Связные клетки двери, закрытые и открытые.
-fn leaf(start: usize, tiles: &[u8]) -> Vec<usize> {
+pub(crate) fn leaf(start: usize, tiles: &[u8]) -> Vec<usize> {
     let mut queue = vec![start];
     let mut found = Vec::new();
     let mut next = 0;

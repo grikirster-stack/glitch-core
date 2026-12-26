@@ -76,6 +76,10 @@ func _prepare() -> void:
 	var grave: GDScript = load("res://scripts/entities/grave.gd")
 	grave.source_code = grave.source_code.replace("UI.eye()", "Game.local_player.global_position")
 	grave.reload()
+	# За наряд житель пишет «спасибо» в профиль того, кто снимает эталон, а показа нарядов в ядре ещё нет.
+	var cat: GDScript = load("res://scripts/entities/village_cat.gd")
+	cat.source_code = cat.source_code.replace("\t\t_outfit_notice(hero, hp)\n", "")
+	cat.reload()
 	var scene := Node2D.new()   # тени и вещи живут в сцене
 	root.add_child(scene)
 	current_scene = scene
@@ -156,7 +160,8 @@ func _open(file: PackedByteArray) -> bool:
 	_shades._shared_player_light_ms = -1000000
 	if _save.apply(data):
 		for cat in get_nodes_in_group("village_cat"):
-			cat.remove_from_group("village_cat")   # жителей в ядре ещё нет, а плитку они нажимают
+			if cat.is_queued_for_deletion():
+				cat.remove_from_group("village_cat")   # в игре житель прошлого мира плитку уже не нажмёт
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
@@ -403,6 +408,9 @@ func _buildings() -> void:
 		_workshop(_aloft())
 	for number in 24:
 		_farm(_aloft())
+	# Плитка у порога: гуляя, хозяин на неё наступает.
+	for cat: Node2D in _world.village_npcs:
+		_build("Plate", _world.world_to_cell(cat.home))
 	# В одних мирах небесный сундук уже забрали, в других он на месте.
 	var sky: Vector2i = _world.sky_cache.get("cell", Vector2i(-1, -1))
 	if _world.machines.has(sky) and _rng.randi_range(0, 1) == 0:
@@ -907,7 +915,20 @@ func _tend_graves() -> void:
 			grave._process(FRAME)
 
 
-## Кадр игры: World, Game, Threat, потом растения и постройки по порядку.
+## Жители Мурграда и горожане. Оглядываются они на героя экрана, а экрана здесь нет.
+func _move_folk() -> void:
+	var ui: Node = root.get_node("UI")
+	ui.player = _hero
+	for cat: Node2D in _world.village_npcs + _citizens():
+		cat._process(FRAME)
+	ui.player = null
+
+
+func _citizens() -> Array:
+	return _world.village_decor.filter(func(thing: Node) -> bool: return thing.is_in_group("city_cat"))
+
+
+## Кадр игры: World, Game, Threat, потом жители, растения и постройки по порядку.
 func _frame() -> void:
 	_tend_graves()
 	_world._explore_tick()
@@ -944,6 +965,7 @@ func _frame() -> void:
 	_threat.tick(FRAME)
 	_game.scenario_mode = true
 	_threat.last_raid_day = raid
+	_move_folk()
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
 			p._cow_tick(FRAME)
