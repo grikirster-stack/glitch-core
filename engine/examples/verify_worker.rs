@@ -6,6 +6,7 @@ mod common;
 use common::Recording;
 use mur_glitch_core::{
     art::{Atlas, Style},
+    beams::{BLUE, GREEN, RED},
     body::{cell_of, center},
     canvas::Canvas,
     catalog::{Catalog, Item, Machine},
@@ -17,7 +18,7 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::{tile, Biome},
     world::{
-        work::{Cast, Duty, Job, Order, Stand, Why, Workplace},
+        work::{Cast, Duty, Guest, Job, Order, Stall, Stand, Step, Ware, Why, Workplace},
         Critter, GameWorld, Player, Work,
     },
     worldgen::Cell,
@@ -42,7 +43,7 @@ const WHYS: [Why; 9] = [
     Why::Locked,
     Why::Stop,
 ];
-const PLACES: [Machine; 7] = [
+const PLACES: [Machine; 8] = [
     Machine::Basket,
     Machine::Cart,
     Machine::Bench,
@@ -50,6 +51,14 @@ const PLACES: [Machine; 7] = [
     Machine::OrderBox,
     Machine::Rod,
     Machine::Guard,
+    Machine::Stall,
+];
+const STEPS: [Step; 5] = [
+    Step::Comes,
+    Step::Waits,
+    Step::Pleased,
+    Step::Paid,
+    Step::Upset,
 ];
 const PLAYER: Player = Player {
     hotbar: 10,
@@ -65,9 +74,9 @@ fn workplace(work: &mut Work) -> &mut Workplace {
 }
 
 /// Небо, в котором стоят все рабочие места, и у каждого один и тот же котик.
-fn yard(biome: Biome) -> (GameWorld, [Cell; 7]) {
+fn yard(biome: Biome) -> (GameWorld, [Cell; 8]) {
     let mut world = GameWorld::new(31337, biome, PLAYER);
-    let cells = [100, 130, 160, 190, 220, 250, 280].map(|x| Cell { x, y: 30 });
+    let cells = [100, 130, 160, 190, 220, 250, 280, 310].map(|x| Cell { x, y: 30 });
     for (kind, cell) in PLACES.into_iter().zip(cells) {
         for y in cell.y - 6..cell.y + 6 {
             for x in cell.x - 8..cell.x + 8 {
@@ -84,6 +93,39 @@ fn yard(biome: Biome) -> (GameWorld, [Cell; 7]) {
         workplace(&mut world.buildings[i].work).worker = cat;
     }
     (world, cells)
+}
+
+/// Очередь у прилавка и что над ним (`_label` в инструменте).
+fn crowd(stall: &mut Stall, mut number: impl FnMut() -> f64) -> bool {
+    stall.side = number() as i32;
+    (stall.hearts, stall.streak) = (number() as i64, number() as i64);
+    let is_night = number() > 0.;
+    let item = |number: f64| Item(number as u16);
+    stall.serving = Some((0, item(number()))).filter(|&(_, item)| item != Item::NONE);
+    let cells = number() as usize;
+    stall.lane.feet = (0..cells).map(|_| number()).collect();
+    (stall.lane.is_cut, stall.lane.side) = (cells < 12, stall.side);
+    let guests = number() as usize;
+    let guest = |_| Guest {
+        step: STEPS[number() as usize - 1],
+        who: number() as u8,
+        ware: Ware {
+            item: item(number()),
+            count: number() as u32,
+            price: 1,
+        },
+        patience: number(),
+        full: number(),
+        timer: number(),
+        paid: number() as i32,
+        away: Some(number()),
+        alone: false,
+        ready: true,
+    };
+    stall.queue = (0..guests).map(guest).collect();
+    let promised = number() as usize;
+    stall.forecast = (0..promised).map(|_| item(number())).collect();
+    is_night
 }
 
 fn main() {
@@ -115,8 +157,13 @@ fn main() {
         place.duty = DUTIES[number() as usize];
         place.why = WHYS.get((number() as usize).wrapping_sub(1)).copied();
         place.moved = number() as i64;
-        // Сторожу лучи не указ.
-        let light = number() as u8 * u8::from(kind != Machine::Guard);
+        // Сторожу лучи не указ, а продавец не выйдет в ночную смену.
+        let heard = match kind {
+            Machine::Guard => 0,
+            Machine::Stall => RED | GREEN,
+            _ => RED | GREEN | BLUE,
+        };
+        let light = number() as u8 & heard;
         building.progress = number();
         let returns = building.progress >= 0.5 && place.duty == Duty::Works;
         place.joy = number();
@@ -151,6 +198,10 @@ fn main() {
             }
             Job::Cart(cart) => cart.only = goods[0],
             Job::Guard(guard) => guard.ring = number(),
+            Job::Stall(stall) => {
+                let is_night = crowd(stall, &mut number);
+                world.clock.time = if is_night { 0.9 } else { 0.3 };
+            }
             Job::Bench(bench) => {
                 bench.queue = goods
                     .into_iter()

@@ -860,6 +860,7 @@ impl GameWorld {
             (Work::Barrel(barrel), _) => barrel.buckets() <= 0,
             (Work::Pail(_), _) => self.is_pail_low(i),
             (Work::Place(_), _) if self.rod(i).is_some_and(Rod::is_low) => true,
+            (Work::Place(_), _) if self.is_stall_low(i) => true,
             (Work::Place(_), _) => self.buildings[i].is_short(),
             (_, Device::Accumulator(store)) => store.stored <= ACCUMULATOR_CAP * 0.1,
             _ => {

@@ -27,8 +27,8 @@ const NOTE: i32 = 11;
 const HIGHEST: f32 = 66.;
 /// Столько раз она обходит чужие.
 const TRIES: usize = 6;
-/// Работник дальше стольких точек от места не уходит, а табличка — от работника.
-const REACH: f32 = 200.;
+/// Работник и покупатель дальше стольких точек от места не уходят, а табличка — от работника.
+pub(super) const REACH: f32 = 200.;
 
 const PLATE: Rgba = Rgba::rgb(0.13, 0.10, 0.13);
 const INK: Rgba = Rgba::rgb(1., 0.97, 0.86);
@@ -272,6 +272,7 @@ impl Scene {
             }
             sketch.move_to(middle);
             machines::order(sketch, building.kind, world.order(i));
+            placed.extend(machines::stall_signs(place).map(|sign| sign.moved(middle)));
             if let Some((plate, lift)) = ladder.plate(i) {
                 plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
                 placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));
@@ -413,6 +414,24 @@ mod tests {
             let mut others = plates.iter().skip(i + 1 + (i + 1) % 2);
             assert!(others.all(|other| !other.intersects(*plate)), "{plates:?}");
         }
+    }
+
+    #[test]
+    fn a_stall_asks_for_the_order_and_the_plate_hands_it_over() {
+        let mut scene = yard(&[(Machine::Stall, 2)]);
+        scene.world.bag.slots[12] = Stack::new(Item::STONE, 20);
+        look(&mut scene, 2, 15., &[]);
+        let (lines, _) = scene.plate_words().unwrap();
+        assert_eq!(lines, ["Просят: Камень × 8", "E - отдать, X - забрать"]);
+
+        // На телефоне плашка — кнопка, и прилавок она не снимет, пока покупатель ждёт.
+        scene.fit(scene.shape, Device::Touch);
+        let (lines, is_button) = scene.plate_words().unwrap();
+        assert_eq!(lines, ["Просят: Камень × 8", "E - отдать"]);
+        assert!(is_button && scene.takeable().is_none());
+        look(&mut scene, 2, 0.05, &[Action::Use]);
+        assert_eq!(scene.world.bag.count_of(Item::STONE), 12);
+        assert!(scene.takeable().is_some());
     }
 
     /// Тележка с сундуком угля, и окно «что возить» уже открыто.
