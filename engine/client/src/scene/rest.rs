@@ -1,9 +1,10 @@
 //! Усталость, сон и гибель глазами игрока: полоса усталости, мир темнеет над спящим, а погибший
 //! котик слышит добрые слова и просыпается дома (scripts/ui/hud.gd, scripts/ui/end_screen.gd).
-use super::{words, Scene, FRAME};
+use super::{words, Scene};
 use crate::{
     render::{blend, Canvas},
-    text, PHONE,
+    screen::Device,
+    text,
 };
 use mur_glitch_core::{
     canvas::Rect,
@@ -12,7 +13,6 @@ use mur_glitch_core::{
     world::{Plight, STEP},
 };
 
-const ALL: Rect = Rect::new(0., 0., FRAME.0 as f32, FRAME.1 as f32);
 /// Заливка полосы: голубая, к пределу сиреневая.
 const REST: u32 = 0x8ea6ff;
 const REST_HIGH: u32 = 0xb07cff;
@@ -48,6 +48,7 @@ impl Scene {
         match plight {
             Plight::Fell => {
                 self.close_window();
+                self.fingers.drop_all();
                 let words = self.comfort.say(&self.world.land.lore);
                 let words = text::wrap(&words, text::LETTERS);
                 self.respite = Some(Respite { words, shown: 0. });
@@ -55,7 +56,7 @@ impl Scene {
             Plight::Home => self.respite = None,
             _ => {}
         }
-        if let Some(words) = words::plight(plight) {
+        if let Some(words) = words::plight(plight, self.by_touch()) {
             self.say(words);
         }
         let dark = self.world.clock.is_night() || self.world.clock.is_dusk();
@@ -103,14 +104,13 @@ impl Scene {
         let Some(nap) = hero.nap else { return };
         let [r, g, b] = DREAM;
         let veil = (DREAM_VEIL * self.doze.lie) as u8;
-        canvas.fill(ALL, [r, g, b, veil], (0, 0));
+        canvas.veil([r, g, b, veil]);
         let rest = FATIGUE_MAX - hero.fatigue;
         let line = match nap {
             Nap::Bed => {
-                let how = if PHONE {
-                    "прыжок"
-                } else {
-                    "пробел"
+                let how = match self.device {
+                    Device::Touch => "прыжок",
+                    Device::Keys => "пробел",
                 };
                 let rest = (rest / FATIGUE_MAX * 100.) as i32;
                 format!("Отдых {rest} %, {how} — проснуться")
@@ -121,7 +121,7 @@ impl Scene {
                 format!("Котик без сил… силы возвращаются: {rest} %")
             }
         };
-        let y = FRAME.1 * 36 / 100 - 14;
+        let y = canvas.size.1 * 36 / 100 - 14;
         canvas.headline(y, 2, "Zzz… котик спит", COMFORT);
         canvas.headline(y + 22, 1, &line, super::hud::LINE);
     }
@@ -133,26 +133,33 @@ impl Scene {
         };
         let share = (shown * APPEARS).min(1.);
         let [_, r, g, b] = NIGHT.to_be_bytes();
-        canvas.fill(ALL, [r, g, b, (VEIL * share) as u8], (0, 0));
+        canvas.veil([r, g, b, (VEIL * share) as u8]);
         let ink = |color| blend(NIGHT, color, (share * 256.) as i32);
         let sway = ((shown * 2.).sin() * 1.5).round() as i32;
-        canvas.headline(FRAME.1 * 30 / 100 - 28 + sway, 4, "Передышка", ink(TITLE));
-        let mut y = FRAME.1 * 30 / 100 + 16;
+        let tall = canvas.size.1;
+        canvas.headline(tall * 30 / 100 - 28 + sway, 4, "Передышка", ink(TITLE));
+        let mut y = tall * 30 / 100 + 16;
         for line in words {
             canvas.headline(y, 2, line, ink(COMFORT));
             y += 20;
         }
         let left = self.world.sleeps_for().unwrap_or(0.).ceil();
         let countdown = format!("Котик проснётся через {left} с…");
-        let y = FRAME.1 * 78 / 100 - 14;
+        let y = tall * 78 / 100 - 14;
         canvas.headline(y, 2, &countdown, ink(COUNTDOWN));
     }
 }
 
 impl Canvas<'_> {
+    /// Цвет поверх всего кадра.
+    pub(super) fn veil(&mut self, color: [u8; 4]) {
+        let (wide, tall) = self.size;
+        self.fill(Rect::new(0., 0., wide as f32, tall as f32), color, (0, 0));
+    }
+
     /// Строка с тёмной каймой посередине кадра.
     fn headline(&mut self, y: i32, size: i32, words: &str, color: u32) {
-        let x = (FRAME.0 - text::width(words, size)) / 2;
+        let x = (self.size.0 - text::width(words, size)) / 2;
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
             self.label(x + dx, y + dy, size, words, NIGHT);
         }

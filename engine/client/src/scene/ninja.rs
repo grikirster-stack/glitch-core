@@ -1,13 +1,12 @@
 //! Котики-ниндзя на экране: что о них сказать, чем отбить звёздочку пальцем и как их нарисовать.
-use super::{Press, Scene, GRAB};
-use crate::PHONE;
+use super::Scene;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
     catalog::{Item, Place, Rgba, Throw},
     hero,
     math::Vec2,
     ninja::{self, Clan},
-    paws::{Hands, REACH},
+    paws::REACH,
     pixels::Image,
     shadow,
     world::{Ninja, Omen},
@@ -16,31 +15,10 @@ use std::rc::Rc;
 
 /// Ближе стольких точек к ниндзя подсказываем, как его расколдовать (`HUD.NINJA_HINT_REACH`).
 const NEAR: f64 = 260.;
-/// Столько шагов после касания тап ещё отбивает звёздочку (`TouchControls.STAR_TAP_FRAMES`).
-const FRESH: u8 = 20;
+/// Звёздочку не дальше стольких точек от пальца он отбивает первой (`PHANTOM_GRAB`).
+const GRAB: f64 = 26.;
 /// Искорки над головой выше котика.
 const TALL: f32 = 40.;
-
-const PARRY: &str = if PHONE {
-    "Тап, когда летит звёздочка"
-} else {
-    "Ниндзя рядом! ЛКМ по звёздочке её отобьёт"
-};
-const THROW: &str = if PHONE {
-    "Тап - бросить звёздочку, целься во врага"
-} else {
-    "ПКМ - бросить звёздочку в ниндзя или в тень"
-};
-
-/// Палец, который отбивает звёздочки.
-#[derive(Default)]
-pub(super) struct Swing {
-    held: bool,
-    /// Столько шагов тап ещё свежий.
-    fresh: u8,
-    /// Этим тапом уже отбили: ни копать, ни строить он больше не будет.
-    spent: bool,
-}
 
 impl Scene {
     /// Что сказать о ниндзя и их звёздочках после этого шага.
@@ -48,7 +26,7 @@ impl Scene {
         let clan = Clan::of(self.world.land.biome).name;
         self.world.omens.iter().find_map(|omen| {
             Some(match *omen {
-                Omen::Ambush if PHONE => format!(
+                Omen::Ambush if self.by_touch() => format!(
                     "Пришли котики-ниндзя клана {clan} — они заколдованы! Тапни, когда летит \
                      звёздочка: она полетит обратно и расколдует котика"
                 ),
@@ -72,23 +50,24 @@ impl Scene {
     pub(super) fn parry_words(&self) -> Option<&'static str> {
         let hero = self.world.hero.position;
         let near = |ninja: &Ninja| ninja.is_spelled() && ninja.position.distance_to(hero) <= NEAR;
-        self.world.ninjas.iter().any(near).then_some(PARRY)
+        let words = if self.by_touch() {
+            "Ниндзя рядом! Тап, когда летит звёздочка, её отобьёт"
+        } else {
+            "Ниндзя рядом! ЛКМ по звёздочке её отобьёт"
+        };
+        self.world.ninjas.iter().any(near).then_some(words)
     }
 
     /// В лапе звёздочка: её бросают.
     pub(super) fn throw_words(&self) -> Option<&'static str> {
         let held = self.world.bag.selected_stack().item;
         let place = self.world.catalog.item(held).place;
-        (place == Place::Throw(Throw::Star)).then_some(THROW)
-    }
-
-    /// Заколдованный ниндзя под пальцем. Он выше тени, и палец берёт его издалека.
-    pub(super) fn ninja_at(&self, at: Vec2) -> Option<Vec2> {
-        let grab = GRAB + hero::SIZE.y() * 0.5;
-        let hero = self.world.hero.position;
-        let spelled = self.world.ninjas.iter().filter(|ninja| ninja.is_spelled());
-        let mut places = spelled.map(|ninja| ninja.position);
-        places.find(|ninja| ninja.distance_to(at) <= grab && ninja.distance_to(hero) <= REACH)
+        let words = if self.by_touch() {
+            "Тап - бросить звёздочку, целься во врага"
+        } else {
+            "ПКМ - бросить звёздочку в ниндзя или в тень"
+        };
+        (place == Place::Throw(Throw::Star)).then_some(words)
     }
 
     /// Звёздочка, которую отобьёт тап: та, что у пальца, а нет такой — ближняя к котику.
@@ -103,26 +82,6 @@ impl Scene {
         });
         near.min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(star, _)| star)
-    }
-
-    /// Пальцем в летящую звёздочку не попасть, поэтому её отбивает свежий тап куда угодно.
-    pub(super) fn swing(&mut self, press: Press, hands: &mut Hands) {
-        let swing = &mut self.swing;
-        swing.fresh = match (press.main, swing.held) {
-            (false, _) => 0,
-            (true, false) => FRESH,
-            (true, true) => swing.fresh.saturating_sub(1),
-        };
-        swing.held = press.main;
-        swing.spent &= press.main;
-        let star = (self.swing.fresh > 0)
-            .then(|| self.star_near(self.under(press.at)))
-            .flatten();
-        self.swing.spent |= star.is_some();
-        if self.swing.spent {
-            (hands.dig, hands.place) = (star.is_some(), false);
-        }
-        hands.at = star.unwrap_or(hands.at);
     }
 
     fn ninjas_in(&self, frame: Rect) -> impl Iterator<Item = &Ninja> {

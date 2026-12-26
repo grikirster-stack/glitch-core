@@ -15,6 +15,11 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def numbers(state):
+    """Состояние игры «имя=число» через пробел."""
+    return {name: int(value) for name, value in (part.split("=") for part in state.split())}
+
+
 def focus(adb):
     """Окна, которые получают ввод."""
     windows = adb("shell", "dumpsys", "window").splitlines()
@@ -96,17 +101,39 @@ def test(adb):
               "Вместо возобновления Activity создана заново")
         time.sleep(1)
 
-    def press(x, duration=0, y=325):
+    def last(kind):
+        """Последняя такая строка за всё время: место кадра и пульта пишут, когда они меняются."""
+        return [line for line in events() if line.startswith(kind + " ")][-1].split()[1:]
+
+    def touch(start, duration=0, end=None):
+        """Коснуться точки кадра, подержать палец или провести им."""
         nonlocal offset
-        area = [line for line in events() if line.startswith("AREA ")][-1]
-        left, top, width, height = map(float, area.split()[1:])
-        point = str(round(left + width * x / 640)), str(round(top + height * y / 360))
+        left, top, width, height, wide, tall = map(float, last("AREA"))
+        points = [str(round(value)) for x, y in (start, end or start)
+                  for value in (left + width * x / wide, top + height * y / tall)]
         offset = len(events())
         if duration:
-            adb("shell", "input", "swipe", *point, *point, str(duration))
+            adb("shell", "input", "swipe", *points, str(duration))
         else:
-            adb("shell", "input", "tap", *point)
-        return {k: int(v) for k, v in (p.split("=") for p in wait("RELEASE").split())}
+            adb("shell", "input", "tap", *points[:2])
+        return numbers(wait("RELEASE"))
+
+    def press(x, duration=0, y=325):
+        """Шлюз, атлас и окна стоят посередине кадра, какой бы ширины он ни был."""
+        wide, tall = map(int, last("AREA")[4:])
+        return touch((x + (wide - 640) / 2, y + (tall - 360) / 2), duration)
+
+    def pad(key, duration=0, pull=0):
+        """Круг на пульте телефона. pull ведёт палец вбок на столько его радиусов."""
+        places = dict(place.split("=") for place in last("PAD"))
+        x, y, r = map(int, places[key].split(","))
+        return touch((x, y), duration, (x + pull * r, y))
+
+    def back():
+        nonlocal offset
+        offset = len(events())
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        return numbers(wait("BACK"))
 
     offset = len(events())
     first = start()
@@ -147,23 +174,27 @@ def test(adb):
 
     world = press(300, y=120)
     check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
-    check(press(98, 300)["x"] > world["x"] + 8, "Котик не идёт вправо")
-    check(press(602, 260)["y"] < world["y"], "Котик не прыгнул")
+    check(pad("stick", 600, pull=1)["x"] > world["x"] + 8, "Котик не идёт вправо")
+    check(pad("jump", 260)["y"] < world["y"], "Котик не прыгнул")
     # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
     # земля, а не камень, который котик грыз бы семь секунд.
-    check(press(545, y=29) == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
+    check(pad("worlds") == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
     check(press(300, y=120)["x"] == world["x"], "Котик встал не туда")
     time.sleep(1)
-    # Долгое касание под лапами роет яму, короткое над головой ставит фонарь из первой ячейки.
+    # Долгое касание под лапами роет яму. В режиме «строить» фонарь из первой ячейки встаёт,
+    # когда палец отпустят, поэтому рюкзак проверяем следующим касанием.
     kit = world["bag"]
     check(kit > 0, "Новая игра началась без стартового набора")
     check(press(320, 5000, y=205)["bag"] > kit, "Котик ничего не выкопал")
-    full = press(542)["bag"]
-    check(press(320, 600, y=150)["bag"] == full - 1, "Котик не поставил фонарь")
-    # Окно рюкзака: стопка из первой ячейки в лапу, кнопка «Закрыть» возвращает её.
-    press(605, y=29)
-    check(press(25, y=70)["hand"] > 0, "Стопка не взялась в лапу")
-    check(press(587, y=20)["hand"] == 0, "Окно не вернуло стопку в рюкзак")
+    full = pad("build")["bag"]
+    press(320, 600, y=150)
+    time.sleep(1)
+    check(pad("build")["bag"] == full - 1, "Котик не поставил фонарь")
+    # Окно рюкзака: стопка из первой ячейки в лапу. Кнопка «Закрыть» и «Назад» возвращают её.
+    for close in (lambda: press(587, y=20), back):
+        pad("bag")
+        check(press(25, y=70)["hand"] > 0, "Стопка не взялась в лапу")
+        check(close()["hand"] == 0, "Окно не вернуло стопку в рюкзак")
     time.sleep(1)
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
@@ -172,9 +203,9 @@ def test(adb):
     home()
     adb("shell", "am", "force-stop", PACKAGE)
     offset = len(events())
-    start()
+    # Свой мир есть, и игра начинается с него, а не со шлюза.
+    check(start() == "own=0 day=1 seed=31337 biome=4", "Мир не записался")
     time.sleep(1)
-    check(press(545, y=29) == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, "Мир не записался")
     again = press(300, y=120)
     check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
 
@@ -191,6 +222,9 @@ def test(adb):
     time.sleep(1)
     castle = press(300, y=120)
     check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
+    check(back() == numbers(received), "«Назад» не вывел к мирам")
+    press(300, y=120)
+    time.sleep(1)
 
 
 def main():

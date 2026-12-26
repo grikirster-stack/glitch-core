@@ -1,12 +1,11 @@
-//! Миникарта под кнопками атласа и рюкзака. На телефоне уменьшаем только
-//! подложку, чтобы метки оставались разборчивыми.
-use super::{hud, FRAME};
+//! Миникарта в правом верхнем углу. На телефоне уменьшаем только подложку, чтобы метки
+//! оставались разборчивыми.
+use super::hud;
 use crate::{
     render::{blend, Canvas},
-    WIDTH,
+    screen::Frame,
 };
 use mur_glitch_core::{
-    body::cell_of,
     minimap::{self, Minimap, HEIGHT as ROWS, WIDTH as COLS},
     terrain,
     world::{GameWorld, Pace},
@@ -17,19 +16,25 @@ const BIO: u32 = 0x7fe6d2;
 const VILLAGE: u32 = 0xf2b8a0;
 const GRATE: u32 = 0x5e6b78;
 
-pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, phone: bool) {
-    let (w, h) = if phone {
+/// Её место в кадре. На телефоне она меньше: под ней ещё стоят кнопки.
+pub(super) fn area(shape: Frame, phone: bool) -> [i32; 4] {
+    let (wide, tall) = if phone {
         (150, 42)
     } else {
         (COLS as i32, ROWS as i32)
     };
-    let (left, top) = (FRAME.0 - w - 8, 60);
+    let [_, top, right, _] = shape.insets;
+    [shape.size.0 - right - wide - 8, top + 6, wide, tall]
+}
+
+pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: [i32; 4]) {
+    let [left, top, w, h] = area;
     let fog = world.clock.pace == Pace::Game;
     let pixels = &map.image().pixels;
     for y in 0..h {
         let py = (2 * y + 1) as usize * ROWS / (2 * h as usize);
-        let start = (top + y) as usize * WIDTH + left as usize;
-        for (x, dot) in canvas.0[start..start + w as usize].iter_mut().enumerate() {
+        let line = &mut canvas.row(top + y)[left as usize..(left + w) as usize];
+        for (x, dot) in line.iter_mut().enumerate() {
             let px = (2 * x + 1) * COLS / (2 * w as usize);
             *dot = if fog && !minimap::open(world, px, py) {
                 0xff000000 | hud::PLATE
@@ -64,9 +69,12 @@ pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, phone:
             canvas.rect(x - 2, y, 5, 1, hud::PLATE_HI);
         }
     }
-    // Точка игрока берётся от угла клетки, как _map_dot в HUD.
-    let (cx, cy) = cell_of(world.hero.position);
-    let (x, y) = (left + cx * w / cols, top + cy * h / rows);
+    if let Some(marker) = minimap::core_marker(world, (w, h)) {
+        let [_, r, g, b] = BIO.to_be_bytes();
+        canvas.fill(marker, [r, g, b, 255], (-left, -top));
+    }
+    let (dx, dy) = minimap::player_marker(world, (w, h));
+    let (x, y) = (left + dx, top + dy);
     canvas.rect(x - 3, y - 3, 6, 6, hud::LINE);
     canvas.rect(x - 2, y - 2, 4, 4, hud::HEALTH);
     canvas.label(
@@ -80,6 +88,7 @@ pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, phone:
 
 #[test]
 fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
+    use crate::screen::STAGE;
     use mur_glitch_core::{body::center, skills::Skills, terrain::Biome, world::Player};
     let player = Player {
         hotbar: 6,
@@ -90,19 +99,80 @@ fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
     world.explored.fill(0);
     world.hero.position = center((320, 90));
     let map = Minimap::new(&world);
-    let mut pixels = vec![0; WIDTH * crate::HEIGHT];
-    for (phone, w, h) in [(false, 186, 52), (true, 150, 42)] {
-        let at = |x: usize, y: usize| (60 + y) * WIDTH + WIDTH - 8 - w + x;
+    let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
+    for phone in [false, true] {
+        let area @ [left, top, w, h] = area(STAGE, phone);
+        let at = |x: i32, y: i32| (top + y) as usize * crate::WIDTH + (left + x) as usize;
+        let show = |pixels: &mut [u32], world: &GameWorld| {
+            draw(&mut Canvas::new(pixels, STAGE.size), world, &map, area);
+        };
         pixels.fill(0);
         world.clock.pace = Pace::Game;
-        draw(&mut Canvas(&mut pixels), &world, &map, phone);
+        show(&mut pixels, &world);
         assert_eq!(pixels[at(w / 2, h / 2)], 0xff000000 | hud::HEALTH);
         assert_eq!(pixels[at(20, h - 4)], 0xff000000 | hud::PLATE);
-        assert_eq!(pixels.iter().filter(|&&p| p != 0).count(), w * h);
+        assert_eq!(pixels.iter().filter(|&&p| p != 0).count() as i32, w * h);
         for pace in [Pace::Workshop, Pace::Stopped] {
             world.clock.pace = pace;
-            draw(&mut Canvas(&mut pixels), &world, &map, phone);
+            show(&mut pixels, &world);
             assert_ne!(pixels[at(20, h - 4)], 0xff000000 | hud::PLATE);
         }
+    }
+}
+
+#[test]
+fn both_sizes_show_the_core_above_fog_and_below_the_hero() {
+    use crate::{screen::STAGE, WIDTH};
+    use mur_glitch_core::{
+        body::center,
+        catalog::{Machine, Tile},
+        skills::Skills,
+        terrain::Biome,
+        world::Player,
+    };
+    let player = Player {
+        hotbar: 6,
+        skills: Skills::default(),
+        auto_step: false,
+    };
+    let mut world = GameWorld::new(31337, Biome::Meadow, player);
+    let cell = Cell { x: 480, y: 33 };
+    world.set_tile(cell.x, cell.y, Tile::AIR.0);
+    world.clock.pace = Pace::Game;
+    world.explored.fill(0);
+    let map = Minimap::new(&world);
+    // Угол клетки попадает в (139.5, 9.53…) и (112.5, 7.7).
+    // Растр берёт ceil(p - 0.5), так что по X округляем вниз, по Y вверх.
+    for (phone, x, y) in [(false, 139, 10), (true, 112, 8)] {
+        let area @ [left, top, ..] = area(STAGE, phone);
+        let at = |x: usize, y: usize| (top as usize + y) * WIDTH + left as usize + x;
+        let mut pixels = vec![0; WIDTH * crate::HEIGHT];
+        let render = |world: &GameWorld, pixels: &mut [u32]| {
+            draw(&mut Canvas::new(pixels, STAGE.size), world, &map, area);
+            pixels.iter().filter(|&&p| p == (0xff000000 | BIO)).count()
+        };
+        world.hero.position = center((320, 90));
+        assert_eq!(render(&world, &mut pixels), 0);
+        assert_eq!(pixels[at(x, y)], 0xff000000 | hud::PLATE);
+        world.build(Machine::RainbowCore, cell).unwrap();
+        assert_eq!(render(&world, &mut pixels), 36);
+        for row in y - 3..y + 3 {
+            assert_eq!(
+                pixels[at(x - 3, row)..at(x + 3, row)],
+                [0xff000000 | BIO; 6]
+            );
+        }
+
+        // Точка игрока на пиксель выше, от ядра остаётся нижняя строка.
+        world.hero.position = center((cell.x, cell.y));
+        assert_eq!(render(&world, &mut pixels), 6);
+        assert_eq!(pixels[at(x, y - 1)], 0xff000000 | hud::HEALTH);
+        assert_eq!(pixels[at(x, y + 1)], 0xff000000 | hud::LINE);
+        assert_eq!(pixels[at(x, y + 2)], 0xff000000 | BIO);
+
+        world.pick_up(world.building_at(cell).unwrap()).unwrap();
+        world.hero.position = center((320, 90));
+        assert_eq!(render(&world, &mut pixels), 0);
+        assert_eq!(pixels[at(x, y)], 0xff000000 | hud::PLATE);
     }
 }

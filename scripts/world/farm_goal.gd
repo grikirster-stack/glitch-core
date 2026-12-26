@@ -87,8 +87,9 @@ const FAIR: int = -103
 ## И прилавок, который не видит урожая (Stall.far_harvest): перенести его к ящику. Зовёт только early,
 ## раз в день: в очередь построек это не входит — прилавок уже есть.
 const MOVE_SHOP: int = -8
-## И пролог истории (Knock): подарок под колокольчиком, росток света, «спроси, кто стучит». Зовёт early,
-## раз в день и не больше KNOCK_TIMES раз с загрузки мира; шаг сделан — следующий сразу за ним.
+## И история (Knock): подарок под колокольчиком, росток света, «спроси, кто стучит», а раскрылся цветок —
+## к лапе в озере. Зовёт early, раз в день и к каждой части не больше KNOCK_TIMES раз с загрузки мира;
+## шаг сделан — следующий сразу за ним, началась новая часть — зовёт в тот же день.
 const KNOCK: int = -10
 const KNOCK_TIMES: int = 5
 const FAIR_TIMES: int = 3
@@ -157,9 +158,9 @@ static var _statue_calls: int = 0
 ## Вечер прошлого зова встретить ниндзя у рабочего места и сколько вечеров звали.
 static var _hire_day: int = -1
 static var _hire_calls: int = 0
-## День прошлого зова к прологу и сколько раз звали.
+## День прошлого зова к истории и сколько раз звали к каждой её части (Knock.step: "title").
 static var _knock_day: int = -1
-static var _knock_calls: int = 0
+static var _knock_calls: Dictionary = {}
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -183,7 +184,7 @@ static func reset() -> void:
 	_hire_day = -1
 	_hire_calls = 0
 	_knock_day = -1
-	_knock_calls = 0
+	_knock_calls.clear()
 	SchemeGoal.reset()
 
 
@@ -218,7 +219,7 @@ static func early(p) -> Dictionary:
 		_early_from = -1.0
 		return {}
 	var what: int = IDs.I.NONE
-	if _knock_day != Game.day_number and _knock_calls < KNOCK_TIMES and not Game.knock.step(p).is_empty():
+	if _story_turn(p):
 		what = KNOCK
 	elif _shop_day != Game.day_number and not _shop_step(p).is_empty():
 		what = MOVE_SHOP
@@ -242,7 +243,8 @@ static func early(p) -> Dictionary:
 		_fair_called(p)
 	elif what == KNOCK:
 		_knock_day = Game.day_number
-		_knock_calls += 1
+		var part: String = String(Game.knock.step(p).get("title", ""))
+		_knock_calls[part] = int(_knock_calls.get(part, 0)) + 1
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
 	elif what == IDs.I.STATUE:
@@ -253,6 +255,16 @@ static func early(p) -> Dictionary:
 	var called: Dictionary = _first_step(p, what)
 	_early_done = int(called.get("done", 0))
 	return called
+
+
+## История ждёт шага. Свой счёт у каждой части: на пролог все зовы могли уйти раньше, чем раскрылся
+## первый цветок, — и к лапе в озере вести было бы некому.
+static func _story_turn(p) -> bool:
+	var step: Dictionary = Game.knock.step(p)
+	if step.is_empty():
+		return false
+	var calls: int = int(_knock_calls.get(step["title"], 0))
+	return calls == 0 or (_knock_day != Game.day_number and calls < KNOCK_TIMES)
 
 
 ## Приглашение уже ни к чему: на ярмарку вступили, на следующую ступень памятника рыбок нет.
