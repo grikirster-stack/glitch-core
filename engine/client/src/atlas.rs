@@ -1,4 +1,5 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
+pub(crate) mod marks;
 mod preview;
 
 use crate::render::{blend, Canvas};
@@ -230,7 +231,7 @@ pub(crate) fn draw(
     }
     if gamepad {
         // Какая кнопка геймпада здесь работает. Стрелки понятны и так.
-        let fog = matches!(page, Page::New(..)).then_some((488, 62, "X"));
+        let fog = matches!(page, Page::New(..)).then_some((488, 77, "X"));
         for (x, y, key) in [(558, 341, "Y"), (618, 341, "B")].into_iter().chain(fog) {
             c.panel(x - 8, y - 8, 17, 17, INK);
             c.label(x - 4, y - 6, 2, key, IVORY);
@@ -339,9 +340,22 @@ impl Canvas<'_> {
             self.label(right + 4, 39, 4, &digits, IVORY);
             self.label(626 - text::width(label, 2), 16, 2, label, GOLD);
         }
-        // Длинное название пишем мельче, чтобы оно не налезло на число.
-        let fits = |&size: &i32| 94 + text::width(name, size) <= right;
-        let size = (2..=4).rev().find(fits).unwrap_or(2);
+        // Между названием и числом теперь есть кнопка знаков.
+        let space = marks::LEFT - 6 - 94;
+        let mut short;
+        let name = if text::width(name, 1) > space {
+            short = name
+                .chars()
+                .flat_map(char::to_uppercase)
+                .take(text::fit(space) - 3)
+                .collect::<String>();
+            short.push_str("...");
+            &short
+        } else {
+            name
+        };
+        let fits = |&size: &i32| text::width(name, size) <= space;
+        let size = (1..=4).rev().find(fits).unwrap_or(1);
         self.label(94, 39 + (4 - size) * 4, size, name, IVORY);
     }
 

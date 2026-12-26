@@ -420,7 +420,7 @@ fn switched(world: &GameWorld, cell: Cell) -> Option<String> {
     })
 }
 
-pub(super) fn color(mask: u8) -> &'static str {
+pub(crate) fn color(mask: u8) -> &'static str {
     const YELLOW: u8 = RED | GREEN;
     const MAGENTA: u8 = RED | BLUE;
     const CYAN: u8 = GREEN | BLUE;

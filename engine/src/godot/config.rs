@@ -3,7 +3,7 @@
 //! Дробь с длинной записью Rust читает точно, а сам Godot ошибается в последнем знаке.
 
 use super::{variant::DEPTH_MAX, Dictionary, Variant};
-use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ConfigFile {
@@ -53,7 +53,8 @@ impl ConfigFile {
     }
 
     /// Пустое значение в Godot удаляет поле.
-    fn set(&mut self, section: &str, key: String, value: Variant) {
+    pub fn set(&mut self, section: &str, key: impl Into<String>, value: Variant) {
+        let key = key.into();
         let found = self
             .values
             .iter()
@@ -65,6 +66,51 @@ impl ConfigFile {
             (None, _) if key.is_empty() => {}
             (None, value) => self.values.push((section.to_owned(), key, value)),
         }
+    }
+
+    /// Поля другого файла ложатся поверх своих.
+    pub fn cover(&mut self, over: Self) {
+        for (section, key, value) in over.values {
+            self.set(&section, key, value);
+        }
+    }
+
+    /// Файл, каким его записал бы Godot. Умеет то, из чего состоят настройки: числа, «да»
+    /// и «нет», строки и словари. Поле другого вида при чтении пропадёт.
+    pub fn text(&self) -> String {
+        let mut text = String::new();
+        let mut written: Vec<&str> = Vec::new();
+        for (section, ..) in &self.values {
+            if written.contains(&section.as_str()) {
+                continue;
+            }
+            let gap = if written.is_empty() { "" } else { "\n" };
+            text += &format!("{gap}[{section}]\n\n");
+            for (_, key, value) in self.values.iter().filter(|v| v.0 == *section) {
+                text += &format!("{key}={}\n", literal(value));
+            }
+            written.push(section);
+        }
+        text
+    }
+}
+
+fn literal(value: &Variant) -> String {
+    match value {
+        Variant::Bool(value) => format!("{value}"),
+        Variant::Int(value) => format!("{value}"),
+        Variant::Float(value) => format!("{value:?}"),
+        Variant::String(text) => {
+            let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("\"{text}\"")
+        }
+        Variant::Dictionary(Dictionary(fields)) if fields.is_empty() => "{}".into(),
+        Variant::Dictionary(Dictionary(fields)) => {
+            let fields = fields.iter();
+            let fields = fields.map(|(key, value)| format!("{}: {}", literal(key), literal(value)));
+            format!("{{\n{}\n}}", fields.collect::<Vec<_>>().join(",\n"))
+        }
+        _ => "null".into(),
     }
 }
 

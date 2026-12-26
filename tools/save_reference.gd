@@ -20,6 +20,7 @@ func _run() -> void:
 	_packed()
 	_worlds()
 	_configs()
+	_settings()
 	_profiles()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
@@ -267,6 +268,18 @@ func _config(name: String, text: PackedByteArray) -> void:
 		for key in config.get_section_keys(section):
 			values.append([section, key, config.get_value(section, key)])
 	_case("config", name, text, {"loaded": str(loaded), "values": _text(values)})
+
+
+## Настройки, какими их пишет Godot: ядро прочтёт файл и запишет такой же.
+func _settings() -> void:
+	for keys: Dictionary in [{}, {"use": 82, "jump": KEY_SHIFT}]:
+		var config := ConfigFile.new()
+		config.set_value("access", "sound", 2)
+		config.set_value("access", "keys", keys)
+		config.set_value("view", "zoom", 1.25)
+		config.set_value("access", "fatigue", false)
+		config.set_value("profile", "nick", "Мур \"Кот\" \\ №7")
+		_case("settings", "клавиши %s" % keys, config.encode_to_text().to_utf8_buffer(), null)
 
 
 func _profiles() -> void:
