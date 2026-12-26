@@ -300,6 +300,19 @@ impl Phantom {
         }
     }
 
+    /// Звёздочка ниндзя ранила тень: столько секунд она идёт к нему, а не к герою.
+    pub(super) fn grudge(&mut self, seconds: f64, at: Vec2) {
+        if self.stun > 0.0 {
+            return;
+        }
+        (self.bold, self.approach, self.lead) = (false, seconds, at);
+        if self.mood != Mood::Flee {
+            self.mood = Mood::Chase;
+            self.prey = None;
+            self.route.wait = 0.0;
+        }
+    }
+
     /// Оглушить. Отход волны оглушение не обрывает, а испуг — да.
     pub(super) fn daze(&mut self, seconds: f64) {
         self.stun = self.stun.max(seconds);

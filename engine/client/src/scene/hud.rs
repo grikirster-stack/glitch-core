@@ -12,7 +12,7 @@ use mur_glitch_core::{
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
-        Item, Machine, Place,
+        Item, Machine, Place, Throw,
     },
     drops,
     hero::MAX_AIR,
@@ -96,6 +96,12 @@ impl Scene {
         if self.world.carried_grave().is_some() {
             return hint(words::CARRIED);
         }
+        // Своя постройка и дверь под E важнее ниндзя, а растение подождёт.
+        let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
+        let spelled = self.parry_words().filter(|_| idle);
+        if let (Some(words), None) = (spelled, self.pointed()) {
+            return hint(words);
+        }
         let lines = match self.pointed() {
             Some(building) => self.building_words(building),
             None => {
@@ -107,7 +113,8 @@ impl Scene {
             Some(lines) => Some((lines, true)),
             None => {
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                self.climb_words().or(tired).and_then(hint)
+                let words = self.climb_words().or_else(|| self.throw_words());
+                words.or(tired).and_then(hint)
             }
         }
     }
@@ -181,7 +188,9 @@ impl Scene {
         let world = &self.world;
         let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
         let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
-        let words = if world.omens.iter().any(won) {
+        let words = if let Some(words) = self.ninja_news() {
+            words
+        } else if world.omens.iter().any(won) {
             "Тень рассеяна! Хорошая работа".into()
         } else if let Some(tended) = world.tended {
             words::tended(world, tended)
@@ -203,8 +212,11 @@ impl Scene {
                 }
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;
-                    let is_known = matches!(place, Place::Machine(_) | Place::Gondola);
-                    (!is_known).then_some("Это пока не работает")
+                    let works = matches!(
+                        place,
+                        Place::Machine(_) | Place::Gondola | Place::Throw(Throw::Star)
+                    );
+                    (!works).then_some("Это пока не работает")
                 }
                 _ => None,
             });

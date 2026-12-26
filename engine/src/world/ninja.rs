@@ -1,0 +1,522 @@
+//! Котики-ниндзя (scripts/entities/cat_mob.gd и ninja_cat.gd). Ночью приходит заколдованный отряд
+//! (`Game._tick_mobs`): держится от героя поодаль, бросает звёздочки и уходит дымом. Два удара или
+//! одна отбитая звёздочка — и котик расколдован.
+//!
+//! Наём расколдованных на рабочие места, котолёт и игра по сети придут со своими системами.
+
+mod spot;
+
+use super::{clock::STEP, GameWorld, Omen, Star};
+use crate::{
+    body::{Moved, Walker},
+    catalog::{balance::*, Item},
+    hero::{
+        ledges::{self, Climber, Stance},
+        Footing, Ground, SIZE,
+    },
+    math::{move_toward, sin, Vec2},
+    ninja::{Clan, Figure, Spell},
+    rng::Rng,
+    terrain::WIDTH,
+};
+use spot::Others;
+
+const ACCEL: f64 = 900.0;
+const GRAVITY: f64 = 900.0;
+const MAX_FALL: f64 = 600.0;
+/// Дальше стольких пикселей ниндзя о герое не знает, а ближе уходит от него дымом.
+const NOTICE: f64 = 1100.0;
+const CLOSE: f64 = 48.0;
+/// Лапка, из которой летит звёздочка: сдвиг от середины тела.
+const HAND: (f64, f64) = (7.0, -5.0);
+/// Синус и косинус угла между звёздочками веера, 0,18.
+const FAN: (f32, f32) = (0.179_029_58, 0.983_843_7);
+/// С этой смены ниндзя бросает по три звёздочки, а отряд больше на одного.
+const SKILLED: i64 = 5;
+/// Как часто ниндзя оглядывается на тени и смотрит, видно ли героя, секунды.
+const SHADE_LOOK: f64 = 0.25;
+const GLANCE: f64 = 0.25;
+/// Шагнул туда, откуда видно героя, — бросит не раньше чем через столько секунд.
+const SIGHT_PAUSE: f64 = 0.6;
+/// Герой выше или ниже на столько — клан Крыш лезет за ним или спрыгивает. Уступ над головой
+/// ищет не дальше `ROOF_REACH` и прыгает на него в среднем `ROOF_HOPS` раз в секунду.
+const ROOF_NEAR: f64 = 30.0;
+const ROOF_REACH: f64 = 62.0;
+const ROOF_HOPS: f64 = 3.0;
+/// Сколько секунд ниндзя светлый после удара и сколько убегает расколдованным, с какой скоростью.
+const FLASH: f64 = 0.25;
+const RUN_AWAY: f64 = 1.6;
+const FLEE: f64 = 110.0;
+/// «Чары треснули» говорим не чаще, секунды.
+const TELL_GAP: f64 = 20.0;
+/// «NINJ»: сид отряда не совпадает с сидом мира.
+const SALT: i64 = 0x4E49_4E4A;
+
+/// Чем ниндзя занят.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Act {
+    /// Держится поодаль и пританцовывает.
+    Runs,
+    /// Замахнулся: на лапке блестит звёздочка.
+    Aims,
+    /// Расколдован и убегает.
+    Freed,
+}
+
+#[derive(Debug)]
+pub struct Ninja {
+    pub act: Act,
+    pub position: Vec2,
+    pub velocity: Vec2,
+    /// Куда смотрит: 1 — вправо, −1 — влево.
+    pub facing: i32,
+    pub on_ground: bool,
+    pub hp: f64,
+    /// Столько секунд ещё светлый после удара.
+    hurt: f64,
+    /// Часы рисунка и фаза шага.
+    breath: f64,
+    stride: f64,
+    /// Сколько секунд замахивается или убегает.
+    time: f64,
+    /// По номеру звёздочка находит того, кто её бросил, и у каждого по нему свой танец.
+    pub(super) number: u32,
+    /// Через сколько секунд бросит звёздочку, шагнёт дымом и оглянется на тени.
+    throw: f64,
+    smoke: f64,
+    shy: f64,
+    /// Видно ли героя и когда посмотреть снова.
+    seen: bool,
+    glance: f64,
+    /// Сколько секунд героя не видно, а ниндзя топчется на месте. Где он был в прошлый раз.
+    blind: f64,
+    last_x: f64,
+    /// Нашёл место, откуда видно, и стоит на нём.
+    perch: bool,
+    /// Клан Крыш: знает уступы домов. `up` — лезет вверх, и ловит его любой уступ.
+    roofs: bool,
+    up: bool,
+    ledge: Option<Footing>,
+    climber: Climber,
+    rng: Rng,
+    gone: bool,
+}
+
+/// Память об отрядах.
+#[derive(Debug)]
+pub(super) struct Squad {
+    /// Ночь какой смены уже разыграна.
+    night: i64,
+    /// Номер следующего ниндзя.
+    next: u32,
+    /// Время игры, когда в последний раз сказали «Чары треснули».
+    cracked: f64,
+    /// Уже сказали, что воткнувшуюся звёздочку можно забрать.
+    pub taught: bool,
+}
+
+impl Default for Squad {
+    fn default() -> Self {
+        Self {
+            night: -1,
+            next: 1,
+            cracked: f64::NEG_INFINITY,
+            taught: false,
+        }
+    }
+}
+
+/// signf: у нуля знака нет.
+fn sign(x: f64) -> f64 {
+    if x == 0.0 {
+        0.0
+    } else {
+        x.signum()
+    }
+}
+
+/// Задевает ли точка тело с серединой в `at`, раздавшееся во все стороны на столько пикселей.
+pub(super) fn touches(at: Vec2, margin: f64, Vec2 { x, y }: Vec2) -> bool {
+    let corner = at.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+    let Vec2 { x: left, y: top } = corner.offset(-margin, -margin);
+    let wider = margin as f32 * 2.0;
+    (left..left + (SIZE.x + wider)).contains(&x) && (top..top + (SIZE.y + wider)).contains(&y)
+}
+
+impl Ninja {
+    fn new(number: u32, seed: u32, roofs: bool) -> Self {
+        let mut rng = Rng::new(seed.into());
+        Self {
+            act: Act::Runs,
+            position: Vec2::default(),
+            velocity: Vec2::default(),
+            facing: 1,
+            on_ground: false,
+            hp: NINJA_HP,
+            hurt: 0.0,
+            breath: 0.0,
+            stride: 0.0,
+            time: 0.0,
+            number,
+            throw: rng.between(1.0, 2.2),
+            smoke: 1.0,
+            shy: 0.0,
+            seen: false,
+            glance: 0.0,
+            blind: 0.0,
+            last_x: f64::NEG_INFINITY,
+            perch: false,
+            roofs,
+            up: false,
+            ledge: None,
+            climber: Climber::new(),
+            rng,
+            gone: false,
+        }
+    }
+
+    /// Ещё заколдован.
+    pub fn is_spelled(&self) -> bool {
+        self.act != Act::Freed
+    }
+
+    /// Что у него видно в этом кадре.
+    pub fn figure(&self) -> Figure {
+        // После первого удара одна из двух искорок гаснет.
+        let sparks = if self.hp < NINJA_HP { 1 } else { 2 };
+        Figure {
+            facing: self.facing,
+            stride: self.stride,
+            breath: self.breath,
+            speed: self.velocity.x(),
+            on_ground: self.on_ground,
+            aims: self.act == Act::Aims,
+            hurt: self.hurt > 0.0,
+            spell: if self.is_spelled() {
+                Spell::Holds(sparks)
+            } else {
+                Spell::Broken(self.time)
+            },
+        }
+    }
+
+    /// Ниндзя в числах: по ним его сверяют с игрой шаг за шагом.
+    pub fn numbers(&self) -> [f64; 18] {
+        [
+            f64::from(self.act as u8),
+            self.position.x(),
+            self.position.y(),
+            self.velocity.x(),
+            self.velocity.y(),
+            self.facing.into(),
+            u8::from(self.on_ground).into(),
+            self.hp,
+            self.hurt,
+            self.breath,
+            self.stride,
+            self.time,
+            self.throw,
+            self.smoke,
+            u8::from(self.seen).into(),
+            self.blind,
+            u8::from(self.perch).into(),
+            u8::from(self.ledge.is_some()).into(),
+        ]
+    }
+
+    /// Состояние случая этого ниндзя.
+    pub fn rolls(&self) -> i64 {
+        self.rng.state()
+    }
+
+    fn step(&mut self, world: &mut GameWorld, others: Others) {
+        self.breath += STEP;
+        self.hurt = (self.hurt - STEP).max(0.0);
+        self.smoke -= STEP;
+        self.throw -= STEP;
+        if self.act == Act::Freed {
+            self.time += STEP;
+            self.walk(world, f64::from(self.facing) * -FLEE);
+            if self.time > RUN_AWAY {
+                self.vanish(world);
+            }
+            return;
+        }
+        if !world.clock.is_night() {
+            // Рассвет: отряд уходит.
+            return self.vanish(world);
+        }
+        self.shun_shades(world);
+        let way = if let Some(hero) = world.hero_near(self.position, NOTICE) {
+            self.duel(world, hero, others)
+        } else {
+            self.up = false;
+            0.0
+        };
+        self.walk(world, way);
+    }
+
+    fn vanish(&mut self, world: &mut GameWorld) {
+        self.gone = true;
+        let at = self.position;
+        world.omens.push(Omen::Puff { at });
+    }
+
+    /// Тени и ниндзя не дружат: от подошедшей вплотную он уходит дымом.
+    fn shun_shades(&mut self, world: &mut GameWorld) {
+        self.shy -= STEP;
+        if self.shy > 0.0 {
+            return;
+        }
+        self.shy = SHADE_LOOK;
+        if self.smoke > 0.0 || self.act != Act::Runs {
+            return;
+        }
+        let shades = world.phantoms.iter().filter(|shade| shade.alive);
+        let mut near = shades
+            .map(|shade| shade.position)
+            .filter(|shade| shade.distance_to(self.position) < NINJA_SHADE_SHY);
+        if let Some(shade) = near.next() {
+            self.smoke_away(world, shade);
+        }
+    }
+
+    /// Что делать, когда герой рядом. Отвечает, с какой скоростью идти.
+    fn duel(&mut self, world: &mut GameWorld, hero: Vec2, others: Others) -> f64 {
+        let to = hero - self.position;
+        self.facing = if to.x >= 0.0 { 1 } else { -1 };
+        if self.act == Act::Aims {
+            self.time += STEP;
+            if self.time >= NINJA_WINDUP {
+                self.throw_stars(world, hero);
+                self.act = Act::Runs;
+                self.throw = NINJA_THROW_GAP + self.rng.between(-0.4, 0.4);
+            }
+            return 0.0;
+        }
+        if self.look(world, hero) && self.step_into_sight(world, hero, others) {
+            return 0.0;
+        }
+        let gap = to.x().abs();
+        let mut way = if gap < NINJA_KEEP_MIN {
+            if gap < CLOSE && self.smoke <= 0.0 {
+                self.smoke_away(world, hero);
+            }
+            -sign(to.x()) * NINJA_SPEED
+        } else if self.perch {
+            0.0
+        } else if gap > NINJA_KEEP_MAX || !self.seen && gap > NINJA_KEEP_MIN + 20.0 {
+            sign(to.x()) * NINJA_SPEED
+        } else {
+            sin(self.breath * 1.7 + f64::from(self.number)) * NINJA_SPEED * 0.35
+        };
+        let ready = self.throw <= 0.0 && self.on_ground && self.seen;
+        if ready && world.star_aim(self.position, hero).is_some() {
+            (self.act, self.time) = (Act::Aims, 0.0);
+            let at = self.position;
+            world.omens.push(Omen::WindUp { at });
+        }
+        if self.roofs {
+            if self.act == Act::Runs {
+                way = self.chase_roofs(world, to, way);
+            }
+        } else if self.on_ground && to.y() < -40.0 && self.rng.chance(STEP * 2.0) {
+            // Герой выше — ниндзя подпрыгивает.
+            self.jump();
+        }
+        way
+    }
+
+    /// Клан Крыш: герой выше — ниндзя лезет с уступа на уступ, ниже — спрыгивает сквозь свой.
+    fn chase_roofs(&mut self, world: &GameWorld, to: Vec2, way: f64) -> f64 {
+        if !self.on_ground {
+            // В полёте решение не меняется: из-под уступа, на который прыгнул, ниндзя не уходит.
+            return if self.up { 0.0 } else { way };
+        }
+        self.up = to.y() < -ROOF_NEAR;
+        if to.y() > ROOF_NEAR && self.ledge.is_some() {
+            self.climber.drop_from(self.position);
+            (self.on_ground, self.ledge) = (false, None);
+        }
+        if !self.up {
+            return way;
+        }
+        if ledges::is_above(world.ledges(), self.position, ROOF_REACH) {
+            if self.rng.chance(STEP * ROOF_HOPS) {
+                self.jump();
+            }
+            0.0
+        } else if to.x().abs() > 12.0 {
+            sign(to.x()) * NINJA_SPEED
+        } else {
+            way
+        }
+    }
+
+    fn jump(&mut self) {
+        self.velocity.y = -NINJA_JUMP as f32;
+        self.on_ground = false;
+    }
+
+    /// Ходьба: разгон, тяжесть и прыжок на ступеньку (`CatMob._walk`).
+    fn walk(&mut self, world: &GameWorld, way: f64) {
+        self.velocity.x = move_toward(self.velocity.x(), way, ACCEL * STEP) as f32;
+        self.velocity.y = (self.velocity.y() + GRAVITY * STEP).min(MAX_FALL) as f32;
+        let motion = self.velocity * STEP;
+        let space = world.space();
+        let mut moved = space.move_body(Walker::Thing, self.position, motion, SIZE);
+        if self.roofs {
+            self.walk_ledges(world, motion, &mut moved);
+        }
+        self.position = moved.position;
+        let fall = self.velocity.y();
+        if moved.hit_y {
+            if fall >= RUBBER_THING_MIN && space.rubber_beside(self.position, SIZE, (0, 1)) {
+                self.velocity.y = (-fall * RUBBER_THING_K) as f32;
+                self.on_ground = false;
+            } else {
+                self.on_ground |= fall > 0.0;
+                self.velocity.y = 0.0;
+            }
+        } else if fall.abs() > 1.0 {
+            self.on_ground = false;
+        }
+        if moved.hit_x {
+            if self.on_ground && way.abs() > 1.0 {
+                self.jump();
+            } else {
+                self.velocity.x = 0.0;
+            }
+        }
+        let edge = (WIDTH * 16) as f64 - 8.0;
+        self.position.x = self.position.x().clamp(8.0, edge) as f32;
+        self.stride += self.velocity.x().abs() * STEP * 0.08;
+    }
+
+    fn walk_ledges(&mut self, world: &GameWorld, motion: Vec2, moved: &mut Moved) {
+        self.climber.wait(STEP);
+        let stance = Stance {
+            at: self.position,
+            on_ground: self.on_ground,
+            on_slope: self.ledge.is_some_and(|ledge| ledge.slope.is_some()),
+        };
+        let catch = self.climber.catch(self.up);
+        let space = world.space();
+        self.ledge = ledges::land(stance, &space, world.ledges(), motion, moved, catch);
+        if moved.hit_y && self.velocity.y >= 0.0 {
+            self.climber.stand(moved.position, self.ledge);
+        }
+    }
+
+    /// Бросает звёздочку в героя, а с пятой смены — веер из трёх.
+    fn throw_stars(&mut self, world: &mut GameWorld, hero: Vec2) {
+        let (forward, up) = HAND;
+        let hand = self.position.offset(f64::from(self.facing) * forward, up);
+        let aim = world.star_aim(self.position, hero).unwrap_or(hero);
+        let Vec2 { x, y } = (aim - hand).normalized();
+        let (sin, cos) = FAN;
+        let fan = [(-sin, cos), (0.0, 1.0), (sin, cos)];
+        let skilled = world.clock.day >= SKILLED;
+        for &(sin, cos) in if skilled { &fan[..] } else { &fan[1..2] } {
+            let way = Vec2 {
+                x: x * cos - y * sin,
+                y: x * sin + y * cos,
+            };
+            let star = Star::of_ninja(self.number, hand, way * SHURIKEN_SPEED);
+            world.stars.push(star);
+        }
+        let at = self.position;
+        world.omens.push(Omen::Threw { at });
+    }
+}
+
+impl GameWorld {
+    /// Живой герой ближе стольких пикселей от точки (`CatMob.nearest_hero`).
+    pub(super) fn hero_near(&self, at: Vec2, limit: f64) -> Option<Vec2> {
+        let hero = self.hero.position;
+        let near = !self.hero.is_dead() && hero.distance_to(at) < limit;
+        near.then_some(hero)
+    }
+
+    pub(super) fn move_ninjas(&mut self) {
+        let mut squad = core::mem::take(&mut self.ninjas);
+        for i in 0..squad.len() {
+            let (before, rest) = squad.split_at_mut(i);
+            let (ninja, after) = rest.split_first_mut().expect("ниндзя на месте");
+            ninja.step(self, [before, after]);
+        }
+        squad.retain(|ninja| !ninja.gone);
+        self.ninjas = squad;
+    }
+
+    /// Раз за ночь решает, придёт ли отряд. Пока в мире нет рабочих мест, это решает только случай.
+    pub(super) fn call_ninjas(&mut self) {
+        let day = self.clock.day;
+        if self.is_workshop() || !self.clock.is_night() || self.squad.night == day {
+            return;
+        }
+        self.squad.night = day;
+        let salted = self.land.seed ^ SALT;
+        let mut luck = Rng::new(salted.wrapping_add(day.wrapping_mul(7919)));
+        if day >= NINJA_NIGHT_FROM.into() && luck.chance(NINJA_NIGHT_CHANCE) {
+            self.send_squad(salted.wrapping_add(day.wrapping_mul(977)));
+        }
+    }
+
+    /// Отряд встаёт на землю за краем экрана, случай у него свой (`Game.spawn_ninja_squad`).
+    pub fn send_squad(&mut self, seed: i64) {
+        let mut rng = Rng::new(seed);
+        let hero = self.hero.position;
+        let (roofs, open) = (Clan::of(self.land.biome).roofs, self.is_outside(hero));
+        let mut side = if rng.chance(0.5) { 1.0 } else { -1.0 };
+        let more = i32::from(self.clock.day >= SKILLED);
+        let before = self.ninjas.len();
+        for i in 0..NINJA_SQUAD_MAX.min(NINJA_SQUAD + more) {
+            let mut ninja = Ninja::new(self.squad.next, rng.word(), roofs);
+            self.squad.next = self.squad.next % 0xFFFF + 1;
+            for _ in 0..2 {
+                let far = 300.0 + f64::from(i) * 36.0 + rng.between(0.0, 50.0);
+                let spot = self.stand_at(hero.x() + side * far, hero.y(), roofs, open);
+                if let Some(spot) = spot {
+                    ninja.position = spot;
+                    self.omens.push(Omen::Puff { at: spot });
+                    self.ninjas.push(ninja);
+                    break;
+                }
+                side = -side;
+            }
+        }
+        if self.ninjas.len() > before {
+            self.omens.push(Omen::Ambush);
+        }
+    }
+
+    /// Удар по ниндзя из точки `from`. `by_hero` — его нанёс котик, хотя бы и отбитой звёздочкой.
+    pub(super) fn hurt_ninja(&mut self, ninja: &mut Ninja, damage: f64, from: Vec2, by_hero: bool) {
+        if !ninja.is_spelled() {
+            return;
+        }
+        ninja.hp -= damage;
+        ninja.hurt = FLASH;
+        let at = ninja.position;
+        if ninja.hp > 0.0 {
+            let now = self.clock.seconds;
+            let tell = by_hero && !(0.0..TELL_GAP).contains(&(now - self.squad.cracked));
+            if tell {
+                self.squad.cracked = now;
+            }
+            self.omens.push(Omen::Cracked { at, tell });
+            if let Some(hero) = self.hero_near(from, 200.0) {
+                ninja.smoke_away(self, hero);
+            }
+            return;
+        }
+        ninja.act = Act::Freed;
+        (ninja.time, ninja.up) = (0.0, false);
+        // Первый расколдованный открывает рецепты корзины и тележки.
+        let credit = by_hero || self.hero_near(from, 300.0).is_some();
+        let first = credit && self.bag.seen.insert(Item::WORK_BASKET);
+        self.omens.push(Omen::Puff { at });
+        self.omens.push(Omen::Freed { at, credit, first });
+    }
+}

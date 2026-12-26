@@ -1,5 +1,6 @@
 //! Следы, которые живут доли секунды: пар из вентиляции, взмах лапы, кольцо импульса, молния
-//! маяка и крошка. Здесь же решётки вентиляций и купол голубого маяка (scripts/ui/world_fx.gd).
+//! маяка, крошка (scripts/ui/world_fx.gd) и дым ниндзя (`CatMob.Puff`). Здесь же решётки
+//! вентиляций и купол голубого маяка.
 //!
 //! Взрывы, шлейф котика, пар над остывшей лавой и столб реле придут со своими системами.
 
@@ -18,7 +19,7 @@ use crate::{
     drops,
     math::{sin, Vec2},
     night::Shadow,
-    paws,
+    ninja, paws,
     rng::Rng,
     world::{Building, GameWorld, Mood, Omen, Reply, Work, STEP},
     worldgen::Cell,
@@ -33,11 +34,13 @@ const SLASHES: usize = 32;
 const PUFFS: usize = 120;
 const BREATHS: usize = 16;
 const BOLTS: usize = 24;
+const CLOUDS: usize = 24;
 
-/// Сколько секунд живут взмах, кольцо и молния.
+/// Сколько секунд живут взмах, кольцо, молния и облачко дыма.
 const SLASH: f64 = 0.22;
 const RING: f64 = 0.7;
 const BOLT: f64 = 0.14;
+const CLOUD: f64 = 0.55;
 /// Вентиляция перед выходом тени пускает клуб раз в столько секунд, а в сумерках — реже.
 const PUFF_GAP: f64 = 0.07;
 const DUSK_GAP: f64 = 0.45;
@@ -97,6 +100,8 @@ pub struct Sparks {
     bolts: VecDeque<Mark<[Vec2; KINKS + 1]>>,
     breaths: VecDeque<Breath>,
     puffs: VecDeque<Puff>,
+    /// Облачка дыма: где и сколько уже секунд.
+    clouds: VecDeque<(Vec2, f64)>,
     /// Сколько секунд вентиляции в сумерках не дымили.
     calm: f64,
     dice: Rng,
@@ -139,6 +144,7 @@ impl Sparks {
             bolts: VecDeque::new(),
             breaths: VecDeque::new(),
             puffs: VecDeque::new(),
+            clouds: VecDeque::new(),
             calm: 0.,
             dice: Rng::new(seed),
         }
@@ -177,6 +183,11 @@ impl Sparks {
             age: 0.,
         };
         push(&mut self.slashes, SLASHES, slash);
+    }
+
+    /// Облачко дыма: ниндзя появился, шагнул или ушёл.
+    pub fn cloud(&mut self, at: Vec2) {
+        push(&mut self.clouds, CLOUDS, (at, 0.));
     }
 
     /// Молния от маяка к тени.
@@ -278,6 +289,8 @@ impl Sparks {
         }
         self.puffs.retain(|puff| puff.left > 0.);
         age(&mut self.bolts, BOLT, dt);
+        self.clouds.iter_mut().for_each(|(_, age)| *age += dt);
+        self.clouds.retain(|&(_, age)| age <= CLOUD);
     }
 
     /// Замечает, что случилось в мире на прошедшем шаге, и проживает этот шаг. `view` — кадр в
@@ -310,7 +323,9 @@ impl Sparks {
     fn heed(&mut self, world: &GameWorld, omen: &Omen) {
         match *omen {
             Omen::Steam { cell, .. } => self.breathe(cell),
-            Omen::Slash { at } => self.slash(at),
+            Omen::Slash { at } | Omen::Parried { at } => self.slash(at),
+            Omen::Puff { at } => self.cloud(at),
+            Omen::Smoke { from, to } => [from, to].into_iter().for_each(|at| self.cloud(at)),
             Omen::Pulse { at } => self.ring(at, WAVE),
             Omen::Blare { at } => self.ring(at, BLARE),
             Omen::Dug { cell, tile } => self.chip(cell, world.catalog.tile(tile).color),
@@ -327,7 +342,16 @@ impl Sparks {
             | Omen::Whisper { .. }
             | Omen::Buzz { .. }
             | Omen::Bite { .. }
-            | Omen::Dispelled { .. } => (),
+            | Omen::Dispelled { .. }
+            | Omen::Ambush
+            | Omen::WindUp { .. }
+            | Omen::Threw { .. }
+            | Omen::Cracked { .. }
+            | Omen::Freed { .. }
+            | Omen::Rebound { .. }
+            | Omen::Scratched { .. }
+            | Omen::Pricked { .. }
+            | Omen::Stuck { .. } => (),
         }
     }
 
@@ -359,6 +383,11 @@ impl Sparks {
     /// То же, когда вентиляции и маяки с куполом известны.
     pub fn paint(&self, canvas: &mut Canvas, vents: &[Cell], domes: &[Cell], view: Rect) {
         self::vents(canvas, vents, view);
+        for &(at, age) in &self.clouds {
+            canvas.move_to(at);
+            ninja::puff(canvas, age / CLOUD);
+        }
+        canvas.move_to(Vec2::default());
         for chip in &self.chips {
             let size = chip.size as f32;
             let rect = Rect::new(chip.at.x, chip.at.y, size, size);
