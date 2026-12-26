@@ -610,9 +610,7 @@ impl GameWorld {
         let building = &mut self.buildings[i];
         let cell = building.cell;
         match &mut building.work {
-            Work::Barrel(barrel)
-                if barrel.buckets() > 0 && self.bag.remove(Item::BUCKET, 1) =>
-            {
+            Work::Barrel(barrel) if barrel.buckets() > 0 && self.bag.remove(Item::BUCKET, 1) => {
                 barrel.water -= 1.0;
                 self.hand_over(Stack::new(Item::BUCKET_WATER, 1));
                 Reply::Switched(cell)

@@ -1,7 +1,7 @@
 //! Хозяйство глазами игрока. Полная сверка с Godot — examples/verify_play.rs, verify_load.rs
 //! и verify_registry.rs.
 use mur_glitch_core::{
-    beams::{BLUE, GREEN, RED, WHITE},
+    beams::{Device, BLUE, GREEN, RED, WHITE},
     body::center,
     catalog::{balance::LIGHT_BUD_SEEN_CELLS, Item, Machine, Tile},
     inventory::Stack,
@@ -97,7 +97,11 @@ fn a_farm_line_turns_white_light_into_panels() {
     let Work::SporeBed(grown) = &world.buildings[bed].work else {
         panic!("это грядка")
     };
-    assert_eq!((grown.tray, grown.lit), (1, true), "по волокну за 12 секунд");
+    assert_eq!(
+        (grown.tray, grown.lit),
+        (1, true),
+        "по волокну за 12 секунд"
+    );
     live(&mut world, 10.0);
     assert_eq!(stored(&world, chest, Item::PANEL), 4);
     let Work::Press(rest) = &world.buildings[press].work else {
@@ -161,11 +165,42 @@ fn a_barrel_gathers_rain_under_the_open_sky() {
     assert_eq!(water(&snow), 1, "в снегу два ведра за сутки");
     let full = press_e(&mut snow, YARD, Item::BUCKET, 1);
     assert_eq!(full, Some(Reply::Switched(YARD)));
-    assert_eq!((water(&snow), snow.bag.count_of(Item::BUCKET_WATER)), (0, 1));
+    assert_eq!(
+        (water(&snow), snow.bag.count_of(Item::BUCKET_WATER)),
+        (0, 1)
+    );
     // Крыша в шести клетках над бочкой.
     snow.set_tile(YARD.x, YARD.y - 6, Tile::STONE.0);
     live(&mut snow, 200.0);
     assert_eq!(water(&snow), 0);
+}
+
+/// Датчик рядом с бочкой пускает луч, когда она полна или когда воды на донышке.
+#[test]
+fn a_sensor_watches_the_barrel() {
+    let mut world = world(Biome::Meadow);
+    let barrel = build(&mut world, Machine::Barrel, YARD, 0);
+    let [full, low] = [(-1, 3), (1, 5)].map(|(right, mode)| {
+        let cell = Cell {
+            x: YARD.x + right,
+            ..YARD
+        };
+        build(&mut world, Machine::Sensor, cell, mode)
+    });
+    let mut open = |water: f64| {
+        if let Work::Barrel(barrel) = &mut world.buildings[barrel].work {
+            barrel.water = water;
+        }
+        live(&mut world, 0.3);
+        let gate = |i: usize| match world.beams.placed()[i].device {
+            Device::Gate { open, .. } => open,
+            _ => panic!("это датчик"),
+        };
+        [full, low].map(gate)
+    };
+    assert_eq!(open(4.0), [true, false]);
+    assert_eq!(open(2.0), [false, false]);
+    assert_eq!(open(0.5), [false, true]);
 }
 
 /// Каким лучом росток светили дольше, таким и раскроется. Три разных цвета дают радужный.
@@ -215,7 +250,10 @@ fn an_open_flower_waits_for_its_owner() {
         world.save().list("machines")[bud].flag("seen", false)
     };
     assert!(!seen(&mut world, LIGHT_BUD_SEEN_CELLS + 1, 0.6), "далеко");
-    assert!(!seen(&mut world, LIGHT_BUD_SEEN_CELLS, 0.2), "ещё не смотрел");
+    assert!(
+        !seen(&mut world, LIGHT_BUD_SEEN_CELLS, 0.2),
+        "ещё не смотрел"
+    );
     assert!(seen(&mut world, LIGHT_BUD_SEEN_CELLS, 0.4));
 }
 
@@ -291,7 +329,12 @@ fn a_dispenser_and_a_lamp_give_their_flowers_back() {
         let i = world.building_at(cell).unwrap();
         world.pick_up(i).unwrap();
     }
-    let fallen: Vec<_> = world.drops.list.iter().map(|drop| drop.stack.item).collect();
+    let fallen: Vec<_> = world
+        .drops
+        .list
+        .iter()
+        .map(|drop| drop.stack.item)
+        .collect();
     assert_eq!(fallen, [Item::FLOWER, petal(WHITE)]);
 }
 

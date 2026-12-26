@@ -6,8 +6,8 @@ use crate::{
     body::cell_of,
     catalog::{
         balance::{
-            LIGHT_BUD_FIRST_K, LIGHT_BUD_PETALS, LIGHT_BUD_RAINBOW_COLORS,
-            LIGHT_BUD_RAINBOW_SHARE, LIGHT_BUD_SECONDS, LIGHT_BUD_SEEN_CELLS,
+            LIGHT_BUD_FIRST_K, LIGHT_BUD_PETALS, LIGHT_BUD_RAINBOW_COLORS, LIGHT_BUD_RAINBOW_SHARE,
+            LIGHT_BUD_SECONDS, LIGHT_BUD_SEEN_CELLS,
         },
         Item,
     },
