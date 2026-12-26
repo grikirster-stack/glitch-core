@@ -1126,6 +1126,15 @@ msgid "Мур! По ночам к телескопу лезут тени. Соб
 msgstr "Purr! At night, shadows creep up to the telescope. Build a code lock at the observatory entrance: a beam door that opens only when two levers are on. The blueprint is in the blueprint notebook (J → “Blueprint notebook”). When it's ready, open the door with your code and call me!"
 
 #: scripts/autoload/game.gd
+msgid "Мурград прилетел следом — вон его домики!"
+msgstr "Murgrad flew here after you: look, there are its little houses!"
+
+#. первый полёт: вся деревня Мурград прилетела за котиком; %s — дорога к ней: «Котики Мурграда ждут тебя: иди …»
+#: scripts/autoload/game.gd
+msgid "Мурград прилетел следом! %s"
+msgstr "Murgrad flew here after you! %s"
+
+#: scripts/autoload/game.gd
 msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
 msgstr "Meow! Brewing a potion? I know one gift of our land's recipe for sure: %s. The cauldron will tell you the rest: count the sparks above it!"
 
@@ -29761,6 +29770,10 @@ msgstr "This is Sprocket's yard. He built the clockwork kitties himself."
 msgid "Это не моя деталь. Уберу в сундук."
 msgstr "This part isn't mine. I'll put it in the chest."
 
+#: worlds/clockwork_yard.json
+msgid "Этот двор когда-то стучал, как часы. Винтик отозвался и дал ему имя."
+msgstr "This yard once knocked like a clock. Sprocket answered and gave it a name."
+
 #: worlds/keeper_glade.json
 #: worlds/rubber_forest.json
 msgid "Батут"
@@ -29974,6 +29987,10 @@ msgstr "By the finish, a mask laid out in pink and purple glass keeps glowing. U
 msgid "Четыре трамплина"
 msgstr "Four Jumps"
 
+#: worlds/kosmosklon.json
+msgid "Эта гора когда-то стучала подо льдом. Иней отозвался и дал ей имя."
+msgstr "This mountain once knocked from under the ice. Frosty answered and gave it a name."
+
 #: worlds/murgrad.json
 msgid "{nick}, гляди, что я затеял! Строю."
 msgstr "{nick}, look what I'm up to! Building it."
@@ -30063,6 +30080,10 @@ msgstr "Someone's block is on the site. I'll put it in the chest — you can tak
 msgid "Это Мурград, дом созвездия. Справа от лагеря — Пончик, навес и порт с котолётом."
 msgstr "This is Murgrad, the home of the constellation. To the right of the camp are Donut, the shelter and the port with the catcopter."
 
+#: worlds/murgrad.json
+msgid "Этот мир когда-то тоже стучал. Пончик отозвался и дал ему имя."
+msgstr "This world once knocked too. Donut answered and gave it a name."
+
 #: worlds/rubber_forest.json
 msgid "{nick}, гляди — строю новую штуку!"
 msgstr "{nick}, look — I'm building a new thing!"
@@ -30134,6 +30155,10 @@ msgstr "If you break something, Hopper will fix it. The rest of the forest is yo
 #: worlds/rubber_forest.json
 msgid "Это лес Попрыгуна. Батут — общий: прыгай сколько хочешь."
 msgstr "This is Hopper's forest. The trampoline is for everyone: jump as much as you like."
+
+#: worlds/rubber_forest.json
+msgid "Этот лес когда-то стучал: тук-тук, бум! Попрыгун отозвался и дал ему имя."
+msgstr "This forest once knocked: tap-tap, boom! Hopper answered and gave it a name."
 
 #: worlds/star_garden.json
 msgid "Арка-пончик"
