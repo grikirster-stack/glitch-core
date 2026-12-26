@@ -1602,8 +1602,10 @@ func _hint_for(_pos: Vector2) -> String:
 			and bool(tg["node"].call("has_squirrel")) and not held.is_empty() and held.id == IDs.I.SEED_SPRUCE
 	# Помятая тенями постройка рядом: камень в лапе — для починки, и плашка говорит о ней, даже если
 	# курсор в стороне. Просто поцарапанная постройка строить не мешает.
-	# Пустое ведро у дождевой бочки: воду набирают из неё, E, — а плашка звала к воде.
-	var scoop_barrel: bool = near_own is RainBarrel and held.id == IDs.I.BUCKET
+	# Пустое ведро у дождевой бочки: воду набирают из неё, E, — а плашка звала к воде. Курсор на воде —
+	# черпают оттуда.
+	var scoop_barrel: bool = near_own is RainBarrel and held.id == IDs.I.BUCKET \
+			and not bool(player.call("can_bucket_at", player.building_cell))
 	if place != "" and not eat_by_own and not treat_squirrel and not scoop_barrel and tg.get("cell") != player.building_cell \
 			and String(tg["kind"]) != player.ET_GIANT and String(tg["kind"]) != player.ET_GONDOLA \
 			and String(tg["kind"]) != player.ET_WORM \
