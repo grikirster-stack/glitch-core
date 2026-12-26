@@ -4,7 +4,8 @@ use super::*;
 use crate::{
     art::{icon, Atlas},
     beams::{Device, STEPS},
-    catalog::balance::{ACCUMULATOR_CAP, FUEL, PET_LEVEL_TRIPS, RENT_ITEM, ROD_REACH},
+    brew::GIFTS,
+    catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM, ROD_REACH},
     godot::Variant,
     terrain::tile::{AIR, ICE, WATER},
     world::{GameWorld, PressState, Work},
@@ -57,10 +58,6 @@ impl Pen<'_> {
         let placed = &world.beams.placed()[i];
         let (kind, dir, saved) = (building.kind, placed.dir, &building.record);
         let count = |key| saved.int(key, 0).max(0) as usize;
-        let color = |item: &Variant| {
-            let item = item.as_int().and_then(|id| u16::try_from(id).ok());
-            world.catalog.item(Item(item.unwrap_or(0))).color
-        };
         let game = world.rest.get("game").unwrap_or(&Variant::Nil);
         // Открыт ли проход и прошёл ли сквозь постройку луч.
         let (open, passed) = match placed.device {
@@ -197,28 +194,29 @@ impl Pen<'_> {
             }
             (Machine::Storage, ..) => self.storage(Storage::Idle),
             (Machine::CatBed, ..) => self.cat_bed(),
-            (Machine::Oven, ..) => {
+            (_, Work::Oven(oven), _) => {
                 let look = Oven {
-                    baking: saved.flag("baking", false),
-                    bake: saved.int("in_oven", 0).clamp(0, 4) as u8,
-                    sets: 0,
+                    baking: oven.job.is_some(),
+                    bake: oven.inside as u8,
+                    sets: oven.sets(world.land.biome) as usize,
                     progress: building.progress,
                 };
                 self.oven(&look, false);
             }
-            (Machine::Cauldron, ..) => {
-                let brewing = saved.flag("brewing", false);
-                let studs = match (game.int("brew_state", 0) & 1, brewing) {
-                    (1, _) => 3,
-                    (_, true) => 0,
-                    _ => count("last_hits"),
-                };
-                let pot: Vec<Rgba> = saved.list("pot").iter().map(color).collect();
+            (_, Work::Cauldron(cauldron), _) => {
+                let brewing = cauldron.job.is_some();
+                let hits = cauldron.last.as_ref().map_or(0, |last| last.hits.into());
+                let gifts = cauldron.pot.iter();
+                let pot: Vec<_> = gifts.map(|&gift| world.catalog.item(gift).color).collect();
                 let look = Cauldron {
                     brewing,
-                    studs,
+                    studs: match (world.secret.known, brewing) {
+                        (true, _) => GIFTS,
+                        (_, true) => 0,
+                        _ => hits,
+                    },
                     pot: &pot,
-                    puff: None,
+                    puff: (cauldron.puff > 0.).then_some((cauldron.puff / BREW_PUFF, hits)),
                 };
                 self.cauldron(&look, false);
             }

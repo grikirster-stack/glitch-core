@@ -240,6 +240,8 @@ impl Scene {
         machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
         done(&sketch, Material::Glowing);
         (self.sketch, self.seams, self.crosses) = (sketch, seams, crosses);
+        self.flashes.clear();
+        self.fireworks.draw(&mut self.flashes);
     }
 
     fn moment(&self) -> Moment {
@@ -288,6 +290,11 @@ impl Scene {
         for &(to, material) in &self.seams {
             canvas.play(&self.sketch.list[from..to], corner, &mut light, material);
             from = to;
+        }
+        for flash in &self.flashes.list {
+            if let Draw::Rect(rect, color) = flash {
+                canvas.fill(*rect, bytes(*color), corner);
+            }
         }
         if self.is_foggy() {
             let explored = &self.world.explored;

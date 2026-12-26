@@ -9,6 +9,7 @@ mod text;
 mod worlds;
 
 use atlas::Page;
+use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::ConfigFile;
@@ -95,6 +96,8 @@ pub struct App {
     /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
     profile: Profile,
+    /// Рецепты, которые открыли, пока программа запущена: в чужой профиль их не пишем.
+    book: Book,
     /// Мир, открытый с карты атласа.
     scene: Option<Box<Scene>>,
     /// Файл, в который он пишется.
@@ -140,6 +143,7 @@ impl App {
             saves: None,
             own: Vec::new(),
             profile: Profile::read(&ConfigFile::default()),
+            book: Book::default(),
             scene: None,
             file: PathBuf::new(),
             leaving: false,
@@ -240,6 +244,7 @@ impl App {
         self.file = worlds::target(&self.worlds, from, &world);
         self.leaving = false;
         world.sower = worlds::sower(&self.profile);
+        world.book = Book(self.profile.book.0 | self.book.0);
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));
@@ -254,7 +259,9 @@ impl App {
             self.leaving = true;
             return;
         }
-        self.scene = None;
+        if let Some(scene) = self.scene.take() {
+            self.book = scene.world().book;
+        }
         self.change_screen();
         if self.file.exists() {
             self.find_worlds();

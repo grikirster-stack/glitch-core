@@ -33,6 +33,12 @@ pub fn vector3i(x: i32, y: i32, z: i64) -> u32 {
     finish([x as u32, y as u32, z as u32].into_iter().fold(SEED, mix))
 }
 
+/// `String.hash()` и hash(строка).
+pub fn text(line: &str) -> u32 {
+    line.chars()
+        .fold(5381, |h: u32, c| h.wrapping_mul(33).wrapping_add(c.into()))
+}
+
 fn mix(h: u32, word: u32) -> u32 {
     let part = word
         .wrapping_mul(0xcc9e_2d51)

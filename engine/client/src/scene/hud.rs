@@ -25,6 +25,8 @@ const CHOSEN: u32 = 0xfff1a8;
 const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
+/// Высота строки ответа вместе с полями.
+const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
 const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 
@@ -71,8 +73,7 @@ impl Scene {
         let take = take.then(|| "X - забрать".to_owned());
         let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
         let keys = (!keys.is_empty()).then(|| keys.join(", "));
-        let status = self.world.building_at(building.cell);
-        match status.and_then(|i| words::farm::status(&self.world, i)) {
+        match words::status(&self.world, building.cell) {
             Some(status) => Some([status].into_iter().chain(keys).collect()),
             None => Some(vec![format!("{name}. {}", keys?)]),
         }
@@ -104,13 +105,13 @@ impl Scene {
         } else if let Some(taken) = world.taken {
             words::taken(world, taken)
         } else if let Some(reply) = world.reply {
-            words::reply(world, reply)
+            words::reply(world, reply, self.asked)
         } else if let Some(why) = world.denied {
             words::denial(why).into()
         } else if world.drops.events.iter().any(full) {
             "Рюкзак полон".into()
-        } else if let Some(words) = world.events.iter().find_map(|&e| words::farm::event(e)) {
-            words.into()
+        } else if let Some(words) = world.events.iter().find_map(|&e| words::event(world, e)) {
+            words
         } else {
             let words = world.paws.events.iter().find_map(|event| match *event {
                 paws::Event::Refused { why, .. } => Some(words::refusal(why)),
@@ -135,7 +136,15 @@ impl Scene {
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
+        let (words, left) = &self.notice;
+        let words = if *left > 0. {
+            text::wrap(words)
+        } else {
+            Vec::new()
+        };
         if let Some(([x, y, wide, tall], lines)) = self.plate() {
+            // Длинный ответ занимает место плашки, она уходит выше.
+            let y = y - LINE_TALL * (words.len() as i32 - 1).max(0);
             let area = Rect::new(x as f32, y as f32, wide as f32, tall as f32);
             canvas.fill(area, VEIL, (0, 0));
             let row = tall / lines.len() as i32;
@@ -144,14 +153,13 @@ impl Scene {
                 canvas.label(left, y + i * row + row / 2 - 3, 1, line, CHOSEN);
             }
         }
-        let (words, left) = &self.notice;
-        if *left > 0. && !words.is_empty() {
-            let (_, top, _) = self.slot(0);
-            let width = text::width(words, 1);
-            let (x, y) = ((FRAME.0 - width) / 2, top - 14);
+        let (_, top, _) = self.slot(0);
+        for (up, line) in (1..).zip(words.iter().rev()) {
+            let width = text::width(line, 1);
+            let (x, y) = ((FRAME.0 - width) / 2, top - 1 - LINE_TALL * up);
             let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
             canvas.fill(plate, VEIL, (0, 0));
-            canvas.label(x, y, 1, words, LINE);
+            canvas.label(x, y, 1, line, LINE);
         }
     }
 

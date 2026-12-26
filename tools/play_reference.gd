@@ -16,11 +16,11 @@ const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
 const SOFT: Array[int] = [IDs.T.DIRT, IDs.T.SAND, IDs.T.GRASS, IDs.T.LEAVES, IDs.T.STONE, IDs.T.COAL_ORE, IDs.T.COPPER_ORE]
 const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.I.STONE, IDs.I.GLASS, IDs.I.LOG, IDs.I.LAMP,
 	IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.DOOR, IDs.I.COAL, IDs.I.CRYSTAL, IDs.I.SPORE_FIBER, IDs.I.FLOWER, IDs.I.PETAL_Y,
-	IDs.I.PETAL_RAINBOW]
+	IDs.I.PETAL_RAINBOW, IDs.I.FLOUR, IDs.I.EGG, IDs.I.CHERRY, IDs.I.MILK]
 ## Рядом с остальными E открыла бы окно или позвала систему, которой в ядре ещё нет.
 const TOUCHABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter",
 	"Delay", "Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Mixer", "Pharos", "Piano",
-	"Plate", "Press", "Prism", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed"]
+	"Plate", "Press", "Prism", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron"]
 ## Лепестками правая кнопка вшивает нитку света в нашивку, а нашивки в ядре ещё нет.
 const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
 	IDs.I.PETAL_RAINBOW]
@@ -46,13 +46,27 @@ func _run() -> void:
 			return
 		var room := _dress(i)
 		room["file"] = file
+		room["book"] = _open_book()
 		room["skills"] = Skills.pack(_hero.skills)
 		room["seconds"] = _play()
 		room["lived"] = var_to_bytes(_save.gather())
+		room["read"] = _hero.recipe_book()
 		rooms.append(room)
 	print("Игрок в живом мире — %d комнат по %d кадров, кадр %d мкс" % [rooms.size(), PLAY_SECONDS * 60,
 			_spent / (rooms.size() * PLAY_SECONDS * 60)])
 	_finish(PLAY_OUTPUT, {"rooms": rooms})
+
+
+## Книга рецептов этого котика: в каких краях он уже сварил зелье. Настоящая лежит в профиле.
+func _open_book() -> int:
+	var Album: GDScript = load("res://scripts/core/recipe_album.gd")
+	Album.forget()
+	Album._load()
+	Album._known = {}
+	for land: String in Album.lands():
+		if _rng.randi_range(0, 2) > 0:
+			Album._known[land] = true
+	return Album.mask()
 
 
 # ------------------------------------------------------------------ КОМНАТА
@@ -66,6 +80,8 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_game.day_number = 1
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
 	_game.light_blooms = _rng.randi_range(0, 1)
+	_game.brew_state = _rng.randi_range(0, 3)
+	_game.voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
 	var room := Rect2i(_free_sky(), ROOM)
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
@@ -91,6 +107,12 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 			id = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
 			var dna: int = load("res://scripts/entities/plant.gd").seed_memory(id, _dna()) if _rng.randi_range(0, 1) == 0 else 0
 			_hero.inv.slots[i] = ItemStack.new(id, _rng.randi_range(1, 30), dna)
+	# Под лапой — дары для котла: рецепт этого мира и, чуть дальше, какого-нибудь другого края.
+	var Brew: GDScript = load("res://scripts/core/brew.gd")
+	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
+	var gifts: Array = Brew.recipe(seed_value, biome) + Brew.land_recipe(_game.voyage.home_seed, lands[_rng.randi_range(0, 7)])
+	for i in gifts.size():
+		_hero.inv.slots[i] = ItemStack.new(gifts[i], _rng.randi_range(3, 30))
 	_hero.inv.slots[_hero.inv.hotbar_size] = ItemStack.new(IDs.I.CLAW_PICK_CRYSTAL, 1)
 	return _save.encode(_save.gather())
 
@@ -158,13 +180,13 @@ func _furnish(room: Rect2i, circuit: int) -> void:
 		_build(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)], _inside(room))
 	for i in 6:
 		_farm(_inside(room))
-	# Плитки — там, где котик ходит.
-	for i in 8:
+	# Плитки, печки и котлы — там, где котик ходит.
+	for i in 14:
 		var c := _inside(room)
 		while not _world.is_solid_cell(c + Vector2i.DOWN) and c.y < room.end.y - 1:
 			c.y += 1
 		if _world.get_tile_v(c) == IDs.T.AIR:
-			_build("Plate", c)
+			_build("Plate" if i < 8 else ["Cauldron", "Cauldron", "Oven"][i % 3], c)
 
 
 # ------------------------------------------------------------------ ИГРА
@@ -222,7 +244,7 @@ func _play() -> Array:
 
 
 ## Кадр Godot целиком: сначала физика — котик и вещи, — потом мир. Возвращает вещи, которые
-## выпали в этом кадре: двигаться они начнут со следующего.
+## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
 	var before: Array = _save._item_nodes()
 	_hero._physics_process(FRAME)
@@ -233,8 +255,9 @@ func _whole_frame() -> Array:
 	for e: Node2D in before:
 		if e.is_queued_for_deletion():
 			e.free()
+	var count := _world.get_child_count()
 	_frame()
-	return fresh
+	return fresh + _fallen(count)
 
 
 ## Рубить растение рядом, иногда уводя с него курсор, или посадить семечко из лапы.
@@ -252,6 +275,16 @@ func _aim_garden(dig: bool) -> void:
 		_aim = _hero.global_position + Vector2(_rng.randf_range(-5.0, 5.0), _rng.randf_range(-5.0, 5.0)) * 16.0
 		if _world.seed_denial(kind, _world.world_to_cell(_aim)) == "":
 			break
+
+
+## У печки или котла рядом — взять в лапу что попало и нажать E.
+func _visit_kitchen() -> void:
+	for m: Node2D in _world.machines.values():
+		if m.kind in ["Oven", "Cauldron"] and m.global_position.distance_to(_hero.global_position) < 43.0:
+			_hero.inv.selected = _rng.randi_range(0, _hero.inv.hotbar_size - 1)
+			_aim = m.global_position
+			_held[KEY_E] = true
+			return
 
 
 ## Живой игрок: то идёт, то стоит и работает — держит кнопку, ведёт курсор, меняет вещь в лапе.
@@ -299,6 +332,8 @@ func _decide() -> void:
 	_held[KEY_E] = _rng.randi_range(0, 40) == 0 or (_held[KEY_E] and _rng.randi_range(0, 40) > 0)
 	if _world.plant_near(_hero.global_position, 34.0) != null:
 		_held[KEY_E] = _rng.randi_range(0, 9) == 0
+	if _rng.randi_range(0, 25) == 0:
+		_visit_kitchen()
 	_hero._void_e_prev = true   # E мимо построек открыла бы рюкзак
 	for m: Node2D in _world.machines.values():
 		if m.kind not in TOUCHABLE and m.global_position.distance_to(_hero.global_position) < 70.0:

@@ -5,7 +5,7 @@ use mur_glitch_core::{
         balance::{BARREL_CAP, SIREN_RECHARGE, SPORE_BED_TRAY},
         Item,
     },
-    world::{petal, FarmEvent, GameWorld, PressState, Work, RAINBOW},
+    world::{petal, GameWorld, PressState, Work, RAINBOW},
 };
 
 /// Под каким лучом растёт росток, по его цвету.
@@ -21,7 +21,7 @@ const UNDER: [&str; 8] = [
 ];
 
 /// Как дела у постройки. `None` — рассказать ей нечего.
-pub(in crate::scene) fn status(world: &GameWorld, i: usize) -> Option<String> {
+pub(super) fn status(world: &GameWorld, i: usize) -> Option<String> {
     let building = &world.buildings[i];
     let percent = (building.progress * 100. + 0.0001) as i32;
     Some(match &building.work {
@@ -89,15 +89,8 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
     }
 }
 
-/// Что постройка сделала сама.
-pub(in crate::scene) fn event(event: FarmEvent) -> Option<&'static str> {
-    match event {
-        FarmEvent::Press(_, state) => Some(pressed(state)),
-        FarmEvent::Salute(_) => None,
-    }
-}
-
-fn pressed(state: PressState) -> &'static str {
+/// Чем занят пресс.
+pub(super) fn pressed(state: PressState) -> &'static str {
     match state {
         PressState::Idle => "Пресс ждёт волокно",
         PressState::Working => "Пресс работает",
