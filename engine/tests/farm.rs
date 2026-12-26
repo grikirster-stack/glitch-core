@@ -148,6 +148,9 @@ fn a_press_complains_while_the_chest_is_full() {
         press.panels = 3;
     }
     assert_eq!(state(&mut world), (3, PressState::Full));
+    let most = world.catalog.item(Item::PANEL).stack.into();
+    stock(&mut world, chest, &[(Item::PANEL, most)]);
+    assert_eq!(state(&mut world), (3, PressState::Full), "стопка полная");
     stock(&mut world, chest, &[(Item::PANEL, 1)]);
     assert_eq!(state(&mut world), (2, PressState::Idle));
 }
@@ -355,6 +358,26 @@ fn a_dispenser_waits_until_the_thing_is_taken() {
     world.drops.list.clear();
     pulse(&mut world);
     assert_eq!(left(&world), [3, 4]);
+}
+
+/// Луч горел, когда мир записали: после загрузки раздатчик не принимает его за вспышку.
+#[test]
+fn a_lit_dispenser_is_quiet_after_the_save() {
+    let mut world = world(Biome::Meadow);
+    shine(&mut world, at(0, 0), RED);
+    build(&mut world, Machine::Dispenser, at(3, 0), 0);
+    let chest = build(&mut world, Machine::Chest, at(3, -1), 0);
+    stock(&mut world, chest, &[(Item::APPLE, 5)]);
+    live(&mut world, 1.0);
+    assert_eq!(stored(&world, chest, Item::APPLE), 4, "вспышка была одна");
+    world.drops.list.clear();
+    let save = LegacySave { data: world.save() };
+    let mut world = GameWorld::open(save, PLAYER).expect("мир открывается");
+    live(&mut world, 0.5);
+    // Клетка вдалеке сменилась, и лучи считаются заново.
+    world.set_tile(at(0, 9).x, at(0, 9).y, Tile::STONE.0);
+    live(&mut world, 1.0);
+    assert_eq!(stored(&world, chest, Item::APPLE), 4);
 }
 
 /// Цветок с раздатчика и лепесток из фонарика возвращаются, когда постройку снимают.

@@ -407,14 +407,9 @@ impl Building {
                     },
                 }
             }
-            Kind::Dispenser | Kind::Launcher => {
-                let lit = memory.flag("lit", false).into();
-                Device::Eye(Seen {
-                    last: lit,
-                    now: lit,
-                })
-            }
             Kind::SignalLamp
+            | Kind::Dispenser
+            | Kind::Launcher
             | Kind::Pylon
             | Kind::Dynamite
             | Kind::Screen
