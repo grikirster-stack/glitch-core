@@ -9,7 +9,7 @@ use mur_glitch_core::{
     legacy_save::{Bundle, Error, LegacySave},
     profile::{Profile, DEFAULT_NICK},
     skills::Skills,
-    world::{save, GameWorld, Player, Sower},
+    world::{save, GameWorld, Player, Purse, Sower},
 };
 use std::{
     cmp::Reverse,
@@ -22,6 +22,8 @@ use std::{
 const FOLDERS: [&str; 2] = ["Мур-Глитч", "ГЛИТЧ-КОРЕ"];
 /// Расширение миров, в которые играли здесь.
 const OWN: &str = "mgw";
+/// Кошелёк рыбок этой версии, рядом с её мирами.
+const PURSE: &str = "purse.txt";
 
 /// Миры игрока, новые первыми. `own` — папка миров этой версии, `godot` — та, где Godot
 /// держит данные всех проектов.
@@ -52,6 +54,50 @@ pub(crate) fn profile(root: &Path) -> Profile {
     let file = paths.find_map(|path| fs::read(path).ok());
     let config = ConfigFile::parse(&file.unwrap_or_default());
     Profile::read(&config.unwrap_or_else(|partial| partial))
+}
+
+/// Кошелёк рыбок, общий на все миры. Профиль версии на Godot мы только читаем, поэтому в своём
+/// файле держим, на сколько рыбок кошелёк с тех пор изменился, и расписки: по строке на кассу.
+pub(crate) fn purse(own: &Path, profile: &Profile) -> Purse {
+    let file = fs::read_to_string(own.join(PURSE)).unwrap_or_default();
+    let mut lines = file.lines();
+    let change = lines.next().and_then(|line| line.parse::<i64>().ok());
+    let mut paid = profile.paid.clone();
+    for line in lines {
+        let receipt = line.rsplit_once(' ');
+        let receipt = receipt.and_then(|(key, total)| Some((key, total.parse().ok()?)));
+        if let Some((key, total)) = receipt {
+            let known = paid.entry(key.to_owned()).or_insert(total);
+            *known = total.max(*known);
+        }
+    }
+    let fish = profile.fish.saturating_add(change.unwrap_or(0));
+    Purse {
+        fish: Some(fish.max(0)),
+        paid,
+        ..Purse::default()
+    }
+}
+
+/// Записать кошелёк. В мастерской рыбок не считают, и писать там нечего.
+pub(crate) fn write_purse(own: &Path, profile: &Profile, purse: &Purse) -> io::Result<()> {
+    let Some(fish) = purse.fish else {
+        return Ok(());
+    };
+    let mut file = format!("{}\n", fish - profile.fish);
+    for (key, total) in &purse.paid {
+        if profile.paid.get(key) != Some(total) {
+            file += &format!("{key} {total}\n");
+        }
+    }
+    fs::create_dir_all(own)?;
+    let path = own.join(PURSE);
+    let temp = path.with_extension("tmp");
+    let mut draft = File::create(&temp)?;
+    draft.write_all(file.as_bytes())?;
+    draft.sync_all()?;
+    drop(draft);
+    fs::rename(temp, path)
 }
 
 /// Что мир узнаёт из профиля. На телефоне шесть ячеек в быстром ряду, на ПК десять.
@@ -208,4 +254,31 @@ pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
         return Err(io::Error::other("Мир записался с ошибкой"));
     }
     fs::rename(temp, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Рыбок считаем от профиля игры на Godot: заработал там ещё пять — прибавились и здесь.
+    #[test]
+    fn purse_counts_from_the_profile_and_keeps_receipts() {
+        let own = std::env::temp_dir().join(format!("mur-receipts-{}", std::process::id()));
+        let config = ConfigFile::parse(b"[wallet]\nfish=10\n[paid]\nhome=7\n").unwrap();
+        let mut profile = Profile::read(&config);
+        let mut spent = purse(&own, &profile);
+        assert_eq!((spent.fish, spent.paid["home"]), (Some(10), 7));
+        spent.fish = Some(4);
+        spent.paid.insert("home".into(), 9);
+        spent.paid.insert("сад у озера".into(), 2);
+        write_purse(&own, &profile, &spent).unwrap();
+
+        profile.fish += 5;
+        let kept = purse(&own, &profile);
+        assert_eq!((kept.fish, &kept.paid), (Some(4 + 5), &spent.paid));
+        // В игре на Godot все рыбки потратили: в минус кошелёк не уходит.
+        profile.fish = 0;
+        assert_eq!(purse(&own, &profile).fish, Some(0));
+        fs::remove_dir_all(own).unwrap();
+    }
 }

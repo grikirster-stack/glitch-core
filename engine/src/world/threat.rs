@@ -14,10 +14,10 @@ use crate::{
     catalog::{
         balance::{
             BLACK_BOX_CHANCE, BURROWER_DROP_IRON, CLAW_CD, CLAW_DMG, GRATE_BREAK_TIME, GRATE_HP,
-            GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL, LENS_RANGE_TILES, PHAROS_BLUE_SLOW,
-            PHAROS_BLUE_STUN, PHAROS_LURE_PX, PHAROS_RANGE_TILES, PHAROS_RED_DAMAGE,
-            PHAROS_RED_PERIOD, SHADE_DROP_COAL, SWARM_DROP_COPPER, TURRET_PRIORITY,
-            TURRET_SCAN_PERIOD,
+            GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL, LENS_RANGE_TILES, PHANTOM_FISH,
+            PHAROS_BLUE_SLOW, PHAROS_BLUE_STUN, PHAROS_LURE_PX, PHAROS_RANGE_TILES,
+            PHAROS_RED_DAMAGE, PHAROS_RED_PERIOD, SHADE_DROP_COAL, SWARM_DROP_COPPER,
+            TURRET_PRIORITY, TURRET_SCAN_PERIOD,
         },
         Item, Machine as Kind, Tile,
     },
@@ -141,11 +141,10 @@ pub enum Omen {
         at: Vec2,
         tell: bool,
     },
-    /// Ниндзя расколдован. `credit` — заслуга котика, `first` — первая.
+    /// Ниндзя расколдован. `credit` — заслуга котика.
     Freed {
         at: Vec2,
         credit: bool,
-        first: bool,
     },
     /// Звёздочку отбили, она отскочила от резины, задела тень, ранила котика.
     Parried {
@@ -515,13 +514,13 @@ impl GameWorld {
         best.map(|(.., cell)| cell)
     }
 
-    /// Ближняя горящая горелка или пурпурный маяк.
-    pub(super) fn prey_near(&self, at: Vec2, radius: f64) -> Option<Cell> {
+    /// Ближняя горящая горелка или пурпурный маяк. `robs` — годится и копилка с рыбками.
+    pub(super) fn prey_near(&self, at: Vec2, radius: f64, robs: bool) -> Option<Cell> {
         let mut best = (radius, None);
         for (i, building) in self.buildings.iter().enumerate() {
             let lure = matches!(&building.work, Work::Pharos(pharos) if pharos.color == MAGENTA);
             let gap = at.distance_to(center((building.cell.x, building.cell.y)));
-            if gap < best.0 && (lure || self.burns(i)) {
+            if gap < best.0 && (lure || self.burns(i) || robs && self.can_rob(i)) {
                 best = (gap, Some(building.cell));
             }
         }
@@ -667,6 +666,7 @@ impl GameWorld {
         let mut pack = core::mem::take(&mut self.phantoms);
         for phantom in &mut pack {
             if phantom.position.distance_to(at) < PULSE_RADIUS {
+                phantom.drop_fish(self);
                 phantom.daze(PULSE_STUN);
                 self.hurt_phantom(phantom, PULSE_DAMAGE, at, false);
             }
@@ -700,11 +700,14 @@ impl GameWorld {
 
     /// Напугать теней вокруг точки: сирена, взрыв.
     pub fn scare(&mut self, at: Vec2, radius: f64, seconds: f64) {
-        for phantom in &mut self.phantoms {
+        let mut pack = core::mem::take(&mut self.phantoms);
+        for phantom in &mut pack {
             if square(phantom.position - at) <= radius * radius {
+                phantom.drop_fish(self);
                 phantom.scare(seconds, at);
             }
         }
+        self.phantoms = pack;
     }
 
     /// Удар по тени из точки `from`. Рассеявшаяся роняет добычу и, если повезёт, шкатулку.
@@ -723,12 +726,18 @@ impl GameWorld {
         if !star {
             self.count("stats_kills", 1);
         }
+        let credit = !star && self.hero.position.distance_to(from) < CREDIT;
         self.omens.push(Omen::Dispelled {
             kind,
             at,
-            credit: !star && self.hero.position.distance_to(from) < CREDIT,
+            credit,
             star,
         });
+        if credit {
+            let fish = PHANTOM_FISH.iter().find(|(id, _)| *id == kind.id());
+            self.purse.earn(fish.map_or(0, |&(_, fish)| fish));
+        }
+        phantom.drop_fish(self);
         let loot = match kind {
             Shadow::Shade => Some((Item::COAL, SHADE_DROP_COAL)),
             Shadow::Swarm => Some((Item::COPPER_ORE, SWARM_DROP_COPPER)),

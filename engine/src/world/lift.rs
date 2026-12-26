@@ -266,6 +266,7 @@ impl GameWorld {
         let dropped = !self.hand_over(Stack::new(Item::GONDOLA, 1));
         self.hear(Sound::Pickup, -10.0, 1.1);
         Some(Taken {
+            count: 1,
             item: Item::GONDOLA,
             lens: false,
             dropped,

@@ -4,6 +4,7 @@
 mod bag;
 mod cable;
 mod climb;
+mod crew;
 mod folk;
 mod hud;
 mod light;
@@ -19,12 +20,13 @@ mod tests;
 mod words;
 
 use crate::{atlas, text, Action, HEIGHT, PHONE, TAP, WIDTH};
-use bag::Window;
+use bag::{Sample, Window};
 use climb::Climb;
+use crew::Zones;
 pub(crate) use hud::on_clock;
 use mur_glitch_core::{
     art::SIZE,
-    body::{cell_of, center, Space},
+    body::{center, Space},
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
     catalog::balance::LAUNCHER_HEIGHT,
@@ -122,6 +124,10 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
+    /// Окно «что возить» у тележки.
+    sample: Option<Sample>,
+    /// Какие зоны копилок сейчас видны.
+    zones: Zones,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
@@ -205,6 +211,8 @@ impl Scene {
             using: false,
             muted: false,
             window: Window::default(),
+            sample: None,
+            zones: Zones::default(),
             notes: Feed::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -295,11 +303,10 @@ impl Scene {
         Vec2::new((left + x).into(), (top + y).into())
     }
 
-    /// Постройка под указателем, если лапа до неё достаёт.
+    /// Постройка под указателем, если лапа до неё достаёт. Работник — это его место.
     fn pointed(&self) -> Option<&Building> {
         let at = self.under(self.pointer);
-        let (x, y) = cell_of(at);
-        let i = self.world.building_at(Cell { x, y })?;
+        let i = self.world.building_at(self.world.aim_cell(at))?;
         let near = at.distance_to(self.world.hero.position) <= REACH;
         near.then(|| &self.world.buildings[i])
     }
@@ -320,8 +327,8 @@ impl Scene {
 
     /// Кому достанется клавиша E.
     fn target(&self) -> Option<Target> {
-        let (x, y) = cell_of(self.under(self.pointer));
-        self.world.target(Cell { x, y })
+        let at = self.under(self.pointer);
+        self.world.target(self.world.aim_cell(at))
     }
 
     /// Растение рядом с котиком, которому достанется клавиша E.
@@ -376,8 +383,7 @@ impl Scene {
 
     /// Нажали на ядро: его E держат, пока не отпустят палец.
     pub fn is_holding(&self) -> bool {
-        let (x, y) = cell_of(self.tapped.0);
-        let target = self.world.target(Cell { x, y });
+        let target = self.world.target(self.world.aim_cell(self.tapped.0));
         self.tapped.1 > 0 && target.is_some_and(|target| target.deed == Deed::Launch)
     }
 
@@ -670,6 +676,8 @@ impl Scene {
             self.say(&words);
         }
         self.hear_lift();
+        self.hear_crew();
+        self.watch_pails();
         self.cheer();
         self.hear_core();
         match self.world.reply {
@@ -690,9 +698,13 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }
+            Some(Reply::Foreign(cell)) if words::cart_at(&self.world, cell) => {
+                self.open_sample(cell);
+            }
             _ if idle => self.open_window(None),
             _ => self.step_window(),
         }
+        self.step_sample();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;

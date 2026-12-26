@@ -3,7 +3,8 @@
 //! `destroy` и `dismantle` из scripts/machines.
 
 use super::{
-    building, index, petal, rainbow, stack_of, Barren, Building, GameWorld, Omen, Pharos, Work,
+    building, index, petal, rainbow, stack_of, work::SELF, Barren, Building, GameWorld, Omen,
+    Pharos, Work,
 };
 use crate::{
     beams::GREEN,
@@ -51,6 +52,8 @@ pub enum Denial {
     NotEmpty,
     /// Доска порта общая.
     Shared,
+    /// Рабочее место с работником или копилка другого котика.
+    Foreign,
     /// За этой постройкой стоит система, которой в ядре ещё нет.
     Unready,
     /// Семечко здесь не прорастёт.
@@ -65,6 +68,8 @@ pub enum Denial {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Taken {
     pub item: Item,
+    /// Выросшая копилка возвращается вместе с копилками, которые в неё вложили.
+    pub count: u32,
     /// Маяк отдал и линзу.
     pub lens: bool,
     /// Рюкзак полон, постройка лежит под ногами.
@@ -96,25 +101,45 @@ impl GameWorld {
     /// Поставить новую постройку героя.
     pub fn build(&mut self, kind: Kind, cell: Cell) -> Result<(), Denial> {
         self.check_site(kind, cell)?;
-        // Хозяина помнят сундук, ящики и росток света (`Player._stamp_placed`).
-        let owned = matches!(
-            kind,
-            Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
-        );
-        let own = owned.then_some(("owner_uid", Variant::Int(0)));
+        // Хозяина помнят не все (`Player._stamp_placed`), а его ник — только хозяйство.
+        let farm = matches!(kind, Kind::Basket | Kind::Cart | Kind::Pail);
+        let owned = farm
+            || matches!(
+                kind,
+                Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
+            );
+        let mut own = Vec::new();
+        if owned {
+            own.push(("owner_uid", Variant::Int(SELF)));
+        }
+        if farm {
+            own.push(("owner_nick", self.sower.nick.as_str().into()));
+        }
         let record = match kind {
             Kind::RainbowCore => rainbow::record(cell),
-            _ => building::record(kind, cell, own.into_iter().collect()),
+            _ => building::record(kind, cell, own),
         };
         let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
         self.beams.place(index(cell), building.dir(), device);
         self.buildings.push(building);
+        let built = self.buildings.len() - 1;
+        if self.workplace(built).is_some() {
+            self.settle_waiting(built);
+        }
         if kind == Kind::RainbowCore {
             self.rainbow.cell = Some(cell);
         }
         Ok(())
+    }
+
+    /// Встанет ли сюда постройка из этой вещи.
+    pub fn fits(&self, item: Item, at: Cell) -> bool {
+        match self.catalog.item(item).place {
+            Place::Machine(kind) => self.check_site(kind, at).is_ok(),
+            _ => false,
+        }
     }
 
     fn check_site(&self, kind: Kind, at: Cell) -> Result<(), Denial> {
@@ -215,6 +240,8 @@ impl GameWorld {
             return Err(Denial::NotEmpty);
         } else if building.is_shared() {
             return Err(Denial::Shared);
+        } else if self.is_strangers(i) {
+            return Err(Denial::Foreign);
         }
         Ok(item)
     }
@@ -226,8 +253,10 @@ impl GameWorld {
             Work::Pharos(pharos) => core::mem::take(&mut pharos.lens),
             _ => false,
         };
+        let count = self.pail(i).map_or(1, |pail| pail.level.into());
+        self.loot_pail(i);
         self.remove(i, false);
-        let dropped = !self.hand_over(Stack::new(item, 1));
+        let dropped = !self.hand_over(Stack::new(item, count));
         if !dropped {
             self.bag.hold(item);
         }
@@ -237,6 +266,7 @@ impl GameWorld {
         self.hear(Sound::Pickup, -10.0, 1.1);
         Ok(Taken {
             item,
+            count,
             lens,
             dropped,
         })
@@ -322,6 +352,11 @@ impl GameWorld {
 
     /// Убрать постройку из мира и высыпать то, что в ней лежало.
     fn remove(&mut self, i: usize, broken: bool) {
+        match self.buildings[i].work {
+            Work::Place(_) => self.clear_place(i),
+            Work::Pail(_) => self.empty_pail(i),
+            _ => {}
+        }
         let mut building = self.buildings.remove(i);
         let Building { kind, cell, .. } = building;
         self.omens.push(Omen::Wrecked { cell, kind });
@@ -363,9 +398,7 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
         Kind::AtomBomb
-            | Kind::Basket
             | Kind::Bench
-            | Kind::Cart
             | Kind::Clockwork
             | Kind::Dynamite
             | Kind::Guard
@@ -373,7 +406,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Lumber
             | Kind::Mail
             | Kind::OrderBox
-            | Kind::Pail
             | Kind::RequestBox
             | Kind::Rod
             | Kind::SkiRental

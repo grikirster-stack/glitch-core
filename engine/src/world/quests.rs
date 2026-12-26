@@ -349,6 +349,8 @@ impl GameWorld {
         if npc == GARDENER && biome == Biome::Mushroom && first {
             self.plant_garden();
         }
+        let lap = level / NPCS[npc].rewards.len() as i64;
+        self.pay_quest(npc, level + 1, lap);
         let welcomed = !core::mem::replace(&mut self.team.helped_village, true);
         let talk = Talk {
             npc,
@@ -446,6 +448,7 @@ impl GameWorld {
         for (item, count) in LOCK_GIFTS {
             self.hand_over(Stack::new(item, count));
         }
+        self.pay_lock();
         let trap = if traps > 0 {
             " И ловушка для чужих — хитро!"
         } else {

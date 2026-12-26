@@ -13,7 +13,9 @@ use mur_glitch_core::{
     night::Shadow,
     skills::Skills,
     terrain::WIDTH,
-    world::{Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work},
+    world::{
+        work::Job, Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work,
+    },
     worldgen::{Cell, Place, PlantKind},
 };
 
@@ -42,7 +44,7 @@ pub fn floats<'a>(case: &'a Variant, key: &str) -> &'a [f32] {
 
 /// Сверить всех теней кадра. Числа их идут подряд, сначала — сколько теней.
 pub fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
-    const SHADE: usize = 18;
+    const SHADE: usize = 19;
     let (count, rest) = shades.split_first().unwrap();
     let (pack, rest) = rest.split_at(*count as usize * SHADE);
     *shades = rest;
@@ -101,6 +103,118 @@ pub fn beckon(world: &mut GameWorld, order: &[Variant]) {
     };
     let kind = order[2].as_int().unwrap() as usize;
     world.beckon(Cell { x, y }, Shadow::ALL[kind]);
+}
+
+/// Сверить работников и копилки кадра (`_note_frame` в инструменте).
+pub fn meet_workers(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
+    let mut same = true;
+    for (i, building) in world.buildings.iter().enumerate() {
+        let rust = match &building.work {
+            Work::Pail(pail) => {
+                let [fish, _, level, robbed, day, _] = pail.numbers();
+                let robbed = if day == world.clock.day { robbed } else { 0 };
+                let locked = i64::from(world.is_pail_locked(i));
+                vec![(fish + level * 100 + locked * 1000 + robbed * 10000) as f64]
+            }
+            Work::Place(place) if place.job != Job::Unready => {
+                let numbers = place.numbers();
+                let [duty, why, ..] = numbers.map(|number| number as u32);
+                let order = match world.beams.placed()[i].device {
+                    Device::Order(seen) => seen.last,
+                    _ => 0,
+                };
+                let mut code = duty | why << 3 | u32::from(place.joy > 0.0) << 11;
+                code |= u32::from(order) << 12;
+                let mut at = Vec2::default();
+                if let Some(cat) = place.worker {
+                    let stand = place.stand;
+                    code |= u32::from(cat.name + 1) << 15 | u32::from(cat.stars) << 20;
+                    code |= u32::from(stand.facing > 0) << 7 | u32::from(stand.walks) << 8;
+                    code |= u32::from(stand.smokes) << 9 | u32::from(stand.climbs) << 10;
+                    at = stand.at;
+                }
+                vec![code.into(), numbers[6], at.x() * 4096.0 + at.y()]
+            }
+            _ => continue,
+        };
+        let (godot, rest) = saved.split_at(rust.len());
+        *saved = rest;
+        if godot != rust {
+            let kind = building.kind;
+            eprintln!(
+                "{when}, {kind:?} {i}\n  Godot {}\n  Rust  {}",
+                worker(godot),
+                worker(&rust)
+            );
+            same = false;
+        }
+    }
+    same
+}
+
+/// Числа работника словами.
+fn worker(numbers: &[f64]) -> String {
+    let &[code, timer, at] = numbers else {
+        return format!("{numbers:?}");
+    };
+    let bits = |from: u32, count: u32| code as u32 >> from & ((1 << count) - 1);
+    let (x, y) = ((at / 4096.0).round(), at - (at / 4096.0).round() * 4096.0);
+    format!(
+        "дело {} причина {}, лицом {} идёт {} дым {} лезет {}, сердечко {}, приказ {}, имя {} \
+         звёзд {}, таймер {timer}, ноги {x} {y}",
+        bits(0, 3),
+        bits(3, 4),
+        bits(7, 1),
+        bits(8, 1),
+        bits(9, 1),
+        bits(10, 1),
+        bits(11, 1),
+        bits(12, 3),
+        bits(15, 5),
+        bits(20, 2),
+    )
+}
+
+/// Что случилось во дворе в начале секунды (`_happen` в инструменте).
+pub fn happen(world: &mut GameWorld, act: &Variant) {
+    let act = act.as_array().unwrap();
+    let number = |i: usize| act[i].as_int().unwrap();
+    let place = |i: usize| match act[i] {
+        Variant::Vector2([x, y]) => Vec2 { x, y },
+        ref other => panic!("не точка, а {other:?}"),
+    };
+    match act[0].as_str().unwrap() {
+        "clock" => world.clock.time = act[1].as_float().unwrap(),
+        "hire" => _ = world.hire(place(1)),
+        "tile" => world.set_tile(number(1) as i32, number(2) as i32, number(3) as u8),
+        "chest" => {
+            let slots = act[2].as_array().unwrap().iter().map(|slot| {
+                let slot = slot.as_array().unwrap();
+                let [id, count] = [0, 1].map(|i| slot[i].as_int().unwrap());
+                Stack::new(Item(id as u16), count as u32)
+            });
+            let chest = world.buildings[number(1) as usize].chest.as_mut().unwrap();
+            chest.slots = slots.collect::<Vec<_>>().try_into().unwrap();
+        }
+        "fruit" => world.plants[number(1) as usize].fruit = number(2) as u8,
+        "press" => world.flip(number(1) as usize),
+        "break" => {
+            let lying = world.drops.list.len();
+            world.damage(number(1) as usize, 1e6, 1.0);
+            let Variant::PackedFloat64Array(tosses) = &act[2] else {
+                panic!("куда подпрыгнуло, не записано");
+            };
+            let mut tosses = tosses.as_chunks().0.iter();
+            let fresh = world.drops.list[lying..].iter_mut();
+            fresh.for_each(|drop| settle(drop, tosses.next()));
+            assert_eq!(tosses.count(), 0, "в игре выпало больше вещей");
+        }
+        "stand" => {
+            world.hero.position = place(1);
+            world.hero.velocity = Vec2::default();
+        }
+        other => panic!("{other} неизвестно"),
+    }
 }
 
 /// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
@@ -507,6 +621,10 @@ fn building(world: &GameWorld, number: usize) -> String {
         (Machine::Dispenser | Machine::Launcher, Device::Eye(seen)) => {
             [seen.last, seen.now].map(|lit| (lit != 0).into()).to_vec()
         }
+        (Machine::Pail, Device::Order(seen)) => [seen.last, seen.now]
+            .map(|order| (order & 1).into())
+            .to_vec(),
+        (_, Device::Order(seen)) => vec![seen.last.into(), seen.now.into()],
         (_, device) => state(device),
     };
     if !state.is_empty() {
@@ -585,6 +703,17 @@ fn work(m: &Building, device: &Device) -> Option<String> {
         (Work::Pharos(pharos), _) => {
             let (color, dome) = (pharos.color, bits(pharos.dome_hp));
             format!("{color} {} {dome}", pharos.dome_up)
+        }
+        (Work::Place(place), _) if place.job != Job::Unready => {
+            let (name, stars) = place.worker.map_or((0, 0), |cat| (cat.name + 1, cat.stars));
+            let numbers = place.numbers().map(|number| bits(number).to_string());
+            let (owner, nick) = (place.owner.unwrap_or(-1), &place.nick);
+            format!("{owner} «{nick}», {name} {stars}, {}", numbers.join(" "))
+        }
+        (Work::Pail(pail), _) => {
+            let [fish, mail, level, robbed, day, held] = pail.numbers();
+            let (owner, nick) = (pail.owner.unwrap_or(-1), &pail.nick);
+            format!("{fish} {mail} {level}, {owner} «{nick}», {robbed} {day} {held}")
         }
         _ => return None,
     })

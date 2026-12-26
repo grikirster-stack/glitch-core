@@ -57,7 +57,6 @@ impl Pen<'_> {
         let building = &world.buildings[i];
         let placed = &world.beams.placed()[i];
         let (kind, dir, saved) = (building.kind, placed.dir, &building.record);
-        let count = |key| saved.int(key, 0).max(0) as usize;
         let game = world.rest.get("game").unwrap_or(&Variant::Nil);
         // Открыт ли проход и прошёл ли сквозь постройку луч.
         let (open, passed) = match placed.device {
@@ -232,15 +231,14 @@ impl Pen<'_> {
                 self.feeder(&pies);
             }
             (Machine::WormBurrow, ..) => self.saved_burrow(world.land.biome, saved),
-            (Machine::Basket, ..) => self.basket(moved(saved)),
+            (Machine::Basket, Work::Place(place), _) => self.picker(world, i, place),
             (Machine::Lumber, ..) => self.lumber(moved(saved)),
-            (Machine::Cart, ..) => self.cart(&Cart { dir, cargo: None }, false),
+            (Machine::Cart, Work::Place(place), _) => self.hauler(world, i, place),
             (Machine::Bench, ..) => self.bench(),
             (Machine::Guard, ..) => self.guard(false, false),
             (Machine::Rod, ..) => self.rod(water_is_left(world, building.cell)),
-            (Machine::Pail, ..) => {
-                let level = saved.int("level", 1).clamp(1, 3) as u8;
-                self.pail(level, count("fish"), lit & 1 != 0, 0);
+            (_, Work::Pail(pail), Device::Order(order)) => {
+                self.pail(pail.level, pail.fish as usize, order.last & 1 != 0, 0);
             }
             (Machine::Stall, ..) => {
                 let owner = saved.int("owner_uid", -1);

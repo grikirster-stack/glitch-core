@@ -162,8 +162,9 @@ impl Scene {
         let target = self.target().filter(|target| target.cell == building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
+        let turn = words::turn(&self.world, building.cell).map(str::to_owned);
         let take = take.then(|| "X - забрать".to_owned());
-        let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
+        let keys: Vec<_> = [deed, turn, take].into_iter().flatten().collect();
         let keys = (!keys.is_empty()).then(|| keys.join(", "));
         match words::status(&self.world, building.cell) {
             Some(status) => Some([status].into_iter().chain(keys).collect()),

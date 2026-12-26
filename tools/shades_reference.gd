@@ -47,6 +47,7 @@ func _run() -> void:
 		"if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:": "if false:",
 		"NetTeam.doppel_revealed(self)": "pass",
 		"spy.caught(self,": "spy.caught(null,",
+		"_signs.draw_rect(": "Pen.pen.draw_rect(",
 		"var _land: Dictionary = {}": "var _land: Dictionary = {}\nvar ground: Callable\nvar cat: Callable",
 	})
 	world.blind = true
@@ -76,6 +77,7 @@ func _run() -> void:
 		shade.frozen = shade.kind == "doppel" and rng.randi_range(0, 2) == 0
 		shade.jitter = rng.randf_range(0.0, 400.0)
 		shade.on_ground = rng.randf() < 0.5
+		shade.loot_fish = rng.randi_range(1, 3) if shade.kind == "shade" and rng.randi_range(0, 1) == 0 else 0
 		var x := rng.randf_range(40.0, world.W * 16.0 - 40.0)
 		var floor_y: float = world.surface[int(x / 16.0)] * 16.0
 		shade.global_position = Vector2(x, floor_y - 11.0 - (0.0 if shade.on_ground else rng.randf_range(0.0, 120.0)))
@@ -89,7 +91,7 @@ func _run() -> void:
 		hero.layout = avatar.layout(hero.look, hero.facing, walk, breath, speed, air, false)
 
 		for value: int in [biome, i % KINDS.size(), int(shade.state == 2), int(shade.facing > 0), int(shade.stun > 0.0),
-				int(shade.frozen), int(shade.on_ground), int(hero.facing > 0), int(air)]:
+				int(shade.frozen), int(shade.on_ground), int(shade.loot_fish > 0), int(hero.facing > 0), int(air)]:
 			canvas.out.put_u8(value)
 		canvas.out.put_u16(hero.look)
 		for value: float in [shade.global_position.x, shade.global_position.y, shade.vel.x]:
@@ -99,6 +101,9 @@ func _run() -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 		shade._draw()
 		canvas.end_list()
+		if shade.loot_fish > 0:
+			shade._paint_signs()
+			canvas.end_list()
 		shade.free()
 	hero.free()
 	var ok: bool = canvas.save(OUTPUT)

@@ -71,7 +71,7 @@ impl GameWorld {
         let buildings = self.buildings.iter().zip(self.beams.placed());
         tree.set(
             "machines",
-            list(buildings.map(|(b, placed)| b.save(placed))),
+            list(buildings.map(|(b, placed)| b.save(placed, self.clock.day))),
         );
         // Влившаяся в соседнюю кучку вещь ещё шаг числится в списке пустой.
         let items = self.drops.list.iter();
@@ -158,6 +158,7 @@ impl GameWorld {
         file.set("light_blooms", self.blooms);
         self.rainbow.save(&mut file);
         file.set("brew_state", self.secret.bits());
+        file.set("workers_waiting", self.crew.save());
         let favors = self.favors.iter();
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
         file.set("village", list(favors));

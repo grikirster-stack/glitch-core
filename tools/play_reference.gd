@@ -79,6 +79,15 @@ func _play_rooms(output: String, title: String) -> void:
 	_finish(output, {"rooms": rooms, "tires": _game.fatigue_on()})
 
 
+## Записать что-то своё после кадра и отдать записанное в конце секунды.
+func _note_frame() -> void:
+	pass
+
+
+func _noted() -> Dictionary:
+	return {}
+
+
 ## Что ещё сверить, когда комната сыграна.
 func _sum_up() -> Dictionary:
 	return {}
@@ -263,6 +272,7 @@ func _play() -> Array:
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
+			_note_frame()
 			sounds.append(_ears.take())
 			hums.append(_ears.hums())
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
@@ -290,7 +300,7 @@ func _play() -> Array:
 			"hero": _hero_line(),
 			"plants": _all_plants(),
 			"graves": _all_graves(),
-		})
+		}.merged(_noted()))
 	return out
 
 
@@ -376,7 +386,7 @@ func _all_shades() -> Array:
 	for p: Node2D in pack:
 		out.append_array([SHADES.find(p.kind), p.state, p.global_position.x, p.global_position.y, p.vel.x, p.vel.y, p.facing,
 				int(p.on_ground), p.hp, p.stun, int(p.frozen), p.jitter, p.pack_id, p.path.size() - p.path_i, p._forced_flee,
-				p.approach_t, p._touch_s, p._breath])
+				p.approach_t, p._touch_s, p._breath, p.loot_fish])
 	return out
 
 
@@ -403,7 +413,8 @@ func _whole_frame() -> Array:
 	for e: Node2D in _save._item_nodes():
 		if not laid.has(e) and e.bag.is_empty() and String(root.get_node("DB").item_place(e.item_id)).begins_with("machine:"):
 			e.free()
-	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
+	# Звёздочку, которая воткнулась в стену, случай не подбрасывает.
+	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e) and not e.pinned)
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
 	var cats := get_nodes_in_group("rainbow_cat")
 	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars + cats:
