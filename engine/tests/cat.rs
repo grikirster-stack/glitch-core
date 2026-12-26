@@ -90,7 +90,7 @@ fn cat_crouches_on_takeoff_and_blushes_when_hurt() {
     let mut gait = Gait::default();
     let mut live = |hero: &mut Hero, keys: Keys, steps: u32| {
         for _ in 0..steps {
-            hero.step(&space, |_, _| false, &Traits::default(), keys, STEP);
+            hero.step(&space, &(), &Traits::default(), keys, STEP);
             gait.step(hero, STEP);
         }
         (gait.pose(hero), gait.mood())

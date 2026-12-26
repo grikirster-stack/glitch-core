@@ -320,6 +320,7 @@ impl Scene {
                 Action::Pulse if self.world.charge() >= 1. => MINT,
                 Action::Dig | Action::Place | Action::Pulse => IVORY,
                 Action::Left | Action::Right | Action::Jump => IVORY,
+                Action::Down if self.has_way_down() => IVORY,
                 Action::Atlas | Action::Bag => MINT,
                 _ => continue,
             };
