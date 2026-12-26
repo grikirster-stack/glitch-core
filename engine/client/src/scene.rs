@@ -8,6 +8,7 @@ mod climb;
 mod clock;
 mod crew;
 mod discovery;
+mod fish;
 mod folk;
 mod hud;
 mod light;
@@ -176,6 +177,8 @@ pub(crate) struct Scene {
     told_night: bool,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
+    /// И уже черпал воду ведром.
+    has_scooped: bool,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -276,6 +279,7 @@ impl Scene {
             respite: None,
             told_night: false,
             has_ridden: false,
+            has_scooped: false,
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -723,9 +727,10 @@ impl Scene {
         }
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
-        // Трогать рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него кнопка своя.
+        // Ни трогать, ни ловить рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него
+        // кнопка своя.
         let idle = fresh && !busy && self.device == Device::Keys;
-        let idle = idle && self.is_up() && self.target().is_none();
+        let idle = idle && self.is_up() && self.target().is_none() && self.prey().is_none();
         let input = if busy {
             Input {
                 busy,
@@ -767,6 +772,7 @@ impl Scene {
             self.say(&words);
         }
         self.hear_lift();
+        self.hear_bucket();
         self.hear_crew();
         self.watch_pails();
         self.cheer();

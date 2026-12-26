@@ -435,8 +435,8 @@ impl GameWorld {
         }
     }
 
-    /// Кого сейчас поймает E: номер ближайшей озёрной живности в [`Critters::list`].
-    pub fn critter_near(&self) -> Option<usize> {
+    /// Ближайшая озёрная живность, до которой достают лапки.
+    pub(super) fn critter_near(&self) -> Option<usize> {
         let hero = self.hero.position;
         let near = |(i, critter): (usize, &Critter)| {
             let lake = critter.lake.filter(|_| critter.gone <= 0.)?;

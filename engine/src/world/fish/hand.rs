@@ -23,11 +23,16 @@ const NEAR: i32 = 3;
 const AROUND: [(i32, i32); 7] = [(0, 0), (0, 1), (-1, 0), (1, 0), (0, 2), (-1, 1), (1, 1)];
 
 impl GameWorld {
-    /// E рядом с рыбкой или рачком — поймать. Окна и копилка под курсором важнее, а сундук, дверь и
-    /// житель подождут.
+    /// Кого поймает E: номер рыбки или рачка в [`Critters::list`](super::Critters::list). Гондола,
+    /// окна и копилка под курсором важнее, а сундук, дверь и житель подождут.
+    pub fn prey(&self, aim: Cell) -> Option<usize> {
+        let near = self.critter_near();
+        near.filter(|_| self.cabin_to_board(aim).is_none() && !self.has_first_word(aim))
+    }
+
     pub(in crate::world) fn catch_critter(&mut self, aim: Cell, held: bool) {
-        let near = self.critter_near().filter(|_| self.key.is_fresh(held));
-        let Some(i) = near.filter(|_| !self.has_first_word(aim)) else {
+        let is_fresh = self.key.is_fresh(held);
+        let Some(i) = is_fresh.then(|| self.prey(aim)).flatten() else {
             return;
         };
         let words = self.try_catch(i);

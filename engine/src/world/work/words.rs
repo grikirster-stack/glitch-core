@@ -1,7 +1,7 @@
 //! Что о рабочих местах, работниках и копилках говорит игра: подсказка у места, ответ на E и подпись
 //! над котиком. Слова — из scripts/machines/workplace.gd, его наследников и fish_pail.gd.
 
-use super::{rod::is_treat, Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, SELF};
+use super::{Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, SELF};
 use crate::{
     catalog::{
         balance::{BASKET_REACH, FISH_MIN, LUMBER_REACH, POND_MIN_CELLS, WORK_CHEST_CELLS},
@@ -340,8 +340,8 @@ impl GameWorld {
     fn rod_hint(&self, i: usize) -> Option<String> {
         let rod = self.rod(i)?;
         let place = self.place(i);
-        let is_idle = rod.cast == Cast::Idle;
-        if is_idle && rod.fish > 0 && rod.is_fed && is_treat(self.bag.selected_stack().item) {
+        let held = self.bag.selected_stack().item;
+        if rod.fish > 0 && rod.is_fed && rod.eats(held) {
             return Some("Рыба сыта: растёт вдвое быстрее".into());
         } else if place.worker.is_some() {
             let is_mine = place.owner == Some(SELF) && rod.cap > 0 && rod.fish < 1;

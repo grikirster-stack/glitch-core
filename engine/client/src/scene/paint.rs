@@ -261,6 +261,8 @@ impl Scene {
             let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
             ((cell.x, cell.y), at)
         };
+        sketch.move_to(Vec2::default());
+        self.draw_critters(&mut sketch, frame);
         done(&sketch, Material::Plain);
         for &i in &built {
             let (cell, at) = place(i);

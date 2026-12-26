@@ -136,7 +136,7 @@ impl GameWorld {
     }
 
     /// Гондола рядом с котиком или у опоры, которой досталась бы E.
-    fn cabin_to_board(&self, aim: Cell) -> Option<&Cabin> {
+    pub(super) fn cabin_to_board(&self, aim: Cell) -> Option<&Cabin> {
         let near = self.cable.cabin_near(self.hero.position, CABIN_REACH);
         near.or_else(|| {
             // С тросом в лапе E у опоры натягивает канат.

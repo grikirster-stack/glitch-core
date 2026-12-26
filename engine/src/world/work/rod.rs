@@ -122,6 +122,11 @@ impl Rod {
         self.water != (0, 0) && self.cap > 0
     }
 
+    /// Кормят ли рыбу у неё такой вещью из лапы.
+    pub fn eats(&self, item: Item) -> bool {
+        self.cast == Cast::Idle && TREATS.contains(&item)
+    }
+
     /// Датчику рядом: рыбы почти предел. По такому лучу удочка отдыхает.
     pub fn is_full(&self) -> bool {
         self.cap > 0 && self.fish * 10 >= self.cap * 9
@@ -141,11 +146,6 @@ impl Rod {
     pub(super) fn stock(&self) -> String {
         stock(self.fish, self.cap)
     }
-}
-
-/// Кормят ли рыбу такой вещью из лапы.
-pub(super) fn is_treat(item: Item) -> bool {
-    TREATS.contains(&item)
 }
 
 impl GameWorld {
@@ -390,9 +390,8 @@ impl GameWorld {
     /// E у удочки: покормить рыбу плодом из лапы, погладить рыбака, а у свободной — закинуть и
     /// тянуть.
     pub(super) fn visit_rod(&mut self, i: usize) {
-        let is_idle = self.rod(i).is_some_and(|rod| rod.cast == Cast::Idle);
         let held = self.bag.selected_stack().item;
-        if is_idle && is_treat(held) {
+        if self.rod(i).is_some_and(|rod| rod.eats(held)) {
             let words = self.feed_fish(i, held);
             return self.said.push(words);
         }
