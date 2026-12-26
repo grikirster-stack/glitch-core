@@ -18,7 +18,7 @@ pub enum Glow {
 }
 
 /// Порядок радуги в масках луча (`Beams.RAINBOW`).
-const RAINBOW: [usize; 6] = [1, 3, 2, 6, 4, 5];
+pub(crate) const RAINBOW: [usize; 6] = [1, 3, 2, 6, 4, 5];
 
 impl Glow {
     /// Цвет сейчас. `shift` — номер лепестка: у радуги они разные.

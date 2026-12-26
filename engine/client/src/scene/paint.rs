@@ -153,11 +153,11 @@ impl Scene {
         self.light.get_mut().turn(ambient, &self.gallery.backs);
         let mut sketch = std::mem::take(&mut self.sketch);
         let mut behind = std::mem::take(&mut self.behind);
-        let mut crosses = std::mem::take(&mut self.crosses);
+        let mut shine = std::mem::take(&mut self.shine);
         let mut stones = std::mem::take(&mut self.stones);
         sketch.clear();
         behind.clear();
-        crosses.clear();
+        shine.clear();
         let mut seams = Vec::new();
         let mut done = |sketch: &canvas::Canvas, material| {
             seams.push((sketch.list.len(), material));
@@ -305,6 +305,8 @@ impl Scene {
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
         done(&sketch, Material::Plain);
+        self.draw_rainbow_cat(&mut sketch, &mut shine);
+        done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
@@ -319,12 +321,12 @@ impl Scene {
         self.sparks.draw(&mut sketch, world, frame);
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view = [(left, top), (right, bottom)].map(|(x, y)| [x / SIZE, y / SIZE]);
-        machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
+        machines::rays(&mut sketch, &mut shine, &world.beams, solid, view, ZOOM);
         done(&sketch, Material::Glowing);
         self.draw_speech(&mut sketch, frame);
         done(&sketch, Material::Lit);
         (self.sketch, self.seams) = (sketch, seams);
-        (self.behind, self.crosses) = (behind, crosses);
+        (self.behind, self.shine) = (behind, shine);
         self.stones = stones;
         self.flashes.clear();
         self.fireworks.draw(&mut self.flashes);
@@ -355,8 +357,8 @@ impl Scene {
             self.fog
                 .draw(canvas.whole(), self.shape.size, corner, explored);
         }
-        let crosses = &self.crosses.list;
-        canvas.play(crosses, corner, &mut light, Material::Glowing);
+        let shine = &self.shine.list;
+        canvas.play(shine, corner, &mut light, Material::Lit);
         self.draw_titles(canvas);
         self.draw_hud(canvas);
         if self.has_window() {

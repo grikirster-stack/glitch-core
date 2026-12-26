@@ -2,7 +2,9 @@
 //! Правила — `_do_place`, `_try_pickup` и `_repair` из scripts/entities/player.gd, `take_damage`,
 //! `destroy` и `dismantle` из scripts/machines.
 
-use super::{building, index, petal, stack_of, Barren, Building, GameWorld, Omen, Pharos, Work};
+use super::{
+    building, index, petal, rainbow, stack_of, Barren, Building, GameWorld, Omen, Pharos, Work,
+};
 use crate::{
     beams::GREEN,
     body::center,
@@ -100,12 +102,18 @@ impl GameWorld {
             Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
         );
         let own = owned.then_some(("owner_uid", Variant::Int(0)));
-        let record = building::record(kind, cell, own.into_iter().collect());
+        let record = match kind {
+            Kind::RainbowCore => rainbow::record(cell),
+            _ => building::record(kind, cell, own.into_iter().collect()),
+        };
         let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
         self.beams.place(index(cell), building.dir(), device);
         self.buildings.push(building);
+        if kind == Kind::RainbowCore {
+            self.rainbow.cell = Some(cell);
+        }
         Ok(())
     }
 
@@ -330,6 +338,7 @@ impl GameWorld {
         if kind == Kind::Pylon {
             self.drop_ropes(cell);
         }
+        self.settle_core();
         // Высыпанное ждёт хозяина, но не уголь огонька и не топливо снятой горелки.
         let keeps = match building.work {
             Work::Ember(_) => false,
@@ -370,7 +379,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Mail
             | Kind::OrderBox
             | Kind::Pail
-            | Kind::RainbowCore
             | Kind::RequestBox
             | Kind::Rod
             | Kind::SkiRental

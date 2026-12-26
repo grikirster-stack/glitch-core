@@ -1,0 +1,348 @@
+//! Пальцы на телефоне: джойстик, кнопки, копка, стройка и тап по вещам.
+use super::super::{
+    tests::{ambush, live, terrace},
+    *,
+};
+use super::*;
+use crate::{pad::Round, screen::Screen};
+use mur_glitch_core::{
+    beams::Device as Part,
+    catalog::{Item, Machine, Tile},
+    inventory::Stack,
+    world::ARCS,
+};
+
+/// Телефон 20:9 с вырезом слева.
+const PHONE: Screen = Screen {
+    size: (2400, 1080),
+    dpi: 420,
+    insets: [96, 0, 0, 0],
+};
+
+/// Котик на площадке в небе, в руках телефон.
+fn phone() -> Scene {
+    let mut scene = terrace();
+    scene.fit(PHONE.frame(), Device::Touch);
+    live(&mut scene, 0.2);
+    scene
+}
+
+fn middle(Round { x, y, .. }: Round) -> (i32, i32) {
+    (x, y)
+}
+
+/// Короткое касание между двумя шагами.
+fn tap(scene: &mut Scene, at: (i32, i32)) -> Option<Action> {
+    let asked = scene.put_finger(9, at);
+    scene.lift_finger(9);
+    asked
+}
+
+fn press(scene: &mut Scene, key: Key) -> Option<Action> {
+    let at = middle(scene.pad.key(key));
+    tap(scene, at)
+}
+
+/// Клетка столькими клетками правее и ниже той, где стоит котик.
+fn beside(scene: &Scene, right: i32, down: i32) -> Cell {
+    let (x, y) = cell_of(scene.world.hero.position);
+    Cell {
+        x: x + right,
+        y: y + down,
+    }
+}
+
+/// Середина клетки в кадре.
+fn over(scene: &Scene, Cell { x, y }: Cell) -> (i32, i32) {
+    let (left, top) = scene.corner();
+    let half = SIZE / 2;
+    (x * SIZE + half - left, y * SIZE + half - top)
+}
+
+fn plate(scene: &Scene) -> String {
+    let words = scene.plate_words().map(|(lines, _)| lines.join("; "));
+    words.unwrap_or_default()
+}
+
+#[test]
+fn stick_walks_and_a_short_tap_on_the_button_jumps() {
+    let mut scene = phone();
+    let from = scene.world.hero.position;
+    let (x, y) = middle(scene.pad.stick);
+    // Чуть сдвинутый джойстик котика не ведёт.
+    scene.put_finger(1, (x + 10, y));
+    live(&mut scene, 0.3);
+    assert_eq!(scene.world.hero.position.x, from.x);
+    // Палец съехал далеко за край круга, а джойстик его слушает.
+    scene.move_finger(1, (x + 300, y));
+    live(&mut scene, 0.5);
+    let walked = scene.world.hero.position.x - from.x;
+    assert!(walked > 30., "{walked}");
+    // Вторым пальцем коснулись кнопки между двумя шагами.
+    assert_eq!(press(&mut scene, Key::Jump), None);
+    live(&mut scene, 0.2);
+    assert!(scene.world.hero.position.y < from.y - 10.);
+    scene.lift_finger(1);
+    live(&mut scene, 1.);
+    let stopped = scene.world.hero.position.x;
+    live(&mut scene, 0.2);
+    assert_eq!(scene.world.hero.position.x, stopped);
+
+    // «Бег» — защёлка: одно касание, и котик бежит, пока не коснутся ещё раз.
+    press(&mut scene, Key::Run);
+    scene.put_finger(1, (x - 60, y));
+    live(&mut scene, 0.5);
+    let ran = stopped - scene.world.hero.position.x;
+    assert!(ran > walked * 1.2, "{ran} и {walked}");
+    scene.drop_fingers();
+    assert!(scene.fingers.runs && !scene.fingers.has(Hold::Stick));
+    press(&mut scene, Key::Run);
+    assert!(!scene.fingers.runs);
+    // «Миры» уводят к атласу, этим занимается не сцена.
+    assert_eq!(press(&mut scene, Key::Worlds), Some(Action::Atlas));
+}
+
+#[test]
+fn finger_digs_while_it_holds_and_waits_for_the_second_one() {
+    let mut scene = phone();
+    let near = beside(&scene, 2, 0);
+    let far = beside(&scene, 3, 0);
+    let tile = |scene: &Scene, Cell { x, y }: Cell| scene.world.cells.tile(x, y);
+    for cell in [near, far] {
+        scene.world.set_tile(cell.x, cell.y, Tile::DIRT.0);
+    }
+    // Щипок двумя пальцами ничего не копает, и тот, что остался, — тоже.
+    let at = over(&scene, near);
+    scene.put_finger(1, at);
+    live(&mut scene, 0.05);
+    scene.put_finger(2, over(&scene, beside(&scene, -3, -2)));
+    live(&mut scene, 1.);
+    scene.lift_finger(2);
+    live(&mut scene, 1.);
+    scene.lift_finger(1);
+    assert_eq!(tile(&scene, near), Tile::DIRT.0);
+
+    // Один палец копает, пока держит, и за первой клеткой идёт следующая под ним.
+    scene.put_finger(1, at);
+    live(&mut scene, 2.);
+    assert_eq!(tile(&scene, near), Tile::AIR.0);
+    assert_eq!(
+        tile(&scene, far),
+        Tile::DIRT.0,
+        "соседку без спроса не трогает"
+    );
+    scene.move_finger(1, over(&scene, far));
+    live(&mut scene, 2.);
+    assert_eq!(tile(&scene, far), Tile::AIR.0);
+    scene.lift_finger(1);
+    // Отпустили — лапы стоят.
+    scene.world.set_tile(far.x, far.y, Tile::DIRT.0);
+    live(&mut scene, 2.);
+    assert_eq!(tile(&scene, far), Tile::DIRT.0);
+}
+
+#[test]
+fn slot_picks_the_tool_and_a_lifted_finger_builds_once() {
+    let mut scene = phone();
+    scene.world.bag.slots[0] = Stack::new(Item::COAL, 3);
+    scene.world.bag.slots[1] = Stack::new(Item::STONE, 5);
+    let slot = |scene: &Scene, number| {
+        let (wide, tall) = scene.shape.size;
+        let mut row = (0..wide).map(|x| (x, tall - 12));
+        row.find(|&at| scene.slot_at(at) == Some(number)).unwrap()
+    };
+    // Блок — значит, строим, уголь — копаем.
+    for (number, tool) in [(1, Tool::Build), (0, Tool::Dig), (1, Tool::Build)] {
+        let at = slot(&scene, number);
+        assert_eq!(tap(&mut scene, at), None);
+        assert!(scene.world.bag.selected == number && scene.tool == tool);
+    }
+    let cell = beside(&scene, 2, 0);
+    let stones = |scene: &Scene| scene.world.bag.slots[1].count;
+    let at = over(&scene, cell);
+    scene.put_finger(1, at);
+    live(&mut scene, 0.5);
+    assert_eq!(stones(&scene), 5, "пока держат — только примеряем");
+    scene.lift_finger(1);
+    live(&mut scene, 0.5);
+    assert_eq!(scene.world.cells.tile(cell.x, cell.y), Tile::STONE.0);
+    assert_eq!(stones(&scene), 4);
+    // Кнопка меняет лапы, и та же клетка теперь копается.
+    press(&mut scene, Key::Build);
+    assert!(scene.tool == Tool::Dig);
+    scene.put_finger(1, at);
+    live(&mut scene, 4.);
+    assert_eq!(scene.world.cells.tile(cell.x, cell.y), Tile::AIR.0);
+}
+
+#[test]
+fn a_chest_opens_under_the_finger_and_goes_back_into_the_bag() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::Chest, cell).unwrap();
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene), "Забрать: Сундук. E - открыть");
+    let at = over(&scene, cell);
+    scene.put_finger(1, at);
+    live(&mut scene, 0.1);
+    assert!(scene.has_window());
+    // Окно закрыли, а тот же палец ещё лежит: мира он не трогает.
+    scene.close_window();
+    live(&mut scene, 1.);
+    assert!(!scene.has_window());
+    scene.lift_finger(1);
+
+    // Полный сундук не забрать: кнопки нет, а плашка говорит, что делать.
+    let chest = scene.world.building_at(cell).unwrap();
+    let slots = &mut scene.world.buildings[chest].chest.as_mut().unwrap().slots;
+    slots[0] = Stack::new(Item::COAL, 1);
+    assert!(!scene.has_key(Key::Take));
+    assert_eq!(plate(&scene), "Сундук. E - открыть. Пустой можно забрать");
+    let slots = &mut scene.world.buildings[chest].chest.as_mut().unwrap().slots;
+    slots[0] = Stack::default();
+    assert!(scene.has_key(Key::Take));
+    press(&mut scene, Key::Take);
+    live(&mut scene, 0.1);
+    assert_eq!(scene.world.building_at(cell), None);
+    assert!(!scene.has_key(Key::Take));
+    let bag = &scene.world.bag.slots;
+    assert!(bag
+        .iter()
+        .any(|stack| Some(stack.item) == Machine::Chest.item()));
+}
+
+#[test]
+fn a_plate_takes_the_building_and_the_letter_uses_it() {
+    let mut scene = phone();
+    let cell = beside(&scene, -2, 0);
+    scene.world.build(Machine::Lever, cell).unwrap();
+    live(&mut scene, 0.1);
+    let is_on = |scene: &Scene| {
+        let lever = scene.world.building_at(cell).unwrap();
+        let device = scene.world.beams.placed()[lever].device;
+        matches!(device, Part::Gate { open: true, .. })
+    };
+    let before = is_on(&scene);
+    let (x, y) = over(&scene, cell);
+    // Буква E висит над клеткой, и её касание — та же клавиша.
+    assert!(scene.on_key((x, y - 15)));
+    tap(&mut scene, (x, y - 15));
+    live(&mut scene, 0.1);
+    assert_ne!(is_on(&scene), before);
+    // Кнопка E жмёт на ту же вещь.
+    press(&mut scene, Key::Use);
+    live(&mut scene, 0.1);
+    assert_eq!(is_on(&scene), before);
+
+    let ([left, top, wide, tall], _) = scene.plate().unwrap();
+    tap(&mut scene, (left + wide / 2, top + tall / 2));
+    live(&mut scene, 0.1);
+    assert_eq!(scene.world.building_at(cell), None);
+}
+
+#[test]
+fn a_finger_on_the_core_holds_the_key() {
+    let mut scene = phone();
+    let cell = beside(&scene, 2, 0);
+    scene.world.build(Machine::RainbowCore, cell).unwrap();
+    live(&mut scene, 0.1);
+    assert!(scene.has_key(Key::Take));
+    scene.world.rainbow.arcs = (1 << ARCS.len()) - 1;
+    assert!(!scene.has_key(Key::Take), "готовое ядро кнопка не снимет");
+    assert!(plate(&scene).contains("E - держать"));
+    let at = over(&scene, cell);
+    scene.put_finger(1, at);
+    live(&mut scene, 2.9);
+    assert_eq!(scene.world.rainbow.hold, None);
+    // Палец сняли раньше времени — всё сначала.
+    scene.lift_finger(1);
+    live(&mut scene, 0.2);
+    scene.put_finger(1, at);
+    live(&mut scene, 2.9);
+    assert_eq!(scene.world.rainbow.hold, None);
+    live(&mut scene, 0.2);
+    assert!(scene.world.rainbow.hold.is_some());
+}
+
+#[test]
+fn a_fresh_tap_anywhere_parries_the_star_and_nothing_else() {
+    let mut scene = phone();
+    ambush(&mut scene, 8);
+    scene.tool = Tool::Build;
+    scene.world.bag.slots[0] = Stack::new(Item::STONE, 5);
+    let at = over(&scene, beside(&scene, -2, 0));
+    while scene.star_near(Vec2::default()).is_none() {
+        live(&mut scene, STEP);
+    }
+    assert!(!scene.world.stars[0].golden);
+    scene.put_finger(1, at);
+    for _ in 0..PINCH + 2 {
+        scene.step(|_| false, Press::default());
+    }
+    assert!(scene.world.stars[0].golden, "звёздочка летит обратно");
+    // Этот палец землю и стройку уже не трогает.
+    scene.world.stars.clear();
+    scene.world.ninjas.clear();
+    scene.lift_finger(1);
+    live(&mut scene, 0.3);
+    assert_eq!(scene.world.bag.slots[0].count, 5);
+    tap(&mut scene, at);
+    live(&mut scene, 0.3);
+    assert_eq!(scene.world.bag.slots[0].count, 4);
+}
+
+#[test]
+fn a_grave_is_lifted_with_the_button_and_put_down_with_a_tap() {
+    let mut scene = phone();
+    scene.world.bury();
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene), "Забрать: могилка Игрок. E - прочитать");
+    press(&mut scene, Key::Take);
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene), words::carried(true));
+    assert!(!scene.has_key(Key::Take));
+    let at = over(&scene, beside(&scene, 3, 0));
+    tap(&mut scene, at);
+    live(&mut scene, 0.1);
+    assert_eq!(scene.world.carried_grave(), None);
+    assert!(scene.world.graves[0].at.x > scene.world.hero.position.x + 30.);
+}
+
+#[test]
+fn pad_fades_when_nobody_touches_it_and_the_first_touch_already_works() {
+    let mut scene = phone();
+    let stick = middle(scene.pad.stick);
+    scene.put_finger(1, stick);
+    live(&mut scene, QUIET + 2.);
+    assert_eq!(scene.fingers.shown(), 1., "палец лежит на джойстике");
+    scene.lift_finger(1);
+    live(&mut scene, QUIET - 0.1);
+    assert_eq!(scene.fingers.shown(), 1.);
+    live(&mut scene, 0.1 + FADE / 2.);
+    assert!((0.1..0.9).contains(&scene.fingers.shown()));
+    live(&mut scene, FADE);
+    assert_eq!(scene.fingers.shown(), 0.);
+    let ground = scene.world.hero.position.y;
+    press(&mut scene, Key::Jump);
+    assert_eq!(scene.fingers.shown(), 1.);
+    live(&mut scene, 0.2);
+    assert!(scene.world.hero.position.y < ground - 10.);
+}
+
+#[test]
+fn a_dead_cat_and_an_open_window_let_the_fingers_go() {
+    let mut scene = phone();
+    let (x, y) = middle(scene.pad.stick);
+    scene.put_finger(1, (x + 50, y));
+    press(&mut scene, Key::Bag);
+    assert!(scene.has_window());
+    let from = scene.world.hero.position.x;
+    live(&mut scene, 0.5);
+    assert_eq!(scene.world.hero.position.x, from, "в окне котик стоит");
+    scene.close_window();
+    live(&mut scene, 0.5);
+    assert_eq!(
+        scene.world.hero.position.x, from,
+        "тот палец ждёт, пока его поднимут"
+    );
+}

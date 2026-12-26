@@ -157,6 +157,7 @@ func _open(file: PackedByteArray) -> bool:
 	_game.squirrel_fed = {}
 	_threat.reset()
 	_forget_ninjas()
+	_settle_cat()
 	_shades._shared_player_light_ms = -1000000
 	if _save.apply(data):
 		for cat in get_nodes_in_group("village_cat"):
@@ -176,6 +177,16 @@ func _forget_ninjas() -> void:
 	load("res://scripts/entities/cat_mob.gd")._next_id = 1
 	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
 	load("res://scripts/entities/shuriken.gd")._pick_told = {}
+
+
+## Радужный кот снова сидит в ядре сытый: в файл игра его не пишет.
+func _settle_cat() -> void:
+	for cat in get_nodes_in_group("rainbow_cat"):
+		cat.free()
+	_game.cat_state = _game.CatState.IN_CORE
+	_game.cat_charge = Balance.CAT_RECHARGE
+	_game._cat_night = false
+	_game._core_cat_hatched = false
 
 
 ## Котик со своей нашивкой, окрасом и ником: их запомнит дерево, которое он посадит.
@@ -951,6 +962,7 @@ func _frame() -> void:
 		_world._fluid_tick()
 	_game.game_time += FRAME
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
+	_game._tick_cat(FRAME)
 	# Из котиков-мобов в ядре пока только ниндзя, поэтому не весь `Game._tick_mobs`.
 	if _game.is_night() and _game._ninja_night != _game.day_number:
 		_game._ninja_night = _game.day_number
@@ -958,6 +970,8 @@ func _frame() -> void:
 			_game.spawn_ninja_squad()
 	_game._tick_flora(FRAME)
 	_world.tick_dawn_regrow()
+	if _game.relay_active:   # цели свободной игры, которые `_tick_objective` считает рядом, в ядре ждут
+		_game._tick_relay(FRAME * _game.relay_speed)
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
 	var raid: int = _threat.last_raid_day
 	_threat.last_raid_day = _game.day_number

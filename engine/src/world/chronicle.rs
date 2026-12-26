@@ -1,5 +1,6 @@
 //! Хроника мира, страница «Мир» журнала (scripts/world/chronicle.gd). Живёт в файле мира. Пока
-//! ядро пишет в неё, кто нашёл секретный рецепт и кто поставил рекорд курорта.
+//! ядро пишет в неё, кто нашёл секретный рецепт, кто поставил рекорд курорта и который сигнал ушёл
+//! к звёздам.
 
 use super::GameWorld;
 use crate::godot::{Dictionary, Variant};
@@ -15,9 +16,10 @@ fn list(value: Variant) -> Vec<Variant> {
     }
 }
 
-/// Добавить событие к записанным. У такого же растёт счёт, а рекорд остаётся один — последний.
+/// Добавить событие к записанным. У такого же растёт счёт, а рекорд и номер сигнала остаются одни —
+/// последние.
 fn add(events: &mut Vec<Variant>, kind: &str, who: &str, count: i64) {
-    let is_record = matches!(kind, "jump" | "speed");
+    let is_record = matches!(kind, "jump" | "speed" | "signal");
     let head: [Variant; 3] = [kind.into(), who.into(), "".into()];
     let known = if is_record { &head[..1] } else { &head };
     let same = |event: &Variant| {

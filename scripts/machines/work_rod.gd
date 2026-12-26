@@ -7,7 +7,8 @@ extends Workplace
 ##     смотана, поздно — сорвалась. Чем больше рыбы в озере, тем скорее клюёт. Рыбка — в кошелёк.
 ##   * С работником — рыбачит он: за световой день берёт долю ROD_SHARE запаса и кладёт рыбки
 ##     в копилку рядом — ту самую, из которой работникам платят.
-##   * Вода нужна не дальше ROD_REACH клеток; водоём мельче POND_MIN_CELLS рыбу не держит;
+##   * Вода нужна не дальше ROD_REACH клеток (лёд, промёрзший до дна, не в счёт); водоём мельче
+##     POND_MIN_CELLS рыбу не держит;
 ##     рыбы меньше FISH_MIN — не клюёт: последним надо размножиться.
 ## Считает хост; клиенту — хвост net_state (заброс, запас, где поплавок).
 
@@ -15,6 +16,10 @@ extends Workplace
 enum Cast { IDLE, CAST, BITE }
 
 const NET_ROD: int = 4
+## Дальше стольких клеток поплавок не забросить и через лёд: смещение воды едет в четырёх битах
+## (net_state). Самый пологий берег озера промерзает на четыре клетки (World._carve_lake), и
+## трёх клеток от его края хватает ровно.
+const ICE_REACH: int = 7
 ## Как завести рыбу в пустой воде (E у удочки, когда рыбок для неё нет): ребёнок 21.12.2026 выкопал
 ## пруд, налил воды, поставил удочку и нанял рыбака — и не понял, откуда берётся рыба; 23.12.2026 —
 ## «её там постоянно нет, и на это никак не повлиять». Есть рыбки — E выпускает их само (_restock).
@@ -32,6 +37,8 @@ const C_FISH_D: Color = Color("#4E8FC0")
 const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
 const C_GOLD: Color = Color("#FFD24A")
 const C_TEXT: Color = Color(1.0, 0.97, 0.86)
+const C_HOLE: Color = Color("#1E4A6E")
+const C_CHIP: Color = Color("#F2FBFF")
 
 var cast: int = Cast.IDLE
 ## Смещение до клетки воды, где поплавок (ZERO — воды рядом нет).
@@ -71,16 +78,26 @@ func place_key() -> String:
 # ------------------------------------------------------------------ ВОДА
 
 ## Ближайшая вода: первая клетка воды в столбце не дальше ROD_REACH клеток вбок (сверху вниз,
-## сквозь воздух и лёд — в снегу рыбачат из лунки). ZERO — нет.
+## сквозь воздух и лёд — в снегу рыбачат из лунки). У берега озеро мелкое и в снежном краю
+## промёрзло до дна: такие столбцы льда не в счёт, лунка — за ними. Раньше удочка на берегу
+## замёрзшего озера отвечала «нужна вода рядом». ZERO — нет.
 func _find_water() -> Vector2i:
-	for k in range(1, Balance.ROD_REACH + 1):
-		for s in [1, -1]:
+	var frozen: Array[int] = [0, 0]   # столбцов сплошного льда пройдено вправо и влево
+	for k in range(1, ICE_REACH + 1):
+		for side in 2:
+			if k - frozen[side] > Balance.ROD_REACH:
+				continue
+			var dx: int = k if side == 0 else -k
+			var ice: bool = false
 			for dy in range(0, 5):
-				var t: int = World.get_tile(cell.x + int(s) * k, cell.y + dy)
+				var t: int = World.get_tile(cell.x + dx, cell.y + dy)
 				if t == IDs.T.WATER:
-					return Vector2i(int(s) * k, dy)
+					return Vector2i(dx, dy)
 				if t != IDs.T.AIR and t != IDs.T.ICE:
 					break
+				ice = ice or t == IDs.T.ICE
+			if ice:
+				frozen[side] += 1
 	return Vector2i.ZERO
 
 
@@ -552,9 +569,17 @@ func _side() -> float:
 	return -1.0 if water.x < 0 else 1.0
 
 
-## Верх воды под поплавком, в px от середины клетки удочки.
+## Верх воды под поплавком, в px от середины клетки удочки; подо льдом — верх льда: там лунка.
 func _float_at() -> Vector2:
-	return Vector2(float(water.x * World.TILE), float(water.y * World.TILE) - 8.0)
+	return Vector2(float(water.x * World.TILE), float((water.y - _ice_over()) * World.TILE) - 8.0)
+
+
+## Сколько клеток льда над водой у поплавка (0 — вода открыта).
+func _ice_over() -> int:
+	var n: int = 0
+	while n < water.y and World.get_tile(cell.x + water.x, cell.y + water.y - n - 1) == IDs.T.ICE:
+		n += 1
+	return n
 
 
 ## Удочка рисует и над водой: поплавок, всплеск, табличку запаса.
@@ -587,6 +612,8 @@ func _draw() -> void:
 		return
 	if water != Vector2i.ZERO:
 		var top: Vector2 = _float_at()
+		if _ice_over() > 0:
+			_draw_hole(top)
 		if fishing:
 			var bite: bool = cast == Cast.BITE or (worker > 0 and state == St.WORK and progress >= 0.45 and progress < 0.55)
 			var bob: float = 3.0 if bite else roundf(sin(_t * 3.0))
@@ -620,6 +647,14 @@ func _draw() -> void:
 		# Рыбак стоит за удочкой лицом к воде; с уловом — рыбка в лапках.
 		var carry: bool = state == St.WORK and progress >= 0.55
 		_draw_worker(Vector2(-12.0 * s, 8.0), int(s), C_FISH if carry else Color(0, 0, 0, 0), false, true)
+
+
+## Лунка во льду: тёмная вода и колотый лёд по краям.
+func _draw_hole(top: Vector2) -> void:
+	draw_rect(Rect2(top.x - 5.0, top.y, 11.0, 2.0), C_HOLE)
+	draw_rect(Rect2(top.x - 3.0, top.y + 2.0, 7.0, 1.0), C_HOLE)
+	draw_rect(Rect2(top.x - 7.0, top.y - 2.0, 3.0, 2.0), C_CHIP)
+	draw_rect(Rect2(top.x + 5.0, top.y - 1.0, 3.0, 1.0), C_CHIP)
 
 
 ## Табличка запаса над водой: рыбка и «8/12». Сдвинута от берега к воде: не закрывает рыбака.

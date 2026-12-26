@@ -240,9 +240,11 @@ impl Scene {
         (self.pointer.0 - left, self.pointer.1 - top)
     }
 
-    /// Открыть рюкзак, а с клеткой — и сундук в ней.
+    /// Открыть рюкзак, а с клеткой — и сундук в ней. Касание, которое его открыло, на этом
+    /// кончается: иначе сундук открылся бы снова, едва его закроют.
     pub(super) fn open_window(&mut self, chest: Option<Cell>) {
         self.fingers.drop_all();
+        self.tapped.1 = 0;
         self.world.open_bag(chest);
         let Window { section, first, .. } = std::mem::take(&mut self.window);
         self.window = Window {

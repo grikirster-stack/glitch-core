@@ -1,11 +1,7 @@
 //! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
 //! рисунок, экран передышки и сон.
 use super::{hud::HUNTED, *};
-use crate::{
-    pad::{Key, Spot},
-    render::Canvas as Paper,
-    worlds, App,
-};
+use crate::{render::Canvas as Paper, worlds, App};
 use mur_glitch_core::{
     canvas::Draw,
     catalog::{Item, Machine, Tile},
@@ -17,7 +13,7 @@ use mur_glitch_core::{
 };
 
 /// Котик на стальной площадке в небе, вокруг ни растений, ни построек.
-fn terrace() -> Scene {
+pub(super) fn terrace() -> Scene {
     const FLOOR: i32 = 14;
     let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
     let mut world = GameWorld::new(31337, Biome::Meadow, player);
@@ -31,7 +27,7 @@ fn terrace() -> Scene {
     Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
 }
 
-fn live(scene: &mut Scene, seconds: f64) {
+pub(super) fn live(scene: &mut Scene, seconds: f64) {
     for _ in 0..(seconds / STEP) as usize {
         scene.step(|_| false, Press::default());
     }
@@ -261,7 +257,7 @@ fn a_sleepy_cat_is_sent_to_bed_and_nothing_disturbs_its_sleep() {
 }
 
 /// Ночь на площадке и ниндзя столькими клетками правее котика.
-fn ambush(scene: &mut Scene, right: i32) {
+pub(super) fn ambush(scene: &mut Scene, right: i32) {
     (scene.world.clock.day, scene.world.clock.time) = (2, 0.7);
     live(scene, 0.1);
     scene.world.ninjas.clear();

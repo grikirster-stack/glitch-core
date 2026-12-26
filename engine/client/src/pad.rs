@@ -11,16 +11,21 @@ use std::{f32::consts::TAU, ops::Range};
 /// Кнопка ловит палец чуть шире своего круга, а джойстик — заметно шире.
 const KEY_GRAB: f64 = 1.12;
 const STICK_GRAB: f64 = 1.3;
+/// Быстрому ряду между джойстиком и кнопками нужно столько места: шесть ячеек под палец.
+const BELT: usize = 180;
 const WHITE: u32 = 0xffffff;
-/// Нажатая кнопка и ручка джойстика голубеют.
-const PRESSED: u32 = 0x8cd9ff;
+/// Круги тёмные: белый знак на них виден и на снегу, и на небе. Нажатая кнопка голубеет, копка —
+/// тёплая, «забрать» — жёлтая.
+const SHADE: u32 = 0x1c1626;
+const PRESSED: u32 = 0x3b8fb8;
+const WARM: u32 = 0xa8661a;
+const TAKE: u32 = 0x8f7416;
 const KNOB: u32 = 0xbfe6ff;
 const CHARGE: u32 = 0x66e6ff;
-/// Копка — тёплая, стройка — голубая, «забрать» — жёлтая, как рамка его плашки.
+/// Чем обведена клетка под пальцем: копка, стройка, удар.
 pub(crate) const DIG: u32 = 0xffb852;
 pub(crate) const BUILD: u32 = 0x73e6ff;
 pub(crate) const FOE: u32 = 0xff6666;
-const TAKE: u32 = 0xffd65c;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Key {
@@ -90,9 +95,22 @@ pub(crate) struct Pad {
 }
 
 impl Pad {
-    /// Пульт под этот кадр. Кнопки меню стоят под миникартой, её низ — `under`.
+    /// Пульт под этот кадр. Кнопки меню стоят под миникартой, её низ — `under`. На мелком
+    /// экране кнопки уступают быстрому ряду и друг другу, но не меньше обычных.
     pub fn new(frame: Frame, under: i32) -> Self {
-        let scale = frame.thumb;
+        let mut pad = Self::sized(frame, under, frame.thumb);
+        while pad.scale > 1. && !pad.fits() {
+            pad = Self::sized(frame, under, (pad.scale - 0.05).max(1.));
+        }
+        pad
+    }
+
+    fn fits(&self) -> bool {
+        let [pulse, jump] = [Key::Pulse, Key::Jump].map(|key| self.key(key));
+        self.belt.len() >= BELT && pulse.y + pulse.r < jump.y - jump.r
+    }
+
+    fn sized(frame: Frame, under: i32, scale: f64) -> Self {
         let part = |size: f64| (size * scale).round() as i32;
         let (margin, gap, small, big) = (part(12.), part(7.), part(24.), part(29.));
         let (wide, tall) = frame.size;
@@ -166,7 +184,7 @@ impl Pad {
     /// Джойстик. `alpha` — не погас ли пульт.
     pub fn draw_stick(&self, canvas: &mut Canvas, tilt: Vec2, held: bool, alpha: f32) {
         let Round { x, y, r } = self.stick;
-        canvas.circle(self.stick, (WHITE, 0.16 * alpha), (WHITE, 0.55 * alpha));
+        canvas.circle(self.stick, (SHADE, 0.24 * alpha), (WHITE, 0.55 * alpha));
         let arrow = blend(0, WHITE, 256);
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1)] {
             let tip = (x + dx * (r - 5), y + dy * (r - 5));
@@ -194,10 +212,10 @@ impl Pad {
     pub fn draw_key(&self, canvas: &mut Canvas, key: Key, look: &Look, alpha: f32) {
         let round @ Round { x, y, r } = self.key(key);
         let (fill, share) = match key {
-            _ if look.on => (PRESSED, 0.42),
-            Key::Build => (DIG, 0.34),
-            Key::Take => (TAKE, 0.34),
-            _ => (WHITE, 0.14),
+            _ if look.on => (PRESSED, 0.62),
+            Key::Build => (WARM, 0.56),
+            Key::Take => (TAKE, 0.62),
+            _ => (SHADE, 0.38),
         };
         let edge = if look.on { 0.7 } else { 0.42 };
         canvas.circle(round, (fill, share * alpha), (WHITE, edge * alpha));
@@ -207,7 +225,7 @@ impl Pad {
         if alpha < 0.5 {
             return; // Кнопка гаснет: знак с подписью пропадают раньше круга.
         }
-        let low = y + r * 62 / 100;
+        let low = y + r * 55 / 100;
         let middle = (y - r + low - 8) / 2 + 2;
         match key {
             Key::Use => canvas.label(x - 7, middle - 10, 3, "E", WHITE),
@@ -228,7 +246,7 @@ impl Pad {
             }
         }
         let left = x - text::width(look.words, 1) / 2;
-        canvas.shaded(left, low - 7, look.words, WHITE);
+        canvas.label(left, low - 7, 1, look.words, WHITE);
     }
 }
 
@@ -383,10 +401,73 @@ impl Canvas<'_> {
             }
         }
     }
+}
 
-    /// Мелкая надпись с тенью: читается и на снегу.
-    fn shaded(&mut self, x: i32, y: i32, text: &str, color: u32) {
-        self.label(x + 1, y + 1, 1, text, 0x2a2438);
-        self.label(x, y, 1, text, color);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{scene, screen::Screen};
+
+    const PHONE: Screen = Screen {
+        size: (2400, 1080),
+        dpi: 420,
+        insets: [96, 0, 0, 0],
+    };
+
+    #[test]
+    fn keys_fit_any_screen_and_leave_room_for_the_belt() {
+        let screens = [
+            // Обычный телефон, вырез слева и справа.
+            ((2400, 1080), 420, [96, 0, 0, 0]),
+            ((2400, 1080), 420, [0, 0, 96, 0]),
+            // Мелкие и очень плотные: кнопки в миллиметрах заняли бы весь кадр.
+            ((1920, 1080), 480, [0; 4]),
+            ((1280, 720), 320, [0; 4]),
+            ((3088, 1440), 640, [0, 0, 120, 60]),
+            // Планшеты.
+            ((2048, 1536), 264, [0; 4]),
+            ((2560, 1600), 320, [0, 40, 0, 40]),
+        ];
+        for (size, dpi, insets) in screens {
+            let frame = Screen { size, dpi, insets }.frame();
+            let pad = scene::pad(frame);
+            let keys = Key::ALL.map(|key| pad.key(key));
+            let rounds: Vec<_> = keys.into_iter().chain([pad.stick]).collect();
+            let (wide, tall) = frame.size;
+            let [left, top, right, bottom] = frame.insets;
+            for (i, a) in rounds.iter().enumerate() {
+                let inside = a.x - a.r >= left && a.x + a.r <= wide - right;
+                let inside = inside && a.y - a.r >= top && a.y + a.r <= tall - bottom;
+                assert!(inside, "{size:?}: {a:?} за краем");
+                for b in &rounds[..i] {
+                    let apart = a.away((b.x, b.y)) > f64::from(a.r + b.r);
+                    assert!(apart, "{size:?}: {a:?} на {b:?}");
+                }
+            }
+            assert!(pad.belt.len() >= BELT, "{size:?}: ряду {:?}", pad.belt);
+        }
+    }
+
+    #[test]
+    fn a_finger_beside_the_circle_still_finds_it() {
+        let pad = scene::pad(PHONE.frame());
+        let spot = |x, y| pad.spot((x, y), |key| key != Key::Take);
+        let Round { x, y, r } = pad.key(Key::Run);
+        assert_eq!(spot(x, y - r - 2), Some(Spot::Key(Key::Run)));
+        assert_eq!(spot(x, y - r - 8), None);
+        // Между двумя кнопками — та, что ближе.
+        let use_key = pad.key(Key::Use);
+        let gap = (x - r + use_key.x + use_key.r) / 2;
+        assert_eq!(spot(gap + 2, y), Some(Spot::Key(Key::Run)));
+        assert_eq!(spot(gap - 2, y), Some(Spot::Key(Key::Use)));
+        // Спрятанная кнопка палец не ловит.
+        let take = pad.key(Key::Take);
+        assert_eq!(spot(take.x, take.y), None);
+
+        let Round { x, y, r } = pad.stick;
+        assert_eq!(spot(x + r * 5 / 4, y), Some(Spot::Stick));
+        assert_eq!(pad.tilt((x + r / 2, y)).y, 0.);
+        assert!((pad.tilt((x + r / 2, y)).x() - 0.5).abs() < 0.02);
+        assert_eq!(pad.tilt((x, y - 3 * r)), Vec2::new(0., -1.));
     }
 }

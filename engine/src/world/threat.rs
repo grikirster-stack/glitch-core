@@ -215,6 +215,7 @@ impl GameWorld {
         self.phantoms = pack;
         self.move_ninjas();
         self.move_stars(flying);
+        self.move_cat();
         let mut pack = core::mem::take(&mut self.phantoms);
         self.fire_red(&mut pack);
         pack.retain(|phantom| phantom.alive);
@@ -261,11 +262,13 @@ impl GameWorld {
         self.forget_gone();
         self.hear_dusk();
         let dark = self.clock.is_night();
-        if !dark && self.night.is_idle() {
+        let tonight = self.tonight();
+        let restless = dark || tonight.relay;
+        if !restless && self.night.is_idle() {
             return;
         }
         let mut pack = core::mem::take(&mut self.phantoms);
-        if dark {
+        if restless {
             for phantom in &mut pack {
                 phantom.gap = phantom.touch_gap(self);
             }
@@ -275,7 +278,7 @@ impl GameWorld {
         let was_active = self.night.active;
         let mut events = Vec::new();
         let scene = night::Scene {
-            tonight: self.tonight(),
+            tonight,
             dark,
             scripted: false,
             danger: self.danger(),
@@ -323,15 +326,16 @@ impl GameWorld {
                 seek,
             } => {
                 let mut phantom = Phantom::new(kind, at, number, &mut self.threat.dice);
+                phantom.number = self.threat.spawned;
                 if let Some(seconds) = seek {
                     phantom.call(seconds, self.hero.position, true);
                 }
-                if dark {
+                if dark || self.rainbow.hold.is_some() {
                     phantom.gap = phantom.touch_gap(self);
-                    // Стая выходит разом, и сигнал на неё один.
-                    if number == 0 || pack.iter().all(|other| other.pack != number) {
-                        self.hear(Sound::Alarm, -20.0, 1.6);
-                    }
+                }
+                // Стая выходит разом, и сигнал на неё один.
+                if dark && (number == 0 || pack.iter().all(|other| other.pack != number)) {
+                    self.hear(Sound::Alarm, -20.0, 1.6);
                 }
                 pack.push(phantom);
                 self.threat.spawned += 1;
@@ -354,9 +358,8 @@ impl GameWorld {
         }
     }
 
-    /// От чего зависит трудность ночи. Сигнал релея и главы придут со своими системами.
+    /// От чего зависит трудность ночи. Главы придут со своими системами.
     fn tonight(&self) -> Tonight {
-        let game = self.rest.get("game");
         let burning = (0..self.buildings.len()).filter(|&i| self.burns(i));
         let stores = self
             .buildings
@@ -364,7 +367,8 @@ impl GameWorld {
             .filter(|b| b.kind == Kind::Accumulator);
         Tonight {
             day: self.clock.day as i32,
-            signal_sent: game.is_some_and(|game| game.flag("signal_sent", false)),
+            signal_sent: self.rainbow.sent,
+            relay: self.rainbow.hold.is_some(),
             players: 1,
             burning: burning.count() as i32,
             // В игре маяки ночь не утяжеляют: у них нет `lit()`, которого ждёт `Threat`.

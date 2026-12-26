@@ -36,7 +36,7 @@ pub(super) const DANGER: u32 = 0xf0306a;
 /// Высота строки ответа вместе с полями.
 const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
-const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
+pub(super) const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 /// Заряд импульса.
 const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
 /// Полоска дня под часами.
@@ -156,7 +156,7 @@ impl Scene {
     }
 
     /// Плашка над быстрым рядом: место в кадре и строки.
-    fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
+    pub(super) fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
         let (lines, _) = self.plate_words()?;
         let row = if self.by_touch() { 22 } else { 13 };
         let (_, top, _) = self.slot(0);
@@ -182,29 +182,51 @@ impl Scene {
         }
         if let Some(i) = self.subject() {
             let Cell { x, y } = world.buildings[i].cell;
-            return world.can_take(i).then(|| center((x, y)));
+            return self.is_takeable(i).then(|| center((x, y)));
         }
         let target = self.target().filter(|target| target.deed == Deed::Grave)?;
-        Some(center((target.cell.x, target.cell.y)))
+        let at = center((target.cell.x, target.cell.y));
+        (!words::has_flower(world)).then_some(at)
+    }
+
+    /// Готовое ядро держат, чтобы запустить сигнал, и кнопка «забрать» его не снимет.
+    fn is_takeable(&self, i: usize) -> bool {
+        let rainbow = &self.world.rainbow;
+        let core = self.world.buildings[i].kind == Machine::RainbowCore;
+        let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
+        self.world.can_take(i) && !launches
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
+    /// На телефоне плашка сама — кнопка «забрать», и слово это стоит первым.
     fn building_words(&self, i: usize) -> Option<Vec<String>> {
         let building = &self.world.buildings[i];
         let name = self.world.catalog.item_name(building.kind.item()?);
+        let status = words::status(&self.world, building.cell);
         let target = self.target().filter(|target| target.cell == building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
-        let take = match self.device {
-            Device::Keys => (!building.permanent).then_some("X - забрать"),
-            Device::Touch => self.world.can_take(i).then_some("забрать"),
+        let keys = |words: Vec<Option<String>>, comma: &str| {
+            let words: Vec<_> = words.into_iter().flatten().collect();
+            (!words.is_empty()).then(|| words.join(comma))
         };
-        let keys: Vec<_> = [deed, take.map(String::from)]
-            .into_iter()
-            .flatten()
-            .collect();
-        let keys = (!keys.is_empty()).then(|| keys.join(", "));
-        match words::status(&self.world, building.cell) {
+        let keys = match self.device {
+            Device::Touch if self.is_takeable(i) => {
+                let take = format!("Забрать: {name}");
+                let line = keys(vec![Some(take), deed], ". ");
+                return Some(status.into_iter().chain(line).collect());
+            }
+            Device::Touch => {
+                let chest = building.chest.as_ref().filter(|_| !building.permanent);
+                let full = chest.map(|_| "Пустой можно забрать".to_owned());
+                keys(vec![deed, full], ". ")
+            }
+            Device::Keys => {
+                let take = (!building.permanent).then(|| "X - забрать".to_owned());
+                keys(vec![deed, take], ", ")
+            }
+        };
+        match status {
             Some(status) => Some([status].into_iter().chain(keys).collect()),
             None => Some(vec![format!("{name}. {}", keys?)]),
         }
@@ -224,12 +246,11 @@ impl Scene {
         let grave = self.world.grave_near(self.world.hero.position)?;
         let nick = &self.world.graves[grave].nick;
         let deed = words::deed(&self.world, target)?;
-        let lift = match self.device {
-            _ if words::has_flower(&self.world) => "",
-            Device::Keys => ", X - перенести",
-            Device::Touch => ", забрать",
-        };
-        Some(format!("Могилка {nick}. E - {deed}{lift}"))
+        Some(match self.device {
+            _ if words::has_flower(&self.world) => format!("Могилка {nick}. E - {deed}"),
+            Device::Keys => format!("Могилка {nick}. E - {deed}, X - перенести"),
+            Device::Touch => format!("Забрать: могилка {nick}. E - {deed}"),
+        })
     }
 
     /// Палец на плашке постройки, жителя, растения или могилки. Остальные подсказки — не кнопки.
@@ -314,6 +335,7 @@ impl Scene {
         }
         self.draw_life(canvas);
         self.draw_day(canvas);
+        self.draw_countdown(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
@@ -538,14 +560,14 @@ impl Scene {
             canvas.frame(x + 1, y + 1, side - 2, edge);
         }
         let stack = bag.slots[number];
-        if self.device == Device::Keys {
-            let digit = ((number + 1) % 10).to_string();
-            canvas.label(x + 3, y + 3, 1, &digit, blend(PLATE, edge, 150));
-        }
         if !stack.is_empty() {
             let size = side / 20 * SIZE;
             let at = (x + (side - size) / 2, y + (side - size) / 2);
             self.draw_item(canvas, stack, at, size);
+        }
+        if self.device == Device::Keys {
+            let digit = ((number + 1) % 10).to_string();
+            canvas.outlined(x + 3, y + 3, &digit, blend(PLATE, LINE, 170));
         }
     }
 

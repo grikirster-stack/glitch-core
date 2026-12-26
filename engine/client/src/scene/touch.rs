@@ -1,5 +1,8 @@
 //! Пальцы в мире: что каждый держит и что из этого выходит для котика. Правила —
 //! scripts/ui/touch_controls.gd. Где стоят кнопки и как они выглядят — в `pad.rs`.
+#[cfg(test)]
+mod tests;
+
 use super::{Scene, Tool, STEP};
 use crate::{
     pad::{self, Key, Look, Spot},
@@ -14,7 +17,7 @@ use mur_glitch_core::{
     hero::Keys,
     math::Vec2,
     paws::{Hands, REACH},
-    world::{Aim, Goal, Tap},
+    world::{Aim, Deed, Goal, Tap},
     worldgen::{Cell, PlantKind},
 };
 use std::collections::BTreeMap;
@@ -36,11 +39,11 @@ enum Hold {
     Stick,
     Key(Key),
     World,
-    /// Вещь, у которой есть дело для E.
+    /// Радужное ядро: пока палец на нём, клавиша E зажата.
     Thing,
     /// Один из двух пальцев щипка.
     Pinch,
-    /// Плашка или ячейка: дело сделано, осталось отпустить.
+    /// Плашка, ячейка или вещь: дело сделано, осталось отпустить.
     Nothing,
 }
 
@@ -101,6 +104,11 @@ impl Fingers {
 
     fn has(&self, hold: Hold) -> bool {
         self.holds.values().any(|&other| other == hold)
+    }
+
+    /// Палец лежит на вещи, у которой E держат.
+    pub fn holds_thing(&self) -> bool {
+        self.has(Hold::Thing)
     }
 
     fn presses(&self, key: Key) -> bool {
@@ -307,7 +315,11 @@ impl Scene {
         };
         self.fingers.rest = Some(point);
         self.tapped = (point, TAP);
-        Some(Hold::Thing)
+        Some(if self.is_holding() {
+            Hold::Thing
+        } else {
+            Hold::Nothing
+        })
     }
 
     /// Точка мира, на которую показывают. У пальца она остаётся там, где он трогал мир.
@@ -342,7 +354,7 @@ impl Scene {
         }
     }
 
-    /// Кнопка E или палец, который держит ядро.
+    /// Нажата ли кнопка E.
     pub(super) fn holds_use(&self) -> bool {
         self.fingers.presses(Key::Use)
     }
@@ -473,10 +485,13 @@ impl Scene {
         let builds = self.tool == Tool::Build;
         let charge = self.world.charge();
         let held = self.world.key.progress();
+        let holds = self
+            .target()
+            .is_some_and(|target| target.deed == Deed::Launch);
         let words = match key {
             Key::Jump => "прыжок",
             Key::Run => "бег",
-            Key::Use if held > 0. => "держи",
+            Key::Use if holds || held > 0. => "держи",
             Key::Use => "действие",
             Key::Build if !builds => "копать",
             Key::Build => match self

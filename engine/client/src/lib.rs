@@ -98,6 +98,8 @@ enum Touch {
     Explore,
     /// Палец в окне рюкзака.
     Window,
+    /// Правая кнопка мыши на Радужном ядре: пока она там, клавиша E зажата.
+    Hold,
     // После перехода между экранами ждём отпускания этого пальца.
     Blocked,
 }
@@ -555,7 +557,7 @@ impl App {
             return;
         }
         let touch = self.touches.get(&id).copied();
-        if touch == Some(Touch::Blocked) {
+        if matches!(touch, Some(Touch::Blocked | Touch::Hold)) {
             return;
         }
         let in_view = self.frame.holds(at);
@@ -596,7 +598,13 @@ impl App {
                 }
             }
             None if scene.click(at, id == SECOND) => {
-                self.touches.insert(id, Touch::Blocked);
+                // Ядро ждёт, пока кнопку держат, остальным хватит щелчка.
+                let touch = if scene.is_holding() {
+                    Touch::Hold
+                } else {
+                    Touch::Blocked
+                };
+                self.touches.insert(id, touch);
             }
             None => {
                 self.touches.insert(id, Touch::Field);
@@ -676,6 +684,7 @@ impl App {
             at: self.mouse,
             main: field(true) || self.taps[0] > 0,
             second: field(false) || self.taps[1] > 0,
+            hold: self.touches.values().any(|&touch| touch == Touch::Hold),
         }
     }
 

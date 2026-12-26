@@ -10,6 +10,7 @@ mod light;
 mod minimap;
 mod ninja;
 mod paint;
+mod rainbow;
 mod rest;
 mod ski;
 mod street;
@@ -86,6 +87,8 @@ pub(crate) struct Press {
     pub main: bool,
     /// Правая: ставить.
     pub second: bool,
+    /// Правая держит клавишу E у ядра.
+    pub hold: bool,
 }
 
 pub(crate) struct Scene {
@@ -149,8 +152,8 @@ pub(crate) struct Scene {
     sights: Sights,
     climb: Climb,
     skis: Skis,
-    /// Кресты на обрывах лучей, они видны и сквозь туман.
-    crosses: Canvas,
+    /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
+    shine: Canvas,
     sparks: Sparks,
     /// Запечённые камни могилок.
     stones: Stones,
@@ -225,7 +228,7 @@ impl Scene {
             sights,
             climb: Climb::default(),
             skis: Skis::default(),
-            crosses: Canvas::default(),
+            shine: Canvas::default(),
             sparks: Sparks::new(0),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
@@ -368,6 +371,13 @@ impl Scene {
             Action::Pulse => self.pulse = !self.has_window(),
             _ => (),
         }
+    }
+
+    /// Нажали на ядро: его E держат, пока не отпустят палец или кнопку мыши.
+    pub fn is_holding(&self) -> bool {
+        let (x, y) = cell_of(self.tapped.0);
+        let target = self.world.target(Cell { x, y });
+        self.tapped.1 > 0 && target.is_some_and(|target| target.deed == Deed::Launch)
     }
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
@@ -545,6 +555,9 @@ impl Scene {
                 place: press.second,
             }
         };
+        if press.hold || self.fingers.holds_thing() {
+            self.tapped.1 = self.tapped.1.max(1);
+        }
         let tapped = self.tapped.1 > 0;
         if tapped {
             self.tapped.1 -= 1;
@@ -631,6 +644,7 @@ impl Scene {
         }
         self.hear_lift();
         self.cheer();
+        self.hear_core();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();
