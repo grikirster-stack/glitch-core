@@ -25,8 +25,10 @@ extends RefCounted
 enum St { QUIET, CALLED, ANSWERED, GIFT, DONE }
 ## Что показать каждому (show). STATE — только состояние; FIRST и AGAIN — колокольчик звонит сам и зовёт
 ## словами, RING — молча, SOFT — тихо; ANSWER — первый ответ, PHRASE — новая фраза, TAP — ещё удар в ту
-## же; DAY — днём внизу спят; WAITS — утром под колокольчиком что-то светится. Только дописывать в конец.
-enum Show { STATE, FIRST, AGAIN, RING, SOFT, ANSWER, PHRASE, TAP, DAY, WAITS }
+## же; DAY — днём внизу спят; WAITS — утром под колокольчиком что-то светится; ROLL — сигнал ушёл, идёт
+## перекличка (RollCall, глава 4), SING — и в конце её котёнок поёт сам: имя едет в точке события. Только
+## дописывать в конец.
+enum Show { STATE, FIRST, AGAIN, RING, SOFT, ANSWER, PHRASE, TAP, DAY, WAITS, ROLL, SING }
 ## Байт события: биты 0–2 — состояние, 3–6 — Show, 7 — свою версию уже рассказала Бабушка (для карточки).
 const SHOW_SHIFT: int = 3
 const ELDER_BIT: int = 128
@@ -121,6 +123,7 @@ func reset() -> void:
 	_heard.clear()
 	_told_before = 0
 	_t = 0.0
+	RollCallFx.stop()
 
 
 # ------------------------------------------------------------------ ВЕЧЕР И УТРО
@@ -263,26 +266,31 @@ func bell_hint() -> String:
 
 # ------------------------------------------------------------------ КАЖДОМУ НА ЭКРАН
 
-## Тот, кто считает мир: показать у себя, а по сети — и у каждого (NetCodec.Fx.KNOCK).
-func _show(what: int) -> void:
-	show(what)
+## Тот, кто считает мир: показать у себя, а по сети — и у каждого (NetCodec.Fx.KNOCK). at — точка события.
+func _show(what: int, at: Vector2 = _bell_at()) -> void:
+	show(what, at)
 	if Net.is_host():
 		var elder: int = ELDER_BIT if (told & (1 << Village.ELDER)) != 0 else 0
-		NetPlayers.send_fx(NetCodec.Fx.KNOCK, _bell_at(), state | (what << SHOW_SHIFT) | elder)
+		NetPlayers.send_fx(NetCodec.Fx.KNOCK, at, state | (what << SHOW_SHIFT) | elder)
+
+
+## Сигнал ядра ушёл — перекличка (RollCall.begin). tune — имя рощи, если котёнок споёт его сам.
+func roll(tune: Array[int]) -> void:
+	_show(Show.ROLL if tune.is_empty() else Show.SING, RollCall.pack_tune(tune))
 
 
 ## Клиент: что решил хост (NetPlayers.play_fx).
-func on_fx(arg: int) -> void:
+func on_fx(arg: int, at: Vector2) -> void:
 	if not Net.is_client():
 		return
 	state = clampi(arg & 7, St.QUIET, St.DONE)
 	if (arg & ELDER_BIT) != 0:
 		told |= 1 << Village.ELDER
-	show((arg & (ELDER_BIT - 1)) >> SHOW_SHIFT)
+	show((arg & (ELDER_BIT - 1)) >> SHOW_SHIFT, at)
 
 
 ## Звон, огни и слова на этом экране.
-func show(what: int) -> void:
+func show(what: int, at: Vector2 = Vector2.ZERO) -> void:
 	match what:
 		Show.FIRST, Show.AGAIN:
 			said = Game.day_number
@@ -312,6 +320,10 @@ func show(what: int) -> void:
 				_neighbour().say(PUSHOK_DAY)
 		Show.WAITS:
 			Game.notify(WAITS, COLOR, IDs.I.LIGHT_BUD)
+		Show.ROLL:
+			RollCallFx.play(RollCall.answers())
+		Show.SING:
+			RollCallFx.play(RollCall.answers(), RollCall.unpack_tune(at))
 
 
 # ------------------------------------------------------------------ ВЕРСИИ ЖИТЕЛЕЙ

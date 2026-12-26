@@ -12,7 +12,9 @@ extends Control
 ##     «Летим туда!» — Voyage.pick_target (как стрелки на доске склада);
 ##   * Звёздочка в углу подсказывает, что делать дальше (склад, задания котиков);
 ##   * ночью небо в звёздах и падают звёзды: первая за ночь — желание и рыбка. Слева — пустое
-##     место, и семь звёзд вокруг него ждут: о нём гадает Звёздочка (Knock.THEORIES).
+##     место, и семь звёзд вокруг него ждут: о нём гадает Звёздочка (Knock.THEORIES). Кто из Первой
+##     семёрки отозвался на сигнал — горит своим цветом (RollCall.lit), а собрались все и котёнок
+##     запел сам — посередине светится новый мир, пока со знаком «?».
 ## Своей логики полёта нет: всё из Game.voyage (у клиента — кадр ROCKET), выбор — команда.
 ## Открыт — забирает ввод у мира (UI.blocking), закрывается E, ESC или ×.
 
@@ -50,6 +52,14 @@ const NEWS: Dictionary = {
 	Biomes.HELL: ["Видишь огонёк в серединке? Две короткие, одна длинная…", "Бип! Внутри планеты огонёк: две короткие, одна длинная."],
 	Biomes.BONES: ["Ушки… хвостик… Мурра — кошка! Спит клубком. Тс-с!", "Бип! У планеты ушки и хвост. Я не сломан: это кошка!"],
 }
+## Кто отозвался на сигнал: слова Звёздочки и бортового компьютера, когда огоньков стало больше.
+# i18n: таблица
+# TRANSLATORS: {n} — сколько звёзд из семи горит вокруг пустого места в небе: это отозвалась Первая семёрка
+const LIT_NEWS: Array[String] = ["Вокруг пустого места горят огоньки: {n} из 7. Это семёрка тебе отвечает!",
+		"Бип! Новые огоньки в небе: {n} из 7. Первая семёрка на связи."]
+# i18n: таблица
+const GATHERED: Array[String] = ["Все семь огоньков! А посередине кто-то светится. Мур, да это же новый мир!",
+		"Бип! В пустом месте кто-то светится. На моей карте его ещё нет."]
 
 var player = null
 ## Открыт с карты в кабине котолёта (RocketCabin): подсказки — от бортового компьютера.
@@ -86,7 +96,7 @@ func _ready() -> void:
 		if Vector2(s.x, s.y).distance_to(GAP_AT) > GAP_R * 1.5:
 			_stars.append(s)
 	for i in GAP_STARS:
-		var at: Vector2 = GAP_AT + Vector2.from_angle(TAU * float(i) / float(GAP_STARS)) * GAP_R
+		var at: Vector2 = GAP_AT + RollCall.seat_dir(i) * GAP_R
 		_stars.append(Vector3(at.x, at.y, 0.95))
 
 
@@ -180,13 +190,21 @@ static func told(land: String) -> bool:
 	return Tech.letter_done(SevenLetters.index_of(land))
 
 
-## Рисунок переменился с прошлого раза — первым делом об этом. Звезда подождёт, пока дочитают.
+## Рисунок переменился с прошлого раза — первым делом об этом. Звезда подождёт, пока дочитают. Огоньки
+## семёрки видно только ночью: днём о них не говорим.
 func _say_news() -> void:
 	var line: String = ""
 	for land in NEWS:
 		if told(land) and not _told.has(land):
 			_told[land] = true
 			line = String((NEWS[land] as Array)[1 if cabin else 0])
+	var n: int = RollCall.count(RollCall.lit())
+	if line == "" and night() and n > int(_told.get("lit", 0)):
+		_told["lit"] = n
+		line = Tr.pack(LIT_NEWS[1 if cabin else 0], {"n": n})
+	if line == "" and night() and RollCall.gathered() and not _told.has("all"):
+		_told["all"] = true
+		line = GATHERED[1 if cabin else 0]
 	if line != "":
 		_say(line, 6.0)
 		_star_in = 6.5
@@ -483,6 +501,7 @@ func _draw_sky(c: Vector2, r: float, nt: bool) -> void:
 			var a: float = s.z * (0.45 + 0.55 * tw)
 			var sz: float = 2.0 if s.z > 0.85 else 1.0
 			draw_rect(Rect2(p.round(), Vector2(sz, sz)), Color(1.0, 0.97, 0.85, a))
+		_draw_seven(c, r * 0.97)
 	else:
 		# Днём — пара облачков: Мурру видно, звёзды — нет.
 		for i in 3:
@@ -490,6 +509,27 @@ func _draw_sky(c: Vector2, r: float, nt: bool) -> void:
 			if cp.distance_to(c) < r - 30.0:
 				draw_rect(Rect2(cp.round(), Vector2(34, 6)), Color(1, 1, 1, 0.55))
 				draw_rect(Rect2((cp + Vector2(8, -4)).round(), Vector2(16, 4)), Color(1, 1, 1, 0.55))
+
+
+## Семь звёзд вокруг пустого места. Кто отозвался на сигнал, горит цветом своего голоса; собрались все и
+## котёнок запел сам — посередине светится новый мир цвета рощи.
+func _draw_seven(c: Vector2, r: float) -> void:
+	var bits: int = RollCall.lit()
+	for seat in GAP_STARS:
+		if ((bits >> seat) & 1) == 0:
+			continue
+		var at: Vector2 = c + (GAP_AT + RollCall.seat_dir(seat) * GAP_R) * r
+		var beat: float = 0.5 if GlitchFx.calm else 0.5 + 0.5 * sin(_t * 1.8 + float(seat) * 1.3)
+		draw_circle(at.round(), 5.0 + beat, Color(RollCall.tone(seat), 0.2))
+		RollCallFx.star(self, at, RollCall.tone(seat), 2.6 + beat)
+	if not RollCall.gathered():
+		return
+	var mid: Vector2 = (c + GAP_AT * r).round()
+	var tone: Color = LightBud.tone_of(Game.star_song.color)
+	draw_circle(mid, 8.0, Color(tone, 0.22))
+	draw_circle(mid, 5.0, tone.darkened(0.25))
+	draw_rect(Rect2(mid - Vector2(3.0, 3.0), Vector2(2.0, 2.0)), tone.lightened(0.5))
+	draw_string(ThemeDB.fallback_font, mid + Vector2(-4.0, 4.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 10.0, 10, Color.WHITE)
 
 
 ## Мурра в линзе: картинка (MurraGlobe), а поверх — дыхание и огонёк. На вдохе верхняя половина
