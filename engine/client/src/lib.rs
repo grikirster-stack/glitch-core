@@ -25,7 +25,7 @@ use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
-use mur_glitch_core::world::GameWorld;
+use mur_glitch_core::world::{save, GameWorld};
 use render::Canvas;
 use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
@@ -115,6 +115,15 @@ enum Touch {
     Blocked,
 }
 
+/// Откуда началась игра на карте, только до ухода в атлас.
+pub(crate) struct MapStart {
+    workshop: PathBuf,
+    original: Vec<u8>,
+    last_write: worlds::MapFile,
+    trial: bool,
+    available: bool,
+}
+
 pub struct App {
     world: World,
     /// Открытая страница атласа.
@@ -130,14 +139,16 @@ pub struct App {
     voice: Voice,
     /// Рецепты, которые открыли, пока программа запущена: в чужой профиль их не пишем.
     book: Book,
-    /// Сколько рыбок в кошельке, который лежит на диске.
-    fish: Option<i64>,
+    /// Остаток в игре и на навыки. На рукотворной карте это разные кошельки.
+    fish: (Option<i64>, Option<i64>),
     /// Открытия цветов, которые ещё не удалось записать.
     pending_colors: Option<u8>,
     /// Мир, открытый с карты атласа.
     scene: Option<Box<Scene>>,
     /// Файл, в который он пишется.
     file: PathBuf,
+    /// Для нового мира и копии из Godot пока лишь выбрали свободное имя.
+    first_write: bool,
     /// Мир не записался, а игрок хотел уйти. Второй раз не держим.
     leaving: bool,
     /// Игрок просит выбрать файл мира.
@@ -200,10 +211,11 @@ impl App {
             own: Vec::new(),
             voice: Voice::default(),
             book: Book::default(),
-            fish: None,
+            fish: (None, None),
             pending_colors: None,
             scene: None,
             file: PathBuf::new(),
+            first_write: false,
             leaving: false,
             asking: false,
             quitting: false,
@@ -327,6 +339,15 @@ impl App {
     }
 
     pub fn pause(&mut self) -> io::Result<()> {
+        self.suspend(false)
+    }
+
+    /// При смене окна сбрасываем зажатые кнопки. Проба остаётся пробой.
+    pub fn lost_focus(&mut self) -> io::Result<()> {
+        self.suspend(true)
+    }
+
+    fn suspend(&mut self, changed_window: bool) -> io::Result<()> {
         self.keys.fill(false);
         self.touches.clear();
         self.controller = Controller::default();
@@ -337,29 +358,70 @@ impl App {
         self.remainder = 0;
         if let Some(scene) = &mut self.scene {
             scene.drop_fingers();
+            if changed_window && scene.map_start.as_ref().is_some_and(|s| s.trial) {
+                return Ok(());
+            }
             // На телефоне мир ждёт в меню: вернулся после звонка — и не сразу в бой.
             if self.home == Device::Touch {
                 scene.open_pause();
             }
         }
         let world = self.store();
-        self.save().and(world)
+        self.save().and(world.map(drop))
     }
 
     /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
     /// записью закрывается, как в игре: стопка из лапы возвращается в рюкзак. А погибший котик
     /// просыпается сразу: в игре такой мир не записался бы вовсе.
-    fn store(&mut self) -> io::Result<()> {
+    /// При старте пробы берём здесь же записанные байты мастерской.
+    fn store(&mut self) -> io::Result<Option<Vec<u8>>> {
         self.keep_colors();
         match &mut self.scene {
-            Some(scene) if scene.touched || self.file.exists() => {
+            Some(scene)
+                if scene.touched
+                    || scene.map_start.is_some()
+                    || !self.first_write && self.file.exists() =>
+            {
                 scene.close_window();
                 scene.wake_home();
                 let purse = &scene.world().purse;
-                worlds::write_purse(&self.worlds, &self.profile, purse)
-                    .and(worlds::write(&self.file, scene.world()))
+                let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
+                // Даже после F5 в другом окне могут продолжить играть с того же места.
+                let replaced = scene
+                    .map_start
+                    .as_ref()
+                    .is_some_and(|s| !s.last_write.unchanged(&self.file));
+                if replaced {
+                    let (file, last_write) = worlds::create_map(
+                        &self.worlds,
+                        self.saves.as_deref(),
+                        scene.map_to_save(),
+                    )
+                    .map_err(io::Error::other)?;
+                    self.file = file;
+                    self.leaving = false;
+                    let start = scene.map_start.as_mut().unwrap();
+                    start.trial = false;
+                    start.last_write = last_write;
+                    return wallet.map(|_| None);
+                }
+                let bytes = save::encode(&scene.world().save());
+                if self.first_write {
+                    self.file = worlds::create_copy(&self.file, &bytes)?;
+                    self.first_write = false;
+                } else {
+                    worlds::write(&self.file, &bytes)?;
+                }
+                self.leaving = false;
+                // Даже если кошелёк не записался, сам мир уже нужно оставить.
+                if let Some(start) = &mut scene.map_start {
+                    start.trial = false;
+                    start.last_write = worlds::MapFile::new(&self.file, bytes);
+                    return wallet.map(|_| None);
+                }
+                wallet.map(|_| Some(bytes))
             }
-            _ => Ok(()),
+            _ => Ok(None),
         }
     }
 
@@ -374,14 +436,15 @@ impl App {
         }
     }
 
-    /// Рыбки пришли или ушли. Кошелёк общий на все миры и пишется сразу, а не вместе с миром.
+    /// Приход и траты на любой из двух счетов записываются сразу.
     fn keep_purse(&mut self) {
         let Some(scene) = &mut self.scene else { return };
         let purse = &scene.world().purse;
-        if purse.fish == self.fish {
+        let balance = (purse.fish, purse.skill_fish());
+        if balance == self.fish {
             return;
         }
-        self.fish = purse.fish;
+        self.fish = balance;
         if worlds::write_purse(&self.worlds, &self.profile, purse).is_err() {
             scene.say("Кошелёк не записался");
         }
@@ -428,6 +491,7 @@ impl App {
             None => return,
         };
         self.file = worlds::target(&self.worlds, from, &world);
+        self.first_write = from != Some(self.file.as_path());
         self.start_world(world, cell);
     }
 
@@ -439,7 +503,7 @@ impl App {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
-        self.fish = world.purse.fish;
+        self.fish = (world.purse.fish, world.purse.skill_fish());
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);
@@ -465,7 +529,7 @@ impl App {
             self.voice.hum(Vec::new());
         }
         self.change_screen();
-        if self.file.exists() {
+        if !self.first_write && self.file.exists() {
             self.find_worlds();
             let number = self.own.iter().position(|path| *path == self.file);
             self.page = number
@@ -474,11 +538,129 @@ impl App {
         }
     }
 
+    /// F5. В меню паузы для записи есть отдельная кнопка.
+    pub fn quick_save(&mut self) {
+        if self.scene.as_ref().is_some_and(|s| !s.is_paused()) {
+            self.save_world();
+        }
+    }
+
+    fn save_world(&mut self) {
+        let Some(scene) = self.scene.as_mut() else {
+            return;
+        };
+        if scene.world().hero.is_dead() {
+            scene.warn("Котик отдыхает");
+            return;
+        }
+        scene.touched = true;
+        let written = self.store();
+        if let Some(scene) = &mut self.scene {
+            match written {
+                Ok(_) => scene.saved(),
+                Err(_) => scene.warn("Ошибка записи. Попробуй ещё раз"),
+            }
+        }
+    }
+
+    /// Обычная игра на копии карты. При любой ошибке остаёмся в паузе мастерской.
+    fn play_map(&mut self) -> Result<(), &'static str> {
+        let Some(scene) = self.scene.as_mut().filter(|s| s.world().is_workshop()) else {
+            return Err("Это не мастерская");
+        };
+        // Даже если открыли сохранение Godot и сразу нажали «Играть»,
+        // в списке миров должна остаться своя копия мастерской.
+        scene.touched = true;
+        let original = self
+            .store()
+            .ok()
+            .flatten()
+            .ok_or("Мастерская не записалась")?;
+        let scene = self.scene.as_ref().unwrap();
+        let player = worlds::player(&self.profile, self.home);
+        let mut game = scene
+            .world()
+            .play_map(player)
+            .map_err(|_| "Карта не открылась")?;
+        let (file, last_write) =
+            worlds::create_map(&self.worlds, self.saves.as_deref(), &mut game)?;
+        self.book = scene.world().book;
+        let workshop = std::mem::replace(&mut self.file, file);
+        self.first_write = false;
+        self.start_world(game, None);
+        if let Some(scene) = &mut self.scene {
+            scene.map_start = Some(MapStart {
+                workshop,
+                original,
+                last_write,
+                trial: true,
+                available: true,
+            });
+            scene.say(&format!("Обычная игра «{}»", scene.world().title));
+            scene.say("В рюкзаке стартовый набор.");
+            scene.say("Пауза — назад в мастерскую.");
+            scene.say("Хочешь оставить? Сохрани.");
+        }
+        Ok(())
+    }
+
+    /// Как Creative.back_to_editor. До успешного открытия мастерской проба на месте.
+    fn return_to_workshop(&mut self) -> Result<(), &'static str> {
+        let scene = self.scene.as_ref().ok_or("Нет игры")?;
+        let start = scene
+            .map_start
+            .as_ref()
+            .ok_or("Это не игра из мастерской")?;
+        if scene.world().is_workshop() || self.file == start.workshop {
+            return Err("Не удалось вернуться");
+        }
+        let player = worlds::player(&self.profile, self.home);
+        let workshop = worlds::open_checked(&start.workshop, player, Some(&start.original))?;
+        if !workshop.is_workshop() {
+            return Err("На этом месте другая игра");
+        }
+        if !start.trial && !scene.world().hero.is_dead() {
+            self.store()
+                .map_err(|_| "Ошибка записи. Попробуй ещё раз")?;
+        }
+        let scene = self.scene.as_mut().unwrap();
+        let start = scene.map_start.take().unwrap();
+        let words = if !start.trial {
+            format!("«{}» осталась в атласе.", worlds::name(&self.file))
+        } else if start.last_write.discard(&self.worlds, &self.file) {
+            "Проба без сохранения удалена.".into()
+        } else {
+            "Файл пробы не изменён.".into()
+        };
+        self.book = scene.world().book;
+        self.file = start.workshop;
+        self.first_write = false;
+        self.start_world(workshop, None);
+        if let Some(scene) = &mut self.scene {
+            scene.say("Снова в мастерской.");
+            scene.say(&words);
+        }
+        Ok(())
+    }
+
     /// Сделать то, о чём просит меню паузы.
     fn grant(&mut self, wish: Option<Wish>) {
         match wish {
             None => (),
             Some(Wish::Leave) => self.leave(),
+            Some(Wish::Save) => self.save_world(),
+            Some(action @ (Wish::PlayMap | Wish::Return)) => {
+                let result = if action == Wish::Return {
+                    self.return_to_workshop()
+                } else {
+                    self.play_map()
+                };
+                if let Err(why) = result {
+                    if let Some(scene) = &mut self.scene {
+                        scene.warn(why);
+                    }
+                }
+            }
             Some(Wish::Quit) => self.quitting = true,
             Some(Wish::Set(section, key, value)) => {
                 let written = worlds::set(&self.worlds, section, key, value);
@@ -486,6 +668,7 @@ impl App {
                 let profile = worlds::profile(&self.worlds, self.saves.as_deref());
                 let before = std::mem::replace(&mut self.profile, profile);
                 (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
+                self.profile.maps = before.maps;
                 // Рыбок за навык возьмём, только когда он уже записан.
                 self.keep_purse();
                 self.voice.set_level(self.profile.sound);

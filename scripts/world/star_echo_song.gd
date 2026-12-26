@@ -72,6 +72,14 @@ static func title(notes: Array[int]) -> String:
 	return text
 
 
+## То же для Tr.pack: слоги — словами каталога, и каждый прочтёт имя на своём языке.
+static func packed(notes: Array[int]) -> String:
+	var parts: Array = []
+	for mask in notes:
+		parts.append(Tr.word(SYLLABLES[Herbarium.ORDER.find(mask)], not parts.is_empty()))
+	return Tr.join(parts, "-")
+
+
 ## Первый слог всегда новый, поэтому у имён нет тёзок и инструмент сразу
 ## знает, какой мотив играют. Второй выбирают из уже знакомых голосов.
 static func compose(mask: int, second: int, size: int) -> Array[int]:

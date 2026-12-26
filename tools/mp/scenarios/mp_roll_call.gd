@@ -4,8 +4,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## Начинает её тот, кто считает мир, а видит и слышит каждый у себя:
 ##  * письма общие — два письма сложены, и у гостя отзываются те же двое, с позывными на его языке; строки
 ##    в ленте — у обоих по одному разу; чего гость не видел сам, договаривает хост;
-##  * семь писем, а у хозяина — семь имён за озером: у гостя их нет, но имя рощи приезжает событием, и
-##    котёнок поёт его и там; «А кто восьмой?» — имена всех, кто в игре;
+##  * семь писем и семь имён за озером, а они общие (StarEcho.share): котёнок поёт имя рощи и у гостя,
+##    вещи на горизонте гостя мигают в ответ; «А кто восьмой?» — имена всех, кто в игре;
 ##  * огоньки в телескопе горят и у гостя: счёт сигналов — в пакете GLOBAL.
 ##
 ## mp_roll_call_server — то же на выделенном сервере: своего героя у него нет, и восьмой — гость.
@@ -49,7 +49,7 @@ func run_host() -> void:
 	await _spin()
 	ok("хост: сколько отозвалось — в ленте, один раз", notes_with("На перекличке 2 из 7") == 1, str(notes))
 	await barrier("two", -1, 60.0)
-	# Все письма и семь имён за озером. Имена — только у хозяина мира.
+	# Все письма и семь имён за озером.
 	for land in SevenLetters.LANDS.size():
 		for part in SevenLetters.PARTS:
 			Tech.read_chapter(SevenLetters.page(land, part))
@@ -58,6 +58,7 @@ func run_host() -> void:
 	for i in StarEchoSong.EXTRA:
 		var mask: int = [2, 4, 3, 6, 1, 7][i]
 		song.learn(i + 1, mask, StarEchoSong.compose(mask, 5, 2))
+	Game.star_echo.share()
 	await wait(0.6)
 	notes.clear()
 	Game._signal_finish()
@@ -104,8 +105,8 @@ func run_client(i: int) -> void:
 	ok("c%d: вторая перекличка" % i, await wait_until(func() -> bool: return RollCallFx.playing(), WAIT))
 	fx = RollCallFx.live
 	if fx != null:
-		ok("c%d: имя рощи приехало событием, хотя своих имён у гостя нет" % i, fx.tune == ([5, 5, 5] as Array[int]) and fx.answers == RollCall.ALL
-				and Game.star_song.color == 0, "%s, %d" % [str(fx.tune), fx.answers])
+		ok("c%d: семь имён пришли и гостю, котёнок поёт у него имя рощи" % i, fx.tune == ([5, 5, 5] as Array[int]) and fx.answers == RollCall.ALL
+				and Game.star_song.color == 5 and Game.star_song.words.size() == StarEchoSong.EXTRA, "%s, %d" % [str(fx.tune), fx.answers])
 	await _spin()
 	var both: bool = share_get("server") != true
 	ok("c%d: котёнок запел сам, восьмой — все, кто в игре" % i, await _heard("«Ля-ля-ля!» Котёнок запел первым") and await _heard("А кто восьмой?")

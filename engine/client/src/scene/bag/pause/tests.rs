@@ -515,6 +515,346 @@ fn reach(scene: &mut Scene, sheet: &Sheet) {
 }
 
 #[test]
+fn play_map_keeps_the_workshop_and_opens_a_named_survival_game() {
+    use mur_glitch_core::world::save;
+    for home in [Device::Keys, Device::Touch] {
+        let mut p = Player::start("play", home);
+        p.app.scene = None;
+        p.press(Action::Atlas);
+        p.press(Action::WorkshopClock);
+        p.press(Action::Use);
+        p.press(Action::Enter);
+        for _ in 0..3 {
+            p.press(Action::WorkshopClock);
+        }
+        let original = p.app.file.clone();
+        p.press(Action::Close);
+        let sheet = p.scene().pause_sheet();
+        check(&sheet, p.scene().sizes().big);
+        reach(p.scene(), &sheet);
+        assert!(!sheet
+            .buttons
+            .iter()
+            .any(|b| matches!(b.0, Button::Turn(Page::Skills(_)))));
+        p.click("Играть на этой карте");
+        assert!(p.page().is_none());
+        assert!(!p.scene().world.is_workshop());
+        let map = p.app.worlds.join("s_Моя_карта.mgw");
+        assert_eq!(p.app.file, map);
+        let open = |path| save::decode(&std::fs::read(path).unwrap()).unwrap();
+        let workshop = open(&original);
+        let saved = open(&map);
+        assert!(workshop.summary().creative);
+        assert_eq!(workshop.data.get("game").unwrap().int("clock_mode", -1), 3);
+        assert!(!saved.summary().creative);
+        assert_eq!(saved.summary().title, "Моя карта");
+        assert_eq!(saved.data.get("game").unwrap().int("clock_mode", -1), 0);
+        assert_eq!(
+            saved.data.text("world_pack", ""),
+            workshop.data.text("world_pack", "")
+        );
+        let before = std::fs::read(&original).unwrap();
+        p.press(Action::Close);
+        let menu = p.scene().pause_sheet();
+        assert!(menu
+            .buttons
+            .iter()
+            .any(|b| matches!(b.0, Button::Turn(Page::Skills(_)))));
+        assert!(!menu.buttons.iter().any(|b| b.0 == Button::PlayMap));
+        p.app.grant(Some(Wish::PlayMap));
+        assert!(!p.app.worlds.join("s_Моя_карта_2.mgw").exists());
+        p.click("К мирам");
+        p.press(Action::Enter);
+        assert_eq!(p.app.file, map);
+        assert_eq!(std::fs::read(&original).unwrap(), before);
+    }
+}
+
+#[test]
+fn play_map_never_replaces_a_file_claimed_while_the_workshop_was_open() {
+    let mut p = Player::start("play-collision", Device::Keys);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::WorkshopClock);
+    p.press(Action::Enter);
+    // Как при открытии из папки Godot: имя копии выбрано, но файл ещё не создан.
+    p.app.file = p.app.worlds.join("s_Вторая.mgw");
+    p.app.first_write = true;
+    let reserved = p.app.file.clone();
+    std::fs::write(&reserved, b"other").unwrap();
+    p.push(PadButton::Start);
+    for _ in 0..3 {
+        p.push(PadButton::Down);
+    }
+    p.push(PadButton::A);
+    assert!(!p.scene().world.is_workshop());
+    assert_eq!(std::fs::read(&reserved).unwrap(), b"other");
+    assert!(p.app.worlds.join("s_Вторая_2.mgw").exists());
+    assert_eq!(p.app.file, p.app.worlds.join("s_Моя_карта.mgw"));
+}
+
+#[test]
+fn handmade_stars_go_to_the_map_and_skills_use_the_profile() {
+    let mut p = Player::start("map-fish", Device::Keys);
+    let godot = p.dir.join("godot");
+    let path = godot.join("Мур-Глитч/profile.cfg");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let profile = "[wallet]\nfish=60\nmap_123=12\nmap_456=20\n";
+    std::fs::write(&path, profile).unwrap();
+    p.app.saves = Some(godot);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::WorkshopClock);
+    p.press(Action::Enter);
+    p.scene()
+        .world
+        .rest
+        .get_mut("game")
+        .unwrap()
+        .set("fish_run", "123");
+    p.press(Action::Close);
+    p.click("Играть на этой карте");
+    let balance = |p: &mut Player| {
+        let purse = &p.scene().world.purse;
+        (purse.fish.unwrap(), purse.skill_fish().unwrap())
+    };
+    assert_eq!(balance(&mut p), (12, 60));
+    assert!(p.scene().world.wish());
+    p.app.keep_purse();
+    p.press(Action::Skills);
+    p.pick(Button::Learn(Skill::Health));
+    assert_eq!(balance(&mut p), (13, 35));
+    p.press(Action::Close);
+    p.press(Action::Atlas);
+    let file = crate::worlds::purse(&p.app.worlds, &p.app.profile);
+    assert_eq!(file.fish, Some(35));
+    assert_eq!((file.maps["map_123"], file.maps["map_456"]), (13, 20));
+    p.press(Action::Enter);
+    assert_eq!(balance(&mut p), (13, 35));
+    assert!(!p.scene().world.wish(), "звезда уже оплачена");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), profile);
+}
+
+#[test]
+fn play_map_stays_in_pause_if_the_workshop_did_not_save() {
+    let mut p = Player::start("play-failed", Device::Keys);
+    p.app.scene = None;
+    p.press(Action::Atlas);
+    p.press(Action::WorkshopClock);
+    p.press(Action::Enter);
+    let original = p.app.file.clone();
+    // У файла сохранения дочерней папки быть не может.
+    p.app.file = original.join("s_ошибка.mgw");
+    p.press(Action::Close);
+    p.click("Играть на этой карте");
+    assert_eq!(p.told(), "Мастерская не записалась");
+    assert!(p.scene().world.is_workshop());
+    assert!(!p.app.worlds.join("s_Моя_карта.mgw").exists());
+    p.app.file = original;
+    p.click("Играть на этой карте");
+    assert!(!p.scene().world.is_workshop());
+}
+
+#[test]
+fn returning_from_an_unsaved_trial_restores_the_original_even_after_changes() {
+    for home in [Device::Keys, Device::Touch] {
+        let mut p = playing_map("trial", home);
+        let copy = p.app.file.clone();
+        let source = p.app.worlds.join("s_Мастерская_1.mgw");
+        let before = std::fs::read(&source).unwrap();
+        p.scene().world.clock.day = 8;
+        p.scene().touched = true;
+        p.press(Action::Close);
+        p.click("Настройки");
+        p.click("Звук");
+        p.press(Action::Close);
+        p.app.lost_focus().unwrap();
+        // Самое длинное меню. Кнопки не должны уйти за край.
+        p.scene().world.gifts.waits = true;
+        let sheet = p.scene().pause_sheet();
+        assert!(sheet.lead.contains("проба исчезнет"));
+        check(&sheet, p.scene().sizes().big);
+        reach(p.scene(), &sheet);
+        p.click("В мастерскую");
+        assert_eq!(p.app.file, source);
+        assert!(p.scene().world.is_workshop());
+        assert_eq!(p.scene().world.clock.day, 1);
+        assert_eq!(p.scene().world.clock.time, 0.85);
+        assert_eq!(std::fs::read(&source).unwrap(), before);
+        assert!(!copy.exists());
+        p.press(Action::Close);
+        p.click("Играть на этой карте");
+        assert_eq!(p.app.file, copy, "имя снова свободно");
+    }
+}
+
+fn playing_map(name: &str, home: Device) -> Player {
+    let mut p = Player::start(name, home);
+    p.app.scene = None;
+    for action in [
+        Action::Atlas,
+        Action::WorkshopClock,
+        Action::Use,
+        Action::Enter,
+        Action::WorkshopClock,
+        Action::WorkshopClock,
+        Action::WorkshopClock,
+        Action::Close,
+    ] {
+        p.press(action);
+    }
+    p.click("Играть на этой карте");
+    assert!(p.scene().map_start.as_ref().unwrap().trial);
+    p
+}
+
+#[test]
+fn saving_a_trial_keeps_it_and_return_updates_the_saved_game() {
+    for how in ["pause", "f5", "android", "dawn"] {
+        let mut p = playing_map(
+            how,
+            if how == "android" {
+                Device::Touch
+            } else {
+                Device::Keys
+            },
+        );
+        let copy = p.app.file.clone();
+        match how {
+            "f5" => p.app.quick_save(),
+            "pause" => {
+                p.press(Action::Close);
+                p.app.quick_save();
+                assert!(p.scene().map_start.as_ref().unwrap().trial);
+                p.click("Сохранить");
+                assert_eq!(p.told(), "Игра сохранена");
+                assert!(!p.scene().pause_sheet().lead.contains("проба"));
+            }
+            "android" => p.app.pause().unwrap(),
+            _ => {
+                p.scene().world.clock.day += 1;
+                p.app.advance(17);
+            }
+        }
+        assert!(!p.scene().map_start.as_ref().unwrap().trial, "{how}");
+        p.scene().world.clock.day = 7;
+        if !p.scene().is_paused() {
+            p.press(Action::Close);
+        }
+        p.click("В мастерскую");
+        assert!(p.scene().world.is_workshop());
+        let read = std::fs::read(&copy).unwrap();
+        let saved = mur_glitch_core::world::save::decode(&read).unwrap();
+        assert_eq!(saved.summary().day, 7);
+        p.press(Action::Close);
+        p.click("Играть на этой карте");
+        assert_eq!(p.scene().world.title, "Моя карта 2");
+        assert_eq!(std::fs::read(&copy).unwrap(), read);
+    }
+}
+
+#[test]
+fn another_window_cannot_lose_its_progress_on_save_or_return() {
+    let mut p = playing_map("conflict", Device::Keys);
+    let first = p.app.file.clone();
+    let taken = p.app.worlds.join("s_Моя_карта_2.mgw");
+    std::fs::write(&taken, b"other game").unwrap();
+    std::fs::write(&first, b"another window").unwrap();
+    p.app.quick_save();
+    let second = p.app.file.clone();
+    assert_eq!(p.scene().world.title, "Моя карта 3");
+    assert_eq!(second, p.app.worlds.join("s_Моя_карта_3.mgw"));
+    std::fs::write(&second, b"more progress").unwrap();
+    p.scene().world.clock.day = 9;
+    p.press(Action::Close);
+    p.click("В мастерскую");
+    assert!(p.scene().world.is_workshop());
+    let last = p.app.worlds.join("s_Моя_карта_4.mgw");
+    let saved = mur_glitch_core::world::save::decode(&std::fs::read(last).unwrap()).unwrap();
+    assert_eq!(saved.summary().day, 9);
+    assert_eq!(saved.summary().title, "Моя карта 4");
+    assert_eq!(std::fs::read(first).unwrap(), b"another window");
+    assert_eq!(std::fs::read(taken).unwrap(), b"other game");
+    assert_eq!(std::fs::read(second).unwrap(), b"more progress");
+}
+
+#[test]
+fn a_failed_write_leaves_the_trial_and_the_option_to_try_again() {
+    let mut p = playing_map("write-failure", Device::Touch);
+    let copy = p.app.file.clone();
+    let temp = copy.with_extension("tmp");
+    std::fs::create_dir(&temp).unwrap();
+    p.press(Action::Close);
+    p.click("Сохранить");
+    assert!(p.told().contains("Ошибка записи"));
+    assert!(p.scene().map_start.as_ref().unwrap().trial);
+    p.click("К мирам");
+    assert!(p.app.leaving);
+    std::fs::remove_dir(&temp).unwrap();
+    p.click("Сохранить");
+    assert!(!p.app.leaving);
+    assert!(!p.scene().map_start.as_ref().unwrap().trial);
+    std::fs::create_dir(&temp).unwrap();
+    p.click("В мастерскую");
+    assert!(p.told().contains("Ошибка записи"));
+    assert_eq!(p.app.file, copy);
+    p.click("К мирам");
+    assert!(p.told().contains("ещё раз"));
+    assert!(p.scene().is_paused());
+    std::fs::remove_dir(&temp).unwrap();
+    p.click("В мастерскую");
+    assert!(p.scene().world.is_workshop() && copy.is_file());
+}
+
+#[test]
+fn a_broken_origin_or_replaced_copy_does_not_cost_a_file() {
+    let mut p = playing_map("return-fail", Device::Keys);
+    let source = p.app.worlds.join("s_Мастерская_1.mgw");
+    let original = std::fs::read(&source).unwrap();
+    let copy = p.app.file.clone();
+    p.press(Action::Close);
+    std::fs::write(&source, b"corrupt").unwrap();
+    p.click("В мастерскую");
+    assert!(!p.told().is_empty());
+    assert_eq!(p.app.file, copy);
+    assert!(copy.exists() && p.scene().map_start.as_ref().unwrap().trial);
+    let mut other = Player::start("replacement", Device::Keys);
+    other.app.scene = None;
+    for action in [Action::Atlas, Action::WorkshopClock, Action::Enter] {
+        other.press(action);
+    }
+    assert!(other.scene().world.is_workshop());
+    std::fs::copy(&other.app.file, &source).unwrap();
+    p.click("В мастерскую");
+    assert!(p.told().contains("изменилась"));
+    assert!(copy.exists() && p.scene().map_start.as_ref().unwrap().trial);
+    std::fs::write(&source, &original).unwrap();
+    std::fs::write(&copy, b"from another window").unwrap();
+    p.click("В мастерскую");
+    assert!(p.scene().world.is_workshop());
+    assert_eq!(std::fs::read(&copy).unwrap(), b"from another window");
+}
+
+#[test]
+fn only_the_current_run_knows_the_way_back_to_the_workshop() {
+    let mut p = playing_map("fresh", Device::Keys);
+    let file = p.app.file.clone();
+    p.press(Action::Atlas);
+    p.press(Action::Enter);
+    assert_eq!(p.app.file, file);
+    p.press(Action::Close);
+    assert!(!p
+        .scene()
+        .pause_sheet()
+        .buttons
+        .iter()
+        .any(|b| b.0 == Button::Return));
+    p.app.grant(Some(Wish::Return));
+    assert!(file.is_file());
+    assert!(!p.scene().world.is_workshop());
+}
+
+#[test]
 fn a_lost_setting_is_told_in_the_menu() {
     let mut player = Player::start("lost", Device::Keys);
     player.press(Action::Close);

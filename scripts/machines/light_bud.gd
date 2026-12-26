@@ -552,5 +552,9 @@ func apply_net_state(b: PackedByteArray) -> int:
 	owner_uid = -1 if u == 0xFFFF else u
 	if bloom != was_bloom:
 		_relight()
+		if was_bloom == 0 and grow >= 1.0:
+			Game.light_blooms = maxi(1, Game.light_blooms)   # первый цветок мира уже был: срок роста — обычный
+			if is_instance_valid(Game.star_echo):
+				Game.star_echo.bloomed(self)   # знакомый цвет раскрылся — поёт и у гостя
 	queue_redraw()
 	return o + NET_TAIL
