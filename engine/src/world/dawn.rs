@@ -96,7 +96,8 @@ pub(super) struct Regrowth {
 }
 
 impl GameWorld {
-    pub(super) fn dawn(&mut self) {
+    /// Рассвет. `met` — котик дожил до него на лапах, а не проспал остаток ночи после гибели.
+    pub(super) fn dawn(&mut self, met: bool) {
         self.rainbow.rest();
         let day = self.clock.day;
         self.regrowth = Some(Regrowth {
@@ -108,7 +109,11 @@ impl GameWorld {
         });
         self.sprout_trees(day);
         self.sprout_wheat(day);
-        self.pay_dawn();
+        if met && !self.hero.is_dead() {
+            self.count("nights_survived", 1);
+            self.pay_dawn();
+            self.dawn_gift();
+        }
         self.close_farm_day();
     }
 

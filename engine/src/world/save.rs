@@ -183,6 +183,7 @@ impl GameWorld {
         file.set("noise", hero.noise);
         file.set("fatigue", hero.fatigue);
         file.set("life_day", self.doze.life_day);
+        self.gifts.save(&mut file);
         file.set("inv", list(bag.slots.iter().map(save_stack)));
         file.set("selected", bag.selected as i64);
         file.set("seen", list(bag.seen.iter().map(|item| item.0)));

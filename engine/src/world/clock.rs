@@ -63,6 +63,11 @@ impl Clock {
         PLAY_LIGHT - elapsed(self.time)
     }
 
+    /// Сколько секунд осталось до рассвета (`Game.seconds_to_dawn`).
+    pub fn until_dawn(&self) -> f64 {
+        PLAY_CYCLE - elapsed(self.time)
+    }
+
     /// Днём светят коллекторы и горят без угля огоньки.
     pub fn is_sunny(&self) -> bool {
         self.daylight() >= COLLECTOR_MIN_DAYLIGHT

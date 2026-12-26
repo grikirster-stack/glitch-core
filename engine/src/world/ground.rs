@@ -26,6 +26,7 @@ impl GameWorld {
         self.hero.recover(&self.traits, STEP);
         let alive = !self.hero.is_dead();
         if alive {
+            self.gifts.step();
             self.tire(input.keys.sprint);
         }
         let digs = input.hands.dig || self.paws.progress > 0.;
