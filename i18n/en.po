@@ -29072,7 +29072,7 @@ msgid "Сложено: %s. Больше не влезло — поставь е�
 msgstr "Stored: %s. No more room — place another chest by the board."
 
 #: scripts/world/voyage.gd
-msgid "Сначала открой маршрут в другой биом."
+msgid "Сначала открой маршрут в другой край."
 msgstr "First open a route to another land."
 
 #: scripts/world/voyage.gd
@@ -29204,7 +29204,7 @@ msgid "помоги котикам этого края: заданий %d/%d"
 msgstr "help the kitties of this land: tasks %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "сначала открой биомы по порядку"
+msgid "сначала открой края по порядку"
 msgstr "open the lands in order first"
 
 #: scripts/world/voyage.gd

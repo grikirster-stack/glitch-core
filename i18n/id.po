@@ -29049,7 +29049,7 @@ msgid "Сложено: %s. Больше не влезло — поставь е�
 msgstr "Disimpan: %s. Sudah tak muat — pasang peti lagi di dekat papan."
 
 #: scripts/world/voyage.gd
-msgid "Сначала открой маршрут в другой биом."
+msgid "Сначала открой маршрут в другой край."
 msgstr "Buka dulu rute ke negeri lain."
 
 #: scripts/world/voyage.gd
@@ -29181,7 +29181,7 @@ msgid "помоги котикам этого края: заданий %d/%d"
 msgstr "bantu kucing di negeri ini: tugas %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "сначала открой биомы по порядку"
+msgid "сначала открой края по порядку"
 msgstr "buka dulu negeri-negeri secara berurutan"
 
 #: scripts/world/voyage.gd

@@ -29072,7 +29072,7 @@ msgid "Сложено: %s. Больше не влезло — поставь е�
 msgstr "Konuldu: %s. Daha fazla yer yok — panonun yanına bir sandık daha koy."
 
 #: scripts/world/voyage.gd
-msgid "Сначала открой маршрут в другой биом."
+msgid "Сначала открой маршрут в другой край."
 msgstr "Önce başka bir diyara rota aç."
 
 #: scripts/world/voyage.gd
@@ -29204,7 +29204,7 @@ msgid "помоги котикам этого края: заданий %d/%d"
 msgstr "bu diyarın kedilerine yardım et: görev %d/%d"
 
 #: scripts/world/voyage.gd
-msgid "сначала открой биомы по порядку"
+msgid "сначала открой края по порядку"
 msgstr "önce diyarları sırayla aç"
 
 #: scripts/world/voyage.gd

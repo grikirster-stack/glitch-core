@@ -989,7 +989,7 @@ func locked_reason(b: String) -> String:
 	if Biomes.next_of(_frontier()) == b:
 		return Tr.pack("помоги котикам этого края: заданий %d/%d", [mini(village_done, Biomes.TASKS_TO_OPEN),
 				Biomes.TASKS_TO_OPEN])
-	return Tr.word("сначала открой биомы по порядку")
+	return Tr.word("сначала открой края по порядку")
 
 
 ## Самый дальний открытый биом по цепочке.
@@ -1109,7 +1109,7 @@ func build_rocket(_hero) -> String:
 	if board_cell.x < 0:
 		return "Нужна доска склада."   # i18n: таблица
 	if target_biome() == "":
-		return "Сначала открой маршрут в другой биом."   # i18n: таблица
+		return "Сначала открой маршрут в другой край."   # i18n: таблица
 	if not cargo_ready:
 		return Tr.pack("Груза не хватает: %s.", [cargo_pack()])
 	if rocket_cell.x >= 0:
