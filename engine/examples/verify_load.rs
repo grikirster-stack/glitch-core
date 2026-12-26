@@ -5,7 +5,7 @@ mod look;
 use look::{cell, compare, compare_save, describe, differ, player, relive, trace, tree};
 use mur_glitch_core::{
     catalog::Item, godot::Variant, inventory::Stack, legacy_save::LegacySave, math::Vec2,
-    terrain::WIDTH, world::GameWorld, worldgen::Cell,
+    terrain::WIDTH, world::GameWorld, worldgen::{Cell, PlantKind},
 };
 use std::time::{Duration, Instant};
 
@@ -33,6 +33,7 @@ fn main() {
         let whole = number + RELEASES < cases.len();
         let when = format!("{title}, открыт");
         failures += compare(&when, case, describe(&world));
+        failures += grove(&title, case, &mut world);
         failures += compare_save(&when, tree(case, "save"), &world, whole);
         for (second, expected) in case.list("life").iter().enumerate() {
             for action in expected.list("actions") {
@@ -71,6 +72,37 @@ fn main() {
         "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
         lived / steps
     );
+}
+
+/// Какое растение под лапой, какое ближе к котику и прорастёт ли семечко.
+fn grove(title: &str, case: &Variant, world: &mut GameWorld) -> usize {
+    let (Some(Variant::PackedFloat64Array(aims)), Some(Variant::PackedInt32Array(beds))) =
+        (case.get("aims"), case.get("beds"))
+    else {
+        panic!("в выгрузке нет растений");
+    };
+    let number = |plant: Option<usize>| plant.map_or(-1.0, |plant| plant as f64);
+    let mut wrong = 0;
+    let hero = world.hero.position;
+    for &[x, y, aimed, near] in aims.as_chunks().0 {
+        let at = Vec2::new(x, y);
+        world.hero.position = at;
+        let rust = [world.plant_at(at), world.plant_near()].map(number);
+        if rust != [aimed, near] {
+            wrong += 1;
+            eprintln!("{title}, растения у {x} {y}: {aimed} {near} и {rust:?}");
+        }
+    }
+    world.hero.position = hero;
+    for &[item, x, y, refusal] in beds.as_chunks().0 {
+        let kind = PlantKind::from_seed(Item(item as u16)).expect("это семечко");
+        let rust = world.can_sow(kind, Cell { x, y });
+        if rust.map_or_else(|why| why as i32 + 1, |()| 0) != refusal {
+            wrong += 1;
+            eprintln!("{title}, {kind:?} в {x} {y}: отказ {refusal} и {rust:?}");
+        }
+    }
+    wrong
 }
 
 /// Новая игра в ядре — тот же мир, что игра записала сразу после генерации.

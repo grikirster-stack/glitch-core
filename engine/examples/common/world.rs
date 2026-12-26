@@ -102,14 +102,7 @@ pub fn compare_save(when: &str, mut godot: Variant, world: &GameWorld, whole: bo
     }
     let game = godot.get_mut("game").unwrap();
     // Список плодов другой длины игра не читает, а пустой значит, что все плоды на местах.
-    let counted = game.list("flora").len() == game.list("plants").len();
-    for key in ["plants", "flora"] {
-        // Всходы рассвета: их система ещё не перенесена.
-        if let Some(Variant::Array(plants)) = game.get_mut(key) {
-            plants.truncate(world.plants.len());
-        }
-    }
-    if !counted {
+    if game.list("flora").len() != game.list("plants").len() {
         for tree in [&mut godot, &mut rust] {
             tree.get_mut("game").unwrap().set("flora", Variant::Nil);
         }
@@ -217,6 +210,7 @@ pub fn relive(world: &GameWorld) -> Vec<(&'static str, Variant)> {
         ("buildings", buildings),
         ("rays", rays(world)),
         ("explored", bytes(&world.explored)),
+        ("plants", lines(&world.plants, plant)),
     ]
 }
 
@@ -561,7 +555,7 @@ fn plant(plant: &Plant) -> String {
         PlantKind::Boletus => "boletus",
     };
     format!(
-        "{kind} {}, {} {}, {}, dna {} «{}», fruit {}, {}",
+        "{kind} {}, {} {}, {}, dna {} «{}», fruit {} {}, {}, {} {}",
         cell(plant.ground),
         plant.anchor,
         plant.alive,
@@ -569,7 +563,10 @@ fn plant(plant: &Plant) -> String {
         plant.dna,
         plant.by,
         plant.fruit,
-        cell(plant.landing.unwrap_or(Cell { x: -1, y: -1 }))
+        bits(plant.ripe.into()),
+        cell(plant.landing.unwrap_or(Cell { x: -1, y: -1 })),
+        point(plant.root),
+        plant.floats()
     )
 }
 

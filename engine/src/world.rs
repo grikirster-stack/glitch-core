@@ -6,6 +6,9 @@
 
 mod building;
 mod clock;
+mod cow;
+mod dawn;
+mod garden;
 mod plant;
 mod power;
 mod refit;
@@ -14,10 +17,12 @@ pub mod save;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
-pub use plant::{Plant, GROWN, WILD};
+pub use garden::{Barren, Picked, Sower, Tended};
+pub use plant::{Plant, Stage, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
 
+use dawn::{Ores, Regrowth};
 use save::save_stack;
 
 use crate::{
@@ -40,7 +45,7 @@ use crate::{
     rng::Rng,
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
-    worldgen::{yard, Cell, Place, Terminal, World},
+    worldgen::{yard, Cell, Place, PlantKind, Terminal, World},
 };
 use alloc::{boxed::Box, collections::BTreeSet, string::String, vec, vec::Vec};
 
@@ -159,13 +164,24 @@ pub struct GameWorld {
     pub lights: Lights,
     beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
+    /// Растение, которое сейчас рубят, и сколько секунд ушло.
+    chopping: Option<(usize, f64)>,
+    /// Сколько раз котик дорубил растение: пока ни разу, игра подсказывает как.
+    chopped: i64,
+    /// Кто сажает.
+    pub sower: Sower,
+    /// Что на последнем шаге срубили или посадили.
+    pub tended: Option<Tended>,
+    ores: Ores,
+    /// Рассвет ещё возвращает руду.
+    regrowth: Option<Regrowth>,
     /// Вещи на земле. Мешки погибших и то, что ждёт другого игрока, — в `loot`.
     pub drops: Drops,
     pub loot: Vec<Loot>,
     pub hero: Hero,
     pub traits: Traits,
     pub paws: Paws,
-    /// Почему на последнем шаге постройка не встала, не повернулась или не далась в лапы.
+    /// Почему на последнем шаге постройка или растение не дались в лапы.
     pub denied: Option<Denial>,
     /// Постройка, которую на последнем шаге забрали.
     pub taken: Option<Taken>,
@@ -186,6 +202,7 @@ impl GameWorld {
     /// Новая игра: мир только что построен, рассвет первого дня, рюкзак пуст.
     pub fn new(seed: i64, biome: Biome, player: Player) -> Self {
         let mut land = World::generate(seed, biome);
+        let ores = Ores::count(&land.tiles);
         let cells = Cells::new(&Catalog::new(biome), core::mem::take(&mut land.tiles));
         let machines = core::mem::take(&mut land.machines);
         let clock = Clock {
@@ -194,6 +211,7 @@ impl GameWorld {
             ..Clock::default()
         };
         let mut world = Self::found(land, cells, clock, building::records(machines), player);
+        world.ores = ores;
         world.receive_light();
         world.settle_beams();
         world
@@ -232,8 +250,10 @@ impl GameWorld {
         let cells = restore_cells(&Catalog::new(biome), &mut file);
         records.extend(refit::core_records(&cells));
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
+        let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
         world.title = summary.title;
+        world.ores = ores;
         world.restore_land(&file);
         world.refit(&file);
         world.backs = restore_backs(&file);
@@ -253,6 +273,9 @@ impl GameWorld {
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
         read_bag(hero, &mut world.bag);
+        // До этого счёта игра судила по бревну в рюкзаке.
+        let once = world.bag.seen.contains(Item::LOG);
+        world.chopped = hero.int("chopped", once.into());
         if summary.creative {
             // В мастерской вещей сколько угодно, рюкзак открыт весь.
             world.bag.set_open(Inventory::SIZE);
@@ -306,6 +329,12 @@ impl GameWorld {
             walls: land.surface,
             explored: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
             plants: wild.into_iter().map(Plant::wild).collect(),
+            chopping: None,
+            chopped: 0,
+            sower: Sower::default(),
+            tended: None,
+            ores: Ores::default(),
+            regrowth: None,
             drops: Drops::new(land.seed),
             rng: Rng::new(land.seed ^ clock.seconds.to_bits() as i64),
             loot: Vec::new(),
@@ -400,18 +429,22 @@ impl GameWorld {
     /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему,
     /// потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
-        self.with_land(|land, hero, bag, paws, traits| {
+        (self.denied, self.taken, self.tended) = (None, None, None);
+        self.with_land(|land, hero, _, _, traits| {
             hero.step(&land.space(), land.built, traits, input.keys, STEP);
-            if hero.is_dead() {
-                paws.release();
-            } else {
-                paws.step(land, hero, bag, traits, input.hands, STEP);
-            }
         });
         let lying = self.drops.list.len();
-        self.scatter();
-        self.denied = self.build_by_hand().err();
-        self.taken = None;
+        if !self.chop_by_hand(input.hands) {
+            self.with_land(|land, hero, bag, paws, traits| {
+                if hero.is_dead() {
+                    paws.release();
+                } else {
+                    paws.step(land, hero, bag, traits, input.hands, STEP);
+                }
+            });
+            self.scatter();
+            self.denied = self.use_held().err();
+        }
         let held = core::mem::replace(&mut self.taking, input.take);
         if input.take && !held {
             self.take_from(input.hands.at);
@@ -441,15 +474,22 @@ impl GameWorld {
         }
     }
 
-    /// Лапы нажали на постройку, которая крутится, или держат ту, что пора поставить.
-    fn build_by_hand(&mut self) -> Result<(), Denial> {
+    /// Лапы нажали на постройку, которая крутится, или держат постройку либо семечко.
+    fn use_held(&mut self) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
                 Event::Turned { cell: (x, y) } => {
                     let building = self.building_at(Cell { x, y });
                     return building.map_or(Ok(()), |i| self.turn(i));
                 }
-                Event::Foreign { cell: (x, y), .. } => return self.build_held(Cell { x, y }),
+                Event::Foreign { cell: (x, y), item } => {
+                    let cell = Cell { x, y };
+                    return if PlantKind::from_seed(item).is_some() {
+                        self.sow_held(cell)
+                    } else {
+                        self.build_held(cell)
+                    };
+                }
                 _ => {}
             }
         }
@@ -506,7 +546,7 @@ impl GameWorld {
     }
 
     /// Один шаг мира без игрока, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода,
-    /// часы, постройки.
+    /// часы, растения, постройки.
     pub fn step(&mut self) {
         if self.door_wait > 0.0 {
             self.door_wait -= STEP;
@@ -518,7 +558,11 @@ impl GameWorld {
         self.settle_beams();
         self.cells.step();
         self.notice();
-        self.clock.step();
+        if self.clock.step() {
+            self.dawn();
+        }
+        self.tend_plants();
+        self.regrow_ores();
         self.work();
     }
 
