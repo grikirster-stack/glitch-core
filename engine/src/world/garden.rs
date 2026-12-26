@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     catalog::{
-        balance::{SQUIRREL_GIFT, SQUIRREL_REST},
+        balance::{CREATIVE_CHOP, SQUIRREL_GIFT, SQUIRREL_REST},
         Item,
     },
     dna, hash,
@@ -139,8 +139,12 @@ impl GameWorld {
         self.hero.make_noise(CHOP_NOISE);
         let same = before.filter(|&(other, _)| other == number);
         let spent = same.map_or(0.0, |(_, spent)| spent) + STEP;
+        let workshop = self.is_workshop();
         let plant = &mut self.plants[number];
-        let need = plant.kind.breed().chop;
+        let mut need = plant.kind.breed().chop;
+        if workshop {
+            need = need.min(CREATIVE_CHOP);
+        }
         let struck = spent % STRIKE < STEP;
         if struck {
             plant.shake = SWAY;
@@ -285,7 +289,7 @@ impl GameWorld {
         }
         let by = self.sower.nick.clone();
         self.sprout(kind, cell, mix, &by);
-        self.bag.spend_held();
+        self.spend_placed();
         let plant = self.plants.len() - 1;
         self.tended = Some(Tended::Sown { plant });
         self.hear(Sound::Place, -10.0, 1.4);

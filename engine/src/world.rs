@@ -17,6 +17,7 @@ pub mod explore;
 mod farm;
 mod folk;
 mod garden;
+mod gift;
 mod grave;
 mod ground;
 mod hear;
@@ -52,6 +53,7 @@ pub use farm::{
 };
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
 pub use hear::Ear;
@@ -313,6 +315,11 @@ pub struct GameWorld {
     pub drops: Drops,
     pub loot: Vec<Loot>,
     pub hero: Hero,
+    /// Навыки игрока и подарки рассвета. Всё, что они меняют в котике, — в `traits`.
+    pub skills: Skills,
+    pub gifts: Gifts,
+    /// Что с подарками случилось на последнем шаге.
+    pub gift_news: Vec<GiftNews>,
     pub traits: Traits,
     /// Комната, в которой котик в гостях.
     room: Option<Room>,
@@ -446,9 +453,10 @@ impl GameWorld {
             }
         }
         let hero = rest.get("player").unwrap_or(&Variant::Nil);
+        world.gifts = Gifts::read(hero);
         world.traits = Traits {
             auto_step: player.auto_step,
-            ..Traits::of(player.skills, Perks(hero.int("perks", 0)))
+            ..Traits::of(player.skills, world.gifts.worn)
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
         world.hero.safe = summary.creative;
@@ -548,6 +556,9 @@ impl GameWorld {
             graves: Vec::new(),
             grave_watch: None,
             hero,
+            skills: player.skills,
+            gifts: Gifts::default(),
+            gift_news: Vec::new(),
             traits,
             room: None,
             handled: None,
@@ -657,6 +668,7 @@ impl GameWorld {
         self.bests.clear();
         self.rainbow.events.clear();
         self.voyage.events.clear();
+        self.gift_news.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
@@ -789,6 +801,14 @@ impl GameWorld {
         None
     }
 
+    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`).
+    /// Еда, ремонт и заправка тратят свой запас даже в мастерской.
+    fn spend_placed(&mut self) {
+        if !self.is_workshop() {
+            self.bag.spend_held();
+        }
+    }
+
     /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.
     fn with_land<T>(
         &mut self,
@@ -796,6 +816,7 @@ impl GameWorld {
     ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let mut land = Land {
+            workshop: self.is_workshop(),
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.backs,
@@ -817,6 +838,7 @@ impl GameWorld {
         self.omens.clear();
         self.rainbow.events.clear();
         self.voyage.events.clear();
+        self.gift_news.clear();
         self.live();
     }
 
@@ -839,7 +861,7 @@ impl GameWorld {
         self.cells.step();
         self.notice();
         if self.clock.step() {
-            self.dawn();
+            self.dawn(true);
         }
         self.wake_cat();
         self.call_ninjas();

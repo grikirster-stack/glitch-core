@@ -1,5 +1,6 @@
 //! Пауза: мир стоит, поверх него меню (scripts/ui/pause_menu.gd). Отсюда смотрят, что нажимать,
 //! переставляют клавиши, меняют настройки и уходят к мирам.
+mod cards;
 mod help;
 #[cfg(test)]
 mod tests;
@@ -15,10 +16,14 @@ use crate::{
     screen::{Device, STAGE},
     text::{self, wrap},
 };
+use cards::Card;
+pub(in crate::scene) use cards::Surprise;
 use mur_glitch_core::{
     godot::Variant,
     keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
+    skills::{Perk, Skill},
+    world::STEP,
 };
 
 /// О чём меню просит игру: до файлов и других экранов оно само не достаёт.
@@ -29,13 +34,13 @@ pub(crate) enum Wish {
     Leave,
     /// Закрыть программу.
     Quit,
-    /// Запомнить настройку, поле раздела `access`.
-    Set(&'static str, Variant),
+    /// Запомнить в профиле игрока: раздел, поле и значение.
+    Set(&'static str, &'static str, Variant),
 }
 
 /// Действия, которые переставляют: обычная клавиша и название (`KeyMap.NAMES`). У остальных ещё
 /// нет своих систем.
-const ACTIONS: [(u8, &str); 11] = [
+const ACTIONS: [(u8, &str); 13] = [
     (b'A', "Идти влево"),
     (b'D', "Идти вправо"),
     (b'W', "Вверх: прыжок, лиана"),
@@ -46,6 +51,8 @@ const ACTIONS: [(u8, &str); 11] = [
     (b'X', "Забрать постройку"),
     (b'Q', "Импульс"),
     (b'I', "Рюкзак"),
+    (b'K', "Навыки котика"),
+    (b'P', "Подарок рассвета"),
     (b'T', "Часы мастерской"),
 ];
 const LEAD: &str = "Нажми на клавишу действия, потом — новую. Esc — передумать.";
@@ -59,6 +66,10 @@ enum Page {
     /// Справка. На телефоне она в два листа.
     Help(usize),
     Keys,
+    /// Навыки за рыбки. На телефоне они в два листа.
+    Skills(usize),
+    /// Подарок рассвета.
+    Gift,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -75,11 +86,19 @@ enum Button {
     Key(usize),
     /// Все клавиши — как было.
     Usual,
+    Learn(Skill),
+    Take(Perk),
+    /// Карточка, на которую только смотрят.
+    Nothing,
 }
 
 #[derive(Default)]
 pub(in crate::scene) struct Pause {
     page: Page,
+    /// Страницу открыли прямо из мира, и «Назад» ведёт туда же, а не в меню.
+    direct: bool,
+    /// Столько секунд страница, которая открылась сама, не слушает нажатий: они были игре.
+    guard: f64,
     /// Действие, для которого ждём новую клавишу.
     waits: Option<usize>,
     /// Ответ на последнее нажатие и хорош ли он. Он встаёт на место строки под названием.
@@ -93,6 +112,8 @@ struct Sizes {
     wide: i32,
     tall: i32,
     gap: i32,
+    /// Высота карточки навыка или подарка.
+    card: i32,
     /// Букв в столбцах справки, просвет между ними и между строками.
     letters: [usize; 2],
     space: (i32, i32),
@@ -103,6 +124,7 @@ static DESK: Sizes = Sizes {
     wide: 220,
     tall: 26,
     gap: 6,
+    card: 46,
     letters: [20, 45],
     space: (14, 0),
 };
@@ -112,6 +134,7 @@ static THUMBS: Sizes = Sizes {
     wide: 340,
     tall: 46,
     gap: 12,
+    card: 50,
     letters: [18, 34],
     space: (8, 5),
 };
@@ -134,6 +157,14 @@ struct Sheet {
     buttons: Vec<(Button, Area, String)>,
     /// Надписи: где, что и клавиша ли это.
     words: Vec<((i32, i32), String, bool)>,
+    cards: Vec<(Area, Card)>,
+    /// Строки посередине окна.
+    notes: Vec<(Area, String)>,
+}
+
+/// Просьба запомнить настройку: все они в разделе `access`.
+fn set(key: &'static str, value: Variant) -> Option<Wish> {
+    Some(Wish::Set("access", key, value))
 }
 
 impl Sizes {
@@ -177,8 +208,9 @@ impl Scene {
         }
         match pause.page {
             Page::Menu => self.resume(),
+            _ if pause.direct => self.resume(),
             Page::Keys => self.turn_pause(Page::Help(0)),
-            Page::Settings | Page::Help(_) => self.turn_pause(Page::Menu),
+            _ => self.turn_pause(Page::Menu),
         }
     }
 
@@ -189,8 +221,11 @@ impl Scene {
     }
 
     fn turn_pause(&mut self, page: Page) {
+        let direct = self.pause.as_ref().is_some_and(|pause| pause.direct);
+        self.see_gift(page);
         self.pause = Some(Pause {
             page,
+            direct,
             ..Pause::default()
         });
         if self.window.steered {
@@ -209,7 +244,8 @@ impl Scene {
     /// Рамка на шаг. Из меню она никуда не уходит.
     pub(super) fn steer_pause(&mut self, way: (i32, i32)) {
         let at = self.cursor();
-        let places = self.pause_sheet().buttons;
+        let mut places = self.pause_sheet().buttons;
+        places.retain(|(button, ..)| *button != Button::Nothing);
         let places = places.into_iter().map(|(_, area, _)| (area, area));
         let places: Vec<_> = places.collect();
         let now = places.iter().find(|(area, _)| area.holds(at));
@@ -228,6 +264,9 @@ impl Scene {
         let at = self.cursor();
         let buttons = self.pause_sheet().buttons;
         let button = buttons.into_iter().find(|(_, area, _)| area.holds(at))?.0;
+        if button == Button::Nothing || self.pause.as_ref()?.guard > 0. {
+            return None;
+        }
         self.chirp(1.2);
         let pause = self.pause.as_mut()?;
         pause.waits = match button {
@@ -252,24 +291,33 @@ impl Scene {
             Button::Quit => return Some(Wish::Quit),
             Button::Sound => {
                 let next = self.sound.checked_sub(1).unwrap_or(3);
-                return Some(Wish::Set("sound", Variant::Int(next.into())));
+                return set("sound", Variant::Int(next.into()));
             }
             Button::Fatigue => {
                 let tires = !self.world.tires;
-                return Some(Wish::Set("fatigue", Variant::Bool(tires)));
+                return set("fatigue", Variant::Bool(tires));
             }
             Button::Marks => {
                 let marks = !self.color_marks;
-                return Some(Wish::Set("color_marks", Variant::Bool(marks)));
+                return set("color_marks", Variant::Bool(marks));
             }
             Button::Steps => {
                 let steps = !self.world.traits.auto_step;
-                return Some(Wish::Set("auto_step", Variant::Bool(steps)));
+                return set("auto_step", Variant::Bool(steps));
             }
-            Button::Usual => return Some(Wish::Set("keys", Keymap::default().save())),
-            Button::Key(_) => (),
+            Button::Usual => return set("keys", Keymap::default().save()),
+            Button::Learn(skill) => return self.learn(skill),
+            Button::Take(perk) => self.take_gift(perk),
+            Button::Key(_) | Button::Nothing => (),
         }
         None
+    }
+
+    /// Мир под меню стоит, а время идёт: страница, которая открылась сама, скоро станет слушаться.
+    pub(in crate::scene) fn wait_pause(&mut self) {
+        if let Some(pause) = &mut self.pause {
+            pause.guard -= STEP;
+        }
     }
 
     /// Ждёт ли экран «Клавиши» новую клавишу.
@@ -304,7 +352,7 @@ impl Scene {
             None => format!("«{name}» — {}.", place(usual)),
         };
         pause.told = (words, true);
-        Some(Wish::Set("keys", keys.save()))
+        set("keys", keys.save())
     }
 
     /// Сказать то, что нельзя пропустить: ленту за меню не видно.
@@ -335,6 +383,8 @@ impl Scene {
             Page::Settings => self.lay_settings(),
             Page::Help(sheet) => self.lay_help(sheet),
             Page::Keys => self.lay_keys(pause),
+            Page::Skills(sheet) => self.lay_skills(sheet),
+            Page::Gift => self.lay_gift(),
         }
     }
 
@@ -360,13 +410,33 @@ impl Scene {
         (Area(x, y, wide, tall), y + head)
     }
 
-    /// Кнопки столбиком.
-    fn stack(&self, title: &'static str, lead: &str, list: Vec<(Button, String)>) -> Sheet {
+    /// Кнопки столбиком, а с `half` — в два столбца такой ширины. Нечётная первая занимает ряд.
+    fn stack(
+        &self,
+        title: &'static str,
+        lead: &str,
+        list: Vec<(Button, String)>,
+        half: Option<i32>,
+    ) -> Sheet {
         let sizes = self.sizes();
-        let step = sizes.tall + sizes.gap;
-        let (frame, top) = self.lay((sizes.wide, step * list.len() as i32 - sizes.gap));
-        let x = (STAGE.size.0 - sizes.wide) / 2;
-        let place = |i: i32| Area(x, top + i * step, sizes.wide, sizes.tall);
+        let (across, down) = (
+            half.unwrap_or(sizes.wide) + sizes.gap,
+            sizes.tall + sizes.gap,
+        );
+        let columns = if half.is_some() { 2 } else { 1 };
+        let spare = list.len() as i32 % columns;
+        let rows = (list.len() as i32 + spare) / columns;
+        let full = columns * across - sizes.gap;
+        let (frame, top) = self.lay((full, rows * down - sizes.gap));
+        let left = (STAGE.size.0 - full) / 2;
+        let place = |i: i32| {
+            let (at, wide) = match i {
+                0 => (0, (1 + spare) * across - sizes.gap),
+                _ => (i + spare, across - sizes.gap),
+            };
+            let (x, y) = (left + at % columns * across, top + at / columns * down);
+            Area(x, y, wide, sizes.tall)
+        };
         let buttons = (0..).zip(list);
         let buttons = buttons.map(|(i, (button, words))| (button, place(i), words));
         Sheet {
@@ -379,16 +449,33 @@ impl Scene {
     }
 
     fn lay_menu(&self) -> Sheet {
-        let mut list = vec![
-            (Button::Resume, "Продолжить".into()),
-            (Button::Turn(Page::Help(0)), "Управление".into()),
-            (Button::Turn(Page::Settings), "Настройки".into()),
-            (Button::Leave, "К мирам".into()),
-        ];
+        let mut list = vec![(Button::Resume, "Продолжить".into())];
+        if self.has_gift_page() {
+            let waits = self.world.gifts.waits;
+            let words = if waits {
+                "Подарок рассвета!"
+            } else {
+                "Подарки рассвета"
+            };
+            list.push((Button::Turn(Page::Gift), words.into()));
+        }
+        list.push((Button::Turn(Page::Help(0)), "Управление".into()));
+        list.push((Button::Turn(Page::Settings), "Настройки".into()));
+        if let Some(fish) = self.world.purse.fish {
+            let name = if self.phone {
+                "Навыки"
+            } else {
+                "Навыки котика"
+            };
+            let words = format!("{name} (рыбок: {fish})");
+            list.push((Button::Turn(Page::Skills(0)), words));
+        }
+        list.push((Button::Leave, "К мирам".into()));
         if !self.phone {
             list.push((Button::Quit, "Выход из игры".into()));
         }
-        self.stack("Пауза", "Мир ждёт тебя", list)
+        let half = self.phone.then_some(300);
+        self.stack("Пауза", "Мир ждёт тебя", list, half)
     }
 
     fn lay_settings(&self) -> Sheet {
@@ -411,7 +498,7 @@ impl Scene {
             list.push((Button::Steps, format!("Ступеньки: {how}")));
         }
         list.push((Button::Turn(Page::Menu), "Назад".into()));
-        self.stack("Настройки", "Запоминается сразу", list)
+        self.stack("Настройки", "Запоминается сразу", list, None)
     }
 
     /// Ряд кнопок внизу окна.
@@ -506,23 +593,33 @@ impl Scene {
             lead: lead.into(),
             buttons: self.foot(frame, list),
             words,
+            ..Sheet::default()
         }
     }
 
     /// Экран «Клавиши»: действия в два столбца, у каждого — его клавиша.
     fn lay_keys(&self, pause: &Pause) -> Sheet {
         let sizes = self.sizes();
-        // Последняя клавиша управляет временем только в мастерской.
-        let actions = &ACTIONS[..ACTIONS.len() - usize::from(!self.world.is_workshop())];
+        // В мастерской нет ни рыбок, ни подарков, а в игре время идёт само.
+        let workshop = self.world.is_workshop();
+        let works = |key: u8| match key {
+            b'K' | b'P' => !workshop,
+            b'T' => workshop,
+            _ => true,
+        };
+        let actions: Vec<_> = (0..ACTIONS.len())
+            .filter(|&i| works(ACTIONS[i].0))
+            .collect();
         let half = actions.len().div_ceil(2);
         let column = 220;
         let high = half as i32 * KEY_ROW + sizes.gap + sizes.tall;
         let (frame, top) = self.lay((2 * column + SIDE, high));
         let mut buttons = Vec::new();
         let mut words = Vec::new();
-        for (i, &(usual, name)) in actions.iter().enumerate() {
-            let x = frame.0 + SIDE + (i / half) as i32 * (column + SIDE);
-            let y = top + (i % half) as i32 * KEY_ROW;
+        for (place, i) in actions.into_iter().enumerate() {
+            let (usual, name) = ACTIONS[i];
+            let x = frame.0 + SIDE + (place / half) as i32 * (column + SIDE);
+            let y = top + (place % half) as i32 * KEY_ROW;
             words.push(((x, y + (KEY.1 - 7) / 2), name.into(), false));
             let key = if pause.waits == Some(i) {
                 "…"
@@ -543,6 +640,7 @@ impl Scene {
             lead: LEAD.into(),
             buttons,
             words,
+            ..Sheet::default()
         }
     }
 
@@ -568,24 +666,35 @@ impl Scene {
             (_, false) => (told, WARN),
         };
         let under = Area(x, y + 12 + 7 * size + 8, wide, 7 * sizes.big);
-        canvas.centred(under, sizes.big, words, color);
+        // Длинный ответ крупно не влезет.
+        let fits = text::width(words, sizes.big) < wide - SIDE;
+        canvas.centred(under, if fits { sizes.big } else { 1 }, words, color);
         for ((x, y), words, bright) in &sheet.words {
             canvas.label(*x, *y, sizes.big, words, if *bright { CAP } else { TEXT });
         }
         for (button, area, words) in &sheet.buttons {
-            let waits = matches!(button, Button::Key(i) if pause.waits == Some(*i));
-            self.draw_pause_button(canvas, *area, words, waits);
+            self.draw_pause_button(canvas, *button, *area, words);
+        }
+        for (area, card) in &sheet.cards {
+            self.draw_card(canvas, *area, card);
+        }
+        for (area, words) in &sheet.notes {
+            canvas.centred(*area, sizes.big, words, DIM);
         }
     }
 
-    fn draw_pause_button(&self, canvas: &mut Canvas, area: Area, words: &str, waits: bool) {
+    fn draw_pause_button(&self, canvas: &mut Canvas, button: Button, area: Area, words: &str) {
         let Area(x, y, wide, tall) = area;
-        let hot = self.is_hot() && area.holds(self.cursor());
+        let waits = self.pause.as_ref().and_then(|pause| pause.waits);
+        let waits = matches!(button, Button::Key(i) if waits == Some(i));
+        let gift = button == Button::Turn(Page::Gift) && self.world.gifts.waits;
+        let hot = button != Button::Nothing && self.is_hot() && area.holds(self.cursor());
         let paper = if waits { 0x5c4419 } else { 0x1c2e3d };
         let paper = blend(paper, 0xffffff, if hot { 24 } else { 0 });
         canvas.rect(x, y, wide, tall, paper);
         canvas.border(x, y, wide, tall, blend(paper, EDGE, 160));
-        canvas.centred(area, self.sizes().big, words, TEXT);
+        let ink = if gift { cards::GIFT } else { TEXT };
+        canvas.centred(area, self.sizes().big, words, ink);
         if hot && self.window.steered {
             canvas.steered(area);
         }

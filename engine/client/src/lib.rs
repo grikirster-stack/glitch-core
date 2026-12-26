@@ -74,6 +74,9 @@ pub enum Action {
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
+    /// Клавиши K и P: навыки котика и подарок рассвета.
+    Skills,
+    Gift,
     /// Клавиша T меняет время суток в мастерской.
     WorkshopClock,
     /// Кнопка в атласе телефона: принять файл мира.
@@ -467,9 +470,14 @@ impl App {
             None => (),
             Some(Wish::Leave) => self.leave(),
             Some(Wish::Quit) => self.quitting = true,
-            Some(Wish::Set(key, value)) => {
-                let written = worlds::set(&self.worlds, "access", key, value);
-                self.profile = worlds::profile(&self.worlds, self.saves.as_deref());
+            Some(Wish::Set(section, key, value)) => {
+                let written = worlds::set(&self.worlds, section, key, value);
+                // Кошелёк открытого мира посчитан от прежних рыбок профиля.
+                let profile = worlds::profile(&self.worlds, self.saves.as_deref());
+                let before = std::mem::replace(&mut self.profile, profile);
+                (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
+                // Рыбок за навык возьмём, только когда он уже записан.
+                self.keep_purse();
                 self.voice.set_level(self.profile.sound);
                 if let Some(scene) = &mut self.scene {
                     scene.obey(&self.profile);
@@ -643,6 +651,8 @@ impl App {
             | Action::Bag
             | Action::Close
             | Action::Pulse
+            | Action::Skills
+            | Action::Gift
             | Action::WorkshopClock
             | Action::File
             | Action::Enter => (),
@@ -869,6 +879,10 @@ impl App {
             None if !in_view => {
                 self.touches.insert(id, Touch::Blocked);
             }
+            None if scene.on_gifts(at) => {
+                self.touches.insert(id, Touch::Blocked);
+                scene.choose(Action::Gift);
+            }
             None if scene.on_workshop_clock(at) => {
                 if id != SECOND {
                     scene.choose(Action::WorkshopClock);
@@ -998,7 +1012,7 @@ impl App {
         self.remainder += elapsed_ms.min(250) * 60;
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
-            let seen = scene.discovery.seen;
+            let (seen, busy) = (scene.discovery.seen, scene.has_window());
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
                 let mut press = self.press();
@@ -1010,6 +1024,14 @@ impl App {
                 self.controller.step();
             }
             scene.settle();
+            if scene.has_window() && !busy {
+                // Кнопку мыши держали ещё в мире: окну она не щелчок.
+                for touch in self.touches.values_mut() {
+                    if *touch == Touch::Field {
+                        *touch = Touch::Blocked;
+                    }
+                }
+            }
             self.voice
                 .listen(scene.middle(), f64::from(self.frame.size.0));
             let hums = if scene.is_paused() {

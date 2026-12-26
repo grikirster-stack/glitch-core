@@ -464,8 +464,10 @@ fn old_land_waits_and_everything_on_the_cat_flies() {
     let mut world = ready_rocket();
     let (home, seconds) = (world.land.seed, world.clock.seconds);
     give(&mut world, Item::LAMP, 3);
+    world.gifts.waits = true;
     world.set_tile(HOME + 20, FLOOR - 3, Tile::STEEL.0);
     fly(&mut world);
+    assert!(world.gifts.waits, "подарок рассвета ждёт котика, а не край");
     assert_eq!(world.land.biome, Biome::Snow);
     assert_ne!(world.land.seed, home);
     assert_eq!(world.bag.count_of(Item::LAMP), 3);

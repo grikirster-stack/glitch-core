@@ -124,13 +124,17 @@ impl Scene {
     pub(super) fn hear_crew(&mut self) {
         let mut news = std::mem::take(&mut self.world.said);
         let purse = &self.world.purse;
-        if let (1.., Some(fish)) = (purse.earned, purse.fish) {
+        let earned = purse.earned > 0;
+        if let (true, Some(fish)) = (earned, purse.fish) {
             let earned = words::fishes(purse.earned as i32);
             news.push(format!("+{earned} — всего {fish}"));
         }
         for words in news {
             self.touched = true;
             self.announce(words);
+        }
+        if earned {
+            self.hint_skill();
         }
     }
 

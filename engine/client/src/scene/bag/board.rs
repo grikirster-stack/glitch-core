@@ -41,8 +41,8 @@ const NOTE: u32 = 0xffd98c;
 /// Ценник, он же после первого нажатия, и рыбка на нём.
 const PRICE: u32 = 0x2f5a66;
 const SURE: u32 = 0x33804a;
-const GOLD: u32 = 0xffb859;
-const FISH: [u8; 5] = [0b0111001, 0b1111111, 0b1111110, 0b1111111, 0b0111001];
+pub(super) const GOLD: u32 = 0xffb859;
+pub(super) const FISH: [u8; 5] = [0b0111001, 0b1111111, 0b1111110, 0b1111111, 0b0111001];
 
 /// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
 struct Sheet {

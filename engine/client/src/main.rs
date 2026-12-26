@@ -85,6 +85,8 @@ impl Client {
             b'T' => Action::WorkshopClock,
             b'X' => Action::Take,
             b'I' | b'\t' => Action::Bag,
+            b'K' => Action::Skills,
+            b'P' => Action::Gift,
             0x1b => Action::Close,
             b'Q' => Action::Place,
             b'S' => Action::Save,

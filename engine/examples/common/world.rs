@@ -400,20 +400,14 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
-/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, подарки рассвета. Список
-/// шлюзов не читает и сама игра.
-const WAITING: [&str; 11] = [
+/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость. Список шлюзов не читает
+/// и сама игра.
+const WAITING: [&str; 5] = [
     ".game.stats_mined",
     ".game.stats_ore",
     ".game.objective_stage",
-    ".game.nights_survived",
     ".player.fatigue",
     ".world.airlocks",
-    ".player.gift",
-    ".player.gift_dawns",
-    ".player.gift_clock",
-    ".player.gift_at",
-    ".player.perk_until",
 ];
 /// То же у построек: счётчики маяка, которые никто не читает.
 const MACHINES: [&str; 2] = [".heals", ".revealed"];

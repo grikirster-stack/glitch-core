@@ -10,7 +10,6 @@ use crate::{
     legacy_save::LegacySave,
     math::floor,
     night::Night,
-    skills::Skills,
     sound::Sound,
     terrain::{Biome, WIDTH},
     world::{save, Player},
@@ -181,7 +180,7 @@ impl GameWorld {
         parks.set(self.land.biome.id(), save::encode(&self.save()));
         let player = Player {
             hotbar: self.bag.hotbar(),
-            skills: Skills::default(),
+            skills: self.skills,
             auto_step: self.traits.auto_step,
         };
         let file = parks.get(to.id()).and_then(Variant::as_bytes);
@@ -222,6 +221,7 @@ impl GameWorld {
         self.clock = old.clock;
         self.title = core::mem::take(&mut old.title);
         (self.hero, self.traits, self.tires) = (old.hero, old.traits, old.tires);
+        (self.skills, self.gifts) = (old.skills, core::mem::take(&mut old.gifts));
         (self.doze, self.chopped) = (old.doze, old.chopped);
         core::mem::swap(&mut self.bag, &mut old.bag);
         self.sower = core::mem::take(&mut old.sower);
