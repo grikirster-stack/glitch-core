@@ -135,6 +135,8 @@ fn share_bites(world: &mut GameWorld, saved: &[f64], cast: &mut BTreeSet<Cell>) 
                     }
                     6
                 }
+                // Сколько человек в очереди, записано перед ними.
+                Job::Stall(_) => 5 + 4 * saved[from + 4] as usize,
                 _ => 3,
             },
             _ => 0,
@@ -185,11 +187,23 @@ pub fn meet_workers(
                     };
                     row.extend([cast, left, rod.splash]);
                 }
+                if let Job::Stall(stall) = &place.job {
+                    row.extend([f64::from(stall.trade as u8), stall.queue.len() as f64]);
+                    row.extend(stall.guests().flat_map(|(guest, spot)| {
+                        let seen = u8::from(spot.is_shown) + 2 * u8::from(spot.is_smoke);
+                        [
+                            f64::from(guest.step as u8) * 100.0 + f64::from(guest.who),
+                            guest.patience,
+                            spot.at.x() * 4096.0 + spot.at.y(),
+                            seen.into(),
+                        ]
+                    }));
+                }
                 row
             }
             _ => continue,
         };
-        let (godot, rest) = saved.split_at(rust.len());
+        let (godot, rest) = saved.split_at(rust.len().min(saved.len()));
         *saved = rest;
         if godot != rust {
             let kind = building.kind;
@@ -206,14 +220,14 @@ pub fn meet_workers(
 
 /// Числа работника словами.
 fn worker(numbers: &[f64]) -> String {
-    let &[code, timer, at, ref rod @ ..] = numbers else {
+    let &[code, timer, at, ref own @ ..] = numbers else {
         return format!("{numbers:?}");
     };
     let bits = |from: u32, count: u32| code as u32 >> from & ((1 << count) - 1);
     let (x, y) = ((at / 4096.0).round(), at - (at / 4096.0).round() * 4096.0);
     format!(
         "дело {} причина {}, лицом {} идёт {} дым {} лезет {}, сердечко {}, приказ {}, имя {} \
-         звёзд {}, таймер {timer}, ноги {x} {y}, поплавок {rod:?}",
+         звёзд {}, таймер {timer}, ноги {x} {y}, поплавок или очередь {own:?}",
         bits(0, 3),
         bits(3, 4),
         bits(7, 1),
@@ -286,6 +300,9 @@ pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize 
             rust.push(world.orders_line(i));
             let trouble = |order: &Order| world.order_trouble(i, order.item).unwrap_or_default();
             rust.extend(orders.rows.iter().flatten().map(trouble));
+        }
+        if world.stall(i).is_some() {
+            rust.push(world.place_hint(i).unwrap_or_default());
         }
         if godot != rust {
             let kind = world.buildings[i].kind;
@@ -381,6 +398,24 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             [water.fish, water.fed] = [2, 3].map(|i| act[i].as_float().unwrap());
         }
         "return" => world.critters.list[number(1) as usize].gone = act[2].as_float().unwrap(),
+        "bag" => {
+            let stack = Stack::new(Item(number(2) as u16), number(3) as u32);
+            world.bag.slots[number(1) as usize] = stack;
+        }
+        "hurry" => {
+            let [next, left] = [2, 3].map(|i| act[i].as_float().unwrap());
+            let building = &mut world.buildings[number(1) as usize];
+            let Work::Place(place) = &mut building.work else {
+                panic!("не рабочее место: {:?}", building.kind);
+            };
+            let Job::Stall(stall) = &mut place.job else {
+                panic!("не прилавок: {:?}", place.job);
+            };
+            stall.next = next;
+            if left >= 0.0 {
+                stall.queue[0].patience = left;
+            }
+        }
         "press" => world.flip(number(1) as usize),
         "break" => {
             let lying = world.drops.list.len();
@@ -451,15 +486,8 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
-/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость. Список шлюзов не читает
-/// и сама игра.
-const WAITING: [&str; 5] = [
-    ".game.stats_mined",
-    ".game.stats_ore",
-    ".game.objective_stage",
-    ".player.fatigue",
-    ".world.airlocks",
-];
+/// Усталость сверяет `verify_rest`, а список шлюзов не читает и сама игра.
+const WAITING: [&str; 2] = [".player.fatigue", ".world.airlocks"];
 /// То же у построек: счётчики маяка, которые никто не читает.
 const MACHINES: [&str; 2] = [".heals", ".revealed"];
 

@@ -1,6 +1,7 @@
 //! Геймпад: котик слушается стиков, курков и кнопок, окно — рамки, а подсказки называют кнопки.
 use super::*;
 use crate::{Button, Gamepad};
+use mur_glitch_core::craft::Line;
 
 /// Игра на площадке в небе, геймпад ещё не тронули.
 struct Player {
@@ -50,6 +51,13 @@ impl Player {
     fn beside(&mut self, right: i32) -> Cell {
         let (x, y) = cell_of(self.hero());
         Cell { x: x + right, y }
+    }
+
+    /// Которым в списке рюкзака стоит рецепт этой постройки, считая с нуля.
+    fn row_of(&mut self, kind: Machine) -> usize {
+        let scene = self.scene();
+        let makes = |line: &Line| Some(line.output(&scene.world.catalog).0) == kind.item();
+        scene.listed().iter().position(makes).unwrap()
     }
 }
 
@@ -207,6 +215,19 @@ fn hints_name_the_buttons_of_the_thing_in_hand() {
 }
 
 #[test]
+fn back_shows_the_goal_of_the_card() {
+    let mut player = Player::start("goal");
+    let before = player.scene().camera;
+    let at = player.scene().now.card.clone().unwrap().at;
+    player.press(Button::Back);
+    player.hold(Gamepad::default(), 0.8);
+    let (scene, goal) = (player.scene(), at.unwrap());
+    assert!(scene.camera != before);
+    let middle = scene.middle();
+    assert!(goal.distance_to(middle) < goal.distance_to(scene.world.hero.position));
+}
+
+#[test]
 fn a_phone_with_a_gamepad_keeps_its_big_windows() {
     let mut player = Player::start("phone");
     let screen = crate::Screen {
@@ -261,15 +282,13 @@ fn a_frame_walks_over_the_bag_and_the_buttons_click_it() {
         player.press(Button::Up);
     }
     assert_eq!(row(&mut player), (0, 0));
-    // A мастерит то, на чём рамка: сундук из трёх слитков меди стоит третьим.
-    let chests = |player: &mut Player| {
-        let bag = &player.scene().world.bag;
-        bag.count_of(Machine::Chest.item().unwrap())
-    };
-    player.press(Button::Down);
-    player.press(Button::Down);
+    // A мастерит то, на чём рамка: сундук из трёх слитков меди.
+    for _ in 0..player.row_of(Machine::Chest) {
+        player.press(Button::Down);
+    }
     player.press(Button::A);
-    assert_eq!(chests(&mut player), 1);
+    let chest = Machine::Chest.item().unwrap();
+    assert_eq!(player.scene().world.bag.count_of(chest), 1);
 
     // Влево — к ячейкам: A берёт стопку и кладёт, X делит пополам, Y перекладывает.
     player.press(Button::Left);
@@ -316,8 +335,9 @@ fn arrows_and_enter_do_the_same_without_a_gamepad() {
     let before = player.scene().world.bag.clone();
     press(&mut player, Action::Enter);
     assert!(player.scene().is_steered() && player.scene().world.bag == before);
-    press(&mut player, Action::Down);
-    press(&mut player, Action::Down);
+    for _ in 0..player.row_of(Machine::Chest) {
+        press(&mut player, Action::Down);
+    }
     press(&mut player, Action::Enter);
     let chest = Machine::Chest.item().unwrap();
     assert_eq!(player.scene().world.bag.count_of(chest), 1);

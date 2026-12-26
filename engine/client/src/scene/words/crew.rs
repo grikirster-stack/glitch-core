@@ -25,6 +25,8 @@ pub(super) fn deed(world: &GameWorld, i: usize) -> Option<&'static str> {
         }
     }
     Some(match place.job {
+        Job::Stall(_) if world.handout_words(i).is_some() => "отдать",
+        Job::Stall(_) => "спросить",
         Job::Cart(_) if world.asks_sample(i) => "что возить",
         Job::Bench(_) if world.asks_sample(i) => "выбрать образец",
         Job::Bench(_) if world.samples(i, held) && place.is_ours() => "сделать образцом",

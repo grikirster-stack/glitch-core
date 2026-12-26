@@ -52,7 +52,7 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 			var far := _rng.randi_range(17, 24) if number % 4 == 2 else _rng.randi_range(2, 15)
 			_build("RainbowCore", pad + Vector2i(far * [-1, 1][attempt % 2], -_rng.randi_range(0, 6)))
 	_game.core_arcs = ARCS[number]
-	_game.objective_stage = 6   # цели свободной игры в ядро не перенесены, и говорить о них незачем
+	_game.objective_stage = 6   # о целях свободной игры молчим: их сверяет now_reference.gd
 	_game.relay_active = false
 	if number % 2 == 0:
 		_game.time_of_day = _rng.randf_range(0.2, 0.6)
@@ -135,7 +135,7 @@ func _extra() -> Array:
 	_notes.clear()
 	if not _voyage.fueling or not _voyage.is_loaded():
 		return out
-	# Погасли дуги, и гнать некого — карточка о том, как их зажечь, а она в ядро не перенесена.
+	# Погасли дуги, и гнать некого — карточка о том, как их зажечь. Её сверяет now_reference.gd.
 	var foe: Node2D = _voyage._raider_to_chase()
 	if foe == null and _voyage.fuel_paused and (not _voyage.core_near or _voyage.arcs_have < _voyage.arcs_need):
 		return out

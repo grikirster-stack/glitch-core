@@ -10,7 +10,7 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::Biome,
     world::{
-        work::{Duty, Job, Why},
+        work::{Duty, Job, Trade, Why},
         Denial, GameWorld, Input, Mood, Player, Purse, Reply, Work, STEP,
     },
     worldgen::Cell,
@@ -373,7 +373,8 @@ fn a_worker_goes_where_the_work_is() {
     let [chest, cart, _] = track(&mut world);
     stock(&mut world, chest, &[(Item::COAL, 99); 4]);
     let said = live(&mut world, 6.);
-    assert!(said[0].contains("пошёл туда, где есть дело: теперь возит груз на тележке"));
+    let moved = "пошёл туда, где есть дело: теперь возит груз на тележке";
+    assert!(said.iter().any(|words| words.contains(moved)), "{said:?}");
     assert!(world.workplace(basket).unwrap().worker.is_none());
     live(&mut world, 8.);
     assert_eq!(duty(&world, cart).0, Duty::Works);
@@ -605,4 +606,95 @@ fn without_a_place_the_cat_just_says_thanks() {
     assert!(place.is_none() && words.starts_with("Свободное рабочее место слишком далеко"));
     world.play(Input::default());
     assert!(world.said.is_empty());
+}
+
+/// Прилавок с сундуком, и первый покупатель уже у стойки. Ответ — сундук, прилавок и что сказано.
+fn shop(world: &mut GameWorld) -> (usize, usize, Vec<String>) {
+    let chest = build(world, Machine::Chest, 3);
+    let stall = build(world, Machine::Stall, 5);
+    let mut said = std::mem::take(&mut world.said);
+    said.append(&mut live(world, 15.));
+    assert!(world.stall(stall).unwrap().waiting().is_some(), "{said:?}");
+    (chest, stall, said)
+}
+
+/// До первой продажи просят то, что у котика уже в рюкзаке. Платят тому, кто отдал товар.
+#[test]
+fn the_first_guest_asks_for_what_the_cat_carries() {
+    let mut world = yard();
+    world.bag.slots[12] = Stack::new(Item::STONE, 20);
+    let (_, stall, said) = shop(&mut world);
+    assert_eq!(
+        said[0],
+        "Прилавок открыт! Первый покупатель уже идёт — подожди его рядом."
+    );
+    assert!(said[1].ends_with(": просит Камень × 8. У тебя это есть — подойди и отдай!"));
+    assert_eq!(world.place_hint(stall).unwrap(), "Отдать: Камень × 8");
+    let (_, said) = press_e(&mut world, at(5), Stack::EMPTY);
+    assert!(said[0].starts_with("Первая покупка!"), "{said:?}");
+    assert_eq!(world.bag.count_of(Item::STONE), 12);
+    assert_eq!(world.purse.fish, Some(3 + 1));
+    let farm = world.household(0).unwrap();
+    assert_eq!((farm.hearts, farm.streak), (1, 1));
+    live(&mut world, 3.);
+    let (_, said) = press_e(&mut world, at(5), Stack::EMPTY);
+    assert!(said[0].contains("Звёзд 1 из 5"), "{said:?}");
+}
+
+/// Товар из сундука покупатель берёт сам. Встал продавец — выручка идёт в копилку, и котик не нужен.
+#[test]
+fn a_seller_trades_while_the_cat_is_away() {
+    let mut world = yard();
+    let (chest, stall, _) = shop(&mut world);
+    let ware = world.stall(stall).unwrap().waiting().unwrap().ware;
+    stock(&mut world, chest, &[(ware.item, ware.count + 1)]);
+    live(&mut world, 3.);
+    let left = stored(&world, chest, ware.item);
+    assert_eq!((left, world.purse.fish), (1, Some(4)));
+
+    let goods = [
+        Item::APPLE,
+        Item::CHERRY,
+        Item::FLOWER,
+        Item::LOG,
+        Item::COAL,
+        Item::STONE,
+    ];
+    stock(&mut world, chest, &goods.map(|item| (item, 99)));
+    let pail = bank(&mut world, 7, 0);
+    assert_eq!(hire(&mut world), stall);
+    world.hero.position = center((HOME - 40, FLOOR - 1)).offset(0., -3.);
+    let said = live(&mut world, 50.);
+    assert_eq!((fish(&world, pail), world.purse.fish), (1, Some(4)));
+    assert_eq!(world.workplace(stall).unwrap().moved, 1);
+    let is_told = |words: &String| words.starts_with("Выручку продавец кладёт в копилку");
+    assert!(said.iter().any(is_told), "{said:?}");
+}
+
+/// Заказа нет — покупатель уходит ни с чем, а утром хозяйство вспомнит, чего не хватило.
+#[test]
+fn a_guest_does_not_wait_forever() {
+    let mut world = yard();
+    let (_, stall, _) = shop(&mut world);
+    let ware = world.stall(stall).unwrap().waiting().unwrap().ware;
+    let said = live(&mut world, 95.);
+    let left = said.iter().find(|words| words.contains("ушёл без покупки"));
+    let order = format!("{} × {}", world.catalog.item_name(ware.item), ware.count);
+    assert!(left.unwrap().contains(&order), "{said:?}");
+    let said = dawn(&mut world, 1.);
+    assert!(said[0].contains("Ушли без покупки: "), "{said:?}");
+}
+
+/// Торгует один прилавок. Сняли его — открывается запасной.
+#[test]
+fn the_spare_stall_opens_when_the_first_is_gone() {
+    let mut world = yard();
+    let (_, first, _) = shop(&mut world);
+    let spare = build(&mut world, Machine::Stall, -4);
+    live(&mut world, 1.);
+    assert_eq!(world.stall(spare).unwrap().trade, Trade::Spare);
+    world.pick_up(first).unwrap();
+    live(&mut world, 1.);
+    let spare = world.building_at(at(-4)).unwrap();
+    assert_eq!(world.stall(spare).unwrap().trade, Trade::Open);
 }

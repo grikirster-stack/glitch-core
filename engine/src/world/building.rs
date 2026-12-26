@@ -34,6 +34,12 @@ pub struct Chest {
 impl Chest {
     pub const SIZE: usize = 24;
 
+    /// Сколько здесь этой вещи.
+    pub(super) fn count_of(&self, item: Item) -> u32 {
+        let same = self.slots.iter().filter(|slot| slot.item == item);
+        same.map(|slot| slot.count).sum()
+    }
+
     /// Отдаст ли сундук вещь постройке, которую поставил `builder`.
     pub(super) fn gives_to(&self, builder: i64) -> bool {
         let yard = |uid: i64| YARDS.iter().position(|&yard| yard == uid);
@@ -282,9 +288,9 @@ impl Building {
         memory
     }
 
-    /// Приказ луча копилке и носильщику в файл не пишется.
+    /// Приказ луча копилке, носильщику и продавцу в файл не пишется.
     fn forgets_order(&self) -> bool {
-        matches!(self.kind, Kind::OrderBox | Kind::Pail)
+        matches!(self.kind, Kind::OrderBox | Kind::Pail | Kind::Stall)
     }
 
     /// Сколько положений у постройки: сторон, наклонов или настроек. Одно — её не крутят.
@@ -439,15 +445,15 @@ impl Building {
             | Kind::Pylon
             | Kind::Dynamite
             | Kind::Screen
-            | Kind::Clockwork
-            | Kind::Stall => Device::Eye(Seen::default()),
+            | Kind::Clockwork => Device::Eye(Seen::default()),
             Kind::Basket
             | Kind::Bench
             | Kind::Cart
             | Kind::Lumber
             | Kind::OrderBox
             | Kind::Pail
-            | Kind::Rod => {
+            | Kind::Rod
+            | Kind::Stall => {
                 let order = color(saved, "light");
                 let known = if self.forgets_order() { 0 } else { order };
                 Device::Order(Seen {

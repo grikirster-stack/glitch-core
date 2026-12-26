@@ -2702,18 +2702,23 @@ func _core_card(door: Vector2, title: String) -> Dictionary:
 
 ## Ближайший к точке from сундук, из которого герой возьмёт предмет item (Chest.calls_to); нет — (−1, −1).
 func chest_with(item: int, from: Vector2) -> Vector2i:
-	var best: Vector2i = Vector2i(-1, -1)
+	return chest_with_any([item], from)[0]
+
+
+## То же для любого из предметов items — [клетка, предмет], а сундуки обходим один раз.
+func chest_with_any(items: Array, from: Vector2) -> Array:
+	var best: Array = [Vector2i(-1, -1), IDs.I.NONE]
 	var best_d: float = INF
 	for c in World.machines:
 		var m = World.machines[c]
-		if not (m is Chest) or not is_instance_valid(m) or not (m as Chest).calls_to(Game.player):
+		if not is_instance_valid(m) or not (m is Chest) or not (m as Chest).calls_to(Game.player):
 			continue
 		for s in (m as Chest).slots:
-			if s != null and s.id == item and s.count > 0:
+			if s != null and s.count > 0 and items.has(s.id):
 				var d: float = World.cell_to_world(c).distance_squared_to(from)
 				if d < best_d:
 					best_d = d
-					best = c
+					best = [c, s.id]
 				break
 	return best
 

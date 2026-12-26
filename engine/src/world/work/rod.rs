@@ -2,7 +2,7 @@
 //! закинуть, поплавок нырнул — сразу E. Рано — леска смотана, поздно — сорвалась. С работником рыбачит
 //! он: ловит из запаса водоёма и носит рыбки в копилку, из которой ему же и платят.
 
-use super::{ledger, Cell, Duty, GameWorld, Job, Variant, Why, SELF};
+use super::{household, Cell, Duty, GameWorld, Job, Variant, Why, SELF};
 use crate::{
     body::{center, TILE},
     catalog::{
@@ -285,7 +285,7 @@ impl GameWorld {
         if owner == Some(SELF) {
             self.purse.earn(left);
         }
-        self.note_fish(owner, ledger::CATCH, 1);
+        self.note_fish(owner, household::CATCH, 1);
         self.count_moved(i, 1);
     }
 
@@ -472,7 +472,7 @@ impl GameWorld {
                 .into();
         }
         self.purse.earn(1);
-        self.note_fish(Some(SELF), ledger::CATCH, 1);
+        self.note_fish(Some(SELF), household::CATCH, 1);
         let left = self.rod(i).map_or(String::new(), Rod::stock);
         format!("Рыбка поймана! В воде осталось: {left}.")
     }

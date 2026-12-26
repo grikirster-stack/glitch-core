@@ -80,7 +80,6 @@ msgid "Воздух"
 msgstr "Hava"
 
 #: scripts/autoload/db.gd
-#: scripts/world/star_echo_song.gd
 msgid "Ворота"
 msgstr "Kale"
 
@@ -27057,6 +27056,14 @@ msgstr "Bip! Tek başıma uçarken ben de böyle tıklardım: belki biri cevap v
 msgid "В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир."
 msgstr "Teleskopta boş bir yer var ve çevresindeki yıldızlar bekliyor. Bence kapıyı yeni bir dünya çalıyor."
 
+#: scripts/world/knock.gd
+msgid "Возьми его в лапку и покажи лапе"
+msgstr "Eline al ve patiye göster"
+
+#: scripts/world/knock.gd
+msgid "Голоса за озером"
+msgstr "Gölün öbür yanındaki sesler"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
@@ -27174,6 +27181,10 @@ msgid "Спроси, кто стучит"
 msgstr "Kimin tıkladığını sor"
 
 #: scripts/world/knock.gd
+msgid "Такого цвета лапа ещё не видела"
+msgstr "Pati bu rengi daha görmedi"
+
+#: scripts/world/knock.gd
 msgid "Там дневник Первой семёрки: они тоже слышали этот стук"
 msgstr "İlk Yedi'nin günlüğü orada: bu tıklamayı onlar da duymuş"
 
@@ -27214,6 +27225,11 @@ msgstr "Yakıcıya sağ tıkla, ışın filize değene kadar"
 #: scripts/world/knock.gd
 msgid "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"
 msgstr "Ben çalmadım, gerçekten! Aşağıdan biri tıklıyor. Sen de ona zille cevap ver!"
+
+#. карточка «Сейчас»: что вырастет за озером, если дать имя, — «новое за рощей: домик»
+#: scripts/world/knock.gd
+msgid "новое за рощей: {what}"
+msgstr "korunun arkasında yeni: {what}"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."
@@ -28307,17 +28323,21 @@ msgstr "Pati seni duymadı. Taç yaprağıyla suyun kenarına gel!"
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "Patide bir taç yaprağı izi var. Filize ışın tut ve buraya bir taç yaprağı getir."
 
-#: scripts/world/star_echo.gd
-msgid "Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет."
-msgstr "Yeni bir şey göster! Ekmek pişir, bir şey sat, solucanı veya arabayı yola çıkar ya da bir lamba yak."
+#: scripts/world/star_echo_choir.gd
+msgid "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."
+msgstr "Çantanda yeni bir taç yaprağı var! Eline al ve patiye göster."
 
-#: scripts/world/star_echo.gd
-msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
-msgstr "Olta bir balık yakalasın. Patiye yeni bir taç yaprak göster, korunun arkasında bir göl belirsin."
+#: scripts/world/star_echo_choir.gd
+msgid "Лапа ждёт новое дело двора! Подойдут выпечка, продажа, рейс червя, тележка или свет."
+msgstr "Pati yeni bir şey görmek istiyor! Ekmek pişir, bir şey sat, solucanı veya arabayı yola çıkar ya da bir lamba yak."
 
 #: scripts/world/star_echo_choir.gd
 msgid "Мудрец: какой голос прячется в этом свете? Подсказка — %s."
 msgstr "Bilge soruyor, “Bu ışıkta hangi ses saklı?” İpucu — %s."
+
+#: scripts/world/star_echo_choir.gd
+msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
+msgstr "Olta bir balık yakalasın. Patiye yeni bir taç yaprak göster, korunun arkasında bir göl belirsin."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"
@@ -28326,6 +28346,10 @@ msgstr "Pazar"
 #: scripts/world/star_echo_song.gd
 msgid "Ви"
 msgstr "Vi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Врата"
+msgstr "Kapı"
 
 #: scripts/world/star_echo_song.gd
 msgid "Гора"

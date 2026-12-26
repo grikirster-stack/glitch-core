@@ -14,6 +14,7 @@ mod chronicle;
 mod clock;
 mod cow;
 mod dawn;
+mod editor;
 pub mod explore;
 mod farm;
 pub mod fish;
@@ -27,6 +28,7 @@ mod indoors;
 mod kitchen;
 mod lift;
 mod ninja;
+mod now;
 mod phantom;
 mod plant;
 mod play_map;
@@ -68,6 +70,7 @@ pub use kitchen::{
 };
 pub use lift::Lift;
 pub use ninja::{Act, Ninja};
+pub use now::Card;
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use play_map::PlayMapError;
@@ -88,10 +91,11 @@ pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
 use ninja::Squad;
+use now::Focus;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
-use work::Crew;
+use work::{Crew, Household};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -258,6 +262,8 @@ pub struct GameWorld {
     pub blooms: i64,
     /// Работники, которые ждут места.
     pub crew: Crew,
+    /// Хозяйства: номер хозяина и что у него с прилавком и рыбками.
+    farms: Vec<(i64, Household)>,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -269,6 +275,8 @@ pub struct GameWorld {
     pub rainbow: Rainbow,
     /// Склад, груз и котолёт.
     pub voyage: Voyage,
+    /// Что помнит карточка «Сейчас».
+    focus: Focus,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -311,6 +319,8 @@ pub struct GameWorld {
     /// Сколько секунд копатели грызли решётки, не считая прошлого раза.
     gnawed: f64,
     pub plants: Vec<Plant>,
+    /// Номер яблони двора у Большого дерева.
+    yard_apple: Option<usize>,
     /// Растение, которое сейчас рубят, и сколько секунд ушло.
     chopping: Option<(usize, f64)>,
     /// Сколько раз котик дорубил растение: пока ни разу, игра подсказывает как.
@@ -508,6 +518,7 @@ impl GameWorld {
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
+        world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
@@ -552,6 +563,8 @@ impl GameWorld {
         let floor = i32::from(land.surface[land.camp.x as usize]) * 16;
         let spawn = Vec2::new(f64::from((land.camp.x - 4) * 16 + 8), f64::from(floor - 12));
         let wild = core::mem::take(&mut land.plants);
+        // Яблоню двора генератор сажает последней.
+        let yard_apple = land.has_yard.then(|| wild.len() - 1);
         land.tiles = Box::default();
         land.machines.clear();
         let traits = Traits {
@@ -573,6 +586,7 @@ impl GameWorld {
             scout: explore::Scout::default(),
             vista: false,
             plants: wild.into_iter().map(Plant::wild).collect(),
+            yard_apple,
             chopping: None,
             chopped: 0,
             sower: Sower::default(),
@@ -625,11 +639,13 @@ impl GameWorld {
             records: Records::default(),
             bests: Vec::new(),
             voyage: Voyage::new(land.biome),
+            focus: Focus::default(),
             land,
             cells,
             buildings,
             events: Vec::new(),
             crew: Crew::default(),
+            farms: Vec::new(),
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
@@ -701,6 +717,10 @@ impl GameWorld {
     /// к нему, ходят тени и ниндзя, потом живёт мир. В Godot это тоже две половины кадра — физика
     /// и всё остальное.
     pub fn play(&mut self, input: Input) {
+        self.play_step(input, false);
+    }
+
+    fn play_step(&mut self, input: Input, editing: bool) {
         self.hush();
         self.said.clear();
         self.purse.earned = 0;
@@ -717,9 +737,11 @@ impl GameWorld {
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         let flying = self.stars.len();
         self.run_cabins();
-        self.walk(input);
+        if !editing {
+            self.walk(input);
+        }
         let (x, y) = cell_of(input.hands.at);
-        if self.hero.is_dead() {
+        if editing || self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
@@ -730,10 +752,15 @@ impl GameWorld {
         let Self {
             hero, bag, traits, ..
         } = self;
+        // Пока героя нет на карте, вещи теряют его из виду, как при входе в дом.
+        // Иначе уже притянутые улетят за ним за верхнюю границу.
+        let indoors = hero.indoors;
+        hero.indoors |= editing;
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
+        self.hero.indoors = indoors;
         self.hear_loot();
         self.move_foes(flying);
         self.live();
@@ -776,8 +803,18 @@ impl GameWorld {
         }
     }
 
-    /// Положить на землю то, что выкопали лапы.
+    /// Положить на землю то, что выкопали лапы, и посчитать добычу: по ней идут цели сигнала.
     fn scatter(&mut self) {
+        let mined = self.paws.events.iter().filter_map(|event| match event {
+            Event::Broken { tile, .. } => Some(self.catalog.drop(*tile)),
+            _ => None,
+        });
+        let ores = mined.clone().filter(|item| ORES.contains(item)).count();
+        let mined = mined.count();
+        if mined > 0 && !self.is_workshop() {
+            self.count("stats_mined", mined as i64);
+            self.count("stats_ore", ores as i64);
+        }
         for event in &self.paws.events {
             let &Event::Dropped { stack, at } = event else {
                 continue;
@@ -914,6 +951,7 @@ impl GameWorld {
         self.wake_cat();
         self.call_ninjas();
         self.grow_fish();
+        self.tend_signal();
         self.hold_signal();
         self.tend_voyage();
         self.watch_night();

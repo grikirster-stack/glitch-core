@@ -242,9 +242,10 @@ impl Scene {
     }
 
     /// Видна ли кнопка сейчас.
-    fn has_key(&self, key: Key) -> bool {
+    pub(super) fn has_key(&self, key: Key) -> bool {
         match key {
             Key::Fly => self.world.is_workshop(),
+            Key::Pulse => !self.world.is_workshop(),
             Key::Take => self.takeable().is_some(),
             _ => true,
         }
@@ -338,6 +339,9 @@ impl Scene {
     /// Игру свернули или закрыли окном: пальцы больше ничего не держат.
     pub fn drop_fingers(&mut self) {
         self.fingers.drop_all();
+        if let Some(editor) = &mut self.editor {
+            editor.release_all();
+        }
     }
 
     /// Клавиши котика на этом шаге: джойстик экрана или стик геймпада и кнопки пульта поверх

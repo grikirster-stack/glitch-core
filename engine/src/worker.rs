@@ -73,12 +73,16 @@ fn apron(name: u8) -> Rgba {
     APRONS[usize::from(name) % APRONS.len()]
 }
 
-/// Котик в фартуке, начало координат — середина тела. Стоит он всегда на полу, и тень у него
-/// плоская.
-pub(crate) fn cat(canvas: &mut Canvas, pose: &Pose, name: u8, clan: &Clan) {
+/// Плоская тень котика, который всегда стоит на полу. Начало координат — середина тела.
+pub(crate) fn shadow(canvas: &mut Canvas) {
     const FEET: f32 = hero::SIZE.y * 0.5;
     canvas.rect(Rect::new(-7.0, FEET, 14.0, 1.0), SHADOW);
     canvas.rect(Rect::new(-5.0, FEET + 1.0, 10.0, 1.0), SHADOW);
+}
+
+/// Котик в фартуке.
+pub(crate) fn cat(canvas: &mut Canvas, pose: &Pose, name: u8, clan: &Clan) {
+    shadow(canvas);
     let outfit = Outfit {
         apron: Some(apron(name)),
         ..Outfit::default()

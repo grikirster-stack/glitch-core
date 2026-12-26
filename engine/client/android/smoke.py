@@ -247,6 +247,25 @@ def test(adb):
     press(300, y=120)
     time.sleep(1)
 
+    # Мастерская. На месте импульса теперь карандаш, палец перемещает только вид.
+    back()
+    leave()
+    press(542)
+    press(47, y=40)
+    press(410, y=287)
+    workshop = press(320, y=166)
+    check(workshop.get("world") == 31337, "Не открылась мастерская")
+    view = pad("pulse")
+    check("view_x" in view, "Кнопка обзора не включила камеру")
+    moved = touch((360, 180), 450, (260, 180))
+    check(moved["view_x"] > view["view_x"] + 30 and moved["x"] == view["x"],
+          "При перетаскивании в обзоре должна двигаться только камера")
+    walk = touch((moved["walk_x"], moved["walk_y"]))
+    check("view_x" not in walk and walk["x"] > view["x"] + 30,
+          "Котик не вышел на прогулку возле центра вида")
+    check(pad("pulse")["view_x"] == moved["view_x"], "Потерян вид после прогулки")
+    time.sleep(1)
+
 
 def main():
     devices = subprocess.check_output(["adb", "devices"], text=True, timeout=30)

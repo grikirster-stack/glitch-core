@@ -203,6 +203,17 @@ impl Scene {
     }
 }
 
+impl Scene {
+    /// Кадр целиком, как его увидит игрок.
+    pub(super) fn shot(&mut self) -> Vec<u32> {
+        self.settle();
+        let size = self.shape.size;
+        let mut dots = vec![0; (size.0 * size.1) as usize];
+        self.draw(&mut Paper::new(&mut dots, size));
+        dots
+    }
+}
+
 pub(super) fn live(scene: &mut Scene, seconds: f64) {
     for _ in 0..(seconds / STEP) as usize {
         scene.step(|_| false, Press::default());
@@ -469,7 +480,11 @@ fn a_sleepy_cat_is_sent_to_bed_and_nothing_disturbs_its_sleep() {
     scene.world.tires = true;
     let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
     live(&mut scene, 0.1);
-    assert_eq!(plate(&scene), None);
+    assert_eq!(
+        plate(&scene),
+        scene.advice(),
+        "бодрый занят делом с карточки"
+    );
     scene.world.hero.fatigue = 75.;
     assert_eq!(plate(&scene).as_deref(), Some(words::TIRED));
     scene.world.hero.fatigue = 95.;

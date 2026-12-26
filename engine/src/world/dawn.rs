@@ -80,6 +80,12 @@ impl Ores {
     }
 }
 
+/// С какой доли глубины встречается эта руда.
+pub(super) fn vein_depth(tile: u8) -> f64 {
+    let known = ORES.iter().find(|(ore, _)| *ore == tile);
+    known.map_or(0.0, |&(_, depth)| depth)
+}
+
 fn amount(tiles: &[u8], ore: u8) -> i64 {
     tiles.iter().filter(|&&tile| tile == ore).count() as i64
 }

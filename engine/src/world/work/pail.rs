@@ -2,7 +2,7 @@
 //! стоит в её зоне, берёт рыбку за смену. Копилки одного хозяина — общая казна. Зона течёт по
 //! клеткам: шаг за шагом от копилки, сквозь двери, но не сквозь твёрдое.
 
-use super::{ledger, nick_of, owner_of, save_owner, Cell, GameWorld, Variant, RED, SELF};
+use super::{household, nick_of, owner_of, save_owner, Cell, GameWorld, Variant, RED, SELF};
 use crate::{
     catalog::{
         balance::{PAIL_CAP, PAIL_LOCK_LOSS, PAIL_NIGHT_LOSS, PAIL_REACH, PAIL_STEP, WORKER_PAY},
@@ -429,7 +429,7 @@ impl GameWorld {
             pail.held = day;
         }
         pail.take(1);
-        self.note_fish(Some(SELF), ledger::LOST, 1);
+        self.note_fish(Some(SELF), household::LOST, 1);
         self.hear_at(cell, Sound::Pickup, -10., 0.6);
         if robbed == 0 {
             self.said.push(
@@ -450,7 +450,7 @@ impl GameWorld {
         let Some(pail) = pail.and_then(|i| self.pail_mut(i)) else {
             if owner == Some(SELF) {
                 self.purse.earn(fish);
-                self.note_fish(owner, ledger::LOST, -fish);
+                self.note_fish(owner, household::LOST, -fish);
                 self.tell_returned(fish, "тебе в кошелёк");
             }
             return;
@@ -459,7 +459,7 @@ impl GameWorld {
         pail.fish += back;
         pail.robbed.0 = (pail.robbed_tonight(day) - fish).max(0);
         self.purse.earn(fish - back);
-        self.note_fish(owner, ledger::LOST, -fish);
+        self.note_fish(owner, household::LOST, -fish);
         if let Some(cell) = cell {
             self.hear_at(cell, Sound::Coin, -8., 1.2);
         }
@@ -538,7 +538,7 @@ impl GameWorld {
                 count -= paid;
             }
         }
-        if count > 0 && self.farm(owner).is_some() {
+        if count > 0 && self.household(owner).is_some() {
             self.drain_rocket(owner, count);
         }
     }

@@ -3,11 +3,11 @@
 //! ночь — в [`siege`], отсчёт и перелёт — в [`flight`], вид в телескоп — в [`sights`].
 
 mod cargo;
-mod flight;
+pub(super) mod flight;
 mod shop;
-mod siege;
+pub(super) mod siege;
 mod sights;
-mod words;
+pub(super) mod words;
 
 pub use flight::{Hitch, FLIGHT};
 pub use siege::{Siege, Watch};
@@ -54,7 +54,7 @@ pub struct Line {
 }
 
 impl Line {
-    fn short(&self) -> u32 {
+    pub(super) fn short(&self) -> u32 {
         self.need.saturating_sub(self.have)
     }
 }
@@ -187,9 +187,9 @@ pub struct Voyage {
     pub visited: Vec<Biome>,
     pub flights: i64,
     /// В какой день пришла посылка за рыбок: больше одной в день не присылают.
-    bought: Option<i64>,
+    pub bought: Option<i64>,
     /// Край, который выбрали сами. Без него летят в следующий по цепочке.
-    target: Option<Biome>,
+    pub(super) target: Option<Biome>,
     /// Доска, которая считает склад. Остальные — запасные.
     pub board: Option<Cell>,
     pub cargo: Vec<Line>,
@@ -205,7 +205,7 @@ pub struct Voyage {
     /// На какой секунде отсчёт пищал в последний раз.
     beeped: i32,
     /// Сколько заданий выполнила деревня, когда склад считали в последний раз.
-    helped: i64,
+    pub(super) helped: i64,
     count: f64,
     look: f64,
     /// Для какого списка и о каких вещах уже сказано, что их хватит.
@@ -215,7 +215,7 @@ pub struct Voyage {
 }
 
 /// Следующий край по цепочке перелётов.
-fn next(land: Biome) -> Option<Biome> {
+pub(super) fn next(land: Biome) -> Option<Biome> {
     Biome::ALL.get(place(land) + 1).copied()
 }
 
@@ -309,7 +309,7 @@ impl Voyage {
     }
 
     /// Самый дальний край, где уже были.
-    fn frontier(&self) -> Biome {
+    pub(super) fn frontier(&self) -> Biome {
         let far = self.visited.iter().copied().max_by_key(|&land| place(land));
         far.unwrap_or(Biome::Meadow)
     }
@@ -486,7 +486,7 @@ impl GameWorld {
 
     /// Уедет ли груз на склад прямо из этого сундука: он свой, без замочка и стоит не на складе.
     /// Ничейный — не в счёт, его запас общий.
-    fn sends_cargo(&self, i: usize) -> bool {
+    pub(super) fn sends_cargo(&self, i: usize) -> bool {
         let Building {
             kind,
             cell,

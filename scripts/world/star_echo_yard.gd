@@ -11,12 +11,13 @@ const SHAPES: Dictionary = {
 
 ## У работников и норы есть хозяин, у остальных построек — кто поставил.
 ## В старых одиночных мирах ноль означает свой двор. У соседей свои ключи.
-## По сети история общая: годится постройка любого котика, кроме соседа по миру.
+## По сети история общая: годится постройка любого игрока, но не хранителя мира и не Снежка с Ириской.
 static func _ours(m) -> bool:
 	if m.kept or m.is_queued_for_deletion() or World.machines.get(m.cell) != m:
 		return false
 	if Net.is_online():
-		return true
+		var owner: int = m.owner_uid if "owner_uid" in m else 0
+		return Game.fair.sites.bot_id(m.placed_by) == 0 and Game.fair.sites.bot_id(owner) == 0
 	var uid: int = WormPets.uid_of(Game.local_player)
 	if m.placed_by != 0 and m.placed_by != uid:
 		return false

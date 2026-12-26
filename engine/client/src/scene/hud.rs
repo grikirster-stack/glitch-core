@@ -1,7 +1,11 @@
 //! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки или растения и строка,
 //! которая отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
-use super::{crew, words, Scene};
+use super::{
+    crew,
+    now::{holds, Area},
+    words, Scene,
+};
 use crate::{
     render::{blend, Canvas},
     screen::Device,
@@ -28,7 +32,7 @@ use mur_glitch_core::{
 pub(super) const PLATE: u32 = 0x221a20;
 pub(super) const PLATE_HI: u32 = 0x3a2e34;
 pub(super) const LINE: u32 = 0xefe8d8;
-const CHOSEN: u32 = 0xfff1a8;
+pub(super) const CHOSEN: u32 = 0xfff1a8;
 pub(super) const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
@@ -103,14 +107,16 @@ impl Scene {
     }
 
     /// Что говорит плашка: о тени рядом, о жителе, о постройке, на которую показывают, о растении
-    /// рядом, о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это
-    /// ещё и кнопка.
+    /// рядом, о том, как лезть дальше, или о том, что котику пора спать. А когда сказать нечего —
+    /// как сделать дело с карточки «Сейчас». `true` — на телефоне это ещё и кнопка.
     pub(super) fn plate_words(&self) -> Option<(Vec<String>, bool)> {
         if !self.is_up() {
             return None;
         }
+        let advice = || Some((vec![self.advice()?], false));
         if self.indoors.is_some() {
-            return self.room_words().map(|words| (vec![words], true));
+            let words = self.room_words().map(|words| (vec![words], true));
+            return words.or_else(advice);
         }
         if let Some(light) = self.probe() {
             return Some((vec![super::probe::hint(light)], false));
@@ -169,17 +175,21 @@ impl Scene {
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
                 let held = || self.throw_words().or_else(|| self.bucket_words());
                 let words = climb.or_else(held).or(tired);
-                words.or_else(|| self.ride_words(false)).and_then(hint)
+                let words = words.or_else(|| self.ride_words(false));
+                words.and_then(hint).or_else(advice)
             }
         }
     }
 
     /// Плашка над быстрым рядом: место в кадре и строки.
     pub(super) fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
-        let (lines, _) = self.plate_words()?;
+        let (lines, is_button) = self.plate_words()?;
         let (row, letters) = match self.device {
-            // Строка под палец. Длинная ложится в две: по бокам джойстик и кнопки.
-            Device::Touch => (22, text::fit(self.pad.belt.len() as i32 - 22)),
+            // Кнопка — под палец. Длинная строка ложится в две: по бокам джойстик и кнопки.
+            Device::Touch => {
+                let row = if is_button { 22 } else { 13 };
+                (row, text::fit(self.pad.belt.len() as i32 - 22))
+            }
             Device::Keys | Device::Gamepad => (13, usize::MAX),
         };
         let labels = self.labels();
@@ -224,13 +234,15 @@ impl Scene {
         (!words::has_flower(world)).then_some(at)
     }
 
-    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят: кнопка «забрать» их не
-    /// снимет.
+    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят, у прилавка ждёт покупатель:
+    /// кнопка «забрать» их не снимет.
     fn is_takeable(&self, i: usize) -> bool {
         let rainbow = &self.world.rainbow;
         let core = self.world.buildings[i].kind == Machine::RainbowCore;
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
-        self.world.can_take(i) && !launches && self.cast(i).is_none()
+        let stall = self.world.stall(i);
+        let serves = stall.is_some_and(|stall| stall.waiting().is_some());
+        self.world.can_take(i) && !launches && !serves && self.cast(i).is_none()
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
@@ -291,25 +303,51 @@ impl Scene {
     }
 
     /// Палец на плашке постройки, жителя, растения или могилки. Остальные подсказки — не кнопки.
-    pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
+    pub(super) fn on_plate(&self, at: (i32, i32)) -> bool {
         let button = self.plate_words().is_some_and(|(_, button)| button);
         let plate = self.plate().filter(|_| button);
-        plate.is_some_and(|([x, y, wide, tall], _)| {
-            (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
-        })
+        plate.is_some_and(|(area, _)| holds(area, at))
     }
 
     /// Палец на панелях вверху: на полосках котика или на миникарте.
-    pub(super) fn covers(&self, (u, v): (i32, i32)) -> bool {
-        let [left, top, ..] = self.shape.insets;
-        let bars = [left + 6, top + 6, 96, 58];
-        [bars, self.map_area()]
+    pub(super) fn covers(&self, at: (i32, i32)) -> bool {
+        [self.bars_area(), self.map_area()]
             .iter()
-            .any(|&[x, y, wide, tall]| (x..x + wide).contains(&u) && (y..y + tall).contains(&v))
+            .any(|&area| holds(area, at))
     }
 
-    pub(super) fn map_area(&self) -> [i32; 4] {
+    fn bars_area(&self) -> Area {
+        let [left, top, ..] = self.shape.insets;
+        [left + 6, top + 6, 96, 58]
+    }
+
+    pub(super) fn map_area(&self) -> Area {
         super::minimap::area(self.shape, self.by_touch())
+    }
+
+    /// Все плашки поверх мира: стрелка к цели их обходит.
+    pub(super) fn panels(&self) -> Vec<Area> {
+        let (middle, top) = (self.shape.size.0 / 2, self.shape.insets[1]);
+        let clock = text::width(&self.day_label(), 1).max(STRIP) + 10;
+        let under = |wide: i32, from: i32, tall: i32| [middle - wide / 2, top + from, wide, tall];
+        let mut panels = vec![self.bars_area(), self.map_area(), under(clock, 4, 19)];
+        if self.world.clock.is_dusk() {
+            panels.push(under(120, 25, 15));
+        }
+        if self.world.rainbow.hold.is_some() {
+            panels.push(under(132, 44, 21));
+        }
+        let gifts = self.gift_strip().map(|(x, y, wide)| [x, y, wide, 22]);
+        let plate = self.plate().map(|(area, _)| area);
+        panels.extend(self.card_area().into_iter().chain(gifts).chain(plate));
+        let (left, low, side) = self.slot(0);
+        panels.push([left, low, side * self.world.bag.hotbar() as i32, side]);
+        for (up, line) in (1..).zip(&self.lines.lines) {
+            let wide = text::width(&line.text, 1) + 8;
+            let y = low - 4 - LINE_TALL * up;
+            panels.push([self.belt_middle() - wide / 2, y, wide, LINE_TALL]);
+        }
+        panels
     }
 
     /// За один шаг могут прийти сразу несколько новостей, например победа и полный рюкзак.
@@ -400,11 +438,12 @@ impl Scene {
             self.draw_target(canvas);
             self.draw_liana_key(canvas);
         }
+        self.draw_way(canvas);
         self.draw_life(canvas);
         self.draw_gifts(canvas);
         self.draw_day(canvas);
         self.draw_countdown(canvas);
-        self.draw_siege(canvas);
+        self.draw_now(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
@@ -418,6 +457,11 @@ impl Scene {
                 canvas.label(left, y + i * row + row / 2 - 3, 1, line, CHOSEN);
             }
         }
+        self.draw_notes(canvas);
+        self.draw_discovery(canvas);
+    }
+
+    pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
         let (_, top, _) = self.slot(0);
         for (up, line) in (1..).zip(&self.lines.lines) {
             let width = text::width(&line.text, 1);
@@ -430,7 +474,6 @@ impl Scene {
             canvas.fill(plate, background, (0, 0));
             canvas.fading_label(x, y, &line.text, LINE, alpha);
         }
-        self.draw_discovery(canvas);
     }
 
     /// Рамка у первой преграды на пути лапы. Крест остаётся на нажатой клетке,
