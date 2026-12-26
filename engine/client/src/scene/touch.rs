@@ -322,11 +322,13 @@ impl Scene {
         })
     }
 
-    /// Точка мира, на которую показывают. У пальца она остаётся там, где он трогал мир.
+    /// Точка мира, на которую показывают. У пальца она остаётся там, где он трогал мир, а у
+    /// геймпада её водит правый стик.
     pub(super) fn aimed(&self) -> Vec2 {
         match self.device {
             Device::Keys => self.under(self.pointer),
             Device::Touch => self.fingers.rest.unwrap_or(self.under((0, 0))),
+            Device::Gamepad => self.world.aim_with_stick(self.gaze, self.strikes),
         }
     }
 
@@ -335,22 +337,24 @@ impl Scene {
         self.fingers.drop_all();
     }
 
-    /// Клавиши котика на этом шаге: джойстик и кнопки поверх настоящих клавиш.
-    pub(super) fn read_pad(&self, keys: Keys) -> Keys {
-        let Vec2 { x, y } = self.fingers.tilt;
-        let (x, y) = (f64::from(x), f64::from(y));
+    /// Клавиши котика на этом шаге: джойстик экрана или стик геймпада и кнопки пульта поверх
+    /// настоящих клавиш.
+    pub(super) fn read_sticks(&self, keys: Keys, lean: Vec2) -> Keys {
+        let touch = self.by_touch();
+        let tilt = if touch { self.fingers.tilt } else { lean };
+        let (x, y) = (tilt.x(), tilt.y());
         let hero = &self.world.hero;
-        // На лиане палец редко держит джойстик ровно: пока он больше вверх, чем вбок, котик лезет.
+        // На лиане стик редко держат ровно: пока он больше вверх, чем вбок, котик лезет.
         let climbs = hero.on_liana || hero.is_by_liana(&self.world);
         let steady = climbs && y.abs() > x.abs();
-        let presses = |key| self.fingers.presses(key);
+        let presses = |key| touch && self.fingers.presses(key);
         Keys {
-            left: keys.left || x < -DEAD && !steady,
-            right: keys.right || x > DEAD && !steady,
+            left: (keys.left || x < -DEAD) && !steady,
+            right: (keys.right || x > DEAD) && !steady,
             up: keys.up || y < -STEEP,
             down: keys.down || y > STEEP,
             jump: keys.jump || presses(Key::Jump),
-            sprint: keys.sprint || self.fingers.runs,
+            sprint: keys.sprint || touch && self.fingers.runs,
         }
     }
 

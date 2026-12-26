@@ -13,6 +13,7 @@ mod light;
 mod minimap;
 mod ninja;
 mod paint;
+mod peek;
 mod probe;
 mod rainbow;
 mod rest;
@@ -23,9 +24,11 @@ mod street;
 mod tests;
 mod touch;
 mod words;
+pub(crate) use words::color;
 
 use crate::{
     atlas,
+    keys::Labels,
     pad::Pad,
     screen::{Device, Frame, STAGE},
     text, Action, TAP,
@@ -44,6 +47,7 @@ use mur_glitch_core::{
     firework::Fireworks,
     fog::Fog,
     hero::{self, Hurt, Keys},
+    keymap::Keymap,
     lore::Comfort,
     math::Vec2,
     minimap::Minimap,
@@ -101,6 +105,9 @@ pub(crate) struct Press {
     pub second: bool,
     /// Правая держит клавишу E у ядра.
     pub hold: bool,
+    /// Левый и правый стик геймпада. Его курки — те же кнопки мыши.
+    pub lean: Vec2,
+    pub gaze: Vec2,
 }
 
 pub(crate) struct Scene {
@@ -114,11 +121,18 @@ pub(crate) struct Scene {
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
+    /// Куда игрок переставил клавиши.
+    pub keys: Keymap,
+    /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
+    phone: bool,
     pad: Pad,
     fingers: Fingers,
     tool: Tool,
     /// Где последний раз видели мышь, а в окне — и палец. Точка кадра.
     pointer: (i32, i32),
+    /// Куда наклонён правый стик геймпада и нажат ли курок удара.
+    gaze: Vec2,
+    strikes: bool,
     /// Где палец просит нажать X: забрать постройку, взять могилку или поставить её.
     taking: Option<Vec2>,
     /// Нажали импульс.
@@ -130,11 +144,13 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Окно «что возить» у тележки и окно доски склада.
+    /// Список вещей: образцы тележки и верстака или заказ ящика. И окно доски склада.
     sample: Option<Sample>,
     board: Option<Board>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
+    /// Где в мире таблички над постройками и имена работников.
+    tags: Vec<Rect>,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
@@ -222,10 +238,14 @@ impl Scene {
             camera: (0., 0.),
             shape: STAGE,
             device: Device::Keys,
+            keys: Keymap::default(),
+            phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
             tool: Tool::Dig,
             pointer: (0, 0),
+            gaze: Vec2::default(),
+            strikes: false,
             taking: None,
             pulse: false,
             tapped: (Vec2::default(), 0),
@@ -235,6 +255,7 @@ impl Scene {
             sample: None,
             board: None,
             zones: Zones::default(),
+            tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
             color_marks: false,
@@ -281,16 +302,25 @@ impl Scene {
         scene
     }
 
-    /// Подогнать мир под кадр и устройство: повернули телефон, растянули окно, взяли мышь.
+    /// Подогнать мир под кадр и устройство: повернули телефон, растянули окно.
     pub fn fit(&mut self, shape: Frame, device: Device) {
         if self.shape.size != shape.size {
             self.sky = Sky::new(self.world.land.biome, shape.size, &self.world.clock);
         }
         (self.shape, self.device) = (shape, device);
+        self.phone = self.by_touch();
         self.pad = pad(shape);
         self.fingers.drop_all();
         self.camera = self.aim();
         self.arrange_notes();
+    }
+
+    /// Взяли геймпад, мышь или снова коснулись экрана. Кадр и камера остаются на месте.
+    pub fn play_with(&mut self, device: Device) {
+        if std::mem::replace(&mut self.device, device) != device {
+            self.fingers.drop_all();
+            self.arrange_notes();
+        }
     }
 
     fn by_touch(&self) -> bool {
@@ -388,13 +418,13 @@ impl Scene {
     pub fn choose(&mut self, action: Action) {
         match action {
             Action::Use if self.has_window() => {
-                self.close_window();
+                self.step_back();
                 self.muted = true;
             }
             Action::Place if self.has_window() => self.throw_from_window(),
             _ if self.respite.is_some() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
-            Action::Bag | Action::Close => self.close_window(),
+            Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
             Action::Pulse => self.pulse = !self.has_window(),
@@ -440,8 +470,16 @@ impl Scene {
             self.select(slot);
             return true;
         }
-        let at = self.under(at);
-        match self.world.tap(at, true).filter(|_| second) {
+        second && self.use_at(self.under(at))
+    }
+
+    /// Левый курок геймпада на вещи с делом для E.
+    pub fn use_aimed(&mut self) -> bool {
+        self.use_at(self.aimed())
+    }
+
+    fn use_at(&mut self, at: Vec2) -> bool {
+        match self.world.tap(at, true) {
             Some(Tap::Use) => self.tapped = (at, TAP),
             Some(Tap::Far) => self.say("Подойди ближе"),
             None => return false,
@@ -495,7 +533,7 @@ impl Scene {
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
             || matches!(
                 world.lift,
-                Some(Lift::Called | Lift::Hung | Lift::Roped(..))
+                Some(Lift::Called | Lift::Hung(_) | Lift::Roped(..))
             )
             || world.taken.is_some()
             || world.tended.is_some()
@@ -551,8 +589,17 @@ impl Scene {
         self.say(&text);
     }
 
+    /// Как подписывать клавиши.
+    fn labels(&self) -> Labels {
+        Labels {
+            device: self.device,
+            keys: self.keys,
+        }
+    }
+
     pub fn say(&mut self, text: &str) {
-        self.notes.notify(text, self.letters(), FULL_ROWS);
+        let text = self.labels().line(text);
+        self.notes.notify(&text, self.letters(), FULL_ROWS);
         self.arrange_notes();
     }
 
@@ -566,11 +613,11 @@ impl Scene {
     fn letters(&self) -> usize {
         match self.device {
             Device::Touch => text::fit(self.pad.belt.len() as i32).min(text::LETTERS),
-            Device::Keys => text::LETTERS,
+            Device::Keys | Device::Gamepad => text::LETTERS,
         }
     }
 
-    /// Что клавиши, мышь и пальцы значат для котика.
+    /// Что клавиши, мышь, пальцы и стики значат для котика.
     fn read_input(&mut self, held: impl Fn(Action) -> bool, press: Press) -> Input {
         let keys = Keys {
             left: held(Action::Left),
@@ -582,12 +629,12 @@ impl Scene {
             sprint: held(Action::Sprint),
         };
         let touch = self.by_touch();
-        let keys = if touch { self.read_pad(keys) } else { keys };
+        let keys = self.read_sticks(keys, press.lean);
         let mut hands = if touch {
             self.step_fingers()
         } else {
             Hands {
-                at: self.under(press.at),
+                at: self.aimed(),
                 dig: press.main,
                 place: press.second,
             }
@@ -652,14 +699,16 @@ impl Scene {
 
     pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
         self.pointer = press.at;
+        (self.gaze, self.strikes) = (press.gaze, press.main);
         let pressed = held(Action::Use);
         self.muted &= pressed;
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
-        // Трогать рядом нечего, тогда E открывает рюкзак. На экране у рюкзака кнопка своя.
-        let idle = fresh && pressed && !busy && self.is_up() && self.target().is_none();
+        // Трогать рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него кнопка своя.
+        let idle = fresh && !busy && self.device == Device::Keys;
+        let idle = idle && self.is_up() && self.target().is_none();
         let input = if busy {
             Input {
                 busy,
@@ -722,7 +771,7 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }
-            Some(Reply::Foreign(cell)) if words::cart_at(&self.world, cell) => {
+            Some(Reply::Foreign(cell)) if words::takes_sample(&self.world, cell) => {
                 self.open_sample(cell);
             }
             Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),

@@ -20,6 +20,7 @@ func _run() -> void:
 	_packed()
 	_worlds()
 	_configs()
+	_settings()
 	_profiles()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
@@ -269,6 +270,18 @@ func _config(name: String, text: PackedByteArray) -> void:
 	_case("config", name, text, {"loaded": str(loaded), "values": _text(values)})
 
 
+## Настройки, какими их пишет Godot: ядро прочтёт файл и запишет такой же.
+func _settings() -> void:
+	for keys: Dictionary in [{}, {"use": 82, "jump": KEY_SHIFT}]:
+		var config := ConfigFile.new()
+		config.set_value("access", "sound", 2)
+		config.set_value("access", "keys", keys)
+		config.set_value("view", "zoom", 1.25)
+		config.set_value("access", "fatigue", false)
+		config.set_value("profile", "nick", "Мур \"Кот\" \\ №7")
+		_case("settings", "клавиши %s" % keys, config.encode_to_text().to_utf8_buffer(), null)
+
+
 func _profiles() -> void:
 	var profile: GDScript = load("res://scripts/core/profile.gd")
 	var path := TestEnv.file("user://rust.cfg")
@@ -347,6 +360,10 @@ hell=0
 bones=0.5
 moon=true
 """.to_utf8_buffer())
+	# Свои клавиши: переставили, поменяли местами, заняли чужую, запретную и не числом.
+	for keys: String in ['{"use": 82, "bag": 66}', '{"jump": 4194325, "run": 32, "left": 81, "pulse": 65}',
+			'{"use": 81}', '{"use": 4194305, "take": 90}', '{"use": "R", 5: 82, "нет": 82}', "[82]", "7"]:
+		_profile("клавиши " + keys, profile, ("[access]\nkeys=%s\n" % keys).to_utf8_buffer())
 
 
 ## Поля профиля по словам игры. Готовый файл читают и отдельные Profile.read_*, а
@@ -364,12 +381,26 @@ func _profile(name: String, profile: GDScript, text: PackedByteArray) -> void:
 		expect["progress"] = _text([profile.read_fish(path), profile.read_skills(path),
 				Array(profile.read_owned(path)), profile.read_stars(path), profile.read_jump_best(path),
 				profile.read_colors_seen(path), _book(profile, path), _paid(config)])
+		expect["keys"] = _text(_keys(path))
 	var saved_uid: Variant = config.get_value("profile", "uid", 0)
 	var hero: RefCounted = profile.load_or_create(path)
 	DirAccess.remove_absolute(path)
 	expect["hero"] = _text([hero.uid if saved_uid is int and saved_uid != 0 else 0, hero.nick, hero.look, Array(hero.recent_ips),
 			hero.port, hero.less_glitch, hero.ui_scale, hero.hotbar, Array(hero.campaign_done)])
 	_case("profile", name, text, expect)
+
+
+## Раскладка клавиш: где каждое действие и что значит каждая буква, пробел и Shift.
+func _keys(path: String) -> Array:
+	var keys: GDScript = load("res://scripts/core/key_map.gd")
+	keys.load_from(path)
+	var out: Array = []
+	for i in keys.CODES.size():
+		out.append(keys.key_of(i))
+	for code: int in range(KEY_A, KEY_Z + 1) + [KEY_SPACE, KEY_SHIFT]:
+		out.append(keys.logical(code))
+	keys.reset()
+	return out
 
 
 ## Расписки за рыбок.

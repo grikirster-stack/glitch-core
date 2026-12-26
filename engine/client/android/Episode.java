@@ -19,6 +19,8 @@ import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.DisplayCutout;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
@@ -48,13 +50,29 @@ public final class Episode extends Activity {
     private static native void sound(short[] samples);
     private static native void pointer(int id, int x, int y, boolean down);
     private static native boolean back();
+    private static native void gamepad(float leftX, float leftY, float rightX, float rightY,
+            float leftTrigger, float rightTrigger, int buttons);
     private static native String pause();
     private static native String summary();
     private static native void receive(byte[] file, byte[] name);
     private static native boolean asksFile();
 
+    // Кнопки геймпада по порядку Button из gamepad.rs. Последние четыре — крестовина.
+    private static final int[] BUTTONS = {
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+            KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
+            KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
+    private static final int CROSS = 10;
+
     private GameView game;
     private Speaker speaker;
+    // Что нажато на геймпаде. Крестовина у одних — кнопки, у других — ось.
+    private int pressed, hat;
+    private final float[] sticks = new float[6];
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -87,6 +105,41 @@ public final class Episode extends Activity {
         if (game == null) super.onBackPressed();
         else if (back()) Log.i(TAG, "BACK " + summary());
         else moveTaskToBack(true);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        for (int i = 0; game != null && i < BUTTONS.length; i++) {
+            if (event.getKeyCode() != BUTTONS[i]) continue;
+            boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+            pressed = down ? pressed | 1 << i : pressed & ~(1 << i);
+            tellGamepad();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        boolean stick = event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+                && event.getActionMasked() == MotionEvent.ACTION_MOVE;
+        if (game == null || !stick) return super.dispatchGenericMotionEvent(event);
+        sticks[0] = event.getAxisValue(MotionEvent.AXIS_X);
+        sticks[1] = event.getAxisValue(MotionEvent.AXIS_Y);
+        sticks[2] = event.getAxisValue(MotionEvent.AXIS_Z);
+        sticks[3] = event.getAxisValue(MotionEvent.AXIS_RZ);
+        sticks[4] = Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
+                event.getAxisValue(MotionEvent.AXIS_BRAKE));
+        sticks[5] = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
+                event.getAxisValue(MotionEvent.AXIS_GAS));
+        float x = event.getAxisValue(MotionEvent.AXIS_HAT_X);
+        float y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
+        hat = (y < -0.5f ? 1 : 0) | (y > 0.5f ? 2 : 0) | (x < -0.5f ? 4 : 0) | (x > 0.5f ? 8 : 0);
+        tellGamepad();
+        return true;
+    }
+
+    private void tellGamepad() {
+        gamepad(sticks[0], sticks[1], sticks[2], sticks[3], sticks[4], sticks[5],
+                pressed | hat << CROSS);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {

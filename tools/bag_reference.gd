@@ -260,12 +260,29 @@ func _step(act: Dictionary) -> Dictionary:
 		"open": _hero.inv.open,
 		"box": _slots(_panel.chest.slots) if _panel.chest != null else PackedInt64Array(),
 		"boxes": str(_boxes.map(func(box: Node) -> Array: return [box.stash, _slots(box.slots)])).hash(),
+		"peeks": _peeks(act["do"]),
 		"drops": drops,
 		"sections": sections,
 		"section": _panel.cat,
 		"rows": PackedInt32Array(_panel.listed().map(_row)),
 	}
 	_panel.last_feedback = ""
+	return out
+
+
+## После раздачи, сортировки и смены окна проверяем все склады. Между ними — тот,
+## где герой сейчас перекладывает вещи. Сначала индекс клетки, затем пары из Chest.peek_for.
+func _peeks(action: String) -> Array:
+	var boxes := _boxes if action in ["deal", "sort", "open", "stuff"] else [_panel.chest]
+	var out: Array = []
+	for box in boxes:
+		if box == null:
+			continue
+		var row := PackedInt64Array([box.cell.y * _world.W + box.cell.x])
+		for pair in box.peek_for(_hero):
+			row.append(pair[0])
+			row.append(pair[1])
+		out.append(row)
 	return out
 
 

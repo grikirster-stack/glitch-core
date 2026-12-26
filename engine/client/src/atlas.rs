@@ -1,4 +1,5 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
+pub(crate) mod marks;
 mod preview;
 
 use crate::render::{blend, Canvas};
@@ -153,8 +154,14 @@ pub(crate) fn name(biome: Biome) -> &'static str {
 }
 
 /// `count` — сколько у игрока своих миров, `refusal` — почему не открылся файл, который
-/// он принёс, `touch` — играют пальцами.
-pub(crate) fn draw(c: &mut Canvas, page: &Page, count: usize, refusal: Option<&str>, touch: bool) {
+/// он принёс, `phone` — экран в руках, `gamepad` — листают геймпадом.
+pub(crate) fn draw(
+    c: &mut Canvas,
+    page: &Page,
+    count: usize,
+    refusal: Option<&str>,
+    (phone, gamepad): (bool, bool),
+) {
     for y in 0..TOP {
         let sky = blend(INK, 0x694e8d, (y * 256 / TOP) as i32);
         c.rect(0, y as i32, WIDTH as i32, 1, sky);
@@ -167,7 +174,12 @@ pub(crate) fn draw(c: &mut Canvas, page: &Page, count: usize, refusal: Option<&s
     for (x, y) in [(12, 24), (72, 70), (275, 20), (461, 51), (495, 14)] {
         c.spark(x, y, 0xeaabd1);
     }
-    c.header(page, count);
+    let call = if gamepad {
+        "A - ИГРАТЬ"
+    } else {
+        "КОСНИСЬ КАРТЫ"
+    };
+    c.header(page, count, call);
     c.rect(0, 270, 640, 90, INK);
     c.rect(0, 270, 640, 2, 0x815b83);
     match page.map() {
@@ -196,7 +208,7 @@ pub(crate) fn draw(c: &mut Canvas, page: &Page, count: usize, refusal: Option<&s
         c.label(middle("ФАЙЛ НЕ ОТКРЫЛСЯ"), 162, 2, "ФАЙЛ НЕ ОТКРЫЛСЯ", GOLD);
         c.label(middle(why), 184, 2, why, IVORY);
     }
-    if touch {
+    if phone {
         // Стрелка в лоток: принять файл мира.
         c.keycap(606, 240, GOLD);
         c.symbol(596, 230, 3, &[28, 28, 127, 62, 28, 73, 127], 7, GOLD);
@@ -216,6 +228,14 @@ pub(crate) fn draw(c: &mut Canvas, page: &Page, count: usize, refusal: Option<&s
     ] {
         c.keycap(x, 325, color);
         c.symbol(x - 10, 315, 3, &symbol, 7, color);
+    }
+    if gamepad {
+        // Какая кнопка геймпада здесь работает. Стрелки понятны и так.
+        let fog = matches!(page, Page::New(..)).then_some((488, 77, "X"));
+        for (x, y, key) in [(558, 341, "Y"), (618, 341, "B")].into_iter().chain(fog) {
+            c.panel(x - 8, y - 8, 17, 17, INK);
+            c.label(x - 4, y - 6, 2, key, IVORY);
+        }
     }
 }
 
@@ -272,7 +292,7 @@ fn ink(color: Rgba) -> u32 {
 
 impl Canvas<'_> {
     /// Значок края, название мира и число справа.
-    fn header(&mut self, page: &Page, count: usize) {
+    fn header(&mut self, page: &Page, count: usize, call: &str) {
         if let Ok(map) = page.map() {
             let (_, accent, mark) = look(map.biome);
             for (r, color) in [(15i32, accent), (13, INK)] {
@@ -293,8 +313,8 @@ impl Canvas<'_> {
                 }
             }
             match page {
-                Page::New(_, view) => preview::header(self, view.as_ref()),
-                Page::Own(_) => self.label(326, 16, 2, "КОСНИСЬ КАРТЫ", GOLD),
+                Page::New(_, view) => preview::header(self, view.as_ref(), call),
+                Page::Own(_) => self.label(326, 16, 2, call, GOLD),
             }
         }
         let (caption, name, label, number) = match page {
@@ -320,9 +340,22 @@ impl Canvas<'_> {
             self.label(right + 4, 39, 4, &digits, IVORY);
             self.label(626 - text::width(label, 2), 16, 2, label, GOLD);
         }
-        // Длинное название пишем мельче, чтобы оно не налезло на число.
-        let fits = |&size: &i32| 94 + text::width(name, size) <= right;
-        let size = (2..=4).rev().find(fits).unwrap_or(2);
+        // Между названием и числом теперь есть кнопка знаков.
+        let space = marks::LEFT - 6 - 94;
+        let mut short;
+        let name = if text::width(name, 1) > space {
+            short = name
+                .chars()
+                .flat_map(char::to_uppercase)
+                .take(text::fit(space) - 3)
+                .collect::<String>();
+            short.push_str("...");
+            &short
+        } else {
+            name
+        };
+        let fits = |&size: &i32| text::width(name, size) <= space;
+        let size = (1..=4).rev().find(fits).unwrap_or(1);
         self.label(94, 39 + (4 - size) * 4, size, name, IVORY);
     }
 

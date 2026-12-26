@@ -223,6 +223,12 @@ impl GameWorld {
         zone
     }
 
+    /// Зона этой копилки.
+    pub(super) fn pail_zone(&self, n: usize) -> Zone {
+        let reach = self.pail(n).map_or(0, Pail::reach);
+        self.zone(self.buildings[n].cell, reach)
+    }
+
     /// Копилка, в чьей зоне стоит место: ближняя с рыбкой, а пусты все — ближняя пустая.
     pub(super) fn linked_pail(&self, i: usize) -> Option<usize> {
         let cell = self.buildings[i].cell;

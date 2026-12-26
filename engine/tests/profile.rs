@@ -2,6 +2,7 @@
 use mur_glitch_core::{
     brew::Book,
     godot::{ConfigFile, Variant},
+    keymap::{Keymap, SHIFT},
     profile::Profile,
 };
 
@@ -30,6 +31,7 @@ fn profile_written_by_godot_opens_completely() {
         wheel_zoom: true,
         color_marks: true,
         playtest: true,
+        keys: Keymap::default(),
         language: "pt_BR".into(),
         zoom: 1.25,
         fish: 1237,
@@ -78,4 +80,29 @@ fn suit_from_before_cats_gets_a_cat_head() {
     assert_eq!(look("look=291"), 0x0143); // 0x0123, скафандр с визором 2
     assert_eq!(look("look=339"), 0x0153);
     assert_eq!(look("look=291\ncats=true"), 0x0123);
+}
+
+#[test]
+fn moved_keys_swap_and_the_empty_one_is_silent() {
+    let read = |keys: &str| {
+        let text = format!("[access]\nkeys={keys}\n");
+        Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap()).keys
+    };
+    // Действие уехало на R, а прыжок с бегом поменялись местами.
+    let keys = read("{\"use\": 82, \"jump\": 4194325, \"run\": 32}");
+    assert_eq!(keys.logical(b'R'), Some(b'E'));
+    assert_eq!(keys.logical(b'E'), None, "с неё ушли и никто не занял");
+    assert_eq!(keys.logical(b' '), Some(SHIFT));
+    assert_eq!(keys.logical(SHIFT), Some(b' '));
+    assert_eq!(keys.logical(b'M'), Some(b'M'), "она и так ничья");
+    assert_eq!(b"E X".map(|key| keys.physical(key)), [b'R', SHIFT, b'X']);
+    // Esc занять нельзя, а две клавиши на одно возвращают всё как было.
+    for spoiled in [
+        "{\"use\": 4194305}",
+        "{\"use\": 81}",
+        "{\"use\": \"R\"}",
+        "7",
+    ] {
+        assert_eq!(read(spoiled), Keymap::default(), "{spoiled}");
+    }
 }

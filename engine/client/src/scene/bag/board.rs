@@ -3,6 +3,7 @@
 use super::{
     super::words::rocket as words,
     draw::{self, DIM, PAPER, TEXT, WARN},
+    steer::nearest,
     Area, Scene,
 };
 use crate::{
@@ -136,9 +137,10 @@ fn color(land: Biome) -> u32 {
 
 impl Scene {
     fn desk(&self) -> &'static Sheet {
-        match self.device {
-            Device::Touch => &THUMBS,
-            Device::Keys => &DESK,
+        if self.phone {
+            &THUMBS
+        } else {
+            &DESK
         }
     }
 
@@ -176,7 +178,7 @@ impl Scene {
         let (sheet, at) = (self.desk(), self.cursor());
         let turns = [(sheet.back, -1), (sheet.next, 1)];
         let turn = turns.into_iter().find(|(area, _)| area.holds(at));
-        let outside = self.device == Device::Keys && !sheet.frame.holds(at);
+        let outside = !self.phone && !sheet.frame.holds(at);
         if sheet.close.holds(at) || outside {
             self.board = None;
         } else if let Some((_, step)) = turn {
@@ -212,6 +214,20 @@ impl Scene {
             let words = words::parcel(name, count, price);
             board.told = (words, ASKED);
             self.chirp(1.2);
+        }
+    }
+
+    /// Рамка на шаг: большая кнопка, стрелки над ней и крестик.
+    pub(super) fn steer_board(&mut self, way: (i32, i32)) {
+        let (sheet, at) = (self.desk(), self.cursor());
+        let places = [sheet.button, sheet.back, sheet.next, sheet.close].map(|area| (area, area));
+        let now = places.iter().find(|(area, _)| area.holds(at));
+        let next = match now.filter(|_| self.window.steered) {
+            Some(&(from, _)) => nearest(from, way, places),
+            None => Some(places[0]),
+        };
+        if let Some((area, _)) = next {
+            self.point_to(area);
         }
     }
 
@@ -261,23 +277,24 @@ impl Scene {
 
     pub(super) fn draw_board(&self, canvas: &mut Canvas, board: &Board) {
         let sheet = self.desk();
-        let touch = self.device == Device::Touch;
         let Area(x, y, wide, tall) = sheet.frame;
         canvas.rect(x, y, wide, tall, PAPER);
         canvas.border(x, y, wide, tall, EDGE);
-        let title = if touch {
-            "Склад"
+        let (title, close) = if self.phone {
+            ("Склад", "Закрыть")
         } else {
-            "Склад - груз для котолёта"
+            ("Склад - груз для котолёта", "×")
         };
         canvas.label(x + 8, y + 10, sheet.big, title, TEXT);
-        let close = if touch { "Закрыть" } else { "×" };
         self.draw_push(canvas, sheet.close, close, true);
         self.draw_cargo(canvas, board);
         self.draw_course(canvas, board);
-        if !touch {
-            let way = "ЛКМ по стрелкам - куда летим. E - закрыть";
-            canvas.label(x + 8, y + tall - 13, 1, way, DIM);
+        if !self.phone {
+            let way = match self.device {
+                Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть".into(),
+                _ => (self.labels()).line("ЛКМ по стрелкам - куда летим. E - закрыть"),
+            };
+            canvas.label(x + 8, y + tall - 13, 1, &way, DIM);
         }
     }
 
@@ -394,17 +411,20 @@ impl Scene {
         let sheet = self.desk();
         let Area(x, y, wide, tall) = area;
         let main = area == sheet.button;
-        let hot = self.device == Device::Keys && live && area.holds(self.cursor());
+        let hot = self.is_hot() && area.holds(self.cursor());
         let paper = match (main, live) {
             (true, true) => BUTTON,
             (true, false) => SHUT,
             _ => 0x2e2e38,
         };
-        let paper = blend(paper, 0xffffff, if hot { 30 } else { 0 });
+        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
         canvas.rect(x, y, wide, tall, paper);
         let edge = if main { 0xffffff } else { EDGE };
         canvas.border(x, y, wide, tall, blend(paper, edge, 120));
         canvas.centred(area, sheet.big, words, if live { TEXT } else { DIM });
+        if hot && self.window.steered {
+            canvas.steered(area);
+        }
     }
 }
 

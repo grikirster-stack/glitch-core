@@ -25,6 +25,8 @@ const OWN: &str = "mgw";
 /// Кошелёк рыбок этой версии, рядом с её мирами.
 const PURSE: &str = "purse.txt";
 const COLORS: &str = "colors.txt";
+/// Настройки, которые выбрали здесь. Профиль версии на Godot мы только читаем.
+const SETTINGS: &str = "settings.cfg";
 
 /// Миры игрока, новые первыми. `own` — папка миров этой версии, `godot` — та, где Godot
 /// держит данные всех проектов.
@@ -47,14 +49,51 @@ pub(crate) fn list(own: &Path, godot: Option<&Path>) -> Vec<PathBuf> {
     files.into_iter().map(|(_, path)| path).collect()
 }
 
-/// Профиль: вид котика, навыки и настройки. Запись могла оборваться, тогда берём, что уцелело.
-pub(crate) fn profile(root: &Path) -> Profile {
-    let mut paths = FOLDERS
-        .iter()
-        .map(|folder| root.join(folder).join("profile.cfg"));
-    let file = paths.find_map(|path| fs::read(path).ok());
-    let config = ConfigFile::parse(&file.unwrap_or_default());
-    Profile::read(&config.unwrap_or_else(|partial| partial))
+/// Профиль: вид котика, навыки и настройки. `godot` — где Godot держит данные всех проектов.
+/// Что выбрали в этой версии, ложится поверх.
+pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
+    let mut profiles = FOLDERS.iter().filter_map(|folder| {
+        let path = godot?.join(folder).join("profile.cfg");
+        fs::read(path).ok()
+    });
+    let mut config = parse(&profiles.next().unwrap_or_default());
+    config.cover(parse(&settings(own).unwrap_or_default()));
+    Profile::read(&config)
+}
+
+/// Запись могла оборваться, тогда берём, что уцелело.
+fn parse(file: &[u8]) -> ConfigFile {
+    ConfigFile::parse(file).unwrap_or_else(|partial| partial)
+}
+
+fn settings(own: &Path) -> io::Result<Vec<u8>> {
+    match fs::read(own.join(SETTINGS)) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        other => other,
+    }
+}
+
+/// Запомнить настройку. Раздел и поле — как в `profile.cfg`, чтобы её прочёл [`Profile::read`].
+pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::Result<()> {
+    // Другое окно игры могло записать своё, а файл, который не читается, оставляем как есть.
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Не удалось сохранить все настройки",
+        )
+    };
+    let mut settings = ConfigFile::parse(&settings(own)?).map_err(|_| invalid())?;
+    settings.set(section, key, value);
+    // У новой версии игры могут быть поля, которые эта ещё не умеет писать.
+    // Перед заменой сверяем все значения, порядок разделов роли не играет.
+    let text = settings.text();
+    let saved = ConfigFile::parse(text.as_bytes()).map_err(|_| invalid())?;
+    for (section, key, value) in &settings.values {
+        if saved.get(section, key) != Some(value) {
+            return Err(invalid());
+        }
+    }
+    write_local(own, SETTINGS, &text)
 }
 
 /// Общие для всех миров цвета лучей из профиля Godot и открытые в этой версии.
@@ -282,6 +321,29 @@ pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_chosen_here_cover_the_profile_of_the_game() {
+        let own = std::env::temp_dir().join(format!("mur-settings-{}", std::process::id()));
+        let game = own.join("godot").join(FOLDERS[0]);
+        fs::create_dir_all(&game).unwrap();
+        let file = "[access]\n\nsound=1\ncolor_marks=true\n\n[wallet]\n\nfish=7\n";
+        fs::write(game.join("profile.cfg"), file).unwrap();
+        let read = || {
+            let profile = profile(&own, Some(&own.join("godot")));
+            (profile.sound, profile.color_marks, profile.fish)
+        };
+        assert_eq!(read(), (1, true, 7));
+        set(&own, "access", "sound", Variant::Int(0)).unwrap();
+        set(&own, "access", "color_marks", Variant::Bool(false)).unwrap();
+        assert_eq!(read(), (0, false, 7));
+        set(&own, "access", "sound", Variant::Int(2)).unwrap();
+        assert_eq!(read(), (2, false, 7));
+        // На телефоне профиля из Godot нет.
+        assert_eq!(profile(&own, None).sound, 2);
+        assert_eq!(fs::read_to_string(game.join("profile.cfg")).unwrap(), file);
+        fs::remove_dir_all(own).unwrap();
+    }
 
     #[test]
     fn discoveries_survive_restart_and_include_new_profile_colors() {

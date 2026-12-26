@@ -25,6 +25,47 @@ use alloc::{string::String, vec::Vec};
 
 /// Дальше стольких пикселей от героя «Разложить» сундука не видит.
 const SORT_REACH: f64 = 192.0;
+/// Сколько разных вещей видно над закрытым сундуком (`Chest.PEEK_KINDS`).
+const PEEK_KINDS: usize = 5;
+
+/// Содержимое для плашки. Пустой срез означает «пусто». Допуск тот же, что у «Разложить».
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ChestPeek {
+    items: [(Item, u64); PEEK_KINDS],
+    len: usize,
+    /// Сколько других видов осталось в сундуке.
+    pub more: usize,
+}
+
+impl ChestPeek {
+    /// Самые частые вещи с количеством, при равенстве — по номеру предмета.
+    pub fn items(&self) -> &[(Item, u64)] {
+        &self.items[..self.len]
+    }
+
+    fn new(chest: &Chest) -> Self {
+        // Плашка меняется прямо в кадре, когда постройка берёт или кладёт вещи.
+        // Достаточно места под 24 вида. Разная память семечек здесь роли не играет.
+        let mut sums = [(Item::NONE, 0_u64); Chest::SIZE];
+        let mut kinds = 0;
+        for stack in chest.slots.iter().filter(|s| !s.is_empty()) {
+            let count = u64::from(stack.count);
+            if let Some((_, n)) = sums[..kinds].iter_mut().find(|(id, _)| *id == stack.item) {
+                *n += count;
+            } else {
+                sums[kinds] = (stack.item, count);
+                kinds += 1;
+            }
+        }
+        sums[..kinds].sort_unstable_by_key(|&(item, n)| (core::cmp::Reverse(n), item.0));
+        Self {
+            items: core::array::from_fn(|i| sums[i]),
+            len: kinds.min(PEEK_KINDS),
+            more: kinds.saturating_sub(PEEK_KINDS),
+        }
+    }
+}
+
 /// Что герой берёт в новую игру (`StarterKit.list`).
 const KIT: [(Item, i32); 7] = [
     (Item::LAMP, 3),
@@ -292,6 +333,17 @@ impl GameWorld {
         homes
     }
 
+    /// Что показать над целью E (`Chest.peek_for`). У ящиков заказа и червя, чужих
+    /// сундуков и тайников такой подсказки нет.
+    pub fn chest_peek(&self, cell: Cell) -> Option<ChestPeek> {
+        let i = self.building_at(cell)?;
+        let building = &self.buildings[i];
+        if building.kind != Kind::Chest || !self.is_home(i) {
+            return None;
+        }
+        building.chest.as_ref().map(ChestPeek::new)
+    }
+
     /// Свой ли это склад: сундук или ящик заказа, который поставил герой, ничей сундук или
     /// сундук лагеря (`Chest.home_for`).
     fn is_home(&self, i: usize) -> bool {
@@ -479,27 +531,5 @@ impl Building {
     pub(super) fn slots(&mut self) -> &mut [Stack] {
         let chest = self.chest.as_mut();
         chest.map_or(&mut [], |Chest { slots, .. }| slots)
-    }
-
-    /// Сколько штук этой вещи заказано держать в ящике. `None` — её не заказывали.
-    fn order(&self, item: Item) -> Option<u32> {
-        let mut rows = self.record.list("orders").iter().filter_map(|row| {
-            let row = row.as_array()?;
-            Some((row.get(1)?.as_int()?, row.get(2)?.as_int()?))
-        });
-        let row = rows.find(|&(id, _)| id == i64::from(item.0));
-        row.map(|(_, count)| count as u32)
-    }
-
-    pub(super) fn is_ordered(&self, item: Item) -> bool {
-        self.order(item).is_some()
-    }
-
-    /// Сколько штук ещё ждёт ящик заказа (`OrderBox.room`).
-    pub(super) fn ordered(&self, item: Item) -> u32 {
-        let wanted = self.order(item).unwrap_or(0);
-        let slots = self.chest.iter().flat_map(|chest| &chest.slots);
-        let same = slots.filter(|slot| slot.item == item);
-        wanted.saturating_sub(same.map(|slot| slot.count).sum())
     }
 }

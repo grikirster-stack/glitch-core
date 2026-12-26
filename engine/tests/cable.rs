@@ -103,9 +103,50 @@ fn line() -> (GameWorld, Cell, Cell) {
     assert_eq!(raise(&mut world, far), Some(Lift::Loose(None)));
     give(&mut world, 1, Item::CABLE, 5);
     assert_eq!(raise(&mut world, near), Some(Lift::Roped(10, false)));
-    assert_eq!(hang(&mut world, near), Some(Lift::Hung));
+    assert_eq!(hang(&mut world, near), Some(Lift::Hung(false)));
     world.bag.selected = 9;
     (world, near, far)
+}
+
+/// Ящик заказа у дальней опоры ждёт угля, а лежит он в сундуке у ближней. Гондола берёт сколько
+/// просили и привозит, а снятая по дороге высыпает груз.
+#[test]
+fn a_gondola_brings_what_was_ordered_at_the_other_end() {
+    let (mut world, near, far) = line();
+    world.build(Machine::Chest, cell(107, FLOOR - 1)).unwrap();
+    let chest = world.building_at(cell(107, FLOOR - 1)).unwrap();
+    world.buildings[chest].chest.as_mut().unwrap().slots[0] = Stack::new(Item::COAL, 40);
+    assert!(!world.has_freight(near), "без заказов она катает котиков");
+    stand(&mut world, 122);
+    world.bag.selected = 3;
+    give(&mut world, 3, Item::ORDER_BOX, 1);
+    let place = |input: &mut Input| input.hands.place = true;
+    let at = cell(123, FLOOR - 1);
+    assert_eq!(press(&mut world, at, place), Some(Lift::Boxed));
+    let boxed = world.building_at(at).unwrap();
+    world.choose_order(boxed, 0, Item::COAL);
+    assert!(world.has_freight(near));
+
+    let coal = |world: &GameWorld, i: usize| world.buildings[i].count_of(Item::COAL);
+    assert_eq!(use_at(&mut world, far), Some(Lift::Called));
+    let cargo = world.cargo_brief(cabin(&world));
+    assert_eq!(cargo.as_deref(), Some("уголь ×10"));
+    run(&mut world, 4.);
+    assert!(cabin(&world).stands_at(far));
+    assert_eq!([coal(&world, chest), coal(&world, boxed)], [30, 10]);
+    assert_eq!(cabin(&world).load(), 0);
+
+    // Просят ещё два. Гондола съездила за ними, а на обратной дороге опору сняли.
+    world.step_order(boxed, 0, true);
+    stand(&mut world, 112);
+    assert_eq!(use_at(&mut world, near), Some(Lift::Called));
+    run(&mut world, 4.);
+    assert_eq!(cabin(&world).load(), 2);
+    let pylon = world.building_at(near).unwrap();
+    world.pick_up(pylon).unwrap();
+    assert!(world.cable.cabins.is_empty());
+    let lies = |item| world.drops.list.iter().any(|drop| drop.stack == item);
+    assert!(lies(Stack::new(Item::COAL, 2)) && lies(Stack::new(Item::GONDOLA, 1)));
 }
 
 #[test]

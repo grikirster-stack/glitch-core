@@ -1,15 +1,20 @@
 extends "res://tools/machines_reference.gd"
-## Эталон рисунка работников для ядра на Rust (ADR-037): корзина и тележка с котиком — у места, в ходке,
-## на стене, в камне, спит, ждёт рыбку, несёт груз, — и знаки приказов света. Где котик и что он делает,
-## выбирает случай. Сверяет engine/examples/verify_worker.rs.
+## Эталон рисунка работников для ядра на Rust (ADR-037): корзина, тележка, верстак, пенёк и ящик заказа с
+## котиком — у места, в ходке, на стене, в камне, спит, ждёт рыбку, несёт груз, стучит молотком, — знаки
+## приказов света и таблички. Где котик и что он делает, выбирает случай. Сверяет
+## engine/examples/verify_worker.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/worker_reference.gd --quit-after 2
 
 const CREW_OUTPUT := "res://engine/target/worker.bin"
-const VIEWS := 1500
+const VIEWS := 2500
 const HIRED := 400
 const CATS: Array[String] = ["res://scripts/core/avatar.gd", "res://scripts/entities/cat_mob.gd", "res://scripts/entities/ninja_cat.gd",
 	"res://scripts/world/workers.gd"]
+## Порядок — `PLACES` в verify_worker.rs. Носильщик работает при ящике, своей постройки у него нет.
+const CREW: Array[String] = ["work_basket", "work_cart", "work_bench", "work_lumber", "order_box"]
+## Что на табличках: образцы и заказы. Построек тут нет: без экрана их значки не сняты.
+const GOODS: Array[int] = [IDs.I.NONE, IDs.I.GLASS, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.DOOR, IDs.I.STEEL_WALL]
 const PAINT := {
 	"workplace": {
 		"not _in_view(at)": "false",
@@ -26,6 +31,13 @@ const PAINT := {
 		"Avatar.draw(canvas,": 'preload("res://engine/target/draw/avatar.gd").draw(canvas,',
 	},
 	"work_cart": {},
+	"work_carrier": {"var box: OrderBox = null": "var box = null"},
+	"order_box": {
+		"locked_to(Game.player)": "foreign",
+		"\tcarrier.box = self\n": "",
+		"var carrier: WorkCarrier = null": 'var carrier: WorkCarrier = null\nstatic var glyphs = Pen.open("res://scripts/core/pixel_canvas.gd")',
+		"PixelCanvas.draw_glyphs(": "glyphs.draw_glyphs(",
+	},
 	"cat_mob": {
 		"World.add_world_node(p)": "pass",
 	},
@@ -34,6 +46,8 @@ const PAINT := {
 		"-> NinjaCat:\n\tvar n: NinjaCat = NinjaCat.new()": ":\n\tvar n = new()",
 	},
 }
+
+var lift := 0.0
 
 
 func _run() -> void:
@@ -45,24 +59,38 @@ func _run() -> void:
 	for file in DirAccess.get_files_at(FOLDER):
 		if file.ends_with(".gd") and file.get_basename() not in NOT_BUILDINGS:
 			paths.append(FOLDER + file)
+	paths.append(FOLDER + "work_carrier.gd")
 	scripts = Recorder.open_family(paths, SWAPS.merged(PAINT, true))
 	var world: Node = root.get_node("World")
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	canvas.out.put_u16(VIEWS)
 	for i in VIEWS:
 		Recorder.clock = rng.randi_range(0, 300_000)
-		var is_cart := i % 2 == 1
-		_open("work_cart" if is_cart else "work_basket")
+		var kind := i % CREW.size()
+		_open(CREW[kind])
+		var building := node
+		if CREW[kind] == "order_box":
+			_open("work_carrier")
+			node.box = building
 		var biome := rng.randi_range(0, biomes.size() - 1)
 		world.biome = biomes[biome]
 		node._t = Recorder.clock * 0.001
-		for value in [is_cart, biome, node._t]:
+		for value in [kind, biome, node._t]:
 			_put(value)
-		_employ(is_cart)
+		_employ(CREW[kind])
+		_label(building, CREW[kind])
+		if building != node:
+			building._draw()
 		node._draw()
 		canvas.end_list()
 		node._draw_order(canvas)
 		canvas.end_list()
+		var plate: Rect2 = building.plate_rect()
+		if plate.has_area():
+			building.draw_plate(canvas, plate, lift)
+		canvas.end_list()
+		if building != node:
+			building.free()
 		node.free()
 	canvas.out.put_u16(HIRED)
 	for i in HIRED:
@@ -95,8 +123,31 @@ func _hire(number: int) -> void:
 	_give("_freed_t", rng.randf_range(0.0, 1.6))
 
 
+## Что на табличке, сколько заказанного лежит и на сколько она поднята.
+func _label(building: Node2D, kind: String) -> void:
+	var goods: Array = []
+	for k in 4:
+		var id := GOODS[rng.randi_range(0, GOODS.size() - 1)]
+		goods.append(IDs.I.NONE if goods.has(id) else id)
+		_put(goods[k])
+	match kind:
+		"work_cart":
+			building.only = goods[0]
+		"work_bench":
+			building._set_queue(goods)
+		"order_box":
+			for k in 4:
+				building.want_id[k] = goods[k]
+				building.want_n[k] = rng.randi_range(1, 99)
+				building.slots[k] = ItemStack.new(goods[k], rng.randi_range(1, 120)) if rng.randi_range(0, 2) > 0 else ItemStack.new()
+				_put(building.want_n[k])
+				_put(building.slots[k].count)
+	lift = [0.0, 13.0, 15.0][rng.randi_range(0, 2)]
+	_put(lift)
+
+
 ## Кто тут работает, чем занят, где стоит и что несёт.
-func _employ(is_cart: bool) -> void:
+func _employ(kind: String) -> void:
 	_pick("dir", 3)
 	_pick("worker", 16)
 	_give("state", rng.randi_range(1, 5) if node.worker > 0 else node.St.EMPTY)
@@ -105,16 +156,20 @@ func _employ(is_cart: bool) -> void:
 	_pick("light_cmd", 7)
 	_give("progress", [0.2, 0.7][rng.randi_range(0, 1)])
 	_give("_pet_t", [0.0, rng.randf_range(0.0, 1.6)][rng.randi_range(0, 1)])
-	if is_cart:
+	if "_carry_id" in node:
 		_give("_carry_id", [IDs.I.NONE, rng.randi_range(1, IDs.I.COAL)][rng.randi_range(0, 1)])
 	else:
 		_put(0)
-	var away: bool = node.state in [node.St.WORK, node.St.COME] and rng.randi_range(0, 5) > 0
-	var at := Vector2(rng.randi_range(-90, 90), rng.randi_range(-60, 60)) if away else Vector2(node.HOME)
+	# Мастер от верстака не отходит, но на его месте бывает стена.
+	var crafts: bool = kind == "work_bench" and node.state != node.St.COME
+	var busy: bool = node.state == node.St.COME or node.state == node.St.WORK and rng.randi_range(0, 5) > 0
+	var away := busy and not crafts
+	var at: Vector2 = Vector2(rng.randi_range(-90, 90), rng.randi_range(-60, 60)) if away else node.stand_at() if crafts \
+			else node.HOME
 	var face: int = [-1, 1][rng.randi_range(0, 1)] if away else 1
 	var climb: bool = away and rng.randi_range(0, 2) == 0
 	node.stand = {"at": at, "face": face, "walk": away, "smoke": false, "climb": climb}
-	node.wall = away and rng.randi_range(0, 3) == 0
+	node.wall = busy and rng.randi_range(0, 3) == 0
 	for value in [at.x, at.y, face, away, climb, node.wall]:
 		_put(value)
 

@@ -1,13 +1,16 @@
 //! Что о рабочих местах, работниках и копилках говорит игра: подсказка у места, ответ на E и подпись
-//! над котиком. Слова — из scripts/machines/workplace.gd, work_basket.gd, work_cart.gd и fish_pail.gd.
+//! над котиком. Слова — из scripts/machines/workplace.gd, его наследников и fish_pail.gd.
 
-use super::{Duty, GameWorld, Job, Why, Worker, SELF};
+use super::{Bench, Duty, GameWorld, Job, Orders, Why, Worker, SELF};
 use crate::{
-    catalog::{balance::WORK_CHEST_CELLS, Item, Machine as Kind},
+    catalog::{
+        balance::{BASKET_REACH, LUMBER_REACH, WORK_CHEST_CELLS},
+        Item, Machine as Kind,
+    },
     sound::Sound,
     world::Reply,
 };
-use alloc::{borrow::ToOwned, format, string::String};
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
 /// Клички работников по номеру.
 pub const NAMES: [&str; 16] = [
@@ -75,6 +78,7 @@ pub(super) fn place(kind: Kind) -> &'static str {
         Kind::Rod => "удочка",
         Kind::Lumber => "пенёк",
         Kind::Guard => "пост",
+        Kind::OrderBox => "ящик заказа",
         _ => "",
     }
 }
@@ -84,6 +88,9 @@ pub(super) fn job(kind: Kind) -> &'static str {
     match kind {
         Kind::Basket => "собирает плоды у корзины",
         Kind::Cart => "возит груз на тележке",
+        Kind::Bench => "мастерит у верстака",
+        Kind::Lumber => "рубит деревья у пенька",
+        Kind::OrderBox => "носит заказ в ящик",
         _ => "",
     }
 }
@@ -122,11 +129,17 @@ impl GameWorld {
     /// Чего месту не хватает, чтобы котик сразу взялся за дело. `None` — всё на месте.
     fn setup_words(&self, i: usize) -> Option<&'static str> {
         match self.place(i).job {
-            Job::Basket(_) if self.own_chests(i).is_empty() => Some(self.chest_words(i)),
+            Job::Basket(_) | Job::Bench(_) | Job::Lumber(_) if self.own_chests(i).is_empty() => {
+                Some(self.chest_words(i))
+            }
             Job::Basket(_) => (!self.has_grove(i)).then_some("рядом нет деревьев и кустов"),
+            Job::Lumber(_) => {
+                let bare = self.grove(i).next().is_none();
+                bare.then_some("рядом нет деревьев")
+            }
             Job::Cart(_) if self.cart_source(i).is_none() => Some("сзади нет сундука"),
             Job::Cart(_) => self.cart_target(i).is_none().then_some("везти некуда"),
-            Job::Unready => None,
+            Job::Bench(_) | Job::Box(_) | Job::Unready => None,
         }
     }
 
@@ -157,13 +170,36 @@ impl GameWorld {
         }
     }
 
+    /// Рядом одни ящики заказа, а класть надо не заказанное: поможет сундук. Тележка и носильщик о
+    /// таком не говорят.
+    fn needs_plain_chest(&self, i: usize) -> bool {
+        let stores = matches!(
+            self.place(i).job,
+            Job::Basket(_) | Job::Bench(_) | Job::Lumber(_)
+        );
+        stores && self.has_only_orders(i)
+    }
+
     /// Чего работник ждёт.
-    fn why_words(&self, i: usize) -> &'static str {
+    fn why_words(&self, i: usize) -> String {
         let place = self.place(i);
-        let basket = matches!(place.job, Job::Basket(_));
-        match place.why {
-            Some(Why::Nothing) if basket => "ждёт: плоды ещё зреют",
-            Some(Why::ChestFull) if basket && self.has_only_orders(i) => {
+        let words = match (place.why, &place.job) {
+            (Some(Why::Nothing), Job::Basket(_)) => "ждёт: плоды ещё зреют",
+            (Some(Why::Nothing), Job::Lumber(_)) => "ждёт: деревья ещё растут",
+            (Some(Why::Nothing), Job::Box(_)) => "ждёт: в зоне копилки этого нет",
+            (Some(Why::NoTarget), Job::Bench(_)) => "ждёт: выбери образец — E у верстака",
+            (Some(Why::Nothing), Job::Bench(bench)) if bench.missing != Item::NONE => {
+                return format!("ждёт: не хватает — {}", self.item_word(bench.missing));
+            }
+            (Some(Why::Nothing), Job::Bench(_)) => "ждёт: в сундуке не хватает припасов",
+            (why, _) => self.common_why(i, why),
+        };
+        words.into()
+    }
+
+    fn common_why(&self, i: usize, why: Option<Why>) -> &'static str {
+        match why {
+            Some(Why::ChestFull) if self.needs_plain_chest(i) => {
                 "ждёт: ящик не берёт — поставь сундук рядом"
             }
             Some(Why::NoChest) if self.has_locked_chest(i) => "ждёт: сундук рядом с замочком",
@@ -188,11 +224,16 @@ impl GameWorld {
             Duty::Idle => {}
             _ => return None,
         }
-        let cart = matches!(place.job, Job::Cart(_));
         Some(match place.why? {
-            Why::Nothing if cart => "нечего везти",
-            Why::Nothing => "плоды зреют",
-            Why::ChestFull if !cart && self.has_only_orders(i) => "ящик не берёт",
+            Why::Nothing => match place.job {
+                Job::Cart(_) => "нечего везти",
+                Job::Basket(_) => "плоды зреют",
+                Job::Lumber(_) => "деревья растут",
+                Job::Bench(_) => "нет припасов",
+                Job::Box(_) | Job::Unready => "нечего нести",
+            },
+            Why::NoTarget if matches!(place.job, Job::Bench(_)) => "нет образца",
+            Why::ChestFull if self.needs_plain_chest(i) => "ящик не берёт",
             Why::NoChest if self.has_locked_chest(i) => "сундук с замочком",
             Why::NoChest => "нет сундука",
             Why::ChestFull => "сундук полон",
@@ -205,9 +246,88 @@ impl GameWorld {
         })
     }
 
+    /// Верстак в плашке говорит о вещи: чего не хватает и что делают.
+    fn bench_hint(&self, i: usize) -> Option<String> {
+        let bench = self.bench(i)?;
+        let place = self.place(i);
+        let works = place.duty == Duty::Works || place.duty == Duty::Idle && place.why.is_none();
+        let lacks = (bench.missing != Item::NONE).then(|| self.item_word(bench.missing));
+        if place.worker.is_none() {
+            return match (self.missing_words(i), lacks) {
+                _ if bench.queue.is_empty() => Some("Верстак: нет образца".into()),
+                (Some(_), _) => None,
+                _ if self.is_order_done(bench, i) => Some("Верстак: заказ выполнен".into()),
+                (_, lacks) => lacks.map(|item| format!("Верстаку не хватает: {item}")),
+            };
+        } else if works && bench.sample != Item::NONE {
+            let sample = self.item_word(bench.sample);
+            return Some(format!("Делает: {sample}, за смену {}", place.moved));
+        }
+        let waits = place.duty == Duty::Idle && place.why == Some(Why::Nothing);
+        let lacks = lacks.filter(|_| waits);
+        lacks.map(|item| format!("Мастеру не хватает: {item}"))
+    }
+
+    /// Все образцы очереди заказаны, и заказы набраны: делать пока нечего.
+    fn is_order_done(&self, bench: &Bench, i: usize) -> bool {
+        let done = |&item: &Item| self.orders_left(i, item) == Some(0);
+        !bench.queue.is_empty() && bench.queue.iter().all(done)
+    }
+
+    /// Что держат в ящике: «заказ: стекло 6/10, и ещё 1».
+    fn box_hint(&self, i: usize) -> Option<String> {
+        let building = &self.buildings[i];
+        let orders = building.orders()?;
+        let Some(row) = building.shown_row() else {
+            return Some("Ящик заказа: выбери, что держать".into());
+        };
+        let more = orders.rows.iter().flatten().count() - 1;
+        let more = if more > 0 {
+            format!(", и ещё {more}")
+        } else {
+            String::new()
+        };
+        Some(format!("Заказ: {}{more}", self.row_words(i, row)?))
+    }
+
+    /// «стекло 6/10»: сколько лежит и сколько просили.
+    pub fn row_words(&self, i: usize, row: usize) -> Option<String> {
+        let building = &self.buildings[i];
+        let order = building.orders()?.rows.get(row)?.as_ref()?;
+        let name = self.item_word(order.item);
+        Some(format!(
+            "{name} {}/{}",
+            building.count_of(order.item),
+            order.count
+        ))
+    }
+
+    /// Почему заказ этой строки стоит. `None` — дело идёт или заказывать нечего.
+    pub fn row_trouble(&self, i: usize, row: usize) -> Option<String> {
+        let building = &self.buildings[i];
+        let order = building.orders()?.rows.get(row)?.as_ref()?;
+        let is_short = building.count_of(order.item) < order.count;
+        let why = self.order_trouble(i, order.item).filter(|_| is_short)?;
+        Some(format!("Пока не несут: {why}."))
+    }
+
+    /// Что заказано в ящике, одной строкой.
+    pub fn orders_line(&self, i: usize) -> String {
+        let rows = (0..Orders::ROWS).filter_map(|row| self.row_words(i, row));
+        let rows: Vec<String> = rows.collect();
+        if rows.is_empty() {
+            "В этом ящике пока нет заказов.".into()
+        } else {
+            format!("Заказано: {}.", rows.join(", "))
+        }
+    }
+
     /// Одна строка о месте: кого оно ждёт или что с работником.
     pub fn place_hint(&self, i: usize) -> Option<String> {
         let place = self.workplace(i)?;
+        if let Some(hint) = self.box_hint(i).or_else(|| self.bench_hint(i)) {
+            return Some(hint);
+        }
         let what = capital(self::place(self.buildings[i].kind));
         let Some(worker) = place.worker else {
             return Some(match self.missing_words(i) {
@@ -235,6 +355,9 @@ impl GameWorld {
     pub fn place_status(&self, i: usize) -> String {
         let place = self.place(i);
         let kind = self.buildings[i].kind;
+        if let Some(words) = self.bench_status(i) {
+            return words;
+        }
         let mut words = match place.worker {
             None => {
                 let what = capital(self::place(kind));
@@ -254,7 +377,7 @@ impl GameWorld {
             }
             Some(worker) => self.duty_status(i, worker.nick()),
         };
-        if let Job::Cart(cart) = place.job {
+        if let Job::Cart(cart) = &place.job {
             let waits = place.worker.is_some() && place.duty == Duty::Idle;
             match place.why.filter(|_| waits) {
                 Some(Why::NoTarget | Why::NoSource) => {
@@ -275,6 +398,48 @@ impl GameWorld {
             }
         }
         words
+    }
+
+    /// Верстак: чего он ждёт или что делает мастер. Спит он или ждёт рыбку, скажет общая строка.
+    fn bench_status(&self, i: usize) -> Option<String> {
+        let bench = self.bench(i)?;
+        let place = self.place(i);
+        let queue =
+            (bench.queue.len() > 1).then(|| format!("Очередь: {}.", self.item_words(&bench.queue)));
+        let Some(worker) = place.worker else {
+            let hired = self.pool_size(place.owner) > 0;
+            let who = match hired {
+                true if self.is_order_done(bench, i) => {
+                    "Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше."
+                }
+                true => "Работник придёт сам, когда в сундуках рядом будут припасы.",
+                false => "Ночью расколдуй котика-ниндзя — он останется мастером.",
+            };
+            let tail = queue.unwrap_or_else(|| match bench.sample {
+                Item::NONE => "Образец выбери заранее: E у верстака.".into(),
+                sample => format!("Образец — {}.", self.catalog.item_name(sample)),
+            });
+            let lack = self.missing_words(i);
+            let lack = lack.map_or(String::new(), |lack| format!(" А пока: {lack}."));
+            return Some(format!("Верстак: место свободно. {who} {tail}{lack}"));
+        };
+        let works = place.duty == Duty::Works || place.duty == Duty::Idle && place.why.is_none();
+        if !works || bench.sample == Item::NONE {
+            return None;
+        }
+        let left = self.orders_left(i, bench.sample).filter(|&left| left > 0);
+        let left = left.map_or(String::new(), |left| format!(" По заказу — ещё {left}."));
+        let line = format!(
+            "{} делает: {} (нужно: {}).{left} За смену: {}.",
+            worker.nick(),
+            self.item_word(bench.sample),
+            self.needs_words(bench.sample),
+            place.moved
+        );
+        Some(match queue {
+            Some(queue) => format!("{line} {queue}"),
+            None => line,
+        })
     }
 
     fn duty_status(&self, i: usize, who: &str) -> String {
@@ -321,31 +486,60 @@ impl GameWorld {
         }
     }
 
-    /// Погладить и узнать, чем он занят. С вещью из сундука за тележкой в лапе — возить только её.
+    /// Погладить и узнать, чем он занят. Вещь из лапы место может взять образцом.
     fn visit_place(&mut self, i: usize) {
         let held = self.bag.selected_stack().item;
-        let owner = self.place(i).owner;
-        let mine = owner == Some(SELF);
-        if self.samples(i, held) && (mine || owner.is_none()) {
-            self.choose_cargo(i, held);
-            let only = match self.place(i).job {
-                Job::Cart(cart) if cart.only != Item::NONE => cart.only,
-                _ => return self.said.push("Тележка снова возит всё подряд.".into()),
-            };
-            let name = self.catalog.item_name(only).to_lowercase();
-            return self.said.push(format!(
-                "Тележка возит только: {name}. Покажи ту же вещь ещё раз — и она снова повезёт всё \
-                 подряд."
-            ));
+        if let Some(words) = self.show_sample(i, held) {
+            return self.said.push(words);
         }
         self.greet(i);
         let status = self.place_status(i);
         self.said.push(status);
-        let lacks_chest = self.setup_words(i) == Some(NO_CHEST);
-        if lacks_chest && (mine || owner.is_none()) {
+        let place = self.place(i);
+        let has_worker = place.worker.is_some() && place.owner == Some(SELF);
+        if place.is_ours() && self.setup_words(i) == Some(NO_CHEST) {
             let how = self.chest_how();
             self.said.push(how);
+        } else if let Some(advice) = self.advice(i).filter(|_| has_worker) {
+            self.said.push(format!("Совет: {advice}."));
         }
+    }
+
+    /// Дело идёт, а толку мало — и что с этим сделать (`Workplace.advice`).
+    fn advice(&self, i: usize) -> Option<String> {
+        match self.place(i).job {
+            Job::Basket(_) if self.is_grove_cut(i) => Some(format!(
+                "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше {LUMBER_REACH} клеток"
+            )),
+            // Брёвна на заказ рубят не ради рыбок.
+            Job::Lumber(_) if self.order_left(i, Item::LOG).is_none() => {
+                let short = self.trees_short(i)?;
+                Some(format!(
+                    "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: {short}"
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// Рубит ли лесоруб половину растений корзины или больше. Кусты он не трогает.
+    fn is_grove_cut(&self, i: usize) -> bool {
+        let stumps = self
+            .places()
+            .filter(|(_, place)| matches!(place.job, Job::Lumber(_)) && place.worker.is_some());
+        let stumps = stumps.flat_map(|(stump, _)| self.grove(stump));
+        let cut: Vec<usize> = stumps.map(|(plant, ..)| plant).collect();
+        let cell = self.buildings[i].cell;
+        let (mut all, mut falls) = (0, 0);
+        for (number, plant) in self.plants.iter().enumerate() {
+            let (x, y) = plant.stands();
+            let near = (x - cell.x).abs() <= BASKET_REACH && (y - cell.y).abs() <= BASKET_REACH;
+            if near && plant.alive && plant.kind.breed().full > 0 {
+                all += 1;
+                falls += i32::from(cut.contains(&number));
+            }
+        }
+        falls > 0 && falls * 2 >= all
     }
 
     /// Где взять сундук: что для него уже лежит в рюкзаке.
