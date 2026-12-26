@@ -35,6 +35,7 @@ use mur_glitch_core::{
     math::Vec2,
     minimap::Minimap,
     nap::Doze,
+    notes::{Feed, Layout},
     paws::{self, Hands, REACH},
     sky::Sky,
     sound::Cue,
@@ -59,6 +60,8 @@ use ski::Skis;
 use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
+/// Строк для развёрнутого сообщения в горизонтальном кадре.
+const FULL_ROWS: usize = 3;
 const EDGE: (i32, i32) = (
     terrain::WIDTH as i32 * SIZE - FRAME.0,
     terrain::HEIGHT as i32 * SIZE - FRAME.1,
@@ -116,8 +119,9 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
-    notice: (String, f64),
+    /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
+    notes: Feed,
+    lines: Layout,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
     /// Сколько ещё секунд камера трясётся и мы помним об ударе тени.
@@ -132,8 +136,6 @@ pub(crate) struct Scene {
     told_night: bool,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
-    /// Новости, которым пока нет места. Они появятся следом.
-    later: Vec<String>,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
     /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
@@ -200,7 +202,8 @@ impl Scene {
             using: false,
             muted: false,
             window: Window::default(),
-            notice: (String::new(), 0.),
+            notes: Feed::default(),
+            lines: Layout::default(),
             flash: 0.,
             shake: 0.,
             bitten: 0.,
@@ -209,7 +212,6 @@ impl Scene {
             respite: None,
             told_night: false,
             has_ridden: false,
-            later: Vec::new(),
             asked: 0,
             cues: Vec::new(),
             sketch: Canvas::default(),
@@ -528,19 +530,21 @@ impl Scene {
         self.cues.extend(self.fireworks.step(STEP));
     }
 
-    /// Сказать новость, которую жалко потерять: если сейчас висит другая, эта встанет за ней.
+    /// Новости от нескольких событий за один шаг попадают в одну ленту.
     pub(super) fn announce(&mut self, text: String) {
-        if self.notice.1 > 0. {
-            self.later.push(text);
-        } else {
-            self.say(&text);
-        }
+        self.say(&text);
     }
 
     pub fn say(&mut self, text: &str) {
-        // Длиннее одного ряда — и висит дольше.
-        let extra = text.chars().count().saturating_sub(text::LETTERS);
-        self.notice = (text.to_owned(), 1.8 + 0.05 * extra as f64);
+        self.notes.notify(text, text::LETTERS, FULL_ROWS);
+        self.arrange_notes();
+    }
+
+    fn arrange_notes(&mut self) {
+        // На кадре 640 × 360 оставляем место между котиком и быстрым рядом для подсказки.
+        self.lines = self
+            .notes
+            .layout(text::LETTERS, if PHONE { 4 } else { 6 }, FULL_ROWS);
     }
 
     /// Что клавиши, мышь и пальцы значат для котика.
@@ -641,16 +645,15 @@ impl Scene {
         let hero = self.world.hero.position;
         self.sights.step(hero, STEP);
         self.gait.step(&self.world.hero, STEP);
-        self.notice.1 -= STEP;
-        if self.notice.1 <= 0. && !self.later.is_empty() {
-            let words = self.later.remove(0);
-            self.say(&words);
+        // Пока окно закрывает ленту, игрок не может прочитать ни одной строки.
+        if !busy && self.respite.is_none() && self.notes.age(STEP, true, self.lines.shown) {
+            self.arrange_notes();
         }
         if let Some(words) = self.sights.read(hero) {
             self.announce(words);
         }
         self.climb.watch(&self.world.hero);
-        if let Some(words) = self.news() {
+        for words in self.news() {
             self.say(&words);
         }
         self.hear_lift();
