@@ -13,6 +13,7 @@ mod light;
 mod minimap;
 mod ninja;
 mod paint;
+mod probe;
 mod rainbow;
 mod rest;
 mod rocket;
@@ -139,6 +140,7 @@ pub(crate) struct Scene {
     lines: Layout,
     pub(crate) discovery: Discovery,
     pub(crate) color_marks: bool,
+    beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
     /// Сколько ещё секунд камера трясётся и мы помним об ударе тени.
@@ -235,6 +237,7 @@ impl Scene {
             notes: Feed::default(),
             discovery: Discovery::default(),
             color_marks: false,
+            beads: paint::Beads::default(),
             lines: Layout::default(),
             flash: 0.,
             shake: 0.,
