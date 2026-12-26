@@ -626,7 +626,8 @@ func status_pack() -> String:
 			tail = Tr.pack("Образец — %s.", [Tr.word(DB.item_name(sample))])
 		var miss: String = lacks_word()
 		var who: String = Tr.word("Работник придёт сам, когда в сундуках рядом будут припасы.") if Workers.pool_size(self) > 0 \
-				else Tr.word("Ночью расколдуй котика-ниндзя — он останется мастером.")
+				else (Tr.word("На рассвете придёт котик — он останется мастером.") if Workers.come_alone()
+				else Tr.word("Ночью расколдуй котика-ниндзя — он останется мастером."))
 		if order_done() and Workers.pool_size(self) > 0:
 			who = Tr.word("Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше.")
 		return Tr.pack("Верстак: место свободно. %s %s%s", [who, tail, Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""])
@@ -674,7 +675,8 @@ func logic_hint() -> String:
 			work_why()
 		if missing != IDs.I.NONE:
 			return tr("Верстаку не хватает: %s") % Tr.lower(Tr.s(DB.item_name(missing)))
-		return tr("Верстак ждёт работника") if Workers.pool_size(self) > 0 else tr("Верстак ждёт котика-ниндзя")
+		return tr("Верстак ждёт работника") if Workers.pool_size(self) > 0 or Workers.come_alone() \
+				else tr("Верстак ждёт котика-ниндзя")
 	if state == St.IDLE and why == Why.NO_TARGET:
 		return tr("[E] — выбрать образец")
 	# Имя мастера в плашку с названием вещи не влезает: его видно на табличке над котиком.
