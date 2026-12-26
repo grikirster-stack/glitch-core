@@ -27047,6 +27047,11 @@ msgstr "O dono daquela fazenda sumiu há muito tempo, agora ela é de todos. Vou
 msgid "новую штуку"
 msgstr "uma coisa nova"
 
+#. игра по сети: подарок взял товарищ, росток получил каждый; %s — имя котика
+#: scripts/world/knock.gd
+msgid "%s раздаёт подарки снизу: росток света каждому!"
+msgstr "%s distribui presentes lá de baixo: um broto de luz para cada um!"
+
 #: scripts/world/knock.gd
 msgid "[E] — взять подарок снизу"
 msgstr "[E] — pegar o presente lá de baixo"

@@ -4593,11 +4593,14 @@ func _talk_input() -> void:
 		return
 	var tg: Dictionary = interact_target()
 	# Колокольчик двора: качается и будит Пушка у клиента сам, звон пришлёт хост (его прокси
-	# звонит тем же нажатием E).
+	# звонит тем же нажатием E). Снизу стучат или ждёт подарок — ответ покажет хост (Knock.on_fx).
 	if String(tg.get("kind", "")) == ET_BELL:
 		var b = tg.get("node")
 		if b != null and is_instance_valid(b):
-			(b as YardBell).ring()
+			if Game.knock.takes_bell():
+				(b as YardBell).rings += 1
+			else:
+				(b as YardBell).ring()
 		return
 	if String(tg.get("kind", "")) != ET_CAT:
 		return
