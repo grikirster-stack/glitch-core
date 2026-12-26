@@ -5,6 +5,7 @@ mod bag;
 mod hud;
 mod light;
 mod paint;
+mod street;
 #[cfg(test)]
 mod tests;
 mod words;
@@ -21,7 +22,6 @@ use mur_glitch_core::{
     firework::Fireworks,
     fog::Fog,
     hero::{self, Hurt, Keys},
-    houses::Facade,
     math::Vec2,
     paws::{self, Hands, REACH},
     sky::Sky,
@@ -37,6 +37,7 @@ use std::rc::Rc;
 
 use light::{Light, Material};
 pub(crate) use paint::Gallery;
+use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
 const EDGE: (i32, i32) = (
@@ -113,8 +114,9 @@ pub(crate) struct Scene {
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
-    /// Дома деревни и города и их левые нижние углы.
-    houses: Vec<(Vec2, Facade)>,
+    /// То, что стоит за клетками.
+    behind: Canvas,
+    sights: Sights,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     sparks: Sparks,
@@ -140,7 +142,7 @@ impl Scene {
             view.pave(city.span);
         }
         let sky = Sky::new(land.biome, FRAME, &world.clock);
-        let houses = gallery.facades(land);
+        let sights = Sights::new(&gallery, land);
         let mut scene = Self {
             gallery,
             touched: false,
@@ -167,7 +169,8 @@ impl Scene {
             cues: Vec::new(),
             sketch: Canvas::default(),
             seams: Vec::new(),
-            houses,
+            behind: Canvas::default(),
+            sights,
             crosses: Canvas::default(),
             sparks: Sparks::new(0),
             fireworks: Fireworks::new(0),
@@ -445,8 +448,9 @@ impl Scene {
     }
 
     pub fn say(&mut self, text: &str) {
-        const SECONDS: f64 = 1.8;
-        self.notice = (text.to_owned(), SECONDS);
+        // Длиннее одного ряда — и висит дольше.
+        let extra = text.chars().count().saturating_sub(45);
+        self.notice = (text.to_owned(), 1.8 + 0.05 * extra as f64);
     }
 
     /// Что клавиши, мышь и пальцы значат для котика.
@@ -527,11 +531,16 @@ impl Scene {
         if self.world.vista {
             self.say("С макушки видно далеко — карта открылась!");
         }
+        let hero = self.world.hero.position;
+        self.sights.step(hero, STEP);
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
         if self.notice.1 <= 0. && !self.later.is_empty() {
             let words = self.later.remove(0);
             self.say(&words);
+        }
+        if let Some(words) = self.sights.read(hero) {
+            self.announce(words);
         }
         if let Some(words) = self.news() {
             self.say(&words);
