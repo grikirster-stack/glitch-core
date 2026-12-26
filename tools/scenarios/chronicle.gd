@@ -4,6 +4,8 @@ extends ScenarioBase
 ##    чужой вид события не пишется; текст — заголовок «День 5 · в гостях: Кира, Тим» и
 ##    предложения по порядку: рейсы сюда, что сделал сосед, постройки, помощь, рекорды, налёты,
 ##    сигнал, рейсы отсюда; род имён нигде не нужен;
+##  * история «Кто стучит?»: ответ на стук, сложенные письма Первой семёрки и имя рощи; чужое название
+##    письма и невозможное имя не показываются;
 ##  * помощь соседу блоками: положил — записано, взял назад — меньше, взял больше, чем дал, —
 ##    записи нет, а вчерашняя помощь остаётся;
 ##  * смены сливаются в одну запись, если идут подряд и играли те же; сменились гости, пропуск
@@ -47,6 +49,7 @@ func run() -> void:
 	var plain_hash: int = hash(World.tiles)
 	var day0: int = Game.day_number
 	_record()
+	_story()
 	_gifts()
 	_merging()
 	_cleaning()
@@ -173,6 +176,25 @@ func _record() -> void:
 	Chronicle.note("lib", "Качели")
 	ok("событий за смену — не больше десяти: одиннадцатое не пишется", (rec["ev"] as Array).size() == Chronicle.EV_DAY_MAX
 			and _event(rec, "lib", "Беседка").size() == 4 and _event(rec, "lib", "Качели").is_empty())
+
+
+## История «Отзовись!» (ADR-039) — тоже то, что было в этом мире.
+func _story() -> void:
+	Chronicle.reset()
+	Game.day_number = 6
+	Chronicle.note("knock", "Кира")
+	Chronicle.note("grove", "", "", Beams.B * 10 + 2)
+	for title in SevenLetters.TITLES:
+		Chronicle.note("letter", "", title)
+	var told: PackedStringArray = Chronicle.sentences(_last())
+	ok("мир помнит, как ответили на стук и как назвали рощу", told.size() == 2 + SevenLetters.TITLES.size()
+			and told[0] == "На стук снизу ответили — Кира" and told[1] == "За озером выросла роща «Ми-ми»", str(told))
+	ok("названия всех семи писем доходят до записи целыми", SevenLetters.TITLES.all(func(title: String) -> bool:
+		return told.has("Сложено: «%s»" % title)), str(told))
+	var strange: Dictionary = {"a": 1, "b": 1, "ev": [["knock", "", "", 1], ["letter", "", "Письмо ниоткуда", 1],
+			["grove", "", "", 99], ["grove", "", "", 0]]}
+	ok("ника нет — фраза без него; чужое название письма и невозможное имя не показываются",
+			Chronicle.body(strange) == "На стук снизу ответили.", Chronicle.body(strange))
 
 
 func _gifts() -> void:

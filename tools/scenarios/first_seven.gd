@@ -249,6 +249,9 @@ func _read_letter(land: int) -> void:
 	_marks._poll()
 	ok("%s: письмо сложено — конвертов нет" % Biomes.name_of(SevenLetters.LANDS[land]), _marks.cells.is_empty()
 			and Tech.next_letter_page() == -1)
+	var world_log: String = " ".join(Chronicle.lines())
+	ok("%s: хроника этого края помнит своё письмо" % Biomes.name_of(SevenLetters.LANDS[land]), world_log.count("Сложено:") == 1
+			and world_log.contains("Сложено: «%s»" % SevenLetters.TITLES[land]), world_log)
 	# Дальше терминал читает главу, которой ещё нет, а прочитаны все — записку.
 	var notes0: int = Tech.fragments.size()
 	var chapters0: int = Tech.chapters_read()

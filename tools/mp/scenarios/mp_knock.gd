@@ -4,8 +4,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Пролог один на всех, считает его хост, а видит и слышит каждый у себя:
 ##  * вошёл посреди вечера — снимок принёс, что снизу стучат: карточка зовёт к колокольчику;
 ##  * следующий вечер — у клиента колокольчик звонит сам, строка в ленте и Пушок: «Это не я звонил»;
-##  * E клиента у колокольчика — ответ: снизу повторяют у обоих, потом «Тебя услышали»; фраза из трёх
-##    ударов клиента ложится у хоста и у клиента в одну партитуру;
+##  * E клиента у колокольчика — ответ: снизу повторяют у обоих, потом «Тебя услышали», а Пушок и карточка
+##    посылают к дневнику Первой семёрки; прочёл один — карточка замолкает у всех;
+##  * фраза из трёх ударов клиента ложится у хоста и у клиента в одну партитуру;
 ##  * версии жителей: счёт общий и виден обоим, а Бабушку может послушать каждый;
 ##  * утром росток под колокольчиком видит клиент; взял — по ростку получили оба, у хоста строка, кто взял;
 ##  * росток у клиента — карточка зовёт посадить.
@@ -112,6 +113,7 @@ func run_host() -> void:
 			and second == first and again != first and Game.knock.told_count() == 1, "%s | %s | %s" % [first, second, again])
 	if not server:
 		ok("хост: счёт версий виден и тому, кто не спрашивал", note_has("Версий собрано: 1 из 6"), _notes())
+	Tech.read_chapter(Knock.DIARY)
 	await barrier("heard", -1, 30.0)
 	# Утро: росток под колокольчиком.
 	_set_day(3, 0.3)
@@ -186,6 +188,8 @@ func run_client(i: int) -> void:
 			and knock.state == Knock.St.ANSWERED and nb.say_t <= 0.0, "рядом %s, плашка %s, состояние %d" % [near, hinted, knock.state])
 	ok("c%d: снизу повторили — тебя услышали" % i, await wait_until(func() -> bool:
 		return note_has("Тебя услышали") and note_has("Он тебя услышал"), WAIT), _notes())
+	ok("c%d: Пушок и карточка посылают к дневнику Первой семёрки" % i, note_has("Ищи конверт над терминалом")
+			and String(knock.call_card(player).get("text", "")) == "Прочитай терминал", str(knock.call_card(player)))
 	await barrier("answered")
 	await wait_until(func() -> bool: return share_get("phrase") != null and not KnockFx.playing(), WAIT)
 	for _k in 3:
@@ -198,6 +202,8 @@ func run_client(i: int) -> void:
 	await barrier("phrase")
 	ok("c%d: Бабушка рассказала — счёт версий в ленте, больше к ней карточка не зовёт" % i, await wait_until(func() -> bool:
 		return note_has("Версий собрано: 1 из 6") and knock._ask_step().is_empty(), WAIT), _notes())
+	ok("c%d: дневник прочли в команде — туда карточка больше не зовёт" % i, await wait_until(func() -> bool:
+		return Tech.is_chapter_read(Knock.DIARY) and knock.diary_cell().x < 0, WAIT), str(Tech.read_chapters))
 	UI.hud.clear_notes()
 	await barrier("heard")
 	await barrier("gift")
