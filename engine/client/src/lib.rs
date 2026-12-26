@@ -62,7 +62,7 @@ pub enum Action {
 
 const ACTIONS: usize = Action::Enter as usize + 1;
 
-pub const BUTTONS: [(Action, i32, i32); 10] = [
+pub const BUTTONS: [(Action, i32, i32); 11] = [
     (Action::Left, 38, 325),
     (Action::Right, 98, 325),
     (Action::Jump, 602, 325),
@@ -74,6 +74,8 @@ pub const BUTTONS: [(Action, i32, i32); 10] = [
     (Action::Bag, 605, 29),
     (Action::Pulse, 602, 265),
     (Action::File, 606, 240),
+    // Видна, когда котику есть куда спуститься.
+    (Action::Down, 542, 265),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -502,6 +504,10 @@ impl App {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
                 Action::Dig | Action::Atlas => self.page.is_none() || self.scene.is_some(),
                 Action::Bag | Action::Pulse => self.scene.is_some(),
+                Action::Down => self
+                    .scene
+                    .as_ref()
+                    .is_some_and(|scene| scene.has_way_down()),
                 Action::File => PHONE && self.page.is_some() && self.scene.is_none(),
                 _ => self.page.is_none(),
             })

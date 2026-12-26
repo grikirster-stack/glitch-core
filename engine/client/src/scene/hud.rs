@@ -71,8 +71,9 @@ impl Scene {
         shown.then(|| words::WARNING.to_owned())
     }
 
-    /// Что говорит плашка: о тени рядом, о постройке, на которую показывают, о растении рядом
-    /// или о том, что котику пора спать. `true` — на телефоне это ещё и кнопка.
+    /// Что говорит плашка: о тени рядом, о постройке, на которую показывают, о растении рядом,
+    /// о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это ещё
+    /// и кнопка.
     pub(super) fn plate_words(&self) -> Option<(Vec<String>, bool)> {
         if !self.is_up() {
             return None;
@@ -95,8 +96,10 @@ impl Scene {
         };
         match lines {
             Some(lines) => Some((lines, true)),
-            None if fatigue >= FATIGUE_TIRED => hint(words::TIRED),
-            None => None,
+            None => {
+                let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
+                self.climb_words().or(tired).and_then(hint)
+            }
         }
     }
 
@@ -196,6 +199,7 @@ impl Scene {
         if self.is_up() {
             self.draw_aim(canvas);
             self.draw_target(canvas);
+            self.draw_liana_key(canvas);
         }
         self.draw_life(canvas);
         self.draw_day(canvas);
@@ -259,9 +263,14 @@ impl Scene {
         // Клетка растения — земля под ним, а буква встаёт у ствола.
         let y = cell.y - i32::from(deed == Deed::Pick);
         let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);
-        canvas.rect(x + 3, y - 12, 11, 11, PLATE);
-        canvas.frame(x + 3, y - 12, 11, LINE);
-        canvas.label(x + 6, y - 10, 1, "E", CHOSEN);
+        self.draw_key(canvas, (x, y - 15), "E");
+    }
+
+    /// Клавиша посередине клетки кадра.
+    pub(super) fn draw_key(&self, canvas: &mut Canvas, (x, y): (i32, i32), key: &str) {
+        canvas.rect(x + 3, y + 3, 11, 11, PLATE);
+        canvas.frame(x + 3, y + 3, 11, LINE);
+        canvas.label(x + 6, y + 5, 1, key, CHOSEN);
     }
 
     /// Рамка на клетке мира и доля сделанного в ней. Возвращает, где клетка в кадре.
