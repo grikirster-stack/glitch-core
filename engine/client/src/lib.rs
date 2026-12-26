@@ -993,6 +993,7 @@ impl App {
             match button {
                 Button::Y => scene.choose(Action::Bag),
                 Button::Start => scene.open_pause(),
+                Button::Back => scene.follow_card(),
                 Button::LeftShoulder => scene.scroll(-1),
                 Button::RightShoulder => scene.scroll(1),
                 _ => return,
@@ -1086,6 +1087,9 @@ impl App {
                 if id != SECOND {
                     scene.choose(Action::WorkshopClock);
                 }
+                self.touches.insert(id, Touch::Blocked);
+            }
+            None if id != SECOND && scene.press_card(at) => {
                 self.touches.insert(id, Touch::Blocked);
             }
             None if scene.on_clock(at) => {
