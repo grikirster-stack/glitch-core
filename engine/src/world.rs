@@ -4,6 +4,7 @@
 //! `Save.apply` и `World.load_state`. Генератор по сиду строит то, чего в файле нет: дома,
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
+mod bag;
 mod building;
 mod clock;
 mod cow;
@@ -16,6 +17,7 @@ mod registry;
 pub mod save;
 mod touch;
 
+pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use garden::{Barren, Picked, Sower, Tended};
@@ -32,7 +34,7 @@ use crate::{
     body::cell_of,
     catalog::{
         balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, START_TIME},
-        Catalog, Item,
+        Catalog, Item, Known,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -195,6 +197,13 @@ pub struct GameWorld {
     /// Что на последнем шаге вышло от клавиши E.
     pub reply: Option<Reply>,
     pub bag: Inventory,
+    /// Стопка, которую в окне рюкзака держат под курсором. В файл она не попадает: перед записью
+    /// мира окно закрывают.
+    pub hand: Stack,
+    /// Клетка сундука, открытого в этом окне.
+    chest: Option<Cell>,
+    /// Что знает команда. Находки героя — в `bag.seen`.
+    pub team: Known,
     pub clock: Clock,
     /// Случай, от которого зависят правила.
     rng: Rng,
@@ -280,6 +289,7 @@ impl GameWorld {
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
         read_bag(hero, &mut world.bag);
+        world.team = bag::team(&game, hero);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
         world.chopped = hero.int("chopped", once.into());
@@ -354,6 +364,9 @@ impl GameWorld {
             key: Key::default(),
             reply: None,
             bag,
+            hand: Stack::EMPTY,
+            chest: None,
+            team: Known::default(),
             spawn,
             catalog,
             land,

@@ -1,9 +1,10 @@
 extends SceneTree
 ## Каталог игры для ядра на Rust (ADR-037): номера IDs, таблицы DB, числа Balance.
 ##
-## Без флага сверяет engine/src/catalog/{ids,tables,balance}.rs с игрой и пишет ответы правил
-## (имя и дроп по краям, открытые рецепты, снаряжение) в engine/target/catalog.bin — их считает
-## заново engine/examples/verify_catalog.rs. Поменяли блок, предмет, рецепт или число — перезапишите:
+## Без флага сверяет engine/src/catalog/{ids,tables,balance,notes}.rs с игрой и пишет ответы правил
+## (имя и дроп по краям, открытые рецепты, снаряжение, как добыть) в engine/target/catalog.bin — их
+## считает заново engine/examples/verify_catalog.rs. Поменяли блок, предмет, рецепт, заметку или
+## число — перезапишите:
 ##
 ##     python3 -B tools/ci_tool.py res://tools/catalog_reference.gd -- --write
 
@@ -20,6 +21,8 @@ const TILE_FIELDS: Array[String] = ["solid", "hard", "drop", "light", "name", "d
 const ITEM_FIELDS: Array[String] = ["id", "name", "color", "shape", "stack", "place", "fuel", "legacy"]
 const RECIPE_FIELDS: Array[String] = ["out", "amount", "in", "station", "time", "name", "reveal"]
 const SLOPES: Array[String] = ["Full", "Right", "Left", "Half"]
+## Разделы CraftCats по их номерам. Нулевой — «Всё», раздела в Rust у него нет.
+const SECTIONS: Array[String] = ["", "Base", "Beams", "Logic", "Farm", "Worm", "Resort", "Raw"]
 
 # В режиме --script имена автозагрузок ещё не известны компилятору: берём узлы на ходу.
 var _db: Node
@@ -29,6 +32,7 @@ var _biomes: GDScript
 var _brew: GDScript
 var _mix: GDScript
 var _balance: GDScript
+var _notes: GDScript
 var _errors := PackedStringArray()
 
 
@@ -55,7 +59,8 @@ func _run() -> void:
 	_brew = load("res://scripts/core/brew.gd")
 	_mix = load("res://scripts/entities/potion_mix.gd")
 	_balance = load(BALANCE)
-	var files := {"ids.rs": _ids(), "tables.rs": _tables(), "balance.rs": _numbers()}
+	_notes = load("res://scripts/core/item_notes.gd")
+	var files := {"ids.rs": _ids(), "tables.rs": _tables(), "balance.rs": _numbers(), "notes.rs": _remarks()}
 	for file: String in files:
 		if files[file] == "":   # ошибка GDScript обрывает функцию — пустотой хороший файл не затираем
 			_errors.append("%s не собрался: ошибка GDScript выше" % file)
@@ -123,7 +128,8 @@ func _ids() -> String:
 # ---------------------------------------------------------------- ТАБЛИЦЫ DB
 
 func _tables() -> String:
-	var out := HEAD + "use super::{Bucket, Form, Item, ItemDef, Machine, Place, Recipe, Reveal, Rgba, Slope, Throw, Tile, TileDef};\n"
+	var out := HEAD + "use super::{Bucket, Form, Item, ItemDef, Machine, Place, Recipe, Reveal, Rgba, Section, SectionDef, "
+	out += "Slope, Throw, Tile, TileDef};\n"
 	out += "use crate::terrain::Biome;\n\npub(super) const TILES: [TileDef; Tile::COUNT] = [\n"
 	for id in IDs.TILE_COUNT:
 		out += "    // %s\n    %s,\n" % [IDs.T.find_key(id), _tile(id, _db.tile_defs[id])]
@@ -144,7 +150,47 @@ func _tables() -> String:
 	out += "\n/// Зелье и его склянка для розыгрыша.\npub(super) const FLASKS: [(Item, Item); %d] = [\n" % flasks.size()
 	for potion: int in flasks:
 		out += "    (Item::%s, Item::%s),\n" % [IDs.I.find_key(potion), IDs.I.find_key(flasks[potion])]
-	return out + "];\n"
+	var plans: PackedStringArray = _game.blueprint_order()
+	out += "];\n\n/// Чертежи под именами, которыми они лежат в сохранении.\n"
+	out += "pub(super) const BLUEPRINTS: [(&str, Item); %d] = [\n" % plans.size()
+	for plan in plans:
+		out += "    (\"%s\", Item::%s),\n" % [plan, plan]
+	return out + "];\n\n" + _sections()
+
+
+## Разделы списка рецептов (CraftCats) в порядке значков над ним.
+func _sections() -> String:
+	var cats: GDScript = load("res://scripts/core/craft_cats.gd")
+	if cats.RAW != SECTIONS.size() - 1 or cats.COUNT != cats.RAW:
+		_errors.append("CraftCats: разделы другие — поправьте SECTIONS и Section в engine/src/catalog.rs")
+	var out := "/// Разделы списка рецептов, строка — Section.\n"
+	out += "pub(super) const SECTIONS: [SectionDef; %d] = [\n" % (SECTIONS.size() - 1)
+	for number in range(1, SECTIONS.size()):
+		var things: Array = cats.OF.keys().filter(func(id: int) -> bool: return cats.OF[id] == number)
+		out += "    SectionDef { name: %s, about: %s, icon: Item::%s, items: %s },\n" % [_text(cats.name_of(number)),
+				_text(cats.about_of(number)), IDs.I.find_key(cats.icon_of(number)), _items(things)]
+	var also := PackedStringArray()
+	for id: int in cats.ALSO:
+		for number: int in cats.ALSO[id]:
+			also.append("(Item::%s, Section::%s)" % [IDs.I.find_key(id), SECTIONS[number]])
+	out += "];\n\n/// Рецепт показывают и в другом разделе.\n"
+	return out + "pub(super) const ALSO: [(Item, Section); %d] = [%s];\n" % [also.size(), ", ".join(also)]
+
+
+## Заметки ItemNotes: что это за вещь и где её взять.
+func _remarks() -> String:
+	var out := HEAD + "use super::{Item, Note, Tile};\n\npub(super) const NOTES: [Note; Item::COUNT] = [\n"
+	for id in _db.item_defs.size():
+		out += "    // %s\n    Note { about: %s, source: %s, vein: %s },\n" % [IDs.I.find_key(id), _text(_notes.about(id)),
+				_text(_notes.source(id)), _text(_notes.VEINS.get(id, ""))]
+	out += "];\n\n/// Блоки, которые мир кладёт сам.\n"
+	out += "pub(super) const NATURAL_TILES: &[Tile] = %s;\n" % _tile_list(_notes.NATURAL_TILES)
+	out += "/// Блоки только из старых сохранений.\n"
+	return out + "pub(super) const OLD_TILES: &[Tile] = %s;\n" % _tile_list(_notes.OLD_TILES)
+
+
+func _tile_list(ids: Array) -> String:
+	return "&[%s]" % ", ".join(ids.map(func(id: int) -> String: return "Tile::" + IDs.T.find_key(id)))
 
 
 func _known(what: String, row: Dictionary, fields: Array[String]) -> void:
@@ -444,6 +490,7 @@ func _answers() -> String:
 				_balance.ski_base(id), int(_balance.rented(id)), tier, _bits(_balance.pick_k(tier)),
 				_brew.flask_potion(id), _brew.flask_of(id), int(_brew.is_potion(id))].map(str)))
 	rows.append_array(_recipe_answers())
+	rows.append_array(_ways())
 	rows.append("end\t%d" % rows.size())   # оборванный файл не сойдёт за полный
 	return "\n".join(rows) + "\n"
 
@@ -478,6 +525,24 @@ func _recipe_answers() -> PackedStringArray:
 										func(recipe: Dictionary) -> String: return str(_db.recipes.find(recipe)))
 								rows.append("news\t%s\t%s\t%d\t%s" % [known, _seen(finds[i]), id, ",".join(fresh)])
 	_game.mission = null
+	hero.free()
+	return rows
+
+
+## Как добыть каждую вещь: в крае со снегом и без него, с чертежами и без, заколдованному и нет.
+func _ways() -> PackedStringArray:
+	var rows := PackedStringArray()
+	var hero := Hero.new()
+	_game.local_player = hero
+	for biome: String in [_biomes.MEADOW, _biomes.SNOW]:
+		for blueprints: bool in [false, true]:
+			for rock: int in [IDs.I.NONE, _mix.CURES[1]]:
+				_world.biome = biome
+				_game.blueprints = _game.blueprint_order().duplicate() if blueprints else PackedStringArray()
+				hero.cure_item = rock
+				for id in range(1, _db.item_defs.size()):
+					rows.append("\t".join(["how", biome, int(blueprints), 0, 0, rock, "", id, _notes.how_to_get(id)].map(str)))
+	_game.local_player = null
 	hero.free()
 	return rows
 

@@ -140,19 +140,20 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     app.key(Action::Place, true);
     app.key(Action::Place, false);
     let floor = number(&app, "y=");
-    assert_eq!(number(&app, "bag="), 0);
+    let kit = number(&app, "bag=");
+    assert_eq!(kit, 47, "стартовый набор");
     app.pointer(0, 320, 200, true);
     (0..16).for_each(|_| app.advance(250));
     app.pointer(0, 0, 0, false);
     assert!(number(&app, "y=") > floor + 8);
     let bag = number(&app, "bag=");
-    assert!(bag > 0);
+    assert!(bag > kit);
     let mut frame = before.clone();
     app.render(&mut frame);
     assert!(frame != before);
 
-    // Находка лежит в первой ячейке. Правая кнопка ставит её над головой, даже если щёлкнули
-    // между кадрами. Пустая ячейка ничего не ставит.
+    // В первой ячейке фонарь. Правая кнопка ставит его над головой, даже если щёлкнули между
+    // кадрами. Пустая ячейка ничего не ставит.
     let click = |app: &mut App| {
         app.pointer(SECOND, 320, 150, true);
         app.pointer(SECOND, 320, 150, false);
