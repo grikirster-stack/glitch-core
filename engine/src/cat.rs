@@ -411,6 +411,21 @@ fn eyes_under(head: f32) -> [Rect; 2] {
     ]
 }
 
+/// Голова котика в этой позе: на неё садится повязка ниндзя.
+pub(crate) fn head(pose: &Pose) -> Rect {
+    Rect::new(-7., Layout::new(pose).head + 1., 14., 9.)
+}
+
+/// Лапка в этой позе.
+pub(crate) fn glove(pose: &Pose) -> Rect {
+    let glove = Layout::new(pose).glove;
+    let left = pose.facing < 0;
+    Rect {
+        x: if left { -glove.right() } else { glove.x },
+        ..glove
+    }
+}
+
 /// Глаза котика в этой позе.
 pub(crate) fn eyes(pose: &Pose) -> [Rect; 2] {
     let left = pose.facing < 0;

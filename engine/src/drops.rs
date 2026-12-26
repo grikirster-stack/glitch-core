@@ -1,7 +1,7 @@
 //! Вещи на земле: падают, складываются в кучки, летят в лапы и со временем
 //! рассыпаются (scripts/entities/item_entity.gd).
 //!
-//! Звёздочки в стенах и вещи, которые ждут хозяина на сервере, остаются в Godot.
+//! Вещи, которые ждут хозяина на сервере, остаются в Godot.
 
 use crate::body::{cell_of, center, Space, Walker, TILE};
 use crate::catalog::{balance::*, Catalog, Item};
@@ -27,9 +27,11 @@ const PULL_TO: f64 = 560.;
 const PULL_RAMP: f64 = 0.3;
 /// Когда снова попробовать, если рюкзак полон.
 const FULL_RETRY: f64 = 1.;
-/// Сколько секунд только что выпавшая вещь не идёт в лапы. Брошенная раздатчиком — чуть меньше.
+/// Сколько секунд только что выпавшая вещь не идёт в лапы. Брошенная раздатчиком и воткнутая в
+/// стену — чуть меньше.
 const FRESH: f64 = 0.45;
 const LAUNCHED: f64 = 0.3;
+const PINNED: f64 = 0.3;
 /// Кучек, которые ждут без срока, больше не бывает.
 pub const KEEP_MAX: usize = 240;
 const GRAVITY: f64 = 900.;
@@ -49,6 +51,9 @@ pub struct Drop {
     pub delay: f64,
     /// Её выбросил герой. Пока он не отойдёт, в лапы она не вернётся.
     pub thrown: bool,
+    /// Клетка, в которую вещь воткнулась. Она торчит недолго и сама к герою не летит, а без
+    /// клетки падает и лежит, как все.
+    pub pin: Option<(i32, i32)>,
     /// Номер вещи, которую бросила постройка. У остальных 0.
     number: u32,
     /// Сколько секунд вещь уже летит к герою.
@@ -140,6 +145,21 @@ impl Drops {
             ..Drop::new(stack, at)
         });
         self.launched
+    }
+
+    /// Звёздочка воткнулась в клетку. Торчит их немного: лишняя, самая старая, рассыпается.
+    pub(crate) fn stick(&mut self, stack: Stack, at: Vec2, cell: (i32, i32)) {
+        let pinned = |drop: &Drop| drop.pin.is_some();
+        while self.list.iter().filter(|drop| pinned(drop)).count() >= STAR_STUCK_MAX as usize {
+            let oldest = self.list.iter().position(pinned);
+            let oldest = self.list.remove(oldest.expect("звёздочка торчит"));
+            self.events.push(Event::Crumbled(oldest.position));
+        }
+        self.list.push(Drop {
+            delay: PINNED,
+            pin: Some(cell),
+            ..Drop::new(stack, at)
+        });
     }
 
     /// Вещь с таким номером, если её ещё не подобрали и она не легла в чужую кучку.
@@ -317,7 +337,7 @@ impl Drop {
     ) -> Fate {
         self.age += dt;
         self.delay = (self.delay - dt).max(0.);
-        if !self.keeps && self.age >= LIFETIME {
+        if !self.keeps && self.age >= self.term().0 {
             return Fate::Crumbled;
         }
         let leave = f64::from(DROP_LEAVE_CELLS) * TILE;
@@ -330,8 +350,14 @@ impl Drop {
             self.pull = None;
             self.grounded = false;
         }
-        if self.pull.is_none() && wanted && self.delay <= 0. && away < MAGNET * traits.magnet {
+        // За воткнувшейся вещью надо подойти.
+        let reach = match self.pin {
+            Some(_) => STAR_PICK_DIST,
+            None => MAGNET * traits.magnet,
+        };
+        if self.pull.is_none() && wanted && self.delay <= 0. && away < reach {
             self.pull = Some(0.);
+            self.pin = None;
             self.lift();
         }
         if self.pull.is_some() {
@@ -342,11 +368,23 @@ impl Drop {
                 Fate::Goes
             };
         }
+        if let Some((x, y)) = self.pin {
+            self.pin = self.pin.filter(|_| space.def(x, y).solid);
+            return Fate::Goes;
+        }
         if !self.grounded && self.fall(space, dt) {
             return Fate::Landed;
         }
         self.sway();
         Fate::Goes
+    }
+
+    /// Сколько секунд вещь живёт и сколько из них под конец мигает.
+    fn term(&self) -> (f64, f64) {
+        match self.pin {
+            Some(_) => (STAR_STUCK_TIME, STAR_STUCK_WARN),
+            None => (LIFETIME, WARNING),
+        }
     }
 
     /// Рюкзак полон: вещь падает обратно и ждёт без срока, а через секунду пробует снова.
@@ -383,7 +421,8 @@ impl Drop {
 
     /// Мигает ли вещь перед тем, как рассыпаться.
     pub fn is_fading(&self) -> bool {
-        !self.keeps && LIFETIME - self.age <= WARNING
+        let (life, warning) = self.term();
+        !self.keeps && life - self.age <= warning
     }
 
     /// Вещь покидает кучку: летит в лапы или вниз.

@@ -6,6 +6,7 @@ const MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 // Godot передаёт PCG_DEFAULT_INC_64 как номер потока, а не готовое приращение.
 const INCREMENT: u64 = (1_442_695_040_888_963_407 << 1) | 1;
 
+#[derive(Debug)]
 pub(crate) struct Rng(u64);
 
 impl Rng {
