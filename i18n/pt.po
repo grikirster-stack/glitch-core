@@ -13422,6 +13422,10 @@ msgstr "ponha no baú ao lado"
 msgid "уже лежит в сундуке рядом"
 msgstr "já está no baú ao lado"
 
+#: scripts/machines/meow_piano.gd
+msgid "%s · ПКМ — нота · [E] «%s» — %s × %d"
+msgstr "%s · botão direito — nota · [E] “%s” — %s × %d"
+
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
 #: scripts/ui/scheme_book.gd
@@ -27989,6 +27993,66 @@ msgstr "Canela, o ferreiro, mandou peças: %s"
 #: scripts/world/scheme_kit.gd
 msgid "Рыжик-кузнец прислал детали: %s. В рюкзак влезло не всё — остальное у твоих лап"
 msgstr "Canela, o ferreiro, mandou peças: %s. Não coube tudo na mochila — o resto está perto das suas patas"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — позвать рощу «%s»"
+msgstr "[E] — chamar o bosque “%s”"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — показать лепесток. Он останется у тебя"
+msgstr "[E] — mostrar a pétala. Ela fica com você"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — спеть «%s». Шаг ближе — три слога"
+msgstr "[E] — cantar “%s”. Chegue perto para 3 sílabas"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — спеть «%s». Шаг назад — два слога"
+msgstr "[E] — cantar “%s”. Dê um passo atrás para 2 sílabas"
+
+#: scripts/world/star_echo.gd
+msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
+msgstr "“%s!” Olhe, cresceu um bosque do outro lado do lago. Ele responde cantando!"
+
+#: scripts/world/star_echo.gd
+msgid "Из озера тянется лапа! Покажи ей лепесток света."
+msgstr "Uma pata saiu do lago! Mostre uma pétala de luz para ela."
+
+#: scripts/world/star_echo.gd
+msgid "Лапа ждёт лепесток света"
+msgstr "A pata espera uma pétala de luz"
+
+#: scripts/world/star_echo.gd
+msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
+msgstr "Há uma marca de pétala na pata. Mire um raio no broto e traga uma pétala aqui."
+
+#: scripts/world/star_echo_song.gd
+msgid "Ви"
+msgstr "Vi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Лу"
+msgstr "Lu"
+
+#: scripts/world/star_echo_song.gd
+msgid "Ля"
+msgstr "La"
+
+#: scripts/world/star_echo_song.gd
+msgid "Ми"
+msgstr "Mi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Мур"
+msgstr "Mur"
+
+#: scripts/world/star_echo_song.gd
+msgid "На"
+msgstr "Na"
+
+#: scripts/world/star_echo_song.gd
+msgid "Ра"
+msgstr "Ra"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd
