@@ -8,6 +8,7 @@ mod climb;
 mod clock;
 mod crew;
 mod discovery;
+mod editor;
 mod fish;
 mod flight;
 mod fly;
@@ -17,6 +18,7 @@ mod indoors;
 mod light;
 mod minimap;
 mod ninja;
+mod now;
 mod paint;
 mod peek;
 mod probe;
@@ -70,7 +72,7 @@ use mur_glitch_core::{
     view::View,
     world::{
         Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Reply, Tap, Target,
-        Watch, STEP,
+        STEP,
     },
     worldgen::Cell,
 };
@@ -78,6 +80,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use light::{Light, Material};
+use now::Now;
 pub(crate) use paint::Gallery;
 use paint::Stones;
 use rest::Respite;
@@ -126,6 +129,7 @@ pub(crate) struct Scene {
     gait: Gait,
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
+    editor: Option<editor::Editor>,
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
@@ -196,6 +200,8 @@ pub(crate) struct Scene {
     pub cues: Vec<Cue>,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
+    /// Только у игры, начатой из мастерской в этом сеансе.
+    pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
     sketch: Canvas,
@@ -212,9 +218,10 @@ pub(crate) struct Scene {
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
-    /// Пар вокруг котолёта и строка о нём, пока он заправляется.
+    /// Пар вокруг котолёта.
     steam: Steam,
-    watch: Option<Watch>,
+    /// Карточка «Сейчас» и что по ней показывает камера.
+    now: Now,
     /// Запечённые камни могилок.
     stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -258,6 +265,7 @@ impl Scene {
         let mut scene = Self {
             gallery,
             touched: false,
+            map_start: None,
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             world,
@@ -265,6 +273,7 @@ impl Scene {
             view,
             gait: Gait::default(),
             camera: (0., 0.),
+            editor: None,
             shape: STAGE,
             device: Device::Keys,
             keys: Keymap::default(),
@@ -318,7 +327,7 @@ impl Scene {
             indoors: None,
             space: Stars::default(),
             steam: Steam::new(0),
-            watch: None,
+            now: Now::default(),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
@@ -348,7 +357,10 @@ impl Scene {
         (self.shape, self.device) = (shape, device);
         self.phone = self.by_touch();
         self.pad = pad(shape);
-        self.fingers.drop_all();
+        self.drop_fingers();
+        if let Some(editor) = &mut self.editor {
+            editor.resize(shape);
+        }
         self.camera = self.aim();
         self.arrange_notes();
     }
@@ -356,7 +368,7 @@ impl Scene {
     /// Взяли геймпад, мышь или снова коснулись экрана. Кадр и камера остаются на месте.
     pub fn play_with(&mut self, device: Device) {
         if std::mem::replace(&mut self.device, device) != device {
-            self.fingers.drop_all();
+            self.drop_fingers();
             self.arrange_notes();
         }
     }
@@ -372,12 +384,12 @@ impl Scene {
         }
     }
 
-    /// Куда смотрит камера, когда догонит героя. За край мира она не выходит.
+    /// Куда встанет камера, когда догонит героя или цель. За край мира она не выходит.
     fn aim(&self) -> (f64, f64) {
         let axis = |middle: f64, frame: i32, (low, high): (i32, i32)| {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
-        let at = self.world.hero.position;
+        let at = self.focus();
         let ((wide, tall), edge) = (self.shape.size, self.edge());
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
@@ -401,12 +413,19 @@ impl Scene {
 
     /// Середина кадра, отсюда игрок и слушает.
     pub fn middle(&self) -> Vec2 {
+        if let Some(camera) = self.editor_camera() {
+            return camera.center();
+        }
         let ((left, top), (wide, tall)) = (self.camera, self.shape.size);
         Vec2::new(left + f64::from(wide / 2), top + f64::from(tall / 2))
     }
 
     /// Угол кадра целыми точками. После ушиба кадр дрожит (`Player._update_shake`).
     fn corner(&self) -> (i32, i32) {
+        if let Some(camera) = self.editor_camera() {
+            let (origin, _) = camera.view_rect();
+            return (origin.x.floor() as i32, origin.y.floor() as i32);
+        }
         let (left, t) = (self.shake / SHAKE, SHAKE - self.shake);
         let wave = [(83. * t).sin(), (71. * t).cos()];
         let ripple = [(131. * t).sin(), (157. * t).sin()];
@@ -423,6 +442,10 @@ impl Scene {
 
     /// Кадр в точках мира.
     fn frame(&self) -> Rect {
+        if let Some(camera) = self.editor_camera() {
+            let (origin, size) = camera.view_rect();
+            return Rect::new(origin.x, origin.y, size.x, size.y);
+        }
         let ((left, top), (wide, tall)) = (self.corner(), self.shape.size);
         Rect::new(left as f32, top as f32, wide as f32, tall as f32)
     }
@@ -465,6 +488,9 @@ impl Scene {
 
     /// Кнопка, которую нажали один раз.
     pub fn choose(&mut self, action: Action) {
+        if self.editor.is_some() && !self.has_window() {
+            return self.choose_editor(action);
+        }
         match action {
             Action::Use if self.has_window() => {
                 self.step_back();
@@ -494,6 +520,9 @@ impl Scene {
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
+        if self.editor.is_some() {
+            return;
+        }
         let bag = &mut self.world.bag;
         if slot >= bag.hotbar() {
             return;
@@ -540,6 +569,10 @@ impl Scene {
             None => return false,
         }
         true
+    }
+
+    pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {
+        &mut self.world
     }
 
     pub fn world(&self) -> &GameWorld {
@@ -768,6 +801,9 @@ impl Scene {
         if self.is_paused() {
             return self.wait_pause(); // Мир стоит.
         }
+        if self.editor.is_some() {
+            return self.step_editor(held);
+        }
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Ни трогать, ни ловить рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него
@@ -833,6 +869,7 @@ impl Scene {
         self.hear_core();
         self.hear_store();
         self.step_rocket();
+        self.step_now();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();
@@ -871,7 +908,7 @@ impl Scene {
             land, hero, cells, ..
         } = &self.world;
         let bag = self.world.bag.slots.iter().map(|slot| slot.count);
-        format!(
+        let state = format!(
             "world={} biome={} x={} y={} hp={} bag={} hand={} water={} lava={}",
             land.seed,
             land.biome as usize,
@@ -882,6 +919,19 @@ impl Scene {
             self.world.hand.count,
             total(cells.water()),
             total(cells.lava())
-        )
+        );
+        if let Some(camera) = self.editor_camera() {
+            let at = camera.center();
+            // Как и у пульта, положение кнопки зависит от вырезов экрана.
+            let ([x, y, w, h], _) = self.editor_bar()[0];
+            return format!(
+                "{state} view_x={} view_y={} walk_x={} walk_y={}",
+                at.x as i32,
+                at.y as i32,
+                x + w / 2,
+                y + h / 2
+            );
+        }
+        state
     }
 }

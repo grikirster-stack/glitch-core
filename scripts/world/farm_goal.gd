@@ -92,6 +92,9 @@ const MOVE_SHOP: int = -8
 ## загрузки мира; шаг сделан — следующий сразу за ним, началась новая часть — зовёт в тот же день.
 const KNOCK: int = -10
 const KNOCK_TIMES: int = 5
+## И сигнал (RollCall.call_card): ядро горит, а отзовётся кто-то новый. Зовёт тоже early и по тем же правилам,
+## но день зова свой: история его не задерживает, и он её тоже.
+const SIGNAL: int = -11
 const FAIR_TIMES: int = 3
 ## К памятнику вне очереди (early) — раз в день и не больше стольких раз с загрузки мира, и только когда рыбок
 ## во столько раз больше цены ступени: последние на неё не просим.
@@ -158,9 +161,12 @@ static var _statue_calls: int = 0
 ## Вечер прошлого зова встретить ниндзя у рабочего места и сколько вечеров звали.
 static var _hire_day: int = -1
 static var _hire_calls: int = 0
-## День прошлого зова к истории и сколько раз звали к каждой её части (_story_part).
+## День прошлого зова к истории и к сигналу и сколько раз звали к каждой части (story_part). _tired — части
+## истории, к которым звали уже KNOCK_TIMES раз: назавтра очередь за теми, что после них.
 static var _knock_day: int = -1
+static var _signal_day: int = -1
 static var _knock_calls: Dictionary = {}
+static var _tired: Array = []
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -184,7 +190,9 @@ static func reset() -> void:
 	_hire_day = -1
 	_hire_calls = 0
 	_knock_day = -1
+	_signal_day = -1
 	_knock_calls.clear()
+	_tired.clear()
 	SchemeGoal.reset()
 
 
@@ -198,17 +206,20 @@ static func _side_reset() -> void:
 ## рыбок с запасом, не дожидаясь застоя: раз в день каждое, на минуту (дело сдвинулось — ещё на минуту). Игра
 ## ребёнка 25.12.2026: двор девятнадцать дней приносил рыбки, в копилках лежало 58, а карточка не позвала
 ## ни разу — он всё время что-нибудь собирал, и пять минут без прибавки груза не набирались. Ночью и под
-## землёй молчит. {} — звать не с чем.
-static func early(p) -> Dictionary:
+## землёй молчит. bound — котолёт готов и ждёт героя: дома дел больше нет, зовём только к сигналу. {} —
+## звать не с чем.
+static func early(p, bound: bool = false) -> Dictionary:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
 	# Вечер, снизу стучат: до рассвета карточка зовёт домой, к колокольчику, а ответил — к дневнику.
-	var knock: Dictionary = Game.knock.call_card(p)
+	var knock: Dictionary = Game.knock.call_card(p) if not bound else {}
 	if not knock.is_empty():
 		return knock
 	var now: float = Game.game_time
 	if _early != IDs.I.NONE:
 		if now >= _early_from and now - _early_from < EARLY_SEC and not _has_early(p, _early):
+			if bound and _early != SIGNAL:
+				return {}
 			var step: Dictionary = _first_step(p, _early)
 			if not step.is_empty():
 				if int(step.get("done", 0)) > _early_done:
@@ -218,17 +229,7 @@ static func early(p) -> Dictionary:
 		_early = IDs.I.NONE
 		_early_from = -1.0
 		return {}
-	var what: int = IDs.I.NONE
-	if _story_turn(p):
-		what = KNOCK
-	elif _shop_day != Game.day_number and not _shop_step(p).is_empty():
-		what = MOVE_SHOP
-	elif _fair_turn(p):
-		what = FAIR
-	elif _school_day != Game.day_number and not _school_step(p).is_empty():
-		what = SCHOOL
-	elif _statue_turn(p):
-		what = IDs.I.STATUE
+	var what: int = _early_pick(p, bound)
 	if what == IDs.I.NONE:
 		_early_from = -1.0
 		return {}
@@ -243,8 +244,10 @@ static func early(p) -> Dictionary:
 		_fair_called(p)
 	elif what == KNOCK:
 		_knock_day = Game.day_number
-		var part: String = _story_part(Game.knock.step(p))
-		_knock_calls[part] = int(_knock_calls.get(part, 0)) + 1
+		_part_called(Game.knock.step(p, _tired))
+	elif what == SIGNAL:
+		_signal_day = Game.day_number
+		_part_called(RollCall.call_card())
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
 	elif what == IDs.I.STATUE:
@@ -257,18 +260,42 @@ static func early(p) -> Dictionary:
 	return called
 
 
-## История ждёт шага. Свой счёт у каждой части: на пролог все зовы могли уйти раньше, чем раскрылся
-## первый цветок, — и к лапе в озере вести было бы некому.
-static func _story_turn(p) -> bool:
-	var step: Dictionary = Game.knock.step(p)
+## Куда позвать вне очереди (NONE — некуда). Сигнал — первым: отзовётся кто-то новый, а ядро горит не всегда.
+static func _early_pick(p, bound: bool) -> int:
+	if _part_turn(RollCall.call_card(), _signal_day):
+		return SIGNAL
+	if bound:
+		return IDs.I.NONE
+	if _knock_day != Game.day_number:   # посреди дня список не меняем: карточка не перескочит во время зова
+		_tired = _knock_calls.keys().filter(func(part: String) -> bool: return int(_knock_calls[part]) >= KNOCK_TIMES)
+	if _part_turn(Game.knock.step(p, _tired), _knock_day):
+		return KNOCK
+	if _shop_day != Game.day_number and not _shop_step(p).is_empty():
+		return MOVE_SHOP
+	if _fair_turn(p):
+		return FAIR
+	if _school_day != Game.day_number and not _school_step(p).is_empty():
+		return SCHOOL
+	return IDs.I.STATUE if _statue_turn(p) else IDs.I.NONE
+
+
+## Пора ли звать к шагу истории step (к сигналу — так же); day — когда звали в прошлый раз. Свой счёт у
+## каждой части: на пролог все зовы могли уйти раньше, чем раскрылся первый цветок, — и к лапе в озере вести
+## было бы некому.
+static func _part_turn(step: Dictionary, day: int) -> bool:
 	if step.is_empty():
 		return false
-	var calls: int = int(_knock_calls.get(_story_part(step), 0))
-	return calls == 0 or (_knock_day != Game.day_number and calls < KNOCK_TIMES)
+	var calls: int = int(_knock_calls.get(story_part(step), 0))
+	return calls == 0 or (day != Game.day_number and calls < KNOCK_TIMES)
+
+
+static func _part_called(step: Dictionary) -> void:
+	var part: String = story_part(step)
+	_knock_calls[part] = int(_knock_calls.get(part, 0)) + 1
 
 
 ## К какой части истории ведёт шаг: названа ("part") или по заголовку карточки.
-static func _story_part(step: Dictionary) -> String:
+static func story_part(step: Dictionary) -> String:
 	return String(step.get("part", step.get("title", "")))
 
 
@@ -478,7 +505,9 @@ static func _first_step(p, item: int) -> Dictionary:
 	if item == MOVE_SHOP:
 		return _shop_step(p)
 	if item == KNOCK:
-		return Game.knock.step(p)
+		return Game.knock.step(p, _tired)
+	if item == SIGNAL:
+		return RollCall.call_card()
 	if item == FAIR:
 		return {"item": IDs.I.NONE, "text": "Соседи зовут на ярмарку", "title": "Ярмарка соседей", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
 				"at": Vector2.INF, "done": 0, "board": "fair",

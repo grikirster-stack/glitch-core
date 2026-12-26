@@ -70,7 +70,7 @@ impl Scene {
         self.window.steered || self.device == Device::Keys
     }
 
-    fn draw_panel(&self, canvas: &mut Canvas) {
+    pub(super) fn draw_panel(&self, canvas: &mut Canvas) {
         let plan = self.plan();
         let Area(x, y, wide, tall) = plan.frame;
         canvas.rect(x, y, wide, tall, PAPER);
@@ -95,6 +95,7 @@ impl Scene {
                 canvas.steered(area);
             }
         }
+        self.draw_progress(canvas);
         self.draw_foot(canvas);
     }
 
@@ -257,13 +258,23 @@ impl Scene {
             if ready { GOOD } else { 0xffffff },
             if ready { 150 } else { 40 },
         );
+        // Рецепт, о котором просит карточка «Сейчас»: тёплая рамка и полоска у значка.
+        let is_goal = self.goals().contains(&item) && !matches!(line, Line::Free(_));
+        let (paper, edge) = if is_goal {
+            (blend(paper, CHEST, 26), blend(paper, CHEST, 205))
+        } else {
+            (paper, edge)
+        };
         canvas.rect(x, y, wide, tall, paper);
         canvas.border(x, y, wide, tall, edge);
+        if is_goal {
+            canvas.rect(x, y, 2 * plan.big, tall, CHEST);
+        }
         let flash = self.window.flash.filter(|&(pressed, ..)| pressed == line);
         if let Some((_, done, left)) = flash {
             let ink = if done { GOOD } else { BAD };
             let [_, r, g, b] = ink.to_be_bytes();
-            let share = (90. * left / FLASH) as u8;
+            let share = (90. * (left / FLASH).min(1.)) as u8;
             canvas.fill(area.rect(), [r, g, b, share], (0, 0));
         }
         let middle = y + (tall - icon) / 2;
@@ -300,11 +311,16 @@ impl Scene {
         };
         let left = x + icon + 6;
         let color = if ready { TEXT } else { DIM };
-        canvas.label(left, y + (tall - plan.tall()) / 2, plan.big, &name, color);
+        let low = y + (tall - plan.tall()) / 2;
+        canvas.label(left, low, plan.big, &name, color);
+        let after = left + text::width(&name, plan.big) + 6;
+        if is_goal && after + text::width("цель", 1) <= right {
+            canvas.label(after, low + plan.tall() - 7, 1, "цель", CHEST);
+        }
     }
 
     /// Что нужно на строку списка, сколько и сколько есть.
-    fn needs(&self, line: Line) -> Vec<(Item, u32, u32)> {
+    pub(super) fn needs(&self, line: Line) -> Vec<(Item, u32, u32)> {
         let Line::Recipe(number) = line else {
             return Vec::new();
         };
@@ -501,7 +517,7 @@ impl Scene {
     }
 
     /// Строки подсказки о том, на что показывают.
-    fn tip(&self, spot: Spot) -> Vec<(String, u32)> {
+    pub(super) fn tip(&self, spot: Spot) -> Vec<(String, u32)> {
         let world = &self.world;
         let catalog = &world.catalog;
         let mut lines = Vec::new();
@@ -557,7 +573,13 @@ impl Scene {
                 };
                 let (item, count) = line.output(catalog);
                 say(&format!("{} ×{count}", catalog.item_name(item)), TEXT);
+                if self.goals().contains(&item) {
+                    say("Это твоя цель сейчас", CHEST);
+                }
                 say(item.note().about, STORY);
+                if let Some(hint) = world.unlock_hint(item) {
+                    say(&hint, HEAD);
+                }
                 let known = world.known();
                 let mut ready = true;
                 for (input, need, have) in self.needs(line) {

@@ -23,8 +23,9 @@ const EFFECT: [&str; 8] = [
 ];
 const FULL: i32 = 62;
 
-// Под верхней полосой, над головой героя. Тесно — прячем счётчик.
-fn area(frame: Frame, hero: i32, wide: i32) -> Option<[i32; 4]> {
+// Под верхней полосой, над головой героя и правее карточки «Сейчас», её край — `clear`. Тесно —
+// прячем счётчик.
+fn area(frame: Frame, hero: i32, wide: i32, clear: i32) -> Option<[i32; 4]> {
     let [left, top, right, bottom] = frame.insets;
     let across = frame.size.0 - left - right;
     let low = frame.size.1 - bottom;
@@ -32,6 +33,7 @@ fn area(frame: Frame, hero: i32, wide: i32) -> Option<[i32; 4]> {
     let room = low.min(hero - SIZE.y as i32 / 2 - 12);
     let tall = if room - high >= FULL { FULL } else { 46 };
     let x = left + (across - wide) / 2;
+    let x = x.max(clear.min(left + across - wide));
     let y = (top + (low - top) / 5).min(room - tall).max(high);
     (wide <= across && y + tall <= low).then_some([x, y, wide, tall])
 }
@@ -65,7 +67,8 @@ impl Scene {
         let line = EFFECT[usize::from(mask)];
         let wide = 62 + text::width(&title, 2).max(text::width(line, 1));
         let hero = self.world.hero.position.y.round() as i32 - self.corner().1;
-        let Some([x, y, w, h]) = area(self.shape, hero, wide) else {
+        let clear = self.card_area().map_or(0, |[x, _, wide, _]| x + wide + 4);
+        let Some([x, y, w, h]) = area(self.shape, hero, wide, clear) else {
             return;
         };
         let mut panel = canvas.part((x, y), (w, h));
@@ -110,10 +113,12 @@ fn banner_clears_the_hero_and_respects_the_notch() {
         ..STAGE
     };
     for (frame, middle) in [(STAGE, 320), (phone, 416)] {
-        let [x, y, w, h] = area(frame, 180, 314).unwrap();
+        let [x, y, w, h] = area(frame, 180, 314, 0).unwrap();
         assert_eq!((x + w / 2, h), (middle, FULL));
         assert!(y + h <= 157);
-        let [_, y, _, h] = area(frame, 145, 314).unwrap();
+        let [beside, ..] = area(frame, 180, 314, x + 20).unwrap();
+        assert_eq!(beside, x + 20, "карточка сдвигает плашку вправо");
+        let [_, y, _, h] = area(frame, 145, 314, 0).unwrap();
         assert!(h < FULL && y >= frame.insets[1] + 62 && y + h <= 122);
     }
 }

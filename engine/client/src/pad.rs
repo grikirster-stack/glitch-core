@@ -179,6 +179,16 @@ impl Pad {
         (self.stick.away(at) <= grab).then_some(Spot::Stick)
     }
 
+    /// Не закрыл бы этот прямоугольник видные кнопки и джойстик. Они ловят палец и чуть мимо себя.
+    pub fn leaves(&self, [x, y, wide, tall]: [i32; 4], shown: impl Fn(Key) -> bool) -> bool {
+        let keys = Key::ALL.into_iter().filter(|&key| shown(key));
+        let keys = keys.map(|key| (self.key(key), KEY_GRAB));
+        keys.chain([(self.stick, STICK_GRAB)]).all(|(round, grab)| {
+            let near = (round.x.clamp(x, x + wide), round.y.clamp(y, y + tall));
+            round.away(near) >= f64::from(round.r) * grab
+        })
+    }
+
     /// Куда и насколько отклонён джойстик под пальцем. Край — единица.
     pub fn tilt(&self, (x, y): (i32, i32)) -> Vec2 {
         let away = Vec2::new((x - self.stick.x).into(), (y - self.stick.y).into());

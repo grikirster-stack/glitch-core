@@ -28,6 +28,22 @@ pub(super) fn area(shape: Frame, phone: bool) -> [i32; 4] {
 }
 
 pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: [i32; 4]) {
+    landscape(canvas, world, map, area);
+    let [left, top, w, h] = area;
+    let (dx, dy) = minimap::player_marker(world, (w, h));
+    let (x, y) = (left + dx, top + dy);
+    canvas.rect(x - 3, y - 3, 6, 6, hud::LINE);
+    canvas.rect(x - 2, y - 2, 4, 4, hud::HEALTH);
+    canvas.label(
+        left + 4,
+        top + 4,
+        1,
+        "КАРТА",
+        blend(hud::PLATE, hud::LINE, 154),
+    );
+}
+
+pub(super) fn landscape(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: [i32; 4]) {
     let [left, top, w, h] = area;
     let fog = world.clock.pace == Pace::Game;
     let pixels = &map.image().pixels;
@@ -73,17 +89,6 @@ pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, area: 
         let [_, r, g, b] = BIO.to_be_bytes();
         canvas.fill(marker, [r, g, b, 255], (-left, -top));
     }
-    let (dx, dy) = minimap::player_marker(world, (w, h));
-    let (x, y) = (left + dx, top + dy);
-    canvas.rect(x - 3, y - 3, 6, 6, hud::LINE);
-    canvas.rect(x - 2, y - 2, 4, 4, hud::HEALTH);
-    canvas.label(
-        left + 4,
-        top + 4,
-        1,
-        "КАРТА",
-        blend(hud::PLATE, hud::LINE, 154),
-    );
 }
 
 #[test]

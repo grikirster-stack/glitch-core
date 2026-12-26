@@ -382,6 +382,10 @@ func _to_the_flower() -> void:
 	bud.stamp(player)
 	_drop_all(IDs.I.LIGHT_BUD)
 	ok("посадил, горелки нет — «Накопай 4 камня»", _step_text() == "Накопай 4 камня", _step_text())
+	Game.star_song.awake = true
+	ok("первый цветок раскрылся в другом краю или у друга — горелку карточка больше не просит",
+			_step_text() != "Накопай 4 камня", _step_text())
+	Game.star_song.awake = false
 	player.inv.add(IDs.I.STONE, 4)
 	player.inv.add(IDs.I.CLAY, 2)
 	Game.game_time += FarmGoal.EARLY_SEC - 5.0
@@ -548,6 +552,11 @@ func _waits_for_you() -> void:
 	var gift: String = String(_early_call().get("text", ""))
 	ok("не хочет отвечать — карточка отстала, а о подарке потом всё равно скажет", enough != "Ответь на стук"
 			and gift == "Загляни под колокольчик", "%s / %s" % [enough, gift])
+	FarmGoal._knock_calls[Knock.TITLE] = FarmGoal.KNOCK_TIMES
+	Game.day_number += 1
+	var further: String = String(_early_call().get("text", ""))
+	ok("и за подарком не идёт — карточка зовёт к Бабушке, а подарок ждёт под колокольчиком",
+			further == "Спроси, кто стучит" and Game.knock.gift_waits(), further)
 	FarmGoal.reset()
 
 

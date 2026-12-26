@@ -144,7 +144,7 @@ impl GameWorld {
     }
 
     /// Ходит ли работник туда, где есть дело. Сторож поста не бросает.
-    fn joins_pool(&self, i: usize) -> bool {
+    pub(super) fn joins_pool(&self, i: usize) -> bool {
         self.buildings[i].kind != Kind::Guard
     }
 
@@ -176,6 +176,7 @@ impl GameWorld {
             *i != from
                 && place.worker.is_none()
                 && place.owner == owner
+                && self.joins_pool(*i)
                 && place.is_hiring()
                 && self.is_near(*i, from)
                 && !self.is_zoneless(*i)
@@ -468,10 +469,10 @@ impl GameWorld {
         (Some(i), words)
     }
 
-    /// Первая смена — даром: та, в которую он впервые выйдет работать.
+    /// Первая смена — даром: та, в которую он впервые выйдет работать. У сторожа это сегодняшняя ночь.
     fn employ(&mut self, i: usize, name: i64) {
-        let night = self.clock.is_night();
-        let paid = self.clock.day + i64::from(night);
+        let sleeps = self.clock.is_night() && self.sleeps(i);
+        let paid = self.clock.day + i64::from(sleeps);
         let place = self.place_mut(i);
         place.worker = Some(Worker::new(name, paid, 0));
         place.joy = 1.6;

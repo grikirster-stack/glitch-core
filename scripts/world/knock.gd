@@ -360,8 +360,10 @@ func show(what: int, at: Vector2 = Vector2.ZERO) -> void:
 			Game.notify(WAITS, COLOR, IDs.I.LIGHT_BUD)
 		Show.ROLL:
 			RollCallFx.play(RollCall.answers())
+			RollCall.mark_heard(false)
 		Show.SING:
 			RollCallFx.play(RollCall.answers(), RollCall.unpack_tune(at))
+			RollCall.mark_heard(true)
 
 
 # ------------------------------------------------------------------ ВЕРСИИ ЖИТЕЛЕЙ
@@ -428,22 +430,30 @@ func _diary_step() -> Dictionary:
 ## прочитать дневник → подарок → росток посажен → на него светит горелка → пока он растёт — спросить в
 ## Мурграде → раскрылся — лепесток к лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок
 ## вырастил, и в любом краю, где есть озеро: двора и колокольчика там нет). {} — всё сделано.
-func step(p) -> Dictionary:
-	var home: bool = state >= St.CALLED and enabled() and World.yard_stands()
-	if home and state == St.GIFT:
-		return _card("Загляни под колокольчик", IDs.I.LIGHT_BUD, _bell_at(), 10, Tr.s("Там что-то светится"))   # i18n: таблица
-	if home and state == St.DONE and Game.light_blooms <= 0:
-		var next: Dictionary = _light_step(p)
-		if not next.is_empty():
+## tired — части, к которым звали уже сколько можно (FarmGoal): мимо них — к следующей.
+func step(p, tired: Array = []) -> Dictionary:
+	var ways: Array[Callable] = [_paw_step.bind(p)]
+	if state >= St.CALLED and enabled() and World.yard_stands():
+		ways.push_front(_gift_step.bind(p))
+		match state:
+			St.CALLED:
+				ways.append(_answer_step)
+			St.ANSWERED:
+				ways.append_array([_diary_step, _ask_step])
+			_:
+				ways.append_array([_ask_step, _diary_step])
+	for way in ways:
+		var next: Dictionary = way.call()
+		if not next.is_empty() and not tired.has(FarmGoal.story_part(next)):
 			return next
-	var paw: Dictionary = _paw_step(p)
-	if not paw.is_empty() or not home:
-		return paw
-	if state == St.CALLED:
-		return _answer_step()
-	var ask: Dictionary = _ask_step()
-	var diary: Dictionary = _diary_step()
-	return diary if ask.is_empty() or (state == St.ANSWERED and not diary.is_empty()) else ask
+	return {}
+
+
+## Подарок под колокольчиком, а взял — росток: пока в мире не раскрылся первый цветок.
+func _gift_step(p) -> Dictionary:
+	if state == St.GIFT:
+		return _card("Загляни под колокольчик", IDs.I.LIGHT_BUD, _bell_at(), 10, Tr.s("Там что-то светится"))   # i18n: таблица
+	return _light_step(p) if state == St.DONE and Game.light_blooms <= 0 and not Game.star_song.awake else {}
 
 
 ## Первый цветок раскрылся, и из озера тянется лапа (StarEcho): сорвать лепестки → отнести к воде.
@@ -477,7 +487,7 @@ func _ask_step() -> Dictionary:
 	if elder == null or not is_instance_valid(elder):
 		return {}
 	return _card("Спроси, кто стучит", IDs.I.GARLAND, elder.home, 100,   # i18n: таблица
-			Tr.s("Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук"))
+			Tr.s("Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук")).merged({"part": "ask"})
 
 
 ## Росток снизу: посадить и посветить на него. Горелка с углём — самый простой луч: четыре камня, две

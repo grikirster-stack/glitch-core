@@ -256,7 +256,10 @@ impl GameWorld {
 
     /// Можно ли выучить следующий уровень навыка (`Skills.buy`). Ответ — сколько рыбок он стоит.
     pub fn can_learn(&self, skill: Skill) -> Result<u32, Unready> {
-        let have = self.purse.fish.ok_or(Unready::Workshop)?;
+        if self.is_workshop() {
+            return Err(Unready::Workshop);
+        }
+        let have = self.purse.skill_fish().ok_or(Unready::Workshop)?;
         let price = self.skills.price(skill).ok_or(Unready::Known)?;
         // Ручных червей ещё нет, и рейсов они не делали.
         let (need, done) = (skill.trips(self.skills.level(skill)), 0);
@@ -272,7 +275,7 @@ impl GameWorld {
     /// Выучить его (`Player.apply_skills`). Полное здоровье полным и остаётся.
     pub fn learn(&mut self, skill: Skill) -> Result<(), Unready> {
         let price = self.can_learn(skill)?;
-        self.purse.spend_up_to(price as i32);
+        self.purse.pay_skill(price);
         let mut skills = self.skills;
         skills.set(skill, skills.level(skill) + 1);
         self.know(skills);

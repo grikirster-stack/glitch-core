@@ -111,7 +111,7 @@ var raid_cell: Vector2i = Vector2i(-1, -1)
 
 # ------------------------------------------- ТЕКСТЫ ПОДСКАЗОК (читают сценарии)
 const HINT_TERMINAL: String = "[E] — прочитать терминал (держи)"   # i18n: таблица
-const HINT_BEACON: String = "[E] — запустить ядро (удерживать 3 с)"   # i18n: таблица
+const HINT_BEACON: String = "[E] — послать сигнал (удерживать 3 с)"   # i18n: таблица
 const HINT_BEACON_WAIT: String = "Рано запускать — ядро на месте"   # i18n: таблица
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"   # i18n: таблица
 const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"   # i18n: таблица
@@ -281,7 +281,7 @@ const TOUCH_BURNER_SWAP: String = "Забрать · Тап — сменить �
 # i18n: таблица
 const TOUCH_HINTS: Dictionary = {
 	HINT_TERMINAL: "[E] — прочитать терминал",
-	HINT_BEACON: "[E] — запустить ядро",
+	HINT_BEACON: "[E] — послать сигнал",
 	HINT_BEACON_WAIT: "Рано запускать",
 	HINT_BEACON_ARCS: "Не хватает дуг",
 	HINT_BEACON_HOLD: "Отсчёт идёт",
@@ -2239,7 +2239,7 @@ func _compute_tracker() -> void:
 		5:
 			have = Game.core_arc_count()
 			need = Game.arc_need_count()
-			words = "Запусти ядро"   # i18n: таблица — переводит _set_card
+			words = "Пошли сигнал"   # i18n: таблица — переводит _set_card
 			tracker_detail = "дуги готовы · [E] 3 с у ядра"   # i18n: нет — строка замера
 		_:
 			var left: int = int(ceil(Game.relay_timer))

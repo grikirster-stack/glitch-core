@@ -30,6 +30,7 @@ const KEYS: &[Row] = &[
     ),
     ("Tab или I", "рюкзак и рецепты; закрыть — E или Esc"),
     ("Q", "импульс: оглушить тени; в рюкзаке — бросить"),
+    (CARD, "клик — куда идти или нужный рецепт"),
     (GIFTS, "навыки котика; подарок рассвета"),
     ("M", "к мирам"),
     ("Esc", "пауза и это окно"),
@@ -54,12 +55,15 @@ const TOUCH: &[Row] = &[
     ("«забрать»", "вернуть свою постройку в рюкзак"),
     ("«рюкзак»", "вещи и рецепты"),
     ("«импульс»", "оглушить тени рядом"),
+    (CARD, "тап — куда идти или нужный рецепт"),
     (BOX, "подарок рассвета: взять один из трёх"),
     ("«меню»", "пауза и это окно"),
 ];
 /// Этого в мастерской нет.
 const GIFTS: &str = "K, P";
 const BOX: &str = "Коробочка вверху";
+const CARD: &str = "Карточка слева вверху";
+const GOAL: &str = "Back";
 const STEP: &str = "Ступенька на пути";
 /// То же, когда ступеньки в настройках — кнопкой.
 pub(super) const JUMPED: &str = "«прыжок» или джойстик вверх";
@@ -79,6 +83,7 @@ const PAD: &[Row] = &[
     ("LB и RB", "соседняя вещь в лапу; в рюкзаке — раздел"),
     ("Y", "рюкзак: крестовина — ячейка, A — взять"),
     ("B", "импульс; в окне — назад"),
+    (GOAL, "куда идти по карточке или нужный рецепт"),
     ("Start", "пауза и это окно"),
 ];
 
@@ -95,6 +100,14 @@ pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iter
         _ => None,
     };
     let clock = clock.map(|key| (key, "время в мастерской — утро, день, ночь, снова идёт"));
+    let view = match device {
+        Device::Keys => ("C", "обзор или котик, колесо меняет масштаб"),
+        Device::Touch => ("«обзор»", "двигай карту, двумя пальцами меняй масштаб"),
+        Device::Gamepad => (
+            "Back в мастерской",
+            "обзор или котик, LB и RB меняют масштаб",
+        ),
+    };
     let flight = match device {
         Device::Keys => ("Дважды Пробел", "взлететь или упасть, W и S — выше и ниже"),
         Device::Touch => ("«полёт»", "взлететь или упасть, джойстик — выше и ниже"),
@@ -103,9 +116,11 @@ pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iter
     table
         .iter()
         .copied()
-        .filter(move |(key, _)| !workshop || ![GIFTS, BOX].contains(key))
+        .filter(move |(key, _)| !workshop || ![GIFTS, BOX, CARD, GOAL].contains(key))
         .chain(clock)
         .chain(workshop.then_some(flight))
+        .filter(move |(key, _)| !workshop || *key != "«импульс»")
+        .chain(workshop.then_some(view))
         .map(move |(key, what)| match key {
             STEP if !auto_step => (key, JUMPED),
             _ => (key, what),

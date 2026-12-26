@@ -187,6 +187,7 @@ impl GameWorld {
 
     /// Лучи перестроились: каждое ядро узнаёт цвет, который в него упёрся.
     pub(super) fn feed_cores(&mut self) {
+        let before = self.rainbow.arcs;
         for (building, placed) in self.buildings.iter().zip(self.beams.placed()) {
             let Device::Wall { lit } = placed.device else {
                 continue;
@@ -195,6 +196,9 @@ impl GameWorld {
                 self.rainbow.feed(lit);
                 self.rainbow.drink();
             }
+        }
+        if self.rainbow.arcs != before {
+            self.advance_signal();
         }
     }
 
@@ -216,6 +220,7 @@ impl GameWorld {
         self.rainbow.held = false;
         self.rainbow.events.push(RainbowEvent::Launched);
         self.hear(Sound::Power, -2.0, 1.0);
+        self.advance_signal();
         None
     }
 

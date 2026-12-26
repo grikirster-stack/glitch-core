@@ -11,7 +11,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         work::{Duty, Job, Why},
-        Denial, GameWorld, Input, Player, Purse, Reply, Work, STEP,
+        Denial, GameWorld, Input, Mood, Player, Purse, Reply, Work, STEP,
     },
     worldgen::Cell,
 };
@@ -373,7 +373,8 @@ fn a_worker_goes_where_the_work_is() {
     let [chest, cart, _] = track(&mut world);
     stock(&mut world, chest, &[(Item::COAL, 99); 4]);
     let said = live(&mut world, 6.);
-    assert!(said[0].contains("пошёл туда, где есть дело: теперь возит груз на тележке"));
+    let moved = "пошёл туда, где есть дело: теперь возит груз на тележке";
+    assert!(said.iter().any(|words| words.contains(moved)), "{said:?}");
     assert!(world.workplace(basket).unwrap().worker.is_none());
     live(&mut world, 8.);
     assert_eq!(duty(&world, cart).0, Duty::Works);
@@ -535,6 +536,45 @@ fn a_shade_robs_the_pail_and_drops_the_fish() {
     );
     assert_eq!((fish(&world, pail), world.phantoms[thief].stolen()), (9, 0));
     assert_eq!(world.purse.fish, Some(3));
+}
+
+/// Днём сторож спит, а ночью ходит с фонарём, и от его звона тени убегают.
+#[test]
+fn a_guard_rings_the_shades_away() {
+    let mut world = yard();
+    let post = build(&mut world, Machine::Guard, 12);
+    let hint = |world: &GameWorld| world.place_hint(post).unwrap();
+    let lantern = |world: &GameWorld| world.lights.at(at(12).x, at(12).y);
+    assert_eq!(hint(&world), "Пост ждёт котика-ниндзя");
+    let (place, words) = world.hire(center((at(12).x, at(12).y)));
+    assert_eq!(place, Some(post), "{words}");
+    live(&mut world, 1.5);
+    assert_eq!(duty(&world, post).0, Duty::Sleeps);
+    assert!(hint(&world).ends_with("спит до заката"));
+    let dark = lantern(&world);
+
+    world.clock.time = 0.75;
+    world.hero.position.x -= 16. * 30.;
+    world.beckon(at(14), Shadow::Shade);
+    live(&mut world, 3.);
+    assert_eq!(duty(&world, post).0, Duty::Works);
+    assert!(world.workplace(post).unwrap().stand.walks);
+    assert!(lantern(&world) > dark + 0.9, "фонарь горит");
+    assert_ne!(world.phantoms[0].mood, Mood::Flee);
+    let mut seconds = 3.;
+    while world.phantoms[0].mood != Mood::Flee {
+        live(&mut world, 0.1);
+        seconds += 0.1;
+        assert!(seconds < 9., "звонит раз в девять секунд");
+    }
+    assert!(hint(&world).ends_with(" сторожит, прогнал 1"));
+
+    // Пост сняли: свет гаснет, а сторож ждёт нового места и на чужое не уходит.
+    build(&mut world, Machine::Cart, 20);
+    world.said.clear();
+    world.pick_up(post).unwrap();
+    assert_eq!(lantern(&world), dark);
+    assert!(world.said[0].contains("подождёт"), "{:?}", world.said);
 }
 
 /// Пока тень убегала, копилку набили доверху: чему нет места, то хозяину в кошелёк.

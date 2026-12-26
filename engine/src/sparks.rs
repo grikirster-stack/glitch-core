@@ -26,7 +26,7 @@ use crate::{
     worldgen::Cell,
 };
 use alloc::{collections::VecDeque, vec::Vec};
-use core::f64::consts::{FRAC_PI_2, TAU};
+use core::f64::consts::TAU;
 
 /// Больше стольких разом не бывает: новый след вытесняет самый старый.
 const CHIPS: usize = 160;
@@ -438,15 +438,7 @@ impl Sparks {
         for ring in &self.rings {
             let share = ring.age / RING;
             let color = fade(ring.color, (1. - share) * 0.8);
-            arc(
-                canvas,
-                ring.shape,
-                10. + share * 120.,
-                (0., TAU),
-                40,
-                3.,
-                color,
-            );
+            canvas.arc(ring.shape, 10. + share * 120., (0., TAU), 40, 3., color);
         }
         for puff in &self.puffs {
             let share = (puff.left / puff.whole).clamp(0., 1.);
@@ -469,27 +461,8 @@ impl Sparks {
             let share = slash.age / SLASH;
             let turn = (-0.9 + share * 1.8, 0.9 + share * 1.8);
             let color = fade(slash.color, 1. - share);
-            arc(canvas, slash.shape, 14. + share * 8., turn, 12, 3., color);
+            canvas.arc(slash.shape, 14. + share * 8., turn, 12, 3., color);
         }
-    }
-}
-
-/// Дуга, как `draw_arc` из `count` точек.
-fn arc(
-    canvas: &mut Canvas,
-    middle: Vec2,
-    radius: f64,
-    (from, to): (f64, f64),
-    count: usize,
-    width: f64,
-    color: Rgba,
-) {
-    let point = |i: usize| {
-        let angle = i as f64 / (count - 1) as f64 * (to - from) + from;
-        middle + Vec2::new(sin(angle + FRAC_PI_2), sin(angle)) * radius
-    };
-    for i in 1..count {
-        canvas.stroke(point(i - 1), point(i), width, color);
     }
 }
 
@@ -529,7 +502,7 @@ fn beacon(canvas: &mut Canvas, beacon: Beacon, view: Rect) {
     if beacon.arcs.count_ones() as usize == ARCS.len() {
         let pulse = 0.5 + 0.5 * sin(beacon.time * 3.);
         let color = Rgba::WHITE.alpha(0.55);
-        arc(canvas, at, 18. + pulse * 4., (0., TAU), 28, 2., color);
+        canvas.arc(at, 18. + pulse * 4., (0., TAU), 28, 2., color);
     }
     let top = middle(Cell {
         y: 0,

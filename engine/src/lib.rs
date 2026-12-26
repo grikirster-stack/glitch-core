@@ -50,6 +50,7 @@ pub mod cat;
 pub mod critters;
 pub mod decor;
 pub mod discovery;
+pub mod editor;
 pub mod firework;
 pub mod flora;
 pub mod fog;

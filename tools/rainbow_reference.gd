@@ -78,7 +78,7 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 	_game.relay_timer = _rng.randf_range(5.0, 90.0) if _game.relay_active else 0.0
 	_game.signal_sends = _rng.randi_range(0, 2)
 	_game.signal_sent = _game.signal_sends > 0
-	_game.objective_stage = 6   # цели свободной игры в ядро ещё не перенесены, и говорить о них незачем
+	_game.objective_stage = 6   # о целях свободной игры молчим: их сверяет now_reference.gd
 	for i in 2:
 		_hero.inv.slots[_rng.randi_range(0, _hero.inv.hotbar_size - 1)] = ItemStack.new(IDs.I.RAINBOW_CORE, 2)
 	_calls = _rng.randi_range(4, 24)

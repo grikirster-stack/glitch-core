@@ -15,7 +15,7 @@ pub struct Recording {
     data: Vec<u8>,
     at: usize,
     pub images: Vec<Rc<Image>>,
-    /// На столько точек могут разойтись углы повёрнутых фигур: синус у Godot свой.
+    /// На столько точек могут разойтись углы повёрнутых фигур и точки дуги: синус у Godot свой.
     pub slack: f32,
 }
 
@@ -133,10 +133,21 @@ impl Recording {
                 other => panic!("незнакомая команда {other}"),
             });
             let ours = actual.list.get(i);
+            let slack = f64::from(self.slack);
             let is_near = match (&expected, ours) {
                 (Some(Draw::Triangle(theirs, ink)), Some(Draw::Triangle(ours, color))) => {
                     let gaps = theirs.iter().zip(ours).map(|(a, b)| a.distance_to(*b));
-                    ink == color && gaps.fold(0., f64::max) <= self.slack.into()
+                    ink == color && gaps.fold(0., f64::max) <= slack
+                }
+                (Some(theirs @ Draw::Line { from, to, .. }), Some(ours @ Draw::Line { .. })) => {
+                    let mut moved = ours.clone();
+                    if let Draw::Line { from: a, to: b, .. } = &mut moved {
+                        let is_close = a.distance_to(*from).max(b.distance_to(*to)) <= slack;
+                        if is_close {
+                            (*a, *b) = (*from, *to);
+                        }
+                    }
+                    *theirs == moved
                 }
                 _ => false,
             };

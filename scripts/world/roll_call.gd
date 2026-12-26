@@ -12,12 +12,15 @@ extends RefCounted
 ## сам, запевает тот, кто до сих пор только повторял: имя твоей рощи. «А кто восьмой?» — имя твоего котика.
 ##
 ## Здесь правила и слова. Звук и рисунок у ядра — RollCallFx, огоньки на небе — телескоп (TelescopeView), у
-## письма — журнал. Своего состояния нет, сохранение прежнее: письма помнит Tech, имена — Game.star_song, а
-## ушёл ли сигнал — Game.signal_sends. По сети начинает тот, кто считает мир (Knock.Show.ROLL и SING), а
+## письма — журнал. Письма помнит Tech, имена — Game.star_song, ушёл ли сигнал — Game.signal_sends, а своё
+## число одно: кого уже слышали (Game.signal_heard). По нему к ядру зовёт карточка «Сейчас» (call_card) —
+## только когда отзовётся кто-то новый. По сети начинает тот, кто считает мир (Knock.Show.ROLL и SING), а
 ## видит и слышит каждый у себя.
 
 const SEATS: int = 7
 const ALL: int = (1 << SEATS) - 1
+## Бит за семью местами круга (Game.signal_heard): котёнок уже запел первым, сам.
+const SANG: int = 1 << SEATS
 ## Голос автора письма — маска света, по порядку SevenLetters.LANDS (таблица главы 3 в ADR-039): фонарщик
 ## белый, как снег; лекарь зелёный, как травы; мастер жёлтый, как окна; летун голубой, как небо; звонарь
 ## красный, как лава; вожак пурпурный, как черника; рудокоп синий, как кристалл. Нота — у цвета своя.
@@ -42,6 +45,15 @@ const YOU: String = "Это ты"   # i18n: таблица
 const HAIL: String = "Я — {name}!"   # i18n: таблица
 # TRANSLATORS: облачко: семёрка здоровается с восьмым; {who} — имя котика игрока, несколько имён через запятую или «это ты»
 const GREET: String = "Мур, {who}!"   # i18n: таблица
+## Карточка «Сейчас»: к ядру зовут те же слова, что стоят в подписи под письмом (SevenLetters.SIGN).
+const CARD_TITLE: String = "Кто отзовётся?"   # i18n: таблица
+const CARD: String = "Пошли сигнал"   # i18n: таблица
+# TRANSLATORS: {name} — позывной котика Первой семёрки, слово со звоночка: «Искра»
+const CARD_ONE: String = "Держи E у Радужного ядра — отзовётся «{name}»!"   # i18n: таблица
+# TRANSLATORS: {n} — сколько котиков Первой семёрки отзовётся впервые, от 2 до 7
+const CARD_MANY: String = "Держи E у Радужного ядра — новых голосов будет {n}!"   # i18n: таблица
+# TRANSLATORS: семь голосов — семь имён, которые игрок дал местам за озером; кто запоёт, не говорим: это сюрприз
+const CARD_SONG: String = "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!"   # i18n: таблица
 ## Больше стольких имён в строку не пишем: на большом сервере котиков десятки.
 const NAMES_MAX: int = 4
 
@@ -115,6 +127,46 @@ static func gathered() -> bool:
 	return lit() == ALL and not song().is_empty()
 
 
+# ------------------------------------------------------------------ КТО ОТЗОВЁТСЯ ВПЕРВЫЕ
+
+## Кого на сигнал ещё не слышали: биты мест круга, а SANG — котёнок запоёт первым, сам.
+static func fresh() -> int:
+	var bits: int = answers()
+	if bits == ALL and not song().is_empty():
+		bits |= SANG
+	return bits & ~Game.signal_heard
+
+
+## Перекличка началась на этом экране: за этими голосами карточка больше не зовёт. sang — поёт и котёнок.
+static func mark_heard(sang: bool) -> void:
+	Game.signal_heard |= answers() | (SANG if sang else 0)
+
+
+## Шаг карточки «Сейчас» (FarmGoal.early): ядро стоит и горит, а на сигнал отзовётся кто-то новый. Счёт зовов у
+## каждого состава свой ("part"): сложил ещё письмо — позовёт в тот же день. {} — звать некого, или сигнал
+## сейчас не послать: дуг мало, отсчёт уже идёт, котолёт заправляется, у ядра ещё поют.
+static func call_card() -> Dictionary:
+	if not enabled() or not Game.core_placed() or Game.core_next_arc() >= 0 or Game.relay_active \
+			or Game.voyage.fueling or RollCallFx.playing():
+		return {}
+	var who: int = fresh()
+	if who == 0:
+		return {}
+	return {"item": IDs.I.NONE, "title": CARD_TITLE, "text": CARD, "icon": IDs.I.RAINBOW_CORE,
+			"at": World.cell_to_world(Game.core_cell), "done": 0, "detail": _who_answers(who), "part": "signal%d" % who}
+
+
+static func _who_answers(who: int) -> String:
+	if (who & SANG) != 0:
+		return Tr.s(CARD_SONG)
+	if count(who) > 1:
+		return Tr.f(CARD_MANY, {"n": count(who)})
+	for seat in SEATS:
+		if (who >> seat) & 1:
+			return Tr.f(CARD_ONE, {"name": Lore.letter_author(land_at(seat))["callsign"]})
+	return ""
+
+
 # ------------------------------------------------------------------ СИГНАЛ УШЁЛ
 
 ## Удержание кончилось (Game._signal_finish): тот, кто считает мир, начинает перекличку у себя, а по сети —
@@ -151,8 +203,8 @@ static func line(bits: int) -> String:
 		return NOBODY
 	if n < SEATS:
 		return Tr.pack(SOME, {"n": n})
-	# Лапа ждёт того, у кого уже расцвёл первый цветок света; по сети она пока не приходит (StarEcho).
-	return SEVEN_LAKE if Game.star_song.awake and not Net.is_online() else SEVEN
+	# Лапа ждёт там, где уже расцвёл первый цветок света (StarEcho).
+	return SEVEN_LAKE if Game.star_song.awake else SEVEN
 
 
 ## «Лу-лу!» — слоги словами каталога: получатель споёт имя на своём языке.

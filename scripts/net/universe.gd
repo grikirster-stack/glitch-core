@@ -22,7 +22,8 @@ extends Node
 ## напрямую, сразу отправляет туда, где герой (NetCoop._on_joined, Voyage.send_after).
 ##
 ## Общие для вселенной: открытые маршруты routes.txt (в открытый биом рейс — за четверть
-## груза) и «живые» процессы alive_<биом>.txt (метка времени раз в HEARTBEAT с).
+## груза), история story.bin (_share_story) и «живые» процессы alive_<биом>.txt (метка
+## времени раз в HEARTBEAT с).
 
 const PORT_STEP: int = 10
 const HEARTBEAT: float = 3.0
@@ -283,6 +284,74 @@ static func add_route(b: String) -> void:
 		f.close()
 
 
+# ------------------------------------------------------------------ ИСТОРИЯ
+
+## История у вселенной одна, как и маршруты (ADR-039, правило 8): страницы журнала — главы и кусочки писем, —
+## имена за озером, сколько раз ушёл сигнал и кого на него уже слышали. {pages, song, signals, heard}; {} — ещё
+## ничего не было.
+static func story() -> Dictionary:
+	var path: String = dir() + "story.bin"
+	var v = bytes_to_var(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else null
+	return v if v is Dictionary else {}
+
+
+## Пишем рядом и переименовываем: соседний процесс читает файл раз в секунду и половины не увидит.
+static func keep_story(d: Dictionary) -> void:
+	_ensure_dir()
+	var path: String = ProjectSettings.globalize_path(dir() + "story.bin")
+	var f: FileAccess = FileAccess.open(path + ".%d" % OS.get_process_id(), FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_buffer(var_to_bytes(d))
+	f.close()
+	DirAccess.rename_absolute(path + ".%d" % OS.get_process_id(), path)
+
+
+## Чужое — себе, своё — всем. Без этого письмо, сложенное в Снегу, пропадало бы из журнала дома, и на
+## перекличку никто не отозвался бы. Пока в крае никого, страницы ложатся в журнал молча; при игроках — как
+## от товарища рядом: строка и листок у каждого (Tech.chapter_read → InvOps).
+func _share_story() -> void:
+	var d: Dictionary = story()
+	var pages: Array = d.get("pages", [])
+	for i in pages:
+		if Tech.read_chapters.has(i):
+			continue
+		if Net.peers.size() > 1:
+			Tech.read_chapter(int(i))
+		else:
+			Tech.read_chapters.append(int(i))
+	var signals: int = int(d.get("signals", 0))
+	Game.signal_sends = maxi(Game.signal_sends, signals)
+	var heard: int = int(d.get("heard", 0))
+	Game.signal_heard |= heard   # кого слышали дома, к тем и отсюда карточка не зовёт (RollCall.fresh)
+	var song: Dictionary = _merge_song(d.get("song", {}))
+	if Tech.read_chapters.size() > pages.size() or Game.signal_sends > signals or Game.signal_heard != heard \
+			or song != d.get("song", {}):
+		keep_story({"pages": Tech.read_chapters.duplicate(), "signals": Game.signal_sends, "heard": Game.signal_heard,
+				"song": song})
+
+
+## Имена за озером только прибавляются: где их больше, там и новее. Дела двора открывают формы всем краям
+## сразу. Гостя во сне каждый видит сам, поэтому сна в файле нет. Итог — что записать в общий файл.
+func _merge_song(theirs: Dictionary) -> Dictionary:
+	var mine: Dictionary = Game.star_song.save_state()
+	mine.erase("dream")
+	var best: Dictionary = (theirs if _named(theirs) >= _named(mine) else mine).duplicate(true)
+	best["worked"] = int(theirs.get("worked", 0)) | int(mine.get("worked", 0))
+	for key in ["fallen", "awake"]:
+		best[key] = bool(theirs.get(key, false)) or bool(mine.get(key, false))
+	var whole: StarEchoSong = StarEchoSong.new()   # разбор тот же, что у сохранения: битый файл имён не даёт
+	whole.load_state(best, false)
+	best = whole.save_state()
+	if best != mine and is_instance_valid(Game.star_echo):
+		Game.star_echo.take(best.duplicate(true))
+	return best
+
+
+static func _named(song: Dictionary) -> int:
+	return (song.get("words", []) as Array).size() + int(int(song.get("color", 0)) != 0)
+
+
 # ------------------------------------------------------------------ КАДР (сервер биома)
 
 func _process(delta: float) -> void:
@@ -296,6 +365,7 @@ func _process(delta: float) -> void:
 	if _intake_t <= 0.0:
 		_intake_t = INTAKE_EVERY
 		_intake()
+		_share_story()
 	# Засыпание: никого нет — сохраниться и выйти (дом вселенной не спит).
 	var players: int = Net.peers.size() - 1
 	if players > 0 or World.biome == Biomes.MEADOW:

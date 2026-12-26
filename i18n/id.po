@@ -1057,10 +1057,6 @@ msgid "ЗАЖГИ ДУГИ"
 msgstr "NYALAKAN BUSUR"
 
 #: scripts/autoload/game.gd
-msgid "ЗАПУСТИ ЯДРО"
-msgstr "JALANKAN INTI"
-
-#: scripts/autoload/game.gd
 msgid "За день: %s."
 msgstr "Hari ini: %s."
 
@@ -1202,6 +1198,10 @@ msgstr "BERTAHAN SEMALAM"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "PASANG PEMBAKAR"
+
+#: scripts/autoload/game.gd
+msgid "ПОШЛИ СИГНАЛ"
+msgstr "KIRIM SINYAL"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
@@ -17762,14 +17762,6 @@ msgid "[E] — закрыть дверь"
 msgstr "[E] — tutup pintu"
 
 #: scripts/ui/hud.gd
-msgid "[E] — запустить ядро"
-msgstr "[E] — jalankan inti"
-
-#: scripts/ui/hud.gd
-msgid "[E] — запустить ядро (удерживать 3 с)"
-msgstr "[E] — jalankan inti (tahan 3 dtk)"
-
-#: scripts/ui/hud.gd
 msgid "[E] — линзу"
 msgstr "[E] — lensa"
 
@@ -17836,6 +17828,14 @@ msgstr "[E] — pelabuhan: tiket kucingkopter %d/%d"
 #: scripts/ui/hud.gd
 msgid "[E] — порт: куда летит котолёт"
 msgstr "[E] — pelabuhan: ke mana kucingkopter terbang"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал"
+msgstr "[E] — kirim sinyal"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал (удерживать 3 с)"
+msgstr "[E] — kirim sinyal (tahan 3 dtk)"
 
 #: scripts/ui/hud.gd
 msgid "[E] — поспать на лежанке"
@@ -18242,10 +18242,6 @@ msgstr "Tutup ruangan: panel dan pintu"
 #: scripts/ui/hud.gd
 msgid "Замок горит — замри!"
 msgstr "Gembok menyala — diam!"
-
-#: scripts/ui/hud.gd
-msgid "Запусти ядро"
-msgstr "Jalankan inti"
 
 #: scripts/ui/hud.gd
 msgid "Зелье кончилось — всплывай из лавы"
@@ -18664,6 +18660,11 @@ msgstr "Perbaiki bagian: tunggu sehari"
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
 msgstr "Perbaiki: batu atau rongsokan ke alat"
+
+#: scripts/ui/hud.gd
+#: scripts/world/roll_call.gd
+msgid "Пошли сигнал"
+msgstr "Kirim sinyal"
 
 #: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
@@ -28013,6 +28014,25 @@ msgstr "Tujuh Pertama lengkap! Si anak kucing baru bisa mengulang. Ajari tujuh n
 msgid "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится."
 msgstr "Tujuh Pertama lengkap! Tapi si anak kucing baru bisa mengulang: ia masih belajar."
 
+#. семь голосов — семь имён, которые игрок дал местам за озером; кто запоёт, не говорим: это сюрприз
+#: scripts/world/roll_call.gd
+msgid "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!"
+msgstr "Kini ada 7 dari 7 suara. Tahan E di Inti Pelangi — dan dengarkan!"
+
+#. {n} — сколько котиков Первой семёрки отзовётся впервые, от 2 до 7
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — новых голосов будет {n}!"
+msgstr "Tahan E di Inti Pelangi — {n} suara baru akan menjawab!"
+
+#. {name} — позывной котика Первой семёрки, слово со звоночка: «Искра»
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — отзовётся «{name}»!"
+msgstr "Tahan E di Inti Pelangi — “{name}” akan menjawab!"
+
+#: scripts/world/roll_call.gd
+msgid "Кто отзовётся?"
+msgstr "Siapa yang akan menjawab?"
+
 #. облачко: семёрка здоровается с восьмым; {who} — имя котика игрока, несколько имён через запятую или «это ты»
 #: scripts/world/roll_call.gd
 msgid "Мур, {who}!"
@@ -28217,6 +28237,11 @@ msgstr "[E] — nyanyikan “%s”. Mundur untuk 2 suku kata"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — apa yang bisa kubangun di halaman?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "{who} memberi nama di seberang danau: {what} “{name}”! Kini ada {n} dari 7 suara."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Lihat, ada hutan baru di seberang danau. Ia membalas nyanyianmu!"
@@ -28230,12 +28255,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "Tamu mengigau. “%s… Dulu benda di sana tak punya nama. Kini mereka saling memanggil. %s!”"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Di seberang danau sudah ada yang bernyanyi begitu. Pilih kelopak atau bentuk lain!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "Kaki kucing muncul dari danau! Tunjukkan kelopak cahaya."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "Telapak kaki itu menunggu kelopak cahaya"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "Kaki itu tidak mendengarmu. Mendekatlah ke tepi air sambil membawa kelopak!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."

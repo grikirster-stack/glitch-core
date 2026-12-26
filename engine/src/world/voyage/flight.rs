@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Столько секунд идёт отсчёт.
-const COUNTDOWN: f64 = 10.0;
+pub(in crate::world) const COUNTDOWN: f64 = 10.0;
 /// Столько длится полёт, и на этой секунде меняется мир.
 pub const FLIGHT: f64 = 6.0;
 const SWAP: f64 = 3.0;
@@ -45,12 +45,13 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 19] = [
+const LUGGAGE: [&str; 20] = [
     "fish_run",
     "handmade",
     "blueprints",
     "objective_stage",
     "star_echo",
+    "signal_heard",
     "stats_mined",
     "stats_ore",
     "nights_survived",
@@ -71,7 +72,7 @@ const PARKS: &str = "parks";
 
 impl GameWorld {
     /// Над носом котолёта пусто до самого верха мира или хотя бы на высоту взлёта.
-    fn has_sky(&self, Cell { x, y }: Cell) -> bool {
+    pub(in crate::world) fn has_sky(&self, Cell { x, y }: Cell) -> bool {
         let nose = y - TALL;
         (x - 1..=x + 1).all(|x| {
             let mut rows = (nose - SKY + 1).max(0)..=nose;
@@ -255,6 +256,7 @@ impl GameWorld {
             ..Voyage::new(self.land.biome)
         };
         self.voyage.siege.wait = voyage.siege.wait;
+        self.focus.keep_pace(&old.focus);
         if !self.voyage.visited.contains(&self.land.biome) {
             self.voyage.visited.push(self.land.biome);
         }

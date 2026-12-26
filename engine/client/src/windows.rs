@@ -3,7 +3,7 @@ mod pads;
 mod speakers;
 
 use super::{App, Client, Size, View};
-use mur_episode::{Device, Screen, HEIGHT, SECOND, WIDTH};
+use mur_episode::{Device, Screen, HEIGHT, MIDDLE, SECOND, WIDTH};
 use pads::Pads;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
@@ -100,6 +100,7 @@ extern "system" {
     fn GetKeyState(key: i32) -> i16;
     fn SetTimer(window: Handle, id: usize, ms: u32, callback: *const c_void) -> usize;
     fn GetClientRect(window: Handle, rect: *mut Rect) -> i32;
+    fn ScreenToClient(window: Handle, point: *mut [i32; 2]) -> i32;
     fn BeginPaint(window: Handle, paint: *mut Paint) -> Handle;
     fn EndPaint(window: Handle, paint: *const Paint) -> i32;
     fn InvalidateRect(window: Handle, rect: *const Rect, erase: i32) -> i32;
@@ -143,6 +144,8 @@ const WM_LBUTTONDOWN: u32 = 0x201;
 const WM_LBUTTONUP: u32 = 0x202;
 const WM_RBUTTONDOWN: u32 = 0x204;
 const WM_RBUTTONUP: u32 = 0x205;
+const WM_MBUTTONDOWN: u32 = 0x207;
+const WM_MBUTTONUP: u32 = 0x208;
 const WM_MOUSEWHEEL: u32 = 0x20a;
 const WM_CAPTURECHANGED: u32 = 0x215;
 const FOCUS_CHANGED: u32 = 0x8001;
@@ -265,7 +268,8 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     ShowCursor(1);
                 }
                 // Не записалось — игра всё равно цела в памяти, запишем при следующем случае.
-                if let Err(error) = client.pause() {
+                client.last = None;
+                if let Err(error) = client.app.lost_focus() {
                     show_error(&error);
                 }
             }
@@ -292,7 +296,9 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     client.key(msg.key as u8, GetKeyState(0x10) < 0, down);
                 }
             }
-            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN if client.last.is_some() => {
+            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN
+                if client.last.is_some() =>
+            {
                 let r = client_size(msg.window);
                 let x = msg.param as i16 as i32;
                 let y = (msg.param >> 16) as i16 as i32;
@@ -304,6 +310,10 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 }
                 // Младшие биты ключа — какие кнопки мыши сейчас держат.
                 match (msg.id, msg.key & 3) {
+                    (WM_MBUTTONDOWN, _) => client.app.pointer(MIDDLE, x, y, true),
+                    (WM_MOUSEMOVE, _) if msg.key & 0x10 != 0 && client.app.editing() => {
+                        client.app.pointer(MIDDLE, x, y, true);
+                    }
                     (WM_LBUTTONDOWN, _) | (WM_MOUSEMOVE, 1 | 3) => {
                         client.app.pointer(0, x, y, true);
                     }
@@ -311,21 +321,31 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     _ => client.app.hover(x, y),
                 }
             }
-            WM_LBUTTONUP | WM_RBUTTONUP => {
-                let id = if msg.id == WM_LBUTTONUP { 0 } else { SECOND };
+            WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP => {
+                let id = match msg.id {
+                    WM_LBUTTONUP => 0,
+                    WM_MBUTTONUP => MIDDLE,
+                    _ => SECOND,
+                };
                 client.app.pointer(id, 0, 0, false);
-                if msg.key & 3 == 0 {
+                if msg.key & 0x13 == 0 {
                     ReleaseCapture();
                 }
             }
             WM_MOUSEWHEEL if client.last.is_some() => {
                 // Колесо от себя — к предыдущей ячейке.
-                let notches = i32::from((msg.key >> 16) as i16) / 120;
-                client.app.scroll(-notches);
+                let mut point = [msg.param as i16 as i32, (msg.param >> 16) as i16 as i32];
+                if client.app.editing() && ScreenToClient(msg.window, &mut point) != 0 {
+                    if let Some((x, y)) = view(&client_size(msg.window)).point(point[0], point[1]) {
+                        client.app.hover(x, y);
+                    }
+                }
+                client.app.wheel(f64::from((msg.key >> 16) as i16) / 120.);
             }
             CAPTURE_LOST if GetCapture() != window => {
                 client.app.pointer(0, 0, 0, false);
                 client.app.pointer(SECOND, 0, 0, false);
+                client.app.pointer(MIDDLE, 0, 0, false);
             }
             _ => {
                 DispatchMessageW(&msg);

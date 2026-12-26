@@ -1057,10 +1057,6 @@ msgid "ЗАЖГИ ДУГИ"
 msgstr "YAYLARI YAK"
 
 #: scripts/autoload/game.gd
-msgid "ЗАПУСТИ ЯДРО"
-msgstr "ÇEKİRDEĞİ ÇALIŞTIR"
-
-#: scripts/autoload/game.gd
 msgid "За день: %s."
 msgstr "Bugün: %s."
 
@@ -1202,6 +1198,10 @@ msgstr "GECEYİ ATLAT"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "YAKICI KUR"
+
+#: scripts/autoload/game.gd
+msgid "ПОШЛИ СИГНАЛ"
+msgstr "SİNYAL GÖNDER"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
@@ -17779,14 +17779,6 @@ msgid "[E] — закрыть дверь"
 msgstr "[E] — kapıyı kapat"
 
 #: scripts/ui/hud.gd
-msgid "[E] — запустить ядро"
-msgstr "[E] — çekirdeği çalıştır"
-
-#: scripts/ui/hud.gd
-msgid "[E] — запустить ядро (удерживать 3 с)"
-msgstr "[E] — çekirdeği çalıştır (3 sn basılı tut)"
-
-#: scripts/ui/hud.gd
 msgid "[E] — линзу"
 msgstr "[E] — mercek"
 
@@ -17853,6 +17845,14 @@ msgstr "[E] — liman: kedikopter bileti %d/%d"
 #: scripts/ui/hud.gd
 msgid "[E] — порт: куда летит котолёт"
 msgstr "[E] — liman: kedikopter nereye uçuyor"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал"
+msgstr "[E] — sinyal gönder"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал (удерживать 3 с)"
+msgstr "[E] — sinyal gönder (3 sn basılı tut)"
 
 #: scripts/ui/hud.gd
 msgid "[E] — поспать на лежанке"
@@ -18259,10 +18259,6 @@ msgstr "Odayı kapat: paneller ve kapı"
 #: scripts/ui/hud.gd
 msgid "Замок горит — замри!"
 msgstr "Kilit yanıyor — kıpırdama!"
-
-#: scripts/ui/hud.gd
-msgid "Запусти ядро"
-msgstr "Çekirdeği çalıştır"
 
 #: scripts/ui/hud.gd
 msgid "Зелье кончилось — всплывай из лавы"
@@ -18681,6 +18677,11 @@ msgstr "Bölümü onar: bir gün bekle"
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
 msgstr "Onar: cihaza taş ya da hurda"
+
+#: scripts/ui/hud.gd
+#: scripts/world/roll_call.gd
+msgid "Пошли сигнал"
+msgstr "Sinyal gönder"
 
 #: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
@@ -28036,6 +28037,25 @@ msgstr "İlk Yedi'nin hepsi burada! Yavru şimdilik yalnızca tekrarlıyor. Ona 
 msgid "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится."
 msgstr "İlk Yedi'nin hepsi burada! Ama yavru şimdilik yalnızca tekrarlıyor: daha öğreniyor."
 
+#. семь голосов — семь имён, которые игрок дал местам за озером; кто запоёт, не говорим: это сюрприз
+#: scripts/world/roll_call.gd
+msgid "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!"
+msgstr "Artık 7 sesin 7'si de senin. Gökkuşağı Çekirdeği'nde E'yi basılı tut ve dinle!"
+
+#. {n} — сколько котиков Первой семёрки отзовётся впервые, от 2 до 7
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — новых голосов будет {n}!"
+msgstr "Gökkuşağı Çekirdeği'nde E'yi basılı tut — {n} yeni ses cevap verecek!"
+
+#. {name} — позывной котика Первой семёрки, слово со звоночка: «Искра»
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — отзовётся «{name}»!"
+msgstr "Gökkuşağı Çekirdeği'nde E'yi basılı tut — “{name}” cevap verecek!"
+
+#: scripts/world/roll_call.gd
+msgid "Кто отзовётся?"
+msgstr "Kim cevap verecek?"
+
 #. облачко: семёрка здоровается с восьмым; {who} — имя котика игрока, несколько имён через запятую или «это ты»
 #: scripts/world/roll_call.gd
 msgid "Мур, {who}!"
@@ -28240,6 +28260,11 @@ msgstr "[E] — “%s” diye söyle. 2 hece için geri çekil"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — bahçede ne yapabilirim?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "{who} gölün öbür yanında bir ad verdi: {what} “{name}”! Artık 7 sesten {n} tanesi var."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Bak, gölün öbür yanında bir koru büyüdü. Sana şarkıyla cevap veriyor!"
@@ -28253,12 +28278,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "Misafir uykusunda konuşuyor. “%s… Orada eşyaların adı yoktu. Şimdi birbirlerine sesleniyorlar. %s!”"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Gölün öbür yanında zaten böyle şarkı söyleyen var. Başka bir taç yaprağı ya da şekil seç!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "Gölden bir pati uzanıyor! Ona ışık çiçeğinden bir taç yaprağı göster."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "Pati ışık çiçeğinden bir taç yaprağı bekliyor"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "Pati seni duymadı. Taç yaprağıyla suyun kenarına gel!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."

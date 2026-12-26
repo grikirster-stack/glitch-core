@@ -138,7 +138,7 @@ def test(adb):
 
     def leave():
         """«К мирам» в открытом меню паузы."""
-        return press(476, y=263)
+        return press(476, y=277)
 
     offset = len(events())
     first = start()
@@ -211,6 +211,11 @@ def test(adb):
         check(press(25, y=70)["hand"] > 0, "Стопка не взялась в лапу")
         check(close()["hand"] == 0, "Окно не вернуло стопку в рюкзак")
     time.sleep(1)
+    # Сохранить из паузы до сворачивания. Копия уже должна лежать на диске.
+    paused = pad("menu")
+    check(press(164, y=263) == paused, "Запись из паузы изменила мир")
+    check("mountains_31337.mgw" in adb("shell", "run-as", PACKAGE, "ls", "files/worlds").split(),
+          "Кнопка «Сохранить» не записала мир Гор")
     saved = home()
     check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
     resume(saved)
@@ -240,6 +245,25 @@ def test(adb):
     back()
     check(leave() == numbers(received), "«Назад» не привёл в меню паузы")
     press(300, y=120)
+    time.sleep(1)
+
+    # Мастерская. На месте импульса теперь карандаш, палец перемещает только вид.
+    back()
+    leave()
+    press(542)
+    press(47, y=40)
+    press(410, y=287)
+    workshop = press(320, y=166)
+    check(workshop.get("world") == 31337, "Не открылась мастерская")
+    view = pad("pulse")
+    check("view_x" in view, "Кнопка обзора не включила камеру")
+    moved = touch((360, 180), 450, (260, 180))
+    check(moved["view_x"] > view["view_x"] + 30 and moved["x"] == view["x"],
+          "При перетаскивании в обзоре должна двигаться только камера")
+    walk = touch((moved["walk_x"], moved["walk_y"]))
+    check("view_x" not in walk and walk["x"] > view["x"] + 30,
+          "Котик не вышел на прогулку возле центра вида")
+    check(pad("pulse")["view_x"] == moved["view_x"], "Потерян вид после прогулки")
     time.sleep(1)
 
 
