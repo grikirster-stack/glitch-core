@@ -16,6 +16,7 @@ mod explore;
 mod farm;
 mod garden;
 mod ground;
+mod hear;
 mod kitchen;
 mod lift;
 mod phantom;
@@ -34,9 +35,10 @@ pub use cable::{station, Cabin, Cableway, Snag};
 pub use clock::{Clock, Pace, STEP};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
-    Barrel, Dispenser, FarmEvent, Launcher, Press, PressState, Siren, SporeBed,
+    Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use hear::Ear;
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
@@ -57,7 +59,7 @@ use threat::Threat;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
-    body::cell_of,
+    body::{cell_of, overlap},
     brew::Book,
     catalog::{
         balance::{
@@ -283,6 +285,8 @@ pub struct GameWorld {
     /// Что знает команда. Находки героя — в `bag.seen`.
     pub team: Known,
     pub clock: Clock,
+    /// Что слышно на последнем шаге.
+    pub ear: Ear,
     /// Случай, от которого зависят правила.
     rng: Rng,
     /// Где герой встаёт после гибели, пиксели мира.
@@ -452,6 +456,7 @@ impl GameWorld {
             distracted: false,
             grates: Vec::new(),
             gnawed: 0.0,
+            ear: Ear::default(),
             loot: Vec::new(),
             hero,
             traits,
@@ -539,6 +544,7 @@ impl GameWorld {
     /// к нему, ходят тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё
     /// остальное.
     pub fn play(&mut self, input: Input) {
+        self.hush();
         (self.denied, self.taken, self.tended) = (None, None, None);
         (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
@@ -563,6 +569,7 @@ impl GameWorld {
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
+        self.hear_loot();
         self.move_phantoms();
         self.live();
         self.wait_home();
@@ -577,6 +584,7 @@ impl GameWorld {
                 paws.step(land, hero, bag, traits, input.hands, STEP);
             });
             self.scatter();
+            self.hear_paws();
             self.denied = self.use_held().err();
         }
         if input.pulse {
@@ -672,6 +680,7 @@ impl GameWorld {
 
     /// Один шаг мира без игрока, 1/60 секунды. Тени в нём выходят, но стоят на месте.
     pub fn step(&mut self) {
+        self.hush();
         self.omens.clear();
         self.live();
     }
@@ -687,7 +696,9 @@ impl GameWorld {
                 self.move_doors();
             }
         }
-        self.beams.clock(self.clock.seconds, self.cells.tiles());
+        if self.beams.clock(self.clock.seconds, self.cells.tiles()) {
+            self.strike_pianos();
+        }
         self.settle_beams();
         self.cells.step();
         self.notice();
@@ -698,6 +709,7 @@ impl GameWorld {
         self.tend_plants();
         self.regrow_ores();
         self.work();
+        self.hear_omens();
     }
 
     /// Сменить клетку. Жидкости, свет, лучи и постройки под открытым небом узнают об этом сами.
@@ -729,6 +741,9 @@ impl GameWorld {
                 _ => {}
             }
         }
+        for i in self.cells.take_cooled() {
+            self.hear_lava(place(i as usize));
+        }
     }
 
     /// Перестроить лучи, если рядом что-то изменилось: их свет ложится в клетки, двери
@@ -748,11 +763,16 @@ impl GameWorld {
 
     /// Открыть двери, в которые бьёт луч, и закрыть остальные (`World.update_light_doors`).
     fn move_doors(&mut self) {
-        // Дверь не прихлопнет того, кто стоит в проёме.
+        // Дверь не прихлопнет того, кто стоит в проёме, будь то и тень.
         let busy = |cell| {
+            const GAP: Vec2 = Vec2 { x: 14.0, y: 14.0 };
+            const SHADE: Vec2 = Vec2 { x: 12.0, y: 16.0 };
             let Cell { x, y } = place(cell);
             let corner = Vec2::new(f64::from(x * 16 + 1), f64::from(y * 16 + 1));
-            self.hero.touches(corner, 14.0)
+            let body = |shade: &Phantom| (shade.position - SHADE * 0.5, SHADE);
+            let mut shades = self.phantoms.iter();
+            !self.hero.is_dead() && self.hero.touches(corner, GAP.x)
+                || shades.any(|shade| overlap(body(shade), (corner, GAP)))
         };
         let lit = self.beams.lit_doors();
         let changes = self.doors.update(lit, self.cells.tiles(), busy);
@@ -764,6 +784,7 @@ impl GameWorld {
         for (cell, tile) in changes {
             let Cell { x, y } = place(cell);
             self.set_tile(x, y, tile);
+            self.hear_door(Cell { x, y }, Tile(tile));
         }
     }
 

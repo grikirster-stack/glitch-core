@@ -54,6 +54,11 @@ pub fn cell_of(p: Vec2) -> (i32, i32) {
     (cell(p.x()), cell(p.y()))
 }
 
+/// Перекрываются ли прямоугольники: у каждого левый верхний угол и размер. Касание не в счёт.
+pub(crate) fn overlap((a, wide): (Vec2, Vec2), (b, side): (Vec2, Vec2)) -> bool {
+    a.x < b.x + side.x && b.x < a.x + wide.x && a.y < b.y + side.y && b.y < a.y + wide.y
+}
+
 /// Середина клетки в мире.
 pub fn center((x, y): (i32, i32)) -> Vec2 {
     let middle = |cell| f64::from(cell) * TILE + TILE * 0.5;

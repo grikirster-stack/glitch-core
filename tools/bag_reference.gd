@@ -253,6 +253,7 @@ func _step(act: Dictionary) -> Dictionary:
 		"asked": asked,
 		"goal": _panel._ingredient_goal(asked),
 		"said": _panel.last_feedback if act["do"] not in ["deal", "open", "stuff"] else "",
+		"sounds": _ears.take(),
 		"hand": _slots([_panel.held]),
 		"bag": _slots(_hero.inv.slots),
 		"open": _hero.inv.open,

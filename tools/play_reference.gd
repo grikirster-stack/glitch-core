@@ -51,6 +51,7 @@ func _play_rooms(output: String, title: String) -> void:
 	for i in biomes.size():
 		_rng.seed = 7000 + i
 		seed(7000 + i)   # этим случаем игра подбрасывает выпавшие вещи
+		_threat._rng.seed = 7000 + i   # а этот уходит в файл комнаты: без него каждый запуск снимал бы новую ночь
 		var file := _build_room(SEEDS[i % SEEDS.size()], biomes[i], i % 2 == 1)
 		if not _open(file):
 			return
@@ -220,6 +221,9 @@ func _play() -> Array:
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
 	_works = false
+	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю игру.
+	_hero._use_frame = Engine.get_physics_frames()
+	_ears.forget()
 	_shades.dice.seed = 1
 	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []
@@ -228,6 +232,8 @@ func _play() -> Array:
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
 		var frames := PackedFloat64Array()
+		var sounds: Array = []
+		var hums: Array = []
 		var shades := PackedFloat32Array()
 		for frame in 60:
 			_decide()
@@ -243,6 +249,8 @@ func _play() -> Array:
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
+			sounds.append(_ears.take())
+			hums.append(_ears.hums())
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.fatigue, _told, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress,
 					_save._item_nodes().size()])
@@ -254,6 +262,8 @@ func _play() -> Array:
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
+			"sounds": sounds,
+			"hums": hums,
 			"tiles": _world.tiles.duplicate(),
 			"fluid": _world.fluid.duplicate(),
 			"backs": _world.sheath.duplicate(),

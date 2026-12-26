@@ -129,5 +129,10 @@ mod tests {
         assert_eq!(press(&hero, aside), (false, true));
         assert_eq!(press(&hero, Keys::default()), (false, false));
         assert_eq!(press(&hero, arrow), (true, false));
+        // С нажатой стрелкой он упал в гондолу. Выбросит его только новое нажатие.
+        hero.ride = Some(1);
+        assert_eq!(press(&hero, arrow), (true, false));
+        assert_eq!(press(&hero, Keys::default()), (false, false));
+        assert_eq!(press(&hero, arrow), (false, true));
     }
 }

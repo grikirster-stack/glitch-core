@@ -21,6 +21,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var Recorder: GDScript = load("res://engine/tools/draw_recorder.gd")
 	var canvas = Recorder.new()
+	var ears: Node = load("res://engine/tools/sound_spy.gd").install(self, null)
 	var Fireworks: GDScript = Recorder.open_node("res://scripts/ui/firework_fx.gd")
 	Recorder.pen = canvas
 	var bursts := 0
@@ -47,6 +48,10 @@ func _run() -> void:
 				TRAIL:
 					fx.trail(at, ahead)
 			fx._process(FRAME)
+			var pops: PackedFloat64Array = ears.take()
+			canvas.out.put_u8(pops.size())
+			for value in pops:
+				canvas.out.put_double(value)
 			fx._draw()
 			canvas.end_list()
 		bursts += fx.stat_bursts

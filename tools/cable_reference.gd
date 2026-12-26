@@ -40,6 +40,8 @@ const ROPED := 6
 
 var _plan := ""
 var _plan_left := 0
+## К опоре котик на этот раз не подходит, а тянется с места.
+var _still := false
 var _pylons: GDScript
 ## Комната в пикселях мира. Котик из неё не выходит: на курорте за ней своя канатка и свой прокат.
 var _room := Rect2()
@@ -165,7 +167,7 @@ func _call_shades() -> Array:
 		spots.append_array([floor_at + Vector2(_rng.randf_range(-20.0, 20.0), -11.5), floor_at + Vector2(0.0, -44.0)])
 	for m: Node2D in _world.machines.values():
 		if m.kind == "Pylon":
-			spots.append(m.global_position + Vector2(_rng.randf_range(-24.0, 24.0), -3.5))
+			spots.append(m.global_position + Vector2(_rng.randf_range(-39.0, 39.0), -3.5))
 	spots = spots.filter(func(at: Vector2) -> bool:
 		return _room.has_point(at) and not _world.rect_solid_hero(Rect2(at - Vector2(6.0, 11.0), Vector2(12.0, 22.0))))
 	if spots.is_empty():
@@ -214,6 +216,7 @@ func _decide() -> void:
 		var plans := RIDES if _hero.riding >= 0 else PLANS
 		_plan = plans[_rng.randi_range(0, plans.size() - 1)]
 		_plan_left = _rng.randi_range(60, 180) if _plan == "wait" else _rng.randi_range(15, 50)
+		_still = _rng.randi_range(0, 1) == 0
 		_aim = _hero.global_position + Vector2(_rng.randf_range(-5.8, 5.8), _rng.randf_range(-5.8, 5.8)) * 16.0
 	for key: Key in KEYS + [KEY_X, KEY_E]:
 		if key != KEY_SPACE:
@@ -240,7 +243,7 @@ func _decide() -> void:
 			if fresh:
 				_hero.inv.selected = {"call": 3 if _rng.randi_range(0, 1) == 0 else 4, "rope": 1, "hold": 3}[_plan]
 			if pylon != null:
-				_walk_to(pylon.global_position.x)
+				_walk_to(_hero.global_position.x if _still else pylon.global_position.x)
 				_aim = pylon.global_position
 				_held[KEY_E] = pulse or _plan == "hold"
 		"raise":

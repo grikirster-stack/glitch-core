@@ -1,6 +1,6 @@
 //! Мир под лапами героя: постройки, лианы, уступы домов и гондолы.
 
-use super::{Cabin, GameWorld, Input, Lift, STEP};
+use super::{Cabin, GameWorld, Input, STEP};
 use crate::{
     body::{Space, Walker},
     flora,
@@ -23,7 +23,8 @@ impl GameWorld {
     /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает.
     pub(super) fn walk(&mut self, input: Input) {
         self.hero.recover(&self.traits, STEP);
-        if !self.hero.is_dead() {
+        let alive = !self.hero.is_dead();
+        if alive {
             self.tire(input.keys.sprint);
         }
         let digs = input.hands.dig || self.paws.progress > 0.;
@@ -33,11 +34,17 @@ impl GameWorld {
         };
         let mut hero = self.hero;
         hero.go(&self.space(), self, &traits, input.keys, STEP);
-        if self.hero.ride.is_none() && hero.ride.is_some() {
-            self.lift = Some(Lift::Boarded);
-        }
+        let falls_in = self.hero.ride.is_none() && hero.ride.is_some();
         self.hero = hero;
+        if falls_in {
+            self.sit_down();
+        }
         self.check_life();
+        if alive {
+            let runs = input.keys.sprint && !self.traits.exhausted;
+            self.hero.rustle(runs, STEP);
+            self.ear.follow(&self.hero, runs);
+        }
     }
 
     /// Стоит ли над лагерем Большое дерево.

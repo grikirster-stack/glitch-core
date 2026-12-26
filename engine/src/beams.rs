@@ -275,15 +275,16 @@ impl Beams {
     }
 
     /// Довести логику до времени забега. Первый вызов, загрузка и большой скачок ставят
-    /// часы сразу. Небольшой шаг назад (поправка по сети) просто ждём.
-    pub fn clock(&mut self, seconds: f64, tiles: &[u8]) {
+    /// часы сразу. Небольшой шаг назад (поправка по сети) просто ждём. `true` — был такт.
+    pub fn clock(&mut self, seconds: f64, tiles: &[u8]) -> bool {
         // Округление вниз без libm.
         let ticks = seconds * f64::from(LOGIC_HZ);
         let want = ticks as i64 - i64::from(ticks as i64 as f64 > ticks);
         let Some(mut tick) = self.tick.filter(|now| (now - 2..=now + 40).contains(&want)) else {
             self.tick = Some(want);
-            return;
+            return false;
         };
+        let before = tick;
         for _ in 0..CATCH_UP {
             if tick >= want {
                 break;
@@ -295,6 +296,7 @@ impl Beams {
             self.garlands.step(tick, &self.light, self.changed, tiles);
         }
         self.tick = Some(tick.max(want));
+        tick > before
     }
 
     /// Время построек, которые копят свет.

@@ -36,7 +36,8 @@ const RELEASES: Array[String] = ["v0.60.0", "v0.93.4"]
 const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
-	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron"]
+	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
+	"Piano"]
 
 var _world: Node
 var _game: Node
@@ -46,6 +47,7 @@ var _machines: GDScript
 var _items: GDScript
 var _shades: GDScript
 var _hero: Node2D
+var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
 ## Микросекунды, за которые игра прожила открытые миры.
 var _spent := 0
@@ -65,6 +67,7 @@ func _prepare() -> void:
 	_threat = root.get_node("Threat")
 	_world.blind = true
 	_game.bag_limit = true   # рюкзак конечен, как в игре
+	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
 	_tame_shades()
@@ -98,6 +101,7 @@ func _enter() -> void:
 	_game.player = _hero
 	_game.local_player = _hero
 	_game.players = [_hero]
+	_ears.hero = _hero
 
 
 func _run() -> void:
@@ -809,24 +813,33 @@ func _relive() -> Array:
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
 	var life: Array = []
+	_ears.forget()
 	for second in SECONDS:
 		var actions: Array = []
 		for i in 12:
 			actions.append(_act())
 			actions.append(_tend())
+		_ears.take()
+		_world._hiss_from -= 1
 		var trace := PackedInt32Array()
 		var tosses := PackedFloat64Array()
+		var sounds: Array = []
+		var hums: Array = []
 		for frame in 60:
 			var start := Time.get_ticks_usec()
 			var before := current_scene.get_child_count()
 			_frame()
 			_spent += Time.get_ticks_usec() - start
+			sounds.append(_ears.take())
+			hums.append(_ears.hums())
 			trace.append_array(_trace())
 			for e in _fallen(before):
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 		life.append({
 			"actions": actions,
 			"trace": trace,
+			"sounds": sounds,
+			"hums": hums,
 			"tosses": tosses,
 			"clock": "%d %s %s" % [_game.day_number, _bits(_game.time_of_day), _bits(_game.game_time)],
 			"tiles": _world.tiles.duplicate(),
@@ -884,7 +897,9 @@ func _frame() -> void:
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
 	var raid: int = _threat.last_raid_day
 	_threat.last_raid_day = _game.day_number
+	_game.scenario_mode = false   # в сценариях вентиляции в сумерках молчат
 	_threat.tick(FRAME)
+	_game.scenario_mode = true
 	_threat.last_raid_day = raid
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:
@@ -892,6 +907,7 @@ func _frame() -> void:
 	for m in _world.machines.values():
 		if WORKING.has(m.kind):
 			m._process(FRAME)
+	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
 
 
 ## Случайное действие игрока. Постройка — её номер по порядку стройки.

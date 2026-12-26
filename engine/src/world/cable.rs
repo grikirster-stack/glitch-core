@@ -20,6 +20,7 @@ use crate::{
     inventory::Stack,
     math::{floor, move_toward, Vec2},
     sort::sort_custom,
+    sound::{Cue, Sound},
     terrain::WIDTH,
     worldgen::{Cell, World},
 };
@@ -117,15 +118,21 @@ impl Cabin {
         !self.is_moving && self.stop() == Some(pylon)
     }
 
-    fn go(&mut self, goal: Cell) {
+    /// Поехала. Возвращает звук отправления.
+    fn go(&mut self, goal: Cell) -> Cue {
         self.goal = goal;
         (self.is_moving, self.halts) = (true, false);
         self.wait = 0.;
+        self.cue(Sound::GondolaGo, -8., 1.)
     }
 
-    fn stand(&mut self, wait: f64) {
-        self.is_moving = false;
-        self.wait = wait;
+    fn cue(&self, sound: Sound, volume: f32, pitch: f64) -> Cue {
+        Cue {
+            sound,
+            at: Some(self.middle()),
+            volume,
+            pitch: pitch.into(),
+        }
     }
 
     fn read(saved: &Variant) -> Option<Self> {
@@ -229,13 +236,13 @@ impl Line {
         stops.min_by(|a, b| (a - here).abs().total_cmp(&(b - here).abs()))
     }
 
-    /// Шаг гондолы, которая едет.
-    fn drive(&self, cabin: &mut Cabin, space: &Space) {
+    /// Шаг гондолы, которая едет. На остановке звенит колокольчик.
+    fn drive(&self, cabin: &mut Cabin, space: &Space) -> Option<Cue> {
         let goal = self.find(cabin.goal).filter(|_| self.pylons.len() > 1);
         let Some(goal) = goal else {
             // Опору, к которой она ехала, сняли.
             cabin.is_moving = false;
-            return;
+            return None;
         };
         let (here, end) = (self.place(cabin), self.way[goal]);
         let halt = self.halt(here, end, space);
@@ -243,19 +250,21 @@ impl Line {
         let now = move_toward(here, to, CABIN_SPEED * STEP);
         self.put(cabin, now);
         if (now - to).abs() >= 0.01 {
-            return;
+            return None;
         }
+        cabin.is_moving = false;
         cabin.halts = halt.is_some();
         if cabin.halts {
-            cabin.stand(0.);
-            return;
+            cabin.wait = 0.;
+            return Some(cabin.cue(Sound::GondolaBell, -9., 1.15));
         }
         if goal == 0 {
             // Последний шаг мог не дойти на волосок. На другом конце игра его так и оставляет.
             cabin.share = 0.;
         }
         // На конце стоянка дольше: седок успевает выйти.
-        cabin.stand(CABIN_RIDE_WAIT - CABIN_ARRIVE_WAIT);
+        cabin.wait = CABIN_RIDE_WAIT - CABIN_ARRIVE_WAIT;
+        Some(cabin.cue(Sound::GondolaBell, -6., 1.))
     }
 }
 
@@ -390,9 +399,8 @@ impl Cableway {
         self.links.retain(|link| !is_bare(link));
         let hangs = |cabin: &Cabin| cabin.span.0 == pylon || cabin.span.1 == pylon;
         let cabins = core::mem::take(&mut self.cabins).into_iter();
-        let (mut fallen, left): (Vec<_>, Vec<_>) = cabins.partition(hangs);
+        let (fallen, left): (Vec<_>, Vec<_>) = cabins.partition(hangs);
         self.cabins = left;
-        fallen.reverse();
         (ends.len() as u32, fallen)
     }
 
@@ -490,47 +498,56 @@ impl Cableway {
         Some(self.cabins.remove(i))
     }
 
-    /// Отправить гондолу к опоре.
-    pub(super) fn call(&mut self, id: i64, pylon: Cell) {
+    /// Отправить гондолу к опоре. Возвращает звук отправления.
+    pub(super) fn call(&mut self, id: i64, pylon: Cell) -> Option<Cue> {
         let mut cabins = self.cabins.iter_mut();
-        if let Some(cabin) = cabins.find(|cabin| cabin.id == id) {
-            cabin.go(pylon);
-        }
+        let cabin = cabins.find(|cabin| cabin.id == id)?;
+        Some(cabin.go(pylon))
     }
 
-    /// Гондола под лучом ходит сама, без него — только с седоком. `lit` — опоры, в которые
-    /// светит луч.
-    pub(super) fn step(&mut self, space: &Space, lit: &[Cell], rider: Option<i64>) {
+    /// Шаг всех гондол и то, что слышно. `lit` — опоры, в которые светит луч.
+    pub(super) fn step(&mut self, space: &Space, lit: &[Cell], rider: Option<i64>) -> Vec<Cue> {
         let mut cabins = core::mem::take(&mut self.cabins);
-        for cabin in &mut cabins {
-            let line = self.line(cabin.span.0);
-            if cabin.is_moving {
-                line.drive(cabin, space);
-                continue;
-            }
-            cabin.wait += STEP;
-            if cabin.halts {
-                if cabin.wait >= CABIN_HALT_WAIT {
-                    cabin.go(cabin.goal);
-                }
-                continue;
-            }
-            let is_auto = line.pylons.iter().any(|pylon| lit.contains(pylon));
-            let need = if is_auto {
-                CABIN_AUTO_WAIT
-            } else {
-                CABIN_RIDE_WAIT
-            };
-            if !is_auto && rider != Some(cabin.id) {
-                cabin.wait = 0.;
-            } else if cabin.wait >= need && line.pylons.len() > 1 {
-                // К дальнему концу.
-                let last = line.pylons.len() - 1;
-                let is_far = line.place(cabin) > line.way[last] * 0.5;
-                cabin.go(line.pylons[if is_far { 0 } else { last }]);
-            }
-        }
+        let heard = cabins.iter_mut();
+        let heard = heard.filter_map(|cabin| self.run(cabin, space, lit, rider));
+        let heard = heard.collect();
         self.cabins = cabins;
+        heard
+    }
+
+    /// Гондола под лучом ходит сама, без него — только с седоком.
+    fn run(
+        &self,
+        cabin: &mut Cabin,
+        space: &Space,
+        lit: &[Cell],
+        rider: Option<i64>,
+    ) -> Option<Cue> {
+        let line = self.line(cabin.span.0);
+        if cabin.is_moving {
+            return line.drive(cabin, space);
+        }
+        cabin.wait += STEP;
+        if cabin.halts {
+            return (cabin.wait >= CABIN_HALT_WAIT).then(|| cabin.go(cabin.goal));
+        }
+        let is_auto = line.pylons.iter().any(|pylon| lit.contains(pylon));
+        if !is_auto && rider != Some(cabin.id) {
+            cabin.wait = 0.;
+            return None;
+        }
+        let need = if is_auto {
+            CABIN_AUTO_WAIT
+        } else {
+            CABIN_RIDE_WAIT
+        };
+        if cabin.wait < need || line.pylons.len() < 2 {
+            return None;
+        }
+        // К дальнему концу.
+        let last = line.pylons.len() - 1;
+        let is_far = line.place(cabin) > line.way[last] * 0.5;
+        Some(cabin.go(line.pylons[if is_far { 0 } else { last }]))
     }
 
     /// Светит ли луч хоть в одну опору её линии.

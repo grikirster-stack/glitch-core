@@ -79,6 +79,10 @@ pub enum Event {
         cell: Cell,
         tile: Tile,
     },
+    /// С клетки сняли фон.
+    Stripped {
+        cell: Cell,
+    },
     Dropped {
         stack: Stack,
         at: Vec2,
@@ -95,6 +99,10 @@ pub enum Event {
     },
     /// Под курсором постройка, которая крутится. Вещь в лапе тогда ни при чём.
     Turned {
+        cell: Cell,
+    },
+    /// Кнопку на ней ещё держат: крутиться она больше не станет, но щёлкает.
+    Clicked {
         cell: Cell,
     },
     Refused {
@@ -280,9 +288,11 @@ impl Paws {
             self.pause = PLACE_GAP;
             if (land.turns)(cell.0, cell.1) {
                 // Одно нажатие — один поворот.
-                if fresh {
-                    self.events.push(Event::Turned { cell });
-                }
+                self.events.push(if fresh {
+                    Event::Turned { cell }
+                } else {
+                    Event::Clicked { cell }
+                });
                 return;
             }
             match self.apply(land, hero, bag, traits, cell, fresh) {
@@ -400,6 +410,7 @@ impl Paws {
             3 => Item::BARK_HOLLOW,
             _ => Item::SHEATH,
         };
+        self.events.push(Event::Stripped { cell });
         self.drop(item, center(cell));
     }
 

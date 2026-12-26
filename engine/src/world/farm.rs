@@ -1,5 +1,5 @@
-//! Постройки хозяйства, которые работают сами: грядка, пресс, дождевая бочка, раздатчик,
-//! салютница и сирена. Правила — их скрипты в scripts/machines, цветок света — в [`flower`].
+//! Постройки, которые работают сами: грядка, пресс, дождевая бочка, раздатчик, салютница, сирена
+//! и мяу-пианино. Правила — их скрипты в scripts/machines, цветок света — в [`flower`].
 
 pub(super) mod flower;
 
@@ -18,7 +18,8 @@ use crate::{
     },
     godot::Variant,
     inventory::Stack,
-    math::{floor, Vec2},
+    math::{floor, pow, Vec2},
+    sound::Sound,
     terrain::Biome,
     worldgen::Cell,
 };
@@ -29,6 +30,8 @@ const WAIT_PERIOD: f64 = 0.5;
 /// Где раздатчик ищет то, что уже бросил: столько клеток вперёд и столько вбок.
 const WAIT_AHEAD: i32 = 4;
 const WAIT_ASIDE: i32 = 2;
+/// Ноты пианино в полутонах: от «до» до «до».
+const NOTES: [f64; 8] = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0];
 
 /// Что постройка сделала сама, без игрока. Слова, звук и искры — дело клиента.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -118,12 +121,29 @@ pub struct Launcher {
     was_lit: bool,
 }
 
+/// Пианино: луч зажёгся — на ближайшем такте логики котик мяукает своей нотой.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Piano {
+    /// Вспышка клавиши, 1 → 0.
+    pub flash: f64,
+    was_lit: bool,
+}
+
 /// Сирена копит заряд под лучом, полный гонит теней.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Siren {
     pub charge: f64,
     pub charging: bool,
     blasts: i64,
+}
+
+impl Piano {
+    pub(super) fn read(saved: &Variant) -> Self {
+        Self {
+            flash: 0.0,
+            was_lit: was_lit(saved),
+        }
+    }
 }
 
 /// Неотрицательное число из файла.
@@ -367,13 +387,16 @@ impl GameWorld {
                 launcher.rest = (launcher.rest - STEP).max(0.0);
                 if lit && !launcher.was_lit && launcher.rest <= 0.0 {
                     launcher.rest = LAUNCHER_COOLDOWN;
-                    self.events.push(FarmEvent::Salute(self.buildings[i].cell));
+                    let cell = self.buildings[i].cell;
+                    self.events.push(FarmEvent::Salute(cell));
+                    self.hear_at(cell, Sound::FireworkWhoosh, -6.0, 0.9..=1.1);
                 }
                 launcher.was_lit = lit;
             }
             Work::Siren(siren) if siren.charging => {
                 siren.charge = (siren.charge + STEP).min(SIREN_RECHARGE);
             }
+            Work::Piano(piano) => piano.flash = (piano.flash - STEP * 3.0).max(0.0),
             _ => {}
         }
     }
@@ -551,12 +574,19 @@ impl GameWorld {
             dispenser.last = Some(self.toss_ahead(cell, dir, item));
             dispenser.waits = None;
             (dispenser.empty, dispenser.locked) = (false, false);
+            self.hear_at(cell, Sound::Craft, -8.0, 1.3);
             return;
         }
         dispenser.waits = waits;
         dispenser.wait = WAIT_PERIOD;
         dispenser.empty = waits.is_none();
         dispenser.locked = waits.is_none() && refused;
+        let (volume, pitch) = if dispenser.empty {
+            (-14.0, 0.6)
+        } else {
+            (-18.0, 0.9)
+        };
+        self.hear_at(cell, Sound::Power, volume, pitch);
     }
 
     /// Бросить вещь носиком вперёд. Возвращает её номер.
@@ -615,6 +645,7 @@ impl GameWorld {
             Work::Barrel(barrel) if barrel.buckets() > 0 && self.bag.remove(Item::BUCKET, 1) => {
                 barrel.water -= 1.0;
                 self.hand_over(Stack::new(Item::BUCKET_WATER, 1));
+                self.hear_at(cell, Sound::Pickup, -10.0, 0.8);
                 Reply::Switched(cell)
             }
             _ => Reply::Status(cell),
@@ -635,14 +666,40 @@ impl GameWorld {
         let at = center((cell.x, cell.y));
         self.scare(at, SIREN_RADIUS_TILES * TILE, SIREN_TIME);
         self.omens.push(Omen::Blare { at });
+        self.hear_at(cell, Sound::Siren, -4.0, 1.0);
         Reply::Switched(cell)
+    }
+
+    /// Такт логики: луч, который зажёгся с прошлого такта, играет ноту.
+    pub(super) fn strike_pianos(&mut self) {
+        for i in 0..self.buildings.len() {
+            let Work::Piano(piano) = &mut self.buildings[i].work else {
+                continue;
+            };
+            let device = self.beams.placed()[i].device;
+            let lit = matches!(device, Device::Gate { passed, .. } if passed.last != 0);
+            if !core::mem::replace(&mut piano.was_lit, lit) && lit {
+                self.play_note(i);
+            }
+        }
+    }
+
+    pub(super) fn play_note(&mut self, i: usize) {
+        let building = &mut self.buildings[i];
+        if let Work::Piano(piano) = &mut building.work {
+            piano.flash = 1.0;
+        }
+        let cell = building.cell;
+        let note = usize::from(self.beams.placed()[i].dir) % NOTES.len();
+        self.hear_at(cell, Sound::CatMeow, -4.0, pow(2.0, NOTES[note] / 12.0));
     }
 
     /// Повязать на раздатчик цветок из лапы, а если он там уже есть — снять.
     pub(super) fn tie_flower(&mut self, i: usize) -> Reply {
         let building = &mut self.buildings[i];
+        let cell = building.cell;
         let Work::Dispenser(dispenser) = &mut building.work else {
-            return Reply::Foreign(building.cell);
+            return Reply::Foreign(cell);
         };
         dispenser.gift = !dispenser.gift;
         dispenser.flash = 1.0;
@@ -652,6 +709,7 @@ impl GameWorld {
         } else {
             self.hand_over(Stack::new(Item::FLOWER, 1));
         }
+        self.hear_at(cell, Sound::Place, -10.0, 1.3);
         Reply::Tied(gift)
     }
 

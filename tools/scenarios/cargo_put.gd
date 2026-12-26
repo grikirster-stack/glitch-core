@@ -120,13 +120,16 @@ func _fits() -> void:
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
 		var b: Array = _button()
-		var w: float = font.get_string_size(String(b[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"] + 2).x
 		var rows: float = font.get_multiline_string_size(String(b[1]), HORIZONTAL_ALIGNMENT_LEFT, width,
 				UI.FONT["small"]).y / font.get_height(UI.FONT["small"])
-		if w > width - 8.0 or rows > 4.1:
-			wide.append("%s: «%s» %.0f px, строк %.0f" % [lang, b[0], w, rows])
+		if rows > 4.1:
+			wide.append("%s: «%s», строк %.0f" % [lang, b[1], rows])
+		for caption: String in [String(b[0]), Tr.s("ПОСТРОИТЬ КОТОЛЁТ!"), Tr.s("ЗАГРУЗИТЬ КОТОЛЁТ!"), Tr.s("ГРУЗ В ТРЮМЕ")]:
+			var w: float = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, StoragePanel.caption_size(font, caption, width)).x
+			if w > width - 8.0:
+				wide.append("%s: «%s» %.0f px" % [lang, caption, w])
 	Tr.set_language(language, false)
-	ok("надпись помещается на кнопку (%.0f px) на всех языках" % width, wide.is_empty(), " | ".join(wide))
+	ok("надписи помещаются на кнопку (%.0f px) на всех языках" % width, wide.is_empty(), " | ".join(wide))
 
 
 func _full_chest() -> void:

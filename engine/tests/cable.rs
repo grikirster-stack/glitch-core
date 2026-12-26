@@ -130,6 +130,15 @@ fn rider_goes_to_the_far_end_and_steps_out() {
 }
 
 #[test]
+fn key_at_the_pylon_seats_from_two_steps_away() {
+    let (mut world, near, _) = line();
+    stand(&mut world, near.x + 2);
+    let away = cabin(&world).seat().distance_to(world.hero.position);
+    assert!((30. ..40.).contains(&away), "до гондолы {away}");
+    assert_eq!(use_at(&mut world, near), Some(Lift::Boarded));
+}
+
+#[test]
 fn leap_leaves_the_moving_cabin() {
     let (mut world, near, _) = line();
     use_at(&mut world, near);

@@ -170,8 +170,8 @@ mod tests {
             (resort.x + 6, resort.floor - 1)
         });
         scene.settle();
-        let foot = scene.world.land.cables[0].0;
-        let hook = station(foot).offset(0., -44.);
+        let (from, _) = scene.world.cable.ropes().next().unwrap();
+        let hook = station(from).offset(0., -44.);
         let starts = |draw: &Draw| matches!(draw, Draw::Line { from, .. } if *from == hook);
         assert!(scene.sketch.list.iter().any(starts));
     }

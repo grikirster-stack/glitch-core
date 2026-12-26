@@ -1,4 +1,6 @@
-//! Win32/GDI — единственное место с системными вызовами настольного клиента.
+//! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
+mod speakers;
+
 use super::{App, Client, View, HEIGHT, WIDTH};
 use mur_episode::SECOND;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
@@ -317,6 +319,7 @@ pub fn run(file: Option<PathBuf>) -> io::Result<()> {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         app.receive(&std::fs::read(&path)?, &name);
     }
+    speakers::start(app.speaker());
     let mut client = Client { app, last: None };
     window(&mut client, false)
 }

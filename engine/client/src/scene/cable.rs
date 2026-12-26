@@ -82,3 +82,66 @@ impl Scene {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{super::Press, *};
+    use crate::{worlds, Action};
+    use mur_glitch_core::{
+        body::cell_of, canvas::Draw, cat::Look, godot::ConfigFile, profile::Profile,
+        terrain::Biome, world::GameWorld,
+    };
+    use std::rc::Rc;
+
+    /// Котик стоит у гондолы на площади Города котиков.
+    fn beside_the_cabin() -> Scene {
+        let player = worlds::player(&Profile::read(&ConfigFile::default()));
+        let world = GameWorld::new(31337, Biome::City, player);
+        let place = cell_of(world.cable.cabins[0].seat());
+        let gallery = Rc::new(super::super::Gallery::new());
+        Scene::new(gallery, world, Look(0), Some(place))
+    }
+
+    fn plate(scene: &Scene) -> String {
+        scene.plate_words().unwrap().0.join("\n")
+    }
+
+    #[test]
+    fn plate_leads_into_the_cabin_and_out_of_it() {
+        let mut scene = beside_the_cabin();
+        assert_eq!(plate(&scene), "Гондола. E - сесть");
+        let press = |scene: &mut Scene, key: Action| {
+            scene.step(|action| action == key, Press::default());
+            let ride = scene.world.hero.ride;
+            scene.step(|_| false, Press::default());
+            ride
+        };
+        assert!(press(&mut scene, Action::Use).is_some());
+        assert_eq!(plate(&scene), "E - выйти, пробел - выпрыгнуть");
+        assert_eq!(scene.notice.0, "Едет до конца каната, встаёт у площадок");
+        assert_eq!(press(&mut scene, Action::Use), None);
+        press(&mut scene, Action::Use);
+        while !scene.world.cable.cabins[0].is_moving {
+            scene.step(|_| false, Press::default());
+        }
+        assert_eq!(plate(&scene), "Гондола едет. Пробел - выпрыгнуть");
+        assert!(press(&mut scene, Action::Use).is_some(), "на ходу не выйти");
+        assert_eq!(scene.notice.0, "Гондола едет, выйти можно у опоры");
+        assert_eq!(press(&mut scene, Action::Jump), None);
+    }
+
+    #[test]
+    fn rider_is_inside_and_not_in_front() {
+        let mut scene = beside_the_cabin();
+        scene.step(|action| action == Action::Use, Press::default());
+        scene.settle();
+        // Жёлтая табличка на дверце — на груди у котика.
+        let badge = scene.world.cable.cabins[0].floor().offset(0., -7.);
+        let covers = |draw: &&Draw| match draw {
+            Draw::Rect(rect, _) => rect.contains(badge.x, badge.y),
+            _ => false,
+        };
+        let top = scene.sketch.list.iter().rfind(covers).unwrap();
+        assert_eq!(top.bounds(), Rect::new(badge.x - 3., badge.y - 1., 6., 2.));
+    }
+}

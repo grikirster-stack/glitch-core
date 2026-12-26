@@ -3,12 +3,14 @@
 #[cfg(target_os = "android")]
 mod android;
 mod atlas;
+pub mod audio;
 mod render;
 mod scene;
 mod text;
 mod worlds;
 
 use atlas::Page;
+use audio::{Speaker, Voice};
 use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
@@ -101,6 +103,7 @@ pub struct App {
     /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
     profile: Profile,
+    voice: Voice,
     /// Рецепты, которые открыли, пока программа запущена: в чужой профиль их не пишем.
     book: Book,
     /// Мир, открытый с карты атласа.
@@ -148,6 +151,7 @@ impl App {
             saves: None,
             own: Vec::new(),
             profile: Profile::read(&ConfigFile::default()),
+            voice: Voice::default(),
             book: Book::default(),
             scene: None,
             file: PathBuf::new(),
@@ -172,6 +176,11 @@ impl App {
             saves: Some(folder),
             ..self
         }
+    }
+
+    /// Динамики для этой игры. Без них она молчит.
+    pub fn speaker(&mut self) -> Speaker {
+        self.voice.speaker()
     }
 
     pub fn world(&self) -> &World {
@@ -252,6 +261,7 @@ impl App {
         self.leaving = false;
         world.sower = worlds::sower(&self.profile);
         world.book = Book(self.profile.book.0 | self.book.0);
+        self.voice.set_level(self.profile.sound);
         world.tires = self.profile.fatigue;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
@@ -269,6 +279,7 @@ impl App {
         }
         if let Some(scene) = self.scene.take() {
             self.book = scene.world().book;
+            self.voice.hum(Vec::new());
         }
         self.change_screen();
         if self.file.exists() {
@@ -565,6 +576,9 @@ impl App {
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
             }
             scene.settle();
+            self.voice.listen(scene.middle(), WIDTH as f64);
+            self.voice.hum(scene.world().ear.hums());
+            scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let dawned = scene.dawned();
             self.scene = Some(scene);
             if dawned && self.store().is_err() {

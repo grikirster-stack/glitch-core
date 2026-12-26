@@ -2,6 +2,8 @@
 //! из них вышло, Rust считает сам.
 #[path = "common/world.rs"]
 mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
 
 use look::{compare_save, player, tree};
 use mur_glitch_core::{
@@ -26,6 +28,7 @@ fn main() {
     let worlds = dump.list("worlds");
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
     let (mut failures, mut steps) = (0, 0);
+    let mut heard = sounds::Heard::default();
     for (number, case) in worlds.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -47,6 +50,12 @@ fn main() {
             }
             if let Some(notice) = notice {
                 *done.entry(kind(notice)).or_insert(0) += 1;
+            }
+            let cue = notice.and_then(Notice::cue);
+            let noise = sounds::rows(step.get("sounds").unwrap());
+            if let Some(noise) = heard.compare(cue.as_slice(), noise) {
+                failures += 1;
+                eprintln!("Мир {number}, нажатие {count}, {noise}: {}", brief(act));
             }
             let parts = look(&mut world, &book, step, act, notice);
             for (part, rust) in parts {
@@ -71,6 +80,7 @@ fn main() {
     }
     assert_eq!(failures, 0, "Количество расхождений");
     println!("Godot и Rust переложили вещи одинаково, нажатий {steps}. {done:?}");
+    println!("Звуков {}: {:?}", heard.total(), heard.counts());
 }
 
 fn brief(value: &Variant) -> String {

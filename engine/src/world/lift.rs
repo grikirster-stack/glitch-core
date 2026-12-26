@@ -10,6 +10,7 @@ use crate::{
     inventory::Stack,
     math::round,
     paws::REACH,
+    sound::Sound,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -90,7 +91,8 @@ impl GameWorld {
             catalog: &self.catalog,
             tiles: self.cells.tiles(),
         };
-        self.cable.step(&space, &lit, rider);
+        let heard = self.cable.step(&space, &lit, rider);
+        self.ear.cues.extend(heard);
     }
 
     /// E в гондоле — выйти, рядом с ней — сесть. `true` — котик едет, и лапы у него заняты.
@@ -101,12 +103,12 @@ impl GameWorld {
                 self.alight();
             } else if let Some(cabin) = self.cabin_to_board(aim) {
                 let (id, seat) = (cabin.id, cabin.seat());
-                self.lift = Some(if cabin.is_moving {
-                    Lift::Moving
+                if cabin.is_moving {
+                    self.lift = Some(Lift::Moving);
                 } else {
                     self.hero.board(id, seat);
-                    Lift::Boarded
-                });
+                    self.sit_down();
+                }
                 self.key.spend();
             }
         }
@@ -116,6 +118,12 @@ impl GameWorld {
             self.paws.release();
         }
         rides
+    }
+
+    /// Котик оказался в гондоле.
+    pub(super) fn sit_down(&mut self) {
+        self.lift = Some(Lift::Boarded);
+        self.hear(Sound::Place, -12.0, 1.4);
     }
 
     /// Гондола рядом с котиком или у опоры, которой досталась бы E.
@@ -152,6 +160,11 @@ impl GameWorld {
         } else {
             self.call(pylon)
         };
+        match self.lift {
+            Some(Lift::Called | Lift::Empty) => self.hear_at(pylon, Sound::Power, -12.0, 1.2),
+            Some(Lift::Roped(..)) => self.hear_at(pylon, Sound::Place, -8.0, 0.8),
+            _ => {}
+        }
     }
 
     fn call(&mut self, pylon: Cell) -> Option<Lift> {
@@ -166,7 +179,8 @@ impl GameWorld {
             return None;
         }
         let id = cabin.id;
-        self.cable.call(id, pylon);
+        let heard = self.cable.call(id, pylon);
+        self.ear.cues.extend(heard);
         Some(Lift::Called)
     }
 
@@ -238,6 +252,7 @@ impl GameWorld {
             Some(pylon) if !self.cable.hang(pylon) => Lift::Taken,
             Some(_) => {
                 self.bag.spend_held();
+                self.hear(Sound::PlaceMachine, -8.0, 1.2);
                 Lift::Hung
             }
         });
@@ -248,10 +263,12 @@ impl GameWorld {
         let id = self.cable.cabin_near(center((cell.x, cell.y)), 0.)?.id;
         let cabin = self.cable.take(id)?;
         self.unload(&cabin, false);
+        let dropped = !self.hand_over(Stack::new(Item::GONDOLA, 1));
+        self.hear(Sound::Pickup, -10.0, 1.1);
         Some(Taken {
             item: Item::GONDOLA,
             lens: false,
-            dropped: !self.hand_over(Stack::new(Item::GONDOLA, 1)),
+            dropped,
         })
     }
 }

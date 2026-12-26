@@ -11,6 +11,7 @@ use crate::{
     },
     godot::Variant,
     inventory::Stack,
+    sound::Sound,
     terrain::Biome,
     worldgen::Cell,
 };
@@ -177,6 +178,7 @@ impl GameWorld {
                 return Reply::Status(cell);
             };
             self.hand_over(Stack::new(gift, 1));
+            self.hear_at(cell, Sound::Pickup, -10.0, 1.1);
             return Reply::Returned(gift);
         } else if !fits {
             return Reply::Unfit(cell);
@@ -184,12 +186,17 @@ impl GameWorld {
             return Reply::Repeated(cell);
         }
         cauldron.pot.push(held.item);
-        if cauldron.pot.len() >= GIFTS {
+        let boils = cauldron.pot.len() >= GIFTS;
+        if boils {
             cauldron.job = Some(0.0);
             (cauldron.own, cauldron.book) = (true, self.book);
             building.progress = 0.0;
         }
         self.spend(1);
+        self.hear_at(cell, Sound::Place, -8.0, 0.75);
+        if boils {
+            self.hear_at(cell, Sound::Craft, -10.0, 0.7);
+        }
         Reply::Loaded(cell)
     }
 
@@ -240,6 +247,11 @@ impl GameWorld {
             ..Cauldron::default()
         };
         let first = land == Some(here) && !self.secret.known;
+        if land.is_some() {
+            self.hear_at(cell, Sound::Fanfare, -8.0, 1.2);
+        } else {
+            self.hear_at(cell, Sound::Break, -8.0, 0.6);
+        }
         if let Some(land) = land {
             let mut potion = Stack::new(brew::potion(land), 1);
             if own {

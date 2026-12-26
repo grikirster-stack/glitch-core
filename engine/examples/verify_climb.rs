@@ -1,11 +1,14 @@
 //! Повтор лазанья настоящего героя из tools/climb_reference.gd: лианы, карнизы и крыши девяти
-//! миров. Каждый кадр сравниваются положение, скорость, здоровье и за что держатся лапы.
+//! миров. Каждый кадр сравниваются положение, скорость, здоровье, за что держатся лапы и что слышно.
+#[path = "common/sounds.rs"]
+mod sounds;
+
 use mur_glitch_core::{
     hero::{Hero, Keys, Nap, Traits},
     math::Vec2,
     skills::Skills,
     terrain::Biome,
-    world::{GameWorld, Player},
+    world::{Ear, GameWorld, Player},
 };
 
 struct Input<'a>(&'a [u8]);
@@ -123,6 +126,7 @@ fn main() {
     let [worlds, starts, ticks] = std::array::from_fn(|_| input.u16());
     let (mut lost, mut frames) = (0, 0);
     let mut held = [0; 5];
+    let mut heard = sounds::Heard::default();
     for _ in 0..worlds {
         let world = world(&mut input);
         for start in 0..starts {
@@ -131,6 +135,7 @@ fn main() {
                 ..Traits::default()
             };
             let mut hero = Hero::new(input.vector());
+            let mut ear = Ear::default();
             let mut is_lost = false;
             for tick in 0..ticks {
                 let bits = input.u8();
@@ -151,7 +156,11 @@ fn main() {
                 }
                 let before = hero;
                 let expected = Look::read(&mut input);
+                let numbers: Vec<_> = (0..input.u8()).map(|_| input.f64()).collect();
                 hero.step(&world.space(), &world, &traits, keys, 1. / 60.);
+                ear.cues.clear();
+                ear.follow(&hero, keys.sprint);
+                let noise = heard.compare(&ear.cues, numbers.as_chunks().0);
                 let actual = Look::of(&hero);
                 frames += 1;
                 let marks = [
@@ -164,14 +173,15 @@ fn main() {
                 for (count, is_held) in held.iter_mut().zip(marks) {
                     *count += u32::from(is_held);
                 }
-                if actual != expected && !is_lost {
+                if (actual != expected || noise.is_some()) && !is_lost {
                     is_lost = true;
                     lost += 1;
                     if lost <= 6 {
                         let place = (world.land.biome.id(), world.land.seed);
                         eprintln!(
-                            "{place:?}, выход {start}, кадр {tick}, {keys:?}\n  было {:?}\n  Godot {expected:?}\n  Rust  {actual:?}",
-                            Look::of(&before)
+                            "{place:?}, выход {start}, кадр {tick}, {keys:?}\n  было {:?}\n  Godot {expected:?}\n  Rust  {actual:?}\n  {}",
+                            Look::of(&before),
+                            noise.unwrap_or_default()
                         );
                     }
                 }
@@ -182,6 +192,7 @@ fn main() {
     let [liana, ledge, slope, drops, asleep] = held;
     println!("Кадров {frames}: на лиане {liana}, на уступах {ledge}, из них на скатах {slope}, спал {asleep}");
     println!("Спрыгивал с уступов {drops} раз");
+    println!("Звуков {}: {:?}", heard.total(), heard.counts());
     println!("Разошлись выходов: {lost} из {}", worlds * starts);
     assert_eq!(lost, 0);
 }

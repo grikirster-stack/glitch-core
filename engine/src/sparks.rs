@@ -302,10 +302,8 @@ impl Sparks {
             self.chip(cell, PATCH);
         }
         self.drill(world);
-        let sealed = |cell: &Cell| world.grates.iter().any(|(grate, _)| grate == cell);
-        let open = world.land.vents.iter().copied();
-        let open = open.filter(|cell| !sealed(cell));
-        self.smoke(world.clock.is_dusk().then_some(open), view, STEP);
+        let dusk = world.clock.is_dusk() && world.danger() > 0.;
+        self.smoke(dusk.then(|| world.open_vents()), view, STEP);
         self.advance(STEP);
     }
 
