@@ -2169,11 +2169,6 @@ msgstr "Komet"
 msgid "Компот"
 msgstr "Selai"
 
-#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#: scripts/autoload/lore.gd
-msgid "Конфетка"
-msgstr "Lolipop"
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Копать тяжело — съешь вишню. Совсем тяжело — ложись спать: сонный котик копает медленно."
@@ -2283,6 +2278,11 @@ msgstr "Sinar bisa berkedip seperti senter: dua pendek, satu panjang. Artinya: �
 #: scripts/autoload/lore.gd
 msgid "Лучшее место для ядра — в {n} {#шаге|шагах|шагах} от точки {место}, там, где кристаллы звенят громче всего."
 msgstr "Tempat terbaik untuk inti ada {n} langkah dari {место}, di mana kristal berdenting paling keras."
+
+#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Малинка"
+msgstr "Frambos"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -11698,12 +11698,12 @@ msgid "[E] — другой мир (сейчас — «%s»)"
 msgstr "[E] — dunia lain (sekarang “%s”)"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "[E] — карта миров: куда летим"
-msgstr "[E] — peta dunia: ke mana kita terbang"
+msgid "[E] — карта Мурры: куда летим"
+msgstr "[E] — peta Murra: ke mana kita terbang"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "[E] — карта миров: куда летим (сейчас — «%s»)"
-msgstr "[E] — peta dunia: ke mana kita terbang (sekarang “%s”)"
+msgid "[E] — карта Мурры: куда летим (сейчас — «%s»)"
+msgstr "[E] — peta Murra: ke mana kita terbang (sekarang “%s”)"
 
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — красная кнопка: летим в «%s»!"
@@ -23471,20 +23471,36 @@ msgid "✓ в трюме"
 msgstr "✓ di palka"
 
 #: scripts/ui/telescope_view.gd
-msgid "A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть"
-msgstr "A/D atau ◀ ▶ — lihat dunia   Spasi — terbang ke sana   E — tutup"
+msgid "A/D или ◀ ▶ — смотреть края   Пробел — летим туда   E — закрыть"
+msgstr "A/D atau ◀ ▶ — lihat negeri   Spasi — terbang ke sana   E — tutup"
 
 #: scripts/ui/telescope_view.gd
-msgid "Бип! Выбери мир."
-msgstr "Bip! Pilih dunia."
+msgid "Бип! Внутри планеты огонёк: две короткие, одна длинная."
+msgstr "Bip! Ada cahaya di dalam planet: dua pendek, satu panjang."
+
+#: scripts/ui/telescope_view.gd
+msgid "Бип! Выбери край."
+msgstr "Bip! Pilih negeri."
 
 #: scripts/ui/telescope_view.gd
 msgid "Бип! Лететь пока некуда: %s"
 msgstr "Bip! Belum ada tujuan: %s"
 
 #: scripts/ui/telescope_view.gd
+msgid "Бип! Планета дышит. Проверил дважды: дышит."
+msgstr "Bip! Planetnya bernapas. Sudah kuperiksa dua kali: bernapas."
+
+#: scripts/ui/telescope_view.gd
+msgid "Бип! У планеты ушки и хвост. Я не сломан: это кошка!"
+msgstr "Bip! Planetnya punya telinga dan ekor. Aku tidak rusak: itu kucing!"
+
+#: scripts/ui/telescope_view.gd
 msgid "Бортовой компьютер:"
 msgstr "Komputer kabin:"
+
+#: scripts/ui/telescope_view.gd
+msgid "Видишь огонёк в серединке? Две короткие, одна длинная…"
+msgstr "Lihat cahaya di tengah? Dua pendek, satu panjang…"
 
 #: scripts/ui/telescope_view.gd
 msgid "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
@@ -23503,23 +23519,23 @@ msgid "Груз собран! Беги к доске склада — строй
 msgstr "Muatan terkumpul! Lari ke papan gudang — bangun kucingkopter!"
 
 #: scripts/ui/telescope_view.gd
-msgid "Далёкий мир"
-msgstr "Dunia jauh"
+msgid "Далёкий край"
+msgstr "Negeri jauh"
 
 #: scripts/ui/telescope_view.gd
-msgid "Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!"
-msgstr "Siang hari hanya dunia yang terlihat. Datanglah malam — mungkin ada bintang jatuh dan permohonanmu terkabul!"
+msgid "Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!"
+msgstr "Siang hari hanya Murra yang terlihat. Datanglah malam — mungkin ada bintang jatuh dan permohonanmu terkabul!"
 
 #: scripts/ui/telescope_view.gd
-msgid "Его ещё не разглядеть — сначала открой ближние миры"
-msgstr "Belum terlihat — buka dulu dunia yang lebih dekat"
+msgid "Его ещё не разглядеть — сначала открой ближние края"
+msgstr "Belum terlihat — buka dulu negeri yang lebih dekat"
 
 #: scripts/ui/telescope_view.gd
 msgid "Звёздочка:"
 msgstr "Bintang Kecil:"
 
 #: scripts/ui/telescope_view.gd
-msgid "Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!"
+msgid "Котолёт полетит в «%s», если собрать груз. Поставь доску склада и сундуки рядом!"
 msgstr "Kucingkopter bisa sampai ke “%s” kalau muatannya terkumpul. Pasang papan gudang dan peti di dekatnya!"
 
 #: scripts/ui/telescope_view.gd
@@ -23543,12 +23559,16 @@ msgid "ЛЕТИМ ТУДА!"
 msgstr "TERBANG KE SANA!"
 
 #: scripts/ui/telescope_view.gd
+msgid "Мур! Смотри: Мурра дышит. Вверх-вниз, вверх-вниз…"
+msgstr "Mrr! Lihat: Murra bernapas. Naik-turun, naik-turun…"
+
+#: scripts/ui/telescope_view.gd
 msgid "Мы здесь — %s"
 msgstr "Kita di sini — %s"
 
 #: scripts/ui/telescope_view.gd
-msgid "Новый мир откроется, когда поможешь котикам: заданий %d из %d."
-msgstr "Dunia baru terbuka saat kamu membantu kucing-kucing: tugas %d dari %d."
+msgid "Новый край откроется, когда поможешь котикам: заданий %d из %d."
+msgstr "Negeri baru terbuka saat kamu membantu kucing-kucing: tugas %d dari %d."
 
 #: scripts/ui/telescope_view.gd
 msgid "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
@@ -23575,8 +23595,8 @@ msgid "Там %s. Закрыт: %s"
 msgstr "Di sana ada %s. Tertutup: %s"
 
 #: scripts/ui/telescope_view.gd
-msgid "Тап по планете или ◀ ▶ — смотреть миры   × — закрыть"
-msgstr "Ketuk planet atau ◀ ▶ — lihat dunia   × — tutup"
+msgid "Тап по краю или ◀ ▶ — смотреть края   × — закрыть"
+msgstr "Ketuk negeri atau ◀ ▶ — lihat negeri   × — tutup"
 
 #: scripts/ui/telescope_view.gd
 #: scripts/world/voyage.gd
@@ -23588,12 +23608,16 @@ msgid "Уже были: %s. Обратно — за четверть груза"
 msgstr "Sudah dikunjungi: %s. Kembali ke sana — seperempat muatan"
 
 #: scripts/ui/telescope_view.gd
+msgid "Ушки… хвостик… Мурра — кошка! Спит клубком. Тс-с!"
+msgstr "Telinga… ekor… Murra itu kucing! Tidur meringkuk. Sst!"
+
+#: scripts/ui/telescope_view.gd
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Server ini hanya punya satu negeri. Kucingkopter akan keliling planet kalau muatannya terkumpul: pasang papan gudang dan peti di dekatnya!"
 
 #: scripts/ui/telescope_view.gd
-msgid "◀ ▶ — смотреть миры   A — летим туда   B — закрыть"
-msgstr "◀ ▶ — lihat dunia   A — terbang ke sana   B — tutup"
+msgid "◀ ▶ — смотреть края   A — летим туда   B — закрыть"
+msgstr "◀ ▶ — lihat negeri   A — terbang ke sana   B — tutup"
 
 #: scripts/ui/touch_controls.gd
 msgid "«{меню}» → «{навыки}»"
@@ -27952,8 +27976,8 @@ msgid "Лютик! Спасибо тебе. Больше за бабочками
 msgstr "Kuncup! Terima kasih. Tak ada lagi mengejar kupu-kupu!"
 
 #: scripts/world/village.gd
-msgid "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!"
-msgstr "Mrr! Lewat teleskopku terlihat dunia-dunia tujuan kucingkopter. Mampirlah ke observatoriumku!"
+msgid "Мур! В мой телескоп видно всю Мурру и края, куда летает котолёт. Загляни ко мне в обсерваторию!"
+msgstr "Mrr! Lewat teleskopku terlihat seluruh Murra dan negeri-negeri tujuan kucingkopter. Mampirlah ke observatoriumku!"
 
 #: scripts/world/village.gd
 msgid "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"
