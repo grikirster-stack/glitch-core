@@ -289,6 +289,9 @@ impl Scene {
                 reply,
                 Reply::Switched(_)
                     | Reply::Loaded(_)
+                    | Reply::Collected(_)
+                    | Reply::Plucked(..)
+                    | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )

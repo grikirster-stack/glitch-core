@@ -63,8 +63,11 @@ impl Scene {
         if PHONE {
             return take.then(|| format!("Забрать: {name}"));
         }
+        let status = self.world.building_at(building.cell);
+        let status = status.and_then(|i| words::farm::status(&self.world, i));
+        let name = status.as_deref().unwrap_or(name);
         let target = self.target().filter(|target| target.cell == building.cell);
-        let deed = target.and_then(|target| words::deed(target.deed));
+        let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
         let take = take.then(|| "X - забрать".to_owned());
         let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
@@ -102,9 +105,14 @@ impl Scene {
             words::denial(why).into()
         } else if world.drops.events.iter().any(full) {
             "Рюкзак полон".into()
+        } else if let Some(words) = world.events.iter().find_map(|&e| words::farm::event(e)) {
+            words.into()
         } else {
             let words = world.paws.events.iter().find_map(|event| match *event {
                 paws::Event::Refused { why, .. } => Some(words::refusal(why)),
+                paws::Event::Foreign { item, .. } if item == Item::LIGHT_BUD => {
+                    Some("Посажено! Направь на росток луч")
+                }
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;
                     (!matches!(place, Place::Machine(_))).then_some("Это пока не работает")

@@ -1,0 +1,283 @@
+//! Хозяйство глазами игрока. Полная сверка с Godot — examples/verify_play.rs, verify_load.rs
+//! и verify_registry.rs.
+use mur_glitch_core::{
+    beams::{BLUE, GREEN, RED, WHITE},
+    body::center,
+    catalog::{Item, Machine, Tile},
+    inventory::Stack,
+    legacy_save::LegacySave,
+    math::Vec2,
+    skills::Skills,
+    terrain::Biome,
+    world::{
+        herbarium, petal, Bud, FarmEvent, GameWorld, Input, Player, PressState, Reply, Work,
+        RAINBOW, STEP,
+    },
+    worldgen::Cell,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+/// Пустое место в небе.
+const YARD: Cell = Cell { x: 200, y: 16 };
+
+fn at(right: i32, down: i32) -> Cell {
+    Cell {
+        x: YARD.x + right,
+        y: YARD.y + down,
+    }
+}
+
+fn world(biome: Biome) -> GameWorld {
+    let mut world = GameWorld::new(4242, biome, PLAYER);
+    world.hero.position = Vec2::new(5000.0, 300.0);
+    world
+}
+
+/// Поставить постройку и повернуть, куда надо.
+fn build(world: &mut GameWorld, kind: Machine, cell: Cell, dir: u8) -> usize {
+    world.build(kind, cell).expect("место свободно");
+    let i = world.building_at(cell).unwrap();
+    for _ in 0..dir {
+        world.turn(i).unwrap();
+    }
+    i
+}
+
+/// Горелка в этой клетке светит вправо минуту.
+fn shine(world: &mut GameWorld, cell: Cell, color: u8) -> usize {
+    let burner = build(world, Machine::Burner, cell, 0);
+    let Work::Burner(flame) = &mut world.buildings[burner].work else {
+        panic!("это горелка")
+    };
+    (flame.color, flame.left) = (color, 60.0);
+    burner
+}
+
+fn stock(world: &mut GameWorld, chest: usize, stacks: &[(Item, u32)]) {
+    let slots = &mut world.buildings[chest].chest.as_mut().unwrap().slots;
+    for (slot, &(item, count)) in slots.iter_mut().zip(stacks) {
+        *slot = Stack::new(item, count);
+    }
+}
+
+fn stored(world: &GameWorld, chest: usize, item: Item) -> u32 {
+    let slots = &world.buildings[chest].chest.as_ref().unwrap().slots;
+    let same = slots.iter().filter(|slot| slot.item == item);
+    same.map(|slot| slot.count).sum()
+}
+
+fn live(world: &mut GameWorld, seconds: f64) {
+    for _ in 0..(seconds / STEP) as usize {
+        world.step();
+    }
+}
+
+/// Встать рядом с вещью в лапе и нажать E.
+fn press_e(world: &mut GameWorld, cell: Cell, item: Item, count: u32) -> Option<Reply> {
+    world.hero.position = center((cell.x, cell.y - 1));
+    world.bag.selected = 0;
+    world.bag.slots[0] = Stack::new(item, count);
+    world.touch(cell, false);
+    world.touch(cell, true)
+}
+
+/// Белый луч растит волокно, грядка отдаёт его прессу, пресс — панели в сундук.
+#[test]
+fn a_farm_line_turns_white_light_into_panels() {
+    let mut world = world(Biome::Meadow);
+    shine(&mut world, at(0, 0), WHITE);
+    let bed = build(&mut world, Machine::SporeBed, at(3, 0), 1);
+    let press = build(&mut world, Machine::Press, at(3, 1), 3);
+    let chest = build(&mut world, Machine::Chest, at(3, 2), 0);
+    live(&mut world, 23.0);
+    let Work::SporeBed(grown) = &world.buildings[bed].work else {
+        panic!("это грядка")
+    };
+    assert_eq!((grown.tray, grown.lit), (1, true), "по волокну за 12 секунд");
+    live(&mut world, 10.0);
+    assert_eq!(stored(&world, chest, Item::PANEL), 4);
+    let Work::Press(rest) = &world.buildings[press].work else {
+        panic!("это пресс")
+    };
+    assert_eq!((rest.panels, rest.state()), (0, PressState::Idle));
+}
+
+/// Без сундука панели копятся в прессе, и он сам говорит, что встал.
+#[test]
+fn a_full_press_stops_and_says_so() {
+    let mut world = world(Biome::Meadow);
+    let chest = build(&mut world, Machine::Chest, at(0, 0), 0);
+    stock(&mut world, chest, &[(Item::SPORE_FIBER, 9)]);
+    build(&mut world, Machine::Press, at(1, 0), 2);
+    let mut told = Vec::new();
+    for _ in 0..(30.0 / STEP) as usize {
+        world.step();
+        told.extend(world.events.iter().copied());
+    }
+    assert_eq!(told, [FarmEvent::Press(at(1, 0), PressState::Full)]);
+    assert_eq!(stored(&world, chest, Item::SPORE_FIBER), 3, "три порции");
+    let reply = press_e(&mut world, at(1, 0), Item::NONE, 0);
+    assert_eq!(reply, Some(Reply::Collected(Stack::new(Item::PANEL, 8))));
+    assert_eq!(world.bag.count_of(Item::PANEL), 8);
+}
+
+#[test]
+fn a_barrel_gathers_rain_under_the_open_sky() {
+    let mut snow = world(Biome::Snow);
+    let barrel = build(&mut snow, Machine::Barrel, YARD, 0);
+    let water = |world: &GameWorld| match &world.buildings[barrel].work {
+        Work::Barrel(barrel) => barrel.buckets(),
+        _ => panic!("это бочка"),
+    };
+    let dry = press_e(&mut snow, YARD, Item::BUCKET, 1);
+    assert_eq!(dry, Some(Reply::Status(YARD)));
+    live(&mut snow, 181.0);
+    assert_eq!(water(&snow), 1, "в снегу два ведра за сутки");
+    let full = press_e(&mut snow, YARD, Item::BUCKET, 1);
+    assert_eq!(full, Some(Reply::Switched(YARD)));
+    assert_eq!((water(&snow), snow.bag.count_of(Item::BUCKET_WATER)), (0, 1));
+    // Крыша в шести клетках над бочкой.
+    snow.set_tile(YARD.x, YARD.y - 6, Tile::STONE.0);
+    live(&mut snow, 200.0);
+    assert_eq!(water(&snow), 0);
+}
+
+/// Каким лучом росток светили дольше, таким и раскроется. Три разных цвета дают радужный.
+#[test]
+fn a_bud_opens_in_the_colour_of_its_light() {
+    let grow = |colors: &[u8]| {
+        let mut world = world(Biome::Meadow);
+        // Не первый цветок мира, у него своя скорость.
+        world.blooms = 1;
+        world.set_tile(at(3, 1).x, at(3, 1).y, Tile::GRASS.0);
+        let bud = build(&mut world, Machine::LightBud, at(3, 0), 0);
+        let lamp = shine(&mut world, at(0, 0), RED);
+        while bloom(&world, bud) == 0 {
+            let done = world.buildings[bud].progress;
+            let color = colors[(done * colors.len() as f64) as usize % colors.len()];
+            let Work::Burner(flame) = &mut world.buildings[lamp].work else {
+                panic!("это горелка")
+            };
+            (flame.color, flame.left) = (color, 60.0);
+            world.step();
+        }
+        (world, bud)
+    };
+    let (mut world, bud) = grow(&[BLUE]);
+    assert_eq!((bloom(&world, bud), world.blooms), (BLUE, 2));
+    let reply = press_e(&mut world, at(3, 0), Item::NONE, 0);
+    assert_eq!(reply, Some(Reply::Plucked(petal(BLUE), Some(1))));
+    assert_eq!(world.bag.count_of(Item::PETAL_B), 3);
+    assert_eq!((bloom(&world, bud), herbarium(&world.bag)), (0, 1));
+    let (rainbow, bud) = grow(&[RED, GREEN, BLUE]);
+    assert_eq!(bloom(&rainbow, bud), RAINBOW);
+}
+
+fn bloom(world: &GameWorld, bud: usize) -> u8 {
+    match &world.buildings[bud].work {
+        Work::Bud(Bud { bloom, .. }) => *bloom,
+        _ => panic!("это росток"),
+    }
+}
+
+/// Перед носиком лежит одна вещь каждого вида, следующую раздатчик бросает, когда её заберут.
+#[test]
+fn a_dispenser_waits_until_the_thing_is_taken() {
+    let mut world = world(Biome::Meadow);
+    shine(&mut world, at(0, 0), RED);
+    let lever = build(&mut world, Machine::Lever, at(1, 0), 0);
+    build(&mut world, Machine::Dispenser, at(3, 0), 0);
+    let chest = build(&mut world, Machine::Chest, at(3, -1), 0);
+    stock(&mut world, chest, &[(Item::APPLE, 5), (Item::CHERRY, 5)]);
+    for x in 4..8 {
+        world.set_tile(at(x, 2).x, at(x, 2).y, Tile::STONE.0);
+    }
+    // Вещи падают, только когда рядом живёт герой.
+    let wait = |world: &mut GameWorld, seconds: f64| {
+        for _ in 0..(seconds / STEP) as usize {
+            world.play(Input::default());
+        }
+    };
+    let pulse = |world: &mut GameWorld| {
+        for _ in 0..2 {
+            world.flip(lever);
+            wait(world, 0.5);
+        }
+    };
+    let left = |world: &GameWorld| [Item::APPLE, Item::CHERRY].map(|i| stored(world, chest, i));
+    pulse(&mut world);
+    assert_eq!(left(&world), [4, 5]);
+    pulse(&mut world);
+    assert_eq!(left(&world), [4, 4], "яблоко ещё лежит, черёд вишни");
+    pulse(&mut world);
+    assert_eq!(left(&world), [4, 4], "ждёт, пока заберут");
+    world.drops.list.clear();
+    pulse(&mut world);
+    assert_eq!(left(&world), [3, 4]);
+}
+
+/// Цветок с раздатчика и лепесток из фонарика возвращаются, когда постройку снимают.
+#[test]
+fn a_dispenser_and_a_lamp_give_their_flowers_back() {
+    let mut world = world(Biome::Meadow);
+    build(&mut world, Machine::Dispenser, at(0, 0), 0);
+    build(&mut world, Machine::FlowerLamp, at(4, 0), 0);
+    let reply = press_e(&mut world, at(0, 0), Item::FLOWER, 1);
+    assert_eq!(reply, Some(Reply::Tied(true)));
+    let reply = press_e(&mut world, at(4, 0), petal(RED), 1);
+    assert_eq!(reply, Some(Reply::Switched(at(4, 0))));
+    let reply = press_e(&mut world, at(4, 0), petal(WHITE), 1);
+    assert_eq!(reply, Some(Reply::Switched(at(4, 0))));
+    assert_eq!(world.bag.count_of(petal(RED)), 1, "прежний снова в рюкзаке");
+    for cell in [at(0, 0), at(4, 0)] {
+        let i = world.building_at(cell).unwrap();
+        world.pick_up(i).unwrap();
+    }
+    let fallen: Vec<_> = world.drops.list.iter().map(|drop| drop.stack.item).collect();
+    assert_eq!(fallen, [Item::FLOWER, petal(WHITE)]);
+}
+
+#[test]
+fn a_siren_spends_a_full_charge() {
+    let mut world = world(Biome::Meadow);
+    shine(&mut world, at(0, 0), GREEN);
+    build(&mut world, Machine::Siren, at(3, 0), 0);
+    live(&mut world, 10.0);
+    let press = |world: &mut GameWorld| press_e(world, at(3, 0), Item::NONE, 0);
+    assert_eq!(press(&mut world), Some(Reply::Status(at(3, 0))));
+    live(&mut world, 10.1);
+    assert_eq!(press(&mut world), Some(Reply::Switched(at(3, 0))));
+    assert_eq!(press(&mut world), Some(Reply::Status(at(3, 0))));
+}
+
+/// Грядка, пресс и бочка продолжают после загрузки с того же места.
+#[test]
+fn a_farm_goes_on_after_the_save() {
+    let mut world = world(Biome::Meadow);
+    shine(&mut world, at(0, 0), WHITE);
+    build(&mut world, Machine::SporeBed, at(3, 0), 1);
+    build(&mut world, Machine::Press, at(3, 1), 3);
+    build(&mut world, Machine::Barrel, at(5, 0), 0);
+    live(&mut world, 30.0);
+    let save = LegacySave { data: world.save() };
+    let mut loaded = GameWorld::open(save, PLAYER).expect("мир открывается");
+    let farm = |world: &mut GameWorld| {
+        live(world, 20.0);
+        let state = |cell| {
+            let i = world.building_at(cell).unwrap();
+            let building = &world.buildings[i];
+            match &building.work {
+                Work::SporeBed(bed) => (bed.tray, building.progress),
+                Work::Press(press) => (press.panels, building.progress),
+                Work::Barrel(barrel) => (0, barrel.water),
+                _ => panic!("это хозяйство"),
+            }
+        };
+        [at(3, 0), at(3, 1), at(5, 0)].map(state)
+    };
+    assert_eq!(farm(&mut world), farm(&mut loaded));
+}

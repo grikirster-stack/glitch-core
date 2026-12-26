@@ -3,7 +3,7 @@
 
 pub(super) mod flower;
 
-use super::{power::tick, Building, Chest, GameWorld, Pace, Work, STEP};
+use super::{power::tick, Building, Chest, GameWorld, Pace, Reply, Work, STEP};
 use crate::{
     beams::{Device, STEPS},
     body::center,
@@ -208,7 +208,7 @@ impl Press {
     }
 
     /// Сколько порций ещё влезет.
-    fn room(&self) -> i32 {
+    pub(super) fn room(&self) -> i32 {
         (PRESS_QUEUE - self.queued - i32::from(self.batch > 0)).max(0)
     }
 
@@ -253,7 +253,16 @@ impl Press {
         }
     }
 
-    /// Панель ушла. Появилось место — отказ снят.
+    /// Положить волокно руками. Берёт только целые порции, отвечает, сколько штук взял.
+    fn load(&mut self, count: i32) -> i32 {
+        let portions = (count / PRESS_FIBER_IN).min(self.room());
+        for _ in 0..portions {
+            self.accept();
+        }
+        portions * PRESS_FIBER_IN
+    }
+
+    /// Панели ушли. Появилось место — отказ снят.
     fn release(&mut self, count: i32) {
         self.panels -= count;
         if !self.is_full() && self.refusal == Some(PressState::Full) {
@@ -561,6 +570,86 @@ impl GameWorld {
         let toss = |step: i32| f64::from(step) * DISPENSER_TOSS;
         let velocity = Vec2::new(toss(dx), toss(dy) - 60.0);
         self.drops.launch(Stack::new(item, 1), at, velocity)
+    }
+
+    /// Забрать волокно с грядки или панели с пресса.
+    pub(super) fn collect(&mut self, i: usize) -> Option<Reply> {
+        let building = &mut self.buildings[i];
+        let (item, count) = match &mut building.work {
+            Work::SporeBed(bed) => (Item::SPORE_FIBER, core::mem::take(&mut bed.tray)),
+            Work::Press(press) => {
+                let panels = press.panels;
+                press.release(panels);
+                (Item::PANEL, panels)
+            }
+            _ => return None,
+        };
+        building.progress = building.work.progress().unwrap_or(building.progress);
+        let parcel = Stack::new(item, count.max(0) as u32);
+        self.hand_over(parcel);
+        Some(Reply::Collected(parcel))
+    }
+
+    /// Положить волокно из лапы в пресс.
+    pub(super) fn load_press(&mut self, i: usize) -> Option<Reply> {
+        let held = self.bag.selected_stack().count;
+        let Work::Press(press) = &mut self.buildings[i].work else {
+            return None;
+        };
+        let taken = press.load(held as i32);
+        let progress = press.progress();
+        let building = &mut self.buildings[i];
+        building.progress = progress;
+        let cell = building.cell;
+        self.spend(taken as u32);
+        (taken > 0).then_some(Reply::Loaded(cell))
+    }
+
+    /// Набрать ведро из бочки, если в рюкзаке есть пустое.
+    pub(super) fn draw_water(&mut self, i: usize) -> Reply {
+        let building = &mut self.buildings[i];
+        let cell = building.cell;
+        match &mut building.work {
+            Work::Barrel(barrel)
+                if barrel.buckets() > 0 && self.bag.remove(Item::BUCKET, 1) =>
+            {
+                barrel.water -= 1.0;
+                self.hand_over(Stack::new(Item::BUCKET_WATER, 1));
+                Reply::Switched(cell)
+            }
+            _ => Reply::Status(cell),
+        }
+    }
+
+    /// Дать гудок, если заряд полон.
+    pub(super) fn sound_siren(&mut self, i: usize) -> Reply {
+        let building = &mut self.buildings[i];
+        match &mut building.work {
+            Work::Siren(siren) if siren.is_ready() => {
+                // Тени придут — побегут отсюда: `SIREN_RADIUS_TILES`, `SIREN_TIME`.
+                siren.charge = 0.0;
+                siren.blasts += 1;
+                Reply::Switched(building.cell)
+            }
+            _ => Reply::Status(building.cell),
+        }
+    }
+
+    /// Повязать на раздатчик цветок из лапы, а если он там уже есть — снять.
+    pub(super) fn tie_flower(&mut self, i: usize) -> Reply {
+        let building = &mut self.buildings[i];
+        let Work::Dispenser(dispenser) = &mut building.work else {
+            return Reply::Foreign(building.cell);
+        };
+        dispenser.gift = !dispenser.gift;
+        dispenser.flash = 1.0;
+        let gift = dispenser.gift;
+        if gift {
+            self.spend(1);
+        } else {
+            self.hand_over(Stack::new(Item::FLOWER, 1));
+        }
+        Reply::Tied(gift)
     }
 
     /// Лежит ли ещё перед раздатчиком или летит от него такая вещь.

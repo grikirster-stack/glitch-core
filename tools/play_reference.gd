@@ -15,11 +15,15 @@ const ROOM := Vector2i(58, 21)
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
 const SOFT: Array[int] = [IDs.T.DIRT, IDs.T.SAND, IDs.T.GRASS, IDs.T.LEAVES, IDs.T.STONE, IDs.T.COAL_ORE, IDs.T.COPPER_ORE]
 const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.I.STONE, IDs.I.GLASS, IDs.I.LOG, IDs.I.LAMP,
-	IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.DOOR, IDs.I.COAL, IDs.I.CRYSTAL]
+	IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.DOOR, IDs.I.COAL, IDs.I.CRYSTAL, IDs.I.SPORE_FIBER, IDs.I.FLOWER, IDs.I.PETAL_Y,
+	IDs.I.PETAL_RAINBOW]
 ## Рядом с остальными E открыла бы окно или позвала систему, которой в ядре ещё нет.
-const TOUCHABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter", "Delay",
-	"Dispenser", "Ember", "Latch", "Launcher", "Lever", "Mirror", "Mixer", "Pharos", "Piano", "Plate", "Prism", "Sensor",
-	"Shutter", "SignalLamp"]
+const TOUCHABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter",
+	"Delay", "Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Mixer", "Pharos", "Piano",
+	"Plate", "Press", "Prism", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed"]
+## Лепестками правая кнопка вшивает нитку света в нашивку, а нашивки в ядре ещё нет.
+const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
+	IDs.I.PETAL_RAINBOW]
 const GROVE: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm", "spruce", "mushroom", "nest", "cow", "boletus"]
 
 var _held := {}
@@ -61,6 +65,7 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_game.time_of_day = _rng.randf()
 	_game.day_number = 1
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
+	_game.light_blooms = _rng.randi_range(0, 1)
 	var room := Rect2i(_free_sky(), ROOM)
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
@@ -151,6 +156,8 @@ func _furnish(room: Rect2i, circuit: int) -> void:
 		_world.set_tile(c.x, c.y, [IDs.T.GLASS, IDs.T.LOG, IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR, IDs.T.DOOR_OPEN][_rng.randi_range(0, 4)])
 	for i in circuit:
 		_build(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)], _inside(room))
+	for i in 6:
+		_farm(_inside(room))
 	# Плитки — там, где котик ходит.
 	for i in 8:
 		var c := _inside(room)
@@ -285,7 +292,7 @@ func _decide() -> void:
 	var held: ItemStack = _hero.inv.selected_stack()
 	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
 	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
-	if (pointed != null and not pointed.can_turn) or not own:
+	if (pointed != null and not pointed.can_turn) or not own or held.id in PETALS:
 		_buttons[MOUSE_BUTTON_RIGHT] = false
 	_held[KEY_X] = pointed != null and _rng.randi_range(0, 30) == 0
 	_held[KEY_E] = _rng.randi_range(0, 40) == 0 or (_held[KEY_E] and _rng.randi_range(0, 40) > 0)

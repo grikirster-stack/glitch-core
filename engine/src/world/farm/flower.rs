@@ -1,23 +1,25 @@
 //! Росток света и фонарик-цветок (docs/light-flower.md): scripts/machines/light_bud.gd,
 //! flower_lamp.gd и гербарий из scripts/core/herbarium.gd.
 
-use super::super::{power::tick, Building, GameWorld, STEP};
+use super::super::{power::tick, Building, GameWorld, Reply, Work, STEP};
 use crate::{
     body::cell_of,
     catalog::{
         balance::{
-            LIGHT_BUD_FIRST_K, LIGHT_BUD_RAINBOW_COLORS, LIGHT_BUD_RAINBOW_SHARE,
-            LIGHT_BUD_SECONDS, LIGHT_BUD_SEEN_CELLS,
+            LIGHT_BUD_FIRST_K, LIGHT_BUD_PETALS, LIGHT_BUD_RAINBOW_COLORS,
+            LIGHT_BUD_RAINBOW_SHARE, LIGHT_BUD_SECONDS, LIGHT_BUD_SEEN_CELLS,
         },
         Item,
     },
     godot::Variant,
-    inventory::Inventory,
+    inventory::{Inventory, Stack},
     light::LightId,
 };
 
 /// Радужный цветок: номер следом за семью цветами луча.
 pub const RAINBOW: u8 = 8;
+/// Салют в честь собранного гербария.
+const FIREWORKS: u32 = 7;
 /// Раз в столько секунд раскрытый цветок смотрит, не подошёл ли хозяин.
 const GUEST_PERIOD: f64 = 0.5;
 /// Доли роста сравнивают с таким запасом.
@@ -57,6 +59,12 @@ pub fn petal(color: u8) -> Item {
         RAINBOW => Item::PETAL_RAINBOW,
         color => Item(Item::PETAL_R.0 + u16::from(color.clamp(1, 7)) - 1),
     }
+}
+
+/// Чей это лепесток. 0 — не лепесток.
+fn color_of(item: Item) -> u8 {
+    let mut colors = 1..=RAINBOW;
+    colors.find(|&color| petal(color) == item).unwrap_or(0)
 }
 
 /// Сколько из восьми цветков света уже вырастил хозяин рюкзака.
@@ -162,5 +170,52 @@ impl GameWorld {
             let away = (x - cell.x).abs().max((y - cell.y).abs());
             bud.seen = !bud.foreign && away <= LIGHT_BUD_SEEN_CELLS;
         }
+    }
+
+    /// Сорвать лепестки раскрытого цветка, он снова станет бутоном. Росток расскажет о себе.
+    pub(in crate::world) fn pluck(&mut self, i: usize) -> Reply {
+        let building = &mut self.buildings[i];
+        let item = match &mut building.work {
+            Work::Bud(bud) if bud.bloom != 0 => {
+                let item = petal(bud.bloom);
+                *bud = Bud {
+                    harvests: bud.harvests + 1,
+                    lit: bud.lit,
+                    foreign: bud.foreign,
+                    light: bud.light.take(),
+                    ..Bud::default()
+                };
+                item
+            }
+            _ => return Reply::Status(building.cell),
+        };
+        building.progress = 0.0;
+        self.relight(i);
+        let known = herbarium(&self.bag);
+        self.hand_over(Stack::new(item, LIGHT_BUD_PETALS as u32));
+        let found = Some(herbarium(&self.bag)).filter(|&now| now > known);
+        if found == Some(RAINBOW.into()) {
+            self.hand_over(Stack::new(Item::FIREWORK, FIREWORKS));
+        }
+        Reply::Plucked(item, found)
+    }
+
+    /// Вложить в фонарик лепесток из лапы. Прежний вернётся в рюкзак.
+    pub(in crate::world) fn light_lamp(&mut self, i: usize) -> Reply {
+        let color = color_of(self.bag.selected_stack().item);
+        let building = &mut self.buildings[i];
+        let cell = building.cell;
+        let old = match &mut building.work {
+            Work::FlowerLamp(lamp) if color != 0 && color != lamp.petal => {
+                core::mem::replace(&mut lamp.petal, color)
+            }
+            _ => return Reply::Status(cell),
+        };
+        self.spend(1);
+        if old != 0 {
+            self.hand_over(Stack::new(petal(old), 1));
+        }
+        self.relight(i);
+        Reply::Switched(cell)
     }
 }

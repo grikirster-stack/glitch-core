@@ -206,12 +206,12 @@ impl GameWorld {
             _ => false,
         };
         self.remove(i, false);
-        let dropped = !self.hand_over(item);
+        let dropped = !self.hand_over(Stack::new(item, 1));
         if !dropped {
             self.bag.hold(item);
         }
         if lens {
-            self.hand_over(Item::LENS);
+            self.hand_over(Stack::new(Item::LENS, 1));
         }
         Ok(Taken {
             item,
@@ -220,9 +220,9 @@ impl GameWorld {
         })
     }
 
-    /// Положить вещь в рюкзак, а если он полон — под ноги. `true` — влезла.
-    fn hand_over(&mut self, item: Item) -> bool {
-        let left = self.bag.add(&self.catalog, Stack::new(item, 1));
+    /// Положить вещи в рюкзак, а чему нет места — под ноги. `true` — влезли все.
+    pub(super) fn hand_over(&mut self, parcel: Stack) -> bool {
+        let left = self.bag.add(&self.catalog, parcel);
         self.spill(left, self.hero.position, false);
         left.is_empty()
     }
