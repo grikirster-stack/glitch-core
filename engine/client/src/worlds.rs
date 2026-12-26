@@ -24,6 +24,7 @@ const FOLDERS: [&str; 2] = ["Мур-Глитч", "ГЛИТЧ-КОРЕ"];
 const OWN: &str = "mgw";
 /// Кошелёк рыбок этой версии, рядом с её мирами.
 const PURSE: &str = "purse.txt";
+const COLORS: &str = "colors.txt";
 
 /// Миры игрока, новые первыми. `own` — папка миров этой версии, `godot` — та, где Godot
 /// держит данные всех проектов.
@@ -54,6 +55,29 @@ pub(crate) fn profile(root: &Path) -> Profile {
     let file = paths.find_map(|path| fs::read(path).ok());
     let config = ConfigFile::parse(&file.unwrap_or_default());
     Profile::read(&config.unwrap_or_else(|partial| partial))
+}
+
+/// Общие для всех миров цвета лучей из профиля Godot и открытые в этой версии.
+pub(crate) fn colors_seen(own: &Path, profile: &Profile) -> u8 {
+    profile.colors_seen as u8 | local_colors(own).unwrap_or_default()
+}
+
+fn local_colors(own: &Path) -> io::Result<u8> {
+    match fs::read_to_string(own.join(COLORS)) {
+        Ok(file) => file
+            .trim()
+            .parse()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0),
+        Err(e) => Err(e),
+    }
+}
+
+pub(crate) fn write_colors(own: &Path, seen: u8) -> io::Result<()> {
+    // Пока мир был открыт, в другом окне могли найти ещё цвет. Файл,
+    // который не удалось прочитать, оставляем для восстановления.
+    let seen = seen | local_colors(own)?;
+    write_local(own, COLORS, &format!("{seen}\n"))
 }
 
 /// Кошелёк рыбок, общий на все миры. Профиль версии на Godot мы только читаем, поэтому в своём
@@ -90,8 +114,12 @@ pub(crate) fn write_purse(own: &Path, profile: &Profile, purse: &Purse) -> io::R
             file += &format!("{key} {total}\n");
         }
     }
+    write_local(own, PURSE, &file)
+}
+
+fn write_local(own: &Path, name: &str, file: &str) -> io::Result<()> {
     fs::create_dir_all(own)?;
-    let path = own.join(PURSE);
+    let path = own.join(name);
     let temp = path.with_extension("tmp");
     let mut draft = File::create(&temp)?;
     draft.write_all(file.as_bytes())?;
@@ -260,6 +288,27 @@ pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discoveries_survive_restart_and_include_new_profile_colors() {
+        let own = std::env::temp_dir().join(format!("mur-colors-{}", std::process::id()));
+        let mut profile = Profile::read(&ConfigFile::default());
+        profile.colors_seen = 1 << 1;
+        let seen = colors_seen(&own, &profile);
+        assert_eq!(seen, 1 << 1);
+        write_colors(&own, seen | (1 << 4)).unwrap();
+        profile.colors_seen |= 1 << 2;
+        assert_eq!(colors_seen(&own, &profile), (1 << 1) | (1 << 2) | (1 << 4));
+        write_colors(&own, 1 << 3).unwrap();
+        assert_eq!(local_colors(&own).unwrap(), (1 << 1) | (1 << 3) | (1 << 4));
+        fs::write(own.join(COLORS), "14?").unwrap();
+        assert_eq!(
+            write_colors(&own, 1 << 5).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(fs::read_to_string(own.join(COLORS)).unwrap(), "14?");
+        fs::remove_dir_all(own).unwrap();
+    }
 
     /// Рыбок считаем от профиля игры на Godot: заработал там ещё пять — прибавились и здесь.
     #[test]
