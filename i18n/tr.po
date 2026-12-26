@@ -80,6 +80,7 @@ msgid "Воздух"
 msgstr "Hava"
 
 #: scripts/autoload/db.gd
+#: scripts/world/star_echo_song.gd
 msgid "Ворота"
 msgstr "Kale"
 
@@ -373,6 +374,7 @@ msgstr "Buz"
 
 #: scripts/autoload/db.gd
 #: scripts/autoload/world.gd
+#: scripts/world/star_echo_song.gd
 msgid "Маяк"
 msgstr "Deniz feneri"
 
@@ -11926,6 +11928,7 @@ msgid "направо, по табличкам «Мурград →»."
 msgstr "sağa, “Murgrad →” tabelalarını izle."
 
 #: scripts/entities/yard_signpost.gd
+#: scripts/world/star_echo_song.gd
 msgid "Озеро"
 msgstr "Göl"
 
@@ -13468,6 +13471,10 @@ msgstr "yandaki sandığa koy"
 #: scripts/machines/mail_pad.gd
 msgid "уже лежит в сундуке рядом"
 msgstr "zaten yandaki sandıkta"
+
+#: scripts/machines/meow_piano.gd
+msgid "%s · ПКМ — нота · [E] «%s» — %s"
+msgstr "%s · sağ tık — nota · [E] “%s” — %s"
 
 #: scripts/machines/meow_piano.gd
 msgid "%s · ПКМ — нота · [E] «%s» — %s × %d"
@@ -28148,6 +28155,26 @@ msgid "Рыжик-кузнец прислал детали: %s. В рюкзак 
 msgstr "Demirci Sarman parça yolladı: %s. Hepsi çantaya sığmadı — kalanı patilerinin dibinde"
 
 #: scripts/world/star_echo.gd
+msgid "%s «%s»! Голосов теперь %d из 7."
+msgstr "%s “%s”! Artık 7 sesten %d tanesi senin."
+
+#: scripts/world/star_echo.gd
+msgid "[E] %s «%s» · выбери голос над лапой"
+msgstr "[E] %s “%s” · patinin üstünden bir ses seç"
+
+#: scripts/world/star_echo.gd
+msgid "[E] Дать имя · %s · лепесток останется"
+msgstr "[E] Ad ver · %s · taç yaprak sende kalır"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — выбрать второй голос"
+msgstr "[E] — ikinci sesi seç"
+
+#: scripts/world/star_echo.gd
+msgid "[E] — выбрать другую форму"
+msgstr "[E] — başka bir şekil seç"
+
+#: scripts/world/star_echo.gd
 msgid "[E] — позвать рощу «%s»"
 msgstr "[E] — “%s” korusuna seslen"
 
@@ -28164,8 +28191,20 @@ msgid "[E] — спеть «%s». Шаг назад — два слога"
 msgstr "[E] — “%s” diye söyle. 2 hece için geri çekil"
 
 #: scripts/world/star_echo.gd
+msgid "[E] — узнать, что построить во дворе"
+msgstr "[E] — bahçede ne yapabilirim?"
+
+#: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Bak, gölün öbür yanında bir koru büyüdü. Sana şarkıyla cevap veriyor!"
+
+#: scripts/world/star_echo.gd
+msgid "Выбери второй голос сверху. Слева меняй форму. Нажми на лапу, чтобы спеть имя."
+msgstr "Yukarıdan ikinci sesi seç. Soldan şekli değiştir. Adı söylemek için patiye dokun."
+
+#: scripts/world/star_echo.gd
+msgid "Гость во сне: «%s… Там у вещей не было имён. Теперь они зовут друг друга. %s!»"
+msgstr "Misafir uykusunda konuşuyor. “%s… Orada eşyaların adı yoktu. Şimdi birbirlerine sesleniyorlar. %s!”"
 
 #: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
@@ -28179,9 +28218,33 @@ msgstr "Pati ışık çiçeğinden bir taç yaprağı bekliyor"
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "Patide bir taç yaprağı izi var. Filize ışın tut ve buraya bir taç yaprağı getir."
 
+#: scripts/world/star_echo.gd
+msgid "Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет."
+msgstr "Yeni bir şey göster! Ekmek pişir, bir şey sat, solucanı veya arabayı yola çıkar ya da bir lamba yak."
+
+#: scripts/world/star_echo.gd
+msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
+msgstr "Olta bir balık yakalasın. Patiye yeni bir taç yaprak göster, korunun arkasında bir göl belirsin."
+
+#: scripts/world/star_echo_choir.gd
+msgid "Мудрец: какой голос прячется в этом свете? Подсказка — %s."
+msgstr "Bilge soruyor, “Bu ışıkta hangi ses saklı?” İpucu — %s."
+
+#: scripts/world/star_echo_song.gd
+msgid "Базар"
+msgstr "Pazar"
+
 #: scripts/world/star_echo_song.gd
 msgid "Ви"
 msgstr "Vi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Гора"
+msgstr "Dağ"
+
+#: scripts/world/star_echo_song.gd
+msgid "Домик"
+msgstr "Kulübe"
 
 #: scripts/world/star_echo_song.gd
 msgid "Лу"
@@ -28192,8 +28255,16 @@ msgid "Ля"
 msgstr "La"
 
 #: scripts/world/star_echo_song.gd
+msgid "Мельница"
+msgstr "Yel değirmeni"
+
+#: scripts/world/star_echo_song.gd
 msgid "Ми"
 msgstr "Mi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Мост"
+msgstr "Köprü"
 
 #: scripts/world/star_echo_song.gd
 msgid "Мур"
@@ -28206,6 +28277,10 @@ msgstr "Na"
 #: scripts/world/star_echo_song.gd
 msgid "Ра"
 msgstr "Ra"
+
+#: scripts/world/star_echo_song.gd
+msgid "Роща"
+msgstr "Koru"
 
 #. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
 #: scripts/world/village.gd

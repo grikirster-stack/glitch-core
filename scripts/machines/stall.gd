@@ -828,6 +828,8 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: in
 	# 23.12.2026: прилавок 6, ярмарка 0). Продажа из лап — труд хозяина, её не считаем.
 	if not by_hand:
 		Game.fair.record(owner_uid, "stall", arrival)
+		if is_instance_valid(Game.star_echo):
+			Game.star_echo.worked(self)
 	if crop >= 0:
 		Game.rivalry.note_market_sale(Game.day_number, arrival, crop == int(c["n"]))
 	# В книгу хозяйства — то, что получил хозяин (товарищу, отдавшему товар из лап, — мимо).

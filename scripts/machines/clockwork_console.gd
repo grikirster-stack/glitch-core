@@ -1009,6 +1009,8 @@ func _advance() -> void:
 		_left = 0.0
 		_reps.fill(0)
 		queue_redraw()
+		if ran_tape() and is_instance_valid(Game.star_echo):
+			Game.star_echo.worked(self)
 		_finished()
 		return
 	cur = pc
@@ -1123,6 +1125,11 @@ func _branch(p: Dictionary) -> void:
 					pc = h
 				_:
 					pc += 1
+
+
+## В том числе после загрузки: у пуска есть исполненная команда и конец без отказа.
+func ran_tape() -> bool:
+	return state == St.DONE and steps > 0
 
 
 ## Прибавить к счёту этого пуска (run_stats): шаги, ступеньки, круги блоков, дела.
