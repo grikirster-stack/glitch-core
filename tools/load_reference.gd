@@ -70,6 +70,7 @@ func _prepare() -> void:
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
 	_game.scenario_mode = true   # рыбки за тени не попадут в профиль того, кто снимает эталон
 	_game.regrow_in_scenario = true
+	_game.mobs_in_scenario = true
 	_tame_shades()
 	var scene := Node2D.new()   # тени и вещи живут в сцене
 	root.add_child(scene)
@@ -147,6 +148,7 @@ func _open(file: PackedByteArray) -> bool:
 	_world.world_seed = -1
 	_game.squirrel_fed = {}
 	_threat.reset()
+	_forget_ninjas()
 	_shades._shared_player_light_ms = -1000000
 	if _save.apply(data):
 		for cat in get_nodes_in_group("village_cat"):
@@ -155,6 +157,16 @@ func _open(file: PackedByteArray) -> bool:
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
 	return false
+
+
+## Ниндзя прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд.
+func _forget_ninjas() -> void:
+	for node in get_nodes_in_group("cat_mob") + get_nodes_in_group("shuriken"):
+		node.free()
+	_game._ninja_night = -1
+	load("res://scripts/entities/cat_mob.gd")._next_id = 1
+	load("res://scripts/entities/ninja_cat.gd")._crack_told = {}
+	load("res://scripts/entities/shuriken.gd")._pick_told = {}
 
 
 ## Котик со своей нашивкой, окрасом и ником: их запомнит дерево, которое он посадит.
@@ -847,6 +859,7 @@ func _relive() -> Array:
 			"rays": _rays(),
 			"explored": _world.explored.duplicate(),
 			"plants": _all_plants(),
+			"ninjas": _all_ninjas(),
 		})
 	return life
 
@@ -892,6 +905,11 @@ func _frame() -> void:
 		_world._fluid_tick()
 	_game.game_time += FRAME
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
+	# Из котиков-мобов в ядре пока только ниндзя, поэтому не весь `Game._tick_mobs`.
+	if _game.is_night() and _game._ninja_night != _game.day_number:
+		_game._ninja_night = _game.day_number
+		if _game.ninjas_tonight():
+			_game.spawn_ninja_squad()
 	_game._tick_flora(FRAME)
 	_world.tick_dawn_regrow()
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
@@ -908,6 +926,24 @@ func _frame() -> void:
 		if WORKING.has(m.kind):
 			m._process(FRAME)
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
+
+
+## Ниндзя и звёздочки в числах, как `Ninja::numbers` и `Star::numbers` ядра. Перед каждыми — сколько
+## их, а у ниндзя в конце ещё младшие биты его случая.
+func _all_ninjas() -> PackedFloat64Array:
+	var squad := get_nodes_in_group("cat_mob")
+	var out := PackedFloat64Array([squad.size()])
+	for n: Node2D in squad:
+		var freed: bool = n.state == 2
+		out.append_array([n.state, n.global_position.x, n.global_position.y, n.vel.x, n.vel.y, n.facing, int(n.on_ground), n.hp,
+				n.hurt_t, n.breath, n.walk_anim, n._freed_t if freed else n._t, n._throw_t, n._smoke_cd, int(n._seen), n._blind_t,
+				int(n._perch), int(n.on_ledge), n.rng.state & 0xFFFFFF])
+	var stars := get_nodes_in_group("shuriken")
+	out.append(stars.size())
+	for s: Node2D in stars:
+		out.append_array([s.global_position.x, s.global_position.y, s.vel.x, s.vel.y, s.life, int(s.reflected), int(s.thrown),
+				s.bounces])
+	return out
 
 
 ## Случайное действие игрока. Постройка — её номер по порядку стройки.
@@ -1224,9 +1260,10 @@ func _things() -> String:
 
 func _thing_line(e: Node2D) -> String:
 	var bag: Array = e.bag.map(func(s: Array) -> String: return _stack_line(s[0], s[1], s[2] if s.size() > 2 else 0))
-	return "%s, %s, %s, %s, %s %s %s, bag %d [%s], %s %d" % [_stack_line(e.item_id, e.count, e.dna), _point(e.global_position),
-			_point(e.vel), e.grounded, _bits(e.age), e.despawn, _bits(e.pickup_delay), e.bag_owner, "; ".join(bag),
-			e.dropped_by == _items.DROPPED_ANY, e.kept_for]
+	var pin: String = " pin " + _cell(e.pin_cell) if e.pinned else ""
+	return "%s, %s, %s, %s, %s %s %s, bag %d [%s], %s %d%s" % [_stack_line(e.item_id, e.count, e.dna),
+			_point(e.global_position), _point(e.vel), e.grounded and not e.pinned, _bits(e.age), e.despawn, _bits(e.pickup_delay),
+			e.bag_owner, "; ".join(bag), e.dropped_by == _items.DROPPED_ANY, e.kept_for, pin]
 
 
 func _hero_line() -> String:

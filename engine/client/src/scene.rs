@@ -5,6 +5,7 @@ mod bag;
 mod climb;
 mod hud;
 mod light;
+mod ninja;
 mod paint;
 mod rest;
 mod street;
@@ -43,6 +44,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use light::{Light, Material};
+use ninja::Swing;
 pub(crate) use paint::Gallery;
 use rest::Respite;
 use street::Sights;
@@ -97,6 +99,7 @@ pub(crate) struct Scene {
     pulse: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
     tapped: (Vec2, u8),
+    swing: Swing,
     /// Клавишу E держали на прошлом шаге.
     using: bool,
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
@@ -174,6 +177,7 @@ impl Scene {
             take: false,
             pulse: false,
             tapped: (Vec2::default(), 0),
+            swing: Swing::default(),
             using: false,
             muted: false,
             window: Window::default(),
@@ -273,11 +277,13 @@ impl Scene {
         near.then(|| &self.world.buildings[i])
     }
 
-    /// Тень под пальцем, которую котик достаёт лапой.
+    /// Тень под пальцем, которую котик достаёт лапой, а нет тени — ниндзя.
     fn prey(&self, at: (i32, i32)) -> Option<Vec2> {
         let (at, hero) = (self.under(at), self.world.hero.position);
         let mut shades = self.world.phantoms.iter().map(|shade| shade.position);
-        shades.find(|shade| shade.distance_to(at) <= GRAB && shade.distance_to(hero) <= REACH)
+        let shade =
+            shades.find(|shade| shade.distance_to(at) <= GRAB && shade.distance_to(hero) <= REACH);
+        shade.or_else(|| self.ninja_at(at))
     }
 
     /// Котик на ногах: не спит и не погиб.
@@ -367,7 +373,8 @@ impl Scene {
             return true;
         }
         let Some(slot) = self.slot_at(at) else {
-            if PHONE && self.tool == Tool::Dig && self.prey(at).is_some() {
+            let star = || self.star_near(self.under(at)).is_some();
+            if PHONE && (star() || self.tool == Tool::Dig && self.prey(at).is_some()) {
                 return false;
             }
             return (second || PHONE) && self.tap(at, second || self.tool == Tool::Build);
@@ -416,7 +423,12 @@ impl Scene {
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )
         };
-        let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
+        let won = |omen: &Omen| {
+            matches!(
+                omen,
+                Omen::Dispelled { credit: true, .. } | Omen::Freed { credit: true, .. }
+            )
+        };
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
             || world.taken.is_some()
             || world.tended.is_some()
@@ -496,7 +508,7 @@ impl Scene {
         if PHONE {
             keys = self.climb.thumb(&self.world.hero, keys);
         }
-        // Палец поворачивает постройку и с киркой в лапе, а рядом с тенью бьёт её.
+        // Палец поворачивает постройку и с киркой в лапе, а рядом с тенью и ниндзя бьёт их.
         let digs = PHONE && self.tool == Tool::Dig;
         let prey = self.prey(press.at).filter(|_| digs);
         let turns = digs && prey.is_none() && self.pointed().is_some_and(Building::turns);
@@ -506,6 +518,9 @@ impl Scene {
             dig: press.main && !build,
             place: press.second || press.main && build,
         };
+        if PHONE {
+            self.swing(press, &mut hands);
+        }
         let take = held(Action::Take) || std::mem::take(&mut self.take);
         let tapped = self.tapped.1 > 0;
         if tapped {

@@ -1,11 +1,12 @@
 //! Ночь в мире: выпускает теней, которых прислал директор, водит их и считает удары.
-//! scripts/autoload/threat.gd и то, что котик и маяки делают с тенями.
+//! scripts/autoload/threat.gd и то, что котик и маяки делают с тенями и ниндзя.
 
 use super::{
     clock::STEP,
+    ninja::touches,
     phantom::{Glimpse, Others, Phantom, RING},
     power::{flame, Work, MAGENTA},
-    Building, GameWorld, Input,
+    Building, GameWorld, Input, Ninja,
 };
 use crate::{
     beams::{Device, BLUE, RED},
@@ -33,12 +34,15 @@ use alloc::vec::Vec;
 
 /// Дальше стольких клеток от лагеря топливо тени не чуют.
 const FUEL_REACH: i32 = 24;
-/// Ближе стольких пикселей к курсору котик достаёт тень когтями.
+/// Ближе стольких пикселей к курсору котик достаёт тень когтями. Ниндзя — если курсор на нём
+/// или не дальше стольких пикселей.
 const SLASH: f64 = 20.0;
-/// Импульс: радиус, оглушение, урон и секунды до следующего.
+const SLASH_NINJA: f64 = 8.0;
+/// Импульс: радиус, оглушение, урон тени и ниндзя и секунды до следующего.
 const PULSE_RADIUS: f64 = 130.0;
 const PULSE_STUN: f64 = 3.0;
 const PULSE_DAMAGE: f64 = 10.0;
+const PULSE_NINJA: f64 = 30.0;
 const PULSE_PERIOD: f64 = 8.0;
 /// Рыбка за тень — герою не дальше стольких пикселей от точки удара.
 const CREDIT: f64 = 40.0;
@@ -107,11 +111,59 @@ pub enum Omen {
     Frost {
         cell: Cell,
     },
-    /// Тень рассеялась. `credit` — заслуга котика.
+    /// Тень рассеялась. `credit` — заслуга котика, `star` — звёздочки ниндзя.
     Dispelled {
         kind: Shadow,
         at: Vec2,
         credit: bool,
+        star: bool,
+    },
+    /// Пришёл отряд ниндзя.
+    Ambush,
+    /// Облачко дыма: ниндзя появился, ушёл или расколдован.
+    Puff {
+        at: Vec2,
+    },
+    /// Ниндзя шагнул дымом.
+    Smoke {
+        from: Vec2,
+        to: Vec2,
+    },
+    /// Замахнулся и бросил звёздочку.
+    WindUp {
+        at: Vec2,
+    },
+    Threw {
+        at: Vec2,
+    },
+    /// Первый удар по ниндзя: чары треснули. `tell` — об этом пора сказать.
+    Cracked {
+        at: Vec2,
+        tell: bool,
+    },
+    /// Ниндзя расколдован. `credit` — заслуга котика, `first` — первая.
+    Freed {
+        at: Vec2,
+        credit: bool,
+        first: bool,
+    },
+    /// Звёздочку отбили, она отскочила от резины, задела тень, ранила котика.
+    Parried {
+        at: Vec2,
+    },
+    Rebound {
+        at: Vec2,
+    },
+    Scratched {
+        at: Vec2,
+    },
+    Pricked {
+        at: Vec2,
+    },
+    /// Воткнулась в стену. `teach` — пора рассказать, что её можно забрать.
+    Stuck {
+        at: Vec2,
+        teach: bool,
     },
 }
 
@@ -149,8 +201,9 @@ fn apart(pack: &mut [Phantom], i: usize) -> (&mut Phantom, Others<'_>) {
 }
 
 impl GameWorld {
-    /// Ход теней: в кадре Godot это физика, она идёт сразу после котика и вещей.
-    pub(super) fn move_phantoms(&mut self) {
+    /// Ход теней, ниндзя и первых `flying` звёздочек: в кадре Godot это физика, она идёт сразу
+    /// после котика и вещей. Красные маяки стреляют последними.
+    pub(super) fn move_foes(&mut self, flying: usize) {
         self.threat.steps += 1;
         let mut pack = core::mem::take(&mut self.phantoms);
         for i in 0..pack.len() {
@@ -159,10 +212,20 @@ impl GameWorld {
                 phantom.step(self, &mut others);
             }
         }
+        self.phantoms = pack;
+        self.move_ninjas();
+        self.move_stars(flying);
+        let mut pack = core::mem::take(&mut self.phantoms);
         self.fire_red(&mut pack);
         pack.retain(|phantom| phantom.alive);
         self.phantoms = pack;
         self.forget_gone();
+    }
+
+    /// Где стоят тени и ниндзя: для плиток и дверей они такие же живые, как котик.
+    pub(super) fn foes(&self) -> impl Iterator<Item = Vec2> + '_ {
+        let shades = self.phantoms.iter().map(|shade| shade.position);
+        shades.chain(self.ninjas.iter().map(|ninja| ninja.position))
     }
 
     /// Рассказать теням, каких построек больше нет.
@@ -515,7 +578,7 @@ impl GameWorld {
                 from: from.offset(0.0, -MUZZLE),
                 to: pack[target].position,
             });
-            self.hurt_phantom(&mut pack[target], PHAROS_RED_DAMAGE * power, from);
+            self.hurt_phantom(&mut pack[target], PHAROS_RED_DAMAGE * power, from, false);
         }
     }
 
@@ -554,24 +617,37 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ КОТИК
 
-    /// Удар когтями по тени под курсором. `true` — нажатие занято ударом, копать им не выйдет.
+    /// Взмах когтями: отбить звёздочку, ударить под курсором тень, а нет её — ниндзя. `true` —
+    /// нажатие занято ударом, копать им не выйдет.
     pub(super) fn slash(&mut self, input: Input) -> bool {
         let at = input.hands.at;
-        let near = at.distance_to(self.hero.position) <= REACH;
-        if !input.hands.dig || !near || self.hero.is_dead() {
+        let from = self.hero.position;
+        if !input.hands.dig || at.distance_to(from) > REACH || self.hero.is_dead() {
             return false;
         }
+        let ready = self.hero.claws <= 0.0;
+        if ready && self.parry(at) {
+            return true;
+        }
+        let shade = |shade: &&mut Phantom| shade.position.distance_to(at) < SLASH;
+        let ninja = |ninja: &Ninja| touches(ninja.position, SLASH_NINJA, at);
         let mut pack = core::mem::take(&mut self.phantoms);
-        let foe = pack
-            .iter_mut()
-            .find(|phantom| phantom.position.distance_to(at) < SLASH);
-        let busy = foe.is_some();
-        if let Some(foe) = foe.filter(|_| self.hero.claws <= 0.0) {
-            self.hero.claws = CLAW_CD;
-            self.omens.push(Omen::Slash { at });
-            self.hurt_phantom(foe, CLAW_DMG, self.hero.position);
+        let foe = pack.iter_mut().find(shade);
+        let found = foe.is_some();
+        if let Some(foe) = foe.filter(|_| ready) {
+            self.hurt_phantom(foe, CLAW_DMG, from, false);
         }
         self.phantoms = pack;
+        let busy = found
+            || if ready {
+                self.strike_ninja(ninja, CLAW_DMG, from, true)
+            } else {
+                self.ninjas.iter().any(|foe| foe.is_spelled() && ninja(foe))
+            };
+        if busy && ready {
+            self.hero.claws = CLAW_CD;
+            self.omens.push(Omen::Slash { at });
+        }
         busy
     }
 
@@ -580,7 +656,7 @@ impl GameWorld {
         1.0 - self.hero.pulse / (PULSE_PERIOD * self.traits.pulse)
     }
 
-    /// Импульс оглушает и чуть ранит всех теней рядом.
+    /// Импульс оглушает и чуть ранит всех теней рядом, а ниндзя достаётся сильнее.
     pub(super) fn pulse(&mut self) {
         if self.hero.is_dead() || self.hero.pulse > 0.0 {
             return;
@@ -592,10 +668,17 @@ impl GameWorld {
         for phantom in &mut pack {
             if phantom.position.distance_to(at) < PULSE_RADIUS {
                 phantom.daze(PULSE_STUN);
-                self.hurt_phantom(phantom, PULSE_DAMAGE, at);
+                self.hurt_phantom(phantom, PULSE_DAMAGE, at, false);
             }
         }
         self.phantoms = pack;
+        let mut squad = core::mem::take(&mut self.ninjas);
+        for ninja in &mut squad {
+            if ninja.position.distance_to(at) < PULSE_RADIUS {
+                self.hurt_ninja(ninja, PULSE_NINJA, at, true);
+            }
+        }
+        self.ninjas = squad;
     }
 
     /// Позвать тень: из этой клетки пойдёт пар, а потом она выйдет.
@@ -625,14 +708,27 @@ impl GameWorld {
     }
 
     /// Удар по тени из точки `from`. Рассеявшаяся роняет добычу и, если повезёт, шкатулку.
-    fn hurt_phantom(&mut self, phantom: &mut Phantom, damage: f64, from: Vec2) {
+    /// `star` — её задела звёздочка ниндзя, это не заслуга котика.
+    pub(super) fn hurt_phantom(
+        &mut self,
+        phantom: &mut Phantom,
+        damage: f64,
+        from: Vec2,
+        star: bool,
+    ) {
         if !phantom.hurt(damage, from) {
             return;
         }
         let (kind, at) = (phantom.kind, phantom.position);
-        self.count("stats_kills", 1);
-        let credit = self.hero.position.distance_to(from) < CREDIT;
-        self.omens.push(Omen::Dispelled { kind, at, credit });
+        if !star {
+            self.count("stats_kills", 1);
+        }
+        self.omens.push(Omen::Dispelled {
+            kind,
+            at,
+            credit: !star && self.hero.position.distance_to(from) < CREDIT,
+            star,
+        });
         let loot = match kind {
             Shadow::Shade => Some((Item::COAL, SHADE_DROP_COAL)),
             Shadow::Swarm => Some((Item::COPPER_ORE, SWARM_DROP_COPPER)),

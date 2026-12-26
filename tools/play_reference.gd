@@ -235,6 +235,7 @@ func _play() -> Array:
 		var sounds: Array = []
 		var hums: Array = []
 		var shades := PackedFloat32Array()
+		var ninjas := PackedFloat64Array()
 		for frame in 60:
 			_decide()
 			_spare()
@@ -256,9 +257,11 @@ func _play() -> Array:
 					_save._item_nodes().size()])
 			frames.append_array(Array(_trace()))
 			shades.append_array(_all_shades())
+			ninjas.append_array(_all_ninjas())
 		out.append({
 			"calls": calls,
 			"shades": shades,
+			"ninjas": ninjas,
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
@@ -317,17 +320,18 @@ func _all_shades() -> Array:
 	return out
 
 
-## Кадр Godot целиком: сначала физика — котик, вещи и тени, — потом мир. Возвращает вещи, которые
-## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
+## Кадр Godot целиком: сначала физика — котик, вещи, тени и ниндзя, — потом мир. Возвращает вещи,
+## которые выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
 	var before: Array = _save._item_nodes()
 	var built: Array = _world.machines.values()
+	var stars := get_nodes_in_group("shuriken")
 	_hero._physics_process(FRAME)
 	for e: Node2D in before:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)
 	var laid: Array = _save._item_nodes()
-	_haunt()
+	_haunt(stars)
 	# Останется ли от постройки, которую сломала тень, предмет, решает общий случай игры. Правило
 	# сверено в registry, здесь такой вещи нет ни там, ни там.
 	for e: Node2D in _save._item_nodes():
@@ -335,7 +339,7 @@ func _whole_frame() -> Array:
 			e.free()
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
-	for node: Node in before + built + get_nodes_in_group("phantom"):
+	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
 		if node.is_queued_for_deletion():
 			node.free()
 	var count := current_scene.get_child_count()
@@ -345,12 +349,12 @@ func _whole_frame() -> Array:
 	return fresh.filter(is_sack) + fresh.filter(func(e: Node2D) -> bool: return e.bag.is_empty()) + _fallen(count)
 
 
-## Ход теней, а за ними красных маяков: у маяков приоритет физики ниже.
-func _haunt() -> void:
+## Ход теней, ниндзя и звёздочек, а за ними красных маяков: у маяков приоритет физики ниже.
+func _haunt(stars: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
-	for p: Node2D in get_nodes_in_group("phantom"):
-		p._physics_process(FRAME)
+	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
+		foe._physics_process(FRAME)
 	for m: Node2D in _world.machines.values():
 		if m.kind == "Pharos":
 			m._physics_process(FRAME)

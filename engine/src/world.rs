@@ -17,6 +17,7 @@ mod garden;
 mod ground;
 mod hear;
 mod kitchen;
+mod ninja;
 mod phantom;
 mod plant;
 mod plight;
@@ -24,6 +25,7 @@ mod power;
 mod refit;
 mod registry;
 pub mod save;
+mod star;
 mod threat;
 mod touch;
 
@@ -40,15 +42,18 @@ pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
 };
+pub use ninja::{Act, Ninja};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
+pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 
 use dawn::{Ores, Regrowth};
+use ninja::Squad;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
@@ -61,7 +66,7 @@ use crate::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP, START_TIME,
         },
-        Catalog, Item, Known, Tile,
+        Catalog, Item, Known, Place as Use, Throw, Tile,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -225,6 +230,10 @@ pub struct GameWorld {
     paths: Paths,
     /// Тени в мире, в порядке появления.
     pub phantoms: Vec<Phantom>,
+    /// Котики-ниндзя и звёздочки в полёте. В файл они не пишутся: отряд приходит на одну ночь.
+    pub ninjas: Vec<Ninja>,
+    pub stars: Vec<Star>,
+    squad: Squad,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
     /// Что случилось с тенями на последнем шаге.
@@ -441,6 +450,9 @@ impl GameWorld {
             rng: Rng::new(chance),
             paths: Paths::new(&catalog, cells.tiles()),
             phantoms: Vec::new(),
+            ninjas: Vec::new(),
+            stars: Vec::new(),
+            squad: Squad::default(),
             night: Night::new(chance),
             omens: Vec::new(),
             threat: Threat::new(chance),
@@ -530,7 +542,7 @@ impl GameWorld {
     }
 
     /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему, ходят
-    /// тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
+    /// тени и ниндзя, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
         self.hush();
         (self.denied, self.taken, self.tended) = (None, None, None);
@@ -539,6 +551,7 @@ impl GameWorld {
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
+        let flying = self.stars.len();
         self.walk(input);
         if self.hero.is_dead() {
             self.paws.events.clear();
@@ -556,7 +569,7 @@ impl GameWorld {
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
         self.hear_loot();
-        self.move_phantoms();
+        self.move_foes(flying);
         self.live();
         self.wait_home();
     }
@@ -571,7 +584,7 @@ impl GameWorld {
             });
             self.scatter();
             self.hear_paws();
-            self.denied = self.use_held().err();
+            self.denied = self.use_held(input).err();
         }
         if input.pulse {
             self.pulse();
@@ -601,8 +614,8 @@ impl GameWorld {
         }
     }
 
-    /// Лапы нажали на постройку, которая крутится, или держат постройку либо семечко.
-    fn use_held(&mut self) -> Result<(), Denial> {
+    /// Лапы нажали на постройку, которая крутится, или держат постройку, семечко либо звёздочку.
+    fn use_held(&mut self, input: Input) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
                 Event::Turned { cell: (x, y) } => {
@@ -611,6 +624,10 @@ impl GameWorld {
                 }
                 Event::Foreign { cell: (x, y), item } => {
                     let cell = Cell { x, y };
+                    if self.catalog.item(item).place == Use::Throw(Throw::Star) {
+                        self.throw_star(input);
+                        return Ok(());
+                    }
                     return if PlantKind::from_seed(item).is_some() {
                         self.sow_held(cell)
                     } else {
@@ -663,8 +680,8 @@ impl GameWorld {
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: разведка, решётки, лучи, лава, вода, часы, ночь, растения,
-    /// постройки.
+    /// Порядок — как в кадре Godot: разведка, решётки, лучи, лава, вода, часы, ниндзя, ночь,
+    /// растения, постройки.
     fn live(&mut self) {
         self.explore();
         self.gnaw_grates();
@@ -683,6 +700,7 @@ impl GameWorld {
         if self.clock.step() {
             self.dawn();
         }
+        self.call_ninjas();
         self.watch_night();
         self.tend_plants();
         self.regrow_ores();
@@ -741,16 +759,15 @@ impl GameWorld {
 
     /// Открыть двери, в которые бьёт луч, и закрыть остальные (`World.update_light_doors`).
     fn move_doors(&mut self) {
-        // Дверь не прихлопнет того, кто стоит в проёме, будь то и тень.
+        // Дверь не прихлопнет того, кто стоит в проёме, будь то и тень или ниндзя.
+        let foes: Vec<Vec2> = self.foes().collect();
         let busy = |cell| {
             const GAP: Vec2 = Vec2 { x: 14.0, y: 14.0 };
-            const SHADE: Vec2 = Vec2 { x: 12.0, y: 16.0 };
+            const FOE: Vec2 = Vec2 { x: 12.0, y: 16.0 };
             let Cell { x, y } = place(cell);
             let corner = Vec2::new(f64::from(x * 16 + 1), f64::from(y * 16 + 1));
-            let body = |shade: &Phantom| (shade.position - SHADE * 0.5, SHADE);
-            let mut shades = self.phantoms.iter();
-            !self.hero.is_dead() && self.hero.touches(corner, GAP.x)
-                || shades.any(|shade| overlap(body(shade), (corner, GAP)))
+            let stands = |&at: &Vec2| overlap((at - FOE * 0.5, FOE), (corner, GAP));
+            !self.hero.is_dead() && self.hero.touches(corner, GAP.x) || foes.iter().any(stands)
         };
         let lit = self.beams.lit_doors();
         let changes = self.doors.update(lit, self.cells.tiles(), busy);

@@ -2,6 +2,7 @@
 //! котик, лучи и кнопки.
 use super::{
     light::{Light, Material, Painted},
+    ninja::{Pins, PINNED},
     Scene, Tool, FRAME,
 };
 use crate::render::{blend, Canvas, DIGITS};
@@ -54,6 +55,8 @@ pub(crate) struct Gallery {
     backs: [Picture; 3],
     flora: Flora,
     pub(super) album: Album,
+    /// Звёздочки, что торчат из стен.
+    pins: Pins,
 }
 
 impl Gallery {
@@ -68,10 +71,12 @@ impl Gallery {
                 *part = (f32::from(*part) * share).round() as u8;
             }
         }
+        let album = Album::new(&tiles, &Catalog::new(Biome::Meadow));
         Self {
             backs: [sheath, plank_wall(), hollow()],
             flora: Flora::new(&tiles),
-            album: Album::new(&tiles, &Catalog::new(Biome::Meadow)),
+            pins: Pins::new(album.icon(PINNED)),
+            album,
             tiles,
             decor: first,
         }
@@ -219,7 +224,10 @@ impl Scene {
             sketch.move_to(drop.position);
             let Stack { item, count, .. } = drop.stack;
             let alpha = if fades { 0.4 } else { 0.95 };
-            self.gallery.draw_thing(&mut sketch, item, count, alpha);
+            match drop.pin {
+                Some(cell) => self.gallery.pins.draw(&mut sketch, cell, alpha),
+                None => self.gallery.draw_thing(&mut sketch, item, count, alpha),
+            }
         }
         for loot in &world.loot {
             sketch.move_to(loot.drop.position);
@@ -257,7 +265,10 @@ impl Scene {
                 }
             }
         }
+        self.draw_ninjas(&mut sketch, frame);
+        self.draw_stars(&mut sketch);
         done(&sketch, Material::Plain);
+        self.draw_ninja_eyes(&mut sketch, frame);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);

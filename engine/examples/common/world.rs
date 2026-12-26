@@ -64,6 +64,36 @@ pub fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
     wrong.count() == 0 && godot.len() == rust.len()
 }
 
+/// Сверить всех ниндзя и звёздочки кадра (`_all_ninjas` в инструменте).
+pub fn meet_ninjas(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
+    let squad = world.ninjas.iter().map(|ninja| {
+        let mut numbers = ninja.numbers().to_vec();
+        numbers.push((ninja.rolls() & 0xFF_FFFF) as f64);
+        numbers
+    });
+    let stars = world.stars.iter().map(|star| star.numbers().to_vec());
+    let mut same = true;
+    let groups = [("ниндзя", squad.collect()), ("звёздочка", stars.collect())];
+    for (name, rust) in groups as [(&str, Vec<Vec<f64>>); 2] {
+        let width = if name == "ниндзя" { 19 } else { 8 };
+        let (count, rest) = saved.split_first().unwrap();
+        let (godot, rest) = rest.split_at(*count as usize * width);
+        *saved = rest;
+        let godot: Vec<_> = godot.chunks(width).collect();
+        if godot.len() != rust.len() {
+            eprintln!("{when}, {name}: {} и {}", godot.len(), rust.len());
+            same = false;
+        }
+        for (i, (godot, rust)) in godot.iter().zip(&rust).enumerate() {
+            if godot != rust {
+                eprintln!("{when}, {name} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+                same = false;
+            }
+        }
+    }
+    same
+}
+
 /// Позвать тень, как инструмент: место и номер вида.
 pub fn beckon(world: &mut GameWorld, order: &[Variant]) {
     let Variant::Vector2i([x, y]) = order[1] else {
@@ -730,8 +760,11 @@ pub fn things(world: &GameWorld) -> Variant {
 fn thing(loot: &Loot) -> String {
     let drop: &Drop = &loot.drop;
     let bag: Vec<_> = loot.bag.iter().map(stack).collect();
+    let pin = drop.pin.map_or(String::new(), |(x, y)| {
+        format!(" pin {}", cell(Cell { x, y }))
+    });
     format!(
-        "{}, {}, {}, {}, {} {} {}, bag {} [{}], {} {}",
+        "{}, {}, {}, {}, {} {} {}, bag {} [{}], {} {}{pin}",
         stack(&drop.stack),
         point(drop.position),
         point(drop.velocity),

@@ -227,3 +227,101 @@ fn a_sleepy_cat_is_sent_to_bed_and_nothing_disturbs_its_sleep() {
     scene.step(|action| action == Action::Jump, Press::default());
     assert!(scene.is_up());
 }
+
+/// Ночь на площадке и ниндзя столькими клетками правее котика.
+fn ambush(scene: &mut Scene, right: i32) {
+    (scene.world.clock.day, scene.world.clock.time) = (2, 0.7);
+    live(scene, 0.1);
+    scene.world.ninjas.clear();
+    scene.world.send_squad(7);
+    scene.world.ninjas.truncate(1);
+    scene.world.ninjas[0].position =
+        (scene.world.hero.position).offset(f64::from(right * SIZE), 0.);
+}
+
+#[test]
+fn a_fresh_tap_anywhere_parries_the_star_and_nothing_else() {
+    let mut scene = terrace();
+    ambush(&mut scene, 8);
+    let tap = Press {
+        at: (30, 200),
+        main: true,
+        second: false,
+    };
+    let swing = |scene: &mut Scene, press: Press| {
+        let mut hands = Hands {
+            at: scene.under(press.at),
+            dig: press.main,
+            place: false,
+        };
+        scene.swing(press, &mut hands);
+        hands
+    };
+    // Звёздочек рядом нет: палец копает, как обычно.
+    assert!(swing(&mut scene, tap).dig);
+    swing(&mut scene, Press::default());
+    while scene.star_near(Vec2::default()).is_none() {
+        live(&mut scene, STEP);
+    }
+    let star = scene.world.stars[0].position;
+    let hands = swing(&mut scene, tap);
+    assert!(hands.at == star && hands.dig && !hands.place);
+    scene.world.stars.clear();
+    // Тот же палец землю за звёздочкой не копает, а следующий — уже да.
+    assert!(!swing(&mut scene, tap).dig);
+    swing(&mut scene, Press::default());
+    assert!(swing(&mut scene, tap).dig);
+}
+
+#[test]
+fn words_about_ninjas_come_once_and_step_aside_for_a_door() {
+    let mut scene = terrace();
+    let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+    assert_eq!(plate(&scene), None);
+    scene.world.bag.slots[0] = Stack::new(Item::NINJA_STAR, 1);
+    assert!(plate(&scene).unwrap().contains("бросить звёздочку"));
+    ambush(&mut scene, 8);
+    let warns = |scene: &Scene| plate(scene).is_some_and(|words| words.contains("Ниндзя рядом"));
+    assert!(warns(&scene));
+    let (x, y) = cell_of(scene.world.hero.position);
+    scene.world.set_tile(x + 1, y, Tile::DOOR.0);
+    assert!(!warns(&scene), "дверь под E важнее");
+    scene.world.set_tile(x + 1, y, Tile::AIR.0);
+
+    // Расколдованный спасибо скажет, а плашки о нём уже нет.
+    scene.world.ninjas[0].position = scene.world.hero.position.offset(30., 0.);
+    scene.world.ninjas[0].hp = 1.;
+    scene.choose(Action::Pulse);
+    scene.step(|_| false, Press::default());
+    assert!(scene.notice.0.starts_with("Котик-ниндзя расколдован"));
+    assert!(!warns(&scene));
+    assert!(scene.touched, "находка попадёт в файл");
+}
+
+#[test]
+fn a_ninja_and_its_star_are_drawn_with_glowing_eyes() {
+    let mut scene = terrace();
+    ambush(&mut scene, 6);
+    let commands = |scene: &mut Scene| {
+        scene.settle();
+        scene.sketch.list.len()
+    };
+    let near = commands(&mut scene);
+    let ninja = scene.world.ninjas.remove(0);
+    let empty = commands(&mut scene);
+    assert!(near > empty + 60, "{near} и {empty}");
+    // Зрачки лежат в слое, который ночь не гасит.
+    scene.world.ninjas.push(ninja);
+    scene.settle();
+    let glow = mur_glitch_core::catalog::Rgba::opaque(0x7FE6D2);
+    let pupil = |draw: &mur_glitch_core::canvas::Draw| {
+        matches!(draw, mur_glitch_core::canvas::Draw::Rect(rect, color)
+            if *color == glow && (rect.w, rect.h) == (1., 2.))
+    };
+    let first = scene.sketch.list.iter().position(pupil).unwrap();
+    let mut seams = scene.seams.iter();
+    let (_, material) = seams.find(|(end, _)| *end > first).unwrap();
+    assert!(matches!(material, Material::Glowing));
+    scene.world.ninjas[0].position.x += 900.;
+    assert_eq!(commands(&mut scene), empty);
+}
