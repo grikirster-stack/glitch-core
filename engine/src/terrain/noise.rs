@@ -59,6 +59,39 @@ impl Noise {
     }
 }
 
+/// Шум из случайных чисел в узлах сетки, `TYPE_VALUE` с частотой 1 и без октав.
+pub(crate) struct Value {
+    seed: i32,
+}
+
+impl Value {
+    pub(crate) fn new(seed: i32) -> Self {
+        Self { seed }
+    }
+
+    pub(crate) fn at(&self, x: f64, y: f64) -> f64 {
+        let (x, y) = (x as f32, y as f32);
+        let (i, j) = (fast_floor(x), fast_floor(y));
+        let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+        let (across, down) = (ease(x - i as f32), ease(y - j as f32));
+        let knot = |i, j| {
+            let hash = corner(self.seed, i, j);
+            let hash = hash.wrapping_mul(hash);
+            (hash ^ (hash << 19)) as f32 * (1.0 / 2_147_483_648.0)
+        };
+        let row = |j| {
+            let (left, right) = (knot(i, j), knot(i + 1, j));
+            left + across * (right - left)
+        };
+        let (top, bottom) = (row(j), row(j + 1));
+        f64::from(top + down * (bottom - top))
+    }
+}
+
+fn corner(seed: i32, i: i32, j: i32) -> i32 {
+    (seed ^ i.wrapping_mul(501_125_321) ^ j.wrapping_mul(1_136_930_381)).wrapping_mul(0x27d4_eb2d)
+}
+
 // В таблице FastNoiseLite пять раз повторяются 24 направления с шагом
 // 15°, затем идут восемь с шагом 45°. Косинус сдвинут на четверть оборота.
 const SINE: [f32; 24] = {
@@ -76,8 +109,7 @@ const SINE: [f32; 24] = {
 };
 
 fn gradient(seed: i32, i: i32, j: i32, x: f32, y: f32) -> f32 {
-    let hash = (seed ^ i.wrapping_mul(501_125_321) ^ j.wrapping_mul(1_136_930_381))
-        .wrapping_mul(0x27d4_eb2d);
+    let hash = corner(seed, i, j);
     let index = (((hash ^ (hash >> 15)) >> 1) & 127) as usize;
     let dir = if index < 120 {
         index % 24

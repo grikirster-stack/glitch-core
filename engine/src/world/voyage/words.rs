@@ -3,7 +3,7 @@
 
 use super::{
     siege::{FILL, RANKS},
-    Answer, GameWorld, Hitch, Voyage, VoyageEvent, STORE, TASKS,
+    Answer, GameWorld, Hitch, Voyage, VoyageEvent, STORE,
 };
 use crate::{catalog::Item, math::floor, room::Fixture, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
@@ -63,7 +63,7 @@ impl GameWorld {
     }
 
     /// Весь список груза: «бревно 12/30, камень 80/80».
-    fn cargo_words(&self) -> String {
+    pub(super) fn cargo_words(&self) -> String {
         let words = self.voyage.cargo.iter().map(|line| {
             let name = self.catalog.item_name(line.item).to_lowercase();
             format!("{name} {}/{}", line.have.min(line.need), line.need)
@@ -285,16 +285,7 @@ impl Answer {
                 "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними.".into()
             }
             &Self::Shut(to) => {
-                let voyage = &world.voyage;
-                let why = if to == world.land.biome {
-                    "мы здесь".into()
-                } else if super::next(voyage.frontier()) == Some(to) {
-                    let done = voyage.helped.min(TASKS);
-                    format!("помоги котикам этого края: заданий {done}/{TASKS}")
-                } else {
-                    "сначала открой края по порядку".into()
-                };
-                format!("Туда пока нельзя: {why}.")
+                format!("Туда пока нельзя: {}.", world.shut_words(Some(to)))
             }
             Self::Spent => "Посылка за эту смену уже пришла. Следующая — после рассвета".into(),
             Self::Poor { price, have } => format!(

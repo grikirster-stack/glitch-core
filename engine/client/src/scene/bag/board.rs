@@ -15,7 +15,7 @@ use mur_glitch_core::{
     art::SIZE,
     body::center,
     catalog::Item,
-    terrain::Biome,
+    globe::emblem,
     world::{Answer, Line, STEP},
     worldgen::Cell,
 };
@@ -119,20 +119,6 @@ pub(in crate::scene) struct Board {
     pause: f64,
     /// Какую вещь и за сколько рыбок уже спросили.
     asked: Option<(Item, u32)>,
-}
-
-/// Цвет кружка края на карте (`Biomes.COLORS`).
-fn color(land: Biome) -> u32 {
-    match land {
-        Biome::Meadow => 0x7ed957,
-        Biome::Snow => 0xe8f4ff,
-        Biome::Mushroom => 0xc78cf0,
-        Biome::City => 0xf2b866,
-        Biome::Mountains => 0x9aa4b4,
-        Biome::Hell => 0xf0603a,
-        Biome::Forest => 0x3e8a5a,
-        Biome::Bones => 0xe2b878,
-    }
 }
 
 impl Scene {
@@ -296,7 +282,7 @@ impl Scene {
             ("Склад - груз для котолёта", "×")
         };
         canvas.label(x + 8, y + 10, sheet.big, title, TEXT);
-        self.draw_push(canvas, sheet.close, close, true);
+        self.draw_knob(canvas, sheet.close, close, true);
         self.draw_cargo(canvas, board);
         self.draw_course(canvas, board);
         if !self.phone {
@@ -386,8 +372,8 @@ impl Scene {
     fn draw_course(&self, canvas: &mut Canvas, board: &Board) {
         let (world, sheet) = (&self.world, self.desk());
         let big = sheet.big;
-        self.draw_push(canvas, sheet.back, "←", true);
-        self.draw_push(canvas, sheet.next, "→", true);
+        self.draw_knob(canvas, sheet.back, "←", true);
+        self.draw_knob(canvas, sheet.next, "→", true);
         let [head, blurb] = world.course_words();
         let Area(left, y, side, tall) = sheet.back;
         let room = sheet.next.0 - left - side;
@@ -399,7 +385,7 @@ impl Scene {
         let start = left + side + (room - text::width(to, 1) - 14) / 2;
         let first = y + if name.is_some() { 5 } else { tall / 2 - 3 };
         if let Some(land) = world.destination() {
-            canvas.rect(start, first - 2, 10, 10, color(land));
+            canvas.rect(start, first - 2, 10, 10, emblem(land).0);
         }
         canvas.label(start + 14, first, 1, to, TEXT);
         if let Some(name) = name {
@@ -417,27 +403,18 @@ impl Scene {
             let under = sheet.button.1 - 6 - sheet.tall(hint.len());
             canvas.rows((sheet.story.0, under), big, &hint, DIM);
         }
-        self.draw_push(canvas, sheet.button, caption.trim_end_matches('!'), live);
+        self.draw_knob(canvas, sheet.button, caption.trim_end_matches('!'), live);
     }
 
-    fn draw_push(&self, canvas: &mut Canvas, area: Area, words: &str, live: bool) {
+    /// Кнопка доски: большая красная, пока её можно нажать, а остальные тёмные.
+    fn draw_knob(&self, canvas: &mut Canvas, area: Area, words: &str, live: bool) {
         let sheet = self.desk();
-        let Area(x, y, wide, tall) = area;
-        let main = area == sheet.button;
-        let hot = self.is_hot() && area.holds(self.cursor());
-        let paper = match (main, live) {
-            (true, true) => BUTTON,
-            (true, false) => SHUT,
-            _ => 0x2e2e38,
+        let colors = match (area == sheet.button, live) {
+            (true, true) => (BUTTON, 0xffffff),
+            (true, false) => (SHUT, 0xffffff),
+            _ => (0x2e2e38, EDGE),
         };
-        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
-        canvas.rect(x, y, wide, tall, paper);
-        let edge = if main { 0xffffff } else { EDGE };
-        canvas.border(x, y, wide, tall, blend(paper, edge, 120));
-        canvas.centred(area, sheet.big, words, if live { TEXT } else { DIM });
-        if hot && self.window.steered {
-            canvas.steered(area);
-        }
+        self.draw_push(canvas, (area, sheet.big), words, colors, live);
     }
 }
 
@@ -454,6 +431,7 @@ mod tests {
         inventory::Stack,
         paws::Hands,
         skills::Skills,
+        terrain::Biome,
         world::{GameWorld, Input, Player},
     };
     use std::rc::Rc;

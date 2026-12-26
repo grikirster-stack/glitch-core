@@ -37,6 +37,7 @@ mod rainbow;
 mod refit;
 mod registry;
 pub mod save;
+mod shops;
 mod ski;
 mod star;
 mod threat;
@@ -78,7 +79,9 @@ pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
-pub use voyage::{Answer, Hitch, Line, Rocket, Siege, Voyage, VoyageEvent, Watch, FLIGHT};
+pub use voyage::{
+    Answer, Hitch, Line, Rocket, Siege, Sighting, Voyage, VoyageEvent, Watch, FLIGHT,
+};
 pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
