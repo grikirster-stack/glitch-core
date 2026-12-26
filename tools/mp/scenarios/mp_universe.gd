@@ -17,7 +17,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    запись о нём в доме — прежняя, без рюкзака.
 ##
 ## История у вселенной тоже одна (ADR-039, правило 8; Universe._share_story): глава, прочитанная дома, и
-## роща за озером видны клиенту в «Снегу», а кусочек письма, найденный там, ложится в журнал дома.
+## роща за озером видны клиенту в «Снегу», а кусочек письма, найденный там, ложится в журнал дома. Кого дома
+## уже слышали на сигнал, к тем карточка и в «Снегу» не зовёт.
 
 const MARK: int = IDs.I.LAMP
 ## Что вошедший напрямую «подобрал» в доме, пока ждал отправки следом.
@@ -41,6 +42,7 @@ const STALE_SEC: int = 3600
 const CHAPTER: int = 3
 const SONG: Dictionary = {"fallen": true, "awake": true, "color": 4, "beats": 2, "worked": 6, "words": [
 		{"shape": 1, "color": 1, "notes": [1, 4]}]}
+const HEARD: int = 5
 
 ## Хост: [меток, вещей всего] в рюкзаке клиента перед рейсом. Второму запуску клиента идёт
 ## флагом: файлы обмена он ищет по порту своей сессии, а она у него уже на сервере «Снега».
@@ -169,9 +171,11 @@ func run_host() -> void:
 	share_put("bag", _bag)
 	Tech.read_chapter(CHAPTER)
 	Game.star_song.load_state(SONG, false)
-	ok("история дома — глава и роща — в общей папке", await wait_until(func() -> bool:
+	Game.signal_heard = HEARD
+	ok("история дома — глава, роща и кого слышали — в общей папке", await wait_until(func() -> bool:
 		var told: Dictionary = Universe.story()
-		return (told.get("pages", []) as Array).has(CHAPTER) and told.get("song", {}) == Game.star_song.save_state(), 5.0),
+		return (told.get("pages", []) as Array).has(CHAPTER) and told.get("song", {}) == Game.star_song.save_state() \
+				and int(told.get("heard", 0)) == HEARD, 5.0),
 			str(Universe.story()))
 	await barrier("rocket")
 	ok("клиент сел — на борту 1", await wait_until(func() -> bool: return v.aboard_n == 1, 8.0), "%d" % v.aboard_n)
@@ -255,6 +259,7 @@ func run_host() -> void:
 	v.reset()
 	Tech.reset()
 	Game.star_song.load_state({}, false)
+	Game.signal_heard = 0
 	finish()
 
 
@@ -319,6 +324,7 @@ func run_client(i: int) -> void:
 	ok("c%d: глава, прочитанная дома, и роща с озером — и в «Снегу»" % i, await wait_until(func() -> bool:
 		return Tech.read_chapters.has(CHAPTER) and Game.star_song.color == 4 and Game.star_song.words.size() == 1, 10.0),
 			"%s, %s" % [str(Tech.read_chapters), str(Game.star_song.save_state())])
+	ok("c%d: кого слышали дома, здесь тоже знают" % i, Game.signal_heard == HEARD, str(Game.signal_heard))
 	ok("c%d: котолёт сел у лагеря «Снега»" % i, await wait_until(func() -> bool:
 		return v.rocket_cell.x >= 0 and v.rocket != null, 10.0))
 	ok("c%d: герой у дверцы" % i, v.rocket != null and await wait_until(func() -> bool:
