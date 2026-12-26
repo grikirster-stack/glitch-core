@@ -212,8 +212,9 @@ impl Scene {
     pub(super) fn order_tip(&self, row: usize) -> Vec<(String, u32)> {
         let act = match self.device {
             Device::Touch => "Тап",
+            Device::Gamepad => "A",
             Device::Keys if !self.window.steered => "Клик",
-            _ => "Enter",
+            Device::Keys => "Enter",
         };
         let Some(order) = self.order(row) else {
             let how = "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя";

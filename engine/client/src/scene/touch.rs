@@ -133,15 +133,13 @@ impl Fingers {
 }
 
 impl Scene {
-    /// Палец лёг на экран. Ответ — просьба, с которой мир сам не справится: уйти к списку миров.
-    /// Погасший пульт возвращается, и то же касание уже работает.
-    pub fn put_finger(&mut self, id: i32, at: (i32, i32)) -> Option<Action> {
+    /// Палец лёг на экран. Погасший пульт возвращается, и то же касание уже работает.
+    pub fn put_finger(&mut self, id: i32, at: (i32, i32)) {
         self.fingers.quiet = 0.;
         let hold = self.grasp(at);
         if !self.has_window() {
             self.fingers.holds.insert(id, hold);
         }
-        (hold == Hold::Key(Key::Worlds)).then_some(Action::Atlas)
     }
 
     fn grasp(&mut self, at: (i32, i32)) -> Hold {
@@ -259,7 +257,7 @@ impl Scene {
             }
             Key::Take => self.taking = self.takeable(),
             Key::Bag => self.choose(Action::Bag),
-            Key::Worlds => (),
+            Key::Menu => self.open_pause(),
             Key::Jump | Key::Use | Key::Pulse => self.fingers.pulses[key as usize] = TAP,
         }
     }
@@ -511,7 +509,7 @@ impl Scene {
             Key::Take => "забрать",
             Key::Pulse => "импульс",
             Key::Bag => "рюкзак",
-            Key::Worlds => "миры",
+            Key::Menu => "меню",
         };
         Look {
             on: match key {

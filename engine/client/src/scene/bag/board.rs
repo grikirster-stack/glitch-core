@@ -217,16 +217,26 @@ impl Scene {
         }
     }
 
-    /// Рамка на шаг: большая кнопка, стрелки над ней и крестик.
+    /// Рамка на шаг: большая кнопка, стрелки над ней, крестик и ценники.
     pub(super) fn steer_board(&mut self, way: (i32, i32)) {
         let (sheet, at) = (self.desk(), self.cursor());
-        let places = [sheet.button, sheet.back, sheet.next, sheet.close].map(|area| (area, area));
-        let now = places.iter().find(|(area, _)| area.holds(at));
-        let next = match now.filter(|_| self.window.steered) {
-            Some(&(from, _)) => nearest(from, way, places),
-            None => Some(places[0]),
-        };
-        if let Some((area, _)) = next {
+        let rows = self.world.voyage.cargo.iter().enumerate();
+        let tags = rows.filter(|(_, line)| self.world.parcel_price(line.item).is_some());
+        let tags = tags.map(|(row, _)| sheet.tag(row));
+        let places = [sheet.button, sheet.back, sheet.next, sheet.close];
+        let mut places: Vec<_> = places.into_iter().chain(tags).collect();
+        if !self.window.steered {
+            self.point_to(sheet.button);
+            return;
+        }
+        // Купленный ценник пропадает, тогда рамка идёт с того места, где он был.
+        let now = places.iter().find(|area| area.holds(at)).copied();
+        let from = now.unwrap_or(Area(at.0, at.1, 1, 1));
+        // Вверх и вниз — по своему столбцу: груз слева, а край и кнопка справа.
+        let is_cargo = |area: &Area| area.0 < sheet.back.0;
+        places.retain(|area| way.1 == 0 || is_cargo(area) == is_cargo(&from));
+        let places = places.into_iter().map(|area| (area, area));
+        if let Some((area, _)) = nearest(from, way, places) {
             self.point_to(area);
         }
     }
@@ -344,13 +354,13 @@ impl Scene {
         let big = self.desk().big;
         let Area(x, y, wide, tall) = area;
         let live = self.world.parcel_refusal(price).is_none();
-        let hot = self.device == Device::Keys && live && area.holds(self.cursor());
+        let hot = self.is_hot() && area.holds(self.cursor());
         let paper = match (live, sure) {
             (false, _) => SHUT,
             (true, true) => SURE,
             (true, false) => PRICE,
         };
-        let paper = blend(paper, 0xffffff, if hot { 30 } else { 0 });
+        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
         canvas.rect(x, y, wide, tall, paper);
         canvas.border(x, y, wide, tall, blend(paper, 0xffffff, 90));
         let price = price.to_string();
@@ -367,6 +377,9 @@ impl Scene {
             7,
             if live { GOLD } else { DIM },
         );
+        if hot && self.window.steered {
+            canvas.steered(area);
+        }
     }
 
     /// Куда летим, что там и большая кнопка. Ответ доски важнее рассказа о крае.
