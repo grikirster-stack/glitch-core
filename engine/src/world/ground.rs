@@ -12,6 +12,15 @@ use crate::{
 use alloc::vec::Vec;
 
 impl GameWorld {
+    /// Кнопка полёта на телефоне. Вернёт true, если котик взлетел или сложил лапки.
+    pub fn set_flying(&mut self, on: bool) -> bool {
+        let allowed = self.is_workshop()
+            && !self.hero.is_dead()
+            && self.hero.nap.is_none()
+            && self.hero.ride.is_none();
+        self.hero.set_flying(on && allowed)
+    }
+
     /// Клетки мира для тех, кто по ним ходит.
     pub fn space(&self) -> Space<'_> {
         Space {
@@ -76,6 +85,10 @@ impl GameWorld {
 }
 
 impl Ground for GameWorld {
+    fn is_workshop(&self) -> bool {
+        GameWorld::is_workshop(self)
+    }
+
     fn is_built(&self, x: i32, y: i32) -> bool {
         self.building_at(Cell { x, y }).is_some()
     }

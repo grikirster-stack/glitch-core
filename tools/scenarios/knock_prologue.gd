@@ -1,13 +1,17 @@
 extends ScenarioBase
 ## «Кто стучит?» — пролог сквозной истории (Knock, docs/home-yard.md, «Кто стучит?»).
-##  * день — тихо; сумерки, а котик в шахте — стук ждёт, пока он поднимется; поднялся — колокольчик
-##    звонит сам: два коротких, один длинный, Пушок говорит, что это не он; карточка зовёт к колокольчику;
+##  * день — тихо; сумерки, а котик в шахте — стук ждёт, пока он поднимется; поднялся, пусть и ночью, —
+##    колокольчик звонит сам: два коротких, один длинный, Пушок говорит, что это не он; карточка зовёт
+##    к колокольчику;
 ##  * E у колокольчика — ответ: стучи в любом ритме, а замолчал — снизу повторяют удар в удар и в первый
 ##    раз добавляют свой позывной; пока снизу отвечают, E не перебивает; днём внизу спят;
 ##  * у каждого из шести жителей своя версия, по разу; принёс, что просили, — сначала задание;
 ##  * утром под колокольчиком росток света: E — в рюкзаке; рюкзак полон — под ногами;
 ##  * карточка ведёт дальше: посади → горелка → уголь → поверни → росток растёт → спроси в Мурграде;
 ##    зовёт раз в день, а сделал шаг — следующий сразу;
+##  * мимо зов не проходит: у игры никого — стук ждёт, пока вернутся; не ответил вечером — раз в день
+##    зовёт карточка, и не больше FarmGoal.KNOCK_TIMES раз; живёт далеко от двора — свет толкается прямо
+##    под ним и мигают его фонари, а ответил — дальше только у двора;
 ##  * не ответил — три вечера словами, четвёртый только звон; вечером на звон отзываются снова;
 ##  * сохранение; файл до пролога и мусор в нём; где пролога нет — мастерская, карта из мастерской,
 ##    другой край, проверки;
@@ -36,6 +40,8 @@ func run() -> void:
 	await _gift()
 	await _to_the_flower()
 	_saved()
+	await _waits_for_you()
+	await _far_from_home()
 	await _three_evenings()
 	_where_not()
 	Knock.staged = false
@@ -66,6 +72,10 @@ func _at(x: int, h: int) -> Vector2i:
 
 func _dusk() -> void:
 	Game.time_of_day = Balance.DUSK_START + 0.001
+
+
+func _night() -> void:
+	Game.time_of_day = Balance.NIGHT_START + 0.02
 
 
 func _next_day() -> void:
@@ -135,15 +145,20 @@ func _first_evening() -> void:
 	_dusk()
 	await wait(1.4)
 	ok("сумерки, а котик в шахте — стук его ждёт", Game.knock.state == Knock.St.QUIET and Game.knock.rang == 0)
+	_night()
+	await wait(1.2)
+	var deep: bool = Game.knock.state == Knock.St.QUIET
 	player.global_position = World.spawn_point
 	player.vel = Vector2.ZERO
-	_dusk()
 	var called: bool = await wait_until(func() -> bool: return Game.knock.state == Knock.St.CALLED, 3.0)
+	called = called and deep and Game.is_night()
+	_dusk()
 	await wait(0.1)
-	ok("поднялся — колокольчик звонит сам, Пушок проснулся: «Это не я звонил»", called and KnockFx.playing()
+	ok("поднялся уже ночью — колокольчик звонит сам, Пушок проснулся: «Это не я звонил»", called and KnockFx.playing()
 			and bell._swing_t > 0.0 and nb.awake and nb.say_text == HUD.device_words(Tr.shown(Knock.PUSHOK_CALL))
 			and note_has("зазвонил сам") and note_has("Это не я звонил"), " | ".join(PackedStringArray(note_texts())))
-	ok("гирлянды Большого дерева на месте — есть чему мигать", KnockFx.lanterns().size() >= 8, str(KnockFx.lanterns().size()))
+	var garlands: int = KnockFx.lanterns(World.yard_area()).size()
+	ok("гирлянды Большого дерева на месте — есть чему мигать", garlands >= 8, str(garlands))
 	var fx: KnockFx = KnockFx.live
 	var struck: Array = [0]
 	while is_instance_valid(fx) and KnockFx.live == fx:
@@ -275,7 +290,7 @@ func _theories() -> void:
 
 func _gift() -> void:
 	UI.hud.clear_notes()
-	Game.time_of_day = Balance.NIGHT_START + 0.02
+	_night()
 	await wait(0.8)
 	ok("та же ночь — подарка ещё нет", Game.knock.state == Knock.St.ANSWERED)
 	_next_day()
@@ -411,6 +426,102 @@ func _saved() -> void:
 	ok("мусор в файле пролог не ломает", Game.knock.state == Knock.St.DONE and Game.knock.told == 0 and Game.knock.rang == 0)
 	Game.knock.reset()
 	ok("новый мир: в файле о прологе ни слова", Game.knock.save_state().is_empty() and not Game.save_state().has("knock"))
+
+
+# ---------------------------------------------------------------- ЗОВ НЕ ПРОПАДАЕТ
+
+## Кого карточка позовёт вне очереди, когда пройдёт минута дня. HUD спрашивает её и сам — счёт заново.
+func _early_call() -> Dictionary:
+	FarmGoal._early = IDs.I.NONE
+	FarmGoal._early_from = -1.0
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	return FarmGoal.early(player)
+
+
+## Записи ребёнка 26.12.2026: два вечера из трёх у игры никого не было, а днём про стук не напоминал никто.
+func _waits_for_you() -> void:
+	var hold: FocusHold = UI.focus_hold
+	Game.knock.reset()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	release_keys()
+	hold.returned()   # у проверок окна перед глазами может и не быть: мир из-за него не встаёт
+	hold.in_tests = true
+	hold._input_at = Time.get_ticks_msec() - int(FocusHold.IDLE_SEC * 1000.0) - 500
+	_next_day()
+	_dusk()
+	await wait(1.4)
+	var quiet: Array = [Game.knock.calls]
+	_night()
+	await wait(1.2)
+	quiet.append(Game.knock.calls)
+	hold._input_at = Time.get_ticks_msec()
+	var rung: bool = await wait_until(func() -> bool: return KnockFx.playing(), 3.0)
+	hold.in_tests = false
+	ok("у игры никого — стук ждёт; вернулись среди ночи — стучат", quiet == [0, 0] and rung and Game.knock.calls == 1,
+			"%s, потом %d" % [quiet, Game.knock.calls])
+	await _rung()
+	FarmGoal.reset()
+	_next_day()
+	var soon: Dictionary = FarmGoal.early(player)
+	var called: Dictionary = _early_call()
+	ok("не ответил — днём карточка ведёт к колокольчику", String(soon.get("text", "")) != "Ответь на стук"
+			and String(called.get("text", "")) == "Ответь на стук"
+			and Vector2(called.get("at", Vector2.INF)) == World.yard_bell.bell_center(), "%s → %s" % [soon, called])
+	var same_day: String = String(_early_call().get("text", ""))
+	Game.day_number += 1
+	var next_day: String = String(_early_call().get("text", ""))
+	ok("зовёт раз в день, завтра — снова", same_day != "Ответь на стук" and next_day == "Ответь на стук",
+			"%s / %s" % [same_day, next_day])
+	FarmGoal._knock_calls["call"] = FarmGoal.KNOCK_TIMES
+	Game.day_number += 1
+	var enough: String = String(_early_call().get("text", ""))
+	Game.knock.state = Knock.St.GIFT
+	var gift: String = String(_early_call().get("text", ""))
+	ok("не хочет отвечать — карточка отстала, а о подарке потом всё равно скажет", enough != "Ответь на стук"
+			and gift == "Загляни под колокольчик", "%s / %s" % [enough, gift])
+	FarmGoal.reset()
+
+
+## Вечер с этого места и с состоянием state: зов, который сейчас звучит (null — не зазвонил).
+func _call_here(state: int) -> KnockFx:
+	await wait(0.6)   # камера догоняет котика: «слышно ли колокольчик» считают от неё
+	Game.knock.reset()
+	Game.knock.state = state
+	_dusk()
+	if not await wait_until(func() -> bool: return KnockFx.playing(), 3.0):
+		return null
+	return KnockFx.live
+
+
+## Тот же ребёнок жил в сотне клеток от двора: колокольчик оттуда не виден, а слышно его еле-еле.
+func _far_from_home() -> void:
+	var under_camp: Vector2 = World.cell_to_world(World.beacon_cell + Vector2i(0, KnockFx.UNDER))
+	var garlands: Array[Vector2] = KnockFx.lanterns(World.yard_area())
+	var at: Vector2i = Vector2i(World.beacon_cell.x + (100 if World.beacon_cell.x < World.W / 2 else -100), 0)
+	at.y = int(World.surface[at.x]) - 1
+	clear_cells(at + Vector2i(-2, -3), at + Vector2i(2, 0))
+	World.set_tile(at.x, at.y + 1, IDs.T.STONE)
+	World.set_tile(at.x + 2, at.y, IDs.T.LIGHT_CRYSTAL)
+	stand_at_cell(at)
+	var far: KnockFx = await _call_here(Knock.St.QUIET)
+	ok("живёт далеко от двора — свет толкается прямо под ним, и мигают его фонари", far != null
+			and far._pool_at == World.cell_to_world(at + Vector2i(0, KnockFx.UNDER))
+			and far._lamps.has(World.cell_to_world(at + Vector2i(2, 0))) and not far._lamps.has(garlands[0]),
+			"" if far == null else "%s, фонарей %d" % [World.world_to_cell(far._pool_at) - at, far._lamps.size()])
+	await _rung()
+	var later: KnockFx = await _call_here(Knock.St.DONE)
+	ok("уже ответил — стучат тихо и только у двора", later != null and later.soft and later._pool_at == under_camp
+			and later._lamps == garlands)
+	await _rung()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	var home: KnockFx = await _call_here(Knock.St.QUIET)
+	ok("дома — как и было: гирлянды Большого дерева и свет под лагерем", home != null and home._pool_at == under_camp
+			and home._lamps == garlands)
+	await _rung()
+	clear_cells(at + Vector2i(2, 0), at + Vector2i(2, 0))
 
 
 # ---------------------------------------------------------------- НЕ ОТВЕЧАЮТ

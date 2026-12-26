@@ -95,11 +95,17 @@ pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iter
         _ => None,
     };
     let clock = clock.map(|key| (key, "время в мастерской — утро, день, ночь, снова идёт"));
+    let flight = match device {
+        Device::Keys => ("Дважды Пробел", "взлететь или упасть, W и S — выше и ниже"),
+        Device::Touch => ("«полёт»", "взлететь или упасть, джойстик — выше и ниже"),
+        Device::Gamepad => ("Дважды A", "взлететь или упасть, левый стик — выше и ниже"),
+    };
     table
         .iter()
         .copied()
         .filter(move |(key, _)| !workshop || ![GIFTS, BOX].contains(key))
         .chain(clock)
+        .chain(workshop.then_some(flight))
         .map(move |(key, what)| match key {
             STEP if !auto_step => (key, JUMPED),
             _ => (key, what),

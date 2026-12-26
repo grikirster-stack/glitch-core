@@ -8,6 +8,7 @@ mod climb;
 mod clock;
 mod crew;
 mod discovery;
+mod fly;
 mod folk;
 mod hud;
 mod light;
@@ -161,6 +162,8 @@ pub(crate) struct Scene {
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
+    /// Подсказка появляется только при первом взлёте.
+    fly_told: bool,
     color_marks: bool,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -267,6 +270,7 @@ impl Scene {
             tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
+            fly_told: false,
             color_marks: false,
             beads: paint::Beads::default(),
             lines: Layout::default(),
@@ -745,7 +749,11 @@ impl Scene {
             (quests, world.secret)
         };
         let before = village(&self.world);
+        let flew = self.world.hero.flying;
         self.world.play(input);
+        if self.world.hero.flying != flew {
+            self.flight_changed();
+        }
         self.cues.append(&mut self.world.ear.cues);
         self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);

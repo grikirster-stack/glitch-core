@@ -223,7 +223,7 @@ impl Hero {
             (time >= JUMP_MIN_AIR && tiles >= JUMP_MIN_TILES).then_some(tiles)
         };
         let leap = self.rider.leap.and_then(flown).map(|tiles| (tiles, dies));
-        if dies || gear.is_none() || self.ride.is_some() {
+        if dies || gear.is_none() || self.ride.is_some() || self.flying {
             self.feats.leapt = leap.filter(|_| dies);
             (self.rider.leap, self.rider.top) = (None, 0.);
             return;
@@ -245,7 +245,7 @@ impl Hero {
 
     /// На чём котик едет в конце шага: в лапе снаряжение, а под ним снег — или он прыгнул со снега.
     pub(super) fn mount(&mut self, space: &Space, gear: Option<Item>) -> Option<Item> {
-        let is_free = self.nap.is_none() && self.ride.is_none();
+        let is_free = self.nap.is_none() && self.ride.is_none() && !self.flying;
         let gear = gear.filter(|_| is_free && !self.in_tile(space, Tile::WATER))?;
         let foot = self.position.offset(0., SIZE.y() * 0.5);
         if self.is_on_snow(space) {
