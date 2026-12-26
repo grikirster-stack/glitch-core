@@ -107,6 +107,11 @@ impl Cells {
         cells
     }
 
+    /// Секунды с последнего такта воды, как их хранит файл мира.
+    pub fn water_timer(&self) -> f64 {
+        f64::from(self.water_wait) / 60.0
+    }
+
     fn with_water(catalog: &Catalog, tiles: Box<[u8]>, water: Box<[u8]>) -> Self {
         assert_eq!((tiles.len(), water.len()), (AREA, AREA));
         let lava = tiles
