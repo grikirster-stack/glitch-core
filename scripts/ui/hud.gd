@@ -961,8 +961,9 @@ func _process(delta: float) -> void:
 	hurt_t = maxf(0.0, hurt_t - delta)
 	if not feed_under_paper():
 		_age_notes(delta)
-	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
-	if not is_visible_in_tree():
+	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам. При выходе в меню мир
+	# уходит со сцены на кадр раньше, чем меню встаёт: по герою вне дерева считать нечего.
+	if not is_visible_in_tree() or (is_instance_valid(player) and not player.is_inside_tree()):
 		stat_us += Time.get_ticks_usec() - t0
 		return
 
