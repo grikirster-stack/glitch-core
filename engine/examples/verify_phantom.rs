@@ -184,7 +184,9 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         "arcs" => world.rainbow.arcs = int(1) as u8,
         "fuel" => rocket(world).fuel = float(1),
         "load" => {
-            let to = Biome::ALL.into_iter().find(|to| order[1].as_str() == Some(to.id()));
+            let to = Biome::ALL
+                .into_iter()
+                .find(|to| order[1].as_str() == Some(to.id()));
             let to = to.expect("край известен");
             if world.destination() != Some(to) {
                 world.set_course(to);

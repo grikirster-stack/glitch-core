@@ -37,9 +37,7 @@ pub(super) fn outfit(land: Biome) -> Option<&'static str> {
         Biome::City => "В Городе котиков все ходят в кепках — так заведено у горожан.",
         Biome::Mountains => "В Горах тёмные пещеры — у котиков каски с фонариком.",
         Biome::Hell => "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!",
-        Biome::Forest => {
-            "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!"
-        }
+        Biome::Forest => "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!",
         Biome::Bones => {
             "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие \
              раскопщики."
@@ -154,7 +152,10 @@ impl GameWorld {
                 (Some(left), _) => format!("[E] — стоп! Отсчёт: {}", -floor(-left)),
                 (None, Some(hitch)) => hitch.words(),
                 (None, None) => {
-                    format!("[E] — красная кнопка: летим в «{}»!", to.unwrap_or_default())
+                    format!(
+                        "[E] — красная кнопка: летим в «{}»!",
+                        to.unwrap_or_default()
+                    )
                 }
             },
         })
@@ -164,7 +165,9 @@ impl GameWorld {
     pub(in crate::world) fn gauge_words(&self) -> String {
         let voyage = &self.voyage;
         let hold = voyage.rocket.as_ref().and_then(|rocket| rocket.hold);
-        let hold = hold.map_or("пусто".into(), |to| format!("груз для «{}»", land(to)[0]));
+        let hold = hold.map_or("пусто".into(), |to| {
+            format!("груз для «{}»", land(to)[0])
+        });
         let (fort, rank) = (voyage.siege.fort, RANKS[voyage.siege.rank].name);
         let fuel = (voyage.fuel() * 100.0) as i32;
         format!("Бак: {fuel}%. Трюм: {hold}. Крепость: {fort} — {rank}.")

@@ -257,10 +257,7 @@ fn window(canvas: &mut Canvas, x: i32, dials: &Dials) {
     for i in 0..4 {
         let fall = (f64::from(i) * 7.0 + dials.time * speed) % SIZE - SIZE * 0.5;
         let star = center + Vec2::new(f64::from(i * 5 - 8), fall);
-        canvas.bars(
-            (round(star.x()), round(star.y())),
-            &[(0, 0, 1, long, STAR)],
-        );
+        canvas.bars((round(star.x()), round(star.y())), &[(0, 0, 1, long, STAR)]);
     }
 }
 
