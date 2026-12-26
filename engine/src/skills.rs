@@ -86,6 +86,7 @@ impl Traits {
             luck: 0.1 * level(Skill::Luck),
             food: gift(Perk::Belly, 1.5),
             magnet: gift(Perk::Magnet, 2.),
+            pulse: 1. - 0.15 * level(Skill::Pulse),
             max_hp: MAX_HP + 15. * level(Skill::Health),
             safe_fall: if perks.has(Perk::Pads) {
                 FALL_SAFE_TILES.max(10.)

@@ -38,6 +38,8 @@ pub struct Paths {
     nodes: Box<[Node]>,
     heap: Vec<u32>,
     search: u32,
+    /// Номер связной области клетки. Пусто — стены сменились, области надо искать заново.
+    zones: Vec<u32>,
 }
 
 impl Paths {
@@ -52,13 +54,18 @@ impl Paths {
             nodes: vec![Node::default(); tiles.len()].into_boxed_slice(),
             heap: Vec::new(),
             search: 0,
+            zones: Vec::new(),
         }
     }
 
     /// Клетка сменилась.
     pub fn set_tile(&mut self, x: i32, y: i32, tile: u8) {
         if let Some(i) = index(Cell { x, y }) {
-            self.solid[i] = self.walls[usize::from(tile)];
+            let wall = self.walls[usize::from(tile)];
+            if self.solid[i] != wall {
+                self.solid[i] = wall;
+                self.zones.clear();
+            }
         }
     }
 
@@ -79,7 +86,7 @@ impl Paths {
         if start == goal {
             return vec![from];
         }
-        if !self.solve(start, goal, to) {
+        if !self.connects(start, goal) || !self.solve(start, goal, to) {
             return Vec::new();
         }
         let mut path = vec![to];
@@ -114,6 +121,62 @@ impl Paths {
             }
         }
         Reach(self.search)
+    }
+
+    /// То же, но только пешим ходом: вверх — лишь туда, где под клеткой есть пол.
+    pub fn flood_on_foot(&mut self, to: Cell) -> Reach {
+        self.search += 1;
+        self.heap.clear();
+        if let Some(i) = index(to).filter(|&i| !self.solid[i]) {
+            self.nodes[i].closed = self.search;
+            self.heap.push(i as u32);
+        }
+        while let Some(i) = self.heap.pop() {
+            let i = i as usize;
+            let floor = self.solid.get(i + WIDTH).is_some_and(|&solid| solid);
+            for (before, _) in self.neighbours(i).into_iter().flatten() {
+                let climbs = before / WIDTH > i / WIDTH;
+                if (floor || !climbs) && self.nodes[before].closed != self.search {
+                    self.nodes[before].closed = self.search;
+                    self.heap.push(before as u32);
+                }
+            }
+        }
+        Reach(self.search)
+    }
+
+    /// Лежат ли клетки в одной области. Без этого поиск, которому дороги нет, обошёл бы весь мир.
+    fn connects(&mut self, a: usize, b: usize) -> bool {
+        if self.zones.is_empty() {
+            self.find_zones();
+        }
+        self.zones[a] == self.zones[b]
+    }
+
+    fn find_zones(&mut self) {
+        self.zones.resize(self.solid.len(), 0);
+        self.heap.clear();
+        let mut zone = 0;
+        for start in 0..self.solid.len() {
+            if self.solid[start] || self.zones[start] != 0 {
+                continue;
+            }
+            zone += 1;
+            self.zones[start] = zone;
+            self.heap.push(start as u32);
+            while let Some(i) = self.heap.pop() {
+                let Cell { x, y } = place(i as usize);
+                for (x, y) in [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)] {
+                    let Some(next) = index(Cell { x, y }) else {
+                        continue;
+                    };
+                    if !self.solid[next] && self.zones[next] == 0 {
+                        self.zones[next] = zone;
+                        self.heap.push(next as u32);
+                    }
+                }
+            }
+        }
     }
 
     /// Есть ли дорога из этой клетки туда, откуда шёл обход.

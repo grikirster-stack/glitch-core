@@ -1,4 +1,5 @@
-//! Мир целиком: клетки, постройки, растения, вещи на земле, герой и время в одном месте (ADR-037).
+//! Мир целиком: клетки, постройки, растения, тени, вещи на земле, герой и время в одном месте
+//! (ADR-037).
 //!
 //! [`GameWorld::open`] собирает его из файла, который записала последняя сборка на Godot, как
 //! `Save.apply` и `World.load_state`. Генератор по сиду строит то, чего в файле нет: дома,
@@ -10,31 +11,36 @@ mod clock;
 mod cow;
 mod dawn;
 mod garden;
+mod phantom;
 mod plant;
 mod power;
 mod refit;
 mod registry;
 pub mod save;
+mod threat;
 mod touch;
 
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
+pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 
 use dawn::{Ores, Regrowth};
 use save::save_stack;
+use threat::Threat;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
-    body::cell_of,
+    body::{cell_of, Space},
     catalog::{
-        balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, START_TIME},
-        Catalog, Item, Known,
+        balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, GRATE_HP, START_TIME},
+        Catalog, Item, Known, Tile,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -45,6 +51,8 @@ use crate::{
     legacy_save::{Error, LegacySave},
     light::{Light, LightId, Lights},
     math::Vec2,
+    night::Night,
+    path::Paths,
     paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
     skills::{Perks, Skills},
@@ -80,6 +88,10 @@ pub struct Input {
     pub take: bool,
     /// Клавиша E — открыть дверь, переключить постройку, починить её или разобрать.
     pub touch: bool,
+    /// Клавиша Q — импульс.
+    pub pulse: bool,
+    /// Мир закрыт окном: котик занят и по сторонам не смотрит.
+    pub busy: bool,
 }
 
 /// Мешок погибшего героя или вещь, которая ждёт одного игрока. Система, которая их
@@ -127,6 +139,9 @@ fn read_hero(saved: &Variant, spawn: Vec2, traits: &Traits) -> Hero {
         hero.invuln = hero.invuln.min(0.6);
     }
     hero.regen = saved.float("regen", 0.0);
+    hero.claws = saved.float("slash_cd", 0.0);
+    hero.pulse = saved.float("emp_cd", 0.0);
+    hero.noise = saved.float("noise", 0.0);
     hero
 }
 
@@ -169,6 +184,21 @@ pub struct GameWorld {
     /// Свет клеток, вентиляции, терминалов, лучей, сигнальных ламп и маяков.
     pub lights: Lights,
     beam_lights: Vec<LightId>,
+    /// Стены для теней и поиск дороги между ними.
+    paths: Paths,
+    /// Тени в мире, в порядке появления.
+    pub phantoms: Vec<Phantom>,
+    /// Директор ночи: кто ещё выйдет и когда.
+    pub night: Night,
+    /// Что случилось с тенями на последнем шаге.
+    pub omens: Vec<Omen>,
+    threat: Threat,
+    /// Котик занят окном и по сторонам не смотрит.
+    distracted: bool,
+    /// Решётки на вентиляции и их прочность. Пока решётка цела, оттуда никто не выйдет.
+    pub grates: Vec<(Cell, f64)>,
+    /// Сколько секунд копатели грызли решётки, не считая прошлого раза.
+    gnawed: f64,
     pub plants: Vec<Plant>,
     /// Растение, которое сейчас рубят, и сколько секунд ушло.
     chopping: Option<(usize, f64)>,
@@ -274,6 +304,7 @@ impl GameWorld {
         world.refit(&file);
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
+        world.grates = read_grates(&file);
         world.restore_plants(&game, &headroom);
         for thing in rest.list("items").iter().map(Loot::read) {
             if thing.bag.is_empty() && thing.kept_for == 0 {
@@ -304,6 +335,7 @@ impl GameWorld {
             }
         }
         world.rest = rest;
+        world.restore_night();
         world.receive_light();
         world.settle_beams();
         Ok(world)
@@ -340,6 +372,7 @@ impl GameWorld {
         hero.hp = traits.max_hp;
         let mut bag = Inventory::new(player.hotbar);
         bag.set_open(player.skills.bag_slots());
+        let chance = land.seed ^ clock.seconds.to_bits() as i64;
         Self {
             title: String::new(),
             backs,
@@ -353,7 +386,15 @@ impl GameWorld {
             ores: Ores::default(),
             regrowth: None,
             drops: Drops::new(land.seed),
-            rng: Rng::new(land.seed ^ clock.seconds.to_bits() as i64),
+            rng: Rng::new(chance),
+            paths: Paths::new(&catalog, cells.tiles()),
+            phantoms: Vec::new(),
+            night: Night::new(chance),
+            omens: Vec::new(),
+            threat: Threat::new(chance),
+            distracted: false,
+            grates: Vec::new(),
+            gnawed: 0.0,
             loot: Vec::new(),
             hero,
             traits,
@@ -428,9 +469,7 @@ impl GameWorld {
 
     /// Стоит ли над лагерем Большое дерево.
     pub fn yard_stands(&self) -> bool {
-        yard::stands(self.land.camp, self.land.biome, |x, y| {
-            self.cells.tile(x, y)
-        })
+        yard_stands(&self.land, &self.cells)
     }
 
     /// Видимые куски лианы по её номеру: сдвиг от верха и длина (`World.liana_runs`). Без своего
@@ -448,15 +487,25 @@ impl GameWorld {
         }
     }
 
-    /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему,
-    /// потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
+    /// Клетки мира для тех, кто по ним ходит.
+    pub(crate) fn space(&self) -> Space<'_> {
+        Space {
+            catalog: &self.catalog,
+            tiles: self.cells.tiles(),
+        }
+    }
+
+    /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему, ходят
+    /// тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
     pub fn play(&mut self, input: Input) {
         (self.denied, self.taken, self.tended) = (None, None, None);
-        self.with_land(|land, hero, _, _, traits| {
-            hero.step(&land.space(), land.built, traits, input.keys, STEP);
-        });
+        self.omens.clear();
+        self.distracted = input.busy;
+        self.walk(input.keys);
         let lying = self.drops.list.len();
-        if !self.chop_by_hand(input.hands) {
+        if self.slash(input) {
+            self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at));
+        } else if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {
                 if hero.is_dead() {
                     paws.release();
@@ -466,6 +515,9 @@ impl GameWorld {
             });
             self.scatter();
             self.denied = self.use_held().err();
+        }
+        if input.pulse {
+            self.pulse();
         }
         let held = core::mem::replace(&mut self.taking, input.take);
         if input.take && !held {
@@ -485,7 +537,32 @@ impl GameWorld {
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
-        self.step();
+        self.move_phantoms();
+        self.live();
+    }
+
+    /// Ход котика.
+    fn walk(&mut self, keys: Keys) {
+        let Self {
+            hero,
+            traits,
+            catalog,
+            cells,
+            buildings,
+            land,
+            ..
+        } = self;
+        let tiles = cells.tiles();
+        let space = Space { catalog, tiles };
+        let built = |x, y| buildings.iter().any(|b| b.cell == Cell { x, y });
+        hero.step_over(
+            &space,
+            built,
+            |x, y| is_soft(land, cells, x, y),
+            traits,
+            keys,
+            STEP,
+        );
     }
 
     /// Положить на землю то, что выкопали лапы.
@@ -564,9 +641,15 @@ impl GameWorld {
         done
     }
 
-    /// Один шаг мира без игрока, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода,
-    /// часы, растения, постройки.
+    /// Один шаг мира без игрока, 1/60 секунды. Тени в нём выходят, но стоят на месте.
     pub fn step(&mut self) {
+        self.omens.clear();
+        self.live();
+    }
+
+    /// Порядок — как в кадре Godot: решётки, лучи, лава, вода, часы, ночь, растения, постройки.
+    fn live(&mut self) {
+        self.gnaw_grates();
         if self.door_wait > 0.0 {
             self.door_wait -= STEP;
             if self.door_wait <= 0.0 {
@@ -580,6 +663,7 @@ impl GameWorld {
         if self.clock.step() {
             self.dawn();
         }
+        self.watch_night();
         self.tend_plants();
         self.regrow_ores();
         self.work();
@@ -601,10 +685,18 @@ impl GameWorld {
     /// Рассказать о сменившихся клетках тем, кто от них зависит.
     fn notice(&mut self) {
         for i in self.cells.take_changed() {
-            let Cell { x, y } = place(i as usize);
-            self.lights.set_tile(x, y, self.cells.tile(x, y));
+            let cell @ Cell { x, y } = place(i as usize);
+            let tile = self.cells.tile(x, y);
+            self.lights.set_tile(x, y, tile);
+            self.paths.set_tile(x, y, tile);
             self.beams.mark_dirty();
             self.look_up(x);
+            let grate = self.grates.iter().position(|&(other, _)| other == cell);
+            match (grate, Tile(tile) == Tile::VENT_GRATE) {
+                (None, true) => self.grates.push((cell, GRATE_HP)),
+                (Some(i), false) => drop(self.grates.remove(i)),
+                _ => {}
+            }
         }
     }
 
@@ -660,6 +752,35 @@ impl GameWorld {
             self.beam_lights.push(self.lights.add(light));
         }
     }
+}
+
+fn yard_stands(land: &World, cells: &Cells) -> bool {
+    yard::stands(land.camp, land.biome, |x, y| cells.tile(x, y))
+}
+
+/// Мягко ли сюда падать: под Большим деревом лежит листва (`World.yard_soft`), а улица Мурграда
+/// в пещере и нора разведчика выстланы мхом (`village_soft`).
+fn is_soft(land: &World, cells: &Cells, x: i32, y: i32) -> bool {
+    /// Крона от ствола и слой листвы под настилом лагеря, клеток.
+    const CROWN: i32 = 17;
+    const LEAVES: i32 = 2;
+    const STREET: i32 = 52;
+    let mossy = land.village.as_ref().is_some_and(|village| {
+        let street = village.place == Place::Deep && y == village.cell.y;
+        village.burrow.contains(x, y) || street && (x - village.cell.x).abs() <= STREET
+    });
+    let ground = usize::try_from(x).ok().and_then(|x| land.surface.get(x));
+    let shaded = (x - land.camp.x).abs() <= CROWN
+        && ground.is_some_and(|&ground| y <= i32::from(ground) + LEAVES);
+    mossy || shaded && yard_stands(land, cells)
+}
+
+fn read_grates(file: &Variant) -> Vec<(Cell, f64)> {
+    let grates = file.get("vents_sealed").and_then(Variant::as_dictionary);
+    let grates = grates.into_iter().flat_map(|grates| &grates.0);
+    grates
+        .filter_map(|(at, hp)| Some((cell(at)?, hp.as_float()?)))
+        .collect()
 }
 
 /// Где стоит деревня. Файл, который этого не помнит, записан до первой спрятанной деревни:

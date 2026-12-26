@@ -7,10 +7,11 @@ use crate::{
     catalog::{
         balance::{
             ACCUMULATOR_CAP, BUTTON_SECONDS, EMBER_COAL_SECONDS, EMBER_FUEL_MAX, FUEL, LENS_MUL,
-            LENS_RADIUS_BONUS, LENS_WHITE_RADIUS, PHAROS_DOME_DOWN, PHAROS_DOME_HP,
-            PHAROS_DOME_RADIUS, PHAROS_GREEN_HEAL, PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS,
-            PHAROS_HP, PHAROS_LURE_HP, PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS,
-            PHAROS_YELLOW_POWER, SIGNAL_LAMP_LIGHT, SIGNAL_LAMP_RADIUS,
+            LENS_RADIUS_BONUS, LENS_WHITE_RADIUS, PHAROS_BLUE_RADIUS, PHAROS_BLUE_STUN_PERIOD,
+            PHAROS_DOME_DOWN, PHAROS_DOME_HP, PHAROS_DOME_RADIUS, PHAROS_GREEN_HEAL,
+            PHAROS_GREEN_PERIOD, PHAROS_GREEN_RADIUS, PHAROS_HP, PHAROS_LURE_HP, PHAROS_RED_PERIOD,
+            PHAROS_WHITE_PERIOD, PHAROS_WHITE_RADIUS, PHAROS_YELLOW_POWER, SIGNAL_LAMP_LIGHT,
+            SIGNAL_LAMP_RADIUS,
         },
         Item, Machine as Kind, Tile,
     },
@@ -24,7 +25,7 @@ use crate::{
 use alloc::vec::Vec;
 
 const CYAN: u8 = GREEN | BLUE;
-const MAGENTA: u8 = RED | BLUE;
+pub(super) const MAGENTA: u8 = RED | BLUE;
 const YELLOW: u8 = RED | GREEN;
 
 /// Секунды между взглядами на небо и в соседние сундуки, у датчика и у плитки.
@@ -98,7 +99,7 @@ pub struct Sky {
     wait: f64,
 }
 
-/// Маяк. Красный и синий цвета ждут теней.
+/// Маяк.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pharos {
     pub color: u8,
@@ -113,6 +114,12 @@ pub struct Pharos {
     pub(super) since: u64,
     heal: f64,
     reveal: f64,
+    /// Красный: через сколько секунд выстрелит и посмотрит, есть ли в кого, и сколько раз стрелял.
+    pub(super) aim: f64,
+    pub(super) scan: f64,
+    pub(super) shots: i64,
+    /// Синий: через сколько секунд заморозит.
+    frost: f64,
     light: Option<LightId>,
 }
 
@@ -127,7 +134,7 @@ fn tick(wait: &mut f64, period: f64) -> bool {
 }
 
 /// Цвет пламени. 0 — вещь не горит.
-fn flame(item: Item) -> u8 {
+pub(super) fn flame(item: Item) -> u8 {
     match item {
         Item::COAL => RED,
         Item::COPPER_ORE => GREEN,
@@ -175,6 +182,10 @@ impl Work {
                 since: 0,
                 heal: saved.float("heal_t", 0.0),
                 reveal: saved.float("white_t", 0.0),
+                aim: saved.float("cooldown", PHAROS_RED_PERIOD),
+                scan: 0.0,
+                shots: saved.int("shots", 0),
+                frost: saved.float("frost_t", 0.0),
                 light: None,
             }),
             _ => Self::Idle,
@@ -205,6 +216,9 @@ impl Work {
                 file.set("dome_down", pharos.dome_wait);
                 file.set("heal_t", pharos.heal);
                 file.set("white_t", pharos.reveal);
+                file.set("cooldown", pharos.aim);
+                file.set("shots", pharos.shots);
+                file.set("frost_t", pharos.frost);
             }
             // Остальное о них знает запись в `Beams`.
             Self::Idle
@@ -227,7 +241,7 @@ impl Work {
 }
 
 impl Burner {
-    fn units(&self) -> u32 {
+    pub(super) fn units(&self) -> u32 {
         self.fuel.iter().map(|stack| stack.count).sum()
     }
 
@@ -251,7 +265,18 @@ impl Burner {
         self.color = flame(item);
     }
 
-    fn flame(&self) -> u8 {
+    /// Пламя погасло, и одной единицы топлива как не было.
+    pub(super) fn snuff(&mut self) {
+        (self.left, self.color) = (0.0, 0);
+        if let Some(first) = self.fuel.first_mut() {
+            first.take(1);
+            if first.is_empty() {
+                self.fuel.remove(0);
+            }
+        }
+    }
+
+    pub(super) fn flame(&self) -> u8 {
         if self.enabled && self.left > 0.0 {
             self.color
         } else {
@@ -339,6 +364,23 @@ impl Pharos {
     pub(super) fn shelters(&self, away: i32) -> bool {
         let lens = if self.lens { LENS_RADIUS_BONUS } else { 0 };
         self.dome_up && away <= PHAROS_DOME_RADIUS + lens
+    }
+
+    /// На столько клеток вокруг морозит синий.
+    pub(super) fn frost_radius(&self) -> i32 {
+        PHAROS_BLUE_RADIUS + if self.lens { LENS_RADIUS_BONUS } else { 0 }
+    }
+
+    /// Красный перезарядился, и пора искать цель.
+    pub(super) fn takes_aim(&mut self) -> bool {
+        if self.aim > 0.0 {
+            self.aim -= STEP;
+            if self.aim > 0.0 {
+                return false;
+            }
+        }
+        self.scan -= STEP;
+        self.scan <= 0.0
     }
 
     /// Удар пришёлся в купол.
@@ -480,6 +522,9 @@ impl GameWorld {
                     }
                 }
             }
+            BLUE if tick(&mut pharos.frost, PHAROS_BLUE_STUN_PERIOD) => {
+                self.freeze(Cell { x, y }, pharos.frost_radius());
+            }
             CYAN if !pharos.dome_up => {
                 pharos.dome_wait -= STEP;
                 if pharos.dome_wait <= 0.0 {
@@ -528,6 +573,9 @@ impl GameWorld {
                     pharos.since = self.beams.changed();
                     pharos.heal = 0.0;
                     pharos.reveal = 0.0;
+                    pharos.frost = 0.0;
+                    pharos.scan = 0.0;
+                    pharos.aim = if *lit == RED { PHAROS_RED_PERIOD } else { 0.0 };
                     pharos.settle(&mut building.hp, &mut building.max_hp);
                 }
                 _ => {}

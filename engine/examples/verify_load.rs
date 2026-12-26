@@ -225,6 +225,9 @@ fn fresh(files: &[Variant]) -> usize {
         tree.get_mut("world")
             .unwrap()
             .set("explored", explored.clone());
+        // Случай ночи у каждой игры свой.
+        let dice = rust.get("threat").unwrap().int("rng_state", 0);
+        tree.get_mut("threat").unwrap().set("rng_state", dice);
         let when = format!("Новая игра, {seed}, {}", biome.id());
         wrong.count() + compare_save(&when, tree, &new, false)
     };

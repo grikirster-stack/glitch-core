@@ -47,6 +47,7 @@ pub mod cat;
 pub mod flora;
 pub mod machines;
 pub mod pixels;
+pub mod shades;
 pub mod shadow;
 pub mod sky;
 pub mod view;

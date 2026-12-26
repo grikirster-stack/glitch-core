@@ -335,6 +335,7 @@ impl Scene {
             hands,
             take,
             touch: tapped || self.using,
+            ..Input::default()
         }
     }
 

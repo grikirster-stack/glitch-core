@@ -138,6 +138,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
         },
         take: on(8),
         touch: on(9),
+        ..Input::default()
     }
 }
 

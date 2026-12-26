@@ -29,6 +29,7 @@ const PICK_REACH: f64 = 34.0;
 const STRIKE: f64 = 0.3;
 /// Столько секунд качается крона.
 const SWAY: f64 = 0.6;
+const CHOP_NOISE: f64 = 30.0;
 /// Столько плодов падает с дерева за раз.
 const SHAKEN: u8 = 2;
 /// Белка живёт на каждой такой ели леса.
@@ -132,6 +133,7 @@ impl GameWorld {
         let Some(number) = self.chop_target(hands.at).filter(|_| works) else {
             return false;
         };
+        self.hero.make_noise(CHOP_NOISE);
         let same = before.filter(|&(other, _)| other == number);
         let spent = same.map_or(0.0, |(_, spent)| spent) + STEP;
         let plant = &mut self.plants[number];
