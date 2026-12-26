@@ -10626,6 +10626,10 @@ msgid "+%d здоровья"
 msgstr "+%d de salud"
 
 #: scripts/entities/player.gd
+msgid "{planted} Росток взял твою ДНК — {colors}."
+msgstr "{planted} El brote tomó tu ADN: {colors}."
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "«%s» de tu mochila está en tu pata. Toca el fantasma otra vez"
 
@@ -11111,6 +11115,18 @@ msgstr "¡Volando! Arriba y abajo: W y S. Doble salto: de vuelta al suelo."
 #: scripts/entities/player.gd
 msgid "Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю."
 msgstr "¡Volando! Arriba y abajo: con el joystick. «volar» otra vez: de vuelta al suelo."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "¡Plantado! En esta tierra crecen setas en vez de árboles: será una seta gigante."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "¡Plantado! En esta tierra crecen palmeras: será una palmera."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "¡Plantado! En esta tierra crecen abetitos: será un abetito."
 
 #: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."

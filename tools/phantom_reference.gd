@@ -3,8 +3,8 @@ extends "res://tools/play_reference.gd"
 ## и решётки на вентиляции, а котика — то на базе, то в пещере. Потом наступает ночь: теней выпускает
 ## и директор, и сам инструмент. Котик ходит, шумит, копает, бьёт теней когтями и импульсом, сирена
 ## их пугает, мир вокруг меняется.
-## В engine/target/phantom.bin — файлы миров, ввод и что делает каждая тень после каждого кадра.
-## То же самое повторяет engine/examples/verify_phantom.rs.
+## В engine/target/phantom.bin — файлы миров, ввод и что делают каждая тень и каждый ниндзя после
+## каждого кадра. То же самое повторяет engine/examples/verify_phantom.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/phantom_reference.gd --quit-after 2
 
@@ -15,15 +15,30 @@ const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vec
 const BEACONS: Array[int] = [1, 4, 3, 5, 6]
 const RUBBLE: Array[int] = [IDs.T.AIR, IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.DIRT, IDs.T.LIGHT_CRYSTAL, IDs.T.AIRLOCK_OPEN,
 	IDs.T.WATER]
+## Что игра говорит о ниндзя. Место в списке — бит в `_told`.
+const NEWS: Array[String] = ["Пришли котики-ниндзя клана", "Чары треснули!", "В рецептах появились корзина и тележка",
+	"Мяу, спасибо!", "Звёздочка воткнулась рядом!"]
 
 
 func _run() -> void:
 	_prepare()
+	_spend_nights(NIGHT_OUTPUT, "Ночь у базы", 5000)
+
+
+func _hear(text: String, _color: Color) -> void:
+	for i in NEWS.size():
+		if text.contains(NEWS[i]):
+			_told |= 1 << i
+			return
+
+
+func _spend_nights(output: String, title: String, luck: int) -> void:
+	_game.connect("notification", _hear)   # так же зовут и метод узла, через точку не подключиться
 	var nights: Array = []
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in biomes.size():
-		_rng.seed = 5000 + i
-		seed(5000 + i)   # этим случаем игра подбрасывает выпавшие вещи
+		_rng.seed = luck + i
+		seed(luck + i)   # этим случаем игра подбрасывает выпавшие вещи
 		var file := _build_base(SEEDS[i % SEEDS.size()], biomes[i], i)
 		if not _open(file):
 			return
@@ -33,9 +48,9 @@ func _run() -> void:
 		night["seconds"] = _spend_night()
 		night["lived"] = var_to_bytes(_save.gather())
 		nights.append(night)
-	print("Ночь у базы — %d миров по %d кадров, кадр %d мкс" % [nights.size(), NIGHT_SECONDS * 60,
+	print("%s — %d миров по %d кадров, кадр %d мкс" % [title, nights.size(), NIGHT_SECONDS * 60,
 			_spent / (nights.size() * NIGHT_SECONDS * 60)])
-	_finish(NIGHT_OUTPUT, {"nights": nights})
+	_finish(output, {"nights": nights})
 
 
 # ------------------------------------------------------------------ БАЗА
@@ -115,6 +130,8 @@ func _spend_night() -> Array:
 	_buttons = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
+	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю ночь.
+	_hero._use_frame = Engine.get_physics_frames()
 	_shades.dice.seed = _rng.randi()
 	_ears.forget()
 	var out: Array = [{"dice": _shades.dice.seed}]
@@ -122,6 +139,8 @@ func _spend_night() -> Array:
 		var orders: Array = []
 		for i in 3:
 			orders.append(_order())
+		_ears.take()
+		_world._hiss_from -= 1
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
 		var frames := PackedFloat64Array()
@@ -129,14 +148,16 @@ func _spend_night() -> Array:
 		var chances := PackedInt64Array()
 		var sounds: Array = []
 		var hums: Array = []
+		var ninjas := PackedFloat64Array()
 		for frame in 60:
 			_prowl()
 			_spare()
 			var bits := 0
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
-			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7
-			input.append_array([bits, _aim.x, _aim.y, _hero.hp])
+			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_held[KEY_Q]) << 7 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 8
+			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
+			_told = 0
 			var start := Time.get_ticks_usec()
 			var fresh := _whole_frame()
 			_spent += Time.get_ticks_usec() - start
@@ -144,17 +165,19 @@ func _spend_night() -> Array:
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.noise, _hero.slash_cd, _hero.emp_cd, _save._item_nodes().size(), _world.machines.size(),
-					_game.stats_kills, _world.vents_sealed.size()])
+					_game.stats_kills, _world.vents_sealed.size(), _told])
 			chances.append_array([_shades.dice.state, _threat._rng.state])
 			sounds.append(_ears.take())
 			hums.append(_ears.hums())
 			shades.append_array(_all_shades())
+			ninjas.append_array(_all_ninjas())
 		out.append({
 			"orders": orders,
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
 			"shades": shades,
+			"ninjas": ninjas,
 			"chances": chances,
 			"sounds": sounds,
 			"hums": hums,

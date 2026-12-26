@@ -238,6 +238,8 @@ pub struct Paws {
     pub events: Vec<Event>,
     /// Сколько ждать следующего блока. Ноль — кнопка отпущена.
     pause: f64,
+    /// Через сколько секунд лапы снова бросят звёздочку.
+    pub(crate) throw: f64,
     digging: bool,
     blocked: Option<Cell>,
 }
@@ -267,6 +269,7 @@ impl Paws {
             self.target = None;
         }
         self.digging = hands.dig;
+        self.throw = (self.throw - dt).max(0.);
         if !hands.place {
             self.pause = 0.;
             return;
@@ -326,6 +329,7 @@ impl Paws {
         *self = Self {
             events: core::mem::take(&mut self.events),
             blocked: self.blocked,
+            throw: self.throw,
             ..Self::default()
         };
         self.events.clear();

@@ -5,7 +5,7 @@
 //! и [`ride`]. Крылья, лыжи и превращения от зелий остаются в Godot.
 
 mod ground;
-mod ledges;
+pub(crate) mod ledges;
 mod liana;
 mod ride;
 
@@ -161,6 +161,8 @@ pub enum Hurt {
     Lava,
     /// Ударила тень.
     Shadow,
+    /// Попала звёздочка ниндзя.
+    Ninja,
 }
 
 /// Что случилось с телом за шаг: по этому играет звук и летят брызги.
@@ -403,6 +405,13 @@ impl Hero {
         self.velocity = self.velocity + push;
         self.hit(amount, cause);
         true
+    }
+
+    /// Оказался в другом месте и стоит. Это не падение.
+    pub fn teleport(&mut self, to: Vec2) {
+        self.position = to;
+        self.velocity = Vec2::default();
+        self.fall_from = None;
     }
 
     /// Встаёт дома: здоров, бодр и какое-то время неуязвим.
@@ -829,9 +838,7 @@ impl Hero {
             self.buried = 0.;
             let built = |x, y| ground.is_built(x, y);
             if let Some(spot) = space.free_spot(self.position, SIZE, BURIED_RADIUS, built) {
-                self.position = spot;
-                self.velocity = Vec2::default();
-                self.fall_from = None;
+                self.teleport(spot);
             }
         }
     }

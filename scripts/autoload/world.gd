@@ -10260,12 +10260,17 @@ func _plant_is(p, kind: String, cell: Vector2i) -> bool:
 	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).home_pos) == cell
 
 
+## Что вырастет в этом краю: где есть своё дерево, сакур, яблонь и пальм не бывает — вместо них ёлочки,
+## гигантские грибы или пальмы (у деревни, в садиках и из семечка в лапе тоже).
+func native_kind(kind: String) -> String:
+	var own: String = Biomes.tree_swap(biome)
+	if own != "" and kind in ["sakura", "apple", "palm"] and not WorldPack.plant_kinds().has(kind):
+		return own
+	return kind
+
+
 func _add_plant(kind: String, x: int, ground: int) -> Plant:
-	# Снежный мир и грибной лес: вместо сакур, яблонь и пальм — ёлочки и гигантские
-	# грибы (у деревни и в садиках тоже).
-	if Biomes.tree_swap(biome) != "" and kind in ["sakura", "apple", "palm"] \
-			and not WorldPack.plant_kinds().has(kind):
-		kind = Biomes.tree_swap(biome)
+	kind = native_kind(kind)
 	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
 	var p: Plant = Plant.create(kind, plants.size(), base)
 	add_world_node(p)

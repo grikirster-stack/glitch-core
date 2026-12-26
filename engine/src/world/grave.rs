@@ -150,6 +150,7 @@ fn cause(hurt: Option<Hurt>) -> &'static str {
         Some(Hurt::Lava) => "lava",
         Some(Hurt::Drown) => "drown",
         Some(Hurt::Shadow) => "shadow",
+        Some(Hurt::Ninja) => "ninja",
         None => "",
     }
 }
