@@ -269,7 +269,7 @@ func _strike(what: int, k: int) -> void:
 			_sound("knock_ding", _middle(), -6.0)
 		EIGHTH:
 			_eighth_at = _t
-			_say(Tr.f(RollCall.HAIL, {"name": Tr.shown(Tr.join(RollCall.names()))}), _leave_at - _t, ASK_LOW)
+			_say(Tr.shown(RollCall.greeting()), _leave_at - _t, ASK_LOW)
 			_tell(RollCall.eighth_line())
 			_sound("fanfare", _middle(), -9.0)
 			PlayDiary.act(Game.local_player, "story", "eighth")

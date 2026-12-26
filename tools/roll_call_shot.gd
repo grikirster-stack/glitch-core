@@ -78,6 +78,7 @@ func _run() -> void:
 	_player.set("look", Profile.DEFAULT_LOOK)
 	_player.set("nick", NICK)
 	_player.set("invuln", 1.0e9)
+	_player.set("test_input", {"keys": {}, "mouse": Vector2(-10000.0, -10000.0), "mouse_buttons": {}})   # рамки цели в кадре нет
 	var rules: GDScript = load("res://scripts/world/roll_call.gd")
 	_fx = load("res://scripts/entities/roll_call_fx.gd")
 	rules.set("staged", true)

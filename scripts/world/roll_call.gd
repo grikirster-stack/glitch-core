@@ -28,7 +28,7 @@ const COLOR: Color = Color(1.0, 0.92, 0.62)
 
 # Строка ленты — не длиннее 140 знаков и без разгадки, пока не сложены письма (сценарий roll_call).
 const GREENY_SAYS: String = "Бип! Я понял, что передать: «Я здесь, отзовись!»"   # i18n: таблица
-const NOBODY: String = "Сигнал летит! Сложи письмо Первой семёрки — и его автор отзовётся."   # i18n: таблица
+const NOBODY: String = "Пока тихо. Письма Первой семёрки — в других краях: сложишь письмо — автор отзовётся!"   # i18n: таблица
 # TRANSLATORS: {n} — сколько котиков Первой семёрки отозвалось на сигнал, от 1 до 6
 const SOME: String = "На перекличке {n} из 7! Кто молчит, видно в журнале: его письмо ещё не сложено."   # i18n: таблица
 const SEVEN: String = "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится."   # i18n: таблица
@@ -40,8 +40,10 @@ const ASK: String = "А кто восьмой?"   # i18n: таблица
 const EIGHTH: String = "«А кто восьмой?» — спрашивает семёрка. {who}!"   # i18n: таблица
 # TRANSLATORS: ответ на «А кто восьмой?», когда игрок не назвал своего котика
 const YOU: String = "Это ты"   # i18n: таблица
-# TRANSLATORS: облачко над огоньком: котик Первой семёрки называет свой позывной
-const HAIL: String = "{name}!"   # i18n: таблица
+# TRANSLATORS: облачко у огонька: котик Первой семёрки называет свой позывной (слово со звоночка): «Я — Искра!»
+const HAIL: String = "Я — {name}!"   # i18n: таблица
+# TRANSLATORS: облачко: семёрка здоровается с восьмым; {who} — имя котика игрока, несколько имён через запятую или «это ты»
+const GREET: String = "Мур, {who}!"   # i18n: таблица
 ## Больше стольких имён в строку не пишем: на большом сервере котиков десятки.
 const NAMES_MAX: int = 4
 
@@ -151,7 +153,8 @@ static func line(bits: int) -> String:
 		return NOBODY
 	if n < SEATS:
 		return Tr.pack(SOME, {"n": n})
-	return SEVEN if Net.is_online() else SEVEN_LAKE   # лапа с именами по сети пока не приходит (StarEcho)
+	# Лапа ждёт того, у кого уже расцвёл первый цветок света; по сети она пока не приходит (StarEcho).
+	return SEVEN_LAKE if Game.star_song.awake and not Net.is_online() else SEVEN
 
 
 ## «Лу-лу!» — слоги словами каталога: получатель споёт имя на своём языке.
@@ -166,15 +169,19 @@ static func eighth_line() -> String:
 	return Tr.pack(EIGHTH, {"who": Tr.join(names())})
 
 
-## Кто восьмой: котики, которые сейчас в игре. Имени никто не дал — «Это ты».
-static func names() -> Array:
+static func greeting() -> String:
+	return Tr.pack(GREET, {"who": Tr.join(names(true))})
+
+
+## Кто восьмой: котики, которые сейчас в игре. Имени никто не дал — «Это ты» (middle — посреди фразы).
+static func names(middle: bool = false) -> Array:
 	var out: Array = []
 	for h in Knock.heroes():
 		var nick: String = Chronicle.nick_of(h)
 		if nick not in ["", Profile.DEFAULT_NICK, Profile.default_nick()]:
 			out.append(nick)
 	if out.is_empty():
-		return [Tr.word(YOU)]
+		return [Tr.word(YOU, middle)]
 	if out.size() > NAMES_MAX:
 		out = out.slice(0, NAMES_MAX)
 		out.append("…")

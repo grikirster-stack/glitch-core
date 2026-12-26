@@ -221,7 +221,7 @@ func _first_signal() -> void:
 	var most: float = fx.length()
 	ok("перекличка без ответов недолгая", most < 16.0, "%.1f с" % most)
 	ok("прошла и сама закончилась", await wait_until(func() -> bool: return not RollCallFx.playing(), most + 3.0))
-	ok("в ленте — чем её оживить", note_has("Сложи письмо Первой семёрки"), _notes())
+	ok("в ленте — чем её оживить", note_has("Письма Первой семёрки — в других краях"), _notes())
 	ok("на небе пока темно, в дневнике игры тоже пусто", RollCall.lit() == 0 and _told("roll_call") == 0)
 
 
@@ -247,7 +247,7 @@ func _three_letters() -> void:
 			said.append(fx._said[0])
 	await await_frame()
 	ok("отозвались трое, по гамме", fx.rang == seats, "%s, ждали %s" % [str(fx.rang), str(seats)])
-	var calls: Array = seats.map(func(seat: int) -> String: return "%s!" % String(Lore.letter_author(RollCall.land_at(seat))["callsign"]))
+	var calls: Array = seats.map(func(seat: int) -> String: return "Я — %s!" % String(Lore.letter_author(RollCall.land_at(seat))["callsign"]))
 	ok("каждый назвал свой позывной из письма", said == calls, "%s, ждали %s" % [str(said), str(calls)])
 	var tones: Array = seats.map(func(seat: int) -> float: return RollCallFx._note(seat))
 	var up: Array = tones.duplicate()
@@ -278,6 +278,8 @@ func _seven_letters() -> void:
 	_spin()
 	ok("отозвались все семь, снизу повторили", fx.rang == range(7) and steps.has([RollCallFx.ECHO, 1]) and not steps.has([RollCallFx.SING, 0]))
 	ok("в ленте — семёрка на связи и что осталось", note_has("Вся Первая семёрка на связи") and note_has("лапа ждёт у озера"), _notes())
+	Game.star_song.load_state({}, false)
+	ok("цветка света ещё не было — о лапе ни слова", RollCall.line(RollCall.ALL) == RollCall.SEVEN)
 
 
 # ---------------------------------------------------------------- КОТЁНОК ПОЁТ САМ
@@ -309,7 +311,7 @@ func _kitten_sings() -> void:
 	ok("в ленте — имя рощи", note_has("«Лу-лу!» Котёнок запел первым, сам! Это имя твоей рощи."), _notes())
 	ok("в кругу вопрос", " ".join(fx._said) == "А кто восьмой?" and fx._said_till > fx._t, str(fx._said))
 	_spin(RollCallFx.EIGHTH)
-	ok("восьмой — имя котика: в кругу и в ленте", " ".join(fx._said) == "Мурка!"
+	ok("восьмой — имя котика: в кругу и в ленте", " ".join(fx._said) == "Мур, Мурка!"
 			and note_has("«А кто восьмой?» — спрашивает семёрка. Мурка!"), "%s, %s" % [str(fx._said), _notes()])
 	ok("в дневнике игры — песня и восьмой", _told("kitten_song") == 1 and _told("eighth") == 1)
 	var lamp: Dictionary = fx._light
@@ -322,7 +324,8 @@ func _kitten_sings() -> void:
 	ok("вся сцена — меньше минуты", most < 40.0 and not RollCallFx.playing(), "%.1f с" % most)
 	player.nick = Profile.DEFAULT_NICK
 	ok("имени котику не дали — «Это ты»", RollCall.names() == [Tr.word(RollCall.YOU)]
-			and Tr.shown(RollCall.eighth_line()).ends_with("Это ты!"), Tr.shown(RollCall.eighth_line()))
+			and Tr.shown(RollCall.eighth_line()).ends_with("Это ты!") and Tr.shown(RollCall.greeting()) == "Мур, это ты!",
+			Tr.shown(RollCall.eighth_line()))
 	# Спокойный показ и далёкий котик: сцена проходит так же.
 	GlitchFx.calm = true
 	player.global_position += Vector2(1600.0, 0.0)
