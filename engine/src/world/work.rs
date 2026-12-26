@@ -1,9 +1,6 @@
 //! Рабочие места хозяйства (docs/workers.md): расколдованный котик остаётся жить у постройки и работает
 //! (scripts/machines/workplace.gd, scripts/world/workers.gd). Дело задаёт сама постройка, рыбку за смену
 //! котик берёт из копилки, ночью спит. Нет дела — уходит на свободное место, где оно есть.
-//!
-//! Пост сторожа пока стоит: работников на нём видно и в счёт они идут, но что там делать, ядро ещё
-//! не знает.
 
 mod basket;
 mod bench;
@@ -11,6 +8,7 @@ mod cart;
 mod chain;
 mod crew;
 mod freight;
+mod guard;
 mod ledger;
 mod lumber;
 mod orders;
@@ -24,6 +22,7 @@ pub use basket::Basket;
 pub use bench::Bench;
 pub use cart::Cart;
 pub use crew::Crew;
+pub use guard::{Guard, RING};
 pub use lumber::Lumber;
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
@@ -145,8 +144,7 @@ pub enum Job {
     /// Носильщик при ящике заказа.
     Box(Orders),
     Rod(Rod),
-    /// Ядро этого дела ещё не знает.
-    Unready,
+    Guard(Guard),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -230,7 +228,7 @@ impl Workplace {
             Kind::Lumber => Job::Lumber(Lumber::default()),
             Kind::OrderBox => Job::Box(Orders::read(saved)),
             Kind::Rod => Job::Rod(Rod::read(saved)),
-            Kind::Guard => Job::Unready,
+            Kind::Guard => Job::Guard(Guard::default()),
             _ => return None,
         };
         let known = saved.get(who(&job));
@@ -308,7 +306,7 @@ impl Workplace {
             Job::Bench(bench) => bench.save(file),
             Job::Box(orders) => orders.save(file),
             Job::Rod(rod) => rod.save(file),
-            Job::Basket(_) | Job::Lumber(_) | Job::Unready => {}
+            Job::Basket(_) | Job::Lumber(_) | Job::Guard(_) => {}
         }
     }
 
@@ -350,7 +348,7 @@ impl Workplace {
         ]
     }
 
-    /// Своё у верстака, пенька, ящика заказа и удочки: по этим числам их тоже сверяют с игрой.
+    /// Своё у верстака, пенька, ящика заказа, удочки и поста: по этим числам их тоже сверяют с игрой.
     pub fn details(&self) -> Vec<i64> {
         match &self.job {
             Job::Bench(bench) => bench.numbers(),
@@ -360,7 +358,8 @@ impl Workplace {
             }
             Job::Box(orders) => orders.numbers(),
             Job::Rod(rod) => rod.numbers().to_vec(),
-            Job::Basket(_) | Job::Cart(_) | Job::Unready => Vec::new(),
+            Job::Guard(guard) => guard.numbers().to_vec(),
+            Job::Basket(_) | Job::Cart(_) => Vec::new(),
         }
     }
 
@@ -390,7 +389,7 @@ impl Workplace {
             Job::Cart(cart) => cart.cargo,
             Job::Lumber(lumber) => lumber.cargo.first().copied().unwrap_or_default(),
             Job::Box(orders) => orders.cargo,
-            Job::Bench(_) | Job::Rod(_) | Job::Unready => Stack::EMPTY,
+            Job::Bench(_) | Job::Guard(_) | Job::Rod(_) => Stack::EMPTY,
         }
     }
 
@@ -398,7 +397,6 @@ impl Workplace {
     fn is_hiring(&self) -> bool {
         match &self.job {
             Job::Box(orders) => self.owner.is_some() && !orders.is_empty(),
-            Job::Unready => false,
             _ => true,
         }
     }
@@ -616,15 +614,16 @@ impl GameWorld {
     /// Шаг рабочего места (`Workplace._process`).
     pub(super) fn run_place(&mut self, i: usize) {
         match self.place(i).job {
-            Job::Unready => return,
             Job::Bench(_) => self.return_parts(i),
             Job::Box(_) => self.run_box(i),
             Job::Rod(_) => self.save_catch(i),
             _ => {}
         }
         self.run_worker(i);
-        if let Job::Rod(_) = self.place(i).job {
-            self.watch_float(i);
+        match self.place(i).job {
+            Job::Rod(_) => self.watch_float(i),
+            Job::Guard(_) => self.tend_lantern(i),
+            _ => {}
         }
     }
 
@@ -710,10 +709,10 @@ impl GameWorld {
 
     /// Свободное место раз в секунду смотрит, ждёт ли тут дело работника.
     fn watch_vacancy(&mut self, i: usize) {
-        let place = self.place_mut(i);
-        if place.owner.is_none() {
+        if self.place(i).owner.is_none() || !self.joins_pool(i) {
             return;
         }
+        let place = self.place_mut(i);
         place.want_wait -= STEP;
         if place.want_wait > 0. {
             return;
@@ -782,11 +781,15 @@ impl GameWorld {
         self.turn_to(i, Duty::Works, None);
     }
 
-    /// Спит ли работник: ночью все, кроме тех, кому за неё уплачено.
+    /// Спит ли работник: сторож — днём, остальные — ночью, кроме тех, кому за неё уплачено.
     fn sleeps(&self, i: usize) -> bool {
+        let is_night = self.clock.is_night();
+        if let Job::Guard(_) = self.place(i).job {
+            return !is_night;
+        }
         let night = self.place(i).worker.map(|worker| worker.night);
         let on = night == Some(self.clock.day) && self.told_night(i);
-        self.clock.is_night() && !on
+        is_night && !on
     }
 
     // ------------------------------------------------------------------ РЫБКА ЗА СМЕНУ
@@ -951,7 +954,7 @@ impl GameWorld {
             Job::Lumber(_) => self.lumber_why(i),
             Job::Box(_) => self.find_errand(i).err(),
             Job::Rod(_) => self.rod_why(i),
-            Job::Unready => Some(Why::Nothing),
+            Job::Guard(_) => None,
         }
     }
 
@@ -984,7 +987,7 @@ impl GameWorld {
             Job::Lumber(_) => self.go_felling(i),
             Job::Box(_) => self.go_fetching(i),
             Job::Rod(_) => self.go_fishing(i),
-            Job::Unready => {}
+            Job::Guard(_) => self.go_patrolling(i),
         }
     }
 
@@ -997,7 +1000,7 @@ impl GameWorld {
             Job::Lumber(_) => self.fell_tree(i),
             Job::Box(_) => self.take_errand(i),
             Job::Rod(_) => self.hook_fish(i),
-            Job::Unready => {}
+            Job::Guard(_) => self.ring_bell(i),
         }
     }
 
@@ -1010,7 +1013,7 @@ impl GameWorld {
             Job::Lumber(_) => self.store_wood(i),
             Job::Box(_) => self.deliver(i),
             Job::Rod(_) => self.bank_catch(i),
-            Job::Unready => {}
+            Job::Guard(_) => {}
         }
     }
 
@@ -1114,7 +1117,7 @@ impl GameWorld {
             Job::Lumber(_) => self.spill_wood(i),
             Job::Box(_) => self.drop_errand(i, true),
             Job::Rod(_) => self.bank_catch(i),
-            Job::Unready => {}
+            Job::Guard(_) => {}
         }
         self.rehome_worker(i);
     }

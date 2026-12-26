@@ -9,7 +9,7 @@ extends SceneTree
 const OUTPUT := "res://engine/target/telescope.bin"
 const SEED := 31337
 const VIEWS := 160
-## Дугу запись не умеет: рисуем её по частям, как видеокарта.
+## Чего у вида нет без игры.
 const HELPERS := """
 var plan = null
 var dark := false
@@ -20,15 +20,6 @@ static var letters: Array = []
 static var spark: GDScript = null
 var voices := 0
 var newborn := 0
-
-
-func _arc(middle: Vector2, radius: float, from: float, to: float, count: int, color: Color, width: float) -> void:
-	var last := middle + Vector2(cos(from), sin(from)) * radius
-	for i in range(1, count):
-		var angle := i / float(count - 1) * (to - from) + from
-		var next := middle + Vector2(cos(angle), sin(angle)) * radius
-		Pen.pen.draw_line(last, next, color, width)
-		last = next
 """
 
 
@@ -76,7 +67,6 @@ func _run() -> void:
 		'return float(_lay()["r"])': "return lens_radius",
 		"Pen.pen.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.04, 0.97))": "pass",
 		"\t_draw_buttons(font)\n\t_draw_info(font)\n": "",
-		"draw_arc(": "_arc(",
 	})
 	script.spark = Recorder.open("res://scripts/entities/roll_call_fx.gd")
 	var lands: Array = load("res://scripts/world/biomes.gd").ORDER

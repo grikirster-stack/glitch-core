@@ -188,9 +188,7 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
                 .into_iter()
                 .find(|to| order[1].as_str() == Some(to.id()));
             let to = to.expect("край известен");
-            if world.destination() != Some(to) {
-                world.set_course(to);
-            }
+            world.set_course(to);
             rocket(world).hold = Some(to);
         }
         "shield" => rocket(world).hp = float(1),

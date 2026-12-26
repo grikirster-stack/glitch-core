@@ -1,10 +1,13 @@
 //! Что о рабочих местах, работниках и копилках говорит игра: подсказка у места, ответ на E и подпись
 //! над котиком. Слова — из scripts/machines/workplace.gd, его наследников и fish_pail.gd.
 
-use super::{Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, SELF};
+use super::{Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, Workplace, SELF};
 use crate::{
     catalog::{
-        balance::{BASKET_REACH, FISH_MIN, LUMBER_REACH, POND_MIN_CELLS, WORK_CHEST_CELLS},
+        balance::{
+            BASKET_REACH, FISH_MIN, GUARD_EVERY, GUARD_RADIUS, LUMBER_REACH, POND_MIN_CELLS,
+            WORK_CHEST_CELLS,
+        },
         Item, Machine as Kind,
     },
     sound::Sound,
@@ -98,6 +101,7 @@ pub(super) fn job(kind: Kind) -> &'static str {
         Kind::Lumber => "рубит деревья у пенька",
         Kind::Rod => "ловит рыбу у удочки",
         Kind::OrderBox => "носит заказ в ящик",
+        Kind::Guard => "сторожит по ночам у поста",
         _ => "",
     }
 }
@@ -147,7 +151,7 @@ impl GameWorld {
             Job::Cart(_) if self.cart_source(i).is_none() => Some("сзади нет сундука"),
             Job::Cart(_) => self.cart_target(i).is_none().then_some("везти некуда"),
             Job::Rod(_) => self.rod_setup(i),
-            Job::Bench(_) | Job::Box(_) | Job::Unready => None,
+            Job::Bench(_) | Job::Box(_) | Job::Guard(_) => None,
         }
     }
 
@@ -170,6 +174,7 @@ impl GameWorld {
 
     fn sleep_words(&self, i: usize) -> &'static str {
         match (self.told_night(i), self.place(i).why) {
+            _ if !self.joins_pool(i) => "спит до заката",
             // Рыбки в копилках есть, а до места зона не дотянулась.
             (true, Some(Why::NoPay)) if self.is_zoneless(i) => "спит: место вне зон копилок",
             (true, Some(Why::NoPay)) => "спит: на ночь мало рыбок",
@@ -244,7 +249,7 @@ impl GameWorld {
                 Job::Basket(_) => "плоды зреют",
                 Job::Lumber(_) => "деревья растут",
                 Job::Bench(_) => "нет припасов",
-                Job::Box(_) | Job::Rod(_) | Job::Unready => "нечего нести",
+                Job::Box(_) | Job::Guard(_) | Job::Rod(_) => "нечего нести",
             },
             Why::NoTarget if matches!(place.job, Job::Bench(_)) => "нет образца",
             Why::ChestFull if self.needs_plain_chest(i) => "ящик не берёт",
@@ -368,7 +373,8 @@ impl GameWorld {
     pub fn place_hint(&self, i: usize) -> Option<String> {
         let place = self.workplace(i)?;
         let own = self.box_hint(i).or_else(|| self.bench_hint(i));
-        if let Some(hint) = own.or_else(|| self.rod_hint(i)) {
+        let own = own.or_else(|| self.rod_hint(i));
+        if let Some(hint) = own.or_else(|| self.guard_hint(i)) {
             return Some(hint);
         }
         let what = capital(self::place(self.buildings[i].kind));
@@ -398,7 +404,7 @@ impl GameWorld {
     pub fn place_status(&self, i: usize) -> String {
         let place = self.place(i);
         let kind = self.buildings[i].kind;
-        if let Some(words) = self.bench_status(i) {
+        if let Some(words) = self.bench_status(i).or_else(|| self.guard_status(i)) {
             return words;
         }
         let mut words = match place.worker {
@@ -454,6 +460,42 @@ impl GameWorld {
             "или расколдуй ночью котика-ниндзя — он останется рыбаком и"
         };
         format!("Удочка: рыбачь своими лапами (E) {who} будет носить рыбки в копилку.{lack}")
+    }
+
+    /// Сторож на дежурстве считает теней, а свободный пост ждёт только ниндзя: свои работники сюда не
+    /// ходят. Спит сторож или ждёт рыбку, скажет общая строка.
+    fn guard_hint(&self, i: usize) -> Option<String> {
+        let place = self.guarded(i)?;
+        Some(match place.worker {
+            None => "Пост ждёт котика-ниндзя".into(),
+            Some(guard) => format!("{} сторожит, прогнал {}", guard.nick(), place.moved),
+        })
+    }
+
+    fn guard_status(&self, i: usize) -> Option<String> {
+        let place = self.guarded(i)?;
+        let Some(guard) = place.worker else {
+            return Some(
+                "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с \
+                 фонарём и звоном прогонять теней."
+                    .into(),
+            );
+        };
+        Some(format!(
+            "{} сторожит: раз в {} секунд звонит в колокольчик — тени ближе {GUARD_RADIUS} клеток \
+             убегают. За ночь прогнал: {}.",
+            guard.nick(),
+            GUARD_EVERY as i32 + 1,
+            place.moved
+        ))
+    }
+
+    /// Пост, если он свободен или сторож на дежурстве.
+    fn guarded(&self, i: usize) -> Option<&Workplace> {
+        let place = self.workplace(i)?;
+        let is_guard = matches!(place.job, Job::Guard(_));
+        let own = is_guard && (place.worker.is_none() || place.is_on_duty());
+        own.then_some(place)
     }
 
     /// Верстак: чего он ждёт или что делает мастер. Спит он или ждёт рыбку, скажет общая строка.

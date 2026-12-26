@@ -2,8 +2,10 @@
 //! их скриптов в scripts/machines.
 
 use super::{
-    clock::STEP, work::Rod, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld,
-    Launcher, Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
+    clock::STEP,
+    work::{Job, Rod},
+    Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven, Pail, Piano,
+    Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -295,6 +297,10 @@ impl Work {
             Self::Pharos(pharos) => pharos.light.take(),
             Self::Bud(bud) => bud.light.take(),
             Self::FlowerLamp(lamp) => lamp.light.take(),
+            Self::Place(place) => match &mut place.job {
+                Job::Guard(guard) => guard.light.take(),
+                _ => None,
+            },
             _ => None,
         }
     }
