@@ -3,6 +3,7 @@
 use mur_glitch_core::{
     beams::Device,
     body::center,
+    brew::Book,
     catalog::{Item, Machine, Tile},
     godot::Variant,
     hero::Traits,
@@ -12,7 +13,7 @@ use mur_glitch_core::{
     paws::{Event, Hands, Land, Paws},
     skills::Skills,
     terrain::WIDTH,
-    world::{Denial, GameWorld, Key, Player, Reply, Taken, Tap, Work, STEP},
+    world::{Denial, GameWorld, Key, Player, PressState, Reply, Taken, Tap, Work, STEP},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -40,6 +41,7 @@ fn main() {
         // Рюкзак в этой выгрузке открыт весь.
         world.bag.set_open(Inventory::SIZE);
         pack(&mut world.bag, case.get("bag").unwrap());
+        world.book = Book(case.int("book", 0) as u8);
         for (count, step) in case.list("steps").iter().enumerate() {
             let action = step.get("act").unwrap();
             let said = act(&mut world, action);
@@ -170,13 +172,34 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
         let Some(progress) = step.get("progress") else {
             break;
         };
+        let told = said.contains(&"Status".to_owned());
         said.extend(match world.touch(aim, true) {
-            None | Some(Reply::Switched(_) | Reply::Loaded(_)) => Vec::new(),
+            None | Some(Reply::Switched(_)) => Vec::new(),
+            Some(Reply::Loaded(cell)) => {
+                let i = world.building_at(cell).unwrap();
+                match &world.buildings[i].work {
+                    Work::Cauldron(pot) if pot.job.is_some() => vec!["Boiled".into()],
+                    Work::Cauldron(_) => vec!["Added".into()],
+                    _ => Vec::new(),
+                }
+            }
+            Some(Reply::Stocked(_, swapped)) => {
+                vec![if swapped { "Swapped" } else { "Stocked" }.into()]
+            }
+            Some(Reply::Returned(_)) => vec!["Returned".into()],
             Some(Reply::Blocked(_)) => vec!["Hero".into()],
             Some(Reply::Full(_)) => vec!["Full".into()],
             Some(Reply::Unfit(_)) => vec!["Unfit".into()],
+            Some(Reply::Lacking(_)) => vec!["Lacking".into()],
+            Some(Reply::Repeated(_)) => vec!["Repeated".into()],
             Some(Reply::Repaired(_)) => vec!["Repaired".into()],
             Some(Reply::Taken(taken)) => took(taken),
+            Some(Reply::Status(_)) if told => Vec::new(),
+            Some(Reply::Status(_)) => vec!["Status".into()],
+            Some(Reply::Collected(_)) => vec!["Taken".into()],
+            Some(Reply::Plucked(_, None)) => vec!["Plucked".into()],
+            Some(Reply::Plucked(_, Some(_))) => vec!["Plucked".into(), "Herbarium".into()],
+            Some(Reply::Tied(tied)) => vec![if tied { "Tied" } else { "Untied" }.into()],
             Some(Reply::Foreign(_) | Reply::Picked(_)) => panic!("чужое дело: {action:?}"),
         });
         let held = Variant::Float(world.key.progress());
@@ -308,6 +331,54 @@ fn building(world: &GameWorld, i: usize) -> String {
         ),
         (Work::Ember(ember), Device::Ember { color, .. }) => format!("{} {color}", ember.coal),
         (Work::Button(left), Device::Gate { open, .. }) => format!("{open} {left:?}"),
+        (Work::Barrel(barrel), _) => format!("{:?}", barrel.water),
+        (Work::Dispenser(dispenser), _) => dispenser.gift.to_string(),
+        (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Bud(bud), _) => format!(
+            "{:?} {} {} {} {}",
+            m.progress,
+            bud.bloom,
+            bud.lit,
+            bud.lead(),
+            bud.harvests
+        ),
+        (Work::Press(press), _) => {
+            let state = match press.state() {
+                _ if m.broken => "сломан",
+                PressState::Idle => "Ждёт волокно",
+                PressState::Working => "Прессует",
+                PressState::Full => "Выход полон",
+                PressState::WrongSide => "Не та сторона",
+            };
+            let (batch, queued, panels) = (press.batch, press.queued, press.panels);
+            format!("{batch} {queued} {:?} {panels} {state}", m.progress)
+        }
+        (Work::Siren(siren), _) => format!("{:?} {}", siren.charge, siren.charging),
+        (Work::Oven(oven), _) => {
+            let rows = |stock: &[Stack]| -> Vec<[u32; 2]> {
+                let rows = stock.iter();
+                rows.map(|s| [s.item.0.into(), s.count]).collect()
+            };
+            let (stock, in_work) = (rows(&oven.stock), rows(&oven.in_work));
+            let (bake, inside) = (oven.bake as u8, oven.inside as u8);
+            let (baking, job) = (oven.job.is_some(), oven.job.unwrap_or(0.0));
+            let progress = m.progress;
+            format!("{stock:?} {in_work:?}, {bake} {inside}, {baking} {job:?}, {progress:?}")
+        }
+        (Work::Cauldron(cauldron), _) => {
+            let ids = |gifts: &[Item]| gifts.iter().map(|gift| gift.0).collect::<Vec<_>>();
+            let (pot, job) = (ids(&cauldron.pot), cauldron.job.unwrap_or(0.0));
+            let last = cauldron.last.as_ref();
+            let hits = last.map_or(-1, |last| i32::from(last.hits));
+            let last = last.map_or(Vec::new(), |last| ids(&last.pot));
+            format!(
+                "{pot:?} {} {job:?}, {last:?} {hits}",
+                cauldron.job.is_some()
+            )
+        }
+        (Work::SporeBed(bed), _) => {
+            format!("{} {:?} {:?} {}", bed.tray, bed.grow, m.progress, bed.lit)
+        }
         (_, Device::Accumulator(store)) => {
             let (color, giving) = (store.color, u8::from(store.giving));
             format!("{color} {giving} {:?}", store.stored)

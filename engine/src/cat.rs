@@ -8,6 +8,7 @@ use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
     hero::{Hero, SPEED},
+    rng::Rng,
     terrain::{wave, Biome},
 };
 
@@ -147,6 +148,19 @@ impl Look {
     fn part<T: Copy>(self, place: u32, variants: &[T]) -> T {
         let index = usize::from(self.0 >> (4 * place) & 15);
         variants.get(index).copied().unwrap_or(variants[0])
+    }
+
+    /// Случайный котик (`Avatar.random_cat_look`).
+    pub(crate) fn random(rng: &mut Rng) -> Self {
+        let parts = [(0, 15), (4, 7), (0, 4), (0, 3)];
+        let place = |look: u16, (i, (from, to))| look | (rng.int(from, to) as u16) << (4 * i);
+        Self((0..).zip(parts).fold(0, place))
+    }
+
+    /// Шёрстка, её тёмный тон и глаза.
+    pub(crate) fn colors(self) -> [Rgba; 3] {
+        let coat = self.coat();
+        [coat.base, coat.dark, coat.iris]
     }
 
     fn coat(self) -> &'static Coat {

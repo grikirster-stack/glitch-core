@@ -5,6 +5,7 @@ extends ScenarioBase
 ##  * шейпер (ПКМ): блок → горка ◢ → горка ◣ → полублок → блок; камень не берёт;
 ##    форму, в которой застрял бы герой, не ставит;
 ##  * пешком: на горку и на полублок — без прыжка, со ступеньки горки вниз — не скачет;
+##  * разбежался и жмётся к стенке под горкой — тело остаётся снаружи, котик в ней не вязнет;
 ##  * санки: с горки сами разгоняются, по ровному катятся и тормозят S;
 ##  * позы: на санках котик сидит, на доске стоит боком, на лыжах — как обычно; на горке
 ##    санки и доска наклоняют котика, в прыжке со снега он остаётся на них, а в прыжке
@@ -29,6 +30,7 @@ func run() -> void:
 	_recipes()
 	await _shaper()
 	await _walk_slopes()
+	_press_wall()
 	await _poses()
 	await _slide_and_jump()
 	await _landings()
@@ -148,6 +150,38 @@ func _walk_slopes() -> void:
 	ok("пешком вниз по горке — по земле, не прыжками", down and int(hopped["air"]) <= 3,
 			"кадров в воздухе %d" % int(hopped["air"]))
 	_clear(Rect2i(x0, f - 4, 32, 6))
+
+
+## Разбег в стенку под горкой ◣ (курорт, стенка с трамплином игрока) и дальше держит «вправо»: игра ищет
+## точку касания делением пополам и ставила котика не туда, где проверила, а на 0,0005 px дальше — уже в
+## стенку. Так кончался каждый седьмой разбег: не лез, не прыгал и «стоял» в воздухе (курорт, сид 90210).
+## Клетки — только в массиве мира и на время проверки: постройки и растения рядом не тронуты.
+func _press_wall() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5
+	var row: int = 8
+	var tries: int = 0
+	var stuck: int = 0
+	for column in range(260, 500, 4):
+		var was: Dictionary = {}
+		for x in range(column - 2, column + 2):
+			for y in range(row - 2, row + 5):
+				was[y * World.W + x] = World.tiles[y * World.W + x]
+				World.tiles[y * World.W + x] = IDs.T.AIR if x != column or y < row else IDs.T.STONE
+		World.tiles[row * World.W + column] = IDs.T.SNOW_RAMP_L
+		for turn in 5:
+			tries += 1
+			var p: Vector2 = Vector2(float(column * World.TILE) - player.body.x * 0.5 - rng.randf_range(0.5, 2.7),
+					float((row + 1) * World.TILE) + 13.0)
+			for frame in 20:
+				var pace: Vector2 = Vector2(Player.SPEED if frame == 0 else Player.ACCEL / 60.0, 0.0)
+				p = World.move_hero(p, pace * (1.0 / 60.0), player.body)["position"]
+				if World._hero_blocked(p, player.body):
+					stuck += 1
+					break
+		for i in was:
+			World.tiles[i] = was[i]
+	ok("у стенки под горкой котик не вязнет", stuck == 0 and tries == 300, "застрял в %d разбегах из %d" % [stuck, tries])
 
 
 ## Позы на снаряжении: снежный пол, горка ◣ вниз вправо и каменный пол рядом.

@@ -4,6 +4,7 @@ mod look;
 
 use look::{compare, compare_save, hero, player, relive, settle, sower, things, trace, tree};
 use mur_glitch_core::{
+    brew::Book,
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
@@ -37,6 +38,7 @@ fn main() {
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
         world.sower = sower(room);
+        world.book = Book(room.int("book", 0) as u8);
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
         for (second, expected) in room.list("seconds").iter().enumerate() {
@@ -51,7 +53,9 @@ fn main() {
                 spent += time;
                 slowest = slowest.max(time);
                 frames += 1;
-                let fresh = world.drops.list.iter_mut().filter(|drop| drop.age == 0.0);
+                // Раздатчик бросает вещь сам и всегда одинаково, она ждёт меньше остальных.
+                let fresh = world.drops.list.iter_mut();
+                let fresh = fresh.filter(|drop| drop.age == 0.0 && drop.delay > 0.3);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 for event in &world.paws.events {
                     events[kind(event, world.denied.is_some())] += 1;
@@ -89,6 +93,11 @@ fn main() {
         }
         if failures == before {
             failures += compare_save(&title, tree(room, "lived"), &world, true);
+            let read = Book(room.int("read", 0) as u8);
+            if world.book != read {
+                failures += 1;
+                eprintln!("{title}, книга рецептов: {read:?} и {:?}", world.book);
+            }
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");

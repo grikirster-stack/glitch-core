@@ -25,6 +25,8 @@ const CHOSEN: u32 = 0xfff1a8;
 const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
+/// Высота строки ответа вместе с полями.
+const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
 const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 
@@ -45,30 +47,36 @@ impl Scene {
     }
 
     /// Плашка постройки, на которую показывают, а без неё — растения рядом: место в кадре и
-    /// надпись. Её может нажать палец.
-    fn plate(&self) -> Option<([i32; 4], String)> {
-        let words = match self.pointed() {
+    /// строки. Её может нажать палец.
+    fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
+        let lines = match self.pointed() {
             Some(building) => self.building_words(building),
-            None => self.plant_words(),
+            None => self.plant_words().map(|words| vec![words]),
         }?;
-        let tall = if PHONE { 26 } else { 13 };
+        let row = if PHONE { 26 } else { 13 };
         let (_, top, _) = self.slot(0);
-        let wide = text::width(&words, 1) + tall;
-        Some(([(FRAME.0 - wide) / 2, top - 17 - tall, wide, tall], words))
+        let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
+        let tall = row * lines.len() as i32;
+        Some(([(FRAME.0 - wide) / 2, top - 17 - tall, wide, tall], lines))
     }
 
-    fn building_words(&self, building: &Building) -> Option<String> {
+    /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
+    fn building_words(&self, building: &Building) -> Option<Vec<String>> {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let take = !building.permanent;
         if PHONE {
-            return take.then(|| format!("Забрать: {name}"));
+            return take.then(|| vec![format!("Забрать: {name}")]);
         }
         let target = self.target().filter(|target| target.cell == building.cell);
-        let deed = target.and_then(|target| words::deed(target.deed));
+        let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
         let take = take.then(|| "X - забрать".to_owned());
         let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
-        (!keys.is_empty()).then(|| format!("{name}. {}", keys.join(", ")))
+        let keys = (!keys.is_empty()).then(|| keys.join(", "));
+        match words::status(&self.world, building.cell) {
+            Some(status) => Some([status].into_iter().chain(keys).collect()),
+            None => Some(vec![format!("{name}. {}", keys?)]),
+        }
     }
 
     fn plant_words(&self) -> Option<String> {
@@ -97,14 +105,19 @@ impl Scene {
         } else if let Some(taken) = world.taken {
             words::taken(world, taken)
         } else if let Some(reply) = world.reply {
-            words::reply(world, reply)
+            words::reply(world, reply, self.asked)
         } else if let Some(why) = world.denied {
             words::denial(why).into()
         } else if world.drops.events.iter().any(full) {
             "Рюкзак полон".into()
+        } else if let Some(words) = world.events.iter().find_map(|&e| words::event(world, e)) {
+            words
         } else {
             let words = world.paws.events.iter().find_map(|event| match *event {
                 paws::Event::Refused { why, .. } => Some(words::refusal(why)),
+                paws::Event::Foreign { item, .. } if item == Item::LIGHT_BUD => {
+                    Some("Посажено! Направь на росток луч")
+                }
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;
                     (!matches!(place, Place::Machine(_))).then_some("Это пока не работает")
@@ -123,19 +136,30 @@ impl Scene {
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
-        if let Some(([x, y, wide, tall], words)) = self.plate() {
+        let (words, left) = &self.notice;
+        let words = if *left > 0. {
+            text::wrap(words)
+        } else {
+            Vec::new()
+        };
+        if let Some(([x, y, wide, tall], lines)) = self.plate() {
+            // Длинный ответ занимает место плашки, она уходит выше.
+            let y = y - LINE_TALL * (words.len() as i32 - 1).max(0);
             let area = Rect::new(x as f32, y as f32, wide as f32, tall as f32);
             canvas.fill(area, VEIL, (0, 0));
-            canvas.label(x + tall / 2, y + tall / 2 - 3, 1, &words, CHOSEN);
+            let row = tall / lines.len() as i32;
+            for (i, line) in (0..).zip(&lines) {
+                let left = x + (wide - text::width(line, 1)) / 2;
+                canvas.label(left, y + i * row + row / 2 - 3, 1, line, CHOSEN);
+            }
         }
-        let (words, left) = &self.notice;
-        if *left > 0. && !words.is_empty() {
-            let (_, top, _) = self.slot(0);
-            let width = text::width(words, 1);
-            let (x, y) = ((FRAME.0 - width) / 2, top - 14);
+        let (_, top, _) = self.slot(0);
+        for (up, line) in (1..).zip(words.iter().rev()) {
+            let width = text::width(line, 1);
+            let (x, y) = ((FRAME.0 - width) / 2, top - 1 - LINE_TALL * up);
             let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
             canvas.fill(plate, VEIL, (0, 0));
-            canvas.label(x, y, 1, words, LINE);
+            canvas.label(x, y, 1, line, LINE);
         }
     }
 

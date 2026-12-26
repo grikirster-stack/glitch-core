@@ -148,6 +148,12 @@ static func night_danger() -> float:
 	return _num("rules", "night_danger", 1.0)
 
 
+## Спокойные ночи: ни теней, ни ниндзя, ни большой птицы. Красный отсчёт «НОЧЬ ЧЕРЕЗ» в таком мире
+## пугал бы зря («Космосклон», «Резиновый лес», «Заводной двор»).
+static func calm_nights() -> bool:
+	return night_danger() <= 0.0 and not mob_on("ninja") and not mob_on("birds")
+
+
 static func regrow() -> float:
 	return _num("rules", "regrow", 1.0)
 
