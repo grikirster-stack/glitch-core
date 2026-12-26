@@ -107,6 +107,9 @@ impl Scene {
         if !self.is_up() {
             return None;
         }
+        if let Some(light) = self.probe() {
+            return Some((vec![super::probe::hint(light)], false));
+        }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
         if let Some(words) = self.warning() {
             return hint(&words);
@@ -429,6 +432,9 @@ impl Scene {
 
     /// Над чем стоит буква E: цель и место буквы в кадре.
     fn marked(&self) -> Option<(Target, (i32, i32))> {
+        if self.probe().is_some() {
+            return None;
+        }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
             // О гондоле говорит плашка.

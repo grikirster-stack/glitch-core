@@ -25,8 +25,9 @@ func _missing() -> String:
 
 func run_host() -> void:
 	player.invuln = 1.0e9
-	ok("хост + клиент вошли", await wait_players(2, 90.0))
-	ok("прокси клиента с вводом", await wait_proxies(1, 30.0))
+	Game.game_time = 20.0   # о Мурграде говорят с двенадцатой секунды игры
+	ok("хост + клиент вошли", await wait_players(2, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
 	var p0: Player = hero_of(0)
 	if p0 != null:
 		p0.invuln = 1.0e9
