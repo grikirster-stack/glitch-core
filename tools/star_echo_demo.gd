@@ -3,13 +3,20 @@ extends SceneTree
 ## godot --path . --script res://tools/star_echo_demo.gd -- --seed=31337 --no-intro
 ## --out=res://.tools/echo.png — снять ответ рощи и выйти.
 ## --piano — начать с «Ми-ми-ми» у клавиш после возвращения с озера.
+## --words — после улова и выпечки, перед вторым именем. --dream — ночной визит.
 
 var _out: String = ""
 var _piano: bool = false
+var _words: bool = false
+var _dream: bool = false
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a == "--words":
+			_words = true
+		if a == "--dream":
+			_dream = true
 		if a == "--piano":
 			_piano = true
 		if a.begins_with("--out="):
@@ -35,7 +42,25 @@ func _start() -> void:
 	# выбор имени и рисунок на небе — игровые, без собственной постановки.
 	game.light_blooms = 2
 	game.star_song.load_state({"fallen": true}, true)
-	if not _piano:
+	if _words or _dream:
+		var song = game.star_song
+		song.load_state({"color": 4, "beats": 3, "worked": 510}, true)
+		var former: int = 4
+		var shape := 1
+		for mask: int in [1, 2, 3, 6, 5, 7]:
+			if _dream:
+				var notes: Array[int] = [mask, former, mask]
+				song.learn(shape, mask, notes)
+			else:
+				hero.inv.add(IDs.I.PETAL_R + mask - 1, 3)
+			shape += 1
+			former = mask
+		if _words:
+			for slot in hero.inv.slots.size():
+				if hero.inv.slots[slot].id == IDs.I.PETAL_R:
+					hero.inv.selected = slot
+					break
+	elif not _piano:
 		hero.inv.add(IDs.I.PETAL_B, 3)
 		hero.inv.add(IDs.I.PETAL_R, 3)
 		for slot in hero.inv.slots.size():
@@ -76,13 +101,22 @@ func _start() -> void:
 	hero.vel = Vector2.ZERO
 	hero.facing = side
 	hero.view_zoom.skip_intro()
-	hero.view_zoom.zoom_to(2.6)
+	hero.view_zoom.zoom_to(2.0 if _dream or _words else 2.6)
 	hero.camera.reset_smoothing()
+	if _dream:
+		game.day_number = 1
+		game.time_of_day = 0.93
+		hero.invuln = 60.0
 	if _out == "" and DisplayServer.get_name() != "headless":
 		return
 	for i in 45:
 		await process_frame
-	if _piano:
+	if _dream:
+		for i in 200:
+			await process_frame
+			if echo._guest_started and echo._pulse > 0.0:
+				break
+	elif _piano:
 		for note in 3:
 			var target: Dictionary = hero.interact_target()
 			if target.get("node") != piano:
@@ -96,12 +130,13 @@ func _start() -> void:
 		echo.interact(hero)
 		for i in 62:
 			await process_frame
-		echo.interact(hero)
-	for i in 120:
+		if not _words:
+			echo.interact(hero)
+	for i in (0 if _words or _dream else 120):
 		await process_frame
 		if echo.echo_pulse > 0.0:
 			break
-	if game.star_song.color == 0 or echo.echo_pulse == 0.0:
+	if (_words and echo.preview == 0) or (_dream and not echo._guest_started) or (not _words and not _dream and (game.star_song.color == 0 or echo.echo_pulse == 0.0)):
 		push_error("Роща не ответила")
 		quit(1)
 		return

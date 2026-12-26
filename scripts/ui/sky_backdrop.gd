@@ -21,6 +21,7 @@ extends CanvasLayer
 ## даёт их веса, ambient(dl) — цвет CanvasModulate мира (main.gd, секция tint).
 
 const GRADIENT_CHECK_SEC: float = 0.25
+const EchoHorizon := preload("res://scripts/ui/echo_horizon.gd")
 
 ## Амбиент мира (CanvasModulate): день, сумерки, ночь — ADR-003 § 7.3, V3.
 const AMB_DAY: Color = Color("#FFF6EA")
@@ -152,6 +153,7 @@ uniform sampler2D mid_mask : filter_nearest, repeat_enable;
 uniform sampler2D grove : filter_nearest, repeat_disable;
 uniform float grove_x = 0.28;
 uniform float echo_pulse = -1.0; // до первого имени рощи нет
+uniform int voice_shape = 0;
 
 varying vec2 bpos;
 
@@ -288,10 +290,28 @@ void fragment() {
 			ivec2 dims = textureSize(grove, 0);
 			float cy = clamp(hz - min(anchor * 0.36, 110.0), anchor * 0.60, anchor * 0.74);
 			ivec2 g = p - ivec2(int(view.x * grove_x), int(cy)) + dims / 2;
+			bool islands = dims.x > 73;
+			if (islands) {
+				// Центр рощи в панораме на 17 px ниже середины. При приближении
+				// камеры вся гряда помещается на своей половине экрана.
+				float k = min(1.0, min(view.x * 0.45 / float(dims.x), anchor * 0.65 / float(dims.y)));
+				vec2 center = floor(vec2(view.x * grove_x, cy - 17.0 * k));
+				g = ivec2(floor((bpos / zoom - center) / max(k, 0.01))) + dims / 2;
+			}
 			if (g.x >= 0 && g.y >= 0 && g.x < dims.x && g.y < dims.y) {
 				vec4 ink = texelFetch(grove, g, 0);
-				vec3 lit = mix(ink.rgb, vec3(1.0, 0.97, 0.83), 0.48 * echo_pulse);
-				col = mix(col, lit, ink.a * (0.86 + 0.14 * echo_pulse));
+				float pulse = islands && voice_shape != 0 ? 0.0 : echo_pulse;
+				if (islands && ink.a > 0.89) {
+					// В непрозрачном пикселе помещается и номер голоса, и признак глаз.
+					int mark = 255 - int(ink.a * 255.0 + 0.5);
+					pulse = (mark & 15) == voice_shape ? echo_pulse : 0.0;
+					if (mark >= 16) {
+						ink.rgb = mix(ink.rgb, vec3(1.0, 0.96, 0.65), smoothstep(0.0, 0.35, pulse));
+					}
+					ink.a = 1.0;
+				}
+				vec3 lit = mix(ink.rgb, vec3(1.0, 0.97, 0.83), 0.48 * pulse);
+				col = mix(col, lit, ink.a * (0.86 + 0.14 * pulse));
 			}
 		}
 		// 7. Споры в воздухе: медленные квадратики, ночью светятся бирюзой.
@@ -332,6 +352,8 @@ var _pal: Array[Dictionary] = []
 var _pal_biome: String = ""
 var _pal_pack: int = 0
 var _grove_color: Color = Color.TRANSPARENT
+var _grove_key: int = -1
+var _voice_shape: int = 0
 var _echo_pulse: float = -1.0
 var _grove_x: float = 0.28
 
@@ -401,19 +423,27 @@ func _process(delta: float) -> void:
 	stat_us += Time.get_ticks_usec() - t0
 
 
-## Роща летит с героями между краями. Картинку запекаем один раз на цвет,
-## при отклике меняется только яркость, до первого имени нет даже текстуры.
+## Роща летит с героями между краями. У всей гряды одна текстура, меняется
+## только с именами. При отклике меняются два числа, не рисунок островков.
 func _sync_grove() -> void:
 	var echo = Game.star_echo
 	var tint: Color = echo.grove_color() if is_instance_valid(echo) else Color.TRANSPARENT
-	if tint != _grove_color:
+	var song := Game.star_song
+	if tint != _grove_color or _grove_key != song.sky_key:
 		_grove_color = tint
+		_grove_key = song.sky_key
 		if tint.a > 0.0:
-			_mat.set_shader_parameter("grove", ImageTexture.create_from_image(_bake_grove(tint)))
+			var img := _bake_grove(tint)
+			if not song.words.is_empty():
+				img = EchoHorizon.new().panorama(img, song.words)
+			_mat.set_shader_parameter("grove", ImageTexture.create_from_image(img))
 		else:
 			_mat.set_shader_parameter("grove", null)
 	var pulse: float = echo.echo_pulse if tint.a > 0.0 else -1.0
 	if tint.a > 0.0:
+		if _voice_shape != echo.voice_shape:
+			_voice_shape = echo.voice_shape
+			_mat.set_shader_parameter("voice_shape", _voice_shape)
 		var x := 0.72 if echo.bank.x >= 0 and echo.bank.x > echo.global_position.x / World.TILE else 0.28
 		if _grove_x != x:
 			_grove_x = x
@@ -421,6 +451,13 @@ func _sync_grove() -> void:
 	if pulse != _echo_pulse:
 		_echo_pulse = pulse
 		_mat.set_shader_parameter("echo_pulse", pulse)
+
+
+## В ладони та же вещь, что на горизонте, пока ещё без земли под ней.
+## Для формы 0 — вся роща 73×51, для остальных — миниатюра 33×29.
+static func shape_icon(shape: int, tint: Color) -> Texture2D:
+	var img := _bake_grove(tint) if shape == 0 else EchoHorizon.new().icon(shape, tint)
+	return ImageTexture.create_from_image(img)
 
 
 ## Парящий кусочек земли, три дерева цвета лепестка и та самая звезда над макушкой.

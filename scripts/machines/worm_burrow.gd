@@ -393,6 +393,8 @@ func _come_back() -> void:
 	var was: int = level()
 	_put(cargo_id, n)
 	trips += 1
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.worked(self)
 	if _rich:
 		boost = maxi(0, boost - 1)
 		_rich = false

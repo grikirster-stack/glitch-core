@@ -521,6 +521,8 @@ func _finish() -> void:
 	progress = 0.0
 	_in_work = {}
 	made += 1
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.worked(self)
 	var item: int = item_of(in_oven)
 	var left: int = out_of(in_oven)
 	for m in Workplace.chests_near(cell):

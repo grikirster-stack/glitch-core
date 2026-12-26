@@ -1059,6 +1059,8 @@ static func stow(chest: Chest, id: int, n: int, back: bool = false, garden: bool
 
 func _count(n: int) -> void:
 	moved = mini(moved + n, 9999)
+	if n > 0 and is_instance_valid(Game.star_echo):
+		Game.star_echo.worked(self)
 
 
 # ------------------------------------------------------------------ ОБРАЗЕЦ ИЗ ОКНА
