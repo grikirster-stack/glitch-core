@@ -1,7 +1,6 @@
 //! Мир из файла игры. Полная сверка с Godot — examples/verify_load.rs.
 use mur_glitch_core::{
     beams::{Device, RED},
-    body::center,
     catalog::{Item, Machine, Tile},
     godot::{Dictionary, Variant},
     inventory::{Inventory, Stack},
@@ -461,8 +460,8 @@ fn door_opens_beside_the_hero_and_does_not_close_on_him() {
     };
     assert_eq!(press(&mut world, nowhere), None);
     world.set_tile(101, 10, Tile::DOOR.0);
-    let tap = |cell: Cell| world.tap(center((cell.x, cell.y)), true);
-    assert_eq!((tap(nowhere), tap(door)), (None, Some(Tap::Use)));
+    assert_eq!(world.tap(middle(300, 5), true), None);
+    assert_eq!(world.tap(middle(101, 10), true), Some(Tap::Use));
     assert_eq!(press(&mut world, nowhere), Some(Reply::Switched(door)));
     assert_eq!(world.touch(door, true), None, "клавишу ещё не отпустили");
     assert_eq!(world.cells.tile(101, 10), Tile::DOOR_OPEN.0);

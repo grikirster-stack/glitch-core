@@ -190,6 +190,7 @@ fn tree_remembers_who_planted_it_and_grows_native_to_its_land() {
     let patch = dna::patch(&format!("{:0>56}", "4456")).unwrap();
     world.sower = Sower {
         dna: dna::of(&patch, 2),
+        coat: 2,
         nick: "Мурзик".into(),
     };
     sow(&mut world, Item::SEED_APPLE, BED);

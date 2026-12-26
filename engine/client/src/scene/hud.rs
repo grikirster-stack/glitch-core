@@ -93,9 +93,15 @@ impl Scene {
         if let Some((words, is_button)) = self.cabin_words() {
             return Some((vec![words.to_owned()], is_button));
         }
+        if self.world.carried_grave().is_some() {
+            return hint(words::CARRIED);
+        }
         let lines = match self.pointed() {
             Some(building) => self.building_words(building),
-            None => self.plant_words().map(|words| vec![words]),
+            None => {
+                let words = self.plant_words().or_else(|| self.grave_words());
+                words.map(|words| vec![words])
+            }
         };
         match lines {
             Some(lines) => Some((lines, true)),
@@ -146,7 +152,22 @@ impl Scene {
         }
     }
 
-    /// Палец на плашке постройки или растения. Остальные подсказки — не кнопки.
+    fn grave_words(&self) -> Option<String> {
+        let target = self.target().filter(|target| target.deed == Deed::Grave)?;
+        let grave = self.world.grave_near(self.world.hero.position)?;
+        let nick = &self.world.graves[grave].nick;
+        if PHONE {
+            return Some(format!("Забрать: могилка {nick}"));
+        }
+        let deed = words::deed(&self.world, target)?;
+        Some(if words::has_flower(&self.world) {
+            format!("Могилка {nick}. E - {deed}")
+        } else {
+            format!("Могилка {nick}. E - {deed}, X - перенести")
+        })
+    }
+
+    /// Палец на плашке постройки, растения или могилки. Остальные подсказки — не кнопки.
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
         let button = self.plate_words().is_some_and(|(_, button)| button);
         let plate = self.plate().filter(|_| button);

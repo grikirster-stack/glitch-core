@@ -25,6 +25,19 @@ pub struct View {
     water: Box<[u8]>,
 }
 
+/// С какой строки столбца начинается глубина у лавы (`World.biome_at`).
+pub(crate) fn deep_row(surface: &[u8; WIDTH], x: usize) -> i32 {
+    row(surface, x, 0.55, 3)
+}
+
+/// Граница пещер неровная: сдвиг на одну-две клетки у каждой пары столбцов.
+fn row(surface: &[u8; WIDTH], x: usize, share: f64, shift: u32) -> i32 {
+    let top = i32::from(surface[x]);
+    let span = f64::from(HEIGHT as i32 - top);
+    let jitter = (((x >> 1) as i64 * 2_654_435_761) >> 13 >> shift) & 3;
+    top + (span * share) as i32 + jitter as i32 - 1
+}
+
 impl View {
     pub fn new(biome: Biome, surface: &[u8; WIDTH], cells: &Cells) -> Self {
         let ground = match biome {
@@ -35,17 +48,10 @@ impl View {
             Biome::Hell => 2, // Порода глубин и на поверхности: выжженная земля.
             Biome::Meadow | Biome::City | Biome::Mountains => 0,
         };
-        // Граница пещер неровная: сдвиг на одну-две клетки у каждой пары столбцов.
-        let row = |x: usize, share: f64, shift: u32| {
-            let top = i32::from(surface[x]);
-            let span = f64::from(HEIGHT as i32 - top);
-            let jitter = (((x >> 1) as i64 * 2_654_435_761) >> 13 >> shift) & 3;
-            top + (span * share) as i32 + jitter as i32 - 1
-        };
         let mut view = Self {
             ground: [ground; WIDTH],
-            middle: core::array::from_fn(|x| row(x, 0.25, 0)),
-            deep: core::array::from_fn(|x| row(x, 0.55, 3)),
+            middle: core::array::from_fn(|x| row(surface, x, 0.25, 0)),
+            deep: core::array::from_fn(|x| deep_row(surface, x)),
             water: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
         };
         for y in 0..HEIGHT {
