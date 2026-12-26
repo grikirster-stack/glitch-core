@@ -83,9 +83,10 @@ const THEORIES: Array[String] = [
 # TRANSLATORS: сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
 const TOLD: String = "Кто стучит? Версий собрано: %d из %d."   # i18n: таблица
 const ALL_TOLD: String = "Шесть котиков — шесть ответов. А кто же прав?"   # i18n: таблица
-## Подзаголовок карточки «Сейчас»: дома — про стук, у воды — про лапу.
+## Подзаголовок карточки «Сейчас»: дома — про стук, у воды — про лапу, а запела роща — про остальные голоса.
 const TITLE: String = "Кто стучит?"   # i18n: таблица
 const PAW_TITLE: String = "Кто там, в озере?"   # i18n: таблица
+const VOICES_TITLE: String = "Голоса за озером"   # i18n: таблица
 ## Плашка у колокольчика (HUD): что сделает E. Пока снизу отвечают, E не звонит — слушаем.
 const HINT_ANSWER: String = "[E] — ответить на стук"   # i18n: таблица
 const HINT_MORE: String = "[E] — стучи ещё, в любом ритме!"   # i18n: таблица
@@ -113,6 +114,9 @@ var _heard: Dictionary = {}
 var _told_before: int = 0
 ## Снизу отвечают в первый раз: пока не отзвучало, карточка не торопит дальше.
 var _replying: bool = false
+## Для следующего имени есть и новый цвет, и новая форма: с какого дня и сколько имён было тогда
+## (_names_step). Не сохраняем: после загрузки мира карточка подождёт ещё день.
+var _names_from: Vector2i = Vector2i.ZERO
 var _t: float = 0.0
 
 
@@ -140,6 +144,7 @@ func reset() -> void:
 	_heard.clear()
 	_told_before = 0
 	_replying = false
+	_names_from = Vector2i.ZERO
 	_t = 0.0
 	RollCallFx.stop()
 
@@ -429,7 +434,8 @@ func _diary_step() -> Dictionary:
 ## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Ответить на стук →
 ## прочитать дневник → подарок → росток посажен → на него светит горелка → пока он растёт — спросить в
 ## Мурграде → раскрылся — лепесток к лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок
-## вырастил, и в любом краю, где есть озеро: двора и колокольчика там нет). {} — всё сделано.
+## вырастил, и в любом краю, где есть озеро: двора и колокольчика там нет) → роща запела — к остальным именам.
+## {} — всё сделано.
 ## tired — части, к которым звали уже сколько можно (FarmGoal): мимо них — к следующей.
 func step(p, tired: Array = []) -> Dictionary:
 	var ways: Array[Callable] = [_paw_step.bind(p)]
@@ -442,6 +448,7 @@ func step(p, tired: Array = []) -> Dictionary:
 				ways.append_array([_diary_step, _ask_step])
 			_:
 				ways.append_array([_ask_step, _diary_step])
+	ways.append(_names_step.bind(p))
 	for way in ways:
 		var next: Dictionary = way.call()
 		if not next.is_empty() and not tired.has(FarmGoal.story_part(next)):
@@ -456,28 +463,56 @@ func _gift_step(p) -> Dictionary:
 	return _light_step(p) if state == St.DONE and Game.light_blooms <= 0 and not Game.star_song.awake else {}
 
 
-## Первый цветок раскрылся, и из озера тянется лапа (StarEcho): сорвать лепестки → отнести к воде.
-## Дал первое имя — карточка замолкает: к лапе возвращаются и без неё.
-func _paw_step(p) -> Dictionary:
+## Лапа ждёт у берега: первый цветок уже раскрывался, а озеро в краю есть.
+static func _paw_waits() -> bool:
 	var echo: StarEcho = Game.star_echo
-	if _hushed() or echo == null or not is_instance_valid(echo) or echo.bank == StarEcho.NO_BANK or not echo.enabled() \
-			or not Game.star_song.awake or Game.star_song.color != 0:
+	return not _hushed() and echo != null and is_instance_valid(echo) and echo.bank != StarEcho.NO_BANK \
+			and echo.enabled() and Game.star_song.awake
+
+
+## Первый цветок раскрылся, и из озера тянется лапа (StarEcho): сорвать лепестки → отнести к воде.
+func _paw_step(p) -> Dictionary:
+	if not _paw_waits() or Game.star_song.color != 0:
 		return {}
-	var petal: int = StarEchoSong.petal(p.inv)
+	var show_it: String = Tr.s("Из воды тянется лапа: покажи ей цвет")
+	return _petal_step(p, StarEchoSong.petal(p.inv), Herbarium.ORDER, 70,
+			[show_it, Tr.s("Цветок раскрылся: нажми E"), show_it], PAW_TITLE)
+
+
+## Роща запела, а голосов за озером семь, и говорят об этом только у самой воды. Есть и лепесток, какого лапа ещё
+## не видела, и новое дело двора (StarEchoYard), а котик к ней не идёт — карточка зовёт и туда. Но не раньше, чем
+## назавтра: сначала пусть вернётся сам (ADR-039, «Как поймём, что вышло»).
+func _names_step(p) -> Dictionary:
+	var song: StarEchoSong = Game.star_song
+	var shape: int = song.next_shape()
+	var today: Vector2i = Vector2i(Game.day_number, song.words.size())
+	if shape == 0 or song.color == 0 or _names_from == today or not _paw_waits():
+		return {}
+	var fresh: Array = Herbarium.ORDER.filter(func(mask: int) -> bool:
+		return mask != LightBud.RAINBOW and song.shape_for(mask) < 0)
+	# TRANSLATORS: карточка «Сейчас»: что вырастет за озером, если дать имя, — «новое за рощей: домик»
+	var grows: String = Tr.f("новое за рощей: {what}", {"what": Tr.lower(Tr.s(StarEchoSong.SHAPES[shape]))})
+	var unseen: String = "%s · %s" % [Tr.s("Такого цвета лапа ещё не видела"), grows]
+	var next: Dictionary = _petal_step(p, song.new_petal(p.inv), fresh, 120,
+			["%s · %s" % [Tr.s("Возьми его в лапку и покажи лапе"), grows], unseen, unseen], VOICES_TITLE)
+	if not next.is_empty() and (_names_from.x == 0 or _names_from.y != today.y):
+		_names_from = today
+		return {}
+	return next
+
+
+## Дорога лепестка к лапе: petal уже в рюкзаке — к озеру; раскрылся цветок одного из цветов masks — сорвать; такой
+## лепесток лежит в сундуке у дома — взять. words — подсказки: у озера, у цветка, у сундука.
+func _petal_step(p, petal: int, masks: Array, done: int, words: Array, title: String) -> Dictionary:
 	if petal != 0:
-		return _card("Отнеси лепесток к озеру", Herbarium.petal(petal), World.cell_to_world(echo.bank), 72,   # i18n: таблица
-				Tr.s("Из воды тянется лапа: покажи ей цвет"), PAW_TITLE)
+		return _card("Отнеси лепесток к озеру", Herbarium.petal(petal), World.cell_to_world(Game.star_echo.bank),   # i18n: таблица
+				done + 2, words[0], title)
 	for m in World.machines.values():
 		var bud: LightBud = m as LightBud
-		if bud != null and is_instance_valid(bud) and bud.bloom != 0 and bud.mine(p):
-			return _card("Сорви лепестки", LightBud.petal_of(bud.bloom), bud.global_position, 70,   # i18n: таблица
-					Tr.s("Цветок раскрылся: нажми E"), PAW_TITLE)
-	for mask in Herbarium.ORDER:
-		var stored: Dictionary = _stored(Herbarium.petal(mask))
-		if not stored.is_empty():
-			return _card("", Herbarium.petal(mask), Vector2.INF, 71, Tr.s("Из воды тянется лапа: покажи ей цвет"),
-					PAW_TITLE).merged(stored, true)
-	return {}
+		if bud != null and is_instance_valid(bud) and masks.has(bud.bloom) and bud.mine(p):
+			return _card("Сорви лепестки", LightBud.petal_of(bud.bloom), bud.global_position, done, words[1], title)   # i18n: таблица
+	var stored: Dictionary = _stored(masks.map(Herbarium.petal))
+	return {} if stored.is_empty() else _card("", IDs.I.NONE, Vector2.INF, done + 1, words[2], title).merged(stored, true)
 
 
 func _ask_step() -> Dictionary:
@@ -549,7 +584,7 @@ func _burner_step(p, bud: LightBud) -> Dictionary:
 	var lost: Dictionary = FarmGoal._lost(p, item)
 	if not lost.is_empty():
 		return out.merged(lost, true)
-	var stored: Dictionary = _stored(item)
+	var stored: Dictionary = _stored([item])
 	if not stored.is_empty():
 		return out.merged(stored, true)
 	var stone: int = p.inv.count_of(IDs.I.STONE)
@@ -564,7 +599,7 @@ func _fuel_step(p, burner: Burner) -> Dictionary:
 	if p.inv.count_of(item) > 0:
 		return _card("Положи уголь в горелку", item, burner.global_position, 52,   # i18n: таблица
 				Tr.s("Красный луч — будет красный цветок"))
-	var stored: Dictionary = _stored(item)
+	var stored: Dictionary = _stored([item])
 	if not stored.is_empty():
 		return _card("", item, Vector2.INF, 50, Tr.s("Топливо для горелки")).merged(stored, true)
 	return _card("Накопай уголь", item, OreGoal.aim_at(p, item), 48, Tr.cap(OreGoal.words(p, item)))   # i18n: таблица
@@ -584,14 +619,16 @@ func _aim_step(burner: Burner, bud: LightBud) -> Dictionary:
 			Tr.s("Между горелкой и ростком должно быть пусто"))
 
 
-## Вещь лежит в сундуке у дома — взять оттуда ({} — не лежит). Тайник далёкой руины не в счёт: котик
-## о нём ещё не знает, и подсказка увела бы его за горелкой на другой конец карты.
-static func _stored(item: int) -> Dictionary:
-	var c: Vector2i = Game.voyage.chest_with(item, _bell_at())
+## Одна из вещей items лежит в сундуке у дома — взять оттуда ({} — не лежит). Тайник далёкой руины не в счёт:
+## котик о нём ещё не знает, и подсказка увела бы его за горелкой на другой конец карты.
+static func _stored(items: Array) -> Dictionary:
+	var found: Array = Game.voyage.chest_with_any(items, _bell_at())
+	var c: Vector2i = found[0]
 	var far: Vector2i = (c - World.beacon_cell).abs()
 	if c.x < 0 or maxi(far.x, far.y) > ArcGoal.CHEST_CELLS:
 		return {}
-	return {"text": "%s · %s" % [Tr.s("Возьми из сундука"), Tr.s(DB.item_name(item))], "at": World.cell_to_world(c)}
+	return {"text": "%s · %s" % [Tr.s("Возьми из сундука"), Tr.s(DB.item_name(found[1]))], "icon": found[1],
+			"at": World.cell_to_world(c)}
 
 
 static func _bell() -> YardBell:
