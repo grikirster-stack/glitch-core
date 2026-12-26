@@ -78,6 +78,7 @@ impl Client {
             b'\r' => Action::Enter,
             b' ' => Action::Jump,
             b'E' => Action::Use,
+            b'T' => Action::WorkshopClock,
             b'X' => Action::Take,
             b'I' | b'\t' => Action::Bag,
             0x1b => Action::Close,

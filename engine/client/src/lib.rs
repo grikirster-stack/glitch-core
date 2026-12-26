@@ -74,6 +74,8 @@ pub enum Action {
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
+    /// Клавиша T меняет время суток в мастерской.
+    WorkshopClock,
     /// Кнопка в атласе телефона: принять файл мира.
     File,
     Enter,
@@ -604,6 +606,7 @@ impl App {
             | Action::Bag
             | Action::Close
             | Action::Pulse
+            | Action::WorkshopClock
             | Action::File
             | Action::Enter => (),
         }
@@ -823,6 +826,12 @@ impl App {
             // Мышь, которая начала с мира, ведёт прицел и над быстрым рядом.
             Some(_) => (),
             None if !in_view => {
+                self.touches.insert(id, Touch::Blocked);
+            }
+            None if scene.on_workshop_clock(at) => {
+                if id != SECOND {
+                    scene.choose(Action::WorkshopClock);
+                }
                 self.touches.insert(id, Touch::Blocked);
             }
             None if scene.on_clock(at) => {

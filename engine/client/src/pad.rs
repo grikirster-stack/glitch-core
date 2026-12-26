@@ -332,7 +332,7 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
 
 impl Canvas<'_> {
     /// Круг со сглаженным краем: чем залит и чем обведён, цвет и непрозрачность.
-    fn circle(&mut self, round: Round, fill: (u32, f32), edge: (u32, f32)) {
+    pub(crate) fn circle(&mut self, round: Round, fill: (u32, f32), edge: (u32, f32)) {
         const WIDTH: f32 = 1.4;
         self.near(round, |dx, dy| {
             let away = (dx * dx + dy * dy).sqrt();

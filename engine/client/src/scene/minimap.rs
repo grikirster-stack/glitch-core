@@ -112,7 +112,7 @@ fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
         assert_eq!(pixels[at(w / 2, h / 2)], 0xff000000 | hud::HEALTH);
         assert_eq!(pixels[at(20, h - 4)], 0xff000000 | hud::PLATE);
         assert_eq!(pixels.iter().filter(|&&p| p != 0).count() as i32, w * h);
-        for pace in [Pace::Workshop, Pace::Stopped] {
+        for pace in [Pace::Workshop, Pace::from_file(true, 3)] {
             world.clock.pace = pace;
             show(&mut pixels, &world);
             assert_ne!(pixels[at(20, h - 4)], 0xff000000 | hud::PLATE);
