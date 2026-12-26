@@ -51,7 +51,7 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 
 ## Земля с холмами, а над ней пять-шесть станций: на земле, на площадке, на краю башни с шахтой
 ## и просто в воздухе. Соседние связаны канатом, если гондола под ним пройдёт. В одной из комнат
-## станция сперва одна.
+## станция сперва одна. У части станций ящик заказа.
 func _furnish(room: Rect2i, _circuit: int) -> void:
 	_room = Rect2(room.position * 16, room.size * 16)
 	var top := room.end.y - 3
@@ -73,6 +73,8 @@ func _furnish(room: Rect2i, _circuit: int) -> void:
 	for c in stations:
 		if _rng.randi_range(0, 3) == 0:
 			cable.add_cabin(c)
+		if _rng.randi_range(0, 2) == 0:
+			_machines.place_machine("OrderBox", c + Vector2i(_rng.randi_range(-4, 4), -_rng.randi_range(0, 2)))
 	for i in 3:
 		_light(room, stations[_rng.randi_range(0, stations.size() - 1)])
 
@@ -222,7 +224,7 @@ func _decide() -> void:
 				_held[KEY_E] = pulse or _plan == "hold"
 		"raise":
 			if fresh:
-				_hero.inv.selected = 0 if _rng.randi_range(0, 2) > 0 else 5
+				_hero.inv.selected = 0 if _rng.randi_range(0, 1) == 0 else 5
 				for attempt in 30:
 					var c: Vector2i = _world.world_to_cell(_hero.global_position) + Vector2i(_rng.randi_range(-5, 5), _rng.randi_range(-5, 5))
 					_aim = _world.cell_to_world(c)
