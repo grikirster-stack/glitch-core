@@ -54,6 +54,10 @@ impl Recording {
         u16::from_le_bytes(self.bytes())
     }
 
+    pub fn i32(&mut self) -> i32 {
+        i32::from_le_bytes(self.bytes())
+    }
+
     pub fn f32(&mut self) -> f32 {
         f32::from_le_bytes(self.bytes())
     }

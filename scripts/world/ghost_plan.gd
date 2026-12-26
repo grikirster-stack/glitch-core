@@ -298,7 +298,7 @@ static func own(m, p) -> bool:
 		return false
 	if m is Burner or m is Oven:
 		var by: int = int(m.placed_by)
-		return by == WormPets.uid_of(p) or (by <= 0 and not Net.is_online())
+		return by == WormPets.uid_of(p) or (by <= 0 and not Net.is_online() and not bool(m.kept))   # kept — печка соседа
 	return m.has_method("mine") and int(m.get("owner_uid")) >= 0 and m.mine(p)
 
 

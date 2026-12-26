@@ -15,7 +15,8 @@ mod roof;
 mod snow;
 
 pub use around::{lamp_post, well_lid};
-pub use ledges::Ledge;
+pub(crate) use ledges::height as ledge_height;
+pub use ledges::{Ledge, Ledges};
 pub use live::Moment;
 pub(crate) use look::roofs;
 

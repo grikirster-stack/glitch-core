@@ -2,7 +2,7 @@
 use mur_glitch_core::lore::ROLES;
 use mur_glitch_core::terrain::{Biome, HEIGHT, WIDTH};
 use mur_glitch_core::worldgen::house::{Kind, Roof};
-use mur_glitch_core::worldgen::{sky, Area, Cell, Lot, Machine, Place, PlantKind, World};
+use mur_glitch_core::worldgen::{Area, Cell, Lot, Machine, Place, PlantKind, World};
 use std::io::{self, Read};
 use std::time::{Duration, Instant};
 
@@ -204,12 +204,12 @@ fn describe_greens(world: &World, out: &mut Vec<String>) {
     }
     if let Some(cache) = world.sky_cache {
         out.push(format!(
-            "sky {} {} {}, chest {}, {} Первой семёрки, debris {}",
+            "sky {} {} {}, chest {}, {}, debris {}",
             cache.left,
             cache.right,
             cache.floor,
             cell(cache.chest),
-            sky::PLACES[cache.name],
+            cache.title(),
             cache.debris.map_or("нет".to_string(), cell)
         ));
     }

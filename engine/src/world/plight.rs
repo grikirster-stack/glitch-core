@@ -1,0 +1,349 @@
+//! Что бывает с самим котиком: устаёт, спит, гибнет и просыпается дома (`_tick_fatigue`,
+//! `sleep_on_bed`, `_die`, `respawn_at` из scripts/entities/player.gd, `_respawn` из
+//! scripts/main.gd).
+//!
+//! Лежанки в домиках, могилка, прокатные санки и ядро, у которого просыпаются вместо лагеря,
+//! придут со своими системами.
+
+use super::{clock::STEP, GameWorld, Loot, Pace};
+use crate::{
+    body::{center, Walker},
+    catalog::{balance::*, Tile},
+    drops::Drop,
+    hero::{Keys, Nap, BURIED_RADIUS, SIZE},
+    inventory::Stack,
+    math::Vec2,
+    worldgen::Cell,
+};
+use alloc::vec::Vec;
+
+/// Медленнее стольких пикселей в секунду котик стоит (`MOVE_EPS`).
+const STANDS: f64 = 12.0;
+/// О «крепко спит» напоминаем не чаще, секунды.
+const REMIND: f64 = 3.0;
+/// «Девять жизней»: сколько здоровья остаётся и сколько секунд котика не ранить.
+const LIFE_HP: f64 = 15.0;
+const LIFE_INVULN: f64 = 2.0;
+/// Мешок погибшего идёт в лапы не сразу.
+const SACK_DELAY: f64 = 1.0;
+/// Погибший ночью просыпается сразу после рассвета. Часы переводят в два шага, как игра.
+const BEFORE_DAWN: f64 = 0.0005;
+const OVER_DAWN: f64 = 0.001;
+
+/// Что случилось с котиком на последнем шаге. Слова и звук — дело клиента.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Plight {
+    /// Устал и зевает.
+    Tired,
+    /// Засыпает на ходу.
+    Drowsy,
+    /// Свалился с ног и уснул на земле.
+    Collapsed,
+    /// Уснул на лежанке.
+    Slept,
+    /// Бодрый и здоровый на лежанку не ложится.
+    Fresh,
+    /// Выспался.
+    Rested,
+    /// Проснулся на земле, не выспавшись.
+    Groggy,
+    /// Его подняли с лежанки раньше времени.
+    Roused,
+    /// На земле он спит крепко, клавиши его не будят.
+    Sound,
+    /// Разбудил удар.
+    Startled,
+    /// «Девять жизней»: удар свалил бы котика, но он устоял.
+    Spared,
+    /// Погиб. Быстрый ряд остался в мешке на этом месте.
+    Fell,
+    /// Проснулся дома.
+    Home,
+}
+
+/// Память сна и гибели.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Doze {
+    /// Сколько раз уже сказали об усталости: зевает, засыпает.
+    told: u8,
+    /// Клавишу, которая будит, держали на прошлом шаге.
+    stirs: bool,
+    /// Когда снова напомнить, что котик крепко спит.
+    remind: f64,
+    /// В какой день «Девять жизней» уже спасли. −1 — ещё ни разу.
+    pub life_day: i64,
+    /// Погибший котик проснётся через столько секунд, и какой был день.
+    lost: Option<(f64, i64)>,
+}
+
+impl Default for Doze {
+    fn default() -> Self {
+        Self {
+            told: 0,
+            stirs: false,
+            remind: 0.0,
+            life_day: -1,
+            lost: None,
+        }
+    }
+}
+
+impl GameWorld {
+    /// Через сколько секунд погибший котик проснётся дома. `None` — он жив.
+    pub fn sleeps_for(&self) -> Option<f64> {
+        self.doze.lost.map(|(left, _)| left)
+    }
+
+    // ------------------------------------------------------------------ УСТАЛОСТЬ И СОН
+
+    /// Усталость копится, пока котик не спит, а во сне проходит.
+    pub(super) fn tire(&mut self, sprint: bool) {
+        self.doze.remind = (self.doze.remind - STEP).max(0.0);
+        let tires = self.tires;
+        let hero = &mut self.hero;
+        if let Some(nap) = hero.nap {
+            let rate = match nap {
+                Nap::Bed => SLEEP_BED_RATE,
+                Nap::Floor => SLEEP_GROUND_RATE,
+            };
+            hero.fatigue = (hero.fatigue - rate * STEP).max(0.0);
+            let full = self.traits.max_hp;
+            if nap == Nap::Bed && hero.hp < full {
+                hero.hp = (hero.hp + SLEEP_BED_HEAL * STEP).min(full);
+            }
+            let rested = match nap {
+                Nap::Bed => hero.fatigue <= 0.0 && hero.hp >= full,
+                Nap::Floor => hero.fatigue <= SLEEP_GROUND_WAKE || !tires,
+            };
+            if rested {
+                let plight = match nap {
+                    _ if hero.fatigue <= 0.5 => Some(Plight::Rested),
+                    Nap::Floor => Some(Plight::Groggy),
+                    Nap::Bed => None,
+                };
+                self.wake(plight);
+            }
+        } else if tires {
+            self.weary(sprint);
+        } else {
+            (hero.fatigue, self.doze.told) = (0.0, 0);
+        }
+        self.traits.exhausted = self.hero.fatigue >= FATIGUE_EXHAUSTED;
+    }
+
+    fn weary(&mut self, sprint: bool) {
+        let moves = self.hero.velocity.x().abs() > STANDS;
+        let works = moves && sprint
+            || self.paws.progress > 0.0
+            || self.chopping.is_some_and(|(_, time)| time > 0.0)
+            || self.in_water()
+            || self.hero.climbing
+            || self.hero.claws > 0.0;
+        let mut gain = FATIGUE_BASE;
+        for (more, on) in [(FATIGUE_MOVE, moves), (FATIGUE_WORK, works)] {
+            if on {
+                gain += more;
+            }
+        }
+        if self.clock.pace == Pace::Game {
+            gain *= PLAY_FATIGUE_K;
+        }
+        if self.clock.is_night() {
+            gain *= FATIGUE_NIGHT_K;
+        }
+        let hero = &mut self.hero;
+        let more = gain * self.traits.weariness * STEP;
+        hero.fatigue = (hero.fatigue + more).min(FATIGUE_MAX);
+        let (fatigue, told) = (hero.fatigue, &mut self.doze.told);
+        if fatigue < FATIGUE_TIRED - 10.0 {
+            *told = 0;
+        } else if *told < 1 && fatigue >= FATIGUE_TIRED {
+            *told = 1;
+            self.plight = Some(Plight::Tired);
+        } else if *told < 2 && fatigue >= FATIGUE_EXHAUSTED {
+            *told = 2;
+            self.plight = Some(Plight::Drowsy);
+        }
+        // Валится он только на землю: в воде и на стене терпит.
+        let stands = self.hero.on_ground && !self.hero.climbing && !self.in_water();
+        if fatigue >= FATIGUE_MAX && stands {
+            self.fall_asleep(Nap::Floor);
+            self.plight = Some(Plight::Collapsed);
+        }
+    }
+
+    fn in_water(&self) -> bool {
+        self.space().tile_at(self.hero.position) == Tile::WATER
+    }
+
+    fn fall_asleep(&mut self, nap: Nap) {
+        self.hero.sleep(nap);
+        self.paws.release();
+        // Зажатая клавиша не будит в тот же миг.
+        self.doze.stirs = true;
+    }
+
+    fn wake(&mut self, plight: Option<Plight>) {
+        self.hero.nap = None;
+        self.doze.told = 0;
+        self.plight = plight.or(self.plight);
+    }
+
+    /// Лечь на лежанку в этой клетке.
+    pub(super) fn go_to_bed(&mut self, cell: Cell) {
+        let hero = &mut self.hero;
+        if hero.fatigue < SLEEP_MIN && hero.hp >= self.traits.max_hp {
+            self.plight = Some(Plight::Fresh);
+            return;
+        }
+        // Подушка на точку выше пола.
+        let pillow = center((cell.x, cell.y)).offset(0.0, 7.0 - SIZE.y() * 0.5);
+        hero.position = pillow;
+        self.fall_asleep(Nap::Bed);
+        self.plight = Some(Plight::Slept);
+    }
+
+    /// Клавиши спящего. С лежанки его поднимает шаг или прыжок, на земле он спит, пока не отдохнёт.
+    pub(super) fn stir(&mut self, keys: Keys) {
+        let stirs = keys.jump || keys.up || keys.left || keys.right;
+        let held = core::mem::replace(&mut self.doze.stirs, stirs);
+        if !stirs || held {
+            return;
+        }
+        if self.hero.nap == Some(Nap::Bed) {
+            self.wake(Some(Plight::Roused));
+        } else if self.doze.remind <= 0.0 {
+            self.doze.remind = REMIND;
+            self.plight = Some(Plight::Sound);
+        }
+    }
+
+    // ------------------------------------------------------------------ ГИБЕЛЬ
+
+    /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают «Девять
+    /// жизней», а без них он гибнет.
+    pub(super) fn check_life(&mut self) {
+        if core::mem::take(&mut self.hero.startled) {
+            self.wake(Some(Plight::Startled));
+        }
+        if !self.hero.is_dead() || self.doze.lost.is_some() {
+            return;
+        }
+        let day = self.clock.day;
+        if self.traits.lives && self.doze.life_day != day {
+            self.doze.life_day = day;
+            self.hero.hp = LIFE_HP.min(self.traits.max_hp);
+            self.hero.invuln = LIFE_INVULN;
+            self.plight = Some(Plight::Spared);
+            return;
+        }
+        self.hero.hp = 0.0;
+        self.hero.velocity = Vec2::default();
+        self.paws.progress = 0.0;
+        self.doze.lost = Some((RESPAWN_DELAY, day));
+        self.count("stats_deaths", 1);
+        self.drop_sack();
+        self.plight = Some(Plight::Fell);
+    }
+
+    /// Быстрый ряд падает мешком там, где котик погиб. Остальной рюкзак остаётся при нём.
+    fn drop_sack(&mut self) {
+        let hotbar = self.bag.hotbar();
+        let row = self.bag.slots[..hotbar].iter_mut().map(core::mem::take);
+        let bag: Vec<Stack> = row.filter(|stack| !stack.is_empty()).collect();
+        let Some(first) = bag.first() else { return };
+        let mut drop = Drop::new(Stack::new(first.item, 1), self.hero.position);
+        drop.velocity = self.drops.leap();
+        (drop.keeps, drop.delay) = (true, SACK_DELAY);
+        self.loot.push(Loot {
+            drop,
+            bag,
+            bag_owner: 0,
+            kept_for: 0,
+        });
+    }
+
+    /// Первые `count` мешков падают и летят к котику, а опустевшие исчезают.
+    pub(super) fn step_loot(&mut self, count: usize) {
+        let Self {
+            loot,
+            drops,
+            hero,
+            bag,
+            traits,
+            catalog,
+            cells,
+            ..
+        } = self;
+        for thing in &mut loot[..count] {
+            // Вещь, что ждала другого игрока сервера, в своей игре берёт любой.
+            let lone = thing.bag.is_empty();
+            let mut sack = core::mem::take(&mut thing.bag);
+            if lone {
+                sack.push(thing.drop.stack);
+            }
+            drops.step_sack(
+                &mut thing.drop,
+                &mut sack,
+                catalog,
+                cells,
+                hero,
+                bag,
+                traits,
+                STEP,
+            );
+            if sack.is_empty() {
+                thing.drop.stack = Stack::EMPTY;
+            } else if lone {
+                thing.drop.stack = sack[0];
+            } else {
+                thing.bag = sack;
+            }
+        }
+        loot.retain(|thing| !thing.drop.stack.is_empty());
+    }
+
+    /// Погибший лежит три секунды, потом просыпается дома.
+    pub(super) fn wait_home(&mut self) {
+        if let Some((left, _)) = &mut self.doze.lost {
+            *left -= STEP;
+            if *left <= 0.0 {
+                self.wake_home();
+            }
+        }
+    }
+
+    /// Погибший просыпается дома сразу. Без этого мир, который пишут в файл, пока он ещё лежит,
+    /// открылся бы с погибшим котиком.
+    pub fn wake_home(&mut self) {
+        let Some((_, day)) = self.doze.lost.take() else {
+            return;
+        };
+        self.respawn();
+        self.plight = Some(Plight::Home);
+        if !self.clock.is_night() || self.clock.pace != Pace::Game {
+            return;
+        }
+        if self.clock.day == day {
+            // Проиграна только ночь: день у погибшего днём идёт дальше.
+            self.clock.time = NIGHT_END - BEFORE_DAWN + OVER_DAWN;
+            self.clock.day += 1;
+            self.dawn();
+        } else {
+            self.clock.time = NIGHT_END;
+        }
+    }
+
+    /// Котик снова дома, здоровый и бодрый.
+    fn respawn(&mut self) {
+        let built = |x, y| self.building_at(Cell { x, y }).is_some();
+        let space = self.space();
+        // У своего лагеря могли построить что угодно.
+        let home = if space.blocked(Walker::Hero, self.spawn, SIZE) {
+            space.free_spot(self.spawn, SIZE, BURIED_RADIUS, built)
+        } else {
+            None
+        };
+        self.hero.revive(home.unwrap_or(self.spawn), &self.traits);
+    }
+}

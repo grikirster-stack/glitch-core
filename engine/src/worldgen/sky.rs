@@ -7,11 +7,15 @@ use crate::hash;
 use crate::inventory::Stack;
 use crate::rng::Rng;
 use crate::terrain::tile::*;
-use alloc::{format, string::ToString, vec::Vec};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
 
 const SALT: i64 = 0x534b_5946;
 /// Названия из World.SKY_PLACES, к ним добавляется «Первой семёрки».
-pub const PLACES: [&str; 4] = [
+const PLACES: [&str; 4] = [
     "Небесный чердак",
     "Облачная кладовая",
     "Смотровая вышка",
@@ -25,10 +29,44 @@ pub struct SkyCache {
     pub right: i32,
     pub floor: i32,
     pub chest: Cell,
-    /// Номер в [`PLACES`].
+    /// Номер названия.
     pub name: usize,
     /// Левая клетка малого обломка.
     pub debris: Option<Cell>,
+}
+
+impl SkyCache {
+    pub fn title(&self) -> String {
+        format!("{} Первой семёрки", PLACES[self.name])
+    }
+
+    /// Клетка самописца с названием отсека.
+    pub fn recorder(&self) -> Cell {
+        Cell {
+            x: self.left + 3,
+            y: self.floor - 1,
+        }
+    }
+
+    /// Клетки обломка и их тайлы: пол, днище, корма с иллюминатором и обрывок крыши.
+    pub fn parts(&self) -> Vec<(Cell, u8)> {
+        let (left, right, floor) = (self.left, self.right, self.floor);
+        let mut parts = Vec::new();
+        let mut row = |from: i32, to: i32, y: i32, tile: u8| {
+            parts.extend((from..to).map(|x| (Cell { x, y }, tile)));
+        };
+        row(left, right + 1, floor, STEEL);
+        row(left + 2, right - 1, floor + 1, PANEL);
+        row(left + 4, right - 3, floor + 2, PANEL);
+        row(right, right + 1, floor - 1, PANEL);
+        row(right, right + 1, floor - 2, GLASS);
+        row(right - 3, right + 1, floor - 3, PANEL);
+        if let Some(Cell { x, y }) = self.debris {
+            row(x, x + 3, y, PANEL);
+            row(x + 1, x + 2, y - 1, GLASS);
+        }
+        parts
+    }
 }
 
 impl World {
@@ -54,18 +92,7 @@ impl World {
         let Some(cache) = self.plan_sky_cache() else {
             return;
         };
-        let (left, right, floor) = (cache.left, cache.right, cache.floor);
-        let mut parts = Vec::new();
-        parts.extend((left..=right).map(|x| (x, floor, STEEL)));
-        parts.extend((left + 2..right - 1).map(|x| (x, floor + 1, PANEL)));
-        parts.extend((left + 4..right - 3).map(|x| (x, floor + 2, PANEL)));
-        parts.extend([(right, floor - 1, PANEL), (right, floor - 2, GLASS)]);
-        parts.extend((right - 3..=right).map(|x| (x, floor - 3, PANEL)));
-        if let Some(Cell { x, y }) = cache.debris {
-            parts.extend((x..x + 3).map(|x| (x, y, PANEL)));
-            parts.push((x + 1, y - 1, GLASS));
-        }
-        for (x, y, id) in parts {
+        for (Cell { x, y }, id) in cache.parts() {
             if self.tile(x, y) == AIR {
                 self.set(x, y, id);
             }

@@ -4,15 +4,16 @@
 
 use mur_glitch_core::{
     beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
-    catalog::{Item, Machine, Tile},
+    catalog::{self, Item, Machine, Tile},
     dna,
     drops::Drop,
     godot::Variant,
     inventory::Stack,
     math::Vec2,
+    night::Shadow,
     skills::Skills,
     terrain::WIDTH,
-    world::{Building, GameWorld, Loot, Plant, Player, Press, PressState, Sower, Work},
+    world::{Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work},
     worldgen::{Cell, Place, PlantKind},
 };
 
@@ -22,6 +23,70 @@ pub fn player(case: &Variant) -> Player {
         hotbar: 10,
         skills: Skills(case.int("skills", 0)),
         auto_step: false,
+    }
+}
+
+pub fn numbers<'a>(case: &'a Variant, key: &str) -> &'a [f64] {
+    match case.get(key) {
+        Some(Variant::PackedFloat64Array(numbers)) => numbers,
+        other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+pub fn floats<'a>(case: &'a Variant, key: &str) -> &'a [f32] {
+    match case.get(key) {
+        Some(Variant::PackedFloat32Array(numbers)) => numbers,
+        other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+/// Сверить всех теней кадра. Числа их идут подряд, сначала — сколько теней.
+pub fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
+    const SHADE: usize = 18;
+    let (count, rest) = shades.split_first().unwrap();
+    let (pack, rest) = rest.split_at(*count as usize * SHADE);
+    *shades = rest;
+    let rust: Vec<[f32; SHADE]> = world
+        .phantoms
+        .iter()
+        .map(|phantom| phantom.numbers().map(|number| number as f32))
+        .collect();
+    let godot = pack.as_chunks::<SHADE>().0;
+    if godot.len() != rust.len() {
+        eprintln!("{when}, теней {} и {}", godot.len(), rust.len());
+    }
+    let pairs = godot.iter().zip(&rust).enumerate();
+    let wrong = pairs.filter(|(_, (godot, rust))| godot != rust);
+    let wrong = wrong.inspect(|(i, (godot, rust))| {
+        eprintln!("{when}, тень {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+        eprintln!("  {:?}", world.phantoms[*i]);
+    });
+    wrong.count() == 0 && godot.len() == rust.len()
+}
+
+/// Позвать тень, как инструмент: место и номер вида.
+pub fn beckon(world: &mut GameWorld, order: &[Variant]) {
+    let Variant::Vector2i([x, y]) = order[1] else {
+        panic!("место тени {:?}", order[1]);
+    };
+    let kind = order[2].as_int().unwrap() as usize;
+    world.beckon(Cell { x, y }, Shadow::ALL[kind]);
+}
+
+/// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
+/// предметы убирает, уберём и мы.
+pub fn sweep_wrecks(world: &mut GameWorld) {
+    let wrecked = |omen: &Omen| matches!(omen, Omen::Wrecked { .. });
+    if world.taken.is_none() && world.omens.iter().any(wrecked) {
+        let catalog = &world.catalog;
+        let built = |drop: &Drop| {
+            matches!(
+                catalog.item(drop.stack.item).place,
+                catalog::Place::Machine(_)
+            )
+        };
+        let drops = &mut world.drops.list;
+        drops.retain(|drop| drop.age > 0.0 || !built(drop));
     }
 }
 
@@ -57,23 +122,23 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
-/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, шум, подарки рассвета.
+/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, подарки рассвета. Список
+/// шлюзов не читает и сама игра.
 const WAITING: [&str; 11] = [
     ".game.stats_mined",
     ".game.stats_ore",
     ".game.objective_stage",
     ".game.nights_survived",
     ".player.fatigue",
-    ".player.noise",
+    ".world.airlocks",
     ".player.gift",
     ".player.gift_dawns",
     ".player.gift_clock",
     ".player.gift_at",
     ".player.perk_until",
 ];
-/// То же у построек: счётчики маяка, которые никто не читает, и часы его красного и синего
-/// цвета.
-const MACHINES: [&str; 5] = [".shots", ".heals", ".revealed", ".cooldown", ".frost_t"];
+/// То же у построек: счётчики маяка, которые никто не читает.
+const MACHINES: [&str; 2] = [".heals", ".revealed"];
 
 /// Поле, которое в двух файлах разное. `None` — его там нет.
 struct Gap<'a> {

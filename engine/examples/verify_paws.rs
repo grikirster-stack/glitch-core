@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     catalog::{Catalog, Item, Place},
     cells::Cells,
-    hero::{Hero, Keys, Traits},
+    hero::{Ground, Hero, Keys, Traits},
     inventory::{Inventory, Stack},
     math::Vec2,
     paws::{Event, Hands, Land, Paws, Refusal},
@@ -53,6 +53,15 @@ impl<'a> Input<'a> {
 
     fn cells(&mut self) -> BTreeSet<i32> {
         (0..self.i32()).map(|_| self.i32()).collect()
+    }
+}
+
+/// Мир, в котором кроме клеток есть только постройки.
+struct Built<'a>(&'a BTreeSet<i32>);
+
+impl Ground for Built<'_> {
+    fn is_built(&self, x: i32, y: i32) -> bool {
+        self.0.contains(&index(x, y))
     }
 }
 
@@ -186,7 +195,7 @@ fn main() {
             };
             let dt = 1. / 60.;
             let start = Instant::now();
-            hero.step(&land.space(), built, &traits, keys, dt);
+            hero.step(&land.space(), &Built(&machines), &traits, keys, dt);
             paws.step(&mut land, &mut hero, &mut bag, &traits, hands, dt);
             spent += start.elapsed();
             let mut refusals: Vec<u8> = Vec::new();

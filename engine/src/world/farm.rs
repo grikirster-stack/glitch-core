@@ -3,16 +3,16 @@
 
 pub(super) mod flower;
 
-use super::{power::tick, Brewed, Building, Chest, GameWorld, Pace, Reply, Work, STEP};
+use super::{power::tick, Brewed, Building, Chest, GameWorld, Omen, Pace, Reply, Work, STEP};
 use crate::{
     beams::{Device, STEPS},
-    body::center,
+    body::{center, TILE},
     catalog::{
         balance::{
             BARREL_CAP, BARREL_PER_SHIFT, BARREL_SKY_CELLS, DAY_LENGTH, DISPENSER_COOLDOWN,
             DISPENSER_TOSS, LAUNCHER_COOLDOWN, PLAY_CYCLE, PRESS_BUFFER, PRESS_FIBER_IN,
-            PRESS_PANEL_OUT, PRESS_QUEUE, PRESS_SECONDS, SIREN_RECHARGE, SPORE_BED_SECONDS,
-            SPORE_BED_TRAY,
+            PRESS_PANEL_OUT, PRESS_QUEUE, PRESS_SECONDS, SIREN_RADIUS_TILES, SIREN_RECHARGE,
+            SIREN_TIME, SPORE_BED_SECONDS, SPORE_BED_TRAY,
         },
         Item,
     },
@@ -621,18 +621,21 @@ impl GameWorld {
         }
     }
 
-    /// Дать гудок, если заряд полон.
+    /// Дать гудок, если заряд полон. Тени вокруг разбегаются.
     pub(super) fn sound_siren(&mut self, i: usize) -> Reply {
         let building = &mut self.buildings[i];
+        let cell = building.cell;
         match &mut building.work {
             Work::Siren(siren) if siren.is_ready() => {
-                // Тени придут — побегут отсюда: `SIREN_RADIUS_TILES`, `SIREN_TIME`.
                 siren.charge = 0.0;
                 siren.blasts += 1;
-                Reply::Switched(building.cell)
             }
-            _ => Reply::Status(building.cell),
+            _ => return Reply::Status(cell),
         }
+        let at = center((cell.x, cell.y));
+        self.scare(at, SIREN_RADIUS_TILES * TILE, SIREN_TIME);
+        self.omens.push(Omen::Blare { at });
+        Reply::Switched(cell)
     }
 
     /// Повязать на раздатчик цветок из лапы, а если он там уже есть — снять.

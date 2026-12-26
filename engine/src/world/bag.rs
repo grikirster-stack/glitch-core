@@ -171,7 +171,7 @@ impl GameWorld {
     }
 
     /// Записать в раздел игры то, для чего у ядра ещё нет своего поля.
-    fn set_game(&mut self, key: &str, value: Variant) {
+    pub(super) fn set_game(&mut self, key: &str, value: Variant) {
         if self.rest.get("game").is_none() {
             self.rest.set("game", Variant::Nil);
         }

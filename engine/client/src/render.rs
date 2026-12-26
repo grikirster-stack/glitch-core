@@ -52,6 +52,8 @@ pub(crate) fn draw(
     scene.counter(world.blocks);
     for (action, cx, cy) in BUTTONS {
         let color = match action {
+            // Рюкзак, импульс и чужой файл — не из эпизода.
+            Action::Bag | Action::Pulse | Action::File => continue,
             Action::Atlas => MINT,
             Action::Dig if target == DIRT => GOLD,
             Action::Place if can_place => MINT,
@@ -478,19 +480,24 @@ impl Canvas<'_> {
         self.panel(x - 20, y - 20, 40, 40, face);
         let mut bar = |u: i32, v: i32, w: i32, h: i32| self.rect(x + u, y + v, w, h, color);
         match action {
-            Action::Left | Action::Right | Action::Jump => {
-                let sign = if action == Action::Left { -1 } else { 1 };
-                if action == Action::Jump {
-                    bar(-3, -8, 6, 19);
+            Action::Left | Action::Right | Action::Jump | Action::Down => {
+                let upright = matches!(action, Action::Jump | Action::Down);
+                let sign = if matches!(action, Action::Left | Action::Jump) {
+                    -1
+                } else {
+                    1
+                };
+                if upright {
+                    bar(-3, -9 - sign, 6, 19);
                 } else {
                     bar(-10, -3, 20, 6);
                 }
                 for i in -4i32..=4 {
-                    let head = 8 - i.abs() * 2;
-                    if action == Action::Jump {
-                        bar(i * 2 - 1, -head - 3, 2, 6);
+                    let head = (8 - i.abs() * 2) * sign;
+                    if upright {
+                        bar(i * 2 - 1, head - 3, 2, 6);
                     } else {
-                        bar(head * sign - 3, i * 2 - 1, 6, 2);
+                        bar(head - 3, i * 2 - 1, 6, 2);
                     }
                 }
             }
@@ -557,11 +564,24 @@ impl Canvas<'_> {
                 self.rect(x - 5, y + 3, 10, 6, face);
                 self.rect(x - 3, y + 5, 6, 2, color);
             }
+            Action::Pulse => {
+                // Волна расходится от котика: середина, круг и дуги вокруг него.
+                bar(-2, -2, 5, 5);
+                for side in [-1, 1] {
+                    bar(-3, side * 7 - 1, 7, 2);
+                    bar(side * 7 - 1, -3, 2, 7);
+                    bar(-4, side * 13 - 1, 9, 2);
+                    bar(side * 13 - 1, -4, 2, 9);
+                    for turn in [-1, 1] {
+                        bar(side * 5 - 1, turn * 5 - 1, 3, 3);
+                        bar(side * 10 - 1, turn * 10 - 1, 3, 3);
+                    }
+                }
+            }
             // Этих действий на экране нет.
             Action::Reset
             | Action::Close
             | Action::Up
-            | Action::Down
             | Action::Sprint
             | Action::Use
             | Action::Take

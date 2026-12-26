@@ -1,0 +1,458 @@
+//! Следы, которые живут доли секунды: пар из вентиляции, взмах лапы, кольцо импульса, молния
+//! маяка и крошка. Здесь же решётки вентиляций и купол голубого маяка (scripts/ui/world_fx.gd).
+//!
+//! Взрывы, шлейф котика, пар над остывшей лавой и столб реле придут со своими системами.
+
+use crate::{
+    art::{
+        pal::{BEAM, S_BASE},
+        SIZE,
+    },
+    beams::{BLUE, GREEN, RED},
+    body::{cell_of, center},
+    canvas::{Canvas, Rect},
+    catalog::{
+        balance::{PHAROS_DOME_RADIUS, VENT_TELEGRAPH},
+        Rgba,
+    },
+    drops,
+    math::{sin, Vec2},
+    night::Shadow,
+    paws,
+    rng::Rng,
+    world::{Building, GameWorld, Mood, Omen, Reply, Work, STEP},
+    worldgen::Cell,
+};
+use alloc::{collections::VecDeque, vec::Vec};
+use core::f64::consts::{FRAC_PI_2, TAU};
+
+/// Больше стольких разом не бывает: новый след вытесняет самый старый.
+const CHIPS: usize = 160;
+const RINGS: usize = 48;
+const SLASHES: usize = 32;
+const PUFFS: usize = 120;
+const BREATHS: usize = 16;
+const BOLTS: usize = 24;
+
+/// Сколько секунд живут взмах, кольцо и молния.
+const SLASH: f64 = 0.22;
+const RING: f64 = 0.7;
+const BOLT: f64 = 0.14;
+/// Вентиляция перед выходом тени пускает клуб раз в столько секунд, а в сумерках — реже.
+const PUFF_GAP: f64 = 0.07;
+const DUSK_GAP: f64 = 0.45;
+const DUSK_STRENGTH: f64 = 0.45;
+const PUFF: f64 = 1.3;
+/// Изломов у молнии.
+const KINKS: usize = 7;
+/// Крошка у острия бура летит раз в столько секунд.
+const DRILL_GAP: f64 = 0.2;
+/// Разобранная или сломанная постройка сыплет крошку столько раз.
+const WRECK: usize = 4;
+
+const WAVE: Rgba = Rgba::rgb(0.4, 0.9, 1.0);
+const BLARE: Rgba = Rgba::rgb(1.0, 0.55, 0.15);
+const STEAM: Rgba = Rgba::rgb(0.78, 0.82, 0.86);
+const DUST: Rgba = Rgba::rgb(0.8, 0.8, 0.85);
+const PATCH: Rgba = Rgba::rgb(0.75, 0.7, 0.6);
+const SCRAP: Rgba = Rgba::rgb(0.5, 0.5, 0.55);
+
+/// Крошка: летит и падает.
+struct Chip {
+    at: Vec2,
+    speed: Vec2,
+    left: f64,
+    size: f64,
+    color: Rgba,
+}
+
+/// Клуб пара: всплывает, растёт и тает.
+struct Puff {
+    at: Vec2,
+    speed: Vec2,
+    left: f64,
+    whole: f64,
+    size: f64,
+    alpha: f64,
+}
+
+/// Вентиляция, из которой скоро выйдет тень.
+struct Breath {
+    at: Vec2,
+    left: f64,
+    wait: f64,
+}
+
+/// След на одном месте и сколько секунд он живёт.
+struct Mark<T> {
+    shape: T,
+    color: Rgba,
+    age: f64,
+}
+
+pub struct Sparks {
+    chips: VecDeque<Chip>,
+    rings: VecDeque<Mark<Vec2>>,
+    slashes: VecDeque<Mark<Vec2>>,
+    bolts: VecDeque<Mark<[Vec2; KINKS + 1]>>,
+    breaths: VecDeque<Breath>,
+    puffs: VecDeque<Puff>,
+    /// Сколько секунд вентиляции в сумерках не дымили.
+    calm: f64,
+    dice: Rng,
+}
+
+/// Новый след, а если их уже слишком много — вместо самого старого.
+fn push<T>(list: &mut VecDeque<T>, most: usize, item: T) {
+    if list.len() >= most {
+        list.pop_front();
+    }
+    list.push_back(item);
+}
+
+fn age<T>(list: &mut VecDeque<Mark<T>>, life: f64, dt: f64) {
+    for mark in list.iter_mut() {
+        mark.age += dt;
+    }
+    list.retain(|mark| mark.age <= life);
+}
+
+fn middle(cell: Cell) -> Vec2 {
+    center((cell.x, cell.y))
+}
+
+fn spot(at: Vec2) -> Cell {
+    let (x, y) = cell_of(at);
+    Cell { x, y }
+}
+
+fn fade(color: Rgba, alpha: f64) -> Rgba {
+    color.alpha(alpha)
+}
+
+impl Sparks {
+    pub fn new(seed: i64) -> Self {
+        Self {
+            chips: VecDeque::new(),
+            rings: VecDeque::new(),
+            slashes: VecDeque::new(),
+            bolts: VecDeque::new(),
+            breaths: VecDeque::new(),
+            puffs: VecDeque::new(),
+            calm: 0.,
+            dice: Rng::new(seed),
+        }
+    }
+
+    /// Крошка из клетки.
+    pub fn chip(&mut self, cell: Cell, color: Rgba) {
+        let at = middle(cell);
+        for _ in 0..4 {
+            let mut dice = |from, to| self.dice.between(from, to);
+            let chip = Chip {
+                at: at + Vec2::new(dice(-5., 5.), dice(-5., 5.)),
+                speed: Vec2::new(dice(-70., 70.), dice(-140., -50.)),
+                left: dice(0.25, 0.55),
+                size: dice(1.5, 3.),
+                color,
+            };
+            push(&mut self.chips, CHIPS, chip);
+        }
+    }
+
+    /// Кольцо, которое разбегается из точки.
+    pub fn ring(&mut self, at: Vec2, color: Rgba) {
+        let ring = Mark {
+            shape: at,
+            color,
+            age: 0.,
+        };
+        push(&mut self.rings, RINGS, ring);
+    }
+
+    pub fn slash(&mut self, at: Vec2) {
+        let slash = Mark {
+            shape: at,
+            color: Rgba::WHITE,
+            age: 0.,
+        };
+        push(&mut self.slashes, SLASHES, slash);
+    }
+
+    /// Молния от маяка к тени.
+    pub fn bolt(&mut self, from: Vec2, to: Vec2, color: Rgba) {
+        let way = to - from;
+        let across = Vec2 {
+            x: -way.y,
+            y: way.x,
+        }
+        .normalized();
+        let swing = (way.length() * 0.08).clamp(2., 7.) as f32;
+        let shape = core::array::from_fn(|i| {
+            let aside = if i == 0 || i == KINKS {
+                0.
+            } else {
+                self.dice.between(-swing, swing)
+            };
+            from + way * (i as f64 / KINKS as f64) + across * aside
+        });
+        let bolt = Mark {
+            shape,
+            color,
+            age: 0.,
+        };
+        push(&mut self.bolts, BOLTS, bolt);
+    }
+
+    /// Вентиляция выдыхает пар: скоро из неё выйдет тень.
+    pub fn breathe(&mut self, cell: Cell) {
+        let breath = Breath {
+            at: middle(cell),
+            left: VENT_TELEGRAPH,
+            wait: PUFF_GAP,
+        };
+        push(&mut self.breaths, BREATHS, breath);
+    }
+
+    /// Клуб пара. Сила 1 — выдох перед выходом тени, меньше — сумеречная дымка.
+    fn puff(&mut self, at: Vec2, strength: f64) {
+        let mut dice = |from, to| self.dice.between(from, to);
+        let whole = PUFF * (0.6 + 0.4 * strength);
+        let puff = Puff {
+            at: at + Vec2::new(dice(-4., 4.), dice(-3., 1.)),
+            speed: Vec2::new(dice(-22., 22.), dice(-46., -22.) * strength),
+            left: whole,
+            whole,
+            size: dice(2.5, 4.) * (0.7 + 0.3 * strength),
+            alpha: 0.42 * strength + 0.12,
+        };
+        push(&mut self.puffs, PUFFS, puff);
+    }
+
+    /// В сумерках открытые вентиляции кадра слегка курятся. `None` — сумерек нет.
+    pub fn smoke(&mut self, open: Option<impl Iterator<Item = Cell>>, view: Rect, dt: f64) {
+        let Some(open) = open else {
+            self.calm = 0.;
+            return;
+        };
+        self.calm += dt;
+        if self.calm < DUSK_GAP {
+            return;
+        }
+        self.calm = 0.;
+        let near = view.grow(16.);
+        for at in open.map(middle).filter(|at| near.contains(at.x, at.y)) {
+            self.puff(at, DUSK_STRENGTH);
+        }
+    }
+
+    /// Следы двигаются и гаснут.
+    pub fn advance(&mut self, dt: f64) {
+        for chip in &mut self.chips {
+            chip.speed = chip.speed + Vec2::new(0., 520.) * dt;
+            chip.at = chip.at + chip.speed * dt;
+            chip.left -= dt;
+        }
+        self.chips.retain(|chip| chip.left > 0.);
+        age(&mut self.rings, RING, dt);
+        age(&mut self.slashes, SLASH, dt);
+        for i in (0..self.breaths.len()).rev() {
+            let breath = &mut self.breaths[i];
+            breath.left -= dt;
+            breath.wait += dt;
+            let at = breath.at;
+            while self.breaths[i].wait >= PUFF_GAP {
+                self.breaths[i].wait -= PUFF_GAP;
+                self.puff(at, 1.);
+            }
+        }
+        self.breaths.retain(|breath| breath.left > 0.);
+        for puff in &mut self.puffs {
+            puff.speed = Vec2::new(
+                puff.speed.x() * (1. - (1.6 * dt).min(1.)),
+                puff.speed.y() - 18. * dt,
+            );
+            puff.at = puff.at + puff.speed * dt;
+            puff.size += 5. * dt;
+            puff.left -= dt;
+        }
+        self.puffs.retain(|puff| puff.left > 0.);
+        age(&mut self.bolts, BOLT, dt);
+    }
+
+    /// Замечает, что случилось в мире на прошедшем шаге, и проживает этот шаг. `view` — кадр в
+    /// точках мира.
+    pub fn step(&mut self, world: &GameWorld, view: Rect) {
+        for omen in &world.omens {
+            self.heed(world, omen);
+        }
+        for event in &world.paws.events {
+            if let paws::Event::Struck { cell, tile } | paws::Event::Broken { cell, tile } = *event
+            {
+                let (x, y) = cell;
+                self.chip(Cell { x, y }, world.catalog.tile(tile).color);
+            }
+        }
+        for event in &world.drops.events {
+            if let drops::Event::Crumbled(at) = *event {
+                self.chip(spot(at), DUST);
+            }
+        }
+        if let Some(Reply::Repaired(cell)) = world.reply {
+            self.chip(cell, PATCH);
+        }
+        self.drill(world);
+        let sealed = |cell: &Cell| world.grates.iter().any(|(grate, _)| grate == cell);
+        let open = world.land.vents.iter().copied();
+        let open = open.filter(|cell| !sealed(cell));
+        self.smoke(world.clock.is_dusk().then_some(open), view, STEP);
+        self.advance(STEP);
+    }
+
+    fn heed(&mut self, world: &GameWorld, omen: &Omen) {
+        match *omen {
+            Omen::Steam { cell, .. } => self.breathe(cell),
+            Omen::Slash { at } => self.slash(at),
+            Omen::Pulse { at } => self.ring(at, WAVE),
+            Omen::Blare { at } => self.ring(at, BLARE),
+            Omen::Dug { cell, tile } => self.chip(cell, world.catalog.tile(tile).color),
+            Omen::Zap { from, to } => self.bolt(from, to, BEAM[usize::from(RED)]),
+            Omen::Frost { cell } => self.chip(cell, BEAM[usize::from(BLUE)]),
+            Omen::Wrecked { cell, kind } => {
+                let color = kind.item().map(|item| world.catalog.item(item).color);
+                for _ in 0..WRECK {
+                    self.chip(cell, color.unwrap_or(SCRAP));
+                }
+            }
+            Omen::Arrived { .. }
+            | Omen::Reborn { .. }
+            | Omen::Whisper { .. }
+            | Omen::Buzz { .. }
+            | Omen::Bite { .. }
+            | Omen::Dispelled { .. } => (),
+        }
+    }
+
+    /// Копатель в погоне бурит, и от острия летит порода.
+    fn drill(&mut self, world: &GameWorld) {
+        let beat = |phase: f64| (phase / DRILL_GAP) as i64;
+        for phantom in &world.phantoms {
+            let bores = phantom.kind == Shadow::Burrower
+                && phantom.mood == Mood::Chase
+                && phantom.stun <= 0.;
+            if bores && beat(phantom.phase) != beat(phantom.phase - STEP) {
+                let tip = phantom.position.offset(f64::from(phantom.facing) * 12., 7.);
+                self.chip(spot(tip), S_BASE);
+            }
+        }
+    }
+
+    /// Рисует следы, вентиляции и купола маяков поверх мира, в его точках.
+    pub fn draw(&self, canvas: &mut Canvas, world: &GameWorld, view: Rect) {
+        let domed = |building: &Building| match &building.work {
+            Work::Pharos(pharos) => pharos.color == GREEN | BLUE && pharos.dome_up,
+            _ => false,
+        };
+        let domes = world.buildings.iter().filter(|building| domed(building));
+        let domes: Vec<_> = domes.map(|building| building.cell).collect();
+        self.paint(canvas, &world.land.vents, &domes, view);
+    }
+
+    /// То же, когда вентиляции и маяки с куполом известны.
+    pub fn paint(&self, canvas: &mut Canvas, vents: &[Cell], domes: &[Cell], view: Rect) {
+        self::vents(canvas, vents, view);
+        for chip in &self.chips {
+            let size = chip.size as f32;
+            let rect = Rect::new(chip.at.x, chip.at.y, size, size);
+            canvas.rect(rect, fade(chip.color, (chip.left / 0.55).clamp(0., 1.)));
+        }
+        for ring in &self.rings {
+            let share = ring.age / RING;
+            let color = fade(ring.color, (1. - share) * 0.8);
+            arc(canvas, ring.shape, 10. + share * 120., (0., TAU), 40, color);
+        }
+        for puff in &self.puffs {
+            let share = (puff.left / puff.whole).clamp(0., 1.);
+            canvas.disk(puff.at, puff.size, fade(STEAM, puff.alpha * share));
+        }
+        self::domes(canvas, domes, view);
+        for bolt in &self.bolts {
+            let share = 1. - bolt.age / BOLT;
+            let lines = [(bolt.color, 0.28, 4.), (Rgba::WHITE, 0.9, 1.5)];
+            for (color, alpha, width) in lines {
+                for way in bolt.shape.windows(2) {
+                    canvas.stroke(way[0], way[1], width, fade(color, alpha * share));
+                }
+            }
+        }
+        for slash in &self.slashes {
+            let share = slash.age / SLASH;
+            let turn = (-0.9 + share * 1.8, 0.9 + share * 1.8);
+            let color = fade(slash.color, 1. - share);
+            arc(canvas, slash.shape, 14. + share * 8., turn, 12, color);
+        }
+    }
+}
+
+/// Дуга толщиной в три точки, как `draw_arc` из `count` точек.
+fn arc(
+    canvas: &mut Canvas,
+    middle: Vec2,
+    radius: f64,
+    (from, to): (f64, f64),
+    count: usize,
+    color: Rgba,
+) {
+    let point = |i: usize| {
+        let angle = i as f64 / (count - 1) as f64 * (to - from) + from;
+        middle + Vec2::new(sin(angle + FRAC_PI_2), sin(angle)) * radius
+    };
+    for i in 1..count {
+        canvas.stroke(point(i - 1), point(i), 3., color);
+    }
+}
+
+/// Рамка толщиной в точку по краю прямоугольника.
+fn frame(canvas: &mut Canvas, rect: Rect, color: Rgba) {
+    let Rect { x, y, w, h } = rect;
+    for side in [
+        Rect::new(x - 0.5, y - 0.5, w + 1., 1.),
+        Rect::new(x - 0.5, y + h - 0.5, w + 1., 1.),
+        Rect::new(x - 0.5, y + 0.5, 1., h - 1.),
+        Rect::new(x + w - 0.5, y + 0.5, 1., h - 1.),
+    ] {
+        canvas.rect(side, color);
+    }
+}
+
+/// Вентиляции кадра. Решётка лежит под ними.
+fn vents(canvas: &mut Canvas, vents: &[Cell], view: Rect) {
+    const HALF: f32 = 6.;
+    let near = view.grow(8.);
+    let seen = vents.iter().map(|&vent| middle(vent));
+    for at in seen.filter(|at| near.contains(at.x, at.y)) {
+        let shaft = Rect::new(at.x - HALF, at.y - HALF, HALF * 2., HALF * 2.);
+        canvas.rect(shaft, Rgba::rgb(0.18, 0.20, 0.24).alpha(0.9));
+        frame(canvas, shaft, Rgba::rgb(0.45, 0.55, 0.65).alpha(0.8));
+        for i in 0..3 {
+            let bar = at.offset(f64::from(i * 4 - 4), 0.);
+            let (top, bottom) = (bar.offset(0., -4.), bar.offset(0., 4.));
+            canvas.stroke(top, bottom, 1., Rgba::rgb(0.35, 0.42, 0.5));
+        }
+    }
+}
+
+/// Купола голубых маяков. Погашенный не виден: защита кончилась.
+fn domes(canvas: &mut Canvas, places: &[Cell], view: Rect) {
+    const SPAN: f32 = ((PHAROS_DOME_RADIUS * 2 + 1) * SIZE) as f32;
+    let color = BEAM[usize::from(GREEN | BLUE)];
+    let near = view.grow(SIZE as f32);
+    for at in places.iter().map(|&place| middle(place)) {
+        let dome = Rect::new(at.x - SPAN / 2., at.y - SPAN / 2., SPAN, SPAN);
+        let across = dome.x < near.right() && dome.right() > near.x;
+        if across && dome.y < near.bottom() && dome.bottom() > near.y {
+            canvas.rect(dome, color.alpha(0.16));
+            frame(canvas, dome, color.alpha(0.55));
+        }
+    }
+}

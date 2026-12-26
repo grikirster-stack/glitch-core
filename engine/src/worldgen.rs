@@ -11,7 +11,7 @@ mod nature;
 mod plants;
 mod ruins;
 mod ski;
-pub mod sky;
+mod sky;
 mod vents;
 mod village;
 mod volcano;
