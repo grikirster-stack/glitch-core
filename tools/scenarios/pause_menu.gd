@@ -102,10 +102,13 @@ func run() -> void:
 	# --- «Сохранить и выйти в меню».
 	runner.carry_over()
 	var old_scene: Node = scene
+	UI.hud._state_t = 0.0   # следующий же кадр HUD — счёт карточки «Сейчас»
 	pm.exit_button.pressed.emit()
 	ok("«Сохранить и выйти в меню» — файл в слоте F5 (автосохранение поверх F5)", Save.exists(Save.slot),
 			Save.path_for(Save.slot))
 	var menu: MainMenu = await _scene_of(func(sc: Node) -> bool: return sc is MainMenu)
+	ok("мир убран, меню ещё не встало: по герою вне сцены HUD ничего не считает", UI.hud._state_t == 0.0,
+			"%.2f" % UI.hud._state_t)
 	ok("главное меню: сцена игры ушла, дерево на паузе, HUD скрыт", menu != null and not is_instance_valid(old_scene)
 			and get_tree().paused and not UI.visible and not pm.visible)
 	if menu == null:

@@ -143,6 +143,24 @@ pub fn sin(angle: f64) -> f64 {
     }
 }
 
+/// Положительное число в степени от нуля и выше. Дробная степень — корни из корней.
+pub fn pow(base: f64, power: f64) -> f64 {
+    let (mut result, mut root, mut rest) = (1., base, power);
+    // Каждый корень вдвое мельче прежнего: точности f64 хватает полусотни.
+    for _ in 0..53 {
+        while rest >= 1. {
+            result *= root;
+            rest -= 1.;
+        }
+        if rest == 0. {
+            break;
+        }
+        root = sqrt(root);
+        rest *= 2.;
+    }
+    result
+}
+
 /// Приближает from к to не больше чем на step.
 pub fn move_toward(from: f64, to: f64, step: f64) -> f64 {
     if (to - from).abs() <= step {
@@ -169,6 +187,20 @@ mod tests {
             [sqrt(0.), sqrt(1.), sqrt(144.), sqrt(2.25)],
             [0., 1., 12., 1.5]
         );
+    }
+
+    #[test]
+    fn power_matches_the_library() {
+        for i in 0..=1000 {
+            let x = f64::from(i) / 1000.;
+            for power in [0., 0.5, 1., 1.25, 1.3, 2.75] {
+                let (ours, theirs) = (pow(x, power), x.powf(power));
+                assert!(
+                    (ours - theirs).abs() < 1e-13,
+                    "{x}^{power}: {ours} {theirs}"
+                );
+            }
+        }
     }
 
     #[test]
