@@ -1,8 +1,8 @@
-//! Клавиша E у построек и дверей: кому она достанется и что из этого выйдет. Правила —
+//! Клавиша E у построек, дверей и растений: кому она достанется и что из этого выйдет. Правила —
 //! `interact_target` и `_do_interact` из scripts/entities/player.gd, `interact` из
 //! scripts/machines.
 
-use super::{registry::is_waiting, Building, GameWorld, Taken, Work, STEP};
+use super::{registry::is_waiting, Building, GameWorld, Picked, Taken, Work, STEP};
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
     body::{cell_of, center},
@@ -36,6 +36,8 @@ pub enum Deed {
     Use,
     /// Открыть сундук, лечь спать, собрать волокно. Такую постройку E не разбирает.
     Open,
+    /// Потрясти дерево или собрать то, что созрело.
+    Pick,
     /// Разобрать, если держать.
     Dismantle,
 }
@@ -62,6 +64,7 @@ pub enum Reply {
     Unfit(Cell),
     Repaired(Cell),
     Taken(Taken),
+    Picked(Picked),
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
 }
@@ -117,9 +120,15 @@ impl GameWorld {
             let deed = Deed::Door;
             return Some(Target { cell, deed });
         }
+        let working = working.map(|(_, target)| target);
+        let ripe = || {
+            let (x, y) = self.plants[self.plant_near()?].stands();
+            let (cell, deed) = (Cell { x, y }, Deed::Pick);
+            Some(Target { cell, deed })
+        };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
-        let found = working.or_else(|| self.nearest(idle));
-        found.map(|(_, target)| target)
+        let idle = || self.nearest(idle).map(|(_, target)| target);
+        working.or_else(ripe).or_else(idle)
     }
 
     /// Ближайшая к герою постройка, у которой нашлось дело, и расстояние до неё.
@@ -251,6 +260,11 @@ impl GameWorld {
                 return Some(Reply::Repaired(cell));
             }
             _ if key.used => return None,
+            (Deed::Pick, _) => {
+                key.used = true;
+                let plant = self.plant_near().filter(|_| fresh)?;
+                return Some(Reply::Picked(self.pick_plant(plant)));
+            }
             (Deed::Open, Some(i)) => {
                 key.used = true;
                 let chest = self.buildings[i].kind == Kind::Chest;

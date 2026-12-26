@@ -3,12 +3,13 @@
 
 use crate::PHONE;
 use mur_glitch_core::{
+    dna,
     godot::{ConfigFile, Dictionary, Variant},
     inventory::Inventory,
     legacy_save::{Bundle, Error, LegacySave},
     profile::Profile,
     skills::Skills,
-    world::{save, GameWorld, Player},
+    world::{save, GameWorld, Player, Sower},
 };
 use std::{
     cmp::Reverse,
@@ -64,6 +65,15 @@ pub(crate) fn player(profile: &Profile) -> Player {
         },
         skills: Skills(profile.skills),
         auto_step: PHONE && profile.auto_step,
+    }
+}
+
+/// Что запомнит дерево, которое посадит этот котик.
+pub(crate) fn sower(profile: &Profile) -> Sower {
+    let coat = (profile.look & 15) as u8;
+    Sower {
+        dna: profile.chest.map_or(0, |patch| dna::of(&patch, coat)),
+        nick: profile.nick.clone().unwrap_or_default(),
     }
 }
 

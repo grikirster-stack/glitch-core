@@ -548,8 +548,18 @@ impl Canvas<'_> {
                 self.rect(x + 3, y - 4, 4, 3, 0x37988c);
                 self.rect(x + 5, y - 7, 5, 5, 0xe94e67);
             }
+            Action::Bag => {
+                // Рюкзак с клапаном и карманом.
+                bar(-4, -13, 8, 3);
+                bar(-9, -10, 18, 21);
+                self.rect(x - 7, y - 3, 14, 2, face);
+                self.rect(x - 2, y - 4, 4, 5, face);
+                self.rect(x - 5, y + 3, 10, 6, face);
+                self.rect(x - 3, y + 5, 6, 2, color);
+            }
             // Этих действий на экране нет.
             Action::Reset
+            | Action::Close
             | Action::Up
             | Action::Down
             | Action::Sprint

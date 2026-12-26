@@ -291,6 +291,14 @@ impl Paws {
         }
     }
 
+    /// Лапы заняты растением: оно ближе земли за ним. `done` — какая доля уже срублена.
+    pub fn chop(&mut self, land: &Land, hero: &Hero, at: Vec2, done: f64) {
+        self.events.clear();
+        self.aim = land.dig_target(hero, at);
+        self.progress = done;
+        self.digging = true;
+    }
+
     /// Мир закрыло окно: копка и стройка начнутся с нового нажатия.
     pub fn release(&mut self) {
         *self = Self {

@@ -119,7 +119,7 @@ static func _swapped(path: String, source: String, swaps: Dictionary) -> String:
 func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
 	assert(filled and width < 0.0 and not antialiased, "Рамку запись ещё не умеет")
 	_commands.put_u8(RECT)
-	_rect(rect)
+	_rect(_moved(rect))
 	_color(color)
 	_count += 1
 
@@ -132,7 +132,7 @@ func draw_texture(texture: Texture2D, position: Vector2, modulate := Color.WHITE
 func draw_texture_rect_region(texture: Texture2D, rect: Rect2, src_rect: Rect2, modulate := Color.WHITE) -> void:
 	_commands.put_u8(PICTURE)
 	_commands.put_u16(_number(texture))
-	_rect(rect)
+	_rect(_moved(rect))
 	_rect(src_rect)
 	_color(modulate)
 	_count += 1
@@ -145,6 +145,7 @@ func draw_texture_rect(texture: Texture2D, rect: Rect2, tile: bool, modulate := 
 
 func draw_line(from: Vector2, to: Vector2, color: Color, width := -1.0, antialiased := false) -> void:
 	assert(width > 0.0 and not antialiased, "Такую линию запись ещё не умеет")
+	_check_still()
 	_commands.put_u8(LINE)
 	_point(from)
 	_point(to)
@@ -155,6 +156,7 @@ func draw_line(from: Vector2, to: Vector2, color: Color, width := -1.0, antialia
 
 func draw_circle(at: Vector2, radius: float, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
 	assert(filled and width < 0.0 and not antialiased, "Кольцо запись ещё не умеет")
+	_check_still()
 	_commands.put_u8(CIRCLE)
 	_point(at)
 	_commands.put_float(radius)
@@ -164,6 +166,7 @@ func draw_circle(at: Vector2, radius: float, color: Color, filled := true, width
 
 func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
 	assert(points.size() == 3, "Из многоугольников запись умеет только треугольник")
+	_check_still()
 	_commands.put_u8(TRIANGLE)
 	for point in points:
 		_point(point)
@@ -177,8 +180,19 @@ func draw_string(_font: Font, _at: Vector2, _text: String, _align := HORIZONTAL_
 	pass
 
 
+## Сдвиг и размер следующих прямоугольников и картинок. Остальные фигуры запись пока не двигает.
+var _origin := Vector2.ZERO
+var _zoom := Vector2.ONE
+
+
 func draw_set_transform(position: Vector2, rotation := 0.0, scale := Vector2.ONE) -> void:
-	assert(position == Vector2.ZERO and rotation == 0.0 and scale == Vector2.ONE, "Сдвиг запись ещё не умеет")
+	assert(rotation == 0.0, "Поворот запись ещё не умеет")
+	_origin = position
+	_zoom = scale
+
+
+func _moved(rect: Rect2) -> Rect2:
+	return Rect2(_origin + rect.position * _zoom, rect.size * _zoom)
 
 
 ## Рисунок в мировых координатах: у записи нет своего места в сцене.
@@ -217,6 +231,10 @@ func _number(texture: Texture2D) -> int:
 		_numbers[id] = _images.size()
 		_images.append(image)
 	return _numbers[id]
+
+
+func _check_still() -> void:
+	assert(_origin == Vector2.ZERO and _zoom == Vector2.ONE, "Такую фигуру запись ещё не двигает")
 
 
 func _rect(rect: Rect2) -> void:

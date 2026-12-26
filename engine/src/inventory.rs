@@ -47,7 +47,7 @@ impl Stack {
         self.item == Item::NONE || self.count == 0
     }
 
-    fn same(&self, other: &Self) -> bool {
+    pub(crate) fn same(&self, other: &Self) -> bool {
         self.item == other.item && self.dna == other.dna
     }
 
@@ -245,6 +245,16 @@ impl Inventory {
     /// попадает в seen, по нему открываются рецепты.
     pub fn add(&mut self, world: &Catalog, parcel: Stack) -> Stack {
         let left = stow(world, &mut self.slots[..self.open], parcel);
+        if left.count < parcel.count {
+            self.seen.insert(parcel.item);
+        }
+        left
+    }
+
+    /// То же, но мимо хотбара.
+    pub fn pack(&mut self, world: &Catalog, parcel: Stack) -> Stack {
+        let bag = self.hotbar.min(self.open)..self.open;
+        let left = stow(world, &mut self.slots[bag], parcel);
         if left.count < parcel.count {
             self.seen.insert(parcel.item);
         }
