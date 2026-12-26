@@ -184,7 +184,9 @@ fn a_missed_star_hurts_and_a_far_one_goes_out() {
     assert!(world.stars.is_empty());
     // Последний удар попадает на могилку: от чего котик прилёг.
     world.hero.hp = 5.;
-    until(&mut world, idle, |omen| matches!(omen, Omen::Pricked { .. }));
+    until(&mut world, idle, |omen| {
+        matches!(omen, Omen::Pricked { .. })
+    });
     assert!(world.hero.is_dead());
     let grave = world.graves.last().unwrap();
     assert_eq!(grave.cause, "ninja");
@@ -232,16 +234,65 @@ fn two_slashes_break_the_spell() {
         .omens
         .iter()
         .any(|omen| matches!(omen, Omen::Slash { .. })));
+}
 
-    // О чарах следующего напоминаем не раньше чем через двадцать секунд.
-    world.send_squad(9);
-    world.ninjas.remove(0);
-    world.ninjas[0].position = stand(3);
-    until(
-        &mut world,
-        |world| press(world.ninjas[0].position, true),
-        cracked(false),
-    );
+#[test]
+fn the_game_explains_spells_and_stars_only_when_it_helps() {
+    let mut world = terrace();
+    let mut crack = |wait: f64| {
+        world.clock.seconds += wait;
+        world.ninjas.clear();
+        world.send_squad(9);
+        world.ninjas[0].position = stand(3);
+        world.hero.claws = 0.;
+        world.play(press(stand(3), true));
+        let told = |omen: &Omen| match *omen {
+            Omen::Cracked { tell, .. } => Some(tell),
+            _ => None,
+        };
+        world.omens.iter().find_map(told).expect("чары треснули")
+    };
+    assert_eq!([0., 19.8, 0.3].map(&mut crack), [true, false, true]);
+
+    // О звёздочке в стене — один раз, рядом с котиком и пока он сам её не держал.
+    let teaches = |right: i32, tries: usize, seen: bool| {
+        let mut world = terrace();
+        for y in 0..FLOOR {
+            world.set_tile(HOME + right, y, Tile::STONE.0);
+        }
+        world.bag.slots[0] = Stack::new(Item::NINJA_STAR, 5);
+        if seen {
+            world.bag.seen.insert(Item::NINJA_STAR);
+        }
+        let mut taught = 0;
+        for _ in 0..tries {
+            world.play(Input::default());
+            let aim = |world: &GameWorld| press(world.hero.position.offset(90., -4.), false);
+            until(&mut world, aim, |omen| matches!(omen, Omen::Stuck { .. }));
+            let taught_now = |omen: &Omen| matches!(omen, Omen::Stuck { teach: true, .. });
+            taught += usize::from(world.omens.iter().any(taught_now));
+        }
+        taught
+    };
+    assert_eq!(teaches(10, 2, false), 1);
+    assert_eq!(teaches(10, 1, true), 0);
+    assert_eq!(teaches(11, 1, false), 0, "дальше десяти клеток");
+}
+
+#[test]
+fn a_star_is_parried_near_the_cat_or_under_the_cursor() {
+    let parries = |up: f64, aim: f64| {
+        let mut world = duel(8);
+        until(&mut world, idle, |omen| matches!(omen, Omen::Threw { .. }));
+        let hero = world.hero.position;
+        world.stars[0].position = hero.offset(0., -up);
+        world.play(press(hero.offset(0., -aim), true));
+        let parried = |omen: &Omen| matches!(omen, Omen::Parried { .. });
+        world.omens.iter().any(parried)
+    };
+    assert!(parries(25., 80.) && !parries(27., 80.));
+    assert!(parries(60., 73.) && !parries(60., 75.));
+    assert!(parries(88., 80.) && !parries(91., 80.), "лапа не достаёт");
 }
 
 #[test]
@@ -270,7 +321,7 @@ fn the_cat_throws_stars_and_they_wait_in_the_wall() {
     let hold = |_: &GameWorld| press(wall, false);
     let landed = until(&mut world, hold, |omen| matches!(omen, Omen::Stuck { .. }));
     assert!((0.4..0.7).contains(&landed), "{landed}");
-    // Кнопку держат, а бросок один. О звёздочке, которая уже была в рюкзаке, не рассказывают.
+    // Кнопку держат, а бросок один.
     assert_eq!((world.bag.slots[0].count, world.stars.len()), (2, 0));
     let pinned = |world: &GameWorld| world.drops.list[0].pin.is_some();
     assert!(pinned(&world) && world.drops.list[0].pin == Some((HOME + 10, FLOOR - 1)));

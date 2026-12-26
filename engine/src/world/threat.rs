@@ -629,25 +629,21 @@ impl GameWorld {
         if ready && self.parry(at) {
             return true;
         }
-        let shade = |shade: &&mut Phantom| shade.position.distance_to(at) < SLASH;
         let ninja = |ninja: &Ninja| touches(ninja.position, SLASH_NINJA, at);
+        let mut spelled = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
         let mut pack = core::mem::take(&mut self.phantoms);
-        let foe = pack.iter_mut().find(shade);
-        let found = foe.is_some();
-        if let Some(foe) = foe.filter(|_| ready) {
-            self.hurt_phantom(foe, CLAW_DMG, from, false);
-        }
-        self.phantoms = pack;
-        let busy = found
-            || if ready {
-                self.strike_ninja(ninja, CLAW_DMG, from, true)
-            } else {
-                self.ninjas.iter().any(|foe| foe.is_spelled() && ninja(foe))
-            };
+        let mut shades = pack.iter_mut();
+        let shade = shades.find(|shade| shade.position.distance_to(at) < SLASH);
+        let busy = shade.is_some() || spelled.any(ninja);
         if busy && ready {
             self.hero.claws = CLAW_CD;
             self.omens.push(Omen::Slash { at });
+            match shade {
+                Some(shade) => self.hurt_phantom(shade, CLAW_DMG, from, false),
+                None => _ = self.strike_ninja(ninja, CLAW_DMG, from, true),
+            }
         }
+        self.phantoms = pack;
         busy
     }
 
