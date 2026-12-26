@@ -101,7 +101,7 @@ mod tests {
         scene.pointer = over(&scene, 106, 13);
         scene.world.clock.pace = Pace::Game;
         assert!(scene.probe().is_none());
-        scene.world.clock.pace = Pace::Stopped;
+        scene.world.clock.pace = Pace::from_file(true, 3);
         assert!(scene.probe().is_some());
         scene.open_window(None);
         assert!(scene.probe().is_none());

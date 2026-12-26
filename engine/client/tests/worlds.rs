@@ -182,6 +182,44 @@ fn world_of_the_godot_version_goes_on_in_a_copy() {
 }
 
 #[test]
+fn changing_only_the_workshop_clock_creates_and_updates_a_copy() {
+    let dir = std::env::temp_dir().join(format!("mur-clock-{}", std::process::id()));
+    let saves = dir.join("app_userdata");
+    let folder = saves.join("Мур-Глитч");
+    fs::create_dir_all(&folder).unwrap();
+
+    // У слота из релиза оставляем заголовок GCSV с версией, меняем только настройки мира.
+    let mut save = LegacySave::read(RELEASE).unwrap();
+    let game = save.data.get_mut("game").unwrap();
+    game.set("creative", true);
+    game.set("clock_mode", 0_i64);
+    let raw = save.data.encode();
+    let mut original = RELEASE[..8].to_vec();
+    original.extend((raw.len() as u32).to_le_bytes());
+    original.extend(mur_glitch_core::godot::zstd::compress(&raw));
+    write(&folder, "save_s_Часы.sav", &original, 5);
+
+    // Сначала открывается слот Godot, после перезапуска первой идёт его копия с утром.
+    let copy = dir.join("worlds").join("s_Часы.mgw");
+    for (mode, time) in [(1, 0.10), (2, 0.42)] {
+        let mut app = App::open(&dir).unwrap().with_saves(saves.clone());
+        press(&mut app, Action::Atlas);
+        press(&mut app, Action::Enter);
+        assert!(app.summary().starts_with("world="));
+        press(&mut app, Action::WorkshopClock);
+        press(&mut app, Action::Atlas);
+
+        let saved = decode(&fs::read(&copy).unwrap()).unwrap();
+        assert!(saved.summary().creative);
+        let game = saved.data.get("game").unwrap();
+        assert_eq!(game.int("clock_mode", -1), mode);
+        assert_eq!(game.float("time_of_day", -1.0), time);
+        assert!(fs::read(folder.join("save_s_Часы.sav")).unwrap() == original);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn world_that_cannot_be_written_is_not_lost_at_once() {
     let dir = std::env::temp_dir().join(format!("mur-full-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap();

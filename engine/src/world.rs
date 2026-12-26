@@ -44,7 +44,7 @@ pub use aim::{Aim, Goal};
 pub use bag::{ChestPeek, Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
-pub use clock::{Clock, Pace, STEP};
+pub use clock::{Clock, FixedTime, Pace, STEP};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
@@ -391,11 +391,7 @@ impl GameWorld {
             time: game.float("time_of_day", 0.0),
             day: summary.day,
             seconds: game.float("game_time", 0.0),
-            pace: match (summary.creative, game.int("clock_mode", 0)) {
-                (false, _) => Pace::Game,
-                (true, 0) => Pace::Workshop,
-                (true, _) => Pace::Stopped,
-            },
+            pace: Pace::from_file(summary.creative, game.int("clock_mode", 0)),
         };
         let mut records = match rest.take("machines") {
             Variant::Array(records) => records,

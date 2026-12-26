@@ -39,8 +39,8 @@ pub(crate) enum Key {
     Take,
     Pulse,
     Bag,
-    /// Назад, к списку миров.
-    Worlds,
+    /// Пауза.
+    Menu,
 }
 
 impl Key {
@@ -52,7 +52,7 @@ impl Key {
         Self::Take,
         Self::Pulse,
         Self::Bag,
-        Self::Worlds,
+        Self::Menu,
     ];
 }
 
@@ -139,7 +139,7 @@ impl Pad {
             Key::Build => build,
             Key::Take => take,
             Key::Bag => bag,
-            Key::Worlds => round(bag.x - step, bag.y, small),
+            Key::Menu => round(bag.x - step, bag.y, small),
             Key::Pulse => round(bag.x, bag.y + step, small),
         });
         let from = stick.x + (f64::from(stick.r) * STICK_GRAB).ceil() as i32;
@@ -313,17 +313,10 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
             ".##...##.",
             ".#######.",
         ],
-        // Глобус.
-        Key::Worlds => &[
-            "..#####..",
-            ".#..#..#.",
-            "#...#...#",
-            "#########",
-            "#...#...#",
-            "#########",
-            "#...#...#",
-            ".#..#..#.",
-            "..#####..",
+        // Две полосы.
+        Key::Menu => &[
+            "###..###", "###..###", "###..###", "###..###", "###..###", "###..###", "###..###",
+            "###..###",
         ],
         // У них знак свой: буква и волны.
         Key::Use | Key::Pulse => &[],
@@ -332,7 +325,7 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
 
 impl Canvas<'_> {
     /// Круг со сглаженным краем: чем залит и чем обведён, цвет и непрозрачность.
-    fn circle(&mut self, round: Round, fill: (u32, f32), edge: (u32, f32)) {
+    pub(crate) fn circle(&mut self, round: Round, fill: (u32, f32), edge: (u32, f32)) {
         const WIDTH: f32 = 1.4;
         self.near(round, |dx, dy| {
             let away = (dx * dx + dy * dy).sqrt();

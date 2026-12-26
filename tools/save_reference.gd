@@ -21,6 +21,7 @@ func _run() -> void:
 	_worlds()
 	_configs()
 	_settings()
+	_assigns()
 	_profiles()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
@@ -401,6 +402,40 @@ func _keys(path: String) -> Array:
 		out.append(keys.logical(code))
 	keys.reset()
 	return out
+
+
+## Клавиши переставляют подряд, как на экране «Клавиши»: что ответил KeyMap, где теперь каждое
+## действие и что уйдёт в профиль.
+func _assigns() -> void:
+	var keys: GDScript = load("res://scripts/core/key_map.gd")
+	var path := TestEnv.file("user://rust.cfg")
+	var codes: Array = range(KEY_A, KEY_Z + 1) + [KEY_SPACE, KEY_SHIFT, KEY_ESCAPE, KEY_TAB, KEY_1]
+	var rng := RandomNumberGenerator.new()
+	for seed: int in [31337, 4242, 12345]:
+		rng.seed = seed
+		keys.reset()
+		var moves := PackedByteArray()
+		var steps := PackedStringArray()
+		for i in 80:
+			var action := rng.randi_range(0, keys.CODES.size() - 1)
+			var code: int = codes[rng.randi_range(0, codes.size() - 1)]
+			var answer: Dictionary = keys.assign(action, code)
+			moves.append_array([_byte(keys.CODES[action]), _byte(code)])
+			var other: int = answer["swapped"]
+			steps.append("%s %d %s" % [answer["ok"], _byte(keys.CODES[other]) if other >= 0 else 0,
+					range(keys.CODES.size()).map(func(k: int) -> int: return _byte(keys.key_of(k)))])
+		keys.save_to(path)
+		var config := ConfigFile.new()
+		config.load(path)
+		DirAccess.remove_absolute(path)
+		_case("assign", "сид %d" % seed, moves,
+				{"steps": "\n".join(steps), "saved": _text(config.get_value("access", "keys"))})
+	keys.reset()
+
+
+## Клавиша байтом, как её знает ядро.
+func _byte(code: int) -> int:
+	return {KEY_SHIFT: 0x10, KEY_ESCAPE: 0x1B, KEY_TAB: 9}.get(code, code)
 
 
 ## Расписки за рыбок.

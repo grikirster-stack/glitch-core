@@ -16,8 +16,41 @@ pub enum Pace {
     Game,
     /// Мастерская: сутки идут ровно.
     Workshop,
-    /// Кнопка мастерской остановила часы.
-    Stopped,
+    /// Кнопка мастерской остановила часы на выбранном времени суток.
+    Stopped(FixedTime),
+}
+
+/// Три положения кнопки после «идёт само» (`Creative.CLOCK_TIMES`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FixedTime {
+    Morning,
+    Day,
+    Night,
+}
+
+impl Pace {
+    /// В файле отдельно лежат положение кнопки и фактическое время суток.
+    /// При загрузке одно по другому не восстанавливаем (`Game.load_state`).
+    pub fn from_file(creative: bool, mode: i64) -> Self {
+        if !creative {
+            return Self::Game;
+        }
+        match mode {
+            ..=0 => Self::Workshop,
+            1 => Self::Stopped(FixedTime::Morning),
+            2 => Self::Stopped(FixedTime::Day),
+            _ => Self::Stopped(FixedTime::Night),
+        }
+    }
+
+    pub fn clock_mode(self) -> i64 {
+        match self {
+            Self::Game | Self::Workshop => 0,
+            Self::Stopped(FixedTime::Morning) => 1,
+            Self::Stopped(FixedTime::Day) => 2,
+            Self::Stopped(FixedTime::Night) => 3,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -49,6 +82,28 @@ fn turn(value: f64) -> f64 {
 }
 
 impl Clock {
+    /// Сменить свет в мастерской без рассвета, наград и пересчёта дня.
+    /// При запуске часы идут с той же отметки (`Game.set_clock`).
+    pub fn set_clock(&mut self, mode: i64) {
+        self.pace = Pace::from_file(self.pace != Pace::Game, mode);
+        if let Pace::Stopped(when) = self.pace {
+            self.time = match when {
+                FixedTime::Morning => 0.10,
+                FixedTime::Day => 0.42,
+                FixedTime::Night => 0.85,
+            };
+        }
+    }
+
+    /// Кнопка времени. В обычной игре она ничего не делает.
+    pub fn cycle_clock(&mut self) -> bool {
+        if self.pace == Pace::Game {
+            return false;
+        }
+        self.set_clock((self.pace.clock_mode() + 1) % 4);
+        true
+    }
+
     pub fn is_night(&self) -> bool {
         self.time >= NIGHT_START || self.time < NIGHT_END
     }
@@ -91,7 +146,7 @@ impl Clock {
         let shift = match self.pace {
             Pace::Game => turn(phase(elapsed(self.time) + STEP) - self.time),
             Pace::Workshop => STEP / DAY_LENGTH,
-            Pace::Stopped => return false,
+            Pace::Stopped(_) => return false,
         };
         let before = self.time;
         self.time = (before + shift) % 1.0;
