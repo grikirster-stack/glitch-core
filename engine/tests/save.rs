@@ -70,6 +70,7 @@ fn lived_in(biome: Biome) -> GameWorld {
     world.set_tile(x + 20, y, Tile::GRASS.0);
     world.sower = Sower {
         dna: 0x2_032c_4321,
+        coat: 1,
         nick: "Мурзик".into(),
     };
     world.bag.slots[2] = Stack::new(Item::SEED_BUSH, 2);

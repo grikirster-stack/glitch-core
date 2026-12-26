@@ -14,6 +14,7 @@ mod dawn;
 mod explore;
 mod farm;
 mod garden;
+mod grave;
 mod ground;
 mod hear;
 mod kitchen;
@@ -35,6 +36,8 @@ pub use farm::{
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
 pub use garden::{Barren, Picked, Sower, Tended};
+pub(crate) use grave::DUST;
+pub use grave::{Grave, Spot};
 pub use hear::Ear;
 pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
@@ -253,6 +256,10 @@ pub struct GameWorld {
     pub loot: Vec<Loot>,
     pub hero: Hero,
     pub traits: Traits,
+    /// Могилки, старые первыми.
+    pub graves: Vec<Grave>,
+    /// При каком номере клеток могилки смотрели, есть ли под ними земля.
+    grave_watch: Option<u32>,
     /// Устаёт ли котик. Решает игрок в настройках.
     pub tires: bool,
     doze: Doze,
@@ -351,6 +358,7 @@ impl GameWorld {
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
         world.grates = read_grates(&file);
+        world.graves = file.list("graves").iter().filter_map(Grave::read).collect();
         world.restore_plants(&game, &headroom);
         for thing in rest.list("items").iter().map(Loot::read) {
             if thing.bag.is_empty() && thing.kept_for == 0 {
@@ -449,6 +457,8 @@ impl GameWorld {
             gnawed: 0.0,
             ear: Ear::default(),
             loot: Vec::new(),
+            graves: Vec::new(),
+            grave_watch: None,
             hero,
             traits,
             tires: false,
@@ -577,11 +587,13 @@ impl GameWorld {
             self.pulse();
         }
         let held = core::mem::replace(&mut self.taking, input.take);
-        if input.take && !held {
-            self.take_from(input.hands.at);
-        }
+        let taken = if input.take && !held {
+            self.take_from(input.hands.at)
+        } else {
+            None
+        };
         let (x, y) = cell_of(input.hands.at);
-        self.reply = self.touch(Cell { x, y }, input.touch);
+        self.reply = self.touch(Cell { x, y }, input.touch).or(taken);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
@@ -623,16 +635,26 @@ impl GameWorld {
         Ok(())
     }
 
-    /// Забрать постройку в точке `at`, если лапа до неё достаёт.
-    fn take_from(&mut self, at: Vec2) {
+    /// Клавиша X в точке `at`: забрать постройку, а если её там нет — взять в лапы могилку. Ту,
+    /// что уже в лапах, поставить.
+    fn take_from(&mut self, at: Vec2) -> Option<Reply> {
         let (x, y) = cell_of(at);
-        let near = at.distance_to(self.hero.position) <= REACH;
-        if let Some(i) = self.building_at(Cell { x, y }).filter(|_| near) {
-            match self.pick_up(i) {
-                Ok(taken) => self.taken = Some(taken),
-                Err(denial) => self.denied = Some(denial),
-            }
+        let cell = Cell { x, y };
+        if at.distance_to(self.hero.position) > REACH {
+            return self.reach_for_grave(cell);
         }
+        let reply = self.put_grave(cell);
+        if reply.is_some() {
+            return reply;
+        }
+        let Some(i) = self.building_at(cell) else {
+            return self.lift_grave(cell);
+        };
+        match self.pick_up(i) {
+            Ok(taken) => self.taken = Some(taken),
+            Err(denial) => self.denied = Some(denial),
+        }
+        None
     }
 
     /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.
@@ -663,9 +685,10 @@ impl GameWorld {
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: разведка, решётки, лучи, лава, вода, часы, ночь, растения,
-    /// постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ночь,
+    /// растения, постройки.
     fn live(&mut self) {
+        self.tend_graves();
         self.explore();
         self.gnaw_grates();
         if self.door_wait > 0.0 {
