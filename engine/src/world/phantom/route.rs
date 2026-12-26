@@ -195,10 +195,10 @@ fn walk(paths: &Paths, from: Cell, to: Cell) -> Vec<Cell> {
     Vec::new()
 }
 
-/// Обойти яму: клетка рядом, куда можно шагнуть и откуда вся дорога пешая. Длинную берут,
-/// только если короткой нет.
+/// Обойти яму: клетка рядом, куда можно шагнуть и откуда вся дорога пешая. Подъёма на ней не
+/// бывает: на ступеньку поиск не идёт, она закрывает угол. Длинную берут, только если короткой нет.
 fn detour(paths: &mut Paths, from: Cell, to: Cell) -> Option<Vec<Cell>> {
-    let reach = paths.flood_on_foot(to);
+    let reach = paths.flood_downhill(to);
     let around = (1..=8).flat_map(|r| ring(from, r));
     let starts: Vec<_> = around
         .filter(|&cell| cell != to && paths.leads(reach, cell) && can_step(paths, from, cell))

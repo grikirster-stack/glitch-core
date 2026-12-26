@@ -53,6 +53,16 @@ impl Clock {
         self.time >= NIGHT_START || self.time < NIGHT_END
     }
 
+    /// Вот-вот стемнеет: вентиляции уже курятся.
+    pub fn is_dusk(&self) -> bool {
+        (DUSK_START..NIGHT_START).contains(&self.time)
+    }
+
+    /// Сколько секунд осталось до ночи (`Game.seconds_to_night`).
+    pub fn until_night(&self) -> f64 {
+        PLAY_LIGHT - elapsed(self.time)
+    }
+
     /// Днём светят коллекторы и горят без угля огоньки.
     pub fn is_sunny(&self) -> bool {
         self.daylight() >= COLLECTOR_MIN_DAYLIGHT

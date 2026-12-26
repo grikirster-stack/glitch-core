@@ -2,7 +2,7 @@
 //! Правила — `_do_place`, `_try_pickup` и `_repair` из scripts/entities/player.gd, `take_damage`,
 //! `destroy` и `dismantle` из scripts/machines.
 
-use super::{building, index, stack_of, Barren, Building, GameWorld, Pharos, Work};
+use super::{building, index, stack_of, Barren, Building, GameWorld, Omen, Pharos, Work};
 use crate::{
     beams::GREEN,
     body::center,
@@ -296,8 +296,10 @@ impl GameWorld {
     /// Убрать постройку из мира и высыпать то, что в ней лежало.
     fn remove(&mut self, i: usize, broken: bool) {
         let mut building = self.buildings.remove(i);
-        self.threat.gone.push(building.cell);
-        self.beams.remove(index(building.cell));
+        let Building { kind, cell, .. } = building;
+        self.omens.push(Omen::Wrecked { cell, kind });
+        self.threat.gone.push(cell);
+        self.beams.remove(index(cell));
         if let Some(light) = building.work.take_light() {
             self.lights.remove(light);
         }

@@ -1,5 +1,9 @@
 //! Надписи пиксельными буквами. Системные шрифты не нужны.
 use crate::render::Canvas;
+use mur_glitch_core::{
+    canvas::{self, Rect},
+    catalog::Rgba,
+};
 
 /// Ширина буквы вместе с пробелом до следующей, в точках при размере 1.
 const PITCH: i32 = 6;
@@ -7,6 +11,19 @@ const PITCH: i32 = 6;
 /// Ширина строки в точках.
 pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
+}
+
+/// Надпись в мире, серединой над началом координат: она темнеет ночью вместе с тем, кто под ней.
+pub(crate) fn sign(sketch: &mut canvas::Canvas, y: i32, text: &str, color: Rgba) {
+    let left = -width(text, 1) / 2;
+    for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
+        for (row, bits) in glyph(ch).into_iter().enumerate() {
+            for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
+                let (x, y) = (left + i as i32 * PITCH + column, y + row as i32);
+                sketch.rect(Rect::new(x as f32, y as f32, 1., 1.), color);
+            }
+        }
+    }
 }
 
 impl Canvas<'_> {

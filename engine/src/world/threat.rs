@@ -44,7 +44,8 @@ const CREDIT: f64 = 40.0;
 /// Решётки копатели грызут раз в столько секунд.
 const GNAW_PERIOD: f64 = 0.25;
 
-/// Что случилось с тенями на этом шаге. По этим событиям клиент пускает пар, искры и звук.
+/// Что случилось на этом шаге с тенями и постройками. По этим событиям клиент пускает пар,
+/// искры и звук.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Omen {
     /// Из вентиляции пошёл пар: скоро отсюда выйдет тень.
@@ -81,10 +82,15 @@ pub enum Omen {
     Pulse {
         at: Vec2,
     },
-    /// Копатель вырыл клетку.
+    /// Копатель вырыл клетку или прогрыз решётку.
     Dug {
         cell: Cell,
         tile: Tile,
+    },
+    /// Постройку сломали или разобрали.
+    Wrecked {
+        cell: Cell,
+        kind: Kind,
     },
     /// Красный маяк попал в тень, синий её заморозил.
     Zap {
@@ -363,8 +369,10 @@ impl GameWorld {
                 }
             }
         }
-        for Cell { x, y } in broken {
-            self.set_tile(x, y, Tile::AIR.0);
+        for cell in broken {
+            self.set_tile(cell.x, cell.y, Tile::AIR.0);
+            let tile = Tile::VENT_GRATE;
+            self.omens.push(Omen::Dug { cell, tile });
         }
     }
 
@@ -531,6 +539,11 @@ impl GameWorld {
         }
         self.phantoms = pack;
         busy
+    }
+
+    /// Насколько заряжен импульс: 1 — готов.
+    pub fn charge(&self) -> f64 {
+        1.0 - self.hero.pulse / (PULSE_PERIOD * self.traits.pulse)
     }
 
     /// Импульс оглушает и чуть ранит всех теней рядом.

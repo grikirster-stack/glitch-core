@@ -123,8 +123,8 @@ impl Paths {
         Reach(self.search)
     }
 
-    /// То же, но только пешим ходом: вверх — лишь туда, где под клеткой есть пол.
-    pub fn flood_on_foot(&mut self, to: Cell) -> Reach {
+    /// То же, но дорога нигде не поднимается: по ней тень уйдёт пешком.
+    pub fn flood_downhill(&mut self, to: Cell) -> Reach {
         self.search += 1;
         self.heap.clear();
         if let Some(i) = index(to).filter(|&i| !self.solid[i]) {
@@ -132,11 +132,9 @@ impl Paths {
             self.heap.push(i as u32);
         }
         while let Some(i) = self.heap.pop() {
-            let i = i as usize;
-            let floor = self.solid.get(i + WIDTH).is_some_and(|&solid| solid);
-            for (before, _) in self.neighbours(i).into_iter().flatten() {
-                let climbs = before / WIDTH > i / WIDTH;
-                if (floor || !climbs) && self.nodes[before].closed != self.search {
+            for (before, _) in self.neighbours(i as usize).into_iter().flatten() {
+                let lower = before / WIDTH > i as usize / WIDTH;
+                if !lower && self.nodes[before].closed != self.search {
                     self.nodes[before].closed = self.search;
                     self.heap.push(before as u32);
                 }

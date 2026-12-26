@@ -52,6 +52,8 @@ pub(crate) fn draw(
     scene.counter(world.blocks);
     for (action, cx, cy) in BUTTONS {
         let color = match action {
+            // Рюкзак, импульс и чужой файл — не из эпизода.
+            Action::Bag | Action::Pulse | Action::File => continue,
             Action::Atlas => MINT,
             Action::Dig if target == DIRT => GOLD,
             Action::Place if can_place => MINT,
@@ -556,6 +558,20 @@ impl Canvas<'_> {
                 self.rect(x - 2, y - 4, 4, 5, face);
                 self.rect(x - 5, y + 3, 10, 6, face);
                 self.rect(x - 3, y + 5, 6, 2, color);
+            }
+            Action::Pulse => {
+                // Волна расходится от котика: середина, круг и дуги вокруг него.
+                bar(-2, -2, 5, 5);
+                for side in [-1, 1] {
+                    bar(-3, side * 7 - 1, 7, 2);
+                    bar(side * 7 - 1, -3, 2, 7);
+                    bar(-4, side * 13 - 1, 9, 2);
+                    bar(side * 13 - 1, -4, 2, 9);
+                    for turn in [-1, 1] {
+                        bar(side * 5 - 1, turn * 5 - 1, 3, 3);
+                        bar(side * 10 - 1, turn * 10 - 1, 3, 3);
+                    }
+                }
             }
             // Этих действий на экране нет.
             Action::Reset
