@@ -44,6 +44,7 @@ pub mod world;
 pub mod art;
 pub mod canvas;
 pub mod cat;
+pub mod decor;
 pub mod flora;
 pub mod fog;
 pub mod glow;

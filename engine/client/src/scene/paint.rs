@@ -1,14 +1,15 @@
-//! Как выглядит мир: небо, тайлы, растения, лианы, постройки, вещи на земле, котик, лучи
-//! и кнопки.
+//! Как выглядит мир: небо, тайлы, декор, растения, лианы, постройки, вещи на земле, котик,
+//! лучи и кнопки.
 use super::{light::Light, Scene, Tool, FRAME};
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
-    art::{hollow, plank_wall, Atlas, Picture, Style, SIZE},
+    art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
     body::cell_of,
     canvas::{self, Draw, Rect},
     cat::{self, Outfit},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
+    decor::Decor,
     flora::{self, Flora},
     fog, glow, hero,
     inventory::Stack,
@@ -36,6 +37,8 @@ const IVORY: u32 = 0xfff4d0;
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
     tiles: Atlas,
+    /// С какого номера в атласе за тайлами лежат картинки декора.
+    decor: u16,
     /// Фоны клеток по их кодам: обшивка, дощатая стенка, дупло.
     backs: [Picture; 3],
     flora: Flora,
@@ -44,7 +47,9 @@ pub(crate) struct Gallery {
 
 impl Gallery {
     pub fn new() -> Self {
-        let tiles = Atlas::new(&[Style::default(); 8]);
+        let mut tiles = Atlas::new(&[Style::default(); 8]);
+        let first = tiles.tiles.len() as u16;
+        tiles.tiles.extend(decor());
         // Обшивка — панель комнаты сквозь полупрозрачный зелёный (`World._build_sheath_layer`).
         let mut sheath = tiles.tiles[usize::from(tiles.slot(Tile::ROOM_PANEL.0, 0))].clone();
         for pixel in &mut sheath.0 {
@@ -57,6 +62,7 @@ impl Gallery {
             flora: Flora::new(&tiles),
             album: Album::new(&tiles, &Catalog::new(Biome::Meadow)),
             tiles,
+            decor: first,
         }
     }
 
@@ -259,10 +265,11 @@ impl Scene {
         (top / SIZE..=(top + FRAME.1 - 1) / SIZE).map(row).collect()
     }
 
-    /// Небо, задняя стена пещер, фоны и тайлы. Того, что закроет туман, не рисуем.
+    /// Небо, задняя стена пещер, фоны, тайлы и декор. Того, что закроет туман, не рисуем.
     fn draw_ground(&self, canvas: &mut Canvas, light: &mut Light, (left, top): (i32, i32)) {
         let atlas = &self.gallery.tiles;
         let world = &self.world;
+        let decor = Decor::new(&world.land, world.cells.tiles(), &self.view);
         let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
         let walls = &world.walls[*columns.start() as usize..=*columns.end() as usize];
         // Небо видно до самого низкого столбца рельефа.
@@ -291,6 +298,11 @@ impl Scene {
                 }
                 if let Some(front) = front {
                     canvas.block(&front.dots, front.solid, at);
+                }
+                if let Some(picture) = decor.at(column, row) {
+                    let slot = self.gallery.decor + picture as u16;
+                    light.light_up(atlas, slot);
+                    canvas.block(&light.tiles[&slot].dots, false, at);
                 }
             }
         }
