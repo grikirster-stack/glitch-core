@@ -1029,22 +1029,33 @@ func under_end_screen() -> bool:
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
 	text = device_words(text)
-	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text),
-			"show": note_show(text), "on": false, "wait": 0.0})
+	_note_serial += 1
+	# Длинное сообщение — несколькими строками ленты подряд (note_parts): "from" — оно целиком, "said" —
+	# его номер, один на все части. Значок — у первой.
+	for part in note_parts(text, NOTE_ICON_PAD if icon > 0 else 0.0):
+		notes.append({"text": part, "from": text, "said": _note_serial, "color": color, "ttl": note_ttl(part),
+				"icon": icon, "need": note_need(part), "show": note_show(part), "on": false, "wait": 0.0})
+		icon = 0
 	while notes.size() > NOTES_MAX:
 		notes.remove_at(0)
-	_note_serial += 1
 
 
 ## Поменять слова уведомления, которое ещё на экране: хост поправил реплику чата
 ## (NetChat._fix). Время показа то же. true — такое уведомление было.
 func replace_note(old_text: String, new_text: String) -> bool:
 	old_text = device_words(old_text)
-	for note in notes:
-		if String(note["text"]) == old_text:
-			note["text"] = device_words(new_text)
-			_note_serial += 1
-			return true
+	for i in notes.size():
+		if String(notes[i].get("from", notes[i]["text"])) != old_text:
+			continue
+		notes[i]["text"] = device_words(new_text)
+		notes[i]["from"] = notes[i]["text"]
+		# Было разбито на части — остальные убираем: прежних слов в ленте не остаётся.
+		var said: int = int(notes[i].get("said", -1))
+		for j in range(notes.size() - 1, i, -1):
+			if said >= 0 and int(notes[j].get("said", -1)) == said:
+				notes.remove_at(j)
+		_note_serial += 1
+		return true
 	return false
 
 
@@ -5630,7 +5641,7 @@ func _layout_blocks() -> Dictionary:
 	# по строке (_note_lines). Раньше длинные подсказки для детей (каждая седьмая в игре
 	# длиннее 62 знаков) обрывались «…». src — номер оповещения у строки.
 	var room: int = clampi(best_fit, 0, NOTE_ROWS_DESK)
-	var max_w: float = minf(n_right - n_left, 620.0)
+	var max_w: float = minf(n_right - n_left, NOTE_WIDE)
 	var feed: Dictionary = _note_lines(fb, max_w, room, NOTE_ROWS_FULL)
 	var lines: Array = feed["lines"]
 	var nw: float = float(feed["w"])
@@ -6326,7 +6337,7 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	# «Свежее» — то, что сейчас развёрнуто (_note_featured): в пачке из нескольких длинных
 	# оповещений они разворачиваются по очереди, старшее первым.
 	var newest: Dictionary = notes[_note_featured()]
-	var newest_pad: float = 22.0 if int(newest.get("icon", 0)) > 0 else 0.0
+	var newest_pad: float = NOTE_ICON_PAD if int(newest.get("icon", 0)) > 0 else 0.0
 	var max_w: float = minf(w * 0.42, 320.0)
 	var nf: int = fb
 	var row: float = ROW_H
@@ -6334,7 +6345,7 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	if _wrap_text(String(newest["text"]), fb, max_w - newest_pad, own_max + 1).size() > own_max:
 		nf = fs
 		row = NOTE_ROW_SMALL
-		own_max = 3
+		own_max = _note_rows_full()
 		max_w = minf(w * TOP_NOTE_WIDE, TOP_NOTE_WIDE_MAX)
 	var cnt: int = mini(notes.size() + own_max - 1, TOP_NOTES_MAX + own_max - 1)
 	while cnt > 0:
@@ -6540,7 +6551,7 @@ func _place_touch_notes(L: Dictionary, tb: Dictionary, taken: Array, band: float
 	var lines: Array = []
 	for i in cnt:
 		var nt: Dictionary = notes[notes.size() - 1 - i]
-		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
+		var pad: float = NOTE_ICON_PAD if int(nt.get("icon", 0)) > 0 else 0.0
 		var txt: String = _fit_text(String(nt["text"]), fb, minf(right - left, 620.0) - pad)
 		lines.append(txt)
 		nw = maxf(nw, _tw(txt, fb))
@@ -7080,16 +7091,21 @@ const NOTE_BACK_ALPHA: float = 0.55
 const NOTE_READ_CPS: float = 22.0
 const NOTE_READ_MIN: float = 2.5
 const NOTE_READ_MAX: float = 7.0
-## Строк у развёрнутого оповещения на ПК (на телефоне — own_max в _place_touch_strip).
+## Строк у развёрнутого оповещения (на телефоне — если не влезло в две основным кеглем). Телефон стоя:
+## полоса у́же, а места под здоровьем больше.
 const NOTE_ROWS_FULL: int = 3
+const NOTE_ROWS_TALL: int = 5
+## Ширина строки ленты на ПК, не больше, px, и место под значок предмета.
+const NOTE_WIDE: float = 620.0
+const NOTE_ICON_PAD: float = 22.0
 ## Строк у каждого из остальных оповещений ленты: одна, хвост — «…».
 const NOTE_ROWS_REST: int = 1
 ## Строк ленты на ПК, не больше: развёрнутое оповещение и ещё пять. Остальные ждут своей очереди.
 const NOTE_ROWS_DESK: int = 8
 ## Сколько оповещений лента помнит вместе с теми, что ждут. Было шесть, а на рассвете их приходит до
 ## десяти и после первого терминала края — девять: старые пропадали, не показавшись ни разу, — итог
-## вражды, «кусочек 1 из 3» (проба трёх вечеров подряд, 26.12.2026).
-const NOTES_MAX: int = 12
+## вражды, «кусочек 1 из 3» (проба трёх вечеров подряд, 26.12.2026). Ещё два — на части длинных.
+const NOTES_MAX: int = 14
 ## Короткое оповещение должно побыть в ленте целиком не меньше стольких секунд: заметить строку
 ## и прочесть пару слов. На телефоне в верхней полосе видно развёрнутое оповещение и одно-два
 ## последних: короткие строки посередине пачки — ход цены у заказа почты, «+3 рыбки» и «Запись
@@ -7099,6 +7115,68 @@ const NOTE_SHOW_MIN: float = 1.5
 ## Сколько секунд оповещение, которое лента ещё не дала прочесть, ждёт своей строки. Столько хватает
 ## последнему из десяти строк рассвета на телефоне. Дольше лента старое не копит.
 const NOTE_WAIT_MAX: float = 50.0
+
+
+## Сообщение длиннее трёх рядов нынешней ленты — по частям, предложениями: каждая влезает целиком и
+## читается в свою очередь. Раньше хвост пропадал за «…», а в нём обычно и сказано, что делать: «Кто чем
+## занят и где затор — в журна…» (первый работник; на телефоне таких строк было сорок — прогон всех
+## сценариев, 26.12.2026). Предложение, которое и само длиннее, остаётся целым. pad — место под значок.
+func note_parts(text: String, pad: float = 0.0) -> PackedStringArray:
+	if text.length() <= NOTE_LONG or Net.no_view or _note_fits(text, pad):
+		return PackedStringArray([text])
+	var out: PackedStringArray = []
+	var part: String = ""
+	for sentence in sentences(text):
+		var both: String = sentence if part == "" else part + " " + sentence
+		if part != "" and not _note_fits(both, pad if out.is_empty() else 0.0):
+			out.append(part)
+			both = sentence
+		part = both
+	out.append(part)
+	return out
+
+
+func _note_rows_full() -> int:
+	return NOTE_ROWS_TALL if UI.touch_on and size.y > size.x else NOTE_ROWS_FULL
+
+
+## Влезает ли текст в ленту развёрнутым, без «…»: кегль и ширина — как в раскладке ПК и верхней полосы телефона.
+func _note_fits(text: String, pad: float) -> bool:
+	if size.x <= 0.0:
+		return true   # раскладки ещё нет — судить не по чему
+	var font_size: int = UI.FONT["small"] if UI.touch_on else UI.FONT["body"]
+	var wide: float = minf(size.x * TOP_NOTE_WIDE, TOP_NOTE_WIDE_MAX) if UI.touch_on else NOTE_WIDE
+	return _wrap_text(text, font_size, wide - pad, _note_rows_full() + 1).size() <= _note_rows_full()
+
+
+const SENTENCE_END: String = ".!?…"
+const SENTENCE_START: String = "«“„¿¡[(+0123456789"
+const QUOTE_OPEN: String = "«“„"
+const QUOTE_SHUT: String = "»”"
+
+
+## Предложения текста по порядку. Граница — конец предложения (и закрытая за ним кавычка), пробел и начало
+## нового: прописная буква, кавычка, скобка или цифра. «8 очк. за смену» и «Мяу!» — сказал кот — не граница,
+## слова в кавычках не режутся.
+static func sentences(text: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var from: int = 0
+	var quotes: int = 0
+	var ended: bool = false
+	for i in text.length():
+		var letter: String = text[i]
+		if QUOTE_SHUT.contains(letter):
+			quotes = maxi(0, quotes - 1)
+			continue
+		if letter == " " and ended and quotes == 0 and i + 1 < text.length():
+			var next: String = text[i + 1]
+			if next.to_lower() != next or SENTENCE_START.contains(next):
+				out.append(text.substr(from, i - from))
+				from = i + 1
+		quotes += int(QUOTE_OPEN.contains(letter))
+		ended = SENTENCE_END.contains(letter)
+	out.append(text.substr(from))
+	return out
 
 
 ## Сколько секунд оповещению нужно побыть развёрнутым (0 — короткое, читается и строкой).
@@ -7260,13 +7338,13 @@ func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dic
 	var feat: int = _note_featured()
 	var parts_of: Dictionary = {}
 	var budget: int = rows
-	var feat_pad: float = 22.0 if int(notes[feat].get("icon", 0)) > 0 else 0.0
+	var feat_pad: float = NOTE_ICON_PAD if int(notes[feat].get("icon", 0)) > 0 else 0.0
 	parts_of[feat] = _wrap_text(String(notes[feat]["text"]), font_size, max_w - feat_pad, mini(full_rows, budget))
 	budget -= (parts_of[feat] as Array).size()
 	var k: int = notes.size() - 1
 	while budget > 0 and k >= 0:
 		if k != feat:
-			var pad: float = 22.0 if int(notes[k].get("icon", 0)) > 0 else 0.0
+			var pad: float = NOTE_ICON_PAD if int(notes[k].get("icon", 0)) > 0 else 0.0
 			parts_of[k] = _wrap_text(String(notes[k]["text"]), font_size, max_w - pad, NOTE_ROWS_REST)
 			budget -= NOTE_ROWS_REST
 		k -= 1
@@ -7275,7 +7353,7 @@ func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dic
 			continue
 		var parts: Array = (parts_of[ni] as Array).duplicate()
 		parts.reverse()
-		var icon_pad: float = 22.0 if int(notes[ni].get("icon", 0)) > 0 else 0.0
+		var icon_pad: float = NOTE_ICON_PAD if int(notes[ni].get("icon", 0)) > 0 else 0.0
 		for part in parts:
 			(out["lines"] as Array).append(part)
 			(out["src"] as Array).append(ni)

@@ -376,7 +376,7 @@ func _draw() -> void:
 	draw_rect(br, C_BTN if can else C_BTN_OFF)
 	draw_rect(br, Color(1, 1, 1, 0.5) if can else Color(1, 1, 1, 0.15), false, 2.0)
 	draw_string(font, br.position + Vector2(0, floorf(br.size.y * 0.5) + 7.0), caption, HORIZONTAL_ALIGNMENT_CENTER, br.size.x,
-			fb + 2, Color.WHITE if can else C_DIM)
+			caption_size(font, caption, br.size.x), Color.WHITE if can else C_DIM)
 	# Подсказка — столько строк, сколько нужно при этой ширине (до четырёх), над кнопкой.
 	var said: String = note if note != "" else hint
 	var lines: int = clampi(int(ceil(font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, br.size.x, fs).y
@@ -395,6 +395,15 @@ func _draw() -> void:
 static func name_size(font: Font, title: String, w: float) -> int:
 	var fit: int = UI.FONT["body"]
 	while fit > int(UI.FONT["small"]) and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > w:
+		fit -= 1
+	return fit
+
+
+## Кегль надписи большой кнопки: крупный, а длинной — меньше, пока не влезет в w: «Построить котолёт»
+## по-испански и по-португальски шире самой узкой кнопки, и край слова срезало.
+static func caption_size(font: Font, caption: String, w: float) -> int:
+	var fit: int = UI.FONT["body"] + 2
+	while fit > int(UI.FONT["small"]) and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > w - 8.0:
 		fit -= 1
 	return fit
 

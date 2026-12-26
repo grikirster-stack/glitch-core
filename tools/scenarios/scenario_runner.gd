@@ -3058,6 +3058,7 @@ func _next_scenario() -> void:
 	# и сценарии глав (campaign_common), когда строят свой мир без двора.
 	World.yard_skip = false
 	_biome_now = Biomes.MEADOW if bool(entry.get("meadow", false)) else scenario_biome()
+	_world_now = "" if bool(entry.get("meadow", false)) else scenario_world()
 	if not skip_reset:
 		_reset_world()
 		# И пустой кошелёк: рыбки прошлых сценариев копятся в профиле. Набралось на две цены
@@ -3199,6 +3200,19 @@ static func scenario_biome() -> String:
 var _biome_now: String = Biomes.MEADOW
 
 
+## Наш мир, в котором идут сценарии: --scenario-world=worlds/kosmosklon.json — те же сценарии по его
+## файлу: край, правила, мобы, постройки. Без флага — обычный мир, как на CI.
+static func scenario_world() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scenario-world="):
+			return a.get_slice("=", 1)
+	return ""
+
+
+## Файл мира сценария, который идёт сейчас ("" — обычный мир).
+var _world_now: String = ""
+
+
 ## Сбросить мир и игрока перед очередным сценарием: тот же сид — тот же мир.
 ## Свежий мир того же сида. Сценарий blueprint_order зовёт между двумя порядками чтения.
 func reset_world() -> void:
@@ -3261,6 +3275,11 @@ func _reset_world() -> void:
 		World.tilemap.clear()
 	World.biome = _biome_now
 	WorldPack.clear()   # свой мир сервера прошлого сценария — не дальше
+	if _world_now != "":
+		var bad_world: String = WorldPack.apply_text(WorldPack.read_file(_world_now))
+		if bad_world != "":
+			ok("файл мира %s применён" % _world_now, false, bad_world)
+		World.biome = WorldPack.biome()
 	# И его созвездие: сценарий порта включает соседей себе сам, а оборвись он по таймауту —
 	# все сценарии котолёта после него летали бы «в мир соседа».
 	Links.forced = false

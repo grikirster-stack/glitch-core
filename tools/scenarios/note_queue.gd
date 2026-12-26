@@ -15,6 +15,9 @@ extends ScenarioBase
 ##  * оповещение, которому строка так и не досталась, ждёт не дольше NOTE_WAIT_MAX;
 ##  * рассвет двора на ярмарке — десять строк разом: на телефоне и на ПК каждую успели прочесть, итог
 ##    вражды тоже (раньше лента помнила шесть, и первые четыре пропадали, не показавшись);
+##  * сообщение длиннее трёх рядов — по частям, предложениями: на телефоне (лёжа и стоя) и на ПК прочитано
+##    целиком и по порядку, слова в кавычках не разрезаны, значок у первой части; хост поправил реплику —
+##    прежних слов в ленте нет, сколько бы частей ни было;
 ##  * ПК: вся пачка видна сразу и гаснет вместе, как раньше;
 ##  * ленте нет места (окно проверки) или HUD спрятан (редактор карты) — строки гаснут за
 ##    NOTE_TTL секунд, как раньше.
@@ -28,11 +31,15 @@ const PHONE: Vector2 = Vector2(1600, 720)
 const PHONE_SCALE: float = 2.5
 const PHONE_K: float = 1.1
 const DESK: Vector2 = Vector2(1280, 720)
+const TALL: Vector2 = Vector2(1080, 2400)
 ## Окно, в котором ленте нет места: такое у проверки на CI.
 const TINY: Vector2 = Vector2(64, 64)
 const LONG_A: String = "Заказ для края «Снег»: тридцать брёвен и двадцать досок. Платят сорок рыбок, если ракета улетит до рассвета"
 const LONG_B: String = "Зелье варят в котле: налей воды, положи гриб и лунную траву, разожги под котлом огонь и жди до утра"
 const SHORTS: Array = ["Цена растёт", "+3 рыбки", "Запись легла.", "Ракета в пути", "Уголь × 5", "Письмо в ящике"]
+## Сообщение длиннее трёх рядов: части по предложениям, ни одна не обрывается, порядок прежний.
+const LONG_HIRE: String = "Котик-ниндзя расколдован! Уголёк остался работать: собирает плоды у корзины. Первая смена — даром, дальше — рыбка за смену из копилки. Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."
+const LONG_MAIL: String = "Почтовая ракета вернулась: 7 рыбок. Письмо из Снега: «Уголёк передаёт привет! Он катается на санках с горки у курорта.» Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
 ## Короткое по счёту знаков, но в одну строку полосы телефона основным кеглем не влезает.
 const WIDE: String = "Давно не возили — платят больше."
 ## Строка, которую повторяют: тап за тапом по клетке, до которой не достать.
@@ -79,6 +86,10 @@ func run() -> void:
 	_wait_limit()
 	_dawn("телефон", PHONE, PHONE_SCALE, true)
 	_dawn("ПК", DESK, 1.0, false)
+	_long_parts("телефон лёжа", PHONE, PHONE_SCALE, true)
+	_long_parts("телефон стоя", TALL, PHONE_SCALE, true)
+	_long_parts("ПК", DESK, 1.0, false)
+	_fixed_words()
 	_desk()
 	_no_room()
 	_hidden()
@@ -267,6 +278,50 @@ func _dawn(name: String, canvas: Vector2, ui: float, touch: bool) -> void:
 	ok("рассвет, %s: на экране не больше %d строк ленты, остальные ждут" % [name, HUD.NOTE_ROWS_DESK],
 			rows > 0 and rows <= HUD.NOTE_ROWS_DESK, "строк %d" % rows)
 	print("  ЗАМЕР рассвет, %s: лента опустела через %.1f с" % [name, float(res["empty"])])
+
+
+# ------------------------------------------------------------------ ДЛИННЕЕ ТРЁХ РЯДОВ
+
+func _long_parts(name: String, canvas: Vector2, scale: float, touch: bool) -> void:
+	var wrong: PackedStringArray = []
+	var counts: PackedStringArray = []
+	for text: String in [LONG_HIRE, LONG_MAIL]:
+		_screen(canvas, scale, touch)
+		hud.notify(text, Color.WHITE, IDs.I.WORK_BASKET)
+		var parts: Array = note_texts()
+		var icons: Array = hud.notes.map(func(n: Dictionary) -> int: return int(n["icon"]))
+		counts.append(str(parts.size()))
+		if " ".join(PackedStringArray(parts)) != HUD.device_words(text) or parts.size() < 2:
+			wrong.append("части: %s" % " / ".join(PackedStringArray(parts)))
+		if icons.count(IDs.I.WORK_BASKET) != 1 or icons[0] != IDs.I.WORK_BASKET:
+			wrong.append("значки %s" % str(icons))
+		for part: String in parts:
+			if part.count("«") != part.count("»"):
+				wrong.append("разрезаны кавычки: %s" % part)
+		var res: Dictionary = _live(HUD.NOTE_WAIT_MAX)
+		var full: Dictionary = res["full"]
+		for part: String in parts:
+			if float(full.get(part, 0.0)) < maxf(HUD.note_need(part), HUD.note_show(part)) - STEP * 1.5:
+				wrong.append("не прочитано: %s — %.1f с" % [part, float(full.get(part, 0.0))])
+		if res["turns"] != parts.filter(func(p: String) -> bool: return HUD.note_need(p) > 0.0):
+			wrong.append("порядок: %s" % str(res["turns"]))
+	ok("%s: сообщение длиннее трёх рядов прочитано целиком, частями по порядку" % name, wrong.is_empty(),
+			"частей %s; %s" % [", ".join(counts), " | ".join(wrong)])
+
+
+## Реплику чата поправил хост: в ленте только новые слова, даже если прежние легли двумя частями.
+func _fixed_words() -> void:
+	_screen(TALL, PHONE_SCALE, true)
+	hud.notify("Аня: Привет", Color.WHITE)
+	hud.notify(LONG_HIRE, Color.WHITE)
+	hud.notify("Борис: Мяу", Color.WHITE)
+	var before: int = hud.notes.size()
+	var fixed: bool = hud.replace_note(LONG_HIRE, "Аня: мур-мур")
+	ok("поправили сообщение из нескольких частей — прежних слов в ленте нет, соседние строки целы",
+			fixed and before > 3 and note_texts() == ["Аня: Привет", "Аня: мур-мур", "Борис: Мяу"], "было %d: %s" % [before, str(note_texts())])
+	ok("предложения: сокращение, тире после реплики и слова в кавычках — не граница", HUD.sentences(
+			"Снежок: 8 очк. за смену. «Мяу! Держи.» — сказал он. +3 рыбки! Дальше…") == PackedStringArray(
+			["Снежок: 8 очк. за смену.", "«Мяу! Держи.» — сказал он.", "+3 рыбки!", "Дальше…"]))
 
 
 # ------------------------------------------------------------------ КАК РАНЬШЕ

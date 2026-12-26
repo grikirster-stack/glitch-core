@@ -186,6 +186,16 @@ func _came_back(at: Dictionary) -> void:
 	var line: String = Away.preview()
 	ok("бочка полна — про воду пауза больше не обещает", barrel.buckets() == Balance.BARREL_CAP
 			and not line.contains("вода"), "вёдер %d, «%s»" % [barrel.buckets(), line])
+	# В Адском краю дождя нет: пустая бочка там пустой и останется.
+	var home: String = World.biome
+	barrel.water = 0.0
+	var rainy: bool = Away.preview().contains("вода")
+	World.biome = Biomes.HELL
+	line = Away.preview()
+	World.biome = home
+	barrel.water = float(Balance.BARREL_CAP)
+	ok("пустая бочка: дома вода наберётся, а в Адском краю дождя нет — и пауза его не обещает", rainy and not line.contains("вода"),
+			"дома обещает: %s, в Адском краю: «%s»" % [str(rainy), line])
 
 
 # ---------------------------------------------------- НЕ УХОДИЛ, МАСТЕРСКАЯ

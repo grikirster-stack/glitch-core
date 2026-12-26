@@ -494,7 +494,7 @@ static func preview() -> String:
 		parts.append(Tr.s("созреют плоды"))
 	for c in World.machines:
 		var m = World.machines[c]
-		if m is RainBarrel and is_instance_valid(m) and (m as RainBarrel).sky \
+		if m is RainBarrel and is_instance_valid(m) and (m as RainBarrel).sky and RainBarrel.rate(World.biome) > 0.0 \
 				and (m as RainBarrel).water < float(Balance.BARREL_CAP):
 			parts.append(Tr.s("наберётся вода в бочках"))
 			break
