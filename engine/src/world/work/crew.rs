@@ -473,7 +473,8 @@ impl GameWorld {
         self.hear_place(i, Sound::CatMeow, -8., 1.2);
     }
 
-    /// Имя, которого нет ни у одного работника хозяина.
+    /// Имя, которого нет ни у одного работника хозяина. Имя жителя деревни достаётся последним:
+    /// по Мурграду ходили бы два Уголька, разведчик и грузчик.
     fn free_name(&self, seed: i64) -> i64 {
         let ours = self.places().filter(|(_, place)| place.owner == Some(SELF));
         let working = ours.filter_map(|(_, place)| place.worker);
@@ -482,9 +483,12 @@ impl GameWorld {
             .map(|worker| worker.name)
             .collect();
         let name = |k: i64| (seed + k).rem_euclid(NAMES as i64);
-        let mut free = (0..NAMES as i64).map(name);
-        free.find(|&name| !taken.contains(&(name as u8)))
-            .unwrap_or(name(0))
+        let free: Vec<i64> = (0..NAMES as i64)
+            .map(name)
+            .filter(|&name| !taken.contains(&(name as u8)))
+            .collect();
+        let stranger = free.iter().find(|&&name| !words::is_villager(name));
+        stranger.or(free.first()).copied().unwrap_or(name(0))
     }
 
     /// Сколько работников можно держать: четверых и по одному за каждую звезду прилавка со второй.

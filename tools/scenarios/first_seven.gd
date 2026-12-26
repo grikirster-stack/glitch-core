@@ -147,6 +147,27 @@ func _check_names() -> void:
 		if keeper == "" or not last.contains("стучал") or not last.contains("%s отозвался" % keeper):
 			silent.append("%s: %s" % [file, last])
 	ok("приветствие наших миров говорит, кто отозвался на стук и дал миру имя", silent.is_empty(), " | ".join(PackedStringArray(silent)))
+	_check_names_abroad(Village.KITTENS.values() + ["Снежок", "Ириска"] + Workers.NAMES + Farm.NAMES)
+
+
+## В переводах тёзок тоже нет: по-турецки «Pamuk» звали и Пушка-соседа, и Тучку из семёрки.
+func _check_names_abroad(others: Array) -> void:
+	var same: Array = []
+	for code in Tr.languages():
+		Tr.set_language(code, false)
+		var known: Dictionary = {}
+		for n in others:
+			known[Tr.s(String(n))] = n
+		for npc in Village.NPCS + [Village.NEIGHBOUR_NPC]:
+			# «Canelo, el herrero», «Demirci Sarman»: кличка — одно из слов.
+			for word in Tr.s(String(npc["name"])).replace(",", "").split(" "):
+				known[word] = npc["name"]
+		for n in Lore.NAMES_M + Lore.NAMES_F:
+			if known.has(Tr.s(String(n))):
+				same.append("%s: «%s» — %s и %s" % [code, Tr.s(String(n)), n, known[Tr.s(String(n))]])
+	Tr.set_language(Tr.SOURCE, false)
+	ok("в переводах у семёрки тёзок тоже нет (языков: %d)" % Tr.languages().size(),
+			same.is_empty() and Tr.languages().size() > 5, " | ".join(PackedStringArray(same)))
 
 
 ## Мастерские края: роли, места и тайники — как у лора, собранного от сида края целиком (так было до
