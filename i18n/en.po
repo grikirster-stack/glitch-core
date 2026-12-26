@@ -12404,7 +12404,7 @@ msgstr "Lock removed: the chest is open to everyone"
 
 #: scripts/machines/chest.gd
 msgid "Замок, {soon} · [E] — открыть"
-msgstr "Lock, {soon} · [E] — open"
+msgstr "Locked, {soon} · [E] — open"
 
 #: scripts/machines/chest.gd
 msgid "Замок: угадай три значка · [E] — открыть"
