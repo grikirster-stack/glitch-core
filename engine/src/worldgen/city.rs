@@ -58,6 +58,13 @@ impl Cable {
     pub fn ends(&self) -> (Cell, Cell) {
         (self.pylons[0], self.pylons[self.pylons.len() - 1])
     }
+
+    /// Опоры в воздухе. Их держат мачты, а две крайние — башни лифта (`true`), они последние.
+    pub fn masts(&self) -> impl Iterator<Item = (bool, Cell)> + '_ {
+        let last = self.pylons.len() - 2;
+        let masts = (2..last).map(|i| (false, self.pylons[i]));
+        masts.chain([1, last].map(|i| (true, self.pylons[i])))
+    }
 }
 
 /// Отрезок улицы: первая клетка, направление и сколько клеток впереди.

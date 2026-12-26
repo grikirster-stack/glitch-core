@@ -128,14 +128,36 @@ impl Scene {
             canvas.fill(area, VEIL, (0, 0));
             canvas.label(x + tall / 2, y + tall / 2 - 3, 1, &words, CHOSEN);
         }
+        self.draw_notice(canvas);
+    }
+
+    /// Строка, которая отвечает игроку. Длинная идёт рядами между кнопками и встаёт над плашкой.
+    fn draw_notice(&self, canvas: &mut Canvas) {
+        const WIDE: i32 = 264;
+        const ROW: i32 = 10;
         let (words, left) = &self.notice;
-        if *left > 0. && !words.is_empty() {
-            let (_, top, _) = self.slot(0);
-            let width = text::width(words, 1);
-            let (x, y) = ((FRAME.0 - width) / 2, top - 14);
-            let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
-            canvas.fill(plate, VEIL, (0, 0));
-            canvas.label(x, y, 1, words, LINE);
+        if *left <= 0. || words.is_empty() {
+            return;
+        }
+        let rows = text::rows(words, WIDE);
+        let width = rows
+            .iter()
+            .map(|row| text::width(row, 1))
+            .max()
+            .unwrap_or(0);
+        let tall = rows.len() as i32 * ROW;
+        let plate = self.plate().filter(|_| rows.len() > 1);
+        let bottom = plate.map_or(self.slot(0).1, |([_, y, ..], _)| y);
+        let (x, y) = ((FRAME.0 - width) / 2, bottom - 4 - tall);
+        let plate = [x - 4, y - 3, width + 7, tall + 3].map(|side| side as f32);
+        canvas.fill(
+            Rect::new(plate[0], plate[1], plate[2], plate[3]),
+            VEIL,
+            (0, 0),
+        );
+        for (i, row) in (0..).zip(&rows) {
+            let x = (FRAME.0 - text::width(row, 1)) / 2;
+            canvas.label(x, y + i * ROW, 1, row, LINE);
         }
     }
 

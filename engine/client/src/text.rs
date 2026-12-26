@@ -9,6 +9,21 @@ pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
 }
 
+/// Слова рядами не шире `wide` точек.
+pub(crate) fn rows(text: &str, wide: i32) -> Vec<String> {
+    let mut rows: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match rows.last_mut() {
+            Some(row) if width(row, 1) + PITCH + width(word, 1) <= wide => {
+                row.push(' ');
+                row.push_str(word);
+            }
+            _ => rows.push(word.to_owned()),
+        }
+    }
+    rows
+}
+
 impl Canvas<'_> {
     /// Рисунок по битам: `rows` — строки сверху вниз, по `w` клеток, клетка — `n` точек.
     pub fn symbol(&mut self, x: i32, y: i32, n: i32, rows: &[u8], w: i32, color: u32) {
@@ -100,8 +115,28 @@ fn glyph(ch: char) -> [u8; 7] {
         '«' => [0, 5, 10, 20, 10, 5, 0],
         '»' => [0, 20, 10, 5, 10, 20, 0],
         '→' => [0, 4, 2, 31, 2, 4, 0],
+        '←' => [0, 4, 8, 31, 8, 4, 0],
+        '↑' => [4, 14, 21, 4, 4, 4, 0],
+        '↓' => [0, 4, 4, 4, 21, 14, 4],
         '(' => [2, 4, 8, 8, 8, 4, 2],
         ')' => [8, 4, 2, 2, 2, 4, 8],
         _ => [0; 7],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_words_go_in_rows() {
+        let words = "Горнолыжный курорт — в 44 шагах: склон, трамплин и канатка";
+        let lines = rows(words, 264);
+        assert_eq!(lines.join(" "), words);
+        assert!(lines.len() > 1);
+        assert!(lines.iter().all(|line| width(line, 1) <= 264));
+        assert_eq!(rows("Да нет", 6 * PITCH), ["Да нет"]);
+        assert_eq!(rows("Да нет", 6 * PITCH - 1), ["Да", "нет"]);
+        assert!(rows("", 264).is_empty());
     }
 }

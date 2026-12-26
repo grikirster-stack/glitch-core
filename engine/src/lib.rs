@@ -53,6 +53,7 @@ pub mod machines;
 pub mod pixels;
 pub mod shadow;
 pub mod sky;
+pub mod street;
 pub mod view;
 
 // Миры и профиль из версии на Godot.

@@ -5,6 +5,7 @@ mod bag;
 mod hud;
 mod light;
 mod paint;
+mod street;
 mod words;
 
 use crate::{Action, HEIGHT, PHONE, TAP, WIDTH};
@@ -17,7 +18,6 @@ use mur_glitch_core::{
     drops,
     fog::Fog,
     hero::{self, Keys},
-    houses::Facade,
     math::Vec2,
     paws::{self, Hands, REACH},
     sky::Sky,
@@ -31,6 +31,7 @@ use std::rc::Rc;
 
 use light::{Light, Material};
 pub(crate) use paint::Gallery;
+use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
 const EDGE: (i32, i32) = (
@@ -87,8 +88,9 @@ pub(crate) struct Scene {
     sketch: Canvas,
     /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
     seams: Vec<(usize, Material)>,
-    /// Дома деревни и города и их левые нижние углы.
-    houses: Vec<(Vec2, Facade)>,
+    /// То, что стоит за клетками.
+    behind: Canvas,
+    sights: Sights,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     fog: Fog,
@@ -110,7 +112,7 @@ impl Scene {
             view.pave(city.span);
         }
         let sky = Sky::new(land.biome, FRAME, &world.clock);
-        let houses = gallery.facades(land);
+        let sights = Sights::new(&gallery, land);
         let mut scene = Self {
             gallery,
             touched: false,
@@ -130,7 +132,8 @@ impl Scene {
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
             seams: Vec::new(),
-            houses,
+            behind: Canvas::default(),
+            sights,
             crosses: Canvas::default(),
             fog: Fog::default(),
             sky,
@@ -317,6 +320,12 @@ impl Scene {
         self.notice = (text.to_owned(), SECONDS);
     }
 
+    /// Длинная строка: висит, пока её не прочтут.
+    fn tell(&mut self, text: &str) {
+        self.say(text);
+        self.notice.1 += text.chars().count() as f64 * 0.05;
+    }
+
     /// Что клавиши, мышь и пальцы значат для котика.
     fn read_input(&mut self, held: impl Fn(Action) -> bool, press: Press) -> Input {
         let keys = Keys {
@@ -371,8 +380,16 @@ impl Scene {
         if self.world.vista {
             self.say("С макушки видно далеко — карта открылась!");
         }
+        let hero = self.world.hero.position;
+        self.sights.step(hero, STEP);
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
+        // Таблички ждут, пока прочтут прошлую строку.
+        if self.notice.1 <= 0. {
+            if let Some(words) = self.sights.read(hero) {
+                self.tell(&words);
+            }
+        }
         if let Some(words) = self.news() {
             self.say(&words);
         }
