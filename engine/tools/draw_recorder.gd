@@ -191,8 +191,9 @@ func draw_set_transform(position: Vector2, rotation := 0.0, scale := Vector2.ONE
 	_zoom = scale
 
 
+## Отражённый прямоугольник остаётся прямоугольником: от левого верхнего угла, без минусов.
 func _moved(rect: Rect2) -> Rect2:
-	return Rect2(_origin + rect.position * _zoom, rect.size * _zoom)
+	return Rect2(_origin + rect.position * _zoom, rect.size * _zoom).abs()
 
 
 ## Рисунок в мировых координатах: у записи нет своего места в сцене.

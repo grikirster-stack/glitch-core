@@ -1,0 +1,636 @@
+//! Ночь в мире: выпускает теней, которых прислал директор, водит их и считает удары.
+//! scripts/autoload/threat.gd и то, что котик и маяки делают с тенями.
+
+use super::{
+    clock::STEP,
+    phantom::{Glimpse, Others, Phantom, RING},
+    power::{flame, Work, MAGENTA},
+    Building, GameWorld, Input,
+};
+use crate::{
+    beams::{Device, BLUE, RED},
+    body::{cell_of, center},
+    catalog::{
+        balance::{
+            BLACK_BOX_CHANCE, BURROWER_DROP_IRON, CLAW_CD, CLAW_DMG, GRATE_BREAK_TIME, GRATE_HP,
+            GRATE_REACH_PX, LENS_LURE_BONUS_PX, LENS_MUL, LENS_RANGE_TILES, PHAROS_BLUE_SLOW,
+            PHAROS_BLUE_STUN, PHAROS_LURE_PX, PHAROS_RANGE_TILES, PHAROS_RED_DAMAGE,
+            PHAROS_RED_PERIOD, SHADE_DROP_COAL, SWARM_DROP_COPPER, TURRET_PRIORITY,
+            TURRET_SCAN_PERIOD,
+        },
+        Item, Machine as Kind, Tile,
+    },
+    godot::Variant,
+    inventory::Stack,
+    math::Vec2,
+    night::{self, Body, Event, Ground, Night, Shadow, Tonight},
+    paws::REACH,
+    rng::Rng,
+    worldgen::Cell,
+};
+use alloc::vec::Vec;
+
+/// Дальше стольких клеток от лагеря топливо тени не чуют.
+const FUEL_REACH: i32 = 24;
+/// Ближе стольких пикселей к курсору котик достаёт тень когтями.
+const SLASH: f64 = 20.0;
+/// Импульс: радиус, оглушение, урон и секунды до следующего.
+const PULSE_RADIUS: f64 = 130.0;
+const PULSE_STUN: f64 = 3.0;
+const PULSE_DAMAGE: f64 = 10.0;
+const PULSE_PERIOD: f64 = 8.0;
+/// Рыбка за тень — герою не дальше стольких пикселей от точки удара.
+const CREDIT: f64 = 40.0;
+/// Решётки копатели грызут раз в столько секунд.
+const GNAW_PERIOD: f64 = 0.25;
+
+/// Что случилось на этом шаге с тенями и постройками. По этим событиям клиент пускает пар,
+/// искры и звук.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Omen {
+    /// Из вентиляции пошёл пар: скоро отсюда выйдет тень.
+    Steam {
+        cell: Cell,
+        kind: Shadow,
+    },
+    Arrived {
+        kind: Shadow,
+        at: Vec2,
+    },
+    /// Застрявшая вышла в другом месте.
+    Reborn {
+        kind: Shadow,
+        at: Vec2,
+    },
+    /// Двойник замер под взглядом.
+    Whisper {
+        at: Vec2,
+    },
+    Buzz {
+        at: Vec2,
+        pitch: f64,
+    },
+    /// Котика ударили.
+    Bite {
+        kind: Shadow,
+        at: Vec2,
+    },
+    /// Котик взмахнул когтями или дал импульс.
+    Slash {
+        at: Vec2,
+    },
+    Pulse {
+        at: Vec2,
+    },
+    /// Копатель вырыл клетку или прогрыз решётку.
+    Dug {
+        cell: Cell,
+        tile: Tile,
+    },
+    /// Постройку сломали или разобрали.
+    Wrecked {
+        cell: Cell,
+        kind: Kind,
+    },
+    /// Гудит сирена.
+    Blare {
+        at: Vec2,
+    },
+    /// Красный маяк попал в тень, синий её заморозил.
+    Zap {
+        from: Vec2,
+        to: Vec2,
+    },
+    Frost {
+        cell: Cell,
+    },
+    /// Тень рассеялась. `credit` — заслуга котика.
+    Dispelled {
+        kind: Shadow,
+        at: Vec2,
+        credit: bool,
+    },
+}
+
+/// Память ночи, которой нет у директора.
+pub(super) struct Threat {
+    /// Шаги теней. По ним стареет то, что они запомнили.
+    pub steps: u64,
+    /// Свет у героя, один на всех теней.
+    pub hero_light: Glimpse,
+    /// Случай теней. Он свой, чтобы добыча и растения от ночи не зависели.
+    pub dice: Rng,
+    /// Сколько теней вышло за игру.
+    pub spawned: i64,
+    /// Постройки, снятые на этом шаге. Тени забывают о них в конце хода.
+    pub gone: Vec<Cell>,
+}
+
+impl Threat {
+    pub fn new(seed: i64) -> Self {
+        Self {
+            steps: 0,
+            hero_light: Glimpse::default(),
+            dice: Rng::new(seed),
+            spawned: 0,
+            gone: Vec::new(),
+        }
+    }
+}
+
+/// Тень под этим номером и все остальные.
+fn apart(pack: &mut [Phantom], i: usize) -> (&mut Phantom, Others<'_>) {
+    let (before, rest) = pack.split_at_mut(i);
+    let (phantom, after) = rest.split_first_mut().expect("тень на месте");
+    (phantom, [before, after])
+}
+
+impl GameWorld {
+    /// Ход теней: в кадре Godot это физика, она идёт сразу после котика и вещей.
+    pub(super) fn move_phantoms(&mut self) {
+        self.threat.steps += 1;
+        let mut pack = core::mem::take(&mut self.phantoms);
+        for i in 0..pack.len() {
+            let (phantom, mut others) = apart(&mut pack, i);
+            if phantom.alive {
+                phantom.step(self, &mut others);
+            }
+        }
+        self.fire_red(&mut pack);
+        pack.retain(|phantom| phantom.alive);
+        self.phantoms = pack;
+        self.forget_gone();
+    }
+
+    /// Рассказать теням, каких построек больше нет.
+    fn forget_gone(&mut self) {
+        let gone = core::mem::take(&mut self.threat.gone);
+        if !gone.is_empty() {
+            for phantom in &mut self.phantoms {
+                phantom.forget(&gone);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ НОЧЬ
+
+    /// Шаг директора: кто выходит, кому пора отойти.
+    pub(super) fn watch_night(&mut self) {
+        self.forget_gone();
+        let dark = self.clock.is_night();
+        if !dark && self.night.is_idle() {
+            return;
+        }
+        let mut pack = core::mem::take(&mut self.phantoms);
+        if dark {
+            for phantom in &mut pack {
+                phantom.gap = phantom.touch_gap(self);
+            }
+        }
+        let bodies: Vec<Body> = pack.iter().map(Phantom::body).collect();
+        let base: Vec<Vec2> = self.base_cells().map(|c| center((c.x, c.y))).collect();
+        let was_active = self.night.active;
+        let mut events = Vec::new();
+        let scene = night::Scene {
+            tonight: self.tonight(),
+            dark,
+            scripted: false,
+            danger: if self.is_workshop() { 0.0 } else { 1.0 },
+            heroes: &[night::Hero {
+                at: self.hero.position,
+                chased: pack.len(),
+            }],
+            home: self.spawn,
+            bodies: &bodies,
+            base: &base,
+        };
+        let sealed: Vec<Cell> = self.grates.iter().map(|&(cell, _)| cell).collect();
+        let mut ground = Ground {
+            catalog: &self.catalog,
+            cells: &self.cells,
+            surface: &self.land.surface,
+            vents: &self.land.vents,
+            sealed: &sealed,
+            lights: &self.lights,
+            paths: &mut self.paths,
+        };
+        self.night.step(STEP, &scene, &mut ground, &mut events);
+        if self.night.active && !was_active {
+            self.count("wave", 1);
+        }
+        for event in events {
+            self.obey(event, &mut pack, dark);
+        }
+        self.phantoms = pack;
+    }
+
+    fn obey(&mut self, event: Event, pack: &mut Vec<Phantom>, dark: bool) {
+        match event {
+            Event::Warning { cell, kind } => self.omens.push(Omen::Steam { cell, kind }),
+            Event::Arrival {
+                kind,
+                at,
+                pack: number,
+                seek,
+            } => {
+                let mut phantom = Phantom::new(kind, at, number, &mut self.threat.dice);
+                if let Some(seconds) = seek {
+                    phantom.call(seconds, self.hero.position, true);
+                }
+                if dark {
+                    phantom.gap = phantom.touch_gap(self);
+                }
+                pack.push(phantom);
+                self.threat.spawned += 1;
+                self.omens.push(Omen::Arrived { kind, at });
+            }
+            Event::Retreat { seconds } => {
+                let Cell { x, y } = self.land.camp;
+                for phantom in pack {
+                    phantom.retreat(seconds, center((x, y)));
+                }
+            }
+            Event::Breath { rest, pause } => {
+                for i in 0..pack.len() {
+                    let (phantom, mut others) = apart(pack, i);
+                    if phantom.gap <= RING {
+                        phantom.exhale_together(self, &mut others, rest, pause);
+                    }
+                }
+            }
+        }
+    }
+
+    /// От чего зависит трудность ночи. Сигнал релея и главы придут со своими системами.
+    fn tonight(&self) -> Tonight {
+        let game = self.rest.get("game");
+        let burning = (0..self.buildings.len()).filter(|&i| self.burns(i));
+        let stores = self
+            .buildings
+            .iter()
+            .filter(|b| b.kind == Kind::Accumulator);
+        Tonight {
+            day: self.clock.day as i32,
+            signal_sent: game.is_some_and(|game| game.flag("signal_sent", false)),
+            players: 1,
+            burning: burning.count() as i32,
+            // В игре маяки ночь не утяжеляют: у них нет `lit()`, которого ждёт `Threat`.
+            lit_pharos: 0,
+            accumulators: stores.count() as i32,
+            fuel: self.has_fuel(),
+            ..Tonight::default()
+        }
+    }
+
+    /// Горит ли горелка под этим номером.
+    fn burns(&self, i: usize) -> bool {
+        let device = &self.beams.placed()[i].device;
+        let stopped = matches!(device, Device::Burner { stopped: true, .. });
+        let work = &self.buildings[i].work;
+        !stopped && matches!(work, Work::Burner(burner) if burner.flame() != 0)
+    }
+
+    /// Лежит ли у лагеря топливо, которое положил игрок. Сундук самого лагеря не в счёт.
+    fn has_fuel(&self) -> bool {
+        let camp = self.land.camp;
+        let near = |cell: Cell| {
+            (cell.x - camp.x).abs() <= FUEL_REACH && (cell.y - camp.y).abs() <= FUEL_REACH
+        };
+        let burns = |stack: &Stack| !stack.is_empty() && flame(stack.item) != 0;
+        self.buildings.iter().any(|building| {
+            let stored = match (&building.work, &building.chest) {
+                (Work::Burner(burner), _) => burner.units() > 0,
+                (_, Some(chest)) if building.kind == Kind::Chest => {
+                    !building.permanent && chest.slots.iter().any(burns)
+                }
+                _ => false,
+            };
+            stored && near(building.cell)
+        })
+    }
+
+    /// Где тени, вставшей без дороги, выйти заново.
+    pub(super) fn rebirth_cell(
+        &mut self,
+        phantom: &Phantom,
+        anchor: Vec2,
+        avoid: Option<Cell>,
+    ) -> Option<Cell> {
+        let sealed: Vec<Cell> = self.grates.iter().map(|&(cell, _)| cell).collect();
+        let mut ground = Ground {
+            catalog: &self.catalog,
+            cells: &self.cells,
+            surface: &self.land.surface,
+            vents: &self.land.vents,
+            sealed: &sealed,
+            lights: &self.lights,
+            paths: &mut self.paths,
+        };
+        self.night
+            .rebirth_cell(&mut ground, phantom.position, anchor, avoid)
+    }
+
+    /// Ночь из файла: директор и счёт вышедших теней.
+    pub(super) fn restore_night(&mut self) {
+        let saved = self.rest.get("threat").unwrap_or(&Variant::Nil);
+        let seed = self.land.seed ^ self.clock.seconds.to_bits() as i64;
+        self.night = Night::read(saved, seed);
+        self.threat.spawned = saved.int("spawned_total", 0);
+    }
+
+    /// Раздел ночи для файла. Вернувшиеся в состав тени выйдут и посчитаются заново. Налёт на базу
+    /// проходит через файл нетронутым.
+    pub(super) fn save_night(&self, mut file: Variant) -> Variant {
+        let alive = self.phantoms.iter();
+        self.night
+            .save(&mut file, alive.map(|phantom| (phantom.kind, phantom.pack)));
+        let spawned = self.threat.spawned - self.phantoms.len() as i64;
+        file.set("spawned_total", spawned.max(0));
+        file
+    }
+
+    // ------------------------------------------------------------------ ПОСТРОЙКИ
+
+    /// Копатели грызут решётки, до которых достают. Сломанная открывает вентиляцию.
+    pub(super) fn gnaw_grates(&mut self) {
+        if self.grates.is_empty() {
+            self.gnawed = 0.0;
+            return;
+        }
+        self.gnawed += STEP;
+        if self.gnawed < GNAW_PERIOD {
+            return;
+        }
+        let bite = GRATE_HP / GRATE_BREAK_TIME * core::mem::take(&mut self.gnawed);
+        let mut broken = Vec::new();
+        for (cell, hp) in &mut self.grates {
+            let at = center((cell.x, cell.y));
+            let mut diggers = self.phantoms.iter().filter(|p| p.kind == Shadow::Burrower);
+            if diggers.any(|p| square(at - p.position) <= GRATE_REACH_PX * GRATE_REACH_PX) {
+                *hp -= bite;
+                if *hp <= 0.0 {
+                    broken.push(*cell);
+                }
+            }
+        }
+        for cell in broken {
+            self.set_tile(cell.x, cell.y, Tile::AIR.0);
+            let tile = Tile::VENT_GRATE;
+            self.omens.push(Omen::Dug { cell, tile });
+        }
+    }
+
+    /// Во сколько раз медленнее идёт тень в этой точке: рядом с синим маяком холодно.
+    pub(super) fn chill_at(&self, at: Vec2) -> f64 {
+        let (x, y) = cell_of(at);
+        let cold = |building: &Building| match &building.work {
+            Work::Pharos(pharos) if pharos.color == BLUE => {
+                let Cell { x: left, y: top } = building.cell;
+                (x - left).abs().max((y - top).abs()) <= pharos.frost_radius()
+            }
+            _ => false,
+        };
+        if self.buildings.iter().any(cold) {
+            PHAROS_BLUE_SLOW
+        } else {
+            1.0
+        }
+    }
+
+    /// Ближний пурпурный маяк, который слышит тень.
+    pub(super) fn lure_at(&self, at: Vec2) -> Option<Cell> {
+        let mut best = None;
+        for building in &self.buildings {
+            let Work::Pharos(pharos) = &building.work else {
+                continue;
+            };
+            if pharos.color != MAGENTA {
+                continue;
+            }
+            let lens = if pharos.lens { LENS_LURE_BONUS_PX } else { 0.0 };
+            let gap = at.distance_to(center((building.cell.x, building.cell.y)));
+            let closer = best
+                .is_none_or(|(near, since, _)| gap < near || gap == near && pharos.since < since);
+            if gap < PHAROS_LURE_PX + lens && closer {
+                best = Some((gap, pharos.since, building.cell));
+            }
+        }
+        best.map(|(.., cell)| cell)
+    }
+
+    /// Ближняя горящая горелка или пурпурный маяк.
+    pub(super) fn prey_near(&self, at: Vec2, radius: f64) -> Option<Cell> {
+        let mut best = (radius, None);
+        for (i, building) in self.buildings.iter().enumerate() {
+            let lure = matches!(&building.work, Work::Pharos(pharos) if pharos.color == MAGENTA);
+            let gap = at.distance_to(center((building.cell.x, building.cell.y)));
+            if gap < best.0 && (lure || self.burns(i)) {
+                best = (gap, Some(building.cell));
+            }
+        }
+        best.1
+    }
+
+    pub(super) fn is_burning(&self, cell: Cell) -> bool {
+        self.building_at(cell).is_some_and(|i| self.burns(i))
+    }
+
+    /// Тень погасила горелку и съела единицу топлива.
+    pub(super) fn snuff(&mut self, cell: Cell) {
+        if let Some(i) = self.building_at(cell) {
+            if let Work::Burner(burner) = &mut self.buildings[i].work {
+                burner.snuff();
+            }
+        }
+    }
+
+    /// Тень ударила постройку. Сломается ли от неё и предмет, решает случай.
+    pub(super) fn maul(&mut self, cell: Cell, damage: f64) {
+        let Some(i) = self.building_at(cell) else {
+            return;
+        };
+        if self.wound(i, damage) {
+            let luck = self.rng.randf().into();
+            self.wreck(i, luck);
+        }
+    }
+
+    /// Красные маяки жгут тех, кого видят. Стреляют после хода теней.
+    fn fire_red(&mut self, pack: &mut [Phantom]) {
+        for i in 0..self.buildings.len() {
+            let cell = self.buildings[i].cell;
+            let Work::Pharos(pharos) = &mut self.buildings[i].work else {
+                continue;
+            };
+            if pharos.color != RED || !pharos.takes_aim() {
+                continue;
+            }
+            let (tiles, power) = if pharos.lens {
+                (LENS_RANGE_TILES, LENS_MUL)
+            } else {
+                (PHAROS_RANGE_TILES, 1.0)
+            };
+            let target = self.choose_target(pack, cell, tiles * 16.0);
+            let Work::Pharos(pharos) = &mut self.buildings[i].work else {
+                continue;
+            };
+            let Some(target) = target else {
+                pharos.scan = TURRET_SCAN_PERIOD;
+                continue;
+            };
+            pharos.aim = PHAROS_RED_PERIOD;
+            pharos.shots += 1;
+            let from = center((cell.x, cell.y));
+            self.omens.push(Omen::Zap {
+                from: from.offset(0.0, -6.0),
+                to: pack[target].position,
+            });
+            self.hurt_phantom(&mut pack[target], PHAROS_RED_DAMAGE * power, from);
+        }
+    }
+
+    /// Кого бьёт маяк: сначала опасных для базы, из них — ближнего, и только кого видно.
+    fn choose_target(&self, pack: &[Phantom], from: Cell, reach: f64) -> Option<usize> {
+        let at = center((from.x, from.y));
+        let mut best: Option<(usize, f64, usize)> = None;
+        for (i, phantom) in pack.iter().enumerate().filter(|(_, p)| p.alive) {
+            let gap = square(phantom.position - at);
+            let kind = phantom.kind.id();
+            let rank = TURRET_PRIORITY.iter().position(|&other| other == kind);
+            let rank = rank.unwrap_or(TURRET_PRIORITY.len());
+            let better =
+                best.is_none_or(|(other, near, _)| rank < other || rank == other && gap < near);
+            let place = cell_of(phantom.position);
+            let near = gap <= reach * reach;
+            if near && better && self.in_sight((from.x, from.y), place) {
+                best = Some((rank, gap, i));
+            }
+        }
+        best.map(|(.., i)| i)
+    }
+
+    /// Синий маяк раз в несколько секунд замораживает теней вокруг.
+    pub(super) fn freeze(&mut self, cell: Cell, radius: i32) {
+        for phantom in &mut self.phantoms {
+            let (x, y) = cell_of(phantom.position);
+            if (x - cell.x).abs().max((y - cell.y).abs()) <= radius {
+                phantom.daze(PHAROS_BLUE_STUN);
+                self.omens.push(Omen::Frost {
+                    cell: Cell { x, y },
+                });
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ КОТИК
+
+    /// Удар когтями по тени под курсором. `true` — нажатие занято ударом, копать им не выйдет.
+    pub(super) fn slash(&mut self, input: Input) -> bool {
+        let at = input.hands.at;
+        let near = at.distance_to(self.hero.position) <= REACH;
+        if !input.hands.dig || !near || self.hero.is_dead() {
+            return false;
+        }
+        let mut pack = core::mem::take(&mut self.phantoms);
+        let foe = pack
+            .iter_mut()
+            .find(|phantom| phantom.position.distance_to(at) < SLASH);
+        let busy = foe.is_some();
+        if let Some(foe) = foe.filter(|_| self.hero.claws <= 0.0) {
+            self.hero.claws = CLAW_CD;
+            self.omens.push(Omen::Slash { at });
+            self.hurt_phantom(foe, CLAW_DMG, self.hero.position);
+        }
+        self.phantoms = pack;
+        busy
+    }
+
+    /// Насколько заряжен импульс: 1 — готов.
+    pub fn charge(&self) -> f64 {
+        1.0 - self.hero.pulse / (PULSE_PERIOD * self.traits.pulse)
+    }
+
+    /// Импульс оглушает и чуть ранит всех теней рядом.
+    pub(super) fn pulse(&mut self) {
+        if self.hero.is_dead() || self.hero.pulse > 0.0 {
+            return;
+        }
+        self.hero.pulse = PULSE_PERIOD * self.traits.pulse;
+        let at = self.hero.position;
+        self.omens.push(Omen::Pulse { at });
+        let mut pack = core::mem::take(&mut self.phantoms);
+        for phantom in &mut pack {
+            if phantom.position.distance_to(at) < PULSE_RADIUS {
+                phantom.daze(PULSE_STUN);
+                self.hurt_phantom(phantom, PULSE_DAMAGE, at);
+            }
+        }
+        self.phantoms = pack;
+    }
+
+    /// Позвать тень: из этой клетки пойдёт пар, а потом она выйдет.
+    pub fn beckon(&mut self, cell: Cell, kind: Shadow) {
+        let mut events = Vec::new();
+        self.night.warn(cell, kind, &mut events);
+        self.omens.push(Omen::Steam { cell, kind });
+    }
+
+    /// Начать случай теней заново: сверка с игрой ведёт его с того же места.
+    pub fn roll_shadows(&mut self, seed: i64) {
+        self.threat.dice = Rng::new(seed);
+    }
+
+    /// Состояние случая теней.
+    pub fn shadow_rolls(&self) -> i64 {
+        self.threat.dice.state()
+    }
+
+    /// Напугать теней вокруг точки: сирена, взрыв.
+    pub fn scare(&mut self, at: Vec2, radius: f64, seconds: f64) {
+        for phantom in &mut self.phantoms {
+            if square(phantom.position - at) <= radius * radius {
+                phantom.scare(seconds, at);
+            }
+        }
+    }
+
+    /// Удар по тени из точки `from`. Рассеявшаяся роняет добычу и, если повезёт, шкатулку.
+    fn hurt_phantom(&mut self, phantom: &mut Phantom, damage: f64, from: Vec2) {
+        if !phantom.hurt(damage, from) {
+            return;
+        }
+        let (kind, at) = (phantom.kind, phantom.position);
+        self.count("stats_kills", 1);
+        let credit = self.hero.position.distance_to(from) < CREDIT;
+        self.omens.push(Omen::Dispelled { kind, at, credit });
+        let loot = match kind {
+            Shadow::Shade => Some((Item::COAL, SHADE_DROP_COAL)),
+            Shadow::Swarm => Some((Item::COPPER_ORE, SWARM_DROP_COPPER)),
+            Shadow::Burrower => Some((Item::IRON_ORE, BURROWER_DROP_IRON)),
+            Shadow::Echo | Shadow::Doppel => None,
+        };
+        if let Some((item, count)) = loot {
+            self.drops.toss(Stack::new(item, count as u32), at);
+        }
+        let chance = match kind {
+            Shadow::Doppel => 1.0,
+            // Стая делит шанс на всех, иначе она была бы самой щедрой.
+            _ => BLACK_BOX_CHANCE / f64::from(kind.spec().pack.unwrap_or(1).max(1)),
+        };
+        if self.threat.dice.chance(chance) {
+            self.drops.toss(Stack::new(Item::BLACK_BOX, 1), at);
+        }
+    }
+
+    /// Прибавить к счётчику из раздела игры, у которого в ядре нет своего поля.
+    fn count(&mut self, key: &str, more: i64) {
+        let game = self.rest.get("game");
+        let now = game.map_or(0, |game| game.int(key, 0));
+        self.set_game(key, (now + more).into());
+    }
+}
+
+/// distance_squared_to: квадрат расстояния в f32.
+fn square(Vec2 { x, y }: Vec2) -> f64 {
+    f64::from(x * x + y * y)
+}

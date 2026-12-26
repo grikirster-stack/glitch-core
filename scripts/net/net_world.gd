@@ -637,6 +637,8 @@ func _enter(d: Dictionary, bytes: int) -> void:
 	if d.get("mission") is Dictionary:   # ADR-004: глава кампании — марионеткой
 		Campaign.net_apply(d["mission"])
 		if Game.first_flight() and is_instance_valid(Game.player):
+			# Кадр главы бывает раньше снимка: станции тогда считались по своему миру, а не по миру хоста.
+			Game.mission._map_positions()
 			Game.player.global_position = World.spawn_point
 	is_joined = true
 	# От Net.join() (Net._join_t0): рукопожатие, мир по сиду (main.gd строит его в

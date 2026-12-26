@@ -214,8 +214,9 @@ impl Space<'_> {
                 stepped = true;
             } else {
                 moved.hit_x = true;
+                // Встаём ровно туда, где проверили: сумма, посчитанная заново, заходила в стенку.
                 let (free, _) = bisect(1., |k| blocked(p.offset(motion.x() * k, 0.)));
-                p.x = (p.x() + motion.x() * free) as f32;
+                p = p.offset(motion.x() * free, 0.);
             }
         }
         if motion.y != 0. {
@@ -226,14 +227,14 @@ impl Space<'_> {
                 moved.hit_y = true;
                 moved.on_ground = motion.y > 0.;
                 let (free, _) = bisect(1., |k| blocked(p.offset(0., motion.y() * k)));
-                p.y = (p.y() + motion.y() * free) as f32;
+                p = p.offset(0., motion.y() * free);
             }
         }
         if grounded && !moved.on_ground && !stepped && motion.y >= 0. {
             let snap = SLOPE_STEP.max(motion.x().abs() + 2.);
             if blocked(p.offset(0., snap)) {
                 let (free, _) = bisect(snap, |down| blocked(p.offset(0., down)));
-                p.y = (p.y() + free) as f32;
+                p = p.offset(0., free);
                 moved.hit_y = true;
                 moved.on_ground = true;
             }

@@ -236,13 +236,18 @@ func run_client(i: int) -> void:
 			"мышка %s, зелий %d" % [player.is_mouse(), player.inv.count_of(IDs.I.MOUSE_POTION)])
 	ok("c%d: ему сказано, что он мышка" % i, await wait_until(func() -> bool: return note_has("Ты мышка"), WAIT), _notes())
 	var epoch0: int = player.net_epoch
-	var x0: float = player.global_position.x
-	hold(KEY_A)
-	await wait(0.9)
-	release(KEY_A)
-	await wait(0.5)
-	ok("c%d: мышка бежит, хост её не вернул" % i, absf(player.global_position.x - x0) > 60.0 and player.net_epoch == epoch0
-			and player.is_mouse(), "сдвиг %.0f px" % (player.global_position.x - x0))
+	var ran: float = 0.0
+	for key: int in [KEY_A, KEY_D]:   # слева бывает бугор вплотную (сид 7) — тогда направо
+		var x0: float = player.global_position.x
+		hold(key)
+		await wait(0.9)
+		release(key)
+		await wait(0.5)
+		ran = maxf(ran, absf(player.global_position.x - x0))
+		if ran > 60.0:
+			break
+	ok("c%d: мышка бежит, хост её не вернул" % i, ran > 60.0 and player.net_epoch == epoch0 and player.is_mouse(),
+			"сдвиг %.0f px" % ran)
 	await barrier("drunk", -1, LONG)
 
 	# --- 4. Хост — мышка: видно по его марионетке.

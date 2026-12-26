@@ -3,6 +3,7 @@
 
 mod exit;
 mod plan;
+mod record;
 
 pub use exit::Ground;
 pub use plan::{budget, crowd_limit, interval, is_quiet, Shadow, Tonight};
@@ -26,6 +27,9 @@ const REST: f64 = 20.;
 const PAUSE: f64 = 6.;
 /// Сколько секунд тень идёт сквозь свет в тихую ночь. В обычную — до конца волны.
 const QUIET_SEEK: f64 = 90.;
+/// Застрявшая тень выходит заново. Столько раз за ночь — тени одного вида и все вместе.
+const REBIRTHS: u32 = 3;
+const REBIRTHS_ALL: u32 = 9;
 
 /// Герой, за которым могут охотиться.
 #[derive(Clone, Copy, Debug)]
@@ -66,6 +70,8 @@ pub struct Scene<'a> {
     /// Точка возрождения у лагеря. От неё считают, если героев нет.
     pub home: Vec2,
     pub bodies: &'a [Body],
+    /// Постройки базы. Тень, вышедшая вплотную к ним, уже стоит у базы.
+    pub base: &'a [Vec2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,6 +116,10 @@ pub struct Night {
     pub sent: u32,
     /// Сколько секунд подряд у базы кто-то стоит.
     pub crowded: f64,
+    /// Длина последнего отзыва. 0 — этой ночью волну ещё не отзывали.
+    recalled: f64,
+    /// Сколько теней каждого вида вышло заново.
+    reborn: [u32; Shadow::ALL.len()],
     players: i32,
     resting: bool,
     retreat_due: bool,
@@ -135,6 +145,8 @@ impl Night {
             resting: false,
             retreat_due: false,
             crowded: 0.,
+            recalled: 0.,
+            reborn: [0; Shadow::ALL.len()],
             relay_seen: false,
             packs: 0,
             rng: Rng::new(seed),
@@ -175,6 +187,7 @@ impl Night {
         if !quiet && self.clock % (WAVE * 2.) >= WAVE {
             if !self.resting {
                 events.push(Event::Retreat { seconds: WAVE });
+                self.recalled = WAVE;
                 self.retreat_due = true;
             }
             self.resting = true;
@@ -212,6 +225,32 @@ impl Night {
     /// Состояние генератора случайных чисел.
     pub fn rng_state(&self) -> i64 {
         self.rng.state()
+    }
+
+    /// Днём без дела: никто не выходит и отзывать некого.
+    pub fn is_idle(&self) -> bool {
+        !self.active && self.pending.is_empty() && !self.retreat_due
+    }
+
+    /// Можно ли тени этого вида выйти заново.
+    pub fn can_be_reborn(&self, kind: Shadow) -> bool {
+        self.reborn.iter().sum::<u32>() < REBIRTHS_ALL && self.reborn[kind as usize] < REBIRTHS
+    }
+
+    pub fn note_rebirth(&mut self, kind: Shadow) {
+        self.reborn[kind as usize] += 1;
+    }
+
+    /// Клетка, из которой до `anchor` есть дорога: у вентиляции или в пещере, ближняя к `at`.
+    /// В `avoid` тень уже была, туда — только если больше некуда.
+    pub fn rebirth_cell(
+        &mut self,
+        ground: &mut Ground,
+        at: Vec2,
+        anchor: Vec2,
+        avoid: Option<Cell>,
+    ) -> Option<Cell> {
+        ground.rebirth(&mut self.rng, at, anchor, avoid)
     }
 
     /// Выпустить тень из этой вентиляции. Так же зовёт своих глава кампании.
@@ -252,9 +291,13 @@ impl Night {
         self.clock = 0.;
         self.resting = false;
         self.crowded = 0.;
+        self.recalled = 0.;
+        self.reborn = Default::default();
     }
 
     fn end(&mut self) {
+        self.recalled = 0.;
+        self.reborn = Default::default();
         self.active = false;
         self.roster.clear();
         self.sent = 0;
@@ -389,10 +432,11 @@ impl Night {
                 at.x += self.rng.range(-10., 10.);
                 at.y += self.rng.range(-8., 4.);
             }
-            let gap = scene
-                .heroes
-                .first()
-                .map_or(f64::INFINITY, |hero| distance(at, hero.at));
+            let near = scene.heroes.first().map(|hero| hero.at);
+            let near = near.iter().chain(scene.base);
+            let gap = near
+                .map(|&place| distance(at, place))
+                .fold(f64::INFINITY, f64::min);
             self.bodies.push(Body {
                 kind,
                 pack,

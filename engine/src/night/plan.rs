@@ -27,6 +27,10 @@ impl Shadow {
         PHANTOMS[self as usize].0
     }
 
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.id() == id)
+    }
+
     pub fn spec(self) -> &'static PhantomsRow {
         &PHANTOMS[self as usize].1
     }
