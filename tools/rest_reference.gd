@@ -47,9 +47,13 @@ func _hear(text: String, _color: Color) -> void:
 			_told = i + 1
 
 
-## В комнате ещё лежанки, и проснётся котик тоже в ней: иногда прямо в земле, откуда его достанут.
+## В комнате ещё лежанки и чьи-то могилки, и проснётся котик тоже в ней: иногда прямо в земле, откуда
+## его достанут.
 func _furnish(room: Rect2i, circuit: int) -> void:
 	super(room, circuit)
+	var graves: GDScript = load("res://scripts/world/graves.gd")
+	for i in 8:
+		_world.add_grave(graves.make(_world.cell_to_world(_inside(room)), NICKS[i % 2], i, i + 1, ""))
 	for i in 24:
 		var c := _inside(room)
 		while not _world.is_solid_cell(c + Vector2i.DOWN) and c.y < room.end.y - 1:
@@ -66,7 +70,7 @@ func _call_shades() -> Array:
 	var pack := get_nodes_in_group("phantom").size()
 	if _hero.sleeping and pack < 6:
 		return _beckon(Vector2i(6, 4))
-	if _rng.randi_range(0, 2) > 0 or pack > 3:
+	if _rng.randi_range(0, 1) > 0 or pack > 3:
 		return []
 	return _beckon(Vector2i(16, 8))
 
@@ -77,8 +81,8 @@ func _spare() -> void:
 		return
 	if _rng.randi_range(0, 200) == 0:
 		_hero.fatigue = ([0.3, 25.2, 60.0] if _hero.sleeping else [7.95, 69.95, 89.95, 99.98, 99.98]).pick_random()
-	if _rng.randi_range(0, 200) == 0:
-		_hero.hp = [2.0, 9.0, 30.0, _hero.max_hp() - 1.0, _hero.max_hp()].pick_random()
+	if _rng.randi_range(0, 120) == 0:
+		_hero.hp = [1.0, 2.0, 9.0, 30.0, _hero.max_hp() - 1.0, _hero.max_hp()].pick_random()
 
 
 func _decide() -> void:
@@ -109,6 +113,9 @@ func _mourn() -> void:
 	_hero.test_input["mouse"] = _aim
 	_held[KEY_X] = held or _rng.randi_range(0, 1) == 0
 	_held[KEY_E] = not _held[KEY_X]
+	for i: int in _hero.inv.hotbar_size:
+		if _held[KEY_E] and _hero.inv.slots[i].id == IDs.I.FLOWER:
+			_hero.inv.selected = i
 
 
 func _whole_frame() -> Array:

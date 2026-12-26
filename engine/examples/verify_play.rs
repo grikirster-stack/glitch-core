@@ -93,8 +93,14 @@ pub fn check(system: &str) {
                     }
                     reply => replies += usize::from(reply.is_some()),
                 }
-                if let Some(plight) = world.plight {
-                    *plights.entry(format!("{plight:?}")).or_insert(0) += 1;
+                let plight = world.plight.map(|plight| format!("{plight:?}"));
+                let grave = world.reply.filter(is_about_grave);
+                for told in plight
+                    .into_iter()
+                    .chain(grave.map(|told| format!("{told:?}")))
+                {
+                    let name = told.split('(').next().unwrap();
+                    *plights.entry(name.to_owned()).or_insert(0) += 1;
                 }
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
@@ -145,12 +151,20 @@ pub fn check(system: &str) {
         rooms.len()
     );
     if !plights.is_empty() {
-        println!("Что было с котиком: {plights:?}");
+        println!("Что было с котиком и у могилок: {plights:?}");
     }
     println!(
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
     );
+}
+
+fn is_about_grave(reply: &Reply) -> bool {
+    use Reply::*;
+    matches!(
+        reply,
+        Epitaph(_) | Flowered(_) | Overgrown(_) | Lifted(_) | Settled(_) | Groundless | Distant
+    )
 }
 
 /// Клавиши и мышь, как их записал инструмент. Вещь в лапе, силы и усталость он тоже меняет сам.

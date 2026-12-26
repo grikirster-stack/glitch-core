@@ -92,6 +92,7 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
+	_threat._rng.seed = _rng.randi()   # иначе у каждой съёмки ночь была бы своя
 	_game.time_of_day = _rng.randf()
 	_game.day_number = 1
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
@@ -270,14 +271,14 @@ func _play() -> Array:
 
 
 ## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, и могилку она
-## открывает, как E, — это решает клиент. Броски и нашивки — системы, которых в ядре ещё нет.
+## открывает, как E, — это решает клиент. Броски, нашивки и ящик червя ждут своих систем.
 func _let_go() -> void:
 	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
 	var held: ItemStack = _hero.inv.selected_stack()
 	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
 	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
-	var opens: bool = (pointed != null and not pointed.can_turn) or not _hero.use_target(_aim).is_empty()
-	if opens or not own or held.id in PETALS:
+	var turns: bool = pointed == null or pointed.can_turn and pointed.kind != "RequestBox"
+	if not turns or not own or held.id in PETALS or not _hero.use_target(_aim).is_empty():
 		_buttons[MOUSE_BUTTON_RIGHT] = false
 
 
@@ -324,7 +325,11 @@ func _all_shades() -> Array:
 ## Кадр Godot целиком: сначала физика — котик, вещи и тени, — потом мир. Возвращает вещи, которые
 ## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
+	# Мешок ядро держит отдельно от вещей и двигает после них. В игре порядок — кто раньше выпал.
+	var is_sack := func(e: Node2D) -> bool: return not e.bag.is_empty()
+	var is_thing := func(e: Node2D) -> bool: return e.bag.is_empty()
 	var before: Array = _save._item_nodes()
+	before = before.filter(is_thing) + before.filter(is_sack)
 	var built: Array = _world.machines.values()
 	_hero._physics_process(FRAME)
 	for e: Node2D in before:
@@ -344,9 +349,7 @@ func _whole_frame() -> Array:
 			node.free()
 	var count := current_scene.get_child_count()
 	_frame()
-	# Мешок ядро держит отдельно от вещей, поэтому он первый.
-	var is_sack := func(e: Node2D) -> bool: return not e.bag.is_empty()
-	return fresh.filter(is_sack) + fresh.filter(func(e: Node2D) -> bool: return e.bag.is_empty()) + _fallen(count)
+	return fresh.filter(is_sack) + fresh.filter(is_thing) + _fallen(count)
 
 
 ## Ход теней, а за ними красных маяков: у маяков приоритет физики ниже.
