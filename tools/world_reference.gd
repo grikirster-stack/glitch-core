@@ -40,15 +40,20 @@ func _write_worlds() -> bool:
 	var count := 0
 	# Миллисекунды без отрисовки, света и поиска пути: их Rust в этой сверке не считает.
 	var spent := 0.0
+	var voyage: Node = root.get_node("Game").voyage
 	for seed_value in _seeds():
 		for biome in biomes.ORDER:
 			world.biome = biome
+			# Первая семёрка — из дома (ADR-039). На первом сиде он же и край, на остальных чужой.
+			var home: int = seed_value if count < biomes.ORDER.size() else seed_value + 7
+			voyage.home_seed = home
 			# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
 			var start := Time.get_ticks_usec()
 			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
 			world._finish_generation(rng, start)
 			var stats: Dictionary = world.gen_stats
 			spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
+			file.store_64(home)
 			file.store_64(seed_value)
 			file.store_pascal_string(biome)
 			for y in world.surface:

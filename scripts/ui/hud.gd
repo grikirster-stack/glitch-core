@@ -858,6 +858,9 @@ var _intro_done: bool = false
 var _pharos_seen: int = 0
 const DAY_RECAP = preload("res://scripts/ui/day_recap.gd")
 var day_recap = null
+## Листок письма Первой семёрки (LetterMarks.Paper), px HUD; пусто — листка нет. Закрыл ленту — её строки
+## ждут, пока письмо читают (feed_under_paper).
+var paper_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -952,7 +955,8 @@ func _process(delta: float) -> void:
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	hurt_t = maxf(0.0, hurt_t - delta)
-	_age_notes(delta)
+	if not feed_under_paper():
+		_age_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
 	if not is_visible_in_tree():
 		stat_us += Time.get_ticks_usec() - t0
@@ -1026,7 +1030,7 @@ func notify(text: String, color: Color, icon: int = 0) -> void:
 	text = device_words(text)
 	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text),
 			"show": note_show(text), "on": false, "wait": 0.0})
-	while notes.size() > 6:
+	while notes.size() > NOTES_MAX:
 		notes.remove_at(0)
 	_note_serial += 1
 
@@ -1079,7 +1083,7 @@ func _fill_key() -> void:
 	_key[64] = card_have
 	_key[65] = card_need
 	_key[66] = 1 if card_mark_on else (2 if card_at != Vector2.INF else 0)
-	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0)
+	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0) + (4 if feed_under_paper() else 0)
 	_fill_team_key()   # СЕТЬ (MP-J): [46..61]
 	if player == null:
 		_key[12] = 0
@@ -5624,7 +5628,7 @@ func _layout_blocks() -> Dictionary:
 	# Строки снизу вверх: одно оповещение — целиком (до NOTE_ROWS_FULL строк), остальные —
 	# по строке (_note_lines). Раньше длинные подсказки для детей (каждая седьмая в игре
 	# длиннее 62 знаков) обрывались «…». src — номер оповещения у строки.
-	var room: int = maxi(best_fit, 0)
+	var room: int = clampi(best_fit, 0, NOTE_ROWS_DESK)
 	var max_w: float = minf(n_right - n_left, 620.0)
 	var feed: Dictionary = _note_lines(fb, max_w, room, NOTE_ROWS_FULL)
 	var lines: Array = feed["lines"]
@@ -6722,7 +6726,7 @@ func _draw() -> void:
 	_draw_team(font, w)
 
 	# ---- Уведомления --------------------------------------------------------
-	if _lay.has("notes") and not under_end_screen():
+	if _lay.has("notes") and not under_end_screen() and not feed_under_paper():
 		var nr: Rect2 = _lay["notes"]
 		var lines: Array = _lay["note_lines"]
 		# Телефон, длинное оповещение: мелкий кегль и свой шаг строк (_place_touch_strip).
@@ -7079,16 +7083,21 @@ const NOTE_READ_MAX: float = 7.0
 const NOTE_ROWS_FULL: int = 3
 ## Строк у каждого из остальных оповещений ленты: одна, хвост — «…».
 const NOTE_ROWS_REST: int = 1
+## Строк ленты на ПК, не больше: развёрнутое оповещение и ещё пять. Остальные ждут своей очереди.
+const NOTE_ROWS_DESK: int = 8
+## Сколько оповещений лента помнит вместе с теми, что ждут. Было шесть, а на рассвете их приходит до
+## десяти и после первого терминала края — девять: старые пропадали, не показавшись ни разу, — итог
+## вражды, «кусочек 1 из 3» (проба трёх вечеров подряд, 26.12.2026).
+const NOTES_MAX: int = 12
 ## Короткое оповещение должно побыть в ленте целиком не меньше стольких секунд: заметить строку
 ## и прочесть пару слов. На телефоне в верхней полосе видно развёрнутое оповещение и одно-два
 ## последних: короткие строки посередине пачки — ход цены у заказа почты, «+3 рыбки» и «Запись
 ## легла.» на рассвете — исчезали через пять секунд, не показавшись, а строку прошлого нажатия E
 ## следующее сгоняло через долю секунды (прогон почты харнессом, #908, декабрь 2026).
 const NOTE_SHOW_MIN: float = 1.5
-## Сколько секунд оповещение, которое лента ещё не дала прочесть, ждёт своей строки. Предел — на
-## полную ленту: оповещений в ней шесть, перед последним пять, и каждое развёрнуто не дольше
-## NOTE_READ_MAX. Дольше лента старое не копит.
-const NOTE_WAIT_MAX: float = 35.0
+## Сколько секунд оповещение, которое лента ещё не дала прочесть, ждёт своей строки. Столько хватает
+## последнему из десяти строк рассвета на телефоне. Дольше лента старое не копит.
+const NOTE_WAIT_MAX: float = 50.0
 
 
 ## Сколько секунд оповещению нужно побыть развёрнутым (0 — короткое, читается и строкой).
@@ -7202,6 +7211,11 @@ func _feed_on() -> bool:
 		return false
 	_ensure_layout()
 	return _lay.has("notes")
+
+
+## Лента под листком письма: её не рисуем, и время строк не идёт.
+func feed_under_paper() -> bool:
+	return paper_rect.has_area() and _lay.has("notes") and paper_rect.intersects(_lay["notes"])
 
 
 ## Раскладка пересчитана: у каждого оповещения — в ленте ли оно сейчас, и целиком ли ("on").

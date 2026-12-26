@@ -1,18 +1,20 @@
-//! Мир на экране: котик ходит по нему, вода и лава текут, постройки света работают.
-//! Копка и вёдра пока учебные, мир не сохраняется. Как всё выглядит — в `paint.rs`.
+//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Мир пока
+//! не сохраняется. Как он выглядит — в `paint.rs`, что нарисовано поверх — в `hud.rs`.
+mod hud;
 mod paint;
 
-use crate::{Action, HEIGHT, WIDTH};
+use crate::{Action, HEIGHT, PHONE, WIDTH};
 use mur_glitch_core::{
     art::SIZE,
-    body::Space,
+    body::{cell_of, Space},
     canvas::Canvas,
-    cat::Gait,
-    hero::{self, Hero, Keys, Traits},
+    cat::{Gait, Look},
+    hero::{self, Keys},
     math::Vec2,
-    terrain::{self, tile},
+    paws::{Hands, REACH},
+    terrain,
     view::View,
-    world::{GameWorld, STEP},
+    world::{Building, GameWorld, Input, STEP},
     worldgen::Cell,
 };
 use std::rc::Rc;
@@ -26,29 +28,51 @@ const EDGE: (i32, i32) = (
 );
 /// Скорость, с которой камера догоняет героя (`position_smoothing_speed`).
 const FOLLOW: f64 = 9.;
-const BUCKET: i32 = 8;
 
+/// Что делают палец и левая кнопка мыши. Правая кнопка всегда ставит.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tool {
-    Pick,
-    Bucket,
+    Dig,
+    Build,
+}
+
+/// Мышь или палец на мире.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Press {
+    /// Точка кадра.
+    pub at: (i32, i32),
+    /// Палец или левая кнопка мыши.
+    pub main: bool,
+    /// Правая кнопка мыши.
+    pub second: bool,
 }
 
 pub(crate) struct Scene {
     gallery: Rc<Gallery>,
     world: GameWorld,
+    look: Look,
     view: View,
     gait: Gait,
-    traits: Traits,
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
     tool: Tool,
+    /// Где последний раз видели мышь или палец, точка кадра.
+    pointer: (i32, i32),
+    /// Нажали плашку «Забрать».
+    take: bool,
+    /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
+    notice: (String, f64),
     sketch: Canvas,
 }
 
 impl Scene {
     /// Показывает мир. С клеткой котик переходит к ней, без неё стоит, где стоял.
-    pub fn new(gallery: Rc<Gallery>, world: GameWorld, cell: Option<(i32, i32)>) -> Self {
+    pub fn new(
+        gallery: Rc<Gallery>,
+        world: GameWorld,
+        look: Look,
+        cell: Option<(i32, i32)>,
+    ) -> Self {
         let land = &world.land;
         let mut view = View::new(land.biome, &land.surface, &world.cells);
         if let Some(city) = &land.city {
@@ -57,23 +81,24 @@ impl Scene {
         let mut scene = Self {
             gallery,
             world,
+            look,
             view,
             gait: Gait::default(),
-            traits: Traits {
-                auto_step: cfg!(target_os = "android"),
-                ..Traits::default()
-            },
             camera: (0., 0.),
-            tool: Tool::Pick,
+            tool: Tool::Dig,
+            pointer: (0, 0),
+            take: false,
+            notice: (String::new(), 0.),
             sketch: Canvas::default(),
         };
         if let Some((x, y)) = cell {
             let middle = |cell: i32| f64::from(cell * SIZE + SIZE / 2);
             let near = Vec2::new(middle(x), middle(y));
             let radius = terrain::HEIGHT as i32;
-            let built = |x, y| is_built(&scene.world, x, y);
+            let buildings = &scene.world.buildings;
+            let built = |x, y| buildings.iter().any(|b| b.cell == Cell { x, y });
             let free = scene.space().free_spot(near, hero::SIZE, radius, built);
-            scene.world.hero = Hero::new(free.unwrap_or(scene.world.spawn));
+            scene.world.hero.position = free.unwrap_or(scene.world.spawn);
         }
         scene.camera = scene.aim();
         scene
@@ -100,15 +125,88 @@ impl Scene {
         (self.camera.0.round() as i32, self.camera.1.round() as i32)
     }
 
-    pub fn choose(&mut self, action: Action) {
+    /// Точка мира под точкой кадра.
+    fn under(&self, (x, y): (i32, i32)) -> Vec2 {
+        let (left, top) = self.corner();
+        Vec2::new((left + x).into(), (top + y).into())
+    }
+
+    /// Постройка под указателем, если лапа до неё достаёт.
+    fn pointed(&self) -> Option<&Building> {
+        let at = self.under(self.pointer);
+        let (x, y) = cell_of(at);
+        let i = self.world.building_at(Cell { x, y })?;
+        let near = at.distance_to(self.world.hero.position) <= REACH;
+        near.then(|| &self.world.buildings[i])
+    }
+
+    /// Клавиша или кнопка, которую нажали один раз. `at` — где сейчас мышь.
+    pub fn choose(&mut self, action: Action, at: (i32, i32)) {
         match action {
-            Action::Dig => self.tool = Tool::Pick,
-            Action::Place => self.tool = Tool::Bucket,
+            Action::Dig => self.tool = Tool::Dig,
+            Action::Place => self.tool = Tool::Build,
+            Action::Use => {
+                self.use_door(at, true);
+            }
             _ => (),
         }
     }
 
-    pub fn step(&mut self, held: impl Fn(Action) -> bool) {
+    /// Дверь под указателем, а с `nearest` — и рядом с котиком. `false` — её там нет.
+    fn use_door(&mut self, at: (i32, i32), nearest: bool) -> bool {
+        let done = self.world.use_door(self.under(at), nearest);
+        if let Some(Err(why)) = done {
+            self.say(hud::refusal(why));
+        }
+        done.is_some()
+    }
+
+    /// Взять в лапу вещь из ячейки быстрого ряда.
+    pub fn select(&mut self, slot: usize) {
+        let bag = &mut self.world.bag;
+        if slot >= bag.hotbar() {
+            return;
+        }
+        bag.selected = slot;
+        let held = bag.selected_stack();
+        if !held.is_empty() {
+            let name = self.world.catalog.item_name(held.item).to_owned();
+            self.say(&name);
+        }
+    }
+
+    /// Колесо мыши перебирает ячейки по кругу.
+    pub fn scroll(&mut self, steps: i32) {
+        let count = self.world.bag.hotbar() as i32;
+        let next = self.world.bag.selected as i32 + steps;
+        self.select(next.rem_euclid(count) as usize);
+    }
+
+    /// Нажали на быстрый ряд, плашку «Забрать» или дверь. `false` — мимо них, место достанется
+    /// лапам. Дверь открывают палец и правая кнопка (`second`), левая её копает.
+    pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
+        if PHONE && self.on_plate(at) {
+            self.take = true;
+            return true;
+        }
+        let Some(slot) = self.slot_at(at) else {
+            return (second || PHONE) && self.use_door(at, false);
+        };
+        self.select(slot);
+        if PHONE {
+            // Палец ставит вещь, которую взял, а с пустой лапой копает.
+            let empty = self.world.bag.selected_stack().is_empty();
+            self.tool = if empty { Tool::Dig } else { Tool::Build };
+        }
+        true
+    }
+
+    fn say(&mut self, text: &str) {
+        const SECONDS: f64 = 1.8;
+        self.notice = (text.to_owned(), SECONDS);
+    }
+
+    pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
         let keys = Keys {
             left: held(Action::Left),
             right: held(Action::Right),
@@ -118,36 +216,29 @@ impl Scene {
             jump: held(Action::Jump),
             sprint: held(Action::Sprint),
         };
-        let mut hero = self.world.hero;
-        let built = |x, y| is_built(&self.world, x, y);
-        hero.step(&self.space(), built, &self.traits, keys, STEP);
-        if hero.is_dead() {
-            hero = Hero::new(self.world.spawn);
+        self.pointer = press.at;
+        // Палец поворачивает постройку и с киркой в лапе.
+        let turns = PHONE && self.pointed().is_some_and(Building::turns);
+        let build = self.tool == Tool::Build || turns;
+        let hands = Hands {
+            at: self.under(press.at),
+            dig: press.main && !build,
+            place: press.second || press.main && build,
+        };
+        let take = held(Action::Take) || std::mem::take(&mut self.take);
+        self.world.play(Input { keys, hands, take });
+        if self.world.hero.is_dead() {
+            self.world.respawn();
+            self.say("Котик проснулся дома");
         }
-        self.world.hero = hero;
-        self.gait.step(&hero, STEP);
-        self.world.step();
+        self.gait.step(&self.world.hero, STEP);
+        self.notice.1 -= STEP;
+        if let Some(words) = self.news() {
+            self.say(&words);
+        }
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;
-    }
-
-    /// Касание мира: инструмент действует там, куда показали.
-    pub fn tap(&mut self, x: i32, y: i32) {
-        let (left, top) = self.corner();
-        let (x, y) = ((left + x) / SIZE, (top + y) / SIZE);
-        if self.tool == Tool::Bucket {
-            self.world.pour(x, y, BUCKET);
-            return;
-        }
-        for y in y - 1..=y + 1 {
-            for x in x - 1..=x + 1 {
-                let id = self.world.cells.tile(x, y);
-                if id != tile::BEDROCK && self.world.cells.solid(id) {
-                    self.world.set_tile(x, y, tile::AIR);
-                }
-            }
-        }
     }
 
     pub fn summary(&self) -> String {
@@ -155,21 +246,17 @@ impl Scene {
         let GameWorld {
             land, hero, cells, ..
         } = &self.world;
+        let bag = self.world.bag.slots.iter().map(|slot| slot.count);
         format!(
-            "world={} biome={} x={} y={} hp={} water={} lava={}",
+            "world={} biome={} x={} y={} hp={} bag={} water={} lava={}",
             land.seed,
             land.biome as usize,
             hero.position.x as i32,
             hero.position.y as i32,
             hero.hp as i32,
+            bag.sum::<u32>(),
             total(cells.water()),
             total(cells.lava())
         )
     }
-}
-
-/// Стоит ли в клетке постройка: котик может в ней стоять, но не появиться.
-fn is_built(world: &GameWorld, x: i32, y: i32) -> bool {
-    let cell = Cell { x, y };
-    world.buildings.iter().any(|building| building.cell == cell)
 }

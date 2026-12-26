@@ -6,8 +6,9 @@ use mur_glitch_core::{
     godot::{Dictionary, Variant},
     legacy_save::LegacySave,
     machines::{Album, Burner, Clockwork, Lock, Pen},
+    skills::Skills,
     terrain::{Biome, HEIGHT, WIDTH},
-    world::GameWorld,
+    world::{GameWorld, Player},
     worldgen::{self, World},
 };
 
@@ -51,7 +52,12 @@ fn world(machines: &[Saved]) -> GameWorld {
         ("player", table(&[])),
         ("game", table(&[])),
     ];
-    GameWorld::open(LegacySave { data: table(&data) }, 10).unwrap()
+    let player = Player {
+        hotbar: 10,
+        skills: Skills::default(),
+        auto_step: false,
+    };
+    GameWorld::open(LegacySave { data: table(&data) }, player).unwrap()
 }
 
 fn album() -> Album {

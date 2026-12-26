@@ -10,7 +10,6 @@ use crate::{
         balance::{LIGHT_BUD_PETALS, PRESS_FIBER_IN, REPAIR_PER_SCRAP},
         Item, Machine as Kind, Place, Tile,
     },
-    drops::Drop,
     godot::Variant,
     inventory::Stack,
     math::Vec2,
@@ -282,9 +281,7 @@ impl GameWorld {
     /// Положить вещь на землю. `keeps` — она ждёт без срока.
     fn spill(&mut self, stack: Stack, at: Vec2, keeps: bool) {
         if !stack.is_empty() {
-            let mut drop = Drop::new(stack, at);
-            drop.keeps = keeps;
-            self.spilled.push(drop);
+            self.drops.spill(stack, at, keeps);
         }
     }
 }

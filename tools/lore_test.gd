@@ -6,6 +6,7 @@ class_name LoreTest
 ## один сид даёт одинаковый вывод, другой сид — другая семёрка, котик с двойником никогда
 ## не автор записей, длина каждой главы от 120 до 420 символов (больше не влезает в журнал),
 ## у каждого котика есть имя, роль и позывной, а в текстах нет слов старой страшилки.
+## Письма из семи краёв (ADR-039): кусочек влезает на листок, приписка двойника — под одним письмом.
 ## Плюс прямые проверки согласования рода и числа.
 ##
 ## Отдельный запуск (мир не нужен, он не генерируется):
@@ -43,6 +44,7 @@ class Runner extends Node:
 	var scene: Node = null
 	var lore = null                ## узел автозагрузки Lore
 	var world = null               ## узел автозагрузки World
+	var letters = null             ## класс SevenLetters: тянет автозагрузки, поэтому тоже через load()
 
 	var checks: int = 0
 	var fails: int = 0
@@ -52,6 +54,7 @@ class Runner extends Node:
 	var _bad: Dictionary = {}
 	var _min_len: int = 1000000
 	var _max_len: int = 0
+	var _max_piece: int = 0
 	var _gen_sum_ms: float = 0.0
 	var _gen_max_ms: float = 0.0
 
@@ -66,6 +69,7 @@ class Runner extends Node:
 		print("== Лор ==")
 		lore = get_tree().root.get_node_or_null("Lore")
 		world = get_tree().root.get_node_or_null("World")
+		letters = load("res://scripts/core/seven_letters.gd")
 		_ok("автозагрузка Lore на месте", lore != null)
 		_ok("автозагрузка World на месте", world != null)
 		if lore == null or world == null:
@@ -234,6 +238,24 @@ class Runner extends Node:
 		if ep.find("Радужн") < 0 and ep.find("Мурр") < 0:
 			_flag("epilogue_world", s)
 
+		# 5б. Письма: кусочек влезает на листок, автор — по роли края, двойник приписывает под своим.
+		var twins: int = 0
+		for land in letters.LANDS.size():
+			var who: Dictionary = lore.letter_author(land)
+			for part in letters.PARTS:
+				var piece: int = String(lore.letter_part(land, part)).length()
+				_max_piece = maxi(_max_piece, piece)
+				if piece == 0 or piece > int(letters.MAX_LEN):
+					_flag("letter_len", s)
+			if String(who["role"]) != String(letters.ROLES[land]):
+				_flag("letter_author", s)
+			if String(lore.letter_twin(land)) != "":
+				twins += 1
+				if not bool(who["impostor"]):
+					_flag("letter_author", s)
+		if twins != 1:
+			_flag("letter_author", s)
+
 		# 6. Один сид — один вывод (между прогонами лор собирается по другому сиду).
 		lore.generate(s + 1)
 		lore.generate(s)
@@ -267,6 +289,11 @@ class Runner extends Node:
 			parts.append(String(lore.chapter_place(i)))
 			parts.append(str(lore.chapter_author(i)["idx"]))
 			parts.append(String(lore.chapter(i)))
+		for land in letters.LANDS.size():
+			parts.append(String(lore.letter_title(land)))
+			for part in letters.PARTS:
+				parts.append(String(lore.letter_part(land, part)))
+			parts.append(String(lore.letter_sign(land)) + String(lore.letter_twin(land)) + String(lore.letter_hint(land)))
 		var frng: RandomNumberGenerator = RandomNumberGenerator.new()
 		frng.seed = 777
 		for i in int(lore.fragment_count()):
@@ -307,6 +334,8 @@ class Runner extends Node:
 			["row", "строка журнала: кличка с позывным ≤ %d знаков, роль ≤ %d" % [ROW_NAME_MAX, ROW_ROLE_MAX]],
 			["places", "имена мест непустые, руины и тоннели различаются"],
 			["epilogue_world", "эпилог называет Мурру или Радужное ядро"],
+			["letter_len", "кусочек письма влезает на листок: ≤ %d символов (максимум %d)" % [int(letters.MAX_LEN), _max_piece]],
+			["letter_author", "письмо пишет котик своей роли, приписка двойника — ровно под одним"],
 		]
 		for row in rows:
 			var key: String = String(row[0])
@@ -372,6 +401,10 @@ class Runner extends Node:
 		lore.generate(31337)
 		_ok("глава вне диапазона — пустая строка", lore.chapter(-1) == "" and lore.chapter(9) == "")
 		_ok("автор главы вне диапазона — пустой словарь", lore.chapter_author(99).is_empty())
+		_ok("страницы писем — сразу за главами, по три на край", int(letters.FIRST_PAGE) == int(lore.chapter_count())
+				and int(letters.page_total()) == 30 and letters.land_of(8) == -1 and letters.land_of(9) == 0
+				and letters.land_of(29) == 6 and letters.part_of(29) == 2 and letters.land_of(30) == -1)
+		_ok("кусочек вне диапазона — пустая строка", lore.letter_part(7, 0) == "" and lore.letter_part(0, 3) == "")
 		_ok("неизвестный вид места — запасное имя", String(lore.place_name("нет", 0)) != "")
 		_ok("место: индекс замыкается по кругу", lore.place_name("ruin", 0) == lore.place_name("ruin", 7))
 		var r1: RandomNumberGenerator = RandomNumberGenerator.new()

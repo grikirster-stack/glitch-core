@@ -1,5 +1,6 @@
 //! Win32/GDI — единственное место с системными вызовами настольного клиента.
 use super::{App, Client, View, HEIGHT, WIDTH};
+use mur_episode::SECOND;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
 type Handle = *mut c_void;
@@ -132,8 +133,12 @@ const WM_CLOSE: u32 = 16;
 const WM_KEYDOWN: u32 = 0x100;
 const WM_KEYUP: u32 = 0x101;
 const WM_TIMER: u32 = 0x113;
+const WM_MOUSEMOVE: u32 = 0x200;
 const WM_LBUTTONDOWN: u32 = 0x201;
 const WM_LBUTTONUP: u32 = 0x202;
+const WM_RBUTTONDOWN: u32 = 0x204;
+const WM_RBUTTONUP: u32 = 0x205;
+const WM_MOUSEWHEEL: u32 = 0x20a;
 const WM_CAPTURECHANGED: u32 = 0x215;
 const FOCUS_CHANGED: u32 = 0x8001;
 const CAPTURE_LOST: u32 = 0x8002;
@@ -238,20 +243,41 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     client.key(msg.key as u32, GetKeyState(0x10) < 0, down);
                 }
             }
-            WM_LBUTTONDOWN if client.last.is_some() => {
+            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN if client.last.is_some() => {
                 let r = client_size(msg.window);
                 let x = msg.param as i16 as i32;
                 let y = (msg.param >> 16) as i16 as i32;
-                if let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) {
+                let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) else {
+                    continue;
+                };
+                if msg.id != WM_MOUSEMOVE {
                     SetCapture(msg.window);
-                    client.app.pointer(0, x, y, true);
+                }
+                // Младшие биты ключа — какие кнопки мыши сейчас держат.
+                match (msg.id, msg.key & 3) {
+                    (WM_LBUTTONDOWN, _) | (WM_MOUSEMOVE, 1 | 3) => {
+                        client.app.pointer(0, x, y, true);
+                    }
+                    (WM_RBUTTONDOWN, _) | (_, 2) => client.app.pointer(SECOND, x, y, true),
+                    _ => client.app.hover(x, y),
                 }
             }
-            WM_LBUTTONUP => {
-                client.app.pointer(0, 0, 0, false);
-                ReleaseCapture();
+            WM_LBUTTONUP | WM_RBUTTONUP => {
+                let id = if msg.id == WM_LBUTTONUP { 0 } else { SECOND };
+                client.app.pointer(id, 0, 0, false);
+                if msg.key & 3 == 0 {
+                    ReleaseCapture();
+                }
             }
-            CAPTURE_LOST if GetCapture() != window => client.app.pointer(0, 0, 0, false),
+            WM_MOUSEWHEEL if client.last.is_some() => {
+                // Колесо от себя — к предыдущей ячейке.
+                let notches = i32::from((msg.key >> 16) as i16) / 120;
+                client.app.scroll(-notches);
+            }
+            CAPTURE_LOST if GetCapture() != window => {
+                client.app.pointer(0, 0, 0, false);
+                client.app.pointer(SECOND, 0, 0, false);
+            }
             _ => {
                 DispatchMessageW(&msg);
             }
