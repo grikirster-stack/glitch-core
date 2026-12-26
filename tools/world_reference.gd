@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tools/terrain_reference.gd"
 ## Эталон ADR-037: готовый мир — рельеф, руины, лагерь, деревня, город, чудеса краёв, растения.
 ## Клетки и высоты идут байтами, постройки и лор — строками. Ту же запись собирает
 ## engine/examples/verify_world.rs из мира Rust и сверяет её целиком.
@@ -6,16 +6,7 @@ extends SceneTree
 ##     python3 -B tools/ci_tool.py res://tools/world_reference.gd --quit-after 2
 ##     … -- --seeds=1,2,3   — другие миры для проверки у себя
 
-const SEEDS := [31337, 4242, 12345]
 const OUTPUT := "res://engine/target/world.bin"
-
-
-func _initialize() -> void:
-	_run.call_deferred()
-
-
-func _run() -> void:
-	quit(0 if _write_worlds() else 1)
 
 
 func _seeds() -> Array:
@@ -25,11 +16,9 @@ func _seeds() -> Array:
 	return SEEDS
 
 
-func _write_worlds() -> bool:
+func _write_maps() -> bool:
 	var world := root.get_node("World")
 	var lore := root.get_node("Lore")
-	# Класс Biomes может обратиться к World лишь после автозагрузок.
-	var biomes := load("res://scripts/world/biomes.gd")
 	world.blind = true
 	lore.quiet = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
@@ -42,25 +31,28 @@ func _write_worlds() -> bool:
 	var spent := 0.0
 	var voyage: Node = root.get_node("Game").voyage
 	for seed_value in _seeds():
-		for biome in biomes.ORDER:
-			world.biome = biome
-			# Первая семёрка — из дома (ADR-039). На первом сиде он же и край, на остальных чужой.
-			var home: int = seed_value if count < biomes.ORDER.size() else seed_value + 7
-			voyage.home_seed = home
-			# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
-			var start := Time.get_ticks_usec()
-			var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
-			world._finish_generation(rng, start)
-			var stats: Dictionary = world.gen_stats
-			spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
-			file.store_64(home)
-			file.store_64(seed_value)
-			file.store_pascal_string(biome)
-			for y in world.surface:
-				file.store_8(y)
-			file.store_buffer(world.tiles)
-			file.store_pascal_string("\n".join(_lines(world, lore, rng)))
-			count += 1
+		for canvas in _slots.CANVASES:
+			# Первая семёрка — из дома (ADR-039). На первом сиде и плоском холсте край сам себе дом.
+			var home: int = seed_value if count == 0 or canvas == "flat" else seed_value + 7
+			for biome in _biomes.ORDER:
+				if not _select_canvas(world, seed_value, biome, canvas):
+					return false
+				voyage.home_seed = home
+				# Как World.generate, но с ГСЧ на руках: его состояние тоже сверяется.
+				var start := Time.get_ticks_usec()
+				var rng: RandomNumberGenerator = world._generate_terrain(seed_value)
+				world._finish_generation(rng, start)
+				var stats: Dictionary = world.gen_stats
+				spent += stats["gen_ms"] - stats["sync_ms"] - stats["lights_ms"] - stats["astar_ms"]
+				file.store_64(home)
+				file.store_64(seed_value)
+				file.store_pascal_string(canvas)
+				file.store_pascal_string(biome)
+				for y in world.surface:
+					file.store_8(y)
+				file.store_buffer(world.tiles)
+				file.store_pascal_string("\n".join(_lines(world, lore, rng)))
+				count += 1
 	var ok := file.get_error() == OK
 	file.close()
 	print("Готовые миры — %d в %s, в среднем %.0f мс на мир" % [count, OUTPUT, spent / count])
