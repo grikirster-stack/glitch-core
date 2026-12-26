@@ -147,6 +147,7 @@ func _run() -> void:
 		case["beds"] = _beds()
 		case["ripe"] = _ripen()
 		case["save"] = var_to_bytes(_save.gather())
+		_share_dice()
 		case["life"] = _relive()
 		case["lit"] = _lit()
 		case["lived"] = var_to_bytes(_save.gather())
@@ -178,10 +179,18 @@ func _open(file: PackedByteArray) -> bool:
 		for cat in get_nodes_in_group("village_cat"):
 			if cat.is_queued_for_deletion():
 				cat.remove_from_group("village_cat")   # в игре житель прошлого мира плитку уже не нажмёт
+		_share_dice()
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
 	return false
+
+
+## Кто придёт к прилавку после загрузки, в игре решает случай этого запуска. Здесь он с ядром один.
+func _share_dice() -> void:
+	for m: Node2D in _world.machines.values():
+		if m.kind == "Stall":
+			m._rng.seed = _bits(m._next_t).to_int()
 
 
 ## Ниндзя прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд.

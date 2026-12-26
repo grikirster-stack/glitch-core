@@ -192,6 +192,7 @@ impl Guest {
 impl Stall {
     pub(super) fn read(saved: &Variant) -> Self {
         let queue = saved.list("queue").iter().filter_map(Variant::as_array);
+        let next = saved.float("next_t", 0.).max(0.);
         Self {
             trade: Trade::default(),
             side: if saved.int("side", -1) > 0 { 1 } else { -1 },
@@ -205,10 +206,11 @@ impl Stall {
             calls: false,
             told: None,
             lane: Lane::default(),
-            next: saved.float("next_t", 0.).max(0.),
+            next,
             look: 0.,
             serve: 0.,
-            rng: Rng::default(),
+            // В игре после загрузки случай у каждого запуска свой.
+            rng: Rng::new(next.to_bits() as i64),
             serving: None,
         }
     }

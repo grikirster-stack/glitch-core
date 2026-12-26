@@ -9,13 +9,6 @@ const INCREMENT: u64 = (1_442_695_040_888_963_407 << 1) | 1;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Rng(u64);
 
-impl Default for Rng {
-    /// Случай, которому сида не дали: у RandomNumberGenerator он всегда один.
-    fn default() -> Self {
-        Self::new(12_047_754_176_567_800_795_u64 as i64)
-    }
-}
-
 impl Rng {
     pub(crate) fn new(seed: i64) -> Self {
         // Первый шаг из нуля даёт INCREMENT. После прибавления сида нужен ещё шаг.
