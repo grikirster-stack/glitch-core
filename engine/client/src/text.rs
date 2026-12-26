@@ -13,6 +13,11 @@ pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
 }
 
+/// Сколько букв влезет в столько точек.
+pub(crate) fn fit(dots: i32) -> usize {
+    (dots.max(0) / PITCH) as usize
+}
+
 /// Надпись в мире: она темнеет ночью вместе с тем, кто под ней. `(left, y)` — угол первой буквы.
 pub(crate) fn write(sketch: &mut canvas::Canvas, (left, y): (i32, i32), text: &str, color: Rgba) {
     for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
@@ -58,6 +63,26 @@ impl Canvas<'_> {
     pub fn label(&mut self, x: i32, y: i32, n: i32, text: &str, color: u32) {
         for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
             self.symbol(x + i as i32 * n * PITCH, y, n, &glyph(ch), 5, color);
+        }
+    }
+
+    /// Исчезающий текст поверх мира. У каждой точки буквы свой фон.
+    pub fn fading_label(&mut self, x: i32, y: i32, text: &str, color: u32, alpha: u8) {
+        if alpha == 255 {
+            self.label(x, y, 1, text, color);
+            return;
+        }
+        let (wide, tall) = self.size;
+        for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
+            for (j, bits) in glyph(ch).into_iter().enumerate() {
+                for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
+                    let (u, v) = (x + i as i32 * PITCH + column, y + j as i32);
+                    if (0..wide).contains(&u) && (0..tall).contains(&v) {
+                        let dot = &mut self.row(v)[u as usize];
+                        *dot = 0xff000000 | crate::render::blend(*dot, color, i32::from(alpha));
+                    }
+                }
+            }
         }
     }
 }

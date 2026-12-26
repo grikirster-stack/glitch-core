@@ -27,6 +27,47 @@ pub(super) fn terrace() -> Scene {
     Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
 }
 
+impl Scene {
+    pub(super) fn visible_notes(&self) -> impl Iterator<Item = &str> {
+        self.notes
+            .notes()
+            .iter()
+            .enumerate()
+            .filter(move |&(i, _)| {
+                self.lines.shown & (1 << i) != 0
+                    && self
+                        .lines
+                        .lines
+                        .iter()
+                        .any(|line| line.source == i && !line.text.is_empty())
+            })
+            .map(|(_, note)| note.text.as_str())
+    }
+
+    // В очереди важен порядок, на экране оба сообщения могут поместиться сразу.
+    pub(super) fn check_news(&mut self, first: &str, second: &str) {
+        let mut queue = self.notes.notes().iter().map(|note| note.original());
+        assert!(queue.any(|s| s == first), "{first}");
+        assert!(queue.any(|s| s == second), "{second}");
+        let mut pending: Vec<_> = self
+            .notes
+            .notes()
+            .iter()
+            .filter(|note| [first, second].contains(&note.original()))
+            .map(|note| note.text.clone())
+            .collect();
+        // До 10 секунд занимает соседняя запись, если перед ней видна только часть строки.
+        for _ in 0..=610 {
+            pending.retain(|s| !self.visible_notes().any(|shown| shown == s.as_str()));
+            if pending.is_empty() {
+                return;
+            }
+            self.step(|_| false, Press::default());
+        }
+        panic!("Не показаны сообщения {pending:?}");
+    }
+}
+
 pub(super) fn live(scene: &mut Scene, seconds: f64) {
     for _ in 0..(seconds / STEP) as usize {
         scene.step(|_| false, Press::default());
@@ -170,7 +211,9 @@ fn a_dead_cat_hears_kind_words_and_wakes_up_at_home() {
     assert!(!scene.has_window());
     live(&mut scene, 2.);
     assert!(scene.respite.is_none() && scene.is_up());
-    assert!(scene.notice.0.starts_with("Котик проснулся в лагере"));
+    assert!(scene
+        .visible_notes()
+        .any(|s| s.starts_with("Котик проснулся в лагере")));
     // Мешок рисуется кулём, а не значком.
     scene.world.hero.position = scene.world.loot[0].drop.position.offset(120., 0.);
     scene.camera = scene.aim();
@@ -196,6 +239,46 @@ fn a_world_closed_while_the_cat_is_dead_opens_with_a_live_one() {
 }
 
 #[test]
+fn notifications_move_the_hit_box_and_wait_behind_the_bag() {
+    let mut scene = terrace();
+    live(&mut scene, 0.1);
+    scene.world.bury();
+    live(&mut scene, 0.1);
+    let center = |s: &Scene| (180..330).find(|&y| s.on_plate((320, y))).unwrap();
+    let old = center(&scene);
+    scene.say("Письмо из города");
+    scene.say("Лестница готова");
+    scene.say("Дверь открыта");
+    assert!(center(&scene) < old);
+    assert!(!scene.on_plate((320, old)));
+    let ttl = scene.notes.notes().last().unwrap().ttl;
+    scene.choose(Action::Bag);
+    assert!(scene.has_window());
+    live(&mut scene, 1.);
+    assert_eq!(scene.notes.notes().last().unwrap().ttl, ttl);
+}
+
+#[test]
+fn a_win_and_a_full_bag_on_the_same_step_both_reach_the_feed() {
+    let mut scene = terrace();
+    scene.world.omens.push(Omen::Dispelled {
+        kind: Shadow::Burrower,
+        at: scene.world.hero.position,
+        credit: true,
+        star: false,
+    });
+    scene
+        .world
+        .drops
+        .events
+        .push(drops::Event::Full(Stack::new(Item::STONE, 2)));
+    assert_eq!(
+        scene.news(),
+        ["Тень рассеяна! Хорошая работа", "Рюкзак полон"]
+    );
+}
+
+#[test]
 fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
     let mut scene = terrace();
     live(&mut scene, 0.1);
@@ -209,9 +292,7 @@ fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
     // Надпись длинная: сначала кто и почему, следом — где и сколько жизней осталось.
     let words = scene.world.graves[0].epitaph();
     scene.step(|action| action == Action::Use, Press::default());
-    assert_eq!(scene.notice.0, words[..2].join(". "));
-    live(&mut scene, 5.);
-    assert_eq!(scene.notice.0, words[2..].join(" "));
+    scene.check_news(&words[..2].join(". "), &words[2..].join(" "));
 
     let stone = |scene: &mut Scene| {
         scene.settle();
@@ -287,7 +368,9 @@ fn words_about_ninjas_come_once_and_step_aside_for_a_door() {
     scene.world.ninjas[0].hp = 1.;
     scene.choose(Action::Pulse);
     scene.step(|_| false, Press::default());
-    assert!(scene.notice.0.starts_with("Котик-ниндзя расколдован"));
+    assert!(scene
+        .visible_notes()
+        .any(|s| s.starts_with("Котик-ниндзя расколдован")));
     assert!(!warns(&scene));
     assert!(scene.touched, "находка попадёт в файл");
 }

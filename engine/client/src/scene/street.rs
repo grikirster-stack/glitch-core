@@ -178,27 +178,29 @@ mod tests {
     }
 
     #[test]
-    fn signs_speak_in_turn() {
+    fn both_nearby_signs_are_readable() {
         // В городе таблички Мурграда и пекарни стоят рядом, к обеим котик подходит сразу.
         let mut scene = scene(Biome::City, |land| {
             let bakery = land.signs.iter().find(|sign| sign.title == "Пекарня");
             let cell = bakery.unwrap().cell;
             (cell.x, cell.y)
         });
-        let mut said: Vec<(String, u32)> = Vec::new();
+        let mut runs = [("Деревня котиков", 0, 0), ("Пекарня", 0, 0)];
         for _ in 0..60 * 9 {
             scene.step(|_| false, Press::default());
-            let words = &scene.notice.0;
-            match said.last_mut() {
-                Some((last, steps)) if last == words => *steps += 1,
-                _ => said.push((words.clone(), 1)),
+            for (start, steps, longest) in &mut runs {
+                if scene.visible_notes().any(|s| s.starts_with(*start)) {
+                    *steps += 1;
+                    *longest = (*longest).max(*steps);
+                } else {
+                    *steps = 0;
+                }
             }
         }
-        // Каждая висит, пока её читают.
-        let read = |start: &str| {
-            let line = said.iter().find(|(words, _)| words.starts_with(start));
-            line.is_some_and(|(_, steps)| *steps > 100)
-        };
-        assert!(read("Деревня котиков") && read("Пекарня"), "{said:?}");
+        // У каждой таблички должно быть время на чтение без перерывов.
+        assert!(
+            runs.iter().all(|(_, _, longest)| *longest > 100),
+            "{runs:?}"
+        );
     }
 }

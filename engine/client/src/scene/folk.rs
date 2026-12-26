@@ -264,7 +264,7 @@ mod tests {
         };
         assert_eq!(bubble(&mut scene), None);
         ask(&mut scene);
-        assert!(scene.notice.0.is_empty() && !scene.touched);
+        assert!(scene.notes.notes().is_empty() && scene.lines.lines.is_empty() && !scene.touched);
         let sprout = bubble(&mut scene).unwrap();
         live(&mut scene, 0.5);
         let grown = bubble(&mut scene).unwrap();
@@ -302,12 +302,13 @@ mod tests {
     }
 
     #[test]
-    fn news_of_the_first_quest_come_one_after_another() {
+    fn both_first_quest_messages_are_readable() {
         let mut scene = visit(GARDENER);
         scene.world.bag.slots[4] = Stack::new(Item::FLOWER, 5);
         ask(&mut scene);
-        assert!(scene.notice.0.starts_with("Мятка дарит росток света!") && scene.touched);
-        live(&mut scene, 5.);
-        assert_eq!(scene.notice.0, words::WELCOMED);
+        assert!(scene.touched);
+        let gift = scene.notes.notes().first().unwrap().original().to_owned();
+        assert!(gift.starts_with("Мятка дарит росток света!"));
+        scene.check_news(&gift, words::WELCOMED);
     }
 }
