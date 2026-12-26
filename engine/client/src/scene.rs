@@ -23,6 +23,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::{self, Hands, REACH},
     sky::Sky,
+    sound::Cue,
     terrain::{self, Biome},
     view::View,
     world::{Building, Deed, FarmEvent, GameWorld, Input, Picked, Reply, Tap, Target, STEP},
@@ -86,6 +87,8 @@ pub(crate) struct Scene {
     later: Vec<String>,
     /// Сколько раз постройки уже рассказывали о себе.
     asked: usize,
+    /// Что сыграть: мир, салют и окно складывают сюда, забирает [`App`](crate::App).
+    pub cues: Vec<Cue>,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
     /// День, до которого мир уже записан.
@@ -139,6 +142,7 @@ impl Scene {
             notice: (String::new(), 0.),
             later: Vec::new(),
             asked: 0,
+            cues: Vec::new(),
             sketch: Canvas::default(),
             seams: Vec::new(),
             houses,
@@ -177,6 +181,12 @@ impl Scene {
         };
         let at = self.world.hero.position;
         (axis(at.x(), FRAME.0, EDGE.0), axis(at.y(), FRAME.1, EDGE.1))
+    }
+
+    /// Середина кадра, отсюда игрок и слушает.
+    pub fn middle(&self) -> Vec2 {
+        let (left, top) = self.camera;
+        Vec2::new(left + f64::from(FRAME.0 / 2), top + f64::from(FRAME.1 / 2))
     }
 
     /// Угол кадра целыми точками.
@@ -305,7 +315,9 @@ impl Scene {
         let done = |event: &paws::Event| {
             !matches!(
                 event,
-                paws::Event::Struck { .. } | paws::Event::Refused { .. }
+                paws::Event::Struck { .. }
+                    | paws::Event::Clicked { .. }
+                    | paws::Event::Refused { .. }
             )
         };
         let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(_));
@@ -368,7 +380,7 @@ impl Scene {
             let head = self.world.hero.position.offset(0., -hero::SIZE.y());
             self.fireworks.launch(head, look);
         }
-        self.fireworks.step(STEP);
+        self.cues.extend(self.fireworks.step(STEP));
     }
 
     /// Сказать новость, которую жалко потерять: если сейчас висит другая, эта встанет за ней.
@@ -434,6 +446,7 @@ impl Scene {
         };
         let (seen, book) = (self.world.bag.seen, self.world.book);
         self.world.play(input);
+        self.cues.append(&mut self.world.ear.cues);
         self.touched |= self.has_changed();
         self.fog.step(&self.world, STEP);
         if self.world.vista {
