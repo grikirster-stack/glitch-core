@@ -14,7 +14,7 @@ func run() -> void:
 	ok("в сундуке лагеря лежит ядро", chest != null and chest is Chest
 			and chest_count(chest, IDs.I.RAINBOW_CORE) >= 1, str(World.camp_chest_cell))
 	var cell: Vector2i = _far_cell(camp)
-	ok("площадка в %d клетках от лагеря" % FAR, absi(cell.x - camp.x) >= FAR, str(cell))
+	ok("сухая площадка в %d клетках от лагеря" % FAR, cell.x >= 0 and absi(cell.x - camp.x) >= FAR, str(cell))
 	if cell.x < 0:
 		finish()
 		return
@@ -55,12 +55,23 @@ func run() -> void:
 	finish()
 
 
+## Место в FAR клетках от лагеря или дальше. Рядом — ни воды, ни лавы: озеро затекало на площадку, и
+## горелке не было места (сид 99).
 func _far_cell(camp: Vector2i) -> Vector2i:
-	var x: int = clampi(camp.x + FAR, 8, World.W - 16)
-	if absi(x - camp.x) < FAR:
-		x = clampi(camp.x - FAR, 8, World.W - 16)
-	var y: int = World.surface[x] - 1
-	return Vector2i(x, y)
+	for d in range(FAR, World.W, 4):
+		for x in [camp.x + d, camp.x - d]:
+			if x >= 20 and x < World.W - 20 and _dry(Vector2i(x, World.surface[x] - 1)):
+				return Vector2i(x, World.surface[x] - 1)
+	return Vector2i(-1, -1)
+
+
+## Сухо ли на площадке вокруг cell (_clear) и в двух клетках за её краями.
+func _dry(cell: Vector2i) -> bool:
+	for x in range(cell.x - 18, cell.x + 18):
+		for y in range(cell.y - 16, cell.y + 3):
+			if World.get_tile(x, y) == IDs.T.WATER or World.get_tile(x, y) == IDs.T.LAVA:
+				return false
+	return true
 
 
 func _clear(cell: Vector2i) -> void:

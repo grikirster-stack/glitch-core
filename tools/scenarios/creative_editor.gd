@@ -1070,9 +1070,14 @@ func _blast_undo() -> void:
 			same and not World.machines.has(a) and not World.machines.has(b) and _changed_cells(was) == 0)
 	ok("заряд в редакторе не зовёт жать E и отбегать: тут щёлкают по нему", told.contains("Кликни по нему"), told)
 	# Атомная бомба: деревья и срез неба — тоже обратно.
+	# Где бомба встанет: на сиде 424242 в сорока клетках от площадки на траве ей места нет.
 	var x: int = org.x + 40
 	var top: Vector2i = Vector2i(x, int(World.surface[x]) - 1)
 	_put(top, IDs.I.ATOM_BOMB)
+	while not (World.machines.get(top) is AtomBomb) and x < org.x + 160:
+		x += 5
+		top = Vector2i(x, int(World.surface[x]) - 1)
+		_put(top, IDs.I.ATOM_BOMB)
 	await _frames(30)
 	was = World.tiles.duplicate()
 	var trees: Array = World.plants.map(func(p) -> bool: return is_instance_valid(p) and bool(p.alive))
