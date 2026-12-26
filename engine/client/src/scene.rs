@@ -9,6 +9,7 @@ mod climb;
 mod clock;
 mod crew;
 mod discovery;
+mod editor;
 mod fish;
 mod flight;
 mod fly;
@@ -126,6 +127,7 @@ pub(crate) struct Scene {
     gait: Gait,
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
+    editor: Option<editor::Editor>,
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
@@ -268,6 +270,7 @@ impl Scene {
             view,
             gait: Gait::default(),
             camera: (0., 0.),
+            editor: None,
             shape: STAGE,
             device: Device::Keys,
             keys: Keymap::default(),
@@ -351,7 +354,10 @@ impl Scene {
         (self.shape, self.device) = (shape, device);
         self.phone = self.by_touch();
         self.pad = pad(shape);
-        self.fingers.drop_all();
+        self.drop_fingers();
+        if let Some(editor) = &mut self.editor {
+            editor.resize(shape);
+        }
         self.camera = self.aim();
         self.arrange_notes();
     }
@@ -359,7 +365,7 @@ impl Scene {
     /// Взяли геймпад, мышь или снова коснулись экрана. Кадр и камера остаются на месте.
     pub fn play_with(&mut self, device: Device) {
         if std::mem::replace(&mut self.device, device) != device {
-            self.fingers.drop_all();
+            self.drop_fingers();
             self.arrange_notes();
         }
     }
@@ -404,12 +410,19 @@ impl Scene {
 
     /// Середина кадра, отсюда игрок и слушает.
     pub fn middle(&self) -> Vec2 {
+        if let Some(camera) = self.editor_camera() {
+            return camera.center();
+        }
         let ((left, top), (wide, tall)) = (self.camera, self.shape.size);
         Vec2::new(left + f64::from(wide / 2), top + f64::from(tall / 2))
     }
 
     /// Угол кадра целыми точками. После ушиба кадр дрожит (`Player._update_shake`).
     fn corner(&self) -> (i32, i32) {
+        if let Some(camera) = self.editor_camera() {
+            let (origin, _) = camera.view_rect();
+            return (origin.x.floor() as i32, origin.y.floor() as i32);
+        }
         let (left, t) = (self.shake / SHAKE, SHAKE - self.shake);
         let wave = [(83. * t).sin(), (71. * t).cos()];
         let ripple = [(131. * t).sin(), (157. * t).sin()];
@@ -426,6 +439,10 @@ impl Scene {
 
     /// Кадр в точках мира.
     fn frame(&self) -> Rect {
+        if let Some(camera) = self.editor_camera() {
+            let (origin, size) = camera.view_rect();
+            return Rect::new(origin.x, origin.y, size.x, size.y);
+        }
         let ((left, top), (wide, tall)) = (self.corner(), self.shape.size);
         Rect::new(left as f32, top as f32, wide as f32, tall as f32)
     }
@@ -468,6 +485,9 @@ impl Scene {
 
     /// Кнопка, которую нажали один раз.
     pub fn choose(&mut self, action: Action) {
+        if self.editor.is_some() && !self.has_window() {
+            return self.choose_editor(action);
+        }
         match action {
             Action::Use if self.has_window() => {
                 self.step_back();
@@ -497,6 +517,9 @@ impl Scene {
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
+        if self.editor.is_some() {
+            return;
+        }
         let bag = &mut self.world.bag;
         if slot >= bag.hotbar() {
             return;
@@ -774,6 +797,9 @@ impl Scene {
         if self.is_paused() {
             return self.wait_pause(); // Мир стоит.
         }
+        if self.editor.is_some() {
+            return self.step_editor(held);
+        }
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Ни трогать, ни ловить рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него
@@ -877,7 +903,7 @@ impl Scene {
             land, hero, cells, ..
         } = &self.world;
         let bag = self.world.bag.slots.iter().map(|slot| slot.count);
-        format!(
+        let state = format!(
             "world={} biome={} x={} y={} hp={} bag={} hand={} water={} lava={}",
             land.seed,
             land.biome as usize,
@@ -888,6 +914,19 @@ impl Scene {
             self.world.hand.count,
             total(cells.water()),
             total(cells.lava())
-        )
+        );
+        if let Some(camera) = self.editor_camera() {
+            let at = camera.center();
+            // Как и у пульта, положение кнопки зависит от вырезов экрана.
+            let ([x, y, w, h], _) = self.editor_bar()[0];
+            return format!(
+                "{state} view_x={} view_y={} walk_x={} walk_y={}",
+                at.x as i32,
+                at.y as i32,
+                x + w / 2,
+                y + h / 2
+            );
+        }
+        state
     }
 }

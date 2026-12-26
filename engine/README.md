@@ -1232,7 +1232,13 @@ cargo run --manifest-path engine/Cargo.toml --release --locked --offline --examp
 Команда `python3 -B tools/engine_check.py editor_camera` сверяет [расчёты Rust](examples/verify_editor_camera.rs)
 с [MapEditor в Godot](../tools/editor_camera_reference.gd) на трёх сидах,
 трёх размерах окна и пяти начальных состояниях. Получается 3915 шагов.
-Подключение управления и отрисовки в клиенте идёт отдельным шагом.
+[Клиент](client/src/scene/editor.rs) включает обзор клавишей C или кнопкой на
+экране. [Отрисовка](client/src/scene/paint/editor.rs) переводит координаты слоёв
+в точки экрана, для клеток вычисляет две таблицы по ширине и высоте кадра.
+Небо следует за центром без изменения масштаба. В [режиме обзора](src/world/editor.rs)
+котик находится над миром только на время расчёта шага. При выходе на прогулку
+ищем свободное место рядом с центром. Сверка `play_map` сравнивает с
+`MapEditor.stand_near` 320 мест на тех же 16 картах.
 
 Для карты из мастерской `Game.fish_account` выбирает отдельный счёт
 `map_<fish_run>`. В локальном `purse.txt` первая строка по-прежнему хранит

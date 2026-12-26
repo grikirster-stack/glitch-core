@@ -1,0 +1,257 @@
+use super::*;
+use crate::{scene::tests::terrace, Action, App, Device, Screen};
+use mur_glitch_core::{body::TILE, terrain, world::Pace};
+use std::path::PathBuf;
+
+fn toggle(app: &mut App) {
+    app.key(Action::Editor, true);
+    app.key(Action::Editor, false);
+}
+
+fn workshop(name: &str, device: Device) -> (App, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("mur-view-{name}-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap().with_device(device);
+    let mut scene = terrace();
+    scene.world.clock.pace = Pace::Workshop;
+    scene.world.hero.safe = true;
+    scene.play_with(device);
+    app.scene = Some(Box::new(scene));
+    toggle(&mut app);
+    assert!(app.editing());
+    (app, dir)
+}
+
+fn camera(app: &App) -> &Camera {
+    app.scene.as_ref().unwrap().editor_camera().unwrap()
+}
+
+#[test]
+fn arrows_and_shift_move_the_view_and_control_stops_it() {
+    let (mut app, dir) = workshop("keys", Device::Keys);
+    let hero = app.scene.as_ref().unwrap().world.hero.position;
+    let start = camera(&app).center();
+    app.key(Action::Right, true);
+    app.advance(17);
+    let walked = camera(&app).center();
+    assert!(walked.x > start.x);
+    app.key(Action::Shift, true);
+    app.advance(17);
+    let ran = camera(&app).center();
+    assert!(ran.x - walked.x > walked.x - start.x);
+    app.key(Action::Control, true);
+    app.advance(17);
+    assert_eq!(camera(&app).center(), ran);
+    assert_eq!(app.scene.as_ref().unwrap().world.hero.position, hero);
+    for action in [Action::Control, Action::Shift, Action::Right] {
+        app.key(action, false);
+    }
+    assert!(app.editor_key(b'A', true));
+    app.advance(17);
+    let before_pause = camera(&app).center();
+    assert!(before_pause.x < ran.x);
+    assert!(app.back());
+    app.editor_key(b'A', false);
+    assert!(app.back());
+    app.advance(17);
+    assert_eq!(camera(&app).center(), before_pause);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn wheel_keeps_the_cursor_fixed_and_the_view_survives_a_walk() {
+    let (mut app, dir) = workshop("wheel", Device::Keys);
+    let slot = app.scene.as_ref().unwrap().world.bag.selected;
+    // Указатель приходит в точках кадра, а камера считает в размере окна Godot.
+    let cursor = Vec2::new(420., 120.) * (camera(&app).size().x() / crate::WIDTH as f64);
+    let before = camera(&app).screen_to_world(cursor);
+    let zoom = camera(&app).zoom();
+    app.hover(420, 120);
+    app.scroll(-1);
+    app.advance(17);
+    let view = camera(&app);
+    assert!(view.zoom() > zoom);
+    assert!(view.screen_to_world(cursor).distance_to(before) < 0.001);
+    assert_eq!(app.scene.as_ref().unwrap().world.bag.selected, slot);
+    // Уходим во время доводки. При новом входе сразу виден заказанный масштаб.
+    let (center, target) = (view.center(), view.target());
+    toggle(&mut app);
+    assert!(!app.editing());
+    app.advance(17);
+    toggle(&mut app);
+    assert_eq!(camera(&app).center(), center);
+    assert_eq!(camera(&app).zoom(), target);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn drag_and_pinch_never_dig_or_reach_through_pause() {
+    let (mut app, dir) = workshop("touch", Device::Touch);
+    let world = &app.scene.as_ref().unwrap().world;
+    let (hero, tiles) = (world.hero.position, world.cells.tiles().to_vec());
+    let start = camera(&app).center();
+    app.pointer(7, 320, 180, true);
+    app.pointer(7, 280, 180, true);
+    app.advance(17);
+    assert!(camera(&app).center().x > start.x);
+    let zoom = camera(&app).zoom();
+    app.pointer(3, 360, 180, true);
+    app.pointer(3, 420, 180, true);
+    app.advance(17);
+    assert!(camera(&app).zoom() > zoom);
+    app.pointer(3, 420, 180, false);
+    app.pointer(7, 280, 180, false);
+    let view = |app: &App| (camera(app).center(), camera(app).target());
+    let before = view(&app);
+    // Пауза прерывает жест, даже если палец остался на экране.
+    app.pointer(4, 310, 170, true);
+    assert!(app.back());
+    assert!(!app.editing());
+    app.pointer(4, 360, 170, true);
+    app.pointer(4, 360, 170, false);
+    app.scroll(-1);
+    app.advance(17);
+    assert!(app.back());
+    assert!(app.editing());
+    app.advance(17);
+    assert_eq!(view(&app), before);
+    let world = &app.scene.as_ref().unwrap().world;
+    assert_eq!(world.hero.position, hero);
+    assert!(world.cells.tiles() == tiles, "Жест изменил клетки мира");
+    assert_eq!(app.taps, [0; 2]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn render_both_zoom_limits_with_most_of_the_frame_outside_the_map() {
+    let (mut app, dir) = workshop("edges", Device::Keys);
+    let (w, h) = app.fit(Screen::default());
+    let end = Vec2::new(terrain::WIDTH as f64, terrain::HEIGHT as f64) * TILE;
+    for (outside, edge) in [
+        (Vec2::new(-200., -100.), Vec2::default()),
+        (end.offset(200., 100.), end),
+    ] {
+        for (steps, zoom) in [(-12., 0.55), (12., 4.4)] {
+            let scene = app.scene.as_mut().unwrap();
+            let view = &mut scene.editor.as_mut().unwrap().camera;
+            view.jump_to(outside);
+            view.zoom_by(steps, None);
+            for _ in 0..32 {
+                app.advance(17);
+            }
+            assert_eq!(camera(&app).center(), edge);
+            assert_eq!(camera(&app).zoom(), zoom);
+            let mut pixels = vec![0; w * h];
+            app.render(&mut pixels);
+            assert!(pixels.iter().any(|&p| p != pixels[0]));
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn editor_survives_saving_and_a_trip_to_the_trial_map() {
+    use mur_glitch_core::world::save;
+    let (mut app, dir) = workshop("trial-editor", Device::Keys);
+    app.scene = None;
+    for action in [
+        Action::Atlas,
+        Action::WorkshopClock,
+        Action::Use,
+        Action::Enter,
+        Action::Editor,
+    ] {
+        app.key(action, true);
+        app.key(action, false);
+    }
+    let source = app.file.clone();
+    let hero = app.scene.as_ref().unwrap().world.hero.position;
+    app.pointer(MIDDLE, 340, 185, true);
+    app.pointer(MIDDLE, 195, 198, true);
+    app.pointer(MIDDLE, 0, 0, false);
+    app.scroll(-2);
+    app.advance(17);
+    let at = camera(&app).center();
+    let target = camera(&app).target();
+    assert!(at.distance_to(hero) > 100.);
+    app.key(Action::Control, true);
+    app.key(Action::Save, true);
+    app.key(Action::Save, false);
+    app.key(Action::Control, false);
+    let load = || save::decode(&std::fs::read(&source).unwrap()).unwrap();
+    let saved = load();
+    let view = saved.data.get("game").unwrap().get("editor").unwrap();
+    assert_eq!(view.float("x", 0.), at.x());
+    assert_eq!(view.float("zoom", 0.), target);
+    assert_eq!(app.scene.as_ref().unwrap().world.hero.position, hero);
+    let camp = {
+        let w = &app.scene.as_ref().unwrap().world;
+        w.stand_near(w.spawn)
+    };
+    assert!(app.back());
+    app.play_map().unwrap();
+    assert_eq!(app.scene.as_ref().unwrap().world.hero.position, camp);
+    let copy = app.file.clone();
+    assert!(!app.editing() && copy.is_file());
+    app.return_to_workshop().unwrap();
+    assert!(app.editing() && !copy.exists());
+    assert_eq!(camera(&app).center(), at);
+    assert_eq!(camera(&app).zoom(), target);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn mini_map_and_controller_move_the_camera_only_in_a_workshop() {
+    use crate::{Button, Gamepad};
+    let (mut app, dir) = workshop("controller", Device::Touch);
+    let [x, y, w, h] = app.scene.as_ref().unwrap().map_area();
+    for down in [true, false] {
+        app.pointer(1, x + w / 2, y + h / 2, down);
+    }
+    assert_eq!(camera(&app).center(), Vec2::new(5120., 1440.));
+    let press = |app: &mut App, key: Button| {
+        app.gamepad(Gamepad {
+            buttons: key.bit(),
+            ..Gamepad::default()
+        });
+        app.gamepad(Gamepad::default());
+    };
+    let zoom = camera(&app).target();
+    press(&mut app, Button::RightShoulder);
+    assert!(camera(&app).target() > zoom);
+    press(&mut app, Button::Back);
+    assert!(!app.editing());
+    press(&mut app, Button::Back);
+    assert!(app.editing());
+    toggle(&mut app);
+    app.scene.as_mut().unwrap().world.voyage.flight = Some(2.99);
+    toggle(&mut app);
+    assert!(!app.editing());
+    app.scene.as_mut().unwrap().world.voyage.flight = None;
+    app.scene.as_mut().unwrap().world.clock.pace = Pace::Game;
+    toggle(&mut app);
+    assert!(!app.editing());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_workshop_from_godot_keeps_its_view_when_leaving_without_a_walk() {
+    use mur_glitch_core::world::save;
+    let (mut app, dir) = workshop("copy", Device::Keys);
+    app.first_write = true;
+    app.file = dir.join("worlds").join("import.mgw");
+    let original = app.file.clone();
+    std::fs::create_dir_all(&app.worlds).unwrap();
+    std::fs::write(&original, b"original").unwrap();
+    app.key(Action::Right, true);
+    app.advance(100);
+    let expected = camera(&app).center();
+    app.store().unwrap();
+    assert_ne!(app.file, original);
+    assert_eq!(std::fs::read(original).unwrap(), b"original");
+    let data = save::decode(&std::fs::read(&app.file).unwrap())
+        .unwrap()
+        .data;
+    let view = data.get("game").unwrap().get("editor").unwrap();
+    assert_eq!(view.float("x", 0.), expected.x());
+    std::fs::remove_dir_all(dir).unwrap();
+}

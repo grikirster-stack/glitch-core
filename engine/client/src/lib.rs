@@ -48,6 +48,7 @@ const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 const TAP: u8 = 3;
 /// Правая кнопка мыши среди касаний. У пальцев и левой кнопки номера от нуля.
 pub const SECOND: i32 = -1;
+pub const MIDDLE: i32 = -2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -79,6 +80,10 @@ pub enum Action {
     Gift,
     /// Клавиша T меняет время суток в мастерской.
     WorkshopClock,
+    Editor,
+    ZoomIn,
+    ZoomOut,
+    Control,
     /// Кнопка в атласе телефона: принять файл мира.
     File,
     Enter,
@@ -105,6 +110,8 @@ enum Touch {
     Field,
     /// Палец в мире. Что он там держит, знает [`Scene`].
     World,
+    /// Перетаскивание и щипок в мастерской.
+    Editor,
     /// Один палец ведёт точку обзора в пробе тумана.
     Explore,
     /// Палец в окне рюкзака.
@@ -118,6 +125,7 @@ enum Touch {
 /// Откуда началась игра на карте, только до ухода в атлас.
 pub(crate) struct MapStart {
     workshop: PathBuf,
+    editor: bool,
     original: Vec<u8>,
     last_write: worlds::MapFile,
     trial: bool,
@@ -384,6 +392,7 @@ impl App {
             {
                 scene.close_window();
                 scene.wake_home();
+                scene.store_view();
                 let purse = &scene.world().purse;
                 let wallet = worlds::write_purse(&self.worlds, &self.profile, purse);
                 // Даже после F5 в другом окне могут продолжить играть с того же места.
@@ -570,6 +579,12 @@ impl App {
         };
         // Даже если открыли сохранение Godot и сразу нажали «Играть»,
         // в списке миров должна остаться своя копия мастерской.
+        let editor = scene.editing();
+        if editor {
+            // MapEditor.play(false) запускает пробу у лагеря.
+            let world = scene.map_to_save();
+            world.walk_from_editor(world.spawn);
+        }
         scene.touched = true;
         let original = self
             .store()
@@ -591,6 +606,7 @@ impl App {
         if let Some(scene) = &mut self.scene {
             scene.map_start = Some(MapStart {
                 workshop,
+                editor,
                 original,
                 last_write,
                 trial: true,
@@ -637,6 +653,9 @@ impl App {
         self.first_write = false;
         self.start_world(workshop, None);
         if let Some(scene) = &mut self.scene {
+            if start.editor {
+                scene.toggle_editor();
+            }
             scene.say("Снова в мастерской.");
             scene.say(&words);
         }
@@ -779,6 +798,14 @@ impl App {
         if let Some(scene) = &mut self.scene {
             match action {
                 Action::Atlas => self.leave(),
+                Action::Editor if !self.keys[Action::Control as usize] => {
+                    if scene.toggle_editor() {
+                        self.change_screen();
+                    }
+                }
+                Action::Save if scene.editing() && self.keys[Action::Control as usize] => {
+                    self.quick_save();
+                }
                 _ => scene.choose(action),
             }
             return;
@@ -851,6 +878,10 @@ impl App {
             | Action::Skills
             | Action::Gift
             | Action::WorkshopClock
+            | Action::Editor
+            | Action::ZoomIn
+            | Action::ZoomOut
+            | Action::Control
             | Action::File
             | Action::Enter => (),
         }
@@ -956,7 +987,11 @@ impl App {
             self.touches.remove(&id);
             return;
         }
-        let Some(scene) = self.scene.as_mut().filter(|scene| !scene.has_window()) else {
+        let Some(scene) = self
+            .scene
+            .as_mut()
+            .filter(|scene| !scene.has_window() && !scene.editing())
+        else {
             return;
         };
         let touch = if id != SECOND || !scene.use_aimed() {
@@ -990,6 +1025,16 @@ impl App {
             return;
         };
         if !scene.has_window() {
+            if button == Button::Back && scene.world().is_workshop() {
+                return self.trigger(Action::Editor);
+            }
+            if scene.editing() {
+                match button {
+                    Button::LeftShoulder => return scene.choose(Action::ZoomOut),
+                    Button::RightShoulder => return scene.choose(Action::ZoomIn),
+                    _ => (),
+                }
+            }
             match button {
                 Button::Y => scene.choose(Action::Bag),
                 Button::Start => scene.open_pause(),
@@ -1017,12 +1062,54 @@ impl App {
         self.controller.mute(button);
     }
 
-    /// Колесо мыши перебирает быстрый ряд.
-    pub fn scroll(&mut self, steps: i32) {
+    /// Клавиши перемещения и колесо сейчас принадлежат камере.
+    pub fn editing(&self) -> bool {
+        self.scene
+            .as_ref()
+            .is_some_and(|s| s.editing() && !s.has_window())
+    }
+
+    /// При отпускании WASD камера должна остановиться и под окном, даже если
+    /// у котика на ту же физическую кнопку назначено другое действие.
+    pub fn editor_key(&mut self, vk: u8, down: bool) -> bool {
+        if !self
+            .scene
+            .as_ref()
+            .is_some_and(|s| s.editing() && (!down || !s.has_window()))
+        {
+            return false;
+        }
+        let key = match vk {
+            b'A' | 0x25 => Action::Left,
+            b'D' | 0x27 => Action::Right,
+            b'W' | 0x26 => Action::Up,
+            b'S' => Action::Save,
+            0x28 => Action::Down,
+            b'C' => Action::Editor,
+            0xbb | 0x6b => Action::ZoomIn,
+            0xbd | 0x6d => Action::ZoomOut,
+            _ => return false,
+        };
+        self.key(key, down);
+        // Отпускание получает также окно с переназначенными кнопками.
+        down
+    }
+
+    /// На точном колесе приходят и доли деления.
+    pub fn wheel(&mut self, turns: f64) {
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
-            scene.scroll(steps);
+            if scene.editing() && !scene.has_window() {
+                scene.zoom_at(turns, Some(self.cursor));
+            } else if turns.abs() >= 1. {
+                scene.scroll(-turns as i32);
+            }
         }
+    }
+
+    /// Колесо мыши перебирает быстрый ряд.
+    pub fn scroll(&mut self, steps: i32) {
+        self.wheel(-f64::from(steps));
     }
 
     /// Цифра на клавиатуре: ячейка быстрого ряда, считая с нуля.
@@ -1044,6 +1131,7 @@ impl App {
                 match touch {
                     Some(Touch::Window) => scene.release_window(),
                     Some(Touch::World) => scene.lift_finger(id),
+                    Some(Touch::Editor) => scene.lift_editor(id),
                     _ => (),
                 }
             }
@@ -1051,6 +1139,16 @@ impl App {
         }
         let touch = self.touches.get(&id).copied();
         if matches!(touch, Some(Touch::Blocked | Touch::Hold)) {
+            return;
+        }
+        if touch == Some(Touch::Editor) {
+            if let Some(scene) = &mut self.scene {
+                scene.drag_editor(id, at);
+            }
+            return;
+        }
+        if id == MIDDLE && !self.editing() {
+            self.touches.insert(id, Touch::Blocked);
             return;
         }
         let in_view = self.frame.holds(at);
@@ -1077,6 +1175,18 @@ impl App {
             Some(_) => (),
             None if !in_view => {
                 self.touches.insert(id, Touch::Blocked);
+            }
+            None if scene.editing() => {
+                if let Some(action) = scene.press_editor(id, at) {
+                    self.touches.insert(id, Touch::Blocked);
+                    self.trigger(action);
+                } else {
+                    self.touches.insert(id, Touch::Editor);
+                }
+            }
+            None if id != SECOND && scene.on_editor_button(at) => {
+                self.touches.insert(id, Touch::Blocked);
+                self.trigger(Action::Editor);
             }
             None if scene.on_gifts(at) => {
                 self.touches.insert(id, Touch::Blocked);

@@ -95,6 +95,14 @@ pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iter
         _ => None,
     };
     let clock = clock.map(|key| (key, "время в мастерской — утро, день, ночь, снова идёт"));
+    let view = match device {
+        Device::Keys => ("C", "обзор или котик, колесо меняет масштаб"),
+        Device::Touch => ("«обзор»", "двигай карту, двумя пальцами меняй масштаб"),
+        Device::Gamepad => (
+            "Back в мастерской",
+            "обзор или котик, LB и RB меняют масштаб",
+        ),
+    };
     let flight = match device {
         Device::Keys => ("Дважды Пробел", "взлететь или упасть, W и S — выше и ниже"),
         Device::Touch => ("«полёт»", "взлететь или упасть, джойстик — выше и ниже"),
@@ -106,6 +114,8 @@ pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iter
         .filter(move |(key, _)| !workshop || ![GIFTS, BOX].contains(key))
         .chain(clock)
         .chain(workshop.then_some(flight))
+        .filter(move |(key, _)| !workshop || *key != "«импульс»")
+        .chain(workshop.then_some(view))
         .map(move |(key, what)| match key {
             STEP if !auto_step => (key, JUMPED),
             _ => (key, what),

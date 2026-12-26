@@ -14,6 +14,7 @@ mod chronicle;
 mod clock;
 mod cow;
 mod dawn;
+mod editor;
 pub mod explore;
 mod farm;
 pub mod fish;
@@ -701,6 +702,10 @@ impl GameWorld {
     /// к нему, ходят тени и ниндзя, потом живёт мир. В Godot это тоже две половины кадра — физика
     /// и всё остальное.
     pub fn play(&mut self, input: Input) {
+        self.play_step(input, false);
+    }
+
+    fn play_step(&mut self, input: Input, editing: bool) {
         self.hush();
         self.said.clear();
         self.purse.earned = 0;
@@ -717,9 +722,11 @@ impl GameWorld {
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         let flying = self.stars.len();
         self.run_cabins();
-        self.walk(input);
+        if !editing {
+            self.walk(input);
+        }
         let (x, y) = cell_of(input.hands.at);
-        if self.hero.is_dead() {
+        if editing || self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
@@ -730,10 +737,15 @@ impl GameWorld {
         let Self {
             hero, bag, traits, ..
         } = self;
+        // Пока героя нет на карте, вещи теряют его из виду, как при входе в дом.
+        // Иначе уже притянутые улетят за ним за верхнюю границу.
+        let indoors = hero.indoors;
+        hero.indoors |= editing;
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
+        self.hero.indoors = indoors;
         self.hear_loot();
         self.move_foes(flying);
         self.live();
