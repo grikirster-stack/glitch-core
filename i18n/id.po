@@ -8301,6 +8301,10 @@ msgid "Пульт с заводным котиком. Собери ленту к
 msgstr "Konsol kucing mekanis. Susun pita perintah — kucing menjalankannya berurutan"
 
 #: scripts/core/item_notes.gd
+msgid "Работник придёт сам: каждый рассвет — один котик на свободное место"
+msgstr "Pekerja datang sendiri: tiap fajar satu kucing mengisi tempat kosong"
+
+#: scripts/core/item_notes.gd
 msgid "Работник — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды"
 msgstr "Pekerja = kucing ninja yang dibebaskan: malam hari tangkis bintangnya atau pukul dua kali"
 
@@ -8315,6 +8319,10 @@ msgstr "Tempat kerja: kucing mengangkut barang dari peti ke peti, tempat makan, 
 #: scripts/core/item_notes.gd
 msgid "Рабочее место: котик рубит взрослые деревья рядом, а на их месте сажает новые"
 msgstr "Tempat kerja: kucing menebang pohon dewasa di dekatnya dan menanam yang baru"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: котик трясёт деревья и носит плоды в сундук"
+msgstr "Tempat kerja: kucing menggoyang pohon dan membawa buah ke peti"
 
 #: scripts/core/item_notes.gd
 msgid "Рабочее место: ночью котик ходит с фонарём и звоном прогоняет теней"
@@ -8343,6 +8351,10 @@ msgstr "Perjalanan ke dalam lebih lama: {trip_deep} detik, bukan {trip_top}"
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
 msgstr "Bertemulah dengan cacing untuk membuka resep: ia hidup jauh di bawah tanah"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет котик, который заглянет к тебе на рассвете"
+msgstr "Resep dibuka oleh kucing yang mampir saat fajar"
 
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
@@ -8515,6 +8527,10 @@ msgstr "Pasang layar rapat: jadi satu papan. E membukanya: ketik huruf atau gamb
 #: scripts/core/item_notes.gd
 msgid "Стена из резины отбрасывает. Две стенки через три клетки, зажми прыжок — взлетишь зигзагом"
 msgstr "Dinding karet memantulkan. Dua dinding berjarak tiga petak, tahan lompat — naik zigzag"
+
+#: scripts/core/item_notes.gd
+msgid "Сторож придёт сам, на рассвете. Днём он спит, плата — рыбка"
+msgstr "Penjaga datang sendiri saat fajar. Siang tidur, upah satu ikan"
 
 #: scripts/core/item_notes.gd
 msgid "Сторожа нанимают отдельно: расколдуй котика-ниндзя у поста. Днём он спит, плата — рыбка"
@@ -10648,6 +10664,10 @@ msgid "+%d здоровья"
 msgstr "+%d kesehatan"
 
 #: scripts/entities/player.gd
+msgid "{planted} Росток взял твою ДНК — {colors}."
+msgstr "{planted} Tunas mengambil DNA-mu — {colors}."
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "“%s” dari ransel sudah di tangan. Ketuk hantunya lagi"
 
@@ -11133,6 +11153,18 @@ msgstr "Terbang! Naik dan turun — W dan S. Lompat dua kali — kembali ke tana
 #: scripts/entities/player.gd
 msgid "Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю."
 msgstr "Terbang! Naik dan turun — dengan joystick. “Terbang” sekali lagi — kembali ke tanah."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "Sudah ditanam! Di negeri ini jamur tumbuh sebagai ganti pohon — jadinya jamur raksasa."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "Sudah ditanam! Di negeri ini tumbuh palem — jadinya palem."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "Sudah ditanam! Di negeri ini tumbuh cemara kecil — jadinya cemara kecil."
 
 #: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
@@ -14449,6 +14481,10 @@ msgid "Мастеру не хватает: %s"
 msgstr "Perajin kurang: %s"
 
 #: scripts/machines/work_bench.gd
+msgid "На рассвете придёт котик — он останется мастером."
+msgstr "Saat fajar seekor kucing datang — ia akan tinggal sebagai perajin."
+
+#: scripts/machines/work_bench.gd
 msgid "Ночью расколдуй котика-ниндзя — он останется мастером."
 msgstr "Bebaskan kucing ninja di malam hari — ia akan tinggal sebagai perajin."
 
@@ -14637,6 +14673,11 @@ msgid "тележка"
 msgstr "gerobak"
 
 #: scripts/machines/work_guard.gd
+#: scripts/machines/workplace.gd
+msgid "%s ждёт работника"
+msgstr "%s menunggu pekerja"
+
+#: scripts/machines/work_guard.gd
 msgid "%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d."
 msgstr "%s berjaga: tiap %d detik membunyikan lonceng — bayangan dalam %d petak kabur. Diusir malam ini: %d."
 
@@ -14647,6 +14688,10 @@ msgstr "[E] — %s berjaga, mengusir %d"
 #: scripts/machines/work_guard.gd
 msgid "Пост ждёт котика-ниндзя"
 msgstr "Pos menunggu kucing ninja"
+
+#: scripts/machines/work_guard.gd
+msgid "Пост сторожа: место свободно. На рассвете придёт котик — он будет ходить тут с фонарём."
+msgstr "Pos jaga: tempat kosong. Saat fajar seekor kucing datang — ia akan berkeliling di sini dengan lentera."
 
 #: scripts/machines/work_guard.gd
 msgid "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."
@@ -14801,6 +14846,10 @@ msgid "Удочка занята: рыбачит другой котик."
 msgstr "Joran sedang dipakai: kucing lain memancing."
 
 #: scripts/machines/work_rod.gd
+msgid "Удочка: рыбачь своими лапами (E) или подожди: на рассвете придёт котик, останется рыбаком и будет носить рыбки в копилку.%s"
+msgstr "Joran: memancing sendiri (E) atau tunggu: saat fajar seekor kucing datang, jadi pemancing dan membawa ikan ke celengan.%s"
+
+#: scripts/machines/work_rod.gd
 msgid "Удочка: рыбачь своими лапами (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
 msgstr "Joran: memancing sendiri (E) atau bebaskan kucing ninja di malam hari — ia jadi pemancing dan membawa ikan ke celengan.%s"
 
@@ -14928,10 +14977,6 @@ msgid "%s ждёт котика-ниндзя"
 msgstr "%s menunggu kucing ninja"
 
 #: scripts/machines/workplace.gd
-msgid "%s ждёт работника"
-msgstr "%s menunggu pekerja"
-
-#: scripts/machines/workplace.gd
 msgid "%s ждёт рыбку за смену: %s."
 msgstr "%s menunggu ikan harian: %s."
 
@@ -14982,6 +15027,10 @@ msgstr "%s pergi: %s ada di luar zona celengan. Sekarang ia %s."
 #: scripts/machines/workplace.gd
 msgid "%s. За смену: %d."
 msgstr "%s. Hari ini: %d."
+
+#: scripts/machines/workplace.gd
+msgid "%s: место свободно. На рассвете придёт котик и останется работать.%s"
+msgstr "%s: tempat kosong. Saat fajar seekor kucing datang dan tinggal bekerja.%s"
 
 #: scripts/machines/workplace.gd
 msgid "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s"
@@ -25383,6 +25432,10 @@ msgid "Поставь корзину, тележку, удочку или вер
 msgstr "Pasang keranjang, gerobak, joran, atau meja kerja, lalu bebaskan kucing ninja dari sihir di malam hari — ia akan tinggal dan bekerja."
 
 #: scripts/world/farm_board.gd
+msgid "Поставь корзину, тележку, удочку или верстак — на рассвете придёт котик и останется работать."
+msgstr "Pasang keranjang, gerobak, joran, atau meja kerja — saat fajar seekor kucing datang dan tinggal bekerja."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь сундук у прилавка. Продажи из лап не считаются."
 msgstr "Taruh peti di dekat lapak. Jualan dari cakar tak dihitung."
 
@@ -25867,6 +25920,10 @@ msgstr "berjalan: %d"
 #: scripts/world/farm_board.gd
 msgid "корзине нужен работник"
 msgstr "keranjang butuh pekerja"
+
+#: scripts/world/farm_board.gd
+msgid "котик придёт на рассвете"
+msgstr "seekor kucing datang saat fajar"
 
 #: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
@@ -28922,6 +28979,14 @@ msgstr "Gedebuk"
 #: scripts/world/workers.gd
 msgid "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s"
 msgstr "Kamu sudah punya %d %s — kebun tak sanggup memberi makan kucing lagi.%s"
+
+#: scripts/world/workers.gd
+msgid "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: поставь — и завтра он останется."
+msgstr "Pagi ini seekor kucing mampir: “Mrr! Aku cari kerja.” Keranjang dan gerobak muncul di resep: pasang satu, dan besok ia akan tinggal."
+
+#: scripts/world/workers.gd
+msgid "Утром пришёл котик: «Мур! Помогу?» %s"
+msgstr "Pagi ini seekor kucing datang: “Mrr! Mau kubantu?” %s"
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd

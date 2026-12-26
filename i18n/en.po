@@ -8308,6 +8308,10 @@ msgid "Пульт с заводным котиком. Собери ленту к
 msgstr "A clockwork kitty's console. Build a command tape and it follows it in order"
 
 #: scripts/core/item_notes.gd
+msgid "Работник придёт сам: каждый рассвет — один котик на свободное место"
+msgstr "A worker comes by himself: every dawn, one kitty takes a free spot"
+
+#: scripts/core/item_notes.gd
 msgid "Работник — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды"
 msgstr "A worker is a freed ninja kitty: at night bat back its star or hit it twice"
 
@@ -8322,6 +8326,10 @@ msgstr "A workplace: a kitty hauls things from a chest to a chest, feeder or bur
 #: scripts/core/item_notes.gd
 msgid "Рабочее место: котик рубит взрослые деревья рядом, а на их месте сажает новые"
 msgstr "A workplace: a kitty chops grown trees nearby and plants new ones"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: котик трясёт деревья и носит плоды в сундук"
+msgstr "A workplace: a kitty shakes trees and carries fruit to a chest"
 
 #: scripts/core/item_notes.gd
 msgid "Рабочее место: ночью котик ходит с фонарём и звоном прогоняет теней"
@@ -8350,6 +8358,10 @@ msgstr "A deep trip takes longer: {trip_deep} seconds instead of {trip_top}"
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
 msgstr "Meet the worm to unlock the recipe: it lives deep underground"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет котик, который заглянет к тебе на рассвете"
+msgstr "A kitty who drops by at dawn will unlock the recipe"
 
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
@@ -8522,6 +8534,10 @@ msgstr "Put screens side by side: one board. E opens it: type on the keyboard or
 #: scripts/core/item_notes.gd
 msgid "Стена из резины отбрасывает. Две стенки через три клетки, зажми прыжок — взлетишь зигзагом"
 msgstr "A rubber wall bounces you back. Two walls three blocks apart + hold jump: zigzag up"
+
+#: scripts/core/item_notes.gd
+msgid "Сторож придёт сам, на рассвете. Днём он спит, плата — рыбка"
+msgstr "A guard comes by himself at dawn. He sleeps by day; pay is one fish"
 
 #: scripts/core/item_notes.gd
 msgid "Сторожа нанимают отдельно: расколдуй котика-ниндзя у поста. Днём он спит, плата — рыбка"
@@ -10656,6 +10672,10 @@ msgid "+%d здоровья"
 msgstr "+%d health"
 
 #: scripts/entities/player.gd
+msgid "{planted} Росток взял твою ДНК — {colors}."
+msgstr "{planted} The sprout took your DNA — {colors}."
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "“%s” from your backpack is in your paw. Tap the ghost again"
 
@@ -11141,6 +11161,18 @@ msgstr "Flying! Up and down — W and S. Jump twice — back to the ground."
 #: scripts/entities/player.gd
 msgid "Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю."
 msgstr "Flying! Up and down — with the joystick. “Fly” again — back to the ground."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "Planted! In this land mushrooms grow instead of trees, so it will be a giant mushroom."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "Planted! Palms grow in this land, so it will be a palm."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "Planted! Little fir trees grow in this land, so it will be a little fir tree."
 
 #: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
@@ -14466,6 +14498,10 @@ msgid "Мастеру не хватает: %s"
 msgstr "Crafter is missing: %s"
 
 #: scripts/machines/work_bench.gd
+msgid "На рассвете придёт котик — он останется мастером."
+msgstr "A kitty will come at dawn — he'll stay as the crafter."
+
+#: scripts/machines/work_bench.gd
 msgid "Ночью расколдуй котика-ниндзя — он останется мастером."
 msgstr "Free a ninja kitty at night — he'll stay as the crafter."
 
@@ -14654,6 +14690,11 @@ msgid "тележка"
 msgstr "cart"
 
 #: scripts/machines/work_guard.gd
+#: scripts/machines/workplace.gd
+msgid "%s ждёт работника"
+msgstr "%s needs a worker"
+
+#: scripts/machines/work_guard.gd
 msgid "%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d."
 msgstr "%s is on guard: rings the bell every %d seconds — shadows closer than %d squares run away. Chased off tonight: %d."
 
@@ -14664,6 +14705,10 @@ msgstr "[E] — %s is on guard, chased off %d"
 #: scripts/machines/work_guard.gd
 msgid "Пост ждёт котика-ниндзя"
 msgstr "Guard post needs a ninja kitty"
+
+#: scripts/machines/work_guard.gd
+msgid "Пост сторожа: место свободно. На рассвете придёт котик — он будет ходить тут с фонарём."
+msgstr "Guard post: free spot. A kitty will come at dawn — he'll walk here with a lantern."
 
 #: scripts/machines/work_guard.gd
 msgid "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."
@@ -14818,6 +14863,10 @@ msgid "Удочка занята: рыбачит другой котик."
 msgstr "The rod is taken: another kitty is fishing."
 
 #: scripts/machines/work_rod.gd
+msgid "Удочка: рыбачь своими лапами (E) или подожди: на рассвете придёт котик, останется рыбаком и будет носить рыбки в копилку.%s"
+msgstr "Fishing rod: fish yourself (E) or wait: a kitty will come at dawn, stay as a fisher and carry fish to the fish bank.%s"
+
+#: scripts/machines/work_rod.gd
 msgid "Удочка: рыбачь своими лапами (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
 msgstr "Fishing rod: fish yourself (E) or free a ninja kitty at night — he'll stay as a fisher and carry fish to the fish bank.%s"
 
@@ -14945,10 +14994,6 @@ msgid "%s ждёт котика-ниндзя"
 msgstr "%s needs a ninja kitty"
 
 #: scripts/machines/workplace.gd
-msgid "%s ждёт работника"
-msgstr "%s needs a worker"
-
-#: scripts/machines/workplace.gd
 msgid "%s ждёт рыбку за смену: %s."
 msgstr "%s is waiting for the day's fish: %s."
 
@@ -14999,6 +15044,10 @@ msgstr "%s left: the %s is outside the fish bank zones. Now he %s."
 #: scripts/machines/workplace.gd
 msgid "%s. За смену: %d."
 msgstr "%s. Today: %d."
+
+#: scripts/machines/workplace.gd
+msgid "%s: место свободно. На рассвете придёт котик и останется работать.%s"
+msgstr "%s: free spot. A kitty will come at dawn and stay to work.%s"
 
 #: scripts/machines/workplace.gd
 msgid "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s"
@@ -25404,6 +25453,10 @@ msgid "Поставь корзину, тележку, удочку или вер
 msgstr "Place a basket, cart, fishing rod or workbench and free a ninja kitty at night — he'll stay to work."
 
 #: scripts/world/farm_board.gd
+msgid "Поставь корзину, тележку, удочку или верстак — на рассвете придёт котик и останется работать."
+msgstr "Place a basket, cart, fishing rod or workbench — a kitty will come at dawn and stay to work."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь сундук у прилавка. Продажи из лап не считаются."
 msgstr "Put a chest by the stall. Sales from your paws don't count."
 
@@ -25888,6 +25941,10 @@ msgstr "running: %d"
 #: scripts/world/farm_board.gd
 msgid "корзине нужен работник"
 msgstr "the basket needs a worker"
+
+#: scripts/world/farm_board.gd
+msgid "котик придёт на рассвете"
+msgstr "a kitty will come at dawn"
 
 #: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
@@ -28946,6 +29003,14 @@ msgstr "Stompy"
 #: scripts/world/workers.gd
 msgid "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s"
 msgstr "You already have %d %s — the farm can't feed any more kitties.%s"
+
+#: scripts/world/workers.gd
+msgid "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: поставь — и завтра он останется."
+msgstr "A kitty dropped by this morning: “Purr! I'm looking for work.” The basket and the cart are now in your recipes: place one and tomorrow he'll stay."
+
+#: scripts/world/workers.gd
+msgid "Утром пришёл котик: «Мур! Помогу?» %s"
+msgstr "A kitty came this morning: “Purr! Need a paw?” %s"
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd

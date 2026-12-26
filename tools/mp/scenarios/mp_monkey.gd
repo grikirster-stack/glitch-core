@@ -6,7 +6,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_monkey_server — то же на выделенном сервере, и клиентов двое: так играют в четырёх мирах.
 ##
 ## Долгая проба руками: -- --mp-scenario=mp_monkey --seed=7 --fuzz-ops=2000
-## В нашем мире: -- --mp-scenario=mp_monkey_server --world=worlds/murgrad.json --seed=7
+## В нашем мире: -- --mp-scenario=mp_monkey_server --scenario-world=worlds/murgrad.json --seed=7
 
 const Monkey: GDScript = preload("res://tools/scenarios/monkey_play.gd")
 const STEPS: int = 150
@@ -20,10 +20,6 @@ const LIVE_TILES: Array = [IDs.T.WATER, IDs.T.LAVA]
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-func _init() -> void:
-	auto_launch = false   # клиентам нужен файл мира в приветствии
-
-
 func _steps() -> int:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fuzz-ops="):
@@ -34,10 +30,6 @@ func _steps() -> int:
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
-	# Наш мир (--world=): клиент строит его по приветствию, как на настоящем сервере.
-	Net.session["biome"] = World.biome
-	Net.session["pack"] = WorldPack.wire()
-	launch(range(clients))
 	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
 	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
 	var spot: Vector2i = flat_cell()

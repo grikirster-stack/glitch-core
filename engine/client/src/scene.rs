@@ -17,6 +17,7 @@ mod words;
 use crate::{atlas, Action, HEIGHT, PHONE, TAP, WIDTH};
 use bag::Window;
 use climb::Climb;
+pub(crate) use hud::on_clock;
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center, Space},

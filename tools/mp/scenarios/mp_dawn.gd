@@ -24,6 +24,11 @@ const ROUNDS: int = 2
 var _dawns: int = 0
 
 
+## Строка рассвета: в мире без теней про них не говорят (Game.dawn_line).
+static func _dawn(day: int) -> String:
+	return ("День %d. Доброе утро!" if WorldPack.night_danger() <= 0.0 else "День %d. Тени стали хитрее.") % day
+
+
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
@@ -51,7 +56,7 @@ func run_host() -> void:
 		await wait(1.5)   # часы клиента, подведённые назад, рассвет тоже прошли
 		var said: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("День "))
 		ok("хост: рассвет %d — день %d, одна строка о ней" % [r + 1, day0 + 1], dawned
-				and said == ["День %d. Тени стали хитрее." % (day0 + 1)], str(said))
+				and said == [_dawn(day0 + 1)], str(said))
 		if r == 0:
 			ok("хост: итог хозяйства клиента ушёл его герою, у хоста строки нет", uid >= 0 and Farm.best(uid) == 5
 					and notes_with("Хозяйство за день") == 0, str(notes.slice(before)))
@@ -80,7 +85,7 @@ func run_client(_i: int) -> void:
 		var said: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("День "))
 		ok("c0: рассвет %d, свои часы %s хоста — одна строка «День %d», один сигнал, смена как у хоста"
 				% [r + 1, "впереди" if lead > 0.0 else "позади", day0 + 1],
-				said == ["День %d. Тени стали хитрее." % (day0 + 1)] and _dawns == 1 and Game.day_number == day0 + 1
+				said == [_dawn(day0 + 1)] and _dawns == 1 and Game.day_number == day0 + 1
 				and Game.time_of_day >= Balance.NIGHT_END and Game.time_of_day < Balance.NIGHT_END + 0.05,
 				"%s, сигналов %d, день %d, поправок часов %d" % [str(said), _dawns, Game.day_number,
 				Game.net_clock_snaps - snaps0])

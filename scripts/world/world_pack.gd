@@ -169,7 +169,8 @@ static func mob_on(kind: String) -> bool:
 		return false
 	if data.is_empty():
 		return true
-	return bool((data["rules"]["mobs"] as Dictionary).get(kind, true))
+	var mobs: Dictionary = (data.get("rules", {}) as Dictionary).get("mobs", {})
+	return bool(mobs.get(kind, true))
 
 
 static func gen(key: String, def: float) -> float:
