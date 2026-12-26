@@ -87,6 +87,9 @@ impl Scene {
         if self.board.is_some() {
             return self.steer_board(way);
         }
+        if self.lookout.is_some() {
+            return self.turn_telescope(way.0);
+        }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
         let now = spots.iter().find(|&&(spot, _)| Some(spot) == now).copied();
@@ -146,7 +149,10 @@ impl Scene {
     /// Щёлкнуть то, на чём рамка: `second` — как правой кнопкой, `quick` — как с Shift. Рамки ещё
     /// нет — сначала она встанет на рецепт.
     pub fn press_steered(&mut self, second: bool, quick: bool) -> Option<Wish> {
-        if !self.window.steered {
+        if self.lookout.is_some() {
+            // Рамки тут нет: кнопка одна, а край выбирают стрелками.
+            self.fly_there();
+        } else if !self.window.steered {
             self.steer((0, 1));
         } else if !quick || self.world.hand.is_empty() {
             let wish = self.press_window(self.pointer, second, quick);

@@ -191,14 +191,19 @@ impl GameWorld {
         book
     }
 
-    /// Вещи и чертежи, с которыми начинают игру (`main.give_starter_kit`).
-    pub fn give_kit(&mut self) {
+    /// Вещи стартового набора (`main.give_starter_kit`). Чертежи команды остаются прежними.
+    pub(super) fn give_starter_items(&mut self) {
         for (item, count) in KIT {
             self.bag.add(&self.catalog, Stack::new(item, count as u32));
         }
         for (item, count) in PACKED {
             self.bag.pack(&self.catalog, Stack::new(item, count as u32));
         }
+    }
+
+    /// В новом мире вместе с набором выдаются первые чертежи.
+    pub fn give_kit(&mut self) {
+        self.give_starter_items();
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let mut plans = plans(game).to_vec();
         let known = |name: &&str| plans.iter().any(|plan| plan == name);

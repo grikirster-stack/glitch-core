@@ -5373,6 +5373,7 @@ msgstr "BAB GAGAL"
 
 #: scripts/campaign/mission.gd
 #: scripts/ui/journal_panel.gd
+#: scripts/world/letter_marks.gd
 msgid "Глава %d. %s"
 msgstr "Bab %d. %s"
 
@@ -10555,8 +10556,8 @@ msgid "%s не пуст: открой [E] и вынь всё, потом нав�
 msgstr "%s tidak kosong: buka dengan [E], keluarkan semua, lalu arahkan dan tekan X"
 
 #: scripts/entities/player.gd
-msgid "%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
-msgstr "%s sudah tiada — penyewaannya kini tak bertuan. Siapa pun yang pertama menekan E di sana jadi pemiliknya"
+msgid "%s отдыхает — прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
+msgstr "%s sedang istirahat — penyewaannya kini tak bertuan. Siapa pun yang pertama menekan E di sana jadi pemiliknya"
 
 #: scripts/entities/player.gd
 msgid "%s — подойди к призраку ближе"
@@ -14036,8 +14037,8 @@ msgid "Прокат ничей — сначала займи его: нажми 
 msgstr "Penyewaan tak bertuan — ambil alih dulu: tekan E"
 
 #: scripts/machines/ski_rental.gd
-msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
-msgstr "Penyewaan sekarang milikmu: meluncur gratis, ikan tamu untukmu. Kalau kamu tumbang, penyewaan bebas lagi"
+msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Выбьешься из сил — прокат освободится"
+msgstr "Penyewaan sekarang milikmu: meluncur gratis, ikan tamu untukmu. Kalau kamu kelelahan, penyewaan bebas lagi"
 
 #: scripts/machines/ski_rental.gd
 msgid "Прокат уже занят: хозяин — %s"
@@ -18678,6 +18679,7 @@ msgstr "Spasi — lompat keluar"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 msgid "Прочитай терминал"
 msgstr "Baca terminal"
 
@@ -24303,6 +24305,11 @@ msgstr "Kebun yang lama ditinggal jadi milik bersama — bangunan: %d"
 msgid "Дни %d–%d"
 msgstr "Hari %d–%d"
 
+#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
+#: scripts/world/chronicle.gd
+msgid "За озером выросла роща «%s»"
+msgstr "Di seberang danau tumbuh hutan “%s”"
+
 #: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
 msgstr "Sinyal no. %d terkirim ke bintang"
@@ -24314,6 +24321,14 @@ msgstr "Anak kucing %s diturunkan dari atap"
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши — герой дня: %s"
 msgstr "Anak kucing %s diturunkan dari atap — pahlawan hari ini: %s"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили"
+msgstr "Ketukan dari bawah dijawab"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили — %s"
+msgstr "Ketukan dari bawah dijawab — %s"
 
 #: scripts/world/chronicle.gd
 msgid "Найден секретный рецепт края"
@@ -24366,6 +24381,11 @@ msgstr "Rekor lompatan: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Rekor kecepatan: %d km/jam — %s"
+
+#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
+#: scripts/world/chronicle.gd
+msgid "Сложено: %s"
+msgstr "Lengkap: %s"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
@@ -27067,6 +27087,11 @@ msgstr "Ruang antara pembakar dan tunas harus kosong"
 msgid "На траву или землю, над ростком — пустая клетка"
 msgstr "Di rumput atau tanah, dengan petak kosong di atas tunas"
 
+#. над терминалом с дневником прыгает конверт — по нему терминал и узнают
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Про этот стук написано в дневнике Первой семёрки. Ищи конверт над терминалом у лагеря!"
+msgstr "Dia mendengarmu! Buku harian Tujuh Pertama bercerita tentang ketukan ini. Cari amplop di atas terminal dekat kemah!"
+
 #: scripts/world/knock.gd
 msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
 msgstr "Dia mendengarmu! Tanya di Murgrad siapa itu: para kucing sudah lama menebak-nebak."
@@ -27118,6 +27143,10 @@ msgstr "Petik kelopaknya"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Tanya siapa yang mengetuk"
+
+#: scripts/world/knock.gd
+msgid "Там дневник Первой семёрки: они тоже слышали этот стук"
+msgstr "Di sana ada buku harian Tujuh Pertama: mereka juga mendengar ketukan ini"
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
@@ -28188,6 +28217,11 @@ msgstr "[E] — nyanyikan “%s”. Mundur untuk 2 suku kata"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — apa yang bisa kubangun di halaman?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "{who} memberi nama di seberang danau: {what} “{name}”! Kini ada {n} dari 7 suara."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Lihat, ada hutan baru di seberang danau. Ia membalas nyanyianmu!"
@@ -28201,12 +28235,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "Tamu mengigau. “%s… Dulu benda di sana tak punya nama. Kini mereka saling memanggil. %s!”"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Di seberang danau sudah ada yang bernyanyi begitu. Pilih kelopak atau bentuk lain!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "Kaki kucing muncul dari danau! Tunjukkan kelopak cahaya."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "Telapak kaki itu menunggu kelopak cahaya"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "Kaki itu tidak mendengarmu. Mendekatlah ke tepi air sambil membawa kelopak!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."

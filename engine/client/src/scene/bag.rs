@@ -7,6 +7,7 @@ mod orders;
 mod pause;
 mod sample;
 mod steer;
+mod telescope;
 
 use super::Scene;
 use crate::{
@@ -26,6 +27,7 @@ pub(super) use board::Board;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
+pub(super) use telescope::{Heard, Lookout};
 
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;
@@ -265,8 +267,8 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        let other = self.sample.is_some() || self.board.is_some() || self.is_paused();
-        self.window.open || other
+        let other = self.sample.is_some() || self.board.is_some() || self.lookout.is_some();
+        self.window.open || other || self.is_paused()
     }
 
     fn plan(&self) -> &'static Plan {
@@ -390,7 +392,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
-        (self.sample, self.board) = (None, None);
+        (self.sample, self.board, self.lookout) = (None, None, None);
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -461,6 +463,8 @@ impl Scene {
             self.press_sample();
         } else if self.board.is_some() {
             self.press_board();
+        } else if self.lookout.is_some() {
+            self.press_telescope();
         } else {
             self.press_bag(at, second, quick);
         }

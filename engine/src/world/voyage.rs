@@ -1,15 +1,17 @@
 //! Котолёт: склад у доски, груз на рейс, куда летим и сам корабль на площадке. Правила —
 //! scripts/world/voyage.gd и `_check_ground` из scripts/entities/rocket.gd. Заправка и последняя
-//! ночь — в [`siege`], отсчёт и перелёт — в [`flight`].
+//! ночь — в [`siege`], отсчёт и перелёт — в [`flight`], вид в телескоп — в [`sights`].
 
 mod cargo;
 pub(super) mod flight;
 mod shop;
 pub(super) mod siege;
+mod sights;
 pub(super) mod words;
 
 pub use flight::{Hitch, FLIGHT};
 pub use siege::{Siege, Watch};
+pub use sights::Sighting;
 
 use super::{cell, Building, GameWorld, STEP};
 use crate::{

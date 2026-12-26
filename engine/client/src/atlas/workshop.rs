@@ -9,7 +9,7 @@ use mur_glitch_core::{terrain::Biome, world::GameWorld};
 use std::path::PathBuf;
 
 pub(super) const OPEN: [i32; 4] = [6, 3, 82, 81];
-const BACK: [i32; 4] = [222, 262, 196, 50];
+const CANVAS: [i32; 4] = [236, 262, 348, 50];
 const SLOTS: [[i32; 4]; 3] = [[56, 117, 168, 98], [236, 117, 168, 98], [416, 117, 168, 98]];
 
 pub(crate) struct Card {
@@ -18,6 +18,18 @@ pub(crate) struct Card {
     error: Option<&'static str>,
     seed: i64,
     biome: Biome,
+    flat: bool,
+}
+
+impl Card {
+    fn can_create(&self) -> bool {
+        self.slots.iter().any(Option::is_none)
+    }
+
+    fn back(&self) -> [i32; 4] {
+        let x = if self.can_create() { 56 } else { 236 };
+        [x, 262, 168, 50]
+    }
 }
 
 impl App {
@@ -40,6 +52,7 @@ impl App {
                 error: None,
                 seed,
                 biome,
+                flat: false,
             });
             return;
         };
@@ -52,6 +65,10 @@ impl App {
                 card.selected = (card.selected + step) % SLOTS.len();
                 card.error = None;
             }
+            Action::Use if card.can_create() => {
+                card.flat = !card.flat;
+                card.error = None;
+            }
             Action::Enter => {
                 let index = card.selected;
                 let player = worlds::player(&self.profile, self.home);
@@ -62,8 +79,11 @@ impl App {
                         worlds::open_workshop(&self.worlds, godot, index + 1, path, player)
                     }
                     None => {
-                        let world =
-                            GameWorld::new_workshop(card.seed, card.biome, player, index + 1);
+                        let world = if card.flat {
+                            GameWorld::new_flat_workshop(card.seed, card.biome, player, index + 1)
+                        } else {
+                            GameWorld::new_workshop(card.seed, card.biome, player, index + 1)
+                        };
                         worlds::create_workshop(&self.worlds, godot, index + 1, &world)
                             .map(|path| (path, world))
                             .map_err(|e| match e.kind() {
@@ -75,6 +95,7 @@ impl App {
                 match opened {
                     Ok((path, world)) => {
                         self.file = path;
+                        self.first_write = false;
                         self.start_world(world, None);
                         if new {
                             self.welcome_to_workshop();
@@ -116,8 +137,10 @@ impl App {
         let hit = |[u, v, w, h]: [i32; 4]| (u..u + w).contains(&x) && (v..v + h).contains(&y);
         if let Some(card) = &mut self.workshop {
             if fresh {
-                if hit(BACK) {
+                if hit(card.back()) {
                     self.choose_workshop(Action::Close);
+                } else if card.can_create() && hit(CANVAS) {
+                    self.choose_workshop(Action::Use);
                 } else if let Some(i) = SLOTS.iter().copied().position(hit) {
                     card.selected = i;
                     self.choose_workshop(Action::Enter);
@@ -165,8 +188,13 @@ impl App {
         centered(c, 320, 40, 3, "Мастерская", IVORY);
         let (name, tint, _) = look(card.biome);
         let label = format!("{}   Сид {}", name, card.seed);
-        if card.slots.iter().any(Option::is_none) {
-            centered(c, 320, 72, 1, "Для новой мастерской", GOLD);
+        if card.can_create() {
+            let terrain = if card.flat {
+                "В новой мастерской ровная земля без пещер и руды"
+            } else {
+                "В новой мастерской обычный рельеф выбранного края"
+            };
+            centered(c, 320, 72, 1, terrain, GOLD);
             let scale = if super::text::width(&label, 2) <= 540 {
                 2
             } else {
@@ -199,7 +227,22 @@ impl App {
             1
         };
         centered(c, 320, 231, scale, line, color);
-        panel(c, BACK, 0x92799e, 0x352843);
-        centered(c, 320, 280, 2, back, IVORY);
+        let area = card.back();
+        panel(c, area, 0x92799e, 0x352843);
+        centered(c, area[0] + area[2] / 2, 280, 2, back, IVORY);
+        if card.can_create() {
+            let canvas = if card.flat {
+                "Ровный холст"
+            } else {
+                "Обычный холст"
+            };
+            let label = if self.device == Device::Touch {
+                canvas.to_owned()
+            } else {
+                format!("{}  {canvas}", labels.key("E"))
+            };
+            panel(c, CANVAS, MINT, if card.flat { 0x22525b } else { INK });
+            centered(c, 410, 280, 2, &label, MINT);
+        }
     }
 }

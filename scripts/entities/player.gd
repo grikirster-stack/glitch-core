@@ -4602,6 +4602,10 @@ func _talk_input() -> void:
 			else:
 				(b as YardBell).ring()
 		return
+	# Мяу-пианино: ноту сыграет хост, а роща за озером отвечает у того, кто нажал (StarEcho).
+	if tg.get("node") is MeowPiano and is_instance_valid(Game.star_echo):
+		Game.star_echo.piano_note(tg["node"], self)
+		return
 	if String(tg.get("kind", "")) != ET_CAT:
 		return
 	var npc_i: int = int(tg.get("npc", -1))
@@ -8442,7 +8446,7 @@ func _rent_on_death() -> void:
 			_rent_return(int(gear), "")
 	if SkiRental.release_owned(self) > 0:
 		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", ""))
-		NetCoop.team_notify(Tr.pack("%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин",
+		NetCoop.team_notify(Tr.pack("%s отдыхает — прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин",
 				[who if who != "" else Tr.word("Котик")]), Color(1.0, 0.86, 0.5))
 
 

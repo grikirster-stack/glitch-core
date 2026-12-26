@@ -151,8 +151,8 @@ static func line(bits: int) -> String:
 		return NOBODY
 	if n < SEATS:
 		return Tr.pack(SOME, {"n": n})
-	# Лапа ждёт того, у кого уже расцвёл первый цветок света; по сети она пока не приходит (StarEcho).
-	return SEVEN_LAKE if Game.star_song.awake and not Net.is_online() else SEVEN
+	# Лапа ждёт там, где уже расцвёл первый цветок света (StarEcho).
+	return SEVEN_LAKE if Game.star_song.awake else SEVEN
 
 
 ## «Лу-лу!» — слоги словами каталога: получатель споёт имя на своём языке.

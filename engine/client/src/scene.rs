@@ -40,7 +40,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Pause, Sample, Surprise, Window};
+use bag::{Board, Heard, Lookout, Pause, Sample, Surprise, Window};
 use cabin::Indoors;
 use climb::Climb;
 use crew::Zones;
@@ -156,9 +156,10 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Список вещей: образцы тележки и верстака или заказ ящика. И окно доски склада.
+    /// Список вещей: образцы тележки и верстака или заказ ящика. И окна доски склада и телескопа.
     sample: Option<Sample>,
     board: Option<Board>,
+    lookout: Option<Lookout>,
     pause: Option<Pause>,
     surprise: Surprise,
     /// Какие зоны копилок сейчас видны.
@@ -185,6 +186,8 @@ pub(crate) struct Scene {
     respite: Option<Respite>,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
+    /// О чём телескоп уже рассказал.
+    heard: Heard,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
     /// И уже черпал воду ведром.
@@ -195,6 +198,8 @@ pub(crate) struct Scene {
     pub cues: Vec<Cue>,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
+    /// Только у игры, начатой из мастерской в этом сеансе.
+    pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
     sketch: Canvas,
@@ -258,6 +263,7 @@ impl Scene {
         let mut scene = Self {
             gallery,
             touched: false,
+            map_start: None,
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             world,
@@ -284,6 +290,7 @@ impl Scene {
             window: Window::default(),
             sample: None,
             board: None,
+            lookout: None,
             pause: None,
             surprise: Surprise::default(),
             zones: Zones::default(),
@@ -301,6 +308,7 @@ impl Scene {
             comfort,
             respite: None,
             told_night: false,
+            heard: Heard::default(),
             has_ridden: false,
             has_scooped: false,
             asked: 0,
@@ -473,6 +481,7 @@ impl Scene {
             _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
+            Action::Jump if self.lookout.is_some() => self.fly_there(),
             Action::Skills => self.open_skills(),
             Action::Gift => self.open_gift(),
             Action::Dig => self.tool = Tool::Dig,
@@ -536,6 +545,10 @@ impl Scene {
             None => return false,
         }
         true
+    }
+
+    pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {
+        &mut self.world
     }
 
     pub fn world(&self) -> &GameWorld {
@@ -792,6 +805,7 @@ impl Scene {
             self.arrive();
         }
         self.step_room();
+        self.step_telescope();
         if self.world.hero.flying != flew {
             self.flight_changed();
         }

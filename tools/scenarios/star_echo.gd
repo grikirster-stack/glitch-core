@@ -95,6 +95,8 @@ func run() -> void:
 	await _tap_e()
 	ok("ещё один зов не тратит лепесток и не меняет имя", _named())
 	ok("дневник отличает имя от повтора на месте", _story("grove") == 1 and _story("paw_return") == 0)
+	var world_log: String = " ".join(Chronicle.lines())
+	ok("хроника мира помнит, как назвали рощу", world_log.count("За озером выросла роща «Ми-ми-ми»") == 1, world_log)
 	player.global_position = echo.global_position + Vector2(220, -60)
 	player.vel = Vector2.ZERO
 	await wait(0.15)
@@ -104,8 +106,8 @@ func run() -> void:
 	await _tap_e()
 	await _tap_e()
 	ok("ушли с берега и позвали снова — в дневнике одно возвращение", _story("paw_return") == 1)
-	ok("песня остаётся в файле хозяина, в снимок входа не попадает",
-			Game.save_state().has("star_echo") and not Save.gather_join()["game"].has("star_echo"))
+	ok("песня — и в файле хозяина, и в снимке входа: по сети она общая",
+			Game.save_state().has("star_echo") and Save.gather_join()["game"].get("star_echo") == Game.save_state()["star_echo"])
 	_travel()
 	await _at_home()
 	await _piano()

@@ -5375,6 +5375,7 @@ msgstr "CAPÍTULO FALLIDO"
 
 #: scripts/campaign/mission.gd
 #: scripts/ui/journal_panel.gd
+#: scripts/world/letter_marks.gd
 msgid "Глава %d. %s"
 msgstr "Capítulo %d. %s"
 
@@ -10563,8 +10564,8 @@ msgid "%s не пуст: открой [E] и вынь всё, потом нав�
 msgstr "%s no está vacío: ábrelo con [E], saca todo, luego apúntalo y pulsa X"
 
 #: scripts/entities/player.gd
-msgid "%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
-msgstr "%s se fue: su puesto de alquiler ya no es de nadie. Quien pulse E en él primero será el dueño"
+msgid "%s отдыхает — прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
+msgstr "%s está descansando: el puesto de alquiler ya no es de nadie. Quien pulse E en él primero será el dueño"
 
 #: scripts/entities/player.gd
 msgid "%s — подойди к призраку ближе"
@@ -14053,8 +14054,8 @@ msgid "Прокат ничей — сначала займи его: нажми 
 msgstr "El alquiler no es de nadie: primero quédatelo, pulsa E"
 
 #: scripts/machines/ski_rental.gd
-msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
-msgstr "El alquiler ya es tuyo: viaja gratis y los peces de los visitantes son para ti. Si te derriban, el puesto vuelve a quedar libre"
+msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Выбьешься из сил — прокат освободится"
+msgstr "El alquiler ya es tuyo: viaja gratis y los peces de los clientes son para ti. Si te quedas sin fuerzas, el puesto vuelve a quedar libre"
 
 #: scripts/machines/ski_rental.gd
 msgid "Прокат уже занят: хозяин — %s"
@@ -18695,6 +18696,7 @@ msgstr "Espacio — saltar fuera"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 msgid "Прочитай терминал"
 msgstr "Lee un terminal"
 
@@ -24323,6 +24325,11 @@ msgstr "Una granja abandonada hace mucho pasó a ser de todos: construcciones: %
 msgid "Дни %d–%d"
 msgstr "Días %d–%d"
 
+#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
+#: scripts/world/chronicle.gd
+msgid "За озером выросла роща «%s»"
+msgstr "Al otro lado del lago creció el bosque «%s»"
+
 #: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
 msgstr "La señal n.º %d se fue a las estrellas"
@@ -24334,6 +24341,14 @@ msgstr "El minino %s fue bajado del tejado"
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши — герой дня: %s"
 msgstr "El minino %s fue bajado del tejado; héroe del día: %s"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили"
+msgstr "Respondieron a la llamada de abajo"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили — %s"
+msgstr "Respondieron a la llamada de abajo: %s"
 
 #: scripts/world/chronicle.gd
 msgid "Найден секретный рецепт края"
@@ -24386,6 +24401,11 @@ msgstr "Récord de salto: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Récord de velocidad: %d km/h — %s"
+
+#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
+#: scripts/world/chronicle.gd
+msgid "Сложено: %s"
+msgstr "Completa: %s"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
@@ -27090,6 +27110,11 @@ msgstr "Entre el quemador y el brote no debe haber nada"
 msgid "На траву или землю, над ростком — пустая клетка"
 msgstr "En hierba o tierra, con una casilla vacía encima del brote"
 
+#. над терминалом с дневником прыгает конверт — по нему терминал и узнают
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Про этот стук написано в дневнике Первой семёрки. Ищи конверт над терминалом у лагеря!"
+msgstr "¡Te ha oído! El diario de los Primeros Siete habla de esta llamada. ¡Busca el sobre encima del terminal del campamento!"
+
 #: scripts/world/knock.gd
 msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
 msgstr "¡Te ha oído! Pregunta en Murgrad quién es: los gatitos llevan mucho tiempo tratando de adivinarlo."
@@ -27141,6 +27166,10 @@ msgstr "Recoge los pétalos"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Pregunta quién llama"
+
+#: scripts/world/knock.gd
+msgid "Там дневник Первой семёрки: они тоже слышали этот стук"
+msgstr "Allí está el diario de los Primeros Siete: ellos también oyeron esta llamada"
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
@@ -28211,6 +28240,11 @@ msgstr "[E] — cantar «%s». Da un paso atrás para 2 sílabas"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — ¿qué puedo construir en el patio?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "¡{who} puso un nombre al otro lado del lago: {what} «{name}»! Ya hay {n} de 7 voces."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "«¡%s!» Mira, ¡creció un bosque al otro lado del lago! ¡Te responde cantando!"
@@ -28224,12 +28258,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "El Visitante sueña en voz alta. «%s… Allí las cosas no tenían nombre. Ahora se llaman unas a otras. ¡%s!»"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Al otro lado del lago ya cantan así. ¡Elige otro pétalo u otra forma!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "¡Una pata sale del lago! Muéstrale un pétalo de luz."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "La pata espera un pétalo de luz"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "La pata no te oyó. ¡Acércate a la orilla con un pétalo!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."

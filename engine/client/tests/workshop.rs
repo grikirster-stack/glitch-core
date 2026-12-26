@@ -1,6 +1,9 @@
 //! Мастерские глазами игрока в атласе. Состояние мира проверяем по файлу между входами.
 use mur_episode::{Action, App, Button, Device, Gamepad, Screen, HEIGHT, WIDTH};
-use mur_glitch_core::world::save::decode;
+use mur_glitch_core::{
+    terrain::Biome,
+    world::{save::decode, GameWorld},
+};
 use std::{fs, path::Path};
 
 fn press(app: &mut App, action: Action) {
@@ -24,6 +27,11 @@ fn check_clock(path: &Path, mode: i64, time: f64) {
     let game = saved.data.get("game").unwrap();
     assert_eq!(game.int("clock_mode", -1), mode);
     assert_eq!(game.float("time_of_day", -1.), time);
+}
+
+fn world_pack(path: &Path) -> String {
+    let saved = decode(&fs::read(path).unwrap()).unwrap();
+    saved.data.text("world_pack", "").to_owned()
 }
 
 #[test]
@@ -53,22 +61,90 @@ fn keyboard_creates_the_chosen_land_and_resumes_it_after_restart() {
     assert_eq!(saved.title, "Мастерская 2");
     assert_eq!(saved.seed, 4242);
     assert_eq!(saved.biome, "snow");
+    assert!(world_pack(&file).is_empty());
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Atlas);
     check_clock(&file, 1, 0.10);
     drop(app);
 
-    // С другой карты открыли занятый слот. Остались и снег, и утро.
+    // На другой карте выбрали ровный холст. У занятого слота остались рельеф, снег и утро.
     let mut app = App::open(&dir).unwrap();
     press(&mut app, Action::Atlas);
     press(&mut app, Action::Place);
     assert_eq!(app.summary(), "seed=31337 biome=0");
     press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Use);
     tap(&mut app, 320, 166);
     assert!(app.summary().starts_with("world=4242 biome=1 "));
     press(&mut app, Action::WorkshopClock);
     press(&mut app, Action::Atlas);
     check_clock(&file, 2, 0.42);
+    assert!(world_pack(&file).is_empty());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn flat_canvas_survives_restart_and_a_different_choice_for_new_worlds() {
+    let dir = std::env::temp_dir().join(format!("mur-flat-keys-{}", std::process::id()));
+    let worlds = dir.join("worlds");
+    fs::create_dir_all(&worlds).unwrap();
+    fs::write(
+        worlds.join("settings.cfg"),
+        "[access]\nkeys={\"use\": 88, \"take\": 69}\n",
+    )
+    .unwrap();
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::Right);
+    press(&mut app, Action::WorkshopClock);
+    assert_eq!(app.logical(b'X'), Some(b'E'));
+    let ordinary = frame(&app);
+    app.key(Action::Use, true);
+    app.key(Action::Use, true);
+    app.key(Action::Use, false);
+    assert!(frame(&app) != ordinary);
+    press(&mut app, Action::Use);
+    assert!(frame(&app) == ordinary);
+    press(&mut app, Action::Use);
+    press(&mut app, Action::Enter);
+    let file = worlds.join("s_Мастерская_1.mgw");
+    let pack = world_pack(&file);
+    assert_eq!(pack, GameWorld::flat_text(Biome::Snow));
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Atlas);
+    drop(app);
+
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Enter);
+    assert!(app.summary().starts_with("world=31337 biome=1 "));
+    press(&mut app, Action::WorkshopClock);
+    press(&mut app, Action::Atlas);
+    check_clock(&file, 2, 0.42);
+    assert_eq!(world_pack(&file), pack);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn full_card_has_only_the_back_button_below_the_slots() {
+    let dir = std::env::temp_dir().join(format!("mur-flat-full-{}", std::process::id()));
+    let worlds = dir.join("worlds");
+    fs::create_dir_all(&worlds).unwrap();
+    for i in 1..=3 {
+        fs::write(worlds.join(format!("s_Мастерская_{i}.mgw")), b"MGRW").unwrap();
+    }
+    let mut app = App::open(&dir).unwrap();
+    press(&mut app, Action::Atlas);
+    let atlas = frame(&app);
+    press(&mut app, Action::WorkshopClock);
+    let full = frame(&app);
+    assert!(full != atlas);
+    press(&mut app, Action::Use);
+    tap(&mut app, 410, 287);
+    assert!(frame(&app) == full);
+    tap(&mut app, 320, 287);
+    assert!(frame(&app) == atlas);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -95,9 +171,11 @@ fn gamepad_moves_between_slots_without_turning_atlas_pages() {
     push(&mut app, Button::LeftStick);
     push(&mut app, Button::Right);
     push(&mut app, Button::Left);
+    push(&mut app, Button::X);
     push(&mut app, Button::A);
     assert!(app.summary().starts_with("world=31337 biome=0 "));
-    assert!(dir.join("worlds/s_Мастерская_1.mgw").is_file());
+    let file = dir.join("worlds/s_Мастерская_1.mgw");
+    assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -130,9 +208,16 @@ fn phone_requires_a_new_touch_and_keeps_the_map_and_buttons_behind_the_card() {
     assert!(!dir.join("worlds/s_Мастерская_1.mgw").exists());
 
     tap(&mut app, left + 47, 40);
+    tap(&mut app, left + 140, 287);
+    assert_eq!(app.summary(), page);
+    tap(&mut app, left + 47, 40);
+    app.pointer(0, left + 410, 287, true);
+    app.pointer(0, left + 410, 287, true);
+    app.pointer(0, left + 410, 287, false);
     tap(&mut app, left + 500, 166);
     assert!(app.summary().starts_with("world=31337 biome=0 "));
-    assert!(dir.join("worlds/s_Мастерская_3.mgw").is_file());
+    let file = dir.join("worlds/s_Мастерская_3.mgw");
+    assert_eq!(world_pack(&file), GameWorld::flat_text(Biome::Meadow));
     fs::remove_dir_all(dir).unwrap();
 }
 

@@ -127,13 +127,17 @@ impl Scene {
         let earned = purse.earned > 0;
         if let (true, Some(fish)) = (earned, purse.fish) {
             let earned = words::fishes(purse.earned as i32);
-            news.push(format!("+{earned} — всего {fish}"));
+            news.push(if purse.map.is_some() {
+                format!("+{earned} — на этой карте {fish}")
+            } else {
+                format!("+{earned} — всего {fish}")
+            });
         }
         for words in news {
             self.touched = true;
             self.announce(words);
         }
-        if earned {
+        if earned && self.world.purse.map.is_none() {
             self.hint_skill();
         }
     }

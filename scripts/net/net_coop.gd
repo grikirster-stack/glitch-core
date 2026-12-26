@@ -474,6 +474,9 @@ func _on_coop(sender: int, payload: PackedByteArray) -> void:
 			Game.net_apply_relay(d.get("have", {}), d.get("req", {}))
 		NetCodec.CoopEv.CORE:
 			Game.net_apply_core(int(d.get("arcs", 0)), d.get("cell", Vector2i(-1, -1)))
+		NetCodec.CoopEv.SONG:
+			if is_instance_valid(Game.star_echo):
+				Game.star_echo.net_apply(d["song"])
 		NetCodec.CoopEv.AWAY:
 			away_rows = d.get("rows", [])
 			_away_t = AWAY_SHOW_SEC

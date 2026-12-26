@@ -70,6 +70,7 @@ func read_chapter(i: int) -> bool:
 	elif letter_done(land):
 		Game.notify(Tr.f("{title} — сложено! Прочитай в журнале (J)", {"title": Lore.letter_title(land)}),
 				Color(1.0, 0.9, 0.55))
+		Chronicle.note("letter", "", SevenLetters.TITLES[land])   # хроника мира
 	else:
 		Game.notify(Tr.f("{title}: кусочек {n} из {all} (J)", {"title": Lore.letter_title(land),
 				"n": letter_parts(land), "all": SevenLetters.PARTS}), Color(1.0, 0.95, 0.75))
