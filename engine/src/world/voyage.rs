@@ -1,0 +1,693 @@
+//! Котолёт: склад у доски, груз на рейс, куда летим и сам корабль на площадке. Правила —
+//! scripts/world/voyage.gd и `_check_ground` из scripts/entities/rocket.gd. Заправка, последняя
+//! ночь, кабина и перелёт придут следом.
+
+mod cargo;
+mod words;
+
+use super::{cell, Building, GameWorld, STEP};
+use crate::{
+    body::center,
+    catalog::{Item, Machine as Kind, Tile},
+    godot::Variant,
+    inventory::{stow, Stack},
+    sound::Sound,
+    terrain::{Biome, HEIGHT, WIDTH},
+    worldgen::Cell,
+};
+use alloc::vec::Vec;
+
+/// Склад — сундуки не дальше стольких клеток от доски.
+pub const STORE: i32 = 8;
+/// Следующий край открывают столько выполненных заданий деревни.
+pub const TASKS: i64 = 5;
+/// Ростом котолёт в столько клеток, и столько неба нужно ему над носом.
+pub const TALL: i32 = 7;
+const SKY: i32 = 12;
+/// Собирается он столько секунд, а площадку ему ищут не дальше стольких клеток от доски.
+const BUILD: f64 = 4.0;
+const NEAR: i32 = 18;
+/// Сдать груз можно не дальше стольких пикселей от доски.
+const REACH: f64 = 130.0;
+/// Склад пересчитывают, рюкзак и землю под котолётом смотрят раз в столько секунд.
+const COUNT: f64 = 0.25;
+const LOOK: f64 = 0.5;
+const GROUND: f64 = 0.5;
+const HP: f64 = 100.0;
+
+/// Строка списка груза.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Line {
+    pub item: Item,
+    pub need: u32,
+    /// Сколько уже лежит на складе.
+    pub have: u32,
+}
+
+impl Line {
+    fn short(&self) -> u32 {
+        self.need.saturating_sub(self.have)
+    }
+}
+
+/// Что случилось со складом и котолётом.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VoyageEvent {
+    /// Груз собран: пора к доске. `true` — котолёт уже стоит, его только загрузить.
+    Ready(bool),
+    /// Этой вещи вместе с рюкзаком хватит, и столько строк списка теперь закрыто.
+    Enough(Item, usize),
+    /// Котолёт встал на площадку.
+    Built,
+    /// Груз ушёл в трюм, летим в этот край.
+    Loaded(Biome),
+}
+
+/// Что ответила доска. Словами это скажет [`Answer::words`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Answer {
+    NoBoard,
+    /// Рядом с доской нет сундуков.
+    NoChests,
+    /// Рядом с котиком нет своего сундука, из которого можно отправить груз.
+    NoSource,
+    Far,
+    /// Сундуки склада полны, и ничего не легло.
+    Crammed,
+    /// В рюкзаке нет ничего из списка.
+    Nothing,
+    /// Сложили на склад. `full` — остальное не влезло.
+    Stored {
+        parts: Vec<(Item, u32)>,
+        full: bool,
+    },
+    /// Котолёт уже загружен.
+    Packed,
+    /// Лететь пока некуда.
+    NoRoute,
+    /// Груза не хватает.
+    Short,
+    /// Рядом с доской нет ровного места под небом.
+    NoPad,
+    /// Туда пока нельзя.
+    Shut(Biome),
+    Course(Biome),
+}
+
+/// Котолёт на площадке.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rocket {
+    /// Клетка над серединой площадки, на ней стоит низ корпуса.
+    pub cell: Cell,
+    /// Доля сборки: ступени встают снизу вверх.
+    pub build: f64,
+    /// Доля бака и щит.
+    pub fuel: f64,
+    pub hp: f64,
+    /// Груз в трюме — для этого края.
+    pub hold: Option<Biome>,
+    /// Через сколько секунд снова посмотреть, есть ли под ним земля.
+    wait: f64,
+}
+
+impl Rocket {
+    fn at(cell: Cell, build: f64) -> Self {
+        Self {
+            cell,
+            build,
+            fuel: 0.0,
+            hp: HP,
+            hold: None,
+            wait: 0.0,
+        }
+    }
+}
+
+/// Перелёты этой игры и склад этого мира.
+#[derive(Clone, Debug)]
+pub struct Voyage {
+    /// Где котики уже были: туда маршрут открыт.
+    pub visited: Vec<Biome>,
+    pub flights: i64,
+    /// Край, который выбрали сами. Без него летят в следующий по цепочке.
+    target: Option<Biome>,
+    /// Доска, которая считает склад. Остальные — запасные.
+    pub board: Option<Cell>,
+    pub cargo: Vec<Line>,
+    /// На складе лежит всё из списка.
+    pub ready: bool,
+    pub rocket: Option<Rocket>,
+    /// Сколько заданий выполнила деревня, когда склад считали в последний раз.
+    helped: i64,
+    count: f64,
+    look: f64,
+    /// Для какого списка и о каких вещах уже сказано, что их хватит.
+    list: Vec<(Item, u32)>,
+    told: Vec<Item>,
+    pub events: Vec<VoyageEvent>,
+}
+
+/// Следующий край по цепочке перелётов.
+fn next(land: Biome) -> Option<Biome> {
+    Biome::ALL.get(place(land) + 1).copied()
+}
+
+fn place(land: Biome) -> usize {
+    land as usize
+}
+
+fn land(name: &str) -> Option<Biome> {
+    Biome::ALL.into_iter().find(|land| land.id() == name)
+}
+
+impl Voyage {
+    /// Игра началась в этом краю.
+    pub(super) fn new(here: Biome) -> Self {
+        Self {
+            visited: Vec::from([here]),
+            flights: 0,
+            target: None,
+            board: None,
+            cargo: Vec::new(),
+            ready: false,
+            rocket: None,
+            helped: 0,
+            count: 0.0,
+            look: 0.0,
+            list: Vec::new(),
+            told: Vec::new(),
+            events: Vec::new(),
+        }
+    }
+
+    /// Из раздела `voyage`. В старых файлах его нет: тогда никто никуда не летал.
+    pub(super) fn read(file: Option<&Variant>, here: Biome) -> Self {
+        let Some(file) = file else {
+            return Self::new(here);
+        };
+        let rocket = file.get("rocket_cell").and_then(cell).map(|cell| Rocket {
+            fuel: file.float("fuel", 0.0),
+            hp: file.float("rocket_hp", HP),
+            hold: land(file.text("loaded_for", "")),
+            ..Rocket::at(cell, file.float("rocket_build", 1.0))
+        });
+        let mut visited: Vec<Biome> = file
+            .list("visited")
+            .iter()
+            .filter_map(|name| land(name.as_str()?))
+            .collect();
+        if !visited.contains(&here) {
+            visited.push(here);
+        }
+        Self {
+            visited,
+            flights: file.int("flights", 0),
+            target: land(file.text("target", "")),
+            rocket,
+            ..Self::new(here)
+        }
+    }
+
+    pub(super) fn save(&self, file: &mut Variant, here: Biome, home: i64) {
+        const NOWHERE: Cell = Cell { x: -1, y: -1 };
+        let name = |land: Option<Biome>| land.map_or("", Biome::id);
+        let visited = self.visited.iter().map(|land| Variant::from(land.id()));
+        let rocket = self.rocket.as_ref();
+        file.set("biome", here.id());
+        file.set("visited", visited.collect::<Variant>());
+        file.set("home_seed", home);
+        file.set("flights", self.flights);
+        file.set("intro_done", file.flag("intro_done", false));
+        file.set("target", name(self.target));
+        file.set("rocket_cell", rocket.map_or(NOWHERE, |rocket| rocket.cell));
+        file.set("rocket_build", rocket.map_or(0.0, |rocket| rocket.build));
+        file.set("fuel", rocket.map_or(0.0, |rocket| rocket.fuel));
+        file.set("rocket_hp", rocket.map_or(HP, |rocket| rocket.hp));
+        file.set("loaded_for", name(rocket.and_then(|rocket| rocket.hold)));
+    }
+
+    /// Самый дальний край, где уже были.
+    fn frontier(&self) -> Biome {
+        let far = self.visited.iter().copied().max_by_key(|&land| place(land));
+        far.unwrap_or(Biome::Meadow)
+    }
+}
+
+impl GameWorld {
+    /// Шаг склада и котолёта: сразу после часов, как у `Game.voyage`.
+    pub(super) fn tend_voyage(&mut self) {
+        if let Some(rocket) = &mut self.voyage.rocket {
+            if rocket.build < 1.0 {
+                rocket.build = (rocket.build + STEP / BUILD).min(1.0);
+            }
+        }
+        self.voyage.look -= STEP;
+        if self.voyage.look <= 0.0 {
+            self.voyage.look = LOOK;
+            self.cheer_cargo();
+        }
+        self.voyage.count -= STEP;
+        if self.voyage.count <= 0.0 {
+            self.voyage.count = COUNT;
+            self.count_cargo();
+        }
+    }
+
+    /// Подкопали — котолёт съезжает вниз до земли, а не висит в воздухе.
+    pub(super) fn drop_rocket(&mut self) {
+        let Some(rocket) = &mut self.voyage.rocket else {
+            return;
+        };
+        rocket.wait -= STEP;
+        if rocket.wait > 0.0 {
+            return;
+        }
+        rocket.wait = GROUND;
+        let Cell { x, y } = rocket.cell;
+        let under = y + 1;
+        let stands = |x: i32| self.catalog.tile(Tile(self.cells.tile(x, under))).solid;
+        if under < HEIGHT as i32 - 1 && !(x - 1..=x + 1).any(stands) {
+            rocket.cell.y += 1;
+        }
+    }
+
+    // ------------------------------------------------------------------ СКЛАД
+
+    /// Сундуки склада.
+    pub fn store_chests(&self) -> Vec<usize> {
+        let Some(board) = self.voyage.board else {
+            return Vec::new();
+        };
+        let near = |building: &Building| {
+            let (dx, dy) = (building.cell.x - board.x, building.cell.y - board.y);
+            building.chest.is_some() && dx.abs() <= STORE && dy.abs() <= STORE
+        };
+        let all = self.buildings.iter().enumerate();
+        all.filter(|(_, building)| near(building))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    /// Куда класть груз: в обычные сундуки, а с замочком — только если других нет.
+    fn cargo_chests(&self) -> Vec<usize> {
+        let mut chests = self.store_chests();
+        chests.retain(|&i| self.buildings[i].kind == Kind::Chest);
+        let locked = |i: &usize| {
+            let chest = self.buildings[*i].chest.as_ref();
+            chest.is_some_and(|chest| chest.locked)
+        };
+        if chests.iter().any(|i| !locked(i)) {
+            chests.retain(|i| !locked(i));
+        }
+        chests
+    }
+
+    /// Пересчитать склад: доска, список и сколько лежит.
+    fn count_cargo(&mut self) {
+        let boards = self.buildings.iter();
+        let boards = boards.filter(|building| building.kind == Kind::Storage);
+        let boards: Vec<Cell> = boards.map(|building| building.cell).collect();
+        let known = self.voyage.board.filter(|board| boards.contains(board));
+        let first = || boards.iter().min_by_key(|cell| (cell.y, cell.x)).copied();
+        self.voyage.board = known.or_else(first);
+        self.voyage.helped = self.favors.iter().map(|favor| favor.level).sum();
+        if let Some(target) = self.voyage.target {
+            if !self.can_fly(target) {
+                self.voyage.target = None;
+            }
+        }
+        let here = self.land.biome;
+        let list = self.destination().map_or_else(Vec::new, |to| {
+            cargo::list(to, self.voyage.visited.contains(&to), here)
+        });
+        let store = self.store_chests();
+        let chests = store
+            .iter()
+            .filter_map(|&i| self.buildings[i].chest.as_ref());
+        let slots: Vec<Stack> = chests.flat_map(|chest| chest.slots).collect();
+        let have = |item| {
+            let same = slots.iter().filter(|slot| slot.item == item);
+            same.map(|slot| slot.count).sum()
+        };
+        let lines = list.into_iter().map(|(item, need)| Line {
+            item,
+            need,
+            have: have(item),
+        });
+        let cargo: Vec<Line> = lines.collect();
+        let whole = cargo.iter().all(|line| line.short() == 0);
+        let ready = self.voyage.board.is_some() && !cargo.is_empty() && whole;
+        self.voyage.cargo = cargo;
+        if ready && !self.voyage.ready && !self.is_loaded() {
+            let stands = self.voyage.rocket.is_some();
+            self.voyage.events.push(VoyageEvent::Ready(stands));
+        }
+        self.voyage.ready = ready;
+    }
+
+    /// Какая доля груза собрана, считая штуками.
+    pub fn cargo_share(&self) -> f64 {
+        let lines = self.voyage.cargo.iter();
+        let (have, need) = lines.fold((0, 0), |(have, need), line| {
+            (have + line.have.min(line.need), need + line.need)
+        });
+        if need == 0 {
+            0.0
+        } else {
+            f64::from(have) / f64::from(need)
+        }
+    }
+
+    /// Собрали строку списка — сказать сразу, где бы котик ни был. О том, что уже было, когда он
+    /// вошёл в мир, молчим.
+    fn cheer_cargo(&mut self) {
+        let idle = self.voyage.board.is_none() || self.voyage.cargo.is_empty();
+        if idle || self.is_workshop() || self.is_loaded() {
+            return;
+        }
+        let list = self.voyage.cargo.iter().map(|line| (line.item, line.need));
+        let list: Vec<_> = list.collect();
+        let fresh = list != self.voyage.list;
+        if fresh {
+            self.voyage.list = list;
+            self.voyage.told.clear();
+        }
+        let covered = |line: &&Line| line.have + self.bag.count_of(line.item) >= line.need;
+        let lines: Vec<Line> = self.voyage.cargo.iter().filter(covered).copied().collect();
+        for line in &lines {
+            if self.voyage.told.contains(&line.item) {
+                continue;
+            }
+            self.voyage.told.push(line.item);
+            if fresh || line.short() == 0 {
+                continue;
+            }
+            let event = VoyageEvent::Enough(line.item, lines.len());
+            self.voyage.events.push(event);
+            self.hear(Sound::Pickup, -10.0, 1.3);
+        }
+    }
+
+    /// Склад стоит и ещё ждёт груз.
+    fn wants_cargo(&self) -> bool {
+        self.voyage.board.is_some() && !self.voyage.ready && !self.is_loaded()
+    }
+
+    /// Уедет ли груз на склад прямо из этого сундука: он свой, без замочка и стоит не на складе.
+    /// Ничейный — не в счёт, его запас общий.
+    fn sends_cargo(&self, i: usize) -> bool {
+        let Building {
+            kind,
+            cell,
+            ref chest,
+            ..
+        } = self.buildings[i];
+        let own = chest.as_ref().is_some_and(|chest| {
+            // Хозяин ноль — тот, кто играет здесь один.
+            chest.owner == Some(0) && !chest.locked
+        });
+        let far = |board: Cell| (cell.x - board.x).abs().max((cell.y - board.y).abs()) > STORE;
+        kind == Kind::Chest
+            && own
+            && !self.is_workshop()
+            && !self.is_treasure(cell)
+            && self.voyage.board.is_some_and(far)
+            && self.wants_cargo()
+    }
+
+    /// Свои сундуки рядом с котиком, из которых груз уедет на склад.
+    fn cargo_sources(&self) -> Vec<usize> {
+        let near = |i: &usize| {
+            let Cell { x, y } = self.buildings[*i].cell;
+            center((x, y)).distance_to(self.hero.position) <= REACH
+        };
+        let all = (0..self.buildings.len()).filter(near);
+        all.filter(|&i| self.sends_cargo(i)).collect()
+    }
+
+    /// Что уехало бы на склад из рюкзака и этого сундука, сколько и закроется ли вся строка:
+    /// такие идут первыми. Пусто — нечего.
+    fn packed_cargo(&self, chest: Option<usize>) -> Vec<(Item, u32, bool)> {
+        if !self.wants_cargo() || chest.is_some_and(|i| !self.sends_cargo(i)) {
+            return Vec::new();
+        }
+        let slots = chest.and_then(|i| self.buildings[i].chest.as_ref());
+        let slots = slots.map_or(&[][..], |chest| &chest.slots);
+        let lines = self.voyage.cargo.iter().map(|line| {
+            let same = slots.iter().filter(|slot| slot.item == line.item);
+            let stored: u32 = same.map(|slot| slot.count).sum();
+            let count = line.short().min(self.bag.count_of(line.item) + stored);
+            (line.item, count, count == line.short())
+        });
+        let lines = lines.filter(|&(_, count, _)| count > 0);
+        let (mut whole, part): (Vec<_>, Vec<_>) = lines.partition(|&(.., whole)| whole);
+        whole.extend(part);
+        whole
+    }
+
+    /// Закроет ли этот сундук вместе с рюкзаком хоть одну строку списка.
+    pub fn closes_cargo(&self, chest: usize) -> bool {
+        let packed = self.packed_cargo(Some(chest));
+        packed.first().is_some_and(|&(.., whole)| whole)
+    }
+
+    /// «Сложить груз»: недостающее уходит из рюкзака в сундуки склада. С `sent` его отправляют из
+    /// своего сундука, и берут из сундуков рядом тоже. `None` — складывать незачем.
+    pub fn store_cargo(&mut self, sent: bool) -> Option<Answer> {
+        if self.hero.is_dead() {
+            return None;
+        }
+        self.count_cargo();
+        let Some(board) = self.voyage.board else {
+            return Some(Answer::NoBoard);
+        };
+        if !self.wants_cargo() {
+            return None;
+        }
+        let sources = if sent {
+            self.cargo_sources()
+        } else {
+            Vec::new()
+        };
+        let far = center((board.x, board.y)).distance_to(self.hero.position) > REACH;
+        if sent && sources.is_empty() {
+            return Some(Answer::NoSource);
+        } else if !sent && far {
+            return Some(Answer::Far);
+        }
+        let chests = self.cargo_chests();
+        if chests.is_empty() {
+            return Some(Answer::NoChests);
+        }
+        let (mut parts, mut full) = (Vec::new(), false);
+        for line in self.voyage.cargo.clone() {
+            let mut left = line.short();
+            let mut moved = 0;
+            for source in sources.iter().copied().map(Some).chain([None]) {
+                let parcel = self.pack_off(source, line.item, left, &chests);
+                moved += parcel;
+                left -= parcel;
+            }
+            // Что-то осталось не потому, что кончилось, а потому, что некуда класть.
+            full |= left > 0 && self.has_cargo(&sources, line.item);
+            if moved > 0 {
+                parts.push((line.item, moved));
+            }
+        }
+        if parts.is_empty() {
+            let answer = if full {
+                Answer::Crammed
+            } else {
+                Answer::Nothing
+            };
+            return Some(answer);
+        }
+        self.hear(Sound::Place, -8.0, 1.1);
+        self.count_cargo();
+        Some(Answer::Stored { parts, full })
+    }
+
+    fn has_cargo(&self, sources: &[usize], item: Item) -> bool {
+        let chests = sources
+            .iter()
+            .filter_map(|&i| self.buildings[i].chest.as_ref());
+        let mut slots = chests.flat_map(|chest| &chest.slots);
+        self.bag.count_of(item) > 0 || slots.any(|slot| slot.item == item)
+    }
+
+    /// Переложить столько штук из сундука, а без него — из рюкзака, по сундукам склада. Берут
+    /// с последней ячейки, поэтому быстрый ряд пустеет последним. Возвращает, сколько легло.
+    fn pack_off(&mut self, from: Option<usize>, item: Item, count: u32, chests: &[usize]) -> u32 {
+        let mut left = count;
+        let cells = match from {
+            Some(_) => super::Chest::SIZE,
+            None => self.bag.slots.len(),
+        };
+        for cell in (0..cells).rev() {
+            let stack = *self.slot_of(from, cell);
+            if left == 0 {
+                break;
+            } else if stack.item != item {
+                continue;
+            }
+            let part = stack.count.min(left);
+            let mut parcel = Stack::with_dna(item, part, stack.dna);
+            for &chest in chests {
+                parcel = stow(&self.catalog, self.buildings[chest].slots(), parcel);
+            }
+            let moved = part - parcel.count;
+            left -= moved;
+            self.slot_of(from, cell).take(moved);
+            if moved < part {
+                break;
+            }
+        }
+        count - left
+    }
+
+    /// Ячейка сундука, а без него — рюкзака.
+    fn slot_of(&mut self, chest: Option<usize>, cell: usize) -> &mut Stack {
+        match chest {
+            Some(i) => &mut self.buildings[i].slots()[cell],
+            None => &mut self.bag.slots[cell],
+        }
+    }
+
+    /// Груз уходит из сундуков склада по списку.
+    fn take_cargo(&mut self) {
+        let mut left = self.voyage.cargo.clone();
+        for chest in self.store_chests() {
+            for slot in self.buildings[chest].slots() {
+                let line = left.iter_mut().find(|line| line.item == slot.item);
+                if let Some(line) = line.filter(|_| !slot.is_empty()) {
+                    line.need -= slot.take(line.need).count;
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ КУДА ЛЕТИМ
+
+    /// Открыт ли маршрут в этот край. Где уже были — всегда, а дальше по цепочке пускают задания
+    /// деревни. Первый перелёт открыт сразу.
+    pub fn can_fly(&self, to: Biome) -> bool {
+        let voyage = &self.voyage;
+        let known = voyage.visited.contains(&to);
+        let opened = || place(to) <= 1 || voyage.helped >= TASKS;
+        to != self.land.biome && (known || next(voyage.frontier()) == Some(to) && opened())
+    }
+
+    /// Куда сейчас собирают груз. `None` — лететь некуда.
+    pub fn destination(&self) -> Option<Biome> {
+        let open = |land: &Biome| self.can_fly(*land);
+        let voyage = &self.voyage;
+        let own = voyage.target.filter(open);
+        let further = || next(voyage.frontier()).filter(open);
+        own.or_else(further)
+            .or_else(|| Biome::ALL.into_iter().find(open))
+    }
+
+    /// Соседний открытый край по кругу: `step` 1 — следующий, −1 — предыдущий.
+    pub fn turn_course(&self, step: i32) -> Option<Biome> {
+        let open = Biome::ALL.into_iter().filter(|&land| self.can_fly(land));
+        let open: Vec<Biome> = open.collect();
+        let now = open
+            .iter()
+            .position(|&land| Some(land) == self.destination());
+        let now = now.map_or(-1, |i| i as i32);
+        let next = (now + step).checked_rem_euclid(open.len() as i32)?;
+        Some(open[next as usize])
+    }
+
+    /// Выбрать, куда летим.
+    pub fn set_course(&mut self, to: Biome) -> Answer {
+        if !self.can_fly(to) {
+            return Answer::Shut(to);
+        }
+        self.voyage.target = Some(to);
+        self.count_cargo();
+        Answer::Course(to)
+    }
+
+    // ------------------------------------------------------------------ КОТОЛЁТ
+
+    /// Котолёт стоит, и в трюме груз для выбранного края.
+    pub fn is_loaded(&self) -> bool {
+        let hold = self.voyage.rocket.as_ref().and_then(|rocket| rocket.hold);
+        hold.is_some() && hold == self.destination()
+    }
+
+    /// «Построить котолёт», а если он уже стоит — загрузить. `None` — вышло.
+    pub fn build_rocket(&mut self) -> Option<Answer> {
+        self.count_cargo();
+        if self.is_loaded() {
+            return Some(Answer::Packed);
+        }
+        let Some(board) = self.voyage.board else {
+            return Some(Answer::NoBoard);
+        };
+        let Some(to) = self.destination() else {
+            return Some(Answer::NoRoute);
+        };
+        if !self.voyage.ready {
+            return Some(Answer::Short);
+        }
+        if self.voyage.rocket.is_none() {
+            let Some(pad) = self.find_pad(board) else {
+                return Some(Answer::NoPad);
+            };
+            self.voyage.rocket = Some(Rocket::at(pad, 0.0));
+            self.voyage.events.push(VoyageEvent::Built);
+            self.hear(Sound::Power, -4.0, 0.9);
+        } else {
+            self.voyage.events.push(VoyageEvent::Loaded(to));
+            self.hear(Sound::Power, -6.0, 1.1);
+        }
+        self.take_cargo();
+        if let Some(rocket) = &mut self.voyage.rocket {
+            rocket.hold = Some(to);
+        }
+        self.voyage.ready = false;
+        self.count_cargo();
+        None
+    }
+
+    /// Ровная площадка рядом: три клетки земли и небо над ними.
+    pub(super) fn find_pad(&self, from: Cell) -> Option<Cell> {
+        let around = (2..=NEAR).flat_map(|r| [from.x + r, from.x - r]);
+        around.into_iter().find_map(|x| self.pad_at(x, from.y))
+    }
+
+    fn pad_at(&self, x: i32, near: i32) -> Option<Cell> {
+        if !(3..=WIDTH as i32 - 4).contains(&x) {
+            return None;
+        }
+        let bottom = HEIGHT as i32;
+        let tile = |x: i32, y: i32| Tile(self.cells.tile(x, y));
+        let solid = |x: i32, y: i32| self.space().def(x, y).solid;
+        let top = (near - 10).clamp(2, bottom - 3);
+        let mut ground = top..(near + 12).min(bottom - 2);
+        let ground = ground.find(|&y| solid(x, y) && !solid(x, y - 1))?;
+        let fits = (x - 1..=x + 1).all(|x| {
+            let above =
+                (1..=TALL + SKY).map_while(|up| (up <= ground).then_some((up, ground - up)));
+            let mut above = above;
+            solid(x, ground)
+                && above.all(|(up, y)| {
+                    let tile = tile(x, y);
+                    let clear = tile == Tile::AIR || up > TALL && is_sky(tile);
+                    clear && self.building_at(Cell { x, y }).is_none()
+                })
+        });
+        fits.then_some(Cell { x, y: ground - 1 })
+    }
+}
+
+/// Сквозь это котолёт взлетает. Лагерь стоит под кроной Большого дерева, и без листвы тут неба
+/// у лагеря не нашлось бы.
+fn is_sky(tile: Tile) -> bool {
+    matches!(
+        tile,
+        Tile::AIR | Tile::WATER | Tile::FOLIAGE | Tile::GARLAND
+    )
+}

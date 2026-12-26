@@ -117,7 +117,7 @@ static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool
 		c.draw_rect(Rect2(seed + Vector2(4, -16), Vector2(4, 2)), Color("#D5FFD9"))
 	draw_star(c, seed, 0.78 + 0.09 * sin(t * 3.0) + 0.32 * pulse)
 	if awake:
-		_singer(c, Vector2(40, -44), tint, t, pulse)
+		singer(c, Vector2(40, -44), tint, t, pulse)
 
 
 ## Даже без звука видно, что из звёзд над клавишами выглянул тот же певец.
@@ -130,10 +130,10 @@ static func draw_keys(c: Node2D, keys: int, beats: int, tint: Color, pulse: floa
 		else:
 			_spark(c, dot, 2.0, INK)
 	if pulse > 0.0:
-		_singer(c, Vector2(0, -46), tint, Game.game_time, pulse)
+		singer(c, Vector2(0, -46), tint, Game.game_time, pulse)
 
 
-static func _singer(c: Node2D, origin: Vector2, tint: Color, t: float, pulse: float) -> void:
+static func singer(c: Node2D, origin: Vector2, tint: Color, t: float, pulse: float) -> void:
 	if _head == null:
 		_head = _bake(HEAD_ROWS, FACE, true)
 	var at := origin + Vector2(0, roundf(2.0 * sin(t * 2.6) - 6.0 * pulse))

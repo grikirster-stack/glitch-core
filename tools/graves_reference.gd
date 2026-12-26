@@ -61,6 +61,7 @@ func _graveyard(number: int) -> Dictionary:
 	_save._clear_world_nodes()
 	_world.biome = _lands[number % _lands.size()]
 	_world.generate(SEEDS[number % SEEDS.size()])
+	_game.voyage.reset()
 	_terrain()
 	for i in 20:
 		_who = i

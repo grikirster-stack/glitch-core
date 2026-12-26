@@ -157,7 +157,7 @@ impl Scene {
     }
 
     /// Щелчок окна.
-    fn chirp(&mut self, pitch: f64) {
+    pub(super) fn chirp(&mut self, pitch: f64) {
         self.cues.push(Cue {
             sound: Sound::Pickup,
             at: None,
@@ -329,10 +329,10 @@ impl Scene {
         }
         if !phone {
             let words = match self.device {
-                Device::Gamepad => "Крестовина - листать. A - выбрать. B - закрыть",
-                _ => "ЛКМ - выбрать. Колесо - листать. E - закрыть",
+                Device::Gamepad => "Крестовина - листать. A - выбрать. B - закрыть".into(),
+                _ => (self.labels()).line("ЛКМ - выбрать. Колесо - листать. E - закрыть"),
             };
-            canvas.label(x + 8, y + tall - 13, 1, words, DIM);
+            canvas.label(x + 8, y + tall - 13, 1, &words, DIM);
         }
         let rows = sample.rows();
         if rows > sheet.rows {

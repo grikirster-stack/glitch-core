@@ -312,6 +312,36 @@ fn arrows_and_enter_do_the_same_without_a_gamepad() {
 }
 
 #[test]
+fn the_storage_board_listens_to_the_frame_too() {
+    let mut player = Player::start("board");
+    let cell = player.beside(2);
+    player.scene().world.build(Machine::Storage, cell).unwrap();
+    player.scene().world.voyage.visited = Biome::ALL.to_vec();
+    let look = aim([0.45, 0.], [0., 0.]);
+    player.hold(look, 0.1);
+    let words = "Склад: груз для котолёта 0/7; X - открыть, R3 - забрать";
+    assert_eq!(player.plate(), words);
+    let mut open = buttons(&[Button::X]);
+    open.right = look.right;
+    player.hold(open, 0.1);
+    player.hold(Gamepad::default(), 0.1);
+    assert!(player.scene().has_window());
+
+    // Первый шаг ставит рамку на большую кнопку, над ней — стрелки края.
+    let first = player.scene().world.destination();
+    player.press(Button::Up);
+    player.press(Button::Up);
+    player.press(Button::A);
+    assert_ne!(player.scene().world.destination(), first);
+    player.press(Button::Right);
+    player.press(Button::A);
+    assert_eq!(player.scene().world.destination(), first);
+    player.press(Button::Up);
+    player.press(Button::A);
+    assert!(!player.scene().has_window(), "крестик");
+}
+
+#[test]
 fn a_chest_is_steered_row_by_row() {
     let mut player = Player::start("chest");
     let cell = player.beside(1);

@@ -5825,6 +5825,10 @@ func update_light_doors() -> void:
 		if tiles[idx] == IDs.T.LIGHT_DOOR:
 			set_tile(idx % W, idx / W, IDs.T.LIGHT_DOOR_OPEN)
 			_door_sound(cell_to_world(Vector2i(idx % W, idx / W)), 1.5)
+			# Ворота (ADR-038) — за реальное открытие своим лучом, один раз на источник.
+			if is_instance_valid(Game.star_echo):
+				for source in beams.lit_doors.get(idx, []):
+					Game.star_echo.worked(source, 6)
 		_light_open[idx] = true
 	var waiting: bool = false
 	for idx in _light_open.keys():

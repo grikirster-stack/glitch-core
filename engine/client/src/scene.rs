@@ -6,6 +6,7 @@ mod bag;
 mod cable;
 mod climb;
 mod crew;
+mod discovery;
 mod folk;
 mod hud;
 mod light;
@@ -14,6 +15,7 @@ mod ninja;
 mod paint;
 mod rainbow;
 mod rest;
+mod rocket;
 mod ski;
 mod street;
 #[cfg(test)]
@@ -28,15 +30,16 @@ use crate::{
     screen::{Device, Frame, STAGE},
     text, Action, TAP,
 };
-use bag::{Sample, Window};
+use bag::{Board, Sample, Window};
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
-    art::SIZE,
+    art::{pal, SIZE},
     body::{center, Space},
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
     catalog::balance::LAUNCHER_HEIGHT,
+    discovery::{Discovery, Mode},
     drops,
     firework::Fireworks,
     fog::Fog,
@@ -48,13 +51,15 @@ use mur_glitch_core::{
     nap::Doze,
     notes::{Feed, Layout},
     paws::{self, Hands, REACH},
+    rocket::Steam,
     sky::Sky,
-    sound::Cue,
+    sound::{Cue, Sound},
     sparks::Sparks,
     terrain::{self, Biome},
     view::View,
     world::{
-        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Picked, Plight, Reply, Tap, Target, STEP,
+        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Reply, Tap, Target,
+        STEP,
     },
     worldgen::Cell,
 };
@@ -136,13 +141,16 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Окно «что возить» у тележки.
+    /// Окно «что возить» у тележки и окно доски склада.
     sample: Option<Sample>,
+    board: Option<Board>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
+    pub(crate) discovery: Discovery,
+    pub(crate) color_marks: bool,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
     /// Сколько ещё секунд камера трясётся и мы помним об ударе тени.
@@ -176,6 +184,8 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    /// Пар вокруг котолёта.
+    steam: Steam,
     /// Запечённые камни могилок.
     stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -236,8 +246,11 @@ impl Scene {
             muted: false,
             window: Window::default(),
             sample: None,
+            board: None,
             zones: Zones::default(),
             notes: Feed::default(),
+            discovery: Discovery::default(),
+            color_marks: false,
             lines: Layout::default(),
             flash: 0.,
             shake: 0.,
@@ -257,6 +270,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            steam: Steam::new(0),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
@@ -655,6 +669,24 @@ impl Scene {
         }
     }
 
+    fn notice_color(&mut self) {
+        let mode = match self.world.clock.pace {
+            Pace::Game => Mode::Game,
+            Pace::Workshop | Pace::Stopped => Mode::Workshop,
+        };
+        let strong = self.world.beams.light().values().map(|light| light.strong);
+        if let Some(color) = self.discovery.step(STEP, mode, strong) {
+            self.sparks
+                .ring(self.world.hero.position, pal::BEAM[usize::from(color)]);
+            self.cues.push(Cue {
+                sound: Sound::Power,
+                at: None,
+                volume: -6.,
+                pitch: 1.0.into(),
+            });
+        }
+    }
+
     pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
         self.pointer = press.at;
         (self.gaze, self.strikes) = (press.gaze, press.main);
@@ -684,6 +716,7 @@ impl Scene {
         self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);
         self.sparks.step(&self.world, self.frame());
+        self.notice_color();
         self.fog.step(&self.world, STEP);
         self.minimap.step(&self.world);
         if self.world.vista {
@@ -708,6 +741,8 @@ impl Scene {
         self.watch_pails();
         self.cheer();
         self.hear_core();
+        self.hear_store();
+        self.step_rocket();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();
@@ -729,10 +764,12 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::cart_at(&self.world, cell) => {
                 self.open_sample(cell);
             }
+            Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
             _ if idle => self.open_window(None),
             _ => self.step_window(),
         }
         self.step_sample();
+        self.step_board();
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
         self.camera.1 += (goal.1 - self.camera.1) * FOLLOW * STEP;

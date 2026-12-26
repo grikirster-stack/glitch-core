@@ -11,6 +11,7 @@ var _color_now: int = 0
 var _beam_color: int = 0
 var splash_dirty: bool = false
 var _light: Dictionary = {}
+var _lit_on_tick: bool = false
 
 
 func _init() -> void:
@@ -45,6 +46,13 @@ func _sync_light() -> void:
 func beam_pass(_in_dir: int, color: int) -> Array:
 	_color_now |= color & 7
 	return []
+
+
+## Только настоящий такт: проверка кодового замка временно переключает рычаги.
+func logic_step(_tick: int) -> void:
+	if lit_color != 0 and not _lit_on_tick and is_instance_valid(Game.star_echo):
+		Game.star_echo.worked(self)
+	_lit_on_tick = lit_color != 0
 
 
 func _relight() -> void:

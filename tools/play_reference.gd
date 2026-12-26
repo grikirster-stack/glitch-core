@@ -112,6 +112,7 @@ func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArra
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
+	_game.voyage.reset()
 	_game.time_of_day = _rng.randf()
 	_game.day_number = 1
 	_game.game_time = _rng.randf_range(300.0, 9000.0)

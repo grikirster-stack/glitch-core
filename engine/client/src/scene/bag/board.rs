@@ -1,0 +1,588 @@
+//! Окно доски склада: сколько груза собрано, куда летим и большая кнопка
+//! (scripts/ui/storage_panel.gd). Правила и слова — engine/src/world/voyage.rs.
+use super::{
+    draw::{self, DIM, PAPER, TEXT, WARN},
+    steer::nearest,
+    Area, Scene,
+};
+use crate::{
+    render::{blend, Canvas},
+    screen::{Device, STAGE},
+    text::{self, wrap},
+};
+use mur_glitch_core::{
+    art::SIZE,
+    body::center,
+    terrain::Biome,
+    world::{Answer, Line, STEP},
+    worldgen::Cell,
+};
+
+/// Дальше стольких точек от доски окно закрывается само.
+const REACH: f64 = 90.;
+/// Сколько секунд держится ответ доски.
+const TOLD: f64 = 4.;
+/// Кнопка только что сложила груз и сменила надпись: второй щелчок подряд построил бы котолёт.
+const PAUSE: f64 = 0.7;
+
+/// Кнопке «Груз на склад» больше нечего отправить.
+pub(super) const SENT: &str = "Всё нужное складу отсюда уже уехало.";
+
+const EDGE: u32 = 0xf29e52;
+const GOOD: u32 = 0x73e680;
+const BAR: u32 = 0xf2bf4d;
+const BUTTON: u32 = 0xd9523d;
+const NOTE: u32 = 0xffd98c;
+
+/// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
+struct Sheet {
+    /// Во сколько раз крупнее буквы и значки.
+    big: i32,
+    frame: Area,
+    close: Area,
+    /// Первая строка груза и шаг строк.
+    line: Area,
+    step: i32,
+    back: Area,
+    next: Area,
+    /// Что там, куда летим, и что ответила доска.
+    story: (i32, i32),
+    button: Area,
+}
+
+/// Окно на весь экран телефона.
+static THUMBS: Sheet = Sheet {
+    big: 2,
+    frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
+    close: Area(542, 4, 90, 34),
+    line: Area(8, 46, 372, 38),
+    step: 41,
+    back: Area(392, 46, 40, 40),
+    next: Area(592, 46, 40, 40),
+    story: (392, 96),
+    button: Area(392, 304, 240, 44),
+};
+
+/// Окно под мышь.
+static DESK: Sheet = Sheet {
+    big: 1,
+    frame: Area(54, 40, 532, 280),
+    close: Area(563, 47, 15, 15),
+    line: Area(64, 72, 290, 26),
+    step: 29,
+    back: Area(370, 72, 22, 22),
+    next: Area(554, 72, 22, 22),
+    story: (370, 104),
+    button: Area(370, 268, 206, 28),
+};
+
+impl Sheet {
+    /// Рассказ справа, по строкам.
+    fn rows(&self, words: &str) -> Vec<String> {
+        wrap(words, (self.button.2 / text::width("О", self.big)) as usize)
+    }
+
+    /// Высота стольких строк.
+    fn tall(&self, rows: usize) -> i32 {
+        (7 * self.big + 4) * rows as i32
+    }
+}
+
+/// Окно, пока оно открыто.
+#[derive(Default)]
+pub(in crate::scene) struct Board {
+    told: (String, f64),
+    pause: f64,
+}
+
+/// Цвет кружка края на карте (`Biomes.COLORS`).
+fn color(land: Biome) -> u32 {
+    match land {
+        Biome::Meadow => 0x7ed957,
+        Biome::Snow => 0xe8f4ff,
+        Biome::Mushroom => 0xc78cf0,
+        Biome::City => 0xf2b866,
+        Biome::Mountains => 0x9aa4b4,
+        Biome::Hell => 0xf0603a,
+        Biome::Forest => 0x3e8a5a,
+        Biome::Bones => 0xe2b878,
+    }
+}
+
+impl Scene {
+    fn desk(&self) -> &'static Sheet {
+        if self.phone {
+            &THUMBS
+        } else {
+            &DESK
+        }
+    }
+
+    pub(in crate::scene) fn open_board(&mut self) {
+        self.end_touch();
+        self.board = Some(Board::default());
+        self.chirp(1.1);
+    }
+
+    /// Прошёл шаг мира. Отошёл от доски или её забрали — окно закрывается само.
+    pub(in crate::scene) fn step_board(&mut self) {
+        let hero = self.world.hero.position;
+        let near = |Cell { x, y }: Cell| center((x, y)).distance_to(hero) <= REACH;
+        if !self.world.voyage.board.is_some_and(near) {
+            self.board = None;
+        }
+        if let Some(board) = &mut self.board {
+            board.told.1 -= STEP;
+            board.pause -= STEP;
+        }
+    }
+
+    pub(super) fn press_board(&mut self) {
+        let (sheet, at) = (self.desk(), self.cursor());
+        let turns = [(sheet.back, -1), (sheet.next, 1)];
+        let turn = turns.into_iter().find(|(area, _)| area.holds(at));
+        let outside = !self.phone && !sheet.frame.holds(at);
+        if sheet.close.holds(at) || outside {
+            self.board = None;
+        } else if let Some((_, step)) = turn {
+            if let Some(to) = self.world.turn_course(step) {
+                let answer = self.world.set_course(to);
+                self.tell_board(Some(answer));
+            }
+            self.chirp(1.2);
+        } else if sheet.button.holds(at) {
+            self.push_button();
+        }
+    }
+
+    /// Рамка на шаг: большая кнопка, стрелки над ней и крестик.
+    pub(super) fn steer_board(&mut self, way: (i32, i32)) {
+        let (sheet, at) = (self.desk(), self.cursor());
+        let places = [sheet.button, sheet.back, sheet.next, sheet.close].map(|area| (area, area));
+        let now = places.iter().find(|(area, _)| area.holds(at));
+        let next = match now.filter(|_| self.window.steered) {
+            Some(&(from, _)) => nearest(from, way, places),
+            None => Some(places[0]),
+        };
+        if let Some((area, _)) = next {
+            self.point_to(area);
+        }
+    }
+
+    /// Большая кнопка: сложить груз из рюкзака, а когда он собран — построить котолёт.
+    fn push_button(&mut self) {
+        if self.board.as_ref().is_none_or(|board| board.pause > 0.) {
+            return;
+        }
+        if self.world.packed_words(None).is_empty() {
+            let answer = self.world.build_rocket();
+            if answer.is_none() {
+                self.board = None;
+            }
+            self.tell_board(answer);
+        } else {
+            let answer = self.world.store_cargo(false);
+            self.tell_board(answer);
+            if let Some(board) = &mut self.board {
+                board.pause = PAUSE;
+            }
+        }
+    }
+
+    /// Показать ответ доски и рассказать, что случилось со складом.
+    fn tell_board(&mut self, answer: Option<Answer>) {
+        self.touched = true;
+        if let (Some(board), Some(answer)) = (&mut self.board, answer) {
+            board.told = (answer.words(&self.world), TOLD);
+        }
+        self.hear_store();
+    }
+
+    /// Отправить груз на склад из открытого сундука и рюкзака. Возвращает, чем окно ответит.
+    pub(super) fn send_cargo(&mut self) -> (String, u32) {
+        let packed = self.world.packed_words(self.world.opened());
+        if packed.is_empty() {
+            return (SENT.into(), WARN);
+        }
+        let answer = self.world.store_cargo(true);
+        let words = answer.map_or(String::new(), |answer| answer.words(&self.world));
+        self.touched = true;
+        self.hear_store();
+        (words, draw::GOOD)
+    }
+
+    // ---------------------------------------------------------------- РИСУНОК
+
+    pub(super) fn draw_board(&self, canvas: &mut Canvas, board: &Board) {
+        let sheet = self.desk();
+        let Area(x, y, wide, tall) = sheet.frame;
+        canvas.rect(x, y, wide, tall, PAPER);
+        canvas.border(x, y, wide, tall, EDGE);
+        let (title, close) = if self.phone {
+            ("Склад", "Закрыть")
+        } else {
+            ("Склад - груз для котолёта", "×")
+        };
+        canvas.label(x + 8, y + 10, sheet.big, title, TEXT);
+        self.draw_push(canvas, sheet.close, close, true);
+        self.draw_cargo(canvas);
+        self.draw_course(canvas, board);
+        if !self.phone {
+            let way = match self.device {
+                Device::Gamepad => "Крестовина - выбрать. A - нажать. B - закрыть".into(),
+                _ => (self.labels()).line("ЛКМ по стрелкам - куда летим. E - закрыть"),
+            };
+            canvas.label(x + 8, y + tall - 13, 1, &way, DIM);
+        }
+    }
+
+    /// Строки груза: картинка, имя, полоска и счёт. Собранная — зелёная.
+    fn draw_cargo(&self, canvas: &mut Canvas) {
+        let (world, sheet) = (&self.world, self.desk());
+        let (big, icon) = (sheet.big, SIZE * sheet.big);
+        let loaded = world.is_loaded();
+        for (row, &Line { item, need, have }) in (0..).zip(&world.voyage.cargo) {
+            let Area(x, top, wide, tall) = sheet.line;
+            let y = top + row * sheet.step;
+            // Груз уже в трюме: сундук к этому мигу пуст, и ноль сбил бы с толку.
+            let have = if loaded { need } else { have.min(need) };
+            let done = have == need;
+            let ink = if done { GOOD } else { TEXT };
+            let count = if loaded {
+                "в трюме".into()
+            } else {
+                format!("{have}/{need}")
+            };
+            self.draw_icon(canvas, item, (x, y + (tall - icon) / 2), icon);
+            let (left, line) = (x + icon + 6, y + (tall - 7 * big) / 2 - 3);
+            canvas.label(left, line, big, world.catalog.item_name(item), ink);
+            let right = x + wide - text::width(&count, big) + big;
+            canvas.label(right, line, big, &count, ink);
+            let (under, long) = (y + tall - 5, wide - icon - 6);
+            canvas.rect(left, under, long, 3, blend(PAPER, 0xffffff, 26));
+            let share = long * have as i32 / need.max(1) as i32;
+            canvas.rect(left, under, share, 3, if done { GOOD } else { BAR });
+        }
+    }
+
+    /// Куда летим, что там и большая кнопка. Ответ доски важнее рассказа о крае.
+    fn draw_course(&self, canvas: &mut Canvas, board: &Board) {
+        let (world, sheet) = (&self.world, self.desk());
+        let big = sheet.big;
+        self.draw_push(canvas, sheet.back, "←", true);
+        self.draw_push(canvas, sheet.next, "→", true);
+        let [head, blurb] = world.course_words();
+        let Area(left, y, side, tall) = sheet.back;
+        let room = sheet.next.0 - left - side;
+        // Крупными буквами между стрелками помещается только название.
+        let (to, name) = match head.split_once(" «") {
+            Some((to, name)) if big > 1 => (to, Some(name.trim_end_matches('»'))),
+            _ => (head.as_str(), None),
+        };
+        let start = left + side + (room - text::width(to, 1) - 14) / 2;
+        let first = y + if name.is_some() { 5 } else { tall / 2 - 3 };
+        if let Some(land) = world.destination() {
+            canvas.rect(start, first - 2, 10, 10, color(land));
+        }
+        canvas.label(start + 14, first, 1, to, TEXT);
+        if let Some(name) = name {
+            let start = left + side + (room - text::width(name, big)) / 2;
+            canvas.label(start, first + 16, big, name, TEXT);
+        }
+
+        let (caption, hint, live) = world.board_button();
+        let (told, wait) = &board.told;
+        if *wait > 0. {
+            canvas.rows(sheet.story, big, &sheet.rows(told), NOTE);
+        } else {
+            canvas.rows(sheet.story, big, &sheet.rows(&blurb), DIM);
+            let hint = sheet.rows(&hint);
+            let under = sheet.button.1 - 6 - sheet.tall(hint.len());
+            canvas.rows((sheet.story.0, under), big, &hint, DIM);
+        }
+        self.draw_push(canvas, sheet.button, caption.trim_end_matches('!'), live);
+    }
+
+    fn draw_push(&self, canvas: &mut Canvas, area: Area, words: &str, live: bool) {
+        let sheet = self.desk();
+        let Area(x, y, wide, tall) = area;
+        let main = area == sheet.button;
+        let hot = self.is_hot() && area.holds(self.cursor());
+        let paper = match (main, live) {
+            (true, true) => BUTTON,
+            (true, false) => 0x4d4d57,
+            _ => 0x2e2e38,
+        };
+        let paper = blend(paper, 0xffffff, if hot && live { 30 } else { 0 });
+        canvas.rect(x, y, wide, tall, paper);
+        let edge = if main { 0xffffff } else { EDGE };
+        canvas.border(x, y, wide, tall, blend(paper, edge, 120));
+        canvas.centred(area, sheet.big, words, if live { TEXT } else { DIM });
+        if hot && self.window.steered {
+            canvas.steered(area);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::super::{paint::Gallery, Press},
+        *,
+    };
+    use crate::Action;
+    use mur_glitch_core::{
+        cat,
+        catalog::{Item, Machine},
+        inventory::Stack,
+        paws::Hands,
+        skills::Skills,
+        world::{GameWorld, Input, Player},
+    };
+    use std::rc::Rc;
+
+    const PLAYER: Player = Player {
+        hotbar: 10,
+        skills: Skills(0),
+        auto_step: false,
+    };
+    /// Столбец доски. Сундук склада рядом, а обычный — поодаль.
+    const HOME: i32 = 300;
+    const FAR: i32 = HOME - 12;
+    /// Самая длинная подсказка доски.
+    const LOADED: &str =
+        "Заправь котолёт (Радужное ядро рядом), потом все на борт — и красная кнопка.";
+
+    /// Котик у постройки в столбце `at` на ровном дворе, курсор — на ней же.
+    fn yard(at: i32) -> Scene {
+        let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
+        let floor = i32::from(world.land.surface[HOME as usize]);
+        for x in HOME - 20..=HOME + 20 {
+            for y in 0..floor {
+                world.set_tile(x, y, 0);
+            }
+            world.set_tile(x, floor, 1);
+        }
+        let row = floor - 1;
+        let things = [
+            (HOME, Machine::Storage),
+            (HOME + 2, Machine::Chest),
+            (FAR, Machine::Chest),
+        ];
+        for (x, kind) in things {
+            world.build(kind, Cell { x, y: row }).unwrap();
+        }
+        let place = Some((at + 1, row));
+        let mut scene = Scene::new(Rc::new(Gallery::new()), world, cat::Look(0), place);
+        live(&mut scene, 0.6);
+        point(&mut scene, at);
+        scene
+    }
+
+    /// Навести курсор на постройку в этом столбце.
+    fn point(scene: &mut Scene, x: i32) {
+        let mut built = scene.world.buildings.iter();
+        let Cell { x, y } = built.find(|building| building.cell.x == x).unwrap().cell;
+        let (left, top) = scene.corner();
+        scene.pointer = (x * SIZE + 8 - left, y * SIZE + 8 - top);
+    }
+
+    fn live(scene: &mut Scene, seconds: f64) {
+        let press = Press {
+            at: scene.pointer,
+            ..Press::default()
+        };
+        for _ in 0..(seconds / STEP) as usize {
+            scene.step(|_| false, press);
+        }
+    }
+
+    /// Нажать и отпустить E.
+    fn push(scene: &mut Scene) {
+        let press = Press {
+            at: scene.pointer,
+            ..Press::default()
+        };
+        scene.step(|action| action == Action::Use, press);
+        live(scene, 0.05);
+    }
+
+    fn click(scene: &mut Scene, Area(x, y, wide, tall): Area) {
+        let (left, top) = scene.shape.stage();
+        let at = (left + x + wide / 2, top + y + tall / 2);
+        scene.press_window(at, false, false);
+    }
+
+    fn told(scene: &Scene) -> &str {
+        &scene.board.as_ref().unwrap().told.0
+    }
+
+    #[test]
+    fn board_opens_by_key_and_closes_when_the_cat_walks_away() {
+        let mut scene = yard(HOME);
+        let words = scene.plate_words().unwrap().0;
+        assert_eq!(
+            words,
+            ["Склад: груз для котолёта 0/7", "E - открыть, X - забрать"]
+        );
+        push(&mut scene);
+        assert!(scene.board.is_some() && !scene.window.open);
+        // Доска открылась молча: окно говорит само за себя.
+        let mut said = scene.notes.notes().iter().map(|note| note.original());
+        assert!(!said.any(|words| words.contains("не работает")));
+        scene.choose(Action::Use);
+        assert!(!scene.has_window());
+
+        live(&mut scene, 0.05);
+        push(&mut scene);
+        assert!(scene.has_window());
+        scene.world.hero.position.x -= 2. * REACH as f32;
+        live(&mut scene, 0.05);
+        assert!(!scene.has_window(), "далеко от доски");
+
+        // Доску разобрали — смотреть не на что.
+        scene.world.hero.position.x += 2. * REACH as f32;
+        point(&mut scene, HOME);
+        push(&mut scene);
+        assert!(scene.has_window());
+        let Cell { x, y } = scene.world.voyage.board.unwrap();
+        let hands = Hands {
+            at: center((x, y)),
+            ..Hands::default()
+        };
+        scene.world.play(Input {
+            hands,
+            take: true,
+            ..Input::default()
+        });
+        live(&mut scene, 0.5);
+        assert!(!scene.has_window());
+    }
+
+    #[test]
+    fn button_stores_the_cargo_and_then_builds_the_rocket() {
+        for device in [Device::Keys, Device::Touch] {
+            let mut scene = yard(HOME);
+            for line in scene.world.voyage.cargo.clone() {
+                let cargo = Stack::new(line.item, line.need);
+                let left = scene.world.bag.add(&scene.world.catalog, cargo);
+                assert!(left.is_empty());
+            }
+            push(&mut scene);
+            let shape = crate::screen::Frame {
+                size: (800, 360),
+                ..STAGE
+            };
+            scene.fit(shape, device);
+            let button = scene.desk().button;
+            click(&mut scene, button);
+            let words = told(&scene);
+            assert!(words.starts_with("Сложено на склад: Бревно ×30, "));
+            assert!(words.ends_with(" Груз 7/7."), "{words}");
+            // Второй щелчок подряд ничего не строит: надпись только что сменилась.
+            click(&mut scene, button);
+            assert!(scene.world.voyage.rocket.is_none() && scene.board.is_some());
+            live(&mut scene, PAUSE + 0.1);
+            click(&mut scene, button);
+            assert!(scene.world.voyage.rocket.is_some() && scene.board.is_none());
+            assert!(scene.touched);
+            let ready = "Груз готов! Подойди к доске склада — E и «Построить котолёт».";
+            let built = "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним.";
+            scene.check_news(ready, built);
+
+            // Котолёт стоит на площадке, и вместе с ним кадр длиннее.
+            let commands = |scene: &mut Scene| {
+                scene.settle();
+                scene.sketch.list.len()
+            };
+            let whole = commands(&mut scene);
+            let rocket = scene.world.voyage.rocket.take();
+            assert!(commands(&mut scene) + 40 < whole, "котолёт не нарисован");
+            scene.world.voyage.rocket = rocket;
+            scene.open_board();
+            click(&mut scene, button);
+            assert_eq!(told(&scene), "Котолёт загружен — садись в него!");
+        }
+    }
+
+    #[test]
+    fn arrows_choose_the_land_among_the_open_ones() {
+        let mut scene = yard(HOME);
+        scene.world.voyage.visited = vec![Biome::Meadow, Biome::Snow, Biome::Mushroom];
+        live(&mut scene, 0.3);
+        push(&mut scene);
+        let mut seen = Vec::new();
+        for _ in 0..2 {
+            click(&mut scene, DESK.next);
+            seen.push(scene.world.destination().unwrap());
+            assert!(told(&scene).starts_with("Летим в «"), "{}", told(&scene));
+        }
+        assert_ne!(seen[0], seen[1]);
+        click(&mut scene, DESK.back);
+        assert_eq!(scene.world.destination(), Some(seen[0]));
+        click(&mut scene, DESK.close);
+        assert!(!scene.has_window());
+    }
+
+    #[test]
+    fn chest_sends_the_missing_cargo_home() {
+        let mut scene = yard(FAR);
+        push(&mut scene);
+        let i = scene.world.opened().unwrap();
+        live(&mut scene, 0.05);
+        assert!(scene.window.open && !scene.window.sends, "везти нечего");
+        let chest = scene.world.buildings[i].chest.as_mut().unwrap();
+        chest.slots[0] = Stack::new(Item::LOG, 40);
+        live(&mut scene, 0.05);
+        assert!(scene.window.sends);
+        let send = scene.plan().send;
+        click(&mut scene, send);
+        let words = "Сложено на склад: Бревно ×30. Груз 1/7.";
+        assert_eq!(scene.window.told.0, words);
+        let chest = scene.world.buildings[i].chest.as_ref().unwrap();
+        assert_eq!(chest.slots[0].count, 10);
+        // Кнопка остаётся на месте, но отсюда больше везти нечего.
+        live(&mut scene, 0.05);
+        click(&mut scene, send);
+        assert_eq!(scene.window.told.0, SENT);
+    }
+
+    /// Рассказ о крае, подсказка над кнопкой и ответы не налезают друг на друга ни в одном краю.
+    #[test]
+    fn words_of_every_land_fit_the_board() {
+        let mut world = yard(HOME).world;
+        world.voyage.visited = Biome::ALL.to_vec();
+        for here in [Biome::Meadow, Biome::Snow] {
+            world.land.biome = here;
+            for _ in 1..Biome::ALL.len() {
+                let to = world.turn_course(1).unwrap();
+                let answer = world.set_course(to).words(&world);
+                let [head, blurb] = world.course_words();
+                let name = head.trim_end_matches('»').rsplit('«').next().unwrap();
+                // Подсказка бывает о рюкзаке и о заправке, а без груза — о сундуках.
+                let empty = world.board_button().1;
+                let line = world.voyage.cargo[0];
+                world.bag.slots[0] = Stack::new(line.item, line.need);
+                let packed = world.board_button().1;
+                world.bag.slots[0] = Stack::default();
+                for sheet in [&THUMBS, &DESK] {
+                    let wide = match sheet.big {
+                        1 => 14 + text::width(&head, 1),
+                        big => text::width(name, big),
+                    };
+                    let between = sheet.next.0 - sheet.back.0 - sheet.back.2;
+                    assert!(wide <= between, "{head}");
+                    let lines = world.voyage.cargo.len() as i32;
+                    let foot = sheet.frame.1 + sheet.frame.3;
+                    assert!(sheet.line.1 + lines * sheet.step <= foot, "{head}");
+                    let room = sheet.button.1 - 6 - sheet.story.1;
+                    let tall = |words: &str| sheet.tall(sheet.rows(words).len());
+                    assert!(tall(&answer) <= room, "{answer}");
+                    for hint in [&empty, &packed, LOADED] {
+                        assert!(tall(&blurb) + tall(hint) <= room, "{head}: {hint}");
+                    }
+                }
+            }
+        }
+    }
+}

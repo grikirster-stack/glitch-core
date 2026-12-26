@@ -221,6 +221,7 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        self.draw_rocket(&mut sketch);
         self.draw_street(&mut sketch, 2, frame);
         self.draw_street(&mut sketch, 3, frame);
         let middle = |cell: i32| cell * SIZE + SIZE / 2;
@@ -505,7 +506,7 @@ fn tinted(dot: [u8; 4], tint: [u8; 4]) -> [u8; 4] {
     std::array::from_fn(|i| (u16::from(dot[i]) * u16::from(tint[i]) / 255) as u8)
 }
 
-fn bytes(color: Rgba) -> [u8; 4] {
+pub(super) fn bytes(color: Rgba) -> [u8; 4] {
     [color.r, color.g, color.b, color.a].map(|part| (part * 255.).round() as u8)
 }
 

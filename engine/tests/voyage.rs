@@ -1,0 +1,351 @@
+//! Склад и котолёт глазами игрока: что считается складом, куда ложится груз и где встаёт корабль.
+//! Покадрово их сверяет examples/verify_voyage.rs, рисунок — examples/verify_rocket.rs.
+use mur_glitch_core::{
+    body::center,
+    catalog::{Item, Machine, Tile},
+    inventory::Stack,
+    math::Vec2,
+    skills::Skills,
+    terrain::Biome,
+    world::{
+        save::{decode, encode},
+        Answer, Chest, GameWorld, Input, Player, Rocket, VoyageEvent, STEP,
+    },
+    worldgen::Cell,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+/// Ряд пола и столбец доски.
+const FLOOR: i32 = 40;
+const HOME: i32 = 100;
+const BOARD: Cell = Cell {
+    x: HOME,
+    y: FLOOR - 1,
+};
+/// Что просит первый рейс, в Снег.
+const SNOW: [(Item, u32); 7] = [
+    (Item::LOG, 30),
+    (Item::STONE, 80),
+    (Item::COAL, 20),
+    (Item::COPPER_ORE, 15),
+    (Item::IRON_ORE, 8),
+    (Item::APPLE, 8),
+    (Item::FLOWER, 5),
+];
+
+/// Ровный двор под открытым небом, доска и котик рядом с ней.
+fn yard() -> GameWorld {
+    let mut world = GameWorld::new(4242, Biome::Meadow, PLAYER);
+    for x in HOME - 40..=HOME + 40 {
+        for y in 0..FLOOR {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        for y in FLOOR..FLOOR + 4 {
+            world.set_tile(x, y, Tile::DIRT.0);
+        }
+    }
+    world.build(Machine::Storage, BOARD).unwrap();
+    stand(&mut world, HOME - 1);
+    live(&mut world, 0.5);
+    world
+}
+
+fn stand(world: &mut GameWorld, x: i32) {
+    world.hero.position = Vec2::new(center((x, 0)).x(), f64::from(FLOOR * 16 - 11));
+}
+
+/// Сундук в стольких клетках от доски. Возвращает его номер.
+fn chest(world: &mut GameWorld, dx: i32) -> usize {
+    let cell = Cell {
+        x: HOME + dx,
+        ..BOARD
+    };
+    world.build(Machine::Chest, cell).unwrap();
+    world.building_at(cell).unwrap()
+}
+
+fn cells(world: &mut GameWorld, chest: usize) -> &mut [Stack; Chest::SIZE] {
+    &mut world.buildings[chest].chest.as_mut().unwrap().slots
+}
+
+fn count(world: &mut GameWorld, chest: usize, item: Item) -> u32 {
+    let slots = cells(world, chest).iter();
+    let same = slots.filter(|slot| slot.item == item);
+    same.map(|slot| slot.count).sum()
+}
+
+fn give(world: &mut GameWorld, item: Item, count: u32) {
+    let left = world.bag.add(&world.catalog, Stack::new(item, count));
+    assert!(left.is_empty());
+}
+
+/// Прожить столько секунд и собрать, что случилось со складом.
+fn live(world: &mut GameWorld, seconds: f64) -> Vec<VoyageEvent> {
+    let mut told = Vec::new();
+    for _ in 0..(seconds / STEP).round() as usize {
+        world.play(Input::default());
+        told.append(&mut world.voyage.events);
+    }
+    told
+}
+
+fn stored(parts: &[(Item, u32)], full: bool) -> Option<Answer> {
+    let parts = parts.to_vec();
+    Some(Answer::Stored { parts, full })
+}
+
+/// Двор, где в сундуке у доски уже лежит весь груз.
+fn packed_yard() -> GameWorld {
+    let mut world = yard();
+    let store = chest(&mut world, 1);
+    let next = chest(&mut world, 2);
+    for (slot, (item, need)) in SNOW.into_iter().enumerate() {
+        cells(&mut world, store)[slot] = Stack::new(item, need.min(64));
+        cells(&mut world, next)[slot] = Stack::new(item, need - need.min(64));
+    }
+    assert_eq!(live(&mut world, 0.5), [VoyageEvent::Ready(false)]);
+    world
+}
+
+#[test]
+fn store_is_the_chests_within_eight_cells() {
+    let mut world = yard();
+    let list = world.voyage.cargo.iter().map(|line| (line.item, line.need));
+    assert_eq!(list.collect::<Vec<_>>(), SNOW);
+    let (near, far) = (chest(&mut world, 8), chest(&mut world, 9));
+    cells(&mut world, near)[0] = Stack::new(Item::LOG, 7);
+    cells(&mut world, far)[0] = Stack::new(Item::LOG, 50);
+    live(&mut world, 0.5);
+    assert_eq!(world.store_chests(), [near]);
+    assert_eq!(world.voyage.cargo[0].have, 7);
+    // Доля считается штуками: семь из ста шестидесяти шести.
+    assert!((world.cargo_share() - 7.0 / 166.0).abs() < 1e-9);
+}
+
+#[test]
+fn board_answers_why_nothing_was_stored() {
+    let mut world = yard();
+    give(&mut world, Item::LOG, 5);
+    assert_eq!(world.store_cargo(false), Some(Answer::NoChests));
+    let store = chest(&mut world, 1);
+    world.bag.slots.fill(Stack::default());
+    assert_eq!(world.store_cargo(false), Some(Answer::Nothing));
+    give(&mut world, Item::LOG, 5);
+    cells(&mut world, store).fill(Stack::new(Item::PANEL, 1));
+    assert_eq!(world.store_cargo(false), Some(Answer::Crammed));
+    assert_eq!(world.bag.count_of(Item::LOG), 5);
+    stand(&mut world, HOME - 9);
+    assert_eq!(world.store_cargo(false), Some(Answer::Far));
+    assert_eq!(world.store_cargo(true), Some(Answer::NoSource));
+}
+
+#[test]
+fn cargo_goes_to_the_open_chest_and_only_as_much_as_needed() {
+    let mut world = yard();
+    let (locked, open) = (chest(&mut world, 1), chest(&mut world, 2));
+    world.buildings[locked].chest.as_mut().unwrap().locked = true;
+    give(&mut world, Item::LOG, 50);
+    give(&mut world, Item::COAL, 3);
+    give(&mut world, Item::GLASS, 9);
+    let parts = [(Item::LOG, 30), (Item::COAL, 3)];
+    assert_eq!(world.store_cargo(false), stored(&parts, false));
+    assert_eq!(count(&mut world, open, Item::LOG), 30);
+    assert_eq!(count(&mut world, locked, Item::LOG), 0);
+    assert_eq!(world.bag.count_of(Item::LOG), 20);
+    assert_eq!(world.bag.count_of(Item::GLASS), 9);
+
+    // Других сундуков у доски нет — годится и с замочком.
+    let mut world = yard();
+    let locked = chest(&mut world, 1);
+    world.buildings[locked].chest.as_mut().unwrap().locked = true;
+    give(&mut world, Item::LOG, 4);
+    let parts = [(Item::LOG, 4)];
+    assert_eq!(world.store_cargo(false), stored(&parts, false));
+}
+
+#[test]
+fn what_does_not_fit_stays_in_the_bag() {
+    let mut world = yard();
+    let store = chest(&mut world, 1);
+    cells(&mut world, store).fill(Stack::new(Item::PANEL, 1));
+    cells(&mut world, store)[3] = Stack::default();
+    give(&mut world, Item::LOG, 30);
+    give(&mut world, Item::COAL, 20);
+    let parts = [(Item::LOG, 30)];
+    assert_eq!(world.store_cargo(false), stored(&parts, true));
+    assert_eq!(world.bag.count_of(Item::COAL), 20);
+}
+
+#[test]
+fn own_far_chest_sends_the_missing_cargo() {
+    let mut world = yard();
+    let store = chest(&mut world, 1);
+    let source = chest(&mut world, -12);
+    cells(&mut world, source)[0] = Stack::new(Item::STONE, 64);
+    cells(&mut world, source)[1] = Stack::new(Item::STONE, 64);
+    give(&mut world, Item::COAL, 20);
+    stand(&mut world, HOME - 11);
+    live(&mut world, 0.5);
+    assert_eq!(world.packed_words(Some(source)), "Камень ×80, Уголь ×20");
+    assert!(world.closes_cargo(source));
+
+    // Чужой, ничейный и запертый сундук груз не отдают.
+    for (owner, locked) in [(Some(7), false), (None, false), (Some(0), true)] {
+        let chest = world.buildings[source].chest.as_mut().unwrap();
+        (chest.owner, chest.locked) = (owner, locked);
+        assert!(world.packed_words(Some(source)).is_empty());
+        assert_eq!(world.store_cargo(true), Some(Answer::NoSource));
+    }
+    let chest = world.buildings[source].chest.as_mut().unwrap();
+    (chest.owner, chest.locked) = (Some(0), false);
+    let parts = [(Item::STONE, 80), (Item::COAL, 20)];
+    assert_eq!(world.store_cargo(true), stored(&parts, false));
+    assert_eq!(count(&mut world, source, Item::STONE), 48);
+    assert_eq!(count(&mut world, store, Item::STONE), 80);
+    assert_eq!(world.bag.count_of(Item::COAL), 0);
+}
+
+#[test]
+fn cat_hears_once_that_a_line_is_covered() {
+    let mut world = yard();
+    chest(&mut world, 1);
+    live(&mut world, 0.6);
+    give(&mut world, Item::LOG, 29);
+    assert_eq!(live(&mut world, 0.6), []);
+    give(&mut world, Item::LOG, 1);
+    let told = live(&mut world, 0.6);
+    assert_eq!(told, [VoyageEvent::Enough(Item::LOG, 1)]);
+    let words = told[0].words(&world);
+    assert_eq!(words, "Бревно — на груз хватит! Собрано 1 из 7");
+    // Выложил и взял снова — это уже не новость.
+    world.bag.slots.fill(Stack::default());
+    assert_eq!(live(&mut world, 0.6), []);
+    give(&mut world, Item::LOG, 30);
+    assert_eq!(live(&mut world, 0.6), []);
+}
+
+#[test]
+fn rocket_rises_in_four_seconds_with_the_cargo_aboard() {
+    let mut world = packed_yard();
+    assert_eq!(world.build_rocket(), None);
+    let rocket = world.voyage.rocket.clone().unwrap();
+    // Справа два сундука, поэтому место нашлось слева: корпус занимает три клетки.
+    let pad = Cell {
+        x: HOME - 2,
+        ..BOARD
+    };
+    assert_eq!((rocket.cell, rocket.build), (pad, 0.0));
+    assert_eq!(rocket.hold, Some(Biome::Snow));
+    assert!(world.is_loaded() && world.voyage.cargo.iter().all(|line| line.have == 0));
+    live(&mut world, 3.9);
+    assert!(world.voyage.rocket.as_ref().unwrap().build < 1.0);
+    live(&mut world, 0.2);
+    assert_eq!(world.voyage.rocket.as_ref().unwrap().build, 1.0);
+    assert_eq!(world.build_rocket(), Some(Answer::Packed));
+}
+
+#[test]
+fn rocket_needs_three_flat_cells_and_open_sky() {
+    let mut world = yard();
+    assert_eq!(world.build_rocket(), Some(Answer::Short));
+
+    // Потолок над всем двором: взлететь некуда, груз остаётся в сундуке.
+    let mut world = packed_yard();
+    for x in HOME - 40..=HOME + 40 {
+        world.set_tile(x, FLOOR - 15, Tile::STONE.0);
+    }
+    assert_eq!(world.build_rocket(), Some(Answer::NoPad));
+    assert_eq!(world.voyage.cargo[1].have, 80);
+    // Листва полёту не мешает, но только выше корпуса.
+    for x in HOME - 40..=HOME + 40 {
+        world.set_tile(x, FLOOR - 15, Tile::FOLIAGE.0);
+    }
+    assert_eq!(world.build_rocket(), None);
+}
+
+#[test]
+fn undermined_rocket_slides_down_to_the_ground() {
+    let mut world = packed_yard();
+    world.build_rocket();
+    let Cell { x, y } = world.voyage.rocket.as_ref().unwrap().cell;
+    let place = |world: &GameWorld| world.voyage.rocket.as_ref().unwrap().cell;
+    // Пока под ним есть хоть одна клетка из трёх, он стоит.
+    world.set_tile(x - 1, FLOOR, Tile::AIR.0);
+    world.set_tile(x, FLOOR, Tile::AIR.0);
+    live(&mut world, 1.2);
+    assert_eq!(place(&world), Cell { x, y });
+    world.set_tile(x + 1, FLOOR, Tile::AIR.0);
+    live(&mut world, 1.2);
+    assert_eq!(place(&world), Cell { x, y: y + 1 });
+}
+
+#[test]
+fn routes_open_one_by_one_and_the_way_back_costs_a_quarter() {
+    let mut world = yard();
+    let open = |world: &GameWorld| {
+        let lands = Biome::ALL.into_iter().filter(|&land| world.can_fly(land));
+        lands.collect::<Vec<_>>()
+    };
+    assert_eq!(open(&world), [Biome::Snow]);
+    assert_eq!(world.turn_course(1), Some(Biome::Snow));
+    world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+    // Дальше Снега пускают после пяти заданий деревни.
+    assert_eq!(open(&world), [Biome::Snow]);
+    let shut = world.set_course(Biome::Mushroom);
+    assert_eq!(shut, Answer::Shut(Biome::Mushroom));
+    let words = "Туда пока нельзя: помоги котикам этого мира: заданий 0/5.";
+    assert_eq!(shut.words(&world), words);
+    world.favors[0].level = 3;
+    world.favors[1].level = 2;
+    live(&mut world, 0.5);
+    assert_eq!(open(&world), [Biome::Snow, Biome::Mushroom]);
+
+    let answer = world.set_course(Biome::Snow);
+    assert_eq!(answer, Answer::Course(Biome::Snow));
+    let needs = world.voyage.cargo.iter().map(|line| line.need);
+    assert_eq!(needs.collect::<Vec<_>>(), [8, 20, 5, 4, 2, 2, 2]);
+    assert_eq!(world.turn_course(1), Some(Biome::Mushroom));
+    assert_eq!(world.turn_course(-1), Some(Biome::Mushroom));
+}
+
+#[test]
+fn another_course_asks_for_another_cargo() {
+    let mut world = packed_yard();
+    world.build_rocket();
+    world.voyage.visited = vec![Biome::Meadow, Biome::Snow, Biome::Mushroom];
+    world.set_course(Biome::Mushroom);
+    assert!(!world.is_loaded());
+    let store = world.store_chests()[0];
+    for (slot, line) in world.voyage.cargo.clone().into_iter().enumerate() {
+        cells(&mut world, store)[slot] = Stack::new(line.item, line.need);
+    }
+    assert_eq!(live(&mut world, 0.5), [VoyageEvent::Ready(true)]);
+    assert_eq!(world.build_rocket(), None);
+    assert_eq!(world.voyage.events, [VoyageEvent::Loaded(Biome::Mushroom)]);
+    assert!(world.is_loaded());
+}
+
+#[test]
+fn rocket_and_course_live_through_the_file() {
+    let mut world = packed_yard();
+    world.build_rocket();
+    live(&mut world, 2.0);
+    world.voyage.visited = vec![Biome::Meadow, Biome::Snow];
+    world.voyage.flights = 3;
+    world.set_course(Biome::Snow);
+    let file = encode(&world.save());
+    let mut copy = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    let (known, read) = (&world.voyage, &copy.voyage);
+    assert_eq!((&read.visited, read.flights), (&known.visited, 3));
+    let (known, read) = (known.rocket.as_ref(), read.rocket.as_ref());
+    let place = |rocket: &Rocket| (rocket.cell, rocket.build, rocket.hold);
+    assert_eq!(read.map(place), known.map(place));
+    assert!(read.unwrap().build < 1.0);
+    // Полезный груз не пропал: котолёт достроится и останется загруженным.
+    live(&mut copy, 2.5);
+    assert!(copy.is_loaded() && copy.voyage.rocket.as_ref().unwrap().build == 1.0);
+}

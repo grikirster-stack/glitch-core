@@ -95,10 +95,7 @@ fn moved_keys_swap_and_the_empty_one_is_silent() {
     assert_eq!(keys.logical(b' '), Some(SHIFT));
     assert_eq!(keys.logical(SHIFT), Some(b' '));
     assert_eq!(keys.logical(b'M'), Some(b'M'), "она и так ничья");
-    assert_eq!(
-        [b'E', b' ', b'X'].map(|key| keys.physical(key)),
-        [b'R', SHIFT, b'X']
-    );
+    assert_eq!(b"E X".map(|key| keys.physical(key)), [b'R', SHIFT, b'X']);
     // Esc занять нельзя, а две клавиши на одно возвращают всё как было.
     for spoiled in [
         "{\"use\": 4194305}",

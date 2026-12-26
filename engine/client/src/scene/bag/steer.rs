@@ -82,6 +82,10 @@ impl Scene {
             self.steer_sample(way);
             return self.pointer;
         }
+        if self.board.is_some() {
+            self.steer_board(way);
+            return self.pointer;
+        }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
         let now = spots.iter().find(|&&(spot, _)| Some(spot) == now).copied();
@@ -152,7 +156,8 @@ impl Scene {
 
     /// Стоит ли рамка на ячейке: там у геймпада X и Y значат своё.
     pub fn is_on_cell(&self) -> bool {
-        self.window.steered && matches!(self.spot(), Some(Spot::Cell(_)))
+        let steered = self.window.steered && self.window.open;
+        steered && matches!(self.spot(), Some(Spot::Cell(_)))
     }
 
     /// Соседний раздел рецептов, по кругу.
@@ -163,7 +168,7 @@ impl Scene {
             _ => None,
         });
         let sections: Vec<_> = sections.collect();
-        if self.sample.is_some() || sections.len() < 2 {
+        if !self.window.open || sections.len() < 2 {
             return;
         }
         let now = self.window.section;
