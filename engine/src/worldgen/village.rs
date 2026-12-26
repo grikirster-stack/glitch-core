@@ -26,6 +26,14 @@ pub struct Village {
 }
 
 impl Village {
+    /// Фонтан на площади под островком звездочёта: клетка у середины чаши, ряд травы.
+    pub fn fountain(&self) -> Cell {
+        Cell {
+            x: self.cell.x - 48,
+            y: self.cell.y,
+        }
+    }
+
     /// Левая из двух клеток крышки над колодцем в нору, вровень с улицей.
     pub fn lid(&self) -> Cell {
         Cell {
@@ -46,6 +54,8 @@ pub struct Lot {
 pub struct Lamp {
     pub post: Cell,
     pub side: i32,
+    /// Сколько домов поставлено раньше него.
+    pub houses: usize,
 }
 
 /// Лиана свисает на len клеток вниз от верхней.
@@ -261,7 +271,11 @@ impl World {
 
     /// Сам фонарь — обычная клетка, его можно забрать и повесить обратно.
     pub(super) fn place_lamp(&mut self, post: Cell, side: i32) {
-        self.lamps.push(Lamp { post, side });
+        self.lamps.push(Lamp {
+            post,
+            side,
+            houses: self.houses.len(),
+        });
         if self.tile(post.x + side, post.y - LANTERN) == AIR {
             self.set(post.x + side, post.y - LANTERN, LIGHT_CRYSTAL);
         }
