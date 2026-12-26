@@ -4,6 +4,7 @@ mod editor;
 
 use super::{
     cabin::BACKDROP,
+    crew,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     Scene,
@@ -34,7 +35,7 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
-    world::{Grave, Pace, Spot},
+    world::{Grave, Pace, Spot, Work},
     worldgen::World,
 };
 use std::ops::Range;
@@ -259,13 +260,17 @@ impl Scene {
         self.draw_street(&mut sketch, 2, frame);
         self.draw_street(&mut sketch, 3, frame);
         let middle = |cell: i32| cell * SIZE + SIZE / 2;
-        let mut built: Vec<usize> = (0..world.buildings.len())
-            .filter(|&i| {
-                let cell = world.buildings[i].cell;
-                (left - TALL.0..right + TALL.0).contains(&middle(cell.x))
-                    && (top - SIZE..bottom + TALL.1).contains(&middle(cell.y))
-            })
-            .collect();
+        let around = frame.grow(crew::REACH);
+        let is_seen = |&i: &usize| {
+            let building = &world.buildings[i];
+            let (x, y) = (middle(building.cell.x), middle(building.cell.y));
+            if let Work::Place(_) = building.work {
+                return around.contains(x as f32, y as f32);
+            }
+            (left - TALL.0..right + TALL.0).contains(&x)
+                && (top - SIZE..bottom + TALL.1).contains(&y)
+        };
+        let mut built: Vec<usize> = (0..world.buildings.len()).filter(is_seen).collect();
         built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
         let place = |i: usize| {
             let cell = world.buildings[i].cell;

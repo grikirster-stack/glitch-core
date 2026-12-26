@@ -55,6 +55,7 @@ pub fn check(system: &str) {
     let mut replies = 0;
     let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
     let (mut speech, mut labor) = (BTreeMap::new(), BTreeMap::new());
+    let mut guests = BTreeMap::new();
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
@@ -67,7 +68,7 @@ pub fn check(system: &str) {
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
         let (mut moved, mut hauled) = (BTreeMap::new(), 0);
-        let mut cast = BTreeSet::new();
+        let (mut cast, mut queue) = (BTreeSet::new(), BTreeSet::new());
         for (second, expected) in room.list("seconds").iter().enumerate() {
             match expected.list("calls") {
                 [] => (),
@@ -181,6 +182,9 @@ pub fn check(system: &str) {
                         let last = moved.insert(cell, now).unwrap_or(now);
                         *labor.entry(kind).or_insert(0) += (now - last).max(0);
                     }
+                    for left in leave(&world, &mut queue) {
+                        *guests.entry(left).or_insert(0) += 1;
+                    }
                     let cargo = world.cable.cabins.iter().map(Cabin::load).sum::<u32>();
                     let taken = cargo.saturating_sub(replace(&mut hauled, cargo));
                     *labor.entry("Gondola").or_insert(0) += i64::from(taken);
@@ -248,6 +252,7 @@ pub fn check(system: &str) {
     if !speech.is_empty() {
         println!("Что сказано: {speech:?}");
         println!("Сколько сделано на местах: {labor:?}");
+        println!("Как ушли покупатели: {guests:?}");
     }
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");
@@ -275,6 +280,21 @@ fn shift(world: &GameWorld) -> impl Iterator<Item = ((i32, i32), &'static str, i
         let Cell { x, y } = building.cell;
         Some(((x, y), building.kind.key(), place.moved))
     })
+}
+
+/// Чем кончили те, кто на этом кадре отошёл от прилавков. `queue` — кто в очередях стоял.
+fn leave(world: &GameWorld, queue: &mut BTreeSet<(Cell, u8)>) -> Vec<String> {
+    let stalls = (0..world.buildings.len()).filter_map(|i| Some((i, world.stall(i)?)));
+    let guests = stalls.flat_map(|(i, stall)| {
+        let cell = world.buildings[i].cell;
+        let queue = stall.queue.iter();
+        queue.map(move |guest| ((cell, guest.who), guest))
+    });
+    let (stay, go): (Vec<_>, Vec<_>) = guests.partition(|(_, guest)| guest.is_queued());
+    let left = go.into_iter().filter(|(who, _)| queue.contains(who));
+    let left = left.map(|(_, guest)| format!("{:?}", guest.step)).collect();
+    *queue = stay.into_iter().map(|(who, _)| who).collect();
+    left
 }
 
 /// Начало строки без имени и чисел: по нему видно, какие строки прозвучали.

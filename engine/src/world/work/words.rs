@@ -1,7 +1,7 @@
 //! Что о рабочих местах, работниках и копилках говорит игра: подсказка у места, ответ на E и подпись
 //! над котиком. Слова — из scripts/machines/workplace.gd, его наследников и fish_pail.gd.
 
-use super::{Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, Workplace, SELF};
+use super::{stall::FAR, Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, Workplace, SELF};
 use crate::{
     catalog::{
         balance::{
@@ -87,6 +87,7 @@ pub(super) fn place(kind: Kind) -> &'static str {
         Kind::Rod => "удочка",
         Kind::Lumber => "пенёк",
         Kind::Guard => "пост",
+        Kind::Stall => "прилавок",
         Kind::OrderBox => "ящик заказа",
         _ => "",
     }
@@ -102,6 +103,7 @@ pub(super) fn job(kind: Kind) -> &'static str {
         Kind::Rod => "ловит рыбу у удочки",
         Kind::OrderBox => "носит заказ в ящик",
         Kind::Guard => "сторожит по ночам у поста",
+        Kind::Stall => "стоит за прилавком",
         _ => "",
     }
 }
@@ -151,7 +153,7 @@ impl GameWorld {
             Job::Cart(_) if self.cart_source(i).is_none() => Some("сзади нет сундука"),
             Job::Cart(_) => self.cart_target(i).is_none().then_some("везти некуда"),
             Job::Rod(_) => self.rod_setup(i),
-            Job::Bench(_) | Job::Box(_) | Job::Guard(_) => None,
+            Job::Bench(_) | Job::Box(_) | Job::Guard(_) | Job::Stall(_) => None,
         }
     }
 
@@ -250,7 +252,10 @@ impl GameWorld {
                 Job::Lumber(_) => "деревья растут",
                 Job::Bench(_) => "нет припасов",
                 Job::Box(_) | Job::Guard(_) | Job::Rod(_) => "нечего нести",
+                // Ждать покупателей — его работа.
+                Job::Stall(_) => return None,
             },
+            Why::NoSource if self.stall(i).is_some() => "нет товара",
             Why::NoTarget if matches!(place.job, Job::Bench(_)) => "нет образца",
             Why::ChestFull if self.needs_plain_chest(i) => "ящик не берёт",
             Why::NoChest if self.has_locked_chest(i) => "сундук с замочком",
@@ -372,6 +377,9 @@ impl GameWorld {
     /// Одна строка о месте: кого оно ждёт или что с работником.
     pub fn place_hint(&self, i: usize) -> Option<String> {
         let place = self.workplace(i)?;
+        if let Some(hint) = self.stall_hint(i) {
+            return Some(hint);
+        }
         let own = self.box_hint(i).or_else(|| self.bench_hint(i));
         let own = own.or_else(|| self.rod_hint(i));
         if let Some(hint) = own.or_else(|| self.guard_hint(i)) {
@@ -404,7 +412,8 @@ impl GameWorld {
     pub fn place_status(&self, i: usize) -> String {
         let place = self.place(i);
         let kind = self.buildings[i].kind;
-        if let Some(words) = self.bench_status(i).or_else(|| self.guard_status(i)) {
+        let own = self.bench_status(i).or_else(|| self.guard_status(i));
+        if let Some(words) = own.or_else(|| self.stall_status(i)) {
             return words;
         }
         let mut words = match place.worker {
@@ -570,6 +579,8 @@ impl GameWorld {
             return Some(Reply::Foreign(self.buildings[i].cell));
         } else if self.rod(i).is_some() {
             self.visit_rod(i);
+        } else if self.stall(i).is_some() {
+            self.visit_stall(i);
         } else {
             self.visit_place(i);
         }
@@ -611,6 +622,7 @@ impl GameWorld {
             Job::Basket(_) if self.is_grove_cut(i) => Some(format!(
                 "плодовые деревья рубит лесоруб — отнеси пенёк от них дальше {LUMBER_REACH} клеток"
             )),
+            Job::Basket(_) if self.is_out_of_trade(i) => Some(FAR.into()),
             // Брёвна на заказ рубят не ради рыбок.
             Job::Lumber(_) if self.order_left(i, Item::LOG).is_none() => {
                 let short = self.trees_short(i)?;

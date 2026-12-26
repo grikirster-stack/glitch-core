@@ -552,6 +552,11 @@ func _waits_for_you() -> void:
 	var gift: String = String(_early_call().get("text", ""))
 	ok("не хочет отвечать — карточка отстала, а о подарке потом всё равно скажет", enough != "Ответь на стук"
 			and gift == "Загляни под колокольчик", "%s / %s" % [enough, gift])
+	FarmGoal._knock_calls[Knock.TITLE] = FarmGoal.KNOCK_TIMES
+	Game.day_number += 1
+	var further: String = String(_early_call().get("text", ""))
+	ok("и за подарком не идёт — карточка зовёт к Бабушке, а подарок ждёт под колокольчиком",
+			further == "Спроси, кто стучит" and Game.knock.gift_waits(), further)
 	FarmGoal.reset()
 
 
