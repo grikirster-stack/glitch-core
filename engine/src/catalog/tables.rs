@@ -1,5 +1,5 @@
 // Выгружено из игры: tools/catalog_reference.gd -- --write. Руками не править.
-use super::{Bucket, Form, Item, ItemDef, Machine, Place, Recipe, Reveal, Rgba, Slope, Throw, Tile, TileDef};
+use super::{Bucket, Form, Item, ItemDef, Machine, Place, Recipe, Reveal, Rgba, Section, SectionDef, Slope, Throw, Tile, TileDef};
 use crate::terrain::Biome;
 
 pub(super) const TILES: [TileDef; Tile::COUNT] = [
@@ -665,3 +665,32 @@ pub(super) const FLASKS: [(Item, Item); 8] = [
     (Item::FOREST_POTION, Item::FLASK_FOREST),
     (Item::SAND_POTION, Item::FLASK_SAND),
 ];
+
+/// Чертежи под именами, которыми они лежат в сохранении.
+pub(super) const BLUEPRINTS: [(&str, Item); 11] = [
+    ("MIXER", Item::MIXER),
+    ("PHAROS", Item::PHAROS),
+    ("COLLECTOR", Item::COLLECTOR),
+    ("ACCUMULATOR", Item::ACCUMULATOR),
+    ("STEEL_WALL", Item::STEEL_WALL),
+    ("VENT_GRATE", Item::VENT_GRATE),
+    ("SIREN", Item::SIREN),
+    ("LENS", Item::LENS),
+    ("RAINBOW_CORE", Item::RAINBOW_CORE),
+    ("SPORE_BED", Item::SPORE_BED),
+    ("PRESS", Item::PRESS),
+];
+
+/// Разделы списка рецептов, строка — Section.
+pub(super) const SECTIONS: [SectionDef; 7] = [
+    SectionDef { name: "Основа", about: "Слитки, стекло, сундук, стены, двери, резина, кирка-коготь — с чего всё начинается", icon: Item::CHEST, items: &[Item::COPPER_INGOT, Item::IRON_INGOT, Item::GLASS, Item::PANEL, Item::LAMP, Item::CHEST, Item::STORAGE, Item::DOOR, Item::SHEATH, Item::STEEL_WALL, Item::VENT_GRATE, Item::CAT_BED, Item::FIREWORK, Item::RUBBER, Item::CLAW_PICK, Item::CLAW_PICK_IRON, Item::CLAW_PICK_CRYSTAL, Item::PLANKS, Item::PLANK_WALL, Item::ROOF, Item::BARK, Item::BARK_HOLLOW, Item::FOLIAGE, Item::GARLAND, Item::FLOWER_LAMP, Item::BALL, Item::GOAL, Item::BASKETBALL, Item::HOOP, Item::STATUE, Item::CURE_CANDY, Item::ELYTRA, Item::FLASK, Item::NET, Item::FLASHLIGHT, Item::DYNAMITE, Item::ATOM_BOMB] },
+    SectionDef { name: "Лучи", about: "Горелка и всё, что ведёт, красит и ловит её луч", icon: Item::BURNER, items: &[Item::BURNER, Item::MIRROR, Item::MIXER, Item::PRISM, Item::COLLECTOR, Item::ACCUMULATOR, Item::PHAROS, Item::LENS, Item::RAINBOW_CORE, Item::SIREN, Item::SPORE_BED, Item::PRESS, Item::LIGHT_BUD] },
+    SectionDef { name: "Логика", about: "Огонёк, рычаги, датчики и блоки, которые думают", icon: Item::LEVER, items: &[Item::EMBER, Item::COLOR_GLASS, Item::SHUTTER, Item::LEVER, Item::BUTTON, Item::LIGHT_DOOR, Item::PLATE, Item::SENSOR, Item::SIGNAL_LAMP, Item::PIANO, Item::LAUNCHER, Item::LATCH, Item::DELAY, Item::BLINKER, Item::DISPENSER, Item::NEURON, Item::COUNTER, Item::CLOCKWORK, Item::SCREEN] },
+    SectionDef { name: "Хозяйство", about: "Места для работников, сундук, ящик заказа, копилка, прилавок, удочка, почта, мука и печка", icon: Item::WORK_BASKET, items: &[Item::WORK_BASKET, Item::WORK_CART, Item::FISH_PAIL, Item::WORKBENCH, Item::GUARD_POST, Item::STALL, Item::WORK_ROD, Item::BUCKET, Item::RAIN_BARREL, Item::MAIL_PAD, Item::FLOUR, Item::OVEN, Item::ORDER_BOX, Item::WORK_LUMBER, Item::CAULDRON, Item::FLASK_MOUSE, Item::FLASK_FIRE, Item::FLASK_ICE, Item::FLASK_MOUNTAIN, Item::FLASK_MUSHROOM, Item::FLASK_CITY, Item::FLASK_FOREST, Item::FLASK_SAND] },
+    SectionDef { name: "Червь", about: "Нора, кормушка, ящик червя и снаряжение червя", icon: Item::WORM_BURROW, items: &[Item::WORM_BURROW, Item::WORM_FEEDER, Item::REQUEST_BOX, Item::WORM_TOOTH, Item::WORM_DRILL] },
+    SectionDef { name: "Курорт", about: "Снег, санки и лыжи, канатка, табло и прокат", icon: Item::SKIS, items: &[Item::SHAPER, Item::SLED, Item::SKIS, Item::SNOWBOARD, Item::ICE, Item::PYLON, Item::CABLE, Item::GONDOLA, Item::SCOREBOARD, Item::SKI_RENTAL] },
+    SectionDef { name: "Сырьё", about: "Руда, семена, еда и находки — то, что лапками не делают", icon: Item::COAL, items: &[] },
+];
+
+/// Рецепт показывают и в другом разделе.
+pub(super) const ALSO: [(Item, Section); 1] = [(Item::CHEST, Section::Farm)];

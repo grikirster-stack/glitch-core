@@ -29,6 +29,8 @@ pub mod path;
 
 // Герой и его вещи.
 pub mod body;
+pub mod craft;
+pub mod dna;
 pub mod drops;
 pub mod hero;
 pub mod inventory;
@@ -42,7 +44,10 @@ pub mod world;
 pub mod art;
 pub mod canvas;
 pub mod cat;
+pub mod decor;
 pub mod flora;
+pub mod fog;
+pub mod glow;
 pub mod machines;
 pub mod pixels;
 pub mod shadow;

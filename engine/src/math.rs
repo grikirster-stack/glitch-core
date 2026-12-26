@@ -161,6 +161,12 @@ pub fn pow(base: f64, power: f64) -> f64 {
     result
 }
 
+/// Плавная ступень от нуля до единицы, `smoothstep` шейдеров.
+pub fn smooth(from: f32, to: f32, value: f32) -> f32 {
+    let share = ((value - from) / (to - from)).clamp(0., 1.);
+    share * share * (3. - 2. * share)
+}
+
 /// Приближает from к to не больше чем на step.
 pub fn move_toward(from: f64, to: f64, step: f64) -> f64 {
     if (to - from).abs() <= step {

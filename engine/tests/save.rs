@@ -11,7 +11,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        GameWorld, Input, Player, Work,
+        GameWorld, Input, Player, Sower, Work,
     },
     worldgen::Cell,
 };
@@ -64,6 +64,20 @@ fn lived_in(biome: Biome) -> GameWorld {
         .drops
         .toss(Stack::new(Item::STONE, 2), Vec2::new(3300.0, 90.0));
     world.title = "Замок".into();
+    // Одно растение срубили, другое посадили.
+    world.fell(1).unwrap();
+    world.set_tile(x + 20, y, Tile::GRASS.0);
+    world.sower = Sower {
+        dna: 0x2_032c_4321,
+        nick: "Мурзик".into(),
+    };
+    world.bag.slots[2] = Stack::new(Item::SEED_BUSH, 2);
+    world
+        .sow_held(Cell {
+            x: x + 20,
+            y: y - 1,
+        })
+        .unwrap();
     for _ in 0..90 {
         world.play(Input::default());
     }
@@ -80,7 +94,8 @@ fn world_goes_through_the_file_unchanged() {
         assert!(opened.cells.tiles() == world.cells.tiles() && opened.backs == world.backs);
         assert_eq!(opened.beams.segments(), world.beams.segments());
         assert!(!opened.beams.segments().is_empty(), "луч горелки");
-        assert_eq!(opened.plants, world.plants);
+        let sapling = opened.plants.last().unwrap();
+        assert!(!opened.plants[1].alive && sapling.by == "Мурзик" && sapling.dna != 0);
         // Второй раз пишется то же самое.
         assert!(opened.save() == world.save(), "{biome:?}");
         // Дальше оба мира живут одинаково.

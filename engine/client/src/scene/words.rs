@@ -6,8 +6,8 @@ use mur_glitch_core::{
         Machine,
     },
     paws::Refusal,
-    world::{Deed, Denial, GameWorld, Reply, Taken, Work},
-    worldgen::Cell,
+    world::{Barren, Deed, Denial, GameWorld, Picked, Reply, Taken, Tended, Work},
+    worldgen::{Cell, PlantKind},
 };
 
 /// Почему у лап ничего не вышло.
@@ -28,7 +28,7 @@ pub(super) fn refusal(why: Refusal) -> &'static str {
     }
 }
 
-/// Почему постройка не встала, не повернулась или не далась в лапы.
+/// Почему постройка или растение не дались в лапы.
 pub(super) fn denial(why: Denial) -> &'static str {
     match why {
         Denial::Busy => "Сюда нельзя поставить",
@@ -40,6 +40,54 @@ pub(super) fn denial(why: Denial) -> &'static str {
         Denial::NotEmpty => "Сундук не пуст",
         Denial::Shared => "Доска порта общая, её не забрать",
         Denial::Unready => "Эта постройка пока не работает",
+        Denial::Barren(why) => barren(why),
+        Denial::Anchor => "Дерево держит лиану, его не рубят",
+        Denial::Fixed(PlantKind::Cow) => "Коровку не обижают: подои её",
+        Denial::Fixed(PlantKind::Boletus) => "Грибницу не рубят: собери боровики",
+        Denial::Fixed(_) => "Гнездо не трогают: возьми яйца",
+    }
+}
+
+/// Почему семечко здесь не посадить.
+fn barren(why: Barren) -> &'static str {
+    match why {
+        Barren::Filled => "Сажают в пустую клетку над землёй",
+        Barren::NoSand => "Пальма растёт только на песке",
+        Barren::NoSoil => "Сажают на траву или землю",
+        Barren::Covered => "Над ростком нужно место",
+        Barren::Taken => "Тут уже растёт, посади рядом",
+        Barren::Close => "Слишком близко к другому растению",
+        Barren::Crowded => "Дереву тесно: оставь клетку до соседа",
+        Barren::Fountain => "Тут фонтан, посади в стороне",
+    }
+}
+
+/// Название растения и что с ним делает клавиша E.
+pub(super) fn plant(world: &GameWorld, number: usize) -> (&'static str, &'static str) {
+    use PlantKind::*;
+    match world.plants[number].kind {
+        Sakura => ("Сакура", "потрясти"),
+        Apple => ("Яблоня", "потрясти"),
+        Bush => ("Цветочный куст", "сорвать цветы"),
+        Palm => ("Пальма", "потрясти"),
+        Spruce => ("Ёлочка", "потрясти"),
+        Mushroom => ("Гигантский гриб", "потрясти"),
+        Rubber => ("Каучуковое дерево", "собрать сок"),
+        Wheat => ("Колоски", "срезать"),
+        Nest => ("Гнездо пыхтунов", "взять яйца"),
+        Cow => ("Коровка-котик", "подоить"),
+        Boletus => ("Боровики", "собрать"),
+    }
+}
+
+/// Что вышло, когда растение срубили или посадили.
+pub(super) fn tended(world: &GameWorld, tended: Tended) -> String {
+    match tended {
+        Tended::Felled { plant: number, .. } => match world.plants[number].kind {
+            PlantKind::Wheat => "Колоски срезаны. Посади колосок".into(),
+            _ => format!("Срублено: {}. Посади семечко", plant(world, number).0),
+        },
+        Tended::Sown { .. } => "Посажено! Скоро вырастет".into(),
     }
 }
 
@@ -59,7 +107,8 @@ pub(super) fn deed(deed: Deed) -> Option<&'static str> {
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
         Deed::Use => Some("нажать"),
-        Deed::Dismantle => None,
+        // У растения свои слова, их знает `plant`.
+        Deed::Pick | Deed::Dismantle => None,
     }
 }
 
@@ -86,9 +135,31 @@ pub(super) fn reply(world: &GameWorld, reply: Reply) -> String {
                 format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
             })
         }
+        // Сундук открывает окно, слова ему не нужны.
+        Reply::Foreign(cell) if chest_at(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
+        Reply::Picked(picked) => match picked {
+            Picked::Unripe => "Ещё зреет".into(),
+            Picked::Fruit(stack) | Picked::Treat(stack) => {
+                let name = world.catalog.item_name(stack.item);
+                let treat = matches!(picked, Picked::Treat(_));
+                let words = if treat {
+                    "Белка угощает"
+                } else {
+                    "Собрано"
+                };
+                format!("{words}: {name}")
+            }
+            Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
+        },
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
+}
+
+/// Стоит ли в клетке постройка с ячейками.
+pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
+    let building = world.building_at(cell).map(|i| &world.buildings[i]);
+    building.is_some_and(|building| building.chest.is_some())
 }
 
 /// Как постройка настроена теперь.

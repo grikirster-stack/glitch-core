@@ -177,7 +177,7 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             Some(Reply::Unfit(_)) => vec!["Unfit".into()],
             Some(Reply::Repaired(_)) => vec!["Repaired".into()],
             Some(Reply::Taken(taken)) => took(taken),
-            Some(Reply::Foreign(_)) => panic!("чужое дело: {action:?}"),
+            Some(Reply::Foreign(_) | Reply::Picked(_)) => panic!("чужое дело: {action:?}"),
         });
         let held = Variant::Float(world.key.progress());
         assert_eq!(&held, progress, "E держат, шаг {number}, {action:?}");

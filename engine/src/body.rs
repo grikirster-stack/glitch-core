@@ -386,7 +386,7 @@ impl Axis {
 }
 
 /// is_equal_approx из Godot.
-fn nearly(a: f64, b: f64) -> bool {
+pub(crate) fn nearly(a: f64, b: f64) -> bool {
     const EPSILON: f64 = 0.00001;
     a == b || (a - b).abs() < (EPSILON * a.abs()).max(EPSILON)
 }

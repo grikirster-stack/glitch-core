@@ -8,8 +8,9 @@ extends StartTree
 ## Проверяет: меню встаёт на лёгких автозагрузках; язык сменили, пока игра догружается, — меню
 ## собирается заново, догрузка идёт дальше; «Новый мир» нажали раньше, чем игра проснулась, —
 ## меню накрыто «Игра просыпается…», второе нажатие и «Назад» ничего не делают, а потом мир
-## строится тем номером, что ввели, и время в нём идёт; сохранить и выйти, окно обмена,
-## «Продолжить»; игру закрыли посреди догрузки. Сеть из такого меню — сценарий mp_lobby.
+## строится тем номером, что ввели, и время в нём идёт; кадров, пока игра догружается, меньше,
+## а потом столько же, сколько было; сохранить и выйти, окно обмена, «Продолжить»; игру закрыли
+## посреди догрузки. Сеть из такого меню — сценарий mp_lobby.
 ##
 ## Классов и автозагрузок игры здесь не упоминать, как и в StartTree: они собрались бы до меню.
 
@@ -21,6 +22,8 @@ var checks: int = 0
 var fails: int = 0
 ## Когда игра проснулась, мс от запуска процесса.
 var awake_ms: int = 0
+## Предел кадров (Engine.max_fps) до догрузки, посреди неё, под накидкой и в игре.
+var fps_seen: Array[int] = []
 
 
 func _initialize() -> void:
@@ -34,6 +37,7 @@ func _run() -> void:
 	for title in Late.LIGHT:
 		light = light and _script_of(title) == Late.LIGHT[title]
 	_ok("первой встаёт сцена меню, автозагрузки — лёгкие", light and current_scene.scene_file_path == MENU_SCENE)
+	fps_seen.append(Engine.max_fps)
 	await process_frame
 	await _check_language()
 	await _check_early_play()
@@ -54,6 +58,7 @@ func _check_language() -> void:
 	_ok("язык сменили, пока игра догружается: меню собрано заново, на «Настройках», догрузка идёт",
 			TranslationServer.get_locale() != was and current_scene.current_screen == "settings"
 			and Late.stage == Late.Stage.LOADING, "%s → %s" % [was, TranslationServer.get_locale()])
+	fps_seen.append(Engine.max_fps)
 
 
 # ------------------------------------------------------------------------- «Новый мир» сразу
@@ -76,6 +81,7 @@ func _check_early_play() -> void:
 	menu.go_back()
 	_ok("под накидкой ничего не нажать: стрелки, Tab, второе нажатие и «Назад» — без толку",
 			menu.wait_cover == cover and cover.has_focus() and menu.current_screen == "free")
+	fps_seen.append(Engine.max_fps)
 	await _until(Late.awake)
 	awake_ms = Time.get_ticks_msec()
 	if not await _until(_in_game):
@@ -85,6 +91,9 @@ func _check_early_play() -> void:
 	for title in Late.LIGHT:
 		full = full and _script_of(title) == Late.LIGHT[title].replace("_light", "").replace("asleep", title.to_lower())
 	_ok("игра проснулась: у автозагрузок полные скрипты", full)
+	fps_seen.append(Engine.max_fps)
+	_ok("пока игра догружается, меню рисуется реже, под накидкой — ещё реже, в игре — как было",
+			fps_seen == [fps_seen[0], Late.LOADING_FPS, Late.COVER_FPS, fps_seen[0]], str(fps_seen))
 	var game: Node = root.get_node("Game")
 	_ok("мир построен тем номером, что ввели; пауза меню снята, HUD на экране",
 			root.get_node("World").world_seed == SEED and not paused and root.get_node("UI").visible,
