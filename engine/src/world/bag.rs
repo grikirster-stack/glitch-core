@@ -28,7 +28,7 @@ const SORT_REACH: f64 = 192.0;
 /// Сколько разных вещей видно над закрытым сундуком (`Chest.PEEK_KINDS`).
 const PEEK_KINDS: usize = 5;
 
-/// Содержимое для плашки. Пустой срез означает «пусто», а саму плашку видит только хозяин.
+/// Содержимое для плашки. Пустой срез означает «пусто». Допуск тот же, что у «Разложить».
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ChestPeek {
     items: [(Item, u64); PEEK_KINDS],
@@ -333,8 +333,8 @@ impl GameWorld {
         homes
     }
 
-    /// Что показать над целью E (`Chest.peek_for`). Ящики заказа и червя, чужие
-    /// сундуки и тайники свою начинку не выдают.
+    /// Что показать над целью E (`Chest.peek_for`). У ящиков заказа и червя, чужих
+    /// сундуков и тайников такой подсказки нет.
     pub fn chest_peek(&self, cell: Cell) -> Option<ChestPeek> {
         let i = self.building_at(cell)?;
         let building = &self.buildings[i];

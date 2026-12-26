@@ -41,6 +41,8 @@ pub(super) const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
 /// Полоска дня под часами.
 const STRIP: i32 = 72;
+/// Нижняя кромка часов относительно верхнего поля экрана.
+pub(super) const DAY_BOTTOM: i32 = 23;
 /// Ближе стольких точек тень, которая гонится за котиком, уже опасна.
 pub(super) const HUNTED: f64 = 160.;
 
@@ -52,7 +54,7 @@ impl Scene {
     pub fn on_clock(&self, (x, y): (i32, i32)) -> bool {
         let top = self.shape.insets[1];
         let middle = self.shape.size.0 / 2;
-        (top + 4..top + 23).contains(&y) && (x - middle).abs() <= STRIP / 2 + 5
+        (top + 4..top + DAY_BOTTOM).contains(&y) && (x - middle).abs() <= STRIP / 2 + 5
     }
 
     /// Ячейка быстрого ряда: левый верхний угол и сторона. На телефоне ряд стоит между

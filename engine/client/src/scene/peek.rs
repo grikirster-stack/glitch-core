@@ -44,10 +44,11 @@ impl Plate {
         let from = left + GAP;
         let x = (x + SIZE / 2 - wide / 2).clamp(from, from + (room - wide).max(0));
         // Клавиша могла подняться выше соседней таблички. У верхнего края
-        // подсказка идёт под сундук, а не поверх него или буквы.
+        // переносим подсказку под сундук, чтобы текст не закрыли часы.
         let above = key_top.min(y) - GAP - tall;
-        let y = if above < top + GAP {
-            y + SIZE + GAP
+        let safe = top + hud::DAY_BOTTOM + GAP;
+        let y = if above < safe {
+            (y + SIZE + GAP).max(safe)
         } else {
             above
         };
@@ -71,11 +72,10 @@ impl Scene {
         at: (i32, i32),
         key_top: i32,
     ) {
-        let mut parts: Vec<_> = peek
-            .items()
-            .iter()
-            .map(|&(item, n)| (item, n.to_string()))
-            .collect();
+        let mut parts = Vec::with_capacity(peek.items().len() + 1);
+        for &(item, n) in peek.items() {
+            parts.push((item, n.to_string()));
+        }
         if parts.is_empty() {
             parts.push((Item::NONE, "пусто".into()));
         } else if peek.more > 0 {
@@ -130,6 +130,8 @@ mod tests {
             let desk = Plate::above(frame, false, (mid, 150), 105, &parts);
             assert!(desk.y + desk.tall <= 105 - GAP);
             assert_eq!(desk.x, mid + SIZE / 2 - desk.wide / 2);
+            let high = Plate::above(frame, false, (mid, top + 48), top + 33, &parts);
+            assert_eq!(high.y, top + 48 + SIZE + GAP);
             for x in [left, mid, frame.size.0 - right - SIZE] {
                 let plate = Plate::above(frame, true, (x, top + 20), top + 5, &parts);
                 assert!(
