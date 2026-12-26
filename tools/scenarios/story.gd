@@ -265,6 +265,9 @@ func _signal() -> void:
 	for color in [Beams.R, Beams.G, Beams.B, Beams.Y, Beams.C, Beams.M]:
 		Game.core_feed(color)
 	UI.hud.clear_notes()
+	var call: Dictionary = RollCall.call_card()
+	ok("дуги горят, все в сборе — карточка зовёт послать сигнал и послушать", call.get("text") == RollCall.CARD
+			and String(call.get("detail", "")) == tr(RollCall.CARD_SONG), str(call))
 	ok("ядро запущено", Game.core_launch(), Game.core_block_text())
 	Game.relay_timer = 0.05
 	var began: bool = await wait_until(func() -> bool: return RollCallFx.playing(), 3.0)
@@ -305,4 +308,5 @@ func _saved() -> void:
 	ok("хроника дома: на стук ответили, потом выросла роща, потом ушёл сигнал", world_log.find("К звёздам ушёл сигнал") >= 0
 			and world_log.find("За озером выросла роща «Лу-лу-лу»") > world_log.find("К звёздам ушёл сигнал")
 			and world_log.find("На стук снизу ответили — %s" % NICK) > world_log.find("За озером выросла роща"), world_log)
-	ok("история никуда больше не торопит: осталось разве что спросить в Мурграде", _step() in ["", "Спроси, кто стучит"], _step())
+	ok("история никуда больше не торопит: осталось разве что спросить в Мурграде", _step() in ["", "Спроси, кто стучит"]
+			and RollCall.call_card().is_empty(), "%s, %s" % [_step(), str(RollCall.call_card())])
