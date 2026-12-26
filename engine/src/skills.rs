@@ -88,6 +88,7 @@ impl Traits {
             magnet: gift(Perk::Magnet, 2.),
             pulse: 1. - 0.15 * level(Skill::Pulse),
             max_hp: MAX_HP + 15. * level(Skill::Health),
+            sight: if perks.has(Perk::Eyes) { 4 } else { 0 },
             safe_fall: if perks.has(Perk::Pads) {
                 FALL_SAFE_TILES.max(10.)
             } else {

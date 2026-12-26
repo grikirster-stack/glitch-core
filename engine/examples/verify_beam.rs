@@ -276,7 +276,9 @@ fn compare_lines(
     };
     let mut canvas = Canvas::default();
     let world = [[0, 0], [WIDTH as i32, HEIGHT as i32]];
-    rays(&mut canvas, beams, is_solid, world, 1.);
+    let mut crosses = Canvas::default();
+    rays(&mut canvas, &mut crosses, beams, is_solid, world, 1.);
+    canvas.list.append(&mut crosses.list);
     let mut lanterns = Canvas::default();
     for garland in list(step, "garlands") {
         let garland = numbers(garland);

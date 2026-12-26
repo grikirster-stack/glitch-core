@@ -59,6 +59,10 @@ impl View {
         self.ground[from as usize..=to as usize].fill(PAVED);
     }
 
+    pub fn is_paved(&self, x: usize) -> bool {
+        self.ground[x] == PAVED
+    }
+
     /// Обновляет гладь там, где вода изменилась. Зовём раз на кадр, а не на каждый перелив.
     pub fn settle(&mut self, cells: &mut Cells) {
         for (y, stirred) in cells.take_stirred().into_iter().enumerate() {

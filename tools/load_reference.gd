@@ -665,6 +665,7 @@ func _trace() -> PackedInt32Array:
 
 ## Кадр игры: World, Game, Threat, потом растения и постройки по порядку.
 func _frame() -> void:
+	_world._explore_tick()
 	_world._defense_tick(FRAME)
 	if _world._light_door_wait > 0.0:
 		_world._light_door_wait -= FRAME

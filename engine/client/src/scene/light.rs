@@ -3,10 +3,12 @@
 use mur_glitch_core::{
     art::{Atlas, Picture},
     catalog::Rgba,
+    glow::{fade, SIDE},
     sky::{glow_colors, GLOW_GAP},
 };
 use std::array::from_fn;
 use std::collections::HashMap;
+use std::ops::Range;
 
 /// Прозрачнее этого точка не светится.
 const DENSE: u8 = 250;
@@ -26,6 +28,10 @@ pub(super) struct Light {
     near: Vec<u32>,
     pub backs: Vec<Tile>,
     pub tiles: Tiles,
+    /// Плотность ореола по точкам его картинки, 0..=255.
+    pub fade: Box<[[u8; SIDE]; SIDE]>,
+    /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
+    pub seen: Vec<Range<usize>>,
 }
 
 /// Освещённые картинки атласа: в кадре одни и те же стоят десятки раз.
@@ -57,6 +63,8 @@ impl Light {
             near: (0..4096).map(mark).collect(),
             backs: Vec::new(),
             tiles: HashMap::new(),
+            fade: Box::new(from_fn(|row| from_fn(|column| fade(column, row)))),
+            seen: Vec::new(),
         }
     }
 

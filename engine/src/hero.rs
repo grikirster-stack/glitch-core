@@ -98,6 +98,8 @@ pub struct Traits {
     pub max_hp: f64,
     /// С какой высоты в клетках падение не ушибает.
     pub safe_fall: f64,
+    /// На сколько клеток дальше видно под землёй.
+    pub sight: i32,
     pub world_gravity: f64,
     pub world_jump: f64,
     pub world_fall_damage: f64,
@@ -122,6 +124,7 @@ impl Default for Traits {
             pulse: 1.,
             max_hp: MAX_HP,
             safe_fall: FALL_SAFE_TILES,
+            sight: 0,
             world_gravity: 1.,
             world_jump: 1.,
             world_fall_damage: 1.,
