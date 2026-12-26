@@ -301,7 +301,7 @@ impl App {
             if action == Action::Atlas {
                 self.leave();
             } else {
-                scene.choose(action, self.mouse);
+                scene.choose(action);
             }
             return;
         }

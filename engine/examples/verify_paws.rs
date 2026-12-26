@@ -1,7 +1,6 @@
 //! Повтор работы настоящих лап из tools/paws_reference.gd. После каждого кадра сравниваются
 //! герой, копка, выпавшие вещи, отказы, рюкзак и все слои мира.
 use mur_glitch_core::{
-    body::cell_of,
     catalog::{Catalog, Item, Place},
     cells::Cells,
     hero::{Hero, Keys, Traits},
@@ -157,7 +156,6 @@ fn main() {
             *slot = Stack::new(Item(input.u16()), input.u16().into());
         }
         let mut paws = Paws::default();
-        let mut acted = false;
         let mut lost = false;
         for tick in 0..ticks {
             let (bits, buttons) = (input.u8(), input.u8());
@@ -191,7 +189,6 @@ fn main() {
             hero.step(&land.space(), built, &traits, keys, dt);
             paws.step(&mut land, &mut hero, &mut bag, &traits, hands, dt);
             spent += start.elapsed();
-            let act = key(6);
             let mut refusals: Vec<u8> = Vec::new();
             let mut drops = Vec::new();
             let mut blocked = false;
@@ -229,13 +226,6 @@ fn main() {
                 };
                 *done.entry(name).or_insert(0) += 1;
             }
-            if act && !acted {
-                if let Some(door) = land.door_near(&hero, cell_of(hands.at)) {
-                    *done.entry("дверь".into()).or_insert(0) += 1;
-                    refusals.extend(land.toggle_door(&hero, door).err().map(|why| why as u8));
-                }
-            }
-            acted = act;
             cells.step();
             let expected = read_look(&mut input);
             let actual = Look {
