@@ -36,8 +36,15 @@ const LINE_TALL: i32 = 13;
 const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 /// Заряд импульса.
 const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
+/// Полоска дня под часами.
+const STRIP: i32 = 72;
 /// Ближе стольких точек тень, которая гонится за котиком, уже опасна.
 pub(super) const HUNTED: f64 = 160.;
+
+/// Точка на часах вверху.
+pub(crate) fn on_clock((x, y): (i32, i32)) -> bool {
+    (4..23).contains(&y) && (x - FRAME.0 / 2).abs() <= STRIP / 2 + 5
+}
 
 impl Scene {
     /// Ячейка быстрого ряда: левый верхний угол и сторона. Шесть ячеек телефона — под палец.
@@ -363,7 +370,6 @@ impl Scene {
 
     /// Который день и час, в сумерках — сколько до ночи, а ночью — уголки опасности по краям.
     fn draw_day(&self, canvas: &mut Canvas) {
-        const STRIP: i32 = 72;
         let clock = &self.world.clock;
         // В мастерской ночь — просто темнота.
         let game = clock.pace == Pace::Game;
