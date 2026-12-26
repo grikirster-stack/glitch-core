@@ -1,7 +1,8 @@
 extends SceneTree
 ## Эталон для ядра на Rust (ADR-037): всё, что стоит на улице, во дворе и в диких местах, —
-## таблички, указатель, колокольчик, фонтан, мачты, канатка, мурозавр, стойки курорта и обломок
-## в небе. И где это стоит, в каком слое и в каком порядке. Сверяет engine/examples/verify_street.rs.
+## таблички, указатель, колокольчик, фонтан, мачты, канатка, мурозавр, стойки курорта, обломок в небе
+## и конверт над терминалом. И где это стоит, в каком слое и в каком порядке. Сверяет
+## engine/examples/verify_street.rs.
 ##
 ##   python3 -B tools/engine_check.py street
 
@@ -28,6 +29,7 @@ func _run() -> void:
 	_signposts()
 	_record(recorder.open_node(ENTITIES + "yard_bell.gd").new())
 	_masts()
+	_envelopes()
 	_murosaur()
 	_fountain()
 	_cableway()
@@ -73,6 +75,20 @@ func _masts() -> void:
 		canvas.out.put_double(mast.height)
 		canvas.out.put_u8(int(mast.shaft))
 		_record(mast)
+
+
+## Конверт над терминалом подпрыгивает, как стучит тот, кого ищут.
+func _envelopes() -> void:
+	var script: GDScript = recorder.open_node("res://scripts/world/letter_marks.gd", {
+		"if _seen(c):": "if true:",
+		"World.cell_to_world(c)": "Vector2.ZERO",
+	})
+	for i in 60:
+		var marks: Node2D = script.new()
+		marks.cells.append(Vector2i.ZERO)
+		marks._t = i * 0.02 if i < 57 else rng.randf_range(1.2, 3.0)
+		canvas.out.put_double(marks._t)
+		_record(marks)
 
 
 func _murosaur() -> void:

@@ -19,6 +19,7 @@ var _lore: Node
 var _tech: Node
 var _tr: GDScript
 var _letters: GDScript
+var _marks: GDScript
 var _texts: Array = []
 ## Сколько ещё кадров держать E.
 var _press := 0
@@ -36,6 +37,7 @@ func _run() -> void:
 	_tech = root.get_node("Tech")
 	_tr = load("res://scripts/core/tr.gd")
 	_letters = load("res://scripts/core/seven_letters.gd")
+	_marks = load("res://scripts/world/letter_marks.gd")
 	_lore.quiet = true
 	var start := Time.get_ticks_msec()
 	_texts = _tales()
@@ -71,9 +73,11 @@ func _tales() -> Array:
 		_world.world_seed = land
 		_lore._build(home, land)
 		var lines: Array = []
+		var sheets: Array = []
 		for k: int in _lore.chapter_count():
 			lines.append_array([_lore.chapter_title(k), _lore.chapter(k), _lore.chapter_author(k)["name"], _lore.chapter_place(k),
 					_lore.terminal_place(k)])
+			sheets.append_array(_marks.chapter_sheets(k))
 		for k: int in _letters.LANDS.size():
 			lines.append(_lore.letter_title(k))
 			lines.append_array(range(_letters.PARTS).map(func(part: int) -> String: return _lore.letter_part(k, part)))
@@ -83,7 +87,7 @@ func _tales() -> Array:
 			var luck := RandomNumberGenerator.new()
 			luck.seed = _rng.randi() if k % 2 == 0 else -_rng.randi()
 			notes.append([luck.seed, _lore.note(luck)])
-		out.append({"home": home, "land": land, "lines": lines, "notes": notes,
+		out.append({"home": home, "land": land, "lines": lines, "sheets": sheets, "notes": notes,
 				"gifts": range(_lore.chapter_count()).map(func(k: int) -> Array: return _world.terminal_gift(k))})
 	_world.world_seed = seed_before
 	return out

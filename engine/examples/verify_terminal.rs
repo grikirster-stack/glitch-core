@@ -6,7 +6,8 @@ mod play;
 
 use mur_glitch_core::{
     godot::Variant,
-    lore::{letter_title, Lore, Tales, LETTER_COUNT, PARTS},
+    letters,
+    lore::{letter_title, Lore, Page, Tales, LETTER_COUNT, PARTS},
     skills::Skills,
     terrain::Biome,
     world::{GameWorld, Player},
@@ -48,6 +49,15 @@ fn read_tales(pairs: &[Variant]) {
         lines += said.len();
         for (i, (godot, rust)) in said.iter().zip(&written).enumerate() {
             compare(&format!("строка {i}"), godot, rust);
+        }
+        let chapters = Page::all().filter(|page| matches!(page, Page::Chapter(_)));
+        let sheets = chapters.flat_map(|page| letters::sheets(&tales, page, false));
+        let sheets: Vec<_> = sheets.collect();
+        assert_eq!(pair.list("sheets").len(), sheets.len(), "листков");
+        for (i, (godot, rust)) in pair.list("sheets").iter().zip(&sheets).enumerate() {
+            let godot = godot.as_array().unwrap();
+            compare(&format!("листок {i}"), &godot[0], &rust.title);
+            compare(&format!("листок {i}"), &godot[1], &rust.text);
         }
         for note in pair.list("notes") {
             let [seed, note] = note.as_array().unwrap() else {
