@@ -1,11 +1,19 @@
 //! Сверка неба со свежей выгрузкой tools/sky_reference.gd: силуэты, стена, цвета по часам.
-use mur_glitch_core::{catalog::Rgba, godot::Variant, sky::Sky, terrain::Biome, world::Clock};
+use mur_glitch_core::{
+    catalog::Rgba,
+    godot::Variant,
+    sky::{glow_colors, Sky},
+    terrain::Biome,
+    world::Clock,
+};
 
 fn main() {
     let path = std::env::args().nth(1).expect("Укажите файл эталона");
     let file = std::fs::read(path).expect("Не удалось прочитать эталон");
     let data = Variant::decode(&file).expect("Эталон не читается");
-    let lands = list(&data);
+    let glow: Vec<_> = glow_colors().iter().flat_map(rgb).collect();
+    assert_eq!(floats(data.get("glow").unwrap()), glow, "цвета свечения");
+    let lands = list(data.get("lands").unwrap());
     assert_eq!(lands.len(), Biome::ALL.len());
     let mut hours = 0;
     for (land, biome) in lands.iter().zip(Biome::ALL) {

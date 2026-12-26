@@ -1,6 +1,7 @@
 //! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Мир пока
 //! не сохраняется. Как он выглядит — в `paint.rs`, что нарисовано поверх — в `hud.rs`.
 mod hud;
+mod light;
 mod paint;
 
 use crate::{Action, HEIGHT, PHONE, WIDTH};
@@ -12,13 +13,16 @@ use mur_glitch_core::{
     hero::{self, Keys},
     math::Vec2,
     paws::{Hands, REACH},
+    sky::Sky,
     terrain,
     view::View,
     world::{Building, GameWorld, Input, STEP},
     worldgen::Cell,
 };
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use light::Light;
 pub(crate) use paint::Gallery;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -63,6 +67,10 @@ pub(crate) struct Scene {
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
     sketch: Canvas,
+    /// На каких командах рисунка сменился материал. Первые светятся ночью сами, как тайлы.
+    seams: Vec<usize>,
+    sky: Sky,
+    light: RefCell<Light>,
 }
 
 impl Scene {
@@ -78,6 +86,7 @@ impl Scene {
         if let Some(city) = &land.city {
             view.pave(city.span);
         }
+        let sky = Sky::new(land.biome, FRAME, &world.clock);
         let mut scene = Self {
             gallery,
             world,
@@ -90,6 +99,9 @@ impl Scene {
             take: false,
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
+            seams: Vec::new(),
+            sky,
+            light: RefCell::new(Light::new()),
         };
         if let Some((x, y)) = cell {
             let middle = |cell: i32| f64::from(cell * SIZE + SIZE / 2);

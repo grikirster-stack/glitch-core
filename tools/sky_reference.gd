@@ -1,6 +1,7 @@
 extends SceneTree
 ## Эталон неба для ядра на Rust (ADR-037): силуэты далей, задняя стена, цвета и солнце
-## SkyBackdrop во всех краях и в случайные часы. Сверяет engine/examples/verify_sky.rs.
+## SkyBackdrop во всех краях и в случайные часы, цвета, которые светятся ночью (Emission).
+## Сверяет engine/examples/verify_sky.rs.
 ##
 ##   python3 -B tools/engine_check.py sky
 
@@ -46,7 +47,10 @@ func _run() -> void:
 		printerr("Не удалось создать ", OUTPUT)
 		quit(1)
 		return
-	file.store_buffer(var_to_bytes(lands))
+	var glow := PackedFloat32Array()
+	for color: Color in load("res://scripts/ui/emission.gd").glow_colors():
+		glow.append_array([color.r, color.g, color.b])
+	file.store_buffer(var_to_bytes({"glow": glow, "lands": lands}))
 	var ok := file.get_error() == OK
 	file.close()
 	print("Небо — %d краёв по %d часов" % [lands.size(), HOURS])

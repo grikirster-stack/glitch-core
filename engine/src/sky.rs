@@ -121,6 +121,33 @@ impl Sky {
     }
 }
 
+/// Цвета, которые ночь не гасит, как `Emission.glow_colors`: мицелий, жар трещин, кристаллы,
+/// лава, экраны, светокристалл, белый и лучи. В картинках они узнаются с точностью [`GLOW_GAP`].
+pub fn glow_colors() -> [Rgba; 17] {
+    let [_, red, green, yellow, blue, violet, cyan, white] = pal::BEAM;
+    [
+        pal::M_GLOW,
+        pal::D_GLOW,
+        pal::CRYSTAL,
+        pal::CRYSTAL.lightened(0.4),
+        pal::LAVA,
+        pal::LAVA_HI,
+        pal::LAVA.darkened(0.25),
+        pal::SCREEN_HI,
+        pal::BIO,
+        pal::BIO_CORE,
+        white,
+        red,
+        green,
+        yellow,
+        blue,
+        violet,
+        cyan,
+    ]
+}
+
+pub const GLOW_GAP: f32 = 0.012;
+
 /// Рассвет проходит те же сумерки в обратную сторону.
 pub fn phase(daylight: f64) -> Phase {
     let smooth = |from: f64, to: f64| {
