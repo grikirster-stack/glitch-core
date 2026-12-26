@@ -8,7 +8,8 @@ extends ScenarioBase
 ## кнопка «Сделать меткой базы» в окне. Чужой сундук и перенос посреди налёта
 ## точку этой волны не двигают.
 ## Старый файл: идущий сигнал продолжает свой таймер, дуги и история на месте.
-## Кампания и хардкор по-прежнему заканчивают забег экраном.
+## Глава кампании по-прежнему заканчивается экраном. Хардкор сигнал не кончает: одна жизнь —
+## про смерть.
 ##
 ## На dbcfeb8 красный: запуск без этапов 1–3 отказывает, успех ставит WON
 ## и глушит часы, метки базы нет. Методы новой ветки спрашиваем через has_method,
@@ -256,8 +257,8 @@ func _old_save() -> void:
 
 # ------------------------------------------------------------------ КАМПАНИЯ И ХАРДКОР
 
-## Кампания по-прежнему заканчивает главу экраном. Хардкор — забег экраном,
-## без возврата в мир. Свободный успех хардкор не завершает: одна жизнь — про смерть.
+## Кампания по-прежнему заканчивает главу экраном. Свободный успех хардкор не завершает:
+## одна жизнь — про смерть.
 func _campaign_and_hardcore() -> void:
 	var es: EndScreen = scene.get("end_screen")
 	var m = Campaign.start(scene, "postcard")
@@ -272,8 +273,7 @@ func _campaign_and_hardcore() -> void:
 		Game.set_state(Game.State.PLAYING)
 		if es != null and es.has_method("hide_end"):
 			es.hide_end()
-	# Хардкор: смерть по-прежнему кончает забег. Сигнал — нет: мир продолжается,
-	# но принудительная победа (set_state WON) экраном остаётся и C не возвращает.
+	# Хардкор: смерть по-прежнему кончает забег. Сигнал — нет: мир продолжается.
 	scene.set("hardcore", true)
 	Game.signal_sent = false
 	Game.signal_sends = 0
@@ -285,15 +285,6 @@ func _campaign_and_hardcore() -> void:
 	ok("хардкор: сигнал не кончает забег", continued and Game.state == Game.State.PLAYING
 			and (es == null or not es.visible),
 			"state=%d sends=%d" % [Game.state, Game.signal_sends])
-	Game.set_state(Game.State.WON)
-	await await_frame()
-	ok("хардкор: экран победы, кнопки нет", Game.state == Game.State.WON
-			and es != null and es.visible and not es.can_stay,
-			es.title if es != null else "")
-	if es != null:
-		es.stay_requested.emit()
-	await await_frame()
-	ok("хардкор: остаться нельзя", Game.state == Game.State.WON and es != null and es.visible)
 	scene.set("hardcore", false)
 	Game.set_state(Game.State.PLAYING)
 	if es != null and es.has_method("hide_end"):

@@ -1,7 +1,7 @@
 extends ScenarioBase
 ## Ядро (ADR-005 § 6.3, #175, #212; ADR-006 § 2, #315): шесть дуг → E 3 с у ядра
 ## → этап 6, отсчёт Balance.RELAY_TIME (90 с) → сигнал записан, мир не встаёт.
-## Эпилог Lore считается, но экрана эвакуации нет: база остаётся.
+## Экрана победы нет: база остаётся.
 ## Ждать полторы минуты в тесте смысла нет: отсчёт ускоряется (Game.relay_speed).
 
 const SPEED: float = 30.0          ## 90 с удержания — за 3 с реального времени
@@ -9,9 +9,6 @@ const SPEED: float = 30.0          ## 90 с удержания — за 3 с р�
 
 func run() -> void:
 	player.invuln = 1.0e9
-	# На скрытом экране мог остаться эпилог победы из прошлого сценария (endless).
-	var screen: EndScreen = scene.get("end_screen")
-	var before: String = screen.epilogue if screen != null else ""
 	var cell: Vector2i = _place_core()
 	ok("ядро поставлено", cell.x >= 0 and Game.core_cell == cell, str(cell))
 	if cell.x < 0:
@@ -61,13 +58,6 @@ func run() -> void:
 	ok("экран в CanvasLayer поверх мира", es != null and es.get_parent() is CanvasLayer
 			and (es.get_parent() as CanvasLayer).layer > UI.layer,
 		str(es.get_parent()) if es != null else "нет экрана")
-	var want: String = Lore.epilogue(Game.epilogue_stats())
-	var shown: String = es.epilogue if es != null else ""
-	# Свободный успех экран не открывает, поэтому текст на нём прежний.
-	# Сам Lore обязан посчитать непустой текст по статистике этой передачи.
-	ok("эпилог Lore посчитан и на скрытый экран не положен",
-		want != "" and (want.find("Радужн") >= 0 or want.find("Мурр") >= 0) and shown == before,
-		"экран «%s», lore «%s»" % [shown.left(40), want.left(60)])
 	Game.relay_speed = 1.0
 	finish()
 

@@ -1,15 +1,15 @@
 extends Node
 ## Генеративный лор (ADR-001, § 3 D9 и § 4.9): «Первая семёрка» — семеро котиков, которые
 ## первыми пришли на луг Мурры, построили подземные мастерские света и улетели открывать
-## новые края. От них остались дневник из 9 глав, записки в шкатулках теней, добрые
-## слова для передышки и эпилог.
+## новые края. От них остались дневник из 9 глав, записки в шкатулках теней, письма из
+## чужих краёв и добрые слова для передышки.
 ##
 ## Раньше здесь был журнал людей с корабля «Кербер-9» — страшилка про экипаж, который
 ## пропал. Детям это читать незачем: теперь каждая глава — тёплая история с маленькой
 ## загадкой и одной подсказкой по игре (свет у входа, перекличка, цвета лучей, решётки).
 ##
-## Только данные: UI (дневник на J, #28) и игровые крюки (терминалы, передышка, победа,
-## #29 и #32) подключают другие PR. Всё детерминировано сидом: один сид дома — одна
+## Только данные: UI (дневник на J, #28) и игровые крюки (терминалы, передышка, #29)
+## подключают другие PR. Всё детерминировано сидом: один сид дома — одна
 ## семёрка и один дневник. `World.generate` не трогаем — Lore сам пересобирается
 ## лениво при обращении, если сид дома или мира сменился с прошлого раза.
 ##
@@ -57,6 +57,9 @@ const SEED_SALT: int = 0x4C4F5245        ## «LORE»: лор не повторя
 const RUIN_COUNT: int = 7                ## по числу руин в World
 const TUNNEL_COUNT: int = 4              ## по числу тоннелей в World
 const BASE_TERMINALS: int = 2            ## терминалы базы: главы 1–2 живут на базе, 3–9 — в руинах
+## Столько чисел брал эпилог победы. Его больше нет — сигнал шлют и играют дальше (ADR-039), а
+## порядок добрых слов после них у каждого сида прежний (то же — в engine/src/lore.rs).
+const EPILOGUE_ROLLS: int = 3
 
 # ----------------------------------------------------------------------------
 # ИМЕНА. Готовые списки: кошачьи клички (2–3 слога, склоняются без сюрпризов —
@@ -452,45 +455,6 @@ const EPITAPHS: Array = [
 ]
 
 # ----------------------------------------------------------------------------
-# ЭПИЛОГ (при победе): три абзаца из таблиц A, B, C + строка статистики.
-# A — число цветов ({n} = 7), каждая строка называет Мурру или Радужное ядро: по этим словам
-# эпилог узнают lore_test (100 сидов) и сценарий relay; B — праздник в Мурграде;
-# C — привет от Первой семёрки: автор последней главы (род автора), {имя_р} — котик с двойником.
-# ----------------------------------------------------------------------------
-
-# i18n: таблица
-# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-const EPILOGUE_A: Array = [
-	"Все {n} цветов сошлись в Радужном ядре — и Радужный кот прогнал тени с Мурры.",
-	"Ядро Мурры больше не глючит: {n} радужных дуг горят, ночи снова тихие.",
-	"Сигнал Зелёнчика ушёл с Мурры к звёздам на {n} цветах сразу — и звёзды подмигнули в ответ.",
-]
-# i18n: таблица
-# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-const EPILOGUE_B: Array = [
-	"В Мурграде зажгли фонарики на всех домиках и до утра угощались вишнями и молоком.",
-	"Бабушка Мурлыка записала эту ночь в книгу легенд — рядом с первой лежанкой под звёздами.",
-	"Даже двойник с красными глазами перестал дразниться и замурлыкал, когда ударил радужный свет.",
-]
-# i18n: таблица
-# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-const EPILOGUE_C: Array = [
-	"{автор}, {автор_роль} Первой семёрки, {написал|написала} в дневнике: «Кто зажжёт все цвета — тот наш друг». Это про тебя.",
-	"Последнюю страницу дневника {написал|написала} {автор_роль} «{автор_позывной}»: «Свет, друзья и тёплая лежанка — вот и весь секрет».",
-	"Говорят, двойник {имя_р} до сих пор греется у ядра и машет лапой всем, кто проходит мимо.",
-	"Фонари в точке {место} горят до сих пор. Теперь понятно, кому они светят: тебе.",
-]
-## Строки статистики: ключ — поле словаря `stats` (days, kills, deaths — числа, time — секунды).
-# i18n: таблица
-# TRANSLATORS: строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
-const EPILOGUE_STATS: Dictionary = {
-	"days": "Вы продержались {n} {#день|дня|дней}.",
-	"kills": "Рассеяно: {n} {#тень|тени|теней}.",
-	"deaths": "Котик выбивался из сил {n} {#раз|раза|раз}.",
-	"time": "На всё ушло {n} {#минута|минуты|минут}.",
-}
-
-# ----------------------------------------------------------------------------
 # СОСТОЯНИЕ
 # ----------------------------------------------------------------------------
 
@@ -506,7 +470,6 @@ var _ruin_owner: Array = []          ## i-я руина этого края → 
 var _home_places: Dictionary = {}    ## места дома: их называют главы и записки
 var _chapters: Array = []            ## тексты глав (String)
 var _chapter_meta: Array = []        ## [{author: int, subject: int, place: String}]
-var _ep_pick: Array = [0, 0, 0]      ## выбранные абзацы эпилога
 var _epitaph_order: Array = []
 var _epitaph_n: int = 0
 var _epitaph_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -563,7 +526,8 @@ func _build(p_seed: int, land_seed: int) -> void:
 	_make_places(rng)
 	_home_places = _places
 	_make_chapters(rng)
-	_ep_pick = [rng.randi() % EPILOGUE_A.size(), rng.randi() % EPILOGUE_B.size(), rng.randi() % EPILOGUE_C.size()]
+	for _i in EPILOGUE_ROLLS:
+		rng.randi()
 	_epitaph_order = range(EPITAPHS.size())
 	_shuffle(_epitaph_order, rng)
 	_epitaph_n = 0
@@ -778,27 +742,6 @@ func epitaph() -> String:
 	return _render(Tr.s(tpl), ctx)
 
 
-## Эпилог для экрана победы: семь цветов в ядре + праздник в Мурграде + привет от
-## Первой семёрки + статистика. `stats`: days, kills, deaths (числа),
-## time (секунды) — любые ключи можно не передавать. Абзацы разделены «\n».
-func epilogue(stats: Dictionary) -> String:
-	_ensure()
-	var last: Dictionary = _chapter_meta[_chapter_meta.size() - 1]
-	var ctx: Dictionary = _make_ctx(_crew[int(last["author"])], _impostor)
-	ctx["n"] = _crew.size()
-	ctx["место"] = _q(place_name("base", 0))   # i18n: нет — ключ подстановки
-	var lines: PackedStringArray = PackedStringArray()
-	lines.append(_render(Tr.s(String(EPILOGUE_A[int(_ep_pick[0])])), ctx))
-	lines.append(_render(Tr.s(String(EPILOGUE_B[int(_ep_pick[1])])), ctx))
-	lines.append(_render(Tr.s(String(EPILOGUE_C[int(_ep_pick[2])])), ctx))
-	var extra: String = _stats_line(stats)
-	if extra != "":
-		lines.append(extra)
-	if int(stats.get("sends", 0)) > 1:
-		lines.append(Tr.s("Вторая радуга: сигнал ушёл снова — и звёзды снова подмигнули в ответ."))
-	return "\n".join(lines)
-
-
 ## Падежи клички: {r, d, v, t} — родительный, дательный, винительный,
 ## творительный. Мужские клички кончаются на согласную, женские — на «а» или «я».
 func decline(first_name: String, female: bool) -> Dictionary:
@@ -818,9 +761,7 @@ func template_count() -> int:
 	for chap in CHAPTERS:
 		for v in chap["variants"]:
 			n += v.size()
-	n += FRAGMENTS.size() + EPITAPHS.size()
-	n += EPILOGUE_A.size() + EPILOGUE_B.size() + EPILOGUE_C.size() + EPILOGUE_STATS.size()
-	return n
+	return n + FRAGMENTS.size() + EPITAPHS.size()
 
 
 ## Разворачивает шаблон по правилам из шапки файла. `vars` — подстановки; для рода:
@@ -1117,23 +1058,6 @@ func _make_ctx(author: Dictionary, subject: Dictionary) -> Dictionary:
 		"_gs": subject["gender"],
 		"_gi": _impostor["gender"],
 	}
-
-
-func _stats_line(stats: Dictionary) -> String:
-	var parts: PackedStringArray = PackedStringArray()
-	var days: int = int(stats.get("days", 0))
-	if days > 0:
-		parts.append(_render(Tr.s(String(EPILOGUE_STATS["days"])), {"n": days}))
-	var kills: int = int(stats.get("kills", 0))
-	if kills > 0:
-		parts.append(_render(Tr.s(String(EPILOGUE_STATS["kills"])), {"n": kills}))
-	var deaths: int = int(stats.get("deaths", 0))
-	if deaths > 0:
-		parts.append(_render(Tr.s(String(EPILOGUE_STATS["deaths"])), {"n": deaths}))
-	var secs: float = float(stats.get("time", 0.0))
-	if secs > 0.0:
-		parts.append(_render(Tr.s(String(EPILOGUE_STATS["time"])), {"n": maxi(1, roundi(secs / 60.0))}))
-	return " ".join(parts)
 
 
 # --- шаблонизатор ------------------------------------------------------------
