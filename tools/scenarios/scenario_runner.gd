@@ -21,11 +21,11 @@ const TIMEOUT_MS: int = 60000
 ## Сценарии не для наших миров: с --scenario-world они идут в обычном (как MpRunner.HOME_ONLY). Одни ведут
 ## котолёт с первого бревна по краям Мурграда — в наших мирах он стоит в порту; другим нужны дикое озеро и
 ## семь писем — там у мира свой дневник; третьи сами ставят и снимают файл мира.
-const HOME_ONLY: Array = ["rocket", "one_goal", "last_night", "telescope", "first_words", "star_echo", "paw_card",
+const PLAIN_ONLY: Array = ["rocket", "one_goal", "last_night", "telescope", "first_words", "star_echo", "paw_card",
 		"first_seven", "roll_call", "keeper_head", "chronicle"]
 ## Сценарии про вражду по ночам: в мире со спокойными ночами (WorldPack.night_danger 0) лазутчиков и вылазок
 ## нет — тоже идут в обычном.
-const NIGHT_ONLY: Array = ["fair_heist", "fair_spy"]
+const FEUD_NIGHTS: Array = ["fair_heist", "fair_spy"]
 
 ## Вес сценария для раскладки --scenario-shard по частям поровну: секунды, которые он
 ## шёл на CI в реальном времени (ubuntu-latest, замер 04.12.2026 по меткам времени лога,
@@ -314,6 +314,7 @@ const CI_SECONDS: Dictionary = {
 	"knock_prologue": 60,
 	"paw_card": 12,
 	"roll_call": 45,
+	"story": 75,
 	"yard_room": 25,
 	"chop_hint_once": 10,
 	"village_card": 12,
@@ -2374,6 +2375,13 @@ const REGISTRY: Dictionary = {
 		"timeout_ms": 90000,
 		"desc": "цветок раскрылся — «Сорви лепестки» у цветка; сорвал — «Отнеси лепесток к озеру» у берега; лепесток в сундуке у дома — «Возьми из сундука»; зовёт и того, кто на вечерний стук не ответил; приглашение приходит само, раз в день, и счёт у него свой — зовы пролога его не съедают; зовёт и в другом крае; дал первое имя, нет ни цветка, ни лепестка или нет озера — карточка молчит",
 	},
+	"story": {
+		"file": "story.gd",
+		"title": "сюжет подряд, одной игрой: от первого стука до «А кто восьмой?»",
+		"meadow": true,
+		"timeout_ms": 240000,
+		"desc": "все главы ADR-039 подряд: первый вечер, ответ, глава «Звоночки», росток; вторые сумерки, цветок, лапа и роща; семь краёв и семь писем, дома всё как оставили; шесть имён от дел двора, три сна про Гостя; сигнал, семеро отзываются, котёнок поёт сам, восьмой — котик игрока; сохранение и загрузка, хроника и дневник игры; карточка ведёт от шага к шагу и в конце молчит",
+	},
 	"roll_call": {
 		"file": "roll_call.gd",
 		"title": "перекличка: на сигнал Радужного ядра отвечают те, чьи письма сложены",
@@ -3123,8 +3131,8 @@ func _next_scenario() -> void:
 	# и сценарии глав (campaign_common), когда строят свой мир без двора.
 	World.yard_skip = false
 	_biome_now = Biomes.MEADOW if bool(entry.get("meadow", false)) else scenario_biome()
-	_world_now = "" if bool(entry.get("meadow", false)) or HOME_ONLY.has(name) else scenario_world()
-	if _world_now != "" and NIGHT_ONLY.has(name):
+	_world_now = "" if bool(entry.get("meadow", false)) or PLAIN_ONLY.has(name) else scenario_world()
+	if _world_now != "" and FEUD_NIGHTS.has(name):
 		WorldPack.apply_text(_world_text())
 		if WorldPack.night_danger() <= 0.0:
 			_world_now = ""
