@@ -59,6 +59,7 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
+	_game.voyage.reset()
 	_threat.reset()
 	_threat._rng.seed = _rng.randi()
 	_game.day_number = [3, 4, 6, 8, 2, 5, 7, 9][number]

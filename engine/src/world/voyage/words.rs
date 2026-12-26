@@ -35,6 +35,13 @@ impl GameWorld {
         words.collect::<Vec<_>>().join(", ")
     }
 
+    /// Что уехало бы на склад из рюкзака и этого сундука. Названий в строку влезает два.
+    pub fn packed_words(&self, chest: Option<usize>) -> String {
+        let packed = self.packed_cargo(chest).into_iter().take(2);
+        let packed: Vec<_> = packed.map(|(item, count, _)| (item, count)).collect();
+        self.parcel_words(&packed)
+    }
+
     /// Весь список груза: «бревно 12/30, камень 80/80».
     fn cargo_words(&self) -> String {
         let words = self.voyage.cargo.iter().map(|line| {
@@ -68,7 +75,10 @@ impl GameWorld {
     pub fn board_button(&self) -> (&'static str, String, bool) {
         let voyage = &self.voyage;
         if self.is_loaded() {
-            let full = voyage.rocket.as_ref().is_some_and(|rocket| rocket.fuel >= 1.0);
+            let full = voyage
+                .rocket
+                .as_ref()
+                .is_some_and(|rocket| rocket.fuel >= 1.0);
             let hint = if full {
                 "Бак полон. Все, кто летит, — в кабину, и красная кнопка."
             } else {
@@ -86,16 +96,13 @@ impl GameWorld {
             let hint = "Поставь сундуки рядом с доской — это и есть склад.";
             return (caption, hint.into(), ready);
         }
-        let packed = self.packed_cargo(None);
+        let packed = self.packed_words(None);
         if !packed.is_empty() {
-            // Названий в строку влезает два.
-            let parts = self.parcel_words(&packed[..packed.len().min(2)]);
-            let hint = format!("Из рюкзака на склад: {parts}");
+            let hint = format!("Из рюкзака на склад: {packed}");
             return ("СЛОЖИТЬ ГРУЗ!", hint, true);
         }
-        let hint = format!(
-            "Клади груз в сундуки рядом с доской (до {STORE} клеток). Носите вместе!"
-        );
+        let hint =
+            format!("Клади груз в сундуки рядом с доской (до {STORE} клеток). Носите вместе!");
         (caption, hint, ready)
     }
 }
@@ -103,10 +110,10 @@ impl GameWorld {
 impl VoyageEvent {
     pub fn words(self, world: &GameWorld) -> String {
         match self {
-            Self::Ready if world.voyage.rocket.is_some() => {
+            Self::Ready(true) => {
                 "Груз готов! Подойди к доске склада — [E] и «Загрузить котолёт».".into()
             }
-            Self::Ready => {
+            Self::Ready(false) => {
                 "Груз готов! Подойди к доске склада — [E] и «Построить котолёт».".into()
             }
             Self::Enough(item, done) => {
@@ -147,8 +154,9 @@ impl Answer {
             Self::Packed => "Котолёт загружен — садись в него!".into(),
             Self::NoRoute => "Сначала открой маршрут в другой биом.".into(),
             Self::Short => format!("Груза не хватает: {}.", world.cargo_words()),
-            Self::NoPad => "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними."
-                .into(),
+            Self::NoPad => {
+                "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними.".into()
+            }
             &Self::Shut(to) => {
                 let voyage = &world.voyage;
                 let why = if to == world.land.biome {

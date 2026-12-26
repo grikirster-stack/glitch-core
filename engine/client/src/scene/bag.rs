@@ -3,6 +3,8 @@
 //! в `bag/draw.rs`.
 mod draw;
 
+pub(super) use draw::{BIG, TALL};
+
 use super::{Scene, FRAME};
 use crate::{text, PHONE};
 use mur_glitch_core::{
@@ -21,10 +23,10 @@ const SWIPE: i32 = 9;
 
 /// Прямоугольник кадра: левый верхний угол, ширина и высота.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Area(i32, i32, i32, i32);
+pub(super) struct Area(pub i32, pub i32, pub i32, pub i32);
 
 impl Area {
-    fn holds(self, (u, v): (i32, i32)) -> bool {
+    pub fn holds(self, (u, v): (i32, i32)) -> bool {
         let Self(x, y, wide, tall) = self;
         (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
     }
@@ -58,6 +60,7 @@ struct Plan {
     take: Area,
     put: Area,
     lock: Area,
+    send: Area,
     sort: Area,
     close: Area,
     /// Кнопки, которые пальцу заменяют Shift и наведение.
@@ -87,6 +90,7 @@ const PLAN: Plan = if PHONE {
         take: Area(470, 54, 162, 34),
         put: Area(470, 91, 162, 34),
         lock: Area(470, 128, 162, 34),
+        send: Area(470, 165, 162, 34),
         sort: Area(8, 280, 220, 32),
         close: Area(542, 4, 90, 34),
         shift: Area(312, 4, 128, 34),
@@ -111,7 +115,8 @@ const PLAN: Plan = if PHONE {
         },
         take: Area(62, 116, 90, 15),
         put: Area(154, 116, 90, 15),
-        lock: Area(62, 134, 182, 15),
+        lock: Area(62, 134, 90, 15),
+        send: Area(154, 134, 90, 15),
         sort: Area(62, 265, 218, 15),
         close: Area(563, 14, 15, 15),
         shift: Area(0, 0, 0, 0),
@@ -160,6 +165,8 @@ enum Spot {
     Take,
     Put,
     Lock,
+    /// Груз котолёта уезжает на склад прямо из этого сундука.
+    Send,
     Sort,
     Shift,
     Look,
@@ -193,6 +200,9 @@ pub(super) struct Window {
     shown: Option<Spot>,
     /// Палец на списке: где его прижали и на сколько строк он уже пролистал.
     drag: Option<(i32, i32)>,
+    /// Кнопка «Груз на склад» появилась. Она остаётся до закрытия сундука, чтобы под второй
+    /// щелчок не попало другое.
+    sends: bool,
 }
 
 impl Window {
@@ -203,7 +213,7 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        self.window.open
+        self.window.open || self.board.is_some()
     }
 
     /// Открыть рюкзак, а с клеткой — и сундук в ней.
@@ -221,6 +231,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
+        self.board = None;
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -243,6 +254,9 @@ impl Scene {
             spots.extend([(Spot::Take, PLAN.take), (Spot::Put, PLAN.put)]);
             if world.can_lock() {
                 spots.push((Spot::Lock, PLAN.lock));
+            }
+            if window.sends {
+                spots.push((Spot::Send, PLAN.send));
             }
             if PHONE {
                 // Списку рядом с сундуком места нет.
@@ -275,10 +289,18 @@ impl Scene {
 
     /// Нажали мышью или пальцем. `quick` — с Shift.
     pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) {
+        if self.board.is_some() {
+            return self.press_board(at);
+        }
         self.pointer = at;
         self.window.shown = None;
         match self.spot(at) {
             Some(Spot::Close) => self.close_window(),
+            Some(Spot::Send) => {
+                let words = self.send_cargo();
+                let words = words.unwrap_or_else(|| "Всё нужное складу отсюда уже уехало.".into());
+                self.window.told = (words, draw::HEAD, TOLD);
+            }
             // Палец мог начать листать: строку нажмём, когда его отпустят.
             Some(Spot::Line(_)) if PHONE => self.window.drag = Some((at.1, 0)),
             Some(Spot::Section(section)) => {
@@ -327,7 +349,7 @@ impl Scene {
             Spot::Lock => world.switch_lock(),
             Spot::Sort => Some(world.sort_bag()),
             Spot::Look | Spot::Outside => world.throw_hand(if second { 1 } else { u32::MAX }),
-            Spot::Section(_) | Spot::Shift | Spot::Close => None,
+            Spot::Section(_) | Spot::Shift | Spot::Send | Spot::Close => None,
         }
     }
 
@@ -409,6 +431,9 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
+        if self.board.is_some() {
+            return;
+        }
         let spot = self.spot(self.pointer);
         self.act(|scene| match spot {
             _ if !scene.world.hand.is_empty() => scene.world.throw_hand(u32::MAX),
@@ -417,9 +442,17 @@ impl Scene {
         });
     }
 
+    /// Лежит ли в открытом сундуке то, чего ждёт склад.
+    fn cargo_ready_to_go(&self) -> bool {
+        let opened = self.world.opened().filter(|_| self.window.open);
+        opened.is_some_and(|i| !self.world.packed_words(Some(i)).is_empty())
+    }
+
     /// Прошёл шаг мира: строки и вспышки гаснут.
     pub(super) fn step_window(&mut self) {
+        let sends = self.cargo_ready_to_go();
         let window = &mut self.window;
+        window.sends |= sends;
         window.told.2 -= STEP;
         if let Some((_, _, left)) = &mut window.flash {
             *left -= STEP;

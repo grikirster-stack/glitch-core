@@ -13,6 +13,7 @@ mod paint;
 mod rainbow;
 mod rest;
 mod ski;
+mod storage;
 mod street;
 #[cfg(test)]
 mod tests;
@@ -38,6 +39,7 @@ use mur_glitch_core::{
     nap::Doze,
     notes::{Feed, Layout},
     paws::{self, Hands, REACH},
+    rocket::Steam,
     sky::Sky,
     sound::Cue,
     sparks::Sparks,
@@ -58,6 +60,7 @@ pub(crate) use paint::Gallery;
 use paint::Stones;
 use rest::Respite;
 use ski::Skis;
+use storage::Board;
 use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -122,6 +125,8 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
+    /// Открытая доска склада.
+    board: Option<Board>,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
@@ -158,6 +163,8 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
+    /// Пар вокруг котолёта.
+    steam: Steam,
     /// Запечённые камни могилок.
     stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -205,6 +212,7 @@ impl Scene {
             using: false,
             muted: false,
             window: Window::default(),
+            board: None,
             notes: Feed::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -225,6 +233,7 @@ impl Scene {
             skis: Skis::default(),
             shine: Canvas::default(),
             sparks: Sparks::new(0),
+            steam: Steam::new(0),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
@@ -672,6 +681,8 @@ impl Scene {
         self.hear_lift();
         self.cheer();
         self.hear_core();
+        self.hear_store();
+        self.step_rocket();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();
@@ -690,8 +701,12 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }
+            Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
             _ if idle => self.open_window(None),
-            _ => self.step_window(),
+            _ => {
+                self.step_window();
+                self.step_board();
+            }
         }
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

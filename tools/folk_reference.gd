@@ -57,6 +57,7 @@ func _street(number: int, biome: String, seed_value: int) -> Dictionary:
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
+	_game.voyage.reset()
 	_game.time_of_day = 0.3
 	_game.day_number = 1 + number
 	_game.game_time = 500.0

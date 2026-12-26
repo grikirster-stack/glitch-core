@@ -53,8 +53,8 @@ impl Line {
 /// Что случилось со складом и котолётом.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VoyageEvent {
-    /// Груз собран: пора к доске.
-    Ready,
+    /// Груз собран: пора к доске. `true` — котолёт уже стоит, его только загрузить.
+    Ready(bool),
     /// Этой вещи вместе с рюкзаком хватит, и столько строк списка теперь закрыто.
     Enough(Item, usize),
     /// Котолёт встал на площадку.
@@ -321,7 +321,9 @@ impl GameWorld {
             cargo::list(to, self.voyage.visited.contains(&to), here)
         });
         let store = self.store_chests();
-        let chests = store.iter().filter_map(|&i| self.buildings[i].chest.as_ref());
+        let chests = store
+            .iter()
+            .filter_map(|&i| self.buildings[i].chest.as_ref());
         let slots: Vec<Stack> = chests.flat_map(|chest| chest.slots).collect();
         let have = |item| {
             let same = slots.iter().filter(|slot| slot.item == item);
@@ -337,7 +339,8 @@ impl GameWorld {
         let ready = self.voyage.board.is_some() && !cargo.is_empty() && whole;
         self.voyage.cargo = cargo;
         if ready && !self.voyage.ready && !self.is_loaded() {
-            self.voyage.events.push(VoyageEvent::Ready);
+            let stands = self.voyage.rocket.is_some();
+            self.voyage.events.push(VoyageEvent::Ready(stands));
         }
         self.voyage.ready = ready;
     }
@@ -422,9 +425,9 @@ impl GameWorld {
         all.filter(|&i| self.sends_cargo(i)).collect()
     }
 
-    /// Что уехало бы на склад из рюкзака и этого сундука: сначала то, чем закроется вся строка.
-    /// Пусто — нечего.
-    pub fn packed_cargo(&self, chest: Option<usize>) -> Vec<(Item, u32)> {
+    /// Что уехало бы на склад из рюкзака и этого сундука, сколько и закроется ли вся строка:
+    /// такие идут первыми. Пусто — нечего.
+    fn packed_cargo(&self, chest: Option<usize>) -> Vec<(Item, u32, bool)> {
         if !self.wants_cargo() || chest.is_some_and(|i| !self.sends_cargo(i)) {
             return Vec::new();
         }
@@ -434,11 +437,18 @@ impl GameWorld {
             let same = slots.iter().filter(|slot| slot.item == line.item);
             let stored: u32 = same.map(|slot| slot.count).sum();
             let count = line.short().min(self.bag.count_of(line.item) + stored);
-            (count == line.short(), (line.item, count))
+            (line.item, count, count == line.short())
         });
-        let lines = lines.filter(|(_, (_, count))| *count > 0);
-        let (whole, part): (Vec<_>, Vec<_>) = lines.partition(|(whole, _)| *whole);
-        whole.into_iter().chain(part).map(|(_, part)| part).collect()
+        let lines = lines.filter(|&(_, count, _)| count > 0);
+        let (mut whole, part): (Vec<_>, Vec<_>) = lines.partition(|&(.., whole)| whole);
+        whole.extend(part);
+        whole
+    }
+
+    /// Закроет ли этот сундук вместе с рюкзаком хоть одну строку списка.
+    pub fn closes_cargo(&self, chest: usize) -> bool {
+        let packed = self.packed_cargo(Some(chest));
+        packed.first().is_some_and(|&(.., whole)| whole)
     }
 
     /// «Сложить груз»: недостающее уходит из рюкзака в сундуки склада. С `sent` его отправляют из
@@ -485,7 +495,11 @@ impl GameWorld {
             }
         }
         if parts.is_empty() {
-            let answer = if full { Answer::Crammed } else { Answer::Nothing };
+            let answer = if full {
+                Answer::Crammed
+            } else {
+                Answer::Nothing
+            };
             return Some(answer);
         }
         self.hear(Sound::Place, -8.0, 1.1);
@@ -577,7 +591,9 @@ impl GameWorld {
     pub fn turn_course(&self, step: i32) -> Option<Biome> {
         let open = Biome::ALL.into_iter().filter(|&land| self.can_fly(land));
         let open: Vec<Biome> = open.collect();
-        let now = open.iter().position(|&land| Some(land) == self.destination());
+        let now = open
+            .iter()
+            .position(|&land| Some(land) == self.destination());
         let now = now.map_or(-1, |i| i as i32);
         let next = (now + step).checked_rem_euclid(open.len() as i32)?;
         Some(open[next as usize])
@@ -653,7 +669,8 @@ impl GameWorld {
         let mut ground = top..(near + 12).min(bottom - 2);
         let ground = ground.find(|&y| solid(x, y) && !solid(x, y - 1))?;
         let fits = (x - 1..=x + 1).all(|x| {
-            let above = (1..=TALL + SKY).map_while(|up| (up <= ground).then_some((up, ground - up)));
+            let above =
+                (1..=TALL + SKY).map_while(|up| (up <= ground).then_some((up, ground - up)));
             let mut above = above;
             solid(x, ground)
                 && above.all(|(up, y)| {

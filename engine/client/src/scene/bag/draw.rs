@@ -15,7 +15,7 @@ use mur_glitch_core::{
 };
 
 const TITLE: u32 = 0xd9edff;
-const HEAD: u32 = 0xb3e6ff;
+pub(super) const HEAD: u32 = 0xb3e6ff;
 const TEXT: u32 = 0xebf2ff;
 const DIM: u32 = 0x9eabc2;
 const STORY: u32 = 0xf7ebc2;
@@ -32,13 +32,16 @@ const EDGE: u32 = 0x5a86b5;
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 
 /// Под палец буквы и значки вдвое крупнее.
-const BIG: i32 = if PHONE { 2 } else { 1 };
+pub(in crate::scene) const BIG: i32 = if PHONE { 2 } else { 1 };
 const ICON: i32 = SIZE * BIG;
 /// Высота букв.
-const TALL: i32 = 7 * BIG;
+pub(in crate::scene) const TALL: i32 = 7 * BIG;
 
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas) {
+        if self.board.is_some() {
+            return self.draw_board(canvas);
+        }
         let whole = Rect::new(0., 0., FRAME.0 as f32, FRAME.1 as f32);
         canvas.fill(whole, DUSK, (0, 0));
         let Area(x, y, wide, tall) = PLAN.frame;
@@ -322,8 +325,8 @@ impl Scene {
             Spot::Sort if PHONE => ("Разложить", packed),
             Spot::Sort => ("Разложить по сундукам", packed),
             Spot::Lock if locked => ("Снять замочек", true),
-            Spot::Lock if PHONE => ("Замочек", true),
-            Spot::Lock => ("Повесить замочек", true),
+            Spot::Lock => ("Замочек", true),
+            Spot::Send => ("Груз на склад", self.closes_line().is_some()),
             Spot::Shift => ("Переложить", finger == Finger::Move),
             Spot::Look if !world.hand.is_empty() => ("Бросить", true),
             Spot::Look => ("Осмотр", finger == Finger::Look),
@@ -331,7 +334,10 @@ impl Scene {
             _ => ("×", true),
         };
         let Area(x, y, wide, tall) = area;
+        // Жёлтая — отсюда закрывается целая строка груза.
+        let gold = spot == Spot::Send && self.closes_line() == Some(true);
         let paper = match (live, hot) {
+            _ if gold => 0x5c4419,
             (true, true) => 0x244257,
             (true, false) => 0x1c2e3d,
             (false, _) => 0x1a1c24,
@@ -345,6 +351,13 @@ impl Scene {
             blend(paper, if live { 0x73ccff } else { 0xffffff }, 100),
         );
         canvas.centred(area, words, if live { TEXT } else { DIM });
+    }
+
+    /// Уедет ли из открытого сундука хоть что-то на склад и закроется ли этим целая строка.
+    fn closes_line(&self) -> Option<bool> {
+        let opened = self.world.opened()?;
+        let empty = self.world.packed_words(Some(opened)).is_empty();
+        (!empty).then(|| self.world.closes_cargo(opened))
     }
 
     /// Ответ окна и подсказка, что сейчас можно сделать.
@@ -502,6 +515,13 @@ impl Scene {
                 let words = "С замочком работники, прилавок и ракета этот сундук не трогают";
                 say(words, TEXT);
             }
+            Spot::Send => {
+                say(
+                    "Недостающий груз котолёта уедет на склад прямо отсюда",
+                    TEXT,
+                );
+                say(&world.packed_words(world.opened()), GOOD);
+            }
             Spot::Close | Spot::Look | Spot::Shift | Spot::Outside => {}
         }
         lines.retain(|(words, _)| !words.is_empty());
@@ -534,13 +554,18 @@ impl Scene {
 
 impl Canvas<'_> {
     /// Строки одна под другой.
-    fn rows(&mut self, x: i32, y: i32, rows: &[String], color: u32) {
+    pub(in crate::scene) fn rows(&mut self, x: i32, y: i32, rows: &[String], color: u32) {
         for (i, row) in rows.iter().enumerate() {
             self.label(x, y + i as i32 * (TALL + 4), BIG, row, color);
         }
     }
 
-    fn centred(&mut self, Area(x, y, wide, tall): Area, words: &str, color: u32) {
+    pub(in crate::scene) fn centred(
+        &mut self,
+        Area(x, y, wide, tall): Area,
+        words: &str,
+        color: u32,
+    ) {
         let left = x + (wide - text::width(words, BIG) + BIG) / 2;
         self.label(left, y + (tall - TALL) / 2, BIG, words, color);
     }

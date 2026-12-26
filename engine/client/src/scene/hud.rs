@@ -153,8 +153,8 @@ impl Scene {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let take = !building.permanent;
         if PHONE {
-            let core = building.kind == Machine::RainbowCore;
-            let status = words::status(&self.world, building.cell).filter(|_| core);
+            let told = matches!(building.kind, Machine::RainbowCore | Machine::Storage);
+            let status = words::status(&self.world, building.cell).filter(|_| told);
             let take = take.then(|| format!("Забрать: {name}"));
             let lines: Vec<_> = status.into_iter().chain(take).collect();
             return (!lines.is_empty()).then_some(lines);

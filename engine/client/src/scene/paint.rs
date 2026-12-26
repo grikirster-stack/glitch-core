@@ -223,6 +223,7 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        self.draw_rocket(&mut sketch);
         self.draw_street(&mut sketch, 2, frame);
         self.draw_street(&mut sketch, 3, frame);
         let middle = |cell: i32| cell * SIZE + SIZE / 2;

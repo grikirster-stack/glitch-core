@@ -190,7 +190,17 @@ impl Pen<'_> {
                     flash: press.flash,
                 });
             }
-            (Machine::Storage, ..) => self.storage(Storage::Idle),
+            (Machine::Storage, ..) => {
+                let voyage = &world.voyage;
+                self.storage(match voyage.board {
+                    Some(board) if board == building.cell => Storage::Active {
+                        share: world.cargo_share(),
+                        ready: voyage.ready,
+                    },
+                    Some(_) => Storage::Spare,
+                    None => Storage::Idle,
+                });
+            }
             (Machine::CatBed, ..) => self.cat_bed(),
             (_, Work::Oven(oven), _) => {
                 let look = Oven {

@@ -219,6 +219,15 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         Machine::Pylon => return cable::status(world, cell),
         Machine::Scoreboard => return Some(ski::status(world)),
         Machine::RainbowCore => return Some(rainbow::status(world)),
+        Machine::Storage => {
+            let (done, all) = (world.cargo_done(), world.voyage.cargo.len());
+            let way = if PHONE {
+                " - коснись доски"
+            } else {
+                ""
+            };
+            return Some(format!("Склад: груз для котолёта {done}/{all}{way}"));
+        }
         _ => (),
     }
     farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
@@ -301,8 +310,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
         Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
-        // Сундук открывает окно, слова ему не нужны.
-        Reply::Foreign(cell) if chest_at(world, cell) => String::new(),
+        // Сундук и доска склада открывают окно, слова им не нужны.
+        Reply::Foreign(cell) if chest_at(world, cell) || board_at(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(picked) => match picked {
             Picked::Unripe => "Ещё зреет".into(),
@@ -328,6 +337,12 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
 pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
     let building = world.building_at(cell).map(|i| &world.buildings[i]);
     building.is_some_and(|building| building.chest.is_some())
+}
+
+/// Стоит ли в клетке доска склада.
+pub(super) fn board_at(world: &GameWorld, cell: Cell) -> bool {
+    let board = |i: usize| world.buildings[i].kind == Machine::Storage;
+    world.building_at(cell).is_some_and(board)
 }
 
 /// Как постройка настроена теперь.

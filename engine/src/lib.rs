@@ -59,6 +59,7 @@ pub mod ninja;
 pub mod notes;
 pub mod pixels;
 pub mod rainbow;
+pub mod rocket;
 pub mod shades;
 pub mod shadow;
 pub mod skis;
