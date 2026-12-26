@@ -221,8 +221,11 @@ func _fits(view: TelescopeView, where: String) -> Array:
 			"слова": lay["status_at"], "груз": lay["cargo_at"], "плашка": lay["plate"]}
 	if view._fly_shown():
 		parts["летим"] = view.fly_rect()
+	for a in parts.keys():
+		if not (parts[a] as Rect2).has_area():
+			parts.erase(a)   # сказать нечего — плашки нет, и мешать она не может
 	for a in parts:
-		if not room.encloses(parts[a]) and (parts[a] as Rect2).size.y > 0.0:
+		if not room.encloses(parts[a]):
 			bad.append("%s: %s за экраном" % [where, a])
 		for b in parts:
 			if String(a) < String(b) and (parts[a] as Rect2).grow(-1.0).intersects((parts[b] as Rect2).grow(-1.0)) \

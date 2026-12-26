@@ -265,6 +265,8 @@ pub struct GameWorld {
     pub favors: [Favor; NPCS.len()],
     /// Просил ли уже звездочёт кодовый замок и готов ли он.
     pub lock_quest: i64,
+    /// Кто из жителей уже порадовался сигналу: бит — номер жителя.
+    pub cheered: i64,
     /// Горожане на улицах Города котиков.
     pub citizens: Vec<Citizen>,
     pub beams: Beams,
@@ -438,6 +440,7 @@ impl GameWorld {
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
+        world.cheered = game.int("signal_told", 0).max(0);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
         world.chopped = hero.int("chopped", once.into());
@@ -560,6 +563,7 @@ impl GameWorld {
             villagers,
             favors: [Favor::default(); NPCS.len()],
             lock_quest: 0,
+            cheered: 0,
             citizens,
             beams,
             doors: Doors::default(),

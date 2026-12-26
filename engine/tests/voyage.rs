@@ -365,7 +365,7 @@ fn routes_open_one_by_one_and_the_way_back_costs_a_quarter() {
     assert_eq!(open(&world), [Biome::Snow]);
     let shut = world.set_course(Biome::Mushroom);
     assert_eq!(shut, Answer::Shut(Biome::Mushroom));
-    let words = "Туда пока нельзя: помоги котикам этого мира: заданий 0/5.";
+    let words = "Туда пока нельзя: помоги котикам этого края: заданий 0/5.";
     assert_eq!(shut.words(&world), words);
     world.favors[0].level = 3;
     world.favors[1].level = 2;

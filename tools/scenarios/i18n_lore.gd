@@ -1,6 +1,6 @@
 extends ScenarioBase
 ## Язык игры, этап Л2в (docs/adr/0013-localization.md): лор по-английски — дневник Первой
-## семёрки, записки шкатулок теней, добрые слова передышки, эпилог победы.
+## семёрки, записки шкатулок теней, письма из чужих краёв, добрые слова передышки.
 ##  * таблицы лора — русские ключи: по-русски котики, места и тексты те же, что были;
 ##  * у каждого шаблона свой английский шаблон: при любом роде автора, героя и котика с двойником
 ##    и при любом числе {n} он разворачивается целиком — без кириллицы и без «{…}»; слово по числу:
@@ -8,7 +8,7 @@ extends ScenarioBase
 ##  * на нескольких сидах по-английски: клички, фамилии и позывные латиницей и разные, роль в
 ##    словаре котика — прежний русский ключ; это те же котики, что по-русски (тот же род, тот же
 ##    котик с двойником, те же авторы глав и хозяева руин); места, девять глав, двадцать шесть
-##    записок, добрые слова и эпилог — без кириллицы и «{…}»; глава не длиннее, чем влезает в журнал;
+##    записок и добрые слова — без кириллицы и «{…}»; глава не длиннее, чем влезает в журнал;
 ##  * смена языка пересобирает лор с тем же сидом: глава по-английски, снова по-русски — та же;
 ##  * уведомление «Журнал: глава …» по-английски, на телефоне «(J)» названо кнопкой;
 ##  * строка котика в журнале («Кличка “Позывной”» слева, роль справа) влезает в свои 260 точек.
@@ -34,7 +34,6 @@ const SAMPLE: Dictionary = {
 	"автор": "Dunya", "автор_роль": "leader", "автор_позывной": "Comet",
 	"место": "Old Camp", "тоннель": "Den 3-B", "пустошь": "Glass Hollow", "руда": "coal", "руда_р": "coal",
 }
-const STATS: Dictionary = {"days": 5, "kills": 21, "deaths": 2, "time": 2700.0, "sends": 2}
 
 var hud: HUD = null
 var _bad: PackedStringArray = PackedStringArray()
@@ -111,7 +110,7 @@ func _snapshot(p_seed: int) -> Dictionary:
 	return {
 		"crew": crew, "impostor": int(Lore.impostor["idx"]), "chapters": chapters, "titles": titles,
 		"authors": authors, "places": places, "owners": owners, "tunnels": tunnels, "notes": notes,
-		"kind": kind, "epilogue": Lore.epilogue(STATS), "letters": letters,
+		"kind": kind, "letters": letters,
 	}
 
 
@@ -151,10 +150,6 @@ func _templates() -> void:
 			all.append_array(v)
 	all.append_array(Lore.FRAGMENTS)
 	all.append_array(Lore.EPITAPHS)
-	all.append_array(Lore.EPILOGUE_A)
-	all.append_array(Lore.EPILOGUE_B)
-	all.append_array(Lore.EPILOGUE_C)
-	all.append_array(Lore.EPILOGUE_STATS.values())
 	for letter in SevenLetters.TEXTS:
 		all.append_array(letter)
 	all.append_array([SevenLetters.SIGN, SevenLetters.SIGN_DOUBLE, SevenLetters.HINT])
@@ -189,11 +184,12 @@ func _templates() -> void:
 func _plurals() -> void:
 	var one: String = Lore.render("{n} {#hour|hours|hours}", {"n": 1})
 	var five: String = Lore.render("{n} {#hour|hours|hours}", {"n": 5})
-	var day1: String = Lore.epilogue({"days": 1})
-	var day5: String = Lore.epilogue({"days": 5})
+	# «Мы прожили здесь {n} {#день|дня|дней}…» — глава «Радужная ночь».
+	var lived: String = Tr.s(String(Lore.CHAPTERS[7]["variants"][0][0]))
+	var day1: String = Lore.render(lived, {"n": 1})
+	var day5: String = Lore.render(lived, {"n": 5})
 	ok("слово по числу по-английски: «%s», «%s»" % [one, five], one == "1 hour" and five == "5 hours"
-			and day1.contains("You held out for 1 day.") and day5.contains("You held out for 5 days."),
-			day1.get_slice("\n", 3) + " / " + day5.get_slice("\n", 3))
+			and day1.contains(" 1 day ") and day5.contains(" 5 days "), day1 + " / " + day5)
 
 
 # ------------------------------------------------------------------ СИДЫ
@@ -232,11 +228,9 @@ func _english_seed(p_seed: int, ru: Dictionary) -> void:
 		_clean("записка", String(t))
 	for t in en["letters"]:
 		_clean("письмо", String(t))
-	for row in String(en["epilogue"]).split("\n"):
-		_clean("эпилог", row)
-	ok("сид %d: места, 9 глав, 26 записок, 7 писем, добрые слова и эпилог по-английски («%s»)" % [p_seed,
-			String(en["places"][3])], _bad.is_empty() and tunnels.size() == Lore.TUNNEL_COUNT
-			and String(en["epilogue"]).split("\n").size() == 5, " | ".join(_bad.slice(0, 4)))
+	ok("сид %d: места, 9 глав, 26 записок, 7 писем и добрые слова по-английски («%s»)" % [p_seed,
+			String(en["places"][3])], _bad.is_empty() and tunnels.size() == Lore.TUNNEL_COUNT,
+			" | ".join(_bad.slice(0, 4)))
 
 
 ## Длина глав по-английски на многих сидах — как у русских: влезает в журнал. Кусочек письма — на листок.
@@ -349,6 +343,6 @@ func _back_to_russian(ru: Dictionary) -> void:
 	for s in ru:
 		var again: Dictionary = _snapshot(int(s))
 		if again["chapters"] != ru[s]["chapters"] or again["notes"] != ru[s]["notes"] or again["kind"] != ru[s]["kind"] \
-				or again["places"] != ru[s]["places"] or again["epilogue"] != ru[s]["epilogue"]:
+				or again["places"] != ru[s]["places"] or again["letters"] != ru[s]["letters"]:
 			same = false
 	ok("снова по-русски — лор каждого сида тот же, что в начале", same)

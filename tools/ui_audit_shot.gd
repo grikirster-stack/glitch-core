@@ -471,21 +471,12 @@ func _run() -> void:
 		pause.call("close")
 		sk.profile_path = ""
 
-	# 8. Передышка, победа и итог главы.
+	# 8. Передышка и итог главы.
 	var es: Control = scene.get("end_screen")
 	if _want("rest"):
 		es.call("show_death", String(lore.epitaph()), 12.0)
 		await _frames(40)
 		await _shot("rest", hud)
-		es.call("hide_end")
-	if _want("victory"):
-		# Итоги — теми же шаблонами, что main.gd (_base_stats): на языке кадра.
-		es.call("show_victory", String(lore.epilogue({"days": 5, "kills": 21, "deaths": 2, "time": 2700.0})), [
-			Tr.s("Добыто блоков: %d") % 412, Tr.s("Изготовлено предметов: %d") % 57,
-			Tr.s("Рассеяно теней: %d") % 21, Tr.s("Выполнено заданий: %d из %d") % [9, 9],
-			Tr.s("Передышек: %d") % 2, Tr.s("Время в игре: %d:%02d") % [45, 0]])
-		await _frames(90)
-		await _shot("victory", hud)
 		es.call("hide_end")
 	# Итог главы «Первого рейса» со звёздами: строки — как собирает main.gd (_show_mission_end).
 	# chapter — третья глава, дальше следующая; finale — последняя, с кнопкой «Остаться на

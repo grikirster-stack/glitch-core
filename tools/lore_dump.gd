@@ -6,9 +6,6 @@ class_name LoreDump
 ##   godot --headless --path . -- --lore-dump --seed=31337
 ## Флаг разбирает scripts/main.gd: он вызывает LoreDump.dump(seed) и выходит.
 
-## Статистика для примера эпилога: смены, фантомы, смерти, секунды.
-const SAMPLE_STATS: Dictionary = {"days": 6, "kills": 23, "deaths": 1, "time": 3120.0}
-
 
 ## Собирает лор по сиду и печатает его.
 static func dump(p_seed: int) -> void:
@@ -16,7 +13,7 @@ static func dump(p_seed: int) -> void:
 	print(text(p_seed))
 
 
-## Весь лор текущего сида одним текстом: семёрка, места, главы, записки, эпитафии, эпилог.
+## Весь лор текущего сида одним текстом: семёрка, места, главы, записки, эпитафии.
 static func text(p_seed: int) -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("== ЛОР · сид %d ==" % p_seed)
@@ -54,8 +51,4 @@ static func text(p_seed: int) -> String:
 	lines.append("Эпитафии (по порядку выдачи):")
 	for i in 4:
 		lines.append("  - " + Lore.epitaph())
-	lines.append("")
-	lines.append("Эпилог:")
-	for row in Lore.epilogue(SAMPLE_STATS).split("\n"):
-		lines.append("  " + row)
 	return "\n".join(lines)

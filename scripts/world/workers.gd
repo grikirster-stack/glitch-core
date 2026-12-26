@@ -873,6 +873,8 @@ static func dawn_guests(heroes: Array) -> Array:
 ## Номер имени новому работнику: по seed, но не тот, что уже носит работник этого хозяина
 ## (и тот, что ждёт переезда). Без этого два котика, расколдованные рядом, выходили тёзками:
 ## 31 ≡ −1 по модулю числа имён, и клетка правее со следующим счётом давала тот же номер (#593).
+## Имя, которое здесь уже носит житель или хранитель мира (known_here), достаётся последним:
+## по Мурграду ходили бы два Уголька — разведчик и грузчик (ADR-039, правило 10).
 static func free_name(hero, seed: int) -> int:
 	var n: int = NAMES.size()
 	var taken: Dictionary = {}
@@ -882,11 +884,22 @@ static func free_name(hero, seed: int) -> int:
 			taken[w.worker - 1] = true
 	for rec in waiting_of(WormPets.uid_of(hero)):
 		taken[posmod(int(rec[0]), n)] = true
-	for k in n:
-		var i: int = posmod(seed + k, n)
-		if not taken.has(i):
-			return i
+	for with_known in [false, true]:
+		for k in n:
+			var i: int = posmod(seed + k, n)
+			if not taken.has(i) and (with_known or not known_here(i)):
+				return i
 	return posmod(seed, n)
+
+
+## Имя номер i здесь уже знают: так зовут жителя деревни («Уголёк-разведчик») или хранителя
+## нашего мира (Пончик в Мурграде).
+static func known_here(i: int) -> bool:
+	var name: String = NAMES[posmod(i, NAMES.size())]
+	for k in Village.count():
+		if Village.npc_name(k).contains(name):
+			return true
+	return String(WorldPack.keeper().get("name", "")) == name
 
 
 ## То же одной строкой — как её прочтёт герой.

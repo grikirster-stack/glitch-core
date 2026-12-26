@@ -195,7 +195,7 @@ fn act(world: &mut GameWorld, event: &Variant, tally: &mut Tally) -> Vec<(&'stat
                 [x, y, npc.map_or(-1., |npc| npc as f64)]
             });
             let taps = Variant::PackedFloat64Array(taps.collect());
-            let (aim, grove) = (cell(event, "aim"), world.plants.len());
+            let (aim, grove, glad) = (cell(event, "aim"), world.plants.len(), world.cheered);
             let npc = companion(world, aim);
             let reply = npc.and_then(|_| world.touch(aim, true));
             world.touch(aim, false);
@@ -203,6 +203,7 @@ fn act(world: &mut GameWorld, event: &Variant, tally: &mut Tally) -> Vec<(&'stat
                 None if npc.is_none() => "E — двери или чему-то ещё",
                 None => "ответ ещё читают",
                 _ if world.plants.len() > grove => "посажен грибной сад",
+                _ if world.cheered != glad => "порадовался сигналу",
                 Some(Reply::Talked(talk)) if talk.gift.is_some() => "подарен росток",
                 Some(Reply::Talked(talk)) if talk.welcomed => "котика узнали",
                 _ => "просто ответил",
@@ -265,7 +266,7 @@ fn answered(world: &mut GameWorld, reply: Option<Reply>) -> Vec<(&'static str, V
     let state = world.favors.iter();
     let state = state.flat_map(|favor| [favor.level, favor.brought]);
     let secret = i64::from(world.secret.known) + 2 * i64::from(world.secret.hinted);
-    let state = state.chain([world.lock_quest, secret]);
+    let state = state.chain([world.lock_quest, secret, world.cheered]);
     let words = world.villagers.iter().map(|cat| speech(&cat.body).1);
     let words: Vec<_> = words.collect();
     vec![

@@ -8,7 +8,7 @@ use crate::{
         Item, Machine as Kind,
     },
     sound::Sound,
-    world::Reply,
+    world::{Reply, NPCS},
 };
 use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 
@@ -31,6 +31,12 @@ pub const NAMES: [&str; 16] = [
     "Топтыжка",
     "Ниндзюк",
 ];
+
+/// Кличку с этим номером носит и житель деревни: «Уголёк-разведчик».
+pub(super) fn is_villager(name: i64) -> bool {
+    let name = NAMES[name as usize];
+    NPCS.iter().any(|npc| npc.name.contains(name))
+}
 
 const NO_CHEST: &str = "поставь сундук рядом";
 const LOCKED_CHEST: &str = "сундук рядом с замочком";

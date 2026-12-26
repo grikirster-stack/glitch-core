@@ -366,8 +366,8 @@ func _intro_notify() -> void:
 		DailyTask.announce()   # и какое у этого дня задание (§ 7)
 	elif krai_start:
 		Game.notify(DailyWorld.krai_line(World.biome), Color(1.0, 0.9, 0.55))
-	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
-	Game.notify("Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада.",
+	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из вентиляций лезут тени.", Color(0.8, 0.9, 1.0))
+	Game.notify("Котолёт возит котиков в другие края. Груз для него собирают в сундуках у доски склада.",
 			Color(0.5, 0.95, 0.8))
 
 
@@ -546,27 +546,22 @@ func _on_state_changed(s: int) -> void:
 	if Game.in_mission() and (s == Game.State.WON or s == Game.State.DEAD):
 		_show_mission_end()
 		return
+	# Победы у свободной игры нет: сигнал ушёл — мир живёт дальше (ADR-006 § 2). Забег кончает
+	# только гибель в хардкоре.
 	if s == Game.State.DEAD:
 		end_screen.show_end(EndScreen.REST_TITLE, Lore.epitaph(), EndScreen.REST_COLOR, _stats())
-	elif s == Game.State.WON:
-		end_screen.show_victory(Lore.epilogue(Game.epilogue_stats()), _stats())
-		# Хардкор — без изменений: смерть и победа завершают забег, остаться нельзя.
-		end_screen.can_stay = not hardcore
 
 
-## «Остаться на планете» (ADR-005 § 6.4, #174): мир тот же, ядро на месте, новой цели нет.
+## «Остаться на планете» — после последней главы «Первого рейса»: мир тот же, новой цели нет.
 func _stay_on_planet() -> void:
-	if Game.state == Game.State.WON and Game.first_flight() and Game.mission.id == "post_snow" and not Net.is_online():
-		Game.set_state(Game.State.PLAYING)
-		end_screen.hide_end()
-		# Целей у главы больше нет: говорим, что дальше, — теми же словами, что главное меню (#1572).
-		# Карточка «Сейчас» с этого мига ведёт туда же (HUD.after_flight).
-		Game.notify("Все главы пройдены! Дальше — свободная игра: она в меню.", Color(0.75, 1.0, 0.8))
+	if Game.state != Game.State.WON or not Game.first_flight() or Game.mission.id != "post_snow" \
+			or Net.is_online():
 		return
-	if Game.state != Game.State.WON or hardcore or Game.in_mission():
-		return
-	Game.continue_run()
+	Game.set_state(Game.State.PLAYING)
 	end_screen.hide_end()
+	# Целей у главы больше нет: говорим, что дальше, — теми же словами, что главное меню (#1572).
+	# Карточка «Сейчас» с этого мига ведёт туда же (HUD.after_flight).
+	Game.notify("Все главы пройдены! Дальше — свободная игра: она в меню.", Color(0.75, 1.0, 0.8))
 
 
 func _stats() -> Array:

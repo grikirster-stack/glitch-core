@@ -7,12 +7,12 @@ const DIR := [Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN,Vector2i.RIGHT]
 
 
 static func options() -> Array:
-	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Другой мир","Ближе / дальше","Это он!"]   # i18n: таблица
+	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Другой край","Ближе / дальше","Это он!"]   # i18n: таблица
 
 
 ## Что видно в телескоп — на языке игрока.
 static func readout(v: Dictionary) -> String:
-	return Tr.s("Мир: %s   ·   %s   ·   Ищи дом с двумя трубами") % [
+	return Tr.s("Край: %s   ·   %s   ·   Ищи дом с двумя трубами") % [
 		Tr.s(WORLDS[int(v.get("world",0))]), Tr.s(ZOOM[int(v.get("zoom",0))])]
 
 

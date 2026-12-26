@@ -22,6 +22,7 @@ const PLAYER: Player = Player {
 const ELDER: usize = 0;
 const GARDENER: usize = 3;
 const STARGAZER: usize = 4;
+const GREENIE: usize = 5;
 
 /// Утро, котик с пустым кошельком рядом с жителем.
 fn visit(biome: Biome, npc: usize) -> GameWorld {
@@ -88,6 +89,33 @@ fn a_villager_takes_what_he_asked_for_and_pays() {
     let file = encode(&world.save());
     let again = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
     assert_eq!(again.favors, world.favors);
+}
+
+/// Сигнал ушёл к звёздам. Каждый житель радуется ему один раз, а Зелёнчик больше о нём не просит.
+#[test]
+fn everyone_is_glad_about_the_signal_once() {
+    let mut world = visit(Biome::Meadow, GREENIE);
+    let ask = |world: &mut GameWorld, npc: usize| {
+        live(world, 4.0);
+        talk(world, npc).unwrap().0
+    };
+    assert!(ask(&mut world, GREENIE).contains("Хочу послать сигнал домой"));
+    world.rainbow.sent = true;
+    let words = ask(&mut world, GREENIE);
+    assert!(words.starts_with("Бип-мяу! Сигнал ушёл к моей звезде!"));
+    let words = ask(&mut world, GREENIE);
+    assert!(words.contains("Сигнал домой уже ушёл"), "{words}");
+    assert!(words.ends_with("Принеси: Кристалл глитча × 2"));
+
+    // Принесли, что он просил, — сначала задание.
+    hand(&mut world, Item::STONE, 5);
+    assert!(ask(&mut world, ELDER).starts_with("Спасибо!"));
+    assert!(ask(&mut world, ELDER).starts_with("Этот сигнал, внучек"));
+    assert!(ask(&mut world, ELDER).starts_with("Мяу! Принеси ещё"));
+
+    let file = encode(&world.save());
+    let again = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    assert_eq!(again.cheered, (1 << GREENIE) | (1 << ELDER));
 }
 
 #[test]
