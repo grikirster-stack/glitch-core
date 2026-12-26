@@ -1,13 +1,17 @@
 class_name LetterMarks
 extends Node2D
-## Письма Первой семёрки в чужом краю (ADR-039, SevenLetters):
+## Письма и дневник Первой семёрки там, где их читают (ADR-039, SevenLetters):
 ##   * конверт над каждым непрочитанным терминалом, пока письмо края не сложено. Он подпрыгивает так,
-##     как стучит тот, кого ищут: два раза коротко и раз длинно;
+##     как стучит тот, кого ищут: два раза коротко и раз длинно. Дома писем нет, а конверт один — над
+##     терминалом лагеря, где про этот стук написано: с первого стука и пока не прочли (Knock.diary_cell);
 ##   * листок (Paper) над терминалом, который только что прочли: письмо читают сразу, а не ищут в журнале.
-##     После последнего кусочка — листок с подписью, а у котика с двойником — и приписка двойника.
+##     После последнего кусочка — листок с подписью, а у котика с двойником — и приписка двойника;
+##   * глава дневника — тоже на листках, по одному-два предложения: в журнал дети заглядывают на секунды
+##     (записи игры, 19–26.12.2026), и без листка глава была бы для них строкой в ленте.
 ##
-## Узел только показывает: что осталось найти, знает Tech. Страница приходит клиенту событием TECH,
-## поэтому листок видит каждый в команде, на своём языке; терминала на экране нет — он над своим котиком.
+## Узел только показывает: что осталось найти, знает Tech. Страница приходит клиенту событием TECH, на его
+## языке. Листок письма видит каждый в команде; терминала на экране нет — он над своим котиком. Главу —
+## те, у кого её терминал на экране: остальным хватит строки в ленте.
 
 ## Раз в столько секунд сверяемся, над чем висеть конвертам.
 const POLL: float = 0.25
@@ -80,6 +84,9 @@ func _process(delta: float) -> void:
 
 func _poll() -> void:
 	cells.clear()
+	var diary: Vector2i = Game.knock.diary_cell()
+	if diary.x >= 0:
+		cells.append(diary)
 	if Tech.next_letter_page() < 0:
 		return
 	for c in World.terminals:
@@ -94,10 +101,11 @@ func _seen(c: Vector2i) -> bool:
 
 # ------------------------------------------------------------------ ЛИСТОК
 
-## Прочитана страница: глава — в журнал, кусочек письма — ещё и на листок.
+## Прочитана страница журнала: показать её на листке.
 func _on_page(i: int) -> void:
 	var land: int = SevenLetters.land_of(i)
 	if land < 0:
+		_open_chapter(i)
 		return
 	var part: int = SevenLetters.part_of(i)
 	_sheets = [["%s · %d/%d" % [Lore.letter_title(land), part + 1, SevenLetters.PARTS], Lore.letter_part(land, part), false]]
@@ -109,12 +117,39 @@ func _on_page(i: int) -> void:
 	_next_sheet()
 
 
+func _open_chapter(i: int) -> void:
+	var at: Vector2 = _spot()
+	var sheets: Array = chapter_sheets(i)
+	if sheets.is_empty() or not at.is_finite():
+		return
+	_sheets = sheets
+	_paper_at = at
+	_next_sheet()
+
+
+## Листки главы i: [заголовок, текст, false]. Предложение не режем; короткие соседние — на одном листке, пока
+## он не длиннее кусочка письма.
+static func chapter_sheets(i: int) -> Array:
+	var out: Array = []
+	var text: String = Lore.chapter(i)
+	if text == "":
+		return out
+	for line in HUD.sentences(text):
+		if not out.is_empty() and String(out[-1][1]).length() + 1 + line.length() <= SevenLetters.MAX_LEN:
+			out[-1][1] += " " + line
+		else:
+			out.append(["", line, false])
+	out[0][0] = Tr.s("Глава %d. %s") % [i + 1, Lore.chapter_title(i)]
+	return out
+
+
 ## Где терминал, который только что прочли: ближайший к кому-нибудь из котиков. За краем экрана или
-## далеко — INF: листок над своим котиком.
+## далеко — INF: листок над своим котиком. Прочитанный хозяин мира вычёркивает из списка раньше, чем
+## откроет страницу, — его клетку помнит terminal_chapters.
 func _spot() -> Vector2:
 	var best: Vector2 = Vector2.INF
 	var near: float = READ_REACH
-	for c in cells + World.terminals:
+	for c in cells + World.terminals + World.terminal_chapters.keys():
 		var at: Vector2 = World.cell_to_world(c)
 		for p in Game.players:
 			if p != null and is_instance_valid(p) and at.distance_to(p.global_position) < near:

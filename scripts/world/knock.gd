@@ -22,6 +22,11 @@ extends RefCounted
 ## не вернётся к игре; днём, когда ходить не страшно, карточка раз в день зовёт к колокольчику (step); а
 ## далеко от двора зов видно и слышно прямо под лапами (KnockFx).
 ##
+## Что значит «две короткие, одна длинная», написала в дневнике Первая семёрка, и терминал с этой главой
+## стоит у лагеря (diary_cell). В тех же записях ни один такой терминал не прочитан: пролог к дневнику не
+## вёл. Поэтому с первого стука над терминалом прыгает конверт — в том же ритме, — а когда снизу ответили,
+## Пушок и карточка зовут прочитать. Глава раскрывается прямо над терминалом (LetterMarks).
+##
 ## По сети пролог один на всех: считает хост, а каждый видит и слышит его у себя (show). Отвечает и
 ## берёт подарок любой котик, росток достаётся каждому, кто сейчас в игре. Состояние вошедшему приносит
 ## снимок мира, дальше — событие NetCodec.Fx.KNOCK: протокол и сохранение прежние.
@@ -41,6 +46,8 @@ const ELDER_BIT: int = 128
 const CALLS: int = 3
 ## Котик глубже стольких клеток под травой колокольчика не слышит: стук подождёт.
 const DEEP: int = 6
+## Глава дневника про этот стук — «Звоночки» (Lore.CHAPTERS); её терминал стоит в лагере.
+const DIARY: int = 1
 ## Горелка дальше стольких клеток от ростка — чужая этому делу (как у ядра, ArcGoal.NEAR).
 const NEAR: int = 8
 const TICK: float = 0.5
@@ -53,6 +60,8 @@ const AGAIN: String = "Снизу опять стучат: два раза ко�
 const REPLIED: String = "Снизу повторили твой стук, а потом постучали по-своему. Тебя услышали!"   # i18n: таблица
 const PUSHOK_CALL: String = "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"   # i18n: таблица
 const PUSHOK_REPLY: String = "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."   # i18n: таблица
+# TRANSLATORS: над терминалом с дневником прыгает конверт — по нему терминал и узнают
+const PUSHOK_DIARY: String = "Он тебя услышал! Про этот стук написано в дневнике Первой семёрки. Ищи конверт над терминалом у лагеря!"   # i18n: таблица
 const PUSHOK_DAY: String = "Днём внизу спят. Позвони вечером — отзовутся!"   # i18n: таблица
 const WAITS: String = "Под колокольчиком у Большого дерева что-то светится. Загляни!"   # i18n: таблица
 const TAKEN: String = "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."   # i18n: таблица
@@ -100,6 +109,8 @@ var day_said: bool = false
 ## каждый. Не сохраняем: кто вошёл позже, знает то, что рассказали до него (_told_before).
 var _heard: Dictionary = {}
 var _told_before: int = 0
+## Снизу отвечают в первый раз: пока не отзвучало, карточка не торопит дальше.
+var _replying: bool = false
 var _t: float = 0.0
 
 
@@ -126,6 +137,7 @@ func reset() -> void:
 	day_said = false
 	_heard.clear()
 	_told_before = 0
+	_replying = false
 	_t = 0.0
 
 
@@ -172,9 +184,9 @@ func ring(p, b: YardBell) -> bool:
 		return true
 	if state == St.CALLED:
 		state = St.ANSWERED
-		answered = Game.day_number
 		_show(Show.ANSWER)
 		PlayDiary.act(p, "story", "answer")
+		Chronicle.note("knock", Chronicle.nick_of(p))   # хроника мира
 	elif state > St.CALLED and (_awake() or KnockFx.listening()):
 		_show(Show.TAP if KnockFx.listening() else Show.PHRASE)   # вечером и ночью снизу повторяют любой ритм
 	elif state > St.CALLED and not day_said:
@@ -200,8 +212,9 @@ static func _awake() -> bool:
 
 
 func _on_reply() -> void:
+	_replying = false
 	Game.notify(REPLIED, COLOR)
-	_neighbour_says(PUSHOK_REPLY)
+	_neighbour_says(PUSHOK_DIARY if diary_cell().x >= 0 else PUSHOK_REPLY)
 
 
 ## Подарок взял один котик, а росток получает каждый, кто сейчас в игре: никто не остался без подарка.
@@ -250,6 +263,17 @@ static func _nobody() -> bool:
 static func _deep(p) -> bool:
 	return p == null or not is_instance_valid(p) or p.dead \
 			or FarmGoal._depth(World.world_to_cell(p.global_position)) > DEEP
+
+
+## Терминал лагеря, где про этот стук написано, — пока его не прочли: над ним висит конверт (LetterMarks), к
+## нему ведёт карточка. (-1, -1) — ещё не стучали, уже прочли или терминала нет.
+func diary_cell() -> Vector2i:
+	if state >= St.CALLED and enabled() and World.yard_stands() and not Tech.is_chapter_read(DIARY):
+		for c in World.terminals:
+			# У клиента прочитанный терминал остаётся в списке до снимка — верим клетке.
+			if int(World.terminal_chapters.get(c, -1)) == DIARY and World.get_tile_v(c) == IDs.T.TERMINAL:
+				return c
+	return Vector2i(-1, -1)
 
 
 ## Лежит ли под колокольчиком подарок (YardBell рисует его).
@@ -308,6 +332,8 @@ func show(what: int) -> void:
 		Show.SOFT:
 			KnockFx.play(KnockFx.CALL, true)
 		Show.ANSWER:
+			answered = Game.day_number
+			_replying = true
 			KnockFx.tap(KnockFx.CALL, _on_reply)
 		Show.PHRASE:
 			KnockFx.tap()
@@ -359,11 +385,14 @@ func told_count() -> int:
 
 # ------------------------------------------------------------------ КАРТОЧКА «СЕЙЧАС»
 
-## Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику ({} — не зовёт).
+## Вечер, снизу стучат: до рассвета карточка зовёт к колокольчику, а ответил — к терминалу, где про этот
+## стук написано ({} — не зовёт).
 func call_card(p) -> Dictionary:
-	if state != St.CALLED or said != Game.day_number or not enabled() or _deep(p) or not World.yard_stands():
+	if not enabled() or _deep(p) or not World.yard_stands():
 		return {}
-	return _answer_step()
+	if (state == St.CALLED and said == Game.day_number) or (_replying and KnockFx.playing()):
+		return _answer_step()
+	return _diary_step() if state == St.ANSWERED and answered == Game.day_number and _awake() else {}
 
 
 ## Стук ждёт ответа. Счёт зовов у него свой ("part"): на долгое «потом» не уйдут зовы к подарку и ростку.
@@ -372,10 +401,21 @@ func _answer_step() -> Dictionary:
 			Tr.s("Позвони в колокольчик под Большим деревом")).merged({"part": "call"})
 
 
+## Снизу ответили — прочитать, что про этот стук знала Первая семёрка; счёт зовов тоже свой. В день ответа это
+## первое дело: туда послал Пушок. Потом — после Бабушки: не хочет читать — к ней карточка всё равно позовёт.
+func _diary_step() -> Dictionary:
+	var cell: Vector2i = diary_cell()
+	if cell.x < 0:
+		return {}
+	return _card("Прочитай терминал", IDs.I.GARLAND, World.cell_to_world(cell),   # i18n: таблица
+			90 if state == St.ANSWERED else 110,
+			Tr.s("Там дневник Первой семёрки: они тоже слышали этот стук")).merged({"part": "diary"})
+
+
 ## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Ответить на стук →
-## подарок → росток посажен → на него светит горелка → пока он растёт — спросить в Мурграде → раскрылся —
-## лепесток к лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок вырастил, и в любом краю,
-## где есть озеро: двора и колокольчика там нет). {} — всё сделано.
+## прочитать дневник → подарок → росток посажен → на него светит горелка → пока он растёт — спросить в
+## Мурграде → раскрылся — лепесток к лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок
+## вырастил, и в любом краю, где есть озеро: двора и колокольчика там нет). {} — всё сделано.
 func step(p) -> Dictionary:
 	var home: bool = state >= St.CALLED and enabled() and World.yard_stands()
 	if home and state == St.GIFT:
@@ -387,7 +427,11 @@ func step(p) -> Dictionary:
 	var paw: Dictionary = _paw_step(p)
 	if not paw.is_empty() or not home:
 		return paw
-	return _answer_step() if state == St.CALLED else _ask_step()
+	if state == St.CALLED:
+		return _answer_step()
+	var ask: Dictionary = _ask_step()
+	var diary: Dictionary = _diary_step()
+	return diary if ask.is_empty() or (state == St.ANSWERED and not diary.is_empty()) else ask
 
 
 ## Первый цветок раскрылся, и из озера тянется лапа (StarEcho): сорвать лепестки → отнести к воде.

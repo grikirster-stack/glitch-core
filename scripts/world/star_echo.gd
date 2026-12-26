@@ -299,6 +299,7 @@ func interact(p) -> void:
 	song.color = StarEchoSong.voice(mask)
 	song.beats = _notes
 	PlayDiary.act(p, "story", "grove")
+	Chronicle.note("grove", "", "", song.color * 10 + song.beats)   # хроника мира
 	_cancel()
 	_sing(song.tune(song.color), global_position, true, 0)
 	p.tell(Tr.pack("«%s!» Смотри, за озером выросла роща. Она поёт за тобой!", [

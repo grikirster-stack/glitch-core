@@ -95,6 +95,8 @@ func run() -> void:
 	await _tap_e()
 	ok("ещё один зов не тратит лепесток и не меняет имя", _named())
 	ok("дневник отличает имя от повтора на месте", _story("grove") == 1 and _story("paw_return") == 0)
+	var world_log: String = " ".join(Chronicle.lines())
+	ok("хроника мира помнит, как назвали рощу", world_log.count("За озером выросла роща «Ми-ми-ми»") == 1, world_log)
 	player.global_position = echo.global_position + Vector2(220, -60)
 	player.vel = Vector2.ZERO
 	await wait(0.15)

@@ -8442,7 +8442,7 @@ func _rent_on_death() -> void:
 			_rent_return(int(gear), "")
 	if SkiRental.release_owned(self) > 0:
 		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", ""))
-		NetCoop.team_notify(Tr.pack("%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин",
+		NetCoop.team_notify(Tr.pack("%s отдыхает — прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин",
 				[who if who != "" else Tr.word("Котик")]), Color(1.0, 0.86, 0.5))
 
 

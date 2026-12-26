@@ -5375,6 +5375,7 @@ msgstr "CHAPTER FAILED"
 
 #: scripts/campaign/mission.gd
 #: scripts/ui/journal_panel.gd
+#: scripts/world/letter_marks.gd
 msgid "Глава %d. %s"
 msgstr "Chapter %d. %s"
 
@@ -10563,8 +10564,8 @@ msgid "%s не пуст: открой [E] и вынь всё, потом нав�
 msgstr "%s is not empty: open it with [E], take everything out, then point at it and press X"
 
 #: scripts/entities/player.gd
-msgid "%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
-msgstr "%s is gone — their rental stand belongs to no one now. Whoever presses E at it first becomes the owner"
+msgid "%s отдыхает — прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
+msgstr "%s is taking a rest — the rental stand belongs to no one now. Whoever presses E at it first becomes the owner"
 
 #: scripts/entities/player.gd
 msgid "%s — подойди к призраку ближе"
@@ -14053,8 +14054,8 @@ msgid "Прокат ничей — сначала займи его: нажми 
 msgstr "The rental stand is nobody's — take it first: press E"
 
 #: scripts/machines/ski_rental.gd
-msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
-msgstr "The rental stand is yours now: ride for free, guests' fish go to you. If you get knocked out, the stand is free again"
+msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Выбьешься из сил — прокат освободится"
+msgstr "The rental stand is yours now: ride for free, guests' fish go to you. If you get worn out, the stand is free again"
 
 #: scripts/machines/ski_rental.gd
 msgid "Прокат уже занят: хозяин — %s"
@@ -18695,6 +18696,7 @@ msgstr "Space — jump out"
 
 #: scripts/ui/hud.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 msgid "Прочитай терминал"
 msgstr "Read a terminal"
 
@@ -24305,6 +24307,11 @@ msgstr "A long-abandoned farm became shared — buildings: %d"
 msgid "Дни %d–%d"
 msgstr "Days %d–%d"
 
+#. хроника мира; %s — имя рощи из слогов песенки: «Лу-лу»
+#: scripts/world/chronicle.gd
+msgid "За озером выросла роща «%s»"
+msgstr "A grove grew across the lake: “%s”"
+
 #: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
 msgstr "Signal no. %d went to the stars"
@@ -24316,6 +24323,14 @@ msgstr "Kitten %s was rescued from the roof"
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши — герой дня: %s"
 msgstr "Kitten %s was rescued from the roof — hero of the day: %s"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили"
+msgstr "The knock from below was answered"
+
+#: scripts/world/chronicle.gd
+msgid "На стук снизу ответили — %s"
+msgstr "The knock from below was answered — %s"
 
 #: scripts/world/chronicle.gd
 msgid "Найден секретный рецепт края"
@@ -24368,6 +24383,11 @@ msgstr "Jump record: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Speed record: %d km/h — %s"
+
+#. хроника мира; %s — название письма Первой семёрки в кавычках: «Письмо из Снега»
+#: scripts/world/chronicle.gd
+msgid "Сложено: %s"
+msgstr "Put together: %s"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
@@ -27072,6 +27092,11 @@ msgstr "Keep the space between the burner and the sprout empty"
 msgid "На траву или землю, над ростком — пустая клетка"
 msgstr "On grass or dirt, with an empty cell above the sprout"
 
+#. над терминалом с дневником прыгает конверт — по нему терминал и узнают
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Про этот стук написано в дневнике Первой семёрки. Ищи конверт над терминалом у лагеря!"
+msgstr "It heard you! The First Seven wrote about this knocking in their diary. Look for the envelope over the terminal by the camp!"
+
 #: scripts/world/knock.gd
 msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
 msgstr "It heard you! Ask in Murgrad who it is: the kitties have been guessing for ages."
@@ -27123,6 +27148,10 @@ msgstr "Pick the petals"
 #: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Ask who's knocking"
+
+#: scripts/world/knock.gd
+msgid "Там дневник Первой семёрки: они тоже слышали этот стук"
+msgstr "The First Seven's diary is there: they heard this knocking too"
 
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd

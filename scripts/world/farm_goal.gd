@@ -202,7 +202,7 @@ static func _side_reset() -> void:
 static func early(p) -> Dictionary:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
-	# Вечер, снизу стучат: до рассвета карточка зовёт домой, к колокольчику.
+	# Вечер, снизу стучат: до рассвета карточка зовёт домой, к колокольчику, а ответил — к дневнику.
 	var knock: Dictionary = Game.knock.call_card(p)
 	if not knock.is_empty():
 		return knock
