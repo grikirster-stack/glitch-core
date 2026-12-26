@@ -6,6 +6,7 @@ use crate::godot::Dictionary;
 use alloc::{format, string::String, vec::Vec};
 
 /// Места чисел в книге: прилавок, почта, рыбалка, зарплата и то, что унесли тени.
+pub(super) const CATCH: usize = 2;
 pub(super) const PAY: usize = 3;
 pub(super) const LOST: usize = 4;
 const KEYS: usize = 5;

@@ -41,11 +41,7 @@ func _plants(Recorder: GDScript, canvas) -> void:
 	game.game_time = 1000.0
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	# Живой пиксельный холст пишет туда же. Белку пока не переносим.
-	var pixels: GDScript = Recorder.open("res://scripts/core/pixel_canvas.gd", {
-		"var target: CanvasItem": "var target",
-		"static func live(canvas: CanvasItem) -> PixelCanvas:\n\tvar pc: PixelCanvas = PixelCanvas.new()":
-				"static func live(canvas):\n\tvar pc = new()",
-	})
+	var pixels: GDScript = Recorder.pixels()
 	var flora: GDScript = Recorder.open("res://scripts/world/pixel_flora.gd")
 	var script: GDScript = Recorder.open_node("res://scripts/entities/plant.gd", {
 		"PixelCanvas.can_draw()": "true",

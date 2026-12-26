@@ -168,7 +168,7 @@ impl GameWorld {
     }
 
     /// Копилки хозяина. Ничья — общая, а ничьё место кормится из любой.
-    fn pails(&self, owner: Option<i64>) -> impl Iterator<Item = (usize, &Pail)> {
+    pub(super) fn pails(&self, owner: Option<i64>) -> impl Iterator<Item = (usize, &Pail)> {
         let built = self.buildings.iter().enumerate();
         let pails = built.filter_map(|(i, building)| match &building.work {
             Work::Pail(pail) => Some((i, pail)),
@@ -264,6 +264,27 @@ impl GameWorld {
         let rich = rich.map(|(_, n)| n);
         rich.and_then(|n| self.pail_mut(n))
             .is_some_and(|pail| pail.take(count))
+    }
+
+    /// Положить рыбок в эту копилку, а чему нет места — в остальные копилки хозяина: сначала туда, где
+    /// рыбок меньше. Возвращает, сколько не влезло никуда.
+    pub(super) fn bank(&mut self, near: Option<usize>, owner: Option<i64>, count: i32) -> i32 {
+        let Some(near) = near else { return count };
+        let mut rest: Vec<_> = self
+            .pails(owner)
+            .filter(|&(n, _)| n != near)
+            .map(|(n, pail)| (pail.fish, self.buildings[n].cell, n))
+            .collect();
+        rest.sort_unstable();
+        let order = [near].into_iter().chain(rest.into_iter().map(|(.., n)| n));
+        order.fold(count, |left, n| {
+            let pail = self.pail_mut(n);
+            pail.map_or(left, |pail| {
+                let put = left.min(pail.room());
+                pail.fish += put;
+                left - put
+            })
+        })
     }
 
     /// Сколько работников хозяина кормится из его казны: чьи места стоят в зонах копилок.

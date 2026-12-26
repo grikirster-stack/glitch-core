@@ -16,11 +16,12 @@ use mur_glitch_core::{
     skills::Skills,
     terrain::WIDTH,
     world::{
-        work::{Job, Order},
-        Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work,
+        work::{Cast, Job, Order},
+        Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work, STEP,
     },
     worldgen::{Cell, Place, PlantKind},
 };
+use std::collections::BTreeSet;
 
 /// Игрок на ПК с навыками из выгрузки.
 pub fn player(case: &Variant) -> Player {
@@ -108,8 +109,48 @@ pub fn beckon(world: &mut GameWorld, order: &[Variant]) {
     world.beckon(Cell { x, y }, Shadow::ALL[kind]);
 }
 
+/// Когда клюнет у героя, в игре решает случай. Берём, как вышло там, но только у того, кто закинул на
+/// этом шаге: `cast` — удочки, где поплавок был на воде и раньше.
+fn share_bites(world: &mut GameWorld, saved: &[f64], cast: &mut BTreeSet<Cell>) {
+    let mut from = 0;
+    for building in &mut world.buildings {
+        from += match &mut building.work {
+            Work::Pail(_) => 1,
+            Work::Place(place) => match &mut place.job {
+                Job::Unready => 0,
+                Job::Rod(rod) => {
+                    let is_new = matches!(rod.cast, Cast::Waits(_)) && cast.insert(building.cell);
+                    match &mut rod.cast {
+                        Cast::Waits(left) if is_new && saved[from + 3] == 1.0 => {
+                            let godot = saved[from + 4];
+                            let ratio = (godot + STEP) / (*left + STEP);
+                            // Случай меняет время на треть в обе стороны.
+                            assert!(
+                                (0.53..1.87).contains(&ratio),
+                                "клюнет через {godot} и {left}"
+                            );
+                            *left = godot;
+                        }
+                        Cast::Waits(_) => {}
+                        Cast::Idle | Cast::Bites(_) => _ = cast.remove(&building.cell),
+                    }
+                    6
+                }
+                _ => 3,
+            },
+            _ => 0,
+        };
+    }
+}
+
 /// Сверить работников и копилки кадра (`_note_frame` в инструменте).
-pub fn meet_workers(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
+pub fn meet_workers(
+    when: &str,
+    world: &mut GameWorld,
+    saved: &mut &[f64],
+    cast: &mut BTreeSet<Cell>,
+) -> bool {
+    share_bites(world, saved, cast);
     let mut same = true;
     for (i, building) in world.buildings.iter().enumerate() {
         let rust = match &building.work {
@@ -136,7 +177,16 @@ pub fn meet_workers(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
                     code |= u32::from(stand.smokes) << 9 | u32::from(stand.climbs) << 10;
                     at = stand.at;
                 }
-                vec![code.into(), numbers[6], at.x() * 4096.0 + at.y()]
+                let mut row = vec![code.into(), numbers[6], at.x() * 4096.0 + at.y()];
+                if let Job::Rod(rod) = &place.job {
+                    let (cast, left) = match rod.cast {
+                        Cast::Idle => (0.0, 0.0),
+                        Cast::Waits(left) => (1.0, left),
+                        Cast::Bites(left) => (2.0, left),
+                    };
+                    row.extend([cast, left, rod.splash]);
+                }
+                row
             }
             _ => continue,
         };
@@ -157,14 +207,14 @@ pub fn meet_workers(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
 
 /// Числа работника словами.
 fn worker(numbers: &[f64]) -> String {
-    let &[code, timer, at] = numbers else {
+    let &[code, timer, at, ref rod @ ..] = numbers else {
         return format!("{numbers:?}");
     };
     let bits = |from: u32, count: u32| code as u32 >> from & ((1 << count) - 1);
     let (x, y) = ((at / 4096.0).round(), at - (at / 4096.0).round() * 4096.0);
     format!(
         "дело {} причина {}, лицом {} идёт {} дым {} лезет {}, сердечко {}, приказ {}, имя {} \
-         звёзд {}, таймер {timer}, ноги {x} {y}",
+         звёзд {}, таймер {timer}, ноги {x} {y}, поплавок {rod:?}",
         bits(0, 3),
         bits(3, 4),
         bits(7, 1),
@@ -330,6 +380,11 @@ pub fn happen(world: &mut GameWorld, act: &Variant) {
             offer(act, 5, &choices);
         }
         "fruit" => world.plants[number(1) as usize].fruit = number(2) as u8,
+        "stock" => {
+            let water = &mut world.waters.list[number(1) as usize];
+            [water.fish, water.fed] = [2, 3].map(|i| act[i].as_float().unwrap());
+        }
+        "return" => world.critters.list[number(1) as usize].gone = act[2].as_float().unwrap(),
         "press" => world.flip(number(1) as usize),
         "break" => {
             let lying = world.drops.list.len();
@@ -566,7 +621,31 @@ pub fn relive(world: &GameWorld) -> Vec<(&'static str, Variant)> {
         ("rays", rays(world)),
         ("explored", bytes(&world.explored)),
         ("plants", lines(&world.plants, plant)),
+        ("waters", waters(world)),
+        ("critters", critters(world)),
     ]
+}
+
+/// Рыба в озёрах и прудах, `_all_waters` в инструменте.
+pub fn waters(world: &GameWorld) -> Variant {
+    lines(&world.waters.list, |water| {
+        let lake = water.lake.map_or(-1, |lake| lake as i64);
+        let (fish, fed) = (bits(water.fish), bits(water.fed));
+        let (cap, cells, owner) = (water.cap, water.cells, water.owner.unwrap_or(-1));
+        let cell = cell(water.cell);
+        format!("{cell}, {lake}, {fish} of {cap}, {cells}, fed {fed}, owner {owner}")
+    })
+}
+
+/// Рыбки, рачки и таблички запаса, `_all_critters` в инструменте.
+pub fn critters(world: &GameWorld) -> Variant {
+    let life = &world.critters;
+    let count = |count: usize| [count as f64];
+    let list = life.list.iter().flat_map(|critter| critter.numbers());
+    let labels = life.labels.iter().flat_map(|label| label.numbers());
+    let numbers = count(life.list.len()).into_iter().chain(list);
+    let numbers = numbers.chain(count(life.labels.len())).chain(labels);
+    Variant::PackedFloat64Array(numbers.collect())
 }
 
 /// Где разошлись: первая строка текста или первый байт слоя.
@@ -597,6 +676,18 @@ pub fn differ(godot: &Variant, rust: &Variant) -> String {
             let (a, b) = (godot.len(), rust.len());
             format!(
                 "чисел {a} и {b}, с {from}: {} и {}",
+                part(godot),
+                part(rust)
+            )
+        }
+        (Variant::PackedFloat64Array(godot), Variant::PackedFloat64Array(rust)) => {
+            let first = godot.iter().zip(rust).position(|(a, b)| a != b);
+            let from = first.unwrap_or(godot.len().min(rust.len()));
+            let part =
+                |numbers: &[f64]| format!("{:?}", &numbers[from..numbers.len().min(from + 12)]);
+            let (a, b) = (godot.len(), rust.len());
+            format!(
+                "чисел {a} и {b}, с {from}\n  Godot {}\n  Rust  {}",
                 part(godot),
                 part(rust)
             )

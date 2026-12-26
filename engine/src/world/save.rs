@@ -172,6 +172,7 @@ impl GameWorld {
         self.rainbow.save(&mut file);
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
+        self.waters.save(&mut file);
         let favors = self.favors.iter();
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
         file.set("village", list(favors));

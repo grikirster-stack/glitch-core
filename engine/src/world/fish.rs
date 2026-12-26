@@ -1,0 +1,498 @@
+//! Рыба в водоёмах (scripts/world/fishery.gd): живой запас, который размножается сам. Быстрее всего
+//! он растёт в наполовину полном озере, а в пустом расти некому: выловил всё — ждёшь долго, оставил
+//! расти — ловишь каждый день. Озеро мира держит двенадцать рыб, свой пруд — по рыбе на две клетки
+//! воды. Запас лежит в файле мира.
+
+mod hand;
+mod life;
+
+pub use life::{Critter, Critters, Label};
+
+use super::{building::is_fair_neighbor, GameWorld, Pace, STEP};
+use crate::{
+    catalog::{
+        balance::{
+            DAY_LENGTH, FISH_CELLS_PER, FISH_COME, FISH_GROWTH, FISH_LAKE_CAP, FISH_LAKE_START,
+            FISH_MIN, FISH_POND_CAP, NIGHT_END, NIGHT_START, PLAY_CYCLE, POND_FEED_K,
+            POND_MIN_CELLS, ROD_BITE, ROD_BITE_K, ROD_SHARE, ROD_TRIP, WORKER_PAY,
+        },
+        Tile,
+    },
+    cells::WATER_FULL,
+    godot::Variant,
+    math::floor,
+    worldgen::{Area, Cell, Lake},
+};
+use alloc::{format, string::String, vec, vec::Vec};
+use core::mem::take;
+
+/// Столько клеток воды просматриваем, когда узнаём водоём. Больше — это «море», оно делится на участки
+/// такой ширины.
+const SPREAD: usize = 160;
+const SEA: i32 = 64;
+const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+/// Рыба подрастает раз в столько секунд.
+const GROWS: f64 = 2.;
+/// Больше водоёмов файл не помнит.
+const MOST: usize = 256;
+
+/// Водоём и рыба в нём (запись `Game.waters`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Water {
+    /// Клетка воды, по которой его узнают.
+    pub cell: Cell,
+    /// Номер озера мира. `None` — свой пруд.
+    pub lake: Option<usize>,
+    /// Сколько рыбы. Дробная часть подрастает.
+    pub fish: f64,
+    /// Сколько её тут живёт самое большее. Ноль — мелко.
+    pub cap: i32,
+    /// Сколько клеток воды, но не больше [`SPREAD`].
+    pub cells: i32,
+    /// Сколько секунд рыба ещё сыта: сытая растёт вдвое быстрее.
+    pub fed: f64,
+    /// Кто оживил пруд. Озёра ничьи.
+    pub owner: Option<i64>,
+    /// Куда воду озера сбросил атомный взрыв.
+    pool: Option<Area>,
+}
+
+/// Все водоёмы, о которых помнит мир.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Waters {
+    pub list: Vec<Water>,
+    /// Для какого мира озёра заселены: сид и край.
+    key: String,
+    is_settled: bool,
+    /// Сколько секунд рыба не росла.
+    wait: f64,
+}
+
+fn key(seed: i64, biome: &str) -> String {
+    format!("{seed}:{biome}")
+}
+
+fn capacity(cells: i32, is_wild: bool) -> i32 {
+    if cells < POND_MIN_CELLS {
+        0
+    } else if is_wild {
+        FISH_LAKE_CAP
+    } else {
+        FISH_POND_CAP.min(cells / FISH_CELLS_PER)
+    }
+}
+
+/// Сколько рыбы держит озеро с этим номером. У лужи двора предел свой.
+fn lake_cap(lakes: &[Lake], number: usize) -> i32 {
+    let lake = lakes.get(number);
+    lake.map_or(0, |lake| lake.fish.unwrap_or(FISH_LAKE_CAP))
+}
+
+/// Сколько рыбы прибавится за столько секунд.
+fn growth(fish: f64, cap: i32, seconds: f64) -> f64 {
+    if cap <= 0 || fish <= 0. {
+        return 0.;
+    }
+    FISH_GROWTH * fish * (1. - fish / f64::from(cap)) * seconds / DAY_LENGTH
+}
+
+/// Сколько секунд рыбак ловит одну рыбу: за световой день — половину того, что есть.
+pub fn worker_trip(fish: f64) -> f64 {
+    let day = DAY_LENGTH * (NIGHT_START - NIGHT_END);
+    (day / (ROD_SHARE * fish).max(0.01)).clamp(ROD_TRIP[0], ROD_TRIP[1])
+}
+
+/// Через сколько секунд клюнет у героя: чем больше рыбы, тем скорее. `luck` — случай от нуля до
+/// единицы.
+pub fn bite_time(fish: f64, luck: f64) -> f64 {
+    let base = (ROD_BITE_K / fish.max(1.)).clamp(ROD_BITE[0], ROD_BITE[1]);
+    base * (0.7 + (1.3 - 0.7) * luck.clamp(0., 1.))
+}
+
+/// Сколько рыбок за смену ловит один рыбак, когда запас уже установился. Меньше двух не клюёт —
+/// тогда ловится ровно прирост у этого порога.
+fn shift_catch(cap: i32) -> f64 {
+    if cap <= 0 {
+        return 0.;
+    }
+    let cap = f64::from(cap);
+    let stock = (cap * (1. - ROD_SHARE / FISH_GROWTH)).max(0.);
+    if stock < FISH_MIN {
+        (FISH_GROWTH * FISH_MIN * (1. - FISH_MIN / cap)).max(0.)
+    } else {
+        ROD_SHARE * stock
+    }
+}
+
+/// Сколько вёдер воды долить в пруд, чтобы рыбак приносил рыбку сверх зарплаты. Ноль — хватает.
+pub fn buckets_short(cap: i32) -> i32 {
+    let feeds = |&cap: &i32| shift_catch(cap) >= f64::from(WORKER_PAY) + 0.999;
+    let need = (cap..FISH_POND_CAP).find(feeds);
+    (need.unwrap_or(FISH_POND_CAP.max(cap)) - cap) * FISH_CELLS_PER
+}
+
+/// «рыбы 8 из 12».
+pub(super) fn stock(fish: i32, cap: i32) -> String {
+    format!("рыбы {fish} из {cap}")
+}
+
+impl Water {
+    /// Пруд, в котором ещё никого нет.
+    fn empty(cell: Cell) -> Self {
+        Self {
+            cell,
+            lake: None,
+            fish: 0.,
+            cap: 0,
+            cells: 0,
+            fed: 0.,
+            owner: None,
+            pool: None,
+        }
+    }
+
+    fn read(saved: &Variant) -> Option<Self> {
+        let Variant::Vector2i([x, y]) = *saved.get("cell")? else {
+            return None;
+        };
+        let lake = usize::try_from(saved.int("wild", -1)).ok();
+        let most = f64::from(FISH_POND_CAP);
+        let pool = match saved.get("pool") {
+            Some(&Variant::Rect2i([x, y, w, h])) if w > 0 && h > 0 => Some(Area { x, y, w, h }),
+            _ => None,
+        };
+        Some(Self {
+            cell: Cell { x, y },
+            lake,
+            // Рыбы бывает и больше предела: пруд обмелел, а лишняя ещё не ушла.
+            fish: saved.float("fish", 0.).clamp(0., most),
+            cap: saved.int("cap", 0).clamp(0, FISH_POND_CAP.into()) as i32,
+            cells: saved.int("cells", 0).clamp(0, SPREAD as i64) as i32,
+            fed: saved.float("fed", 0.).max(0.),
+            owner: Some(saved.int("owner", -1)).filter(|&owner| owner >= 0),
+            pool: pool.filter(|_| lake.is_some()),
+        })
+    }
+
+    fn save(&self) -> Variant {
+        let mut file = Variant::Nil;
+        file.set("cell", self.cell);
+        file.set("wild", self.lake.map_or(-1, |lake| lake as i64));
+        file.set("fish", self.fish);
+        file.set("cap", self.cap);
+        file.set("cells", self.cells);
+        file.set("fed", self.fed);
+        file.set("owner", self.owner.unwrap_or(-1));
+        let pool = |Area { x, y, w, h }| Variant::Rect2i([x, y, w, h]);
+        file.set_or_drop("pool", self.pool.map(pool));
+        file
+    }
+
+    /// Сколько целых рыб тут видно. Те, кому стало тесно, вот-вот уйдут и в счёт уже не идут.
+    pub fn count(&self) -> i32 {
+        floor(self.fish + 0.001).min(self.cap)
+    }
+
+    /// Клюёт ли. Последних не поймать: им надо размножиться.
+    pub fn bites(&self) -> bool {
+        self.cap > 0 && self.fish >= FISH_MIN
+    }
+
+    /// Выловить рыбу. `false` — не клюёт.
+    pub(super) fn catch(&mut self) -> bool {
+        let caught = self.bites();
+        if caught {
+            self.fish -= 1.;
+        }
+        caught
+    }
+
+    /// Выпустить столько мальков. `false` — ни одному нет места.
+    pub(super) fn release(&mut self, count: i32) -> bool {
+        let room = floor(f64::from(self.cap) - self.fish).max(0);
+        let count = count.min(room);
+        self.fish += f64::from(count);
+        count > 0
+    }
+
+    /// Закрыт ли пруд для рыбака: у соседей по ярмарке пруд свой.
+    pub(super) fn is_locked(&self, fisher: Option<i64>) -> bool {
+        let owner = self.owner.filter(|_| self.lake.is_none());
+        owner.is_some_and(is_fair_neighbor) && owner != fisher
+    }
+
+    /// Рыба прожила столько секунд. `false` — пруд опустел, и запись ему больше не нужна.
+    fn grow(&mut self, lakes: &[Lake], seconds: f64) -> bool {
+        match self.lake {
+            None if self.fish <= 0. => return false,
+            None => {}
+            Some(lake) => {
+                // В старых файлах озеру записан предел отколовшейся лужицы.
+                if self.cap <= 0 {
+                    self.cap = lake_cap(lakes, lake);
+                }
+                // Озеро не умирает: выловили всех — приплывут новые.
+                if self.cap > 0 && self.fish < 1. {
+                    self.fish += FISH_COME * seconds / DAY_LENGTH;
+                }
+            }
+        }
+        let cap = f64::from(self.cap);
+        if self.fish > cap {
+            // Обмелело — лишняя рыба уходит не разом: воды ещё можно долить.
+            self.fish = cap.max(self.fish - f64::from(FISH_POND_CAP) * seconds / DAY_LENGTH);
+        } else if self.cap > 0 {
+            let speed = if self.fed > 0. { POND_FEED_K } else { 1. };
+            self.fed = (self.fed - seconds).max(0.);
+            self.fish = cap.min(self.fish + growth(self.fish, self.cap, seconds) * speed);
+        }
+        true
+    }
+}
+
+impl Waters {
+    /// Запас из раздела игры. Файл старше рыбалки его не помнит, и озёра заселятся заново.
+    pub(super) fn read(game: &Variant, seed: i64, biome: &str) -> Self {
+        let known = match game.get("waters") {
+            Some(_) => game.text("waters_key", "").into(),
+            None => String::new(),
+        };
+        let list = game.list("waters").iter().filter_map(Water::read);
+        Self {
+            list: list.take(MOST).collect(),
+            is_settled: known == key(seed, biome),
+            key: known,
+            wait: 0.,
+        }
+    }
+
+    /// Рыба подрастает по часам всей игры: перелёт отсчёт не сбивает.
+    pub(super) fn keep_pace(&mut self, old: &Self) {
+        self.wait = old.wait;
+    }
+
+    pub(super) fn save(&self, game: &mut Variant) {
+        game.set(
+            "waters",
+            self.list.iter().map(Water::save).collect::<Variant>(),
+        );
+        game.set("waters_key", self.key.as_str());
+    }
+}
+
+impl GameWorld {
+    /// Заселить озёра нового мира на две трети. Лужа двора полна: первую рыбку ловят в первую минуту.
+    fn settle_waters(&mut self) {
+        if self.waters.is_settled {
+            return;
+        }
+        let lakes = &self.land.lakes;
+        let settle = |(number, lake): (usize, &Lake)| {
+            let cap = lake_cap(lakes, number);
+            let is_puddle = lake.fish.is_some();
+            Water {
+                lake: Some(number),
+                fish: f64::from(cap) * if is_puddle { 1. } else { FISH_LAKE_START },
+                cap,
+                cells: if is_puddle {
+                    lake.w * lake.depth
+                } else {
+                    SPREAD as i32
+                },
+                ..Water::empty(Cell {
+                    x: lake.x + lake.w / 2,
+                    y: lake.y,
+                })
+            }
+        };
+        self.waters.list = lakes.iter().enumerate().map(settle).collect();
+        self.waters.key = key(self.land.seed, self.land.biome.id());
+        self.waters.is_settled = true;
+    }
+
+    /// Рыба во всех водоёмах растёт раз в две секунды. Смена бывает и длиннее суток игры, а
+    /// вырастает за неё столько же.
+    pub(super) fn grow_fish(&mut self) {
+        self.waters.wait += STEP;
+        if self.waters.wait < GROWS {
+            return;
+        }
+        let mut seconds = take(&mut self.waters.wait);
+        if self.clock.pace == Pace::Game {
+            seconds = seconds * DAY_LENGTH / PLAY_CYCLE;
+        }
+        self.settle_waters();
+        let lakes = &self.land.lakes;
+        self.waters
+            .list
+            .retain_mut(|water| water.grow(lakes, seconds));
+    }
+
+    pub(super) fn is_water(&self, Cell { x, y }: Cell) -> bool {
+        self.cells.tile(x, y) == Tile::WATER.0
+    }
+
+    /// Где сейчас вода этого озера: его чаша или воронка, куда её сбросил взрыв (`Fishery.place`).
+    fn lake_place(&self, number: usize) -> Option<Area> {
+        let lake = self.land.lakes.get(number)?;
+        let waters = Some(&self.waters).filter(|waters| waters.is_settled);
+        let mut waters = waters.into_iter().flat_map(|waters| &waters.list);
+        let moved = waters.find_map(|water| water.pool.filter(|_| water.lake == Some(number)));
+        Some(moved.unwrap_or(lake.area()))
+    }
+
+    /// Какая вода считается этим озером: его чаша с запасом в клетку по краям и ко дну и место, где
+    /// вода теперь.
+    fn lake_zones(&self, number: usize) -> Option<[Area; 2]> {
+        let Area { x, y, w, h } = self.land.lakes.get(number)?.area();
+        let bowl = Area {
+            x: x - 1,
+            y: y - 1,
+            w: w + 2,
+            h: h + 4,
+        };
+        Some([bowl, self.lake_place(number)?])
+    }
+
+    /// Озеро, в котором стоит клетка или до которого от неё не дальше `margin` клеток.
+    fn lake_at(&self, Cell { x, y }: Cell, margin: i32) -> Option<usize> {
+        let mut lakes = 0..self.land.lakes.len();
+        lakes.find(|&number| {
+            let near = |zone: &Area| {
+                let zone = Area {
+                    x: zone.x - margin,
+                    y: zone.y - margin,
+                    w: zone.w + margin * 2,
+                    h: zone.h + margin * 2,
+                };
+                zone.contains(x, y)
+            };
+            self.lake_zones(number)
+                .is_some_and(|zones| zones.iter().any(near))
+        })
+    }
+
+    fn lake_water(&mut self, number: usize) -> Option<&mut Water> {
+        self.settle_waters();
+        let mut waters = self.waters.list.iter_mut();
+        waters.find(|water| water.lake == Some(number))
+    }
+
+    /// Клетки воды, которые сходятся с этой, в порядке обхода.
+    fn flood(&self, from: Cell) -> Vec<Cell> {
+        let mut pool = vec![from];
+        let mut next = 0;
+        while next < pool.len() {
+            let Cell { x, y } = pool[next];
+            next += 1;
+            for (dx, dy) in SIDES {
+                if pool.len() >= SPREAD {
+                    return pool;
+                }
+                let near = Cell {
+                    x: x + dx,
+                    y: y + dy,
+                };
+                if self.is_water(near) && !pool.contains(&near) {
+                    pool.push(near);
+                }
+            }
+        }
+        pool
+    }
+
+    /// Водоём этой клетки в [`Waters::list`]: сколько в нём теперь воды и рыбы (`Fishery.body_at`).
+    /// `None` — тут не вода или лужица, которая откололась от озера: рыба осталась в нём.
+    pub(super) fn water_body(&mut self, cell: Cell) -> Option<usize> {
+        self.settle_waters();
+        if !self.is_water(cell) {
+            return None;
+        }
+        let pool = self.flood(cell);
+        let is_sea = pool.len() >= SPREAD;
+        // Клетки считаем по объёму: тонкая плёнка на широком дне — не пруд.
+        let level = |&Cell { x, y }: &Cell| i32::from(self.cells.water_at(x, y));
+        let volume: i32 = pool.iter().map(level).sum();
+        let cells = if is_sea {
+            SPREAD as i32
+        } else {
+            volume / i32::from(WATER_FULL)
+        };
+        let lake = self
+            .waters
+            .list
+            .iter()
+            .position(|water| self.is_lake(water, &pool));
+        let i = lake.unwrap_or_else(|| self.pond_of(cell, &pool, is_sea));
+        let number = self.waters.list[i].lake;
+        let puddle = number.and_then(|number| self.land.lakes.get(number)?.fish);
+        let cap = match puddle {
+            Some(own) => own * i32::from(cells > 0),
+            None => capacity(cells, number.is_some() || is_sea),
+        };
+        if number.is_some() && cap <= 0 {
+            return None;
+        }
+        let water = &mut self.waters.list[i];
+        (water.cells, water.cap) = (cells, cap);
+        Some(i)
+    }
+
+    /// Эта ли запись — об озере, в котором лежат клетки.
+    fn is_lake(&self, water: &Water, pool: &[Cell]) -> bool {
+        let Some(zones) = water.lake.and_then(|number| self.lake_zones(number)) else {
+            return false;
+        };
+        // Воду озера перенёс взрыв: озеро там, где его якорь, а лужица рядом в воронке — не озеро.
+        if water.pool.is_some() && self.is_water(water.cell) {
+            return pool.contains(&water.cell);
+        }
+        let inside = |cell: &Cell| zones.iter().any(|zone| zone.contains(cell.x, cell.y));
+        pool.iter().any(inside)
+    }
+
+    /// Запись своего пруда. Нет её — завести: в новом пруду пусто.
+    fn pond_of(&mut self, cell: Cell, pool: &[Cell], is_sea: bool) -> usize {
+        let sea = Cell {
+            x: cell.x / SEA * SEA,
+            y: 0,
+        };
+        let known = |water: &Water| {
+            let anchored = if is_sea {
+                water.cell == sea
+            } else {
+                pool.contains(&water.cell)
+            };
+            water.lake.is_none() && anchored
+        };
+        // Клетку, по которой пруд узнавали, вычерпали — это всё тот же пруд.
+        let drained = |water: &Water| {
+            let Cell { x, y } = water.cell;
+            let near = |(dx, dy): (i32, i32)| {
+                [1, 2].into_iter().any(|far| {
+                    pool.contains(&Cell {
+                        x: x + dx * far,
+                        y: y + dy * far,
+                    })
+                })
+            };
+            !is_sea
+                && water.lake.is_none()
+                && !self.is_water(water.cell)
+                && SIDES.into_iter().any(near)
+        };
+        let waters = &self.waters.list;
+        let found = waters.iter().position(known);
+        let found = found.or_else(|| waters.iter().position(drained));
+        let i = found.unwrap_or(waters.len());
+        if i == waters.len() {
+            let anchor = if is_sea { sea } else { cell };
+            self.waters.list.push(Water::empty(anchor));
+        }
+        let water = &mut self.waters.list[i];
+        if !is_sea && !pool.contains(&water.cell) {
+            water.cell = cell;
+        }
+        i
+    }
+}

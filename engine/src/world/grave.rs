@@ -330,7 +330,7 @@ impl GameWorld {
         let mut rows = (top..top + 60).take_while(|y| y + 1 < HEIGHT as i32 - 3);
         let y = rows.find(|&y| self.is_firm(x, y + 1) && !self.is_firm(x, y))?;
         let cell = self.beside(Cell { x, y });
-        let wet = [Cell { x, y: top }, cell].map(|cell| self.is_wet(cell));
+        let wet = [Cell { x, y: top }, cell].map(|cell| self.is_water(cell));
         let nick = match self.sower.nick.as_str() {
             "" => DEFAULT_NICK,
             nick => nick,
@@ -366,10 +366,6 @@ impl GameWorld {
 
     fn is_firm(&self, x: i32, y: i32) -> bool {
         self.cells.solid(self.cells.tile(x, y))
-    }
-
-    fn is_wet(&self, Cell { x, y }: Cell) -> bool {
-        self.cells.tile(x, y) == Tile::WATER.0
     }
 
     fn grave_depth(&self, Cell { x, y }: Cell) -> i64 {
@@ -481,7 +477,7 @@ impl GameWorld {
 
     /// Могилка на новом месте: вид и глубина — по нему, цветы и жизни прежние.
     fn move_grave(&mut self, i: usize, cell: Cell) {
-        let spot = self.grave_spot(cell, self.is_wet(cell), &self.graves[i].cause);
+        let spot = self.grave_spot(cell, self.is_water(cell), &self.graves[i].cause);
         let depth = self.grave_depth(cell);
         let grave = &mut self.graves[i];
         (grave.cell, grave.spot, grave.depth) = (cell, spot, depth);

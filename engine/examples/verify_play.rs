@@ -24,7 +24,7 @@ use mur_glitch_core::{
     },
     worldgen::Cell,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem::replace;
 use std::time::{Duration, Instant};
 
@@ -67,6 +67,7 @@ pub fn check(system: &str) {
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
         let (mut moved, mut hauled) = (BTreeMap::new(), 0);
+        let mut cast = BTreeSet::new();
         for (second, expected) in room.list("seconds").iter().enumerate() {
             match expected.list("calls") {
                 [] => (),
@@ -175,7 +176,7 @@ pub fn check(system: &str) {
                         eprintln!("{when}, сказано\n  Godot {heard:?}\n  Rust  {said:?}");
                         same = false;
                     }
-                    same &= meet_workers(&when, &world, &mut spots);
+                    same &= meet_workers(&when, &mut world, &mut spots, &mut cast);
                     for (cell, kind, now) in shift(&world) {
                         let last = moved.insert(cell, now).unwrap_or(now);
                         *labor.entry(kind).or_insert(0) += (now - last).max(0);
