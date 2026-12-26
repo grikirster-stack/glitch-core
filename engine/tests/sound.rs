@@ -67,6 +67,26 @@ fn a_repeat_waits_for_its_gap() {
     assert!(mixer.play(cue(Sound::Swarm, None), 1301));
 }
 
+/// Голосов без места двенадцать. Тринадцатый звук обрывает самый старый из них, а звук с места — нет.
+#[test]
+fn a_new_sound_takes_the_oldest_voice_of_its_kind() {
+    let quiet = Cue {
+        volume: -100.0,
+        ..cue(Sound::Hit, None)
+    };
+    let survives = |place: Option<f64>, others: usize| {
+        let mut mixer = mixer();
+        mixer.play(cue(Sound::Alarm, place), 0);
+        for _ in 0..others {
+            mixer.play(quiet, 0);
+        }
+        mixer.mix();
+        loudest(&mut mixer, 9)[0] > 0.01
+    };
+    assert!(survives(None, 11) && !survives(None, 12));
+    assert!(survives(Some(0.0), 30));
+}
+
 /// Гудят четыре ближайшие вентиляции, а затихший голос достаётся следующей.
 #[test]
 fn the_nearest_vents_hum() {

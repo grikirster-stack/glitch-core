@@ -189,13 +189,11 @@ impl Mixer {
         if !cue.at.is_none_or(heard) {
             return false;
         }
-        if cue.sound.gap() > 0 {
-            let last = &mut self.last[cue.sound as usize];
-            if last.is_some_and(|last| now - last < cue.sound.gap()) {
-                return false;
-            }
-            *last = Some(now);
+        let last = &mut self.last[cue.sound as usize];
+        if last.is_some_and(|last| now - last < cue.sound.gap()) {
+            return false;
         }
+        *last = Some(now);
         let (pool, first, count) = match cue.at {
             None => (0, 0, PLAIN),
             Some(_) => (1, PLAIN, PLACED),
