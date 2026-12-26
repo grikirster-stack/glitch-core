@@ -203,7 +203,8 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     assert_eq!(app.summary(), "seed=31337 biome=0");
     tap(&mut app, 602, 325);
     assert_eq!(app.world(), &game);
-    assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 1);
+    let files = fs::read_dir(dir.join("worlds")).unwrap().count();
+    assert_eq!(files, 2, "мир и кошелёк");
     fs::remove_dir_all(dir).unwrap();
 }
 

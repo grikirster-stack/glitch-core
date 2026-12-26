@@ -255,3 +255,30 @@ pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
     }
     fs::rename(temp, path)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Рыбок считаем от профиля игры на Godot: заработал там ещё пять — прибавились и здесь.
+    #[test]
+    fn purse_counts_from_the_profile_and_keeps_receipts() {
+        let own = std::env::temp_dir().join(format!("mur-receipts-{}", std::process::id()));
+        let config = ConfigFile::parse(b"[wallet]\nfish=10\n[paid]\nhome=7\n").unwrap();
+        let mut profile = Profile::read(&config);
+        let mut spent = purse(&own, &profile);
+        assert_eq!((spent.fish, spent.paid["home"]), (Some(10), 7));
+        spent.fish = Some(4);
+        spent.paid.insert("home".into(), 9);
+        spent.paid.insert("сад у озера".into(), 2);
+        write_purse(&own, &profile, &spent).unwrap();
+
+        profile.fish += 5;
+        let kept = purse(&own, &profile);
+        assert_eq!((kept.fish, &kept.paid), (Some(4 + 5), &spent.paid));
+        // В игре на Godot все рыбки потратили: в минус кошелёк не уходит.
+        profile.fish = 0;
+        assert_eq!(purse(&own, &profile).fish, Some(0));
+        fs::remove_dir_all(own).unwrap();
+    }
+}

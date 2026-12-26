@@ -448,12 +448,6 @@ mod tests {
         // Программу закрыли без записи мира, а кошелёк уже на диске.
         drop(app);
         assert_eq!(fish(&enter(&dir)), Some(3));
-
-        // Прибавку к чужому профилю помним отдельно: он сам по себе.
-        let mut profile = Profile::read(&ConfigFile::default());
-        profile.fish = 40;
-        let purse = worlds::purse(&dir.join("worlds"), &profile);
-        assert_eq!((purse.fish, purse.paid.len()), (Some(43), 1));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
