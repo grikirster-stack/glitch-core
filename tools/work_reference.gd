@@ -43,6 +43,7 @@ var _heard: Array = []
 
 
 func _run() -> void:
+	_seconds = WORK_SECONDS
 	_prepare()
 	_workers = load("res://scripts/world/workers.gd")
 	_farm_book = load("res://scripts/world/farm.gd")
@@ -51,10 +52,6 @@ func _run() -> void:
 	_game.connect("notification", _hear)
 	_game.shift_in_scenario = true
 	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
-
-
-func _length() -> int:
-	return WORK_SECONDS
 
 
 func _hear(text: String, _color: Color) -> void:

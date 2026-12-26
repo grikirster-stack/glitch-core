@@ -28,6 +28,7 @@ mod plight;
 mod power;
 mod purse;
 mod quests;
+mod rainbow;
 mod refit;
 mod registry;
 pub mod save;
@@ -62,6 +63,7 @@ pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
+pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
 pub use ski::{Best, Records, Run};
 pub use star::Star;
@@ -244,6 +246,8 @@ pub struct GameWorld {
     pub purse: Purse,
     /// Что игра сказала котику на последнем шаге.
     pub said: Vec<String>,
+    /// Радужное ядро, его сигнал и кот.
+    pub rainbow: Rainbow,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -426,6 +430,8 @@ impl GameWorld {
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
+        world.rainbow = Rainbow::read(&game);
+        world.settle_core();
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
@@ -544,6 +550,7 @@ impl GameWorld {
             purse: Purse::default(),
             said: Vec::new(),
             blooms: 0,
+            rainbow: Rainbow::default(),
             book: Book::default(),
             secret: Secret::default(),
             villagers,
@@ -615,6 +622,7 @@ impl GameWorld {
         (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
         self.bests.clear();
+        self.rainbow.events.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
@@ -766,6 +774,7 @@ impl GameWorld {
         self.hush();
         self.said.clear();
         self.omens.clear();
+        self.rainbow.events.clear();
         self.live();
     }
 
@@ -790,12 +799,16 @@ impl GameWorld {
         if self.clock.step() {
             self.dawn();
         }
+        self.wake_cat();
         self.call_ninjas();
+        self.hold_signal();
         self.watch_night();
         self.move_folk();
         self.tend_plants();
         self.regrow_ores();
         self.work();
+        self.fade_trail();
+        self.light_column();
         self.hear_omens();
     }
 
@@ -843,6 +856,7 @@ impl GameWorld {
         self.beams.rebuild(self.cells.tiles(), self.cells.solids());
         if self.beams.changed() != before {
             self.light_beams();
+            self.feed_cores();
         }
         self.receive_light();
         self.move_doors();

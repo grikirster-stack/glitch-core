@@ -3,7 +3,8 @@
 //! `destroy` и `dismantle` из scripts/machines.
 
 use super::{
-    building, index, petal, stack_of, work::SELF, Barren, Building, GameWorld, Omen, Pharos, Work,
+    building, index, petal, rainbow, stack_of, work::SELF, Barren, Building, GameWorld, Omen,
+    Pharos, Work,
 };
 use crate::{
     beams::GREEN,
@@ -114,7 +115,10 @@ impl GameWorld {
         if farm {
             own.push(("owner_nick", self.sower.nick.as_str().into()));
         }
-        let record = building::record(kind, cell, own);
+        let record = match kind {
+            Kind::RainbowCore => rainbow::record(cell),
+            _ => building::record(kind, cell, own),
+        };
         let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
@@ -123,6 +127,9 @@ impl GameWorld {
         let built = self.buildings.len() - 1;
         if self.workplace(built).is_some() {
             self.settle_waiting(built);
+        }
+        if kind == Kind::RainbowCore {
+            self.rainbow.cell = Some(cell);
         }
         Ok(())
     }
@@ -361,6 +368,7 @@ impl GameWorld {
         if kind == Kind::Pylon {
             self.drop_ropes(cell);
         }
+        self.settle_core();
         // Высыпанное ждёт хозяина, но не уголь огонька и не топливо снятой горелки.
         let keeps = match building.work {
             Work::Ember(_) => false,
@@ -398,7 +406,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Lumber
             | Kind::Mail
             | Kind::OrderBox
-            | Kind::RainbowCore
             | Kind::RequestBox
             | Kind::Rod
             | Kind::SkiRental

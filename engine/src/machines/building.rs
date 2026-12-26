@@ -8,7 +8,7 @@ use crate::{
     catalog::balance::{ACCUMULATOR_CAP, BREW_PUFF, FUEL, PET_LEVEL_TRIPS, RENT_ITEM, ROD_REACH},
     godot::Variant,
     terrain::tile::{AIR, ICE, WATER},
-    world::{GameWorld, PressState, Work},
+    world::{GameWorld, PressState, Work, ARCS},
 };
 use alloc::vec::Vec;
 
@@ -163,13 +163,11 @@ impl Pen<'_> {
             }
             (_, Work::Siren(siren), _) => self.siren(siren.charge, siren.charging),
             (Machine::RainbowCore, ..) => {
-                // Цвет дуги и её бит в `core_arcs`. Белая нужна только в главах.
-                let arcs = game.int("core_arcs", 0);
-                let order = [(1, 0), (3, 3), (2, 1), (6, 4), (4, 2), (5, 5)];
-                self.rainbow_core(
-                    &order.map(|(color, bit)| (color, arcs >> bit & 1 == 1)),
-                    false,
-                );
+                // Слева направо, как в радуге. Белая дуга нужна только в главах.
+                let rainbow = &world.rainbow;
+                let arcs = [0, 3, 1, 4, 2, 5].map(|arc| (ARCS[arc], rainbow.is_lit(arc)));
+                let relay = rainbow.hold.is_some() && rainbow.cell == Some(building.cell);
+                self.rainbow_core(&arcs, relay);
             }
             (_, Work::SporeBed(bed), _) => {
                 self.spore_bed(&SporeBed {

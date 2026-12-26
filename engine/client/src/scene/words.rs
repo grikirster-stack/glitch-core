@@ -3,6 +3,7 @@ pub(super) mod cable;
 mod crew;
 mod farm;
 mod kitchen;
+pub(super) mod rainbow;
 pub(super) mod ski;
 
 use crate::PHONE;
@@ -187,6 +188,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
         }
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
+        Deed::Launch => rainbow::deed(world),
         Deed::Collect => Some("собрать"),
         Deed::Load | Deed::Use => {
             let i = world.building_at(target.cell)?;
@@ -223,6 +225,7 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     match world.buildings[i].kind {
         Machine::Pylon => return cable::status(world, cell),
         Machine::Scoreboard => return Some(ski::status(world)),
+        Machine::RainbowCore => return Some(rainbow::status(world)),
         _ => (),
     }
     let hint = || world.place_hint(i).or_else(|| world.pail_hint(i));
@@ -268,6 +271,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
             story.or_else(|| status(world, cell)).unwrap_or_default()
         }
         Reply::Blocked(_) => refusal(Refusal::Hero).into(),
+        Reply::Dim => rainbow::help(world),
+        Reply::Counting => "Отсчёт уже идёт".into(),
         Reply::Loaded(cell) => match building(cell).map(|building| &building.work) {
             Some(Work::Cauldron(cauldron)) => kitchen::added(world, cauldron),
             Some(Work::Oven(_)) => "Припасы в печке".into(),

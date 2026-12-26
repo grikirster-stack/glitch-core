@@ -17,7 +17,10 @@ use mur_glitch_core::{
     math::Vec2,
     paws::{Event, Hands},
     skis::Stand,
-    world::{Best, Cabin, GameWorld, Input, Lift, Picked, Plight, Reply, Snag, Tended},
+    world::{
+        Best, Cabin, GameWorld, Input, Lift, Picked, Plight, RainbowCat, RainbowEvent, Reply, Snag,
+        Tended,
+    },
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -25,7 +28,7 @@ use std::time::{Duration, Instant};
 const FRAMES: usize = 60;
 /// Чисел на кадр в записи ввода и в записи ответов.
 const ASKED: usize = 6;
-const TOLD: usize = 24;
+const TOLD: usize = 37;
 /// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки,
 /// срубленные, посаженные и собранные растения.
 const TAKEN: usize = 7;
@@ -49,7 +52,7 @@ pub fn check(system: &str) {
     let mut replies = 0;
     let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
     let mut speech = BTreeMap::new();
-    let mut rides = BTreeMap::new();
+    let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -67,6 +70,12 @@ pub fn check(system: &str) {
                     world.hero.position = Vec2 { x, y };
                     world.hero.velocity = Vec2::default();
                 }
+                [_, Variant::Int(arcs)] => world.rainbow.arcs = *arcs as u8,
+                [name, Variant::Float(seconds)] => match (name.as_str(), &mut world.rainbow.cat) {
+                    (Some("charge"), _) => world.rainbow.charge = *seconds,
+                    (_, Some(cat)) => cat.age = *seconds,
+                    (_, None) => panic!("кот не вылетал"),
+                },
                 call => beckon(&mut world, call),
             }
             for act in expected.list("acts") {
@@ -133,6 +142,11 @@ pub fn check(system: &str) {
                 }
                 for ride in rode(&world) {
                     *rides.entry(ride).or_insert(0) += 1;
+                }
+                for (i, name) in SPARKLES.iter().enumerate() {
+                    if sparkled(&world) >> i & 1 == 1 {
+                        *sparkles.entry(*name).or_insert(0) += 1;
+                    }
                 }
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
@@ -219,6 +233,9 @@ pub fn check(system: &str) {
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");
     }
+    if !sparkles.is_empty() {
+        println!("Что было с Радужным ядром: {sparkles:?}");
+    }
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),
@@ -289,6 +306,9 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
     } else {
         Stand::of(hero, &world.space())
     };
+    let rainbow = &world.rainbow;
+    let [x_cat, y_cat, vx_cat, vy_cat, facing, returns, quiet, dots] =
+        rainbow.cat.as_ref().map_or([0.0; 8], RainbowCat::numbers);
     [
         hero.position.x(),
         hero.position.y(),
@@ -314,7 +334,51 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         stand.down.into(),
         stand.roof,
         stand.sink,
+        rainbow.arcs.into(),
+        rainbow.hold.unwrap_or(-1.0),
+        rainbow.sends as f64,
+        sparkled(world).into(),
+        rainbow.charge,
+        x_cat,
+        y_cat,
+        vx_cat,
+        vy_cat,
+        facing,
+        returns,
+        quiet,
+        dots,
     ]
+}
+
+/// Что игра говорит о ядре, по порядку битов `_sparkled` в инструменте.
+const SPARKLES: [&str; 9] = [
+    "дуга зажглась",
+    "сигнал запущен",
+    "осталось столько-то",
+    "сигнал ушёл",
+    "кот вылетел",
+    "кот вернулся",
+    "кот сыт",
+    "дуг не хватает",
+    "отсчёт уже идёт",
+];
+
+fn sparkled(world: &GameWorld) -> u32 {
+    let events = world.rainbow.events.iter().map(|event| match event {
+        RainbowEvent::Lit(..) => 0,
+        RainbowEvent::Launched => 1,
+        RainbowEvent::Left(_) => 2,
+        RainbowEvent::Sent(_) => 3,
+        RainbowEvent::CatOut => 4,
+        RainbowEvent::CatHome => 5,
+        RainbowEvent::CatReady => 6,
+    });
+    let reply = match world.reply {
+        Some(Reply::Dim) => Some(7),
+        Some(Reply::Counting) => Some(8),
+        _ => None,
+    };
+    events.chain(reply).fold(0, |bits, bit| bits | 1 << bit)
 }
 
 /// Что лыжник сделал за кадр, для счёта.

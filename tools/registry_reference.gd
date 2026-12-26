@@ -18,14 +18,15 @@ const CROWD := 34
 ## Постройки, за которыми не стоит целая система: остальных в ядре ещё нет.
 const KINDS: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "CatBed", "Cauldron", "Chest",
 	"Collector", "ColorGlass", "Counter", "Delay", "Dispenser", "Ember", "FlowerLamp", "Goal", "Hoop", "Latch", "Launcher",
-	"Lever", "LightBud", "Mirror", "Mixer", "Neuron", "Oven", "Pharos", "Piano", "Plate", "Press", "Prism", "Scoreboard",
-	"Screen", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Storage", "WormFeeder"]
+	"Lever", "LightBud", "Mirror", "Mixer", "Neuron", "Oven", "Pharos", "Piano", "Plate", "Press", "Prism", "RainbowCore",
+	"RainbowCore", "Scoreboard", "Screen", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Storage", "WormFeeder"]
 ## Их во дворе всегда по одной сверх случайных: E у них делает больше всего разного.
 const FARM: Array[String] = ["Barrel", "Dispenser", "FlowerLamp", "LightBud", "LightBud", "Press", "Press", "Siren", "SporeBed",
 	"Oven", "Oven", "Oven", "Cauldron", "Cauldron"]
 ## Постройки, у которых E уже работает и в ядре. У остальных сверяем только, кому E достанется.
 const USABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay",
-	"Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Pharos", "Plate", "Press", "Sensor",
+	"Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Pharos", "Plate", "Press",
+	"RainbowCore", "Sensor",
 	"Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron", "Piano"]
 ## Что кладут в печку и в котёл, и то, что они не берут.
 const SUPPLIES: Array[int] = [IDs.I.FLOUR, IDs.I.FLOUR, IDs.I.EGG, IDs.I.EGG, IDs.I.COAL, IDs.I.COAL, IDs.I.CHERRY, IDs.I.APPLE,
@@ -34,7 +35,7 @@ const SUPPLIES: Array[int] = [IDs.I.FLOUR, IDs.I.FLOUR, IDs.I.EGG, IDs.I.EGG, ID
 const DEEDS := {
 	"door": "Door", "repair": "Repair", "dismantle": "Dismantle", "chest": "Open", "neuron": "Open", "storage": "Open",
 	"bed": "Open", "spore_bed": "Collect", "press": "Collect", "load": "Load", "burner": "Use", "accumulator": "Use",
-	"logic": "Use", "siren": "Use", "lens": "Use", "pharos": "Use", "gift": "Use",
+	"logic": "Use", "siren": "Use", "lens": "Use", "pharos": "Use", "gift": "Use", "beacon": "Launch",
 }
 const HELD: Array[int] = [IDs.I.NONE, IDs.I.NONE, IDs.I.NONE, IDs.I.STONE, IDs.I.SCRAP, IDs.I.COAL, IDs.I.COAL, IDs.I.COPPER_ORE,
 	IDs.I.CRYSTAL, IDs.I.LENS, IDs.I.APPLE, IDs.I.BUCKET, IDs.I.SPORE_FIBER, IDs.I.FLOWER]
@@ -58,7 +59,7 @@ const WORDS := {
 	"Цветок снят": "Untied", "Печка стоит": "Status", "Заложено!": "Stocked", "Не хватает": "Lacking",
 	"Котёл варит": "Status", "Прошлая варка": "Status", "Садовница назвала": "Status", "Секретный рецепт этого": "Status",
 	"Из твоей книги": "Status", "Это в котёл не": "Unfit", "Это дар другого": "Unfit", "В котле уже": "Repeated",
-	"Котёл закипел": "Boiled", "В котле:": "Added", "Из котла снова": "Returned",
+	"Котёл закипел": "Boiled", "В котле:": "Added", "Из котла снова": "Returned", " из 6. Дальше ": "Dim", "зажглась (": "Lit",
 }
 
 var _world: Node
@@ -153,6 +154,9 @@ func _build_world(seed_value: int, biome: String) -> PackedByteArray:
 	_game.game_time = 100.0
 	_game.brew_state = _rng.randi_range(0, 3)
 	_game.voyage.home_seed = 4242
+	_game.core_arcs = 0
+	_game.relay_active = false
+	_game.objective_stage = 6   # цели свободной игры в ядро ещё не перенесены, и говорить о них незачем
 	_yards.clear()
 	for number in YARDS:
 		_yards.append(Vector2i(40 + 115 * number, 14))
@@ -321,6 +325,7 @@ func _step() -> Dictionary:
 		"building": _building(_world.machines[act["cell"]]) if _world.machines.has(act["cell"]) else "",
 		"buildings": "\n".join(_world.machines.values().map(_building)).hash(),
 		"rays": _rays(),
+		"core": [_game.core_arcs, _game.core_cell],
 		"light": _world.light_at(act["cell"]),
 		"doors": _world.tiles.count(IDs.T.DOOR_OPEN),
 	}
@@ -332,7 +337,7 @@ func _act() -> Dictionary:
 	var m: Node = all[_rng.randi_range(0, all.size() - 1)]
 	_touched.append(m)
 	var c: Vector2i = m.cell
-	match _rng.randi_range(0, 28):
+	match _rng.randi_range(0, 29):
 		0, 1, 2, 3, 4, 5, 6, 7:
 			if _rng.randf() < 0.7:
 				c = _spot(_yards[_rng.randi_range(0, YARDS - 1)])
@@ -377,6 +382,11 @@ func _act() -> Dictionary:
 			# «Подойди к двери» — про домик Мурграда, а домики в ядро ещё не перенесены.
 			act["far"] = placing and _hero._use_far(_world.cell_to_world(c)).contains("Подойди ближе")
 			return act
+		28:
+			# Дуг в ядре то не хватает, то горят все, а то и отсчёт уже идёт.
+			_game.core_arcs = [0, 0x3F, 0x3F, _rng.randi_range(0, 0x3F)][_rng.randi_range(0, 3)]
+			_game.relay_active = _rng.randf() < 0.3
+			return {"do": "arcs", "cell": c, "arcs": _game.core_arcs, "relay": _game.relay_active}
 	return {"do": "pack", "cell": c, "bag": _pack()}
 
 
