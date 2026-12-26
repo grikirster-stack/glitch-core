@@ -2,7 +2,7 @@
 //! Правила — `_do_place`, `_try_pickup` и `_repair` из scripts/entities/player.gd, `take_damage`,
 //! `destroy` и `dismantle` из scripts/machines.
 
-use super::{building, index, petal, stack_of, Building, GameWorld, Pharos, Work};
+use super::{building, index, petal, stack_of, Barren, Building, GameWorld, Pharos, Work};
 use crate::{
     beams::GREEN,
     body::center,
@@ -13,7 +13,7 @@ use crate::{
     godot::Variant,
     inventory::Stack,
     math::Vec2,
-    worldgen::Cell,
+    worldgen::{Cell, PlantKind},
 };
 use alloc::{vec, vec::Vec};
 
@@ -30,7 +30,7 @@ const OVER: Shift = (0.0, -4.0);
 /// Сдвиг от середины постройки, пиксели.
 type Shift = (f64, f64);
 
-/// Почему постройку не поставить, не повернуть или не забрать. Слова для игрока подбирает клиент.
+/// Почему постройка или растение не даются. Слова для игрока подбирает клиент.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Denial {
     Busy,
@@ -50,6 +50,12 @@ pub enum Denial {
     Shared,
     /// За этой постройкой стоит система, которой в ядре ещё нет.
     Unready,
+    /// Семечко здесь не прорастёт.
+    Barren(Barren),
+    /// Дерево держит лиану, его не рубят.
+    Anchor,
+    /// Гнездо, коровку и грибницу не рубят, с них только собирают.
+    Fixed(PlantKind),
 }
 
 /// Что вышло, когда постройку забрали.

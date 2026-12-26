@@ -21,7 +21,7 @@ use mur_glitch_core::{
     sky::Sky,
     terrain,
     view::View,
-    world::{Building, GameWorld, Input, Reply, Tap, Target, STEP},
+    world::{Building, Deed, GameWorld, Input, Picked, Reply, Tap, Target, STEP},
     worldgen::Cell,
 };
 use std::cell::RefCell;
@@ -180,6 +180,12 @@ impl Scene {
         self.world.target(Cell { x, y })
     }
 
+    /// Растение рядом с котиком, которому достанется клавиша E.
+    fn pickable(&self) -> Option<usize> {
+        let picks = self.target()?.deed == Deed::Pick;
+        self.world.plant_near().filter(|_| picks)
+    }
+
     /// Кнопка, которую нажали один раз.
     pub fn choose(&mut self, action: Action) {
         match action {
@@ -233,12 +239,18 @@ impl Scene {
         self.select(next.rem_euclid(count) as usize);
     }
 
-    /// Нажали на быстрый ряд, плашку «Забрать» или вещь, у которой есть дело для E. `false` —
-    /// мимо них, место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая
-    /// её копает.
+    /// Нажали на быстрый ряд, плашку или вещь, у которой есть дело для E. `false` — мимо них,
+    /// место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая её копает.
     pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
         if PHONE && self.on_plate(at) {
-            self.take = true;
+            match self.pickable().filter(|_| self.pointed().is_none()) {
+                // Плашка растения — та же клавиша E, прицел у ствола.
+                Some(plant) => {
+                    let trunk = self.world.plants[plant].root.offset(0., -8.);
+                    self.tapped = (trunk, TAP);
+                }
+                None => self.take = true,
+            }
             return true;
         }
         let Some(slot) = self.slot_at(at) else {
@@ -275,10 +287,14 @@ impl Scene {
         let answered = |reply: Reply| {
             matches!(
                 reply,
-                Reply::Switched(_) | Reply::Loaded(_) | Reply::Repaired(_)
+                Reply::Switched(_)
+                    | Reply::Loaded(_)
+                    | Reply::Repaired(_)
+                    | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )
         };
         world.taken.is_some()
+            || world.tended.is_some()
             || world.reply.is_some_and(answered)
             || world.denied.is_none() && world.paws.events.iter().any(done)
             || world.drops.events.iter().any(taken)

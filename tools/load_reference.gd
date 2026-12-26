@@ -18,6 +18,14 @@ const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector
 	"Chest", "Chest"]
 const FLAMES := [1, 2, 4, 7]
 const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
+const SEEDS_OF: Array[int] = [IDs.I.SEED_SAKURA, IDs.I.SEED_APPLE, IDs.I.SEED_BUSH, IDs.I.SEED_RUBBER, IDs.I.WHEAT,
+	IDs.I.SEED_PALM, IDs.I.SEED_SPRUCE, IDs.I.SPORE]
+const ORES: Array[int] = [IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.SULFUR_ORE]
+## Отказы посадки по порядку `Barren` ядра.
+const BARREN: Array[String] = ["", "Сажают в пустую клетку над землёй", "Пальма растёт только на песке",
+	"Сажают на траву или землю", "Над ростком нужно место", "Тут уже растёт — посади рядом",
+	"Слишком близко к другому растению", "Дереву тесно: оставь клетку до соседнего дерева",
+	"Тут фонтан — посади в стороне"]
 const NICKS: Array[String] = ["Мурзик", "Tom 7", ""]
 const RELEASES: Array[String] = ["v0.60.0", "v0.93.4"]
 ## Столько секунд мир живёт после загрузки.
@@ -83,6 +91,10 @@ func _run() -> void:
 		if not _open(file):
 			return
 		var case := _describe(file)
+		case.merge(_dress(cases.size()))
+		case["aims"] = _aims()
+		case["beds"] = _beds()
+		case["ripe"] = _ripen()
 		case["save"] = var_to_bytes(_save.gather())
 		case["life"] = _relive()
 		case["lit"] = _lit()
@@ -90,7 +102,7 @@ func _run() -> void:
 		cases.append(case)
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])
-	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh()})
+	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh(), "kinds": _kinds(), "dawns": _dawns()})
 
 
 ## Открыть файл, как это делает игра: навыки котик получает из профиля до загрузки.
@@ -100,11 +112,28 @@ func _open(file: PackedByteArray) -> bool:
 	_hero.apply_skills(Skills.unpack(_rng.randi() & 0xFCFF))
 	var data: Dictionary = _save.decode(file)
 	_save.title = data.get("title", "")
+	# Память прошлого мира: тот же сид игра не перестраивает, а сытую белку помнит до выхода.
+	_world.world_seed = -1
+	_game.squirrel_fed = {}
 	if _save.apply(data):
+		for cat in get_nodes_in_group("village_cat"):
+			cat.remove_from_group("village_cat")   # жителей в ядре ещё нет, а плитку они нажимают
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
 	return false
+
+
+## Котик со своей нашивкой, окрасом и ником: их запомнит дерево, которое он посадит.
+func _dress(number: int) -> Dictionary:
+	var cells := PackedByteArray()
+	var threads: int = _rng.randi_range(1, 15)
+	for i in Atelier.CELLS:
+		cells.append(_rng.randi_range(1, threads) if _rng.randi_range(0, 2) == 0 and number % 4 > 0 else 0)
+	_hero.set_chest(cells)
+	_hero.look = _rng.randi_range(0, 0xFFFF)
+	_hero.nick = NICKS[number % NICKS.size()]
+	return {"patch": Atelier.encode(cells), "look": _hero.look, "nick": _hero.nick}
 
 
 func _finish(path: String, data: Dictionary) -> void:
@@ -134,6 +163,36 @@ func _fresh() -> Array:
 	return files
 
 
+## Шесть рассветов подряд в каждом краю: лес и колоски поредели, руду выкопали.
+func _dawns() -> Array:
+	var cases: Array = []
+	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
+	for i in biomes.size():
+		_rng.seed = 900 + i
+		_save._clear_world_nodes()
+		_world.biome = biomes[i]
+		_world.generate(SEEDS[i % SEEDS.size()])
+		_game.day_number = _rng.randi_range(1, 90)
+		_game.game_time = _rng.randf_range(0.0, 40000.0)
+		_mine()
+		_thin_plants()
+		var file: PackedByteArray = _save.encode(_save.gather())
+		if not _open(file):
+			return []
+		_world._lava_timer = 0.0
+		_world.lava_ticks = 0
+		var days: Array = []
+		for day in 6:
+			var x: int = _rng.randi_range(4, _world.W - 5)
+			_hero.global_position = _world.cell_to_world(Vector2i(x, _world.surface[x] - 1))
+			_game.time_of_day = 0.0399
+			for frame in 160:
+				_frame()
+			days.append({"hero": _hero.global_position, "tiles": _world.tiles.duplicate(), "plants": _all_plants()})
+		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "days": days})
+	return cases
+
+
 # ------------------------------------------------------------------ ЖИЗНЬ МИРА
 
 ## Построить мир, прожить в нём и записать. shift ≥ 0 — увести деревню на другое место.
@@ -147,10 +206,12 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_save._clear_world_nodes()
 	_world.generate(seed_value)
 	_world.village_force = -1
-	_game.time_of_day = _rng.randf()
+	# В каждом втором мире вот-вот рассветёт: взойдут деревья, вернётся руда.
+	_game.time_of_day = [_rng.randf(), _rng.randf_range(0.036, 0.0395)][_rng.randi_range(0, 1)]
 	_game.day_number = _rng.randi_range(1, 90)
 	_game.game_time = _rng.randf_range(0.0, 40000.0)
 	_terrain()
+	_mine()
 	_buildings()
 	_plants()
 	_loot()
@@ -237,6 +298,15 @@ func _terrain() -> void:
 			for x in range(at.x, mini(at.x + 20, _world.W)):
 				seen[y * _world.W + x] = 1
 	_world.explored = seen
+
+
+## Часть руды выкопали, а одну выбрали всю.
+func _mine() -> void:
+	var rare: int = ORES[_rng.randi_range(0, ORES.size() - 1)]
+	for i in _world.tiles.size():
+		var id: int = _world.tiles[i]
+		if ORES.has(id) and (id == rare or _rng.randf() < 0.2):
+			_world.set_tile(i % _world.W, i / _world.W, IDs.T.STONE if _rng.randf() < 0.7 else IDs.T.AIR)
 
 
 func _buildings() -> void:
@@ -356,14 +426,23 @@ func _tune(m: Node) -> void:
 			m.value = _rng.randi_range(0, m.base() - 1)
 
 
-func _plants() -> void:
+## Часть растений срубили, а колосков осталось от двух до пяти: рассвет вернёт кустик, только
+## когда их меньше четырёх.
+func _thin_plants() -> void:
+	var ears: int = _rng.randi_range(2, 5)
 	for p in _world.plants:
-		p.alive = _rng.randf() > 0.1
+		p.alive = _rng.randf() > 0.1 and (p.kind != "wheat" or ears > 0)
+		ears -= int(p.kind == "wheat")
+
+
+func _plants() -> void:
+	_thin_plants()
+	for p in _world.plants:
 		if p.kind == "cow" and _rng.randf() < 0.5:
 			p.set_cow_landing(_aloft(), false)
 	for i in 12:
 		var kind := SEEDLINGS[_rng.randi_range(0, SEEDLINGS.size() - 1)]
-		var born: float = _rng.randf_range(0.0, _game.game_time) if i % 4 > 0 else -2.0
+		var born: float = maxf(0.0, _game.game_time - _rng.randf_range(0.0, 300.0)) if i % 4 > 0 else -2.0
 		var x: int = _rng.randi_range(4, _world.W - 5)
 		_world.add_planted(kind, x, _world.surface[x], born, _dna() if i % 3 > 0 else 0, NICKS[i % 3])
 	_game._ensure_flora()
@@ -440,8 +519,60 @@ func _pose() -> void:
 
 # ------------------------------------------------------------------ ПОСЛЕ ЗАГРУЗКИ
 
-## Идут часы, лучи, лава и вода, работают постройки света, а игрок в начале каждой секунды
-## копает, льёт, жмёт кнопки и подбрасывает топливо.
+## Растение под лапой и ближайшее к ней: точка мира и два номера, −1 — там пусто.
+func _aims() -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for i in 1500:
+		var p: Node2D = _world.plants[_rng.randi_range(0, _world.plants.size() - 1)]
+		var at: Vector2 = p.global_position + Vector2(_rng.randf_range(-70.0, 70.0), _rng.randf_range(-125.0, 12.0))
+		var aimed: Node2D = _world.plant_at(at)
+		var near: Node2D = _world.plant_near(at, p.REACH)
+		out.append_array([at.x, at.y, aimed.index if aimed != null else -1, near.index if near != null else -1])
+	return out
+
+
+## Прорастёт ли семечко: предмет, клетка и номер отказа.
+func _beds() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in 3000:
+		var c := _bed()
+		var item: int = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
+		out.append_array([item, c.x, c.y, BARREN.find(_world.seed_denial(_world.seed_kind(item), c))])
+	return out
+
+
+## Следующий плод вот-вот созреет. В файле этого нет, поэтому отдаём отдельно.
+func _ripen() -> PackedFloat32Array:
+	for i in _world.plants.size():
+		_game._flora_t[i] = _world.plants[i].info(_world.plants[i].kind)["regrow"] - _rng.randf_range(0.0, 12.0)
+	return _game._flora_t.duplicate()
+
+
+## Виды растений по порядку `Plant.KINDS`: что дают, сколько растут и как себя ведут.
+func _kinds() -> Array:
+	var plant: GDScript = load("res://scripts/entities/plant.gd")
+	return plant.KINDS.keys().map(func(kind: String) -> Array:
+		var info: Dictionary = plant.KINDS[kind]
+		var wood: Array = [[info.get("log_item", IDs.I.LOG), info["logs"]]] if info["logs"] > 0 else []
+		return [kind, info["item"], info["max"], info["regrow"], info["grow"], info["chop"], info["seed"], info["seed2"],
+				wood + info.get("extra", []), plant.has_young(kind), plant.is_fixed(kind), plant.takes_dna(kind)])
+
+
+## Клетка у земли: где придётся, рядом с растением или у фонтана.
+func _bed() -> Vector2i:
+	var near: int = _rng.randi_range(0, 2)
+	if near == 0:
+		var fountain: Vector2i = _world.village_cell - Vector2i(48, 0)
+		return fountain + Vector2i(_rng.randi_range(-6, 6), -_rng.randi_range(1, 5))
+	var x: int = _rng.randi_range(2, _world.W - 3)
+	if near == 1:
+		var p: Node2D = _world.plants[_rng.randi_range(0, _world.plants.size() - 1)]
+		x = clampi(_world.world_to_cell(p.global_position).x + _rng.randi_range(-3, 3), 0, _world.W - 1)
+	return Vector2i(x, _world.surface[x] - 1 + _rng.randi_range(-1, 1) * _rng.randi_range(0, 1))
+
+
+## Идут часы, лучи, лава и вода, растут растения, работают постройки света, а игрок в начале
+## каждой секунды копает, льёт, жмёт кнопки и подбрасывает топливо.
 func _relive() -> Array:
 	# Этих счётчиков в файле нет: в игре они остались бы от прошлого мира.
 	_world._lava_timer = 0.0
@@ -454,6 +585,7 @@ func _relive() -> Array:
 		var actions: Array = []
 		for i in 12:
 			actions.append(_act())
+			actions.append(_tend())
 		var trace := PackedInt32Array()
 		for frame in 60:
 			var start := Time.get_ticks_usec()
@@ -468,6 +600,7 @@ func _relive() -> Array:
 			"buildings": "\n".join(_world.machines.values().map(_building)),
 			"rays": _rays(),
 			"explored": _world.explored.duplicate(),
+			"plants": _all_plants(),
 		})
 	return life
 
@@ -504,6 +637,11 @@ func _frame() -> void:
 		_world._fluid_tick()
 	_game.game_time += FRAME
 	_game.advance_clock(_game.clock_step(_game.time_of_day, FRAME))
+	_game._tick_flora(FRAME)
+	_world.tick_dawn_regrow()
+	for p in _world.plants:
+		if p.kind == "cow" and p.alive:
+			p._cow_tick(FRAME)
 	for m in _world.machines.values():
 		if WORKING.has(m.kind):
 			m._process(FRAME)
@@ -563,6 +701,52 @@ func _act() -> Array:
 	return []
 
 
+## Котик у растений: рубит, трясёт, кормит белку, сажает. Последним в действии — куда
+## подпрыгнули выпавшие вещи и сколько их.
+func _tend() -> Array:
+	var before: Array = _save._item_nodes()
+	var number: int = _rng.randi_range(0, _world.plants.size() - 1)
+	var action: Array = []
+	match _rng.randi_range(0, 4):
+		0:
+			_game.chop_plant(_hero, number)
+			action = ["fell", number]
+		1, 2:
+			var item: int = IDs.I.SEED_SPRUCE if _rng.randi_range(0, 1) == 0 else IDs.I.NONE
+			_hero.inv.slots[_hero.inv.selected] = load("res://scripts/core/item_stack.gd").new(item, 0 if item == IDs.I.NONE else 2)
+			_game.plant_pick(_hero, number)
+			action = ["pick", number, item]
+		3:
+			var c := _bed()
+			var item: int = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
+			var dna: int = load("res://scripts/entities/plant.gd").seed_memory(item, _dna()) if _rng.randi_range(0, 1) == 0 else 0
+			_hero.inv.slots[_hero.inv.selected] = load("res://scripts/core/item_stack.gd").new(item, 2, dna)
+			if _game.plant_seed(_hero, item, c, dna) == "":
+				_hero._spend_hand()
+			action = ["sow", item, dna, c]
+		4:
+			# Под коровкой роют яму или заливают её луг.
+			var cows: Array = _world.plants.filter(func(p: Node2D) -> bool: return p.kind == "cow" and p.alive)
+			if not cows.is_empty():
+				var c: Vector2i = _world.world_to_cell(cows[_rng.randi_range(0, cows.size() - 1)].global_position)
+				var depth: int = _rng.randi_range(-4, 5)
+				_moat(c, depth)
+				action = ["moat", c, depth]
+	var tosses := PackedFloat64Array()
+	for e: Node2D in _save._item_nodes():
+		if not before.has(e):
+			tosses.append_array([e.vel.x, e.vel.y, e.count])
+	return action + [tosses]
+
+
+## Вынуть под клеткой c столько рядов в пять клеток шириной, а меньше нуля — налить столько над ней.
+func _moat(c: Vector2i, depth: int) -> void:
+	for y in range(c.y + mini(depth, 0), c.y + maxi(depth, 0)):
+		for x in range(c.x - 2, c.x + 3):
+			if _world.in_bounds(x, y) and _world.get_tile(x, y) != IDs.T.BEDROCK:
+				_world.set_tile(x, y, IDs.T.WATER if depth < 0 else IDs.T.AIR)
+
+
 # ------------------------------------------------------------------ ЧТО ВЫШЛО
 
 func _describe(file: PackedByteArray) -> Dictionary:
@@ -583,7 +767,7 @@ func _describe(file: PackedByteArray) -> Dictionary:
 		"places": "\n".join(_places()),
 		"buildings": "\n".join(_world.machines.values().map(_building)),
 		"rays": _rays(),
-		"plants": "\n".join(range(_world.plants.size()).map(_plant)),
+		"plants": _all_plants(),
 		"loot": _things(),
 		"hero": _hero_line(),
 	}
@@ -727,10 +911,15 @@ func _lit() -> Array:
 	return [cells, power]
 
 
+func _all_plants() -> String:
+	return "\n".join(range(_world.plants.size()).map(_plant))
+
+
 func _plant(i: int) -> String:
 	var p: Node2D = _world.plants[i]
-	return "%s %s, %s %s, %s, dna %d «%s», fruit %d, %s" % [p.kind, _cell(_world.world_to_cell(p.home_pos)), p.no_chop, p.alive,
-			_bits(p.born), p.dna, p.by, _game.flora_at(i), _cell(p.cow_blast_landing)]
+	return "%s %s, %s %s, %s, dna %d «%s», fruit %d %s, %s, %s %s" % [p.kind, _cell(_world.world_to_cell(p.home_pos)),
+			p.no_chop, p.alive, _bits(p.born), p.dna, p.by, _game.flora_at(i), _bits(_game._flora_t[i]),
+			_cell(p.cow_blast_landing), _point(p.global_position), p.floating]
 
 
 func _things() -> String:

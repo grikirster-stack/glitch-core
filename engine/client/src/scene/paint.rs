@@ -5,6 +5,7 @@ use crate::render::{blend, Canvas, DIGITS};
 use crate::{Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
     art::{hollow, plank_wall, Atlas, Picture, Style, SIZE},
+    body::cell_of,
     canvas::{self, Draw, Rect},
     cat::{self, Outfit},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
@@ -98,28 +99,27 @@ impl Scene {
         let world = &self.world;
         let (biome, time) = (world.land.biome, world.clock.seconds);
         for (number, plant) in world.plants.iter().enumerate() {
-            // Ростки пока не нарисованы.
-            if !plant.alive || plant.growth(time) < 1. {
+            let root = plant.root;
+            let seen = across.contains(&(root.x as i32)) && down.contains(&(root.y as i32));
+            if !plant.alive || !seen {
                 continue;
             }
-            let cell = plant.ground;
-            let root = (cell.x * SIZE + SIZE / 2, cell.y * SIZE);
-            if !across.contains(&root.0) || !down.contains(&root.1) {
-                continue;
-            }
-            let from = |edge: f64| edge - f64::from(root.0);
-            let ground = shadow::ground(&space, cell.x, cell.y, 3)
+            let from = |edge: f64| edge - root.x();
+            let (x, y) = cell_of(root.offset(0., 1.));
+            let ground = shadow::ground(&space, x, y, 3)
                 .map_or((0., 0.), |(start, end)| (from(start), from(end)));
             let look = flora::Plant {
                 kind: plant.kind,
                 number,
                 biome,
+                stage: plant.stage(time),
                 fruit: plant.fruit.into(),
                 ground,
-                sway: 0.,
+                sway: ((time * 30.).sin() * plant.shake * 3.).round(),
+                floats: plant.floats(),
                 time,
             };
-            sketch.move_to(Vec2::new(root.0.into(), root.1.into()));
+            sketch.move_to(root);
             self.gallery.flora.draw(&mut sketch, &look);
         }
         seams.push(sketch.list.len());

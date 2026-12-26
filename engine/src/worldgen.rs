@@ -45,7 +45,7 @@ const H: i32 = HEIGHT as i32;
 /// Столбец лагеря, середина карты.
 const CAMP: i32 = W / 2;
 /// Ряд уровня моря.
-const SEA: i32 = 52;
+pub(crate) const SEA: i32 = 52;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Cell {

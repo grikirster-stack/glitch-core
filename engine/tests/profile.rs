@@ -17,6 +17,7 @@ fn profile_written_by_godot_opens_completely() {
         uid: 1834935737693341378,
         nick: Some("Мурзик 7".into()),
         look: 0x1347,
+        chest: None,
         recent_ips: strings(&["10.0.0.7", "192.168.1.5:24643"]),
         port: 24642,
         less_glitch: true,

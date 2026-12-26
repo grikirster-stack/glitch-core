@@ -1,8 +1,11 @@
 //! Профиль игрока из версии на Godot: `profile.cfg`, правила `scripts/core/profile.gd`.
-//! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (ателье,
-//! схемы, перфокарты, «не слушать»), доступны через [`ConfigFile::get`].
+//! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (наряды
+//! ателье, схемы, перфокарты, «не слушать»), доступны через [`ConfigFile::get`].
 
-use crate::godot::{ConfigFile, Variant};
+use crate::{
+    dna::{self, Patch},
+    godot::{ConfigFile, Variant},
+};
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
 
 /// Котик по рисунку ребёнка: окрас «Пятныш», голова с ушками, рюкзачок.
@@ -18,6 +21,8 @@ pub struct Profile {
     pub nick: Option<String>,
     /// Вид котика — окрас, голова, одёжка и рюкзак по четыре бита.
     pub look: u16,
+    /// Нашивка на грудке из ателье.
+    pub chest: Option<Patch>,
     pub recent_ips: Vec<String>,
     pub port: u16,
 
@@ -89,6 +94,7 @@ impl Profile {
             } else {
                 into_cat(look)
             },
+            chest: text("atelier", "chest").and_then(dna::patch),
             recent_ips,
             port: int("net", "port")
                 .and_then(|port| u16::try_from(port).ok())

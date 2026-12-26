@@ -8,6 +8,7 @@ use mur_glitch_core::{
     math::Vec2,
     pixels::Image,
     terrain::{tile::*, Biome, HEIGHT, WIDTH},
+    world::Stage,
     worldgen::{Cell, Liana, PlantKind},
 };
 use std::rc::Rc;
@@ -23,9 +24,11 @@ fn plant(kind: PlantKind, number: usize, biome: Biome) -> Plant {
         kind,
         number,
         biome,
+        stage: Stage::Grown,
         fruit: full(kind),
         ground: GROUND,
         sway: 0.,
+        floats: false,
         time: 0.,
     }
 }
