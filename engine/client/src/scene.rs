@@ -1,5 +1,5 @@
-//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Мир пока
-//! не сохраняется. Как он выглядит — в `paint.rs`, что нарисовано поверх — в `hud.rs`.
+//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Как он выглядит —
+//! в `paint.rs`, что нарисовано поверх — в `hud.rs`, куда пишется — в `worlds.rs`.
 mod hud;
 mod light;
 mod paint;
@@ -10,9 +10,10 @@ use mur_glitch_core::{
     body::{cell_of, Space},
     canvas::Canvas,
     cat::{Gait, Look},
+    drops,
     hero::{self, Keys},
     math::Vec2,
-    paws::{Hands, REACH},
+    paws::{self, Hands, REACH},
     sky::Sky,
     terrain,
     view::View,
@@ -66,6 +67,10 @@ pub(crate) struct Scene {
     take: bool,
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
+    /// Игрок здесь что-то изменил, а не просто прошёлся.
+    pub touched: bool,
+    /// День, до которого мир уже записан.
+    day: i64,
     sketch: Canvas,
     /// На каких командах рисунка сменился материал. Первые светятся ночью сами, как тайлы.
     seams: Vec<usize>,
@@ -89,6 +94,8 @@ impl Scene {
         let sky = Sky::new(land.biome, FRAME, &world.clock);
         let mut scene = Self {
             gallery,
+            touched: false,
+            day: world.clock.day,
             world,
             look,
             view,
@@ -167,6 +174,7 @@ impl Scene {
     /// Дверь под указателем, а с `nearest` — и рядом с котиком. `false` — её там нет.
     fn use_door(&mut self, at: (i32, i32), nearest: bool) -> bool {
         let done = self.world.use_door(self.under(at), nearest);
+        self.touched |= done == Some(Ok(()));
         if let Some(Err(why)) = done {
             self.say(hud::refusal(why));
         }
@@ -213,7 +221,31 @@ impl Scene {
         true
     }
 
-    fn say(&mut self, text: &str) {
+    pub fn world(&self) -> &GameWorld {
+        &self.world
+    }
+
+    /// Рассвело с прошлого вопроса: пора записать мир, как это делает игра.
+    pub fn dawned(&mut self) -> bool {
+        std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day
+    }
+
+    /// Изменил ли игрок мир на прошедшем шаге.
+    fn has_changed(&self) -> bool {
+        let world = &self.world;
+        let done = |event: &paws::Event| {
+            !matches!(
+                event,
+                paws::Event::Struck { .. } | paws::Event::Refused { .. }
+            )
+        };
+        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(_));
+        world.taken.is_some()
+            || world.denied.is_none() && world.paws.events.iter().any(done)
+            || world.drops.events.iter().any(taken)
+    }
+
+    pub fn say(&mut self, text: &str) {
         const SECONDS: f64 = 1.8;
         self.notice = (text.to_owned(), SECONDS);
     }
@@ -239,6 +271,7 @@ impl Scene {
         };
         let take = held(Action::Take) || std::mem::take(&mut self.take);
         self.world.play(Input { keys, hands, take });
+        self.touched |= self.has_changed();
         if self.world.hero.is_dead() {
             self.world.respawn();
             self.say("Котик проснулся дома");

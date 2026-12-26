@@ -226,6 +226,12 @@ impl ItemSet {
         new
     }
 
+    /// По возрастанию номеров.
+    pub fn iter(&self) -> impl Iterator<Item = Item> + '_ {
+        let all = (0..Item::COUNT as u16).map(Item);
+        all.filter(|&item| self.contains(item))
+    }
+
     fn remove(&mut self, item: Item) {
         if self.contains(item) {
             self.0[usize::from(item.0) / 64] &= !(1 << (item.0 % 64));

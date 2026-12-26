@@ -31,6 +31,8 @@ pub(crate) struct Own {
     pub number: usize,
     name: String,
     day: i64,
+    /// Сохранение версии на Godot, в эту ещё не играли.
+    godot: bool,
     /// Карта или почему мир не открылся.
     map: Result<Terrain, &'static str>,
 }
@@ -50,12 +52,14 @@ impl Page {
                     title => title.to_owned(),
                 },
                 day: world.clock.day,
+                godot: !worlds::is_own(&files[number]),
                 map: Ok(sketch(&world)),
             },
             Err(why) => Own {
                 number,
                 name: worlds::name(&files[number]),
                 day: 0,
+                godot: !worlds::is_own(&files[number]),
                 map: Err(why),
             },
         })
@@ -268,7 +272,12 @@ impl Canvas<'_> {
                 ("АТЛАС МИРОВ".to_owned(), look(map.biome).0, "СИД", seed)
             }
             Page::Own(own) => {
-                let caption = format!("МОЙ МИР {} ИЗ {count}", own.number + 1);
+                let whose = if own.godot {
+                    "ИЗ ИГРЫ"
+                } else {
+                    "МОЙ МИР"
+                };
+                let caption = format!("{whose} {} ИЗ {count}", own.number + 1);
                 (caption, own.name.as_str(), "ДЕНЬ", own.day.unsigned_abs())
             }
         };

@@ -39,6 +39,7 @@ func _run() -> void:
 			"file": file,
 			"skills": Skills.pack(_hero.skills),
 			"seconds": _play(),
+			"lived": var_to_bytes(_save.gather()),
 		})
 	print("Игрок в живом мире — %d комнат по %d кадров, кадр %d мкс" % [rooms.size(), PLAY_SECONDS * 60,
 			_spent / (rooms.size() * PLAY_SECONDS * 60)])

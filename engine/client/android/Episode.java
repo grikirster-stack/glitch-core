@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.nio.charset.StandardCharsets;
 
 public final class Episode extends Activity {
@@ -58,8 +59,12 @@ public final class Episode extends Activity {
         if (game != null) {
             game.running = false;
             String error = pause();
-            if (error != null) fail(error);
-            else Log.i(TAG, "PAUSE " + summary());
+            if (error == null) Log.i(TAG, "PAUSE " + summary());
+            else {
+                // Игра цела в памяти: вернётся из фона и запишется при следующем случае.
+                Log.e(TAG, "ERROR " + error);
+                Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+            }
         }
         super.onPause();
     }

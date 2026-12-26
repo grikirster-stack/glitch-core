@@ -130,3 +130,79 @@ fn look_skills_and_quick_row_come_from_the_profile() {
     assert!(cat(&wide) == cat(&usual) && row(&wide) != row(&usual));
     fs::remove_dir_all(dir).unwrap();
 }
+
+/// Котик копает землю под лапами, пока что-нибудь не окажется в рюкзаке.
+fn dig(app: &mut App) {
+    let before = app.summary();
+    app.pointer(0, 320, 205, true);
+    (0..16).for_each(|_| app.advance(250));
+    app.pointer(0, 0, 0, false);
+    assert_ne!(app.summary(), before);
+}
+
+#[test]
+fn world_of_the_godot_version_goes_on_in_a_copy() {
+    let dir = std::env::temp_dir().join(format!("mur-copy-{}", std::process::id()));
+    let saves = dir.join("app_userdata");
+    let folder = saves.join("Мур-Глитч");
+    fs::create_dir_all(&folder).unwrap();
+    write(&folder, "save_s_Замок.sav", RELEASE, 5);
+    let mut app = App::open(&dir).unwrap().with_saves(saves);
+    press(&mut app, Action::Atlas);
+    let castle = app.summary();
+    press(&mut app, Action::Enter);
+    dig(&mut app);
+    let left = app.summary();
+    press(&mut app, Action::Atlas);
+
+    // Первой теперь стоит копия, сохранение игры осталось каким было.
+    assert_eq!(app.summary(), castle);
+    let copy = dir.join("worlds").join("s_Замок.mgw");
+    let first = fs::read(&copy).unwrap();
+    assert!(fs::read(folder.join("save_s_Замок.sav")).unwrap() == RELEASE);
+    press(&mut app, Action::Enter);
+    assert_eq!(app.summary(), left);
+    dig(&mut app);
+    let left = app.summary();
+    app.pause().unwrap();
+    assert!(fs::read(&copy).unwrap() != first);
+    press(&mut app, Action::Atlas);
+
+    // Из сохранения можно начать ещё раз, прежняя копия от этого не пропадёт.
+    press(&mut app, Action::Right);
+    assert_eq!(app.summary(), castle.replace("own=0", "own=1"));
+    press(&mut app, Action::Enter);
+    dig(&mut app);
+    press(&mut app, Action::Atlas);
+    assert!(dir.join("worlds").join("s_Замок_2.mgw").exists());
+    press(&mut app, Action::Right);
+    press(&mut app, Action::Enter);
+    assert_eq!(app.summary(), left);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn world_that_cannot_be_written_is_not_lost_at_once() {
+    let dir = std::env::temp_dir().join(format!("mur-full-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    // Вместо папки миров лежит файл: записать в неё ничего нельзя.
+    fs::write(dir.join("worlds"), b"").unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::Enter);
+    dig(&mut app);
+    let world = app.summary();
+    assert!(app.pause().is_err());
+    press(&mut app, Action::Atlas);
+    assert_eq!(app.summary(), world, "мир ещё открыт");
+    press(&mut app, Action::Atlas);
+    assert_eq!(app.summary(), "seed=31337 biome=0");
+
+    // Испорченный файл объясняет себя, как и сохранения из игры.
+    fs::remove_file(dir.join("worlds")).unwrap();
+    fs::create_dir(dir.join("worlds")).unwrap();
+    fs::write(dir.join("worlds").join("meadow_7.mgw"), b"MGRW\x01").unwrap();
+    press(&mut app, Action::Atlas);
+    press(&mut app, Action::Atlas);
+    assert_eq!(app.summary(), "own=0 day=0 Файл повреждён");
+    fs::remove_dir_all(dir).unwrap();
+}

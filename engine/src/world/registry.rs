@@ -83,7 +83,10 @@ impl GameWorld {
     /// Поставить новую постройку героя.
     pub fn build(&mut self, kind: Kind, cell: Cell) -> Result<(), Denial> {
         self.check_site(kind, cell)?;
-        let record = building::record(kind, cell, vec![("owner_uid", Variant::Int(0))]);
+        // Хозяина помнят сундук и ящики (`Player._stamp_placed`).
+        let owned = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
+        let own = owned.then_some(("owner_uid", Variant::Int(0)));
+        let record = building::record(kind, cell, own.into_iter().collect());
         let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
         let sunny = self.clock.is_sunny() && self.is_open(cell);
         let device = building.device(sunny);
