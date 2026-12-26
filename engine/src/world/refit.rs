@@ -12,8 +12,8 @@ use crate::{
 use alloc::{vec, vec::Vec};
 
 /// С этих номеров перестройка уже есть в самом файле (`World.VILLAGE_WAY`, `SKI_ARCHES`).
-const VILLAGE_WAY: i64 = 1;
-const SKI_ARCHES: i64 = 1;
+pub(super) const VILLAGE_WAY: i64 = 1;
+pub(super) const SKI_ARCHES: i64 = 1;
 /// Радужное ядро когда-то было тайлом.
 const CORE: u8 = Tile::RELAY_CORE.0;
 

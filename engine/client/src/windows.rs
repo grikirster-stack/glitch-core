@@ -228,7 +228,10 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
         match msg.id {
             FOCUS_CHANGED if msg.key == 0 => {
                 ReleaseCapture();
-                client.pause()?;
+                // Не записалось — игра всё равно цела в памяти, запишем при следующем случае.
+                if let Err(error) = client.pause() {
+                    show_error(&error);
+                }
             }
             FOCUS_CHANGED => client.last = Some(Instant::now()),
             WM_TIMER if msg.key == 1 && client.last.is_some() => {

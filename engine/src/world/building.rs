@@ -1,9 +1,9 @@
 //! Постройка из файла: общие поля (`MachineBase.save_state`), ячейки сундука и то, как она
 //! ведёт себя на луче сразу после загрузки (`load_state` и `recall_light` из scripts/machines).
 
-use super::{power::Work, stack};
+use super::{power::Work, save_stack, stack};
 use crate::{
-    beams::{Accumulator, Delay, Device, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
+    beams::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
         balance::{ACCUMULATOR_CAP, BLINK_TICKS, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
         Machine as Kind,
@@ -25,6 +25,23 @@ pub struct Chest {
 
 impl Chest {
     pub const SIZE: usize = 24;
+
+    fn save(&self, file: &mut Variant) {
+        file.set(
+            "slots",
+            self.slots.iter().map(save_stack).collect::<Variant>(),
+        );
+        let crops = self.slots.iter().enumerate();
+        let crops = crops.filter(|(_, slot)| !slot.is_empty() && slot.crop > 0);
+        let crops: Vec<_> = crops
+            .map(|(i, slot)| ((i as i64).into(), slot.crop.min(slot.count).into()))
+            .collect();
+        let known = !crops.is_empty();
+        let crops = known.then_some(Variant::Dictionary(Dictionary(crops)));
+        file.set_or_drop("garden_crop", crops);
+        file.set_or_drop("owner_uid", self.owner);
+        file.set_or_drop("stash", self.locked.then_some(true));
+    }
 }
 
 /// Постройка мира. Куда она повёрнута и что делает с лучом, хранят [`Beams`](crate::beams::Beams):
@@ -88,6 +105,125 @@ impl Building {
             work,
             record,
         })
+    }
+
+    /// Запись для файла: прежняя, а поверх неё всё, что с тех пор изменилось. Её же прочтут
+    /// [`Building::read`] и [`Building::device`].
+    pub(super) fn save(&self, placed: &Placed) -> Variant {
+        let mut file = self.record.clone();
+        file.set("dir", placed.dir);
+        file.set("hp", self.hp);
+        file.set("max_hp", self.max_hp);
+        file.set("progress", self.progress);
+        file.set("work_time", self.work_time);
+        file.set("permanent", self.permanent);
+        file.set("raid_stopped", self.broken);
+        if let Some(chest) = &self.chest {
+            chest.save(&mut file);
+        }
+        self.work.save(&mut file);
+        let memory = self.save_device(&placed.device, &mut file);
+        let memory = Some(memory).filter(|memory| *memory != Variant::Nil);
+        file.set_or_drop("beam_memory", memory);
+        file
+    }
+
+    /// Что постройка помнит о луче. Возвращает память входов (`light_memory`), у немногих
+    /// видов она есть.
+    fn save_device(&self, device: &Device, file: &mut Variant) -> Variant {
+        let mut memory = Variant::Nil;
+        let mut recall = |input: &Pulse| {
+            if input.primed {
+                memory.set("prev", input.was_lit);
+            }
+        };
+        match device {
+            Device::Burner { stopped, .. } => {
+                file.set_or_drop("light_stop", stopped.then_some(true));
+            }
+            Device::Ember { color, .. } => file.set("color", *color),
+            Device::Accumulator(store) => {
+                file.set("stored", store.stored);
+                file.set("color", store.color);
+                file.set("mode", i32::from(store.giving));
+            }
+            Device::Mirror { split } => file.set_or_drop("half", split.then_some(true)),
+            Device::Glass { filter, .. } => file.set("filter", *filter),
+            Device::Shutter { yes, side, .. } => {
+                file.set("mode", i32::from(*yes));
+                if side.last != 0 {
+                    memory.set("held", side.last);
+                }
+            }
+            Device::Gate { passed, .. } if self.kind == Kind::Piano => {
+                if passed.last != 0 {
+                    memory.set("lit", true);
+                }
+            }
+            // Ворота и кольцо открыты, только пока мигает забитый мяч.
+            Device::Gate { .. } if matches!(self.kind, Kind::Goal | Kind::Hoop) => {}
+            Device::Gate { open, .. } => file.set("on", *open),
+            Device::Blinker { open, .. } => {
+                if !open {
+                    memory.set("off", true);
+                }
+            }
+            Device::Delay(delay) => {
+                let (old, new) = delay.ring.split_at(delay.head);
+                let ring: Vec<u8> = new.iter().chain(old).map(|&signal| pack(signal)).collect();
+                let (last, out) = (pack(delay.last), pack(delay.out));
+                if last != 0 || out != 0 || ring.iter().any(|&signal| signal != 0) {
+                    memory.set("buf", ring);
+                    memory.set("in", last);
+                    memory.set("out", out);
+                }
+            }
+            Device::Latch { on, out, input } => {
+                file.set("on", *on);
+                file.set("color", out.color);
+                file.set("out_dir", out.dir);
+                recall(input);
+            }
+            Device::Counter {
+                value,
+                carry,
+                out,
+                input,
+            } => {
+                file.set("value", *value);
+                recall(input);
+                if let Some(until) = *carry {
+                    memory.set("color", out.color);
+                    memory.set("out_dir", out.dir);
+                    memory.set("until", until);
+                }
+            }
+            Device::Neuron {
+                weights,
+                threshold,
+                firing,
+                sides,
+            } => {
+                let weights = weights.map(i32::from);
+                file.set("weights", Variant::from_iter(weights));
+                file.set("threshold", i32::from(*threshold));
+                if sides.last != 0 || *firing {
+                    memory.set("in", sides.last);
+                    memory.set("fire", *firing);
+                }
+            }
+            Device::Eye(seen) if matches!(self.kind, Kind::Dispenser | Kind::Launcher) => {
+                if seen.last != 0 {
+                    memory.set("lit", true);
+                }
+            }
+            Device::Eye(_)
+            | Device::Wall { .. }
+            | Device::Collector { .. }
+            | Device::Prism
+            | Device::Mixer { .. } => {}
+        }
+        memory
     }
 
     /// Сколько положений у постройки: сторон, наклонов или настроек. Одно — её не крутят.
@@ -348,6 +484,10 @@ fn delay(memory: &Variant) -> Device {
         now: input,
         out: code(memory.int("out", 0)),
     })
+}
+
+fn pack(signal: Option<Signal>) -> u8 {
+    signal.map_or(0, |Signal { dir, color }| 64 | dir << 3 | color)
 }
 
 /// Луч одним числом: 64 — есть, сторона, цвет.

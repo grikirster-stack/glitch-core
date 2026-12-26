@@ -83,8 +83,10 @@ func _run() -> void:
 		if not _open(file):
 			return
 		var case := _describe(file)
+		case["save"] = var_to_bytes(_save.gather())
 		case["life"] = _relive()
 		case["lit"] = _lit()
+		case["lived"] = var_to_bytes(_save.gather())
 		cases.append(case)
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])

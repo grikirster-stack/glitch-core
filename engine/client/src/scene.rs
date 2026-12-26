@@ -1,20 +1,22 @@
-//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Мир пока
-//! не сохраняется. Как он выглядит — в `paint.rs`, что нарисовано поверх — в `hud.rs`.
+//! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Как он выглядит —
+//! в `paint.rs`, что нарисовано поверх — в `hud.rs`, куда пишется — в `worlds.rs`.
 mod hud;
 mod paint;
+mod words;
 
-use crate::{Action, HEIGHT, PHONE, WIDTH};
+use crate::{Action, HEIGHT, PHONE, TAP, WIDTH};
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, Space},
     canvas::Canvas,
     cat::{Gait, Look},
+    drops,
     hero::{self, Keys},
     math::Vec2,
-    paws::{Hands, REACH},
+    paws::{self, Hands, REACH},
     terrain,
     view::View,
-    world::{Building, GameWorld, Input, STEP},
+    world::{Building, GameWorld, Input, Reply, Tap, Target, STEP},
     worldgen::Cell,
 };
 use std::rc::Rc;
@@ -60,8 +62,14 @@ pub(crate) struct Scene {
     pointer: (i32, i32),
     /// Нажали плашку «Забрать».
     take: bool,
+    /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
+    tapped: (Vec2, u8),
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
+    /// Игрок здесь что-то изменил, а не просто прошёлся.
+    pub touched: bool,
+    /// День, до которого мир уже записан.
+    day: i64,
     sketch: Canvas,
 }
 
@@ -80,6 +88,8 @@ impl Scene {
         }
         let mut scene = Self {
             gallery,
+            touched: false,
+            day: world.clock.day,
             world,
             look,
             view,
@@ -88,6 +98,7 @@ impl Scene {
             tool: Tool::Dig,
             pointer: (0, 0),
             take: false,
+            tapped: (Vec2::default(), 0),
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
         };
@@ -140,25 +151,31 @@ impl Scene {
         near.then(|| &self.world.buildings[i])
     }
 
-    /// Клавиша или кнопка, которую нажали один раз. `at` — где сейчас мышь.
-    pub fn choose(&mut self, action: Action, at: (i32, i32)) {
+    /// Кому достанется клавиша E.
+    fn target(&self) -> Option<Target> {
+        let (x, y) = cell_of(self.under(self.pointer));
+        self.world.target(Cell { x, y })
+    }
+
+    /// Кнопка, которую нажали один раз.
+    pub fn choose(&mut self, action: Action) {
         match action {
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
-            Action::Use => {
-                self.use_door(at, true);
-            }
             _ => (),
         }
     }
 
-    /// Дверь под указателем, а с `nearest` — и рядом с котиком. `false` — её там нет.
-    fn use_door(&mut self, at: (i32, i32), nearest: bool) -> bool {
-        let done = self.world.use_door(self.under(at), nearest);
-        if let Some(Err(why)) = done {
-            self.say(hud::refusal(why));
+    /// Нажали на дверь, сундук или рычаг. `false` — место достанется лапам.
+    fn tap(&mut self, at: (i32, i32), placing: bool) -> bool {
+        let at = self.under(at);
+        let (x, y) = cell_of(at);
+        match self.world.tap(Cell { x, y }, placing) {
+            Some(Tap::Use) => self.tapped = (at, TAP),
+            Some(Tap::Far) => self.say("Подойди ближе"),
+            None => return false,
         }
-        done.is_some()
+        true
     }
 
     /// Взять в лапу вещь из ячейки быстрого ряда.
@@ -182,15 +199,16 @@ impl Scene {
         self.select(next.rem_euclid(count) as usize);
     }
 
-    /// Нажали на быстрый ряд, плашку «Забрать» или дверь. `false` — мимо них, место достанется
-    /// лапам. Дверь открывают палец и правая кнопка (`second`), левая её копает.
+    /// Нажали на быстрый ряд, плашку «Забрать» или вещь, у которой есть дело для E. `false` —
+    /// мимо них, место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая
+    /// её копает.
     pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
         if PHONE && self.on_plate(at) {
             self.take = true;
             return true;
         }
         let Some(slot) = self.slot_at(at) else {
-            return (second || PHONE) && self.use_door(at, false);
+            return (second || PHONE) && self.tap(at, second || self.tool == Tool::Build);
         };
         self.select(slot);
         if PHONE {
@@ -201,7 +219,38 @@ impl Scene {
         true
     }
 
-    fn say(&mut self, text: &str) {
+    pub fn world(&self) -> &GameWorld {
+        &self.world
+    }
+
+    /// Рассвело с прошлого вопроса: пора записать мир, как это делает игра.
+    pub fn dawned(&mut self) -> bool {
+        std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day
+    }
+
+    /// Изменил ли игрок мир на прошедшем шаге.
+    fn has_changed(&self) -> bool {
+        let world = &self.world;
+        let done = |event: &paws::Event| {
+            !matches!(
+                event,
+                paws::Event::Struck { .. } | paws::Event::Refused { .. }
+            )
+        };
+        let taken = |event: &drops::Event| matches!(event, drops::Event::Taken(_));
+        let answered = |reply: Reply| {
+            matches!(
+                reply,
+                Reply::Switched(_) | Reply::Loaded(_) | Reply::Repaired(_)
+            )
+        };
+        world.taken.is_some()
+            || world.reply.is_some_and(answered)
+            || world.denied.is_none() && world.paws.events.iter().any(done)
+            || world.drops.events.iter().any(taken)
+    }
+
+    pub fn say(&mut self, text: &str) {
         const SECONDS: f64 = 1.8;
         self.notice = (text.to_owned(), SECONDS);
     }
@@ -220,13 +269,24 @@ impl Scene {
         // Палец поворачивает постройку и с киркой в лапе.
         let turns = PHONE && self.pointed().is_some_and(Building::turns);
         let build = self.tool == Tool::Build || turns;
-        let hands = Hands {
+        let mut hands = Hands {
             at: self.under(press.at),
             dig: press.main && !build,
             place: press.second || press.main && build,
         };
         let take = held(Action::Take) || std::mem::take(&mut self.take);
-        self.world.play(Input { keys, hands, take });
+        let tapped = self.tapped.1 > 0;
+        if tapped {
+            self.tapped.1 -= 1;
+            hands.at = self.tapped.0;
+        }
+        self.world.play(Input {
+            keys,
+            hands,
+            take,
+            touch: tapped || held(Action::Use),
+        });
+        self.touched |= self.has_changed();
         if self.world.hero.is_dead() {
             self.world.respawn();
             self.say("Котик проснулся дома");

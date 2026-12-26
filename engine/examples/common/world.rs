@@ -34,6 +34,157 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
+/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, шум, подарки рассвета.
+const WAITING: [&str; 11] = [
+    ".game.stats_mined",
+    ".game.stats_ore",
+    ".game.objective_stage",
+    ".game.nights_survived",
+    ".player.fatigue",
+    ".player.noise",
+    ".player.gift",
+    ".player.gift_dawns",
+    ".player.gift_clock",
+    ".player.gift_at",
+    ".player.perk_until",
+];
+/// То же у построек: счётчики маяка, которые никто не читает, часы его красного и синего
+/// цвета и сирена, на которую упал луч.
+const MACHINES: [&str; 6] = [
+    ".shots",
+    ".heals",
+    ".revealed",
+    ".cooldown",
+    ".frost_t",
+    ".charging",
+];
+
+/// Поле, которое в двух файлах разное. `None` — его там нет.
+struct Gap<'a> {
+    path: String,
+    godot: Option<&'a Variant>,
+    rust: Option<&'a Variant>,
+}
+
+impl Gap<'_> {
+    /// Так и задумано. `whole` — ядро обязано записать каждое поле, которое пишет игра.
+    fn is_known(&self, whole: bool) -> bool {
+        let machine = self.path.starts_with(".machines");
+        let waiting = WAITING.iter().any(|known| self.path.starts_with(known))
+            || machine && MACHINES.iter().any(|known| self.path.ends_with(known));
+        waiting
+            || match (self.godot, self.rust) {
+                // Новой постройке ядро пишет не всё, остальное у неё пока пусто.
+                (Some(godot), None) => !whole || machine && is_blank(godot),
+                // Сразу после загрузки игра до первого такта не знает, горел ли вход.
+                (None, Some(_)) => self.path.ends_with(".beam_memory"),
+                _ => false,
+            }
+    }
+}
+
+/// Файл, который записала игра, деревом разделов.
+pub fn tree(case: &Variant, key: &str) -> Variant {
+    let file = case.get(key).and_then(Variant::as_bytes);
+    file.and_then(Variant::decode).expect(key)
+}
+
+/// Сверить файл, который пишет ядро, с тем, что пишет игра (`Save.gather`). Не `whole` —
+/// старый мир, где игра дописывает нули вместо полей, которых тогда не было, или новый,
+/// где ядро пишет только то, что само умеет.
+pub fn compare_save(when: &str, mut godot: Variant, world: &GameWorld, whole: bool) -> usize {
+    let mut rust = world.save();
+    // Вещи на земле и список виденного ядро хранит в своём порядке.
+    for tree in [&mut godot, &mut rust] {
+        sort(tree.get_mut("items").unwrap());
+        let player = tree.get_mut("player").unwrap();
+        sort(player.get_mut("seen").unwrap());
+    }
+    let game = godot.get_mut("game").unwrap();
+    // Список плодов другой длины игра не читает, а пустой значит, что все плоды на местах.
+    let counted = game.list("flora").len() == game.list("plants").len();
+    for key in ["plants", "flora"] {
+        // Всходы рассвета: их система ещё не перенесена.
+        if let Some(Variant::Array(plants)) = game.get_mut(key) {
+            plants.truncate(world.plants.len());
+        }
+    }
+    if !counted {
+        for tree in [&mut godot, &mut rust] {
+            tree.get_mut("game").unwrap().set("flora", Variant::Nil);
+        }
+    }
+    let mut gaps = Vec::new();
+    diverge(String::new(), &godot, &rust, &mut gaps);
+    gaps.retain(|gap| !gap.is_known(whole));
+    let short = |value: Option<&Variant>| -> String {
+        let text = value.map_or("нет".into(), |value| format!("{value:?}"));
+        text.chars().take(160).collect()
+    };
+    for Gap { path, godot, rust } in gaps.iter().take(20) {
+        eprintln!(
+            "{when}, файл{path}\n  Godot {}\n  Rust  {}",
+            short(*godot),
+            short(*rust)
+        );
+    }
+    gaps.len()
+}
+
+fn sort(list: &mut Variant) {
+    if let Variant::Array(items) = list {
+        items.sort_by_key(|item| format!("{item:?}"));
+    }
+}
+
+fn is_blank(value: &Variant) -> bool {
+    match value {
+        Variant::Dictionary(fields) => fields.0.is_empty(),
+        Variant::Array(items) => items.is_empty(),
+        _ => value.as_float() == Some(0.0),
+    }
+}
+
+fn diverge<'a>(path: String, godot: &'a Variant, rust: &'a Variant, gaps: &mut Vec<Gap<'a>>) {
+    match (godot, rust) {
+        (Variant::Dictionary(a), Variant::Dictionary(b)) => {
+            let named = |key: &Variant| match key.as_str() {
+                Some(name) => format!("{path}.{name}"),
+                None => format!("{path}.{key:?}"),
+            };
+            for (key, godot) in &a.0 {
+                match b.0.iter().find(|(other, _)| other == key) {
+                    Some((_, rust)) => diverge(named(key), godot, rust, gaps),
+                    None => gaps.push(Gap {
+                        path: named(key),
+                        godot: Some(godot),
+                        rust: None,
+                    }),
+                }
+            }
+            let extra =
+                b.0.iter()
+                    .filter(|(key, _)| !a.0.iter().any(|(other, _)| other == key));
+            gaps.extend(extra.map(|(key, rust)| Gap {
+                path: named(key),
+                godot: None,
+                rust: Some(rust),
+            }));
+        }
+        (Variant::Array(a), Variant::Array(b)) if a.len() == b.len() => {
+            for (i, (godot, rust)) in a.iter().zip(b).enumerate() {
+                diverge(format!("{path}[{i}]"), godot, rust, gaps);
+            }
+        }
+        _ if godot != rust => gaps.push(Gap {
+            path,
+            godot: Some(godot),
+            rust: Some(rust),
+        }),
+        _ => {}
+    }
+}
+
 /// Кадр в двух числах, как `_trace` в инструменте.
 pub fn trace(world: &GameWorld) -> [i32; 2] {
     let gate = |i: usize| match world.buildings[i].kind {

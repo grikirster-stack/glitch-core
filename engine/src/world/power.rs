@@ -181,6 +181,41 @@ impl Work {
         }
     }
 
+    /// Дописать состояние в запись постройки (`save_state`).
+    pub(super) fn save(&self, file: &mut Variant) {
+        match self {
+            Self::Burner(burner) => {
+                let fuel = burner.fuel.iter().map(super::save_stack);
+                file.set("fuel", fuel.collect::<Variant>());
+                file.set("burn_left", burner.left);
+                file.set("color", burner.color);
+                file.set("enabled", burner.enabled);
+            }
+            Self::Ember(ember) => {
+                file.set("coal", ember.coal);
+                file.set("burn_left", ember.left);
+            }
+            Self::Button(left) => file.set("hold_left", *left),
+            Self::Pharos(pharos) => {
+                file.set("color", pharos.color);
+                file.set("lens", pharos.lens);
+                file.set("lamp_off", pharos.lamp_off);
+                file.set("dome_up", pharos.dome_up);
+                file.set("dome_hp", pharos.dome_hp);
+                file.set("dome_down", pharos.dome_wait);
+                file.set("heal_t", pharos.heal);
+                file.set("white_t", pharos.reveal);
+            }
+            // Остальное о них знает запись в `Beams`.
+            Self::Idle
+            | Self::Collector(_)
+            | Self::Accumulator
+            | Self::Plate(_)
+            | Self::Sensor(_)
+            | Self::Lamp(..) => {}
+        }
+    }
+
     /// Лампа, которую постройка держит в клетке. Её гасят, когда постройку снимают.
     pub(super) fn take_light(&mut self) -> Option<LightId> {
         match self {
@@ -222,6 +257,24 @@ impl Burner {
         } else {
             0
         }
+    }
+
+    /// Годится ли вещь в топку.
+    pub(super) fn burns(&self, item: Item) -> bool {
+        flame(item) != 0
+    }
+
+    /// Вынуть другое топливо и погасить пламя другого цвета. `None` — вынимать нечего.
+    pub(super) fn make_room(&mut self, item: Item) -> Option<Vec<Stack>> {
+        let alien = self.left > 0.0 && ![0, flame(item)].contains(&self.color);
+        if !alien && self.fuel.iter().all(|stack| stack.item == item) {
+            return None;
+        }
+        (self.left, self.color) = (0.0, 0);
+        let fuel = core::mem::take(&mut self.fuel).into_iter();
+        let (same, other) = fuel.partition(|stack| stack.item == item);
+        self.fuel = same;
+        Some(other)
     }
 
     /// Подбросить топливо. Возвращает, сколько влезло.
@@ -330,6 +383,24 @@ impl GameWorld {
             }
             self.buildings[i].work = work;
         }
+        self.beams.notice();
+    }
+
+    /// Налёт погасил коллектор или огонёк, починка зажгла.
+    pub(super) fn rekindle(&mut self, i: usize) {
+        let Building {
+            ref work, broken, ..
+        } = self.buildings[i];
+        let day = self.clock.is_sunny();
+        let lit = match work {
+            Work::Collector(sky) => sky.open && day,
+            Work::Ember(ember) => ember.sky.open && day || ember.burns(),
+            _ => return,
+        };
+        self.beams.tune_late(i, |device| match device {
+            Device::Collector { on } | Device::Ember { on, .. } => *on = lit && !broken,
+            _ => {}
+        });
     }
 
     fn run_burner(&mut self, i: usize, burner: &mut Burner) {
@@ -463,6 +534,14 @@ impl GameWorld {
             }
             self.sync_searchlight(i);
         }
+    }
+
+    /// Зажечь прожектор заново: сменилась линза или рубильник.
+    pub(super) fn relight(&mut self, i: usize) {
+        if let Some(light) = self.buildings[i].work.take_light() {
+            self.lights.remove(light);
+        }
+        self.sync_searchlight(i);
     }
 
     /// Жёлтый маяк — прожектор (`Pharos._sync_light`).

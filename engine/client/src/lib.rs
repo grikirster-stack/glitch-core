@@ -78,12 +78,18 @@ pub struct App {
     world: World,
     /// Открытая страница атласа.
     page: Option<Page>,
-    /// Где Godot держит данные игры и какие миры игрока там нашлись.
+    /// Где лежат миры этой версии и где Godot держит данные игры.
+    worlds: PathBuf,
     saves: Option<PathBuf>,
+    /// Миры игрока из обеих папок, новые первыми.
     own: Vec<PathBuf>,
     profile: Profile,
-    /// Мир, открытый с карты атласа. Закроется — вернёмся к той же карте.
+    /// Мир, открытый с карты атласа.
     scene: Option<Box<Scene>>,
+    /// Файл, в который он пишется.
+    file: PathBuf,
+    /// Мир не записался, а игрок хотел уйти. Второй раз не держим.
+    leaving: bool,
     /// Рисуется один раз, при первом входе в мир.
     gallery: Option<Rc<Gallery>>,
     slot: PathBuf,
@@ -115,10 +121,13 @@ impl App {
         Ok(Self {
             world,
             page: None,
+            worlds: dir.join("worlds"),
             saves: None,
             own: Vec::new(),
             profile: Profile::read(&ConfigFile::default()),
             scene: None,
+            file: PathBuf::new(),
+            leaving: false,
             gallery: None,
             slot,
             keys: [false; ACTIONS],
@@ -161,7 +170,18 @@ impl App {
         self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
-        self.save()
+        let world = self.store();
+        self.save().and(world)
+    }
+
+    /// Записать открытый мир. Край, где только погуляли, в список миров не просится.
+    fn store(&self) -> io::Result<()> {
+        match &self.scene {
+            Some(scene) if scene.touched || self.file.exists() => {
+                worlds::write(&self.file, scene.world())
+            }
+            _ => Ok(()),
+        }
     }
 
     fn pressed(&self, action: Action) -> bool {
@@ -183,28 +203,56 @@ impl App {
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let player = worlds::player(&self.profile);
-        let (world, cell) = match &self.page {
-            Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, player), cell),
-            Some(Page::Own(own)) => match worlds::open(&self.own[own.number], player) {
-                Ok(world) => (world, None),
-                Err(_) => return,
-            },
+        let (world, cell, from) = match &self.page {
+            Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, player), cell, None),
+            Some(Page::Own(own)) => {
+                let path = &self.own[own.number];
+                let Ok(world) = worlds::open(path, player) else {
+                    return;
+                };
+                (world, None, Some(path.as_path()))
+            }
             None => return,
         };
+        self.file = worlds::target(&self.worlds, from, &world);
+        self.leaving = false;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));
         self.change_screen();
     }
 
+    /// Записать мир и вернуться к карте. Если мир остался в файле, это уже его карта.
+    fn leave(&mut self) {
+        let failed = self.store().is_err();
+        if let Some(scene) = self.scene.as_mut().filter(|_| failed && !self.leaving) {
+            scene.say("Мир не записался. Нажми ещё раз, чтобы уйти");
+            self.leaving = true;
+            return;
+        }
+        self.scene = None;
+        self.change_screen();
+        if self.file.exists() {
+            self.find_worlds();
+            let number = self.own.iter().position(|path| *path == self.file);
+            self.page = number
+                .map(|number| self.own_page(number))
+                .or(self.page.take());
+        }
+    }
+
     fn toggle_atlas(&mut self) {
         self.change_screen();
         if self.page.take().is_none() {
-            if let Some(folder) = &self.saves {
-                self.own = worlds::list(folder);
-                self.profile = worlds::profile(folder);
-            }
+            self.find_worlds();
             self.page = Some(self.first_page());
+        }
+    }
+
+    fn find_worlds(&mut self) {
+        self.own = worlds::list(&self.worlds, self.saves.as_deref());
+        if let Some(folder) = &self.saves {
+            self.profile = worlds::profile(folder);
         }
     }
 
@@ -251,10 +299,9 @@ impl App {
     fn trigger(&mut self, action: Action) {
         if let Some(scene) = &mut self.scene {
             if action == Action::Atlas {
-                self.scene = None;
-                self.change_screen();
+                self.leave();
             } else {
-                scene.choose(action, self.mouse);
+                scene.choose(action);
             }
             return;
         }
@@ -415,7 +462,11 @@ impl App {
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
             }
             scene.settle();
+            let dawned = scene.dawned();
             self.scene = Some(scene);
+            if dawned && self.store().is_err() {
+                self.scene.as_mut().unwrap().say("Мир не записался");
+            }
             return;
         }
         let direction =

@@ -15,7 +15,11 @@ const ROOM := Vector2i(58, 21)
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
 const SOFT: Array[int] = [IDs.T.DIRT, IDs.T.SAND, IDs.T.GRASS, IDs.T.LEAVES, IDs.T.STONE, IDs.T.COAL_ORE, IDs.T.COPPER_ORE]
 const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.I.STONE, IDs.I.GLASS, IDs.I.LOG, IDs.I.LAMP,
-	IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.DOOR]
+	IDs.I.SHEATH, IDs.I.PLANK_WALL, IDs.I.DOOR, IDs.I.COAL, IDs.I.CRYSTAL]
+## Рядом с остальными E открыла бы окно или позвала систему, которой в ядре ещё нет.
+const TOUCHABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter", "Delay",
+	"Dispenser", "Ember", "Latch", "Launcher", "Lever", "Mirror", "Mixer", "Pharos", "Piano", "Plate", "Prism", "Sensor",
+	"Shutter", "SignalLamp"]
 
 var _held := {}
 var _buttons := {}
@@ -39,6 +43,7 @@ func _run() -> void:
 			"file": file,
 			"skills": Skills.pack(_hero.skills),
 			"seconds": _play(),
+			"lived": var_to_bytes(_save.gather()),
 		})
 	print("Игрок в живом мире — %d комнат по %d кадров, кадр %d мкс" % [rooms.size(), PLAY_SECONDS * 60,
 			_spent / (rooms.size() * PLAY_SECONDS * 60)])
@@ -140,7 +145,7 @@ func _play() -> Array:
 	for m in _world.machines.values():
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
-	for key: Key in KEYS + [KEY_X]:
+	for key: Key in KEYS + [KEY_X, KEY_E]:
 		_held[key] = false
 	_buttons = {MOUSE_BUTTON_LEFT: false, MOUSE_BUTTON_RIGHT: false}
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
@@ -159,7 +164,8 @@ func _play() -> Array:
 			var bits := 0
 			for i in KEYS.size():
 				bits |= int(_held[KEYS[i]]) << i
-			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 7 | int(_held[KEY_X]) << 8
+			bits |= int(_buttons[MOUSE_BUTTON_LEFT]) << 6 | int(_buttons[MOUSE_BUTTON_RIGHT]) << 7 | int(_held[KEY_X]) << 8 \
+					| int(_held[KEY_E]) << 9
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
 			var start := Time.get_ticks_usec()
 			for e: Node2D in _whole_frame():
@@ -239,4 +245,13 @@ func _decide() -> void:
 	if (pointed != null and not pointed.can_turn) or not own:
 		_buttons[MOUSE_BUTTON_RIGHT] = false
 	_held[KEY_X] = pointed != null and _rng.randi_range(0, 30) == 0
+	_held[KEY_E] = _rng.randi_range(0, 40) == 0 or (_held[KEY_E] and _rng.randi_range(0, 40) > 0)
+	_hero._void_e_prev = true   # E мимо построек открыла бы рюкзак
+	for m: Node2D in _world.machines.values():
+		if m.kind not in TOUCHABLE and m.global_position.distance_to(_hero.global_position) < 70.0:
+			_held[KEY_E] = false
+		# Кадры физики здесь стоят, а по ним постройки узнают новое нажатие.
+		for mark: String in ["_interact_frame", "_lamp_frame"]:
+			if mark in m:
+				m.set(mark, m.get(mark) - 1)
 	_hero.test_input["mouse"] = _aim

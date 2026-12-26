@@ -2,12 +2,15 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{cell, compare, describe, differ, player, relive, trace};
+use look::{cell, compare, compare_save, describe, differ, player, relive, trace, tree};
 use mur_glitch_core::{
     catalog::Item, godot::Variant, inventory::Stack, legacy_save::LegacySave, math::Vec2,
     terrain::WIDTH, world::GameWorld, worldgen::Cell,
 };
 use std::time::{Duration, Instant};
+
+/// Столько миров в конце выгрузки записали прошлые релизы.
+const RELEASES: usize = 2;
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/load.bin");
@@ -27,7 +30,10 @@ fn main() {
         opened += start.elapsed();
         buildings += world.buildings.len();
         let title = format!("Мир {number}, {}", world.land.biome.id());
-        failures += compare(&format!("{title}, открыт"), case, describe(&world));
+        let whole = number + RELEASES < cases.len();
+        let when = format!("{title}, открыт");
+        failures += compare(&when, case, describe(&world));
+        failures += compare_save(&when, tree(case, "save"), &world, whole);
         for (second, expected) in case.list("life").iter().enumerate() {
             for action in expected.list("actions") {
                 act(&mut world, action.as_array().unwrap());
@@ -45,6 +51,8 @@ fn main() {
             parts.insert(0, ("trace", Variant::PackedInt32Array(frames)));
             failures += compare(&when, expected, parts);
         }
+        let when = format!("{title}, прожит");
+        failures += compare_save(&when, tree(case, "lived"), &world, whole);
         for (place, godot) in lit(case) {
             let rust = world.lights.at(place.x, place.y);
             if godot.to_bits() != rust.to_bits() {
@@ -69,7 +77,7 @@ fn main() {
 fn fresh(files: &[Variant]) -> usize {
     let same = |file: &Variant| {
         let save = LegacySave::read(file.as_bytes().unwrap()).expect("файл читается");
-        let player = player(file);
+        let (tree, player) = (save.data.clone(), player(file));
         let saved = GameWorld::open(save, player).expect("мир открывается");
         let (seed, biome) = (saved.land.seed, saved.land.biome);
         let new = GameWorld::new(seed, biome, player);
@@ -81,7 +89,15 @@ fn fresh(files: &[Variant]) -> usize {
             let places = differ(saved, new);
             eprintln!("Новая игра, {seed}, {}, {part}: {places}", biome.id());
         });
-        wrong.count()
+        let mut tree = tree;
+        let rust = new.save();
+        tree.set("player", rust.get("player").unwrap().clone());
+        let explored = rust.get("world").unwrap().get("explored").unwrap();
+        tree.get_mut("world")
+            .unwrap()
+            .set("explored", explored.clone());
+        let when = format!("Новая игра, {seed}, {}", biome.id());
+        wrong.count() + compare_save(&when, tree, &new, false)
     };
     files.iter().map(same).sum()
 }

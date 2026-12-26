@@ -2,7 +2,7 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare, hero, player, relive, things, trace};
+use look::{compare, compare_save, hero, player, relive, things, trace, tree};
 use mur_glitch_core::{
     godot::Variant,
     hero::Keys,
@@ -30,11 +30,13 @@ fn main() {
     let (mut failures, mut frames) = (0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut events = [0; TAKEN + 1];
+    let mut replies = 0;
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
         let title = format!("Комната {number}, {}", world.land.biome.id());
+        let before = failures;
         for (second, expected) in room.list("seconds").iter().enumerate() {
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
@@ -56,6 +58,7 @@ fn main() {
                     events[kind(event, world.denied.is_some())] += 1;
                 }
                 events[TAKEN] += usize::from(world.taken.is_some());
+                replies += usize::from(world.reply.is_some());
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
                 if godot != rust {
@@ -71,9 +74,12 @@ fn main() {
             failures += tosses.count();
             let when = format!("{title}, секунда {}", second + 1);
             failures += compare(&when, expected, state(&world));
-            if failures > 0 {
+            if failures > before {
                 break; // Дальше миры живут каждый по-своему.
             }
+        }
+        if failures == before {
+            failures += compare_save(&title, tree(room, "lived"), &world, true);
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
@@ -81,7 +87,7 @@ fn main() {
     println!(
         "Godot и Rust сыграли одинаково. Комнат {}, кадров {frames}: ударов {struck}, выкопано \
          {broken}, выпало {dropped}, поставлено блоков и съедено {used}, отказов {refused}, \
-         построек поставлено {built}, повёрнуто {turned}, забрано {taken}",
+         построек поставлено {built}, повёрнуто {turned}, забрано {taken}, E сработала {replies}",
         rooms.len()
     );
     println!(
@@ -120,6 +126,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
             place: on(7),
         },
         take: on(8),
+        touch: on(9),
     }
 }
 
