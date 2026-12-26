@@ -1,4 +1,4 @@
-//! Места работников, прилавок, почта и копилка. Котика рисует его место, как и в игре.
+//! Места работников, почта и копилка. Котика рисует его место, как и в игре.
 
 use super::{plates, Pen, LAMP_OFF};
 use crate::{
@@ -46,19 +46,19 @@ impl Cart {
     pub const ICON: Option<Vec2> = Some(Vec2 { x: 1., y: 4. });
 }
 
-const APPLE: Rgba = Rgba::opaque(0xE03A3A);
+pub(super) const APPLE: Rgba = Rgba::opaque(0xE03A3A);
 const APPLE_HI: Rgba = Rgba::opaque(0xFF8A7A);
 /// Светлое дерево верстака, пенька и прилавка.
-const OAK: Rgba = Rgba::opaque(0xB07A48);
-const OAK_D: Rgba = Rgba::opaque(0x7A5230);
-const OAK_HI: Rgba = Rgba::opaque(0xD8A66C);
+pub(super) const OAK: Rgba = Rgba::opaque(0xB07A48);
+pub(super) const OAK_D: Rgba = Rgba::opaque(0x7A5230);
+pub(super) const OAK_HI: Rgba = Rgba::opaque(0xD8A66C);
 const IRON: Rgba = Rgba::opaque(0x6B7486);
 const STEEL: Rgba = Rgba::opaque(0x9AA4B4);
-const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
-const RED: Rgba = Rgba::opaque(0xE0483E);
-const GOLD: Rgba = Rgba::opaque(0xFFD24A);
-const FISH: Rgba = Rgba::opaque(0x6FB8E8);
-const FISH_D: Rgba = Rgba::opaque(0x4E8FC0);
+pub(super) const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
+pub(super) const RED: Rgba = Rgba::opaque(0xE0483E);
+pub(super) const GOLD: Rgba = Rgba::opaque(0xFFD24A);
+pub(super) const FISH: Rgba = Rgba::opaque(0x6FB8E8);
+pub(super) const FISH_D: Rgba = Rgba::opaque(0x4E8FC0);
 /// Леска.
 const LINE: Rgba = Rgba {
     a: 0.9,
@@ -71,7 +71,7 @@ const HULL: Rgba = Rgba::opaque(0xF4EEE6);
 const HULL_D: Rgba = Rgba::opaque(0xC9C3B5);
 
 /// Работник, каким он стоит у места или идёт по дороге.
-fn figure(place: &Workplace) -> Option<Worker> {
+pub(super) fn figure(place: &Workplace) -> Option<Worker> {
     let cat = place.worker?;
     Some(Worker {
         name: cat.name,
@@ -84,7 +84,7 @@ fn figure(place: &Workplace) -> Option<Worker> {
 }
 
 /// Чем работник занят в этом кадре.
-fn act(place: &Workplace) -> Act {
+pub(super) fn act(place: &Workplace) -> Act {
     match place.duty {
         Duty::Sleeps => Act::Sleeps,
         Duty::Works | Duty::Comes => Act::Walks,
@@ -109,6 +109,8 @@ pub fn order(canvas: &mut Canvas, kind: Machine, light: u8) {
     };
     let (left, top) = match kind {
         Machine::OrderBox => (2., -6.),
+        // Выше — навес, звёзды и заказы.
+        Machine::Stall => (1., 1.),
         _ => (4., -11.),
     };
     let mut part = |[x, y, w, h]: [i8; 4], color| {
@@ -312,7 +314,7 @@ impl Pen<'_> {
     }
 
     /// Котик у места `i`, лапками в точке `at`. Там, где камень, вместо него дым.
-    fn worker(&mut self, world: &GameWorld, i: usize, at: Vec2, cat: Option<Worker>) {
+    pub(super) fn worker(&mut self, world: &GameWorld, i: usize, at: Vec2, cat: Option<Worker>) {
         let Some(cat) = cat else { return };
         if world.is_worker_inside(i) {
             worker::smoke(self.canvas, at, self.time);
@@ -466,69 +468,6 @@ impl Pen<'_> {
             (RED, [tip - 1, -2, 2, 2]),
             (Rgba::opaque(0xFFF4EA), [tip - 1, 0, 2, 1]),
         ]);
-    }
-
-    /// Прилавок. Навес и вывеска богаче с каждой звездой, `night` — фонарики горят ярче.
-    pub fn stall(&mut self, stars: u8, night: bool, icon: bool) {
-        const CLOTH: Rgba = Rgba::opaque(0xF4EAD8);
-        self.parts(&[
-            (OAK_D, [-7, -6, 1, 7]),
-            (OAK_D, [6, -6, 1, 7]),
-            (OAK_D, [-8, 1, 16, 7]),
-            (OAK, [-7, 2, 14, 5]),
-            (OAK_D, [-3, 2, 1, 5]),
-            (OAK_D, [1, 2, 1, 5]),
-            (OAK_D, [5, 2, 1, 5]),
-            (OAK_HI, [-8, 0, 16, 2]),
-            (APPLE, [-5, -2, 2, 2]),
-            (FISH, [-1, -2, 3, 2]),
-            (FISH_D, [2, -3, 1, 3]),
-            (GOLD, [4, -3, 2, 3]),
-            (CLOTH, [-8, -8, 16, 3]),
-            (CLOTH.darkened(0.18), [-8, -6, 16, 1]),
-        ]);
-        if stars >= 2 {
-            for x in [-8, -4, 0, 4] {
-                self.parts(&[(RED, [x, -8, 2, 3]), (RED.darkened(0.2), [x, -5, 2, 1])]);
-            }
-        }
-        if stars >= 5 {
-            self.part([-8, -8, 16, 1], GOLD);
-        }
-        if icon {
-            return;
-        }
-        if stars >= 3 {
-            self.parts(&[
-                (OAK_D, [-5, -14, 10, 6]),
-                (if stars >= 5 { GOLD } else { OAK_HI }, [-4, -13, 8, 4]),
-                (FISH, [-2, -12, 3, 2]),
-                (FISH_D, [1, -13, 1, 4]),
-            ]);
-        }
-        if stars >= 4 {
-            let glow = if night { 1.0 } else { 0.75 };
-            for (x, light) in [(-5, GOLD), (-1, Rgba::opaque(0xFF6A8A)), (3, FISH)] {
-                self.part([x, -5, 2, 2], light.alpha(glow));
-            }
-        }
-        let y = if stars >= 3 { -21 } else { -15 };
-        for k in 0..5 {
-            let color = if k < stars {
-                GOLD
-            } else {
-                Rgba::rgb(0.16, 0.13, 0.17).alpha(0.85)
-            };
-            let x = -14 + k as i8 * 6;
-            self.parts(&[
-                (color, [x + 2, y, 1, 1]),
-                (color, [x + 1, y + 1, 3, 1]),
-                (color, [x, y + 2, 5, 1]),
-                (color, [x + 1, y + 3, 3, 1]),
-                (color, [x + 1, y + 4, 1, 1]),
-                (color, [x + 3, y + 4, 1, 1]),
-            ]);
-        }
     }
 
     /// Площадка почтовой ракеты. `away` — ракета в пути.

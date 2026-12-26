@@ -180,8 +180,8 @@ fn some_places_do_not_suit() {
         world.build(Machine::Scoreboard, at(3, 2)),
         Err(Denial::Cramped)
     );
-    // За прилавком стоит котик, а котиков в ядре ещё нет.
-    hold(&mut world, Item::STALL, 1);
+    // Динамит взрывается, а взрывов в ядре ещё нет.
+    hold(&mut world, Item::DYNAMITE, 1);
     assert_eq!(world.build_held(at(8, 0)), Err(Denial::Unready));
     assert_eq!(world.bag.slots[0].count, 1);
 }

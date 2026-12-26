@@ -289,7 +289,7 @@ impl Scene {
     /// Касание, которое открыло окно, на этом кончается: иначе сундук открылся бы снова, едва
     /// его закроют.
     fn end_touch(&mut self) {
-        self.fingers.drop_all();
+        self.drop_fingers();
         self.tapped.1 = 0;
         self.window.steered = false;
     }

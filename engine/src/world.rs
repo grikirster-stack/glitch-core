@@ -14,6 +14,7 @@ mod chronicle;
 mod clock;
 mod cow;
 mod dawn;
+mod editor;
 pub mod explore;
 mod farm;
 pub mod fish;
@@ -94,7 +95,7 @@ use now::Focus;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
-use work::Crew;
+use work::{Crew, Household};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -261,6 +262,8 @@ pub struct GameWorld {
     pub blooms: i64,
     /// Работники, которые ждут места.
     pub crew: Crew,
+    /// Хозяйства: номер хозяина и что у него с прилавком и рыбками.
+    farms: Vec<(i64, Household)>,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -515,6 +518,7 @@ impl GameWorld {
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
+        world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
@@ -641,6 +645,7 @@ impl GameWorld {
             buildings,
             events: Vec::new(),
             crew: Crew::default(),
+            farms: Vec::new(),
             purse: Purse::default(),
             waters: Waters::default(),
             critters,
@@ -712,6 +717,10 @@ impl GameWorld {
     /// к нему, ходят тени и ниндзя, потом живёт мир. В Godot это тоже две половины кадра — физика
     /// и всё остальное.
     pub fn play(&mut self, input: Input) {
+        self.play_step(input, false);
+    }
+
+    fn play_step(&mut self, input: Input, editing: bool) {
         self.hush();
         self.said.clear();
         self.purse.earned = 0;
@@ -728,9 +737,11 @@ impl GameWorld {
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         let flying = self.stars.len();
         self.run_cabins();
-        self.walk(input);
+        if !editing {
+            self.walk(input);
+        }
         let (x, y) = cell_of(input.hands.at);
-        if self.hero.is_dead() {
+        if editing || self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
@@ -741,10 +752,15 @@ impl GameWorld {
         let Self {
             hero, bag, traits, ..
         } = self;
+        // Пока героя нет на карте, вещи теряют его из виду, как при входе в дом.
+        // Иначе уже притянутые улетят за ним за верхнюю границу.
+        let indoors = hero.indoors;
+        hero.indoors |= editing;
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
+        self.hero.indoors = indoors;
         self.hear_loot();
         self.move_foes(flying);
         self.live();

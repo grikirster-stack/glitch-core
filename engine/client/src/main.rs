@@ -69,6 +69,13 @@ impl Client {
         if vk == SHIFT {
             self.app.key(Action::Shift, down);
         }
+        if vk == 0x11 {
+            self.app.key(Action::Control, down);
+        }
+        // Редактор читает WASD и стрелки напрямую, даже если котик ходит другими клавишами.
+        if self.app.editor_key(vk, down) {
+            return;
+        }
         let Some(usual) = self.app.logical(vk) else {
             return;
         };
@@ -90,6 +97,7 @@ impl Client {
             b' ' => Action::Jump,
             b'E' => Action::Use,
             b'T' => Action::WorkshopClock,
+            b'C' => Action::Editor,
             b'X' => Action::Take,
             b'I' | b'\t' => Action::Bag,
             b'K' => Action::Skills,

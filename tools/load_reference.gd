@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod", "Guard", "Stall"]
 
 var _world: Node
 var _game: Node
@@ -147,6 +147,7 @@ func _run() -> void:
 		case["beds"] = _beds()
 		case["ripe"] = _ripen()
 		case["save"] = var_to_bytes(_save.gather())
+		_share_dice()
 		case["life"] = _relive()
 		case["lit"] = _lit()
 		case["lived"] = var_to_bytes(_save.gather())
@@ -179,10 +180,18 @@ func _open(file: PackedByteArray) -> bool:
 		for cat in get_nodes_in_group("village_cat"):
 			if cat.is_queued_for_deletion():
 				cat.remove_from_group("village_cat")   # в игре житель прошлого мира плитку уже не нажмёт
+		_share_dice()
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
 	return false
+
+
+## Кто придёт к прилавку после загрузки, в игре решает случай этого запуска. Здесь он с ядром один.
+func _share_dice() -> void:
+	for m: Node2D in _world.machines.values():
+		if m.kind == "Stall":
+			m._rng.seed = _bits(m._next_t).to_int()
 
 
 ## Ниндзя прошлого мира и всё, что о них помнит игра: она решает раз за ночь, придёт ли отряд.
@@ -294,6 +303,7 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_world.generate(seed_value)
 	_game.voyage.reset()
 	_world.village_force = -1
+	_game.farm = {}
 	# В каждом втором мире вот-вот рассветёт: взойдут деревья, вернётся руда.
 	_game.time_of_day = [_rng.randf(), _rng.randf_range(0.036, 0.0395)][_rng.randi_range(0, 1)]
 	_game.day_number = _rng.randi_range(1, 90)
@@ -739,6 +749,8 @@ func _tune(m: Node) -> void:
 			_hire_someone(m)
 		"OrderBox":
 			_write_orders(m)
+		"Stall":
+			_open_shop(m)
 		"Pail":
 			m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
 			m.owner_nick = NICKS[_rng.randi_range(0, 2)]
@@ -793,6 +805,61 @@ func _write_orders(m: Node) -> void:
 	m.carrier.follow_box()
 	if _rng.randi_range(0, 1) == 0:
 		_employ(m.carrier)
+
+
+## Прилавок посреди дня: в очереди покупатели, за стойкой кто-то есть, а хозяин помнит, что продал.
+func _open_shop(m: Node) -> void:
+	m.owner_uid = [-1, 0, 0, 77][_rng.randi_range(0, 3)]
+	m.owner_nick = NICKS[_rng.randi_range(0, 2)]
+	m.side = [-1, 1][_rng.randi_range(0, 1)]
+	m._next_t = _rng.randf_range(0.0, 8.0)
+	for i in _rng.randi_range(0, 3):
+		var order := _ware(5)
+		var full := _rng.randf_range(4.0, 90.0)
+		m.queue.append({"st": _rng.randi_range(1, 5), "who": i * 5 + _rng.randi_range(0, 4), "id": order[0], "n": order[1],
+				"price": order[2], "left": _rng.randf_range(0.0, full), "full": full, "t": _rng.randf_range(0.0, 1.8),
+				"pay": _rng.randi_range(0, 9), "x": -1.0, "solo": _rng.randi_range(0, 1) == 0})
+	m.seller.follow_stall()
+	if _rng.randi_range(0, 1) == 0:
+		_employ(m.seller)
+	if m.owner_uid >= 0 and not _game.farm.has(m.owner_uid):
+		_game.farm[m.owner_uid] = _household(m.cell)
+
+
+## Что продают в этом краю при стольких звёздах: предмет, сколько и почём.
+func _ware(stars: int) -> Array:
+	var goods: Array = load("res://scripts/world/farm.gd").goods(_world.biome, stars)
+	return goods[_rng.randi_range(0, goods.size() - 1)]
+
+
+## Хозяйство, у которого за плечами не одна смена.
+func _household(cell: Vector2i) -> Dictionary:
+	var farm: GDScript = load("res://scripts/world/farm.gd")
+	var st: Dictionary = farm.fresh()
+	var day: int = _game.day_number
+	st["hearts"] = _rng.randi_range(0, 40)
+	st["streak"] = _rng.randi_range(0, 8)
+	st["half"] = _rng.randi_range(0, 1)
+	st["day"] = day - [0, 0, 1][_rng.randi_range(0, 2)]
+	st["plan"] = farm.make_plan(_rng.randi(), farm.stars(st["hearts"]), _world.biome)
+	st["came"] = _rng.randi_range(0, st["plan"].size())
+	st["left"] = _rng.randi_range(0, 5)
+	if _rng.randi_range(0, 1) == 0:
+		st["next"] = farm.make_plan(_rng.randi(), farm.stars(st["hearts"]), _world.biome)
+		st["next_day"] = st["day"] + 1
+	st["sold"] = _rng.randi_range(0, 9)
+	st["cell"] = [cell, Vector2i(-1, -1)][_rng.randi_range(0, 1)]
+	for i in _rng.randi_range(0, 4):
+		var order := _ware(5)
+		st["goods"][order[0]] = _rng.randi_range(1, 40)
+		st["gone"].append([order[0], _rng.randi_range(1, 20), _rng.randi_range(1, 6), _rng.randi_range(1, 3)])
+	st["best"] = _rng.randi_range(0, 30)
+	st["led"]["day"] = day - _rng.randi_range(0, 2)
+	for page: String in ["now", "was"]:
+		for k in st["led"][page].size():
+			st["led"][page][k] = _rng.randi_range(0, 9)
+		st["led"]["raid_" + page] = [0, 0, 4][_rng.randi_range(0, 2)]
+	return st
 
 
 func _employ(m: Node) -> void:
@@ -1125,6 +1192,8 @@ func _frame() -> void:
 			m._process(FRAME)
 		if m.kind == "OrderBox":
 			m.carrier._process(FRAME)
+		elif m.kind == "Stall":
+			m.seller._process(FRAME)
 	if _game.voyage.rocket != null:
 		_game.voyage.rocket._process(FRAME)
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
@@ -1391,6 +1460,8 @@ func _work(m: Node) -> String:
 			return _workplace(m)
 		"OrderBox":
 			return _workplace(m.carrier)
+		"Stall":
+			return _workplace(m.seller)
 		"Pail":
 			return "%d %d %d, %d «%s», %d %d %d" % [m.fish, m.mail_fish, m.level, m.owner_uid, m.owner_nick, m.robbed, m.robbed_day,
 					m._lock_day]
@@ -1401,7 +1472,7 @@ func _workplace(m: Node) -> String:
 	return "%d «%s», %d %d, %s; %s" % [m.owner_uid, m.owner_nick, m.worker, m.skill, " ".join(_shift(m).map(_bits)), _details(m)]
 
 
-## Своё у верстака, пенька, ящика заказа, удочки и поста, как `Workplace::details` ядра.
+## Своё у верстака, пенька, ящика заказа, удочки, поста и прилавка, как `Workplace::details` ядра.
 func _details(m: Node) -> Array[int]:
 	var out: Array[int] = []
 	match m.kind:
@@ -1422,6 +1493,24 @@ func _details(m: Node) -> Array[int]:
 			out.append_array([m.cast, m.water.x, m.water.y, m.fish_n, m.fish_cap, int(m.fed), m._carry])
 		"Guard":
 			out.append_array([int(m._side < 0), _bits(m._ring_t).to_int(), int(m._rang), int(not m._light.is_empty())])
+		"Seller":
+			out = _trade(m.stall)
+	return out
+
+
+## Прилавок в числах, как `Stall::numbers` ядра.
+func _trade(stall: Node) -> Array[int]:
+	var out: Array[int] = [stall.why, stall.side, stall.hearts, stall.streak, int(stall.has_chest), int(stall.remote),
+			int(stall.owner_away), int(stall.waits_owner)]
+	for value: float in [stall._next_t, stall._slow_t, stall._serve_t]:
+		out.append(_bits(value).to_int())
+	out.append_array([stall._rng.state, stall.seller._serving.get("who", -1)])
+	for c: Dictionary in stall.queue:
+		out.append_array([c["st"], c["who"], c["id"], c["n"], c["price"]])
+		for field: String in ["left", "full", "t"]:
+			out.append(_bits(c[field]).to_int())
+		out.append_array([c["pay"], _bits(c["x"]).to_int(), int(c["solo"]), int(c.get("goods", true))])
+	out.append_array(stall.forecast)
 	return out
 
 
@@ -1434,7 +1523,7 @@ func _burden(m: Node) -> Array:
 	match m.kind:
 		"Bench":
 			return [0, 0, m.sample]
-		"Rod", "Guard":
+		"Rod", "Guard", "Seller":
 			return [0, 0, 0]
 		"Lumber":
 			return [m._carry[0][0], m._carry[0][1], 0] if not m._carry.is_empty() else [0, 0, 0]
@@ -1492,6 +1581,8 @@ func _state(m: Node) -> PackedInt64Array:
 			return [m.light_cmd, m._light_now]
 		"OrderBox":
 			return [m.carrier.light_cmd, m.carrier._light_now]
+		"Stall":
+			return [m.seller.light_cmd, m.seller._light_now]
 		"Pail":
 			return [m.locked, m._lock_now]
 	return []

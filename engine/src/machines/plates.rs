@@ -24,7 +24,7 @@ const BODY: Rect = Rect::new(-8., -8., 16., 16.);
 /// Чужая табличка мешает сильнее, чем постройка: ляжешь на неё — не прочесть ни ту, ни другую.
 const PLATE_WEIGHT: u32 = 16;
 
-const PLATE: Rgba = Rgba {
+pub(super) const PLATE: Rgba = Rgba {
     r: 0.13,
     g: 0.10,
     b: 0.13,
@@ -37,8 +37,14 @@ const FILLED: Rgba = Rgba::opaque(0x7BE08A);
 /// Знаки в точках: цифра `3 × 5` и просвет, каждая точка — две точки мира.
 const GLYPH: f32 = 4.;
 const DOT: f32 = 2.;
-const SLASH: [u8; 5] = [1, 1, 2, 4, 4];
-const BANG: [u8; 5] = [2, 2, 2, 0, 2];
+/// Знаки, кроме цифр.
+const SIGNS: [(char, [u8; 5]); 5] = [
+    ('/', [1, 1, 2, 4, 4]),
+    ('!', [2, 2, 2, 0, 2]),
+    ('+', [0, 2, 7, 2, 0]),
+    ('×', [0, 5, 2, 5, 0]),
+    (',', [0, 0, 0, 2, 4]),
+];
 
 /// Что на табличке, кроме значка вещи.
 #[derive(Clone, Debug, PartialEq)]
@@ -149,7 +155,7 @@ pub fn stock(canvas: &mut Canvas, at: Vec2, fish: i32, cap: i32) {
     const TAIL: Rgba = Rgba::opaque(0x4E8FC0);
     const SCARCE: Rgba = Rgba::rgb(1.0, 0.97, 0.86);
     let count = format!("{fish}/{cap}");
-    let wide = (count.len() as f32 * GLYPH - 1.) * DOT;
+    let wide = width(&count);
     let left = round(at.x() - f64::from(wide + 11.) * 0.5) as f32;
     let top = round(at.y()) as f32;
     let mut part = |x, y, w, h, color| canvas.rect(Rect::new(left + x, top + y, w, h), color);
@@ -167,13 +173,19 @@ pub(super) fn alarm(canvas: &mut Canvas, (left, top): (f32, f32)) {
     write(canvas, (left + 2., top + 2.), "!", COUNT);
 }
 
-/// Счёт пиксельными цифрами (`PixelCanvas.draw_glyphs`).
-fn write(canvas: &mut Canvas, (left, top): (f32, f32), count: &str, color: Rgba) {
-    for (n, sign) in count.bytes().enumerate() {
-        let rows = match sign {
-            b'0'..=b'9' => &DIGITS[usize::from(sign - b'0')],
-            b'!' => &BANG,
-            _ => &SLASH,
+/// Ширина строки пиксельных цифр (`PixelCanvas.glyphs_width`).
+pub(super) fn width(words: &str) -> f32 {
+    (words.chars().count() as f32 * GLYPH - 1.) * DOT
+}
+
+/// Строка пиксельными цифрами (`PixelCanvas.draw_glyphs`).
+pub(super) fn write(canvas: &mut Canvas, (left, top): (f32, f32), words: &str, color: Rgba) {
+    for (n, sign) in words.chars().enumerate() {
+        let known = SIGNS.iter().find(|(known, _)| *known == sign);
+        let rows = match (sign.to_digit(10), known) {
+            (Some(digit), _) => &DIGITS[digit as usize],
+            (None, Some((_, rows))) => rows,
+            _ => continue,
         };
         let left = left + n as f32 * GLYPH * DOT;
         for (y, row) in rows.iter().enumerate() {

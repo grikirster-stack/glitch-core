@@ -3,7 +3,8 @@ extends ScenarioBase
 ##  * цветок раскрылся — «Сорви лепестки» у цветка; сорвал — «Отнеси лепесток к озеру» у воды;
 ##  * лепесток в сундуке у дома — «Возьми из сундука»;
 ##  * зовёт и того, кто на стук не ответил; пока растёт росток, о лапе молчит;
-##  * свой счёт зовов: на пролог сегодня уже звали и все его зовы вышли — к лапе всё равно зовут;
+##  * свой счёт зовов: на пролог сегодня уже звали и все его зовы вышли — к лапе всё равно зовут; вышли
+##    зовы к лапе — назавтра карточка ведёт дальше по истории, к колокольчику;
 ##  * дал первое имя — карточка больше не зовёт;
 ##  * озера нет — тоже молчит;
 ##  * другой край, где есть озеро, — зовёт и там, хотя двора и колокольчика нет.
@@ -70,6 +71,7 @@ func run() -> void:
 	FarmGoal._early = IDs.I.NONE
 	FarmGoal._early_from = -1.0
 	ok("второй раз за день — нет", _called() != Knock.PAW_TITLE)
+	await _paw_can_wait()
 	FarmGoal.reset()
 	# Росток уже есть у берега: дал первое имя — и карточка замолчала.
 	player.inv.add(petal, 1)
@@ -90,6 +92,28 @@ func run() -> void:
 	Knock.staged = false
 	Game.reset_run()
 	finish()
+
+
+## Стучат, а лепестки у котика ждут: пять раз звали к лапе — он не пошёл. Раньше она заслоняла собой всё
+## остальное, и к колокольчику карточка не звала до следующей загрузки мира.
+func _paw_can_wait() -> void:
+	Game.knock.state = Knock.St.CALLED
+	FarmGoal.reset()
+	FarmGoal._knock_calls[Knock.PAW_TITLE] = FarmGoal.KNOCK_TIMES - 1
+	var last: String = _called()
+	await wait(0.4)   # HUD спрашивает карточку сам — посреди зова она не меняется
+	var still: String = String(FarmGoal.early(player).get("title", ""))
+	FarmGoal._early = IDs.I.NONE
+	FarmGoal._early_from = -1.0
+	var same_day: String = _called()
+	Game.day_number += 1
+	FarmGoal._early = IDs.I.NONE
+	FarmGoal._early_from = -1.0
+	var next_day: String = _called()
+	ok("к лапе пять раз не пошёл — назавтра карточка зовёт к колокольчику", last == Knock.PAW_TITLE
+			and still == Knock.PAW_TITLE and same_day not in [Knock.PAW_TITLE, Knock.TITLE] and next_day == Knock.TITLE,
+			"%s, %s / %s / %s" % [last, still, same_day, next_day])
+	Game.knock.state = Knock.St.QUIET
 
 
 ## Заголовок карточки, которую позовёт early через минуту дня.
