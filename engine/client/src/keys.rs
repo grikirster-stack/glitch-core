@@ -30,21 +30,26 @@ fn button(key: &str) -> Option<&'static str> {
     })
 }
 
+/// Как подписана клавиша, которую можно занять.
+pub(crate) fn name(key: u8) -> &'static str {
+    const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    match key {
+        SHIFT => "Shift",
+        b'A'..=b'Z' => &LETTERS[usize::from(key - b'A')..][..1],
+        _ => "Пробел",
+    }
+}
+
 /// Клавиша, на которой действие теперь. `None` — его не двигали.
 fn moved(key: &str, keys: &Keymap) -> Option<&'static str> {
-    const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let usual = match (key, key.as_bytes()) {
         ("пробел" | "Пробел", _) => b' ',
+        ("Shift", _) => SHIFT,
         (_, &[letter @ b'A'..=b'Z']) => letter,
         _ => return None,
     };
     let now = keys.physical(usual);
-    let name = match now {
-        SHIFT => "Shift",
-        b'A'..=b'Z' => &LETTERS[usize::from(now - b'A')..][..1],
-        _ => "Пробел",
-    };
-    (now != usual).then_some(name)
+    (now != usual).then(|| name(now))
 }
 
 impl Labels {

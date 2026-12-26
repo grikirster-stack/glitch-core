@@ -1,7 +1,7 @@
 //! Окно без мыши: крестовина и стрелки ведут рамку туда, куда нажали, а кнопки щёлкают по тому, на
 //! чём она стоит (`InventoryPanel._focus_step`). Рамка — это мышь, которая прыгает по серединам, и
 //! подсказка со стопкой из лапы идут за ней сами.
-use super::{Area, Scene, Slot, Spot};
+use super::{Area, Scene, Slot, Spot, Wish};
 
 impl Area {
     pub(super) fn middle(self) -> (i32, i32) {
@@ -50,7 +50,7 @@ pub(super) fn nearest<T>(
 impl Scene {
     /// Ведут ли сейчас окно рамкой, а не мышью.
     pub fn is_steered(&self) -> bool {
-        self.window.steered
+        self.window.steered && self.has_window()
     }
 
     /// Мышь сдвинули: рамка гаснет.
@@ -76,15 +76,16 @@ impl Scene {
         self.window.steered = true;
     }
 
-    /// Рамка на шаг в сторону `way`. Ответ — точка кадра, где она теперь.
-    pub fn steer(&mut self, way: (i32, i32)) -> (i32, i32) {
+    /// Рамка на шаг в сторону `way`.
+    pub fn steer(&mut self, way: (i32, i32)) {
+        if self.is_paused() {
+            return self.steer_pause(way);
+        }
         if self.sample.is_some() {
-            self.steer_sample(way);
-            return self.pointer;
+            return self.steer_sample(way);
         }
         if self.board.is_some() {
-            self.steer_board(way);
-            return self.pointer;
+            return self.steer_board(way);
         }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
@@ -112,7 +113,6 @@ impl Scene {
                 self.open_section(section);
             }
         }
-        self.pointer
     }
 
     /// Первое нажатие: влево — к ячейкам, иначе — к верхней строке рецептов.
@@ -145,13 +145,15 @@ impl Scene {
 
     /// Щёлкнуть то, на чём рамка: `second` — как правой кнопкой, `quick` — как с Shift. Рамки ещё
     /// нет — сначала она встанет на рецепт.
-    pub fn press_steered(&mut self, second: bool, quick: bool) {
+    pub fn press_steered(&mut self, second: bool, quick: bool) -> Option<Wish> {
         if !self.window.steered {
             self.steer((0, 1));
         } else if !quick || self.world.hand.is_empty() {
-            self.press_window(self.pointer, second, quick);
+            let wish = self.press_window(self.pointer, second, quick);
             self.release_window();
+            return wish;
         }
+        None
     }
 
     /// Стоит ли рамка на ячейке: там у геймпада X и Y значат своё.
@@ -182,6 +184,57 @@ impl Scene {
             Some(Spot::Section(_)) => self.point_to(area),
             None => self.point_to(self.plan().line(0)),
             Some(_) => (),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        scene::tests::terrace,
+        screen::{Device, Screen},
+    };
+    use mur_glitch_core::{body::cell_of, catalog::Machine, worldgen::Cell};
+
+    #[test]
+    fn the_frame_reaches_every_place_of_every_window() {
+        let phone = Screen {
+            size: (2400, 1080),
+            dpi: 420,
+            ..Screen::default()
+        };
+        for (screen, device) in [(Screen::default(), Device::Keys), (phone, Device::Touch)] {
+            for kind in [None, Some(Machine::Chest), Some(Machine::OrderBox)] {
+                let mut scene = terrace();
+                scene.fit(screen.frame(), device);
+                let (x, y) = cell_of(scene.world.hero.position);
+                let cell = Cell { x: x + 1, y };
+                let chest = kind.map(|kind| {
+                    scene.world.build(kind, cell).unwrap();
+                    cell
+                });
+                scene.open_window(chest);
+                scene.steer((0, 1));
+                let places = scene.spots();
+                let mut seen = vec![scene.spot().unwrap()];
+                let mut i = 0;
+                while i < seen.len() {
+                    let from = places.iter().find(|(spot, _)| *spot == seen[i]);
+                    let from = from.unwrap().1;
+                    for way in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+                        scene.point_to(from);
+                        scene.steer(way);
+                        let to = scene.spot().unwrap();
+                        if !seen.contains(&to) {
+                            seen.push(to);
+                        }
+                    }
+                    i += 1;
+                }
+                let lost = places.iter().filter(|(spot, _)| !seen.contains(spot));
+                let lost: Vec<_> = lost.collect();
+                assert!(lost.is_empty(), "{kind:?} {device:?}: {lost:?}");
+            }
         }
     }
 }

@@ -281,6 +281,9 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 let r = client_size(msg.window);
                 draw(client, (r.right, r.bottom));
                 InvalidateRect(msg.window, null_mut(), 0);
+                if client.app.asks_quit() {
+                    PostMessageW(window, WM_CLOSE, 0, 0);
+                }
             }
             WM_KEYDOWN | WM_KEYUP => {
                 let down = msg.id == WM_KEYDOWN;

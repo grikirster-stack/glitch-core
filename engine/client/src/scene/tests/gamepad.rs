@@ -100,7 +100,7 @@ fn sticks_and_buttons_lead_the_cat() {
     assert!(start - player.hero().x > walked * 1.2);
     player.hold(Gamepad::default(), 1.);
 
-    // B — импульс, LB и RB перебирают быстрый ряд, Start уводит к мирам.
+    // B — импульс, LB и RB перебирают быстрый ряд, Start ставит паузу.
     player.press(Button::B);
     assert!(player.scene().world.charge() < 0.2);
     player.press(Button::RightShoulder);
@@ -109,7 +109,7 @@ fn sticks_and_buttons_lead_the_cat() {
     player.press(Button::LeftShoulder);
     assert_eq!(player.scene().world.bag.selected, 9);
     player.press(Button::Start);
-    assert!(player.app.scene.is_none());
+    assert!(player.scene().is_paused());
 }
 
 #[test]
@@ -315,7 +315,9 @@ fn arrows_and_enter_do_the_same_without_a_gamepad() {
 fn the_storage_board_listens_to_the_frame_too() {
     let mut player = Player::start("board");
     let cell = player.beside(2);
+    let store = player.beside(4);
     player.scene().world.build(Machine::Storage, cell).unwrap();
+    player.scene().world.build(Machine::Chest, store).unwrap();
     player.scene().world.voyage.visited = Biome::ALL.to_vec();
     let look = aim([0.45, 0.], [0., 0.]);
     player.hold(look, 0.1);
@@ -336,6 +338,17 @@ fn the_storage_board_listens_to_the_frame_too() {
     player.press(Button::Right);
     player.press(Button::A);
     assert_eq!(player.scene().world.destination(), first);
+    // Влево от стрелок — ценники: первое нажатие спрашивает, второе покупает.
+    player.scene().world.purse.fish = Some(500);
+    player.press(Button::Left);
+    player.press(Button::Left);
+    player.press(Button::A);
+    assert_eq!(player.scene().world.purse.fish, Some(500));
+    player.press(Button::A);
+    assert!(player.scene().world.purse.fish < Some(500));
+    for _ in 0..3 {
+        player.press(Button::Right);
+    }
     player.press(Button::Up);
     player.press(Button::A);
     assert!(!player.scene().has_window(), "крестик");
