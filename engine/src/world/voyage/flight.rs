@@ -227,6 +227,7 @@ impl GameWorld {
         self.sower = core::mem::take(&mut old.sower);
         self.book = old.book;
         self.crew.remember(&old.crew);
+        self.waters.keep_pace(&old.waters);
         self.team = Known {
             blueprints: old.team.blueprints,
             cure: old.team.cure,
