@@ -1,13 +1,15 @@
 //! Растения в лапах и рассвет. Полная сверка с Godot — examples/verify_play.rs и verify_load.rs.
 use mur_glitch_core::{
-    catalog::{Item, Tile},
+    catalog::{Item, Machine, Tile},
     dna,
     inventory::Stack,
     math::Vec2,
     paws::Hands,
     skills::Skills,
     terrain::Biome,
-    world::{Barren, Denial, GameWorld, Input, Picked, Player, Reply, Sower, Stage, Tended, STEP},
+    world::{
+        Barren, Deed, Denial, GameWorld, Input, Picked, Player, Reply, Sower, Stage, Tended, STEP,
+    },
     worldgen::{Cell, PlantKind},
 };
 
@@ -162,6 +164,24 @@ fn seed_is_refused_where_it_would_not_grow() {
         y: village.y - 1,
     };
     assert_eq!(world.can_sow(PlantKind::Bush, pool), Err(Barren::Fountain));
+}
+
+#[test]
+fn e_shakes_the_tree_before_taking_a_building_apart() {
+    let mut world = island(Biome::Meadow);
+    sow(&mut world, Item::SEED_APPLE, BED);
+    let corner = Cell {
+        x: BED.x + 2,
+        ..BED
+    };
+    world.build(Machine::Collector, corner).unwrap();
+    // Пустая лапа разбирает коллектор, но дерево рядом важнее.
+    world.bag.slots[world.bag.selected] = Stack::EMPTY;
+    let away = Cell { x: 5, y: 5 };
+    let deed = |world: &GameWorld| world.target(away).map(|target| target.deed);
+    assert_eq!(deed(&world), Some(Deed::Pick));
+    world.fell(world.plants.len() - 1).unwrap();
+    assert_eq!(deed(&world), Some(Deed::Dismantle));
 }
 
 #[test]

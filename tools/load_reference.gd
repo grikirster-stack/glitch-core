@@ -102,7 +102,7 @@ func _run() -> void:
 		cases.append(case)
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])
-	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh(), "kinds": _kinds()})
+	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh(), "kinds": _kinds(), "dawns": _dawns()})
 
 
 ## Открыть файл, как это делает игра: навыки котик получает из профиля до загрузки.
@@ -116,6 +116,8 @@ func _open(file: PackedByteArray) -> bool:
 	_world.world_seed = -1
 	_game.squirrel_fed = {}
 	if _save.apply(data):
+		for cat in get_nodes_in_group("village_cat"):
+			cat.remove_from_group("village_cat")   # жителей в ядре ещё нет, а плитку они нажимают
 		return true
 	printerr("Игра не открыла свой файл: ", _save.last_error)
 	quit(1)
@@ -159,6 +161,36 @@ func _fresh() -> Array:
 		_save.title = ""
 		files.append(_save.encode(_save.gather()))
 	return files
+
+
+## Шесть рассветов подряд в каждом краю: лес и колоски поредели, руду выкопали.
+func _dawns() -> Array:
+	var cases: Array = []
+	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
+	for i in biomes.size():
+		_rng.seed = 900 + i
+		_save._clear_world_nodes()
+		_world.biome = biomes[i]
+		_world.generate(SEEDS[i % SEEDS.size()])
+		_game.day_number = _rng.randi_range(1, 90)
+		_game.game_time = _rng.randf_range(0.0, 40000.0)
+		_mine()
+		_thin_plants()
+		var file: PackedByteArray = _save.encode(_save.gather())
+		if not _open(file):
+			return []
+		_world._lava_timer = 0.0
+		_world.lava_ticks = 0
+		var days: Array = []
+		for day in 6:
+			var x: int = _rng.randi_range(4, _world.W - 5)
+			_hero.global_position = _world.cell_to_world(Vector2i(x, _world.surface[x] - 1))
+			_game.time_of_day = 0.0399
+			for frame in 160:
+				_frame()
+			days.append({"hero": _hero.global_position, "tiles": _world.tiles.duplicate(), "plants": _all_plants()})
+		cases.append({"file": file, "skills": Skills.pack(_hero.skills), "days": days})
+	return cases
 
 
 # ------------------------------------------------------------------ ЖИЗНЬ МИРА
@@ -268,12 +300,12 @@ func _terrain() -> void:
 	_world.explored = seen
 
 
-## Часть руды выкопали, а одну выбрали почти всю.
+## Часть руды выкопали, а одну выбрали всю.
 func _mine() -> void:
 	var rare: int = ORES[_rng.randi_range(0, ORES.size() - 1)]
 	for i in _world.tiles.size():
 		var id: int = _world.tiles[i]
-		if ORES.has(id) and _rng.randf() < (0.97 if id == rare else 0.2):
+		if ORES.has(id) and (id == rare or _rng.randf() < 0.2):
 			_world.set_tile(i % _world.W, i / _world.W, IDs.T.STONE if _rng.randf() < 0.7 else IDs.T.AIR)
 
 
@@ -394,9 +426,18 @@ func _tune(m: Node) -> void:
 			m.value = _rng.randi_range(0, m.base() - 1)
 
 
-func _plants() -> void:
+## Часть растений срубили, а колосков осталось от двух до пяти: рассвет вернёт кустик, только
+## когда их меньше четырёх.
+func _thin_plants() -> void:
+	var ears: int = _rng.randi_range(2, 5)
 	for p in _world.plants:
-		p.alive = _rng.randf() > 0.1
+		p.alive = _rng.randf() > 0.1 and (p.kind != "wheat" or ears > 0)
+		ears -= int(p.kind == "wheat")
+
+
+func _plants() -> void:
+	_thin_plants()
+	for p in _world.plants:
 		if p.kind == "cow" and _rng.randf() < 0.5:
 			p.set_cow_landing(_aloft(), false)
 	for i in 12:
@@ -504,7 +545,7 @@ func _beds() -> PackedInt32Array:
 func _ripen() -> PackedFloat32Array:
 	for i in _world.plants.size():
 		_game._flora_t[i] = _world.plants[i].info(_world.plants[i].kind)["regrow"] - _rng.randf_range(0.0, 12.0)
-	return _game._flora_t
+	return _game._flora_t.duplicate()
 
 
 ## Виды растений по порядку `Plant.KINDS`: что дают, сколько растут и как себя ведут.
@@ -666,7 +707,7 @@ func _tend() -> Array:
 	var before: Array = _save._item_nodes()
 	var number: int = _rng.randi_range(0, _world.plants.size() - 1)
 	var action: Array = []
-	match _rng.randi_range(0, 3):
+	match _rng.randi_range(0, 4):
 		0:
 			_game.chop_plant(_hero, number)
 			action = ["fell", number]
@@ -683,11 +724,27 @@ func _tend() -> Array:
 			if _game.plant_seed(_hero, item, c, dna) == "":
 				_hero._spend_hand()
 			action = ["sow", item, dna, c]
+		4:
+			# Под коровкой роют яму или заливают её луг.
+			var cows: Array = _world.plants.filter(func(p: Node2D) -> bool: return p.kind == "cow" and p.alive)
+			if not cows.is_empty():
+				var c: Vector2i = _world.world_to_cell(cows[_rng.randi_range(0, cows.size() - 1)].global_position)
+				var depth: int = _rng.randi_range(-4, 5)
+				_moat(c, depth)
+				action = ["moat", c, depth]
 	var tosses := PackedFloat64Array()
 	for e: Node2D in _save._item_nodes():
 		if not before.has(e):
 			tosses.append_array([e.vel.x, e.vel.y, e.count])
 	return action + [tosses]
+
+
+## Вынуть под клеткой c столько рядов в пять клеток шириной, а меньше нуля — налить столько над ней.
+func _moat(c: Vector2i, depth: int) -> void:
+	for y in range(c.y + mini(depth, 0), c.y + maxi(depth, 0)):
+		for x in range(c.x - 2, c.x + 3):
+			if _world.in_bounds(x, y) and _world.get_tile(x, y) != IDs.T.BEDROCK:
+				_world.set_tile(x, y, IDs.T.WATER if depth < 0 else IDs.T.AIR)
 
 
 # ------------------------------------------------------------------ ЧТО ВЫШЛО

@@ -6,7 +6,7 @@ use look::{
     cell, compare, compare_save, describe, differ, player, relive, settle, sower, trace, tree,
 };
 use mur_glitch_core::{
-    catalog::Item,
+    catalog::{Item, Tile},
     godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
@@ -28,6 +28,8 @@ fn main() {
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let cases = dump.list("worlds");
     let mut failures = fresh(dump.list("fresh")) + breeds(dump.list("kinds"));
+    let grown = dawns(dump.list("dawns"));
+    failures += grown.0;
     let (mut opened, mut lived) = (Duration::ZERO, Duration::ZERO);
     let (mut buildings, mut steps) = (0, 0);
     for (number, case) in cases.iter().enumerate() {
@@ -87,6 +89,49 @@ fn main() {
         "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
         lived / steps
     );
+    println!(
+        "Рассветы вернули столько же: всходов {}, руды {}",
+        grown.1, grown.2
+    );
+}
+
+/// Рассветы подряд, `_dawns` в инструменте. Расхождений, всходов и клеток руды.
+fn dawns(cases: &[Variant]) -> (usize, usize, usize) {
+    let ores = [
+        Tile::COAL_ORE,
+        Tile::COPPER_ORE,
+        Tile::IRON_ORE,
+        Tile::CRYSTAL_ORE,
+        Tile::SULFUR_ORE,
+    ];
+    let ore = |world: &GameWorld| {
+        let tiles = world.cells.tiles().iter();
+        tiles.filter(|&&tile| ores.contains(&Tile(tile))).count()
+    };
+    let (mut failures, mut sprouts, mut veins) = (0, 0, 0);
+    for case in cases {
+        let file = case.get("file").and_then(Variant::as_bytes).unwrap();
+        let save = LegacySave::read(file).expect("файл читается");
+        let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+        let (plants, rich) = (world.plants.len(), ore(&world));
+        for (day, expected) in case.list("days").iter().enumerate() {
+            let Some(&Variant::Vector2([x, y])) = expected.get("hero") else {
+                panic!("места героя нет");
+            };
+            world.hero.position = Vec2 { x, y };
+            world.clock.time = 0.0399;
+            for _ in 0..160 {
+                world.step();
+            }
+            let mut parts = relive(&world);
+            parts.retain(|(part, _)| matches!(*part, "tiles" | "plants"));
+            let when = format!("{}, рассвет {}", world.land.biome.id(), day + 1);
+            failures += compare(&when, expected, parts);
+        }
+        sprouts += world.plants.len() - plants;
+        veins += ore(&world) - rich;
+    }
+    (failures, sprouts, veins)
 }
 
 /// Числа видов растений, `_kinds` в инструменте.
@@ -218,7 +263,7 @@ fn act(world: &mut GameWorld, action: &[Variant]) {
                 *slot = Stack::new(Item(item as u16), count as u32);
             }
         }
-        "fell" | "pick" | "sow" => tend(world, name, action),
+        "fell" | "pick" | "sow" | "moat" => tend(world, name, action),
         _ => panic!("неизвестное действие {name}"),
     }
 }
@@ -226,6 +271,10 @@ fn act(world: &mut GameWorld, action: &[Variant]) {
 /// Котик у растений, `_tend` в инструменте.
 fn tend(world: &mut GameWorld, name: &str, action: &[Variant]) {
     let number = |i: usize| action[i].as_int().unwrap();
+    let place = |i: usize| match action[i] {
+        Variant::Vector2i([x, y]) => Cell { x, y },
+        ref other => panic!("не клетка, а {other:?}"),
+    };
     let lying = world.drops.list.len();
     let held = world.bag.selected;
     match name {
@@ -236,12 +285,21 @@ fn tend(world: &mut GameWorld, name: &str, action: &[Variant]) {
             world.bag.slots[held] = Stack::new(Item(number(2) as u16), 2);
             world.pick_plant(number(1) as usize);
         }
-        _ => {
+        "sow" => {
             world.bag.slots[held] = Stack::with_dna(Item(number(1) as u16), 2, number(2));
-            let Variant::Vector2i([x, y]) = action[3] else {
-                panic!("клетка посадки {:?}", action[3]);
-            };
-            let _ = world.sow_held(Cell { x, y });
+            let _ = world.sow_held(place(3));
+        }
+        // Яма под коровкой, а меньше нуля — вода вокруг неё.
+        _ => {
+            let (Cell { x, y }, depth) = (place(1), number(2) as i32);
+            for y in y + depth.min(0)..y + depth.max(0) {
+                for x in x - 2..=x + 2 {
+                    let water = if depth < 0 { Tile::WATER } else { Tile::AIR };
+                    if world.cells.tile(x, y) != Tile::BEDROCK.0 && x >= 0 && y >= 0 {
+                        world.set_tile(x, y, water.0);
+                    }
+                }
+            }
         }
     }
     let Some(Variant::PackedFloat64Array(tosses)) = action.last() else {
