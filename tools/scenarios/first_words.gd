@@ -89,7 +89,14 @@ func run() -> void:
 	song.load_state({}, false)
 	ok("в новом мире хор пуст", song.words.is_empty() and song.worked == 0)
 	ok("загрузка восстанавливает голоса и сон", Save.load_game(SLOT) and song.save_state() == original)
-	ok("снимок входа без соло-песен", not Save.gather_join()["game"].has("star_echo"))
+	var joined: Dictionary = original.duplicate(true)
+	joined.erase("dream")
+	ok("вошедший друг получает все имена в снимке мира, а Гостя во сне увидит сам",
+			Save.gather_join()["game"].get("star_echo") == joined)
+	var wire: Dictionary = NetCodec.decode_coop(NetCodec.encode_coop_song(original)).get("song", {})
+	wire["dream"] = original["dream"]
+	song.load_state(wire, false)
+	ok("кадр SONG несёт те же имена", song.save_state() == original, str(wire))
 	ok("семь имён перелетели в Снег", Game.voyage.travel(Biomes.SNOW) and song.save_state() == original)
 	ok("обратно в Мурград со всеми именами", Game.voyage.travel(Biomes.MEADOW) and song.save_state() == original)
 	_done()

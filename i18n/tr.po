@@ -28240,6 +28240,11 @@ msgstr "[E] — “%s” diye söyle. 2 hece için geri çekil"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — bahçede ne yapabilirim?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "{who} gölün öbür yanında bir ad verdi: {what} “{name}”! Artık 7 sesten {n} tanesi var."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Bak, gölün öbür yanında bir koru büyüdü. Sana şarkıyla cevap veriyor!"
@@ -28253,12 +28258,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "Misafir uykusunda konuşuyor. “%s… Orada eşyaların adı yoktu. Şimdi birbirlerine sesleniyorlar. %s!”"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Gölün öbür yanında zaten böyle şarkı söyleyen var. Başka bir taç yaprağı ya da şekil seç!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "Gölden bir pati uzanıyor! Ona ışık çiçeğinden bir taç yaprağı göster."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "Pati ışık çiçeğinden bir taç yaprağı bekliyor"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "Pati seni duymadı. Taç yaprağıyla suyun kenarına gel!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."

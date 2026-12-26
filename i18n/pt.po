@@ -28240,6 +28240,11 @@ msgstr "[E] — cantar “%s”. Dê um passo atrás para 2 sílabas"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — o que construir no quintal?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "{who} deu um nome do outro lado do lago: {what} “{name}”! Agora são {n} de 7 vozes."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Olhe, cresceu um bosque do outro lado do lago. Ele responde cantando!"
@@ -28253,12 +28258,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "O Visitante fala dormindo. “%s… Lá, as coisas não tinham nome. Agora chamam umas às outras. %s!”"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Do outro lado do lago já cantam assim. Escolha outra pétala ou outra forma!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "Uma pata saiu do lago! Mostre uma pétala de luz para ela."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "A pata espera uma pétala de luz"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "A pata não ouviu você. Chegue bem perto da água com uma pétala!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
