@@ -23,7 +23,8 @@ func run_host() -> void:
 		var s: Vector2 = surface_stand(x)
 		var c: Vector2i = World.world_to_cell(s + Vector2(0.0, Player.SIZE.y * 0.5 + 2.0))
 		var t: int = World.get_tile_v(c)
-		if (t == IDs.T.DIRT or t == IDs.T.GRASS) and World.is_solid_cell(c + Vector2i(0, 1)) \
+		# Постройки хранителя в наших мирах копать нельзя (World.is_protected).
+		if (t == IDs.T.DIRT or t == IDs.T.GRASS) and World.is_solid_cell(c + Vector2i(0, 1)) and not World.is_protected(c) \
 				and World.get_tile_v(c + Vector2i(-1, -1)) == IDs.T.AIR and World.get_tile_v(c + Vector2i(1, -1)) == IDs.T.AIR:
 			spot = s
 			under = c
