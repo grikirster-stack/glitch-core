@@ -1,4 +1,5 @@
 """На чистом эмуляторе проверьте копание, паузу и загрузку после остановки процесса."""
+from configparser import ConfigParser
 from pathlib import Path
 import re
 import subprocess
@@ -160,7 +161,16 @@ def test(adb):
     offset = len(events())
     check(start() == saved and wait("OPEN") == saved, "Сохранение не восстановилось")
     time.sleep(1)
-    check(press(545, y=29) == {"seed": 31337, "biome": 0}, "Не открылся атлас")
+    atlas = {"seed": 31337, "biome": 0}
+    check(press(545, y=29) == atlas, "Не открылся атлас")
+    check(press(359, y=58) == atlas, "Карточка знаков цвета изменила атлас")
+    for expected in ("true", "false"):
+        check(press(409, y=270) == atlas, "Переключение знаков цвета изменило атлас")
+        settings = ConfigParser(interpolation=None)
+        settings.read_string(adb("shell", "run-as", PACKAGE, "cat", "files/worlds/settings.cfg"))
+        check(settings.get("access", "color_marks", fallback=None) == expected,
+              f"В настройках не сохранилось color_marks={expected}")
+    check(press(198, y=270) == atlas, "Закрытие карточки знаков цвета изменило атлас")
     check(press(38)["biome"] == 7, "Не открылся Костяной край")
     check(press(542) == {"seed": 4242, "biome": 7}, "Смена сида сбросила биом")
     saved = home()

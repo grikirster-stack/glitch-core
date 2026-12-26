@@ -57,7 +57,7 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
         fs::read(path).ok()
     });
     let mut config = parse(&profiles.next().unwrap_or_default());
-    config.cover(settings(own).unwrap_or_default());
+    config.cover(parse(&settings(own).unwrap_or_default()));
     Profile::read(&config)
 }
 
@@ -66,20 +66,34 @@ fn parse(file: &[u8]) -> ConfigFile {
     ConfigFile::parse(file).unwrap_or_else(|partial| partial)
 }
 
-fn settings(own: &Path) -> io::Result<ConfigFile> {
+fn settings(own: &Path) -> io::Result<Vec<u8>> {
     match fs::read(own.join(SETTINGS)) {
-        Ok(file) => Ok(parse(&file)),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(ConfigFile::default()),
-        Err(e) => Err(e),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        other => other,
     }
 }
 
 /// Запомнить настройку. Раздел и поле — как в `profile.cfg`, чтобы её прочёл [`Profile::read`].
 pub(crate) fn set(own: &Path, section: &str, key: &str, value: Variant) -> io::Result<()> {
     // Другое окно игры могло записать своё, а файл, который не читается, оставляем как есть.
-    let mut settings = settings(own)?;
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Не удалось сохранить все настройки",
+        )
+    };
+    let mut settings = ConfigFile::parse(&settings(own)?).map_err(|_| invalid())?;
     settings.set(section, key, value);
-    write_local(own, SETTINGS, &settings.text())
+    // У новой версии игры могут быть поля, которые эта ещё не умеет писать.
+    // Перед заменой сверяем все значения, порядок разделов роли не играет.
+    let text = settings.text();
+    let saved = ConfigFile::parse(text.as_bytes()).map_err(|_| invalid())?;
+    for (section, key, value) in &settings.values {
+        if saved.get(section, key) != Some(value) {
+            return Err(invalid());
+        }
+    }
+    write_local(own, SETTINGS, &text)
 }
 
 /// Общие для всех миров цвета лучей из профиля Godot и открытые в этой версии.
