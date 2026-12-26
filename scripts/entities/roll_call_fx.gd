@@ -18,9 +18,9 @@ const CALL_REST: float = 1.5
 ## Отозвался — позывной над огоньком надо успеть прочесть; промолчал — в гамме просто дырка.
 const VOICE: float = 1.15
 const SILENT: float = 0.5
-## Двойник повторяет с опозданием, и следующий его дожидается.
-const TWIN_LATE: float = 0.55
-const TWIN_REST: float = 0.35
+## Двойник повторяет слово в слово, но с опозданием; следующий его дожидается.
+const TWIN_LATE: float = 0.95
+const TWIN_REST: float = 0.9
 const ECHO_REST: float = 0.9
 const SAY_REST: float = 1.3
 ## Все замолчали: столько ждём, пока кто-то наберётся храбрости.
@@ -185,14 +185,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_dim_light()
+	_shine(0.0)
 	if live == self:
 		live = null
 
 
-func _dim_light() -> void:
+## Свет круга: зажёгся с первым огоньком, вполсилы, когда они улетают, и погас вместе с ними.
+func _shine(power: float) -> void:
 	World.remove_light_source(_light)
-	_light = {}
+	_light = World.add_light_source(global_position + _middle() * 0.5, LIGHT_R, power) if power > 0.0 else {}
 
 
 ## Сколько секунд длится вся перекличка.
@@ -234,12 +235,13 @@ func _strike(what: int, k: int) -> void:
 			if ((answers >> k) & 1) != 0:
 				rang.append(k)
 				if _light.is_empty():
-					_light = World.add_light_source(global_position + _middle() * 0.5, LIGHT_R, LIGHT_POWER)
-				var who: Dictionary = Lore.letter_author(RollCall.land_at(k))
-				_say(Tr.f(RollCall.HAIL, {"name": String(who["callsign"])}), HAIL, HAIL_LOW, k)
+					_shine(LIGHT_POWER)
+				_say(Tr.f(RollCall.HAIL, {"name": _callsign(k)}), HAIL, HAIL_LOW, k)
 				_sound("knock_ding", _seat(k), -2.0, _note(k))
+				_wink(RollCall.mask_at(k))
 		TWIN:
 			_twin_at = _t
+			_say("…%s…" % _callsign(k), HAIL, HAIL_LOW, k)
 			_sound("knock_ding", _seat(k), -13.0, _note(k))
 		ECHO:
 			if not GlitchFx.calm:
@@ -255,13 +257,15 @@ func _strike(what: int, k: int) -> void:
 			if k == 0:
 				_wake_at = _t
 			_voice = 1.0
+			var sung: String = StarEchoSong.title(tune.slice(0, k + 1))
+			_say(sung + ("!" if k == tune.size() - 1 else "…"), 4.0, ASK_LOW)
 			_sound("cat_meow", _middle(), -4.0, StarEchoSong.pitch(tune[k]))
-			if is_instance_valid(Game.star_echo):
-				Game.star_echo.wink()
+			_wink(tune[k])
 		JOIN:
 			_hush_at = INF
 			_join = 1.0
 			_sound("knock_ding", _middle(), -3.0, BELL_DO * StarEchoSong.pitch(tune[k]))
+			_wink(tune[k])
 			if k == tune.size() - 1:
 				_sound("knock_dong", _middle(), -5.0, BELL_DO)
 		ASK:
@@ -274,12 +278,23 @@ func _strike(what: int, k: int) -> void:
 			_sound("fanfare", _middle(), -9.0)
 			PlayDiary.act(Game.local_player, "story", "eighth")
 		LEAVE:
-			_dim_light()
+			if not _light.is_empty():
+				_shine(LIGHT_POWER * 0.5)
+
+
+## Вещь, которую назвали этим голосом, мигает на горизонте в ответ.
+static func _wink(mask: int) -> void:
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.wink(mask)
 
 
 func _tell(line: String) -> void:
 	if Net.is_authority():
 		NetCoop.team_notify(line, RollCall.COLOR)
+
+
+static func _callsign(k: int) -> String:
+	return String(Lore.letter_author(RollCall.land_at(k))["callsign"])
 
 
 ## Нота места k: гамма от «до», как у клавиш мяу-пианино.
@@ -360,7 +375,7 @@ func _draw() -> void:
 			star(self, now[0], RollCall.tone(k), 5.0 + loud + 1.5 * _join, float(now[1]))
 		elif ((answers >> k) & 1) == 0 and _t >= _seat_at[k] and _t < _leave_at:
 			star(self, _seat(k), SILVER, 2.0, 0.42)   # промолчал: место есть, а огонька нет
-	var ghost: float = 1.0 - (_t - _twin_at) / 0.9
+	var ghost: float = 1.0 - (_t - _twin_at) / HAIL
 	if ghost > 0.0 and twin >= 0:
 		star(self, _seat(twin) + Vector2(8.0, 6.0), SILVER, 3.0, 0.6 * ghost)
 	if _t >= _wake_at:

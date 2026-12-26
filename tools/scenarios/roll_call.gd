@@ -241,14 +241,19 @@ func _three_letters() -> void:
 	ok("Зелёнчик второй раз не объясняет", not note_has("Я понял, что передать"), _notes())
 	var said: Array = []
 	while RollCallFx.playing() and fx.struck < fx.score.size():
-		var had: int = fx.rang.size()
+		var had: String = "".join(fx._said)
 		fx._process(0.05)
-		if fx.rang.size() > had:
-			said.append(fx._said[0])
+		if "".join(fx._said) != had:
+			said.append("".join(fx._said))
 	await await_frame()
 	ok("отозвались трое, по гамме", fx.rang == seats, "%s, ждали %s" % [str(fx.rang), str(seats)])
-	var calls: Array = seats.map(func(seat: int) -> String: return "Я — %s!" % String(Lore.letter_author(RollCall.land_at(seat))["callsign"]))
-	ok("каждый назвал свой позывной из письма", said == calls, "%s, ждали %s" % [str(said), str(calls)])
+	var calls: Array = []
+	for seat in seats:
+		var sign: String = String(Lore.letter_author(RollCall.land_at(seat))["callsign"])
+		calls.append("Я — %s!" % sign)
+		if RollCall.land_at(seat) == twin:
+			calls.append("…%s…" % sign)
+	ok("каждый назвал свой позывной из письма, а двойник повторил слово в слово", said == calls, "%s, ждали %s" % [str(said), str(calls)])
 	var tones: Array = seats.map(func(seat: int) -> float: return RollCallFx._note(seat))
 	var up: Array = tones.duplicate()
 	up.sort()
@@ -298,6 +303,11 @@ func _kitten_sings() -> void:
 	ok("после семерых — тишина, его песня, семеро подхватывают, «А кто восьмой?»", tail == [[RollCallFx.HUSH, 0], [RollCallFx.SING, 0],
 			[RollCallFx.SING, 1], [RollCallFx.JOIN, 0], [RollCallFx.JOIN, 1], [RollCallFx.SAY, 1], [RollCallFx.ASK, 0],
 			[RollCallFx.EIGHTH, 0], [RollCallFx.LEAVE, 0]], str(tail))
+	_spin(RollCallFx.SEAT)
+	ok("отозвался красный голос — мигает и роща, которую им назвали", fx.rang == [0] and Game.star_echo.voice_shape == 0
+			and Game.star_echo.echo_pulse > 0.9, "%s, форма %d, %.2f" % [str(fx.rang), Game.star_echo.voice_shape, Game.star_echo.echo_pulse])
+	fx._process(fx._seat_at[1] - fx._t + 0.01)
+	ok("зелёный — мигает озеро", fx.rang == [0, 1] and Game.star_echo.voice_shape == Game.star_song.shape_for(2), str(Game.star_echo.voice_shape))
 	_spin(RollCallFx.HUSH)
 	var bright: float = float(fx._star(0)[1])
 	for i in 24:
@@ -307,6 +317,9 @@ func _kitten_sings() -> void:
 	_spin(RollCallFx.SING)
 	ok("первым запел котёнок: открылись глаза, роща на горизонте мигнула", fx._wake_at < INF and fx._voice > 0.9
 			and Game.star_echo.echo_pulse > 0.9, "%.2f, роща %.2f" % [fx._voice, Game.star_echo.echo_pulse])
+	ok("поёт по слогам", "".join(fx._said) == "Лу…", str(fx._said))
+	_spin(RollCallFx.JOIN)
+	ok("спел — и семеро подхватили", "".join(fx._said) == "Лу-лу!" and fx._join > 0.9, str(fx._said))
 	_spin(RollCallFx.ASK)
 	ok("в ленте — имя рощи", note_has("«Лу-лу!» Котёнок запел первым, сам! Это имя твоей рощи."), _notes())
 	ok("в кругу вопрос", " ".join(fx._said) == "А кто восьмой?" and fx._said_till > fx._t, str(fx._said))

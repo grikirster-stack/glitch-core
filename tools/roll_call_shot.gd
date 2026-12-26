@@ -90,7 +90,7 @@ func _run() -> void:
 	var fine: bool = await _shoot("roll_call", 1, 4, 24)
 	_fold(range(7))
 	_names(6)
-	fine = await _shoot("roll_call_sings", 6, 0) and fine
+	fine = await _shoot("roll_call_sings", 6, 1, 8) and fine
 	fine = await _shoot("roll_call_eighth", 9, 0, 80) and fine
 	_fx.call("stop")
 	fine = await _sky() and fine

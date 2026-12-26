@@ -439,10 +439,12 @@ func _sing(tune: Array[int], at: Vector2, reply: bool, shape: int) -> void:
 	_next = 0.0
 
 
-## Рощу зовут не с берега (перекличка, RollCallFx): островок на горизонте мигает в такт.
-func wink() -> void:
-	if grove_color().a > 0.0:
-		voice_shape = 0
+## Голос цвета mask прозвучал не у берега (перекличка, RollCallFx): островок с этим именем на горизонте мигает в
+## ответ.
+func wink(mask: int) -> void:
+	var shape := Game.star_song.shape_for(mask)
+	if shape >= 0 and grove_color().a > 0.0:
+		voice_shape = shape
 		echo_pulse = 1.0
 
 

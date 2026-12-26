@@ -139,7 +139,7 @@ func tick(delta: float) -> void:
 	if state == St.ANSWERED and Game.day_number > answered and not Game.is_night():
 		state = St.GIFT
 		_show(Show.WAITS)
-	elif rang != Game.day_number and Game.is_dusk():
+	elif rang != Game.day_number and Game.is_dusk() and not RollCallFx.playing():   # поют у ядра — подождёт
 		_ring_itself()
 
 
