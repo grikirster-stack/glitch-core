@@ -3303,6 +3303,9 @@ func _reset_world() -> void:
 	# инвентаря: предмет «в руке» панель возвращает в него.
 	if UI.panel != null and UI.panel.visible:
 		UI.panel.close()
+	# И лента: note_has() находил строку соседа по прогону («Ириска не сдаётся» в fair_rival_grows).
+	if UI.hud != null:
+		UI.hud.clear_notes()
 	# После scheme_kit и scheme_card тетрадь помнит «Пруд дышит» и пропускает первый совет
 	# в scheme_advice. Каждый сценарий начинает с новой тетрадью.
 	if UI.schemes != null:

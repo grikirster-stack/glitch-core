@@ -3,7 +3,7 @@ extends ScenarioBase
 ##  * предмет: один в ячейке, не ставится и не естся; лапками — фонарь и медный слиток, раздел
 ##    «Основа», строка появляется с фонарём; описание и шаги с числом клеток;
 ##  * в лапе — подсказка: светит вперёд, под землёй видно дальше (на ПК и телефоне одна строка);
-##  * у сундука с фонариком, лыжами или санками в лапе плашка говорит, что сделает E, а не что это в лапе
+##  * у сундука с фонариком, лыжами или шейпером в лапе плашка говорит, что сделает E, а не что это в лапе
 ##    («Космосклон»: лыжи в лапах с начала игры); едет — строка про горку;
 ##  * в пещере: без фонарика открыт круг обзора, с фонариком — ещё луч вперёд на FLASHLIGHT_REACH
 ##    клеток, назад — нет, дальше луча — нет; повернулся — луч повернул; туман знает про луч;
@@ -19,6 +19,9 @@ var _floor: int = 0
 
 func run() -> void:
 	await wait(0.3)
+	# Как лезть по стене, котик уже знает: карточка зовёт наверх — и плашка в тоннеле говорит об этом (сид 4242).
+	var climbs: int = player.wall_climbs
+	player.wall_climbs = HUD.HINT_CLIMB_TIMES
 	var low: int = 0
 	_x0 = World.W / 2 + 60
 	for x in range(_x0 - 2, _x0 + TUNNEL_W + 2):
@@ -32,6 +35,7 @@ func run() -> void:
 	await _surface()
 	_take_all()
 	clear_input()
+	player.wall_climbs = climbs
 	finish()
 
 
@@ -78,7 +82,9 @@ func _hint_by_chest() -> void:
 	var box: MachineBase = put_machine("Chest", World.world_to_cell(player.global_position) + Vector2i(1, 0), 0)
 	var wrong: PackedStringArray = []
 	var away: PackedStringArray = []
-	for id: int in [IDs.I.FLASHLIGHT, IDs.I.SKIS, IDs.I.SLED, IDs.I.SNOWBOARD]:
+	var words: Dictionary = {IDs.I.FLASHLIGHT: HUD.HINT_FLASHLIGHT, IDs.I.SKIS: HUD.HINT_RIDE_SNOW, IDs.I.SLED: HUD.HINT_RIDE_SNOW,
+			IDs.I.SNOWBOARD: HUD.HINT_RIDE_SNOW, IDs.I.SHAPER: HUD.HINT_SHAPE_SNOW}
+	for id: int in words:
 		await _stand(10)
 		_hold(id)
 		aim(player.global_position + Vector2(0.0, -40.0))
@@ -93,10 +99,10 @@ func _hint_by_chest() -> void:
 		await _stand(20)
 		aim(player.global_position + Vector2(0.0, -40.0))
 		await wait(0.3)
-		if UI.hud.hint_text != (HUD.HINT_FLASHLIGHT if id == IDs.I.FLASHLIGHT else HUD.HINT_RIDE_SNOW):
+		if UI.hud.hint_text != words[id]:
 			away.append("%s: «%s»" % [DB.item_name(id), UI.hud.hint_text])
-	ok("у сундука с фонариком, лыжами, санками и доской в лапе плашка говорит, что сделает E — на ПК и на телефоне", wrong.is_empty(),
-			" | ".join(wrong))
+	ok("у сундука с фонариком, лыжами, санками, доской и шейпером в лапе плашка говорит, что сделает E — на ПК и на телефоне",
+			wrong.is_empty(), " | ".join(wrong))
 	ok("в стороне от сундука — строка вещи в лапе, как раньше", away.is_empty(), " | ".join(away))
 	# Снег под лапами: едет мимо сундука — плашка не мелькает.
 	await _stand(10)

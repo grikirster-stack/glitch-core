@@ -1513,13 +1513,12 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(TOUCH_GRAVE_CARRY if UI.touch_on else HINT_GRAVE_CARRY)
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
-	# Лыжи, санки, доска и фонарик работают сами, без кнопки: их строка — последняя, когда сказать больше
-	# нечего. В «Космосклоне» лыжи в лапах с первой секунды, и ни у сундука, ни у терминала, ни у проката не
-	# было видно, что сделает E, а с фонариком — ни у одного тайника под землёй. Едет с горки быстрее шага —
-	# строка прежняя, как катиться: мелькать на ходу ни к чему.
+	# Лыжи, санки, доска и фонарик работают сами, без кнопки, а шейперу без снега делать нечего: их строка —
+	# последняя, когда сказать больше нечего. В «Космосклоне» лыжи в лапах с первой секунды, и ни у сундука,
+	# ни у терминала, ни у проката не было видно, что сделает E, а с фонариком — ни у одного тайника под
+	# землёй. Едет с горки быстрее шага — строка прежняя, как катиться: мелькать на ходу ни к чему.
 	var idle: String = ""
-	if place != "" and (place == tr(HINT_FLASHLIGHT) or place == tr(HINT_RIDE_SNOW)
-			or (place == tr(HINT_RIDE) and absf(player.vel.x) <= Player.SPEED)):
+	if place != "" and (_idle_hints().has(place) or (place == tr(HINT_RIDE) and absf(player.vel.x) <= Player.SPEED)):
 		idle = place
 		place = ""
 	# Заколдован склянкой (ADR-029 § 24): как расколдоваться — важнее того, что в лапе.
@@ -1603,7 +1602,9 @@ func _hint_for(_pos: Vector2) -> String:
 			and bool(tg["node"].call("has_squirrel")) and not held.is_empty() and held.id == IDs.I.SEED_SPRUCE
 	# Помятая тенями постройка рядом: камень в лапе — для починки, и плашка говорит о ней, даже если
 	# курсор в стороне. Просто поцарапанная постройка строить не мешает.
-	if place != "" and not eat_by_own and not treat_squirrel and tg.get("cell") != player.building_cell \
+	# Пустое ведро у дождевой бочки: воду набирают из неё, E, — а плашка звала к воде.
+	var scoop_barrel: bool = near_own is RainBarrel and held.id == IDs.I.BUCKET
+	if place != "" and not eat_by_own and not treat_squirrel and not scoop_barrel and tg.get("cell") != player.building_cell \
 			and String(tg["kind"]) != player.ET_GIANT and String(tg["kind"]) != player.ET_GONDOLA \
 			and String(tg["kind"]) != player.ET_WORM \
 			and not (String(tg["kind"]) == player.ET_REPAIR and _dented(tg.get("node"))):
@@ -1988,6 +1989,11 @@ func _aims_flask_at_cat() -> bool:
 		return false
 	var st: ItemStack = player.inv.selected_stack()
 	return not st.is_empty() and Brew.flask_potion(st.id) != 0 and NpcSpell.cat_at(player._mouse_pos()) != null
+
+
+## Строки о вещи в лапе, которые ни к чему не зовут прямо здесь: уступают тому, что под E.
+func _idle_hints() -> PackedStringArray:
+	return PackedStringArray([tr(HINT_FLASHLIGHT), tr(HINT_RIDE_SNOW), tr(HINT_SHAPE_SNOW)])
 
 
 func _place_hint() -> String:
