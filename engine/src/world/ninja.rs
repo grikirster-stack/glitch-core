@@ -43,9 +43,10 @@ const SIGHT_PAUSE: f64 = 0.6;
 const ROOF_NEAR: f64 = 30.0;
 const ROOF_REACH: f64 = 62.0;
 const ROOF_HOPS: f64 = 3.0;
-/// Сколько секунд ниндзя светлый после удара и сколько убегает расколдованным.
+/// Сколько секунд ниндзя светлый после удара и сколько убегает расколдованным, с какой скоростью.
 const FLASH: f64 = 0.25;
 const RUN_AWAY: f64 = 1.6;
+const FLEE: f64 = 110.0;
 /// «Чары треснули» говорим не чаще, секунды.
 const TELL_GAP: f64 = 20.0;
 /// «NINJ»: сид отряда не совпадает с сидом мира.
@@ -72,12 +73,12 @@ pub struct Ninja {
     pub on_ground: bool,
     pub hp: f64,
     /// Столько секунд ещё светлый после удара.
-    pub hurt: f64,
+    hurt: f64,
     /// Часы рисунка и фаза шага.
-    pub breath: f64,
-    pub stride: f64,
+    breath: f64,
+    stride: f64,
     /// Сколько секунд замахивается или убегает.
-    pub time: f64,
+    time: f64,
     /// По номеру звёздочка находит того, кто её бросил, и у каждого по нему свой танец.
     pub(super) number: u32,
     /// Через сколько секунд бросит звёздочку, шагнёт дымом и оглянется на тени.
@@ -108,7 +109,7 @@ pub(super) struct Squad {
     night: i64,
     /// Номер следующего ниндзя.
     next: u32,
-    /// Когда героя в последний раз утешили: «Чары треснули».
+    /// Время игры, когда в последний раз сказали «Чары треснули».
     cracked: f64,
     /// Уже сказали, что воткнувшуюся звёздочку можно забрать.
     pub taught: bool,
@@ -235,18 +236,15 @@ impl Ninja {
         self.throw -= STEP;
         if self.act == Act::Freed {
             self.time += STEP;
-            self.walk(world, f64::from(self.facing) * -110.0);
-            self.gone = self.time > RUN_AWAY;
-        } else if !world.clock.is_night() {
-            // Рассвет: отряд уходит в дым.
-            self.gone = true;
-        }
-        if self.gone {
-            let at = self.position;
-            world.omens.push(Omen::Puff { at });
-        }
-        if self.gone || self.act == Act::Freed {
+            self.walk(world, f64::from(self.facing) * -FLEE);
+            if self.time > RUN_AWAY {
+                self.vanish(world);
+            }
             return;
+        }
+        if !world.clock.is_night() {
+            // Рассвет: отряд уходит.
+            return self.vanish(world);
         }
         self.shun_shades(world);
         let way = if let Some(hero) = world.hero_near(self.position, NOTICE) {
@@ -256,6 +254,12 @@ impl Ninja {
             0.0
         };
         self.walk(world, way);
+    }
+
+    fn vanish(&mut self, world: &mut GameWorld) {
+        self.gone = true;
+        let at = self.position;
+        world.omens.push(Omen::Puff { at });
     }
 
     /// Тени и ниндзя не дружат: от подошедшей вплотную он уходит дымом.
