@@ -5,11 +5,95 @@ extends RefCounted
 
 ## Порядок гербария совпадает со ступенями мяу-пианино, порядок масок — нет.
 const SYLLABLES: Array[String] = ["Лу", "На", "Ми", "Ра", "Мур", "Ля", "Ви"]   # i18n: таблица
+## Номера форм стабильны в файле. Первая роща по-прежнему хранится в color и beats.
+const SHAPES: Array[String] = ["Роща", "Озеро", "Домик", "Базар", "Гора", "Мост", "Ворота", "Маяк", "Мельница"]   # i18n: таблица
+const ALL_WORK := 0x1FE
+const EXTRA := 6
 
 var fallen: bool = false
 var awake: bool = false
 var color: int = 0
 var beats: int = 0
+var worked: int = 0
+var words: Array[Dictionary] = []
+var sky_key: int = 0
+var dream: int = 0
+
+
+func remember(shape: int) -> void:
+	if shape > 0 and shape < SHAPES.size():
+		worked |= 1 << shape
+
+
+func shape_for(mask: int) -> int:
+	if mask == color and color != 0:
+		return 0
+	for word in words:
+		if word.color == mask:
+			return int(word.shape)
+	return -1
+
+
+func unused() -> int:
+	var bits := worked
+	for word in words:
+		bits &= ~(1 << int(word.shape))
+	return 0 if words.size() >= EXTRA else bits
+
+
+## После последней доступной формы снова предлагаем первую.
+func next_shape(after: int = 0) -> int:
+	var bits := unused()
+	for i in 8:
+		var shape := (after + i) % 8 + 1
+		if bits & (1 << shape):
+			return shape
+	return 0
+
+
+func tune(mask: int) -> Array[int]:
+	var result: Array[int] = []
+	if mask == color and color != 0:
+		for i in beats:
+			result.append(color)
+	else:
+		for word in words:
+			if word.color == mask:
+				result.assign(word.notes)
+				break
+	return result
+
+
+static func title(notes: Array[int]) -> String:
+	var text := ""
+	for mask in notes:
+		var part := Tr.s(SYLLABLES[Herbarium.ORDER.find(mask)])
+		text += part if text.is_empty() else "-" + Tr.lower(part)
+	return text
+
+
+## Первый слог всегда новый, поэтому у имён нет тёзок и инструмент сразу
+## знает, какой мотив играют. Второй выбирают из уже знакомых голосов.
+static func compose(mask: int, second: int, size: int) -> Array[int]:
+	var notes: Array[int] = [mask, second]
+	# Нежелательные пары из ADR-038 («ми-на», «ра-на», «ви-на»).
+	if size == 3 or (second == 2 and mask in [4, 3, 7]):
+		notes.append(mask)
+	return notes
+
+
+func learn(shape: int, mask: int, notes: Array[int]) -> bool:
+	if color == 0 or shape <= 0 or shape >= SHAPES.size() or not (unused() & (1 << shape)):
+		return false
+	if mask < 1 or mask > 7 or shape_for(mask) != -1 or notes.size() not in [2, 3]:
+		return false
+	if notes[1] != mask and shape_for(notes[1]) < 0:
+		return false
+	if notes != compose(mask, notes[1], notes.size()):
+		return false
+	words.append({"shape": shape, "color": mask, "notes": notes.duplicate()})
+	sky_key += 1
+	return true
 
 
 static func name_for(mask: int, n: int) -> String:
@@ -44,9 +128,16 @@ static func voice(mask: int) -> int:
 ## В старом файле цветение уже записано в light_blooms. Не добавляем в него
 ## второй признак того же события. При перелёте местный счётчик остаётся дома.
 func save_state(bloomed_here: bool = false) -> Dictionary:
-	if not fallen and (not awake or bloomed_here) and color == 0:
+	if not fallen and (not awake or bloomed_here) and color == 0 and worked == 0:
 		return {}
-	return {"fallen": fallen, "awake": awake, "color": color, "beats": beats}
+	var data := {"fallen": fallen, "awake": awake, "color": color, "beats": beats}
+	if worked != 0:
+		data["worked"] = worked
+	if not words.is_empty():
+		data["words"] = words.duplicate(true)
+	if dream > 0:
+		data["dream"] = dream
+	return data
 
 
 func load_state(data: Variant, bloomed: bool) -> void:
@@ -55,6 +146,11 @@ func load_state(data: Variant, bloomed: bool) -> void:
 	fallen = d.get("fallen") is bool and d["fallen"]
 	color = 0
 	beats = 0
+	words.clear()
+	dream = 0
+	sky_key += 1
+	var bits: Variant = d.get("worked")
+	worked = int(bits) if bits is int and bits >= 0 and bits <= ALL_WORK and not (bits & 1) else 0
 	var c: Variant = d.get("color")
 	var n: Variant = d.get("beats")
 	if c is int and c >= 1 and c <= 7 and n is int and n in [2, 3]:
@@ -62,3 +158,23 @@ func load_state(data: Variant, bloomed: bool) -> void:
 		beats = n
 		awake = true
 		fallen = true
+	if color == 0 or not d.get("words") is Array:
+		return
+	var entries: Array = d.words
+	for i in mini(entries.size(), EXTRA):
+		var entry: Variant = entries[i]
+		if not entry is Dictionary or not entry.get("shape") is int or not entry.get("color") is int:
+			continue
+		var raw: Variant = entry.get("notes")
+		if not raw is Array or raw.size() not in [2, 3]:
+			continue
+		var notes: Array[int] = []
+		for note: Variant in raw:
+			if not note is int or note < 1 or note > 7:
+				break
+			notes.append(note)
+		if notes.size() == raw.size():
+			learn(entry.shape, entry.color, notes)
+	var seen: Variant = d.get("dream")
+	if seen is int and seen in [3, 5, 7] and seen <= words.size() + 1:
+		dream = seen

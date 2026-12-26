@@ -4593,11 +4593,14 @@ func _talk_input() -> void:
 		return
 	var tg: Dictionary = interact_target()
 	# Колокольчик двора: качается и будит Пушка у клиента сам, звон пришлёт хост (его прокси
-	# звонит тем же нажатием E).
+	# звонит тем же нажатием E). Снизу стучат или ждёт подарок — ответ покажет хост (Knock.on_fx).
 	if String(tg.get("kind", "")) == ET_BELL:
 		var b = tg.get("node")
 		if b != null and is_instance_valid(b):
-			(b as YardBell).ring()
+			if Game.knock.takes_bell():
+				(b as YardBell).rings += 1
+			else:
+				(b as YardBell).ring()
 		return
 	if String(tg.get("kind", "")) != ET_CAT:
 		return
@@ -6194,7 +6197,7 @@ func _use_points_at(tg: Dictionary, at: Vector2, cell: Vector2i) -> bool:
 	if kind == ET_GIANT:
 		return _giant_box(tg["node"]).has_point(at - Vector2(tg["pos"]))
 	if kind == ET_STAR_ECHO:
-		return StarEcho.HIT.has_point(at - Vector2(tg["pos"]))
+		return tg["node"].hit(at)
 	return USE_BOX.has_point(at - Vector2(tg["pos"]))
 
 
@@ -7657,7 +7660,7 @@ func interact_target() -> Dictionary:
 	var paw: bool = is_instance_valid(Game.star_echo) and Game.star_echo.in_reach(pos)
 	if paw:
 		var at: Vector2 = Game.star_echo.global_position
-		if StarEcho.HIT.has_point(World.cell_to_world(building_cell) - at):
+		if Game.star_echo.hit(World.cell_to_world(building_cell)):
 			return Game.star_echo.target()
 		if is_instance_valid(World.water_life) and World.water_life.near(pos) >= 0:
 			paw = false   # E у рыбки — поймать. Нажатие по самой лапе по-прежнему за ней.

@@ -11,13 +11,14 @@ extends SceneTree
 ##   docs/img/shots/yard_signpost.png  — указатель двора: «Мурград» и «Озеро» (этап Д4);
 ##   docs/img/shots/yard_knock.png     — «Кто стучит?»: первые сумерки, колокольчик звонит сам;
 ##   docs/img/shots/yard_knock_answer.png — котик ответил, и снизу отозвались;
-##   docs/img/shots/yard_knock_gift.png — утро: под колокольчиком росток света.
+##   docs/img/shots/yard_knock_gift.png — утро: под колокольчиком росток света;
+##   docs/img/shots/yard_knock_two.png — то же вдвоём: подарок взяла Аня, росток получил каждый.
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/yard_shot.gd -- --seed=4242 --view=day
-## Ключи: --view=day|evening|top|intro|play|neighbour|signpost|knock|knock_answer|knock_gift — какой
-## кадр; --out=путь — куда записать; --zoom=1.5 и
+## Ключи: --view=day|evening|top|intro|play|neighbour|signpost|knock|knock_answer|knock_gift|knock_two —
+## какой кадр; --out=путь — куда записать; --zoom=1.5 и
 ## --cam=x,h — камера (столбец от лагеря и высота над настилом); --time=0.3 — время суток;
 ## --village=surface|sky|deep — где Мурград (по умолчанию — по сиду); --hud — оставить HUD;
 ## --at=секунды — кадр intro через столько секунд после старта (по умолчанию 0.8: общий план).
@@ -48,6 +49,8 @@ const VIEWS: Dictionary = {
 			"hero": Vector2i(-2, 0), "hud": true, "knock": "answer"},
 	"knock_gift": {"out": "res://docs/img/shots/yard_knock_gift.png", "time": 0.30, "zoom": 3.2, "cam": Vector2i(2, 2),
 			"hero": Vector2i(-2, 0), "hud": true, "knock": "gift"},
+	"knock_two": {"out": "res://docs/img/shots/yard_knock_two.png", "time": 0.30, "zoom": 3.0, "cam": Vector2i(1, 2),
+			"hero": Vector2i(-2, 0), "hud": true, "knock": "two"},
 	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
 	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
 			"hero": Vector2i.ZERO, "hud": true},
@@ -182,7 +185,8 @@ func _run() -> void:
 
 
 ## Пролог «Кто стучит?» (Knock) к снимку: "call" — третий, длинный удар колокольчика; "answer" — котик
-## ударил трижды, и снизу повторили; "gift" — росток под колокольчиком.
+## ударил трижды, и снизу повторили; "gift" — росток под колокольчиком; "two" — игра вдвоём: подарок
+## взяла Аня, росток у каждого.
 func _knock(stage: String, player: Node2D, world: Node, game: Node) -> void:
 	var rules: GDScript = load("res://scripts/world/knock.gd")
 	var fx: GDScript = load("res://scripts/entities/knock_fx.gd")
@@ -194,6 +198,21 @@ func _knock(stage: String, player: Node2D, world: Node, game: Node) -> void:
 	player.set("facing", 1)
 	if stage == "gift":
 		knock.set("state", 3)   # Knock.St.GIFT
+		await _frames(30)
+		return
+	if stage == "two":
+		var friend: Node2D = (load("res://scripts/entities/player.gd") as GDScript).new()
+		friend.set("net_role", 3)   # Player.NetRole.PUPPET: котик товарища
+		friend.set("nick", "Аня")
+		friend.set("look", 2)
+		current_scene.add_child(friend)
+		friend.add_child((load("res://scripts/net/net_players.gd") as GDScript).get("NickTag").new())
+		friend.global_position = player.global_position + Vector2(70.0, 0.0)
+		friend.set("facing", -1)
+		(game.get("players") as Array).append(friend)
+		knock.set("state", 3)
+		knock.call("ring", friend, world.get("yard_bell"))
+		player.get("inv").set("selected", 7)   # росток в лапе
 		await _frames(30)
 		return
 	if stage == "answer":
