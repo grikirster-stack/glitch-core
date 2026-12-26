@@ -1052,7 +1052,8 @@ func spawn_in_cave(kind: String = "echo") -> Array:
 
 ## В сумерках три ближайшие вентиляции гудят — телеграф ночи (§ 4.1).
 func _update_dusk_hum() -> void:
-	var want: bool = Game.is_dusk() and not in_scenario()
+	# Гул зовут «откуда гул, оттуда ночью и придут тени»: в мире без теней вентиляции молчат.
+	var want: bool = Game.is_dusk() and not in_scenario() and WorldPack.night_danger() > 0.0
 	if want and _dusk_hums.is_empty():
 		# На выделенном сервере своего героя у хоста нет: гудят вентиляции у игрока, а не под
 		# невидимым «сервером» над серединой мира.

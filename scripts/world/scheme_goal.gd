@@ -237,7 +237,8 @@ static func _named(key: String, id: int) -> String:
 
 
 ## Что из all лежит в своём или ничьём сундуке у призрака: {item, cell}; готовая деталь раньше сырья,
-## ближний сундук раньше дальнего. Груз на складе не в счёт: его собирают в котолёт.
+## ближний сундук раньше дальнего. Груз на складе не в счёт: его собирают в котолёт. Ничей сундук —
+## только найденный: тайник руины, где котик ещё не был, карточка не выдаёт (сид 777).
 static func _in_chest(g: GhostPlan, p, all: Dictionary) -> Dictionary:
 	var at: Vector2i = g.cells[0]["c"]
 	var order: Array = all.keys()
@@ -248,7 +249,8 @@ static func _in_chest(g: GhostPlan, p, all: Dictionary) -> Dictionary:
 		var d: Vector2i = (c - at).abs()
 		var far: int = maxi(d.x, d.y)
 		var box := World.machines[c] as Chest
-		if far > CHEST_NEAR or box == null or not is_instance_valid(box) or not box.calls_to(p):
+		if far > CHEST_NEAR or box == null or not is_instance_valid(box) or not box.calls_to(p) \
+				or (box.owner_uid < 0 and not World.is_explored(c)):
 			continue
 		for s in box.slots:
 			var turn: int = order.find(s.id) if s != null and s.count > 0 else -1

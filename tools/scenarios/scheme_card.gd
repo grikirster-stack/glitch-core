@@ -6,6 +6,7 @@ extends ScenarioBase
 ##  * «Построить по схеме» — карточка ведёт за деталями сразу: сырьё со счётом на все детали, сундук двора,
 ##    рецепт, призрак, и потом снова груз;
 ##  * готовая деталь и сырьё в своём сундуке — «Возьми из сундука»; груз со склада и чужой сундук не в счёт;
+##    ничей сундук — только найденный: тайник руины, где котик ещё не был, карточка не выдаёт;
 ##  * занятая клетка — «Освободи место»; закрытый рецепт — где его открыть;
 ##  * призрак стоит без дела пять минут — снова груз; дело сдвинулось — снова он; мастерская молчит.
 
@@ -169,6 +170,18 @@ func _chests(rod: WorkRod) -> void:
 	box.owner_uid = 777
 	_look()
 	ok("чужой сундук карточка не трогает", _hud.card_text.begins_with("Деталь схемы"), _seen())
+	# Ничей сундук — тайник руины: пока его клетка в тумане, котик о нём не знает.
+	box.owner_uid = -1
+	var fog: int = box.cell.y * World.W + box.cell.x
+	var open: int = World.explored[fog]
+	World.explored[fog] = 0
+	_look()
+	ok("ничей сундук в тумане карточка не выдаёт", _hud.card_text.begins_with("Деталь схемы"), _seen())
+	World.explored[fog] = 1
+	_look()
+	ok("нашёл его — «Возьми из сундука»", _hud.card_text == "Возьми из сундука · " + DB.item_name(IDs.I.SENSOR)
+			and _aims(box.cell), _seen())
+	World.explored[fog] = open
 	box.owner_uid = WormPets.uid_of(player)
 	box.slots[0] = ItemStack.new(IDs.I.COPPER_INGOT, 9)
 	_look()

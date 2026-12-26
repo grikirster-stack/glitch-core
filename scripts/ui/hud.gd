@@ -953,6 +953,10 @@ func _make_layer(cb: Callable) -> Control:
 func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
+	# Хост ушёл посреди кадра: сцена игры уже снята с дерева, а меню придёт в следующем кадре. Герой ещё
+	# жив, но не на сцене — карточке искать вокруг него нечего (get_tree() у него пуст, mp_lobby).
+	if is_instance_valid(player) and not player.is_inside_tree():
+		return
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	hurt_t = maxf(0.0, hurt_t - delta)
 	if not feed_under_paper():
@@ -3228,8 +3232,8 @@ func _burner_near() -> bool:
 
 ## Целых секунд до ночи (вверх) в сумерках, иначе -1.
 func _night_countdown() -> int:
-	# В мастерской ночь ничем не грозит: отсчёта «до ночи» там нет.
-	if not Game.is_dusk() or Game.creative:
+	# В мастерской и в мире, где ночью никто не придёт, ночь ничем не грозит: отсчёта «до ночи» там нет.
+	if not Game.is_dusk() or Game.creative or WorldPack.calm_nights():
 		return -1
 	return int(ceil(Game.seconds_to_night()))
 

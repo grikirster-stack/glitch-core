@@ -6,7 +6,10 @@ extends ScenarioBase
 ##    (Game.set_objective_stage, сигнал objective_changed) — новая карточка
 ##    в тот же кадр-два и перерисовка; текст каждой цели каждой главы ≤ 6 слов;
 ##  * отсчёт: в сумерках — целые секунды до ночи, днём и ночью — нет; HUD
-##    перерисовывается раз в секунду, а не каждый кадр;
+##    перерисовывается раз в секунду, а не каждый кадр; в мире, где ночью никто не
+##    придёт (ни теней, ни ниндзя, ни птицы), отсчёта нет, с одной птицей — есть;
+##  * героя сняли со сцены посреди кадра (хост ушёл, а меню ещё не пришло) — карточка
+##    пережидает этот кадр без ошибок;
 ##  * миникарта: вентиляции только под открытым туманом;
 ##  * миникарта: решётка (#31) рисуется решёткой, сломанная — сразу снова вентиляцией;
 ##  * FX: Threat.vent_warning → пар и потом пусто; spawn_arc и World.pharos_fired →
@@ -30,6 +33,7 @@ func run() -> void:
 	Game.help_hidden = true
 	await wait_until(func() -> bool: return hud.card_text == "Поставь горелку", 1.5)
 	await _tracker(hud)
+	_gone(hud)
 	await _countdown(hud)
 	await _minimap(hud)
 	await _fx(fx)
@@ -146,6 +150,21 @@ func _card_words(hud: HUD) -> void:
 	ok("текст карточки ≤ 6 слов у каждой цели каждой главы", long.is_empty(), ", ".join(long))
 
 
+## Хост ушёл: сцена игры снята с дерева, герой ещё жив, а меню придёт в следующем кадре. Кадр HUD между
+## ними искал памятник вокруг героя, у которого нет дерева, — SCRIPT ERROR и красный mp_lobby.
+func _gone(hud: HUD) -> void:
+	var hero = hud.player
+	var gone: Node2D = Node2D.new()
+	hud.player = gone
+	hud._state_t = 0.0
+	var before: String = hud.card_text
+	hud._process(0.01)
+	ok("герой не на сцене — HUD ждёт, карточку не считает", hud._state_t == 0.0 and hud.card_text == before,
+			"%.2f «%s»" % [hud._state_t, hud.card_text])
+	hud.player = hero
+	gone.free()
+
+
 # ------------------------------------------------------------ ОТСЧЁТ ДО НОЧИ
 
 func _countdown(hud: HUD) -> void:
@@ -174,11 +193,27 @@ func _countdown(hud: HUD) -> void:
 			"%d → %d" % [c0, hud.night_countdown])
 	ok("отсчёт перерисовывает HUD по секундам", redraws >= 1 and (redraws <= 8 or redraws * 3 < frames),
 			"перерисовок %d за %d кадров" % [redraws, frames])
+	var calm: bool = _pack_nights(false)
+	await _frames(hud, 2)
+	ok("ночью никто не придёт — отсчёта нет", calm and WorldPack.calm_nights() and hud.night_countdown == -1,
+			str(hud.night_countdown))
+	var bird: bool = _pack_nights(true)
+	await _frames(hud, 2)
+	ok("придёт одна птица — отсчёт есть", bird and not WorldPack.calm_nights() and hud.night_countdown > 0,
+			str(hud.night_countdown))
+	WorldPack.clear()
 	Game.time_of_day = Balance.NIGHT_START + 0.02
 	await _frames(hud, 2)
 	ok("ночью отсчёта нет", hud.night_countdown == -1, str(hud.night_countdown))
 	Game.time_of_day = t_save
 	await _frames(hud, 2)
+
+
+## Файл мира без теней и ниндзя, как у трёх наших миров; birds — прилетает ли большая птица. Меняются только
+## правила: сам мир стоит прежний.
+func _pack_nights(birds: bool) -> bool:
+	return WorldPack.apply_text(JSON.stringify({"format": WorldPack.FORMAT, "id": "calm", "title": "Тихий мир",
+			"rules": {"phantoms": false, "mobs": {"ninja": false, "worm": false, "birds": birds, "giant": false}}})) == ""
 
 
 # ------------------------------------------------------------ МИНИКАРТА

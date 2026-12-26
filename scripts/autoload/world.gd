@@ -3000,6 +3000,7 @@ func _place_keeper() -> void:
 		return
 	var post: Vector2i = _keeper_spot(k)
 	if post.x < 0 or not MachineBase.place_machine("KeeperPost", post):
+		print("МИР: хранителю негде встать — задайте keeper.x (колонка от центра мира) или keeper.at (клетка)")
 		return
 	keeper_cell = post
 	var box: Vector2i = post + Vector2i(1, 0)
@@ -3027,7 +3028,9 @@ func ensure_keeper() -> bool:
 
 
 ## Где встать посту хранителя: две свободные клетки рядом на одном полу (пост и сундук).
-## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен.
+## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен. Ищет по всей
+## ширине, как и место постройкам: деревня бывает вплотную к ним, и ближе 90 клеток всё занято —
+## в пределах 80 «Резиновый лес» оставался без хранителя в двух мирах из 24.
 func _keeper_spot(k: Dictionary) -> Vector2i:
 	var at = k.get("at")
 	var want: int = W / 2 + 26
@@ -3044,7 +3047,7 @@ func _keeper_spot(k: Dictionary) -> Vector2i:
 				want = (s["rect"] as Rect2i).position.x - 4
 				break
 	var keep: Array = _pack_keepout() if row < 0 else []
-	for d in 80:
+	for d in W:
 		for x in [want - d, want + d]:
 			if x < 4 or x + 1 > W - 4 or (row < 0 and not _pack_free(keep, x - 1, 4)):
 				continue
