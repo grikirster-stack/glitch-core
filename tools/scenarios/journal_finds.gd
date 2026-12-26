@@ -66,6 +66,9 @@ func run() -> void:
 	ok("нашёл кокос — счёт вырос, карточка: имя, что это, где взять", journal.finds_count() == seen0 + 1
 			and known.begins_with(DB.item_name(hidden)) and known.contains(ItemNotes.about(hidden))
 			and known.contains("Потряси пальму"), known)
+	for id in [IDs.I.STONE, IDs.I.LOG, IDs.I.DOOR]:
+		player.inv.add(id, 1)   # в наших мирах набор новичка свой
+	await wait(0.1)
 	var stone: String = _card_text(IDs.I.STONE)
 	ok("камень: копай, и для чего нужен", stone.contains("Копай: камень") and stone.contains("НУЖЕН ДЛЯ")
 			and stone.contains("Горелка") and stone.contains("и ещё"), stone)

@@ -18,6 +18,15 @@ const DIR: String = "res://tools/scenarios/"
 ## Сценарий может задать свой предел ключом "timeout_ms" в REGISTRY.
 const TIMEOUT_MS: int = 60000
 
+## Сценарии не для наших миров: с --scenario-world они идут в обычном (как MpRunner.HOME_ONLY). Одни ведут
+## котолёт с первого бревна по краям Мурграда — в наших мирах он стоит в порту; другим нужны дикое озеро и
+## семь писем — там у мира свой дневник; третьи сами ставят и снимают файл мира.
+const HOME_ONLY: Array = ["rocket", "one_goal", "last_night", "telescope", "first_words", "star_echo", "paw_card",
+		"first_seven", "roll_call", "keeper_head", "chronicle"]
+## Сценарии про вражду по ночам: в мире со спокойными ночами (WorldPack.night_danger 0) лазутчиков и вылазок
+## нет — тоже идут в обычном.
+const NIGHT_ONLY: Array = ["fair_heist", "fair_spy"]
+
 ## Вес сценария для раскладки --scenario-shard по частям поровну: секунды, которые он
 ## шёл на CI в реальном времени (ubuntu-latest, замер 04.12.2026 по меткам времени лога,
 ## среднее трёх сидов). С --fixed-fps прогон короче, но доли те же. Без записи — 4:
@@ -3114,7 +3123,13 @@ func _next_scenario() -> void:
 	# и сценарии глав (campaign_common), когда строят свой мир без двора.
 	World.yard_skip = false
 	_biome_now = Biomes.MEADOW if bool(entry.get("meadow", false)) else scenario_biome()
-	_world_now = "" if bool(entry.get("meadow", false)) else scenario_world()
+	_world_now = "" if bool(entry.get("meadow", false)) or HOME_ONLY.has(name) else scenario_world()
+	if _world_now != "" and NIGHT_ONLY.has(name):
+		WorldPack.apply_text(_world_text())
+		if WorldPack.night_danger() <= 0.0:
+			_world_now = ""
+	if _world_now == "" and scenario_world() != "":
+		print("  не для этого мира — идёт в обычном")
 	if not skip_reset:
 		_reset_world()
 		# И пустой кошелёк: рыбки прошлых сценариев копятся в профиле. Набралось на две цены
