@@ -5,14 +5,17 @@ mod android;
 mod atlas;
 mod render;
 mod scene;
+mod text;
 mod worlds;
 
 use atlas::Page;
+use mur_glitch_core::cat::Look;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
-use mur_glitch_core::inventory::Inventory;
+use mur_glitch_core::godot::ConfigFile;
+use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::GameWorld;
-use scene::{Gallery, Scene};
+use scene::{Gallery, Press, Scene};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
@@ -21,9 +24,12 @@ use std::rc::Rc;
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
+const PHONE: bool = cfg!(target_os = "android");
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
-/// Ячеек в быстром ряду: на телефоне шесть, на ПК десять.
-const HOTBAR: usize = Inventory::HOTBARS[if cfg!(target_os = "android") { 0 } else { 1 }];
+/// Короткий щелчок держит кнопку столько шагов, иначе он потерялся бы между кадрами.
+const TAP: u8 = 3;
+/// Правая кнопка мыши среди касаний. У пальцев и левой кнопки номера от нуля.
+pub const SECOND: i32 = -1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -38,6 +44,10 @@ pub enum Action {
     Up,
     Down,
     Sprint,
+    /// Клавиша E. В мире открывает двери, в эпизоде копает.
+    Use,
+    /// Клавиша X: забрать постройку.
+    Take,
     Enter,
 }
 
@@ -56,7 +66,10 @@ pub const BUTTONS: [(Action, i32, i32); 7] = [
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
     Button(Action),
+    /// Палец на мире или на карте.
     Field,
+    /// Палец съехал с кнопки. Мира он не трогает, но может найти другую кнопку.
+    Stray,
     // После перехода между экранами ждём отпускания этого пальца.
     Blocked,
 }
@@ -68,6 +81,7 @@ pub struct App {
     /// Где Godot держит данные игры и какие миры игрока там нашлись.
     saves: Option<PathBuf>,
     own: Vec<PathBuf>,
+    profile: Profile,
     /// Мир, открытый с карты атласа. Закроется — вернёмся к той же карте.
     scene: Option<Box<Scene>>,
     /// Рисуется один раз, при первом входе в мир.
@@ -75,6 +89,10 @@ pub struct App {
     slot: PathBuf,
     keys: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
+    /// Где последний раз видели мышь или палец.
+    mouse: (i32, i32),
+    /// Сколько ещё шагов держать щелчок левой и правой кнопкой.
+    taps: [u8; 2],
     jump: bool,
     remainder: u32,
     notice: Option<(&'static str, u64)>,
@@ -99,11 +117,14 @@ impl App {
             page: None,
             saves: None,
             own: Vec::new(),
+            profile: Profile::read(&ConfigFile::default()),
             scene: None,
             gallery: None,
             slot,
             keys: [false; ACTIONS],
             touches: BTreeMap::new(),
+            mouse: (0, 0),
+            taps: [0; 2],
             jump: false,
             remainder: 0,
             notice: None,
@@ -137,6 +158,7 @@ impl App {
     pub fn pause(&mut self) -> io::Result<()> {
         self.keys.fill(false);
         self.touches.clear();
+        self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
         self.save()
@@ -152,6 +174,7 @@ impl App {
         for touch in self.touches.values_mut() {
             *touch = Touch::Blocked;
         }
+        self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
     }
@@ -159,23 +182,28 @@ impl App {
     /// Открывает мир со страницы атласа. В новом крае герой встаёт у этой клетки карты, а без
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
+        let player = worlds::player(&self.profile);
         let (world, cell) = match &self.page {
-            Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, HOTBAR), cell),
-            Some(Page::Own(own)) => match worlds::open(&self.own[own.number]) {
+            Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, player), cell),
+            Some(Page::Own(own)) => match worlds::open(&self.own[own.number], player) {
                 Ok(world) => (world, None),
                 Err(_) => return,
             },
             None => return,
         };
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
-        self.scene = Some(Box::new(Scene::new(gallery.clone(), world, cell)));
+        let look = Look(self.profile.look);
+        self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));
         self.change_screen();
     }
 
     fn toggle_atlas(&mut self) {
         self.change_screen();
         if self.page.take().is_none() {
-            self.own = self.saves.as_deref().map(worlds::list).unwrap_or_default();
+            if let Some(folder) = &self.saves {
+                self.own = worlds::list(folder);
+                self.profile = worlds::profile(folder);
+            }
             self.page = Some(self.first_page());
         }
     }
@@ -185,8 +213,12 @@ impl App {
         if self.own.is_empty() {
             Page::new(SEEDS[0], Biome::Meadow)
         } else {
-            Page::own(&self.own, 0)
+            self.own_page(0)
         }
+    }
+
+    fn own_page(&self, number: usize) -> Page {
+        Page::own(&self.own, number, worlds::player(&self.profile))
     }
 
     /// Стрелки листают края этого сида или миры игрока, «Сид» — сиды, а за последним свои миры.
@@ -200,13 +232,13 @@ impl App {
         let turn = |at: usize, count: usize| (at as i32 + step).rem_euclid(count as i32) as usize;
         Some(match (self.page.as_ref()?, step) {
             (Page::Own(_), 0) => Page::new(SEEDS[0], Biome::Meadow),
-            (Page::Own(own), _) => Page::own(&self.own, turn(own.number, self.own.len())),
+            (Page::Own(own), _) => self.own_page(turn(own.number, self.own.len())),
             (Page::New(map), 0) => {
                 let next = SEEDS.iter().skip_while(|&&seed| seed != map.seed).nth(1);
                 match next {
                     Some(&seed) => Page::new(seed, map.biome),
                     None if self.own.is_empty() => Page::new(SEEDS[0], map.biome),
-                    None => Page::own(&self.own, 0),
+                    None => self.own_page(0),
                 }
             }
             (Page::New(map), _) => {
@@ -222,7 +254,7 @@ impl App {
                 self.scene = None;
                 self.change_screen();
             } else {
-                scene.choose(action);
+                scene.choose(action, self.mouse);
             }
             return;
         }
@@ -238,7 +270,7 @@ impl App {
         match action {
             Action::Atlas => self.toggle_atlas(),
             Action::Jump => self.jump = true,
-            Action::Dig => {
+            Action::Dig | Action::Use => {
                 self.world.dig(x, y);
             }
             Action::Place => {
@@ -258,6 +290,7 @@ impl App {
             | Action::Up
             | Action::Down
             | Action::Sprint
+            | Action::Take
             | Action::Enter => (),
         }
     }
@@ -268,8 +301,29 @@ impl App {
             return;
         }
         *held = down;
-        if down {
+        // В мире ставит правая кнопка мыши, клавиша Q там ничего не значит.
+        let idle = action == Action::Place && self.scene.is_some();
+        if down && !idle {
             self.trigger(action);
+        }
+    }
+
+    /// Мышь прошла над кадром. Нажатий здесь нет.
+    pub fn hover(&mut self, x: i32, y: i32) {
+        self.mouse = (x, y);
+    }
+
+    /// Колесо мыши перебирает быстрый ряд.
+    pub fn scroll(&mut self, steps: i32) {
+        if let Some(scene) = &mut self.scene {
+            scene.scroll(steps);
+        }
+    }
+
+    /// Цифра на клавиатуре: ячейка быстрого ряда, считая с нуля.
+    pub fn select(&mut self, slot: usize) {
+        if let Some(scene) = &mut self.scene {
+            scene.select(slot);
         }
     }
 
@@ -278,10 +332,28 @@ impl App {
             self.touches.remove(&id);
             return;
         }
-        if self.touches.get(&id) == Some(&Touch::Blocked) {
-            return;
+        match self.touches.get(&id) {
+            Some(Touch::Blocked) => return,
+            // Палец, который начал с мира, ведёт прицел и над кнопками.
+            Some(Touch::Field) if self.scene.is_some() => {
+                self.mouse = (x, y);
+                return;
+            }
+            _ => (),
         }
         let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
+        if id == SECOND {
+            // Вне мира правая кнопка ничего не значит и ждёт, пока её отпустят.
+            let scene = self.scene.as_mut().filter(|_| in_view);
+            if scene.is_some_and(|scene| !scene.touch((x, y), true)) {
+                self.touches.insert(id, Touch::Field);
+                self.mouse = (x, y);
+                self.taps[1] = TAP;
+            } else {
+                self.touches.insert(id, Touch::Blocked);
+            }
+            return;
+        }
         let button = BUTTONS
             .iter()
             .filter(|(action, _, _)| match action {
@@ -297,9 +369,13 @@ impl App {
                 self.trigger(action);
             }
         } else if let Some(scene) = &mut self.scene {
-            // Палец, который ведут по миру, не копает цепочку клеток.
-            if in_view && previous.is_none() {
-                scene.tap(x, y);
+            if previous.is_some() {
+                self.touches.insert(id, Touch::Stray);
+            } else if scene.touch((x, y), false) || !in_view {
+                self.touches.insert(id, Touch::Blocked);
+            } else {
+                self.mouse = (x, y);
+                self.taps[0] = TAP;
             }
         } else if let Some(row) = atlas::row_at(y).filter(|_| self.page.is_some() && in_view) {
             self.enter(Some((x, row)));
@@ -314,6 +390,19 @@ impl App {
         }
     }
 
+    /// Что сейчас держат на мире.
+    fn press(&self) -> Press {
+        let field = |first: bool| {
+            let mut touches = self.touches.iter();
+            touches.any(|(&id, &touch)| touch == Touch::Field && (id != SECOND) == first)
+        };
+        Press {
+            at: self.mouse,
+            main: field(true) || self.taps[0] > 0,
+            second: field(false) || self.taps[1] > 0,
+        }
+    }
+
     pub fn advance(&mut self, elapsed_ms: u32) {
         if self.page.is_some() && self.scene.is_none() {
             return;
@@ -322,7 +411,8 @@ impl App {
         if let Some(mut scene) = self.scene.take() {
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
-                scene.step(|action| self.pressed(action));
+                scene.step(|action| self.pressed(action), self.press());
+                self.taps = self.taps.map(|left| left.saturating_sub(1));
             }
             scene.settle();
             self.scene = Some(scene);
