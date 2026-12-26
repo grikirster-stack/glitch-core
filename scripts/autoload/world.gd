@@ -1,8 +1,8 @@
-extends Node2D
+extends "res://scripts/autoload/world_light.gd"
 ## Мир: тайловая сетка, процедурная генерация, физика тайлов, реестр построек.
+## Размеры поля W и H, номер мира world_seed и край biome — в лёгкой части (world_light.gd):
+## её одной хватает меню.
 
-const W: int = 640
-const H: int = 180
 const SEA_LEVEL: int = 52
 const TILE: int = 16
 
@@ -40,9 +40,6 @@ const LIGHT_RADIUS_PER_POWER: float = 60.0
 const LIGHT_CHUNKS_X: int = (W + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по ширине
 const LIGHT_CHUNKS_Y: int = (H + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по высоте
 
-var world_seed: int = 0
-## Биом мира (котолёт, docs/rocket.md): Biomes.MEADOW — Мурград. Ставится до generate().
-var biome: String = "meadow"
 var tiles: PackedByteArray = PackedByteArray()
 var surface: PackedInt32Array = PackedInt32Array()
 ## Срез задней стены (ADR-035): столбцы, которые атомный взрыв открыл небу. Значение — строка,

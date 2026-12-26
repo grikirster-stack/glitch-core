@@ -20664,6 +20664,10 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "Permainan mengirim notifikasi saat kebunmu berhenti tanpamu: sekali sehari, sepulang sekolah sampai sore."
 
 #: scripts/ui/main_menu.gd
+msgid "Игра просыпается…"
+msgstr "Gimnya sedang bangun…"
+
+#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "Gim ini dibuat dengan mesin Godot — gratis dan terbuka. Di bawah ini lisensi mesin dan bagian-bagiannya: lisensi ini wajib ditampilkan bersama gim."
 
