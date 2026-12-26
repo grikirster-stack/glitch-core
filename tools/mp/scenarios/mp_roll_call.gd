@@ -6,7 +6,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    в ленте — у обоих по одному разу; чего гость не видел сам, договаривает хост;
 ##  * семь писем и семь имён за озером, а они общие (StarEcho.share): котёнок поёт имя рощи и у гостя,
 ##    вещи на горизонте гостя мигают в ответ; «А кто восьмой?» — имена всех, кто в игре;
-##  * огоньки в телескопе горят и у гостя: счёт сигналов — в пакете GLOBAL.
+##  * огоньки в телескопе горят и у гостя: счёт сигналов — в пакете GLOBAL; кого уже слышали, каждый считает у
+##    себя — и карточка гостя к ядру больше не зовёт.
 ##
 ## mp_roll_call_server — то же на выделенном сервере: своего героя у него нет, и восьмой — гость.
 
@@ -43,9 +44,11 @@ func run_host() -> void:
 			Tech.read_chapter(SevenLetters.page(land, part))
 	await barrier("in")
 	notes.clear()
+	var fresh: int = RollCall.count(RollCall.fresh())
 	Game._signal_finish()
 	ok("хост: сигнал ушёл — перекличка, отвечают двое", RollCallFx.playing() and RollCallFx.live.answers == RollCall.answers()
 			and RollCall.count(RollCall.answers()) == 2)
+	ok("хост: были двое новых — теперь их слышали", fresh == 2 and RollCall.fresh() == 0, "%d → %d" % [fresh, RollCall.fresh()])
 	await _spin()
 	ok("хост: сколько отозвалось — в ленте, один раз", notes_with("На перекличке 2 из 7") == 1, str(notes))
 	await barrier("two", -1, 60.0)
@@ -62,7 +65,8 @@ func run_host() -> void:
 	await wait(0.6)
 	notes.clear()
 	Game._signal_finish()
-	ok("хост: семь писем и семь имён — котёнок поёт сам", RollCallFx.playing() and RollCallFx.live.tune == ([5, 5, 5] as Array[int]))
+	ok("хост: семь писем и семь имён — котёнок поёт сам", RollCallFx.playing() and RollCallFx.live.tune == ([5, 5, 5] as Array[int])
+			and (Game.signal_heard & RollCall.SANG) != 0 and RollCall.fresh() == 0)
 	await _spin()
 	ok("хост: имя рощи и восьмой — в ленте, по одному разу", notes_with("«Ля-ля-ля!» Котёнок запел первым") == 1
 			and notes_with("А кто восьмой?") == 1, str(notes))
@@ -71,6 +75,7 @@ func run_host() -> void:
 	Tech.reset()
 	Game.signal_sent = false
 	Game.signal_sends = 0
+	Game.signal_heard = 0
 	RollCall.staged = false
 	share_clear(["server"])
 	finish()
@@ -82,6 +87,8 @@ func run_client(i: int) -> void:
 	RollCall.staged = true
 	ok("c%d: два письма хозяина — и у гостя" % i, await wait_until(func() -> bool: return RollCall.count(RollCall.answers()) == 2, WAIT),
 			str(Tech.read_chapters))
+	ok("c%d: этих двоих гость ещё не слышал — карточке есть куда позвать" % i, RollCall.enabled() and RollCall.count(RollCall.fresh()) == 2,
+			"%s, %d" % [RollCall.enabled(), RollCall.fresh()])
 	notes.clear()
 	await barrier("in")
 	ok("c%d: перекличка началась и у гостя" % i, await wait_until(func() -> bool: return RollCallFx.playing(), WAIT))
@@ -100,6 +107,7 @@ func run_client(i: int) -> void:
 			and notes_with("Я понял, что передать") == 1 and notes_with("СИГНАЛ УШЁЛ") == 1, str(notes))
 	ok("c%d: огоньки в телескопе горят и у гостя" % i, Game.signal_sends == 1 and RollCall.count(RollCall.lit()) == 2,
 			"сигналов %d" % Game.signal_sends)
+	ok("c%d: теперь слышал — больше не зовёт" % i, RollCall.fresh() == 0, str(Game.signal_heard))
 	notes.clear()
 	await barrier("two")
 	ok("c%d: вторая перекличка" % i, await wait_until(func() -> bool: return RollCallFx.playing(), WAIT))
@@ -107,6 +115,7 @@ func run_client(i: int) -> void:
 	if fx != null:
 		ok("c%d: семь имён пришли и гостю, котёнок поёт у него имя рощи" % i, fx.tune == ([5, 5, 5] as Array[int]) and fx.answers == RollCall.ALL
 				and Game.star_song.color == 5 and Game.star_song.words.size() == StarEchoSong.EXTRA, "%s, %d" % [str(fx.tune), fx.answers])
+		ok("c%d: и песню он слышал" % i, (Game.signal_heard & RollCall.SANG) != 0 and RollCall.fresh() == 0, str(Game.signal_heard))
 	await _spin()
 	var both: bool = share_get("server") != true
 	ok("c%d: котёнок запел сам, восьмой — все, кто в игре" % i, await _heard("«Ля-ля-ля!» Котёнок запел первым") and await _heard("А кто восьмой?")

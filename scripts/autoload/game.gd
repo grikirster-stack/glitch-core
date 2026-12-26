@@ -261,6 +261,7 @@ func reset_run() -> void:
 	signal_sent = false             # бесконечная игра (#174)
 	signal_sends = 0
 	signal_told = 0
+	signal_heard = 0
 	# Метка базы (ADR-006 § 4, #315): другой мир — снова у капсулы.
 	base_mark = Vector2i(-1, -1)
 	base_mark_set = false
@@ -806,7 +807,7 @@ const OBJECTIVE_CHECK_INTERVAL: float = 0.25
 # i18n: таблица — переводит показ (HUD, objective_text)
 const OBJECTIVE_TITLES: Array = [
 	"", "ПОСТАВЬ ГОРЕЛКУ", "ДОБУДЬ РУДУ", "ПЕРЕЖИВИ НОЧЬ",
-	"ЗАЖГИ ДУГИ", "ЗАПУСТИ ЯДРО", "УДЕРЖИ СИГНАЛ",
+	"ЗАЖГИ ДУГИ", "ПОШЛИ СИГНАЛ", "УДЕРЖИ СИГНАЛ",
 ]
 ## Имена семи дуг: индекс — бит core_arcs, значение — маска Beams.
 ## Белый в списке есть для главы «Радуга» (#179). В свободной игре
@@ -834,6 +835,10 @@ var signal_sends: int = 0
 ## Кто из жителей уже порадовался сигналу (Village.AFTER_SIGNAL): бит — номер жителя. По разу за
 ## игру: летит с героями, как сам сигнал (Voyage). Считает хост.
 var signal_told: int = 0
+## Кто на сигнал уже отзывался: биты 0–6 — места круга, за ними — котёнок, запевший сам (RollCall.SANG).
+## Отзовётся кто-то новый — карточка зовёт к ядру (RollCall.call_card). Летит с героями, как signal_told; по
+## сети каждый считает у себя, а вошедшему число приносит снимок мира.
+var signal_heard: int = 0
 ## Сколько цветков света раскрылось в этом мире (LightBud): самый первый растёт быстрее.
 var light_blooms: int = 0
 ## Счёт цветков свой у каждого края, а голос рощи один на весь путь.
@@ -3435,7 +3440,7 @@ func _hatch_cat_if_night() -> void:
 	cat_hatch_at()
 
 
-## Попытка запустить ядро (E 3 с). Свободная игра — этапы 1–3 и семь дуг.
+## Попытка запустить ядро (E 3 с). Свободная игра — ядро стоит и шесть дуг горят.
 ## Глава сначала сдаёт детали (relay_req), потом запускает, если набрано всё.
 ## hero — кто держит E. true — отсчёт пошёл.
 func try_finish(hero = null) -> bool:
@@ -3685,6 +3690,7 @@ const SAVE_FIELDS: Array[String] = [
 	"relay_have",                        # вклад деталей (глава и сеть, #94)
 	"core_arcs", "core_cell",            # дуги и активное ядро (#175)
 	"signal_sent", "signal_sends", "signal_told",   # бесконечная игра (#174), жители о сигнале
+	"signal_heard",                      # кто на сигнал уже отзывался (ADR-039, глава 4)
 	"base_mark", "base_mark_set", "base_mark_pending", "base_mark_wave",  # метка базы (ADR-006, #315)
 	"raid_active", "raid_phase", "raid_number", "raid_target",  # налёт (ADR-006 § 4, #316)
 	"raid_reward_id", "raid_remain", "raid_checked", "raid_damage",
@@ -3779,6 +3785,8 @@ func load_state(d: Dictionary) -> void:
 		star_echo.reset()
 	# Файл до реплик о сигнале: порадоваться ему жители ещё не успели.
 	signal_told = maxi(0, int(d.get("signal_told", 0)))
+	# Файл до зова к сигналу: на нём ещё никого не слышали.
+	signal_heard = maxi(0, int(d.get("signal_heard", 0)))
 	offline_friend_map = bool(d.get("offline_friend_map", false))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
 	if Net.is_host():
