@@ -91,6 +91,8 @@ func run() -> void:
 	_diary.start()
 	await _tap_e()
 	ok("второе E у воды — синяя роща «Ми-ми-ми»", _named() and echo.preview == 0)
+	ok("имя рощи — и в профиле: её будет видно из наших миров", Profile.read_grove().get("color") == Beams.B
+			and Profile.read_grove().get("beats") == 3, str(Profile.read_grove()))
 	ok("роща отвечает на песню", await wait_until(func() -> bool: return echo.echo_pulse > 0.0, 4.0))
 	await _tap_e()
 	ok("ещё один зов не тратит лепесток и не меняет имя", _named())

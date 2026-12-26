@@ -28301,6 +28301,11 @@ msgstr "Há uma marca de pétala na pata. Mire um raio no broto e traga uma pét
 msgid "Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет."
 msgstr "Mostre algo novo! Asse um pão, venda algo, mande a minhoca ou o carrinho viajar ou acenda uma luz."
 
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Olhe para o horizonte: seu bosque “{name}” também aparece daqui!"
+
 #: scripts/world/star_echo.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Deixe a vara pescar um peixe. Mostre outra pétala à pata e um lago vai surgir atrás do bosque."

@@ -28301,6 +28301,11 @@ msgstr "Patide bir taç yaprağı izi var. Filize ışın tut ve buraya bir taç
 msgid "Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет."
 msgstr "Yeni bir şey göster! Ekmek pişir, bir şey sat, solucanı veya arabayı yola çıkar ya da bir lamba yak."
 
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Ufka bak: korun “{name}” buradan da görünüyor!"
+
 #: scripts/world/star_echo.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Olta bir balık yakalasın. Patiye yeni bir taç yaprak göster, korunun arkasında bir göl belirsin."

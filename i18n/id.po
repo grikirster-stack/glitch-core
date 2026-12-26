@@ -28278,6 +28278,11 @@ msgstr "Ada bekas kelopak di telapak kaki itu. Arahkan sinar ke tunas dan bawa k
 msgid "Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет."
 msgstr "Tunjukkan hal baru! Coba memanggang, berjualan, mengirim cacing atau gerobak, atau menyalakan lampu."
 
+#. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+#: scripts/world/star_echo.gd
+msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
+msgstr "Lihat ke cakrawala: hutanmu “{name}” kelihatan dari sini juga!"
+
 #: scripts/world/star_echo.gd
 msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
 msgstr "Biarkan pancing menangkap ikan. Tunjukkan kelopak baru dan danau akan muncul di balik pepohonan."

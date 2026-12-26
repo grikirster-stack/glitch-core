@@ -7,6 +7,9 @@ extends Node2D
 ## По сети озеро и голоса общие (ADR-039, правило 8): что упало, проснулось и названо, решает хост и шлёт всем
 ## (share → take), а лапу, пробу голосов и Гостя каждый видит у себя. Спел имя — клиент просит хост
 ## (InvOp.NAME), кто первый, того и имя.
+##
+## Наши миры не стучат: имя у них уже есть. Но свой мир котик видит и оттуда (visit): на горизонте — роща и
+## вещи, которым он дал имена дома, и мяу-пианино зовёт их и здесь. Видит это только он сам.
 
 const HIT := Rect2(-31, -73, 87, 77)
 const REACH := 86.0
@@ -18,6 +21,10 @@ const NO_BANK := Vector2i(-1, -1)
 const NET_SLACK := 32.0
 const FAR := "Лапа не расслышала. Подойди к самой воде с лепестком!"   # i18n: таблица
 const TAKEN := "За озером уже так поют. Выбери другой лепесток или форму!"   # i18n: таблица
+# TRANSLATORS: котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
+const HELLO := "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"   # i18n: таблица
+## Столько секунд после входа в наш мир она ждёт, пока пройдут его приветствия.
+const HELLO_AFTER := 25.0
 const Choir := preload("res://scripts/world/star_echo_choir.gd")
 const Guest := preload("res://scripts/world/star_echo_guest.gd")
 const Yard := preload("res://scripts/world/star_echo_yard.gd")
@@ -49,6 +56,8 @@ var _call: bool = false
 ## Звёздочка упала — показать, как она летит к озеру.
 var _due: bool = false
 var _away: bool = false
+## Наш мир видим впервые: через столько секунд роща из дома отзовётся.
+var _hello: float = 0.0
 var _piano: MeowPiano
 var _keys: int = 0
 var _daily_seed: int = -1
@@ -76,6 +85,7 @@ func reset() -> void:
 	_fall = 0.0
 	_call = false
 	_due = false
+	_hello = 0.0
 	_away = false
 	_recovered = false
 	_guest_time = 0.0
@@ -106,6 +116,16 @@ func enabled() -> bool:
 	return not _daily
 
 
+## В гостях: наш мир на сервере, а котик — игрок со своего устройства.
+func visiting() -> bool:
+	return Net.is_client() and WorldPack.active()
+
+
+## Есть кому петь: роща этого мира или своя, видная из гостей.
+func sings() -> bool:
+	return enabled() or visiting()
+
+
 func _peace() -> bool:
 	var v := Game.voyage
 	return not Game.raid_active and Game.raid_phase == Threat.RAID_NONE and not Game.relay_active \
@@ -113,7 +133,7 @@ func _peace() -> bool:
 
 
 func grove_color() -> Color:
-	if Game.star_song.color == 0 or not enabled():
+	if Game.star_song.color == 0 or not sings():
 		return Color.TRANSPARENT
 	return LightBud.tone_of(Game.star_song.color)
 
@@ -166,7 +186,7 @@ static func _rod_near(shore: Vector2i) -> bool:
 
 
 func bloomed(bud: LightBud) -> void:
-	if not enabled():
+	if not sings():
 		return
 	var song := Game.star_song
 	if not song.awake:
@@ -180,6 +200,9 @@ func bloomed(bud: LightBud) -> void:
 
 
 func _process(delta: float) -> void:
+	if visiting():
+		_visit_tick(delta)
+		return
 	var song := Game.star_song
 	var on: bool = Game.state == Game.State.PLAYING and is_instance_valid(Game.player) and enabled()
 	var judge: bool = on and Net.is_authority()
@@ -236,6 +259,46 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+# ------------------------------------------------------------------ В ГОСТЯХ
+
+## Клиент получил снимок мира (Save.apply_join). В нашем мире имён нет — ставим свои, из профиля: у хоста они
+## не появятся, клиент имён не рассылает.
+func visit() -> void:
+	if not visiting():
+		return
+	Game.star_song.load_state(Profile.read_grove(), false)
+	var id: String = String(WorldPack.data.get("id", ""))
+	if Game.star_song.color != 0 and not Profile.read_flag("grove", id):
+		Profile.write_flag("grove", id)
+		_hello = HELLO_AFTER
+
+
+func _visit_tick(delta: float) -> void:
+	var song := Game.star_song
+	var p = Game.player
+	if song.color == 0 or Game.state != Game.State.PLAYING or not is_instance_valid(p) or p.dead or p.indoors():
+		if _left > 0 or _keys > 0 or echo_pulse > 0.0:
+			_quiet()
+		return
+	_tick_song(delta)
+	_tick_piano(p)
+	if _hello > 0.0:
+		_hello -= delta
+		if _hello <= 0.0:
+			_sing(song.tune(song.color), p.global_position, true, 0)
+			Game.notify(Tr.f(HELLO, {"name": StarEchoSong.title(song.tune(song.color))}), grove_color())
+
+
+## Имена своего мира — в профиль: их видно и из наших миров. Помним тот мир, где имя давали последним.
+func _keep_grove() -> void:
+	if Net.no_view or not enabled():
+		return
+	var d: Dictionary = Game.star_song.save_state()
+	d.erase("dream")
+	if Profile.read_grove() != d:
+		Profile.write_grove(d)
+
+
 # ------------------------------------------------------------------ КТО СЧИТАЕТ МИР
 
 ## Дела двора — в копилку форм, звёздочка — в озеро. Котик хозяина мира бывает и дома, и на другом конце карты:
@@ -245,6 +308,8 @@ func _judge() -> void:
 	if not _recovered and song.awake:
 		_recovered = true
 		Yard.recover()
+		if song.color != 0:
+			_keep_grove()
 	if not song.fallen and bank != NO_BANK and Knock.heroes().any(_outside):
 		var was := _seen()
 		song.fallen = true
@@ -345,10 +410,12 @@ func _show_news(was: Array) -> void:
 	if song.color != 0 and was[2] == 0:
 		_cancel()
 		_sing(song.tune(song.color), global_position, true, 0)
+		_keep_grove()
 	elif song.words.size() > int(was[3]):
 		var word: Dictionary = song.words.back()
 		_cancel()
 		_sing(song.tune(word.color), global_position, true, word.shape)
+		_keep_grove()
 
 
 # ------------------------------------------------------------------ КОТИК У ЛАПЫ
@@ -507,7 +574,7 @@ func _quiet() -> void:
 ## Автоматика продолжает играть свои мелодии и не заводит бесконечное эхо.
 func piano_note(piano: MeowPiano, p) -> void:
 	var song := Game.star_song
-	if song.color == 0 or not is_instance_valid(p) or p != Game.player or not enabled() or not _peace() or p.dead or p.indoors():
+	if song.color == 0 or not is_instance_valid(p) or p != Game.player or not sings() or not _peace() or p.dead or p.indoors():
 		return
 	# Разные ноты можно сыграть на соседних инструментах или настроить
 	# следующую клавишу на том же пианино. Верхнее ДО — отдельная октава.

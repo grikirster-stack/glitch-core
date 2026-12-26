@@ -104,7 +104,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 
 func logic_hint() -> String:
 	var song := Game.star_song
-	if song.color != 0 and is_instance_valid(Game.star_echo) and Game.star_echo.enabled():
+	if song.color != 0 and is_instance_valid(Game.star_echo) and Game.star_echo.sings():
 		if not song.words.is_empty():
 			var melody := Game.star_echo.piano_tune(self)
 			var notes := PackedStringArray()
