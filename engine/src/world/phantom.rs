@@ -383,6 +383,7 @@ impl Phantom {
                     kind: self.kind,
                     at: world.hero.position,
                 });
+                world.check_life();
             }
             self.alert = 3.0;
         }

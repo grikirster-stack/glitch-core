@@ -265,6 +265,13 @@ impl GameWorld {
                 let plant = self.plant_near().filter(|_| fresh)?;
                 return Some(Reply::Picked(self.pick_plant(plant)));
             }
+            (Deed::Open, Some(i)) if self.buildings[i].kind == Kind::CatBed => {
+                key.used = true;
+                if fresh {
+                    self.go_to_bed(cell);
+                }
+                return None;
+            }
             (Deed::Open, Some(i)) => {
                 key.used = true;
                 let chest = self.buildings[i].kind == Kind::Chest;

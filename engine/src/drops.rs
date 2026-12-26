@@ -1,8 +1,7 @@
 //! Вещи на земле: падают, складываются в кучки, летят в лапы и со временем
 //! рассыпаются (scripts/entities/item_entity.gd).
 //!
-//! Мешок погибшего, звёздочки в стенах и вещи, которые ждут хозяина на сервере,
-//! остаются в Godot.
+//! Звёздочки в стенах и вещи, которые ждут хозяина на сервере, остаются в Godot.
 
 use crate::body::{cell_of, center, Space, Walker, TILE};
 use crate::catalog::{balance::*, Catalog};
@@ -86,14 +85,19 @@ impl Drops {
     /// Роняет вещь: она подпрыгивает в случайную сторону. То, что выпало за шаг,
     /// кладите после step — двигаться оно начнёт на следующем.
     pub fn toss(&mut self, stack: Stack, at: Vec2) {
-        let velocity = Vec2 {
-            x: self.rng.range(-40., 40.),
-            y: self.rng.range(-130., -70.),
-        };
+        let velocity = self.leap();
         self.list.push(Drop {
             velocity,
             ..Drop::new(stack, at)
         });
+    }
+
+    /// Скорость, с которой подпрыгивает новая вещь.
+    pub(crate) fn leap(&mut self) -> Vec2 {
+        Vec2 {
+            x: self.rng.range(-40., 40.),
+            y: self.rng.range(-130., -70.),
+        }
     }
 
     /// То же для начинки постройки. С `keeps` вещь ждёт хозяина без срока.
@@ -143,41 +147,56 @@ impl Drops {
         let space = &Space { catalog, tiles };
         for i in 0..self.list.len() {
             let mut drop = self.list[i];
-            drop.age += dt;
-            drop.delay = (drop.delay - dt).max(0.);
-            if !drop.keeps && drop.age >= LIFETIME {
-                self.events.push(Event::Crumbled(drop.position));
-                self.list[i].stack = Stack::EMPTY;
-                continue;
-            }
-            let leave = f64::from(DROP_LEAVE_CELLS) * TILE;
-            drop.thrown &= !hero.is_dead() && drop.position.distance_to(hero.position) <= leave;
-            drop.check_floor(space, cells.revision());
-
-            let away = drop.position.distance_to(hero.position);
-            let wanted = !hero.is_dead() && !drop.thrown;
-            if drop.pull.is_some() && !wanted {
-                drop.pull = None;
-                drop.grounded = false;
-            }
-            if drop.pull.is_none() && wanted && drop.delay <= 0. && away < MAGNET * traits.magnet {
-                drop.pull = Some(0.);
-                drop.lift();
-            }
-            if drop.pull.is_some() {
-                drop.fly(hero, away, dt);
-                self.list[i] = drop;
-                if away < PICKUP {
+            match drop.live(space, cells.revision(), hero, traits, dt) {
+                Fate::Crumbled => {
+                    self.events.push(Event::Crumbled(drop.position));
+                    self.list[i].stack = Stack::EMPTY;
+                }
+                Fate::Landed => self.settle(i, drop),
+                Fate::Reached => {
+                    self.list[i] = drop;
                     self.collect(i, catalog, bag);
                 }
-            } else if !drop.grounded && drop.fall(space, dt) {
-                self.settle(i, drop);
-            } else {
-                drop.sway();
-                self.list[i] = drop;
+                Fate::Goes => self.list[i] = drop,
             }
         }
         self.list.retain(|drop| !drop.stack.is_empty());
+    }
+
+    /// Шаг мешка погибшего. Он падает и летит к котику, как вещь, но в кучки не ложится. Из него
+    /// берут всё, что влезет, остальное ждёт внутри.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn step_sack(
+        &mut self,
+        drop: &mut Drop,
+        sack: &mut Vec<Stack>,
+        catalog: &Catalog,
+        cells: &Cells,
+        hero: &Hero,
+        bag: &mut Inventory,
+        traits: &Traits,
+        dt: f64,
+    ) {
+        let tiles = cells.tiles();
+        let space = &Space { catalog, tiles };
+        if drop.live(space, cells.revision(), hero, traits, dt) != Fate::Reached {
+            return;
+        }
+        for stack in sack.iter_mut() {
+            let Stack { count, .. } = *stack;
+            let left = bag.add(catalog, *stack);
+            if left.count < count {
+                let count = count - left.count;
+                self.events.push(Event::Taken(Stack { count, ..*stack }));
+            }
+            *stack = left;
+        }
+        sack.retain(|stack| !stack.is_empty());
+        if let Some(first) = sack.first() {
+            self.events.push(Event::Full(*first));
+            drop.stack = Stack { count: 1, ..*first };
+            drop.wait();
+        }
     }
 
     fn collect(&mut self, i: usize, catalog: &Catalog, bag: &mut Inventory) {
@@ -197,11 +216,7 @@ impl Drops {
         }
         // Герой хотел её взять — подождёт, пока он разгрузится.
         self.events.push(Event::Full(left));
-        drop.keeps = true;
-        drop.pull = None;
-        drop.grounded = false;
-        drop.velocity = Vec2::default();
-        drop.delay = FULL_RETRY;
+        drop.wait();
         self.limit_kept(i);
     }
 
@@ -247,7 +262,72 @@ impl Drops {
     }
 }
 
+/// Что вышло из шага вещи.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Fate {
+    /// Срок вышел.
+    Crumbled,
+    /// Легла на пол.
+    Landed,
+    /// Долетела до лап.
+    Reached,
+    /// Лежит или ещё летит.
+    Goes,
+}
+
 impl Drop {
+    /// Один шаг: вещь стареет, тянется к герою или падает.
+    fn live(
+        &mut self,
+        space: &Space,
+        revision: u32,
+        hero: &Hero,
+        traits: &Traits,
+        dt: f64,
+    ) -> Fate {
+        self.age += dt;
+        self.delay = (self.delay - dt).max(0.);
+        if !self.keeps && self.age >= LIFETIME {
+            return Fate::Crumbled;
+        }
+        let leave = f64::from(DROP_LEAVE_CELLS) * TILE;
+        self.thrown &= !hero.is_dead() && self.position.distance_to(hero.position) <= leave;
+        self.check_floor(space, revision);
+
+        let away = self.position.distance_to(hero.position);
+        let wanted = !hero.is_dead() && !self.thrown;
+        if self.pull.is_some() && !wanted {
+            self.pull = None;
+            self.grounded = false;
+        }
+        if self.pull.is_none() && wanted && self.delay <= 0. && away < MAGNET * traits.magnet {
+            self.pull = Some(0.);
+            self.lift();
+        }
+        if self.pull.is_some() {
+            self.fly(hero, away, dt);
+            return if away < PICKUP {
+                Fate::Reached
+            } else {
+                Fate::Goes
+            };
+        }
+        if !self.grounded && self.fall(space, dt) {
+            return Fate::Landed;
+        }
+        self.sway();
+        Fate::Goes
+    }
+
+    /// Рюкзак полон: вещь падает обратно и ждёт без срока, а через секунду пробует снова.
+    fn wait(&mut self) {
+        self.keeps = true;
+        self.pull = None;
+        self.grounded = false;
+        self.velocity = Vec2::default();
+        self.delay = FULL_RETRY;
+    }
+
     /// Вещь, которая только что появилась и ещё неподвижна.
     pub fn new(stack: Stack, position: Vec2) -> Self {
         Self {
