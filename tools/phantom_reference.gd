@@ -105,7 +105,6 @@ func _cave() -> Vector2i:
 func _spend_night() -> Array:
 	_world._lava_timer = 0.0
 	_world.lava_ticks = 0
-	_world.village_houses.clear()   # уступы домов ядро ещё не знает, котик стоял бы на них только здесь
 	for m in _world.machines.values():
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)

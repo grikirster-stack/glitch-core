@@ -3,9 +3,13 @@
 
 use super::{cornice, look::Look, overhang, roof_line, DOOR};
 use crate::{
+    art::SIZE,
     canvas::Rect,
     math::{floor, round, sin, Vec2},
-    worldgen::house::{Block, House, Kind, Roof},
+    worldgen::{
+        house::{Block, House, Kind, Roof},
+        Cell, World,
+    },
 };
 use alloc::{vec, vec::Vec};
 use core::f64::consts::{FRAC_PI_2, PI};
@@ -16,6 +20,52 @@ pub struct Ledge {
     pub line: Vec<Vec2>,
     /// Под снегом едут санки и лыжи.
     pub snowy: bool,
+}
+
+/// Уступы одного дома, поставленного в мир.
+pub struct Ledges {
+    pub list: Vec<Ledge>,
+    /// Левый край самого левого уступа и правый край самого правого.
+    pub span: (f32, f32),
+}
+
+impl Ledges {
+    /// Уступы всех домов по порядку. У норы он один — крышка колодца на улице.
+    pub fn of(land: &World) -> Vec<Self> {
+        let corner = |cell: Cell| Vec2 {
+            x: (cell.x * SIZE) as f32,
+            y: (cell.y * SIZE) as f32,
+        };
+        let lid = land.village.as_ref().map(|village| {
+            let left = corner(village.lid());
+            let line = vec![left, left.offset(f64::from(2 * SIZE), 0.)];
+            Ledge { line, snowy: false }
+        });
+        let placed = land.houses.iter().map(|lot| {
+            if lot.house.kind == Kind::Scout {
+                return lid.clone().into_iter().collect();
+            }
+            let at = corner(lot.cell);
+            let mut list = ledges(&lot.house, &Look::new(&lot.house, land.biome));
+            for point in list.iter_mut().flat_map(|ledge| &mut ledge.line) {
+                *point = *point + at;
+            }
+            list
+        });
+        placed.map(Self::new).collect()
+    }
+
+    fn new(list: Vec<Ledge>) -> Self {
+        let left = list.iter().map(|ledge| ledge.line[0].x);
+        let right = list.iter().map(|ledge| ledge.line[ledge.line.len() - 1].x);
+        Self {
+            span: (
+                left.fold(f32::INFINITY, f32::min),
+                right.fold(f32::NEG_INFINITY, f32::max),
+            ),
+            list,
+        }
+    }
 }
 
 /// Верх стены: по верхней кромке карниза.
@@ -140,7 +190,7 @@ fn dome_line(block: &Block) -> Vec<Vec2> {
 }
 
 /// Высота уступа под точкой x. За его краями — высота края.
-pub(super) fn height(line: &[Vec2], x: f64) -> f64 {
+pub(crate) fn height(line: &[Vec2], x: f64) -> f64 {
     if x <= line[0].x() {
         return line[0].y();
     }

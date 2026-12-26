@@ -71,8 +71,7 @@ impl Yard {
             tiles: &self.tiles,
         };
         for _ in 0..steps {
-            self.hero
-                .step(&space, |_, _| false, &self.traits, keys, 1. / 60.);
+            self.hero.step(&space, &(), &self.traits, keys, 1. / 60.);
         }
     }
 
