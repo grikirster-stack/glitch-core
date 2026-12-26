@@ -1,7 +1,7 @@
 //! Пиксельный пейзаж Мурры. Вся анимация привязана к шагу мира, включая
 //! облака, блики и огни. Два снимка в один и тот же момент совпадут.
 
-use crate::{Action, BUTTONS, HEIGHT, WIDTH};
+use crate::{screen::STAGE, Action, BUTTONS};
 use mur_glitch_core::episode::{World, AIR, CELL as TILE, COLS, DIRT, ROWS, STONE};
 
 const INK: u32 = 0x221b36;
@@ -10,12 +10,11 @@ const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
 
 pub(crate) fn draw(
-    pixels: &mut [u32],
+    scene: &mut Canvas,
     world: &World,
     pressed: impl Fn(Action) -> bool,
     message: Option<&str>,
 ) {
-    let mut scene = Canvas(pixels);
     let time = (world.tick % 65536) as i32;
     scene.sky(time);
     scene.valley(time);
@@ -52,8 +51,8 @@ pub(crate) fn draw(
     scene.counter(world.blocks);
     for (action, cx, cy) in BUTTONS {
         let color = match action {
-            // Рюкзак, импульс и чужой файл — не из эпизода.
-            Action::Bag | Action::Pulse | Action::File => continue,
+            // Чужой файл принимает атлас.
+            Action::File => continue,
             Action::Atlas => MINT,
             Action::Dig if target == DIRT => GOLD,
             Action::Place if can_place => MINT,
@@ -81,18 +80,53 @@ pub(super) fn blend(a: u32, b: u32, k: i32) -> u32 {
     pair(0xff00ff) | pair(0x00ff00)
 }
 
-pub(super) struct Canvas<'a>(pub(super) &'a mut [u32]);
+/// Кадр или его часть: точки ряд за рядом. За свой край рисунок не выходит.
+pub(super) struct Canvas<'a> {
+    dots: &'a mut [u32],
+    /// Сколько точек от ряда до ряда. У части кадра ряд в памяти длиннее её самой.
+    pitch: usize,
+    pub size: (i32, i32),
+}
+
+impl<'a> Canvas<'a> {
+    pub fn new(dots: &'a mut [u32], size: (i32, i32)) -> Self {
+        let pitch = size.0 as usize;
+        assert_eq!(dots.len(), pitch * size.1 as usize, "кадр другого размера");
+        Self { dots, pitch, size }
+    }
+
+    /// Все точки кадра подряд. У части их так не взять.
+    pub fn whole(&mut self) -> &mut [u32] {
+        debug_assert_eq!(self.pitch, self.size.0 as usize);
+        self.dots
+    }
+
+    /// Прямоугольник кадра со своим началом. Он целиком внутри.
+    pub fn part(&mut self, (x, y): (i32, i32), size: (i32, i32)) -> Canvas<'_> {
+        debug_assert!(x >= 0 && y >= 0 && x + size.0 <= self.size.0 && y + size.1 <= self.size.1);
+        Canvas {
+            dots: &mut self.dots[y as usize * self.pitch + x as usize..],
+            pitch: self.pitch,
+            size,
+        }
+    }
+
+    /// Точки одного ряда. Он внутри кадра.
+    pub fn row(&mut self, y: i32) -> &mut [u32] {
+        let from = y as usize * self.pitch;
+        &mut self.dots[from..from + self.size.0 as usize]
+    }
+}
 
 impl Canvas<'_> {
     pub(super) fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
         let left = x.max(0);
-        let right = (x + w).min(WIDTH as i32);
+        let right = (x + w).min(self.size.0);
         if left >= right {
             return;
         }
-        for row in y.max(0)..(y + h).min(HEIGHT as i32) {
-            let offset = row as usize * WIDTH;
-            self.0[offset + left as usize..offset + right as usize].fill(color | 0xff000000);
+        for row in y.max(0)..(y + h).min(self.size.1) {
+            self.row(row)[left as usize..right as usize].fill(color | 0xff000000);
         }
     }
 
@@ -109,12 +143,14 @@ impl Canvas<'_> {
     }
 
     fn glow(&mut self, x: i32, y: i32, r: i32) {
-        for v in (y - r).max(0)..=(y + r).min(HEIGHT as i32 - 1) {
-            for u in (x - r).max(0)..=(x + r).min(WIDTH as i32 - 1) {
+        let across = (x - r).max(0)..(x + r + 1).min(self.size.0);
+        for v in (y - r).max(0)..(y + r + 1).min(self.size.1) {
+            let row = self.row(v);
+            for u in across.clone() {
                 let d = (x - u).pow(2) + (y - v).pow(2);
                 if d < r * r {
                     let k = 12 - (12 * d) / (r * r);
-                    let p = &mut self.0[v as usize * WIDTH + u as usize];
+                    let p = &mut row[u as usize];
                     *p = 0xff000000 | blend(*p, GOLD, k * k);
                 }
             }
@@ -122,16 +158,17 @@ impl Canvas<'_> {
     }
 
     fn sky(&mut self, t: i32) {
-        for y in (0..HEIGHT as i32).step_by(2) {
+        let (wide, tall) = STAGE.size;
+        for y in (0..tall).step_by(2) {
             let ink = if y < 100 {
                 blend(0x392f73, 0xcd769a, y * 256 / 100)
             } else {
                 blend(0xcd769a, 0xffcb8b, (y - 100) * 3)
             };
-            self.rect(0, y, WIDTH as i32, 2, ink);
+            self.rect(0, y, wide, 2, ink);
         }
         for i in 0..94 {
-            let x = grain(i, 14) % WIDTH as i32;
+            let x = grain(i, 14) % wide;
             let y = grain(i, 24) % 108;
             if (i + t / 17) % 17 == 0 {
                 self.spark(x, y, IVORY);
@@ -174,11 +211,11 @@ impl Canvas<'_> {
         // Ближние откосы темнее. Силуэт холма рисуем полосами в два пикселя.
         for (layer, base, shade) in [(0, 167, 0xc77f92), (1, 195, 0x965c82), (2, 222, 0x594773)] {
             let height = |n| grain(n + 17, layer + 71) % 32;
-            for x in (0..WIDTH as i32).step_by(2) {
+            for x in (0..STAGE.size.0).step_by(2) {
                 let p = x / 64;
                 let h = (height(p) * (64 - x % 64) + height(p + 1) * (x % 64)) / 64;
                 let y = base - h - grain(x / 4, layer) % 3;
-                self.rect(x, y, 2, HEIGHT as i32 - y, shade);
+                self.rect(x, y, 2, STAGE.size.1 - y, shade);
                 if x % 18 == 0 && layer > 0 {
                     let r = 3 + grain(x, layer) % 7;
                     self.rect(x - 1, y - r * 2, 3, r * 2 + 4, shade);
@@ -480,15 +517,11 @@ impl Canvas<'_> {
         self.panel(x - 20, y - 20, 40, 40, face);
         let mut bar = |u: i32, v: i32, w: i32, h: i32| self.rect(x + u, y + v, w, h, color);
         match action {
-            Action::Left | Action::Right | Action::Jump | Action::Down => {
-                let upright = matches!(action, Action::Jump | Action::Down);
-                let sign = if matches!(action, Action::Left | Action::Jump) {
-                    -1
-                } else {
-                    1
-                };
+            Action::Left | Action::Right | Action::Jump => {
+                let upright = action == Action::Jump;
+                let sign = if action == Action::Right { 1 } else { -1 };
                 if upright {
-                    bar(-3, -9 - sign, 6, 19);
+                    bar(-3, -8, 6, 19);
                 } else {
                     bar(-10, -3, 20, 6);
                 }
@@ -555,33 +588,13 @@ impl Canvas<'_> {
                 self.rect(x + 3, y - 4, 4, 3, 0x37988c);
                 self.rect(x + 5, y - 7, 5, 5, 0xe94e67);
             }
-            Action::Bag => {
-                // Рюкзак с клапаном и карманом.
-                bar(-4, -13, 8, 3);
-                bar(-9, -10, 18, 21);
-                self.rect(x - 7, y - 3, 14, 2, face);
-                self.rect(x - 2, y - 4, 4, 5, face);
-                self.rect(x - 5, y + 3, 10, 6, face);
-                self.rect(x - 3, y + 5, 6, 2, color);
-            }
-            Action::Pulse => {
-                // Волна расходится от котика: середина, круг и дуги вокруг него.
-                bar(-2, -2, 5, 5);
-                for side in [-1, 1] {
-                    bar(-3, side * 7 - 1, 7, 2);
-                    bar(side * 7 - 1, -3, 2, 7);
-                    bar(-4, side * 13 - 1, 9, 2);
-                    bar(side * 13 - 1, -4, 2, 9);
-                    for turn in [-1, 1] {
-                        bar(side * 5 - 1, turn * 5 - 1, 3, 3);
-                        bar(side * 10 - 1, turn * 10 - 1, 3, 3);
-                    }
-                }
-            }
             // Этих действий на экране нет.
             Action::Reset
             | Action::Close
             | Action::Up
+            | Action::Down
+            | Action::Bag
+            | Action::Pulse
             | Action::Sprint
             | Action::Use
             | Action::Take

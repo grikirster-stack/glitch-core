@@ -26,7 +26,7 @@ pub(super) struct Skis {
 
 impl Skis {
     /// Что сказать о прошедшем шаге.
-    fn watch(&mut self, hero: &Hero) -> Option<String> {
+    fn watch(&mut self, hero: &Hero, touch: bool) -> Option<String> {
         self.launched = (self.launched - STEP).max(0.);
         let feats = hero.feats;
         if let Some(tiles) = feats.eased {
@@ -38,14 +38,14 @@ impl Skis {
         }
         let on_roof = hero.gear.is_some() && hero.snowy_roof().is_some();
         let is_new = on_roof && !std::mem::replace(&mut self.has_ridden_roof, true);
-        is_new.then(|| words::ROOF.into())
+        is_new.then(|| words::roof(touch).into())
     }
 }
 
 impl Scene {
     /// Трамплин, мягкая посадка и рекорды.
     pub(super) fn cheer(&mut self) {
-        if let Some(words) = self.skis.watch(&self.world.hero) {
+        if let Some(words) = self.skis.watch(&self.world.hero, self.by_touch()) {
             self.say(&words);
         }
         for best in self.world.bests.clone() {
@@ -59,7 +59,7 @@ impl Scene {
         let gear = world.bag.selected_stack().item.ski_gear()?;
         let is_fast = world.hero.velocity.x().abs() > SPEED;
         match world.hero.gear {
-            Some(_) => (!rides || is_fast).then_some(words::SLIDE),
+            Some(_) => (!rides || is_fast).then(|| words::slide(self.by_touch())),
             None => (!rides).then(|| words::find_snow(gear)),
         }
     }
@@ -114,16 +114,16 @@ mod tests {
         let mut skis = Skis::default();
         let mut hero = Hero::new(Vec2::default());
         (hero.gear, hero.feats.launched) = (Some(Item::SNOWBOARD), true);
-        assert!(skis.watch(&hero).unwrap().contains("сальто"));
-        assert_eq!(skis.watch(&hero), None);
+        assert!(skis.watch(&hero, false).unwrap().contains("сальто"));
+        assert_eq!(skis.watch(&hero, false), None);
         hero.feats.launched = false;
         for _ in 0..(REMIND / STEP) as i32 {
-            assert_eq!(skis.watch(&hero), None);
+            assert_eq!(skis.watch(&hero, false), None);
         }
         (hero.gear, hero.feats.launched) = (Some(Item::SLED), true);
-        assert!(!skis.watch(&hero).unwrap().contains("сальто"));
+        assert!(!skis.watch(&hero, false).unwrap().contains("сальто"));
         hero.feats.eased = Some(9);
-        assert!(skis.watch(&hero).unwrap().contains("Мягкая посадка"));
+        assert!(skis.watch(&hero, false).unwrap().contains("Мягкая посадка"));
     }
 
     #[test]
@@ -144,7 +144,7 @@ mod tests {
         for _ in 0..30 {
             scene.step(|_| false, Default::default());
         }
-        assert_eq!(plate(&scene), [words::SLIDE]);
+        assert_eq!(plate(&scene), [words::slide(false)]);
         let board = (resort.x + 53, resort.floor - 1);
         scene.world.hero.position =
             Vec2::new((board.0 * 16 - 20).into(), scene.world.hero.position.y());

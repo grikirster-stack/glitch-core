@@ -1,15 +1,16 @@
 //! Окно «что возить»: образец груза выбирают из списка, без вещи в лапе. Открывает его клавиша E у
 //! тележки (scripts/ui/sample_panel.gd).
 use super::{
-    draw::{BIG, CELL, DIM, EDGE, GOOD, HELD, ICON, PAPER, TALL, TEXT, TITLE, WARN},
-    Area, Scene, FRAME, SWIPE,
+    draw::{CELL, DIM, EDGE, GOOD, HELD, PAPER, TEXT, TITLE, WARN},
+    Area, Scene, SWIPE,
 };
 use crate::{
     render::{blend, Canvas},
+    screen::{Device, STAGE},
     text::{self, wrap},
-    PHONE,
 };
 use mur_glitch_core::{
+    art::SIZE,
     body::center,
     catalog::Item,
     sound::{Cue, Sound},
@@ -25,28 +26,57 @@ const REACH: f64 = 100.;
 /// Сколько секунд держится ответ на выбор.
 const TOLD: f64 = 6.;
 
-const WINDOW: Area = if PHONE {
-    Area(0, 0, FRAME.0, FRAME.1)
-} else {
-    Area(130, 48, 380, 264)
-};
-const CLOSE: Area = if PHONE {
-    Area(542, 4, 90, 34)
-} else {
-    Area(487, 54, 15, 15)
-};
-/// Первая клетка списка, шаг вбок и вниз. Столбцов и рядов на экране — столько.
-const FIRST: Area = if PHONE {
-    Area(8, 96, 204, 36)
-} else {
-    Area(138, 108, 119, 21)
-};
-const NEXT: (i32, i32) = if PHONE { (208, 39) } else { (122, 23) };
 const COLUMNS: usize = 3;
-const ROWS: usize = if PHONE { 5 } else { 7 };
-/// Букв в строке окна и сколько строк влезет над списком и под ним.
-const LETTERS: usize = if PHONE { 51 } else { 60 };
+/// Сколько строк влезет над списком и под ним.
 const LINES: (usize, usize) = (3, 2);
+
+/// Раскладка окна в обычном кадре. В широком оно стоит посередине, как рюкзак.
+struct Sheet {
+    /// Во сколько раз крупнее буквы и значки.
+    big: i32,
+    frame: Area,
+    close: Area,
+    /// Первая клетка списка, шаг вбок и вниз, сколько рядов видно.
+    first: Area,
+    next: (i32, i32),
+    rows: usize,
+    /// Букв в строке и где начинается рассказ о тележке.
+    letters: usize,
+    story: i32,
+}
+
+/// Окно на весь экран телефона.
+static THUMBS: Sheet = Sheet {
+    big: 2,
+    frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
+    close: Area(542, 4, 90, 34),
+    first: Area(8, 96, 204, 36),
+    next: (208, 39),
+    rows: 5,
+    letters: 51,
+    story: 40,
+};
+
+/// Окно под мышь.
+static DESK: Sheet = Sheet {
+    big: 1,
+    frame: Area(130, 48, 380, 264),
+    close: Area(487, 54, 15, 15),
+    first: Area(138, 108, 119, 21),
+    next: (122, 23),
+    rows: 7,
+    letters: 60,
+    story: 24,
+};
+
+impl Sheet {
+    /// Место вещи: столбец и ряд от первого видимого.
+    fn place(&self, column: usize, row: usize) -> Area {
+        let Area(x, y, wide, tall) = self.first;
+        let (right, down) = self.next;
+        Area(x + column as i32 * right, y + row as i32 * down, wide, tall)
+    }
+}
 
 pub(in crate::scene) struct Sample {
     /// Где стоит тележка.
@@ -60,36 +90,25 @@ pub(in crate::scene) struct Sample {
     drag: Option<(i32, i32)>,
 }
 
-/// Место вещи в окне: столбец и ряд от первого видимого.
-fn place(column: usize, row: usize) -> Area {
-    let Area(x, y, wide, tall) = FIRST;
-    Area(
-        x + column as i32 * NEXT.0,
-        y + row as i32 * NEXT.1,
-        wide,
-        tall,
-    )
-}
-
 impl Sample {
     fn rows(&self) -> usize {
         self.choices.len().div_ceil(COLUMNS)
     }
 
-    fn scroll(&mut self, rows: i32) {
-        let last = self.rows().saturating_sub(ROWS);
+    fn scroll(&mut self, sheet: &Sheet, rows: i32) {
+        let last = self.rows().saturating_sub(sheet.rows);
         self.first = self.first.saturating_add_signed(rows as isize).min(last);
     }
 
     /// Вещи на экране и где они.
-    fn seen(&self) -> impl Iterator<Item = (Item, Area)> + '_ {
+    fn seen<'a>(&'a self, sheet: &'a Sheet) -> impl Iterator<Item = (Item, Area)> + 'a {
         let seen = self.choices.iter().skip(self.first * COLUMNS);
-        let seen = seen.take(ROWS * COLUMNS).enumerate();
-        seen.map(|(i, &item)| (item, place(i % COLUMNS, i / COLUMNS)))
+        let seen = seen.take(sheet.rows * COLUMNS).enumerate();
+        seen.map(|(i, &item)| (item, sheet.place(i % COLUMNS, i / COLUMNS)))
     }
 
-    fn item(&self, at: (i32, i32)) -> Option<Item> {
-        let mut seen = self.seen();
+    fn item(&self, sheet: &Sheet, at: (i32, i32)) -> Option<Item> {
+        let mut seen = self.seen(sheet);
         seen.find(|(_, area)| area.holds(at)).map(|(item, _)| item)
     }
 }
@@ -103,11 +122,19 @@ fn chosen(place: &Workplace) -> Item {
 }
 
 impl Scene {
+    fn sheet(&self) -> &'static Sheet {
+        match self.device {
+            Device::Touch => &THUMBS,
+            Device::Keys => &DESK,
+        }
+    }
+
     /// Открыть список для тележки в этой клетке. Клавиша E гладила работника — окно гладит тоже.
     pub(in crate::scene) fn open_sample(&mut self, cell: Cell) {
         let Some(i) = self.world.building_at(cell) else {
             return;
         };
+        self.end_touch();
         self.world.greet(i);
         self.cues.append(&mut self.world.ear.cues);
         self.chirp(1.2);
@@ -121,7 +148,9 @@ impl Scene {
             drag: None,
         };
         let row = sample.choices.iter().position(|&item| item == now);
-        sample.scroll((row.unwrap_or(0) / COLUMNS) as i32 + 1 - ROWS as i32);
+        let sheet = self.sheet();
+        let row = (row.unwrap_or(0) / COLUMNS) as i32;
+        sample.scroll(sheet, row + 1 - sheet.rows as i32);
         self.sample = Some(sample);
     }
 
@@ -137,6 +166,7 @@ impl Scene {
 
     /// Прошёл шаг мира. Тележку сняли или котик от неё ушёл — окно закрывается само.
     pub(in crate::scene) fn step_sample(&mut self) {
+        let sheet = self.sheet();
         let Some(sample) = &mut self.sample else {
             return;
         };
@@ -150,52 +180,55 @@ impl Scene {
             // Сундук за тележкой и рюкзак меняются.
             Some(i) => {
                 sample.choices = self.world.sample_choices(i);
-                sample.scroll(0);
+                sample.scroll(sheet, 0);
             }
             None => self.sample = None,
         }
     }
 
-    pub(super) fn press_sample(&mut self, at: (i32, i32)) {
+    pub(super) fn press_sample(&mut self) {
+        let (sheet, at) = (self.sheet(), self.cursor());
         let Some(sample) = &mut self.sample else {
             return;
         };
-        if CLOSE.holds(at) {
+        if sheet.close.holds(at) {
             self.sample = None;
-        } else if PHONE {
+        } else if self.device == Device::Touch {
             // Палец мог начать листать: вещь выберем, когда его отпустят.
             sample.drag = Some((at.1, 0));
-        } else if let Some(item) = sample.item(at) {
+        } else if let Some(item) = sample.item(sheet, at) {
             self.pick_sample(item);
         }
     }
 
-    pub(super) fn slide_sample(&mut self, at: (i32, i32)) {
+    pub(super) fn slide_sample(&mut self) {
+        let (sheet, at) = (self.sheet(), self.cursor());
         let Some(sample) = &mut self.sample else {
             return;
         };
         if let Some((start, turned)) = &mut sample.drag {
-            let rows = (*start - at.1) / NEXT.1;
+            let rows = (*start - at.1) / sheet.next.1;
             let more = rows - std::mem::replace(turned, rows);
-            sample.scroll(more);
+            sample.scroll(sheet, more);
         }
     }
 
     pub(super) fn release_sample(&mut self) {
+        let (sheet, at) = (self.sheet(), self.cursor());
         let Some(sample) = &mut self.sample else {
             return;
         };
         let tapped = sample.drag.take();
-        let tapped =
-            tapped.filter(|&(start, turned)| turned == 0 && (start - self.pointer.1).abs() < SWIPE);
-        if let Some(item) = tapped.and_then(|_| sample.item(self.pointer)) {
+        let tapped = tapped.filter(|&(start, turned)| turned == 0 && (start - at.1).abs() < SWIPE);
+        if let Some(item) = tapped.and_then(|_| sample.item(sheet, at)) {
             self.pick_sample(item);
         }
     }
 
     pub(super) fn scroll_sample(&mut self, rows: i32) {
+        let sheet = self.sheet();
         if let Some(sample) = &mut self.sample {
-            sample.scroll(rows);
+            sample.scroll(sheet, rows);
         }
     }
 
@@ -212,37 +245,39 @@ impl Scene {
     }
 
     pub(super) fn draw_sample(&self, canvas: &mut Canvas, sample: &Sample) {
-        let world = &self.world;
-        let Area(x, y, wide, tall) = WINDOW;
+        let (world, sheet) = (&self.world, self.sheet());
+        let (big, touch) = (sheet.big, self.device == Device::Touch);
+        let Area(x, y, wide, tall) = sheet.frame;
         canvas.rect(x, y, wide, tall, PAPER);
         canvas.border(x, y, wide, tall, EDGE);
-        canvas.label(x + 8, y + 10, BIG, "Тележка - что возить", TITLE);
-        let Area(left, top, side, deep) = CLOSE;
-        let hot = !PHONE && CLOSE.holds(self.pointer);
+        canvas.label(x + 8, y + 10, big, "Тележка - что возить", TITLE);
+        let Area(left, top, side, deep) = sheet.close;
+        let hot = !touch && sheet.close.holds(self.cursor());
         canvas.rect(left, top, side, deep, if hot { 0x244257 } else { 0x1c2e3d });
         canvas.border(left, top, side, deep, EDGE);
-        canvas.centred(CLOSE, if PHONE { "Закрыть" } else { "×" }, TEXT);
+        canvas.centred(sheet.close, big, if touch { "Закрыть" } else { "×" }, TEXT);
         let Some(i) = world.building_at(sample.cell) else {
             return;
         };
         let line = |canvas: &mut Canvas, down: i32, words: &str, most: usize, color| {
-            let mut rows = wrap(words, LETTERS);
+            let mut rows = wrap(words, sheet.letters);
             if rows.len() > most {
                 rows.truncate(most);
                 rows[most - 1] += "…";
             }
             for (row, words) in (0..).zip(rows) {
-                canvas.label(x + 8, y + down + row * (TALL + 4), BIG, &words, color);
+                canvas.label(x + 8, y + down + row * (7 * big + 4), big, &words, color);
             }
         };
         let status = world.place_status(i);
-        line(canvas, if PHONE { 40 } else { 24 }, &status, LINES.0, DIM);
+        line(canvas, sheet.story, &status, LINES.0, DIM);
         let now = world.workplace(i).map_or(Item::NONE, chosen);
-        for (item, area) in sample.seen() {
+        for (item, area) in sample.seen(sheet) {
             self.draw_choice(canvas, item, area, item == now);
         }
         let (told, left) = &sample.told;
-        let foot = FIRST.1 + ROWS as i32 * NEXT.1 + 4 - y;
+        let list = sheet.rows as i32 * sheet.next.1;
+        let foot = sheet.first.1 + list + 4 - y;
         if *left > 0. {
             line(canvas, foot, told, LINES.1, WARN);
         } else {
@@ -255,25 +290,27 @@ impl Scene {
             };
             line(canvas, foot, &words, LINES.1, TEXT);
         }
-        if !PHONE {
+        if !touch {
             let keys = "ЛКМ - выбрать. Колесо - листать. E - закрыть";
             canvas.label(x + 8, y + tall - 13, 1, keys, DIM);
         }
         let rows = sample.rows();
-        if rows > ROWS {
+        if rows > sheet.rows {
             // Полоска прокрутки у края окна.
-            let tall = ROWS as i32 * NEXT.1 - 2;
+            let tall = list - 2;
             let part = |n: usize| tall * n as i32 / rows as i32;
             let left = x + wide - 5;
-            canvas.rect(left, FIRST.1, 2, tall, CELL);
-            let top = FIRST.1 + part(sample.first);
-            canvas.rect(left, top, 2, part(ROWS).max(4), DIM);
+            canvas.rect(left, sheet.first.1, 2, tall, CELL);
+            let top = sheet.first.1 + part(sample.first);
+            canvas.rect(left, top, 2, part(sheet.rows).max(4), DIM);
         }
     }
 
     fn draw_choice(&self, canvas: &mut Canvas, item: Item, area: Area, now: bool) {
         let Area(x, y, wide, tall) = area;
-        let hot = !PHONE && area.holds(self.pointer);
+        let big = self.sheet().big;
+        let icon = SIZE * big;
+        let hot = self.device == Device::Keys && area.holds(self.cursor());
         let paper = blend(CELL, 0xffffff, if hot { 24 } else { 0 });
         canvas.rect(x, y, wide, tall, paper);
         let edge = if now {
@@ -285,18 +322,18 @@ impl Scene {
         let name = match item {
             Item::NONE => "всё подряд".to_owned(),
             item => {
-                let at = (x + 3, y + (tall - ICON) / 2);
-                self.draw_icon(canvas, item, at, ICON);
+                let at = (x + 3, y + (tall - icon) / 2);
+                self.draw_icon(canvas, item, at, icon);
                 self.world.catalog.item_name(item).to_lowercase()
             }
         };
-        let left = x + ICON + 6;
+        let left = x + icon + 6;
         let room = x + wide - left - 2;
         // Длинное название — мелкими буквами.
-        let size = if text::width(&name, BIG) > room {
+        let size = if text::width(&name, big) > room {
             1
         } else {
-            BIG
+            big
         };
         let fits = (room / text::width("О", size)) as usize;
         let name: String = name.chars().take(fits).collect();

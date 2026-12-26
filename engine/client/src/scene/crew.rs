@@ -2,7 +2,7 @@
 //! зона копилки и всё, что хозяйство говорит игроку (scripts/machines/workplace.gd,
 //! scripts/machines/fish_pail.gd, scripts/world/workers.gd).
 use super::Scene;
-use crate::{text, PHONE};
+use crate::text;
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, center},
@@ -50,7 +50,9 @@ pub(super) struct Zones {
 impl Zones {
     /// Курсор задержался, а потом ушёл.
     const DWELL: f64 = 0.25;
-    const LINGER: f64 = if PHONE { 3. } else { 1.5 };
+    const LINGER: f64 = 1.5;
+    /// Палец коснулся копилки и убрался, а зону ещё надо рассмотреть.
+    const TOUCHED: f64 = 3.;
     /// Копилку только что поставили или вырастили.
     const FRESH: f64 = 5.;
 
@@ -134,7 +136,12 @@ impl Scene {
 
     /// На копилку навели курсор, её поставили или вырастили — видно, докуда тянется зона.
     pub(super) fn watch_pails(&mut self) {
-        let aim = self.world.aim_cell(self.under(self.pointer));
+        let aim = self.world.aim_cell(self.aimed());
+        let linger = if self.by_touch() {
+            Zones::TOUCHED
+        } else {
+            Zones::LINGER
+        };
         let level = |cell| {
             let i = self.world.building_at(cell)?;
             self.world.pail(i).map(|pail| pail.level)
@@ -149,7 +156,7 @@ impl Scene {
         zones.aimed = seen.map(|level| (aim, before.map_or(0., |(_, time, _)| time + STEP), level));
         if let Some((cell, time, now)) = zones.aimed {
             if time >= Zones::DWELL {
-                zones.light(cell, Zones::LINGER);
+                zones.light(cell, linger);
             }
             if before.is_some_and(|(_, _, level)| now > level) {
                 zones.light(cell, Zones::FRESH);
@@ -185,9 +192,10 @@ impl Scene {
             }
             label(sketch, -35, &words, ZONE);
         }
-        let (x, y) = cell_of(self.under(self.pointer));
+        let (x, y) = cell_of(self.aimed());
         let cell = Cell { x, y };
-        if held && !PHONE && world.building_at(cell).is_none() && world.lets_zone_in(cell) {
+        let free = world.building_at(cell).is_none() && world.lets_zone_in(cell);
+        if held && free && !self.by_touch() {
             let near = center((x, y)).distance_to(world.hero.position) <= paws::REACH;
             let color = if near && world.fits(Item::FISH_PAIL, cell) {
                 FITS
@@ -291,6 +299,7 @@ mod tests {
     use super::*;
     use crate::{
         scene::{Gallery, Press},
+        screen::Device,
         worlds, Action, App,
     };
     use mur_glitch_core::{
@@ -311,7 +320,8 @@ mod tests {
 
     /// Котик в небе на стальном полу и эти постройки, считая клетки вправо от него.
     fn yard(kinds: &[(Machine, i32)]) -> Scene {
-        let player = worlds::player(&Profile::read(&ConfigFile::default()));
+        let profile = Profile::read(&ConfigFile::default());
+        let player = worlds::player(&profile, Device::Keys);
         let mut world = GameWorld::new(31337, Biome::Meadow, player);
         for x in YARD.x - 20..YARD.x + 20 {
             for y in 0..=YARD.y {
