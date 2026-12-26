@@ -2,9 +2,9 @@ extends SceneTree
 ## Движение героя для ядра на Rust (ADR-037): настоящий Player идёт по миру кадр за кадром.
 ##
 ## В engine/target/hero.bin лежат карты и записи: какие клавиши держал игрок, где после этого
-## кадра оказался герой, с какой скоростью, сколько у него здоровья и воздуха. Восемь карт —
-## рельеф краёв, остальные — полосы препятствий из всего, на чём герой ходит по-особому.
-## engine/examples/verify_hero.rs проходит их заново и сравнивает каждый кадр до бита.
+## кадра оказался герой, с какой скоростью, сколько у него здоровья и воздуха и что было слышно.
+## Восемь карт — рельеф краёв, остальные — полосы препятствий из всего, на чём герой ходит
+## по-особому. engine/examples/verify_hero.rs проходит их заново и сравнивает каждый кадр до бита.
 ## Дома, лианы и постройки убраны: уступы, лазание и посадка на них — следующие части.
 
 const OUTPUT := "res://engine/target/hero.bin"
@@ -25,6 +25,7 @@ const QUESTIONS := 3000
 
 var _world: Node
 var _track: RefCounted   # engine/tools/track.gd
+var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
 var _file: FileAccess
 
@@ -37,6 +38,8 @@ func _run() -> void:
 	_world = root.get_node("World")
 	_track = load("res://engine/tools/track.gd").new(_world, _rng)
 	_world.blind = true
+	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
+	load("res://scripts/core/profile.gd").write_jump_best(10000)   # рекорд батута — дело профиля, в ядре его нет
 	_world.generate(31337)
 	_world.village_houses.clear()
 	_world.village_cell = Vector2i(-1, -1)
@@ -144,6 +147,9 @@ func _walk(cell: Vector2i, tough: bool, touch: bool, crouched: bool = false) -> 
 		_file.store_8(int(hero.on_ground) | int(hero.climbing) << 1 | int(hero.facing > 0) << 2)
 		_file.store_double(hero.hp)
 		_file.store_double(hero.air)
+		var heard: PackedFloat64Array = _ears.take()
+		_file.store_8(heard.size())
+		_file.store_buffer(heard.to_byte_array())
 	hero.free()
 
 

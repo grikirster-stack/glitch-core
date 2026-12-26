@@ -61,6 +61,9 @@ pub mod sparks;
 pub mod street;
 pub mod view;
 
+// Звук.
+pub mod sound;
+
 // Миры и профиль из версии на Godot.
 pub mod godot;
 pub mod legacy_save;

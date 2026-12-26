@@ -1,9 +1,14 @@
-//! Адаптер Android. Все вызовы приходят с потока интерфейса одной Activity.
-use super::{App, HEIGHT, WIDTH};
+//! Адаптер Android. Вызовы приходят с потока интерфейса одной Activity, и только `sound` —
+//! из потока звука.
+use super::{
+    audio::{Speaker, BLOCK},
+    App, HEIGHT, WIDTH,
+};
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::path::Path;
 use std::ptr::null_mut;
+use std::sync::Mutex;
 
 type Java = *mut c_void;
 extern "C" {
@@ -11,6 +16,7 @@ extern "C" {
     fn mur_copy_path(env: Java, path: Java, buf: *mut u8, capacity: i32) -> i32;
     fn mur_text(env: Java, text: *const u16, len: i32) -> Java;
     fn mur_pixels(env: Java, dst: Java, pixels: *const u32, len: i32);
+    fn mur_samples(env: Java, dst: Java, samples: *const i16, len: i32);
 }
 
 struct Session {
@@ -21,6 +27,8 @@ struct Session {
 thread_local! {
     static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
 }
+
+static SPEAKER: Mutex<Option<Speaker>> = Mutex::new(None);
 
 fn text(env: Java, message: &str) -> Java {
     let utf16: Vec<_> = message.encode_utf16().collect();
@@ -47,7 +55,9 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
         return text(env, "Некорректная кодировка пути");
     };
     match App::open(Path::new(dir)) {
-        Ok(app) => {
+        Ok(mut app) => {
+            // Паника в потоке звука не должна запирать игру.
+            *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
             SESSION.set(Some(Session {
                 app,
                 pixels: vec![0; WIDTH * HEIGHT],
@@ -74,6 +84,18 @@ extern "system" fn Java_com_glitchcore_episode_Episode_frame(
             unsafe { mur_pixels(env, pixels, data.as_ptr(), data.len() as i32) };
         }
     });
+}
+
+/// Следующая порция звука, левый и правый отсчёт по очереди.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_sound(env: Java, _: Java, samples: Java) {
+    let mut block = [0; BLOCK];
+    if let Ok(mut speaker) = SPEAKER.lock() {
+        if let Some(speaker) = &mut *speaker {
+            speaker.fill(&mut block);
+        }
+    }
+    unsafe { mur_samples(env, samples, block.as_ptr(), block.len() as i32) };
 }
 
 #[no_mangle]

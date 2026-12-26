@@ -1,6 +1,8 @@
 //! Повтор игры из tools/play_reference.gd: тот же ввод в том же мире, кадр за кадром.
 #[path = "common/world.rs"]
 mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
 
 use look::{
     beckon, compare, compare_save, floats, hero, meet, numbers, player, relive, settle, sower,
@@ -42,6 +44,7 @@ pub fn check(system: &str) {
     let (mut failures, mut frames) = (0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut events = [0; TAKEN + 4];
+    let mut heard = sounds::Heard::default();
     let mut replies = 0;
     let mut plights = BTreeMap::new();
     for (number, room) in rooms.iter().enumerate() {
@@ -79,7 +82,9 @@ pub fn check(system: &str) {
                 let fresh = fresh.filter(|drop| drop.age == 0.0 && drop.delay > 0.3);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 for event in &world.paws.events {
-                    events[kind(event, world.denied.is_some())] += 1;
+                    if let Some(kind) = kind(event, world.denied.is_some()) {
+                        events[kind] += 1;
+                    }
                 }
                 events[TAKEN] += usize::from(world.taken.is_some());
                 match world.tended {
@@ -99,10 +104,14 @@ pub fn check(system: &str) {
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
+                let noise = heard.listen(&world.ear, expected, frame);
+                if let Some(noise) = &noise {
+                    eprintln!("{when}, {noise}");
+                }
                 if godot != rust {
                     eprintln!("{when}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}");
                 }
-                let same = meet(&when, &world, &mut shades) & (godot == rust);
+                let same = meet(&when, &world, &mut shades) & (godot == rust) & noise.is_none();
                 failures += usize::from(!same);
                 if failures > before + 2 {
                     break;
@@ -147,6 +156,12 @@ pub fn check(system: &str) {
     if !plights.is_empty() {
         println!("Что было с котиком: {plights:?}");
     }
+    println!(
+        "Звуков {}: {:?}. Вентиляции гудели {} кадров",
+        heard.total(),
+        heard.counts(),
+        heard.hums()
+    );
     println!(
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
@@ -221,8 +236,8 @@ fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
 }
 
 /// Место события в счёте. `denied` — постройка не далась.
-fn kind(event: &Event, denied: bool) -> usize {
-    match event {
+fn kind(event: &Event, denied: bool) -> Option<usize> {
+    Some(match event {
         Event::Struck { .. } => 0,
         Event::Broken { .. } => 1,
         Event::Dropped { .. } => 2,
@@ -231,5 +246,6 @@ fn kind(event: &Event, denied: bool) -> usize {
         Event::Refused { .. } => 4,
         Event::Foreign { .. } => 5,
         Event::Turned { .. } => 6,
-    }
+        Event::Stripped { .. } | Event::Clicked { .. } => return None,
+    })
 }

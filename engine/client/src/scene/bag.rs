@@ -339,6 +339,7 @@ impl Scene {
         let locked = matches!(notice, Some(Notice::Lock(_)));
         self.touched |= locked || world.hand != hand || world.bag != bag;
         if let Some(notice) = notice {
+            self.cues.extend(notice.cue());
             let mut words = notice.words(world);
             if let Notice::Lack(recipe) = notice {
                 // Как добыть первое недостающее, договариваем, если строка влезет в окно.

@@ -26,7 +26,7 @@ const FARM: Array[String] = ["Barrel", "Dispenser", "FlowerLamp", "LightBud", "L
 ## Постройки, у которых E уже работает и в ядре. У остальных сверяем только, кому E достанется.
 const USABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay",
 	"Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Pharos", "Plate", "Press", "Sensor",
-	"Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron"]
+	"Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron", "Piano"]
 ## Что кладут в печку и в котёл, и то, что они не берут.
 const SUPPLIES: Array[int] = [IDs.I.FLOUR, IDs.I.FLOUR, IDs.I.EGG, IDs.I.EGG, IDs.I.COAL, IDs.I.COAL, IDs.I.CHERRY, IDs.I.APPLE,
 	IDs.I.COCONUT, IDs.I.MILK, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE, IDs.I.FLOWER, IDs.I.WHEAT, IDs.I.BREAD, IDs.I.COOKIE, IDs.I.CLAY]
@@ -67,6 +67,7 @@ var _save: GDScript
 var _machines: GDScript
 var _items: GDScript
 var _hero: Node2D
+var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
 var _yards: Array[Vector2i] = []
 ## Постройки, которых коснулось последнее действие.
@@ -93,6 +94,7 @@ func _run() -> void:
 	_game.player = _hero
 	_game.local_player = _hero
 	_game.players = [_hero]
+	_ears = load("res://engine/tools/sound_spy.gd").install(self, _hero)
 	var cases: Array = []
 	for world: Array in WORLDS:
 		var file := _build_world(world[0], world[1])
@@ -291,6 +293,7 @@ func _pack() -> PackedInt64Array:
 func _step() -> Dictionary:
 	_said.clear()
 	_touched.clear()
+	_ears.take()
 	var before := _world.get_child_count()
 	var act := _act()
 	var drops: Array = []
@@ -312,6 +315,7 @@ func _step() -> Dictionary:
 	return {
 		"act": act,
 		"said": _said.duplicate(),
+		"sounds": _ears.take(),
 		"drops": things,
 		"bag": _bag(),
 		"building": _building(_world.machines[act["cell"]]) if _world.machines.has(act["cell"]) else "",

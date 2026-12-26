@@ -26,6 +26,7 @@ use crate::{
     night::{self, Body, Event, Ground, Night, Shadow, Tonight},
     paws::REACH,
     rng::Rng,
+    sound::Sound,
     worldgen::Cell,
 };
 use alloc::vec::Vec;
@@ -43,6 +44,8 @@ const PULSE_PERIOD: f64 = 8.0;
 const CREDIT: f64 = 40.0;
 /// Решётки копатели грызут раз в столько секунд.
 const GNAW_PERIOD: f64 = 0.25;
+/// Маяк бьёт из точки на столько пикселей выше своей середины.
+pub(super) const MUZZLE: f64 = 6.0;
 
 /// Что случилось на этом шаге с тенями и постройками. По этим событиям клиент пускает пар,
 /// искры и звук.
@@ -174,9 +177,26 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ НОЧЬ
 
+    /// Насколько опасна ночь. В мастерской теней нет, поэтому и вентиляции там тихие.
+    pub fn danger(&self) -> f64 {
+        if self.is_workshop() {
+            0.0
+        } else {
+            1.0
+        }
+    }
+
+    /// Вентиляции без решётки.
+    pub fn open_vents(&self) -> impl Iterator<Item = Cell> + '_ {
+        let sealed = |cell: &Cell| self.grates.iter().any(|(grate, _)| grate == cell);
+        let vents = self.land.vents.iter().copied();
+        vents.filter(move |cell| !sealed(cell))
+    }
+
     /// Шаг директора: кто выходит, кому пора отойти.
     pub(super) fn watch_night(&mut self) {
         self.forget_gone();
+        self.hear_dusk();
         let dark = self.clock.is_night();
         if !dark && self.night.is_idle() {
             return;
@@ -195,7 +215,7 @@ impl GameWorld {
             tonight: self.tonight(),
             dark,
             scripted: false,
-            danger: if self.is_workshop() { 0.0 } else { 1.0 },
+            danger: self.danger(),
             heroes: &[night::Hero {
                 at: self.hero.position,
                 chased: pack.len(),
@@ -221,12 +241,18 @@ impl GameWorld {
         for event in events {
             self.obey(event, &mut pack, dark);
         }
+        self.ear.quiet(self.night.pending.len());
         self.phantoms = pack;
+    }
+
+    fn steam(&mut self, cell: Cell, kind: Shadow) {
+        self.omens.push(Omen::Steam { cell, kind });
+        self.ear.warn(cell);
     }
 
     fn obey(&mut self, event: Event, pack: &mut Vec<Phantom>, dark: bool) {
         match event {
-            Event::Warning { cell, kind } => self.omens.push(Omen::Steam { cell, kind }),
+            Event::Warning { cell, kind } => self.steam(cell, kind),
             Event::Arrival {
                 kind,
                 at,
@@ -239,6 +265,10 @@ impl GameWorld {
                 }
                 if dark {
                     phantom.gap = phantom.touch_gap(self);
+                    // Стая выходит разом, и сигнал на неё один.
+                    if number == 0 || pack.iter().all(|other| other.pack != number) {
+                        self.hear(Sound::Alarm, -20.0, 1.6);
+                    }
                 }
                 pack.push(phantom);
                 self.threat.spawned += 1;
@@ -482,7 +512,7 @@ impl GameWorld {
             pharos.shots += 1;
             let from = center((cell.x, cell.y));
             self.omens.push(Omen::Zap {
-                from: from.offset(0.0, -6.0),
+                from: from.offset(0.0, -MUZZLE),
                 to: pack[target].position,
             });
             self.hurt_phantom(&mut pack[target], PHAROS_RED_DAMAGE * power, from);
@@ -572,7 +602,7 @@ impl GameWorld {
     pub fn beckon(&mut self, cell: Cell, kind: Shadow) {
         let mut events = Vec::new();
         self.night.warn(cell, kind, &mut events);
-        self.omens.push(Omen::Steam { cell, kind });
+        self.steam(cell, kind);
     }
 
     /// Начать случай теней заново: сверка с игрой ведёт его с того же места.

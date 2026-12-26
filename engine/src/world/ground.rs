@@ -22,7 +22,8 @@ impl GameWorld {
     /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает.
     pub(super) fn walk(&mut self, input: Input) {
         self.hero.recover(&self.traits, STEP);
-        if !self.hero.is_dead() {
+        let alive = !self.hero.is_dead();
+        if alive {
             self.tire(input.keys.sprint);
         }
         let digs = input.hands.dig || self.paws.progress > 0.;
@@ -34,6 +35,11 @@ impl GameWorld {
         hero.go(&self.space(), self, &traits, input.keys, STEP);
         self.hero = hero;
         self.check_life();
+        if alive {
+            let runs = input.keys.sprint && !self.traits.exhausted;
+            self.hero.rustle(runs, STEP);
+            self.ear.follow(&self.hero, runs);
+        }
     }
 
     /// Стоит ли над лагерем Большое дерево.
