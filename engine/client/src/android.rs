@@ -96,7 +96,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pause(env: Java, _: Java)
     SESSION.with_borrow_mut(|current| match current {
         Some(session) => match session.app.pause() {
             Ok(()) => null_mut(),
-            Err(e) => text(env, &format!("Не удалось сохранить эпизод. {e}")),
+            Err(e) => text(env, &format!("Игра не записалась. {e}")),
         },
         None => text(env, "Сеанс игры не открыт"),
     })

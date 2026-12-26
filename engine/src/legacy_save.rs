@@ -8,7 +8,7 @@ use crate::{
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
 
 /// Версия формата, до которой файлы умеет читать игра.
-const VERSION: u32 = 3;
+pub(crate) const VERSION: u32 = 3;
 const BUNDLE_VERSION: u32 = 1;
 /// Предел `Save.BUNDLE_MAX_BYTES`. Мир с восемью краями занимает около мегабайта.
 const SIZE_MAX: usize = 64 * 1024 * 1024;
