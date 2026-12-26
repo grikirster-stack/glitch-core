@@ -987,7 +987,7 @@ func locked_reason(b: String) -> String:
 	if can_fly_to(b):
 		return ""
 	if Biomes.next_of(_frontier()) == b:
-		return Tr.pack("помоги котикам этого мира: заданий %d/%d", [mini(village_done, Biomes.TASKS_TO_OPEN),
+		return Tr.pack("помоги котикам этого края: заданий %d/%d", [mini(village_done, Biomes.TASKS_TO_OPEN),
 				Biomes.TASKS_TO_OPEN])
 	return Tr.word("сначала открой биомы по порядку")
 

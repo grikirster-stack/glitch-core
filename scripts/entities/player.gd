@@ -7317,7 +7317,7 @@ func _shape_snow(cell: Vector2i) -> void:
 	var tid: int = World.get_tile_v(cell)
 	var next: int = DB.shape_next(tid)
 	if next < 0 or World.machines.has(cell) or World.is_protected(cell):
-		_notify("Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в снежном мире)",
+		_notify("Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в краю «Снег»)",
 				Color(1.0, 0.75, 0.55), IDs.I.SNOW)
 		return
 	World.set_tile(cell.x, cell.y, next)
