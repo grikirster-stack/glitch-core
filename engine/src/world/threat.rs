@@ -379,7 +379,7 @@ impl GameWorld {
     }
 
     /// Горит ли горелка под этим номером.
-    fn burns(&self, i: usize) -> bool {
+    pub(super) fn burns(&self, i: usize) -> bool {
         let device = &self.beams.placed()[i].device;
         let stopped = matches!(device, Device::Burner { stopped: true, .. });
         let work = &self.buildings[i].work;
@@ -462,7 +462,9 @@ impl GameWorld {
         for (cell, hp) in &mut self.grates {
             let at = center((cell.x, cell.y));
             let mut diggers = self.phantoms.iter().filter(|p| p.kind == Shadow::Burrower);
-            if diggers.any(|p| square(at - p.position) <= GRATE_REACH_PX * GRATE_REACH_PX) {
+            if diggers
+                .any(|p| at.distance_squared_to(p.position) <= GRATE_REACH_PX * GRATE_REACH_PX)
+            {
                 *hp -= bite;
                 if *hp <= 0.0 {
                     broken.push(*cell);
@@ -590,7 +592,7 @@ impl GameWorld {
         let at = center((from.x, from.y));
         let mut best: Option<(usize, f64, usize)> = None;
         for (i, phantom) in pack.iter().enumerate().filter(|(_, p)| p.alive) {
-            let gap = square(phantom.position - at);
+            let gap = phantom.position.distance_squared_to(at);
             let kind = phantom.kind.id();
             let rank = TURRET_PRIORITY.iter().position(|&other| other == kind);
             let rank = rank.unwrap_or(TURRET_PRIORITY.len());
@@ -714,7 +716,7 @@ impl GameWorld {
     pub fn scare(&mut self, at: Vec2, radius: f64, seconds: f64) {
         let mut pack = core::mem::take(&mut self.phantoms);
         for phantom in &mut pack {
-            if square(phantom.position - at) <= radius * radius {
+            if phantom.position.distance_squared_to(at) <= radius * radius {
                 phantom.drop_fish(self);
                 phantom.scare(seconds, at);
             }
@@ -775,9 +777,4 @@ impl GameWorld {
         let now = game.map_or(0, |game| game.int(key, 0));
         self.set_game(key, (now + more).into());
     }
-}
-
-/// distance_squared_to: квадрат расстояния в f32.
-fn square(Vec2 { x, y }: Vec2) -> f64 {
-    f64::from(x * x + y * y)
 }

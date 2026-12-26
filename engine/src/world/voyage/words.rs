@@ -9,7 +9,7 @@ use crate::{catalog::Item, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
 
 /// Имя края на доске и на карте и что там есть (`Biomes.NAMES`, `BLURBS`).
-pub(super) fn land(land: Biome) -> [&'static str; 2] {
+pub(in crate::world) fn land(land: Biome) -> [&'static str; 2] {
     match land {
         Biome::Meadow => ["Мурград", "луга, сакуры и Мурград"],
         Biome::Snow => ["Снег", "снег, лёд и ёлочки, котики в ушанках и варежках"],
@@ -112,7 +112,7 @@ impl GameWorld {
 
 impl Voyage {
     /// «крепость 45 — Каменный замок».
-    pub(super) fn fort_words(&self) -> String {
+    pub(in crate::world) fn fort_words(&self) -> String {
         let rank = RANKS[self.siege.rank].name;
         format!("крепость {} — {rank}", self.siege.fort)
     }

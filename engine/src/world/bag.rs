@@ -361,7 +361,7 @@ impl GameWorld {
     }
 
     /// Сундук лагеря высадки.
-    fn camp_chest(&self) -> Cell {
+    pub(super) fn camp_chest(&self) -> Cell {
         let land = self.rest.get("world");
         let saved = land.and_then(|land| super::cell(land.get("camp_chest_cell")?));
         let camp = self.land.camp;

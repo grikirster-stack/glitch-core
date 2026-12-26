@@ -30,6 +30,12 @@ pub struct Chest {
 impl Chest {
     pub const SIZE: usize = 24;
 
+    /// Сколько здесь этой вещи.
+    pub(super) fn count_of(&self, item: Item) -> u32 {
+        let same = self.slots.iter().filter(|slot| slot.item == item);
+        same.map(|slot| slot.count).sum()
+    }
+
     /// Отдаст ли сундук вещь постройке, которую поставил `builder`.
     pub(super) fn gives_to(&self, builder: i64) -> bool {
         let yard = |uid: i64| YARDS.iter().position(|&yard| yard == uid);

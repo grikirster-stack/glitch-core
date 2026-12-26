@@ -4,8 +4,8 @@
 
 mod cargo;
 mod shop;
-mod siege;
-mod words;
+pub(super) mod siege;
+pub(super) mod words;
 
 pub use siege::{Siege, Watch};
 
@@ -28,7 +28,7 @@ pub const STORE: i32 = 8;
 pub const TASKS: i64 = 5;
 /// Ростом котолёт в столько клеток, и столько неба нужно ему над носом.
 pub const TALL: i32 = 7;
-const SKY: i32 = 12;
+pub(super) const SKY: i32 = 12;
 /// Собирается он столько секунд, а площадку ему ищут не дальше стольких клеток от доски.
 const BUILD: f64 = 4.0;
 const NEAR: i32 = 18;
@@ -49,7 +49,7 @@ pub struct Line {
 }
 
 impl Line {
-    fn short(&self) -> u32 {
+    pub(super) fn short(&self) -> u32 {
         self.need.saturating_sub(self.have)
     }
 }
@@ -160,9 +160,9 @@ pub struct Voyage {
     pub visited: Vec<Biome>,
     pub flights: i64,
     /// В какой день пришла посылка за рыбок: больше одной в день не присылают.
-    bought: Option<i64>,
+    pub bought: Option<i64>,
     /// Край, который выбрали сами. Без него летят в следующий по цепочке.
-    target: Option<Biome>,
+    pub(super) target: Option<Biome>,
     /// Доска, которая считает склад. Остальные — запасные.
     pub board: Option<Cell>,
     pub cargo: Vec<Line>,
@@ -171,7 +171,7 @@ pub struct Voyage {
     pub rocket: Option<Rocket>,
     pub siege: Siege,
     /// Сколько заданий выполнила деревня, когда склад считали в последний раз.
-    helped: i64,
+    pub(super) helped: i64,
     count: f64,
     look: f64,
     /// Для какого списка и о каких вещах уже сказано, что их хватит.
@@ -181,7 +181,7 @@ pub struct Voyage {
 }
 
 /// Следующий край по цепочке перелётов.
-fn next(land: Biome) -> Option<Biome> {
+pub(super) fn next(land: Biome) -> Option<Biome> {
     Biome::ALL.get(place(land) + 1).copied()
 }
 
@@ -266,12 +266,12 @@ impl Voyage {
     }
 
     /// Доля бака.
-    fn fuel(&self) -> f64 {
+    pub(super) fn fuel(&self) -> f64 {
         self.rocket.as_ref().map_or(0.0, |rocket| rocket.fuel)
     }
 
     /// Самый дальний край, где уже были.
-    fn frontier(&self) -> Biome {
+    pub(super) fn frontier(&self) -> Biome {
         let far = self.visited.iter().copied().max_by_key(|&land| place(land));
         far.unwrap_or(Biome::Meadow)
     }
@@ -440,7 +440,7 @@ impl GameWorld {
 
     /// Уедет ли груз на склад прямо из этого сундука: он свой, без замочка и стоит не на складе.
     /// Ничейный — не в счёт, его запас общий.
-    fn sends_cargo(&self, i: usize) -> bool {
+    pub(super) fn sends_cargo(&self, i: usize) -> bool {
         let Building {
             kind,
             cell,
@@ -730,7 +730,7 @@ impl GameWorld {
 
 /// Сквозь это котолёт взлетает. Лагерь стоит под кроной Большого дерева, и без листвы тут неба
 /// у лагеря не нашлось бы.
-fn is_sky(tile: Tile) -> bool {
+pub(super) fn is_sky(tile: Tile) -> bool {
     matches!(
         tile,
         Tile::AIR | Tile::WATER | Tile::FOLIAGE | Tile::GARLAND

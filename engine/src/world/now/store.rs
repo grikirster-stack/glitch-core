@@ -1,0 +1,530 @@
+//! Склад, груз и котолёт (`Voyage.card` из scripts/world/voyage.gd): поставить доску и сундук,
+//! собрать груз и отнести его, построить котолёт, заправить его дугами ядра и лететь.
+
+use super::{apart, light::arc_words, make::trunk, middle, Card, PART};
+use crate::{
+    catalog::{Item, Tile},
+    math::Vec2,
+    terrain::Biome,
+    world::{
+        self,
+        garden::CHOP_REACH,
+        voyage::{is_sky, next, siege::CORE, words::land, SKY, STORE, TALL},
+        work::words::plural,
+        GameWorld, Line,
+    },
+    worldgen::{Cell, PlantKind},
+};
+use alloc::{format, string::String, vec::Vec};
+
+/// На другую строку списка карточка перескочит, если нынешняя не росла столько секунд: под
+/// землёй камень, уголь и руда идут вперемешку.
+const HOLD: f64 = 8.0;
+/// Груз не растёт столько секунд — пора нести готовое, даже если склад далеко.
+const REMIND: f64 = 60.0;
+/// Глубже стольких клеток котик ушёл за рудой, и от неё его не отзывают. Поднялся — ещё столько
+/// секунд: у входа в пещеру глубина скачет с каждым прыжком.
+const DEEP: i32 = 6;
+const RISEN: f64 = 10.0;
+/// Груз стоит столько секунд — предложить посылку за рыбок. Предложение висит минуту и вернётся
+/// не раньше, чем через четыре.
+const STILL: f64 = 120.0;
+const OFFER: f64 = 60.0;
+const AGAIN: f64 = 240.0;
+
+/// Что карточка помнит о грузе.
+#[derive(Debug)]
+pub(super) struct Memory {
+    /// Какую строку списка котик собирает и когда она выросла.
+    goal: Option<Item>,
+    grew: f64,
+    /// Сколько чего было при прошлом взгляде и когда выросла хоть одна неполная строка.
+    sums: Vec<(Item, u32)>,
+    moved: f64,
+    /// Когда котик в последний раз был глубоко.
+    down: f64,
+    /// Когда предложили посылку.
+    offered: f64,
+}
+
+impl Default for Memory {
+    fn default() -> Self {
+        Self {
+            goal: None,
+            grew: f64::NEG_INFINITY,
+            sums: Vec::new(),
+            moved: 0.0,
+            down: f64::NEG_INFINITY,
+            offered: f64::NEG_INFINITY,
+        }
+    }
+}
+
+impl GameWorld {
+    /// Дело ради перелёта. `None` — перелёт ещё не начат или лететь некуда.
+    pub(super) fn voyage_card(&mut self) -> Option<Card> {
+        if self.rainbow.hold.is_some() {
+            return None;
+        }
+        let to = self.destination();
+        let title = to.map_or("Котолёт".into(), |to| {
+            let [name, _] = land(to);
+            format!("Котолёт → «{name}»")
+        });
+        if self.is_loaded() {
+            return Some(self.rocket_card().titled(&title));
+        }
+        let voyage = &self.voyage;
+        let further = next(voyage.frontier()).filter(|&further| !self.can_fly(further));
+        let is_free = to.is_none() || voyage.target.is_none() && voyage.board.is_none();
+        if let Some(further) = further.filter(|_| is_free) {
+            // Дальше пускают поручения жителей.
+            return self.errand_card(further);
+        }
+        let to = to?;
+        let card = match self.voyage.board {
+            Some(board) => self.store_card(board),
+            None if self.is_store_due(to) => self.station_card(Item::STORAGE, middle(self.base())),
+            None => return None,
+        };
+        // У некоторых дел название своё.
+        let own = !card.title.is_empty();
+        Some(if own { card } else { card.titled(&title) })
+    }
+
+    /// Пора ли ставить доску склада. Старый мир, где собирали сигнал, сперва доводят до конца.
+    fn is_store_due(&self, to: Biome) -> bool {
+        let voyage = &self.voyage;
+        let built = voyage.rocket.is_some();
+        let begun = built || voyage.flights > 0 || self.land.biome != Biome::Meadow;
+        // Новых краёв не осталось, а обратно не зовут.
+        let back = !built && voyage.target.is_none() && voyage.visited.contains(&to);
+        (begun || self.leads_voyage()) && !back
+    }
+
+    /// Где просят ставить: у сундука, который игрок назвал базой, а без него — у капсулы лагеря.
+    pub(super) fn base(&self) -> Cell {
+        let game = self.rest.get("game");
+        let game = game.filter(|game| game.flag("base_mark_set", false));
+        let mark = game.and_then(|game| world::cell(game.get("base_mark")?));
+        let stands = |&mark: &Cell| {
+            let building = self.building_at(mark);
+            building.is_some_and(|i| self.buildings[i].chest.is_some())
+        };
+        mark.filter(stands).unwrap_or(self.land.camp)
+    }
+
+    // ------------------------------------------------------------------ КОТОЛЁТ
+
+    /// Груз в трюме: заправить котолёт дугами ядра, отстоять ночь и лететь.
+    fn rocket_card(&mut self) -> Card {
+        let core = Item::RAINBOW_CORE;
+        if let Some(watch) = self.watch_rocket() {
+            let card = Card::new(watch.text, core, Some(watch.at)).told(watch.detail);
+            return card.counted(watch.have as u32, watch.need as u32);
+        }
+        let place = self.voyage.rocket.as_ref().map(|rocket| rocket.cell);
+        let place = place.unwrap_or(self.land.camp);
+        let door = middle(place).offset(0.0, -8.0);
+        let fuel = self.voyage.fuel();
+        if fuel >= 1.0 && !self.is_sky_open(place) {
+            let card = Card::new("Освободи небо над котолётом", Item::NONE, Some(door));
+            return card.told("Убери блоки над носом котолёта");
+        } else if fuel >= 1.0 {
+            let card = Card::new("Садись в котолёт", Item::STORAGE, Some(door));
+            return card.told("Войди через дверцу котолёта");
+        }
+        let siege = &self.voyage.siege;
+        let (have, need) = (siege.arcs, siege.need);
+        let Some(cell) = self.rainbow.cell.filter(|_| siege.core) else {
+            return self.core_card(door);
+        };
+        let card = |text, detail: String| {
+            let card = Card::new(text, core, Some(middle(cell))).told(detail);
+            card.counted(have, need)
+        };
+        let Some(arc) = self.rainbow.next_arc() else {
+            let fort = self.voyage.fort_words();
+            let detail = format!("дуг {have}/{need} · потом последняя ночь · {fort}");
+            return card("Зажги дуги — заправка".into(), detail);
+        };
+        self.arc_card(cell, arc).unwrap_or_else(|| {
+            let [name, how] = arc_words(arc);
+            let detail = if siege.fuels {
+                let tank = (fuel * 100.0) as i32;
+                format!("заправка {tank}% — пауза! · {how}")
+            } else {
+                format!("{how} · потом последняя ночь")
+            };
+            card(format!("Зажги {name} дугу"), detail)
+        })
+    }
+
+    /// Ядра рядом с котолётом нет: перенести, поставить, взять из сундука или сделать.
+    fn core_card(&self, door: Vec2) -> Card {
+        let core = Item::RAINBOW_CORE;
+        if let Some(cell) = self.rainbow.cell {
+            let card = Card::new("Перенеси ядро к котолёту", core, Some(middle(cell)));
+            let detail = format!("Забери ядро и поставь не дальше {CORE} клеток от котолёта");
+            return card.told(detail);
+        }
+        if self.bag.count_of(core) > 0 {
+            let fort = self.voyage.fort_words();
+            let card = Card::new("Поставь ядро у котолёта", core, Some(door));
+            return card.told(format!("Радужное ядро — не дальше {CORE} клеток · {fort}"));
+        }
+        if let Some(lost) = self.lost(core) {
+            return lost;
+        }
+        if let Some(chest) = self.chest_with(core, self.hero.position) {
+            let at = middle(self.buildings[chest].cell);
+            let detail = format!("Потом поставь его у котолёта: не дальше {CORE} клеток");
+            return Card::new("Возьми ядро из сундука", core, Some(at)).told(detail);
+        }
+        Card::craft("Сделай Радужное ядро", core)
+    }
+
+    /// Пусто ли над носом котолёта. Листва не в счёт.
+    fn is_sky_open(&self, Cell { x, y }: Cell) -> bool {
+        let nose = y - TALL;
+        (x - 1..=x + 1).all(|x| {
+            let mut rows = (nose - SKY + 1).max(0)..=nose;
+            rows.all(|y| is_sky(Tile(self.cells.tile(x, y))))
+        })
+    }
+
+    // ------------------------------------------------------------------ СКЛАД
+
+    /// Доска склада, а за ней сундук рядом с доской: сделать и поставить в точке `at`.
+    fn station_card(&self, item: Item, at: Vec2) -> Card {
+        Card {
+            aim: Some(item),
+            ..self.station_step(item, at)
+        }
+    }
+
+    fn station_step(&self, item: Item, at: Vec2) -> Card {
+        let board = item == Item::STORAGE;
+        let either = |yes, no| if board { yes } else { no };
+        if self.bag.count_of(item) > 0 {
+            let text = either("Поставь доску склада", "Поставь сундук у доски");
+            let detail = format!("Доска и сундук — в пределах {STORE} клеток");
+            return Card::new(text, item, Some(at)).told(detail);
+        }
+        let ready = self.lost(item).or_else(|| self.chest_card(item, 1));
+        if let Some(card) = ready {
+            return card;
+        }
+        let (wood, metal) = (Item::LOG, Item::COPPER_INGOT);
+        let (have, need) = (self.bag.count_of(wood), self.input(item, wood));
+        if have < need {
+            let stored = self.chest_card(wood, need - have);
+            return stored
+                .unwrap_or_else(|| self.wood_card())
+                .counted(have, need);
+        }
+        let (have, need) = (self.bag.count_of(metal), self.input(item, metal));
+        if have >= need {
+            return Card::craft(either("Сделай доску склада", "Сделай сундук"), item);
+        }
+        if let Some(lost) = self.lost(metal) {
+            return lost;
+        }
+        if let Some(stored) = self.chest_card(metal, need - have) {
+            return stored.counted(have, need);
+        }
+        let each = self.input(metal, Item::COPPER_ORE);
+        let (ore, all) = (self.bag.count_of(Item::COPPER_ORE), (need - have) * each);
+        if ore >= each {
+            return Card::craft("Сделай медный слиток", metal).counted(have, need);
+        }
+        let stored = self.chest_card(Item::COPPER_ORE, all - ore);
+        let card = stored.unwrap_or_else(|| {
+            let card = Card::new("Добудь медную руду", Item::COPPER_ORE, None);
+            self.gather(card.told("Из руды сделай слитки для склада"))
+        });
+        card.counted(ore, all)
+    }
+
+    /// Сколько сырья уходит на одну такую вещь.
+    fn input(&self, item: Item, raw: Item) -> u32 {
+        let recipe = self.catalog.recipe_for(item);
+        let mut inputs = recipe.into_iter().flat_map(|recipe| recipe.inputs());
+        let input = inputs.find(|(input, _)| *input == raw);
+        input.map_or(0, |&(_, count)| count.into())
+    }
+
+    /// Срубить ближайшее дерево. Как рубить, говорят, пока котик не срубил первое.
+    fn wood_card(&self) -> Card {
+        let tree = self.near_tree().map(|tree| &self.plants[tree]);
+        let mushroom = tree.is_some_and(|tree| tree.kind == PlantKind::Mushroom);
+        let beside = tree.is_some_and(|tree| {
+            let away = tree.root.distance_to(self.hero.position);
+            self.chopped == 0 && away <= CHOP_REACH
+        });
+        let text = match (beside, self.focus.touch, mushroom) {
+            (false, ..) => "Собери брёвна для склада",
+            (true, true, false) => "«Копать» — держи палец на стволе",
+            (true, true, true) => "«Копать» — держи палец на грибе",
+            (true, false, false) => "Зажми левую кнопку мыши на стволе",
+            (true, false, true) => "Зажми левую кнопку мыши на грибе",
+        };
+        let detail = if mushroom {
+            "Сруби гигантский гриб и подбери брёвна"
+        } else {
+            "Сруби дерево и подбери брёвна"
+        };
+        self.gather(Card::new(text, Item::LOG, tree.map(trunk)).told(detail))
+    }
+
+    // ------------------------------------------------------------------ ГРУЗ
+
+    /// Доска стоит: собрать груз, отнести его и строить котолёт.
+    fn store_card(&mut self, board: Cell) -> Card {
+        let at = middle(board);
+        if self.voyage.ready {
+            let text = if self.voyage.rocket.is_some() {
+                "Загрузи котолёт у доски"
+            } else {
+                "Построй котолёт у доски"
+            };
+            let card = Card::new(text, Item::STORAGE, Some(at)).counted(1, 1);
+            return card.told("Груз собран · открой доску склада");
+        }
+        if self.store_chests().is_empty() {
+            return self.station_card(Item::CHEST, at);
+        }
+        let goal = self.pick_cargo();
+        if let Some(item) = goal.filter(|_| !self.is_carry_due(board)) {
+            let still = self.cargo_still();
+            let idle = still >= REMIND;
+            let sent = idle.then(|| self.send_card(board));
+            if let Some(card) = sent.flatten() {
+                return card;
+            }
+            // Полная строка лежит в рюкзаке, а сбор встал: к доске зовут и издалека.
+            let mut lines = self.voyage.cargo.iter();
+            let packed =
+                lines.any(|line| line.short() > 0 && self.bag.count_of(line.item) >= line.short());
+            if !(idle && packed) {
+                let parcel = self.parcel_card(item, still, at);
+                return parcel.unwrap_or_else(|| self.load_card(item));
+            }
+        } else if let Some(card) = self.send_card(board) {
+            return card;
+        }
+        let packed = self.packed_words(None);
+        let item = self.missing_cargo();
+        let detail = if packed.is_empty() {
+            let line = self.cargo_line(item);
+            let name = self.catalog.item_name(item);
+            format!("В сундук · {name} {}/{}", line.have, line.need)
+        } else {
+            format!("Открой доску · {packed}")
+        };
+        self.count_cargo_lines(Card::new("Неси груз на склад", item, Some(at)).told(detail))
+    }
+
+    /// Считать на карточке, сколько строк списка уже на складе.
+    fn count_cargo_lines(&self, card: Card) -> Card {
+        let all = self.voyage.cargo.len().max(1);
+        let card = card.counted(self.cargo_done() as u32, all as u32);
+        Card {
+            counter: "Груз",
+            ..card
+        }
+    }
+
+    fn cargo_line(&self, item: Item) -> Line {
+        let mut lines = self.voyage.cargo.iter();
+        let line = lines.find(|line| line.item == item).copied();
+        line.unwrap_or(Line {
+            item,
+            need: 0,
+            have: 0,
+        })
+    }
+
+    /// Сколько ещё этой вещи ждёт склад.
+    pub(super) fn short_cargo(&self, item: Item) -> u32 {
+        self.cargo_line(item).short()
+    }
+
+    /// Первая вещь, которой на складе не хватает.
+    fn missing_cargo(&self) -> Item {
+        let mut lines = self.voyage.cargo.iter();
+        let line = lines.find(|line| line.short() > 0);
+        line.map_or(Item::STORAGE, |line| line.item)
+    }
+
+    /// Сколько строк закроется, если донести то, что в рюкзаке.
+    fn covered_cargo(&self) -> usize {
+        let lines = self.voyage.cargo.iter();
+        let covered = lines.filter(|line| self.total_cargo(line) >= line.need);
+        covered.count()
+    }
+
+    /// Груз на складе и в рюкзаке вместе.
+    fn total_cargo(&self, line: &Line) -> u32 {
+        line.have + self.bag.count_of(line.item)
+    }
+
+    /// Стоит ли постройка на складе.
+    pub(super) fn is_stored(&self, cell: Cell) -> bool {
+        let board = self.voyage.board;
+        board.is_some_and(|board| apart(cell, board) <= STORE)
+    }
+
+    /// Какую строку списка собирать дальше. Карточка идёт за делом игрока: копает камень — считает
+    /// камень. `None` — с рюкзаком хватает всего.
+    fn pick_cargo(&mut self) -> Option<Item> {
+        let now = self.clock.seconds;
+        let lines: Vec<(Line, u32)> = {
+            let lines = self.voyage.cargo.iter();
+            lines.map(|line| (*line, self.total_cargo(line))).collect()
+        };
+        let board = self.voyage.board.unwrap_or(self.land.camp);
+        let growing = self.growing_logs(board);
+        let memory = &mut self.focus.cargo;
+        if memory.sums.is_empty() {
+            memory.moved = now;
+        }
+        let (mut first, mut other, mut planted) = (None, None, None);
+        for &(Line { item, need, .. }, total) in &lines {
+            let mut known = memory.sums.iter();
+            let was = known.find(|(known, _)| *known == item).map(|&(_, sum)| sum);
+            let grown = was.is_some_and(|was| total > was);
+            if grown && was.is_some_and(|was| was < need) {
+                memory.moved = now;
+            }
+            if total >= need {
+                continue;
+            }
+            // Посаженного у склада хватит, и ждать, пока оно вырастет, незачем.
+            if item == Item::LOG && total + growing >= need {
+                planted = Some(item);
+            } else {
+                first = first.or(Some(item));
+            }
+            if grown && memory.goal == Some(item) {
+                memory.grew = now;
+            } else if grown {
+                other = Some(item);
+            }
+        }
+        memory.sums = lines.iter().map(|(line, sum)| (line.item, *sum)).collect();
+        let first = first.or(planted);
+        let held = now - memory.grew < HOLD;
+        let lacking = memory.goal.is_some_and(|goal| {
+            let mut lines = lines.iter();
+            let short = lines.any(|(line, sum)| line.item == goal && *sum < line.need);
+            short && (planted != Some(goal) || first == planted || held)
+        });
+        if other.is_some() && !(lacking && held) {
+            (memory.goal, memory.grew) = (other, now);
+        } else if !lacking {
+            (memory.goal, memory.grew) = (first, f64::NEG_INFINITY);
+        }
+        memory.goal
+    }
+
+    /// Пора ли нести: у склада — если рюкзак закроет хоть одну строку, а где угодно — если он полон
+    /// и в нём есть груз.
+    fn is_carry_due(&self, board: Cell) -> bool {
+        let full = self.bag.is_full();
+        let near = apart(self.here(), board) <= STORE;
+        let mut lines = self.voyage.cargo.iter().filter(|line| line.short() > 0);
+        let due = lines.any(|line| {
+            let count = self.bag.count_of(line.item);
+            count > 0 && (full || count >= line.short())
+        });
+        due && (near || full)
+    }
+
+    /// Сколько секунд груз не растёт. Под землёй и сразу после подъёма — ноль.
+    fn cargo_still(&mut self) -> f64 {
+        let (now, here) = (self.clock.seconds, self.here());
+        let deep = here.y - self.land.grass(here.x) > DEEP;
+        let memory = &mut self.focus.cargo;
+        if deep {
+            memory.down = now;
+        }
+        let risen = (0.0..RISEN).contains(&(now - memory.down));
+        if risen {
+            0.0
+        } else {
+            now - memory.moved
+        }
+    }
+
+    /// Склад далеко, а рядом свой сундук, и вместе с рюкзаком он закроет строку списка: груз уедет
+    /// на склад прямо из него.
+    fn send_card(&self, board: Cell) -> Option<Card> {
+        let (here, (_, near)) = (self.here(), PART);
+        if apart(here, board) <= near {
+            return None;
+        }
+        let away = |&i: &usize| apart(self.buildings[i].cell, here);
+        let chests = (0..self.buildings.len()).filter(|i| away(i) <= near);
+        let chest = chests.filter(|&i| self.closes_cargo(i)).min_by_key(away)?;
+        let at = middle(self.buildings[chest].cell);
+        let packed = self.packed_words(Some(chest));
+        let card = Card::new("Отправь груз на склад", self.missing_cargo(), Some(at))
+            .told(format!("Открой сундук: кнопка «Груз на склад» · {packed}"))
+            .titled("Открой сундук — там жёлтая кнопка");
+        Some(Card {
+            send: true,
+            ..self.count_cargo_lines(card)
+        })
+    }
+
+    /// Груз давно не растёт, а рыбок на недостающее хватает.
+    fn parcel_card(&mut self, item: Item, still: f64, at: Vec2) -> Option<Card> {
+        let now = self.clock.seconds;
+        let shown = now - self.focus.cargo.offered;
+        if still < STILL || (OFFER..AGAIN).contains(&shown) {
+            return None;
+        }
+        let price = self.parcel_price(item)?;
+        if self.parcel_refusal(price).is_some() {
+            return None;
+        }
+        if !(0.0..AGAIN).contains(&shown) {
+            self.focus.cargo.offered = now;
+        }
+        let (name, count) = (self.catalog.item_name(item), self.parcel_size(item));
+        let fish = plural(price.into(), ["рыбку", "рыбки", "рыбок"]);
+        let detail = format!("{name} ×{count} за {price} {fish} · открой доску");
+        let card = Card::new("Докупи груз за рыбки", item, Some(at)).told(detail);
+        let (have, need) = (self.covered_cargo(), self.voyage.cargo.len());
+        Some(Card {
+            counter: "Груз",
+            ..card.counted(have as u32, need as u32)
+        })
+    }
+
+    /// Собрать одну строку списка. Считают её вместе с рюкзаком.
+    fn load_card(&self, item: Item) -> Card {
+        let line = self.cargo_line(item);
+        let total = self.total_cargo(&line);
+        let (covered, all) = (self.covered_cargo(), self.voyage.cargo.len());
+        let count = format!("собрано {covered}/{all}");
+        let text = format!("Собери груз · {}", self.catalog.item_name(item));
+        let card = Card::new(text, item, None).counted(total, line.need);
+        let left = line.need.saturating_sub(total);
+        let Some((chest, stored)) = self.own_chest(item, left) else {
+            return self.find(card, &[count], true);
+        };
+        let how = if self.sends_cargo(chest) {
+            "там кнопка «Груз на склад»"
+        } else {
+            &count
+        };
+        let at = middle(self.buildings[chest].cell);
+        let detail = format!("Лежит в твоём сундуке: {stored} · {how}");
+        Card {
+            at: Some(at),
+            ..card.told(detail)
+        }
+    }
+}
