@@ -56,9 +56,11 @@ pub fn check(system: &str) {
         };
         world.roll_shadows(first.int("dice", 0));
         for (second, expected) in seconds.iter().enumerate() {
+            world.said.clear();
             for order in expected.list("orders") {
                 obey(&mut world, order.as_array().unwrap());
             }
+            count_words(&world, &mut omens);
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
             let chances = ints(expected, "chances");
@@ -78,11 +80,7 @@ pub fn check(system: &str) {
                 for omen in &world.omens {
                     *omens.entry(name(omen)).or_insert(0) += 1;
                 }
-                // Кража и возврат рыбок видны только в словах.
-                for words in &world.said {
-                    let words = words.split(' ').take(3).collect::<Vec<_>>().join(" ");
-                    *omens.entry(words).or_insert(0) += 1;
-                }
+                count_words(&world, &mut omens);
                 sweep_wrecks(&mut world);
                 // Звёздочку, которая воткнулась в стену, случай не подбрасывает.
                 let is_fresh = |drop: &&mut Drop| drop.age == 0.0 && drop.pin.is_none();
@@ -144,6 +142,14 @@ fn ints<'a>(case: &'a Variant, key: &str) -> &'a [i64] {
     match case.get(key) {
         Some(Variant::PackedInt64Array(numbers)) => numbers,
         other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+/// Кража и возврат рыбок видны только в словах.
+fn count_words(world: &GameWorld, omens: &mut BTreeMap<String, u32>) {
+    for words in &world.said {
+        let words = words.split(' ').take(3).collect::<Vec<_>>().join(" ");
+        *omens.entry(words).or_insert(0) += 1;
     }
 }
 
