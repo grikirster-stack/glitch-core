@@ -44,6 +44,7 @@ pub mod canvas;
 pub mod cat;
 pub mod flora;
 pub mod fog;
+pub mod glow;
 pub mod machines;
 pub mod pixels;
 pub mod shadow;

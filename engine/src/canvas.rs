@@ -3,6 +3,7 @@
 
 use crate::{
     catalog::Rgba,
+    glow,
     math::{sqrt, Vec2},
     pixels::Image,
 };
@@ -30,7 +31,7 @@ impl Rect {
         self.y + self.h
     }
 
-    fn contains(self, x: f32, y: f32) -> bool {
+    pub fn contains(self, x: f32, y: f32) -> bool {
         (self.x..self.right()).contains(&x) && (self.y..self.bottom()).contains(&y)
     }
 
@@ -67,6 +68,9 @@ pub enum Draw {
     },
     /// `draw_colored_polygon` из трёх точек.
     Triangle([Vec2; 3], Rgba),
+    /// Ореол света: тёплая картинка [`fade`](crate::glow::fade), растянутая на рамку
+    /// и умноженная на цвет.
+    Glow(Rect, Rgba),
 }
 
 impl Draw {
@@ -82,7 +86,7 @@ impl Draw {
             Rect::new(x, y, w, h).grow(margin)
         };
         match self {
-            Self::Rect(rect, _) => *rect,
+            Self::Rect(rect, _) | Self::Glow(rect, _) => *rect,
             Self::Picture { to, .. } => *to,
             Self::Line {
                 from, to, width, ..
@@ -97,6 +101,14 @@ impl Draw {
     pub fn ink(&self, x: f32, y: f32) -> Option<Rgba> {
         match self {
             Self::Rect(rect, color) => rect.contains(x, y).then_some(*color),
+            Self::Glow(rect, color) => rect.contains(x, y).then(|| {
+                let texel = |gap: f32, side: f32| (gap * (glow::SIDE as f32 / side)) as usize;
+                let (column, row) = (texel(x - rect.x, rect.w), texel(y - rect.y, rect.h));
+                Rgba {
+                    a: color.a * f32::from(glow::fade(column, row)) / 255.,
+                    ..glow::warm(*color)
+                }
+            }),
             Self::Picture {
                 image,
                 to,
@@ -219,6 +231,11 @@ impl Canvas {
     pub fn triangle(&mut self, corners: [Vec2; 3], color: Rgba) {
         let corners = corners.map(|corner| self.point(corner));
         self.list.push(Draw::Triangle(corners, color));
+    }
+
+    /// Ореол света в рамке.
+    pub fn glow(&mut self, rect: Rect, color: Rgba) {
+        self.list.push(Draw::Glow(self.place(rect), color));
     }
 
     /// Картинка целиком, `at` — её левый верхний угол.

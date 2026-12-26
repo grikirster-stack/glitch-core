@@ -13,6 +13,7 @@ use core::f64::consts::FRAC_PI_2;
 /// Сторона клетки в пикселях.
 const TILE: i32 = 16;
 const SIDE: f32 = TILE as f32;
+const AREA: usize = (TILE * TILE) as usize;
 /// Скорость, с которой круг догоняет новый размер у входа в пещеру, 1/с.
 const GROWTH: f64 = 6.;
 /// Ширина мягкого края у круга и у двора.
@@ -54,32 +55,35 @@ impl Fog {
         (left, top): (i32, i32),
         explored: &[u8],
     ) {
-        let seen = |x: i32, y: i32| {
-            let inside = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
-            f32::from(inside && explored[y as usize * WIDTH + x as usize] != 0)
-        };
+        let seen = |x: i32, y: i32| f32::from(seen(explored, x, y));
+        let rim = self.rim();
         for y in top.div_euclid(TILE)..=(top + height - 1).div_euclid(TILE) {
             for x in left.div_euclid(TILE)..=(left + width - 1).div_euclid(TILE) {
                 // Край тумана мягкий: клетка светлеет к разведанным соседям.
                 let around = [y - 1, y, y + 1].map(|y| [x - 1, x, x + 1].map(|x| seen(x, y)));
                 let open: f32 = around.iter().flatten().sum();
-                let even = match open as i32 {
-                    0 => Some(0.),
-                    9 => self.even(x, y),
+                let zone = self.zone(x, y);
+                let whole = match (open as i32, &zone) {
+                    (0, _) => Some(0.),
+                    (9, Zone::Even(light)) => Some(*light),
                     _ => None,
                 };
-                if even == Some(1.) {
+                if whole == Some(1.) {
                     continue;
                 }
-                let (from, to) = ((x * TILE).max(left), (x * TILE + TILE).min(left + width));
+                let mut light = [whole.unwrap_or(0.); AREA];
+                if whole.is_none() {
+                    self.light_cell(&mut light, (x, y), &zone, &rim);
+                    if open < 9. {
+                        soften(&mut light, &around);
+                    }
+                }
+                let columns = (x * TILE).max(left)..(x * TILE + TILE).min(left + width);
                 for v in (y * TILE).max(top)..(y * TILE + TILE).min(top + height) {
-                    let row = (v - top) * width - left;
-                    let line = &mut pixels[(row + from) as usize..(row + to) as usize];
-                    for (u, dot) in (from..).zip(line) {
-                        let light = even.unwrap_or_else(|| {
-                            let place = (u as f32 + 0.5, v as f32 + 0.5);
-                            blend(&around, u - x * TILE, v - y * TILE) * (1. - self.shade(place))
-                        });
+                    let from = ((v - top) * width + columns.start - left) as usize;
+                    let line = &mut pixels[from..from + columns.len()];
+                    let from = ((v - y * TILE) * TILE + columns.start - x * TILE) as usize;
+                    for (dot, &light) in line.iter_mut().zip(&light[from..]) {
                         *dot = dim(*dot, light);
                     }
                 }
@@ -87,32 +91,72 @@ impl Fog {
         }
     }
 
-    /// Доля света на всю клетку разом, если рядом с ней не проходит ни один мягкий край.
-    fn even(&self, x: i32, y: i32) -> Option<f32> {
-        let corner = [(x * TILE) as f32, (y * TILE) as f32];
-        let (mut near, mut far, mut out, mut inside) = (0., 0., 0_f32, true);
-        for (axis, at) in [(0, self.hero.x), (1, self.hero.y)] {
-            let (low, high) = (corner[axis] - at, corner[axis] + SIDE - at);
-            let gap = low.max(-high).max(0.);
-            let reach = high.max(-low);
-            near += gap * gap;
-            far += reach * reach;
-            if let Some(home) = self.home {
-                let (before, after) = (home[axis] - corner[axis], corner[axis] - home[axis + 2]);
-                out = out.max(before - SIDE).max(after);
-                inside &= before <= 0. && after <= -SIDE;
+    /// Доля света в каждой точке клетки разведанного мира.
+    fn light_cell(&self, light: &mut [f32; AREA], (x, y): (i32, i32), zone: &Zone, rim: &Rim) {
+        for (v, row) in (y * TILE..).zip(light.chunks_mut(TILE as usize)) {
+            for (u, light) in (x * TILE..).zip(row) {
+                let place = (u as f32 + 0.5, v as f32 + 0.5);
+                *light = match zone {
+                    Zone::Even(light) => *light,
+                    Zone::Rim => rim.at(place.0 - self.hero.x, place.1 - self.hero.y),
+                    Zone::Mixed => 1. - self.shade(place),
+                };
             }
         }
-        let clear = (self.radius as f32 - EDGE).max(0.);
-        if far <= clear * clear || inside && self.home.is_some() {
-            return Some(1.);
+    }
+
+    /// Что проходит по клетке: край круга, луч, край двора или ничего.
+    fn zone(&self, x: i32, y: i32) -> Zone {
+        let corner = [(x * TILE) as f32, (y * TILE) as f32];
+        let hero = [self.hero.x, self.hero.y];
+        // Ближайшая и дальняя точки клетки от героя.
+        let near = [0, 1].map(|i| {
+            (corner[i] - hero[i])
+                .max(hero[i] - corner[i] - SIDE)
+                .max(0.)
+        });
+        let far = [0, 1].map(|i| (corner[i] + SIDE - hero[i]).max(hero[i] - corner[i]));
+        let square = |[x, y]: [f32; 2]| x * x + y * y;
+        let radius = self.radius as f32;
+        let clear = (radius - EDGE).max(0.);
+        // На сколько клетка отстоит от рамки дома. Меньше нуля — она внутри рамки.
+        let from_home = self.home.map(|[left, high, right, low]| {
+            let across = (left - corner[0]).max(corner[0] + SIDE - right);
+            let down = (high - corner[1]).max(corner[1] + SIDE - low);
+            across.max(down)
+        });
+        if square(far) <= clear * clear || from_home.is_some_and(|gap| gap <= 0.) {
+            return Zone::Even(1.);
         }
-        let reach = match self.beam {
-            Some(_) => beam_length().max(self.radius as f32),
-            None => self.radius as f32,
-        };
-        let past = near >= reach * reach && (self.home.is_none() || out >= EDGE);
-        past.then_some(1. - FOG_DIM as f32)
+        let by_home = from_home.is_some_and(|gap| gap < EDGE + SIDE);
+        let in_beam = self.beam.is_some_and(|side| {
+            let ahead = (corner[0] + SIDE * 0.5 - hero[0]) * side as f32 + SIDE * 0.5;
+            // Конус чуть шире половины прямого угла, запас — на его мягкий край.
+            ahead > 0. && near[1] <= ahead && square(near) < beam_length() * beam_length()
+        });
+        if by_home || in_beam {
+            Zone::Mixed
+        } else if square(near) >= radius * radius {
+            Zone::Even(1. - FOG_DIM as f32)
+        } else {
+            Zone::Rim
+        }
+    }
+
+    /// Мягкий край круга по квадрату расстояния: корень в каждой точке стоил бы дорого.
+    fn rim(&self) -> Rim {
+        let radius = self.radius as f32;
+        let clear = (radius - EDGE).max(0.);
+        let (from, to) = (clear * clear, radius * radius);
+        let step = (to - from) / (Rim::STEPS - 1) as f32;
+        Rim {
+            from,
+            scale: 1. / step,
+            light: core::array::from_fn(|i| {
+                let away = root(from + step * i as f32);
+                1. - FOG_DIM as f32 * smooth(clear, radius, away)
+            }),
+        }
     }
 
     /// Насколько темно в точке разведанного мира.
@@ -145,19 +189,60 @@ fn beam_length() -> f32 {
     (FLASHLIGHT_REACH as f32 + 0.5) * SIDE
 }
 
-/// Разведанность точки клетки между серединами соседних клеток, как фильтр текстуры.
-fn blend(around: &[[f32; 3]; 3], u: i32, v: i32) -> f32 {
-    let place = |at: i32| {
-        let first = usize::from(at >= TILE / 2);
+/// Разведана ли клетка. За краем мира неизвестность.
+fn seen(explored: &[u8], x: i32, y: i32) -> bool {
+    let inside = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
+    inside && explored[y as usize * WIDTH + x as usize] != 0
+}
+
+/// Клетка чёрная целиком: ни она, ни её соседи не разведаны. Рисовать в ней нечего.
+pub fn hides(explored: &[u8], x: i32, y: i32) -> bool {
+    !(y - 1..=y + 1).any(|y| (x - 1..=x + 1).any(|x| seen(explored, x, y)))
+}
+
+/// Как освещена клетка разведанного мира.
+enum Zone {
+    /// Одинаково вся.
+    Even(f32),
+    /// По ней идёт только край круга обзора.
+    Rim,
+    /// Рядом край двора или луч фонарика, каждая точка считается по формуле.
+    Mixed,
+}
+
+struct Rim {
+    from: f32,
+    scale: f32,
+    light: [f32; Self::STEPS],
+}
+
+impl Rim {
+    const STEPS: usize = 1024;
+
+    fn at(&self, dx: f32, dy: f32) -> f32 {
+        let step = (dx * dx + dy * dy - self.from) * self.scale;
+        self.light[whole(step.clamp(0., Self::STEPS as f32 - 1.)) as usize]
+    }
+}
+
+/// Гасит клетку к неразведанным соседям: разведанность точки — между серединами клеток,
+/// как у фильтра текстуры.
+fn soften(light: &mut [f32; AREA], around: &[[f32; 3]; 3]) {
+    let place = |at: usize| {
+        let first = at / (TILE as usize / 2);
         (first, (at as f32 + 8.5) / SIDE - first as f32)
     };
-    let ((column, right), (row, down)) = (place(u), place(v));
-    let line = |row: usize| {
-        let [a, b] = [around[row][column], around[row][column + 1]];
-        a + (b - a) * right
-    };
-    let (above, below) = (line(row), line(row + 1));
-    above + (below - above) * down
+    for (v, row) in light.chunks_mut(TILE as usize).enumerate() {
+        let (first, down) = place(v);
+        let line: [f32; 3] = core::array::from_fn(|i| {
+            let [above, below] = [around[first][i], around[first + 1][i]];
+            above + (below - above) * down
+        });
+        for (u, light) in row.iter_mut().enumerate() {
+            let (first, right) = place(u);
+            *light *= line[first] + (line[first + 1] - line[first]) * right;
+        }
+    }
 }
 
 /// Корень для рисунка: пять верных знаков без системной библиотеки.
@@ -169,9 +254,16 @@ fn root(x: f32) -> f32 {
     x * inverse
 }
 
+/// Ближайшее целое к числу от нуля до двух миллионов: дробь вытесняется из f32 сложением.
+/// Обычное приведение `as` проверяет края и не даёт считать точки пачками.
+fn whole(x: f32) -> u32 {
+    const SHIFT: f32 = 8_388_608.;
+    (x + SHIFT).to_bits() - SHIFT.to_bits()
+}
+
 /// Точка кадра, в которой осталась такая доля света.
 fn dim(dot: u32, light: f32) -> u32 {
-    let light = (light * 256. + 0.5) as u32;
+    let light = whole(light * 256.);
     let pair = |mask: u32, half: u32| (((dot & mask) * light + half) >> 8) & mask;
     0xff00_0000 | pair(0x00ff_00ff, 0x0080_0080) | pair(0x0000_ff00, 0x0000_8000)
 }

@@ -12,6 +12,7 @@ use mur_glitch_core::{
     canvas::Canvas,
     cat::{Gait, Look},
     drops,
+    fog::Fog,
     hero::{self, Keys},
     math::Vec2,
     paws::{self, Hands, REACH},
@@ -77,6 +78,9 @@ pub(crate) struct Scene {
     sketch: Canvas,
     /// На каких командах рисунка сменился материал. Первые светятся ночью сами, как тайлы.
     seams: Vec<usize>,
+    /// Кресты на обрывах лучей, они видны и сквозь туман.
+    crosses: Canvas,
+    fog: Fog,
     sky: Sky,
     light: RefCell<Light>,
 }
@@ -111,6 +115,8 @@ impl Scene {
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
             seams: Vec::new(),
+            crosses: Canvas::default(),
+            fog: Fog::default(),
             sky,
             light: RefCell::new(Light::new()),
         };
@@ -124,6 +130,7 @@ impl Scene {
             scene.world.hero.position = free.unwrap_or(scene.world.spawn);
         }
         scene.camera = scene.aim();
+        scene.fog.step(&scene.world, 0.);
         scene
     }
 
@@ -302,6 +309,10 @@ impl Scene {
         if self.world.hero.is_dead() {
             self.world.respawn();
             self.say("Котик проснулся дома");
+        }
+        self.fog.step(&self.world, STEP);
+        if self.world.vista {
+            self.say("С макушки видно далеко — карта открылась!");
         }
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
