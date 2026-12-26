@@ -366,7 +366,7 @@ func _bag(counts: Dictionary) -> void:
 func _check_ru(ru: Dictionary) -> void:
 	ok("по-русски строки прежние: «%s», «%s»" % [ru.get("ответ/нельзя — по порядку"), ru.get("кнопка/ждём")],
 			String(ru.get("карточка/груз", "")) == "Собери груз · Бревно"
-			and String(ru.get("ответ/нельзя — по порядку", "")) == "Туда пока нельзя: сначала открой биомы по порядку."
+			and String(ru.get("ответ/нельзя — по порядку", "")) == "Туда пока нельзя: сначала открой края по порядку."
 			and String(ru.get("ответ/цель — Снег", "")).begins_with("Летим в «Снег»! Груз: бревно ")
 			and String(ru.get("кнопка/ждём", "")) == "На борту 1 из 2 — ждём: друга."
 			and String(ru.get("кнопка/мир спит", "")) == "Мир «%s» сейчас спит — рейса пока нет." % NEAR_NAME
@@ -395,7 +395,7 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			and String(en.get("кнопка/мир спит", "")) == "No flight to world “%s” right now (asleep)." % NEAR_NAME
 			and String(en.get("кнопка/ждём", "")) == "1 of 2 aboard — waiting for: a friend."
 			and String(en.get("кабина/кнопка, ждём", "")) == "1 of 2 aboard — waiting for: a friend."
-			and String(en.get("закрыт/помоги котикам", "")) == "help the kitties of this world: tasks 0/%d" % Biomes.TASKS_TO_OPEN)
+			and String(en.get("закрыт/помоги котикам", "")) == "help the kitties of this land: tasks 0/%d" % Biomes.TASKS_TO_OPEN)
 	ok("ответ доски: «%s»" % en.get("ответ/цель — мир соседа, спит"),
 			String(en.get("ответ/цель — Снег", "")).begins_with("Flying to “Snow”! Cargo: log ")
 			and String(en.get("ответ/цель — мир соседа, спит", "")).begins_with("Flying to world “%s”! Ticket: " % NEAR_NAME)

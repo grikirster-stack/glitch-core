@@ -987,9 +987,9 @@ func locked_reason(b: String) -> String:
 	if can_fly_to(b):
 		return ""
 	if Biomes.next_of(_frontier()) == b:
-		return Tr.pack("помоги котикам этого мира: заданий %d/%d", [mini(village_done, Biomes.TASKS_TO_OPEN),
+		return Tr.pack("помоги котикам этого края: заданий %d/%d", [mini(village_done, Biomes.TASKS_TO_OPEN),
 				Biomes.TASKS_TO_OPEN])
-	return Tr.word("сначала открой биомы по порядку")
+	return Tr.word("сначала открой края по порядку")
 
 
 ## Самый дальний открытый биом по цепочке.
@@ -1109,7 +1109,7 @@ func build_rocket(_hero) -> String:
 	if board_cell.x < 0:
 		return "Нужна доска склада."   # i18n: таблица
 	if target_biome() == "":
-		return "Сначала открой маршрут в другой биом."   # i18n: таблица
+		return "Сначала открой маршрут в другой край."   # i18n: таблица
 	if not cargo_ready:
 		return Tr.pack("Груза не хватает: %s.", [cargo_pack()])
 	if rocket_cell.x >= 0:
@@ -1863,6 +1863,9 @@ func travel(to: String) -> bool:
 	var loaded: bool = false
 	var parked_at: int = Away.stamp_of(Save.path_for(park_slot(to)))
 	var d: Dictionary = {} if story != null else Save.read_park(park_slot(to), home_seed)
+	# Кого повстречали в прежнем краю, тот там и остаётся: ниндзя, ночная птица и брошенные
+	# звёздочки прилетали вместе с героем в край, который ждал в слоте.
+	_clear_live_world()
 	if not d.is_empty():
 		loaded = Save.apply_world_only(d)
 	if not loaded:
@@ -1945,6 +1948,7 @@ func _keep_global() -> Dictionary:
 		"blueprints": Game.blueprints.duplicate(), "objective_stage": Game.objective_stage,
 		"signal_sent": Game.signal_sent, "signal_sends": Game.signal_sends,
 		"star_echo": Game.star_song.save_state(),
+		"signal_told": Game.signal_told,   # кто из жителей уже порадовался: по разу за игру
 		"stats_mined": Game.stats_mined, "stats_ore": Game.stats_ore,
 		"nights_survived": Game.nights_survived, "stats_crafted": Game.stats_crafted,
 		"stats_kills": Game.stats_kills, "stats_deaths": Game.stats_deaths,
@@ -1972,6 +1976,7 @@ func _restore_global(k: Dictionary) -> void:
 	Game.star_song.load_state(k.get("star_echo"), Game.light_blooms > 0)
 	if is_instance_valid(Game.star_echo):
 		Game.star_echo.reset()
+	Game.signal_told = int(k["signal_told"])
 	Game.stats_mined = int(k["stats_mined"])
 	Game.stats_ore = int(k["stats_ore"])
 	Game.nights_survived = int(k["nights_survived"])

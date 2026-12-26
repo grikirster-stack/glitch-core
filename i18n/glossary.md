@@ -80,7 +80,7 @@
 | Город котиков | Cat City | край котолёта; «в Городе» — «in the City» |
 | ратуша, пекарня, лавка | town hall, bakery, shop | дома Города котиков: «рыбная лавка» — «fish shop» |
 | уступ, крыша, труба, купол | ledge, roof, chimney, dome | на что котик залезает у домов: «Котик на уступе!» — «Your kitty is on a ledge!»; жители зовут котика с крыши «dearie», «little climber» |
-| котёнок, малыш | kitten | малыш жителя, что залез на крышу: «Котят спасено: 3» — «Kittens rescued: 3». Малыши: Пушок — Fluffy, Гвоздик — Rivet, Лютик — Buttercup; их хозяева в строках о них: Бабушка Мурлыка — Granny Purr, Рыжик — Ginger, Мятка — Minty. О малыше — «he» |
+| котёнок, малыш | kitten | малыш жителя, что залез на крышу: «Котят спасено: 3» — «Kittens rescued: 3». Малыши: Вареник — Dumpling, Шурупчик — Bolt, Лютик — Buttercup, Пылинка — Dusty, Бипик — Beepy; их хозяева в строках о них: Бабушка Мурлыка — Granny Purr, Рыжик — Ginger, Мятка — Minty, Звёздочка — Starry, Зелёнчик — Greenie. О малыше — «he», о Пылинке — «she» |
 | поручение города, стол с печатью, печать ратуши | city errand, the desk with the seal, the town hall seal | доска ратуши: «Поручение города выполнено» — «City errand done»; мастера — the lamplighter, the baker, the gardener, the clockmaker, the carpenter, the glazier, the pastry chef, the mason; звания — a guest of the City, a friend of the City, an honorary citizen; салют — fireworks |
 | ведро воды и лава, пар | a bucket of water and lava, steam | вода остужает лаву в камень и уходит паром: «Пш-ш!» — «Hiss!»; клетки мира — blocks: «ведра хватает на 4 клетки» — «one bucket is enough for 4 blocks» |
 | Огнеупорные усы | Fireproof whiskers | подарок рассвета: «лава жжёт вдвое слабее» — «lava burns half as much» |
@@ -143,7 +143,7 @@
 | замурлыкан | purred | слова игрока слышны мурчанием: «your words come out as purring» |
 | «мяу», «мур» | “meow”, “purr” | на что фильтр чата меняет слова |
 
-## Лор: дневник, записки, добрые слова, эпилог
+## Лор: дневник, записки, добрые слова
 
 Шаблоны лора (`scripts/autoload/lore.gd`) переводятся своими шаблонами — тем же шаблонизатором:
 
@@ -161,7 +161,8 @@
 - Клички — по смыслу, где выходит кошачье имя (Кексик — Cupcake, Батон — Loaf, Варежка — Mitten),
   иначе как есть (Мурзик — Murzik, Дуня — Dunya); фамилии — кошачьи на английский лад (Мурлыкин —
   Purrkins, Лапкин — Pawkins). Клички, позывные и фамилии в списках не повторяются — это сверяет
-  проверка `i18n_lore`, она же следит, чтобы глава по-английски влезала в журнал (420 знаков).
+  проверка `i18n_lore`, она же следит, чтобы глава по-английски влезала в журнал (420 знаков). У семёрки
+  нет тёзок ни среди жителей и котят, ни среди работников и покупателей — на каждом языке (`first_seven`).
 - Письма семёрки (`scripts/core/seven_letters.gd`) — те же правила, кусочек не длиннее 140 знаков вместе с
   кличками. Кто стучит, до шестого письма не говорим: «who», «they», «someone»; потом это котёнок — «it».
   Мурра до седьмого письма — «it», в седьмом — «she»: она кошка. Стук — «two short, one long», ответ —
@@ -185,9 +186,9 @@
 
 ## Клички покупателей
 
-Сметанка — Creamy, Пушок — Fluffy, Ириска — Toffee, Барон — Baron, Муся — Musya, Клубочек — Yarn,
-Зефирка — Marshmallow, Васька — Vaska, Булочка — Muffin, Тучка — Cloudy, Лучик — Sunny, Фантик — Candy,
-Мармеладка — Jelly, Гвоздик — Rivet, Соня — Sonya, Пряник — Cookie.
+Сметанка — Creamy, Пузырёк — Bubbles, Вафелька — Waffle, Барон — Baron, Муся — Musya, Клубочек — Yarn,
+Зефирка — Marshmallow, Васька — Vaska, Ватрушка — Cheesecake, Капелька — Droplet, Лучик — Sunny,
+Карандашик — Pencil, Мармеладка — Jelly, Башмачок — Bootsie, Кисточка — Brushy, Чашечка — Teacup.
 
 ## Клички червей
 
@@ -204,7 +205,7 @@ flowers at the entrance, фонарик — lantern, флажок — flag, та
 | По-русски | English | Español | Português | Indonesia | Türkçe |
 |---|---|---|---|---|---|
 | Попрыгун | Hopper | Saltarín | Pula-Pula | Si Loncat | Zıpzıp |
-| Винтик, Пончик, Снежок | Sprocket, Donut, Snowball | Piñón, Buñuelo, Copito | Parafuso, Sonho, Floquinho | Baut, Donat, Kapas | Vida, Lokma, Kartopu |
+| Винтик, Пончик, Иней | Sprocket, Donut, Frosty | Piñón, Buñuelo, Escarchita | Parafuso, Sonho, Geadinho | Baut, Donat, Si Beku | Vida, Lokma, Kırağı |
 | Поляна Попрыгуна | Hopper's Glade | Claro de Saltarín | Clareira do Pula-Pula | Padang Si Loncat | Zıpzıp'ın Çayırı |
 | Звёздный сад | Star Garden | Jardín Estelar | Jardim Estelar | Taman Bintang | Yıldız Bahçesi |
 | батут, беседка | trampoline, gazebo | cama elástica, cenador | trampolim, gazebo | trampolin, gazebo | trambolin, çardak |

@@ -136,6 +136,10 @@ def test(adb):
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         return numbers(wait("BACK"))
 
+    def leave():
+        """«К мирам» в открытом меню паузы."""
+        return press(320, y=292)
+
     offset = len(events())
     first = start()
     check("seed=31337 " in first and "blocks=0 gate=1 " in first, first)
@@ -188,7 +192,8 @@ def test(adb):
     check(pad("jump", 260)["y"] < world["y"], "Котик не прыгнул")
     # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
     # земля, а не камень, который котик грыз бы семь секунд.
-    check(pad("worlds") == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
+    pad("menu")
+    check(leave() == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
     check(press(300, y=120)["x"] == world["x"], "Котик встал не туда")
     time.sleep(1)
     # Долгое касание под лапами роет яму. В режиме «строить» фонарь из первой ячейки встаёт,
@@ -232,7 +237,8 @@ def test(adb):
     time.sleep(1)
     castle = press(300, y=120)
     check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
-    check(back() == numbers(received), "«Назад» не вывел к мирам")
+    back()
+    check(leave() == numbers(received), "«Назад» не привёл в меню паузы")
     press(300, y=120)
     time.sleep(1)
 

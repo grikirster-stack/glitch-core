@@ -34,15 +34,14 @@ fn middle(Round { x, y, .. }: Round) -> (i32, i32) {
 }
 
 /// Короткое касание между двумя шагами.
-fn tap(scene: &mut Scene, at: (i32, i32)) -> Option<Action> {
-    let asked = scene.put_finger(9, at);
+fn tap(scene: &mut Scene, at: (i32, i32)) {
+    scene.put_finger(9, at);
     scene.lift_finger(9);
-    asked
 }
 
-fn press(scene: &mut Scene, key: Key) -> Option<Action> {
+fn press(scene: &mut Scene, key: Key) {
     let at = middle(scene.pad.key(key));
-    tap(scene, at)
+    tap(scene, at);
 }
 
 /// Клетка столькими клетками правее и ниже той, где стоит котик.
@@ -81,7 +80,7 @@ fn stick_walks_and_a_short_tap_on_the_button_jumps() {
     let walked = scene.world.hero.position.x - from.x;
     assert!(walked > 30., "{walked}");
     // Вторым пальцем коснулись кнопки между двумя шагами.
-    assert_eq!(press(&mut scene, Key::Jump), None);
+    press(&mut scene, Key::Jump);
     live(&mut scene, 0.2);
     assert!(scene.world.hero.position.y < from.y - 10.);
     scene.lift_finger(1);
@@ -100,8 +99,14 @@ fn stick_walks_and_a_short_tap_on_the_button_jumps() {
     assert!(scene.fingers.runs && !scene.fingers.has(Hold::Stick));
     press(&mut scene, Key::Run);
     assert!(!scene.fingers.runs);
-    // «Миры» уводят к атласу, этим занимается не сцена.
-    assert_eq!(press(&mut scene, Key::Worlds), Some(Action::Atlas));
+    // «Меню» ставит мир на паузу.
+    press(&mut scene, Key::Menu);
+    let time = scene.world.clock.seconds;
+    live(&mut scene, 1.);
+    assert!(scene.is_paused() && scene.world.clock.seconds == time);
+    scene.step_back();
+    live(&mut scene, 1.);
+    assert!(!scene.is_paused() && scene.world.clock.seconds > time);
 }
 
 #[test]
@@ -190,7 +195,7 @@ fn slot_picks_the_tool_and_a_lifted_finger_builds_once() {
     // Блок — значит, строим, уголь — копаем.
     for (number, tool) in [(1, Tool::Build), (0, Tool::Dig), (1, Tool::Build)] {
         let at = slot(&scene, number);
-        assert_eq!(tap(&mut scene, at), None);
+        tap(&mut scene, at);
         assert!(scene.world.bag.selected == number && scene.tool == tool);
     }
     let cell = beside(&scene, 2, 0);

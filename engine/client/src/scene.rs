@@ -33,7 +33,8 @@ use crate::{
     screen::{Device, Frame, STAGE},
     text, Action, TAP,
 };
-use bag::{Board, Sample, Window};
+pub(crate) use bag::Wish;
+use bag::{Board, Pause, Sample, Window};
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
@@ -122,7 +123,9 @@ pub(crate) struct Scene {
     shape: Frame,
     device: Device,
     /// Куда игрок переставил клавиши.
-    pub keys: Keymap,
+    keys: Keymap,
+    /// Громкость, от 0 до 3.
+    sound: u8,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -147,6 +150,7 @@ pub(crate) struct Scene {
     /// Список вещей: образцы тележки и верстака или заказ ящика. И окно доски склада.
     sample: Option<Sample>,
     board: Option<Board>,
+    pause: Option<Pause>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
     /// Где в мире таблички над постройками и имена работников.
@@ -155,7 +159,7 @@ pub(crate) struct Scene {
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
-    pub(crate) color_marks: bool,
+    color_marks: bool,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -239,6 +243,7 @@ impl Scene {
             shape: STAGE,
             device: Device::Keys,
             keys: Keymap::default(),
+            sound: 3,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -254,6 +259,7 @@ impl Scene {
             window: Window::default(),
             sample: None,
             board: None,
+            pause: None,
             zones: Zones::default(),
             tags: Vec::new(),
             notes: Feed::default(),
@@ -422,7 +428,8 @@ impl Scene {
                 self.muted = true;
             }
             Action::Place if self.has_window() => self.throw_from_window(),
-            _ if self.respite.is_some() => (),
+            Action::Close if !self.has_window() => self.open_pause(),
+            _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
@@ -704,6 +711,9 @@ impl Scene {
         self.muted &= pressed;
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
+        if self.is_paused() {
+            return; // Мир стоит.
+        }
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него кнопка своя.
@@ -719,7 +729,10 @@ impl Scene {
         };
         let (seen, hp, book) = (self.world.bag.seen, self.world.hero.hp, self.world.book);
         // Просто поболтать с жителем — ещё не изменить мир.
-        let village = |world: &GameWorld| (world.favors, world.lock_quest, world.secret);
+        let village = |world: &GameWorld| {
+            let quests = (world.favors, world.lock_quest, world.cheered);
+            (quests, world.secret)
+        };
         let before = village(&self.world);
         self.world.play(input);
         self.cues.append(&mut self.world.ear.cues);

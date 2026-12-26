@@ -2,7 +2,7 @@
 use mur_glitch_core::{
     brew::Book,
     godot::{ConfigFile, Variant},
-    keymap::{Keymap, SHIFT},
+    keymap::{is_free, Keymap, SHIFT},
     profile::Profile,
 };
 
@@ -96,6 +96,15 @@ fn moved_keys_swap_and_the_empty_one_is_silent() {
     assert_eq!(keys.logical(SHIFT), Some(b' '));
     assert_eq!(keys.logical(b'M'), Some(b'M'), "она и так ничья");
     assert_eq!(b"E X".map(|key| keys.physical(key)), [b'R', SHIFT, b'X']);
+    // Экран «Клавиши»: занятая меняется местами, запрещённую не взять, запись читается обратно.
+    let mut keys = Keymap::default();
+    assert_eq!(keys.assign(b'E', b'R'), None);
+    assert_eq!(keys.assign(b'Q', b'R'), Some(b'E'));
+    assert_eq!(b"EQ".map(|key| keys.physical(key)), *b"QR");
+    let before = keys;
+    assert_eq!(keys.assign(b'Q', 0x1b), None);
+    assert_eq!((keys, is_free(0x1b), is_free(SHIFT)), (before, false, true));
+    assert_eq!(Keymap::read(Some(&keys.save())), keys);
     // Esc занять нельзя, а две клавиши на одно возвращают всё как было.
     for spoiled in [
         "{\"use\": 4194305}",
