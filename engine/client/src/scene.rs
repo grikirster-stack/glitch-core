@@ -8,6 +8,7 @@ mod crew;
 mod folk;
 mod hud;
 mod light;
+mod minimap;
 mod ninja;
 mod paint;
 mod rest;
@@ -34,6 +35,7 @@ use mur_glitch_core::{
     hero::{self, Hurt, Keys},
     lore::Comfort,
     math::Vec2,
+    minimap::Minimap,
     nap::Doze,
     paws::{self, Hands, REACH},
     sky::Sky,
@@ -163,6 +165,7 @@ pub(crate) struct Scene {
     fireworks: Fireworks,
     flashes: Canvas,
     fog: Fog,
+    minimap: Minimap,
     sky: Sky,
     light: RefCell<Light>,
 }
@@ -187,6 +190,7 @@ impl Scene {
             gallery,
             touched: false,
             day: world.clock.day,
+            minimap: Minimap::new(&world),
             world,
             look,
             view,
@@ -638,6 +642,7 @@ impl Scene {
         self.feel(hp);
         self.sparks.step(&self.world, self.frame());
         self.fog.step(&self.world, STEP);
+        self.minimap.step(&self.world);
         if self.world.vista {
             self.say("С макушки видно далеко — карта открылась!");
         }

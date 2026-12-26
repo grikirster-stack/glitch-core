@@ -53,6 +53,7 @@ pub mod glow;
 pub mod graves;
 pub mod houses;
 pub mod machines;
+pub mod minimap;
 pub mod nap;
 pub mod ninja;
 pub mod pixels;

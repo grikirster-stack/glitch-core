@@ -80,6 +80,8 @@ static func for_client(state: Dictionary) -> Dictionary:
 	if int(state.get("owner_uid", -1)) >= 0:
 		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
 	state.erase("by")
+	state.erase("lk")   # замок со значками (Chest.lock): разгадку знает хост
+	state.erase("lw")   # и uid угадавших
 	state.erase("statue_paid")   # сколько рыбок вложено в памятник, считает хост
 	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
 	state.erase("gel")    # выкопанные соседом клетки и посеянный гель (KeeperPost) — считает хост

@@ -11798,6 +11798,8 @@ func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	if (kind != "Chest" and kind != "RequestBox" and kind != "OrderBox") or m == null or not (m is Chest):
 		return
 	m.owner_uid = int(net_uid) if get("net_uid") != null else 0
+	if kind == "Chest":
+		NetLapse.tell_open(self)
 	# Ящик заказа у опоры с канатом — станция грузовой гондолы (docs/workers.md § 3, «этап 11»).
 	if kind == "OrderBox" and World.cableway != null and World.cableway.station_near(cell).x >= 0:
 		_notify(NOTE_ORDER_AT_PYLON, Color(0.8, 0.92, 1.0), IDs.I.GONDOLA)

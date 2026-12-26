@@ -98,6 +98,8 @@ func _place(kind: String, c: Vector2i, uid: int, d: int = 0) -> MachineBase:
 		player._stamp_placed(kind, c)
 		player.net_uid = was
 		player.nick = nick
+		if kind == "Chest":
+			(m as Chest).lock = 30   # замок со значками: без него сундук открыт всем (symbol_lock)
 	if not _cells.has(c):
 		_cells.append(c)
 	return m
@@ -358,7 +360,7 @@ func _rules() -> void:
 func _wire() -> void:
 	var view: Dictionary = {"on": true, "mine": [[Chest.owner_tag(BORIS), "Борис"]], "me": [Chest.owner_tag(ANNA), 0x1234]}
 	var back: Dictionary = NetCodec.decode_friends(NetCodec.encode_friends(view))
-	ok("кадр Msg.FRIENDS туда-обратно", back == view, str(back))
+	ok("кадр Msg.FRIENDS туда-обратно", back == view.merged({"open": [], "lock": {}}), str(back))
 	ok("битый кадр — пусто", NetCodec.decode_friends(PackedByteArray([1, 2, 3])).is_empty()
 			and NetCodec.decode_friends(var_to_bytes({"mine": "x", "me": []})).is_empty())
 	var args: PackedByteArray = NetCodec.encode_inv_args(NetCodec.InvOp.FRIEND, {"tag": 0xBEEF, "on": true})

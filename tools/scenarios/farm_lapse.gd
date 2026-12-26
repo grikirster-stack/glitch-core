@@ -91,6 +91,8 @@ func _place(kind: String, dx: int, uid: int) -> MachineBase:
 		m.call("stamp", player)
 	elif m is Chest:
 		(m as Chest).owner_uid = uid
+		if kind == "Chest":
+			(m as Chest).lock = 30   # замок со значками: без него сундук открыт всем (symbol_lock)
 	player.net_uid = was
 	_cells.append(_at(dx))
 	return m
@@ -167,8 +169,8 @@ func _lock() -> void:
 	ok("свой сундук и ничей — без замка", not NetLapse.locked(World.machines.get(_at(24)), player)
 			and not NetLapse.locked(World.machines.get(_at(26)), player)
 			and (World.machines.get(_at(24)) as Chest).pickup_denied_for(player) == "")
-	# Хозяйка в мире — сундук всё равно заперт для Бориса (решение владельца 19.12.2026, #984, п. 1;
-	# эпик #1516, Ф1): вход хозяйки сам по себе гостю права брать не даёт. Ей самой — открыт.
+	# Хозяйка в мире — сундук под замком и ящик всё равно заперты для Бориса: вход хозяйки сам по себе
+	# гостю права брать не даёт. Ей самой — открыты.
 	var anna: Guest = Guest.new()
 	anna.net_uid = ANNA
 	Game.players.append(anna)
