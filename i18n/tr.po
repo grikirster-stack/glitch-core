@@ -1697,6 +1697,11 @@ msgstr "Sonra çekirdekten Gökkuşağı Kedisi çıktı ve gölgeler dört bir 
 msgid "Ангар"
 msgstr "Hangar"
 
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Арбузик"
+msgstr "Karpuz"
+
 #. буква в номере места «Почта 3-Б» — по алфавиту языка: А — A, Б — B, В — C…
 #: scripts/autoload/lore.gd
 #: scripts/campaign/flight_field.gd
@@ -1718,13 +1723,6 @@ msgstr "Mırmır Nine bu geceyi efsaneler kitabına yazdı — yıldızların al
 #: scripts/core/avatar.gd
 msgid "Бантик"
 msgstr "Fiyonk"
-
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-msgid "Барсик"
-msgstr "Barsik"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -1774,9 +1772,7 @@ msgid "Бублик"
 msgstr "Simit"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Булочка"
 msgstr "Poğaça"
 
@@ -1903,10 +1899,7 @@ msgid "Г"
 msgstr "D"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
-#: scripts/world/village.gd
 msgid "Гвоздик"
 msgstr "Çivi"
 
@@ -2101,22 +2094,7 @@ msgid "Изюм"
 msgstr "Üzüm"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/entities/bird_splash.gd
-#: scripts/entities/phantom.gd
-#: scripts/world/fair_yards.gd
-#: scripts/world/farm.gd
-#: scripts/world/farm_board.gd
-#: scripts/world/neighbor_fair.gd
-#: scripts/world/worm_pets.gd
-msgid "Ириска"
-msgstr "Karamel"
-
-#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#: scripts/autoload/lore.gd
-#: scripts/world/village.gd
 msgid "Искорка"
 msgstr "Kıvılcım"
 
@@ -2137,17 +2115,13 @@ msgstr "Sabaha karşı en önemlisini öğrendik: girişte ışık varsa gece sa
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
-msgid "Каштан"
-msgstr "Kestane"
+msgid "Карасик"
+msgstr "Hamsi"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-#: scripts/world/worm_pets.gd
-msgid "Кексик"
-msgstr "Kek"
+msgid "Каштан"
+msgstr "Kestane"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2195,6 +2169,11 @@ msgstr "Meteor"
 #: scripts/autoload/lore.gd
 msgid "Компот"
 msgstr "Hoşaf"
+
+#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Конфетка"
+msgstr "Bonbon"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2367,13 +2346,6 @@ msgstr "Kuruş"
 #: scripts/autoload/lore.gd
 msgid "Мур! Твои друзья, Первая семёрка."
 msgstr "Mır! Dostların, İlk Yedi."
-
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-msgid "Мурзик"
-msgstr "Murzik"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2576,6 +2548,12 @@ msgstr "Gölge çıkmadan önce havalandırma buhar üfler. Buharı görürsen b
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
+#: scripts/core/avatar.gd
+msgid "Персик"
+msgstr "Şeftali"
+
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
 msgid "Перчик"
 msgstr "Biber"
 
@@ -2614,16 +2592,6 @@ msgstr "Yastıklı"
 msgid "Поляна первой лежанки"
 msgstr "İlk Yatak Çayırı"
 
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-#: scripts/world/worm_pets.gd
-#: worlds/murgrad.json
-msgid "Пончик"
-msgstr "Lokma"
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Последнюю страницу дневника {написал|написала} {автор_роль} «{автор_позывной}»: «Свет, друзья и тёплая лежанка — вот и весь секрет»."
@@ -2645,9 +2613,7 @@ msgid "Проголосовали: {n} {#лапа|лапы|лап} «за», о�
 msgstr "Oylama yaptık: {n} pati “evet” dedi, ötekiler kulak arkası kaşıdı."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Пряник"
 msgstr "Kurabiye"
 
@@ -2720,6 +2686,11 @@ msgstr "Izgara havalandırmayı temelli kapatır. {имя_р} adlı kedinin ikiz
 #: scripts/autoload/lore.gd
 msgid "Ровно через {n} {#час|часа|часов} стемнеет. Фонарь у входа — и спим спокойно."
 msgstr "Tam {n} saat sonra hava kararacak. Girişe bir fener — ve rahat uyuyoruz."
+
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Рогалик"
+msgstr "Kruvasan"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2809,9 +2780,7 @@ msgid "Сонная"
 msgstr "Uykulu"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Соня"
 msgstr "Sonya"
 
@@ -2930,9 +2899,7 @@ msgid "Травяная"
 msgstr "Ot Odası"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Тучка"
 msgstr "Pamuk"
 
@@ -2972,9 +2939,7 @@ msgid "Утром у входа нашлись следы лап — точь-в
 msgstr "Sabah girişte pati izleri vardı — tıpkı bizimkiler gibi. Demek biz uyurken gölgeler bizcilik oynamış."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Фантик"
 msgstr "Şeker"
 
@@ -5897,10 +5862,6 @@ msgid "Панорамный"
 msgstr "Panoramik"
 
 #: scripts/core/avatar.gd
-msgid "Персик"
-msgstr "Şeftali"
-
-#: scripts/core/avatar.gd
 msgid "Плащ"
 msgstr "Pelerin"
 
@@ -5956,7 +5917,6 @@ msgstr "Erik"
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
-#: worlds/kosmosklon.json
 msgid "Снежок"
 msgstr "Kartopu"
 
@@ -9724,6 +9684,16 @@ msgstr "%s: “Yine martılar!”"
 #: scripts/entities/player.gd
 msgid "Вода смыла плюх!"
 msgstr "Su lekeyi temizledi!"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
+#: scripts/world/fair_yards.gd
+#: scripts/world/farm_board.gd
+#: scripts/world/neighbor_fair.gd
+#: scripts/world/worm_pets.gd
+msgid "Ириска"
+msgstr "Karamel"
 
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
@@ -24607,13 +24577,43 @@ msgstr "Baron"
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
+msgid "Башмачок"
+msgstr "Pabuç"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
 msgid "Васька"
 msgstr "Paşa"
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
+msgid "Ватрушка"
+msgstr "Açma"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Вафелька"
+msgstr "Gofret"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
 msgid "Зефирка"
 msgstr "Şekerpare"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Капелька"
+msgstr "Damla"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Карандашик"
+msgstr "Kalem"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Кисточка"
+msgstr "Fırça"
 
 #: scripts/world/farm.gd
 msgid "Краям не хватило: %s."
@@ -24644,9 +24644,8 @@ msgstr "Önceki: +%d."
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
-#: scripts/world/village.gd
-msgid "Пушок"
-msgstr "Ponpon"
+msgid "Пузырёк"
+msgstr "Köpük"
 
 #: scripts/world/farm.gd
 msgid "Рекорд — +%d."
@@ -24668,6 +24667,11 @@ msgstr "Çiftlik, %d. gün: %s — %s."
 #: scripts/world/farm.gd
 msgid "Хозяйство за день %d: %s."
 msgstr "Çiftlik, %d. gün: %s."
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Чашечка"
+msgstr "Fincan"
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -27919,8 +27923,16 @@ msgid "Брр, внучек! Печка остывает — принеси др
 msgstr "Brr, yavrum! Soba soğuyor — odun getir de ısınalım!"
 
 #: scripts/world/village.gd
-msgid "Вот он, Гвоздик! Спасибо. Крепкие у тебя лапы!"
-msgstr "İşte Çivi! Teşekkürler. Ne güçlü patilerin var!"
+msgid "Вареник"
+msgstr "Mantı"
+
+#: scripts/world/village.gd
+msgid "Вареник дома! Спасибо, внучек, ты настоящий верхолаз."
+msgstr "Mantı evde! Teşekkürler yavrum, sen tam bir tırmanıcısın."
+
+#: scripts/world/village.gd
+msgid "Вот он, Шурупчик! Спасибо. Крепкие у тебя лапы!"
+msgstr "İşte Cıvata! Teşekkürler. Ne güçlü patilerin var!"
 
 #: scripts/world/village.gd
 msgid "Вот это котёнок! Держи гостинец."
@@ -27939,12 +27951,8 @@ msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "Yıldızlar diyor ki: aferin sana! Al."
 
 #: scripts/world/village.gd
-msgid "Искорка дома! Мур-спасибо: звёзды тобой гордятся."
-msgstr "Kıvılcım evde! Mır-teşekkürler: yıldızlar seninle gurur duyuyor."
-
-#: scripts/world/village.gd
-msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
-msgstr "Çat! Çivi yine çatıda — ne inebiliyor ne çıkabiliyor. İndirir misin?"
+msgid "Клац! Шурупчик опять на крыше — и ни туда ни сюда. Снимешь его?"
+msgstr "Çat! Cıvata yine çatıda — ne inebiliyor ne çıkabiliyor. İndirir misin?"
 
 #: scripts/world/village.gd
 msgid "Клац-клац! В кузне кончилась руда."
@@ -27971,12 +27979,12 @@ msgid "Мур! В мой телескоп видно миры, куда лета
 msgstr "Mır! Teleskobumda kedikopterin uçtuğu dünyalar görünüyor. Gözlemevime uğra!"
 
 #: scripts/world/village.gd
-msgid "Мур! Искорка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
-msgstr "Mır! Kıvılcım yıldızlara bakmak için gözlemevine tırmandı, inmeye korkuyor. Duvarda merdiven var — indirir misin?"
-
-#: scripts/world/village.gd
 msgid "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"
 msgstr "Mırr! En yüksek zirvelerde glitch kristalleri büyür — geceleri parlarlar. Onlar için tırmanır mısın?"
+
+#: scripts/world/village.gd
+msgid "Мур! Пылинка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
+msgstr "Mır! Zerre yıldızlara bakmak için gözlemevine tırmandı, inmeye korkuyor. Duvarda merdiven var — indirir misin?"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."
@@ -28044,8 +28052,8 @@ msgid "Отличная руда! Вот, сковал тебе."
 msgstr "Harika cevher! Al, sana bunu dövdüm."
 
 #: scripts/world/village.gd
-msgid "Ох, внучек! Пушок залез на крышу и боится слезть. Сними его, а?"
-msgstr "Ah, yavrum! Ponpon çatıya çıktı, inmeye korkuyor. İndirir misin, ha?"
+msgid "Ох, внучек! Вареник залез на крышу и боится слезть. Сними его, а?"
+msgstr "Ah, yavrum! Mantı çatıya çıktı, inmeye korkuyor. İndirir misin, ha?"
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
@@ -28080,12 +28088,16 @@ msgid "Принеси: %s × %d"
 msgstr "Getir: %s × %d"
 
 #: scripts/world/village.gd
-msgid "Пушок дома! Спасибо, внучек, ты настоящий верхолаз."
-msgstr "Ponpon evde! Teşekkürler yavrum, sen tam bir tırmanıcısın."
-
-#: scripts/world/village.gd
 msgid "Пушок-сосед"
 msgstr "Komşu Pamuk"
+
+#: scripts/world/village.gd
+msgid "Пылинка"
+msgstr "Zerre"
+
+#: scripts/world/village.gd
+msgid "Пылинка дома! Мур-спасибо: звёзды тобой гордятся."
+msgstr "Zerre evde! Mır-teşekkürler: yıldızlar seninle gurur duyuyor."
 
 #: scripts/world/village.gd
 msgid "Рыжик-кузнец"
@@ -28122,6 +28134,10 @@ msgstr "Yaşasın, sporlar! Onları evin yanına ekiyorum — yakında burada bi
 #: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"
 msgstr "Hap! Dur, bu bir kedi çıngırağı!"
+
+#: scripts/world/village.gd
+msgid "Шурупчик"
+msgstr "Cıvata"
 
 #: scripts/world/village.gd
 msgid "Эй, на крыше! Трубу мне не погни!"
@@ -28278,10 +28294,6 @@ msgstr "Eve dönüyoruz…"
 #: scripts/world/voyage.gd
 msgid "Войди через дверцу котолёта"
 msgstr "Kedikopterin kapısından gir"
-
-#: scripts/world/voyage.gd
-msgid "Глюк шлёт новый отряд — встречай у котолёта!"
-msgstr "Glitch yeni bir bölük gönderiyor — onları kedikopterin yanında karşıla!"
 
 #: scripts/world/voyage.gd
 msgid "Груз в трюме котолёта! Впереди облёт планеты."
@@ -28595,13 +28607,13 @@ msgid "Посадка! Это мир «%s»: %s."
 msgstr "İniş! Burası “%s” dünyası: %s."
 
 #: scripts/world/voyage.gd
-msgid "Последний отряд Глюка! Продержись до полного бака!"
-msgstr "Glitch’in son bölüğü! Depo dolana kadar dayan!"
+msgid "Последняя волна! Продержись до полного бака!"
+msgstr "Son dalga! Depo dolana kadar dayan!"
 
 #. секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
 #: scripts/world/voyage.gd
-msgid "Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
-msgstr "Son gece! Kedikopter %d sn yakıt alıyor — Glitch bir bölük gönderiyor. “%s” savunması onları tutuyor!"
+msgid "Последняя ночь! Котолёт заправляется %d с, и тени бегут к нему: «Не улетай!» Крепость «%s» держит их!"
+msgstr "Son gece! Kedikopter %d sn yakıt alıyor, gölgeler ona koşuyor: “Gitme!” “%s” savunması onları tutuyor!"
 
 #: scripts/world/voyage.gd
 msgid "Поставь доску склада"
@@ -28710,6 +28722,10 @@ msgstr "Depo sandıkları dolu — panonun yanına bir tane daha koy."
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"
 msgstr "Kedin “%s” dünyasında — oraya uçuyoruz…"
+
+#: scripts/world/voyage.gd
+msgid "Тени снова бегут к котолёту — встречай!"
+msgstr "Gölgeler yine kedikoptere koşuyor — karşıla onları!"
 
 #: scripts/world/voyage.gd
 msgid "Трюм возит груз в другие миры — рейсов туда отсюда нет."
@@ -28855,6 +28871,11 @@ msgstr "%s iş olan yere gitti: şimdi %s. İşçiler kendi yerlerinde iş kalma
 msgid "%s теперь мастер ★★★: ходка быстрее на %d %%, а ночью под белым лучом он работает даром."
 msgstr "%s artık ★★★ usta: seferleri %% %d daha hızlı ve geceleri beyaz ışın altında bedava çalışır."
 
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Барсик"
+msgstr "Barsik"
+
 #: scripts/world/workers.gd
 msgid "В копилках накопилось рыбок: %d. Научи работника — журнал, вкладка «Хозяйство»."
 msgstr "Kumbaralarda biriken balık: %d. Bir işçi eğit — defter, “Çiftlik” sekmesi."
@@ -28862,6 +28883,13 @@ msgstr "Kumbaralarda biriken balık: %d. Bir işçi eğit — defter, “Çiftli
 #: scripts/world/workers.gd
 msgid "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."
 msgstr "Bütün iş yerlerin dolu — bir sepet, el arabası, olta ya da çalışma masası daha koy, sonraki kedi kalsın."
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/workers.gd
+#: scripts/world/worm_pets.gd
+msgid "Кексик"
+msgstr "Kek"
 
 #: scripts/world/workers.gd
 msgid "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."
@@ -28871,6 +28899,11 @@ msgstr "Kimin ne yaptığı ve nerede takıldığı — defterde, “Çiftlik”
 #: scripts/world/workers.gd
 msgid "Лапка"
 msgstr "Pati"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Мурзик"
+msgstr "Murzik"
 
 #: scripts/world/workers.gd
 msgid "На учёбу мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете."
@@ -28890,6 +28923,14 @@ msgstr "Badem"
 #: scripts/world/workers.gd
 msgid "Плюш"
 msgstr "Peluş"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/workers.gd
+#: scripts/world/worm_pets.gd
+#: worlds/murgrad.json
+msgid "Пончик"
+msgstr "Lokma"
 
 #: scripts/world/workers.gd
 msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
@@ -29415,6 +29456,14 @@ msgid "Золотой фонарь"
 msgstr "Altın fener"
 
 #: worlds/kosmosklon.json
+msgid "Иней"
+msgstr "Kırağı"
+
+#: worlds/kosmosklon.json
+msgid "Иней живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
+msgstr "Kırağı limanın yanındaki çayırda, çok solda yaşıyor. Orada buz pisti, fırınlı bir evcik, kardan adam ve ağaç yapıyor."
+
+#: worlds/kosmosklon.json
 msgid "Ледовый каток"
 msgstr "Buz pisti"
 
@@ -29447,8 +29496,8 @@ msgid "Положишь снега в мой сундук — заровняю."
 msgstr "Sandığıma kar koyarsan düzeltirim."
 
 #: worlds/kosmosklon.json
-msgid "Привет, {nick}! Я Снежок. Старт — наверху справа, лыжи у тебя в хотбаре."
-msgstr "Merhaba {nick}! Ben Kartopu. Başlangıç sağ üstte, kayakların hızlı sıranda."
+msgid "Привет, {nick}! Я Иней. Старт — наверху справа, лыжи у тебя в хотбаре."
+msgstr "Merhaba {nick}! Ben Kırağı. Başlangıç sağ üstte, kayakların hızlı sıranda."
 
 #: worlds/kosmosklon.json
 msgid "Розовый мрамор"
@@ -29469,10 +29518,6 @@ msgstr "Ne çok kar yağmış — “{thing}” yapacağım!"
 #: worlds/kosmosklon.json
 msgid "Снеговик"
 msgstr "Kardan adam"
-
-#: worlds/kosmosklon.json
-msgid "Снежок живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
-msgstr "Kartopu limanın yanındaki çayırda, çok solda yaşıyor. Orada buz pisti, fırınlı bir evcik, kardan adam ve ağaç yapıyor."
 
 #: worlds/kosmosklon.json
 msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."
