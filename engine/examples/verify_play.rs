@@ -1,0 +1,366 @@
+//! Повтор игры из tools/play_reference.gd: тот же ввод в том же мире, кадр за кадром.
+#[path = "common/world.rs"]
+mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
+
+use look::{
+    beckon, compare, compare_save, floats, graves, hero, meet, meet_ninjas, numbers, player,
+    relive, settle, sower, sweep_wrecks, things, trace, tree,
+};
+use mur_glitch_core::{
+    brew::Book,
+    godot::Variant,
+    hero::Keys,
+    legacy_save::LegacySave,
+    lore::Comfort,
+    math::Vec2,
+    paws::{Event, Hands},
+    skis::Stand,
+    world::{Best, Cabin, GameWorld, Input, Lift, Picked, Plight, Reply, Snag, Tended},
+};
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+const FRAMES: usize = 60;
+/// Чисел на кадр в записи ввода и в записи ответов.
+const ASKED: usize = 6;
+const TOLD: usize = 24;
+/// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки,
+/// срубленные, посаженные и собранные растения.
+const TAKEN: usize = 7;
+
+fn main() {
+    check("play");
+}
+
+/// Повторить выгрузку `<system>_reference.gd`.
+pub fn check(system: &str) {
+    let default = format!("{}/target/{system}.bin", env!("CARGO_MANIFEST_DIR"));
+    let path = std::env::args().nth(1).unwrap_or(default);
+    let file = std::fs::read(&path)
+        .unwrap_or_else(|_| panic!("Выгрузки нет, сначала запустите tools/{system}_reference.gd"));
+    let dump = Variant::decode(&file).expect("Выгрузка не читается");
+    let rooms = dump.list("rooms");
+    let (mut failures, mut frames) = (0, 0);
+    let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
+    let mut events = [0; TAKEN + 4];
+    let mut heard = sounds::Heard::default();
+    let mut replies = 0;
+    let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
+    let mut rides = BTreeMap::new();
+    for (number, room) in rooms.iter().enumerate() {
+        let file = room.get("file").and_then(Variant::as_bytes).unwrap();
+        let save = LegacySave::read(file).expect("файл читается");
+        let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
+        world.sower = sower(room);
+        world.book = Book(room.int("book", 0) as u8);
+        world.tires = dump.flag("tires", false);
+        world.roll_shadows(1);
+        let title = format!("Комната {number}, {}", world.land.biome.id());
+        let before = failures;
+        for (second, expected) in room.list("seconds").iter().enumerate() {
+            match expected.list("calls") {
+                [] => (),
+                &[_, Variant::Vector2([x, y])] => {
+                    world.hero.position = Vec2 { x, y };
+                    world.hero.velocity = Vec2::default();
+                }
+                call => beckon(&mut world, call),
+            }
+            let input = numbers(expected, "input");
+            let answers = numbers(expected, "frames");
+            let mut shades = floats(expected, "shades");
+            let mut ninjas = numbers(expected, "ninjas");
+            let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
+            for frame in 0..FRAMES {
+                let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
+                let start = Instant::now();
+                world.play(input);
+                let time = start.elapsed();
+                spent += time;
+                slowest = slowest.max(time);
+                frames += 1;
+                sweep_wrecks(&mut world);
+                // Мешок ядро держит отдельно от вещей. Раздатчик бросает вещь сам и всегда
+                // одинаково, она ждёт меньше остальных.
+                let sacks = world.loot.iter_mut().map(|thing| &mut thing.drop);
+                let fresh = sacks.chain(&mut world.drops.list);
+                let fresh = fresh.filter(|drop| drop.age == 0.0 && drop.delay > 0.3);
+                fresh.for_each(|drop| settle(drop, tosses.next()));
+                for event in &world.paws.events {
+                    if let Some(kind) = kind(event, world.denied.is_some()) {
+                        events[kind] += 1;
+                    }
+                }
+                events[TAKEN] += usize::from(world.taken.is_some());
+                match world.tended {
+                    Some(Tended::Felled { .. }) => events[TAKEN + 1] += 1,
+                    Some(Tended::Sown { .. }) => events[TAKEN + 2] += 1,
+                    None => (),
+                }
+                match world.reply {
+                    Some(Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))) => {
+                        events[TAKEN + 3] += 1;
+                    }
+                    reply => replies += usize::from(reply.is_some()),
+                }
+                let plight = world.plight.map(|plight| format!("{plight:?}"));
+                let grave = world.reply.filter(is_about_grave);
+                for told in plight
+                    .into_iter()
+                    .chain(grave.map(|told| format!("{told:?}")))
+                {
+                    let name = told.split('(').next().unwrap();
+                    *plights.entry(name.to_owned()).or_insert(0) += 1;
+                }
+                if let Some(lift) = world.lift {
+                    let name = match lift {
+                        Lift::Roped(..) => "Roped".into(),
+                        lift => format!("{lift:?}"),
+                    };
+                    *lifts.entry(name).or_insert(0) += 1;
+                }
+                for ride in rode(&world) {
+                    *rides.entry(ride).or_insert(0) += 1;
+                }
+                let when = format!("{title}, кадр {}", second * FRAMES + frame);
+                let godot = &answers[frame * TOLD..][..TOLD];
+                let rust = look(&world);
+                let noise = heard.listen(&world.ear, expected, frame);
+                if let Some(noise) = &noise {
+                    eprintln!("{when}, {noise}");
+                }
+                if godot != rust {
+                    eprintln!("{when}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}");
+                }
+                let same = meet(&when, &world, &mut shades)
+                    & meet_ninjas(&when, &world, &mut ninjas)
+                    & (godot == rust)
+                    & noise.is_none();
+                failures += usize::from(!same);
+                if failures > before + 2 {
+                    break;
+                }
+            }
+            if failures == before {
+                failures += tosses.count();
+                let when = format!("{title}, секунда {}", second + 1);
+                failures += compare(&when, expected, state(&world));
+            }
+            if failures > before {
+                break; // Дальше миры живут каждый по-своему.
+            }
+        }
+        if failures == before {
+            failures += compare_save(&title, tree(room, "lived"), &world, true);
+            let mut comfort = Comfort::new(world.home);
+            for words in room.list("comforts") {
+                let said = comfort.say(&world.land.lore);
+                if words.as_str() != Some(&said) {
+                    failures += 1;
+                    eprintln!("{title}, утешение: {words:?} и {said}");
+                }
+            }
+            let read = Book(room.int("read", 0) as u8);
+            if world.book != read {
+                failures += 1;
+                eprintln!("{title}, книга рецептов: {read:?} и {:?}", world.book);
+            }
+        }
+    }
+    assert_eq!(failures, 0, "Количество расхождений");
+    let [struck, broken, dropped, used, refused, built, turned, taken, felled, sown, picked] =
+        events;
+    println!(
+        "Godot и Rust сыграли одинаково. Комнат {}, кадров {frames}: ударов {struck}, выкопано \
+         {broken}, выпало {dropped}, поставлено блоков и съедено {used}, отказов {refused}, \
+         построек поставлено {built}, повёрнуто {turned}, забрано {taken}, E сработала \
+         {replies}, растений срублено {felled}, посажено {sown}, собрано {picked}",
+        rooms.len()
+    );
+    if !plights.is_empty() {
+        println!("Что было с котиком и у могилок: {plights:?}");
+    }
+    if !lifts.is_empty() {
+        println!("Что было с канаткой: {lifts:?}");
+    }
+    if !rides.is_empty() {
+        println!("Что было с лыжником: {rides:?}");
+    }
+    println!(
+        "Звуков {}: {:?}. Вентиляции гудели {} кадров",
+        heard.total(),
+        heard.counts(),
+        heard.hums()
+    );
+    println!(
+        "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
+        spent / frames as u32
+    );
+}
+
+fn is_about_grave(reply: &Reply) -> bool {
+    use Reply::*;
+    matches!(
+        reply,
+        Epitaph(_) | Flowered(_) | Overgrown(_) | Lifted(_) | Settled(_) | Groundless | Distant
+    )
+}
+
+/// Клавиши и мышь, как их записал инструмент. Вещь в лапе, силы и усталость он тоже меняет сам.
+fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
+    let &[bits, x, y, selected, hp, fatigue] = saved else {
+        unreachable!()
+    };
+    world.bag.selected = selected as usize;
+    (world.hero.hp, world.hero.fatigue) = (hp, fatigue);
+    let on = |bit: u8| bits as u32 >> bit & 1 == 1;
+    Input {
+        keys: Keys {
+            left: on(0),
+            right: on(1),
+            up: on(2),
+            down: on(3),
+            jump: on(4),
+            sprint: on(5),
+        },
+        hands: Hands {
+            at: Vec2::new(x, y),
+            dig: on(6),
+            place: on(7),
+        },
+        take: on(8),
+        touch: on(9),
+        ..Input::default()
+    }
+}
+
+/// Кадр в числах, как в инструменте.
+fn look(world: &GameWorld) -> [f64; TOLD] {
+    let (hero, paws) = (&world.hero, &world.paws);
+    let (x, y) = paws.target.unwrap_or((-1, -1));
+    let [gates, rays] = trace(world);
+    let cabins = world.cable.cabins.iter().map(Cabin::floor);
+    let cabins = cabins.fold(Vec2::default(), |sum, floor| sum + floor);
+    let things = world.drops.list.len() + world.loot.len();
+    // Проснулся дома: в игре это случается уже после хода котика.
+    let lies = hero.is_dead() || world.plight == Some(Plight::Home);
+    let stand = if lies {
+        Stand::default()
+    } else {
+        Stand::of(hero, &world.space())
+    };
+    [
+        hero.position.x(),
+        hero.position.y(),
+        hero.velocity.x(),
+        hero.velocity.y(),
+        hero.hp,
+        hero.air,
+        hero.fatigue,
+        told(world),
+        x.into(),
+        y.into(),
+        paws.progress,
+        things as f64,
+        gates.into(),
+        rays.into(),
+        hero.ride.map_or(-1.0, |cabin| cabin as f64),
+        world.cable.cabins.iter().filter(|c| c.is_moving).count() as f64,
+        cabins.x(),
+        cabins.y(),
+        stand.gear.map_or(0, |gear| gear.0).into(),
+        f64::from(u8::from(hero.feats.launched)),
+        stand.trick.unwrap_or(0.0),
+        stand.down.into(),
+        stand.roof,
+        stand.sink,
+    ]
+}
+
+/// Что лыжник сделал за кадр, для счёта.
+fn rode(world: &GameWorld) -> Vec<&'static str> {
+    let feats = world.hero.feats;
+    let bests = world.bests.iter().map(|best| match best {
+        Best::Jump(_) => "рекорд прыжка",
+        Best::Speed(_) => "рекорд скорости",
+    });
+    let deeds = [
+        ("ехал", world.hero.gear.is_some()),
+        ("трюк", world.hero.trick().is_some()),
+        ("трамплин", feats.launched),
+        ("мягкая посадка", feats.eased.is_some()),
+        ("прыжок", matches!(feats.leapt, Some((_, false)))),
+        ("разбился", matches!(feats.leapt, Some((_, true)))),
+        ("заезд", feats.raced.is_some()),
+    ];
+    let deeds = deeds.into_iter().filter(|&(_, is_done)| is_done);
+    deeds.map(|(deed, _)| deed).chain(bests).collect()
+}
+
+/// Что игра сказала о котике, а если о канатке — ещё сотня. У натянутого каната — и его длина.
+/// Лыжнику за кадр говорят и о посадке, и о рекордах, их числа складываются.
+fn told(world: &GameWorld) -> f64 {
+    let lift = |lift| match lift {
+        Lift::Boarded => 1,
+        Lift::Moving => 2,
+        Lift::Called => 3,
+        Lift::Bare => 4,
+        Lift::Empty => 5,
+        Lift::Roped(cells, _) => 6 + 100 * cells,
+        Lift::Loose(None) => 7,
+        Lift::Loose(Some(snag)) => match snag {
+            Snag::Tied => 8,
+            Snag::Full => 9,
+            Snag::Looped => 10,
+            Snag::Far => 11,
+            Snag::Blocked => 12,
+        },
+        Lift::NoRope => 13,
+        Lift::Hung => 14,
+        Lift::NoPylon => 15,
+        Lift::Far => 16,
+        Lift::Taken => 17,
+    };
+    let bests = world.bests.iter().map(|best| match *best {
+        Best::Jump(tiles) => f64::from(tiles) * 100_000.0,
+        Best::Speed(speed) => f64::from(speed) * 10_000_000.0,
+    });
+    let eased = f64::from(world.hero.feats.eased.unwrap_or(0)) * 1000.0;
+    let told = match (world.lift, world.plight) {
+        (Some(ride), _) => (100 + lift(ride)).into(),
+        (None, Some(plight)) => (plight as u8 + 1).into(),
+        (None, None) => 0.0,
+    };
+    told + eased + bests.sum::<f64>()
+}
+
+fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+    let mut parts = relive(world);
+    parts.retain(|(part, _)| *part != "clock");
+    parts.push((
+        "fluid",
+        Variant::PackedByteArray(world.cells.water().to_vec()),
+    ));
+    parts.push(("backs", Variant::PackedByteArray(world.backs.to_vec())));
+    parts.push(("loot", things(world)));
+    parts.push(("graves", graves(world)));
+    parts.push(("hero", Variant::String(hero(world))));
+    parts
+}
+
+/// Место события в счёте. `denied` — постройка не далась.
+fn kind(event: &Event, denied: bool) -> Option<usize> {
+    Some(match event {
+        Event::Struck { .. } => 0,
+        Event::Broken { .. } => 1,
+        Event::Dropped { .. } => 2,
+        Event::Used { .. } => 3,
+        Event::Foreign { .. } | Event::Turned { .. } if denied => 4,
+        Event::Refused { .. } => 4,
+        Event::Foreign { .. } => 5,
+        Event::Turned { .. } => 6,
+        Event::Stripped { .. } | Event::Clicked { .. } => return None,
+    })
+}

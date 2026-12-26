@@ -77,8 +77,9 @@ func run_client(_i: int) -> void:
 		return World.get_tile(x0 + 5, r) == IDs.T.SNOW_RAMP_L and World.get_tile(x0 + 5 + N, r + N) == IDs.T.SNOW, 5.0))
 	_select(IDs.I.SLED)
 	await wait_until(func() -> bool: return player.on_ground and player.on_snow(), 3.0)
+	# Толкаемся, пока санки не перевалят край: на медленном раннере за 0,8 с они вставали на самом ребре.
 	hold(KEY_D)
-	await wait(0.8)
+	await wait_until(func() -> bool: return player.global_position.x > float((x0 + 6) * World.TILE), 4.0)
 	release(KEY_D)
 	var st: Dictionary = {"max": 0.0}
 	var down: bool = await wait_until(func() -> bool: return _track(st) and player.global_position.x > float((x0 + 7 + N) * World.TILE), 8.0)

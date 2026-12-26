@@ -6,6 +6,7 @@ import time
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
+CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
 PACKAGE = "com.glitchcore.episode"
 
 
@@ -14,13 +15,35 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
+def focus(adb):
+    """Окна, которые получают ввод."""
+    windows = adb("shell", "dumpsys", "window").splitlines()
+    return [line.strip() for line in windows if "mCurrentFocus" in line]
+
+
+def wait_for_launcher(adb):
+    """Дождаться рабочего стола. sys.boot_completed наступает раньше, а смена размера
+    экрана запускает его ещё раз."""
+    deadline = time.monotonic() + 120
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    calm = 0
+    while calm < 6:
+        windows = focus(adb)
+        check(time.monotonic() < deadline, f"Рабочий стол не запустился. Фокус окна {windows}")
+        # У окна «Приложение не отвечает» в имени тоже есть лаунчер, но нет Activity после «/».
+        ready = any(re.search(r"launcher\S*/\S+", line, re.IGNORECASE) for line in windows)
+        calm = calm + 1 if ready else 0
+        time.sleep(0.5)
+
+
 def test(adb):
     def events():
         return adb("logcat", "-d", "-v", "raw", "-s", "MurEpisode:I").splitlines()
 
-    def wait(kind):
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
+    def find(kind, seconds):
+        """Последнее событие этого вида. None, если за отведённое время его не было."""
+        deadline = time.monotonic() + seconds
+        while True:
             lines = events()[offset:]
             for line in lines:
                 check(not line.startswith("ERROR "), line)
@@ -28,27 +51,37 @@ def test(adb):
             if matches:
                 print(matches[-1], flush=True)
                 return matches[-1].split(" ", 1)[1]
+            if time.monotonic() >= deadline:
+                return None
             time.sleep(0.3)
-        raise RuntimeError(f"Нет события {kind}. Журнал: {lines}")
+
+    def wait(kind):
+        state = find(kind, 20)
+        check(state is not None, f"Нет события {kind}. Журнал: {events()[offset:]}")
+        return state
 
     def start():
         adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode")
         frame = wait("FRAME")
         # Первый нарисованный кадр может появиться раньше передачи фокуса окну.
         for _ in range(20):
-            focus = [line for line in adb("shell", "dumpsys", "window").splitlines()
-                     if "mCurrentFocus" in line]
-            if any(PACKAGE in line for line in focus):
+            windows = focus(adb)
+            if any(PACKAGE in line for line in windows):
                 return frame
             time.sleep(0.3)
-        raise RuntimeError(f"Ввод не у игры. Фокус окна {focus}")
+        raise RuntimeError(f"Ввод не у игры. Фокус окна {windows}")
 
     def home():
         nonlocal offset
         offset = len(events())
-        adb("shell", "input", "keyevent", "KEYCODE_HOME")
-        # При переходе на рабочий стол экран может повернуться. Дожидаемся,
-        # когда окно скрыто, и сверяем состояние с моментом постановки на паузу.
+        # Рабочий стол уже нарисован, но первые секунды занят своим запуском. Тогда система
+        # возвращает игру наверх без паузы, и «Домой» нужно нажать ещё раз.
+        for _ in range(5):
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            if find("STOP", 6) is not None:
+                break
+        # При переходе на рабочий стол экран может повернуться. Игра уже скрыта:
+        # сверяем состояние с моментом постановки на паузу.
         paused = wait("PAUSE")
         check(wait("STOP") == paused, "Мир изменился до ухода в фон")
         check(not any(line.startswith("OPEN ") for line in events()[offset:]),
@@ -78,6 +111,8 @@ def test(adb):
     offset = len(events())
     first = start()
     check("seed=31337 " in first and "blocks=0 gate=1 " in first, first)
+    # Первая секунда звука ушла в динамики.
+    wait("SOUND")
     # Берём фактическую область после поворота экрана и скрытия системных панелей.
     time.sleep(1)
     check(press(482)["gate"] == 0, "Шлюз не открылся")
@@ -109,7 +144,53 @@ def test(adb):
     check(press(545, y=29)["biome"] == 0, "Атлас не открылся повторно")
     for biome in range(1, 5):
         check(press(98)["biome"] == biome, "Не работает переход к следующему биому")
+
+    world = press(300, y=120)
+    check(world.get("world") == 31337 and world["biome"] == 4, "Касание карты не открыло мир Гор")
+    check(press(98, 300)["x"] > world["x"] + 8, "Котик не идёт вправо")
+    check(press(602, 260)["y"] < world["y"], "Котик не прыгнул")
+    # Край, где только гуляли, не записан. Входим ещё раз: на этом месте под лапами мягкая
+    # земля, а не камень, который котик грыз бы семь секунд.
+    check(press(545, y=29) == {"seed": 31337, "biome": 4}, "Прогулка попала в список миров")
+    check(press(300, y=120)["x"] == world["x"], "Котик встал не туда")
     time.sleep(1)
+    # Долгое касание под лапами роет яму, короткое над головой ставит фонарь из первой ячейки.
+    kit = world["bag"]
+    check(kit > 0, "Новая игра началась без стартового набора")
+    check(press(320, 5000, y=205)["bag"] > kit, "Котик ничего не выкопал")
+    full = press(542)["bag"]
+    check(press(320, 600, y=150)["bag"] == full - 1, "Котик не поставил фонарь")
+    # Окно рюкзака: стопка из первой ячейки в лапу, кнопка «Закрыть» возвращает её.
+    press(605, y=29)
+    check(press(25, y=70)["hand"] > 0, "Стопка не взялась в лапу")
+    check(press(587, y=20)["hand"] == 0, "Окно не вернуло стопку в рюкзак")
+    time.sleep(1)
+    saved = home()
+    check(saved.startswith("world=31337 biome=4 "), "Мир закрылся при сворачивании")
+    resume(saved)
+
+    home()
+    adb("shell", "am", "force-stop", PACKAGE)
+    offset = len(events())
+    start()
+    time.sleep(1)
+    check(press(545, y=29) == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, "Мир не записался")
+    again = press(300, y=120)
+    check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
+
+    # Мир из версии на Godot приходит файлом, как от друга, прямо в открытую игру.
+    home()
+    adb("push", CASTLE, "/data/local/tmp/castle.sav")
+    adb("shell", f"run-as {PACKAGE} sh -c 'cat > files/castle.sav' < /data/local/tmp/castle.sav")
+    offset = len(events())
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode",
+        "-a", "android.intent.action.VIEW", "-t", "application/octet-stream",
+        "-d", f"file:///data/data/{PACKAGE}/files/castle.sav")
+    received = wait("RECEIVED")
+    check(received.startswith("own=0 day=1 seed="), f"Файл мира не открылся. {received}")
+    time.sleep(1)
+    castle = press(300, y=120)
+    check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
 
 
 def main():
@@ -128,6 +209,7 @@ def main():
     result = adb("install", "-t", OUT / "mur-episode-debug.apk")
     check("Success" in result, result)
     try:
+        wait_for_launcher(adb)
         test(adb)
     finally:
         try:

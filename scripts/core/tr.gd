@@ -47,17 +47,19 @@ const SOURCE_LOCALES: PackedStringArray = ["ru", "be", "kk", "uk"]
 ## показанного текста меняют Tr.upper, Tr.lower и Tr.cap.
 const DOTTED_I: PackedStringArray = ["tr", "az"]
 
-## Переводы, найденные при запуске: код → {name, ready}.
+## Языки, у которых есть перевод: код → {name, ready, decimal, quotes}. Сам каталог читается,
+## когда язык понадобился (catalog).
 static var _known: Dictionary = {}
+static var _catalogs: Dictionary = {}   ## прочитанные каталоги: код → Translation
 static var _booted: bool = false
 static var _language: String = SOURCE
 
 
 # ------------------------------------------------------------------ ЗАПУСК И ЯЗЫК
 
-## Прочитать переводы и включить язык игрока. Зовёт Boot раньше всех остальных автозагрузок.
-## Проверки (--test, --scenario, инструменты под --script) всегда идут на исходном языке:
-## они сверяют русские строки. Другой язык — флагом --lang=en.
+## Узнать, какие переводы есть, и включить язык игрока. Зовёт Boot раньше всех остальных
+## автозагрузок. Проверки (--test, --scenario, инструменты под --script) всегда идут на исходном
+## языке: они сверяют русские строки. Другой язык — флагом --lang=en.
 static func boot() -> void:
 	if _booted:
 		return
@@ -69,12 +71,22 @@ static func boot() -> void:
 			var path: String = DIR + String(code) + ".po"
 			if not (info is Dictionary) or String(code) == SOURCE or not ResourceLoader.exists(path):
 				continue
-			var po = load(path)
-			if po is Translation:
-				TranslationServer.add_translation(po)
-				_known[String(code)] = {"name": String(info.get("name", code)), "ready": bool(info.get("ready", false)),
-						"decimal": String(info.get("decimal", ".")), "quotes": String(info.get("quotes", QUOTES_OTHER))}
+			_known[String(code)] = {"name": String(info.get("name", code)), "ready": bool(info.get("ready", false)),
+					"decimal": String(info.get("decimal", ".")), "quotes": String(info.get("quotes", QUOTES_OTHER))}
 	set_language(_start_language(), false)
+
+
+## Каталог языка code; null — перевода нет. Читается один раз, когда язык понадобился: пять
+## каталогов разом — секунда запуска, а играют на одном языке (по-русски — ни на одном из пяти).
+static func catalog(code: String) -> Translation:
+	if not _known.has(code):
+		return null
+	if not _catalogs.has(code):
+		var po: Translation = load(DIR + code + ".po") as Translation
+		if po != null:
+			TranslationServer.add_translation(po)
+		_catalogs[code] = po
+	return _catalogs[code]
 
 
 static func _start_language() -> String:
@@ -134,7 +146,7 @@ static func ready(code: String) -> bool:
 
 ## Включить язык code; незнакомый — исходный. save — запомнить в профиле.
 static func set_language(code: String, save: bool = true) -> void:
-	_language = code if code == SOURCE or _known.has(code) else SOURCE
+	_language = code if catalog(code) != null else SOURCE
 	TranslationServer.set_locale(_language)
 	if save:
 		Profile.write_language(_language)

@@ -201,6 +201,7 @@ func _start() -> void:
 	var mark := BaseMark.new()
 	mark.name = "BaseMark"
 	add_child(mark)
+	add_child(LetterMarks.new())   # письма Первой семёрки в чужих краях: конверты и листок (ADR-039)
 	Game.player = player
 	UI.bind(player)
 	if mission_id != "" and not Net.is_client():
@@ -654,8 +655,9 @@ func _respawn() -> void:
 # ------------------------------------------------- СЕТЬ (ADR-002, MP-A #86)
 ## Крюк меню (§ 4.6): без пользовательских аргументов, не под --script и без сессии —
 ## меню, если его сцена есть (MP-B, #87); иначе старт как раньше. Любой аргумент —
-## немедленный старт. Инструменты --script (save_test, lore_test, …) сами грузят
-## main.tscn, часто без аргументов: у их SceneTree свой скрипт — меню им не нужно.
+## немедленный старт. Обычно меню ставит ещё StartTree, и сюда доходит только запуск с этой
+## сценой в командной строке. Инструменты --script (save_test, lore_test, …) сами грузят
+## main.tscn, часто без аргументов: у них свой главный цикл — меню им не нужно (TestEnv.tool_loop).
 ## --mp-join=ip[:порт]: сначала рукопожатие (сид приходит от хоста), мир — после него.
 ## --mp-host[=порт] [--mp-bind=ip]: сервер поднимается, когда мир готов.
 ## --mp-scenario=<имя|all>: харнесс сетевых сценариев (tools/mp/mp_runner.gd).
@@ -667,7 +669,7 @@ var _net: Dictionary = {}
 
 ## true — старт мира отложен (ждём рукопожатия) или сцена уходит в меню.
 func _net_boot() -> bool:
-	if _args.is_empty() and Net.session.is_empty() and get_tree().get_script() == null \
+	if _args.is_empty() and Net.session.is_empty() and not TestEnv.tool_loop(get_tree()) \
 			and ResourceLoader.exists(MENU_SCENE):
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return true

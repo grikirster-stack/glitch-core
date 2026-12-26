@@ -36,11 +36,14 @@ const GAP_MS: Dictionary = {
 	"firework_pop": 90,
 	"ski_swish": 110,
 	"gondola_bell": 400,
+	"knock_ding": 90,
 	"boing": 70,
 	"lava_hiss": 90,
 	"fuse": 200,
 	"blast": 60,
 	"atom_rumble": 140,
+	"trex_roar": 250,
+	"mix_sneeze": 250,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -70,6 +73,14 @@ const LAZY: Dictionary = {
 	"fuse": RATE,
 	"blast": RATE,
 	"atom_rumble": RATE_LOW,
+	# Рык тирекса (ADR-029 § 26): громкий, но смешной — рычит же котик.
+	"trex_roar": RATE,
+	"mix_sneeze": RATE,
+	# «Кто стучит?» (KnockFx): короткий и длинный удар колокольчика двора и такие же — снизу.
+	"knock_ding": RATE,
+	"knock_dong": RATE,
+	"knock_deep": RATE_LOW,
+	"knock_purr": RATE_LOW,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -310,6 +321,18 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_blast()
 		"atom_rumble":
 			return _syn_atom_rumble()
+		"trex_roar":
+			return _syn_trex_roar()
+		"mix_sneeze":
+			return _syn_mix_sneeze()
+		"knock_ding":
+			return _syn_knock_bell(false)
+		"knock_dong":
+			return _syn_knock_bell(true)
+		"knock_deep":
+			return _syn_knock_deep(false)
+		"knock_purr":
+			return _syn_knock_deep(true)
 	return PackedFloat32Array()
 
 
@@ -630,6 +653,53 @@ func _syn_atom_rumble() -> PackedFloat32Array:
 	return data
 
 
+## «Ап-ЧХИ!» (ADR-029 § 27): тонкий голос набирает воздух всё выше, короткая тишина — и шумный выдох,
+## который быстро падает.
+func _syn_mix_sneeze() -> PackedFloat32Array:
+	var n: int = int(0.62 * RATE)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 27029
+	var phase: float = 0.0
+	var air: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(RATE)
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		air += (noise - air) * 0.45
+		if t < 0.24:   # «ап…»
+			var up: float = t / 0.24
+			phase += TAU * lerpf(430.0, 820.0, up * up) / float(RATE)
+			data[i] = (sin(phase) * 0.7 + sin(phase * 2.0) * 0.3) * sin(PI * minf(up * 1.05, 1.0)) * 0.42
+		elif t >= 0.28:   # «…ЧХИ!»
+			var out: float = (t - 0.28) / 0.34
+			phase += TAU * lerpf(900.0, 360.0, minf(out * 1.6, 1.0)) / float(RATE)
+			var envelope: float = minf(1.0, out * 40.0) * pow(maxf(0.0, 1.0 - out), 2.2)
+			data[i] = clampf((noise - air) * 0.75 + air * 0.5 + sin(phase) * 0.45, -1.0, 1.0) * envelope * 0.7
+	return data
+
+
+## «РРРЫ!»: низкий голос поднимается и падает, а частая дрожь даёт раскатистое «р-р-р». Обертоны до
+## 600 Гц — чтобы рык был слышен и на телефоне.
+func _syn_trex_roar() -> PackedFloat32Array:
+	var n: int = int(0.85 * RATE)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 26029
+	var phase: float = 0.0
+	var breath: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		phase += TAU * (74.0 + 58.0 * sin(PI * pow(t, 0.7))) / float(RATE)
+		breath += (rng.randf_range(-1.0, 1.0) - breath) * 0.22
+		var tone: float = sin(phase) * 0.6 + sin(phase * 2.0) * 0.4 + sin(phase * 3.0) * 0.32 + sin(phase * 5.0) * 0.2
+		var roll: float = 0.55 + 0.45 * sin(TAU * 27.0 * float(i) / float(RATE))
+		var envelope: float = minf(1.0, t * 14.0) * pow(1.0 - t, 0.8)
+		data[i] = clampf((tone + breath * 0.7) * 1.3, -1.0, 1.0) * roll * envelope * 0.62
+	return data
+
+
 # --- Курорт (docs/ski.md) ---
 
 ## Снег под лыжами: мягкое «ш-ш» — шум сквозь фильтр, быстрая атака и хвост.
@@ -782,6 +852,51 @@ func _syn_gondola_bell() -> PackedFloat32Array:
 			var f: float = float(note[1])
 			v += (sin(TAU * f * dt) + 0.35 * sin(TAU * f * 2.01 * dt)) * exp(-dt * 4.5) * 0.32
 		data[i] = v
+	return data
+
+
+## Колокольчик двора, «Кто стучит?» (KnockFx): одна чистая нота, а не «динь-дон» станции — по ней
+## слышно ритм. Короткий удар — «соль», гаснет быстро; длинный (long) — «до» выше и долго звенит.
+func _syn_knock_bell(long: bool) -> PackedFloat32Array:
+	var n: int = int((1.3 if long else 0.6) * RATE)
+	var f: float = 1046.5 if long else 784.0
+	var fade: float = 2.8 if long else 7.0
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	for i in n:
+		var s: float = float(i) / float(RATE)
+		var v: float = sin(TAU * f * s) * 0.42 + sin(TAU * f * 2.0 * s) * exp(-s * 5.0) * 0.16 \
+				+ sin(TAU * f * 3.01 * s) * exp(-s * 11.0) * 0.12
+		data[i] = v * exp(-s * fade) * minf(1.0, s * 500.0) * minf(1.0, 12.0 * float(n - i) / float(n))
+	return data
+
+
+## Удар снизу, сквозь землю: мягкий «тук» на две октавы ниже колокольчика. Призвуки 2,4 и 4,1 тона —
+## стук костяшкой: басов ниже 300 Гц динамик телефона не играет. У длинного (long) в хвосте тихое
+## мурлыканье — 24 толчка в секунду: то ли трубы, то ли нет.
+func _syn_knock_deep(long: bool) -> PackedFloat32Array:
+	var n: int = int((1.6 if long else 0.4) * RATE_LOW)
+	var f: float = 261.6 if long else 196.0
+	var fade: float = 4.2 if long else 10.0
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 1207
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var phase: float = 0.0
+	for i in n:
+		var s: float = float(i) / float(RATE_LOW)
+		phase += TAU * f * (1.0 + 0.3 * exp(-s * 45.0)) / float(RATE_LOW)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.14
+		var v: float = (sin(phase) * 0.40 + sin(phase * 0.5) * 0.22) * exp(-s * fade) + lp * exp(-s * 38.0) * 0.5 \
+				+ sin(phase * 2.4) * exp(-s * 24.0) * 0.30 + sin(phase * 4.1) * exp(-s * 40.0) * 0.16
+		if long:
+			var push: float = maxf(0.0, sin(TAU * 24.0 * s))
+			var swell: float = sin(PI * clampf((s - 0.25) / 1.25, 0.0, 1.0))
+			var hum: float = 0.7 * sin(TAU * 98.0 * s) + 0.8 * sin(TAU * 196.0 * s) + 0.7 * sin(TAU * 392.0 * s) \
+					+ 0.4 * sin(TAU * 588.0 * s)
+			v += (hum * 0.12 + lp * 0.45) * push * push * swell
+		data[i] = v * minf(1.0, s * 160.0) * minf(1.0, 12.0 * float(n - i) / float(n))
 	return data
 
 

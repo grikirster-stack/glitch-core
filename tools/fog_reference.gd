@@ -1,22 +1,21 @@
 extends SceneTree
-## Сверка тумана войны по ADR-037. На каждом шаге записываем сигнал для миникарты,
-## новые клетки в порядке открытия и счётчики. В конце — вся карта исследования.
+## Эталон разведки и тумана войны для ядра на Rust (ADR-037): что открыто в начале новой игры,
+## что открывает герой кругом, фонариком и с макушки Большого дерева и как туман расступается
+## вокруг него и дома (World._explore_tick, FogLayer). Сверяет engine/examples/verify_fog.rs.
+##
+##   python3 -B tools/engine_check.py fog
 
-const SEEDS := [31337, 4242, 12345]
+const SEEDS := [31337, 4242]
+const STEPS := 400
+## Карту записываем раз в столько шагов, число открытых клеток — каждый шаг.
+const MAP_EVERY := 100
+## На этом шаге Большое дерево исчезает.
+const FELLED := 300
 const OUTPUT := "res://engine/target/fog.bin"
 
-var world: Node
-var changed: Array[Rect2i] = []
-var beam_key: Vector3i
-
-
-class Hero extends RefCounted:
-	var global_position: Vector2
-	var facing: int
-	var perks: int
-
-	func holds_flashlight() -> bool:
-		return true
+var _world: Node
+var _hero: Node2D
+var _rng := RandomNumberGenerator.new()
 
 
 func _initialize() -> void:
@@ -24,112 +23,82 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	quit(0 if _write_maps() else 1)
-
-
-func _write_maps() -> bool:
-	world = root.get_node("World")
-	world.blind = true
-	world.explored_changed.connect(_on_changed)
-	var biomes := load("res://scripts/world/biomes.gd")
+	# В режиме --script эти классы обращаются к автозагрузкам, поэтому грузим их здесь.
+	_world = root.get_node("World")
+	_world.blind = true
+	_hero = load("res://scripts/entities/player.gd").new()
+	root.add_child(_hero)
+	_hero.set_physics_process(false)
+	root.get_node("Game").player = _hero
+	var save: GDScript = load("res://scripts/core/save.gd")
+	var worlds: Array = []
+	for seed_value: int in SEEDS:
+		for biome: String in load("res://scripts/world/biomes.gd").ORDER:
+			_rng.seed = hash([seed_value, biome])
+			save._clear_world_nodes()
+			_world.biome = biome
+			_world.generate(seed_value)
+			worlds.append({"seed": seed_value, "start": _world.explored.duplicate(), "walk": _walk()})
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
 	var file := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if file == null:
 		printerr("Не удалось создать ", OUTPUT)
-		return false
-	for seed_value in SEEDS:
-		for biome in biomes.ORDER:
-			world.biome = biome
-			world._generate_terrain(seed_value)
-			file.store_32(seed_value)
-			file.store_pascal_string(biome)
-			if not _write_route(file):
-				printerr("Ошибка сверки тумана на сиде %d, биом %s" % [seed_value, biome])
-				file.close()
-				return false
-			file.store_buffer(world.explored)
+		quit(1)
+		return
+	file.store_buffer(var_to_bytes(worlds))
 	var ok := file.get_error() == OK
 	file.close()
-	print("Туман войны — %d карт в %s" % [SEEDS.size() * biomes.ORDER.size(), OUTPUT])
-	return ok
+	print("Туман — %d миров по %d шагов" % [worlds.size(), STEPS])
+	quit(0 if ok else 1)
 
 
-func _write_route(file: FileAccess) -> bool:
-	# Чистая карта без стартового круга, двора и деревни.
-	world.explored.resize(world.W * world.H)
-	world.explored.fill(0)
-	world.explore_cells = 0
-	world.explore_calls = 0
-	beam_key = Vector3i(-9999, -9999, 0)
-	var top := Vector2i(137, world.surface[137] + 3)
-	var cave := Vector2i(431, world.surface[431] + 4)
-	var deep := Vector2i(227, world.surface[227] + 42)
-	var beacon := Vector2i(509, 121)
-	var route := [
-		["beam", top, 1],
-		["circle", top, Perks.B_EYES],
-		["circle", top, 0],
-		["circle", top + Vector2i.RIGHT, 0],
-		["circle", cave, 0],
-		["beam", cave, -1],
-		["beam", cave, 1],
-		["beam", cave, 1],
-		["circle", deep, Perks.B_SPRING],
-		["circle", deep, Perks.B_SPRING | Perks.B_EYES],
-		["beam", deep, 0],
-		["beam", deep, -1],
-		["beam", Vector2i(world.W - 4, world.H - 2), 1],
-		["circle", Vector2i(world.W - 1, world.H - 1), 0],
-		["circle", Vector2i.ZERO, 0],
-		["beam", Vector2i(2, 110), -1],
-		["list", beacon, 0],
-		["list", beacon, 0],
-	]
-	file.store_32(route.size())
-	for step in route:
-		if not _write_step(file, step[0], step[1], step[2]):
-			printerr("Несогласованные данные открытия клеток на шаге ", step)
-			return false
-	return world.explore_cells == world.explored.count(1)
+func _walk() -> Dictionary:
+	var fog: Node2D = load("res://scripts/ui/fog_layer.gd").new()
+	root.add_child(fog)
+	_hero.inv.slots[0] = ItemStack.new(IDs.I.FLASHLIGHT, 1)
+	_hero.inv.slots[1] = ItemStack.new()
+	var steps := PackedFloat64Array()
+	var maps: Array = []
+	var felled := PackedInt32Array()
+	for i in STEPS:
+		if i == FELLED and _world.yard_stands():
+			felled = load("res://scripts/world/home_yard.gd").drawing_cells(_world.beacon_cell, _world.W, _world.H)
+			for cell in felled:
+				_world.set_tile(cell % _world.W, cell / _world.W, IDs.T.AIR)
+		_move()
+		var seconds := _rng.randf_range(0.005, 0.05)
+		_world._explore_tick()
+		# Дом туман проверяет раз в полсекунды, радиус — когда герой сдвинулся. Здесь — каждый шаг.
+		fog._home_wait = 0
+		fog._hero = Vector2(INF, INF)
+		fog._process(seconds)
+		var home: Rect2 = fog.home_rect()
+		steps.append_array([_hero.global_position.x, _hero.global_position.y, _hero.facing, _hero.inv.selected, _hero.perks,
+				seconds, _world.explore_cells, fog._radius, fog.beam().x,
+				home.position.x, home.position.y, home.end.x, home.end.y])
+		if (i + 1) % MAP_EVERY == 0:
+			maps.append(_world.explored.duplicate())
+	fog.free()
+	return {"steps": steps, "maps": maps, "felled": felled}
 
 
-func _on_changed(rect: Rect2i) -> void:
-	changed.append(rect)
-
-
-func _write_step(file: FileAccess, op: String, c: Vector2i, arg: int) -> bool:
-	changed.clear()
-	# На поверхности beam_tick не вызывает reveal_cone и оставляет прошлый список.
-	world.explore_new.clear()
-	var before: int = world.explore_cells
-	var hero := Hero.new()
-	hero.global_position = world.cell_to_world(c)
-	var radius := 0
-	var count: int
-	match op:
-		"circle":
-			hero.perks = arg
-			radius = world.explore_radius_of(hero, c)
-			count = world.reveal_around(c, radius)
-		"beam":
-			hero.facing = arg
-			beam_key = world.beam_tick(hero, c, beam_key)
-			count = world.explore_cells - before
-		"list":
-			count = world.reveal_cells([
-				c, c + Vector2i(2, 1), c, Vector2i(-1, 0), Vector2i(world.W, world.H), c + Vector2i(-1, 2),
-			])
+## Герой то идёт, то оказывается в другом месте: в глубине, у поверхности, на макушке дерева.
+func _move() -> void:
+	var at: Vector2 = _hero.global_position
+	var x := _rng.randf_range(0.0, _world.W * 16.0 - 1.0)
+	match _rng.randi_range(0, 11):
+		0:
+			at = Vector2(x, _rng.randf_range(0.0, _world.H * 16.0 - 1.0))
+		1:
+			at = Vector2(x, _world.surface[int(x) / 16] * 16.0 + _rng.randf_range(-80.0, 120.0))
+		2:
+			var camp: Vector2i = _world.beacon_cell
+			at = Vector2(camp + Vector2i(_rng.randi_range(-4, 2), _rng.randi_range(-17, -14))) * 16.0 + Vector2(8, 8)
 		_:
-			return false
-	if count != world.explore_new.size() or before + count != world.explore_cells:
-		return false
-	if changed.size() != int(count > 0):
-		return false
-	var rect := Rect2i() if changed.is_empty() else changed[0]
-	file.store_pascal_string(op)
-	for value in [c.x, c.y, arg, radius, beam_key.z, count, world.explore_cells,
-			rect.position.x, rect.position.y, rect.size.x, rect.size.y]:
-		file.store_32(value)
-	for index in world.explore_new:
-		file.store_32(index)
-	return true
+			at += Vector2(_rng.randf_range(-40.0, 40.0), _rng.randf_range(-24.0, 24.0))
+	_hero.global_position = at.clamp(Vector2.ZERO, Vector2(_world.W * 16 - 1, _world.H * 16 - 1))
+	_hero.facing = [-1, 1][_rng.randi_range(0, 1)]
+	if _rng.randf() < 0.1:
+		_hero.inv.selected = _rng.randi_range(0, 1)
+	if _rng.randf() < 0.05:
+		_hero.perks = _rng.randi() & 0xFF

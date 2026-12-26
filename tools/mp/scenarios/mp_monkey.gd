@@ -6,6 +6,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_monkey_server — то же на выделенном сервере, и клиентов двое: так играют в четырёх мирах.
 ##
 ## Долгая проба руками: -- --mp-scenario=mp_monkey --seed=7 --fuzz-ops=2000
+## В нашем мире: -- --mp-scenario=mp_monkey_server --scenario-world=worlds/murgrad.json --seed=7
 
 const Monkey: GDScript = preload("res://tools/scenarios/monkey_play.gd")
 const STEPS: int = 150

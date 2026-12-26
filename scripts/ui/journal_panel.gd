@@ -8,6 +8,8 @@ extends Control
 ## Тексты — из `Lore` (детерминированы сидом мира), что прочитано и найдено —
 ## из `Tech` (`read_chapters`, `fragments`). Неоткрытая глава видна строкой «▒▒▒».
 ## Котик с двойником в списке ничем не выделен: кто это — рассказывают главы.
+## Письма семёрки из чужих краёв (ADR-039, SevenLetters) — второй список на месте глав: заголовок «ГЛАВЫ»
+## становится двумя вкладками, когда найден первый кусочек. Письмо — листок: чего не хватает, видно.
 ## Чертёж — иконка предмета и короткое имя (DB.item_name), без рецепта и
 ## без строки «N из M». Список берётся из Game.blueprints.
 ##
@@ -44,6 +46,10 @@ const CREW_ROW: float = 22.0
 const CREW_NAME_W: float = 174.0
 ## Высота заголовка блока («ГЛАВЫ», «ЗАПИСКИ»…).
 const HEAD: float = 22.0
+## Вкладки «ГЛАВЫ» и «ПИСЬМА» на месте заголовка: пальцу — выше, а строки списка — на пиксель ниже, чтобы
+## девять глав по-прежнему помещались в окно телефона лёжа.
+const HEAD_TABS_TOUCH: float = 35.0
+const ROW_TABS_TOUCH: float = 31.0
 ## Колонки раскладки лёжа: слева главы, справа чертежи, текст — посередине.
 const COL_LEFT: float = 250.0
 const COL_RIGHT: float = 240.0
@@ -58,6 +64,11 @@ const NOTE_H: float = 38.0
 const C_HEAD: Color = Color(0.85, 0.8, 0.6)
 const C_GOLD: Color = Color(0.95, 0.9, 0.72)
 const C_FRAME: Color = Color(0.75, 0.68, 0.45, 0.8)
+## Кусочек письма на листке: поля вокруг текста и щель, пока письмо не сложено. Приписка двойника — своим
+## цветом: он тень.
+const PIECE_PAD: float = 8.0
+const PIECE_GAP: float = 6.0
+const C_TWIN: Color = Color("#C9A8F5")
 
 ## Страницы журнала: дневник Первой семёрки и «Находки» — все предметы, что уже побывали
 ## в рюкзаке, со строкой «что это и зачем» и «где взять» (ItemNotes).
@@ -178,8 +189,10 @@ var _truce_buttons: Array[Dictionary] = []
 ## Карточка мира меняется чаще хроники (сосед пошёл, вернулся) — записи при этом не пересчитываются.
 var _world_recs_key: Array = []
 
-## Выбранная глава (номер 0..8) или -1 — ничего не прочитано.
+## Выбранная строка: глава (0..8) или письмо (SevenLetters.FIRST_PAGE + край); -1 — ничего не прочитано.
 var selected: int = -1
+## В списке слева — письма, а не главы.
+var show_letters: bool = false
 ## Сдвиг списка записок (колесо мыши; палец — над записками и текстом).
 var frag_scroll: int = 0
 ## Сдвиг списка чертежей (колесо и палец над ним), когда все не помещаются.
@@ -194,6 +207,7 @@ var _pr: Rect2 = Rect2(Vector2.ZERO, MIN_DESK)
 var _tall: bool = false
 var _blk: Dictionary = {}
 var _row_ch: float = 24.0
+var _head_ch: float = HEAD
 var _bp_row: float = BP_ROW
 var _bp_cols: int = 1
 var _bp_rows: int = 0
@@ -213,11 +227,13 @@ static func min_size(room: Vector2, touch: bool) -> Vector2:
 	return MIN_WIDE if touch else MIN_DESK
 
 
-## Открыть журнал на последней прочитанной главе.
+## Открыть журнал на последней прочитанной странице — главе или письме.
 func open() -> void:
 	selected = -1
+	show_letters = false
 	if not Tech.read_chapters.is_empty():
-		selected = int(Tech.read_chapters[Tech.read_chapters.size() - 1])
+		selected = _row_of(int(Tech.read_chapters.back()))
+		show_letters = selected >= SevenLetters.FIRST_PAGE
 	frag_scroll = 0
 	bp_scroll = 0
 	farm_scroll = 0
@@ -273,12 +289,48 @@ func chapter_label(i: int) -> String:
 	return "%d. %s" % [i + 1, LOCKED]
 
 
+## Строка письма land: край и сколько кусочков найдено. Не начато — только край.
+func letter_label(land: int) -> String:
+	var got: int = Tech.letter_parts(land)
+	var place: String = Tr.s(Biomes.name_of(SevenLetters.LANDS[land]))
+	return "%s · %d/%d" % [place, got, SevenLetters.PARTS] if got > 0 else "%s · %s" % [place, LOCKED]
+
+
+## Строка списка для страницы p (Tech.read_chapters): кусочки одного письма — одна строка.
+func _row_of(p: int) -> int:
+	var land: int = SevenLetters.land_of(p)
+	return p if land < 0 else SevenLetters.FIRST_PAGE + land
+
+
+## Переключить список: главы или письма. Выбрано то, что в нём прочитали последним.
+func show_list(letters: bool) -> void:
+	show_letters = letters
+	selected = -1
+	for k in range(Tech.read_chapters.size() - 1, -1, -1):
+		var row: int = _row_of(int(Tech.read_chapters[k]))
+		if (row >= SevenLetters.FIRST_PAGE) == letters:
+			selected = row
+			break
+	queue_redraw()
+
+
+## Строк в списке слева.
+func _list_size() -> int:
+	return SevenLetters.LANDS.size() if show_letters else Lore.chapter_count()
+
+
+## Можно ли открыть строку i списка: глава прочитана, у письма есть хоть один кусочек.
+func _row_open(i: int) -> bool:
+	return Tech.letter_parts(i) > 0 if show_letters else Tech.is_chapter_read(i)
+
+
 # ---------------------------------------------------------------- РАСКЛАДКА
 
 ## Разложить блоки под нынешний экран. Считается заново, когда сменились размер окна,
 ## способ управления, выбранная глава или число чертежей.
 func _layout() -> void:
-	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, selected, Game.blueprints.size(), page, finds_sel]
+	var key: Array = [size, scale.x * UI.ui_scale, UI.touch_on, selected, Game.blueprints.size(), page, finds_sel,
+			Tech.read_chapters.size(), show_letters]
 	if key == _lay_key:
 		return
 	_lay_key = key
@@ -300,7 +352,11 @@ func _layout() -> void:
 		_layout_world(top, bottom)
 		return
 	_row_ch = 32.0 if touch else 24.0
-	var ch_h: float = HEAD + Lore.chapter_count() * _row_ch
+	_head_ch = HEAD
+	if touch and Tech.has_letters():
+		_row_ch = ROW_TABS_TOUCH
+		_head_ch = HEAD_TABS_TOUCH
+	var ch_h: float = _head_ch + Lore.chapter_count() * _row_ch
 	var crew_h: float = HEAD + Lore.crew.size() * CREW_ROW
 	_blk = {}
 	if _tall:
@@ -468,6 +524,11 @@ func _line_h() -> float:
 
 ## Высота блока текста для выбранной главы при ширине w: заголовок, подпись и строки.
 func _text_need(w: float) -> float:
+	if selected >= SevenLetters.FIRST_PAGE:
+		var tall: float = 46.0
+		for piece in letter_pieces(selected - SevenLetters.FIRST_PAGE, w):
+			tall += float(piece["h"]) + float(piece["gap"])
+		return tall + 6.0
 	var lines: int = CHAPTER_LINES
 	if selected >= 0:
 		var hgt: float = ThemeDB.fallback_font.get_multiline_string_size(HUD.device_words(Lore.chapter(selected)),
@@ -491,9 +552,46 @@ func _block(name: String) -> Rect2:
 	return _blk.get(name, Rect2())
 
 
+## Письмо land сверху вниз при ширине листка w: {"kind", "text", "lines", "h", "gap"}. kind — "piece"
+## (кусочек), "hole" (его ещё нет: в первом пустом месте сказано, где искать) или, у сложенного письма, "sign"
+## (подпись) и "twin" (приписка двойника). У сложенного письма щелей между кусочками нет.
+func letter_pieces(land: int, w: float) -> Array:
+	var out: Array = []
+	var done: bool = Tech.letter_done(land)
+	var told: bool = false
+	for part in SevenLetters.PARTS:
+		if Tech.is_chapter_read(SevenLetters.page(land, part)):
+			out.append(_piece("piece", Lore.letter_part(land, part), w - 2.0 * PIECE_PAD, 2.0 * PIECE_PAD, 0.0 if done else PIECE_GAP))
+			continue
+		var place: String = Tr.s(Biomes.name_of(SevenLetters.LANDS[land]))
+		out.append(_piece("hole", LOCKED if told else tr("Этот кусочек — в терминале края «%s».") % place,
+				w - 2.0 * PIECE_PAD, 2.0 * PIECE_PAD, PIECE_GAP))
+		told = true
+	if done:
+		out.append(_piece("sign", Lore.letter_sign(land), w, 8.0, 0.0))
+		if Lore.letter_twin(land) != "":
+			out.append(_piece("twin", Lore.letter_twin(land), w, 4.0, 0.0))
+	return out
+
+
+func _piece(kind: String, said: String, w: float, pad: float, gap: float) -> Dictionary:
+	said = HUD.device_words(said)
+	var lines: int = _wrap_lines(said, w)
+	return {"kind": kind, "text": said, "lines": lines, "h": float(lines) * _line_h() + pad, "gap": gap}
+
+
 func _chapter_rect(i: int) -> Rect2:
 	var r: Rect2 = _block("chapters")
-	return Rect2(r.position + Vector2(0, HEAD + i * _row_ch), Vector2(r.size.x, _row_ch - 2.0))
+	return Rect2(r.position + Vector2(0, _head_ch + i * _row_ch), Vector2(r.size.x, _row_ch - 2.0))
+
+
+## Вкладка списка: слева «ГЛАВЫ», справа «ПИСЬМА». Писем ещё нет — и вкладок нет.
+func list_tab_rect(letters: bool) -> Rect2:
+	if not Tech.has_letters():
+		return Rect2()
+	var r: Rect2 = _block("chapters")
+	var w: float = floorf((r.size.x - 6.0) * 0.5)
+	return Rect2(r.position + Vector2(w + 6.0 if letters else 0.0, 0.0), Vector2(w, _head_ch - 4.0))
 
 
 func _bp_max_scroll() -> int:
@@ -750,9 +848,13 @@ func _click(pos: Vector2) -> void:
 				queue_redraw()
 				return
 		return
-	for i in Lore.chapter_count():
-		if _chapter_rect(i).has_point(pos) and Tech.is_chapter_read(i):
-			selected = i
+	for letters in [false, true]:
+		if list_tab_rect(letters).has_point(pos):
+			show_list(letters)
+			return
+	for i in _list_size():
+		if _chapter_rect(i).has_point(pos) and _row_open(i):
+			selected = SevenLetters.FIRST_PAGE + i if show_letters else i
 			queue_redraw()
 			return
 
@@ -845,7 +947,10 @@ func header_stats() -> String:
 			return tr("нужна лапа: %d") % asks if asks > 0 else tr("заторов нет")
 		PAGE_WORLD:
 			return tr("день %d") % Game.day_number
-	return tr("глав %d/%d · записок %d") % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
+	if Tech.has_letters():
+		return Tr.f("глав {chapters}/{all} · писем {letters}/{lands}", {"chapters": Tech.chapters_read(),
+				"all": Lore.chapter_count(), "letters": Tech.letters_done(), "lands": SevenLetters.LANDS.size()})
+	return tr("глав %d/%d · записок %d") % [Tech.chapters_read(), Lore.chapter_count(), Tech.fragments.size()]
 
 
 ## Шапка: вкладки страниц, название дневника и счёт (если есть место), «Тетрадь схем», «✕».
@@ -2238,12 +2343,16 @@ func _draw_crew(font: Font) -> void:
 
 
 func _draw_chapters(font: Font) -> void:
-	_head(font, _blk["chapters"], tr("ГЛАВЫ"))
 	var mp: Vector2 = get_local_mouse_position()
-	for i in Lore.chapter_count():
+	if Tech.has_letters():
+		_draw_list_tab(font, false, tr("ГЛАВЫ"), mp)
+		_draw_list_tab(font, true, tr("ПИСЬМА"), mp)
+	else:
+		_head(font, _blk["chapters"], tr("ГЛАВЫ"))
+	for i in _list_size():
 		var r: Rect2 = _chapter_rect(i)
-		var read: bool = Tech.is_chapter_read(i)
-		if i == selected:
+		var read: bool = _row_open(i)
+		if (SevenLetters.FIRST_PAGE + i if show_letters else i) == selected:
 			draw_rect(r, Color(0.22, 0.2, 0.12, 0.9))
 		elif read and r.has_point(mp):
 			draw_rect(r, Color(0.14, 0.14, 0.11, 0.9))
@@ -2251,32 +2360,92 @@ func _draw_chapters(font: Font) -> void:
 		# Длинное название (по-английски «Where the Shadows Come From») — с «…», а не обрубком:
 		# целиком оно стоит над текстом главы.
 		var fs: int = UI.FONT["small"]
-		draw_string(font, r.position + Vector2(6, floorf(r.size.y * 0.5) + 5.0),
-				fit_line(font, chapter_label(i), fs, r.size.x - 8.0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		var pad: float = 6.0
+		if show_letters:
+			# Значок края — тот же, что на карте полётов и на доске почты.
+			Biomes.draw_mark(self, Vector2(r.position.x + 5.0, floorf(r.get_center().y - 4.0)), SevenLetters.LANDS[i])
+			pad = 20.0
+		draw_string(font, r.position + Vector2(pad, floorf(r.size.y * 0.5) + 5.0),
+				fit_line(font, letter_label(i) if show_letters else chapter_label(i), fs, r.size.x - pad - 2.0),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _draw_list_tab(font: Font, letters: bool, label: String, mp: Vector2) -> void:
+	var r: Rect2 = list_tab_rect(letters)
+	var on: bool = letters == show_letters
+	draw_rect(r, Color(0.24, 0.21, 0.12) if on else (Color(0.16, 0.16, 0.13) if r.has_point(mp) else Color(0.12, 0.12, 0.10)))
+	draw_rect(r, C_GOLD if on else C_FRAME, false, 1.0)
+	draw_string(font, r.position + Vector2(0, floorf(r.size.y * 0.5) + 5.0), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x,
+			UI.FONT["small"], C_GOLD if on else Color(0.8, 0.76, 0.6))
+
+
+## Заголовок страницы — основным кеглем; длинный (на другом языке) — мелким, и только потом с «…». Под ним
+## подпись: кто писал.
+func _draw_page_head(font: Font, r: Rect2, head: String, meta: String) -> void:
+	var fs: int = UI.FONT["body"]
+	if font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x:
+		fs = UI.FONT["small"]
+	draw_string(font, r.position + Vector2(0, 16), fit_line(font, head, fs, r.size.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_GOLD)
+	draw_string(font, r.position + Vector2(0, 34), meta, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"],
+			Color(0.6, 0.62, 0.68))
+
+
+## Письмо — листок бумаги из кусочков: найденные с текстом, вместо остальных — пустое место в рамке.
+func _draw_letter(font: Font, r: Rect2, land: int) -> void:
+	var who: Dictionary = Lore.letter_author(land)
+	_draw_page_head(font, r, Lore.letter_title(land), "%s, %s" % [String(who["full"]), tr(String(who["role"]))])
+	var fs: int = UI.FONT["small"]
+	var top: float = font.get_ascent(fs)
+	var at: Vector2 = r.position + Vector2(0.0, 46.0)
+	for piece in letter_pieces(land, r.size.x):
+		var box: Rect2 = Rect2(at, Vector2(r.size.x, float(piece["h"])))
+		var pad: Vector2 = Vector2(PIECE_PAD, PIECE_PAD)
+		var ink: Color = SpeechBubble.C_INK
+		match String(piece["kind"]):
+			"piece":
+				draw_rect(box, LetterMarks.C_PAPER)
+				_draw_tear(box.position.y, box)
+				_draw_tear(box.end.y, box)
+			"hole":
+				ink = Color(0.55, 0.55, 0.58)
+				draw_rect(box, Color(0.3, 0.29, 0.24), false, 1.0)
+			"sign":
+				ink = C_GOLD
+				pad = Vector2(0.0, 8.0)
+			"twin":
+				ink = C_TWIN
+				pad = Vector2(0.0, 4.0)
+		draw_multiline_string(font, at + pad + Vector2(0.0, top), String(piece["text"]), HORIZONTAL_ALIGNMENT_LEFT,
+				box.size.x - 2.0 * pad.x, fs, int(piece["lines"]), ink)
+		at.y = box.end.y + float(piece["gap"])
+
+
+## Рваный край кусочка на высоте y: зубчики через один.
+func _draw_tear(y: float, box: Rect2) -> void:
+	var x: float = box.position.x
+	while x + 4.0 <= box.end.x:
+		draw_rect(Rect2(x, y - 1.0, 4.0, 2.0), LetterMarks.C_FOLD)
+		x += 8.0
 
 
 func _draw_text(font: Font) -> void:
 	var r: Rect2 = _blk["text"]
 	var x: float = r.position.x
 	var y: float = r.position.y
+	if selected >= SevenLetters.FIRST_PAGE:
+		_draw_letter(font, r, selected - SevenLetters.FIRST_PAGE)
+		return
 	if selected < 0:
 		draw_string(font, Vector2(x, y + 14), tr("СТРАНИЦ ПОКА НЕТ"), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_HEAD)
 		draw_multiline_string(font, Vector2(x, y + 38),
 				tr("Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу."),
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 5, Color(0.62, 0.65, 0.72))
 		return
-	# Заголовок главы — основным кеглем; длинный (на другом языке) — мелким, и только потом с «…».
-	var head: String = tr("Глава %d. %s") % [selected + 1, Lore.chapter_title(selected)]
-	var head_fs: int = UI.FONT["body"]
-	if font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, head_fs).x > r.size.x:
-		head_fs = UI.FONT["small"]
-	draw_string(font, Vector2(x, y + 16), fit_line(font, head, head_fs, r.size.x), HORIZONTAL_ALIGNMENT_LEFT, -1,
-			head_fs, C_GOLD)
 	var author: Dictionary = Lore.chapter_author(selected)
 	var meta: String = Lore.chapter_place(selected)
 	if not author.is_empty():
 		meta = "%s, %s · %s" % [String(author["full"]), tr(String(author["role"])), meta]
-	draw_string(font, Vector2(x, y + 34), meta, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
+	_draw_page_head(font, r, tr("Глава %d. %s") % [selected + 1, Lore.chapter_title(selected)], meta)
 	# Строк — сколько помещается в блок: он посчитан под эту главу и эту ширину.
 	var lines: int = maxi(1, int(floor((r.size.y - 46.0) / _line_h() + 0.05)))
 	draw_multiline_string(font, Vector2(x, y + 58), HUD.device_words(Lore.chapter(selected)), HORIZONTAL_ALIGNMENT_LEFT,
@@ -2304,7 +2473,7 @@ func _draw_blueprints(font: Font) -> void:
 			continue
 		draw_rect(r, Color(0.12, 0.13, 0.1, 0.9))
 		draw_rect(r, Color(0.75, 0.68, 0.45, 0.55), false, 1.0)
-		var id: int = int(IDs.I.get(Game.blueprints[i], -1))
+		var id: int = IDs.I.id_of(Game.blueprints[i])
 		var tex: ImageTexture = DB.item_texture(id) if id >= 0 else null
 		if tex:
 			draw_texture_rect(tex, Rect2(r.position + Vector2(4, floorf((r.size.y - icon) * 0.5)), Vector2(icon, icon)), false)

@@ -86,12 +86,15 @@ func run_host() -> void:
 		return
 	Game.squirrel_fed.clear()
 	# С той стороны ели, откуда до неё ближе. На сиде 2718 слева земля на клетку ниже, и у клиента
-	# E по ели не доставал: подсказка «посадить семечко» вместо «угостить белку».
+	# E по ели не доставал: подсказка «посадить семечко» вместо «угостить белку». На сиде 2026 склон с обеих
+	# сторон — тогда вплотную к стволу, как подошёл бы ребёнок.
 	var fir_x: int = World.world_to_cell(home.global_position).x
 	var sq_stand: Vector2 = surface_stand(fir_x - 2)
-	var other: Vector2 = surface_stand(fir_x + 2)
-	if other.distance_to(home.reach_point()) < sq_stand.distance_to(home.reach_point()):
-		sq_stand = other
+	for dx: int in [2, -1, 1]:
+		var other: Vector2 = surface_stand(fir_x + dx)
+		if sq_stand.distance_to(home.reach_point()) > Plant.REACH - 6.0 \
+				and other.distance_to(home.reach_point()) < sq_stand.distance_to(home.reach_point()):
+			sq_stand = other
 	ok("клиент у ели с белкой", await teleport_proxy(p0, sq_stand, 6.0))
 	p0.inv.add(IDs.I.SEED_SPRUCE, 1)
 	share_put("squirrel", {"i": home.index})

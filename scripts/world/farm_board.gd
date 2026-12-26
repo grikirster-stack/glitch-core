@@ -27,6 +27,8 @@ const HINT_START: String = "Хозяйства пока нет. Это доск�
 const HINT_FISH: String = "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."   # i18n: таблица
 const HINT_WORMS: String = "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."   # i18n: таблица
 const HINT_WORKERS: String = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."   # i18n: таблица
+## То же в мире без ниндзя: котик придёт сам (Workers.dawn_guests).
+const HINT_GUESTS: String = "Поставь корзину, тележку, удочку или верстак — на рассвете придёт котик и останется работать."   # i18n: таблица
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."   # i18n: таблица
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."   # i18n: таблица
 const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"   # i18n: таблица
@@ -130,8 +132,14 @@ static func build(hero) -> Dictionary:
 	if empty:
 		# Хозяйства ещё нет: вместо строк — с чего оно начинается, раздел за разделом.
 		# i18n: таблица
-		for pair in [["РАБОТНИКИ", HINT_WORKERS], ["ПРИЛАВОК", HINT_STALL], ["ПОЧТА", HINT_MAIL], ["РЫБА", HINT_FISH],
-				["ЧЕРВИ", HINT_WORMS]]:
+		var start: Array = [["РАБОТНИКИ", HINT_WORKERS], ["ПРИЛАВОК", HINT_STALL], ["ПОЧТА", HINT_MAIL], ["РЫБА", HINT_FISH],
+				["ЧЕРВИ", HINT_WORMS]]
+		# Мир без ниндзя: котик придёт сам. Мир без червей: приручать некого — раздела нет.
+		if Workers.come_alone():
+			start[0][1] = HINT_GUESTS
+		if not Game.creative and not WorldPack.mob_on("worm"):
+			start.pop_back()
+		for pair in start:
 			sections.append({"title": Tr.s(String(pair[0])), "note": "", "rows": [_hint(String(pair[1]))]})
 	else:
 		# Сколько работников можно: хост знает звёзды хозяйства, клиент — по своему прилавку.
@@ -409,6 +417,44 @@ static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
 	var ranked: Array[Dictionary] = FarmRivalry.ranked(scored)
 	ranked.append_array(warming)
 	return ranked
+
+
+## Строка ярмарки на карточке утра (DayRecap): чем кончился раунд вражды, началась ли она сегодня, зовёт
+## ли сосед, а в мирное время — место двора. В ленте рассвета об этом говорит одна строка из пяти, и
+## читать её некогда, а раунд — главное событие дня. "" — двор не на ярмарке или смен ещё не закрывал.
+static func recap_line(hero) -> String:
+	if not Game.fair.available():
+		return ""
+	var me: Dictionary = Game.fair.view(hero)
+	if me.is_empty():
+		return ""
+	var ranks: Array[Dictionary] = _fair_ranks(me)
+	var own: Dictionary = {}
+	var rival: Dictionary = {}
+	for row in ranks:
+		if row["self"]:
+			own = row
+		elif int(row["id"]) == int(me["target"]):
+			rival = row
+	var phase: int = me["phase"]
+	if not rival.is_empty() and phase == Fair.Phase.PLAY:
+		if int(me["rounds"]) == 0:
+			return Tr.s("Вражда началась · %s. Сегодня первый раунд") % rival["name"]
+		return Tr.s("Вражда · %s: очки %d–%d, победы %d–%d") % [rival["name"], own["last"], rival["last"], me["wins"], me["losses"]]
+	if not rival.is_empty() and phase == Fair.Phase.OFFER and me.get("called", false):
+		return Tr.s("%s вызывает тебя на вражду — ответь в журнале") % rival["name"]
+	# Вражда кончилась на этом рассвете (NeighborFair._finish): соперник из книги уже убран, итог в ней.
+	if phase == Fair.Phase.FREE and int(me.get("calm", -1)) == Game.day_number:
+		match int(me["result"]):
+			Fair.Result.WON:
+				return Tr.s("Вражда выиграна! Победы %d–%d") % [me["wins"], me["losses"]]
+			Fair.Result.LOST:
+				return Tr.s("Вражда проиграна: победы %d–%d") % [me["wins"], me["losses"]]
+			Fair.Result.DRAW:
+				return Tr.s("Вражда вничью: победы %d–%d") % [me["wins"], me["losses"]]
+	if own.is_empty() or int(own["place"]) == 0:
+		return ""
+	return Tr.s("Ярмарка: место %d из %d · за смену %d очк.") % [own["place"], ranks.size(), own["last"]]
 
 
 static func _action(title: String, text: String, act: int, target: int = 0) -> Dictionary:
@@ -1226,14 +1272,16 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			# Работники сами ходят туда, где есть дело: свободному месту нужен не новый
 			# котик-ниндзя, а чтобы кто-то из своих освободился. Сторожевому посту — свой сторож.
 			var pooled: bool = w.joins_pool() and Workers.pool_size(w) > 0
-			var who: String = Tr.s("работник придёт сам") if pooled else Tr.s("ждёт котика-ниндзя")
+			var alone: bool = Workers.come_alone()   # мир без ниндзя: котик придёт на рассвете
+			var who: String = Tr.s("работник придёт сам") if pooled \
+					else (Tr.s("котик придёт на рассвете") if alone else Tr.s("ждёт котика-ниндзя"))
 			var free: String = Tr.s("место свободно: %s") % who
 			# Чего месту не хватает уже сейчас: сундука, деревьев, цели впереди. Без «?» —
 			# пока работника нет, ничего не стоит, — но видно заранее.
 			var miss: String = w.lacks()
 			if w is WorkRod:
 				# Герой рыбачит и без копилки: её просит только работник.
-				free = Tr.s("свободна: рыбачь своими лапами — или %s") % (Tr.s("работник придёт сам") if pooled else Tr.s("расколдуй котика-ниндзя"))
+				free = Tr.s("свободна: рыбачь своими лапами — или %s") % (who if pooled or alone else Tr.s("расколдуй котика-ниндзя"))
 				if miss != "":
 					free = Tr.s("рыбачь своими лапами; чтобы рыбачил работник — %s") % miss
 			elif w.told_stop():
@@ -1245,7 +1293,7 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 						Mark.ASK, "", w.cell))
 				continue
 			elif miss != "":
-				free = Tr.s("%s; а пока — %s") % [Tr.s("свободно") if pooled else Tr.s("ждёт котика-ниндзя"), miss]
+				free = Tr.s("%s; а пока — %s") % [Tr.s("свободно") if pooled else who, miss]
 			elif w is WorkBench and not (w as WorkBench).queue.is_empty():
 				var bench: WorkBench = w
 				# Очередь образцов — через запятую: «стекло, зеркало».
@@ -1275,7 +1323,7 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 		row["daily"] = w.state == Workplace.St.IDLE and w.why == Workplace.Why.CHEST_FULL
 		rows.append(row)
 	if rows.is_empty():
-		rows.append(_hint(HINT_WORKERS))
+		rows.append(_hint(HINT_GUESTS if Workers.come_alone() else HINT_WORKERS))
 	var school: Dictionary = _school(places)
 	if not school.is_empty():
 		rows.append(school)

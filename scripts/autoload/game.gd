@@ -1,5 +1,7 @@
-extends Node
+extends "res://scripts/autoload/game_light.gd"
 ## Глобальное состояние: время суток, волны фантомов, задания, прогресс, цель игры.
+## Номер смены day_number, герои player и local_player, глава mission — в лёгкой части
+## (game_light.gd): её одной хватает меню.
 ## Строку целиком переводит notify (Tr.shown) у того, кто её видит; с подстановкой — Tr.pack.
 # i18n: таблицы notify:0
 
@@ -21,7 +23,6 @@ const RELAY_TIME: float = Balance.RELAY_TIME
 
 var state: int = State.PLAYING
 var time_of_day: float = Balance.START_TIME ## доля цикла: старт на рассвете (NIGHT_END)
-var day_number: int = 1
 var tasks_total: int = 0
 var tasks_done: int = 0
 ## Чертежи команды (ADR-005 § 7.1, #169): имена предметов из BLUEPRINT_ORDER
@@ -30,7 +31,6 @@ var tasks_done: int = 0
 var blueprints: PackedStringArray = PackedStringArray()
 var wave: int = 0
 var game_time: float = 0.0
-var player = null                      ## Ссылка на игрока (без типа — цикла зависимостей).
 var relay_req: Dictionary = {}
 ## Вклад деталей в ядро (глава «Сигнал», сеть #139). Свободная игра его не требует:
 ## там запуск — семь дуг. Старый файл без словаря читается как пустой вклад.
@@ -73,10 +73,6 @@ var scenario_mode: bool = false
 ## 0 — не начато, 1 — поставить горелку, 2 — добыть руду,
 ## 3 — пережить ночь, 4 — шесть дуг, 5 — запустить, 6 — удержать сигнал.
 var objective_stage: int = 0
-## Глава кампании (Mission, scripts/campaign/) или null — свободная игра. Без типа —
-## как player: цикл autoload → class_name. Цель главы заменяет четыре этапа релея:
-## update_objective молчит, трекер HUD показывает задачи главы.
-var mission = null
 ## Мир этой игры нарисован в мастерской («Играть на этой карте», Creative.play_map): по номеру
 ## мира такой же не открыть, и журнал номер не называет (ADR-023). Флаг живёт в сохранении.
 var offline_friend_map: bool = false   ## Принятая карта остаётся в одиночной игре (ADR-033).
@@ -168,6 +164,7 @@ func reset_run() -> void:
 	lock_quest = 0
 	neighbour_state = 0
 	_neighbour_tip = 0
+	knock.reset()
 	brew_state = 0
 	light_blooms = 0
 	rest_used = 0.0
@@ -194,6 +191,7 @@ func reset_run() -> void:
 	muro_by = ""
 	muro_seen = []
 	_muro_t = 0.0
+	volcano_seen = []       # кто поднимался к вулкану
 	city_board_key = ""
 	city_board_done = 0
 	city_salute_key = ""
@@ -311,6 +309,7 @@ func _process(delta: float) -> void:
 	_tick_city_salute(delta)
 	_tick_village_hint()
 	SchemeAdvice.tick(delta)   # какая схема из тетради поможет двору сейчас
+	knock.tick(delta)          # вечером снизу стучат: пролог истории
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
 	Chronicle.tick(delta)
@@ -433,6 +432,8 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 		fair.dawn(day_number, dawn_skipped, heroes.any(
 				func(h) -> bool: return is_instance_valid(h) and not h.server_ghost))
 		farm_said = _farm_shifts()
+		if not dawn_skipped:
+			farm_said.append_array(Workers.dawn_guests(heroes))
 	if not dawn_skipped and not on_paper and not Net.is_online() and not creative and not in_mission() \
 			and is_instance_valid(local_player) and (yard_truce.upset or yard_truce.rested or yard_truce.traded):
 		yard_truce.next_shift()
@@ -672,14 +673,13 @@ func _ensure_blueprint_order() -> void:
 	_bp_ready = true
 	_bp_order = PackedStringArray()
 	_bp_ids = PackedInt32Array()
-	var known: Dictionary = IDs.I
 	for name in Balance.BLUEPRINT_ORDER:
 		var key: String = String(name)
-		if not known.has(key):
+		if not IDs.I.has(key):
 			push_warning("чертёж «%s» пропущен: предмета ещё нет в IDs.I" % key)
 			continue
 		_bp_order.append(key)
-		_bp_ids.append(int(known[key]))
+		_bp_ids.append(IDs.I.id_of(key))
 
 
 ## Имена чертежей, которые игра уже умеет выдавать (подмножество BLUEPRINT_ORDER).
@@ -741,7 +741,7 @@ func give_next_blueprint() -> int:
 		return -1
 	blueprints.append(name)
 	blueprint_changed.emit(name)
-	return int(IDs.I[name])
+	return IDs.I.id_of(name)
 
 
 ## --blueprints=all: все доступные чертежи сразу (сценарии, как раньше unlock_to).
@@ -894,11 +894,6 @@ func update_objective() -> void:
 	var target: int = objective_target()
 	if target > objective_stage:
 		_enter_stage(target)
-
-
-## Идёт ли глава кампании (Game.mission жив).
-func in_mission() -> bool:
-	return mission != null and is_instance_valid(mission)
 
 
 func first_flight() -> bool:
@@ -1583,6 +1578,9 @@ func village_talk(p, i: int) -> String:
 		return neighbour_talk(p)
 	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
 		return ""
+	var guess: String = knock.theory(p, i)   # кто стучит снизу — у каждого жителя своя версия, по разу
+	if guess != "":
+		return guess
 	if i == Village.STARGAZER:
 		var lock_say: String = _lock_quest_talk(p)
 		if lock_say != "":
@@ -1641,6 +1639,8 @@ func village_talk(p, i: int) -> String:
 ## GLOBAL. Подсказки после задания идут по кругу — счёт свой у хоста, в файл не пишется.
 var neighbour_state: int = 0
 var _neighbour_tip: int = 0
+## «Кто стучит?» — пролог сквозной истории: вечерний стук, ответ, версии жителей, росток (Knock).
+var knock: Knock = Knock.new()
 
 
 ## Разговор героя p с Пушком (хост): знакомство — «угости яблочком»; принёс — яблоко уходит,
@@ -2970,6 +2970,27 @@ func kitten_gone(_k: Kitten) -> void:
 	kitten_key = kitten_event_key()
 
 
+# ------------------------------------------------- ВУЛКАН АДСКОГО КРАЯ (Volcano)
+## Кто из героев (uid профиля) уже поднимался к кратеру в этом мире: рыбки за подъём — один раз.
+var volcano_seen: Array = []
+
+
+## Герой hero у кратера. true — впервые: слово герою и рыбки. Считает хост.
+func volcano_visit(hero) -> bool:
+	if hero == null or not is_instance_valid(hero) or not Net.is_authority():
+		return false
+	var uid: int = WormPets.uid_of(hero)
+	if volcano_seen.has(uid):
+		return false
+	if volcano_seen.size() < MURO_SEEN_MAX:
+		volcano_seen.append(uid)
+	if hero.has_method("tell"):
+		hero.tell("Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень.", Volcano.COLOR,
+				IDs.I.DYNAMITE)
+	give_fish(hero, Balance.VOLCANO_FISH, "volcano_%s_%d" % [fish_run, uid], 1, "volcano")
+	return true
+
+
 # ------------------------------------------------- СКЕЛЕТ МУРОЗАВРА (#1263, этап 2)
 ## Найден ли скелет мурозавра в этом мире, кем (ник; "" — ник неизвестен) и кто из героев (uid
 ## профиля, WormPets.uid_of) уже получил за него рыбок: награда — одна на героя в мире. Считает хост.
@@ -3652,6 +3673,7 @@ const SAVE_FIELDS: Array[String] = [
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
 	"kittens_saved", "kitten_key",       # котёнок на крыше (ADR-027)
 	"muro_found", "muro_by", "muro_seen",   # скелет мурозавра: найден ли, кем, кому уже дали рыбок (#1263)
+	"volcano_seen",                      # кто уже поднимался к вулкану Адского края
 	"neighbour_state",                   # Пушок-сосед: первое задание (ADR-012, этап Д3б)
 	"city_board_key", "city_board_done", "city_salute_key",   # поручение города (ADR-028)
 ]
@@ -3684,7 +3706,11 @@ func save_state() -> Dictionary:
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["world_cards"] = world_cards.duplicate(true)
 	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
+	var prologue: Dictionary = knock.save_state()
+	if not prologue.is_empty():
+		d["knock"] = prologue
 	d["muro_seen"] = muro_seen.duplicate()
+	d["volcano_seen"] = volcano_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
 	if fair_rule != NeighborFair.Rule.OPEN:
@@ -3736,6 +3762,13 @@ func load_state(d: Dictionary) -> void:
 	# Файл до котят на крышах: никого ещё не спасали, событие этой смены не разыграно.
 	kittens_saved = maxi(0, int(d.get("kittens_saved", 0)))
 	kitten_key = String(d.get("kitten_key", ""))
+	# Файл до вулкана: к нему ещё никто не поднимался.
+	volcano_seen = []
+	var climbed = d.get("volcano_seen", [])
+	if climbed is Array:
+		for uid in climbed:
+			if (uid is int or uid is float) and not volcano_seen.has(int(uid)) and volcano_seen.size() < MURO_SEEN_MAX:
+				volcano_seen.append(int(uid))
 	# Файл до мурозавра: его ещё никто не нашёл, рыбок за него никому не давали.
 	muro_found = bool(d.get("muro_found", false))
 	muro_by = Chronicle.clean_text(d.get("muro_by", ""), Chronicle.NICK_MAX) if muro_found else ""
@@ -3747,6 +3780,7 @@ func load_state(d: Dictionary) -> void:
 				muro_seen.append(int(uid))
 	# Файл до Пушка-соседа: с ним ещё не знакомы.
 	neighbour_state = clampi(int(d.get("neighbour_state", 0)), YardNeighbour.St.ASLEEP, YardNeighbour.St.DONE)
+	knock.load_state(d.get("knock"))   # файл до пролога: снизу ещё не стучали
 	# Файл до поручений города: ни одного не выполняли. Салют, прерванный загрузкой, не доигрываем.
 	city_board_key = String(d.get("city_board_key", ""))
 	city_board_done = maxi(0, int(d.get("city_board_done", 0)))
@@ -3903,8 +3937,6 @@ signal player_joined(p)
 signal player_left(p)
 ## Все герои сессии (свой, прокси у хоста, марионетки у клиента).
 var players: Array = []
-## Свой герой этого процесса (без типа — цикла зависимостей).
-var local_player = null
 
 # --- Мир по сети (MP-C, #88; § 4.2.6): часы клиента и глобальный пакет.
 ## Клиент сам двигает time_of_day той же формулой и подтягивается к хосту, если

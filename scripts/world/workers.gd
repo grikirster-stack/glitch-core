@@ -20,6 +20,9 @@ extends RefCounted
 ##
 ## Зарплата — рыбка за смену из копилки рядом (FishPail). Нет рыбки — работник отдыхает
 ## и не уходит. Ночью работники спят.
+##
+## В мире без ниндзя («Космосклон», «Резиновый лес», «Заводной двор») расколдовывать некого: там котики
+## приходят работать сами, на рассвете (come_alone, dawn_guests).
 
 ## Имена работников: по номеру (у расколдованного — от клетки, где его расколдовали). В
 ## сохранении и сети — номер, имя переводит показ (worker_name).
@@ -49,6 +52,9 @@ const NOTE_BUSY: String = "Все твои рабочие места занят�
 ## Первому работнику вслед: где видно всё хозяйство сразу (доска, FarmBoard).
 const NOTE_BOARD: String = "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."   # i18n: таблица
 const NOTE_FAR: String = "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."   # i18n: таблица
+## Мир без ниндзя: первый гость рассвета — с ним открываются рецепты хозяйства.
+const GUEST_FIRST: String = "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: поставь — и завтра он останется."   # i18n: таблица
+const GUEST_COLOR: Color = Color(0.75, 1.0, 0.7)
 
 
 static func worker_name(i: int) -> String:
@@ -827,6 +833,41 @@ static func hire(hero, at: Vector2) -> Dictionary:
 	res["text"] = Tr.pack("%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки.%s",
 			[place.worker_word(), place.job_word(), Tr.pack(" %s", [board]) if board != "" else ""])
 	return res
+
+
+## Ниндзя в этом мире не водятся (файл мира: rules.mobs.ninja — false), и работники приходят сами. Иначе
+## хозяйство там не начиналось бы никогда: рецепты корзины, тележки, копилки, верстака, поста, ящика
+## заказа и пенька открывает первый расколдованный котик, а доска хозяйства велела расколдовать его ночью.
+## В мастерской место занимают тапом — там гостей нет.
+static func come_alone() -> bool:
+	return not Game.creative and not WorldPack.mob_on("ninja")
+
+
+## Рассвет в мире без ниндзя (хост): к каждому живому герою заглядывает один котик. Есть свободное место —
+## остаётся работать, где бы ни был хозяин; с первым гостем открываются рецепты хозяйства, как с первым
+## расколдованным ниндзя (NinjaCat._free_cat). Места нет — молчит: зовут к нему карточка и доска.
+## Итог — строки героям [герой, строка, цвет]: их говорит Game._farm_tell после строки «День N».
+static func dawn_guests(heroes: Array) -> Array:
+	var said: Array = []
+	if not Net.is_authority() or not come_alone() or Game.in_mission():
+		return said
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or h.dead or h.server_ghost or h.get("inv") == null:
+			continue
+		var res: Dictionary = {}
+		for m in places():
+			var w: Workplace = m
+			if w.worker <= 0 and w.is_owner(h) and w.open_for_hire():
+				res = hire(h, w.global_position)
+				break
+		var first: bool = not h.inv.has_seen(IDs.I.WORK_BASKET)
+		if first:
+			h.inv.mark_seen(IDs.I.WORK_BASKET)
+		if res.get("place") != null:
+			said.append([h, Tr.pack("Утром пришёл котик: «Мур! Помогу?» %s", [res["text"]]), GUEST_COLOR])
+		elif first:
+			said.append([h, GUEST_FIRST, GUEST_COLOR])
+	return said
 
 
 ## Номер имени новому работнику: по seed, но не тот, что уже носит работник этого хозяина

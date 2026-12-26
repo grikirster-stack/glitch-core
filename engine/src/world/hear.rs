@@ -1,0 +1,397 @@
+//! Что слышно в мире. Чем звучит, как громко и каким тоном — числа из вызовов `Sfx` в
+//! scripts/entities/player.gd, scripts/autoload/world.gd и scripts/machines. Играет клиент.
+
+use super::{threat::MUZZLE, Building, GameWorld, Notice, Omen, Work, STEP};
+use crate::{
+    beams::Device,
+    body::center,
+    catalog::{Bucket, Machine as Kind, Place, Tile},
+    drops,
+    hero::{Feats, Hero},
+    inventory::Moved,
+    night::vents_near,
+    paws::Event,
+    sound::{
+        mixer::{Hum, HEARING},
+        Cue, Pitch, Sound,
+    },
+    worldgen::{Cell, PlantKind},
+};
+use alloc::vec::Vec;
+use core::f64::consts::PI;
+
+/// Медленнее этого котик стоит, а чаще не топает и на бегу.
+const MOVING: f64 = 12.0;
+const STEP_GAP: f64 = 0.26;
+/// Быстрее этого снег под санками шуршит, раз в столько пикселей пути.
+const SWISHES: f64 = 110.0;
+const SWISH_WAY: f64 = 44.0;
+/// За столько шагов мира вслух остывают не больше стольких клеток лавы.
+const HISS_STEPS: u32 = 9;
+const HISS_BURST: u32 = 3;
+/// Как громко гудит вентиляция, откуда сейчас выйдет тень, и как — просто в сумерках.
+const WARNING: f32 = -14.0;
+const DUSK: f32 = -20.0;
+
+/// Звуки последнего шага и то, что для них надо помнить.
+#[derive(Clone, Debug, Default)]
+pub struct Ear {
+    pub cues: Vec<Cue>,
+    /// Фаза шага, как у рисунка котика, и сколько секунд лапам ещё молчать.
+    stride: f64,
+    pause: f64,
+    /// Сколько котик проехал с прошлого шороха снега.
+    glide: f64,
+    /// Сколько клеток прошипело и через сколько шагов их счёт начнётся заново.
+    hissed: u32,
+    hiss_rest: u32,
+    /// Гудят вентиляции: откуда вот-вот выйдет тень и три ближайшие в сумерках.
+    warned: Vec<Hum>,
+    dusk: Vec<Hum>,
+    /// Сколько раз вентиляции начинали гудеть.
+    hummed: u32,
+}
+
+impl Ear {
+    /// Вентиляции, которые гудят сейчас.
+    pub fn hums(&self) -> Vec<Hum> {
+        [&self.dusk[..], &self.warned].concat()
+    }
+
+    fn hum(&mut self, Cell { x, y }: Cell, volume: f32) -> Hum {
+        self.hummed += 1;
+        Hum {
+            id: self.hummed,
+            at: center((x, y)),
+            volume,
+        }
+    }
+
+    /// Из этой вентиляции скоро выйдет тень.
+    pub(super) fn warn(&mut self, vent: Cell) {
+        let hum = self.hum(vent, WARNING);
+        self.warned.push(hum);
+    }
+
+    /// Замолчать вентиляциям, откуда тени уже вышли. Ждут ещё `left`, и выходят они по очереди.
+    pub(super) fn quiet(&mut self, left: usize) {
+        let gone = self.warned.len() - left;
+        self.warned.drain(..gone);
+    }
+
+    fn hear(&mut self, sound: Sound, volume: f64, pitch: impl Into<Pitch>) {
+        self.cues.push(Cue {
+            sound,
+            at: None,
+            volume: volume as f32,
+            pitch: pitch.into(),
+        });
+    }
+
+    /// Котик прошёл свой шаг: полез по стене, отскочил, ушибся, топнул. `sprint` — бежит.
+    pub fn follow(&mut self, hero: &Hero, sprint: bool) {
+        let Feats {
+            climbed,
+            sprang,
+            bounced,
+            off_wall,
+            off_ceiling,
+            fell,
+            launched,
+            eased: _,
+            leapt,
+            raced: _,
+        } = hero.feats;
+        if climbed {
+            self.hear(Sound::Step, -16.0, 1.35);
+        }
+        let rubber = [
+            off_ceiling.then_some(0.3),
+            off_wall.then_some(0.45),
+            bounced,
+        ];
+        for power in rubber.into_iter().flatten() {
+            let power = power.clamp(0.0, 1.0);
+            self.hear(Sound::Boing, -9.0 + 5.0 * power, 1.25 - 0.4 * power);
+        }
+        if sprang {
+            self.hear(Sound::Step, -8.0, 1.6);
+        }
+        match fell {
+            Some(true) => self.hear(Sound::Hit, -8.0, 0.8),
+            Some(false) => self.hear(Sound::Hit, -4.0, 0.7),
+            None => {}
+        }
+        if launched {
+            self.hear(Sound::SkiJump, -4.0, 0.95..=1.08);
+        }
+        if matches!(leapt, Some((_, false))) {
+            self.hear(Sound::SkiLand, -6.0, 0.9..=1.1);
+        }
+        self.pause = (self.pause - STEP).max(0.0);
+        let speed = hero.velocity.x().abs();
+        if hero.gear.is_some() {
+            // На санках и лыжах лапы не топают, под ними шуршит снег.
+            self.swish(hero.on_ground, speed);
+            return;
+        }
+        self.glide = 0.0;
+        // Топает каждая половина фазы шага, и в прыжке тоже: так в игре.
+        let paw = |stride: f64| (stride / PI) as i64;
+        let before = paw(self.stride);
+        self.stride += speed * STEP * 0.08;
+        if speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
+            return;
+        }
+        self.pause = STEP_GAP;
+        if sprint {
+            self.hear(Sound::Step, -11.0, 1.10..=1.24);
+        } else {
+            self.hear(Sound::Step, -19.0, 0.86..=1.00);
+        }
+    }
+
+    /// Чем быстрее едет, тем чаще и громче.
+    fn swish(&mut self, on_snow: bool, speed: f64) {
+        if !on_snow || speed < SWISHES {
+            self.glide = 0.0;
+            return;
+        }
+        self.glide += speed * STEP;
+        if self.glide >= SWISH_WAY {
+            self.glide = 0.0;
+            self.hear(Sound::SkiSwish, -15.0 + (speed / 50.0).min(9.0), 0.9..=1.15);
+        }
+    }
+}
+
+impl GameWorld {
+    /// Звук котика: он слышен одинаково, куда бы ни смотрела камера.
+    pub(super) fn hear(&mut self, sound: Sound, volume: f64, pitch: impl Into<Pitch>) {
+        self.ear.hear(sound, volume, pitch);
+    }
+
+    /// Звук из клетки мира.
+    pub(super) fn hear_at(
+        &mut self,
+        Cell { x, y }: Cell,
+        sound: Sound,
+        volume: f64,
+        pitch: impl Into<Pitch>,
+    ) {
+        self.ear.cues.push(Cue {
+            sound,
+            at: Some(center((x, y))),
+            volume: volume as f32,
+            pitch: pitch.into(),
+        });
+    }
+
+    /// Звуки лап. Постройка и семечко звучат сами, когда встали.
+    pub(super) fn hear_paws(&mut self) {
+        for i in 0..self.paws.events.len() {
+            let item = match self.paws.events[i] {
+                Event::Struck { .. } => {
+                    self.hear(Sound::Mine, -14.0, 0.85..=1.2);
+                    continue;
+                }
+                Event::Broken { .. } => {
+                    self.hear(Sound::Break, -8.0, 0.9..=1.15);
+                    continue;
+                }
+                Event::Stripped { .. } => {
+                    self.hear(Sound::Break, -10.0, 1.2);
+                    continue;
+                }
+                Event::Clicked { cell: (x, y) } => {
+                    let building = self.building_at(Cell { x, y });
+                    if building.is_some_and(|i| self.check_turn(i).is_ok()) {
+                        self.hear_turn();
+                    }
+                    continue;
+                }
+                Event::Used { item, .. } => self.catalog.item(item),
+                Event::Dropped { .. }
+                | Event::Foreign { .. }
+                | Event::Turned { .. }
+                | Event::Refused { .. } => continue,
+            };
+            let (sound, volume, pitch) = match item.place {
+                _ if item.food > 0.0 => (Sound::Pickup, -6.0, 1.5),
+                Place::Sheath(_) => (Sound::Place, -12.0, 1.2),
+                Place::Shaper => (Sound::Place, -12.0, 1.5),
+                Place::Bucket(Bucket::Empty) => (Sound::Pickup, -10.0, 0.8),
+                Place::Bucket(Bucket::Water) => (Sound::Place, -10.0, 0.7),
+                Place::Flask => (Sound::Pickup, -10.0, 1.3),
+                _ => (Sound::Place, -10.0, 1.0),
+            };
+            self.hear(sound, volume, pitch);
+        }
+    }
+
+    pub(super) fn hear_turn(&mut self) {
+        self.hear(Sound::Place, -14.0, 1.3);
+    }
+
+    /// Что слышно ночью. Удар тени по котику, сирена и сломанная постройка звучат сами.
+    pub(super) fn hear_omens(&mut self) {
+        let middle = |Cell { x, y }: Cell| Some(center((x, y)));
+        for omen in &self.omens {
+            let (sound, at, volume, pitch) = match *omen {
+                Omen::Whisper { .. } => (Sound::DoppelWhisper, None, -10.0, Pitch::from(1.0)),
+                Omen::Buzz { at, pitch } => (Sound::Swarm, Some(at), -10.0, pitch.into()),
+                Omen::Slash { .. } => (Sound::Hit, None, -6.0, 1.4.into()),
+                Omen::Pulse { .. } => (Sound::Power, None, -8.0, 1.0.into()),
+                Omen::Dispelled { .. } => (Sound::Craft, None, -6.0, 0.8.into()),
+                Omen::Dug {
+                    cell,
+                    tile: Tile::VENT_GRATE,
+                } => (Sound::Break, middle(cell), -8.0, 0.7.into()),
+                Omen::Dug { cell, .. } => (Sound::Mine, middle(cell), -12.0, 0.6.into()),
+                Omen::Zap { from, .. } => {
+                    let pharos = from.offset(0.0, MUZZLE);
+                    (Sound::TurretZap, Some(pharos), -8.0, (0.92..=1.08).into())
+                }
+                Omen::Smoke { to, .. } => (Sound::Power, Some(to), -14.0, 1.8.into()),
+                Omen::WindUp { at } => (Sound::TurretZap, Some(at), -12.0, 2.4.into()),
+                Omen::Threw { at } => (Sound::Hit, Some(at), -10.0, 2.6.into()),
+                Omen::Freed { at, .. } => (Sound::CatMeow, Some(at), -6.0, 1.3.into()),
+                Omen::Parried { .. } => (Sound::Hit, None, -4.0, 2.4.into()),
+                Omen::Rebound { at } => (Sound::Boing, Some(at), -10.0, 1.5.into()),
+                Omen::Scratched { at } => (Sound::Hit, Some(at), -12.0, 1.8.into()),
+                Omen::Stuck { at, .. } => (Sound::Place, Some(at), -14.0, 2.2.into()),
+                Omen::Steam { .. }
+                | Omen::Arrived { .. }
+                | Omen::Reborn { .. }
+                | Omen::Bite { .. }
+                | Omen::Wrecked { .. }
+                | Omen::Blare { .. }
+                | Omen::Frost { .. }
+                | Omen::Ambush
+                | Omen::Puff { .. }
+                | Omen::Cracked { .. }
+                | Omen::Pricked { .. } => continue,
+            };
+            self.ear.cues.push(Cue {
+                sound,
+                at,
+                volume,
+                pitch,
+            });
+        }
+    }
+
+    /// В сумерках гудят три ближайшие вентиляции: оттуда ночью и придут тени.
+    pub(super) fn hear_dusk(&mut self) {
+        let dusk = self.clock.is_dusk() && self.danger() > 0.0;
+        if !dusk {
+            self.ear.dusk.clear();
+        } else if self.ear.dusk.is_empty() {
+            for vent in vents_near(self.open_vents(), self.hero.position) {
+                let hum = self.ear.hum(vent, DUSK);
+                self.ear.dusk.push(hum);
+            }
+        }
+    }
+
+    /// Вещи с земли попали в рюкзак.
+    pub(super) fn hear_loot(&mut self) {
+        for i in 0..self.drops.events.len() {
+            if matches!(self.drops.events[i], drops::Event::Taken(_)) {
+                self.hear(Sound::Pickup, -16.0, 0.95..=1.15);
+            }
+        }
+    }
+
+    /// Собрали то, что созрело. Коровка отвечает басом.
+    pub(super) fn hear_pick(&mut self, plant: usize) {
+        if self.plants[plant].kind == PlantKind::Cow {
+            self.hear(Sound::CatMeow, -8.0, 0.55);
+        } else {
+            self.hear(Sound::Pickup, -8.0, 1.2);
+        }
+    }
+
+    /// Щелчок постройки, которую переключили клавишей E.
+    pub(super) fn hear_switch(&mut self, i: usize) {
+        let Building {
+            kind,
+            cell,
+            ref work,
+            ..
+        } = self.buildings[i];
+        let pick = |on: bool, high: f64, low: f64| if on { high } else { low };
+        let (sound, volume, pitch) = match (kind, work, self.beams.placed()[i].device) {
+            (Kind::Button, ..) => (Sound::Power, -10.0, 1.4),
+            (Kind::Blinker, ..) => (Sound::Power, -12.0, 1.3),
+            (Kind::Delay | Kind::Sensor, ..) => (Sound::Power, -12.0, 1.2),
+            (Kind::Dispenser, ..) => (Sound::Power, -12.0, 1.1),
+            (_, Work::Burner(burner), _) => (Sound::Power, -10.0, pick(burner.enabled, 1.0, 0.7)),
+            (.., Device::Gate { open, .. }) => (Sound::Power, -10.0, pick(open, 1.1, 0.8)),
+            (.., Device::Counter { .. }) => (Sound::Power, -10.0, 0.8),
+            (.., Device::Latch { on, .. }) => (Sound::Power, -10.0, pick(on, 1.15, 0.8)),
+            (.., Device::Accumulator(store)) => (Sound::Power, -10.0, pick(store.giving, 1.0, 0.7)),
+            (.., Device::Shutter { yes, .. }) => (Sound::Power, -12.0, pick(yes, 1.0, 0.75)),
+            (.., Device::Ember { .. }) => (Sound::Power, -12.0, 1.3),
+            (.., Device::Mirror { split }) => (Sound::Place, -12.0, pick(split, 1.6, 1.2)),
+            (.., Device::Glass { .. }) => (Sound::Place, -12.0, 1.4),
+            _ => return,
+        };
+        self.hear_at(cell, sound, volume, pitch);
+    }
+
+    /// Створка двери: её открыли лапой или лучом.
+    pub(super) fn hear_door(&mut self, cell: Cell, tile: Tile) {
+        match tile {
+            Tile::DOOR_OPEN => self.hear(Sound::Place, -16.0, 0.7),
+            Tile::DOOR => self.hear(Sound::Place, -16.0, 0.55),
+            Tile::LIGHT_DOOR_OPEN => self.hear_at(cell, Sound::Place, -14.0, 1.5),
+            _ => self.hear_at(cell, Sound::Place, -14.0, 0.8),
+        }
+    }
+
+    /// Лава в клетке остыла. Море, которое твердеет разом, не шипит сотней голосов.
+    pub(super) fn hear_lava(&mut self, cell: Cell) {
+        let Cell { x, y } = cell;
+        if self.hero.position.distance_to(center((x, y))) > HEARING {
+            return;
+        }
+        let ear = &mut self.ear;
+        if ear.hiss_rest == 0 {
+            (ear.hissed, ear.hiss_rest) = (0, HISS_STEPS);
+        }
+        ear.hissed += 1;
+        if ear.hissed <= HISS_BURST {
+            self.hear_at(cell, Sound::LavaHiss, -6.0, 0.9..=1.12);
+        }
+    }
+
+    /// Начался новый шаг, прежние звуки уже сыграны.
+    pub(super) fn hush(&mut self) {
+        self.ear.cues.clear();
+        self.ear.hiss_rest = self.ear.hiss_rest.saturating_sub(1);
+    }
+}
+
+impl Notice {
+    /// Чем окно рюкзака отвечает на слух.
+    pub fn cue(self) -> Option<Cue> {
+        let moved = |count: u32, volume: f32| (count > 0).then_some((Sound::Pickup, volume));
+        let (sound, volume) = match self {
+            Self::Grabbed(_, count) | Self::Moved(_, count, _) => moved(count, -14.0)?,
+            Self::Emptied(Moved { count, .. })
+            | Self::Filled(Moved { count, .. })
+            | Self::Sorted(Some(Moved { count, .. }))
+            | Self::Thrown(_, count) => moved(count, -12.0)?,
+            Self::Returned(_) | Self::Lock(_) => (Sound::Pickup, -12.0),
+            Self::Made(..) | Self::Given { .. } => (Sound::Craft, -6.0),
+            Self::Shut | Self::Rented | Self::Sorted(None) | Self::Lack(_) => return None,
+        };
+        Some(Cue {
+            sound,
+            at: None,
+            volume,
+            pitch: 1.0.into(),
+        })
+    }
+}

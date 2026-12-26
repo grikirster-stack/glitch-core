@@ -1,0 +1,381 @@
+//! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
+//! рисунок, экран передышки и сон.
+use super::{hud::HUNTED, *};
+use crate::{worlds, App, BUTTONS, HEIGHT, WIDTH};
+use mur_glitch_core::{
+    canvas::Draw,
+    catalog::{Item, Machine, Tile},
+    godot::ConfigFile,
+    hero::Nap,
+    inventory::Stack,
+    night::Shadow,
+    profile::Profile,
+};
+
+/// Котик на стальной площадке в небе, вокруг ни растений, ни построек.
+fn terrace() -> Scene {
+    const FLOOR: i32 = 14;
+    let player = worlds::player(&Profile::read(&ConfigFile::default()));
+    let mut world = GameWorld::new(31337, Biome::Meadow, player);
+    for x in 60..140 {
+        for y in 0..FLOOR {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+        world.set_tile(x, FLOOR, Tile::STEEL.0);
+    }
+    world.hero.position = Vec2::new(1608., f64::from(FLOOR * SIZE - 11));
+    Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
+}
+
+fn live(scene: &mut Scene, seconds: f64) {
+    for _ in 0..(seconds / STEP) as usize {
+        scene.step(|_| false, Press::default());
+    }
+}
+
+/// Тень выходит из пара столькими клетками правее котика.
+fn call(scene: &mut Scene, right: i32, kind: Shadow) {
+    let (x, y) = cell_of(scene.world.hero.position);
+    scene.world.beckon(Cell { x: x + right, y }, kind);
+    live(scene, 2.1);
+    assert!(!scene.world.phantoms.is_empty());
+}
+
+#[test]
+fn pulse_comes_from_the_key_the_button_and_a_short_tap() {
+    let dir = std::env::temp_dir().join(format!("mur-pulse-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    app.enter(None);
+    fn charge(app: &mut App) -> f64 {
+        app.advance(17);
+        app.scene.as_ref().unwrap().world.charge()
+    }
+    let recharge = |app: &mut App| {
+        app.scene.as_mut().unwrap().world.hero.pulse = 0.;
+        assert_eq!(charge(app), 1.);
+    };
+    recharge(&mut app);
+    app.key(Action::Place, true);
+    assert!(charge(&mut app) < 0.1, "клавиша Q");
+    app.key(Action::Place, false);
+    recharge(&mut app);
+    let (_, x, y) = BUTTONS[9];
+    // Палец коснулся и отпустил между кадрами.
+    app.pointer(0, x, y, true);
+    app.pointer(0, x, y, false);
+    assert!(charge(&mut app) < 0.1, "кнопка на экране");
+    recharge(&mut app);
+
+    // Окно открыто: Q бросает вещь, а не пугает теней. Нажатую до него клавишу окно не слышит.
+    app.key(Action::Bag, true);
+    app.key(Action::Place, true);
+    assert_eq!(charge(&mut app), 1.);
+    app.key(Action::Bag, false);
+    app.key(Action::Bag, true);
+    assert_eq!(charge(&mut app), 1., "её нажали ещё в окне");
+    app.key(Action::Place, false);
+    assert!(!app.pressed(Action::Place) && !app.pressed(Action::Pulse));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_bite_reddens_and_shakes_the_screen_for_a_moment() {
+    let mut scene = terrace();
+    live(&mut scene, 0.1);
+    let calm = scene.corner();
+    let hp = scene.world.hero.hp;
+    assert!(scene.world.hero.strike(12., Vec2::default(), Hurt::Shadow));
+    scene.feel(hp);
+    assert_eq!((scene.flash, scene.bitten), (1., BITTEN));
+    let mut seen = Vec::new();
+    while scene.shake > 0. {
+        let (x, y) = scene.corner();
+        assert!((x - calm.0).abs() <= 4 && (y - calm.1).abs() <= 4);
+        seen.push((x, y));
+        scene.feel(scene.world.hero.hp);
+    }
+    assert!(seen.len() == 14 && seen.iter().any(|&corner| corner != calm));
+    assert_eq!(scene.corner(), calm);
+    // У края мира камера трясётся внутрь, а не за край.
+    scene.camera = (0., f64::from(EDGE.1));
+    scene.shake = SHAKE;
+    let (x, y) = scene.corner();
+    assert!(x >= 0 && y <= EDGE.1);
+    live(&mut scene, 0.5);
+    assert_eq!(scene.flash, 0.);
+}
+
+#[test]
+fn warning_keeps_the_doppel_a_secret_until_it_bites() {
+    let mut scene = terrace();
+    call(&mut scene, 6, Shadow::Doppel);
+    assert!(scene.world.phantoms[0].hunts() && scene.warning().is_none());
+    scene.bitten = BITTEN;
+    assert!(scene.warning().is_some());
+
+    let mut scene = terrace();
+    assert!(scene.warning().is_none());
+    call(&mut scene, 7, Shadow::Burrower);
+    assert!(scene.warning().is_some());
+    let at = scene.world.phantoms[0].position;
+    let far = at.offset(HUNTED + 1., 0.);
+    scene.world.hero.position = far;
+    assert!(scene.warning().is_none(), "далеко — не страшно");
+}
+
+#[test]
+fn shades_are_drawn_only_near_the_frame() {
+    let mut scene = terrace();
+    call(&mut scene, 6, Shadow::Doppel);
+    let commands = |scene: &mut Scene| {
+        scene.settle();
+        scene.sketch.list.len()
+    };
+    let near = commands(&mut scene);
+    let shade = scene.world.phantoms.remove(0);
+    let empty = commands(&mut scene);
+    // Сам двойник и имя над ним, точка за точкой.
+    assert!(near > empty + 200, "{near} и {empty}");
+    scene.world.phantoms.push(shade);
+    scene.world.phantoms[0].position.x += 900.;
+    assert_eq!(commands(&mut scene), empty);
+}
+
+/// Насколько светел кадр: сумма зелёного по всем точкам.
+fn brightness(scene: &mut Scene) -> u64 {
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    scene.settle();
+    scene.draw(&mut pixels, |_| false);
+    pixels.iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum()
+}
+
+fn kill(scene: &mut Scene) {
+    scene.world.bag.slots[0] = Stack::new(Item::STONE, 5);
+    assert!(scene.world.hero.strike(900., Vec2::default(), Hurt::Shadow));
+    live(scene, 0.1);
+    assert!(scene.respite.is_some() && scene.world.hero.is_dead());
+}
+
+#[test]
+fn a_dead_cat_hears_kind_words_and_wakes_up_at_home() {
+    let mut scene = terrace();
+    live(&mut scene, 0.1);
+    let day = brightness(&mut scene);
+    scene.open_window(None);
+    kill(&mut scene);
+    assert!(!scene.has_window(), "окно закрылось само");
+    live(&mut scene, 1.);
+    assert!(brightness(&mut scene) < day / 4, "мира почти не видно");
+    // Клавиши под экраном передышки ничего не открывают.
+    scene.choose(Action::Bag);
+    scene.step(|action| action == Action::Use, Press::default());
+    assert!(!scene.has_window());
+    live(&mut scene, 2.);
+    assert!(scene.respite.is_none() && scene.is_up());
+    assert!(scene.notice.0.starts_with("Котик проснулся в лагере"));
+    // Мешок рисуется кулём, а не значком.
+    scene.world.hero.position = scene.world.loot[0].drop.position.offset(120., 0.);
+    scene.camera = scene.aim();
+    scene.settle();
+    let round = |draw: &Draw| matches!(draw, Draw::Circle { radius: 7., .. });
+    assert!(scene.sketch.list.iter().any(round));
+}
+
+#[test]
+fn a_world_closed_while_the_cat_is_dead_opens_with_a_live_one() {
+    let dir = std::env::temp_dir().join(format!("mur-death-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    app.enter(None);
+    let scene = app.scene.as_mut().unwrap();
+    kill(scene);
+    app.pause().unwrap();
+    let player = worlds::player(&Profile::read(&ConfigFile::default()));
+    let world = worlds::open(&app.file, player).unwrap();
+    assert_eq!((world.hero.hp, world.loot.len()), (world.traits.max_hp, 1));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
+    let mut scene = terrace();
+    live(&mut scene, 0.1);
+    scene.world.bury();
+    live(&mut scene, 0.1);
+    let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+    assert_eq!(
+        plate(&scene).as_deref(),
+        Some("Могилка Игрок. E - прочитать, X - перенести")
+    );
+    // Надпись длинная: сначала кто и почему, следом — где и сколько жизней осталось.
+    let words = scene.world.graves[0].epitaph();
+    scene.step(|action| action == Action::Use, Press::default());
+    assert_eq!(scene.notice.0, words[..2].join(". "));
+    live(&mut scene, 5.);
+    assert_eq!(scene.notice.0, words[2..].join(" "));
+
+    let stone = |scene: &mut Scene| {
+        scene.settle();
+        let mut draws = scene.sketch.list.iter();
+        draws.find_map(|draw| match draw {
+            Draw::Picture { image, to, .. } if (image.width, image.height) == (36, 38) => Some(*to),
+            _ => None,
+        })
+    };
+    let standing = stone(&mut scene).unwrap();
+    scene.step(|action| action == Action::Take, Press::default());
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene).as_deref(), Some(words::CARRIED));
+    let carried = stone(&mut scene).unwrap();
+    assert!(carried.h == standing.h / 2. && carried.y < standing.y + 10.);
+    scene.world.graves[0].at.x += 900.;
+    assert_eq!(stone(&mut scene), None, "за кадром её не рисуют");
+}
+
+#[test]
+fn a_sleepy_cat_is_sent_to_bed_and_nothing_disturbs_its_sleep() {
+    let mut scene = terrace();
+    scene.world.tires = true;
+    let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene), None);
+    scene.world.hero.fatigue = 75.;
+    assert_eq!(plate(&scene).as_deref(), Some(words::TIRED));
+    scene.world.hero.fatigue = 95.;
+    assert_eq!(plate(&scene).as_deref(), Some(words::SLEEPY));
+    let (x, y) = cell_of(scene.world.hero.position);
+    scene.world.build(Machine::CatBed, Cell { x, y }).unwrap();
+    let day = brightness(&mut scene);
+    scene.step(|action| action == Action::Use, Press::default());
+    assert_eq!(scene.world.hero.nap, Some(Nap::Bed));
+    assert!(plate(&scene).is_none());
+    assert!(brightness(&mut scene) < day, "мир темнеет");
+    live(&mut scene, 0.1);
+    scene.step(|action| action == Action::Use, Press::default());
+    assert!(!scene.has_window(), "E во сне не открывает рюкзак");
+    scene.step(|action| action == Action::Jump, Press::default());
+    assert!(scene.is_up());
+}
+
+/// Ночь на площадке и ниндзя столькими клетками правее котика.
+fn ambush(scene: &mut Scene, right: i32) {
+    (scene.world.clock.day, scene.world.clock.time) = (2, 0.7);
+    live(scene, 0.1);
+    scene.world.ninjas.clear();
+    scene.world.send_squad(7);
+    scene.world.ninjas.truncate(1);
+    scene.world.ninjas[0].position =
+        (scene.world.hero.position).offset(f64::from(right * SIZE), 0.);
+}
+
+#[test]
+fn a_fresh_tap_anywhere_parries_the_star_and_nothing_else() {
+    let mut scene = terrace();
+    ambush(&mut scene, 8);
+    let tap = Press {
+        at: (30, 200),
+        main: true,
+        second: false,
+    };
+    let swing = |scene: &mut Scene, press: Press| {
+        let mut hands = Hands {
+            at: scene.under(press.at),
+            dig: press.main,
+            place: false,
+        };
+        scene.swing(press, &mut hands);
+        hands
+    };
+    // Звёздочек рядом нет: палец копает, как обычно.
+    assert!(swing(&mut scene, tap).dig);
+    swing(&mut scene, Press::default());
+    while scene.star_near(Vec2::default()).is_none() {
+        live(&mut scene, STEP);
+    }
+    let star = scene.world.stars[0].position;
+    let hands = swing(&mut scene, tap);
+    assert!(hands.at == star && hands.dig && !hands.place);
+    scene.world.stars.clear();
+    // Тот же палец землю за звёздочкой не копает, а следующий — уже да.
+    assert!(!swing(&mut scene, tap).dig);
+    swing(&mut scene, Press::default());
+    assert!(swing(&mut scene, tap).dig);
+}
+
+#[test]
+fn words_about_ninjas_come_once_and_step_aside_for_a_door() {
+    let mut scene = terrace();
+    let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+    assert_eq!(plate(&scene), None);
+    scene.world.bag.slots[0] = Stack::new(Item::NINJA_STAR, 1);
+    assert!(plate(&scene).unwrap().contains("бросить звёздочку"));
+    ambush(&mut scene, 8);
+    let warns = |scene: &Scene| plate(scene).is_some_and(|words| words.contains("Ниндзя рядом"));
+    assert!(warns(&scene));
+    let (x, y) = cell_of(scene.world.hero.position);
+    scene.world.set_tile(x + 1, y, Tile::DOOR.0);
+    assert!(!warns(&scene), "дверь под E важнее");
+    scene.world.set_tile(x + 1, y, Tile::AIR.0);
+
+    // Расколдованный спасибо скажет, а плашки о нём уже нет.
+    scene.world.ninjas[0].position = scene.world.hero.position.offset(30., 0.);
+    scene.world.ninjas[0].hp = 1.;
+    scene.choose(Action::Pulse);
+    scene.step(|_| false, Press::default());
+    assert!(scene.notice.0.starts_with("Котик-ниндзя расколдован"));
+    assert!(!warns(&scene));
+    assert!(scene.touched, "находка попадёт в файл");
+}
+
+#[test]
+fn a_ninja_and_its_star_are_drawn_with_glowing_eyes() {
+    let mut scene = terrace();
+    ambush(&mut scene, 6);
+    let commands = |scene: &mut Scene| {
+        scene.settle();
+        scene.sketch.list.len()
+    };
+    let near = commands(&mut scene);
+    let ninja = scene.world.ninjas.remove(0);
+    let empty = commands(&mut scene);
+    assert!(near > empty + 60, "{near} и {empty}");
+    // Зрачки лежат в слое, который ночь не гасит.
+    scene.world.ninjas.push(ninja);
+    scene.settle();
+    let glow = mur_glitch_core::catalog::Rgba::opaque(0x7FE6D2);
+    let pupil = |draw: &mur_glitch_core::canvas::Draw| {
+        matches!(draw, mur_glitch_core::canvas::Draw::Rect(rect, color)
+            if *color == glow && (rect.w, rect.h) == (1., 2.))
+    };
+    let first = scene.sketch.list.iter().position(pupil).unwrap();
+    let mut seams = scene.seams.iter();
+    let (_, material) = seams.find(|(end, _)| *end > first).unwrap();
+    assert!(matches!(material, Material::Glowing));
+    scene.world.ninjas[0].position.x += 900.;
+    assert_eq!(commands(&mut scene), empty);
+}
+
+#[test]
+fn a_tap_on_the_clock_shows_how_long_a_frame_takes() {
+    let dir = std::env::temp_dir().join(format!("mur-meter-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    app.enter(None);
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    let mut tap = || {
+        let (x, y) = (WIDTH as i32 / 2, 12);
+        app.pointer(0, x, y, true);
+        // Лапам это нажатие не достаётся.
+        assert!(!app.press().main);
+        app.advance(17);
+        app.render(&mut pixels);
+        app.pointer(0, x, y, false);
+        pixels[64 * WIDTH + 6] == 0xff22_1a20
+    };
+    assert_eq!([tap(), tap(), tap()], [true, false, true]);
+    std::fs::remove_dir_all(dir).unwrap();
+}

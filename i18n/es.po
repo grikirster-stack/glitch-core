@@ -596,6 +596,10 @@ msgid "Раздатчик"
 msgstr "Dispensador"
 
 #: scripts/autoload/db.gd
+msgid "Расколдунчик"
+msgstr "Galleta antihechizo"
+
+#: scripts/autoload/db.gd
 msgid "Резиновый блок"
 msgstr "Bloque de goma"
 
@@ -1193,6 +1197,7 @@ msgstr "PON UN QUEMADOR"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Положи уголь в горелку"
 msgstr "Pon carbón en el quemador"
 
@@ -1313,6 +1318,10 @@ msgstr "Talado: %s — semillas: %d%s. ¡Planta una semilla (clic derecho) para 
 #: scripts/world/biome_style.gd
 msgid "Тени"
 msgstr "Sombra"
+
+#: scripts/autoload/game.gd
+msgid "Ты на вулкане! Динамит в кратере разбудит гору, а вода остудит лаву в камень."
+msgstr "¡Estás en el volcán! La dinamita en el cráter despierta la montaña, y el agua enfría la lava y la vuelve piedra."
 
 #: scripts/autoload/game.gd
 msgid "УДЕРЖИ СИГНАЛ"
@@ -1948,6 +1957,11 @@ msgstr "El doble de {имя_р} vive ahora junto al núcleo: se calienta con la 
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
+msgid "Двойник {имя_р} уже машет нам лапой — точь-в-точь как {имя}, только чуть позже."
+msgstr "El doble de {имя_р} ya nos saluda con la pata — igualito que {имя}, solo un poco más tarde."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
 msgid "Двойник {имя_р} ходит за нами хвостиком и замирает, стоит на него посмотреть."
 msgstr "El doble de {имя_р} nos sigue como una cola y se queda quieto en cuanto lo miras."
 
@@ -1963,13 +1977,13 @@ msgstr "El doble no es malo. Simplemente no sabe quién ser, por eso nos espía.
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "До встречи! Или здравствуй — смотря с какой стороны читать."
-msgstr "¡Hasta pronto! O hola — según por dónde lo leas."
+msgid "Дневник оставляем тебе, а письма ищи в чужих краях — там, где терминалы."
+msgstr "El diario es para ti. Nuestras cartas te esperan en otras tierras, en los terminales."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "До точки {место} — {n} {#ступенька|ступеньки|ступенек}: мы считали все вместе и два раза сбились."
-msgstr "Hasta {место} hay {n} {#paso|pasos|pasos}: los contamos todos juntos y perdimos la cuenta dos veces."
+msgid "Дневник я {положил|положила} на видное место. {имя} и {~его|её} двойник передают привет."
+msgstr "Dejé el diario a la vista. {имя} y su doble te mandan saludos."
 
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
@@ -2003,8 +2017,13 @@ msgstr "En {n} {#hora|horas|horas} tejimos siete camitas. Cada una llevó tres t
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Зажигай его, когда стемнеет: так радугу видно дальше."
-msgstr "Enciéndelo cuando oscurezca: así el arcoíris se ve desde más lejos."
+msgid "Заблудишься — стой на месте и звони: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»"
+msgstr "Si te pierdes, no te muevas y toca: dos cortos y uno largo. Es decir: «¡Estoy aquí, respóndeme!»"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "Завтра разлетаемся искать, кто стучит: по котику на край. Письма — в терминалах. До встречи!"
+msgstr "Mañana volamos a buscar a quien golpea: un gatito en cada tierra. Las cartas, en los terminales."
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
@@ -2279,8 +2298,8 @@ msgstr "Rayitos"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Лучом можно мигать, как фонариком: {n} {#вспышка|вспышки|вспышек} за вечер — и все знают, что ужин готов."
-msgstr "El rayo parpadea como una linterna: {n} {#destello|destellos|destellos} al anochecer — y todos saben que hay cena."
+msgid "Лучом можно мигать, как фонариком: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»"
+msgstr "El rayo parpadea como una linterna: dos cortos y uno largo. Significa: «¡Estoy aquí, respóndeme!»"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2468,6 +2487,11 @@ msgstr "Al pasar lista suenan {n} {#campanilla|campanillas|campanillas}, pero so
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
+msgid "На рассвете летим искать, кто стучит из-под земли: по котику на край. Письма оставим в терминалах."
+msgstr "Al amanecer volamos a buscar a quien golpea bajo la tierra: un gatito en cada tierra. Habrá cartas en los terminales."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
 msgid "Нас восемь?"
 msgstr "¿Somos ocho?"
 
@@ -2614,11 +2638,6 @@ msgstr "Correos"
 #: scripts/autoload/lore.gd
 msgid "Поющая"
 msgstr "Cantarina"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Правило простое: заблудишься — стой на месте и звони. Тебя найдут."
-msgstr "La regla es sencilla: si te pierdes, quédate donde estás y toca la campanilla. Te encontraremos."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2932,11 +2951,6 @@ msgstr "Calentito"
 msgid "Уголь в горелке даёт красный луч, медная руда — зелёный, кристалл — синий. Проверено на собственных усах."
 msgstr "Carbón en el quemador da rayo rojo; mineral de cobre, verde; cristal, azul. Probado en nuestros bigotes."
 
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Улетели мы на рассвете. Двойник {имя_р} махал нам лапой — точь-в-точь как {имя}, только чуть позже."
-msgstr "Nos fuimos volando al amanecer. El doble de {имя_р} nos saludó con la pata — igualito que {имя}, solo un poco más tarde."
-
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Усатик"
@@ -3081,13 +3095,8 @@ msgstr "Crujidos"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Это последняя страница. Мы улетаем открывать новые края, а дневник оставляем тебе."
-msgstr "Esta es la última página. Nos vamos volando a descubrir tierras nuevas y te dejamos el diario a ti."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Этот дневник я {положил|положила} на видное место. {имя} и {~его|её} двойник передают тебе привет."
-msgstr "Dejé este diario donde se ve bien. {имя} y su doble te mandan saludos."
+msgid "Это последняя страница. Из-под земли кто-то стучит, и мы летим искать, кто: по котику на край."
+msgstr "Última página. Alguien golpea bajo la tierra y volamos a ver quién es: un gatito en cada tierra."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -3367,6 +3376,14 @@ msgid "тихо"
 msgstr "bajo"
 
 #: scripts/autoload/tech.gd
+msgid "{title} — сложено! Прочитай в журнале (J)"
+msgstr "{title}: ¡completa! Léela en tu diario (J)"
+
+#: scripts/autoload/tech.gd
+msgid "{title}: кусочек {n} из {all} (J)"
+msgstr "{title}: trozo {n} de {all} (J)"
+
+#: scripts/autoload/tech.gd
 msgid "Журнал: глава «{title}» (J)"
 msgstr "Diario: capítulo «{title}» (J)"
 
@@ -3517,6 +3534,14 @@ msgstr "en una partida en red el mundo lo guarda el anfitrión"
 #: scripts/autoload/world.gd
 msgid "Воздушная почта"
 msgstr "Estación de correo aéreo"
+
+#: scripts/autoload/world.gd
+msgid "Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"
+msgstr "¡Volcán a la vista! Si la montaña retumba, viene una erupción: caen rocas calientes con obsidiana y azufre dentro"
+
+#: scripts/autoload/world.gd
+msgid "Вулкан →"
+msgstr "Volcán →"
 
 #: scripts/autoload/world.gd
 msgid "Горнолыжный курорт"
@@ -3691,6 +3716,10 @@ msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "paso"
 msgstr[1] "pasos"
+
+#: scripts/autoload/world.gd
+msgid "← Вулкан"
+msgstr "← Volcán"
 
 #: scripts/autoload/world.gd
 msgid "← Курорт"
@@ -5488,6 +5517,18 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "Se acabó el hilo: hace falta un carrete"
 
 #: scripts/core/atelier.gd
+msgid "Нитки света: {n} из {all} — {names}."
+msgstr "Hilos de luz: {n} de {all} — {names}."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
+msgstr "Hilos de luz: los ocho; todo el dibujo brilla y destella."
+
+#: scripts/core/atelier.gd
+msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
+msgstr "Hilos de luz: ninguno aún. Haz crecer una flor de luz: sus pétalos encenderán tu dibujo."
+
+#: scripts/core/atelier.gd
 msgid "Ниток хватает на все наряды и шапку"
 msgstr "Tienes hilo para todos los conjuntos y el gorro"
 
@@ -5818,7 +5859,7 @@ msgid "Котик: ушки"
 msgstr "Gatito: orejitas"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Красный"
 msgstr "Rojo"
 
@@ -5897,7 +5938,7 @@ msgid "Сиамка"
 msgstr "Siamesa"
 
 #: scripts/core/avatar.gd
-#: scripts/world/beams.gd
+#: scripts/world/beam_colors.gd
 msgid "Синий"
 msgstr "Azul"
 
@@ -6610,10 +6651,6 @@ msgid "Край: {krai} · мир № {n}"
 msgstr "Tierra: {krai} · mundo n.º {n}"
 
 #: scripts/core/creative.gd
-msgid "Мастерская %d"
-msgstr "Taller %d"
-
-#: scripts/core/creative.gd
 msgid "Мастерская: всё есть и ничего не грозит."
 msgstr "Taller: hay de todo y nada te amenaza."
 
@@ -6646,10 +6683,6 @@ msgid "Редактор карты: выбери блок слева и рису
 msgstr "Editor: elige un bloque a la izquierda y dibuja."
 
 #: scripts/core/creative.gd
-msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
-msgstr "Terreno llano sin colinas, cuevas ni mineral, y casi sin bosque: construye desde cero."
-
-#: scripts/core/creative.gd
 msgid "Ровная площадка"
 msgstr "Terreno llano"
 
@@ -6660,10 +6693,6 @@ msgstr "Guarda la partida (F5): quedará en «Cargar»."
 #: scripts/core/creative.gd
 msgid "Сохрани игру — останется в «Загрузить»."
 msgstr "Guarda la partida: quedará en «Cargar»."
-
-#: scripts/core/creative.gd
-msgid "Холмы, пещеры, руда и деревья — как в игре."
-msgstr "Colinas, cuevas, mineral y árboles, como en el juego."
 
 #: scripts/core/creative.gd
 msgid "Холст мастерской: ровная земля без холмов, пещер и руды."
@@ -6690,14 +6719,6 @@ msgstr[0] "noche"
 msgstr[1] "noches"
 
 #: scripts/core/creative.gd
-msgid "обычный мир"
-msgstr "mundo normal"
-
-#: scripts/core/creative.gd
-msgid "ровная площадка"
-msgstr "terreno llano"
-
-#: scripts/core/creative.gd
 msgid "слишком много карт с названием «%s» — удали лишние в «Загрузить»"
 msgstr "demasiados mapas llamados «%s»: borra algunos en «Cargar»"
 
@@ -6712,6 +6733,26 @@ msgstr "esta partida no empezó en el taller"
 #: scripts/core/creative.gd
 msgid "это не мастерская"
 msgstr "esto no es el taller"
+
+#: scripts/core/creative_slots.gd
+msgid "Мастерская %d"
+msgstr "Taller %d"
+
+#: scripts/core/creative_slots.gd
+msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
+msgstr "Terreno llano sin colinas, cuevas ni mineral, y casi sin bosque: construye desde cero."
+
+#: scripts/core/creative_slots.gd
+msgid "Холмы, пещеры, руда и деревья — как в игре."
+msgstr "Colinas, cuevas, mineral y árboles, como en el juego."
+
+#: scripts/core/creative_slots.gd
+msgid "обычный мир"
+msgstr "mundo normal"
+
+#: scripts/core/creative_slots.gd
+msgid "ровная площадка"
+msgstr "terreno llano"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -7151,6 +7192,10 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Una pared de troncos. Madera para puertas, camitas, el almacén y el teleférico"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга или жителя — заколдуешь! Друг расколдуется, съев «Расколдунчик»"
+msgstr "¡Lánzalo a un amigo o habitante: quedará hechizado! La «Galleta antihechizo» cura al amigo"
+
+#: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в белку"
 msgstr "Lánzalo a un amigo: quien reciba la salpicadura será una ardilla un rato"
 
@@ -7193,10 +7238,6 @@ msgstr "Lánzala y patéala: corre, salta debajo o da un zarpazo. E cerca la rec
 #: scripts/core/item_notes.gd
 msgid "Брось на лаву издалека: склянка разобьётся, а лава застынет камнем"
 msgstr "Lánzalo a la lava desde lejos: el frasco se rompe y la lava se vuelve piedra"
-
-#: scripts/core/item_notes.gd
-msgid "Брось склянку в друга: брызги превратят того, кого заденут, на {prank_s} секунд"
-msgstr "Lanza el frasco a un amigo: la salpicadura transforma a quien toca durante {prank_s} segundos"
 
 #: scripts/core/item_notes.gd
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
@@ -7405,6 +7446,10 @@ msgstr "Los tres colores juntos dan blanco. Apunta la salida del mezclador al n�
 #: scripts/core/item_notes.gd
 msgid "Вставь в маяк (E с линзой в лапе) — маяк достанет дальше и ударит сильнее"
 msgstr "Ponla en un faro (E con ella en la pata): llega más lejos y golpea más fuerte"
+
+#: scripts/core/item_notes.gd
+msgid "Вторая склянка с другим зельем смешает их: из двух зверей выйдет один смешной"
+msgstr "Un segundo frasco con otra poción las mezcla: dos animales, uno muy gracioso"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне. Нашивки нет — дерево вырастет обычным"
@@ -7963,6 +8008,10 @@ msgid "Не роняй: тебе скажут, сколько раз подря�
 msgstr "Que no caiga: te dirán cuántas veces seguidas la golpeaste. Con un amigo, pásensela"
 
 #: scripts/core/item_notes.gd
+msgid "Не хочется искать — чары пройдут и сами: через {prank_s} секунд"
+msgstr "¿No quieres buscar? El hechizo se pasa solo en {prank_s} segundos"
+
+#: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
 msgstr "Dos estrellas liberan a un ninja. La suya devuelta de un zarpazo sigue contando por una"
 
@@ -7991,6 +8040,10 @@ msgid "Нужен работник-котик, за ходку — до {cart_lo
 msgstr "Necesita un gatito trabajador; hasta {cart_load} cosas por viaje. Gíralo para ir al otro lado"
 
 #: scripts/core/item_notes.gd
+msgid "Облили зельем — накопай то, что просит плашка внизу: оно лежит рядом"
+msgstr "¿Te salpicaron? Cava lo que pide el aviso de abajo: está cerca"
+
+#: scripts/core/item_notes.gd
 msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
 msgstr "También se forma obsidiana en el borde fundido de la explosión atómica"
 
@@ -8005,6 +8058,10 @@ msgstr "Se parece a ti: cambia de aspecto o de dibujos en el taller y la estatua
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
 msgstr "Rebota en el tablero y el aro. Patéalo y domínalo como la pelota; E cerca lo recoge"
+
+#: scripts/core/item_notes.gd
+msgid "Открой рюкзак, сделай «Расколдунчик», возьми в лапу и съешь правой кнопкой"
+msgstr "Abre la mochila, haz una «Galleta antihechizo», sostenla y cómela con clic derecho"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -8251,6 +8308,10 @@ msgid "Пульт с заводным котиком. Собери ленту к
 msgstr "Consola de un gatito de cuerda. Monta una cinta de órdenes y él la sigue"
 
 #: scripts/core/item_notes.gd
+msgid "Работник придёт сам: каждый рассвет — один котик на свободное место"
+msgstr "El trabajador viene solo: cada amanecer, un gatito ocupa un sitio libre"
+
+#: scripts/core/item_notes.gd
 msgid "Работник — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды"
 msgstr "El trabajador es un ninja liberado: de noche devuélvele su estrella o dale dos golpes"
 
@@ -8265,6 +8326,10 @@ msgstr "Sitio de trabajo: un gatito lleva cosas de un cofre a otro, comedero o q
 #: scripts/core/item_notes.gd
 msgid "Рабочее место: котик рубит взрослые деревья рядом, а на их месте сажает новые"
 msgstr "Sitio de trabajo: un gatito tala los árboles grandes cercanos y planta otros"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: котик трясёт деревья и носит плоды в сундук"
+msgstr "Sitio de trabajo: un gatito agita los árboles y lleva la fruta a un cofre"
 
 #: scripts/core/item_notes.gd
 msgid "Рабочее место: ночью котик ходит с фонарём и звоном прогоняет теней"
@@ -8293,6 +8358,10 @@ msgstr "Un viaje profundo tarda más: {trip_deep} segundos en vez de {trip_top}"
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроет встреча с червём: он живёт глубоко под землёй"
 msgstr "Encuéntrate con el gusano para desbloquear la receta: vive en lo profundo de la tierra"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроет котик, который заглянет к тебе на рассвете"
+msgstr "La receta la trae un gatito que pasará a verte al amanecer"
 
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроет любая находка из списка: %s"
@@ -8329,6 +8398,10 @@ msgstr "La receta se desbloquea cuando prepares la poción"
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроется, когда такой блок побывает в рюкзаке"
 msgstr "La receta se desbloquea cuando hayas tenido este bloque en la mochila"
+
+#: scripts/core/item_notes.gd
+msgid "Рецепт откроется, когда тебя заколдуют склянкой зелья"
+msgstr "La receta se abre cuando te hechizan con un frasco de poción"
 
 #: scripts/core/item_notes.gd
 msgid "Рецепт откроют припасы для печки: колосок, яйцо или молоко"
@@ -8399,10 +8472,6 @@ msgid "Сделай лапками: {what}{made}"
 msgstr "Hazlo con la pata: {what}{made}"
 
 #: scripts/core/item_notes.gd
-msgid "Себя брызги не берут, уже превращённого — тоже: тогда зелье пропадёт зря"
-msgstr "La salpicadura no te afecta ni a quien ya cambió de forma: la poción se pierde"
-
-#: scripts/core/item_notes.gd
 msgid "Сзади тележки — сундук, откуда брать. Впереди по прямой (до {cart_reach} клеток) — куда везти"
 msgstr "Cofre de donde tomar: detrás del carrito. Adónde llevar: recto, hasta {cart_reach} bloques"
 
@@ -8467,6 +8536,10 @@ msgid "Стена из резины отбрасывает. Две стенки 
 msgstr "La pared de goma te rebota. Dos paredes a tres bloques y mantén saltar: zigzag arriba"
 
 #: scripts/core/item_notes.gd
+msgid "Сторож придёт сам, на рассвете. Днём он спит, плата — рыбка"
+msgstr "El guardia viene solo, al amanecer. De día duerme; cobra un pez"
+
+#: scripts/core/item_notes.gd
 msgid "Сторожа нанимают отдельно: расколдуй котика-ниндзя у поста. Днём он спит, плата — рыбка"
 msgstr "El guardia se contrata aparte: libera a un ninja junto al puesto. De día duerme; un pez"
 
@@ -8525,6 +8598,10 @@ msgstr "Se come: devuelve 50 de salud y anima. Se hornea donde crecen manzanos"
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Se come: devuelve 50 de salud. Tras un pastel, el gusano carga más"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь, если тебя облили зельем, — и чары рассеются: снова станешь котиком"
+msgstr "Cómela si te salpicaron con una poción y volverás a ser un gatito"
 
 #: scripts/core/item_notes.gd
 msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
@@ -8791,6 +8868,10 @@ msgid "свари в котле по секретному рецепту это�
 msgstr "prepárala en un caldero con la receta secreta de este mundo"
 
 #: scripts/core/item_notes.gd
+msgid "сделай лапками, когда тебя заколдуют склянкой"
+msgstr "hazla con las patas cuando te hechicen con un frasco"
+
+#: scripts/core/item_notes.gd
 #: scripts/world/voyage.gd
 msgid "сделай лапками: %s"
 msgstr "hazlo con la pata: %s"
@@ -8989,18 +9070,6 @@ msgid "Нитки света вшивают в настоящей игре: ма
 msgstr "Los hilos de luz se cosen en una partida de verdad: el taller no toca tu parche."
 
 #: scripts/core/light_threads.gd
-msgid "Нитки света: {n} из {all} — {names}."
-msgstr "Hilos de luz: {n} de {all} — {names}."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: все восемь — рисунок светится целиком и переливается."
-msgstr "Hilos de luz: los ocho; todo el dibujo brilla y destella."
-
-#: scripts/core/light_threads.gd
-msgid "Нитки света: пока нет. Вырасти цветок света — лепестки зажгут рисунок."
-msgstr "Hilos de luz: ninguno aún. Haz crecer una flor de luz: sus pétalos encenderán tu dibujo."
-
-#: scripts/core/light_threads.gd
 msgid "Ниток света: {n} из {all}."
 msgstr "Hilos de luz: {n} de {all}."
 
@@ -9141,20 +9210,20 @@ msgid "раз в день встаёт на лапы после удара, ко
 msgstr "una vez al día se levanta tras un golpe que lo habría derribado"
 
 #: scripts/core/phone_calls.gd
-msgid "Зов хозяйства"
-msgstr "Avisos de la granja"
-
-#: scripts/core/phone_calls.gd
-msgid "Когда твоё дело ждёт тебя"
-msgstr "Cuando una tarea que empezaste te está esperando"
-
-#: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда %s вернётся из рейсов?"
 msgstr "¿Te avisamos cuando %s vuelva de los viajes?"
 
 #: scripts/core/phone_calls.gd
 msgid "Позвать тебя, когда раскроется следующий цветок света?"
 msgstr "¿Te avisamos cuando se abra la próxima flor de luz?"
+
+#: scripts/core/phone_switch.gd
+msgid "Зов хозяйства"
+msgstr "Avisos de la granja"
+
+#: scripts/core/phone_switch.gd
+msgid "Когда твоё дело ждёт тебя"
+msgstr "Cuando una tarea que empezaste te está esperando"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -9180,11 +9249,6 @@ msgstr "Una tierra nueva en el libro de recetas: {name}. Reunidas: {n} de {all}.
 msgid "КНИГА РЕЦЕПТОВ: %d ИЗ %d"
 msgstr "LIBRO DE RECETAS: %d DE %d"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "%s_день_%d"
-msgstr "%s_día_%d"
-
 #: scripts/core/save.gd
 msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
 msgstr "En la ciudad se construyó un teleférico: la góndola pasa sobre los tejados desde la plaza del gatocóptero."
@@ -9198,14 +9262,6 @@ msgid "Город котиков вырос: кварталы стоят у са
 msgstr "La Ciudad Gatuna creció: sus barrios ya están junto a la plataforma del gatocóptero, y el reloj del ayuntamiento hace tictac."
 
 #: scripts/core/save.gd
-msgid "Мир друга"
-msgstr "Mundo de un amigo"
-
-#: scripts/core/save.gd
-msgid "Прежний мир"
-msgstr "Mundo anterior"
-
-#: scripts/core/save.gd
 msgid "Эта копия доступна только в одиночной игре."
 msgstr "Esta copia solo está disponible en modo individual."
 
@@ -9214,16 +9270,8 @@ msgid "в главе кампании сохранений нет — её мо�
 msgstr "un capítulo de la campaña no tiene partidas guardadas: puedes empezarlo de nuevo"
 
 #: scripts/core/save.gd
-msgid "в названии нужны буквы или цифры"
-msgstr "el nombre necesita letras o números"
-
-#: scripts/core/save.gd
 msgid "в сети загрузка — из меню при создании игры"
 msgstr "en red, se carga desde el menú al crear una partida"
-
-#: scripts/core/save.gd
-msgid "введи название"
-msgstr "escribe un nombre"
 
 #: scripts/core/save.gd
 msgid "версия файла %d, игра знает до %d"
@@ -9237,23 +9285,6 @@ msgstr "la partida terminó"
 msgid "котик отдыхает"
 msgstr "tu gatito está descansando"
 
-#. имя файла мира для друга — без пробелов, слова через подчёркивание
-#: scripts/core/save.gd
-msgid "мир_%d_день_%d"
-msgstr "mundo_%d_día_%d"
-
-#: scripts/core/save.gd
-msgid "не открыть %s: %s"
-msgstr "no se puede abrir %s: %s"
-
-#: scripts/core/save.gd
-msgid "не переименовать %s"
-msgstr "no se puede renombrar %s"
-
-#: scripts/core/save.gd
-msgid "нет доступа к user://"
-msgstr "no hay acceso a user://"
-
 #: scripts/core/save.gd
 msgid "нет игрока"
 msgstr "no hay jugador"
@@ -9263,10 +9294,12 @@ msgid "путевой журнал автоматически сохраняет
 msgstr "el diario de vuelo guarda solo cada etapa del vuelo"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сетка мира в файле повреждена"
 msgstr "la cuadrícula del mundo en el archivo está dañada"
 
 #: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "сохранения нет"
 msgstr "no hay partida guardada"
 
@@ -9275,30 +9308,68 @@ msgid "сохраняет хост"
 msgstr "guarda el anfitrión"
 
 #: scripts/core/save.gd
-msgid "файл из более новой версии игры — обнови игру"
-msgstr "el archivo es de una versión más nueva del juego: actualiza el juego"
-
-#: scripts/core/save.gd
 msgid "файл мира в сохранении: %s"
 msgstr "archivo del mundo en la partida guardada: %s"
 
-#: scripts/core/save.gd
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "%s_день_%d"
+msgstr "%s_día_%d"
+
+#: scripts/core/save_files.gd
+msgid "Мир друга"
+msgstr "Mundo de un amigo"
+
+#: scripts/core/save_files.gd
+msgid "Прежний мир"
+msgstr "Mundo anterior"
+
+#: scripts/core/save_files.gd
+msgid "в названии нужны буквы или цифры"
+msgstr "el nombre necesita letras o números"
+
+#: scripts/core/save_files.gd
+msgid "введи название"
+msgstr "escribe un nombre"
+
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save_files.gd
+msgid "мир_%d_день_%d"
+msgstr "mundo_%d_día_%d"
+
+#: scripts/core/save_files.gd
+msgid "не открыть %s: %s"
+msgstr "no se puede abrir %s: %s"
+
+#: scripts/core/save_files.gd
+msgid "не переименовать %s"
+msgstr "no se puede renombrar %s"
+
+#: scripts/core/save_files.gd
+msgid "нет доступа к user://"
+msgstr "no hay acceso a user://"
+
+#: scripts/core/save_files.gd
+msgid "файл из более новой версии игры — обнови игру"
+msgstr "el archivo es de una versión más nueva del juego: actualiza el juego"
+
+#: scripts/core/save_files.gd
 msgid "файл новее игры (версия %d)"
 msgstr "el archivo es más nuevo que el juego (versión %d)"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл повреждён"
 msgstr "el archivo está dañado"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "файл слишком большой"
 msgstr "el archivo es demasiado grande"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл мира"
 msgstr "esto no es un archivo de mundo"
 
-#: scripts/core/save.gd
+#: scripts/core/save_files.gd
 msgid "это не файл сохранения"
 msgstr "esto no es un archivo de partida guardada"
 
@@ -9306,6 +9377,161 @@ msgstr "esto no es un archivo de partida guardada"
 #: scripts/ui/main_menu.gd
 msgid "записи нет"
 msgstr "no hay registro"
+
+#. приписка двойника — тени, которая повторяет котика; {тот_р} — кличка этого котика. О себе двойник говорит без рода
+#: scripts/core/seven_letters.gd
+msgid "P.S. Это уже я, двойник. Карандаш {тот_р} у меня! А имени у меня нет. Придумаешь?"
+msgstr "P.D. Ahora soy yo, el doble. ¡Tengo el lápiz de {тот_р}! Pero no tengo nombre. ¿Me inventas uno?"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "А потом {вспомнил|вспомнила}: так учатся котята! Там, внутри, спит котёнок. Во сне он играет с нами. Тени — это его сны."
+msgstr "Y me acordé: ¡así aprenden los mininos! Ahí dentro duerme uno. En sueños juega con nosotros. Las sombras son sus sueños."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Ветра нет, а гора подо мной — вверх-вниз, вверх-вниз. Тихонько, как бок у спящего котика. Мурра дышит!"
+msgstr "No hay viento, pero la montaña sube y baja, sube y baja. Despacito, como la barriga de un gato dormido. ¡Murra respira!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Вчера на чай зашла тень. Взяла чашку точь-в-точь как я и даже подула. Чай — мимо, а ей всё равно понравилось."
+msgstr "Ayer una sombra vino a tomar el té. Tomó la taza igualito que yo y hasta sopló. Lo derramó todo, pero le encantó."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Жарко, как под одеялом! Все говорят: Ядро сломалось. Я {спустился|спустилась} и {проверил|проверила}. Целое, ни одной трещинки."
+msgstr "¡Hace calor, como bajo una manta! Todos dicen que el Núcleo se rompió. Bajé y lo revisé: está entero, ni una grieta."
+
+#. после посадки в новом краю: {роль} {имя} — котик Первой семёрки, род — {~he|she}. Одна строка ленты: не длиннее 56 знаков вместе с кличкой
+#: scripts/core/seven_letters.gd
+msgid "Здесь побывал{~|а} {роль} {имя} и оставил{~|а} тебе письмо!"
+msgstr "¡Aquí estuvo {~el|la} {роль} {имя} y te dejó una carta!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Котёнок приходит, когда его зовут по имени. А имени ему никто не дал. Чей он? Ответ откопал{~|а} {имя} в Костяном краю."
+msgstr "Un minino viene si lo llaman por su nombre. Pero nadie le dio uno. ¿De quién es? {имя} halló la respuesta en la Tierra de Huesos."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Кричу: «Ты кто?» Молчит. Наверное, сам не знает. Спросим {имя_в}: {~он вырастил|она вырастила} шестерых котят. Лети в Ёлочный лес!"
+msgstr "Grito: «¿Quién eres?». Silencio. Quizás ni lo sabe. Preguntemos a {имя_в}: crió a seis gatitos. ¡Vuela al Bosque de abetos!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Кто там — пока не знаю. Но он нас слышит! Дальше ищет {роль} {имя}: {~он|она} в Грибном лесу, лечит всех чаем."
+msgstr "Aún no sé quién es, ¡pero nos oye! Ahora busca {~el|la} {роль} {имя}: está en el Bosque de setas y cura a todos con té."
+
+#. подпись под письмом: {автор_позывной} — позывной котика, звоночек на ошейнике; кавычки — как в языке
+#: scripts/core/seven_letters.gd
+msgid "Мой звоночек — «{автор_позывной}». Позовёшь — отзовусь!"
+msgstr "Mi campanilla es «{автор_позывной}». ¡Llámame y respondo!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Мур из Снега! Слышишь стук из-под земли: две короткие, одна длинная? Мы разлетелись искать, кто это, — по котику на край."
+msgstr "¡Mrr desde Nieve! ¿Oyes golpes bajo la tierra: dos cortos y uno largo? Volamos a averiguar quién es: un gatito en cada tierra."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Мы звали его по-всякому, он молчит. Новому миру имя даёт тот, кто сам его строит. Это ты! Ждём тебя на краю карты."
+msgstr "Probamos mil nombres y no contesta. A un mundo nuevo le pone nombre quien lo construye. ¡Tú! Te esperamos al borde del mapa."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Наконец я {понял|поняла}: гость ищет дверь со своим именем. Табличку я {сделал|сделала}, а написать на ней нечего. Имени-то я не знаю!"
+msgstr "Por fin lo entendí: un invitado busca la puerta con su nombre. Hice el letrero, pero ¿qué escribo? ¡No sé cómo se llama!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Она такая большая, что мы живём у неё на спине. Спит клубком, а в серединке спит её котёнок — новый мир. Он и стучит."
+msgstr "Es tan grande que vivimos en su lomo. Duerme hecha un ovillo, y en medio duerme su minino: un mundo nuevo. Es él quien golpea."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "От этого у меня травы нет. {Роль} {имя} думает, что тому, кто стучит, нужен дом. И строит его в Городе котиков."
+msgstr "Para eso no tengo hierbas. {Роль} {имя} cree que quien golpea necesita una casa. Y la construye en la Ciudad Gatuna."
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Ёлочного леса"
+msgstr "Carta desde el Bosque de abetos"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Адского края"
+msgstr "Carta desde la Tierra de Lava"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Города котиков"
+msgstr "Carta desde la Ciudad Gatuna"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Грибного леса"
+msgstr "Carta desde el Bosque de setas"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Костяного края"
+msgstr "Carta desde la Tierra de Huesos"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Снега"
+msgstr "Carta desde Nieve"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо с Гор"
+msgstr "Carta desde las Montañas"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Послушать бы её снизу, у самого Ядра. Лучше всех слышит {имя}, наш {роль}. Ищи {~его|её} в Адском краю."
+msgstr "Hay que escucharla desde abajo, junto al Núcleo. Quien mejor oye es {имя}, {~nuestro|nuestra} {роль}. Búscal{~o|a} en la Tierra de Lava."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Снизу не разглядеть — посмотрим сверху. {Роль} {имя} уже в Горах, на самой высокой вершине. Лети к {~нему|ней}!"
+msgstr "Desde abajo no se ve: miremos desde arriba. {Роль} {имя} ya está en las Montañas, en la cima más alta. ¡Vuela con {~él|ella}!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Спрашиваю: «Как тебя зовут?» А она: «Как тебя зовут?» Повторяет! Выходит, своего имени у теней нет. Обидно за них."
+msgstr "Le pregunto: «¿Cómo te llamas?». Y ella: «¿Cómo te llamas?». ¡Solo repite! Las sombras no tienen nombre propio. Pobrecitas."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Тогда я {приложил|приложила} к нему ухо. Это не поломка! Там внутри кто-то живой. Стучит и ждёт: «Я здесь, отзовись!»"
+msgstr "Entonces le pegué la oreja. ¡No está roto! Ahí dentro hay alguien vivo. Golpea y espera: «¡Estoy aquí, respóndeme!»."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Тут тень ходит за мной хвостиком. Я зеваю — она зевает, я чешу ухо — она чешет. Сначала я {думал|думала}, что дразнится."
+msgstr "Aquí una sombra me sigue a todas partes. Bostezo — bosteza, me rasco la oreja — se la rasca. Creí que se burlaba."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я {думал|думала}, больше мурозавра никого нет. Копаю глубже — а там тёплое, мягкое и мурлычет. Это бок! Мурра — кошка!"
+msgstr "Creía que no había nadie más grande que el murosaurio. Cavo más: tibio, blandito y ronronea. ¡Es una barriga! ¡Murra es una gata!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я {поставил|поставила} маяк и мигаю в ответ. Сегодня мне ответили! Только не с неба, а из-под снега: тук, тук, ту-у-ук."
+msgstr "Puse un faro y contesto con destellos. ¡Hoy me respondieron! Pero no desde el cielo, sino bajo la nieve: toc, toc, to-o-oc."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я {построил|построила} домик тому, кто стучит. Не пришёл! {Построил|Построила} второй, третий… Так и вышел целый Город котиков."
+msgstr "Le hice una casita a quien golpea. ¡No vino! Hice otra, y otra más… Y así salió toda la Ciudad Gatuna."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я выше облаков! Отсюда видно всю Мурру. Она круглая и мохнатая от лесов, будто кто-то огромный свернулся клубком."
+msgstr "¡Estoy sobre las nubes! Se ve toda Murra. Es redonda y peluda de bosques, como si alguien enorme se hubiera hecho un ovillo."
 
 #: scripts/core/shine_threads.gd
 msgid "{name} нитка твоя! {colors} блестят."
@@ -10140,6 +10366,15 @@ msgstr "Minino"
 msgid "мяу!"
 msgstr "¡miau!"
 
+#: scripts/entities/mix_sneeze.gd
+msgid "АПЧХИ!"
+msgstr "¡ACHÍS!"
+
+#: scripts/entities/mix_sneeze.gd
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Mecha apagada."
+
 #: scripts/entities/mountain_goats.gd
 msgid "Мее-у!"
 msgstr "¡Mee-au!"
@@ -10163,6 +10398,82 @@ msgstr "Gatito ninja liberado: «¡Miau, gracias!». La cesta y el carrito ya es
 #: scripts/entities/ninja_cat.gd
 msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
 msgstr "¡El hechizo se agrietó! Un golpe más y el gatito ninja será libre."
+
+#: scripts/entities/npc_spell.gd
+msgid "Будь здоров!"
+msgstr "¡Salud!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Вот это рык!"
+msgstr "¡Eso sí que es un rugido!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Всё смешалось: я {form}!"
+msgstr "Todo se mezcló: ¡soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мама! А, это ты…"
+msgstr "¡Mamá! Ah, eres tú…"
+
+#: scripts/entities/npc_spell.gd
+msgid "Мяу?! Я {form}! Вот это да!"
+msgstr "¿Miau? ¡Soy {form}! ¡Hala!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Не простудись!"
+msgstr "¡No te resfríes!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ого! Я теперь {form}!"
+msgstr "¡Guau! ¡Ahora soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Тут тирекс!"
+msgstr "¡Ay! ¡Aquí hay un tirex!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой! Я теперь {form}!"
+msgstr "¡Ay! ¡Ahora soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, какой чих!"
+msgstr "¡Vaya estornudo!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ой, не могу! Глядите: {form}!"
+msgstr "¡Ay, qué risa! ¡Mirad: {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Давай рычать вместе!"
+msgstr "¡GRRR! ¡Rujamos juntos!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Не бойся, я {form}!"
+msgstr "¡GRRR! No temas, ¡soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Ой, простите… Я {form}!"
+msgstr "¡GRRR! Uy, perdón… ¡Soy {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "РРРЫ! Я тоже тирекс!"
+msgstr "¡GRRR! ¡Yo también soy un tirex!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Уже всё? А мне понравилось!"
+msgstr "¿Ya está? ¡Me gustaba!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Фух, я снова котик!"
+msgstr "¡Uf, vuelvo a ser un gatito!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Ха-ха! Сосед — {form}!"
+msgstr "¡Ja, ja! ¡Mi vecino es {form}!"
+
+#: scripts/entities/npc_spell.gd
+msgid "Щекотно! Смотри, я {form}!"
+msgstr "¡Qué cosquillas! ¡Mira, soy {form}!"
 
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
@@ -10329,6 +10640,10 @@ msgid "%s и линза"
 msgstr "%s y la lente"
 
 #: scripts/entities/player.gd
+msgid "%s и подарок"
+msgstr "%s y un regalo"
+
+#: scripts/entities/player.gd
 msgid "%s не пуст: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»"
 msgstr "%s no está vacío: ábrelo con [E] y saca todo; aparecerá un botón «Recoger» sobre la barra rápida"
 
@@ -10345,20 +10660,20 @@ msgid "%s — подойди к призраку ближе"
 msgstr "%s — acércate más al fantasma"
 
 #: scripts/entities/player.gd
+msgid "%s, чертёж и подарок"
+msgstr "%s, un plano y un regalo"
+
+#: scripts/entities/player.gd
 msgid "%s: %s прочитан — %s."
 msgstr "%s: %s leído — %s."
 
 #: scripts/entities/player.gd
-msgid "%s: глава журнала и подарок."
-msgstr "%s: un capítulo del diario y un regalo."
-
-#: scripts/entities/player.gd
-msgid "%s: глава журнала, чертёж и подарок."
-msgstr "%s: un capítulo del diario, un plano y un regalo."
-
-#: scripts/entities/player.gd
 msgid "+%d здоровья"
 msgstr "+%d de salud"
+
+#: scripts/entities/player.gd
+msgid "{planted} Росток взял твою ДНК — {colors}."
+msgstr "{planted} El brote tomó tu ADN: {colors}."
 
 #: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
@@ -10498,6 +10813,10 @@ msgid "Занято"
 msgstr "Ocupado"
 
 #: scripts/entities/player.gd
+msgid "Записка: «%s»"
+msgstr "Nota: «%s»"
+
+#: scripts/entities/player.gd
 msgid "Запуск считает хост"
 msgstr "El lanzamiento lo cuenta el anfitrión"
 
@@ -10516,6 +10835,10 @@ msgstr "La carga está puesta: E prende la mecha; luego aléjate."
 #: scripts/entities/player.gd
 msgid "Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги."
 msgstr "La carga está puesta: acércate a ella — E prende la mecha; luego aléjate."
+
+#: scripts/entities/player.gd
+msgid "Здесь зелья не смешать: выберись на простор."
+msgstr "Aquí no se mezclan las pociones: sal a un lugar amplio."
 
 #: scripts/entities/player.gd
 msgid "Здесь хозяйство соседа по ярмарке."
@@ -10540,6 +10863,10 @@ msgstr "La poción se acabó: vuelves a ser un gatito."
 #: scripts/entities/player.gd
 msgid "Зелье кончилось, но котику тут тесно. Выберись на простор — и снова станешь котиком."
 msgstr "La poción se acabó, pero aquí no cabe un gatito. Sal a un sitio abierto y volverás a ser gatito."
+
+#: scripts/entities/player.gd
+msgid "Зелья смешались — ты {form}! {gift}"
+msgstr "Las pociones se mezclaron: ¡eres {form}! {gift}"
 
 #: scripts/entities/player.gd
 msgid "Канат натянут сам: %s (трос из рюкзака)"
@@ -10736,6 +11063,10 @@ msgid "Ням! %s: %s"
 msgstr "¡Ñam! %s: %s"
 
 #: scripts/entities/player.gd
+msgid "Ням! Чары рассеялись!"
+msgstr "¡Ñam! ¡El hechizo se rompió!"
+
+#: scripts/entities/player.gd
 msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
 msgstr "Bigotes ignífugos: la lava quema la mitad. ¡Pero sal de todos modos!"
 
@@ -10778,6 +11109,10 @@ msgstr "La pluma se apagó: vuelves a ser un gatito."
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик. Пёрышко опустит мягко."
 msgstr "La pluma se apagó: vuelves a ser un gatito. Te bajará con suavidad."
+
+#: scripts/entities/player.gd
+msgid "Перо с зельем не смешать: сначала стань котиком."
+msgstr "La pluma no se mezcla con una poción: primero vuelve a ser un gatito."
 
 #: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — и ни царапинки!"
@@ -10826,6 +11161,18 @@ msgstr "¡Volando! Arriba y abajo: W y S. Doble salto: de vuelta al suelo."
 #: scripts/entities/player.gd
 msgid "Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю."
 msgstr "¡Volando! Arriba y abajo: con el joystick. «volar» otra vez: de vuelta al suelo."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю вместо деревьев грибы — вырастет гигантский гриб."
+msgstr "¡Plantado! En esta tierra crecen setas en vez de árboles: será una seta gigante."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут пальмы — вырастет пальма."
+msgstr "¡Plantado! En esta tierra crecen palmeras: será una palmera."
+
+#: scripts/entities/player.gd
+msgid "Посажено! В этом краю растут ёлочки — вырастет ёлочка."
+msgstr "¡Plantado! En esta tierra crecen abetitos: será un abetito."
 
 #: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
@@ -10914,12 +11261,16 @@ msgid "Решётку ставят на вентиляцию."
 msgstr "La rejilla se pone sobre un respiradero."
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "¡Broma de {nick}: una salpicadura de poción y eres {form} durante {s} segundos!"
+msgid "Розыгрыш от {nick}: брызги зелья — и ты {form}!"
+msgstr "¡Broma de {nick}: una salpicadura de poción y eres {form}!"
 
 #: scripts/entities/player.gd
-msgid "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"
-msgstr "¡Broma: una salpicadura de poción y eres {form} durante {s} segundos!"
+msgid "Розыгрыш от {nick}: зелья смешались — ты {form}! {gift}"
+msgstr "¡Broma de {nick}: las pociones se mezclaron y eres {form}! {gift}"
+
+#: scripts/entities/player.gd
+msgid "Розыгрыш: брызги зелья — и ты {form}!"
+msgstr "¡Broma: una salpicadura de poción y eres {form}!"
 
 #: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
@@ -10970,8 +11321,8 @@ msgid "Склянку наполняют водой: наведи на воду.
 msgstr "El frasco se llena de agua: apunta al agua."
 
 #: scripts/entities/player.gd
-msgid "Сначала пусть кончится зелье: два превращения разом не бывает."
-msgstr "Primero deja que se acabe la poción: no puedes transformarte dos veces a la vez."
+msgid "Сначала выберись из лавы: котику в ней горячо!"
+msgstr "Primero sal de la lava: ¡quema a los gatitos!"
 
 #: scripts/entities/player.gd
 msgid "Сноуборд крутит сальто! "
@@ -11098,6 +11449,10 @@ msgid "Чертёж: %s"
 msgstr "Plano: %s"
 
 #: scripts/entities/player.gd
+msgid "Чтобы расколдоваться, сделай в рюкзаке «Расколдунчик» и съешь. Нужно: {what} ×{n}. Само пройдёт через {s} с"
+msgstr "Para romper el hechizo, haz en la mochila una «Galleta antihechizo» y cómela. Necesitas: {what} ×{n}. Se pasa solo en {s} s"
+
+#: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
 msgid "Чужой сундук. Метку базы ставит только хозяин."
 msgstr "No es tu cofre. Solo su dueño pone la marca de la base."
@@ -11117,6 +11472,10 @@ msgstr "¡Élitros! En pleno salto, pulsa Espacio otra vez para volar. W — arr
 #: scripts/entities/player.gd
 msgid "Элитры! В прыжке нажми прыжок ещё раз — полетишь"
 msgstr "¡Élitros! En pleno salto, pulsa saltar otra vez para volar"
+
+#: scripts/entities/player.gd
+msgid "Это зелье на тебе уже есть. Возьми другое — смешаются!"
+msgstr "Ya llevas esta poción. Toma otra: ¡se mezclarán!"
 
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — вырастить можно только свою"
@@ -11175,12 +11534,8 @@ msgid "бесплатно: это мастерская"
 msgstr "gratis: esto es el taller"
 
 #: scripts/entities/player.gd
-msgid "глава журнала и подарок"
-msgstr "un capítulo del diario y un regalo"
-
-#: scripts/entities/player.gd
-msgid "глава журнала, чертёж и подарок"
-msgstr "un capítulo del diario, un plano y un regalo"
+msgid "глава журнала"
+msgstr "un capítulo del diario"
 
 #: scripts/entities/player.gd
 #: scripts/machines/cat_statue.gd
@@ -11196,6 +11551,10 @@ msgstr "otro jugador"
 #: scripts/machines/ski_rental.gd
 msgid "за %s"
 msgstr "por %s"
+
+#: scripts/entities/player.gd
+msgid "записка"
+msgstr "una nota"
 
 #: scripts/entities/player.gd
 #: scripts/machines/pylon.gd
@@ -11224,6 +11583,10 @@ msgid "крот"
 msgstr "un topo"
 
 #: scripts/entities/player.gd
+msgid "кусочек письма"
+msgstr "un trozo de carta"
+
+#: scripts/entities/player.gd
 msgid "мышка"
 msgstr "un ratón"
 
@@ -11234,6 +11597,10 @@ msgstr "una pelota"
 #: scripts/entities/player.gd
 msgid "пингвин"
 msgstr "un pingüino"
+
+#: scripts/entities/player.gd
+msgid "подарок"
+msgstr "un regalo"
 
 #: scripts/entities/player.gd
 #: scripts/ui/hud.gd
@@ -11267,12 +11634,128 @@ msgid "улитка"
 msgstr "un caracol"
 
 #: scripts/entities/player.gd
+msgid "чертёж и подарок"
+msgstr "un plano y un regalo"
+
+#: scripts/entities/player.gd
 msgid "ящерица"
 msgstr "una lagartija"
 
 #: scripts/entities/player.gd
 msgid "−%d усталости"
 msgstr "−%d de cansancio"
+
+#: scripts/entities/potion_mix.gd
+msgid "Видишь шишки и грибы издалека."
+msgstr "Ves piñas y setas desde lejos."
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт, а чих поджигает фитили!"
+msgstr "La lava no te quema, ¡y tu estornudo enciende mechas!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Лава тебя не жжёт."
+msgstr "La lava no te quema."
+
+#: scripts/entities/potion_mix.gd
+msgid "Падаешь мягко."
+msgstr "Caes con suavidad."
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается, а чих морозит воду!"
+msgstr "Bajo el agua no se te acaba el aire, ¡y tu estornudo congela el agua!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Под водой воздух не кончается."
+msgstr "Bajo el agua no se te acaba el aire."
+
+#: scripts/entities/potion_mix.gd
+msgid "Прыгаешь выше."
+msgstr "Saltas más alto."
+
+#: scripts/entities/potion_mix.gd
+msgid "Тени тебя не замечают."
+msgstr "Las sombras no te ven."
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь кости, а от рыка тени бегут!"
+msgstr "¡Hueles los huesos y las sombras huyen de tu rugido!"
+
+#: scripts/entities/potion_mix.gd
+msgid "Чуешь руду сквозь камень."
+msgstr "Hueles la mena a través de la piedra."
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "белка"
+msgstr "ardilla"
+
+#: scripts/entities/potion_mix.gd
+msgid "белко"
+msgstr "ardilla-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "крот"
+msgstr "topo"
+
+#: scripts/entities/potion_mix.gd
+msgid "крото"
+msgstr "topo-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мышка"
+msgstr "ratón"
+
+#: scripts/entities/potion_mix.gd
+msgid "мышко"
+msgstr "ratón-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "мячик"
+msgstr "pelota"
+
+#: scripts/entities/potion_mix.gd
+msgid "мячико"
+msgstr "pelota-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "пингвин"
+msgstr "pingüino"
+
+#: scripts/entities/potion_mix.gd
+msgid "пингвино"
+msgstr "pingüino-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "саламандра"
+msgstr "salamandra"
+
+#: scripts/entities/potion_mix.gd
+msgid "саламандро"
+msgstr "salamandra-"
+
+#: scripts/entities/potion_mix.gd
+msgid "тирекс"
+msgstr "tirex-"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "тирекс"
+msgstr "tirex"
+
+#: scripts/entities/potion_mix.gd
+msgctxt "смесь"
+msgid "улитка"
+msgstr "caracol"
+
+#: scripts/entities/potion_mix.gd
+msgid "улитко"
+msgstr "caracol-"
 
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — выйти из котолёта"
@@ -11372,6 +11855,10 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "vez"
 msgstr[1] "veces"
+
+#: scripts/entities/trex_roar.gd
+msgid "РРРЫ!"
+msgstr "¡GRRR!"
 
 #: scripts/entities/water_life.gd
 msgid "Рачок пойман! %s"
@@ -12383,10 +12870,6 @@ msgstr "La mecha arde: %d s · [E] — apagar"
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит: сначала потуши его — E."
 msgstr "La mecha está ardiendo: apágala primero con E."
-
-#: scripts/machines/dynamite.gd
-msgid "Фитиль потушен."
-msgstr "Mecha apagada."
 
 #: scripts/machines/dynamite.gd
 msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
@@ -14015,6 +14498,10 @@ msgid "Мастеру не хватает: %s"
 msgstr "Al artesano le falta: %s"
 
 #: scripts/machines/work_bench.gd
+msgid "На рассвете придёт котик — он останется мастером."
+msgstr "Al amanecer vendrá un gatito: se quedará como artesano."
+
+#: scripts/machines/work_bench.gd
 msgid "Ночью расколдуй котика-ниндзя — он останется мастером."
 msgstr "Libera un gatito ninja de noche: se quedará como artesano."
 
@@ -14203,6 +14690,11 @@ msgid "тележка"
 msgstr "carrito"
 
 #: scripts/machines/work_guard.gd
+#: scripts/machines/workplace.gd
+msgid "%s ждёт работника"
+msgstr "%s espera un trabajador"
+
+#: scripts/machines/work_guard.gd
 msgid "%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d."
 msgstr "%s vigila: toca la campana cada %d segundos; las sombras a menos de %d casillas huyen. Ahuyentadas esta noche: %d."
 
@@ -14213,6 +14705,10 @@ msgstr "[E] — %s vigila, ahuyentó %d"
 #: scripts/machines/work_guard.gd
 msgid "Пост ждёт котика-ниндзя"
 msgstr "El puesto de guardia espera un gatito ninja"
+
+#: scripts/machines/work_guard.gd
+msgid "Пост сторожа: место свободно. На рассвете придёт котик — он будет ходить тут с фонарём."
+msgstr "Puesto de guardia: sitio libre. Al amanecer vendrá un gatito: paseará aquí con un farol."
 
 #: scripts/machines/work_guard.gd
 msgid "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."
@@ -14367,6 +14863,10 @@ msgid "Удочка занята: рыбачит другой котик."
 msgstr "La caña está ocupada: está pescando otro gatito."
 
 #: scripts/machines/work_rod.gd
+msgid "Удочка: рыбачь своими лапами (E) или подожди: на рассвете придёт котик, останется рыбаком и будет носить рыбки в копилку.%s"
+msgstr "Caña de pescar: pesca tú (E) o espera: al amanecer vendrá un gatito, se quedará como pescador y llevará los peces a la alcancía.%s"
+
+#: scripts/machines/work_rod.gd
 msgid "Удочка: рыбачь своими лапами (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
 msgstr "Caña de pescar: pesca tú (E) o libera un gatito ninja de noche; se quedará como pescador y llevará los peces a la alcancía.%s"
 
@@ -14494,10 +14994,6 @@ msgid "%s ждёт котика-ниндзя"
 msgstr "%s espera un gatito ninja"
 
 #: scripts/machines/workplace.gd
-msgid "%s ждёт работника"
-msgstr "%s espera un trabajador"
-
-#: scripts/machines/workplace.gd
 msgid "%s ждёт рыбку за смену: %s."
 msgstr "%s espera su pez del día: %s."
 
@@ -14548,6 +15044,10 @@ msgstr "%s se fue: %s está fuera de las zonas de las alcancías. Ahora %s."
 #: scripts/machines/workplace.gd
 msgid "%s. За смену: %d."
 msgstr "%s. Hoy: %d."
+
+#: scripts/machines/workplace.gd
+msgid "%s: место свободно. На рассвете придёт котик и останется работать.%s"
+msgstr "%s: sitio libre. Al amanecer vendrá un gatito y se quedará a trabajar.%s"
 
 #: scripts/machines/workplace.gd
 msgid "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s"
@@ -17046,20 +17546,20 @@ msgstr "Algunas construcciones y ajustes no se incluyen."
 msgid "Эту работу по коду отправить нельзя. Измени её и попробуй ещё раз."
 msgstr "Este trabajo no se puede compartir con código. Cámbialo e inténtalo otra vez."
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
 msgstr "Sin efectos glitch en pantalla; las sombras no parpadean"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 msgid "Меньше глитча и мерцания: %s"
 msgstr "Menos glitch y parpadeo: %s"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "да"
 msgstr "sí"
 
-#: scripts/ui/glitch_fx.gd
+#: scripts/ui/glitch_calm.gd
 #: scripts/ui/main_menu.gd
 msgid "нет"
 msgstr "no"
@@ -17558,6 +18058,10 @@ msgid "Вернуться в редактор карты [C]"
 msgstr "Volver al editor de mapas [C]"
 
 #: scripts/ui/hud.gd
+msgid "Возьми «Расколдунчик» в лапу и съешь! · {s} с"
+msgstr "¡Sostén la «Galleta antihechizo» y cómela! · {s} s"
+
+#: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Hora del día [T]: avanza sola → mañana → día → noche"
 
@@ -17978,6 +18482,10 @@ msgid "Открой рюкзак (Tab)"
 msgstr "Abre la mochila (Tab)"
 
 #: scripts/ui/hud.gd
+msgid "Открой рюкзак и сделай «Расколдунчик»! · {s} с"
+msgstr "¡Abre la mochila y haz una «Galleta antihechizo»! · {s} s"
+
+#: scripts/ui/hud.gd
 msgid "Отсчёт идёт"
 msgstr "La cuenta atrás está en marcha"
 
@@ -18038,8 +18546,8 @@ msgid "ПКМ — бросить мячик"
 msgstr "Clic derecho — lanzar la pelota"
 
 #: scripts/ui/hud.gd
-msgid "ПКМ — бросить склянку: облить друга зельем"
-msgstr "Clic derecho — lanzar el frasco: salpica a un amigo con la poción"
+msgid "ПКМ — бросить склянку: облить друга или жителя"
+msgstr "Clic derecho — lanzar el frasco: salpica a un amigo o habitante"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
@@ -18104,6 +18612,10 @@ msgstr "Clic derecho — poner según el plano: %s"
 #: scripts/ui/hud.gd
 msgid "ПКМ — съесть"
 msgstr "Clic derecho — comer"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — съесть «Расколдунчик» и стать котиком"
+msgstr "Clic derecho — comer la «Galleta antihechizo» y volver a ser gatito"
 
 #: scripts/ui/hud.gd
 msgid "ПЛЮХ"
@@ -18213,6 +18725,14 @@ msgstr "Lee un terminal"
 #: scripts/ui/hud.gd
 msgid "Прыжок в воздухе — элитры"
 msgstr "Salto en el aire: élitros"
+
+#: scripts/ui/hud.gd
+msgid "РЫК"
+msgstr "RUGIDO"
+
+#: scripts/ui/hud.gd
+msgid "РЫК [Q]"
+msgstr "RUGIDO [Q]"
 
 #: scripts/ui/hud.gd
 msgid "Рано запускать"
@@ -18407,8 +18927,8 @@ msgid "Тапни — бросить мячик"
 msgstr "Toca — lanzar la pelota"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку · облить друга зельем"
-msgstr "Toca — lanzar el frasco · salpica a un amigo con la poción"
+msgid "Тапни — бросить склянку · облить друга или жителя"
+msgstr "Toca — lanzar el frasco · salpica a un amigo o habitante"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
@@ -18455,6 +18975,10 @@ msgid "Тапни — съесть"
 msgstr "Toca — comer"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — съесть «Расколдунчик»"
+msgstr "Toca — comer la «Galleta antihechizo»"
+
+#: scripts/ui/hud.gd
 msgid "Тень рядом! ЛКМ по ней — бить лапой"
 msgstr "¡Una sombra cerca! Clic en ella: dale un zarpazo"
 
@@ -18465,6 +18989,10 @@ msgstr "Cable: [E] en un poste — tenderlo hasta el poste más cercano"
 #: scripts/ui/hud.gd
 msgid "Трос: [E] у опоры — натянуть канат"
 msgstr "Cable: [E] junto a un poste — tender el cable"
+
+#: scripts/ui/hud.gd
+msgid "Ты {form}! Ещё {s} с"
+msgstr "¡Eres {form}! Quedan {s} s"
 
 #: scripts/ui/hud.gd
 msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
@@ -18531,12 +19059,24 @@ msgid "Цветов найдено: %d из 7"
 msgstr "Colores encontrados: %d de 7"
 
 #: scripts/ui/hud.gd
+msgid "ЧИХ"
+msgstr "ACHÍS"
+
+#: scripts/ui/hud.gd
+msgid "ЧИХ [Q]"
+msgstr "ACHÍS [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Червь боится света: возьми фонарь, ПКМ — поставить"
 msgstr "El gusano teme la luz: toma un farol, clic der.: poner"
 
 #: scripts/ui/hud.gd
 msgid "Червь кусается: ЛКМ по нему — бить. Или отойди!"
 msgstr "¡El gusano muerde: clic para pegarle. O aléjate!"
+
+#: scripts/ui/hud.gd
+msgid "Чтобы расколдоваться, накопай: {what} {k}/{n} · {s} с"
+msgstr "Para romper el hechizo, cava: {what} {k}/{n} · {s} s"
 
 #: scripts/ui/hud.gd
 msgid "Шейпер лепит снег: наведи на снежный блок или снег"
@@ -19784,6 +20324,10 @@ msgid "Отложить яблоко"
 msgstr "Reservar una manzana"
 
 #: scripts/ui/journal_panel.gd
+msgid "ПИСЬМА"
+msgstr "CARTAS"
+
+#: scripts/ui/journal_panel.gd
 msgid "Перевернуть вывеску"
 msgstr "Dar la vuelta al letrero"
 
@@ -19924,6 +20468,10 @@ msgid "Это отправляют почтовой ракетой: заказ �
 msgstr "Envíalo con el cohete del correo: el pedido del mundo aparecerá en su tablón."
 
 #: scripts/ui/journal_panel.gd
+msgid "Этот кусочек — в терминале края «%s»."
+msgstr "Este trozo está en un terminal de «%s»."
+
+#: scripts/ui/journal_panel.gd
 msgid "Яблоко отложено. Забери за %d колоска без ремонта."
 msgstr "Tu manzana está guardada. Recógela por %d espigas sin arreglar el cartel."
 
@@ -19934,6 +20482,10 @@ msgstr "Manzana reservada. Trae %d de trigo cuando quieras."
 #: scripts/ui/journal_panel.gd
 msgid "глав %d/%d · записок %d"
 msgstr "capítulos %d/%d · notas %d"
+
+#: scripts/ui/journal_panel.gd
+msgid "глав {chapters}/{all} · писем {letters}/{lands}"
+msgstr "capítulos {chapters}/{all} · cartas {letters}/{lands}"
 
 #: scripts/ui/journal_panel.gd
 #: scripts/ui/server_browser.gd
@@ -20369,6 +20921,10 @@ msgstr "El juego nunca pide nombre real, correo ni teléfono. No tiene anuncios 
 #: scripts/ui/main_menu.gd
 msgid "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера."
 msgstr "El juego envía un aviso cuando tu granja se para sin ti: una vez al día, después del colegio y antes de la noche."
+
+#: scripts/ui/main_menu.gd
+msgid "Игра просыпается…"
+msgstr "El juego se está despertando…"
 
 #: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
@@ -23187,23 +23743,37 @@ msgid "редактор"
 msgstr "editor"
 
 #: scripts/ui/touch_controls.gd
+msgid "рык"
+msgstr "rugido"
+
+#: scripts/ui/touch_controls.gd
 msgid "строить"
 msgstr "construir"
 
 #: scripts/ui/touch_controls.gd
+msgid "съесть"
+msgstr "comer"
+
+#: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "chat"
+
+#: scripts/ui/touch_controls.gd
+msgid "чих"
+msgstr "achís"
 
 #: scripts/ui/world_card.gd
 msgid "Звёздочка на штампе: помощь соседу этого мира"
 msgstr "La estrella del sello: ayudaste al vecino de este mundo"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Включи горелку"
 msgstr "Enciende el quemador"
 
 #: scripts/world/arc_goal.gd
 #: scripts/world/farm_goal.gd
+#: scripts/world/knock.gd
 #: scripts/world/scheme_goal.gd
 msgid "Возьми из сундука"
 msgstr "Saca del cofre"
@@ -23221,10 +23791,12 @@ msgid "Между горелкой и ядром должно быть пуст�
 msgstr "Entre el quemador y el núcleo no debe haber nada"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Накопай уголь"
 msgstr "Cava carbón"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Переставь горелку"
 msgstr "Cambia el quemador de sitio"
 
@@ -23245,6 +23817,7 @@ msgid "Поставь горелку у ядра"
 msgstr "Pon un quemador junto al núcleo"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "Убери блоки перед лучом"
 msgstr "Quita los bloques delante del rayo"
 
@@ -23261,6 +23834,7 @@ msgid "её луч зажигает дуги ядра"
 msgstr "el rayo de un quemador enciende los arcos"
 
 #: scripts/world/arc_goal.gd
+#: scripts/world/knock.gd
 msgid "нажми E у горелки пустой лапой"
 msgstr "pulsa E junto al quemador con la pata vacía"
 
@@ -23271,6 +23845,26 @@ msgstr "hacen falta dos quemadores: el núcleo mezcla sus rayos"
 #: scripts/world/arc_goal.gd
 msgid "рядом с ядром или в один ряд с ним"
 msgstr "al lado del núcleo o en línea con él"
+
+#: scripts/world/beam_colors.gd
+msgid "Белый"
+msgstr "Blanco"
+
+#: scripts/world/beam_colors.gd
+msgid "Голубой"
+msgstr "Celeste"
+
+#: scripts/world/beam_colors.gd
+msgid "Жёлтый"
+msgstr "Amarillo"
+
+#: scripts/world/beam_colors.gd
+msgid "Зелёный"
+msgstr "Verde"
+
+#: scripts/world/beam_colors.gd
+msgid "Пурпурный"
+msgstr "Magenta"
 
 #: scripts/world/beam_goal.gd
 msgid "«Строить» · тап по коллектору"
@@ -23331,26 +23925,6 @@ msgstr "Haz un colector"
 #: scripts/world/beam_goal.gd
 msgid "Убери крышу над коллектором"
 msgstr "Quita el tejado de encima del colector"
-
-#: scripts/world/beams.gd
-msgid "Белый"
-msgstr "Blanco"
-
-#: scripts/world/beams.gd
-msgid "Голубой"
-msgstr "Celeste"
-
-#: scripts/world/beams.gd
-msgid "Жёлтый"
-msgstr "Amarillo"
-
-#: scripts/world/beams.gd
-msgid "Зелёный"
-msgstr "Verde"
-
-#: scripts/world/beams.gd
-msgid "Пурпурный"
-msgstr "Magenta"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -23522,6 +24096,7 @@ msgid "Ёлочный лес"
 msgstr "Bosque de abetos"
 
 #: scripts/world/biomes.gd
+#: scripts/world/volcano.gd
 msgid "Адский край"
 msgstr "Tierra de Lava"
 
@@ -24309,6 +24884,10 @@ msgid "%s · червь"
 msgstr "%s · gusano"
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду — ответь в журнале"
+msgstr "%s te reta a un duelo: responde en el diario"
+
+#: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
 msgstr "%s te reta a un duelo."
 
@@ -24433,8 +25012,28 @@ msgid "Вражда · %s · раунд начнётся на рассвете"
 msgstr "Duelo · %s · la ronda empieza al amanecer"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s: очки %d–%d, победы %d–%d"
+msgstr "Duelo · %s: puntos %d–%d, victorias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда вничью: победы %d–%d"
+msgstr "Duelo empatado: victorias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда выиграна! Победы %d–%d"
+msgstr "¡Ganaste el duelo! Victorias %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Gana dos veces en tres turnos. Cada turno se puntúa por separado. El trueque se cierra durante el duelo. El premio es una bandera."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда началась · %s. Сегодня первый раунд"
+msgstr "El duelo empezó · %s. Hoy es la primera ronda"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда проиграна: победы %d–%d"
+msgstr "Perdiste el duelo: victorias %d–%d"
 
 #: scripts/world/farm_board.gd
 msgid "Вчера: %s"
@@ -24854,6 +25453,10 @@ msgid "Поставь корзину, тележку, удочку или вер
 msgstr "Pon una cesta, un carrito, una caña o una mesa de trabajo y libera un gatito ninja de noche: se quedará a trabajar."
 
 #: scripts/world/farm_board.gd
+msgid "Поставь корзину, тележку, удочку или верстак — на рассвете придёт котик и останется работать."
+msgstr "Pon una cesta, un carrito, una caña o una mesa de trabajo: al amanecer vendrá un gatito y se quedará a trabajar."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь сундук у прилавка. Продажи из лап не считаются."
 msgstr "Pon un cofre junto al puesto. Las ventas de tus patas no cuentan."
 
@@ -25192,6 +25795,10 @@ msgid "ЯРМАРКА"
 msgstr "FERIA"
 
 #: scripts/world/farm_board.gd
+msgid "Ярмарка: место %d из %d · за смену %d очк."
+msgstr "Feria: lugar %d de %d · %d puntos este turno"
+
+#: scripts/world/farm_board.gd
 msgid "без дела %d %%"
 msgstr "inactivo %d %%"
 
@@ -25334,6 +25941,10 @@ msgstr "en marcha: %d"
 #: scripts/world/farm_board.gd
 msgid "корзине нужен работник"
 msgstr "la cesta necesita un trabajador"
+
+#: scripts/world/farm_board.gd
+msgid "котик придёт на рассвете"
+msgstr "un gatito vendrá al amanecer"
 
 #: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
@@ -26250,6 +26861,165 @@ msgstr "El dueño de esa granja no viene desde hace mucho, ahora es de todos. To
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"
 msgstr "una cosa nueva"
+
+#: scripts/world/knock.gd
+msgid "[E] — взять подарок снизу"
+msgstr "[E] — tomar el regalo de abajo"
+
+#: scripts/world/knock.gd
+msgid "[E] — ответить на стук"
+msgstr "[E] — responder a la llamada"
+
+#: scripts/world/knock.gd
+msgid "[E] — позвонить: снизу повторят"
+msgstr "[E] — tocar: abajo lo repiten"
+
+#: scripts/world/knock.gd
+msgid "[E] — стучи ещё, в любом ритме!"
+msgstr "[E] — ¡sigue tocando, a tu ritmo!"
+
+#: scripts/world/knock.gd
+msgid "Бабушка Мурлыка живёт в Мурграде давно и слышала этот стук"
+msgstr "La Abuela Ronrón vive en Murgrad desde hace mucho y ha oído esa llamada"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Бип! Когда я летел один, я стучал так же: вдруг кто-нибудь отзовётся. Ему просто нужен друг."
+msgstr "¡Bip! Cuando volaba solo, yo llamaba igual, por si alguien respondía. Solo necesita un amigo."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир."
+msgstr "En el telescopio hay un hueco vacío, y las estrellas de alrededor esperan. Creo que llama un mundo nuevo."
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
+msgstr "Dos cortos y uno largo: «¡Estoy aquí, respóndeme!» Los Primeros Siete también lo oyeron. Salieron a buscar y aún buscan."
+
+#: scripts/world/knock.gd
+msgid "Днём внизу спят. Позвони вечером — отзовутся!"
+msgstr "De día, abajo duermen. ¡Toca al anochecer y responderán!"
+
+#: scripts/world/knock.gd
+msgid "Загляни под колокольчик"
+msgstr "Mira bajo la campanita"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Клац! Это трубы в кузне остывают, говорю тебе как мастер. Хотя… трубы ведь не мурчат."
+msgstr "¡Clanc! Son los tubos de la forja, que se enfrían; te lo dice un maestro. Aunque… los tubos no ronronean."
+
+#: scripts/world/knock.gd
+msgid "Колокольчик у Большого дерева зазвонил сам: два раза коротко, один длинно. Снизу кто-то стучит!"
+msgstr "La campanita del Gran Árbol sonó sola: dos toques cortos y uno largo. ¡Alguien llama desde abajo!"
+
+#: scripts/world/knock.gd
+msgid "Красный луч — будет красный цветок"
+msgstr "Con rayo rojo, flor roja"
+
+#: scripts/world/knock.gd
+msgid "Кто стучит?"
+msgstr "¿Quién llama?"
+
+#. сколько жителей рассказали, кто, по их мнению, стучит: «Версий собрано: 2 из 6»
+#: scripts/world/knock.gd
+msgid "Кто стучит? Версий собрано: %d из %d."
+msgstr "¿Quién llama? Teorías reunidas: %d de %d."
+
+#: scripts/world/knock.gd
+msgid "Луч горелки растит росток света"
+msgstr "El rayo del quemador hace crecer el brote de luz"
+
+#: scripts/world/knock.gd
+msgid "Луч идёт прямо или наискосок — поставь её в один ряд с ростком"
+msgstr "El rayo va recto o en diagonal: ponlo en línea con el brote"
+
+#: scripts/world/knock.gd
+msgid "Между горелкой и ростком должно быть пусто"
+msgstr "Entre el quemador y el brote no debe haber nada"
+
+#: scripts/world/knock.gd
+msgid "На траву или землю, над ростком — пустая клетка"
+msgstr "En hierba o tierra, con una casilla vacía encima del brote"
+
+#: scripts/world/knock.gd
+msgid "Он тебя услышал! Спроси в Мурграде, кто это: котики давно гадают."
+msgstr "¡Te ha oído! Pregunta en Murgrad quién es: los gatitos llevan mucho tiempo tratando de adivinarlo."
+
+#: scripts/world/knock.gd
+msgid "Ответь на стук"
+msgstr "Responde a la llamada"
+
+#: scripts/world/knock.gd
+msgid "Поверни горелку к ростку"
+msgstr "Gira el quemador hacia el brote"
+
+#: scripts/world/knock.gd
+msgid "Под колокольчиком у Большого дерева что-то светится. Загляни!"
+msgstr "Algo brilla bajo la campanita del Gran Árbol. ¡Ve a ver!"
+
+#: scripts/world/knock.gd
+msgid "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."
+msgstr "Un regalo de abajo: ¡un brote de luz! A alguien de ahí le gustó cómo llamas."
+
+#: scripts/world/knock.gd
+msgid "Позвони в колокольчик под Большим деревом"
+msgstr "Toca la campanita bajo el Gran Árbol"
+
+#: scripts/world/knock.gd
+msgid "Посади росток света"
+msgstr "Planta el brote de luz"
+
+#: scripts/world/knock.gd
+msgid "Поставь горелку у ростка"
+msgstr "Pon el quemador junto al brote"
+
+#: scripts/world/knock.gd
+msgid "Снизу опять стучат: два раза коротко, один длинно. Ответь — позвони в колокольчик у Большого дерева!"
+msgstr "Vuelven a llamar desde abajo: dos cortos y uno largo. ¡Responde: toca la campanita del Gran Árbol!"
+
+#: scripts/world/knock.gd
+msgid "Снизу повторили твой стук, а потом постучали по-своему. Тебя услышали!"
+msgstr "Abajo repitieron tu ritmo y luego llamaron a su manera. ¡Te han oído!"
+
+#: scripts/world/knock.gd
+msgid "Спроси, кто стучит"
+msgstr "Pregunta quién llama"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Там кто-то маленький. По вечерам все мои цветы наклоняются к земле, будто слушают."
+msgstr "Es alguien pequeñito. Al anochecer todas mis flores se inclinan hacia el suelo, como si escucharan."
+
+#: scripts/world/knock.gd
+msgid "Там что-то светится"
+msgstr "Algo brilla ahí"
+
+#: scripts/world/knock.gd
+msgid "Топливо для горелки"
+msgstr "Combustible para el quemador"
+
+#. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
+#: scripts/world/knock.gd
+msgid "Тс-с! Я спускался так глубоко, что усы нагрелись. А стучит ещё глубже. Ровно, как сердце."
+msgstr "¡Chis! Bajé tan hondo que se me calentaron los bigotes. Y llaman aún más abajo. Parejito, como un corazón."
+
+#: scripts/world/knock.gd
+msgid "Тс-с… слушай!"
+msgstr "Chis… ¡escucha!"
+
+#: scripts/world/knock.gd
+msgid "Шесть котиков — шесть ответов. А кто же прав?"
+msgstr "Seis gatitos, seis respuestas. ¿Quién tendrá razón?"
+
+#: scripts/world/knock.gd
+msgid "Щёлкай по горелке правой кнопкой мыши, пока луч не попадёт в росток"
+msgstr "Haz clic derecho en el quemador hasta que el rayo dé en el brote"
+
+#: scripts/world/knock.gd
+msgid "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"
+msgstr "¡No he sido yo, de verdad! Alguien llama desde abajo. ¡Contéstale con la campanita!"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."
@@ -27481,6 +28251,38 @@ msgstr "vecino"
 msgid "старейшина"
 msgstr "anciana"
 
+#: scripts/world/volcano.gd
+msgid "Вулкан ещё не отдохнул после извержения. Попробуй чуть позже."
+msgstr "El volcán aún descansa después de la erupción. Prueba un poco más tarde."
+
+#: scripts/world/volcano.gd
+msgid "Вулкан затих. У горы остыли обсидиан, сера и кристаллы — собирай!"
+msgstr "El volcán se calmó. Junto a la montaña se enfriaron obsidiana, azufre y cristales: ¡recógelos!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан просыпается: гора гудит и дымит. Скоро извержение!"
+msgstr "El volcán despierta: la montaña retumba y echa humo. ¡Pronto habrá una erupción!"
+
+#: scripts/world/volcano.gd
+msgid "Вулкан разбужен! Беги вниз — сейчас рванёт!"
+msgstr "¡El volcán despertó! ¡Corre hacia abajo, va a estallar!"
+
+#: scripts/world/volcano.gd
+msgid "Извержение! Смотри на метки: туда падают огненные камни."
+msgstr "¡Erupción! Mira las marcas: ahí caen las rocas de fuego."
+
+#: scripts/world/volcano.gd
+msgid "Поднимись к вулкану"
+msgstr "Sube al volcán"
+
+#: scripts/world/volcano.gd
+msgid "извержение! подожди внизу, пока гора не затихнет"
+msgstr "¡erupción! espera abajo hasta que la montaña se calme"
+
+#: scripts/world/volcano.gd
+msgid "лава в кратере жжётся — стой на краю"
+msgstr "la lava del cráter quema: quédate en el borde"
+
 #. в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
 #: scripts/world/voyage.gd
 msgid " Сейчас он %s — рейса пока нет."
@@ -28201,6 +29003,14 @@ msgstr "Pisotón"
 #: scripts/world/workers.gd
 msgid "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s"
 msgstr "Ya tienes %d %s: la granja no puede alimentar a más gatitos.%s"
+
+#: scripts/world/workers.gd
+msgid "Утром заглянул котик: «Мур! Ищу работу». В рецептах появились корзина и тележка: поставь — и завтра он останется."
+msgstr "Esta mañana pasó un gatito: «¡Mrr! Busco trabajo». La cesta y el carrito ya están en tus recetas: pon uno y mañana se quedará."
+
+#: scripts/world/workers.gd
+msgid "Утром пришёл котик: «Мур! Помогу?» %s"
+msgstr "Esta mañana vino un gatito: «¡Mrr! ¿Te ayudo?». %s"
 
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/workers.gd

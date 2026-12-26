@@ -1,0 +1,931 @@
+//! Рисунок котика: окрас, раскладка частей и одёжка края
+//! (`_cat_layout`, `_draw_cat` и `_draw_outfit` из scripts/core/avatar.gd).
+//!
+//! Скафандр прежней игры не переносим: его головы игра давно рисует котиком. Вышивка
+//! из ателье и огонёк переклички придут со своими системами.
+
+use crate::{
+    canvas::{Canvas, Rect},
+    catalog::Rgba,
+    hero::{Hero, SPEED},
+    rng::Rng,
+    terrain::{wave, Biome},
+};
+
+/// Низ лапок от середины корпуса.
+const FEET: f32 = 11.;
+
+const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
+const EYE: Rgba = Rgba::opaque(0x141018);
+const PINK: Rgba = Rgba::opaque(0xFFAEC9);
+const BELL: Rgba = Rgba::opaque(0xE3B341);
+const HURT: Rgba = Rgba::rgb(1.0, 0.74, 0.64);
+const HURT_LINE: Rgba = Rgba::rgb(1.0, 0.35, 0.32);
+/// Глаза двойника.
+const DANGER: Rgba = Rgba::opaque(0xF0306A);
+const ANTENNA_TIP: Rgba = Rgba::opaque(0x7AD85A);
+const ANTENNA_OFF: Rgba = Rgba::rgb(0.22, 0.18, 0.20);
+
+const BAG: Rgba = Rgba::opaque(0x8E623E);
+const BAG_FLAP: Rgba = Rgba::opaque(0xB08258);
+const CAPE: Rgba = Rgba::opaque(0x6A4AA8);
+const SCARF: Rgba = Rgba::opaque(0xD84A5A);
+const BOW: Rgba = Rgba::opaque(0xE03A5A);
+const GOGGLE_STRAP: Rgba = Rgba::opaque(0x5E6B78);
+const GOGGLE_LENS: Rgba = Rgba::opaque(0x8CF0E0);
+const MUSHROOM: Rgba = Rgba::opaque(0xE0483E);
+const MUSHROOM_SPOT: Rgba = Rgba::opaque(0xFFF4EA);
+
+const FUR: Rgba = Rgba::opaque(0x6B4A34);
+const FUR_TRIM: Rgba = Rgba::opaque(0xEFE4CF);
+const FUR_SHADE: Rgba = Rgba::opaque(0xCDBB9C);
+const FISH_BADGE: Rgba = Rgba::opaque(0xFFD84A);
+const MITTEN: Rgba = Rgba::opaque(0xD84A5A);
+const MITTEN_CUFF: Rgba = Rgba::opaque(0xF4EEE6);
+const VALENKI: Rgba = Rgba::opaque(0x8A8494);
+const VALENKI_TOP: Rgba = Rgba::opaque(0xABA5B6);
+const MINER: Rgba = Rgba::opaque(0xF2C230);
+const MINER_SHADE: Rgba = Rgba::opaque(0xC0921E);
+const LAMP: Rgba = Rgba::opaque(0xFFE7A0);
+const FIRE_HELMET: Rgba = Rgba::opaque(0xD4D0C8);
+const FIRE_SHADE: Rgba = Rgba::opaque(0x9A968E);
+const FIRE_STRIPE: Rgba = Rgba::opaque(0xFF8A2A);
+const RESPIRATOR: Rgba = Rgba::opaque(0x6E7884);
+const RESPIRATOR_SHADE: Rgba = Rgba::opaque(0x3A3F48);
+const SAND_LENS: Rgba = Rgba::opaque(0xF2B84A);
+const SAND_STRAP: Rgba = Rgba::opaque(0x5E4430);
+const CAP: Rgba = Rgba::opaque(0x3E6FB0);
+const CAP_SHADE: Rgba = Rgba::opaque(0x2B4E80);
+const FIR: Rgba = Rgba::opaque(0x3E8A4E);
+const FIR_SHADE: Rgba = Rgba::opaque(0x2A6438);
+const FIR_CONE: Rgba = Rgba::opaque(0x9A6A3E);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pattern {
+    Plain,
+    Spots,
+    Stripes,
+    /// Белая грудка и носочки.
+    Tuxedo,
+    /// Тёмные мордочка, лапки и хвост.
+    Points,
+    Stars,
+}
+
+struct Coat {
+    pattern: Pattern,
+    base: Rgba,
+    dark: Rgba,
+    light: Rgba,
+    iris: Rgba,
+}
+
+const fn coat(pattern: Pattern, base: u32, dark: u32, light: u32, iris: u32) -> Coat {
+    Coat {
+        pattern,
+        base: Rgba::opaque(base),
+        dark: Rgba::opaque(dark),
+        light: Rgba::opaque(light),
+        iris: Rgba::opaque(iris),
+    }
+}
+
+const COATS: [Coat; 16] = {
+    use Pattern::*;
+    [
+        coat(Spots, 0xFFFCF6, 0x7B4D33, 0xD3AD98, 0x00A2E8), // Пятныш
+        coat(Stripes, 0xB5E61D, 0x22B14C, 0xFFF200, 0x22B14C), // Зелёнчик
+        coat(Stripes, 0xF09A4A, 0xC0602A, 0xFFF2E0, 0xE0B030), // Рыжик
+        coat(Tuxedo, 0x3A3238, 0x2A2228, 0xF4EEE6, 0xF2D24A), // Уголёк
+        coat(Stripes, 0xA6A6B4, 0x74748A, 0xD8D8E2, 0x5CC870), // Дымок
+        coat(Plain, 0xFFFFFF, 0xF2D6E0, 0xF2D6E0, 0x4A90E8), // Снежок
+        coat(Spots, 0xFFFCF6, 0x2E2830, 0xE8954A, 0x5CC870), // Трёшка
+        coat(Points, 0xF2E6CC, 0x5A3E2E, 0x8A6A52, 0x3A8AE8), // Сиамка
+        coat(Stripes, 0xB08A5E, 0x5E4430, 0xE8D2B0, 0x7AB84A), // Полосатик
+        coat(Stripes, 0xCDB6E6, 0x9070C0, 0xF0E6FA, 0x8A5AC8), // Лаванда
+        coat(Spots, 0x9EE6CF, 0x3FB492, 0xE8FFF6, 0x2FA39A), // Мятка
+        coat(Spots, 0xF6C6AE, 0xC47E78, 0xFFE6D6, 0xC05A7A), // Персик
+        coat(Stars, 0x3A4A7A, 0x2A365C, 0xFFE7A0, 0xFFE7A0), // Звёздочка
+        coat(Tuxedo, 0xF4B2CE, 0xE07AA8, 0xFFF0F6, 0x8A5AC8), // Розочка
+        coat(Tuxedo, 0xD49A5E, 0x9A6234, 0xF6E2C4, 0x5CC870), // Карамелька
+        coat(Stripes, 0x4E3F5C, 0x7FE6D2, 0x7FE6D2, 0x7FE6D2), // Глитч
+    ]
+};
+
+/// Вид котика из профиля: окрас, голова, одёжка и рюкзак по четыре бита (`Profile.Look`).
+/// Незнакомый номер из новой версии рисуется первым вариантом.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look(pub u16);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Head {
+    Ears,
+    /// Антенны с шариками.
+    Antennae,
+    /// Кисточки, как у рыси.
+    Tufts,
+    Folded,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wear {
+    Scarf,
+    Bow,
+    Nothing,
+    Goggles,
+    Mushroom,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pack {
+    Backpack,
+    Satchel,
+    Cape,
+    Nothing,
+}
+
+impl Look {
+    fn part<T: Copy>(self, place: u32, variants: &[T]) -> T {
+        let index = usize::from(self.0 >> (4 * place) & 15);
+        variants.get(index).copied().unwrap_or(variants[0])
+    }
+
+    /// Случайный котик (`Avatar.random_cat_look`).
+    pub(crate) fn random(rng: &mut Rng) -> Self {
+        let parts = [(0, 15), (4, 7), (0, 4), (0, 3)];
+        let place = |look: u16, (i, (from, to))| look | (rng.int(from, to) as u16) << (4 * i);
+        Self((0..).zip(parts).fold(0, place))
+    }
+
+    /// Шёрстка, её тёмный тон и глаза.
+    pub(crate) fn colors(self) -> [Rgba; 3] {
+        let coat = self.coat();
+        [coat.base, coat.dark, coat.iris]
+    }
+
+    fn coat(self) -> &'static Coat {
+        &COATS[usize::from(self.0 & 15)]
+    }
+
+    /// Главный цвет шёрстки. Им же повязаны бантики питомцев.
+    pub fn fur(self) -> Rgba {
+        self.coat().base
+    }
+
+    fn head(self) -> Head {
+        use Head::*;
+        // Первые четыре номера — шлемы скафандра, теперь это те же головы котика.
+        self.part(
+            1,
+            &[Ears, Antennae, Tufts, Folded, Ears, Antennae, Tufts, Folded],
+        )
+    }
+
+    fn wear(self) -> Wear {
+        use Wear::*;
+        self.part(2, &[Scarf, Bow, Nothing, Goggles, Mushroom])
+    }
+
+    fn pack(self) -> Pack {
+        use Pack::*;
+        self.part(3, &[Backpack, Satchel, Cape, Nothing])
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hat {
+    Ushanka,
+    Miner,
+    Fire,
+    Mushroom,
+    Cap,
+    Fir,
+}
+
+/// Одёжка края поверх своей (`BiomeStyle.OUTFITS`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Outfit {
+    pub hat: Option<Hat>,
+    pub mittens: bool,
+    pub valenki: bool,
+    pub respirator: bool,
+    /// Очки от песка, подняты на лоб.
+    pub goggles: bool,
+    /// Фартук работника и его цвет.
+    pub apron: Option<Rgba>,
+}
+
+impl Outfit {
+    pub fn of(biome: Biome) -> Self {
+        let hat = match biome {
+            Biome::Meadow | Biome::Bones => None,
+            Biome::Snow => Some(Hat::Ushanka),
+            Biome::Mushroom => Some(Hat::Mushroom),
+            Biome::City => Some(Hat::Cap),
+            Biome::Mountains => Some(Hat::Miner),
+            Biome::Hell => Some(Hat::Fire),
+            Biome::Forest => Some(Hat::Fir),
+        };
+        Self {
+            hat,
+            mittens: matches!(biome, Biome::Snow | Biome::Mountains),
+            valenki: biome == Biome::Snow,
+            respirator: matches!(biome, Biome::Hell | Biome::Bones),
+            goggles: biome == Biome::Bones,
+            apron: None,
+        }
+    }
+}
+
+/// Как котик держится на лапах.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Stance {
+    /// Идёт, стоит или прыгает. Так же он стоит и на лыжах.
+    #[default]
+    Free,
+    /// Сидит на санках, лапки вытянуты вперёд.
+    Sled,
+    /// Стоит на доске боком, колени согнуты.
+    Board,
+    /// То же на горке, которая идёт вниз по ходу или вверх: лапка ниже по склону длиннее.
+    BoardDown,
+    BoardUp,
+    /// Сальто на доске: лапки поджаты, ближняя держит доску.
+    Grab,
+    /// «Ножницы» лыжника: одна лапка вперёд и выше, другая назад.
+    Split,
+}
+
+/// Что котик делает. Отсюда берётся раскладка частей.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    /// 1 — вправо, −1 — влево.
+    pub facing: i32,
+    /// Фаза шага.
+    pub walk: f64,
+    /// Фаза дыхания.
+    pub breath: f64,
+    /// Доля обычной скорости.
+    pub speed: f64,
+    pub air: bool,
+    /// Лапка вытянута вперёд: копает или чинит.
+    pub work: bool,
+    /// Присел перед прыжком.
+    pub crouch: bool,
+    pub stance: Stance,
+}
+
+/// От чего меняются цвета.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Mood {
+    /// Краснота после ушиба, от 1 до 0.
+    pub hurt: f64,
+    /// Подмешанный цвет и его доля.
+    pub tint: Option<(Rgba, f64)>,
+    /// Двойник. `true` — глаза вспыхнули.
+    pub impostor: Option<bool>,
+}
+
+/// Секунды приседа после толчка и красноты после ушиба.
+const CROUCH: f64 = 0.08;
+const FLASH: f64 = 0.3;
+/// Быстрее этого вверх уносит только прыжок или отскок, не лазание и не вода.
+const LEAP: f64 = 150.;
+
+/// Фазы рисунка, которые копятся между кадрами: шаг, дыхание, присед и краснота.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gait {
+    walk: f64,
+    breath: f64,
+    crouch: f64,
+    flash: f64,
+    leaping: bool,
+    hp: f64,
+}
+
+impl Gait {
+    /// Зовём после каждого шага героя.
+    pub fn step(&mut self, hero: &Hero, dt: f64) {
+        self.crouch = (self.crouch - dt).max(0.);
+        self.flash = (self.flash - dt).max(0.);
+        let leaping = hero.velocity.y() < -LEAP;
+        if leaping && !self.leaping || hero.feats.launched {
+            self.crouch = CROUCH;
+        }
+        if hero.hp < self.hp {
+            self.flash = FLASH;
+        }
+        (self.leaping, self.hp) = (leaping, hero.hp);
+        let speed = hero.velocity.x().abs();
+        if hero.gear.is_none() {
+            // На санках, лыжах и доске лапы не шагают.
+            self.walk += speed * dt * 0.08;
+        }
+        self.breath += dt * if speed > 10. { 2. } else { 1. };
+    }
+
+    pub fn pose(&self, hero: &Hero, stance: Stance) -> Pose {
+        Pose {
+            facing: hero.facing,
+            walk: self.walk,
+            breath: self.breath,
+            speed: hero.velocity.x().abs() / SPEED,
+            air: !hero.on_ground && hero.velocity.y().abs() > 40.,
+            work: false,
+            crouch: self.crouch > 0.,
+            stance,
+        }
+    }
+
+    pub fn mood(&self) -> Mood {
+        Mood {
+            hurt: self.flash / FLASH,
+            ..Mood::default()
+        }
+    }
+}
+
+/// Части котика от середины корпуса, лицом вправо.
+struct Layout {
+    /// Верх головы и тела.
+    head: f32,
+    body: f32,
+    torso: Rect,
+    tail: [Rect; 4],
+    back_leg: Rect,
+    back_paw: Rect,
+    front_leg: Rect,
+    front_paw: Rect,
+    arm: Rect,
+    glove: Rect,
+    /// Ближняя лапка вытянута и видна поверх тела.
+    reaches: bool,
+    /// Дальняя лапка. Когда котик работает, её не видно.
+    far_arm: Option<Rect>,
+}
+
+impl Layout {
+    fn new(pose: &Pose) -> Self {
+        use Stance::*;
+        let speed = pose.speed.clamp(0., 1.);
+        let swing = wave(pose.walk);
+        // Верхом лапки не шагают и в полёте не болтаются.
+        let is_free = pose.stance == Free;
+        let air = pose.air && is_free;
+        // Шаг и подъём корпуса идут целыми точками, иначе котик скользит.
+        let stride = match swing * speed {
+            _ if air || !is_free || speed <= 0.05 => 0.,
+            forward if forward > 0.35 => 1.,
+            back if back < -0.35 => -1.,
+            _ => 0.,
+        };
+        let calm = (1. - speed * 2.8).clamp(0., 1.);
+        let lifted = if is_free && speed > 0.3 {
+            swing.abs() < 0.5
+        } else {
+            wave(pose.breath * 1.8) * calm > 0.5
+        };
+        let up = if lifted && !air { -1. } else { 0. };
+        // Сидит на санках или присел на доске: всё, кроме лапок, ниже.
+        let drop = match pose.stance {
+            Free | Split => 0.,
+            Sled => 3.,
+            Board | BoardDown | BoardUp => 2.,
+            Grab => 4.,
+        };
+        let head = -15. + up + drop;
+        let body = head + 10.;
+        let leg = 4. + drop;
+        // Лапка от тела до ступни: где она, докуда достаёт и как длинна ступня.
+        let limb = |x, sole: f32, paw| {
+            [
+                Rect::new(x, leg, 3., sole - leg),
+                Rect::new(x, sole - 2., paw, 2.),
+            ]
+        };
+        let ([back_leg, back_paw], [front_leg, front_paw]) = match pose.stance {
+            Free if air => (limb(-4., FEET - 1., 4.), limb(1., FEET - 2., 4.)),
+            Free => (
+                limb(-3. - stride, FEET - f32::max(-stride, 0.), 4.),
+                limb(stride, FEET - f32::max(stride, 0.), 4.),
+            ),
+            Sled => {
+                let limb = |x, y| [Rect::new(x, y, 8., 3.), Rect::new(x + 6., y, 2., 3.)];
+                (limb(1., leg - 3.), limb(0., leg - 2.))
+            }
+            Board | Grab => (limb(-5., FEET, 3.), limb(2., FEET, 3.)),
+            BoardDown => (limb(-5., FEET - 1., 3.), limb(2., FEET + 1., 3.)),
+            BoardUp => (limb(-5., FEET + 1., 3.), limb(2., FEET - 1., 3.)),
+            Split => (limb(-5., FEET, 4.), limb(2., FEET - 2., 4.)),
+        };
+        let crouch = if pose.crouch { 1. } else { 0. };
+        let swings = if air { -1. } else { stride };
+        let (arm, glove) = match pose.stance {
+            _ if pose.work => (
+                Rect::new(2., body + 2., 5., 2.),
+                Rect::new(7., body + 1., 2., 4.),
+            ),
+            Free | Sled => (
+                Rect::new(4. + swings, body + 1., 3., 4.),
+                Rect::new(4. + swings, body + 5., 3., 2.),
+            ),
+            Grab => (
+                Rect::new(-1., body + 4., 3., FEET - 6. - body),
+                Rect::new(-1., FEET - 2., 3., 2.),
+            ),
+            Board | BoardDown | BoardUp | Split => (
+                Rect::new(3., body + 3., 4., 2.),
+                Rect::new(7., body + 3., 2., 3.),
+            ),
+        };
+        let tail = up + drop;
+        Self {
+            head,
+            body,
+            torso: Rect::new(-4., body + crouch, 8., leg - body + 1. - crouch),
+            tail: [
+                Rect::new(-6., 1. + tail, 2., 2.),
+                Rect::new(-8., -1. + tail, 2., 3.),
+                Rect::new(-9., -4. + tail, 2., 3.),
+                Rect::new(-8., -5. + tail, 2., 1.),
+            ],
+            back_leg,
+            back_paw,
+            front_leg,
+            front_paw,
+            arm,
+            glove,
+            reaches: pose.work || !matches!(pose.stance, Free | Sled),
+            far_arm: (!pose.work).then(|| Rect::new(-7. - swings, body + 1., 3., 6.)),
+        }
+    }
+}
+
+/// Рамка котика в этой позе, от ушей до лапок.
+pub fn frame(pose: &Pose) -> Rect {
+    let top = Layout::new(pose).head - 4.;
+    Rect::new(-6., top, 12., FEET - top)
+}
+
+/// Дальний глаз и ближний, лицом вправо. `head` — верх головы.
+fn eyes_under(head: f32) -> [Rect; 2] {
+    [
+        Rect::new(-2., head + 3., 2., 4.),
+        Rect::new(2., head + 3., 3., 4.),
+    ]
+}
+
+/// Голова котика в этой позе: на неё садится повязка ниндзя.
+pub(crate) fn head(pose: &Pose) -> Rect {
+    Rect::new(-7., Layout::new(pose).head + 1., 14., 9.)
+}
+
+/// Лапка в этой позе.
+pub(crate) fn glove(pose: &Pose) -> Rect {
+    let glove = Layout::new(pose).glove;
+    let left = pose.facing < 0;
+    Rect {
+        x: if left { -glove.right() } else { glove.x },
+        ..glove
+    }
+}
+
+/// Глаза котика в этой позе.
+pub(crate) fn eyes(pose: &Pose) -> [Rect; 2] {
+    let left = pose.facing < 0;
+    eyes_under(Layout::new(pose).head).map(|eye| Rect {
+        x: if left { -eye.right() } else { eye.x },
+        ..eye
+    })
+}
+
+/// Рисует котика вокруг начала координат, лапками на высоте 11.
+pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &Outfit) {
+    use Pattern::*;
+    let layout = Layout::new(pose);
+    let coat = look.coat();
+    let pattern = coat.pattern;
+    let mut brush = Brush {
+        canvas,
+        left: pose.facing < 0,
+        outline: OUTLINE,
+    };
+    let Coat {
+        mut base,
+        mut dark,
+        mut light,
+        mut iris,
+        ..
+    } = *coat;
+    if let Some((tint, share)) = mood.tint {
+        base = base.lerp(tint, share);
+        dark = dark.lerp(tint, share * 0.6);
+        light = light.lerp(tint, share * 0.6);
+    }
+    if mood.hurt > 0. {
+        base = base.lerp(HURT, mood.hurt * 0.6);
+        brush.outline = brush.outline.lerp(HURT_LINE, mood.hurt);
+    }
+    if let Some(lit) = mood.impostor {
+        iris = if lit {
+            DANGER.lightened(0.15)
+        } else {
+            DANGER.darkened(0.45)
+        };
+    }
+    let shade = base.darkened(0.12);
+    let points = |other| if pattern == Points { dark } else { other };
+    let (head, body) = (layout.head, layout.torso.y);
+    let pack = look.pack();
+
+    if pack == Pack::Cape {
+        let back = [
+            Rect::new(-6., layout.body, 3., 9.),
+            Rect::new(-7., layout.body + 3., 1., 6.),
+        ];
+        brush.part(&back, CAPE);
+    }
+    let tail = layout.tail;
+    brush.part(
+        &tail,
+        if pattern == Spots {
+            light
+        } else {
+            points(base)
+        },
+    );
+    match pattern {
+        Spots => brush.fill(&tail[2..], dark),
+        Stripes => brush.fill(&[top_row(tail[1]), top_row(tail[2])], dark),
+        Tuxedo => brush.fill(&tail[3..], light),
+        Plain | Points | Stars => (),
+    }
+    if let Some(arm) = layout.far_arm {
+        brush.part(&[arm], points(shade));
+        if outfit.mittens {
+            let cuff = Rect::new(arm.x, arm.bottom() - 2., arm.w, 2.);
+            brush.fill(&[cuff], MITTEN.darkened(0.2));
+        }
+    }
+    if pack == Pack::Backpack {
+        let bag = Rect::new(-7., layout.body + 1., 3., 5.);
+        brush.part(&[bag], BAG);
+        brush.fill(&[top_row(bag)], BAG_FLAP);
+    }
+    let paw = |brush: &mut Brush, paw: Rect, back: bool| {
+        match pattern {
+            // Пятно всегда на левой половине лапки, оно не отражается.
+            Spots => {
+                let x = if brush.left { paw.right() - 2. } else { paw.x };
+                let spot = Rect { x, w: 2., ..paw };
+                brush.fill(&[spot], if back { dark } else { light });
+            }
+            Tuxedo => brush.fill(&[paw], light),
+            Points => brush.fill(&[paw], dark),
+            Plain | Stripes | Stars => (),
+        }
+        if outfit.valenki && back {
+            brush.fill(&[paw], VALENKI.darkened(0.2));
+        } else if outfit.valenki {
+            brush.fill(&[paw], VALENKI);
+            brush.fill(&[top_row(paw)], VALENKI_TOP);
+        }
+    };
+    brush.part(&[layout.back_leg], shade);
+    paw(&mut brush, layout.back_paw, true);
+
+    // Опущенная лапка за телом, вытянутая — поверх всего.
+    let arm = |brush: &mut Brush| {
+        let glove = layout.glove;
+        brush.part(&[layout.arm, glove], points(base));
+        if outfit.mittens {
+            brush.fill(&[glove], MITTEN);
+            brush.fill(&[top_row(glove)], MITTEN_CUFF);
+        } else {
+            let pad = Rect::new(glove.right() - 2., glove.bottom() - 1., 2., 1.);
+            brush.fill(&[pad], PINK);
+        }
+    };
+    if !layout.reaches {
+        arm(&mut brush);
+    }
+    brush.part(&[layout.torso], base);
+    match pattern {
+        Spots => brush.fill(&[Rect::new(0., body, 4., 2.)], dark),
+        Stripes => {
+            brush.fill(&[Rect::new(-1., body + 3., 3., 4.)], light);
+            let sides = [
+                Rect::new(-4., body + 2., 2., 1.),
+                Rect::new(-4., body + 5., 2., 1.),
+            ];
+            brush.fill(&sides, dark);
+        }
+        Tuxedo => brush.fill(&[Rect::new(0., body, 3., 6.)], light),
+        Stars => brush.fill(&[dot(-2., body + 3.), dot(1., body + 6.)], light),
+        Plain | Points => (),
+    }
+    if pack == Pack::Satchel {
+        let strap = [0., 1., 2., 3., 4., 5.].map(|i| dot(2. - i, body + i));
+        brush.fill(&strap, BAG);
+        let bag = Rect::new(-6., layout.body + 5., 3., 3.);
+        brush.part(&[bag], BAG);
+        brush.fill(&[top_row(bag)], BAG_FLAP);
+    }
+    brush.fill(&[dot(1., body)], BELL);
+    if let Some(color) = outfit.apron {
+        brush.apron(body, color);
+    }
+    brush.part(&[layout.front_leg], base);
+    paw(&mut brush, layout.front_paw, false);
+
+    let head_kind = look.head();
+    if !matches!(outfit.hat, Some(Hat::Ushanka | Hat::Miner | Hat::Fire)) {
+        let front = if pattern == Spots { dark } else { points(base) };
+        brush.ears(head_kind, head, points(base), front);
+    }
+    if head_kind == Head::Antennae {
+        let stems = [-2., 1.].map(|x| Rect::new(x, head - 3., 1., 3.));
+        let color = if pattern == Stripes {
+            dark
+        } else {
+            base.darkened(0.25)
+        };
+        brush.part(&stems, color);
+        let tips = [-3., 1.].map(|x| Rect::new(x, head - 5., 2., 2.));
+        let tip = if mood.impostor.is_some() {
+            ANTENNA_OFF
+        } else {
+            ANTENNA_TIP
+        };
+        brush.part(&tips, tip);
+    }
+    // Голова — квадрат со срезанными углами и мордочкой вперёд.
+    let skull = [
+        Rect::new(-6., head, 12., 11.),
+        Rect::new(-7., head + 1., 14., 9.),
+        Rect::new(7., head + 5., 1., 4.),
+    ];
+    brush.part(&skull, base);
+    match pattern {
+        Spots => {
+            let brown = [
+                Rect::new(-2., head, 5., 2.),
+                Rect::new(3., head, 3., 2.),
+                Rect::new(-7., head + 6., 3., 2.),
+            ];
+            brush.fill(&brown, dark);
+            let beige = [
+                Rect::new(-2., head, 4., 2.),
+                Rect::new(3., head + 7., 2., 2.),
+            ];
+            brush.fill(&beige, light);
+        }
+        Stripes => {
+            let bars = [
+                Rect::new(-2., head, 1., 2.),
+                Rect::new(0., head, 1., 3.),
+                Rect::new(2., head, 1., 2.),
+                Rect::new(-7., head + 6., 2., 1.),
+                Rect::new(-7., head + 8., 2., 1.),
+                Rect::new(3., head + 8., 2., 1.),
+            ];
+            brush.fill(&bars, dark);
+        }
+        Points => brush.fill(&[Rect::new(3., head + 5., 5., 5.)], dark),
+        Tuxedo => brush.fill(&[Rect::new(3., head + 7., 5., 3.)], light),
+        Stars => {
+            let stars = [dot(-5., head + 1.), dot(3., head + 1.), dot(-6., head + 8.)];
+            brush.fill(&stars, light);
+        }
+        Plain => (),
+    }
+    if pattern == Spots && outfit.hat.is_none() {
+        brush.part(&[dot(-1., head - 1.), dot(1., head - 1.)], light);
+    }
+    let pupil = if mood.impostor.is_some() {
+        DANGER.darkened(0.55)
+    } else {
+        EYE
+    };
+    for eye in eyes_under(head) {
+        brush.fill(&[eye], pupil);
+        brush.fill(&[Rect::new(eye.right() - 1., eye.y + 2., 1., 2.)], iris);
+        brush.fill(&[dot(eye.x, eye.y)], Rgba::WHITE);
+    }
+    brush.fill(&[Rect::new(6., head + 6., 2., 1.)], PINK);
+    brush.fill(&[dot(6., head + 8.)], brush.outline);
+
+    // Под шапкой края своего головного убора не видно, шарфик виден всегда.
+    match look.wear() {
+        Wear::Scarf => {
+            let scarf = [
+                Rect::new(-5., body - 1., 10., 2.),
+                Rect::new(-6., body, 2., 4.),
+            ];
+            brush.part(&scarf, SCARF);
+        }
+        _ if outfit.hat.is_some() => (),
+        Wear::Bow => {
+            let bow = [
+                Rect::new(-8., head - 3., 2., 2.),
+                Rect::new(-5., head - 3., 2., 2.),
+                dot(-6., head - 2.),
+            ];
+            brush.part(&bow, BOW);
+        }
+        Wear::Goggles if !outfit.goggles => brush.goggles(head, GOGGLE_STRAP, GOGGLE_LENS),
+        Wear::Mushroom => brush.mushroom_hat(head),
+        Wear::Goggles | Wear::Nothing => (),
+    }
+    brush.outfit(outfit, head);
+    if layout.reaches {
+        arm(&mut brush);
+    }
+}
+
+fn dot(x: f32, y: f32) -> Rect {
+    Rect::new(x, y, 1., 1.)
+}
+
+fn top_row(rect: Rect) -> Rect {
+    Rect { h: 1., ..rect }
+}
+
+/// Части задаём лицом вправо, влево котик отражается целиком.
+struct Brush<'a> {
+    canvas: &'a mut Canvas,
+    left: bool,
+    outline: Rgba,
+}
+
+impl Brush<'_> {
+    fn rect(&mut self, rect: Rect, color: Rgba) {
+        let x = if self.left { -rect.right() } else { rect.x };
+        self.canvas.rect(Rect { x, ..rect }, color);
+    }
+
+    fn fill(&mut self, rects: &[Rect], color: Rgba) {
+        for &rect in rects {
+            self.rect(rect, color);
+        }
+    }
+
+    /// Контур в точку вокруг всех прямоугольников, потом заливка: выходит один силуэт.
+    fn part(&mut self, rects: &[Rect], color: Rgba) {
+        for &rect in rects {
+            self.rect(rect.grow(1.), self.outline);
+        }
+        self.fill(rects, color);
+    }
+
+    /// То же, но у каждого прямоугольника свой цвет.
+    fn patchwork(&mut self, parts: &[(Rect, Rgba)]) {
+        for &(rect, _) in parts {
+            self.rect(rect.grow(1.), self.outline);
+        }
+        for &(rect, color) in parts {
+            self.rect(rect, color);
+        }
+    }
+
+    fn ears(&mut self, kind: Head, head: f32, back: Rgba, front: Rgba) {
+        if kind == Head::Folded {
+            let ear = |x, side| {
+                [
+                    Rect::new(x, head - 1., 4., 1.),
+                    Rect::new(side, head - 1., 1., 4.),
+                ]
+            };
+            self.part(&ear(-7., -8.), back);
+            self.part(&ear(3., 7.), front);
+            return;
+        }
+        // Ступеньки к кончику. Пятая — кисточка.
+        let steps = if kind == Head::Tufts { 5 } else { 4 };
+        let widths = [5., 4., 3., 2., 1.];
+        let far = [1., 2., 3., 4., 5.].map(|n| Rect::new(-7., head - n, 6. - n, 1.));
+        let mut near = far;
+        for (step, width) in near.iter_mut().zip(widths) {
+            step.x = 7. - width;
+        }
+        self.part(&far[..steps], back);
+        self.part(&near[..steps], front);
+    }
+
+    fn goggles(&mut self, head: f32, strap: Rgba, lens: Rgba) {
+        self.part(&[Rect::new(-6., head + 1., 12., 1.)], strap);
+        let glasses = [Rect::new(-3., head, 3., 2.), Rect::new(2., head, 3., 2.)];
+        self.part(&glasses, lens);
+    }
+
+    fn mushroom_hat(&mut self, head: f32) {
+        let dome = [
+            Rect::new(-7., head - 2., 14., 2.),
+            Rect::new(-5., head - 4., 10., 2.),
+            Rect::new(-3., head - 5., 6., 1.),
+        ];
+        self.part(&dome, MUSHROOM);
+        let spots = [
+            Rect::new(-4., head - 3., 2., 1.),
+            Rect::new(1., head - 4., 2., 1.),
+            dot(4., head - 2.),
+        ];
+        self.fill(&spots, MUSHROOM_SPOT);
+    }
+
+    /// Нагрудник с лямками, юбочка с кармашком, пояс и бантик завязки за спиной.
+    fn apron(&mut self, body: f32, color: Rgba) {
+        let dark = color.darkened(0.28);
+        self.part(&[Rect::new(-6., body + 4., 2., 2.)], dark);
+        let cloth = [
+            Rect::new(-1., body + 1., 5., 3.),
+            Rect::new(-3., body + 4., 7., 6.),
+        ];
+        self.fill(&cloth, color);
+        let trim = [
+            Rect::new(-4., body + 4., 8., 1.),
+            Rect::new(0., body + 6., 3., 2.),
+            dot(-1., body),
+            dot(3., body),
+        ];
+        self.fill(&trim, dark);
+        let edge = Rect::new(-1., body + 1., 5., 1.);
+        self.fill(&[edge], color.lightened(0.25));
+    }
+
+    fn outfit(&mut self, outfit: &Outfit, head: f32) {
+        match outfit.hat {
+            Some(Hat::Ushanka) => {
+                self.patchwork(&[
+                    (Rect::new(-5., head - 5., 10., 1.), FUR),
+                    (Rect::new(-6., head - 4., 12., 3.), FUR),
+                    (Rect::new(-7., head - 1., 14., 2.), FUR_TRIM),
+                    (Rect::new(-7., head + 1., 3., 5.), FUR_TRIM),
+                ]);
+                let tufts = [
+                    dot(-5., head - 1.),
+                    dot(0., head),
+                    dot(-6., head + 3.),
+                    dot(-3., head - 3.),
+                    dot(2., head - 4.),
+                ];
+                self.fill(&tufts, FUR_SHADE);
+                self.fill(&[Rect::new(-6., head + 6., 1., 2.)], FUR);
+                self.fill(&[Rect::new(3., head - 1., 2., 2.)], FISH_BADGE);
+            }
+            Some(Hat::Miner) => self.patchwork(&[
+                (Rect::new(-1., head - 5., 2., 1.), MINER_SHADE),
+                (Rect::new(-5., head - 4., 10., 2.), MINER),
+                (Rect::new(-6., head - 2., 12., 2.), MINER),
+                (Rect::new(-7., head, 15., 1.), MINER_SHADE),
+                (Rect::new(5., head - 4., 2., 2.), LAMP),
+            ]),
+            Some(Hat::Fire) => {
+                self.patchwork(&[
+                    (Rect::new(-5., head - 4., 10., 2.), FIRE_HELMET),
+                    (Rect::new(-6., head - 2., 12., 2.), FIRE_HELMET),
+                    (Rect::new(-8., head - 1., 3., 7.), FIRE_SHADE),
+                    (Rect::new(-6., head, 14., 1.), FIRE_SHADE),
+                ]);
+                self.fill(&[Rect::new(-6., head - 2., 12., 1.)], FIRE_STRIPE);
+            }
+            Some(Hat::Mushroom) => self.mushroom_hat(head),
+            Some(Hat::Cap) => {
+                self.patchwork(&[
+                    (Rect::new(-4., head - 4., 8., 2.), CAP),
+                    (Rect::new(-5., head - 2., 10., 2.), CAP),
+                    (Rect::new(3., head, 6., 1.), CAP_SHADE),
+                ]);
+                self.fill(&[Rect::new(-1., head - 5., 2., 1.)], CAP_SHADE);
+            }
+            Some(Hat::Fir) => {
+                let tiers = [
+                    Rect::new(-4., head - 3., 8., 2.),
+                    Rect::new(-3., head - 5., 6., 2.),
+                    Rect::new(-2., head - 7., 4., 2.),
+                    Rect::new(-1., head - 9., 2., 2.),
+                ];
+                self.part(&tiers, FIR);
+                let edges = [
+                    Rect::new(-4., head - 2., 8., 1.),
+                    Rect::new(-3., head - 4., 6., 1.),
+                    Rect::new(-2., head - 6., 4., 1.),
+                ];
+                self.fill(&edges, FIR_SHADE);
+                self.fill(&[Rect::new(-1., head - 10., 2., 1.)], FIR_CONE);
+            }
+            None => (),
+        }
+        if outfit.goggles {
+            self.goggles(head, SAND_STRAP, SAND_LENS);
+        }
+        if outfit.respirator {
+            self.part(&[Rect::new(-6., head + 8., 9., 1.)], RESPIRATOR_SHADE);
+            self.patchwork(&[
+                (Rect::new(3., head + 7., 5., 3.), RESPIRATOR),
+                (Rect::new(7., head + 6., 2., 4.), RESPIRATOR_SHADE),
+            ]);
+            self.fill(&[Rect::new(7., head + 8., 2., 1.)], BELL);
+        }
+    }
+}

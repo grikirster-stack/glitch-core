@@ -1,0 +1,266 @@
+//! Повтор ночи из tools/phantom_reference.gd: те же миры и ввод, а тени и ниндзя сверяются шаг за
+//! шагом.
+#[path = "common/world.rs"]
+mod look;
+#[path = "common/sounds.rs"]
+mod sounds;
+
+use look::{
+    beckon, compare, compare_save, floats, hero, meet, meet_ninjas, numbers, player, relive,
+    settle, sower, sweep_wrecks, things, tree,
+};
+use mur_glitch_core::{
+    godot::Variant,
+    hero::Keys,
+    legacy_save::LegacySave,
+    math::Vec2,
+    paws::Hands,
+    world::{GameWorld, Input, Omen},
+};
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+const FRAMES: usize = 60;
+/// Чисел на кадр: ввод, ответ и бросков случая.
+const ASKED: usize = 5;
+const TOLD: usize = 13;
+const ROLLED: usize = 2;
+
+fn main() {
+    check("phantom");
+}
+
+/// Повторить выгрузку `<system>_reference.gd`.
+pub fn check(system: &str) {
+    let default = format!("{}/target/{system}.bin", env!("CARGO_MANIFEST_DIR"));
+    let path = std::env::args().nth(1).unwrap_or(default);
+    let file = std::fs::read(&path)
+        .unwrap_or_else(|_| panic!("Выгрузки нет, сначала запустите tools/{system}_reference.gd"));
+    let dump = Variant::decode(&file).expect("Выгрузка не читается");
+    let nights = dump.list("nights");
+    let (mut failures, mut frames) = (0, 0);
+    let (mut moves, mut dances) = (0, 0);
+    let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
+    let mut omens = BTreeMap::new();
+    let mut heard = sounds::Heard::default();
+    for (number, night) in nights.iter().enumerate() {
+        let file = night.get("file").and_then(Variant::as_bytes).unwrap();
+        let save = LegacySave::read(file).expect("файл читается");
+        let mut world = GameWorld::open(save, player(night)).expect("мир открывается");
+        world.sower = sower(night);
+        let title = format!("Ночь {number}, {}", world.land.biome.id());
+        let before = failures;
+        let [first, seconds @ ..] = night.list("seconds") else {
+            panic!("ночь пуста");
+        };
+        world.roll_shadows(first.int("dice", 0));
+        for (second, expected) in seconds.iter().enumerate() {
+            for order in expected.list("orders") {
+                obey(&mut world, order.as_array().unwrap());
+            }
+            let input = numbers(expected, "input");
+            let answers = numbers(expected, "frames");
+            let chances = ints(expected, "chances");
+            let mut shades = floats(expected, "shades");
+            let mut ninjas = numbers(expected, "ninjas");
+            let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
+            for frame in 0..FRAMES {
+                let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
+                let start = Instant::now();
+                world.play(input);
+                let time = start.elapsed();
+                spent += time;
+                slowest = slowest.max(time);
+                frames += 1;
+                moves += world.phantoms.len();
+                dances += world.ninjas.len();
+                for omen in &world.omens {
+                    *omens.entry(name(omen)).or_insert(0) += 1;
+                }
+                sweep_wrecks(&mut world);
+                let drops = &mut world.drops.list;
+                let fresh = drops.iter_mut().filter(|drop| drop.age == 0.0);
+                fresh.for_each(|drop| settle(drop, tosses.next()));
+                let when = format!("{title}, кадр {}", second * FRAMES + frame);
+                let same = same(
+                    &when,
+                    "мир",
+                    &answers[frame * TOLD..][..TOLD],
+                    &look(&world),
+                ) & same(
+                    &when,
+                    "случай",
+                    &chances[frame * ROLLED..][..ROLLED],
+                    &rolls(&world),
+                ) & meet(&when, &world, &mut shades)
+                    & meet_ninjas(&when, &world, &mut ninjas);
+                let noise = heard.listen(&world.ear, expected, frame);
+                failures += usize::from(!same || noise.is_some());
+                if let Some(noise) = noise {
+                    eprintln!("{when}, {noise}");
+                }
+                if failures > before + 2 {
+                    break;
+                }
+            }
+            let when = format!("{title}, секунда {}", second + 1);
+            if failures == before {
+                failures += compare(&when, expected, state(&world));
+            }
+            if failures > before {
+                break; // Дальше миры живут каждый по-своему.
+            }
+        }
+        if failures == before {
+            failures += compare_save(&title, tree(night, "lived"), &world, true);
+        }
+    }
+    assert_eq!(failures, 0, "Количество расхождений");
+    println!(
+        "Godot и Rust прожили одинаково {} ночей: кадров {frames}, ходов теней {moves}, ниндзя \
+         {dances}. {omens:?}",
+        nights.len()
+    );
+    println!(
+        "Звуков {}: {:?}. Вентиляции гудели {} кадров",
+        heard.total(),
+        heard.counts(),
+        heard.hums()
+    );
+    println!(
+        "Кадр с тенями — в среднем {:.0?}, самый долгий {slowest:.0?}",
+        spent / frames as u32
+    );
+}
+
+fn ints<'a>(case: &'a Variant, key: &str) -> &'a [i64] {
+    match case.get(key) {
+        Some(Variant::PackedInt64Array(numbers)) => numbers,
+        other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+/// Что инструмент сделал с миром в начале секунды, `_order` в нём.
+fn obey(world: &mut GameWorld, order: &[Variant]) {
+    let Some(name) = order.first().and_then(Variant::as_str) else {
+        return;
+    };
+    let int = |i: usize| order[i].as_int().unwrap();
+    let float = |i: usize| order[i].as_float().unwrap();
+    match name {
+        "call" => beckon(world, order),
+        "scare" => {
+            let Variant::Vector2([x, y]) = order[1] else {
+                panic!("место сирены {:?}", order[1]);
+            };
+            world.scare(Vec2 { x, y }, float(2), float(3));
+        }
+        "tile" => world.set_tile(int(1) as i32, int(2) as i32, int(3) as u8),
+        "squad" => world.send_squad(int(1)),
+        "clock" => world.clock.time = float(1),
+        "move" => {
+            let Variant::Vector2([x, y]) = order[1] else {
+                panic!("новое место котика {:?}", order[1]);
+            };
+            world.hero.teleport(Vec2 { x, y });
+        }
+        "fill" => {
+            let Variant::PackedInt32Array(cells) = &order[2] else {
+                panic!("клетки {:?}", order[2]);
+            };
+            for &[x, y] in cells.as_chunks().0 {
+                world.set_tile(x, y, int(1) as u8);
+            }
+        }
+        name => panic!("что такое {name}"),
+    }
+}
+
+fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
+    let &[bits, x, y, selected, hp] = saved else {
+        unreachable!()
+    };
+    (world.hero.hp, world.bag.selected) = (hp, selected as usize);
+    let on = |bit: u8| bits as u32 >> bit & 1 == 1;
+    Input {
+        keys: Keys {
+            left: on(0),
+            right: on(1),
+            up: on(2),
+            down: on(3),
+            jump: on(4),
+            sprint: on(5),
+        },
+        hands: Hands {
+            at: Vec2::new(x, y),
+            dig: on(6),
+            place: on(8),
+        },
+        pulse: on(7),
+        ..Input::default()
+    }
+}
+
+fn same<T: PartialEq + core::fmt::Debug>(when: &str, what: &str, godot: &[T], rust: &[T]) -> bool {
+    let same = godot == rust;
+    if !same {
+        eprintln!("{when}, {what}\n  Godot {godot:?}\n  Rust  {rust:?}");
+    }
+    same
+}
+
+/// Кадр в числах, как в инструменте.
+fn look(world: &GameWorld) -> [f64; TOLD] {
+    let hero = &world.hero;
+    let game = world.rest.get("game").unwrap();
+    [
+        hero.position.x(),
+        hero.position.y(),
+        hero.velocity.x(),
+        hero.velocity.y(),
+        hero.hp,
+        hero.noise,
+        hero.claws,
+        hero.pulse,
+        world.drops.list.len() as f64,
+        world.buildings.len() as f64,
+        game.int("stats_kills", 0) as f64,
+        world.grates.len() as f64,
+        world
+            .omens
+            .iter()
+            .map(news)
+            .fold(0, |all, bit| all | bit)
+            .into(),
+    ]
+}
+
+/// Что игра сказала бы о ниндзя: бит из списка `NEWS` в инструменте.
+fn news(omen: &Omen) -> u8 {
+    match omen {
+        Omen::Ambush => 1,
+        Omen::Cracked { tell: true, .. } => 2,
+        Omen::Freed { first: true, .. } => 4,
+        Omen::Freed { credit: true, .. } => 8,
+        Omen::Stuck { teach: true, .. } => 16,
+        _ => 0,
+    }
+}
+
+fn rolls(world: &GameWorld) -> [i64; ROLLED] {
+    [world.shadow_rolls(), world.night.rng_state()]
+}
+
+fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+    let mut parts = relive(world);
+    parts.retain(|(part, _)| matches!(*part, "tiles" | "buildings"));
+    parts.push(("loot", things(world)));
+    parts.push(("hero", Variant::String(hero(world))));
+    parts
+}
+
+/// Название события без подробностей.
+fn name(omen: &Omen) -> String {
+    let text = format!("{omen:?}");
+    text.split(' ').next().unwrap().into()
+}

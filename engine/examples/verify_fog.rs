@@ -1,118 +1,118 @@
-//! Воспроизводим маршрут tools/fog_reference.gd на рельефе, рассчитанном в Rust.
-use mur_glitch_core::fog::{radius_at, Fog, Player, Rect, Sight};
-use mur_glitch_core::terrain::{Biome, Terrain, HEIGHT, WIDTH};
-use std::io;
+//! Сверка разведки и тумана со свежей выгрузкой tools/fog_reference.gd: начало новой игры
+//! и прогулка героя, каждый шаг.
+use mur_glitch_core::{
+    catalog::Item,
+    fog::Fog,
+    godot::Variant,
+    inventory::Stack,
+    math::Vec2,
+    skills::{Perk, Perks, Skills},
+    terrain::{Biome, WIDTH},
+    world::{GameWorld, Player},
+};
 
-fn number(input: &mut &[u8]) -> i32 {
-    let (bytes, rest) = input.split_at(4);
-    *input = rest;
-    i32::from_le_bytes(bytes.try_into().unwrap())
+/// Чисел на шаг в выгрузке.
+const STEP: usize = 13;
+
+fn main() {
+    let path = std::env::args().nth(1).expect("Укажите файл эталона");
+    let file = std::fs::read(path).expect("Не удалось прочитать эталон");
+    let data = Variant::decode(&file).expect("Эталон не читается");
+    let worlds = list(&data);
+    let (mut steps, mut vistas) = (0, 0);
+    for (case, biome) in worlds.iter().zip(Biome::ALL.into_iter().cycle()) {
+        let seed = case.get("seed").and_then(Variant::as_int).unwrap();
+        let player = Player {
+            hotbar: 10,
+            skills: Skills::default(),
+            auto_step: false,
+        };
+        let mut world = GameWorld::new(seed, biome, player);
+        let name = format!("{seed}, {}", biome.id());
+        same_map(
+            &format!("{name}, начало"),
+            case.get("start").unwrap(),
+            &world,
+        );
+        let (walked, seen) = walk(&name, case.get("walk").unwrap(), &mut world);
+        steps += walked;
+        vistas += seen;
+    }
+    println!(
+        "Туман Godot и Rust совпал: миров {}, шагов {steps}, с макушки посмотрели {vistas} раза",
+        worlds.len()
+    );
 }
 
-fn string<'a>(input: &mut &'a [u8]) -> &'a str {
-    let n = number(input) as usize;
-    let (bytes, rest) = input.split_at(n);
-    *input = rest;
-    std::str::from_utf8(bytes).unwrap()
-}
-
-fn main() -> io::Result<()> {
-    let path = std::env::args_os().nth(1).expect("Укажите файл fog.bin");
-    let data = std::fs::read(path)?;
-    let mut input = data.as_slice();
-    let mut maps = 0;
-    let mut steps = 0;
-    let mut opened = 0;
-    for seed in [31337, 4242, 12345] {
-        for biome in Biome::ALL {
-            let name = biome.id();
-            assert_eq!(i64::from(number(&mut input)), seed);
-            assert_eq!(string(&mut input), name);
-            let terrain = Terrain::generate(seed, biome);
-            let surface = Some(&terrain.surface);
-            let mut fog = Fog::new();
-            let mut sight = Sight::default();
-            let mut operations = [0; 3];
-            let route = number(&mut input);
-            assert_eq!(route, 18, "{seed} {name} — длина маршрута");
-            for step in 1..=route {
-                let op = string(&mut input);
-                let cell = (number(&mut input), number(&mut input));
-                let arg = number(&mut input);
-                let radius = number(&mut input);
-                let direction = number(&mut input);
-                let count = number(&mut input) as usize;
-                let total = number(&mut input) as usize;
-                let rect = Rect {
-                    x: number(&mut input) as usize,
-                    y: number(&mut input) as usize,
-                    width: number(&mut input) as usize,
-                    height: number(&mut input) as usize,
-                };
-                let context = format!("{seed} {name}, {op} {cell:?}, аргумент {arg}, шаг {step}");
-                let change = match op {
-                    "circle" => {
-                        operations[0] += 1;
-                        let r = radius_at(surface, cell, arg as u32);
-                        assert_eq!(i32::from(r), radius, "{context} — радиус");
-                        fog.reveal_around(cell, r)
-                    }
-                    "beam" => {
-                        operations[1] += 1;
-                        sight.beam_tick(
-                            &mut fog,
-                            surface,
-                            Player {
-                                cell,
-                                flashlight: true,
-                                facing: arg,
-                                ..Player::default()
-                            },
-                        )
-                    }
-                    "list" => {
-                        operations[2] += 1;
-                        let (x, y) = cell;
-                        fog.reveal_cells(&[
-                            cell,
-                            (x + 2, y + 1),
-                            cell,
-                            (-1, 0),
-                            (WIDTH as i32, HEIGHT as i32),
-                            (x - 1, y + 2),
-                        ])
-                    }
-                    _ => panic!("Неизвестная команда {context}"),
-                };
-                let (bounds, indices) = change.map(|c| (c.rect, c.indices)).unwrap_or_default();
-                assert_eq!(
-                    sight.beam_direction().unwrap_or(0),
-                    direction,
-                    "{context} — луч"
-                );
-                assert_eq!(bounds, rect, "{context} — область обновления");
-                assert_eq!(indices.len(), count, "{context} — число новых клеток");
-                for (i, &index) in indices.iter().enumerate() {
-                    let expected = number(&mut input) as u32;
-                    assert_eq!(index, expected, "{context} — новая клетка {i}");
-                }
-                assert_eq!(fog.total(), total, "{context} — открыто всего");
-                steps += 1;
-            }
-            assert_eq!(operations, [8, 8, 2], "{seed} {name} — неполный маршрут");
-            let (mask, rest) = input.split_at(WIDTH * HEIGHT);
-            input = rest;
-            if let Some(i) = mask.iter().zip(fog.mask()).position(|(a, b)| a != b) {
-                panic!("{seed} {name} — маска ({}, {})", i % WIDTH, i / WIDTH);
-            }
-            opened += fog.total();
-            maps += 1;
+/// Сколько шагов сделал герой и сколько раз карта открылась с макушки дерева.
+fn walk(name: &str, walk: &Variant, world: &mut GameWorld) -> (usize, usize) {
+    let Some(Variant::PackedFloat64Array(steps)) = walk.get("steps") else {
+        panic!("прогулка без шагов")
+    };
+    let maps = list(walk.get("maps").unwrap());
+    let every = steps.len() / STEP / maps.len();
+    world.bag.slots[0] = Stack::new(Item::FLASHLIGHT, 1);
+    let mut fog = Fog::default();
+    let mut vistas = 0;
+    for (i, step) in steps.chunks(STEP).enumerate() {
+        let &[x, y, facing, slot, perks, seconds, cells, radius, beam, ref home @ ..] = step else {
+            unreachable!()
+        };
+        if i == 300 {
+            fell(world, walk.get("felled").unwrap());
+        }
+        world.hero.position = Vec2::new(x, y);
+        world.hero.facing = facing as i32;
+        world.bag.selected = slot as usize;
+        let eyes = Perks(perks as i64).has(Perk::Eyes);
+        world.traits.sight = if eyes { 4 } else { 0 };
+        world.step();
+        fog.step(world, seconds);
+        let when = format!("{name}, шаг {i}, герой в ({x}, {y})");
+        vistas += usize::from(world.vista);
+        assert_eq!(cells, count(world) as f64, "{when}: открыто клеток");
+        assert_eq!(radius, fog.radius, "{when}: радиус обзора");
+        assert_eq!(beam, fog.beam.map_or(0., f64::from), "{when}: фонарик");
+        let ours = fog.home.map_or([0.; 4], |home| home.map(f64::from));
+        assert_eq!(home, ours, "{when}: рамка дома");
+        if (i + 1) % every == 0 {
+            same_map(&when, &maps[i / every], world);
         }
     }
-    assert!(input.is_empty(), "Лишние данные в конце выгрузки");
-    println!(
-        "Туман совпал с Godot. Карт {maps}, шагов {steps}, открыто {opened} из {} клеток",
-        maps * WIDTH * HEIGHT
+    (steps.len() / STEP, vistas)
+}
+
+fn fell(world: &mut GameWorld, cells: &Variant) {
+    let Variant::PackedInt32Array(cells) = cells else {
+        panic!("клетки дерева {cells:?}")
+    };
+    for &cell in cells {
+        let width = WIDTH as i32;
+        world.set_tile(cell % width, cell / width, 0);
+    }
+}
+
+fn count(world: &GameWorld) -> usize {
+    world.explored.iter().filter(|&&seen| seen != 0).count()
+}
+
+fn same_map(when: &str, godot: &Variant, world: &GameWorld) {
+    let godot = godot.as_bytes().unwrap();
+    let wrong: Vec<_> = (0..godot.len())
+        .filter(|&i| godot[i] != world.explored[i])
+        .map(|i| (i % WIDTH, i / WIDTH, godot[i]))
+        .collect();
+    let first = &wrong[..wrong.len().min(8)];
+    assert!(
+        wrong.is_empty(),
+        "{when}: разошлось {} клеток, {first:?}",
+        wrong.len()
     );
-    Ok(())
+}
+
+fn list(value: &Variant) -> &[Variant] {
+    match value {
+        Variant::Array(items) => items,
+        other => panic!("ожидался список, а не {other:?}"),
+    }
 }

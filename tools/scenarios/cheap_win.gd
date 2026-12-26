@@ -43,7 +43,7 @@ func _cheap() -> bool:
 	# Призма лагеря на пути белого дала бы три цвета — это уже не «два предмета».
 	for m in World.machines.values():
 		if m is Prism:
-			m.queue_free()
+			remove_machine((m as Prism).cell)   # не queue_free: снесённая оставалась в World.machines
 	if not MachineBase.place_machine("Collector", col):
 		ok("коллектор дешёвого пути поставлен", false, str(col))
 		return false
@@ -73,8 +73,7 @@ func _cheap() -> bool:
 	var launched: bool = Game.core_launch()
 	ok("E у ядра релей не стартует", not launched and not Game.relay_active, Game.free_block_text())
 	ok("победы нет", Game.state != Game.State.WON)
-	if collector != null and is_instance_valid(collector):
-		collector.queue_free()
+	remove_machine(col)
 	return not Game.relay_active and Game.core_arc_count() == 0 and Game.state != Game.State.WON
 
 
@@ -165,7 +164,7 @@ func _read_camp_terminal() -> bool:
 	# Ядро дешёвого пути перехватывает E и держит цель, пока стоит.
 	for m in World.machines.values():
 		if m is RainbowCore and is_instance_valid(m):
-			m.queue_free()
+			remove_machine((m as RainbowCore).cell)
 	await await_frame()
 	await wait(0.3)
 	var before: int = Game.tasks_done

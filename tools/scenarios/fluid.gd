@@ -14,6 +14,8 @@ extends ScenarioBase
 ##   D — видимость: 1 порция — тайл AIR, 2 — тайл WATER.
 ##   E — источник у ямки: вода стекает в ямку целиком, сухо по другую сторону.
 ##   F — пруд вровень с берегами: ведро и вытесненная блоком вода не оставляют горба.
+##   G — столбики на ровной земле, рядом выкопали пол: ямка от воды наискосок снизу.
+##       Вода стекает в неё сама, а лишняя ждёт сверху, пока ямку не углубят.
 ##
 ## В конце — нагрузка (льём в широкую яму сверху) и строка «ЗАМЕР»: шаги
 ## симуляции, клетки сканирования, время шага и кадра. Команда:
@@ -51,7 +53,8 @@ func run() -> void:
 	var c0: int = b0 + 7 + 4
 	var e0: int = c0 + WIDE + 2 + 4
 	var lake: int = e0 + SPACE
-	var x1: int = lake + 20
+	var rim: int = lake + 13
+	var x1: int = rim + 15
 	_measure_terrain()
 	_clear(X0, x1, TOP, F + 2)
 	ok("стенды расчищены", _rect_is(X0, x1, TOP, F + 2, IDs.T.AIR))
@@ -68,6 +71,7 @@ func run() -> void:
 	await _stand_visible(d0)
 	await _stand_source(e0)
 	await _stand_surface(lake)
+	await _stand_rim(rim)
 	await _stress(c0)
 	var calm: bool = await wait_until(func() -> bool: return _pending() == 0, 10.0)
 	ok("вода успокоилась: очередь пересчёта пуста", calm, "в очереди %d" % _pending())
@@ -372,6 +376,46 @@ func _stand_surface(left: int) -> void:
 			and _sum(left, mid - 1, TOP, F - 1) == right + World.FLUID_MAX,
 			"было справа %d, стало слева %d и справа %d" % [right, _sum(left, mid - 1, TOP, F - 1),
 			_sum(mid + 1, left + WIDTH - 1, TOP, F - 1)])
+
+
+## G: два столбика стоят на ровной земле, и пол рядом с ними копают. Ямка от воды наискосок
+## снизу, среди четырёх соседей клетки её нет — вода всё равно замечает её сама.
+func _stand_rim(x0: int) -> void:
+	for y in range(F, F + 3):
+		for x in range(x0, x0 + 13):
+			World.set_tile(x, y, IDs.T.STONE)
+	var rims: Array[Vector2i] = [Vector2i(x0 + 3, F - 1), Vector2i(x0 + 9, F - 1)]
+	var dips: Array[Vector2i] = [Vector2i(x0 + 2, F), Vector2i(x0 + 10, F)]
+	var full: Array = [World.FLUID_MAX, World.FLUID_MAX]
+	for c in rims:
+		World.set_fluid(c, World.FLUID_MAX)
+	for x in [x0 + 5, x0 + 7]:
+		World.set_tile(x, F, IDs.T.AIR)
+	await wait(1.0)
+	ok("ямка через клетку: на ровной земле столбики стоят", _levels(rims) == full, str(_levels(rims)))
+	for c in dips:
+		World.set_tile(c.x, c.y, IDs.T.AIR)
+	await wait_until(func() -> bool: return _levels(dips) == full, 3.0)
+	ok("ямка рядом: вода сама стекла в неё целиком, слева и справа",
+			_levels(dips) == full and _levels(rims) == [0, 0],
+			"на краю %s, в ямках %s" % [_levels(rims), _levels(dips)])
+	for c in rims:
+		World.set_fluid(c, World.FLUID_MAX)
+	await wait(1.0)
+	var over: int = _sum(x0, x0 + 12, TOP, F - 1)
+	ok("ямка полная: лишняя вода ждёт сверху", over == 2 * World.FLUID_MAX and _levels(dips) == full,
+			"сверху %d, в ямках %s" % [over, _levels(dips)])
+	for c in dips:
+		World.set_tile(c.x, c.y + 1, IDs.T.AIR)
+	await wait_until(func() -> bool: return _levels(dips) == full and _pending() == 0, 3.0)
+	over = _sum(x0, x0 + 12, TOP, F - 1)
+	var inside: int = _sum(x0, x0 + 12, F, F + 1)
+	ok("ямку углубили: ушла вся вода, ни порции не потерялось", over == 0 and inside == 4 * World.FLUID_MAX,
+			"сверху %d, в ямках %d, в очереди %d" % [over, inside, _pending()])
+
+
+func _levels(cells: Array[Vector2i]) -> Array:
+	return cells.map(func(c: Vector2i) -> int: return World.fluid_level(c))
 
 
 ## Не скриншот: вырезка прямо из тайлмапа стенда, без освещения и интерфейса.

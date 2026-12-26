@@ -1,0 +1,294 @@
+//! Холст: рисунок как список вызовов `CanvasItem` из Godot. Пиксели по списку считает
+//! клиент, а сам список сверяется с игрой без экрана.
+
+use crate::{
+    catalog::Rgba,
+    glow,
+    math::{sqrt, Vec2},
+    pixels::Image,
+};
+use alloc::{rc::Rc, vec::Vec};
+
+/// Rect2 из Godot.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Rect {
+    pub const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn right(self) -> f32 {
+        self.x + self.w
+    }
+
+    pub fn bottom(self) -> f32 {
+        self.y + self.h
+    }
+
+    pub fn contains(self, x: f32, y: f32) -> bool {
+        (self.x..self.right()).contains(&x) && (self.y..self.bottom()).contains(&y)
+    }
+
+    pub fn moved(self, by: Vec2) -> Self {
+        Self {
+            x: self.x + by.x,
+            y: self.y + by.y,
+            ..self
+        }
+    }
+
+    /// Есть ли общая площадь. Касание краями не в счёт.
+    pub fn intersects(self, other: Self) -> bool {
+        self.x < other.right()
+            && other.x < self.right()
+            && self.y < other.bottom()
+            && other.y < self.bottom()
+    }
+
+    /// Лежит ли другой прямоугольник внутри целиком.
+    pub fn encloses(self, other: Self) -> bool {
+        other.x >= self.x
+            && other.y >= self.y
+            && other.right() <= self.right()
+            && other.bottom() <= self.bottom()
+    }
+
+    /// Шире на `by` с каждой стороны.
+    pub fn grow(self, by: f32) -> Self {
+        Self::new(self.x - by, self.y - by, self.w + by * 2., self.h + by * 2.)
+    }
+}
+
+/// Команда рисования. Новые добавляем, когда их просит перенесённый рисунок.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Draw {
+    /// `draw_rect(rect, color)`.
+    Rect(Rect, Rgba),
+    /// `draw_texture_rect_region(image, to, from, tint)`, точки без сглаживания.
+    Picture {
+        image: Rc<Image>,
+        to: Rect,
+        from: Rect,
+        tint: Rgba,
+    },
+    /// `draw_line(from, to, color, width)`.
+    Line {
+        from: Vec2,
+        to: Vec2,
+        width: f32,
+        color: Rgba,
+    },
+    /// `draw_circle(center, radius, color)`.
+    Circle {
+        center: Vec2,
+        radius: f32,
+        color: Rgba,
+    },
+    /// `draw_colored_polygon` из трёх точек.
+    Triangle([Vec2; 3], Rgba),
+    /// Ореол света: тёплая картинка [`fade`](crate::glow::fade), растянутая на рамку
+    /// и умноженная на цвет.
+    Glow(Rect, Rgba),
+}
+
+impl Draw {
+    /// Квадрат, за который фигура не выходит.
+    pub fn bounds(&self) -> Rect {
+        let around = |points: &[Vec2], margin: f32| {
+            let side = |axis: fn(&Vec2) -> f32| {
+                let low = points.iter().map(axis).fold(f32::INFINITY, f32::min);
+                let high = points.iter().map(axis).fold(f32::NEG_INFINITY, f32::max);
+                (low, high - low)
+            };
+            let ((x, w), (y, h)) = (side(|p| p.x), side(|p| p.y));
+            Rect::new(x, y, w, h).grow(margin)
+        };
+        match self {
+            Self::Rect(rect, _) | Self::Glow(rect, _) => *rect,
+            Self::Picture { to, .. } => *to,
+            Self::Line {
+                from, to, width, ..
+            } => around(&[*from, *to], *width),
+            Self::Circle { center, radius, .. } => around(&[*center], *radius),
+            Self::Triangle(corners, _) => around(corners, 0.),
+        }
+    }
+
+    /// Картинка целиком и точка в точку: без растяжения.
+    pub fn is_whole(&self) -> bool {
+        match self {
+            Self::Picture {
+                image, to, from, ..
+            } => {
+                let whole = Rect::new(0., 0., image.width as f32, image.height as f32);
+                *from == whole && (to.w, to.h) == (whole.w, whole.h)
+            }
+            _ => false,
+        }
+    }
+
+    /// Цвет, который команда кладёт в точку с серединой `(x, y)`. `None` — мимо фигуры.
+    /// Точка на границе достаётся верхнему левому краю, как у видеокарты.
+    pub fn ink(&self, x: f32, y: f32) -> Option<Rgba> {
+        match self {
+            Self::Rect(rect, color) => rect.contains(x, y).then_some(*color),
+            Self::Glow(rect, color) => rect.contains(x, y).then(|| {
+                let texel = |gap: f32, side: f32| (gap * (glow::SIDE as f32 / side)) as usize;
+                let (column, row) = (texel(x - rect.x, rect.w), texel(y - rect.y, rect.h));
+                Rgba {
+                    a: color.a * f32::from(glow::fade(column, row)) / 255.,
+                    ..glow::warm(*color)
+                }
+            }),
+            Self::Picture {
+                image,
+                to,
+                from,
+                tint,
+            } => to.contains(x, y).then(|| {
+                let u = from.x + (x - to.x) * (from.w / to.w);
+                let v = from.y + (y - to.y) * (from.h / to.h);
+                let texel = image.get(u as i32, v as i32);
+                Rgba {
+                    r: texel.r * tint.r,
+                    g: texel.g * tint.g,
+                    b: texel.b * tint.b,
+                    a: texel.a * tint.a,
+                }
+            }),
+            Self::Line {
+                from,
+                to,
+                width,
+                color,
+            } => {
+                let (dx, dy) = (to.x - from.x, to.y - from.y);
+                let (px, py) = (x - from.x, y - from.y);
+                let long = sqrt((dx * dx + dy * dy).into()) as f32;
+                // Вдоль и поперёк линии, в точках. Верх и лево — внутри.
+                let forward = if dx == 0. { dy } else { dx }.signum();
+                let along = (px * dx + py * dy) / long * forward;
+                let start = if forward > 0. { 0. } else { -long };
+                let outward = if dy == 0. { dx } else { -dy }.signum();
+                let across = (px * dy - py * dx) / long * outward;
+                let inside = along >= start && along < start + long;
+                (inside && across > -width * 0.5 && across <= width * 0.5).then_some(*color)
+            }
+            Self::Circle {
+                center,
+                radius,
+                color,
+            } => {
+                let (dx, dy) = (x - center.x, y - center.y);
+                (dx * dx + dy * dy <= radius * radius).then_some(*color)
+            }
+            Self::Triangle([a, b, c], color) => {
+                let turn =
+                    |a: &Vec2, b: &Vec2, x, y| (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+                // Обходим по часовой стрелке: внутри всегда справа.
+                let (b, c) = if turn(a, b, c.x, c.y) < 0. {
+                    (c, b)
+                } else {
+                    (b, c)
+                };
+                let inside = [(a, b), (b, c), (c, a)].into_iter().all(|(a, b)| {
+                    let first = b.y < a.y || b.y == a.y && b.x > a.x;
+                    let side = turn(a, b, x, y);
+                    side > 0. || side == 0. && first
+                });
+                inside.then_some(*color)
+            }
+        }
+    }
+}
+
+/// Команды по порядку, последняя лежит сверху.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Canvas {
+    pub list: Vec<Draw>,
+    /// Начало координат следующих команд, как место узла в сцене Godot.
+    origin: Vec2,
+}
+
+impl Canvas {
+    pub fn clear(&mut self) {
+        self.list.clear();
+        self.origin = Vec2::default();
+    }
+
+    /// Дальше рисуем вокруг этой точки.
+    pub fn move_to(&mut self, origin: Vec2) {
+        self.origin = origin;
+    }
+
+    fn point(&self, point: Vec2) -> Vec2 {
+        Vec2 {
+            x: self.origin.x + point.x,
+            y: self.origin.y + point.y,
+        }
+    }
+
+    fn place(&self, rect: Rect) -> Rect {
+        rect.moved(self.origin)
+    }
+
+    pub fn rect(&mut self, rect: Rect, color: Rgba) {
+        self.list.push(Draw::Rect(self.place(rect), color));
+    }
+
+    /// Гладкая линия. По сетке точек её чертит [`Grid::line`](crate::pixels::Grid::line).
+    pub fn stroke(&mut self, from: Vec2, to: Vec2, width: f64, color: Rgba) {
+        self.list.push(Draw::Line {
+            from: self.point(from),
+            to: self.point(to),
+            width: width as f32,
+            color,
+        });
+    }
+
+    /// Гладкий круг.
+    pub fn disk(&mut self, center: Vec2, radius: f64, color: Rgba) {
+        self.list.push(Draw::Circle {
+            center: self.point(center),
+            radius: radius as f32,
+            color,
+        });
+    }
+
+    pub fn triangle(&mut self, corners: [Vec2; 3], color: Rgba) {
+        let corners = corners.map(|corner| self.point(corner));
+        self.list.push(Draw::Triangle(corners, color));
+    }
+
+    /// Ореол света в рамке.
+    pub fn glow(&mut self, rect: Rect, color: Rgba) {
+        self.list.push(Draw::Glow(self.place(rect), color));
+    }
+
+    /// Картинка целиком, `at` — её левый верхний угол.
+    pub fn picture(&mut self, image: &Rc<Image>, at: Vec2, tint: Rgba) {
+        let from = Rect::new(0., 0., image.width as f32, image.height as f32);
+        let to = Rect {
+            x: at.x,
+            y: at.y,
+            ..from
+        };
+        self.region(image, to, from, tint);
+    }
+
+    /// Кусок картинки `from` на место `to`.
+    pub fn region(&mut self, image: &Rc<Image>, to: Rect, from: Rect, tint: Rgba) {
+        self.list.push(Draw::Picture {
+            image: image.clone(),
+            to: self.place(to),
+            from,
+            tint,
+        });
+    }
+}

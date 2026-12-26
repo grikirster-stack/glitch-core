@@ -1,0 +1,548 @@
+//! Лапы героя: копка, стройка, обшивка, вода в ведре, снежные горки, двери и еда
+//! (_pointer_actions и всё, что она зовёт, из scripts/entities/player.gd).
+//!
+//! Врага и растение под курсором проверяют раньше копки, поворот постройки — раньше
+//! стройки: это другие системы. Своих вещей они ждут событием Event::Foreign.
+
+use crate::body::{cell_of, center, Ray, Space, Walker, TILE, UNBREAKABLE};
+use crate::catalog::{balance, pick_speed, Bucket, Catalog, Item, Place, Tile};
+use crate::cells::{Cells, WATER_FULL};
+use crate::hero::{Hero, Traits, SIZE};
+use crate::inventory::{Inventory, Stack};
+use crate::math::Vec2;
+use crate::terrain::{HEIGHT, WIDTH};
+use alloc::vec::Vec;
+
+/// Дальше от середины героя лапы не достают.
+pub const REACH: f64 = 5.6 * 16.;
+const WATER_REACH: f64 = REACH + 8.;
+/// Секунды между блоками, пока кнопка зажата.
+const PLACE_GAP: f64 = 0.16;
+/// Быстрее самой мягкой клетки лапы не копают.
+const SOFTEST: f64 = 0.15;
+/// Удар слышно через каждую такую долю раскопанной клетки.
+const STRIKE: f64 = 0.35;
+/// Копка шумит сильнее бега.
+const DIG_NOISE: f64 = 46.;
+/// Вода, вылитая на лаву, ложится сверху, если лавы над клеткой не больше.
+const LAVA_DEPTH: usize = 8;
+/// На столько клеток выше полного пруда ещё находится место для воды.
+const POUR_UP: i32 = 4;
+
+pub type Cell = (i32, i32);
+
+/// Мышь или палец на этом шаге.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hands {
+    /// Точка мира под курсором.
+    pub at: Vec2,
+    pub dig: bool,
+    /// Поставить или применить вещь из лапы.
+    pub place: bool,
+}
+
+/// Почему ничего не вышло. Слова для игрока подбирает клиент.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Refusal {
+    Far,
+    Busy,
+    /// Клетка налезает на самого героя.
+    Hero,
+    /// Фундамент Мурграда или чужое хозяйство.
+    Guarded,
+    /// Решётку ставят только на вентиляцию.
+    NoVent,
+    NotSnow,
+    NotWater,
+    /// Лаву не зачерпнуть.
+    Lava,
+    /// Воды на донышке.
+    Shallow,
+    /// Воду некуда вылить.
+    NoRoom,
+    /// Здоровье полное, есть незачем.
+    Full,
+    /// Лапа упёрлась в другую клетку.
+    Blocked,
+}
+
+/// Что случилось за шаг. По событиям играют звук и искры, кладут вещи на землю
+/// и ведут счёт добычи.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    /// Клетка держится, от неё летит крошка.
+    Struck {
+        cell: Cell,
+        tile: Tile,
+    },
+    Broken {
+        cell: Cell,
+        tile: Tile,
+    },
+    /// С клетки сняли фон.
+    Stripped {
+        cell: Cell,
+    },
+    Dropped {
+        stack: Stack,
+        at: Vec2,
+    },
+    /// Вещь из лапы сработала: блок встал, вода вылита, плод съеден.
+    Used {
+        cell: Cell,
+        item: Item,
+    },
+    /// Вещь применяет другая система: постройка, семечко, зелье, бросок.
+    Foreign {
+        cell: Cell,
+        item: Item,
+    },
+    /// Под курсором постройка, которая крутится. Вещь в лапе тогда ни при чём.
+    Turned {
+        cell: Cell,
+    },
+    /// Кнопку на ней ещё держат: крутиться она больше не станет, но щёлкает.
+    Clicked {
+        cell: Cell,
+    },
+    Refused {
+        cell: Cell,
+        why: Refusal,
+    },
+}
+
+/// Мир под лапами. Чего не видно по клеткам, отвечают замыкания.
+pub struct Land<'a> {
+    pub catalog: &'a Catalog,
+    pub cells: &'a mut Cells,
+    /// Фон клеток, 0 — фона нет. Код — из Place::Sheath.
+    pub sheath: &'a mut [u8],
+    /// Стоит ли в клетке постройка.
+    pub built: &'a dyn Fn(i32, i32) -> bool,
+    /// Крутится ли она.
+    pub turns: &'a dyn Fn(i32, i32) -> bool,
+    /// Нельзя ли здесь копать.
+    pub guarded: &'a dyn Fn(i32, i32) -> bool,
+    pub vent: &'a dyn Fn(i32, i32) -> bool,
+}
+
+impl Land<'_> {
+    pub fn space(&self) -> Space<'_> {
+        Space {
+            catalog: self.catalog,
+            tiles: self.cells.tiles(),
+        }
+    }
+
+    pub fn tile(&self, (x, y): Cell) -> Tile {
+        Tile(self.cells.tile(x, y))
+    }
+
+    fn set(&mut self, (x, y): Cell, tile: Tile) {
+        self.cells.set_tile(x, y, tile.0);
+    }
+
+    fn sheath_at(&mut self, cell: Cell) -> Option<&mut u8> {
+        inside(cell).then(|| &mut self.sheath[cell.1 as usize * WIDTH + cell.0 as usize])
+    }
+
+    pub fn can_dig(&self, cell: Cell) -> bool {
+        let tile = self.tile(cell);
+        let breaks = tile != Tile::AIR && !tile.is_liquid();
+        breaks && self.catalog.tile(tile).hard <= UNBREAKABLE && !(self.guarded)(cell.0, cell.1)
+    }
+
+    /// Какую клетку копнёт лапа, протянутая к точке at. Сквозь стену не копают:
+    /// это первая преграда по дороге.
+    pub fn dig_target(&self, hero: &Hero, at: Vec2) -> Option<Cell> {
+        if !at.x.is_finite() || !at.y.is_finite() {
+            return None;
+        }
+        // От середины клетки героя: луч от самих лап цеплял бы пол.
+        let from = center(cell_of(hero.position));
+        let to = from + (at - from).limit_length(REACH + 2. * TILE);
+        let hit = self.space().first_on_ray(Ray::Dig, from, to, self.built)?;
+        (self.can_dig(hit) && !far(hero, hit, REACH)).then_some(hit)
+    }
+
+    /// Можно ли занять клетку вещью из лапы.
+    fn vacant(&self, hero: &Hero, cell: Cell) -> Result<(), Refusal> {
+        let tile = self.tile(cell);
+        if !inside(cell) || far(hero, cell, REACH) {
+            Err(Refusal::Far)
+        } else if tile != Tile::AIR && !tile.is_liquid() || (self.built)(cell.0, cell.1) {
+            Err(Refusal::Busy)
+        } else if covers(cell, hero) {
+            Err(Refusal::Hero)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Роняет стебли и шляпки, оставшиеся без опоры. Возвращает клетки стеблей:
+    /// каждая даёт бревно.
+    fn fell(&mut self, (x, y): Cell) -> Vec<Cell> {
+        let region = (x - 10..=x + 10).flat_map(|x| (y - 18..=y + 2).map(move |y| (x, y)));
+        let trees: Vec<Cell> = region
+            .filter(|&cell| inside(cell) && wooden(self.tile(cell)))
+            .collect();
+        let rooted = |&(x, y): &Cell| self.catalog.tile(self.tile((x, y + 1))).solid;
+        let mut held: Vec<Cell> = trees.iter().copied().filter(rooted).collect();
+        let mut next = 0;
+        while let Some(&(x, y)) = held.get(next) {
+            next += 1;
+            for side in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if trees.contains(&side) && !held.contains(&side) {
+                    held.push(side);
+                }
+            }
+        }
+        let mut logs = Vec::new();
+        for cell in trees.into_iter().filter(|cell| !held.contains(cell)) {
+            if self.tile(cell) == Tile::TREE {
+                logs.push(cell);
+            }
+            self.set(cell, Tile::AIR);
+        }
+        logs
+    }
+
+    /// Куда выльется ведро: в саму клетку или в свободную над ней.
+    fn pour_cell(&self, (x, mut y): Cell) -> Option<Cell> {
+        for _ in 0..LAVA_DEPTH {
+            if self.tile((x, y)) == Tile::LAVA {
+                y -= 1;
+            }
+        }
+        for cell in (0..POUR_UP).map(|k| (x, y - k)) {
+            let open = matches!(self.tile(cell), Tile::AIR | Tile::WATER);
+            if !inside(cell) || !open || (self.built)(cell.0, cell.1) {
+                return None;
+            }
+            if self.cells.water_at(cell.0, cell.1) < WATER_FULL {
+                return Some(cell);
+            }
+        }
+        None
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Paws {
+    /// Что копнёт кнопка, если нажать её сейчас.
+    pub aim: Option<Cell>,
+    /// Клетка, которую копают, и её раскопанная доля.
+    pub target: Option<Cell>,
+    pub progress: f64,
+    /// События последнего шага.
+    pub events: Vec<Event>,
+    /// Сколько ждать следующего блока. Ноль — кнопка отпущена.
+    pause: f64,
+    /// Через сколько секунд лапы снова бросят звёздочку.
+    pub(crate) throw: f64,
+    digging: bool,
+    blocked: Option<Cell>,
+}
+
+impl Paws {
+    /// Один шаг игры. Зовётся после хода героя.
+    pub fn step(
+        &mut self,
+        land: &mut Land,
+        hero: &mut Hero,
+        bag: &mut Inventory,
+        traits: &Traits,
+        hands: Hands,
+        dt: f64,
+    ) {
+        self.events.clear();
+        let cell = cell_of(hands.at);
+        let near = hands.at.distance_to(hero.position) <= REACH;
+        self.aim = land.dig_target(hero, hands.at);
+        if hands.dig {
+            self.dig(land, bag, traits, cell, near, dt);
+            if self.aim.is_some() {
+                hero.make_noise(DIG_NOISE);
+            }
+        } else {
+            self.progress = 0.;
+            self.target = None;
+        }
+        self.digging = hands.dig;
+        self.throw = (self.throw - dt).max(0.);
+        if !hands.place {
+            self.pause = 0.;
+            return;
+        }
+        let fresh = self.pause == 0.;
+        let item = bag.selected_stack().item;
+        let anywhere = matches!(
+            land.catalog.item(item).place,
+            Place::Throw(_) | Place::Wave(_)
+        );
+        self.pause -= dt;
+        if anywhere {
+            // Бросок и зелье клетки не ждут. Одно нажатие — одна вещь.
+            self.pause = PLACE_GAP;
+            if fresh {
+                self.events.push(Event::Foreign { cell, item });
+            }
+        } else if self.pause <= 0. && near {
+            self.pause = PLACE_GAP;
+            if (land.turns)(cell.0, cell.1) {
+                // Одно нажатие — один поворот.
+                self.events.push(if fresh {
+                    Event::Turned { cell }
+                } else {
+                    Event::Clicked { cell }
+                });
+                return;
+            }
+            match self.apply(land, hero, bag, traits, cell, fresh) {
+                // Пока кнопка зажата, отказ не повторяют.
+                Err(why) if fresh => self.refuse(cell, why),
+                _ => {}
+            }
+        } else if fresh && !near {
+            self.pause = PLACE_GAP;
+            self.refuse(cell, Refusal::Far);
+        }
+    }
+
+    /// Лапы заняты растением: оно ближе земли за ним. `done` — какая доля уже срублена.
+    pub fn chop(&mut self, land: &Land, hero: &Hero, at: Vec2, done: f64) {
+        self.events.clear();
+        self.aim = land.dig_target(hero, at);
+        self.progress = done;
+        self.digging = true;
+    }
+
+    /// Лапы бьют врага. Клетка под ним копаться не начнёт, а начатая подождёт.
+    pub fn strike(&mut self, land: &Land, hero: &Hero, at: Vec2) {
+        self.events.clear();
+        self.aim = land.dig_target(hero, at);
+        self.digging = true;
+    }
+
+    /// Мир закрыло окно: копка и стройка начнутся с нового нажатия.
+    pub fn release(&mut self) {
+        *self = Self {
+            events: core::mem::take(&mut self.events),
+            blocked: self.blocked,
+            throw: self.throw,
+            ..Self::default()
+        };
+        self.events.clear();
+    }
+
+    fn refuse(&mut self, cell: Cell, why: Refusal) {
+        self.events.push(Event::Refused { cell, why });
+    }
+
+    fn drop(&mut self, item: Item, at: Vec2) {
+        let stack = Stack::new(item, 1);
+        self.events.push(Event::Dropped { stack, at });
+    }
+
+    fn dig(
+        &mut self,
+        land: &mut Land,
+        bag: &Inventory,
+        traits: &Traits,
+        cell: Cell,
+        near: bool,
+        dt: f64,
+    ) {
+        let fresh = !self.digging;
+        let solid = land.catalog.tile(land.tile(cell)).solid;
+        if solid && self.aim != Some(cell) && (fresh || self.blocked != Some(cell)) {
+            self.blocked = Some(cell);
+            self.refuse(cell, Refusal::Blocked);
+        }
+        if fresh && near && (land.guarded)(cell.0, cell.1) {
+            self.refuse(cell, Refusal::Guarded);
+        }
+        let Some(aim) = self.aim else {
+            self.progress = 0.;
+            if near && fresh && bag.selected_stack().is_empty() {
+                self.strip(land, cell);
+            }
+            return;
+        };
+        if self.target != Some(aim) {
+            self.target = Some(aim);
+            self.progress = 0.;
+        }
+        let tile = land.tile(aim);
+        let tired = if traits.exhausted {
+            balance::FATIGUE_SLOW
+        } else {
+            1.
+        };
+        let speed = tired * traits.dig * pick_speed(bag.pick_tier());
+        self.progress += dt / land.catalog.tile(tile).hard.max(SOFTEST) * speed;
+        if self.progress % STRIKE < dt {
+            self.events.push(Event::Struck { cell: aim, tile });
+        }
+        if self.progress >= 1. {
+            self.progress = 0.;
+            self.shatter(land, aim, tile);
+        }
+    }
+
+    fn shatter(&mut self, land: &mut Land, cell: Cell, tile: Tile) {
+        let loot = land.catalog.drop(tile);
+        land.set(cell, Tile::AIR);
+        if wooden(tile) || wooden(land.tile((cell.0, cell.1 - 1))) {
+            for log in land.fell(cell) {
+                self.drop(Item::LOG, center(log));
+            }
+        }
+        self.events.push(Event::Broken { cell, tile });
+        if loot != Item::NONE {
+            self.drop(loot, center(cell));
+        }
+    }
+
+    /// Пустая лапа снимает с клетки фон.
+    fn strip(&mut self, land: &mut Land, cell: Cell) {
+        let Some(sheath) = land.sheath_at(cell).filter(|code| **code != 0) else {
+            return;
+        };
+        let item = match core::mem::take(sheath) {
+            2 => Item::PLANK_WALL,
+            3 => Item::BARK_HOLLOW,
+            _ => Item::SHEATH,
+        };
+        self.events.push(Event::Stripped { cell });
+        self.drop(item, center(cell));
+    }
+
+    /// Применяет вещь из лапы к клетке. Блоки ставятся и дальше, пока кнопка зажата,
+    /// остальное — по одному на нажатие.
+    fn apply(
+        &mut self,
+        land: &mut Land,
+        hero: &mut Hero,
+        bag: &mut Inventory,
+        traits: &Traits,
+        cell: Cell,
+        fresh: bool,
+    ) -> Result<(), Refusal> {
+        let Stack { item, count, .. } = bag.selected_stack();
+        let def = land.catalog.item(item);
+        match def.place {
+            _ if count == 0 => return Ok(()),
+            _ if def.food > 0. => {
+                if !fresh {
+                    return Ok(());
+                }
+                let cheers = balance::FATIGUE_FOOD.iter();
+                let mut cheers = cheers.filter(|(food, _)| *food == item);
+                let cheer = cheers.next().map_or(0., |&(_, cheer)| cheer);
+                hero.eat(def.food, cheer, traits).ok_or(Refusal::Full)?;
+                bag.spend_held();
+            }
+            Place::Tile(tile) => {
+                land.vacant(hero, cell)?;
+                if tile == Tile::VENT_GRATE && !(land.vent)(cell.0, cell.1) {
+                    self.refuse(cell, Refusal::NoVent);
+                    return Ok(());
+                }
+                land.set(cell, tile);
+                bag.spend_held();
+            }
+            Place::Sheath(code) => {
+                land.vacant(hero, cell)?;
+                let Some(sheath) = land.sheath_at(cell).filter(|code| **code == 0) else {
+                    self.refuse(cell, Refusal::Busy);
+                    return Ok(());
+                };
+                *sheath = code;
+                bag.spend_held();
+            }
+            _ if !fresh => return Ok(()),
+            Place::Shaper => shape_snow(land, hero, cell)?,
+            Place::Bucket(Bucket::Empty) => {
+                scoop(land, hero, cell, WATER_FULL.into())?;
+                self.swap_held(land, hero, bag, Item::BUCKET_WATER);
+            }
+            Place::Flask => {
+                scoop(land, hero, cell, balance::FLASK_WATER)?;
+                self.swap_held(land, hero, bag, Item::FLASK_WATER);
+            }
+            Place::Bucket(Bucket::Water) => {
+                if far(hero, cell, WATER_REACH) {
+                    return Err(Refusal::Far);
+                }
+                let (x, y) = land.pour_cell(cell).ok_or(Refusal::NoRoom)?;
+                land.cells.pour(x, y, WATER_FULL.into());
+                self.swap_held(land, hero, bag, Item::BUCKET);
+            }
+            place => {
+                if matches!(place, Place::Machine(_)) {
+                    land.vacant(hero, cell)?;
+                }
+                self.events.push(Event::Foreign { cell, item });
+                return Ok(());
+            }
+        }
+        self.events.push(Event::Used { cell, item });
+        Ok(())
+    }
+
+    /// Ведро в лапе сменилось. Новое ложится в рюкзак, а если он полон — под ноги.
+    fn swap_held(&mut self, land: &Land, hero: &Hero, bag: &mut Inventory, to: Item) {
+        bag.spend_held();
+        let left = bag.add(land.catalog, Stack::new(to, 1));
+        if !left.is_empty() {
+            self.drop(to, hero.position);
+        }
+    }
+}
+
+/// Снежный блок → горка ◢ → горка ◣ → полублок → снова блок.
+fn shape_snow(land: &mut Land, hero: &Hero, cell: Cell) -> Result<(), Refusal> {
+    if far(hero, cell, REACH) {
+        return Err(Refusal::Far);
+    }
+    let before = land.tile(cell);
+    let taken = (land.built)(cell.0, cell.1) || (land.guarded)(cell.0, cell.1);
+    let shape = land.catalog.shape_next(before).filter(|_| !taken);
+    land.set(cell, shape.ok_or(Refusal::NotSnow)?);
+    if land.space().blocked(Walker::Hero, hero.position, SIZE) {
+        land.set(cell, before);
+        return Err(Refusal::Hero);
+    }
+    Ok(())
+}
+
+fn scoop(land: &mut Land, hero: &Hero, cell: Cell, amount: i32) -> Result<(), Refusal> {
+    if far(hero, cell, WATER_REACH) {
+        return Err(Refusal::Far);
+    }
+    match land.tile(cell) {
+        Tile::LAVA => Err(Refusal::Lava),
+        Tile::WATER if land.cells.scoop(cell.0, cell.1, amount) > 0 => Ok(()),
+        Tile::WATER => Err(Refusal::Shallow),
+        _ => Err(Refusal::NotWater),
+    }
+}
+
+fn inside((x, y): Cell) -> bool {
+    (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y)
+}
+
+fn far(hero: &Hero, cell: Cell, reach: f64) -> bool {
+    center(cell).distance_to(hero.position) > reach
+}
+
+fn wooden(tile: Tile) -> bool {
+    matches!(tile, Tile::TREE | Tile::LEAVES)
+}
+
+/// Налезает ли клетка на героя. Касание не в счёт.
+fn covers((x, y): Cell, hero: &Hero) -> bool {
+    let corner = Vec2::new(f64::from(x) * TILE, f64::from(y) * TILE);
+    hero.touches(corner, TILE as f32)
+}

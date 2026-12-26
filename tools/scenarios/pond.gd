@@ -299,6 +299,12 @@ func _barrel() -> void:
 	barrel.interact(player)
 	ok("без пустого ведра воду не набрать", barrel.buckets() == Balance.BARREL_CAP and note_has("Нужно пустое ведро"))
 	_give(IDs.I.BUCKET, 1)
+	# Ведро в лапе, курсор в стороне (на телефоне так всегда): плашка — о бочке, а не «ПКМ по воде».
+	aim(player.global_position + Vector2(0.0, -60.0))
+	await wait(0.3)
+	var by_hand: String = String(UI.hud.hint_text)
+	ok("пустое ведро в лапе у бочки — плашка зовёт набрать из неё", player.inv.selected_stack().id == IDs.I.BUCKET
+			and by_hand.contains("[E] — набрать ведро"), "«%s»" % by_hand)
 	select_empty_slot()
 	aim(barrel.global_position)
 	await wait(0.3)

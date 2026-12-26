@@ -154,8 +154,8 @@ const TOUCH_THROW_BASKET: String = "Тапни — бросить мяч · це
 const HINT_THROW_FLASK: String = "ПКМ — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
 const TOUCH_THROW_FLASK: String = "Тапни — бросить склянку · разобьётся, вода остудит лаву"   # i18n: таблица
 ## Склянка зелья для розыгрыша в лапе (ADR-029 § 19).
-const HINT_THROW_PRANK: String = "ПКМ — бросить склянку: облить друга зельем"   # i18n: таблица
-const TOUCH_THROW_PRANK: String = "Тапни — бросить склянку · облить друга зельем"   # i18n: таблица
+const HINT_THROW_PRANK: String = "ПКМ — бросить склянку: облить друга или жителя"   # i18n: таблица
+const TOUCH_THROW_PRANK: String = "Тапни — бросить склянку · облить друга или жителя"   # i18n: таблица
 const HINT_FLASK_FILL: String = "ПКМ по воде — набрать склянку"   # i18n: таблица
 const TOUCH_FLASK_FILL: String = "Тапни воду — набрать склянку"   # i18n: таблица
 const TOUCH_THROW: String = "Тап — бросить звёздочку · целься во врага"   # i18n: таблица
@@ -224,6 +224,14 @@ const HINT_LIZARD_SAND: String = "Ты в песке: плыви. У повер�
 const HINT_LIZARD_SANDED: String = "Зелье кончилось — выбирайся из песка!"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
+## Заколдован склянкой (ADR-029 § 24): что сделать, чтобы снова стать котиком, — по шагам, и сколько
+## чарам осталось самим. Смесь зелий без чар: кто ты и сколько ещё.
+const HINT_CURE_DIG: String = "Чтобы расколдоваться, накопай: {what} {k}/{n} · {s} с"   # i18n: таблица
+const HINT_CURE_MAKE: String = "Открой рюкзак и сделай «Расколдунчик»! · {s} с"   # i18n: таблица
+const HINT_CURE_TAKE: String = "Возьми «Расколдунчик» в лапу и съешь! · {s} с"   # i18n: таблица
+const HINT_CURE_EAT: String = "ПКМ — съесть «Расколдунчик» и стать котиком"   # i18n: таблица
+const TOUCH_CURE_EAT: String = "Тапни — съесть «Расколдунчик»"   # i18n: таблица
+const HINT_MIX: String = "Ты {form}! Ещё {s} с"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -850,6 +858,9 @@ var _intro_done: bool = false
 var _pharos_seen: int = 0
 const DAY_RECAP = preload("res://scripts/ui/day_recap.gd")
 var day_recap = null
+## Листок письма Первой семёрки (LetterMarks.Paper), px HUD; пусто — листка нет. Закрыл ленту — её строки
+## ждут, пока письмо читают (feed_under_paper).
+var paper_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -944,9 +955,11 @@ func _process(delta: float) -> void:
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	hurt_t = maxf(0.0, hurt_t - delta)
-	_age_notes(delta)
-	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
-	if not is_visible_in_tree():
+	if not feed_under_paper():
+		_age_notes(delta)
+	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам. При выходе в меню мир
+	# уходит со сцены на кадр раньше, чем меню встаёт: по герою вне дерева считать нечего.
+	if not is_visible_in_tree() or (is_instance_valid(player) and not player.is_inside_tree()):
 		stat_us += Time.get_ticks_usec() - t0
 		return
 
@@ -1016,22 +1029,33 @@ func under_end_screen() -> bool:
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
 	text = device_words(text)
-	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text),
-			"show": note_show(text), "on": false, "wait": 0.0})
-	while notes.size() > 6:
-		notes.remove_at(0)
 	_note_serial += 1
+	# Длинное сообщение — несколькими строками ленты подряд (note_parts): "from" — оно целиком, "said" —
+	# его номер, один на все части. Значок — у первой.
+	for part in note_parts(text, NOTE_ICON_PAD if icon > 0 else 0.0):
+		notes.append({"text": part, "from": text, "said": _note_serial, "color": color, "ttl": note_ttl(part),
+				"icon": icon, "need": note_need(part), "show": note_show(part), "on": false, "wait": 0.0})
+		icon = 0
+	while notes.size() > NOTES_MAX:
+		notes.remove_at(0)
 
 
 ## Поменять слова уведомления, которое ещё на экране: хост поправил реплику чата
 ## (NetChat._fix). Время показа то же. true — такое уведомление было.
 func replace_note(old_text: String, new_text: String) -> bool:
 	old_text = device_words(old_text)
-	for note in notes:
-		if String(note["text"]) == old_text:
-			note["text"] = device_words(new_text)
-			_note_serial += 1
-			return true
+	for i in notes.size():
+		if String(notes[i].get("from", notes[i]["text"])) != old_text:
+			continue
+		notes[i]["text"] = device_words(new_text)
+		notes[i]["from"] = notes[i]["text"]
+		# Было разбито на части — остальные убираем: прежних слов в ленте не остаётся.
+		var said: int = int(notes[i].get("said", -1))
+		for j in range(notes.size() - 1, i, -1):
+			if said >= 0 and int(notes[j].get("said", -1)) == said:
+				notes.remove_at(j)
+		_note_serial += 1
+		return true
 	return false
 
 
@@ -1071,7 +1095,7 @@ func _fill_key() -> void:
 	_key[64] = card_have
 	_key[65] = card_need
 	_key[66] = 1 if card_mark_on else (2 if card_at != Vector2.INF else 0)
-	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0)
+	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0) + (4 if feed_under_paper() else 0)
 	_fill_team_key()   # СЕТЬ (MP-J): [46..61]
 	if player == null:
 		_key[12] = 0
@@ -1082,6 +1106,7 @@ func _fill_key() -> void:
 	_key[14] = int(player.hp)
 	# Импульс и воздух под водой (пузырьки) — в одном слоте ключа.
 	_key[15] = int(148.0 * player.impulse_charge()) + (200 if player.bird_splash_mode() else 0) \
+			+ (400 if player.roars() else 600 if player.mix_voice() != 0 else 0) \
 			+ 1000 * int(ceil(player.air * 2.0))
 	# Усталость и сон: полоса, затемнение сна и надпись.
 	_key[68] = int(player.fatigue)
@@ -1386,13 +1411,13 @@ func _hint_for(_pos: Vector2) -> String:
 	if player.is_mouse():
 		if player.mouse_tight:
 			return tr(HINT_MOUSE_TIGHT)
-		return tr(HINT_MOUSE) % ceili(player.mouse_t)
+		return _form_line(tr(HINT_MOUSE) % ceili(player.mouse_t))
 	# Улитка (грибное зелье, ADR-029 § 17): лапок нет — плашка считает секунды.
 	if player.is_snail():
-		return tr(HINT_SNAIL) % ceili(player.snail_t)
+		return _form_line(tr(HINT_SNAIL) % ceili(player.snail_t))
 	# Мячик (городское зелье, § 18): лапок нет — плашка говорит, как скакать, и считает секунды.
 	if player.is_ball():
-		return tr(TOUCH_BALL_CAT if UI.touch_on else HINT_BALL_CAT) % ceili(player.ball_t)
+		return _form_line(tr(TOUCH_BALL_CAT if UI.touch_on else HINT_BALL_CAT) % ceili(player.ball_t))
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
 		var ih: String = player.house.interior.hint_at(player.global_position)
@@ -1407,6 +1432,9 @@ func _hint_for(_pos: Vector2) -> String:
 		if not station.is_empty():
 			_hint_target = _cell_rect(station.cell)
 			return "[E] — " + String(station.label)
+	# Склянка зелья в лапе и курсор на жителе: указали на него — речь о броске, даже у самой двери.
+	if _aims_flask_at_cat():
+		return tr(HINT_THROW_PRANK)
 	# Домики Мурграда: дверь рядом — войти или выйти.
 	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
 	if door != null:
@@ -1434,19 +1462,20 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(HINT_CATCH) % tr(World.water_life.critter_name(ci))
 	# Пингвин в воде (ADR-029 § 15): сколько ещё; срок вышел — всплывать. На суше — обычные
 	# подсказки: лапы у него работают.
-	if aimed_m == null and player.is_penguin() and player.in_water():
+	if aimed_m == null and player.dives_free() and player.in_water():
 		if player.penguin_wet:
 			return tr(HINT_PENGUIN_WET)
-		return tr(HINT_PENGUIN) % ceili(player.penguin_t)
+		return _form_line(tr(HINT_PENGUIN) % ceili(player.penguin_t))
 	# Под водой — как плыть.
 	if aimed_m == null and player.head_in_water():
 		return tr(HINT_SWIM)
 	# Саламандра в лаве: сколько ещё; срок вышел — всплывать (на берегу — обычные подсказки:
 	# лапы у неё работают).
-	if aimed_m == null and player.is_salamander() and player.touches_lava():
-		if player.salamander_hot:
+	if aimed_m == null and player.lavaproof() and player.touches_lava():
+		# С головой саламандры (§ 24) превращение ждёт берега: счёт дошёл до нуля — всплывать.
+		if player.salamander_hot or player.form_left() <= Balance.MIX_LAVA_HOLD:
 			return tr(HINT_SALAMANDER_HOT)
-		return tr(HINT_SALAMANDER) % ceili(player.salamander_t)
+		return _form_line(tr(HINT_SALAMANDER) % ceili(player.salamander_t))
 	# Ящерица в песке (ADR-029 § 22) — так же: как плыть и сколько ещё, а срок вышел — выбираться.
 	# Это важнее сундука рядом: на сиде 2024 у песка стоит сундук руины, и закопанная ящерица с
 	# кончившимся зельем вместо «выбирайся» читала «[E] — открыть сундук».
@@ -1484,6 +1513,17 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(TOUCH_GRAVE_CARRY if UI.touch_on else HINT_GRAVE_CARRY)
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
+	# Лыжи, санки, доска и фонарик работают сами, без кнопки, а шейперу без снега делать нечего: их строка —
+	# последняя, когда сказать больше нечего. В «Космосклоне» лыжи в лапах с первой секунды, и ни у сундука,
+	# ни у терминала, ни у проката не было видно, что сделает E, а с фонариком — ни у одного тайника под
+	# землёй. Едет с горки быстрее шага — строка прежняя, как катиться: мелькать на ходу ни к чему.
+	var idle: String = ""
+	if place != "" and (_idle_hints().has(place) or (place == tr(HINT_RIDE) and absf(player.vel.x) <= Player.SPEED)):
+		idle = place
+		place = ""
+	# Заколдован склянкой (ADR-029 § 24): как расколдоваться — важнее того, что в лапе.
+	if player.cursed():
+		place = _curse_line()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
 	# — у того объекта, который сработает по E (под курсором, иначе ближайший).
 	var tg: Dictionary = player.interact_target()
@@ -1531,7 +1571,10 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(TOUCH_LEDGE) if UI.touch_on else tr(HINT_LEDGE)
 		if place == "" and not player.on_ledge and player.ledge_lands < HINT_LEDGE_TIMES and player.under_ledge():
 			return tr(TOUCH_LEDGE_UP) if UI.touch_on else tr(HINT_LEDGE_UP)
-		# Крот (ADR-029 § 16): когда сказать больше нечего — сколько ещё он чует руду.
+		# Смесь зелий (§ 24): когда сказать больше нечего — кто ты и сколько ещё.
+		if place == "" and player.mix_head != 0:
+			return _form_line("")
+		# Крот (ADR-029 § 16): то же — сколько ещё он чует руду.
 		if place == "" and player.is_mole():
 			return tr(HINT_MOLE) % ceili(player.mole_t)
 		# Белка (§ 21): то же — как лезть на ёлку и сколько ещё.
@@ -1544,7 +1587,11 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(HINT_LIZARD_HERO) % ceili(player.lizard_t)
 		if place == "" and player.tired():
 			return tr(HINT_TIRED)
-		return place
+		return place if place != "" else idle
+	# Ёлка у трассы, пока котик в пути: как катиться — важнее, чем потрясти.
+	if idle == tr(HINT_RIDE) and String(tg["kind"]) == player.ET_PLANT and absf(player.vel.x) > Player.MOVE_EPS:
+		_hint_target = Rect2()
+		return idle
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	# Телефон, в лапе еда, а герой стоит у своей постройки, которую можно забрать: плашка там —
 	# единственная кнопка «Забрать», и подсказка «съесть» её не занимает.
@@ -1555,7 +1602,11 @@ func _hint_for(_pos: Vector2) -> String:
 			and bool(tg["node"].call("has_squirrel")) and not held.is_empty() and held.id == IDs.I.SEED_SPRUCE
 	# Помятая тенями постройка рядом: камень в лапе — для починки, и плашка говорит о ней, даже если
 	# курсор в стороне. Просто поцарапанная постройка строить не мешает.
-	if place != "" and not eat_by_own and not treat_squirrel and tg.get("cell") != player.building_cell \
+	# Пустое ведро у дождевой бочки: воду набирают из неё, E, — а плашка звала к воде. Курсор на воде —
+	# черпают оттуда.
+	var scoop_barrel: bool = near_own is RainBarrel and held.id == IDs.I.BUCKET \
+			and not bool(player.call("can_bucket_at", player.building_cell))
+	if place != "" and not eat_by_own and not treat_squirrel and not scoop_barrel and tg.get("cell") != player.building_cell \
 			and String(tg["kind"]) != player.ET_GIANT and String(tg["kind"]) != player.ET_GONDOLA \
 			and String(tg["kind"]) != player.ET_WORM \
 			and not (String(tg["kind"]) == player.ET_REPAIR and _dented(tg.get("node"))):
@@ -1700,7 +1751,8 @@ func _hint_for(_pos: Vector2) -> String:
 		var toy: ToyBall = tg.get("node") as ToyBall
 		return tr(HINT_BASKETBALL if toy != null and toy.basket else HINT_BALL)
 	if kind == player.ET_BELL:
-		return tr(HINT_BELL)
+		var knock: String = Game.knock.bell_hint()   # снизу стучат или под ним подарок
+		return tr(knock if knock != "" else HINT_BELL)
 	if kind == player.ET_GIANT:
 		var g = tg["node"]
 		if not bool(g.call("angry")):
@@ -1905,7 +1957,47 @@ func _pickup_line(m) -> String:
 	return tr(HINT_PICKUP) % name
 
 
+## Плашка превращённого: заколдованному — как расколдоваться, смеси зелий — кто ты и сколько ещё
+## (ADR-029 § 24), остальным — own, строка своего зелья.
+func _form_line(own: String) -> String:
+	if player.cursed():
+		return _curse_line()
+	if player.mix_head == 0:
+		return own
+	return tr(HINT_MIX).format({"form": PotionMix.name_here(player.body_kind(), player.mix_head),
+			"s": ceili(player.form_left())})
+
+
+## Как расколдоваться — следующий шаг: накопать, сделать, взять в лапу, съесть.
+func _curse_line() -> String:
+	var left: int = ceili(player.form_left())
+	if player.cures_in_hand():
+		return tr(TOUCH_CURE_EAT) if UI.touch_on else tr(HINT_CURE_EAT)
+	if player.inv.count_of(IDs.I.CURE_CANDY) > 0:
+		return tr(HINT_CURE_TAKE).format({"s": left})
+	if player.cure_item == 0:   # слово хоста о породе ещё в пути
+		return ""
+	var have: int = player.inv.count_of(player.cure_item)
+	if have >= Balance.CURE_PARTS:
+		return tr(HINT_CURE_MAKE).format({"s": left})
+	return tr(HINT_CURE_DIG).format({"what": Tr.lower(tr(DB.item_name(player.cure_item))), "k": have,
+			"n": Balance.CURE_PARTS, "s": left})
+
+
 ## Предмет в руке ставится: куда тапнуть или кликнуть. Пустая рука — пусто.
+## Склянка зелья в лапе, а курсор на жителе (NpcSpell). На телефоне курсора нет: там последний тап.
+func _aims_flask_at_cat() -> bool:
+	if UI.touch_on or player.house != null:
+		return false
+	var st: ItemStack = player.inv.selected_stack()
+	return not st.is_empty() and Brew.flask_potion(st.id) != 0 and NpcSpell.cat_at(player._mouse_pos()) != null
+
+
+## Строки о вещи в лапе, которые ни к чему не зовут прямо здесь: уступают тому, что под E.
+func _idle_hints() -> PackedStringArray:
+	return PackedStringArray([tr(HINT_FLASHLIGHT), tr(HINT_RIDE_SNOW), tr(HINT_SHAPE_SNOW)])
+
+
 func _place_hint() -> String:
 	if player == null:
 		return ""
@@ -2065,6 +2157,7 @@ func _update_state(delta: float) -> void:
 		_compute_tracker()
 		if day_recap.visible:
 			day_recap.sync_goal(self)
+			day_recap.sync_rival(self)
 		_compute_tutorial()
 		if UI.panel != null and UI.panel.visible:
 			UI.panel.goals_sync()
@@ -2910,9 +3003,13 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 ## Предметы, рецепты которых карточка «Сейчас» зовёт сделать: сначала тот, что назван на ней
 ## («Сделай медный слиток»), затем то, ради чего он нужен, — доска склада или сундук у неё
 ## (Voyage.store_step), если в рюкзаке их ещё нет. Пусто — карточка молчит или ведёт к другому делу.
-## Их рецепты рюкзак показывает первыми и с пометкой «цель» (InventoryPanel).
+## Их рецепты рюкзак показывает первыми и с пометкой «цель» (InventoryPanel). Заколдованному раньше
+## всех — «Расколдунчик».
 func recipe_goals() -> Array:
 	var out: Array = []
+	# Заколдован склянкой (ADR-029 § 24): «Расколдунчик» — первой строкой рюкзака.
+	if player != null and is_instance_valid(player) and player.cursed() and player.cure_item != 0:
+		out.append(IDs.I.CURE_CANDY)
 	if card_text == "":
 		return out
 	if _card_recipe and card_icon > 0:
@@ -3165,8 +3262,8 @@ func _burner_near() -> bool:
 
 ## Целых секунд до ночи (вверх) в сумерках, иначе -1.
 func _night_countdown() -> int:
-	# В мастерской ночь ничем не грозит: отсчёта «до ночи» там нет.
-	if not Game.is_dusk() or Game.creative:
+	# В мастерской и в мире, где ночью никто не придёт, ночь ничем не грозит: отсчёта «до ночи» там нет.
+	if not Game.is_dusk() or Game.creative or WorldPack.calm_nights():
 		return -1
 	return int(ceil(Game.seconds_to_night()))
 
@@ -5565,8 +5662,8 @@ func _layout_blocks() -> Dictionary:
 	# Строки снизу вверх: одно оповещение — целиком (до NOTE_ROWS_FULL строк), остальные —
 	# по строке (_note_lines). Раньше длинные подсказки для детей (каждая седьмая в игре
 	# длиннее 62 знаков) обрывались «…». src — номер оповещения у строки.
-	var room: int = maxi(best_fit, 0)
-	var max_w: float = minf(n_right - n_left, 620.0)
+	var room: int = clampi(best_fit, 0, NOTE_ROWS_DESK)
+	var max_w: float = minf(n_right - n_left, NOTE_WIDE)
 	var feed: Dictionary = _note_lines(fb, max_w, room, NOTE_ROWS_FULL)
 	var lines: Array = feed["lines"]
 	var nw: float = float(feed["w"])
@@ -6262,7 +6359,7 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	# «Свежее» — то, что сейчас развёрнуто (_note_featured): в пачке из нескольких длинных
 	# оповещений они разворачиваются по очереди, старшее первым.
 	var newest: Dictionary = notes[_note_featured()]
-	var newest_pad: float = 22.0 if int(newest.get("icon", 0)) > 0 else 0.0
+	var newest_pad: float = NOTE_ICON_PAD if int(newest.get("icon", 0)) > 0 else 0.0
 	var max_w: float = minf(w * 0.42, 320.0)
 	var nf: int = fb
 	var row: float = ROW_H
@@ -6270,7 +6367,7 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	if _wrap_text(String(newest["text"]), fb, max_w - newest_pad, own_max + 1).size() > own_max:
 		nf = fs
 		row = NOTE_ROW_SMALL
-		own_max = 3
+		own_max = _note_rows_full()
 		max_w = minf(w * TOP_NOTE_WIDE, TOP_NOTE_WIDE_MAX)
 	var cnt: int = mini(notes.size() + own_max - 1, TOP_NOTES_MAX + own_max - 1)
 	while cnt > 0:
@@ -6476,7 +6573,7 @@ func _place_touch_notes(L: Dictionary, tb: Dictionary, taken: Array, band: float
 	var lines: Array = []
 	for i in cnt:
 		var nt: Dictionary = notes[notes.size() - 1 - i]
-		var pad: float = 22.0 if int(nt.get("icon", 0)) > 0 else 0.0
+		var pad: float = NOTE_ICON_PAD if int(nt.get("icon", 0)) > 0 else 0.0
 		var txt: String = _fit_text(String(nt["text"]), fb, minf(right - left, 620.0) - pad)
 		lines.append(txt)
 		nw = maxf(nw, _tw(txt, fb))
@@ -6599,6 +6696,10 @@ func _draw() -> void:
 			var action: String = tr("ИМПУЛЬС [Q]") if not UI.touch_on else tr("ИМПУЛЬС")
 			if player.bird_splash_mode():
 				action = tr("ПЛЮХ [Q]") if not UI.touch_on else tr("ПЛЮХ")
+			elif player.roars():
+				action = tr("РЫК [Q]") if not UI.touch_on else tr("РЫК")
+			elif player.mix_voice() != 0:
+				action = tr("ЧИХ [Q]") if not UI.touch_on else tr("ЧИХ")
 			_text_outlined(font, emp_rect.position + Vector2(6, 13), action, fs, Color(C_LINE, 0.95))
 			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
 			# Пузырьков всегда десять: с подарком «Рыбий хвост» каждый — на вдвое больше воздуха.
@@ -6659,7 +6760,7 @@ func _draw() -> void:
 	_draw_team(font, w)
 
 	# ---- Уведомления --------------------------------------------------------
-	if _lay.has("notes") and not under_end_screen():
+	if _lay.has("notes") and not under_end_screen() and not feed_under_paper():
 		var nr: Rect2 = _lay["notes"]
 		var lines: Array = _lay["note_lines"]
 		# Телефон, длинное оповещение: мелкий кегль и свой шаг строк (_place_touch_strip).
@@ -7012,20 +7113,92 @@ const NOTE_BACK_ALPHA: float = 0.55
 const NOTE_READ_CPS: float = 22.0
 const NOTE_READ_MIN: float = 2.5
 const NOTE_READ_MAX: float = 7.0
-## Строк у развёрнутого оповещения на ПК (на телефоне — own_max в _place_touch_strip).
+## Строк у развёрнутого оповещения (на телефоне — если не влезло в две основным кеглем). Телефон стоя:
+## полоса у́же, а места под здоровьем больше.
 const NOTE_ROWS_FULL: int = 3
+const NOTE_ROWS_TALL: int = 5
+## Ширина строки ленты на ПК, не больше, px, и место под значок предмета.
+const NOTE_WIDE: float = 620.0
+const NOTE_ICON_PAD: float = 22.0
 ## Строк у каждого из остальных оповещений ленты: одна, хвост — «…».
 const NOTE_ROWS_REST: int = 1
+## Строк ленты на ПК, не больше: развёрнутое оповещение и ещё пять. Остальные ждут своей очереди.
+const NOTE_ROWS_DESK: int = 8
+## Сколько оповещений лента помнит вместе с теми, что ждут. Было шесть, а на рассвете их приходит до
+## десяти и после первого терминала края — девять: старые пропадали, не показавшись ни разу, — итог
+## вражды, «кусочек 1 из 3» (проба трёх вечеров подряд, 26.12.2026). Ещё два — на части длинных.
+const NOTES_MAX: int = 14
 ## Короткое оповещение должно побыть в ленте целиком не меньше стольких секунд: заметить строку
 ## и прочесть пару слов. На телефоне в верхней полосе видно развёрнутое оповещение и одно-два
 ## последних: короткие строки посередине пачки — ход цены у заказа почты, «+3 рыбки» и «Запись
 ## легла.» на рассвете — исчезали через пять секунд, не показавшись, а строку прошлого нажатия E
 ## следующее сгоняло через долю секунды (прогон почты харнессом, #908, декабрь 2026).
 const NOTE_SHOW_MIN: float = 1.5
-## Сколько секунд оповещение, которое лента ещё не дала прочесть, ждёт своей строки. Предел — на
-## полную ленту: оповещений в ней шесть, перед последним пять, и каждое развёрнуто не дольше
-## NOTE_READ_MAX. Дольше лента старое не копит.
-const NOTE_WAIT_MAX: float = 35.0
+## Сколько секунд оповещение, которое лента ещё не дала прочесть, ждёт своей строки. Столько хватает
+## последнему из десяти строк рассвета на телефоне. Дольше лента старое не копит.
+const NOTE_WAIT_MAX: float = 50.0
+
+
+## Сообщение длиннее трёх рядов нынешней ленты — по частям, предложениями: каждая влезает целиком и
+## читается в свою очередь. Раньше хвост пропадал за «…», а в нём обычно и сказано, что делать: «Кто чем
+## занят и где затор — в журна…» (первый работник; на телефоне таких строк было сорок — прогон всех
+## сценариев, 26.12.2026). Предложение, которое и само длиннее, остаётся целым. pad — место под значок.
+func note_parts(text: String, pad: float = 0.0) -> PackedStringArray:
+	if text.length() <= NOTE_LONG or Net.no_view or _note_fits(text, pad):
+		return PackedStringArray([text])
+	var out: PackedStringArray = []
+	var part: String = ""
+	for sentence in sentences(text):
+		var both: String = sentence if part == "" else part + " " + sentence
+		if part != "" and not _note_fits(both, pad if out.is_empty() else 0.0):
+			out.append(part)
+			both = sentence
+		part = both
+	out.append(part)
+	return out
+
+
+func _note_rows_full() -> int:
+	return NOTE_ROWS_TALL if UI.touch_on and size.y > size.x else NOTE_ROWS_FULL
+
+
+## Влезает ли текст в ленту развёрнутым, без «…»: кегль и ширина — как в раскладке ПК и верхней полосы телефона.
+func _note_fits(text: String, pad: float) -> bool:
+	if size.x <= 0.0:
+		return true   # раскладки ещё нет — судить не по чему
+	var font_size: int = UI.FONT["small"] if UI.touch_on else UI.FONT["body"]
+	var wide: float = minf(size.x * TOP_NOTE_WIDE, TOP_NOTE_WIDE_MAX) if UI.touch_on else NOTE_WIDE
+	return _wrap_text(text, font_size, wide - pad, _note_rows_full() + 1).size() <= _note_rows_full()
+
+
+const SENTENCE_END: String = ".!?…"
+const SENTENCE_START: String = "«“„¿¡[(+0123456789"
+const QUOTE_OPEN: String = "«“„"
+const QUOTE_SHUT: String = "»”"
+
+
+## Предложения текста по порядку. Граница — конец предложения (и закрытая за ним кавычка), пробел и начало
+## нового: прописная буква, кавычка, скобка или цифра. «8 очк. за смену» и «Мяу!» — сказал кот — не граница,
+## слова в кавычках не режутся.
+static func sentences(text: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var from: int = 0
+	var quotes: int = 0
+	var ended: bool = false
+	for i in text.length():
+		var letter: String = text[i]
+		if QUOTE_SHUT.contains(letter):
+			quotes = maxi(0, quotes - 1)
+			continue
+		if letter == " " and ended and quotes == 0 and i + 1 < text.length():
+			var next: String = text[i + 1]
+			if next.to_lower() != next or SENTENCE_START.contains(next):
+				out.append(text.substr(from, i - from))
+				from = i + 1
+		quotes += int(QUOTE_OPEN.contains(letter))
+		ended = SENTENCE_END.contains(letter)
+	out.append(text.substr(from))
+	return out
 
 
 ## Сколько секунд оповещению нужно побыть развёрнутым (0 — короткое, читается и строкой).
@@ -7141,6 +7314,11 @@ func _feed_on() -> bool:
 	return _lay.has("notes")
 
 
+## Лента под листком письма: её не рисуем, и время строк не идёт.
+func feed_under_paper() -> bool:
+	return paper_rect.has_area() and _lay.has("notes") and paper_rect.intersects(_lay["notes"])
+
+
 ## Раскладка пересчитана: у каждого оповещения — в ленте ли оно сейчас, и целиком ли ("on").
 ## Строка, которой место досталось, а хвост ушёл за «…», не в счёт: её ещё не прочесть.
 ## Запасная раскладка телефона (_place_touch_notes) номеров не пишет — там самые свежие, по
@@ -7182,13 +7360,13 @@ func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dic
 	var feat: int = _note_featured()
 	var parts_of: Dictionary = {}
 	var budget: int = rows
-	var feat_pad: float = 22.0 if int(notes[feat].get("icon", 0)) > 0 else 0.0
+	var feat_pad: float = NOTE_ICON_PAD if int(notes[feat].get("icon", 0)) > 0 else 0.0
 	parts_of[feat] = _wrap_text(String(notes[feat]["text"]), font_size, max_w - feat_pad, mini(full_rows, budget))
 	budget -= (parts_of[feat] as Array).size()
 	var k: int = notes.size() - 1
 	while budget > 0 and k >= 0:
 		if k != feat:
-			var pad: float = 22.0 if int(notes[k].get("icon", 0)) > 0 else 0.0
+			var pad: float = NOTE_ICON_PAD if int(notes[k].get("icon", 0)) > 0 else 0.0
 			parts_of[k] = _wrap_text(String(notes[k]["text"]), font_size, max_w - pad, NOTE_ROWS_REST)
 			budget -= NOTE_ROWS_REST
 		k -= 1
@@ -7197,7 +7375,7 @@ func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dic
 			continue
 		var parts: Array = (parts_of[ni] as Array).duplicate()
 		parts.reverse()
-		var icon_pad: float = 22.0 if int(notes[ni].get("icon", 0)) > 0 else 0.0
+		var icon_pad: float = NOTE_ICON_PAD if int(notes[ni].get("icon", 0)) > 0 else 0.0
 		for part in parts:
 			(out["lines"] as Array).append(part)
 			(out["src"] as Array).append(ni)

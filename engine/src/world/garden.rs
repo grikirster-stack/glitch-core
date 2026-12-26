@@ -1,0 +1,398 @@
+//! Растения в лапах: рубить, трясти, собирать и сажать (`Player._chop_plant`,
+//! `Game.chop_plant`, `plant_pick`, `plant_seed`). Плоды зреют сами (`Game._tick_flora`).
+
+use super::{
+    plant::{self, Plant, Stage},
+    Denial, GameWorld, STEP,
+};
+use crate::{
+    catalog::{
+        balance::{SQUIRREL_GIFT, SQUIRREL_REST},
+        Item,
+    },
+    dna, hash,
+    inventory::Stack,
+    math::Vec2,
+    paws::{Hands, REACH},
+    sound::Sound,
+    terrain::{
+        tile::{AIR, DIRT, GRASS, MOSS, SAND},
+        Biome,
+    },
+    worldgen::{Cell, PlantKind},
+};
+use alloc::{borrow::ToOwned, string::String};
+
+/// До ствола лапа достаёт отсюда, когда рубит и когда собирает.
+const CHOP_REACH: f64 = REACH + 8.0;
+const PICK_REACH: f64 = 34.0;
+/// Растение вздрагивает от удара раз в столько секунд.
+const STRIKE: f64 = 0.3;
+/// Столько секунд качается крона.
+const SWAY: f64 = 0.6;
+const CHOP_NOISE: f64 = 30.0;
+/// Столько плодов падает с дерева за раз.
+const SHAKEN: u8 = 2;
+/// Белка живёт на каждой такой ели леса.
+const SQUIRRELS: usize = 4;
+/// На столько рядов выше или ниже — уже другой ярус грядок, там соседи не мешают.
+const TIER: i32 = 3;
+/// Чаша фонтана от середины улицы, столбцов, и сколько точек вокруг неё не сажают.
+const FOUNTAIN: i32 = -48;
+const POOL: (f64, f64) = (40.0, 48.0);
+
+/// Что запомнят о котике дерево, которое он посадил, и его могилка.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sower {
+    /// ДНК с нашивки и окраса, [`dna::of`]. Без нашивки 0.
+    pub dna: i64,
+    /// Окрас, номер из вида котика.
+    pub coat: u8,
+    /// Ник без пробелов по краям. Пусто — его нет.
+    pub nick: String,
+}
+
+/// Почему семечко здесь не посадить. Слова для игрока подбирает клиент.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Barren {
+    /// Сажают в пустую клетку над землёй.
+    Filled,
+    /// Пальма растёт только на песке, остальные — на траве и земле.
+    NoSand,
+    NoSoil,
+    /// Над ростком занято.
+    Covered,
+    /// Тут уже растёт другое.
+    Taken,
+    /// Рядом гнездо, коровка или грибница, а рассвет сажает ещё просторнее.
+    Close,
+    /// До соседнего дерева нужна пустая клетка.
+    Crowded,
+    Fountain,
+}
+
+/// Что на последнем шаге случилось с растением под этим номером.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Tended {
+    /// Срублено, рядом лежит столько семечек.
+    Felled {
+        plant: usize,
+        seeds: u32,
+    },
+    Sown {
+        plant: usize,
+    },
+}
+
+/// Чем растение ответило на клавишу E.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Picked {
+    /// Плоды ещё зреют.
+    Unripe,
+    /// Упали с дерева или уже в рюкзаке.
+    Fruit(Stack),
+    /// Белка взяла шишку и сбросила это.
+    Treat(Stack),
+    /// Белка ещё грызёт прошлую.
+    Busy,
+}
+
+impl GameWorld {
+    /// Растение под точкой мира. Кроны соседей заходят друг на друга, поэтому берём то, чей
+    /// ствол ближе.
+    pub fn plant_at(&self, at: Vec2) -> Option<usize> {
+        let (biome, seconds) = (self.land.biome, self.clock.seconds);
+        let away = |number: &usize| (self.plants[*number].root.x() - at.x()).abs();
+        let here = (0..self.plants.len()).filter(|&number| {
+            let plant = &self.plants[number];
+            plant.alive && plant.covers(number, biome, seconds, at)
+        });
+        here.min_by(|a, b| away(a).total_cmp(&away(b)))
+    }
+
+    /// Растение, до которого котик дотянется клавишей E: ближайшее.
+    pub fn plant_near(&self) -> Option<usize> {
+        let alive = self.plants.iter().enumerate();
+        let alive = alive.filter(|(_, plant)| plant.alive);
+        let away = alive.map(|(number, plant)| {
+            let trunk = plant.root.offset(0.0, -10.0);
+            (number, trunk.distance_to(self.hero.position))
+        });
+        let near = away.filter(|&(_, away)| away < PICK_REACH);
+        near.min_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(number, _)| number)
+    }
+
+    /// Растение, которое срубит лапа, протянутая к точке `at`.
+    pub fn chop_target(&self, at: Vec2) -> Option<usize> {
+        let near = |plant: &Plant| plant.root.distance_to(self.hero.position) <= CHOP_REACH;
+        self.plant_at(at).filter(|&plant| near(&self.plants[plant]))
+    }
+
+    /// Рубить растение под лапой. `true` — лапы заняты им, копать и ставить некогда.
+    pub(super) fn chop_by_hand(&mut self, hands: Hands) -> bool {
+        let before = self.chopping.take();
+        let works = hands.dig && !self.hero.is_dead();
+        let Some(number) = self.chop_target(hands.at).filter(|_| works) else {
+            return false;
+        };
+        self.hero.make_noise(CHOP_NOISE);
+        let same = before.filter(|&(other, _)| other == number);
+        let spent = same.map_or(0.0, |(_, spent)| spent) + STEP;
+        let plant = &mut self.plants[number];
+        let need = plant.kind.breed().chop;
+        let struck = spent % STRIKE < STEP;
+        if struck {
+            plant.shake = SWAY;
+        }
+        let done = spent >= need;
+        let share = if done {
+            0.0
+        } else {
+            (spent / need).clamp(0.0, 0.99)
+        };
+        if struck {
+            self.hear(Sound::Mine, -12.0, 0.7..=0.9);
+        }
+        self.with_land(|land, hero, _, paws, _| paws.chop(land, hero, hands.at, share));
+        if !done {
+            self.chopping = Some((number, spent));
+            return true;
+        }
+        self.chopped += 1;
+        match self.fell(number) {
+            Ok(seeds) => {
+                self.tended = Some(Tended::Felled {
+                    plant: number,
+                    seeds,
+                });
+            }
+            Err(denial) => self.denied = Some(denial),
+        }
+        true
+    }
+
+    /// Срубить растение: брёвна, семечки и спелые плоды падают у ствола. Возвращает, сколько
+    /// вышло семечек.
+    pub fn fell(&mut self, number: usize) -> Result<u32, Denial> {
+        let plant = &mut self.plants[number];
+        if !plant.alive {
+            return Ok(0);
+        } else if plant.anchor {
+            return Err(Denial::Anchor);
+        } else if plant.kind.is_fixed() {
+            return Err(Denial::Fixed(plant.kind));
+        }
+        let breed = plant.kind.breed();
+        let stage = plant.stage(self.clock.seconds);
+        let grown = stage == Stage::Grown;
+        let at = plant.root.offset(0.0, -10.0);
+        for (i, &(item, count)) in breed.wood.iter().enumerate() {
+            let (count, shift) = match (stage, i) {
+                (Stage::Grown, 0) => (count, (-6.0, 0.0)),
+                (Stage::Grown, _) => (count, (0.0, -4.0)),
+                (Stage::Young(_), 0) => (1, (-6.0, 0.0)),
+                _ => break,
+            };
+            self.drops
+                .toss(Stack::new(item, count), at.offset(shift.0, shift.1));
+        }
+        let seeds = 1 + u32::from(grown && self.rng.chance(breed.spare));
+        let memory = plant::seed_memory(breed.seed, plant.dna);
+        let seed = Stack::with_dna(breed.seed, seeds, memory);
+        self.drops.toss(seed, at.offset(6.0, 0.0));
+        if grown && plant.fruit > 0 {
+            let fruit = Stack::new(breed.fruit, plant.fruit.into());
+            self.drops.toss(fruit, at.offset(0.0, -6.0));
+        }
+        plant.alive = false;
+        plant.fruit = 0;
+        Ok(seeds)
+    }
+
+    /// Потрясти дерево или собрать всё, что созрело внизу. Плоды с дерева падают на землю,
+    /// остальное сразу в рюкзаке.
+    pub fn pick_plant(&mut self, number: usize) -> Picked {
+        let plant = &mut self.plants[number];
+        let kind = plant.kind;
+        let lives = kind == PlantKind::Spruce
+            && self.land.biome == Biome::Forest
+            && number % SQUIRRELS == 1
+            && plant.is_grown(self.clock.seconds);
+        if lives && self.bag.selected_stack().item == Item::SEED_SPRUCE {
+            return self.feed_squirrel(number);
+        } else if plant.fruit == 0 {
+            return Picked::Unripe;
+        }
+        // Из плошки каучукового дерева сок забирают весь, как с куста.
+        let whole = !kind.is_tree() || kind == PlantKind::Rubber;
+        let count = if whole {
+            plant.fruit
+        } else {
+            plant.fruit.min(SHAKEN)
+        };
+        plant.fruit -= count;
+        plant.shake = SWAY;
+        let (item, root) = (kind.breed().fruit, plant.root);
+        let fruit = Stack::new(item, count.into());
+        if whole {
+            self.pocket(fruit);
+        } else {
+            for k in 0..count {
+                let at = root.offset(-10.0 + 20.0 * f64::from(k), -40.0);
+                self.drops.toss(Stack::new(item, 1), at);
+            }
+        }
+        Picked::Fruit(fruit)
+    }
+
+    /// Белка меняет шишку из лапы на гриб из своих запасов (`Game.squirrel_feed`).
+    fn feed_squirrel(&mut self, number: usize) -> Picked {
+        let seconds = self.clock.seconds;
+        let fed = &mut self.plants[number].fed;
+        if seconds - *fed < SQUIRREL_REST {
+            return Picked::Busy;
+        }
+        *fed = seconds;
+        self.bag.remove(Item::SEED_SPRUCE, 1);
+        let treat = Stack::new(Item::MUSHROOM, SQUIRREL_GIFT as u32);
+        self.pocket(treat);
+        Picked::Treat(treat)
+    }
+
+    /// Положить вещи в рюкзак. Чему не хватило места, то падает под ноги.
+    fn pocket(&mut self, stack: Stack) {
+        let left = self.bag.add(&self.catalog, stack);
+        if !left.is_empty() {
+            self.drops.toss(left, self.hero.position);
+        }
+    }
+
+    /// Посадить семечко из лапы в клетку над землёй.
+    pub fn sow_held(&mut self, cell: Cell) -> Result<(), Denial> {
+        let Stack {
+            item, dna: memory, ..
+        } = self.bag.selected_stack();
+        let Some(kind) = PlantKind::from_seed(item) else {
+            return Ok(());
+        };
+        self.can_sow(kind, cell).map_err(Denial::Barren)?;
+        let mut mix = self.sower.dna;
+        let memory = plant::seed_memory(item, memory);
+        if memory != 0 {
+            let salt = hash::ints(&[cell.x.into(), cell.y.into()]);
+            mix = dna::cross(memory, mix, salt.into());
+        }
+        let by = self.sower.nick.clone();
+        self.sprout(kind, cell, mix, &by);
+        self.bag.spend_held();
+        let plant = self.plants.len() - 1;
+        self.tended = Some(Tended::Sown { plant });
+        self.hear(Sound::Place, -10.0, 1.4);
+        Ok(())
+    }
+
+    /// Новый росток в клетке над землёй, без плодов (`World.add_planted`).
+    pub(super) fn sprout(&mut self, kind: PlantKind, cell: Cell, dna: i64, by: &str) {
+        let kind = kind.native(self.land.biome);
+        let ground = Cell {
+            y: cell.y + 1,
+            ..cell
+        };
+        let mut plant = Plant::new(kind, ground);
+        plant.born = self.clock.seconds;
+        plant.fruit = 0;
+        if kind.takes_dna() {
+            plant.dna = dna;
+            plant.by = by.to_owned();
+        }
+        self.plants.push(plant);
+    }
+
+    /// Прорастёт ли семечко, которое сажают лапами (`World.seed_denial`). Куст и колоски встают
+    /// вплотную к любому соседу, дереву до другого дерева нужна пустая клетка.
+    pub fn can_sow(&self, kind: PlantKind, cell: Cell) -> Result<(), Barren> {
+        let tree = kind.is_tree();
+        self.check_soil(kind, cell, if tree { 3 } else { 1 })?;
+        for plant in self.plants.iter().filter(|plant| plant.alive) {
+            let (x, y) = plant.stands();
+            let away = (x - cell.x).abs();
+            if away > 1 || (y - cell.y - 1).abs() >= TIER {
+                continue;
+            } else if away == 0 {
+                return Err(Barren::Taken);
+            } else if plant.kind.is_fixed() {
+                return Err(Barren::Close);
+            } else if tree && plant.kind.is_tree() {
+                return Err(Barren::Crowded);
+            }
+        }
+        self.check_fountain(cell)
+    }
+
+    /// То же для мира, который сажает сам: до соседа не меньше трёх клеток на любой высоте
+    /// (`World.plant_denial`).
+    pub(super) fn check_meadow(&self, kind: PlantKind, cell: Cell) -> Result<(), Barren> {
+        self.check_soil(kind, cell, 3)?;
+        let mut alive = self.plants.iter().filter(|plant| plant.alive);
+        if alive.any(|plant| (plant.stands().0 - cell.x).abs() < 3) {
+            return Err(Barren::Close);
+        }
+        self.check_fountain(cell)
+    }
+
+    /// Пусто ли в клетке и в `room` клетках над ней и есть ли под ней почва.
+    fn check_soil(&self, kind: PlantKind, cell: Cell, room: i32) -> Result<(), Barren> {
+        let Cell { x, y } = cell;
+        let empty = |y| self.cells.tile(x, y) == AIR;
+        let soil = self.cells.tile(x, y + 1);
+        if super::inside(x.into(), y.into()).is_none() || !empty(y) {
+            Err(Barren::Filled)
+        } else if kind == PlantKind::Palm && soil != SAND {
+            Err(Barren::NoSand)
+        } else if kind != PlantKind::Palm && !matches!(soil, GRASS | DIRT | MOSS) {
+            Err(Barren::NoSoil)
+        } else if !(y - room..y).all(empty) {
+            Err(Barren::Covered)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Фонтан Мурграда стоит на траве, но клеток не занимает.
+    fn check_fountain(&self, Cell { x, y }: Cell) -> Result<(), Barren> {
+        let beside = self.land.village.as_ref().is_some_and(|village| {
+            let Cell {
+                x: middle,
+                y: grass,
+            } = village.cell;
+            let away = f64::from(x * 16 + 8 - (middle + FOUNTAIN) * 16).abs();
+            let above = f64::from(y * 16 + 8 - grass * 16).abs();
+            away < POOL.0 && above < POOL.1
+        });
+        if beside {
+            Err(Barren::Fountain)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Плоды зреют, крона успокаивается, коровка ищет землю под лапами.
+    pub(super) fn tend_plants(&mut self) {
+        let seconds = self.clock.seconds;
+        for plant in &mut self.plants {
+            let breed = plant.kind.breed();
+            if plant.fruit < breed.full && plant.is_grown(seconds) {
+                plant.ripe = (f64::from(plant.ripe) + STEP) as f32;
+                if f64::from(plant.ripe) >= breed.ripens {
+                    plant.ripe = 0.0;
+                    plant.fruit += 1;
+                }
+            }
+            plant.shake = (plant.shake - STEP).max(0.0);
+            if plant.kind == PlantKind::Cow && plant.alive {
+                plant.graze(&self.cells, STEP);
+            }
+        }
+    }
+}

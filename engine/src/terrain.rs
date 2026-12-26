@@ -4,11 +4,11 @@
 
 mod deposits;
 mod noise;
-mod rng;
 pub mod tile;
 
-use self::{noise::Noise, rng::Rng, tile::*};
-use alloc::{boxed::Box, vec, vec::Vec};
+use self::{noise::Noise, tile::*};
+use crate::{hash, rng::Rng};
+use alloc::{boxed::Box, format, vec, vec::Vec};
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 180;
@@ -50,6 +50,14 @@ impl Biome {
             Self::Forest => "forest",
             Self::Bones => "bones",
         }
+    }
+
+    /// Сид этого края в игре, которая началась в мире `home` (`Biomes.world_seed`).
+    pub fn seed(self, home: i64) -> i64 {
+        if self == Self::Meadow {
+            return home;
+        }
+        i64::from(hash::text(&format!("{home}/{}", self.id()))) % 2_000_000_000
     }
 
     fn relief(self) -> (f64, f64, f64) {
@@ -308,25 +316,28 @@ impl Terrain {
     }
 }
 
-// Для волн тоннелей и глины нужны только небольшие положительные углы.
-// Приводим к [-π/2, π/2] и считаем синус до члена x^21 без системной libm.
-fn wave(angle: f64) -> f64 {
+// Приводим положительный угол к [-π/2, π/2] и считаем синус до члена x^21 без системной libm.
+pub(crate) fn wave(angle: f64) -> f64 {
     use core::f64::consts::{FRAC_PI_2, PI, TAU};
-    let mut x = angle % TAU;
+    // Хвост числа π, который не поместился в f64: без него синус π выходит ровно нулём.
+    const TAIL: f64 = 1.224_646_799_147_353_2e-16;
+    let rest = angle % TAU;
+    // У тона звука сотни оборотов, и хвост набегает за каждый.
+    let mut x = rest - (angle - rest) / TAU * 2. * TAIL;
     if x > PI {
-        x -= TAU;
+        x = x - TAU - 2. * TAIL;
     }
     if x > FRAC_PI_2 {
-        x = PI - x;
+        x = PI - x + TAIL;
     }
     if x < -FRAC_PI_2 {
-        x = -PI - x;
+        x = -PI - x - TAIL;
     }
-    let mut term = x;
-    let mut sum = x;
-    for n in 1..=10 {
-        term *= -x * x / f64::from((2 * n) * (2 * n + 1));
-        sum += term;
+    // Мелкие члены ряда складываем первыми, тогда ошибка округления не копится.
+    let square = x * x;
+    let mut sum = 0.;
+    for n in (1..=10).rev() {
+        sum = (1. + sum) * -square / f64::from((2 * n) * (2 * n + 1));
     }
-    sum
+    x + x * sum
 }

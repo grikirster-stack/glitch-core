@@ -98,13 +98,20 @@ func _snapshot(p_seed: int) -> Dictionary:
 	var notes: Array = []
 	for i in Lore.fragment_count():
 		notes.append(Lore.fragment_at(i, rng))
+	var letters: Array = []
+	for land in SevenLetters.LANDS.size():
+		letters.append_array([Lore.letter_title(land), Lore.letter_sign(land), Lore.letter_hint(land)])
+		for part in SevenLetters.PARTS:
+			letters.append(Lore.letter_part(land, part))
+		if Lore.letter_twin(land) != "":
+			letters.append(Lore.letter_twin(land))
 	var kind: Array = []
 	for i in 10:
 		kind.append(Lore.epitaph())
 	return {
 		"crew": crew, "impostor": int(Lore.impostor["idx"]), "chapters": chapters, "titles": titles,
 		"authors": authors, "places": places, "owners": owners, "tunnels": tunnels, "notes": notes,
-		"kind": kind, "epilogue": Lore.epilogue(STATS),
+		"kind": kind, "epilogue": Lore.epilogue(STATS), "letters": letters,
 	}
 
 
@@ -127,10 +134,10 @@ func _russian_same(ru: Dictionary) -> void:
 	ok("по-русски котики прежние: роли — ключи, клички склоняются (%s, у %s)" % [
 			String(snap["crew"][0]["full"]), String(snap["crew"][0]["name_r"])], crew_ok)
 	var texts_ok: bool = true
-	for t in snap["chapters"] + snap["notes"] + snap["kind"]:
+	for t in snap["chapters"] + snap["notes"] + snap["kind"] + snap["letters"]:
 		if not has_cyrillic(String(t)) or String(t).contains("{"):
 			texts_ok = false
-	ok("по-русски главы, записки и добрые слова русские, подстановки съедены", texts_ok
+	ok("по-русски главы, записки, письма и добрые слова русские, подстановки съедены", texts_ok
 			and String(snap["titles"][0]) == "Первая лежанка" and String(snap["places"][0]).contains(" "))
 
 
@@ -148,6 +155,9 @@ func _templates() -> void:
 	all.append_array(Lore.EPILOGUE_B)
 	all.append_array(Lore.EPILOGUE_C)
 	all.append_array(Lore.EPILOGUE_STATS.values())
+	for letter in SevenLetters.TEXTS:
+		all.append_array(letter)
+	all.append_array([SevenLetters.SIGN, SevenLetters.SIGN_DOUBLE, SevenLetters.HINT])
 	_bad = PackedStringArray()
 	var untranslated: PackedStringArray = PackedStringArray()
 	var renders: int = 0
@@ -220,20 +230,26 @@ func _english_seed(p_seed: int, ru: Dictionary) -> void:
 		_clean("название %d" % (i + 1), String(en["titles"][i]))
 	for t in en["notes"] + en["kind"]:
 		_clean("записка", String(t))
+	for t in en["letters"]:
+		_clean("письмо", String(t))
 	for row in String(en["epilogue"]).split("\n"):
 		_clean("эпилог", row)
-	ok("сид %d: места, 9 глав, 26 записок, добрые слова и эпилог по-английски («%s»)" % [p_seed,
+	ok("сид %d: места, 9 глав, 26 записок, 7 писем, добрые слова и эпилог по-английски («%s»)" % [p_seed,
 			String(en["places"][3])], _bad.is_empty() and tunnels.size() == Lore.TUNNEL_COUNT
 			and String(en["epilogue"]).split("\n").size() == 5, " | ".join(_bad.slice(0, 4)))
 
 
-## Длина глав по-английски на многих сидах — как у русских: влезает в журнал.
+## Длина глав по-английски на многих сидах — как у русских: влезает в журнал. Кусочек письма — на листок.
 func _lengths() -> void:
 	var short_w: int = 100000
 	var long_w: int = 0
 	var bad_seed: int = -1
+	var long_piece: int = 0
 	for k in LENGTH_SEEDS:
 		Lore.generate(1000 + k * 7919)
+		for land in SevenLetters.LANDS.size():
+			for part in SevenLetters.PARTS:
+				long_piece = maxi(long_piece, Lore.letter_part(land, part).length())
 		for i in Lore.chapter_count():
 			var n: int = Lore.chapter(i).length()
 			short_w = mini(short_w, n)
@@ -242,6 +258,8 @@ func _lengths() -> void:
 				bad_seed = 1000 + k * 7919
 	ok("глава по-английски от %d до %d знаков на %d сидах (в журнал влезает %d)" % [short_w, long_w,
 			LENGTH_SEEDS, MAX_CHAPTER_LEN], bad_seed < 0, "" if bad_seed < 0 else "сид %d" % bad_seed)
+	ok("кусочек письма по-английски не длиннее %d знаков" % SevenLetters.MAX_LEN, long_piece <= SevenLetters.MAX_LEN,
+			"до %d" % long_piece)
 
 
 # ------------------------------------------------------------------ СМЕНА ЯЗЫКА

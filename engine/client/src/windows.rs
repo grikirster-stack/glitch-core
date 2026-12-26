@@ -1,5 +1,8 @@
-//! Win32/GDI — единственное место с системными вызовами настольного клиента.
+//! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
+mod speakers;
+
 use super::{App, Client, View, HEIGHT, WIDTH};
+use mur_episode::SECOND;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
 type Handle = *mut c_void;
@@ -135,6 +138,9 @@ const WM_TIMER: u32 = 0x113;
 const WM_MOUSEMOVE: u32 = 0x200;
 const WM_LBUTTONDOWN: u32 = 0x201;
 const WM_LBUTTONUP: u32 = 0x202;
+const WM_RBUTTONDOWN: u32 = 0x204;
+const WM_RBUTTONUP: u32 = 0x205;
+const WM_MOUSEWHEEL: u32 = 0x20a;
 const WM_CAPTURECHANGED: u32 = 0x215;
 const FOCUS_CHANGED: u32 = 0x8001;
 const CAPTURE_LOST: u32 = 0x8002;
@@ -224,7 +230,10 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
         match msg.id {
             FOCUS_CHANGED if msg.key == 0 => {
                 ReleaseCapture();
-                client.pause()?;
+                // Не записалось — игра всё равно цела в памяти, запишем при следующем случае.
+                if let Err(error) = client.pause() {
+                    show_error(&error);
+                }
             }
             FOCUS_CHANGED => client.last = Some(Instant::now()),
             WM_TIMER if msg.key == 1 && client.last.is_some() => {
@@ -239,26 +248,41 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                     client.key(msg.key as u32, GetKeyState(0x10) < 0, down);
                 }
             }
-            WM_LBUTTONDOWN | WM_MOUSEMOVE
-                if client.last.is_some() && (msg.id == WM_LBUTTONDOWN || msg.key & 1 != 0) =>
-            {
+            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN if client.last.is_some() => {
                 let r = client_size(msg.window);
                 let x = msg.param as i16 as i32;
                 let y = (msg.param >> 16) as i16 as i32;
-                if let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) {
-                    if msg.id == WM_LBUTTONDOWN {
-                        SetCapture(msg.window);
+                let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) else {
+                    continue;
+                };
+                if msg.id != WM_MOUSEMOVE {
+                    SetCapture(msg.window);
+                }
+                // Младшие биты ключа — какие кнопки мыши сейчас держат.
+                match (msg.id, msg.key & 3) {
+                    (WM_LBUTTONDOWN, _) | (WM_MOUSEMOVE, 1 | 3) => {
                         client.app.pointer(0, x, y, true);
-                    } else {
-                        client.app.drag_atlas(0, x, y);
                     }
+                    (WM_RBUTTONDOWN, _) | (_, 2) => client.app.pointer(SECOND, x, y, true),
+                    _ => client.app.hover(x, y),
                 }
             }
-            WM_LBUTTONUP => {
-                client.app.pointer(0, 0, 0, false);
-                ReleaseCapture();
+            WM_LBUTTONUP | WM_RBUTTONUP => {
+                let id = if msg.id == WM_LBUTTONUP { 0 } else { SECOND };
+                client.app.pointer(id, 0, 0, false);
+                if msg.key & 3 == 0 {
+                    ReleaseCapture();
+                }
             }
-            CAPTURE_LOST if GetCapture() != window => client.app.pointer(0, 0, 0, false),
+            WM_MOUSEWHEEL if client.last.is_some() => {
+                // Колесо от себя — к предыдущей ячейке.
+                let notches = i32::from((msg.key >> 16) as i16) / 120;
+                client.app.scroll(-notches);
+            }
+            CAPTURE_LOST if GetCapture() != window => {
+                client.app.pointer(0, 0, 0, false);
+                client.app.pointer(SECOND, 0, 0, false);
+            }
             _ => {
                 DispatchMessageW(&msg);
             }
@@ -283,10 +307,19 @@ pub fn show_error(error: &io::Error) {
     }
 }
 
-pub fn run() -> io::Result<()> {
+/// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.
+pub fn run(file: Option<PathBuf>) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    if let Some(roaming) = std::env::var_os("APPDATA") {
+        app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
+    }
+    if let Some(path) = file {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        app.receive(&std::fs::read(&path)?, &name);
+    }
+    speakers::start(app.speaker());
     let mut client = Client { app, last: None };
     window(&mut client, false)
 }

@@ -8,9 +8,11 @@ extends Control
 ## номер версии в углу. Релизная сборка спрашивает свою площадку о новой версии
 ## и показывает кнопку «Обновить», если та новее (#300, ADR-015).
 ##
-## Показ: main.gd открывает scenes/menu.tscn только при запуске без аргументов
-## командной строки, не под --script и без сессии (Net.session) — тесты и CI
-## (--test, --scenario=, --mp-*, --script) стартуют как раньше.
+## Показ: StartTree открывает scenes/menu.tscn, когда игру запустили без аргументов командной
+## строки, — раньше, чем соберётся остальная игра (Late, docs/adr/0040-light-start.md); тесты и CI
+## (--test, --scenario=, --mp-*, --script) стартуют мимо меню. Поэтому здесь нельзя упоминать
+## классы игры (мир, постройки, окна): каждый потянул бы свою сборку к первому кадру. Кому нужна
+## вся игра — ждёт whole_game(), её классы — Late.of(). За этим следит tools/boot_weight.py.
 ##
 ## Профиль (ник, uid, вид) меню держит в Net.local_profile — его шлёт рукопожатие,
 ## по нему main.gd красит своего героя. «Одиночная игра» кладёт выбор в
@@ -194,17 +196,76 @@ static func _report_first_frame() -> void:
 
 # ------------------------------------------------------------------ ДЕЙСТВИЯ
 
-## «Одиночная игра»: выбор — в Net.session, дальше старт старым путём main.gd.
-func start_single() -> void:
-	if Net.nick_error(nick_edit.text) != "":
+## Уйти из меню в игру. Выбор session — в Net.session, дальше старт старым путём main.gd.
+func _enter_game(session: Dictionary) -> void:
+	if not await whole_game():
 		return
 	profile.save_to(profile_path)
 	_publish_profile()
-	# Номер — суббота края дня (ADR-023, § 9): мир начнётся в краю недели, как мир дня того дня.
-	Net.session = DailyWorld.krai_session(session_for(seed_edit.text, hardcore_box.button_pressed))
-	Net.session["fair"] = fair_box.button_pressed
+	Net.session = session
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Накидка «Игра просыпается…» поверх всего меню; null — ждать нечего.
+var wait_cover: ColorRect = null
+
+
+## Дождаться всей игры: меню встаёт раньше, чем она догрузится (Late). Обычно ждать нечего — пока
+## на меню смотрят, игра догружается сама, и ответ приходит сразу. Нажали раньше — меню накрыто,
+## пока она не проснётся. false — игры уже ждёт прошлое нажатие.
+func whole_game() -> bool:
+	if Late.awake():
+		return true
+	if wait_cover != null:
+		return false
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	_cover_menu()
+	Late.draw_less(Late.COVER_FPS)
+	while not Late.awake():
+		await get_tree().process_frame
+	wait_cover.queue_free()
+	wait_cover = null
+	if is_instance_valid(focused):
+		focused.grab_focus()
+	return true
+
+
+## Под накидкой ничего не нажать: щелчок остаётся на ней, фокус клавиатуры и геймпада — тоже.
+func _cover_menu() -> void:
+	wait_cover = ColorRect.new()
+	wait_cover.color = Color(0.02, 0.03, 0.06, 0.85)
+	wait_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wait_cover)
+	var words: Label = make_label("Игра просыпается…", 28, ACCENT)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	wait_cover.add_child(words)
+	# Точки прибавляются по одной: видно, что игра не зависла, а кадров хватает и четырёх в
+	# секунду (Late.COVER_FPS). Место под них занято сразу, строка не ёрзает.
+	words.text = words.text.replace("…", "...")
+	words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	var dots: Tween = words.create_tween().set_loops()
+	for shown in range(words.text.length() - 3, words.text.length() + 1):
+		dots.tween_callback(words.set_visible_characters.bind(shown))
+		dots.tween_interval(1.0 / Late.COVER_FPS)
+	wait_cover.focus_mode = Control.FOCUS_ALL
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		wait_cover.set_focus_neighbor(side, ^".")
+	wait_cover.focus_next = ^"."
+	wait_cover.focus_previous = ^"."
+	wait_cover.grab_focus()
+
+
+## «Одиночная игра»: номер мира, хардкор и ярмарка — с экрана.
+func start_single() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	# Номер — суббота края дня (ADR-023, § 9): мир начнётся в краю недели, как мир дня того дня.
+	var session: Dictionary = DailyWorld.krai_session(session_for(seed_edit.text, hardcore_box.button_pressed))
+	session["fair"] = fair_box.button_pressed
+	_enter_game(session)
 
 
 ## Сессия одиночной игры для main.gd (формат Net.session, MP-A).
@@ -954,7 +1015,7 @@ func show_atelier() -> void:
 	atelier_light = atelier_editor.light
 	atelier_shine = atelier_editor.shine
 	atelier_crew = Atelier.crew(profile_path)
-	atelier_light_label.text = LightThreads.menu_line(atelier_light)
+	atelier_light_label.text = Atelier.light_line(atelier_light)
 	refresh_atelier()
 	show_screen("atelier")
 
@@ -1282,8 +1343,8 @@ func _style_primary(b: Button) -> void:
 
 ## Следующая глава по профилю: первая открытая и непройденная; "" — пройдены все.
 static func next_chapter(done: PackedStringArray) -> String:
-	for id in Campaign.CHAPTERS:
-		if Campaign.unlocked(id, done) and not done.has(id):
+	for id in Chapters.CHAPTERS:
+		if Chapters.unlocked(id, done) and not done.has(id):
 			return id
 	return ""
 
@@ -1298,10 +1359,10 @@ func refresh_play() -> void:
 		play_button.text = "▶  Играть"
 		play_hint_label.text = "Все главы пройдены! Дальше — свободная игра."
 		return
-	var info: Dictionary = Campaign.info(play_chapter)
+	var info: Dictionary = Chapters.info(play_chapter)
 	play_button.text = tr("▶  Играть: глава %d") % int(info["chapter"])
 	play_hint_label.text = tr("Первый рейс Мурграда · «%s» · глава %d из %d") % [tr(String(info["title"])),
-			int(info["chapter"]), Campaign.CHAPTERS.size()]
+			int(info["chapter"]), Chapters.CHAPTERS.size()]
 
 
 ## «Играть»: следующая глава сразу, без списка; всё пройдено — экран свободной игры.
@@ -1548,14 +1609,14 @@ func refresh_daily() -> void:
 	daily_task_note.text = daily_task_text(date, info, daily_info(DailyWorld.day_before(date)), hard)
 
 
-## Что лежит в слоте мира дня date: Save.slot_info или {} — мир ещё не начат. Файл не
+## Что лежит в слоте мира дня date: SaveFiles.slot_info или {} — мир ещё не начат. Файл не
 ## читается, это мастерская, сетевая игра или игра, начатая в мире с другим номером, — тоже
-## {}: новая запись такой файл не сотрёт, а уведёт в «Прежний мир» (Save.enter_named).
+## {}: новая запись такой файл не сотрёт, а уведёт в «Прежний мир» (SaveFiles.enter_named).
 static func daily_info(date: Dictionary) -> Dictionary:
-	var s: String = Save.title_slot(DailyWorld.title(date))
-	if not Save.exists(s):
+	var s: String = SaveFiles.title_slot(DailyWorld.title(date))
+	if not SaveFiles.exists(s):
 		return {}
-	var info: Dictionary = Save.slot_info(s)
+	var info: Dictionary = SaveFiles.slot_info(s)
 	if not bool(info.get("ok", false)) or bool(info.get("net", false)) or bool(info.get("creative", false)):
 		return {}
 	# Номер — тот, с которого игра началась: мир дня могли записать и в другом краю (котолёт).
@@ -1583,7 +1644,7 @@ static func daily_note_text(date: Dictionary, info: Dictionary, hardcore: bool) 
 
 
 ## Строка о задании дня (ADR-023, § 7): какое оно сегодня — или что оно уже выполнено — и чем
-## кончился вчерашний мир дня (yesterday — Save.slot_info его слота или {}: вчера не играли).
+## кончился вчерашний мир дня (yesterday — SaveFiles.slot_info его слота или {}: вчера не играли).
 ## О вчерашнем говорим только хорошее: до какой смены дошёл и что задание выполнено; не
 ## выполнил — про задание молчим (ADR-016: за отсутствие и неудачу не корим).
 static func daily_task_text(date: Dictionary, info: Dictionary, yesterday: Dictionary, hardcore: bool) -> String:
@@ -1605,7 +1666,7 @@ static func daily_task_text(date: Dictionary, info: Dictionary, yesterday: Dicti
 	return out + " " + Tr.f("Вчера: день {day}.", {"day": day})
 
 
-## Сессия мира дня date для main.gd (формат Net.session): начатый мир (info — Save.slot_info
+## Сессия мира дня date для main.gd (формат Net.session): начатый мир (info — SaveFiles.slot_info
 ## его слота) продолжается из файла, иначе — новый мир с номером дня и пометкой daily. С одной
 ## жизнью мир дня всегда новый: сохранений у неё нет.
 static func daily_session(date: Dictionary, info: Dictionary, hardcore: bool) -> Dictionary:
@@ -1624,13 +1685,10 @@ func start_daily() -> void:
 	var info: Dictionary = daily_info(date)
 	if not info.is_empty() and not hard:   # каким мир был при входе — запись его истории (#749)
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = daily_session(date, info, hard)
-	if not Net.session.has("load"):
-		Net.session["fair"] = fair_box.button_pressed
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	var session: Dictionary = daily_session(date, info, hard)
+	if not session.has("load"):
+		session["fair"] = fair_box.button_pressed
+	_enter_game(session)
 
 
 # ------------------------------------------------------------------ «МАСТЕРСКАЯ» (ADR-011)
@@ -1651,7 +1709,7 @@ func _build_workshop_screen() -> void:
 	screens["workshop"] = page
 	_dim_note(page, "Редактор карты: рисуй мир блоками из палитры, ставь постройки и схемы — всё есть и "
 			+ "ничего не грозит. «Играть» — обычная игра на этой карте. Рыбки и навыки мастерская не трогает.")
-	for k in range(1, Creative.SLOTS + 1):
+	for k in range(1, CreativeSlots.SLOTS + 1):
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var b: Button = _button("")
@@ -1700,7 +1758,7 @@ func _build_workshop_screen() -> void:
 	_buttons_row(page, [_back_button("free")])
 
 
-## Холст, на котором встанет новая мастерская (Creative.CANVASES).
+## Холст, на котором встанет новая мастерская (CreativeSlots.CANVASES).
 var workshop_canvas: String = "world"
 var workshop_canvas_button: Button
 ## Край и номер мира новой мастерской (#1523).
@@ -1711,18 +1769,18 @@ var workshop_seed_button: Button
 
 
 func next_workshop_canvas() -> void:
-	workshop_canvas = Creative.next_canvas(workshop_canvas)
+	workshop_canvas = CreativeSlots.next_canvas(workshop_canvas)
 	refresh_workshop()
 
 
 func next_workshop_biome() -> void:
-	workshop_biome = Creative.next_biome(workshop_biome)
+	workshop_biome = CreativeSlots.next_biome(workshop_biome)
 	refresh_workshop()
 
 
 ## «Другой»: случайный номер мира в поле.
 func roll_workshop_seed() -> void:
-	workshop_seed_edit.text = str(Creative.random_seed())
+	workshop_seed_edit.text = str(CreativeSlots.random_seed())
 
 
 func show_workshop() -> void:
@@ -1736,7 +1794,7 @@ func show_workshop() -> void:
 
 
 func refresh_workshop() -> void:
-	for k in range(1, Creative.SLOTS + 1):
+	for k in range(1, CreativeSlots.SLOTS + 1):
 		var info: Dictionary = workshop_info(k)
 		workshop_buttons[k - 1].text = workshop_row_text(k, info)
 		workshop_buttons[k - 1].tooltip_text = "" if info.is_empty() \
@@ -1745,18 +1803,18 @@ func refresh_workshop() -> void:
 		again.visible = not info.is_empty()
 		again.text = tr("Точно стереть?") if workshop_armed == k else tr("Заново")
 		workshop_play_buttons[k - 1].visible = not info.is_empty()   # играть можно на карте, которая есть
-	workshop_canvas_button.text = tr("Холст новой мастерской: %s") % tr(String(Creative.CANVAS_NAMES[workshop_canvas]))
-	workshop_canvas_button.tooltip_text = String(Creative.CANVAS_ABOUT[workshop_canvas])
+	workshop_canvas_button.text = tr("Холст новой мастерской: %s") % tr(String(CreativeSlots.CANVAS_NAMES[workshop_canvas]))
+	workshop_canvas_button.tooltip_text = String(CreativeSlots.CANVAS_ABOUT[workshop_canvas])
 	workshop_biome_button.text = Tr.f("Край: {krai}", {"krai": Tr.s(Biomes.name_of(workshop_biome))})
 	workshop_biome_button.tooltip_text = Tr.s(String(Biomes.BLURBS.get(workshop_biome, "")))
 
 
-## Что лежит в слоте мастерской k: Save.slot_info или {} — слот пуст либо файл не читается.
+## Что лежит в слоте мастерской k: SaveFiles.slot_info или {} — слот пуст либо файл не читается.
 static func workshop_info(k: int) -> Dictionary:
-	var s: String = Creative.slot(k)
-	if not Save.exists(s):
+	var s: String = CreativeSlots.slot(k)
+	if not SaveFiles.exists(s):
 		return {}
-	var info: Dictionary = Save.slot_info(s)
+	var info: Dictionary = SaveFiles.slot_info(s)
 	return info if bool(info.get("ok", false)) else {}
 
 
@@ -1764,8 +1822,8 @@ static func workshop_info(k: int) -> Dictionary:
 ## слота — край и номер мира (#1523): их можно повторить в новой мастерской или сказать другу.
 static func workshop_row_text(k: int, info: Dictionary) -> String:
 	if info.is_empty():
-		return Tr.s("%s — новая карта") % Creative.shown_title(k)
-	return Tr.f("{slot} · {krai} · мир № {n}", {"slot": Creative.shown_title(k),
+		return Tr.s("%s — новая карта") % CreativeSlots.shown_title(k)
+	return Tr.f("{slot} · {krai} · мир № {n}", {"slot": CreativeSlots.shown_title(k),
 			"krai": Tr.s(Biomes.name_of(String(info.get("biome", Biomes.MEADOW)))), "n": int(info.get("seed", 0))})
 
 
@@ -1775,8 +1833,8 @@ static func workshop_row_text(k: int, info: Dictionary) -> String:
 static func workshop_session(k: int, info: Dictionary, canvas: String = "world", biome: String = Biomes.MEADOW,
 		number: int = -1) -> Dictionary:
 	if info.is_empty():
-		return Creative.session(k, canvas, biome, number)
-	var s: Dictionary = Creative.session(k)
+		return CreativeSlots.session(k, canvas, biome, number)
+	var s: Dictionary = CreativeSlots.session(k)
 	s["seed"] = int(info["seed"])
 	s["load"] = String(info["slot"])
 	return s
@@ -1788,11 +1846,8 @@ func open_workshop(k: int) -> void:
 	var info: Dictionary = workshop_info(k)
 	if not info.is_empty():   # какой мастерская была при входе — запись её истории (#749)
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = workshop_session(k, info, workshop_canvas, workshop_biome, Creative.seed_from(workshop_seed_edit.text))
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	_enter_game(workshop_session(k, info, workshop_canvas, workshop_biome,
+			CreativeSlots.seed_from(workshop_seed_edit.text)))
 
 
 ## «Играть» у занятого слота: карта мастерской — и сразу обычная игра на ней (main.gd,
@@ -1801,13 +1856,8 @@ func play_workshop(k: int) -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
 	var info: Dictionary = workshop_info(k)
-	if info.is_empty():
-		return
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = workshop_play_session(k, info)
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	if not info.is_empty():
+		_enter_game(workshop_play_session(k, info))
 
 
 ## Сессия «Играть» для занятого слота k: та же, что открывает редактор, с пометкой play —
@@ -1823,10 +1873,10 @@ func reset_workshop(k: int) -> void:
 	if workshop_armed != k:
 		workshop_armed = k
 	else:
-		var s: String = Creative.slot(k)
-		for b in Save.park_biomes(s):
-			Save.remove("%s@%s" % [s, b])
-		Save.remove(s)
+		var s: String = CreativeSlots.slot(k)
+		for b in SaveFiles.park_biomes(s):
+			SaveFiles.remove("%s@%s" % [s, b])
+		SaveFiles.remove(s)
 		workshop_armed = -1
 	refresh_workshop()
 
@@ -1912,7 +1962,7 @@ func _build_settings_screen() -> void:
 	_refresh_hotbar_button()
 	_setting_cell(grid, cell_w, hotbar_button,
 			"Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
-	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
+	var calm_button: Button = GlitchCalm.menu_toggle(_button(""), profile, profile_path)
 	# «Знаки цвета на лучах» (ColorMarks, ADR-030) — в той же ячейке, что «Меньше глитча»: обе
 	# настройки — для глаз. Девятая ячейка сетки дала бы пятый ряд, а страница на ПК — впритык.
 	ColorMarks.set_on(Profile.read_color_marks(profile_path))
@@ -1955,7 +2005,7 @@ func _build_settings_screen() -> void:
 	_refresh_language_button()
 	var bottom: Array = [_back_button(), language_button]
 	# «Звать на телефон» — там же, и только там, где есть модуль уведомлений (Android, PhoneCalls).
-	if PhoneCalls.available():
+	if PhoneSwitch.available():
 		calls_button = _button("")
 		calls_button.tooltip_text = tr(CALLS_TIP)
 		calls_button.pressed.connect(_on_calls_pressed)
@@ -2190,11 +2240,11 @@ const CALLS_TIP: String = "Игра позовёт уведомлением, к�
 func _refresh_calls_button() -> void:
 	if calls_button == null:
 		return
-	calls_button.text = tr("Звать на телефон: %s") % (tr("да") if PhoneCalls.is_on() else tr("нет"))
+	calls_button.text = tr("Звать на телефон: %s") % (tr("да") if PhoneSwitch.is_on() else tr("нет"))
 
 
 func _on_calls_pressed() -> void:
-	PhoneCalls.set_on(not PhoneCalls.is_on())
+	PhoneSwitch.set_on(not PhoneSwitch.is_on())
 	_refresh_calls_button()
 
 
@@ -2207,7 +2257,7 @@ func _refresh_playtest_button() -> void:
 		return
 	var on: bool = Profile.read_playtest(profile_path)
 	playtest_button.text = tr("Запись прогона: %s") % (tr("да") if on else tr("нет"))
-	playtest_button.tooltip_text = ProjectSettings.globalize_path(PlaytestLog.DIR)
+	playtest_button.tooltip_text = ProjectSettings.globalize_path(PlaytestFiles.DIR)
 	_refresh_playtest_files_button()
 
 
@@ -2221,7 +2271,7 @@ func _on_playtest_pressed() -> void:
 ## запись в буфер обмена: вставить в письмо или чат.
 var playtest_files_button: Button = null
 ## Папка записей и что делает кнопка: тесты подставляют свою папку и режим телефона.
-var playtest_dir: String = PlaytestLog.DIR
+var playtest_dir: String = PlaytestFiles.DIR
 var playtest_copy: bool = OS.has_feature("mobile")
 
 
@@ -2238,7 +2288,7 @@ func _on_playtest_files_pressed() -> void:
 		DirAccess.make_dir_recursive_absolute(dir)
 		OS.shell_show_in_file_manager(dir, true)
 		return
-	var last: String = PlaytestLog.latest_path(playtest_dir)
+	var last: String = PlaytestFiles.latest_path(playtest_dir)
 	if last == "":
 		playtest_files_button.text = tr("Записей пока нет")
 		return
@@ -2259,9 +2309,9 @@ func _on_hotbar_pressed() -> void:
 	var n: int = Inventory.HOTBAR_MAX if _hotbar_now() <= Inventory.HOTBAR_MIN else Inventory.HOTBAR_MIN
 	profile.hotbar = n
 	profile.save_to(profile_path)
-	var p: Player = get_tree().get_first_node_in_group("player") as Player
-	if p != null:
-		p.apply_hotbar_size(n)
+	var hero: Node = get_tree().get_first_node_in_group("player")
+	if hero != null:
+		hero.call("apply_hotbar_size", n)
 	_refresh_hotbar_button()
 
 
@@ -2384,8 +2434,8 @@ func _input(event: InputEvent) -> void:
 ## («Поделиться», «Принять от друга») — «Назад» закрывает только его: с главного экрана игра
 ## закрывалась, хотя ребёнок хотел закрыть окно.
 func go_back() -> void:
-	if close_friend_panel():
-		return
+	if wait_cover != null or close_friend_panel():
+		return   # игра просыпается (whole_game): нажатие уже принято
 	match current_screen:
 		"main":
 			get_tree().quit()
@@ -2449,9 +2499,9 @@ class ShineIcon extends Control:
 				c + Vector2(w, w), c + Vector2(0.0, r), c + Vector2(-w, w), c + Vector2(-r, 0.0), c + Vector2(-w, -w)]), tint)
 
 
-## Живое превью: тот же Avatar.draw, что у героя в игре. Позу (дыхание, поворот)
-## считает Player.body_layout() отдельного, не добавленного в дерево героя —
-## шов раскладки один (#58); от вида (look) зависит и раскладка (шлем, ранец).
+## Живое превью: тот же Avatar.draw, что у героя в игре. Котик стоит на месте, дышит и
+## поворачивается; раскладка (pose) — та же, что у стоящего героя (Player.body_layout, #58),
+## это сверяет menu_test. Самого героя здесь нет: Player тянет за собой весь мир (#1516).
 class AvatarPreview extends Node2D:
 	var look: int = 0
 	## Свой рисунок из ателье: полоски Atelier.runs (пусто — рисунка нет).
@@ -2461,21 +2511,20 @@ class AvatarPreview extends Node2D:
 	## Котик не вертится (экран ателье: рисунок сверяют с холстом, а холст не зеркалят).
 	var still: bool = false
 	var t: float = 0.0
-	var _pose: Player = Player.new()
 
 	func _process(delta: float) -> void:
 		t += delta
-		_pose._breath = t
-		_pose.facing = 1 if still or int(t / TURN_EVERY) % 2 == 0 else -1
 		queue_redraw()
 
 	func _draw() -> void:
-		_pose.look = look
-		Avatar.draw(self, _pose.body_layout(), look, {"breath": t, "stitch": chest, "hat_stitch": hat})
+		Avatar.draw(self, pose(), look, {"breath": t, "stitch": chest, "hat_stitch": hat})
 
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_PREDELETE and is_instance_valid(_pose):
-			_pose.free()
+	## Раскладка стоящего котика: вид, сторона, фаза дыхания.
+	func pose() -> Dictionary:
+		return Avatar.layout(look, facing(), 0.0, t, 0.0, false, false)
+
+	func facing() -> int:
+		return 1 if still or int(t / TURN_EVERY) % 2 == 0 else -1
 
 
 # ------------------------------------------------- СЕТЕВЫЕ ЭКРАНЫ (ADR-002 § 4.5, § 4.6; MP-H, #93)
@@ -2820,9 +2869,11 @@ func create_game() -> void:
 	if not bool(f["ok"]):
 		host_error_label.text = String(f["error"])
 		return
+	if not await whole_game():
+		return
 	var sd: int = int(f["seed"]) if int(f["seed"]) >= 0 else int(_rng.randi() & 0x7FFFFFFF)
 	if host_mission != "":
-		sd = Campaign.SEED   # ADR-004: глава — на мире кампании
+		sd = Chapters.SEED   # ADR-004: глава — на мире кампании
 	var daily: int = host_daily_of(sd, host_daily_filled, host_mission, host_load_slot)
 	# Номер — суббота края дня (ADR-023, § 9): мир хоста начнётся в краю недели. Сид и биом
 	# идут клиентам в приветствии; номер мира (дата) — в сессии, его помнит котолёт.
@@ -2849,7 +2900,7 @@ func create_game() -> void:
 		return
 	if host_mission != "":   # ADR-004: глава кампании — main.gd строит её базу, клиентам — в приветствии
 		Net.session["mission"] = host_mission
-	elif host_load_slot != "":   # #132: при «Старт» хост грузит слот (main.gd → Save.load_net, MP-I)
+	elif host_load_slot != "":   # #132: при «Старт» хост грузит слот (main.gd → SaveFiles.load_net, MP-I)
 		Net.session["load"] = host_load_slot
 	elif daily > 0:   # ADR-023, § 8: мир дня с заданием — общим, его считает хост
 		Net.session["daily"] = daily
@@ -3305,7 +3356,7 @@ func _build_connecting_screen() -> void:
 
 ## Войти в игру ip:port; remember — что записать в «Недавние» при успехе.
 func connect_to(ip: String, port: int, remember: String = "") -> void:
-	if Net.nick_error(nick_edit.text) != "":
+	if Net.nick_error(nick_edit.text) != "" or not await whole_game():
 		return
 	profile.save_to(profile_path)
 	_publish_profile()
@@ -3541,15 +3592,15 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 
 # ------------------------------------------------------------------ ЗАГРУЗКА (#132)
 ## «Загрузить» рядом с «Одиночной игрой» и «Мир: Из сохранения…» в «Создать игру» ведут
-## на один экран «load»: сохранения (Save.list_saves — новые сверху) кнопками в две
+## на один экран «load»: сохранения (SaveFiles.list_saves — новые сверху) кнопками в две
 ## строки — тип и дата; сид, смена, игроки. Тап выбирает, «Загрузить» / «Выбрать» —
 ## внизу. Нет сохранений — обе кнопки серые; битый файл — серая строка с причиной.
 ##   Одиночная: Net.session = {mode: single, seed: сид файла, hardcore: false,
-##     load: слот} → main.gd строит мир по сиду и грузит слот (Save.load_game);
+##     load: слот} → main.gd строит мир по сиду и грузит слот (SaveFiles.load_game);
 ##     ключ load снимается — перезапуск после финала начинает заново.
 ##   «Создать игру»: сид формы — из файла (поле закрыто), после создания лобби
 ##     Net.session["load"] = слот (крюк MP-I) — при «Старт» хост грузит его
-##     (Save.load_net); «Новый мир» — отказаться.
+##     (SaveFiles.load_net); «Новый мир» — отказаться.
 ## Под списком (#749): «Удалить» — мир со всеми его файлами, вторым нажатием; звёздочка —
 ## избранный мир стоит первым; «Автосохранения» — тот же экран с записями истории
 ## выбранного мира (SaveHistory: рассветы, «вход в игру», «до возврата»), «Загрузить»
@@ -3581,7 +3632,7 @@ var host_load_label: Label
 var host_load_slot: String = ""
 ## Для кого экран «load»: LOAD_SINGLE или LOAD_HOST.
 var load_for: String = LOAD_SINGLE
-## Последний список (Save.slot_info по порядку строк) и выбранная строка (−1 — нет).
+## Последний список (SaveFiles.slot_info по порядку строк) и выбранная строка (−1 — нет).
 var saves: Array = []
 var save_buttons: Array[Button] = []
 var selected_save: int = -1
@@ -3590,7 +3641,7 @@ var load_list: VBoxContainer
 var load_hint_label: Label
 var load_go_button: Button
 ## Обмен мирами: «Отправить другу» пишет выбранное сохранение одним файлом .mursave,
-## «Принять файл» кладёт такой файл новым сохранением (Save.export_bundle / import_bundle).
+## «Принять файл» кладёт такой файл новым сохранением (SaveFiles.export_bundle / import_bundle).
 var load_export_button: Button
 var load_share_copy_button: Button
 var load_import_button: Button
@@ -3599,7 +3650,7 @@ var load_copies_button: Button
 var load_delete_button: Button
 var load_fav_button: Button
 var load_scroll: ScrollContainer
-## Мир, чьи записи истории на экране (Save.slot_info); {} — на экране миры.
+## Мир, чьи записи истории на экране (SaveFiles.slot_info); {} — на экране миры.
 var copies_world: Dictionary = {}
 ## Строка, у которой «Удалить» нажали один раз (−1 — ни у какой), и когда, мс.
 var delete_armed: int = -1
@@ -3682,7 +3733,7 @@ func _build_host_load_row(page: VBoxContainer) -> void:
 
 ## Серые ли «Загрузить» и «Из сохранения…»: есть ли файлы (без чтения) и ник.
 func _refresh_load_buttons() -> void:
-	var has_saves: bool = not Save.slots().is_empty()
+	var has_saves: bool = not SaveFiles.slots().is_empty()
 	var nick_bad: bool = nick_edit != null and Net.nick_error(nick_edit.text) != ""
 	if continue_button != null:
 		continue_button.disabled = nick_bad   # #119
@@ -3731,11 +3782,11 @@ func load_back() -> void:
 	_fit_menu()
 
 
-## Перечитать список и построить строки: миры (Save.list_saves) или записи истории мира
+## Перечитать список и построить строки: миры (SaveFiles.list_saves) или записи истории мира
 ## copies_world. Выбрана первая строка, которую можно загрузить.
 func refresh_saves() -> void:
 	var copies: bool = load_for == LOAD_COPIES
-	saves = SaveHistory.list(String(copies_world.get("slot", ""))) if copies else Save.list_saves()
+	saves = SaveHistory.list(String(copies_world.get("slot", ""))) if copies else SaveFiles.list_saves()
 	for b in save_buttons:
 		b.queue_free()
 	save_buttons.clear()
@@ -3855,7 +3906,7 @@ func load_selected() -> void:
 		return
 	if load_for == LOAD_COPIES:
 		if restore_selected():
-			_start_from_save(Save.slot_info(String(info["slot"])))
+			_start_from_save(SaveFiles.slot_info(String(info["slot"])))
 		return
 	_start_from_save(info)
 
@@ -3881,50 +3932,54 @@ func _start_from_save(info: Dictionary) -> void:
 	# игру всё пошло не так. Сетевое сохранение в одиночной пишется в другой слот — ему незачем.
 	if not bool(info.get("net", false)):
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = load_session(info)
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	_enter_game(load_session(info))
 
 
-## Принятые карты видны в «Загрузить», а нашивки — в ателье как подсказки, не как наряд.
-## Окно — слой поверх экрана меню (в его масштабе); второе поверх первого не открывается.
-func _friend_panel() -> FriendSharePanel:
+## Окно обмена, открытое последним (FriendSharePanel). Принятые карты видны в «Загрузить», а
+## нашивки — в ателье как подсказки, не как наряд.
+var friend_window: Control = null
+
+
+## Новое окно обмена — слой поверх экрана меню (в его масштабе); второе поверх первого не
+## открывается. Показывает схемы и карты, поэтому нужна вся игра (whole_game).
+func _friend_panel() -> Control:
 	close_friend_panel()
-	var panel := FriendSharePanel.new()
-	add_child(panel)
-	return panel
+	friend_window = Late.of("FriendSharePanel").new()
+	add_child(friend_window)
+	return friend_window
 
 
 ## Закрыть открытое окно обмена; true — оно было открыто.
 func close_friend_panel() -> bool:
-	for n in get_children():
-		if n is FriendSharePanel and (n as FriendSharePanel).visible and not n.is_queued_for_deletion():
-			(n as FriendSharePanel).hide()
-			return true
-	return false
+	if not is_instance_valid(friend_window) or friend_window.is_queued_for_deletion() or not friend_window.visible:
+		return false
+	friend_window.hide()
+	return true
 
 
 func _receive_friend_copy() -> void:
-	var panel: FriendSharePanel = _friend_panel()
+	if not await whole_game():
+		return
+	var panel: Control = _friend_panel()
 	panel.accepted.connect(_friend_copy_received)
 	panel.open_receive(profile_path)
 
 
 func _friend_copy_received(copy: Dictionary) -> void:
-	if copy["kind"] == FriendShare.MAP:
+	if copy["kind"] == Late.of("FriendShare").MAP:
 		refresh_continue()
 
 
 func _share_map_copy() -> void:
-	if load_for != LOAD_SINGLE or not row_loadable(selected_save):
+	if load_for != LOAD_SINGLE or not row_loadable(selected_save) or not await whole_game():
 		return
-	_friend_panel().open_send(FriendShare.map_from_slot(String(saves[selected_save]["slot"])))
+	_friend_panel().open_send(Late.of("FriendShare").map_from_slot(String(saves[selected_save]["slot"])))
 
 
 func _share_patch_copy() -> void:
-	var copy: Dictionary = FriendShare.patch(atelier_editor.chest_now())
+	if not await whole_game():
+		return
+	var copy: Dictionary = Late.of("FriendShare").patch(atelier_editor.chest_now())
 	if copy.is_empty():
 		# Холст пустой: окну нечего показать, а «Копию не прочитать» ребёнку непонятно.
 		atelier_editor.last_note = tr("Сначала вышей рисунок — потом им можно поделиться.")
@@ -3934,7 +3989,9 @@ func _share_patch_copy() -> void:
 
 
 func _friend_patch_drafts() -> void:
-	var panel: FriendSharePanel = _friend_panel()
+	if not await whole_game():
+		return
+	var panel: Control = _friend_panel()
 	panel.guide_selected.connect(_show_friend_patch_guide)
 	panel.open_drafts(profile_path)
 
@@ -3952,7 +4009,7 @@ func _show_friend_patch_guide(cells: PackedByteArray) -> void:
 # ------------------------------------------------------------------ УДАЛЕНИЕ И ИЗБРАННОЕ (#749)
 
 ## «Удалить»: первое нажатие спрашивает, второе — не позже чем через DELETE_CONFIRM секунд —
-## удаляет выбранный мир со всеми его файлами (Save.delete_world) или одну запись истории.
+## удаляет выбранный мир со всеми его файлами (SaveFiles.delete_world) или одну запись истории.
 func delete_selected() -> void:
 	if selected_save < 0 or selected_save >= saves.size():
 		return
@@ -3975,7 +4032,7 @@ func delete_selected() -> void:
 			refresh_saves()
 			load_hint_label.text = "Запись удалена."
 		return
-	Save.delete_world(slot)
+	SaveFiles.delete_world(slot)
 	if host_load_slot == slot:
 		clear_host_load()
 	refresh_saves()
@@ -4010,8 +4067,8 @@ func toggle_fav() -> void:
 	if load_for == LOAD_COPIES or selected_save < 0 or selected_save >= saves.size():
 		return
 	var slot: String = String(saves[selected_save]["slot"])
-	var on: bool = not Save.is_fav(slot)
-	Save.set_fav(slot, on)
+	var on: bool = not SaveFiles.is_fav(slot)
+	SaveFiles.set_fav(slot, on)
 	refresh_saves()
 	select_slot(slot)
 	load_hint_label.text = tr("Мир в избранном: он первый в списке.") if on else tr("Звёздочка снята.")
@@ -4136,7 +4193,7 @@ static func native_files() -> bool:
 static func bundle_filters() -> PackedStringArray:
 	if OS.get_name() == "Android":
 		return PackedStringArray()
-	return PackedStringArray(["*.%s;%s" % [Save.BUNDLE_EXT, Tr.s("Мир Мур-Глитч")], "*.sav;%s" % Tr.s("Сохранение")])
+	return PackedStringArray(["*.%s;%s" % [SaveFiles.BUNDLE_EXT, Tr.s("Мир Мур-Глитч")], "*.sav;%s" % Tr.s("Сохранение")])
 
 
 static func downloads_dir() -> String:
@@ -4155,12 +4212,12 @@ func export_selected() -> void:
 	var file_name: String = ""
 	if bool(info.get("copy", false)):
 		bytes = FileAccess.get_file_as_bytes(SaveHistory.path_for(slot, String(info["key"])))
-		file_name = Save.bundle_file_name(slot, int(info.get("day", 0)))
+		file_name = SaveFiles.bundle_file_name(slot, int(info.get("day", 0)))
 	else:
-		bytes = Save.export_bundle(slot)
-		file_name = Save.bundle_file_name(slot)
+		bytes = SaveFiles.export_bundle(slot)
+		file_name = SaveFiles.bundle_file_name(slot)
 	if bytes.is_empty():
-		load_hint_label.text = tr("Файл не собрать: %s.") % (tr(Save.last_error) if Save.last_error != "" else tr("записи нет"))
+		load_hint_label.text = tr("Файл не собрать: %s.") % (tr(SaveFiles.last_error) if SaveFiles.last_error != "" else tr("записи нет"))
 		return
 	if native_files():
 		var asked: int = DisplayServer.file_dialog_show(tr("Куда положить файл мира"), downloads_dir(), file_name, false,
@@ -4177,7 +4234,7 @@ func export_selected() -> void:
 func export_to(path: String, bytes: PackedByteArray) -> bool:
 	var target: String = path
 	if not target.begins_with("content://") and target.get_extension() == "":
-		target += "." + Save.BUNDLE_EXT   # окно сохранения Windows расширение не дописывает
+		target += "." + SaveFiles.BUNDLE_EXT   # окно сохранения Windows расширение не дописывает
 	var f: FileAccess = FileAccess.open(target, FileAccess.WRITE)
 	if f == null:
 		load_hint_label.text = tr("Файл не записать: %s.") % error_string(FileAccess.get_open_error())
@@ -4201,7 +4258,7 @@ func import_file() -> void:
 			return
 	var newest: String = newest_bundle(downloads_dir())
 	if newest == "":
-		load_hint_label.text = tr("Положи файл .%s в папку «%s» и нажми ещё раз.") % [Save.BUNDLE_EXT, downloads_dir()]
+		load_hint_label.text = tr("Положи файл .%s в папку «%s» и нажми ещё раз.") % [SaveFiles.BUNDLE_EXT, downloads_dir()]
 		return
 	import_from(newest)
 
@@ -4217,7 +4274,7 @@ func import_from(path: String) -> bool:
 
 ## Байты файла мира — в новое сохранение; оно выбрано в списке.
 func import_bytes(bytes: PackedByteArray, fallback_title: String = "") -> bool:
-	var res: Dictionary = Save.import_bundle(bytes, fallback_title)
+	var res: Dictionary = SaveFiles.import_bundle(bytes, fallback_title)
 	if not bool(res["ok"]):
 		load_hint_label.text = tr("Файл не принят: %s.") % tr(String(res["error"]))
 		return false
@@ -4238,7 +4295,7 @@ static func newest_bundle(dir_path: String) -> String:
 	var best: String = ""
 	var best_t: int = -1
 	for f in dir.get_files():
-		if f.get_extension().to_lower() != Save.BUNDLE_EXT:
+		if f.get_extension().to_lower() != SaveFiles.BUNDLE_EXT:
 			continue
 		var t: int = int(FileAccess.get_modified_time(dir_path.path_join(f)))
 		if t > best_t:
@@ -4248,7 +4305,7 @@ static func newest_bundle(dir_path: String) -> String:
 
 
 # ------------------------------------------------------------------ «ПРОДОЛЖИТЬ» (#119)
-## Последний одиночный забег одним тапом — без списка: Save.latest_single (самый новый по
+## Последний одиночный забег одним тапом — без списка: SaveFiles.latest_single (самый новый по
 ## времени файла читаемый не сетевой слот; автосохранение «Сохранить и выйти в меню»
 ## пишется в слот F5 — его и берём). Путь тот же, что у «Загрузить» → строка →
 ## «Загрузить» (load_session → main.gd _menu_load). Продолжать нечего — кнопки нет.
@@ -4256,12 +4313,12 @@ static func newest_bundle(dir_path: String) -> String:
 ## «Из сохранения…».
 
 var continue_button: Button
-## Что продолжит кнопка (Save.slot_info; {} — нечего).
+## Что продолжит кнопка (SaveFiles.slot_info; {} — нечего).
 var continue_info: Dictionary = {}
 
 
 func refresh_continue() -> void:
-	continue_info = Save.latest_single()
+	continue_info = SaveFiles.latest_single()
 	continue_button.visible = not continue_info.is_empty()
 	if not continue_info.is_empty():
 		# Названный мир (свой или принятый от друга) зовём по названию: видно, что продолжим.
@@ -4280,10 +4337,10 @@ func continue_run() -> void:
 # ------------------------------------------------------------------ КАМПАНИЯ (ADR-004)
 ## «Кампания» — экран глав: строка на главу (номер, название, пройдена / закрыта),
 ## под списком — завязка и чему учит выбранная, «Начать главу». Глава открыта, когда
-## пройдена предыдущая (Profile.campaign_done, Campaign.unlocked). Старт —
-## Net.session = {mode: single, seed: Campaign.SEED, hardcore: false, mission: id}.
+## пройдена предыдущая (Profile.campaign_done, Chapters.unlocked). Старт —
+## Net.session = {mode: single, seed: Chapters.SEED, hardcore: false, mission: id}.
 ## В «Создать игру» строка «Режим» листает «Свободная игра» и открытые главы: глава
-## кладётся в Net.session["mission"], сид — Campaign.SEED (сид из формы не нужен).
+## кладётся в Net.session["mission"], сид — Chapters.SEED (сид из формы не нужен).
 
 var campaign_button: Button
 var campaign_rows: Array[Button] = []
@@ -4306,7 +4363,7 @@ func _build_campaign_screen() -> void:
 	sub.custom_minimum_size = Vector2(NET_W, 0)
 	page.add_child(sub)
 	var group: ButtonGroup = ButtonGroup.new()
-	for id in Campaign.CHAPTERS:
+	for id in Chapters.CHAPTERS:
 		var b: Button = _button("")
 		b.toggle_mode = true
 		b.button_group = group
@@ -4337,10 +4394,10 @@ func refresh_campaign() -> void:
 	# Звёзды — лучший результат главы (ADR-005 § 12.2): видно, что можно переиграть лучше.
 	var best: Dictionary = Profile.read_stars(profile_path)
 	var pick: String = ""
-	for i in Campaign.CHAPTERS.size():
-		var id: String = Campaign.CHAPTERS[i]
-		var info: Dictionary = Campaign.info(id)
-		var open: bool = Campaign.unlocked(id, done)
+	for i in Chapters.CHAPTERS.size():
+		var id: String = Chapters.CHAPTERS[i]
+		var info: Dictionary = Chapters.info(id)
+		var open: bool = Chapters.unlocked(id, done)
 		var mark: String = tr(" — пройдена") if done.has(id) else ("" if open else tr(" — закрыта"))
 		if done.has(id) and best.has(id):
 			mark = tr(" — звёзд %d из 3") % int(best[id])
@@ -4353,53 +4410,48 @@ func refresh_campaign() -> void:
 
 func pick_chapter(id: String) -> void:
 	campaign_pick = id
-	var i: int = Campaign.CHAPTERS.find(id)
+	var i: int = Chapters.CHAPTERS.find(id)
 	for k in campaign_rows.size():
 		campaign_rows[k].set_pressed_no_signal(k == i)
 	if i < 0:
 		campaign_info.text = ""
 		campaign_go.disabled = true
 		return
-	var info: Dictionary = Campaign.info(id)
+	var info: Dictionary = Chapters.info(id)
 	campaign_info.text = tr("%s\nЧему учит: %s.") % [tr(String(info["brief"])), tr(String(info["teaches"]))]
 	campaign_go.disabled = false
 
 
 func start_campaign() -> void:
-	if campaign_pick == "" or Net.nick_error(nick_edit.text) != "":
-		return
-	profile.save_to(profile_path)
-	_publish_profile()
-	Net.session = campaign_session(campaign_pick)
-	_leave()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	if campaign_pick != "" and Net.nick_error(nick_edit.text) == "":
+		_enter_game(campaign_session(campaign_pick))
 
 
 ## Сессия главы кампании для main.gd (формат Net.session).
 static func campaign_session(id: String) -> Dictionary:
-	return {"mode": "single", "seed": Campaign.SEED, "hardcore": false, "mission": id}
+	return {"mode": "single", "seed": Chapters.SEED, "hardcore": false, "mission": id}
 
 
 ## «Режим» в «Создать игру»: свободная игра → открытые главы по кругу.
 func cycle_host_mode() -> void:
 	var done: PackedStringArray = Profile.load_or_create(profile_path).campaign_done
 	var list: Array[String] = [""]
-	for id in Campaign.CHAPTERS:
-		if Campaign.unlocked(id, done):
+	for id in Chapters.CHAPTERS:
+		if Chapters.unlocked(id, done):
 			list.append(id)
 	set_host_mission(list[(list.find(host_mission) + 1) % list.size()])
 
 
 func set_host_mission(id: String) -> void:
-	host_mission = id if Campaign.has(id) else ""
+	host_mission = id if Chapters.has(id) else ""
 	if host_mission == "":
 		host_mode_button.text = "Свободная игра"
 	else:
-		var info: Dictionary = Campaign.info(host_mission)
+		var info: Dictionary = Chapters.info(host_mission)
 		host_mode_button.text = tr("Кампания: %d. %s") % [int(info["chapter"]), tr(String(info["title"]))]
 	if host_mission != "":
 		clear_host_load()   # глава начинается с готовой базы — сохранение не нужно
-		host_seed_edit.text = str(Campaign.SEED)
+		host_seed_edit.text = str(Chapters.SEED)
 		host_seed_edit.editable = false
 	elif not host_seed_edit.editable and host_load_slot == "":
 		host_seed_edit.text = ""

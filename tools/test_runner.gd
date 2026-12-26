@@ -1141,7 +1141,12 @@ func _ruin_surface_shaft(cx: int, half: int, floor_y: int) -> bool:
 				run += 1
 			else:
 				break
-		if run >= 6 and top + run >= floor_y - World.RUIN_ROOM_H - 6:
+		if run < 6 or top + run < floor_y - World.RUIN_ROOM_H - 6:
+			continue
+		# За стеной — колодец, только если дверь с этой стороны: спуск в спрятанный Мурград бывает
+		# вплотную к глухой стене (сид 99), внутрь он не ведёт.
+		var wall: int = clampi(x, cx - half, cx + half)
+		if wall == x or World.get_tile(wall, floor_y - 2) == IDs.T.AIR:
 			return true
 	return false
 

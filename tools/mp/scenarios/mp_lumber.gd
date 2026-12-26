@@ -1,7 +1,8 @@
 extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_lumber (docs/workers.md § 3, этап 9 хозяйства): пенёк лесоруба героя клиента.
 ##
-## Рубит хост. Хост ставит клиенту пенёк с сундуком, сажает рядом яблоню и нанимает лесоруба.
+## Рубит хост. Хост ставит клиенту пенёк с сундуком, сажает рядом яблоню (в краю со своим деревом —
+## его: ёлку, гигантский гриб) и нанимает лесоруба.
 ## Дерево срублено: у хоста брёвна в сундуке, а дерево — росток в том же узле списка растений.
 ## Клиент видит свой пенёк с работником и счёт за смену в брёвнах (подсказка, доска
 ## хозяйства), а яблоню — ростком: список растений пришёл ему с плодами (Msg.FLORA), новых
@@ -46,11 +47,15 @@ func run_host() -> void:
 	Game._ensure_flora()
 	Game.flora[tree.index] = 2
 	Game._send_flora()
-	var logs: int = int(Plant.info("apple")["logs"])
+	var info: Dictionary = Plant.info(tree.kind)
+	var logs: int = int(info["logs"])
+	var log_item: int = int(info.get("log_item", IDs.I.LOG))
+	var fruit: int = int(info["item"])
 	ok("хост: у пенька клиента есть сундук и дерево", stump.setup_problem() == "" and stump.work_why() == Workplace.Why.NONE,
 			stump.setup_problem())
 	await wait(0.6)
-	share_put("plan", {"stump": [stump_c.x, stump_c.y], "tree": tree.index, "plants": World.plants.size(), "logs": logs})
+	share_put("plan", {"stump": [stump_c.x, stump_c.y], "tree": tree.index, "kind": tree.kind,
+			"plants": World.plants.size(), "logs": logs})
 	await barrier("plan")
 
 	# --- Лесоруб рубит яблоню.
@@ -60,10 +65,10 @@ func run_host() -> void:
 	var down: bool = await wait_until(func() -> bool: return not tree.grown(), WAIT)
 	stump._timer = 0.05
 	var home: bool = await wait_until(func() -> bool: return stump.moved == logs, WAIT)
-	ok("хост: лесоруб срубил яблоню — брёвна и яблоки в сундуке, на месте дерева росток", went and down and home
-			and WorkBench._count_in(chest, IDs.I.LOG) == logs and WorkBench._count_in(chest, IDs.I.APPLE) == 2
-			and tree.alive and tree.born >= 0.0, "брёвен %d, яблок %d" % [WorkBench._count_in(chest, IDs.I.LOG),
-			WorkBench._count_in(chest, IDs.I.APPLE)])
+	ok("хост: лесоруб срубил дерево — брёвна и плоды в сундуке, на его месте росток", went and down and home
+			and WorkBench._count_in(chest, log_item) == logs and WorkBench._count_in(chest, fruit) >= 2
+			and tree.alive and tree.born >= 0.0, "%s: брёвен %d, плодов %d" % [tree.kind,
+			WorkBench._count_in(chest, log_item), WorkBench._count_in(chest, fruit)])
 	share_put("name", stump.worker_name())
 	await barrier("felled")
 	await barrier("done", -1, 40.0)
@@ -102,8 +107,8 @@ func run_client(_i: int) -> void:
 		finish()
 		return
 	var planted: bool = await wait_until(func() -> bool:
-		return World.plants.size() == int(plan["plants"]) and String(World.plants[tree_i].kind) == "apple", WAIT)
-	ok("c0: пенёк — свой, а посаженная хостом яблоня есть и у клиента", stump.mine(player) and planted,
+		return World.plants.size() == int(plan["plants"]) and String(World.plants[tree_i].kind) == String(plan["kind"]), WAIT)
+	ok("c0: пенёк — свой, а посаженное хостом дерево есть и у клиента", stump.mine(player) and planted,
 			"растений %d из %d" % [World.plants.size(), int(plan["plants"])])
 
 	# --- Дерево срублено.
@@ -114,7 +119,7 @@ func run_client(_i: int) -> void:
 		return stump.worker > 0 and stump.moved == int(plan["logs"]) and tree != null and float(tree.born) >= 0.0, WAIT)
 	ok("c0: у пенька лесоруб с именем, как у хоста, и счёт за смену в брёвнах", seen and stump.worker_name() == String(name)
 			and stump.count_text() == "брёвен за смену %d" % int(plan["logs"]), "%s, %s" % [stump.worker_name(), stump.count_text()])
-	ok("c0: яблоня — росток в том же узле, список растений не вырос", tree != null and bool(tree.alive) and float(tree.born) >= 0.0
+	ok("c0: дерево — росток в том же узле, список растений не вырос", tree != null and bool(tree.alive) and float(tree.born) >= 0.0
 			and World.plants.size() == int(plan["plants"]) and Game.flora_at(tree_i) == 0,
 			"растений %d, посажено %.1f" % [World.plants.size(), float(tree.born) if tree != null else -1.0])
 	var row: Dictionary = {}

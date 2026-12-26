@@ -98,9 +98,9 @@ func _run() -> void:
 	ui = root.get_node("UI")
 	tech = root.get_node("Tech")
 	for k in IDs.I.keys():
-		_rev_items[int(IDs.I[k])] = String(k).to_lower()
+		_rev_items[IDs.I.id_of(k)] = String(k).to_lower()
 	for k in IDs.T.keys():
-		_rev_tiles[int(IDs.T[k])] = String(k).to_lower()
+		_rev_tiles[IDs.T.id_of(k)] = String(k).to_lower()
 	for sub in ["items", "tiles", "world", "shots"]:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + sub))
 	# В сценарном режиме волны фантомов не идут: кадры детерминированы.

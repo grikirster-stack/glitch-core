@@ -5,14 +5,20 @@ extends PanelContainer
 const SHOW_TIME: float = 12.0
 const WIDTH: float = 438.0
 const WIDE: float = 580.0
+## Экран ниже — телефон лёжа с крупным текстом: карточка шире и плотнее.
+const LOW: float = 440.0
 const GOLD: Color = Color("#ffda82")
 const MINT: Color = Color("#93f3ca")
 
 var title: Label
 var reward: Label
+## Вражда и ярмарка (FarmBoard.recap_line).
+var rival: Label
 var facts: Label
 var goal: Label
 var close: Button
+var _rows: VBoxContainer
+var _done: PackedStringArray = []
 var _report: Dictionary = {}
 var _left: float = 0.0
 var _width: float = 0.0
@@ -37,8 +43,10 @@ func _ready() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(rows)
+	_rows = rows
 	title = _line(rows, GOLD, 19)
 	reward = _line(rows, Color.WHITE, 16)
+	rival = _line(rows, FarmBoard.Fair.NOTE_COLOR, 16)
 	facts = _line(rows, Color("#c2d4eb"), 14)
 	goal = _line(rows, MINT, 16)
 	close = Button.new()
@@ -81,25 +89,49 @@ func refresh(hud, delta: float) -> void:
 	# Если дел много, на низком экране раскладываем их в ширину, оставляя
 	# середину экрана и героя на виду.
 	var busy: bool = (_report["counts"] as Dictionary).size() > 3
-	var w: float = minf(WIDE if busy and hud.size.y < 440.0 else WIDTH, hud.size.x - 24.0)
+	var low: bool = hud.size.y < LOW
+	var w: float = minf(WIDE if busy and low else WIDTH, hud.size.x - 24.0)
 	if w <= 0.0:
 		return
 	if _width != w or not visible:
 		_width = w
 		# До первой раскладки ширина меток нулевая. Задаём её до текста, иначе
 		# первая высота считается по одному слову в строке и не уменьшается.
-		for label in [title, reward, facts, goal]:
+		for label in [title, reward, rival, facts, goal]:
 			label.size.x = w - 24.0 - 6.0 - close.custom_minimum_size.x
+		_rows.add_theme_constant_override("separation", 2 if low else 4)
 		_fill(hud)
 		custom_minimum_size.x = w
 		show()
 	# После переноса строк и при повороте телефона контейнер может стать ниже.
 	reset_size()
+	# Места над героем мало, а вражда важнее мелочей: убираем итоги дня с конца. Все они есть в ленте.
+	while size.y > hud.size.y * 0.5 - 28.0 and _done.size() > 1:
+		_done.remove_at(_done.size() - 1)
+		facts.text = "  ·  ".join(_done)
+		reset_size()
 	var top: float = minf(78.0, hud.size.y * 0.5 - size.y - 28.0)
-	position = Vector2(roundf((hud.size.x - size.x) * 0.5), roundf(maxf(6.0, top)))
+	var at: Vector2 = Vector2(roundf((hud.size.x - size.x) * 0.5), roundf(maxf(6.0, top)))
+	position = Vector2(_beside_card(hud, at), at.y)
 	_left -= delta
 	if _left <= 0.0:
 		dismiss()
+
+
+## Карточку «Сейчас» и её «?» не закрываем, если справа от них хватает места до карты. Посередине
+## экрана карточка утра срезала последние буквы цели.
+func _beside_card(hud, at: Vector2) -> float:
+	var near: Rect2 = hud.layout_rect("card")
+	if not near.has_area():
+		return at.x
+	if hud.layout_rect("guide_help").has_area():
+		near = near.merge(hud.layout_rect("guide_help"))
+	if not near.intersects(Rect2(at, size)):
+		return at.x
+	var map: Rect2 = hud.layout_rect("map")
+	var edge: float = (map.position.x if map.has_area() else hud.size.x) - 8.0
+	var side: float = roundf(near.end.x + 8.0)
+	return side if side + size.x <= edge else at.x
 
 
 func _fill(hud) -> void:
@@ -113,21 +145,29 @@ func _fill(hud) -> void:
 		bonuses.append(Tr.s("Хозяйство %s") % ("%+d" % net))
 	reward.text = "   ·   ".join(bonuses)
 	reward.visible = not bonuses.is_empty()
-	var done: PackedStringArray = []
+	sync_rival(hud)
+	_done.clear()
 	for pair in Game.SHIFT_WORDS:
 		var key: String = pair[0]
 		if not counts.has(key) or (key == "fish" and int(counts[key]) <= int(_report["bonus"])):
 			continue
 		if key == "fish":
-			done.append(Tr.s("Рыбок за день +%d") % int(counts[key]))
+			_done.append(Tr.s("Рыбок за день +%d") % int(counts[key]))
 		else:
-			done.append(Tr.s(String(pair[1])) % int(counts[key]))
-	facts.text = "  ·  ".join(done)
-	facts.visible = not done.is_empty()
+			_done.append(Tr.s(String(pair[1])) % int(counts[key]))
+	facts.text = "  ·  ".join(_done)
+	facts.visible = not _done.is_empty()
 	# Берём шаг текущего проекта после пересчёта целей нового дня. Не выдаём
 	# второй квест и не отправляем игрока переживать уже закончившуюся ночь.
 	hud._compute_tracker()
 	sync_goal(hud)
+
+
+## Гостю таблицу ярмарки шлёт хост: она может прийти позже рассвета, поэтому строка обновляется, пока
+## карточка на экране.
+func sync_rival(hud) -> void:
+	rival.text = FarmBoard.recap_line(hud.player)
+	rival.visible = rival.text != ""
 
 
 ## За время чтения уже можно успеть собрать последнее бревно.
