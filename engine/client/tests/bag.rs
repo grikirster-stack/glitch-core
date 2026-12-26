@@ -39,6 +39,18 @@ impl Player {
         player
     }
 
+    /// Сделать сундук и поставить его рядом с котиком. Мышь остаётся на нём.
+    fn place_chest(&mut self) {
+        self.press(Action::Bag);
+        self.click(0, CHEST_LINE);
+        self.press(Action::Close);
+        // Сундук лёг в восьмую ячейку.
+        self.app.select(7);
+        self.click(SECOND, PLACE);
+        self.app.advance(100);
+        self.app.hover(PLACE.0, PLACE.1);
+    }
+
     fn press(&mut self, action: Action) {
         self.app.key(action, true);
         self.app.key(action, false);
@@ -117,6 +129,25 @@ fn chest_made_by_hand_keeps_what_is_put_into_it() {
     player.hold_use();
     player.click(0, TAKE_ALL);
     assert_eq!(player.things(), (44, 0));
+}
+
+/// Закрытый сундук не открывается сам, а новое нажатие E открывает его снова.
+#[test]
+fn use_key_is_let_go() {
+    let mut player = Player::start("use");
+    player.place_chest();
+    assert_eq!(player.things(), (44, 0));
+    player.hold_use();
+    player.quick(cell(1));
+    assert_eq!(player.things(), (38, 0));
+    player.press(Action::Close);
+    player.app.advance(300);
+    player.quick(cell(2));
+    assert_eq!(player.things(), (38, 0), "окно закрыто");
+    player.app.hover(PLACE.0, PLACE.1);
+    player.hold_use();
+    player.quick(cell(2));
+    assert!(player.things().0 < 38, "окно открылось снова");
 }
 
 #[test]
