@@ -1,10 +1,10 @@
 //! Как выглядит мир: небо, тайлы, растения, лианы, постройки, вещи на земле, котик, лучи
 //! и кнопки.
-use super::{Scene, Tool, FRAME};
+use super::{light::Light, Scene, Tool, FRAME};
 use crate::render::{blend, Canvas, DIGITS};
 use crate::{Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
-    art::{hollow, plank_wall, variant, Atlas, Picture, Style, SIZE, TEXTURES},
+    art::{hollow, plank_wall, Atlas, Picture, Style, SIZE},
     canvas::{self, Draw, Rect},
     cat::{self, Outfit},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
@@ -15,7 +15,7 @@ use mur_glitch_core::{
     math::Vec2,
     pixels::Image,
     shadow,
-    terrain::{self, tile, Biome},
+    terrain::{self, Biome},
 };
 
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
@@ -85,8 +85,12 @@ impl Scene {
     /// в список команд. Зовём раз на кадр, сколько бы шагов ни прошло.
     pub fn settle(&mut self) {
         self.view.settle(&mut self.world.cells);
+        self.sky.turn(&self.world.clock);
+        let ambient = self.sky.hour().ambient;
+        self.light.get_mut().turn(ambient, &self.gallery.backs);
         let mut sketch = std::mem::take(&mut self.sketch);
         sketch.clear();
+        let mut seams = Vec::new();
         let (left, top) = self.corner();
         let space = self.space();
         let across = left - CROWN.0..left + FRAME.0 + CROWN.0;
@@ -118,6 +122,7 @@ impl Scene {
             sketch.move_to(Vec2::new(root.0.into(), root.1.into()));
             self.gallery.flora.draw(&mut sketch, &look);
         }
+        seams.push(sketch.list.len());
         sketch.move_to(Vec2::default());
         for (number, liana) in world.land.lianas.iter().enumerate() {
             let x = liana.top.x * SIZE + SIZE / 2;
@@ -145,11 +150,13 @@ impl Scene {
             let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
             ((cell.x, cell.y), at)
         };
+        seams.push(sketch.list.len());
         for &i in &built {
             let (cell, at) = place(i);
             sketch.move_to(at);
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
         }
+        seams.push(sketch.list.len());
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -175,6 +182,7 @@ impl Scene {
             &self.gait.mood(),
             &Outfit::of(biome),
         );
+        seams.push(sketch.list.len());
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);
@@ -187,18 +195,20 @@ impl Scene {
         let view =
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &world.beams, solid, view, ZOOM);
-        self.sketch = sketch;
+        seams.push(sketch.list.len());
+        (self.sketch, self.seams) = (sketch, seams);
     }
 
     pub fn draw(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
-        let mut canvas = Canvas(pixels);
-        let (high, low) = sky(self.world.land.biome);
-        for y in 0..FRAME.1 {
-            canvas.rect(0, y, FRAME.0, 1, blend(high, low, y * 256 / FRAME.1));
-        }
         let corner = self.corner();
-        self.draw_tiles(&mut canvas, corner);
-        canvas.play(&self.sketch.list, corner);
+        let mut light = self.light.borrow_mut();
+        let mut canvas = Canvas(pixels);
+        self.draw_ground(&mut canvas, &mut light, corner);
+        let (mut from, mut glowing) = (0, true);
+        for &to in &self.seams {
+            canvas.play(&self.sketch.list[from..to], corner, &light, glowing);
+            (from, glowing) = (to, !glowing);
+        }
         self.draw_hud(&mut canvas);
         for (action, x, y) in BUTTONS {
             let color = match action {
@@ -212,42 +222,38 @@ impl Scene {
         }
     }
 
-    fn draw_tiles(&self, canvas: &mut Canvas, (left, top): (i32, i32)) {
-        let Gallery { tiles, backs, .. } = &*self.gallery;
+    /// Небо, задняя стена пещер, фоны и тайлы.
+    fn draw_ground(&self, canvas: &mut Canvas, light: &mut Light, (left, top): (i32, i32)) {
+        let atlas = &self.gallery.tiles;
         let world = &self.world;
+        let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
+        let walls = &world.walls[*columns.start() as usize..=*columns.end() as usize];
+        // Небо видно до самого низкого столбца рельефа.
+        let sky = (i32::from(walls.iter().copied().max().unwrap_or(0)) + 1) * SIZE - top;
+        let time = world.clock.seconds;
+        self.sky.draw(canvas.0, sky, (left, top), time);
         for y in top / SIZE..=(top + FRAME.1 - 1) / SIZE {
-            for x in left / SIZE..=(left + FRAME.0 - 1) / SIZE {
+            for x in columns.clone() {
                 let (column, row) = (x as usize, y as usize);
                 let at = (x * SIZE - left, y * SIZE - top);
-                if y >= i32::from(world.walls[column]) {
-                    // Задняя стена пещер — та же порода в глубокой тени.
-                    let ground = self.view.ground_at(column, row);
-                    let texture = (column ^ row) & (TEXTURES - 1);
-                    let wall = tiles.slot(tile::STONE, variant(ground, texture, 0));
-                    canvas.tile(tiles, wall, at, 72);
+                let slot = self.view.slot(atlas, &world.cells, column, row);
+                light.light_up(atlas, slot);
+                let front = light.tiles.get(&slot);
+                if !front.is_some_and(|tile| tile.solid) {
+                    if y > i32::from(world.walls[column]) {
+                        let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
+                        canvas.block(&wall, true, at);
+                    }
+                    let back = usize::from(world.backs[row * terrain::WIDTH + column]);
+                    if let Some(back) = back.checked_sub(1).and_then(|code| light.backs.get(code)) {
+                        canvas.block(&back.dots, back.solid, at);
+                    }
                 }
-                let back = usize::from(world.backs[row * terrain::WIDTH + column]);
-                if let Some(back) = back.checked_sub(1).and_then(|code| backs.get(code)) {
-                    canvas.block(back, at, 256);
+                if let Some(front) = front {
+                    canvas.block(&front.dots, front.solid, at);
                 }
-                let slot = self.view.slot(tiles, &world.cells, column, row);
-                canvas.tile(tiles, slot, at, 256);
             }
         }
-    }
-}
-
-/// Дневное небо края, верх и горизонт, из scripts/ui/sky_backdrop.gd.
-fn sky(biome: Biome) -> (u32, u32) {
-    match biome {
-        Biome::Meadow => (0xd8b6a8, 0xf3e2c8),
-        Biome::Snow => (0x9ebedc, 0xe6f0f8),
-        Biome::Mushroom => (0xb49ad8, 0xdceae6),
-        Biome::City => (0xe0b898, 0xfbead0),
-        Biome::Mountains => (0x6e9ed6, 0xd8e8f4),
-        Biome::Hell => (0x7a2a22, 0xf09a5a),
-        Biome::Forest => (0x86b8a8, 0xdceed4),
-        Biome::Bones => (0xd8a868, 0xf6e0b8),
     }
 }
 
@@ -261,30 +267,34 @@ fn share(alpha: u8) -> i32 {
     (i32::from(alpha) * 256 + 127) / 255
 }
 
+/// Точка картинки, умноженная на оттенок.
+fn tinted(dot: [u8; 4], tint: [u8; 4]) -> [u8; 4] {
+    std::array::from_fn(|i| (u16::from(dot[i]) * u16::from(tint[i]) / 255) as u8)
+}
+
 fn bytes(color: Rgba) -> [u8; 4] {
     [color.r, color.g, color.b, color.a].map(|part| (part * 255.).round() as u8)
 }
 
 impl Canvas<'_> {
-    /// Тайл по номеру картинки в атласе. Воздуха там нет.
-    fn tile(&mut self, atlas: &Atlas, slot: u16, at: (i32, i32), light: i32) {
-        if let Some(picture) = atlas.tiles.get(usize::from(slot)) {
-            self.block(picture, at, light);
-        }
-    }
-
-    /// Картинка клетки поверх кадра. `light` меньше 256 уводит её в тень.
-    fn block(&mut self, picture: &Picture, (x, y): (i32, i32), light: i32) {
-        for (v, row) in (y..).zip(picture.0.chunks(SIZE as usize)) {
-            if !(0..FRAME.1).contains(&v) {
+    /// Картинка клетки поверх кадра. Непрозрачная ложится рядами целиком.
+    fn block(&mut self, dots: &[u32; 256], solid: bool, (x, y): (i32, i32)) {
+        let across = x.max(0)..(x + SIZE).min(FRAME.0);
+        for v in y.max(0)..(y + SIZE).min(FRAME.1) {
+            let row = &dots[((v - y) * SIZE) as usize..][..SIZE as usize];
+            let row = &row[(across.start - x) as usize..(across.end - x) as usize];
+            let line = v as usize * WIDTH + across.start as usize;
+            let line = &mut self.0[line..line + row.len()];
+            if solid {
+                line.copy_from_slice(row);
                 continue;
             }
-            for (u, &[r, g, b, a]) in (x..).zip(row) {
-                if a == 0 || !(0..FRAME.0).contains(&u) {
-                    continue;
+            for (below, &dot) in line.iter_mut().zip(row) {
+                match (dot >> 24) as u8 {
+                    0 => (),
+                    255 => *below = dot,
+                    alpha => *below = 0xff000000 | blend(*below, dot, share(alpha)),
                 }
-                let color = u32::from_be_bytes([0, r, g, b]);
-                self.dab(u, v, blend(0x100a18, color, light), a);
             }
         }
     }
@@ -295,30 +305,54 @@ impl Canvas<'_> {
         *pixel = 0xff000000 | blend(*pixel, color, share(alpha));
     }
 
-    /// Команды холста в точках мира. `corner` — левый верхний угол кадра.
-    fn play(&mut self, list: &[Draw], corner: (i32, i32)) {
+    /// Команды холста в точках мира. `corner` — левый верхний угол кадра, `glowing` — светятся ли
+    /// они ночью сами.
+    fn play(&mut self, list: &[Draw], corner: (i32, i32), light: &Light, glowing: bool) {
         for draw in list {
             match draw {
-                Draw::Rect(rect, color) => self.fill(*rect, bytes(*color), corner),
+                Draw::Rect(rect, color) => {
+                    self.fill(*rect, light.on(bytes(*color), glowing), corner);
+                }
                 Draw::Picture {
                     image,
                     to,
                     from,
                     tint,
-                } => self.picture(image, *to, *from, bytes(*tint), corner),
-                _ => self.shape(draw, corner),
+                } => {
+                    let tint = bytes(*tint);
+                    self.stamp(image, *to, *from, corner, |dot| {
+                        light.on(tinted(dot, tint), glowing)
+                    });
+                }
+                Draw::Line {
+                    from,
+                    to,
+                    width,
+                    color,
+                } if from.x == to.x || from.y == to.y => {
+                    // Прямая линия — тот же прямоугольник, он ложится рядами целиком.
+                    let (x, y) = (from.x.min(to.x), from.y.min(to.y));
+                    let (dx, dy) = ((to.x - from.x).abs(), (to.y - from.y).abs());
+                    let rect = if dy == 0. {
+                        Rect::new(x, y - width / 2., dx, *width)
+                    } else {
+                        Rect::new(x - width / 2., y, *width, dy)
+                    };
+                    self.fill(rect, light.on(bytes(*color), glowing), corner);
+                }
+                _ => self.shape(draw, corner, |color| light.on(bytes(color), glowing)),
             }
         }
     }
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.
-    fn shape(&mut self, draw: &Draw, (left, top): (i32, i32)) {
+    fn shape(&mut self, draw: &Draw, (left, top): (i32, i32), lit: impl Fn(Rgba) -> [u8; 4]) {
         let area = draw.bounds();
         for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(FRAME.1) {
             for u in edge(area.x, left).max(0)..edge(area.right(), left).min(FRAME.0) {
                 let middle = |place: i32| place as f32 + 0.5;
                 if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
-                    let [r, g, b, a] = bytes(ink);
+                    let [r, g, b, a] = lit(ink);
                     self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
                 }
             }
@@ -347,22 +381,32 @@ impl Canvas<'_> {
         to: Rect,
         from: Rect,
         tint: [u8; 4],
+        corner: (i32, i32),
+    ) {
+        self.stamp(image, to, from, corner, |dot| tinted(dot, tint));
+    }
+
+    /// Кусок картинки, каждую точку которого перекрашивает `ink`.
+    fn stamp(
+        &mut self,
+        image: &Image,
+        to: Rect,
+        from: Rect,
         (left, top): (i32, i32),
+        ink: impl Fn([u8; 4]) -> [u8; 4],
     ) {
         let texel = |place: i32, to: f32, from: f32, scale: f32| {
             (from + (place as f32 + 0.5 - to) * scale) as i32
         };
         let (wide, tall) = (from.w / to.w, from.h / to.h);
-        let tinted = |part: u8, tint: u8| (u16::from(part) * u16::from(tint) / 255) as u8;
         for v in edge(to.y, top).max(0)..edge(to.bottom(), top).min(FRAME.1) {
             let row = texel(v + top, to.y, from.y, tall) * image.width;
             for u in edge(to.x, left).max(0)..edge(to.right(), left).min(FRAME.0) {
                 let column = texel(u + left, to.x, from.x, wide);
-                let [r, g, b, a] = image.pixels[(row + column) as usize];
-                if a != 0 {
-                    let [tr, tg, tb, ta] = tint;
-                    let color = [0, tinted(r, tr), tinted(g, tg), tinted(b, tb)];
-                    self.dab(u, v, u32::from_be_bytes(color), tinted(a, ta));
+                let dot = image.pixels[(row + column) as usize];
+                if dot[3] != 0 {
+                    let [r, g, b, a] = ink(dot);
+                    self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
                 }
             }
         }

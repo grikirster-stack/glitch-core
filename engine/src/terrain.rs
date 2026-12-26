@@ -312,21 +312,23 @@ impl Terrain {
 // Приводим к [-π/2, π/2] и считаем синус до члена x^21 без системной libm.
 pub(crate) fn wave(angle: f64) -> f64 {
     use core::f64::consts::{FRAC_PI_2, PI, TAU};
+    // Хвост числа π, который не поместился в f64: без него синус π выходит ровно нулём.
+    const TAIL: f64 = 1.224_646_799_147_353_2e-16;
     let mut x = angle % TAU;
     if x > PI {
-        x -= TAU;
+        x = x - TAU - 2. * TAIL;
     }
     if x > FRAC_PI_2 {
-        x = PI - x;
+        x = PI - x + TAIL;
     }
     if x < -FRAC_PI_2 {
-        x = -PI - x;
+        x = -PI - x - TAIL;
     }
-    let mut term = x;
-    let mut sum = x;
-    for n in 1..=10 {
-        term *= -x * x / f64::from((2 * n) * (2 * n + 1));
-        sum += term;
+    // Мелкие члены ряда складываем первыми, тогда ошибка округления не копится.
+    let square = x * x;
+    let mut sum = 0.;
+    for n in (1..=10).rev() {
+        sum = (1. + sum) * -square / f64::from((2 * n) * (2 * n + 1));
     }
-    sum
+    x + x * sum
 }

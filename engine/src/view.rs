@@ -137,14 +137,16 @@ impl View {
 
     /// Какая порода на этой глубине: поверхности, средних пещер или у лавы.
     pub fn ground_at(&self, x: usize, y: usize) -> usize {
-        let line = y as i32;
-        if line >= self.deep[x] {
-            2
-        } else if line >= self.middle[x] {
-            1
-        } else {
-            usize::from(self.ground[x])
+        match self.depth_at(x, y) {
+            0 => usize::from(self.ground[x]),
+            depth => depth,
         }
+    }
+
+    /// Слой мира: 0 — земля края, 1 — средние пещеры, 2 — глубина у лавы.
+    pub fn depth_at(&self, x: usize, y: usize) -> usize {
+        let line = y as i32;
+        usize::from(line >= self.middle[x]) + usize::from(line >= self.deep[x])
     }
 
     /// Высота столба воды от низа клетки. Под потолком светлой кромки нет.
