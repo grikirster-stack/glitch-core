@@ -1,6 +1,8 @@
 extends SceneTree
 ## Процесс сценария mp_lobby (ADR-002 § 4.5, § 4.6; MP-H, #93): настоящее меню —
-## текущая сцена, как при запуске без аргументов, — и тапы по нему.
+## текущая сцена, как при запуске без аргументов, — и тапы по нему. Старт тоже как у игрока —
+## лёгкий (docs/adr/0040-light-start.md): остальная игра догружается, пока меню на экране,
+## поэтому «Создать» и вход в игру сначала ждут её (MainMenu.whole_game).
 ##
 ##   хост:   --lobby-role=host --lobby-port=G --lobby-disc=D --lobby-other=D2 --lobby-seed=S
 ##           «Создать игру» (имя, сид, 3 места, порт G) → лобби; на D2 — ответчик чужой
@@ -31,6 +33,8 @@ const TMP_DIR: String = "user://mp_lobby"
 const WATCHDOG_MS: int = 70000
 ## Приёмка § 5.3: хост в списке клиента не позже, мс.
 const FIND_LIMIT_MS: int = 1500
+## Столько секунд ждём экрана, которому нужна вся игра: она ещё догружается (Late).
+const WAKE_SEC: float = 40.0
 const HOST_LOOK: int = 3      ## цвет скафандра хоста (индекс)
 const GUEST_LOOK: int = 5
 
@@ -48,8 +52,13 @@ var _other: LanDiscovery = null
 var _guest_pid: int = 0
 
 
+func _init() -> void:
+	Late.begin()
+
+
 func _initialize() -> void:
 	_t0 = Time.get_ticks_msec()
+	root.tree_exiting.connect(Late.finish)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lobby-role="):
 			role = a.substr(13)
@@ -109,8 +118,9 @@ func _host() -> void:
 	tap(menu.slot_buttons[1])
 	ok("тап «3» — мест 3", menu.host_slots == 3)
 	tap(menu.host_create_button)
-	await frames(2)
 	var net: Node = root.get_node("Net")
+	await until(func() -> bool: return menu.current_screen == "lobby", WAKE_SEC)
+	await frames(2)
 	ok("тап «Создать» — лобби хоста: сервер, сид, 3 места", menu.current_screen == "lobby" and net.is_host()
 			and net.max_players == 3 and int(net.session.get("seed", -1)) == seed_value
 			and String(net.session.get("session_name", "")) == "Тест-лобби",
@@ -214,7 +224,7 @@ func _client() -> void:
 	var t_join: int = Time.get_ticks_msec()
 	tap(row)
 	var net: Node = root.get_node("Net")
-	got = await until(func() -> bool: return menu.current_screen == "lobby" and net.is_client(), 10.0)
+	got = await until(func() -> bool: return menu.current_screen == "lobby" and net.is_client(), WAKE_SEC)
 	ok("тап по игре — лобби гостя", got, "%d мс" % (Time.get_ticks_msec() - t_join))
 	await until(func() -> bool: return menu.lobby_rows.size() == 2, 5.0)
 	await frames(2)
@@ -251,7 +261,7 @@ func _guest() -> void:
 	menu.ip_edit.text = "127.0.0.1:%d" % game_port
 	menu.connect_by_ip()
 	var net: Node = root.get_node("Net")
-	if not await until(func() -> bool: return menu.current_screen == "lobby", 10.0):
+	if not await until(func() -> bool: return menu.current_screen == "lobby", WAKE_SEC):
 		ok("гость вошёл", false)
 		return
 	await frames(10)
@@ -287,13 +297,14 @@ func _shots() -> void:
 	menu.show_screen("host")
 	menu.host_port_edit.text = str(port)
 	tap(menu.host_create_button)
+	await until(func() -> bool: return menu.current_screen == "lobby", WAKE_SEC)
 	await frames(2)
 	var args: PackedStringArray = PackedStringArray(["--headless", "--path",
 			ProjectSettings.globalize_path("res://"), "--script", "res://tools/mp/lobby_driver.gd", "--",
 			"--lobby-role=guest", "--lobby-port=%d" % port])
 	_guest_pid = OS.create_process(OS.get_executable_path(), args)
 	var net: Node = root.get_node("Net")
-	await until(func() -> bool: return net.peers.size() >= 2, 15.0)
+	await until(func() -> bool: return net.peers.size() >= 2, WAKE_SEC)
 	var lobby: Node = root.get_node("NetLobby")
 	await until(func() -> bool: return lobby.ready_peers.size() >= 1, 10.0)
 	await frames(3)
@@ -346,8 +357,9 @@ func _open_menu(tag: String, nick: String, color: int) -> void:
 	current_scene = menu
 	set_meta("profile_path", path)
 	await frames(3)
-	ok("меню — сцена, ник «%s», вид %d" % [nick, color], menu.nick_edit.text == nick
-			and menu.profile.look == color and paused)
+	Late.warm(self)
+	ok("меню — сцена, ник «%s», вид %d; остальная игра ещё догружается" % [nick, color], menu.nick_edit.text == nick
+			and menu.profile.look == color and paused and not Late.awake())
 	# Детское меню: кнопки сети — на экране «Вместе по сети», не на первом.
 	tap(menu.together_button)
 	await frames(3)
