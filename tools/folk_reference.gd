@@ -11,6 +11,8 @@ const CASES := 120
 const LOCKS := 7
 const GARDENER := 3
 const STARGAZER := 4
+## Кузнец и Зелёнчик уже сказали, что думают о сигнале: бит — номер жителя.
+const CHEERED := 1 << 1 | 1 << 5
 ## Метки над жителем по порядку `Mark` ядра.
 const MARKS: Array[String] = ["!", "?", "..."]
 const HOURS: Array[float] = [0.3, 0.3, 0.3, 0.5, 0.66, 0.8, 0.95]
@@ -63,6 +65,9 @@ func _street(number: int, biome: String, seed_value: int) -> Dictionary:
 	_game.game_time = 500.0
 	_game.lock_quest = number % 3
 	_game.brew_state = 0
+	# В каждом втором мире сигнал уже ушёл к звёздам, и кое-кто из жителей успел порадоваться.
+	_game.signal_sent = number % 2 == 1
+	_game.signal_told = CHEERED if number % 4 == 3 else 0
 	_threat.reset()
 	_threat._rng.seed = 6000 + number
 	_locks = range(LOCKS).map(func(i: int) -> Vector2i: return _lock(Vector2i(50 + 80 * i, 8)))
@@ -329,7 +334,7 @@ func _answered(case: Dictionary) -> Dictionary:
 	case["left"] = _bag()
 	case["plants"] = _all_plants()
 	case["state"] = PackedInt32Array(_game.village.reduce(func(all: Array, favor: Array) -> Array: return all + favor, [])
-			+ [_game.lock_quest, _game.brew_state])
+			+ [_game.lock_quest, _game.brew_state, _game.signal_told])
 	case["words"] = "\n".join(_world.village_npcs.map(func(cat: Node2D) -> String: return cat.say_text if cat.say_t > 0.0 else ""))
 	return case
 

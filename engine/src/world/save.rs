@@ -166,6 +166,7 @@ impl GameWorld {
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
         file.set("village", list(favors));
         file.set("lock_quest", self.lock_quest);
+        file.set("signal_told", self.cheered);
         file
     }
 
