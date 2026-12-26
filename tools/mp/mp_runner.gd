@@ -646,18 +646,6 @@ func _host_one(name: String) -> void:
 	await wait(0.2)
 
 
-## Набор новичка — обычный: сценарии раскладывают вещи по ячейкам и ждут пустую лапу, а набор
-## «Космосклона» занимает весь хотбар. Свой набор мира сверяет mp_world_pack.
-func _world_text() -> String:
-	var file: Variant = JSON.parse_string(super._world_text())
-	if not (file is Dictionary):
-		return ""
-	var rules: Dictionary = file.get("rules", {})
-	rules.erase("starter_kit")
-	rules.erase("starter_extra")
-	return JSON.stringify(file)
-
-
 func _open_server(name: String) -> bool:
 	var base: int = PORT_BASE + OS.get_process_id() % PORT_SPREAD
 	for k in PORT_TRIES:

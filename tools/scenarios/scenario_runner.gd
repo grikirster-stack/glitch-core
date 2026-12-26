@@ -23,9 +23,10 @@ const TIMEOUT_MS: int = 60000
 ## семь писем — там у мира свой дневник; третьи сами ставят и снимают файл мира.
 const PLAIN_ONLY: Array = ["rocket", "one_goal", "last_night", "telescope", "first_words", "star_echo", "paw_card",
 		"first_seven", "roll_call", "keeper_head", "chronicle"]
-## Сценарии про вражду по ночам: в мире со спокойными ночами (WorldPack.night_danger 0) лазутчиков и вылазок
-## нет — тоже идут в обычном.
-const FEUD_NIGHTS: Array = ["fair_heist", "fair_spy"]
+## Сценарии про ночь: в мире, где ночи спокойные (WorldPack.night_danger 0), нет ни теней, ни лазутчиков, ни
+## вылазок — такие тоже идут в обычном.
+const NIGHTS: Array = ["fair_heist", "fair_spy", "night", "threat_budget", "night_autopilot", "night_survive_1",
+		"night_siege_3", "night_defended_3", "relay_doppel_spawns"]
 
 ## Вес сценария для раскладки --scenario-shard по частям поровну: секунды, которые он
 ## шёл на CI в реальном времени (ubuntu-latest, замер 04.12.2026 по меткам времени лога,
@@ -3132,7 +3133,7 @@ func _next_scenario() -> void:
 	World.yard_skip = false
 	_biome_now = Biomes.MEADOW if bool(entry.get("meadow", false)) else scenario_biome()
 	_world_now = "" if bool(entry.get("meadow", false)) or PLAIN_ONLY.has(name) else scenario_world()
-	if _world_now != "" and FEUD_NIGHTS.has(name):
+	if _world_now != "" and NIGHTS.has(name):
 		WorldPack.apply_text(_world_text())
 		if WorldPack.night_danger() <= 0.0:
 			_world_now = ""
@@ -3292,9 +3293,16 @@ static func scenario_world() -> String:
 var _world_now: String = ""
 
 
-## Его текст. Харнесс сети убирает из него набор новичка (MpRunner._world_text).
+## Его текст, но набор новичка — обычный: сценарии раскладывают вещи по ячейкам и ждут пустую лапу, а набор
+## «Космосклона» занимает весь хотбар. Свой набор мира сверяют world_pack и mp_world_pack.
 func _world_text() -> String:
-	return WorldPack.read_file(_world_now)
+	var file: Variant = JSON.parse_string(WorldPack.read_file(_world_now))
+	if not (file is Dictionary):
+		return ""
+	var rules: Dictionary = file.get("rules", {})
+	rules.erase("starter_kit")
+	rules.erase("starter_extra")
+	return JSON.stringify(file)
 
 
 ## Сбросить мир и игрока перед очередным сценарием: тот же сид — тот же мир.
