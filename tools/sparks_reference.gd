@@ -44,7 +44,7 @@ func _run() -> void:
 		"randf_range(": "_dice.randf_range(",
 		# Камеры без окна нет: кадр говорит сверка.
 		"get_viewport().get_camera_2d()": "null",
-		"if not Game.is_dusk() or cam == null:": "if not Game.is_dusk():",
+		"if not Game.is_dusk() or cam == null or ": "if not Game.is_dusk() or ",
 		"	if cam == null:\n\t\treturn Rect2()\n\tvar vp": "\tif cam == null:\n\t\treturn _view\n\tvar vp",
 		# Рамку, дугу и ломаную запись не умеет: рисуем их по частям, как видеокарта.
 		"Pen.pen.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8), false, 1.0)":
