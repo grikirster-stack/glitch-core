@@ -1,7 +1,7 @@
 extends "res://tools/play_reference.gd"
 ## Эталон ADR-037: хозяйство с работниками. В каждом крае — запертый двор: сад с корзинами и пеньками,
 ## тележки с сундуками и приёмниками, верстаки с очередью образцов, ящики заказа с носильщиками, удочки у
-## пруда, посты сторожей, копилки, огоньки и горелки, которые светят на места приказами. Над двором
+## пруда, посты сторожей, прилавки, копилки, огоньки и горелки, которые светят на места приказами. Над двором
 ## канатка: гондола возит заказанное от станции к станции. Котики собирают, рубят, возят, мастерят, носят,
 ## рыбачат, сторожат, просят рыбку, спят, переходят с места на место. Двор вокруг меняется: рассветает и
 ## темнеет, котиков нанимают, сундуки набивают и опустошают, заказы и образцы меняют, проходы закладывают,
@@ -27,13 +27,13 @@ const SUPPLIES: Array[int] = [IDs.I.SAND, IDs.I.SAND, IDs.I.COPPER_ORE, IDs.I.CO
 const ENDS: Array[String] = ["Chest", "Chest", "Chest", "OrderBox", "OrderBox", "Burner", "Ember", "Press", "Oven", "WormFeeder",
 	"RequestBox", "Barrel"]
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
-const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod", "Guard"]
+const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod", "Guard", "Stall"]
 const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.WORKBENCH, IDs.I.WORK_LUMBER, IDs.I.ORDER_BOX,
 	IDs.I.GLASS, IDs.I.COAL, IDs.I.CHERRY, IDs.I.NONE]
 ## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
 ## по вызовам: эти файлы, эти функции котика и итог смены на рассвете.
 const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "work_rod.gd", "workers.gd",
-	"fish_pail.gd"]
+	"fish_pail.gd", "stall.gd"]
 const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input"]
 
 var _workers: GDScript
@@ -94,6 +94,7 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 	super(seed_value, biome, true)
 	_game.objective_stage = 6   # о целях свободной игры молчим: их сверяет now_reference.gd
 	_game.day_number = _rng.randi_range(2, 9)
+	_game.fair_rule = 2   # ярмарки соседей в ядре ещё нет, и звать на неё некуда
 	_game.time_of_day = [_rng.randf_range(0.1, 0.5), 0.655, 0.035][_rng.randi_range(0, 2)]
 	if _rng.randi_range(0, 1) == 0:
 		_farm_book.state(0)["hearts"] = _rng.randi_range(0, 40)
@@ -108,6 +109,8 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 		_hero.inv.slots[0] = ItemStack.new(IDs.I.WORK_ROD, 4)
 	if _rng.randi_range(0, 1) == 0:
 		_hero.inv.slots[1] = ItemStack.new(IDs.I.GUARD_POST, 4)
+	if _rng.randi_range(0, 1) == 0:
+		_hero.inv.slots[2] = ItemStack.new(IDs.I.STALL, 4)
 	for id: int in [IDs.I.COPPER_INGOT, IDs.I.COPPER_ORE]:
 		_hero.inv.slots[_hero.inv.hotbar_size + id % 9] = ItemStack.new(id, _rng.randi_range(1, 9))
 	return _save.encode(_save.gather())
@@ -154,6 +157,8 @@ func _furnish(room: Rect2i, _circuit: int) -> void:
 		_place("Rod", Vector2i(x, room.end.y - 5))
 	for i in 3:
 		_place("Guard", _free())
+	for i in 2:
+		_place("Stall", _free())
 	for i in 4:
 		_place("Pail", _free())
 	for i in 4:
@@ -370,11 +375,14 @@ func _order_light(c: Vector2i) -> void:
 			lever.set_on(_rng.randi_range(0, 1) == 0)
 
 
-## Рабочее место постройки: у ящика заказа его держит сам ящик. `null` — его тут нет.
+## Рабочее место постройки: у ящика заказа и прилавка его держат они сами. `null` — его тут нет.
 func _post(building: Node2D) -> Node2D:
 	if building.kind == "OrderBox":
 		building.carrier.follow_box()
 		return building.carrier
+	if building.kind == "Stall":
+		building.seller.follow_stall()
+		return building.seller
 	return building if building.kind in PLACES else null
 
 
@@ -538,13 +546,29 @@ func _note_frame() -> void:
 			# Рыбак от удочки не отходит: дорогу к поплавку игра считает, но не показывает.
 			if m.kind == "Rod" and m.state == m.St.WORK:
 				spot = {"at": m.HOME, "face": 1, "walk": false, "smoke": false, "climb": false}
+			# А продавец стоит за стойкой лицом к очереди.
+			elif m.kind == "Seller" and m.worker > 0 and m.state != m.St.COME:
+				spot = {"at": m.stand_at(), "face": m.stall.side, "walk": false, "smoke": false, "climb": false}
 			var code: int = m.state | m.why << 3 | int(spot["face"] > 0) << 7 | int(spot["walk"]) << 8 | int(spot["smoke"]) << 9 \
 					| int(spot["climb"]) << 10 | int(m._pet_t > 0.0) << 11 | m.light_cmd << 12 | m.worker << 15 | m.skill << 20
 			_spots.append_array([code, m._timer, spot["at"].x * 4096.0 + spot["at"].y])
 			if m.kind == "Rod":
 				_spots.append_array([m.cast, m._cast_t, m._splash_t])
+			elif m.kind == "Seller":
+				_spots.append_array(_queue(building))
 	_words.append("\n".join(_heard))
 	_heard = []
+
+
+## Прилавок в кадре: торгует ли, кто в очереди, где он и сколько ещё ждёт.
+func _queue(stall: Node2D) -> Array:
+	stall._far_at = -1.0   # что урожай далеко, игра помнит две секунды, а ядро считает заново
+	var out: Array = [stall.why, stall.queue.size()]
+	for c: Dictionary in stall.queue:
+		var spot: Dictionary = stall.customer_spot(c)
+		out.append_array([c["st"] * 100 + c["who"], c["left"], spot["at"].x * 4096.0 + spot["at"].y,
+				int(spot["shown"]) + 2 * int(spot["smoke"])])
+	return out
 
 
 func _noted() -> Dictionary:
@@ -569,7 +593,9 @@ func _talk() -> Array:
 		var m := _post(building)
 		if m == null:
 			continue
-		var row: Array = [m.status_line(), m.why_short()]
+		var row: Array = [(building if building.kind == "Stall" else m).status_line(), m.why_short()]
+		if building.kind == "Stall":
+			row.append(_tr.cap(building.logic_hint().trim_prefix("[E] — ")))   # о клавише E говорит клиент
 		if building.kind == "OrderBox":
 			row.append(building.orders_line())
 			for id: int in building.want_id:
@@ -619,7 +645,8 @@ func _decide() -> void:
 		if _mark != null:
 			_aim = _mark.global_position
 			if _mark.kind in PLACES and _rng.randi_range(0, 2) == 0:
-				_aim += Vector2(-11.0, -8.0) + Vector2(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-16.0, 16.0))
+				_aim += Vector2(-11.0 if _mark.kind != "Stall" else _mark.seller.stand_at().x, -8.0) \
+						+ Vector2(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-16.0, 16.0))
 		if _plan == "build":
 			_hero.inv.selected = _rng.randi_range(0, 4)
 			for attempt in 20:
@@ -648,4 +675,5 @@ func _is_visit() -> bool:
 	var target: Dictionary = _hero.interact_target()
 	var kind: String = target.get("kind", "")
 	return kind in ["pail", "gondola"] or kind == "logic" and target["node"].kind == "Pylon" \
+			or kind == "stall" and target["node"].kind == "Stall" \
 			or kind == "workplace" and not _panel.wants(target["node"], _hero)

@@ -133,6 +133,11 @@ impl PlantKind {
         &BREEDS[self as usize]
     }
 
+    /// Растёт ли такое на растении: плод, цветок, молоко.
+    pub fn bears(item: Item) -> bool {
+        BREEDS.iter().any(|breed| breed.fruit == item)
+    }
+
     /// Какое растение вырастет из семечка.
     pub fn from_seed(item: Item) -> Option<Self> {
         let seeds = BREEDS.iter().filter(|breed| breed.seed != Item::NONE);

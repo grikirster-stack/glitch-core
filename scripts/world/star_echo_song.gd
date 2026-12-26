@@ -6,7 +6,8 @@ extends RefCounted
 ## Порядок гербария совпадает со ступенями мяу-пианино, порядок масок — нет.
 const SYLLABLES: Array[String] = ["Лу", "На", "Ми", "Ра", "Мур", "Ля", "Ви"]   # i18n: таблица
 ## Номера форм стабильны в файле. Первая роща по-прежнему хранится в color и beats.
-const SHAPES: Array[String] = ["Роща", "Озеро", "Домик", "Базар", "Гора", "Мост", "Ворота", "Маяк", "Мельница"]   # i18n: таблица
+## «Врата», а не «Ворота»: ворота в игре уже есть, в них забивают мячик, и на других языках это Goal и Gol.
+const SHAPES: Array[String] = ["Роща", "Озеро", "Домик", "Базар", "Гора", "Мост", "Врата", "Маяк", "Мельница"]   # i18n: таблица
 const ALL_WORK := 0x1FE
 const EXTRA := 6
 
@@ -126,6 +127,14 @@ static func petal(inv) -> int:
 	for m in Herbarium.ORDER:
 		if inv.count_of(Herbarium.petal(m)) > 0:
 			return m
+	return 0
+
+
+## Лепесток цвета, который за озером ещё не поёт, — в рюкзаке inv (0 — нет). Радужный годится только роще.
+func new_petal(inv) -> int:
+	for mask in Herbarium.ORDER:
+		if mask != LightBud.RAINBOW and shape_for(mask) < 0 and inv.count_of(Herbarium.petal(mask)) > 0:
+			return mask
 	return 0
 
 

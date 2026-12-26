@@ -1,7 +1,9 @@
 //! Работа сама находит работника (scripts/world/workers.gd): кто куда уходит, когда на своём месте
 //! делать нечего, и как нанимается расколдованный котик.
 
-use super::{ledger, walk, words, Cell, Duty, GameWorld, Variant, Worker, Workplace, NAMES, SELF};
+use super::{
+    walk, words, Cell, Duty, GameWorld, Household, Variant, Worker, Workplace, NAMES, SELF,
+};
 use crate::{
     body::{cell_of, center, TILE},
     catalog::{
@@ -32,6 +34,10 @@ pub struct Crew {
     taught_jobs: bool,
     pub(super) taught_night: bool,
     pub(super) taught_rod: bool,
+    /// Прилавок: первый день, зов хозяина и куда продавец кладёт выручку.
+    pub(super) taught_stall: bool,
+    pub(super) taught_wait: bool,
+    pub(super) taught_till: bool,
     school: Tip,
     feast: Tip,
     /// Сколько котиков расколдовано за эту игру.
@@ -229,9 +235,9 @@ impl GameWorld {
         self.reassign(from, WORKER_FAIR_WAIT)
     }
 
-    /// Место под зелёным лучом зовёт ближнего работника. `true` — этот и пошёл.
+    /// Срочное место зовёт ближнего работника. `true` — этот и пошёл.
     pub(super) fn answer_call(&mut self, from: usize) -> bool {
-        if !self.is_free_hand(from) || self.told_call(from) && self.job_why(from).is_none() {
+        if !self.is_free_hand(from) || self.is_urgent(from) && self.job_why(from).is_none() {
             return false;
         }
         let owner = self.place(from).owner;
@@ -240,7 +246,7 @@ impl GameWorld {
             let calls = |(i, place): &(usize, &Workplace)| {
                 *i != from
                     && place.worker.is_none()
-                    && self.told_call(*i)
+                    && self.is_urgent(*i)
                     && place.owner == owner
                     && place.is_hiring()
                     && (!night || self.told_night(*i))
@@ -280,7 +286,7 @@ impl GameWorld {
         // Кто занят срочным делом сам, не в счёт.
         hands
             .into_iter()
-            .any(|i| !(self.told_call(i) && self.job_why(i).is_none()))
+            .any(|i| !(self.is_urgent(i) && self.job_why(i).is_none()))
     }
 
     /// Перейти. О первом таком переходе хозяину рассказывают.
@@ -585,13 +591,11 @@ impl GameWorld {
     }
 
     /// Сколько звёзд у прилавка хозяина. Нет хозяйства — одна.
-    fn stall_stars(&self, owner: i64) -> usize {
-        let hearts = self.farm(owner).map_or(0, |farm| farm.int("hearts", 0));
-        let stars = ledger::HEARTS.iter().filter(|&&need| hearts >= need);
-        stars.count().max(1)
+    pub fn stall_stars(&self, owner: i64) -> usize {
+        self.household(owner).map_or(1, Household::stars)
     }
 
     fn feasts(&self, owner: i64) -> i64 {
-        self.farm(owner).map_or(0, |farm| farm.int("feasts", 0))
+        self.household(owner).map_or(0, Household::feasts)
     }
 }

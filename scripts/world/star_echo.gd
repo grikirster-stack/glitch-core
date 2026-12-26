@@ -533,13 +533,10 @@ func _interact_words(p) -> void:
 		if known >= 0:
 			_sing(song.tune(mask), global_position, true, known)
 			if known == 0 and pointed == 0 and song.words.size() < StarEchoSong.EXTRA:
-				p.tell(choir.clue(), StarEchoArt.LIGHT)
+				p.tell(choir.clue(p.inv), StarEchoArt.LIGHT)
 			return
 		if song.next_shape() == 0:
-			if not (song.worked & (1 << 1)):
-				p.tell("Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро.", StarEchoArt.LIGHT)
-			else:
-				p.tell("Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет.", StarEchoArt.LIGHT)
+			p.tell(Choir.wants(), StarEchoArt.LIGHT)
 			return
 		choir.begin(mask)
 		_try_voice(p, mask)

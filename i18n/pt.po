@@ -80,7 +80,6 @@ msgid "Воздух"
 msgstr "Ar"
 
 #: scripts/autoload/db.gd
-#: scripts/world/star_echo_song.gd
 msgid "Ворота"
 msgstr "Gol"
 
@@ -27052,6 +27051,14 @@ msgstr "Bip! Quando eu voava sozinho, também batia assim: vai que alguém respo
 msgid "В телескопе есть пустое место, и звёзды вокруг него ждут. Думаю, это стучится новый мир."
 msgstr "No telescópio há um lugar vazio, e as estrelas em volta esperam. Acho que é um mundo novo batendo."
 
+#: scripts/world/knock.gd
+msgid "Возьми его в лапку и покажи лапе"
+msgstr "Pegue-a e mostre para a pata"
+
+#: scripts/world/knock.gd
+msgid "Голоса за озером"
+msgstr "Vozes do outro lado do lago"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Две короткие, одна длинная — «Я здесь, отзовись!» Первая семёрка тоже его слышала. Улетели искать — и до сих пор ищут."
@@ -27169,6 +27176,10 @@ msgid "Спроси, кто стучит"
 msgstr "Pergunte quem está batendo"
 
 #: scripts/world/knock.gd
+msgid "Такого цвета лапа ещё не видела"
+msgstr "A pata ainda não viu essa cor"
+
+#: scripts/world/knock.gd
 msgid "Там дневник Первой семёрки: они тоже слышали этот стук"
 msgstr "Lá está o diário dos Primeiros Sete: eles também ouviram essas batidas"
 
@@ -27209,6 +27220,11 @@ msgstr "Clique com o botão direito no queimador até o raio acertar o broto"
 #: scripts/world/knock.gd
 msgid "Это не я звонил, честно! Снизу кто-то стучит. Позвони ему в ответ!"
 msgstr "Não fui eu que toquei, de verdade! Alguém está batendo lá embaixo. Toque de volta!"
+
+#. карточка «Сейчас»: что вырастет за озером, если дать имя, — «новое за рощей: домик»
+#: scripts/world/knock.gd
+msgid "новое за рощей: {what}"
+msgstr "novo atrás do bosque: {what}"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."
@@ -28297,22 +28313,26 @@ msgstr "A pata não ouviu você. Chegue bem perto da água com uma pétala!"
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
 msgstr "Há uma marca de pétala na pata. Mire um raio no broto e traga uma pétala aqui."
 
-#: scripts/world/star_echo.gd
-msgid "Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет."
-msgstr "Mostre algo novo! Asse um pão, venda algo, mande a minhoca ou o carrinho viajar ou acenda uma luz."
-
 #. котик прилетел в чужой мир на сервере, а на горизонте видна роща из его собственного мира; {name} — её имя из слогов: «Лу-лу»
 #: scripts/world/star_echo.gd
 msgid "Посмотри на горизонт: твоя роща «{name}» видна и отсюда!"
 msgstr "Olhe para o horizonte: seu bosque “{name}” também aparece daqui!"
 
-#: scripts/world/star_echo.gd
-msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
-msgstr "Deixe a vara pescar um peixe. Mostre outra pétala à pata e um lago vai surgir atrás do bosque."
+#: scripts/world/star_echo_choir.gd
+msgid "В рюкзаке новый лепесток! Возьми его в лапку и покажи лапе."
+msgstr "Tem uma pétala nova na mochila! Pegue-a e mostre para a pata."
+
+#: scripts/world/star_echo_choir.gd
+msgid "Лапа ждёт новое дело двора! Подойдут выпечка, продажа, рейс червя, тележка или свет."
+msgstr "A pata quer ver algo novo! Asse um pão, venda algo, mande a minhoca ou o carrinho viajar ou acenda uma luz."
 
 #: scripts/world/star_echo_choir.gd
 msgid "Мудрец: какой голос прячется в этом свете? Подсказка — %s."
 msgstr "O Sábio pergunta “Que voz se esconde nesta luz?” Uma dica — %s."
+
+#: scripts/world/star_echo_choir.gd
+msgid "Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро."
+msgstr "Deixe a vara pescar um peixe. Mostre outra pétala à pata e um lago vai surgir atrás do bosque."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"
@@ -28321,6 +28341,10 @@ msgstr "Mercado"
 #: scripts/world/star_echo_song.gd
 msgid "Ви"
 msgstr "Vi"
+
+#: scripts/world/star_echo_song.gd
+msgid "Врата"
+msgstr "Portão"
 
 #: scripts/world/star_echo_song.gd
 msgid "Гора"

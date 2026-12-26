@@ -1,0 +1,109 @@
+//! Урожай, до которого прилавок не достаёт (`Stall.far_harvest` из scripts/machines/stall.gd): корзины
+//! складывают плоды в ящики подальше, прилавок их не видит и просит камень.
+
+use super::{gap, Trade};
+use crate::{
+    catalog::{balance::WORK_CHEST_CELLS, Item, Machine as Kind},
+    world::work::{market, GameWorld, Job, Workplace},
+    worldgen::{Cell, PlantKind},
+};
+use alloc::vec::Vec;
+
+/// Столько плодов вдали — уже потеря, а столько у самого прилавка — ещё нет.
+const LOST: i64 = 60;
+const NEAR: i64 = 10;
+/// С этой звезды урожай берут двойной порцией. До неё камень и уголь с полки дают ту же выручку.
+const RICH: usize = 3;
+/// Покупателей за день.
+const GUESTS: i64 = 4;
+
+impl GameWorld {
+    /// Ближний ящик своих корзин, где копится такой урожай. `None` — всё в порядке.
+    pub(super) fn far_harvest(&self, i: usize) -> Option<usize> {
+        let stall = self.stall(i)?;
+        let owner = self.place(i).owner.filter(|_| stall.is_hiring())?;
+        let biome = self.land.biome;
+        let stars = market::stars(stall.hearts);
+        let count = |n: usize, item| i64::from(self.buildings[n].count_of(item));
+        let own = self.own_chests(i);
+        let near = |item| own.iter().map(|&n| count(n, item)).sum::<i64>();
+        let goods = market::goods(biome, stars).into_iter();
+        let crops = goods.map(|(ware, _)| ware.item);
+        let crops: Vec<Item> = crops.filter(|&item| PlantKind::bears(item)).collect();
+        if crops.iter().map(|&item| near(item)).sum::<i64>() >= NEAR {
+            return None;
+        }
+        // У новичка платят по рыбке, а камень и уголь на полке уже есть: урожай выручки не прибавит.
+        let plain = market::goods(biome, 1).into_iter().flat_map(|(ware, _)| {
+            let orders = |&n| count(n, ware.item) / i64::from(ware.count);
+            own.iter().map(orders).collect::<Vec<_>>()
+        });
+        if stars < RICH && plain.sum::<i64>() >= GUESTS {
+            return None;
+        }
+        let mut far = self.harvest_chests(owner);
+        far.retain(|n| !own.contains(n));
+        let cell = self.buildings[i].cell;
+        let away = |&n: &usize| gap(cell, self.buildings[n].cell);
+        let heaps = far.iter().copied().filter(|&n| {
+            let lies: i64 = crops.iter().map(|&item| count(n, item)).sum();
+            lies * 2 >= LOST
+        });
+        let nearest = heaps.min_by_key(away);
+        let total = crops.iter().map(|&item| {
+            let lies: i64 = far.iter().map(|&n| count(n, item)).sum();
+            // Чего ещё ждёт котолёт — это груз, а не товар.
+            let mut cargo = self.voyage.cargo.iter().filter(|line| line.item == item);
+            let kept = cargo
+                .next()
+                .map_or(0, |line| line.need.saturating_sub(line.have));
+            (lies - i64::from(kept)).max(0)
+        });
+        nearest.filter(|_| total.sum::<i64>() >= LOST)
+    }
+
+    /// Сундуки, куда складывают урожай корзины хозяина. Рядом с почтой — это запас для неё.
+    fn harvest_chests(&self, owner: i64) -> Vec<usize> {
+        let is_pad = |building: &&crate::world::Building| {
+            building.kind == Kind::Mail && building.record.int("owner_uid", -1) == owner
+        };
+        let pads: Vec<Cell> = self
+            .buildings
+            .iter()
+            .filter(is_pad)
+            .map(|pad| pad.cell)
+            .collect();
+        let picks = |&(_, place): &(usize, &Workplace)| {
+            let is_ours = place.owner == Some(owner) && place.worker.is_some();
+            matches!(place.job, Job::Basket(_)) && is_ours
+        };
+        let baskets = self.places().filter(picks).map(|(basket, _)| basket);
+        let mut chests: Vec<usize> = Vec::new();
+        for n in baskets.flat_map(|basket| self.own_chests(basket)) {
+            let at = self.buildings[n].cell;
+            let is_mail = pads.iter().any(|&pad| gap(pad, at) <= WORK_CHEST_CELLS);
+            if !is_mail && !chests.contains(&n) {
+                chests.push(n);
+            }
+        }
+        chests
+    }
+
+    /// Урожай этой корзины копится там, куда прилавок хозяина не достаёт.
+    pub(in crate::world::work) fn is_out_of_trade(&self, i: usize) -> bool {
+        let Some(owner) = self.place(i).owner else {
+            return false;
+        };
+        let cell = self.buildings[i].cell;
+        let trades = |&(n, place): &(usize, &Workplace)| {
+            let is_open = self
+                .stall(n)
+                .is_some_and(|stall| stall.trade != Trade::Spare);
+            is_open && place.owner == Some(owner)
+        };
+        let stall = self.places().find(trades);
+        stall.is_some_and(|(n, _)| {
+            gap(cell, self.buildings[n].cell) > WORK_CHEST_CELLS && self.far_harvest(n).is_some()
+        })
+    }
+}
