@@ -4,13 +4,14 @@ use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
     body::center,
     catalog::{balance::LIGHT_BUD_SEEN_CELLS, Item, Machine, Tile},
+    godot::Variant,
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
     skills::Skills,
     terrain::Biome,
     world::{
-        herbarium, petal, Bud, FarmEvent, GameWorld, Input, Player, PressState, Reply, Work,
+        herbarium, petal, Bud, Deed, FarmEvent, GameWorld, Input, Player, PressState, Reply, Work,
         RAINBOW, STEP,
     },
     worldgen::Cell,
@@ -149,6 +150,56 @@ fn a_press_complains_while_the_chest_is_full() {
     assert_eq!(state(&mut world), (3, PressState::Full));
     stock(&mut world, chest, &[(Item::PANEL, 1)]);
     assert_eq!(state(&mut world), (2, PressState::Idle));
+}
+
+/// Волокно в пресс и уголь в огонёк кладут чуть дальше, чем достаёт лапа.
+#[test]
+fn a_paw_loads_from_a_little_farther() {
+    let mut world = world(Biome::Meadow);
+    let press = build(&mut world, Machine::Press, at(0, 0), 0);
+    build(&mut world, Machine::Ember, at(10, 0), 0);
+    if let Work::Press(press) = &mut world.buildings[press].work {
+        press.panels = 4;
+    }
+    let mut deeds = |cell: Cell, item: Item| {
+        world.bag.slots[world.bag.selected] = Stack::new(item, 2);
+        [30.0, 42.0, 50.0].map(|away| {
+            world.hero.position = center((cell.x, cell.y)).offset(-away, 0.0);
+            world.target(cell).map(|target| target.deed)
+        })
+    };
+    let press = deeds(at(0, 0), Item::SPORE_FIBER);
+    assert_eq!(press, [Some(Deed::Collect), Some(Deed::Load), None]);
+    let ember = deeds(at(10, 0), Item::COAL);
+    assert_eq!(ember, [Some(Deed::Use), Some(Deed::Load), None]);
+}
+
+/// Ящик заказа берёт только заказанное и не больше числа.
+#[test]
+fn a_press_fills_the_order_and_stops() {
+    let mut world = world(Biome::Meadow);
+    let press = build(&mut world, Machine::Press, at(1, 0), 2);
+    let chest = build(&mut world, Machine::Chest, at(2, 0), 0);
+    if let Work::Press(press) = &mut world.buildings[press].work {
+        press.panels = 3;
+    }
+    // Ящик заказа в ядре пока не ставят, поэтому сундук становится им в файле.
+    let mut tree = world.save();
+    let Some(Variant::Array(buildings)) = tree.get_mut("machines") else {
+        panic!("в файле есть постройки")
+    };
+    let order = Variant::from_iter([0, u32::from(Item::PANEL.0), 2]);
+    buildings[chest].set("kind", "OrderBox");
+    buildings[chest].set("orders", Variant::Array(vec![order]));
+    let save = LegacySave { data: tree };
+    let mut world = GameWorld::open(save, PLAYER).expect("мир открывается");
+    live(&mut world, 0.2);
+    assert_eq!(stored(&world, chest, Item::PANEL), 2);
+    let state = match &world.buildings[press].work {
+        Work::Press(press) => (press.panels, press.state()),
+        _ => panic!("это пресс"),
+    };
+    assert_eq!(state, (1, PressState::Full));
 }
 
 #[test]
