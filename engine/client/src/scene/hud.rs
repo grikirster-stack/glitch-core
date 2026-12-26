@@ -78,9 +78,9 @@ impl Scene {
         shown.then(|| words::WARNING.to_owned())
     }
 
-    /// Что говорит плашка: о тени рядом, о постройке, на которую показывают, о растении рядом,
-    /// о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это ещё
-    /// и кнопка.
+    /// Что говорит плашка: о тени рядом, о жителе, о постройке, на которую показывают, о растении
+    /// рядом, о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это
+    /// ещё и кнопка.
     pub(super) fn plate_words(&self) -> Option<(Vec<String>, bool)> {
         if !self.is_up() {
             return None;
@@ -109,9 +109,10 @@ impl Scene {
         if let (Some(words), None) = (spelled, self.pointed()) {
             return hint(words);
         }
-        let lines = match self.pointed() {
-            Some(building) => self.building_words(building),
-            None => {
+        let lines = match (self.talk_words(), self.pointed()) {
+            (Some(words), _) => Some(vec![words]),
+            (None, Some(building)) => self.building_words(building),
+            (None, None) => {
                 let words = self.plant_words().or_else(|| self.grave_words());
                 words.map(|words| vec![words])
             }
@@ -181,7 +182,7 @@ impl Scene {
         })
     }
 
-    /// Палец на плашке постройки, растения или могилки. Остальные подсказки — не кнопки.
+    /// Палец на плашке постройки, жителя, растения или могилки. Остальные подсказки — не кнопки.
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
         let button = self.plate_words().is_some_and(|(_, button)| button);
         let plate = self.plate().filter(|_| button);
@@ -253,7 +254,7 @@ impl Scene {
         }
         let (words, left) = &self.notice;
         let words = if *left > 0. {
-            text::wrap(words)
+            text::wrap(words, text::LETTERS)
         } else {
             Vec::new()
         };
@@ -309,6 +310,14 @@ impl Scene {
         let Some(Target { cell, deed }) = shown else {
             return;
         };
+        if let Some(npc) = self.companion() {
+            // Над головой у жителя имя и метка, буква встаёт под лапками.
+            let (left, top) = self.corner();
+            let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
+            let place = (x.round() as i32 - left, (cell.y + 1) * SIZE - top);
+            self.draw_key(canvas, place, "E");
+            return;
+        }
         // Клетка растения — земля под ним, а буква встаёт у ствола.
         let y = cell.y - i32::from(deed == Deed::Pick);
         let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);

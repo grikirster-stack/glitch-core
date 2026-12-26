@@ -167,6 +167,14 @@ func _city(world: Node, out: PackedStringArray) -> void:
 	for kind in world.city_spots:
 		for c in world.city_spots[kind]:
 			out.append("%s %s" % [kind, _cell(c)])
+	# Место горожанина в списке — это и его случай: от номера зависит, как котик выглядит.
+	var walker := load("res://scripts/entities/city_cat.gd")
+	for i in world.village_decor.size():
+		var cat: Node2D = world.village_decor[i]
+		if cat.get_script() == walker:
+			var balcony: Vector2 = cat.balcony.position
+			out.append("stroll %d, %s %s, %s%s" % [i, _bits(cat.walk_from), _bits(cat.walk_to), _bits(cat.position.y),
+					", balcony %s %s" % [_bits(balcony.x), _bits(balcony.y)] if cat.on_balcony_now() else ""])
 	var cable: Dictionary = world.city_cable
 	if not cable.is_empty():
 		out.append("cable %s, lever %s, ember %s, %s" % [" ".join(cable["pylons"].map(_cell)),

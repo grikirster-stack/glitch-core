@@ -156,6 +156,10 @@ impl GameWorld {
         file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
         file.set("light_blooms", self.blooms);
         file.set("brew_state", self.secret.bits());
+        let favors = self.favors.iter();
+        let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
+        file.set("village", list(favors));
+        file.set("lock_quest", self.lock_quest);
         file
     }
 

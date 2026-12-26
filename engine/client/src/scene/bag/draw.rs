@@ -2,7 +2,8 @@
 use super::{Area, Finger, Scene, Spot, FLASH, FRAME, PLAN};
 use crate::{
     render::{blend, Canvas},
-    text, PHONE,
+    text::{self, wrap},
+    PHONE,
 };
 use mur_glitch_core::{
     art::SIZE,
@@ -572,20 +573,4 @@ pub(super) fn tone(notice: Notice) -> u32 {
         Notice::Lack(_) => LACK,
         _ => GOOD,
     }
-}
-
-/// Разбить строку по словам на куски не длиннее стольких букв.
-fn wrap(words: &str, columns: usize) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    for word in words.split_whitespace() {
-        let fits = |line: &&mut String| line.chars().count() + 1 + word.chars().count() <= columns;
-        match lines.last_mut().filter(fits) {
-            Some(line) => {
-                line.push(' ');
-                line.push_str(word);
-            }
-            None => lines.push(word.to_owned()),
-        }
-    }
-    lines
 }

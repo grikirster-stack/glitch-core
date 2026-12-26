@@ -430,6 +430,11 @@ impl Look {
         }
     }
 
+    /// Железо городских балкончиков: краска крыши, только темнее.
+    pub fn iron(&self) -> Rgba {
+        self.roof.darkened(0.35)
+    }
+
     /// Фактура крыши.
     pub fn shingles(&self) -> Fabric {
         match &self.cabin {
