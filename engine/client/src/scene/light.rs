@@ -115,3 +115,43 @@ impl Light {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn night_dims_the_world_but_not_the_lava() {
+        let mut light = Light::new();
+        light.turn(Rgba::rgb(0.25, 0.2, 0.3), &[]);
+        let lava = [0xff, 0x7a, 0x2e, 255];
+        let [white, clay] = [[255; 4], [0xb5, 0x8a, 0x72, 255]];
+        assert_eq!(light.on(lava, true), lava);
+        assert_eq!(
+            light.on([0xfd, 0x78, 0x30, 255], true)[0],
+            0xfd,
+            "в пределах допуска"
+        );
+        assert_eq!(
+            light.on([0xfb, 0x7a, 0x2e, 255], true)[0],
+            63,
+            "уже другой цвет"
+        );
+        assert_eq!(light.on(clay, true), [45, 28, 34, 255]);
+        // Полупрозрачное не светится, белый котик ночью серый.
+        assert_eq!(light.on([255, 255, 255, 120], true), [64, 51, 77, 120]);
+        assert_eq!(light.on(white, true), white);
+        assert_eq!(light.on(white, false), [64, 51, 77, 255]);
+    }
+
+    #[test]
+    fn every_glowing_colour_is_found_by_the_table() {
+        let mut light = Light::new();
+        light.turn(Rgba::rgb(0., 0., 0.), &[]);
+        for glow in glow_colors() {
+            let byte = |part: f32| (part * 255.).round() as u8;
+            let color = [byte(glow.r), byte(glow.g), byte(glow.b), 255];
+            assert_eq!(light.on(color, true), color);
+        }
+    }
+}
