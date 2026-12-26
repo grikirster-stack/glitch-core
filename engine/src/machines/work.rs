@@ -5,17 +5,18 @@ use crate::{
     art::pal::{BEAM, BIO, FRAME, HAZARD, METAL, METAL_D, METAL_HI, SCREEN, WOOD, WOOD_D, WOOD_HI},
     beams::{self, STEPS},
     canvas::{Canvas, Rect},
-    catalog::{Item, Machine, Rgba},
+    catalog::{balance::GUARD_RADIUS, Item, Machine, Rgba},
     math::{round, sin, Vec2},
     ninja::Clan,
     pixels::Grid,
     terrain::tile::ICE,
     worker::{self, Act, Worker},
     world::{
-        work::{Cast, Duty, Job, Rod, Why, Workplace, SPLASH},
+        work::{Cast, Duty, Job, Rod, Why, Workplace, RING, SPLASH},
         GameWorld,
     },
 };
+use core::f64::consts::TAU;
 
 /// Чем занят заводной котик.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -252,6 +253,25 @@ impl Pen<'_> {
                 let ahead = side * (5. + f64::from(k) * 4.);
                 self.rect(x + ahead, y + 1. + f64::from(k % 2), 2., 1., CRUMB);
             }
+        }
+    }
+
+    /// Пост и сторож: на обходе он несёт фонарь, а от звона расходится круг.
+    pub(super) fn watchman(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        const SOUND: Rgba = Rgba::rgb(1.0, 0.9, 0.5);
+        self.guard(place.is_on_duty(), true);
+        let cargo = (place.duty == Duty::Works).then_some(GOLD);
+        let cat = figure(place).map(|cat| Worker { cargo, ..cat });
+        self.worker(world, i, place.feet(), cat);
+        let Job::Guard(guard) = &place.job else {
+            return;
+        };
+        if guard.ring > 0. {
+            let share = 1. - guard.ring / RING;
+            let radius = f64::from(GUARD_RADIUS * 16) * share;
+            let color = SOUND.alpha(0.35 * (1. - share));
+            self.canvas
+                .arc(Vec2::default(), radius, (0., TAU), 48, 1.5, color);
         }
     }
 

@@ -52,11 +52,10 @@ func _run() -> void:
 		"get_viewport().get_camera_2d()": "null",
 		"if not Game.is_dusk() or cam == null or ": "if not Game.is_dusk() or ",
 		"	if cam == null:\n\t\treturn Rect2()\n\tvar vp": "\tif cam == null:\n\t\treturn _view\n\tvar vp",
-		# Рамку, дугу и ломаную запись не умеет: рисуем их по частям, как видеокарта.
+		# Рамку и ломаную запись не умеет: рисуем их по частям, как видеокарта.
 		"Pen.pen.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8), false, 1.0)":
 			"_border(Rect2(p - Vector2(6, 6), Vector2(12, 12)), Color(0.45, 0.55, 0.65, 0.8))",
 		"Pen.pen.draw_rect(box, edge, false, 1.0)": "_border(box, edge)",
-		"draw_arc(": "_arc(",
 		"draw_polyline(": "_polyline(",
 		"_add_fan(points, inks, _steam_fan, ": "Pen.pen.draw_circle(",
 		"RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), points, inks)": "pass",
@@ -142,7 +141,7 @@ func _run() -> void:
 	quit(0 if ok else 1)
 
 
-## Код рисунка, которого у записи нет. Углы считает тот же sin, что и ядро.
+## Код рисунка, которого у записи нет.
 const _HELPERS := """
 var _dice := RandomNumberGenerator.new()
 var _view := Rect2()
@@ -156,14 +155,6 @@ func _border(rect: Rect2, color: Color) -> void:
 	Pen.pen.draw_rect(Rect2(at + Vector2(0.0, size.y), Vector2(size.x + 1.0, 1.0)), color)
 	Pen.pen.draw_rect(Rect2(at + Vector2(0.0, 1.0), Vector2(1.0, size.y - 1.0)), color)
 	Pen.pen.draw_rect(Rect2(at + Vector2(size.x, 1.0), Vector2(1.0, size.y - 1.0)), color)
-
-
-func _arc(at: Vector2, radius: float, from: float, to: float, count: int, color: Color, width: float) -> void:
-	var points := PackedVector2Array()
-	for i in count:
-		var angle := float(i) / float(count - 1) * (to - from) + from
-		points.append(at + Vector2(sin(angle + PI * 0.5), sin(angle)) * radius)
-	_polyline(points, color, width)
 
 
 func _polyline(points: PackedVector2Array, color: Color, width: float) -> void:

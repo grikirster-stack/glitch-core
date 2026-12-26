@@ -2,7 +2,7 @@ extends "res://tools/play_reference.gd"
 ## Эталон ADR-037: ночь у базы. В каждом крае инструмент ставит у лагеря горелки, маяки всех цветов
 ## и решётки на вентиляции, а котика — то на базе, то в пещере. Потом наступает ночь: теней выпускает
 ## и директор, и сам инструмент. Котик ходит, шумит, копает, бьёт теней когтями и импульсом, сирена
-## их пугает, мир вокруг меняется.
+## и сторож у копилки их пугают, мир вокруг меняется.
 ## В engine/target/phantom.bin — файлы миров, ввод и что делают каждая тень и каждый ниндзя после
 ## каждого кадра. То же самое повторяет engine/examples/verify_phantom.rs.
 ##
@@ -81,10 +81,15 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	for kind: String in ["Burner", "Burner", "Burner", "Accumulator", "Mirror", "Prism", "Chest"]:
 		_build(kind, Vector2i(left + _rng.randi_range(0, 33), floor_y - _rng.randi_range(2, 4)))
 	_bank(Vector2i(left + _rng.randi_range(1, 32), floor_y - 1))
+	if number % 2 == 0:
+		_watch(Vector2i(left + _rng.randi_range(1, 32), floor_y - 1))
 	for i in 3:
 		# Поодаль от маяков: у базы воровка до копилки не доживает.
 		var x := left + 50 + i * 12 + _rng.randi_range(0, 8)
 		_bank(Vector2i(x, _world.surface[x] - 1))
+		if i == number % 3:
+			x += _rng.randi_range(2, 5)
+			_watch(Vector2i(x, _world.surface[x] - 1))
 	for vent: Vector2i in _world.vents:
 		if _rng.randi_range(0, 5) == 0:
 			_world.set_tile(vent.x, vent.y, IDs.T.VENT_GRATE)
@@ -133,6 +138,19 @@ func _bank(at: Vector2i) -> void:
 			burner.enabled = true
 			burner.color = 1
 			burner.burn_left = 90.0
+
+
+## Пост сторожа: он ходит вдоль столба с фонарём и звонит, а тени рядом разбегаются. Иногда он спит без
+## рыбки или пост пуст.
+func _watch(at: Vector2i) -> void:
+	_build("Guard", at)
+	var post: Node = _world.machines.get(at)
+	if post == null or post.kind != "Guard" or _rng.randi_range(0, 7) == 0:
+		return
+	post.owner_uid = 0
+	post.worker = _rng.randi_range(1, 16)
+	post.skill = _rng.randi_range(0, 3)
+	post.paid_day = _game.day_number - int(_rng.randi_range(0, 7) == 0)
 
 
 ## Место в пещере, недалеко от вентиляции.
