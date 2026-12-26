@@ -1,0 +1,68 @@
+name: Наши миры
+
+# Весь реестр сценариев (tools/scenarios) в наших мирах созвездия: край, правила, мобы и постройки — по
+# файлу мира, --scenario-world=worlds/….json. На каждый PR это слишком долго, поэтому прогон идёт, когда
+# правят файл мира, раз в неделю и по кнопке. Что в наших мирах по замыслу другое, раннер сам уводит в
+# обычный мир (ScenarioRunner.PLAIN_ONLY, NIGHTS). Сеть в наших мирах проверяют отдельно:
+# tools/README_TESTS.md, «--mp-scenario=all --scenario-world=…».
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+  pull_request:
+    paths:
+      - "worlds/**"
+      - ".github/workflows/worlds.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worlds-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  scenarios:
+    name: ${{ matrix.world }} (часть ${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 4   # остальным проверкам репозитория тоже нужны места
+      matrix:
+        world: [murgrad, kosmosklon, rubber_forest, clockwork_yard]
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Сценарии в мире ${{ matrix.world }} (часть ${{ matrix.shard }}/3)
+        timeout-minutes: 20
+        env:
+          LOG: .tools/world_${{ matrix.world }}_${{ matrix.shard }}.log
+        run: |
+          set +e -o pipefail   # не выходить на провале: сначала напечатать сводку
+          mkdir -p .tools
+          godot --headless --fixed-fps 60 --path . -- --scenario=all \
+            --scenario-shard=${{ matrix.shard }}/3 --scenario-world=worlds/${{ matrix.world }}.json --seed=31337 2>&1 \
+            | tee "$LOG"
+          rc=$?
+          echo "--- провалы:"
+          awk '/== Сценарий/{sc=$0} /FAIL|SCRIPT ERROR/{print sc " :: " $0}' "$LOG"
+          grep -q "^ИТОГ: сценариев" "$LOG" || { echo "нет строки ИТОГ — прогон оборвался"; exit 1; }
+          if grep -q "SCRIPT ERROR" "$LOG"; then echo "в прогоне есть SCRIPT ERROR"; exit 1; fi
+          exit $rc
+
+      - name: Лог сценариев
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-${{ matrix.world }}-${{ matrix.shard }}
+          path: .tools/world_${{ matrix.world }}_${{ matrix.shard }}.log
+          if-no-files-found: ignore

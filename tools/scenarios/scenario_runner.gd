@@ -22,7 +22,7 @@ const TIMEOUT_MS: int = 60000
 ## котолёт с первого бревна по краям Мурграда — в наших мирах он стоит в порту; другим нужны дикое озеро и
 ## семь писем — там у мира свой дневник; третьи сами ставят и снимают файл мира.
 const PLAIN_ONLY: Array = ["rocket", "one_goal", "last_night", "telescope", "first_words", "star_echo", "paw_card",
-		"first_seven", "roll_call", "keeper_head", "chronicle"]
+		"first_seven", "roll_call", "keeper_head", "chronicle", "hud_tracker"]
 ## Сценарии про ночь: в мире, где ночи спокойные (WorldPack.night_danger 0), нет ни теней, ни лазутчиков, ни
 ## вылазок — такие тоже идут в обычном.
 const NIGHTS: Array = ["fair_heist", "fair_spy", "night", "threat_budget", "night_autopilot", "night_survive_1",

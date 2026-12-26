@@ -197,6 +197,8 @@ func _q_cooldown() -> void:
 
 ## Сумерки: отсчёт в нижней трети и в ландшафте, и в портрете. Захват его не стирает.
 func _countdown_pin() -> void:
+	if WorldPack.calm_nights():
+		return   # в мире со спокойными ночами отсчёта нет
 	Game.time_of_day = Balance.DUSK_START + 0.01
 	await wait(0.15)
 	ok("сумерки дают секунды", UI.hud.night_countdown >= 0, "%d" % UI.hud.night_countdown)
