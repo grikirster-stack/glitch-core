@@ -16,6 +16,12 @@ extends RefCounted
 ## Никто не торопит: ответить можно в любой день и час, три вечера колокольчик зовёт словами, а
 ## дальше только звенит. Награда одна — сам росток (по рецепту он стоит двух цветков и фонаря).
 ##
+## Но и мимо зов не проходит. В записях ребёнка 26.12.2026 стук прозвучал в двух мирах, и ни разу никто не
+## ответил: два вечера из трёх он отходил от компьютера, а в другом мире жил в сотне клеток от двора и
+## вечером чинил забор от ниндзя. Поэтому стук ждёт до рассвета, пока котик не поднимется из шахты, а игрок
+## не вернётся к игре; днём, когда ходить не страшно, карточка раз в день зовёт к колокольчику (step); а
+## далеко от двора зов видно и слышно прямо под лапами (KnockFx).
+##
 ## По сети пролог один на всех: считает хост, а каждый видит и слышит его у себя (show). Отвечает и
 ## берёт подарок любой котик, росток достаётся каждому, кто сейчас в игре. Состояние вошедшему приносит
 ## снимок мира, дальше — событие NetCodec.Fx.KNOCK: протокол и сохранение прежние.
@@ -126,17 +132,18 @@ func reset() -> void:
 # ------------------------------------------------------------------ ВЕЧЕР И УТРО
 
 ## Такт игры (Game._process, тот, кто считает мир): сумерки — колокольчик, утро после ответа — росток.
+## Все в шахте или у игры никого — стук подождёт: до рассвета постучат, как только услышат.
 func tick(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
 	_t = TICK
-	if not enabled() or not World.yard_stands() or heroes().all(_deep):
+	if not enabled() or not World.yard_stands() or heroes().all(_deep) or _nobody():
 		return
 	if state == St.ANSWERED and Game.day_number > answered and not Game.is_night():
 		state = St.GIFT
 		_show(Show.WAITS)
-	elif rang != Game.day_number and Game.is_dusk():
+	elif rang != Game.day_number and _awake():
 		_ring_itself()
 
 
@@ -233,6 +240,11 @@ static func heroes() -> Array:
 	if out.is_empty() and Game.local_player != null and not Net.is_online():
 		out.append(Game.local_player)
 	return out
+
+
+## За компьютером никого. По сети не узнать: хозяин отошёл, а друзья играют, — там стук не ждёт.
+static func _nobody() -> bool:
+	return not Net.is_online() and UI.focus_hold != null and UI.focus_hold.alone()
 
 
 static func _deep(p) -> bool:
@@ -351,16 +363,21 @@ func told_count() -> int:
 func call_card(p) -> Dictionary:
 	if state != St.CALLED or said != Game.day_number or not enabled() or _deep(p) or not World.yard_stands():
 		return {}
+	return _answer_step()
+
+
+## Стук ждёт ответа. Счёт зовов у него свой ("part"): на долгое «потом» не уйдут зовы к подарку и ростку.
+func _answer_step() -> Dictionary:
 	return _card("Ответь на стук", IDs.I.GARLAND, _bell_at(), 0,   # i18n: таблица
-			Tr.s("Позвони в колокольчик под Большим деревом"))
+			Tr.s("Позвони в колокольчик под Большим деревом")).merged({"part": "call"})
 
 
-## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Подарок → росток
-## посажен → на него светит горелка → пока он растёт — спросить в Мурграде → раскрылся — лепесток к
-## лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть
-## озеро: двора и колокольчика там нет). {} — всё сделано.
+## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Ответить на стук →
+## подарок → росток посажен → на него светит горелка → пока он растёт — спросить в Мурграде → раскрылся —
+## лепесток к лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок вырастил, и в любом краю,
+## где есть озеро: двора и колокольчика там нет). {} — всё сделано.
 func step(p) -> Dictionary:
-	var home: bool = state >= St.ANSWERED and enabled() and World.yard_stands()
+	var home: bool = state >= St.CALLED and enabled() and World.yard_stands()
 	if home and state == St.GIFT:
 		return _card("Загляни под колокольчик", IDs.I.LIGHT_BUD, _bell_at(), 10, Tr.s("Там что-то светится"))   # i18n: таблица
 	if home and state == St.DONE and Game.light_blooms <= 0:
@@ -370,7 +387,7 @@ func step(p) -> Dictionary:
 	var paw: Dictionary = _paw_step(p)
 	if not paw.is_empty() or not home:
 		return paw
-	return _ask_step()
+	return _answer_step() if state == St.CALLED else _ask_step()
 
 
 ## Первый цветок раскрылся, и из озера тянется лапа (StarEcho): сорвать лепестки → отнести к воде.

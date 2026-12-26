@@ -87,9 +87,9 @@ const FAIR: int = -103
 ## И прилавок, который не видит урожая (Stall.far_harvest): перенести его к ящику. Зовёт только early,
 ## раз в день: в очередь построек это не входит — прилавок уже есть.
 const MOVE_SHOP: int = -8
-## И история (Knock): подарок под колокольчиком, росток света, «спроси, кто стучит», а раскрылся цветок —
-## к лапе в озере. Зовёт early, раз в день и к каждой части не больше KNOCK_TIMES раз с загрузки мира;
-## шаг сделан — следующий сразу за ним, началась новая часть — зовёт в тот же день.
+## И история (Knock): ответить на стук, подарок под колокольчиком, росток света, «спроси, кто стучит», а
+## раскрылся цветок — к лапе в озере. Зовёт early, раз в день и к каждой части не больше KNOCK_TIMES раз с
+## загрузки мира; шаг сделан — следующий сразу за ним, началась новая часть — зовёт в тот же день.
 const KNOCK: int = -10
 const KNOCK_TIMES: int = 5
 const FAIR_TIMES: int = 3
@@ -158,7 +158,7 @@ static var _statue_calls: int = 0
 ## Вечер прошлого зова встретить ниндзя у рабочего места и сколько вечеров звали.
 static var _hire_day: int = -1
 static var _hire_calls: int = 0
-## День прошлого зова к истории и сколько раз звали к каждой её части (Knock.step: "title").
+## День прошлого зова к истории и сколько раз звали к каждой её части (_story_part).
 static var _knock_day: int = -1
 static var _knock_calls: Dictionary = {}
 
@@ -243,7 +243,7 @@ static func early(p) -> Dictionary:
 		_fair_called(p)
 	elif what == KNOCK:
 		_knock_day = Game.day_number
-		var part: String = String(Game.knock.step(p).get("title", ""))
+		var part: String = _story_part(Game.knock.step(p))
 		_knock_calls[part] = int(_knock_calls.get(part, 0)) + 1
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
@@ -263,8 +263,13 @@ static func _story_turn(p) -> bool:
 	var step: Dictionary = Game.knock.step(p)
 	if step.is_empty():
 		return false
-	var calls: int = int(_knock_calls.get(step["title"], 0))
+	var calls: int = int(_knock_calls.get(_story_part(step), 0))
 	return calls == 0 or (_knock_day != Game.day_number and calls < KNOCK_TIMES)
+
+
+## К какой части истории ведёт шаг: названа ("part") или по заголовку карточки.
+static func _story_part(step: Dictionary) -> String:
+	return String(step.get("part", step.get("title", "")))
 
 
 ## Приглашение уже ни к чему: на ярмарку вступили, на следующую ступень памятника рыбок нет.
