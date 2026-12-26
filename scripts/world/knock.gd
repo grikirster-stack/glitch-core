@@ -82,11 +82,16 @@ var _t: float = 0.0
 
 
 static func enabled() -> bool:
-	if (Game.scenario_mode or TestEnv.active()) and not staged:
+	if _hushed():
 		return false
 	return not Net.is_online() and not Game.creative and not Game.editing and not Game.handmade \
 			and not Game.in_mission() and not Game.on_paper and World.biome == Biomes.MEADOW \
 			and not WorldPack.active() and DailyTask.number() == 0
+
+
+## Проверка пролога не просила: он молчит.
+static func _hushed() -> bool:
+	return (Game.scenario_mode or TestEnv.active()) and not staged
 
 
 func reset() -> void:
@@ -249,11 +254,10 @@ func call_card(p) -> Dictionary:
 
 ## Следующий шаг истории для котика p, как у FarmGoal: "done" растёт от шага к шагу. Подарок → росток
 ## посажен → на него светит горелка → пока он растёт — спросить в Мурграде → раскрылся — лепесток к
-## лапе в озере (её зовём и того, кто на стук не ответил, а цветок вырастил). {} — всё сделано.
+## лапе в озере (к ней зовём и того, кто на стук не ответил, а цветок вырастил, и в любом краю, где есть
+## озеро: двора и колокольчика там нет). {} — всё сделано.
 func step(p) -> Dictionary:
-	if not enabled():
-		return {}
-	var home: bool = state >= St.ANSWERED and World.yard_stands()
+	var home: bool = state >= St.ANSWERED and enabled() and World.yard_stands()
 	if home and state == St.GIFT:
 		return _card("Загляни под колокольчик", IDs.I.LIGHT_BUD, _bell_at(), 10, Tr.s("Там что-то светится"))   # i18n: таблица
 	if home and state == St.DONE and Game.light_blooms <= 0:
@@ -270,7 +274,7 @@ func step(p) -> Dictionary:
 ## Дал первое имя — карточка замолкает: к лапе возвращаются и без неё.
 func _paw_step(p) -> Dictionary:
 	var echo: StarEcho = Game.star_echo
-	if echo == null or not is_instance_valid(echo) or echo.bank == StarEcho.NO_BANK or not echo.enabled() \
+	if _hushed() or echo == null or not is_instance_valid(echo) or echo.bank == StarEcho.NO_BANK or not echo.enabled() \
 			or not Game.star_song.awake or Game.star_song.color != 0:
 		return {}
 	var petal: int = StarEchoSong.petal(p.inv)

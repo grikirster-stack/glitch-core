@@ -3,8 +3,10 @@ extends ScenarioBase
 ##  * цветок раскрылся — «Сорви лепестки» у цветка; сорвал — «Отнеси лепесток к озеру» у воды;
 ##  * лепесток в сундуке у дома — «Возьми из сундука»;
 ##  * зовёт и того, кто на стук не ответил; пока растёт росток, о лапе молчит;
+##  * свой счёт зовов: на пролог сегодня уже звали и все его зовы вышли — к лапе всё равно зовут;
 ##  * дал первое имя — карточка больше не зовёт;
-##  * озера нет — тоже молчит.
+##  * озера нет — тоже молчит;
+##  * другой край, где есть озеро, — зовёт и там, хотя двора и колокольчика нет.
 
 const RED: int = Beams.R
 
@@ -60,6 +62,14 @@ func run() -> void:
 	FarmGoal.early(player)
 	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
 	ok("карточка «Сейчас» зовёт к лапе сама", String(FarmGoal.early(player).get("title", "")) == Knock.PAW_TITLE)
+	# На пролог сегодня уже звали, и больше его зовов нет: у лапы свой счёт.
+	FarmGoal.reset()
+	FarmGoal._knock_day = Game.day_number
+	FarmGoal._knock_calls[Knock.TITLE] = FarmGoal.KNOCK_TIMES
+	ok("зовы пролога вышли — к лапе зовут в тот же день", _called() == Knock.PAW_TITLE)
+	FarmGoal._early = IDs.I.NONE
+	FarmGoal._early_from = -1.0
+	ok("второй раз за день — нет", _called() != Knock.PAW_TITLE)
 	FarmGoal.reset()
 	# Росток уже есть у берега: дал первое имя — и карточка замолчала.
 	player.inv.add(petal, 1)
@@ -76,6 +86,32 @@ func run() -> void:
 	ok("озера нет — карточка молчит", Game.knock.step(player).is_empty())
 	echo.bank = bank
 	remove_machine(box.cell)
+	await _other_land()
 	Knock.staged = false
 	Game.reset_run()
 	finish()
+
+
+## Заголовок карточки, которую позовёт early через минуту дня.
+func _called() -> String:
+	FarmGoal.early(player)
+	Game.game_time += FarmGoal.EARLY_WAIT + 1.0
+	return String(FarmGoal.early(player).get("title", ""))
+
+
+## Снег: первый цветок раскрылся там. Двора нет, а лапа есть — и карточка о ней тоже.
+func _other_land() -> void:
+	var home: int = World.world_seed
+	make_biome(Biomes.SNOW, home)
+	Game.time_of_day = 0.3
+	Game.star_song.awake = true
+	Game.star_song.color = 0
+	stand_at_cell(Vector2i(World.beacon_cell.x, int(World.surface[World.beacon_cell.x]) - 1))
+	var echo: StarEcho = Game.star_echo
+	var lake: bool = await wait_until(func() -> bool: return echo.bank != StarEcho.NO_BANK, 4.0)
+	player.inv.add(LightBud.petal_of(RED), 1)
+	var carry: Dictionary = Game.knock.step(player)
+	ok("другой край: двора нет, а к лапе карточка ведёт", lake and not Knock.enabled()
+			and String(carry.get("text", "")) == "Отнеси лепесток к озеру"
+			and Vector2(carry["at"]) == World.cell_to_world(echo.bank), "%s %s" % [str(echo.bank), str(carry)])
+	make_biome(Biomes.MEADOW, home)
