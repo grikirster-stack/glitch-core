@@ -175,17 +175,17 @@ fn dead_rider_wakes_up_at_home() {
 #[test]
 fn rope_reaches_sixty_four_cells_and_no_further() {
     let range = CABLE_RANGE as i32;
-    for (gap, expected) in [
-        (range, Lift::Roped(range, false)),
-        (range + 1, Lift::Loose(None)),
+    for (gap, up, expected) in [
+        (range, 0, Lift::Roped(range, false)),
+        // Чуть дальше опору ещё видно, а канат до неё уже не достаёт.
+        (range, 1, Lift::Loose(Some(Snag::Far))),
+        (range + 1, 0, Lift::Loose(None)),
     ] {
         let mut world = meadow();
         raise(&mut world, cell(110, FLOOR - 1));
         give(&mut world, 1, Item::CABLE, 1);
-        assert_eq!(
-            raise(&mut world, cell(110 + gap, FLOOR - 1)),
-            Some(expected)
-        );
+        let far = cell(110 + gap, FLOOR - 1 - up);
+        assert_eq!(raise(&mut world, far), Some(expected));
     }
 }
 

@@ -207,6 +207,11 @@ func _walk_to(x: float) -> void:
 	_held[KEY_SPACE] = absf(gap) > 5.0 and _rng.randi_range(0, 30) == 0 or _held[KEY_SPACE] and _rng.randi_range(0, 9) > 0
 
 
+## Правой кнопкой здесь ставят опоры и вешают гондолы: придерживать её незачем.
+func _let_go() -> void:
+	pass
+
+
 func _decide() -> void:
 	_hero._ride_tip = false   # «Ты в гондоле!» игра говорит один раз, а нам — каждый
 	_hero._void_e_prev = true   # E мимо построек открыла бы рюкзак
