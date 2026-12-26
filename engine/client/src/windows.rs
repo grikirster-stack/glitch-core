@@ -342,6 +342,7 @@ pub fn run(file: Option<PathBuf>, device: Device) -> io::Result<()> {
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }
+    app = app.at_last_world();
     if let Some(path) = file {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         app.receive(&std::fs::read(&path)?, &name);

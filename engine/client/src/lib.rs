@@ -205,6 +205,13 @@ impl App {
         Self { device, ..self }
     }
 
+    /// Начать с атласа, с последнего мира игрока. Пока миров нет, игра начинается со шлюза.
+    pub fn at_last_world(mut self) -> Self {
+        self.find_worlds();
+        self.page = (!self.own.is_empty()).then(|| self.own_page(0));
+        self
+    }
+
     /// Подогнать кадр под экран или окно. Ответ — ширина и высота кадра.
     pub fn fit(&mut self, screen: Screen) -> (usize, usize) {
         let frame = screen.frame();

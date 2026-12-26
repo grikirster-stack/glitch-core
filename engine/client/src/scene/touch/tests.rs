@@ -4,11 +4,13 @@ use super::super::{
     *,
 };
 use super::*;
-use crate::{pad::Round, screen::Screen};
+use crate::{pad::Round, screen::Screen, worlds};
 use mur_glitch_core::{
     beams::Device as Part,
     catalog::{Item, Machine, Tile},
+    godot::ConfigFile,
     inventory::Stack,
+    profile::Profile,
     world::ARCS,
 };
 
@@ -100,6 +102,40 @@ fn stick_walks_and_a_short_tap_on_the_button_jumps() {
     assert!(!scene.fingers.runs);
     // «Миры» уводят к атласу, этим занимается не сцена.
     assert_eq!(press(&mut scene, Key::Worlds), Some(Action::Atlas));
+}
+
+#[test]
+fn stick_up_jumps_and_a_crooked_one_still_climbs_the_liana() {
+    let mut scene = phone();
+    let Round { x, y, r } = scene.pad.stick;
+    let ground = scene.world.hero.position.y;
+    scene.put_finger(1, (x, y - r));
+    live(&mut scene, 0.2);
+    assert!(scene.world.hero.position.y < ground - 10.);
+
+    // В лагере Мурры котик встаёт у лианы. Палец ведёт больше вверх, чем вбок.
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Touch);
+    let world = GameWorld::new(31337, Biome::Meadow, player);
+    let mut scene = Scene::new(scene.gallery.clone(), world, Look(0), None);
+    scene.fit(PHONE.frame(), Device::Touch);
+    live(&mut scene, 0.2);
+    assert!(scene.world.hero.is_by_liana(&scene.world));
+    let from = scene.world.hero.position;
+    scene.put_finger(1, (x + r / 2, y - r * 4 / 5));
+    live(&mut scene, 1.);
+    let at = scene.world.hero.position;
+    assert!(
+        scene.world.hero.on_liana && from.y - at.y > 40.,
+        "{from:?} и {at:?}"
+    );
+    assert!((at.x - from.x).abs() < 8., "{from:?} и {at:?}");
+    // Без пальца котик висит, а кнопка прыжка снимает его с лианы.
+    scene.lift_finger(1);
+    live(&mut scene, 0.5);
+    assert!(scene.world.hero.on_liana);
+    press(&mut scene, Key::Jump);
+    live(&mut scene, 0.1);
+    assert!(!scene.world.hero.on_liana);
 }
 
 #[test]

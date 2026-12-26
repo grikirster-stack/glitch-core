@@ -54,7 +54,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     let Ok(dir) = std::str::from_utf8(&buf[..len as usize]) else {
         return text(env, "Некорректная кодировка пути");
     };
-    match App::open(Path::new(dir)) {
+    match App::open(Path::new(dir)).map(App::at_last_world) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
