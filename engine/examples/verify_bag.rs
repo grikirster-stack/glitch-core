@@ -29,6 +29,7 @@ fn main() {
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
     let (mut failures, mut steps) = (0, 0);
     let mut peeks = Peeks::default();
+    let mut hints = Hints::default();
     let mut heard = sounds::Heard::default();
     for (number, case) in worlds.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
@@ -39,6 +40,11 @@ fn main() {
         let before = failures;
         for (count, step) in case.list("steps").iter().enumerate() {
             let act = step.get("act").unwrap();
+            let craft = (act.text("do", "") == "craft")
+                .then(|| world_line(&world, act).output(&world.catalog).0);
+            if let Some(item) = craft {
+                hints.check(&world, item, act.get("before").unwrap());
+            }
             // Открыли окно заново — и список в нём собран заново.
             let kept = !matches!(act.text("do", ""), "deal" | "open" | "stuff");
             let notice = play(&mut world, act);
@@ -48,6 +54,17 @@ fn main() {
                 }
             } else {
                 book = world.book();
+            }
+            if let Some(item) = craft {
+                hints.check(&world, item, act.get("after").unwrap());
+            }
+            if act.text("do", "") == "deal" {
+                let lines = book.listed(&world.catalog, None);
+                let expected = step.list("hints");
+                assert_eq!(lines.len(), expected.len());
+                for (line, tip) in lines.into_iter().zip(expected) {
+                    hints.check(&world, line.output(&world.catalog).0, tip);
+                }
             }
             if let Some(notice) = notice {
                 *done.entry(kind(notice)).or_insert(0) += 1;
@@ -79,6 +96,9 @@ fn main() {
             world.drops.list.clear();
             let title = format!("Мир {number}");
             failures += compare_save(&title, tree(case, "lived"), &world, true);
+            if !world.is_workshop() {
+                hints.chain(&mut world, case.list("chain"));
+            }
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
@@ -96,8 +116,62 @@ fn main() {
     println!(
         "Сверок сундуков и ящиков {total}, скрыто {hidden}, пустых {empty}, с вещами {filled}, с продолжением {more}"
     );
+    let Hints {
+        single,
+        group,
+        empty,
+        seen,
+        free,
+    } = hints;
+    assert!(
+        single > 0 && group > 0 && empty > 0 && seen > 0 && free > 0,
+        "Не все виды подсказки «Откроет» проверены"
+    );
+    println!(
+        "«Откроет» — один рецепт {single}, несколько {group}, без открытий {empty}, уже знакомо {seen}, мастерская {free}"
+    );
     println!("Godot и Rust переложили вещи одинаково, нажатий {steps}. {done:?}");
     println!("Звуков {}: {:?}", heard.total(), heard.counts());
+}
+
+#[derive(Default)]
+struct Hints {
+    single: usize,
+    group: usize,
+    empty: usize,
+    seen: usize,
+    free: usize,
+}
+
+impl Hints {
+    fn chain(&mut self, world: &mut GameWorld, rows: &[Variant]) {
+        world.bag.seen = [Item::SAND, Item::COPPER_INGOT, Item::STONE]
+            .into_iter()
+            .collect();
+        assert_eq!(rows.len(), 5);
+        for row in rows {
+            let [id, before, after] = row.as_array().unwrap() else {
+                panic!("Ожидались предмет и две подсказки");
+            };
+            let item = Item(id.as_int().unwrap() as u16);
+            self.check(world, item, before);
+            world.bag.seen.insert(item);
+            self.check(world, item, after);
+        }
+    }
+
+    fn check(&mut self, world: &GameWorld, item: Item, expected: &Variant) {
+        let hint = world.unlock_hint(item);
+        let actual = hint.map_or(Variant::Nil, Variant::String);
+        assert_eq!(&actual, expected, "Подсказка для {item:?}");
+        match expected {
+            Variant::String(text) if text.contains(" (+") => self.group += 1,
+            Variant::String(_) => self.single += 1,
+            _ if world.is_workshop() => self.free += 1,
+            _ if world.bag.seen.contains(item) => self.seen += 1,
+            _ => self.empty += 1,
+        }
+    }
 }
 
 #[derive(Default)]

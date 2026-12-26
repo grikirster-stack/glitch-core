@@ -15,6 +15,9 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    «Снеге» с тем же рюкзаком — одним, а не двумя, — у дверцы котолёта, где вышел;
 ##  * что вошедший успел подобрать в доме, пока ждал отправки, остаётся в доме на земле, а
 ##    запись о нём в доме — прежняя, без рюкзака.
+##
+## История у вселенной тоже одна (ADR-039, правило 8; Universe._share_story): глава, прочитанная дома, и
+## роща за озером видны клиенту в «Снегу», а кусочек письма, найденный там, ложится в журнал дома.
 
 const MARK: int = IDs.I.LAMP
 ## Что вошедший напрямую «подобрал» в доме, пока ждал отправки следом.
@@ -34,6 +37,10 @@ const BAG_FLAG: String = "--mpu-bag="
 ## Общая часть имён файлов мира «Снега» у прогонов этого сценария (Save.net_auto_slot).
 const FILE_MARK: String = "mp_Тест_mpu"
 const STALE_SEC: int = 3600
+## Что дома уже прочитали и назвали до перелёта.
+const CHAPTER: int = 3
+const SONG: Dictionary = {"fallen": true, "awake": true, "color": 4, "beats": 2, "worked": 6, "words": [
+		{"shape": 1, "color": 1, "notes": [1, 4]}]}
 
 ## Хост: [меток, вещей всего] в рюкзаке клиента перед рейсом. Второму запуску клиента идёт
 ## флагом: файлы обмена он ищет по порту своей сессии, а она у него уже на сервере «Снега».
@@ -160,6 +167,12 @@ func run_host() -> void:
 	ok("клиент у дверцы", await teleport_proxy(p0, v.rocket.door_pos() + Vector2(0.0, 4.0), 6.0))
 	_bag = [p0.inv.count_of(MARK), _total(p0.inv)]
 	share_put("bag", _bag)
+	Tech.read_chapter(CHAPTER)
+	Game.star_song.load_state(SONG, false)
+	ok("история дома — глава и роща — в общей папке", await wait_until(func() -> bool:
+		var told: Dictionary = Universe.story()
+		return (told.get("pages", []) as Array).has(CHAPTER) and told.get("song", {}) == Game.star_song.save_state(), 5.0),
+			str(Universe.story()))
 	await barrier("rocket")
 	ok("клиент сел — на борту 1", await wait_until(func() -> bool: return v.aboard_n == 1, 8.0), "%d" % v.aboard_n)
 	ok("на сервере улетают те, кто сел: кнопка стартует", v.request_launch(null) == "" and v.countdown > 0.0)
@@ -169,6 +182,16 @@ func run_host() -> void:
 	ok("клиент ушёл с сервера Мурграда", await wait_until(func() -> bool: return Net.peers.size() <= 1, 15.0))
 	ok("котолёт улетел из Мурграда", v.rocket_cell.x < 0)
 	ok("клиент закончил в «Снеге»", await wait_exit([0], HOP_WAIT + 30.0))
+
+	# --- История: в «Снегу» нашли кусочек письма — он и в журнале дома.
+	var tale: Dictionary = Universe.story()
+	tale["pages"] = (tale.get("pages", []) as Array) + [SevenLetters.page(0, 0)]
+	Universe.keep_story(tale)
+	ok("кусочек письма, найденный в «Снегу», — и в журнале дома", await wait_until(func() -> bool:
+		return Tech.letter_parts(0) == 1, 5.0), str(Tech.read_chapters))
+	var kept_at: int = _story_writes()
+	await wait(2.5)
+	ok("рассказали всё — файл истории больше не переписывают", _story_writes() == kept_at, "%d и %d" % [kept_at, _story_writes()])
 
 	# --- Герой во вселенной один (#779): дом копию улетевшего не хранит.
 	var kept: Dictionary = Net.parked.get(uid, {})
@@ -230,7 +253,14 @@ func run_host() -> void:
 	_sweep_files(snow_slot)
 	# Хост живёт дальше для следующих сценариев: котолёт и маршруты — с нуля.
 	v.reset()
+	Tech.reset()
+	Game.star_song.load_state({}, false)
 	finish()
+
+
+## Когда историю вселенной записали в последний раз.
+static func _story_writes() -> int:
+	return FileAccess.get_modified_time(Universe.dir() + "story.bin")
 
 
 ## Хост: клиент вошёл в дом напрямую, пока его герой в «Снеге». NetCoop свой обработчик входа
@@ -286,6 +316,9 @@ func run_client(i: int) -> void:
 	ok("c%d: рюкзак тот же (герой из папки вселенной)" % i, await wait_until(func() -> bool:
 		return bag is Array and player.inv.count_of(MARK) == int(bag[0]) and _total(player.inv) == int(bag[1]), 10.0),
 			"меток %d, вещей %d" % [player.inv.count_of(MARK), _total(player.inv)])
+	ok("c%d: глава, прочитанная дома, и роща с озером — и в «Снегу»" % i, await wait_until(func() -> bool:
+		return Tech.read_chapters.has(CHAPTER) and Game.star_song.color == 4 and Game.star_song.words.size() == 1, 10.0),
+			"%s, %s" % [str(Tech.read_chapters), str(Game.star_song.save_state())])
 	ok("c%d: котолёт сел у лагеря «Снега»" % i, await wait_until(func() -> bool:
 		return v.rocket_cell.x >= 0 and v.rocket != null, 10.0))
 	ok("c%d: герой у дверцы" % i, v.rocket != null and await wait_until(func() -> bool:
