@@ -19,7 +19,7 @@ pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub(crate) use logic::DIGITS;
 pub use logic::{Dispenser, Neuron};
-pub use plates::{Ladder, Plate};
+pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};
 pub use work::{order, Cart, Clockwork};
 
@@ -227,7 +227,7 @@ pub fn portrait(kind: Machine, catalog: &Catalog, coal: &Rc<Image>) -> Canvas {
         }
         Machine::Pail => pen.pail(1, 24, false, 0),
         Machine::Stall => pen.stall(2, false, true),
-        Machine::Rod => pen.rod(false),
+        Machine::Rod => pen.rod(false, true),
         Machine::Barrel => pen.barrel(2),
         Machine::Mail => pen.mail(false),
         Machine::Bench => pen.bench(),

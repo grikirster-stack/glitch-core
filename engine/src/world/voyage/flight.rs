@@ -226,6 +226,7 @@ impl GameWorld {
         core::mem::swap(&mut self.bag, &mut old.bag);
         self.sower = core::mem::take(&mut old.sower);
         self.book = old.book;
+        self.crew.remember(&old.crew);
         self.team = Known {
             blueprints: old.team.blueprints,
             cure: old.team.cure,

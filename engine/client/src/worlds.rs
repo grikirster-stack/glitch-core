@@ -1,6 +1,9 @@
 //! Миры игрока на диске и его профиль. Файлы версии на Godot только читаем, играют в них
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
+mod workshop;
+pub(crate) use workshop::{create_workshop, open_workshop, workshop_slots};
+
 use crate::screen::Device;
 use mur_glitch_core::{
     dna,
@@ -29,13 +32,16 @@ const COLORS: &str = "colors.txt";
 /// Настройки, которые выбрали здесь. Профиль версии на Godot мы только читаем.
 const SETTINGS: &str = "settings.cfg";
 
+fn godot_folders(godot: Option<&Path>) -> impl Iterator<Item = PathBuf> + '_ {
+    godot
+        .into_iter()
+        .flat_map(|root| FOLDERS.map(|folder| root.join(folder)))
+}
+
 /// Миры игрока, новые первыми. `own` — папка миров этой версии, `godot` — та, где Godot
 /// держит данные всех проектов.
 pub(crate) fn list(own: &Path, godot: Option<&Path>) -> Vec<PathBuf> {
-    let folders = godot
-        .into_iter()
-        .flat_map(|root| FOLDERS.map(|folder| root.join(folder)));
-    let entries = folders
+    let entries = godot_folders(godot)
         .chain([own.to_owned()])
         .filter_map(|folder| fs::read_dir(folder).ok())
         .flatten();
@@ -328,15 +334,19 @@ pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
     }
     let bytes = save::encode(&world.save());
     let temp = path.with_extension("tmp");
-    let mut file = File::create(&temp)?;
-    file.write_all(&bytes)?;
+    write_checked(&temp, File::create(&temp)?, &bytes)?;
+    fs::rename(temp, path)
+}
+
+fn write_checked(path: &Path, mut file: File, bytes: &[u8]) -> io::Result<()> {
+    file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);
-    let written = fs::read(&temp)?;
+    let written = fs::read(path)?;
     if written != bytes || save::decode(&written).is_err() {
         return Err(io::Error::other("Мир записался с ошибкой"));
     }
-    fs::rename(temp, path)
+    Ok(())
 }
 
 #[cfg(test)]

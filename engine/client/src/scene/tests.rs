@@ -13,6 +13,7 @@ use mur_glitch_core::{
     inventory::Stack,
     night::Shadow,
     profile::Profile,
+    world::Purse,
 };
 
 /// Котик на стальной площадке в небе, вокруг ни растений, ни построек.
@@ -28,6 +29,33 @@ pub(super) fn terrace() -> Scene {
     }
     world.hero.position = Vec2::new(1608., f64::from(FLOOR * SIZE - 11));
     Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
+}
+
+/// Та же площадка, а справа от котика — удочка и свой пруд, где хватит места девяти рыбам.
+pub(super) fn pier(fish: f64) -> (Scene, usize) {
+    let mut scene = terrace();
+    let world = &mut scene.world;
+    let purse = Purse {
+        fish: Some(3),
+        ..Purse::default()
+    };
+    world.take_purse(purse, 7);
+    for x in 102..=109 {
+        for y in 14..=17 {
+            let is_wet = (103..109).contains(&x) && y < 17;
+            let tile = if is_wet { Tile::WATER } else { Tile::STEEL };
+            world.set_tile(x, y, tile.0);
+        }
+    }
+    let cell = Cell { x: 102, y: 13 };
+    world.build(Machine::Rod, cell).unwrap();
+    let rod = world.building_at(cell).unwrap();
+    live(&mut scene, 0.1);
+    let mut waters = scene.world.waters.list.iter_mut();
+    let pond = waters.find(|water| water.lake.is_none()).unwrap();
+    pond.fish = fish;
+    live(&mut scene, 2.1);
+    (scene, rod)
 }
 
 #[test]

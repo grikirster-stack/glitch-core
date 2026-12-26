@@ -1,10 +1,10 @@
 //! Что о рабочих местах, работниках и копилках говорит игра: подсказка у места, ответ на E и подпись
 //! над котиком. Слова — из scripts/machines/workplace.gd, его наследников и fish_pail.gd.
 
-use super::{Bench, Duty, GameWorld, Job, Orders, Why, Worker, SELF};
+use super::{Bench, Cast, Duty, GameWorld, Job, Orders, Why, Worker, SELF};
 use crate::{
     catalog::{
-        balance::{BASKET_REACH, LUMBER_REACH, WORK_CHEST_CELLS},
+        balance::{BASKET_REACH, FISH_MIN, LUMBER_REACH, POND_MIN_CELLS, WORK_CHEST_CELLS},
         Item, Machine as Kind,
     },
     sound::Sound,
@@ -96,6 +96,7 @@ pub(super) fn job(kind: Kind) -> &'static str {
         Kind::Cart => "возит груз на тележке",
         Kind::Bench => "мастерит у верстака",
         Kind::Lumber => "рубит деревья у пенька",
+        Kind::Rod => "ловит рыбу у удочки",
         Kind::OrderBox => "носит заказ в ящик",
         _ => "",
     }
@@ -145,6 +146,7 @@ impl GameWorld {
             }
             Job::Cart(_) if self.cart_source(i).is_none() => Some("сзади нет сундука"),
             Job::Cart(_) => self.cart_target(i).is_none().then_some("везти некуда"),
+            Job::Rod(_) => self.rod_setup(i),
             Job::Bench(_) | Job::Box(_) | Job::Unready => None,
         }
     }
@@ -189,6 +191,9 @@ impl GameWorld {
     /// Чего работник ждёт.
     fn why_words(&self, i: usize) -> String {
         let place = self.place(i);
+        if let Some((_, words)) = self.rod_waits(i) {
+            return words.into();
+        }
         let words = match (place.why, &place.job) {
             (Some(Why::Nothing), Job::Basket(_)) => "ждёт: плоды ещё зреют",
             (Some(Why::Nothing), Job::Lumber(_)) => "ждёт: деревья ещё растут",
@@ -230,13 +235,16 @@ impl GameWorld {
             Duty::Idle => {}
             _ => return None,
         }
+        if let Some((note, _)) = self.rod_waits(i) {
+            return Some(note);
+        }
         Some(match place.why? {
             Why::Nothing => match place.job {
                 Job::Cart(_) => "нечего везти",
                 Job::Basket(_) => "плоды зреют",
                 Job::Lumber(_) => "деревья растут",
                 Job::Bench(_) => "нет припасов",
-                Job::Box(_) | Job::Unready => "нечего нести",
+                Job::Box(_) | Job::Rod(_) | Job::Unready => "нечего нести",
             },
             Why::NoTarget if matches!(place.job, Job::Bench(_)) => "нет образца",
             Why::ChestFull if self.needs_plain_chest(i) => "ящик не берёт",
@@ -328,10 +336,39 @@ impl GameWorld {
         }
     }
 
+    /// Свободная удочка говорит о рыбалке, а не о работнике.
+    fn rod_hint(&self, i: usize) -> Option<String> {
+        let rod = self.rod(i)?;
+        let place = self.place(i);
+        let held = self.bag.selected_stack().item;
+        if rod.fish > 0 && rod.is_fed && rod.eats(held) {
+            return Some("Рыба сыта: растёт вдвое быстрее".into());
+        } else if place.worker.is_some() {
+            let is_mine = place.owner == Some(SELF) && rod.cap > 0 && rod.fish < 1;
+            return is_mine.then(|| "Рыбы нет".into());
+        }
+        Some(if rod.water == (0, 0) {
+            "Удочке нужна вода рядом".into()
+        } else if rod.cap <= 0 {
+            format!("Тут мелко: рыбе нужно {POND_MIN_CELLS} клеток воды")
+        } else if let Cast::Waits(_) = rod.cast {
+            "Жди: поплавок нырнёт — тяни".into()
+        } else if let Cast::Bites(_) = rod.cast {
+            "Клюёт!".into()
+        } else if rod.fish < 1 {
+            "Рыбы нет".into()
+        } else if f64::from(rod.fish) < FISH_MIN {
+            format!("Не клюёт: {}, пусть подрастёт", rod.stock())
+        } else {
+            capital(&rod.stock())
+        })
+    }
+
     /// Одна строка о месте: кого оно ждёт или что с работником.
     pub fn place_hint(&self, i: usize) -> Option<String> {
         let place = self.workplace(i)?;
-        if let Some(hint) = self.box_hint(i).or_else(|| self.bench_hint(i)) {
+        let own = self.box_hint(i).or_else(|| self.bench_hint(i));
+        if let Some(hint) = own.or_else(|| self.rod_hint(i)) {
             return Some(hint);
         }
         let what = capital(self::place(self.buildings[i].kind));
@@ -365,6 +402,7 @@ impl GameWorld {
             return words;
         }
         let mut words = match place.worker {
+            None if kind == Kind::Rod => self.free_rod_status(i),
             None => {
                 let what = capital(self::place(kind));
                 let tail = self.missing_words(i);
@@ -404,6 +442,18 @@ impl GameWorld {
             }
         }
         words
+    }
+
+    /// Свободная удочка: рыбачить может и сам котик.
+    fn free_rod_status(&self, i: usize) -> String {
+        let lack = self.missing_words(i);
+        let lack = lack.map_or(String::new(), |lack| format!(" А пока: {lack}."));
+        let who = if self.pool_size(self.place(i).owner) > 0 {
+            "— или подожди: свободный работник придёт рыбачить сам и"
+        } else {
+            "или расколдуй ночью котика-ниндзя — он останется рыбаком и"
+        };
+        format!("Удочка: рыбачь своими лапами (E) {who} будет носить рыбки в копилку.{lack}")
     }
 
     /// Верстак: чего он ждёт или что делает мастер. Спит он или ждёт рыбку, скажет общая строка.
@@ -476,6 +526,8 @@ impl GameWorld {
             self.feed_pail(i);
         } else if self.asks_sample(i) {
             return Some(Reply::Foreign(self.buildings[i].cell));
+        } else if self.rod(i).is_some() {
+            self.visit_rod(i);
         } else {
             self.visit_place(i);
         }
@@ -493,7 +545,7 @@ impl GameWorld {
     }
 
     /// Погладить и узнать, чем он занят. Вещь из лапы место может взять образцом.
-    fn visit_place(&mut self, i: usize) {
+    pub(super) fn visit_place(&mut self, i: usize) {
         let held = self.bag.selected_stack().item;
         if let Some(words) = self.show_sample(i, held) {
             return self.said.push(words);
@@ -524,6 +576,11 @@ impl GameWorld {
                     "роща мала и не окупает лесоруба — посади у пенька ещё деревьев: {short}"
                 ))
             }
+            Job::Rod(_) if self.is_overfished(i) => Some(
+                "рыбы мало: построй схему «Пруд дышит» из тетради схем — удочка будет ждать, пока \
+                 рыба подрастёт"
+                    .into(),
+            ),
             _ => None,
         }
     }

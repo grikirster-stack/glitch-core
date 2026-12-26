@@ -476,6 +476,10 @@ impl Paws {
                 land.cells.pour(x, y, WATER_FULL.into());
                 self.swap_held(land, hero, bag, Item::BUCKET);
             }
+            // Есть ли тут пруд, знает мир.
+            Place::Bucket(Bucket::Fish) if far(hero, cell, WATER_REACH) => {
+                return Err(Refusal::Far);
+            }
             place => {
                 if matches!(place, Place::Machine(_)) {
                     land.vacant(hero, cell)?;

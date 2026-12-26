@@ -1390,6 +1390,7 @@ func _signal_finish() -> void:
 	_publish_signal()
 	if in_mission():
 		set_state(State.WON)
+	RollCall.begin()   # на сигнал отвечают те, чьи письма сложены (глава 4 истории)
 
 
 ## Счётчик и метка едут в GLOBAL сразу, не на следующем такте и не молча.

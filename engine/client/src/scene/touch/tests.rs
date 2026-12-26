@@ -1,6 +1,6 @@
 //! Пальцы на телефоне: джойстик, кнопки, копка, стройка и тап по вещам.
 use super::super::{
-    tests::{ambush, live, terrace},
+    tests::{ambush, live, pier, terrace},
     *,
 };
 use super::*;
@@ -311,6 +311,40 @@ fn a_plate_takes_the_building_and_the_letter_uses_it() {
     tap(&mut scene, (left + wide / 2, top + tall / 2));
     live(&mut scene, 0.1);
     assert_eq!(scene.world.building_at(cell), None);
+}
+
+/// Пока поплавок на воде, плашка не кнопка: случайный тап стоил бы рыбки. Клюёт — она тянет.
+#[test]
+fn a_plate_pulls_the_fish_when_it_bites() {
+    let (mut scene, rod) = pier(8.5);
+    scene.fit(PHONE.frame(), Device::Touch);
+    live(&mut scene, 0.1);
+    let cast = |scene: &Scene| scene.cast(rod);
+    let tap_plate = |scene: &mut Scene| {
+        let ([left, top, wide, tall], _) = scene.plate().unwrap();
+        tap(scene, (left + wide / 2, top + tall / 2));
+        live(scene, 0.1);
+    };
+    assert_eq!(
+        plate(&scene),
+        "Рыбы 8 из 9; Забрать: Удочка. E - закинуть удочку"
+    );
+    press(&mut scene, Key::Use);
+    live(&mut scene, 0.1);
+    assert_eq!(cast(&scene), Some(true));
+    assert_eq!(plate(&scene), "Жди: поплавок нырнёт — тяни");
+    assert!(!scene.has_key(Key::Take));
+    tap_plate(&mut scene);
+    assert_eq!(cast(&scene), Some(true));
+
+    while cast(&scene) == Some(true) {
+        live(&mut scene, 0.05);
+    }
+    assert_eq!(plate(&scene), "Клюёт!; E - тянуть");
+    tap_plate(&mut scene);
+    assert_eq!(cast(&scene), None);
+    assert_eq!(scene.world.purse.fish, Some(3 + 1));
+    assert!(scene.has_key(Key::Take));
 }
 
 #[test]

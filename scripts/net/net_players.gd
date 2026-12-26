@@ -1005,7 +1005,7 @@ static func play_fx(kind: int, pos: Vector2, arg: int, rocks: PackedByteArray = 
 		NetCodec.Fx.BLAST:
 			Blast.on_fx(pos, arg, {}, rocks)
 		NetCodec.Fx.KNOCK:
-			Game.knock.on_fx(arg)
+			Game.knock.on_fx(arg, pos)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ
