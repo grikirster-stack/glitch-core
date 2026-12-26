@@ -14,8 +14,9 @@ use mur_glitch_core::{
     drops,
     hero::MAX_AIR,
     inventory::Stack,
+    night::Shadow,
     paws,
-    world::{Building, Deed, Target},
+    world::{Building, Deed, Omen, Pace, Phantom, Target},
 };
 
 const PLATE: u32 = 0x221a20;
@@ -25,10 +26,15 @@ const CHOSEN: u32 = 0xfff1a8;
 const HEALTH: u32 = 0xe8743b;
 const AIR: u32 = 0x5fc8f0;
 const HAZARD: u32 = 0xe3b341;
+const DANGER: u32 = 0xf0306a;
 /// Высота строки ответа вместе с полями.
 const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
 const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
+/// Заряд импульса.
+const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
+/// Ближе стольких точек тень, которая гонится за котиком, уже опасна.
+pub(super) const HUNTED: f64 = 160.;
 
 impl Scene {
     /// Ячейка быстрого ряда: левый верхний угол и сторона. Шесть ячеек телефона — под палец.
@@ -46,13 +52,31 @@ impl Scene {
         })
     }
 
-    /// Плашка постройки, на которую показывают, а без неё — растения рядом: место в кадре и
-    /// строки. Её может нажать палец.
+    /// Рядом тень, которая гонится за котиком: чем от неё отбиться. Пока она не ударила, клавиша
+    /// E важнее, а двойника не выдаём — узнать его должен сам игрок.
+    pub(super) fn warning(&self) -> Option<String> {
+        let hero = self.world.hero.position;
+        let near = |shade: &&Phantom| shade.position.distance_to(hero) <= HUNTED;
+        let hunters = self.world.phantoms.iter().filter(|shade| shade.hunts());
+        let mut hunters = hunters.filter(near);
+        let shown = if self.bitten > 0. {
+            hunters.next().is_some()
+        } else {
+            let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
+            idle && hunters.any(|shade| shade.kind != Shadow::Doppel)
+        };
+        shown.then(|| words::WARNING.to_owned())
+    }
+
+    /// Плашка над быстрым рядом: место в кадре и строки. Говорит о тени рядом, о постройке, на
+    /// которую показывают, о растении рядом или о том, как лезть дальше.
     fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
-        let lines = match self.pointed() {
+        let warning = self.warning().map(|words| vec![words]);
+        let lines = warning.or_else(|| match self.pointed() {
             Some(building) => self.building_words(building),
             None => self.plant_words().map(|words| vec![words]),
-        }?;
+        });
+        let lines = lines.or_else(|| self.climb_words().map(|words| vec![words.to_owned()]))?;
         let row = if PHONE { 26 } else { 13 };
         let (_, top, _) = self.slot(0);
         let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
@@ -90,8 +114,10 @@ impl Scene {
         }
     }
 
+    /// Палец на плашке постройки или растения. Предупреждение о тени — не кнопка.
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
-        self.plate().is_some_and(|([x, y, wide, tall], _)| {
+        let plate = self.plate().filter(|_| self.warning().is_none());
+        plate.is_some_and(|([x, y, wide, tall], _)| {
             (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
         })
     }
@@ -100,7 +126,10 @@ impl Scene {
     pub(super) fn news(&self) -> Option<String> {
         let world = &self.world;
         let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
-        let words = if let Some(tended) = world.tended {
+        let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
+        let words = if world.omens.iter().any(won) {
+            "Тень рассеяна! Хорошая работа".into()
+        } else if let Some(tended) = world.tended {
             words::tended(world, tended)
         } else if let Some(taken) = world.taken {
             words::taken(world, taken)
@@ -130,9 +159,17 @@ impl Scene {
     }
 
     pub(super) fn draw_hud(&self, canvas: &mut Canvas) {
+        if self.flash > 0. {
+            // Ушиб: весь кадр краснеет и отходит.
+            let all = Rect::new(0., 0., FRAME.0 as f32, FRAME.1 as f32);
+            let [_, r, g, b] = DANGER.to_be_bytes();
+            canvas.fill(all, [r, g, b, (self.flash * 64.) as u8], (0, 0));
+        }
         self.draw_aim(canvas);
         self.draw_target(canvas);
+        self.draw_liana_key(canvas);
         self.draw_life(canvas);
+        self.draw_day(canvas);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
@@ -193,9 +230,14 @@ impl Scene {
         // Клетка растения — земля под ним, а буква встаёт у ствола.
         let y = cell.y - i32::from(deed == Deed::Pick);
         let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);
-        canvas.rect(x + 3, y - 12, 11, 11, PLATE);
-        canvas.frame(x + 3, y - 12, 11, LINE);
-        canvas.label(x + 6, y - 10, 1, "E", CHOSEN);
+        self.draw_key(canvas, (x, y - 15), "E");
+    }
+
+    /// Клавиша посередине клетки кадра.
+    pub(super) fn draw_key(&self, canvas: &mut Canvas, (x, y): (i32, i32), key: &str) {
+        canvas.rect(x + 3, y + 3, 11, 11, PLATE);
+        canvas.frame(x + 3, y + 3, 11, LINE);
+        canvas.label(x + 6, y + 5, 1, key, CHOSEN);
     }
 
     /// Рамка на клетке мира и доля сделанного в ней. Возвращает, где клетка в кадре.
@@ -221,10 +263,77 @@ impl Scene {
         let life = format!("{:.0} из {:.0}", hero.hp.max(0.).ceil(), traits.max_hp);
         let x = 8 + (wide - text::width(&life, 1)) / 2;
         canvas.outlined(x, 10, &life, LINE);
+        // Заряд импульса, как полоска под здоровьем в игре.
+        canvas.fill(Rect::new(6., 22., 96., 13.), VEIL, (0, 0));
+        let charged = part(self.world.charge(), 1.) as f32;
+        canvas.fill(Rect::new(8., 24., charged, 9.), CHARGE, (0, 0));
+        let pulse = if PHONE {
+            "Импульс"
+        } else {
+            "Q - импульс"
+        };
+        canvas.outlined(8 + (wide - text::width(pulse, 1)) / 2, 25, pulse, LINE);
         let air = MAX_AIR * traits.air;
         if hero.air < air - 0.01 {
-            canvas.fill(Rect::new(6., 22., 96., 8.), VEIL, (0, 0));
-            canvas.rect(8, 24, part(hero.air, air), 4, AIR);
+            canvas.fill(Rect::new(6., 36., 96., 8.), VEIL, (0, 0));
+            canvas.rect(8, 38, part(hero.air, air), 4, AIR);
+        }
+    }
+
+    /// Который день и час, в сумерках — сколько до ночи, а ночью — уголки опасности по краям.
+    fn draw_day(&self, canvas: &mut Canvas) {
+        const STRIP: i32 = 72;
+        let clock = &self.world.clock;
+        // В мастерской ночь — просто темнота.
+        let game = clock.pace == Pace::Game;
+        let (night, dusk) = (clock.is_night() && game, clock.is_dusk() && game);
+        let day = format!("День {}", clock.day);
+        let words = match words::hour(clock) {
+            "" => day,
+            hour => format!("{day} - {hour}"),
+        };
+        let middle = FRAME.0 / 2;
+        let wide = text::width(&words, 1);
+        let plate = Rect::new((middle - wide.max(STRIP) / 2 - 5) as f32, 4., 0., 19.);
+        let w = (wide.max(STRIP) + 10) as f32;
+        canvas.fill(Rect { w, ..plate }, VEIL, (0, 0));
+        let ink = if night { blend(DANGER, LINE, 90) } else { LINE };
+        canvas.label(middle - wide / 2, 7, 1, &words, ink);
+        let left = middle - STRIP / 2;
+        let mark = left + (clock.time * f64::from(STRIP)) as i32;
+        let sun = blend(PLATE_HI, HAZARD, 90 + (clock.daylight() * 166.) as i32);
+        canvas.rect(left, 18, STRIP, 2, PLATE_HI);
+        canvas.rect(mark - 2, 16, 5, 6, PLATE);
+        canvas.rect(mark - 1, 17, 3, 4, if night { DANGER } else { sun });
+        if dusk {
+            let left = clock.until_night().ceil() as i32;
+            let words = if PHONE {
+                format!("Ночь {left} с")
+            } else {
+                format!("Ночь через {left} с")
+            };
+            let wide = text::width(&words, 1);
+            let (x, y) = (middle - wide / 2, 29);
+            let plate = Rect::new((x - 6) as f32, (y - 4) as f32, (wide + 11) as f32, 15.);
+            canvas.fill(plate, VEIL, (0, 0));
+            canvas.border(x - 6, y - 4, wide + 11, 15, blend(PLATE, DANGER, 180));
+            // Последние секунды мигают.
+            let hot = left <= 5 && left % 2 == 1;
+            let ink = blend(DANGER, LINE, if hot { 154 } else { 64 });
+            canvas.label(x, y, 1, &words, ink);
+        }
+        if night {
+            const LONG: i32 = 11;
+            for (x, y) in [
+                (2, 2),
+                (FRAME.0 - 4, 2),
+                (2, FRAME.1 - 4),
+                (FRAME.0 - 4, FRAME.1 - 4),
+            ] {
+                let (right, low) = (x > middle, y > middle);
+                canvas.rect(if right { x - LONG + 2 } else { x }, y, LONG, 2, DANGER);
+                canvas.rect(x, if low { y - LONG + 2 } else { y }, 2, LONG, DANGER);
+            }
         }
     }
 

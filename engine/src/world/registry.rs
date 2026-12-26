@@ -2,7 +2,7 @@
 //! Правила — `_do_place`, `_try_pickup` и `_repair` из scripts/entities/player.gd, `take_damage`,
 //! `destroy` и `dismantle` из scripts/machines.
 
-use super::{building, index, petal, stack_of, Barren, Building, GameWorld, Pharos, Work};
+use super::{building, index, petal, stack_of, Barren, Building, GameWorld, Omen, Pharos, Work};
 use crate::{
     beams::GREEN,
     body::center,
@@ -251,6 +251,15 @@ impl GameWorld {
     /// Удар по постройке. `luck` — случайное число от 0 до 1: по нему решается, останется ли
     /// от сломанной её предмет. `true` — сломалась.
     pub fn damage(&mut self, i: usize, amount: f64, luck: f64) -> bool {
+        let broken = self.wound(i, amount);
+        if broken {
+            self.wreck(i, luck);
+        }
+        broken
+    }
+
+    /// Ранить постройку. `true` — прочности больше нет, пора ломать.
+    pub(super) fn wound(&mut self, i: usize, amount: f64) -> bool {
         let building = &self.buildings[i];
         let (kind, cell) = (building.kind, building.cell);
         let green = matches!(&building.work, Work::Pharos(pharos) if pharos.color == GREEN);
@@ -263,14 +272,16 @@ impl GameWorld {
         }
         let hp = &mut self.buildings[i].hp;
         *hp = (*hp - amount).max(0.0);
-        if *hp > 0.0 {
-            return false;
-        }
+        *hp <= 0.0
+    }
+
+    /// Сломать постройку: из неё всё высыплется, а если повезёт, останется и предмет.
+    pub(super) fn wreck(&mut self, i: usize, luck: f64) {
+        let Building { kind, cell, .. } = self.buildings[i];
         self.remove(i, true);
         if let Some(item) = kind.item().filter(|_| luck < SPARED) {
             self.spill(Stack::new(item, 1), beside(cell, OVER), true);
         }
-        true
     }
 
     /// Маяк, чей купол накрывает клетку. Из нескольких — тот, что посинел раньше.
@@ -288,7 +299,10 @@ impl GameWorld {
     /// Убрать постройку из мира и высыпать то, что в ней лежало.
     fn remove(&mut self, i: usize, broken: bool) {
         let mut building = self.buildings.remove(i);
-        self.beams.remove(index(building.cell));
+        let Building { kind, cell, .. } = building;
+        self.omens.push(Omen::Wrecked { cell, kind });
+        self.threat.gone.push(cell);
+        self.beams.remove(index(cell));
         if let Some(light) = building.work.take_light() {
             self.lights.remove(light);
         }

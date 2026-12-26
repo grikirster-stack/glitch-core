@@ -21,6 +21,11 @@ fn support(space: &Space, at: Vec2) -> Option<i32> {
 }
 
 impl Hero {
+    /// Стоит под лианой, которая висит до самой земли: «вверх» — и полез.
+    pub fn is_under_liana(&self, ground: &impl Ground) -> bool {
+        self.on_ground && self.liana_at(ground, SIZE.y() * 0.45)
+    }
+
     fn liana_at(&self, ground: &impl Ground, dy: f64) -> bool {
         let (x, y) = cell_of(self.position.offset(0., dy));
         ground.has_liana(x, y)
@@ -63,7 +68,7 @@ impl Hero {
     }
 
     /// Зацепился боком за край обрыва, а под серединой лиана: «вниз» тянет с края на неё.
-    fn hangs_over_liana(&self, ground: &impl Ground) -> bool {
+    pub fn hangs_over_liana(&self, ground: &impl Ground) -> bool {
         self.on_ground && self.ledge.is_none() && self.liana_at(ground, SIZE.y() * 0.5 + 2.)
     }
 

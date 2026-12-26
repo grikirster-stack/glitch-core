@@ -5,7 +5,7 @@ use super::{
     Scene, Tool, FRAME,
 };
 use crate::render::{blend, Canvas, DIGITS};
-use crate::{Action, BUTTONS, WIDTH};
+use crate::{text, Action, BUTTONS, WIDTH};
 use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
     body::cell_of,
@@ -18,8 +18,9 @@ use mur_glitch_core::{
     inventory::Stack,
     machines::{self, Album, Pen},
     math::Vec2,
+    night::Shadow,
     pixels::Image,
-    shadow,
+    shades, shadow,
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
@@ -32,12 +33,16 @@ use std::ops::Range;
 const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
+/// Тень со всем, что над ней нарисовано, не выходит дальше за середину тела.
+const SHADE: f32 = 40.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
 
 const GOLD: u32 = 0xffc767;
 const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
+/// Имя над двойником.
+const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
 
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
@@ -213,13 +218,25 @@ impl Scene {
         let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
         shadow::draw(&mut sketch, &space, feet, hero.on_ground, shadow::CAT);
         sketch.move_to(hero.position);
-        cat::draw(
-            &mut sketch,
-            self.look,
-            &self.gait.pose(hero),
-            &self.gait.mood(),
-            &Outfit::of(biome),
-        );
+        let pose = self.gait.pose(hero);
+        let mood = self.gait.mood();
+        cat::draw(&mut sketch, self.look, &pose, &mood, &Outfit::of(biome));
+        let near = self.frame().grow(SHADE);
+        for shade in &world.phantoms {
+            let at = shade.position;
+            if near.contains(at.x, at.y) {
+                sketch.move_to(Vec2::default());
+                shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
+                sketch.move_to(at);
+                shades::draw(&mut sketch, &shade.shade(), biome, (self.look, &pose));
+                if shade.kind == Shadow::Doppel {
+                    // Двойник притворяется одним из котиков посёлка.
+                    let lore = &world.land.lore;
+                    let name = lore.crew[lore.impostor].full_name();
+                    text::sign(&mut sketch, -24, &name, NAME);
+                }
+            }
+        }
         done(&sketch, Material::Plain);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
@@ -231,6 +248,7 @@ impl Scene {
         sketch.move_to(Vec2::default());
         let tile = |x: i32, y: i32| world.cells.tile(x, y);
         glow::glows(&mut sketch, &world.lights, tile, night, frame);
+        self.sparks.draw(&mut sketch, world, frame);
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view =
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
@@ -274,7 +292,10 @@ impl Scene {
             let color = match action {
                 Action::Dig if self.tool == Tool::Dig => GOLD,
                 Action::Place if self.tool == Tool::Build => MINT,
-                Action::Dig | Action::Place | Action::Left | Action::Right | Action::Jump => IVORY,
+                Action::Pulse if self.world.charge() >= 1. => MINT,
+                Action::Dig | Action::Place | Action::Pulse => IVORY,
+                Action::Left | Action::Right | Action::Jump => IVORY,
+                Action::Down if self.has_way_down() => IVORY,
                 Action::Atlas | Action::Bag => MINT,
                 _ => continue,
             };

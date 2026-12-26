@@ -397,6 +397,12 @@ impl Layout {
     }
 }
 
+/// Рамка котика в этой позе, от ушей до лапок.
+pub fn frame(pose: &Pose) -> Rect {
+    let top = Layout::new(pose).head - 4.;
+    Rect::new(-6., top, 12., FEET - top)
+}
+
 /// Рисует котика вокруг начала координат, лапками на высоте 11.
 pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &Outfit) {
     use Pattern::*;

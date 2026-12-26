@@ -9,6 +9,11 @@ pub trait Ground {
         false
     }
 
+    /// На эту клетку не больно падать с любой высоты.
+    fn is_soft(&self, _x: i32, _y: i32) -> bool {
+        false
+    }
+
     /// В клетке висит лиана.
     fn has_liana(&self, _x: i32, _y: i32) -> bool {
         false

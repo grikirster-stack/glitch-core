@@ -428,9 +428,9 @@ func _advance_steam(delta: float) -> void:
 		i -= 1
 
 
-## Сумерки (§ 4.1): видимые незапечатанные вентиляции слегка курятся.
+## Сумерки (§ 4.1): видимые незапечатанные вентиляции слегка курятся. В мире без теней — нет.
 func _dusk_steam(delta: float, cam: Camera2D) -> void:
-	if not Game.is_dusk() or cam == null:
+	if not Game.is_dusk() or cam == null or WorldPack.night_danger() <= 0.0:
 		_dusk_acc = 0.0
 		return
 	_dusk_acc += delta

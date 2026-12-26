@@ -291,6 +291,7 @@ fn play(what: &str, record: &Variant, stage: &mut Stage, total: &mut Total) {
                 heroes: &targets,
                 home,
                 bodies: &bodies,
+                base: &[],
             };
             let mut ground = Ground {
                 catalog: &stage.catalog,

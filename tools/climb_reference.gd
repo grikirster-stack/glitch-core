@@ -10,8 +10,8 @@ extends SceneTree
 const OUTPUT := "res://engine/target/climb.bin"
 const WORLDS := [["meadow", 31337], ["city", 31337], ["meadow", 12], ["snow", 3], ["mushroom", 7], ["mountains", 5],
 	["forest", 31337], ["hell", 2], ["bones", 3]]
-const STARTS := 24
-const TICKS := 260
+const STARTS := 48
+const TICKS := 160
 const DT := 1.0 / 60.0
 ## Порядок бит — engine/src/hero.rs, Keys.
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
@@ -85,6 +85,10 @@ func _spot(start: int) -> Vector2:
 		return Vector2(l.x * 16 + 8, l.y * 16) + Vector2(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-20.0, l.z * 16.0 + 8.0))
 	var house: Node2D = _world.village_houses[_rng.randi_range(0, _world.village_houses.size() - 1)]
 	var lines: Array = house.ledges()
+	if start % 4 == 1:
+		# Скаты: ходьба по ним — отдельное правило.
+		var slopes := lines.filter(func(l: PackedVector2Array) -> bool: return _world.ledge_sloped(l))
+		lines = lines if slopes.is_empty() else slopes
 	var line: PackedVector2Array = lines[_rng.randi_range(0, lines.size() - 1)]
 	var x := _rng.randf_range(line[0].x - 12.0, line[line.size() - 1].x + 12.0)
 	var feet: float = house.line_y(line, x) - _rng.randf_range(-40.0, 30.0)

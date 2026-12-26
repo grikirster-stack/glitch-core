@@ -122,6 +122,19 @@ struct Fall {
 }
 
 impl Hero {
+    /// Стоит под уступом, до которого допрыгнет с зажатым «вверх» (`World.ledge_above`).
+    pub fn is_under_ledge(&self, houses: &[Ledges]) -> bool {
+        const HOP: f64 = 50.;
+        let (x, feet) = (self.position.x(), self.position.y() + SIZE.y() * 0.5);
+        let is_near = |y: f64| y < feet - 1. && y >= feet - HOP;
+        self.on_ground && near(houses, x).any(|ledge| height(ledge, x).is_some_and(is_near))
+    }
+
+    /// Только что спрыгнул с уступа «вниз».
+    pub fn has_dropped(&self) -> bool {
+        self.climber.drop_left == DROP_TIME
+    }
+
     /// Верхний уступ, через который прошли ступни (`World.ledge_between`).
     fn crossed<'a>(&self, houses: &'a [Ledges], fall: &Fall, up: bool) -> Option<Hit<'a>> {
         let climber = &self.climber;

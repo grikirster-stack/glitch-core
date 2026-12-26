@@ -1,12 +1,12 @@
 //! Мир под лапами героя: постройки, лианы и уступы домов.
 
-use super::{GameWorld, STEP};
+use super::{GameWorld, Input, STEP};
 use crate::{
     body::Space,
     flora,
-    hero::{Ground, Keys},
+    hero::{Ground, Traits},
     houses::Ledges,
-    worldgen::{yard, Cell, Liana},
+    worldgen::{yard, Cell, Liana, Place},
 };
 use alloc::vec::Vec;
 
@@ -19,9 +19,15 @@ impl GameWorld {
         }
     }
 
-    pub(super) fn walk(&mut self, keys: Keys) {
+    /// Ход котика. Пока он копает, на ступеньки сам не запрыгивает.
+    pub(super) fn walk(&mut self, input: Input) {
+        let digs = input.hands.dig || self.paws.progress > 0.;
+        let traits = Traits {
+            auto_step: self.traits.auto_step && !digs,
+            ..self.traits
+        };
         let mut hero = self.hero;
-        hero.step(&self.space(), self, &self.traits, keys, STEP);
+        hero.step(&self.space(), self, &traits, input.keys, STEP);
         self.hero = hero;
     }
 
@@ -51,6 +57,24 @@ impl GameWorld {
 impl Ground for GameWorld {
     fn is_built(&self, x: i32, y: i32) -> bool {
         self.building_at(Cell { x, y }).is_some()
+    }
+
+    /// Под Большим деревом лежит листва (`World.yard_soft`), а улица Мурграда в пещере и нора
+    /// разведчика выстланы мхом (`village_soft`).
+    fn is_soft(&self, x: i32, y: i32) -> bool {
+        /// Крона от ствола и слой листвы под настилом лагеря, клеток.
+        const CROWN: i32 = 17;
+        const LEAVES: i32 = 2;
+        const STREET: i32 = 52;
+        let land = &self.land;
+        let mossy = land.village.as_ref().is_some_and(|village| {
+            let street = village.place == Place::Deep && y == village.cell.y;
+            village.burrow.contains(x, y) || street && (x - village.cell.x).abs() <= STREET
+        });
+        let ground = usize::try_from(x).ok().and_then(|x| land.surface.get(x));
+        let shaded = (x - land.camp.x).abs() <= CROWN
+            && ground.is_some_and(|&ground| y <= i32::from(ground) + LEAVES);
+        mossy || shaded && self.yard_stands()
     }
 
     /// Где лианы перекрылись, держит поставленная позже, а лиана двора уступает всем
