@@ -76,6 +76,27 @@ fn aim(right: [f32; 2], triggers: [f32; 2]) -> Gamepad {
 }
 
 #[test]
+fn two_a_presses_and_the_left_stick_fly_in_the_workshop() {
+    let mut player = Player::start("fly");
+    player.scene().world.clock.pace = Pace::Workshop;
+    player.press(Button::A);
+    player.press(Button::A);
+    assert!(player.scene().world.hero.flying);
+    let notes = player.scene().notes.notes();
+    assert!(notes.iter().any(|note| note.text.contains("левым стиком")));
+    let before = player.hero();
+    let steer = |y| Gamepad {
+        left: [0., y],
+        ..Gamepad::default()
+    };
+    player.hold(steer(-1.), 0.35);
+    assert!(player.hero().y < before.y - 60.);
+    player.hold(steer(1.), 1.);
+    assert!(player.scene().world.hero.on_ground);
+    assert!(!player.scene().world.hero.flying);
+}
+
+#[test]
 fn sticks_and_buttons_lead_the_cat() {
     let mut player = Player::start("walk");
     let from = player.hero();

@@ -9,6 +9,9 @@ extends Node2D
 ## На удар колокольчика гирлянды Большого дерева вспыхивают разом, на удар снизу под настилом лагеря
 ## толкается тёплый свет и расходится кругами. Колокольчик далеко — его слышно глухо, без места.
 ##
+## Снизу стучат всему миру: живёт котик далеко от двора — зов, на который ещё не ответили, виден и слышен
+## у него самого. Свет толкается под его лапами, а в такт мигают фонари рядом (_come_to).
+##
 ## Только рисунок и звук: клеток мира, света мира и сохранения не трогает, у каждого процесса свой.
 ## Вспышки — не чаще одной за FLASH_GAP секунд, как бы быстро ни звонили; при «Меньше глитча» они вдвое
 ## слабее, а кругов нет.
@@ -35,6 +38,9 @@ const RING_R: float = 118.0
 const RING_TIME: float = 0.9
 const RING_DOTS: int = 28
 const LAMP_R: float = 26.0
+## Чему мигать в такт и на сколько клеток вокруг котика, который живёт далеко от двора: весь экран.
+const LAMPS: Array[int] = [IDs.T.GARLAND, IDs.T.LIGHT_CRYSTAL]
+const AROUND: Vector2i = Vector2i(34, 20)
 const WARM: Color = Color(1.0, 0.82, 0.5)
 const DEEP_WARM: Color = Color(1.0, 0.62, 0.5)
 
@@ -106,7 +112,9 @@ func _ready() -> void:
 	material = glow
 	_bell = World.yard_bell
 	_pool_at = World.cell_to_world(World.beacon_cell + Vector2i(0, UNDER))
-	_lamps = lanterns()
+	_lamps = lanterns(World.yard_area())
+	if not soft and not score.is_empty() and _bell != null and not Sfx.in_earshot(_bell.bell_center()):
+		_come_to(Game.local_player)
 
 
 func _exit_tree() -> void:
@@ -114,13 +122,24 @@ func _exit_tree() -> void:
 		live = null
 
 
-## Середины фонариков гирлянды на Большом дереве, px мира: снятый фонарик не мигает.
-static func lanterns() -> Array[Vector2]:
+## Двор далеко: стучат прямо под котиком, где бы он ни строил, — и под крышей, и на острове в небе.
+func _come_to(hero) -> void:
+	if Net.no_view or hero == null or not is_instance_valid(hero):
+		return
+	var at: Vector2i = World.world_to_cell(hero.global_position)
+	_lamps = lanterns(Rect2i(at - AROUND, AROUND * 2))
+	var deepest: int = at.y + AROUND.y
+	while at.y < deepest and not World.is_solid_cell(at + Vector2i(0, 1)):
+		at.y += 1
+	_pool_at = World.cell_to_world(at + Vector2i(0, UNDER))
+
+
+## Середины фонариков в клетках area, px мира: снятый фонарик не мигает.
+static func lanterns(area: Rect2i) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	var area: Rect2i = World.yard_area()
 	for y in range(area.position.y, area.end.y):
 		for x in range(area.position.x, area.end.x):
-			if World.get_tile(x, y) == IDs.T.GARLAND:
+			if LAMPS.has(World.get_tile(x, y)):
 				out.append(World.cell_to_world(Vector2i(x, y)))
 	return out
 

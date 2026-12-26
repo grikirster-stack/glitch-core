@@ -75,6 +75,18 @@ func _notification(what: int) -> void:
 		returned()
 
 
+## У игры никого: IDLE_SEC секунд ни нажатия, ни движения мыши. Мир идёт дальше, а то, что показывают
+## один раз, подождёт (Knock: стук снизу прозвучал в пустой комнате). Проверкам жать кнопки некому —
+## они не в счёт.
+func alone() -> bool:
+	return (in_tests or not Game.scenario_mode) and _quiet() >= IDLE_SEC
+
+
+## Сколько секунд игру не трогали: ни нажатия, ни движения мыши, ни зажатой кнопки.
+func _quiet() -> float:
+	return 0.0 if Input.is_anything_pressed() else float(Time.get_ticks_msec() - _input_at) / 1000.0
+
+
 ## Можно ли остановить мир: одиночная игра из меню, идёт, и паузу ещё никто не поставил.
 func can_hold() -> bool:
 	return not OS.has_feature("mobile") and not GamePad.connected() and _can_stop()
@@ -131,8 +143,8 @@ func _say(gone: float) -> void:
 func spare(hero) -> bool:
 	if dozing:
 		return true
-	var quiet: float = float(Time.get_ticks_msec() - _input_at) / 1000.0
-	if holding or hero != Game.local_player or quiet < IDLE_SEC or Input.is_anything_pressed() or not _can_stop():
+	var quiet: float = _quiet()
+	if holding or hero != Game.local_player or quiet < IDLE_SEC or not _can_stop():
 		return false
 	dozing = true
 	_doze_at = Time.get_ticks_msec()

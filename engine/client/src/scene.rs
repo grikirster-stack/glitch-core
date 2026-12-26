@@ -5,8 +5,10 @@ mod aim;
 mod bag;
 mod cable;
 mod climb;
+mod clock;
 mod crew;
 mod discovery;
+mod fly;
 mod folk;
 mod hud;
 mod light;
@@ -159,6 +161,8 @@ pub(crate) struct Scene {
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
+    /// Подсказка появляется только при первом взлёте.
+    fly_told: bool,
     color_marks: bool,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
@@ -264,6 +268,7 @@ impl Scene {
             tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
+            fly_told: false,
             color_marks: false,
             beads: paint::Beads::default(),
             lines: Layout::default(),
@@ -434,6 +439,7 @@ impl Scene {
             Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
+            Action::WorkshopClock if !self.has_window() => self.cycle_clock(),
             Action::Pulse => self.pulse = !self.has_window(),
             _ => (),
         }
@@ -500,7 +506,12 @@ impl Scene {
 
     /// Рассвело с прошлого вопроса: пора записать мир, как это делает игра.
     pub fn dawned(&mut self) -> bool {
-        std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day
+        let changed =
+            std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day;
+        if changed && self.world.is_workshop() {
+            self.say("Утро в мастерской.");
+        }
+        changed
     }
 
     /// Изменил ли игрок мир на прошедшем шаге.
@@ -689,7 +700,7 @@ impl Scene {
     fn notice_color(&mut self) {
         let mode = match self.world.clock.pace {
             Pace::Game => Mode::Game,
-            Pace::Workshop | Pace::Stopped => Mode::Workshop,
+            Pace::Workshop | Pace::Stopped(_) => Mode::Workshop,
         };
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {
@@ -734,7 +745,11 @@ impl Scene {
             (quests, world.secret)
         };
         let before = village(&self.world);
+        let flew = self.world.hero.flying;
         self.world.play(input);
+        if self.world.hero.flying != flew {
+            self.flight_changed();
+        }
         self.cues.append(&mut self.world.ear.cues);
         self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);

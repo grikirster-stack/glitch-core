@@ -45,6 +45,10 @@ const BREATH_TIME: float = 5.0
 const GAP_AT: Vector2 = Vector2(-0.876, 0.123)
 const GAP_R: float = 0.075
 const GAP_STARS: int = 7
+## Новый мир посередине: радиус в долях линзы и «?» из точек — буква в планетку не влезет, мельче
+## UI.FONT.small надписей не бывает.
+const NEW_WORLD_R: float = 0.035
+const ASK_DOTS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 1), Vector2i(1, 2), Vector2i(1, 4)]
 ## Что письма рассказали о Мурре: край письма → слова Звёздочки и бортового компьютера.
 # i18n: таблица
 const NEWS: Dictionary = {
@@ -526,10 +530,13 @@ func _draw_seven(c: Vector2, r: float) -> void:
 		return
 	var mid: Vector2 = (c + GAP_AT * r).round()
 	var tone: Color = LightBud.tone_of(Game.star_song.color)
-	draw_circle(mid, 8.0, Color(tone, 0.22))
-	draw_circle(mid, 5.0, tone.darkened(0.25))
-	draw_rect(Rect2(mid - Vector2(3.0, 3.0), Vector2(2.0, 2.0)), tone.lightened(0.5))
-	draw_string(ThemeDB.fallback_font, mid + Vector2(-4.0, 4.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 10.0, 10, Color.WHITE)
+	var ball: float = maxf(5.0, roundf(r * NEW_WORLD_R))
+	draw_circle(mid, ball + 3.0, Color(tone, 0.22))
+	draw_circle(mid, ball, tone.darkened(0.25))
+	var dot: float = floorf(ball / 4.0)
+	var corner: Vector2 = mid - (Vector2(1.5, 2.5) * dot).floor()
+	for spot in ASK_DOTS:
+		draw_rect(Rect2(corner + Vector2(spot) * dot, Vector2(dot, dot)), Color.WHITE)
 
 
 ## Мурра в линзе: картинка (MurraGlobe), а поверх — дыхание и огонёк. На вдохе верхняя половина

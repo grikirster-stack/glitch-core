@@ -35,7 +35,7 @@ pub(crate) enum Wish {
 
 /// Действия, которые переставляют: обычная клавиша и название (`KeyMap.NAMES`). У остальных ещё
 /// нет своих систем.
-const ACTIONS: [(u8, &str); 10] = [
+const ACTIONS: [(u8, &str); 11] = [
     (b'A', "Идти влево"),
     (b'D', "Идти вправо"),
     (b'W', "Вверх: прыжок, лиана"),
@@ -46,6 +46,7 @@ const ACTIONS: [(u8, &str); 10] = [
     (b'X', "Забрать постройку"),
     (b'Q', "Импульс"),
     (b'I', "Рюкзак"),
+    (b'T', "Часы мастерской"),
 ];
 const LEAD: &str = "Нажми на клавишу действия, потом — новую. Esc — передумать.";
 const LOUDNESS: [&str; 4] = ["выключен", "тихо", "средне", "громко"];
@@ -436,7 +437,11 @@ impl Scene {
             Device::Keys => labels.line(words),
             _ => words.to_owned(),
         };
-        let rows = help::rows(self.device, self.world.traits.auto_step);
+        let rows = help::rows(
+            self.device,
+            self.world.traits.auto_step,
+            self.world.is_workshop(),
+        );
         let rows = rows.map(|(key, what)| {
             let [left, right] = sizes.letters;
             [wrap(&label(key), left), wrap(&label(what), right)]
@@ -507,13 +512,15 @@ impl Scene {
     /// Экран «Клавиши»: действия в два столбца, у каждого — его клавиша.
     fn lay_keys(&self, pause: &Pause) -> Sheet {
         let sizes = self.sizes();
-        let half = ACTIONS.len().div_ceil(2);
+        // Последняя клавиша управляет временем только в мастерской.
+        let actions = &ACTIONS[..ACTIONS.len() - usize::from(!self.world.is_workshop())];
+        let half = actions.len().div_ceil(2);
         let column = 220;
         let high = half as i32 * KEY_ROW + sizes.gap + sizes.tall;
         let (frame, top) = self.lay((2 * column + SIDE, high));
         let mut buttons = Vec::new();
         let mut words = Vec::new();
-        for (i, (usual, name)) in ACTIONS.into_iter().enumerate() {
+        for (i, &(usual, name)) in actions.iter().enumerate() {
             let x = frame.0 + SIDE + (i / half) as i32 * (column + SIDE);
             let y = top + (i % half) as i32 * KEY_ROW;
             words.push(((x, y + (KEY.1 - 7) / 2), name.into(), false));
