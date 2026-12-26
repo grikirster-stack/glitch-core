@@ -533,7 +533,7 @@ impl GameWorld {
                 self.move_doors();
             }
         }
-        self.beams.clock(self.clock.seconds);
+        self.beams.clock(self.clock.seconds, self.cells.tiles());
         self.settle_beams();
         self.cells.step();
         self.notice();

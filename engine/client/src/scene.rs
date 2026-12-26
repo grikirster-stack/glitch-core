@@ -3,6 +3,7 @@
 //! пишется — в `worlds.rs`.
 mod bag;
 mod hud;
+mod light;
 mod paint;
 mod words;
 
@@ -17,13 +18,16 @@ use mur_glitch_core::{
     hero::{self, Keys},
     math::Vec2,
     paws::{self, Hands, REACH},
+    sky::Sky,
     terrain,
     view::View,
     world::{Building, GameWorld, Input, Reply, Tap, Target, STEP},
     worldgen::Cell,
 };
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use light::Light;
 pub(crate) use paint::Gallery;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -79,6 +83,10 @@ pub(crate) struct Scene {
     /// День, до которого мир уже записан.
     day: i64,
     sketch: Canvas,
+    /// На каких командах рисунка сменился материал. Первые светятся ночью сами, как тайлы.
+    seams: Vec<usize>,
+    sky: Sky,
+    light: RefCell<Light>,
 }
 
 impl Scene {
@@ -94,6 +102,7 @@ impl Scene {
         if let Some(city) = &land.city {
             view.pave(city.span);
         }
+        let sky = Sky::new(land.biome, FRAME, &world.clock);
         let mut scene = Self {
             gallery,
             touched: false,
@@ -112,6 +121,9 @@ impl Scene {
             window: Window::default(),
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
+            seams: Vec::new(),
+            sky,
+            light: RefCell::new(Light::new()),
         };
         if let Some((x, y)) = cell {
             let middle = |cell: i32| f64::from(cell * SIZE + SIZE / 2);

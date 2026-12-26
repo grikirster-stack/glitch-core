@@ -1,21 +1,32 @@
 package com.glitchcore.episode;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class Episode extends Activity {
     private static final String TAG = "MurEpisode";
     private static final int W = 640, H = 360;
+    private static final int PICK_FILE = 1;
+    // Мир с восемью краями занимает около мегабайта. Больше этого — не наш файл.
+    private static final int FILE_MAX = 64 << 20;
     static { System.loadLibrary("mur_episode"); }
 
     private static native String open(byte[] directory);
@@ -23,6 +34,8 @@ public final class Episode extends Activity {
     private static native void pointer(int id, int x, int y, boolean down);
     private static native String pause();
     private static native String summary();
+    private static native void receive(byte[] file, byte[] name);
+    private static native boolean asksFile();
 
     private GameView game;
 
@@ -36,6 +49,84 @@ public final class Episode extends Activity {
         Log.i(TAG, "OPEN " + summary());
         game = new GameView();
         setContentView(game);
+        // Система вернула закрытую игру — файл из прежнего запуска уже принят.
+        if (state == null) accept(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        accept(intent);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent intent) {
+        super.onActivityResult(request, result, intent);
+        if (request == PICK_FILE && result == RESULT_OK && intent != null) read(intent.getData());
+    }
+
+    // Файл мира открыли в проводнике или прислали через «Поделиться».
+    private void accept(Intent intent) {
+        if (intent == null) return;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) read(intent.getData());
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            read((Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM));
+        }
+    }
+
+    private void pickFile() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        // Расширения .mursave система не знает, поэтому показываем все файлы.
+        pick.setType("*/*");
+        try {
+            startActivityForResult(pick, PICK_FILE);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Не нашлось программы для выбора файла", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // Файл может лежать в облаке, поэтому читаем его в стороне от экрана.
+    private void read(final Uri uri) {
+        if (uri == null || game == null) return;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final byte[] file = content(uri);
+                final byte[] name = nameOf(uri).getBytes(StandardCharsets.UTF_8);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (game == null) return;
+                        receive(file, name);
+                        Log.i(TAG, "RECEIVED " + summary());
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // Пустой ответ игра назовёт не файлом мира.
+    private byte[] content(Uri uri) {
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            byte[] part = new byte[1 << 16];
+            for (int n; input != null && (n = input.read(part)) > 0; ) {
+                file.write(part, 0, n);
+                if (file.size() > FILE_MAX) return new byte[0];
+            }
+        } catch (IOException | SecurityException e) {
+            Log.w(TAG, "Файл не читается", e);
+            return new byte[0];
+        }
+        return file.toByteArray();
+    }
+
+    private String nameOf(Uri uri) {
+        String[] column = {OpenableColumns.DISPLAY_NAME};
+        try (Cursor row = getContentResolver().query(uri, column, null, null, null)) {
+            if (row != null && row.moveToFirst() && !row.isNull(0)) return row.getString(0);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Имя файла неизвестно", e);
+        }
+        String last = uri.getLastPathSegment();
+        return last == null ? "" : last;
     }
 
     private void fail(String error) {
@@ -132,6 +223,7 @@ public final class Episode extends Activity {
                 int y = (int) Math.floor((event.getY(i) - area.top) * H / area.height());
                 pointer(event.getPointerId(i), x, y, down);
             }
+            if (asksFile()) pickFile();
             if (action == MotionEvent.ACTION_UP) Log.i(TAG, "RELEASE " + summary());
             return true;
         }

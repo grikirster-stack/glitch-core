@@ -58,6 +58,7 @@ pub const HAZARD: Rgba = c(0xE3B341);
 pub const SCREEN: Rgba = c(0x23353A);
 pub const SCREEN_HI: Rgba = c(0x8CF0C8);
 pub const BIO: Rgba = c(0x7FE6D2);
+pub const BIO_CORE: Rgba = c(0xE8FFF8);
 // Свечник.
 pub const FL1: Rgba = c(0xF2B8A0);
 pub const FL1_D: Rgba = c(0xC47E78);

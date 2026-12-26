@@ -63,6 +63,9 @@ func _ready() -> void:
 	# До всех окон и кнопок: ввод, который забрала себе панель, — тоже ввод.
 	get_tree().root.window_input.connect(_on_input)
 	_build()
+	# Окно ушло раньше, чем игра проснулась (Late): уведомления об этом уже не будет.
+	if not DisplayServer.window_is_focused():
+		left()
 
 
 func _notification(what: int) -> void:

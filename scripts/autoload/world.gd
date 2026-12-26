@@ -1,8 +1,8 @@
-extends Node2D
+extends "res://scripts/autoload/world_light.gd"
 ## Мир: тайловая сетка, процедурная генерация, физика тайлов, реестр построек.
+## Размеры поля W и H, номер мира world_seed и край biome — в лёгкой части (world_light.gd):
+## её одной хватает меню.
 
-const W: int = 640
-const H: int = 180
 const SEA_LEVEL: int = 52
 const TILE: int = 16
 
@@ -40,9 +40,6 @@ const LIGHT_RADIUS_PER_POWER: float = 60.0
 const LIGHT_CHUNKS_X: int = (W + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по ширине
 const LIGHT_CHUNKS_Y: int = (H + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по высоте
 
-var world_seed: int = 0
-## Биом мира (котолёт, docs/rocket.md): Biomes.MEADOW — Мурград. Ставится до generate().
-var biome: String = "meadow"
 var tiles: PackedByteArray = PackedByteArray()
 var surface: PackedInt32Array = PackedInt32Array()
 ## Срез задней стены (ADR-035): столбцы, которые атомный взрыв открыл небу. Значение — строка,
@@ -200,14 +197,14 @@ func _build_atlas_cache() -> void:
 ## Выделенный сервер без окна (--server под --headless): клетки мира рисовать некому. Тайлы
 ## атласа не заводим и слои тайлов не заполняем — мир живёт в массиве tiles, слой его только
 ## показывает. Тайлов в атласе тысячи, а движок заводит их по одному и на каждый заново
-## сортирует весь список (TileSetAtlasSource.create_tile): на старте службы это больше секунды
+## сортирует весь список (TileSetAtlasSource.create_tile): на старте службы это до полутора секунд
 ## из двадцати, которые даёт ей автообновление (tools/server/autoupdate.py, #960). Сервер с
 ## окном и игра рисуют, как рисовали.
 var blind: bool = false
 
-## Игра ту же секунду с лишним до меню не ждёт: тайлы заводит рабочий поток, пока грузится
-## остальное. Источник, который ещё набирается, в тайлсете не стоит — слои о нём не знают;
-## готовый встаёт целиком (_attach_tiles). Мир, который построили раньше, его дождётся (_sync_all).
+## Игра тайлов не ждёт: их заводит рабочий поток, пока грузится остальное. Источник, который ещё
+## набирается, в тайлсете не стоит — слои о нём не знают; готовый встаёт целиком (_attach_tiles).
+## Мир, который построили раньше, его дождётся (_sync_all).
 var _tiles_src: TileSetAtlasSource = null
 var _tiles_task: int = -1          ## задача WorkerThreadPool; -1 — источник на месте
 var _tiles_stop: bool = false      ## игру закрывают, пока тайлы ещё заводятся
@@ -238,7 +235,10 @@ func _build_tileset() -> void:
 
 
 ## Рабочий поток. Список клеток у него свой: перерисовка атласа собирает DB.atlas_cells заново.
+## Клетки — по порядку движка (столбцами): список, который он сортирует после каждого тайла, всегда
+## уже готов, и семь тысяч тайлов заводятся за 0,4 с вместо 1,4.
 func _fill_tiles(src: TileSetAtlasSource, cells: Array) -> void:
+	cells.sort()
 	for ac in cells:
 		if _tiles_stop:
 			return

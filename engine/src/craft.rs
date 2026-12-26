@@ -72,7 +72,7 @@ impl Book {
     }
 
     /// Разделы над списком и сколько строк в каждом. Первый, без названия, — «Всё». Пусто, если
-    /// строк мало или выбирать не из чего.
+    /// строк мало.
     pub fn sections(&self, catalog: &Catalog) -> Vec<(Option<Section>, usize)> {
         let mut found = Vec::new();
         if self.lines.len() > CROWD {
@@ -88,9 +88,6 @@ impl Book {
                     found.push((Some(section), count));
                 }
             }
-        }
-        if found.len() < 3 {
-            found.clear();
         }
         found
     }

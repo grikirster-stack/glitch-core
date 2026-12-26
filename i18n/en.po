@@ -20874,6 +20874,10 @@ msgid "Игра позовёт уведомлением, когда хозяйс
 msgstr "The game sends a notification when your farm stops without you: once a day, after school and before evening."
 
 #: scripts/ui/main_menu.gd
+msgid "Игра просыпается…"
+msgstr "The game is waking up…"
+
+#: scripts/ui/main_menu.gd
 msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
 msgstr "The game is made with the Godot engine — it is free and open. Below are the licenses of the engine and its parts: they must be shown together with the game."
 

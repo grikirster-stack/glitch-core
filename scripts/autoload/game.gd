@@ -1,5 +1,7 @@
-extends Node
+extends "res://scripts/autoload/game_light.gd"
 ## Глобальное состояние: время суток, волны фантомов, задания, прогресс, цель игры.
+## Номер смены day_number, герои player и local_player, глава mission — в лёгкой части
+## (game_light.gd): её одной хватает меню.
 ## Строку целиком переводит notify (Tr.shown) у того, кто её видит; с подстановкой — Tr.pack.
 # i18n: таблицы notify:0
 
@@ -21,7 +23,6 @@ const RELAY_TIME: float = Balance.RELAY_TIME
 
 var state: int = State.PLAYING
 var time_of_day: float = Balance.START_TIME ## доля цикла: старт на рассвете (NIGHT_END)
-var day_number: int = 1
 var tasks_total: int = 0
 var tasks_done: int = 0
 ## Чертежи команды (ADR-005 § 7.1, #169): имена предметов из BLUEPRINT_ORDER
@@ -30,7 +31,6 @@ var tasks_done: int = 0
 var blueprints: PackedStringArray = PackedStringArray()
 var wave: int = 0
 var game_time: float = 0.0
-var player = null                      ## Ссылка на игрока (без типа — цикла зависимостей).
 var relay_req: Dictionary = {}
 ## Вклад деталей в ядро (глава «Сигнал», сеть #139). Свободная игра его не требует:
 ## там запуск — семь дуг. Старый файл без словаря читается как пустой вклад.
@@ -73,10 +73,6 @@ var scenario_mode: bool = false
 ## 0 — не начато, 1 — поставить горелку, 2 — добыть руду,
 ## 3 — пережить ночь, 4 — шесть дуг, 5 — запустить, 6 — удержать сигнал.
 var objective_stage: int = 0
-## Глава кампании (Mission, scripts/campaign/) или null — свободная игра. Без типа —
-## как player: цикл autoload → class_name. Цель главы заменяет четыре этапа релея:
-## update_objective молчит, трекер HUD показывает задачи главы.
-var mission = null
 ## Мир этой игры нарисован в мастерской («Играть на этой карте», Creative.play_map): по номеру
 ## мира такой же не открыть, и журнал номер не называет (ADR-023). Флаг живёт в сохранении.
 var offline_friend_map: bool = false   ## Принятая карта остаётся в одиночной игре (ADR-033).
@@ -896,11 +892,6 @@ func update_objective() -> void:
 	var target: int = objective_target()
 	if target > objective_stage:
 		_enter_stage(target)
-
-
-## Идёт ли глава кампании (Game.mission жив).
-func in_mission() -> bool:
-	return mission != null and is_instance_valid(mission)
 
 
 func first_flight() -> bool:
@@ -3944,8 +3935,6 @@ signal player_joined(p)
 signal player_left(p)
 ## Все герои сессии (свой, прокси у хоста, марионетки у клиента).
 var players: Array = []
-## Свой герой этого процесса (без типа — цикла зависимостей).
-var local_player = null
 
 # --- Мир по сети (MP-C, #88; § 4.2.6): часы клиента и глобальный пакет.
 ## Клиент сам двигает time_of_day той же формулой и подтягивается к хосту, если

@@ -6,6 +6,7 @@ import time
 
 
 OUT = Path(__file__).resolve().parents[2] / "target" / "android"
+CASTLE = Path(__file__).resolve().parents[3] / "tools" / "fixtures" / "saves" / "v0.93.4.sav"
 PACKAGE = "com.glitchcore.episode"
 
 
@@ -174,6 +175,20 @@ def test(adb):
     check(press(545, y=29) == {"own": 0, "day": 1, "seed": 31337, "biome": 4}, "Мир не записался")
     again = press(300, y=120)
     check(again["world"] == 31337 and again["bag"] == full - 1, "Мир открылся не таким, каким был")
+
+    # Мир из версии на Godot приходит файлом, как от друга, прямо в открытую игру.
+    home()
+    adb("push", CASTLE, "/data/local/tmp/castle.sav")
+    adb("shell", f"run-as {PACKAGE} sh -c 'cat > files/castle.sav' < /data/local/tmp/castle.sav")
+    offset = len(events())
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.Episode",
+        "-a", "android.intent.action.VIEW", "-t", "application/octet-stream",
+        "-d", f"file:///data/data/{PACKAGE}/files/castle.sav")
+    received = wait("RECEIVED")
+    check(received.startswith("own=0 day=1 seed="), f"Файл мира не открылся. {received}")
+    time.sleep(1)
+    castle = press(300, y=120)
+    check(castle["bag"] > 0 and f"seed={castle['world']} " in received, "Не тот мир из файла")
 
 
 def main():

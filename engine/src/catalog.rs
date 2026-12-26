@@ -27,7 +27,7 @@ pub struct Tile(pub u8);
 pub struct Item(pub u16);
 
 /// Цвет с точностью Color из Godot.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rgba {
     pub r: f32,
     pub g: f32,

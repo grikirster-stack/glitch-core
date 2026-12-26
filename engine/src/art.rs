@@ -20,6 +20,7 @@ use crate::{
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use built::{hollow, plank_wall, Pattern, Style};
+pub(crate) use flora::LANTERN;
 pub use items::icon;
 
 /// Сторона тайла в пикселях.

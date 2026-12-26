@@ -3,9 +3,9 @@
 
 use crate::PHONE;
 use mur_glitch_core::{
-    godot::ConfigFile,
+    godot::{ConfigFile, Dictionary, Variant},
     inventory::Inventory,
-    legacy_save::{Error, LegacySave},
+    legacy_save::{Bundle, Error, LegacySave},
     profile::Profile,
     skills::Skills,
     world::{save, GameWorld, Player},
@@ -97,12 +97,62 @@ pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static st
         LegacySave::read(&file)
     };
     let world = save.and_then(|save| GameWorld::open(save, player));
-    world.map_err(|error| match error {
+    world.map_err(refusal)
+}
+
+fn refusal(error: Error) -> &'static str {
+    match error {
         Error::Old => "Мир из старой игры. Открой его в новой и сохрани",
         Error::Newer => "Мир из более новой игры",
         Error::Pack => "Мир сервера пока не открывается",
         Error::Foreign | Error::Damaged | Error::Grid | Error::TooBig => "Файл повреждён",
-    })
+    }
+}
+
+/// Принять файл мира: `.mursave`, который игра пишет для друга, её сохранение или мир этой
+/// версии. Он ложится новым миром, путь к нему — ответ. Имя файла нужно миру без названия.
+pub(crate) fn receive(
+    own: &Path,
+    file: &[u8],
+    name: &str,
+    player: Player,
+) -> Result<PathBuf, &'static str> {
+    let (save, title, parks) = match Bundle::read(file) {
+        Ok(bundle) => (LegacySave::read(&bundle.main), bundle.title, bundle.parks),
+        Err(Error::Foreign) => {
+            let save = match save::decode(file) {
+                Err(Error::Foreign) => LegacySave::read(file),
+                save => save,
+            };
+            (save, String::new(), Vec::new())
+        }
+        Err(error) => return Err(refusal(error)),
+    };
+    let mut save = save.map_err(|error| match error {
+        Error::Foreign => "Это не файл мира",
+        error => refusal(error),
+    })?;
+    let named = save.summary().title;
+    let stem = Path::new(name).file_stem().unwrap_or_default();
+    for title in [&title, &named, &*stem.to_string_lossy(), "Мир друга"] {
+        save.data.set("title", title);
+        if save.summary().title.contains(char::is_alphanumeric) {
+            break;
+        }
+    }
+    if !parks.is_empty() {
+        // Края, куда летал котолёт. Он ещё не перенесён, но его миры не теряем.
+        let parks = parks.into_iter();
+        let parks = parks.map(|(biome, file)| (biome.id().into(), file.into()));
+        save.data
+            .set("parks", Variant::Dictionary(Dictionary(parks.collect())));
+    }
+    let world = GameWorld::open(save, player).map_err(refusal)?;
+    let letters = world.title.chars();
+    let letters = letters.map(|c| if c.is_alphanumeric() { c } else { '_' });
+    let path = free(own, &format!("s_{}", letters.collect::<String>()));
+    write(&path, &world).map_err(|_| "Мир не записался: мало места")?;
+    Ok(path)
 }
 
 /// Куда писать мир. Открытый из файла этой версии пишется в него же, а мир из Godot и новый
@@ -111,10 +161,17 @@ pub(crate) fn target(own: &Path, from: Option<&Path>, world: &GameWorld) -> Path
     if let Some(path) = from.filter(|path| is_own(path)) {
         return path.to_owned();
     }
-    let name = match from.and_then(slot) {
-        Some(slot) => slot.to_owned(),
-        None => format!("{}_{}", world.land.biome.id(), world.land.seed),
-    };
+    match from.and_then(slot) {
+        Some(slot) => free(own, slot),
+        None => free(
+            own,
+            &format!("{}_{}", world.land.biome.id(), world.land.seed),
+        ),
+    }
+}
+
+/// Свободный файл с таким именем: занято — с номером.
+fn free(own: &Path, name: &str) -> PathBuf {
     let mut path = own.join(format!("{name}.{OWN}"));
     let mut number = 1;
     while path.exists() {
