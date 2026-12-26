@@ -338,13 +338,17 @@ fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
     player.press(Action::Close);
     player.live(9);
     assert_eq!(player.page(), None);
+    // Кнопку мыши держали, пока окно не открылось. Подарка она не выберет, как ни веди.
+    let card = player.scene().world.gift_cards()[1];
+    player.app.pointer(0, 300, 180, true);
     player.live(2);
     assert_eq!(player.page(), Some(Page::Gift));
-    // Палец, занятый игрой, ничего не выберет.
-    let card = player.scene().world.gift_cards()[1];
-    player.pick(Button::Take(card));
-    assert!(player.scene().world.gifts.waits);
     player.live(4);
+    for y in [180, 210, 150] {
+        player.app.pointer(0, 320, y, true);
+    }
+    player.app.pointer(0, 320, 180, false);
+    assert!(player.scene().world.gifts.waits);
     player.pick(Button::Take(card));
     assert_eq!(player.page(), None);
     let worn: Vec<_> = player.scene().world.gifts.worn.worn().collect();
@@ -355,7 +359,9 @@ fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
 
     // «Потом» — значит, окно само больше не откроется. Его зовут клавишей или щелчком по полоске.
     came(&mut player);
-    player.live(12);
+    player.live(11);
+    player.click("Потом");
+    assert_eq!(player.page(), Some(Page::Gift), "щёлкнули слишком рано");
     player.live(4);
     player.click("Потом");
     player.live(16);

@@ -25,7 +25,7 @@ use mur_glitch_core::{
 
 /// Столько секунд котик стоит спокойно, прежде чем окно подарка откроется само.
 const CALM: f64 = 2.5;
-/// И столько секунд карточки ещё не слушают нажатий: палец, занятый игрой, подарок не выберет.
+/// И столько секунд оно ещё не слушает нажатий: палец, занятый игрой, подарок не выберет.
 const GUARD: f64 = 0.75;
 /// Карточек на листе телефона.
 const ROWS: usize = 4;
@@ -338,7 +338,9 @@ impl Scene {
 
     /// Подарок увидели: само окно больше не откроется.
     pub(super) fn see_gift(&mut self, page: Page) {
-        self.surprise.fresh &= page != Page::Gift;
+        if page == Page::Gift {
+            (self.surprise.fresh, self.surprise.calm) = (false, 0.);
+        }
     }
 
     fn way_back(&self) -> Button {

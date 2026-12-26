@@ -1012,7 +1012,7 @@ impl App {
         self.remainder += elapsed_ms.min(250) * 60;
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
-            let seen = scene.discovery.seen;
+            let (seen, busy) = (scene.discovery.seen, scene.has_window());
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
                 let mut press = self.press();
@@ -1024,6 +1024,14 @@ impl App {
                 self.controller.step();
             }
             scene.settle();
+            if scene.has_window() && !busy {
+                // Кнопку мыши держали ещё в мире: окну она не щелчок.
+                for touch in self.touches.values_mut() {
+                    if *touch == Touch::Field {
+                        *touch = Touch::Blocked;
+                    }
+                }
+            }
             self.voice
                 .listen(scene.middle(), f64::from(self.frame.size.0));
             let hums = if scene.is_paused() {

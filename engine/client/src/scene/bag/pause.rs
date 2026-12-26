@@ -97,7 +97,7 @@ pub(in crate::scene) struct Pause {
     page: Page,
     /// Страницу открыли прямо из мира, и «Назад» ведёт туда же, а не в меню.
     direct: bool,
-    /// Столько секунд подарки ещё не слушают нажатий.
+    /// Столько секунд страница, которая открылась сама, не слушает нажатий: они были игре.
     guard: f64,
     /// Действие, для которого ждём новую клавишу.
     waits: Option<usize>,
@@ -264,8 +264,7 @@ impl Scene {
         let at = self.cursor();
         let buttons = self.pause_sheet().buttons;
         let button = buttons.into_iter().find(|(_, area, _)| area.holds(at))?.0;
-        let guarded = self.pause.as_ref()?.guard > 0.;
-        if button == Button::Nothing || guarded && matches!(button, Button::Take(_)) {
+        if button == Button::Nothing || self.pause.as_ref()?.guard > 0. {
             return None;
         }
         self.chirp(1.2);
@@ -314,7 +313,7 @@ impl Scene {
         None
     }
 
-    /// Мир под меню стоит, а время идёт: подарок, который открылся сам, скоро станет слушаться.
+    /// Мир под меню стоит, а время идёт: страница, которая открылась сама, скоро станет слушаться.
     pub(in crate::scene) fn wait_pause(&mut self) {
         if let Some(pause) = &mut self.pause {
             pause.guard -= STEP;
