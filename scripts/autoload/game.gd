@@ -3714,10 +3714,9 @@ func save_state() -> Dictionary:
 	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
 	# В открытом для друзей мире встреча выключена. Уже спетое имя
 	# всё равно оставляем в файле хозяина на случай возврата в одиночную.
-	if not Net.is_online() or star_song.fallen:
-		var song := star_song.save_state()
-		if not song.is_empty():
-			d["star_echo"] = song
+	var song := star_song.save_state(light_blooms > 0)
+	if not song.is_empty():
+		d["star_echo"] = song
 	var prologue: Dictionary = knock.save_state()
 	if not prologue.is_empty():
 		d["knock"] = prologue

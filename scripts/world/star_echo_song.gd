@@ -41,8 +41,10 @@ static func voice(mask: int) -> int:
 	return 1 if mask == LightBud.RAINBOW else mask
 
 
-func save_state() -> Dictionary:
-	if not fallen and not awake and color == 0:
+## В старом файле цветение уже записано в light_blooms. Не добавляем в него
+## второй признак того же события. При перелёте местный счётчик остаётся дома.
+func save_state(bloomed_here: bool = false) -> Dictionary:
+	if not fallen and (not awake or bloomed_here) and color == 0:
 		return {}
 	return {"fallen": fallen, "awake": awake, "color": color, "beats": beats}
 
