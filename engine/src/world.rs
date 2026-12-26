@@ -9,6 +9,7 @@ mod aim;
 mod bag;
 mod building;
 mod cable;
+mod canvas;
 mod chronicle;
 mod clock;
 mod cow;
@@ -377,10 +378,18 @@ impl GameWorld {
         world
     }
 
-    /// Край, куда ещё не прилетали. Игра началась в мире с сидом `home`. Лучи сложатся на
-    /// следующем шаге, как в игре.
-    fn discover(home: i64, biome: Biome, player: Player) -> Self {
-        Self::start(World::visit(home, biome.seed(home), biome), player)
+    /// Край, куда ещё не прилетали. Холст и сид дома общие для всех краёв.
+    /// Лучи сложатся на следующем шаге, как в игре.
+    fn discover(&self, biome: Biome, player: Player) -> Self {
+        let seed = biome.seed(self.home);
+        let pack = self.rest.text("world_pack", "");
+        if pack.is_empty() {
+            return Self::start(World::visit(self.home, seed, biome), player);
+        }
+        let land = World::flat_at(self.home, seed, biome, Place::Surface);
+        let mut next = Self::start(land, player);
+        next.rest.set("world_pack", pack);
+        next
     }
 
     fn start(mut land: World, player: Player) -> Self {
@@ -401,12 +410,15 @@ impl GameWorld {
 
     /// Мастерская на обычном холсте. Котик начинает в лагере с тем же набором, что и в игре.
     pub fn new_workshop(seed: i64, biome: Biome, player: Player, number: usize) -> Self {
-        let mut world = Self::new(seed, biome, player);
-        world.title = format!("Мастерская {}", number.clamp(1, 3));
-        world.clock.pace = Pace::Workshop;
-        world.prepare_workshop();
-        world.give_kit();
-        world
+        Self::new(seed, biome, player).workshop(number)
+    }
+
+    fn workshop(mut self, number: usize) -> Self {
+        self.title = format!("Мастерская {}", number.clamp(1, 3));
+        self.clock.pace = Pace::Workshop;
+        self.prepare_workshop();
+        self.give_kit();
+        self
     }
 
     /// В мастерской все ячейки открыты независимо от навыков котика.
@@ -426,14 +438,17 @@ impl GameWorld {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
-        if !rest.text("world_pack", "").is_empty() {
-            return Err(Error::Pack);
-        }
+        let flat = canvas::profile(&rest)?.is_some();
         let biome = Biome::ALL.into_iter().find(|b| summary.biome == b.id());
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let land = World::visit_at(summary.home_seed, summary.seed, biome, refuge(&file)?);
+        let generator = if flat {
+            World::flat_at
+        } else {
+            World::visit_at
+        };
+        let land = generator(summary.home_seed, summary.seed, biome, refuge(&file)?);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
