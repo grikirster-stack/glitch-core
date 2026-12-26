@@ -33,7 +33,7 @@ pub(super) const DANGER: u32 = 0xf0306a;
 /// Высота строки ответа вместе с полями.
 const LINE_TALL: i32 = 13;
 /// Плашка чуть прозрачна.
-const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
+pub(super) const VEIL: [u8; 4] = [0x22, 0x1a, 0x20, 0xd1];
 /// Заряд импульса.
 const CHARGE: [u8; 4] = [0x7f, 0xe6, 0xd2, 0x8c];
 /// Полоска дня под часами.
@@ -153,7 +153,11 @@ impl Scene {
         let name = self.world.catalog.item_name(building.kind.item()?);
         let take = !building.permanent;
         if PHONE {
-            return take.then(|| vec![format!("Забрать: {name}")]);
+            let core = building.kind == Machine::RainbowCore;
+            let status = words::status(&self.world, building.cell).filter(|_| core);
+            let take = take.then(|| format!("Забрать: {name}"));
+            let lines: Vec<_> = status.into_iter().chain(take).collect();
+            return (!lines.is_empty()).then_some(lines);
         }
         let target = self.target().filter(|target| target.cell == building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
@@ -283,6 +287,7 @@ impl Scene {
         }
         self.draw_life(canvas);
         self.draw_day(canvas);
+        self.draw_countdown(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, PHONE);
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);

@@ -359,7 +359,7 @@ fn a_fresh_tap_anywhere_parries_the_star_and_nothing_else() {
     let tap = Press {
         at: (30, 200),
         main: true,
-        second: false,
+        ..Press::default()
     };
     let swing = |scene: &mut Scene, press: Press| {
         let mut hands = Hands {
