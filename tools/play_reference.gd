@@ -51,6 +51,7 @@ func _play_rooms(output: String, title: String) -> void:
 	for i in biomes.size():
 		_rng.seed = 7000 + i
 		seed(7000 + i)   # этим случаем игра подбрасывает выпавшие вещи
+		_threat._rng.seed = 7000 + i   # а этот уходит в файл комнаты: без него каждый запуск снимал бы новую ночь
 		var file := _build_room(SEEDS[i % SEEDS.size()], biomes[i], i % 2 == 1)
 		if not _open(file):
 			return

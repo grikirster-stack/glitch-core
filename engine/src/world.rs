@@ -55,7 +55,7 @@ use threat::Threat;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
-    body::cell_of,
+    body::{cell_of, overlap},
     brew::Book,
     catalog::{
         balance::{
@@ -741,11 +741,16 @@ impl GameWorld {
 
     /// Открыть двери, в которые бьёт луч, и закрыть остальные (`World.update_light_doors`).
     fn move_doors(&mut self) {
-        // Дверь не прихлопнет того, кто стоит в проёме.
+        // Дверь не прихлопнет того, кто стоит в проёме, будь то и тень.
         let busy = |cell| {
+            const GAP: Vec2 = Vec2 { x: 14.0, y: 14.0 };
+            const SHADE: Vec2 = Vec2 { x: 12.0, y: 16.0 };
             let Cell { x, y } = place(cell);
             let corner = Vec2::new(f64::from(x * 16 + 1), f64::from(y * 16 + 1));
-            self.hero.touches(corner, 14.0)
+            let body = |shade: &Phantom| (shade.position - SHADE * 0.5, SHADE);
+            let mut shades = self.phantoms.iter();
+            !self.hero.is_dead() && self.hero.touches(corner, GAP.x)
+                || shades.any(|shade| overlap(body(shade), (corner, GAP)))
         };
         let lit = self.beams.lit_doors();
         let changes = self.doors.update(lit, self.cells.tiles(), busy);

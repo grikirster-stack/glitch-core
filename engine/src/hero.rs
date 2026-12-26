@@ -13,7 +13,7 @@ pub use ledges::Footing;
 
 use ledges::{Catch, Climber};
 
-use crate::body::{cell_of, Space, Walker, TILE};
+use crate::body::{cell_of, overlap, Space, Walker, TILE};
 use crate::catalog::{balance::*, Tile};
 use crate::math::{move_toward, round, sqrt, Vec2};
 
@@ -300,8 +300,8 @@ impl Hero {
 
     /// Задевает ли тело квадрат со стороной side. corner — его левый верхний угол.
     pub fn touches(&self, corner: Vec2, side: f32) -> bool {
-        let Vec2 { x, y } = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
-        x < corner.x + side && corner.x < x + SIZE.x && y < corner.y + side && corner.y < y + SIZE.y
+        let body = self.position.offset(-SIZE.x() * 0.5, -SIZE.y() * 0.5);
+        overlap((body, SIZE), (corner, Vec2 { x: side, y: side }))
     }
 
     /// Один шаг игры длиной dt секунд. ground отвечает за постройки, лианы и уступы домов.
