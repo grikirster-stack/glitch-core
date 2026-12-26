@@ -1421,10 +1421,10 @@ func _hint_for(_pos: Vector2) -> String:
 		return _form_line(tr(TOUCH_BALL_CAT if UI.touch_on else HINT_BALL_CAT) % ceili(player.ball_t))
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
-		var ih: String = player.house.interior.hint_at(player.global_position)
+		var host: Dictionary = player.interact_target()
+		var ih: String = player.house.interior.hint_at(player.global_position, host.get("pos", Vector2.INF))
 		if ih != "":
 			return ih
-		var host: Dictionary = player.interact_target()
 		if not host.is_empty():
 			return tr(HINT_TALK) % Village.shown_name(int(host["npc"]))
 		return ""

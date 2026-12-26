@@ -8723,12 +8723,12 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 		_on_ladder = true
 	if not near_ladder or (on_ground and not up and not down):
 		_on_ladder = false
-	# Отпустил клавиши у самого люка — котик встаёт на пол этажа. Иначе он повисал на ступеньке
-	# в пикселе над люком или в пикселе под его краем: пола под ним нет, а с лесенки вбок не
-	# сойти — «застрял наверху». Ноги над люком — встаёт сразу; ноги в верхней половине люка —
-	# долезает до пола сам.
+	# Отпустил клавиши у самого пола — котик на него встаёт. Иначе он повисал на ступеньке в
+	# пикселе над полом или в пикселе под краем люка: пола под ним нет, а с лесенки вбок не
+	# сойти — «застрял наверху», а внизу — «не ходит». Ноги над полом — встаёт сразу; ноги в
+	# верхней половине люка — долезает до пола сам.
 	if _on_ladder and not up and not down:
-		if it.over_hatch(global_position, body):
+		if it.over_floor(global_position, body):
 			_on_ladder = false
 		elif it.in_hatch_top(global_position, body):
 			up = true

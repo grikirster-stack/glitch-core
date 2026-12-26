@@ -662,14 +662,14 @@ func ladder_at(gpos: Vector2, size: Vector2) -> bool:
 	return false
 
 
-## Ноги тела — над самым люком, не выше reach px над его верхом: отпустишь лесенку — встанешь
-## на пол этажа (люк держит, пока не лезешь сквозь него).
-func over_hatch(gpos: Vector2, size: Vector2, reach: float = 3.0) -> bool:
+## Ноги тела — над самым полом этажа, не выше reach px: отпустишь лесенку — встанешь на него. Пол
+## у лесенки — люк (держит, пока не лезешь сквозь него), а внизу — земля.
+func over_floor(gpos: Vector2, size: Vector2, reach: float = 3.0) -> bool:
 	var p: Vector2 = gpos - global_position
 	var bottom: float = p.y + size.y * 0.5
 	var rr: int = floori((bottom + reach) / C) + rows - 1
 	var row_top: float = float(rr - (rows - 1)) * C
-	return bottom <= row_top + 0.5 and cell(floori(p.x / C), rr) == Cell.HATCH
+	return bottom <= row_top + 0.5 and cell(floori(p.x / C), rr) in [Cell.HATCH, Cell.WALL]
 
 
 ## Ноги тела — в верхней половине люка: чуть ниже пола этажа. Отпустил клавиши — котик
@@ -783,14 +783,18 @@ func item_near(gpos: Vector2) -> Dictionary:
 	return best
 
 
-## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего).
-func hint_at(gpos: Vector2) -> String:
+## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего). host — где хозяин, до которого
+## достаёт E: он ближе вещи — E говорит с ним, и о вещи подсказка молчит. Раньше она звала
+## «вздремнуть на лежанке», а E заводила разговор.
+func hint_at(gpos: Vector2, host: Vector2 = Vector2.INF) -> String:
 	if door_first(gpos):
 		return Tr.s("[E] — выйти из домика")
 	# Стоишь прямо у лесенки — сначала про неё (вещь рядом подождёт).
 	if ladder_c >= 0 and absf(gpos.x - ladder_x()) < 6.0 and ladder_at(gpos, Vector2(12.0, 22.0)):
 		return Tr.s("W / S — лезть по лесенке")
 	var it: Dictionary = item_near(gpos)
+	if not it.is_empty() and host.distance_to(gpos) < item_pos(it).distance_to(gpos):
+		return ""
 	if not it.is_empty():
 		# Прилавок лавки: подсказка говорит, что сегодня продают и почём (CityShop); в редкую
 		# смену — что это редкость.
