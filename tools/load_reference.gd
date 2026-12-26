@@ -41,20 +41,33 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _run() -> void:
-	# Классы игры обращаются к автозагрузкам: в режиме --script они есть только сейчас.
+## Классы игры обращаются к автозагрузкам: в режиме --script они есть только сейчас.
+func _prepare() -> void:
 	_world = root.get_node("World")
 	_game = root.get_node("Game")
 	_save = load("res://scripts/core/save.gd")
 	_machines = load("res://scripts/machines/machine_base.gd")
 	_items = load("res://scripts/entities/item_entity.gd")
 	_world.blind = true
+	_game.bag_limit = true   # рюкзак конечен, как в игре
+	_enter()
+
+
+## Котик входит в мир. В игре у каждой загрузки он новый.
+func _enter() -> void:
+	if _hero != null:
+		_hero.free()
 	_hero = load("res://scripts/entities/player.gd").new()
 	root.add_child(_hero)
 	_hero.set_physics_process(false)
+	_hero.add_to_group("player")   # по этой группе вещи находят героя
 	_game.player = _hero
 	_game.local_player = _hero
 	_game.players = [_hero]
+
+
+func _run() -> void:
+	_prepare()
 	var files: Array = []
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	for i in biomes.size():
@@ -67,28 +80,40 @@ func _run() -> void:
 		files.append(FileAccess.get_file_as_bytes("res://tools/fixtures/saves/%s.sav" % tag))
 	var cases: Array = []
 	for file: PackedByteArray in files:
-		var data: Dictionary = _save.decode(file)
-		_save.title = data.get("title", "")
-		if not _save.apply(data):
-			printerr("Игра не открыла свой файл: ", _save.last_error)
-			quit(1)
+		if not _open(file):
 			return
 		var case := _describe(file)
 		case["life"] = _relive()
 		case["lit"] = _lit()
 		cases.append(case)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT.get_base_dir()))
-	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
-	if out == null:
-		printerr("Не удалось создать ", OUTPUT)
-		quit(1)
-		return
-	out.store_buffer(var_to_bytes({"worlds": cases, "fresh": _fresh()}))
-	var ok := out.get_error() == OK
-	out.close()
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])
-	quit(0 if ok else 1)
+	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh()})
+
+
+## Открыть файл, как это делает игра: навыки котик получает из профиля до загрузки.
+func _open(file: PackedByteArray) -> bool:
+	_enter()
+	# Кроме «Котячьей удачи»: вторую руду даёт случай, его проверяет тест ядра.
+	_hero.apply_skills(Skills.unpack(_rng.randi() & 0xFCFF))
+	var data: Dictionary = _save.decode(file)
+	_save.title = data.get("title", "")
+	if _save.apply(data):
+		return true
+	printerr("Игра не открыла свой файл: ", _save.last_error)
+	quit(1)
+	return false
+
+
+func _finish(path: String, data: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var out := FileAccess.open(path, FileAccess.WRITE)
+	if out == null:
+		printerr("Не удалось создать ", path)
+		quit(1)
+		return
+	out.store_buffer(var_to_bytes(data))
+	quit(0 if out.get_error() == OK else 1)
 
 
 ## Файлы миров, в которых ещё ничего не случилось: с ними сверяется новая игра.
@@ -276,8 +301,6 @@ func _build(kind: String, c: Vector2i) -> void:
 	m.turn_free = m.permanent and _rng.randf() < 0.5
 	m.placed_by = _rng.randi() if _rng.randf() < 0.3 else 0
 	m.raid_stopped = _rng.randf() < 0.1
-	if _rng.randf() < 0.2:
-		m._output = {_thing(): _rng.randi_range(1, 9)}
 	if m is Object and "slots" in m:
 		for i in _rng.randi_range(0, m.slots.size()):
 			m.slots[_rng.randi_range(0, m.slots.size() - 1)] = _stack()
@@ -304,9 +327,8 @@ func _tune(m: Node) -> void:
 			m.enabled = _rng.randf() < 0.9
 		"Ember":
 			m.color = 1 << _rng.randi_range(0, 2)
-			# Огонёк без угля солнце зажжёт только в следующем кадре, ядро — сразу.
-			m.coal = _rng.randi_range(1, 8)
-			m.burn_left = _rng.randf_range(0.0, 8.0)
+			m.coal = _rng.randi_range(0, 8)
+			m.burn_left = maxf(0.0, _rng.randf_range(-4.0, 8.0))
 		"Mirror":
 			m.half = _rng.randf() < 0.3
 		"ColorGlass":
@@ -368,11 +390,16 @@ func _stack() -> RefCounted:
 	return load("res://scripts/core/item_stack.gd").new(id, _rng.randi_range(1, 99), plant.seed_memory(id, _dna()))
 
 
-## Вещи лежат далеко друг от друга: соседние кучки игра при загрузке сливает.
 func _loot() -> void:
-	for i in 25:
-		var stack := _stack()
-		var at := Vector2(200.0 + i * 380.0 + _rng.randf_range(0.0, 90.0), _rng.randf_range(100.0, 2500.0))
+	var stack := _stack()
+	var at := Vector2.ZERO
+	for i in 40:
+		# Каждая третья — такая же и рядом: соседние кучки игра при загрузке сливает.
+		if i % 3 == 2:
+			at += Vector2(_rng.randf_range(-40.0, 40.0), _rng.randf_range(-40.0, 40.0))
+		else:
+			stack = _stack()
+			at = Vector2(_rng.randf_range(100.0, 10100.0), _rng.randf_range(100.0, 2500.0))
 		var e: Node2D = _items.drop(stack.id, stack.count, at, stack.dna)
 		e.vel = Vector2(_rng.randf_range(-90.0, 90.0), _rng.randf_range(-200.0, 200.0))
 		e.grounded = _rng.randf() < 0.6
@@ -396,7 +423,8 @@ func _pose() -> void:
 	_hero.vel = Vector2(_rng.randf_range(-200.0, 200.0), _rng.randf_range(-300.0, 500.0))
 	_hero.on_ground = _rng.randf() < 0.5
 	_hero.facing = [-1, 1][_rng.randi_range(0, 1)]
-	_hero.hp = _rng.randf_range(1.0, 100.0)
+	_hero.hp = _rng.randf_range(1.0, 145.0)
+	_hero.perks = _rng.randi() & 0xFF
 	_hero.invuln = _rng.randf_range(0.0, 0.6)
 	_hero._regen = _rng.randf_range(0.0, 6.0)
 	for i in _hero.inv.slots.size():
@@ -541,6 +569,7 @@ func _describe(file: PackedByteArray) -> Dictionary:
 		walls.append(_world.wall_top(x))
 	return {
 		"file": file,
+		"skills": Skills.pack(_hero.skills),
 		"tiles": _world.tiles.duplicate(),
 		"fluid": _world.fluid.duplicate(),
 		"lava": _world.lava.duplicate(),
@@ -553,7 +582,7 @@ func _describe(file: PackedByteArray) -> Dictionary:
 		"buildings": "\n".join(_world.machines.values().map(_building)),
 		"rays": _rays(),
 		"plants": "\n".join(range(_world.plants.size()).map(_plant)),
-		"loot": "\n".join(_save._item_nodes().map(_thing_line)),
+		"loot": _things(),
 		"hero": _hero_line(),
 	}
 
@@ -598,8 +627,6 @@ func _building(m: Node) -> String:
 	var out := PackedStringArray(["%s %s, %d, hp %s %s, %s %s" % [m.kind, _cell(m.cell), m.dir, _bits(m.hp), _bits(m.max_hp),
 			_bits(m.progress), _bits(m.work_time)], "%s %s %s %s by %d" % [m.permanent, m.turn_free, m.kept, m.raid_stopped,
 			m.placed_by]])
-	for id in m._output:
-		out.append("out %s" % _stack_line(id, m._output[id], 0))
 	if "slots" in m:
 		out.append("owner %d %s" % [m.owner_uid, m.stash])
 		for stack in m.slots:
@@ -704,6 +731,12 @@ func _plant(i: int) -> String:
 			_bits(p.born), p.dna, p.by, _game.flora_at(i), _cell(p.cow_blast_landing)]
 
 
+func _things() -> String:
+	var out: Array = _save._item_nodes().map(_thing_line)
+	out.sort()
+	return "\n".join(out)
+
+
 func _thing_line(e: Node2D) -> String:
 	var bag: Array = e.bag.map(func(s: Array) -> String: return _stack_line(s[0], s[1], s[2] if s.size() > 2 else 0))
 	return "%s, %s, %s, %s, %s %s %s, bag %d [%s], %s %d" % [_stack_line(e.item_id, e.count, e.dna), _point(e.global_position),
@@ -715,6 +748,10 @@ func _hero_line() -> String:
 	var slots: Array = _hero.inv.slots.map(func(s: RefCounted) -> String: return _stack_line(s.id, s.count, s.dna))
 	var seen: Array = _hero.inv.seen_items.keys()
 	seen.sort()
-	return "%s, %s, %s %d, hp %s, %s %s, slot %d of %d, [%s], seen %s" % [_point(_hero.global_position), _point(_hero.vel),
-			_hero.on_ground, _hero.facing, _bits(_hero.hp), _bits(_hero.invuln), _bits(_hero._regen), _hero.inv.selected,
-			_hero.inv.hotbar_size, "; ".join(slots), " ".join(seen.map(str))]
+	var gifts: Array = [Skills.run_k(_hero.skills), Perks.jump_k(_hero.perks), Perks.swim_k(_hero.perks), Perks.air_k(_hero.perks),
+			Perks.lava_k(_hero.perks), Skills.dig_k(_hero.skills), Perks.food_k(_hero.perks), Perks.magnet_k(_hero.perks),
+			_hero.max_hp(), Perks.fall_safe(_hero.perks, Balance.FALL_SAFE_TILES)]
+	return "%s, %s, %s %d, hp %s, %s %s, air %s, gifts %s, slot %d of %d %d, [%s], seen %s" % [_point(_hero.global_position),
+			_point(_hero.vel), _hero.on_ground, _hero.facing, _bits(_hero.hp), _bits(_hero.invuln), _bits(_hero._regen),
+			_bits(_hero.air), " ".join(gifts.map(_bits)), _hero.inv.selected, _hero.inv.hotbar_size, _hero.inv.open,
+			"; ".join(slots), " ".join(seen.map(str))]

@@ -10,14 +10,18 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     paws::{Event, Hands, Land, Paws},
+    skills::Skills,
     terrain::WIDTH,
-    world::{Denial, GameWorld, Taken, Work, STEP},
+    world::{Denial, GameWorld, Player, Taken, Work, STEP},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
 
-/// Ячеек в быстром ряду у игры на ПК.
-const HOTBAR: usize = 10;
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
 
 fn main() {
     let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/registry.bin");
@@ -31,7 +35,10 @@ fn main() {
     for (number, case) in cases.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
-        let mut world = GameWorld::open(save, HOTBAR).expect("мир открывается");
+        let mut world = GameWorld::open(save, PLAYER).expect("мир открывается");
+        world.drops.list.clear();
+        // Рюкзак в этой выгрузке открыт весь.
+        world.bag.set_open(Inventory::SIZE);
         pack(&mut world.bag, case.get("bag").unwrap());
         for (count, step) in case.list("steps").iter().enumerate() {
             let action = step.get("act").unwrap();
@@ -184,7 +191,7 @@ fn look(
     said: Vec<String>,
 ) -> Vec<(&'static str, Variant)> {
     let number = |n: i64| Variant::Int(n);
-    let drops = std::mem::take(&mut world.spilled).into_iter().map(|drop| {
+    let drops = world.drops.list.drain(..).map(|drop| {
         let Stack {
             item, count, dna, ..
         } = drop.stack;

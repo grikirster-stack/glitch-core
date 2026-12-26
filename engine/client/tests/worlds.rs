@@ -93,3 +93,40 @@ fn own_worlds_come_first_and_open_where_the_hero_stood() {
     assert_eq!(app.summary(), castle);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn look_skills_and_quick_row_come_from_the_profile() {
+    let dir = std::env::temp_dir().join(format!("mur-profile-{}", std::process::id()));
+    let saves = dir.join("app_userdata");
+    let folder = saves.join("Мур-Глитч");
+    fs::create_dir_all(&folder).unwrap();
+    let enter = |profile: &str| {
+        write(&folder, "profile.cfg", profile.as_bytes(), 1);
+        let mut app = App::open(&dir).unwrap().with_saves(saves.clone());
+        press(&mut app, Action::Atlas);
+        press(&mut app, Action::Enter);
+        app.advance(100);
+        let mut frame = vec![0; WIDTH * HEIGHT];
+        app.render(&mut frame);
+        (app.summary(), frame)
+    };
+    // Прямоугольник кадра: котик стоит посередине, быстрый ряд внизу.
+    let part = |frame: &[u32], (x, y): (usize, usize), (w, h): (usize, usize)| -> Vec<u32> {
+        let rows = frame.chunks(WIDTH).skip(y).take(h);
+        rows.flat_map(|row| row[x..x + w].to_vec()).collect()
+    };
+    let cat = |frame: &[u32]| part(frame, (300, 160), (40, 40));
+    let row = |frame: &[u32]| part(frame, (170, 310), (300, 50));
+
+    let (summary, usual) = enter("");
+    assert!(summary.contains(" hp=100 "), "{summary}");
+    // «Крепкий котик» третьего уровня.
+    let (summary, strong) = enter("[skills]\nlevels=48\n");
+    assert!(summary.contains(" hp=145 "), "{summary}");
+    assert!(cat(&strong) == cat(&usual) && row(&strong) == row(&usual));
+    let (_, dressed) = enter("[profile]\nlook=835\n");
+    assert!(cat(&dressed) != cat(&usual) && row(&dressed) == row(&usual));
+    let (_, wide) = enter("[access]\nhotbar=6\n");
+    assert!(cat(&wide) == cat(&usual) && row(&wide) != row(&usual));
+    fs::remove_dir_all(dir).unwrap();
+}

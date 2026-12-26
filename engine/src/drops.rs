@@ -96,6 +96,16 @@ impl Drops {
         });
     }
 
+    /// То же для начинки постройки. С `keeps` вещь ждёт хозяина без срока.
+    pub fn spill(&mut self, stack: Stack, at: Vec2, keeps: bool) {
+        self.toss(stack, at);
+        if keeps {
+            let last = self.list.len() - 1;
+            self.list[last].keeps = true;
+            self.limit_kept(last);
+        }
+    }
+
     /// Герой бросает вещь вперёд, дальше, чем она притягивается: другу, а не себе.
     pub fn throw(&mut self, hero: &Hero, stack: Stack) {
         let (forward, up) = DROP_THROW;

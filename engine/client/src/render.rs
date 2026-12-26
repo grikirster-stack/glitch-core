@@ -549,7 +549,13 @@ impl Canvas<'_> {
                 self.rect(x + 5, y - 7, 5, 5, 0xe94e67);
             }
             // Этих действий на экране нет.
-            Action::Reset | Action::Up | Action::Down | Action::Sprint | Action::Enter => {}
+            Action::Reset
+            | Action::Up
+            | Action::Down
+            | Action::Sprint
+            | Action::Use
+            | Action::Take
+            | Action::Enter => {}
         }
     }
 }
@@ -574,7 +580,8 @@ const HEAD: [&str; 17] = [
     "....###########....",
 ];
 
-const DIGITS: [u16; 10] = [
+/// Цифры 3 × 5 точек, бит на точку.
+pub(super) const DIGITS: [u16; 10] = [
     0b111_101_101_101_111,
     0b010_110_010_010_111,
     0b111_001_111_100_111,
