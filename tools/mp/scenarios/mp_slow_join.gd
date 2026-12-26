@@ -7,6 +7,9 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    сервер его дожидается и отдаёт снимок;
 ##  * сразу после снимка он замирает на SHORT_SEC (снимок разбирается, первые кадры) — и остаётся
 ##    в игре;
+##  * после заминок у обоих срок повтора потерянного пакета быстро становится обычным
+##    (Net.RETRY_CALM_MS). Раньше он оставался в десятки секунд: потерялся пакет — и вошедшего
+##    игрока отключало через полминуты (CI 26.12.2026);
 ##  * вход позади (Net.JOIN_GRACE_MS после снимка) — связь у обоих снова обычная: игрок замирает
 ##    на LATE_SEC, и сервер отключает его, как всегда (таймаут ENet 3–8 с; под нагрузкой ENet
 ##    ждёт и дольше — повтор пакета у него растёт с разбросом задержки, поэтому замер длинный).
@@ -38,6 +41,8 @@ const SETTLE_SEC: float = 10.0
 ## повтора не больше 2,6 с, это не позже 18,7 с. Терпеливая связь (Net.PATIENT_MIN_MS) ждала бы
 ## не меньше 20 с.
 const LOST_WAIT_SEC: float = 19.0
+## За сколько связь успокаивается после заминки: на свободном ПК — доли секунды, раннер CI бывает забит.
+const CALM_WAIT_SEC: float = 5.0
 const LINK_NOTE: String = "Связь с хостом прерывается…"
 
 
@@ -57,6 +62,7 @@ func run_host() -> void:
 	await barrier("frozen", -1, 90.0)
 	ok("клиент замирал при входе на %d с — сервер его дождался и отдал снимок" % int(FREEZE_SEC),
 			left.is_empty() and Net.peers.has(peer) and Game.net_world.synced.has(peer), "ушли: %s" % str(left))
+	await _calm(peer, "с клиентом")
 	ok("вход позади — связь с клиентом снова обычная", await wait_until(func() -> bool:
 		return not Net.is_joining(peer), Net.JOIN_GRACE_MS / 1000.0 + 5.0))
 	var pp: ENetPacketPeer = Net._peer.get_peer(peer) if Net._peer != null else null
@@ -102,6 +108,7 @@ func run_client(_i: int) -> void:
 	ok("заминка сразу после снимка связь не рвёт", Net.is_client())
 	ok("своя заминка после входа — в ленте тоже нет «%s»" % LINK_NOTE, _link_notes() == 0,
 			"строк: %d" % _link_notes())
+	await _calm(1, "с сервером")
 	await barrier("frozen")
 	ok("вход позади — связь с сервером снова обычная", await wait_until(func() -> bool:
 		return not Net.is_joining(1), Net.JOIN_GRACE_MS / 1000.0 + 5.0))
@@ -125,6 +132,17 @@ func run_client(_i: int) -> void:
 	print("  ЗАМЕР клиент заметил обрыв через %.1f с после заминки (терпеливая связь ждала бы от %.0f с)" % [
 			now() - t0, Net.PATIENT_MIN_MS / 1000.0])
 	finish()
+
+
+## Заминки позади: потерянный пакет снова повторят скоро, а не через десятки секунд.
+func _calm(id: int, who: String) -> void:
+	var pp: ENetPacketPeer = Net._peer.get_peer(id) if Net._peer != null else null
+	var from: int = Net.retry_ms(pp) if pp != null else -1
+	var t0: float = now()
+	ok("после заминок при входе связь %s снова быстрая: срок повтора до %d мс" % [who, Net.RETRY_CALM_MS],
+			pp != null and await wait_until(func() -> bool:
+		return Net.retry_ms(pp) <= Net.RETRY_CALM_MS, CALM_WAIT_SEC), "%d мс → %d мс за %.1f с" % [from,
+			Net.retry_ms(pp) if pp != null else -1, now() - t0])
 
 
 ## Сколько раз игрок видел в ленте предупреждение о связи.
