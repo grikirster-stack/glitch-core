@@ -507,9 +507,8 @@ impl Scene {
                 }
                 let click = match self.device {
                     Device::Touch => "Тап без осмотра",
-                    Device::Keys if self.window.steered => "Enter",
-                    Device::Keys => "Клик",
-                    Device::Gamepad => "A",
+                    Device::Keys if !self.window.steered => "Клик",
+                    _ => "Enter",
                 };
                 if matches!(line, Line::Free(_)) {
                     say(&format!("{click} - стопка сразу в рюкзаке"), GOOD);
