@@ -62,9 +62,9 @@ impl Player {
     }
 
     fn quick(&mut self, at: (i32, i32)) {
-        self.app.key(Action::Sprint, true);
+        self.app.key(Action::Shift, true);
         self.click(0, at);
-        self.app.key(Action::Sprint, false);
+        self.app.key(Action::Shift, false);
     }
 
     /// Держать E несколько шагов.

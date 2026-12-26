@@ -35,7 +35,7 @@ impl Page {
     }
 }
 
-pub(super) fn header(c: &mut Canvas<'_>, view: Option<&Preview>) {
+pub(super) fn header(c: &mut Canvas<'_>, view: Option<&Preview>, call: &str) {
     let active = view.is_some();
     c.panel(X, Y, W, H, if active { MINT } else { 0x735985 });
     c.panel(
@@ -56,7 +56,7 @@ pub(super) fn header(c: &mut Canvas<'_>, view: Option<&Preview>) {
         c.label(238, 16, 2, "ОТКРЫТО", IVORY);
         c.label(334, 16, 2, &view.survey.total().to_string(), GOLD);
     } else {
-        c.label(242, 16, 2, "КОСНИСЬ КАРТЫ", GOLD);
+        c.label(242, 16, 2, call, GOLD);
     }
 }
 

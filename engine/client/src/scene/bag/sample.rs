@@ -2,6 +2,7 @@
 //! тележки (scripts/ui/sample_panel.gd).
 use super::{
     draw::{CELL, DIM, EDGE, GOOD, HELD, PAPER, TEXT, TITLE, WARN},
+    steer::nearest,
     Area, Scene, SWIPE,
 };
 use crate::{
@@ -123,9 +124,10 @@ fn chosen(place: &Workplace) -> Item {
 
 impl Scene {
     fn sheet(&self) -> &'static Sheet {
-        match self.device {
-            Device::Touch => &THUMBS,
-            Device::Keys => &DESK,
+        if self.phone {
+            &THUMBS
+        } else {
+            &DESK
         }
     }
 
@@ -232,6 +234,38 @@ impl Scene {
         }
     }
 
+    /// Рамка на шаг: по рядам и столбцам, за край видимого список листается сам.
+    pub(super) fn steer_sample(&mut self, way: (i32, i32)) {
+        let (sheet, at) = (self.sheet(), self.cursor());
+        let Some(sample) = &mut self.sample else {
+            return;
+        };
+        let list: Vec<Area> = sample.seen(sheet).map(|(_, area)| area).collect();
+        let mut places = list.iter().chain([&sheet.close]);
+        let now = places.find(|area| area.holds(at));
+        let Some(&from) = now.filter(|_| self.window.steered) else {
+            if let Some(&first) = list.first() {
+                self.point_to(first);
+            }
+            return;
+        };
+        let near = |places: &[Area]| {
+            let places = places.iter().map(|&area| ((), area));
+            nearest(from, way, places).map(|(_, area)| area)
+        };
+        if let Some(next) = near(&list) {
+            self.point_to(next);
+            return;
+        }
+        let before = sample.first;
+        sample.scroll(sheet, way.1);
+        if sample.first == before {
+            if let Some(close) = near(&[sheet.close]) {
+                self.point_to(close);
+            }
+        }
+    }
+
     fn pick_sample(&mut self, item: Item) {
         let Some(sample) = &mut self.sample else {
             return;
@@ -246,16 +280,16 @@ impl Scene {
 
     pub(super) fn draw_sample(&self, canvas: &mut Canvas, sample: &Sample) {
         let (world, sheet) = (&self.world, self.sheet());
-        let (big, touch) = (sheet.big, self.device == Device::Touch);
+        let (big, phone) = (sheet.big, self.phone);
         let Area(x, y, wide, tall) = sheet.frame;
         canvas.rect(x, y, wide, tall, PAPER);
         canvas.border(x, y, wide, tall, EDGE);
         canvas.label(x + 8, y + 10, big, "Тележка - что возить", TITLE);
         let Area(left, top, side, deep) = sheet.close;
-        let hot = !touch && sheet.close.holds(self.cursor());
+        let hot = self.is_hot() && sheet.close.holds(self.cursor());
         canvas.rect(left, top, side, deep, if hot { 0x244257 } else { 0x1c2e3d });
         canvas.border(left, top, side, deep, EDGE);
-        canvas.centred(sheet.close, big, if touch { "Закрыть" } else { "×" }, TEXT);
+        canvas.centred(sheet.close, big, if phone { "Закрыть" } else { "×" }, TEXT);
         let Some(i) = world.building_at(sample.cell) else {
             return;
         };
@@ -290,9 +324,15 @@ impl Scene {
             };
             line(canvas, foot, &words, LINES.1, TEXT);
         }
-        if !touch {
-            let keys = "ЛКМ - выбрать. Колесо - листать. E - закрыть";
-            canvas.label(x + 8, y + tall - 13, 1, keys, DIM);
+        if hot && self.window.steered {
+            canvas.steered(sheet.close);
+        }
+        if !phone {
+            let words = match self.device {
+                Device::Gamepad => "Крестовина - листать. A - выбрать. B - закрыть".into(),
+                _ => (self.labels()).line("ЛКМ - выбрать. Колесо - листать. E - закрыть"),
+            };
+            canvas.label(x + 8, y + tall - 13, 1, &words, DIM);
         }
         let rows = sample.rows();
         if rows > sheet.rows {
@@ -310,7 +350,7 @@ impl Scene {
         let Area(x, y, wide, tall) = area;
         let big = self.sheet().big;
         let icon = SIZE * big;
-        let hot = self.device == Device::Keys && area.holds(self.cursor());
+        let hot = self.is_hot() && area.holds(self.cursor());
         let paper = blend(CELL, 0xffffff, if hot { 24 } else { 0 });
         canvas.rect(x, y, wide, tall, paper);
         let edge = if now {
@@ -339,5 +379,8 @@ impl Scene {
         let name: String = name.chars().take(fits).collect();
         let color = if now { GOOD } else { TEXT };
         canvas.label(left, y + (tall - 7 * size) / 2, size, &name, color);
+        if hot && self.window.steered {
+            canvas.steered(area);
+        }
     }
 }

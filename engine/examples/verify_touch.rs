@@ -1,5 +1,6 @@
-//! Куда попадёт палец: ответы TouchControls из tools/touch_reference.gd и прицел ядра. Миры те же,
-//! котик стоит там же, вокруг него те же клетки, постройки и враги.
+//! Куда попадёт палец и куда смотрит стик: ответы TouchControls и GamePad из
+//! tools/touch_reference.gd и прицел ядра. Миры те же, котик стоит там же, вокруг него те же клетки,
+//! постройки и враги.
 use mur_glitch_core::{
     catalog::{Item, Machine},
     inventory::Stack,
@@ -108,10 +109,10 @@ fn main() {
     let path = std::env::args_os().nth(1).expect("Укажите файл touch.bin");
     let data = std::fs::read(path).expect("Не удалось прочитать эталон");
     let mut input = Input(&data);
-    let [worlds, spots, taps] = [(); 3].map(|()| input.u16());
+    let [worlds, spots, taps, tilts] = [(); 4].map(|()| input.u16());
     let (shade, mut squad) = foes();
     let mut found = [0; 4];
-    let mut lost = 0;
+    let (mut sights, mut helped, mut lost) = (0, 0, 0);
     for _ in 0..worlds {
         let name = input.text();
         let biome = Biome::ALL.into_iter().find(|biome| biome.id() == name);
@@ -169,12 +170,32 @@ fn main() {
                     }
                 }
             }
+            for tilt in 0..tilts {
+                let (look, strikes) = (input.vector(), input.u8() == 1);
+                world.hero.facing = if input.u8() == 1 { 1 } else { -1 };
+                let (asked, at) = (input.vector(), world.aim_with_stick(look, strikes));
+                sights += 1;
+                helped += u32::from(at != world.aim_with_stick(look, false));
+                if asked != at {
+                    lost += 1;
+                    if lost <= 10 {
+                        eprintln!(
+                            "{name} {seed}, место {spot}, стик {tilt}: {look:?}, бьёт {strikes}\n  \
+                             Godot {asked:?}\n  Rust  {at:?}"
+                        );
+                    }
+                }
+            }
         }
         squad.append(&mut world.ninjas);
     }
     assert!(input.0.is_empty(), "в конце эталона остались данные");
     let [cells, foes, plants, missed] = found;
     println!("Палец попал: клеток {cells}, врагов {foes}, растений {plants}, мимо {missed}");
-    println!("Разошлось: {lost} из {}", found.iter().sum::<u32>());
+    println!("Стик наклонили {sights} раз, тень взяли в прицел {helped}");
+    println!(
+        "Разошлось: {lost} из {}",
+        found.iter().sum::<u32>() + sights
+    );
     assert_eq!(lost, 0);
 }

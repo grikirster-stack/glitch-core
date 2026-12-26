@@ -2,7 +2,7 @@
 //! из потока звука.
 use super::{
     audio::{Speaker, BLOCK},
-    App, Screen, HEIGHT, WIDTH,
+    App, Gamepad, Screen, HEIGHT, WIDTH,
 };
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -154,6 +154,31 @@ extern "system" fn Java_com_glitchcore_episode_Episode_pointer(
     SESSION.with_borrow_mut(|current| {
         if let Some(session) = current {
             session.app.pointer(id, x, y, down != 0);
+        }
+    });
+}
+
+/// Геймпад тронули: стики вбок и вниз, левый и правый курок, кнопки битами `Button`.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_gamepad(
+    _: Java,
+    _: Java,
+    left_x: f32,
+    left_y: f32,
+    right_x: f32,
+    right_y: f32,
+    left_trigger: f32,
+    right_trigger: f32,
+    buttons: i32,
+) {
+    SESSION.with_borrow_mut(|current| {
+        if let Some(session) = current {
+            session.app.gamepad(Gamepad {
+                left: [left_x, left_y],
+                right: [right_x, right_y],
+                triggers: [left_trigger, right_trigger],
+                buttons: buttons as u16,
+            });
         }
     });
 }

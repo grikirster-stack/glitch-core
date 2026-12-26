@@ -1,6 +1,7 @@
 //! Сверка чтения старых сохранений со свежей выгрузкой tools/save_reference.gd.
 use mur_glitch_core::{
     godot::{zstd, ConfigFile, Variant},
+    keymap::{Keymap, SHIFT},
     legacy_save::{Bundle, Error, LegacySave, Summary},
     profile::Profile,
 };
@@ -222,7 +223,21 @@ fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
         ("hero", Some(hero)),
         ("settings", loaded.then_some(settings)),
         ("progress", loaded.then_some(progress)),
+        ("keys", loaded.then(|| keys(&p.keys))),
     ]
+}
+
+/// Где каждое действие и что значит каждая буква, пробел и Shift. Немую клавишу Godot зовёт нулём.
+fn keys(keys: &Keymap) -> String {
+    let code = |key: u8| match key {
+        SHIFT => 4_194_325,
+        key => i64::from(key),
+    };
+    let actions = b"ADWS \x10EXQFGIJNKPT".map(|usual| code(keys.physical(usual)));
+    let pressed = (b'A'..=b'Z').chain([b' ', SHIFT]);
+    let pressed = pressed.map(|key| keys.logical(key).map_or(0, code));
+    let all: Vec<_> = actions.into_iter().chain(pressed).collect();
+    format!("Array[{}]", list(&all, i64::to_string))
 }
 
 /// То же представление, что в save_reference.gd. Вещественные числа — битами.

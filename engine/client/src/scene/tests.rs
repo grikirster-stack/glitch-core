@@ -1,5 +1,7 @@
 //! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
 //! рисунок, экран передышки и сон.
+mod gamepad;
+
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
 use mur_glitch_core::{
@@ -217,6 +219,22 @@ fn pulse_comes_from_the_key_unless_a_window_is_open() {
     assert_eq!(charge(&mut app), 1., "её нажали ещё в окне");
     app.key(Action::Place, false);
     assert!(!app.pressed(Action::Place) && !app.pressed(Action::Pulse));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn hints_name_the_keys_where_the_player_moved_them() {
+    let dir = std::env::temp_dir().join(format!("mur-moved-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    let moved = b"[access]\nkeys={\"use\": 82, \"take\": 69}\n";
+    app.profile = Profile::read(&ConfigFile::parse(moved).unwrap());
+    app.enter(None);
+    let scene = app.scene.as_mut().unwrap();
+    scene.say("Сундук. E - открыть, X - забрать");
+    let said = &scene.notes.notes().last().unwrap().text;
+    assert_eq!(said, "Сундук. R - открыть, E - забрать");
     std::fs::remove_dir_all(dir).unwrap();
 }
 

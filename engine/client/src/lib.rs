@@ -4,6 +4,8 @@
 mod android;
 mod atlas;
 pub mod audio;
+mod gamepad;
+mod keys;
 mod meter;
 mod pad;
 mod render;
@@ -14,6 +16,8 @@ mod worlds;
 
 use atlas::Page;
 use audio::{Speaker, Voice};
+use gamepad::Controller;
+pub use gamepad::{Button, Gamepad};
 use meter::Meter;
 use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
@@ -59,13 +63,15 @@ pub enum Action {
     Up,
     Down,
     Sprint,
+    /// Клавиша Shift в окне: переложить стопку. Бег при этом может быть и на другой клавише.
+    Shift,
     /// Клавиша E. В мире открывает двери, в эпизоде копает.
     Use,
     /// Клавиша X: забрать постройку.
     Take,
     /// Открыть рюкзак или закрыть его.
     Bag,
-    /// Клавиша Esc: закрыть окно.
+    /// Клавиша Esc: закрыть окно, а без окна — уйти к карте.
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
@@ -135,12 +141,18 @@ pub struct App {
     /// Рисуется один раз, при первом входе в мир.
     gallery: Option<Rc<Gallery>>,
     slot: PathBuf,
-    /// Размер кадра под этот экран и чем играют.
+    /// Размер кадра под этот экран.
     frame: Frame,
+    /// Чем играют на этом устройстве обычно и что трогали последним.
+    home: Device,
     device: Device,
     keys: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
-    /// Где последний раз видели мышь.
+    controller: Controller,
+    /// Держат ли левый и правый курок.
+    pulled: [bool; 2],
+    /// Где последний раз видели мышь и куда показывают сейчас: в окне её заменяет рамка.
+    cursor: (i32, i32),
     mouse: (i32, i32),
     /// Сколько ещё шагов держать щелчок левой и правой кнопкой.
     taps: [u8; 2],
@@ -164,6 +176,11 @@ impl App {
             Err(e) if e.kind() == io::ErrorKind::NotFound => World::start(),
             Err(e) => return Err(e),
         };
+        let home = if cfg!(target_os = "android") {
+            Device::Touch
+        } else {
+            Device::Keys
+        };
         Ok(Self {
             world,
             page: None,
@@ -183,13 +200,13 @@ impl App {
             gallery: None,
             slot,
             frame: STAGE,
-            device: if cfg!(target_os = "android") {
-                Device::Touch
-            } else {
-                Device::Keys
-            },
+            home,
+            device: home,
             keys: [false; ACTIONS],
             touches: BTreeMap::new(),
+            controller: Controller::default(),
+            pulled: [false; 2],
+            cursor: (0, 0),
             mouse: (0, 0),
             taps: [0; 2],
             jump: false,
@@ -208,8 +225,21 @@ impl App {
     }
 
     /// Играть на этом устройстве, а не на том, что обычно для этой системы.
-    pub fn with_device(self, device: Device) -> Self {
-        Self { device, ..self }
+    pub fn with_device(self, home: Device) -> Self {
+        let device = home;
+        Self {
+            home,
+            device,
+            ..self
+        }
+    }
+
+    /// Тронули другое устройство: подсказки и прицел — под него.
+    fn play_with(&mut self, device: Device) {
+        self.device = device;
+        if let Some(scene) = &mut self.scene {
+            scene.play_with(device);
+        }
     }
 
     /// Начать с атласа, с последнего мира игрока. Пока миров нет, игра начинается со шлюза.
@@ -224,7 +254,8 @@ impl App {
         let frame = screen.frame();
         if std::mem::replace(&mut self.frame, frame) != frame {
             if let Some(scene) = &mut self.scene {
-                scene.fit(frame, self.device);
+                scene.fit(frame, self.home);
+                scene.play_with(self.device);
             }
         }
         (frame.size.0 as usize, frame.size.1 as usize)
@@ -245,6 +276,11 @@ impl App {
             None => return false,
         }
         true
+    }
+
+    /// Играют ли геймпадом: курсор мыши тогда не нужен.
+    pub fn hides_mouse(&self) -> bool {
+        self.device == Device::Gamepad
     }
 
     /// Динамики для этой игры. Без них она молчит.
@@ -271,6 +307,9 @@ impl App {
     pub fn pause(&mut self) -> io::Result<()> {
         self.keys.fill(false);
         self.touches.clear();
+        self.controller = Controller::default();
+        self.pulled = [false; 2];
+        self.play_with(self.home);
         self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
@@ -323,12 +362,16 @@ impl App {
     }
 
     fn pressed(&self, action: Action) -> bool {
-        self.keys[action as usize] || self.touches.values().any(|a| *a == Touch::Button(action))
+        let touched = |touch: &Touch| *touch == Touch::Button(action);
+        self.keys[action as usize]
+            || self.touches.values().any(touched)
+            || self.controller.means(action)
     }
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
     fn change_screen(&mut self) {
         self.keys.fill(false);
+        self.controller.mute_all();
         for touch in self.touches.values_mut() {
             *touch = Touch::Blocked;
         }
@@ -340,7 +383,7 @@ impl App {
     /// Открывает мир со страницы атласа. В новом крае герой встаёт у этой клетки карты, а без
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
-        let player = worlds::player(&self.profile, self.device);
+        let player = worlds::player(&self.profile, self.home);
         let (mut world, cell, from) = match &self.page {
             Some(Page::New(map, _)) => {
                 let mut world = GameWorld::new(map.seed, map.biome, player);
@@ -369,10 +412,12 @@ impl App {
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);
+        scene.keys = self.profile.keys;
         let seen = worlds::colors_seen(&self.worlds, &self.profile);
         scene.discovery = Discovery::new(seen | self.pending_colors.unwrap_or(0));
         scene.color_marks = self.profile.color_marks;
-        scene.fit(self.frame, self.device);
+        scene.fit(self.frame, self.home);
+        scene.play_with(self.device);
         self.scene = Some(Box::new(scene));
         self.change_screen();
     }
@@ -423,7 +468,7 @@ impl App {
         }
         self.change_screen();
         self.find_worlds();
-        let player = worlds::player(&self.profile, self.device);
+        let player = worlds::player(&self.profile, self.home);
         let received = worlds::receive(&self.worlds, file, name, player);
         self.refusal = received.as_ref().err().copied();
         if let Ok(path) = received {
@@ -453,11 +498,7 @@ impl App {
     }
 
     fn own_page(&self, number: usize) -> Page {
-        Page::own(
-            &self.own,
-            number,
-            worlds::player(&self.profile, self.device),
-        )
+        Page::own(&self.own, number, worlds::player(&self.profile, self.home))
     }
 
     /// Стрелки листают края этого сида или миры игрока, «Сид» — сиды, а за последним свои миры.
@@ -489,10 +530,10 @@ impl App {
 
     fn trigger(&mut self, action: Action) {
         if let Some(scene) = &mut self.scene {
-            if action == Action::Atlas {
-                self.leave();
-            } else {
-                scene.choose(action);
+            match action {
+                Action::Atlas => self.leave(),
+                Action::Close if !scene.has_window() => self.leave(),
+                _ => scene.choose(action),
             }
             return;
         }
@@ -548,6 +589,7 @@ impl App {
             | Action::Up
             | Action::Down
             | Action::Sprint
+            | Action::Shift
             | Action::Take
             | Action::Bag
             | Action::Close
@@ -557,7 +599,15 @@ impl App {
         }
     }
 
+    /// Обычная клавиша вместо нажатой: игрок мог их переставить. `None` — она теперь молчит.
+    pub fn logical(&self, pressed: u8) -> Option<u8> {
+        self.profile.keys.logical(pressed)
+    }
+
     pub fn key(&mut self, action: Action, down: bool) {
+        if down {
+            self.play_with(self.home);
+        }
         // В мире ставит правая кнопка мыши, а клавиша Q даёт импульс. В окне она бросает вещь.
         let world = self.scene.as_ref().is_some_and(|scene| !scene.has_window());
         let pulse = self.keys[Action::Pulse as usize] || down && world;
@@ -566,18 +616,142 @@ impl App {
             action => action,
         };
         let held = &mut self.keys[action as usize];
-        if std::mem::replace(held, down) != down && down {
+        if std::mem::replace(held, down) != down && down && !self.drive_window(action) {
             self.trigger(action);
         }
     }
 
-    /// Мышь прошла над кадром. Нажатий здесь нет.
+    /// Окно без мыши: стрелки ведут рамку, Enter нажимает, с Shift — перекладывает стопку.
+    /// `false` — у окна для этой клавиши дела нет.
+    fn drive_window(&mut self, action: Action) -> bool {
+        let Some(scene) = self.scene.as_mut().filter(|scene| scene.has_window()) else {
+            return false;
+        };
+        let way = match action {
+            Action::Left => (-1, 0),
+            Action::Right => (1, 0),
+            Action::Up => (0, -1),
+            Action::Down => (0, 1),
+            Action::Enter => {
+                scene.press_steered(false, self.keys[Action::Shift as usize]);
+                self.mouse = scene.pointed_at();
+                return true;
+            }
+            _ => return false,
+        };
+        self.mouse = scene.steer(way);
+        true
+    }
+
+    /// Мышь прошла над кадром. Нажатий здесь нет. Дрожь мыши на столе рамку окна и геймпад не
+    /// перебивает.
     pub fn hover(&mut self, x: i32, y: i32) {
-        self.mouse = (x, y);
+        const SHAKE: i32 = 3;
+        let away = (x - self.cursor.0).abs().max((y - self.cursor.1).abs());
+        let steered = self.scene.as_ref().is_some_and(|scene| scene.is_steered());
+        if away > SHAKE || self.device == self.home && !steered {
+            self.take_mouse((x, y));
+        }
+    }
+
+    /// Мышь сдвинули или нажали.
+    fn take_mouse(&mut self, at: (i32, i32)) {
+        (self.cursor, self.mouse) = (at, at);
+        self.play_with(self.home);
+        if let Some(scene) = &mut self.scene {
+            scene.drop_steering();
+        }
+    }
+
+    /// Что на геймпаде в этом кадре. Чем играют, видно по тому, что трогали последним.
+    pub fn gamepad(&mut self, now: Gamepad) {
+        let pressed = self.controller.turn(now);
+        if self.controller.is_used() {
+            self.play_with(Device::Gamepad);
+        }
+        for side in [0, 1] {
+            let pulls = self.controller.pulls(side);
+            if std::mem::replace(&mut self.pulled[side], pulls) != pulls {
+                self.pull(side, pulls);
+            }
+        }
+        // В окне и в атласе левый стик ведёт так же, как крестовина.
+        let leaned = self.controller.leaned();
+        let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
+        let leaned = leaned.filter(|_| menu);
+        for button in pressed.into_iter().chain(leaned) {
+            self.push(button);
+        }
+    }
+
+    /// Курки — это кнопки мыши: правый копает и бьёт, левый ставит, а вещь с делом для E пускает
+    /// в дело.
+    fn pull(&mut self, side: usize, down: bool) {
+        let id = if side == 0 { SECOND } else { 0 };
+        if !down {
+            self.touches.remove(&id);
+            return;
+        }
+        let Some(scene) = self.scene.as_mut().filter(|scene| !scene.has_window()) else {
+            return;
+        };
+        let touch = if id != SECOND || !scene.use_aimed() {
+            self.taps[1 - side] = TAP;
+            Touch::Field
+        } else if scene.is_holding() {
+            Touch::Hold
+        } else {
+            Touch::Blocked
+        };
+        self.touches.insert(id, touch);
+    }
+
+    /// Нажали кнопку геймпада. Котика водят те, что держат: их спросит [`App::pressed`].
+    fn push(&mut self, button: Button) {
+        let Some(scene) = &mut self.scene else {
+            let action = match button {
+                Button::A if self.page.is_some() => Action::Enter,
+                Button::A => Action::Jump,
+                Button::X => Action::Use,
+                Button::Y => Action::Place,
+                Button::B if self.page.is_none() => Action::Place,
+                Button::B | Button::Start | Button::Back => Action::Atlas,
+                Button::Left | Button::LeftShoulder => Action::Left,
+                Button::Right | Button::RightShoulder => Action::Right,
+                _ => return,
+            };
+            self.trigger(action);
+            return;
+        };
+        if !scene.has_window() {
+            match button {
+                Button::Y => scene.choose(Action::Bag),
+                Button::Start => return self.trigger(Action::Atlas),
+                Button::LeftShoulder => scene.scroll(-1),
+                Button::RightShoulder => scene.scroll(1),
+                _ => return,
+            }
+        } else if let Some(way) = button.way() {
+            self.mouse = scene.steer(way);
+        } else {
+            match button {
+                Button::A => scene.press_steered(false, false),
+                Button::X if scene.is_on_cell() => scene.press_steered(true, false),
+                Button::Y if scene.is_on_cell() => scene.press_steered(false, true),
+                Button::LeftShoulder => scene.turn_section(-1),
+                Button::RightShoulder => scene.turn_section(1),
+                Button::B | Button::X | Button::Y | Button::Start => scene.close_window(),
+                _ => return,
+            }
+            self.mouse = scene.pointed_at();
+        }
+        // Нажатие досталось окну: до отпускания котик его не слышит.
+        self.controller.mute(button);
     }
 
     /// Колесо мыши перебирает быстрый ряд.
     pub fn scroll(&mut self, steps: i32) {
+        self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
             scene.scroll(steps);
         }
@@ -593,6 +767,9 @@ impl App {
     /// Мышь или палец `id` в точке кадра. `down` — ещё держат.
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
         let at = (x, y);
+        if down {
+            self.take_mouse(at);
+        }
         if !down {
             let touch = self.touches.remove(&id);
             if let Some(scene) = &mut self.scene {
@@ -616,11 +793,10 @@ impl App {
         // Окно забирает все нажатия, миру они не достаются. Палец, который до него держал
         // кнопку, в окне ничего не нажмёт.
         if scene.has_window() {
-            self.mouse = at;
             if touch == Some(Touch::Window) {
                 scene.slide_window(at);
             } else if in_view && touch != Some(Touch::World) {
-                let quick = self.keys[Action::Sprint as usize];
+                let quick = self.keys[Action::Shift as usize];
                 scene.press_window(at, id == SECOND, quick);
                 self.touches.insert(id, Touch::Window);
             }
@@ -629,7 +805,6 @@ impl App {
         match touch {
             Some(Touch::World) => scene.move_finger(id, at),
             // Мышь, которая начала с мира, ведёт прицел и над быстрым рядом.
-            Some(Touch::Field) => self.mouse = at,
             Some(_) => (),
             None if !in_view => {
                 self.touches.insert(id, Touch::Blocked);
@@ -656,7 +831,6 @@ impl App {
             }
             None => {
                 self.touches.insert(id, Touch::Field);
-                self.mouse = at;
                 self.taps[usize::from(id == SECOND)] = TAP;
             }
         }
@@ -684,7 +858,7 @@ impl App {
             .iter()
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
-                Action::File => self.device == Device::Touch && self.page.is_some(),
+                Action::File => self.home == Device::Touch && self.page.is_some(),
                 _ => self.page.is_none(),
             })
             .find(|(_, bx, by)| in_view && (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26)
@@ -733,6 +907,8 @@ impl App {
             main: field(true) || self.taps[0] > 0,
             second: field(false) || self.taps[1] > 0,
             hold: self.touches.values().any(|&touch| touch == Touch::Hold),
+            lean: self.controller.left(),
+            gaze: self.controller.right(),
         }
     }
 
@@ -748,6 +924,7 @@ impl App {
                 self.remainder -= 1000;
                 scene.step(|action| self.pressed(action), self.press());
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
+                self.controller.step();
             }
             scene.settle();
             self.voice
@@ -795,8 +972,8 @@ impl App {
         }
         let mut stage = canvas.part(self.frame.stage(), STAGE.size);
         if let Some(page) = &self.page {
-            let touch = self.device == Device::Touch;
-            atlas::draw(&mut stage, page, self.own.len(), self.refusal, touch);
+            let hands = (self.home == Device::Touch, self.hides_mouse());
+            atlas::draw(&mut stage, page, self.own.len(), self.refusal, hands);
             return;
         }
         let message = self

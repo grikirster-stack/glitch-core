@@ -8,6 +8,7 @@ use crate::{
     brew::Book,
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
+    keymap::Keymap,
     terrain::Biome,
 };
 use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
@@ -45,6 +46,8 @@ pub struct Profile {
     pub wheel_zoom: bool,
     pub color_marks: bool,
     pub playtest: bool,
+    /// Свои клавиши.
+    pub keys: Keymap,
     /// Код языка. Пусто — не выбирали.
     pub language: String,
     /// Ноль — зум не меняли.
@@ -124,6 +127,7 @@ impl Profile {
             wheel_zoom: flag("access", "wheel_zoom", false),
             color_marks: flag("access", "color_marks", false),
             playtest: flag("access", "playtest", false),
+            keys: Keymap::read(config.get("access", "keys")),
             language: text("ui", "language")
                 .unwrap_or("")
                 .chars()
