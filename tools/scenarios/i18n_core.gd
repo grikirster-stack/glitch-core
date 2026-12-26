@@ -28,7 +28,7 @@ func run() -> void:
 			" | ".join(bad.slice(0, 6)))
 	ok("строка цели и этапы: «%s»" % _first(en, "goal"), _first(en, "goal") == "GOAL 1/6: PLACE A BURNER"
 			and _all(en, "stage") == PackedStringArray(["PLACE A BURNER", "MINE ORE", "SURVIVE THE NIGHT", "LIGHT THE ARCS",
-				"LAUNCH THE CORE", "HOLD THE SIGNAL"]), " | ".join(_all(en, "stage")))
+				"SEND A SIGNAL", "HOLD THE SIGNAL"]), " | ".join(_all(en, "stage")))
 	var arcs: PackedStringArray = _all(en, "arc")
 	ok("ядро по E: «%s»" % (arcs[0] if not arcs.is_empty() else ""), arcs.size() == 6
 			and arcs[0] == "Arcs: 0 of 6. Next — red: place a burner nearby, load coal and aim the beam at the core. A lit arc never goes out."

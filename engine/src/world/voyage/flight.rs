@@ -45,12 +45,13 @@ pub enum Hitch {
 
 /// Что летит вместе с котиком: счётчики и цели всей игры, а не края (`Voyage._keep_global`). Часы,
 /// сигнал и то, где уже были, едут своими полями.
-const LUGGAGE: [&str; 19] = [
+const LUGGAGE: [&str; 20] = [
     "fish_run",
     "handmade",
     "blueprints",
     "objective_stage",
     "star_echo",
+    "signal_heard",
     "stats_mined",
     "stats_ore",
     "nights_survived",

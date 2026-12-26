@@ -1057,10 +1057,6 @@ msgid "ЗАЖГИ ДУГИ"
 msgstr "LIGHT THE ARCS"
 
 #: scripts/autoload/game.gd
-msgid "ЗАПУСТИ ЯДРО"
-msgstr "LAUNCH THE CORE"
-
-#: scripts/autoload/game.gd
 msgid "За день: %s."
 msgstr "Today: %s."
 
@@ -1202,6 +1198,10 @@ msgstr "SURVIVE THE NIGHT"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "PLACE A BURNER"
+
+#: scripts/autoload/game.gd
+msgid "ПОШЛИ СИГНАЛ"
+msgstr "SEND A SIGNAL"
 
 #: scripts/autoload/game.gd
 #: scripts/world/arc_goal.gd
@@ -17779,14 +17779,6 @@ msgid "[E] — закрыть дверь"
 msgstr "[E] — close the door"
 
 #: scripts/ui/hud.gd
-msgid "[E] — запустить ядро"
-msgstr "[E] — launch the core"
-
-#: scripts/ui/hud.gd
-msgid "[E] — запустить ядро (удерживать 3 с)"
-msgstr "[E] — launch the core (hold 3 s)"
-
-#: scripts/ui/hud.gd
 msgid "[E] — линзу"
 msgstr "[E] — lens"
 
@@ -17853,6 +17845,14 @@ msgstr "[E] — port: catcopter ticket %d/%d"
 #: scripts/ui/hud.gd
 msgid "[E] — порт: куда летит котолёт"
 msgstr "[E] — port: where the catcopter flies"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал"
+msgstr "[E] — send a signal"
+
+#: scripts/ui/hud.gd
+msgid "[E] — послать сигнал (удерживать 3 с)"
+msgstr "[E] — send a signal (hold 3 s)"
 
 #: scripts/ui/hud.gd
 msgid "[E] — поспать на лежанке"
@@ -18259,10 +18259,6 @@ msgstr "Close the room: panels and a door"
 #: scripts/ui/hud.gd
 msgid "Замок горит — замри!"
 msgstr "The lock is lit — freeze!"
-
-#: scripts/ui/hud.gd
-msgid "Запусти ядро"
-msgstr "Launch the core"
 
 #: scripts/ui/hud.gd
 msgid "Зелье кончилось — всплывай из лавы"
@@ -18681,6 +18677,11 @@ msgstr "Fix the section: wait a day"
 #: scripts/ui/hud.gd
 msgid "Почини: камень или хлам на устройство"
 msgstr "Fix: stone or scrap on the device"
+
+#: scripts/ui/hud.gd
+#: scripts/world/roll_call.gd
+msgid "Пошли сигнал"
+msgstr "Send a signal"
 
 #: scripts/ui/hud.gd
 msgid "Прижмись к стене и держи прыжок — вылезешь"
@@ -28035,6 +28036,25 @@ msgstr "All of the First Seven are here! The kitten only repeats so far. Teach i
 #: scripts/world/roll_call.gd
 msgid "Вся Первая семёрка на связи! А котёнок пока только повторяет: он ещё учится."
 msgstr "All of the First Seven are here! But the kitten only repeats so far: it's still learning."
+
+#. семь голосов — семь имён, которые игрок дал местам за озером; кто запоёт, не говорим: это сюрприз
+#: scripts/world/roll_call.gd
+msgid "Голосов теперь 7 из 7. Держи E у Радужного ядра — и слушай!"
+msgstr "You have 7 of 7 voices. Hold E at the Rainbow Core — and listen!"
+
+#. {n} — сколько котиков Первой семёрки отзовётся впервые, от 2 до 7
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — новых голосов будет {n}!"
+msgstr "Hold E at the Rainbow Core — {n} new voices will answer!"
+
+#. {name} — позывной котика Первой семёрки, слово со звоночка: «Искра»
+#: scripts/world/roll_call.gd
+msgid "Держи E у Радужного ядра — отзовётся «{name}»!"
+msgstr "Hold E at the Rainbow Core — “{name}” will answer!"
+
+#: scripts/world/roll_call.gd
+msgid "Кто отзовётся?"
+msgstr "Who will answer?"
 
 #. облачко: семёрка здоровается с восьмым; {who} — имя котика игрока, несколько имён через запятую или «это ты»
 #: scripts/world/roll_call.gd

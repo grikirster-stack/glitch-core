@@ -46,7 +46,7 @@ func _run() -> void:
 	_biomes = load("res://scripts/world/biomes.gd")
 	_village = load("res://scripts/world/village.gd")
 	_replace("res://scripts/world/farm_goal.gd", {"hire": "(_p) -> Dictionary:\n\treturn {}",
-			"early": "(_p) -> Dictionary:\n\treturn {}", "first": "(_p) -> Dictionary:\n\treturn {}",
+			"early": "(_p, _bound: bool = false) -> Dictionary:\n\treturn {}", "first": "(_p) -> Dictionary:\n\treturn {}",
 			"beside": "(_p, _what: String, _done: int) -> Dictionary:\n\treturn {}",
 			"card": "(_p, _only: String = \"\", _hired: bool = false) -> Dictionary:\n\treturn {}"})
 	_replace("res://scripts/world/volcano.gd", {"card": "() -> Dictionary:\n\treturn {}"})
