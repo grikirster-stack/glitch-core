@@ -29,6 +29,31 @@ pub(super) fn terrace() -> Scene {
 }
 
 #[test]
+fn strong_beam_announces_its_color_only_once_and_outside_the_workshop() {
+    let mut scene = terrace();
+    let cell = Cell { x: 102, y: 13 };
+    scene.world.build(Machine::Burner, cell).unwrap();
+    let i = scene.world.building_at(cell).unwrap();
+    assert_eq!(scene.world.feed(i, Stack::new(Item::COAL, 9)), 9);
+    scene.world.clock.pace = Pace::Workshop;
+    live(&mut scene, 0.6);
+    assert_eq!(scene.discovery.seen, 0);
+    scene.world.clock.pace = Pace::Game;
+    live(&mut scene, 0.6);
+    assert_eq!(scene.discovery.seen, 1 << 1);
+    live(&mut scene, 4.1);
+    assert_eq!(scene.discovery.left, 0.);
+    assert_eq!(
+        scene
+            .cues
+            .iter()
+            .filter(|c| c.sound == Sound::Power && c.at.is_none() && c.volume == -6.)
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn dig_frame_and_denied_cross_follow_different_cells() {
     let mut scene = terrace();
     for x in [102, 104] {
