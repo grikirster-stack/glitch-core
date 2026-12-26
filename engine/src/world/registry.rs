@@ -82,6 +82,9 @@ impl GameWorld {
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
             self.bag.spend_held();
+            if kind == Kind::Pylon {
+                self.raise_pylon(cell);
+            }
         }
         Ok(())
     }
@@ -109,7 +112,7 @@ impl GameWorld {
         let tall = |height| (0..height).all(|up| self.is_free(at, (0, -up)));
         let rooted = matches!(tile(1), Tile::GRASS | Tile::DIRT | Tile::MOSS);
         let fits = match kind {
-            Kind::Goal => tall(3),
+            Kind::Goal | Kind::Pylon => tall(3),
             Kind::Scoreboard => tall(4),
             Kind::Hoop => tall(4) && self.ring_fits(at, 1),
             // Цветок вырастет выше клетки.
@@ -306,6 +309,9 @@ impl GameWorld {
         if let Some(light) = building.work.take_light() {
             self.lights.remove(light);
         }
+        if kind == Kind::Pylon {
+            self.drop_ropes(cell);
+        }
         // Высыпанное ждёт хозяина, но не уголь огонька и не топливо снятой горелки.
         let keeps = match building.work {
             Work::Ember(_) => false,
@@ -329,8 +335,8 @@ fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
     center((x, y)).offset(right, down)
 }
 
-/// Жители, канатка, черви, взрывы и праздники придут со своими системами. До тех пор их
-/// постройки не ставят и не трогают: иначе пропало бы то, что в них лежит.
+/// Жители, черви, взрывы и праздники придут со своими системами. До тех пор их постройки
+/// не ставят и не трогают: иначе пропало бы то, что в них лежит.
 pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
@@ -346,7 +352,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Mail
             | Kind::OrderBox
             | Kind::Pail
-            | Kind::Pylon
             | Kind::RainbowCore
             | Kind::RequestBox
             | Kind::Rod

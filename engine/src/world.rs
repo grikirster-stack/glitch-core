@@ -7,6 +7,7 @@
 
 mod bag;
 mod building;
+mod cable;
 mod chronicle;
 mod clock;
 mod cow;
@@ -16,6 +17,7 @@ mod farm;
 mod garden;
 mod ground;
 mod kitchen;
+mod lift;
 mod phantom;
 mod plant;
 mod plight;
@@ -28,6 +30,7 @@ mod touch;
 
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
+pub use cable::{station, Cabin, Cableway, Snag};
 pub use clock::{Clock, Pace, STEP};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
@@ -38,6 +41,7 @@ pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
 };
+pub use lift::Lift;
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
@@ -200,6 +204,10 @@ pub struct GameWorld {
     pub vista: bool,
     /// Уступы домов, по которым лазает котик.
     ledges: Vec<Ledges>,
+    /// Канаты и гондолы.
+    pub cable: Cableway,
+    /// Что на последнем шаге вышло с канаткой.
+    pub lift: Option<Lift>,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Что постройки сделали сами на последнем шаге.
@@ -343,6 +351,7 @@ impl GameWorld {
         world.title = summary.title;
         world.ores = ores;
         world.restore_land(&file);
+        world.cable = Cableway::read(file.get("cable").unwrap_or(&Variant::Nil));
         world.refit(&file);
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
@@ -463,6 +472,8 @@ impl GameWorld {
             catalog,
             home: land.seed,
             ledges: Ledges::of(&land),
+            cable: Cableway::of(&land),
+            lift: None,
             land,
             cells,
             buildings,
@@ -524,21 +535,24 @@ impl GameWorld {
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
     }
 
-    /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему, ходят
-    /// тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
+    /// Шаг игры вместе с игроком: едут гондолы, котик идёт и работает лапами, вещи падают и летят
+    /// к нему, ходят тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё
+    /// остальное.
     pub fn play(&mut self, input: Input) {
         (self.denied, self.taken, self.tended) = (None, None, None);
-        (self.reply, self.plight) = (None, None);
+        (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
+        self.run_cabins();
         self.walk(input);
+        let (x, y) = cell_of(input.hands.at);
         if self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else {
+        } else if !self.ride(Cell { x, y }, input.touch) {
             self.use_paws(input);
         }
         let fresh = self.drops.list.split_off(lying);
@@ -603,6 +617,10 @@ impl GameWorld {
                 }
                 Event::Foreign { cell: (x, y), item } => {
                     let cell = Cell { x, y };
+                    if item == Item::GONDOLA {
+                        self.hang_held(cell);
+                        return Ok(());
+                    }
                     return if PlantKind::from_seed(item).is_some() {
                         self.sow_held(cell)
                     } else {
@@ -618,12 +636,16 @@ impl GameWorld {
     /// Забрать постройку в точке `at`, если лапа до неё достаёт.
     fn take_from(&mut self, at: Vec2) {
         let (x, y) = cell_of(at);
-        let near = at.distance_to(self.hero.position) <= REACH;
-        if let Some(i) = self.building_at(Cell { x, y }).filter(|_| near) {
-            match self.pick_up(i) {
-                Ok(taken) => self.taken = Some(taken),
-                Err(denial) => self.denied = Some(denial),
-            }
+        if at.distance_to(self.hero.position) > REACH {
+            return;
+        }
+        let Some(i) = self.building_at(Cell { x, y }) else {
+            self.taken = self.take_cabin(Cell { x, y });
+            return;
+        };
+        match self.pick_up(i) {
+            Ok(taken) => self.taken = Some(taken),
+            Err(denial) => self.denied = Some(denial),
         }
     }
 

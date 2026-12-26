@@ -4,7 +4,7 @@
 use crate::terrain::wave;
 use core::{
     f64::consts::FRAC_PI_2,
-    ops::{Add, Mul, Sub},
+    ops::{Add, Div, Mul, Sub},
 };
 
 /// Вектор Godot. Составляющие — f32, а выражения с ними GDScript считает в f64
@@ -129,6 +129,18 @@ impl Mul<f64> for Vec2 {
         Self {
             x: self.x * by as f32,
             y: self.y * by as f32,
+        }
+    }
+}
+
+/// Vector2 / float — тоже в f32.
+impl Div<f64> for Vec2 {
+    type Output = Self;
+
+    fn div(self, by: f64) -> Self {
+        Self {
+            x: self.x / by as f32,
+            y: self.y / by as f32,
         }
     }
 }

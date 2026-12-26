@@ -16,8 +16,10 @@ pub(super) struct Climb {
     is_on_ledge: bool,
     lands: u8,
     drops: u8,
-    /// Стрелку вверх нажали, чтобы спрыгнуть с лианы, и ещё не отпустили.
+    /// Стрелку вверх нажали, чтобы спрыгнуть с лианы или из гондолы, и ещё не отпустили.
     leaps: bool,
+    /// Стрелку вверх держали на прошлом шаге.
+    held: bool,
 }
 
 impl Climb {
@@ -34,10 +36,13 @@ impl Climb {
     }
 
     /// Стрелка вверх на телефоне одна: она и прыгает, и лезет. На лиане вместе с «вбок» она
-    /// спрыгивает, а пока её не отпустят — за лиану не хватается.
+    /// спрыгивает, а пока её не отпустят — за лиану не хватается. Из гондолы выбрасывает новое
+    /// нажатие, а не то, с которым котик в неё попал.
     pub fn thumb(&mut self, hero: &Hero, keys: Keys) -> Keys {
+        let is_fresh = !std::mem::replace(&mut self.held, keys.jump);
         let aside = hero.on_liana && keys.left != keys.right;
-        self.leaps = keys.jump && (self.leaps || aside);
+        let leaves = hero.ride.is_some() && is_fresh;
+        self.leaps = keys.jump && (self.leaps || aside || leaves);
         Keys {
             up: keys.jump && !self.leaps,
             jump: self.leaps,
@@ -77,7 +82,8 @@ impl Scene {
     pub fn has_way_down(&self) -> bool {
         let hero = &self.world.hero;
         let is_wet = self.space().tile_at(hero.position).is_liquid();
-        hero.on_liana || hero.ledge.is_some() || is_wet || hero.hangs_over_liana(&self.world)
+        let climbs = hero.on_liana || hero.ledge.is_some() || hero.hangs_over_liana(&self.world);
+        hero.ride.is_none() && (climbs || is_wet)
     }
 
     /// Клавиша «вверх» над лианой, под которой стоит котик.

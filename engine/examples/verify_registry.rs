@@ -109,7 +109,7 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
                 (true, _) => Some(Tap::Use),
                 (false, far) => far.then_some(Tap::Far),
             };
-            let actual = world.tap(place, flag("placing"));
+            let actual = world.tap(center((place.x, place.y)), flag("placing"));
             let silent = !flag("placing") && actual == Some(Tap::Far);
             assert_eq!(actual.filter(|_| !silent), expected, "{action:?}");
         }

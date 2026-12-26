@@ -3,13 +3,11 @@
 use super::{paint::Gallery, Scene, FRAME};
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
-    art::SIZE,
     canvas::{self, Rect},
-    catalog::Machine,
     houses::Moment,
     math::Vec2,
     street::{self, Street, Thing, Wreck},
-    worldgen::{Cell, World},
+    worldgen::World,
 };
 
 /// С какого расстояния видно название таблички и надписи указателя.
@@ -98,25 +96,9 @@ impl Scene {
         street.draw_lit(sketch, frame, self.moment());
     }
 
-    /// Тросы, гондолы на своих станциях и обломок в небе. Опору сняли — троса нет.
+    /// Канатка и обломок в небе.
     pub(super) fn draw_overhead(&self, sketch: &mut canvas::Canvas, frame: Rect) {
-        let land = &self.world.land;
-        let is_pylon = |cell: Cell| {
-            let built = self.world.building_at(cell);
-            built.is_some_and(|i| self.world.buildings[i].kind == Machine::Pylon)
-        };
-        sketch.move_to(Vec2::default());
-        let ropes = land.cables.iter();
-        for &(from, to) in ropes.filter(|(from, to)| is_pylon(*from) && is_pylon(*to)) {
-            street::rope(sketch, from, to);
-        }
-        for &pylon in land.cabins.iter().filter(|&&pylon| is_pylon(pylon)) {
-            let floor = street::station(pylon);
-            if frame.grow(3. * SIZE as f32).contains(floor.x, floor.y) {
-                sketch.move_to(floor);
-                street::cabin(sketch, false);
-            }
-        }
+        self.draw_cable(sketch, frame);
         if let Some(wreck) = &self.sights.wreck {
             if wreck.area.intersects(frame) {
                 sketch.move_to(Vec2 {
@@ -165,7 +147,7 @@ mod tests {
         cat::Look,
         skills::Skills,
         terrain::Biome,
-        world::{GameWorld, Player},
+        world::{station, GameWorld, Player},
     };
     use std::rc::Rc;
 
@@ -189,7 +171,7 @@ mod tests {
         });
         scene.settle();
         let foot = scene.world.land.cables[0].0;
-        let hook = street::station(foot).offset(0., -44.);
+        let hook = station(foot).offset(0., -44.);
         let starts = |draw: &Draw| matches!(draw, Draw::Line { from, .. } if *from == hook);
         assert!(scene.sketch.list.iter().any(starts));
     }

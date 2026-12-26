@@ -257,6 +257,7 @@ impl Scene {
                 }
             }
         }
+        self.draw_cabin_fronts(&mut sketch, frame);
         done(&sketch, Material::Plain);
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
