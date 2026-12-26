@@ -1,6 +1,7 @@
 //! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
 //! котик, лучи и кнопки.
 use super::{
+    cabin::BACKDROP,
     light::{Light, Material, Painted},
     ninja::{Pins, PINNED},
     Scene,
@@ -12,7 +13,7 @@ use mur_glitch_core::{
     beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
-    cat::Outfit,
+    cat::{Outfit, Pose},
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     flora::{self, Flora},
@@ -174,6 +175,9 @@ impl Scene {
         let Hour { ambient, phase, .. } = *self.sky.hour();
         let [.., night] = phase;
         self.light.get_mut().turn(ambient, &self.gallery.backs);
+        if self.settle_room() {
+            return;
+        }
         let mut sketch = std::mem::take(&mut self.sketch);
         let mut behind = std::mem::take(&mut self.behind);
         let mut shine = std::mem::take(&mut self.shine);
@@ -294,20 +298,7 @@ impl Scene {
             }
         }
         sketch.move_to(Vec2::default());
-        let hero = &world.hero;
-        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
-        let pose = self.gait.pose(hero, ride.stance);
-        if !hero.is_dead() {
-            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
-            let wide = self.doze.shadow();
-            if !ride.has_own_shadow() || self.doze.lie > 0. {
-                shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
-            }
-            let (mood, outfit) = (self.gait.mood(), Outfit::of(biome));
-            let drawing = (&pose, &mood, &outfit);
-            let body = (&self.doze, &ride);
-            nap::draw(&mut sketch, hero.position, body, self.look, drawing);
-        }
+        let pose = self.draw_hero(&mut sketch);
         let near = self.frame().grow(SHADE);
         for shade in &world.phantoms {
             let at = shade.position;
@@ -377,6 +368,26 @@ impl Scene {
         self.fireworks.draw(&mut self.flashes);
     }
 
+    /// Котик с тенью и тем, на чём едет. Его позу повторяет двойник.
+    pub(super) fn draw_hero(&self, sketch: &mut canvas::Canvas) -> Pose {
+        let (world, space) = (&self.world, self.space());
+        let hero = &world.hero;
+        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
+        let pose = self.gait.pose(hero, ride.stance);
+        if !hero.is_dead() {
+            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
+            let wide = self.doze.shadow();
+            if !ride.has_own_shadow() || self.doze.lie > 0. {
+                shadow::draw(sketch, &space, feet, hero.on_ground, wide);
+            }
+            let (mood, outfit) = (self.gait.mood(), Outfit::of(world.land.biome));
+            let drawing = (&pose, &mood, &outfit);
+            let body = (&self.doze, &ride);
+            nap::draw(sketch, hero.position, body, self.look, drawing);
+        }
+        pose
+    }
+
     pub fn draw(&self, canvas: &mut Canvas) {
         self.draw_world(canvas);
         self.draw_respite(canvas);
@@ -385,13 +396,32 @@ impl Scene {
     fn draw_world(&self, canvas: &mut Canvas) {
         let corner = self.corner();
         let mut light = self.light.borrow_mut();
-        light.seen = self.seen(corner);
-        self.draw_ground(canvas, &mut light, corner);
+        let outside = self.indoors.is_none();
+        if outside {
+            light.seen = self.seen(corner);
+            self.draw_ground(canvas, &mut light, corner);
+        } else {
+            canvas.veil(light.on(BACKDROP, Material::Plain));
+        }
         let mut from = 0;
         for &(to, material) in &self.seams {
             canvas.play(&self.sketch.list[from..to], corner, &mut light, material);
             from = to;
         }
+        if outside {
+            self.draw_air(canvas, &mut light, corner);
+        }
+        self.draw_hud(canvas);
+        self.draw_voyage(canvas, &mut light);
+        if self.has_window() {
+            self.draw_window(canvas);
+        } else if self.device == Device::Touch {
+            self.draw_pad(canvas);
+        }
+    }
+
+    /// То, что поверх мира: салют, туман, свет сквозь него и названия домов.
+    fn draw_air(&self, canvas: &mut Canvas, light: &mut Light, corner: (i32, i32)) {
         for flash in &self.flashes.list {
             if let Draw::Rect(rect, color) = flash {
                 canvas.fill(*rect, bytes(*color), corner);
@@ -402,15 +432,8 @@ impl Scene {
             self.fog
                 .draw(canvas.whole(), self.shape.size, corner, explored);
         }
-        let shine = &self.shine.list;
-        canvas.play(shine, corner, &mut light, Material::Lit);
+        canvas.play(&self.shine.list, corner, light, Material::Lit);
         self.draw_titles(canvas);
-        self.draw_hud(canvas);
-        if self.has_window() {
-            self.draw_window(canvas);
-        } else if self.device == Device::Touch {
-            self.draw_pad(canvas);
-        }
     }
 
     /// В мастерской карта своя и видна целиком.
@@ -582,7 +605,13 @@ impl Canvas<'_> {
     }
 
     /// Команды холста в точках мира. `corner` — левый верхний угол кадра.
-    fn play(&mut self, list: &[Draw], corner: (i32, i32), light: &mut Light, material: Material) {
+    pub(super) fn play(
+        &mut self,
+        list: &[Draw],
+        corner: (i32, i32),
+        light: &mut Light,
+        material: Material,
+    ) {
         for draw in list {
             match draw {
                 Draw::Rect(rect, color) => {

@@ -447,6 +447,8 @@ pub fn tree(case: &Variant, key: &str) -> Variant {
 /// где ядро пишет только то, что само умеет.
 pub fn compare_save(when: &str, mut godot: Variant, world: &GameWorld, whole: bool) -> usize {
     let mut rust = world.save();
+    // Края, из которых улетели, игра держит в соседних файлах.
+    rust.set_or_drop("parks", None::<Variant>);
     // Вещи на земле и список виденного ядро хранит в своём порядке.
     for tree in [&mut godot, &mut rust] {
         sort(tree.get_mut("items").unwrap());

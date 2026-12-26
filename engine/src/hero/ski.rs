@@ -223,7 +223,8 @@ impl Hero {
             (time >= JUMP_MIN_AIR && tiles >= JUMP_MIN_TILES).then_some(tiles)
         };
         let leap = self.rider.leap.and_then(flown).map(|tiles| (tiles, dies));
-        if dies || gear.is_none() || self.ride.is_some() || self.flying {
+        let busy = self.ride.is_some() || self.indoors || self.flying;
+        if dies || gear.is_none() || busy {
             self.feats.leapt = leap.filter(|_| dies);
             (self.rider.leap, self.rider.top) = (None, 0.);
             return;

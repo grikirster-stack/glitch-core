@@ -16,6 +16,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     paws::Hands,
+    terrain::Biome,
     world::{GameWorld, Input, Omen, Rocket},
     worldgen::Cell,
 };
@@ -124,7 +125,9 @@ pub fn check(system: &str, extra: Extra) {
             }
         }
         if failures == before {
-            failures += compare_save(&title, tree(night, "lived"), &world, true);
+            // В краю, куда только что прилетели, ядро пишет лишь то, что само умеет.
+            let whole = world.rest.get("world").is_some();
+            failures += compare_save(&title, tree(night, "lived"), &world, whole);
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
@@ -180,6 +183,16 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         "clock" => world.clock.time = float(1),
         "arcs" => world.rainbow.arcs = int(1) as u8,
         "fuel" => rocket(world).fuel = float(1),
+        "load" => {
+            let to = Biome::ALL
+                .into_iter()
+                .find(|to| order[1].as_str() == Some(to.id()));
+            let to = to.expect("край известен");
+            if world.destination() != Some(to) {
+                world.set_course(to);
+            }
+            rocket(world).hold = Some(to);
+        }
         "shield" => rocket(world).hp = float(1),
         "rocket" => {
             let Variant::Vector2i([x, y]) = order[1] else {
@@ -230,6 +243,7 @@ fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
             place: on(8),
         },
         pulse: on(7),
+        touch: on(9),
         ..Input::default()
     }
 }

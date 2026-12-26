@@ -193,7 +193,7 @@ impl Star {
 
     fn hits_hero(&self, world: &mut GameWorld) -> bool {
         let (at, hero) = (self.position, &mut world.hero);
-        if hero.is_dead() || !touches(hero.position, 2.0, at) {
+        if !hero.is_outside() || !touches(hero.position, 2.0, at) {
             return false;
         }
         let push = self.velocity.normalized() * SHURIKEN_KNOCK;

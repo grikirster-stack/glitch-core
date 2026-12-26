@@ -3,9 +3,9 @@
 
 use super::{
     siege::{FILL, RANKS},
-    Answer, GameWorld, Voyage, VoyageEvent, STORE, TASKS,
+    Answer, GameWorld, Hitch, Voyage, VoyageEvent, STORE, TASKS,
 };
-use crate::{catalog::Item, terrain::Biome};
+use crate::{catalog::Item, math::floor, room::Fixture, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
 
 /// Имя края на доске и на карте и что там есть (`Biomes.NAMES`, `BLURBS`).
@@ -26,6 +26,23 @@ pub(super) fn land(land: Biome) -> [&'static str; 2] {
             "столовые горы уступами и древние кости в обрывах",
         ],
     }
+}
+
+/// Зачем котики этого края так одеты (`BiomeStyle.OUTFITS`). В Мурграде одёжка своя.
+pub(super) fn outfit(land: Biome) -> Option<&'static str> {
+    Some(match land {
+        Biome::Meadow => return None,
+        Biome::Snow => "В Снегу холодно — котики в ушанках, варежках и валенках!",
+        Biome::Mushroom => "В Грибном лесу все носят грибные шляпки — от спор.",
+        Biome::City => "В Городе котиков все ходят в кепках — так заведено у горожан.",
+        Biome::Mountains => "В Горах тёмные пещеры — у котиков каски с фонариком.",
+        Biome::Hell => "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!",
+        Biome::Forest => "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!",
+        Biome::Bones => {
+            "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие \
+             раскопщики."
+        }
+    })
 }
 
 impl GameWorld {
@@ -108,6 +125,83 @@ impl GameWorld {
             format!("Клади груз в сундуки рядом с доской (до {STORE} клеток). Носите вместе!");
         (caption, hint, ready)
     }
+
+    // ------------------------------------------------------------------ КАБИНА И ПОЛЁТ
+
+    /// Что сделает E в кабине (`RocketCabin.hint_at`).
+    pub fn room_words(&self) -> Option<String> {
+        let room = self.room()?;
+        let at = self.hero.position;
+        let left = self.voyage.countdown;
+        if room.leads_out(at) {
+            let words = match left {
+                Some(_) => "[E] — выскочить (отсчёт остановится)",
+                None => "[E] — выйти из котолёта",
+            };
+            return Some(words.into());
+        }
+        let to = self.destination().map(|to| land(to)[0]);
+        Some(match room.thing_near(at)?.0 {
+            Fixture::Seat => "[E] — сесть в кресло".into(),
+            Fixture::Gauge => "[E] — посмотреть бак и крепость".into(),
+            Fixture::Map => match to {
+                Some(name) => format!("[E] — карта Мурры: куда летим (сейчас — «{name}»)"),
+                None => "[E] — карта Мурры: куда летим".into(),
+            },
+            Fixture::Button => match (left, self.launch_hitch()) {
+                (Some(left), _) => format!("[E] — стоп! Отсчёт: {}", -floor(-left)),
+                (None, Some(hitch)) => hitch.words(),
+                (None, None) => {
+                    format!(
+                        "[E] — красная кнопка: летим в «{}»!",
+                        to.unwrap_or_default()
+                    )
+                }
+            },
+        })
+    }
+
+    /// «Бак: 45%. Трюм: груз для «Снег». Крепость: 12 — Палатка.»
+    pub(in crate::world) fn gauge_words(&self) -> String {
+        let voyage = &self.voyage;
+        let hold = voyage.rocket.as_ref().and_then(|rocket| rocket.hold);
+        let hold = hold.map_or("пусто".into(), |to| {
+            format!("груз для «{}»", land(to)[0])
+        });
+        let (fort, rank) = (voyage.siege.fort, RANKS[voyage.siege.rank].name);
+        let fuel = (voyage.fuel() * 100.0) as i32;
+        format!("Бак: {fuel}%. Трюм: {hold}. Крепость: {fort} — {rank}.")
+    }
+
+    /// Строка под звёздами, пока котолёт летит.
+    pub fn flight_words(&self) -> String {
+        let to = if self.voyage.swapped {
+            Some(self.land.biome)
+        } else {
+            self.destination()
+        };
+        let name = to.map_or("", |to| land(to)[0]);
+        format!("Летим в «{name}»…")
+    }
+}
+
+impl Hitch {
+    pub fn words(self) -> String {
+        match self {
+            Self::Flies => "Летим!".into(),
+            Self::Unbuilt => "Котолёт ещё собирается…".into(),
+            Self::NoRoute => "Лететь пока некуда.".into(),
+            Self::Covered => "Над котолётом нужно небо! Убери блоки над носом.".into(),
+            Self::Empty(to) => format!(
+                "Трюм пуст! Собери груз для «{}» на складе и загрузи котолёт у доски.",
+                land(to)[0]
+            ),
+            Self::Fueling(share) => format!("Бак заправляется: {share}%. Защищай котолёт!"),
+            Self::Dry(have, need) => format!(
+                "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: {have}/{need}."
+            ),
+        }
+    }
 }
 
 impl Voyage {
@@ -152,6 +246,14 @@ impl VoyageEvent {
             Self::Raid { last: true } => "Последняя волна! Продержись до полного бака!".into(),
             Self::Raid { last: false } => "Тени снова бегут к котолёту — встречай!".into(),
             Self::Full => "Бак полон! Все на борт — и красная кнопка!".into(),
+            Self::Count(to) => format!("Летим в «{}»! 10… 9… 8…", land(to)[0]),
+            Self::Stopped => "Отсчёт остановлен.".into(),
+            Self::Bailed => "Отсчёт отменён: кто-то выскочил из котолёта.".into(),
+            Self::Landed => {
+                let [name, blurb] = land(world.land.biome);
+                format!("Посадка! Это «{name}»: {blurb}.")
+            }
+            Self::Dressed => outfit(world.land.biome).unwrap_or_default().into(),
         }
     }
 }
@@ -177,6 +279,7 @@ impl Answer {
             ),
             Self::Packed => "Котолёт загружен — садись в него!".into(),
             Self::NoRoute => "Сначала открой маршрут в другой край.".into(),
+            Self::Counting => "Отсчёт уже идёт!".into(),
             Self::Short => format!("Груза не хватает: {}.", world.cargo_words()),
             Self::NoPad => {
                 "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними.".into()

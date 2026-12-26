@@ -4,28 +4,29 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    math::{round, sin, Vec2},
+    math::{cos, round, sin, Vec2},
     rng::Rng,
     world::STEP,
 };
 use alloc::vec::Vec;
+use core::f32::consts::PI;
 
 const OUT: Rgba = Rgba::opaque(0x4A3A44);
-const BODY: Rgba = Rgba::opaque(0xF2994A);
-const BODY_D: Rgba = Rgba::opaque(0xD0763A);
-const BODY_HI: Rgba = Rgba::opaque(0xFFC27A);
-const RIVET: Rgba = Rgba::opaque(0xB85E2C);
-const NOSE: Rgba = Rgba::opaque(0xE8483A);
+pub(crate) const BODY: Rgba = Rgba::opaque(0xF2994A);
+pub(crate) const BODY_D: Rgba = Rgba::opaque(0xD0763A);
+pub(crate) const BODY_HI: Rgba = Rgba::opaque(0xFFC27A);
+pub(crate) const RIVET: Rgba = Rgba::opaque(0xB85E2C);
+pub(crate) const NOSE: Rgba = Rgba::opaque(0xE8483A);
 const NOSE_D: Rgba = Rgba::opaque(0xB8302A);
-const STRIPE: Rgba = Rgba::opaque(0xFFF2D6);
-const GLASS: Rgba = Rgba::opaque(0x9EDCF2);
+pub(crate) const STRIPE: Rgba = Rgba::opaque(0xFFF2D6);
+pub(crate) const GLASS: Rgba = Rgba::opaque(0x9EDCF2);
 const GLASS_HI: Rgba = Rgba::opaque(0xE8FAFF);
 const FRAME: Rgba = Rgba::opaque(0x6A5A6A);
 const NOZZLE: Rgba = Rgba::opaque(0x5E5A66);
 const NOZZLE_D: Rgba = Rgba::opaque(0x3E3A46);
-const DOOR: Rgba = Rgba::opaque(0xC25A3A);
-const FLAME: Rgba = Rgba::opaque(0xFFD24A);
-const FLAME_HOT: Rgba = Rgba::opaque(0xFF7A2A);
+pub(crate) const DOOR: Rgba = Rgba::opaque(0xC25A3A);
+pub(crate) const FLAME: Rgba = Rgba::opaque(0xFFD24A);
+pub(crate) const FLAME_HOT: Rgba = Rgba::opaque(0xFF7A2A);
 const EAR: Rgba = Rgba::opaque(0xFFAEC9);
 const FLAG: Rgba = Rgba::opaque(0x7ED957);
 const STEAM: Rgba = Rgba::WHITE.alpha(0.7);
@@ -73,6 +74,17 @@ impl Steam {
         Self {
             puffs: Vec::new(),
             dice: Rng::new(seed),
+        }
+    }
+
+    /// Котолёт сел: пыль из-под сопла летит в обе стороны.
+    pub fn land(&mut self) {
+        for _ in 0..18 {
+            let turn = self.dice.between(PI * 1.05, PI * 1.95);
+            let at = Vec2::new(self.dice.between(-20.0, 20.0), -2.0);
+            let way = Vec2::new(cos(turn), sin(turn) * 0.4);
+            let speed = way * self.dice.between(30.0, 70.0);
+            self.puffs.push((at, speed, self.dice.between(0.6, 1.3)));
         }
     }
 
