@@ -34,6 +34,16 @@ impl Vec2 {
         (other - self).length().into()
     }
 
+    /// Точка на доле пути до другой, `Vector2.lerp`.
+    pub fn lerp(self, to: Self, share: f64) -> Self {
+        self + (to - self) * share
+    }
+
+    /// Ближайшая целая точка.
+    pub fn rounded(self) -> Self {
+        Self::new(round(self.x()).into(), round(self.y()).into())
+    }
+
     /// Направление длиной в единицу. У нулевого вектора его нет.
     pub fn normalized(self) -> Self {
         let length = self.length();

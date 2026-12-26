@@ -35,6 +35,30 @@ impl Rect {
         (self.x..self.right()).contains(&x) && (self.y..self.bottom()).contains(&y)
     }
 
+    pub fn moved(self, by: Vec2) -> Self {
+        Self {
+            x: self.x + by.x,
+            y: self.y + by.y,
+            ..self
+        }
+    }
+
+    /// Есть ли общая площадь. Касание краями не в счёт.
+    pub fn intersects(self, other: Self) -> bool {
+        self.x < other.right()
+            && other.x < self.right()
+            && self.y < other.bottom()
+            && other.y < self.bottom()
+    }
+
+    /// Лежит ли другой прямоугольник внутри целиком.
+    pub fn encloses(self, other: Self) -> bool {
+        other.x >= self.x
+            && other.y >= self.y
+            && other.right() <= self.right()
+            && other.bottom() <= self.bottom()
+    }
+
     /// Шире на `by` с каждой стороны.
     pub fn grow(self, by: f32) -> Self {
         Self::new(self.x - by, self.y - by, self.w + by * 2., self.h + by * 2.)
@@ -93,6 +117,19 @@ impl Draw {
             } => around(&[*from, *to], *width),
             Self::Circle { center, radius, .. } => around(&[*center], *radius),
             Self::Triangle(corners, _) => around(corners, 0.),
+        }
+    }
+
+    /// Картинка целиком и точка в точку: без растяжения.
+    pub fn is_whole(&self) -> bool {
+        match self {
+            Self::Picture {
+                image, to, from, ..
+            } => {
+                let whole = Rect::new(0., 0., image.width as f32, image.height as f32);
+                *from == whole && (to.w, to.h) == (whole.w, whole.h)
+            }
+            _ => false,
         }
     }
 
@@ -198,11 +235,7 @@ impl Canvas {
     }
 
     fn place(&self, rect: Rect) -> Rect {
-        let Vec2 { x, y } = self.point(Vec2 {
-            x: rect.x,
-            y: rect.y,
-        });
-        Rect { x, y, ..rect }
+        rect.moved(self.origin)
     }
 
     pub fn rect(&mut self, rect: Rect, color: Rgba) {

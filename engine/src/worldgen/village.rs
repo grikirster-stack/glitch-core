@@ -25,6 +25,16 @@ pub struct Village {
     pub burrow: Area,
 }
 
+impl Village {
+    /// Левая из двух клеток крышки над колодцем в нору, вровень с улицей.
+    pub fn lid(&self) -> Cell {
+        Cell {
+            x: self.burrow.x + 11,
+            y: self.cell.y,
+        }
+    }
+}
+
 /// Дом на своём месте. cell — левый нижний угол корпуса, ряд пола.
 pub struct Lot {
     pub cell: Cell,
