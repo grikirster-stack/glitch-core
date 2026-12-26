@@ -77,21 +77,14 @@ impl Ground for GameWorld {
         mossy || shaded && self.yard_stands()
     }
 
-    /// Где лианы перекрылись, держит поставленная позже, а лиана двора уступает всем
-    /// (`World.liana_at`).
+    /// Лианы не перекрываются, в клетке бывает только одна.
     fn has_liana(&self, x: i32, y: i32) -> bool {
-        let lianas = &self.land.lianas;
         let row = |liana: &Liana| y - liana.top.y;
         let covers = |liana: &Liana| liana.top.x == x && (0..liana.len).contains(&row(liana));
-        let Some(last) = lianas.len().checked_sub(1) else {
-            return false;
-        };
-        let number = (0..last).rev().chain([last]).find(|&i| covers(&lianas[i]));
-        number.is_some_and(|i| {
-            let row = row(&lianas[i]);
-            let runs = self.liana_runs(i);
-            runs.iter()
-                .any(|&(from, len)| (from..from + len).contains(&row))
+        let lianas = &self.land.lianas;
+        lianas.iter().position(covers).is_some_and(|number| {
+            let mut runs = self.liana_runs(number).into_iter();
+            runs.any(|(from, len)| (from..from + len).contains(&row(&lianas[number])))
         })
     }
 

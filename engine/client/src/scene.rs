@@ -536,9 +536,7 @@ impl Scene {
         if let Some(words) = self.sights.read(hero) {
             self.announce(words);
         }
-        if let Some(words) = self.climb.watch(&self.world.hero) {
-            self.announce(words.to_owned());
-        }
+        self.climb.watch(&self.world.hero);
         if let Some(words) = self.news() {
             self.say(&words);
         }

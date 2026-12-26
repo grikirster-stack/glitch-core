@@ -21,20 +21,16 @@ pub(super) struct Climb {
 }
 
 impl Climb {
-    /// Смотрит, как котик сделал шаг. Первый уступ в игре — повод рассказать, как лезть дальше.
-    pub fn watch(&mut self, hero: &Hero) -> Option<&'static str> {
-        self.drops += u8::from(hero.has_dropped() && self.drops < LEARNT);
+    /// Смотрит, встал ли котик на уступ и спрыгнул ли с него.
+    pub fn watch(&mut self, hero: &Hero) {
         let was_on_ledge = std::mem::replace(&mut self.is_on_ledge, hero.ledge.is_some());
-        if !self.is_on_ledge || was_on_ledge {
-            return None;
+        let lands = self.is_on_ledge && !was_on_ledge;
+        for (count, is_done) in [
+            (&mut self.lands, lands),
+            (&mut self.drops, hero.has_dropped()),
+        ] {
+            *count = (*count + u8::from(is_done)).min(LEARNT);
         }
-        let is_first = self.lands == 0;
-        self.lands = (self.lands + 1).min(LEARNT);
-        is_first.then_some(if PHONE {
-            "Котик на уступе! Стрелка вверх - выше, вниз - ниже"
-        } else {
-            "Котик на уступе! Выше - держи W. Ниже - S"
-        })
     }
 
     /// Стрелка вверх на телефоне одна: она и прыгает, и лезет. На лиане вместе с «вбок» она
