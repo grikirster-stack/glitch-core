@@ -116,6 +116,9 @@ impl Scene {
             return Some((vec![super::probe::hint(light)], false));
         }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
+        if let Some(words) = self.catch_words() {
+            return Some((vec![words.to_owned()], true));
+        }
         if let Some(words) = self.warning() {
             return hint(&words);
         }
@@ -154,13 +157,18 @@ impl Scene {
             }
         };
         match lines {
-            Some(lines) => Some((lines, true)),
+            // Нажать плашку раньше поклёвки — смотать леску.
+            Some(lines) => {
+                let waits = self.subject().and_then(|i| self.cast(i));
+                Some((lines, waits != Some(true)))
+            }
             None => {
                 // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
                 let rides = self.world.hero.gear.is_some();
                 let climb = self.climb_words().filter(|_| !rides);
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                let words = climb.or_else(|| self.throw_words()).or(tired);
+                let held = || self.throw_words().or_else(|| self.bucket_words());
+                let words = climb.or_else(held).or(tired);
                 words.or_else(|| self.ride_words(false)).and_then(hint)
             }
         }
@@ -200,7 +208,8 @@ impl Scene {
     /// лапа.
     pub(super) fn takeable(&self) -> Option<Vec2> {
         let world = &self.world;
-        if !self.is_up() || world.hero.ride.is_some() || world.carried_grave().is_some() {
+        let is_busy = world.hero.ride.is_some() || world.carried_grave().is_some();
+        if !self.is_up() || is_busy || self.catch_words().is_some() {
             return None;
         }
         if self.room_words().is_some() {
@@ -215,12 +224,13 @@ impl Scene {
         (!words::has_flower(world)).then_some(at)
     }
 
-    /// Готовое ядро держат, чтобы запустить сигнал, и кнопка «забрать» его не снимет.
+    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят: кнопка «забрать» их не
+    /// снимет.
     fn is_takeable(&self, i: usize) -> bool {
         let rainbow = &self.world.rainbow;
         let core = self.world.buildings[i].kind == Machine::RainbowCore;
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
-        self.world.can_take(i) && !launches
+        self.world.can_take(i) && !launches && self.cast(i).is_none()
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
@@ -354,7 +364,10 @@ impl Scene {
                     let place = world.catalog.item(item).place;
                     let works = matches!(
                         place,
-                        Place::Machine(_) | Place::Gondola | Place::Throw(Throw::Star)
+                        Place::Bucket(_)
+                            | Place::Gondola
+                            | Place::Machine(_)
+                            | Place::Throw(Throw::Star)
                     );
                     (!works).then_some("Это пока не работает")
                 }
@@ -449,7 +462,7 @@ impl Scene {
 
     /// Над чем стоит буква E: цель и место буквы в кадре.
     fn marked(&self) -> Option<(Target, (i32, i32))> {
-        if self.probe().is_some() {
+        if self.probe().is_some() || self.catch_words().is_some() {
             return None;
         }
         let target = self.target().filter(|target| match target.deed {

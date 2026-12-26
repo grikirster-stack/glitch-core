@@ -150,30 +150,29 @@ fn a_rod_leans_to_the_hole_past_the_ice_frozen_to_the_bottom() {
     let mut world = world(&[("Rod", &[])]);
     let album = album();
     let cell = world.buildings[0].cell;
+    // На воду удочка смотрит раз в две секунды.
+    let look = |world: &mut GameWorld| {
+        (0..=120).for_each(|_| world.step());
+        world.rod(0).unwrap().water
+    };
     // Слева у берега четыре столбца льда до дна, лунка — за ними, на пятой клетке.
-    for reach in 1..=4 {
+    for reach in 1..=6 {
         world.set_tile(cell.x - reach, cell.y + 1, tile::ICE);
         world.set_tile(cell.x - reach, cell.y + 2, tile::STONE);
+        world.set_tile(cell.x - reach, cell.y + 3, tile::STONE);
     }
+    assert_eq!(look(&mut world), (0, 0), "воды рядом нет");
     assert_eq!(
         drawn(&world, 0, &album),
-        by_hand(&world, 0, |pen| pen.rod(false)),
-        "воды рядом нет"
+        by_hand(&world, 0, |pen| pen.rod(false, true))
     );
-    world.set_tile(cell.x - 5, cell.y + 1, tile::ICE);
     world.set_tile(cell.x - 5, cell.y + 2, tile::WATER);
-    assert_eq!(
-        drawn(&world, 0, &album),
-        by_hand(&world, 0, |pen| pen.rod(true)),
-        "лунка слева"
-    );
+    assert_eq!(look(&mut world), (-5, 2), "лунка слева");
+    let leans = by_hand(&world, 0, |pen| pen.rod(true, true));
+    assert!(drawn(&world, 0, &album).starts_with(&leans));
     // Земля у берега в счёт идёт: за четырьмя клетками земли воды не видно.
     for reach in 1..=4 {
         world.set_tile(cell.x - reach, cell.y + 1, tile::STONE);
     }
-    assert_eq!(
-        drawn(&world, 0, &album),
-        by_hand(&world, 0, |pen| pen.rod(false)),
-        "вода далеко"
-    );
+    assert_eq!(look(&mut world), (0, 0), "вода далеко");
 }

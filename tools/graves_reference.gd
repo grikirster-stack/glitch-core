@@ -217,11 +217,7 @@ func _near() -> PackedFloat64Array:
 func _pictures(canvas) -> void:
 	var Recorder: GDScript = load("res://engine/tools/draw_recorder.gd")
 	Recorder.pen = canvas
-	var pixels: GDScript = Recorder.open("res://scripts/core/pixel_canvas.gd", {
-		"var target: CanvasItem": "var target",
-		"static func live(canvas: CanvasItem) -> PixelCanvas:\n\tvar pc: PixelCanvas = PixelCanvas.new()":
-				"static func live(canvas):\n\tvar pc = new()",
-	})
+	var pixels: GDScript = Recorder.pixels()
 	var flora: GDScript = Recorder.open("res://scripts/world/pixel_flora.gd")
 	var script: GDScript = Recorder.open_node("res://scripts/entities/grave.gd", {
 		"PixelCanvas.can_draw()": "true",

@@ -136,7 +136,7 @@ impl GameWorld {
     }
 
     /// Гондола рядом с котиком или у опоры, которой досталась бы E.
-    fn cabin_to_board(&self, aim: Cell) -> Option<&Cabin> {
+    pub(super) fn cabin_to_board(&self, aim: Cell) -> Option<&Cabin> {
         if self.hero.indoors {
             return None;
         }

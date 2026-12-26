@@ -327,6 +327,8 @@ func _play() -> Array:
 			"hero": _hero_line(),
 			"plants": _all_plants(),
 			"graves": _all_graves(),
+			"waters": _all_waters(),
+			"critters": _all_critters(),
 		}.merged(_noted()))
 	return out
 
