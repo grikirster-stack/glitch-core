@@ -1,4 +1,6 @@
 //! Атлас: края по сидам в разрезе до строительства и миры игрока. Клетка — один пиксель кадра.
+mod preview;
+
 use crate::render::{blend, Canvas};
 use crate::{text, worlds, HEIGHT, PHONE, WIDTH};
 use mur_glitch_core::{
@@ -6,6 +8,7 @@ use mur_glitch_core::{
     terrain::{self, tile, Biome, Terrain},
     world::{GameWorld, Player},
 };
+use preview::Preview;
 use std::path::PathBuf;
 
 const TOP: usize = (HEIGHT - terrain::HEIGHT) / 2;
@@ -21,7 +24,7 @@ const HERO: u8 = 253;
 
 pub(crate) enum Page {
     /// Край по сиду, ещё без домов и построек.
-    New(Terrain),
+    New(Terrain, Option<Preview>),
     Own(Own),
 }
 
@@ -39,7 +42,7 @@ pub(crate) struct Own {
 
 impl Page {
     pub fn new(seed: i64, biome: Biome) -> Self {
-        Self::New(Terrain::generate(seed, biome))
+        Self::New(Terrain::generate(seed, biome), None)
     }
 
     /// Мир игрока под номером `number` в списке.
@@ -67,7 +70,7 @@ impl Page {
 
     fn map(&self) -> Result<&Terrain, &'static str> {
         match self {
-            Self::New(map) => Ok(map),
+            Self::New(map, _) => Ok(map),
             Self::Own(own) => own.map.as_ref().map_err(|why| *why),
         }
     }
@@ -78,7 +81,7 @@ impl Page {
             Err(why) => why.to_owned(),
         };
         match self {
-            Self::New(_) => place,
+            Self::New(..) => place,
             Self::Own(own) => format!("own={} day={} {place}", own.number, own.day),
         }
     }
@@ -166,6 +169,8 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Optio
         c.spark(x, y, 0xeaabd1);
     }
     c.header(page, count);
+    c.rect(0, 270, 640, 90, INK);
+    c.rect(0, 270, 640, 2, 0x815b83);
     match page.map() {
         Ok(map) => c.map(map),
         Err(why) => {
@@ -180,6 +185,11 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Optio
             c.label(x, HEIGHT as i32 / 2 - 7, 2, why, GOLD);
         }
     }
+    if let Page::New(map, Some(view)) = page {
+        view.draw(&mut c, map);
+    } else {
+        legend(&mut c);
+    }
     if let Some(why) = refusal {
         let middle = |words: &str| (WIDTH as i32 - text::width(words, 2)) / 2;
         let x = middle(why).min(middle("ФАЙЛ НЕ ОТКРЫЛСЯ")) - 14;
@@ -193,8 +203,24 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Optio
         c.symbol(596, 230, 3, &[28, 28, 127, 62, 28, 73, 127], 7, GOLD);
     }
 
-    c.rect(0, 270, 640, 90, INK);
-    c.rect(0, 270, 640, 2, 0x815b83);
+    match page {
+        Page::New(..) => c.label(45, 279, 2, "БИОМ", MINT),
+        Page::Own(_) => c.label(51, 279, 2, "МИР", MINT),
+    }
+    c.label(525, 279, 2, "СИД", GOLD);
+    c.label(579, 279, 2, "ИГРА", IVORY);
+    for (x, color, symbol) in [
+        (38, MINT, [8, 24, 48, 127, 48, 24, 8]),
+        (98, MINT, [8, 12, 6, 127, 6, 12, 8]),
+        (542, GOLD, [62, 127, 93, 119, 93, 127, 62]),
+        (602, IVORY, [99, 119, 62, 28, 62, 119, 99]),
+    ] {
+        c.keycap(x, 325, color);
+        c.symbol(x - 10, 315, 3, &symbol, 7, color);
+    }
+}
+
+fn legend(c: &mut Canvas<'_>) {
     for (i, (id, label)) in [
         (tile::COPPER_ORE, "МЕДЬ"),
         (tile::IRON_ORE, "ЖЕЛЕЗО"),
@@ -213,21 +239,6 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Optio
         c.rect(x - 1, y - 1, 14, 16, 0x735985);
         c.rect(x, y, 12, 14, material(id).unwrap_or(INK));
         c.label(x + 18, y, 2, label, IVORY);
-    }
-    match page {
-        Page::New(_) => c.label(45, 279, 2, "БИОМ", MINT),
-        Page::Own(_) => c.label(51, 279, 2, "МИР", MINT),
-    }
-    c.label(525, 279, 2, "СИД", GOLD);
-    c.label(579, 279, 2, "ИГРА", IVORY);
-    for (x, color, symbol) in [
-        (38, MINT, [8, 24, 48, 127, 48, 24, 8]),
-        (98, MINT, [8, 12, 6, 127, 6, 12, 8]),
-        (542, GOLD, [62, 127, 93, 119, 93, 127, 62]),
-        (602, IVORY, [99, 119, 62, 28, 62, 119, 99]),
-    ] {
-        c.keycap(x, 325, color);
-        c.symbol(x - 10, 315, 3, &symbol, 7, color);
     }
 }
 
@@ -282,10 +293,13 @@ impl Canvas<'_> {
                     self.rect(29 + i as i32 * 5, 27 + j as i32 * 5, 5, 5, color);
                 }
             }
-            self.label(326, 16, 2, "КОСНИСЬ КАРТЫ", GOLD);
+            match page {
+                Page::New(_, view) => preview::header(self, view.as_ref()),
+                Page::Own(_) => self.label(326, 16, 2, "КОСНИСЬ КАРТЫ", GOLD),
+            }
         }
         let (caption, name, label, number) = match page {
-            Page::New(map) => {
+            Page::New(map, _) => {
                 let seed = map.seed.unsigned_abs();
                 ("АТЛАС МИРОВ".to_owned(), look(map.biome).0, "СИД", seed)
             }
