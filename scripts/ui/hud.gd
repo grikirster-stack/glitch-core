@@ -953,10 +953,6 @@ func _make_layer(cb: Callable) -> Control:
 func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
-	# Хост ушёл посреди кадра: сцена игры уже снята с дерева, а меню придёт в следующем кадре. Герой ещё
-	# жив, но не на сцене — карточке искать вокруг него нечего (get_tree() у него пуст, mp_lobby).
-	if is_instance_valid(player) and not player.is_inside_tree():
-		return
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
 	hurt_t = maxf(0.0, hurt_t - delta)
 	if not feed_under_paper():

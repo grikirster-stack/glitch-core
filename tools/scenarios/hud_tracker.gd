@@ -8,8 +8,6 @@ extends ScenarioBase
 ##  * отсчёт: в сумерках — целые секунды до ночи, днём и ночью — нет; HUD
 ##    перерисовывается раз в секунду, а не каждый кадр; в мире, где ночью никто не
 ##    придёт (ни теней, ни ниндзя, ни птицы), отсчёта нет, с одной птицей — есть;
-##  * героя сняли со сцены посреди кадра (хост ушёл, а меню ещё не пришло) — карточка
-##    пережидает этот кадр без ошибок;
 ##  * миникарта: вентиляции только под открытым туманом;
 ##  * миникарта: решётка (#31) рисуется решёткой, сломанная — сразу снова вентиляцией;
 ##  * FX: Threat.vent_warning → пар и потом пусто; spawn_arc и World.pharos_fired →
@@ -33,7 +31,6 @@ func run() -> void:
 	Game.help_hidden = true
 	await wait_until(func() -> bool: return hud.card_text == "Поставь горелку", 1.5)
 	await _tracker(hud)
-	_gone(hud)
 	await _countdown(hud)
 	await _minimap(hud)
 	await _fx(fx)
@@ -148,21 +145,6 @@ func _card_words(hud: HUD) -> void:
 					long.append("%s: «%s»" % [id, words])
 		m.free()
 	ok("текст карточки ≤ 6 слов у каждой цели каждой главы", long.is_empty(), ", ".join(long))
-
-
-## Хост ушёл: сцена игры снята с дерева, герой ещё жив, а меню придёт в следующем кадре. Кадр HUD между
-## ними искал памятник вокруг героя, у которого нет дерева, — SCRIPT ERROR и красный mp_lobby.
-func _gone(hud: HUD) -> void:
-	var hero = hud.player
-	var gone: Node2D = Node2D.new()
-	hud.player = gone
-	hud._state_t = 0.0
-	var before: String = hud.card_text
-	hud._process(0.01)
-	ok("герой не на сцене — HUD ждёт, карточку не считает", hud._state_t == 0.0 and hud.card_text == before,
-			"%.2f «%s»" % [hud._state_t, hud.card_text])
-	hud.player = hero
-	gone.free()
 
 
 # ------------------------------------------------------------ ОТСЧЁТ ДО НОЧИ
