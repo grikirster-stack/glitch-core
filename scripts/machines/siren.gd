@@ -68,6 +68,8 @@ func trigger(p = null) -> bool:
 	var n: int = blast()
 	charge = 0.0
 	blasts += 1
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.worked(self)
 	_ring = 0.7
 	sound_here("siren", -4.0)
 	UI.flash_ring(global_position, Color(1.0, 0.55, 0.15))

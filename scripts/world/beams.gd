@@ -35,6 +35,7 @@ var cells: Dictionary = {}
 var strong_cells: Dictionary = {}
 ## Индексы клеток (y * W + x) дверей на луче, в которые попал луч последнего
 ## перестроения: закрытая — упёрся, открытая — прошёл насквозь. World открывает створку.
+## Значения — источники, чтобы отличить свой луч от луча соседского двора.
 var lit_doors: Dictionary = {}
 var _lit_doors_pass: Dictionary = {}
 ## Приёмник вплотную к источнику или к постройке на пути (маяк у смесителя, у заслонки,
@@ -337,6 +338,13 @@ func _reset_pass_inputs() -> void:
 			m.beam_reset_inputs()
 
 
+func _door_hit(idx: int, src: int) -> void:
+	var sources: Array = _lit_doors_pass.get(idx, [])
+	if src >= 0 and src < _emitters.size() and not sources.has(_emitters[src]):
+		sources.append(_emitters[src])
+	_lit_doors_pass[idx] = sources
+
+
 func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 	# Луч — RAY чисел: x, y, dir, color, left, len, budget, faint, src.
 	# budget — длина у источника этого луча (24 или 32). Зеркало и призма
@@ -485,7 +493,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 				# Искра — на клетке стены, у грани, куда пришёл луч. Закрытая дверь
 				# на луче — не искра, а «позвонил в дверь»: World её откроет.
 				if tid == IDs.T.LIGHT_DOOR:
-					_lit_doors_pass[nidx] = true
+					_door_hit(nidx, src)
 					# Источник вплотную к двери — отрезок нулевой длины, в подписи его нет:
 					# без этого задержка у самой двери её не открывала (ролик «Страж рассвета»).
 					_hit_sig = (_hit_sig * 31) ^ (nidx * 8 + (dir & 7)) ^ (1 << 29)
@@ -495,7 +503,7 @@ func _trace(next_segs: Array, breaks: Array[Dictionary]) -> void:
 				break
 			# Открытая дверь на луче держится, пока луч идёт сквозь неё.
 			if tid == IDs.T.LIGHT_DOOR_OPEN:
-				_lit_doors_pass[nidx] = true
+				_door_hit(nidx, src)
 			# Воздух и жидкость. Клетка источника в карту не пишется — луч из носика.
 			x = nx
 			y = ny
