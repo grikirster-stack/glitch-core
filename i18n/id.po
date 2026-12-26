@@ -27024,6 +27024,11 @@ msgstr "Pemilik kebun itu sudah lama tidak datang, sekarang jadi milik bersama. 
 msgid "новую штуку"
 msgstr "barang baru"
 
+#. игра по сети: подарок взял товарищ, росток получил каждый; %s — имя котика
+#: scripts/world/knock.gd
+msgid "%s раздаёт подарки снизу: росток света каждому!"
+msgstr "%s membagikan hadiah dari bawah: tunas cahaya untuk semua!"
+
 #: scripts/world/knock.gd
 msgid "[E] — взять подарок снизу"
 msgstr "[E] — ambil hadiah dari bawah"

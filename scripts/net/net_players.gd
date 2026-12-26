@@ -944,10 +944,11 @@ static func send_notify(peer: int, pos: Vector2, text: String, color: Color, ico
 
 
 ## Эффект в мире (канал 0): крошка, кольцо, удар — тем, кто рядом; салют виден издалека,
-## а фонтан меняет мир — они идут всем. skip — пир, которому не слать (см. send_sound).
+## а фонтан меняет мир, стук снизу — общая история: они идут всем. skip — пир, которому не слать
+## (см. send_sound).
 static func send_fx(kind: int, pos: Vector2, arg: int, skip: int = 0, rocks: PackedByteArray = PackedByteArray()) -> void:
 	var payload: PackedByteArray = NetCodec.encode_fx(pos, kind, arg, rocks)
-	if kind == NetCodec.Fx.FIREWORK or kind == NetCodec.Fx.FOUNTAIN:
+	if kind == NetCodec.Fx.FIREWORK or kind == NetCodec.Fx.FOUNTAIN or kind == NetCodec.Fx.KNOCK:
 		Net.send(NetCodec.Msg.EVENT, payload)
 	else:
 		_send_near(pos, payload, skip)
@@ -1003,6 +1004,8 @@ static func play_fx(kind: int, pos: Vector2, arg: int, rocks: PackedByteArray = 
 			UI.spawn_burst(pos, DB.pal("rubber_gloss"), rubber_push(arg) * 90.0)
 		NetCodec.Fx.BLAST:
 			Blast.on_fx(pos, arg, {}, rocks)
+		NetCodec.Fx.KNOCK:
+			Game.knock.on_fx(arg)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ

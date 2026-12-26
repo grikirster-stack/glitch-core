@@ -15,11 +15,21 @@ extends RefCounted
 ##
 ## Никто не торопит: ответить можно в любой день и час, три вечера колокольчик зовёт словами, а
 ## дальше только звенит. Награда одна — сам росток (по рецепту он стоит двух цветков и фонаря).
-## Пока — одиночная игра (enabled): по сети о стуке никто не рассказывает.
+##
+## По сети пролог один на всех: считает хост, а каждый видит и слышит его у себя (show). Отвечает и
+## берёт подарок любой котик, росток достаётся каждому, кто сейчас в игре. Состояние вошедшему приносит
+## снимок мира, дальше — событие NetCodec.Fx.KNOCK: протокол и сохранение прежние.
 
 ## QUIET — ещё не стучали; CALLED — стучат и ждут ответа; ANSWERED — ответил, ждём утра;
 ## GIFT — росток под колокольчиком; DONE — росток у котика.
 enum St { QUIET, CALLED, ANSWERED, GIFT, DONE }
+## Что показать каждому (show). STATE — только состояние; FIRST и AGAIN — колокольчик звонит сам и зовёт
+## словами, RING — молча, SOFT — тихо; ANSWER — первый ответ, PHRASE — новая фраза, TAP — ещё удар в ту
+## же; DAY — днём внизу спят; WAITS — утром под колокольчиком что-то светится. Только дописывать в конец.
+enum Show { STATE, FIRST, AGAIN, RING, SOFT, ANSWER, PHRASE, TAP, DAY, WAITS }
+## Байт события: биты 0–2 — состояние, 3–6 — Show, 7 — свою версию уже рассказала Бабушка (для карточки).
+const SHOW_SHIFT: int = 3
+const ELDER_BIT: int = 128
 
 ## Столько вечеров зовём словами и карточкой.
 const CALLS: int = 3
@@ -40,6 +50,8 @@ const PUSHOK_REPLY: String = "Он тебя услышал! Спроси в Му
 const PUSHOK_DAY: String = "Днём внизу спят. Позвони вечером — отзовутся!"   # i18n: таблица
 const WAITS: String = "Под колокольчиком у Большого дерева что-то светится. Загляни!"   # i18n: таблица
 const TAKEN: String = "Подарок снизу — росток света! Кому-то там понравилось, как ты стучишь."   # i18n: таблица
+# TRANSLATORS: игра по сети: подарок взял товарищ, росток получил каждый; %s — имя котика
+const SHARED: String = "%s раздаёт подарки снизу: росток света каждому!"   # i18n: таблица
 ## Версии жителей по номерам Village.NPCS. В каждой — одна правдивая примета, а ответа нет ни в одной.
 # i18n: таблица
 # TRANSLATORS: житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
@@ -78,13 +90,17 @@ var calls: int = 0
 var told: int = 0
 ## Пушок уже сказал, что днём внизу спят (раз за заход в мир).
 var day_said: bool = false
+## По сети: чью версию слышал сам котик (uid → биты, как told). Счёт версий общий, а послушать каждую может
+## каждый. Не сохраняем: кто вошёл позже, знает то, что рассказали до него (_told_before).
+var _heard: Dictionary = {}
+var _told_before: int = 0
 var _t: float = 0.0
 
 
 static func enabled() -> bool:
 	if _hushed():
 		return false
-	return not Net.is_online() and not Game.creative and not Game.editing and not Game.handmade \
+	return not Game.creative and not Game.editing and not Game.handmade \
 			and not Game.in_mission() and not Game.on_paper and World.biome == Biomes.MEADOW \
 			and not WorldPack.active() and DailyTask.number() == 0
 
@@ -102,6 +118,8 @@ func reset() -> void:
 	calls = 0
 	told = 0
 	day_said = false
+	_heard.clear()
+	_told_before = 0
 	_t = 0.0
 
 
@@ -113,11 +131,11 @@ func tick(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = TICK
-	if not enabled() or not World.yard_stands() or _deep(Game.local_player):
+	if not enabled() or not World.yard_stands() or heroes().all(_deep):
 		return
 	if state == St.ANSWERED and Game.day_number > answered and not Game.is_night():
 		state = St.GIFT
-		Game.notify(WAITS, COLOR, IDs.I.LIGHT_BUD)
+		_show(Show.WAITS)
 	elif rang != Game.day_number and Game.is_dusk():
 		_ring_itself()
 
@@ -125,18 +143,15 @@ func tick(delta: float) -> void:
 ## Сумерки: колокольчик звонит сам. Пока не ответили — ещё и словами, но не больше CALLS вечеров.
 func _ring_itself() -> void:
 	rang = Game.day_number
-	KnockFx.play(KnockFx.CALL, state > St.CALLED)
 	if state > St.CALLED:
+		_show(Show.SOFT)
 		return
 	state = St.CALLED
 	if calls >= CALLS:
+		_show(Show.RING)
 		return
 	calls += 1
-	said = Game.day_number
-	if calls == 1:
-		PlayDiary.act(Game.local_player, "story", "knock")
-	Game.notify(FIRST if calls == 1 else AGAIN, COLOR)
-	_neighbour_says(PUSHOK_CALL)
+	_show(Show.FIRST if calls == 1 else Show.AGAIN)
 
 
 ## Котик p нажал E у колокольчика b. true — колокольчик занят прологом, и обычного звона не нужно.
@@ -151,19 +166,25 @@ func ring(p, b: YardBell) -> bool:
 	if state == St.CALLED:
 		state = St.ANSWERED
 		answered = Game.day_number
-		KnockFx.tap(KnockFx.CALL, _on_reply)
+		_show(Show.ANSWER)
 		PlayDiary.act(p, "story", "answer")
 	elif state > St.CALLED and (_awake() or KnockFx.listening()):
-		KnockFx.tap()   # привычка: вечером и ночью снизу повторяют любой ритм
+		_show(Show.TAP if KnockFx.listening() else Show.PHRASE)   # вечером и ночью снизу повторяют любой ритм
 	elif state > St.CALLED and not day_said:
 		day_said = true
-		b.sway()
-		Sfx.play_at("gondola_bell", b.bell_center(), -6.0)
-		_neighbour_says(PUSHOK_DAY)
+		_show(Show.DAY)
+		if _neighbour() != null:
+			p.tell(Village.note_pack(Village.NEIGHBOUR, PUSHOK_DAY), COLOR_CAT)
 	else:
 		return false
 	b.rings += 1
 	return true
+
+
+## Клиент: этот звон возьмёт пролог, и ответ покажет хост (show). Днём Пушок отвечает, как обычно.
+func takes_bell() -> bool:
+	return enabled() and (KnockFx.busy() or KnockFx.listening() or state == St.CALLED or state == St.GIFT
+			or (state > St.CALLED and _awake()))
 
 
 ## Внизу не спят: сумерки и ночь.
@@ -176,23 +197,42 @@ func _on_reply() -> void:
 	_neighbour_says(PUSHOK_REPLY)
 
 
+## Подарок взял один котик, а росток получает каждый, кто сейчас в игре: никто не остался без подарка.
 func _take(p) -> void:
 	state = St.DONE
 	PlayDiary.act(p, "story", "gift")
-	var left: int = p.inv.add(IDs.I.LIGHT_BUD, 1)
-	if left > 0:
-		ItemEntity.drop(IDs.I.LIGHT_BUD, left, p.global_position)
-	p.tell(TAKEN, COLOR, IDs.I.LIGHT_BUD)
-	Sfx.play("pickup", -4.0, 1.4)
+	for h in heroes():
+		var left: int = h.inv.add(IDs.I.LIGHT_BUD, 1)
+		if left > 0:
+			ItemEntity.drop(IDs.I.LIGHT_BUD, left, h.global_position)
+		if h == p:
+			h.tell(TAKEN, COLOR, IDs.I.LIGHT_BUD)
+		else:
+			h.tell(Tr.pack(SHARED, [p.nick]), COLOR, IDs.I.LIGHT_BUD)
+	p._sfx_here("pickup", -4.0, 1.4)
+	_show(Show.STATE)
 
 
 ## Крыльцо Пушка высоко над колокольчиком, облачко с земли не видно: слова идут ещё и строкой.
 func _neighbour_says(line: String) -> void:
-	var nb: YardNeighbour = World.yard_neighbour
-	if nb == null or not is_instance_valid(nb) or not nb.visible:
+	var nb: YardNeighbour = _neighbour()
+	if nb == null:
 		return
 	nb.say(line)
 	Game.notify(Village.note_pack(Village.NEIGHBOUR, line), COLOR_CAT)
+
+
+static func _neighbour() -> YardNeighbour:
+	var nb: YardNeighbour = World.yard_neighbour
+	return nb if nb != null and is_instance_valid(nb) and nb.visible else null
+
+
+## Котики в игре: одиночная — свой, по сети — все, кроме «сервера» выделенного сервера.
+static func heroes() -> Array:
+	var out: Array = Game.players.filter(func(h) -> bool: return is_instance_valid(h) and not h.server_ghost)
+	if out.is_empty() and Game.local_player != null and not Net.is_online():
+		out.append(Game.local_player)
+	return out
 
 
 static func _deep(p) -> bool:
@@ -221,17 +261,80 @@ func bell_hint() -> String:
 	return HINT_PLAY if state > St.CALLED and _awake() else ""
 
 
+# ------------------------------------------------------------------ КАЖДОМУ НА ЭКРАН
+
+## Тот, кто считает мир: показать у себя, а по сети — и у каждого (NetCodec.Fx.KNOCK).
+func _show(what: int) -> void:
+	show(what)
+	if Net.is_host():
+		var elder: int = ELDER_BIT if (told & (1 << Village.ELDER)) != 0 else 0
+		NetPlayers.send_fx(NetCodec.Fx.KNOCK, _bell_at(), state | (what << SHOW_SHIFT) | elder)
+
+
+## Клиент: что решил хост (NetPlayers.play_fx).
+func on_fx(arg: int) -> void:
+	if not Net.is_client():
+		return
+	state = clampi(arg & 7, St.QUIET, St.DONE)
+	if (arg & ELDER_BIT) != 0:
+		told |= 1 << Village.ELDER
+	show((arg & (ELDER_BIT - 1)) >> SHOW_SHIFT)
+
+
+## Звон, огни и слова на этом экране.
+func show(what: int) -> void:
+	match what:
+		Show.FIRST, Show.AGAIN:
+			said = Game.day_number
+			KnockFx.play(KnockFx.CALL)
+			if what == Show.FIRST:
+				PlayDiary.act(Game.local_player, "story", "knock")
+			Game.notify(FIRST if what == Show.FIRST else AGAIN, COLOR)
+			_neighbour_says(PUSHOK_CALL)
+		Show.RING:
+			KnockFx.play(KnockFx.CALL)
+		Show.SOFT:
+			KnockFx.play(KnockFx.CALL, true)
+		Show.ANSWER:
+			KnockFx.tap(KnockFx.CALL, _on_reply)
+		Show.PHRASE:
+			KnockFx.tap()
+		Show.TAP:
+			if KnockFx.listening() or not KnockFx.playing():
+				KnockFx.tap()
+			elif _bell() != null:
+				_bell().sway()   # связь задержала удар: здесь фраза уже кончилась, снизу отвечают
+		Show.DAY:
+			if _bell() != null:
+				_bell().sway()
+				Sfx.play_at("gondola_bell", _bell_at(), -6.0)
+			if _neighbour() != null:
+				_neighbour().say(PUSHOK_DAY)
+		Show.WAITS:
+			Game.notify(WAITS, COLOR, IDs.I.LIGHT_BUD)
+
+
 # ------------------------------------------------------------------ ВЕРСИИ ЖИТЕЛЕЙ
 
-## Версия жителя i для котика p — ключ каталога, по разу от каждого ("" — разговор идёт как обычно).
+## Версия жителя i для котика p — ключ каталога, по разу от каждого ("" — разговор идёт как обычно). По
+## сети счёт общий, а послушать может каждый, кто был в игре, когда о стуке заговорили.
 func theory(p, i: int) -> String:
-	if state < St.CALLED or i < 0 or i >= THEORIES.size() or (told & (1 << i)) != 0 or not enabled():
+	if state < St.CALLED or i < 0 or i >= THEORIES.size() or not enabled():
+		return ""
+	var uid: int = WormPets.uid_of(p)
+	var heard: int = int(_heard.get(uid, _told_before)) if Net.is_online() else told
+	if (heard & (1 << i)) != 0:
 		return ""
 	if Village.marker(Game.village, i, p.inv) == "?":
 		return ""   # принёс, что просили, — сначала задание
+	var fresh: bool = (told & (1 << i)) == 0
 	told |= 1 << i
+	_heard[uid] = heard | (1 << i)
 	var n: int = told_count()
-	p.tell(ALL_TOLD if n == THEORIES.size() else Tr.pack(TOLD, [n, THEORIES.size()]), COLOR)
+	for h in (heroes() if fresh else [p]):
+		h.tell(ALL_TOLD if n == THEORIES.size() else Tr.pack(TOLD, [n, THEORIES.size()]), COLOR)
+	if fresh and i == Village.ELDER:
+		_show(Show.STATE)
 	return THEORIES[i]
 
 
@@ -408,9 +511,14 @@ static func _stored(item: int) -> Dictionary:
 	return {"text": "%s · %s" % [Tr.s("Возьми из сундука"), Tr.s(DB.item_name(item))], "at": World.cell_to_world(c)}
 
 
-static func _bell_at() -> Vector2:
+static func _bell() -> YardBell:
 	var b: YardBell = World.yard_bell
-	return b.bell_center() if b != null and is_instance_valid(b) else World.cell_to_world(World.beacon_cell)
+	return b if b != null and is_instance_valid(b) else null
+
+
+static func _bell_at() -> Vector2:
+	var b: YardBell = _bell()
+	return b.bell_center() if b != null else World.cell_to_world(World.beacon_cell)
 
 
 ## "item" — вещь, которую копит шаг (FarmGoal, Voyage.store_step): пролог рюкзак не считает.
@@ -436,6 +544,7 @@ func load_state(data: Variant) -> void:
 	answered = _num(data, "answered")
 	calls = _num(data, "calls")
 	told = _num(data, "told") & ((1 << THEORIES.size()) - 1)
+	_told_before = told
 
 
 static func _num(data: Dictionary, key: String) -> int:
