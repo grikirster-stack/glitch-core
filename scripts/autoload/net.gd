@@ -231,6 +231,8 @@ var _rejected: Dictionary = {}       ## хост: peer_id → мс отказа 
 var _joining: Dictionary = {}
 ## Котолёт держит терпеливой связь со всеми (patient_peers): конец входа её не сбрасывает.
 var _patient_all: bool = false
+## Кому шлём пинги подряд (_calm_links): peer_id → [срок повтора у прошлой пачки, когда она ушла], мс.
+var _probed: Dictionary = {}
 var _join_t0: int = 0
 var _welcome: Dictionary = {}
 var _signals_wired: bool = false
@@ -366,6 +368,7 @@ func join(ip: String, port: int) -> int:
 	multiplayer.multiplayer_peer = p
 	var server: ENetPacketPeer = p.get_peer(1)
 	_joining.clear()
+	_probed.clear()
 	if server != null:
 		# Мир по сиду и снимок держат кадр секунды — связь с сервером терпеливая до конца входа.
 		server.set_timeout(PEER_TIMEOUT_LIMIT, PATIENT_MIN_MS, PATIENT_MAX_MS)
@@ -463,6 +466,7 @@ func leave(reason: String = "") -> void:
 	_accepted.clear()
 	_rejected.clear()
 	_joining.clear()
+	_probed.clear()
 	_patient_all = false
 	set_process(false)
 	if reason != "":
@@ -777,6 +781,7 @@ func _on_peer_disconnected(id: int) -> void:
 	_accepted.erase(id)
 	_rejected.erase(id)
 	_joining.erase(id)
+	_probed.erase(id)
 	if not is_host() or not peers.has(id):
 		return
 	var info: Dictionary = peers[id]
@@ -832,6 +837,7 @@ func _fail(reason: String) -> void:
 	session = {}
 	peers.clear()
 	_joining.clear()
+	_probed.clear()
 	_drop_held()
 	_patient_all = false
 	set_process(false)
@@ -872,6 +878,7 @@ func _process(_delta: float) -> void:
 		_fail(R_NO_HOST)
 	if not _joining.is_empty():
 		_expire_joins(now)
+	_calm_links(now)
 
 
 ## Хост в созвездии: перечитать список запретов и отключить тех, кому вход закрыт. Решение —
@@ -1463,6 +1470,44 @@ func _expire_joins(now: int) -> void:
 		var pp: ENetPacketPeer = _peer.get_peer(int(id)) if _peer != null else null
 		if pp != null and not _patient_all:
 			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+
+
+## Заминка кончилась — задержку меряем заново. Потерянный пакет ENet повторяет через «задержка плюс
+## четыре разброса», и оба замера сглажены: ответы, которые ждали, пока устройство 12 с строило мир,
+## поднимают срок до 10–30 с, а спадает он с каждым ответом понемногу — и через десять секунд это всё ещё
+## две. Потерялся пакет в это время — его и всё, что по порядку за ним, игрок ждёт столько же: ни построек, ни
+## чата. А срок больше PEER_TIMEOUT_MAX_MS — связь рвётся, не дождавшись повтора («вышел, ничего не
+## сделав» через полминуты после входа, CI 26.12.2026). Поэтому, пока срок больше RETRY_CALM_MS, шлём
+## пинги пачками: ответили на пачку — следующая. Хорошая связь успокаивается за доли секунды.
+const RETRY_CALM_MS: int = 1000
+const PROBE_PINGS: int = 4
+## Молчит (сам ещё замер) — не чаще пачки в столько мс.
+const PROBE_GAP_MS: int = 500
+
+
+## Через сколько мс ENet повторит потерянный пакет этому пиру.
+static func retry_ms(pp: ENetPacketPeer) -> int:
+	return int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+			+ 4.0 * pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE))
+
+
+func _calm_links(now: int) -> void:
+	if _peer == null:
+		return
+	for id: int in (peers.keys() if is_host() else [1]):
+		var pp: ENetPacketPeer = _peer.get_peer(id) if id != 1 or is_client() else null
+		if pp == null or pp.get_state() != ENetPacketPeer.STATE_CONNECTED:
+			continue
+		var retry: int = retry_ms(pp)
+		if retry <= RETRY_CALM_MS:
+			_probed.erase(id)
+			continue
+		var last: Array = _probed.get(id, [0, 0])
+		if retry == int(last[0]) and now - int(last[1]) < PROBE_GAP_MS:
+			continue
+		_probed[id] = [retry, now]
+		for _k in PROBE_PINGS:
+			pp.ping()
 
 
 # ------------------------------------------------------------------ MP-I (#94): ПАРКОВКА
