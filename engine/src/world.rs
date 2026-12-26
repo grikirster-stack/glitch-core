@@ -35,6 +35,7 @@ mod ski;
 mod star;
 mod threat;
 mod touch;
+mod voyage;
 
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
@@ -66,6 +67,7 @@ pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
+pub use voyage::{Answer, Line, Rocket, Voyage, VoyageEvent};
 
 use dawn::{Ores, Regrowth};
 use ninja::Squad;
@@ -237,6 +239,8 @@ pub struct GameWorld {
     pub blooms: i64,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
+    /// Склад, груз и котолёт.
+    pub voyage: Voyage,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -420,6 +424,7 @@ impl GameWorld {
         world.blooms = game.int("light_blooms", 0).max(0);
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
+        world.voyage = Voyage::read(rest.get("voyage"), biome);
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
@@ -530,6 +535,7 @@ impl GameWorld {
             lift: None,
             records: Records::default(),
             bests: Vec::new(),
+            voyage: Voyage::new(land.biome),
             land,
             cells,
             buildings,
@@ -606,6 +612,7 @@ impl GameWorld {
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
+        self.voyage.events.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
@@ -758,11 +765,12 @@ impl GameWorld {
         self.hush();
         self.omens.clear();
         self.rainbow.events.clear();
+        self.voyage.events.clear();
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, ночь,
-    /// жители, растения, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, склад,
+    /// ночь, жители, растения, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -785,11 +793,13 @@ impl GameWorld {
         self.wake_cat();
         self.call_ninjas();
         self.hold_signal();
+        self.tend_voyage();
         self.watch_night();
         self.move_folk();
         self.tend_plants();
         self.regrow_ores();
         self.work();
+        self.drop_rocket();
         self.fade_trail();
         self.light_column();
         self.hear_omens();

@@ -318,7 +318,7 @@ impl GameWorld {
     }
 
     /// Тайник руины или небесный: что в нём, узнают, только открыв.
-    fn is_treasure(&self, cell: Cell) -> bool {
+    pub(super) fn is_treasure(&self, cell: Cell) -> bool {
         let ruins = self.land.ruins.iter().map(|ruin| ruin.chest);
         let sky = self.land.sky_cache.iter().map(|cache| cache.chest);
         ruins.chain(sky).any(|chest| chest == cell)
@@ -476,7 +476,7 @@ impl Building {
     }
 
     /// Ячейки сундука или ящика. У остальных построек их нет.
-    fn slots(&mut self) -> &mut [Stack] {
+    pub(super) fn slots(&mut self) -> &mut [Stack] {
         let chest = self.chest.as_mut();
         chest.map_or(&mut [], |Chest { slots, .. }| slots)
     }

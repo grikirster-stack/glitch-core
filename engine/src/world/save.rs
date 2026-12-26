@@ -82,6 +82,9 @@ impl GameWorld {
         tree.set("game", self.save_game(section("game")));
         tree.set("player", self.save_hero(section("player")));
         tree.set("threat", self.save_night(section("threat")));
+        let mut voyage = section("voyage");
+        self.voyage.save(&mut voyage, self.land.biome, self.home);
+        tree.set("voyage", voyage);
         tree
     }
 
