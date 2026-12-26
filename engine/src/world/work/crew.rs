@@ -1,9 +1,7 @@
 //! Работа сама находит работника (scripts/world/workers.gd): кто куда уходит, когда на своём месте
 //! делать нечего, и как нанимается расколдованный котик.
 
-use super::{
-    ledger, walk, words, Cell, Duty, GameWorld, Variant, Worker, Workplace, NAMES, SELF,
-};
+use super::{ledger, walk, words, Cell, Duty, GameWorld, Variant, Worker, Workplace, NAMES, SELF};
 use crate::{
     body::{cell_of, center, TILE},
     catalog::{

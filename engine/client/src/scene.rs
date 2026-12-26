@@ -123,10 +123,12 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Окно «что возить» у тележки.
+    /// Список вещей: образцы тележки и верстака или заказ ящика.
     sample: Option<Sample>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
+    /// Где в мире таблички над постройками и имена работников.
+    tags: Vec<Rect>,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
@@ -220,6 +222,7 @@ impl Scene {
             window: Window::default(),
             sample: None,
             zones: Zones::default(),
+            tags: Vec::new(),
             notes: Feed::default(),
             lines: Layout::default(),
             flash: 0.,
@@ -368,13 +371,13 @@ impl Scene {
     pub fn choose(&mut self, action: Action) {
         match action {
             Action::Use if self.has_window() => {
-                self.close_window();
+                self.step_back();
                 self.muted = true;
             }
             Action::Place if self.has_window() => self.throw_from_window(),
             _ if self.respite.is_some() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
-            Action::Bag | Action::Close => self.close_window(),
+            Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
             Action::Pulse => self.pulse = !self.has_window(),
@@ -681,7 +684,7 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }
-            Some(Reply::Foreign(cell)) if words::cart_at(&self.world, cell) => {
+            Some(Reply::Foreign(cell)) if words::takes_sample(&self.world, cell) => {
                 self.open_sample(cell);
             }
             _ if idle => self.open_window(None),

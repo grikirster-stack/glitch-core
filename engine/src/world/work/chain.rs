@@ -143,8 +143,7 @@ impl GameWorld {
         if let Some((n, away)) = maker {
             let what = words::place(self.buildings[n].kind);
             let cells = words::plural(away.into(), ["клетка", "клетки", "клеток"]);
-            let words =
-                format!("{what} далеко ({away} {cells}, а надо до {WORK_CHEST_CELLS})");
+            let words = format!("{what} далеко ({away} {cells}, а надо до {WORK_CHEST_CELLS})");
             return (Link::Nobody, words);
         }
         if place.worker.is_some() {
@@ -183,7 +182,8 @@ impl GameWorld {
             let reachable = near.any(|chest| {
                 let chest = &self.buildings[chest];
                 let zone = zone.as_ref();
-                chest.orders().is_none() && zone.is_some_and(|zone| zone.steps(chest.cell).is_some())
+                chest.orders().is_none()
+                    && zone.is_some_and(|zone| zone.steps(chest.cell).is_some())
             });
             if reachable {
                 return None;

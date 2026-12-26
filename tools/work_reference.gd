@@ -41,6 +41,7 @@ var _panel: GDScript
 var _board: GDScript
 var _tr: GDScript
 var _pylons: GDScript
+var _ladder: GDScript
 var _yard := Rect2i()
 var _plan := ""
 var _plan_left := 0
@@ -62,6 +63,7 @@ func _run() -> void:
 	_board = load("res://scripts/world/farm_board.gd")
 	_tr = load("res://scripts/core/tr.gd")
 	_pylons = load("res://scripts/machines/pylon.gd")
+	_ladder = load("res://scripts/machines/machine_plates.gd")
 	_game.connect("notification", _hear)
 	_game.shift_in_scenario = true
 	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
@@ -519,7 +521,8 @@ func _note_frame() -> void:
 
 
 func _noted() -> Dictionary:
-	return {"acts": _acts, "spots": _spots, "said": _words, "luck": _luck(), "talk": _talk(), "freight": _freight()}
+	return {"acts": _acts, "spots": _spots, "said": _words, "luck": _luck(), "talk": _talk(), "freight": _freight(),
+			"plates": _plates()}
 
 
 ## Что в лапах у лесорубов: второе семечко им даёт случай.
@@ -556,6 +559,17 @@ func _freight() -> Array:
 		return [cable.cargo_brief(cab), cable.line_has_orders(cab["a"])])
 
 
+## Таблички над постройками: рамка и на сколько точек она поднята.
+func _plates() -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	_ladder._frame = -1   # ступеньки игра помнит весь кадр, а кадры здесь стоят
+	for m: Node2D in _world.machines.values():
+		var r: Rect2 = m.plate_rect()
+		if r.has_area():
+			out.append_array([r.position.x, r.position.y, r.size.x, _ladder.lift(m)])
+	return out
+
+
 # ------------------------------------------------------------------ КОТИК
 
 func _let_go() -> void:
@@ -587,7 +601,9 @@ func _decide() -> void:
 					break
 	var pulse: bool = _plan_left % 12 < 3
 	_held[KEY_E] = _plan == "visit" and pulse and _is_visit()
-	_held[KEY_X] = _plan == "take" and pulse
+	# Ящик червя ждёт червей: ядро его в лапы пока не даёт.
+	var aimed: Node2D = _world.machines.get(_hero._aim_cell(_aim))
+	_held[KEY_X] = _plan == "take" and pulse and (aimed == null or aimed.kind != "RequestBox")
 	_buttons[MOUSE_BUTTON_RIGHT] = _plan == "build" and pulse \
 			or _plan == "turn" and pulse and is_instance_valid(_mark) and _mark.kind == "Cart"
 	# Кадры физики здесь стоят, а по ним постройки узнают новое нажатие.

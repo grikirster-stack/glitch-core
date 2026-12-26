@@ -4,11 +4,13 @@
 
 use mur_glitch_core::{
     beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
+    canvas::Rect,
     catalog::{self, Item, Machine, Tile},
     dna,
     drops::Drop,
     godot::Variant,
     inventory::Stack,
+    machines::Ladder,
     math::Vec2,
     night::Shadow,
     skills::Skills,
@@ -259,13 +261,32 @@ pub fn compare_freight(when: &str, expected: &Variant, world: &GameWorld) -> usi
         format!("{cargo} {waits}")
     });
     let rust: Vec<String> = rust.collect();
-    let godot = expected.list("freight").iter().map(|row| match row.as_array() {
-        Some([Variant::String(cargo), Variant::Bool(waits)]) => format!("{cargo} {waits}"),
-        other => panic!("не груз, а {other:?}"),
-    });
+    let godot = expected
+        .list("freight")
+        .iter()
+        .map(|row| match row.as_array() {
+            Some([Variant::String(cargo), Variant::Bool(waits)]) => format!("{cargo} {waits}"),
+            other => panic!("не груз, а {other:?}"),
+        });
     let godot: Vec<String> = godot.collect();
     if godot != rust {
         eprintln!("{when}, груз\n  Godot {godot:?}\n  Rust  {rust:?}");
+    }
+    usize::from(godot != rust)
+}
+
+/// Сверить таблички над постройками: где их рамки и на сколько они подняты (`_plates`).
+pub fn compare_plates(when: &str, expected: &Variant, world: &GameWorld) -> usize {
+    let mut ladder = Ladder::new(world);
+    let rust = (0..world.buildings.len()).filter_map(|i| {
+        let (plate, lift) = ladder.plate(i)?;
+        let Rect { x, y, w, .. } = plate.area();
+        Some([x, y, w, lift].map(f64::from))
+    });
+    let rust: Vec<[f64; 4]> = rust.collect();
+    let godot = numbers(expected, "plates").as_chunks::<4>().0;
+    if godot != rust {
+        eprintln!("{when}, таблички\n  Godot {godot:?}\n  Rust  {rust:?}");
     }
     usize::from(godot != rust)
 }

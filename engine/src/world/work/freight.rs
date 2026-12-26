@@ -108,11 +108,7 @@ impl GameWorld {
     /// Гондола стоит у опоры: отдаёт заказанное здесь, лишнее оставляет в сундуке и берёт то, чего
     /// ждут на других станциях (`Cableway.cargo_stop`).
     pub(in crate::world) fn trade(&mut self, cabin: i64, pylon: Cell) {
-        let place = self
-            .cable
-            .cabins
-            .iter()
-            .position(|other| other.id == cabin);
+        let place = self.cable.cabins.iter().position(|other| other.id == cabin);
         let Some(place) = place.filter(|_| self.is_pylon(pylon)) else {
             return;
         };
@@ -284,10 +280,14 @@ impl GameWorld {
                 seen.push(n);
             }
         }
-        for cabin in self.cable.cabins.iter().filter(|cabin| cabin.hangs_on(&line)) {
-            let ours = |(stack, owner): &&(Stack, i64)| {
-                stack.item == item && owners.contains(owner)
-            };
+        for cabin in self
+            .cable
+            .cabins
+            .iter()
+            .filter(|cabin| cabin.hangs_on(&line))
+        {
+            let ours =
+                |(stack, owner): &&(Stack, i64)| stack.item == item && owners.contains(owner);
             let cargo = cabin.cargo.iter().filter(ours);
             have += cargo.map(|(stack, _)| stack.count).sum::<u32>();
         }

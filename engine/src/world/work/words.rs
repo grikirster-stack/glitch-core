@@ -173,7 +173,10 @@ impl GameWorld {
     /// Рядом одни ящики заказа, а класть надо не заказанное: поможет сундук. Тележка и носильщик о
     /// таком не говорят.
     fn needs_plain_chest(&self, i: usize) -> bool {
-        let stores = matches!(self.place(i).job, Job::Basket(_) | Job::Bench(_) | Job::Lumber(_));
+        let stores = matches!(
+            self.place(i).job,
+            Job::Basket(_) | Job::Bench(_) | Job::Lumber(_)
+        );
         stores && self.has_only_orders(i)
     }
 
@@ -299,6 +302,15 @@ impl GameWorld {
         ))
     }
 
+    /// Почему заказ этой строки стоит. `None` — дело идёт или заказывать нечего.
+    pub fn row_trouble(&self, i: usize, row: usize) -> Option<String> {
+        let building = &self.buildings[i];
+        let order = building.orders()?.rows.get(row)?.as_ref()?;
+        let is_short = building.count_of(order.item) < order.count;
+        let why = self.order_trouble(i, order.item).filter(|_| is_short)?;
+        Some(format!("Пока не несут: {why}."))
+    }
+
     /// Что заказано в ящике, одной строкой.
     pub fn orders_line(&self, i: usize) -> String {
         let rows = (0..Orders::ROWS).filter_map(|row| self.row_words(i, row));
@@ -392,8 +404,8 @@ impl GameWorld {
     fn bench_status(&self, i: usize) -> Option<String> {
         let bench = self.bench(i)?;
         let place = self.place(i);
-        let queue = (bench.queue.len() > 1)
-            .then(|| format!("Очередь: {}.", self.item_words(&bench.queue)));
+        let queue =
+            (bench.queue.len() > 1).then(|| format!("Очередь: {}.", self.item_words(&bench.queue)));
         let Some(worker) = place.worker else {
             let hired = self.pool_size(place.owner) > 0;
             let who = match hired {
@@ -512,9 +524,9 @@ impl GameWorld {
 
     /// Рубит ли лесоруб половину растений корзины или больше. Кусты он не трогает.
     fn is_grove_cut(&self, i: usize) -> bool {
-        let stumps = self.places().filter(|(_, place)| {
-            matches!(place.job, Job::Lumber(_)) && place.worker.is_some()
-        });
+        let stumps = self
+            .places()
+            .filter(|(_, place)| matches!(place.job, Job::Lumber(_)) && place.worker.is_some());
         let stumps = stumps.flat_map(|(stump, _)| self.grove(stump));
         let cut: Vec<usize> = stumps.map(|(plant, ..)| plant).collect();
         let cell = self.buildings[i].cell;

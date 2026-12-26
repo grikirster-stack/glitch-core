@@ -1,7 +1,7 @@
 //! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки или растения и строка,
 //! которая отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
-use super::{words, Scene};
+use super::{crew, words, Scene};
 use crate::{
     render::{blend, Canvas},
     screen::Device,
@@ -427,9 +427,13 @@ impl Scene {
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
         } else {
-            // Клетка растения — земля под ним, а буква встаёт у ствола.
+            // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек она не
+            // закрывает.
             let up = i32::from(target.deed == Deed::Pick);
-            (x * SIZE - left, (y - up) * SIZE - top - 15)
+            let (x, y) = (x * SIZE, (y - up) * SIZE - 15);
+            let key = Rect::new((x + 3) as f32, (y + 3) as f32, 11., 11.);
+            let lift = crew::lift(key, &self.tags) as i32;
+            (x - left, y - top - lift)
         };
         Some((target, place))
     }

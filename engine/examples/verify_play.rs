@@ -5,9 +5,9 @@ mod look;
 mod sounds;
 
 use look::{
-    beckon, compare, compare_freight, compare_save, compare_talk, floats, graves, happen, hero, meet, meet_ninjas,
-    meet_workers, numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace,
-    tree,
+    beckon, compare, compare_freight, compare_plates, compare_save, compare_talk, floats, graves,
+    happen, hero, meet, meet_ninjas, meet_workers, numbers, player, relive, settle, share_luck,
+    sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
     brew::Book,
@@ -25,6 +25,7 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
+use std::mem::replace;
 use std::time::{Duration, Instant};
 
 const FRAMES: usize = 60;
@@ -65,7 +66,7 @@ pub fn check(system: &str) {
         world.roll_shadows(1);
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
-        let mut moved = BTreeMap::new();
+        let (mut moved, mut hauled) = (BTreeMap::new(), 0);
         for (second, expected) in room.list("seconds").iter().enumerate() {
             match expected.list("calls") {
                 [] => (),
@@ -179,6 +180,9 @@ pub fn check(system: &str) {
                         let last = moved.insert(cell, now).unwrap_or(now);
                         *labor.entry(kind).or_insert(0) += (now - last).max(0);
                     }
+                    let cargo = world.cable.cabins.iter().map(Cabin::load).sum::<u32>();
+                    let taken = cargo.saturating_sub(replace(&mut hauled, cargo));
+                    *labor.entry("Gondola").or_insert(0) += i64::from(taken);
                 }
                 failures += usize::from(!same);
                 if failures > before + 2 {
@@ -196,6 +200,7 @@ pub fn check(system: &str) {
                     share_luck(&mut world, expected);
                     failures += compare_talk(&when, expected, &world);
                     failures += compare_freight(&when, expected, &world);
+                    failures += compare_plates(&when, expected, &world);
                 }
                 failures += compare(&when, expected, state(&world));
             }

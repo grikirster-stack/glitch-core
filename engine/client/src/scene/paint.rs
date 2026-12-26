@@ -304,7 +304,7 @@ impl Scene {
         self.draw_ninjas(&mut sketch, frame);
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
-        self.draw_tags(&mut sketch, frame);
+        let tags = self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         done(&sketch, Material::Lit);
@@ -333,7 +333,7 @@ impl Scene {
         done(&sketch, Material::Glowing);
         self.draw_speech(&mut sketch, frame);
         done(&sketch, Material::Lit);
-        (self.sketch, self.seams) = (sketch, seams);
+        (self.sketch, self.seams, self.tags) = (sketch, seams, tags);
         (self.behind, self.shine) = (behind, shine);
         self.stones = stones;
         self.flashes.clear();

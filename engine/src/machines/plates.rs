@@ -1,13 +1,13 @@
-//! Таблички над постройками: образец тележки и верстака, счёт ящика заказа. Издали видно, что тут
-//! возят, мастерят и копят. Соседние таблички не ложатся друг на друга, а встают лесенкой
-//! (scripts/machines/machine_plates.gd).
+//! Таблички над постройками: образец тележки и верстака, счёт ящика заказа — и над гондолой с
+//! грузом. Издали видно, что тут возят, мастерят и копят. Соседние таблички не ложатся друг на
+//! друга, а встают лесенкой (scripts/machines/machine_plates.gd).
 
 use super::logic::DIGITS;
 use crate::{
     art::SIZE,
     canvas::{Canvas, Rect},
     catalog::{Item, Rgba},
-    math::{round, Vec2},
+    math::Vec2,
     pixels::Image,
     world::{work::Job, GameWorld},
 };
@@ -48,6 +48,8 @@ enum Face {
     Craft(usize),
     /// Заказ, «лежит/просили»: всё ли набрано.
     Order(String, bool),
+    /// Сколько вещей везёт гондола.
+    Load(String),
 }
 
 /// Табличка над постройкой. Начало координат — середина клетки.
@@ -77,15 +79,25 @@ impl Plate {
         (item != Item::NONE).then_some(Self { item, face })
     }
 
+    /// Табличка гондолы: первая вещь её груза и сколько их всего. Начало координат — середина пола.
+    pub fn cargo(item: Item, count: u32) -> Option<Self> {
+        let face = Face::Load(format!("{count}"));
+        (count > 0).then_some(Self { item, face })
+    }
+
     /// Рамка, пока её никто не поднял.
     pub fn area(&self) -> Rect {
         match &self.face {
             Face::Cargo => Rect::new(-6., -20., 12., 12.),
             Face::Craft(_) => Rect::new(0., -21., 12., 12.),
+            // Точек в ширину нечётно, и округление ставит эти таблички на точку врозь.
             Face::Order(count, _) => {
-                let wide = 15. + (count.len() as f32 * GLYPH - 1.) * DOT;
-                let left = round(f64::from(wide) * -0.5) as f32;
-                Rect::new(left, -22., wide, 14.)
+                let half = counted(count);
+                Rect::new(-half - 1., -22., 2. * half + 1., 14.)
+            }
+            Face::Load(count) => {
+                let half = counted(count);
+                Rect::new(-half, -63., 2. * half + 1., 14.)
             }
         }
     }
@@ -95,15 +107,15 @@ impl Plate {
         let area = self.area().moved(Vec2::new(0., f64::from(-lift)));
         canvas.rect(area, PLATE);
         if lift <= 0. {
-            let leg = match self.face {
-                Face::Craft(_) => Rect::new(5., -9., 2., 4.),
-                _ => Rect::new(-1., -8., 2., 2.),
+            let (left, tall) = match self.face {
+                Face::Craft(_) => (5., 4.),
+                _ => (-1., 2.),
             };
-            canvas.rect(leg, PLATE);
+            canvas.rect(Rect::new(left, area.bottom(), 2., tall), PLATE);
         }
         let (x, y) = (area.x, area.y);
         let place = match self.face {
-            Face::Order(..) => Rect::new(x + 1., y + 2., 10., 10.),
+            Face::Order(..) | Face::Load(_) => Rect::new(x + 1., y + 2., 10., 10.),
             _ => Rect::new(x + 2., y + 2., 8., 8.),
         };
         let whole = Rect::new(0., 0., icon.width as f32, icon.height as f32);
@@ -116,12 +128,17 @@ impl Plate {
                     canvas.rect(Rect::new(x + 3. + 2. * k as f32, y + 10., 1., 1.), QUEUED);
                 }
             }
-            Face::Order(count, done) => {
-                let color = if *done { FILLED } else { COUNT };
-                write(canvas, (x + 12., y + 2.), count, color);
+            Face::Order(count, true) => write(canvas, (x + 12., y + 2.), count, FILLED),
+            Face::Order(count, false) | Face::Load(count) => {
+                write(canvas, (x + 12., y + 2.), count, COUNT);
             }
         }
     }
+}
+
+/// Половина ширины таблички со значком и счётом, без средней точки.
+fn counted(count: &str) -> f32 {
+    6. + count.len() as f32 * GLYPH * DOT * 0.5
 }
 
 /// Счёт пиксельными цифрами (`PixelCanvas.draw_glyphs`).

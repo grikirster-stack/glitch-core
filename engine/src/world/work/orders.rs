@@ -18,12 +18,26 @@ use crate::{
 use alloc::{format, string::String, vec::Vec};
 use core::mem::take;
 
-/// Самое большое число заказа и число нового.
-const MOST: u32 = 99;
-const USUAL: u32 = 10;
 /// Числа, по которым шагают «−» и «+».
 const STEPS: [u32; 18] = [
-    1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, MOST,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    15,
+    20,
+    25,
+    30,
+    40,
+    50,
+    60,
+    80,
+    Orders::MOST,
 ];
 /// Раз в столько секунд ящик считает, чего не хватает мастерам рядом.
 const DERIVE: f64 = 1.;
@@ -60,6 +74,9 @@ fn can_order(item: Item) -> bool {
 impl Orders {
     /// Сколько вещей помнит ящик.
     pub const ROWS: usize = 4;
+    /// Число нового заказа и самое большое.
+    pub const USUAL: u32 = 10;
+    pub const MOST: u32 = 99;
 
     pub(super) fn read(saved: &Variant) -> Self {
         let mut orders = Self::default();
@@ -75,7 +92,7 @@ impl Orders {
             if let Some(slot) = place.and_then(|row| orders.rows.get_mut(row)) {
                 *slot = Some(Order {
                     item,
-                    count: number(count).clamp(1, MOST.into()) as u32,
+                    count: number(count).clamp(1, Self::MOST.into()) as u32,
                     auto: false,
                 });
             }
@@ -331,7 +348,7 @@ impl GameWorld {
                         if short == 0 {
                             continue;
                         }
-                        let total = (count(&need, part) + short).min(MOST);
+                        let total = (count(&need, part) + short).min(Orders::MOST);
                         match need.iter_mut().find(|(other, _)| *other == part) {
                             Some((_, count)) => *count = total,
                             None => need.push((part, total)),
@@ -463,7 +480,9 @@ impl GameWorld {
         let slots = holds.chest.iter().flat_map(|chest| &chest.slots);
         let lying = slots.filter(|slot| !slot.is_empty()).map(|slot| slot.item);
         let made = made.map(|recipe| recipe.out);
-        let now = holds.orders().and_then(|orders| orders.rows.get(row)?.as_ref());
+        let now = holds
+            .orders()
+            .and_then(|orders| orders.rows.get(row)?.as_ref());
         // Нынешняя вещь остаётся в списке, даже если игрок её не знает.
         let now = now.map(|order| order.item);
         let known = self.bag.seen.iter().chain(made).chain(lying);
@@ -492,9 +511,7 @@ impl GameWorld {
         let orders = self.orders_mut(i);
         if let Some(other) = orders.row_of(item).filter(|&other| other != row) {
             if orders.is_own(item) {
-                return format!(
-                    "Вещь «{name}» уже заказана в соседней ячейке: число меняй там."
-                );
+                return format!("Вещь «{name}» уже заказана в соседней ячейке: число меняй там.");
             }
             // Ту же вещь ящик заказал сам, теперь её заказывает хозяин.
             orders.rows[other] = None;
@@ -502,7 +519,7 @@ impl GameWorld {
         let same = orders.rows[row].filter(|order| order.item == item && !order.auto);
         let order = same.unwrap_or(Order {
             item,
-            count: USUAL,
+            count: Orders::USUAL,
             auto: false,
         });
         orders.rows[row] = Some(order);
@@ -532,16 +549,14 @@ impl GameWorld {
         };
         let is_last = more && next.is_none();
         let row = &mut self.orders_mut(i).rows[row];
-        *row = next
-            .or(is_last.then_some(order.count))
-            .map(|count| Order {
-                count,
-                auto: false,
-                ..order
-            });
+        *row = next.or(is_last.then_some(order.count)).map(|count| Order {
+            count,
+            auto: false,
+            ..order
+        });
         match next {
             Some(count) => format!("Заказ: {name} × {count}."),
-            None if more => format!("Больше {MOST} в один ящик не заказать."),
+            None if more => format!("Больше {} в один ящик не заказать.", Orders::MOST),
             None => format!("Заказ снят: {name}."),
         }
     }

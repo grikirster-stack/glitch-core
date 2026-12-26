@@ -60,12 +60,15 @@ impl GameWorld {
     /// них по сторонам.
     pub(super) fn grove(&self, i: usize) -> impl Iterator<Item = (usize, i32, i32)> + '_ {
         let cell = self.buildings[i].cell;
-        self.plants.iter().enumerate().filter_map(move |(n, plant)| {
-            let (x, y) = plant.stands();
-            let (dx, dy) = (x - cell.x, y - cell.y);
-            let near = dx.abs() <= LUMBER_REACH && dy.abs() <= LUMBER_REACH;
-            (near && falls(plant)).then_some((n, dx, dy))
-        })
+        self.plants
+            .iter()
+            .enumerate()
+            .filter_map(move |(n, plant)| {
+                let (x, y) = plant.stands();
+                let (dx, dy) = (x - cell.x, y - cell.y);
+                let near = dx.abs() <= LUMBER_REACH && dy.abs() <= LUMBER_REACH;
+                (near && falls(plant)).then_some((n, dx, dy))
+            })
     }
 
     /// Ближнее взрослое дерево, но сперва то, чьим брёвнам есть место. Чьи брёвна заказаны и

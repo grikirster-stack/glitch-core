@@ -3,6 +3,7 @@ use super::{words, Scene};
 use mur_glitch_core::{
     art::SIZE,
     canvas::{self, Rect},
+    machines::Plate,
     math::Vec2,
     street::{self, CabinLook},
     world::{Cabin, Lift},
@@ -29,11 +30,15 @@ impl Scene {
         }
     }
 
-    /// Передние стенки гондол — поверх седока.
+    /// Передние стенки гондол — поверх седока, а над канатом табличка: что везёт и сколько.
     pub(super) fn draw_cabin_fronts(&self, sketch: &mut canvas::Canvas, frame: Rect) {
         for cabin in self.cabins(frame) {
             sketch.move_to(cabin.floor().rounded());
             street::cabin_front(sketch);
+            let first = cabin.cargo().next();
+            if let Some(plate) = first.and_then(|first| Plate::cargo(first.item, cabin.load())) {
+                plate.draw(sketch, self.gallery.album.icon(plate.item), 0.);
+            }
         }
     }
 

@@ -235,7 +235,7 @@ impl App {
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
         match &mut self.scene {
-            Some(scene) if scene.has_window() => scene.close_window(),
+            Some(scene) if scene.has_window() => scene.step_back(),
             Some(_) => self.leave(),
             None if self.page.is_some() => self.toggle_atlas(),
             None => return false,

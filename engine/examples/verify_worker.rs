@@ -135,7 +135,10 @@ fn main() {
         match &mut place.job {
             Job::Cart(cart) => cart.only = goods[0],
             Job::Bench(bench) => {
-                bench.queue = goods.into_iter().filter(|&item| item != Item::NONE).collect();
+                bench.queue = goods
+                    .into_iter()
+                    .filter(|&item| item != Item::NONE)
+                    .collect();
                 bench.sample = bench.queue.first().copied().unwrap_or(Item::NONE);
             }
             Job::Box(orders) => {

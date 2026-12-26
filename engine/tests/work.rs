@@ -213,6 +213,101 @@ fn a_picker_carries_apples_to_the_chest() {
     assert_eq!(world.plants.last().unwrap().fruit, 0);
 }
 
+/// Заказали зеркало, а стекла на него нет. Ящик сам дописывает строку, мастер делает стекло, а из
+/// него и слитков — зеркало. Заказ набран — второго зеркала он не делает.
+#[test]
+fn a_crafter_fills_the_order_and_its_supplies() {
+    let mut world = yard();
+    let [chest, bench, boxed] = [
+        (Machine::Chest, 1),
+        (Machine::Bench, 3),
+        (Machine::OrderBox, 5),
+    ]
+    .map(|(kind, right)| build(&mut world, kind, right));
+    let goods = [(Item::SAND, 20), (Item::COPPER_INGOT, 10)];
+    stock(&mut world, chest, &goods);
+    for item in [Item::SAND, Item::COPPER_INGOT, Item::GLASS] {
+        world.bag.seen.insert(item); // по находкам открываются рецепты
+    }
+    let said = world.choose_sample(bench, Item::MIRROR);
+    assert!(said.contains("Мастеру нужно: медный слиток × 2 и стекло"), "{said}");
+    let said = world.choose_sample(bench, Item::GLASS);
+    assert!(said.contains("в очереди под номером 2"), "{said}");
+    world.choose_order(boxed, 0, Item::MIRROR);
+    while world.buildings[boxed].orders().unwrap().rows[0].unwrap().count > 1 {
+        world.step_order(boxed, 0, false);
+    }
+    let (place, words) = world.hire(center((at(3).x, at(3).y)));
+    assert_eq!(place, Some(bench), "{words}");
+    live(&mut world, 3.);
+    let helps = world.buildings[boxed].orders().unwrap().rows[1].unwrap();
+    assert_eq!((helps.item, helps.count, helps.auto), (Item::GLASS, 1, true));
+    assert_eq!(world.bench(bench).unwrap().sample, Item::GLASS);
+    live(&mut world, 45.);
+    assert_eq!(stored(&world, boxed, Item::MIRROR), 1);
+    let left = goods.map(|(item, _)| stored(&world, chest, item));
+    assert_eq!(left, [16, 8], "стекло никто не заказывал, его мастер делает про запас");
+    let orders = world.buildings[boxed].orders().unwrap();
+    assert_eq!(orders.rows[1..], [None; 3], "свою строку ящик стёр");
+    world.choose_sample(bench, Item::GLASS);
+    live(&mut world, 20.);
+    assert_eq!(duty(&world, bench), (Duty::Idle, Some(Why::Done)));
+}
+
+/// Лесоруб рубит взрослое дерево, сажает на его месте семечко и несёт брёвна в сундук.
+#[test]
+fn a_feller_leaves_a_sapling_behind() {
+    let mut world = yard();
+    let chest = build(&mut world, Machine::Chest, 1);
+    let stump = build(&mut world, Machine::Lumber, 2);
+    world.set_tile(HOME + 6, FLOOR, Tile::GRASS.0);
+    world.bag.slots[world.bag.selected] = Stack::new(Item::SEED_APPLE, 1);
+    world.sow_held(at(6)).unwrap();
+    assert_eq!(hire(&mut world), stump);
+    live(&mut world, 1.5);
+    assert_eq!(world.note_over(stump), Some("деревья растут"));
+
+    world.clock.seconds += 400.;
+    let grown = |world: &GameWorld| {
+        let tree = world.plants.last().unwrap();
+        tree.alive && tree.growth(world.clock.seconds) >= 1.
+    };
+    assert!(grown(&world));
+    live(&mut world, 25.);
+    assert!(stored(&world, chest, Item::LOG) > 0);
+    assert!(world.plants.last().unwrap().alive && !grown(&world));
+}
+
+/// Носильщик несёт заказанное из любого сундука в зоне копилки, по шесть вещей за раз.
+#[test]
+fn a_porter_fetches_the_order_from_the_whole_zone() {
+    let mut world = yard();
+    bank(&mut world, 4, 5);
+    let boxed = build(&mut world, Machine::OrderBox, 1);
+    let chest = build(&mut world, Machine::Chest, 14);
+    stock(&mut world, chest, &[(Item::GLASS, 9), (Item::STONE, 9)]);
+    assert!(world.row_trouble(boxed, 0).is_none(), "заказа ещё нет");
+    world.choose_order(boxed, 0, Item::GLASS);
+    let trouble = world.row_trouble(boxed, 0);
+    assert_eq!(trouble.as_deref(), Some("Пока не несут: ящику нужен работник."));
+    assert_eq!(hire(&mut world), boxed);
+    live(&mut world, 14.);
+    assert_eq!(stored(&world, boxed, Item::GLASS), 6);
+    live(&mut world, 14.);
+    assert_eq!(stored(&world, boxed, Item::GLASS), 9);
+    assert_eq!(world.note_over(boxed), Some("нечего нести"));
+    assert_eq!(world.workplace(boxed).unwrap().moved, 9);
+
+    // Число шагает по лесенке до 99, а ниже единицы заказ снят.
+    let steps = |world: &mut GameWorld, more| {
+        let said = (0..20).map(|_| world.step_order(boxed, 0, more));
+        said.collect::<Vec<_>>()
+    };
+    let last = steps(&mut world, true).pop().unwrap();
+    assert_eq!(last, "Больше 99 в один ящик не заказать.");
+    assert!(steps(&mut world, false).contains(&"Заказ снят: стекло.".into()));
+}
+
 /// Первая смена даром, за каждую следующую работник берёт рыбку из копилки, а без неё ждёт.
 #[test]
 fn a_shift_costs_a_fish() {

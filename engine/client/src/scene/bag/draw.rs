@@ -9,19 +9,19 @@ use mur_glitch_core::{
     catalog::{balance::BLUEPRINT_ORDER, Item, Machine, Section},
     craft::Line,
     inventory::Moved,
-    world::{Notice, Side, Slot},
+    world::{work::Orders, Notice, Side, Slot},
 };
 
 pub(super) const TITLE: u32 = 0xd9edff;
-const HEAD: u32 = 0xb3e6ff;
+pub(super) const HEAD: u32 = 0xb3e6ff;
 pub(super) const TEXT: u32 = 0xebf2ff;
 pub(super) const DIM: u32 = 0x9eabc2;
-const STORY: u32 = 0xf7ebc2;
+pub(super) const STORY: u32 = 0xf7ebc2;
 pub(super) const GOOD: u32 = 0x73f28c;
 const BAD: u32 = 0xff8073;
 const LACK: u32 = 0xff9966;
 pub(super) const WARN: u32 = 0xffb859;
-const CHEST: u32 = 0xffcc66;
+pub(super) const CHEST: u32 = 0xffcc66;
 pub(super) const HELD: u32 = 0xffe680;
 pub(super) const PAPER: u32 = 0x0f121a;
 pub(super) const CELL: u32 = 0x212630;
@@ -70,6 +70,7 @@ impl Scene {
                     }
                 }
                 Spot::Section(section) => self.draw_section(canvas, section, area, hot),
+                Spot::Order(row) => self.draw_order(canvas, row, area, hot),
                 _ => self.draw_button(canvas, spot, area, hot),
             }
         }
@@ -113,10 +114,17 @@ impl Scene {
                         здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
             canvas.rows((x, y + 6), plan.big, &wrap(hint, 36), DIM);
         }
+        let boxed = self.opened_box().is_some();
+        if boxed {
+            self.draw_orders(canvas);
+        }
         let Area(x, y, ..) = plan.line;
         if touch && opened.is_some() {
-            let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
-            canvas.rows((x, 214), plan.big, &wrap(words, 32), DIM);
+            // У ящика заказа тут его строки.
+            if !boxed {
+                let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
+                canvas.rows((x, 214), plan.big, &wrap(words, 32), DIM);
+            }
             return;
         }
         let listed = window.listed(world).len();
@@ -322,6 +330,7 @@ impl Scene {
         let locked = chest.is_some_and(|chest| chest.locked);
         let finger = self.window.finger;
         let touch = self.device == Device::Touch;
+        let order = self.order(self.window.row);
         let (words, live) = match spot {
             Spot::Take => ("Забрать всё", stored),
             Spot::Put => ("Сложить всё", packed),
@@ -330,6 +339,8 @@ impl Scene {
             Spot::Lock if locked => ("Снять замочек", true),
             Spot::Lock if touch => ("Замочек", true),
             Spot::Lock => ("Повесить замочек", true),
+            Spot::Less => ("-", order.is_some()),
+            Spot::More => ("+", order.is_some_and(|order| order.count < Orders::MOST)),
             Spot::Shift => ("Переложить", finger == Finger::Move),
             Spot::Look if !world.hand.is_empty() => ("Бросить", true),
             Spot::Look => ("Осмотр", finger == Finger::Look),
@@ -361,8 +372,16 @@ impl Scene {
         let Area(x, y, wide, tall) = plan.frame;
         let (told, tone, left) = &self.window.told;
         let told = (*left > 0.).then_some(told);
+        let letters = (wide - 16) / text::width("О", plan.big);
         if let Some(told) = told.filter(|_| !touch) {
-            canvas.label(x + 8, y + tall - 26, 1, told, *tone);
+            let rows = wrap(told, letters as usize);
+            for (row, words) in (0..2).zip(&rows) {
+                canvas.label(x + 8, y + tall - 26 + row * 13, 1, words, *tone);
+            }
+            if rows.len() > 1 {
+                // Длинный ответ важнее подсказки под ним.
+                return;
+            }
         }
         let world = &self.world;
         let hand = world.hand;
@@ -389,8 +408,7 @@ impl Scene {
         if touch {
             // Крупной строке нужно всё место внизу, и ответ важнее подсказки.
             let (words, color) = told.map_or((&words, color), |told| (told, *tone));
-            let columns = (wide - 16) / text::width("О", plan.big);
-            let rows = wrap(words, columns as usize);
+            let rows = wrap(words, letters as usize);
             canvas.rows((x + 8, y + tall - 38), plan.big, &rows, color);
         } else {
             canvas.label(x + 8, y + tall - 13, 1, &words, color);
@@ -513,6 +531,8 @@ impl Scene {
                 let words = "С замочком работники, прилавок и ракета этот сундук не трогают";
                 say(words, TEXT);
             }
+            Spot::Order(row) => return self.order_tip(row),
+            Spot::Less | Spot::More => return self.step_tip(spot == Spot::More),
             Spot::Close | Spot::Look | Spot::Shift | Spot::Outside => {}
         }
         lines.retain(|(words, _)| !words.is_empty());

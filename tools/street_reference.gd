@@ -106,12 +106,15 @@ func _fountain() -> void:
 func _cableway() -> void:
 	var script: GDScript = recorder.open_node("res://scripts/world/cableway.gd", {
 		"_front.draw_": "Pen.pen.draw_",
+		"PixelCanvas.draw_glyphs(_front, ": "glyphs.draw_glyphs(Pen.pen, ",
+		"PixelCanvas.can_draw()": "true",
 		"if powered(cab):": "if lit:",
-		"var _front: Node2D = null": "var _front: Node2D = null\nvar lit := false",
+		"var _front: Node2D = null": 'var _front: Node2D = null\nvar lit := false\n'
+				+ 'static var glyphs = Pen.open("res://scripts/core/pixel_canvas.gd")',
 	})
 	for i in 40:
 		var line: Node2D = script.new()
-		var from := Vector2i(rng.randi_range(10, 600), rng.randi_range(10, 150))
+		var from := Vector2i(rng.randi_range(70, 570), rng.randi_range(10, 150))   # и опоры, и гондола внутри мира
 		var to := from + Vector2i(rng.randi_range(-60, 60), rng.randi_range(-20, 20))
 		line.links = {from: [to], to: [from]}
 		var share: float = 0.0 if i < 10 else rng.randf()
@@ -127,7 +130,6 @@ func _cableway() -> void:
 		canvas.out.put_double(share)
 		line._draw()
 		canvas.end_list()
-		cab.erase("cargo")   # табличку груза в ядре рисовать ещё не для чего: заказов там нет
 		line._draw_fronts()
 		canvas.end_list()
 		line.free()

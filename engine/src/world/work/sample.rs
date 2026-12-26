@@ -181,9 +181,7 @@ impl GameWorld {
 
     fn cannot_make(&self, item: Item) -> String {
         let name = self.catalog.item_name(item);
-        format!(
-            "{name} на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками."
-        )
+        format!("{name} на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.")
     }
 
     fn new_sample(&self, item: Item, instead: &str) -> String {
