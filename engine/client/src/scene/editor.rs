@@ -1,0 +1,347 @@
+//! Свободный обзор мастерской. Экран Godot вдвое больше кадра клиента.
+use super::{hud, minimap, words, Action, Device, Frame, Scene, Vec2, STEP};
+use crate::{pad::Key, render::Canvas, text, MIDDLE, SECOND};
+use mur_glitch_core::{
+    body::TILE,
+    editor::{Camera, Drag},
+    terrain,
+};
+
+#[cfg(test)]
+mod tests;
+
+pub(super) struct Editor {
+    camera: Camera,
+    fingers: Vec<(i32, Vec2)>,
+    drag: Option<Drag>,
+}
+
+fn screen((x, y): (i32, i32)) -> Vec2 {
+    Vec2::new(2. * f64::from(x), 2. * f64::from(y))
+}
+
+impl Editor {
+    pub(super) fn resize(&mut self, shape: Frame) {
+        self.camera.resize(screen(shape.size));
+    }
+
+    pub(super) fn release_all(&mut self) {
+        self.fingers.clear();
+        self.drag = None;
+        self.camera.end_pinch();
+    }
+
+    fn press(&mut self, id: i32, at: Vec2) {
+        match self.fingers.as_slice() {
+            [] => self.drag = Some(Drag::start(at)),
+            [(_, first)] => {
+                self.drag = None;
+                self.camera.begin_pinch(*first, at);
+            }
+            _ => return,
+        }
+        self.fingers.push((id, at));
+    }
+
+    fn move_to(&mut self, id: i32, at: Vec2) {
+        let Some((_, point)) = self.fingers.iter_mut().find(|p| p.0 == id) else {
+            return;
+        };
+        *point = at;
+        if let [(_, a), (_, b)] = self.fingers.as_slice() {
+            self.camera.pinch(*a, *b);
+        } else if let Some(drag) = &mut self.drag {
+            drag.update(&mut self.camera, at);
+        }
+    }
+}
+
+impl Scene {
+    pub fn editing(&self) -> bool {
+        self.editor.is_some()
+    }
+
+    pub(super) fn editor_camera(&self) -> Option<&Camera> {
+        self.editor.as_ref().map(|e| &e.camera)
+    }
+
+    pub fn store_view(&mut self) {
+        if let Some(editor) = &self.editor {
+            self.world.save_editor_camera(&editor.camera);
+        }
+    }
+
+    fn editor_available(&self) -> bool {
+        self.world.is_workshop()
+            && !self.has_window()
+            && !self.world.hero.is_dead()
+            && self.world.voyage.flight.is_none()
+    }
+
+    pub fn toggle_editor(&mut self) -> bool {
+        if !self.editor_available() {
+            return false;
+        }
+        self.drop_fingers();
+        self.taking = None;
+        self.tapped.1 = 0;
+        self.using = false;
+        self.pulse = false;
+        self.shake = 0.;
+        if let Some(editor) = self.editor.take() {
+            self.world.save_editor_camera(&editor.camera);
+            self.world.walk_from_editor(editor.camera.center());
+            self.camera = self.aim();
+        } else {
+            self.world.begin_editing();
+            self.step_room();
+            self.doze = Default::default();
+            let Some(camera) = self.world.open_editor_camera(screen(self.shape.size)) else {
+                return false;
+            };
+            self.editor = Some(Editor {
+                camera,
+                fingers: Vec::with_capacity(2),
+                drag: None,
+            });
+        }
+        // При первом открытии файла Godot часы и вид уйдут в копию, даже если
+        // игрок из обзора вернётся сразу в атлас.
+        self.touched = true;
+        self.settle();
+        true
+    }
+
+    pub(super) fn step_editor(&mut self, held: impl Fn(Action) -> bool) {
+        let busy = self.has_window();
+        let editor = self.editor.as_mut().unwrap();
+        let right = i32::from(held(Action::Right)) - i32::from(held(Action::Left));
+        let down =
+            i32::from(held(Action::Down) || held(Action::Save)) - i32::from(held(Action::Up));
+        let fast = held(Action::Shift) || self.device == Device::Gamepad && held(Action::Sprint);
+        editor.camera.tick(
+            STEP,
+            Vec2::new(right.into(), down.into()),
+            fast,
+            busy || held(Action::Control),
+        );
+        self.world.step_editing(editor.camera.center());
+        self.cues.append(&mut self.world.ear.cues);
+        self.sparks.step(&self.world, self.frame());
+        self.minimap.step(&self.world);
+        if !busy && self.notes.age(STEP, true, self.lines.shown) {
+            self.arrange_notes();
+        }
+        self.step_window();
+    }
+
+    pub(super) fn choose_editor(&mut self, action: Action) {
+        match action {
+            Action::ZoomIn => self.zoom_at(1., None),
+            Action::ZoomOut => self.zoom_at(-1., None),
+            Action::WorkshopClock => self.cycle_clock(),
+            Action::Close => self.open_pause(),
+            Action::Bag => self.open_window(None),
+            _ => (),
+        }
+    }
+
+    pub fn zoom_at(&mut self, turns: f64, at: Option<(i32, i32)>) {
+        if let Some(editor) = &mut self.editor {
+            if turns.is_finite() {
+                editor.camera.zoom_by(turns, at.map(screen));
+            }
+        }
+    }
+
+    pub fn drag_editor(&mut self, id: i32, at: (i32, i32)) {
+        if let Some(editor) = &mut self.editor {
+            editor.move_to(id, screen(at));
+        }
+    }
+
+    pub fn lift_editor(&mut self, id: i32) {
+        if let Some(editor) = &mut self.editor {
+            if editor.fingers.iter().any(|f| f.0 == id) {
+                // Оставшийся после щипка палец ждёт нового касания.
+                editor.release_all();
+            }
+        }
+    }
+
+    /// Панель и миникарта забирают нажатие до отпускания. Середина карты
+    /// в экранных координатах соответствует середине мира.
+    pub fn press_editor(&mut self, id: i32, point: (i32, i32)) -> Option<Action> {
+        if id != MIDDLE && id != SECOND {
+            for (area, action) in self.editor_bar() {
+                if inside(area, point) {
+                    return Some(action);
+                }
+            }
+            let area @ [x, y, w, h] = self.map_area();
+            if inside(area, point) {
+                let x = f64::from(point.0 - x) * terrain::WIDTH as f64 * TILE / f64::from(w);
+                let y = f64::from(point.1 - y) * terrain::HEIGHT as f64 * TILE / f64::from(h);
+                self.editor
+                    .as_mut()
+                    .unwrap()
+                    .camera
+                    .jump_to(Vec2::new(x, y));
+                return None;
+            }
+        }
+        if id != SECOND {
+            self.editor.as_mut().unwrap().press(id, screen(point));
+        }
+        None
+    }
+
+    fn editor_button(&self) -> Area {
+        let [left, top, ..] = self.shape.insets;
+        if self.by_touch() {
+            let b = self.pad.key(Key::Pulse);
+            [b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r]
+        } else {
+            [left + 8, top + 49, 90, 23]
+        }
+    }
+
+    pub fn on_editor_button(&self, point: (i32, i32)) -> bool {
+        if !self.editor_available() {
+            return false;
+        }
+        if self.by_touch() {
+            let b = self.pad.key(Key::Pulse);
+            (point.0 - b.x).pow(2) + (point.1 - b.y).pow(2) <= b.r * b.r
+        } else {
+            inside(self.editor_button(), point)
+        }
+    }
+
+    pub(super) fn draw_editor_button(&self, canvas: &mut Canvas) {
+        if !self.editor_available() {
+            return;
+        }
+        if self.by_touch() {
+            let b = self.pad.key(Key::Pulse);
+            canvas.circle(b, (hud::PLATE, 0.9), (MINT, 0.9));
+            for i in -6..=6 {
+                canvas.rect(b.x + i - 1, b.y - i - 6, 4, 4, MINT);
+            }
+            canvas.rect(b.x - 9, b.y + 5, 3, 3, hud::LINE);
+            canvas.label(
+                b.x - text::width("обзор", 1) / 2,
+                b.y + 10,
+                1,
+                "обзор",
+                hud::LINE,
+            );
+        } else {
+            button(
+                canvas,
+                self.editor_button(),
+                if self.device == Device::Gamepad {
+                    "Back  Обзор"
+                } else {
+                    "C  Обзор"
+                },
+            );
+        }
+    }
+
+    pub(super) fn editor_bar(&self) -> [(Area, Action); 5] {
+        let [left, top, ..] = self.shape.insets;
+        let mut x = left + 8;
+        let size = if self.by_touch() {
+            (48. * self.shape.thumb).round() as i32
+        } else {
+            30
+        };
+        let available = (self.map_area()[0] - x - 24).max(0);
+        let side = size.min((available - 64) / 5).max(26);
+        let mut next = |action, plus| {
+            let width = side + plus;
+            let area = [x, top + 6, width, side];
+            x += width + 4;
+            (area, action)
+        };
+        [
+            next(Action::Editor, 34),
+            next(Action::ZoomOut, 0),
+            next(Action::ZoomIn, 0),
+            next(Action::WorkshopClock, 16),
+            next(Action::Close, 14),
+        ]
+    }
+
+    pub(super) fn draw_editor(&self, canvas: &mut Canvas) {
+        let Some(camera) = self.editor_camera() else {
+            return;
+        };
+        if self.has_window() {
+            return;
+        }
+        let hour = words::hour(&self.world.clock);
+        let walk = match self.device {
+            Device::Keys => "C  Котик",
+            Device::Touch => "Котик",
+            Device::Gamepad => "Back Котик",
+        };
+        for ((area, _), label) in self
+            .editor_bar()
+            .into_iter()
+            .zip([walk, "-", "+", hour, "Меню"])
+        {
+            button(canvas, area, label);
+        }
+        let area @ [x, y, w, h] = self.map_area();
+        minimap::landscape(canvas, &self.world, &self.minimap, area);
+        let (origin, size) = camera.view_rect();
+        let bounds = |at: f64, len: f64, cells: usize, side: i32| {
+            let map = |p: f64| (p * f64::from(side) / (cells as f64 * TILE)).round() as i32;
+            let a = map(at).clamp(0, side - 2);
+            (a, map(at + len).clamp(a + 2, side) - a)
+        };
+        let (dx, width) = bounds(origin.x(), size.x(), terrain::WIDTH, w);
+        let (dy, height) = bounds(origin.y(), size.y(), terrain::HEIGHT, h);
+        canvas.border(x + dx, y + dy, width, height, 0xffdb72);
+        let hint = match self.device {
+            Device::Keys => "WASD  Движение    Shift  Быстрее    Колесо  Масштаб    F5  Запись",
+            Device::Touch => "Двигай карту пальцем, двумя меняй масштаб",
+            Device::Gamepad => "Стик  Движение    LB / RB  Масштаб",
+        };
+        let line = format!("Обзор  {:.2}x    {}", camera.zoom(), hint);
+        let width = text::width(&line, 1);
+        let x = (self.shape.size.0 - width) / 2;
+        let y = self.shape.size.1 - self.shape.insets[3] - 20;
+        canvas.panel(x - 6, y - 4, width + 12, 15, hud::PLATE);
+        canvas.label(x, y, 1, &line, hud::LINE);
+        self.draw_notes(canvas);
+    }
+}
+
+type Area = [i32; 4];
+const MINT: u32 = 0x7fe6d2;
+
+fn inside([x, y, w, h]: Area, (u, v): (i32, i32)) -> bool {
+    (x..x + w).contains(&u) && (y..y + h).contains(&v)
+}
+
+fn button(canvas: &mut Canvas, [x, y, w, h]: Area, label: &str) {
+    canvas.panel(x, y, w, h, hud::PLATE);
+    canvas.border(x, y, w, h, MINT);
+    let scale = if label == "+" || label == "-" {
+        (h / 15).clamp(2, 4)
+    } else if h >= 44 && text::width(label, 2) <= w - 6 {
+        2
+    } else {
+        1
+    };
+    canvas.label(
+        x + (w - text::width(label, scale)) / 2,
+        y + (h - 7 * scale) / 2,
+        scale,
+        label,
+        hud::LINE,
+    );
+}

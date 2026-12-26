@@ -1,8 +1,9 @@
 extends "res://tools/machines_reference.gd"
 ## Эталон рисунка работников для ядра на Rust (ADR-037): корзина, тележка, верстак, пенёк, ящик заказа,
-## удочка и пост с котиком — у места, в ходке, на стене, в камне, спит, ждёт рыбку, несёт груз, стучит
-## молотком, рыбачит, обходит дозором, — знаки приказов света и таблички. А ещё рыбки, рачки и табличка
-## запаса над водой. Где котик и что он делает, выбирает случай. Сверяет engine/examples/verify_worker.rs.
+## удочка, пост и прилавок с котиком — у места, в ходке, на стене, в камне, спит, ждёт рыбку, несёт груз,
+## стучит молотком, рыбачит, обходит дозором, продаёт, — очередь у прилавка, знаки приказов света и
+## таблички. А ещё рыбки, рачки и табличка запаса над водой. Где котик и что он делает, выбирает случай.
+## Сверяет engine/examples/verify_worker.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/worker_reference.gd --quit-after 2
 
@@ -12,9 +13,14 @@ const HIRED := 400
 const CRITTERS := 400
 const CATS: Array[String] = ["res://scripts/core/avatar.gd", "res://scripts/entities/cat_mob.gd", "res://scripts/entities/ninja_cat.gd",
 	"res://scripts/world/workers.gd", "res://scripts/entities/water_life.gd"]
-## Порядок — `PLACES` в verify_worker.rs. Носильщик работает при ящике, своей постройки у него нет.
+## Порядок — `PLACES` в verify_worker.rs. Носильщик работает при ящике, продавец — при прилавке, своей
+## постройки у них нет.
 const CREW: Array[String] = ["work_basket", "work_cart", "work_bench", "work_lumber", "order_box", "work_rod",
-	"work_guard"]
+	"work_guard", "stall"]
+const HANDS := {"order_box": "work_carrier", "stall": "work_seller"}
+## Что просят у прилавка.
+const WARES: Array[int] = [IDs.I.APPLE, IDs.I.CHERRY, IDs.I.FLOWER, IDs.I.LOG, IDs.I.COAL, IDs.I.STONE, IDs.I.GLASS,
+	IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.CRYSTAL, IDs.I.PIE, IDs.I.BREAD, IDs.I.COOKIE, IDs.I.SULFUR, IDs.I.LATEX]
 ## Что на табличках: образцы и заказы. Построек тут нет: без экрана их значки не сняты.
 const GOODS: Array[int] = [IDs.I.NONE, IDs.I.GLASS, IDs.I.COPPER_INGOT, IDs.I.IRON_INGOT, IDs.I.DOOR, IDs.I.STEEL_WALL]
 const PAINT := {
@@ -34,7 +40,7 @@ const PAINT := {
 		"not _in_view(at)": "false",
 		"func in_wall(at: Vector2) -> bool:": "var wall := false\nfunc in_wall(_at: Vector2) -> bool:\n\treturn wall\n\n\n"
 				+ "func _in_wall(at: Vector2) -> bool:",
-		"func worker_spot() -> Dictionary:": "var stand := {}\nfunc worker_spot() -> Dictionary:\n\treturn stand\n\n\n"
+		"func worker_spot() -> Dictionary:": "var stand := {}\nfunc worker_spot() -> Dictionary:\n\treturn stand.duplicate()\n\n\n"
 				+ "func _worker_spot() -> Dictionary:",
 		'label_lift(at, SLEEP_RISE, "", false)': "0.0",
 		"label_lift(at, 30.0 + roundf(5.0 * k), note, walking)": "0.0",
@@ -47,6 +53,17 @@ const PAINT := {
 	"work_cart": {},
 	"work_guard": {},
 	"work_carrier": {"var box: OrderBox = null": "var box = null"},
+	"work_seller": {"var stall: Stall = null": "var stall = null"},
+	"stall": {
+		"1.0 if Game.is_night() else 0.75": "1.0 if night else 0.75",
+		"var hearts: int = 0": 'var hearts: int = 0\nvar night := false\n'
+				+ 'static var glyphs = Pen.open("res://scripts/core/pixel_canvas.gd")',
+		"\tseller.stall = self\n": "",
+		"PixelCanvas.draw_glyphs(": "glyphs.draw_glyphs(",
+		"Avatar.draw(self, ": 'preload("res://engine/target/draw/avatar.gd").draw(Pen.pen, ',
+		'if _in_view(spot["at"]):': "if true:",
+		"if not _in_view(edge):": "if false:",
+	},
 	"order_box": {
 		"locked_to(Game.player)": "foreign",
 		"\tcarrier.box = self\n": "",
@@ -74,9 +91,11 @@ func _run() -> void:
 	for file in DirAccess.get_files_at(FOLDER):
 		if file.ends_with(".gd") and file.get_basename() not in NOT_BUILDINGS:
 			paths.append(FOLDER + file)
-	paths.append(FOLDER + "work_carrier.gd")
+	for file: String in HANDS.values():
+		paths.append(FOLDER + file + ".gd")
 	scripts = Recorder.open_family(paths, SWAPS.merged(PAINT, true))
 	var world: Node = root.get_node("World")
+	var village: GDScript = load("res://scripts/world/village.gd")
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
 	canvas.out.put_u16(VIEWS)
 	for i in VIEWS:
@@ -84,21 +103,32 @@ func _run() -> void:
 		var kind := i % CREW.size()
 		_open(CREW[kind])
 		var building := node
-		if CREW[kind] == "order_box":
-			_open("work_carrier")
-			node.box = building
+		if HANDS.has(CREW[kind]):
+			_open(HANDS[CREW[kind]])
+			node.set("box" if CREW[kind] == "order_box" else "stall", building)
 		var biome := rng.randi_range(0, biomes.size() - 1)
 		world.biome = biomes[biome]
+		village.biome = biomes[biome]
 		node._t = Recorder.clock * 0.001
 		for value in [kind, biome, node._t]:
 			_put(value)
 		if CREW[kind] == "work_rod":
 			_cast()
+		elif CREW[kind] == "stall":
+			building._t = node._t
+			_crowd(building)
 		_employ(CREW[kind])
 		_label(building, CREW[kind])
-		if building != node:
+		if CREW[kind] == "stall":
+			# Продавец — за стойкой (show_behind_parent).
+			node._draw()
+			building.seller.worker = node.worker
+			building.seller.state = node.state
 			building._draw()
-		node._draw()
+		else:
+			if building != node:
+				building._draw()
+			node._draw()
 		canvas.end_list()
 		node._draw_order(canvas)
 		canvas.end_list()
@@ -162,6 +192,33 @@ func _cast() -> void:
 	node._splash_t = rng.randf_range(0.0, 0.6) if rng.randi_range(0, 3) == 0 else 0.0
 
 
+## Очередь у прилавка на дорожке из ступенек, которая может и кончиться. Продавец встаёт с другой
+## стороны, поэтому это решаем раньше.
+func _crowd(stall: Node2D) -> void:
+	var lane := PackedFloat32Array([8.0])
+	for k in rng.randi_range(0, 11):
+		lane.append(lane[k] + 16.0 * rng.randi_range(-1, 1))
+	stall._lane = lane
+	stall._lane_cut = lane.size() < 12
+	stall.side = [-1, 1][rng.randi_range(0, 1)]
+	stall.hearts = rng.randi_range(0, 40)
+	stall.streak = rng.randi_range(0, 8)
+	stall.night = rng.randi_range(0, 1) == 0
+	for i in rng.randi_range(0, 3):
+		var full := rng.randf_range(60.0, 90.0)
+		stall.queue.append({"st": rng.randi_range(1, 5), "who": rng.randi_range(0, 15), "id": _ware(), "n": rng.randi_range(1, 24),
+				"left": rng.randf_range(0.0, full), "full": full, "t": rng.randf_range(0.0, 1.8), "pay": rng.randi_range(1, 12),
+				"x": rng.randf_range(0.0, 200.0)})
+	stall.forecast = []
+	for i in rng.randi_range(0, 3):
+		stall.forecast.append(_ware())
+	node._serving = {} if rng.randi_range(0, 3) == 0 else {"id": _ware()}
+
+
+func _ware() -> int:
+	return WARES[rng.randi_range(0, WARES.size() - 1)]
+
+
 ## Ниндзя, с которого спали чары: место для него есть, и он уже в фартуке.
 func _hire(number: int) -> void:
 	node = scripts["ninja_cat"].create(Vector2.ZERO, number)
@@ -193,6 +250,17 @@ func _label(building: Node2D, kind: String) -> void:
 			building.only = goods[0]
 		"work_guard":
 			_give("_ring_t", [0.0, rng.randf_range(0.0, 0.7)][rng.randi_range(0, 1)])
+		"stall":
+			for value in [building.side, building.hearts, building.streak, building.night, node._serving.get("id", 0),
+					building._lane.size()] + Array(building._lane):
+				_put(value)
+			_put(building.queue.size())
+			for c: Dictionary in building.queue:
+				for field: String in ["st", "who", "id", "n", "left", "full", "t", "pay", "x"]:
+					_put(c[field])
+			_put(building.forecast.size())
+			for id: int in building.forecast:
+				_put(id)
 		"work_bench":
 			building._set_queue(goods)
 		"order_box":
@@ -220,8 +288,8 @@ func _employ(kind: String) -> void:
 		_give("_carry_id", [IDs.I.NONE, rng.randi_range(1, IDs.I.COAL)][rng.randi_range(0, 1)])
 	else:
 		_put(0)
-	# Мастер и рыбак от места не отходят, но там, где они стоят, бывает стена.
-	var stays: bool = kind in ["work_bench", "work_rod"] and node.state != node.St.COME
+	# Мастер, рыбак и продавец от места не отходят, но там, где они стоят, бывает стена.
+	var stays: bool = kind in ["work_bench", "work_rod", "stall"] and node.state != node.St.COME
 	var busy: bool = node.state == node.St.COME or node.state == node.St.WORK and rng.randi_range(0, 5) > 0
 	var away := busy and not stays
 	var at: Vector2 = Vector2(rng.randi_range(-90, 90), rng.randi_range(-60, 60)) if away else node.stand_at() if stays \
@@ -229,6 +297,12 @@ func _employ(kind: String) -> void:
 	var face: int = [-1, 1][rng.randi_range(0, 1)] if away else 1
 	var climb: bool = away and rng.randi_range(0, 2) == 0
 	node.stand = {"at": at, "face": face, "walk": away, "smoke": false, "climb": climb}
+	if kind == "work_rod" and away:
+		node.ice = 0   # по дороге котик зашёл бы в этот лёд, а рисунок стен не видит
+	if kind == "stall":
+		# Последние шаги дороги — за стойку, а там он лицом к очереди.
+		at = node.worker_spot()["at"] if away else node.stand_at()
+		face = face if away else node.stall.side
 	node.wall = busy and rng.randi_range(0, 3) == 0
 	for value in [at.x, at.y, face, away, climb, node.wall]:
 		_put(value)

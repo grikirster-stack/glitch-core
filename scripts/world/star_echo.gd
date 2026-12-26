@@ -188,6 +188,8 @@ func _process(delta: float) -> void:
 	if judge and not song.awake and Game.light_blooms > 0:
 		song.awake = true
 		share()
+	if _due and not Game.is_dusk() and not Game.is_night():
+		_due = false   # падала, пока котик сидел дома: днём звёздочки уже нет
 	var evening: bool = not song.fallen and Game.day_number >= 2 and Game.is_dusk()
 	if not on or not (song.awake or evening or _due or _fall > 0.0):
 		if visible or _left > 0 or _keys > 0 or echo_pulse > 0.0:
@@ -464,13 +466,10 @@ func _interact_words(p) -> void:
 		if known >= 0:
 			_sing(song.tune(mask), global_position, true, known)
 			if known == 0 and pointed == 0 and song.words.size() < StarEchoSong.EXTRA:
-				p.tell(choir.clue(), StarEchoArt.LIGHT)
+				p.tell(choir.clue(p.inv), StarEchoArt.LIGHT)
 			return
 		if song.next_shape() == 0:
-			if not (song.worked & (1 << 1)):
-				p.tell("Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро.", StarEchoArt.LIGHT)
-			else:
-				p.tell("Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет.", StarEchoArt.LIGHT)
+			p.tell(Choir.wants(), StarEchoArt.LIGHT)
 			return
 		choir.begin(mask)
 		_try_voice(p, mask)

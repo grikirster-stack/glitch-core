@@ -6,7 +6,7 @@ const MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 // Godot передаёт PCG_DEFAULT_INC_64 как номер потока, а не готовое приращение.
 const INCREMENT: u64 = (1_442_695_040_888_963_407 << 1) | 1;
 
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Rng(u64);
 
 impl Rng {
@@ -34,6 +34,11 @@ impl Rng {
     /// `randf_range`, результат которого в GDScript сразу становится f64.
     pub(crate) fn between(&mut self, from: f32, to: f32) -> f64 {
         f64::from(self.range(from, to))
+    }
+
+    /// То же для пары из баланса.
+    pub(crate) fn span(&mut self, [from, to]: [f64; 2]) -> f64 {
+        self.between(from as f32, to as f32)
     }
 
     /// Номер варианта из count, как `rng.randi() % count` в GDScript.

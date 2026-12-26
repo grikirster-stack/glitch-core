@@ -14,6 +14,7 @@ func _run() -> void:
 		return
 	_prepare()
 	var main: Node = load("res://scripts/main.gd").new()
+	var editor: Node = load("res://scripts/world/map_editor.gd").new()
 	var creative: GDScript = load("res://scripts/core/creative.gd")
 	var pack: GDScript = load("res://scripts/world/world_pack.gd")
 	var cases: Array = []
@@ -49,6 +50,11 @@ func _run() -> void:
 			_hero.inv.add(IDs.I.RAINBOW_CORE, 1)
 			_hero.inv.add(IDs.I.STONE, 50)
 			_hero.inv.selected = 4
+			var landings := _landings(editor)
+			if landings.is_empty():
+				printerr("Не удалось подготовить высадку у сундука")
+				quit(1)
+				return
 			var slot: String = creative.slot(3)
 			_save.slot = slot
 			_save.title = creative.title(3)
@@ -59,7 +65,8 @@ func _run() -> void:
 				return
 			slots.append(_save.slot)
 			cases.append([FileAccess.get_file_as_bytes(_save.path_for(slot)),
-					FileAccess.get_file_as_bytes(_save.path_for(_save.slot))])
+					FileAccess.get_file_as_bytes(_save.path_for(_save.slot)), landings])
+	editor.free()
 	main.free()
 	for title_slot in slots:
 		_save.remove(title_slot)
@@ -69,3 +76,28 @@ func _run() -> void:
 	file.close()
 	print("Из мастерской в обычную игру, пар файлов ", cases.size())
 	quit()
+
+
+## Пары «центр камеры, куда встал котик». Площадка с сундуком попадёт в оба файла.
+func _landings(editor: Node) -> PackedVector2Array:
+	var chest := Vector2i(40, 8)
+	for dx in range(-1, 2):
+		_world.set_tile(chest.x + dx, chest.y + 1, IDs.T.STONE)
+	# В середине постройка, слева и справа одинаково близко до свободного пола.
+	if not _machines.place_machine("Chest", chest) or not _game._stand_free(chest + Vector2i.LEFT) \
+			or not _game._stand_free(chest + Vector2i.RIGHT):
+		return PackedVector2Array()
+	var edge := Vector2(_world.W, _world.H) * float(_world.TILE)
+	var points: Array[Vector2] = [Vector2.ZERO, Vector2(edge.x, 0), Vector2(0, edge.y), edge,
+			edge * 0.5, Vector2(edge.x * 0.75, 35.25), _world.spawn_point,
+			_world.cell_to_world(Vector2i(1, _world.H - 1))]
+	for dy in [0, -1, 1]:
+		points.append(_world.cell_to_world(chest + Vector2i(0, dy)))
+	for x in [0, _world.W >> 1, _world.W - 1]:
+		for dy in [-3, 0, 8]:
+			points.append(_world.cell_to_world(Vector2i(x, _world.surface[x] + dy)))
+	var pairs := PackedVector2Array()
+	for point in points:
+		pairs.append(point)
+		pairs.append(editor.stand_near(point))
+	return pairs

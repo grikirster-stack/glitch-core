@@ -602,6 +602,10 @@ impl Canvas<'_> {
             | Action::Use
             | Action::Take
             | Action::WorkshopClock
+            | Action::Editor
+            | Action::ZoomIn
+            | Action::ZoomOut
+            | Action::Control
             | Action::File
             | Action::Enter => {}
         }

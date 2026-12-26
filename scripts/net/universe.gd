@@ -287,7 +287,8 @@ static func add_route(b: String) -> void:
 # ------------------------------------------------------------------ ИСТОРИЯ
 
 ## История у вселенной одна, как и маршруты (ADR-039, правило 8): страницы журнала — главы и кусочки писем, —
-## имена за озером и сколько раз ушёл сигнал. {pages, song, signals}; {} — ещё ничего не было.
+## имена за озером, сколько раз ушёл сигнал и кого на него уже слышали. {pages, song, signals, heard}; {} — ещё
+## ничего не было.
 static func story() -> Dictionary:
 	var path: String = dir() + "story.bin"
 	var v = bytes_to_var(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else null
@@ -321,9 +322,13 @@ func _share_story() -> void:
 			Tech.read_chapters.append(int(i))
 	var signals: int = int(d.get("signals", 0))
 	Game.signal_sends = maxi(Game.signal_sends, signals)
+	var heard: int = int(d.get("heard", 0))
+	Game.signal_heard |= heard   # кого слышали дома, к тем и отсюда карточка не зовёт (RollCall.fresh)
 	var song: Dictionary = _merge_song(d.get("song", {}))
-	if Tech.read_chapters.size() > pages.size() or Game.signal_sends > signals or song != d.get("song", {}):
-		keep_story({"pages": Tech.read_chapters.duplicate(), "signals": Game.signal_sends, "song": song})
+	if Tech.read_chapters.size() > pages.size() or Game.signal_sends > signals or Game.signal_heard != heard \
+			or song != d.get("song", {}):
+		keep_story({"pages": Tech.read_chapters.duplicate(), "signals": Game.signal_sends, "heard": Game.signal_heard,
+				"song": song})
 
 
 ## Имена за озером только прибавляются: где их больше, там и новее. Дела двора открывают формы всем краям
