@@ -99,8 +99,8 @@ fn label(sketch: &mut Canvas, low: i32, words: &str, color: Rgba) {
     text::write(sketch, (left, low - 7), words, color);
 }
 
-/// На сколько точек поднять табличку, чтобы она не легла на чужие.
-pub(super) fn lift(tag: Rect, placed: &[Rect]) -> f32 {
+/// На сколько точек поднять табличку, чтобы она не легла на чужие. Больше чем на `most` — не поднимем.
+pub(super) fn lift(tag: Rect, placed: &[Rect], most: f32) -> f32 {
     let mut up = 0.;
     for _ in 0..TRIES {
         let now = tag.moved(Vec2::new(0., f64::from(-up)));
@@ -111,8 +111,8 @@ pub(super) fn lift(tag: Rect, placed: &[Rect]) -> f32 {
         let Some(top) = tops.min_by(f32::total_cmp) else {
             break;
         };
-        up = (tag.bottom() - top).ceil().min(HIGHEST);
-        if up >= HIGHEST {
+        up = (tag.bottom() - top).ceil().min(most);
+        if up >= most {
             break;
         }
     }
@@ -264,15 +264,15 @@ impl Scene {
         let mut tags = Vec::new();
         for (i, building) in world.buildings.iter().enumerate() {
             let middle = center((building.cell.x, building.cell.y));
-            let Work::Place(place) = &building.work else {
-                continue;
-            };
             if !near.contains(middle.x, middle.y) {
                 continue;
             }
+            placed.extend(machines::signs(world, i).map(|sign| sign.moved(middle)));
+            let Work::Place(place) = &building.work else {
+                continue;
+            };
             sketch.move_to(middle);
             machines::order(sketch, building.kind, world.order(i));
-            placed.extend(machines::stall_signs(place).map(|sign| sign.moved(middle)));
             if let Some((plate, lift)) = ladder.plate(i) {
                 plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
                 placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));
@@ -293,7 +293,7 @@ impl Scene {
         tags.sort_by_key(|(walks, tag)| (-(tag.base.y as i32) / SIZE, *walks));
         for (_, tag) in &mut tags {
             let area = tag.area();
-            let up = lift(area, &placed);
+            let up = lift(area, &placed, HIGHEST);
             tag.base = tag.base.offset(0., f64::from(-up));
             placed.push(tag.area());
             tag.draw(sketch);

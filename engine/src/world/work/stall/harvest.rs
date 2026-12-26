@@ -1,10 +1,10 @@
 //! Урожай, до которого прилавок не достаёт (`Stall.far_harvest` из scripts/machines/stall.gd): корзины
 //! складывают плоды в ящики подальше, прилавок их не видит и просит камень.
 
-use super::{gap, Trade};
+use super::Trade;
 use crate::{
-    catalog::{balance::WORK_CHEST_CELLS, Item, Machine as Kind},
-    world::work::{market, GameWorld, Job, Workplace},
+    catalog::{balance::WORK_CHEST_CELLS, Item},
+    world::work::{gap, market, GameWorld, Job, Workplace},
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -64,15 +64,11 @@ impl GameWorld {
 
     /// Сундуки, куда складывают урожай корзины хозяина. Рядом с почтой — это запас для неё.
     fn harvest_chests(&self, owner: i64) -> Vec<usize> {
-        let is_pad = |building: &&crate::world::Building| {
-            building.kind == Kind::Mail && building.record.int("owner_uid", -1) == owner
-        };
-        let pads: Vec<Cell> = self
-            .buildings
-            .iter()
-            .filter(is_pad)
-            .map(|pad| pad.cell)
-            .collect();
+        let pads = (0..self.buildings.len()).filter(|&n| {
+            let pad = self.mail_pad(n);
+            pad.is_some_and(|pad| pad.owner == Some(owner))
+        });
+        let pads: Vec<Cell> = pads.map(|n| self.buildings[n].cell).collect();
         let picks = |&(_, place): &(usize, &Workplace)| {
             let is_ours = place.owner == Some(owner) && place.worker.is_some();
             matches!(place.job, Job::Basket(_)) && is_ours

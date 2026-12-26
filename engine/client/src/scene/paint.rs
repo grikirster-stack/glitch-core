@@ -264,7 +264,8 @@ impl Scene {
         let is_seen = |&i: &usize| {
             let building = &world.buildings[i];
             let (x, y) = (middle(building.cell.x), middle(building.cell.y));
-            if let Work::Place(_) = building.work {
+            // Работники и покупатели отходят от места, а почтовая ракета взлетает.
+            if let Work::Place(_) | Work::Mail(_) = building.work {
                 return around.contains(x as f32, y as f32);
             }
             (left - TALL.0..right + TALL.0).contains(&x)

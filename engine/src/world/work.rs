@@ -11,6 +11,7 @@ mod freight;
 mod guard;
 mod household;
 mod lumber;
+mod mail;
 mod market;
 mod orders;
 mod pail;
@@ -27,6 +28,7 @@ pub use crew::Crew;
 pub use guard::{Guard, RING};
 pub use household::Household;
 pub use lumber::Lumber;
+pub use mail::{Offer, Pad, Parcel, Service};
 pub use market::{halves, stars, Ware, STARS};
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
@@ -531,6 +533,11 @@ impl Workplace {
     }
 }
 
+/// Сколько клеток между постройками по дальней оси.
+fn gap(a: Cell, b: Cell) -> i32 {
+    (a.x - b.x).abs().max((a.y - b.y).abs())
+}
+
 /// Под каким именем в файле лежит работник.
 fn who(job: &Job) -> &'static str {
     match job {
@@ -590,6 +597,7 @@ impl GameWorld {
             Work::Place(place) if matches!(place.job, Job::Stall(_)) => stranger(place.owner),
             Work::Place(place) => place.worker.is_some() && stranger(place.owner),
             Work::Pail(pail) => stranger(pail.owner),
+            Work::Mail(pad) => stranger(pad.owner),
             _ => false,
         }
     }
@@ -1100,6 +1108,30 @@ impl GameWorld {
         let mut found: Vec<_> = found.filter_map(|(n, b)| Some((near(b)?, n))).collect();
         found.sort_unstable();
         found.into_iter().map(|(_, n)| n).collect()
+    }
+
+    /// Из них — те, что отдают вещи постройкам этого хозяина: запас соседа по миру закрыт.
+    fn open_stores(&self, cell: Cell, owner: i64) -> Vec<usize> {
+        let mut near = self.stores_near(cell);
+        near.retain(|&n| {
+            let building = &self.buildings[n];
+            let chest = building.chest.as_ref();
+            !self.is_neighbors(building) && chest.is_some_and(|chest| chest.gives_to(owner))
+        });
+        near
+    }
+
+    /// Сколько такой вещи во всех этих сундуках.
+    fn count_in(&self, chests: &[usize], item: Item) -> i64 {
+        let count = |&n: &usize| i64::from(self.buildings[n].count_of(item));
+        chests.iter().map(count).sum()
+    }
+
+    /// Забрать вещи из этих сундуков по порядку. Хватает ли их, уже проверили.
+    fn draw_from(&mut self, chests: &[usize], item: Item, count: u32) {
+        chests.iter().fold(count, |left, &n| {
+            left - self.buildings[n].take_out(Stack::new(item, left)).count
+        });
     }
 
     /// Разложить по этим сундукам. Возвращает то, чему не хватило места.
