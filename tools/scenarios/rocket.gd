@@ -9,7 +9,8 @@ extends ScenarioBase
 ##  * отсчёт до нуля — полёт; мир сменился на «Снег» (свой сид), рюкзак тот же,
 ##    котолёт стоит у лагеря, Мурград записан в свой слот;
 ##  * сохранение и загрузка в «Снеге» — биом и котолёт на месте;
-##  * обратный рейс — Мурград из слота: доска склада там же, где оставили.
+##  * обратный рейс — Мурград из слота: доска склада там же, где оставили; ниндзя, ночная птица
+##    и звёздочка остались в «Снеге».
 
 const SLOT: String = "rocket_scn"
 
@@ -217,7 +218,12 @@ func run() -> void:
 	var full_need: Dictionary = Biomes.cargo_full(Biomes.MEADOW)
 	ok("обратный рейс — четверть груза", int(back_need[IDs.I.STONE]) * 4 >= int(full_need[IDs.I.STONE])
 			and int(back_need[IDs.I.STONE]) < int(full_need[IDs.I.STONE]))
+	var near: Vector2 = player.global_position + Vector2(120.0, -80.0)
+	var met: Array[Node2D] = [NinjaCat.create(near, 1), Bird.create(near, 2), Shuriken.create(near, Vector2.RIGHT, null)]
+	for foe in met:
+		World.add_world_node(foe)
 	ok("перелёт в Мурград", v.travel(Biomes.MEADOW))
+	ok("кого встретили в «Снеге», тот там и остался", met.all(func(foe: Node2D) -> bool: return not foe.is_inside_tree()))
 	ok("Мурград из слота: сид дома", World.world_seed == home and World.biome == Biomes.MEADOW)
 	var board = World.machines.get(spot)
 	ok("доска склада там же, где оставили", board is StorageBoard)

@@ -138,7 +138,7 @@ def test(adb):
 
     def leave():
         """«К мирам» в открытом меню паузы."""
-        return press(320, y=292)
+        return press(476, y=263)
 
     offset = len(events())
     first = start()

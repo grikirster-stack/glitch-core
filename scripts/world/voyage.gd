@@ -1863,6 +1863,9 @@ func travel(to: String) -> bool:
 	var loaded: bool = false
 	var parked_at: int = Away.stamp_of(Save.path_for(park_slot(to)))
 	var d: Dictionary = {} if story != null else Save.read_park(park_slot(to), home_seed)
+	# Кого повстречали в прежнем краю, тот там и остаётся: ниндзя, ночная птица и брошенные
+	# звёздочки прилетали вместе с героем в край, который ждал в слоте.
+	_clear_live_world()
 	if not d.is_empty():
 		loaded = Save.apply_world_only(d)
 	if not loaded:

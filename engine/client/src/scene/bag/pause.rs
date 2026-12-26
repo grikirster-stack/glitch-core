@@ -40,7 +40,7 @@ pub(crate) enum Wish {
 
 /// Действия, которые переставляют: обычная клавиша и название (`KeyMap.NAMES`). У остальных ещё
 /// нет своих систем.
-const ACTIONS: [(u8, &str); 12] = [
+const ACTIONS: [(u8, &str); 13] = [
     (b'A', "Идти влево"),
     (b'D', "Идти вправо"),
     (b'W', "Вверх: прыжок, лиана"),
@@ -53,6 +53,7 @@ const ACTIONS: [(u8, &str); 12] = [
     (b'I', "Рюкзак"),
     (b'K', "Навыки котика"),
     (b'P', "Подарок рассвета"),
+    (b'T', "Часы мастерской"),
 ];
 const LEAD: &str = "Нажми на клавишу действия, потом — новую. Esc — передумать.";
 const LOUDNESS: [&str; 4] = ["выключен", "тихо", "средне", "громко"];
@@ -524,7 +525,11 @@ impl Scene {
             Device::Keys => labels.line(words),
             _ => words.to_owned(),
         };
-        let rows = help::rows(self.device, self.world.traits.auto_step);
+        let rows = help::rows(
+            self.device,
+            self.world.traits.auto_step,
+            self.world.is_workshop(),
+        );
         let rows = rows.map(|(key, what)| {
             let [left, right] = sizes.letters;
             [wrap(&label(key), left), wrap(&label(what), right)]
@@ -596,15 +601,26 @@ impl Scene {
     /// Экран «Клавиши»: действия в два столбца, у каждого — его клавиша.
     fn lay_keys(&self, pause: &Pause) -> Sheet {
         let sizes = self.sizes();
-        let half = ACTIONS.len().div_ceil(2);
+        // В мастерской нет ни рыбок, ни подарков, а в игре время идёт само.
+        let workshop = self.world.is_workshop();
+        let works = |key: u8| match key {
+            b'K' | b'P' => !workshop,
+            b'T' => workshop,
+            _ => true,
+        };
+        let actions: Vec<_> = (0..ACTIONS.len())
+            .filter(|&i| works(ACTIONS[i].0))
+            .collect();
+        let half = actions.len().div_ceil(2);
         let column = 220;
         let high = half as i32 * KEY_ROW + sizes.gap + sizes.tall;
         let (frame, top) = self.lay((2 * column + SIDE, high));
         let mut buttons = Vec::new();
         let mut words = Vec::new();
-        for (i, (usual, name)) in ACTIONS.into_iter().enumerate() {
-            let x = frame.0 + SIDE + (i / half) as i32 * (column + SIDE);
-            let y = top + (i % half) as i32 * KEY_ROW;
+        for (place, i) in actions.into_iter().enumerate() {
+            let (usual, name) = ACTIONS[i];
+            let x = frame.0 + SIDE + (place / half) as i32 * (column + SIDE);
+            let y = top + (place % half) as i32 * KEY_ROW;
             words.push(((x, y + (KEY.1 - 7) / 2), name.into(), false));
             let key = if pause.waits == Some(i) {
                 "…"

@@ -77,6 +77,8 @@ pub enum Action {
     /// Клавиши K и P: навыки котика и подарок рассвета.
     Skills,
     Gift,
+    /// Клавиша T меняет время суток в мастерской.
+    WorkshopClock,
     /// Кнопка в атласе телефона: принять файл мира.
     File,
     Enter,
@@ -651,6 +653,7 @@ impl App {
             | Action::Pulse
             | Action::Skills
             | Action::Gift
+            | Action::WorkshopClock
             | Action::File
             | Action::Enter => (),
         }
@@ -879,6 +882,12 @@ impl App {
             None if scene.on_gifts(at) => {
                 self.touches.insert(id, Touch::Blocked);
                 scene.choose(Action::Gift);
+            }
+            None if scene.on_workshop_clock(at) => {
+                if id != SECOND {
+                    scene.choose(Action::WorkshopClock);
+                }
+                self.touches.insert(id, Touch::Blocked);
             }
             None if scene.on_clock(at) => {
                 let meter = self.meter.get_mut();

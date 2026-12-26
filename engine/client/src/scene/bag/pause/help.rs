@@ -30,6 +30,7 @@ const KEYS: &[Row] = &[
     ),
     ("Tab или I", "рюкзак и рецепты; закрыть — E или Esc"),
     ("Q", "импульс: оглушить тени; в рюкзаке — бросить"),
+    (GIFTS, "навыки котика; подарок рассвета"),
     ("M", "к мирам"),
     ("Esc", "пауза и это окно"),
 ];
@@ -53,8 +54,12 @@ const TOUCH: &[Row] = &[
     ("«забрать»", "вернуть свою постройку в рюкзак"),
     ("«рюкзак»", "вещи и рецепты"),
     ("«импульс»", "оглушить тени рядом"),
+    (BOX, "подарок рассвета: взять один из трёх"),
     ("«меню»", "пауза и это окно"),
 ];
+/// Этого в мастерской нет.
+const GIFTS: &str = "K, P";
+const BOX: &str = "Коробочка вверху";
 const STEP: &str = "Ступенька на пути";
 /// То же, когда ступеньки в настройках — кнопкой.
 pub(super) const JUMPED: &str = "«прыжок» или джойстик вверх";
@@ -78,16 +83,27 @@ const PAD: &[Row] = &[
 ];
 
 /// Строки для того, чем сейчас играют.
-pub(super) fn rows(device: Device, auto_step: bool) -> impl Iterator<Item = Row> {
+pub(super) fn rows(device: Device, auto_step: bool, workshop: bool) -> impl Iterator<Item = Row> {
     let table = match device {
         Device::Keys => KEYS,
         Device::Touch => TOUCH,
         Device::Gamepad => PAD,
     };
-    table.iter().map(move |&(key, what)| match key {
-        STEP if !auto_step => (key, JUMPED),
-        _ => (key, what),
-    })
+    let clock = match device {
+        Device::Keys if workshop => Some("T"),
+        Device::Touch if workshop => Some("Солнце или месяц"),
+        _ => None,
+    };
+    let clock = clock.map(|key| (key, "время в мастерской — утро, день, ночь, снова идёт"));
+    table
+        .iter()
+        .copied()
+        .filter(move |(key, _)| !workshop || ![GIFTS, BOX].contains(key))
+        .chain(clock)
+        .map(move |(key, what)| match key {
+            STEP if !auto_step => (key, JUMPED),
+            _ => (key, what),
+        })
 }
 
 /// Строка над таблицей: на какую знакомую игру это похоже.

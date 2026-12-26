@@ -290,6 +290,34 @@ fn fish_buy_skills_at_once_and_for_good() {
 }
 
 #[test]
+fn both_versions_of_the_game_share_fish_and_skills() {
+    let mut player = Player::start("two-games", Device::Keys);
+    let games = player.dir.join("godot");
+    let profile = games.join("Мур-Глитч").join("profile.cfg");
+    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    let catch = |fish: i64| {
+        let file = format!("[wallet]\n\nfish={fish}\n\n[skills]\n\nlevels=2\n");
+        std::fs::write(&profile, file).unwrap();
+    };
+    let known = |app: &mut App| {
+        app.saves = Some(games.clone());
+        app.find_worlds();
+        crate::worlds::purse(&app.worlds, &app.profile)
+    };
+    catch(50);
+    player.scene().world.purse = known(&mut player.app);
+    // Мир открыт, а в игре на Godot тем временем поймали ещё тридцать.
+    catch(80);
+    player.press(Action::Skills);
+    player.pick(Button::Learn(Skill::Health));
+    let mut again = App::open(&player.dir).unwrap();
+    assert_eq!(known(&mut again).fish, Some(80 - 25));
+    let skills = Skills(again.profile.skills);
+    let levels = [Skill::Dig, Skill::Health].map(|skill| skills.level(skill));
+    assert_eq!(levels, [2, 1]);
+}
+
+#[test]
 fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
     let mut player = Player::start("gift", Device::Keys);
     player.live(4);
@@ -346,6 +374,34 @@ fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
     player.scene().world.clock.pace = Pace::Workshop;
     player.press(Action::Gift);
     assert!(player.page().is_none() && !player.scene().on_gifts((x, y)));
+}
+
+#[test]
+fn clock_key_and_help_belong_to_the_workshop() {
+    let rows = [
+        (Device::Keys, "T", "K, P"),
+        (Device::Touch, "Солнце или месяц", "Коробочка вверху"),
+    ];
+    for (device, clock, gifts) in rows {
+        for workshop in [false, true] {
+            let shown = |key| help::rows(device, true, workshop).any(|(label, _)| label == key);
+            assert_eq!((shown(clock), shown(gifts)), (workshop, !workshop));
+        }
+    }
+    let mut player = Player::start("clock", Device::Keys);
+    player.press(Action::Close);
+    player.click("Управление");
+    player.click("Клавиши");
+    let sheet = player.scene().pause_sheet();
+    let known = |key: &str| sheet.buttons.iter().any(|button| button.2 == key);
+    assert!(!known("T") && known("K") && known("P"));
+    player.scene().world.clock.pace = Pace::Workshop;
+    check(&player.scene().pause_sheet(), player.scene().sizes().big);
+    player.click("T");
+    assert!(player.app.take_key(b'R'));
+    assert_eq!(player.app.logical(b'R'), Some(b'T'));
+    assert_eq!(player.scene().labels().key("T"), "R");
+    assert_eq!(App::open(&player.dir).unwrap().logical(b'R'), Some(b'T'));
 }
 
 #[test]
