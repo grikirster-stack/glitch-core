@@ -113,6 +113,7 @@ impl GameWorld {
                 | Kind::Lumber
                 | Kind::Pail
                 | Kind::Rod
+                | Kind::Stall
         );
         let owned = farm
             || matches!(
@@ -135,8 +136,12 @@ impl GameWorld {
         let device = building.device(sunny);
         self.beams.place(index(cell), building.dir(), device);
         self.buildings.push(building);
-        if farm && kind != Kind::Pail {
-            self.settle_waiting(self.buildings.len() - 1);
+        let i = self.buildings.len() - 1;
+        match kind {
+            Kind::Pail => {}
+            Kind::Stall => self.open_stall(i),
+            _ if farm => self.settle_waiting(i),
+            _ => {}
         }
         if kind == Kind::RainbowCore {
             self.rainbow.cell = Some(cell);
@@ -419,7 +424,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::Mail
             | Kind::RequestBox
             | Kind::SkiRental
-            | Kind::Stall
             | Kind::Statue
             | Kind::WormBurrow
     )

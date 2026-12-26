@@ -9,13 +9,15 @@ mod chain;
 mod crew;
 mod freight;
 mod guard;
-mod ledger;
+mod household;
 mod lumber;
+mod market;
 mod orders;
 mod pail;
 mod path;
 mod rod;
 mod sample;
+mod stall;
 pub mod words;
 
 pub use basket::Basket;
@@ -23,10 +25,13 @@ pub use bench::Bench;
 pub use cart::Cart;
 pub use crew::Crew;
 pub use guard::{Guard, RING};
+pub use household::Household;
 pub use lumber::Lumber;
+pub use market::{halves, stars, Ware, STARS};
 pub use orders::{Order, Orders};
 pub use pail::{Pail, Zone};
 pub use rod::{Cast, Rod, SPLASH};
+pub use stall::{Guest, Lane, Spot, Stall, Step, Trade, GUESTS};
 
 use super::{Building, Cell, GameWorld, Work, STEP};
 use crate::{
@@ -145,6 +150,8 @@ pub enum Job {
     Box(Orders),
     Rod(Rod),
     Guard(Guard),
+    /// Продавец за прилавком.
+    Stall(Stall),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -229,6 +236,7 @@ impl Workplace {
             Kind::OrderBox => Job::Box(Orders::read(saved)),
             Kind::Rod => Job::Rod(Rod::read(saved)),
             Kind::Guard => Job::Guard(Guard::default()),
+            Kind::Stall => Job::Stall(Stall::read(saved)),
             _ => return None,
         };
         let known = saved.get(who(&job));
@@ -295,8 +303,9 @@ impl Workplace {
             saved.set("moved", self.moved);
             saved.set("day", self.moved_day);
             saved.set("skill", worker.stars);
-            // Оплаченную ночь носильщика игра не пишет.
-            let night = Some(worker.night).filter(|&night| night == day && !is_box);
+            // Оплаченную ночь носильщика игра не пишет, а продавец ночью не работает.
+            let is_day = is_box || matches!(self.job, Job::Stall(_));
+            let night = Some(worker.night).filter(|&night| night == day && !is_day);
             saved.set_or_drop("night", night);
             saved
         });
@@ -306,6 +315,7 @@ impl Workplace {
             Job::Bench(bench) => bench.save(file),
             Job::Box(orders) => orders.save(file),
             Job::Rod(rod) => rod.save(file),
+            Job::Stall(stall) => stall.save(file),
             Job::Basket(_) | Job::Lumber(_) | Job::Guard(_) => {}
         }
     }
@@ -348,7 +358,8 @@ impl Workplace {
         ]
     }
 
-    /// Своё у верстака, пенька, ящика заказа, удочки и поста: по этим числам их тоже сверяют с игрой.
+    /// Своё у верстака, пенька, ящика заказа, удочки, поста и прилавка: по этим числам их тоже сверяют с
+    /// игрой.
     pub fn details(&self) -> Vec<i64> {
         match &self.job {
             Job::Bench(bench) => bench.numbers(),
@@ -359,6 +370,7 @@ impl Workplace {
             Job::Box(orders) => orders.numbers(),
             Job::Rod(rod) => rod.numbers().to_vec(),
             Job::Guard(guard) => guard.numbers().to_vec(),
+            Job::Stall(stall) => stall.numbers(),
             Job::Basket(_) | Job::Cart(_) => Vec::new(),
         }
     }
@@ -389,7 +401,7 @@ impl Workplace {
             Job::Cart(cart) => cart.cargo,
             Job::Lumber(lumber) => lumber.cargo.first().copied().unwrap_or_default(),
             Job::Box(orders) => orders.cargo,
-            Job::Bench(_) | Job::Guard(_) | Job::Rod(_) => Stack::EMPTY,
+            Job::Bench(_) | Job::Guard(_) | Job::Rod(_) | Job::Stall(_) => Stack::EMPTY,
         }
     }
 
@@ -397,6 +409,7 @@ impl Workplace {
     fn is_hiring(&self) -> bool {
         match &self.job {
             Job::Box(orders) => self.owner.is_some() && !orders.is_empty(),
+            Job::Stall(stall) => self.owner.is_some() && stall.is_hiring(),
             _ => true,
         }
     }
@@ -419,14 +432,37 @@ impl Workplace {
         self.worker.is_some() && self.duty != Duty::Comes && !self.is_away()
     }
 
-    /// В ходке ли он. Мастер и рыбак от места не отходят.
+    /// В ходке ли он. Мастер, рыбак и продавец от места не отходят.
     fn is_away(&self) -> bool {
-        let stays = matches!(self.job, Job::Bench(_) | Job::Rod(_));
+        let stays = matches!(self.job, Job::Bench(_) | Job::Rod(_) | Job::Stall(_));
         self.duty == Duty::Works && self.trip != (0, 0) && !stays
     }
 
-    /// Точка дороги, до которой он дошёл, и как он там стоит (`Workplace.worker_spot`).
+    /// Где работник и как он там стоит (`Workplace.worker_spot`).
     fn place_worker(&mut self) -> Stand {
+        let stand = self.follow_road();
+        let Job::Stall(stall) = &self.job else {
+            return stand;
+        };
+        let counter = stall.counter();
+        if stand.walks {
+            // Дорога кончается у стоянки, а продавцу надо за стойку: последние шаги — туда.
+            let at = stand.at + (counter - HOME) * self.share();
+            Stand {
+                at: at.rounded(),
+                ..stand
+            }
+        } else {
+            Stand {
+                at: counter,
+                facing: stall.side,
+                ..stand
+            }
+        }
+    }
+
+    /// Точка дороги, до которой он дошёл.
+    fn follow_road(&mut self) -> Stand {
         let home = Stand {
             returns: self.duty == Duty::Works && self.share() >= 0.5,
             ..AT_HOME
@@ -499,6 +535,7 @@ impl Workplace {
 fn who(job: &Job) -> &'static str {
     match job {
         Job::Box(_) => "carrier",
+        Job::Stall(_) => "seller",
         _ => "worker",
     }
 }
@@ -550,6 +587,7 @@ impl GameWorld {
         let stranger = |owner: Option<i64>| owner.is_some_and(|owner| owner != SELF);
         match &self.buildings[i].work {
             Work::Place(place) if matches!(place.job, Job::Box(_)) => false,
+            Work::Place(place) if matches!(place.job, Job::Stall(_)) => stranger(place.owner),
             Work::Place(place) => place.worker.is_some() && stranger(place.owner),
             Work::Pail(pail) => stranger(pail.owner),
             _ => false,
@@ -571,9 +609,9 @@ impl GameWorld {
         self.workplace(i).is_some_and(Workplace::is_hiring)
     }
 
-    /// Доля ходки на постройке. У ящика заказа она своя, носильщик её не трогает.
+    /// Доля ходки на постройке. У ящика заказа и прилавка она своя, работник её не трогает.
     fn show_progress(&mut self, i: usize, share: f64) {
-        if !matches!(self.place(i).job, Job::Box(_)) {
+        if !matches!(self.place(i).job, Job::Box(_) | Job::Stall(_)) {
             self.buildings[i].progress = share;
         }
     }
@@ -590,15 +628,22 @@ impl GameWorld {
     /// Приказ луча (ADR-036): [`RED`] — «стой», [`GREEN`] — «сюда», [`BLUE`] — сильный белый,
     /// ночная смена.
     pub fn order(&self, i: usize) -> u8 {
-        let listens = self.buildings[i].kind != Kind::Guard;
+        let heard = match self.buildings[i].kind {
+            Kind::Guard => 0,
+            // Покупатели ночью спят, и ночной смены за прилавком нет.
+            Kind::Stall => RED | GREEN,
+            _ => RED | GREEN | BLUE,
+        };
         match self.beams.placed()[i].device {
-            Device::Order(seen) if listens => seen.last,
+            Device::Order(seen) => seen.last & heard,
             _ => 0,
         }
     }
 
+    /// Продавец очередь не бросит: красный луч закрывает прилавок только для новых.
     fn told_stop(&self, i: usize) -> bool {
-        self.order(i) & RED != 0
+        let has_queue = self.stall(i).is_some_and(|stall| stall.waiting().is_some());
+        self.order(i) & RED != 0 && !has_queue
     }
 
     fn told_call(&self, i: usize) -> bool {
@@ -609,6 +654,12 @@ impl GameWorld {
         self.order(i) & (BLUE | RED) == BLUE
     }
 
+    /// Не может ли дело тут подождать: сюда велел светом хозяин, или у покупателя без него кончается
+    /// терпение.
+    fn is_urgent(&self, i: usize) -> bool {
+        self.told_call(i) || self.stall(i).is_some_and(Stall::is_urgent)
+    }
+
     // ------------------------------------------------------------------ РАБОТНИК
 
     /// Шаг рабочего места (`Workplace._process`).
@@ -617,6 +668,7 @@ impl GameWorld {
             Job::Bench(_) => self.return_parts(i),
             Job::Box(_) => self.run_box(i),
             Job::Rod(_) => self.save_catch(i),
+            Job::Stall(_) => self.run_stall(i),
             _ => {}
         }
         self.run_worker(i);
@@ -864,7 +916,7 @@ impl GameWorld {
     /// Рыбка уплачена: в книгу хозяйства, сердечко и звук.
     fn note_pay(&mut self, i: usize, count: i32) {
         let owner = self.place(i).owner;
-        self.note_fish(owner, ledger::PAY, count);
+        self.note_fish(owner, household::PAY, count);
         self.place_mut(i).joy = 1.;
         self.hear_place(i, Sound::Pickup, -12., 1.5);
     }
@@ -955,6 +1007,7 @@ impl GameWorld {
             Job::Box(_) => self.find_errand(i).err(),
             Job::Rod(_) => self.rod_why(i),
             Job::Guard(_) => None,
+            Job::Stall(_) => self.seller_why(i),
         }
     }
 
@@ -988,6 +1041,7 @@ impl GameWorld {
             Job::Box(_) => self.go_fetching(i),
             Job::Rod(_) => self.go_fishing(i),
             Job::Guard(_) => self.go_patrolling(i),
+            Job::Stall(_) => self.go_selling(i),
         }
     }
 
@@ -1001,6 +1055,7 @@ impl GameWorld {
             Job::Box(_) => self.take_errand(i),
             Job::Rod(_) => self.hook_fish(i),
             Job::Guard(_) => self.ring_bell(i),
+            Job::Stall(_) => {}
         }
     }
 
@@ -1013,6 +1068,7 @@ impl GameWorld {
             Job::Lumber(_) => self.store_wood(i),
             Job::Box(_) => self.deliver(i),
             Job::Rod(_) => self.bank_catch(i),
+            Job::Stall(_) => self.finish_sale(i),
             Job::Guard(_) => {}
         }
     }
@@ -1117,6 +1173,7 @@ impl GameWorld {
             Job::Lumber(_) => self.spill_wood(i),
             Job::Box(_) => self.drop_errand(i, true),
             Job::Rod(_) => self.bank_catch(i),
+            Job::Stall(_) => self.close_stall(i),
             Job::Guard(_) => {}
         }
         self.rehome_worker(i);

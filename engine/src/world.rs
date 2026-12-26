@@ -91,7 +91,7 @@ use ninja::Squad;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
-use work::Crew;
+use work::{Crew, Household};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -258,6 +258,8 @@ pub struct GameWorld {
     pub blooms: i64,
     /// Работники, которые ждут места.
     pub crew: Crew,
+    /// Хозяйства: номер хозяина и что у него с прилавком и рыбками.
+    farms: Vec<(i64, Household)>,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
     /// Рыба в озёрах и прудах и живность, которую там видно.
@@ -508,6 +510,7 @@ impl GameWorld {
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
+        world.farms = Household::read_all(game.get("farm").unwrap_or(&Variant::Nil));
         world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
@@ -630,6 +633,7 @@ impl GameWorld {
             buildings,
             events: Vec::new(),
             crew: Crew::default(),
+            farms: Vec::new(),
             purse: Purse::default(),
             waters: Waters::default(),
             critters,

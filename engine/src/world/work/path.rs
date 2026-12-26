@@ -18,8 +18,13 @@ const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, -1), (0, 1)];
 pub(super) struct Ground<'a>(pub &'a Cells);
 
 impl Ground<'_> {
-    fn is_solid(&self, x: i32, y: i32) -> bool {
+    pub fn is_solid(&self, x: i32, y: i32) -> bool {
         self.0.solid(self.0.tile(x, y))
+    }
+
+    /// Вода или лава.
+    pub fn is_wet(&self, Cell { x, y }: Cell) -> bool {
+        Tile(self.0.tile(x, y)).is_liquid()
     }
 
     /// Пройдёт ли котик сквозь клетку. Дверь домика он откроет, а дверь на луче — замок.
@@ -38,9 +43,8 @@ impl Ground<'_> {
 
     /// Удержится ли он там: на полу, на стене или в воде.
     fn holds(&self, cell @ Cell { x, y }: Cell) -> bool {
-        let wet = Tile(self.0.tile(x, y)).is_liquid();
         self.is_open(cell)
-            && (wet
+            && (self.is_wet(cell)
                 || [(0, 1), (-1, 0), (1, 0)]
                     .iter()
                     .any(|(dx, dy)| self.is_solid(x + dx, y + dy)))
