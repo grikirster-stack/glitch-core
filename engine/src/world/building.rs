@@ -6,13 +6,17 @@ use crate::{
     beams::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal, BLUE, GREEN, RED, WHITE},
     catalog::{
         balance::{ACCUMULATOR_CAP, BLINK_TICKS, COUNTER_BASES, DELAY_TICKS, MACHINE_HP},
-        Machine as Kind,
+        Catalog, Item, Machine as Kind,
     },
     godot::{Dictionary, Variant},
-    inventory::Stack,
+    inventory::{stow, Stack},
     worldgen::{self, Cell},
 };
 use alloc::{vec, vec::Vec};
+
+/// Соседи по ярмарке (`NetCodec.FAIR_FISHER_UID`, `FAIR_TRADER_UID`). Их сундуки служат
+/// только их постройкам, а сундуки игрока — его.
+const YARDS: [i64; 2] = [0x6E42_0000_0000_0001, 0x6E42_0000_0000_0002];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chest {
@@ -25,6 +29,12 @@ pub struct Chest {
 
 impl Chest {
     pub const SIZE: usize = 24;
+
+    /// Отдаст ли сундук вещь постройке, которую поставил `builder`.
+    pub(super) fn gives_to(&self, builder: i64) -> bool {
+        let yard = |uid: i64| YARDS.iter().position(|&yard| yard == uid);
+        self.owner.and_then(yard) == yard(builder)
+    }
 
     fn save(&self, file: &mut Variant) {
         file.set(
@@ -89,12 +99,14 @@ impl Building {
             pharos.settle(&mut hp, &mut max_hp);
             pharos.dome_up &= dome_up;
         }
+        // Грядка, пресс и росток считают готовность заново.
+        let progress = work.progress();
         Some(Self {
             kind,
             cell,
             hp,
             max_hp,
-            progress: record.float("progress", 0.0),
+            progress: progress.unwrap_or_else(|| record.float("progress", 0.0)),
             work_time: record.float("work_time", 0.0),
             permanent: record.flag("permanent", false),
             turn_free: record.flag("turn_free", false),
@@ -126,6 +138,29 @@ impl Building {
         let memory = Some(memory).filter(|memory| *memory != Variant::Nil);
         file.set_or_drop("beam_memory", memory);
         file
+    }
+
+    /// Другая постройка кладёт сюда одну вещь (`Chest.receive_item`). `None` — это не ящик.
+    pub(super) fn receive(&mut self, catalog: &Catalog, item: Item) -> Option<bool> {
+        let ordered = self.ordered(item);
+        let Chest { slots, .. } = self.chest.as_mut()?;
+        if self.kind == Kind::OrderBox {
+            // Заказанное, и не больше числа.
+            let parcel = Stack::new(item, ordered.min(1));
+            return Some(!parcel.is_empty() && stow(catalog, slots, parcel).is_empty());
+        }
+        let limit = catalog.item(item).stack.into();
+        let mut slots = slots.iter_mut();
+        let slot = slots.find(|slot| slot.is_empty() || slot.item == item && slot.count < limit);
+        let Some(slot) = slot else {
+            return Some(false);
+        };
+        if slot.is_empty() {
+            *slot = Stack::new(item, 1);
+        } else {
+            slot.count += 1;
+        }
+        Some(true)
     }
 
     /// Что постройка помнит о луче. Возвращает память входов (`light_memory`), у немногих
@@ -372,9 +407,14 @@ impl Building {
                     },
                 }
             }
+            Kind::Dispenser | Kind::Launcher => {
+                let lit = memory.flag("lit", false).into();
+                Device::Eye(Seen {
+                    last: lit,
+                    now: lit,
+                })
+            }
             Kind::SignalLamp
-            | Kind::Dispenser
-            | Kind::Launcher
             | Kind::Pylon
             | Kind::Dynamite
             | Kind::Screen

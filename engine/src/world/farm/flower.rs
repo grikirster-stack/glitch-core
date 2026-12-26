@@ -1,0 +1,166 @@
+//! Росток света и фонарик-цветок (docs/light-flower.md): scripts/machines/light_bud.gd,
+//! flower_lamp.gd и гербарий из scripts/core/herbarium.gd.
+
+use super::super::{power::tick, Building, GameWorld, STEP};
+use crate::{
+    body::cell_of,
+    catalog::{
+        balance::{
+            LIGHT_BUD_FIRST_K, LIGHT_BUD_RAINBOW_COLORS, LIGHT_BUD_RAINBOW_SHARE,
+            LIGHT_BUD_SECONDS, LIGHT_BUD_SEEN_CELLS,
+        },
+        Item,
+    },
+    godot::Variant,
+    inventory::Inventory,
+    light::LightId,
+};
+
+/// Радужный цветок: номер следом за семью цветами луча.
+pub const RAINBOW: u8 = 8;
+/// Раз в столько секунд раскрытый цветок смотрит, не подошёл ли хозяин.
+const GUEST_PERIOD: f64 = 0.5;
+/// Доли роста сравнивают с таким запасом.
+const SLACK: f64 = 0.00001;
+
+/// Росток растёт под лучом и берёт его цвет.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bud {
+    pub grow: f64,
+    /// Сколько он вырос под каждым цветом луча.
+    share: [f32; 8],
+    /// Цвет раскрытого цветка. 0 — ещё не раскрылся.
+    pub bloom: u8,
+    /// Цвет луча, который светит на него сейчас.
+    pub lit: u8,
+    /// Сколько раз с него срывали лепестки.
+    pub harvests: i64,
+    /// Хозяин уже видел цветок.
+    seen: bool,
+    /// Росток другого игрока, наш котик ему не хозяин.
+    foreign: bool,
+    wait: f64,
+    pub(in crate::world) light: Option<LightId>,
+}
+
+/// Фонарик светит цветом лепестка внутри.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FlowerLamp {
+    /// Как `bloom` у ростка. 0 — фонарик пуст.
+    pub petal: u8,
+    pub(in crate::world) light: Option<LightId>,
+}
+
+/// Лепесток цветка такого цвета.
+pub fn petal(color: u8) -> Item {
+    match color {
+        RAINBOW => Item::PETAL_RAINBOW,
+        color => Item(Item::PETAL_R.0 + u16::from(color.clamp(1, 7)) - 1),
+    }
+}
+
+/// Сколько из восьми цветков света уже вырастил хозяин рюкзака.
+pub fn herbarium(bag: &Inventory) -> usize {
+    let grown = (1..=RAINBOW).filter(|&color| bag.seen.contains(petal(color)));
+    grown.count()
+}
+
+impl Bud {
+    pub(in crate::world) fn read(saved: &Variant) -> Self {
+        let mut share = [0.0; 8];
+        for (share, saved) in share.iter_mut().zip(saved.list("share")).skip(1) {
+            *share = saved.as_float().unwrap_or(0.0).clamp(0.0, 1.0) as f32;
+        }
+        Self {
+            grow: saved.float("grow", 0.0).clamp(0.0, 1.0),
+            share,
+            bloom: saved.int("bloom", 0).clamp(0, RAINBOW.into()) as u8,
+            harvests: saved.int("harvests", 0).max(0),
+            seen: saved.flag("seen", false),
+            foreign: saved.int("owner_uid", -1) > 0,
+            ..Self::default()
+        }
+    }
+
+    pub(in crate::world) fn save(&self, file: &mut Variant) {
+        let share = self.share.iter().map(|&share| f64::from(share));
+        file.set("grow", self.grow);
+        file.set("share", share.collect::<Variant>());
+        file.set("bloom", self.bloom);
+        file.set("harvests", self.harvests);
+        file.set("seen", self.seen);
+    }
+
+    /// Цвет, под которым росток вырос больше. При равенстве — тот, что светит сейчас.
+    pub fn lead(&self) -> u8 {
+        let mut best = (0, 0.0);
+        for (color, &share) in (0..).zip(&self.share).skip(1) {
+            let share = f64::from(share);
+            let tie = share > 0.0 && (share - best.1).abs() <= SLACK && color == self.lit;
+            if share > best.1 + SLACK || tie {
+                best = (color, share);
+            }
+        }
+        best.0
+    }
+
+    /// Сколько цветов уже в бутоне: каждый дал не меньше четверти роста.
+    pub fn colors(&self) -> i32 {
+        let enough = |share: &&f32| f64::from(**share) >= LIGHT_BUD_RAINBOW_SHARE - 0.0005;
+        self.share.iter().filter(enough).count() as i32
+    }
+
+    /// Шаг под лучом, `haste` — во сколько раз быстрее обычного. `true` — раскрылся.
+    fn shine(&mut self, haste: f64) -> bool {
+        let Some(parts) = (self.lit.count_ones() as usize).checked_sub(1) else {
+            return false;
+        };
+        let add = (STEP * haste / LIGHT_BUD_SECONDS[parts]).min(1.0 - self.grow);
+        let share = &mut self.share[usize::from(self.lit)];
+        *share = (f64::from(*share) + add) as f32;
+        self.grow += add;
+        if self.grow < 1.0 - SLACK {
+            return false;
+        }
+        self.grow = 1.0;
+        self.bloom = match self.lead() {
+            _ if self.colors() >= LIGHT_BUD_RAINBOW_COLORS => RAINBOW,
+            0 => self.lit,
+            color => color,
+        };
+        (self.seen, self.wait) = (false, 0.0);
+        true
+    }
+}
+
+impl FlowerLamp {
+    pub(in crate::world) fn read(saved: &Variant) -> Self {
+        Self {
+            petal: saved.int("petal", 0).clamp(0, RAINBOW.into()) as u8,
+            light: None,
+        }
+    }
+}
+
+impl GameWorld {
+    pub(super) fn run_bud(&mut self, i: usize, bud: &mut Bud) {
+        let Building { cell, broken, .. } = self.buildings[i];
+        if broken {
+            return;
+        }
+        if bud.bloom == 0 {
+            // Первый цветок мира растёт вдвое быстрее.
+            let haste = if self.blooms > 0 {
+                1.0
+            } else {
+                LIGHT_BUD_FIRST_K
+            };
+            self.blooms += i64::from(bud.shine(haste));
+            self.buildings[i].progress = bud.grow;
+        } else if !bud.seen && tick(&mut bud.wait, GUEST_PERIOD) {
+            let (x, y) = cell_of(self.hero.position);
+            let away = (x - cell.x).abs().max((y - cell.y).abs());
+            bud.seen = !bud.foreign && away <= LIGHT_BUD_SEEN_CELLS;
+        }
+    }
+}
