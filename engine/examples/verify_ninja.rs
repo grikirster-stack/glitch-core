@@ -5,5 +5,5 @@
 mod night;
 
 fn main() {
-    night::check("ninja");
+    night::check("ninja", |_, _| Vec::new());
 }

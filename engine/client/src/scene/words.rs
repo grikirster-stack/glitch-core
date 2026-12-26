@@ -5,6 +5,7 @@ mod crew;
 mod farm;
 mod kitchen;
 pub(super) mod rainbow;
+pub(super) mod rocket;
 pub(super) mod ski;
 
 use mur_glitch_core::{
