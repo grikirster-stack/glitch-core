@@ -199,7 +199,7 @@ impl GameWorld {
         self.hear(Sound::Place, -14.0, 1.3);
     }
 
-    /// Что слышно ночью. Удар по котику, сирена и сломанная постройка звучат сами.
+    /// Что слышно ночью. Удар тени по котику, сирена и сломанная постройка звучат сами.
     pub(super) fn hear_omens(&mut self) {
         let middle = |Cell { x, y }: Cell| Some(center((x, y)));
         for omen in &self.omens {
@@ -218,13 +218,25 @@ impl GameWorld {
                     let pharos = from.offset(0.0, MUZZLE);
                     (Sound::TurretZap, Some(pharos), -8.0, (0.92..=1.08).into())
                 }
+                Omen::Smoke { to, .. } => (Sound::Power, Some(to), -14.0, 1.8.into()),
+                Omen::WindUp { at } => (Sound::TurretZap, Some(at), -12.0, 2.4.into()),
+                Omen::Threw { at } => (Sound::Hit, Some(at), -10.0, 2.6.into()),
+                Omen::Freed { at, .. } => (Sound::CatMeow, Some(at), -6.0, 1.3.into()),
+                Omen::Parried { .. } => (Sound::Hit, None, -4.0, 2.4.into()),
+                Omen::Rebound { at } => (Sound::Boing, Some(at), -10.0, 1.5.into()),
+                Omen::Scratched { at } => (Sound::Hit, Some(at), -12.0, 1.8.into()),
+                Omen::Stuck { at, .. } => (Sound::Place, Some(at), -14.0, 2.2.into()),
                 Omen::Steam { .. }
                 | Omen::Arrived { .. }
                 | Omen::Reborn { .. }
                 | Omen::Bite { .. }
                 | Omen::Wrecked { .. }
                 | Omen::Blare { .. }
-                | Omen::Frost { .. } => continue,
+                | Omen::Frost { .. }
+                | Omen::Ambush
+                | Omen::Puff { .. }
+                | Omen::Cracked { .. }
+                | Omen::Pricked { .. } => continue,
             };
             self.ear.cues.push(Cue {
                 sound,

@@ -1,4 +1,5 @@
 //! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится.
+pub(super) mod cable;
 mod farm;
 mod kitchen;
 
@@ -187,11 +188,12 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 (Deed::Load, Work::Press(_)) => Some("положить волокно"),
                 (Deed::Load, _) => Some("положить"),
                 (_, Work::Oven(_) | Work::Cauldron(_)) => kitchen::deed(world, building),
+                _ if building.kind == Machine::Pylon => cable::deed(world, target.cell),
                 _ => farm::deed(world, i),
             }
         }
-        // У растения и жителя свои слова, их знают `plant` и `talk`.
-        Deed::Pick | Deed::Talk | Deed::Dismantle => None,
+        // У растения, жителя и гондолы свои слова: `plant`, `talk` и `Scene::cabin_words`.
+        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
     }
 }
 
@@ -210,6 +212,9 @@ pub(super) const CARRIED: &str = if PHONE {
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
+    if world.buildings[i].kind == Machine::Pylon {
+        return cable::status(world, cell);
+    }
     farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
 }
 

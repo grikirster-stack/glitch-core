@@ -3,7 +3,7 @@
 
 use super::{
     clock::STEP, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven,
-    Phantom, Piano, Press, Siren, SporeBed,
+    Piano, Press, Siren, SporeBed,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -775,7 +775,7 @@ impl GameWorld {
         (0..y).all(|y| !self.cells.solid(self.cells.tile(x, y)))
     }
 
-    /// Стоит ли на плитке живой котик, житель или тень. Мячик придёт со своей системой.
+    /// Стоит ли на плитке живой котик, житель, тень или ниндзя. Мячик придёт со своей системой.
     fn is_pressed(&self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
         let corner = |inset: i32| Vec2::new(f64::from(x * 16 + inset), f64::from(y * 16 + inset));
@@ -784,9 +784,8 @@ impl GameWorld {
             (from.x..from.x + 24.0).contains(&x) && (from.y..from.y + 24.0).contains(&y)
         };
         let stands = !self.hero.is_dead() && self.hero.touches(corner(2), 12.0);
-        stands
-            || self.villagers.iter().any(|cat| covers(cat.body.at))
-            || self.phantoms.iter().any(|shade| covers(shade.position))
+        let mut villagers = self.villagers.iter().map(|villager| villager.body.at);
+        stands || villagers.any(covers) || self.foes().any(covers)
     }
 
     /// Условие датчика. Чужака и гонку ярмарки увидит, когда они появятся в ядре.
@@ -799,11 +798,10 @@ impl GameWorld {
             0 => !self.clock.is_night(),
             1 => self.clock.is_night(),
             2 => {
-                let near = |shade: &Phantom| {
-                    let away = shade.position.distance_to(center((x, y)));
-                    away <= SENSOR_RANGE * 16.0
-                };
-                self.phantoms.iter().any(near)
+                let near = |at: Vec2| at.distance_to(center((x, y))) <= SENSOR_RANGE * 16.0;
+                let mut spelled = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
+                self.phantoms.iter().any(|shade| near(shade.position))
+                    || spelled.any(|ninja| near(ninja.position))
             }
             3 => neighbours.any(|(n, _)| self.is_full(n)),
             5 => neighbours.any(|(n, _)| self.is_low(n)),

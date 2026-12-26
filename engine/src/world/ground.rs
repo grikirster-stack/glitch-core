@@ -1,11 +1,12 @@
-//! Мир под лапами героя: постройки, лианы и уступы домов.
+//! Мир под лапами героя: постройки, лианы, уступы домов и гондолы.
 
-use super::{GameWorld, Input, STEP};
+use super::{Cabin, GameWorld, Input, STEP};
 use crate::{
-    body::Space,
+    body::{Space, Walker},
     flora,
-    hero::{Ground, Traits},
+    hero::{self, Ground, Traits},
     houses::Ledges,
+    math::Vec2,
     worldgen::{yard, Cell, Liana, Place},
 };
 use alloc::vec::Vec;
@@ -33,7 +34,11 @@ impl GameWorld {
         };
         let mut hero = self.hero;
         hero.go(&self.space(), self, &traits, input.keys, STEP);
+        let falls_in = self.hero.ride.is_none() && hero.ride.is_some();
         self.hero = hero;
+        if falls_in {
+            self.sit_down();
+        }
         self.check_life();
         if alive {
             let runs = input.keys.sprint && !self.traits.exhausted;
@@ -101,5 +106,18 @@ impl Ground for GameWorld {
 
     fn ledges(&self) -> &[Ledges] {
         &self.ledges
+    }
+
+    fn seat(&self, cabin: i64) -> Option<Vec2> {
+        self.cable.cabin(cabin).map(Cabin::seat)
+    }
+
+    /// У станции на земле под гондолой пол, и котик встаёт на него сам.
+    fn cabin_in_shaft(&self, at: Vec2) -> Option<i64> {
+        let cabin = self.cable.cabin_near(at, 0.)?;
+        let sole = Vec2::new(hero::SIZE.x(), 4.);
+        let under = cabin.floor().offset(-sole.x() * 0.5, 0.);
+        let has_floor = self.space().blocked_from(Walker::Hero, under, sole);
+        (!cabin.is_moving && !has_floor).then_some(cabin.id)
     }
 }

@@ -242,6 +242,7 @@ impl GameWorld {
         }
         self.hero.hp = 0.0;
         self.hero.velocity = Vec2::default();
+        self.hero.ride = None;
         self.paws.progress = 0.0;
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);

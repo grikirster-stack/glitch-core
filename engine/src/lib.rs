@@ -54,6 +54,7 @@ pub mod graves;
 pub mod houses;
 pub mod machines;
 pub mod nap;
+pub mod ninja;
 pub mod pixels;
 pub mod shades;
 pub mod shadow;

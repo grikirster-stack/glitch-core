@@ -7,6 +7,7 @@
 
 mod bag;
 mod building;
+mod cable;
 mod chronicle;
 mod clock;
 mod cow;
@@ -19,6 +20,8 @@ mod grave;
 mod ground;
 mod hear;
 mod kitchen;
+mod lift;
+mod ninja;
 mod phantom;
 mod plant;
 mod plight;
@@ -27,11 +30,13 @@ mod quests;
 mod refit;
 mod registry;
 pub mod save;
+mod star;
 mod threat;
 mod touch;
 
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
+pub use cable::{station, Cabin, Cableway, Snag};
 pub use clock::{Clock, Pace, STEP};
 pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
@@ -46,16 +51,20 @@ pub use kitchen::{
     cauldron::{Attempt, Brewed, Cauldron, Secret},
     Bake, Oven, Part,
 };
+pub use lift::Lift;
+pub use ninja::{Act, Ninja};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
 pub use registry::{Denial, Taken};
+pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 
 use dawn::{Ores, Regrowth};
+use ninja::Squad;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
@@ -68,7 +77,7 @@ use crate::{
         balance::{
             BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, FATIGUE_MAX, GRATE_HP, START_TIME,
         },
-        Catalog, Item, Known, Tile,
+        Catalog, Item, Known, Place as Use, Throw, Tile,
     },
     cells::{Cells, WATER_FULL},
     drops::{Drop, Drops},
@@ -209,6 +218,10 @@ pub struct GameWorld {
     pub vista: bool,
     /// Уступы домов, по которым лазает котик.
     ledges: Vec<Ledges>,
+    /// Канаты и гондолы.
+    pub cable: Cableway,
+    /// Что на последнем шаге вышло с канаткой.
+    pub lift: Option<Lift>,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Что постройки сделали сами на последнем шаге.
@@ -239,6 +252,10 @@ pub struct GameWorld {
     paths: Paths,
     /// Тени в мире, в порядке появления.
     pub phantoms: Vec<Phantom>,
+    /// Котики-ниндзя и звёздочки в полёте. В файл они не пишутся: отряд приходит на одну ночь.
+    pub ninjas: Vec<Ninja>,
+    pub stars: Vec<Star>,
+    squad: Squad,
     /// Директор ночи: кто ещё выйдет и когда.
     pub night: Night,
     /// Что случилось с тенями на последнем шаге.
@@ -365,6 +382,7 @@ impl GameWorld {
         world.title = summary.title;
         world.ores = ores;
         world.restore_land(&file);
+        world.cable = Cableway::read(file.get("cable").unwrap_or(&Variant::Nil));
         world.refit(&file);
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
@@ -463,6 +481,9 @@ impl GameWorld {
             rng: Rng::new(chance),
             paths: Paths::new(&catalog, cells.tiles()),
             phantoms: Vec::new(),
+            ninjas: Vec::new(),
+            stars: Vec::new(),
+            squad: Squad::default(),
             night: Night::new(chance),
             omens: Vec::new(),
             threat: Threat::new(chance),
@@ -492,6 +513,8 @@ impl GameWorld {
             catalog,
             home: land.seed,
             ledges: Ledges::of(&land),
+            cable: Cableway::of(&land),
+            lift: None,
             land,
             cells,
             buildings,
@@ -557,22 +580,26 @@ impl GameWorld {
         land.sky_cache = land.sky_cache.take().filter(|cache| chest(cache.chest));
     }
 
-    /// Шаг игры вместе с игроком: котик идёт и работает лапами, вещи падают и летят к нему, ходят
-    /// тени, потом живёт мир. В Godot это тоже две половины кадра — физика и всё остальное.
+    /// Шаг игры вместе с игроком: едут гондолы, котик идёт и работает лапами, вещи падают и летят
+    /// к нему, ходят тени и ниндзя, потом живёт мир. В Godot это тоже две половины кадра — физика
+    /// и всё остальное.
     pub fn play(&mut self, input: Input) {
         self.hush();
         (self.denied, self.taken, self.tended) = (None, None, None);
-        (self.reply, self.plight) = (None, None);
+        (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
+        let flying = self.stars.len();
+        self.run_cabins();
         self.walk(input);
+        let (x, y) = cell_of(input.hands.at);
         if self.hero.is_dead() {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else {
+        } else if !self.ride(Cell { x, y }, input.touch) {
             self.use_paws(input);
         }
         let fresh = self.drops.list.split_off(lying);
@@ -584,7 +611,7 @@ impl GameWorld {
         self.drops.list.extend(fresh);
         self.step_loot(sacks);
         self.hear_loot();
-        self.move_phantoms();
+        self.move_foes(flying);
         self.live();
         self.wait_home();
     }
@@ -599,7 +626,7 @@ impl GameWorld {
             });
             self.scatter();
             self.hear_paws();
-            self.denied = self.use_held().err();
+            self.denied = self.use_held(input).err();
         }
         if input.pulse {
             self.pulse();
@@ -631,8 +658,8 @@ impl GameWorld {
         }
     }
 
-    /// Лапы нажали на постройку, которая крутится, или держат постройку либо семечко.
-    fn use_held(&mut self) -> Result<(), Denial> {
+    /// Лапы нажали на постройку, которая крутится, или держат постройку, семечко либо звёздочку.
+    fn use_held(&mut self, input: Input) -> Result<(), Denial> {
         for event in &self.paws.events {
             match *event {
                 Event::Turned { cell: (x, y) } => {
@@ -641,6 +668,14 @@ impl GameWorld {
                 }
                 Event::Foreign { cell: (x, y), item } => {
                     let cell = Cell { x, y };
+                    if self.catalog.item(item).place == Use::Throw(Throw::Star) {
+                        self.throw_star(input);
+                        return Ok(());
+                    }
+                    if item == Item::GONDOLA {
+                        self.hang_held(cell);
+                        return Ok(());
+                    }
                     return if PlantKind::from_seed(item).is_some() {
                         self.sow_held(cell)
                     } else {
@@ -653,8 +688,8 @@ impl GameWorld {
         Ok(())
     }
 
-    /// Клавиша X в точке `at`: забрать постройку, а если её там нет — взять в лапы могилку. Ту,
-    /// что уже в лапах, поставить.
+    /// Клавиша X в точке `at`: забрать постройку или гондолу, а если их там нет — взять в лапы
+    /// могилку. Ту, что уже в лапах, поставить.
     fn take_from(&mut self, at: Vec2) -> Option<Reply> {
         let (x, y) = cell_of(at);
         let cell = Cell { x, y };
@@ -666,7 +701,11 @@ impl GameWorld {
             return reply;
         }
         let Some(i) = self.building_at(cell) else {
-            return self.lift_grave(cell);
+            self.taken = self.take_cabin(cell);
+            return match self.taken {
+                Some(_) => None,
+                None => self.lift_grave(cell),
+            };
         };
         match self.pick_up(i) {
             Ok(taken) => self.taken = Some(taken),
@@ -696,14 +735,14 @@ impl GameWorld {
         done
     }
 
-    /// Один шаг мира без игрока, 1/60 секунды. Тени в нём выходят, но стоят на месте.
+    /// Один шаг мира без игрока, 1/60 секунды. Тени и ниндзя в нём появляются, но стоят на месте.
     pub fn step(&mut self) {
         self.hush();
         self.omens.clear();
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ночь,
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, ночь,
     /// жители, растения, постройки.
     fn live(&mut self) {
         self.tend_graves();
@@ -724,6 +763,7 @@ impl GameWorld {
         if self.clock.step() {
             self.dawn();
         }
+        self.call_ninjas();
         self.watch_night();
         self.move_folk();
         self.tend_plants();
@@ -783,16 +823,15 @@ impl GameWorld {
 
     /// Открыть двери, в которые бьёт луч, и закрыть остальные (`World.update_light_doors`).
     fn move_doors(&mut self) {
-        // Дверь не прихлопнет того, кто стоит в проёме, будь то и тень.
+        // Дверь не прихлопнет того, кто стоит в проёме, будь то и тень или ниндзя.
+        let foes: Vec<Vec2> = self.foes().collect();
         let busy = |cell| {
             const GAP: Vec2 = Vec2 { x: 14.0, y: 14.0 };
-            const SHADE: Vec2 = Vec2 { x: 12.0, y: 16.0 };
+            const FOE: Vec2 = Vec2 { x: 12.0, y: 16.0 };
             let Cell { x, y } = place(cell);
             let corner = Vec2::new(f64::from(x * 16 + 1), f64::from(y * 16 + 1));
-            let body = |shade: &Phantom| (shade.position - SHADE * 0.5, SHADE);
-            let mut shades = self.phantoms.iter();
-            !self.hero.is_dead() && self.hero.touches(corner, GAP.x)
-                || shades.any(|shade| overlap(body(shade), (corner, GAP)))
+            let stands = |&at: &Vec2| overlap((at - FOE * 0.5, FOE), (corner, GAP));
+            !self.hero.is_dead() && self.hero.touches(corner, GAP.x) || foes.iter().any(stands)
         };
         let lit = self.beams.lit_doors();
         let changes = self.doors.update(lit, self.cells.tiles(), busy);
