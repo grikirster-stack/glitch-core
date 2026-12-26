@@ -7,7 +7,7 @@ use crate::{
     catalog::balance::{ACCUMULATOR_CAP, FUEL, PET_LEVEL_TRIPS, RENT_ITEM, ROD_REACH},
     godot::Variant,
     terrain::tile::{AIR, ICE, WATER},
-    world::{GameWorld, Work},
+    world::{GameWorld, PressState, Work},
 };
 use alloc::vec::Vec;
 
@@ -150,24 +150,22 @@ impl Pen<'_> {
             (Machine::Plate, ..) => self.plate(open),
             (Machine::Sensor, ..) => self.sensor(dir, open),
             (Machine::Piano, ..) => self.piano(dir, passed, 0.),
-            (Machine::Launcher, ..) => self.launcher(true),
-            (Machine::Dispenser, ..) => {
+            (_, Work::Launcher(launcher), _) => self.launcher(launcher.rest <= 0.),
+            (_, Work::Dispenser(dispenser), _) => {
                 self.dispenser(&Dispenser {
                     dir,
                     lit: lit != 0,
-                    empty: false,
-                    waits: false,
-                    gift: saved.flag("gift", false),
-                    flash: 0.,
+                    empty: dispenser.empty,
+                    waits: dispenser.waits.is_some(),
+                    gift: dispenser.gift,
+                    flash: dispenser.flash,
                 });
             }
             (Machine::Chest, ..) => {
                 let locked = building.chest.as_ref().is_some_and(|chest| chest.locked);
                 self.chest(if locked { Lock::Own } else { Lock::None });
             }
-            (Machine::Siren, ..) => {
-                self.siren(saved.float("charge", 0.), saved.flag("charging", false));
-            }
+            (_, Work::Siren(siren), _) => self.siren(siren.charge, siren.charging),
             (Machine::RainbowCore, ..) => {
                 // Цвет дуги и её бит в `core_arcs`. Белая нужна только в главах.
                 let arcs = game.int("core_arcs", 0);
@@ -177,23 +175,24 @@ impl Pen<'_> {
                     false,
                 );
             }
-            (Machine::SporeBed, ..) => {
+            (_, Work::SporeBed(bed), _) => {
                 self.spore_bed(&SporeBed {
                     dir,
-                    lit: lit == 7,
-                    tray: saved.int("tray", 0).max(0) as i32,
-                    grow: saved.float("grow", 0.).max(0.),
+                    lit: bed.lit,
+                    tray: bed.tray,
+                    grow: bed.grow,
                 });
             }
-            (Machine::Press, ..) => {
+            (_, Work::Press(press), _) => {
+                let stuck = matches!(press.state(), PressState::Full | PressState::WrongSide);
                 self.press(&Press {
                     dir,
-                    working: count("batch") > 0,
-                    queued: count("queued"),
-                    output: count("out_buf"),
-                    blocked: false,
+                    working: press.batch > 0,
+                    queued: press.queued as usize,
+                    output: press.panels as usize,
+                    blocked: stuck && !building.broken,
                     progress: building.progress,
-                    flash: 0.,
+                    flash: press.flash,
                 });
             }
             (Machine::Storage, ..) => self.storage(Storage::Idle),
@@ -223,9 +222,7 @@ impl Pen<'_> {
                 };
                 self.cauldron(&look, false);
             }
-            (Machine::Barrel, ..) => {
-                self.barrel((saved.float("water", 0.).max(0.) + 0.0001) as usize);
-            }
+            (_, Work::Barrel(barrel), _) => self.barrel(barrel.buckets() as usize),
             (Machine::RequestBox, ..) => {
                 let cargo = album.icon(CARGO[usize::from(dir & 7)]);
                 let asks = saved.int("asks", 1) & 0xff;
@@ -272,26 +269,19 @@ impl Pen<'_> {
                 };
                 self.clockwork(left, state);
             }
-            (Machine::LightBud, ..) => {
-                let bloom = saved.int("bloom", 0).clamp(0, 8) as u8;
-                self.light_bud(
-                    &Bud {
-                        grow: saved.float("grow", 0.),
-                        picked: count("harvests") > 0,
-                        tint: Glow::of(if bloom == 0 {
-                            leader(saved, lit)
-                        } else {
-                            bloom
-                        }),
-                        open: bloom != 0,
-                        lit,
-                    },
-                    false,
-                );
+            (_, Work::Bud(bud), _) => {
+                let open = bud.bloom != 0;
+                let tint = if open { bud.bloom } else { bud.lead() };
+                let look = Bud {
+                    grow: bud.grow,
+                    picked: bud.harvests > 0,
+                    tint: Glow::of(tint),
+                    open,
+                    lit: bud.lit,
+                };
+                self.light_bud(&look, false);
             }
-            (Machine::FlowerLamp, ..) => {
-                self.flower_lamp(Glow::of(saved.int("petal", 0).clamp(0, 8) as u8), true);
-            }
+            (_, Work::FlowerLamp(lamp), _) => self.flower_lamp(Glow::of(lamp.petal), true),
             (Machine::Dynamite, ..) => self.dynamite(saved.get("fuse").and_then(Variant::as_float)),
             (Machine::AtomBomb, ..) => {
                 self.atom_bomb(saved.get("fuse").and_then(Variant::as_float));
@@ -368,19 +358,6 @@ impl Glow {
 fn moved(saved: &Variant) -> bool {
     let worker = saved.get("worker");
     worker.is_some_and(|worker| worker.int("moved", 0) > 0)
-}
-
-/// Какого цвета света росток получил больше всего. При ничьей — того, что светит сейчас.
-fn leader(saved: &Variant, lit: u8) -> u8 {
-    let mut best = (0, 0.);
-    for (mask, share) in (0..).zip(saved.list("share")).skip(1) {
-        let share = share.as_float().unwrap_or(0.);
-        let tie = share > 0. && (share - best.1).abs() <= 0.00001 && mask == lit;
-        if share > best.1 + 0.00001 || tie {
-            best = (mask, share);
-        }
-    }
-    best.0
 }
 
 /// С какой стороны от удочки вода (`WorkRod._find_water`).

@@ -12,7 +12,7 @@ use mur_glitch_core::{
     paws::{Event, Hands, Land, Paws},
     skills::Skills,
     terrain::WIDTH,
-    world::{Denial, GameWorld, Key, Player, Reply, Taken, Tap, Work, STEP},
+    world::{Denial, GameWorld, Key, Player, PressState, Reply, Taken, Tap, Work, STEP},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -177,6 +177,11 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             Some(Reply::Unfit(_)) => vec!["Unfit".into()],
             Some(Reply::Repaired(_)) => vec!["Repaired".into()],
             Some(Reply::Taken(taken)) => took(taken),
+            Some(Reply::Status(_)) => vec!["Status".into()],
+            Some(Reply::Collected(_)) => vec!["Taken".into()],
+            Some(Reply::Plucked(_, None)) => vec!["Plucked".into()],
+            Some(Reply::Plucked(_, Some(_))) => vec!["Plucked".into(), "Herbarium".into()],
+            Some(Reply::Tied(tied)) => vec![if tied { "Tied" } else { "Untied" }.into()],
             Some(Reply::Foreign(_) | Reply::Picked(_)) => panic!("чужое дело: {action:?}"),
         });
         let held = Variant::Float(world.key.progress());
@@ -308,6 +313,32 @@ fn building(world: &GameWorld, i: usize) -> String {
         ),
         (Work::Ember(ember), Device::Ember { color, .. }) => format!("{} {color}", ember.coal),
         (Work::Button(left), Device::Gate { open, .. }) => format!("{open} {left:?}"),
+        (Work::Barrel(barrel), _) => format!("{:?}", barrel.water),
+        (Work::Dispenser(dispenser), _) => dispenser.gift.to_string(),
+        (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Bud(bud), _) => format!(
+            "{:?} {} {} {} {}",
+            m.progress,
+            bud.bloom,
+            bud.lit,
+            bud.lead(),
+            bud.harvests
+        ),
+        (Work::Press(press), _) => {
+            let state = match press.state() {
+                _ if m.broken => "сломан",
+                PressState::Idle => "Ждёт волокно",
+                PressState::Working => "Прессует",
+                PressState::Full => "Выход полон",
+                PressState::WrongSide => "Не та сторона",
+            };
+            let (batch, queued, panels) = (press.batch, press.queued, press.panels);
+            format!("{batch} {queued} {:?} {panels} {state}", m.progress)
+        }
+        (Work::Siren(siren), _) => format!("{:?} {}", siren.charge, siren.charging),
+        (Work::SporeBed(bed), _) => {
+            format!("{} {:?} {:?} {}", bed.tray, bed.grow, m.progress, bed.lit)
+        }
         (_, Device::Accumulator(store)) => {
             let (color, giving) = (store.color, u8::from(store.giving));
             format!("{color} {giving} {:?}", store.stored)

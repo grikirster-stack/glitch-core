@@ -1,12 +1,14 @@
 //! Слова, которыми мир отвечает игроку. Длиннее 45 букв не влезет между кнопками.
+pub(super) mod farm;
+
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     catalog::{
-        balance::{BLINK_TICKS, DELAY_TICKS, LOGIC_HZ},
+        balance::{BLINK_TICKS, DELAY_TICKS, LIGHT_BUD_PETALS, LOGIC_HZ},
         Machine,
     },
     paws::Refusal,
-    world::{Barren, Deed, Denial, GameWorld, Picked, Reply, Taken, Tended, Work},
+    world::{Barren, Deed, Denial, GameWorld, Picked, Reply, Taken, Target, Tended, Work},
     worldgen::{Cell, PlantKind},
 };
 
@@ -102,11 +104,13 @@ pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
 }
 
 /// Что сделает клавиша E. Разобрать постройку проще клавишей X, поэтому об этом молчим.
-pub(super) fn deed(deed: Deed) -> Option<&'static str> {
-    match deed {
+pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
+    match target.deed {
         Deed::Door | Deed::Open => Some("открыть"),
         Deed::Repair => Some("чинить"),
-        Deed::Use => Some("нажать"),
+        Deed::Collect => Some("собрать"),
+        Deed::Load => Some("положить волокно"),
+        Deed::Use => farm::deed(world, world.building_at(target.cell)?),
         // У растения свои слова, их знает `plant`.
         Deed::Pick | Deed::Dismantle => None,
     }
@@ -116,17 +120,33 @@ pub(super) fn deed(deed: Deed) -> Option<&'static str> {
 pub(super) fn reply(world: &GameWorld, reply: Reply) -> String {
     match reply {
         Reply::Switched(cell) => switched(world, cell).unwrap_or_default(),
+        Reply::Status(cell) => {
+            let building = world.building_at(cell);
+            let status = building.and_then(|i| farm::status(world, i));
+            status.unwrap_or_default()
+        }
         Reply::Blocked(_) => refusal(Refusal::Hero).into(),
         Reply::Loaded(cell) => {
             let kind = world.building_at(cell).map(|i| world.buildings[i].kind);
-            let lens = kind == Some(Machine::Pharos);
-            let words = if lens {
-                "Линза вставлена"
-            } else {
-                "Топливо загружено"
+            let words = match kind {
+                Some(Machine::Pharos) => "Линза вставлена",
+                Some(Machine::Press) => "Волокно в прессе",
+                _ => "Топливо загружено",
             };
             words.into()
         }
+        Reply::Collected(stack) => {
+            let name = world.catalog.item_name(stack.item);
+            format!("Забрано: {name} ×{}", stack.count)
+        }
+        Reply::Plucked(item, None) => {
+            let name = world.catalog.item_name(item);
+            format!("Сорвано: {name} ×{LIGHT_BUD_PETALS}")
+        }
+        Reply::Plucked(_, Some(8)) => "Гербарий собран! Держи салют".into(),
+        Reply::Plucked(_, Some(count)) => format!("Новый цветок в гербарии: {count} из 8"),
+        Reply::Tied(true) => "Раздатчик с цветком дарит вещи любому".into(),
+        Reply::Tied(false) => "Цветок с раздатчика снят".into(),
         Reply::Full(_) => "Топка полна".into(),
         Reply::Unfit(_) => "Горелка жжёт уголь, медную руду, кристаллы".into(),
         Reply::Repaired(cell) => {
@@ -176,6 +196,11 @@ fn switched(world: &GameWorld, cell: Cell) -> Option<String> {
         (Work::Pharos(pharos), _) => {
             choose(pharos.lamp_off, "Прожектор погашен", "Прожектор горит")
         }
+        (Work::Barrel(barrel), _) => {
+            format!("Ведро воды набрано, осталось {}", barrel.buckets())
+        }
+        (Work::Siren(_), _) => "Сирена гудит".into(),
+        (Work::FlowerLamp(_), _) => farm::status(world, i)?,
         (Work::Sensor(_), _) => {
             let modes = [
                 "днём",

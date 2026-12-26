@@ -301,6 +301,9 @@ impl Scene {
                 reply,
                 Reply::Switched(_)
                     | Reply::Loaded(_)
+                    | Reply::Collected(_)
+                    | Reply::Plucked(..)
+                    | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )
@@ -354,7 +357,7 @@ impl Scene {
         self.pointer = press.at;
         self.muted &= held(Action::Use);
         let using = held(Action::Use) && !self.muted;
-        let fresh = using && !std::mem::replace(&mut self.using, using);
+        let fresh = !std::mem::replace(&mut self.using, using) && using;
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак.

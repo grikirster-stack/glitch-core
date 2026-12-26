@@ -2,12 +2,12 @@
 //! Правила — `_do_place`, `_try_pickup` и `_repair` из scripts/entities/player.gd, `take_damage`,
 //! `destroy` и `dismantle` из scripts/machines.
 
-use super::{building, index, stack_of, Barren, Building, GameWorld, Pharos, Work};
+use super::{building, index, petal, stack_of, Barren, Building, GameWorld, Pharos, Work};
 use crate::{
     beams::GREEN,
     body::center,
     catalog::{
-        balance::{LIGHT_BUD_PETALS, PRESS_FIBER_IN, REPAIR_PER_SCRAP},
+        balance::{LIGHT_BUD_PETALS, REPAIR_PER_SCRAP},
         Item, Machine as Kind, Place, Tile,
     },
     godot::Variant,
@@ -89,8 +89,11 @@ impl GameWorld {
     /// Поставить новую постройку героя.
     pub fn build(&mut self, kind: Kind, cell: Cell) -> Result<(), Denial> {
         self.check_site(kind, cell)?;
-        // Хозяина помнят сундук и ящики (`Player._stamp_placed`).
-        let owned = matches!(kind, Kind::Chest | Kind::OrderBox | Kind::RequestBox);
+        // Хозяина помнят сундук, ящики и росток света (`Player._stamp_placed`).
+        let owned = matches!(
+            kind,
+            Kind::Chest | Kind::LightBud | Kind::OrderBox | Kind::RequestBox
+        );
         let own = owned.then_some(("owner_uid", Variant::Int(0)));
         let record = building::record(kind, cell, own.into_iter().collect());
         let building = Building::read(record, |cell| self.is_open(cell)).ok_or(Denial::Busy)?;
@@ -130,7 +133,7 @@ impl GameWorld {
     }
 
     /// Свободна ли клетка рядом с `at`: воздух без построек.
-    fn is_free(&self, at: Cell, (right, down): (i32, i32)) -> bool {
+    pub(super) fn is_free(&self, at: Cell, (right, down): (i32, i32)) -> bool {
         let (x, y) = (at.x + right, at.y + down);
         super::inside(x.into(), y.into()).is_some_and(|cell| {
             self.cells.tile(x, y) == Tile::AIR.0 && self.building_at(cell).is_none()
@@ -203,12 +206,12 @@ impl GameWorld {
             _ => false,
         };
         self.remove(i, false);
-        let dropped = !self.hand_over(item);
+        let dropped = !self.hand_over(Stack::new(item, 1));
         if !dropped {
             self.bag.hold(item);
         }
         if lens {
-            self.hand_over(Item::LENS);
+            self.hand_over(Stack::new(Item::LENS, 1));
         }
         Ok(Taken {
             item,
@@ -217,9 +220,9 @@ impl GameWorld {
         })
     }
 
-    /// Положить вещь в рюкзак, а если он полон — под ноги. `true` — влезла.
-    fn hand_over(&mut self, item: Item) -> bool {
-        let left = self.bag.add(&self.catalog, Stack::new(item, 1));
+    /// Положить вещи в рюкзак, а чему нет места — под ноги. `true` — влезли все.
+    pub(super) fn hand_over(&mut self, parcel: Stack) -> bool {
+        let left = self.bag.add(&self.catalog, parcel);
         self.spill(left, self.hero.position, false);
         left.is_empty()
     }
@@ -359,14 +362,9 @@ impl Building {
         let over = |stack| (stack, OVER);
         let each = |key| saved.list(key).iter().filter_map(Variant::as_int);
         let one = |id| over(stack_of(id, 1, 0));
-        // Лепестков по цвету луча семь, восьмой — радужный.
-        let petals = |color: i64, count| match color {
-            1..=7 => {
-                let id = i64::from(Item::PETAL_R.0) + color - 1;
-                vec![over(stack_of(id, count, 0))]
-            }
-            8 => vec![over(some(Item::PETAL_RAINBOW, count))],
-            _ => Vec::new(),
+        let petals = |color, count: i32| {
+            let petals = (color != 0).then(|| some(petal(color), count.into()));
+            petals.into_iter().map(over).collect()
         };
         match (&self.work, self.kind) {
             (Work::Burner(burner), _) => burner.fuel.iter().copied().map(over).collect(),
@@ -378,15 +376,16 @@ impl Building {
                 let slots = slots.map(|slot| Stack::new(slot.item, slot.count));
                 slots.map(over).collect()
             }
-            (_, Kind::SporeBed) => vec![over(some(Item::SPORE_FIBER, saved.int("tray", 0)))],
-            (_, Kind::Press) => {
-                let queued = saved.int("queued", 0).saturating_mul(PRESS_FIBER_IN.into());
-                let fiber = queued.saturating_add(saved.int("batch", 0));
-                vec![
-                    (some(Item::SPORE_FIBER, fiber), (-4.0, -4.0)),
-                    (some(Item::PANEL, saved.int("out_buf", 0)), (4.0, -4.0)),
-                ]
+            (Work::SporeBed(bed), _) => vec![over(some(Item::SPORE_FIBER, bed.tray.into()))],
+            (Work::Press(press), _) => vec![
+                (some(Item::SPORE_FIBER, press.fiber()), (-4.0, -4.0)),
+                (some(Item::PANEL, press.panels.into()), (4.0, -4.0)),
+            ],
+            (Work::Dispenser(dispenser), _) => {
+                vec![over(some(Item::FLOWER, dispenser.gift.into()))]
             }
+            (Work::FlowerLamp(lamp), _) => petals(lamp.petal, 1),
+            (Work::Bud(bud), _) => petals(bud.bloom, LIGHT_BUD_PETALS),
             (_, Kind::Cauldron) => each("pot").map(one).collect(),
             (_, Kind::WormFeeder) => each("stock").map(one).collect(),
             (_, Kind::Oven) => {
@@ -401,11 +400,6 @@ impl Building {
                 });
                 parts.collect()
             }
-            (_, Kind::Dispenser) => {
-                vec![over(some(Item::FLOWER, saved.flag("gift", false).into()))]
-            }
-            (_, Kind::FlowerLamp) => petals(saved.int("petal", 0), 1),
-            (_, Kind::LightBud) => petals(saved.int("bloom", 0), LIGHT_BUD_PETALS.into()),
             _ => Vec::new(),
         }
     }
