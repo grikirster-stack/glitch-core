@@ -181,6 +181,7 @@ impl GameWorld {
     fn fall_asleep(&mut self, nap: Nap) {
         self.hero.sleep(nap);
         self.paws.release();
+        self.key.leave_core();
         // Зажатая клавиша не будит в тот же миг.
         self.doze.stirs = true;
     }
@@ -249,6 +250,7 @@ impl GameWorld {
         self.hero.velocity = Vec2::default();
         self.hero.ride = None;
         self.paws.progress = 0.0;
+        self.key.leave_core();
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);
         self.drop_sack();
@@ -344,8 +346,12 @@ impl GameWorld {
         }
     }
 
-    /// Котик снова дома, здоровый и бодрый.
+    /// Котик снова дома, здоровый и бодрый. Дом — там, где стоит Радужное ядро, а без него — лагерь.
     fn respawn(&mut self) {
+        if let Some(home) = self.beside_core() {
+            self.hero.revive(home, &self.traits);
+            return;
+        }
         let built = |x, y| self.building_at(Cell { x, y }).is_some();
         let space = self.space();
         // У своего лагеря могли построить что угодно.

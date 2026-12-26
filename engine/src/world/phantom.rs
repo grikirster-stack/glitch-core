@@ -94,6 +94,8 @@ pub struct Phantom {
     pub phase: f64,
     /// Номер стаи, 0 — сама по себе.
     pub pack: u32,
+    /// Которой по счёту вышла в этом мире: по номеру её помнит радужный кот.
+    pub(super) number: i64,
     pub(super) alive: bool,
     /// Откуда вышла.
     birth: Vec2,
@@ -192,6 +194,7 @@ impl Phantom {
             frozen: false,
             phase,
             pack,
+            number: 0,
             alive: true,
             birth: at,
             age: 0.0,

@@ -9,6 +9,7 @@ use crate::{
     drops,
     hero::{Feats, Hero},
     inventory::Moved,
+    math::Vec2,
     night::vents_near,
     paws::Event,
     sound::{
@@ -179,9 +180,20 @@ impl GameWorld {
         volume: f64,
         pitch: impl Into<Pitch>,
     ) {
+        self.hear_from(center((x, y)), sound, volume, pitch);
+    }
+
+    /// Звук из точки мира.
+    pub(super) fn hear_from(
+        &mut self,
+        at: Vec2,
+        sound: Sound,
+        volume: f64,
+        pitch: impl Into<Pitch>,
+    ) {
         self.ear.cues.push(Cue {
             sound,
-            at: Some(center((x, y))),
+            at: Some(at),
             volume: volume as f32,
             pitch: pitch.into(),
         });

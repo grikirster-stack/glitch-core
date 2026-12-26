@@ -57,6 +57,7 @@ pub mod minimap;
 pub mod nap;
 pub mod ninja;
 pub mod pixels;
+pub mod rainbow;
 pub mod shades;
 pub mod shadow;
 pub mod skis;
