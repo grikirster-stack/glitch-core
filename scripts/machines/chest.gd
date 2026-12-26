@@ -70,7 +70,6 @@ const C_STASH: Color = Color("#FFC94A")
 var lock: int = 0
 ## uid тех, кто угадал значки: им сундук открыт, пока хозяин значки не сменит.
 var solved: Array = []
-const SOLVED_MAX: int = 16
 ## Команды окна (InvOp.NEURON): хозяин вешает замок arg (0 — снять), гость пробует arg.
 const ACT_LOCK: int = 2
 const ACT_TRY: int = 3
@@ -431,7 +430,7 @@ func try_lock(hero, code: int) -> String:
 	if code != lock:
 		return LOCK_WRONG
 	solved.append(uid)
-	while solved.size() > SOLVED_MAX:
+	while solved.size() > LockSigns.SOLVERS_MAX:
 		solved.pop_front()
 	queue_redraw()
 	NetLapse.tell_solved(self, hero)
@@ -557,7 +556,7 @@ func load_state(d: Dictionary) -> void:
 	var openers: Variant = d.get("lw")
 	if openers is Array:
 		for uid in openers:
-			if uid is int and uid > 0 and not solved.has(uid) and solved.size() < SOLVED_MAX:
+			if uid is int and uid > 0 and not solved.has(uid) and solved.size() < LockSigns.SOLVERS_MAX:
 				solved.append(uid)
 	var crop: Variant = d.get("garden_crop")
 	if crop is Dictionary and not Net.is_online() and stores_garden_crop(owner_uid):

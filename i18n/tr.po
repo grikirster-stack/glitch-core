@@ -12403,6 +12403,10 @@ msgid "Замок снят: сундук открыт всем"
 msgstr "Kilit kaldırıldı: sandık herkese açık"
 
 #: scripts/machines/chest.gd
+msgid "Замок, {soon} · [E] — открыть"
+msgstr "Kilitli, {soon} · [E] — aç"
+
+#: scripts/machines/chest.gd
 msgid "Замок: угадай три значка · [E] — открыть"
 msgstr "Kilit: üç simgeyi bil · [E] — aç"
 

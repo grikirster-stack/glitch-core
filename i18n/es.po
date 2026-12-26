@@ -12403,6 +12403,10 @@ msgid "Замок снят: сундук открыт всем"
 msgstr "Sin cerradura: el cofre está abierto para todos"
 
 #: scripts/machines/chest.gd
+msgid "Замок, {soon} · [E] — открыть"
+msgstr "Cerradura, {soon} · [E] — abrir"
+
+#: scripts/machines/chest.gd
 msgid "Замок: угадай три значка · [E] — открыть"
 msgstr "Cerradura: adivina tres símbolos · [E] — abrir"
 

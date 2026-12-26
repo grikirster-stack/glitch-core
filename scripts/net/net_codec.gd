@@ -2107,7 +2107,7 @@ static func decode_friends(b: PackedByteArray) -> Dictionary:
 		return {}
 	if not hung.is_empty():
 		if not hung.get("at") is int or not hung.get("code") is int or not hung.get("who") is Array \
-				or hung["code"] < 0 or hung["code"] > LockSigns.CODES or hung["who"].size() > Chest.SOLVED_MAX:
+				or hung["code"] < 0 or hung["code"] > LockSigns.CODES or hung["who"].size() > LockSigns.SOLVERS_MAX:
 			return {}
 		var who: Array = []
 		for nick in hung["who"]:

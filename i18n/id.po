@@ -12391,6 +12391,10 @@ msgid "Замок снят: сундук открыт всем"
 msgstr "Kunci dilepas: peti terbuka untuk semua"
 
 #: scripts/machines/chest.gd
+msgid "Замок, {soon} · [E] — открыть"
+msgstr "Terkunci, {soon} · [E] — buka"
+
+#: scripts/machines/chest.gd
 msgid "Замок: угадай три значка · [E] — открыть"
 msgstr "Kunci: tebak tiga simbol · [E] — buka"
 

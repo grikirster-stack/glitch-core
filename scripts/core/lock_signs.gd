@@ -8,6 +8,8 @@ const PLACES: int = 3
 const SIGNS: int = 4
 ## Замков всего. Номер — от 1 до CODES, 0 — замка нет.
 const CODES: int = 64
+## Угадавших один замок помним не больше: остальные угадают заново.
+const SOLVERS_MAX: int = 16
 # i18n: таблица
 const NAMES: Array = ["лапка", "рыбка", "звезда", "луна"]
 const COLORS: Array = [Color("#F4E9CD"), Color("#7CC4F2"), Color("#FFD84A"), Color("#C3A6F5")]
