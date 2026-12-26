@@ -265,7 +265,7 @@ impl GameWorld {
             Some(pylon) if self.cable.tied(pylon).is_empty() => Lift::Bare,
             Some(pylon) if !self.cable.hang(pylon) => Lift::Taken,
             Some(pylon) => {
-                self.bag.spend_held();
+                self.spend_placed();
                 self.hear(Sound::PlaceMachine, -8.0, 1.2);
                 Lift::Hung(self.has_freight(pylon))
             }

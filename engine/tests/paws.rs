@@ -60,6 +60,7 @@ impl Yard {
     fn work(&mut self, hands: Hands, steps: usize) {
         let (built, guarded) = (self.built, self.guarded);
         let mut land = Land {
+            workshop: false,
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.sheath,

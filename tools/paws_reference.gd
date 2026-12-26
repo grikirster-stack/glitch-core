@@ -8,6 +8,8 @@ extends SceneTree
 
 const OUTPUT := "res://engine/target/paws.bin"
 const MAPS := 24
+const WORKSHOP_SEEDS := [31337, 4242, 12345, 31338, 4243, 12346, 31339, 4244]
+const STAND := Vector2i(8, 42)
 const TICKS := 1200
 const DT := 1.0 / 60.0
 ## Порядок бит — engine/examples/verify_paws.rs.
@@ -78,18 +80,22 @@ func _run() -> void:
 		printerr("Не удалось создать ", OUTPUT)
 		quit(1)
 		return
-	_file.store_32(MAPS)
+	var total := MAPS + WORKSHOP_SEEDS.size()
+	_file.store_32(total)
 	_file.store_32(TICKS)
-	for map in MAPS:
-		_rng.seed = 31337 + map
+	for map in total:
+		if map == MAPS:
+			_game.creative = true
+		_rng.seed = 31337 + map if map < MAPS else WORKSHOP_SEEDS[map - MAPS]
 		_world.biome = load("res://scripts/world/biomes.gd").ORDER[map % 8]
 		_file.store_8(map % 8)
+		_file.store_8(int(_game.creative))
 		_build(DRIFT if map % 4 == 2 else SOFT)
 		_work(map)
 	_file.store_64(_spent)
 	_file.close()
 	print("Лапы — %d карт по %d кадров: выкопано %d, поставлено %d, кадр героя %d мкс" % [
-			MAPS, TICKS, _game.stats_mined, _game.day_placed, _spent / (MAPS * TICKS)])
+			total, TICKS, _game.stats_mined, _game.day_placed, _spent / (total * TICKS)])
 	quit(0)
 
 
@@ -128,6 +134,13 @@ func _build(soft: Array[int]) -> void:
 	_world.protected_rects.clear()
 	for n in 12:
 		_world.protected_rects.append(Rect2i(_ground(-2), Vector2i(6, 6)))
+	if _game.creative:
+		# В начале мастерской — опора в воздухе и четыре защищённых блока в ряд.
+		_track.put(tiles, STAND.x, STAND.y + 1, IDs.T.STONE)
+		for dx in range(2, 6):
+			_track.put(tiles, STAND.x + dx, STAND.y, IDs.T.COPPER_ORE)
+		_world.protected_rects.append(Rect2i(STAND.x + 2, STAND.y, 4, 1))
+		_world.tiles = tiles
 	_world._init_fluid_from_tiles()
 	_world._init_lava_from_tiles()
 	_world._fluid_timer = 0.0
@@ -183,7 +196,7 @@ func _work(map: int) -> void:
 	hero.global_position = _world.cell_to_world(_track.start())
 	# Голодному герою есть зачем есть, остальным хватит здоровья на любое падение.
 	var hungry := map % 4 == 3
-	var tired := map % 5 == 4 and not hungry
+	var tired: bool = not _game.creative and map % 5 == 4 and not hungry
 	hero.skills = {"dig": map % 3 + 1}
 	hero.perks = Perks.B_BELLY if map % 8 == 3 else 0
 	_pack(hero.inv, map)
@@ -203,13 +216,17 @@ func _work(map: int) -> void:
 		_file.store_16(slot.count)
 	_aim_left = 0
 	for tick in TICKS:
-		_play(hero, held, buttons)
+		if _game.creative and tick < 54:
+			_workshop(hero, buttons, tick)
+		else:
+			_play(hero, held, buttons)
 		hero.fatigue = 95.0 if tired else 0.0
 		if hero.hp < (75.0 if hungry else 400.0) or tick % 300 == 0:
 			hero.hp = 76.0 + _rng.randf() * 20.0 if hungry else 1000.0
 		_frame(hero, held, buttons)
 	_file.store_32(_game.stats_mined)
 	_file.store_32(_game.stats_ore)
+	_file.store_32(_game.day_placed)
 	for data: PackedByteArray in _layers():
 		_file.store_buffer(data)
 	hero.free()
@@ -217,7 +234,7 @@ func _work(map: int) -> void:
 
 ## Хотбар — блоки, инструменты, еда и пустые лапы; остальной рюкзак пуст или забит до отказа.
 func _pack(bag: Inventory, map: int) -> void:
-	bag.set_open([18, 24, 36][map % 3])
+	bag.set_open(36 if _game.creative else [18, 24, 36][map % 3])
 	var tools: Array[int] = [_blocks, WATER, SNOW, FOOD][map % 4]
 	for i in bag.slots.size():
 		var id := IDs.I.NONE
@@ -231,6 +248,26 @@ func _pack(bag: Inventory, map: int) -> void:
 		bag.slots[i] = ItemStack.new(id, 0 if id == IDs.I.NONE else _rng.randi_range(1, 99))
 	if map % 5 > 0:
 		bag.slots[bag.hotbar_size] = ItemStack.new([IDs.I.CLAW_PICK, IDs.I.CLAW_PICK_IRON, IDs.I.CLAW_PICK_CRYSTAL][map % 3], 1)
+	if _game.creative:
+		bag.slots[0] = ItemStack.new(IDs.I.STONE, 1)
+		bag.slots[1] = ItemStack.new(IDs.I.SHEATH, 1)
+		bag.slots[2] = ItemStack.new()
+
+
+## Удержать ЛКМ на руде, отпустить на кадр и тут же продолжить. Из одной вещи
+## ставим две, снимаем фон пустой лапой и выбиваем опору, чтобы упасть на трассу.
+func _workshop(hero: Node2D, buttons: Dictionary, tick: int) -> void:
+	hero.inv.selected = 0 if tick < 44 else (1 if tick < 48 else 2)
+	buttons[MOUSE_BUTTON_LEFT] = (tick >= 12 and tick < 38 and tick != 21) or tick in [48, 50]
+	buttons[MOUSE_BUTTON_RIGHT] = tick in [40, 42, 44, 46]
+	var cell := STAND + Vector2i(5, 0)
+	match tick:
+		40: cell = STAND + Vector2i(-2, 0)
+		42: cell = STAND + Vector2i(-3, 0)
+		44, 48: cell = STAND + Vector2i(2, -1)
+		46: cell = STAND + Vector2i(3, -1)
+		50: cell = STAND + Vector2i.DOWN
+	_aim = _world.cell_to_world(cell)
 
 
 ## Живой игрок: то идёт, то стоит и работает — держит кнопку, ведёт курсор, меняет вещь в лапе.
