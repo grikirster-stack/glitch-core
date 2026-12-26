@@ -57,11 +57,18 @@ func _edit(world: Node, seed_value: int) -> PackedInt32Array:
 	var ids := [IDs.T.AIR, IDs.T.AIR, IDs.T.AIR, IDs.T.STONE, IDs.T.GRASS, IDs.T.BEDROCK, IDs.T.IRON_ORE,
 			IDs.T.PLANKS, IDs.T.MOSS, IDs.T.TREE, IDs.T.LEAVES, IDs.T.LEAVES]
 	var edits := PackedInt32Array()
+	# Дёрн срыт через клетку, а местами стоят свечники прошлых версий: ствол и шляпки над ним.
+	for x in range(8, world.W - 8, 2):
+		edits.append_array([x, world.surface[x], IDs.T.AIR])
+	for _i in 80:
+		var x := rng.randi_range(8, world.W - 9)
+		var trunk := rng.randi_range(1, 4)
+		for step in trunk + rng.randi_range(1, 7):
+			edits.append_array([x, world.surface[x] - 1 - step, IDs.T.TREE if step < trunk else IDs.T.LEAVES])
 	for _i in EDITS:
 		var near := grown[rng.randi_range(0, grown.size() - 1)]
-		var x: int = near % world.W
 		var y: int = clampi(near / world.W + rng.randi_range(-3, 6), 0, world.H - 1)
-		var id: int = ids[rng.randi_range(0, ids.size() - 1)]
-		world.set_tile(x, y, id)
-		edits.append_array([x, y, id])
+		edits.append_array([near % world.W, y, ids[rng.randi_range(0, ids.size() - 1)]])
+	for i in range(0, edits.size(), 3):
+		world.set_tile(edits[i], edits[i + 1], edits[i + 2])
 	return edits
