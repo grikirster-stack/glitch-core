@@ -41,10 +41,12 @@ pub(crate) enum Key {
     Bag,
     /// Пауза.
     Menu,
+    /// Взлететь или опуститься в мастерской.
+    Fly,
 }
 
 impl Key {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Jump,
         Self::Run,
         Self::Use,
@@ -53,6 +55,7 @@ impl Key {
         Self::Pulse,
         Self::Bag,
         Self::Menu,
+        Self::Fly,
     ];
 }
 
@@ -141,6 +144,7 @@ impl Pad {
             Key::Bag => bag,
             Key::Menu => round(bag.x - step, bag.y, small),
             Key::Pulse => round(bag.x, bag.y + step, small),
+            Key::Fly => round(bag.x - step, bag.y + step, small),
         });
         let from = stick.x + (f64::from(stick.r) * STICK_GRAB).ceil() as i32;
         let to = build.x - (f64::from(big) * KEY_GRAB).ceil() as i32;
@@ -317,6 +321,16 @@ fn icon(key: Key, on: bool) -> &'static [&'static str] {
         Key::Menu => &[
             "###..###", "###..###", "###..###", "###..###", "###..###", "###..###", "###..###",
             "###..###",
+        ],
+        // Два крыла от спинки вверх и в стороны.
+        Key::Fly => &[
+            "##.........##",
+            ".###.....###.",
+            "..###...###..",
+            "##.##...##.##",
+            ".#####.#####.",
+            "...#######...",
+            ".....###.....",
         ],
         // У них знак свой: буква и волны.
         Key::Use | Key::Pulse => &[],

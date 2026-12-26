@@ -308,7 +308,7 @@ impl Gait {
     pub fn step(&mut self, hero: &Hero, dt: f64) {
         self.crouch = (self.crouch - dt).max(0.);
         self.flash = (self.flash - dt).max(0.);
-        let leaping = hero.velocity.y() < -LEAP;
+        let leaping = !hero.flying && hero.velocity.y() < -LEAP;
         if leaping && !self.leaping || hero.feats.launched {
             self.crouch = CROUCH;
         }
@@ -330,7 +330,7 @@ impl Gait {
             walk: self.walk,
             breath: self.breath,
             speed: hero.velocity.x().abs() / SPEED,
-            air: !hero.on_ground && hero.velocity.y().abs() > 40.,
+            air: hero.flying || !hero.on_ground && hero.velocity.y().abs() > 40.,
             work: false,
             crouch: self.crouch > 0.,
             stance,

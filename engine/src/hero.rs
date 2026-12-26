@@ -4,6 +4,7 @@
 //! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки и лыжи — в [`ledges`],
 //! [`liana`], [`ride`] и [`ski`]. Крылья и превращения от зелий остаются в Godot.
 
+mod fly;
 mod ground;
 pub(crate) mod ledges;
 mod liana;
@@ -207,6 +208,8 @@ pub struct Hero {
     pub position: Vec2,
     pub velocity: Vec2,
     pub on_ground: bool,
+    /// Висит или летит в мастерской. После загрузки снова идёт пешком.
+    pub flying: bool,
     /// Лезет по стене или держится за лиану.
     pub climbing: bool,
     pub on_liana: bool,
@@ -247,6 +250,8 @@ pub struct Hero {
     jump_buffer: f64,
     jump_held: bool,
     space_held: bool,
+    /// Сколько секунд ещё можно нажать прыжок второй раз.
+    fly_tap: f64,
     climber: Climber,
     rider: Rider,
     /// Столько секунд после выхода гондола его не ловит.
@@ -269,6 +274,7 @@ impl Hero {
             position,
             velocity: Vec2::default(),
             on_ground: false,
+            flying: false,
             climbing: false,
             on_liana: false,
             ledge: None,
@@ -294,6 +300,7 @@ impl Hero {
             jump_buffer: 0.,
             jump_held: false,
             space_held: false,
+            fly_tap: 0.,
             climber: Climber::new(),
             rider: Rider::default(),
             catch_pause: 0.,
@@ -484,6 +491,7 @@ impl Hero {
 
     /// Ляжет и уснёт. Ничего другого он до пробуждения не делает.
     pub fn sleep(&mut self, nap: Nap) {
+        self.set_flying(false);
         self.nap = Some(nap);
         self.velocity = Vec2::default();
     }
@@ -509,6 +517,10 @@ impl Hero {
         } else {
             0
         };
+        if self.fly_input(ground.is_workshop(), leap, dt) {
+            self.fly(space, keys, way, keys.sprint && !traits.exhausted, dt);
+            return;
+        }
         let swimming = self.in_tile(space, Tile::WATER);
         let in_lava = self.in_tile(space, Tile::LAVA);
 
@@ -917,7 +929,7 @@ impl Hero {
     fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> bool, traits: &Traits) {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
-        if self.climbing || self.in_tile(space, Tile::WATER) {
+        if self.flying || self.climbing || self.in_tile(space, Tile::WATER) {
             self.fall_from = None;
         } else if self.on_ground {
             if let Some(from) = self.fall_from.take() {

@@ -141,7 +141,7 @@ impl Ear {
         let paw = |stride: f64| (stride / PI) as i64;
         let before = paw(self.stride);
         self.stride += speed * STEP * 0.08;
-        if speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
+        if hero.flying || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
             return;
         }
         self.pause = STEP_GAP;
