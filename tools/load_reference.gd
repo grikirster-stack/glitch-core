@@ -152,9 +152,11 @@ func _open(file: PackedByteArray) -> bool:
 	var data: Dictionary = _save.decode(file)
 	_save.title = data.get("title", "")
 	# Память прошлого мира: тот же сид игра не перестраивает, сытую белку помнит до выхода, а часы
-	# волны — и после загрузки.
+	# волны и склада — и после загрузки.
 	_world.world_seed = -1
 	_game.squirrel_fed = {}
+	_game.voyage._cargo_t = 0.0
+	_game.voyage._fort_t = 0.0
 	_threat.reset()
 	_forget_ninjas()
 	_settle_cat()

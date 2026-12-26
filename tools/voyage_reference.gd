@@ -46,7 +46,6 @@ func _run() -> void:
 		var file := _settle_yard(SEEDS[i % SEEDS.size()], _biomes.ORDER[i % _biomes.ORDER.size()])
 		if not _open(file):
 			return
-		_voyage._cargo_t = 0.0   # в игре у каждого запуска свой отсчёт
 		_ears.forget()
 		var deeds: Array = []
 		for number in DEEDS:
