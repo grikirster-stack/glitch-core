@@ -1,19 +1,26 @@
 //! Окно рюкзака, сундука и рецептов. Где что лежит, решает [`Scene::spots`]: по ней окно и
 //! рисуют, и нажимают. Что из нажатия выходит — `engine/src/world/bag.rs`, как окно выглядит —
 //! в `bag/draw.rs`.
+mod board;
 mod draw;
+mod sample;
 
-pub(super) use draw::{BIG, TALL};
-
-use super::{Scene, FRAME};
-use crate::{text, PHONE};
+use super::Scene;
+use crate::{
+    screen::{Device, STAGE},
+    text,
+};
 use mur_glitch_core::{
+    art::SIZE,
     canvas::Rect,
     catalog::{ItemSet, Section},
     craft::{Book, Line},
     world::{Chest, GameWorld, Notice, Slot, STEP},
     worldgen::Cell,
 };
+
+pub(super) use board::Board;
+pub(super) use sample::Sample;
 
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;
@@ -23,10 +30,10 @@ const SWIPE: i32 = 9;
 
 /// Прямоугольник кадра: левый верхний угол, ширина и высота.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Area(pub i32, pub i32, pub i32, pub i32);
+struct Area(i32, i32, i32, i32);
 
 impl Area {
-    pub fn holds(self, (u, v): (i32, i32)) -> bool {
+    fn holds(self, (u, v): (i32, i32)) -> bool {
         let Self(x, y, wide, tall) = self;
         (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
     }
@@ -52,10 +59,14 @@ impl Grid {
     }
 }
 
-/// Раскладка окна.
+/// Раскладка окна в обычном кадре. В широком оно стоит посередине.
 struct Plan {
+    /// Во сколько раз крупнее буквы и значки: под палец они вдвое больше.
+    big: i32,
     frame: Area,
     bag: Grid,
+    /// Насколько быстрый ряд отставлен от остальных.
+    gap: i32,
     chest: Grid,
     take: Area,
     put: Area,
@@ -74,67 +85,80 @@ struct Plan {
     lines: usize,
 }
 
-const PLAN: Plan = if PHONE {
-    Plan {
-        frame: Area(0, 0, FRAME.0, FRAME.1),
-        bag: Grid {
-            corner: (8, 54),
-            step: 37,
-            columns: 6,
-        },
-        chest: Grid {
-            corner: (240, 54),
-            step: 37,
-            columns: 6,
-        },
-        take: Area(470, 54, 162, 34),
-        put: Area(470, 91, 162, 34),
-        lock: Area(470, 128, 162, 34),
-        send: Area(470, 165, 162, 34),
-        sort: Area(8, 280, 220, 32),
-        close: Area(542, 4, 90, 34),
-        shift: Area(312, 4, 128, 34),
-        look: Area(446, 4, 90, 34),
-        section: Area(240, 44, 40, 34),
-        line: Area(240, 84, 392, 34),
+/// Окно на весь экран телефона.
+static THUMBS: Plan = Plan {
+    big: 2,
+    frame: Area(0, 0, STAGE.size.0, STAGE.size.1),
+    bag: Grid {
+        corner: (8, 54),
         step: 37,
-        lines: 6,
-    }
-} else {
-    Plan {
-        frame: Area(54, 8, 532, 344),
-        bag: Grid {
-            corner: (62, 169),
-            step: 22,
-            columns: 10,
-        },
-        chest: Grid {
-            corner: (62, 44),
-            step: 23,
-            columns: 8,
-        },
-        take: Area(62, 116, 90, 15),
-        put: Area(154, 116, 90, 15),
-        lock: Area(62, 134, 90, 15),
-        send: Area(154, 134, 90, 15),
-        sort: Area(62, 265, 218, 15),
-        close: Area(563, 14, 15, 15),
-        shift: Area(0, 0, 0, 0),
-        look: Area(0, 0, 0, 0),
-        section: Area(292, 56, 24, 20),
-        line: Area(292, 80, 286, 21),
-        step: 23,
-        lines: 10,
-    }
+        columns: 6,
+    },
+    gap: 0,
+    chest: Grid {
+        corner: (240, 54),
+        step: 37,
+        columns: 6,
+    },
+    take: Area(470, 54, 162, 34),
+    put: Area(470, 91, 162, 34),
+    lock: Area(470, 128, 162, 34),
+    send: Area(470, 165, 162, 34),
+    sort: Area(8, 280, 220, 32),
+    close: Area(542, 4, 90, 34),
+    shift: Area(312, 4, 128, 34),
+    look: Area(446, 4, 90, 34),
+    section: Area(240, 44, 40, 34),
+    line: Area(240, 84, 392, 34),
+    step: 37,
+    lines: 6,
 };
-/// Быстрый ряд на ПК стоит чуть отдельно.
-const GAP: i32 = 3;
+
+/// Окно под мышь.
+static DESK: Plan = Plan {
+    big: 1,
+    frame: Area(54, 8, 532, 344),
+    bag: Grid {
+        corner: (62, 169),
+        step: 22,
+        columns: 10,
+    },
+    gap: 3,
+    chest: Grid {
+        corner: (62, 44),
+        step: 23,
+        columns: 8,
+    },
+    take: Area(62, 116, 90, 15),
+    put: Area(154, 116, 90, 15),
+    lock: Area(62, 134, 90, 15),
+    send: Area(154, 134, 90, 15),
+    sort: Area(62, 265, 218, 15),
+    close: Area(563, 14, 15, 15),
+    shift: Area(0, 0, 0, 0),
+    look: Area(0, 0, 0, 0),
+    section: Area(292, 56, 24, 20),
+    line: Area(292, 80, 286, 21),
+    step: 23,
+    lines: 10,
+};
 
 impl Plan {
+    /// Сторона значка.
+    fn icon(&self) -> i32 {
+        SIZE * self.big
+    }
+
+    /// Высота букв.
+    fn tall(&self) -> i32 {
+        7 * self.big
+    }
+
     fn bag(&self, hotbar: usize, i: usize) -> Area {
         let columns = self.bag.columns;
-        let past = i.checked_sub(hotbar).filter(|_| !PHONE);
-        let (row, gap) = past.map_or((i / columns, 0), |past| (1 + past / columns, GAP));
+        // Без просвета ячейки идут подряд: быстрый ряд телефона — шесть первых.
+        let past = i.checked_sub(hotbar).filter(|_| self.gap > 0);
+        let (row, gap) = past.map_or((i / columns, 0), |past| (1 + past / columns, self.gap));
         let Area(x, y, wide, tall) = self.bag.area(past.unwrap_or(i) % columns, row);
         Area(x, y + gap, wide, tall)
     }
@@ -213,11 +237,32 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        self.window.open || self.board.is_some()
+        self.window.open || self.sample.is_some() || self.board.is_some()
+    }
+
+    fn plan(&self) -> &'static Plan {
+        match self.device {
+            Device::Touch => &THUMBS,
+            Device::Keys => &DESK,
+        }
+    }
+
+    /// Точка окна под мышью или пальцем.
+    fn cursor(&self) -> (i32, i32) {
+        let (left, top) = self.shape.stage();
+        (self.pointer.0 - left, self.pointer.1 - top)
+    }
+
+    /// Касание, которое открыло окно, на этом кончается: иначе сундук открылся бы снова, едва
+    /// его закроют.
+    fn end_touch(&mut self) {
+        self.fingers.drop_all();
+        self.tapped.1 = 0;
     }
 
     /// Открыть рюкзак, а с клеткой — и сундук в ней.
     pub(super) fn open_window(&mut self, chest: Option<Cell>) {
+        self.end_touch();
         self.world.open_bag(chest);
         let Window { section, first, .. } = std::mem::take(&mut self.window);
         self.window = Window {
@@ -231,7 +276,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
-        self.board = None;
+        (self.sample, self.board) = (None, None);
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -239,42 +284,45 @@ impl Scene {
 
     /// Всё, что можно нажать, и где оно.
     fn spots(&self) -> Vec<(Spot, Area)> {
-        let (world, window) = (&self.world, &self.window);
+        let (world, window, plan) = (&self.world, &self.window, self.plan());
         let bag = &world.bag;
         let mut spots: Vec<_> = (0..bag.slots.len())
-            .map(|i| (Spot::Cell(Slot::Bag(i)), PLAN.bag(bag.hotbar(), i)))
+            .map(|i| (Spot::Cell(Slot::Bag(i)), plan.bag(bag.hotbar(), i)))
             .collect();
-        spots.push((Spot::Close, PLAN.close));
-        if PHONE {
-            spots.push((Spot::Look, PLAN.look));
+        spots.push((Spot::Close, plan.close));
+        let touch = self.device == Device::Touch;
+        if touch {
+            spots.push((Spot::Look, plan.look));
         }
         if world.opened().is_some() {
-            let cells = (0..Chest::SIZE).map(|i| (Spot::Cell(Slot::Chest(i)), PLAN.chest(i)));
+            let cells = (0..Chest::SIZE).map(|i| (Spot::Cell(Slot::Chest(i)), plan.chest(i)));
             spots.extend(cells);
-            spots.extend([(Spot::Take, PLAN.take), (Spot::Put, PLAN.put)]);
+            spots.extend([(Spot::Take, plan.take), (Spot::Put, plan.put)]);
             if world.can_lock() {
-                spots.push((Spot::Lock, PLAN.lock));
+                spots.push((Spot::Lock, plan.lock));
             }
             if window.sends {
-                spots.push((Spot::Send, PLAN.send));
+                spots.push((Spot::Send, plan.send));
             }
-            if PHONE {
+            if touch {
                 // Списку рядом с сундуком места нет.
-                spots.push((Spot::Shift, PLAN.shift));
+                spots.push((Spot::Shift, plan.shift));
                 return spots;
             }
         } else if !world.is_workshop() && !world.homes().is_empty() {
-            spots.push((Spot::Sort, PLAN.sort));
+            spots.push((Spot::Sort, plan.sort));
         }
         let sections = window.book.sections(&world.catalog).into_iter().enumerate();
-        spots.extend(sections.map(|(i, (section, _))| (Spot::Section(section), PLAN.section(i))));
-        let shown = PLAN.lines.min(window.listed(world).len());
-        spots.extend((0..shown).map(|row| (Spot::Line(row), PLAN.line(row))));
+        spots.extend(sections.map(|(i, (section, _))| (Spot::Section(section), plan.section(i))));
+        let shown = plan.lines.min(window.listed(world).len());
+        spots.extend((0..shown).map(|row| (Spot::Line(row), plan.line(row))));
         spots
     }
 
-    fn spot(&self, at: (i32, i32)) -> Option<Spot> {
-        if !PLAN.frame.holds(at) {
+    /// Что под мышью или пальцем.
+    fn spot(&self) -> Option<Spot> {
+        let at = self.cursor();
+        if !self.plan().frame.holds(at) {
             return Some(Spot::Outside);
         }
         let mut spots = self.spots().into_iter();
@@ -289,20 +337,25 @@ impl Scene {
 
     /// Нажали мышью или пальцем. `quick` — с Shift.
     pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) {
-        if self.board.is_some() {
-            return self.press_board(at);
-        }
         self.pointer = at;
+        if self.sample.is_some() {
+            self.press_sample();
+            return;
+        }
+        if self.board.is_some() {
+            self.press_board();
+            return;
+        }
         self.window.shown = None;
-        match self.spot(at) {
+        let touch = self.device == Device::Touch;
+        match self.spot() {
             Some(Spot::Close) => self.close_window(),
             Some(Spot::Send) => {
-                let words = self.send_cargo();
-                let words = words.unwrap_or_else(|| "Всё нужное складу отсюда уже уехало.".into());
-                self.window.told = (words, draw::HEAD, TOLD);
+                let (words, color) = self.send_cargo();
+                self.window.told = (words, color, TOLD);
             }
             // Палец мог начать листать: строку нажмём, когда его отпустят.
-            Some(Spot::Line(_)) if PHONE => self.window.drag = Some((at.1, 0)),
+            Some(Spot::Line(_)) if touch => self.window.drag = Some((at.1, 0)),
             Some(Spot::Section(section)) => {
                 (self.window.section, self.window.first) = (section, 0);
             }
@@ -366,7 +419,7 @@ impl Scene {
             if let Notice::Lack(recipe) = notice {
                 // Как добыть первое недостающее, договариваем, если строка влезет в окно.
                 let [_, full] = world.lack_words(recipe);
-                if !full.is_empty() && text::width(&full, 1) <= PLAN.frame.2 - 16 {
+                if !full.is_empty() && text::width(&full, 1) <= self.plan().frame.2 - 16 {
                     words = full;
                 }
             }
@@ -401,8 +454,10 @@ impl Scene {
     /// Мышь или палец едут, не отрываясь.
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
+        self.slide_sample();
+        let step = self.plan().step;
         if let Some((start, turned)) = &mut self.window.drag {
-            let rows = (*start - at.1) / PLAN.step;
+            let rows = (*start - at.1) / step;
             let more = rows - std::mem::replace(turned, rows);
             self.scroll_window(more);
         }
@@ -410,18 +465,23 @@ impl Scene {
 
     /// Палец отпустили. Если он не листал список, это нажатие на строку.
     pub fn release_window(&mut self) {
+        self.release_sample();
         let Some((start, turned)) = self.window.drag.take() else {
             return;
         };
         if turned == 0 && (start - self.pointer.1).abs() < SWIPE {
-            let spot = self.spot(self.pointer);
+            let spot = self.spot();
             self.act(|scene| scene.press_spot(spot, false, false));
         }
     }
 
     pub(super) fn scroll_window(&mut self, rows: i32) {
+        if self.sample.is_some() {
+            self.scroll_sample(rows);
+            return;
+        }
         let last = self.window.listed(&self.world).len();
-        let last = last.saturating_sub(PLAN.lines);
+        let last = last.saturating_sub(self.plan().lines);
         self.window.first = self
             .window
             .first
@@ -431,10 +491,10 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
-        if self.board.is_some() {
+        if !self.window.open {
             return;
         }
-        let spot = self.spot(self.pointer);
+        let spot = self.spot();
         self.act(|scene| match spot {
             _ if !scene.world.hand.is_empty() => scene.world.throw_hand(u32::MAX),
             Some(Spot::Cell(slot)) => scene.world.throw_from(slot, 1),
@@ -443,14 +503,14 @@ impl Scene {
     }
 
     /// Лежит ли в открытом сундуке то, чего ждёт склад.
-    fn cargo_ready_to_go(&self) -> bool {
+    fn has_cargo(&self) -> bool {
         let opened = self.world.opened().filter(|_| self.window.open);
         opened.is_some_and(|i| !self.world.packed_words(Some(i)).is_empty())
     }
 
     /// Прошёл шаг мира: строки и вспышки гаснут.
     pub(super) fn step_window(&mut self) {
-        let sends = self.cargo_ready_to_go();
+        let sends = self.has_cargo();
         let window = &mut self.window;
         window.sends |= sends;
         window.told.2 -= STEP;

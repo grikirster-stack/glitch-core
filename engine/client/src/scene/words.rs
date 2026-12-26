@@ -1,11 +1,12 @@
-//! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится.
+//! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится. `touch` — играют
+//! пальцами: кнопки там называются иначе.
 pub(super) mod cable;
+mod crew;
 mod farm;
 mod kitchen;
 pub(super) mod rainbow;
 pub(super) mod ski;
 
-use crate::PHONE;
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     catalog::{
@@ -27,11 +28,13 @@ const LIGHT_BUD: &str =
 pub(super) const WELCOMED: &str = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка";
 
 /// Тень гонится за котиком: чем отбиться.
-pub(super) const WARNING: &str = if PHONE {
-    "Тапай по тени - бей её лапой"
-} else {
-    "Тень рядом! ЛКМ по ней - бить лапой"
-};
+pub(super) fn warning(touch: bool) -> &'static str {
+    if touch {
+        "Тень рядом! Тап по ней - бить лапой"
+    } else {
+        "Тень рядом! ЛКМ по ней - бить лапой"
+    }
+}
 
 /// Котик засыпает на ходу, а потом — просто устал.
 pub(super) const SLEEPY: &str = "Котик засыпает на ходу! Скорее на лежанку";
@@ -41,12 +44,12 @@ pub(super) const NIGHT_SLEEP: &str =
     "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит";
 
 /// Что случилось с самим котиком. О гибели говорит экран передышки.
-pub(super) fn plight(plight: Plight) -> Option<&'static str> {
+pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     Some(match plight {
         Plight::Tired => "Котик устал и зевает. Пора на лежанку, а вишня чуть-чуть бодрит",
         Plight::Drowsy => "Котик засыпает на ходу! Ещё чуть-чуть — и уснёт прямо тут",
         Plight::Collapsed => "Котик свалился с ног и уснул. На лежанке спать быстрее и безопаснее",
-        Plight::Slept if PHONE => "Мур-р… Котик уснул на лежанке. Проснуться — прыжок",
+        Plight::Slept if touch => "Мур-р… Котик уснул на лежанке. Проснуться — прыжок",
         Plight::Slept => "Мур-р… Котик уснул на лежанке. Проснуться — пробел",
         Plight::Fresh => "Котик ещё бодрый, спать не хочется. Приходи, когда устанет!",
         Plight::Rested => "Котик выспался — бодрый и весёлый!",
@@ -100,6 +103,7 @@ pub(super) fn denial(why: Denial) -> &'static str {
         Denial::Kept => "Это штука соседа, её можно только крутить",
         Denial::NotEmpty => "Сундук не пуст",
         Denial::Shared => "Доска порта общая, её не забрать",
+        Denial::Foreign => "Это хозяйство другого котика, его не забрать",
         Denial::Unready => "Эта постройка пока не работает",
         Denial::Barren(why) => barren(why),
         Denial::Anchor => "Дерево держит лиану, его не рубят",
@@ -125,11 +129,7 @@ fn barren(why: Barren) -> &'static str {
 
 /// Плашка жителя.
 pub(super) fn talk(name: &str) -> String {
-    if PHONE {
-        format!("Поговорить: {name}")
-    } else {
-        format!("{name}. E - поговорить")
-    }
+    format!("{name}. E - поговорить")
 }
 
 /// Название растения и что с ним делает клавиша E.
@@ -162,7 +162,11 @@ pub(super) fn tended(world: &GameWorld, tended: Tended) -> String {
 }
 
 pub(super) fn taken(world: &GameWorld, taken: Taken) -> String {
-    let name = world.catalog.item_name(taken.item);
+    let mut name = world.catalog.item_name(taken.item).to_owned();
+    if taken.count > 1 {
+        // Выросшая копилка возвращается вместе с теми, что в неё вложили.
+        name += &format!(" ×{}", taken.count);
+    }
     let lens = if taken.lens { " и линза" } else { "" };
     if taken.dropped {
         format!("Рюкзак полон: {name}{lens} у ног")
@@ -195,6 +199,7 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 _ => farm::deed(world, i),
             }
         }
+        Deed::Visit => crew::deed(world, world.building_at(target.cell)?),
         // У растения, жителя и гондолы свои слова: `plant`, `talk` и `Scene::cabin_words`.
         Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
     }
@@ -206,11 +211,13 @@ pub(super) fn has_flower(world: &GameWorld) -> bool {
 }
 
 /// Могилка в лапах: как её поставить.
-pub(super) const CARRIED: &str = if PHONE {
-    "Коснись земли — поставить могилку"
-} else {
-    "Могилка в лапах: X по земле — поставить"
-};
+pub(super) fn carried(touch: bool) -> &'static str {
+    if touch {
+        "Могилка в лапах: тап по земле — поставить"
+    } else {
+        "Могилка в лапах: X по земле — поставить"
+    }
+}
 
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
@@ -221,16 +228,19 @@ pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
         Machine::RainbowCore => return Some(rainbow::status(world)),
         Machine::Storage => {
             let (done, all) = (world.cargo_done(), world.voyage.cargo.len());
-            let way = if PHONE {
-                " - коснись доски"
-            } else {
-                ""
-            };
-            return Some(format!("Склад: груз для котолёта {done}/{all}{way}"));
+            return Some(format!("Склад: груз для котолёта {done}/{all}"));
         }
         _ => (),
     }
-    farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
+    let hint = || world.place_hint(i).or_else(|| world.pail_hint(i));
+    let farm = farm::status(world, i).or_else(hint);
+    farm.or_else(|| kitchen::status(world, &world.buildings[i]))
+}
+
+/// Что делает правая кнопка мыши у постройки, если об этом стоит напомнить.
+pub(super) fn turn(world: &GameWorld, cell: Cell) -> Option<&'static str> {
+    let place = world.workplace(world.building_at(cell)?)?;
+    (cart_at(world, cell) && place.worker.is_none()).then_some("ПКМ - повернуть")
 }
 
 /// Что постройка сделала сама.
@@ -244,7 +254,7 @@ pub(super) fn event(world: &GameWorld, event: FarmEvent) -> Option<String> {
 
 /// Что вышло от клавиши E. Пусто — видно и без слов. `turn` — какой по счёту это рассказ:
 /// котёл каждый раз говорит следующую строку.
-pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
+pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -> String {
     let building = |cell| world.building_at(cell).map(|i| &world.buildings[i]);
     let nick = |grave: usize| &world.graves[grave].nick;
     match reply {
@@ -252,8 +262,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
         Reply::Epitaph(i) => world.graves[i].epitaph()[..2].join(". "),
         Reply::Flowered(i) => format!("Цветок лёг на могилку {}. Мур!", nick(i)),
         Reply::Overgrown(i) => format!("На могилке {} уже полно цветов", nick(i)),
-        Reply::Lifted(i) if PHONE => {
-            format!("Могилка {} в лапах: коснись земли — поставить", nick(i))
+        Reply::Lifted(i) if touch => {
+            format!("Могилка {} в лапах: тап по земле — поставить", nick(i))
         }
         Reply::Lifted(i) => format!("Могилка {} в лапах: X у земли — поставить", nick(i)),
         Reply::Settled(i) => format!("Могилка {} встала на новое место", nick(i)),
@@ -310,8 +320,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
         Reply::Repaired(cell) => building(cell).map_or(String::new(), |building| {
             format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
         }),
-        // Сундук и доска склада открывают окно, слова им не нужны.
-        Reply::Foreign(cell) if chest_at(world, cell) || board_at(world, cell) => String::new(),
+        // Сундук, тележка и доска склада открывают окно, слова им не нужны.
+        Reply::Foreign(cell) if opens(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Picked(picked) => match picked {
             Picked::Unripe => "Ещё зреет".into(),
@@ -333,16 +343,26 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
     }
 }
 
+fn opens(world: &GameWorld, cell: Cell) -> bool {
+    chest_at(world, cell) || cart_at(world, cell) || board_at(world, cell)
+}
+
 /// Стоит ли в клетке постройка с ячейками.
 pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
     let building = world.building_at(cell).map(|i| &world.buildings[i]);
     building.is_some_and(|building| building.chest.is_some())
 }
 
+/// Стоит ли в клетке тележка: у неё E открывает окно «что возить».
+pub(super) fn cart_at(world: &GameWorld, cell: Cell) -> bool {
+    let i = world.building_at(cell);
+    i.is_some_and(|i| world.buildings[i].kind == Machine::Cart)
+}
+
 /// Стоит ли в клетке доска склада.
 pub(super) fn board_at(world: &GameWorld, cell: Cell) -> bool {
-    let board = |i: usize| world.buildings[i].kind == Machine::Storage;
-    world.building_at(cell).is_some_and(board)
+    let i = world.building_at(cell);
+    i.is_some_and(|i| world.buildings[i].kind == Machine::Storage)
 }
 
 /// Как постройка настроена теперь.

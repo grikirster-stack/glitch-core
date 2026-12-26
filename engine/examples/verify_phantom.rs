@@ -10,6 +10,7 @@ use look::{
     settle, sower, sweep_wrecks, things, tree,
 };
 use mur_glitch_core::{
+    drops::Drop,
     godot::Variant,
     hero::Keys,
     legacy_save::LegacySave,
@@ -55,9 +56,11 @@ pub fn check(system: &str) {
         };
         world.roll_shadows(first.int("dice", 0));
         for (second, expected) in seconds.iter().enumerate() {
+            world.said.clear();
             for order in expected.list("orders") {
                 obey(&mut world, order.as_array().unwrap());
             }
+            count_words(&world, &mut omens);
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
             let chances = ints(expected, "chances");
@@ -77,9 +80,11 @@ pub fn check(system: &str) {
                 for omen in &world.omens {
                     *omens.entry(name(omen)).or_insert(0) += 1;
                 }
+                count_words(&world, &mut omens);
                 sweep_wrecks(&mut world);
-                let drops = &mut world.drops.list;
-                let fresh = drops.iter_mut().filter(|drop| drop.age == 0.0);
+                // Звёздочку, которая воткнулась в стену, случай не подбрасывает.
+                let is_fresh = |drop: &&mut Drop| drop.age == 0.0 && drop.pin.is_none();
+                let fresh = world.drops.list.iter_mut().filter(is_fresh);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let same = same(
@@ -137,6 +142,14 @@ fn ints<'a>(case: &'a Variant, key: &str) -> &'a [i64] {
     match case.get(key) {
         Some(Variant::PackedInt64Array(numbers)) => numbers,
         other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+/// Кража и возврат рыбок видны только в словах.
+fn count_words(world: &GameWorld, omens: &mut BTreeMap<String, u32>) {
+    for words in &world.said {
+        let words = words.split(' ').take(3).collect::<Vec<_>>().join(" ");
+        *omens.entry(words).or_insert(0) += 1;
     }
 }
 
@@ -226,25 +239,30 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         world.buildings.len() as f64,
         game.int("stats_kills", 0) as f64,
         world.grates.len() as f64,
-        world
-            .omens
-            .iter()
-            .map(news)
-            .fold(0, |all, bit| all | bit)
-            .into(),
+        news(world).into(),
     ]
 }
 
 /// Что игра сказала бы о ниндзя: бит из списка `NEWS` в инструменте.
-fn news(omen: &Omen) -> u8 {
-    match omen {
+fn news(world: &GameWorld) -> u8 {
+    let omens = world.omens.iter().map(|omen| match omen {
         Omen::Ambush => 1,
         Omen::Cracked { tell: true, .. } => 2,
-        Omen::Freed { first: true, .. } => 4,
-        Omen::Freed { credit: true, .. } => 8,
         Omen::Stuck { teach: true, .. } => 16,
         _ => 0,
-    }
+    });
+    // Остальное ядро говорит уже словами.
+    let said = world.said.iter().map(|words| {
+        if words.contains("появились корзина и тележка") {
+            4
+        } else if words.contains("Котик-ниндзя расколдован: «Мяу, спасибо!»")
+        {
+            8
+        } else {
+            0
+        }
+    });
+    omens.chain(said).fold(0, |all, bit| all | bit)
 }
 
 fn rolls(world: &GameWorld) -> [i64; ROLLED] {

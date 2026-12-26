@@ -45,6 +45,7 @@ fn main() {
                 2 => Spell::Broken(freed),
                 _ => Spell::Holds(if cracked { 1 } else { 2 }),
             },
+            hired: None,
         };
         canvas.clear();
         shadow::draw(

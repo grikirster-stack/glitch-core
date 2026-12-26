@@ -302,6 +302,7 @@ func _profiles() -> void:
 	profile.write_playtest(true, path)
 	profile.write_schemes([{"name": "Двор", "cells": [[Vector2i(1, 2), "Lever"]]}], path)
 	profile.write_muted({"cat-0a1b2c": "Tom"}, path)
+	profile.credit_fish(3, "fish", "dawn_31337_0", 7, path)
 	var full := FileAccess.get_file_as_bytes(path)
 	DirAccess.remove_absolute(path)
 	_profile("полный", profile, full)
@@ -362,13 +363,21 @@ func _profile(name: String, profile: GDScript, text: PackedByteArray) -> void:
 				profile.read_playtest(path), profile.read_language(path), profile.read_zoom(path)])
 		expect["progress"] = _text([profile.read_fish(path), profile.read_skills(path),
 				Array(profile.read_owned(path)), profile.read_stars(path), profile.read_jump_best(path),
-				profile.read_colors_seen(path), _book(profile, path)])
+				profile.read_colors_seen(path), _book(profile, path), _paid(config)])
 	var saved_uid: Variant = config.get_value("profile", "uid", 0)
 	var hero: RefCounted = profile.load_or_create(path)
 	DirAccess.remove_absolute(path)
 	expect["hero"] = _text([hero.uid if saved_uid is int and saved_uid != 0 else 0, hero.nick, hero.look, Array(hero.recent_ips),
 			hero.port, hero.less_glitch, hero.ui_scale, hero.hotbar, Array(hero.campaign_done)])
 	_case("profile", name, text, expect)
+
+
+## Расписки за рыбок.
+func _paid(config: ConfigFile) -> Dictionary:
+	var out := {}
+	for key in config.get_section_keys("paid") if config.has_section("paid") else PackedStringArray():
+		out[key] = config.get_value("paid", key)
+	return out
 
 
 ## Книга рецептов маской краёв, как RecipeAlbum.mask.

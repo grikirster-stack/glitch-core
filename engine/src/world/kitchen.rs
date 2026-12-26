@@ -9,9 +9,9 @@ use crate::{
         balance::{
             BREAD_COAL, BREAD_FLOUR, COOKIE_COAL, COOKIE_COCONUT, COOKIE_FLOUR, COOKIE_OUT,
             OVEN_BAKE_TIME, OVEN_SETS, PANCAKE_COAL, PANCAKE_EGGS, PANCAKE_FLOUR, PANCAKE_MILK,
-            PANCAKE_OUT, PIE_CHERRIES, PIE_COAL, PIE_EGGS, PIE_FLOUR, WORK_CHEST_CELLS,
+            PANCAKE_OUT, PIE_CHERRIES, PIE_COAL, PIE_EGGS, PIE_FLOUR,
         },
-        Item, Machine as Kind,
+        Item,
     },
     godot::{Dictionary, Variant},
     inventory::{Inventory, Stack},
@@ -271,6 +271,15 @@ impl Oven {
         })
     }
 
+    /// Взять припас. Возвращает, сколько влезло.
+    pub(super) fn add(&mut self, parcel: Stack, biome: Biome) -> u32 {
+        let count = parcel.count.min(self.room(parcel.item, biome));
+        if count > 0 {
+            put(&mut self.stock, Stack::new(parcel.item, count));
+        }
+        count
+    }
+
     /// Что высыплется, если печку снять: припасы и то, что было в печи.
     pub(super) fn contents(&self) -> impl Iterator<Item = Stack> + '_ {
         self.stock.iter().chain(&self.in_work).copied()
@@ -377,11 +386,10 @@ impl GameWorld {
         let Work::Oven(oven) = &mut building.work else {
             return None;
         };
-        let count = held.count.min(oven.room(held.item, self.land.biome));
+        let count = oven.add(held, self.land.biome);
         if count == 0 {
             return None;
         }
-        put(&mut oven.stock, Stack::new(held.item, count));
         let cell = building.cell;
         self.spend(count);
         Some(Reply::Loaded(cell))
@@ -412,36 +420,8 @@ impl GameWorld {
         oven.made += 1;
         self.buildings[i].progress = 0.0;
         let baked = Stack::new(oven.inside.item(), oven.inside.pieces() as u32);
-        let left = self.stow_near(cell, baked);
+        let left = self.stow_into(self.chests_near(cell), baked);
         self.spill(left, center((cell.x, cell.y)).offset(0.0, -6.0), false);
         self.hear_at(cell, Sound::GondolaBell, -10.0, 1.3);
-    }
-
-    /// Разложить вещи по сундукам рядом, начиная с ближних. Сундук с замочком и ящик червя
-    /// хозяйство не трогает. Возвращает то, чему не хватило места.
-    fn stow_near(&mut self, at: Cell, mut parcel: Stack) -> Stack {
-        let away = |cell: Cell| (cell.x - at.x, cell.y - at.y);
-        let near = |building: &Building| {
-            let (dx, dy) = away(building.cell);
-            let open = building.chest.as_ref().is_some_and(|chest| !chest.locked);
-            let close = dx.abs().max(dy.abs()) <= WORK_CHEST_CELLS;
-            open && close && building.kind != Kind::RequestBox
-        };
-        let chests = self.buildings.iter().enumerate();
-        let mut chests: Vec<_> = chests
-            .filter(|(_, building)| near(building))
-            .map(|(n, building)| {
-                let (dx, dy) = away(building.cell);
-                (dx * dx + dy * dy, dx, dy, n)
-            })
-            .collect();
-        chests.sort_unstable();
-        for (.., n) in chests {
-            parcel = self.buildings[n].stow(&self.catalog, parcel);
-            if parcel.is_empty() {
-                break;
-            }
-        }
-        parcel
     }
 }

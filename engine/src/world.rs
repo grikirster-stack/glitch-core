@@ -5,6 +5,7 @@
 //! `Save.apply` и `World.load_state`. Генератор по сиду строит то, чего в файле нет: дома,
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
+mod aim;
 mod bag;
 mod building;
 mod cable;
@@ -26,6 +27,7 @@ mod phantom;
 mod plant;
 mod plight;
 mod power;
+mod purse;
 mod quests;
 mod rainbow;
 mod refit;
@@ -36,7 +38,9 @@ mod star;
 mod threat;
 mod touch;
 mod voyage;
+pub mod work;
 
+pub use aim::{Aim, Goal};
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
@@ -60,6 +64,7 @@ pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
+pub use purse::Purse;
 pub use quests::{Favor, Mark, Npc, Talk, NPCS};
 pub use rainbow::{Rainbow, RainbowCat, RainbowEvent, ARCS};
 pub use registry::{Denial, Taken};
@@ -68,12 +73,14 @@ pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 pub use voyage::{Answer, Line, Rocket, Voyage, VoyageEvent};
+pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
 use ninja::Squad;
 use plight::Doze;
 use save::save_stack;
 use threat::Threat;
+use work::Crew;
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -237,6 +244,12 @@ pub struct GameWorld {
     pub events: Vec<FarmEvent>,
     /// Сколько цветков света раскрылось в этом мире: первый растёт вдвое быстрее.
     pub blooms: i64,
+    /// Работники, которые ждут места.
+    pub crew: Crew,
+    /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
+    pub purse: Purse,
+    /// Что игра сказала котику на последнем шаге.
+    pub said: Vec<String>,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
     /// Склад, груз и котолёт.
@@ -422,6 +435,7 @@ impl GameWorld {
         read_bag(hero, &mut world.bag);
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
+        world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
@@ -540,6 +554,9 @@ impl GameWorld {
             cells,
             buildings,
             events: Vec::new(),
+            crew: Crew::default(),
+            purse: Purse::default(),
+            said: Vec::new(),
             blooms: 0,
             rainbow: Rainbow::default(),
             book: Book::default(),
@@ -607,6 +624,8 @@ impl GameWorld {
     /// и всё остальное.
     pub fn play(&mut self, input: Input) {
         self.hush();
+        self.said.clear();
+        self.purse.earned = 0;
         (self.denied, self.taken, self.tended) = (None, None, None);
         (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
@@ -662,8 +681,8 @@ impl GameWorld {
         } else {
             None
         };
-        let (x, y) = cell_of(input.hands.at);
-        self.reply = self.touch(Cell { x, y }, input.touch).or(taken);
+        let aim = self.aim_cell(input.hands.at);
+        self.reply = self.touch(aim, input.touch).or(taken);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
@@ -716,8 +735,7 @@ impl GameWorld {
     /// Клавиша X в точке `at`: забрать постройку или гондолу, а если их там нет — взять в лапы
     /// могилку. Ту, что уже в лапах, поставить.
     fn take_from(&mut self, at: Vec2) -> Option<Reply> {
-        let (x, y) = cell_of(at);
-        let cell = Cell { x, y };
+        let cell = self.aim_cell(at);
         if at.distance_to(self.hero.position) > REACH {
             return self.reach_for_grave(cell);
         }
@@ -763,6 +781,7 @@ impl GameWorld {
     /// Один шаг мира без игрока, 1/60 секунды. Тени и ниндзя в нём появляются, но стоят на месте.
     pub fn step(&mut self) {
         self.hush();
+        self.said.clear();
         self.omens.clear();
         self.rainbow.events.clear();
         self.voyage.events.clear();

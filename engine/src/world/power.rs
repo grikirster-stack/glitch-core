@@ -3,7 +3,7 @@
 
 use super::{
     clock::STEP, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven,
-    Piano, Press, Siren, SporeBed,
+    Pail, Piano, Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -27,7 +27,7 @@ use crate::{
     terrain::WIDTH,
     worldgen::Cell,
 };
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 
 const CYAN: u8 = GREEN | BLUE;
 pub(super) const MAGENTA: u8 = RED | BLUE;
@@ -83,6 +83,8 @@ pub enum Work {
     Siren(Siren),
     Oven(Oven),
     Cauldron(Cauldron),
+    Place(Box<Workplace>),
+    Pail(Pail),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -159,6 +161,9 @@ pub(super) fn flame(item: Item) -> u8 {
 impl Work {
     /// Состояние из записи постройки (`load_state`).
     pub(super) fn read(kind: Kind, saved: &Variant, open: bool) -> Self {
+        if let Some(place) = Workplace::read(kind, saved) {
+            return Self::Place(Box::new(place));
+        }
         let sky = Sky { open, wait: 0.0 };
         let color = (saved.int("color", 0) & 7) as u8;
         let left = saved.float("burn_left", 0.0);
@@ -212,6 +217,7 @@ impl Work {
             Kind::Siren => Self::Siren(Siren::read(saved)),
             Kind::Oven => Self::Oven(Oven::read(saved)),
             Kind::Cauldron => Self::Cauldron(Cauldron::read(saved)),
+            Kind::Pail => Self::Pail(Pail::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -228,8 +234,8 @@ impl Work {
         }
     }
 
-    /// Дописать состояние в запись постройки (`save_state`).
-    pub(super) fn save(&self, file: &mut Variant) {
+    /// Дописать состояние в запись постройки (`save_state`). `day` — какой сегодня день.
+    pub(super) fn save(&self, file: &mut Variant, day: i64) {
         match self {
             Self::Burner(burner) => {
                 let fuel = burner.fuel.iter().map(super::save_stack);
@@ -267,6 +273,8 @@ impl Work {
             Self::Siren(siren) => siren.save(file),
             Self::Oven(oven) => oven.save(file),
             Self::Cauldron(cauldron) => cauldron.save(file),
+            Self::Place(place) => place.save(file, day),
+            Self::Pail(pail) => pail.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -449,6 +457,11 @@ impl GameWorld {
     pub(super) fn work(&mut self) {
         self.events.clear();
         for i in 0..self.buildings.len() {
+            if let Work::Place(_) = self.buildings[i].work {
+                // Работник ходит по чужим постройкам и меняется местами с соседом.
+                self.run_place(i);
+                continue;
+            }
             let mut work = core::mem::take(&mut self.buildings[i].work);
             if work != Work::Idle {
                 self.buildings[i].work_time += STEP;
@@ -475,11 +488,13 @@ impl GameWorld {
                 Work::Pharos(pharos) => self.run_pharos(i, pharos),
                 Work::Oven(oven) => self.run_oven(i, oven),
                 Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
+                Work::Pail(pail) => self.run_pail(pail),
                 farm => self.run_farm(i, farm),
             }
             self.buildings[i].work = work;
             self.kindle(i);
         }
+        self.place_workers();
         self.beams.notice();
     }
 
@@ -815,6 +830,7 @@ impl GameWorld {
             (Work::Burner(burner), _) => burner.units() >= FUEL_MAX,
             (Work::Ember(ember), _) => ember.coal >= EMBER_FUEL_MAX,
             (Work::Barrel(barrel), _) => barrel.buckets() >= BARREL_CAP,
+            (Work::Pail(pail), _) => pail.room() == 0,
             (_, Device::Accumulator(store)) => store.stored >= ACCUMULATOR_CAP * 0.98,
             _ => {
                 let chest = self.plain_chest(i);
@@ -829,6 +845,7 @@ impl GameWorld {
             (Work::Burner(burner), _) => burner.fuel.is_empty(),
             (Work::Ember(ember), _) => ember.coal == 0,
             (Work::Barrel(barrel), _) => barrel.buckets() <= 0,
+            (Work::Pail(_), _) => self.is_pail_low(i),
             (_, Device::Accumulator(store)) => store.stored <= ACCUMULATOR_CAP * 0.1,
             _ => {
                 let chest = self.plain_chest(i);

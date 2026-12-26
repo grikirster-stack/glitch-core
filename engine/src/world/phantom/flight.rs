@@ -179,7 +179,7 @@ impl Phantom {
     }
 
     /// Откуда беглец смотрит вперёд: в прыжке — с клетки, куда упадёт.
-    fn foot(&self, world: &GameWorld) -> Cell {
+    pub(super) fn foot(&self, world: &GameWorld) -> Cell {
         let mut cell = spot(self.position);
         while !self.on_ground && is_open(&world.paths, shift(cell, DOWN)) {
             cell.y += 1;
@@ -381,7 +381,7 @@ fn flee_step(
 impl GameWorld {
     /// Сколько клеток беглец пройдёт отсюда. Обрыв, с которого назад не запрыгнуть, — ход, только
     /// если внизу есть куда бежать.
-    fn runway(&self, mut cell: Cell, side: i32) -> i32 {
+    pub(super) fn runway(&self, mut cell: Cell, side: i32) -> i32 {
         let wet = self.is_deep(cell);
         let mut edge = None;
         for n in 0..AHEAD {

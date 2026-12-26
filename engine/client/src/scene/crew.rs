@@ -1,0 +1,459 @@
+//! Хозяйство на экране: имена работников и чего они ждут, приказы света, образец груза у тележки,
+//! зона копилки и всё, что хозяйство говорит игроку (scripts/machines/workplace.gd,
+//! scripts/machines/fish_pail.gd, scripts/world/workers.gd).
+use super::Scene;
+use crate::text;
+use mur_glitch_core::{
+    art::SIZE,
+    body::{cell_of, center},
+    canvas::{Canvas, Rect},
+    catalog::{balance::PAIL_REACH, Item, Rgba},
+    machines::{self, SAMPLE},
+    math::Vec2,
+    paws,
+    world::{
+        work::{words, Duty, Job},
+        Work, STEP,
+    },
+    worldgen::Cell,
+};
+
+/// Низ букв имени над лапками: у того, кто на ногах, и у спящего.
+const NAME: f32 = 35.;
+const ASLEEP: f32 = 17.;
+/// На столько подпись выше имени.
+const NOTE: i32 = 11;
+/// Выше табличка не поднимется: оторвалась бы от котика.
+const HIGHEST: f32 = 66.;
+/// Столько раз она обходит чужие.
+const TRIES: usize = 6;
+/// Работник дальше стольких точек от места не уходит, а табличка — от работника.
+const REACH: f32 = 200.;
+
+const PLATE: Rgba = Rgba::rgb(0.13, 0.10, 0.13);
+const INK: Rgba = Rgba::rgb(1., 0.97, 0.86);
+const GOLD: Rgba = Rgba::rgb(1., 0.86, 0.4);
+const ZONE: Rgba = Rgba::opaque(0xFFD24A);
+const FITS: Rgba = Rgba::rgb(0.45, 1., 0.6);
+const DENIED: Rgba = Rgba::rgb(1., 0.4, 0.35);
+const SHADE: Rgba = Rgba::opaque(0x2A1E24);
+
+/// Когда видна зона копилки: не всегда, а то мешала бы.
+#[derive(Default)]
+pub(super) struct Zones {
+    /// Копилка под курсором, сколько секунд он на ней и какого она была уровня.
+    aimed: Option<(Cell, f64, u8)>,
+    /// Зоны, которые горят, и сколько секунд им осталось.
+    lit: Vec<(Cell, f64)>,
+}
+
+impl Zones {
+    /// Курсор задержался, а потом ушёл.
+    const DWELL: f64 = 0.25;
+    const LINGER: f64 = 1.5;
+    /// Палец коснулся копилки и убрался, а зону ещё надо рассмотреть.
+    const TOUCHED: f64 = 3.;
+    /// Копилку только что поставили или вырастили.
+    const FRESH: f64 = 5.;
+
+    fn light(&mut self, cell: Cell, seconds: f64) {
+        match self.lit.iter_mut().find(|(lit, _)| *lit == cell) {
+            Some((_, left)) => *left = left.max(seconds),
+            None => self.lit.push((cell, seconds)),
+        }
+    }
+}
+
+/// Табличка над работником.
+struct Tag {
+    /// Середина низа букв имени.
+    base: Vec2,
+    name: String,
+    note: Option<&'static str>,
+}
+
+impl Tag {
+    fn area(&self) -> Rect {
+        let wide = |words: &str| text::width(words, 1);
+        let wide = self.note.map_or(0, wide).max(wide(&self.name));
+        let top = self.base.y - 9. - self.note.map_or(0., |_| NOTE as f32);
+        let left = (self.base.x - (wide / 2) as f32).floor() - 2.;
+        Rect::new(left, top, (wide + 3) as f32, self.base.y + 2. - top)
+    }
+
+    fn draw(&self, sketch: &mut Canvas) {
+        sketch.move_to(self.base);
+        label(sketch, 0, &self.name, INK);
+        if let Some(note) = self.note {
+            label(sketch, -NOTE, note, GOLD);
+        }
+    }
+}
+
+/// Строка на тёмной плашке. `low` — низ букв.
+fn label(sketch: &mut Canvas, low: i32, words: &str, color: Rgba) {
+    let wide = text::width(words, 1);
+    let left = -wide / 2;
+    let plate = Rect::new((left - 2) as f32, (low - 9) as f32, (wide + 3) as f32, 11.);
+    sketch.rect(plate, PLATE.alpha(0.88));
+    text::write(sketch, (left, low - 7), words, color);
+}
+
+/// На сколько точек поднять табличку, чтобы она не легла на чужие.
+fn lift(tag: Rect, placed: &[Rect]) -> f32 {
+    let mut up = 0.;
+    for _ in 0..TRIES {
+        let now = tag.moved(Vec2::new(0., f64::from(-up)));
+        let others = placed.iter().map(|other| other.grow(1.));
+        let tops = others
+            .filter(|other| other.intersects(now))
+            .map(|other| other.y);
+        let Some(top) = tops.min_by(f32::total_cmp) else {
+            break;
+        };
+        up = (tag.bottom() - top).ceil().min(HIGHEST);
+        if up >= HIGHEST {
+            break;
+        }
+    }
+    up
+}
+
+impl Scene {
+    /// Хозяйство заговорило или в кошельке прибавилось: всё это — в ленту.
+    pub(super) fn hear_crew(&mut self) {
+        let mut news = std::mem::take(&mut self.world.said);
+        let purse = &self.world.purse;
+        if let (1.., Some(fish)) = (purse.earned, purse.fish) {
+            let earned = words::fishes(purse.earned as i32);
+            news.push(format!("+{earned} — всего {fish}"));
+        }
+        for words in news {
+            self.touched = true;
+            self.announce(words);
+        }
+    }
+
+    /// На копилку навели курсор, её поставили или вырастили — видно, докуда тянется зона.
+    pub(super) fn watch_pails(&mut self) {
+        let aim = self.world.aim_cell(self.aimed());
+        let linger = if self.by_touch() {
+            Zones::TOUCHED
+        } else {
+            Zones::LINGER
+        };
+        let level = |cell| {
+            let i = self.world.building_at(cell)?;
+            self.world.pail(i).map(|pail| pail.level)
+        };
+        let mut zones = std::mem::take(&mut self.zones);
+        zones.lit.retain_mut(|(cell, left)| {
+            *left -= STEP;
+            *left > 0. && level(*cell).is_some()
+        });
+        let seen = level(aim).filter(|_| !self.has_window());
+        let before = zones.aimed.filter(|&(cell, ..)| cell == aim);
+        zones.aimed = seen.map(|level| (aim, before.map_or(0., |(_, time, _)| time + STEP), level));
+        if let Some((cell, time, now)) = zones.aimed {
+            if time >= Zones::DWELL {
+                zones.light(cell, linger);
+            }
+            if before.is_some_and(|(_, _, level)| now > level) {
+                zones.light(cell, Zones::FRESH);
+            }
+        }
+        for event in &self.world.paws.events {
+            if let &paws::Event::Foreign { cell: (x, y), item } = event {
+                if item == Item::FISH_PAIL && self.world.denied.is_none() {
+                    zones.light(Cell { x, y }, Zones::FRESH);
+                }
+            }
+        }
+        self.zones = zones;
+    }
+
+    /// Зоны копилок поверх мира. С копилкой в лапе видны все свои и та, что потекла бы из-под
+    /// курсора: где между ними щель и куда дотянется новая.
+    pub(super) fn draw_zones(&self, sketch: &mut Canvas) {
+        let world = &self.world;
+        let held = world.bag.selected_stack().item == Item::FISH_PAIL;
+        let lit = |cell| self.zones.lit.iter().any(|&(known, _)| known == cell);
+        for building in &world.buildings {
+            let Work::Pail(pail) = &building.work else {
+                continue;
+            };
+            if !(lit(building.cell) || held && pail.is_ours()) {
+                continue;
+            }
+            self.draw_zone(sketch, building.cell, pail.reach(), ZONE);
+            let mut words = format!("зона: {}", words::steps(pail.reach()));
+            if pail.level > 1 {
+                words += &format!(", уровень {}", pail.level);
+            }
+            label(sketch, -35, &words, ZONE);
+        }
+        let (x, y) = cell_of(self.aimed());
+        let cell = Cell { x, y };
+        let free = world.building_at(cell).is_none() && world.lets_zone_in(cell);
+        if held && free && !self.by_touch() {
+            let near = center((x, y)).distance_to(world.hero.position) <= paws::REACH;
+            let color = if near && world.fits(Item::FISH_PAIL, cell) {
+                FITS
+            } else {
+                DENIED
+            };
+            self.draw_zone(sketch, cell, PAIL_REACH[0], color);
+        }
+        sketch.move_to(Vec2::default());
+    }
+
+    /// Клетки зоны чуть светятся. Где кончились шаги — штрихи, вдоль стен — тонкая линия. Начало
+    /// координат остаётся в середине копилки.
+    fn draw_zone(&self, sketch: &mut Canvas, middle: Cell, reach: i32, color: Rgba) {
+        const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, -1), (0, 1)];
+        let side = SIZE as f32;
+        let zone = self.world.zone(middle, reach);
+        sketch.move_to(center((middle.x, middle.y)));
+        for Cell { x, y } in zone.cells() {
+            let corner = |from: i32, to: i32| ((from - to) as f32 - 0.5) * side;
+            let (left, top) = (corner(x, middle.x), corner(y, middle.y));
+            sketch.rect(Rect::new(left, top, side, side), color.alpha(0.17));
+            for (dx, dy) in SIDES {
+                let next = Cell {
+                    x: x + dx,
+                    y: y + dy,
+                };
+                if zone.steps(next).is_some() {
+                    continue;
+                }
+                let (x, y) = (
+                    left + dx.max(0) as f32 * side,
+                    top + dy.max(0) as f32 * side,
+                );
+                let line = |cut: f32| match dy {
+                    0 => Rect::new(x, y + cut, 1., side - 2. * cut),
+                    _ => Rect::new(x + cut, y, side - 2. * cut, 1.),
+                };
+                if self.world.lets_zone_in(next) {
+                    // Под штрихом тёмная тень: видно и на песке, и на тёмной породе.
+                    let dash = line(3.);
+                    sketch.rect(dash.moved(Vec2::new(1., 1.)), SHADE.alpha(0.5));
+                    sketch.rect(dash, color.alpha(0.95));
+                } else {
+                    sketch.rect(line(0.), color.alpha(0.45));
+                }
+            }
+        }
+    }
+
+    /// Имена работников, приказы света и образцы груза. Они выше котиков: сосед, который идёт
+    /// мимо, чужую табличку не закроет.
+    pub(super) fn draw_tags(&self, sketch: &mut Canvas, frame: Rect) {
+        let world = &self.world;
+        let near = frame.grow(REACH);
+        let mut placed = Vec::new();
+        let mut tags = Vec::new();
+        for (i, building) in world.buildings.iter().enumerate() {
+            let middle = center((building.cell.x, building.cell.y));
+            let Work::Place(place) = &building.work else {
+                continue;
+            };
+            if !near.contains(middle.x, middle.y) {
+                continue;
+            }
+            sketch.move_to(middle);
+            machines::order(sketch, world.order(i));
+            if let Job::Cart(cart) = &place.job {
+                if cart.only != Item::NONE {
+                    machines::sample(sketch, self.gallery.album.icon(cart.only));
+                    placed.push(SAMPLE.moved(middle));
+                }
+            }
+            let Some(cat) = place.worker.filter(|_| !world.is_worker_inside(i)) else {
+                continue;
+            };
+            let asleep = place.duty == Duty::Sleeps;
+            let up = if asleep { ASLEEP } else { NAME };
+            let tag = Tag {
+                base: (middle + place.stand.at).offset(0., f64::from(-up)),
+                name: cat.tag(),
+                note: world.note_over(i).filter(|_| !asleep),
+            };
+            tags.push((place.stand.walks, tag));
+        }
+        // Нижняя табличка стоит на месте, верхняя встаёт над ней, а идущий уступает стоящему.
+        tags.sort_by_key(|(walks, tag)| (-(tag.base.y as i32) / SIZE, *walks));
+        for (_, tag) in &mut tags {
+            let area = tag.area();
+            let up = lift(area, &placed);
+            tag.base = tag.base.offset(0., f64::from(-up));
+            placed.push(tag.area());
+            tag.draw(sketch);
+        }
+        sketch.move_to(Vec2::default());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        scene::{Gallery, Press},
+        screen::Device,
+        worlds, Action, App,
+    };
+    use mur_glitch_core::{
+        canvas::Draw, cat::Look, catalog::Machine, godot::ConfigFile, inventory::Stack,
+        profile::Profile, terrain::Biome, world::GameWorld,
+    };
+    use std::rc::Rc;
+
+    /// Клетка посреди чистого неба: вокруг ни растений, ни домов.
+    const YARD: Cell = Cell { x: 200, y: 14 };
+
+    fn at(right: i32) -> Cell {
+        Cell {
+            x: YARD.x + right,
+            ..YARD
+        }
+    }
+
+    /// Котик в небе на стальном полу и эти постройки, считая клетки вправо от него.
+    fn yard(kinds: &[(Machine, i32)]) -> Scene {
+        let profile = Profile::read(&ConfigFile::default());
+        let player = worlds::player(&profile, Device::Keys);
+        let mut world = GameWorld::new(31337, Biome::Meadow, player);
+        for x in YARD.x - 20..YARD.x + 20 {
+            for y in 0..=YARD.y {
+                world.set_tile(x, y, 0);
+            }
+            world.set_tile(x, YARD.y + 1, 2);
+        }
+        for &(kind, right) in kinds {
+            world.build(kind, at(right)).unwrap();
+        }
+        world.hero.position = center((YARD.x, YARD.y)).offset(0., -3.);
+        world.clock.time = 0.3;
+        Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
+    }
+
+    /// Курсор над клеткой двора. `held` — клавиши, которые держат.
+    fn look(scene: &mut Scene, right: i32, seconds: f64, held: &[Action]) {
+        for _ in 0..(seconds / STEP).ceil() as usize {
+            let (left, top) = scene.corner();
+            let point = |cell: i32, corner: i32| cell * SIZE + SIZE / 2 - corner;
+            let press = Press {
+                at: (point(at(right).x, left), point(YARD.y, top)),
+                ..Press::default()
+            };
+            scene.step(|action| held.contains(&action), press);
+        }
+    }
+
+    #[test]
+    fn a_zone_shows_while_the_cursor_is_on_the_pail_and_a_little_longer() {
+        let mut scene = yard(&[(Machine::Pail, 2)]);
+        let lit = |scene: &Scene| scene.zones.lit.len();
+        look(&mut scene, 2, 0.2, &[]);
+        assert_eq!(lit(&scene), 0, "курсор просто проехал мимо");
+        look(&mut scene, 2, 0.1, &[]);
+        assert_eq!(lit(&scene), 1);
+        look(&mut scene, 5, 1.4, &[]);
+        assert_eq!(lit(&scene), 1);
+        look(&mut scene, 5, 0.2, &[]);
+        assert_eq!(lit(&scene), 0);
+
+        // С копилкой в лапе зона видна всё время, а под курсором — и та, что будет у новой.
+        let zones = |scene: &mut Scene| {
+            let mut sketch = Canvas::default();
+            scene.draw_zones(&mut sketch);
+            sketch.list.len()
+        };
+        assert_eq!(zones(&mut scene), 0);
+        scene.world.bag.slots[0] = Stack::new(Item::FISH_PAIL, 1);
+        look(&mut scene, 2, 0.02, &[]);
+        let one = zones(&mut scene);
+        look(&mut scene, 4, 0.02, &[]);
+        assert!(one > 300 && zones(&mut scene) > one * 3 / 2);
+    }
+
+    #[test]
+    fn neighbours_tags_stand_in_a_ladder() {
+        let mut scene = yard(&[(Machine::Cart, -2), (Machine::Cart, 0), (Machine::Cart, 2)]);
+        for _ in 0..3 {
+            let at = scene.world.hero.position;
+            assert!(scene.world.hire(at).0.is_some());
+        }
+        look(&mut scene, 6, 2., &[]);
+        let mut sketch = Canvas::default();
+        let frame = scene.frame();
+        scene.draw_tags(&mut sketch, frame);
+        let plates = sketch.list.iter().filter_map(|draw| match draw {
+            Draw::Rect(rect, color) if *color == PLATE.alpha(0.88) => Some(*rect),
+            _ => None,
+        });
+        let plates: Vec<Rect> = plates.collect();
+        assert_eq!(plates.len(), 6, "у каждого имя и чего он ждёт");
+        for (i, plate) in plates.iter().enumerate() {
+            // Имя и подпись одного котика стоят вплотную, чужие не касаются.
+            let mut others = plates.iter().skip(i + 1 + (i + 1) % 2);
+            assert!(others.all(|other| !other.intersects(*plate)), "{plates:?}");
+        }
+    }
+
+    #[test]
+    fn a_cart_asks_what_to_carry_until_the_cat_leaves() {
+        let mut scene = yard(&[(Machine::Chest, 1), (Machine::Cart, 2)]);
+        let chest = scene.world.building_at(at(1)).unwrap();
+        let slots = &mut scene.world.buildings[chest].chest.as_mut().unwrap().slots;
+        slots[0] = Stack::new(Item::COAL, 5);
+        let only = |scene: &Scene| {
+            let cart = scene.world.building_at(at(2)).unwrap();
+            match scene.world.workplace(cart).unwrap().job {
+                Job::Cart(cart) => cart.only,
+                _ => panic!("это тележка"),
+            }
+        };
+        look(&mut scene, 2, 0.05, &[Action::Use]);
+        let silent = scene.notes.notes().is_empty();
+        assert!(scene.has_window() && silent, "слова ему не нужны");
+        look(&mut scene, 2, 0.05, &[]);
+        // Вторая клетка списка — уголь из сундука за тележкой.
+        scene.press_window((270, 115), false, false);
+        assert_eq!(only(&scene), Item::COAL);
+        scene.press_window((150, 115), false, false);
+        assert_eq!(only(&scene), Item::NONE);
+        scene.world.hero.position = center((YARD.x - 9, YARD.y)).offset(0., -3.);
+        look(&mut scene, 2, 0.05, &[]);
+        assert!(!scene.has_window());
+    }
+
+    #[test]
+    fn the_purse_is_one_for_all_worlds_and_outlives_the_program() {
+        let dir = std::env::temp_dir().join(format!("mur-purse-{}", std::process::id()));
+        let enter = |dir| {
+            let mut app = App::open(dir).unwrap();
+            app.gallery = Some(Rc::new(Gallery::new()));
+            app.toggle_atlas();
+            app.enter(None);
+            app
+        };
+        let mut app = enter(&dir);
+        let fish = |app: &App| app.scene.as_ref().unwrap().world.purse.fish;
+        assert_eq!(fish(&app), Some(0));
+        let world = &mut app.scene.as_mut().unwrap().world;
+        world.clock.time = 0.039;
+        for _ in 0..120 {
+            app.advance(17);
+        }
+        assert_eq!(fish(&app), Some(3), "котик встретил рассвет");
+        let scene = app.scene.as_ref().unwrap();
+        assert!(scene
+            .visible_notes()
+            .any(|note| note == "+3 рыбки — всего 3"));
+        // Программу закрыли без записи мира, а кошелёк уже на диске.
+        drop(app);
+        assert_eq!(fish(&enter(&dir)), Some(3));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

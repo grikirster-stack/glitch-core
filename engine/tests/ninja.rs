@@ -8,6 +8,7 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     night::Shadow,
+    ninja::Spell,
     paws::Hands,
     skills::Skills,
     terrain::Biome,
@@ -134,11 +135,13 @@ fn a_squad_comes_on_some_nights_and_leaves_in_smoke_at_dawn() {
 #[test]
 fn a_parried_star_frees_the_ninja_at_once() {
     let mut world = duel(8);
+    let aims = |world: &GameWorld| world.ninjas[0].figure().aims;
+    assert!(!aims(&world));
     let warned = until(&mut world, idle, |omen| matches!(omen, Omen::WindUp { .. }));
-    assert!(warned < 4.);
+    assert!(warned < 4. && aims(&world));
     let thrown = until(&mut world, idle, |omen| matches!(omen, Omen::Threw { .. }));
     assert!((thrown - 0.6).abs() < 0.05, "замах виден {thrown} с");
-    assert_eq!(world.ninjas[0].act, Act::Runs);
+    assert!(world.ninjas[0].act == Act::Runs && !aims(&world));
 
     // Отбить можно и мимо звёздочки, лишь бы она была рядом с котиком.
     let sky = world.hero.position.offset(0., -60.);
@@ -157,17 +160,9 @@ fn a_parried_star_frees_the_ninja_at_once() {
     assert!(world.stars[0].golden && world.hero.hp == 100.);
     assert!(!world.bag.seen.contains(Item::WORK_BASKET));
     until(&mut world, idle, |omen| {
-        let first = matches!(
-            omen,
-            Omen::Freed {
-                credit: true,
-                first: true,
-                ..
-            }
-        );
-        assert!(first || !matches!(omen, Omen::Freed { .. }));
-        first
+        matches!(omen, Omen::Freed { credit: true, .. })
     });
+    assert!(world.said[0].contains("В рецептах появились корзина и тележка"));
     assert!(world.bag.seen.contains(Item::WORK_BASKET) && world.stars.is_empty());
     assert_eq!(world.ninjas[0].act, Act::Freed);
     let fled = until(&mut world, idle, |omen| matches!(omen, Omen::Puff { .. }));
@@ -181,7 +176,11 @@ fn a_missed_star_hurts_and_a_far_one_goes_out() {
         matches!(omen, Omen::Pricked { .. })
     });
     assert_eq!((world.hero.hp, world.hero.hurt), (93., Some(Hurt::Ninja)));
-    assert!(world.stars.is_empty());
+    let pushed = world.hero.velocity.x();
+    assert!(
+        world.stars.is_empty() && pushed < 0.,
+        "летела справа: {pushed}"
+    );
     // Последний удар попадает на могилку: от чего котик прилёг.
     world.hero.hp = 5.;
     until(&mut world, idle, |omen| {
@@ -210,8 +209,14 @@ fn two_slashes_break_the_spell() {
     let hit = |world: &GameWorld| press(world.ninjas[0].position, true);
     let cracked =
         |tell| move |omen: &Omen| matches!(omen, Omen::Cracked { tell: told, .. } if *told == tell);
+    let looks = |world: &GameWorld| {
+        let figure = world.ninjas[0].figure();
+        (figure.spell, figure.hurt)
+    };
+    assert_eq!(looks(&world), (Spell::Holds(2), false));
     until(&mut world, hit, cracked(true));
     assert_eq!(world.ninjas[0].hp, 22.);
+    assert_eq!(looks(&world), (Spell::Holds(1), true));
     // Нажатие занято ударом, а раненый уже шагнул дымом в сторону.
     assert_eq!(world.paws.target, None);
     assert!(world

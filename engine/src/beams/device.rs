@@ -179,6 +179,10 @@ pub enum Device {
     },
     /// Лампа, раздатчик, динамит, опора канатки: луч гаснет, постройка видит его цвет.
     Eye(Seen),
+    /// Рабочее место и копилка читают в луче приказ: чистый красный — «стой» и замок, чистый
+    /// зелёный — «сюда», сильный белый — ночная смена. Смеси проходят мимо. В маске приказы лежат
+    /// битами [`RED`], [`GREEN`] и [`BLUE`].
+    Order(Seen),
 }
 
 impl Device {
@@ -419,7 +423,7 @@ impl Placed {
             Device::Delay(delay) => delay.last = delay.now.take(),
             Device::Latch { input, .. } | Device::Counter { input, .. } => input.next(),
             Device::Neuron { sides, .. } => sides.next(),
-            Device::Eye(seen) => seen.next(),
+            Device::Eye(seen) | Device::Order(seen) => seen.next(),
             _ => {}
         }
     }
@@ -489,6 +493,13 @@ impl Placed {
                 sides.now |= 1 << ((from + 2) & 3);
             }
             Device::Eye(seen) => seen.now |= color,
+            Device::Order(seen) => {
+                seen.now |= match color {
+                    RED | GREEN => color,
+                    WHITE if !thin => BLUE,
+                    _ => 0,
+                }
+            }
             _ => {}
         }
         DARK

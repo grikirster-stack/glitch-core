@@ -2,7 +2,7 @@
 use super::{
     hud::{DANGER, LINE, VEIL},
     words::rainbow as words,
-    Scene, FRAME,
+    Scene,
 };
 use crate::{
     render::{blend, Canvas},
@@ -50,13 +50,14 @@ impl Scene {
         };
         let words = words::countdown(left);
         let wide = text::width(&words, 1).max(STRIP);
-        let (x, y) = ((FRAME.0 - wide) / 2, 48);
+        let all = self.shape.size.0;
+        let (x, y) = ((all - wide) / 2, self.shape.insets[1] + 48);
         let plate = Rect::new((x - 6) as f32, (y - 4) as f32, (wide + 12) as f32, 21.);
         canvas.fill(plate, VEIL, (0, 0));
         // Последние секунды мигают, как и ночь на подходе.
         let hot = left <= 10. && left as i64 % 2 == 1;
         let ink = if hot { blend(DANGER, LINE, 90) } else { LINE };
-        canvas.label((FRAME.0 - text::width(&words, 1)) / 2, y, 1, &words, ink);
+        canvas.label((all - text::width(&words, 1)) / 2, y, 1, &words, ink);
         let done = ((1. - left / RELAY_TIME).clamp(0., 1.) * f64::from(wide)) as i32;
         canvas.rect(x, y + 11, wide, 2, blend(0, LINE, 60));
         canvas.rect(x, y + 11, done, 2, SIGNAL);

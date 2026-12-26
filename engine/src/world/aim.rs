@@ -1,0 +1,195 @@
+//! Умный прицел пальца. Клетка на экране телефона — около трёх миллиметров, палец её закрывает,
+//! поэтому попадать точно в неё не нужно. Правила — `dig_target` и `place_target` из
+//! scripts/ui/touch_controls.gd.
+
+use super::{Building, GameWorld};
+use crate::{
+    body::{cell_of, center, Space, TILE},
+    catalog::{Bucket, Place, Tile},
+    hero,
+    math::Vec2,
+    paws::{breaks, far, first_hit, inside, pour_cell, vacant, REACH, WATER_REACH},
+    worldgen::Cell,
+};
+
+/// Палец мимо клетки не дальше стольких точек всё равно копает её (`AIM_SLOP`).
+const SLOP: f64 = 12.0;
+/// Врага не дальше стольких точек от пальца бьют, а не копают за ним (`PHANTOM_GRAB`).
+const GRAB: f64 = 26.0;
+/// Шаг луча, которым ищут место для вещи из лапы (`RAY_STEP`).
+const RAY_STEP: f64 = 3.0;
+
+/// Что достанет лапа вслед за пальцем.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Aim {
+    pub cell: Cell,
+    /// Куда её протянуть.
+    pub at: Vec2,
+    pub goal: Goal,
+}
+
+/// По чему попадёт лапа.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Goal {
+    Cell,
+    /// Тень или ниндзя.
+    Foe,
+    /// Растение под этим номером.
+    Plant(usize),
+}
+
+impl Aim {
+    /// Лапа тянется к середине клетки.
+    pub fn at(cell: Cell) -> Self {
+        let at = center((cell.x, cell.y));
+        let goal = Goal::Cell;
+        Self { cell, at, goal }
+    }
+
+    fn point(at: Vec2, goal: Goal) -> Self {
+        let (x, y) = cell_of(at);
+        let cell = Cell { x, y };
+        Self { cell, at, goal }
+    }
+}
+
+impl GameWorld {
+    /// Что ударит, срубит или копнёт лапа, если палец в точке `tap`: врага у пальца, растение под
+    /// ним или первую преграду по лучу к нему. Нет и её — с `loose` годится клетка рядом.
+    pub fn aim_to_dig(&self, tap: Vec2, loose: bool) -> Option<Aim> {
+        if let Some(foe) = self.foe_near(tap) {
+            return Some(Aim::point(foe, Goal::Foe));
+        }
+        if let Some(plant) = self.chop_target(tap) {
+            return Some(Aim::point(tap, Goal::Plant(plant)));
+        }
+        let (space, built) = (self.aim_space(), |x, y| self.is_built(x, y));
+        let hit = first_hit(&space, &self.hero, tap, built);
+        let hit = hit.filter(|&(x, y)| breaks(&space, (x, y)) && !self.land.is_protected(x, y));
+        if let Some((x, y)) = hit {
+            return Some(Aim::at(Cell { x, y }));
+        }
+        let (x, y) = cell_of(tap);
+        // Палец на постройке — не промах мимо клетки: пол под ней он не копает.
+        if !loose || built(x, y) {
+            return None;
+        }
+        let around = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (x + dx, y + dy)));
+        let around = around.filter(|&cell| cell != (x, y) && breaks(&space, cell));
+        let near = around.filter(|&cell| !far(&self.hero, cell, REACH));
+        let near = near.map(|cell| (gap(tap, cell), cell));
+        let near = near.filter(|&(gap, _)| gap <= SLOP);
+        // Из равных — последняя: так их обходит игра.
+        let best = near.reduce(|best, next| if next.0 <= best.0 { next } else { best });
+        best.map(|(_, (x, y))| Aim::at(Cell { x, y }))
+    }
+
+    /// Куда встанет вещь из лапы, если палец в точке `tap`: в клетку под ним, а занята она или
+    /// далеко — в последнюю свободную по лучу. Постройка, которая крутится, повернётся.
+    pub fn aim_to_place(&self, tap: Vec2) -> Option<Aim> {
+        let (x, y) = cell_of(tap);
+        let (here, near) = (Cell { x, y }, !far(&self.hero, (x, y), REACH));
+        let tile = Tile(self.cells.tile(x, y));
+        let fits = match self.catalog.item(self.bag.selected_stack().item).place {
+            // Бросок и зелье клетки не ждут.
+            Place::Throw(_) | Place::Wave(_) => return Some(Aim::point(tap, Goal::Cell)),
+            Place::Shaper => {
+                let snowy = self.catalog.shape_next(tile).is_some();
+                near && inside((x, y)) && snowy && !self.is_built(x, y)
+            }
+            Place::Bucket(bucket) => self.is_wet_enough(here, bucket == Bucket::Empty),
+            Place::Flask => self.is_wet_enough(here, true),
+            Place::Gondola => near,
+            _ => {
+                let turns = self.building_at(here).map(|i| &self.buildings[i]);
+                if near && turns.is_some_and(Building::turns) || self.can_place(here) {
+                    return Some(Aim::at(here));
+                }
+                return self.room_towards(tap).map(Aim::at);
+            }
+        };
+        fits.then(|| Aim::at(here))
+    }
+
+    /// Берут ли эту клетку когти, если до неё дотянуться (`diggable`).
+    pub fn is_diggable(&self, Cell { x, y }: Cell) -> bool {
+        breaks(&self.aim_space(), (x, y))
+    }
+
+    /// Свободна ли клетка для блока или постройки и достанет ли до неё лапа (`can_place_at`).
+    pub fn can_place(&self, Cell { x, y }: Cell) -> bool {
+        let built = |x, y| self.is_built(x, y);
+        vacant(&self.aim_space(), &self.hero, (x, y), built).is_ok()
+    }
+
+    fn aim_space(&self) -> Space<'_> {
+        Space {
+            catalog: &self.catalog,
+            tiles: self.cells.tiles(),
+        }
+    }
+
+    fn is_built(&self, x: i32, y: i32) -> bool {
+        self.building_at(Cell { x, y }).is_some()
+    }
+
+    /// Враг у пальца, до которого котик достанет. Ниндзя выше тени, его берут издалека.
+    fn foe_near(&self, tap: Vec2) -> Option<Vec2> {
+        let shades = self.phantoms.iter().map(|shade| (shade.position, GRAB));
+        let tall = GRAB + hero::SIZE.y() * 0.5;
+        let ninjas = self.ninjas.iter().filter(|ninja| ninja.is_spelled());
+        let mut foes = shades.chain(ninjas.map(|ninja| (ninja.position, tall)));
+        let found = foes.find(|&(at, grab)| {
+            at.distance_to(tap) <= grab && at.distance_to(self.hero.position) <= REACH
+        });
+        found.map(|(at, _)| at)
+    }
+
+    /// Пустым ведром черпают воду, полным льют туда, где для неё есть место.
+    fn is_wet_enough(&self, Cell { x, y }: Cell, scoops: bool) -> bool {
+        if !inside((x, y)) || far(&self.hero, (x, y), WATER_REACH) {
+            false
+        } else if scoops {
+            self.cells.tile(x, y) == Tile::WATER.0
+        } else {
+            pour_cell(&self.cells, (x, y), |x, y| self.is_built(x, y)).is_some()
+        }
+    }
+
+    /// Последняя свободная клетка на пути лапы к пальцу, до первой преграды.
+    fn room_towards(&self, tap: Vec2) -> Option<Cell> {
+        let from = self.hero.position;
+        let away = (tap - from).length();
+        if away < 0.01 {
+            return None;
+        }
+        let way = (tap - from) / away;
+        let length = away.min(REACH + TILE * 0.5);
+        let steps = (0..).map(|step| f64::from(step) * RAY_STEP);
+        let path = steps.take_while(|&gone| gone <= length);
+        let space = self.aim_space();
+        let mut last = None;
+        for gone in path {
+            let (x, y) = cell_of(from + way * gone);
+            let tile = space.tile(x, y);
+            if tile != Tile::AIR && !tile.is_liquid() || self.is_built(x, y) {
+                break;
+            }
+            let cell = Cell { x, y };
+            if last != Some(cell) && self.can_place(cell) {
+                last = Some(cell);
+            }
+        }
+        last
+    }
+}
+
+/// Сколько точек от пальца до края клетки.
+fn gap(tap: Vec2, (x, y): (i32, i32)) -> f64 {
+    let edge = |at: f32, cell: i32| at.clamp((cell * 16) as f32, (cell * 16 + 16) as f32);
+    let near = Vec2 {
+        x: edge(tap.x, x),
+        y: edge(tap.y, y),
+    };
+    tap.distance_to(near)
+}

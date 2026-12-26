@@ -788,6 +788,7 @@ var _map_sig: PackedInt32Array = PackedInt32Array()
 var _map_check_t: float = 0.0
 var _map_dot: Vector2i = Vector2i(-9999, -9999)
 var _map_raid: Vector2i = Vector2i(-1, -1)
+var _map_core: Vector2i = Vector2i(-1, -1)
 var _map_rect: Rect2 = Rect2()
 var _fog_img: Image = null
 var _fog_tex: ImageTexture = null
@@ -3318,17 +3319,32 @@ func _update_map(delta: float) -> void:
 	if r != _map_rect:
 		_map_rect = r
 		_map.queue_redraw()
+	# Ядро можно поставить и снять, не сдвинув игрока и не изменив рельеф.
+	var core: Vector2i = Game.core_cell if Game.core_placed() else Vector2i(-1, -1)
+	if core != _map_core:
+		_map_core = core
+		_map.queue_redraw()
 	if player == null:
 		return
 	var pc: Vector2i = World.world_to_cell(player.global_position)
-	var dot: Vector2i = Vector2i(int(float(pc.x * MAP_SIZE.x) / float(World.W)),
-			int(float(pc.y * MAP_SIZE.y) / float(World.H)))
+	# На телефоне текстура вписана в карту меньшего размера.
+	var dot := Vector2i(int(pc.x * r.size.x / World.W), int(pc.y * r.size.y / World.H))
 	if dot != _map_dot:
 		_map_dot = dot
 		_map.queue_redraw()
 	if raid_cell != _map_raid:
 		_map_raid = raid_cell
 		_map.queue_redraw()
+
+
+## Метка ядра относительно угла карты. Лагерь без ядра виден по рельефу.
+func _core_marker(map_size: Vector2) -> Rect2:
+	if _map_core.x < 0:
+		return Rect2()
+	var sx: float = map_size.x / float(World.W)
+	var sy: float = map_size.y / float(World.H)
+	var p := Vector2(_map_core.x * sx, _map_core.y * sy)
+	return Rect2(p - Vector2(3, 3), Vector2(6, 6))
 
 
 ## Сверить рельеф с запечённым и при отличии перерисовать текстуру.
@@ -3509,10 +3525,10 @@ func _draw_map_layer() -> void:
 	_draw_raid_map_dot(c)
 	stat_map_vents = nv
 	stat_map_grates = ng
-	# Активное ядро (нет ядра — точка не рисуется: лагерь и так виден рельефом).
-	if Game.core_placed():
-		var bp: Vector2 = r.position + Vector2(Game.core_cell.x * sx, Game.core_cell.y * sy)
-		c.draw_rect(Rect2(bp - Vector2(3, 3), Vector2(6, 6)), C_BIO)
+	var marker := _core_marker(r.size)
+	if marker.has_area():
+		marker.position += r.position
+		c.draw_rect(marker, C_BIO)
 	# Маячки товарищей (MP-J, § 4.7): только по правилу — рядом или в зоне питания.
 	for i in range(0, _team_dots.size(), 3):
 		var tp: Vector2 = r.position + Vector2(_team_dots[i], _team_dots[i + 1])

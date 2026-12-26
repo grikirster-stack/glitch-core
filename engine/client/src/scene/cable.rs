@@ -1,6 +1,5 @@
 //! Канатка в кадре: канаты, гондолы и что с ними сделают клавиши.
-use super::{words, Scene, TAP};
-use crate::PHONE;
+use super::{words, Scene};
 use mur_glitch_core::{
     art::SIZE,
     canvas::{self, Rect},
@@ -52,25 +51,16 @@ impl Scene {
     pub(super) fn cabin_words(&self) -> Option<(&'static str, bool)> {
         let cabin = self.world.cabin_at_hand()?;
         let rides = self.world.hero.ride.is_some();
+        let touch = self.by_touch();
         let words = match (rides, cabin.is_moving) {
-            (false, false) if PHONE => "Сесть в гондолу",
             (false, false) => "Гондола. E - сесть",
             (false, true) => "Гондола едет, подожди её у опоры",
-            (true, false) if PHONE => "Выйти из гондолы",
+            (true, false) if touch => "E - выйти, прыжок - выпрыгнуть",
             (true, false) => "E - выйти, пробел - выпрыгнуть",
-            (true, true) if PHONE => "Стрелка вверх - выпрыгнуть",
+            (true, true) if touch => "Гондола едет. Прыжок - выпрыгнуть",
             (true, true) => "Гондола едет. Пробел - выпрыгнуть",
         };
         Some((words, !cabin.is_moving))
-    }
-
-    /// Плашка гондолы — та же клавиша E.
-    pub(super) fn tap_cabin(&mut self) -> bool {
-        let is_near = self.world.cabin_at_hand().is_some();
-        if is_near {
-            self.tapped = (self.world.hero.position, TAP);
-        }
-        is_near
     }
 
     /// Что за шаг вышло с канаткой. Как ездить, говорим один раз.
@@ -86,7 +76,7 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::{super::Press, *};
-    use crate::{worlds, Action};
+    use crate::{screen::Device, worlds, Action};
     use mur_glitch_core::{
         body::cell_of, canvas::Draw, cat::Look, godot::ConfigFile, profile::Profile,
         terrain::Biome, world::GameWorld,
@@ -95,7 +85,7 @@ mod tests {
 
     /// Котик стоит у гондолы на площади Города котиков.
     fn beside_the_cabin() -> Scene {
-        let player = worlds::player(&Profile::read(&ConfigFile::default()));
+        let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
         let world = GameWorld::new(31337, Biome::City, player);
         let place = cell_of(world.cable.cabins[0].seat());
         let gallery = Rc::new(super::super::Gallery::new());

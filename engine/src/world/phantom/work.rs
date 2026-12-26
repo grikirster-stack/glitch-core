@@ -29,7 +29,7 @@ const BUZZ: (f32, f32) = (1.2, 2.4);
 pub(super) struct Work {
     seek: f64,
     hit: f64,
-    drain: f64,
+    pub drain: f64,
     dig: f64,
     buzz: f64,
 }
@@ -62,7 +62,8 @@ impl Phantom {
         self.work.seek -= STEP;
         if self.work.seek <= 0.0 {
             self.work.seek = SEEK_PERIOD;
-            self.prey = world.prey_near(self.position, radius);
+            let robs = self.kind == Shadow::Shade && self.has_grip();
+            self.prey = world.prey_near(self.position, radius, robs);
         }
         self.prey.is_some()
     }
@@ -95,7 +96,10 @@ impl Phantom {
             self.work.drain = SHADE_DRAIN_PERIOD;
             return;
         }
-        if !world.is_burning(prey) {
+        let pail = world.building_at(prey);
+        if let Some(pail) = pail.filter(|&i| world.pail(i).is_some()) {
+            return self.rob(world, pail);
+        } else if !world.is_burning(prey) {
             self.strike_prey(world);
             return;
         }

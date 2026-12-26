@@ -5,8 +5,8 @@ mod look;
 mod sounds;
 
 use look::{
-    beckon, compare, compare_save, floats, graves, hero, meet, meet_ninjas, numbers, player,
-    relive, settle, sower, sweep_wrecks, things, trace, tree,
+    beckon, compare, compare_save, floats, graves, happen, hero, meet, meet_ninjas, meet_workers,
+    numbers, player, relive, settle, sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
     brew::Book,
@@ -51,6 +51,7 @@ pub fn check(system: &str) {
     let mut heard = sounds::Heard::default();
     let mut replies = 0;
     let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
+    let mut speech = BTreeMap::new();
     let (mut rides, mut sparkles) = (BTreeMap::new(), BTreeMap::new());
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
@@ -77,6 +78,15 @@ pub fn check(system: &str) {
                 },
                 call => beckon(&mut world, call),
             }
+            for act in expected.list("acts") {
+                happen(&mut world, act);
+            }
+            let watched = expected.get("spots").is_some();
+            let mut spots = if watched {
+                numbers(expected, "spots")
+            } else {
+                &[]
+            };
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
             let mut shades = floats(expected, "shades");
@@ -148,21 +158,39 @@ pub fn check(system: &str) {
                 if godot != rust {
                     eprintln!("{when}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}");
                 }
-                let same = meet(&when, &world, &mut shades)
+                let mut same = meet(&when, &world, &mut shades)
                     & meet_ninjas(&when, &world, &mut ninjas)
                     & (godot == rust)
                     & noise.is_none();
+                if watched {
+                    let (heard, said) = (&expected.list("said")[frame], world.said.join("\n"));
+                    for words in &world.said {
+                        *speech.entry(first_words(words)).or_insert(0) += 1;
+                    }
+                    if heard.as_str() != Some(&said) {
+                        eprintln!("{when}, сказано\n  Godot {heard:?}\n  Rust  {said:?}");
+                        same = false;
+                    }
+                    same &= meet_workers(&when, &world, &mut spots);
+                }
                 failures += usize::from(!same);
                 if failures > before + 2 {
                     break;
                 }
             }
             if failures == before {
-                failures += tosses.count();
                 let when = format!("{title}, секунда {}", second + 1);
+                let missed: Vec<_> = tosses.collect();
+                if !missed.is_empty() {
+                    eprintln!("{when}: в игре выпали ещё вещи: {missed:?}");
+                }
+                failures += missed.len();
                 failures += compare(&when, expected, state(&world));
             }
             if failures > before {
+                if watched {
+                    eprintln!("Начало этой секунды: {:?}", expected.list("acts"));
+                }
                 break; // Дальше миры живут каждый по-своему.
             }
         }
@@ -199,6 +227,9 @@ pub fn check(system: &str) {
     if !lifts.is_empty() {
         println!("Что было с канаткой: {lifts:?}");
     }
+    if !speech.is_empty() {
+        println!("Что сказано: {speech:?}");
+    }
     if !rides.is_empty() {
         println!("Что было с лыжником: {rides:?}");
     }
@@ -215,6 +246,13 @@ pub fn check(system: &str) {
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
     );
+}
+
+/// Начало строки без имени и чисел: по нему видно, какие строки прозвучали.
+fn first_words(words: &str) -> String {
+    let names = mur_glitch_core::world::work::words::NAMES;
+    let words = words.split(' ').filter(|word| !names.contains(word));
+    words.take(3).collect::<Vec<_>>().join(" ")
 }
 
 fn is_about_grave(reply: &Reply) -> bool {

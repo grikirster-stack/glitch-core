@@ -2,13 +2,15 @@
 //! Поле с чужим типом значит то же, что отсутствующее. Разделы, которых здесь нет (наряды
 //! ателье, схемы, перфокарты, «не слушать»), доступны через [`ConfigFile::get`].
 
+#[cfg(doc)]
+use crate::world::Purse;
 use crate::{
     brew::Book,
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
     terrain::Biome,
 };
-use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, collections::BTreeMap, string::String, vec::Vec};
 
 /// Котик по рисунку ребёнка: окрас «Пятныш», голова с ушками, рюкзачок.
 const DEFAULT_LOOK: u16 = 0x0240;
@@ -49,6 +51,8 @@ pub struct Profile {
     pub zoom: f64,
 
     pub fish: i64,
+    /// Расписки за рыбок: сколько уже выдала каждая касса каждого мира ([`Purse::paid`]).
+    pub paid: BTreeMap<String, i64>,
     /// Уровни навыков, упакованные `Skills.pack`.
     pub skills: i64,
     /// Купленные варианты вида, «часть:индекс».
@@ -128,6 +132,14 @@ impl Profile {
             zoom: number("view", "zoom").unwrap_or(0.0),
 
             fish: int("wallet", "fish").unwrap_or(0).max(0),
+            paid: config
+                .values
+                .iter()
+                .filter_map(|(section, key, value)| match value {
+                    Variant::Int(total) if section == "paid" => Some((key.clone(), *total)),
+                    _ => None,
+                })
+                .collect(),
             skills: int("skills", "levels").unwrap_or(0),
             owned: unique(strings(config.get("shop", "owned"))),
             campaign_done: unique(strings(config.get("campaign", "done"))),

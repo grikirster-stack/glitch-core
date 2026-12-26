@@ -227,6 +227,14 @@ impl Canvas {
         self.origin = origin;
     }
 
+    /// Нарисовать что-то вокруг точки `by` и вернуться к прежнему началу координат.
+    pub fn aside(&mut self, by: Vec2, draw: impl FnOnce(&mut Self)) {
+        let origin = self.origin;
+        self.origin = self.point(by);
+        draw(self);
+        self.origin = origin;
+    }
+
     fn point(&self, point: Vec2) -> Vec2 {
         Vec2 {
             x: self.origin.x + point.x,

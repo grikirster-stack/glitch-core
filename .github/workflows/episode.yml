@@ -105,7 +105,8 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          adb shell wm size 720x1280
+          # Экран 20:9, как у нынешних телефонов: кадр шире обычного.
+          adb shell wm size 720x1600
           adb shell wm density 280
           python3 engine/client/android/smoke.py || { adb logcat -d -s MurEpisode AndroidRuntime ActivityTaskManager; exit 1; }
       - uses: actions/upload-artifact@v4

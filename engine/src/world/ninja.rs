@@ -2,13 +2,14 @@
 //! (`Game._tick_mobs`): держится от героя поодаль, бросает звёздочки и уходит дымом. Два удара или
 //! одна отбитая звёздочка — и котик расколдован.
 //!
-//! Наём расколдованных на рабочие места, котолёт и игра по сети придут со своими системами.
+//! Есть свободное рабочее место — расколдованный остаётся работать (docs/workers.md). Котолёт и игра
+//! по сети придут со своими системами.
 
 mod spot;
 
 use super::{clock::STEP, GameWorld, Omen, Star};
 use crate::{
-    body::{Moved, Walker},
+    body::{center, Moved, Walker},
     catalog::{balance::*, Item},
     hero::{
         ledges::{self, Climber, Stance},
@@ -18,7 +19,9 @@ use crate::{
     ninja::{Clan, Figure, Spell},
     rng::Rng,
     terrain::WIDTH,
+    worldgen::Cell,
 };
+use alloc::{borrow::ToOwned, format};
 use spot::Others;
 
 const ACCEL: f64 = 900.0;
@@ -47,6 +50,8 @@ const ROOF_HOPS: f64 = 3.0;
 const FLASH: f64 = 0.25;
 const RUN_AWAY: f64 = 1.6;
 const FLEE: f64 = 110.0;
+/// Ближе стольких пикселей к своему месту нанятый стоит.
+const AT_WORK: f64 = 6.0;
 /// «Чары треснули» говорим не чаще, секунды.
 const TELL_GAP: f64 = 20.0;
 /// «NINJ»: сид отряда не совпадает с сидом мира.
@@ -59,7 +64,7 @@ pub enum Act {
     Runs,
     /// Замахнулся: на лапке блестит звёздочка.
     Aims,
-    /// Расколдован и убегает.
+    /// Расколдован и убегает, а нанятый идёт к своему месту.
     Freed,
 }
 
@@ -100,13 +105,16 @@ pub struct Ninja {
     climber: Climber,
     rng: Rng,
     gone: bool,
+    /// Нанялся: номер имени и столбец места, пиксели.
+    hired: Option<(u8, f64)>,
 }
 
 /// Память об отрядах.
 #[derive(Debug)]
 pub(super) struct Squad {
-    /// Ночь какой смены уже разыграна.
+    /// Ночь какой смены уже разыграна и в какую отряд приходил в последний раз.
     night: i64,
+    came: i64,
     /// Номер следующего ниндзя.
     next: u32,
     /// Время игры, когда в последний раз сказали «Чары треснули».
@@ -119,6 +127,7 @@ impl Default for Squad {
     fn default() -> Self {
         Self {
             night: -1,
+            came: -1,
             next: 1,
             cracked: f64::NEG_INFINITY,
             taught: false,
@@ -172,6 +181,7 @@ impl Ninja {
             climber: Climber::new(),
             rng,
             gone: false,
+            hired: None,
         }
     }
 
@@ -197,6 +207,7 @@ impl Ninja {
             } else {
                 Spell::Broken(self.time)
             },
+            hired: self.hired.map(|(name, _)| name),
         }
     }
 
@@ -236,7 +247,20 @@ impl Ninja {
         self.throw -= STEP;
         if self.act == Act::Freed {
             self.time += STEP;
-            self.walk(world, f64::from(self.facing) * -FLEE);
+            let way = match self.hired {
+                // К месту он не добегает: там его уже рисует постройка.
+                Some((_, goal)) => {
+                    let gap = goal - self.position.x();
+                    self.facing = if gap >= 0.0 { 1 } else { -1 };
+                    if gap.abs() > AT_WORK {
+                        f64::from(self.facing) * FLEE
+                    } else {
+                        0.0
+                    }
+                }
+                None => f64::from(self.facing) * -FLEE,
+            };
+            self.walk(world, way);
             if self.time > RUN_AWAY {
                 self.vanish(world);
             }
@@ -449,7 +473,8 @@ impl GameWorld {
         self.ninjas = squad;
     }
 
-    /// Раз за ночь решает, придёт ли отряд. Пока в мире нет рабочих мест, это решает только случай.
+    /// Раз за ночь решает, придёт ли отряд. Хозяйство ждёт первого работника, а вчера никто не
+    /// приходил — придёт точно (`Game.ninjas_tonight`).
     pub(super) fn call_ninjas(&mut self) {
         let day = self.clock.day;
         if self.is_workshop() || !self.clock.is_night() || self.squad.night == day {
@@ -458,7 +483,10 @@ impl GameWorld {
         self.squad.night = day;
         let salted = self.land.seed ^ SALT;
         let mut luck = Rng::new(salted.wrapping_add(day.wrapping_mul(7919)));
-        if day >= NINJA_NIGHT_FROM.into() && luck.chance(NINJA_NIGHT_CHANCE) {
+        let luck = luck.chance(NINJA_NIGHT_CHANCE);
+        let awaited = || self.squad.came != day - 1 && self.waits_first();
+        if day >= NINJA_NIGHT_FROM.into() && (luck || awaited()) {
+            self.squad.came = day;
             self.send_squad(salted.wrapping_add(day.wrapping_mul(977)));
         }
     }
@@ -513,10 +541,37 @@ impl GameWorld {
         }
         ninja.act = Act::Freed;
         (ninja.time, ninja.up) = (0.0, false);
-        // Первый расколдованный открывает рецепты корзины и тележки.
         let credit = by_hero || self.hero_near(from, 300.0).is_some();
-        let first = credit && self.bag.seen.insert(Item::WORK_BASKET);
         self.omens.push(Omen::Puff { at });
-        self.omens.push(Omen::Freed { at, credit, first });
+        self.omens.push(Omen::Freed { at, credit });
+        self.crew.freed += 1;
+        if credit {
+            ninja.hired = self.thank_hero(at);
+            if let Some((_, goal)) = ninja.hired {
+                ninja.facing = if goal >= at.x() { 1 } else { -1 };
+            }
+        }
+    }
+
+    /// Котик, которого расколдовал герой, остаётся работать или убегает. Возвращает номер имени и
+    /// столбец места.
+    fn thank_hero(&mut self, at: Vec2) -> Option<(u8, f64)> {
+        let (place, words) = self.hire(at);
+        // Первый расколдованный открывает рецепты корзины и тележки.
+        let first = self.bag.seen.insert(Item::WORK_BASKET);
+        self.said.push(if place.is_some() {
+            format!("Котик-ниндзя расколдован! {words}")
+        } else if first {
+            "Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: \
+             поставь — и следующий котик останется работать."
+                .to_owned()
+        } else {
+            format!("Котик-ниндзя расколдован: «Мяу, спасибо!» {words}")
+        });
+        self.purse.earn(NINJA_FISH);
+        let i = place?;
+        let name = self.workplace(i)?.worker?.name;
+        let Cell { x, y } = self.buildings[i].cell;
+        Some((name, center((x, y)).x()))
     }
 }
