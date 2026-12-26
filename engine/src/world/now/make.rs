@@ -1,0 +1,305 @@
+//! Где взять вещь, которой не хватает, и из чего её сделать (`Voyage._make_step`, `_with_make`,
+//! `_source_words` из scripts/world/voyage.gd).
+
+use super::{lower, middle, ore::vein, upper, Card};
+use crate::{
+    catalog::Item,
+    math::Vec2,
+    world::{GameWorld, Plant},
+    worldgen::{Cell, PlantKind},
+};
+use alloc::{format, string::String, vec, vec::Vec};
+
+/// Столько шагов рецепта карточка разбирает: панель из слитка, слиток из руды.
+const DEPTH: u32 = 2;
+/// Дальше стольких шагов до ближнего дерева карточка напомнит о семечке в рюкзаке: срубленная
+/// роща сама не вернётся.
+const FAR: i32 = 100;
+
+/// Ближайшее действие ради вещи, которую делают лапками.
+struct Step {
+    deed: Deed,
+    /// Всё это ради грядки или коллектора, на которых вырастет волокно.
+    aim: Option<Item>,
+    /// Грядка уже стоит, но в темноте.
+    dark: bool,
+}
+
+enum Deed {
+    /// Всё есть, выйдет столько штук.
+    Make(Item, u32),
+    /// Не хватает сырья. Может, оно лежит в своём сундуке, и вот сколько его там.
+    Fetch {
+        item: Item,
+        have: u32,
+        need: u32,
+        chest: Option<(usize, u32)>,
+    },
+}
+
+impl GameWorld {
+    /// Что сделать ради `left` штук этой вещи. `keep` — сырьё, которое само нужно для груза,
+    /// не тратить. `None` — вещь растёт, копается или ждёт чертежа.
+    fn make_step(&self, item: Item, left: u32, depth: u32, keep: bool) -> Option<Step> {
+        if item == Item::SPORE_FIBER {
+            let bed = self.near_bed();
+            let dark = bed.is_some_and(|bed| self.wants_collector(bed));
+            let part = match bed {
+                None if self.bag.count_of(Item::SPORE_BED) == 0 => Some(Item::SPORE_BED),
+                _ if dark => Some(Item::COLLECTOR),
+                _ => None,
+            };
+            if let Some(part) = part {
+                let step = self.make_step(part, 1, depth, false)?;
+                return Some(Step {
+                    aim: Some(part),
+                    dark: dark || step.dark,
+                    ..step
+                });
+            }
+        }
+        let known = self.known();
+        let recipe = self.catalog.recipe_of(item, &known)?;
+        if left == 0 || vein(item).is_some() || !known.has_blueprint(item) {
+            return None;
+        }
+        let amount = u32::from(recipe.amount.max(1));
+        let times = left.div_ceil(amount);
+        let mut best = None;
+        let mut least = i32::MAX;
+        for &(input, count) in recipe.inputs() {
+            let kept = if keep { self.short_cargo(input) } else { 0 };
+            let need = u32::from(count) * times + kept;
+            let have = self.bag.count_of(input);
+            if have >= need {
+                continue;
+            }
+            let chest = self.own_chest(input, need - have);
+            let raw = Step {
+                deed: Deed::Fetch {
+                    item: input,
+                    have,
+                    need,
+                    chest,
+                },
+                aim: None,
+                dark: false,
+            };
+            if chest.is_some() {
+                return Some(raw);
+            }
+            let deeper =
+                (depth < DEPTH).then(|| self.make_step(input, need - have, depth + 1, keep));
+            let step = deeper.flatten().unwrap_or(raw);
+            // Сначала то, что ближе к траве: уголь — по дороге к кристаллу.
+            let deep = match step.deed {
+                Deed::Make(..) => -1,
+                Deed::Fetch { item, .. } if vein(item).is_none() => 0,
+                Deed::Fetch { item, .. } => self.ore_depth(item, self.here().x),
+            };
+            if deep < least {
+                (best, least) = (Some(step), deep);
+            }
+        }
+        best.or(Some(Step {
+            deed: Deed::Make(item, times * amount),
+            aim: None,
+            dark: false,
+        }))
+    }
+
+    /// Где взять вещь, о которой карточка: счёт на ней уже есть. Чего не найти готовым, то
+    /// делают лапками. `tail` — чем закончить строку, `keep` — как у [`Self::make_step`].
+    pub(super) fn find(&self, card: Card, tail: &[String], keep: bool) -> Card {
+        let item = card.icon;
+        let plant = self.source_plant(item);
+        let left = card.need.saturating_sub(card.have);
+        let step = match plant {
+            None => self.make_step(item, left, 0, keep),
+            Some(_) => None,
+        };
+        let at = self.source_at(item, plant);
+        let mut card = Card { at, ..card };
+        let Some(Step { deed, aim, dark }) = step else {
+            let how = self.source_words(item, plant);
+            let how = Some(how).filter(|how| !how.is_empty());
+            let words: Vec<String> = how.into_iter().chain(tail.iter().cloned()).collect();
+            return self.gather(card.told(words.join(" · ")));
+        };
+        let mut words = match deed {
+            Deed::Make(part, count) => {
+                card.make = Some(part);
+                let name = self.catalog.item_name(part).to_lowercase();
+                vec![if part == item {
+                    "Открой рецепт на карточке".into()
+                } else {
+                    format!("Сделай лапками: {name} ×{count}")
+                }]
+            }
+            Deed::Fetch {
+                item: raw,
+                have,
+                need,
+                chest,
+            } => {
+                if let Some(lost) = self.spilled(raw) {
+                    return card.after(lost);
+                }
+                let mut words = vec![format!("{} {have}/{need}", self.catalog.item_name(raw))];
+                let how = match chest {
+                    Some((chest, count)) => {
+                        card.at = Some(middle(self.buildings[chest].cell));
+                        format!("Лежит в твоём сундуке: {count}")
+                    }
+                    None => {
+                        let bush = self.source_plant(raw);
+                        card.at = self.source_at(raw, bush);
+                        self.source_words(raw, bush)
+                    }
+                };
+                words.extend(Some(how).filter(|how| !how.is_empty()));
+                words
+            }
+        };
+        if dark {
+            words.push("Нет белого луча".into());
+        }
+        words.extend_from_slice(tail);
+        if let Some(aim) = aim.filter(|_| card.make != aim) {
+            let name = self.catalog.item_name(aim);
+            words[0] = format!("{name}: {}", lower(&words[0]));
+        }
+        card.told(words.join(" · "))
+    }
+
+    /// Как добыть вещь: на растении, в жиле, лапками.
+    fn source_words(&self, item: Item, plant: Option<usize>) -> String {
+        if item == Item::LOG && self.is_grove_far(plant) {
+            return "Деревья далеко · посади семечко".into();
+        }
+        let known = self.known();
+        if item == Item::SPORE_FIBER {
+            let Some(bed) = self.near_bed() else {
+                let bed = Item::SPORE_BED;
+                let name = self.catalog.item_name(bed);
+                let how = if self.bag.count_of(bed) > 0 {
+                    bed.note().about.into()
+                } else {
+                    self.catalog.how_to_get(bed, &known)
+                };
+                return format!("{name}: {}", how.to_lowercase());
+            };
+            return self.bed_words(bed).0;
+        }
+        let hint = plant.and_then(|plant| hint(self.plants[plant].kind));
+        if let Some(hint) = hint {
+            hint.into()
+        } else if vein(item).is_some() {
+            upper(&self.ore_words(item))
+        } else {
+            upper(&self.catalog.how_to_get(item, &known))
+        }
+    }
+
+    /// Куда идти за вещью: к растению, к жиле или никуда.
+    fn source_at(&self, item: Item, plant: Option<usize>) -> Option<Vec2> {
+        if item == Item::SPORE_FIBER {
+            return self.near_bed().map(|bed| self.bed_words(bed).1);
+        }
+        match plant {
+            Some(plant) => Some(trunk(&self.plants[plant])),
+            None => self.ore_at(item),
+        }
+    }
+
+    // ------------------------------------------------------------------ РАСТЕНИЯ
+
+    /// Ближайшее по дороге растение, которое подходит.
+    fn near_plant(&self, fits: impl Fn(usize, &Plant) -> bool) -> Option<usize> {
+        let here = self.here();
+        let steps = |plant: &Plant| {
+            let (x, y) = plant.stands();
+            self.land.way_steps(here, Cell { x, y })
+        };
+        let all = self.plants.iter().enumerate();
+        let grown = all.filter(|(_, plant)| plant.is_grown(self.clock.seconds));
+        let fits = grown.filter(|&(i, plant)| fits(i, plant));
+        let near = fits.map(|(i, plant)| (i, steps(plant)));
+        near.min_by_key(|&(_, steps)| steps).map(|(i, _)| i)
+    }
+
+    /// Дерево, с которого падают брёвна. Яблоню двора карточка рубить не зовёт: ею угощают
+    /// Пушка. Сам котик может и срубить.
+    pub(super) fn near_tree(&self) -> Option<usize> {
+        let own = self.yard_apple;
+        self.near_plant(|i, plant| plant.kind.is_tree() && !plant.anchor && Some(i) != own)
+    }
+
+    /// Растение, с которого берут вещь: брёвна — с любого дерева, плоды — где они созрели,
+    /// семечко — с того, что рубят.
+    fn source_plant(&self, item: Item) -> Option<usize> {
+        if item == Item::LOG {
+            return self.near_tree();
+        }
+        self.near_plant(|_, plant| {
+            let breed = plant.kind.breed();
+            let ripe = breed.fruit == item && plant.fruit > 0;
+            ripe || breed.seed == item && !plant.anchor
+        })
+    }
+
+    /// Растёт ли в этом краю то, с чего берут вещь. Спелое ли, не спрашиваем: обобранный куст
+    /// скоро снова в цвету, и карточка не должна прыгать туда и обратно.
+    pub(super) fn grows_here(&self, item: Item) -> bool {
+        let alive = self.plants.iter().filter(|plant| plant.alive);
+        alive.into_iter().any(|plant| {
+            let breed = plant.kind.breed();
+            let felled = breed.seed == item || item == Item::LOG && plant.kind.is_tree();
+            breed.fruit == item || felled && !plant.anchor
+        })
+    }
+
+    /// Сколько брёвен дадут молодые деревья у склада, когда вырастут.
+    pub(super) fn growing_logs(&self, from: Cell) -> u32 {
+        let seconds = self.clock.seconds;
+        let young = self.plants.iter().filter(|plant| {
+            let near = (plant.stands().0 - from.x).abs() <= FAR;
+            plant.alive && !plant.is_grown(seconds) && !plant.anchor && near
+        });
+        young.map(|plant| logs(plant.kind)).sum()
+    }
+
+    /// Рядом всё вырублено, а в рюкзаке лежит семечко дерева.
+    fn is_grove_far(&self, tree: Option<usize>) -> bool {
+        let near = tree.is_some_and(|tree| {
+            let (x, y) = self.plants[tree].stands();
+            self.land.way_steps(self.here(), Cell { x, y }) <= FAR
+        });
+        let slots = self.bag.slots.iter().filter(|slot| !slot.is_empty());
+        let mut kinds = slots.filter_map(|slot| PlantKind::from_seed(slot.item));
+        !near && kinds.any(|kind| logs(kind) > 0)
+    }
+}
+
+/// Сколько брёвен падает со взрослого дерева. У гриба это ножка, а не шляпка.
+fn logs(kind: PlantKind) -> u32 {
+    let wood = kind.breed().wood.iter();
+    let logs = wood.filter(|(item, _)| *item == Item::LOG);
+    logs.map(|&(_, count)| count).sum()
+}
+
+/// Где у растения ствол, у которого сработает E.
+pub(super) fn trunk(plant: &Plant) -> Vec2 {
+    plant.root.offset(0.0, -10.0)
+}
+
+/// Что сделать у низкого растения.
+fn hint(kind: PlantKind) -> Option<&'static str> {
+    Some(match kind {
+        PlantKind::Wheat => "Срезать колоски",
+        PlantKind::Nest => "Взять яйца",
+        PlantKind::Cow => "Подоить коровку",
+        PlantKind::Boletus => "Собрать грибы",
+        _ => return None,
+    })
+}

@@ -451,15 +451,8 @@ pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> u
     wrong.len()
 }
 
-/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость. Список шлюзов не читает
-/// и сама игра.
-const WAITING: [&str; 5] = [
-    ".game.stats_mined",
-    ".game.stats_ore",
-    ".game.objective_stage",
-    ".player.fatigue",
-    ".world.airlocks",
-];
+/// Усталость сверяет `verify_rest`, а список шлюзов не читает и сама игра.
+const WAITING: [&str; 2] = [".player.fatigue", ".world.airlocks"];
 /// То же у построек: счётчики маяка, которые никто не читает.
 const MACHINES: [&str; 2] = [".heals", ".revealed"];
 

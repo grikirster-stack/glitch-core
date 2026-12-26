@@ -156,7 +156,7 @@ func _build_world(seed_value: int, biome: String) -> PackedByteArray:
 	_game.voyage.home_seed = 4242
 	_game.core_arcs = 0
 	_game.relay_active = false
-	_game.objective_stage = 6   # цели свободной игры в ядро ещё не перенесены, и говорить о них незачем
+	_game.objective_stage = 6   # о целях свободной игры молчим: их сверяет now_reference.gd
 	_yards.clear()
 	for number in YARDS:
 		_yards.append(Vector2i(40 + 115 * number, 14))

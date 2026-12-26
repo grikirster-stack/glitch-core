@@ -41,6 +41,12 @@ impl Vec2 {
         (other - self).length()
     }
 
+    /// Квадрат расстояния: по нему игра решает, кто ближе.
+    pub fn distance_squared_to(self, other: Self) -> f64 {
+        let Self { x, y } = other - self;
+        (x * x + y * y).into()
+    }
+
     /// Точка на доле пути до другой, `Vector2.lerp`.
     pub fn lerp(self, to: Self, share: f64) -> Self {
         self + (to - self) * share

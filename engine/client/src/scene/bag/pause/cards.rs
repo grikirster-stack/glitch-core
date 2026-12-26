@@ -461,7 +461,7 @@ impl Scene {
     }
 
     /// Полоска подарков справа от заряда импульса: левый край, верх и ширина. `None` — их нет.
-    fn gift_strip(&self) -> Option<(i32, i32, i32)> {
+    pub(in crate::scene) fn gift_strip(&self) -> Option<(i32, i32, i32)> {
         let count = self.gifts_shown() as i32;
         let [left, top, ..] = self.shape.insets;
         (count > 0).then_some((left + 108, top + 6, count * STEP_ASIDE + 3))
