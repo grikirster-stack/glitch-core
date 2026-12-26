@@ -2,7 +2,7 @@
 //! (`_cat_layout`, `_draw_cat` и `_draw_outfit` из scripts/core/avatar.gd).
 //!
 //! Скафандр прежней игры не переносим: его головы игра давно рисует котиком. Вышивка
-//! из ателье, огонёк переклички и позы на санках и лыжах придут со своими системами.
+//! из ателье и огонёк переклички придут со своими системами.
 
 use crate::{
     canvas::{Canvas, Rect},
@@ -237,6 +237,25 @@ impl Outfit {
     }
 }
 
+/// Как котик держится на лапах.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Stance {
+    /// Идёт, стоит или прыгает. Так же он стоит и на лыжах.
+    #[default]
+    Free,
+    /// Сидит на санках, лапки вытянуты вперёд.
+    Sled,
+    /// Стоит на доске боком, колени согнуты.
+    Board,
+    /// То же на горке, которая идёт вниз по ходу или вверх: лапка ниже по склону длиннее.
+    BoardDown,
+    BoardUp,
+    /// Сальто на доске: лапки поджаты, ближняя держит доску.
+    Grab,
+    /// «Ножницы» лыжника: одна лапка вперёд и выше, другая назад.
+    Split,
+}
+
 /// Что котик делает. Отсюда берётся раскладка частей.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {
@@ -253,6 +272,7 @@ pub struct Pose {
     pub work: bool,
     /// Присел перед прыжком.
     pub crouch: bool,
+    pub stance: Stance,
 }
 
 /// От чего меняются цвета.
@@ -289,7 +309,7 @@ impl Gait {
         self.crouch = (self.crouch - dt).max(0.);
         self.flash = (self.flash - dt).max(0.);
         let leaping = hero.velocity.y() < -LEAP;
-        if leaping && !self.leaping {
+        if leaping && !self.leaping || hero.feats.launched {
             self.crouch = CROUCH;
         }
         if hero.hp < self.hp {
@@ -297,11 +317,14 @@ impl Gait {
         }
         (self.leaping, self.hp) = (leaping, hero.hp);
         let speed = hero.velocity.x().abs();
-        self.walk += speed * dt * 0.08;
+        if hero.gear.is_none() {
+            // На санках, лыжах и доске лапы не шагают.
+            self.walk += speed * dt * 0.08;
+        }
         self.breath += dt * if speed > 10. { 2. } else { 1. };
     }
 
-    pub fn pose(&self, hero: &Hero) -> Pose {
+    pub fn pose(&self, hero: &Hero, stance: Stance) -> Pose {
         Pose {
             facing: hero.facing,
             walk: self.walk,
@@ -310,6 +333,7 @@ impl Gait {
             air: !hero.on_ground && hero.velocity.y().abs() > 40.,
             work: false,
             crouch: self.crouch > 0.,
+            stance,
         }
     }
 
@@ -334,65 +358,105 @@ struct Layout {
     front_paw: Rect,
     arm: Rect,
     glove: Rect,
+    /// Ближняя лапка вытянута и видна поверх тела.
+    reaches: bool,
     /// Дальняя лапка. Когда котик работает, её не видно.
     far_arm: Option<Rect>,
 }
 
 impl Layout {
     fn new(pose: &Pose) -> Self {
+        use Stance::*;
         let speed = pose.speed.clamp(0., 1.);
         let swing = wave(pose.walk);
+        // Верхом лапки не шагают и в полёте не болтаются.
+        let is_free = pose.stance == Free;
+        let air = pose.air && is_free;
         // Шаг и подъём корпуса идут целыми точками, иначе котик скользит.
         let stride = match swing * speed {
-            _ if pose.air || speed <= 0.05 => 0.,
+            _ if air || !is_free || speed <= 0.05 => 0.,
             forward if forward > 0.35 => 1.,
             back if back < -0.35 => -1.,
             _ => 0.,
         };
         let calm = (1. - speed * 2.8).clamp(0., 1.);
-        let lifted = if speed > 0.3 {
+        let lifted = if is_free && speed > 0.3 {
             swing.abs() < 0.5
         } else {
             wave(pose.breath * 1.8) * calm > 0.5
         };
-        let up = if lifted && !pose.air { -1. } else { 0. };
-        let (front, back, front_lift, back_lift) = if pose.air {
-            (1., -1., 2., 1.)
-        } else {
-            (stride, -stride, f32::max(stride, 0.), f32::max(-stride, 0.))
+        let up = if lifted && !air { -1. } else { 0. };
+        // Сидит на санках или присел на доске: всё, кроме лапок, ниже.
+        let drop = match pose.stance {
+            Free | Split => 0.,
+            Sled => 3.,
+            Board | BoardDown | BoardUp => 2.,
+            Grab => 4.,
         };
-        let head = -15. + up;
+        let head = -15. + up + drop;
         let body = head + 10.;
-        const LEG: f32 = 4.;
-        let leg = |x, lift| Rect::new(x, LEG, 3., FEET - LEG - lift);
-        let paw = |x, lift| Rect::new(x, FEET - 2. - lift, 4., 2.);
+        let leg = 4. + drop;
+        // Лапка от тела до ступни: где она, докуда достаёт и как длинна ступня.
+        let limb = |x, sole: f32, paw| {
+            [
+                Rect::new(x, leg, 3., sole - leg),
+                Rect::new(x, sole - 2., paw, 2.),
+            ]
+        };
+        let ([back_leg, back_paw], [front_leg, front_paw]) = match pose.stance {
+            Free if air => (limb(-4., FEET - 1., 4.), limb(1., FEET - 2., 4.)),
+            Free => (
+                limb(-3. - stride, FEET - f32::max(-stride, 0.), 4.),
+                limb(stride, FEET - f32::max(stride, 0.), 4.),
+            ),
+            Sled => {
+                let limb = |x, y| [Rect::new(x, y, 8., 3.), Rect::new(x + 6., y, 2., 3.)];
+                (limb(1., leg - 3.), limb(0., leg - 2.))
+            }
+            Board | Grab => (limb(-5., FEET, 3.), limb(2., FEET, 3.)),
+            BoardDown => (limb(-5., FEET - 1., 3.), limb(2., FEET + 1., 3.)),
+            BoardUp => (limb(-5., FEET + 1., 3.), limb(2., FEET - 1., 3.)),
+            Split => (limb(-5., FEET, 4.), limb(2., FEET - 2., 4.)),
+        };
         let crouch = if pose.crouch { 1. } else { 0. };
-        let arm = if pose.air { -1. } else { stride };
+        let swings = if air { -1. } else { stride };
+        let (arm, glove) = match pose.stance {
+            _ if pose.work => (
+                Rect::new(2., body + 2., 5., 2.),
+                Rect::new(7., body + 1., 2., 4.),
+            ),
+            Free | Sled => (
+                Rect::new(4. + swings, body + 1., 3., 4.),
+                Rect::new(4. + swings, body + 5., 3., 2.),
+            ),
+            Grab => (
+                Rect::new(-1., body + 4., 3., FEET - 6. - body),
+                Rect::new(-1., FEET - 2., 3., 2.),
+            ),
+            Board | BoardDown | BoardUp | Split => (
+                Rect::new(3., body + 3., 4., 2.),
+                Rect::new(7., body + 3., 2., 3.),
+            ),
+        };
+        let tail = up + drop;
         Self {
             head,
             body,
-            torso: Rect::new(-4., body + crouch, 8., LEG - body + 1. - crouch),
+            torso: Rect::new(-4., body + crouch, 8., leg - body + 1. - crouch),
             tail: [
-                Rect::new(-6., 1. + up, 2., 2.),
-                Rect::new(-8., -1. + up, 2., 3.),
-                Rect::new(-9., -4. + up, 2., 3.),
-                Rect::new(-8., -5. + up, 2., 1.),
+                Rect::new(-6., 1. + tail, 2., 2.),
+                Rect::new(-8., -1. + tail, 2., 3.),
+                Rect::new(-9., -4. + tail, 2., 3.),
+                Rect::new(-8., -5. + tail, 2., 1.),
             ],
-            back_leg: leg(-3. + back, back_lift),
-            back_paw: paw(-3. + back, back_lift),
-            front_leg: leg(front, front_lift),
-            front_paw: paw(front, front_lift),
-            arm: if pose.work {
-                Rect::new(2., body + 2., 5., 2.)
-            } else {
-                Rect::new(4. + arm, body + 1., 3., 4.)
-            },
-            glove: if pose.work {
-                Rect::new(7., body + 1., 2., 4.)
-            } else {
-                Rect::new(4. + arm, body + 5., 3., 2.)
-            },
-            far_arm: (!pose.work).then(|| Rect::new(-7. - arm, body + 1., 3., 6.)),
+            back_leg,
+            back_paw,
+            front_leg,
+            front_paw,
+            arm,
+            glove,
+            reaches: pose.work || !matches!(pose.stance, Free | Sled),
+            far_arm: (!pose.work).then(|| Rect::new(-7. - swings, body + 1., 3., 6.)),
         }
     }
 }
@@ -527,7 +591,7 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
             brush.fill(&[pad], PINK);
         }
     };
-    if !pose.work {
+    if !layout.reaches {
         arm(&mut brush);
     }
     brush.part(&[layout.torso], base);
@@ -659,7 +723,7 @@ pub fn draw(canvas: &mut Canvas, look: Look, pose: &Pose, mood: &Mood, outfit: &
         Wear::Goggles | Wear::Nothing => (),
     }
     brush.outfit(outfit, head);
-    if pose.work {
+    if layout.reaches {
         arm(&mut brush);
     }
 }

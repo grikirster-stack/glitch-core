@@ -96,6 +96,9 @@ impl Scene {
         if self.world.carried_grave().is_some() {
             return hint(words::CARRIED);
         }
+        if let Some(words) = self.ride_words(true) {
+            return hint(words);
+        }
         let lines = match self.pointed() {
             Some(building) => self.building_words(building),
             None => {
@@ -106,8 +109,14 @@ impl Scene {
         match lines {
             Some(lines) => Some((lines, true)),
             None => {
+                // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
+                let rides = self.world.hero.gear.is_some();
+                let climb = self.climb_words().filter(|_| !rides);
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                self.climb_words().or(tired).and_then(hint)
+                climb
+                    .or(tired)
+                    .or_else(|| self.ride_words(false))
+                    .and_then(hint)
             }
         }
     }

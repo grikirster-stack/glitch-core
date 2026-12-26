@@ -16,7 +16,8 @@ use mur_glitch_core::{
     lore::Comfort,
     math::Vec2,
     paws::{Event, Hands},
-    world::{Cabin, GameWorld, Input, Lift, Picked, Reply, Snag, Tended},
+    skis::Stand,
+    world::{Best, Cabin, GameWorld, Input, Lift, Picked, Plight, Reply, Snag, Tended},
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -24,7 +25,7 @@ use std::time::{Duration, Instant};
 const FRAMES: usize = 60;
 /// Чисел на кадр в записи ввода и в записи ответов.
 const ASKED: usize = 6;
-const TOLD: usize = 18;
+const TOLD: usize = 24;
 /// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки,
 /// срубленные, посаженные и собранные растения.
 const TAKEN: usize = 7;
@@ -47,6 +48,7 @@ pub fn check(system: &str) {
     let mut heard = sounds::Heard::default();
     let mut replies = 0;
     let (mut plights, mut lifts) = (BTreeMap::new(), BTreeMap::new());
+    let mut rides = BTreeMap::new();
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
@@ -118,6 +120,9 @@ pub fn check(system: &str) {
                     };
                     *lifts.entry(name).or_insert(0) += 1;
                 }
+                for ride in rode(&world) {
+                    *rides.entry(ride).or_insert(0) += 1;
+                }
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
@@ -176,6 +181,9 @@ pub fn check(system: &str) {
     if !lifts.is_empty() {
         println!("Что было с канаткой: {lifts:?}");
     }
+    if !rides.is_empty() {
+        println!("Что было с лыжником: {rides:?}");
+    }
     println!(
         "Звуков {}: {:?}. Вентиляции гудели {} кадров",
         heard.total(),
@@ -232,6 +240,13 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
     let cabins = world.cable.cabins.iter().map(Cabin::floor);
     let cabins = cabins.fold(Vec2::default(), |sum, floor| sum + floor);
     let things = world.drops.list.len() + world.loot.len();
+    // Проснулся дома: в игре это случается уже после хода котика.
+    let lies = hero.is_dead() || world.plight == Some(Plight::Home);
+    let stand = if lies {
+        Stand::default()
+    } else {
+        Stand::of(hero, &world.space())
+    };
     [
         hero.position.x(),
         hero.position.y(),
@@ -251,10 +266,37 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         world.cable.cabins.iter().filter(|c| c.is_moving).count() as f64,
         cabins.x(),
         cabins.y(),
+        stand.gear.map_or(0, |gear| gear.0).into(),
+        f64::from(u8::from(hero.feats.launched)),
+        stand.trick.unwrap_or(0.0),
+        stand.down.into(),
+        stand.roof,
+        stand.sink,
     ]
 }
 
+/// Что лыжник сделал за кадр, для счёта.
+fn rode(world: &GameWorld) -> Vec<&'static str> {
+    let feats = world.hero.feats;
+    let bests = world.bests.iter().map(|best| match best {
+        Best::Jump(_) => "рекорд прыжка",
+        Best::Speed(_) => "рекорд скорости",
+    });
+    let deeds = [
+        ("ехал", world.hero.gear.is_some()),
+        ("трюк", world.hero.trick().is_some()),
+        ("трамплин", feats.launched),
+        ("мягкая посадка", feats.eased.is_some()),
+        ("прыжок", matches!(feats.leapt, Some((_, false)))),
+        ("разбился", matches!(feats.leapt, Some((_, true)))),
+        ("заезд", feats.raced.is_some()),
+    ];
+    let deeds = deeds.into_iter().filter(|&(_, is_done)| is_done);
+    deeds.map(|(deed, _)| deed).chain(bests).collect()
+}
+
 /// Что игра сказала о котике, а если о канатке — ещё сотня. У натянутого каната — и его длина.
+/// Лыжнику за кадр говорят и о посадке, и о рекордах, их числа складываются.
 fn told(world: &GameWorld) -> f64 {
     let lift = |lift| match lift {
         Lift::Boarded => 1,
@@ -277,11 +319,17 @@ fn told(world: &GameWorld) -> f64 {
         Lift::Far => 16,
         Lift::Taken => 17,
     };
-    match (world.lift, world.plight) {
+    let bests = world.bests.iter().map(|best| match *best {
+        Best::Jump(tiles) => f64::from(tiles) * 100_000.0,
+        Best::Speed(speed) => f64::from(speed) * 10_000_000.0,
+    });
+    let eased = f64::from(world.hero.feats.eased.unwrap_or(0)) * 1000.0;
+    let told = match (world.lift, world.plight) {
         (Some(ride), _) => (100 + lift(ride)).into(),
         (None, Some(plight)) => (plight as u8 + 1).into(),
         (None, None) => 0.0,
-    }
+    };
+    told + eased + bests.sum::<f64>()
 }
 
 fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {

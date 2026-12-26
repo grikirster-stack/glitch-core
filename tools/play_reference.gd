@@ -38,6 +38,10 @@ var _works := false
 var _moves := 0
 ## Что игра в этом кадре сказала о самом котике: номер `Plight` ядра. 0 — ничего.
 var _told := 0
+## Сколько раз котика подбросил трамплин, и он в числах сразу после своего хода: к концу кадра под лапы
+## могла натечь вода, а санки — вернуться из мешка.
+var _launches := 0
+var _ride: Array = []
 
 
 func _run() -> void:
@@ -221,6 +225,7 @@ func _play() -> Array:
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
 	_works = false
+	_launches = 0
 	# Кадры физики здесь стоят, и право правой кнопки «нажать, как E» решилось бы раз на всю игру.
 	_hero._use_frame = Engine.get_physics_frames()
 	_ears.forget()
@@ -255,7 +260,7 @@ func _play() -> Array:
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.fatigue, _told, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress,
 					_save._item_nodes().size()])
-			frames.append_array(Array(_trace()) + _cabins())
+			frames.append_array(Array(_trace()) + _cabins() + _ride)
 			shades.append_array(_all_shades())
 		out.append({
 			"calls": calls,
@@ -287,6 +292,19 @@ func _cabins() -> Array:
 		moving += int(cab["st"])
 		at += _world.cableway.cabin_floor(cab)
 	return [_hero.riding, moving, at.x, at.y]
+
+
+## Лыжник в числах: что у него под лапами, подбросило ли его, какая доля трюка прошла, куда спускается
+## горка, уклон снежной крыши и на сколько горка ниже ступней.
+func _rides() -> Array:
+	if _hero.dead:
+		return [0, 0, 0, 0, 0, 0]
+	var launched: bool = _hero.ski_jumps != _launches
+	_launches = _hero.ski_jumps
+	var foot: Vector2 = _hero.foot_point()
+	var stands: bool = _hero.on_ground
+	return [_hero.ride_gear(), int(launched), _hero.ski_trick / _hero.SKI_FLIP_TIME if _hero.tricking() else 0.0,
+			_world.slope_down_dir(foot) if stands else 0, _hero.roof_snow_dy(), roundf(_world.slope_sink(foot)) if stands else 0.0]
 
 
 ## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, она открывает,
@@ -352,6 +370,7 @@ func _whole_frame() -> Array:
 	var built: Array = _world.machines.values()
 	_world.cableway._physics_process(FRAME)
 	_hero._physics_process(FRAME)
+	_ride = _rides()
 	for e: Node2D in before:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)

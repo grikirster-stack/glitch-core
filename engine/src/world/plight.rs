@@ -222,6 +222,11 @@ impl GameWorld {
 
     // ------------------------------------------------------------------ ГИБЕЛЬ
 
+    /// «Девять жизней» в этот день ещё не выручали.
+    pub(super) fn has_spare_life(&self) -> bool {
+        self.traits.lives && self.doze.life_day != self.clock.day
+    }
+
     /// Удар мог уже пройти: спящего он будит. Если он свалил котика, того спасают «Девять
     /// жизней», а без них он гибнет.
     pub(super) fn check_life(&mut self) {
@@ -232,7 +237,7 @@ impl GameWorld {
             return;
         }
         let day = self.clock.day;
-        if self.traits.lives && self.doze.life_day != day {
+        if self.has_spare_life() {
             self.doze.life_day = day;
             self.hero.hp = LIFE_HP.min(self.traits.max_hp);
             self.hero.invuln = LIFE_INVULN;

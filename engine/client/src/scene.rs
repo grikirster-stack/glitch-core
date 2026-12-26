@@ -8,6 +8,7 @@ mod hud;
 mod light;
 mod paint;
 mod rest;
+mod ski;
 mod street;
 #[cfg(test)]
 mod tests;
@@ -48,6 +49,7 @@ use light::{Light, Material};
 pub(crate) use paint::Gallery;
 use paint::Stones;
 use rest::Respite;
+use ski::Skis;
 use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -140,6 +142,7 @@ pub(crate) struct Scene {
     behind: Canvas,
     sights: Sights,
     climb: Climb,
+    skis: Skis,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     sparks: Sparks,
@@ -204,6 +207,7 @@ impl Scene {
             behind: Canvas::default(),
             sights,
             climb: Climb::default(),
+            skis: Skis::default(),
             crosses: Canvas::default(),
             sparks: Sparks::new(0),
             stones: Stones::default(),
@@ -610,6 +614,7 @@ impl Scene {
             self.say(&words);
         }
         self.hear_lift();
+        self.cheer();
         if let Some(Reply::Epitaph(i)) = self.world.reply {
             let epitaph = self.world.graves[i].epitaph();
             self.announce(epitaph[2..].join(" "));

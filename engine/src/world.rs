@@ -27,6 +27,7 @@ mod power;
 mod refit;
 mod registry;
 pub mod save;
+mod ski;
 mod threat;
 mod touch;
 
@@ -52,6 +53,7 @@ pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use plight::Plight;
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
+pub use ski::{Best, Records, Run};
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
 
@@ -213,6 +215,9 @@ pub struct GameWorld {
     pub cable: Cableway,
     /// Что на последнем шаге вышло с канаткой.
     pub lift: Option<Lift>,
+    /// Что помнит табло курорта и какие рекорды поставлены на последнем шаге.
+    pub records: Records,
+    pub bests: Vec<Best>,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     /// Что постройки сделали сами на последнем шаге.
@@ -362,7 +367,9 @@ impl GameWorld {
         world.title = summary.title;
         world.ores = ores;
         world.restore_land(&file);
-        world.cable = Cableway::read(file.get("cable").unwrap_or(&Variant::Nil));
+        let cable = file.get("cable").unwrap_or(&Variant::Nil);
+        world.cable = Cableway::read(cable);
+        world.records = Records::read(cable, world.clock.seconds);
         world.refit(&file);
         world.backs = restore_backs(&file);
         world.explored = layer(&mut file, "explored");
@@ -489,6 +496,8 @@ impl GameWorld {
             ledges: Ledges::of(&land),
             cable: Cableway::of(&land),
             lift: None,
+            records: Records::default(),
+            bests: Vec::new(),
             land,
             cells,
             buildings,
@@ -558,6 +567,7 @@ impl GameWorld {
         (self.denied, self.taken, self.tended) = (None, None, None);
         (self.reply, self.plight, self.lift) = (None, None, None);
         self.omens.clear();
+        self.bests.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());

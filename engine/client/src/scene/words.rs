@@ -2,6 +2,7 @@
 pub(super) mod cable;
 mod farm;
 mod kitchen;
+pub(super) mod ski;
 
 use crate::PHONE;
 use mur_glitch_core::{
@@ -197,8 +198,10 @@ pub(super) const CARRIED: &str = if PHONE {
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
-    if world.buildings[i].kind == Machine::Pylon {
-        return cable::status(world, cell);
+    match world.buildings[i].kind {
+        Machine::Pylon => return cable::status(world, cell),
+        Machine::Scoreboard => return Some(ski::status(world)),
+        _ => (),
     }
     farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
 }
