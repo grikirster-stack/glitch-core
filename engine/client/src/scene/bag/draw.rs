@@ -12,20 +12,20 @@ use mur_glitch_core::{
     world::{Notice, Side, Slot},
 };
 
-const TITLE: u32 = 0xd9edff;
+pub(super) const TITLE: u32 = 0xd9edff;
 const HEAD: u32 = 0xb3e6ff;
-const TEXT: u32 = 0xebf2ff;
-const DIM: u32 = 0x9eabc2;
+pub(super) const TEXT: u32 = 0xebf2ff;
+pub(super) const DIM: u32 = 0x9eabc2;
 const STORY: u32 = 0xf7ebc2;
-const GOOD: u32 = 0x73f28c;
+pub(super) const GOOD: u32 = 0x73f28c;
 const BAD: u32 = 0xff8073;
 const LACK: u32 = 0xff9966;
-const WARN: u32 = 0xffb859;
+pub(super) const WARN: u32 = 0xffb859;
 const CHEST: u32 = 0xffcc66;
-const HELD: u32 = 0xffe680;
-const PAPER: u32 = 0x0f121a;
-const CELL: u32 = 0x212630;
-const EDGE: u32 = 0x5a86b5;
+pub(super) const HELD: u32 = 0xffe680;
+pub(super) const PAPER: u32 = 0x0f121a;
+pub(super) const CELL: u32 = 0x212630;
+pub(super) const EDGE: u32 = 0x5a86b5;
 /// Мир за окном гаснет.
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 
@@ -38,6 +38,10 @@ impl Scene {
             canvas.veil(DUSK);
         }
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
+        if let Some(sample) = &self.sample {
+            self.draw_sample(&mut stage, sample);
+            return;
+        }
         self.draw_panel(&mut stage);
         self.draw_hand(canvas);
         if self.world.hand.is_empty() {
@@ -549,7 +553,13 @@ impl Canvas<'_> {
         }
     }
 
-    fn centred(&mut self, Area(x, y, wide, tall): Area, big: i32, words: &str, color: u32) {
+    pub(super) fn centred(
+        &mut self,
+        Area(x, y, wide, tall): Area,
+        big: i32,
+        words: &str,
+        color: u32,
+    ) {
         let left = x + (wide - text::width(words, big) + big) / 2;
         self.label(left, y + (tall - 7 * big) / 2, big, words, color);
     }

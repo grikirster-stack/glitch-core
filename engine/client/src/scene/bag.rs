@@ -2,6 +2,7 @@
 //! рисуют, и нажимают. Что из нажатия выходит — `engine/src/world/bag.rs`, как окно выглядит —
 //! в `bag/draw.rs`.
 mod draw;
+mod sample;
 
 use super::Scene;
 use crate::{
@@ -16,6 +17,8 @@ use mur_glitch_core::{
     world::{Chest, GameWorld, Notice, Slot, STEP},
     worldgen::Cell,
 };
+
+pub(super) use sample::Sample;
 
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;
@@ -224,7 +227,7 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        self.window.open
+        self.window.open || self.sample.is_some()
     }
 
     fn plan(&self) -> &'static Plan {
@@ -240,11 +243,16 @@ impl Scene {
         (self.pointer.0 - left, self.pointer.1 - top)
     }
 
-    /// Открыть рюкзак, а с клеткой — и сундук в ней. Касание, которое его открыло, на этом
-    /// кончается: иначе сундук открылся бы снова, едва его закроют.
-    pub(super) fn open_window(&mut self, chest: Option<Cell>) {
+    /// Касание, которое открыло окно, на этом кончается: иначе сундук открылся бы снова, едва
+    /// его закроют.
+    fn end_touch(&mut self) {
         self.fingers.drop_all();
         self.tapped.1 = 0;
+    }
+
+    /// Открыть рюкзак, а с клеткой — и сундук в ней.
+    pub(super) fn open_window(&mut self, chest: Option<Cell>) {
+        self.end_touch();
         self.world.open_bag(chest);
         let Window { section, first, .. } = std::mem::take(&mut self.window);
         self.window = Window {
@@ -258,6 +266,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
+        self.sample = None;
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -316,6 +325,10 @@ impl Scene {
     /// Нажали мышью или пальцем. `quick` — с Shift.
     pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) {
         self.pointer = at;
+        if self.sample.is_some() {
+            self.press_sample();
+            return;
+        }
         self.window.shown = None;
         let touch = self.device == Device::Touch;
         match self.spot() {
@@ -420,6 +433,7 @@ impl Scene {
     /// Мышь или палец едут, не отрываясь.
     pub fn slide_window(&mut self, at: (i32, i32)) {
         self.pointer = at;
+        self.slide_sample();
         let step = self.plan().step;
         if let Some((start, turned)) = &mut self.window.drag {
             let rows = (*start - at.1) / step;
@@ -430,6 +444,7 @@ impl Scene {
 
     /// Палец отпустили. Если он не листал список, это нажатие на строку.
     pub fn release_window(&mut self) {
+        self.release_sample();
         let Some((start, turned)) = self.window.drag.take() else {
             return;
         };
@@ -440,6 +455,10 @@ impl Scene {
     }
 
     pub(super) fn scroll_window(&mut self, rows: i32) {
+        if self.sample.is_some() {
+            self.scroll_sample(rows);
+            return;
+        }
         let last = self.window.listed(&self.world).len();
         let last = last.saturating_sub(self.plan().lines);
         self.window.first = self
@@ -451,6 +470,9 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
+        if self.sample.is_some() {
+            return;
+        }
         let spot = self.spot();
         self.act(|scene| match spot {
             _ if !scene.world.hand.is_empty() => scene.world.throw_hand(u32::MAX),

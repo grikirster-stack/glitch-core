@@ -252,7 +252,8 @@ fn world_from_a_friend_becomes_own() {
     let left = app.summary();
     app.receive(RELEASE, "castle.sav");
     assert_eq!(app.summary(), castle);
-    assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 4);
+    let files = fs::read_dir(dir.join("worlds")).unwrap().count();
+    assert_eq!(files, 5, "четыре мира и кошелёк");
     press(&mut app, Action::Right);
     press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);
@@ -269,6 +270,7 @@ fn world_from_a_friend_becomes_own() {
         app.render(&mut refused);
         assert!(refused != before, "игрок видит отказ");
     }
-    assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 4);
+    let files = fs::read_dir(dir.join("worlds")).unwrap().count();
+    assert_eq!(files, 5, "четыре мира и кошелёк");
     fs::remove_dir_all(dir).unwrap();
 }

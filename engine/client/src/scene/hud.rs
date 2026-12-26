@@ -230,8 +230,9 @@ impl Scene {
                 keys(vec![deed, full], ". ")
             }
             Device::Keys => {
+                let turn = words::turn(&self.world, building.cell).map(str::to_owned);
                 let take = (!building.permanent).then(|| "X - забрать".to_owned());
-                keys(vec![deed, take], ", ")
+                keys(vec![deed, turn, take], ", ")
             }
         };
         match status {

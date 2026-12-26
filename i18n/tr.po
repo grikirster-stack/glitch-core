@@ -27090,6 +27090,10 @@ msgstr "Gündüz aşağıda uyurlar. Akşam çal, cevap verirler!"
 msgid "Загляни под колокольчик"
 msgstr "Zilin altına bak"
 
+#: scripts/world/knock.gd
+msgid "Из воды тянется лапа: покажи ей цвет"
+msgstr "Sudan bir pati uzanıyor: ona rengi göster"
+
 #. житель гадает, кто стучит снизу; кто это на самом деле, говорить нельзя — это загадка всей игры
 #: scripts/world/knock.gd
 msgid "Клац! Это трубы в кузне остывают, говорю тебе как мастер. Хотя… трубы ведь не мурчат."
@@ -27111,6 +27115,10 @@ msgstr "Kim tıklıyor?"
 #: scripts/world/knock.gd
 msgid "Кто стучит? Версий собрано: %d из %d."
 msgstr "Kim tıklıyor? Toplanan tahmin: %d / %d."
+
+#: scripts/world/knock.gd
+msgid "Кто там, в озере?"
+msgstr "Gölde kim var?"
 
 #: scripts/world/knock.gd
 msgid "Луч горелки растит росток света"
@@ -27135,6 +27143,10 @@ msgstr "Seni duydu! Murgrad'da kim olduğunu sor: kediler uzun zamandır tahmin 
 #: scripts/world/knock.gd
 msgid "Ответь на стук"
 msgstr "Tıklamaya cevap ver"
+
+#: scripts/world/knock.gd
+msgid "Отнеси лепесток к озеру"
+msgstr "Taç yaprağını göle götür"
 
 #: scripts/world/knock.gd
 msgid "Поверни горелку к ростку"
@@ -27169,6 +27181,10 @@ msgid "Снизу повторили твой стук, а потом посту
 msgstr "Aşağıda ritmini tekrarladılar, sonra kendi bildikleri gibi tıkladılar. Seni duydular!"
 
 #: scripts/world/knock.gd
+msgid "Сорви лепестки"
+msgstr "Taç yapraklarını topla"
+
+#: scripts/world/knock.gd
 msgid "Спроси, кто стучит"
 msgstr "Kimin tıkladığını sor"
 
@@ -27193,6 +27209,10 @@ msgstr "Şşş! O kadar derine indim ki bıyıklarım ısındı. Tıklama daha d
 #: scripts/world/knock.gd
 msgid "Тс-с… слушай!"
 msgstr "Şşş… dinle!"
+
+#: scripts/world/knock.gd
+msgid "Цветок раскрылся: нажми E"
+msgstr "Çiçek açtı: E'ye bas"
 
 #: scripts/world/knock.gd
 msgid "Шесть котиков — шесть ответов. А кто же прав?"

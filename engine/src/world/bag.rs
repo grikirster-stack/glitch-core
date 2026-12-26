@@ -481,14 +481,23 @@ impl Building {
         chest.map_or(&mut [], |Chest { slots, .. }| slots)
     }
 
-    /// Сколько штук ещё ждёт ящик заказа (`OrderBox.room`).
-    pub(super) fn ordered(&self, item: Item) -> u32 {
+    /// Сколько штук этой вещи заказано держать в ящике. `None` — её не заказывали.
+    fn order(&self, item: Item) -> Option<u32> {
         let mut rows = self.record.list("orders").iter().filter_map(|row| {
             let row = row.as_array()?;
             Some((row.get(1)?.as_int()?, row.get(2)?.as_int()?))
         });
-        let wanted = rows.find(|&(id, _)| id == i64::from(item.0));
-        let wanted = wanted.map_or(0, |(_, count)| count as u32);
+        let row = rows.find(|&(id, _)| id == i64::from(item.0));
+        row.map(|(_, count)| count as u32)
+    }
+
+    pub(super) fn is_ordered(&self, item: Item) -> bool {
+        self.order(item).is_some()
+    }
+
+    /// Сколько штук ещё ждёт ящик заказа (`OrderBox.room`).
+    pub(super) fn ordered(&self, item: Item) -> u32 {
+        let wanted = self.order(item).unwrap_or(0);
         let slots = self.chest.iter().flat_map(|chest| &chest.slots);
         let same = slots.filter(|slot| slot.item == item);
         wanted.saturating_sub(same.map(|slot| slot.count).sum())

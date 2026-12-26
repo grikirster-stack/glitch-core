@@ -37,9 +37,6 @@ impl Scene {
                 Omen::Cracked { tell: true, .. } => {
                     "Чары треснули! Ещё один удар — и котик-ниндзя расколдован".into()
                 }
-                Omen::Freed { credit: true, .. } => {
-                    "Котик-ниндзя расколдован: «Мяу, спасибо!»".into()
-                }
                 Omen::Stuck { teach: true, .. } => {
                     "Звёздочка воткнулась рядом! Подойди — заберёшь её и бросишь снова".into()
                 }
@@ -96,11 +93,15 @@ impl Scene {
     pub(super) fn draw_ninjas(&self, sketch: &mut Canvas, frame: Rect) {
         let clan = Clan::of(self.world.land.biome);
         for ninja in self.ninjas_in(frame) {
-            let feet = ninja.position.offset(0., hero::SIZE.y() * 0.5);
-            sketch.move_to(Vec2::default());
-            shadow::draw(sketch, &self.space(), feet, ninja.on_ground, shadow::CAT);
+            let figure = ninja.figure();
+            if figure.hired.is_none() {
+                // У того, кто остаётся работать, тень своя.
+                let feet = ninja.position.offset(0., hero::SIZE.y() * 0.5);
+                sketch.move_to(Vec2::default());
+                shadow::draw(sketch, &self.space(), feet, ninja.on_ground, shadow::CAT);
+            }
             sketch.move_to(ninja.position);
-            ninja::draw(sketch, &ninja.figure(), &clan);
+            ninja::draw(sketch, &figure, &clan);
         }
         sketch.move_to(Vec2::default());
     }

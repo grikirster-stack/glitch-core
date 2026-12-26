@@ -121,7 +121,7 @@ impl Building {
 
     /// Запись для файла: прежняя, а поверх неё всё, что с тех пор изменилось. Её же прочтут
     /// [`Building::read`] и [`Building::device`].
-    pub(super) fn save(&self, placed: &Placed) -> Variant {
+    pub(super) fn save(&self, placed: &Placed, day: i64) -> Variant {
         let mut file = self.record.clone();
         file.set("dir", placed.dir);
         file.set("hp", self.hp);
@@ -133,7 +133,7 @@ impl Building {
         if let Some(chest) = &self.chest {
             chest.save(&mut file);
         }
-        self.work.save(&mut file);
+        self.work.save(&mut file, day);
         let memory = self.save_device(&placed.device, &mut file);
         let memory = Some(memory).filter(|memory| *memory != Variant::Nil);
         file.set_or_drop("beam_memory", memory);
@@ -264,7 +264,12 @@ impl Building {
                     memory.set("lit", true);
                 }
             }
+            // Счёт «пока тебя не было» идёт раньше первого перестроения лучей: приказ помнит файл.
+            Device::Order(seen) if self.kind != Kind::Pail => {
+                file.set_or_drop("light", Some(seen.last).filter(|&order| order != 0));
+            }
             Device::Eye(_)
+            | Device::Order(_)
             | Device::Wall { .. }
             | Device::Collector { .. }
             | Device::Prism
@@ -426,15 +431,16 @@ impl Building {
             | Kind::Dynamite
             | Kind::Screen
             | Kind::Clockwork
-            | Kind::Pail
             | Kind::Stall
-            | Kind::OrderBox
-            | Kind::Basket
-            | Kind::Cart
-            | Kind::Rod
-            | Kind::Bench
-            | Kind::Guard
-            | Kind::Lumber => Device::Eye(Seen::default()),
+            | Kind::OrderBox => Device::Eye(Seen::default()),
+            Kind::Basket | Kind::Bench | Kind::Cart | Kind::Lumber | Kind::Pail | Kind::Rod => {
+                let order = color(saved, "light");
+                let known = if self.kind == Kind::Pail { 0 } else { order };
+                Device::Order(Seen {
+                    last: known,
+                    now: known,
+                })
+            }
             Kind::Pharos => Device::Wall {
                 lit: color(saved, "color"),
             },

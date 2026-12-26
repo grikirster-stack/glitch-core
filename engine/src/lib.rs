@@ -67,6 +67,7 @@ pub mod sparks;
 pub mod street;
 mod tilt;
 pub mod view;
+pub mod worker;
 
 // Звук.
 pub mod sound;

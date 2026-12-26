@@ -304,10 +304,17 @@ impl Scene {
         self.draw_ninjas(&mut sketch, frame);
         self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
+        self.draw_tags(&mut sketch, frame);
         done(&sketch, Material::Plain);
         self.draw_rainbow_cat(&mut sketch, &mut shine);
         done(&sketch, Material::Lit);
         self.draw_ninja_eyes(&mut sketch, frame);
+        for shade in world.phantoms.iter().filter(|shade| shade.stolen() > 0) {
+            if near.contains(shade.position.x, shade.position.y) {
+                sketch.move_to(shade.position);
+                shades::catch(&mut sketch, shade.shade().phase);
+            }
+        }
         for &i in &built {
             if world.buildings[i].kind == Machine::CatBed {
                 let (cell, at) = place(i);
@@ -322,6 +329,7 @@ impl Scene {
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view = [(left, top), (right, bottom)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut shine, &world.beams, solid, view, ZOOM);
+        self.draw_zones(&mut sketch);
         done(&sketch, Material::Glowing);
         self.draw_speech(&mut sketch, frame);
         done(&sketch, Material::Lit);

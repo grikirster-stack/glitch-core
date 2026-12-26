@@ -3,6 +3,7 @@
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
 use mur_glitch_core::{
+    body::cell_of,
     canvas::Draw,
     catalog::{Item, Machine, Tile},
     godot::ConfigFile,

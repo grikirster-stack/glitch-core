@@ -3,6 +3,8 @@
 
 use crate::{
     art::pal,
+    body::cell_of,
+    canvas::Rect,
     catalog::Rgba,
     pixels::Image,
     terrain::{tile, HEIGHT as H, WIDTH as W},
@@ -152,6 +154,21 @@ pub fn vents(world: &GameWorld) -> impl Iterator<Item = (Cell, bool)> + '_ {
         .copied()
         .filter(|&cell| visible(world, cell))
         .map(|cell| (cell, world.grates.iter().any(|&(at, _)| at == cell)))
+}
+
+/// Активное ядро видно и в тумане. HUD привязывает метку к углу клетки
+/// без округления и сохраняет её размер на уменьшенной карте.
+pub fn core_marker(world: &GameWorld, (width, height): (i32, i32)) -> Option<Rect> {
+    let cell = world.rainbow.cell?;
+    let x = f64::from(cell.x) * (f64::from(width) / W as f64);
+    let y = f64::from(cell.y) * (f64::from(height) / H as f64);
+    Some(Rect::new(x as f32 - 3., y as f32 - 3., 6., 6.))
+}
+
+/// Угол клетки игрока в пикселях карты. HUD округляет его до рисования рамки.
+pub fn player_marker(world: &GameWorld, (width, height): (i32, i32)) -> (i32, i32) {
+    let (x, y) = cell_of(world.hero.position);
+    (x * width / W as i32, y * height / H as i32)
 }
 
 /// Мурград выдаёт только разведанная улица. Здесь важны сами клетки мира.

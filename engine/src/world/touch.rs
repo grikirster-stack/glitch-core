@@ -43,6 +43,9 @@ pub enum Deed {
     Use,
     /// Открыть сундук, лечь спать. Такую постройку E не разбирает.
     Open,
+    /// Погладить работника и узнать, чем он занят, положить рыбок в копилку. Такую постройку E
+    /// тоже не разбирает: работник не съедет случайно.
+    Visit,
     /// Забрать волокно с грядки, панели с пресса.
     Collect,
     /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк, припас в печку.
@@ -267,6 +270,7 @@ impl GameWorld {
                 Deed::Open
             }
             (kind, _) if is_waiting(kind) => Deed::Open,
+            (_, Work::Place(_) | Work::Pail(_)) => Deed::Visit,
             (Kind::RainbowCore, _) => return (away < rainbow::REACH).then_some(Deed::Launch),
             (_, Work::SporeBed(bed)) if bed.tray > 0 => Deed::Collect,
             (_, Work::Press(press)) if press.panels > 0 && away < REACH => Deed::Collect,
@@ -326,8 +330,7 @@ impl GameWorld {
         if self.hero.ride.is_some() {
             return None;
         }
-        let (x, y) = cell_of(at);
-        let cell = Cell { x, y };
+        let cell = self.aim_cell(at);
         let building = self.building_at(cell);
         let turns = building.is_some_and(|i| self.buildings[i].turns());
         let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
@@ -352,7 +355,13 @@ impl GameWorld {
         let acts = |deed: &Deed| {
             matches!(
                 deed,
-                Deed::Door | Deed::Open | Deed::Collect | Deed::Load | Deed::Use | Deed::Launch
+                Deed::Door
+                    | Deed::Open
+                    | Deed::Visit
+                    | Deed::Collect
+                    | Deed::Load
+                    | Deed::Use
+                    | Deed::Launch
             )
         };
         let target = self.target(cell);
@@ -455,6 +464,10 @@ impl GameWorld {
             (Deed::Collect, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| self.collect(i)).flatten();
+            }
+            (Deed::Visit, Some(i)) => {
+                key.used = true;
+                return fresh.then(|| self.visit(i)).flatten();
             }
             (Deed::Open, Some(i)) => {
                 key.used = true;
@@ -628,24 +641,32 @@ impl GameWorld {
     }
 
     fn add_coal(&mut self, i: usize) -> Reply {
-        let held = self.bag.selected_stack();
-        let building = &mut self.buildings[i];
-        let (cell, lit) = (building.cell, !building.broken);
-        let Work::Ember(ember) = &mut building.work else {
-            return Reply::Foreign(cell);
-        };
-        let room = (EMBER_FUEL_MAX - ember.coal).max(0);
-        let taken = held.count.min(room as u32);
+        let cell = self.buildings[i].cell;
+        let taken = self.feed_ember(i, self.bag.selected_stack().count);
         if taken == 0 {
             return Reply::Full(cell);
         }
-        ember.coal += taken as i32;
-        self.beams.tune(i, |device| match device {
-            Device::Ember { on, .. } => core::mem::replace(on, lit) != lit,
-            _ => false,
-        });
         self.spend(taken);
         Reply::Loaded(cell)
+    }
+
+    /// Подбросить в огонёк уголь. Возвращает, сколько влезло.
+    pub(super) fn feed_ember(&mut self, i: usize, count: u32) -> u32 {
+        let building = &mut self.buildings[i];
+        let lit = !building.broken;
+        let Work::Ember(ember) = &mut building.work else {
+            return 0;
+        };
+        let room = (EMBER_FUEL_MAX - ember.coal).max(0);
+        let taken = count.min(room as u32);
+        if taken > 0 {
+            ember.coal += taken as i32;
+            self.beams.tune(i, |device| match device {
+                Device::Ember { on, .. } => core::mem::replace(on, lit) != lit,
+                _ => false,
+            });
+        }
+        taken
     }
 
     /// Вставить линзу, а без неё погасить или зажечь прожектор.

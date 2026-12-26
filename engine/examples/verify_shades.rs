@@ -27,7 +27,7 @@ fn main() {
     for _ in 0..count {
         let biome = Biome::ALL[usize::from(recording.u8())];
         let kind = Shadow::ALL[usize::from(recording.u8())];
-        let [chases, right, stunned, frozen, grounded, hero_right, air] =
+        let [chases, right, stunned, frozen, grounded, steals, hero_right, air] =
             std::array::from_fn(|_| recording.u8() == 1);
         let side = |right| if right { 1 } else { -1 };
         let look = Look(recording.u16());
@@ -62,6 +62,11 @@ fn main() {
         canvas.move_to(Vec2::default());
         shades::draw(&mut canvas, &shade, biome, (look, &pose));
         commands += recording.check(&canvas, (shade, biome, look, pose));
+        if steals {
+            canvas.clear();
+            shades::catch(&mut canvas, phase);
+            commands += recording.check(&canvas, ("рыбка в лапах", phase));
+        }
     }
     recording.finish();
     println!("Godot и Rust совпали. Теней {count}, команд рисования {commands}");
