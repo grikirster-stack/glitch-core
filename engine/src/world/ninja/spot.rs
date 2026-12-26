@@ -96,6 +96,7 @@ impl Ninja {
                     let good = |spot: &Vec2| {
                         world.is_street(*spot, self.roofs)
                             && free(spot)
+                            && !world.is_at_rocket(*spot)
                             && world.star_aim(*spot, hero).is_some()
                     };
                     if let Some(spot) = spot.filter(good) {

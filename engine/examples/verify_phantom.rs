@@ -16,7 +16,8 @@ use mur_glitch_core::{
     legacy_save::LegacySave,
     math::Vec2,
     paws::Hands,
-    world::{GameWorld, Input, Omen},
+    world::{GameWorld, Input, Omen, Rocket},
+    worldgen::Cell,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -28,11 +29,14 @@ const TOLD: usize = 13;
 const ROLLED: usize = 2;
 
 fn main() {
-    check("phantom");
+    check("phantom", |_, _| Vec::new());
 }
 
+/// Что ещё сверить после кадра. Второе — счёт событий всех ночей.
+pub type Extra = fn(&mut GameWorld, &mut BTreeMap<String, u32>) -> Vec<Variant>;
+
 /// Повторить выгрузку `<system>_reference.gd`.
-pub fn check(system: &str) {
+pub fn check(system: &str, extra: Extra) {
     let default = format!("{}/target/{system}.bin", env!("CARGO_MANIFEST_DIR"));
     let path = std::env::args().nth(1).unwrap_or(default);
     let file = std::fs::read(&path)
@@ -67,6 +71,7 @@ pub fn check(system: &str) {
             let mut shades = floats(expected, "shades");
             let mut ninjas = numbers(expected, "ninjas");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
+            let extras = expected.list("extras");
             for frame in 0..FRAMES {
                 let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
                 let start = Instant::now();
@@ -86,6 +91,7 @@ pub fn check(system: &str) {
                 let is_fresh = |drop: &&mut Drop| drop.age == 0.0 && drop.pin.is_none();
                 let fresh = world.drops.list.iter_mut().filter(is_fresh);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
+                let more = extra(&mut world, &mut omens);
                 let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let same = same(
                     &when,
@@ -98,7 +104,8 @@ pub fn check(system: &str) {
                     &chances[frame * ROLLED..][..ROLLED],
                     &rolls(&world),
                 ) & meet(&when, &world, &mut shades)
-                    & meet_ninjas(&when, &world, &mut ninjas);
+                    & meet_ninjas(&when, &world, &mut ninjas)
+                    & same(&when, "ещё", extras[frame].as_array().unwrap(), &more);
                 let noise = heard.listen(&world.ear, expected, frame);
                 failures += usize::from(!same || noise.is_some());
                 if let Some(noise) = noise {
@@ -171,6 +178,15 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         "tile" => world.set_tile(int(1) as i32, int(2) as i32, int(3) as u8),
         "squad" => world.send_squad(int(1)),
         "clock" => world.clock.time = float(1),
+        "arcs" => world.rainbow.arcs = int(1) as u8,
+        "fuel" => rocket(world).fuel = float(1),
+        "shield" => rocket(world).hp = float(1),
+        "rocket" => {
+            let Variant::Vector2i([x, y]) = order[1] else {
+                panic!("новое место котолёта {:?}", order[1]);
+            };
+            rocket(world).cell = Cell { x, y };
+        }
         "move" => {
             let Variant::Vector2([x, y]) = order[1] else {
                 panic!("новое место котика {:?}", order[1]);
@@ -187,6 +203,10 @@ fn obey(world: &mut GameWorld, order: &[Variant]) {
         }
         name => panic!("что такое {name}"),
     }
+}
+
+fn rocket(world: &mut GameWorld) -> &mut Rocket {
+    world.voyage.rocket.as_mut().expect("котолёт на месте")
 }
 
 fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {

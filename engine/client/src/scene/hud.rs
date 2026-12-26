@@ -283,7 +283,7 @@ impl Scene {
             .any(|&[x, y, wide, tall]| (x..x + wide).contains(&u) && (y..y + tall).contains(&v))
     }
 
-    fn map_area(&self) -> [i32; 4] {
+    pub(super) fn map_area(&self) -> [i32; 4] {
         super::minimap::area(self.shape, self.by_touch())
     }
 
@@ -371,6 +371,7 @@ impl Scene {
         self.draw_life(canvas);
         self.draw_day(canvas);
         self.draw_countdown(canvas);
+        self.draw_siege(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);

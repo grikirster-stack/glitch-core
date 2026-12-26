@@ -58,7 +58,7 @@ use mur_glitch_core::{
     view::View,
     world::{
         Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Reply, Tap, Target,
-        STEP,
+        Watch, STEP,
     },
     worldgen::Cell,
 };
@@ -174,8 +174,9 @@ pub(crate) struct Scene {
     /// То, что видно и ночью, и сквозь туман: след радужного кота и кресты на обрывах лучей.
     shine: Canvas,
     sparks: Sparks,
-    /// Пар вокруг котолёта.
+    /// Пар вокруг котолёта и строка о нём, пока он заправляется.
     steam: Steam,
+    watch: Option<Watch>,
     /// Запечённые камни могилок.
     stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -258,6 +259,7 @@ impl Scene {
             shine: Canvas::default(),
             sparks: Sparks::new(0),
             steam: Steam::new(0),
+            watch: None,
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
