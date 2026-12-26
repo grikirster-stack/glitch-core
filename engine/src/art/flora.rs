@@ -62,6 +62,14 @@ pub(super) fn tile(tile: u8, texture: i32, mask: u8) -> Picture {
     }
 }
 
+/// Стебель в просвете шляпки, ниже её плиты.
+pub(super) fn stem_below_cap(texture: i32) -> Picture {
+    let mut t = Picture::new();
+    stem(&mut t, texture);
+    t.rect(0, 0, SIZE, CAP, Rgba::hex(0));
+    t
+}
+
 fn stem(t: &mut Picture, texture: i32) {
     let color = pal::FL3;
     let columns = [

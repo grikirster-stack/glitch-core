@@ -1,8 +1,7 @@
 //! Растения и лианы на экране: деревья, пальма, куст и мелочь на земле
 //! (scripts/entities/plant.gd, scripts/entities/liana_layer.gd).
 //!
-//! Рисуем взрослые растения. Ростки, ДНК посадившего, падающие лепестки, белка
-//! и плавающая коровка пока остаются в Godot.
+//! ДНК посадившего, падающие лепестки и белка пока остаются в Godot.
 
 mod palm;
 mod tree;
@@ -13,11 +12,12 @@ use crate::{
     catalog::Rgba,
     cells::Cells,
     math::{round, sin, Vec2},
-    pixels::Image,
+    pixels::{edge, Grid, Image},
     terrain::{
         tile::{FOLIAGE, LEAVES},
         Biome,
     },
+    world::Stage,
     worldgen::{Liana, PlantKind},
 };
 use alloc::{rc::Rc, vec::Vec};
@@ -26,6 +26,8 @@ pub use tree::Tree;
 
 const OUTLINE: Rgba = Rgba::opaque(0x2A1E24);
 const SHADOW: Rgba = Rgba::rgb(0., 0., 0.).alpha(0.22);
+/// Рядов в картинке дерева до ковра лепестков.
+const BARE: i32 = tree::ROOT.1 - tree::CARPET + 1;
 
 /// Дерево картинками: ствол стоит, крона качается отдельно. Корень — в (52, 112).
 struct Wood {
@@ -50,12 +52,15 @@ pub struct Plant {
     /// Номер в мире. От него зависит вид: пышная сакура или на ветру, какая ель, какой гриб.
     pub number: usize,
     pub biome: Biome,
+    pub stage: Stage,
     /// Сколько плодов висит.
     pub fruit: usize,
     /// Земля без обрыва слева и справа от корня. Дальше тень и опавшие лепестки не ложатся.
     pub ground: (f64, f64),
     /// Сдвиг кроны, когда дерево трясут, целыми точками.
     pub sway: f64,
+    /// Коровка плавает.
+    pub floats: bool,
     pub time: f64,
 }
 
@@ -103,30 +108,57 @@ impl Flora {
 
     pub fn draw(&self, canvas: &mut Canvas, plant: &Plant) {
         use PlantKind::*;
+        match plant.stage {
+            Stage::Sprout(growth) if plant.kind == Wheat => {
+                return young_wheat(canvas, plant, growth);
+            }
+            Stage::Sprout(growth) => return sprout(canvas, plant, growth),
+            Stage::Young(size) => return self.draw_young(canvas, plant, size),
+            Stage::Grown => (),
+        }
         match plant.kind {
             Palm => self.palm.draw(canvas, plant),
             Bush => self.draw_bush(canvas, plant),
             Wheat => wheat(canvas, plant),
             Nest => nest(canvas, plant),
-            Cow => cow(canvas, plant),
+            Cow if plant.floats => floating_cow(canvas, plant),
+            Cow => {
+                shadow(canvas, plant, 34.);
+                cow(canvas, plant, 0.);
+            }
             Boletus => boletus(canvas, plant.fruit),
             Sakura | Apple | Spruce | Mushroom | Rubber => self.draw_tree(canvas, plant),
+        }
+    }
+
+    /// Картинки взрослого дерева, уменьшенные в `size` раз. Плодов и опавших лепестков ещё нет.
+    fn draw_young(&self, canvas: &mut Canvas, plant: &Plant, size: f64) {
+        shadow(canvas, plant, width(plant.kind) * 14. * size);
+        let (corner, trunk, crown, bare) = if plant.kind == PlantKind::Palm {
+            let (corner, trunk, crown) = self.palm.parts();
+            (corner, trunk, crown, trunk.height)
+        } else {
+            let wood = &self.trees[Tree::of(plant) as usize];
+            let corner = Vec2::new((-tree::ROOT.0).into(), (-tree::ROOT.1).into());
+            (corner, &wood.trunk, &wood.crown, BARE)
+        };
+        let corner = corner * size;
+        for (image, height) in [(trunk, bare), (crown, crown.height)] {
+            let from = Rect::new(0., 0., image.width as f32, height as f32);
+            let by = size as f32;
+            let to = Rect::new(corner.x, corner.y, from.w * by, from.h * by);
+            canvas.region(image, to, from, Rgba::WHITE);
         }
     }
 
     fn draw_tree(&self, canvas: &mut Canvas, plant: &Plant) {
         let tree = Tree::of(plant);
         let wood = &self.trees[tree as usize];
-        let width = match plant.kind {
-            PlantKind::Sakura => 5.,
-            PlantKind::Mushroom => 6.,
-            _ => 4.,
-        };
-        shadow(canvas, plant, width * 14.);
+        shadow(canvas, plant, width(plant.kind) * 14.);
         // Ковёр лепестков у корней виден только над землёй, ствол — всегда.
         let corner = Vec2::new((-tree::ROOT.0).into(), (-tree::ROOT.1).into());
         let (w, h) = (wood.trunk.width as f32, wood.trunk.height as f32);
-        let band = (tree::ROOT.1 - tree::CARPET + 1) as f32;
+        let band = BARE as f32;
         let part = |x: f32, y: f32, w: f32, h: f32| {
             (
                 Rect::new(corner.x + x, corner.y + y, w, h),
@@ -301,22 +333,87 @@ impl Brush<'_> {
     }
 }
 
-/// Две полоски под растением, обрезанные по земле.
+/// Ширина кроны в клетках, от неё — тень.
+fn width(kind: PlantKind) -> f64 {
+    match kind {
+        PlantKind::Sakura | PlantKind::Palm => 5.,
+        PlantKind::Mushroom => 6.,
+        _ => 4.,
+    }
+}
+
+/// Две полоски под растением.
 fn shadow(canvas: &mut Canvas, plant: &Plant, width: f64) {
-    let mut strip = |from: f64, width: f64, y: f32, height: f32| {
-        let (from, width) = (
-            f64::from(round(from)) as f32,
-            f64::from(round(width)) as f32,
-        );
-        let left = f64::from(from).max(plant.ground.0);
-        let right = f64::from(from + width).min(plant.ground.1);
-        if right - left >= 1. {
-            let rect = Rect::new(left as f32, y, (right - left) as f32, height);
-            canvas.rect(rect, SHADOW);
-        }
+    strip(canvas, plant, -width * 0.5, width, (-1., 2.));
+    strip(canvas, plant, -width * 0.35, width * 0.7, (1., 1.));
+}
+
+/// Полоска тени, обрезанная по земле. `rows` — верх и высота.
+fn strip(canvas: &mut Canvas, plant: &Plant, from: f64, width: f64, rows: (f32, f32)) {
+    let (from, width) = (
+        f64::from(round(from)) as f32,
+        f64::from(round(width)) as f32,
+    );
+    let left = f64::from(from).max(plant.ground.0);
+    let right = f64::from(from + width).min(plant.ground.1);
+    if right - left >= 1. {
+        let rect = Rect::new(left as f32, rows.0, (right - left) as f32, rows.1);
+        canvas.rect(rect, SHADOW);
+    }
+}
+
+/// Росток: стебель, пары листиков и макушка.
+fn sprout(canvas: &mut Canvas, plant: &Plant, growth: f64) {
+    use PlantKind::*;
+    let leaf = match plant.kind {
+        Sakura => 0xFFAACC,
+        Apple => 0x8CC86A,
+        Palm => 0x7CC08A,
+        Spruce => 0x2F8058,
+        Mushroom => 0xC6A8F0,
+        Rubber => 0x45A87A,
+        Bush | Wheat | Nest | Cow | Boletus => 0xA8D86A,
     };
-    strip(-width * 0.5, width, -1., 2.);
-    strip(-width * 0.35, width * 0.7, 1., 1.);
+    let leaf = Rgba::opaque(leaf);
+    let stem = Rgba::opaque(if plant.kind == Palm {
+        0xC8A06A
+    } else {
+        0x7B4D33
+    });
+    strip(canvas, plant, -6., 12., (-1., 2.));
+    let mut rect = |x: f64, y: f64, w: f32, h: f64, color| {
+        Grid::rect(canvas, Rect::new(x as f32, y as f32, w, h as f32), color);
+    };
+    let tall = f64::from(round(6. + 22. * growth));
+    rect(-1., -tall, 3., tall, edge(stem));
+    rect(0., -tall, 1., tall, stem);
+    for pair in 0..=(growth * 3.) as i32 {
+        let y = -tall + 2. + f64::from(pair) * 6.;
+        rect(-5., y, 4., 3., edge(leaf));
+        rect(-4., y + 1., 3., 1., leaf);
+        rect(2., y - 1., 4., 3., edge(leaf));
+        rect(2., y, 3., 1., leaf);
+    }
+    rect(-2., -tall - 3., 5., 3., leaf);
+}
+
+/// Молодые колоски: три зелёных стебелька в траве.
+fn young_wheat(canvas: &mut Canvas, plant: &Plant, growth: f64) {
+    const GREEN: Rgba = Rgba::opaque(0x7FB04A);
+    shadow(canvas, plant, 20.);
+    let mut brush = Brush(canvas, Vec2::default());
+    for x in [-10., 9.] {
+        brush.rect(x, -3., 1., 3., Rgba::opaque(0x7E7A34));
+    }
+    for (k, tall) in [9., 12., 8.].into_iter().enumerate() {
+        let x = -7. + k as f64 * 7.;
+        let height = f64::from(round(3. + tall * growth));
+        brush.rect(x, -height, 1., height, GREEN);
+        brush.rect(x + 1., -height + 1., 1., 1., GREEN);
+        if growth > 0.5 {
+            brush.rect(x - 1., -height + 3., 1., 1., GREEN);
+        }
+    }
 }
 
 /// Две вишенки на общем хвостике.
@@ -459,19 +556,39 @@ fn nest(canvas: &mut Canvas, plant: &Plant) {
     brush.rects(DARK, &twigs);
 }
 
+/// Коровка на воде: качается на волне, лапы и живот под водой, вокруг рябь.
+fn floating_cow(canvas: &mut Canvas, plant: &Plant) {
+    const DEPTH: f64 = 7.;
+    const VEIL: Rgba = Rgba::rgb(0.42, 0.57, 0.56).alpha(0.62);
+    const EDGE: Rgba = Rgba::rgb(0.75, 0.85, 0.79).alpha(0.75);
+    let phase = plant.number as f64;
+    let bob = f64::from(round(sin(plant.time * 1.7 + phase)));
+    cow(canvas, plant, bob);
+    let mut brush = Brush(canvas, Vec2::default());
+    brush.rect(-13., -DEPTH + 1., 22., DEPTH - 1. + bob, VEIL);
+    brush.rect(9., -2. + bob, 2., 2., VEIL);
+    brush.rect(-13., -DEPTH, 22., 1., EDGE);
+    let wave = 0.5 + 0.5 * sin(plant.time * 2.3 + phase);
+    let foam = Rgba::rgb(0.86, 0.95, 1.).alpha(0.45 + 0.35 * wave);
+    let faint = foam.alpha(f64::from(foam.a) * 0.6);
+    for (side, x) in [(-1., -19.), (1., 15.)] {
+        brush.rect(x + side * wave * 2., -DEPTH, 4., 1., foam);
+        brush.rect(x + side * (6. + wave * 3.), -DEPTH + 1., 3., 1., faint);
+    }
+}
+
 /// Коровка-котик лежит в траве, жуёт, машет хвостом и моргает. Над спиной капелька
-/// молока: пора доить.
-fn cow(canvas: &mut Canvas, plant: &Plant) {
+/// молока: пора доить. `bob` — на сколько точек её опустила волна.
+fn cow(canvas: &mut Canvas, plant: &Plant, bob: f64) {
     const WHITE: Rgba = Rgba::opaque(0xF6F3EA);
     const SPOT: Rgba = Rgba::opaque(0x2E2A30);
     const PINK: Rgba = Rgba::opaque(0xF2A6B4);
     const HORN: Rgba = Rgba::opaque(0xE8D6A0);
-    shadow(canvas, plant, 34.);
     let time = plant.time;
     let chew = if (time * 3.) % 1. < 0.5 { 1. } else { 0. };
     let wag = f64::from(round(sin(time * 2.4) * 2.));
     let blink = (time + plant.number as f64 * 0.7) % 4. < 0.15;
-    let mut brush = Brush(canvas, Vec2::default());
+    let mut brush = Brush(canvas, Vec2::new(0., bob));
     brush.rect(-17., -10. + wag, 5., 3., OUTLINE);
     brush.rect(-16., -9. + wag, 3., 1., WHITE);
     brush.rect(-18., -12. + wag * 1.5, 3., 4., OUTLINE);
@@ -500,8 +617,8 @@ fn cow(canvas: &mut Canvas, plant: &Plant) {
     brush.rect(10., -9. + chew, 3., 3., OUTLINE);
     brush.rect(11., -8. + chew, 1., 1., Rgba::opaque(0xF2C440));
     if plant.fruit > 0 {
-        let bob = f64::from(round(sin(time * 3.) * 1.5));
-        brush.1 = Vec2::new(-2., -20. + bob);
+        let drop = f64::from(round(sin(time * 3.) * 1.5));
+        brush.1 = Vec2::new(-2., -20. + drop).offset(0., bob);
         brush.rect(-2., -1., 5., 6., OUTLINE);
         brush.rects(WHITE, &[(-1., 1., 3., 3.), (0., 0., 1., 1.)]);
         brush.rect(-1., 1., 1., 1., Rgba::WHITE);

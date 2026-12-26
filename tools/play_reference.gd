@@ -1,8 +1,8 @@
 extends "res://tools/load_reference.gd"
 ## Эталон ADR-037: игрок в живом мире. В каждом крае инструмент строит в небе запертую комнату —
 ## холмы, руда, пруд, двери, схемы на лучах, — ставит туда котика, пишет файл и открывает его.
-## Дальше котик кадр за кадром бегает, копает, строит, крутит и забирает постройки, черпает воду
-## и подбирает вещи, а мир живёт.
+## Дальше котик кадр за кадром бегает, копает, строит, крутит и забирает постройки, рубит, трясёт
+## и сажает растения, черпает воду и подбирает вещи, а мир живёт.
 ## В engine/target/play.bin — файлы, ввод и что вышло после каждого кадра. То же самое повторяет
 ## engine/examples/verify_play.rs.
 ##
@@ -20,6 +20,7 @@ const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.
 const TOUCHABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter", "Delay",
 	"Dispenser", "Ember", "Latch", "Launcher", "Lever", "Mirror", "Mixer", "Pharos", "Piano", "Plate", "Prism", "Sensor",
 	"Shutter", "SignalLamp"]
+const GROVE: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm", "spruce", "mushroom", "nest", "cow", "boletus"]
 
 var _held := {}
 var _buttons := {}
@@ -36,15 +37,15 @@ func _run() -> void:
 	for i in biomes.size():
 		_rng.seed = 7000 + i
 		seed(7000 + i)   # этим случаем игра подбрасывает выпавшие вещи
-		var file := _build_room(SEEDS[i % SEEDS.size()], biomes[i])
+		var file := _build_room(SEEDS[i % SEEDS.size()], biomes[i], i % 2 == 1)
 		if not _open(file):
 			return
-		rooms.append({
-			"file": file,
-			"skills": Skills.pack(_hero.skills),
-			"seconds": _play(),
-			"lived": var_to_bytes(_save.gather()),
-		})
+		var room := _dress(i)
+		room["file"] = file
+		room["skills"] = Skills.pack(_hero.skills)
+		room["seconds"] = _play()
+		room["lived"] = var_to_bytes(_save.gather())
+		rooms.append(room)
 	print("Игрок в живом мире — %d комнат по %d кадров, кадр %d мкс" % [rooms.size(), PLAY_SECONDS * 60,
 			_spent / (rooms.size() * PLAY_SECONDS * 60)])
 	_finish(PLAY_OUTPUT, {"rooms": rooms})
@@ -52,21 +53,20 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ КОМНАТА
 
-func _build_room(seed_value: int, biome: String) -> PackedByteArray:
+## garden — построек мало, а растений и семечек много.
+func _build_room(seed_value: int, biome: String, garden: bool) -> PackedByteArray:
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
 	_game.time_of_day = _rng.randf()
 	_game.day_number = 1
-	_game.game_time = _rng.randf_range(0.0, 9000.0)
-	# Рубить деревья и собирать плоды ядро ещё не умеет.
-	for p in _world.plants:
-		p.alive = false
+	_game.game_time = _rng.randf_range(300.0, 9000.0)
 	var room := Rect2i(_free_sky(), ROOM)
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
 			_world.set_tile(x, y, IDs.T.AIR if room.grow(-1).has_point(Vector2i(x, y)) else IDs.T.BEDROCK)
-	_furnish(room.grow(-1))
+	_furnish(room.grow(-1), 6 if garden else 40)
+	_plant_room(room.grow(-1), 1 if garden else 4)
 	for i in 14:
 		var stack := ItemStack.new(POCKETS[_rng.randi_range(0, POCKETS.size() - 1)], _rng.randi_range(1, 30))
 		var e: Node2D = _items.drop(stack.id, stack.count, _world.cell_to_world(_inside(room)))
@@ -82,8 +82,31 @@ func _build_room(seed_value: int, biome: String) -> PackedByteArray:
 		if _rng.randi_range(0, 2) == 0:
 			id = _machines.machine_item_id(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)])
 		_hero.inv.slots[i] = ItemStack.new(id, _rng.randi_range(1, 60)) if _rng.randi_range(0, 3) > 0 else ItemStack.new()
+		if _rng.randi_range(0, 2) < (2 if garden else 1):
+			id = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
+			var dna: int = load("res://scripts/entities/plant.gd").seed_memory(id, _dna()) if _rng.randi_range(0, 1) == 0 else 0
+			_hero.inv.slots[i] = ItemStack.new(id, _rng.randi_range(1, 30), dna)
 	_hero.inv.slots[_hero.inv.hotbar_size] = ItemStack.new(IDs.I.CLAW_PICK_CRYSTAL, 1)
 	return _save.encode(_save.gather())
+
+
+## Растения комнаты — взрослые, юные, ростки — и немного травы, чтобы было куда сажать.
+func _plant_room(room: Rect2i, gap: int) -> void:
+	for x in range(room.position.x, room.end.x):
+		var y := room.position.y + 1
+		while y < room.end.y - 1 and not _world.is_solid_cell(Vector2i(x, y)):
+			y += 1
+		if _world.get_tile(x, y - 1) != IDs.T.AIR or _world.machines.has(Vector2i(x, y - 1)):
+			continue
+		if _rng.randi_range(0, 2) > 0:
+			_world.set_tile(x, y, [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS, IDs.T.SAND][_rng.randi_range(0, 3)])
+		if _rng.randi_range(0, gap) == 0:
+			var kind := GROVE[_rng.randi_range(0, GROVE.size() - 1)]
+			var born: float = -2.0 if _rng.randi_range(0, 1) == 0 else _game.game_time - _rng.randf_range(0.0, 260.0)
+			_world.add_planted(kind, x, y, born, _dna() if _rng.randi_range(0, 1) == 0 else 0, NICKS[_rng.randi_range(0, 2)])
+	_game._ensure_flora()
+	for i in _game.flora.size():
+		_game.flora[i] = _rng.randi_range(0, _game.flora[i])
 
 
 ## Место под комнату, где генератор ничего не построил и не подвесил.
@@ -111,7 +134,7 @@ func _inside(room: Rect2i) -> Vector2i:
 
 
 ## Холмы с рудой, пруд с водой, лужа лавы, полки и двери в воздухе, постройки света.
-func _furnish(room: Rect2i) -> void:
+func _furnish(room: Rect2i, circuit: int) -> void:
 	var top := room.end.y - 6
 	for x in range(room.position.x, room.end.x):
 		if _rng.randi_range(0, 2) == 0:
@@ -126,7 +149,7 @@ func _furnish(room: Rect2i) -> void:
 	for i in 60:
 		var c := _inside(room)
 		_world.set_tile(c.x, c.y, [IDs.T.GLASS, IDs.T.LOG, IDs.T.LIGHT_DOOR, IDs.T.LIGHT_DOOR, IDs.T.DOOR_OPEN][_rng.randi_range(0, 4)])
-	for i in 40:
+	for i in circuit:
 		_build(CIRCUIT[_rng.randi_range(0, CIRCUIT.size() - 1)], _inside(room))
 	# Плитки — там, где котик ходит.
 	for i in 8:
@@ -169,7 +192,7 @@ func _play() -> Array:
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp])
 			var start := Time.get_ticks_usec()
 			for e: Node2D in _whole_frame():
-				tosses.append_array([e.vel.x, e.vel.y])
+				tosses.append_array([e.vel.x, e.vel.y, e.count])
 			_spent += Time.get_ticks_usec() - start
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress, _save._item_nodes().size()])
@@ -181,10 +204,12 @@ func _play() -> Array:
 			"tiles": _world.tiles.duplicate(),
 			"fluid": _world.fluid.duplicate(),
 			"backs": _world.sheath.duplicate(),
+			"explored": _world.explored.duplicate(),
 			"buildings": "\n".join(_world.machines.values().map(_building)),
 			"rays": _rays(),
 			"loot": _things(),
 			"hero": _hero_line(),
+			"plants": _all_plants(),
 		})
 	return out
 
@@ -205,6 +230,23 @@ func _whole_frame() -> Array:
 	return fresh
 
 
+## Рубить растение рядом, иногда уводя с него курсор, или посадить семечко из лапы.
+func _aim_garden(dig: bool) -> void:
+	if dig:
+		var grove: Array = _world.plants.filter(func(p: Node2D) -> bool:
+			return p.alive and p.global_position.distance_to(_hero.global_position) < 90.0)
+		if not grove.is_empty():
+			_aim = grove[_rng.randi_range(0, grove.size() - 1)].global_position + Vector2(_rng.randf_range(-12.0, 12.0), -8.0)
+			_drag *= 0.3
+			_aim_left = 110
+		return
+	var kind: String = _world.seed_kind(_hero.inv.selected_stack().id)
+	for attempt in 60 if kind != "" else 0:
+		_aim = _hero.global_position + Vector2(_rng.randf_range(-5.0, 5.0), _rng.randf_range(-5.0, 5.0)) * 16.0
+		if _world.seed_denial(kind, _world.world_to_cell(_aim)) == "":
+			break
+
+
 ## Живой игрок: то идёт, то стоит и работает — держит кнопку, ведёт курсор, меняет вещь в лапе.
 func _decide() -> void:
 	if _rng.randi_range(0, 180 if _works else 50) == 0:
@@ -218,8 +260,8 @@ func _decide() -> void:
 		_hero.inv.selected = _rng.randi_range(0, _hero.inv.hotbar_size - 1)
 		_aim_left = 0
 	_aim_left -= 1
-	# Копать тут больше нечего — берётся за другое место.
-	if _buttons[MOUSE_BUTTON_LEFT] and _hero.dig_target(_aim).x < 0:
+	# Копать и рубить тут больше нечего — берётся за другое место.
+	if _buttons[MOUSE_BUTTON_LEFT] and _hero.dig_target(_aim).x < 0 and _hero._plant_aimed(_aim) == null:
 		_aim_left = mini(_aim_left, _rng.randi_range(0, 6))
 	if _aim_left <= 0:
 		var dig: bool = _rng.randi_range(0, 9) < 6
@@ -236,16 +278,20 @@ func _decide() -> void:
 			_aim = _hero.global_position + Vector2(_rng.randf_range(-5.5, 5.5), _rng.randf_range(-5.5, 5.5)) * 16.0
 			if (_hero.dig_target(_aim).x >= 0) if dig else (_hero.place_denial(_world.world_to_cell(_aim)) == ""):
 				break
+		if not machine and _rng.randi_range(0, 3) > 0:
+			_aim_garden(dig)
 	_aim += _drag
-	# Постройку, которая не крутится, ПКМ открывает, как E, а семечки и броски — дело других систем.
+	# Постройку, которая не крутится, ПКМ открывает, как E, а броски — дело других систем.
 	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
 	var held: ItemStack = _hero.inv.selected_stack()
 	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
-	var own: bool = place == "" or place.get_slice(":", 0) in ["tile", "sheath", "bucket", "machine"]
+	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
 	if (pointed != null and not pointed.can_turn) or not own:
 		_buttons[MOUSE_BUTTON_RIGHT] = false
 	_held[KEY_X] = pointed != null and _rng.randi_range(0, 30) == 0
 	_held[KEY_E] = _rng.randi_range(0, 40) == 0 or (_held[KEY_E] and _rng.randi_range(0, 40) > 0)
+	if _world.plant_near(_hero.global_position, 34.0) != null:
+		_held[KEY_E] = _rng.randi_range(0, 9) == 0
 	_hero._void_e_prev = true   # E мимо построек открыла бы рюкзак
 	for m: Node2D in _world.machines.values():
 		if m.kind not in TOUCHABLE and m.global_position.distance_to(_hero.global_position) < 70.0:

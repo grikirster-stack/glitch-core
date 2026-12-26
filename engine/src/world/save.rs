@@ -122,6 +122,7 @@ impl GameWorld {
             file.set("sky", Variant::Dictionary(Dictionary::default()));
         }
         file.set("spawn_point", self.spawn);
+        self.ores.save(&mut file);
         file
     }
 
@@ -157,6 +158,7 @@ impl GameWorld {
         file.set("inv", list(bag.slots.iter().map(save_stack)));
         file.set("selected", bag.selected as i64);
         file.set("seen", list(bag.seen.iter().map(|item| item.0)));
+        file.set("chopped", self.chopped);
         // В вентиляции котик больше не прячется.
         file.set_or_drop("hiding", None::<bool>);
         file

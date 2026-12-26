@@ -1,24 +1,28 @@
 //! Мир на экране: игрок водит котика, копает и строит, остальное живёт само. Как он выглядит —
-//! в `paint.rs`, что нарисовано поверх — в `hud.rs`, куда пишется — в `worlds.rs`.
+//! в `paint.rs`, что нарисовано поверх — в `hud.rs`, окно рюкзака — в `bag.rs`, куда мир
+//! пишется — в `worlds.rs`.
+mod bag;
 mod hud;
 mod light;
 mod paint;
 mod words;
 
 use crate::{Action, HEIGHT, PHONE, TAP, WIDTH};
+use bag::Window;
 use mur_glitch_core::{
     art::SIZE,
     body::{cell_of, Space},
     canvas::Canvas,
     cat::{Gait, Look},
     drops,
+    fog::Fog,
     hero::{self, Keys},
     math::Vec2,
     paws::{self, Hands, REACH},
     sky::Sky,
     terrain,
     view::View,
-    world::{Building, GameWorld, Input, Reply, Tap, Target, STEP},
+    world::{Building, Deed, GameWorld, Input, Picked, Reply, Tap, Target, STEP},
     worldgen::Cell,
 };
 use std::cell::RefCell;
@@ -68,6 +72,11 @@ pub(crate) struct Scene {
     take: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
     tapped: (Vec2, u8),
+    /// Клавишу E держали на прошлом шаге.
+    using: bool,
+    /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
+    muted: bool,
+    window: Window,
     /// Строка над быстрым рядом и сколько секунд ей ещё висеть.
     notice: (String, f64),
     /// Игрок здесь что-то изменил, а не просто прошёлся.
@@ -77,6 +86,9 @@ pub(crate) struct Scene {
     sketch: Canvas,
     /// На каких командах рисунка сменился материал. Первые светятся ночью сами, как тайлы.
     seams: Vec<usize>,
+    /// Кресты на обрывах лучей, они видны и сквозь туман.
+    crosses: Canvas,
+    fog: Fog,
     sky: Sky,
     light: RefCell<Light>,
 }
@@ -108,9 +120,14 @@ impl Scene {
             pointer: (0, 0),
             take: false,
             tapped: (Vec2::default(), 0),
+            using: false,
+            muted: false,
+            window: Window::default(),
             notice: (String::new(), 0.),
             sketch: Canvas::default(),
             seams: Vec::new(),
+            crosses: Canvas::default(),
+            fog: Fog::default(),
             sky,
             light: RefCell::new(Light::new()),
         };
@@ -124,6 +141,7 @@ impl Scene {
             scene.world.hero.position = free.unwrap_or(scene.world.spawn);
         }
         scene.camera = scene.aim();
+        scene.fog.step(&scene.world, 0.);
         scene
     }
 
@@ -169,9 +187,22 @@ impl Scene {
         self.world.target(Cell { x, y })
     }
 
+    /// Растение рядом с котиком, которому достанется клавиша E.
+    fn pickable(&self) -> Option<usize> {
+        let picks = self.target()?.deed == Deed::Pick;
+        self.world.plant_near().filter(|_| picks)
+    }
+
     /// Кнопка, которую нажали один раз.
     pub fn choose(&mut self, action: Action) {
         match action {
+            Action::Use if self.has_window() => {
+                self.close_window();
+                self.muted = true;
+            }
+            Action::Place if self.has_window() => self.throw_from_window(),
+            Action::Bag if !self.has_window() => self.open_window(None),
+            Action::Bag | Action::Close => self.close_window(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
             _ => (),
@@ -204,19 +235,29 @@ impl Scene {
         }
     }
 
-    /// Колесо мыши перебирает ячейки по кругу.
+    /// Колесо мыши перебирает ячейки по кругу, а в окне листает рецепты.
     pub fn scroll(&mut self, steps: i32) {
+        if self.has_window() {
+            self.scroll_window(steps);
+            return;
+        }
         let count = self.world.bag.hotbar() as i32;
         let next = self.world.bag.selected as i32 + steps;
         self.select(next.rem_euclid(count) as usize);
     }
 
-    /// Нажали на быстрый ряд, плашку «Забрать» или вещь, у которой есть дело для E. `false` —
-    /// мимо них, место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая
-    /// её копает.
+    /// Нажали на быстрый ряд, плашку или вещь, у которой есть дело для E. `false` — мимо них,
+    /// место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая её копает.
     pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
         if PHONE && self.on_plate(at) {
-            self.take = true;
+            match self.pickable().filter(|_| self.pointed().is_none()) {
+                // Плашка растения — та же клавиша E, прицел у ствола.
+                Some(plant) => {
+                    let trunk = self.world.plants[plant].root.offset(0., -8.);
+                    self.tapped = (trunk, TAP);
+                }
+                None => self.take = true,
+            }
             return true;
         }
         let Some(slot) = self.slot_at(at) else {
@@ -253,10 +294,14 @@ impl Scene {
         let answered = |reply: Reply| {
             matches!(
                 reply,
-                Reply::Switched(_) | Reply::Loaded(_) | Reply::Repaired(_)
+                Reply::Switched(_)
+                    | Reply::Loaded(_)
+                    | Reply::Repaired(_)
+                    | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
             )
         };
         world.taken.is_some()
+            || world.tended.is_some()
             || world.reply.is_some_and(answered)
             || world.denied.is_none() && world.paws.events.iter().any(done)
             || world.drops.events.iter().any(taken)
@@ -267,7 +312,8 @@ impl Scene {
         self.notice = (text.to_owned(), SECONDS);
     }
 
-    pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
+    /// Что клавиши, мышь и пальцы значат для котика.
+    fn read_input(&mut self, held: impl Fn(Action) -> bool, press: Press) -> Input {
         let keys = Keys {
             left: held(Action::Left),
             right: held(Action::Right),
@@ -277,7 +323,6 @@ impl Scene {
             jump: held(Action::Jump),
             sprint: held(Action::Sprint),
         };
-        self.pointer = press.at;
         // Палец поворачивает постройку и с киркой в лапе.
         let turns = PHONE && self.pointed().is_some_and(Building::turns);
         let build = self.tool == Tool::Build || turns;
@@ -292,21 +337,52 @@ impl Scene {
             self.tapped.1 -= 1;
             hands.at = self.tapped.0;
         }
-        self.world.play(Input {
+        Input {
             keys,
             hands,
             take,
-            touch: tapped || held(Action::Use),
-        });
+            touch: tapped || self.using,
+        }
+    }
+
+    pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
+        self.pointer = press.at;
+        self.muted &= held(Action::Use);
+        let using = held(Action::Use) && !self.muted;
+        let fresh = using && !std::mem::replace(&mut self.using, using);
+        // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
+        let busy = self.has_window();
+        // Трогать рядом нечего, тогда E открывает рюкзак.
+        let idle = fresh && !busy && self.target().is_none();
+        let input = if busy {
+            Input::default()
+        } else {
+            self.read_input(held, press)
+        };
+        let seen = self.world.bag.seen;
+        self.world.play(input);
         self.touched |= self.has_changed();
-        if self.world.hero.is_dead() {
-            self.world.respawn();
-            self.say("Котик проснулся дома");
+        self.fog.step(&self.world, STEP);
+        if self.world.vista {
+            self.say("С макушки видно далеко — карта открылась!");
         }
         self.gait.step(&self.world.hero, STEP);
         self.notice.1 -= STEP;
         if let Some(words) = self.news() {
             self.say(&words);
+        }
+        self.discover(seen);
+        match self.world.reply {
+            Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
+                self.open_window(Some(cell));
+            }
+            _ if idle => self.open_window(None),
+            _ => self.step_window(),
+        }
+        if self.world.hero.is_dead() {
+            self.close_window();
+            self.world.respawn();
+            self.say("Котик проснулся дома");
         }
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;
@@ -320,13 +396,14 @@ impl Scene {
         } = &self.world;
         let bag = self.world.bag.slots.iter().map(|slot| slot.count);
         format!(
-            "world={} biome={} x={} y={} hp={} bag={} water={} lava={}",
+            "world={} biome={} x={} y={} hp={} bag={} hand={} water={} lava={}",
             land.seed,
             land.biome as usize,
             hero.position.x as i32,
             hero.position.y as i32,
             hero.hp as i32,
             bag.sum::<u32>(),
+            self.world.hand.count,
             total(cells.water()),
             total(cells.lava())
         )

@@ -19,10 +19,12 @@ const DARK: [Rgba; 3] = [
     Rgba::opaque(0x6b5547),
 ];
 
-/// Рисует лучи поверх героя. `solid` — твёрдая ли клетка, `view` — угловые клетки кадра,
-/// лишнее за ним пропускается, `zoom` — во сколько раз увеличен мир.
+/// Рисует лучи поверх героя, а кресты — на своём холсте `crosses`: игра кладёт их поверх
+/// тумана. `solid` — твёрдая ли клетка, `view` — угловые клетки кадра, лишнее за ним
+/// пропускается, `zoom` — во сколько раз увеличен мир.
 pub fn rays(
     canvas: &mut Canvas,
+    crosses: &mut Canvas,
     beams: &Beams,
     solid: impl Fn(Cell) -> bool,
     view: [Cell; 2],
@@ -83,7 +85,7 @@ pub fn rays(
                 x: at.x + x * side,
                 y: at.y + y * side,
             });
-            canvas.stroke(from, to, 3., Rgba::WHITE);
+            crosses.stroke(from, to, 3., Rgba::WHITE);
         }
     }
 }

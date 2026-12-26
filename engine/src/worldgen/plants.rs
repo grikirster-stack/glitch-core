@@ -120,14 +120,20 @@ impl Taken {
     }
 }
 
+impl PlantKind {
+    /// Что вырастет в этом крае: где есть своё дерево, сакур, яблонь и пальм не бывает.
+    pub(crate) fn native(self, biome: Biome) -> Self {
+        match (self, own_tree(biome)) {
+            (Sakura | Apple | Palm, Some(own)) => own,
+            _ => self,
+        }
+    }
+}
+
 impl World {
     fn plant(&mut self, kind: PlantKind, x: i32, y: i32) -> &mut Plant {
-        let kind = match (kind, own_tree(self.biome)) {
-            (Sakura | Apple | Palm, Some(own)) => own,
-            _ => kind,
-        };
         self.plants.push(Plant {
-            kind,
+            kind: kind.native(self.biome),
             ground: Cell { x, y },
             anchor: false,
             late: false,
@@ -231,7 +237,7 @@ impl World {
             && self.tile(x, self.top(x)) == GRASS
     }
 
-    fn is_paved(&self, x: i32) -> bool {
+    pub(crate) fn is_paved(&self, x: i32) -> bool {
         self.city
             .as_ref()
             .is_some_and(|city| (city.span.0..=city.span.1).contains(&x))

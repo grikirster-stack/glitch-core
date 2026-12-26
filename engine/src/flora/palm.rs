@@ -41,11 +41,17 @@ impl Palm {
         }
     }
 
+    /// Угол картинок от корня, ствол и крона.
+    pub fn parts(&self) -> (Vec2, &Rc<Image>, &Rc<Image>) {
+        let corner = Vec2::new(AREA.x.into(), AREA.y.into());
+        (corner, &self.trunk, &self.crown)
+    }
+
     pub fn draw(&self, canvas: &mut Canvas, plant: &Plant) {
         shadow(canvas, plant, 40.);
-        let corner = Vec2::new(AREA.x.into(), AREA.y.into());
-        canvas.picture(&self.trunk, corner, Rgba::WHITE);
-        canvas.picture(&self.crown, corner.offset(plant.sway, 0.), Rgba::WHITE);
+        let (corner, trunk, crown) = self.parts();
+        canvas.picture(trunk, corner, Rgba::WHITE);
+        canvas.picture(crown, corner.offset(plant.sway, 0.), Rgba::WHITE);
         let top = Vec2::new(plant.sway, CROWN).offset(bend(1.).x(), 6.);
         for k in 0..plant.fruit {
             let nut = top.offset(-5. + k as f64 * 5., (k % 2) as f64 * 2.);
