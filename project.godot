@@ -12,7 +12,8 @@ config_version=5
 
 config/name="Мур-Глитч"
 config/description="Пиксельная песочница про котиков, которые строят машины из света."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/start.tscn"
+run/main_loop_type="StartTree"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -56,3 +57,6 @@ textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.05, 0.06, 0.1, 1)
+shading/overrides/force_vertex_shading=true
+limits/opengl/max_renderable_lights=2
+limits/opengl/max_lights_per_object=2

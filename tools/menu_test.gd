@@ -607,6 +607,10 @@ class Runner extends Node:
 				TestEnv.is_test_run(PackedStringArray(["--test"]), false, false)
 				and TestEnv.is_test_run(PackedStringArray(["--scenario=trees_min"]), false, true)
 				and TestEnv.is_test_run(PackedStringArray(["--mp-role=client", "--mp-scenario=mp_actions"]), true, true))
+		# Под --script здесь цикл инструмента, в общем прогоне (--test) — сама игра: проверяются оба.
+		var loop_script: String = (get_tree().get_script() as Script).resource_path
+		_ok("главный цикл инструмента — прогон, а самой игры (StartTree) — нет: выпущенная игра пишет файлы игрока",
+				TestEnv.tool_loop(get_tree()) == loop_script.begins_with("res://tools/"), loop_script)
 		var me: int = OS.get_process_id()
 		var now: int = int(Time.get_unix_time_from_system())
 		var name_other: String = "profile%s%d.cfg" % [TestEnv.MARK, 999999999]
@@ -667,6 +671,8 @@ class Runner extends Node:
 				and Profile.Look.part(saved, Profile.Look.HELMET) == 5
 				and Profile.Look.part(saved, Profile.Look.PACK) == Avatar.VARIANTS[3] - 1
 				and menu.preview.look == saved, "look=%04x" % saved)
+		var pose_diff: String = MenuTest._pose_unlike_hero()
+		_ok("превью стоит, как герой в игре: раскладка та же, что у Player.body_layout", pose_diff == "", pose_diff)
 		_ok("подпись части — имя варианта и номер", String(menu.look_labels[1].text).begins_with(
 				Avatar.variant_name(1, 5)) and String(menu.look_labels[1].text).ends_with("2/4"),
 				String(menu.look_labels[1].text))
@@ -778,8 +784,8 @@ class Runner extends Node:
 
 	## Сколько строк английского каталога ещё без перевода на язык lang.
 	func _untranslated_count(lang: String) -> int:
-		var target: Translation = TranslationServer.get_translation_object(lang)
-		var en: Translation = TranslationServer.get_translation_object("en")
+		var target: Translation = Tr.catalog(lang)
+		var en: Translation = Tr.catalog("en")
 		if target == null or en == null:
 			return 0
 		var n: int = 0
@@ -3121,6 +3127,29 @@ func _ok(label: String, cond: bool, extra: String = "") -> void:
 		print("  FAIL %s %s" % [label, extra])
 
 
+## Превью меню раскладывает котика само — без героя, чтобы не тянуть за собой мир (#1516). Чем
+## его раскладка отличается от раскладки стоящего героя ("" — ничем): виды, обе стороны, вдох и
+## выдох.
+static func _pose_unlike_hero() -> String:
+	var menu_script: Variant = load("res://scripts/ui/main_menu.gd")
+	var pv: Node2D = menu_script.AvatarPreview.new()
+	var hero: Node2D = load("res://scripts/entities/player.gd").new()
+	var diff: String = ""
+	for look in [0, Profile.DEFAULT_LOOK, Profile.Look.pack(PackedInt32Array([3, 5, 1, 2])),
+			Profile.Look.pack(PackedInt32Array([15, 7, 3, 3]))]:
+		for t in [0.0, 0.5, 0.9, 1.9, 2.1, 2.7, 3.4]:
+			pv.look = look
+			pv.t = t
+			hero.look = look
+			hero._breath = t
+			hero.facing = pv.facing()
+			if pv.pose() != hero.body_layout():
+				diff = "вид %04x, t=%.1f" % [look, t]
+	pv.free()
+	hero.free()
+	return diff
+
+
 ## «Одиночная игра»: меню — текущая сцена, как при запуске без аргументов.
 ## Меню-сцена на своём профиле процесса: меню, собранное заново, берёт профиль по умолчанию.
 func _start_language() -> void:
@@ -3142,7 +3171,7 @@ func _check_language_reload(lang: String) -> void:
 			"%s, экран «%s», «%s»" % [Tr.language(), _menu.current_screen, _menu.language_button.text])
 	_ok("пауза дерева и скрытый HUD пережили пересборку меню", paused and not ui.visible)
 	var back: Button = _button_in(_menu.screens["settings"], "Назад")
-	var catalog: Translation = null if lang == Tr.SOURCE else TranslationServer.get_translation_object(lang)
+	var catalog: Translation = null if lang == Tr.SOURCE else Tr.catalog(lang)
 	var want: String = "Назад" if catalog == null else String(catalog.get_message("Назад"))
 	_ok("надписи нового меню — на языке «%s»" % lang, back != null and back.atr(back.text) == want and want != "",
 			back.atr(back.text) if back != null else "нет кнопки")

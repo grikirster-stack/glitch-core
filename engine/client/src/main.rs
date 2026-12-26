@@ -43,11 +43,26 @@ struct Client {
 
 impl Client {
     fn key(&mut self, vk: u32, shift: bool, down: bool) {
+        // Коды 0x25–0x28 — стрелки, 0x10 — Shift, 0x0D — Enter, 0x09 — Tab, 0x1B — Esc.
         let action = match char::from_u32(vk) {
-            Some('A') => Action::Left,
-            Some('D') => Action::Right,
+            Some(digit @ '0'..='9') => {
+                if down {
+                    // Десятая ячейка — на нуле, как в игре.
+                    self.app.select((digit as usize + 9 - '0' as usize) % 10);
+                }
+                return;
+            }
+            Some('A' | '\x25') => Action::Left,
+            Some('D' | '\x27') => Action::Right,
+            Some('W' | '\x26') => Action::Up,
+            Some('\x28') => Action::Down,
+            Some('\x10') => Action::Sprint,
+            Some('\r') => Action::Enter,
             Some(' ') => Action::Jump,
-            Some('E') => Action::Dig,
+            Some('E') => Action::Use,
+            Some('X') => Action::Take,
+            Some('I' | '\t') => Action::Bag,
+            Some('\x1b') => Action::Close,
             Some('Q') => Action::Place,
             Some('S') => Action::Save,
             Some('M') => Action::Atlas,
@@ -123,6 +138,30 @@ fn smoke() -> io::Result<()> {
         if client.app.summary() != "seed=4242 biome=1" {
             return Err(io::Error::other("Не удалось сменить биом или сид"));
         }
+        // Из атласа в мир этого края: сдвигаем камеру, льём воду и возвращаемся.
+        client.key(0x0d, false, true);
+        client.key(0x0d, false, false);
+        client.app.render(&mut pixels);
+        let (arrived, frame) = (client.app.summary(), pixels.clone());
+        client.key(0x26, false, true);
+        client.tick(start + Duration::from_millis(400));
+        client.key(0x26, false, false);
+        client.key('Q' as u32, false, true);
+        client.key('Q' as u32, false, false);
+        client.app.pointer(0, 320, 100, true);
+        client.app.pointer(0, 320, 100, false);
+        client.app.render(&mut pixels);
+        if !arrived.starts_with("world=4242 biome=1 ")
+            || client.app.summary() == arrived
+            || pixels == frame
+        {
+            return Err(io::Error::other("Мир не открылся или не отвечает"));
+        }
+        client.key('M' as u32, false, true);
+        client.key('M' as u32, false, false);
+        if client.app.summary() != "seed=4242 biome=1" {
+            return Err(io::Error::other("Из мира нет возврата к карте"));
+        }
         client.key('M' as u32, false, true);
         client.key('M' as u32, false, false);
         if client.app.summary() != before {
@@ -152,12 +191,13 @@ fn smoke() -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
+    let argument = std::env::args_os().nth(1);
+    if argument.as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
         return smoke();
     }
     #[cfg(windows)]
     {
-        windows::run().inspect_err(windows::show_error)
+        windows::run(argument.map(Into::into)).inspect_err(windows::show_error)
     }
     #[cfg(not(windows))]
     {

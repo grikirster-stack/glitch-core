@@ -38,13 +38,19 @@ func _press_e() -> void:
 	await wait(0.2)
 
 
-## Шагом до x: скачок по карте дома хост принял бы за подделку и вернул бы к двери.
+## Шагом до x: скачок по карте дома хост принял бы за подделку и вернул бы к двери. С разбега котик
+## проскакивает пикселей на восемь — возвращаемся шагом: E у двери достаётся тому, кто ближе, а в банке
+## (дом Б на сиде 777) у самой двери стоит вещь.
 func _walk_to(x: float) -> bool:
-	var key: int = KEY_D if x > player.global_position.x else KEY_A
-	hold(key)
-	var came: bool = await wait_until(func() -> bool: return absf(player.global_position.x - x) < 4.0, 8.0)
-	release(key)
-	await wait(0.4)
+	var came: bool = false
+	for turn in 4:
+		var key: int = KEY_D if x > player.global_position.x else KEY_A
+		hold(key)
+		came = await wait_until(func() -> bool: return absf(player.global_position.x - x) < 4.0, 8.0)
+		release(key)
+		await wait(0.4)
+		if not came or absf(player.global_position.x - x) < 5.0:
+			break
 	return came
 
 

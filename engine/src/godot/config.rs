@@ -1,0 +1,313 @@
+//! Текстовый ConfigFile: `profile.cfg`, `saves.cfg`, `sketches.cfg`.
+//! Разбор — `core/io/config_file.cpp` и `core/variant/variant_parser.cpp` Godot 4.7.2.
+//! Дробь с длинной записью Rust читает точно, а сам Godot ошибается в последнем знаке.
+
+use super::{variant::DEPTH_MAX, Dictionary, Variant};
+use alloc::{borrow::ToOwned, string::String, vec::Vec};
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ConfigFile {
+    /// Раздел, поле и значение в порядке файла.
+    pub values: Vec<(String, String, Variant)>,
+}
+
+impl ConfigFile {
+    /// Ошибка несёт поля до испорченного места: игра продолжает с ними, а не с пустым файлом.
+    pub fn parse(text: &[u8]) -> Result<Self, Self> {
+        let mut config = Self::default();
+        match config.read(Parser(text)) {
+            Some(()) => Ok(config),
+            None => Err(config),
+        }
+    }
+
+    pub fn get(&self, section: &str, key: &str) -> Option<&Variant> {
+        let found = self.values.iter().find(|v| v.0 == section && v.1 == key);
+        found.map(|(_, _, value)| value)
+    }
+
+    fn read(&mut self, mut parser: Parser) -> Option<()> {
+        let mut section = String::new();
+        let mut key = Vec::new();
+        while let Some(c) = parser.byte() {
+            match c {
+                b';' => parser.comment(),
+                b'[' if key.is_empty() => {
+                    let name = parser.section()?;
+                    if !name.is_empty() {
+                        section = name;
+                    }
+                }
+                b'"' => key = parser.string()?.into_bytes(),
+                b'=' => {
+                    let value = parser.value(0)?;
+                    let name = String::from_utf8_lossy(&key).into_owned();
+                    key.clear();
+                    self.set(&section, name, value);
+                }
+                0..=b' ' => {}
+                _ => key.push(c),
+            }
+        }
+        Some(())
+    }
+
+    /// Пустое значение в Godot удаляет поле.
+    fn set(&mut self, section: &str, key: String, value: Variant) {
+        let found = self
+            .values
+            .iter()
+            .position(|v| v.0 == section && v.1 == key);
+        match (found, value) {
+            (Some(at), Variant::Nil) => drop(self.values.remove(at)),
+            (Some(at), value) => self.values[at].2 = value,
+            (None, Variant::Nil) => {}
+            (None, _) if key.is_empty() => {}
+            (None, value) => self.values.push((section.to_owned(), key, value)),
+        }
+    }
+}
+
+enum Token {
+    Sign(u8),
+    Word(String),
+    Text(String),
+    Name(String),
+    Int(i64),
+    Float(f64),
+}
+
+struct Parser<'a>(&'a [u8]);
+
+impl Parser<'_> {
+    fn byte(&mut self) -> Option<u8> {
+        let (&first, rest) = self.0.split_first()?;
+        self.0 = rest;
+        Some(first)
+    }
+
+    fn comment(&mut self) {
+        while self.byte().is_some_and(|c| c != b'\n') {}
+    }
+
+    /// Имя раздела до закрывающей скобки. Скобку внутри имени Godot пишет как `\]`.
+    fn section(&mut self) -> Option<String> {
+        let mut name = Vec::new();
+        loop {
+            match self.byte()? {
+                b']' if name.last() == Some(&b'\\') => {
+                    name.pop();
+                    name.push(b']');
+                }
+                b']' => break,
+                c => name.push(c),
+            }
+        }
+        Some(
+            String::from_utf8_lossy(&name)
+                .trim_matches(|c| c <= ' ')
+                .to_owned(),
+        )
+    }
+
+    /// Строка после открывающей кавычки. Переносы и табуляции внутри неё лежат как есть.
+    fn string(&mut self) -> Option<String> {
+        let mut bytes = Vec::new();
+        loop {
+            bytes.push(match self.byte()? {
+                b'"' => return Some(String::from_utf8_lossy(&bytes).into_owned()),
+                b'\\' => match self.byte()? {
+                    b'b' => 8,
+                    b't' => b'\t',
+                    b'n' => b'\n',
+                    b'f' => 12,
+                    b'r' => b'\r',
+                    // Коды символов Godot при записи не использует.
+                    b'u' | b'U' => return None,
+                    c => c,
+                },
+                c => c,
+            });
+        }
+    }
+
+    fn token(&mut self) -> Option<Token> {
+        loop {
+            return Some(match self.byte()? {
+                b';' => {
+                    self.comment();
+                    continue;
+                }
+                1..=b' ' => continue,
+                b'"' => Token::Text(self.string()?),
+                b'&' if self.byte()? == b'"' => Token::Name(self.string()?),
+                c @ (b'[' | b']' | b'{' | b'}' | b'(' | b')' | b',' | b':') => Token::Sign(c),
+                c if inside_word(c) => self.word(c)?,
+                _ => return None,
+            });
+        }
+    }
+
+    /// Число или имя: `-1.5e-7`, `true`, `-inf`, `PackedByteArray`.
+    fn word(&mut self, first: u8) -> Option<Token> {
+        let end = self.0.iter().position(|&c| !inside_word(c));
+        let (rest, tail) = self.0.split_at(end.unwrap_or(self.0.len()));
+        self.0 = tail;
+        let mut word = String::from(char::from(first));
+        word.push_str(core::str::from_utf8(rest).ok()?);
+        let digits = word.trim_start_matches('-');
+        if !digits.starts_with(|c: char| c.is_ascii_digit()) {
+            return Some(Token::Word(word));
+        }
+        if digits.contains(['.', 'e', 'E']) {
+            return word.parse().ok().map(Token::Float);
+        }
+        word.parse().ok().map(Token::Int)
+    }
+
+    fn sign(&mut self, expected: u8) -> Option<()> {
+        matches!(self.token()?, Token::Sign(c) if c == expected).then_some(())
+    }
+
+    fn value(&mut self, depth: usize) -> Option<Variant> {
+        let token = self.token()?;
+        self.value_from(token, depth)
+    }
+
+    fn value_from(&mut self, token: Token, depth: usize) -> Option<Variant> {
+        if depth > DEPTH_MAX {
+            return None;
+        }
+        Some(match token {
+            Token::Int(value) => Variant::Int(value),
+            Token::Float(value) => Variant::Float(value),
+            Token::Text(text) => Variant::String(text),
+            Token::Name(text) => Variant::StringName(text),
+            Token::Sign(b'[') => {
+                Variant::Array(self.list(b']', |p, token| p.value_from(token, depth + 1))?)
+            }
+            Token::Sign(b'{') => Variant::Dictionary(Dictionary(self.list(b'}', |p, token| {
+                let key = p.value_from(token, depth + 1)?;
+                p.sign(b':')?;
+                Some((key, p.value(depth + 1)?))
+            })?)),
+            Token::Sign(_) => return None,
+            Token::Word(name) => match name.as_str() {
+                "true" => Variant::Bool(true),
+                "false" => Variant::Bool(false),
+                "null" => Variant::Nil,
+                "Vector2" => Variant::Vector2(self.floats()?.try_into().ok()?),
+                "Vector2i" => Variant::Vector2i(self.ints()?.try_into().ok()?),
+                "Rect2" => Variant::Rect2(self.floats()?.try_into().ok()?),
+                "Rect2i" => Variant::Rect2i(self.ints()?.try_into().ok()?),
+                "Vector3i" => Variant::Vector3i(self.ints()?.try_into().ok()?),
+                "Color" => Variant::Color(self.floats()?.try_into().ok()?),
+                "PackedByteArray" => {
+                    let bytes = self.numbers()?.into_iter().map(|v| int(v) as u8);
+                    Variant::PackedByteArray(bytes.collect())
+                }
+                "PackedInt32Array" => Variant::PackedInt32Array(self.ints()?),
+                "PackedInt64Array" => {
+                    Variant::PackedInt64Array(self.numbers()?.into_iter().map(int).collect())
+                }
+                "PackedFloat32Array" => Variant::PackedFloat32Array(self.floats()?),
+                "PackedFloat64Array" => {
+                    Variant::PackedFloat64Array(self.numbers()?.into_iter().map(float).collect())
+                }
+                "PackedStringArray" => {
+                    Variant::PackedStringArray(self.arguments(|token| match token {
+                        Token::Text(text) => Some(text),
+                        _ => None,
+                    })?)
+                }
+                "PackedVector2Array" => {
+                    Variant::PackedVector2Array(self.floats()?.as_chunks().0.to_vec())
+                }
+                "PackedColorArray" => {
+                    Variant::PackedColorArray(self.floats()?.as_chunks().0.to_vec())
+                }
+                // `Array[int]([1, 2])` — объявленный тип пропускаем, как в двоичном виде.
+                "Array" | "Dictionary" => {
+                    self.sign(b'[')?;
+                    while !matches!(self.token()?, Token::Sign(b']')) {}
+                    self.sign(b'(')?;
+                    let value = self.value(depth + 1)?;
+                    self.sign(b')')?;
+                    value
+                }
+                name => Variant::Float(special(name)?),
+            },
+        })
+    }
+
+    /// Элементы через запятую до закрывающей скобки.
+    fn list<T>(
+        &mut self,
+        close: u8,
+        mut item: impl FnMut(&mut Self, Token) -> Option<T>,
+    ) -> Option<Vec<T>> {
+        let mut out = Vec::new();
+        loop {
+            match self.token()? {
+                Token::Sign(c) if c == close => return Some(out),
+                Token::Sign(b',') if !out.is_empty() => {
+                    let token = self.token()?;
+                    if matches!(token, Token::Sign(c) if c == close) {
+                        return Some(out);
+                    }
+                    out.push(item(self, token)?);
+                }
+                token if out.is_empty() => out.push(item(self, token)?),
+                _ => return None,
+            }
+        }
+    }
+
+    fn arguments<T>(&mut self, item: impl Fn(Token) -> Option<T>) -> Option<Vec<T>> {
+        self.sign(b'(')?;
+        self.list(b')', |_, token| item(token))
+    }
+
+    fn numbers(&mut self) -> Option<Vec<Variant>> {
+        self.arguments(|token| match token {
+            Token::Int(value) => Some(Variant::Int(value)),
+            Token::Float(value) => Some(Variant::Float(value)),
+            Token::Word(name) => special(&name).map(Variant::Float),
+            _ => None,
+        })
+    }
+
+    fn ints(&mut self) -> Option<Vec<i32>> {
+        Some(self.numbers()?.into_iter().map(|v| int(v) as i32).collect())
+    }
+
+    fn floats(&mut self) -> Option<Vec<f32>> {
+        Some(
+            self.numbers()?
+                .into_iter()
+                .map(|v| float(v) as f32)
+                .collect(),
+        )
+    }
+}
+
+fn inside_word(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'+' | b'-')
+}
+
+fn special(name: &str) -> Option<f64> {
+    match name {
+        "inf" => Some(f64::INFINITY),
+        "-inf" | "inf_neg" => Some(f64::NEG_INFINITY),
+        "nan" => Some(f64::NAN),
+        _ => None,
+    }
+}
+
+fn int(value: Variant) -> i64 {
+    value.as_int().unwrap_or_default()
+}
+
+fn float(value: Variant) -> f64 {
+    value.as_float().unwrap_or_default()
+}

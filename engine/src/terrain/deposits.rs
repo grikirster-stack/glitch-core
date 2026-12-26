@@ -1,5 +1,7 @@
 //! Шаги 5b–5d и 6b генерации из scripts/autoload/world.gd.
-use super::{noise::Noise, rng::Rng, tile::*, wave, Biome, Terrain, HEIGHT, WIDTH};
+use super::{noise::Noise, tile::*, wave, Biome, Terrain, HEIGHT, WIDTH};
+use crate::hash;
+use crate::rng::Rng;
 
 const SAND_SALT: i64 = 0x5341_4e44;
 const CLAY_SALT: i64 = 0x434c_4159;
@@ -132,6 +134,7 @@ impl Terrain {
     }
 
     pub(super) fn obsidian(&mut self) {
+        let salted = self.seed ^ OBSIDIAN_SALT;
         for y in 1..HEIGHT - 4 {
             for x in 1..WIDTH - 1 {
                 let i = y * WIDTH + x;
@@ -142,7 +145,8 @@ impl Terrain {
                 // Корка не меняет саму лаву, поэтому набор посещённых клеток не нужен.
                 for j in [i - 1, i + 1, i - WIDTH, i + WIDTH] {
                     if matches!(self.tiles[j], STONE | DIRT | GRASS | SAND)
-                        && obsidian_hash(j % WIDTH, j / WIDTH, self.seed) % 1000 < 600
+                        && hash::vector3i((j % WIDTH) as i32, (j / WIDTH) as i32, salted) % 1000
+                            < 600
                     {
                         self.tiles[j] = OBSIDIAN;
                     }
@@ -150,31 +154,4 @@ impl Terrain {
             }
         }
     }
-}
-
-// Godot 4.7.2, Vector3i::hash (core/math/vector3i.h). Три слова MurmurHash3
-// с начальным значением Godot и fmix32 без примешивания длины буфера.
-fn obsidian_hash(x: usize, y: usize, seed: i64) -> u32 {
-    let mut h = 0x07f0_7c65;
-    for word in [x as u32, y as u32, (seed ^ OBSIDIAN_SALT) as u32] {
-        let part = word
-            .wrapping_mul(0xcc9e_2d51)
-            .rotate_left(15)
-            .wrapping_mul(0x1b87_3593);
-        h = (h ^ part)
-            .rotate_left(13)
-            .wrapping_mul(5)
-            .wrapping_add(0xe654_6b64);
-    }
-    h = (h ^ (h >> 16)).wrapping_mul(0x85eb_ca6b);
-    h = (h ^ (h >> 13)).wrapping_mul(0xc2b2_ae35);
-    h ^ (h >> 16)
-}
-
-#[test]
-fn godot_472_obsidian_hash() {
-    assert_eq!(obsidian_hash(0, 0, 31337), 2291813168);
-    assert_eq!(obsidian_hash(321, 129, 4242), 1164095075);
-    assert_eq!(obsidian_hash(639, 176, 12345), 3092161270);
-    assert_eq!(obsidian_hash(321, 129, -1), 2168150646);
 }

@@ -87,6 +87,10 @@ const FAIR: int = -103
 ## И прилавок, который не видит урожая (Stall.far_harvest): перенести его к ящику. Зовёт только early,
 ## раз в день: в очередь построек это не входит — прилавок уже есть.
 const MOVE_SHOP: int = -8
+## И пролог истории (Knock): подарок под колокольчиком, росток света, «спроси, кто стучит». Зовёт early,
+## раз в день и не больше KNOCK_TIMES раз с загрузки мира; шаг сделан — следующий сразу за ним.
+const KNOCK: int = -10
+const KNOCK_TIMES: int = 5
 const FAIR_TIMES: int = 3
 ## К памятнику вне очереди (early) — раз в день и не больше стольких раз с загрузки мира, и только когда рыбок
 ## во столько раз больше цены ступени: последние на неё не просим.
@@ -153,6 +157,9 @@ static var _statue_calls: int = 0
 ## Вечер прошлого зова встретить ниндзя у рабочего места и сколько вечеров звали.
 static var _hire_day: int = -1
 static var _hire_calls: int = 0
+## День прошлого зова к прологу и сколько раз звали.
+static var _knock_day: int = -1
+static var _knock_calls: int = 0
 
 
 ## Мир сменился (загрузка, новый забег): счёт времени заново.
@@ -175,6 +182,8 @@ static func reset() -> void:
 	_statue_calls = 0
 	_hire_day = -1
 	_hire_calls = 0
+	_knock_day = -1
+	_knock_calls = 0
 	SchemeGoal.reset()
 
 
@@ -192,6 +201,10 @@ static func _side_reset() -> void:
 static func early(p) -> Dictionary:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null or Game.creative:
 		return {}
+	# Вечер, снизу стучат: до рассвета карточка зовёт домой, к колокольчику.
+	var knock: Dictionary = Game.knock.call_card(p)
+	if not knock.is_empty():
+		return knock
 	var now: float = Game.game_time
 	if _early != IDs.I.NONE:
 		if now >= _early_from and now - _early_from < EARLY_SEC and not _has_early(p, _early):
@@ -205,7 +218,9 @@ static func early(p) -> Dictionary:
 		_early_from = -1.0
 		return {}
 	var what: int = IDs.I.NONE
-	if _shop_day != Game.day_number and not _shop_step(p).is_empty():
+	if _knock_day != Game.day_number and _knock_calls < KNOCK_TIMES and not Game.knock.step(p).is_empty():
+		what = KNOCK
+	elif _shop_day != Game.day_number and not _shop_step(p).is_empty():
 		what = MOVE_SHOP
 	elif _fair_turn(p):
 		what = FAIR
@@ -225,6 +240,9 @@ static func early(p) -> Dictionary:
 	_early_from = now
 	if what == FAIR:
 		_fair_called(p)
+	elif what == KNOCK:
+		_knock_day = Game.day_number
+		_knock_calls += 1
 	elif what == MOVE_SHOP:
 		_shop_day = Game.day_number
 	elif what == IDs.I.STATUE:
@@ -442,6 +460,8 @@ static func _first_step(p, item: int) -> Dictionary:
 		return _school_step(p)
 	if item == MOVE_SHOP:
 		return _shop_step(p)
+	if item == KNOCK:
+		return Game.knock.step(p)
 	if item == FAIR:
 		return {"item": IDs.I.NONE, "text": "Соседи зовут на ярмарку", "title": "Ярмарка соседей", "icon": IDs.I.FISH_PAIL,   # i18n: таблица
 				"at": Vector2.INF, "done": 0, "board": "fair",
@@ -469,7 +489,7 @@ static func _first_step(p, item: int) -> Dictionary:
 			return {}
 		at = tree.reach_point()
 	if p.inv.count_of(item) > 0:
-		return out.merged({"text": PUT[item], "at": at, "done": GOT, "detail": Tr.s(String(ItemNotes.ABOUT[item]))})
+		return out.merged({"text": PUT[item], "at": at, "done": GOT, "detail": ItemNotes.about(item)})
 	var lost: Dictionary = _lost(p, item)
 	if not lost.is_empty():
 		return out.merged(lost).merged({"done": GOT})
@@ -589,7 +609,7 @@ static func _read_step(item: int) -> Dictionary:
 	var cell: Vector2i = _terminal(item)
 	if cell.x < 0:
 		return {}
-	var id: int = int(IDs.I[Game.next_blueprint_name()])
+	var id: int = IDs.I.id_of(Game.next_blueprint_name())
 	var detail: String = Tr.s("Чертёж «%s» и подарок") % Tr.s(DB.item_name(id))
 	if item == RUIN_TERMINAL:
 		detail = "%s · %s" % [Tr.s("Руина, глубина %d") % _depth(cell), detail]
@@ -878,12 +898,12 @@ static func _make(p, item: int) -> Dictionary:
 			if have < want and step.is_empty():
 				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
 				step = {"text": "Собери брёвна", "have": have, "need": want, "icon": IDs.I.LOG,   # i18n: таблица
-						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": ItemNotes.said(String(MAKE[item][1]))}
 			continue
 		if int(id) == IDs.I.STONE:
 			if have < want and step.is_empty():
 				step = {"text": "Накопай камня", "have": have, "need": want, "icon": IDs.I.STONE,   # i18n: таблица
-						"at": Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+						"at": Vector2.INF, "detail": ItemNotes.said(String(MAKE[item][1]))}
 			continue
 		if int(id) == IDs.I.FLOWER:
 			if have < want and step.is_empty():
@@ -891,7 +911,7 @@ static func _make(p, item: int) -> Dictionary:
 				if bush == null:
 					return {}   # цветов в краю сейчас нет — и звать некуда
 				step = {"text": "Собери цветы", "have": have, "need": want, "icon": IDs.I.FLOWER,   # i18n: таблица
-						"at": bush.reach_point(), "detail": Tr.s(MAKE[item][1])}
+						"at": bush.reach_point(), "detail": ItemNotes.said(String(MAKE[item][1]))}
 			continue
 		if not INGOTS.has(id):
 			return {}   # рецепт сменился: шаги к новому сырью ещё не описаны
@@ -908,7 +928,7 @@ static func _make(p, item: int) -> Dictionary:
 				continue
 			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id,
 					"at": OreGoal.aim_at(p, ore_id),
-					"detail": Tr.s(MAKE[item][1])}
+					"detail": ItemNotes.said(String(MAKE[item][1]))}
 			# Жилу ещё не видели — важнее, на какой она глубине.
 			if OreGoal.seen_at(p, ore_id) == Vector2.INF:
 				step["detail"] = Tr.cap(OreGoal.words(p, ore_id))

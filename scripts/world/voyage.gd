@@ -131,8 +131,14 @@ signal arrived(biome: String)
 var biome: String = Biomes.MEADOW
 ## Где уже были: туда маршрут проложен — рейс за четверть груза.
 var visited: PackedStringArray = PackedStringArray([Biomes.MEADOW])
-## Сид стартового мира: от него сиды остальных биомов (Biomes.world_seed).
-var home_seed: int = 0
+## Сид стартового мира: от него сиды остальных биомов (Biomes.world_seed) и Первая семёрка (Lore).
+## Загрузка и клиент узнают его позже, чем построен мир: таблички мастерских получают клички заново.
+var home_seed: int = 0:
+	set(v):
+		if v == home_seed:
+			return
+		home_seed = v
+		World.rename_ruins()
 ## Перелётов за игру (журнал, сценарии).
 var flights: int = 0
 ## Подсказка о телескопе уже показана (раз за игру, на втором рассвете).
@@ -1505,6 +1511,10 @@ func _landed() -> void:
 	var why: String = String(BiomeStyle.outfit(biome).get("why", ""))
 	if why != "":
 		Game.notify(why, Color(0.95, 0.9, 0.75))   # одёжка края: ушанка, шляпка, респиратор
+	# Письмо Первой семёрки (ADR-039): кто здесь побывал — пока письмо не сложено.
+	Tech.find_lost_letter()
+	if Tech.next_letter_page() >= 0:
+		Game.notify(Lore.letter_hint(Lore.letter_land()), Color(1.0, 0.95, 0.75))
 	_city_intro()
 	arrived.emit(biome)
 	changed.emit()
@@ -1884,10 +1894,13 @@ func travel(to: String) -> bool:
 
 
 ## Новый мир биома: как старт забега, но общее (смена, чертежи, этап) остаётся.
-func _fresh_world(to: String, _keep: Dictionary) -> void:
+func _fresh_world(to: String, keep: Dictionary) -> void:
 	_clear_live_world()
 	World.biome = to
 	Game.reset_run()
+	# reset_run считает прежний мир домом (Voyage.reset). Сид нового края и клички семёрки — от настоящего
+	# дома: раньше третий край и все следующие строились от сида края, откуда прилетели.
+	home_seed = int(keep["home_seed"])
 	Threat.reset()
 	if World.tilemap:
 		World.tilemap.clear()
@@ -2118,6 +2131,11 @@ func card(always: bool = false) -> Dictionary:
 	if not call.is_empty():
 		store_step = int(call["item"])
 		return call
+	# Адский край встречает вулканом, а не поручением: сперва «Поднимись к вулкану».
+	if village_done == 0:
+		var fire: Dictionary = Volcano.card()
+		if not fire.is_empty():
+			return fire
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.

@@ -8,12 +8,16 @@ extends SceneTree
 ##                                     рядом яблоня со спелыми яблоками и лужа с рыбкой;
 ##   docs/img/shots/yard_neighbour.png — Пушок-сосед на крыльце просит яблочко (этап Д3б), внизу
 ##                                     в арке — колокольчик;
-##   docs/img/shots/yard_signpost.png  — указатель двора: «Мурград» и «Озеро» (этап Д4).
+##   docs/img/shots/yard_signpost.png  — указатель двора: «Мурград» и «Озеро» (этап Д4);
+##   docs/img/shots/yard_knock.png     — «Кто стучит?»: первые сумерки, колокольчик звонит сам;
+##   docs/img/shots/yard_knock_answer.png — котик ответил, и снизу отозвались;
+##   docs/img/shots/yard_knock_gift.png — утро: под колокольчиком росток света.
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/yard_shot.gd -- --seed=4242 --view=day
-## Ключи: --view=day|evening|top|intro|play|neighbour|signpost — какой кадр; --out=путь — куда записать; --zoom=1.5 и
+## Ключи: --view=day|evening|top|intro|play|neighbour|signpost|knock|knock_answer|knock_gift — какой
+## кадр; --out=путь — куда записать; --zoom=1.5 и
 ## --cam=x,h — камера (столбец от лагеря и высота над настилом); --time=0.3 — время суток;
 ## --village=surface|sky|deep — где Мурград (по умолчанию — по сиду); --hud — оставить HUD;
 ## --at=секунды — кадр intro через столько секунд после старта (по умолчанию 0.8: общий план).
@@ -37,6 +41,13 @@ const VIEWS: Dictionary = {
 	# Указатель двора (этап Д4): котик у столбика — надписи на дощечках видны.
 	"signpost": {"out": "res://docs/img/shots/yard_signpost.png", "time": 0.30, "zoom": 2.6, "cam": Vector2i(10, 4),
 			"hero": Vector2i(12, 0), "hud": false},
+	# «Кто стучит?» (Knock): первые сумерки, ответ снизу и подарок утром под колокольчиком.
+	"knock": {"out": "res://docs/img/shots/yard_knock.png", "time": 0.62, "zoom": 1.9, "cam": Vector2i(1, 3),
+			"hero": Vector2i(-2, 0), "hud": true, "knock": "call"},
+	"knock_answer": {"out": "res://docs/img/shots/yard_knock_answer.png", "time": 0.64, "zoom": 2.2, "cam": Vector2i(3, 0),
+			"hero": Vector2i(-2, 0), "hud": true, "knock": "answer"},
+	"knock_gift": {"out": "res://docs/img/shots/yard_knock_gift.png", "time": 0.30, "zoom": 3.2, "cam": Vector2i(2, 2),
+			"hero": Vector2i(-2, 0), "hud": true, "knock": "gift"},
 	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
 	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
 			"hero": Vector2i.ZERO, "hud": true},
@@ -163,8 +174,41 @@ func _run() -> void:
 		# Взлетел с батута: за десять кадров до снимка летит вверх — к кадру он у верхней точки.
 		player.global_position = world.cell_to_world(Vector2i(camp.x + hero.x, camp.y - hero.y))
 		player.set("vel", Vector2(0.0, -150.0))
-	await _frames(10)
+	if view.has("knock"):
+		await _knock(String(view["knock"]), player, world, game)
+	else:
+		await _frames(10)
 	_save(out)
+
+
+## Пролог «Кто стучит?» (Knock) к снимку: "call" — третий, длинный удар колокольчика; "answer" — котик
+## ударил трижды, и снизу повторили; "gift" — росток под колокольчиком.
+func _knock(stage: String, player: Node2D, world: Node, game: Node) -> void:
+	var rules: GDScript = load("res://scripts/world/knock.gd")
+	var fx: GDScript = load("res://scripts/entities/knock_fx.gd")
+	var knock: RefCounted = game.get("knock")
+	var ui: Node = root.get_node_or_null("UI")
+	if ui != null and ui.get("hud") != null:
+		(ui.get("hud") as Node).call("clear_notes")   # строки начала игры к вечеру давно погасли
+	rules.set("staged", true)
+	player.set("facing", 1)
+	if stage == "gift":
+		knock.set("state", 3)   # Knock.St.GIFT
+		await _frames(30)
+		return
+	if stage == "answer":
+		knock.set("state", 1)   # Knock.St.CALLED: снизу стучат, котик отвечает
+		knock.set("rang", int(game.get("day_number")))
+		for pause in [0, 18, 34]:
+			await _frames(pause)
+			knock.call("ring", player, world.get("yard_bell"))
+	var strikes: int = 6 if stage == "answer" else 3
+	while _elapsed < HARD_LIMIT:
+		await process_frame
+		var live: Variant = fx.get("live")
+		if live != null and is_instance_valid(live) and int((live as Node).get("struck")) >= strikes:
+			break
+	await _frames(8)   # свет разгорелся, круги пошли
 
 
 func _save(out: String) -> void:

@@ -1,0 +1,710 @@
+//! Как выглядит мир: небо, тайлы, декор, домики, растения, лианы, постройки, вещи на земле,
+//! котик, лучи и кнопки.
+use super::{
+    light::{Light, Material, Painted},
+    ninja::{Pins, PINNED},
+    Scene, Tool, FRAME,
+};
+use crate::render::{blend, Canvas, DIGITS};
+use crate::{text, Action, BUTTONS, WIDTH};
+use mur_glitch_core::{
+    art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
+    body::cell_of,
+    canvas::{self, Draw, Rect},
+    cat::Outfit,
+    catalog::{Catalog, Item, Machine, Rgba, Tile},
+    decor::Decor,
+    flora::{self, Flora},
+    fog, glow, graves, hero,
+    inventory::Stack,
+    machines::{self, Album, Pen},
+    math::Vec2,
+    nap,
+    night::Shadow,
+    pixels::Image,
+    shades, shadow,
+    skis::{Ride, Stand},
+    sky::Hour,
+    street::Street,
+    terrain::{self, Biome},
+    world::{Grave, Pace, Spot},
+    worldgen::World,
+};
+use std::ops::Range;
+use std::rc::Rc;
+
+/// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
+const CROWN: (i32, i32) = (160, 260);
+/// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
+const TALL: (i32, i32) = (56, 72);
+/// Тень со всем, что над ней нарисовано, и могилка не выходят дальше за свою точку.
+const SHADE: f32 = 50.;
+/// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
+const ZOOM: f64 = 2.;
+
+const GOLD: u32 = 0xffc767;
+const MINT: u32 = 0x76f1cf;
+const IVORY: u32 = 0xfff4d0;
+/// Имя над двойником.
+const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
+
+/// Камни могилок: номер, место и окрас — и картинка по ним.
+#[derive(Default)]
+pub(super) struct Stones(Vec<((i64, Spot, u8), Rc<Image>)>);
+
+impl Stones {
+    fn of(&mut self, grave: &Grave, biome: Biome) -> Rc<Image> {
+        const MOST: usize = 64;
+        let key = (grave.seed, grave.spot, grave.coat);
+        if let Some((_, stone)) = self.0.iter().find(|(known, _)| *known == key) {
+            return stone.clone();
+        }
+        if self.0.len() == MOST {
+            self.0.remove(0);
+        }
+        let stone = Rc::new(graves::bake(grave, biome));
+        self.0.push((key, stone.clone()));
+        stone
+    }
+}
+
+/// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
+pub(crate) struct Gallery {
+    tiles: Atlas,
+    /// С какого номера в атласе за тайлами лежат картинки декора.
+    decor: u16,
+    /// Фоны клеток по их кодам: обшивка, дощатая стенка, дупло.
+    backs: [Picture; 3],
+    flora: Flora,
+    pub(super) album: Album,
+    /// Звёздочки, что торчат из стен.
+    pins: Pins,
+}
+
+impl Gallery {
+    pub fn new() -> Self {
+        let mut tiles = Atlas::new(&[Style::default(); 8]);
+        let first = tiles.tiles.len() as u16;
+        tiles.tiles.extend(decor());
+        // Обшивка — панель комнаты сквозь полупрозрачный зелёный (`World._build_sheath_layer`).
+        let mut sheath = tiles.tiles[usize::from(tiles.slot(Tile::ROOM_PANEL.0, 0))].clone();
+        for pixel in &mut sheath.0 {
+            for (part, share) in pixel.iter_mut().zip([0.55, 0.72, 0.48, 0.55]) {
+                *part = (f32::from(*part) * share).round() as u8;
+            }
+        }
+        let album = Album::new(&tiles, &Catalog::new(Biome::Meadow));
+        Self {
+            backs: [sheath, plank_wall(), hollow()],
+            flora: Flora::new(&tiles),
+            pins: Pins::new(album.icon(PINNED)),
+            album,
+            tiles,
+            decor: first,
+        }
+    }
+
+    /// Что стоит в мире. Фасады домов пекутся здесь же.
+    pub fn street(&self, land: &World) -> Street {
+        Street::new(land, &self.tiles)
+    }
+
+    /// Мешок погибшего (`ItemEntity._draw_bag`): куль с завязкой и значок первой вещи в нём.
+    fn draw_sack(&self, sketch: &mut canvas::Canvas, item: Item) {
+        let cloth = Rgba::rgb(0.30, 0.24, 0.18);
+        sketch.disk(Vec2::new(0., 1.), 7., cloth);
+        sketch.rect(Rect::new(-3., -8., 6., 4.), cloth);
+        sketch.rect(Rect::new(-4., -5., 8., 1.5), Rgba::rgb(0.85, 0.30, 0.28));
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        let to = Rect::new(-4., -2., 8., 8.);
+        let icon = self.album.icon(item);
+        sketch.region(icon, to, whole, Rgba::WHITE.alpha(0.9));
+    }
+
+    /// Вещь на земле (`ItemEntity._draw`): значок и, если она не одна, сколько их.
+    fn draw_thing(&self, sketch: &mut canvas::Canvas, item: Item, count: u32, alpha: f64) {
+        let to = Rect::new(-7., -7., 14., 14.);
+        let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
+        let icon = self.album.icon(item);
+        sketch.region(icon, to, whole, Rgba::WHITE.alpha(alpha));
+        if count < 2 {
+            return;
+        }
+        let dark = Rgba::rgb(0., 0., 0.).alpha(0.45 * alpha);
+        sketch.rect(Rect::new(-7., -9., 14., 8.), dark);
+        let digits = count.min(999).to_string();
+        let left = -2. * digits.len() as f32 + 0.5;
+        for (i, digit) in digits.bytes().enumerate() {
+            let bits = DIGITS[usize::from(digit - b'0')];
+            for dot in (0..15).filter(|dot| bits >> (14 - dot) & 1 == 1) {
+                let x = (left + (i * 4 + dot % 3) as f32).floor();
+                let dot = Rect::new(x, -8. + (dot / 3) as f32, 1., 1.);
+                sketch.rect(dot, Rgba::WHITE.alpha(alpha));
+            }
+        }
+    }
+}
+
+impl Scene {
+    /// Готовит кадр: уровни воды складываются в гладь, растения, лианы, котик и тень —
+    /// в список команд. Зовём раз на кадр, сколько бы шагов ни прошло.
+    pub fn settle(&mut self) {
+        self.view.settle(&mut self.world.cells);
+        self.sky.turn(&self.world.clock);
+        let Hour { ambient, phase, .. } = *self.sky.hour();
+        let [.., night] = phase;
+        self.light.get_mut().turn(ambient, &self.gallery.backs);
+        let mut sketch = std::mem::take(&mut self.sketch);
+        let mut behind = std::mem::take(&mut self.behind);
+        let mut crosses = std::mem::take(&mut self.crosses);
+        let mut stones = std::mem::take(&mut self.stones);
+        sketch.clear();
+        behind.clear();
+        crosses.clear();
+        let mut seams = Vec::new();
+        let mut done = |sketch: &canvas::Canvas, material| {
+            seams.push((sketch.list.len(), material));
+        };
+        let (left, top) = self.corner();
+        let frame = Rect::new(left as f32, top as f32, FRAME.0 as f32, FRAME.1 as f32);
+        let space = self.space();
+        let across = left - CROWN.0..left + FRAME.0 + CROWN.0;
+        let down = top..top + FRAME.1 + CROWN.1;
+        let world = &self.world;
+        let (biome, time) = (world.land.biome, world.clock.seconds);
+        self.draw_street(&mut behind, -1, frame);
+        self.draw_street(&mut sketch, 1, frame);
+        done(&sketch, Material::Plain);
+        if world.clock.is_night() {
+            self.draw_lit_windows(&mut sketch, frame);
+        }
+        done(&sketch, Material::Lit);
+        for (number, plant) in world.plants.iter().enumerate() {
+            let root = plant.root;
+            let seen = across.contains(&(root.x as i32)) && down.contains(&(root.y as i32));
+            if !plant.alive || !seen {
+                continue;
+            }
+            let from = |edge: f64| edge - root.x();
+            let (x, y) = cell_of(root.offset(0., 1.));
+            let ground = shadow::ground(&space, x, y, 3)
+                .map_or((0., 0.), |(start, end)| (from(start), from(end)));
+            let look = flora::Plant {
+                kind: plant.kind,
+                number,
+                biome,
+                stage: plant.stage(time),
+                fruit: plant.fruit.into(),
+                ground,
+                sway: ((time * 30.).sin() * plant.shake * 3.).round(),
+                floats: plant.floats(),
+                time,
+            };
+            sketch.move_to(root);
+            self.gallery.flora.draw(&mut sketch, &look);
+        }
+        for grave in &world.graves {
+            if frame.grow(SHADE).contains(grave.at.x, grave.at.y) {
+                let stone = stones.of(grave, biome);
+                graves::draw(&mut sketch, grave, &stone, time);
+            }
+        }
+        done(&sketch, Material::Glowing);
+        sketch.move_to(Vec2::default());
+        for (number, liana) in world.land.lianas.iter().enumerate() {
+            let x = liana.top.x * SIZE + SIZE / 2;
+            let hangs = liana.top.y * SIZE..(liana.top.y + liana.len) * SIZE;
+            if !across.contains(&x) || hangs.end < top || hangs.start > top + FRAME.1 {
+                continue;
+            }
+            for (from, cells) in world.liana_runs(number) {
+                let hook = Vec2::new(x.into(), ((liana.top.y + from) * SIZE).into());
+                let flora = &self.gallery.flora;
+                flora.vine(&mut sketch, hook, cells, number, time);
+            }
+        }
+        self.draw_street(&mut sketch, 2, frame);
+        self.draw_street(&mut sketch, 3, frame);
+        let middle = |cell: i32| cell * SIZE + SIZE / 2;
+        let mut built: Vec<usize> = (0..world.buildings.len())
+            .filter(|&i| {
+                let cell = world.buildings[i].cell;
+                (left - TALL.0..left + FRAME.0 + TALL.0).contains(&middle(cell.x))
+                    && (top - SIZE..top + FRAME.1 + TALL.1).contains(&middle(cell.y))
+            })
+            .collect();
+        built.sort_by_key(|&i| machines::layer(world.buildings[i].kind));
+        let place = |i: usize| {
+            let cell = world.buildings[i].cell;
+            let at = Vec2::new(middle(cell.x).into(), middle(cell.y).into());
+            ((cell.x, cell.y), at)
+        };
+        done(&sketch, Material::Plain);
+        for &i in &built {
+            let (cell, at) = place(i);
+            sketch.move_to(at);
+            Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+            if world.buildings[i].kind == Machine::Scoreboard {
+                self.draw_records(&mut sketch);
+            }
+        }
+        done(&sketch, Material::Glowing);
+        self.draw_overhead(&mut sketch, frame);
+        self.draw_folk(&mut sketch, frame);
+        for drop in &world.drops.list {
+            // Под конец срока вещь мигает.
+            let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
+            sketch.move_to(drop.position);
+            let Stack { item, count, .. } = drop.stack;
+            let alpha = if fades { 0.4 } else { 0.95 };
+            match drop.pin {
+                Some(cell) => self.gallery.pins.draw(&mut sketch, cell, alpha),
+                None => self.gallery.draw_thing(&mut sketch, item, count, alpha),
+            }
+        }
+        for loot in &world.loot {
+            sketch.move_to(loot.drop.position);
+            let Stack { item, count, .. } = loot.drop.stack;
+            if loot.bag.is_empty() {
+                self.gallery.draw_thing(&mut sketch, item, count, 0.95);
+            } else {
+                self.gallery.draw_sack(&mut sketch, item);
+            }
+        }
+        sketch.move_to(Vec2::default());
+        let hero = &world.hero;
+        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
+        let pose = self.gait.pose(hero, ride.stance);
+        if !hero.is_dead() {
+            let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
+            let wide = self.doze.shadow();
+            if !ride.has_own_shadow() || self.doze.lie > 0. {
+                shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            }
+            let (mood, outfit) = (self.gait.mood(), Outfit::of(biome));
+            let drawing = (&pose, &mood, &outfit);
+            let body = (&self.doze, &ride);
+            nap::draw(&mut sketch, hero.position, body, self.look, drawing);
+        }
+        let near = self.frame().grow(SHADE);
+        for shade in &world.phantoms {
+            let at = shade.position;
+            if near.contains(at.x, at.y) {
+                sketch.move_to(Vec2::default());
+                shades::ground(&mut sketch, &space, shade.kind, at, shade.on_ground);
+                sketch.move_to(at);
+                shades::draw(&mut sketch, &shade.shade(), biome, (self.look, &pose));
+                if shade.kind == Shadow::Doppel {
+                    // Двойник притворяется одним из котиков посёлка.
+                    let lore = &world.land.lore;
+                    let name = lore.crew[lore.impostor].full_name();
+                    let left = -text::width(&name, 1) / 2;
+                    text::write(&mut sketch, (left, -24), &name, NAME);
+                }
+            }
+        }
+        self.draw_ninjas(&mut sketch, frame);
+        self.draw_cabin_fronts(&mut sketch, frame);
+        self.draw_stars(&mut sketch);
+        done(&sketch, Material::Plain);
+        self.draw_ninja_eyes(&mut sketch, frame);
+        for &i in &built {
+            if world.buildings[i].kind == Machine::CatBed {
+                let (cell, at) = place(i);
+                sketch.move_to(at);
+                Pen::new(&mut sketch, cell, time).cat_bed_front();
+            }
+        }
+        sketch.move_to(Vec2::default());
+        let tile = |x: i32, y: i32| world.cells.tile(x, y);
+        glow::glows(&mut sketch, &world.lights, tile, night, frame);
+        self.sparks.draw(&mut sketch, world, frame);
+        let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
+        let view =
+            [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
+        machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
+        done(&sketch, Material::Glowing);
+        self.draw_speech(&mut sketch, frame);
+        done(&sketch, Material::Lit);
+        (self.sketch, self.seams) = (sketch, seams);
+        (self.behind, self.crosses) = (behind, crosses);
+        self.stones = stones;
+        self.flashes.clear();
+        self.fireworks.draw(&mut self.flashes);
+    }
+
+    pub fn draw(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
+        self.draw_world(pixels, pressed);
+        self.draw_respite(&mut Canvas(pixels));
+    }
+
+    fn draw_world(&self, pixels: &mut [u32], pressed: impl Fn(Action) -> bool) {
+        let corner = self.corner();
+        let mut light = self.light.borrow_mut();
+        light.seen = self.seen(corner);
+        let mut canvas = Canvas(pixels);
+        self.draw_ground(&mut canvas, &mut light, corner);
+        let mut from = 0;
+        for &(to, material) in &self.seams {
+            canvas.play(&self.sketch.list[from..to], corner, &mut light, material);
+            from = to;
+        }
+        for flash in &self.flashes.list {
+            if let Draw::Rect(rect, color) = flash {
+                canvas.fill(*rect, bytes(*color), corner);
+            }
+        }
+        if self.is_foggy() {
+            let explored = &self.world.explored;
+            self.fog.draw(canvas.0, FRAME, corner, explored);
+        }
+        let crosses = &self.crosses.list;
+        canvas.play(crosses, corner, &mut light, Material::Glowing);
+        self.draw_titles(&mut canvas);
+        self.draw_hud(&mut canvas);
+        if self.has_window() {
+            self.draw_window(&mut canvas);
+            return;
+        }
+        for (action, x, y) in BUTTONS {
+            let color = match action {
+                Action::Dig if self.tool == Tool::Dig => GOLD,
+                Action::Place if self.tool == Tool::Build => MINT,
+                Action::Pulse if self.world.charge() >= 1. => MINT,
+                Action::Dig | Action::Place | Action::Pulse => IVORY,
+                Action::Left | Action::Right | Action::Jump => IVORY,
+                Action::Down if self.has_way_down() => IVORY,
+                Action::Atlas | Action::Bag => MINT,
+                _ => continue,
+            };
+            canvas.button(x, y, action, pressed(action), color, None);
+        }
+    }
+
+    /// В мастерской карта своя и видна целиком.
+    fn is_foggy(&self) -> bool {
+        self.world.clock.pace == Pace::Game
+    }
+
+    /// Ряды клеток кадра: от какой до какой точки в них что-то видно сквозь туман.
+    fn seen(&self, (left, top): (i32, i32)) -> Vec<Range<usize>> {
+        let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
+        let shown = |x: i32, y: i32| !self.is_foggy() || !fog::hides(&self.world.explored, x, y);
+        let row = |y: i32| {
+            let first = columns.clone().find(|&x| shown(x, y));
+            let last = columns.clone().rfind(|&x| shown(x, y));
+            let place = |x: i32| (x * SIZE - left).clamp(0, FRAME.0) as usize;
+            first.map_or(0..0, |first| place(first)..place(last.unwrap_or(first) + 1))
+        };
+        (top / SIZE..=(top + FRAME.1 - 1) / SIZE).map(row).collect()
+    }
+
+    /// Небо, задняя стена пещер, фоны, тайлы и декор. Между фонами и тайлами лежит то, что
+    /// стоит за клетками, но бывает оно редко.
+    fn draw_ground(&self, canvas: &mut Canvas, light: &mut Light, corner: (i32, i32)) {
+        let behind = &self.behind.list;
+        self.draw_sky(canvas, corner);
+        if behind.is_empty() {
+            self.draw_cells(canvas, light, corner, (true, true));
+            return;
+        }
+        self.draw_cells(canvas, light, corner, (true, false));
+        canvas.play(behind, corner, light, Material::Plain);
+        self.draw_cells(canvas, light, corner, (false, true));
+    }
+
+    fn draw_sky(&self, canvas: &mut Canvas, (left, top): (i32, i32)) {
+        let world = &self.world;
+        let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
+        let walls = &world.walls[*columns.start() as usize..=*columns.end() as usize];
+        // Небо видно до самого низкого столбца рельефа.
+        let sky = (i32::from(walls.iter().copied().max().unwrap_or(0)) + 1) * SIZE - top;
+        self.sky
+            .draw(canvas.0, sky, (left, top), world.clock.seconds);
+    }
+
+    /// Клетки кадра: стена с фоном, тайл с декором или всё вместе. Того, что закроет туман,
+    /// не рисуем.
+    fn draw_cells(
+        &self,
+        canvas: &mut Canvas,
+        light: &mut Light,
+        (left, top): (i32, i32),
+        (has_back, has_front): (bool, bool),
+    ) {
+        let atlas = &self.gallery.tiles;
+        let world = &self.world;
+        let decor = Decor::new(&world.land, world.cells.tiles(), &self.view);
+        let columns = left / SIZE..=(left + FRAME.0 - 1) / SIZE;
+        for y in top / SIZE..=(top + FRAME.1 - 1) / SIZE {
+            for x in columns.clone() {
+                if self.is_foggy() && fog::hides(&world.explored, x, y) {
+                    continue;
+                }
+                let (column, row) = (x as usize, y as usize);
+                let at = (x * SIZE - left, y * SIZE - top);
+                let slot = self.view.slot(atlas, &world.cells, column, row);
+                light.light_up(atlas, slot);
+                let front = light.tiles.get(&slot);
+                if has_back && !front.is_some_and(|tile| tile.solid) {
+                    if y > i32::from(world.walls[column]) {
+                        let wall = self.sky.wall((x, y), self.view.depth_at(column, row));
+                        canvas.block(&wall, true, at);
+                    }
+                    let back = usize::from(world.backs[row * terrain::WIDTH + column]);
+                    if let Some(back) = back.checked_sub(1).and_then(|code| light.backs.get(code)) {
+                        canvas.block(&back.dots, back.solid, at);
+                    }
+                }
+                if !has_front {
+                    continue;
+                }
+                if let Some(front) = front {
+                    canvas.block(&front.dots, front.solid, at);
+                }
+                if let Some(picture) = decor.at(column, row) {
+                    let slot = self.gallery.decor + picture as u16;
+                    light.light_up(atlas, slot);
+                    canvas.block(&light.tiles[&slot].dots, false, at);
+                }
+            }
+        }
+    }
+}
+
+/// Видеокарта красит точку, если её середина внутри фигуры.
+fn edge(place: f32, corner: i32) -> i32 {
+    (place - 0.5).ceil() as i32 - corner
+}
+
+/// Непрозрачность 0..=255 в долях `blend`.
+fn share(alpha: u8) -> i32 {
+    (i32::from(alpha) * 256 + 127) / 255
+}
+
+/// Кладёт готовую точку 0xAARRGGBB поверх кадра.
+fn lay(below: &mut u32, dot: u32) {
+    match (dot >> 24) as u8 {
+        0 => (),
+        255 => *below = dot,
+        alpha => *below = 0xff000000 | blend(*below, dot, share(alpha)),
+    }
+}
+
+/// То же, что `blend`, но доля уже от 0 до 256: такие точки считаются пачками.
+fn mix(below: u32, ink: u32, share: u32) -> u32 {
+    let pair = |mask| (((below & mask) * (256 - share) + (ink & mask) * share) >> 8) & mask;
+    pair(0x00ff_00ff) | pair(0x0000_ff00)
+}
+
+/// Точка картинки, умноженная на оттенок.
+fn tinted(dot: [u8; 4], tint: [u8; 4]) -> [u8; 4] {
+    std::array::from_fn(|i| (u16::from(dot[i]) * u16::from(tint[i]) / 255) as u8)
+}
+
+fn bytes(color: Rgba) -> [u8; 4] {
+    [color.r, color.g, color.b, color.a].map(|part| (part * 255.).round() as u8)
+}
+
+impl Canvas<'_> {
+    /// Картинка клетки поверх кадра. Непрозрачная ложится рядами целиком.
+    fn block(&mut self, dots: &[u32; 256], solid: bool, (x, y): (i32, i32)) {
+        let across = x.max(0)..(x + SIZE).min(FRAME.0);
+        for v in y.max(0)..(y + SIZE).min(FRAME.1) {
+            let row = &dots[((v - y) * SIZE) as usize..][..SIZE as usize];
+            let row = &row[(across.start - x) as usize..(across.end - x) as usize];
+            let line = v as usize * WIDTH + across.start as usize;
+            let line = &mut self.0[line..line + row.len()];
+            if solid {
+                line.copy_from_slice(row);
+                continue;
+            }
+            for (below, &dot) in line.iter_mut().zip(row) {
+                lay(below, dot);
+            }
+        }
+    }
+
+    /// Большая картинка точка в точку, `(x, y)` — её место в кадре.
+    fn painted(&mut self, picture: &Painted, (x, y): (i32, i32)) {
+        let (width, height) = (picture.image.width, picture.image.height);
+        let across = x.max(0)..(x + width).min(FRAME.0);
+        if across.is_empty() {
+            return;
+        }
+        for v in y.max(0)..(y + height).min(FRAME.1) {
+            let row = &picture.places[((v - y) * width) as usize..][..width as usize];
+            let row = &row[(across.start - x) as usize..(across.end - x) as usize];
+            let line = v as usize * WIDTH + across.start as usize;
+            let line = &mut self.0[line..line + row.len()];
+            for (below, &place) in line.iter_mut().zip(row) {
+                lay(below, picture.lit[usize::from(place)]);
+            }
+        }
+    }
+
+    /// Точка с непрозрачностью. Место уже внутри кадра.
+    fn dab(&mut self, x: i32, y: i32, color: u32, alpha: u8) {
+        let pixel = &mut self.0[y as usize * WIDTH + x as usize];
+        *pixel = 0xff000000 | blend(*pixel, color, share(alpha));
+    }
+
+    /// Команды холста в точках мира. `corner` — левый верхний угол кадра.
+    fn play(&mut self, list: &[Draw], corner: (i32, i32), light: &mut Light, material: Material) {
+        for draw in list {
+            match draw {
+                Draw::Rect(rect, color) => {
+                    self.fill(*rect, light.on(bytes(*color), material), corner);
+                }
+                Draw::Picture {
+                    image,
+                    to,
+                    from,
+                    tint,
+                } => {
+                    if *tint == Rgba::WHITE && draw.is_whole() {
+                        if let Some(picture) = light.picture(image, material) {
+                            let at = (edge(to.x, corner.0), edge(to.y, corner.1));
+                            self.painted(picture, at);
+                            continue;
+                        }
+                    }
+                    let tint = bytes(*tint);
+                    self.stamp(image, *to, *from, corner, |dot| {
+                        light.on(tinted(dot, tint), material)
+                    });
+                }
+                Draw::Line {
+                    from,
+                    to,
+                    width,
+                    color,
+                } if from.x == to.x || from.y == to.y => {
+                    // Прямая линия — тот же прямоугольник, он ложится рядами целиком.
+                    let (x, y) = (from.x.min(to.x), from.y.min(to.y));
+                    let (dx, dy) = ((to.x - from.x).abs(), (to.y - from.y).abs());
+                    let rect = if dy == 0. {
+                        Rect::new(x, y - width / 2., dx, *width)
+                    } else {
+                        Rect::new(x - width / 2., y, *width, dy)
+                    };
+                    self.fill(rect, light.on(bytes(*color), material), corner);
+                }
+                Draw::Glow(rect, color) => self.halo(*rect, *color, corner, light),
+                _ => self.shape(draw, corner, |color| light.on(bytes(color), material)),
+            }
+        }
+    }
+
+    /// Ореол: круг одного цвета, к краю он гаснет. Ночь его не темнит. Там, где клетку закроет
+    /// туман, не рисуем.
+    fn halo(&mut self, rect: Rect, color: Rgba, (left, top): (i32, i32), light: &Light) {
+        let [r, g, b, _] = bytes(glow::warm(color));
+        let ink = u32::from_be_bytes([0, r, g, b]);
+        // Сколько цвета ложится в точку при каждой плотности, в долях `blend`.
+        let shares: [u32; 256] =
+            std::array::from_fn(|dense| (dense as f32 * color.a * (256. / 255.)).round() as u32);
+        let texel = |place: i32, corner: f32, side: f32| {
+            let texel = (place as f32 + 0.5 - corner) * (glow::SIDE as f32 / side);
+            (texel as usize).min(glow::SIDE - 1)
+        };
+        let columns = edge(rect.x, left).max(0)..edge(rect.right(), left).min(FRAME.0);
+        let places: Vec<_> = columns
+            .clone()
+            .map(|u| texel(u + left, rect.x, rect.w))
+            .collect();
+        let (mut row, mut ready) = (vec![0; places.len()], usize::MAX);
+        for v in edge(rect.y, top).max(0)..edge(rect.bottom(), top).min(FRAME.1) {
+            // Точка картинки ореола занимает несколько рядов кадра: доли у них общие.
+            let texel = texel(v + top, rect.y, rect.h);
+            if texel != ready {
+                ready = texel;
+                for (share, &place) in row.iter_mut().zip(&places) {
+                    *share = shares[usize::from(light.fade[texel][place])];
+                }
+            }
+            let Some(first) = row.iter().position(|&share| share > 0) else {
+                continue;
+            };
+            let last = row.len() - row.iter().rev().take_while(|&&share| share == 0).count();
+            let seen = &light.seen[((v + top) / SIZE - top / SIZE) as usize];
+            let from = (columns.start as usize + first).max(seen.start);
+            let to = (columns.start as usize + last).min(seen.end);
+            if from >= to {
+                continue;
+            }
+            let line = &mut self.0[v as usize * WIDTH..][from..to];
+            let row = &row[from - columns.start as usize..];
+            for (below, &share) in line.iter_mut().zip(row) {
+                *below = 0xff000000 | mix(*below, ink, share);
+            }
+        }
+    }
+
+    /// Линия, круг, треугольник: точку красим, если внутри её середина.
+    fn shape(&mut self, draw: &Draw, (left, top): (i32, i32), lit: impl Fn(Rgba) -> [u8; 4]) {
+        let area = draw.bounds();
+        for v in edge(area.y, top).max(0)..edge(area.bottom(), top).min(FRAME.1) {
+            for u in edge(area.x, left).max(0)..edge(area.right(), left).min(FRAME.0) {
+                let middle = |place: i32| place as f32 + 0.5;
+                if let Some(ink) = draw.ink(middle(u + left), middle(v + top)) {
+                    let [r, g, b, a] = lit(ink);
+                    self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
+                }
+            }
+        }
+    }
+
+    pub(super) fn fill(&mut self, rect: Rect, [r, g, b, a]: [u8; 4], (left, top): (i32, i32)) {
+        let (x, right) = (edge(rect.x, left), edge(rect.right(), left));
+        let (y, bottom) = (edge(rect.y, top), edge(rect.bottom(), top));
+        let ink = u32::from_be_bytes([0, r, g, b]);
+        if a == 255 {
+            self.rect(x, y, right - x, bottom - y, ink);
+            return;
+        }
+        for v in y.max(0)..bottom.min(FRAME.1) {
+            for u in x.max(0)..right.min(FRAME.0) {
+                self.dab(u, v, ink, a);
+            }
+        }
+    }
+
+    /// Кусок картинки без сглаживания, цвет умножается на оттенок.
+    pub(super) fn picture(
+        &mut self,
+        image: &Image,
+        to: Rect,
+        from: Rect,
+        tint: [u8; 4],
+        corner: (i32, i32),
+    ) {
+        self.stamp(image, to, from, corner, |dot| tinted(dot, tint));
+    }
+
+    /// Кусок картинки, каждую точку которого перекрашивает `ink`.
+    fn stamp(
+        &mut self,
+        image: &Image,
+        to: Rect,
+        from: Rect,
+        (left, top): (i32, i32),
+        ink: impl Fn([u8; 4]) -> [u8; 4],
+    ) {
+        let texel = |place: i32, to: f32, from: f32, scale: f32| {
+            (from + (place as f32 + 0.5 - to) * scale) as i32
+        };
+        let (wide, tall) = (from.w / to.w, from.h / to.h);
+        for v in edge(to.y, top).max(0)..edge(to.bottom(), top).min(FRAME.1) {
+            let row = texel(v + top, to.y, from.y, tall) * image.width;
+            for u in edge(to.x, left).max(0)..edge(to.right(), left).min(FRAME.0) {
+                let column = texel(u + left, to.x, from.x, wide);
+                let dot = image.pixels[(row + column) as usize];
+                if dot[3] != 0 {
+                    let [r, g, b, a] = ink(dot);
+                    self.dab(u, v, u32::from_be_bytes([0, r, g, b]), a);
+                }
+            }
+        }
+    }
+}

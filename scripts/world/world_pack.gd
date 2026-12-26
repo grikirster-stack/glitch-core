@@ -148,6 +148,12 @@ static func night_danger() -> float:
 	return _num("rules", "night_danger", 1.0)
 
 
+## Спокойные ночи: ни теней, ни ниндзя, ни большой птицы. Красный отсчёт «НОЧЬ ЧЕРЕЗ» в таком мире
+## пугал бы зря («Космосклон», «Резиновый лес», «Заводной двор»).
+static func calm_nights() -> bool:
+	return night_danger() <= 0.0 and not mob_on("ninja") and not mob_on("birds")
+
+
 static func regrow() -> float:
 	return _num("rules", "regrow", 1.0)
 
@@ -163,7 +169,8 @@ static func mob_on(kind: String) -> bool:
 		return false
 	if data.is_empty():
 		return true
-	return bool((data["rules"]["mobs"] as Dictionary).get(kind, true))
+	var mobs: Dictionary = (data.get("rules", {}) as Dictionary).get("mobs", {})
+	return bool(mobs.get(kind, true))
 
 
 static func gen(key: String, def: float) -> float:
@@ -1160,6 +1167,7 @@ static func apply_text(src: String) -> String:
 static func apply(p: Dictionary, src: String) -> void:
 	data = p
 	text = src
+	Biomes.own_plants = plant_kinds()
 	_slots.clear()
 	for k in (p["blocks"] as Array).size():
 		_slots[String(p["blocks"][k]["key"])] = k
@@ -1176,6 +1184,7 @@ static func clear() -> void:
 		return
 	data = {}
 	text = ""
+	Biomes.own_plants = []
 	_slots.clear()
 	DB.reset_world_pack()
 	Village.overrides = {}

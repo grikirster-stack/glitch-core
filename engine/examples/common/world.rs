@@ -1,0 +1,840 @@
+//! Мир, записанный словами и числами: так же его описывает tools/load_reference.gd.
+//! Общее для проверок `verify_load` и `verify_play`, каждая берёт не всё.
+#![allow(dead_code)]
+
+use mur_glitch_core::{
+    beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
+    catalog::{self, Item, Machine, Tile},
+    dna,
+    drops::Drop,
+    godot::Variant,
+    inventory::Stack,
+    math::Vec2,
+    night::Shadow,
+    skills::Skills,
+    terrain::WIDTH,
+    world::{Building, GameWorld, Loot, Omen, Plant, Player, Press, PressState, Sower, Work},
+    worldgen::{Cell, Place, PlantKind},
+};
+
+/// Игрок на ПК с навыками из выгрузки.
+pub fn player(case: &Variant) -> Player {
+    Player {
+        hotbar: 10,
+        skills: Skills(case.int("skills", 0)),
+        auto_step: false,
+    }
+}
+
+pub fn numbers<'a>(case: &'a Variant, key: &str) -> &'a [f64] {
+    match case.get(key) {
+        Some(Variant::PackedFloat64Array(numbers)) => numbers,
+        other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+pub fn floats<'a>(case: &'a Variant, key: &str) -> &'a [f32] {
+    match case.get(key) {
+        Some(Variant::PackedFloat32Array(numbers)) => numbers,
+        other => panic!("{key} — не числа, а {other:?}"),
+    }
+}
+
+/// Сверить всех теней кадра. Числа их идут подряд, сначала — сколько теней.
+pub fn meet(when: &str, world: &GameWorld, shades: &mut &[f32]) -> bool {
+    const SHADE: usize = 18;
+    let (count, rest) = shades.split_first().unwrap();
+    let (pack, rest) = rest.split_at(*count as usize * SHADE);
+    *shades = rest;
+    let rust: Vec<[f32; SHADE]> = world
+        .phantoms
+        .iter()
+        .map(|phantom| phantom.numbers().map(|number| number as f32))
+        .collect();
+    let godot = pack.as_chunks::<SHADE>().0;
+    if godot.len() != rust.len() {
+        eprintln!("{when}, теней {} и {}", godot.len(), rust.len());
+    }
+    let pairs = godot.iter().zip(&rust).enumerate();
+    let wrong = pairs.filter(|(_, (godot, rust))| godot != rust);
+    let wrong = wrong.inspect(|(i, (godot, rust))| {
+        eprintln!("{when}, тень {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+        eprintln!("  {:?}", world.phantoms[*i]);
+    });
+    wrong.count() == 0 && godot.len() == rust.len()
+}
+
+/// Сверить всех ниндзя и звёздочки кадра (`_all_ninjas` в инструменте).
+pub fn meet_ninjas(when: &str, world: &GameWorld, saved: &mut &[f64]) -> bool {
+    let squad = world.ninjas.iter().map(|ninja| {
+        let mut numbers = ninja.numbers().to_vec();
+        numbers.push((ninja.rolls() & 0xFF_FFFF) as f64);
+        numbers
+    });
+    let stars = world.stars.iter().map(|star| star.numbers().to_vec());
+    let mut same = true;
+    let groups = [("ниндзя", squad.collect()), ("звёздочка", stars.collect())];
+    for (name, rust) in groups as [(&str, Vec<Vec<f64>>); 2] {
+        let width = if name == "ниндзя" { 19 } else { 9 };
+        let (count, rest) = saved.split_first().unwrap();
+        let (godot, rest) = rest.split_at(*count as usize * width);
+        *saved = rest;
+        let godot: Vec<_> = godot.chunks(width).collect();
+        if godot.len() != rust.len() {
+            eprintln!("{when}, {name}: {} и {}", godot.len(), rust.len());
+            same = false;
+        }
+        for (i, (godot, rust)) in godot.iter().zip(&rust).enumerate() {
+            if godot != rust {
+                eprintln!("{when}, {name} {i}\n  Godot {godot:?}\n  Rust  {rust:?}");
+                same = false;
+            }
+        }
+    }
+    same
+}
+
+/// Позвать тень, как инструмент: место и номер вида.
+pub fn beckon(world: &mut GameWorld, order: &[Variant]) {
+    let Variant::Vector2i([x, y]) = order[1] else {
+        panic!("место тени {:?}", order[1]);
+    };
+    let kind = order[2].as_int().unwrap() as usize;
+    world.beckon(Cell { x, y }, Shadow::ALL[kind]);
+}
+
+/// Останется ли от постройки, которую сломала тень, предмет, решает случай. Инструмент такие
+/// предметы убирает, уберём и мы. Постройку из раздатчика, она ждёт меньше, он не трогает.
+pub fn sweep_wrecks(world: &mut GameWorld) {
+    let wrecked = |omen: &Omen| matches!(omen, Omen::Wrecked { .. });
+    if world.taken.is_none() && world.omens.iter().any(wrecked) {
+        let catalog = &world.catalog;
+        let built = |drop: &Drop| {
+            matches!(
+                catalog.item(drop.stack.item).place,
+                catalog::Place::Machine(_)
+            )
+        };
+        let drops = &mut world.drops.list;
+        drops.retain(|drop| drop.age > 0.0 || drop.delay <= 0.3 || !built(drop));
+    }
+}
+
+/// Нашивка, окрас и ник котика из выгрузки (`_dress` в инструменте).
+pub fn sower(case: &Variant) -> Sower {
+    let coat = case.int("look", 0) as u8;
+    Sower {
+        dna: dna::patch(case.text("patch", "")).map_or(0, |patch| dna::of(&patch, coat)),
+        coat: coat & 15,
+        nick: case.text("nick", "").into(),
+    }
+}
+
+/// Куда подпрыгнула новая вещь и два ли вышло семечка, в игре решает случай. Берём, как вышло
+/// там.
+pub fn settle(drop: &mut Drop, toss: Option<&[f64; 3]>) {
+    let &[x, y, count] = toss.expect("в игре выпало меньше вещей");
+    drop.velocity = Vec2::new(x, y);
+    let count = count as u32;
+    let lucky = PlantKind::from_seed(drop.stack.item).is_some() && (1..=2).contains(&count);
+    if lucky && (1..=2).contains(&drop.stack.count) {
+        drop.stack.count = count;
+    }
+    assert_eq!(drop.stack.count, count, "выпало {:?}", drop.stack);
+}
+
+pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> usize {
+    let differs = |(part, actual): &(&str, Variant)| expected.get(part).expect(part) != actual;
+    let wrong: Vec<_> = parts.into_iter().filter(differs).collect();
+    for (part, actual) in &wrong {
+        let places = differ(expected.get(part).unwrap(), actual);
+        eprintln!("{when}, {part}: {places}");
+    }
+    wrong.len()
+}
+
+/// Что в файле меняют системы, которых в ядре ещё нет: цели, усталость, подарки рассвета. Список
+/// шлюзов не читает и сама игра.
+const WAITING: [&str; 11] = [
+    ".game.stats_mined",
+    ".game.stats_ore",
+    ".game.objective_stage",
+    ".game.nights_survived",
+    ".player.fatigue",
+    ".world.airlocks",
+    ".player.gift",
+    ".player.gift_dawns",
+    ".player.gift_clock",
+    ".player.gift_at",
+    ".player.perk_until",
+];
+/// То же у построек: счётчики маяка, которые никто не читает.
+const MACHINES: [&str; 2] = [".heals", ".revealed"];
+
+/// Поле, которое в двух файлах разное. `None` — его там нет.
+struct Gap<'a> {
+    path: String,
+    godot: Option<&'a Variant>,
+    rust: Option<&'a Variant>,
+}
+
+impl Gap<'_> {
+    /// Так и задумано. `whole` — ядро обязано записать каждое поле, которое пишет игра.
+    fn is_known(&self, whole: bool) -> bool {
+        let machine = self.path.starts_with(".machines");
+        let waiting = WAITING.iter().any(|known| self.path.starts_with(known))
+            || machine && MACHINES.iter().any(|known| self.path.ends_with(known));
+        waiting
+            || match (self.godot, self.rust) {
+                // Новой постройке ядро пишет не всё, остальное у неё пока пусто.
+                (Some(godot), None) => !whole || machine && is_blank(godot),
+                // Сразу после загрузки игра до первого такта не знает, горел ли вход.
+                (None, Some(_)) => self.path.ends_with(".beam_memory"),
+                _ => false,
+            }
+    }
+}
+
+/// Файл, который записала игра, деревом разделов.
+pub fn tree(case: &Variant, key: &str) -> Variant {
+    let file = case.get(key).and_then(Variant::as_bytes);
+    file.and_then(Variant::decode).expect(key)
+}
+
+/// Сверить файл, который пишет ядро, с тем, что пишет игра (`Save.gather`). Не `whole` —
+/// старый мир, где игра дописывает нули вместо полей, которых тогда не было, или новый,
+/// где ядро пишет только то, что само умеет.
+pub fn compare_save(when: &str, mut godot: Variant, world: &GameWorld, whole: bool) -> usize {
+    let mut rust = world.save();
+    // Вещи на земле и список виденного ядро хранит в своём порядке.
+    for tree in [&mut godot, &mut rust] {
+        sort(tree.get_mut("items").unwrap());
+        let player = tree.get_mut("player").unwrap();
+        sort(player.get_mut("seen").unwrap());
+    }
+    let game = godot.get_mut("game").unwrap();
+    // Список плодов другой длины игра не читает, а пустой значит, что все плоды на местах.
+    if game.list("flora").len() != game.list("plants").len() {
+        for tree in [&mut godot, &mut rust] {
+            tree.get_mut("game").unwrap().set("flora", Variant::Nil);
+        }
+    }
+    let mut gaps = Vec::new();
+    diverge(String::new(), &godot, &rust, &mut gaps);
+    gaps.retain(|gap| !gap.is_known(whole));
+    let short = |value: Option<&Variant>| -> String {
+        let text = value.map_or("нет".into(), |value| format!("{value:?}"));
+        text.chars().take(160).collect()
+    };
+    for Gap { path, godot, rust } in gaps.iter().take(20) {
+        eprintln!(
+            "{when}, файл{path}\n  Godot {}\n  Rust  {}",
+            short(*godot),
+            short(*rust)
+        );
+    }
+    gaps.len()
+}
+
+fn sort(list: &mut Variant) {
+    if let Variant::Array(items) = list {
+        items.sort_by_key(|item| format!("{item:?}"));
+    }
+}
+
+fn is_blank(value: &Variant) -> bool {
+    match value {
+        Variant::Dictionary(fields) => fields.0.is_empty(),
+        Variant::Array(items) => items.is_empty(),
+        _ => value.as_float() == Some(0.0),
+    }
+}
+
+fn diverge<'a>(path: String, godot: &'a Variant, rust: &'a Variant, gaps: &mut Vec<Gap<'a>>) {
+    match (godot, rust) {
+        (Variant::Dictionary(a), Variant::Dictionary(b)) => {
+            let named = |key: &Variant| match key.as_str() {
+                Some(name) => format!("{path}.{name}"),
+                None => format!("{path}.{key:?}"),
+            };
+            for (key, godot) in &a.0 {
+                match b.0.iter().find(|(other, _)| other == key) {
+                    Some((_, rust)) => diverge(named(key), godot, rust, gaps),
+                    None => gaps.push(Gap {
+                        path: named(key),
+                        godot: Some(godot),
+                        rust: None,
+                    }),
+                }
+            }
+            let extra =
+                b.0.iter()
+                    .filter(|(key, _)| !a.0.iter().any(|(other, _)| other == key));
+            gaps.extend(extra.map(|(key, rust)| Gap {
+                path: named(key),
+                godot: None,
+                rust: Some(rust),
+            }));
+        }
+        (Variant::Array(a), Variant::Array(b)) if a.len() == b.len() => {
+            for (i, (godot, rust)) in a.iter().zip(b).enumerate() {
+                diverge(format!("{path}[{i}]"), godot, rust, gaps);
+            }
+        }
+        _ if godot != rust => gaps.push(Gap {
+            path,
+            godot: Some(godot),
+            rust: Some(rust),
+        }),
+        _ => {}
+    }
+}
+
+/// Кадр в двух числах, как `_trace` в инструменте.
+pub fn trace(world: &GameWorld) -> [i32; 2] {
+    let gate = |i: usize| match world.buildings[i].kind {
+        Machine::Lever | Machine::Button | Machine::Plate | Machine::Sensor => {
+            matches!(
+                world.beams.placed()[i].device,
+                Device::Gate { open: true, .. }
+            )
+        }
+        _ => false,
+    };
+    let numbers = (0..world.buildings.len()).filter(|&i| gate(i));
+    let gates = numbers.map(|i| (i as i32 + 1).pow(2)).sum();
+    let doors = world.cells.tiles().iter();
+    let doors = doors
+        .filter(|&&tile| tile == Tile::LIGHT_DOOR_OPEN.0)
+        .count();
+    [gates, (world.beams.segments().len() * 1000 + doors) as i32]
+}
+
+/// Что меняется, пока мир живёт.
+pub fn relive(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+    let bytes = |layer: &[u8]| Variant::PackedByteArray(layer.to_vec());
+    let clock = world.clock;
+    let clock = format!("{} {} {}", clock.day, bits(clock.time), bits(clock.seconds));
+    let buildings = lines(0..world.buildings.len(), |i| building(world, i));
+    vec![
+        ("clock", Variant::String(clock)),
+        ("tiles", bytes(world.cells.tiles())),
+        ("buildings", buildings),
+        ("rays", rays(world)),
+        ("explored", bytes(&world.explored)),
+        ("plants", lines(&world.plants, plant)),
+    ]
+}
+
+/// Где разошлись: первая строка текста или первый байт слоя.
+pub fn differ(godot: &Variant, rust: &Variant) -> String {
+    match (godot, rust) {
+        (Variant::String(godot), Variant::String(rust)) => {
+            let lines = godot.lines().zip(rust.lines()).enumerate();
+            let first = lines.into_iter().find(|(_, (a, b))| a != b);
+            let count = |text: &str| text.lines().count();
+            first.map_or_else(
+                || format!("строк {} и {}", count(godot), count(rust)),
+                |(i, (a, b))| format!("строка {i}\n  Godot {a}\n  Rust  {b}"),
+            )
+        }
+        (Variant::PackedByteArray(godot), Variant::PackedByteArray(rust)) => {
+            let wrong = |i: &usize| godot.get(*i) != rust.get(*i);
+            let all: Vec<_> = (0..godot.len().max(rust.len())).filter(wrong).collect();
+            let i = all[0];
+            let (x, y) = (i % WIDTH, i / WIDTH);
+            let (a, b) = (godot.get(i), rust.get(i));
+            format!("{} клеток, первая {x} {y}: {a:?} и {b:?}", all.len())
+        }
+        (Variant::PackedInt32Array(godot), Variant::PackedInt32Array(rust)) => {
+            let first = godot.iter().zip(rust).position(|(a, b)| a != b);
+            let from = first.unwrap_or(godot.len().min(rust.len()));
+            let part =
+                |numbers: &[i32]| format!("{:?}", &numbers[from..numbers.len().min(from + 8)]);
+            let (a, b) = (godot.len(), rust.len());
+            format!(
+                "чисел {a} и {b}, с {from}: {} и {}",
+                part(godot),
+                part(rust)
+            )
+        }
+        _ => format!("{godot:?} и {rust:?}"),
+    }
+}
+
+pub fn describe(world: &GameWorld) -> Vec<(&'static str, Variant)> {
+    let bytes = |layer: &[u8]| Variant::PackedByteArray(layer.to_vec());
+    let queue = world.cells.water_queue().iter().map(|&i| i as i32);
+    vec![
+        ("tiles", bytes(world.cells.tiles())),
+        ("fluid", bytes(world.cells.water())),
+        ("lava", bytes(world.cells.lava())),
+        ("queue", Variant::PackedInt32Array(queue.collect())),
+        ("explored", bytes(&world.explored)),
+        ("backs", bytes(&world.backs)),
+        ("surface", bytes(&world.land.surface)),
+        ("walls", bytes(&world.walls)),
+        ("places", Variant::String(places(world))),
+        (
+            "buildings",
+            lines(0..world.buildings.len(), |i| building(world, i)),
+        ),
+        ("rays", rays(world)),
+        ("plants", lines(&world.plants, plant)),
+        ("loot", things(world)),
+        ("hero", Variant::String(hero(world))),
+    ]
+}
+
+fn lines<T>(items: impl IntoIterator<Item = T>, line: impl Fn(T) -> String) -> Variant {
+    let lines: Vec<_> = items.into_iter().map(line).collect();
+    Variant::String(lines.join("\n"))
+}
+
+/// Дробные числа — точными битами.
+pub fn bits(value: f64) -> i64 {
+    value.to_bits() as i64
+}
+
+pub fn cell(Cell { x, y }: Cell) -> String {
+    format!("{x} {y}")
+}
+
+fn point(Vec2 { x, y }: Vec2) -> String {
+    format!("{} {}", bits(x.into()), bits(y.into()))
+}
+
+fn stack(stack: &Stack) -> String {
+    let Item(id) = stack.item;
+    if stack.is_empty() {
+        "-".into()
+    } else {
+        format!("{id}×{} {}", stack.count, stack.dna)
+    }
+}
+
+fn places(world: &GameWorld) -> String {
+    let land = &world.land;
+    let title = if world.title.is_empty() {
+        "-"
+    } else {
+        &world.title
+    };
+    let village = land.village.as_ref().expect("деревня есть в каждом мире");
+    let mode = match village.place {
+        Place::Surface => 0,
+        Place::Sky => 1,
+        Place::Deep => 2,
+    };
+    let clock = world.clock;
+    let mut out = vec![
+        title.to_owned(),
+        land.biome.id().to_owned(),
+        land.seed.to_string(),
+        format!(
+            "day {}, {}, {}",
+            clock.day,
+            bits(clock.time),
+            bits(clock.seconds)
+        ),
+        format!("camp {}", cell(land.camp)),
+        format!("spawn {}", point(world.spawn)),
+        format!(
+            "village {mode} {}, star {}",
+            cell(village.cell),
+            cell(village.star)
+        ),
+        format!("sky {}", land.sky_cache.is_some()),
+    ];
+    for terminal in &land.terminals {
+        out.push(format!(
+            "terminal {}, {}",
+            cell(terminal.cell),
+            terminal.chapter
+        ));
+    }
+    out.extend(
+        land.vents
+            .iter()
+            .map(|&vent| format!("vent {}", cell(vent))),
+    );
+    out.extend(
+        land.houses
+            .iter()
+            .map(|lot| format!("house {}", cell(lot.cell))),
+    );
+    let lianas = land.lianas.iter();
+    out.extend(lianas.map(|liana| format!("liana {} {}", cell(liana.top), liana.len)));
+    out.join("\n")
+}
+
+fn building(world: &GameWorld, number: usize) -> String {
+    let m: &Building = &world.buildings[number];
+    let placed = &world.beams.placed()[number];
+    let place = m.cell.y as usize * WIDTH + m.cell.x as usize;
+    assert_eq!(
+        placed.cell, place,
+        "постройки и лучи идут под одними номерами"
+    );
+    let mut out = vec![
+        format!(
+            "{} {}, {}, hp {} {}, {} {}",
+            m.kind.key(),
+            cell(m.cell),
+            placed.dir,
+            bits(m.hp),
+            bits(m.max_hp),
+            bits(m.progress),
+            bits(m.work_time)
+        ),
+        format!(
+            "{} {} {} {} by {}",
+            m.permanent, m.turn_free, m.kept, m.broken, m.builder
+        ),
+    ];
+    if let Some(chest) = &m.chest {
+        out.push(format!(
+            "owner {} {}",
+            chest.owner.unwrap_or(-1),
+            chest.locked
+        ));
+        let slots = chest.slots.iter();
+        out.extend(slots.map(|slot| format!("{} +{}", stack(slot), slot.crop)));
+    }
+    let state = match (m.kind, &placed.device) {
+        (Machine::Pharos, Device::Wall { lit }) => vec![(*lit).into()],
+        (Machine::SignalLamp, Device::Eye(seen)) => vec![seen.last.into(), seen.now.into()],
+        (Machine::Dispenser | Machine::Launcher, Device::Eye(seen)) => {
+            [seen.last, seen.now].map(|lit| (lit != 0).into()).to_vec()
+        }
+        (_, device) => state(device),
+    };
+    if !state.is_empty() {
+        let numbers: Vec<_> = state.iter().map(i64::to_string).collect();
+        out.push(format!("beam {}", numbers.join(" ")));
+    }
+    if let Some(work) = work(m, &placed.device) {
+        out.push(format!("work {work}"));
+    }
+    out.join("; ")
+}
+
+/// Чем занят пресс, словами его скрипта.
+pub fn press_state(broken: bool, press: &Press) -> &'static str {
+    match press.state() {
+        _ if broken => "сломан",
+        PressState::Idle => "Ждёт волокно",
+        PressState::Working => "Прессует",
+        PressState::Full => "Выход полон",
+        PressState::WrongSide => "Не та сторона",
+    }
+}
+
+/// То же, что `_work` в инструменте.
+fn work(m: &Building, device: &Device) -> Option<String> {
+    Some(match (&m.work, device) {
+        (Work::Barrel(barrel), _) => format!("{} {}", bits(barrel.water), barrel.open),
+        (Work::Dispenser(dispenser), _) => {
+            let (gift, empty, locked) = (dispenser.gift, dispenser.empty, dispenser.locked);
+            let Item(waits) = dispenser.waits.unwrap_or_default();
+            let flash = bits(dispenser.flash);
+            format!("{gift} {empty} {locked} {waits} {flash}")
+        }
+        (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Oven(oven), _) => {
+            let rows = |stock: &[Stack]| {
+                let rows = stock.iter().map(|s| format!("{}×{}", s.item.0, s.count));
+                rows.collect::<Vec<_>>().join(" ")
+            };
+            let (stock, in_work) = (rows(&oven.stock), rows(&oven.in_work));
+            let (bake, inside) = (oven.bake as u8, oven.inside as u8);
+            let (baking, job) = (oven.job.is_some(), bits(oven.job.unwrap_or(0.0)));
+            format!("{stock}, {in_work}, {bake} {inside}, {baking} {job}")
+        }
+        (Work::Cauldron(cauldron), _) => {
+            let ids = |gifts: &[Item]| gifts.iter().map(|gift| gift.0).collect::<Vec<_>>();
+            let (pot, job) = (ids(&cauldron.pot), bits(cauldron.job.unwrap_or(0.0)));
+            let last = cauldron.last.as_ref();
+            let hits = last.map_or(-1, |last| i32::from(last.hits));
+            let last = last.map_or(Vec::new(), |last| ids(&last.pot));
+            let (brewing, puff) = (cauldron.job.is_some(), bits(cauldron.puff));
+            format!("{pot:?}, {brewing} {job}, {last:?}, {hits}, {puff}")
+        }
+        (Work::Launcher(launcher), _) => bits(launcher.rest).to_string(),
+        (Work::Bud(bud), _) => {
+            let (grow, lead, colors) = (bits(bud.grow), bud.lead(), bud.colors());
+            let (bloom, lit, harvests) = (bud.bloom, bud.lit, bud.harvests);
+            format!("{grow} {bloom} {lit} {lead} {colors} {harvests}")
+        }
+        (Work::Press(press), _) => {
+            let (batch, queued, panels) = (press.batch, press.queued, press.panels);
+            let (job, flash) = (bits(press.job), bits(press.flash));
+            let state = press_state(m.broken, press);
+            format!("{batch} {queued} {job} {panels} {flash} {state}")
+        }
+        (Work::Siren(siren), _) => format!("{} {}", bits(siren.charge), siren.charging),
+        (Work::SporeBed(bed), _) => format!("{} {} {}", bed.tray, bits(bed.grow), bed.lit),
+        (Work::Burner(burner), _) => {
+            let fuel: Vec<_> = burner.fuel.iter().map(stack).collect();
+            let (left, color) = (bits(burner.left), burner.color);
+            format!("{}, {left} {color} {}", fuel.join("; "), burner.enabled)
+        }
+        (Work::Ember(ember), _) => format!("{} {}", ember.coal, bits(ember.left)),
+        (_, Device::Accumulator(store)) => bits(store.stored).to_string(),
+        (Work::Button(left), _) => bits(*left).to_string(),
+        (Work::Pharos(pharos), _) => {
+            let (color, dome) = (pharos.color, bits(pharos.dome_hp));
+            format!("{color} {} {dome}", pharos.dome_up)
+        }
+        _ => return None,
+    })
+}
+
+/// Луч одним числом, как у задержки: 64 — есть, сторона, цвет.
+fn code(signal: Option<Signal>) -> i64 {
+    signal.map_or(0, |s| 64 | i64::from(s.dir) << 3 | i64::from(s.color))
+}
+
+/// То же, что `_state` в инструменте.
+fn state(device: &Device) -> Vec<i64> {
+    let seen = |seen: &Seen| [i64::from(seen.last != 0), i64::from(seen.now != 0)];
+    let colors = |seen: &Seen| [i64::from(seen.last), i64::from(seen.now)];
+    let pulse = |pulse: &Pulse| {
+        let known = [pulse.was_lit, pulse.primed].map(i64::from);
+        [code(pulse.last), code(pulse.now), known[0], known[1]]
+    };
+    match device {
+        Device::Burner { stopped, order, .. } => vec![(*stopped).into(), (*order).into()],
+        Device::Mixer {
+            colors: seen,
+            reach,
+            reach_now,
+            ..
+        } => [&colors(seen)[..], &[(*reach).into(), (*reach_now).into()]].concat(),
+        Device::Glass { passed, .. } => colors(passed).to_vec(),
+        Device::Shutter { side, passed, .. } => [colors(side), seen(passed)].concat(),
+        Device::Gate { open, passed } | Device::Blinker { open, passed } => {
+            [&[i64::from(*open)][..], &seen(passed)].concat()
+        }
+        Device::Delay(Delay {
+            ring,
+            head,
+            last,
+            now,
+            out,
+        }) => {
+            let mut state = vec![code(*last), code(*now), code(*out), *head as i64];
+            state.extend(ring.iter().map(|&signal| code(signal)));
+            state
+        }
+        Device::Latch { on, out, input } => {
+            let [last, now, was_lit, known] = pulse(input);
+            let (color, dir) = (out.color.into(), out.dir.into());
+            vec![(*on).into(), color, dir, last, now, was_lit, known]
+        }
+        Device::Counter {
+            value,
+            carry,
+            out,
+            input,
+        } => {
+            let [last, now, was_lit, recalled] = pulse(input);
+            let (color, dir) = (out.color.into(), out.dir.into());
+            let until = carry.unwrap_or(-1);
+            vec![
+                (*value).into(),
+                until,
+                color,
+                dir,
+                last,
+                now,
+                was_lit,
+                recalled,
+            ]
+        }
+        Device::Neuron {
+            weights,
+            threshold,
+            firing,
+            sides,
+        } => {
+            let mut state = vec![(*firing).into()];
+            state.extend(colors(sides));
+            state.extend(weights.map(i64::from));
+            state.push((*threshold).into());
+            state
+        }
+        Device::Accumulator(store) => {
+            let [fed_last, fed_now] = seen(&store.fed);
+            let color = store.color.into();
+            vec![
+                color,
+                store.emitting.into(),
+                fed_last,
+                fed_now,
+                store.fed.now.into(),
+            ]
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn rays(world: &GameWorld) -> Variant {
+    let mut out: Vec<i32> = Vec::new();
+    for &Segment {
+        from,
+        to,
+        dir,
+        color,
+        air,
+        thin,
+    } in world.beams.segments()
+    {
+        out.extend(from.into_iter().chain(to));
+        out.extend([dir.into(), color.into(), air, thin.into()]);
+    }
+    out.push(-1);
+    for &Break {
+        cell, color, wall, ..
+    } in world.beams.breaks()
+    {
+        out.extend([cell[0], cell[1], color.into(), wall.into()]);
+    }
+    out.push(-1);
+    for (&cell, light) in world.beams.light() {
+        out.extend([cell as i32, light.any.into(), light.strong.into()]);
+    }
+    Variant::PackedInt32Array(out)
+}
+
+fn plant(plant: &Plant) -> String {
+    let kind = match plant.kind {
+        PlantKind::Sakura => "sakura",
+        PlantKind::Apple => "apple",
+        PlantKind::Bush => "bush",
+        PlantKind::Palm => "palm",
+        PlantKind::Spruce => "spruce",
+        PlantKind::Mushroom => "mushroom",
+        PlantKind::Rubber => "rubber",
+        PlantKind::Wheat => "wheat",
+        PlantKind::Nest => "nest",
+        PlantKind::Cow => "cow",
+        PlantKind::Boletus => "boletus",
+    };
+    format!(
+        "{kind} {}, {} {}, {}, dna {} «{}», fruit {} {}, {}, {} {}",
+        cell(plant.ground),
+        plant.anchor,
+        plant.alive,
+        bits(plant.born),
+        plant.dna,
+        plant.by,
+        plant.fruit,
+        bits(plant.ripe.into()),
+        cell(plant.landing.unwrap_or(Cell { x: -1, y: -1 })),
+        point(plant.root),
+        plant.floats()
+    )
+}
+
+/// Могилки словами, как `_all_graves` в инструменте.
+pub fn graves(world: &GameWorld) -> Variant {
+    let lines = world.graves.iter().map(|grave| {
+        format!(
+            "{} {} {} «{}» {}, {} {} {} {} {} {}, {}, {}",
+            grave.cell.x,
+            grave.cell.y,
+            grave.spot.name(),
+            grave.nick,
+            grave.coat,
+            grave.day,
+            grave.cause,
+            grave.flowers,
+            grave.life,
+            grave.seed,
+            grave.depth,
+            grave.carried,
+            point(grave.at)
+        )
+    });
+    Variant::String(lines.collect::<Vec<_>>().join("\n"))
+}
+
+/// Вещи на земле по алфавиту: мешки и чужое ядро держит отдельно от остальных.
+pub fn things(world: &GameWorld) -> Variant {
+    let common = world
+        .drops
+        .list
+        .iter()
+        .filter(|drop| !drop.stack.is_empty());
+    let common = common.map(|&drop| Loot {
+        drop,
+        bag: Vec::new(),
+        bag_owner: 0,
+        kept_for: 0,
+    });
+    let mut all: Vec<_> = common
+        .chain(world.loot.iter().cloned())
+        .map(|loot| thing(&loot))
+        .collect();
+    all.sort();
+    Variant::String(all.join("\n"))
+}
+
+fn thing(loot: &Loot) -> String {
+    let drop: &Drop = &loot.drop;
+    let bag: Vec<_> = loot.bag.iter().map(stack).collect();
+    let pin = drop.pin.map_or(String::new(), |(x, y)| {
+        format!(" pin {}", cell(Cell { x, y }))
+    });
+    format!(
+        "{}, {}, {}, {}, {} {} {}, bag {} [{}], {} {}{pin}",
+        stack(&drop.stack),
+        point(drop.position),
+        point(drop.velocity),
+        drop.grounded,
+        bits(drop.age),
+        !drop.keeps,
+        bits(drop.delay),
+        loot.bag_owner,
+        bag.join("; "),
+        drop.thrown,
+        loot.kept_for
+    )
+}
+
+pub fn hero(world: &GameWorld) -> String {
+    let (hero, bag, traits) = (&world.hero, &world.bag, &world.traits);
+    let slots: Vec<_> = bag.slots.iter().map(stack).collect();
+    let items = (0..Item::COUNT as u16).filter(|&id| bag.seen.contains(Item(id)));
+    let seen: Vec<_> = items.map(|id| id.to_string()).collect();
+    let gifts = [
+        traits.speed,
+        traits.jump,
+        traits.swim,
+        traits.air,
+        traits.lava,
+        traits.dig,
+        traits.food,
+        traits.magnet,
+        traits.max_hp,
+        traits.safe_fall,
+    ];
+    format!(
+        "{}, {}, {} {}, hp {}, {} {}, air {}, gifts {}, slot {} of {} {}, [{}], seen {}",
+        point(hero.position),
+        point(hero.velocity),
+        hero.on_ground,
+        hero.facing,
+        bits(hero.hp),
+        bits(hero.invuln),
+        bits(hero.regen),
+        bits(hero.air),
+        gifts.map(|gift| bits(gift).to_string()).join(" "),
+        bag.selected,
+        bag.hotbar(),
+        bag.open(),
+        slots.join("; "),
+        seen.join(" ")
+    )
+}

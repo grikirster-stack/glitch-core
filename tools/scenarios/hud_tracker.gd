@@ -6,7 +6,8 @@ extends ScenarioBase
 ##    (Game.set_objective_stage, сигнал objective_changed) — новая карточка
 ##    в тот же кадр-два и перерисовка; текст каждой цели каждой главы ≤ 6 слов;
 ##  * отсчёт: в сумерках — целые секунды до ночи, днём и ночью — нет; HUD
-##    перерисовывается раз в секунду, а не каждый кадр;
+##    перерисовывается раз в секунду, а не каждый кадр; в мире, где ночью никто не
+##    придёт (ни теней, ни ниндзя, ни птицы), отсчёта нет, с одной птицей — есть;
 ##  * миникарта: вентиляции только под открытым туманом;
 ##  * миникарта: решётка (#31) рисуется решёткой, сломанная — сразу снова вентиляцией;
 ##  * FX: Threat.vent_warning → пар и потом пусто; spawn_arc и World.pharos_fired →
@@ -174,11 +175,27 @@ func _countdown(hud: HUD) -> void:
 			"%d → %d" % [c0, hud.night_countdown])
 	ok("отсчёт перерисовывает HUD по секундам", redraws >= 1 and (redraws <= 8 or redraws * 3 < frames),
 			"перерисовок %d за %d кадров" % [redraws, frames])
+	var calm: bool = _pack_nights(false)
+	await _frames(hud, 2)
+	ok("ночью никто не придёт — отсчёта нет", calm and WorldPack.calm_nights() and hud.night_countdown == -1,
+			str(hud.night_countdown))
+	var bird: bool = _pack_nights(true)
+	await _frames(hud, 2)
+	ok("придёт одна птица — отсчёт есть", bird and not WorldPack.calm_nights() and hud.night_countdown > 0,
+			str(hud.night_countdown))
+	WorldPack.clear()
 	Game.time_of_day = Balance.NIGHT_START + 0.02
 	await _frames(hud, 2)
 	ok("ночью отсчёта нет", hud.night_countdown == -1, str(hud.night_countdown))
 	Game.time_of_day = t_save
 	await _frames(hud, 2)
+
+
+## Файл мира без теней и ниндзя, как у трёх наших миров; birds — прилетает ли большая птица. Меняются только
+## правила: сам мир стоит прежний.
+func _pack_nights(birds: bool) -> bool:
+	return WorldPack.apply_text(JSON.stringify({"format": WorldPack.FORMAT, "id": "calm", "title": "Тихий мир",
+			"rules": {"phantoms": false, "mobs": {"ninja": false, "worm": false, "birds": birds, "giant": false}}})) == ""
 
 
 # ------------------------------------------------------------ МИНИКАРТА

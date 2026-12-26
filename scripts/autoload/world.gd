@@ -1,8 +1,8 @@
-extends Node2D
+extends "res://scripts/autoload/world_light.gd"
 ## Мир: тайловая сетка, процедурная генерация, физика тайлов, реестр построек.
+## Размеры поля W и H, номер мира world_seed и край biome — в лёгкой части (world_light.gd):
+## её одной хватает меню.
 
-const W: int = 640
-const H: int = 180
 const SEA_LEVEL: int = 52
 const TILE: int = 16
 
@@ -40,9 +40,6 @@ const LIGHT_RADIUS_PER_POWER: float = 60.0
 const LIGHT_CHUNKS_X: int = (W + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по ширине
 const LIGHT_CHUNKS_Y: int = (H + LIGHT_CHUNK - 1) / LIGHT_CHUNK  # чанков по высоте
 
-var world_seed: int = 0
-## Биом мира (котолёт, docs/rocket.md): Biomes.MEADOW — Мурград. Ставится до generate().
-var biome: String = "meadow"
 var tiles: PackedByteArray = PackedByteArray()
 var surface: PackedInt32Array = PackedInt32Array()
 ## Срез задней стены (ADR-035): столбцы, которые атомный взрыв открыл небу. Значение — строка,
@@ -200,32 +197,72 @@ func _build_atlas_cache() -> void:
 ## Выделенный сервер без окна (--server под --headless): клетки мира рисовать некому. Тайлы
 ## атласа не заводим и слои тайлов не заполняем — мир живёт в массиве tiles, слой его только
 ## показывает. Тайлов в атласе тысячи, а движок заводит их по одному и на каждый заново
-## сортирует весь список (TileSetAtlasSource.create_tile): на старте службы это больше секунды
+## сортирует весь список (TileSetAtlasSource.create_tile): на старте службы это до полутора секунд
 ## из двадцати, которые даёт ей автообновление (tools/server/autoupdate.py, #960). Сервер с
 ## окном и игра рисуют, как рисовали.
 var blind: bool = false
+
+## Игра тайлов не ждёт: их заводит рабочий поток, пока грузится остальное. Источник, который ещё
+## набирается, в тайлсете не стоит — слои о нём не знают; готовый встаёт целиком (_attach_tiles).
+## Мир, который построили раньше, его дождётся (_sync_all).
+var _tiles_src: TileSetAtlasSource = null
+var _tiles_task: int = -1          ## задача WorkerThreadPool; -1 — источник на месте
+var _tiles_stop: bool = false      ## игру закрывают, пока тайлы ещё заводятся
 
 
 func _build_tileset() -> void:
 	var ts: TileSet = TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
-	var src: TileSetAtlasSource = TileSetAtlasSource.new()
-	src.texture = DB.atlas_texture
-	src.texture_region_size = Vector2i(TILE, TILE)
+	_tiles_src = TileSetAtlasSource.new()
+	# Картинку с полями движок собирает по списку тайлов в основном потоке: включаем готовому.
+	_tiles_src.use_texture_padding = false
+	_tiles_src.texture = DB.atlas_texture
+	_tiles_src.texture_region_size = Vector2i(TILE, TILE)
 	if not blind:
-		for ac in DB.atlas_cells:
-			src.create_tile(ac)
-	ts.add_source(src, 0)
+		_tiles_task = WorkerThreadPool.add_task(_fill_tiles.bind(_tiles_src, DB.atlas_cells.duplicate()), true)
 	tilemap = TileMapLayer.new()
 	tilemap.name = "Tiles"
 	tilemap.tile_set = ts
 	add_child(tilemap)
+	if blind:
+		_attach_tiles()   # пустой: рисовать им нечего
 	decor = preload("res://scripts/world/decor.gd").new()   # ADR-003 V2: декор-слой флоры
 	add_child(decor)
 	cableway = Cableway.new()
 	cableway.name = "Cableway"
 	add_child(cableway)
 	_build_sheath_layer(ts)
+
+
+## Рабочий поток. Список клеток у него свой: перерисовка атласа собирает DB.atlas_cells заново.
+## Клетки — по порядку движка (столбцами): список, который он сортирует после каждого тайла, всегда
+## уже готов, и семь тысяч тайлов заводятся за 0,4 с вместо 1,4.
+func _fill_tiles(src: TileSetAtlasSource, cells: Array) -> void:
+	cells.sort()
+	for ac in cells:
+		if _tiles_stop:
+			return
+		src.create_tile(ac)
+	_attach_tiles.call_deferred()
+
+
+## Источник с тайлами — в тайлсет: набрался сам или понадобился уже сейчас (тогда ждём).
+func _attach_tiles() -> void:
+	if _tiles_src == null:
+		return
+	if _tiles_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		_tiles_task = -1
+	_tiles_src.use_texture_padding = true
+	tilemap.tile_set.add_source(_tiles_src, 0)
+	_tiles_src = null
+
+
+func _exit_tree() -> void:
+	if _tiles_task >= 0:   # закрыли раньше, чем тайлы набрались: поток бросает список на полпути
+		_tiles_stop = true
+		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		_tiles_task = -1
 
 
 # ------------------------------------------------------------ ГЕНЕРАЦИЯ
@@ -534,7 +571,9 @@ func _generate_terrain(p_seed: int) -> RandomNumberGenerator:
 	return rng
 
 
-func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+## Шаги 8–10: руины, лагерь, вентиляция. На вентиляции кончается общее ГСЧ мира — дальше у каждого
+## шага своё. Этот мир, до деревни и озёр, сверяется с Rust (tools/world_reference.gd, ADR-037).
+func _place_stations(rng: RandomNumberGenerator) -> void:
 	# --- 8. Руины станции -----------------------------------------------------
 	# Большинство под землёй: прогулка по траве не снимает главы и тайники.
 	# База (шаг 9) и небесный тайник (шаг 11) не трогаются.
@@ -555,6 +594,11 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 
 	# --- 10. Вентиляция -------------------------------------------------------
 	_place_vents(rng)
+
+
+func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
+	var bx: int = W / 2
+	_place_stations(rng)
 
 	# --- 10a. Мурград — деревня котиков (docs/cats.md). После вентиляций и без
 	# ГСЧ мира: места вентиляций и остальной мир не сдвигаются.
@@ -592,6 +636,10 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 	# --- 10a'''''. Костяной край (#1263, этап 2): пещера со скелетом мурозавра — подальше от
 	# лагеря, деревни, руин и озёр, до растений и лиан. Своё ГСЧ.
 	_place_murosaur()
+	# --- 10a'''''+. Вулкан Адского края (Volcano): до потоков обсидиана, растений и табличек.
+	if is_instance_valid(volcano):
+		volcano.queue_free()
+	volcano = Volcano.place()
 	# --- 10a''''''. Адский край (#1286): застывшие потоки лавы — по готовой земле, мимо лагеря и
 	# деревни, до растений (на обсидиане они не растут).
 	if float(Biomes.gen(biome, "obsidian", 0.0)) > 0.0:
@@ -608,6 +656,7 @@ func _finish_generation(rng: RandomNumberGenerator, t_start: int) -> void:
 	_place_lianas()
 	# --- 10d. Таблички «Мурград →» от лагеря — по готовой траве (озёра уже вырыты).
 	_place_village_signs()
+	_place_volcano_sign()
 	# --- 10e. Горы (#1297): козы-котики-альпинисты у вершин — рисунок у каждого игрока свой.
 	_place_goats(int(Biomes.gen(biome, "goats", 0)))
 
@@ -1045,6 +1094,25 @@ func _place_fossils(k: float) -> void:
 		var wy: int = surface[wall_x] + r.randi_range(1, 2)
 		_fossil_cells([Vector2i(wall_x, wy), Vector2i(wall_x + into, wy), Vector2i(wall_x + 2 * into, wy),
 				Vector2i(wall_x + 2 * into, wy - 1)])
+
+
+## Вулкан Адского края (null — в этом мире его нет).
+var volcano: Volcano = null
+
+
+## Табличка «Вулкан →» у площадки лагеря: гора за краем экрана, а с неё начинается край.
+func _place_volcano_sign() -> void:
+	if volcano == null:
+		return
+	var dir: int = 1 if volcano.cx > W / 2 else -1
+	# Со стороны деревни первая табличка «Мурград →» стоит в 24 столбцах: встаём поодаль.
+	var beside: bool = village_cell.x >= 0 and (village_cell.x > W / 2) == (dir > 0)
+	var x: int = W / 2 + dir * (32 if beside else 21)
+	var before: int = village_signs.size()
+	_village_sign_at(x, Tr.s("Вулкан →") if dir > 0 else Tr.s("← Вулкан"),
+			Tr.s("Впереди вулкан! Гора гудит — жди извержения: падают горячие камни, а в них обсидиан и сера"))
+	if village_signs.size() > before:
+		volcano.sign_node = village_signs[-1] as Node2D
 
 
 ## Скелет мурозавра (#1263, этап 2, docs/bones.md): пещера под уступами Костяного края, в ней —
@@ -1923,6 +1991,18 @@ func _place_ruin_cache(i: int, cx: int, base: int, half: int) -> void:
 		"floor": base, "cx": cx, "half": half,
 	})
 	ruin_cache_ms += float(Time.get_ticks_usec() - t0) / 1000.0
+
+
+## Сид дома узнали уже после постройки мира (Voyage.home_seed: загрузка, кадр хоста). Котики Первой
+## семёрки — от него: таблички мастерских и названия тайников пишутся заново. Хозяева и содержимое — от
+## сида края, их это не трогает.
+func rename_ruins() -> void:
+	for rc in ruin_caches:
+		rc["name"] = Lore.place_name("ruin", int(rc["index"]))
+		rc["owner"] = String(Lore.ruin_owner(int(rc["index"])).get("full", ""))
+		if is_instance_valid(rc["sign"]):
+			rc["sign"].title = rc["name"]
+			rc["sign"].queue_redraw()
 
 
 ## Клетки у сундука, где герой встаёт: воздух на две клетки вверх, не терминал.
@@ -2920,6 +3000,7 @@ func _place_keeper() -> void:
 		return
 	var post: Vector2i = _keeper_spot(k)
 	if post.x < 0 or not MachineBase.place_machine("KeeperPost", post):
+		print("МИР: хранителю негде встать — задайте keeper.x (колонка от центра мира) или keeper.at (клетка)")
 		return
 	keeper_cell = post
 	var box: Vector2i = post + Vector2i(1, 0)
@@ -2947,7 +3028,9 @@ func ensure_keeper() -> bool:
 
 
 ## Где встать посту хранителя: две свободные клетки рядом на одном полу (пост и сундук).
-## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен.
+## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен. Ищет по всей
+## ширине, как и место постройкам: деревня бывает вплотную к ним, и ближе 90 клеток всё занято —
+## в пределах 80 «Резиновый лес» оставался без хранителя в двух мирах из 24.
 func _keeper_spot(k: Dictionary) -> Vector2i:
 	var at = k.get("at")
 	var want: int = W / 2 + 26
@@ -2964,7 +3047,7 @@ func _keeper_spot(k: Dictionary) -> Vector2i:
 				want = (s["rect"] as Rect2i).position.x - 4
 				break
 	var keep: Array = _pack_keepout() if row < 0 else []
-	for d in 80:
+	for d in W:
 		for x in [want - d, want + d]:
 			if x < 4 or x + 1 > W - 4 or (row < 0 and not _pack_free(keep, x - 1, 4)):
 				continue
@@ -4475,6 +4558,10 @@ func set_tile(x: int, y: int, id: int) -> void:
 	_fluid_mark_cell(x + 1, y)
 	_fluid_mark_cell(x, y - 1)
 	_fluid_mark_cell(x, y + 1)
+	# Клетка открылась — сюда стечёт и вода с края ямки: она стоит наискосок сверху.
+	if _fluid_open(id):
+		_fluid_mark_cell(x - 1, y - 1)
+		_fluid_mark_cell(x + 1, y - 1)
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
 	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.
@@ -5233,15 +5320,7 @@ func _move_hero_tiles(pos: Vector2, motion: Vector2, size: Vector2, grounded: bo
 				stepped = true
 			else:
 				hit_x = true
-				var lo2: float = 0.0
-				var hi2: float = 1.0
-				for i in SLOPE_BISECT:
-					var mid2: float = (lo2 + hi2) * 0.5
-					if _hero_blocked(p + Vector2(motion.x * mid2, 0.0), size):
-						hi2 = mid2
-					else:
-						lo2 = mid2
-				p.x += motion.x * lo2
+				p = _hero_touch(p, motion.x, 0.0, size)
 	if motion.y != 0.0:
 		var ny: Vector2 = p + Vector2(0.0, motion.y)
 		if not _hero_blocked(ny, size):
@@ -5249,31 +5328,34 @@ func _move_hero_tiles(pos: Vector2, motion: Vector2, size: Vector2, grounded: bo
 		else:
 			hit_y = true
 			on_ground = motion.y > 0.0
-			var lo3: float = 0.0
-			var hi3: float = 1.0
-			for i in SLOPE_BISECT:
-				var mid3: float = (lo3 + hi3) * 0.5
-				if _hero_blocked(p + Vector2(0.0, motion.y * mid3), size):
-					hi3 = mid3
-				else:
-					lo3 = mid3
-			p.y += motion.y * lo3
+			p = _hero_touch(p, 0.0, motion.y, size)
 	# Прилипнуть к спуску: шёл по земле и не прыгал — съезжаем по горке, а не скачем.
 	if grounded and not on_ground and not stepped and motion.y >= 0.0:
 		var snap: float = maxf(SLOPE_STEP, absf(motion.x) + 2.0)
 		if _hero_blocked(p + Vector2(0.0, snap), size):
-			var lo4: float = 0.0
-			var hi4: float = snap
-			for i in SLOPE_BISECT:
-				var mid4: float = (lo4 + hi4) * 0.5
-				if _hero_blocked(p + Vector2(0.0, mid4), size):
-					hi4 = mid4
-				else:
-					lo4 = mid4
-			p.y += lo4
+			p = _hero_touch(p, 0.0, snap, size)
 			hit_y = true
 			on_ground = true
 	return {"position": p, "hit_x": hit_x, "hit_y": hit_y, "on_ground": on_ground}
+
+
+## Докуда тело доходит из p на (dx, dy), пока не упрётся: деление пополам, SLOPE_BISECT шагов. Отдаёт
+## ровно то положение, которое проверило. Раньше его считали заново, и последний знак уводил тело на
+## 0,0005 px в стенку: в каждом седьмом разбеге к стенке у горки котик вяз в ней — не лез вверх, не
+## прыгал и «стоял» в воздухе, пока его не уведут в сторону.
+func _hero_touch(p: Vector2, dx: float, dy: float, size: Vector2) -> Vector2:
+	var clear: Vector2 = p
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for i in SLOPE_BISECT:
+		var mid: float = (lo + hi) * 0.5
+		var at: Vector2 = p + Vector2(dx * mid, dy * mid)
+		if _hero_blocked(at, size):
+			hi = mid
+		else:
+			lo = mid
+			clear = at
+	return clear
 
 
 ## Наклон под ногами героя: -1 — горка спускается влево (◢), 1 — вправо (◣), 0 — ровно.
@@ -6224,6 +6306,7 @@ func _sync_all() -> void:
 		if decor:
 			decor.reset()
 		return
+	_attach_tiles()   # мир строят сразу после запуска: тайлы могли ещё не набраться
 	# Пустые клетки пропускаем: тайлмап после очистки и так пуст.
 	_flush_water_rows()
 	# Вариант клетки (ADR-003 V1) считается здесь же, без вызовов на клетку:
@@ -6886,6 +6969,8 @@ func load_state(d: Dictionary) -> bool:
 		wreck.opened = bool(sky.get("opened", false))
 	explore_cells = explored.count(1)
 	_explore_cell = Vector2i(-9999, -9999)
+	if is_instance_valid(volcano):
+		volcano.reset()
 	explored_reset.emit()
 	var oi: Dictionary = d.get("ore_initial", {})
 	if oi is Dictionary and not oi.is_empty():
@@ -10175,12 +10260,17 @@ func _plant_is(p, kind: String, cell: Vector2i) -> bool:
 	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).home_pos) == cell
 
 
+## Что вырастет в этом краю: где есть своё дерево, сакур, яблонь и пальм не бывает — вместо них ёлочки,
+## гигантские грибы или пальмы (у деревни, в садиках и из семечка в лапе тоже).
+func native_kind(kind: String) -> String:
+	var own: String = Biomes.tree_swap(biome)
+	if own != "" and kind in ["sakura", "apple", "palm"] and not WorldPack.plant_kinds().has(kind):
+		return own
+	return kind
+
+
 func _add_plant(kind: String, x: int, ground: int) -> Plant:
-	# Снежный мир и грибной лес: вместо сакур, яблонь и пальм — ёлочки и гигантские
-	# грибы (у деревни и в садиках тоже).
-	if Biomes.tree_swap(biome) != "" and kind in ["sakura", "apple", "palm"] \
-			and not WorldPack.plant_kinds().has(kind):
-		kind = Biomes.tree_swap(biome)
+	kind = native_kind(kind)
 	var base: Vector2 = Vector2(float(x * TILE) + TILE * 0.5, float(ground * TILE))
 	var p: Plant = Plant.create(kind, plants.size(), base)
 	add_world_node(p)

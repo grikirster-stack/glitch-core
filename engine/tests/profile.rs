@@ -1,0 +1,80 @@
+//! Профиль, который записала сама игра на Godot (полный пример из tools/save_reference.gd).
+use mur_glitch_core::{
+    brew::Book,
+    godot::{ConfigFile, Variant},
+    profile::Profile,
+};
+
+const FILE: &[u8] = include_bytes!("profile.cfg");
+
+fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|&item| item.into()).collect()
+}
+
+#[test]
+fn profile_written_by_godot_opens_completely() {
+    let config = ConfigFile::parse(FILE).unwrap();
+    let expected = Profile {
+        uid: 1834935737693341378,
+        nick: Some("Мурзик 7".into()),
+        look: 0x1347,
+        chest: None,
+        recent_ips: strings(&["10.0.0.7", "192.168.1.5:24643"]),
+        port: 24642,
+        less_glitch: true,
+        ui_scale: 1.1,
+        hotbar: 6,
+        sound: 1,
+        fatigue: false,
+        auto_step: false,
+        wheel_zoom: true,
+        color_marks: true,
+        playtest: true,
+        language: "pt_BR".into(),
+        zoom: 1.25,
+        fish: 1234,
+        skills: 0x123456789,
+        owned: strings(&["1:3", "2:4"]),
+        campaign_done: strings(&["shaft", "city"]),
+        stars: vec![("city".into(), 3), ("shaft".into(), 2)],
+        jump_best: 77,
+        colors_seen: 0b1011010,
+        book: Book(0b100010),
+    };
+    assert_eq!(Profile::read(&config), expected);
+
+    // Схемы ещё не перенесены, но из файла не теряются.
+    let Some(Variant::Array(schemes)) = config.get("schemes", "mine") else {
+        panic!("нет раздела схем")
+    };
+    assert_eq!(
+        schemes[0].get("name").and_then(Variant::as_str),
+        Some("Двор")
+    );
+}
+
+#[test]
+fn torn_file_keeps_everything_before_the_break() {
+    let full = ConfigFile::parse(FILE).unwrap();
+    for cut in 0..FILE.len() {
+        let torn = ConfigFile::parse(&FILE[..cut]).unwrap_or_else(|partial| partial);
+        let kept = torn.values.len();
+        // Последнее число могло оборваться посередине, поля до него обязаны совпасть.
+        assert!(kept <= full.values.len(), "обрыв на {cut}");
+        let sure = kept.saturating_sub(1);
+        assert_eq!(torn.values[..sure], full.values[..sure], "обрыв на {cut}");
+    }
+}
+
+#[test]
+fn suit_from_before_cats_gets_a_cat_head() {
+    let look = |fields: &str| {
+        let text = format!("[profile]\n{fields}\n");
+        Profile::read(&ConfigFile::parse(text.as_bytes()).unwrap()).look
+    };
+    assert_eq!(look(""), 0x0240);
+    assert_eq!(look("look=0"), 0x0240);
+    assert_eq!(look("look=291"), 0x0143); // 0x0123, скафандр с визором 2
+    assert_eq!(look("look=339"), 0x0153);
+    assert_eq!(look("look=291\ncats=true"), 0x0123);
+}

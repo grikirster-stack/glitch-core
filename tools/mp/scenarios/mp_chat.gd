@@ -226,7 +226,7 @@ func run_host() -> void:
 	await barrier("far")
 	ok("хост: на большом сервере фраза Ани ушла только тем, кто рядом",
 			await wait_until(func() -> bool: return _said(NICKS[0], "Где ты?") == 1, WAIT)
-			and int(c.stats["near"]) == 1, str(c.stats))
+			and int(c.stats["near"]) >= 1, str(c.stats))   # в «Заводном дворе» рядом с Аней говорит ещё и хранитель
 	await barrier("far_done")
 	c.hear_all = NetChat.HEAR_ALL
 
@@ -909,8 +909,9 @@ func _run_boris() -> void:
 	var shown0: int = int(c.stats["shown"])
 	await barrier("far")
 	await wait(ChatRules.REFILL_SEC + 0.3 + 1.5)
-	ok("c1: далеко от Ани — на большом сервере её фраза до него не дошла",
-			int(c.stats["shown"]) == shown0 and _said(NICKS[0], "Где ты?") == 0, str(c.stats))
+	# В нашем мире поздороваться мог и хранитель: он говорит, с кем рядом.
+	ok("c1: далеко от Ани — на большом сервере её фраза до него не дошла", _said(NICKS[0], "Где ты?") == 0
+			and (WorldPack.has_keeper() or int(c.stats["shown"]) == shown0), str(c.stats))
 	await barrier("far_done", -1, 40.0)
 
 	await barrier("window")

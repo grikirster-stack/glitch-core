@@ -10,9 +10,11 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 OUT = ENGINE / "target" / "android"
 APK = OUT / "mur-episode-debug.apk"
+# Цель Rust — папка в APK и имя компилятора NDK.
 TARGETS = {
-    "aarch64-linux-android": "arm64-v8a",
-    "x86_64-linux-android": "x86_64",
+    "aarch64-linux-android": ("arm64-v8a", "aarch64-linux-android"),
+    "armv7-linux-androideabi": ("armeabi-v7a", "armv7a-linux-androideabi"),
+    "x86_64-linux-android": ("x86_64", "x86_64-linux-android"),
 }
 
 
@@ -20,8 +22,8 @@ def run(*args, **kwargs):
     subprocess.run(args, check=True, **kwargs)
 
 
-def native(tmp, ndk, target, abi):
-    clang = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin" / f"{target}24-clang"
+def native(tmp, ndk, target, abi, compiler):
+    clang = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin" / f"{compiler}24-clang"
     obj = tmp / f"{abi}.o"
     run(clang, "-c", "-O2", "-Wall", "-Werror", "-fPIC", "-fvisibility=hidden",
         HERE / "jni.c", "-o", obj)
@@ -51,8 +53,8 @@ def build(tmp):
     with zipfile.ZipFile(raw, "a", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(tmp / "classes.dex", "classes.dex")
         archive.write(ENGINE / "THIRD_PARTY.txt", "assets/THIRD_PARTY.txt")
-        for target, abi in TARGETS.items():
-            lib = native(tmp, ndk, target, abi)
+        for target, (abi, compiler) in TARGETS.items():
+            lib = native(tmp, ndk, target, abi, compiler)
             archive.write(lib, f"lib/{abi}/{lib.name}")
 
     aligned = tmp / "aligned.apk"

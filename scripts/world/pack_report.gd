@@ -170,7 +170,7 @@ static func stats() -> Dictionary:
 	var ores: Dictionary = {}
 	for k in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "SULFUR_ORE", "LAVA", "WATER",
 			"LIGHT_CRYSTAL"]:
-		ores[k] = int(counts.get(IDs.T[k], 0))
+		ores[k] = int(counts.get(IDs.T.id_of(k), 0))
 	var custom: Dictionary = {}
 	if WorldPack.active():
 		for k2 in (WorldPack.data["blocks"] as Array).size():

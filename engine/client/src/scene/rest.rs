@@ -1,0 +1,161 @@
+//! Усталость, сон и гибель глазами игрока: полоса усталости, мир темнеет над спящим, а погибший
+//! котик слышит добрые слова и просыпается дома (scripts/ui/hud.gd, scripts/ui/end_screen.gd).
+use super::{words, Scene, FRAME};
+use crate::{
+    render::{blend, Canvas},
+    text, PHONE,
+};
+use mur_glitch_core::{
+    canvas::Rect,
+    catalog::balance::{FATIGUE_EXHAUSTED, FATIGUE_MAX, SLEEP_GROUND_WAKE},
+    hero::Nap,
+    world::{Plight, STEP},
+};
+
+const ALL: Rect = Rect::new(0., 0., FRAME.0 as f32, FRAME.1 as f32);
+/// Заливка полосы: голубая, к пределу сиреневая.
+const REST: u32 = 0x8ea6ff;
+const REST_HIGH: u32 = 0xb07cff;
+/// Экран передышки: мир за ним почти не виден.
+const NIGHT: u32 = 0x05050d;
+const TITLE: u32 = 0xffbd73;
+const COMFORT: u32 = 0xd9e6ff;
+const COUNTDOWN: u32 = 0xfff2b3;
+const VEIL: f64 = 0.86 * 255.;
+/// Столько раз за секунду проявляется экран.
+const APPEARS: f64 = 1.6;
+/// Мир над спящим.
+const DREAM: [u8; 3] = [10, 5, 26];
+const DREAM_VEIL: f64 = 0.42 * 255.;
+
+/// Экран передышки, пока погибший котик не проснётся.
+pub(super) struct Respite {
+    words: Vec<String>,
+    /// Сколько секунд экран уже виден.
+    shown: f64,
+}
+
+impl Scene {
+    /// Что за шаг случилось с самим котиком.
+    pub(super) fn live_through(&mut self) {
+        self.doze.step(&self.world.hero, STEP);
+        if let Some(respite) = &mut self.respite {
+            respite.shown += STEP;
+        }
+        let Some(plight) = self.world.plight else {
+            return;
+        };
+        match plight {
+            Plight::Fell => {
+                self.close_window();
+                let words = self.comfort.say(&self.world.land.lore);
+                let words = text::wrap(&words, text::LETTERS);
+                self.respite = Some(Respite { words, shown: 0. });
+            }
+            Plight::Home => self.respite = None,
+            _ => {}
+        }
+        if let Some(words) = words::plight(plight) {
+            self.say(words);
+        }
+        let dark = self.world.clock.is_night() || self.world.clock.is_dusk();
+        if plight == Plight::Slept && dark && !self.told_night {
+            self.told_night = true;
+            self.announce(words::NIGHT_SLEEP.into());
+        }
+    }
+
+    /// Погибший не ждёт и просыпается дома: мир сейчас запишут.
+    pub fn wake_home(&mut self) {
+        self.world.wake_home();
+        self.respite = None;
+    }
+
+    /// Полоса усталости под зарядом импульса.
+    pub(super) fn draw_fatigue(&self, canvas: &mut Canvas, (x, y): (i32, i32), wide: i32) {
+        let hero = &self.world.hero;
+        let share = (hero.fatigue / FATIGUE_MAX).clamp(0., 1.);
+        let near = ((share - 0.4) / 0.4).clamp(0., 1.);
+        let color = if hero.fatigue >= FATIGUE_EXHAUSTED {
+            super::hud::DANGER
+        } else {
+            blend(REST, REST_HIGH, (near * 256.) as i32)
+        };
+        let [_, r, g, b] = color.to_be_bytes();
+        let done = (share * f64::from(wide)) as f32;
+        canvas.fill(
+            Rect::new(x as f32, y as f32, done, 9.),
+            [r, g, b, 191],
+            (0, 0),
+        );
+        let label = if hero.nap.is_some() {
+            "Сон Zz"
+        } else {
+            "Усталость"
+        };
+        let left = x + (wide - text::width(label, 1)) / 2;
+        canvas.outlined(left, y + 1, label, super::hud::LINE);
+    }
+
+    /// Котик спит: мир темнеет, посередине — сколько он отдохнул и как проснуться.
+    pub(super) fn draw_dream(&self, canvas: &mut Canvas) {
+        let hero = &self.world.hero;
+        let Some(nap) = hero.nap else { return };
+        let [r, g, b] = DREAM;
+        let veil = (DREAM_VEIL * self.doze.lie) as u8;
+        canvas.fill(ALL, [r, g, b, veil], (0, 0));
+        let rest = FATIGUE_MAX - hero.fatigue;
+        let line = match nap {
+            Nap::Bed => {
+                let how = if PHONE {
+                    "прыжок"
+                } else {
+                    "пробел"
+                };
+                let rest = (rest / FATIGUE_MAX * 100.) as i32;
+                format!("Отдых {rest} %, {how} — проснуться")
+            }
+            Nap::Floor => {
+                let rest = rest / (FATIGUE_MAX - SLEEP_GROUND_WAKE);
+                let rest = (rest.clamp(0., 1.) * 100.) as i32;
+                format!("Котик без сил… силы возвращаются: {rest} %")
+            }
+        };
+        let y = FRAME.1 * 36 / 100 - 14;
+        canvas.headline(y, 2, "Zzz… котик спит", COMFORT);
+        canvas.headline(y + 22, 1, &line, super::hud::LINE);
+    }
+
+    /// Экран передышки поверх всего.
+    pub(super) fn draw_respite(&self, canvas: &mut Canvas) {
+        let Some(Respite { words, shown }) = &self.respite else {
+            return;
+        };
+        let share = (shown * APPEARS).min(1.);
+        let [_, r, g, b] = NIGHT.to_be_bytes();
+        canvas.fill(ALL, [r, g, b, (VEIL * share) as u8], (0, 0));
+        let ink = |color| blend(NIGHT, color, (share * 256.) as i32);
+        let sway = ((shown * 2.).sin() * 1.5).round() as i32;
+        canvas.headline(FRAME.1 * 30 / 100 - 28 + sway, 4, "Передышка", ink(TITLE));
+        let mut y = FRAME.1 * 30 / 100 + 16;
+        for line in words {
+            canvas.headline(y, 2, line, ink(COMFORT));
+            y += 20;
+        }
+        let left = self.world.sleeps_for().unwrap_or(0.).ceil();
+        let countdown = format!("Котик проснётся через {left} с…");
+        let y = FRAME.1 * 78 / 100 - 14;
+        canvas.headline(y, 2, &countdown, ink(COUNTDOWN));
+    }
+}
+
+impl Canvas<'_> {
+    /// Строка с тёмной каймой посередине кадра.
+    fn headline(&mut self, y: i32, size: i32, words: &str, color: u32) {
+        let x = (FRAME.0 - text::width(words, size)) / 2;
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            self.label(x + dx, y + dy, size, words, NIGHT);
+        }
+        self.label(x, y, size, words, color);
+    }
+}

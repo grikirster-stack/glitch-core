@@ -1,0 +1,244 @@
+//! Файл мира версии на Rust (ADR-037, «Что сохраняем при переходе»).
+//!
+//! Внутри то же дерево разделов, что пишет игра на Godot (`Save.gather`). Раздел, чья система ещё
+//! не перенесена, проходит через файл нетронутым, а сверка сравнивает дерево с настоящей игрой.
+//! Снаружи своя метка, версии формата и генератора и контрольная сумма.
+
+use super::{refit, GameWorld, Grave, Loot, CITY_LAYOUT};
+use crate::{
+    drops::Drop,
+    godot::{zstd, Dictionary, Variant},
+    inventory::Stack,
+    legacy_save::{Error, LegacySave, VERSION as TREE},
+    math::Vec2,
+    terrain::{HEIGHT, WIDTH},
+    worldgen::{self, Cell, Place},
+};
+use alloc::vec::Vec;
+
+const MAGIC: &[u8] = b"MGRW";
+/// Поднимаем, когда прежний файл уже не прочитать как есть.
+const VERSION: u32 = 1;
+/// Слои карты и разделы занимают около мегабайта.
+const SIZE_MAX: u32 = 64 * 1024 * 1024;
+
+/// Метка, пять чисел по четыре байта — версия формата, версия генератора, длина дерева и его
+/// контрольная сумма, — дальше дерево, упакованное ZSTD.
+pub fn encode(tree: &Variant) -> Vec<u8> {
+    let raw = tree.encode();
+    let mut file = MAGIC.to_vec();
+    for number in [VERSION, worldgen::VERSION, raw.len() as u32, checksum(&raw)] {
+        file.extend(number.to_le_bytes());
+    }
+    file.extend(zstd::compress(&raw));
+    file
+}
+
+pub fn decode(file: &[u8]) -> Result<LegacySave, Error> {
+    let body = file.strip_prefix(MAGIC).ok_or(Error::Foreign)?;
+    let (header, packed) = body.split_first_chunk::<16>().ok_or(Error::Damaged)?;
+    let (header, _) = header.as_chunks();
+    let number = |i: usize| u32::from_le_bytes(header[i]);
+    let [version, generator, size, sum] = [0, 1, 2, 3].map(number);
+    if version > VERSION || generator > worldgen::VERSION {
+        return Err(Error::Newer);
+    } else if size > SIZE_MAX {
+        return Err(Error::TooBig);
+    }
+    let raw = zstd::decompress(packed, size as usize).ok_or(Error::Damaged)?;
+    match Variant::decode(&raw) {
+        Some(data @ Variant::Dictionary(_)) if checksum(&raw) == sum => Ok(LegacySave { data }),
+        _ => Err(Error::Damaged),
+    }
+}
+
+/// FNV-1a: меняется от любого испорченного байта.
+fn checksum(data: &[u8]) -> u32 {
+    data.iter().fold(0x811C_9DC5, |sum, &byte| {
+        (sum ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+    })
+}
+
+impl GameWorld {
+    /// Дерево разделов. Его читает [`GameWorld::open`].
+    pub fn save(&self) -> Variant {
+        let mut tree = self.rest.clone();
+        tree.set("version", TREE);
+        tree.set("seed", self.land.seed);
+        tree.set("biome", self.land.biome.id());
+        let title = self.title.as_str();
+        tree.set_or_drop("title", Some(title).filter(|title| !title.is_empty()));
+        let buildings = self.buildings.iter().zip(self.beams.placed());
+        tree.set(
+            "machines",
+            list(buildings.map(|(b, placed)| b.save(placed))),
+        );
+        // Влившаяся в соседнюю кучку вещь ещё шаг числится в списке пустой.
+        let items = self.drops.list.iter();
+        let items = items.filter(|drop| !drop.stack.is_empty()).map(save_drop);
+        tree.set("items", list(items.chain(self.loot.iter().map(Loot::save))));
+        let section = |key| self.rest.get(key).cloned().unwrap_or(Variant::Nil);
+        tree.set("world", self.save_land(section("world")));
+        tree.set("game", self.save_game(section("game")));
+        tree.set("player", self.save_hero(section("player")));
+        tree.set("threat", self.save_night(section("threat")));
+        tree
+    }
+
+    fn save_land(&self, mut file: Variant) -> Variant {
+        let land = &self.land;
+        let place = land
+            .village
+            .as_ref()
+            .map_or(Place::Surface, |village| village.place);
+        let city = if land.city.is_some() { CITY_LAYOUT } else { 0 };
+        let queue = self.cells.water_queue().iter().map(|&i| i as i32);
+        let surface = land.surface.iter().map(|&row| row.into());
+        let chapters = land.terminals.iter();
+        let chapters = chapters
+            .map(|t| (t.cell.into(), t.chapter.into()))
+            .collect();
+        file.set("w", WIDTH as i64);
+        file.set("h", HEIGHT as i64);
+        file.set("village_mode", super::village_mode(place));
+        file.set("village_way", refit::VILLAGE_WAY);
+        file.set("ski_arches", refit::SKI_ARCHES);
+        file.set("city", city);
+        file.set("tiles", self.cells.tiles());
+        file.set("fluid", self.cells.water());
+        file.set("fluid_queue", queue.collect::<Vec<i32>>());
+        file.set("fluid_timer", self.cells.water_timer());
+        file.set("explored", &*self.explored);
+        file.set("sheath", self.save_backs());
+        file.set("surface", surface.collect::<Vec<i32>>());
+        file.set("terminals", list(land.terminals.iter().map(|t| t.cell)));
+        file.set(
+            "terminal_chapters",
+            Variant::Dictionary(Dictionary(chapters)),
+        );
+        file.set("vents", list(land.vents.iter().copied()));
+        file.set("beacon_cell", land.camp);
+        let mut cable = file.take("cable");
+        self.cable.save(&mut cable);
+        self.records.save(&mut cable, self.clock.seconds);
+        file.set("cable", cable);
+        if land.sky_cache.is_none() {
+            // Обломок в небе исчез вместе с сундуком, рассказывать о нём нечего.
+            file.set("sky", Variant::Dictionary(Dictionary::default()));
+        }
+        file.set("spawn_point", self.spawn);
+        let grates = self.grates.iter();
+        let grates = grates.map(|&(cell, hp)| (cell.into(), hp.into()));
+        file.set(
+            "vents_sealed",
+            Variant::Dictionary(Dictionary(grates.collect())),
+        );
+        file.set("graves", list(self.graves.iter().map(Grave::save)));
+        self.ores.save(&mut file);
+        file
+    }
+
+    /// Фон пишется только там, где он есть: x и y по два байта, код и пустой байт.
+    fn save_backs(&self) -> Vec<u8> {
+        let known = self.backs.iter().enumerate().filter(|(_, &code)| code != 0);
+        let known = known.flat_map(|(i, &code)| {
+            let [x0, x1] = ((i % WIDTH) as u16).to_le_bytes();
+            let [y0, y1] = ((i / WIDTH) as u16).to_le_bytes();
+            [x0, x1, y0, y1, code, 0]
+        });
+        known.collect()
+    }
+
+    fn save_game(&self, mut file: Variant) -> Variant {
+        file.set("day_number", self.clock.day);
+        file.set("time_of_day", self.clock.time);
+        file.set("game_time", self.clock.seconds);
+        file.set("plants", list(self.plants.iter().map(|plant| plant.save())));
+        file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
+        file.set("light_blooms", self.blooms);
+        file.set("brew_state", self.secret.bits());
+        let favors = self.favors.iter();
+        let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
+        file.set("village", list(favors));
+        file.set("lock_quest", self.lock_quest);
+        file
+    }
+
+    fn save_hero(&self, mut file: Variant) -> Variant {
+        let (hero, bag) = (&self.hero, &self.bag);
+        file.set("pos", hero.position);
+        file.set("vel", hero.velocity);
+        file.set("on_ground", hero.on_ground);
+        file.set("facing", hero.facing);
+        file.set("hp", hero.hp);
+        file.set("invuln", hero.invuln);
+        file.set("regen", hero.regen);
+        file.set("slash_cd", hero.claws);
+        file.set("emp_cd", hero.pulse);
+        file.set("noise", hero.noise);
+        file.set("fatigue", hero.fatigue);
+        file.set("life_day", self.doze.life_day);
+        file.set("inv", list(bag.slots.iter().map(save_stack)));
+        file.set("selected", bag.selected as i64);
+        file.set("seen", list(bag.seen.iter().map(|item| item.0)));
+        file.set("chopped", self.chopped);
+        // В вентиляции котик больше не прячется.
+        file.set_or_drop("hiding", None::<bool>);
+        file
+    }
+}
+
+impl Loot {
+    fn save(&self) -> Variant {
+        let mut file = save_drop(&self.drop);
+        file.set("bag", list(self.bag.iter().map(save_stack)));
+        file.set_or_drop(
+            "bag_owner",
+            Some(self.bag_owner).filter(|&owner| owner != 0),
+        );
+        file.set_or_drop("kept_for", Some(self.kept_for).filter(|&owner| owner != 0));
+        file
+    }
+}
+
+fn save_drop(drop: &Drop) -> Variant {
+    let Stack {
+        item, count, dna, ..
+    } = drop.stack;
+    let mut file = Variant::Nil;
+    file.set("id", item.0);
+    file.set("count", count);
+    file.set("pos", drop.rest());
+    file.set("vel", drop.velocity);
+    file.set("grounded", drop.grounded);
+    file.set("age", drop.age);
+    file.set("despawn", !drop.keeps);
+    file.set("pickup_delay", drop.delay);
+    file.set("bag", Variant::Array(Vec::new()));
+    file.set_or_drop("dna", Some(dna).filter(|&dna| dna != 0));
+    file.set_or_drop("dropped", drop.thrown.then_some(true));
+    file
+}
+
+/// Ячейка: номер вещи, сколько и ДНК, если семечко его помнит.
+pub(super) fn save_stack(stack: &Stack) -> Variant {
+    let numbers = [stack.item.0.into(), stack.count.into(), stack.dna];
+    let known = if stack.dna == 0 { 2 } else { 3 };
+    list(numbers[..known].iter().copied())
+}
+
+fn list<T: Into<Variant>>(items: impl Iterator<Item = T>) -> Variant {
+    items.collect()
+}
+
+impl From<Cell> for Variant {
+    fn from(Cell { x, y }: Cell) -> Self {
+        Self::Vector2i([x, y])
+    }
+}
+
+impl From<Vec2> for Variant {
+    fn from(Vec2 { x, y }: Vec2) -> Self {
+        Self::Vector2([x, y])
+    }
+}

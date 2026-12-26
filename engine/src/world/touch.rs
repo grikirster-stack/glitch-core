@@ -1,0 +1,640 @@
+//! Клавиша E у построек, дверей и растений: кому она достанется и что из этого выйдет. Правила —
+//! `interact_target` и `_do_interact` из scripts/entities/player.gd, `interact` из
+//! scripts/machines.
+
+use super::{registry::is_waiting, Building, Cabin, GameWorld, Picked, Taken, Talk, Work, STEP};
+use crate::{
+    beams::{Device, BLUE, GREEN, RED},
+    body::{cell_of, center},
+    canvas::Rect,
+    catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
+    inventory::Stack,
+    math::Vec2,
+    sound::Sound,
+    worldgen::Cell,
+};
+
+const YELLOW: u8 = RED | GREEN;
+/// Что пропускает стекло, по кругу.
+const FILTERS: [u8; 6] = [RED, GREEN, BLUE, YELLOW, GREEN | BLUE, RED | BLUE];
+/// Докуда достаёт E, пиксели до середины клетки. Чинить и подбрасывать вещи можно чуть дальше,
+/// а к лежанке надо подойти вплотную.
+const REACH: f64 = 40.0;
+const REPAIR_REACH: f64 = 44.0;
+const BED_REACH: f64 = 26.0;
+/// Гондола, житель и могилка стоят не по клеткам: на них показывают в такой рамке от середины
+/// гондолы и котика и от подножия могилки (`USE_BOX`).
+const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
+/// Столько секунд держат E, чтобы разобрать постройку.
+const HOLD: f64 = 0.9;
+/// Столько секунд чинит один камень.
+const REPAIR_PERIOD: f64 = 0.3;
+
+/// Что сделает E.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Deed {
+    /// Открыть дверь или закрыть.
+    Door,
+    /// Чинить камнем или хламом из лапы, пока E зажата.
+    Repair,
+    /// Переключить постройку или дать ей то, что в лапе. Если держать пустой лапой — разобрать.
+    Use,
+    /// Открыть сундук, лечь спать. Такую постройку E не разбирает.
+    Open,
+    /// Забрать волокно с грядки, панели с пресса.
+    Collect,
+    /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк, припас в печку.
+    Load,
+    /// Потрясти дерево или собрать то, что созрело.
+    Pick,
+    /// Сесть в гондолу или выйти из неё. Это решает [`GameWorld::ride`].
+    Ride,
+    /// Прочесть надпись на могилке или положить цветок из лапы.
+    Grave,
+    /// Поговорить с жителем, отдать то, что он просил.
+    Talk,
+    /// Разобрать, если держать.
+    Dismantle,
+}
+
+/// Кому достанется E. По ней клиент рисует рамку и подсказку.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Target {
+    pub cell: Cell,
+    pub deed: Deed,
+}
+
+/// Что вышло. Слова, звук и окна — дело клиента.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reply {
+    /// Дверь открылась или закрылась, постройка переключилась.
+    Switched(Cell),
+    /// Постройка ничего не сделала, но расскажет о себе: сколько воды в бочке, как растёт росток.
+    Status(Cell),
+    /// В проёме двери стоит герой.
+    Blocked(Cell),
+    /// Вещь из лапы ушла в постройку: топливо, линза, волокно.
+    Loaded(Cell),
+    /// Забрали готовое.
+    Collected(Stack),
+    /// Сорвали лепестки цветка света. Новый цветок попал в гербарий, и там их теперь столько.
+    Plucked(Item, Option<usize>),
+    /// Цветок на раздатчике повязали или сняли.
+    Tied(bool),
+    /// Топка или печка полна.
+    Full(Cell),
+    /// Такое горелка не жжёт, а котёл не варит.
+    Unfit(Cell),
+    /// Печка взяла припасы. `true` — прежние, ненужные новой выпечке, снова в рюкзаке.
+    Stocked(Cell, bool),
+    /// Припасов в рюкзаке не хватает. Каких, скажет [`GameWorld::oven_lacks`].
+    Lacking(Cell),
+    /// Последний дар из котла снова в рюкзаке.
+    Returned(Item),
+    /// Такой дар в котле уже есть.
+    Repeated(Cell),
+    Repaired(Cell),
+    Taken(Taken),
+    Picked(Picked),
+    /// Могилка по её номеру в [`GameWorld::graves`]: прочли надпись, положили цветок, цветов
+    /// уже не прибавить.
+    Epitaph(usize),
+    Flowered(usize),
+    Overgrown(usize),
+    /// Клавиша X взяла могилку в лапы или поставила на новое место.
+    Lifted(usize),
+    Settled(usize),
+    /// Сюда могилку не поставить: нет земли или клетка занята.
+    Groundless,
+    /// До этого места с могилкой в лапах не дотянуться.
+    Distant,
+    /// Житель ответил.
+    Talked(Talk),
+    /// Дальше — окно клиента или система, которой в ядре ещё нет.
+    Foreign(Cell),
+}
+
+/// Правая кнопка или палец по вещи, у которой есть дело для E.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Tap {
+    /// Это нажатие E, а не работа для лап.
+    Use,
+    /// Сначала надо подойти.
+    Far,
+}
+
+/// Клавиша E от нажатия до отпускания.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Key {
+    held: bool,
+    /// Нажатие уже сработало: до отпускания оно не откроет сундук рядом.
+    used: bool,
+    /// Горелка или накопитель, которым E досталась на прошлом шаге.
+    last: Option<Cell>,
+    /// Постройка, которую разбирают, сколько секунд и шёл ли отсчёт на последнем шаге.
+    target: Option<Cell>,
+    time: f64,
+    counts: bool,
+    /// Сколько ждать следующего камня.
+    rest: f64,
+}
+
+impl Key {
+    /// Сколько уже продержали E над постройкой, которую разбирают. Единица — разобрана.
+    pub fn progress(&self) -> f64 {
+        if self.counts {
+            self.time / HOLD
+        } else {
+            0.0
+        }
+    }
+
+    pub(super) fn is_fresh(&self, held: bool) -> bool {
+        held && !self.held
+    }
+
+    /// Нажатие уже сработало мимо построек.
+    pub(super) fn spend(&mut self) {
+        self.used = true;
+    }
+
+    /// Шаг, на котором до построек дела нет.
+    pub(super) fn wait(&mut self, held: bool) {
+        (self.held, self.counts, self.last) = (held, false, None);
+        self.rest = (self.rest - STEP).max(0.0);
+    }
+}
+
+impl GameWorld {
+    /// Кому достанется E: гондоле рядом, потом тому, на что показывает `aim`, а если там ничего
+    /// нет — ближайшему.
+    pub fn target(&self, aim: Cell) -> Option<Target> {
+        if let Some(cabin) = self.cabin_at_hand() {
+            let (x, y) = cell_of(cabin.floor().offset(0.0, -8.0));
+            let (cell, deed) = (Cell { x, y }, Deed::Ride);
+            return Some(Target { cell, deed });
+        }
+        let away = self.away(aim);
+        let aimed = self.building_at(aim).and_then(|i| {
+            let idle = || (away < REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
+            self.deed(i, away).or_else(idle)
+        });
+        let aimed = aimed.or((self.is_door(aim) && away <= REACH).then_some(Deed::Door));
+        if let Some(deed) = aimed {
+            return Some(Target { cell: aim, deed });
+        }
+        if let Some(npc) = self.talker() {
+            let (x, y) = cell_of(self.villagers[npc].body.at);
+            let (cell, deed) = (Cell { x, y }, Deed::Talk);
+            return Some(Target { cell, deed });
+        }
+        let working = self.nearest(|i, away| self.deed(i, away));
+        let door = self.nearest_door().filter(|&(away, door)| {
+            working.is_none_or(|(other, _)| away < other && !self.is_stuck_open(door))
+        });
+        if let Some((_, cell)) = door {
+            let deed = Deed::Door;
+            return Some(Target { cell, deed });
+        }
+        let working = working.map(|(_, target)| target);
+        let ripe = || {
+            let (x, y) = self.plants[self.plant_near()?].stands();
+            let (cell, deed) = (Cell { x, y }, Deed::Pick);
+            Some(Target { cell, deed })
+        };
+        let grave = || {
+            let i = self.grave_near(self.hero.position)?;
+            let (x, y) = cell_of(self.graves[i].at.offset(0.0, -8.0));
+            let (cell, deed) = (Cell { x, y }, Deed::Grave);
+            Some(Target { cell, deed })
+        };
+        let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
+        let idle = || self.nearest(idle).map(|(_, target)| target);
+        working.or_else(ripe).or_else(grave).or_else(idle)
+    }
+
+    /// Ближайшая к герою постройка, у которой нашлось дело, и расстояние до неё.
+    fn nearest(&self, deed: impl Fn(usize, f64) -> Option<Deed>) -> Option<(f64, Target)> {
+        let found = self
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, building)| {
+                let cell = building.cell;
+                let away = self.away(cell);
+                let deed = deed(i, away)?;
+                Some((away, Target { cell, deed }))
+            });
+        // Из равных — верхняя, потом левая: так игра обходит клетки.
+        found.min_by(|(near, a), (far, b)| {
+            let place = |target: &Target| (target.cell.y, target.cell.x);
+            near.total_cmp(far).then(place(a).cmp(&place(b)))
+        })
+    }
+
+    fn away(&self, Cell { x, y }: Cell) -> f64 {
+        center((x, y)).distance_to(self.hero.position)
+    }
+
+    /// Дело постройки, если E достанет до неё с такого расстояния.
+    fn deed(&self, i: usize, away: f64) -> Option<Deed> {
+        let building = &self.buildings[i];
+        let held = self.bag.selected_stack().item;
+        if away < REPAIR_REACH && building.mends_with(held) {
+            return Some(Deed::Repair);
+        }
+        let deed = match (building.kind, &building.work) {
+            (Kind::CatBed, _) if away >= BED_REACH => return None,
+            (Kind::CatBed | Kind::Chest | Kind::Neuron | Kind::Screen | Kind::Storage, _) => {
+                Deed::Open
+            }
+            (kind, _) if is_waiting(kind) => Deed::Open,
+            (_, Work::SporeBed(bed)) if bed.tray > 0 => Deed::Collect,
+            (_, Work::Press(press)) if press.panels > 0 && away < REACH => Deed::Collect,
+            (_, Work::Press(press)) if held == Item::SPORE_FIBER && press.room() > 0 => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Ember(_)) if held == Item::COAL && away >= REACH => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.land.biome) > 0 => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Pharos(pharos)) if held == Item::LENS && !pharos.lens => Deed::Use,
+            (_, Work::Pharos(pharos)) if pharos.color == YELLOW => Deed::Use,
+            (
+                Kind::Collector
+                | Kind::Mixer
+                | Kind::Pharos
+                | Kind::Press
+                | Kind::Prism
+                | Kind::Scoreboard
+                | Kind::SporeBed,
+                _,
+            ) => return None,
+            _ => Deed::Use,
+        };
+        (away < REACH).then_some(deed)
+    }
+
+    fn can_dismantle(&self, i: usize) -> bool {
+        self.bag.selected_stack().is_empty() && self.check_pickup(i).is_ok()
+    }
+
+    fn is_door(&self, Cell { x, y }: Cell) -> bool {
+        matches!(Tile(self.cells.tile(x, y)), Tile::DOOR | Tile::DOOR_OPEN)
+    }
+
+    /// Открытая дверь, в проёме которой стоит герой: её не закрыть.
+    fn is_stuck_open(&self, Cell { x, y }: Cell) -> bool {
+        let corner = Vec2::new(f64::from(x * 16), f64::from(y * 16));
+        self.cells.tile(x, y) == Tile::DOOR_OPEN.0 && self.hero.touches(corner, 16.0)
+    }
+
+    fn nearest_door(&self) -> Option<(f64, Cell)> {
+        let (x, y) = cell_of(self.hero.position);
+        let around = (y - 4..=y + 4).flat_map(|y| (x - 4..=x + 4).map(move |x| Cell { x, y }));
+        let doors = around.filter(|&cell| self.is_door(cell));
+        let doors = doors.map(|cell| (self.away(cell), cell));
+        let doors = doors.filter(|&(away, _)| away < REACH);
+        doors.min_by(|(a, _), (b, _)| a.total_cmp(b))
+    }
+
+    /// Что значит правая кнопка или палец в этой точке. `None` — решают лапы. Постройку, которая
+    /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
+    /// зеркала.
+    pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
+        if self.hero.ride.is_some() {
+            return None;
+        }
+        let (x, y) = cell_of(at);
+        let cell = Cell { x, y };
+        let building = self.building_at(cell);
+        let turns = building.is_some_and(|i| self.buildings[i].turns());
+        let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
+        let held = self.catalog.item(self.bag.selected_stack().item).place;
+        let pylon = building.is_some_and(|i| self.buildings[i].kind == Kind::Pylon);
+        // Вещь в лапе сама знает, что с ней делать: звёздочку бросают, гондолу вешают.
+        let own = match held {
+            Place::Throw(_) => placing,
+            Place::Gondola => placing && pylon,
+            _ => false,
+        };
+        if own || turns && (placing || mirror) {
+            return None;
+        }
+        let points = |cabin: &Cabin| {
+            let from = at - cabin.middle();
+            BOX.contains(from.x, from.y)
+        };
+        if self.cabin_at_hand().is_some_and(points) {
+            return Some(Tap::Use);
+        }
+        let acts = |deed: &Deed| {
+            matches!(
+                deed,
+                Deed::Door | Deed::Open | Deed::Collect | Deed::Load | Deed::Use
+            )
+        };
+        let target = self.target(cell);
+        let free = match target.map(|target| target.deed) {
+            Some(Deed::Talk) => Some(self.villagers[self.talker()?].body.at),
+            Some(Deed::Grave) => Some(self.graves[self.grave_near(self.hero.position)?].at),
+            _ => None,
+        };
+        if let Some(place) = free {
+            let spot = at - place;
+            return BOX.contains(spot.x, spot.y).then_some(Tap::Use);
+        }
+        let target = target.filter(|target| target.cell == cell);
+        if target.is_some_and(|target| acts(&target.deed)) {
+            return Some(Tap::Use);
+        }
+        let deed = self.deed(building.filter(|_| !turns)?, 0.0);
+        deed.filter(acts).map(|_| Tap::Far)
+    }
+
+    /// Шаг с клавишей E: `aim` — клетка под курсором, `held` — клавиша зажата.
+    pub fn touch(&mut self, aim: Cell, held: bool) -> Option<Reply> {
+        let mut key = self.key;
+        let reply = self.advance_key(&mut key, aim, held);
+        self.key = key;
+        reply
+    }
+
+    fn advance_key(&mut self, key: &mut Key, aim: Cell, held: bool) -> Option<Reply> {
+        let fresh = held && !key.held;
+        let last = key.last.take();
+        (key.held, key.counts) = (held, false);
+        key.rest = (key.rest - STEP).max(0.0);
+        if !held {
+            (key.used, key.time) = (false, 0.0);
+            return None;
+        }
+        let Some(Target { cell, deed }) = self.target(aim) else {
+            key.time = 0.0;
+            return None;
+        };
+        let building = self.building_at(cell);
+        match (deed, building) {
+            (Deed::Repair, Some(i)) => {
+                if key.rest > 0.0 {
+                    return None;
+                }
+                (key.used, key.rest) = (true, REPAIR_PERIOD);
+                self.repair_held(i);
+                return Some(Reply::Repaired(cell));
+            }
+            _ if key.used => return None,
+            (Deed::Ride, _) => {
+                key.used = true;
+                return None;
+            }
+            (Deed::Pick, _) => {
+                key.used = true;
+                let plant = self.plant_near().filter(|_| fresh)?;
+                self.hear_pick(plant);
+                return Some(Reply::Picked(self.pick_plant(plant)));
+            }
+            (Deed::Talk, _) => {
+                key.used = true;
+                let npc = self.talker().filter(|_| fresh)?;
+                return self.talk_to(npc);
+            }
+            (Deed::Grave, _) => {
+                key.used = true;
+                let grave = self.grave_near(self.hero.position).filter(|_| fresh)?;
+                return Some(self.visit_grave(grave));
+            }
+            (Deed::Open, Some(i)) if self.buildings[i].kind == Kind::CatBed => {
+                key.used = true;
+                if fresh {
+                    self.go_to_bed(cell);
+                }
+                return None;
+            }
+            (Deed::Collect, Some(i)) => {
+                key.used = true;
+                return fresh.then(|| self.collect(i)).flatten();
+            }
+            (Deed::Open, Some(i)) => {
+                key.used = true;
+                let chest = self.buildings[i].kind == Kind::Chest;
+                return (fresh || chest).then_some(Reply::Foreign(cell));
+            }
+            _ => {}
+        }
+        let Some(i) = building else {
+            key.time = 0.0;
+            return fresh.then(|| self.switch_door(cell));
+        };
+        // На горелку и накопитель можно навести уже зажатую клавишу.
+        let kind = self.buildings[i].kind;
+        let eager = matches!(kind, Kind::Accumulator | Kind::Burner | Kind::Siren);
+        let answers = if eager { last != Some(cell) } else { fresh };
+        let mut reply = None;
+        if deed == Deed::Load {
+            reply = self.load(i);
+        } else if deed == Deed::Use {
+            key.last = eager.then_some(cell);
+            reply = answers.then(|| self.operate(i)).flatten();
+        }
+        let idle = self.can_dismantle(i);
+        if key.target != Some(cell) || !idle {
+            (key.target, key.time) = (Some(cell), 0.0);
+        }
+        if idle {
+            key.time += STEP;
+        }
+        key.counts = true;
+        if key.time < HOLD {
+            return reply;
+        }
+        key.time = 0.0;
+        self.pick_up(i).ok().map(Reply::Taken)
+    }
+
+    fn switch_door(&mut self, cell: Cell) -> Reply {
+        if self.is_stuck_open(cell) {
+            return Reply::Blocked(cell);
+        }
+        let next = match Tile(self.cells.tile(cell.x, cell.y)) {
+            Tile::DOOR => Tile::DOOR_OPEN,
+            _ => Tile::DOOR,
+        };
+        self.set_tile(cell.x, cell.y, next.0);
+        self.hear_door(cell, next);
+        Reply::Switched(cell)
+    }
+
+    /// Положить вещь из лапы. Пока E зажата, она кладёт снова, как только появится место.
+    fn load(&mut self, i: usize) -> Option<Reply> {
+        let reply = match self.buildings[i].work {
+            Work::Ember(_) => Some(self.add_coal(i)),
+            Work::Oven(_) => self.load_oven(i),
+            _ => self.load_press(i),
+        };
+        let reply = reply.filter(|reply| matches!(reply, Reply::Loaded(_)))?;
+        self.hear(Sound::Place, -12.0, 1.0);
+        Some(reply)
+    }
+
+    /// Дать постройке то, что в лапе, или переключить её.
+    fn operate(&mut self, i: usize) -> Option<Reply> {
+        let Building { kind, cell, .. } = self.buildings[i];
+        let held = self.bag.selected_stack().item;
+        match kind {
+            Kind::Burner => return Some(self.stoke(i)),
+            Kind::Ember if held == Item::COAL => {
+                let reply = self.add_coal(i);
+                if matches!(reply, Reply::Loaded(_)) {
+                    self.hear_at(cell, Sound::Craft, -12.0, 1.0);
+                }
+                return Some(reply);
+            }
+            Kind::Pharos => return Some(self.tend_lighthouse(i)),
+            Kind::Lever => self.flip(i),
+            Kind::Button => self.press(i),
+            Kind::Dispenser if held == Item::FLOWER => return Some(self.tie_flower(i)),
+            Kind::Blinker | Kind::Delay | Kind::Dispenser | Kind::Sensor => self.rotate(i),
+            Kind::Barrel => return Some(self.draw_water(i)),
+            Kind::Siren => return Some(self.sound_siren(i)),
+            Kind::LightBud => return Some(self.pluck(i)),
+            Kind::FlowerLamp => return Some(self.light_lamp(i)),
+            Kind::Oven => return Some(self.stock_oven(i)),
+            Kind::Cauldron => return Some(self.tend_cauldron(i)),
+            Kind::Pylon => {
+                self.work_pylon(cell);
+                return None;
+            }
+            Kind::Piano => {
+                self.play_note(i);
+                return Some(Reply::Switched(cell));
+            }
+            Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
+            _ if self.toggle(i) => {}
+            _ => return Some(Reply::Foreign(cell)),
+        }
+        self.hear_switch(i);
+        Some(Reply::Switched(cell))
+    }
+
+    /// Переключить то, от чего зависит луч. `false` — у постройки такого нет.
+    fn toggle(&mut self, i: usize) -> bool {
+        let mut known = true;
+        self.beams.tune(i, |device| {
+            match device {
+                Device::Accumulator(store) => store.switch(),
+                Device::Mirror { split } => *split = !*split,
+                Device::Shutter { yes, .. } => *yes = !*yes,
+                Device::Latch { on, .. } => *on = !*on,
+                Device::Ember { color, .. } => {
+                    *color = if *color == BLUE { RED } else { *color << 1 }
+                }
+                Device::Glass { filter, .. } => {
+                    let now = FILTERS.iter().position(|known| known == filter);
+                    *filter = FILTERS[now.map_or(0, |now| (now + 1) % FILTERS.len())];
+                }
+                // Счёт с нуля. Луч меняется, только если шёл перенос.
+                Device::Counter { value, carry, .. } => {
+                    *value = 0;
+                    return carry.take().is_some();
+                }
+                _ => {
+                    known = false;
+                    return false;
+                }
+            }
+            true
+        });
+        known
+    }
+
+    /// Топливо в лапе — в топку, пустая лапа — рубильник. Другое топливо из топки возвращается
+    /// в рюкзак, а то, что уже горело, пропадает.
+    fn stoke(&mut self, i: usize) -> Reply {
+        let held = self.bag.selected_stack();
+        let building = &mut self.buildings[i];
+        let cell = building.cell;
+        let Work::Burner(burner) = &mut building.work else {
+            return Reply::Foreign(cell);
+        };
+        if held.is_empty() {
+            burner.enabled = !burner.enabled;
+            self.beams.mark_dirty();
+            self.feed(i, Stack::EMPTY);
+            self.hear_switch(i);
+            return Reply::Switched(cell);
+        }
+        if !burner.burns(held.item) {
+            return Reply::Unfit(cell);
+        }
+        let swapped = burner.make_room(held.item);
+        if swapped.is_some() {
+            self.beams.mark_dirty();
+        }
+        for &stack in swapped.iter().flatten() {
+            let left = self.bag.add(&self.catalog, stack);
+            self.spill(left, center((cell.x, cell.y)).offset(0.0, -4.0), false);
+        }
+        let taken = self.feed(i, held);
+        self.spend(taken);
+        if taken > 0 || swapped.is_some() {
+            let pitch = if swapped.is_some() { 1.15 } else { 1.0 };
+            self.hear_at(cell, Sound::Craft, -12.0, pitch);
+            Reply::Loaded(cell)
+        } else {
+            Reply::Full(cell)
+        }
+    }
+
+    fn add_coal(&mut self, i: usize) -> Reply {
+        let held = self.bag.selected_stack();
+        let building = &mut self.buildings[i];
+        let (cell, lit) = (building.cell, !building.broken);
+        let Work::Ember(ember) = &mut building.work else {
+            return Reply::Foreign(cell);
+        };
+        let room = (EMBER_FUEL_MAX - ember.coal).max(0);
+        let taken = held.count.min(room as u32);
+        if taken == 0 {
+            return Reply::Full(cell);
+        }
+        ember.coal += taken as i32;
+        self.beams.tune(i, |device| match device {
+            Device::Ember { on, .. } => core::mem::replace(on, lit) != lit,
+            _ => false,
+        });
+        self.spend(taken);
+        Reply::Loaded(cell)
+    }
+
+    /// Вставить линзу, а без неё погасить или зажечь прожектор.
+    fn tend_lighthouse(&mut self, i: usize) -> Reply {
+        let held = self.bag.selected_stack().item;
+        let cell = self.buildings[i].cell;
+        let Work::Pharos(pharos) = &mut self.buildings[i].work else {
+            return Reply::Foreign(cell);
+        };
+        let lens = held == Item::LENS && !pharos.lens;
+        if lens {
+            pharos.lens = true;
+            self.spend(1);
+        } else {
+            pharos.lamp_off = !pharos.lamp_off;
+        }
+        self.relight(i);
+        if lens {
+            self.hear_at(cell, Sound::Craft, -8.0, 1.2);
+            Reply::Loaded(cell)
+        } else {
+            Reply::Switched(cell)
+        }
+    }
+
+    /// Потратить столько из лапы.
+    pub(super) fn spend(&mut self, count: u32) {
+        let held = self.bag.selected;
+        self.bag.slots[held].take(count);
+    }
+}

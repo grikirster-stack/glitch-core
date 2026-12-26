@@ -142,12 +142,16 @@ static func cargo(b: String, route_open: bool, from: String = "") -> Dictionary:
 const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM,
 		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM, FOREST: IDs.I.SEED_SPRUCE, BONES: IDs.I.COCONUT}
 const FRUIT_PLANT: Dictionary = {IDs.I.CHERRY: "sakura", IDs.I.APPLE: "apple", IDs.I.COCONUT: "palm"}
+## Свой список растений мира сервера (plants.kinds): его ставит WorldPack, когда применяет файл
+## мира, и убирает, когда снимает. Пусто — растёт то, что положено краю. Сам Biomes файлов мира не
+## читает: он нужен и меню, а разбор файла мира тянет за собой всю игру (#1516).
+static var own_plants: Array = []
 
 
 static func local_item(b: String, id: int) -> int:
 	if not LOCAL_FRUIT.has(b) or not FRUIT_PLANT.has(id):
 		return id
-	if WorldPack.plant_kinds().has(String(FRUIT_PLANT[id])):
+	if own_plants.has(String(FRUIT_PLANT[id])):
 		return id
 	return int(LOCAL_FRUIT[b])
 
@@ -214,12 +218,13 @@ static func tree_swap(b: String) -> String:
 ##   травой вместо глины, fossils — окаменелых костей в обрывах и пещерах (1 — как задумано),
 ##   murosaur — пещера со скелетом мурозавра (World._place_murosaur), obsidian — доля породы у лавы,
 ##   застывшей обсидиановой коркой (Адский край, World._place_obsidian), peak_crystals — на скольких
-##   вершинах друзы кристаллов, goats — сколько коз-котиков-альпинистов (Горы, #1297).
+##   вершинах друзы кристаллов, goats — сколько коз-котиков-альпинистов (Горы, #1297), volcano —
+##   гора с лавовым озером, что извергается раз в два дня (Адский край, Volcano).
 const GEN: Dictionary = {
 	MOUNTAINS: {"height": 40.0, "hills": 2.6, "caves": 1.25, "trees": 0.5, "peaks": 30,
 		"peak_crystals": 4, "goats": 5, "ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
 	HELL: {"height": 46.0, "hills": 1.3, "caves": 1.15, "lava": 2.6, "trees": 0.0, "lava_sea": true,
-		"obsidian": 0.6, "ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2, "sulfur": 2.2}},   # сера — у лавы, а её тут море
+		"obsidian": 0.6, "volcano": true, "ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2, "sulfur": 2.2}},   # сера — у лавы, а её тут море
 	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 21,
 		"ores": {"copper": 1.2, "scrap": 1.6}},
 	# Ёлочный лес: мягкие холмы под ельником, руды как на лугу, угля чуть больше (торф под мхом).
@@ -249,8 +254,7 @@ static func native_trees(b: String) -> bool:
 ## Растёт ли в краю каучуковое дерево (docs/rubber.md): в тёплых краях, где свои сакуры и
 ## яблони. В свой мир сервера с собственным списком растений — только если оно в нём названо.
 static func rubber_grows(b: String) -> bool:
-	var own: Array = WorldPack.plant_kinds()
-	return native_trees(b) and (own.is_empty() or own.has("rubber"))
+	return native_trees(b) and (own_plants.is_empty() or own_plants.has("rubber"))
 
 
 ## Нарисовать значок края b (MARKS) на холсте ci: at — левый верхний угол квадрата
