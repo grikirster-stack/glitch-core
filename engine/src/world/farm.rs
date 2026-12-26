@@ -472,7 +472,7 @@ impl GameWorld {
     fn run_barrel(&mut self, i: usize, barrel: &mut Barrel) {
         let cell = self.buildings[i].cell;
         if tick(&mut barrel.wait, RAIN_PERIOD) {
-            let clear = |up| up > cell.y || self.is_free(cell, (0, -up));
+            let clear = |up: i32| up > cell.y || self.is_free(cell, (0, -up));
             barrel.open = (1..=BARREL_SKY_CELLS).all(clear);
         }
         if barrel.open {
