@@ -193,6 +193,25 @@ impl Answer {
                 };
                 format!("Туда пока нельзя: {why}.")
             }
+            Self::Spent => "Посылка за эту смену уже пришла. Следующая — после рассвета".into(),
+            Self::Poor { price, have } => format!(
+                "Не хватает рыбок: нужно {price}, а у тебя {have}. Рыбки дают котики за задания, \
+                 рыбалка и рассветы"
+            ),
+            Self::Unsold => "Посылка не вышла — рыбки вернулись".into(),
+            &Self::Parcel {
+                item,
+                count,
+                spilled,
+            } => {
+                let parcel = world.parcel_words(&[(item, count)]);
+                if spilled {
+                    format!("Посылка пришла: {parcel}. В сундуки влезло не всё — остальное у тебя")
+                } else {
+                    let (done, all) = (world.cargo_done(), world.voyage.cargo.len());
+                    format!("Посылка пришла на склад: {parcel}. Груз {done}/{all}.")
+                }
+            }
             &Self::Course(to) => {
                 let [name, _] = land(to);
                 format!("Летим в «{name}»! Груз: {}.", world.cargo_words())
