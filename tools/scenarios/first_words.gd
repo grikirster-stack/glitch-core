@@ -56,6 +56,7 @@ func run() -> void:
 	ok("роща не потеряла ни одного слога", song.color == 4 and song.beats == 3)
 	await _press()
 	ok("тот же лепесток поёт знакомое имя", song.words.size() == 1 and echo.preview == 0)
+	await _empty_paws()
 	await _press(Vector2(-16, -85))
 	ok("по нажатию на голову можно позвать рощу", echo.voice_shape == 0)
 	_select(2)
@@ -100,6 +101,24 @@ func run() -> void:
 	ok("семь имён перелетели в Снег", Game.voyage.travel(Biomes.SNOW) and song.save_state() == original)
 	ok("обратно в Мурград со всеми именами", Game.voyage.travel(Biomes.MEADOW) and song.save_state() == original)
 	_done()
+
+
+## Позвал рощу с пустыми лапками: что лапа посоветует. Раньше загадка Мудреца отправляла растить цвет, который
+## уже лежит в рюкзаке.
+func _empty_paws() -> void:
+	player.inv.selected = empty_slot()
+	await _press()
+	ok("новых лепестков нет — загадка Мудреца про ещё не спетый цвет", note_has("Мудрец: какой голос"), str(note_texts()))
+	player.inv.add(Herbarium.petal(2), 1)
+	player.inv.selected = empty_slot()
+	await _press()
+	ok("новый лепесток в рюкзаке — «возьми его в лапку»", note_has(StarEcho.Choir.TAKE_PETAL) and echo.preview == 0,
+			str(note_texts()))
+	var worked: int = song.worked
+	song.worked = 1 << 1
+	await _press()
+	ok("а новой формы нет — какое дело двора её откроет", note_has(StarEcho.Choir.NEED_WORK), str(note_texts()))
+	song.worked = worked
 
 
 func _select(mask: int) -> void:
