@@ -96,13 +96,14 @@ fn the_nearest_vents_hum() {
 
 #[test]
 fn the_setting_mutes_and_softens() {
-    let mut all = Vec::new();
-    for level in 0..=3 {
+    let [muted, soft, medium, loud] = [0, 1, 2, 3].map(|level| {
         let mut mixer = mixer();
         mixer.set_level(level);
         mixer.play(cue(Sound::Alarm, None), 0);
-        all.push(loudest(&mut mixer, 30)[0]);
-    }
-    assert_eq!(all[0], 0.0);
-    assert!(all.windows(2).all(|pair| pair[0] < pair[1]), "{all:?}");
+        f64::from(loudest(&mut mixer, 30)[0])
+    });
+    let quieter = |decibels: f64| loud * 10_f64.powf(-decibels / 20.0);
+    assert_eq!(muted, 0.0);
+    assert!((soft - quieter(18.0)).abs() < 1e-5, "{soft}");
+    assert!((medium - quieter(8.0)).abs() < 1e-5, "{medium}");
 }

@@ -3,7 +3,7 @@
 
 use crate::terrain::wave;
 use core::{
-    f64::consts::{FRAC_PI_2, LN_2},
+    f64::consts::{FRAC_PI_2, LN_2, SQRT_2},
     ops::{Add, Mul, Sub},
 };
 
@@ -180,25 +180,37 @@ pub fn cos(angle: f64) -> f64 {
     sin(angle + FRAC_PI_2)
 }
 
-/// Положительное число в степени от нуля и выше. Дробная степень — корни из корней.
+/// Положительное число или ноль в степени от нуля и выше.
 pub fn pow(base: f64, power: f64) -> f64 {
-    let (mut result, mut root, mut rest) = (1., base, power);
-    // Каждый корень вдвое мельче прежнего: точности f64 хватает полусотни.
-    for _ in 0..53 {
-        while rest >= 1. {
-            result *= root;
-            rest -= 1.;
-        }
-        if rest == 0. {
-            break;
-        }
-        root = sqrt(root);
-        rest *= 2.;
+    if power == 0. {
+        1.
+    } else if base == 0. {
+        0.
+    } else {
+        exp(power * ln(base))
     }
-    result
 }
 
-/// Экспонента с точностью до последних битов. Для мелкого и отрицательного: затухания и громкость.
+/// Натуральный логарифм обычного положительного числа с точностью до последних битов.
+fn ln(x: f64) -> f64 {
+    // x = m · 2^k, где m от √½ до √2. Ряд по s = (m − 1) / (m + 1) сходится за дюжину членов.
+    let bits = x.to_bits();
+    let mut k = (bits >> 52) as i32 - 1023;
+    let mut m = f64::from_bits(bits & ((1 << 52) - 1) | 1023 << 52);
+    if m > SQRT_2 {
+        m *= 0.5;
+        k += 1;
+    }
+    let s = (m - 1.) / (m + 1.);
+    let square = s * s;
+    let mut sum = 0.;
+    for n in (0..12).rev() {
+        sum = sum * square + 1. / f64::from(2 * n + 1);
+    }
+    2. * s * sum + f64::from(k) * LN_2
+}
+
+/// Экспонента с точностью до последних битов: затухания, громкость и степени.
 pub fn exp(x: f64) -> f64 {
     // e^x = 2^k · e^rest, где rest не больше половины ln 2 и ряд сходится за дюжину членов.
     let k = round(x / LN_2);
@@ -250,11 +262,11 @@ mod tests {
     #[test]
     fn power_matches_the_library() {
         for i in 0..=1000 {
-            let x = f64::from(i) / 1000.;
+            let x = f64::from(i) / 500.;
             for power in [0., 0.5, 1., 1.25, 1.3, 2.75] {
                 let (ours, theirs) = (pow(x, power), x.powf(power));
                 assert!(
-                    (ours - theirs).abs() < 1e-13,
+                    (ours - theirs).abs() < 1e-14,
                     "{x}^{power}: {ours} {theirs}"
                 );
             }

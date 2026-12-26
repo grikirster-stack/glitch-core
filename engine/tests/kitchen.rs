@@ -4,7 +4,7 @@ use mur_glitch_core::{
     body::center,
     brew::{larder, potion, Book},
     catalog::{balance::BREW_TIME, Item, Machine},
-    godot::Variant,
+    godot::{Dictionary, Variant},
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -211,6 +211,35 @@ fn a_recipe_from_the_book_is_brewed_abroad() {
     // О своём рецепте мир от этого ничего не узнал.
     assert!(!world.secret.known);
     assert_eq!(world.book, Book(1 << land as u8));
+}
+
+/// Из испорченного файла печка не берёт ни чужого, ни лишнего и без припасов в печи не печёт.
+#[test]
+fn a_broken_record_leaves_the_oven_cold() {
+    let mut world = world(Biome::Meadow);
+    let oven = build(&mut world, Machine::Oven, HEARTH);
+    let read = |key: &str, stock: &[(Item, i64)], baking: bool| {
+        let rows = stock.iter();
+        let rows = rows.map(|&(item, count)| (item.0.into(), count.into()));
+        let mut data = world.save();
+        let Some(Variant::Array(buildings)) = data.get_mut("machines") else {
+            panic!("в файле есть постройки")
+        };
+        let stock = Variant::Dictionary(Dictionary(rows.collect()));
+        buildings[oven].set(key, stock);
+        buildings[oven].set("baking", baking);
+        let world = GameWorld::open(LegacySave { data }, PLAYER).expect("мир открывается");
+        let Work::Oven(oven) = &world.buildings[oven].work else {
+            panic!("это печка")
+        };
+        ([oven.stock.clone(), oven.in_work.clone()], oven.job)
+    };
+    let flour = |count| vec![Stack::new(Item::FLOUR, count)];
+    let odd = [(Item::FLOUR, 500), (Item::STONE, 3), (Item::EGG, -2)];
+    assert_eq!(read("stock", &odd, true), ([flour(99), vec![]], None));
+    let mix = [(Item::FLOUR, 1)];
+    assert_eq!(read("in_work", &mix, false), ([vec![], vec![]], None));
+    assert_eq!(read("in_work", &mix, true), ([vec![], flour(1)], Some(0.0)));
 }
 
 /// После загрузки котёл доваривает, но отдавать зелье некому: оно ложится рядом.
