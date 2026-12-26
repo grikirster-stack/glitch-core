@@ -28,6 +28,85 @@ fn terrace() -> Scene {
     Scene::new(Rc::new(Gallery::new()), world, Look(0), None)
 }
 
+#[test]
+fn dig_frame_and_denied_cross_follow_different_cells() {
+    use crate::render::Canvas;
+    let mut scene = terrace();
+    for x in [102, 104] {
+        scene.world.set_tile(x, 13, Tile::STONE.0);
+    }
+    let (left, top) = scene.corner();
+    let at = (104 * SIZE + 8 - left, 13 * SIZE + 8 - top);
+    scene.step(
+        |_| false,
+        Press {
+            at,
+            main: true,
+            ..Press::default()
+        },
+    );
+    assert_eq!(scene.world.paws.aim, Some((102, 13)));
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    scene.draw_aim(&mut Canvas(&mut pixels));
+    let (left, top) = scene.corner();
+    let pixel = |x: i32, y: i32| pixels[y as usize * WIDTH + x as usize];
+    let (x, y) = (102 * SIZE - left, 13 * SIZE - top);
+    assert_eq!(pixel(x, y), 0);
+    assert_eq!(pixel(x + 1, y + 1), 0xffe3b341);
+    assert_eq!(pixel(x + 2, y + 2), 0xffe3b341);
+    assert_eq!(pixel(x + 3, y + 3), 0);
+    assert_eq!(pixel(x + 2 * SIZE + 8, y + 8), 0xff000000 | hud::DANGER);
+
+    // Уводим мышь. Крест остаётся на камне, а четыре штриха следуют за мышью.
+    scene.step(
+        |_| false,
+        Press {
+            at: (80, 80),
+            ..Press::default()
+        },
+    );
+    pixels.fill(0);
+    scene.draw_aim(&mut Canvas(&mut pixels));
+    let red = 0xff000000 | hud::DANGER;
+    assert!(pixels.contains(&red));
+    for (x, y) in [(75, 80), (85, 80), (80, 75), (80, 85)] {
+        assert_ne!(pixels[y * WIDTH + x], 0);
+    }
+    assert_eq!(pixels[80 * WIDTH + 80], 0);
+    let remaining = scene.world.paws.denied().unwrap();
+    scene.choose(Action::Bag);
+    assert!(scene.has_window());
+    live(&mut scene, 0.4);
+    assert_eq!(scene.world.paws.aim, None);
+    assert_eq!(scene.world.paws.denied(), Some(remaining));
+    assert!(scene.world.paws.events.is_empty());
+    scene.choose(Action::Close);
+    live(&mut scene, 0.4);
+    pixels.fill(0);
+    scene.draw_aim(&mut Canvas(&mut pixels));
+    assert!(!pixels.contains(&red));
+}
+
+#[test]
+fn a_trunk_under_the_pointer_does_not_move_the_dig_frame() {
+    use crate::render::Canvas;
+    let mut scene = terrace();
+    let (left, top) = scene.corner();
+    let root = Vec2::new(104. * 16. + 8., 14. * 16.);
+    scene.world.plants[0].root = root;
+    scene.pointer = (root.x as i32 - left, root.y as i32 - top - 4);
+    assert!(scene
+        .world
+        .chop_target(scene.under(scene.pointer))
+        .is_some());
+    scene.world.paws.aim = Some((102, 13));
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    scene.draw_aim(&mut Canvas(&mut pixels));
+    let row = (13 * SIZE - top + 1) as usize * WIDTH;
+    assert_eq!(pixels[row + (102 * SIZE - left + 1) as usize], 0xffe3b341);
+    assert_eq!(pixels[row + (104 * SIZE - left + 1) as usize], 0);
+}
+
 impl Scene {
     pub(super) fn visible_notes(&self) -> impl Iterator<Item = &str> {
         self.notes

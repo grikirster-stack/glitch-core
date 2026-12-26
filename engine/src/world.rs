@@ -653,8 +653,15 @@ impl GameWorld {
 
     /// Всё, что котик делает лапами: бьёт, рубит, копает, строит, нажимает E и X.
     fn use_paws(&mut self, input: Input) {
+        // Пока открыто окно, Player._handle_input скрывает прицел и пропускает
+        // _pointer_actions. Время креста не идёт, события прошлого шага не повторяем.
+        if input.busy {
+            self.paws.aim = None;
+            self.paws.events.clear();
+            return;
+        }
         if self.slash(input) {
-            self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at));
+            self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at, STEP));
         } else if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {
                 paws.step(land, hero, bag, traits, input.hands, STEP);

@@ -6,7 +6,7 @@ use mur_glitch_core::{
     hero::{Ground, Hero, Keys, Traits},
     inventory::{Inventory, Stack},
     math::Vec2,
-    paws::{Event, Hands, Land, Paws, Refusal},
+    paws::{Cell, Event, Hands, Land, Paws, Refusal},
     terrain::{Biome, HEIGHT, WIDTH},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,6 +51,10 @@ impl<'a> Input<'a> {
         }
     }
 
+    fn cell(&mut self) -> Cell {
+        (self.i32(), self.i32())
+    }
+
     fn cells(&mut self) -> BTreeSet<i32> {
         (0..self.i32()).map(|_| self.i32()).collect()
     }
@@ -90,9 +94,11 @@ fn hash(data: &[u8]) -> i32 {
 struct Look {
     hero: Vec2,
     hp: f64,
-    target: (i32, i32),
+    target: Cell,
     progress: f64,
     blocked: bool,
+    aim: Option<Cell>,
+    denied: Option<(Cell, f64)>,
     refusals: Vec<u8>,
     drops: Vec<(u16, u16, Vec2)>,
     bag: i32,
@@ -103,9 +109,18 @@ fn read_look(input: &mut Input) -> Look {
     Look {
         hero: input.vector(),
         hp: input.f64(),
-        target: (input.i32(), input.i32()),
+        target: input.cell(),
         progress: input.f64(),
         blocked: input.u8() == 1,
+        aim: {
+            let cell = input.cell();
+            (cell.0 >= 0).then_some(cell)
+        },
+        denied: {
+            let cell = input.cell();
+            let time = input.f64();
+            (cell.0 >= 0 && time > 0.).then_some((cell, time))
+        },
         refusals: (0..input.u8()).map(|_| input.u8()).collect(),
         drops: (0..input.u8())
             .map(|_| (input.u16(), input.u16(), input.vector()))
@@ -134,6 +149,7 @@ fn main() {
     let (maps, ticks) = (input.i32(), input.i32());
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
     let (mut mined, mut ore) = (0, 0);
+    let mut marked = 0;
     let mut failures = 0;
     let mut spent = Duration::ZERO;
     for map in 0..maps {
@@ -238,12 +254,15 @@ fn main() {
             }
             cells.step();
             let expected = read_look(&mut input);
+            marked += i32::from(expected.denied.is_some());
             let actual = Look {
                 hero: hero.position,
                 hp: hero.hp,
                 target: paws.target.unwrap_or((-1, -1)),
                 progress: paws.progress,
                 blocked,
+                aim: paws.aim,
+                denied: paws.denied(),
                 refusals,
                 drops,
                 bag: bag_hash(&bag),
@@ -289,7 +308,10 @@ fn main() {
     assert!(input.0.is_empty(), "В конце эталона остались данные");
     assert_eq!(failures, 0, "Карт с расхождениями из {maps}");
     let frames = maps * ticks;
-    println!("Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {frames}, {done:?}");
+    assert!(marked > 0, "В эталоне ни разу не появился крест отказа");
+    println!(
+        "Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {frames}, с крестом {marked}, {done:?}"
+    );
     let each = |time: Duration| time.as_secs_f64() * 1e6 / f64::from(frames);
     println!(
         "Кадр героя с лапами — GDScript {:.0} мкс, Rust {:.2} мкс",

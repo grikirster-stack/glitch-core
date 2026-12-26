@@ -156,6 +156,58 @@ fn walls_foundations_and_distance_stop_the_paws() {
 }
 
 #[test]
+fn a_denied_dig_flashes_once_until_the_next_press() {
+    let mut yard = Yard::new(Item::NONE, 0);
+    let cell = (HOME + 7, FLOOR - 1);
+    yard.set(cell, Tile::STONE);
+    let hover = Hands {
+        at: center(cell),
+        ..Hands::default()
+    };
+    yard.work(hover, 1);
+    assert_eq!(yard.paws.denied(), None);
+    yard.dig(cell, 1);
+    assert_eq!(yard.paws.denied(), Some((cell, 0.3)));
+    yard.dig(cell, 17);
+    let (marked, left) = yard.paws.denied().unwrap();
+    assert_eq!(marked, cell);
+    assert!((left - 1. / 60.).abs() < 1e-12);
+    yard.dig(cell, 2);
+    assert_eq!(yard.paws.denied(), None);
+    let blocked = Event::Refused {
+        cell,
+        why: Refusal::Blocked,
+    };
+    assert_eq!(yard.log, [blocked]);
+
+    yard.work(hover, 1);
+    yard.dig(cell, 1);
+    assert_eq!(yard.paws.denied(), Some((cell, 0.3)));
+    assert_eq!(yard.log, [blocked, blocked]);
+}
+
+#[test]
+fn only_a_new_denied_cell_restarts_the_flash_while_held() {
+    let mut yard = Yard::new(Item::NONE, 0);
+    let front = (HOME, FLOOR);
+    let behind = (HOME, FLOOR + 1);
+    let deeper = (HOME, FLOOR + 2);
+    yard.dig(behind, 1);
+    assert_eq!(yard.paws.target, Some(front));
+    assert_eq!(yard.paws.denied(), Some((behind, 0.3)));
+    // Возврат через доступную клетку не считается новым нажатием.
+    yard.dig(front, 5);
+    yard.dig(behind, 1);
+    let (marked, left) = yard.paws.denied().unwrap();
+    assert_eq!(marked, behind);
+    assert!((left - 0.2).abs() < 1e-12);
+    assert_eq!(yard.refusals(), [Refusal::Blocked]);
+    yard.dig(deeper, 1);
+    assert_eq!(yard.paws.denied(), Some((deeper, 0.3)));
+    assert_eq!(yard.refusals(), [Refusal::Blocked, Refusal::Blocked]);
+}
+
+#[test]
 fn held_button_builds_a_wall_until_the_stack_runs_out() {
     let mut yard = Yard::new(Item::STONE, 2);
     for up in 0..3 {

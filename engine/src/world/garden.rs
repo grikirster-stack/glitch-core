@@ -154,7 +154,7 @@ impl GameWorld {
         if struck {
             self.hear(Sound::Mine, -12.0, 0.7..=0.9);
         }
-        self.with_land(|land, hero, _, paws, _| paws.chop(land, hero, hands.at, share));
+        self.with_land(|land, hero, _, paws, _| paws.chop(land, hero, hands.at, share, STEP));
         if !done {
             self.chopping = Some((number, spent));
             return true;

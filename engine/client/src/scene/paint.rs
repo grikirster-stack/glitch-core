@@ -651,6 +651,17 @@ impl Canvas<'_> {
         }
     }
 
+    /// Штрих поверх мира в координатах кадра, без освещения и тумана.
+    pub(super) fn hud_line(&mut self, from: (i32, i32), to: (i32, i32), width: f32, color: Rgba) {
+        let line = Draw::Line {
+            from: Vec2::new(from.0.into(), from.1.into()),
+            to: Vec2::new(to.0.into(), to.1.into()),
+            width,
+            color,
+        };
+        self.shape(&line, (0, 0), bytes);
+    }
+
     /// Линия, круг, треугольник: точку красим, если внутри её середина.
     fn shape(&mut self, draw: &Draw, (left, top): (i32, i32), lit: impl Fn(Rgba) -> [u8; 4]) {
         let area = draw.bounds();
