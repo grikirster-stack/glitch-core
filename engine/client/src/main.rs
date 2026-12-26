@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use mur_episode::{Action, App, Device, Screen};
+use mur_glitch_core::keymap::SHIFT;
 use std::io;
 use std::time::{Duration, Instant};
 
@@ -53,31 +54,37 @@ struct Client {
 }
 
 impl Client {
-    fn key(&mut self, vk: u32, shift: bool, down: bool) {
-        // Коды 0x25–0x28 — стрелки, 0x10 — Shift, 0x0D — Enter, 0x09 — Tab, 0x1B — Esc.
-        let action = match char::from_u32(vk) {
-            Some(digit @ '0'..='9') => {
+    fn key(&mut self, vk: u8, shift: bool, down: bool) {
+        if vk == SHIFT {
+            self.app.key(Action::Shift, down);
+        }
+        let Some(usual) = self.app.logical(vk) else {
+            return;
+        };
+        // Коды 0x25–0x28 — стрелки, 0x10 — Shift, 0x09 — Tab, 0x1B — Esc.
+        let action = match usual {
+            b'0'..=b'9' => {
                 if down {
                     // Десятая ячейка — на нуле, как в игре.
-                    self.app.select((digit as usize + 9 - '0' as usize) % 10);
+                    self.app.select(usize::from(usual + 9 - b'0') % 10);
                 }
                 return;
             }
-            Some('A' | '\x25') => Action::Left,
-            Some('D' | '\x27') => Action::Right,
-            Some('W' | '\x26') => Action::Up,
-            Some('\x28') => Action::Down,
-            Some('\x10') => Action::Sprint,
-            Some('\r') => Action::Enter,
-            Some(' ') => Action::Jump,
-            Some('E') => Action::Use,
-            Some('X') => Action::Take,
-            Some('I' | '\t') => Action::Bag,
-            Some('\x1b') => Action::Close,
-            Some('Q') => Action::Place,
-            Some('S') => Action::Save,
-            Some('M') => Action::Atlas,
-            Some('R') if shift || !down => Action::Reset,
+            b'A' | 0x25 => Action::Left,
+            b'D' | 0x27 => Action::Right,
+            b'W' | 0x26 => Action::Up,
+            0x28 => Action::Down,
+            SHIFT => Action::Sprint,
+            b'\r' => Action::Enter,
+            b' ' => Action::Jump,
+            b'E' => Action::Use,
+            b'X' => Action::Take,
+            b'I' | b'\t' => Action::Bag,
+            0x1b => Action::Close,
+            b'Q' => Action::Place,
+            b'S' => Action::Save,
+            b'M' => Action::Atlas,
+            b'R' if shift || !down => Action::Reset,
             _ => return,
         };
         self.app.key(action, down);
@@ -111,21 +118,21 @@ fn smoke() -> io::Result<()> {
         };
         let (start_x, start_y) = (client.app.world().x, client.app.world().y);
         // Сначала проверяем клавиши на заслонке перед героем.
-        client.key('E' as u32, false, true);
-        client.key('E' as u32, false, false);
+        client.key(b'E', false, true);
+        client.key(b'E', false, false);
         if client.app.world().blocks != 1 {
             return Err(io::Error::other("Клавиша E не открыла шлюз"));
         }
-        client.key('Q' as u32, false, true);
-        client.key('Q' as u32, false, false);
+        client.key(b'Q', false, true);
+        client.key(b'Q', false, false);
         if client.app.world().blocks != 0 {
             return Err(io::Error::other("Клавиша Q не закрыла шлюз"));
         }
-        client.key('D' as u32, false, true);
-        client.key(' ' as u32, false, true);
+        client.key(b'D', false, true);
+        client.key(b' ', false, true);
         client.tick(start + Duration::from_millis(100));
-        client.key(' ' as u32, false, false);
-        client.key('D' as u32, false, false);
+        client.key(b' ', false, false);
+        client.key(b'D', false, false);
         // Клик по той же клетке (11, 11) в окне повыше обычного.
         let size = client.app.fit(Screen {
             size: (1280, 800),
@@ -145,24 +152,24 @@ fn smoke() -> io::Result<()> {
             return Err(io::Error::other("Пустой кадр"));
         }
         let before = client.app.summary();
-        for key in ['M', 'D', 'Q'] {
-            client.key(key as u32, false, true);
-            client.key(key as u32, false, false);
+        for key in *b"MDQ" {
+            client.key(key, false, true);
+            client.key(key, false, false);
         }
         client.app.render(&mut pixels);
         if client.app.summary() != "seed=4242 biome=1" {
             return Err(io::Error::other("Не удалось сменить биом или сид"));
         }
         // Из атласа в мир этого края: сдвигаем камеру, льём воду и возвращаемся.
-        client.key(0x0d, false, true);
-        client.key(0x0d, false, false);
+        client.key(b'\r', false, true);
+        client.key(b'\r', false, false);
         client.app.render(&mut pixels);
         let (arrived, frame) = (client.app.summary(), pixels.clone());
         client.key(0x26, false, true);
         client.tick(start + Duration::from_millis(400));
         client.key(0x26, false, false);
-        client.key('Q' as u32, false, true);
-        client.key('Q' as u32, false, false);
+        client.key(b'Q', false, true);
+        client.key(b'Q', false, false);
         client.app.pointer(0, 320, 100, true);
         client.app.pointer(0, 320, 100, false);
         client.app.render(&mut pixels);
@@ -172,13 +179,13 @@ fn smoke() -> io::Result<()> {
         {
             return Err(io::Error::other("Мир не открылся или не отвечает"));
         }
-        client.key('M' as u32, false, true);
-        client.key('M' as u32, false, false);
+        client.key(b'M', false, true);
+        client.key(b'M', false, false);
         if client.app.summary() != "seed=4242 biome=1" {
             return Err(io::Error::other("Из мира нет возврата к карте"));
         }
-        client.key('M' as u32, false, true);
-        client.key('M' as u32, false, false);
+        client.key(b'M', false, true);
+        client.key(b'M', false, false);
         if client.app.summary() != before {
             return Err(io::Error::other("Атлас изменил состояние игры"));
         }
@@ -254,6 +261,45 @@ mod tests {
         let full = View::fit(1366, 705, (698, 360));
         assert_eq!((full.x, full.y, full.w, full.h), (0, 0, 1366, 705));
         assert_eq!(full.point(1365, 704), Some((697, 359)));
+    }
+
+    #[test]
+    fn keys_moved_in_the_game_work_from_their_new_places() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("mur-keys-{}", std::process::id()));
+        let game = dir.join("saves").join("Мур-Глитч");
+        std::fs::create_dir_all(&game)?;
+        // «Идти вправо» и «Действие» поменялись местами, «Бежать» теперь на L.
+        let moved = "[access]\nkeys={\"right\": 69, \"use\": 68, \"run\": 76}\n";
+        std::fs::write(game.join("profile.cfg"), moved)?;
+        let app = App::open(&dir)?.with_saves(dir.join("saves"));
+        let mut client = Client { app, last: None };
+        let press = |client: &mut Client, vk: u8| {
+            client.key(vk, false, true);
+            client.key(vk, false, false);
+        };
+        press(&mut client, b'M');
+        // Войти в край, секунду держать клавиши и вернуться. Ответ — где оказался котик.
+        let mut hold = |keys: &[u8]| {
+            press(&mut client, b'\r');
+            keys.iter().for_each(|&vk| client.key(vk, false, true));
+            (0..4).for_each(|_| client.app.advance(250));
+            keys.iter().for_each(|&vk| client.key(vk, false, false));
+            let world = client.app.summary();
+            // Первый Esc закроет рюкзак, если он открылся, а без окна уводит к карте.
+            while client.app.summary().starts_with("world=") {
+                press(&mut client, 0x1b);
+            }
+            let x = world.split(' ').find_map(|part| part.strip_prefix("x="));
+            x.unwrap().parse::<i32>().unwrap()
+        };
+        let camp = hold(b"");
+        // Справа фонарь: через него прыгают.
+        let walked = hold(b"E ");
+        assert!(walked > camp + 60);
+        assert_eq!(hold(&[b'E', b' ', SHIFT]), walked, "бег с Shift ушёл");
+        assert!(hold(b"EL ") > walked + 20);
+        assert_eq!(hold(b"D "), camp, "теперь это «Действие»");
+        std::fs::remove_dir_all(dir)
     }
 
     #[test]

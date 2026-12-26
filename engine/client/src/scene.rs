@@ -22,7 +22,8 @@ mod touch;
 mod words;
 
 use crate::{
-    atlas, keys,
+    atlas,
+    keys::Labels,
     pad::Pad,
     screen::{Device, Frame, STAGE},
     text, Action, TAP,
@@ -40,6 +41,7 @@ use mur_glitch_core::{
     firework::Fireworks,
     fog::Fog,
     hero::{self, Hurt, Keys},
+    keymap::Keymap,
     lore::Comfort,
     math::Vec2,
     minimap::Minimap,
@@ -111,6 +113,8 @@ pub(crate) struct Scene {
     /// Размер кадра и поля, которые закрыл вырез.
     shape: Frame,
     device: Device,
+    /// Куда игрок переставил клавиши.
+    pub keys: Keymap,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -217,6 +221,7 @@ impl Scene {
             camera: (0., 0.),
             shape: STAGE,
             device: Device::Keys,
+            keys: Keymap::default(),
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -560,8 +565,16 @@ impl Scene {
         self.say(&text);
     }
 
+    /// Как подписывать клавиши.
+    fn labels(&self) -> Labels {
+        Labels {
+            device: self.device,
+            keys: self.keys,
+        }
+    }
+
     pub fn say(&mut self, text: &str) {
-        let text = keys::relabel(text, self.device);
+        let text = self.labels().line(text);
         self.notes.notify(&text, self.letters(), FULL_ROWS);
         self.arrange_notes();
     }

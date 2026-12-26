@@ -304,9 +304,9 @@ fn arrows_and_enter_do_the_same_without_a_gamepad() {
     press(&mut player, Action::Left);
     let spot = player.scene().pointed_at();
     assert!(player.scene().is_on_cell(), "{spot:?}");
-    player.app.key(Action::Sprint, true);
+    player.app.key(Action::Shift, true);
     press(&mut player, Action::Enter);
-    player.app.key(Action::Sprint, false);
+    player.app.key(Action::Shift, false);
     assert!(player.scene().world.bag != before && player.scene().world.hand.is_empty());
     assert_eq!(player.scene().device, Device::Keys);
 }

@@ -3,7 +3,6 @@
 //! Цвета — из scripts/ui/hud.gd.
 use super::{words, Scene};
 use crate::{
-    keys,
     render::{blend, Canvas},
     screen::Device,
     text,
@@ -164,8 +163,9 @@ impl Scene {
             Device::Touch => (22, text::fit(self.pad.belt.len() as i32 - 22)),
             Device::Keys | Device::Gamepad => (13, usize::MAX),
         };
+        let labels = self.labels();
         let lines = lines.iter().flat_map(|line| {
-            let line = keys::relabel(line, self.device);
+            let line = labels.line(line);
             text::wrap(&line, letters)
         });
         let lines: Vec<_> = lines.collect();
@@ -472,7 +472,7 @@ impl Scene {
     pub(super) fn draw_key(&self, canvas: &mut Canvas, (x, y): (i32, i32), key: &'static str) {
         canvas.rect(x + 3, y + 3, 11, 11, PLATE);
         canvas.frame(x + 3, y + 3, 11, LINE);
-        canvas.label(x + 6, y + 5, 1, keys::label(key, self.device), CHOSEN);
+        canvas.label(x + 6, y + 5, 1, self.labels().key(key), CHOSEN);
     }
 
     /// Общая рамка действий и сенсорного прицела.
@@ -523,7 +523,7 @@ impl Scene {
         canvas.fill(bar, CHARGE, (0, 0));
         let pulse = match self.device {
             Device::Touch => "Импульс".to_owned(),
-            _ => keys::relabel("Q - импульс", self.device),
+            _ => self.labels().line("Q - импульс"),
         };
         canvas.outlined(middle(&pulse), y + 17, &pulse, LINE);
         let mut low = y + 28;

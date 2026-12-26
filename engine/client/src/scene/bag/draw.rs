@@ -1,7 +1,6 @@
 //! Как выглядит окно рюкзака. Цвета и слова — scripts/ui/inventory_panel.gd.
 use super::{Area, Finger, Scene, Spot, FLASH};
 use crate::{
-    keys,
     render::{blend, Canvas},
     screen::{Device, STAGE},
     text::{self, wrap},
@@ -120,7 +119,7 @@ impl Scene {
             over(canvas, area, "Сундук не открыт", color);
             let hint = "Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся \
                         здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
-            let hint = keys::relabel(hint, self.device);
+            let hint = self.labels().line(hint);
             canvas.rows((x, y + 6), plan.big, &wrap(&hint, 36), DIM);
         }
         let Area(x, y, ..) = plan.line;
@@ -441,7 +440,8 @@ impl Scene {
         let world = &self.world;
         let catalog = &world.catalog;
         let mut lines = Vec::new();
-        let mut say = |words: &str, color| lines.push((keys::relabel(words, self.device), color));
+        let labels = self.labels();
+        let mut say = |words: &str, color| lines.push((labels.line(words), color));
         match spot {
             Spot::Cell(slot) => {
                 let opened = world.opened().map(|i| &world.buildings[i]);

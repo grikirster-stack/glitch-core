@@ -198,6 +198,22 @@ fn pulse_comes_from_the_key_unless_a_window_is_open() {
 }
 
 #[test]
+fn hints_name_the_keys_where_the_player_moved_them() {
+    let dir = std::env::temp_dir().join(format!("mur-moved-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    let moved = b"[access]\nkeys={\"use\": 82, \"take\": 69}\n";
+    app.profile = Profile::read(&ConfigFile::parse(moved).unwrap());
+    app.enter(None);
+    let scene = app.scene.as_mut().unwrap();
+    scene.say("Сундук. E - открыть, X - забрать");
+    let said = &scene.notes.notes().last().unwrap().text;
+    assert_eq!(said, "Сундук. R - открыть, E - забрать");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_bite_reddens_and_shakes_the_screen_for_a_moment() {
     let mut scene = terrace();
     live(&mut scene, 0.1);

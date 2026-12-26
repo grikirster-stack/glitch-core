@@ -286,7 +286,7 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 let down = msg.id == WM_KEYDOWN;
                 // Бит 30 отличает автоповтор от первого нажатия.
                 if client.last.is_some() && (!down || msg.param & (1 << 30) == 0) {
-                    client.key(msg.key as u32, GetKeyState(0x10) < 0, down);
+                    client.key(msg.key as u8, GetKeyState(0x10) < 0, down);
                 }
             }
             WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN if client.last.is_some() => {

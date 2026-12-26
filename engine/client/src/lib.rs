@@ -62,13 +62,15 @@ pub enum Action {
     Up,
     Down,
     Sprint,
+    /// Клавиша Shift в окне: переложить стопку. Бег при этом может быть и на другой клавише.
+    Shift,
     /// Клавиша E. В мире открывает двери, в эпизоде копает.
     Use,
     /// Клавиша X: забрать постройку.
     Take,
     /// Открыть рюкзак или закрыть его.
     Bag,
-    /// Клавиша Esc: закрыть окно.
+    /// Клавиша Esc: закрыть окно, а без окна — уйти к карте.
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
@@ -394,6 +396,7 @@ impl App {
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);
+        scene.keys = self.profile.keys;
         scene.fit(self.frame, self.home);
         scene.play_with(self.device);
         self.scene = Some(Box::new(scene));
@@ -508,10 +511,10 @@ impl App {
 
     fn trigger(&mut self, action: Action) {
         if let Some(scene) = &mut self.scene {
-            if action == Action::Atlas {
-                self.leave();
-            } else {
-                scene.choose(action);
+            match action {
+                Action::Atlas => self.leave(),
+                Action::Close if !scene.has_window() => self.leave(),
+                _ => scene.choose(action),
             }
             return;
         }
@@ -567,6 +570,7 @@ impl App {
             | Action::Up
             | Action::Down
             | Action::Sprint
+            | Action::Shift
             | Action::Take
             | Action::Bag
             | Action::Close
@@ -574,6 +578,11 @@ impl App {
             | Action::File
             | Action::Enter => (),
         }
+    }
+
+    /// Обычная клавиша вместо нажатой: игрок мог их переставить. `None` — она теперь молчит.
+    pub fn logical(&self, pressed: u8) -> Option<u8> {
+        self.profile.keys.logical(pressed)
     }
 
     pub fn key(&mut self, action: Action, down: bool) {
@@ -605,7 +614,7 @@ impl App {
             Action::Up => (0, -1),
             Action::Down => (0, 1),
             Action::Enter => {
-                scene.press_steered(false, self.keys[Action::Sprint as usize]);
+                scene.press_steered(false, self.keys[Action::Shift as usize]);
                 self.mouse = scene.pointed_at();
                 return true;
             }
@@ -768,7 +777,7 @@ impl App {
             if touch == Some(Touch::Window) {
                 scene.slide_window(at);
             } else if in_view && touch != Some(Touch::World) {
-                let quick = self.keys[Action::Sprint as usize];
+                let quick = self.keys[Action::Shift as usize];
                 scene.press_window(at, id == SECOND, quick);
                 self.touches.insert(id, Touch::Window);
             }
