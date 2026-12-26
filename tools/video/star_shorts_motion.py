@@ -61,6 +61,19 @@ ABOUT = {
     "seed": ("Посадил звезду",
              "Зелёнчик посадил зёрнышко и ждёт. Не растёт… Или растёт, просто не там, куда он смотрит.",
              10.2, ("Посадил", "звезду"), 360),
+    # По первой части — Вечные норы и каменный Мурлит, по второй — пустыня, колесо и медный Смотритель.
+    "wake": ("Как разбудить каменного кота",
+             "Зёрнышко зажигает глаза Мурлита, но он просит ещё пять минуточек. Будить кота надо по-кошачьи.",
+             3.95, ("Ещё пять", "минуточек…"), 290),
+    "dot": ("Красная точка работает всегда",
+            "Тим просит положить зёрнышко в нишу. Зелёнчик не торопится. Но у Кира есть осколок красного кристалла.",
+            4.6, ("Красная", "точка"), 290),
+    "wheel": ("Без рыбки не крутим",
+              "Белые котики крутят колесо и дарят пустыне воду. Но у старшего на колесе есть одно условие.",
+              4.3, ("Без рыбки", "не крутим"), 290),
+    "scope": ("Смотритель ищет пыхтунов",
+              "Медный Смотритель высматривает пыхтунов в подзорную трубу за дальними барханами. А они совсем рядом.",
+              5.2, ("Где же", "вы?"), 290),
 }
 HASHTAGS = "#МурГлитч #Shorts"
 
@@ -295,8 +308,9 @@ def materials(short, folder):
         "video": f"videos/star-seed-shorts/{code}/{code}.mp4",
         "cover": {"second": sec, "phrase": " ".join(phrase)},
         "shots": [{"name": shot["name"], "from": round(start, 3), "seconds": shot["sec"]} for start, shot in shots],
-        "voice": [{"at": round(at, 3), "key": key, "who": actor, "voice": LINES[key][0], "spoken": LINES[key][1]}
-                  for at, key, actor in said],
+        # who — актёр, у которого шевелятся губы; у голоса без актёра (каменный Мурлит, хор, Смотритель) — имя с таблички.
+        "voice": [{"at": round(at, 3), "key": key, "who": actor or (PILL.get(key) or who(key))[0], "voice": LINES[key][0],
+                   "spoken": LINES[key][1]} for at, key, actor in said],
         "captions": [{"from": round(a, 3), "to": round(b, 3), "who": name, "text": text} for a, b, name, _color, text in short.rows],
         "marks": marks,
     }
@@ -363,7 +377,7 @@ def main(command, *rest):
             print(DOCS / code, flush=True)
     elif command == "overview":
         codes = list(SD.SHORTS) if rest == ("all",) else list(rest)
-        overview(codes, SD.VID / "shorts_overview.jpg")
+        overview(codes, SD.VID / "shorts_overview.jpg", columns=5 if len(codes) > 6 else 3)
         print(SD.VID / "shorts_overview.jpg", flush=True)
     else:
         raise SystemExit(__doc__)
