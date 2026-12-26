@@ -24884,6 +24884,10 @@ msgid "%s · червь"
 msgstr "%s · solucan"
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду — ответь в журнале"
+msgstr "%s sana meydan okuyor — defterden yanıt ver"
+
+#: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
 msgstr "%s sana meydan okuyor."
 
@@ -25008,8 +25012,28 @@ msgid "Вражда · %s · раунд начнётся на рассвете"
 msgstr "Düello · %s · tur şafakta başlar"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s: очки %d–%d, победы %d–%d"
+msgstr "Düello · %s: puan %d–%d, galibiyet %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда вничью: победы %d–%d"
+msgstr "Düello berabere: galibiyet %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда выиграна! Победы %d–%d"
+msgstr "Düelloyu kazandın! Galibiyet %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Üç vardiyada iki kez kazan. Her vardiya ayrı puanlanır. Düello boyunca takas kapanır. Kazanan bir bayrak alır."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда началась · %s. Сегодня первый раунд"
+msgstr "Düello başladı · %s. Bugün ilk tur"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда проиграна: победы %d–%d"
+msgstr "Düelloyu kaybettin: galibiyet %d–%d"
 
 #: scripts/world/farm_board.gd
 msgid "Вчера: %s"
@@ -25769,6 +25793,10 @@ msgstr "Bu bir antrenman: rakibin çok daha zayıf, bayrak verilmez."
 #: scripts/world/farm_board.gd
 msgid "ЯРМАРКА"
 msgstr "PANAYIR"
+
+#: scripts/world/farm_board.gd
+msgid "Ярмарка: место %d из %d · за смену %d очк."
+msgstr "Panayır: sıra %d / %d · bu vardiyada %d puan"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"

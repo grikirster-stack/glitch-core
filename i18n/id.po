@@ -24863,6 +24863,10 @@ msgid "%s · червь"
 msgstr "%s · cacing"
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду — ответь в журнале"
+msgstr "%s menantangmu berduel — jawab lewat jurnal"
+
+#: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
 msgstr "%s menantangmu berduel."
 
@@ -24987,8 +24991,28 @@ msgid "Вражда · %s · раунд начнётся на рассвете"
 msgstr "Duel · %s · ronde dimulai saat fajar"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s: очки %d–%d, победы %d–%d"
+msgstr "Duel · %s: poin %d–%d, kemenangan %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда вничью: победы %d–%d"
+msgstr "Duel seri: kemenangan %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда выиграна! Победы %d–%d"
+msgstr "Kamu menang duel! Kemenangan %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Menang dua kali dalam tiga giliran. Poin dihitung tiap giliran. Barter ditutup selama duel. Pemenang mendapat bendera."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда началась · %s. Сегодня первый раунд"
+msgstr "Duel dimulai · %s. Hari ini ronde pertama"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда проиграна: победы %d–%d"
+msgstr "Kamu kalah duel: kemenangan %d–%d"
 
 #: scripts/world/farm_board.gd
 msgid "Вчера: %s"
@@ -25748,6 +25772,10 @@ msgstr "Ini latihan: lawanmu jauh lebih lemah, jadi tidak ada bendera."
 #: scripts/world/farm_board.gd
 msgid "ЯРМАРКА"
 msgstr "BAZAR"
+
+#: scripts/world/farm_board.gd
+msgid "Ярмарка: место %d из %d · за смену %d очк."
+msgstr "Bazar: peringkat %d dari %d · %d poin giliran ini"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"

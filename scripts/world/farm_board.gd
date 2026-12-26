@@ -419,6 +419,44 @@ static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
 	return ranked
 
 
+## Строка ярмарки на карточке утра (DayRecap): чем кончился раунд вражды, началась ли она сегодня, зовёт
+## ли сосед, а в мирное время — место двора. В ленте рассвета об этом говорит одна строка из пяти, и
+## читать её некогда, а раунд — главное событие дня. "" — двор не на ярмарке или смен ещё не закрывал.
+static func recap_line(hero) -> String:
+	if not Game.fair.available():
+		return ""
+	var me: Dictionary = Game.fair.view(hero)
+	if me.is_empty():
+		return ""
+	var ranks: Array[Dictionary] = _fair_ranks(me)
+	var own: Dictionary = {}
+	var rival: Dictionary = {}
+	for row in ranks:
+		if row["self"]:
+			own = row
+		elif int(row["id"]) == int(me["target"]):
+			rival = row
+	var phase: int = me["phase"]
+	if not rival.is_empty() and phase == Fair.Phase.PLAY:
+		if int(me["rounds"]) == 0:
+			return Tr.s("Вражда началась · %s. Сегодня первый раунд") % rival["name"]
+		return Tr.s("Вражда · %s: очки %d–%d, победы %d–%d") % [rival["name"], own["last"], rival["last"], me["wins"], me["losses"]]
+	if not rival.is_empty() and phase == Fair.Phase.OFFER and me.get("called", false):
+		return Tr.s("%s вызывает тебя на вражду — ответь в журнале") % rival["name"]
+	# Вражда кончилась на этом рассвете (NeighborFair._finish): соперник из книги уже убран, итог в ней.
+	if phase == Fair.Phase.FREE and int(me.get("calm", -1)) == Game.day_number:
+		match int(me["result"]):
+			Fair.Result.WON:
+				return Tr.s("Вражда выиграна! Победы %d–%d") % [me["wins"], me["losses"]]
+			Fair.Result.LOST:
+				return Tr.s("Вражда проиграна: победы %d–%d") % [me["wins"], me["losses"]]
+			Fair.Result.DRAW:
+				return Tr.s("Вражда вничью: победы %d–%d") % [me["wins"], me["losses"]]
+	if own.is_empty() or int(own["place"]) == 0:
+		return ""
+	return Tr.s("Ярмарка: место %d из %d · за смену %d очк.") % [own["place"], ranks.size(), own["last"]]
+
+
 static func _action(title: String, text: String, act: int, target: int = 0) -> Dictionary:
 	var row: Dictionary = _row(-1, title, text, Mark.INFO)
 	row["action"] = {"act": act, "target": target}

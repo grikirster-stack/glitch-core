@@ -2157,6 +2157,7 @@ func _update_state(delta: float) -> void:
 		_compute_tracker()
 		if day_recap.visible:
 			day_recap.sync_goal(self)
+			day_recap.sync_rival(self)
 		_compute_tutorial()
 		if UI.panel != null and UI.panel.visible:
 			UI.panel.goals_sync()
