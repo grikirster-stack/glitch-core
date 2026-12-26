@@ -7,6 +7,7 @@ mod building;
 mod home;
 mod light;
 mod logic;
+pub mod marks;
 mod rays;
 mod toys;
 mod work;

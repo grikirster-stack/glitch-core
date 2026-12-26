@@ -48,7 +48,8 @@ func _run() -> void:
 		printerr("Не удалось создать ", OUTPUT)
 		quit(1)
 		return
-	file.store_buffer(var_to_bytes({"solid": _world._solid_tbl, "lanterns": _lanterns(), "fields": fields}))
+	file.store_buffer(var_to_bytes({"solid": _world._solid_tbl, "lanterns": _lanterns(),
+			"glyphs": _glyphs(), "fields": fields}))
 	var ok := file.get_error() == OK and _weak_segments == 0
 	file.close()
 	if _weak_segments > 0:
@@ -253,6 +254,9 @@ func _result(action: Array, time: float) -> Dictionary:
 		segments.append_array([s["from"].x, s["from"].y, s["to"].x, s["to"].y, s["dir"], s["color"], s["air"],
 				int(s.get("faint", false))])
 		_weak_segments += int(s["strength"] != 1.0)
+	var beads := PackedInt32Array()
+	for bead in ColorMarks.beads(_beams.segments, _beams.cells):
+		beads.append_array([bead["cell"].x, bead["cell"].y, bead["mask"]])
 	var breaks := PackedInt32Array()
 	for b in _beams.break_points:
 		breaks.append_array([b["cell"].x, b["cell"].y, b["color"], int(b["reason"] == "wall")])
@@ -283,7 +287,18 @@ func _result(action: Array, time: float) -> Dictionary:
 			stored.append(m.stored)
 	return {"action": action, "time": time, "changed": _beams.changed, "segments": segments, "breaks": breaks,
 			"light": light, "doors": doors, "open": open, "sources": sources, "states": states, "stored": stored,
-			"lines": _lines(), "garlands": _garlands()}
+			"lines": _lines(), "garlands": _garlands(), "beads": beads}
+
+
+## Семь знаков цвета, построчно, включая пустую рамку каждой бусины.
+func _glyphs() -> PackedByteArray:
+	var out := PackedByteArray()
+	for mask in range(1, 8):
+		var glyph := ColorMarks.glyph(mask)
+		for y in ColorMarks.SIZE:
+			for x in ColorMarks.SIZE:
+				out.append(int(glyph.has(Vector2i(x, y))))
+	return out
 
 
 ## Нитки в работе: клетка левого фонарика и чем горит каждый.

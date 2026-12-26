@@ -9,7 +9,7 @@ use crate::{
     screen::Frame,
     text,
 };
-use mur_glitch_core::{art::pal::BEAM, hero::SIZE};
+use mur_glitch_core::{art::pal::BEAM, hero::SIZE, machines::marks};
 
 const EFFECT: [&str; 8] = [
     "",
@@ -42,10 +42,11 @@ fn swatch(panel: &mut Canvas, mask: u8, ink: u32, marks: bool) {
     panel.rect(x, y, 32, 32, ink);
     panel.frame(x, y, 32, blend(ink, LINE, 205));
     if marks {
-        panel.rect(x + 4, y + 4, 24, 24, blend(0, ink, 51));
-        for (dy, row) in (0..).zip([[4, 2, 4], [1, 3, 1], [4, 2, 4]]) {
-            for (dx, bits) in (0..).zip(row) {
-                if mask & bits != 0 {
+        let bg = marks::background(BEAM[usize::from(mask)]);
+        panel.rect(x + 4, y + 4, 24, 24, u32::from_be_bytes(bytes(bg)) >> 8);
+        for (dy, row) in (0..).zip(marks::glyph(mask)) {
+            for (dx, lit) in (0..).zip(row) {
+                if lit {
                     panel.rect(x + 7 + dx * 6, y + 7 + dy * 6, 6, 6, ink);
                 }
             }
