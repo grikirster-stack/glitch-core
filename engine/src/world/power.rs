@@ -459,7 +459,6 @@ impl GameWorld {
         for i in 0..self.buildings.len() {
             if let Work::Place(_) = self.buildings[i].work {
                 // Работник ходит по чужим постройкам и меняется местами с соседом.
-                self.buildings[i].work_time += STEP;
                 self.run_place(i);
                 continue;
             }

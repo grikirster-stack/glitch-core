@@ -505,10 +505,11 @@ impl GameWorld {
     /// Шаг рабочего места (`Workplace._process`).
     pub(super) fn run_place(&mut self, i: usize) {
         let day = self.clock.day;
-        let place = self.place_mut(i);
-        if place.job == Job::Unready {
+        if self.place(i).job == Job::Unready {
             return;
         }
+        self.buildings[i].work_time += STEP;
+        let place = self.place_mut(i);
         place.joy = (place.joy - STEP).max(0.);
         if place.worker.is_none() {
             return self.watch_vacancy(i);
