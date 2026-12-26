@@ -52,7 +52,7 @@ pub use farm::{
 };
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
-pub use gift::{GiftNews, Gifts, Unready, LIFE as GIFT_LIFE};
+pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
 pub use hear::Ear;

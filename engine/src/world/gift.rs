@@ -79,6 +79,10 @@ pub enum Unready {
     },
 }
 
+/// Такой карточки нет: подарок ещё не пришёл или выпали другие.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NoCard;
+
 impl Gifts {
     /// Раздел `player` из файла мира.
     pub fn read(hero: &Variant) -> Self {
@@ -212,11 +216,10 @@ impl GameWorld {
         }
     }
 
-    /// Взять подарок с карточки. Ответ — какой уступил ему место. Ошибка — такой карточки нет или
-    /// подарок ещё не пришёл.
-    pub fn take_gift(&mut self, perk: Perk) -> Result<Option<Perk>, ()> {
+    /// Взять подарок с карточки. Ответ — какой уступил ему место.
+    pub fn take_gift(&mut self, perk: Perk) -> Result<Option<Perk>, NoCard> {
         if !self.gifts.waits || !self.gift_cards().contains(&perk) {
-            return Err(());
+            return Err(NoCard);
         }
         let gone = self.gifts.leaves();
         let gifts = &mut self.gifts;

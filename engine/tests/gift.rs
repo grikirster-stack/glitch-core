@@ -8,7 +8,7 @@ use mur_glitch_core::{
     terrain::Biome,
     world::{
         save::{decode, encode},
-        GameWorld, GiftNews, Input, Player, Plight, Unready, STEP,
+        GameWorld, GiftNews, Input, NoCard, Player, Plight, Unready, STEP,
     },
 };
 
@@ -61,9 +61,9 @@ fn a_night_on_his_paws_brings_one_gift_of_three() {
     let again = reopen(&world, "hp", 100.);
     assert!(again.gifts.waits && again.gift_cards() == cards);
     let absent = Perk::ALL.into_iter().find(|perk| !cards.contains(perk));
-    assert_eq!(world.take_gift(absent.unwrap()), Err(()));
+    assert_eq!(world.take_gift(absent.unwrap()), Err(NoCard));
     assert_eq!(world.take_gift(cards[0]), Ok(None));
-    assert_eq!(world.take_gift(cards[1]), Err(()));
+    assert_eq!(world.take_gift(cards[1]), Err(NoCard));
     assert_eq!(world.gifts.left(cards[0]), Some(9));
 
     // Между подарками десять минут игры: этот рассвет приходит раньше.
