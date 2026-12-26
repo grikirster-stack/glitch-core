@@ -1944,6 +1944,7 @@ func _keep_global() -> Dictionary:
 		"fish_run": Game.fish_run, "handmade": Game.handmade,
 		"blueprints": Game.blueprints.duplicate(), "objective_stage": Game.objective_stage,
 		"signal_sent": Game.signal_sent, "signal_sends": Game.signal_sends,
+		"star_echo": Game.star_song.save_state(),
 		"stats_mined": Game.stats_mined, "stats_ore": Game.stats_ore,
 		"nights_survived": Game.nights_survived, "stats_crafted": Game.stats_crafted,
 		"stats_kills": Game.stats_kills, "stats_deaths": Game.stats_deaths,
@@ -1968,6 +1969,9 @@ func _restore_global(k: Dictionary) -> void:
 	Game.objective_stage = int(k["objective_stage"])
 	Game.signal_sent = bool(k["signal_sent"])
 	Game.signal_sends = int(k["signal_sends"])
+	Game.star_song.load_state(k.get("star_echo"), Game.light_blooms > 0)
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.reset()
 	Game.stats_mined = int(k["stats_mined"])
 	Game.stats_ore = int(k["stats_ore"])
 	Game.nights_survived = int(k["nights_survived"])
