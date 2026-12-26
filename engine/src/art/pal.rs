@@ -63,6 +63,11 @@ pub const BIO_CORE: Rgba = c(0xE8FFF8);
 pub const FL1: Rgba = c(0xF2B8A0);
 pub const FL1_D: Rgba = c(0xC47E78);
 pub const FL3: Rgba = c(0xF4EBCF);
+// Пузырник и трутовик, мешки глубин.
+pub const FL2: Rgba = c(0xDCCDEA);
+pub const FL2_D: Rgba = c(0xA68FBC);
+pub const SAC: Rgba = c(0xC8786A);
+pub const SAC_HI: Rgba = c(0xE8A090);
 // Снег и лёд.
 pub const SNOW: Rgba = c(0xF2F6FB);
 pub const SNOW_D: Rgba = c(0xC9D6E6);

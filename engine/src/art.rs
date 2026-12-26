@@ -3,6 +3,7 @@
 //! Поэтому атлас совпадает с игрой до байта.
 
 mod built;
+mod decor;
 mod flora;
 mod ground;
 mod items;
@@ -20,6 +21,7 @@ use crate::{
 use alloc::{boxed::Box, vec, vec::Vec};
 
 pub use built::{hollow, plank_wall, Pattern, Style};
+pub use decor::decor;
 pub(crate) use flora::LANTERN;
 pub use items::icon;
 
@@ -171,6 +173,13 @@ impl Picture {
 
     fn empty(&self, x: i32, y: i32) -> bool {
         self.alpha(x, y) < 128
+    }
+
+    /// Зеркально слева направо.
+    fn flip(&mut self) {
+        for row in self.0.chunks_mut(SIZE as usize) {
+            row.reverse();
+        }
     }
 
     /// Контур в одну точку вокруг нарисованного (`DB.outline_icon`).
