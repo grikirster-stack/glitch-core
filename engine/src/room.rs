@@ -59,7 +59,7 @@ fn covered(from: f32, size: f32) -> RangeInclusive<i32> {
 
 impl Room {
     /// Кабина котолёта, который стоит в этой клетке. Дверь в ней там же, где дверца снаружи.
-    pub(crate) fn cabin(Cell { x, y }: Cell) -> Self {
+    pub fn cabin(Cell { x, y }: Cell) -> Self {
         const DOOR: i32 = 2;
         let edge = |cell: i32| f64::from(cell) * TILE;
         Self {
@@ -71,14 +71,15 @@ impl Room {
         }
     }
 
+    /// Стена ли эта клетка. Ряд 0 — под полом, выше него ряды отрицательные.
+    pub(crate) fn is_wall(&self, column: i32, row: i32) -> bool {
+        !(1..self.columns - 1).contains(&column) || !(2 - self.rows..0).contains(&row)
+    }
+
     /// Упёрлось бы в стену тело, у которого здесь левый верхний угол. Отсчёт — от угла комнаты.
     fn blocks(&self, corner: Vec2, size: Vec2) -> bool {
-        let floor = self.rows - 1;
-        let wall = |column: i32, row: i32| {
-            !(1..self.columns - 1).contains(&column) || !(1 - floor..0).contains(&row)
-        };
         let mut rows = covered(corner.y, size.y);
-        rows.any(|row| covered(corner.x, size.x).any(|column| wall(column, row)))
+        rows.any(|row| covered(corner.x, size.x).any(|column| self.is_wall(column, row)))
     }
 
     /// Ход тела: сначала вбок, потом по высоте (`move_body`).
