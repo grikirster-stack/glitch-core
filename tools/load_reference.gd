@@ -19,6 +19,7 @@ const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector
 ## Постройки хозяйства, в которые светит своя горелка (_farm).
 const FARM: Array[String] = ["SporeBed", "SporeBed", "SporeBed", "Press", "Press", "Dispenser", "Dispenser", "Dispenser",
 	"LightBud", "LightBud", "Siren", "Launcher"]
+const FUEL: Array[int] = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]
 const FLAMES := [1, 2, 4, 7]
 const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
 const SEEDS_OF: Array[int] = [IDs.I.SEED_SAKURA, IDs.I.SEED_APPLE, IDs.I.SEED_BUSH, IDs.I.SEED_RUBBER, IDs.I.WHEAT,
@@ -386,12 +387,36 @@ func _farm(c: Vector2i) -> void:
 			m.dir = [1, 3][_rng.randi_range(0, 1)]
 			_build("Chest", at + Vector2i.DOWN)
 			_build("Chest", at + Vector2i.UP)
-			_fill_fiber(_world.machines.get(at + [Vector2i.DOWN, Vector2i.UP][int(m.dir == 3)]))
+			var front: Vector2i = [Vector2i.DOWN, Vector2i.UP][int(m.dir == 3)]
+			var feed: Node = _world.machines.get(at + front)
+			var back: Node = _world.machines.get(at - front)
+			_fill_fiber(feed)
+			if back != null and back.kind == "Chest" and _rng.randi_range(0, 1) == 0:
+				_stock(back, 3)
+				if feed != null and feed.kind == "Chest" and _rng.randi_range(0, 1) == 0:
+					# Работа кончилась, а последние панели некуда положить.
+					_stock(feed, 0)
+					m.batch = 0
+					m.queued = 0
+					m.job = 0.0
+					m.out_buf = _rng.randi_range(1, 4)
 		"Dispenser":
 			m.dir = [0, 1, 3][_rng.randi_range(0, 2)]
+			var nose: Vector2i = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP][m.dir]
 			for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
-				if side != [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ZERO, Vector2i.UP][m.dir] and _rng.randi_range(0, 2) > 0:
+				if side != nose and _rng.randi_range(0, 2) > 0:
 					_build("Chest", at + side)
+					var chest: Node = _world.machines.get(at + side)
+					if chest != null and chest.kind == "Chest" and _rng.randi_range(0, 1) == 0:
+						_stock(chest, 2)
+			if _rng.randi_range(0, 3) == 0 and _world.get_tile_v(at + nose) == IDs.T.AIR and not _world.machines.has(at + nose):
+				_world.set_tile(at.x + nose.x, at.y + nose.y, IDs.T.STONE)
+			for i in 2:
+				# Такое же топливо уже лежит неподалёку, иногда чуть дальше, чем он смотрит.
+				var spot: Vector2i = at + nose * _rng.randi_range(-2, 5) + Vector2i(nose.y, nose.x) * _rng.randi_range(-3, 3)
+				var thing: Node2D = _items.drop(FUEL[_rng.randi_range(0, 2)], 1, _world.cell_to_world(spot))
+				thing.grounded = true
+				thing.vel = Vector2.ZERO
 	if m.can_turn and _rng.randi_range(0, 3) == 0:
 		m.dir = _rng.randi_range(0, 3)
 
@@ -407,10 +432,9 @@ func _fill_fiber(chest: Node) -> void:
 
 ## Сундук пустой, с одной стопкой топлива, с двумя или полный.
 func _stock(chest: Node, amount: int) -> void:
-	var fuel: Array[int] = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]
 	for i in chest.slots.size():
 		var filled: bool = amount == 3 or i < amount
-		var item: int = fuel[_rng.randi_range(0, 2)] if filled else IDs.I.NONE
+		var item: int = FUEL[_rng.randi_range(0, 2)] if filled else IDs.I.NONE
 		chest.slots[i] = load("res://scripts/core/item_stack.gd").new(item, _rng.randi_range(1, 3) if filled else 0)
 
 
@@ -457,7 +481,7 @@ func _tune(m: Node) -> void:
 			m.batch = [0, 2, 2][_rng.randi_range(0, 2)]
 			m.queued = _rng.randi_range(0, 1) if m.batch > 0 else 0
 			m.job = _rng.randf_range(0.0, 8.0) if m.batch > 0 else 0.0
-			m.out_buf = [0, _rng.randi_range(0, 8)][_rng.randi_range(0, 1)]
+			m.out_buf = [0, _rng.randi_range(0, 8), 8][_rng.randi_range(0, 2)]
 			m.made = _rng.randi_range(0, 99)
 			m.pushed = _rng.randi_range(0, 99)
 		"Siren":
@@ -470,7 +494,7 @@ func _tune(m: Node) -> void:
 			m.made = _rng.randi_range(0, 99)
 		"Burner":
 			for i in _rng.randi_range(0, 3):
-				m.add_fuel([IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL][_rng.randi_range(0, 2)], _rng.randi_range(1, 4))
+				m.add_fuel(FUEL[_rng.randi_range(0, 2)], _rng.randi_range(1, 4))
 			if _rng.randf() < 0.6:
 				m.color = FLAMES[_rng.randi_range(0, 3)]
 				m.burn_left = [_rng.randf_range(0.0, 5.0), 60.0][_rng.randi_range(0, 1)]
@@ -751,6 +775,10 @@ func _act() -> Array:
 	var c: Vector2i = m.cell + Vector2i(_rng.randi_range(-2, 2), _rng.randi_range(-3, 2))
 	match _rng.randi_range(0, 9):
 		0, 1:
+			# Над бочкой ставят и разбирают крышу.
+			var barrels: Array = all.filter(func(b: Node) -> bool: return b.kind == "Barrel")
+			if not barrels.is_empty() and _rng.randi_range(0, 2) == 0:
+				c = barrels[_rng.randi_range(0, barrels.size() - 1)].cell + Vector2i(0, -_rng.randi_range(1, 4))
 			if _world.in_bounds(c.x, c.y) and not _world.machines.has(c) and _world.get_tile_v(c) != IDs.T.BEDROCK:
 				var id: int = TILES[_rng.randi_range(0, TILES.size() - 1)]
 				_world.set_tile(c.x, c.y, id)

@@ -125,6 +125,28 @@ fn a_full_press_stops_and_says_so() {
     assert_eq!(world.bag.count_of(Item::PANEL), 8);
 }
 
+/// Последние панели не лезут в сундук, и пресс жалуется, пока там не найдётся место.
+#[test]
+fn a_press_complains_while_the_chest_is_full() {
+    let mut world = world(Biome::Meadow);
+    let press = build(&mut world, Machine::Press, at(1, 0), 2);
+    let chest = build(&mut world, Machine::Chest, at(2, 0), 0);
+    stock(&mut world, chest, &[(Item::STONE, 1); 24]);
+    let state = |world: &mut GameWorld| {
+        world.step();
+        match &mut world.buildings[press].work {
+            Work::Press(press) => (press.panels, press.state()),
+            _ => panic!("это пресс"),
+        }
+    };
+    if let Work::Press(press) = &mut world.buildings[press].work {
+        press.panels = 3;
+    }
+    assert_eq!(state(&mut world), (3, PressState::Full));
+    stock(&mut world, chest, &[(Item::PANEL, 1)]);
+    assert_eq!(state(&mut world), (2, PressState::Idle));
+}
+
 #[test]
 fn a_barrel_gathers_rain_under_the_open_sky() {
     let mut snow = world(Biome::Snow);
@@ -215,6 +237,12 @@ fn a_dispenser_waits_until_the_thing_is_taken() {
     assert_eq!(left(&world), [4, 4], "яблоко ещё лежит, черёд вишни");
     pulse(&mut world);
     assert_eq!(left(&world), [4, 4], "ждёт, пока заберут");
+    let i = world.building_at(at(3, 0)).unwrap();
+    let waits = match &world.buildings[i].work {
+        Work::Dispenser(dispenser) => dispenser.waits,
+        _ => panic!("это раздатчик"),
+    };
+    assert_eq!(waits, Some(Item::CHERRY), "называет последнюю вещь");
     world.drops.list.clear();
     pulse(&mut world);
     assert_eq!(left(&world), [3, 4]);
