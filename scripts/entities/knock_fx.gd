@@ -259,10 +259,13 @@ func _halo(at: Vector2, r: float, color: Color) -> void:
 	draw_texture_rect(DB.glow_texture, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, color)
 
 
-## Круг из квадратиков по сетке в два пикселя: линия с дробным радиусом размыла бы пиксель-арт.
 func _ring(age: float, k: float) -> void:
-	var r: float = lerpf(14.0, RING_R, Motion.ease_out(age))
-	var color: Color = Color(WARM, 0.55 * (1.0 - age) * k)
+	dots(self, _pool_at, lerpf(14.0, RING_R, Motion.ease_out(age)), Color(WARM, 0.55 * (1.0 - age) * k))
+
+
+## Круг из квадратиков по сетке в два пикселя: линия с дробным радиусом размыла бы пиксель-арт. Рисует и
+## перекличка (RollCallFx), когда снизу повторяют позывной ядра.
+static func dots(canvas: CanvasItem, center: Vector2, r: float, color: Color) -> void:
 	for i in RING_DOTS:
-		var at: Vector2 = _pool_at + Vector2.from_angle(TAU * float(i) / float(RING_DOTS)) * r
-		draw_rect(Rect2((at * 0.5).floor() * 2.0, Vector2(2.0, 2.0)), color)
+		var at: Vector2 = center + Vector2.from_angle(TAU * float(i) / float(RING_DOTS)) * r
+		canvas.draw_rect(Rect2((at * 0.5).floor() * 2.0, Vector2(2.0, 2.0)), color)
