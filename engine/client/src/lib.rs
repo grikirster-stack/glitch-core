@@ -48,6 +48,10 @@ pub enum Action {
     Use,
     /// Клавиша X: забрать постройку.
     Take,
+    /// Открыть рюкзак или закрыть его.
+    Bag,
+    /// Клавиша Esc: закрыть окно.
+    Close,
     /// Кнопка в атласе телефона: принять файл мира.
     File,
     Enter,
@@ -55,7 +59,7 @@ pub enum Action {
 
 const ACTIONS: usize = Action::Enter as usize + 1;
 
-pub const BUTTONS: [(Action, i32, i32); 8] = [
+pub const BUTTONS: [(Action, i32, i32); 9] = [
     (Action::Left, 38, 325),
     (Action::Right, 98, 325),
     (Action::Jump, 602, 325),
@@ -63,6 +67,8 @@ pub const BUTTONS: [(Action, i32, i32); 8] = [
     (Action::Place, 542, 325),
     (Action::Save, 605, 29),
     (Action::Atlas, 545, 29),
+    // В мире на месте записи — рюкзак.
+    (Action::Bag, 605, 29),
     (Action::File, 606, 240),
 ];
 
@@ -71,6 +77,8 @@ enum Touch {
     Button(Action),
     /// Палец на мире или на карте.
     Field,
+    /// Палец в окне рюкзака.
+    Window,
     /// Палец съехал с кнопки. Мира он не трогает, но может найти другую кнопку.
     Stray,
     // После перехода между экранами ждём отпускания этого пальца.
@@ -183,10 +191,12 @@ impl App {
         self.save().and(world)
     }
 
-    /// Записать открытый мир. Край, где только погуляли, в список миров не просится.
-    fn store(&self) -> io::Result<()> {
-        match &self.scene {
+    /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
+    /// записью закрывается, как в игре: стопка из лапы возвращается в рюкзак.
+    fn store(&mut self) -> io::Result<()> {
+        match &mut self.scene {
             Some(scene) if scene.touched || self.file.exists() => {
+                scene.close_window();
                 worlds::write(&self.file, scene.world())
             }
             _ => Ok(()),
@@ -213,7 +223,11 @@ impl App {
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let player = worlds::player(&self.profile);
         let (world, cell, from) = match &self.page {
-            Some(Page::New(map)) => (GameWorld::new(map.seed, map.biome, player), cell, None),
+            Some(Page::New(map)) => {
+                let mut world = GameWorld::new(map.seed, map.biome, player);
+                world.give_kit();
+                (world, cell, None)
+            }
             Some(Page::Own(own)) => {
                 let path = &self.own[own.number];
                 let Ok(world) = worlds::open(path, player) else {
@@ -380,6 +394,8 @@ impl App {
             | Action::Down
             | Action::Sprint
             | Action::Take
+            | Action::Bag
+            | Action::Close
             | Action::File
             | Action::Enter => (),
         }
@@ -391,8 +407,9 @@ impl App {
             return;
         }
         *held = down;
-        // В мире ставит правая кнопка мыши, клавиша Q там ничего не значит.
-        let idle = action == Action::Place && self.scene.is_some();
+        // В мире ставит правая кнопка мыши, клавиша Q там ничего не значит, а в окне бросает.
+        let world = self.scene.as_ref().filter(|scene| !scene.has_window());
+        let idle = action == Action::Place && world.is_some();
         if down && !idle {
             self.trigger(action);
         }
@@ -419,11 +436,32 @@ impl App {
 
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
         if !down {
-            self.touches.remove(&id);
+            let touch = self.touches.remove(&id);
+            if let Some(scene) = self.scene.as_mut().filter(|_| touch == Some(Touch::Window)) {
+                scene.release_window();
+            }
             return;
         }
-        match self.touches.get(&id) {
-            Some(Touch::Blocked) => return,
+        let touch = self.touches.get(&id).copied();
+        if touch == Some(Touch::Blocked) {
+            return;
+        }
+        let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
+        // Окно забирает все нажатия, миру они не достаются.
+        if let Some(scene) = self.scene.as_mut().filter(|scene| scene.has_window()) {
+            self.mouse = (x, y);
+            if touch.is_some() {
+                scene.slide_window((x, y));
+            } else if in_view {
+                let quick = self.keys[Action::Sprint as usize];
+                scene.press_window((x, y), id == SECOND, quick);
+            }
+            self.touches.insert(id, Touch::Window);
+            return;
+        }
+        match touch {
+            // Окно закрыли этим же пальцем.
+            Some(Touch::Window) => return,
             // Палец, который начал с мира, ведёт прицел и над кнопками.
             Some(Touch::Field) if self.scene.is_some() => {
                 self.mouse = (x, y);
@@ -431,7 +469,6 @@ impl App {
             }
             _ => (),
         }
-        let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
         if id == SECOND {
             // Вне мира правая кнопка ничего не значит и ждёт, пока её отпустят.
             let scene = self.scene.as_mut().filter(|_| in_view);
@@ -449,6 +486,7 @@ impl App {
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
                 Action::Dig | Action::Atlas => self.page.is_none() || self.scene.is_some(),
+                Action::Bag => self.scene.is_some(),
                 Action::File => PHONE && self.page.is_some() && self.scene.is_none(),
                 _ => self.page.is_none(),
             })

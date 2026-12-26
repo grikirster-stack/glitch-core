@@ -9,7 +9,7 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     canvas::Rect,
-    catalog::Place,
+    catalog::{Item, Place},
     drops,
     hero::MAX_AIR,
     inventory::Stack,
@@ -203,12 +203,22 @@ impl Scene {
         }
     }
 
-    /// Значок вещи и сколько её.
-    fn draw_item(&self, canvas: &mut Canvas, stack: Stack, (x, y): (i32, i32), size: i32) {
+    pub(super) fn draw_icon(&self, canvas: &mut Canvas, item: Item, (x, y): (i32, i32), size: i32) {
         let to = Rect::new(x as f32, y as f32, size as f32, size as f32);
         let whole = Rect::new(0., 0., SIZE as f32, SIZE as f32);
-        let icon = self.gallery.album.icon(stack.item);
+        let icon = self.gallery.album.icon(item);
         canvas.picture(icon, to, whole, [255; 4], (0, 0));
+    }
+
+    /// Значок вещи и сколько её.
+    pub(super) fn draw_item(
+        &self,
+        canvas: &mut Canvas,
+        stack: Stack,
+        (x, y): (i32, i32),
+        size: i32,
+    ) {
+        self.draw_icon(canvas, stack.item, (x, y), size);
         if stack.count > 1 {
             let count = stack.count.to_string();
             let right = x + size + 4 - text::width(&count, 1);
@@ -219,14 +229,19 @@ impl Scene {
 
 impl Canvas<'_> {
     fn frame(&mut self, x: i32, y: i32, side: i32, color: u32) {
-        self.rect(x, y, side, 1, color);
-        self.rect(x, y + side - 1, side, 1, color);
-        self.rect(x, y, 1, side, color);
-        self.rect(x + side - 1, y, 1, side, color);
+        self.border(x, y, side, side, color);
+    }
+
+    /// Рамка в точку толщиной.
+    pub(super) fn border(&mut self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        self.rect(x, y, w, 1, color);
+        self.rect(x, y + h - 1, w, 1, color);
+        self.rect(x, y, 1, h, color);
+        self.rect(x + w - 1, y, 1, h, color);
     }
 
     /// Мелкая надпись с тёмной каймой: читается на любом фоне.
-    fn outlined(&mut self, x: i32, y: i32, text: &str, color: u32) {
+    pub(super) fn outlined(&mut self, x: i32, y: i32, text: &str, color: u32) {
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
             self.label(x + dx, y + dy, 1, text, PLATE);
         }

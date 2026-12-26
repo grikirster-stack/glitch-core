@@ -86,9 +86,17 @@ pub(super) fn reply(world: &GameWorld, reply: Reply) -> String {
                 format!("Ремонт: {:.0} из {:.0}", building.hp, building.max_hp)
             })
         }
+        // Сундук открывает окно, слова ему не нужны.
+        Reply::Foreign(cell) if chest_at(world, cell) => String::new(),
         Reply::Taken(_) => String::new(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
+}
+
+/// Стоит ли в клетке постройка с ячейками.
+pub(super) fn chest_at(world: &GameWorld, cell: Cell) -> bool {
+    let building = world.building_at(cell).map(|i| &world.buildings[i]);
+    building.is_some_and(|building| building.chest.is_some())
 }
 
 /// Как постройка настроена теперь.
