@@ -9,6 +9,22 @@ pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
 }
 
+/// Разбить на строки по словам. Длиннее 45 букв строка не влезет между кнопками.
+pub(crate) fn wrap(text: &str) -> Vec<String> {
+    const LETTERS: usize = 45;
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match lines.last_mut() {
+            Some(line) if line.chars().count() + 1 + word.chars().count() <= LETTERS => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.into()),
+        }
+    }
+    lines
+}
+
 impl Canvas<'_> {
     /// Рисунок по битам: `rows` — строки сверху вниз, по `w` клеток, клетка — `n` точек.
     pub fn symbol(&mut self, x: i32, y: i32, n: i32, rows: &[u8], w: i32, color: u32) {
