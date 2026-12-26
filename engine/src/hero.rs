@@ -1,12 +1,13 @@
 //! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
 //! (_physics_process и _integrate из scripts/entities/player.gd).
 //!
-//! Здесь тело и здоровье, а уступы домов и лианы — в [`ledges`] и [`liana`]. Крылья, лыжи
-//! и превращения от зелий остаются в Godot.
+//! Здесь тело и здоровье, а уступы домов, лианы и гондола канатки — в [`ledges`], [`liana`]
+//! и [`ride`]. Крылья, лыжи и превращения от зелий остаются в Godot.
 
 mod ground;
 pub(crate) mod ledges;
 mod liana;
+mod ride;
 
 pub use ground::Ground;
 pub use ledges::Footing;
@@ -197,6 +198,8 @@ pub struct Hero {
     pub on_liana: bool,
     /// Уступ дома под лапами.
     pub ledge: Option<Footing>,
+    /// Номер гондолы, в которой он едет.
+    pub ride: Option<i64>,
     /// Куда смотрит: 1 — вправо, −1 — влево.
     pub facing: i32,
     pub hp: f64,
@@ -229,6 +232,8 @@ pub struct Hero {
     jump_held: bool,
     space_held: bool,
     climber: Climber,
+    /// Столько секунд после выхода гондола его не ловит.
+    catch_pause: f64,
     /// Отлетел от резиновой стены и ещё не слушается руля.
     wall_fly: f64,
     wall_side: i32,
@@ -250,6 +255,7 @@ impl Hero {
             climbing: false,
             on_liana: false,
             ledge: None,
+            ride: None,
             facing: 1,
             hp: MAX_HP,
             air: MAX_AIR,
@@ -271,6 +277,7 @@ impl Hero {
             jump_held: false,
             space_held: false,
             climber: Climber::new(),
+            catch_pause: 0.,
             wall_fly: 0.,
             wall_side: 0,
             wall_pause: 0.,
@@ -344,7 +351,7 @@ impl Hero {
         }
     }
 
-    /// Вторая половина: котик идёт, а если спит — лежит.
+    /// Вторая половина: котик идёт или едет в гондоле, а если спит — лежит.
     pub fn go(
         &mut self,
         space: &Space,
@@ -356,9 +363,13 @@ impl Hero {
         if self.is_dead() {
             return;
         }
-        match self.nap {
-            Some(nap) => self.lie(space, ground, traits, nap, dt),
-            None => self.walk(space, ground, traits, keys, dt),
+        match (self.nap, self.ride) {
+            (Some(nap), _) => self.lie(space, ground, traits, nap, dt),
+            (None, Some(cabin)) => self.sit(ground.seat(cabin), keys, dt),
+            (None, None) => {
+                self.walk(space, ground, traits, keys, dt);
+                self.drop_in(ground, dt);
+            }
         }
         self.dig_out(space, ground, dt);
         self.breathe(space, traits, dt);
@@ -817,7 +828,8 @@ impl Hero {
         }
         self.buried_check = BURIED_CHECK;
         let core = Vec2::new(SIZE.x() - BURIED_INSET * 2., SIZE.y() - BURIED_INSET * 2.);
-        if self.nap.is_some() || !space.blocked(Walker::Hero, self.position, core) {
+        let settled = self.nap.is_some() || self.ride.is_some();
+        if settled || !space.blocked(Walker::Hero, self.position, core) {
             self.buried = 0.;
             return;
         }

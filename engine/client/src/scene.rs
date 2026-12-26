@@ -2,6 +2,7 @@
 //! в `paint.rs`, что нарисовано поверх — в `hud.rs`, окно рюкзака — в `bag.rs`, куда мир
 //! пишется — в `worlds.rs`.
 mod bag;
+mod cable;
 mod climb;
 mod hud;
 mod light;
@@ -36,7 +37,8 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     view::View,
     world::{
-        Building, Deed, FarmEvent, GameWorld, Input, Omen, Picked, Plight, Reply, Tap, Target, STEP,
+        Building, Deed, FarmEvent, GameWorld, Input, Lift, Omen, Picked, Plight, Reply, Tap,
+        Target, STEP,
     },
     worldgen::Cell,
 };
@@ -122,6 +124,8 @@ pub(crate) struct Scene {
     respite: Option<Respite>,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
+    /// Котик уже ездил в гондоле и знает, как из неё выйти.
+    has_ridden: bool,
     /// Новости, которым пока нет места. Они появятся следом.
     later: Vec<String>,
     /// Сколько раз постройки уже рассказывали о себе.
@@ -195,6 +199,7 @@ impl Scene {
             comfort,
             respite: None,
             told_night: false,
+            has_ridden: false,
             later: Vec::new(),
             asked: 0,
             cues: Vec::new(),
@@ -368,6 +373,9 @@ impl Scene {
     /// место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая её копает.
     pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
         if PHONE && self.on_plate(at) {
+            if self.tap_cabin() {
+                return true;
+            }
             match self.pickable().filter(|_| self.pointed().is_none()) {
                 // Плашка растения — та же клавиша E, прицел у ствола.
                 Some(plant) => {
@@ -445,6 +453,10 @@ impl Scene {
             )
         };
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
+            || matches!(
+                world.lift,
+                Some(Lift::Called | Lift::Hung | Lift::Roped(..))
+            )
             || world.taken.is_some()
             || world.tended.is_some()
             || world.omens.iter().any(won)
@@ -615,6 +627,7 @@ impl Scene {
         if let Some(words) = self.news() {
             self.say(&words);
         }
+        self.hear_lift();
         if let Some(Reply::Epitaph(i)) = self.world.reply {
             let epitaph = self.world.graves[i].epitaph();
             self.announce(epitaph[2..].join(" "));

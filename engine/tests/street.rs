@@ -5,7 +5,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Draw, Rect},
     houses::Moment,
     math::Vec2,
-    street::{self, Fountain, Skeleton, Street, Thing, Wreck},
+    street::{self, CabinLook, Fountain, Skeleton, Street, Thing, Wreck},
     terrain::Biome,
     worldgen::{Cell, World},
 };
@@ -46,7 +46,11 @@ fn pictures_keep_the_bytes_checked_against_godot() {
     Fountain::new().draw(&mut canvas, 12.3, 6);
     Fountain::new().draw_lit(&mut canvas, 12.3, 6);
     street::rope(&mut canvas, Cell { x: 40, y: 30 }, Cell { x: 80, y: 20 });
-    street::cabin(&mut canvas, true);
+    let look = CabinLook {
+        is_automatic: true,
+        ..CabinLook::default()
+    };
+    street::cabin(&mut canvas, look);
     street::cabin_front(&mut canvas);
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     let mut write = |bytes: &[u8]| {

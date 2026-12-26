@@ -294,6 +294,7 @@ impl Scene {
             }
         }
         self.draw_ninjas(&mut sketch, frame);
+        self.draw_cabin_fronts(&mut sketch, frame);
         self.draw_stars(&mut sketch);
         done(&sketch, Material::Plain);
         self.draw_ninja_eyes(&mut sketch, frame);

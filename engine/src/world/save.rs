@@ -118,6 +118,9 @@ impl GameWorld {
         );
         file.set("vents", list(land.vents.iter().copied()));
         file.set("beacon_cell", land.camp);
+        let mut cable = file.take("cable");
+        self.cable.save(&mut cable);
+        file.set("cable", cable);
         if land.sky_cache.is_none() {
             // Обломок в небе исчез вместе с сундуком, рассказывать о нём нечего.
             file.set("sky", Variant::Dictionary(Dictionary::default()));

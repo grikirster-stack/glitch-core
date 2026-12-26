@@ -90,6 +90,9 @@ impl Scene {
         if fatigue >= FATIGUE_EXHAUSTED && !self.target().is_some_and(|target| bed(target.cell)) {
             return hint(words::SLEEPY);
         }
+        if let Some((words, is_button)) = self.cabin_words() {
+            return Some((vec![words.to_owned()], is_button));
+        }
         if self.world.carried_grave().is_some() {
             return hint(words::CARRIED);
         }
@@ -209,7 +212,10 @@ impl Scene {
                 }
                 paws::Event::Foreign { item, .. } => {
                     let place = world.catalog.item(item).place;
-                    let works = matches!(place, Place::Machine(_) | Place::Throw(Throw::Star));
+                    let works = matches!(
+                        place,
+                        Place::Machine(_) | Place::Gondola | Place::Throw(Throw::Star)
+                    );
                     (!works).then_some("Это пока не работает")
                 }
                 _ => None,
@@ -227,7 +233,8 @@ impl Scene {
             canvas.fill(all, [r, g, b, (self.flash * 64.) as u8], (0, 0));
         }
         self.draw_dream(canvas);
-        if self.is_up() {
+        // В гондоле лапы заняты.
+        if self.is_up() && self.world.hero.ride.is_none() {
             self.draw_aim(canvas);
             self.draw_target(canvas);
             self.draw_liana_key(canvas);
@@ -287,7 +294,11 @@ impl Scene {
     fn draw_target(&self, canvas: &mut Canvas) {
         let progress = self.world.key.progress();
         let target = self.target().filter(|_| !PHONE);
-        let shown = target.filter(|target| target.deed != Deed::Dismantle || progress > 0.);
+        let shown = target.filter(|target| match target.deed {
+            Deed::Dismantle => progress > 0.,
+            // О гондоле говорит плашка.
+            deed => deed != Deed::Ride,
+        });
         let Some(Target { cell, deed }) = shown else {
             return;
         };

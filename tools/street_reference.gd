@@ -114,13 +114,20 @@ func _cableway() -> void:
 		var from := Vector2i(rng.randi_range(10, 600), rng.randi_range(10, 150))
 		var to := from + Vector2i(rng.randi_range(-60, 60), rng.randi_range(-20, 20))
 		line.links = {from: [to], to: [from]}
-		line.cabins = [{"id": 1, "a": from, "b": to, "f": 0.0, "goal": from, "st": 0, "wait": 0.0}]
+		var share: float = 0.0 if i < 10 else rng.randf()
+		var cab := {"id": 1, "a": from, "b": to, "f": share, "goal": from, "st": i / 2 % 2, "wait": 0.0}
+		var load: int = maxi(0, rng.randi_range(-20, Balance.CABIN_CARGO))
+		cab["cargo"] = [[IDs.I.COAL, load, 0]]
+		line.cabins = [cab]
 		line.lit = i % 2 == 1
 		for value in [from.x, from.y, to.x, to.y]:
 			canvas.out.put_32(value)
-		canvas.out.put_u8(int(line.lit))
+		for value in [int(line.lit), cab["st"], load]:
+			canvas.out.put_u8(value)
+		canvas.out.put_double(share)
 		line._draw()
 		canvas.end_list()
+		cab.erase("cargo")   # табличку груза в ядре рисовать ещё не для чего: заказов там нет
 		line._draw_fronts()
 		canvas.end_list()
 		line.free()
