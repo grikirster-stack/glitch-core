@@ -114,6 +114,10 @@ fn answer(row: &[&str], step: usize) -> String {
             let fresh = world.opened_by(item, &known(&row[1..7]));
             fresh.map(|i| i.to_string()).collect::<Vec<_>>().join(",")
         }
+        "how" => {
+            let item = Item(row[7].parse().unwrap());
+            world(row[1]).how_to_get(item, &known(&row[1..7]))
+        }
         kind => panic!("Незнакомый вопрос {kind}"),
     }
 }

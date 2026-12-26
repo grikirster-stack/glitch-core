@@ -43,7 +43,7 @@ struct Client {
 
 impl Client {
     fn key(&mut self, vk: u32, shift: bool, down: bool) {
-        // Коды 0x25–0x28 — стрелки, 0x10 — Shift, 0x0D — Enter.
+        // Коды 0x25–0x28 — стрелки, 0x10 — Shift, 0x0D — Enter, 0x09 — Tab, 0x1B — Esc.
         let action = match char::from_u32(vk) {
             Some(digit @ '0'..='9') => {
                 if down {
@@ -61,6 +61,8 @@ impl Client {
             Some(' ') => Action::Jump,
             Some('E') => Action::Use,
             Some('X') => Action::Take,
+            Some('I' | '\t') => Action::Bag,
+            Some('\x1b') => Action::Close,
             Some('Q') => Action::Place,
             Some('S') => Action::Save,
             Some('M') => Action::Atlas,

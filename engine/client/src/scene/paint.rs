@@ -192,12 +192,16 @@ impl Scene {
         self.draw_tiles(&mut canvas, corner);
         canvas.play(&self.sketch.list, corner);
         self.draw_hud(&mut canvas);
+        if self.has_window() {
+            self.draw_window(&mut canvas);
+            return;
+        }
         for (action, x, y) in BUTTONS {
             let color = match action {
                 Action::Dig if self.tool == Tool::Dig => GOLD,
                 Action::Place if self.tool == Tool::Build => MINT,
                 Action::Dig | Action::Place | Action::Left | Action::Right | Action::Jump => IVORY,
-                Action::Atlas => MINT,
+                Action::Atlas | Action::Bag => MINT,
                 _ => continue,
             };
             canvas.button(x, y, action, pressed(action), color, None);
