@@ -47,7 +47,7 @@ func wait_proxies(n: int, timeout: float) -> bool:
 			var p: Player = hero_of(i)
 			if p == null or not np()._st.has(p.peer_id) or int(np()._st[p.peer_id]["rx"]) < 5:
 				return false
-		return true, timeout)
+		return true, maxf(timeout, BARRIER_LIMIT))
 
 
 ## Клиент: ждать марионеток остальных клиентов.
