@@ -216,21 +216,16 @@ func _spend_night() -> Array:
 ## Что случилось в начале секунды: пришла тень, завыла сирена, обвалился ход, открылась решётка.
 func _order() -> Array:
 	var pack := get_nodes_in_group("phantom")
+	for p: Node2D in pack:
+		if p.loot_fish > 0 and _rng.randi_range(0, 4) == 0:
+			return _spook(pack, p.global_position + Vector2(_rng.randf_range(-20.0, 20.0), 0.0))
 	match _rng.randi_range(0, 9):
 		0, 1:
 			return [] if pack.size() > 9 else _beckon(Vector2i(22, 12))
 		2:
 			if _rng.randi_range(0, 2) == 0:
-				var at: Vector2 = _hero.global_position + Vector2(_rng.randf_range(-90.0, 90.0), _rng.randf_range(-40.0, 40.0))
-				for p: Node2D in pack:
-					if p.loot_fish > 0 and _rng.randi_range(0, 1) == 0:
-						at = p.global_position + Vector2(_rng.randf_range(-20.0, 20.0), 0.0)
-				var radius := _rng.randf_range(60.0, 220.0)
-				var seconds := _rng.randf_range(2.0, 10.0)
-				for p: Node2D in pack:
-					if at.distance_squared_to(p.global_position) <= radius * radius:
-						p.force_flee(seconds, at)
-				return ["scare", at, radius, seconds]
+				return _spook(pack, _hero.global_position
+						+ Vector2(_rng.randf_range(-90.0, 90.0), _rng.randf_range(-40.0, 40.0)))
 		3, 4, 5:
 			var near: Vector2 = _hero.global_position
 			if not pack.is_empty() and _rng.randi_range(0, 1) == 0:
@@ -250,6 +245,16 @@ func _order() -> Array:
 			if not pails.is_empty() and pack.size() < 9:
 				return _lure(pails[_rng.randi_range(0, pails.size() - 1)].cell)
 	return []
+
+
+## Испуг, как от сирены: тени рядом убегают, а воровка бросает рыбок.
+func _spook(pack: Array, at: Vector2) -> Array:
+	var radius := _rng.randf_range(60.0, 220.0)
+	var seconds := _rng.randf_range(2.0, 10.0)
+	for p: Node2D in pack:
+		if at.distance_squared_to(p.global_position) <= radius * radius:
+			p.force_flee(seconds, at)
+	return ["scare", at, radius, seconds]
 
 
 ## Тень выходит из пара прямо у копилки.

@@ -377,9 +377,8 @@ fn a_zone_flows_through_doors_but_not_through_walls() {
     assert!(zone.cells().count() > 100);
 }
 
-/// Ночью тень таскает рыбок. Спугнёшь её — вернёт.
-#[test]
-fn a_shade_robs_the_pail_and_drops_the_fish() {
+/// Ночь, копилка и тень с двумя рыбками из неё: ответ — мир, копилка, воровка и слова хозяйства.
+fn robbery() -> (GameWorld, usize, usize, Vec<String>) {
     let mut world = yard();
     let pail = bank(&mut world, 12, 9);
     (world.clock.day, world.clock.time) = (3, 0.75);
@@ -397,6 +396,13 @@ fn a_shade_robs_the_pail_and_drops_the_fish() {
             break thief;
         }
     };
+    (world, pail, thief, said)
+}
+
+/// Ночью тень таскает рыбок. Спугнёшь её — вернёт.
+#[test]
+fn a_shade_robs_the_pail_and_drops_the_fish() {
+    let (mut world, pail, thief, said) = robbery();
     assert_eq!(fish(&world, pail), 7);
     assert!(said[0].starts_with("Тень таскает рыбки из копилки!"));
     world.scare(world.phantoms[thief].position, 20., 2.);
@@ -405,6 +411,24 @@ fn a_shade_robs_the_pail_and_drops_the_fish() {
         ["Тень бросила рыбки: 2 рыбки — снова в копилке."]
     );
     assert_eq!((fish(&world, pail), world.phantoms[thief].stolen()), (9, 0));
+    assert_eq!(world.purse.fish, Some(3));
+}
+
+/// Пока тень убегала, копилку набили доверху: чему нет места, то хозяину в кошелёк.
+#[test]
+fn stolen_fish_go_to_the_purse_when_the_pail_is_full() {
+    let (mut world, pail, thief, _) = robbery();
+    let Work::Pail(bank) = &mut world.buildings[pail].work else {
+        panic!("это копилка")
+    };
+    bank.fish += bank.room() - 1;
+    let full = bank.fish + 1;
+    world.scare(world.phantoms[thief].position, 20., 2.);
+    assert_eq!(
+        world.said,
+        ["Тень бросила рыбки: 2 рыбки — тебе в кошелёк."]
+    );
+    assert_eq!((fish(&world, pail), world.purse.fish), (full, Some(3 + 1)));
 }
 
 /// Кто никому не служит, тот и не просит: первого котика расколдовали, а места для него нет.
