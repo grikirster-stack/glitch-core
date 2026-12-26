@@ -57,6 +57,7 @@ pub mod shades;
 pub mod shadow;
 pub mod sky;
 pub mod sparks;
+pub mod street;
 pub mod view;
 
 // Миры и профиль из версии на Godot.
