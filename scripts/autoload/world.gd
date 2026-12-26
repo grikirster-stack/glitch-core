@@ -3000,6 +3000,7 @@ func _place_keeper() -> void:
 		return
 	var post: Vector2i = _keeper_spot(k)
 	if post.x < 0 or not MachineBase.place_machine("KeeperPost", post):
+		print("МИР: хранителю негде встать — задайте keeper.x (колонка от центра мира) или keeper.at (клетка)")
 		return
 	keeper_cell = post
 	var box: Vector2i = post + Vector2i(1, 0)
@@ -3027,7 +3028,9 @@ func ensure_keeper() -> bool:
 
 
 ## Где встать посту хранителя: две свободные клетки рядом на одном полу (пост и сундук).
-## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен.
+## Ищет по тайлам мира, а не по рельефу генерации: мир из сохранения давно перестроен. Ищет по всей
+## ширине, как и место постройкам: деревня бывает вплотную к ним, и ближе 90 клеток всё занято —
+## в пределах 80 «Резиновый лес» оставался без хранителя в двух мирах из 24.
 func _keeper_spot(k: Dictionary) -> Vector2i:
 	var at = k.get("at")
 	var want: int = W / 2 + 26
@@ -3044,7 +3047,7 @@ func _keeper_spot(k: Dictionary) -> Vector2i:
 				want = (s["rect"] as Rect2i).position.x - 4
 				break
 	var keep: Array = _pack_keepout() if row < 0 else []
-	for d in 80:
+	for d in W:
 		for x in [want - d, want + d]:
 			if x < 4 or x + 1 > W - 4 or (row < 0 and not _pack_free(keep, x - 1, 4)):
 				continue
@@ -5317,15 +5320,7 @@ func _move_hero_tiles(pos: Vector2, motion: Vector2, size: Vector2, grounded: bo
 				stepped = true
 			else:
 				hit_x = true
-				var lo2: float = 0.0
-				var hi2: float = 1.0
-				for i in SLOPE_BISECT:
-					var mid2: float = (lo2 + hi2) * 0.5
-					if _hero_blocked(p + Vector2(motion.x * mid2, 0.0), size):
-						hi2 = mid2
-					else:
-						lo2 = mid2
-				p.x += motion.x * lo2
+				p = _hero_touch(p, motion.x, 0.0, size)
 	if motion.y != 0.0:
 		var ny: Vector2 = p + Vector2(0.0, motion.y)
 		if not _hero_blocked(ny, size):
@@ -5333,31 +5328,34 @@ func _move_hero_tiles(pos: Vector2, motion: Vector2, size: Vector2, grounded: bo
 		else:
 			hit_y = true
 			on_ground = motion.y > 0.0
-			var lo3: float = 0.0
-			var hi3: float = 1.0
-			for i in SLOPE_BISECT:
-				var mid3: float = (lo3 + hi3) * 0.5
-				if _hero_blocked(p + Vector2(0.0, motion.y * mid3), size):
-					hi3 = mid3
-				else:
-					lo3 = mid3
-			p.y += motion.y * lo3
+			p = _hero_touch(p, 0.0, motion.y, size)
 	# Прилипнуть к спуску: шёл по земле и не прыгал — съезжаем по горке, а не скачем.
 	if grounded and not on_ground and not stepped and motion.y >= 0.0:
 		var snap: float = maxf(SLOPE_STEP, absf(motion.x) + 2.0)
 		if _hero_blocked(p + Vector2(0.0, snap), size):
-			var lo4: float = 0.0
-			var hi4: float = snap
-			for i in SLOPE_BISECT:
-				var mid4: float = (lo4 + hi4) * 0.5
-				if _hero_blocked(p + Vector2(0.0, mid4), size):
-					hi4 = mid4
-				else:
-					lo4 = mid4
-			p.y += lo4
+			p = _hero_touch(p, 0.0, snap, size)
 			hit_y = true
 			on_ground = true
 	return {"position": p, "hit_x": hit_x, "hit_y": hit_y, "on_ground": on_ground}
+
+
+## Докуда тело доходит из p на (dx, dy), пока не упрётся: деление пополам, SLOPE_BISECT шагов. Отдаёт
+## ровно то положение, которое проверило. Раньше его считали заново, и последний знак уводил тело на
+## 0,0005 px в стенку: в каждом седьмом разбеге к стенке у горки котик вяз в ней — не лез вверх, не
+## прыгал и «стоял» в воздухе, пока его не уведут в сторону.
+func _hero_touch(p: Vector2, dx: float, dy: float, size: Vector2) -> Vector2:
+	var clear: Vector2 = p
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for i in SLOPE_BISECT:
+		var mid: float = (lo + hi) * 0.5
+		var at: Vector2 = p + Vector2(dx * mid, dy * mid)
+		if _hero_blocked(at, size):
+			hi = mid
+		else:
+			lo = mid
+			clear = at
+	return clear
 
 
 ## Наклон под ногами героя: -1 — горка спускается влево (◢), 1 — вправо (◣), 0 — ровно.

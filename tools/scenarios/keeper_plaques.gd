@@ -10,7 +10,8 @@ extends ScenarioBase
 ##  * где табличка: на стене постройки слева внизу, над нижним рядом, — у построек библиотеки там,
 ##    где их поставил мир; строка «Помогали строить: Кира, Тим, Мурка»;
 ##  * сохранение помнит таблички и счёт недостроенной стройки; клиенту запись идёт без счёта
-##    стройки; кривые ники из записи — через фильтр имён, повторы и пустые мимо.
+##    стройки; кривые ники из записи — через фильтр имён, повторы и пустые мимо;
+##  * чужой сервер, другой сид: деревня вплотную к постройкам мира — соседу всё равно есть где встать.
 
 const FILE: String = "res://worlds/rubber_forest.json"
 
@@ -34,6 +35,7 @@ func run() -> void:
 		_library()
 		_own()
 		_saving()
+	_tight()
 	WorldPack.clear()
 	_make()
 	Game.day_number = day0
@@ -61,6 +63,17 @@ func _structure_rect(nm: String) -> Rect2i:
 		if String(defs[k]["name"]) == nm and bool(World.pack_structures[k]["ok"]):
 			return World.pack_structures[k]["rect"]
 	return Rect2i()
+
+
+## Сид, на котором деревня стоит вплотную к постройкам «Резинового леса»: ближайшее свободное место — в 94
+## клетках от задуманного, а сосед искал в пределах 80 и молча оставлял мир без хранителя.
+func _tight() -> void:
+	regen_world(777)
+	var post: KeeperPost = World.keeper_post()
+	var want: int = World.W / 2 + int(WorldPack.keeper()["x"])
+	ok("деревня вплотную к постройкам — сосед встал дальше, а не остался без места", post != null
+			and absi(post.cell.x - want) > 80 and World.machines.get(post.cell + Vector2i.RIGHT) is Chest,
+			str(post.cell - Vector2i(want, 0)) if post != null else "места нет")
 
 
 # ------------------------------------------------------------------ БИБЛИОТЕКА

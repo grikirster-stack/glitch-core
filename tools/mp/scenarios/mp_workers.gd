@@ -259,6 +259,9 @@ func run_client(_i: int) -> void:
 
 	# --- Чужая копилка.
 	ok("c0: копилка стала чужой — видно по метке", await wait_until(func() -> bool: return not pail.mine(player), WAIT))
+	# Наводим на неё: площадка бывает у самого жителя (сид 2026), а без прицела E рядом с ним — ему.
+	aim(World.cell_to_world(pail_c))
+	await wait(0.1)
 	await _press_e()
 	ok("c0: чужую копилку не открыть", note_has("Это копилка"))
 	await barrier("foreign")

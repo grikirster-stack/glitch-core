@@ -216,7 +216,9 @@ func _cave_cell() -> Vector2i:
 func _lava_cell() -> Vector2i:
 	for x in range(20, World.W - 20, 2):
 		for y in range(120, World.H - 4):
-			if World.get_tile(x, y) == IDs.T.LAVA and World.get_tile(x, y - 1) == IDs.T.AIR:
+			# Мелкая: посреди глубокого лавового озера могилке не на что встать, и её там нет (сид 2026).
+			if World.get_tile(x, y) == IDs.T.LAVA and World.get_tile(x, y - 1) == IDs.T.AIR \
+					and Graves.ground_at(Vector2i(x, y - 1)).x >= 0:
 				return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
