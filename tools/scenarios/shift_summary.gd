@@ -82,6 +82,10 @@ func _recap() -> void:
 	ok("карточка внутри экрана, тап по ней не копает", Rect2(Vector2.ZERO, UI.hud.size).encloses(recap.get_rect())
 			and recap.get_rect().end.y < UI.hud.size.y * 0.5
 			and UI.hud.covers_screen(recap.get_rect().get_center() * UI.ui_scale), str(recap.get_rect()))
+	var now: Rect2 = UI.hud.layout_rect("card")
+	ok("карточка «Сейчас» рядом видна целиком", now.has_area() and not now.intersects(recap.get_rect())
+			and not UI.hud.layout_rect("guide_help").intersects(recap.get_rect())
+			and not UI.hud.layout_rect("map").intersects(recap.get_rect()), "%s и %s" % [now, recap.get_rect()])
 	var scale0: float = UI.ui_scale
 	var touch0: bool = UI.touch_on
 	UI.touch_on = true

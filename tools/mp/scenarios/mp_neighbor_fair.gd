@@ -452,6 +452,9 @@ func run_client(_i: int) -> void:
 	await barrier("result")
 	ok("у гостя зеркальный результат 2–0", await _seen("result", Fair.Result.WON) and await _seen("flags", 1)
 			and Game.fair.view(player)["history"] == [21, 21])
+	# Рассвет гостю приносит пакет часов, таблицу — FAIR: карточка утра собирает строку из обоих.
+	ok("на карточке утра у гостя — итог вражды", await wait_until(func() -> bool:
+		return FarmBoard.recap_line(player) == "Вражда выиграна! Победы 2–0", 6.0), FarmBoard.recap_line(player))
 	var ranks: Array = FarmBoard.build(player).get("rivalry", [])
 	ok("гость видит свой результат, чужих книг и uid нет", ranks.size() == 4 and ranks[0]["self"]
 			and not Game.fair.view(player)["rows"][0].has("cash") and not str(Game.fair.view(player)).contains("uid"))

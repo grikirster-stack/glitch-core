@@ -206,3 +206,61 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     assert_eq!(fs::read_dir(dir.join("worlds")).unwrap().count(), 1);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn atlas_fog_reveals_visits_and_turns_without_changing_the_episode() {
+    let dir = std::env::temp_dir().join(format!("mur-fog-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    let before = app.world().clone();
+    let mut frame = vec![0; WIDTH * HEIGHT];
+    app.key(Action::Atlas, true);
+    app.render(&mut frame);
+    let clear = frame.clone();
+    let tap = |app: &mut App, x, y| {
+        app.pointer(0, x, y, true);
+        app.pointer(0, x, y, false);
+    };
+    tap(&mut app, 470, 44);
+    let center = 230 * WIDTH + 400;
+    let black = 0xff000000;
+    app.render(&mut frame);
+    assert_eq!(frame[center], black);
+    tap(&mut app, 400, 230);
+    app.render(&mut frame);
+    assert_eq!(frame[center + 12], clear[center + 12]);
+    assert_eq!(frame[center - 12], black);
+    assert_eq!(frame[center + 15], black);
+    // Второе касание в той же клетке поворачивает фонарь, старый луч темнеет.
+    tap(&mut app, 400, 230);
+    app.render(&mut frame);
+    assert_eq!(frame[center - 12], clear[center - 12]);
+    assert_ne!(frame[center + 12], black);
+    assert_ne!(frame[center + 12], clear[center + 12]);
+    app.key(Action::Use, true);
+    app.render(&mut frame);
+    assert_eq!(frame, clear);
+    tap(&mut app, 470, 44);
+    app.render(&mut frame);
+    assert_eq!(frame[center], black);
+    app.pointer(2, 300, 230, true);
+    app.pointer(3, 500, 230, true);
+    app.pointer(2, 301, 230, true);
+    app.pointer(3, 501, 230, true);
+    app.pointer(3, 501, 230, false);
+    app.render(&mut frame);
+    assert_eq!(frame[center], black);
+    app.pointer(2, 500, 230, true);
+    app.pointer(2, 602, 325, true);
+    app.render(&mut frame);
+    assert_ne!(frame[center], black);
+    assert_eq!(app.summary(), "seed=31337 biome=0");
+    tap(&mut app, 470, 44);
+    tap(&mut app, 470, 44);
+    app.pointer(2, 400, 230, true);
+    app.pointer(2, 400, 230, false);
+    app.render(&mut frame);
+    assert_eq!(frame[center], black);
+    app.key(Action::Jump, true);
+    assert_eq!(app.world(), &before);
+    fs::remove_dir(dir).unwrap();
+}

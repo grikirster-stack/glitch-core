@@ -4,7 +4,7 @@ extends HouseInterior
 ## иллюминаторы со звёздами, карта биомов и большая красная кнопка.
 ##
 ##   * кресло — «пристегнулся», сколько на борту и кого ждём;
-##   * карта биомов — куда летим: E открывает вид телескопа (TelescopeView) в режиме
+##   * карта Мурры — куда летим: E открывает вид телескопа (TelescopeView) в режиме
 ##     бортового компьютера — миры, маршрут, груз и «Летим туда!»;
 ##   * красная кнопка — старт: когда на борту все живые герои, отсчёт 10 с
 ##     (ещё раз — стоп). Вышел из кабины во время отсчёта — отсчёт отменён;
@@ -112,8 +112,8 @@ func hint_at(gpos: Vector2) -> String:
 			return tr("[E] — другой мир (сейчас — «%s»)") % tr(v2.dest_name(tb)) if (v2.links as Array).size() > 1 \
 					else tr("Курс — мир «%s». Других рейсов отсюда нет") % tr(v2.dest_name(tb))
 		if tb == "":
-			return tr("[E] — карта миров: куда летим")
-		return tr("[E] — карта миров: куда летим (сейчас — «%s»)") % tr(Biomes.name_of(tb))
+			return tr("[E] — карта Мурры: куда летим")
+		return tr("[E] — карта Мурры: куда летим (сейчас — «%s»)") % tr(Biomes.name_of(tb))
 	return "[E] — %s" % tr(String(CABIN_ACTIONS.get(k, "посмотреть")))   # i18n: таблица
 
 
@@ -129,7 +129,7 @@ func interact(it: Dictionary, p) -> String:
 						String(v.waiting_shown())]
 			return tr("Ремни пристёгнуты! Все на борту — жми красную кнопку!")
 		"starmap":
-			# Карта — тот же вид миров, что телескоп звездочёта: планеты, маршрут, груз,
+			# Карта — тот же вид, что в телескопе звездочёта: Мурра с краями, маршрут, груз,
 			# «Летим туда!» (Voyage.pick_target). Звёздочки тут нет — говорит котолёт.
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -30.0), 1.0])
 			if bool(v.links_mode()):
@@ -304,7 +304,8 @@ func _draw_hold(v) -> void:
 			draw_texture_rect(tex, Rect2(b.x + float(i % 2) * 8.0, b.y - 51.0 + float(i / 2) * 8.0, 8.0, 8.0), false)
 
 
-## Карта биомов на экране: кружки по цепочке, текущий — с котиком, цель — мигает.
+## Карта на экране: та же Мурра, что в телескопе (MurraGlobe), — один шар, края точками по кольцу. Свой
+## край — с жёлтой чёрточкой, цель мигает.
 func _draw_map(r: Rect2, v) -> void:
 	if v == null:
 		return
@@ -320,17 +321,20 @@ func _draw_map(r: Rect2, v) -> void:
 				wc = Color.WHITE
 			cv.draw_rect(Rect2(wp, Vector2(4.0, 4.0)), wc)
 		return
-	var n: int = Biomes.ORDER.size()
-	for i in n:
+	var c: Vector2 = r.get_center().floor()
+	var big: float = floorf(minf(r.size.x, r.size.y) * 0.5) - 1.0
+	cv.draw_circle(c, big, MurraGlobe.FUR[0])
+	cv.draw_circle(c - Vector2(1.0, 1.0), big - 1.0, MurraGlobe.FUR[1])
+	for i in Biomes.ORDER.size():
 		var b: String = Biomes.ORDER[i]
-		var px: Vector2 = Vector2(r.position.x + 3.0 + float(i % 3) * 7.0, r.position.y + 5.0 + float(i / 3) * 10.0)
+		var px: Vector2 = (c + MurraGlobe.land_at(i).normalized() * (big - 3.5)).round() - Vector2(1.5, 1.5)
 		var open: bool = v.can_fly_to(b) or b == v.biome
 		var col: Color = Biomes.COLORS[b] if open else Color(0.3, 0.32, 0.38)
 		if b == v.target_biome() and fmod(_t, 0.8) < 0.4:
 			col = Color.WHITE
-		cv.draw_rect(Rect2(px, Vector2(4.0, 4.0)), col)
+		cv.draw_rect(Rect2(px, Vector2(3.0, 3.0)), col)
 		if b == v.biome:
-			cv.draw_rect(Rect2(px + Vector2(1.0, -2.0), Vector2(2.0, 1.0)), Color("#FFD84A"))
+			cv.draw_rect(Rect2(px + Vector2(0.0, -2.0), Vector2(3.0, 1.0)), Color("#FFD84A"))
 
 
 ## Цифры отсчёта 3×5 пикселей по центру at.

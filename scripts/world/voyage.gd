@@ -39,7 +39,7 @@ const TICK: float = 0.25
 ## только страховка; новому игроку состояние уходит сразу (peer_joined).
 const STATE_EVERY: float = 10.0
 ## --- Этап 2: крепость, заправка и последняя ночь.
-## Заправка бака, с: всё это время Глюк шлёт отряд на котолёт.
+## Заправка бака, с: всё это время к котолёту бегут тени и ниндзя.
 const FUEL_TIME: float = 90.0
 ## Радужное ядро заряжает бак, если стоит не дальше стольких клеток от котолёта.
 const CORE_NEAR: int = 16
@@ -1594,7 +1594,7 @@ func _say_link_landing(title: String) -> void:
 # ------------------------------------------------------------------ ЗАПРАВКА И КРЕПОСТЬ
 
 ## Бак (хост): ядро рядом и дуг хватает — заправка; она начинается «последней ночью»:
-## наступает ночь, Глюк шлёт отряд на котолёт (меньше — чем крепче крепость). Тени у
+## наступает ночь, к котолёту бегут тени и ниндзя (меньше — чем крепче крепость). Тени у
 ## котолёта точат щит; на нуле заправка стоит, пока щит не отрастёт.
 func _tick_fuel(delta: float) -> void:
 	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3 or biome == Biomes.SNOW): return
@@ -1643,7 +1643,8 @@ func _tick_fuel(delta: float) -> void:
 		Sfx.play("power", -4.0, 1.2)
 
 
-## Последняя ночь: ночь наступает сразу, отряд Глюка идёт на котолёт.
+## Последняя ночь: ночь наступает сразу, и тени бегут к котолёту — не хотят, чтобы котик улетал.
+## Командира у них нет: злых в истории не бывает (ADR-039).
 func _start_fueling() -> void:
 	fueling = true
 	fuel_paused = false
@@ -1665,7 +1666,7 @@ func _start_fueling() -> void:
 		_raid_waves = raid_waves(int(lv[2]) + extra, int(lv[3]) + extra, fuel)
 		_tick_raid()
 		# TRANSLATORS: секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
-		_team_say(Tr.pack("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!",
+		_team_say(Tr.pack("Последняя ночь! Котолёт заправляется %d с, и тени бегут к нему: «Не улетай!» Крепость «%s» держит их!",
 				[int(FUEL_TIME), Tr.word(String(lv[1]))]), Color(1.0, 0.75, 0.4))
 	Sfx.play("alarm", -6.0)
 
@@ -1691,7 +1692,7 @@ static func raid_waves(ninjas: int, phantoms: int, from: float) -> Array:
 	return out
 
 
-## Бак дошёл до доли — пришла следующая волна. Рассвело — Глюк отозвал остальных.
+## Бак дошёл до доли — пришла следующая волна. Рассвело — остальные разошлись.
 func _tick_raid() -> void:
 	if not Game.is_night():
 		_raid_waves.clear()
@@ -1702,8 +1703,8 @@ func _tick_raid() -> void:
 		if first:
 			continue
 		# i18n: таблица — строку переводит получатель (_team_say)
-		_team_say("Последний отряд Глюка! Продержись до полного бака!" if _raid_waves.is_empty() else
-				"Глюк шлёт новый отряд — встречай у котолёта!", Color(1.0, 0.75, 0.4))
+		_team_say("Последняя волна! Продержись до полного бака!" if _raid_waves.is_empty() else
+				"Тени снова бегут к котолёту — встречай!", Color(1.0, 0.75, 0.4))
 		Sfx.play("alarm", -8.0)
 
 
@@ -1943,6 +1944,7 @@ func _keep_global() -> Dictionary:
 		"fish_run": Game.fish_run, "handmade": Game.handmade,
 		"blueprints": Game.blueprints.duplicate(), "objective_stage": Game.objective_stage,
 		"signal_sent": Game.signal_sent, "signal_sends": Game.signal_sends,
+		"star_echo": Game.star_song.save_state(),
 		"stats_mined": Game.stats_mined, "stats_ore": Game.stats_ore,
 		"nights_survived": Game.nights_survived, "stats_crafted": Game.stats_crafted,
 		"stats_kills": Game.stats_kills, "stats_deaths": Game.stats_deaths,
@@ -1967,6 +1969,9 @@ func _restore_global(k: Dictionary) -> void:
 	Game.objective_stage = int(k["objective_stage"])
 	Game.signal_sent = bool(k["signal_sent"])
 	Game.signal_sends = int(k["signal_sends"])
+	Game.star_song.load_state(k.get("star_echo"), Game.light_blooms > 0)
+	if is_instance_valid(Game.star_echo):
+		Game.star_echo.reset()
 	Game.stats_mined = int(k["stats_mined"])
 	Game.stats_ore = int(k["stats_ore"])
 	Game.nights_survived = int(k["nights_survived"])
