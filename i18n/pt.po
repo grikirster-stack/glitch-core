@@ -934,6 +934,11 @@ msgstr "%s Algo farfalha à direita."
 msgid "%s держит лиану — рубить нельзя."
 msgstr "%s segura um cipó — não dá para cortar."
 
+#. какая дуга ядра зажглась (с прописной: «Красная») и сколько уже горит
+#: scripts/autoload/game.gd
+msgid "%s дуга зажглась (%d/%d)"
+msgstr "Arco %s aceso (%d/%d)"
+
 #: scripts/autoload/game.gd
 msgid "%s не трогают: возьми яйца [E] — пыхтуны снесут новые."
 msgstr "%s: não corte — pegue os ovos [E], os bufadores vão botar mais."
@@ -1038,10 +1043,6 @@ msgstr "Dia %d. As sombras ficaram mais espertas."
 #: scripts/autoload/game.gd
 msgid "Дуг %d из %d. Дальше %s: %s.%s"
 msgstr "Arcos: %d de %d. Próximo — %s: %s.%s"
-
-#: scripts/autoload/game.gd
-msgid "Дуга «%s» зажглась (%d/%d)"
-msgstr "O arco %s acendeu (%d/%d)"
 
 #: scripts/autoload/game.gd
 msgid "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."

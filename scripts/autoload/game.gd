@@ -1379,9 +1379,9 @@ func _signal_finish() -> void:
 	var again: bool = signal_sent
 	signal_sent = true
 	if again:
-		notify("ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам.", Color(0.4, 1.0, 0.7))
+		NetCoop.team_notify("ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам.", Color(0.4, 1.0, 0.7))
 	else:
-		notify("СИГНАЛ УШЁЛ. База остаётся.", Color(0.4, 1.0, 0.7))
+		NetCoop.team_notify("СИГНАЛ УШЁЛ. База остаётся.", Color(0.4, 1.0, 0.7))
 	_publish_signal()
 	if in_mission():
 		set_state(State.WON)
@@ -1479,7 +1479,7 @@ func _tick_relay(dt: float) -> void:
 	relay_timer -= dt
 	for r in RELAY_REMINDERS:
 		if before > float(r) and relay_timer <= float(r) and relay_timer > 0.0:
-			notify(Tr.pack("Сигнал: осталось %d с.", [int(r)]), Color(0.6, 0.95, 1.0))
+			NetCoop.team_notify(Tr.pack("Сигнал: осталось %d с.", [int(r)]), Color(0.6, 0.95, 1.0))
 	if relay_timer <= 0.0:
 		_signal_finish()
 
@@ -1509,7 +1509,7 @@ func cat_hatch_at(at: Vector2 = Vector2.INF):
 	World.add_world_node(cat)
 	cat.global_position = pos
 	cat_state = CatState.OUT
-	notify("Радужный кот вышел из ядра.", Color(0.85, 0.7, 1.0))
+	NetCoop.team_notify("Радужный кот вышел из ядра.", Color(0.85, 0.7, 1.0))
 	return cat
 
 
@@ -1519,7 +1519,7 @@ func cat_returned() -> void:
 		return
 	cat_state = CatState.RECHARGE
 	cat_charge = 0.0
-	notify(Tr.pack("Кот в ядре. Ему нужен луч — %d с.", [int(Balance.CAT_RECHARGE)]), Color(0.7, 0.85, 1.0))
+	NetCoop.team_notify(Tr.pack("Кот в ядре. Ему нужен луч — %d с.", [int(Balance.CAT_RECHARGE)]), Color(0.7, 0.85, 1.0))
 
 
 ## Маска луча, упёршегося в ядро. В клетке приёмника color_at пуст: луч обрывается перед ней.
@@ -1544,7 +1544,7 @@ func cat_beam(mask: int, dt: float) -> void:
 	cat_charge = minf(Balance.CAT_RECHARGE, cat_charge + dt)
 	if cat_charge >= Balance.CAT_RECHARGE:
 		cat_state = CatState.IN_CORE
-		notify("Кот заряжен. Ждёт ночь.", Color(0.85, 0.7, 1.0))
+		NetCoop.team_notify("Кот заряжен. Ждёт ночь.", Color(0.85, 0.7, 1.0))
 
 
 func cat_charged() -> bool:
@@ -2696,7 +2696,7 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 		World.add_world_node(b)
 		b.global_position = pos
 		out.append(b)
-	notify(tr("Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!"), Color(0.85, 0.78, 1.0))
+	NetCoop.team_notify("Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!", Color(0.85, 0.78, 1.0))
 	return out
 
 
@@ -3452,7 +3452,7 @@ func _try_finish_parts(hero = null) -> bool:
 	relay_active = true
 	relay_timer = RELAY_TIME
 	_core_cat_hatched = false
-	notify(Tr.pack("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд.", [int(RELAY_TIME)]), RELAY_COLOR)
+	NetCoop.team_notify(Tr.pack("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд.", [int(RELAY_TIME)]), RELAY_COLOR)
 	Sfx.play("power", -2.0)
 	update_objective()
 	return true
@@ -3508,7 +3508,7 @@ func core_launch() -> bool:
 	relay_active = true
 	relay_timer = RELAY_TIME
 	_core_cat_hatched = false
-	notify(Tr.pack("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд.", [int(RELAY_TIME)]), RELAY_COLOR)
+	NetCoop.team_notify(Tr.pack("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд.", [int(RELAY_TIME)]), RELAY_COLOR)
 	Sfx.play("power", -2.0)
 	UI.flash_ring(_core_pos(), Color.WHITE)
 	_net_core_changed()
@@ -3564,8 +3564,9 @@ func core_feed(color: int) -> void:
 		return
 	core_arcs |= bit
 	var n: int = core_arc_count()
-	notify(Tr.pack("Дуга «%s» зажглась (%d/%d)", [Tr.word(core_color_name(color)), n, arc_need_count()]),
-			Beams.COLOR[color])
+	# TRANSLATORS: какая дуга ядра зажглась (с прописной: «Красная») и сколько уже горит
+	NetCoop.team_notify(Tr.pack("%s дуга зажглась (%d/%d)", [Tr.word(ARC_TITLE[CORE_ARC_COLOR.find(color)]), n,
+			arc_need_count()]), Beams.COLOR[color])
 	UI.flash_ring(_core_pos(), Beams.COLOR[color])
 	_net_core_changed()
 	update_objective()
@@ -4047,6 +4048,11 @@ func _net_client_process(delta: float) -> void:
 	time_of_day = fposmod(time_of_day + clock_step(time_of_day, delta), 1.0)
 	if relay_active and _relay_hold_ok():   # MP-I (#94): без присмотра отсчёт стоит и здесь
 		relay_timer = maxf(0.0, relay_timer - delta * relay_speed)
+	# Советы своему герою каждый процесс считает сам: дорога к котикам и схема для двора. Раньше гость их не
+	# видел, а на выделенном сервере их не видел никто.
+	if net_world != null and net_world.is_joined:
+		_tick_village_hint()
+		SchemeAdvice.tick(delta)
 
 
 ## Хост: глобальное состояние для NetCodec.encode_global (hash кладёт NetWorld).
@@ -4103,6 +4109,9 @@ func net_apply_global(d: Dictionary) -> void:
 	if int(d["tasks_done"]) != tasks_done:
 		tasks_done = int(d["tasks_done"])
 		task_completed.emit(tasks_total, tasks_done)
+	if bool(d["relay_active"]) and not relay_active:   # ядро запустили: звук и кольцо, как у хозяина игры
+		Sfx.play("power", -2.0)
+		UI.flash_ring(_core_pos(), Color.WHITE)
 	relay_active = bool(d["relay_active"])
 	relay_timer = float(d["relay_timer"])
 	if d.has("core_arcs"):
@@ -4200,10 +4209,14 @@ func net_core_to(peer: int) -> void:
 	Net.send(NetCodec.Msg.COOP, NetCodec.encode_coop_core(core_arcs, core_cell), peer)
 
 
-## Клиент: дуги и клетка активного ядра с хоста.
+## Клиент: дуги и клетка активного ядра с хоста. Новая дуга вспыхивает кольцом, как у хозяина игры.
 func net_apply_core(arcs: int, cell: Vector2i) -> void:
+	var fresh: int = arcs & CORE_ARCS_FULL & ~core_arcs
 	core_arcs = arcs & CORE_ARCS_FULL
 	core_cell = cell
+	for i in CORE_ARC_COLOR.size():
+		if (fresh & (1 << i)) != 0:
+			UI.flash_ring(_core_pos(), Beams.COLOR[CORE_ARC_COLOR[i]])
 
 
 # --- Требование релея от N (#139; ADR-002 § 4.7 «Релей вчетвером»).
