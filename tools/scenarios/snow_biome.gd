@@ -88,10 +88,14 @@ func _slide() -> void:
 
 ## Карточка семечка обещает яблоню, а в Снегу своё дерево — ёлочка: строка о посадке так и говорит.
 func _apple_seed() -> void:
-	var lane: Vector2i = _snow_lane()
-	var spot: Vector2i = lane + Vector2i(3, -1)
-	clear_plants(World.cell_to_world(spot))
-	player.global_position = World.cell_to_world(lane + Vector2i(1, -1))
+	# Ровное место, где сажать можно: у фонтана Мурграда, например, нельзя (сид 4242).
+	var spot: Vector2i = Vector2i(-1, -1)
+	for x in range(20, World.W - 40):
+		var at: Vector2i = Vector2i(x, World.surface[x] - 1)
+		if World.surface[x - 2] == World.surface[x] and World.seed_denial("apple", at) == "":
+			spot = at
+			break
+	player.global_position = World.cell_to_world(spot - Vector2i(2, 0))
 	player.vel = Vector2.ZERO
 	player.inv.selected = empty_slot()
 	player.inv.slots[player.inv.selected] = ItemStack.new(IDs.I.SEED_APPLE, 1)

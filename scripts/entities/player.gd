@@ -11386,7 +11386,9 @@ const SOWN_NATIVE: Dictionary = {
 func _seed_note(kind: String) -> String:
 	var grows: String = World.native_kind(kind)
 	if grows != kind:
-		return Tr.s(String(SOWN_NATIVE[grows]))
+		var local: String = Tr.s(String(SOWN_NATIVE[grows]))
+		return local if dna == Dna.NONE else Tr.f("{planted} Росток взял твою ДНК — {colors}.",
+				{"planted": local, "colors": Dna.words(dna)})
 	var sown: Dictionary = Plant.info(kind)
 	if sown.has("planted"):
 		return String(sown["planted"])

@@ -30,13 +30,13 @@ const LOOPBACK: String = "127.0.0.1"
 const CLIENT_GRACE_MS: int = 5000
 ## Сценарии не для чужого мира: с --scenario-world и --scenario-biome они идут в обычном. Одни
 ## поднимают свой край или файл мира сами, другие строят котолёт у лагеря (в наших мирах он стоит в
-## порту), третьи держатся за Мурград: коровка с молоком, мышиное зелье, мир дня, пустой двор без чужих
-## пультов.
+## порту), третьи держатся за Мурград: коровка с молоком, колоски, мышиное зелье, мир дня, пустой двор без
+## чужих пультов.
 const HOME_ONLY: Array = [
 	"mp_bones", "mp_cargo_buy", "mp_cauldron", "mp_city_board", "mp_city_shop", "mp_clockwork", "mp_daily_task",
 	"mp_forest", "mp_house_neighbors", "mp_keeper", "mp_keeper_plaques", "mp_links", "mp_lizard",
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
-	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_universe", "mp_volcano", "mp_world_pack",
+	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
 	"mp_yard_neighbour", "mp_yard_play"]
 ## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
 const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]

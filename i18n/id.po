@@ -10648,6 +10648,10 @@ msgid "+%d здоровья"
 msgstr "+%d kesehatan"
 
 #: scripts/entities/player.gd
+msgid "{planted} Росток взял твою ДНК — {colors}."
+msgstr "{planted} Tunas mengambil DNA-mu — {colors}."
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "“%s” dari ransel sudah di tangan. Ketuk hantunya lagi"
 

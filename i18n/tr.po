@@ -10656,6 +10656,10 @@ msgid "+%d здоровья"
 msgstr "+%d sağlık"
 
 #: scripts/entities/player.gd
+msgid "{planted} Росток взял твою ДНК — {colors}."
+msgstr "{planted} Filiz DNA'nı aldı — {colors}."
+
+#: scripts/entities/player.gd
 msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
 msgstr "Çantadan “%s” patinde. Hayalete bir daha dokun"
 

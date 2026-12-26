@@ -207,7 +207,7 @@ func run_client(i: int) -> void:
 				player.global_position.distance_to(own.reach_point()) if own != null else -1.0])
 		if _off():
 			ok("c0: рисунки в игре выключены — дерево обычное, в ателье не зовут", await wait_until(func() -> bool:
-				return note_has("Росток вырастет в дерево"), WAIT) and not note_has("ДНК") and not note_has("ателье")
+				return note_has("Посажено!"), WAIT) and not note_has("ДНК") and not note_has("ателье")
 					and _sprout(x0) != null and _sprout(x0).dna == Dna.NONE)
 		else:
 			ok("c0: сказано, что росток взял его ДНК, и какие у неё цвета", await wait_until(func() -> bool:
