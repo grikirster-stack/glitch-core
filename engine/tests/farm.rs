@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     beams::{BLUE, GREEN, RED, WHITE},
     body::center,
-    catalog::{Item, Machine, Tile},
+    catalog::{balance::LIGHT_BUD_SEEN_CELLS, Item, Machine, Tile},
     inventory::Stack,
     legacy_save::LegacySave,
     math::Vec2,
@@ -199,6 +199,26 @@ fn a_bud_opens_in_the_colour_of_its_light() {
     assert_eq!(bloom(&rainbow, bud), RAINBOW);
 }
 
+/// Раскрытый цветок раз в полсекунды смотрит, не подошёл ли хозяин.
+#[test]
+fn an_open_flower_waits_for_its_owner() {
+    let mut world = world(Biome::Meadow);
+    world.set_tile(at(3, 1).x, at(3, 1).y, Tile::GRASS.0);
+    let bud = build(&mut world, Machine::LightBud, at(3, 0), 0);
+    if let Work::Bud(bud) = &mut world.buildings[bud].work {
+        (bud.grow, bud.bloom) = (1.0, RED);
+    }
+    let seen = |world: &mut GameWorld, away: i32, seconds: f64| {
+        let spot = at(3 + away, 0);
+        world.hero.position = center((spot.x, spot.y));
+        live(world, seconds);
+        world.save().list("machines")[bud].flag("seen", false)
+    };
+    assert!(!seen(&mut world, LIGHT_BUD_SEEN_CELLS + 1, 0.6), "далеко");
+    assert!(!seen(&mut world, LIGHT_BUD_SEEN_CELLS, 0.2), "ещё не смотрел");
+    assert!(seen(&mut world, LIGHT_BUD_SEEN_CELLS, 0.4));
+}
+
 fn bloom(world: &GameWorld, bud: usize) -> u8 {
     match &world.buildings[bud].work {
         Work::Bud(Bud { bloom, .. }) => *bloom,
@@ -256,6 +276,12 @@ fn a_dispenser_and_a_lamp_give_their_flowers_back() {
     build(&mut world, Machine::FlowerLamp, at(4, 0), 0);
     let reply = press_e(&mut world, at(0, 0), Item::FLOWER, 1);
     assert_eq!(reply, Some(Reply::Tied(true)));
+    let i = world.building_at(at(0, 0)).unwrap();
+    let flash = match &world.buildings[i].work {
+        Work::Dispenser(dispenser) => dispenser.flash,
+        _ => panic!("это раздатчик"),
+    };
+    assert_eq!(flash, 1.0, "вспышка у носика");
     let reply = press_e(&mut world, at(4, 0), petal(RED), 1);
     assert_eq!(reply, Some(Reply::Switched(at(4, 0))));
     let reply = press_e(&mut world, at(4, 0), petal(WHITE), 1);
