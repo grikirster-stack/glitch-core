@@ -19,6 +19,7 @@ use mur_glitch_core::{
     firework::Fireworks,
     fog::Fog,
     hero::{self, Keys},
+    houses::Facade,
     math::Vec2,
     paws::{self, Hands, REACH},
     sky::Sky,
@@ -30,7 +31,7 @@ use mur_glitch_core::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use light::Light;
+use light::{Light, Material};
 pub(crate) use paint::Gallery;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -90,8 +91,10 @@ pub(crate) struct Scene {
     /// День, до которого мир уже записан.
     day: i64,
     sketch: Canvas,
-    /// На каких командах рисунка сменился материал. Первые светятся ночью сами, как тайлы.
-    seams: Vec<usize>,
+    /// До какой команды рисунка какой материал: одни темнеют ночью, другие светятся сами.
+    seams: Vec<(usize, Material)>,
+    /// Дома деревни и города и их левые нижние углы.
+    houses: Vec<(Vec2, Facade)>,
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -116,6 +119,7 @@ impl Scene {
             view.pave(city.span);
         }
         let sky = Sky::new(land.biome, FRAME, &world.clock);
+        let houses = gallery.facades(land);
         let mut scene = Self {
             gallery,
             touched: false,
@@ -137,6 +141,7 @@ impl Scene {
             asked: 0,
             sketch: Canvas::default(),
             seams: Vec::new(),
+            houses,
             crosses: Canvas::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),

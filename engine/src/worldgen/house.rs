@@ -1,8 +1,10 @@
 //! Чертёж домика из VillageHouse.generate: блоки, крыша, окна, дверь, труба и садик.
 //! Размеры в пикселях считаем от левого нижнего угла корпуса, вверх — минус.
-//! Краски, вещи у стены и лестница на крышу пока остаются в Godot.
+//! Краски, вещи у стены и лестницу на крышу добавляет [`crate::houses`].
 
 use super::plants::PlantKind;
+use crate::canvas::Rect;
+use crate::houses::roofs;
 use crate::rng::Rng;
 use crate::terrain::Biome;
 use alloc::{vec, vec::Vec};
@@ -54,12 +56,19 @@ pub struct Block {
 }
 
 impl Block {
-    fn width(&self) -> f64 {
+    pub(crate) fn width(&self) -> f64 {
         f64::from(self.cols.1 - self.cols.0) * C
     }
 
-    fn left(&self) -> f64 {
+    pub(crate) fn left(&self) -> f64 {
         f64::from(self.cols.0) * C
+    }
+
+    /// Стена без фронтона.
+    pub(crate) fn area(&self) -> Rect {
+        let side = |cells: i32| (cells * 16) as f32;
+        let (w, h) = (self.cols.1 - self.cols.0, self.rows.1 - self.rows.0);
+        Rect::new(side(self.cols.0), side(-self.rows.1), side(w), side(h))
     }
 
     fn eave(&self) -> f64 {
@@ -67,7 +76,7 @@ impl Block {
     }
 
     /// Верх стены с фронтоном над x.
-    fn roof_line(&self, x: f64) -> f64 {
+    pub(crate) fn roof_line(&self, x: f64) -> f64 {
         let f = ((x - self.left()) / self.width().max(1.0)).clamp(0.0, 1.0);
         let share = match self.roof {
             Roof::Gable | Roof::Steep => 1.0 - (f - 0.5).abs() * 2.0,
@@ -166,7 +175,7 @@ impl House {
         };
         let mut rng = Rng::new(seed);
         // Краски выбираются первыми. Сами цвета здесь не нужны, но числа тратим.
-        rng.int(0, roof_colors(kind, biome) - 1);
+        rng.int(0, roofs(style, biome).len() as i32 - 1);
         if kind != Kind::Hero {
             rng.randf();
         }
@@ -181,10 +190,62 @@ impl House {
         house
     }
 
+    /// Городской дом стоит стена к стене с соседями.
+    pub(crate) fn is_town(&self) -> bool {
+        matches!(self.kind, Kind::Town | Kind::Hall)
+    }
+
+    /// Дом жителя на лугу, в снегу, в горах и в лесу — сруб.
+    pub(crate) fn is_cabin(&self, biome: Biome) -> bool {
+        use Kind::*;
+        matches!(self.kind, Elder | Smith | Hero | Garden | Stars)
+            && matches!(
+                biome,
+                Biome::Meadow | Biome::Snow | Biome::Mountains | Biome::Forest
+            )
+    }
+
+    pub(crate) fn width(&self) -> f64 {
+        f64::from(self.cols) * C
+    }
+
+    pub(crate) fn door_height(&self) -> f64 {
+        if self.kind == Kind::Smith {
+            44.0
+        } else {
+            46.0
+        }
+    }
+
+    /// Пристройка сбоку.
+    pub(crate) fn wing(&self) -> Option<&Block> {
+        self.blocks.iter().find(|block| block.wing)
+    }
+
+    /// Первый этаж основного корпуса.
+    pub(crate) fn ground(&self) -> &Block {
+        let mut main = self.blocks.iter().filter(|block| !block.wing);
+        main.find(|block| block.rows.0 == 0)
+            .unwrap_or(&self.blocks[0])
+    }
+
+    /// Верхний этаж основного корпуса, в доме без него — первый.
+    pub(crate) fn top(&self) -> &Block {
+        let main = self.blocks.iter().filter(|block| !block.wing);
+        main.reduce(|top, block| {
+            if block.rows.0 > top.rows.0 {
+                block
+            } else {
+                top
+            }
+        })
+        .unwrap_or(&self.blocks[0])
+    }
+
     /// Столбцы, которые занимает дом: свес крыши, садик, куст и место хозяина справа.
     pub fn footprint(&self) -> (i32, i32) {
-        if matches!(self.kind, Kind::Town | Kind::Hall) {
-            return (0, self.cols); // городские дома стоят стена к стене
+        if self.is_town() {
+            return (0, self.cols);
         }
         let (mut left, mut right) = (-1, self.cols + 2);
         if self.big_bush < 0 {
@@ -225,11 +286,7 @@ impl House {
         use Kind::*;
         let kind = self.kind;
         // Сруб — двускатный, без плоских крыш с зубцами.
-        let cabin = matches!(kind, Elder | Smith | Hero | Garden | Stars)
-            && matches!(
-                biome,
-                Biome::Meadow | Biome::Snow | Biome::Mountains | Biome::Forest
-            );
+        let cabin = self.is_cabin(biome);
         let mut room = (budget - 3).max(6);
         let chance = match kind {
             Garden => 1.0,
@@ -639,18 +696,6 @@ impl House {
     fn gable_window(&mut self, top: &Block) {
         let middle = (f64::from(top.cols.0) + f64::from(top.cols.1)) * 0.5 * C;
         self.window(middle, top.eave() - top.rise * 0.42, true, 6.0);
-    }
-}
-
-/// Сколько цветов крыши в VillageHouse.STYLES, BIOME_LOOK и MUSH_ROOFS.
-fn roof_colors(kind: Kind, biome: Biome) -> i32 {
-    match (biome, kind) {
-        (Biome::Mushroom, _) => 3,
-        (_, Kind::Hero) => 1,
-        (Biome::Mountains | Biome::Hell | Biome::Bones, _) => 3,
-        (_, Kind::Scout | Kind::Bakery) => 1,
-        (_, Kind::Alien | Kind::Stars) => 2,
-        _ => 3,
     }
 }
 

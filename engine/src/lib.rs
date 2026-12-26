@@ -50,6 +50,7 @@ pub mod firework;
 pub mod flora;
 pub mod fog;
 pub mod glow;
+pub mod houses;
 pub mod machines;
 pub mod pixels;
 pub mod shadow;
