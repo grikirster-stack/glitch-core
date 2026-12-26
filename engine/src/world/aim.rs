@@ -73,7 +73,9 @@ impl GameWorld {
         }
         let (space, built) = (self.aim_space(), |x, y| self.is_built(x, y));
         let hit = first_hit(&space, &self.hero, tap, built);
-        let hit = hit.filter(|&(x, y)| breaks(&space, (x, y)) && !self.land.is_protected(x, y));
+        let hit = hit.filter(|&(x, y)| {
+            breaks(&space, (x, y)) && (self.is_workshop() || !self.land.is_protected(x, y))
+        });
         if let Some((x, y)) = hit {
             return Some(Aim::at(Cell { x, y }));
         }

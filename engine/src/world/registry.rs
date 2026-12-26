@@ -89,7 +89,7 @@ impl GameWorld {
         let held = self.bag.selected_stack().item;
         if let Place::Machine(kind) = self.catalog.item(held).place {
             self.build(kind, cell)?;
-            self.bag.spend_held();
+            self.spend_placed();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);
             match kind {
                 Kind::Pylon => self.raise_pylon(cell),

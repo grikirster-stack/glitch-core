@@ -776,6 +776,14 @@ impl GameWorld {
         None
     }
 
+    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`).
+    /// Еда, ремонт и заправка тратят свой запас даже в мастерской.
+    fn spend_placed(&mut self) {
+        if !self.is_workshop() {
+            self.bag.spend_held();
+        }
+    }
+
     /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.
     fn with_land<T>(
         &mut self,
@@ -783,6 +791,7 @@ impl GameWorld {
     ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let mut land = Land {
+            workshop: self.is_workshop(),
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.backs,
