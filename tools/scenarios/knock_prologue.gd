@@ -104,7 +104,7 @@ func _card() -> Dictionary:
 
 func _texts() -> void:
 	var all: Array = [Knock.FIRST, Knock.AGAIN, Knock.REPLIED, Knock.PUSHOK_CALL, Knock.PUSHOK_REPLY,
-			Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.ALL_TOLD]
+			Knock.PUSHOK_DAY, Knock.WAITS, Knock.TAKEN, Knock.SHARED, Knock.ALL_TOLD]
 	all.append_array(Knock.THEORIES)
 	var long: Array = []
 	var told: Array = []

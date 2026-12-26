@@ -37,6 +37,7 @@ mod ski;
 mod star;
 mod threat;
 mod touch;
+mod voyage;
 pub mod work;
 
 pub use aim::{Aim, Goal};
@@ -71,6 +72,7 @@ pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
+pub use voyage::{Answer, Line, Rocket, Siege, Voyage, VoyageEvent, Watch};
 pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
@@ -250,6 +252,8 @@ pub struct GameWorld {
     pub said: Vec<String>,
     /// Радужное ядро, его сигнал и кот.
     pub rainbow: Rainbow,
+    /// Склад, груз и котолёт.
+    pub voyage: Voyage,
     /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
     pub home: i64,
     /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
@@ -434,6 +438,7 @@ impl GameWorld {
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
+        world.voyage = Voyage::read(rest.get("voyage"), biome);
         world.secret = Secret::read(&game);
         world.favors = Favor::read(game.list("village"));
         world.lock_quest = game.int("lock_quest", 0).clamp(0, 2);
@@ -544,6 +549,7 @@ impl GameWorld {
             lift: None,
             records: Records::default(),
             bests: Vec::new(),
+            voyage: Voyage::new(land.biome),
             land,
             cells,
             buildings,
@@ -625,6 +631,7 @@ impl GameWorld {
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
+        self.voyage.events.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
@@ -655,8 +662,15 @@ impl GameWorld {
 
     /// Всё, что котик делает лапами: бьёт, рубит, копает, строит, нажимает E и X.
     fn use_paws(&mut self, input: Input) {
+        // Пока открыто окно, Player._handle_input скрывает прицел и пропускает
+        // _pointer_actions. Время креста не идёт, события прошлого шага не повторяем.
+        if input.busy {
+            self.paws.aim = None;
+            self.paws.events.clear();
+            return;
+        }
         if self.slash(input) {
-            self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at));
+            self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at, STEP));
         } else if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {
                 paws.step(land, hero, bag, traits, input.hands, STEP);
@@ -777,11 +791,12 @@ impl GameWorld {
         self.said.clear();
         self.omens.clear();
         self.rainbow.events.clear();
+        self.voyage.events.clear();
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, ночь,
-    /// жители, растения, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, склад,
+    /// ночь, жители, растения, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -804,11 +819,13 @@ impl GameWorld {
         self.wake_cat();
         self.call_ninjas();
         self.hold_signal();
+        self.tend_voyage();
         self.watch_night();
         self.move_folk();
         self.tend_plants();
         self.regrow_ores();
         self.work();
+        self.drop_rocket();
         self.fade_trail();
         self.light_column();
         self.hear_omens();

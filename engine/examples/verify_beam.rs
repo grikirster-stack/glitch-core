@@ -5,7 +5,7 @@ use mur_glitch_core::{
     canvas::{Canvas, Draw},
     catalog::Tile,
     godot::Variant,
-    machines::{lantern, rays},
+    machines::{lantern, marks, rays},
     terrain::{HEIGHT, WIDTH},
 };
 use std::fmt::Debug;
@@ -27,14 +27,16 @@ fn main() {
         .map(|&v| v != 0)
         .collect();
     check_lanterns(list(&data, "lanterns"));
-    let (mut steps, mut segments, mut lit, mut failures) = (0, 0, 0, 0);
+    check_glyphs(data.get("glyphs").unwrap().as_bytes().unwrap());
+    let (mut steps, mut segments, mut lit, mut beads, mut failures) = (0, 0, 0, 0, 0);
     let fields = list(&data, "fields");
     for (number, field) in fields.iter().enumerate() {
         match check(field, &solid) {
-            Ok((beams, checked)) => {
+            Ok((checked, spans, lights, marks)) => {
                 steps += checked;
-                segments += beams.0;
-                lit += beams.1;
+                segments += spans;
+                lit += lights;
+                beads += marks;
             }
             Err(message) => {
                 failures += 1;
@@ -49,10 +51,24 @@ fn main() {
         fields.len()
     );
     assert!(steps > 0 && segments > 0, "Сверять нечего");
+    assert!(beads > 0, "На лучах нет бусин");
     println!(
-        "Лучи Godot и Rust совпали. Полей {}, шагов {steps}, отрезков {segments}, освещённых клеток {lit}",
+        "Лучи Godot и Rust совпали. Полей {}, шагов {steps}, отрезков {segments}, освещённых клеток {lit}, бусин {beads}",
         fields.len()
     );
+}
+
+fn check_glyphs(godot: &[u8]) {
+    assert_eq!(godot.len(), 7 * 8 * 8);
+    for (mask, pixels) in (1..=7).zip(godot.as_chunks::<64>().0) {
+        let blocks = marks::glyph(mask);
+        for (i, &pixel) in pixels.iter().enumerate() {
+            let (x, y) = (i % 8, i / 8);
+            let ink =
+                (1..=6).contains(&x) && (1..=6).contains(&y) && blocks[(y - 1) / 2][(x - 1) / 2];
+            assert_eq!(pixel, u8::from(ink), "Знак {mask}, пиксель ({x}, {y})");
+        }
+    }
 }
 
 /// Рисунок фонарика — тёмный и всех цветов, в клетке (3, 2).
@@ -70,7 +86,7 @@ fn check_lanterns(godot: &[Variant]) {
     }
 }
 
-fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), String> {
+fn check(field: &Variant, solid: &[bool]) -> Result<(usize, usize, usize, usize), String> {
     let mut tiles = vec![0; WIDTH * HEIGHT];
     for rock in ints(field, "rock").chunks(2) {
         tiles[rock[0] as usize] = rock[1] as u8;
@@ -79,7 +95,7 @@ fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), Str
     for record in list(field, "placed") {
         place(&mut beams, record);
     }
-    let (mut segments, mut lit) = (0, 0);
+    let (mut segments, mut lit, mut beads) = (0, 0, 0);
     let steps = list(field, "steps");
     for (number, step) in steps.iter().enumerate() {
         let action = list(step, "action");
@@ -95,14 +111,14 @@ fn check(field: &Variant, solid: &[bool]) -> Result<((usize, usize), usize), Str
                 beams.mark_dirty();
             }
         }
-        compare(&beams, &tiles, step)
+        beads += compare(&beams, &tiles, step)
             .and_then(|()| compare_lines(&beams, &tiles, solid, step))
             .map_err(|message| format!("шаг {number} {action:?}\n{message}"))?;
         segments += beams.segments().len();
         lit += beams.light().len();
         beams.advance(FRAME);
     }
-    Ok(((segments, lit), steps.len()))
+    Ok((steps.len(), segments, lit, beads))
 }
 
 fn place(beams: &mut Beams, record: &Variant) {
@@ -261,13 +277,13 @@ fn compare(beams: &Beams, tiles: &[u8], step: &Variant) -> Result<(), String> {
 }
 
 /// Лучи на экране: где начало и конец каждой линии, где крест обрыва и куда он смотрит,
-/// на месте ли фонарики гирлянд.
+/// на месте ли фонарики гирлянд и бусины со знаками цветов.
 fn compare_lines(
     beams: &Beams,
     tiles: &[u8],
     solid: &[bool],
     step: &Variant,
-) -> Result<(), String> {
+) -> Result<usize, String> {
     let is_solid = |[x, y]: Cell| {
         // За краем мира коренная порода, над миром воздух.
         let inside = (0..WIDTH as i32).contains(&x) && y < HEIGHT as i32;
@@ -327,10 +343,18 @@ fn compare_lines(
             cross[2] = 1.;
         }
     }
-    if godot == rust {
-        return Ok(());
+    if godot != rust {
+        return Err(format!("  линии\n  Godot {godot:?}\n  Rust  {rust:?}"));
     }
-    Err(format!("  линии\n  Godot {godot:?}\n  Rust  {rust:?}"))
+    let godot = ints(step, "beads");
+    let rust: Vec<_> = marks::beads(beams)
+        .into_iter()
+        .flat_map(|([x, y], mask)| [x, y, i32::from(mask)])
+        .collect();
+    if godot != rust {
+        return Err(format!("  бусины\n  Godot {godot:?}\n  Rust  {rust:?}"));
+    }
+    Ok(rust.len() / 3)
 }
 
 fn stored(placed: &Placed) -> Option<f64> {

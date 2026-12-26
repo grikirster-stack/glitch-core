@@ -17,6 +17,7 @@ use audio::{Speaker, Voice};
 use meter::Meter;
 use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
+use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
 use mur_glitch_core::godot::ConfigFile;
 use mur_glitch_core::profile::Profile;
@@ -119,6 +120,8 @@ pub struct App {
     book: Book,
     /// Сколько рыбок в кошельке, который лежит на диске.
     fish: Option<i64>,
+    /// Открытия цветов, которые ещё не удалось записать.
+    pending_colors: Option<u8>,
     /// Мир, открытый с карты атласа.
     scene: Option<Box<Scene>>,
     /// Файл, в который он пишется.
@@ -171,6 +174,7 @@ impl App {
             voice: Voice::default(),
             book: Book::default(),
             fish: None,
+            pending_colors: None,
             scene: None,
             file: PathBuf::new(),
             leaving: false,
@@ -281,6 +285,7 @@ impl App {
     /// записью закрывается, как в игре: стопка из лапы возвращается в рюкзак. А погибший котик
     /// просыпается сразу: в игре такой мир не записался бы вовсе.
     fn store(&mut self) -> io::Result<()> {
+        self.keep_colors();
         match &mut self.scene {
             Some(scene) if scene.touched || self.file.exists() => {
                 scene.close_window();
@@ -290,6 +295,17 @@ impl App {
                     .and(worlds::write(&self.file, scene.world()))
             }
             _ => Ok(()),
+        }
+    }
+
+    fn keep_colors(&mut self) {
+        let Some(seen) = self.pending_colors else {
+            return;
+        };
+        if worlds::write_colors(&self.worlds, seen).is_ok() {
+            self.pending_colors = None;
+        } else if let Some(scene) = &mut self.scene {
+            scene.say("Новый цвет не записался");
         }
     }
 
@@ -353,6 +369,9 @@ impl App {
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);
+        let seen = worlds::colors_seen(&self.worlds, &self.profile);
+        scene.discovery = Discovery::new(seen | self.pending_colors.unwrap_or(0));
+        scene.color_marks = self.profile.color_marks;
         scene.fit(self.frame, self.device);
         self.scene = Some(Box::new(scene));
         self.change_screen();
@@ -724,6 +743,7 @@ impl App {
         self.remainder += elapsed_ms.min(250) * 60;
         if let Some(mut scene) = self.scene.take() {
             let start = Instant::now();
+            let seen = scene.discovery.seen;
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
                 scene.step(|action| self.pressed(action), self.press());
@@ -734,8 +754,13 @@ impl App {
                 .listen(scene.middle(), f64::from(self.frame.size.0));
             self.voice.hum(scene.world().ear.hums());
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
+            let colors = scene.discovery.seen;
             let dawned = scene.dawned();
             self.scene = Some(scene);
+            if colors != seen {
+                self.pending_colors = Some(colors);
+                self.keep_colors();
+            }
             self.keep_purse();
             if dawned && self.store().is_err() {
                 self.scene.as_mut().unwrap().say("Мир не записался");

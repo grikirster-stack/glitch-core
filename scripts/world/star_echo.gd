@@ -10,10 +10,23 @@ const CLOSE := 46.0
 const BEAT := 0.39
 const FLIGHT := 1.65
 const NO_BANK := Vector2i(-1, -1)
+const Choir := preload("res://scripts/world/star_echo_choir.gd")
+const Guest := preload("res://scripts/world/star_echo_guest.gd")
+const Yard := preload("res://scripts/world/star_echo_yard.gd")
 
 var bank := NO_BANK
 var preview: int = 0
 var echo_pulse: float = 0.0
+var voice_shape: int = 0
+var choir := Choir.new()
+var _recovered := false
+var _melody: Array[int] = []
+var _guest_time := 0.0
+var _guest_stage := 0
+var _guest_at: Vector2
+var _guest_source: Vector2
+var _guest_dir := 1.0
+var _guest_started := false
 var _notes: int = 0
 var _search: float = 0.0
 var _fall: float = 0.0
@@ -53,10 +66,22 @@ func reset() -> void:
 	_fall = 0.0
 	_call = false
 	_away = false
+	_recovered = false
+	_guest_time = 0.0
+	voice_shape = 0
 	_daily_seed = -1
-	preview = 0
+	_cancel()
 	_quiet()
 	hide()
+
+
+func worked(machine, shape: int = 0) -> void:
+	Yard.record(machine, shape)
+
+
+func _cancel() -> void:
+	preview = 0
+	choir.clear()
 
 
 func enabled() -> bool:
@@ -115,7 +140,7 @@ func _find_bank() -> void:
 			water = palm
 			break
 	if found != bank:
-		preview = 0
+		_cancel()
 		bank = found
 	if bank != NO_BANK:
 		global_position = World.cell_to_world(water) - Vector2(0, World.TILE * 0.5)
@@ -137,10 +162,9 @@ func bloomed(bud: LightBud) -> void:
 		song.awake = true
 		_call = true
 		_search = 0.0
-	elif song.color == bud.bloom and _peace() and is_instance_valid(Game.player) \
+	elif song.shape_for(bud.bloom) >= 0 and _peace() and is_instance_valid(Game.player) \
 			and Game.player.global_position.distance_to(bud.global_position) < 280.0:
-		# Дома росток зовёт первым — даже если котик ушёл от озера.
-		_sing(song.color, song.beats, bud.global_position, true)
+		_sing(song.tune(bud.bloom), bud.global_position, true, song.shape_for(bud.bloom))
 
 
 func _process(delta: float) -> void:
@@ -156,18 +180,25 @@ func _process(delta: float) -> void:
 		return
 	var p = Game.player
 	if not _peace() or p.dead or p.indoors():
-		preview = 0
+		_cancel()
+		_guest_time = 0.0
 		hide()
 		_quiet()
 		return
 	_tick_song(delta)
 	_tick_piano(p)
+	if not _recovered and song.awake:
+		_recovered = true
+		Yard.recover()
+	_tick_guest(p, delta)
 	_search -= delta
 	if _search <= 0.0:
 		_search = 1.0
 		_find_bank()
 	if bank == NO_BANK:
-		hide()
+		visible = _guest_time > 0.0
+		if visible:
+			queue_redraw()
 		return
 	if song.color != 0 and p.global_position.distance_squared_to(global_position) > 4.0 * REACH * REACH:
 		_away = true
@@ -179,10 +210,11 @@ func _process(delta: float) -> void:
 		_call = false
 		Game.notify("Из озера тянется лапа! Покажи ей лепесток света.", StarEchoArt.LIGHT)
 	_fall = maxf(0.0, _fall - delta)
-	visible = _fall > 0.0 or (song.awake and absf(p.global_position.x - global_position.x) < 1100.0)
+	visible = _fall > 0.0 or _guest_time > 0.0 or (song.awake and absf(p.global_position.x - global_position.x) < 1100.0)
 	if preview != 0:
-		if not in_reach(p.global_position) or preview != StarEchoSong.petal(p.inv):
-			preview = 0
+		var current := Choir.held(p.inv) if song.color != 0 else StarEchoSong.petal(p.inv)
+		if not in_reach(p.global_position) or preview != current:
+			_cancel()
 			_quiet()
 		elif _notes != _length(p):
 			_try_voice(p, preview)
@@ -200,6 +232,17 @@ func target() -> Dictionary:
 	return {"kind": Player.ET_STAR_ECHO, "cell": World.world_to_cell(global_position), "pos": global_position, "node": self}
 
 
+func hit(at: Vector2) -> bool:
+	var local := at - global_position
+	return HIT.has_point(local) or choir.choice(local, preview) != Choir.NONE
+
+
+func _pointed(p) -> int:
+	# Граница голосов может проходить посреди клетки. Сохраняем точный
+	# выбор пальцем, иначе край головы иногда подтверждал имя вместо пробы.
+	return choir.choice(p._mouse_pos() - global_position, preview)
+
+
 func _length(p) -> int:
 	return 3 if absf(p.global_position.x - global_position.x) < CLOSE else 2
 
@@ -207,6 +250,22 @@ func _length(p) -> int:
 func hint(p) -> String:
 	var song := Game.star_song
 	if song.color != 0:
+		var pointed := _pointed(p)
+		if preview != 0:
+			if pointed == Choir.CHANGE:
+				return tr("[E] — выбрать другую форму")
+			if pointed > 0:
+				return tr("[E] — выбрать второй голос")
+			return tr("[E] %s «%s» · выбери голос над лапой") % [Tr.s(StarEchoSong.SHAPES[choir.shape]),
+					StarEchoSong.title(choir.notes(preview, _length(p)))]
+		var held := pointed if pointed > 0 else Choir.held(p.inv)
+		var known := song.shape_for(held)
+		if known > 0:
+			return tr("[E] %s «%s»") % [Tr.s(StarEchoSong.SHAPES[known]), StarEchoSong.title(song.tune(held))]
+		if held != 0 and known < 0:
+			if song.next_shape() == 0:
+				return tr("[E] — узнать, что построить во дворе")
+			return tr("[E] Дать имя · %s · лепесток останется") % Tr.s(StarEchoSong.SHAPES[song.next_shape()])
 		return tr("[E] — позвать рощу «%s»") % StarEchoSong.name_for(song.color, song.beats)
 	var mask := StarEchoSong.petal(p.inv)
 	if mask == 0:
@@ -227,7 +286,7 @@ func interact(p) -> void:
 		if _away:
 			PlayDiary.act(p, "story", "paw_return")
 			_away = false
-		_sing(song.color, song.beats, global_position, true)
+		_interact_words(p)
 		return
 	var mask := StarEchoSong.petal(p.inv)
 	if mask == 0:
@@ -240,16 +299,64 @@ func interact(p) -> void:
 	song.color = StarEchoSong.voice(mask)
 	song.beats = _notes
 	PlayDiary.act(p, "story", "grove")
-	preview = 0
-	_sing(song.color, song.beats, global_position, true)
+	_cancel()
+	_sing(song.tune(song.color), global_position, true, 0)
 	p.tell(Tr.pack("«%s!» Смотри, за озером выросла роща. Она поёт за тобой!", [
 			StarEchoSong.name_for(song.color, song.beats)]), grove_color())
+
+
+func _interact_words(p) -> void:
+	var song := Game.star_song
+	var mask := Choir.held(p.inv)
+	if mask != preview:
+		_cancel()
+	var pointed := _pointed(p)
+	if preview == 0:
+		if pointed > 0:
+			mask = pointed
+		if mask == 0:
+			mask = song.color
+		var known := song.shape_for(mask)
+		if known >= 0:
+			_sing(song.tune(mask), global_position, true, known)
+			if known == 0 and pointed == 0 and song.words.size() < StarEchoSong.EXTRA:
+				p.tell(choir.clue(), StarEchoArt.LIGHT)
+			return
+		if song.next_shape() == 0:
+			if not (song.worked & (1 << 1)):
+				p.tell("Пусть удочка поймает рыбку. Покажи лапе новый лепесток — за рощей появится озеро.", StarEchoArt.LIGHT)
+			else:
+				p.tell("Покажи мне новое дело! Подойдут выпечка, продажа, рейс червя, тележка или свет.", StarEchoArt.LIGHT)
+			return
+		choir.begin(mask)
+		_try_voice(p, mask)
+		p.tell("Выбери второй голос сверху. Слева меняй форму. Нажми на лапу, чтобы спеть имя.", StarEchoArt.LIGHT)
+		return
+	if pointed == Choir.CHANGE:
+		choir.pick(song.next_shape(choir.shape), mask)
+	elif pointed > 0:
+		choir.second = pointed
+	elif _notes == _length(p):
+		var shape := choir.shape
+		var tune := choir.notes(mask, _notes)
+		if song.learn(shape, mask, tune):
+			_cancel()
+			_sing(tune, global_position, true, shape)
+			PlayDiary.act(p, "story", "star_word")
+			p.tell(Tr.pack("%s «%s»! Голосов теперь %d из 7.", [Tr.s(StarEchoSong.SHAPES[shape]),
+					StarEchoSong.title(tune), song.words.size() + 1]), LightBud.tone_of(mask))
+			return
+	_try_voice(p, mask)
 
 
 func _try_voice(p, mask: int) -> void:
 	preview = mask
 	_notes = _length(p)
-	_sing(StarEchoSong.voice(mask), _notes, global_position, false)
+	if choir.shape != 0:
+		_sing(choir.notes(mask, _notes), global_position, false, choir.shape)
+	else:
+		var voice := StarEchoSong.voice(mask)
+		_sing(StarEchoSong.compose(voice, voice, _notes), global_position, false, 0)
 
 
 func _quiet() -> void:
@@ -265,25 +372,36 @@ func piano_note(piano: MeowPiano, p) -> void:
 	var song := Game.star_song
 	if song.color == 0 or not is_instance_valid(p) or p != Game.player or not enabled() or not _peace() or p.dead or p.indoors():
 		return
-	if not _right_key(piano):
-		_drop_piano()
-		return
-	if _piano != piano or _keys == song.beats:
+	# Разные ноты можно сыграть на соседних инструментах или настроить
+	# следующую клавишу на том же пианино. Верхнее ДО — отдельная октава.
+	var mask := Herbarium.ORDER[piano.dir] if piano.dir >= 0 and piano.dir < 7 else 0
+	if _keys == 0 or _keys == _melody.size() or _melody[_keys] != mask:
+		var shape := song.shape_for(mask)
+		if shape == -1:
+			_drop_piano()
+			return
 		_quiet()
-		_piano = piano
+		voice_shape = shape
+		_melody = song.tune(mask)
+	if is_instance_valid(_piano) and _piano != piano:
+		_piano.queue_redraw()
+	_piano = piano
 	_keys += 1
-	if _keys == song.beats:
+	if _keys == _melody.size():
 		# Игрок уже исполнил свою партию. После паузы слышна только роща.
 		_source = piano.global_position
-		_voice = song.color
 		_reply = true
-		_left = song.beats
+		_left = _melody.size()
 		_next = BEAT * 2.0
-		PlayDiary.act(p, "story", "grove_piano")
+		PlayDiary.act(p, "story", "grove_piano" if voice_shape == 0 else "word_piano")
 
 
-func _right_key(piano: MeowPiano) -> bool:
-	return piano.dir == Herbarium.ORDER.find(Game.star_song.color)
+func piano_tune(piano: MeowPiano) -> Array[int]:
+	if _piano == piano and _keys > 0:
+		return _melody
+	var song := Game.star_song
+	var mask := Herbarium.ORDER[piano.dir] if piano.dir >= 0 and piano.dir < 7 else 0
+	return song.tune(mask if song.shape_for(mask) >= 0 else song.color)
 
 
 func _drop_piano() -> void:
@@ -296,10 +414,10 @@ func _drop_piano() -> void:
 func _tick_piano(p) -> void:
 	if _keys == 0:
 		return
-	if not is_instance_valid(_piano) or not _right_key(_piano) \
+	if not is_instance_valid(_piano) or (voice_shape == 0 and _piano.dir != Herbarium.ORDER.find(Game.star_song.color)) \
 			or p.global_position.distance_squared_to(_piano.global_position) > REACH * REACH:
 		_drop_piano()
-	elif _keys == Game.star_song.beats:
+	elif _keys == _melody.size():
 		if _left == 0 and echo_pulse <= 0.0:
 			_drop_piano()
 		else:
@@ -308,15 +426,16 @@ func _tick_piano(p) -> void:
 
 func draw_piano(piano: MeowPiano) -> void:
 	if piano == _piano and _keys > 0 and PixelCanvas.can_draw():
-		StarEchoArt.draw_keys(piano, _keys, Game.star_song.beats, grove_color(), echo_pulse)
+		StarEchoArt.draw_keys(piano, _keys, _melody.size(), LightBud.tone_of(_melody[0]), echo_pulse)
 
 
-func _sing(mask: int, n: int, at: Vector2, reply: bool) -> void:
+func _sing(tune: Array[int], at: Vector2, reply: bool, shape: int) -> void:
 	_quiet()
 	_source = at
-	_voice = mask
+	_melody = tune
+	voice_shape = shape
 	_reply = reply
-	_left = n * (2 if reply else 1)
+	_left = tune.size() * (2 if reply else 1)
 	_next = 0.0
 
 
@@ -328,18 +447,73 @@ func _tick_song(delta: float) -> void:
 	_next -= delta
 	if _next > 0.0:
 		return
-	var answer: bool = _reply and _left <= Game.star_song.beats
+	var n := _melody.size()
+	_voice = _melody[posmod(-_left, n)]
+	var answer: bool = _reply and _left <= n
 	if answer:
 		echo_pulse = 1.0
 	else:
 		_pulse = 1.0
 	Sfx.play_at("cat_meow", _source, -11.0 if answer else -5.0, StarEchoSong.pitch(_voice))
 	_left -= 1
-	_next = BEAT * (2.0 if _reply and _left == Game.star_song.beats else 1.0)
+	_next = BEAT * (2.0 if _reply and _left == n else 1.0)
+
+
+## Гость прилетает в первую спокойную ночь после третьего имени. Если
+## игрок ушёл в дом до песни или начался налёт, сон ещё можно застать.
+func _tick_guest(p, delta: float) -> void:
+	var song := Game.star_song
+	if song.words.size() < 2:
+		return
+	if _guest_time <= 0.0:
+		var stage := 7 if song.words.size() >= 6 else (5 if song.words.size() >= 4 else 3)
+		if song.dream >= stage or not Game.is_night() or _left > 0 or _keys > 0 or preview != 0:
+			return
+		if FarmGoal._depth(World.world_to_cell(p.global_position)) > 2:
+			return
+		_guest_stage = stage
+		_guest_started = false
+		_guest_dir = -1.0 if global_position.x < p.global_position.x else 1.0
+		_guest_at = p.global_position + Vector2(112.0 * _guest_dir, -24)
+	_guest_time += delta
+	_guest_at.x += delta * 9.0 * _guest_dir
+	if not _guest_started and _guest_time >= 1.7:
+		if _left > 0 or _keys > 0 or preview != 0:
+			_guest_time = 0.0
+			return
+		if p.global_position.distance_squared_to(_guest_at) > 250.0 * 250.0:
+			_guest_time = 0.0
+			return
+		_guest_started = true
+		_guest_source = _guest_at
+		_sing(song.tune(song.color), _guest_source, false, 0)
+		var latest: Array[int] = song.words.back().notes
+		p.tell(Tr.pack("Гость во сне: «%s… Там у вещей не было имён. Теперь они зовут друг друга. %s!»", [
+				StarEchoSong.name_for(song.color, song.beats), StarEchoSong.title(latest)]), StarEchoArt.LIGHT)
+	if _guest_started and _source == _guest_source and song.dream < _guest_stage and _left == 0:
+		if not _reply:
+			# Последняя названная вещь впервые отвечает самой роще.
+			var last: Dictionary = song.words.back()
+			_sing(song.tune(last.color), _guest_source, true, last.shape)
+			_left = _melody.size()
+			_next = 2.0 * BEAT
+		elif echo_pulse > 0.0:
+			song.dream = _guest_stage
+			PlayDiary.act(p, "story", "star_dream")
+	if _guest_time > 8.0:
+		_guest_time = 0.0
 
 
 func _draw() -> void:
 	if not PixelCanvas.can_draw():
+		return
+	if _guest_time > 0.0:
+		var at := _guest_at - global_position
+		Guest.draw_guest(self, at, _guest_time, _pulse if _guest_started else 0.0, grove_color())
+		if _guest_stage >= 5:
+			var dx := 64.0 if _guest_dir > 0.0 else -42.0
+			Guest.draw_flowers(self, at + Vector2(dx, 9), _guest_time, 2 if _guest_stage == 7 else 1)
+	if bank == NO_BANK:
 		return
 	if _fall > 0.0:
 		var t: float = _fall / FLIGHT
@@ -350,9 +524,14 @@ func _draw() -> void:
 	var song := Game.star_song
 	if not song.awake:
 		return
-	var color: int = song.color if song.color != 0 else StarEchoSong.voice(preview)
-	StarEchoArt.draw_paw(self, LightBud.tone_of(color), Game.game_time, _pulse, color != 0, song.color != 0)
+	var color: int = StarEchoSong.voice(preview) if preview != 0 else song.color
+	var solo := song.words.is_empty() and choir.shape == 0
+	StarEchoArt.draw_paw(self, LightBud.tone_of(color), Game.game_time, _pulse, color != 0 and solo, song.color != 0)
+	choir.draw(self, preview, _voice, maxf(_pulse, echo_pulse))
 	if preview != 0:
-		for i in _notes:
-			var dot := Vector2((i - (_notes - 1) * 0.5) * 10.0, -78)
-			StarEchoArt.draw_star(self, dot, 0.54 if _left == _notes - i - 1 else 0.34)
+		var n := _melody.size()
+		for i in n:
+			var dot := Vector2((i - (n - 1) * 0.5) * 10.0, -78)
+			if choir.shape != 0:
+				dot += Vector2(47, 42)
+			StarEchoArt.draw_star(self, dot, 0.54 if _left == n - i - 1 else 0.34)

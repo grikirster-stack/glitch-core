@@ -156,9 +156,11 @@ func _open(file: PackedByteArray) -> bool:
 	var data: Dictionary = _save.decode(file)
 	_save.title = data.get("title", "")
 	# Память прошлого мира: тот же сид игра не перестраивает, сытую белку помнит до выхода, а часы
-	# волны — и после загрузки.
+	# волны и склада — и после загрузки.
 	_world.world_seed = -1
 	_game.squirrel_fed = {}
+	_game.voyage._cargo_t = 0.0
+	_game.voyage._fort_t = 0.0
 	_threat.reset()
 	_forget_ninjas()
 	_settle_cat()
@@ -223,6 +225,7 @@ func _fresh() -> Array:
 		_save._clear_world_nodes()
 		_world.biome = ["city", "snow", "meadow"][i]
 		_world.generate(SEEDS[i])
+		_game.voyage.reset()
 		_game.time_of_day = 0.04
 		_game.day_number = 1
 		_game.game_time = 0.0
@@ -242,6 +245,7 @@ func _dawns() -> Array:
 		_save._clear_world_nodes()
 		_world.biome = biomes[i]
 		_world.generate(SEEDS[i % SEEDS.size()])
+		_game.voyage.reset()
 		_game.day_number = _rng.randi_range(1, 90)
 		_game.game_time = _rng.randf_range(0.0, 40000.0)
 		_threat.reset()
@@ -276,6 +280,7 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 		_world.village_force = (_world._pick_village_mode() + 1 + shift % 2) % 3
 	_save._clear_world_nodes()
 	_world.generate(seed_value)
+	_game.voyage.reset()
 	_world.village_force = -1
 	# В каждом втором мире вот-вот рассветёт: взойдут деревья, вернётся руда.
 	_game.time_of_day = [_rng.randf(), _rng.randf_range(0.036, 0.0395)][_rng.randi_range(0, 1)]
@@ -1043,6 +1048,7 @@ func _frame() -> void:
 	_world.tick_dawn_regrow()
 	if _game.relay_active:   # цели свободной игры, которые `_tick_objective` считает рядом, в ядре ждут
 		_game._tick_relay(FRAME * _game.relay_speed)
+	_game.voyage._process(FRAME)
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
 	var raid: int = _threat.last_raid_day
 	_threat.last_raid_day = _game.day_number
@@ -1059,6 +1065,8 @@ func _frame() -> void:
 			m._process(FRAME)
 		if m.kind == "OrderBox":
 			m.carrier._process(FRAME)
+	if _game.voyage.rocket != null:
+		_game.voyage.rocket._process(FRAME)
 	_world._hiss_from -= 1   # шипение лавы считает кадры физики, а они здесь стоят
 
 

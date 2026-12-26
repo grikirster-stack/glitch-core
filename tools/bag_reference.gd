@@ -73,6 +73,7 @@ func _yard(seed_value: int, biome: String, creative: bool) -> PackedByteArray:
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
+	_game.voyage.reset()
 	_game.creative = creative
 	_game.stats_crafted = _rng.randi_range(0, 9)
 	_game.blueprints = PackedStringArray()

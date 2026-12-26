@@ -1,5 +1,5 @@
 //! Как выглядит окно рюкзака. Цвета и слова — scripts/ui/inventory_panel.gd.
-use super::{Area, Finger, Scene, Spot, FLASH};
+use super::{board, Area, Finger, Scene, Spot, FLASH};
 use crate::{
     render::{blend, Canvas},
     screen::{Device, STAGE},
@@ -40,6 +40,10 @@ impl Scene {
         let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(sample) = &self.sample {
             self.draw_sample(&mut stage, sample);
+            return;
+        }
+        if let Some(board) = &self.board {
+            self.draw_board(&mut stage, board);
             return;
         }
         self.draw_panel(&mut stage);
@@ -337,8 +341,8 @@ impl Scene {
             Spot::Sort if touch => ("Разложить", packed),
             Spot::Sort => ("Разложить по сундукам", packed),
             Spot::Lock if locked => ("Снять замочек", true),
-            Spot::Lock if touch => ("Замочек", true),
-            Spot::Lock => ("Повесить замочек", true),
+            Spot::Lock => ("Замочек", true),
+            Spot::Send => ("Груз на склад", self.closes_line().is_some()),
             Spot::Less => ("-", order.is_some()),
             Spot::More => ("+", order.is_some_and(|order| order.count < Orders::MOST)),
             Spot::Shift => ("Переложить", finger == Finger::Move),
@@ -348,7 +352,10 @@ impl Scene {
             _ => ("×", true),
         };
         let Area(x, y, wide, tall) = area;
+        // Жёлтая — отсюда закрывается целая строка груза.
+        let gold = spot == Spot::Send && self.closes_line() == Some(true);
         let paper = match (live, hot) {
+            _ if gold => 0x5c4419,
             (true, true) => 0x244257,
             (true, false) => 0x1c2e3d,
             (false, _) => 0x1a1c24,
@@ -363,6 +370,13 @@ impl Scene {
         );
         let color = if live { TEXT } else { DIM };
         canvas.centred(area, self.plan().big, words, color);
+    }
+
+    /// Уедет ли из открытого сундука хоть что-то на склад и закроется ли этим целая строка.
+    fn closes_line(&self) -> Option<bool> {
+        let opened = self.world.opened()?;
+        let empty = self.world.packed_words(Some(opened)).is_empty();
+        (!empty).then(|| self.world.closes_cargo(opened))
     }
 
     /// Ответ окна и подсказка, что сейчас можно сделать.
@@ -533,6 +547,15 @@ impl Scene {
             }
             Spot::Order(row) => return self.order_tip(row),
             Spot::Less | Spot::More => return self.step_tip(spot == Spot::More),
+            Spot::Send => {
+                let packed = world.packed_words(world.opened());
+                if packed.is_empty() {
+                    say(board::SENT, TEXT);
+                } else {
+                    say("Недостающий груз котолёта уедет на склад сам:", TEXT);
+                    say(&packed, GOOD);
+                }
+            }
             Spot::Close | Spot::Look | Spot::Shift | Spot::Outside => {}
         }
         lines.retain(|(words, _)| !words.is_empty());
@@ -567,7 +590,7 @@ impl Scene {
 
 impl Canvas<'_> {
     /// Строки одна под другой.
-    fn rows(&mut self, (x, y): (i32, i32), big: i32, rows: &[String], color: u32) {
+    pub(super) fn rows(&mut self, (x, y): (i32, i32), big: i32, rows: &[String], color: u32) {
         for (i, row) in rows.iter().enumerate() {
             self.label(x, y + i as i32 * (7 * big + 4), big, row, color);
         }

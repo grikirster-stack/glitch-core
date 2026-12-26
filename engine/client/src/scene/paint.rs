@@ -9,6 +9,7 @@ use crate::render::{blend, Canvas, DIGITS};
 use crate::{screen::Device, text};
 use mur_glitch_core::{
     art::{decor, hollow, plank_wall, Atlas, Picture, Style, SIZE},
+    beams::{Beams, Cell},
     body::cell_of,
     canvas::{self, Draw, Rect},
     cat::Outfit,
@@ -17,7 +18,7 @@ use mur_glitch_core::{
     flora::{self, Flora},
     fog, glow, graves, hero,
     inventory::Stack,
-    machines::{self, Album, Pen},
+    machines::{self, marks, Album, Pen},
     math::Vec2,
     nap,
     night::Shadow,
@@ -32,6 +33,28 @@ use mur_glitch_core::{
 };
 use std::ops::Range;
 use std::rc::Rc;
+
+/// Как WorldFX._queue_beads, пересчитываем места знаков лишь при перемене
+/// лучей. При движении камеры меняется только видимая часть.
+#[derive(Default)]
+pub(super) struct Beads {
+    revision: Option<u64>,
+    points: Vec<(Cell, u8)>,
+}
+
+impl Beads {
+    fn draw(&mut self, canvas: &mut canvas::Canvas, beams: &Beams, [low, high]: [Cell; 2]) {
+        if self.revision != Some(beams.changed()) {
+            self.points = marks::beads(beams);
+            self.revision = Some(beams.changed());
+        }
+        for &(cell, mask) in &self.points {
+            if (0..2).all(|i| (low[i] - 2..=high[i] + 2).contains(&cell[i])) {
+                marks::draw(canvas, cell, mask);
+            }
+        }
+    }
+}
 
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
@@ -221,6 +244,7 @@ impl Scene {
                 flora.vine(&mut sketch, hook, cells, number, time);
             }
         }
+        self.draw_rocket(&mut sketch);
         self.draw_street(&mut sketch, 2, frame);
         self.draw_street(&mut sketch, 3, frame);
         let middle = |cell: i32| cell * SIZE + SIZE / 2;
@@ -329,6 +353,19 @@ impl Scene {
         let solid = |[x, y]: [i32; 2]| space.def(x, y).solid;
         let view = [(left, top), (right, bottom)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut shine, &world.beams, solid, view, ZOOM);
+        if self.color_marks {
+            self.beads.draw(&mut sketch, &world.beams, view);
+            for &i in &built {
+                let building = &world.buildings[i];
+                let cell = [building.cell.x, building.cell.y];
+                marks::machine(
+                    &mut sketch,
+                    cell,
+                    &world.beams.placed()[i].device,
+                    &building.work,
+                );
+            }
+        }
         self.draw_zones(&mut sketch);
         done(&sketch, Material::Glowing);
         self.draw_speech(&mut sketch, frame);
@@ -505,7 +542,7 @@ fn tinted(dot: [u8; 4], tint: [u8; 4]) -> [u8; 4] {
     std::array::from_fn(|i| (u16::from(dot[i]) * u16::from(tint[i]) / 255) as u8)
 }
 
-fn bytes(color: Rgba) -> [u8; 4] {
+pub(super) fn bytes(color: Rgba) -> [u8; 4] {
     [color.r, color.g, color.b, color.a].map(|part| (part * 255.).round() as u8)
 }
 
@@ -634,6 +671,17 @@ impl Canvas<'_> {
                 *below = 0xff000000 | mix(*below, ink, share);
             }
         }
+    }
+
+    /// Штрих поверх мира в координатах кадра, без освещения и тумана.
+    pub(super) fn hud_line(&mut self, from: (i32, i32), to: (i32, i32), width: f32, color: Rgba) {
+        let line = Draw::Line {
+            from: Vec2::new(from.0.into(), from.1.into()),
+            to: Vec2::new(to.0.into(), to.1.into()),
+            width,
+            color,
+        };
+        self.shape(&line, (0, 0), bytes);
     }
 
     /// Линия, круг, треугольник: точку красим, если внутри её середина.

@@ -1,6 +1,7 @@
 //! Окно рюкзака, сундука и рецептов. Где что лежит, решает [`Scene::spots`]: по ней окно и
 //! рисуют, и нажимают. Что из нажатия выходит — `engine/src/world/bag.rs`, как окно выглядит —
 //! в `bag/draw.rs`.
+mod board;
 mod draw;
 mod orders;
 mod sample;
@@ -19,6 +20,7 @@ use mur_glitch_core::{
     worldgen::Cell,
 };
 
+pub(super) use board::Board;
 pub(super) use sample::Sample;
 
 /// Сколько секунд держится ответ окна и вспышка строки.
@@ -70,6 +72,7 @@ struct Plan {
     take: Area,
     put: Area,
     lock: Area,
+    send: Area,
     sort: Area,
     close: Area,
     /// У ящика заказа: первая строка, рассказ о выбранной и кнопки её числа.
@@ -106,6 +109,7 @@ static THUMBS: Plan = Plan {
     take: Area(470, 54, 162, 34),
     put: Area(470, 91, 162, 34),
     lock: Area(470, 128, 162, 34),
+    send: Area(470, 165, 162, 34),
     sort: Area(8, 280, 220, 32),
     close: Area(542, 4, 90, 34),
     order: Area(240, 224, 35, 35),
@@ -137,7 +141,8 @@ static DESK: Plan = Plan {
     },
     take: Area(62, 116, 90, 15),
     put: Area(154, 116, 90, 15),
-    lock: Area(62, 134, 182, 15),
+    lock: Area(62, 134, 90, 15),
+    send: Area(154, 134, 90, 15),
     sort: Area(62, 265, 218, 15),
     close: Area(563, 14, 15, 15),
     order: Area(62, 135, 21, 21),
@@ -198,6 +203,8 @@ enum Spot {
     Take,
     Put,
     Lock,
+    /// Груз котолёта уезжает на склад прямо из этого сундука.
+    Send,
     Sort,
     /// Строка заказа и кнопки её числа.
     Order(usize),
@@ -237,6 +244,9 @@ pub(super) struct Window {
     shown: Option<Spot>,
     /// Палец на списке: где его прижали и на сколько строк он уже пролистал.
     drag: Option<(i32, i32)>,
+    /// Кнопка «Груз на склад» появилась. Она остаётся до закрытия сундука, чтобы под второй
+    /// щелчок не попало другое.
+    sends: bool,
 }
 
 impl Window {
@@ -247,7 +257,7 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        self.window.open || self.sample.is_some()
+        self.window.open || self.sample.is_some() || self.board.is_some()
     }
 
     fn plan(&self) -> &'static Plan {
@@ -295,7 +305,7 @@ impl Scene {
     }
 
     pub fn close_window(&mut self) {
-        self.sample = None;
+        (self.sample, self.board) = (None, None);
         if std::mem::take(&mut self.window.open) {
             self.world.close_bag();
         }
@@ -322,6 +332,9 @@ impl Scene {
             }
             if self.opened_box().is_some() {
                 spots.extend(self.order_spots());
+            }
+            if window.sends {
+                spots.push((Spot::Send, plan.send));
             }
             if touch {
                 // Списку рядом с сундуком места нет.
@@ -361,10 +374,18 @@ impl Scene {
             self.press_sample();
             return;
         }
+        if self.board.is_some() {
+            self.press_board();
+            return;
+        }
         self.window.shown = None;
         let touch = self.device == Device::Touch;
         match self.spot() {
             Some(Spot::Close) => self.close_window(),
+            Some(Spot::Send) => {
+                let (words, color) = self.send_cargo();
+                self.window.told = (words, color, TOLD);
+            }
             // Палец мог начать листать: строку нажмём, когда его отпустят.
             Some(Spot::Line(_)) if touch => self.window.drag = Some((at.1, 0)),
             Some(Spot::Section(section)) => {
@@ -420,6 +441,7 @@ impl Scene {
             | Spot::Less
             | Spot::More
             | Spot::Shift
+            | Spot::Send
             | Spot::Close => None,
         }
     }
@@ -509,7 +531,7 @@ impl Scene {
 
     /// Клавиша Q: бросить стопку из лапы, а с пустой — одну вещь из-под курсора.
     pub(super) fn throw_from_window(&mut self) {
-        if self.sample.is_some() {
+        if !self.window.open {
             return;
         }
         let spot = self.spot();
@@ -520,9 +542,17 @@ impl Scene {
         });
     }
 
+    /// Лежит ли в открытом сундуке то, чего ждёт склад.
+    fn has_cargo(&self) -> bool {
+        let opened = self.world.opened().filter(|_| self.window.open);
+        opened.is_some_and(|i| !self.world.packed_words(Some(i)).is_empty())
+    }
+
     /// Прошёл шаг мира: строки и вспышки гаснут.
     pub(super) fn step_window(&mut self) {
+        let sends = self.has_cargo();
         let window = &mut self.window;
+        window.sends |= sends;
         window.told.2 -= STEP;
         if let Some((_, _, left)) = &mut window.flash {
             *left -= STEP;

@@ -300,11 +300,13 @@ func _frame(hero: Node2D, held: Dictionary, buttons: Dictionary) -> void:
 	_world._process(DT)
 	_vector(hero.global_position)
 	_file.store_double(hero.hp)
-	_file.store_32(hero.mining_cell.x & 0xFFFFFFFF)
-	_file.store_32(hero.mining_cell.y & 0xFFFFFFFF)
+	_cell(hero.mining_cell)
 	_file.store_double(hero.mining_progress)
-	# Красный крест на клетке, в которую лапа не попала, загорается ровно на это время.
+	# Отдельно проверяем сам отказ и то, что видит игрок до исчезновения креста.
 	_file.store_8(int(hero.dig_denied_t == hero.DIG_DENIED_TIME))
+	_cell(hero.dig_cell)
+	_cell(hero.dig_denied_cell)
+	_file.store_double(hero.dig_denied_t)
 	_file.store_8(_said.size())
 	_file.store_buffer(_said)
 	var drops: Array[Node] = []
@@ -328,6 +330,11 @@ func _frame(hero: Node2D, held: Dictionary, buttons: Dictionary) -> void:
 
 func _layers() -> Array[PackedByteArray]:
 	return [_world.tiles, _world.fluid, _world.lava, _world.sheath]
+
+
+func _cell(value: Vector2i) -> void:
+	_file.store_32(value.x & 0xFFFFFFFF)
+	_file.store_32(value.y & 0xFFFFFFFF)
 
 
 func _vector(value: Vector2) -> void:

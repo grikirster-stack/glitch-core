@@ -59,6 +59,7 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	_save._clear_world_nodes()
 	_world.biome = biome
 	_world.generate(seed_value)
+	_game.voyage.reset()
 	_threat.reset()
 	_threat._rng.seed = _rng.randi()
 	_game.day_number = [3, 4, 6, 8, 2, 5, 7, 9][number]
@@ -173,6 +174,7 @@ func _spend_night() -> Array:
 		var sounds: Array = []
 		var hums: Array = []
 		var ninjas := PackedFloat64Array()
+		var extras: Array = []
 		for frame in 60:
 			_prowl()
 			_spare()
@@ -195,6 +197,7 @@ func _spend_night() -> Array:
 			hums.append(_ears.hums())
 			shades.append_array(_all_shades())
 			ninjas.append_array(_all_ninjas())
+			extras.append(_extra())
 		out.append({
 			"orders": orders,
 			"input": input,
@@ -202,6 +205,7 @@ func _spend_night() -> Array:
 			"frames": frames,
 			"shades": shades,
 			"ninjas": ninjas,
+			"extras": extras,
 			"chances": chances,
 			"sounds": sounds,
 			"hums": hums,
@@ -211,6 +215,11 @@ func _spend_night() -> Array:
 			"hero": _hero_line(),
 		})
 	return out
+
+
+## Что ещё записать о кадре. У обычной ночи — ничего, у котолёта есть бак и щит.
+func _extra() -> Array:
+	return []
 
 
 ## Что случилось в начале секунды: пришла тень, завыла сирена, обвалился ход, открылась решётка.

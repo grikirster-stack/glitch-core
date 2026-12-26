@@ -230,23 +230,37 @@ fn a_crafter_fills_the_order_and_its_supplies() {
         world.bag.seen.insert(item); // по находкам открываются рецепты
     }
     let said = world.choose_sample(bench, Item::MIRROR);
-    assert!(said.contains("Мастеру нужно: медный слиток × 2 и стекло"), "{said}");
+    assert!(
+        said.contains("Мастеру нужно: медный слиток × 2 и стекло"),
+        "{said}"
+    );
     let said = world.choose_sample(bench, Item::GLASS);
     assert!(said.contains("в очереди под номером 2"), "{said}");
     world.choose_order(boxed, 0, Item::MIRROR);
-    while world.buildings[boxed].orders().unwrap().rows[0].unwrap().count > 1 {
+    while world.buildings[boxed].orders().unwrap().rows[0]
+        .unwrap()
+        .count
+        > 1
+    {
         world.step_order(boxed, 0, false);
     }
     let (place, words) = world.hire(center((at(3).x, at(3).y)));
     assert_eq!(place, Some(bench), "{words}");
     live(&mut world, 3.);
     let helps = world.buildings[boxed].orders().unwrap().rows[1].unwrap();
-    assert_eq!((helps.item, helps.count, helps.auto), (Item::GLASS, 1, true));
+    assert_eq!(
+        (helps.item, helps.count, helps.auto),
+        (Item::GLASS, 1, true)
+    );
     assert_eq!(world.bench(bench).unwrap().sample, Item::GLASS);
     live(&mut world, 45.);
     assert_eq!(stored(&world, boxed, Item::MIRROR), 1);
     let left = goods.map(|(item, _)| stored(&world, chest, item));
-    assert_eq!(left, [16, 8], "стекло никто не заказывал, его мастер делает про запас");
+    assert_eq!(
+        left,
+        [16, 8],
+        "стекло никто не заказывал, его мастер делает про запас"
+    );
     let orders = world.buildings[boxed].orders().unwrap();
     assert_eq!(orders.rows[1..], [None; 3], "свою строку ящик стёр");
     world.choose_sample(bench, Item::GLASS);
@@ -289,7 +303,10 @@ fn a_porter_fetches_the_order_from_the_whole_zone() {
     assert!(world.row_trouble(boxed, 0).is_none(), "заказа ещё нет");
     world.choose_order(boxed, 0, Item::GLASS);
     let trouble = world.row_trouble(boxed, 0);
-    assert_eq!(trouble.as_deref(), Some("Пока не несут: ящику нужен работник."));
+    assert_eq!(
+        trouble.as_deref(),
+        Some("Пока не несут: ящику нужен работник.")
+    );
     assert_eq!(hire(&mut world), boxed);
     live(&mut world, 14.);
     assert_eq!(stored(&world, boxed, Item::GLASS), 6);

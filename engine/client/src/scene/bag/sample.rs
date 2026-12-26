@@ -236,7 +236,7 @@ impl Scene {
     }
 
     /// Щелчок окна.
-    fn chirp(&mut self, volume: f32, pitch: f64) {
+    pub(super) fn chirp(&mut self, volume: f32, pitch: f64) {
         self.cues.push(Cue {
             sound: Sound::Pickup,
             at: None,

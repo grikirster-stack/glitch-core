@@ -107,6 +107,9 @@ impl Scene {
         if !self.is_up() {
             return None;
         }
+        if let Some(light) = self.probe() {
+            return Some((vec![super::probe::hint(light)], false));
+        }
         let hint = |words: &str| Some((vec![words.to_owned()], false));
         if let Some(words) = self.warning() {
             return hint(&words);
@@ -280,7 +283,7 @@ impl Scene {
             .any(|&[x, y, wide, tall]| (x..x + wide).contains(&u) && (y..y + tall).contains(&v))
     }
 
-    fn map_area(&self) -> [i32; 4] {
+    pub(super) fn map_area(&self) -> [i32; 4] {
         super::minimap::area(self.shape, self.by_touch())
     }
 
@@ -368,6 +371,7 @@ impl Scene {
         self.draw_life(canvas);
         self.draw_day(canvas);
         self.draw_countdown(canvas);
+        self.draw_siege(canvas);
         super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
@@ -393,28 +397,41 @@ impl Scene {
             canvas.fill(plate, background, (0, 0));
             canvas.fading_label(x, y, &line.text, LINE, alpha);
         }
+        self.draw_discovery(canvas);
     }
 
-    /// Рамка на клетке, которую копнёт лапа, или у ствола, который она срубит, и сколько уже
-    /// сделано.
-    fn draw_aim(&self, canvas: &mut Canvas) {
-        let paws = &self.world.paws;
-        if let Some(plant) = self.world.chop_target(self.aimed()) {
-            let (x, y) = cell_of(self.world.plants[plant].root);
-            self.mark(canvas, (x, y - 1), HAZARD, paws.progress);
+    /// Рамка у первой преграды на пути лапы. Крест остаётся на нажатой клетке,
+    /// даже если лапа до неё не достаёт и рамки нет.
+    pub(super) fn draw_aim(&self, canvas: &mut Canvas) {
+        if self.has_window() {
             return;
         }
-        let Some((x, y)) = paws.aim else { return };
-        let progress = if paws.target == paws.aim {
-            paws.progress
-        } else {
-            0.
-        };
-        self.mark(canvas, (x, y), HAZARD, progress);
+        let paws = &self.world.paws;
+        let plant = self.world.chop_target(self.aimed());
+        if let Some(plant) = plant {
+            let (x, y) = cell_of(self.world.plants[plant].root);
+            // На ПК у ствола остаётся ход рубки, рамкой отмечена цель луча.
+            self.progress(canvas, (x, y - 1), paws.progress, 2);
+        }
+        if let Some(cell) = paws.aim {
+            let done = if plant.is_none() && paws.target == paws.aim {
+                paws.progress
+            } else {
+                0.
+            };
+            // _draw_cross_layer: отступ в одну точку, толщина в две.
+            let (x, y) = self.progress(canvas, cell, done, 3);
+            canvas.frame(x + 1, y + 1, SIZE - 2, HAZARD);
+            canvas.frame(x + 2, y + 2, SIZE - 4, HAZARD);
+        }
+        self.draw_cross(canvas);
     }
 
     /// Над чем стоит буква E: цель и место буквы в кадре.
     fn marked(&self) -> Option<(Target, (i32, i32))> {
+        if self.probe().is_some() {
+            return None;
+        }
         let target = self.target().filter(|target| match target.deed {
             Deed::Dismantle => self.world.key.progress() > 0.,
             // О гондоле говорит плашка.
@@ -466,7 +483,7 @@ impl Scene {
         canvas.label(x + 6, y + 5, 1, key, CHOSEN);
     }
 
-    /// Рамка на клетке мира и доля сделанного в ней. Возвращает, где клетка в кадре.
+    /// Общая рамка действий и сенсорного прицела.
     pub(super) fn mark(
         &self,
         canvas: &mut Canvas,
@@ -474,13 +491,20 @@ impl Scene {
         color: u32,
         done: f64,
     ) -> (i32, i32) {
+        let (x, y) = self.progress(canvas, cell, done, 2);
+        canvas.frame(x, y, SIZE, color);
+        (x, y)
+    }
+
+    /// Доля сделанного в клетке мира. Возвращает, где клетка в кадре.
+    fn progress(&self, canvas: &mut Canvas, cell: paws::Cell, done: f64, inset: i32) -> (i32, i32) {
         let (left, top) = self.corner();
         let (x, y) = (cell.0 * SIZE - left, cell.1 * SIZE - top);
-        canvas.frame(x, y, SIZE, color);
         if done > 0. {
-            let done = (12. * done.min(1.)).round() as i32;
-            canvas.rect(x + 2, y + SIZE - 5, 12, 3, PLATE);
-            canvas.rect(x + 2, y + SIZE - 5, done, 3, CHOSEN);
+            let width = SIZE - 2 * inset;
+            let done = (f64::from(width) * done.min(1.)).round() as i32;
+            canvas.rect(x + inset, y + SIZE - inset - 3, width, 3, PLATE);
+            canvas.rect(x + inset, y + SIZE - inset - 3, done, 3, CHOSEN);
         }
         (x, y)
     }
