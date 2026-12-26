@@ -48,7 +48,8 @@ impl Scene {
         match plight {
             Plight::Fell => {
                 self.close_window();
-                let words = text::wrap(&self.comfort.say(&self.world.land.lore));
+                let words = self.comfort.say(&self.world.land.lore);
+                let words = text::wrap(&words, text::LETTERS);
                 self.respite = Some(Respite { words, shown: 0. });
             }
             Plight::Home => self.respite = None,

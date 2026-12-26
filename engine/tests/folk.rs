@@ -1,0 +1,235 @@
+//! Жители и горожане глазами игрока: гуляют, просят, благодарят и не проваливаются в чужие ямы.
+//! Полная сверка с Godot — examples/verify_folk.rs.
+use mur_glitch_core::{
+    beams::Device,
+    body::cell_of,
+    catalog::{Item, Machine, Tile},
+    inventory::Stack,
+    skills::Skills,
+    terrain::Biome,
+    world::{
+        save::{decode, encode},
+        Favor, GameWorld, Player, Reply, Talk,
+    },
+    worldgen::Cell,
+};
+
+const PLAYER: Player = Player {
+    hotbar: 10,
+    skills: Skills(0),
+    auto_step: false,
+};
+const ELDER: usize = 0;
+const GARDENER: usize = 3;
+const STARGAZER: usize = 4;
+
+/// Утро, котик рядом с жителем.
+fn visit(biome: Biome, npc: usize) -> GameWorld {
+    let mut world = GameWorld::new(31337, biome, PLAYER);
+    world.hero.position = world.villagers[npc].home.offset(-20.0, 0.0);
+    world
+}
+
+fn live(world: &mut GameWorld, seconds: f64) {
+    for _ in 0..(seconds * 60.0) as usize {
+        world.move_folk();
+    }
+}
+
+fn talk(world: &mut GameWorld, npc: usize) -> Option<(String, Talk)> {
+    let Reply::Talked(talk) = world.talk_to(npc)? else {
+        panic!("житель ответил не словами");
+    };
+    let speech = world.villagers[npc].body.speech.clone();
+    Some((speech.unwrap().text, talk))
+}
+
+fn hand(world: &mut GameWorld, item: Item, count: u32) {
+    let free = world.bag.slots.iter_mut().find(|slot| slot.is_empty());
+    *free.unwrap() = Stack::new(item, count);
+}
+
+#[test]
+fn a_villager_takes_what_he_asked_for_and_pays() {
+    let mut world = visit(Biome::Meadow, ELDER);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert!(words.starts_with("Мур-р, внучек!") && words.ends_with("Принеси: Камень × 20"));
+    assert_eq!(talk(&mut world, ELDER), None, "ответ ещё читают");
+
+    hand(&mut world, Item::STONE, 12);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert_eq!(words, "Спасибо! Принеси ещё: Камень × 8 (из 20)");
+    hand(&mut world, Item::STONE, 30);
+    let (words, news) = talk(&mut world, ELDER).unwrap();
+    assert!(words.contains("Фонарь × 4. Новое задание — Принеси: Вишня × 10"));
+    assert!(news.welcomed && news.gift.is_none());
+    let left = [Item::STONE, Item::LAMP].map(|item| world.bag.count_of(item));
+    assert_eq!(left, [22, 4]);
+
+    // Знакомому напоминают, чему здесь учат. Четыре задания — круг, на втором просят больше.
+    live(&mut world, 4.0);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert!(words.contains("учу навыку «Крепкий котик»"), "{words}");
+    world.favors[ELDER].level = 4;
+    world.bag.slots.fill(Stack::EMPTY);
+    live(&mut world, 4.0);
+    let (words, _) = talk(&mut world, ELDER).unwrap();
+    assert!(words.ends_with("Принеси: Камень × 30"), "{words}");
+
+    let file = encode(&world.save());
+    let again = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    assert_eq!(again.favors, world.favors);
+}
+
+#[test]
+fn a_gardener_gives_a_bud_and_plants_a_mushroom_garden() {
+    let mut world = visit(Biome::Mushroom, GARDENER);
+    hand(&mut world, Item::SPORE, 6);
+    let grove = world.plants.len();
+    let (words, news) = talk(&mut world, GARDENER).unwrap();
+    assert!(words.starts_with("Ура, споры!"), "{words}");
+    assert_eq!(news.gift, Some(Item::LIGHT_BUD));
+    assert_eq!(world.bag.count_of(Item::LIGHT_BUD), 1);
+    assert_eq!(world.plants.len(), grove + 3);
+}
+
+/// Вынуть пол улицы между столбцами вокруг `x` или вернуть его.
+fn pave(world: &mut GameWorld, (from, to): (f64, f64), floor: i32, tile: Tile) {
+    let [from, to] = [from, to].map(|x| (x / 16.0) as i32);
+    for x in from..=to {
+        world.set_tile(x, floor, tile.0);
+    }
+}
+
+#[test]
+fn nobody_hangs_over_a_pit() {
+    let mut world = visit(Biome::Meadow, ELDER);
+    let home = world.villagers[ELDER].home;
+    let (x, y) = cell_of(home.offset(0.0, 12.0));
+    world.set_tile(x, y, Tile::AIR.0);
+    world.set_tile(x + 1, y, Tile::AIR.0);
+    live(&mut world, 0.1);
+    let at = world.villagers[ELDER].body.at;
+    assert!(at != home && at.distance_to(home) < 23.0, "{at:?}");
+
+    // Горожанин с выкопанной улицы уходит домой, а как починят — возвращается. Ночью дома все.
+    let mut world = GameWorld::new(31337, Biome::City, PLAYER);
+    let city = world.land.city.as_ref().unwrap();
+    let street = city.strolls.iter().position(|walk| walk.balcony.is_none());
+    let number = street.unwrap();
+    let walk = city.strolls[number].walk;
+    let floor = ((city.strolls[number].y + 11.0) / 16.0) as i32;
+    let outside = |world: &mut GameWorld| {
+        live(world, 1.1);
+        world.citizens[number].outside
+    };
+    assert!(outside(&mut world));
+    pave(&mut world, walk, floor, Tile::AIR);
+    assert!(!outside(&mut world));
+    pave(&mut world, walk, floor, Tile::STONE);
+    assert!(outside(&mut world));
+    world.clock.time = 0.9;
+    live(&mut world, 0.1);
+    assert!(world.citizens.iter().all(|citizen| !citizen.outside));
+}
+
+#[test]
+fn a_passerby_says_hello_once_in_a_while() {
+    let mut world = GameWorld::new(31337, Biome::City, PLAYER);
+    world.hero.position = world.citizens[0].body.at.offset(-20.0, 0.0);
+    live(&mut world, 0.1);
+    let speech = |world: &GameWorld| world.citizens[0].body.speech.is_some();
+    assert!(speech(&world) && world.citizens[0].body.facing == -1);
+    live(&mut world, 6.0);
+    assert!(!speech(&world), "облачко погасло");
+    live(&mut world, 38.7);
+    assert!(!speech(&world), "и здороваться снова рано");
+    live(&mut world, 0.4);
+    assert!(speech(&world));
+}
+
+/// Поставить постройку носом в сторону `dir`. Возвращает её номер.
+fn build(world: &mut GameWorld, kind: Machine, (x, y): (i32, i32), dir: u8) -> usize {
+    let cell = Cell { x, y };
+    world.build(kind, cell).unwrap();
+    let number = world.building_at(cell).unwrap();
+    while world.beams.placed()[number].dir != dir {
+        world.turn(number).unwrap();
+    }
+    number
+}
+
+#[test]
+fn a_villager_steps_on_the_plate_at_his_door() {
+    let mut world = visit(Biome::Meadow, ELDER);
+    let cell = cell_of(world.villagers[ELDER].home);
+    let plate = build(&mut world, Machine::Plate, cell, 0);
+    world.step();
+    let device = &world.beams.placed()[plate].device;
+    assert!(matches!(device, Device::Gate { open: true, .. }));
+}
+
+#[test]
+fn the_stargazer_accepts_a_lock_with_two_levers() {
+    let mut world = visit(Biome::Meadow, STARGAZER);
+    let ask = |world: &mut GameWorld| {
+        for _ in 0..60 {
+            world.step();
+        }
+        world.villagers[STARGAZER].body.speech = None;
+        talk(world, STARGAZER).unwrap().0
+    };
+    assert!(ask(&mut world).starts_with("Мур! В мой телескоп"));
+    world.bag.seen.insert(Item::MIRROR);
+    assert!(ask(&mut world).contains("кодовый замок"));
+
+    let (x, y) = cell_of(world.villagers[STARGAZER].home);
+    let (x, y) = (x + 6, y - 3);
+    for x in x - 1..x + 9 {
+        for y in y - 5..y + 2 {
+            world.set_tile(x, y, Tile::AIR.0);
+        }
+    }
+    assert!(ask(&mut world).starts_with("Я не вижу двери"));
+    build(&mut world, Machine::Ember, (x, y), 0);
+    world.set_tile(x + 6, y, Tile::LIGHT_DOOR.0);
+    world.set_tile(x + 6, y - 1, Tile::LIGHT_DOOR.0);
+    assert!(ask(&mut world).starts_with("Дверь открыта, но рычаги"));
+
+    // Две заслонки «ДА», над каждой огонёк и рычаг.
+    let levers = [x + 2, x + 4].map(|x| {
+        let shutter = build(&mut world, Machine::Shutter, (x, y), 0);
+        let cell = world.beams.placed()[shutter].cell;
+        if let Device::Shutter { yes, .. } = &mut world.beams.at_mut(cell).unwrap().device {
+            *yes = true;
+        }
+        build(&mut world, Machine::Ember, (x, y - 3), 1);
+        build(&mut world, Machine::Lever, (x, y - 2), 0)
+    });
+    assert!(ask(&mut world).starts_with("Дверь закрыта"));
+    world.flip(levers[0]);
+    assert!(ask(&mut world).starts_with("Дверь закрыта"));
+    world.flip(levers[1]);
+    assert!(ask(&mut world).starts_with("Замок работает: 2 рычага"));
+    let gifts = [Item::BLINKER, Item::DELAY, Item::NEURON];
+    assert_eq!(gifts.map(|item| world.bag.count_of(item)), [1, 4, 1]);
+    assert!(!ask(&mut world).contains("Замок"), "второй раз не дарит");
+}
+
+#[test]
+fn a_broken_village_record_starts_over() {
+    let mut world = visit(Biome::Meadow, ELDER);
+    let favor = |level, brought| Favor { level, brought };
+    world.favors[1] = favor(2, 3);
+    let mut file = world.save();
+    let game = file.get_mut("game").unwrap();
+    let mut village = game.list("village").to_vec();
+    village[0] = "друг".into();
+    village.truncate(3);
+    game.set("village", village);
+    game.set("lock_quest", 9);
+    let file = encode(&file);
+    let world = GameWorld::open(decode(&file).unwrap(), PLAYER).unwrap();
+    assert_eq!(world.favors[..3], [favor(0, 0), favor(2, 3), favor(0, 0)]);
+    assert_eq!((world.favors.len(), world.lock_quest), (6, 2));
+}

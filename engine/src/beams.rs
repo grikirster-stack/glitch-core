@@ -6,6 +6,7 @@ mod doors;
 mod garlands;
 
 pub use device::{Accumulator, Delay, Device, Placed, Pulse, Seen, Signal};
+pub(crate) use doors::leaf;
 pub use doors::Doors;
 pub use garlands::Garland;
 
@@ -214,6 +215,21 @@ impl Beams {
     pub(crate) fn tune_late(&mut self, number: usize, change: impl FnOnce(&mut Device)) {
         change(&mut self.placed[number].device);
         self.late = true;
+    }
+
+    /// Та же схема для пробы: что будет, если что-нибудь в ней переключить.
+    pub(crate) fn sketch(&self) -> Self {
+        Self {
+            placed: self.placed.clone(),
+            ..Self::default()
+        }
+    }
+
+    /// Переключить рычаг.
+    pub(crate) fn flip(&mut self, number: usize) {
+        if let Device::Gate { open, .. } = &mut self.placed[number].device {
+            *open = !*open;
+        }
     }
 
     /// Постройки отработали свой шаг и заметили, что с ними сделали.

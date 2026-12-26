@@ -88,6 +88,21 @@ impl Facade {
         canvas.picture(&self.picture, self.corner, Rgba::WHITE);
         self.draw_live(canvas, moment);
     }
+
+    /// Перила балкончика, поверх горожанина. Начало координат — угол балкончика.
+    pub fn draw_rail(&self, canvas: &mut Canvas) {
+        for bar in rail() {
+            let [x, y, w, h] = bar.map(|side| side as f32);
+            canvas.rect(Rect::new(x, y, w, h), self.look.iron());
+        }
+    }
+}
+
+/// Перила городского балкончика: перекладина и прутья, место, ширина и высота.
+fn rail() -> impl Iterator<Item = [i32; 4]> {
+    let posts = (0..34).step_by(3).chain([33]);
+    let posts = posts.map(|post| [post, 0, 1, 7]);
+    [[0, 0, 34, 1]].into_iter().chain(posts)
 }
 
 /// Кисть фасада.

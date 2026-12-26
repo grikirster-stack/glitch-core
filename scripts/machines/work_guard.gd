@@ -140,6 +140,8 @@ func scare() -> int:
 # ------------------------------------------------------------------ СТРОКИ
 
 func status_pack() -> String:
+	if worker <= 0 and Workers.come_alone():
+		return "Пост сторожа: место свободно. На рассвете придёт котик — он будет ходить тут с фонарём."   # i18n: таблица
 	if worker <= 0:
 		return "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."   # i18n: таблица
 	if state == St.WORK or (state == St.IDLE and why == Why.NONE):
@@ -151,7 +153,7 @@ func status_pack() -> String:
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий guard_post).
 func logic_hint() -> String:
 	if worker <= 0:
-		return tr("Пост ждёт котика-ниндзя")
+		return tr("%s ждёт работника") % Tr.cap(place_name()) if Workers.come_alone() else tr("Пост ждёт котика-ниндзя")
 	if state == St.WORK or (state == St.IDLE and why == Why.NONE):
 		return tr("[E] — %s сторожит, прогнал %d") % [worker_name(), moved]
 	return super()
