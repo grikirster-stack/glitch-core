@@ -17,6 +17,8 @@ use mur_glitch_core::{
 
 const SEED: i64 = 31337;
 const DRAW_EVERY: u16 = 7;
+/// Столько кадров после посадки.
+const LANDS: u16 = 60;
 
 fn main() {
     let mut recording = Recording::open();
@@ -25,8 +27,12 @@ fn main() {
     for number in 0..recording.u16() {
         let mut steam = Steam::new(SEED + i64::from(number));
         let mut time = 0.;
-        for frame in 0..recording.u16() {
+        let frames = recording.u16();
+        for frame in 0..frames {
             time += STEP;
+            if frame == frames - LANDS {
+                steam.land();
+            }
             let [build, countdown, flight] = std::array::from_fn(|_| recording.f64());
             let look = Look {
                 build,

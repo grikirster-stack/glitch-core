@@ -5,11 +5,13 @@
 use super::{touch::BOX, Answer, Deed, GameWorld, Hitch, Input, Rocket, Tap, Target};
 use crate::{
     body::{cell_of, center, TILE},
+    cabin::Dials,
     canvas::Rect,
     catalog::Machine as Kind,
     math::Vec2,
     room::{Fixture, Room},
     sound::Sound,
+    terrain::Biome,
     worldgen::Cell,
 };
 use alloc::string::String;
@@ -24,6 +26,22 @@ impl GameWorld {
     /// Комната, в которой сейчас котик.
     pub fn room(&self) -> Option<&Room> {
         self.room.as_ref()
+    }
+
+    /// Что показывают приборы кабины.
+    pub fn dials(&self) -> Dials {
+        let voyage = &self.voyage;
+        Dials {
+            time: self.clock.seconds,
+            is_night: self.clock.is_night(),
+            countdown: voyage.countdown,
+            flies: voyage.flight.is_some(),
+            fuel: voyage.fuel(),
+            fuels: voyage.siege.fuels,
+            here: self.land.biome,
+            target: self.destination(),
+            open: Biome::ALL.map(|land| self.can_fly(land)),
+        }
     }
 
     /// Дверца котолёта, у которой стоит котик. Собранного и на земле.

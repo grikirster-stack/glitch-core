@@ -10,6 +10,8 @@ const OUTPUT := "res://engine/target/rocket.bin"
 const SEED := 31337
 const FLIGHTS := 6
 const DRAW_EVERY := 7
+## Столько кадров после посадки.
+const LANDS := 60
 const CABINS := 60
 const SPACES := 40
 
@@ -96,14 +98,16 @@ func _run() -> void:
 		var plan := Plan.new()
 		rocket.voyage = plan
 		rocket._dice.seed = SEED + number
-		# Сначала его собирают, потом он стоит, отсчитывает и улетает.
-		var frames := 240 + 30 + 60 * 5 + 90
+		# Сначала его собирают, потом он стоит, отсчитывает и улетает, а под конец садится.
+		var frames := 240 + 30 + 60 * 5 + 90 + LANDS
 		canvas.out.put_16(frames)
 		for frame in frames:
 			var time := frame / 60.0
 			plan.rocket_build = minf(1.0, time / 4.0)
 			plan.countdown = 9.5 - time if time >= 4.5 and time < 9.5 else -1.0
-			plan.flight = time - 9.5 if time >= 9.5 else -1.0
+			plan.flight = time - 9.5 if time >= 9.5 and frame < frames - LANDS else -1.0
+			if frame == frames - LANDS:
+				rocket.dust()
 			rocket._process(1.0 / 60.0)
 			for value: float in [plan.rocket_build, plan.countdown, plan.flight]:
 				canvas.out.put_double(value)

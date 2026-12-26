@@ -302,7 +302,7 @@ impl Voyage {
     }
 
     /// Доля бака.
-    fn fuel(&self) -> f64 {
+    pub(super) fn fuel(&self) -> f64 {
         self.rocket.as_ref().map_or(0.0, |rocket| rocket.fuel)
     }
 

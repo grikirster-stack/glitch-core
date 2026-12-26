@@ -4,11 +4,12 @@
 use crate::{
     canvas::{Canvas, Rect},
     catalog::Rgba,
-    math::{round, sin, Vec2},
+    math::{cos, round, sin, Vec2},
     rng::Rng,
     world::STEP,
 };
 use alloc::vec::Vec;
+use core::f32::consts::PI;
 
 const OUT: Rgba = Rgba::opaque(0x4A3A44);
 pub(crate) const BODY: Rgba = Rgba::opaque(0xF2994A);
@@ -73,6 +74,17 @@ impl Steam {
         Self {
             puffs: Vec::new(),
             dice: Rng::new(seed),
+        }
+    }
+
+    /// Котолёт сел: пыль из-под сопла летит в обе стороны.
+    pub fn land(&mut self) {
+        for _ in 0..18 {
+            let turn = self.dice.between(PI * 1.05, PI * 1.95);
+            let at = Vec2::new(self.dice.between(-20.0, 20.0), -2.0);
+            let way = Vec2::new(cos(turn), sin(turn) * 0.4);
+            let speed = way * self.dice.between(30.0, 70.0);
+            self.puffs.push((at, speed, self.dice.between(0.6, 1.3)));
         }
     }
 
