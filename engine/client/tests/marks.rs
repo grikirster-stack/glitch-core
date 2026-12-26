@@ -76,7 +76,13 @@ fn gamepad_keeps_the_fog_route_and_never_toggles_twice_on_hold() {
     push(&mut app, Button::X);
     push(&mut app, Button::A);
     check_saved(&dir, true);
-    push(&mut app, Button::B);
+    // В ту же долю секунды нажали «назад», «туман» и «вправо». До карты
+    // не должно дойти ни одно из нажатий этого кадра.
+    app.gamepad(Gamepad {
+        buttons: Button::B.bit() | Button::X.bit() | Button::Right.bit(),
+        ..Gamepad::default()
+    });
+    app.gamepad(Gamepad::default());
     assert_eq!(app.summary(), page);
     let mut after = vec![0; WIDTH * HEIGHT];
     app.render(&mut after);
@@ -97,8 +103,15 @@ fn a_failed_write_leaves_the_previous_setting_in_force() {
     press(&mut app, Action::Bag);
     let blocked = dir.join("worlds/settings.cfg");
     fs::create_dir_all(&blocked).unwrap();
+    let mut before = vec![0; WIDTH * HEIGHT];
+    app.render(&mut before);
     press(&mut app, Action::Enter);
     assert!(blocked.is_dir());
+    let mut failed = vec![0; WIDTH * HEIGHT];
+    app.render(&mut failed);
+    let switch = 245 * WIDTH..295 * WIDTH;
+    assert!(failed != before);
+    assert!(before[switch.clone()] == failed[switch]);
     fs::remove_dir(&blocked).unwrap();
     // Файл оборвался или содержит незнакомый для записи тип. Не теряем чужие поля.
     for original in ["[access]\nsound=1\nkeys={", "[new]\nextra=Vector2(1, 2)\n"] {

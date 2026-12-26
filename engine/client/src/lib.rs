@@ -689,8 +689,13 @@ impl App {
         let leaned = self.controller.leaned();
         let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
         let leaned = leaned.filter(|_| menu);
+        let marks = self.marks.open();
         for button in pressed.into_iter().chain(leaned) {
             self.push(button);
+            // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
+            if self.marks.open() != marks {
+                break;
+            }
         }
     }
 
