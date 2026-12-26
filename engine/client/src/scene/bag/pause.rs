@@ -30,6 +30,8 @@ use mur_glitch_core::{
 #[must_use]
 #[derive(Debug, PartialEq)]
 pub(crate) enum Wish {
+    /// Сохранить мастерскую и начать обычную игру на её копии.
+    PlayMap,
     /// Записать мир и вернуться к карте.
     Leave,
     /// Закрыть программу.
@@ -75,6 +77,7 @@ enum Page {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Button {
     Resume,
+    PlayMap,
     Turn(Page),
     Leave,
     Quit,
@@ -288,6 +291,7 @@ impl Scene {
             Button::Resume => self.resume(),
             Button::Turn(page) => self.turn_pause(page),
             Button::Leave => return Some(Wish::Leave),
+            Button::PlayMap => return Some(Wish::PlayMap),
             Button::Quit => return Some(Wish::Quit),
             Button::Sound => {
                 let next = self.sound.checked_sub(1).unwrap_or(3);
@@ -461,7 +465,9 @@ impl Scene {
         }
         list.push((Button::Turn(Page::Help(0)), "Управление".into()));
         list.push((Button::Turn(Page::Settings), "Настройки".into()));
-        if let Some(fish) = self.world.purse.fish {
+        if self.world.is_workshop() {
+            list.push((Button::PlayMap, "Играть на этой карте".into()));
+        } else if let Some(fish) = self.world.purse.skill_fish() {
             let name = if self.phone {
                 "Навыки"
             } else {
@@ -475,7 +481,12 @@ impl Scene {
             list.push((Button::Quit, "Выход из игры".into()));
         }
         let half = self.phone.then_some(300);
-        self.stack("Пауза", "Мир ждёт тебя", list, half)
+        let lead = if self.world.is_workshop() {
+            "Обычная игра начнётся на копии карты"
+        } else {
+            "Мир ждёт тебя"
+        };
+        self.stack("Пауза", lead, list, half)
     }
 
     fn lay_settings(&self) -> Sheet {

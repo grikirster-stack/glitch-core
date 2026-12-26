@@ -54,6 +54,8 @@ pub struct Profile {
     pub zoom: f64,
 
     pub fish: i64,
+    /// Кошельки рукотворных карт (`Game.fish_account`).
+    pub maps: BTreeMap<String, i64>,
     /// Расписки за рыбок: сколько уже выдала каждая касса каждого мира ([`Purse::paid`]).
     pub paid: BTreeMap<String, i64>,
     /// Уровни навыков, упакованные `Skills.pack`.
@@ -136,6 +138,16 @@ impl Profile {
             zoom: number("view", "zoom").unwrap_or(0.0),
 
             fish: int("wallet", "fish").unwrap_or(0).max(0),
+            maps: config
+                .values
+                .iter()
+                .filter_map(|(section, key, value)| match value {
+                    Variant::Int(total) if section == "wallet" && key.starts_with("map_") => {
+                        Some((key.clone(), (*total).max(0)))
+                    }
+                    _ => None,
+                })
+                .collect(),
             paid: config
                 .values
                 .iter()
