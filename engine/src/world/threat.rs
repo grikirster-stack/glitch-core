@@ -717,16 +717,19 @@ impl GameWorld {
         self.threat.dice.state()
     }
 
-    /// Напугать теней вокруг точки: сирена, взрыв.
-    pub fn scare(&mut self, at: Vec2, radius: f64, seconds: f64) {
+    /// Напугать теней вокруг точки: сирена, взрыв, звон сторожа. Возвращает, сколько их было.
+    pub fn scare(&mut self, at: Vec2, radius: f64, seconds: f64) -> u32 {
         let mut pack = core::mem::take(&mut self.phantoms);
+        let mut count = 0;
         for phantom in &mut pack {
             if square(phantom.position - at) <= radius * radius {
                 phantom.drop_fish(self);
                 phantom.scare(seconds, at);
+                count += 1;
             }
         }
         self.phantoms = pack;
+        count
     }
 
     /// Удар по тени из точки `from`. Рассеявшаяся роняет добычу и, если повезёт, шкатулку.

@@ -106,8 +106,8 @@ func run() -> void:
 	await _tap_e()
 	await _tap_e()
 	ok("ушли с берега и позвали снова — в дневнике одно возвращение", _story("paw_return") == 1)
-	ok("песня остаётся в файле хозяина, в снимок входа не попадает",
-			Game.save_state().has("star_echo") and not Save.gather_join()["game"].has("star_echo"))
+	ok("песня — и в файле хозяина, и в снимке входа: по сети она общая",
+			Game.save_state().has("star_echo") and Save.gather_join()["game"].get("star_echo") == Game.save_state()["star_echo"])
 	_travel()
 	await _at_home()
 	await _piano()

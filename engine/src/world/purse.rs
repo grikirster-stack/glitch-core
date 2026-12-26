@@ -1,5 +1,5 @@
-//! Кошелёк котика: рыбки за добрые дела (`Game.give_fish`, `Profile.credit_fish`). Он общий на все миры,
-//! поэтому в файл мира не попадает: кто открыл мир, тот его и даёт.
+//! Рыбки за добрые дела (`Game.give_fish`, `Profile.credit_fish`). Кошельки хранятся в профиле.
+//! У каждой карты из мастерской свой счёт, а навыки всегда оплачивает общий.
 
 use super::GameWorld;
 use crate::{
@@ -20,6 +20,10 @@ const LOCK: i32 = 12;
 pub struct Purse {
     /// `None` — рыбки тут даром, но и заработать их нельзя: так в мастерской.
     pub fish: Option<i64>,
+    /// Балансы карт из профиля по ключам `map_<fish_run>`. Текущий баланс лежит в `fish`.
+    pub maps: BTreeMap<String, i64>,
+    /// На карте из мастерской — ключ её счёта и остаток общих рыбок.
+    pub map: Option<(String, i64)>,
     /// Сколько рыбок пришло на последнем шаге.
     pub earned: i64,
     /// Сколько уже выдала каждая касса каждого мира. По этим распискам кошелёк не возьмёт те же
@@ -28,6 +32,38 @@ pub struct Purse {
 }
 
 impl Purse {
+    /// Перейти на счёт карты или вернуться к общему (`Game.fish_account`).
+    fn select(&mut self, account: Option<String>) {
+        if self.map.as_ref().map(|(key, _)| key) == account.as_ref() {
+            return;
+        }
+        if let Some((old, common)) = self.map.take() {
+            if let Some(balance) = self.fish.replace(common) {
+                self.maps.insert(old, balance);
+            }
+        }
+        if let Some(key) = account {
+            let balance = self.maps.get(&key).copied().unwrap_or(0);
+            let common = self.fish.replace(balance).unwrap_or(0);
+            self.map = Some((key, common));
+        }
+    }
+
+    /// Сколько рыбок можно потратить на навыки. В мастерской обучение выключено.
+    pub fn skill_fish(&self) -> Option<i64> {
+        let fish = self.fish?;
+        Some(self.map.as_ref().map_or(fish, |(_, common)| *common))
+    }
+
+    /// Цену уже проверили в `can_learn`.
+    pub(super) fn pay_skill(&mut self, price: u32) {
+        if let Some((_, common)) = &mut self.map {
+            *common -= i64::from(price);
+        } else {
+            self.spend_up_to(price as i32);
+        }
+    }
+
     pub(super) fn earn(&mut self, count: i32) {
         if let Some(fish) = self.fish.as_mut().filter(|_| count > 0) {
             *fish += i64::from(count);
@@ -80,10 +116,17 @@ impl GameWorld {
     /// Дать миру кошелёк. `run` — случайное число: по нему расписки нового мира отличаются от
     /// расписок другого мира с тем же сидом. Мир из файла свой номер уже знает. Рыбок, которые
     /// кошелёк уже получил, старая запись мира лишается (`Game.restore_cash`).
-    pub fn take_purse(&mut self, purse: Purse, run: i64) {
-        if self.rest.get("world").is_none() {
-            self.set_game("fish_run", format!("{run}").as_str().into());
-        }
+    pub fn take_purse(&mut self, mut purse: Purse, run: i64) {
+        let game = self.rest.get("game").unwrap_or(&Variant::Nil);
+        let map = game.flag("handmade", false) && !self.is_workshop();
+        let run = if self.rest.get("world").is_none() && game.get("fish_run").is_none() {
+            format!("{run}")
+        } else {
+            self.run()
+        };
+        // Запомним и номер старой игры до перелёта, пока сид края ещё не сменился.
+        self.set_game("fish_run", run.as_str().into());
+        purse.select(map.then(|| format!("map_{run}")));
         self.open_purse(purse);
     }
 
@@ -136,8 +179,11 @@ impl GameWorld {
 
     /// Номер игры. Копии старого мира, который своего номера не знает, считаются одним миром.
     fn run(&self) -> String {
-        let game = self.rest.get("game");
-        let run = game.map_or("", |game| game.text("fish_run", ""));
+        let saved = self.rest.get("game").and_then(|game| game.get("fish_run"));
+        if let Some(Variant::Int(number)) = saved {
+            return format!("{number}");
+        }
+        let run = saved.and_then(Variant::as_str).unwrap_or("");
         if is_number(run) || run.strip_prefix("old_").is_some_and(is_number) {
             run.to_owned()
         } else {

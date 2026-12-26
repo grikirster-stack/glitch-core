@@ -13,7 +13,7 @@ use crate::{
     terrain::Biome,
 };
 use alloc::{rc::Rc, vec::Vec};
-use core::f64::consts::{FRAC_PI_2, PI, TAU};
+use core::f64::consts::{PI, TAU};
 
 const NIGHT: [Rgba; 2] = [Rgba::opaque(0x0B0E24), Rgba::opaque(0x23285A)];
 const DAY: [Rgba; 2] = [Rgba::opaque(0x6FA8E0), Rgba::opaque(0xCFE6F7)];
@@ -227,24 +227,6 @@ fn area(x: f64, y: f64, w: f64, h: f64) -> Rect {
     Rect::new(x, y, w, h)
 }
 
-/// Дуга, как `draw_arc` из стольких точек.
-fn arc(
-    canvas: &mut Canvas,
-    (center, radius): (Vec2, f64),
-    (from, to): (f64, f64),
-    count: usize,
-    width: f64,
-    color: Rgba,
-) {
-    let point = |i: usize| {
-        let turn = i as f64 / (count - 1) as f64 * (to - from) + from;
-        center + Vec2::new(sin(turn + FRAC_PI_2), sin(turn)) * radius
-    };
-    for i in 1..count {
-        canvas.stroke(point(i - 1), point(i), width, color);
-    }
-}
-
 /// Край под пальцем: ближний, если он не дальше шести точек от пятна.
 pub fn land_near(lens: Lens, view: &View, at: Vec2) -> Option<Biome> {
     let globe = Globe::new(lens, view.time, view.news);
@@ -278,10 +260,10 @@ impl Telescope {
         // Труба: латунное кольцо вокруг линзы.
         let Lens { center, radius } = lens;
         let whole = (0.0, TAU);
-        arc(canvas, (center, radius + 3.0), whole, 96, 6.0, BRASS);
+        canvas.arc(center, radius + 3.0, whole, 96, 6.0, BRASS);
         let glint = (PI * 1.1, PI * 1.6);
-        arc(canvas, (center, radius + 0.5), glint, 24, 2.0, BRASS_HI);
-        arc(canvas, (center, radius + 7.0), whole, 96, 2.0, FRAME);
+        canvas.arc(center, radius + 0.5, glint, 24, 2.0, BRASS_HI);
+        canvas.arc(center, radius + 7.0, whole, 96, 2.0, FRAME);
     }
 
     /// Небо полосами по четыре точки, ночью звёзды, днём облачка.
@@ -464,9 +446,9 @@ fn markers(canvas: &mut Canvas, globe: Globe, view: &View) {
     if let Some(target) = view.target.filter(|&target| target != view.here) {
         let at = globe.land(number(target));
         let pulse = 0.5 + 0.5 * sin(view.time * 4.0);
-        let ring = (at, spot + 3.0 + pulse * 2.0);
+        let radius = spot + 3.0 + pulse * 2.0;
         let color = ROUTE.alpha(0.7 + 0.3 * pulse);
-        arc(canvas, ring, (0.0, TAU), 32, 2.0, color);
+        canvas.arc(at, radius, (0.0, TAU), 32, 2.0, color);
         fly_over(canvas, globe, (here, at), view.time);
     }
     let at = globe.land(number(view.chosen));

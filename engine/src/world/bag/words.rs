@@ -100,6 +100,27 @@ impl Notice {
 }
 
 impl GameWorld {
+    /// Первая вещь в порядке рецептов и число остальных (ItemNotes.unlock_names).
+    pub fn unlock_names(&self, mut recipes: impl Iterator<Item = usize>) -> Option<String> {
+        let out = self.catalog.recipes().get(recipes.next()?)?.out;
+        let name = self.catalog.item_name(out);
+        Some(match recipes.count() {
+            0 => name.into(),
+            more => format!("{name} (+{more})"),
+        })
+    }
+
+    /// В списке рецептов о будущих открытиях говорят до первой находки.
+    /// Есть ли сейчас материалы, для подсказки не важно.
+    pub fn unlock_hint(&self, item: Item) -> Option<String> {
+        if self.is_workshop() || self.bag.seen.contains(item) {
+            return None;
+        }
+        let opened = self.catalog.opened_by(item, &self.known());
+        self.unlock_names(opened)
+            .map(|names| format!("Откроет: {names}"))
+    }
+
     /// Чего не хватает на рецепт: коротко и вместе с тем, как добыть первое. Вторая строка пуста,
     /// если подсказать нечего.
     pub fn lack_words(&self, recipe: usize) -> [String; 2] {

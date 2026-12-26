@@ -196,6 +196,8 @@ pub(crate) struct Scene {
     pub cues: Vec<Cue>,
     /// Игрок здесь что-то изменил, а не просто прошёлся.
     pub touched: bool,
+    /// Только у игры, начатой из мастерской в этом сеансе.
+    pub(crate) map_start: Option<crate::MapStart>,
     /// Край и день, до которого мир уже записан.
     day: (i64, i64),
     sketch: Canvas,
@@ -258,6 +260,7 @@ impl Scene {
         let mut scene = Self {
             gallery,
             touched: false,
+            map_start: None,
             day: (land.seed, world.clock.day),
             minimap: Minimap::new(&world),
             world,
@@ -539,6 +542,10 @@ impl Scene {
             None => return false,
         }
         true
+    }
+
+    pub(crate) fn map_to_save(&mut self) -> &mut GameWorld {
+        &mut self.world
     }
 
     pub fn world(&self) -> &GameWorld {

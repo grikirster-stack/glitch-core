@@ -35,6 +35,7 @@ fn profile_written_by_godot_opens_completely() {
         language: "pt_BR".into(),
         zoom: 1.25,
         fish: 1237,
+        maps: Default::default(),
         paid: [("dawn_31337_0".into(), 7)].into(),
         skills: 0x123456789,
         owned: strings(&["1:3", "2:4"]),

@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 198
-const SCHEMA_HASH: String = "f7175f58631cdb0c11a01dfb1237314d"
+const SCHEMA_PROTO: int = 199
+const SCHEMA_HASH: String = "eae31ef01d008971befa4a07b1064677"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -1844,6 +1844,7 @@ func _codec_inv() -> bool:
 		[Op.SELECT, {"slot": 9}], [Op.UNLOCK, {"node": 5}],
 		[Op.FAIR, {"act": 4, "target": 123456}], [Op.FAIR, {"act": 9, "target": 1}],
 		[Op.ERRAND, {"n": 7}],   # поручение города (ADR-028): какое поручение герой читал на доске
+		[Op.NAME, {"shape": 8, "color": 7, "second": 1, "size": 3}],   # имя вещи за озером (StarEcho)
 	]
 	var all_ok: bool = true
 	var bad_ok: bool = true
@@ -1949,6 +1950,18 @@ func _codec_coop() -> bool:
 			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 1, 3, 65])).is_empty()
 			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.AWAY, 200])).is_empty()
 			and (NetCodec.decode_coop(NetCodec.encode_coop_away([])).get("rows", [0]) as Array).is_empty())
+	# SONG (PROTO 199): что выросло за озером — как в сохранении, без сна Гостя.
+	var song: Dictionary = {"fallen": true, "awake": true, "color": 4, "beats": 3, "worked": 0x1FE, "words": [
+			{"shape": 1, "color": 1, "notes": [1, 4]}, {"shape": 8, "color": 7, "notes": [7, 1, 7]}]}
+	var wire: PackedByteArray = NetCodec.encode_coop_song(song)
+	ok("COOP SONG — 15 Б на два имени, туда-обратно", wire.size() == 15 and NetCodec.decode_coop(wire).get("song") == song,
+			"%d Б, %s" % [wire.size(), str(NetCodec.decode_coop(wire).get("song"))])
+	var asleep: Dictionary = NetCodec.decode_coop(NetCodec.encode_coop_song({"fallen": true})).get("song", {})
+	ok("COOP SONG: звёздочка упала, а лапа ещё спит", bool(asleep.get("fallen")) and not bool(asleep.get("awake", true))
+			and int(asleep.get("color", -1)) == 0 and (asleep.get("words", [0]) as Array).is_empty(), str(asleep))
+	ok("COOP SONG: битый кадр — пусто", NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.SONG, 3, 1])).is_empty()
+			and NetCodec.decode_coop(wire.slice(0, wire.size() - 1)).is_empty()
+			and NetCodec.decode_coop(PackedByteArray([NetCodec.CoopEv.SONG, 3, 1, 2, 0, 0, 200])).is_empty())
 	return true
 
 

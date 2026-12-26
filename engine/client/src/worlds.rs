@@ -1,8 +1,10 @@
 //! Миры игрока на диске и его профиль. Файлы версии на Godot только читаем, играют в них
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
+mod trial;
 mod workshop;
-pub(crate) use workshop::{create_workshop, open_workshop, workshop_slots};
+pub(crate) use trial::MapFile;
+pub(crate) use workshop::{create_map, create_workshop, open_workshop, workshop_slots};
 
 use crate::screen::Device;
 use mur_glitch_core::{
@@ -130,17 +132,23 @@ pub(crate) fn write_colors(own: &Path, seen: u8) -> io::Result<()> {
     write_local(own, COLORS, &format!("{seen}\n"))
 }
 
-/// Кошелёк рыбок, общий на все миры. Профиль версии на Godot мы только читаем, поэтому в своём
-/// файле держим, на сколько рыбок кошелёк с тех пор изменился, и расписки: по строке на кассу.
+/// Профиль Godot только читаем. Первая строка — изменение общих рыбок,
+/// строки с @map_ — изменения отдельных карт. Остальные строки — общие расписки.
 pub(crate) fn purse(own: &Path, profile: &Profile) -> Purse {
     let file = fs::read_to_string(own.join(PURSE)).unwrap_or_default();
     let mut lines = file.lines();
     let change = lines.next().and_then(|line| line.parse::<i64>().ok());
     let mut paid = profile.paid.clone();
+    let mut maps = profile.maps.clone();
     for line in lines {
         let receipt = line.rsplit_once(' ');
         let receipt = receipt.and_then(|(key, total)| Some((key, total.parse().ok()?)));
         if let Some((key, total)) = receipt {
+            if let Some(account) = key.strip_prefix('@').filter(|key| key.starts_with("map_")) {
+                let base = profile.maps.get(account).copied().unwrap_or(0);
+                maps.insert(account.to_owned(), base.saturating_add(total).max(0));
+                continue;
+            }
             let known = paid.entry(key.to_owned()).or_insert(total);
             *known = total.max(*known);
         }
@@ -148,6 +156,7 @@ pub(crate) fn purse(own: &Path, profile: &Profile) -> Purse {
     let fish = profile.fish.saturating_add(change.unwrap_or(0));
     Purse {
         fish: Some(fish.max(0)),
+        maps,
         paid,
         ..Purse::default()
     }
@@ -158,7 +167,20 @@ pub(crate) fn write_purse(own: &Path, profile: &Profile, purse: &Purse) -> io::R
     let Some(fish) = purse.fish else {
         return Ok(());
     };
-    let mut file = format!("{}\n", fish - profile.fish);
+    let mut maps = purse.maps.clone();
+    let shared = if let Some((account, shared)) = &purse.map {
+        maps.insert(account.clone(), fish);
+        *shared
+    } else {
+        fish
+    };
+    let mut file = format!("{}\n", shared - profile.fish);
+    for (account, total) in maps {
+        let diff = total - profile.maps.get(&account).copied().unwrap_or(0);
+        if diff != 0 {
+            file += &format!("@{account} {diff}\n");
+        }
+    }
     for (key, total) in &purse.paid {
         if profile.paid.get(key) != Some(total) {
             file += &format!("{key} {total}\n");
@@ -226,7 +248,18 @@ pub(crate) fn name(path: &Path) -> String {
 
 /// Открыть мир. Вместо ошибки — слова для экрана.
 pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static str> {
+    open_checked(path, player, None)
+}
+
+pub(crate) fn open_checked(
+    path: &Path,
+    player: Player,
+    original: Option<&[u8]>,
+) -> Result<GameWorld, &'static str> {
     let file = fs::read(path).map_err(|_| "Файл не читается")?;
+    if original.is_some_and(|bytes| file != bytes) {
+        return Err("Мастерская изменилась. Игра продолжится");
+    }
     let save = if is_own(path) {
         save::decode(&file)
     } else {
@@ -297,14 +330,13 @@ pub(crate) fn receive(
     let letters = world.title.chars();
     let letters = letters.map(|c| if c.is_alphanumeric() { c } else { '_' });
     let path = free(own, &format!("s_{}", letters.collect::<String>()));
-    write(&path, &world).map_err(|_| "Мир не записался: мало места")?;
-    Ok(path)
+    create_copy(&path, &save::encode(&world.save())).map_err(|_| "Мир не записался")
 }
 
 /// Куда писать мир. Открытый из файла этой версии пишется в него же, а мир из Godot и новый
 /// край — в свободный файл: чужое сохранение остаётся каким было.
 pub(crate) fn target(own: &Path, from: Option<&Path>, world: &GameWorld) -> PathBuf {
-    if let Some(path) = from.filter(|path| is_own(path)) {
+    if let Some(path) = from.filter(|path| is_own(path) && path.parent() == Some(own)) {
         return path.to_owned();
     }
     match from.and_then(slot) {
@@ -327,14 +359,46 @@ fn free(own: &Path, name: &str) -> PathBuf {
     path
 }
 
-/// Записать мир во временный файл, перечитать его и только тогда подменить прежний.
-pub(crate) fn write(path: &Path, world: &GameWorld) -> io::Result<()> {
+/// Между выбором имени и записью могли занять слот. Выбираем следующий
+/// с тем же основанием. Обе копии останутся в атласе.
+pub(crate) fn create_copy(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    // AlreadyExists от папки означает, что на её месте файл. Только коллизия
+    // имени самого мира даёт повод искать следующий номер.
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let bytes = save::encode(&world.save());
+    let stem = slot(path).ok_or(io::ErrorKind::InvalidInput)?;
+    let mut next = path.to_owned();
+    let mut number = 1;
+    loop {
+        match create(&next, bytes) {
+            Ok(()) => return Ok(next),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                number += 1;
+                next.set_file_name(format!("{stem}_{number}.{OWN}"));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Первую запись проверяем как обычную, но файл могло успеть занять другое окно.
+fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let file = File::create_new(path)?;
+    if let Err(error) = write_checked(path, file, bytes) {
+        let _ = fs::remove_file(path);
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// Записать мир во временный файл, перечитать его и только тогда подменить прежний.
+pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
     let temp = path.with_extension("tmp");
-    write_checked(&temp, File::create(&temp)?, &bytes)?;
+    write_checked(&temp, File::create(&temp)?, bytes)?;
     fs::rename(temp, path)
 }
 

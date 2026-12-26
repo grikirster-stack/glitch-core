@@ -3,6 +3,10 @@ extends Node2D
 ## «Кто позвал первым?» — первое имя у дикого озера. Рисунок в мире, без
 ## коллизий и своего ввода. Цель E и тапа выбирает Player вместе с остальными.
 ## Проба песни живёт до ухода с берега. В файл летит только StarEchoSong.
+##
+## По сети озеро и голоса общие (ADR-039, правило 8): что упало, проснулось и названо, решает хост и шлёт всем
+## (share → take), а лапу, пробу голосов и Гостя каждый видит у себя. Спел имя — клиент просит хост
+## (InvOp.NAME), кто первый, того и имя.
 
 const HIT := Rect2(-31, -73, 87, 77)
 const REACH := 86.0
@@ -10,6 +14,10 @@ const CLOSE := 46.0
 const BEAT := 0.39
 const FLIGHT := 1.65
 const NO_BANK := Vector2i(-1, -1)
+## Лапа услышит котика клиента и чуть дальше: его место у хоста отстаёт.
+const NET_SLACK := 32.0
+const FAR := "Лапа не расслышала. Подойди к самой воде с лепестком!"   # i18n: таблица
+const TAKEN := "За озером уже так поют. Выбери другой лепесток или форму!"   # i18n: таблица
 const Choir := preload("res://scripts/world/star_echo_choir.gd")
 const Guest := preload("res://scripts/world/star_echo_guest.gd")
 const Yard := preload("res://scripts/world/star_echo_yard.gd")
@@ -38,6 +46,8 @@ var _source: Vector2
 var _voice: int = 0
 var _reply: bool = false
 var _call: bool = false
+## Звёздочка упала — показать, как она летит к озеру.
+var _due: bool = false
 var _away: bool = false
 var _piano: MeowPiano
 var _keys: int = 0
@@ -65,6 +75,7 @@ func reset() -> void:
 	_search = 0.0
 	_fall = 0.0
 	_call = false
+	_due = false
 	_away = false
 	_recovered = false
 	_guest_time = 0.0
@@ -85,7 +96,7 @@ func _cancel() -> void:
 
 
 func enabled() -> bool:
-	if Net.is_online() or Game.creative or Game.handmade or Game.in_mission() or Game.on_paper or WorldPack.active():
+	if Game.creative or Game.handmade or Game.in_mission() or Game.on_paper or WorldPack.active():
 		return false
 	# Небо и подсказка спрашивают каждый кадр. Не разбираем дату заново.
 	if _daily_seed != Game.voyage.home_seed or _daily_title != Save.title:
@@ -159,9 +170,10 @@ func bloomed(bud: LightBud) -> void:
 		return
 	var song := Game.star_song
 	if not song.awake:
-		song.awake = true
-		_call = true
-		_search = 0.0
+		if Net.is_authority():
+			var was := _seen()
+			song.awake = true
+			_changed(was)
 	elif song.shape_for(bud.bloom) >= 0 and _peace() and is_instance_valid(Game.player) \
 			and Game.player.global_position.distance_to(bud.global_position) < 280.0:
 		_sing(song.tune(bud.bloom), bud.global_position, true, song.shape_for(bud.bloom))
@@ -169,17 +181,26 @@ func bloomed(bud: LightBud) -> void:
 
 func _process(delta: float) -> void:
 	var song := Game.star_song
+	var on: bool = Game.state == Game.State.PLAYING and is_instance_valid(Game.player) and enabled()
+	var judge: bool = on and Net.is_authority()
 	# Первые сумерки оставляем колокольчику. Быстрый садовник и старый
 	# мир не ждут заката. Учитываем и цветок, выросший в отсутствие героя.
-	if not song.awake and Game.light_blooms > 0 and enabled():
+	if judge and not song.awake and Game.light_blooms > 0:
 		song.awake = true
-	if Game.state != Game.State.PLAYING or not is_instance_valid(Game.player) \
-			or (not song.awake and _fall <= 0.0 and (song.fallen or Game.day_number < 2 or not Game.is_dusk())) or not enabled():
+		share()
+	var evening: bool = not song.fallen and Game.day_number >= 2 and Game.is_dusk()
+	if not on or not (song.awake or evening or _due or _fall > 0.0):
 		if visible or _left > 0 or _keys > 0 or echo_pulse > 0.0:
 			reset()
 		return
+	_search -= delta
+	if _search <= 0.0:
+		_search = 1.0
+		_find_bank()
+	if judge and _peace():
+		_judge()
 	var p = Game.player
-	if not _peace() or p.dead or p.indoors():
+	if Net.no_view or not _peace() or p.dead or p.indoors():
 		_cancel()
 		_guest_time = 0.0
 		hide()
@@ -187,14 +208,7 @@ func _process(delta: float) -> void:
 		return
 	_tick_song(delta)
 	_tick_piano(p)
-	if not _recovered and song.awake:
-		_recovered = true
-		Yard.recover()
 	_tick_guest(p, delta)
-	_search -= delta
-	if _search <= 0.0:
-		_search = 1.0
-		_find_bank()
 	if bank == NO_BANK:
 		visible = _guest_time > 0.0
 		if visible:
@@ -202,8 +216,8 @@ func _process(delta: float) -> void:
 		return
 	if song.color != 0 and p.global_position.distance_squared_to(global_position) > 4.0 * REACH * REACH:
 		_away = true
-	if not song.fallen:
-		song.fallen = true
+	if _due:
+		_due = false
 		_fall = FLIGHT
 		_from = p.global_position + Vector2(-signf(global_position.x - p.global_position.x) * 165.0, -126.0)
 	if _call:
@@ -221,6 +235,123 @@ func _process(delta: float) -> void:
 	if visible and PixelCanvas.can_draw():
 		queue_redraw()
 
+
+# ------------------------------------------------------------------ КТО СЧИТАЕТ МИР
+
+## Дела двора — в копилку форм, звёздочка — в озеро. Котик хозяина мира бывает и дома, и на другом конце карты:
+## хватит любого, кто сейчас на улице.
+func _judge() -> void:
+	var song := Game.star_song
+	if not _recovered and song.awake:
+		_recovered = true
+		Yard.recover()
+	if not song.fallen and bank != NO_BANK and Knock.heroes().any(_outside):
+		var was := _seen()
+		song.fallen = true
+		_changed(was)
+
+
+static func _outside(h) -> bool:
+	return is_instance_valid(h) and not h.dead and not h.indoors()
+
+
+## Имя для формы shape (0 — роща): лепесток цвета mask, второй голос и сколько слогов. "" — имя дано, иначе
+## почему нет. Клиент просит командой InvOp.NAME, поэтому место и лепесток сверяем заново.
+func give_name(p, shape: int, mask: int, second: int, size: int) -> String:
+	var song := Game.star_song
+	if not enabled() or not song.awake or bank == NO_BANK or not _peace() or not _outside(p) or mask < 1 or mask > 7 \
+			or p.global_position.distance_to(global_position) > REACH + (NET_SLACK if Net.is_online() else 0.0) \
+			or not _has_petal(p.inv, mask, shape):
+		return FAR
+	var was := _seen()
+	var tune: Array[int] = []
+	if shape == 0:
+		if song.color != 0:
+			return TAKEN
+		# Лапа снимает отпечаток. Не вынимаем предмет даже при полном рюкзаке.
+		song.color = mask
+		song.beats = clampi(size, 2, 3)
+		tune = song.tune(mask)
+		Chronicle.note("grove", "", "", song.color * 10 + song.beats)   # хроника мира
+	else:
+		if song.shape_for(second) < 0 and second != mask:
+			return TAKEN
+		tune = StarEchoSong.compose(mask, second, clampi(size, 2, 3))
+		if not song.learn(shape, mask, tune):
+			return TAKEN
+	_changed(was)
+	_tell_all(p, shape, mask, tune)
+	return ""
+
+
+## Радужный лепесток поёт первым голосом, красным, — но только роще.
+static func _has_petal(inv, mask: int, shape: int) -> bool:
+	return inv.count_of(Herbarium.petal(mask)) > 0 \
+			or (shape == 0 and mask == StarEchoSong.voice(LightBud.RAINBOW) and inv.count_of(IDs.I.PETAL_RAINBOW) > 0)
+
+
+## Кто дал имя, слышит о роще и о счёте голосов, остальные — кто его дал.
+func _tell_all(p, shape: int, mask: int, tune: Array[int]) -> void:
+	var called: String = StarEchoSong.packed(tune)
+	var tone: Color = LightBud.tone_of(mask)
+	var n: int = Game.star_song.words.size() + 1
+	for h in Knock.heroes():
+		if h == p and shape == 0:
+			h.tell(Tr.pack("«%s!» Смотри, за озером выросла роща. Она поёт за тобой!", [called]), tone)
+		elif h == p:
+			h.tell(Tr.pack("%s «%s»! Голосов теперь %d из 7.", [Tr.word(StarEchoSong.SHAPES[shape]), called, n]), tone)
+		else:
+			# TRANSLATORS: по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+			h.tell(Tr.pack("{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7.", {"who": Chronicle.nick_of(p),
+					"what": Tr.word(StarEchoSong.SHAPES[shape]), "name": called, "n": n}), tone)
+
+
+## Что уже известно: упала, проснулась, цвет рощи, сколько имён.
+func _seen() -> Array:
+	var song := Game.star_song
+	return [song.fallen, song.awake, song.color, song.words.size()]
+
+
+func _changed(was: Array) -> void:
+	_show_news(was)
+	share()
+
+
+## Хост: всем, что теперь за озером. Вошедшему это приносит снимок мира.
+func share() -> void:
+	if Net.is_host():
+		Net.send_on(0, NetCodec.Msg.COOP, NetCodec.encode_coop_song(Game.star_song.save_state()))
+
+
+## Что решили не здесь: клиенту — хост, серверу края — вселенная (Universe). Сон Гостя у каждого свой.
+func take(d: Dictionary) -> void:
+	var song := Game.star_song
+	var was := _seen()
+	d["dream"] = song.dream
+	song.load_state(d, false)
+	_changed(was)
+
+
+## Что нового — каждому на экран: звёздочка летит, лапа зовёт, новое имя звучит и мигает на горизонте. Кто в
+## это время примерял голос, начнёт заново: голос или форму мог занять друг.
+func _show_news(was: Array) -> void:
+	var song := Game.star_song
+	if song.fallen and not was[0]:
+		_due = true
+		_search = 0.0
+	if song.awake and not was[1]:
+		_call = true
+		_search = 0.0
+	if song.color != 0 and was[2] == 0:
+		_cancel()
+		_sing(song.tune(song.color), global_position, true, 0)
+	elif song.words.size() > int(was[3]):
+		var word: Dictionary = song.words.back()
+		_cancel()
+		_sing(song.tune(word.color), global_position, true, word.shape)
+
+
+# ------------------------------------------------------------------ КОТИК У ЛАПЫ
 
 func in_reach(pos: Vector2) -> bool:
 	return visible and bank != NO_BANK and global_position.distance_squared_to(pos) <= REACH * REACH \
@@ -295,15 +426,27 @@ func interact(p) -> void:
 	if preview != mask or _length(p) != _notes:
 		_try_voice(p, mask)
 		return
-	# Лапа снимает отпечаток. Не вынимаем предмет даже при полном рюкзаке.
-	song.color = StarEchoSong.voice(mask)
-	song.beats = _notes
-	PlayDiary.act(p, "story", "grove")
-	Chronicle.note("grove", "", "", song.color * 10 + song.beats)   # хроника мира
+	_ask_name(p, 0, StarEchoSong.voice(mask), 0)
+
+
+## Спел — имя даёт тот, кто считает мир: своему котику сразу, котику клиента — по команде.
+func _ask_name(p, shape: int, mask: int, second: int) -> void:
+	var size: int = _notes
 	_cancel()
-	_sing(song.tune(song.color), global_position, true, 0)
-	p.tell(Tr.pack("«%s!» Смотри, за озером выросла роща. Она поёт за тобой!", [
-			StarEchoSong.name_for(song.color, song.beats)]), grove_color())
+	if Net.is_authority():
+		_named(p, shape, give_name(p, shape, mask, second, size))
+	else:
+		InvOps.send(NetCodec.InvOp.NAME, {"shape": shape, "color": mask, "second": second, "size": size},
+				func(_ok: bool, no: String) -> void: _named(p, shape, no))
+
+
+func _named(p, shape: int, no: String) -> void:
+	if not is_instance_valid(p):
+		return
+	if no != "":
+		p.tell(no, StarEchoArt.LIGHT)
+	else:
+		PlayDiary.act(p, "story", "grove" if shape == 0 else "star_word")
 
 
 func _interact_words(p) -> void:
@@ -338,15 +481,8 @@ func _interact_words(p) -> void:
 	elif pointed > 0:
 		choir.second = pointed
 	elif _notes == _length(p):
-		var shape := choir.shape
-		var tune := choir.notes(mask, _notes)
-		if song.learn(shape, mask, tune):
-			_cancel()
-			_sing(tune, global_position, true, shape)
-			PlayDiary.act(p, "story", "star_word")
-			p.tell(Tr.pack("%s «%s»! Голосов теперь %d из 7.", [Tr.s(StarEchoSong.SHAPES[shape]),
-					StarEchoSong.title(tune), song.words.size() + 1]), LightBud.tone_of(mask))
-			return
+		_ask_name(p, choir.shape, mask, choir.second)
+		return
 	_try_voice(p, mask)
 
 

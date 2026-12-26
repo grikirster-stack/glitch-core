@@ -1855,8 +1855,10 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## FRIEND — делить ли хозяйство с котиком (Ф2, #984; NetLapse.set_friend): метка хозяина u16 (tag,
 ## Chest.owner_tag его uid — та, что в списке игроков) · вкл u8 (on).
 ## FAIR — действие ярмарки u8 (act), номер двора или направление u32 (target).
+## NAME — спеть лапе из озера имя (StarEcho.give_name): форма u8 (shape, 0 — роща) · цвет u8 (color) · второй
+## голос u8 (second) · слогов u8 (size). Лепесток и место героя хост сверяет сам.
 ## Только дописывать в конец.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY, FRIEND, FAIR }
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY, FRIEND, FAIR, NAME }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1914,7 +1916,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg);
 ##   ERRAND — номер поручения города u8 (n, место в CityBoard.ORDERS);
 ##   DAILY — номер задания дня u8 (task, место в DailyWorld.TASKS);
-##   FRIEND — метка хозяина u16 (tag) · вкл u8 (on: 1 — делить хозяйство, 0 — не делить).
+##   FRIEND — метка хозяина u16 (tag) · вкл u8 (on: 1 — делить хозяйство, 0 — не делить);
+##   NAME — форма u8 (shape) · цвет u8 (color) · второй голос u8 (second) · слогов u8 (size).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	match op:
@@ -1961,6 +1964,9 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 		InvOp.FRIEND:
 			s.put_u16(int(d.get("tag", 0)) & 0xFFFF)
 			s.put_u8(1 if bool(d.get("on", false)) else 0)
+		InvOp.NAME:
+			for key in ["shape", "color", "second", "size"]:
+				s.put_u8(int(d.get(key, 0)) & 0xFF)
 		InvOp.SETUP:
 			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
 			s.put_u8(int(d.get("dir", 0xFF)) & 0xFF)
@@ -1977,7 +1983,7 @@ const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_A
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
 		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1, InvOp.DAILY: 1,
-		InvOp.FRIEND: 3, InvOp.FAIR: 5}
+		InvOp.FRIEND: 3, InvOp.FAIR: 5, InvOp.NAME: 4}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -2019,6 +2025,8 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 		InvOp.FRIEND:
 			# Друзья хозяйства (NetLapse.set_friend): с кем делить хозяйство и делить ли.
 			return {"tag": s.get_u16(), "on": s.get_u8() != 0}
+		InvOp.NAME:
+			return {"shape": s.get_u8(), "color": s.get_u8(), "second": s.get_u8(), "size": s.get_u8()}
 		InvOp.RENT:
 			# Вещь за рыбки — прокат курорта или лавка Города котиков: какой предмет (рыбки
 			# клиент уже отдал из своего кошелька).
@@ -2306,6 +2314,7 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_fair({"id": 3, "raid_mode": 1, "taken": 2, "raider": "A", "raid_day": 6, "rows": [{"id": 4, "away": true, "bank": Vector2i(16, 7)}]}),
 		encode_fair({"sites": {1: Vector2i(12, 22), 2: Vector2i(99, 18)}}),
 		encode_inv_args(InvOp.FRIEND, {"tag": 0x1234, "on": true}),   # друзья хозяйства (Ф2)
+		encode_inv_args(InvOp.NAME, {"shape": 2, "color": 5, "second": 1, "size": 3}),   # имя для вещи за озером
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),
 		encode_chest(cell_idx(Vector2i(21, 34)), CHEST_OPEN, [[60, 2, 0x2A12345678], [0, 0]]),   # семечко с памятью (PROTO 126)
 		encode_tech(TechEv.UNLOCK, 12, 1),
@@ -2332,12 +2341,17 @@ static func inv_schema_sample() -> PackedByteArray:
 ##   AWAY (хост → вошедшему, канал 2; PROTO 101): карточка «С возвращением!» сетевого мира —
 ##     u8 n · n × (str8 строка, u16 предмет-значок; 0 — без значка). Первая строка —
 ##     приветствие (NetAway.rows).
+##   SONG (хост → всем, канал 0; PROTO 199): что выросло за озером (StarEchoSong) — u8 флаги (1 — звёздочка
+##     упала, 2 — лапа проснулась) · u8 цвет рощи · u8 слогов в её имени · u16 дела двора (биты форм) · u8 n ·
+##     n × (u8 форма, u8 цвет, u8 второй голос, u8 слогов). Имена — номерами слогов: каждый поёт их на своём языке.
 
 ## События COOP. Только дописывать в конец.
-enum CoopEv { NONE, DEATH, RELAY, STATS, CORE, AWAY }
+enum CoopEv { NONE, DEATH, RELAY, STATS, CORE, AWAY, SONG }
 const COOP_WIPE: int = 1
 ## Строк в карточке «С возвращением!» и длина строки в байтах (AWAY).
 const AWAY_ROWS_MAX: int = 12
+## Имён за озером, кроме рощи (SONG; StarEchoSong.EXTRA).
+const SONG_WORDS_MAX: int = 6
 
 
 static func encode_coop_death(delay: float, wipe: bool) -> PackedByteArray:
@@ -2406,8 +2420,26 @@ static func encode_coop_away(rows: Array) -> PackedByteArray:
 	return s.data_array
 
 
+## d — как в сохранении (StarEchoSong.save_state). Мелодию вещи игра собирает сама: цвет, второй голос, длина.
+static func encode_coop_song(d: Dictionary) -> PackedByteArray:
+	var s: StreamPeerBuffer = StreamPeerBuffer.new()
+	s.put_u8(CoopEv.SONG)
+	s.put_u8(int(bool(d.get("fallen", false))) | (int(bool(d.get("awake", false))) << 1))
+	s.put_u8(int(d.get("color", 0)) & 0xFF)
+	s.put_u8(int(d.get("beats", 0)) & 0xFF)
+	s.put_u16(int(d.get("worked", 0)) & 0xFFFF)
+	var words: Array = (d.get("words", []) as Array).slice(0, SONG_WORDS_MAX)
+	s.put_u8(words.size())
+	for word in words:
+		s.put_u8(int(word["shape"]) & 0xFF)
+		s.put_u8(int(word["color"]) & 0xFF)
+		s.put_u8(int(word["notes"][1]) & 0xFF)
+		s.put_u8((word["notes"] as Array).size() & 0xFF)
+	return s.data_array
+
+
 ## {kind: DEATH, delay, wipe} · {kind: RELAY, have, req} · {kind: CORE, arcs, cell}
-## · {kind: STATS, team, players} · {kind: AWAY, rows} · {} у битого.
+## · {kind: STATS, team, players} · {kind: AWAY, rows} · {kind: SONG, song} · {} у битого.
 static func decode_coop(b: PackedByteArray) -> Dictionary:
 	var s: StreamPeerBuffer = _reader(b)
 	if s.get_available_bytes() < 1:
@@ -2475,6 +2507,23 @@ static func decode_coop(b: PackedByteArray) -> Dictionary:
 			if s.get_available_bytes() != 0:
 				return {}
 			d["rows"] = rows
+		CoopEv.SONG:
+			if s.get_available_bytes() < 6:
+				return {}
+			var flags: int = s.get_u8()
+			var song: Dictionary = {"fallen": (flags & 1) != 0, "awake": (flags & 2) != 0, "color": s.get_u8(),
+					"beats": s.get_u8(), "worked": s.get_u16()}
+			var n: int = s.get_u8()
+			if n > SONG_WORDS_MAX or s.get_available_bytes() != 4 * n:
+				return {}
+			var words: Array = []
+			for i in n:
+				var shape: int = s.get_u8()
+				var mask: int = s.get_u8()
+				var second: int = s.get_u8()
+				words.append({"shape": shape, "color": mask, "notes": [mask, second, mask] if s.get_u8() == 3 else [mask, second]})
+			song["words"] = words
+			d["song"] = song
 		_:
 			return {}
 	return d
@@ -2491,6 +2540,8 @@ static func coop_schema_sample() -> PackedByteArray:
 		encode_coop_core(0x15, Vector2i(-1, -1)),
 		encode_coop_stats([120, 30, 7, 2], [["Аня", 1], ["Борис", 0]]),   # i18n: нет — образец кадра для хэша схемы
 		encode_coop_away([["С возвращением! Тебя не было 3 ч.", 0], ["В сундуках прибавилось: уголь × 48.", 9]]),   # i18n: нет — образец кадра для хэша схемы
+		encode_coop_song({"fallen": true, "awake": true, "color": 1, "beats": 2, "worked": 6, "words": [{"shape": 1, "color": 4,
+				"notes": [4, 1]}, {"shape": 2, "color": 2, "notes": [2, 1, 2]}]}),
 	]
 	for p in parts:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
