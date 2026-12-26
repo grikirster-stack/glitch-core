@@ -1,23 +1,28 @@
 //! Звук клиента: что котик сделал, то и слышно в динамиках.
 use mur_episode::{
-    audio::{Speaker, BLOCK},
+    audio::{Speaker, Voice, BLOCK},
     Action, App,
 };
+use mur_glitch_core::{math::Vec2, sound::mixer::Hum};
 use std::fs;
+
+/// Самый громкий отсчёт за столько порций.
+fn loudest(speaker: &mut Speaker, blocks: usize) -> u16 {
+    let samples = (0..blocks).flat_map(|_| {
+        let mut block = [0; BLOCK];
+        assert!(speaker.fill(&mut block), "игра ещё открыта");
+        block
+    });
+    samples.map(i16::unsigned_abs).max().unwrap()
+}
 
 /// Прожить полсекунды и сказать, какой отсчёт вышел самым громким.
 fn listen(app: &mut App, speaker: &mut Speaker) -> u16 {
-    let mut loudest = 0;
-    for _ in 0..5 {
+    let tenths = (0..5).map(|_| {
         app.advance(100);
-        for _ in 0..9 {
-            let mut block = [0; BLOCK];
-            assert!(speaker.fill(&mut block), "игра ещё открыта");
-            let most = block.iter().map(|sample| sample.unsigned_abs()).max();
-            loudest = loudest.max(most.unwrap());
-        }
-    }
-    loudest
+        loudest(speaker, 9)
+    });
+    tenths.max().unwrap()
 }
 
 fn enter_the_meadow(app: &mut App) {
@@ -54,4 +59,21 @@ fn a_digging_cat_is_heard_and_the_profile_can_mute_it() {
     app.pointer(0, 320, 200, true);
     assert_eq!(listen(&mut app, &mut speaker), 0, "звук выключен");
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_vent_hums_until_told_to_stop() {
+    let mut voice = Voice::default();
+    let mut speaker = voice.speaker();
+    let at = Vec2::new(500., 300.);
+    voice.listen(at, 640.);
+    voice.hum(vec![Hum {
+        id: 1,
+        at,
+        volume: -14.,
+    }]);
+    assert!(loudest(&mut speaker, 40) > 100);
+    voice.hum(Vec::new());
+    loudest(&mut speaker, 2);
+    assert_eq!(loudest(&mut speaker, 40), 0);
 }

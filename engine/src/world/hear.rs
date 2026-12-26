@@ -1,7 +1,7 @@
 //! Что слышно в мире. Чем звучит, как громко и каким тоном — числа из вызовов `Sfx` в
 //! scripts/entities/player.gd, scripts/autoload/world.gd и scripts/machines. Играет клиент.
 
-use super::{Building, GameWorld, Notice, Work, STEP};
+use super::{threat::MUZZLE, Building, GameWorld, Notice, Omen, Work, STEP};
 use crate::{
     beams::Device,
     body::center,
@@ -9,8 +9,12 @@ use crate::{
     drops,
     hero::{Feats, Hero},
     inventory::Moved,
+    night::vents_near,
     paws::Event,
-    sound::{mixer::HEARING, Cue, Pitch, Sound},
+    sound::{
+        mixer::{Hum, HEARING},
+        Cue, Pitch, Sound,
+    },
     worldgen::{Cell, PlantKind},
 };
 use alloc::vec::Vec;
@@ -22,6 +26,9 @@ const STEP_GAP: f64 = 0.26;
 /// За столько шагов мира вслух остывают не больше стольких клеток лавы.
 const HISS_STEPS: u32 = 9;
 const HISS_BURST: u32 = 3;
+/// Как громко гудит вентиляция, откуда сейчас выйдет тень, и как — просто в сумерках.
+const WARNING: f32 = -14.0;
+const DUSK: f32 = -20.0;
 
 /// Звуки последнего шага и то, что для них надо помнить.
 #[derive(Clone, Debug, Default)]
@@ -33,9 +40,40 @@ pub struct Ear {
     /// Сколько клеток прошипело и через сколько шагов их счёт начнётся заново.
     hissed: u32,
     hiss_rest: u32,
+    /// Гудят вентиляции: откуда вот-вот выйдет тень и три ближайшие в сумерках.
+    warned: Vec<Hum>,
+    dusk: Vec<Hum>,
+    /// Сколько раз вентиляции начинали гудеть.
+    hummed: u32,
 }
 
 impl Ear {
+    /// Вентиляции, которые гудят сейчас.
+    pub fn hums(&self) -> Vec<Hum> {
+        [&self.dusk[..], &self.warned].concat()
+    }
+
+    fn hum(&mut self, Cell { x, y }: Cell, volume: f32) -> Hum {
+        self.hummed += 1;
+        Hum {
+            id: self.hummed,
+            at: center((x, y)),
+            volume,
+        }
+    }
+
+    /// Из этой вентиляции скоро выйдет тень.
+    pub(super) fn warn(&mut self, vent: Cell) {
+        let hum = self.hum(vent, WARNING);
+        self.warned.push(hum);
+    }
+
+    /// Замолчать вентиляциям, откуда тени уже вышли. Ждут ещё `left`, и выходят они по очереди.
+    pub(super) fn quiet(&mut self, left: usize) {
+        let gone = self.warned.len() - left;
+        self.warned.drain(..gone);
+    }
+
     fn hear(&mut self, sound: Sound, volume: f64, pitch: impl Into<Pitch>) {
         self.cues.push(Cue {
             sound,
@@ -165,6 +203,55 @@ impl GameWorld {
 
     pub(super) fn hear_turn(&mut self) {
         self.hear(Sound::Place, -14.0, 1.3);
+    }
+
+    /// Что слышно ночью. Удар по котику и сломанная постройка звучат сами.
+    pub(super) fn hear_omens(&mut self) {
+        let middle = |Cell { x, y }: Cell| Some(center((x, y)));
+        for omen in &self.omens {
+            let (sound, at, volume, pitch) = match *omen {
+                Omen::Whisper { .. } => (Sound::DoppelWhisper, None, -10.0, Pitch::from(1.0)),
+                Omen::Buzz { at, pitch } => (Sound::Swarm, Some(at), -10.0, pitch.into()),
+                Omen::Slash { .. } => (Sound::Hit, None, -6.0, 1.4.into()),
+                Omen::Pulse { .. } => (Sound::Power, None, -8.0, 1.0.into()),
+                Omen::Dispelled { .. } => (Sound::Craft, None, -6.0, 0.8.into()),
+                Omen::Dug {
+                    cell,
+                    tile: Tile::VENT_GRATE,
+                } => (Sound::Break, middle(cell), -8.0, 0.7.into()),
+                Omen::Dug { cell, .. } => (Sound::Mine, middle(cell), -12.0, 0.6.into()),
+                Omen::Zap { from, .. } => {
+                    let pharos = from.offset(0.0, MUZZLE);
+                    (Sound::TurretZap, Some(pharos), -8.0, (0.92..=1.08).into())
+                }
+                Omen::Blare { at } => (Sound::Siren, Some(at), -4.0, 1.0.into()),
+                Omen::Steam { .. }
+                | Omen::Arrived { .. }
+                | Omen::Reborn { .. }
+                | Omen::Bite { .. }
+                | Omen::Wrecked { .. }
+                | Omen::Frost { .. } => continue,
+            };
+            self.ear.cues.push(Cue {
+                sound,
+                at,
+                volume,
+                pitch,
+            });
+        }
+    }
+
+    /// В сумерках гудят три ближайшие вентиляции: оттуда ночью и придут тени.
+    pub(super) fn hear_dusk(&mut self) {
+        let dusk = self.clock.is_dusk() && self.danger() > 0.0;
+        if !dusk {
+            self.ear.dusk.clear();
+        } else if self.ear.dusk.is_empty() {
+            for vent in vents_near(self.open_vents(), self.hero.position) {
+                let hum = self.ear.hum(vent, DUSK);
+                self.ear.dusk.push(hum);
+            }
+        }
     }
 
     /// Вещи с земли попали в рюкзак.

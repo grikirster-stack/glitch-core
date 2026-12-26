@@ -666,7 +666,6 @@ impl GameWorld {
         let at = center((cell.x, cell.y));
         self.scare(at, SIREN_RADIUS_TILES * TILE, SIREN_TIME);
         self.omens.push(Omen::Blare { at });
-        self.hear_at(cell, Sound::Siren, -4.0, 1.0);
         Reply::Switched(cell)
     }
 

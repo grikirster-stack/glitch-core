@@ -27,6 +27,22 @@ func take() -> PackedFloat64Array:
 	return heard
 
 
+## Новый мир: петли прежнего замолчали, счёт их начинается заново.
+func forget() -> void:
+	_heard = PackedFloat64Array()
+	_loops = {}
+	_loop_seq = 0
+
+
+## Какие петли звучат, по четыре числа на каждую: ручка, где и громкость.
+func hums() -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for h: int in _loops:
+		var at: Vector2 = _loops[h]["pos"]
+		out.append_array([h, at.x, at.y, _loops[h]["db"]])
+	return out
+
+
 func play(id: String, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
 	return play_at(id, Vector2.INF, volume_db, pitch)
 
@@ -38,6 +54,15 @@ func play_at(id: String, pos: Vector2, volume_db: float = 0.0, pitch: float = 1.
 
 func in_earshot(pos: Vector2) -> bool:
 	return hero.global_position.distance_to(pos) <= HEAR_DIST
+
+
+## Голоса петлям раздаёт настоящий Sfx, а здесь хватает списка.
+func ensure(_id: String) -> bool:
+	return true
+
+
+func _refresh_loops() -> void:
+	pass
 
 
 func _process(_delta: float) -> void:

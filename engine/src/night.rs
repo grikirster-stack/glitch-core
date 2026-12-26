@@ -5,7 +5,7 @@ mod exit;
 mod plan;
 mod record;
 
-pub use exit::Ground;
+pub use exit::{vents_near, Ground};
 pub use plan::{budget, crowd_limit, interval, is_quiet, Shadow, Tonight};
 
 use crate::catalog::balance::*;

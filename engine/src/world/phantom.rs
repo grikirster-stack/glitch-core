@@ -21,6 +21,7 @@ use crate::{
     night::{Body, Shadow},
     rng::Rng,
     shades::Shade,
+    sound::Sound,
     worldgen::Cell,
 };
 use breath::Breath;
@@ -378,6 +379,8 @@ impl Phantom {
         if self.hunts() && !self.frozen && gap < BITE {
             let knock = (world.hero.position - self.position).normalized() * 190.0;
             let damage = self.kind.spec().dmg;
+            // Слышно и пока котик ещё неуязвим после прошлого удара: так в игре.
+            world.hear(Sound::Hit, -4.0, 0.8);
             if world.hero.strike(damage, knock, Hurt::Shadow) {
                 world.omens.push(Omen::Bite {
                     kind: self.kind,

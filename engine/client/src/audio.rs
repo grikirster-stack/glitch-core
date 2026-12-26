@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     math::Vec2,
     sound::{
-        mixer::{Mixer, STEP},
+        mixer::{Hum, Mixer, STEP},
         Cue,
     },
 };
@@ -17,6 +17,8 @@ pub const BLOCK: usize = STEP * 2;
 
 enum Order {
     Play(Cue),
+    /// Вентиляции, которые сейчас гудят.
+    Hum(Vec<Hum>),
     /// Середина экрана и сколько мира видно в ширину.
     Listen(Vec2, f64),
     /// Уровень «Звук» из настроек.
@@ -41,6 +43,11 @@ impl Voice {
 
     pub fn play(&self, cue: Cue) {
         self.send(Order::Play(cue));
+    }
+
+    /// Прочие вентиляции замолчат.
+    pub fn hum(&self, hums: Vec<Hum>) {
+        self.send(Order::Hum(hums));
     }
 
     pub fn listen(&self, ear: Vec2, width: f64) {
@@ -86,6 +93,7 @@ impl Speaker {
                     let now = self.born.elapsed().as_millis() as u64;
                     self.mixer.play(cue, now);
                 }
+                Ok(Order::Hum(hums)) => self.mixer.set_hums(&hums),
                 Ok(Order::Listen(ear, width)) => self.mixer.listen(ear, width),
                 Ok(Order::Level(level)) => self.mixer.set_level(level),
                 Err(TryRecvError::Empty) => return true,

@@ -64,12 +64,12 @@ fn main() {
                 panic!("в выгрузке нет выпавших вещей");
             };
             let mut tosses = tosses.as_chunks().0.iter();
-            for (frame, noise) in expected.list("sounds").iter().enumerate() {
+            for frame in 0..60 {
                 let lying = world.drops.list.len();
                 let start = Instant::now();
                 world.step();
                 lived += start.elapsed();
-                if let Some(wrong) = heard.compare(&world.ear.cues, sounds::rows(noise)) {
+                if let Some(wrong) = heard.listen(&world.ear, expected, frame) {
                     failures += 1;
                     eprintln!("{title}, секунда {}, кадр {frame}, {wrong}", second + 1);
                 }
@@ -103,10 +103,12 @@ fn main() {
         opened / cases.len() as u32
     );
     println!(
-        "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг, звуков {} {:?}",
+        "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг, звуков {} {:?}, \
+         вентиляции гудели {} шагов",
         lived / steps,
         heard.total(),
-        heard.counts()
+        heard.counts(),
+        heard.hums()
     );
     println!(
         "Рассветы вернули столько же: всходов {}, руды {}",

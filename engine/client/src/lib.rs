@@ -274,6 +274,7 @@ impl App {
         }
         if let Some(scene) = self.scene.take() {
             self.book = scene.world().book;
+            self.voice.hum(Vec::new());
         }
         self.change_screen();
         if self.file.exists() {
@@ -567,6 +568,7 @@ impl App {
             }
             scene.settle();
             self.voice.listen(scene.middle(), WIDTH as f64);
+            self.voice.hum(scene.world().ear.hums());
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let dawned = scene.dawned();
             self.scene = Some(scene);

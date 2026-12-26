@@ -47,7 +47,6 @@ fn main() {
         for (second, expected) in room.list("seconds").iter().enumerate() {
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
-            let noises = expected.list("sounds");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             for frame in 0..FRAMES {
                 let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
@@ -80,7 +79,7 @@ fn main() {
                 }
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
-                let noise = heard.compare(&world.ear.cues, sounds::rows(&noises[frame]));
+                let noise = heard.listen(&world.ear, expected, frame);
                 if godot != rust || noise.is_some() {
                     failures += 1;
                     if failures < 8 {
@@ -118,7 +117,12 @@ fn main() {
          {replies}, растений срублено {felled}, посажено {sown}, собрано {picked}",
         rooms.len()
     );
-    println!("Звуков {}: {:?}", heard.total(), heard.counts());
+    println!(
+        "Звуков {}: {:?}. Вентиляции гудели {} кадров",
+        heard.total(),
+        heard.counts(),
+        heard.hums()
+    );
     println!(
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32

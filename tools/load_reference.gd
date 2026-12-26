@@ -813,6 +813,7 @@ func _relive() -> Array:
 		if not WORKING.has(m.kind) and m.get("_light") is Dictionary:
 			_world.remove_light_source(m._light)
 	var life: Array = []
+	_ears.forget()
 	for second in SECONDS:
 		var actions: Array = []
 		for i in 12:
@@ -823,12 +824,14 @@ func _relive() -> Array:
 		var trace := PackedInt32Array()
 		var tosses := PackedFloat64Array()
 		var sounds: Array = []
+		var hums: Array = []
 		for frame in 60:
 			var start := Time.get_ticks_usec()
 			var before := current_scene.get_child_count()
 			_frame()
 			_spent += Time.get_ticks_usec() - start
 			sounds.append(_ears.take())
+			hums.append(_ears.hums())
 			trace.append_array(_trace())
 			for e in _fallen(before):
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
@@ -836,6 +839,7 @@ func _relive() -> Array:
 			"actions": actions,
 			"trace": trace,
 			"sounds": sounds,
+			"hums": hums,
 			"tosses": tosses,
 			"clock": "%d %s %s" % [_game.day_number, _bits(_game.time_of_day), _bits(_game.game_time)],
 			"tiles": _world.tiles.duplicate(),
@@ -893,7 +897,9 @@ func _frame() -> void:
 	# Налёт на базу в ядро ещё не перенесён: этой ночью он «уже был».
 	var raid: int = _threat.last_raid_day
 	_threat.last_raid_day = _game.day_number
+	_game.scenario_mode = false   # в сценариях вентиляции в сумерках молчат
 	_threat.tick(FRAME)
+	_game.scenario_mode = true
 	_threat.last_raid_day = raid
 	for p in _world.plants:
 		if p.kind == "cow" and p.alive:

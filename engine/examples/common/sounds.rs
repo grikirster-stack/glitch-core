@@ -2,14 +2,32 @@
 // Каждая проверка берёт отсюда своё.
 #![allow(dead_code)]
 
-use mur_glitch_core::{godot::Variant, sound::Cue};
+use mur_glitch_core::{godot::Variant, sound::Cue, world::Ear};
 use std::collections::BTreeMap;
 
-/// Сколько каких звуков совпало.
+/// Сколько каких звуков совпало и сколько кадров гудели вентиляции.
 #[derive(Default)]
-pub struct Heard(BTreeMap<String, u32>);
+pub struct Heard {
+    sounds: BTreeMap<String, u32>,
+    hums: u32,
+}
 
 impl Heard {
+    /// Всё, что слышно в кадре `frame` записанной секунды: и звуки, и гул вентиляций.
+    pub fn listen(&mut self, ear: &Ear, second: &Variant, frame: usize) -> Option<String> {
+        let mut hums = ear.hums();
+        hums.sort_by_key(|hum| hum.id);
+        let hums = hums.iter();
+        let hums: Vec<[f64; 4]> = hums
+            .map(|hum| [hum.id.into(), hum.at.x(), hum.at.y(), hum.volume.into()])
+            .collect();
+        self.hums += u32::from(!hums.is_empty());
+        let godot = rows(&second.list("hums")[frame]);
+        let hum = (hums != godot).then(|| format!("гул: {godot:?} и {hums:?}"));
+        let noise = self.compare(&ear.cues, rows(&second.list("sounds")[frame]));
+        noise.or(hum)
+    }
+
     /// Звуки одного шага: совпасть должны все, порядок не важен. Возвращает, что не так.
     pub fn compare(&mut self, cues: &[Cue], rows: &[[f64; 5]]) -> Option<String> {
         let mut extra = cues.to_vec();
@@ -18,7 +36,7 @@ impl Heard {
             match extra.iter().position(|cue| same(cue, row)) {
                 Some(i) => {
                     let name = format!("{:?}", extra.remove(i).sound);
-                    *self.0.entry(name).or_default() += 1;
+                    *self.sounds.entry(name).or_default() += 1;
                 }
                 None => lost.push(row),
             }
@@ -28,11 +46,15 @@ impl Heard {
     }
 
     pub fn total(&self) -> u32 {
-        self.0.values().sum()
+        self.sounds.values().sum()
     }
 
     pub fn counts(&self) -> &BTreeMap<String, u32> {
-        &self.0
+        &self.sounds
+    }
+
+    pub fn hums(&self) -> u32 {
+        self.hums
     }
 }
 
@@ -48,8 +70,8 @@ fn same(cue: &Cue, &[sound, x, y, volume, pitch]: &[f64; 5]) -> bool {
         && (low - SLACK..=high + SLACK).contains(&pitch)
 }
 
-/// Записанные звуки: по пять чисел на каждый.
-pub fn rows(saved: &Variant) -> &[[f64; 5]] {
+/// Записанные звуки, по пять чисел на каждый, или гул, по четыре.
+pub fn rows<const N: usize>(saved: &Variant) -> &[[f64; N]] {
     match saved {
         Variant::PackedFloat64Array(numbers) => numbers.as_chunks().0,
         other => panic!("звуки — не числа, а {other:?}"),

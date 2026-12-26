@@ -718,6 +718,7 @@ impl GameWorld {
         self.tend_plants();
         self.regrow_ores();
         self.work();
+        self.hear_omens();
     }
 
     /// Сменить клетку. Жидкости, свет, лучи и постройки под открытым небом узнают об этом сами.

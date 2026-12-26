@@ -50,6 +50,8 @@ func _build_base(seed_value: int, biome: String, number: int) -> PackedByteArray
 	_threat._rng.seed = _rng.randi()
 	_game.day_number = [3, 4, 6, 8, 2, 5, 7, 9][number]
 	_game.time_of_day = _rng.randf_range(0.655, 0.8)
+	if number == 0:
+		_game.time_of_day = 0.65   # ещё сумерки: тени выйдут через пять секунд, а вентиляции уже гудят
 	_game.game_time = _rng.randf_range(300.0, 9000.0)
 	var left: int = _world.beacon_cell.x + 6
 	var floor_y: int = _world.surface[left + 16]
@@ -123,6 +125,7 @@ func _spend_night() -> Array:
 	_hero.test_input = {"keys": _held, "mouse": Vector2.ZERO, "mouse_buttons": _buttons}
 	_aim_left = 0
 	_shades.dice.seed = _rng.randi()
+	_ears.forget()
 	var out: Array = [{"dice": _shades.dice.seed}]
 	for second in NIGHT_SECONDS:
 		var orders: Array = []
@@ -133,6 +136,8 @@ func _spend_night() -> Array:
 		var frames := PackedFloat64Array()
 		var shades := PackedFloat32Array()
 		var chances := PackedInt64Array()
+		var sounds: Array = []
+		var hums: Array = []
 		for frame in 60:
 			_prowl()
 			_hero.fatigue = 0.0
@@ -157,6 +162,8 @@ func _spend_night() -> Array:
 					_hero.noise, _hero.slash_cd, _hero.emp_cd, _save._item_nodes().size(), _world.machines.size(),
 					_game.stats_kills, _world.vents_sealed.size()])
 			chances.append_array([_shades.dice.state, _threat._rng.state])
+			sounds.append(_ears.take())
+			hums.append(_ears.hums())
 			var pack := get_nodes_in_group("phantom")
 			shades.append(pack.size())
 			for p: Node2D in pack:
@@ -168,6 +175,8 @@ func _spend_night() -> Array:
 			"frames": frames,
 			"shades": shades,
 			"chances": chances,
+			"sounds": sounds,
+			"hums": hums,
 			"tiles": _world.tiles.duplicate(),
 			"buildings": "\n".join(_world.machines.values().map(_building)),
 			"loot": _things(),
