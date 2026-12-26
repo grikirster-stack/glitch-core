@@ -140,7 +140,12 @@ impl Scene {
         let (_, top, _) = self.slot(0);
         let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
         let tall = row * lines.len() as i32;
-        Some(([(FRAME.0 - wide) / 2, top - 17 - tall, wide, tall], lines))
+        // Рисунок и нажатие сдвигаются вместе, когда лента занимает несколько строк.
+        let shift = LINE_TALL * self.lines.lines.len().saturating_sub(1) as i32;
+        Some((
+            [(FRAME.0 - wide) / 2, top - 17 - tall - shift, wide, tall],
+            lines,
+        ))
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
@@ -201,29 +206,50 @@ impl Scene {
         })
     }
 
-    /// Что сказать игроку о прошедшем шаге.
-    pub(super) fn news(&self) -> Option<String> {
+    /// За один шаг могут прийти сразу несколько новостей, например победа и полный рюкзак.
+    pub(super) fn news(&self) -> Vec<String> {
         let world = &self.world;
-        let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
-        let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
-        let words = if let Some(words) = self.ninja_news() {
-            words
-        } else if world.omens.iter().any(won) {
-            "Тень рассеяна! Хорошая работа".into()
-        } else if let Some(tended) = world.tended {
-            words::tended(world, tended)
-        } else if let Some(taken) = world.taken {
-            words::taken(world, taken)
-        } else if let Some(reply) = world.reply {
-            words::reply(world, reply, self.asked)
-        } else if let Some(why) = world.denied {
-            words::denial(why).into()
-        } else if world.drops.events.iter().any(full) {
-            "Рюкзак полон".into()
-        } else if let Some(words) = world.events.iter().find_map(|&e| words::event(world, e)) {
-            words
-        } else {
-            let words = world.paws.events.iter().find_map(|event| match *event {
+        let mut news = Vec::new();
+        let mut add = |line: String| {
+            if !line.is_empty() && !news.contains(&line) {
+                news.push(line);
+            }
+        };
+        if let Some(words) = self.ninja_news() {
+            add(words);
+        }
+        if world
+            .omens
+            .iter()
+            .any(|e| matches!(e, Omen::Dispelled { credit: true, .. }))
+        {
+            add("Тень рассеяна! Хорошая работа".into());
+        }
+        if let Some(tended) = world.tended {
+            add(words::tended(world, tended));
+        }
+        if let Some(taken) = world.taken {
+            add(words::taken(world, taken));
+        }
+        if let Some(reply) = world.reply {
+            add(words::reply(world, reply, self.asked));
+        }
+        if let Some(why) = world.denied {
+            add(words::denial(why).into());
+        }
+        if world
+            .drops
+            .events
+            .iter()
+            .any(|e| matches!(e, drops::Event::Full(_)))
+        {
+            add("Рюкзак полон".into());
+        }
+        for words in world.events.iter().filter_map(|&e| words::event(world, e)) {
+            add(words);
+        }
+        for event in &world.paws.events {
+            let words = match *event {
                 paws::Event::Refused { why, .. } => Some(words::refusal(why)),
                 paws::Event::Foreign { item, .. } if item == Item::LIGHT_BUD => {
                     Some("Посажено! Направь на росток луч")
@@ -237,10 +263,12 @@ impl Scene {
                     (!works).then_some("Это пока не работает")
                 }
                 _ => None,
-            });
-            words?.into()
-        };
-        Some(words).filter(|words| !words.is_empty())
+            };
+            if let Some(words) = words {
+                add(words.into());
+            }
+        }
+        news
     }
 
     pub(super) fn draw_hud(&self, canvas: &mut Canvas) {
@@ -264,15 +292,7 @@ impl Scene {
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
-        let (words, left) = &self.notice;
-        let words = if *left > 0. {
-            text::wrap(words, text::LETTERS)
-        } else {
-            Vec::new()
-        };
         if let Some(([x, y, wide, tall], lines)) = self.plate() {
-            // Длинный ответ занимает место плашки, она уходит выше.
-            let y = y - LINE_TALL * (words.len() as i32 - 1).max(0);
             let area = Rect::new(x as f32, y as f32, wide as f32, tall as f32);
             canvas.fill(area, VEIL, (0, 0));
             let row = tall / lines.len() as i32;
@@ -282,12 +302,16 @@ impl Scene {
             }
         }
         let (_, top, _) = self.slot(0);
-        for (up, line) in (1..).zip(words.iter().rev()) {
-            let width = text::width(line, 1);
+        for (up, line) in (1..).zip(&self.lines.lines) {
+            let width = text::width(&line.text, 1);
             let (x, y) = ((FRAME.0 - width) / 2, top - 1 - LINE_TALL * up);
             let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
-            canvas.fill(plate, VEIL, (0, 0));
-            canvas.label(x, y, 1, line, LINE);
+            let step = self.notes.notes()[line.source].fade();
+            let alpha = step * (255 / mur_glitch_core::notes::FADE_STEPS);
+            let mut background = VEIL;
+            background[3] = (u16::from(VEIL[3]) * u16::from(alpha) / 255) as u8;
+            canvas.fill(plate, background, (0, 0));
+            canvas.fading_label(x, y, &line.text, LINE, alpha);
         }
     }
 
