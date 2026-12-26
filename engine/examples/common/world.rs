@@ -445,6 +445,25 @@ fn work(m: &Building, device: &Device) -> Option<String> {
             format!("{gift} {empty} {locked} {waits} {flash}")
         }
         (Work::FlowerLamp(lamp), _) => lamp.petal.to_string(),
+        (Work::Oven(oven), _) => {
+            let rows = |stock: &[Stack]| {
+                let rows = stock.iter().map(|s| format!("{}×{}", s.item.0, s.count));
+                rows.collect::<Vec<_>>().join(" ")
+            };
+            let (stock, in_work) = (rows(&oven.stock), rows(&oven.in_work));
+            let (bake, inside) = (oven.bake as u8, oven.inside as u8);
+            let (baking, job) = (oven.job.is_some(), bits(oven.job.unwrap_or(0.0)));
+            format!("{stock}, {in_work}, {bake} {inside}, {baking} {job}")
+        }
+        (Work::Cauldron(cauldron), _) => {
+            let ids = |gifts: &[Item]| gifts.iter().map(|gift| gift.0).collect::<Vec<_>>();
+            let (pot, job) = (ids(&cauldron.pot), bits(cauldron.job.unwrap_or(0.0)));
+            let last = cauldron.last.as_ref();
+            let hits = last.map_or(-1, |last| i32::from(last.hits));
+            let last = last.map_or(Vec::new(), |last| ids(&last.pot));
+            let (brewing, puff) = (cauldron.job.is_some(), bits(cauldron.puff));
+            format!("{pot:?}, {brewing} {job}, {last:?}, {hits}, {puff}")
+        }
         (Work::Launcher(launcher), _) => bits(launcher.rest).to_string(),
         (Work::Bud(bud), _) => {
             let (grow, lead, colors) = (bits(bud.grow), bud.lead(), bud.colors());

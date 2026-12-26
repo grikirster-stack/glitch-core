@@ -7,8 +7,8 @@ mod noise;
 pub mod tile;
 
 use self::{noise::Noise, tile::*};
-use crate::rng::Rng;
-use alloc::{boxed::Box, vec, vec::Vec};
+use crate::{hash, rng::Rng};
+use alloc::{boxed::Box, format, vec, vec::Vec};
 
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 180;
@@ -50,6 +50,14 @@ impl Biome {
             Self::Forest => "forest",
             Self::Bones => "bones",
         }
+    }
+
+    /// Сид этого края в игре, которая началась в мире `home` (`Biomes.world_seed`).
+    pub fn seed(self, home: i64) -> i64 {
+        if self == Self::Meadow {
+            return home;
+        }
+        i64::from(hash::text(&format!("{home}/{}", self.id()))) % 2_000_000_000
     }
 
     fn relief(self) -> (f64, f64, f64) {

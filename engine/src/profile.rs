@@ -3,8 +3,10 @@
 //! ателье, схемы, перфокарты, «не слушать»), доступны через [`ConfigFile::get`].
 
 use crate::{
+    brew::Book,
     dna::{self, Patch},
     godot::{ConfigFile, Variant},
+    terrain::Biome,
 };
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
 
@@ -56,6 +58,8 @@ pub struct Profile {
     pub jump_best: u16,
     /// Найденные цвета луча, бит `1 << маска`.
     pub colors_seen: i64,
+    /// Книга рецептов: края, где котик сварил зелье по секретному рецепту.
+    pub book: Book,
 }
 
 impl Profile {
@@ -139,8 +143,21 @@ impl Profile {
             }),
             jump_best: int("play", "trampoline_best").unwrap_or(0).clamp(0, 999) as u16,
             colors_seen: int("play", "colors_seen").unwrap_or(0),
+            book: Biome::ALL
+                .into_iter()
+                .fold(Book::default(), |mut book, land| {
+                    if config.get("brews", land.id()).is_some_and(is_true) {
+                        book.note(land);
+                    }
+                    book
+                }),
         }
     }
+}
+
+/// `bool(value)`: любое число, кроме нуля, — да.
+fn is_true(value: &Variant) -> bool {
+    value.as_float().is_some_and(|value| value != 0.0)
 }
 
 /// До котиков герой ходил в скафандре. Он получает кошачью голову, остальное остаётся.
