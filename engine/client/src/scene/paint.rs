@@ -14,7 +14,7 @@ use mur_glitch_core::{
     catalog::{Catalog, Item, Machine, Rgba, Tile},
     decor::Decor,
     flora::{self, Flora},
-    fog, glow, hero,
+    fog, glow, graves, hero,
     inventory::Stack,
     machines::{self, Album, Pen},
     math::Vec2,
@@ -25,17 +25,18 @@ use mur_glitch_core::{
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
-    world::Pace,
+    world::{Grave, Pace, Spot},
     worldgen::World,
 };
 use std::ops::Range;
+use std::rc::Rc;
 
 /// Крона выходит за корень не дальше стольких точек вбок и вверх (`Plant.DRAWN`).
 const CROWN: (i32, i32) = (160, 260);
 /// Постройка не выходит дальше за середину своей клетки: табло вбок, кольцо вверх.
 const TALL: (i32, i32) = (56, 72);
-/// Тень со всем, что над ней нарисовано, не выходит дальше за середину тела.
-const SHADE: f32 = 40.;
+/// Тень со всем, что над ней нарисовано, и могилка не выходят дальше за свою точку.
+const SHADE: f32 = 50.;
 /// Экран игры — 1280×720 точек, кадр клиента вдвое меньше.
 const ZOOM: f64 = 2.;
 
@@ -44,6 +45,26 @@ const MINT: u32 = 0x76f1cf;
 const IVORY: u32 = 0xfff4d0;
 /// Имя над двойником.
 const NAME: Rgba = Rgba::rgb(0.85, 0.92, 1.).alpha(0.85);
+
+/// Камни могилок: номер, место и окрас — и картинка по ним.
+#[derive(Default)]
+pub(super) struct Stones(Vec<((i64, Spot, u8), Rc<Image>)>);
+
+impl Stones {
+    fn of(&mut self, grave: &Grave, biome: Biome) -> Rc<Image> {
+        const MOST: usize = 64;
+        let key = (grave.seed, grave.spot, grave.coat);
+        if let Some((_, stone)) = self.0.iter().find(|(known, _)| *known == key) {
+            return stone.clone();
+        }
+        if self.0.len() == MOST {
+            self.0.remove(0);
+        }
+        let stone = Rc::new(graves::bake(grave, biome));
+        self.0.push((key, stone.clone()));
+        stone
+    }
+}
 
 /// Картинки тайлов, растений и предметов. Рисуются кодом один раз на все края.
 pub(crate) struct Gallery {
@@ -130,6 +151,7 @@ impl Scene {
         let mut sketch = std::mem::take(&mut self.sketch);
         let mut behind = std::mem::take(&mut self.behind);
         let mut crosses = std::mem::take(&mut self.crosses);
+        let mut stones = std::mem::take(&mut self.stones);
         sketch.clear();
         behind.clear();
         crosses.clear();
@@ -174,6 +196,12 @@ impl Scene {
             };
             sketch.move_to(root);
             self.gallery.flora.draw(&mut sketch, &look);
+        }
+        for grave in &world.graves {
+            if frame.grow(SHADE).contains(grave.at.x, grave.at.y) {
+                let stone = stones.of(grave, biome);
+                graves::draw(&mut sketch, grave, &stone, time);
+            }
         }
         done(&sketch, Material::Glowing);
         sketch.move_to(Vec2::default());
@@ -276,6 +304,7 @@ impl Scene {
         done(&sketch, Material::Glowing);
         (self.sketch, self.seams) = (sketch, seams);
         (self.behind, self.crosses) = (behind, crosses);
+        self.stones = stones;
         self.flashes.clear();
         self.fireworks.draw(&mut self.flashes);
     }

@@ -95,6 +95,7 @@ pub fn sower(case: &Variant) -> Sower {
     let coat = case.int("look", 0) as u8;
     Sower {
         dna: dna::patch(case.text("patch", "")).map_or(0, |patch| dna::of(&patch, coat)),
+        coat: coat & 15,
         nick: case.text("nick", "").into(),
     }
 }
@@ -704,6 +705,29 @@ fn plant(plant: &Plant) -> String {
         point(plant.root),
         plant.floats()
     )
+}
+
+/// Могилки словами, как `_all_graves` в инструменте.
+pub fn graves(world: &GameWorld) -> Variant {
+    let lines = world.graves.iter().map(|grave| {
+        format!(
+            "{} {} {} «{}» {}, {} {} {} {} {} {}, {}, {}",
+            grave.cell.x,
+            grave.cell.y,
+            grave.spot.name(),
+            grave.nick,
+            grave.coat,
+            grave.day,
+            grave.cause,
+            grave.flowers,
+            grave.life,
+            grave.seed,
+            grave.depth,
+            grave.carried,
+            point(grave.at)
+        )
+    });
+    Variant::String(lines.collect::<Vec<_>>().join("\n"))
 }
 
 /// Вещи на земле по алфавиту: мешки и чужое ядро держит отдельно от остальных.

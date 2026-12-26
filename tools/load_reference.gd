@@ -857,8 +857,29 @@ func _fallen(before: int) -> Array:
 	return nodes.filter(func(e: Node) -> bool: return e.get_script() == _items and e.pickup_delay > 0.3)
 
 
+## Могилки по порядку: запись целиком и где сейчас подножие.
+func _all_graves() -> String:
+	var lines: Array = []
+	for i in _world.graves.size():
+		var r: Dictionary = _world.graves[i]
+		lines.append("%d %d %s «%s» %d, %d %s %d %d %d %d, %s, %s" % [r["x"], r["y"], r["kind"], r["nick"], r["coat"], r["day"],
+				r["cause"], r["flowers"], r["life"], r["seed"], r["depth"], r.has("lift"),
+				_point(_world._grave_nodes[i].global_position)])
+	return "\n".join(lines)
+
+
+## Могилки за кадр: под одними выкопали землю, другие падают или едут над головой котика.
+func _tend_graves() -> void:
+	var standing: Array = _world._grave_nodes.duplicate()
+	_world._graves_fall()
+	if standing == _world._grave_nodes:   # новые узлы игра двигает со следующего кадра
+		for grave: Node2D in standing:
+			grave._process(FRAME)
+
+
 ## Кадр игры: World, Game, Threat, потом растения и постройки по порядку.
 func _frame() -> void:
+	_tend_graves()
 	_world._explore_tick()
 	_world._defense_tick(FRAME)
 	if _world._light_door_wait > 0.0:

@@ -231,6 +231,7 @@ func _play() -> Array:
 		var shades := PackedFloat32Array()
 		for frame in 60:
 			_decide()
+			_let_go()
 			_spare()
 			var bits := 0
 			for i in KEYS.size():
@@ -263,8 +264,21 @@ func _play() -> Array:
 			"loot": _things(),
 			"hero": _hero_line(),
 			"plants": _all_plants(),
+			"graves": _all_graves(),
 		})
 	return out
+
+
+## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, и могилку она
+## открывает, как E, — это решает клиент. Броски и нашивки — системы, которых в ядре ещё нет.
+func _let_go() -> void:
+	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
+	var held: ItemStack = _hero.inv.selected_stack()
+	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
+	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
+	var opens: bool = (pointed != null and not pointed.can_turn) or not _hero.use_target(_aim).is_empty()
+	if opens or not own or held.id in PETALS:
+		_buttons[MOUSE_BUTTON_RIGHT] = false
 
 
 ## Кого позвать к котику в начале секунды. Здесь теней выпускает только ночь.
@@ -407,14 +421,7 @@ func _decide() -> void:
 		if not machine and _rng.randi_range(0, 3) > 0:
 			_aim_garden(dig)
 	_aim += _drag
-	# Постройку, которая не крутится, ПКМ открывает, как E, а броски — дело других систем.
-	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
-	var held: ItemStack = _hero.inv.selected_stack()
-	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
-	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
-	if (pointed != null and not pointed.can_turn) or not own or held.id in PETALS:
-		_buttons[MOUSE_BUTTON_RIGHT] = false
-	_held[KEY_X] = pointed != null and _rng.randi_range(0, 30) == 0
+	_held[KEY_X] = _world.machines.has(_world.world_to_cell(_aim)) and _rng.randi_range(0, 30) == 0
 	_held[KEY_E] = _rng.randi_range(0, 40) == 0 or (_held[KEY_E] and _rng.randi_range(0, 40) > 0)
 	if _world.plant_near(_hero.global_position, 34.0) != null:
 		_held[KEY_E] = _rng.randi_range(0, 9) == 0

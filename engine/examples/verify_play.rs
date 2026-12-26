@@ -3,8 +3,8 @@
 mod look;
 
 use look::{
-    beckon, compare, compare_save, floats, hero, meet, numbers, player, relive, settle, sower,
-    sweep_wrecks, things, trace, tree,
+    beckon, compare, compare_save, floats, graves, hero, meet, numbers, player, relive, settle,
+    sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
     brew::Book,
@@ -216,6 +216,7 @@ fn state(world: &GameWorld) -> Vec<(&'static str, Variant)> {
     ));
     parts.push(("backs", Variant::PackedByteArray(world.backs.to_vec())));
     parts.push(("loot", things(world)));
+    parts.push(("graves", graves(world)));
     parts.push(("hero", Variant::String(hero(world))));
     parts
 }

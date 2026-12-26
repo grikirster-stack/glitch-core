@@ -7,7 +7,7 @@ use mur_glitch_core::{
     godot::{ConfigFile, Dictionary, Variant},
     inventory::Inventory,
     legacy_save::{Bundle, Error, LegacySave},
-    profile::Profile,
+    profile::{Profile, DEFAULT_NICK},
     skills::Skills,
     world::{save, GameWorld, Player, Sower},
 };
@@ -73,7 +73,8 @@ pub(crate) fn sower(profile: &Profile) -> Sower {
     let coat = (profile.look & 15) as u8;
     Sower {
         dna: profile.chest.map_or(0, |patch| dna::of(&patch, coat)),
-        nick: profile.nick.clone().unwrap_or_default(),
+        coat,
+        nick: profile.nick.clone().unwrap_or(DEFAULT_NICK.into()),
     }
 }
 

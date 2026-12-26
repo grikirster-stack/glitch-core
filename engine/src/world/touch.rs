@@ -6,6 +6,7 @@ use super::{registry::is_waiting, Building, GameWorld, Picked, Taken, Work, STEP
 use crate::{
     beams::{Device, BLUE, GREEN, RED},
     body::{cell_of, center},
+    canvas::Rect,
     catalog::{balance::EMBER_FUEL_MAX, Item, Machine as Kind, Place, Tile},
     inventory::Stack,
     math::Vec2,
@@ -42,6 +43,8 @@ pub enum Deed {
     Load,
     /// Потрясти дерево или собрать то, что созрело.
     Pick,
+    /// Прочесть надпись на могилке или положить цветок из лапы.
+    Grave,
     /// Разобрать, если держать.
     Dismantle,
 }
@@ -85,6 +88,18 @@ pub enum Reply {
     Repaired(Cell),
     Taken(Taken),
     Picked(Picked),
+    /// Могилка по её номеру в [`GameWorld::graves`]: прочли надпись, положили цветок, цветов
+    /// уже не прибавить.
+    Epitaph(usize),
+    Flowered(usize),
+    Overgrown(usize),
+    /// Клавиша X взяла могилку в лапы или поставила на новое место.
+    Lifted(usize),
+    Settled(usize),
+    /// Сюда могилку не поставить: нет земли или клетка занята.
+    Groundless,
+    /// До этого места с могилкой в лапах не дотянуться.
+    Distant,
     /// Дальше — окно клиента или система, которой в ядре ещё нет.
     Foreign(Cell),
 }
@@ -146,9 +161,15 @@ impl GameWorld {
             let (cell, deed) = (Cell { x, y }, Deed::Pick);
             Some(Target { cell, deed })
         };
+        let grave = || {
+            let i = self.grave_near(self.hero.position)?;
+            let (x, y) = cell_of(self.graves[i].at.offset(0.0, -8.0));
+            let (cell, deed) = (Cell { x, y }, Deed::Grave);
+            Some(Target { cell, deed })
+        };
         let idle = |i, away| (away <= REACH && self.can_dismantle(i)).then_some(Deed::Dismantle);
         let idle = || self.nearest(idle).map(|(_, target)| target);
-        working.or_else(ripe).or_else(idle)
+        working.or_else(ripe).or_else(grave).or_else(idle)
     }
 
     /// Ближайшая к герою постройка, у которой нашлось дело, и расстояние до неё.
@@ -238,10 +259,14 @@ impl GameWorld {
         doors.min_by(|(a, _), (b, _)| a.total_cmp(b))
     }
 
-    /// Что значит правая кнопка или палец на клетке. `None` — решают лапы. Постройку, которая
+    /// Что значит правая кнопка или палец в этой точке. `None` — решают лапы. Постройку, которая
     /// крутится, они крутят, но палец с киркой (`placing` — ложь) нажимает и на неё, кроме
     /// зеркала.
-    pub fn tap(&self, cell: Cell, placing: bool) -> Option<Tap> {
+    pub fn tap(&self, at: Vec2, placing: bool) -> Option<Tap> {
+        /// Могилка стоит не по клеткам: на неё показывают в такой рамке от подножия.
+        const BOX: Rect = Rect::new(-20.0, -44.0, 40.0, 58.0);
+        let (x, y) = cell_of(at);
+        let cell = Cell { x, y };
         let building = self.building_at(cell);
         let turns = building.is_some_and(|i| self.buildings[i].turns());
         let mirror = building.is_some_and(|i| self.buildings[i].kind == Kind::Mirror);
@@ -256,7 +281,13 @@ impl GameWorld {
                 Deed::Door | Deed::Open | Deed::Collect | Deed::Load | Deed::Use
             )
         };
-        let target = self.target(cell).filter(|target| target.cell == cell);
+        let target = self.target(cell);
+        if target.is_some_and(|target| target.deed == Deed::Grave) {
+            let grave = self.grave_near(self.hero.position)?;
+            let spot = at - self.graves[grave].at;
+            return BOX.contains(spot.x, spot.y).then_some(Tap::Use);
+        }
+        let target = target.filter(|target| target.cell == cell);
         if target.is_some_and(|target| acts(&target.deed)) {
             return Some(Tap::Use);
         }
@@ -300,6 +331,11 @@ impl GameWorld {
                 key.used = true;
                 let plant = self.plant_near().filter(|_| fresh)?;
                 return Some(Reply::Picked(self.pick_plant(plant)));
+            }
+            (Deed::Grave, _) => {
+                key.used = true;
+                let grave = self.grave_near(self.hero.position).filter(|_| fresh)?;
+                return Some(self.visit_grave(grave));
             }
             (Deed::Open, Some(i)) if self.buildings[i].kind == Kind::CatBed => {
                 key.used = true;
