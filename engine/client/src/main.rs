@@ -189,12 +189,13 @@ fn smoke() -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
+    let argument = std::env::args_os().nth(1);
+    if argument.as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
         return smoke();
     }
     #[cfg(windows)]
     {
-        windows::run().inspect_err(windows::show_error)
+        windows::run(argument.map(Into::into)).inspect_err(windows::show_error)
     }
     #[cfg(not(windows))]
     {

@@ -305,12 +305,17 @@ pub fn show_error(error: &io::Error) {
     }
 }
 
-pub fn run() -> io::Result<()> {
+/// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.
+pub fn run(file: Option<PathBuf>) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
     let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
+    }
+    if let Some(path) = file {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        app.receive(&std::fs::read(&path)?, &name);
     }
     let mut client = Client { app, last: None };
     window(&mut client, false)
