@@ -9,8 +9,8 @@ const STEM: i32 = 6;
 /// На сколько пикселей вырезан край листвы в каждой точке.
 const FRINGE: [i32; 16] = [2, 1, 0, 0, 1, 2, 1, 0, 1, 2, 2, 1, 0, 0, 1, 2];
 
-/// w — проволока, d — ободок, y — бумага, h — свет, c — огонёк, t — кисточка.
-const GARLAND: [&str; 13] = [
+/// Фонарик гирлянды: w — проволока, d — ободок, y — бумага, h — свет, c — огонёк, t — кисточка.
+pub const LANTERN: [&str; 13] = [
     "................",
     "wwwwwwwwwwwwwwww",
     ".......ww.......",
@@ -220,7 +220,7 @@ fn foliage(texture: i32, mask: u8) -> Picture {
 
 fn garland(t: &mut Picture) {
     let [paper, rim, light] = pal::YARD_GLOW;
-    for (y, row) in (0..).zip(GARLAND) {
+    for (y, row) in (0..).zip(LANTERN) {
         for (x, ch) in (0..).zip(row.bytes()) {
             let color = match ch {
                 b'w' => pal::YARD_WIRE,
