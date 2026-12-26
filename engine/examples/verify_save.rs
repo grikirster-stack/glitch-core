@@ -40,6 +40,10 @@ fn main() {
             "world" => compare(expect, world(input)),
             "bundle" => compare(expect, bundle(input)),
             "config" => compare(expect, config(input)),
+            "settings" => {
+                let config = ConfigFile::parse(input).unwrap();
+                vec![(input.into(), config.text().as_bytes().into())]
+            }
             "profile" => compare(expect, profile(input)),
             _ => panic!("Неизвестная проверка {kind}"),
         };
@@ -56,7 +60,7 @@ fn main() {
         *checked.entry(kind).or_insert(0) += 1;
     }
     assert_eq!(failures, 0, "Количество расхождений");
-    assert_eq!(checked.len(), 6, "Проверены не все части: {checked:?}");
+    assert_eq!(checked.len(), 7, "Проверены не все части: {checked:?}");
     println!("Godot и Rust прочитали одинаково, а значения и записали: {checked:?}");
 }
 

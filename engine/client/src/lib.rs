@@ -23,7 +23,6 @@ use mur_glitch_core::brew::Book;
 use mur_glitch_core::cat::Look;
 use mur_glitch_core::discovery::Discovery;
 use mur_glitch_core::episode::{World, CELL, DIRT, SEED};
-use mur_glitch_core::godot::ConfigFile;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::GameWorld;
@@ -181,13 +180,14 @@ impl App {
         } else {
             Device::Keys
         };
+        let worlds = dir.join("worlds");
         Ok(Self {
             world,
             page: None,
-            worlds: dir.join("worlds"),
+            profile: worlds::profile(&worlds, None),
+            worlds,
             saves: None,
             own: Vec::new(),
-            profile: Profile::read(&ConfigFile::default()),
             voice: Voice::default(),
             book: Book::default(),
             fish: None,
@@ -482,10 +482,9 @@ impl App {
     }
 
     fn find_worlds(&mut self) {
-        self.own = worlds::list(&self.worlds, self.saves.as_deref());
-        if let Some(folder) = &self.saves {
-            self.profile = worlds::profile(folder);
-        }
+        let saves = self.saves.as_deref();
+        self.own = worlds::list(&self.worlds, saves);
+        self.profile = worlds::profile(&self.worlds, saves);
     }
 
     /// Атлас открывается на последнем мире игрока, а когда их нет — на первом крае.
