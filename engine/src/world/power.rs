@@ -224,6 +224,24 @@ impl Burner {
         }
     }
 
+    /// Годится ли вещь в топку.
+    pub(super) fn burns(&self, item: Item) -> bool {
+        flame(item) != 0
+    }
+
+    /// Вынуть другое топливо и погасить пламя другого цвета. `None` — вынимать нечего.
+    pub(super) fn make_room(&mut self, item: Item) -> Option<Vec<Stack>> {
+        let alien = self.left > 0.0 && ![0, flame(item)].contains(&self.color);
+        if !alien && self.fuel.iter().all(|stack| stack.item == item) {
+            return None;
+        }
+        (self.left, self.color) = (0.0, 0);
+        let fuel = core::mem::take(&mut self.fuel).into_iter();
+        let (same, other) = fuel.partition(|stack| stack.item == item);
+        self.fuel = same;
+        Some(other)
+    }
+
     /// Подбросить топливо. Возвращает, сколько влезло.
     fn add(&mut self, parcel: Stack) -> u32 {
         let taken = parcel.count.min(FUEL_MAX.saturating_sub(self.units()));
@@ -463,6 +481,14 @@ impl GameWorld {
             }
             self.sync_searchlight(i);
         }
+    }
+
+    /// Зажечь прожектор заново: сменилась линза или рубильник.
+    pub(super) fn relight(&mut self, i: usize) {
+        if let Some(light) = self.buildings[i].work.take_light() {
+            self.lights.remove(light);
+        }
+        self.sync_searchlight(i);
     }
 
     /// Жёлтый маяк — прожектор (`Pharos._sync_light`).

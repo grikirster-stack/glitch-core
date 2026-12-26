@@ -10,12 +10,14 @@ mod plant;
 mod power;
 mod refit;
 mod registry;
+mod touch;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use plant::{Plant, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
+pub use touch::{Deed, Key, Reply, Target};
 
 use crate::{
     beams::{Beams, Doors, WHITE},

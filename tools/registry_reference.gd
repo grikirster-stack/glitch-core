@@ -1,14 +1,16 @@
 extends SceneTree
-## Эталон ADR-037: постройки в лапах и под ударом. Настоящий герой ставит, крутит, забирает и чинит
-## их, удары ломают, налёт останавливает. В engine/target/registry.bin — файлы миров и действия:
-## что сделано, что ответила игра, что упало на землю, рюкзак, постройки, лучи и свет после каждого.
+## Эталон ADR-037: постройки в лапах и под ударом. Настоящий герой ставит, крутит и забирает их,
+## держит E, удары ломают, налёт останавливает. В engine/target/registry.bin — файлы миров
+## и действия: что сделано, что ответила игра, что упало на землю, рюкзак, постройки, лучи и свет
+## после каждого.
 ## То же самое повторяет engine/examples/verify_registry.rs.
 ##
 ##     python3 -B tools/ci_tool.py res://tools/registry_reference.gd --quit-after 2
 
 const OUTPUT := "res://engine/target/registry.bin"
 const WORLDS := [[31337, "meadow"], [4242, "snow"], [12345, "city"], [31337, "hell"]]
-const ACTIONS := 1500
+const ACTIONS := 1800
+const DT := 1.0 / 60.0
 ## Дворы в небе, где стоит и меняется всё, и сколько в каждом построек.
 const YARDS := 5
 const YARD := Vector2i(24, 9)
@@ -18,8 +20,21 @@ const KINDS: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "But
 	"Collector", "ColorGlass", "Counter", "Delay", "Dispenser", "Ember", "FlowerLamp", "Goal", "Hoop", "Latch", "Launcher",
 	"Lever", "LightBud", "Mirror", "Mixer", "Neuron", "Oven", "Pharos", "Piano", "Plate", "Press", "Prism", "Scoreboard",
 	"Screen", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Storage", "WormFeeder"]
+## Постройки, у которых E уже работает и в ядре. У остальных сверяем только, кому E достанется.
+const USABLE: Array[String] = ["Accumulator", "Blinker", "Burner", "Button", "ColorGlass", "Counter", "Delay", "Ember",
+	"Latch", "Launcher", "Lever", "Mirror", "Pharos", "Plate", "Sensor", "Shutter", "SignalLamp"]
+## Цели E из Player и их имена — Deed из engine/src/world/touch.rs.
+const DEEDS := {
+	"door": "Door", "repair": "Repair", "dismantle": "Dismantle", "chest": "Open", "neuron": "Open", "storage": "Open",
+	"bed": "Open", "spore_bed": "Open", "press": "Open", "burner": "Use", "accumulator": "Use", "logic": "Use", "siren": "Use",
+	"lens": "Use", "pharos": "Use",
+}
+const HELD: Array[int] = [IDs.I.NONE, IDs.I.NONE, IDs.I.NONE, IDs.I.STONE, IDs.I.SCRAP, IDs.I.COAL, IDs.I.COAL, IDs.I.COPPER_ORE,
+	IDs.I.CRYSTAL, IDs.I.LENS, IDs.I.APPLE]
 const BLOCKS: Array[int] = [IDs.T.STONE, IDs.T.STONE, IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS, IDs.T.WATER, IDs.T.LAVA,
-	IDs.T.LIGHT_DOOR]
+	IDs.T.LIGHT_DOOR, IDs.T.DOOR, IDs.T.DOOR_OPEN]
+## Эти от налёта гаснут, а от починки загораются в своём кадре, но кадров здесь нет.
+const SUNNY: Array[String] = ["Collector", "Ember"]
 const SOIL: Array[int] = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
 const FUEL: Array[int] = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]
 ## Отказы словами игры и их имена из engine/src/world/registry.rs и engine/src/paws.rs.
@@ -28,7 +43,8 @@ const WORDS := {
 	"В воде и в лаве": "Wet", "Тут тесно": "Cramped", "Воротам нужно место": "Cramped", "Кольцу": "Cramped",
 	"Над ростком света": "Cramped", "Росток света сажают": "Soil", "Это часть базы": "Permanent",
 	"Это постройка базы": "Permanent", "Это штука соседа": "Kept", "не пуст": "NotEmpty", "Это доска порта": "Shared",
-	"Забрано": "Taken", "Рюкзак полон": "Dropped", "и линза": "Lens",
+	"Забрано": "Taken", "Рюкзак полон": "Dropped", "и линза": "Lens", "полна": "Full", "Ремонт": "Repaired",
+	"Горелка жжёт топливо": "Unfit",
 }
 
 var _world: Node
@@ -39,8 +55,8 @@ var _items: GDScript
 var _hero: Node2D
 var _rng := RandomNumberGenerator.new()
 var _yards: Array[Vector2i] = []
-## Постройка, которую выбрало последнее действие.
-var _touched: Node
+## Постройки, которых коснулось последнее действие.
+var _touched: Array[Node] = []
 var _said: Array = []
 
 
@@ -163,7 +179,9 @@ func _filling(kind: String) -> Dictionary:
 		"Accumulator":
 			return {"stored": amount * 20.0, "color": [1, 2, 4, 7][amount], "mode": _rng.randi_range(0, 1)}
 		"Burner":
-			var fuel := range(amount).map(func(i: int) -> Array: return [FUEL[i], _rng.randi_range(1, 4)])
+			if amount == 3:
+				return {"fuel": [[IDs.I.COAL, 12]], "color": 1, "burn_left": 60.0}
+			var fuel := range(amount).map(func(i: int) -> Array: return [FUEL[i], _rng.randi_range(1, 6)])
 			return {"fuel": fuel, "color": 1 << _rng.randi_range(0, 2), "burn_left": _rng.randi_range(0, 1) * 60.0}
 		"Cauldron":
 			var gifts: Array = load("res://scripts/core/brew.gd").COMMON.map(func(row: Array) -> int: return row[1])
@@ -173,10 +191,12 @@ func _filling(kind: String) -> Dictionary:
 					"owner_uid": _rng.randi_range(-1, 1) * 77, "stash": _rng.randf() < 0.3}
 		"ColorGlass":
 			return {"filter": _rng.randi_range(1, 6)}
+		"Counter":
+			return {"value": 1}
 		"Dispenser":
 			return {"gift": amount > 1}
 		"Ember":
-			return {"coal": amount, "color": 1 << _rng.randi_range(0, 2)}
+			return {"coal": [0, 3, 7, 8][amount], "color": 1 << _rng.randi_range(0, 2)}
 		"FlowerLamp":
 			return {"petal": _rng.randi_range(0, 8)}
 		"Lever", "Sensor", "Plate":
@@ -205,7 +225,7 @@ func _filling(kind: String) -> Dictionary:
 func _stack() -> Array:
 	if _rng.randf() < 0.3:
 		return [IDs.I.SEED_APPLE, _rng.randi_range(1, 9), 0x3421]
-	return [_rng.randi_range(1, 60), _rng.randi_range(1, 99)]
+	return [_rng.randi_range(IDs.I.CHEST + 1, 60), _rng.randi_range(1, 99)]   # сундук в сундуке сбил бы с толку "spared"
 
 
 ## Рюкзак: просторный или забитый до последней ячейки.
@@ -221,6 +241,7 @@ func _pack() -> PackedInt64Array:
 
 func _step() -> Dictionary:
 	_said.clear()
+	_touched.clear()
 	var before := _world.get_child_count()
 	var act := _act()
 	var drops: Array = []
@@ -234,8 +255,9 @@ func _step() -> Dictionary:
 		act["spared"] = not drops.is_empty() and drops[-1].item_id == act["item"]
 	for e: Node2D in drops:
 		e.free()
-	if _touched.is_queued_for_deletion():
-		_touched.free()   # в игре — в конце кадра, вместе с ним гаснет лампа
+	for m: Node in _touched:
+		if is_instance_valid(m) and m.is_queued_for_deletion():
+			m.free()   # в игре — в конце кадра, вместе с ним гаснет лампа
 	_world._light_door_wait = 0.0
 	_world._beams_tick()
 	return {
@@ -247,6 +269,7 @@ func _step() -> Dictionary:
 		"buildings": "\n".join(_world.machines.values().map(_building)).hash(),
 		"rays": _rays(),
 		"light": _world.light_at(act["cell"]),
+		"doors": _world.tiles.count(IDs.T.DOOR_OPEN),
 	}
 
 
@@ -254,12 +277,9 @@ func _step() -> Dictionary:
 func _act() -> Dictionary:
 	var all: Array = _world.machines.values().filter(func(m: Node) -> bool: return KINDS.has(m.kind))
 	var m: Node = all[_rng.randi_range(0, all.size() - 1)]
-	_touched = m
+	_touched.append(m)
 	var c: Vector2i = m.cell
-	var what := _rng.randi_range(0, 19)
-	if what in [17, 18] and m.kind in ["Collector", "Ember"]:
-		what = 19   # эти гаснут и загораются в своём кадре, а кадров здесь нет
-	match what:
+	match _rng.randi_range(0, 27):
 		0, 1, 2, 3, 4, 5, 6, 7:
 			if _rng.randf() < 0.7:
 				c = _spot(_yards[_rng.randi_range(0, YARDS - 1)])
@@ -281,31 +301,76 @@ func _act() -> Dictionary:
 			return {"do": "hit", "cell": c, "amount": amount, "item": _machines.machine_item_id(m.kind)}
 		16:
 			# Горелка сменила цвет: маяки перед ней то синеют, то гаснут, купола встают в другом порядке.
-			var burners: Array = all.filter(func(b: Node) -> bool: return b.kind == "Burner" and b.burn_left > 0.0)
+			var burners: Array = all.filter(func(b: Node) -> bool: return b.kind == "Burner" and b.burning())
 			if not burners.is_empty():
 				var burner: Node = burners[_rng.randi_range(0, burners.size() - 1)]
 				burner.color = 6 if burner.color != 6 else 3
 				_world.beams.mark_dirty()
 				return {"do": "flame", "cell": burner.cell, "color": burner.color}
 		17:
-			m.raid_stop()
-			return {"do": "halt", "cell": c}
-		18:
-			# Вплотную, чтобы дотянулась лапа.
-			var act := _hold([IDs.I.STONE, IDs.I.SCRAP, IDs.I.COAL][_rng.randi_range(0, 2)], c, 10.0)
-			act["do"] = "mend"
-			_hero._repair_cd = 0.0
-			if _hero._target_at(c, _hero.global_position).get("kind") == _hero.ET_REPAIR:
-				_hero._repair(m)
-			return act
+			if m.kind not in SUNNY:
+				m.raid_stop()
+				return {"do": "halt", "cell": c}
+		18, 19, 20, 21, 22, 23, 24, 25, 26:
+			return _use(c)
 	return {"do": "pack", "cell": c, "bag": _pack()}
+
+
+## Нажать E у постройки и подержать. Курсор на ней, рядом или на двери неподалёку, и в долгом нажатии
+## он иногда переходит дальше.
+func _use(c: Vector2i) -> Dictionary:
+	var item: int = HELD[_rng.randi_range(0, HELD.size() - 1)]
+	if _rng.randf() < 0.4:
+		item = {"Burner": IDs.I.COAL, "Ember": IDs.I.COAL, "Pharos": IDs.I.LENS}.get(_world.machines[c].kind, item)
+	var act := _hold(item, c, 34.0)
+	act["do"] = "use"
+	_hero.building_cell = c if _rng.randf() < 0.6 else _near(c)
+	_hero._e_used = false
+	_hero._dismantle_t = 0.0
+	_hero._repair_cd = 0.0
+	var steps: Array = []
+	var warm: Node = null   # горелка или накопитель, которые отвечали в прошлом кадре
+	var hold: int = [1, 1, 1, 1, 2, 2, 30, 58][_rng.randi_range(0, 7)]
+	for frame in hold:
+		if frame > 0 and _rng.randf() < 0.04:
+			_hero.building_cell = _near(c)
+		var target: Dictionary = _hero.interact_target()
+		var kind: String = target.get("kind", "")
+		var deed: String = DEEDS.get(kind, "")
+		var m: Node = target.get("node")
+		if kind != "" and (deed == "" or m != null and m.kind not in KINDS):
+			break   # житель, дерево, канатка: до них очередь в ядре ещё не дошла
+		var step := {"aim": _hero.building_cell, "deed": deed, "cell": target.get("cell", Vector2i(-1, -1))}
+		steps.append(step)
+		if deed == "Open" or deed == "Use" and m.kind not in USABLE or deed == "Repair" and m.kind in SUNNY:
+			break
+		if m != null:
+			_touched.append(m)
+		_hero._repair_cd = maxf(0.0, _hero._repair_cd - DT)
+		_hero._do_interact(DT, frame == 0)
+		step["progress"] = _hero.task_progress
+		# Кадры физики здесь стоят, а по ним горелка узнаёт новое нажатие.
+		if warm != null and warm != m:
+			warm._interact_frame = -10
+		warm = m if m != null and "_interact_frame" in m else null
+	if warm != null:
+		warm._interact_frame = -10
+	for m: Node in _touched:
+		if m.kind == "Pharos":
+			m._lamp_frame = -10
+	act["steps"] = steps
+	return act
+
+
+func _near(c: Vector2i) -> Vector2i:
+	return c + Vector2i(_rng.randi_range(-2, 2), _rng.randi_range(-2, 2))
 
 
 ## Встать не дальше reach от клетки и взять в лапу вещь.
 func _hold(item: int, c: Vector2i, reach: float) -> Dictionary:
 	_hero.global_position = _world.cell_to_world(c) + Vector2(_rng.randf_range(-reach, reach), _rng.randf_range(-reach, reach))
 	var slot: int = _rng.randi_range(0, _hero.inv.hotbar_size - 1)
-	var count := 0 if item == IDs.I.NONE else _rng.randi_range(1, 2)
+	var count: int = 0 if item == IDs.I.NONE else [1, 2, 9][_rng.randi_range(0, 2)]
 	_hero.inv.selected = slot
 	_hero.inv.slots[slot] = ItemStack.new(item, count)
 	return {"cell": c, "hero": _hero.global_position, "slot": slot, "item": item, "count": count}
@@ -324,10 +389,28 @@ func _building(m: Node) -> String:
 	var line := "%s %d %d, %d, %s of %s, %s %s %s %s" % [m.kind, m.cell.x, m.cell.y, m.dir, m.hp, m.max_hp, m.permanent,
 			m.turn_free, m.kept, m.raid_stopped]
 	match m.kind:
+		"Accumulator":
+			line += ", %d %d %s" % [m.color, m.mode, m.stored]
+		"Burner":
+			line += ", %s %s %d %s" % [m.fuel, m.burn_left, m.color, m.enabled]
+		"Button":
+			line += ", %s %s" % [m.on, m.hold_left]
 		"Chest":
 			line += ", owner %d" % m.owner_uid
+		"ColorGlass":
+			line += ", %d" % m.filter
+		"Counter":
+			line += ", %d" % m.value
+		"Ember":
+			line += ", %d %d" % [m.coal, m.color]
+		"Latch", "Lever":
+			line += ", %s" % m.on
+		"Mirror":
+			line += ", %s" % m.half
 		"Pharos":
-			line += ", %d %s %s %s" % [m.color, m.lens, m.dome_up, m.dome_hp]
+			line += ", %d %s %s %s %s" % [m.color, m.lens, m.dome_up, m.dome_hp, m.lamp_off]
+		"Shutter":
+			line += ", %d" % m.mode
 	return line
 
 

@@ -137,10 +137,10 @@ impl GameWorld {
     /// Повернуть постройку или переключить её настройку на следующую.
     pub fn turn(&mut self, i: usize) -> Result<(), Denial> {
         let building = &self.buildings[i];
-        let (kind, cell, positions) = (building.kind, building.cell, building.positions());
+        let kind = building.kind;
         // Кольцо перекидывается на другую сторону щита.
         let side = i32::from(self.beams.placed()[i].dir) * 2 - 1;
-        let fits = kind != Kind::Hoop || self.ring_fits(cell, side);
+        let fits = kind != Kind::Hoop || self.ring_fits(building.cell, side);
         if building.permanent && !building.turn_free {
             return Err(Denial::Permanent);
         } else if is_waiting(kind) {
@@ -148,6 +148,14 @@ impl GameWorld {
         } else if !fits {
             return Err(Denial::Cramped);
         }
+        self.rotate(i);
+        Ok(())
+    }
+
+    /// Следующее положение без оглядки на то, чья это постройка.
+    pub(super) fn rotate(&mut self, i: usize) {
+        let Building { kind, cell, .. } = self.buildings[i];
+        let positions = self.buildings[i].positions();
         if let Some(placed) = self.beams.at_mut(index(cell)) {
             placed.turn(positions);
             if kind == Kind::Sensor && placed.dir == RACE {
@@ -157,12 +165,11 @@ impl GameWorld {
         if let Work::Sensor(wait) = &mut self.buildings[i].work {
             *wait = 0.0;
         }
-        Ok(())
     }
 
-    /// Забрать постройку в рюкзак. То, что было внутри, высыпается на землю.
-    pub fn pick_up(&mut self, i: usize) -> Result<Taken, Denial> {
-        let building = &mut self.buildings[i];
+    /// Можно ли забрать постройку и какой вещью она вернётся.
+    pub(super) fn check_pickup(&self, i: usize) -> Result<Item, Denial> {
+        let building = &self.buildings[i];
         if building.permanent && building.kept {
             return Err(Denial::Kept);
         } else if building.permanent {
@@ -177,7 +184,13 @@ impl GameWorld {
         } else if building.is_shared() {
             return Err(Denial::Shared);
         }
-        let lens = match &mut building.work {
+        Ok(item)
+    }
+
+    /// Забрать постройку в рюкзак. То, что было внутри, высыпается на землю.
+    pub fn pick_up(&mut self, i: usize) -> Result<Taken, Denial> {
+        let item = self.check_pickup(i)?;
+        let lens = match &mut self.buildings[i].work {
             Work::Pharos(pharos) => core::mem::take(&mut pharos.lens),
             _ => false,
         };
@@ -206,9 +219,7 @@ impl GameWorld {
     /// Починить постройку камнем или хламом из лапы. `false` — нечем или незачем.
     pub fn repair_held(&mut self, i: usize) -> bool {
         let building = &mut self.buildings[i];
-        let hurt = building.hp < building.max_hp || building.broken;
-        let held = self.bag.selected_stack().item;
-        if !hurt || !matches!(held, Item::STONE | Item::SCRAP) {
+        if !building.mends_with(self.bag.selected_stack().item) {
             return false;
         }
         building.hp = (building.hp + REPAIR_PER_SCRAP).min(building.max_hp);
@@ -280,7 +291,7 @@ impl GameWorld {
     }
 
     /// Положить вещь на землю. `keeps` — она ждёт без срока.
-    fn spill(&mut self, stack: Stack, at: Vec2, keeps: bool) {
+    pub(super) fn spill(&mut self, stack: Stack, at: Vec2, keeps: bool) {
         if !stack.is_empty() {
             let mut drop = Drop::new(stack, at);
             drop.keeps = keeps;
@@ -295,7 +306,7 @@ fn beside(Cell { x, y }: Cell, (right, down): Shift) -> Vec2 {
 
 /// Жители, канатка, черви, взрывы и праздники придут со своими системами. До тех пор их
 /// постройки не ставят и не трогают: иначе пропало бы то, что в них лежит.
-fn is_waiting(kind: Kind) -> bool {
+pub(super) fn is_waiting(kind: Kind) -> bool {
     matches!(
         kind,
         Kind::AtomBomb
@@ -322,6 +333,12 @@ fn is_waiting(kind: Kind) -> bool {
 }
 
 impl Building {
+    /// Пора ли её чинить и годится ли для этого вещь.
+    pub(super) fn mends_with(&self, item: Item) -> bool {
+        let hurt = self.hp < self.max_hp || self.broken;
+        hurt && matches!(item, Item::STONE | Item::SCRAP)
+    }
+
     /// Доска порта: без неё из мира не улететь.
     fn is_shared(&self) -> bool {
         self.kind == Kind::Storage && self.record.get("port").is_some()

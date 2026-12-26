@@ -3,7 +3,7 @@
 use mur_glitch_core::{
     beams::Device,
     body::center,
-    catalog::{Item, Machine},
+    catalog::{Item, Machine, Tile},
     godot::Variant,
     hero::Traits,
     inventory::{Inventory, Stack},
@@ -11,7 +11,7 @@ use mur_glitch_core::{
     math::Vec2,
     paws::{Event, Hands, Land, Paws},
     terrain::WIDTH,
-    world::{Denial, GameWorld, Taken, Work, STEP},
+    world::{Denial, GameWorld, Key, Reply, Taken, Work, STEP},
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -75,7 +75,7 @@ fn pack(bag: &mut Inventory, saved: &Variant) {
 
 /// Повторяет действие и отвечает теми же словами, что `WORDS` в инструменте.
 fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
-    let place = cell(action);
+    let place = cell(action, "cell");
     let found = world.building_at(place);
     let denied = |denial: Denial| vec![format!("{denial:?}")];
     match action.text("do", "") {
@@ -86,18 +86,11 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
         }
         "take" => {
             hold(world, action);
-            return match world.pick_up(found.unwrap()) {
-                Ok(Taken { lens, dropped, .. }) => {
-                    let word = if dropped { "Dropped" } else { "Taken" };
-                    let lens = lens.then_some("Lens");
-                    [word].into_iter().chain(lens).map(String::from).collect()
-                }
-                Err(denial) => denied(denial),
-            };
+            return world.pick_up(found.unwrap()).map_or_else(denied, took);
         }
-        "mend" => {
+        "use" => {
             hold(world, action);
-            world.repair_held(found.unwrap());
+            return use_key(world, action);
         }
         "halt" => world.halt(found.unwrap()),
         "flame" => {
@@ -106,6 +99,9 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             let placed = world.beams.at_mut(place).unwrap();
             if let Device::Burner { flame, .. } = &mut placed.device {
                 *flame = color;
+            }
+            if let Work::Burner(burner) = &mut world.buildings[found.unwrap()].work {
+                burner.color = color;
             }
         }
         "hit" => {
@@ -121,8 +117,8 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
     Vec::new()
 }
 
-fn cell(action: &Variant) -> Cell {
-    match action.get("cell") {
+fn cell(action: &Variant, key: &str) -> Cell {
+    match action.get(key) {
         Some(&Variant::Vector2i([x, y])) => Cell { x, y },
         other => panic!("клетка {other:?}"),
     }
@@ -138,6 +134,42 @@ fn hold(world: &mut GameWorld, action: &Variant) {
     world.bag.selected = number("slot") as usize;
     let stack = Stack::new(Item(number("item") as u16), number("count") as u32);
     world.bag.slots[world.bag.selected] = stack;
+}
+
+/// Клавиша E. На каждом шаге сверяется, кому она достанется и сколько осталось держать.
+fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
+    let mut key = Key::default();
+    let mut said = Vec::new();
+    for (number, step) in action.list("steps").iter().enumerate() {
+        let aim = cell(step, "aim");
+        let target = world.target(aim);
+        let deed = target.map_or(String::new(), |target| format!("{:?}", target.deed));
+        let place = target.map_or(Cell { x: -1, y: -1 }, |target| target.cell);
+        let expected = (step.text("deed", ""), cell(step, "cell"));
+        let actual = (deed.as_str(), place);
+        assert_eq!(actual, expected, "цель E, шаг {number}, {action:?}");
+        let Some(progress) = step.get("progress") else {
+            break;
+        };
+        said.extend(match world.touch(&mut key, aim, true) {
+            None | Some(Reply::Switched(_) | Reply::Stoked(_)) => Vec::new(),
+            Some(Reply::Blocked(_)) => vec!["Hero".into()],
+            Some(Reply::Full(_)) => vec!["Full".into()],
+            Some(Reply::Unfit(_)) => vec!["Unfit".into()],
+            Some(Reply::Repaired(_)) => vec!["Repaired".into()],
+            Some(Reply::Taken(taken)) => took(taken),
+            Some(Reply::Foreign(_)) => panic!("чужое дело: {action:?}"),
+        });
+        let held = Variant::Float(key.progress());
+        assert_eq!(&held, progress, "E держат, шаг {number}, {action:?}");
+    }
+    said
+}
+
+fn took(Taken { lens, dropped, .. }: Taken) -> Vec<String> {
+    let word = if dropped { "Dropped" } else { "Taken" };
+    let lens = lens.then_some("Lens");
+    [word].into_iter().chain(lens).map(String::from).collect()
 }
 
 /// Правая кнопка: лапы решают, чья это работа, постройку ставит и крутит мир.
@@ -204,14 +236,16 @@ fn look(
     let buildings: Vec<_> = (0..world.buildings.len())
         .map(|i| building(world, i))
         .collect();
-    let touched = world.building_at(cell(action));
+    let place = cell(action, "cell");
+    let touched = world.building_at(place);
     let touched = touched.map_or(String::new(), |i| buildings[i].clone());
     let rays = world.beams.segments().iter().flat_map(|s| {
         let ends = [s.from[0], s.from[1], s.to[0], s.to[1]];
         let [dir, color, thin] = [s.dir, s.color, s.thin.into()].map(i32::from);
         ends.into_iter().chain([dir, color, s.air, thin])
     });
-    let Cell { x, y } = cell(action);
+    let doors = world.cells.tiles().iter();
+    let doors = doors.filter(|&&tile| tile == Tile::DOOR_OPEN.0).count();
     let said = said.into_iter().map(Variant::String).collect();
     vec![
         ("said", Variant::Array(said)),
@@ -220,19 +254,21 @@ fn look(
         ("building", Variant::String(touched)),
         ("buildings", number(hash(&buildings.join("\n")))),
         ("rays", Variant::PackedInt32Array(rays.collect())),
-        ("light", Variant::Float(world.lights.at(x, y))),
+        ("light", Variant::Float(world.lights.at(place.x, place.y))),
+        ("doors", number(doors as i64)),
     ]
 }
 
 /// То же, что `_building` в инструменте.
 fn building(world: &GameWorld, i: usize) -> String {
     let m = &world.buildings[i];
-    let dir = world.beams.placed()[i].dir;
-    let mut line = format!(
-        "{} {} {}, {dir}, {:?} of {:?}, {} {} {} {}",
+    let placed = &world.beams.placed()[i];
+    let line = format!(
+        "{} {} {}, {}, {:?} of {:?}, {} {} {} {}",
         m.kind.key(),
         m.cell.x,
         m.cell.y,
+        placed.dir,
         m.hp,
         m.max_hp,
         m.permanent,
@@ -240,14 +276,36 @@ fn building(world: &GameWorld, i: usize) -> String {
         m.kept,
         m.broken
     );
-    if let (Machine::Chest, Some(chest)) = (m.kind, &m.chest) {
-        line += &format!(", owner {}", chest.owner.unwrap_or(-1));
-    }
-    if let Work::Pharos(pharos) = &m.work {
-        let (color, lens) = (pharos.color, pharos.lens);
-        line += &format!(", {color} {lens} {} {:?}", pharos.dome_up, pharos.dome_hp);
-    }
-    line
+    let own = match (&m.work, &placed.device) {
+        (Work::Burner(burner), _) => {
+            let fuel = burner.fuel.iter();
+            let fuel: Vec<_> = fuel.map(|s| [s.item.0.into(), s.count]).collect();
+            let (left, color) = (burner.left, burner.color);
+            format!("{fuel:?} {left:?} {color} {}", burner.enabled)
+        }
+        (Work::Pharos(pharos), _) => format!(
+            "{} {} {} {:?} {}",
+            pharos.color, pharos.lens, pharos.dome_up, pharos.dome_hp, pharos.lamp_off
+        ),
+        (Work::Ember(ember), Device::Ember { color, .. }) => format!("{} {color}", ember.coal),
+        (Work::Button(left), Device::Gate { open, .. }) => format!("{open} {left:?}"),
+        (_, Device::Accumulator(store)) => {
+            let (color, giving) = (store.color, u8::from(store.giving));
+            format!("{color} {giving} {:?}", store.stored)
+        }
+        (_, Device::Glass { filter, .. }) => filter.to_string(),
+        (_, Device::Counter { value, .. }) => value.to_string(),
+        (_, Device::Latch { on, .. }) => on.to_string(),
+        (_, Device::Gate { open, .. }) if m.kind == Machine::Lever => open.to_string(),
+        (_, Device::Mirror { split }) => split.to_string(),
+        (_, Device::Shutter { yes, .. }) => u8::from(*yes).to_string(),
+        _ if m.kind == Machine::Chest => {
+            let owner = m.chest.as_ref().and_then(|chest| chest.owner);
+            format!("owner {}", owner.unwrap_or(-1))
+        }
+        _ => return line,
+    };
+    format!("{line}, {own}")
 }
 
 /// `String.hash()` из Godot.
