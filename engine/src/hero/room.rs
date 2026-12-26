@@ -14,6 +14,7 @@ impl Hero {
     /// Перешагнуть порог. `indoors` — теперь он внутри.
     pub(crate) fn cross(&mut self, to: Vec2, indoors: bool) {
         self.teleport(to);
+        self.set_flying(false);
         self.climbing = false;
         self.indoors = indoors;
     }

@@ -243,7 +243,11 @@ impl Scene {
 
     /// Видна ли кнопка сейчас.
     fn has_key(&self, key: Key) -> bool {
-        key != Key::Take || self.takeable().is_some()
+        match key {
+            Key::Fly => self.world.is_workshop(),
+            Key::Take => self.takeable().is_some(),
+            _ => true,
+        }
     }
 
     fn press_key(&mut self, key: Key) {
@@ -258,6 +262,7 @@ impl Scene {
             Key::Take => self.taking = self.takeable(),
             Key::Bag => self.choose(Action::Bag),
             Key::Menu => self.open_pause(),
+            Key::Fly => self.toggle_flight(),
             Key::Jump | Key::Use | Key::Pulse => self.fingers.pulses[key as usize] = TAP,
         }
     }
@@ -343,7 +348,7 @@ impl Scene {
         let (x, y) = (tilt.x(), tilt.y());
         let hero = &self.world.hero;
         // На лиане стик редко держат ровно: пока он больше вверх, чем вбок, котик лезет.
-        let climbs = hero.on_liana || hero.is_by_liana(&self.world);
+        let climbs = !hero.flying && (hero.on_liana || hero.is_by_liana(&self.world));
         let steady = climbs && y.abs() > x.abs();
         let presses = |key| touch && self.fingers.presses(key);
         Keys {
@@ -510,10 +515,12 @@ impl Scene {
             Key::Pulse => "импульс",
             Key::Bag => "рюкзак",
             Key::Menu => "меню",
+            Key::Fly => "полёт",
         };
         Look {
             on: match key {
                 Key::Run => self.fingers.runs,
+                Key::Fly => self.world.hero.flying,
                 Key::Build => builds,
                 _ => self.fingers.presses(key),
             },
