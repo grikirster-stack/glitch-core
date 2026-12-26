@@ -30,9 +30,10 @@ const LOOPBACK: String = "127.0.0.1"
 const CLIENT_GRACE_MS: int = 5000
 ## Сценарии не для чужого мира: с --scenario-world и --scenario-biome они идут в обычном. Одни
 ## поднимают свой край или файл мира сами, другие строят котолёт у лагеря (в наших мирах он стоит в
-## порту), третьи держатся за Мурград: коровка с молоком, мышиное зелье, мир дня.
+## порту), третьи держатся за Мурград: коровка с молоком, мышиное зелье, мир дня, пустой двор без чужих
+## пультов.
 const HOME_ONLY: Array = [
-	"mp_bones", "mp_cargo_buy", "mp_cauldron", "mp_city_board", "mp_city_shop", "mp_daily_task",
+	"mp_bones", "mp_cargo_buy", "mp_cauldron", "mp_city_board", "mp_city_shop", "mp_clockwork", "mp_daily_task",
 	"mp_forest", "mp_house_neighbors", "mp_keeper", "mp_keeper_plaques", "mp_links", "mp_lizard",
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
 	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_universe", "mp_volcano", "mp_world_pack",
@@ -541,11 +542,9 @@ func _host_one(name: String) -> void:
 	_biome_now = Biomes.MEADOW if HOME_ONLY.has(name) else scenario_biome()
 	if _ran_any or _world_now != "" or _biome_now != Biomes.MEADOW:
 		_reset_world()
-	if _world_now != "":
-		_plain_kit()
-		if NIGHT_ONLY.has(name) and WorldPack.calm_nights():
-			print("  в этом мире ночи спокойные — сценарий пропущен")
-			return
+	if NIGHT_ONLY.has(name) and WorldPack.calm_nights():
+		print("  в этом мире ночи спокойные — сценарий пропущен")
+		return
 	_ran_any = true
 	mp_name = name
 	_arrived.clear()
@@ -626,14 +625,16 @@ func _host_one(name: String) -> void:
 	await wait(0.2)
 
 
-## Новичкам — обычный набор: сценарии раскладывают вещи по ячейкам и ждут пустую лапу, а набор
+## Набор новичка — обычный: сценарии раскладывают вещи по ячейкам и ждут пустую лапу, а набор
 ## «Космосклона» занимает весь хотбар. Свой набор мира сверяет mp_world_pack.
-func _plain_kit() -> void:
-	var file: Dictionary = JSON.parse_string(WorldPack.text)
+func _world_text() -> String:
+	var file: Variant = JSON.parse_string(super._world_text())
+	if not (file is Dictionary):
+		return ""
 	var rules: Dictionary = file.get("rules", {})
 	rules.erase("starter_kit")
 	rules.erase("starter_extra")
-	ok("файл мира %s без своего набора применён" % _world_now, WorldPack.apply_text(JSON.stringify(file)) == "")
+	return JSON.stringify(file)
 
 
 func _open_server(name: String) -> bool:

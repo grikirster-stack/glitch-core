@@ -3213,6 +3213,11 @@ static func scenario_world() -> String:
 var _world_now: String = ""
 
 
+## Его текст. Харнесс сети убирает из него набор новичка (MpRunner._world_text).
+func _world_text() -> String:
+	return WorldPack.read_file(_world_now)
+
+
 ## Сбросить мир и игрока перед очередным сценарием: тот же сид — тот же мир.
 ## Свежий мир того же сида. Сценарий blueprint_order зовёт между двумя порядками чтения.
 func reset_world() -> void:
@@ -3276,8 +3281,8 @@ func _reset_world() -> void:
 	World.biome = _biome_now
 	WorldPack.clear()   # свой мир сервера прошлого сценария — не дальше
 	if _world_now != "":
-		var bad_world: String = WorldPack.apply_text(WorldPack.read_file(_world_now))
-		if bad_world != "":
+		var bad_world: String = WorldPack.apply_text(_world_text())
+		if bad_world != "" or not WorldPack.active():
 			ok("файл мира %s применён" % _world_now, false, bad_world)
 		World.biome = WorldPack.biome()
 	# И его созвездие: сценарий порта включает соседей себе сам, а оборвись он по таймауту —
