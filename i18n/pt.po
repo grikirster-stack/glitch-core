@@ -28003,11 +28003,11 @@ msgstr "Canela, o ferreiro, mandou peças: %s. Não coube tudo na mochila — o 
 
 #: scripts/world/star_echo.gd
 msgid "%s «%s»! Голосов теперь %d из 7."
-msgstr "%s «%s»! Já tens %d de 7 vozes."
+msgstr "%s “%s”! Agora são %d de 7 vozes."
 
 #: scripts/world/star_echo.gd
 msgid "[E] %s «%s» · выбери голос над лапой"
-msgstr "[E] %s «%s» · escolha uma voz acima da pata"
+msgstr "[E] %s “%s” · escolha uma voz acima da pata"
 
 #: scripts/world/star_echo.gd
 msgid "[E] Дать имя · %s · лепесток останется"
@@ -28051,7 +28051,7 @@ msgstr "Escolha outra voz lá em cima. Mude a forma à esquerda. Toque na pata p
 
 #: scripts/world/star_echo.gd
 msgid "Гость во сне: «%s… Там у вещей не было имён. Теперь они зовут друг друга. %s!»"
-msgstr "O Visitante fala dormindo. «%s… Lá, as coisas não tinham nome. Agora chamam umas às outras. %s!»"
+msgstr "O Visitante fala dormindo. “%s… Lá, as coisas não tinham nome. Agora chamam umas às outras. %s!”"
 
 #: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
@@ -28075,7 +28075,7 @@ msgstr "Deixe a vara pescar um peixe. Mostre outra pétala à pata e um lago vai
 
 #: scripts/world/star_echo_choir.gd
 msgid "Мудрец: какой голос прячется в этом свете? Подсказка — %s."
-msgstr "O Sábio pergunta «Que voz se esconde nesta luz?» Uma dica — %s."
+msgstr "O Sábio pergunta “Que voz se esconde nesta luz?” Uma dica — %s."
 
 #: scripts/world/star_echo_song.gd
 msgid "Базар"
