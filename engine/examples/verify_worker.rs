@@ -1,6 +1,6 @@
-//! Сверка рисунка работников и приказов света с Godot по свежей выгрузке
+//! Сверка рисунка работников, приказов света и табличек с Godot по свежей выгрузке
 //! tools/worker_reference.gd. Котика рисует его место, поэтому место стоит в мире: в каждом крае —
-//! своя корзина и своя тележка.
+//! по одному каждого вида.
 mod common;
 
 use common::Recording;
@@ -10,13 +10,13 @@ use mur_glitch_core::{
     canvas::Canvas,
     catalog::{Catalog, Item, Machine},
     inventory::Stack,
-    machines::{self, Album, Pen},
+    machines::{self, Album, Ladder, Pen},
     math::Vec2,
     ninja::{self, Clan, Figure, Spell},
     skills::Skills,
     terrain::{tile, Biome},
     world::{
-        work::{Duty, Job, Stand, Why},
+        work::{Duty, Job, Order, Stand, Why, Workplace},
         GameWorld, Player, Work,
     },
     worldgen::Cell,
@@ -41,17 +41,30 @@ const WHYS: [Why; 9] = [
     Why::Locked,
     Why::Stop,
 ];
-const PLACES: [Machine; 2] = [Machine::Basket, Machine::Cart];
+const PLACES: [Machine; 5] = [
+    Machine::Basket,
+    Machine::Cart,
+    Machine::Bench,
+    Machine::Lumber,
+    Machine::OrderBox,
+];
 const PLAYER: Player = Player {
     hotbar: 10,
     skills: Skills(0),
     auto_step: false,
 };
 
-/// Небо, в котором стоят корзина и тележка, и по котику у каждой.
-fn yard(biome: Biome) -> (GameWorld, [Cell; 2]) {
+fn workplace(work: &mut Work) -> &mut Workplace {
+    match work {
+        Work::Place(place) => place,
+        other => unreachable!("не рабочее место: {other:?}"),
+    }
+}
+
+/// Небо, в котором стоят все рабочие места, и у каждого один и тот же котик.
+fn yard(biome: Biome) -> (GameWorld, [Cell; 5]) {
     let mut world = GameWorld::new(31337, biome, PLAYER);
-    let cells = [100, 130].map(|x| Cell { x, y: 30 });
+    let cells = [100, 130, 160, 190, 220].map(|x| Cell { x, y: 30 });
     for (kind, cell) in PLACES.into_iter().zip(cells) {
         for y in cell.y - 6..cell.y + 6 {
             for x in cell.x - 8..cell.x + 8 {
@@ -59,8 +72,13 @@ fn yard(biome: Biome) -> (GameWorld, [Cell; 2]) {
             }
         }
         world.build(kind, cell).expect("место свободно");
-        let (hired, words) = world.hire(center((cell.x, cell.y)));
-        assert_eq!(hired, world.building_at(cell), "{words}");
+    }
+    let (hired, words) = world.hire(center((cells[0].x, cells[0].y)));
+    let hired = hired.expect(&words);
+    let cat = workplace(&mut world.buildings[hired].work).worker;
+    for cell in cells {
+        let i = world.building_at(cell).unwrap();
+        workplace(&mut world.buildings[i].work).worker = cat;
     }
     (world, cells)
 }
@@ -71,21 +89,20 @@ fn main() {
     let album = Album::new(&atlas, &Catalog::new(Biome::Meadow));
     let mut yards = Biome::ALL.map(yard);
     let mut canvas = Canvas::default();
-    let (mut commands, mut signs) = (0, 0);
+    let (mut commands, mut signs, mut plates) = (0, 0, 0);
     let views = recording.u16();
     for view in 0..views {
         let mut number = || recording.f64();
-        let (is_cart, biome, time) = (number() as usize, number() as usize, number());
+        let (place, biome, time) = (number() as usize, number() as usize, number());
         let (world, cells) = &mut yards[biome];
-        let Cell { x, y } = cells[is_cart];
-        let i = world.building_at(cells[is_cart]).unwrap();
+        let (kind, Cell { x, y }) = (PLACES[place], cells[place]);
+        let i = world.building_at(cells[place]).unwrap();
         let dir = number() as u8;
-        while is_cart == 1 && world.beams.placed()[i].dir != dir {
+        while kind == Machine::Cart && world.beams.placed()[i].dir != dir {
             world.turn(i).unwrap();
         }
-        let Work::Place(place) = &mut world.buildings[i].work else {
-            unreachable!("тут рабочее место");
-        };
+        let building = &mut world.buildings[i];
+        let place = workplace(&mut building.work);
         let hired = place.worker;
         match number() as u8 {
             0 => place.worker = None,
@@ -98,8 +115,10 @@ fn main() {
         let returns = number() >= 0.5 && place.duty == Duty::Works;
         place.joy = number();
         let carried = Stack::new(Item(number() as u16), 1);
-        if let Job::Cart(cart) = &mut place.job {
-            cart.cargo = carried;
+        match &mut place.job {
+            Job::Cart(cart) => cart.cargo = carried,
+            Job::Box(orders) => orders.errand = carried,
+            _ => {}
         }
         let at = Vec2::new(number(), number());
         let (facing, walks, climbs) = (number() as i32, number() > 0., number() > 0.);
@@ -112,6 +131,28 @@ fn main() {
             returns,
         };
         let inside = number() > 0.;
+        let goods = [(); 4].map(|()| Item(number() as u16));
+        match &mut place.job {
+            Job::Cart(cart) => cart.only = goods[0],
+            Job::Bench(bench) => {
+                bench.queue = goods.into_iter().filter(|&item| item != Item::NONE).collect();
+                bench.sample = bench.queue.first().copied().unwrap_or(Item::NONE);
+            }
+            Job::Box(orders) => {
+                let chest = building.chest.as_mut().unwrap();
+                for (k, item) in goods.into_iter().enumerate() {
+                    let (count, lies) = (number() as u32, number() as u32);
+                    orders.rows[k] = (item != Item::NONE).then_some(Order {
+                        item,
+                        count,
+                        auto: false,
+                    });
+                    chest.slots[k] = Stack::new(item, lies);
+                }
+            }
+            _ => {}
+        }
+        let lift = number() as f32;
         let (feet_x, feet_y) = cell_of((center((x, y)) + at).offset(0., -6.));
         if inside {
             world.set_tile(feet_x, feet_y, tile::STONE);
@@ -123,13 +164,17 @@ fn main() {
         let what = format!("Рисунок {view}: {:?} {place:?}", Biome::ALL[biome]);
         commands += recording.check(&canvas, &what);
         canvas.clear();
-        machines::order(&mut canvas, light);
+        machines::order(&mut canvas, kind, light);
         let drawn = recording.check(&canvas, (view, light));
         signs += usize::from(drawn > 0);
-        let Work::Place(place) = &mut world.buildings[i].work else {
-            unreachable!("тут рабочее место");
-        };
-        place.worker = hired;
+        canvas.clear();
+        let mut ladder = Ladder::new(world);
+        if let Some((plate, _)) = ladder.plate(i) {
+            plate.draw(&mut canvas, album.icon(plate.item), lift);
+            plates += 1;
+        }
+        recording.check(&canvas, (view, kind, goods, lift));
+        workplace(&mut world.buildings[i].work).worker = hired;
         world.set_tile(feet_x, feet_y, tile::AIR);
     }
     let hired = recording.u16();
@@ -153,7 +198,7 @@ fn main() {
     }
     recording.finish();
     println!(
-        "Godot и Rust совпали. Работников {views}, приказов света {signs}, нанятых ниндзя \
-         {hired}, команд рисования {commands}"
+        "Godot и Rust совпали. Работников {views}, приказов света {signs}, табличек {plates}, \
+         нанятых ниндзя {hired}, команд рисования {commands}"
     );
 }

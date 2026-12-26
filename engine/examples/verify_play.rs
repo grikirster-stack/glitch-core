@@ -5,7 +5,7 @@ mod look;
 mod sounds;
 
 use look::{
-    beckon, compare, compare_save, compare_talk, floats, graves, happen, hero, meet, meet_ninjas,
+    beckon, compare, compare_freight, compare_save, compare_talk, floats, graves, happen, hero, meet, meet_ninjas,
     meet_workers, numbers, player, relive, settle, share_luck, sower, sweep_wrecks, things, trace,
     tree,
 };
@@ -195,6 +195,7 @@ pub fn check(system: &str) {
                 if watched {
                     share_luck(&mut world, expected);
                     failures += compare_talk(&when, expected, &world);
+                    failures += compare_freight(&when, expected, &world);
                 }
                 failures += compare(&when, expected, state(&world));
             }
@@ -442,10 +443,12 @@ fn told(world: &GameWorld) -> f64 {
             Snag::Blocked => 12,
         },
         Lift::NoRope => 13,
-        Lift::Hung => 14,
+        Lift::Hung(false) => 14,
         Lift::NoPylon => 15,
         Lift::Far => 16,
         Lift::Taken => 17,
+        Lift::Hung(true) => 18,
+        Lift::Boxed => 19,
     };
     let bests = world.bests.iter().map(|best| match *best {
         Best::Jump(tiles) => f64::from(tiles) * 100_000.0,

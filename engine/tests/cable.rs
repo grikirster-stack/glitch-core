@@ -103,7 +103,7 @@ fn line() -> (GameWorld, Cell, Cell) {
     assert_eq!(raise(&mut world, far), Some(Lift::Loose(None)));
     give(&mut world, 1, Item::CABLE, 5);
     assert_eq!(raise(&mut world, near), Some(Lift::Roped(10, false)));
-    assert_eq!(hang(&mut world, near), Some(Lift::Hung));
+    assert_eq!(hang(&mut world, near), Some(Lift::Hung(false)));
     world.bag.selected = 9;
     (world, near, far)
 }

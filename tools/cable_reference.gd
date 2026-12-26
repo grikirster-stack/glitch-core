@@ -2,7 +2,7 @@ extends "res://tools/play_reference.gd"
 ## Эталон ADR-037: котик и канатка. В каждом крае — комната с линиями: лифты в шахтах, канаты между
 ## площадками и опорами в воздухе, луч в одну из опор. Котик садится в гондолы, выходит на
 ## остановках, выпрыгивает на ходу, падает в шахту, зовёт гондолу к опоре, ставит и снимает опоры,
-## натягивает канаты, вешает и забирает гондолы, а гондолы ходят.
+## натягивает канаты, вешает и забирает гондолы, ставит у опор ящики заказа, а гондолы ходят.
 ## В engine/target/cable.bin — файлы, ввод и что вышло после каждого кадра. То же самое повторяет
 ## engine/examples/verify_cable.rs.
 ##
@@ -13,30 +13,6 @@ const CABLE_OUTPUT := "res://engine/target/cable.bin"
 const PLANS: Array[String] = ["board", "board", "board", "call", "call", "call", "rope", "rope", "raise", "hang", "hang", "hang",
 	"take", "take", "hold", "walk"]
 const RIDES: Array[String] = ["wait", "wait", "wait", "leave", "leap"]
-## Начало того, что игра говорит о канатке, и номер `Lift` ядра.
-const WORDS: Dictionary[String, int] = {
-	"Ты в гондоле": 1,
-	"Гондола едет — ": 2,
-	"Гондола едет к этой опоре": 3,
-	"К опоре не идёт канат": 4,
-	"Гондолу вешают у опоры с канатом: две опоры и трос": 4,
-	"На этом канате нет гондолы": 5,
-	"Канат натянут": 6,
-	"Рядом нет второй опоры": 7,
-	"Опора стоит. Поставь вторую": 7,
-	"Эти опоры уже связаны": 8,
-	"К опоре уже идут два каната": 9,
-	"Опоры уже на одном канате": 10,
-	"Далеко: канат": 11,
-	"Гондоле не пройти": 12,
-	"Опора рядом есть": 13,
-	"Гондола на канате": 14,
-	"Гондолу вешают у опоры с канатом: наведи": 15,
-	"Далеко": 16,
-	"На этом канате уже есть гондола": 17,
-}
-const LIFT := 100
-const ROPED := 6
 
 var _plan := ""
 var _plan_left := 0
@@ -56,14 +32,7 @@ func _run() -> void:
 
 
 func _hear(text: String, _color: Color) -> void:
-	for start: String in WORDS:
-		if not text.begins_with(start):
-			continue
-		# «Далеко» говорят и лапы, когда до клетки не достать.
-		if text == "Далеко" and _aim.distance_to(_hero.global_position) > _hero.REACH:
-			return
-		_told = LIFT + WORDS[start] + (LIFT * text.to_int() if WORDS[start] == ROPED else 0)
-		return
+	_hear_lift(text)
 
 
 # ------------------------------------------------------------------ КОМНАТА
@@ -73,7 +42,7 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 	for i in _hero.inv.slots.size():
 		_hero.inv.slots[i] = ItemStack.new()
 	# Троса то много, то ни одного: тогда новая опора стоит без каната.
-	var row: Array[int] = [IDs.I.PYLON, IDs.I.CABLE, IDs.I.GONDOLA, IDs.I.NONE, IDs.I.STONE]
+	var row: Array[int] = [IDs.I.PYLON, IDs.I.CABLE, IDs.I.GONDOLA, IDs.I.NONE, IDs.I.STONE, IDs.I.ORDER_BOX]
 	for i in row.size():
 		if row[i] != IDs.I.NONE and (row[i] != IDs.I.CABLE or _rng.randi_range(0, 3) > 0):
 			_hero.inv.slots[i] = ItemStack.new(row[i], _rng.randi_range(5, 30))
@@ -253,7 +222,7 @@ func _decide() -> void:
 				_held[KEY_E] = pulse or _plan == "hold"
 		"raise":
 			if fresh:
-				_hero.inv.selected = 0
+				_hero.inv.selected = 0 if _rng.randi_range(0, 2) > 0 else 5
 				for attempt in 30:
 					var c: Vector2i = _world.world_to_cell(_hero.global_position) + Vector2i(_rng.randi_range(-5, 5), _rng.randi_range(-5, 5))
 					_aim = _world.cell_to_world(c)

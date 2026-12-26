@@ -91,8 +91,10 @@ impl GameWorld {
             self.build(kind, cell)?;
             self.bag.spend_held();
             self.hear(Sound::PlaceMachine, -8.0, 1.0);
-            if kind == Kind::Pylon {
-                self.raise_pylon(cell);
+            match kind {
+                Kind::Pylon => self.raise_pylon(cell),
+                Kind::OrderBox => self.note_station(cell),
+                _ => {}
             }
         }
         Ok(())

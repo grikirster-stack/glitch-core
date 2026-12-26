@@ -1,7 +1,8 @@
 extends "res://tools/play_reference.gd"
 ## Эталон ADR-037: хозяйство с работниками. В каждом крае — запертый двор: сад с корзинами и пеньками,
 ## тележки с сундуками и приёмниками, верстаки с очередью образцов, ящики заказа с носильщиками, копилки,
-## огоньки и горелки, которые светят на места приказами. Котики собирают, рубят, возят, мастерят, носят,
+## огоньки и горелки, которые светят на места приказами. Над двором канатка: гондола возит заказанное
+## от станции к станции. Котики собирают, рубят, возят, мастерят, носят,
 ## просят рыбку, спят, переходят с места на место. Двор вокруг меняется: рассветает и темнеет, котиков
 ## нанимают, сундуки набивают и опустошают, заказы и образцы меняют, проходы закладывают, места ломают.
 ## Сам котик гладит работников, кормит и растит копилки, ставит, крутит и забирает места.
@@ -39,6 +40,7 @@ var _pails: GDScript
 var _panel: GDScript
 var _board: GDScript
 var _tr: GDScript
+var _pylons: GDScript
 var _yard := Rect2i()
 var _plan := ""
 var _plan_left := 0
@@ -59,12 +61,14 @@ func _run() -> void:
 	_panel = load("res://scripts/ui/sample_panel.gd")
 	_board = load("res://scripts/world/farm_board.gd")
 	_tr = load("res://scripts/core/tr.gd")
+	_pylons = load("res://scripts/machines/pylon.gd")
 	_game.connect("notification", _hear)
 	_game.shift_in_scenario = true
 	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
 
 
 func _hear(text: String, _color: Color) -> void:
+	_hear_lift(text)
 	for call: Dictionary in get_stack():
 		if String(call["source"]).get_file() in SPEAKERS or call["function"] in SPEAKING:
 			_heard.append(text)
@@ -132,6 +136,7 @@ func _furnish(room: Rect2i, _circuit: int) -> void:
 		_place("Pail", _free())
 	for i in 4:
 		_place(["Chest", "Chest", "OrderBox", "OrderBox"][i], _free())
+	_ropeway()
 	for m: Node2D in _world.machines.values():
 		if m.kind in PLACES + ["Pail", "OrderBox"] and _yard.has_point(m.cell) and _rng.randi_range(0, 2) > 0:
 			_order_light(m.cell)
@@ -240,6 +245,49 @@ func _shop() -> void:
 		var sensor := _place("Sensor", c + WAYS[_rng.randi_range(0, 3)])
 		if sensor != null:
 			sensor.dir = 5
+
+
+## Канатка: две-три опоры, гондола и станции. Чаще она под лучом и ходит сама.
+func _ropeway() -> void:
+	var cable: Node2D = _world.cableway
+	var line: Array[Vector2i] = []
+	for attempt in 60:
+		var c := _free()
+		if line.size() == 3 or not _pylons.room_ok(c) \
+				or line.any(func(other: Vector2i) -> bool: return absi(other.x - c.x) < 8) \
+				or not line.is_empty() and cable.path_blocked(line.back(), c) != "" or _place("Pylon", c) == null:
+			continue
+		if not line.is_empty():
+			cable.link(line.back(), c)
+		line.append(c)
+	if line.size() < 2:
+		return
+	cable.add_cabin(line[_rng.randi_range(0, line.size() - 1)])
+	for c in line:
+		_station(c)
+	for i in 3:
+		_order_light(line[_rng.randi_range(0, line.size() - 1)])
+
+
+## Сундуки и верстаки у опоры, а в ящиках заказа — то, что лежит в сундуках двора или что в нём мастерят.
+func _station(c: Vector2i) -> void:
+	for i in _rng.randi_range(3, 5):
+		var kind: String = ["Chest", "Chest", "Chest", "OrderBox", "OrderBox", "Bench", "RequestBox"][_rng.randi_range(0, 6)]
+		var m := _place(kind, c + Vector2i(_rng.randi_range(-6, 6), _rng.randi_range(-2, 3)))
+		if kind != "OrderBox" or m == null:
+			continue
+		var goods: Array = []
+		for other: Node2D in _world.machines.values():
+			if other.kind == "Bench":
+				goods.append_array(other.queue)
+			elif other.kind == "Chest" and _yard.has_point(other.cell):
+				goods.append_array(other.slots.map(func(s: ItemStack) -> int: return s.id))
+		goods = goods.filter(func(id: int) -> bool: return id != IDs.I.NONE)
+		for row in _rng.randi_range(1, 4):
+			var id: int = goods[_rng.randi_range(0, goods.size() - 1)] if not goods.is_empty() else _wish()
+			if m.row_of(id) < 0:
+				m.want_id[row] = id
+				m.want_n[row] = _rng.randi_range(1, 20)
 
 
 ## Три-пять растений, корзина или пенёк не дальше восьми клеток от них и сундук недалеко.
@@ -398,7 +446,7 @@ func _happen() -> Array:
 				all[number].set_on(not all[number].on)
 				return ["press", number]
 		14:
-			var number := _pick(PLACES + PLACES + ["Pail", "Chest", "OrderBox"])
+			var number := _pick(PLACES + PLACES + ["Pail", "Chest", "OrderBox", "Pylon"])
 			if number >= 0 and _rng.randi_range(0, 2) == 0:
 				return ["break", number, _break(all[number])]
 		20, 21, 22:
@@ -414,7 +462,7 @@ func _happen() -> Array:
 				return _reorder(number, all[number])
 		_:
 			# К месту, где есть что делать: пешком котик дошёл бы не скоро.
-			var number := _pick(PLACES + ["Pail"])
+			var number := _pick(PLACES + ["Pail", "Pylon"])
 			if number >= 0:
 				var c: Vector2i = all[number].cell + Vector2i(_rng.randi_range(-1, 1), _rng.randi_range(-1, 1))
 				var at: Vector2 = _world.cell_to_world(c) + Vector2(0.0, -3.5)
@@ -471,7 +519,7 @@ func _note_frame() -> void:
 
 
 func _noted() -> Dictionary:
-	return {"acts": _acts, "spots": _spots, "said": _words, "luck": _luck(), "talk": _talk()}
+	return {"acts": _acts, "spots": _spots, "said": _words, "luck": _luck(), "talk": _talk(), "freight": _freight()}
 
 
 ## Что в лапах у лесорубов: второе семечко им даёт случай.
@@ -501,6 +549,13 @@ func _talk() -> Array:
 	return out
 
 
+## Что везёт каждая гондола и ждут ли груз на её линии.
+func _freight() -> Array:
+	var cable: Node2D = _world.cableway
+	return cable.cabins.map(func(cab: Dictionary) -> Array:
+		return [cable.cargo_brief(cab), cable.line_has_orders(cab["a"])])
+
+
 # ------------------------------------------------------------------ КОТИК
 
 func _let_go() -> void:
@@ -509,6 +564,7 @@ func _let_go() -> void:
 
 ## Затея на полсекунды: погладить, накормить копилку, поставить, повернуть, забрать.
 func _decide() -> void:
+	_hero._ride_tip = false   # «Ты в гондоле!» игра говорит один раз, а нам — каждый
 	_hero._void_e_prev = true   # E мимо построек открыла бы рюкзак
 	_plan_left -= 1
 	if _plan_left <= 0:
@@ -542,9 +598,11 @@ func _decide() -> void:
 	_hero.test_input["mouse"] = _aim
 
 
-## Достанется ли E месту или копилке. У тележки без готового образца в лапе она открыла бы окно.
+## Достанется ли E месту, копилке, опоре или гондоле. У тележки без готового образца в лапе она открыла
+## бы окно.
 func _is_visit() -> bool:
 	_hero.building_cell = _hero._aim_cell(_aim)
 	var target: Dictionary = _hero.interact_target()
 	var kind: String = target.get("kind", "")
-	return kind == "pail" or kind == "workplace" and not _panel.wants(target["node"], _hero)
+	return kind in ["pail", "gondola"] or kind == "logic" and target["node"].kind == "Pylon" \
+			or kind == "workplace" and not _panel.wants(target["node"], _hero)

@@ -28,7 +28,9 @@ pub(in crate::scene) fn lift(lift: Lift, rides: bool) -> String {
         Lift::Loose(Some(Snag::Far)) => return format!("Далеко: канат - до {range} клеток"),
         Lift::Loose(Some(Snag::Blocked)) => "Гондоле не пройти: под канатом земля или стена",
         Lift::NoRope => "Опора рядом есть! С тросом в лапе E натянет канат",
-        Lift::Hung => "Гондола на канате! Садись и поезжай",
+        Lift::Hung(false) => "Гондола на канате! Садись и поезжай",
+        Lift::Hung(true) => "Гондола на канате! Она возит и груз - в ящик заказа у опоры",
+        Lift::Boxed => "Ящик заказа у опоры: гондола привезёт заказанное с других станций",
         Lift::NoPylon => "Гондолу вешают у опоры с канатом",
         Lift::Far => "Далеко",
         Lift::Taken => "На этом канате уже есть гондола",
@@ -39,13 +41,16 @@ pub(in crate::scene) fn lift(lift: Lift, rides: bool) -> String {
 /// Чего не хватает этой опоре.
 pub(super) fn status(world: &GameWorld, pylon: Cell) -> Option<String> {
     let cable = &world.cable;
-    let is_ready = cable.cabin_on_line(pylon);
-    Some(match is_ready {
-        _ if cable.tied(pylon).is_empty() => "Опора без каната".into(),
-        None => "Канат готов: повесь у опоры гондолу".into(),
-        Some(cabin) if world.is_automatic(cabin) => "Луч в опоре: гондола ходит сама".into(),
-        Some(_) => return None,
-    })
+    if cable.tied(pylon).is_empty() {
+        return Some("Опора без каната".into());
+    }
+    let Some(cabin) = cable.cabin_on_line(pylon) else {
+        return Some("Канат готов: повесь у опоры гондолу".into());
+    };
+    let cargo = world.cargo_brief(cabin);
+    let cargo = cargo.map(|cargo| format!("Груз: {cargo}"));
+    let runs = world.is_automatic(cabin);
+    cargo.or_else(|| runs.then(|| "Луч в опоре: гондола ходит сама".into()))
 }
 
 /// Что сделает E у опоры.

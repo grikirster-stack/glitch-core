@@ -7,6 +7,7 @@ mod building;
 mod home;
 mod light;
 mod logic;
+mod plates;
 mod rays;
 mod toys;
 mod work;
@@ -17,7 +18,8 @@ pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
 pub use logic::{Dispenser, Neuron};
 pub use rays::{lantern, rays};
-pub use work::{order, sample, Cart, Clockwork, SAMPLE};
+pub use plates::{Ladder, Plate};
+pub use work::{order, Cart, Clockwork};
 
 use crate::{
     art::pal::{

@@ -506,14 +506,15 @@ impl GameWorld {
         near.find(stands).unwrap_or(cell)
     }
 
-    /// Идёт ли работник сквозь камень: дороги нет, и он идёт к цели напрямик, «дымовым шагом».
-    /// Дверь домика — не стена: её он открывает.
+    /// В камне ли работник. Дороги нет — он идёт к цели напрямик, «дымовым шагом», а у верстака
+    /// бывает стена там, где мастер встаёт. Дверь домика — не стена: её он открывает.
     pub fn is_worker_inside(&self, i: usize) -> bool {
-        let Some(place) = self.workplace(i).filter(|place| place.stand.walks) else {
+        let busy = |place: &&Workplace| matches!(place.duty, Duty::Works | Duty::Comes);
+        let Some(place) = self.workplace(i).filter(busy) else {
             return false;
         };
         let Cell { x, y } = self.buildings[i].cell;
-        let (x, y) = cell_of((center((x, y)) + place.stand.at).offset(0., -6.));
+        let (x, y) = cell_of((center((x, y)) + place.feet()).offset(0., -6.));
         !Ground(&self.cells).is_open(Cell { x, y })
     }
 

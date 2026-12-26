@@ -48,7 +48,7 @@ pub struct Orders {
     derive_wait: f64,
     /// Из какого сундука носильщик несёт, что обещал и что уже у него в лапах.
     source: Option<Cell>,
-    errand: Stack,
+    pub errand: Stack,
     pub(super) cargo: Stack,
 }
 

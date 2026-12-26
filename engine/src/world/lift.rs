@@ -41,8 +41,10 @@ pub enum Lift {
     Loose(Option<Snag>),
     /// Опора стоит, и вторая рядом, а троса в рюкзаке нет.
     NoRope,
-    /// Гондола повешена.
-    Hung,
+    /// Гондола повешена. `true` — у линии ждёт ящик заказа, и она возит груз.
+    Hung(bool),
+    /// Ящик заказа встал у опоры с канатом.
+    Boxed,
     /// Под курсором нет опоры, на которую её вешают.
     NoPylon,
     /// Опора под курсором, но слишком далеко.
@@ -262,10 +264,10 @@ impl GameWorld {
             }
             Some(pylon) if self.cable.tied(pylon).is_empty() => Lift::Bare,
             Some(pylon) if !self.cable.hang(pylon) => Lift::Taken,
-            Some(_) => {
+            Some(pylon) => {
                 self.bag.spend_held();
                 self.hear(Sound::PlaceMachine, -8.0, 1.2);
-                Lift::Hung
+                Lift::Hung(self.has_freight(pylon))
             }
         });
     }

@@ -248,6 +248,28 @@ pub fn compare_talk(when: &str, expected: &Variant, world: &GameWorld) -> usize 
     wrong
 }
 
+/// Сверить груз гондол и ждут ли его на их линиях (`_freight` в инструменте).
+pub fn compare_freight(when: &str, expected: &Variant, world: &GameWorld) -> usize {
+    let rust = world.cable.cabins.iter().map(|cabin| {
+        let cargo = world.cargo_brief(cabin).unwrap_or_default();
+        let waits = world.buildings.iter().any(|pylon| {
+            let hangs = world.cable.cabin_on_line(pylon.cell);
+            hangs.is_some_and(|other| other.id == cabin.id) && world.has_freight(pylon.cell)
+        });
+        format!("{cargo} {waits}")
+    });
+    let rust: Vec<String> = rust.collect();
+    let godot = expected.list("freight").iter().map(|row| match row.as_array() {
+        Some([Variant::String(cargo), Variant::Bool(waits)]) => format!("{cargo} {waits}"),
+        other => panic!("не груз, а {other:?}"),
+    });
+    let godot: Vec<String> = godot.collect();
+    if godot != rust {
+        eprintln!("{when}, груз\n  Godot {godot:?}\n  Rust  {rust:?}");
+    }
+    usize::from(godot != rust)
+}
+
 /// Что случилось во дворе в начале секунды (`_happen` в инструменте).
 pub fn happen(world: &mut GameWorld, act: &Variant) {
     let act = act.as_array().unwrap();

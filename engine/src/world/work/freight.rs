@@ -11,8 +11,9 @@ use crate::{
     },
     inventory::Stack,
     sound::{Cue, Sound},
+    world::{Cabin, Lift},
 };
-use alloc::vec::Vec;
+use alloc::{format, string::String, vec::Vec};
 
 /// Заказ другой станции, который видит мастер: его сундук стоит у опоры этой.
 pub(super) struct Far {
@@ -210,6 +211,13 @@ impl GameWorld {
         near.min_by_key(|&(far, _)| far).map(|(_, pylon)| pylon)
     }
 
+    /// Ящик заказа поставили. Если у опоры с канатом, заказанное в нём привезёт гондола.
+    pub(in crate::world) fn note_station(&mut self, cell: Cell) {
+        if self.station_near(cell).is_some() {
+            self.lift = Some(Lift::Boxed);
+        }
+    }
+
     /// Возит ли гондола заказанное в этот ящик.
     pub(super) fn has_gondola(&self, n: usize) -> bool {
         let station = self.station_near(self.buildings[n].cell);
@@ -220,6 +228,16 @@ impl GameWorld {
     pub fn has_freight(&self, pylon: Cell) -> bool {
         let mut line = self.cable.pylons(pylon).into_iter();
         line.any(|station| !self.boxes_at(station).is_empty())
+    }
+
+    /// Груз гондолы коротко: первая вещь и сколько ещё — «уголь ×12 +8». `None` — везти нечего.
+    pub fn cargo_brief(&self, cabin: &Cabin) -> Option<String> {
+        let first = cabin.cargo().next()?;
+        let words = format!("{} ×{}", self.item_word(first.item), first.count);
+        Some(match cabin.load() - first.count {
+            0 => words,
+            rest => format!("{words} +{rest}"),
+        })
     }
 
     /// Ящики других станций линии, куда гондола повезёт вещь из этого сундука, и сколько ей ещё

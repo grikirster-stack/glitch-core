@@ -475,7 +475,7 @@ impl Scene {
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
             || matches!(
                 world.lift,
-                Some(Lift::Called | Lift::Hung | Lift::Roped(..))
+                Some(Lift::Called | Lift::Hung(_) | Lift::Roped(..))
             )
             || world.taken.is_some()
             || world.tended.is_some()
