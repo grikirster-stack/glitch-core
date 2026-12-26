@@ -5,6 +5,7 @@ mod aim;
 mod bag;
 mod cable;
 mod climb;
+mod clock;
 mod crew;
 mod discovery;
 mod folk;
@@ -434,6 +435,7 @@ impl Scene {
             Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
+            Action::WorkshopClock if !self.has_window() => self.cycle_clock(),
             Action::Pulse => self.pulse = !self.has_window(),
             _ => (),
         }
@@ -500,7 +502,12 @@ impl Scene {
 
     /// Рассвело с прошлого вопроса: пора записать мир, как это делает игра.
     pub fn dawned(&mut self) -> bool {
-        std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day
+        let changed =
+            std::mem::replace(&mut self.day, self.world.clock.day) != self.world.clock.day;
+        if changed && self.world.is_workshop() {
+            self.say("Утро в мастерской.");
+        }
+        changed
     }
 
     /// Изменил ли игрок мир на прошедшем шаге.
@@ -689,7 +696,7 @@ impl Scene {
     fn notice_color(&mut self) {
         let mode = match self.world.clock.pace {
             Pace::Game => Mode::Game,
-            Pace::Workshop | Pace::Stopped => Mode::Workshop,
+            Pace::Workshop | Pace::Stopped(_) => Mode::Workshop,
         };
         let strong = self.world.beams.light().values().map(|light| light.strong);
         if let Some(color) = self.discovery.step(STEP, mode, strong) {

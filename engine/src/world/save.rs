@@ -156,6 +156,8 @@ impl GameWorld {
         file.set("day_number", self.clock.day);
         file.set("time_of_day", self.clock.time);
         file.set("game_time", self.clock.seconds);
+        file.set("creative", self.is_workshop());
+        file.set("clock_mode", self.clock.pace.clock_mode());
         file.set("plants", list(self.plants.iter().map(|plant| plant.save())));
         file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
         file.set("light_blooms", self.blooms);
