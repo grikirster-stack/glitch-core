@@ -380,7 +380,7 @@ func step(p) -> Dictionary:
 	var home: bool = state >= St.CALLED and enabled() and World.yard_stands()
 	if home and state == St.GIFT:
 		return _card("Загляни под колокольчик", IDs.I.LIGHT_BUD, _bell_at(), 10, Tr.s("Там что-то светится"))   # i18n: таблица
-	if home and state == St.DONE and Game.light_blooms <= 0:
+	if home and state == St.DONE and Game.light_blooms <= 0 and not Game.star_song.awake:
 		var next: Dictionary = _light_step(p)
 		if not next.is_empty():
 			return next

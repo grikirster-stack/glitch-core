@@ -345,6 +345,10 @@ func _to_the_flower() -> void:
 	bud.stamp(player)
 	_drop_all(IDs.I.LIGHT_BUD)
 	ok("посадил, горелки нет — «Накопай 4 камня»", _step_text() == "Накопай 4 камня", _step_text())
+	Game.star_song.awake = true
+	ok("первый цветок раскрылся в другом краю или у друга — горелку карточка больше не просит",
+			_step_text() != "Накопай 4 камня", _step_text())
+	Game.star_song.awake = false
 	player.inv.add(IDs.I.STONE, 4)
 	player.inv.add(IDs.I.CLAY, 2)
 	Game.game_time += FarmGoal.EARLY_SEC - 5.0

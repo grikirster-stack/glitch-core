@@ -814,6 +814,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# не делит — решает хост, списки сразу уходят обоим (Msg.FRIENDS).
 			var shared: Dictionary = NetLapse.set_friend(p, int(a["tag"]), bool(a["on"]))
 			return {"ok": bool(shared["ok"]), "text": String(shared["text"]), "chest": null}
+		Op.NAME:
+			# Имя для вещи за озером (StarEcho): лепесток в рюкзаке и место у лапы хост сверяет сам.
+			var no_name: String = Game.star_echo.give_name(p, int(a["shape"]), int(a["color"]), int(a["second"]),
+					int(a["size"])) if is_instance_valid(Game.star_echo) else NO_SLOT
+			return {"ok": no_name == "", "text": no_name, "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""

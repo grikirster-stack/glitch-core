@@ -4602,6 +4602,10 @@ func _talk_input() -> void:
 			else:
 				(b as YardBell).ring()
 		return
+	# Мяу-пианино: ноту сыграет хост, а роща за озером отвечает у того, кто нажал (StarEcho).
+	if tg.get("node") is MeowPiano and is_instance_valid(Game.star_echo):
+		Game.star_echo.piano_note(tg["node"], self)
+		return
 	if String(tg.get("kind", "")) != ET_CAT:
 		return
 	var npc_i: int = int(tg.get("npc", -1))

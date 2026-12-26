@@ -792,7 +792,7 @@ static func gather_join(peer: int = 0) -> Dictionary:
 	d.erase("session")
 	(d["game"] as Dictionary).erase("network_fair")   # участники, пары и дневные кассы остаются у хоста
 	(d["game"] as Dictionary).erase("fish_draws")   # история касс и uid нужны только хосту
-	(d["game"] as Dictionary).erase("star_echo")   # первое имя пока только в одиночной игре
+	((d["game"] as Dictionary).get("star_echo", {}) as Dictionary).erase("dream")   # Гостя во сне каждый увидит сам
 	# Личная таблица едет в том же снимке, что и мир. Отдельный FAIR мог
 	# прийти раньше и потеряться при Game.load_state(). Общий снимок её не содержит.
 	var personal: Dictionary = Game.fair.view_for_peer(peer)

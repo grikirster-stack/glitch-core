@@ -28120,6 +28120,11 @@ msgstr "[E] — nyanyikan “%s”. Mundur untuk 2 suku kata"
 msgid "[E] — узнать, что построить во дворе"
 msgstr "[E] — apa yang bisa kubangun di halaman?"
 
+#. по сети: {who} — имя котика друга, {what} — что выросло за озером («Озеро»), {name} — имя из слогов
+#: scripts/world/star_echo.gd
+msgid "{who} даёт имя за озером: {what} «{name}»! Голосов теперь {n} из 7."
+msgstr "{who} memberi nama di seberang danau: {what} “{name}”! Kini ada {n} dari 7 suara."
+
 #: scripts/world/star_echo.gd
 msgid "«%s!» Смотри, за озером выросла роща. Она поёт за тобой!"
 msgstr "“%s!” Lihat, ada hutan baru di seberang danau. Ia membalas nyanyianmu!"
@@ -28133,12 +28138,20 @@ msgid "Гость во сне: «%s… Там у вещей не было имё
 msgstr "Tamu mengigau. “%s… Dulu benda di sana tak punya nama. Kini mereka saling memanggil. %s!”"
 
 #: scripts/world/star_echo.gd
+msgid "За озером уже так поют. Выбери другой лепесток или форму!"
+msgstr "Di seberang danau sudah ada yang bernyanyi begitu. Pilih kelopak atau bentuk lain!"
+
+#: scripts/world/star_echo.gd
 msgid "Из озера тянется лапа! Покажи ей лепесток света."
 msgstr "Kaki kucing muncul dari danau! Tunjukkan kelopak cahaya."
 
 #: scripts/world/star_echo.gd
 msgid "Лапа ждёт лепесток света"
 msgstr "Telapak kaki itu menunggu kelopak cahaya"
+
+#: scripts/world/star_echo.gd
+msgid "Лапа не расслышала. Подойди к самой воде с лепестком!"
+msgstr "Kaki itu tidak mendengarmu. Mendekatlah ke tepi air sambil membawa kelopak!"
 
 #: scripts/world/star_echo.gd
 msgid "На ладони — след лепестка. Посвети лучом на росток и принеси сюда лепесток."
