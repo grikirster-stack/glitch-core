@@ -492,9 +492,11 @@ func owned_by(uid: int) -> bool:
 
 
 ## Можно ли карточке и тетради звать героя hero за вещью из этого сундука: он свой или ничей и не
-## заперт. Ящики заказа и запроса — для своих дел, к ним не зовут.
+## заперт. Ящики заказа и запроса — для своих дел, к ним не зовут. Тайник — тоже нет: что в нём, игрок узнаёт,
+## открыв, а карточка выдавала стрелкой и руину, где котик ещё не был (схема, сид 777), и обломок в небе
+## (горелка для ядра, сид 7).
 func calls_to(hero) -> bool:
-	return kind == "Chest" and owned_by(WormPets.uid_of(hero)) and not locked_to(hero)
+	return kind == "Chest" and owned_by(WormPets.uid_of(hero)) and not locked_to(hero) and not _treasure()
 
 
 func net_state() -> PackedByteArray:
