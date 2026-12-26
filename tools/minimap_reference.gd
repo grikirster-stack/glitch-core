@@ -1,5 +1,5 @@
 extends SceneTree
-## Эталон миникарты для Rust (ADR-037). Снимаем слои HUD до наложения надписи и значков.
+## Эталон миникарты для Rust (ADR-037). Снимаем слои HUD и отдельно положение меток.
 ## Сам _draw_map_layer вне кадра вызывать нельзя.
 ##
 ##   python3 -B tools/engine_check.py minimap
@@ -93,8 +93,65 @@ func _record(seed_value: int, biome: String) -> Dictionary:
 	if frames[1]["map"] == frames[2]["map"] or frames[1] != frames[3]:
 		printerr("Блок в небе не появился или миникарта не восстановилась")
 		return {}
-	return {"seed": seed_value, "biome": biome, "sky": _index(sky),
+	var cores := _cores()
+	if cores.is_empty():
+		return {}
+	return {"seed": seed_value, "biome": biome, "sky": _index(sky), "cores": cores, "hero": _hero(),
 			"grate": _index(grate) if grate.x >= 0 else -1, "reveal": _indices(reveal), "frames": frames}
+
+
+## Установка второго ядра переносит метку, снятие возвращает её к первому.
+func _cores() -> Array:
+	var machines: GDScript = load("res://scripts/machines/machine_base.gd")
+	var game: Node = root.get_node("Game")
+	var sites := [Vector2i(40, 14), Vector2i(_world.W - 40, 18)]
+	var frames := [_markers()]
+	for c: Vector2i in sites:
+		if not machines.place_machine("RainbowCore", c) or not game.core_placed():
+			return []
+		frames.append(_markers())
+	sites.reverse()
+	for c: Vector2i in sites:
+		_world.machines[c].dismantle()
+		if _world.machines.has(c):
+			return []
+		frames.append(_markers())
+	return frames
+
+
+## Игрок стоит на месте. Смена ядра сама должна обновить метку.
+func _markers() -> Array:
+	_hud._update_map(0.0)
+	var out := []
+	for size: Vector2 in [Vector2(_hud.MAP_SIZE), _hud.MAP_SIZE_TOP]:
+		var marker: Rect2 = _hud._core_marker(size)
+		if marker.has_area():
+			out.append(marker)
+	return out
+
+
+## Вызываем сам HUD. На телефоне точка у правого края раньше выходила за карту.
+func _hero() -> Array:
+	var ui: Node = root.get_node("UI")
+	var touch: bool = ui.touch_on
+	var old_size := _hud.size
+	var player: Node2D = load("res://scripts/entities/player.gd").new()
+	root.add_child(player)
+	_hud.player = player
+	_hud.size = Vector2(960, 540)
+	var out := []
+	for phone: bool in [false, true]:
+		ui.touch_on = phone
+		for c: Vector2i in [Vector2i.ZERO, Vector2i(320, 90), Vector2i(480, 33),
+				Vector2i(600, 160), Vector2i(_world.W - 1, _world.H - 1)]:
+			player.global_position = _world.cell_to_world(c)
+			_hud._update_map(0.0)
+			out.append(_hud._map_dot)
+	_hud.player = null
+	player.free()
+	_hud.size = old_size
+	ui.touch_on = touch
+	return out
 
 
 ## Последняя клетка пикселя — проверка округления верхней границы _sky_px_built.

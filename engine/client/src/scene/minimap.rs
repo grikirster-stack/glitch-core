@@ -6,7 +6,6 @@ use crate::{
     WIDTH,
 };
 use mur_glitch_core::{
-    body::cell_of,
     minimap::{self, Minimap, HEIGHT as ROWS, WIDTH as COLS},
     terrain,
     world::{GameWorld, Pace},
@@ -64,9 +63,12 @@ pub(super) fn draw(canvas: &mut Canvas, world: &GameWorld, map: &Minimap, phone:
             canvas.rect(x - 2, y, 5, 1, hud::PLATE_HI);
         }
     }
-    // Точка игрока берётся от угла клетки, как _map_dot в HUD.
-    let (cx, cy) = cell_of(world.hero.position);
-    let (x, y) = (left + cx * w / cols, top + cy * h / rows);
+    if let Some(marker) = minimap::core_marker(world, (w, h)) {
+        let [_, r, g, b] = BIO.to_be_bytes();
+        canvas.fill(marker, [r, g, b, 255], (-left, -top));
+    }
+    let (dx, dy) = minimap::player_marker(world, (w, h));
+    let (x, y) = (left + dx, top + dy);
     canvas.rect(x - 3, y - 3, 6, 6, hud::LINE);
     canvas.rect(x - 2, y - 2, 4, 4, hud::HEALTH);
     canvas.label(
@@ -104,5 +106,60 @@ fn both_sizes_show_the_hero_in_fog_and_the_land_in_workshop() {
             draw(&mut Canvas(&mut pixels), &world, &map, phone);
             assert_ne!(pixels[at(20, h - 4)], 0xff000000 | hud::PLATE);
         }
+    }
+}
+
+#[test]
+fn both_sizes_show_the_core_above_fog_and_below_the_hero() {
+    use mur_glitch_core::{
+        body::center,
+        catalog::{Machine, Tile},
+        skills::Skills,
+        terrain::Biome,
+        world::Player,
+    };
+    let player = Player {
+        hotbar: 6,
+        skills: Skills::default(),
+        auto_step: false,
+    };
+    let mut world = GameWorld::new(31337, Biome::Meadow, player);
+    let cell = Cell { x: 480, y: 33 };
+    world.set_tile(cell.x, cell.y, Tile::AIR.0);
+    world.clock.pace = Pace::Game;
+    world.explored.fill(0);
+    let map = Minimap::new(&world);
+    // Угол клетки попадает в (139.5, 9.53…) и (112.5, 7.7).
+    // Растр берёт ceil(p - 0.5), так что по X округляем вниз, по Y вверх.
+    for (phone, w, x, y) in [(false, 186, 139, 10), (true, 150, 112, 8)] {
+        let at = |x: usize, y: usize| (60 + y) * WIDTH + WIDTH - 8 - w + x;
+        let mut pixels = vec![0; WIDTH * crate::HEIGHT];
+        let render = |world: &GameWorld, pixels: &mut [u32]| {
+            draw(&mut Canvas(pixels), world, &map, phone);
+            pixels.iter().filter(|&&p| p == (0xff000000 | BIO)).count()
+        };
+        world.hero.position = center((320, 90));
+        assert_eq!(render(&world, &mut pixels), 0);
+        assert_eq!(pixels[at(x, y)], 0xff000000 | hud::PLATE);
+        world.build(Machine::RainbowCore, cell).unwrap();
+        assert_eq!(render(&world, &mut pixels), 36);
+        for row in y - 3..y + 3 {
+            assert_eq!(
+                pixels[at(x - 3, row)..at(x + 3, row)],
+                [0xff000000 | BIO; 6]
+            );
+        }
+
+        // Точка игрока на пиксель выше, от ядра остаётся нижняя строка.
+        world.hero.position = center((cell.x, cell.y));
+        assert_eq!(render(&world, &mut pixels), 6);
+        assert_eq!(pixels[at(x, y - 1)], 0xff000000 | hud::HEALTH);
+        assert_eq!(pixels[at(x, y + 1)], 0xff000000 | hud::LINE);
+        assert_eq!(pixels[at(x, y + 2)], 0xff000000 | BIO);
+
+        world.pick_up(world.building_at(cell).unwrap()).unwrap();
+        world.hero.position = center((320, 90));
+        assert_eq!(render(&world, &mut pixels), 0);
+        assert_eq!(pixels[at(x, y)], 0xff000000 | hud::PLATE);
     }
 }
