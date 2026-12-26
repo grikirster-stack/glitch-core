@@ -5,12 +5,23 @@ use common::Recording;
 use mur_glitch_core::{
     body::Space,
     canvas::Canvas,
-    cat::{self, Look, Mood, Outfit, Pose},
+    cat::{self, Look, Mood, Outfit, Pose, Stance},
     catalog::Catalog,
     math::Vec2,
     shadow,
     terrain::{Biome, HEIGHT, WIDTH},
 };
+
+/// По порядку `Avatar.POSE_*`.
+const STANCES: [Stance; 7] = [
+    Stance::Free,
+    Stance::Sled,
+    Stance::Board,
+    Stance::BoardDown,
+    Stance::BoardUp,
+    Stance::Grab,
+    Stance::Split,
+];
 
 fn main() {
     let mut recording = Recording::open();
@@ -25,15 +36,6 @@ fn main() {
         let [air, work, crouch, apron] = std::array::from_fn(|_| recording.u8() == 1);
         let (tint, apron_color) = (recording.color(), recording.color());
         let impostor = [None, Some(false), Some(true)][usize::from(recording.u8())];
-        let pose = Pose {
-            facing,
-            walk,
-            breath,
-            speed,
-            air,
-            work,
-            crouch,
-        };
         let mood = Mood {
             hurt,
             tint: (share > 0.).then_some((tint, share)),
@@ -45,6 +47,16 @@ fn main() {
                 0 => Outfit::default(),
                 biome => Outfit::of(Biome::ALL[biome - 1]),
             }
+        };
+        let pose = Pose {
+            facing,
+            walk,
+            breath,
+            speed,
+            air,
+            work,
+            crouch,
+            stance: STANCES[usize::from(recording.u8())],
         };
         canvas.clear();
         cat::draw(&mut canvas, look, &pose, &mood, &outfit);

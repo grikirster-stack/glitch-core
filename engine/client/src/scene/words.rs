@@ -2,6 +2,7 @@
 pub(super) mod cable;
 mod farm;
 mod kitchen;
+pub(super) mod ski;
 
 use crate::PHONE;
 use mur_glitch_core::{
@@ -17,6 +18,12 @@ use mur_glitch_core::{
     },
     worldgen::{Cell, PlantKind},
 };
+
+/// Садовница подарила росток света.
+const LIGHT_BUD: &str =
+    "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок";
+/// Первое задание в этом мире выполнено.
+pub(super) const WELCOMED: &str = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка";
 
 /// Тень гонится за котиком: чем отбиться.
 pub(super) const WARNING: &str = if PHONE {
@@ -115,6 +122,15 @@ fn barren(why: Barren) -> &'static str {
     }
 }
 
+/// Плашка жителя.
+pub(super) fn talk(name: &str) -> String {
+    if PHONE {
+        format!("Поговорить: {name}")
+    } else {
+        format!("{name}. E - поговорить")
+    }
+}
+
 /// Название растения и что с ним делает клавиша E.
 pub(super) fn plant(world: &GameWorld, number: usize) -> (&'static str, &'static str) {
     use PlantKind::*;
@@ -177,8 +193,8 @@ pub(super) fn deed(world: &GameWorld, target: Target) -> Option<&'static str> {
                 _ => farm::deed(world, i),
             }
         }
-        // У растения и гондолы свои слова: `plant` и `Scene::cabin_words`.
-        Deed::Pick | Deed::Ride | Deed::Dismantle => None,
+        // У растения, жителя и гондолы свои слова: `plant`, `talk` и `Scene::cabin_words`.
+        Deed::Pick | Deed::Talk | Deed::Ride | Deed::Dismantle => None,
     }
 }
 
@@ -197,8 +213,10 @@ pub(super) const CARRIED: &str = if PHONE {
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
     let i = world.building_at(cell)?;
-    if world.buildings[i].kind == Machine::Pylon {
-        return cable::status(world, cell);
+    match world.buildings[i].kind {
+        Machine::Pylon => return cable::status(world, cell),
+        Machine::Scoreboard => return Some(ski::status(world)),
+        _ => (),
     }
     farm::status(world, i).or_else(|| kitchen::status(world, &world.buildings[i]))
 }
@@ -295,6 +313,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
             }
             Picked::Busy => "Белка ещё грызёт прошлую шишку".into(),
         },
+        // Ответ жителя — в облачке над ним.
+        Reply::Talked(talk) => talk.gift.map_or("", |_| LIGHT_BUD).into(),
         Reply::Foreign(_) => "Это пока не работает".into(),
     }
 }

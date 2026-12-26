@@ -3,15 +3,17 @@
 //! и `_draw_zzz` из scripts/entities/player.gd).
 
 use crate::{
-    canvas::{Canvas, Draw, Rect},
+    canvas::{Canvas, Rect},
     cat::{self, Look, Mood, Outfit, Pose},
     catalog::{
         balance::{FATIGUE_TIRED, SLEEP_TIP_TIME},
         Rgba,
     },
     hero::{Hero, Nap, SIZE},
-    math::{cos, round, sin, Vec2},
+    math::{round, Vec2},
     shadow,
+    skis::Ride,
+    tilt::Tilt,
 };
 use core::f64::consts::FRAC_PI_2;
 
@@ -52,31 +54,37 @@ impl Doze {
     }
 }
 
-/// Рисует котика вокруг точки `at`. Бодрый выходит таким же, как у [`cat::draw`].
+/// Рисует котика вокруг точки `at` вместе с тем, на чём он едет. На ровном месте бодрый
+/// выходит таким же, как у [`cat::draw`].
 pub fn draw(
     canvas: &mut Canvas,
     at: Vec2,
-    doze: &Doze,
+    (doze, ride): (&Doze, &Ride),
     look: Look,
     (pose, mood, outfit): (&Pose, &Mood, &Outfit),
 ) {
     let first = canvas.list.len();
     let lies = doze.lie > 0.0;
-    canvas.move_to(if lies { Vec2::default() } else { at });
+    let side = f64::from(pose.facing);
+    canvas.move_to(Vec2::default());
+    if !lies {
+        ride.draw_shadow(canvas);
+    }
     cat::draw(canvas, look, pose, mood, outfit);
+    if !lies {
+        ride.draw_gear(canvas, side);
+    }
     if lies || doze.tired {
         draw_lids(canvas, look, pose, doze.lie > 0.5);
     }
     canvas.move_to(at);
-    let side = f64::from(pose.facing);
+    let tilt = if lies {
+        lying(doze.lie, side)
+    } else {
+        ride.tilt
+    };
+    tilt.apply(canvas, first);
     if lies {
-        let share = doze.lie * doze.lie * (3.0 - 2.0 * doze.lie);
-        let down = f64::from(round(SINKS * share));
-        for draw in canvas.list.split_off(first) {
-            if let Draw::Rect(rect, color) = draw {
-                draw_tilted(canvas, rect, color, side * share, down);
-            }
-        }
         if doze.sleeps && doze.lie >= 1.0 {
             draw_letters(canvas, Vec2::new(-side * 4.0, -2.0), pose, 1.0);
         }
@@ -90,28 +98,15 @@ pub fn draw(
     }
 }
 
-/// Прямоугольник рисунка, повёрнутый на долю четверти оборота и опущенный на `down`. На целой
-/// четверти он остаётся прямоугольником.
-fn draw_tilted(canvas: &mut Canvas, rect: Rect, color: Rgba, quarters: f64, down: f64) {
-    let Rect { x, y, w, h } = rect;
-    let sinks = Vec2::new(0.0, down);
-    if quarters.abs() == 1.0 {
-        let (x, y) = if quarters > 0.0 {
-            (-(y + h), x)
-        } else {
-            (y, -(x + w))
-        };
-        canvas.rect(Rect::new(x, y, h, w).moved(sinks), color);
-        return;
-    }
-    let (sin, cos) = (sin(quarters * FRAC_PI_2), cos(quarters * FRAC_PI_2));
-    let corner = |x: f32, y: f32| {
-        let (x, y) = (f64::from(x), f64::from(y));
-        Vec2::new(x * cos - y * sin, x * sin + y * cos + down)
+/// Валится на бок: на полпути повёрнут и опущен наполовину.
+fn lying(lie: f64, side: f64) -> Tilt {
+    let share = lie * lie * (3.0 - 2.0 * lie);
+    let turn = if share == 1.0 {
+        Tilt::quarter(side)
+    } else {
+        Tilt::by(side * share * FRAC_PI_2)
     };
-    let (a, c) = (corner(x, y), corner(x + w, y + h));
-    canvas.triangle([a, corner(x + w, y), c], color);
-    canvas.triangle([a, c, corner(x, y + h)], color);
+    turn.lowered(round(SINKS * share).into())
 }
 
 /// Спит — глаза закрыты: шерсть и тёмная чёрточка. Устал — веки опущены наполовину.

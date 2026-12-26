@@ -4,16 +4,20 @@ extends SceneTree
 ## В engine/target/hero.bin лежат карты и записи: какие клавиши держал игрок, где после этого
 ## кадра оказался герой, с какой скоростью, сколько у него здоровья и воздуха и что было слышно.
 ## Восемь карт — рельеф краёв, остальные — полосы препятствий из всего, на чём герой ходит
-## по-особому. engine/examples/verify_hero.rs проходит их заново и сравнивает каждый кадр до бита.
+## по-особому, и снежные трассы, где он меняет санки на лыжи и доску. engine/examples/verify_hero.rs
+## проходит их заново и сравнивает каждый кадр до бита.
 ## Дома, лианы и постройки убраны: уступы, лазание и посадка на них — следующие части.
 
 const OUTPUT := "res://engine/target/hero.bin"
 const TICKS := 1500
 const TRACKS := 24
+const PISTES := 12
 const DT := 1.0 / 60.0
 const SIZE := Vector2(12.0, 22.0)   # Player.SIZE
 ## Порядок бит — engine/src/hero.rs, Keys.
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
+## Что бывает в лапе у того, кто катается. По этим номерам снаряжение и записано.
+const GEAR: Array[int] = [IDs.I.NONE, IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]
 const FALL_DEEP := 40
 const FALL_SHALLOW := 11
 ## Особые полосы: случайная почти не заводит героя туда, где работают эти правила.
@@ -53,7 +57,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var biomes: Array = load("res://scripts/world/biomes.gd").ORDER
-	var walks := biomes.size() + TRACKS + SPECIAL.size() * 2
+	var walks := biomes.size() + TRACKS + SPECIAL.size() * 2 + PISTES
 	_file.store_32(walks)
 	_file.store_32(TICKS)
 	for i in biomes.size():
@@ -66,12 +70,16 @@ func _run() -> void:
 		_rng.seed = 31337 + i
 		var tough := i % 2 == 0
 		_world.tiles = _track.build(FALL_DEEP if tough else FALL_SHALLOW)
-		_walk(_track.start(), tough, i % 4 >= 2)
+		_walk(_track.start(), tough, i % 4 >= 2, false, i % 3 == 0)
 	for i in SPECIAL.size() * 2:
 		_rng.seed = 12345 + i
 		_special(SPECIAL[i / 2])
 		# Засыпанный герой ждёт полторы секунды и встаёт на поверхность.
 		_walk(Vector2i(8, 60 if i / 2 < 3 else 67), true, i % 2 == 0, i / 2 == 2)
+	for i in PISTES:
+		_rng.seed = 999 + i
+		_world.tiles = _track.piste()
+		_walk(_track.start(), true, false, false, true)
 	_file.store_32(QUESTION_MAPS)
 	_file.store_32(QUESTIONS)
 	for i in QUESTION_MAPS:
@@ -115,7 +123,8 @@ func _special(kind: String) -> void:
 
 ## tough — здоровья с запасом: высоко падать можно, а гибель героя запускает другие правила.
 ## crouched — чаще зажато «вниз»: шляпка гриба тогда не подбрасывает.
-func _walk(cell: Vector2i, tough: bool, touch: bool, crouched: bool = false) -> void:
+## rides — в лапе санки, лыжи или доска, и он их меняет.
+func _walk(cell: Vector2i, tough: bool, touch: bool, crouched: bool = false, rides: bool = false) -> void:
 	var hero: Node2D = load("res://scripts/entities/player.gd").new()
 	root.add_child(hero)
 	hero.set_physics_process(false)
@@ -139,14 +148,22 @@ func _walk(cell: Vector2i, tough: bool, touch: bool, crouched: bool = false) -> 
 		var bits := 0
 		for i in KEYS.size():
 			bits |= int(held[KEYS[i]]) << i
+		if rides and (tick == 0 or _rng.randi_range(0, 90) == 0):
+			var id := GEAR[_rng.randi_range(0, 3)]
+			hero.inv.slots[hero.inv.selected] = ItemStack.new(id, 1) if id != IDs.I.NONE else ItemStack.new()
 		_file.store_8(bits)
+		_file.store_8(GEAR.find(hero.inv.selected_stack().id))
 		_file.store_double(hero.hp)
+		var before := [hero.ski_jumps, hero.ski_soft_landings]
 		hero._physics_process(DT)
 		for value: float in [hero.global_position.x, hero.global_position.y, hero.vel.x, hero.vel.y]:
 			_file.store_float(value)
-		_file.store_8(int(hero.on_ground) | int(hero.climbing) << 1 | int(hero.facing > 0) << 2)
+		_file.store_8(int(hero.on_ground) | int(hero.climbing) << 1 | int(hero.facing > 0) << 2
+				| int(hero.ski_jumps > before[0]) << 3 | int(hero.ski_soft_landings > before[1]) << 4)
 		_file.store_double(hero.hp)
 		_file.store_double(hero.air)
+		_file.store_8(GEAR.find(hero.ride_gear()))
+		_file.store_double(hero.ski_trick / hero.SKI_FLIP_TIME if hero.tricking() else 0.0)
 		var heard: PackedFloat64Array = _ears.take()
 		_file.store_8(heard.size())
 		_file.store_buffer(heard.to_byte_array())

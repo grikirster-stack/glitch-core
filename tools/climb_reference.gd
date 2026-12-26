@@ -2,18 +2,21 @@ extends SceneTree
 ## Эталон для ядра на Rust (ADR-037): настоящий Player лезет по лианам, карнизам и крышам.
 ##
 ## В каждом мире котика ставят у дома или у лианы, и он прыгает, цепляется, висит, спрыгивает,
-## идёт по скатам, а то и засыпает на карнизе. На пути лиан стоят блоки, у части лиан срублено
-## дерево. В записи — клавиши и где котик оказался после каждого кадра.
+## идёт по скатам, а то и засыпает на карнизе. С санками, лыжами и доской он едет по снежным
+## крышам. На пути лиан стоят блоки, у части лиан срублено дерево. В записи — клавиши и где котик
+## оказался после каждого кадра.
 ## Сверяет engine/examples/verify_climb.rs.
 ##
 ##   python3 -B tools/engine_check.py climb
 
 const OUTPUT := "res://engine/target/climb.bin"
 const WORLDS := [["meadow", 31337], ["city", 31337], ["meadow", 12], ["snow", 3], ["mushroom", 7], ["mountains", 5],
-	["forest", 31337], ["hell", 2], ["bones", 3]]
+	["forest", 31337], ["hell", 2], ["bones", 3], ["snow", 31337]]
 const STARTS := 48
 const TICKS := 160
 const DT := 1.0 / 60.0
+## Что у котика в лапе. По этим номерам снаряжение и записано.
+const GEAR: Array[int] = [IDs.I.NONE, IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]
 ## Порядок бит — engine/src/hero.rs, Keys.
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
 ## Клавиша, раз в сколько кадров её нажимают и раз в сколько отпускают.
@@ -55,6 +58,9 @@ func _build(biome: String, seed_value: int) -> void:
 	_world.biome = biome
 	root.get_node("Game").voyage.home_seed = seed_value
 	_world.generate(seed_value)
+	# Рекордов здесь не ставят: фанфары табло — дело мира, их сверяет tools/ski_reference.gd.
+	_world.cableway.rec_jump = [INF, ""]
+	_world.cableway.rec_speed = [99999, ""]
 	_file.store_pascal_string(biome)
 	_file.store_64(seed_value)
 	var felled := PackedInt32Array()
@@ -88,8 +94,8 @@ func _spot(start: int) -> Vector2:
 		return Vector2(l.x * 16 + 8, l.y * 16) + Vector2(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-20.0, l.z * 16.0 + 8.0))
 	var house: Node2D = _world.village_houses[_rng.randi_range(0, _world.village_houses.size() - 1)]
 	var lines: Array = house.ledges()
-	if start % 4 == 1:
-		# Скаты: ходьба по ним — отдельное правило.
+	if start % 4 == 1 or _world.biome == "snow":
+		# Скаты: ходьба по ним — отдельное правило, а по снежным ещё и едут.
 		var slopes := lines.filter(func(l: PackedVector2Array) -> bool: return _world.ledge_sloped(l))
 		lines = lines if slopes.is_empty() else slopes
 	var line: PackedVector2Array = lines[_rng.randi_range(0, lines.size() - 1)]
@@ -113,7 +119,11 @@ func _climb(at: Vector2, touch: bool) -> void:
 	for key in KEYS:
 		held[key] = _rng.randi_range(0, 3) == 0
 	hero.test_input = {"keys": held, "mouse": Vector2.ZERO, "mouse_buttons": {}}
+	var gear := GEAR[_rng.randi_range(0, 3)]
+	if gear != IDs.I.NONE:
+		hero.inv.slots[hero.inv.selected] = ItemStack.new(gear, 1)
 	_file.store_8(int(touch))
+	_file.store_8(GEAR.find(gear))
 	_file.store_float(at.x)
 	_file.store_float(at.y)
 	for tick in TICKS:
@@ -137,7 +147,7 @@ func _climb(at: Vector2, touch: bool) -> void:
 		for value: float in [hero.global_position.x, hero.global_position.y, hero.vel.x, hero.vel.y]:
 			_file.store_float(value)
 		_file.store_8(int(hero.on_ground) | int(hero.climbing) << 1 | int(hero.facing > 0) << 2 | int(hero.on_liana()) << 3
-				| int(hero.on_ledge) << 4 | int(hero.on_slope) << 5 | int(hero._slope_snow) << 6)
+				| int(hero.on_ledge) << 4 | int(hero.on_slope) << 5 | int(hero._slope_snow) << 6 | int(hero.ride_gear() != 0) << 7)
 		_file.store_double(hero.hp)
 		var heard: PackedFloat64Array = _ears.take()
 		_file.store_8(heard.size())

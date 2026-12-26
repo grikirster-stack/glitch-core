@@ -23,6 +23,7 @@ use mur_glitch_core::{
     night::Shadow,
     pixels::Image,
     shades, shadow,
+    skis::{Ride, Stand},
     sky::Hour,
     street::Street,
     terrain::{self, Biome},
@@ -243,9 +244,13 @@ impl Scene {
             let (cell, at) = place(i);
             sketch.move_to(at);
             Pen::new(&mut sketch, cell, time).building(world, i, &self.gallery.album);
+            if world.buildings[i].kind == Machine::Scoreboard {
+                self.draw_records(&mut sketch);
+            }
         }
         done(&sketch, Material::Glowing);
         self.draw_overhead(&mut sketch, frame);
+        self.draw_folk(&mut sketch, frame);
         for drop in &world.drops.list {
             // Под конец срока вещь мигает.
             let fades = drop.is_fading() && (drop.age * 8.) as i64 % 2 == 0;
@@ -268,14 +273,18 @@ impl Scene {
         }
         sketch.move_to(Vec2::default());
         let hero = &world.hero;
-        let pose = self.gait.pose(hero);
+        let ride = Ride::new(&Stand::of(hero, &space), &world.catalog);
+        let pose = self.gait.pose(hero, ride.stance);
         if !hero.is_dead() {
             let feet = hero.position.offset(0., hero::SIZE.y() * 0.5);
             let wide = self.doze.shadow();
-            shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            if !ride.has_own_shadow() || self.doze.lie > 0. {
+                shadow::draw(&mut sketch, &space, feet, hero.on_ground, wide);
+            }
             let (mood, outfit) = (self.gait.mood(), Outfit::of(biome));
             let drawing = (&pose, &mood, &outfit);
-            nap::draw(&mut sketch, hero.position, &self.doze, self.look, drawing);
+            let body = (&self.doze, &ride);
+            nap::draw(&mut sketch, hero.position, body, self.look, drawing);
         }
         let near = self.frame().grow(SHADE);
         for shade in &world.phantoms {
@@ -289,7 +298,8 @@ impl Scene {
                     // Двойник притворяется одним из котиков посёлка.
                     let lore = &world.land.lore;
                     let name = lore.crew[lore.impostor].full_name();
-                    text::sign(&mut sketch, -24, &name, NAME);
+                    let left = -text::width(&name, 1) / 2;
+                    text::write(&mut sketch, (left, -24), &name, NAME);
                 }
             }
         }
@@ -314,6 +324,8 @@ impl Scene {
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
         done(&sketch, Material::Glowing);
+        self.draw_speech(&mut sketch, frame);
+        done(&sketch, Material::Lit);
         (self.sketch, self.seams) = (sketch, seams);
         (self.behind, self.crosses) = (behind, crosses);
         self.stones = stones;

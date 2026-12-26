@@ -3877,10 +3877,13 @@ func ski_gear() -> int:
 
 
 ## Под ногами снег (санки едут): середина или край ступни на снежной клетке — или снежный
-## скат крыши (on_snowy_roof).
+## скат крыши (on_snowy_roof). Край — тот самый, которым тело ещё держится за клетку. Точка на
+## полпикселя ближе к середине теряла снег раньше опоры, и в каждом седьмом разбеге трамплин не
+## подбрасывал: на последнем шаге котик стоял на горке, но уже «не на снегу».
 func on_snow() -> bool:
 	var y: float = body.y * 0.5 + 2.0
-	for dx in [0.0, -body.x * 0.45, body.x * 0.45]:
+	var edge: float = body.x * 0.5 - 0.01
+	for dx in [0.0, -edge, edge]:
 		for dy in [0.0, 6.0]:
 			var t: int = World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y + dy)))
 			if DB.tile_snowy(t):

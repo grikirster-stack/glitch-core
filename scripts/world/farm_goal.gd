@@ -489,7 +489,7 @@ static func _first_step(p, item: int) -> Dictionary:
 			return {}
 		at = tree.reach_point()
 	if p.inv.count_of(item) > 0:
-		return out.merged({"text": PUT[item], "at": at, "done": GOT, "detail": Tr.s(String(ItemNotes.ABOUT[item]))})
+		return out.merged({"text": PUT[item], "at": at, "done": GOT, "detail": ItemNotes.about(item)})
 	var lost: Dictionary = _lost(p, item)
 	if not lost.is_empty():
 		return out.merged(lost).merged({"done": GOT})
@@ -898,12 +898,12 @@ static func _make(p, item: int) -> Dictionary:
 			if have < want and step.is_empty():
 				var tree: Plant = Game.voyage._nearest_log_plant(p.global_position)
 				step = {"text": "Собери брёвна", "have": have, "need": want, "icon": IDs.I.LOG,   # i18n: таблица
-						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+						"at": tree.reach_point() if tree != null else Vector2.INF, "detail": ItemNotes.said(String(MAKE[item][1]))}
 			continue
 		if int(id) == IDs.I.STONE:
 			if have < want and step.is_empty():
 				step = {"text": "Накопай камня", "have": have, "need": want, "icon": IDs.I.STONE,   # i18n: таблица
-						"at": Vector2.INF, "detail": Tr.s(MAKE[item][1])}
+						"at": Vector2.INF, "detail": ItemNotes.said(String(MAKE[item][1]))}
 			continue
 		if int(id) == IDs.I.FLOWER:
 			if have < want and step.is_empty():
@@ -911,7 +911,7 @@ static func _make(p, item: int) -> Dictionary:
 				if bush == null:
 					return {}   # цветов в краю сейчас нет — и звать некуда
 				step = {"text": "Собери цветы", "have": have, "need": want, "icon": IDs.I.FLOWER,   # i18n: таблица
-						"at": bush.reach_point(), "detail": Tr.s(MAKE[item][1])}
+						"at": bush.reach_point(), "detail": ItemNotes.said(String(MAKE[item][1]))}
 			continue
 		if not INGOTS.has(id):
 			return {}   # рецепт сменился: шаги к новому сырью ещё не описаны
@@ -928,7 +928,7 @@ static func _make(p, item: int) -> Dictionary:
 				continue
 			step = {"text": INGOTS[id][1], "have": ore, "need": ore_need, "icon": ore_id,
 					"at": OreGoal.aim_at(p, ore_id),
-					"detail": Tr.s(MAKE[item][1])}
+					"detail": ItemNotes.said(String(MAKE[item][1]))}
 			# Жилу ещё не видели — важнее, на какой она глубине.
 			if OreGoal.seen_at(p, ore_id) == Vector2.INF:
 				step["detail"] = Tr.cap(OreGoal.words(p, ore_id))

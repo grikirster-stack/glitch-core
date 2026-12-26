@@ -265,7 +265,7 @@ impl GameWorld {
             } else {
                 String::new()
             };
-            self.note("brew", &nick);
+            self.note("brew", &nick, 1);
         }
         if land == Some(here) {
             self.secret.known = true;

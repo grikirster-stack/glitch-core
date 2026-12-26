@@ -118,6 +118,9 @@ static func _swapped(path: String, source: String, swaps: Dictionary) -> String:
 
 func draw_rect(rect: Rect2, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
 	assert(filled and width < 0.0 and not antialiased, "Рамку запись ещё не умеет")
+	if _turn != Transform2D.IDENTITY:
+		_quad([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)], color)
+		return
 	_commands.put_u8(RECT)
 	_rect(_moved(rect))
 	_color(color)
@@ -165,13 +168,29 @@ func draw_circle(at: Vector2, radius: float, color: Color, filled := true, width
 
 
 func draw_colored_polygon(points: PackedVector2Array, color: Color) -> void:
-	assert(points.size() == 3, "Из многоугольников запись умеет только треугольник")
+	if points.size() == 4 and points[0].y == points[1].y and points[1].x == points[2].x:
+		draw_rect(Rect2(points[0], points[2] - points[0]), color)
+		return
+	if points.size() == 4:
+		_quad(Array(points), color)
+		return
+	assert(points.size() == 3, "Из многоугольников запись умеет только эти")
 	_check_still()
 	_commands.put_u8(TRIANGLE)
 	for point in points:
 		_point(point)
 	_color(color)
 	_count += 1
+
+
+## Четырёхугольник двумя треугольниками: так же его делит ядро.
+func _quad(points: Array, color: Color) -> void:
+	for corners: Array in [[0, 1, 2], [0, 2, 3]]:
+		_commands.put_u8(TRIANGLE)
+		for i: int in corners:
+			_point(_turn * (_origin + points[i]))
+		_color(color)
+		_count += 1
 
 
 ## Строк ядро пока не рисует: своего шрифта у него нет.
@@ -181,17 +200,29 @@ func draw_string(_font: Font, _at: Vector2, _text: String, _align := HORIZONTAL_
 
 
 ## Сдвиг, размер и поворот следующих прямоугольников и картинок. Остальные фигуры запись пока
-## не двигает. Повернуть умеет только на четверть оборота: 1 — по часовой стрелке, −1 — против.
+## не двигает. На четверть оборота (1 — по часовой стрелке, −1 — против) прямоугольник остаётся
+## прямоугольником, а на другой угол, `_turn`, ложится двумя треугольниками.
 var _origin := Vector2.ZERO
 var _zoom := Vector2.ONE
 var _quarter := 0
+var _turn := Transform2D.IDENTITY
 
 
 func draw_set_transform(position: Vector2, rotation := 0.0, scale := Vector2.ONE) -> void:
 	_quarter = roundi(rotation / (PI * 0.5))
-	assert(is_equal_approx(rotation, _quarter * PI * 0.5) and absi(_quarter) < 2, "Такой поворот запись ещё не умеет")
 	_origin = position
 	_zoom = scale
+	_turn = Transform2D.IDENTITY
+	if is_equal_approx(rotation, _quarter * PI * 0.5) and absi(_quarter) < 2:
+		return
+	assert(scale == Vector2.ONE, "Поворот с растяжением запись ещё не умеет")
+	_quarter = 0
+	_origin = Vector2.ZERO
+	_turn = Transform2D(rotation, position)
+
+
+func draw_set_transform_matrix(xf: Transform2D) -> void:
+	draw_set_transform(xf.origin, xf.get_rotation(), xf.get_scale().snappedf(0.001))
 
 
 ## Отражённый прямоугольник остаётся прямоугольником: от левого верхнего угла, без минусов.
@@ -242,7 +273,8 @@ func _number(texture: Texture2D) -> int:
 
 
 func _check_still() -> void:
-	assert(_origin == Vector2.ZERO and _zoom == Vector2.ONE, "Такую фигуру запись ещё не двигает")
+	assert(_origin == Vector2.ZERO and _zoom == Vector2.ONE and _turn == Transform2D.IDENTITY,
+			"Такую фигуру запись ещё не двигает")
 
 
 func _rect(rect: Rect2) -> void:

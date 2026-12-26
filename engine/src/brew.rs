@@ -7,6 +7,9 @@ use alloc::vec::Vec;
 /// Даров в рецепте и в котле.
 pub const GIFTS: usize = 3;
 const SALT: i64 = 0x4252_4557;
+/// Жители, у кого на полке может стоять книжка с рецептом, по номерам `quests::NPCS`.
+const LIBRARIANS: [usize; 5] = [0, 1, 2, 4, 5];
+const BOOK_SALT: i64 = 0x424F_4F4B;
 
 /// В каких краях котик уже сварил зелье по секретному рецепту. По биту на край, в порядке
 /// [`Biome::ALL`].
@@ -60,11 +63,20 @@ pub fn potion(biome: Biome) -> Item {
 
 /// Рецепт мира с этим сидом. Первый дар называет садовница, второй записан в старой книжке.
 pub fn recipe(seed: i64, biome: Biome) -> [Item; GIFTS] {
-    let land = i64::from(hash::text(biome.id())) * 19_349_663;
-    let seed = seed.wrapping_mul(73_856_093) ^ land ^ SALT;
     let mut gifts = larder(biome);
-    Rng::new(seed & i64::MAX).shuffle(&mut gifts);
+    Rng::new(mix(seed, biome)).shuffle(&mut gifts);
     [gifts[0], gifts[1], gifts[2]]
+}
+
+fn mix(seed: i64, biome: Biome) -> i64 {
+    let land = i64::from(hash::text(biome.id())) * 19_349_663;
+    (seed.wrapping_mul(73_856_093) ^ land ^ SALT) & i64::MAX
+}
+
+/// Кто из жителей хранит книжку со вторым даром рецепта.
+pub(crate) fn librarian(seed: i64, biome: Biome) -> usize {
+    let mut rng = Rng::new(mix(seed, biome) ^ BOOK_SALT);
+    LIBRARIANS[rng.int(0, LIBRARIANS.len() as i32 - 1) as usize]
 }
 
 /// Сколько даров из котла входят в рецепт.

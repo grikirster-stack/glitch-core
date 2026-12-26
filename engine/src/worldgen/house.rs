@@ -7,7 +7,7 @@ use crate::canvas::Rect;
 use crate::houses::roofs;
 use crate::rng::Rng;
 use crate::terrain::Biome;
-use alloc::{vec, vec::Vec};
+use alloc::{format, string::String, vec, vec::Vec};
 
 /// Клетка в пикселях.
 const C: f64 = 16.0;
@@ -240,6 +240,26 @@ impl House {
             }
         })
         .unwrap_or(&self.blocks[0])
+    }
+
+    /// Чертёж городского дома строкой (`VillageHouse.signature`).
+    pub(super) fn signature(&self) -> String {
+        let mut out = String::new();
+        for block in &self.blocks {
+            let roof = match block.roof {
+                Roof::Gable => "gable",
+                Roof::Steep => "steep",
+                Roof::ShedLeft => "shed_l",
+                Roof::ShedRight => "shed_r",
+                Roof::Flat => "flat",
+                Roof::Ledge => "ledge",
+                Roof::Dome | Roof::Observatory | Roof::None => "",
+            };
+            let ((left, right), (low, high)) = (block.cols, block.rows);
+            out += &format!("{left}-{right}/{low}-{high}:{roof} ");
+        }
+        let (windows, door, chimney) = (self.windows.len(), self.door, self.chimney.is_some());
+        out + &format!("w{windows} d{door:.0} c{chimney} g- t")
     }
 
     /// Столбцы, которые занимает дом: свес крыши, садик, куст и место хозяина справа.

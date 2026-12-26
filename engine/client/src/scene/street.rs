@@ -16,7 +16,7 @@ const READ_BOARDS: f64 = 140.;
 const WORDS: u32 = 0xfff2bf;
 
 pub(super) struct Sights {
-    street: Street,
+    pub street: Street,
     /// Подсказки каких табличек уже сказаны.
     told: Vec<bool>,
     wreck: Option<Wreck>,

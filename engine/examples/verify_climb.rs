@@ -1,15 +1,25 @@
-//! Повтор лазанья настоящего героя из tools/climb_reference.gd: лианы, карнизы и крыши девяти
-//! миров. Каждый кадр сравниваются положение, скорость, здоровье, за что держатся лапы и что слышно.
+//! Повтор лазанья настоящего героя из tools/climb_reference.gd: лианы, карнизы и крыши десяти
+//! миров, в том числе на санках и лыжах. Каждый кадр сравниваются положение, скорость, здоровье,
+//! за что держатся лапы и что слышно.
 #[path = "common/sounds.rs"]
 mod sounds;
 
 use mur_glitch_core::{
+    catalog::Item,
     hero::{Hero, Keys, Nap, Traits},
     math::Vec2,
     skills::Skills,
     terrain::Biome,
     world::{Ear, GameWorld, Player},
 };
+
+/// Снаряжение по номерам из записи.
+const GEAR: [Option<Item>; 4] = [
+    None,
+    Some(Item::SLED),
+    Some(Item::SKIS),
+    Some(Item::SNOWBOARD),
+];
 
 struct Input<'a>(&'a [u8]);
 
@@ -61,6 +71,7 @@ struct Look {
     on_ledge: bool,
     on_slope: bool,
     on_snow: bool,
+    rides: bool,
 }
 
 impl Look {
@@ -79,6 +90,7 @@ impl Look {
             on_ledge: flag(4),
             on_slope: flag(5),
             on_snow: flag(6),
+            rides: flag(7),
         }
     }
 
@@ -94,6 +106,7 @@ impl Look {
             on_ledge: hero.ledge.is_some(),
             on_slope: hero.ledge.is_some_and(|ledge| ledge.slope.is_some()),
             on_snow: hero.ledge.is_some_and(|ledge| ledge.is_snowy),
+            rides: hero.gear.is_some(),
         }
     }
 }
@@ -125,13 +138,14 @@ fn main() {
     let mut input = Input(&data);
     let [worlds, starts, ticks] = std::array::from_fn(|_| input.u16());
     let (mut lost, mut frames) = (0, 0);
-    let mut held = [0; 5];
+    let mut held = [0; 6];
     let mut heard = sounds::Heard::default();
     for _ in 0..worlds {
         let world = world(&mut input);
         for start in 0..starts {
             let traits = Traits {
                 auto_step: input.u8() == 1,
+                gear: GEAR[usize::from(input.u8())],
                 ..Traits::default()
             };
             let mut hero = Hero::new(input.vector());
@@ -169,6 +183,7 @@ fn main() {
                     actual.on_slope,
                     hero.has_dropped(),
                     actual.on_ledge && hero.nap.is_some(),
+                    actual.rides && actual.on_slope,
                 ];
                 for (count, is_held) in held.iter_mut().zip(marks) {
                     *count += u32::from(is_held);
@@ -189,8 +204,8 @@ fn main() {
         }
     }
     assert!(input.0.is_empty(), "в конце эталона остались данные");
-    let [liana, ledge, slope, drops, asleep] = held;
-    println!("Кадров {frames}: на лиане {liana}, на уступах {ledge}, из них на скатах {slope}, спал {asleep}");
+    let [liana, ledge, slope, drops, asleep, slid] = held;
+    println!("Кадров {frames}: на лиане {liana}, на уступах {ledge}, из них на скатах {slope}, ехал по ним {slid}, спал {asleep}");
     println!("Спрыгивал с уступов {drops} раз");
     println!("Звуков {}: {:?}", heard.total(), heard.counts());
     println!("Разошлись выходов: {lost} из {}", worlds * starts);

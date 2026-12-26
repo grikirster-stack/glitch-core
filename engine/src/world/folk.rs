@@ -1,0 +1,489 @@
+//! Котики на улицах: жители Мурграда (scripts/entities/village_cat.gd) и горожане Города котиков
+//! (scripts/entities/city_cat.gd). Гуляют у своего места, замечают героя, здороваются.
+//!
+//! Физики у них нет, поэтому стоят они только на целой земле: выкопали её — переходят рядом.
+//! Комнаты домиков, котята на крышах, мячик, мышка, чары и показ нарядов придут позже.
+
+use super::{
+    clock::STEP,
+    quests::{Mark, NPCS},
+    GameWorld, Reply,
+};
+use crate::{
+    cat::Look,
+    cells::Cells,
+    math::{round, Vec2},
+    rng::Rng,
+    sound::Sound,
+    terrain::Biome,
+    worldgen::{Cell, Stroll, World},
+};
+use alloc::{borrow::ToOwned, string::String, vec::Vec};
+
+/// Ступни — на столько ниже середины тела.
+const FEET: f64 = 11.0;
+/// От середины тела до носа и до хвоста.
+const HALF_BODY: f64 = 6.0;
+/// За шаг в пиксель лапки проходят такую долю круга.
+const GAIT: f64 = 0.08;
+
+/// Житель отходит от своего места не дальше стольких пикселей.
+const WANDER: f64 = 22.0;
+const VILLAGER_SPEED: f64 = 26.0;
+/// Ближе этого житель смотрит на героя, ближе следующего — называет себя.
+const NOTICE: f64 = 120.0;
+const NAMED: f64 = 64.0;
+/// До жителя достаёт клавиша E. У двери домика она — двери.
+const TALK: f64 = 46.0;
+const DOOR: f64 = 20.0;
+/// Сколько секунд висит облачко и сколько из них его не сменит новое нажатие.
+pub const SAY: f64 = 7.0;
+const READING: f64 = 3.0;
+/// Как часто житель проверяет, что у героя в рюкзаке.
+const MARK_PERIOD: f64 = 0.25;
+
+const CITIZEN_SPEED: f64 = 22.0;
+const CITIZEN_NOTICE: f64 = 96.0;
+const HELLO: f64 = 44.0;
+const HELLO_REST: f64 = 45.0;
+const CITIZEN_SAY: f64 = 5.0;
+/// Дальше от героя горожанин стоит: его не видно.
+const AWAKE: f64 = 1100.0;
+/// Встать на улице негде — заглядывает на неё раз в столько секунд.
+const RETRY: f64 = 1.0;
+const CITIZEN_SALT: i64 = 0x4341_5453;
+
+const HELLOS: [&str; 8] = [
+    "Мяу! Ты с котолёта?",
+    "Добрый день! В пекарне пахнет пирогом.",
+    "А часы на ратуше? Идут как надо!",
+    "Мур-р, гость! У нас тут улицы, не луга.",
+    "Осторожно на мостовой — скользко после дождя.",
+    "За городом растут колоски — на муку.",
+    "Привет! Загляни в Мурград, это старый город.",
+    "Мяу-мяу! Хорошего дня!",
+];
+/// Тому, кто залез к горожанину на балкончик.
+const BALCONY_HELLOS: [&str; 4] = [
+    "Мур! С балкона весь город видно.",
+    "Ого, по карнизам — и на балкон? Ловко!",
+    "Тс-с, у меня тут цветы. Не урони горшок!",
+    "Мяу! Смотри, канатка едет над крышами.",
+];
+
+/// Реплика облачком над головой.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Speech {
+    pub text: String,
+    /// Сколько секунд она уже висит и сколько ещё провисит.
+    pub age: f64,
+    pub left: f64,
+}
+
+impl Speech {
+    fn new(text: String, left: f64) -> Self {
+        Self {
+            text,
+            age: 0.0,
+            left,
+        }
+    }
+}
+
+/// Котик на прогулке.
+pub struct Walker {
+    pub look: Look,
+    /// Середина тела.
+    pub at: Vec2,
+    /// 1 — вправо, −1 — влево.
+    pub facing: i32,
+    /// Фазы шага и дыхания, как у рисунка котика.
+    pub stride: f64,
+    pub breath: f64,
+    pub speech: Option<Speech>,
+    /// Куда идёт и сколько ещё постоит.
+    goal: f64,
+    rest: f64,
+    /// Ряд пола его улицы.
+    floor: i32,
+    rng: Rng,
+}
+
+impl Walker {
+    fn breathe(&mut self) {
+        self.breath += STEP;
+        if let Some(speech) = &mut self.speech {
+            speech.age += STEP;
+            speech.left -= STEP;
+        }
+        self.speech.take_if(|speech| speech.left <= 0.0);
+    }
+
+    fn face(&mut self, x: f64) {
+        self.facing = if x >= self.at.x() { 1 } else { -1 };
+        self.stride = 0.0;
+    }
+
+    /// Можно ли стоять в `x`: под лапами твёрдо, на высоте тела пусто.
+    fn stands(&self, cells: &Cells, x: f64) -> bool {
+        let row = self.floor;
+        let mut columns = column(x - HALF_BODY)..=column(x + HALF_BODY);
+        let firm = |x, y| cells.solid(cells.tile(x, y));
+        columns.all(|x| {
+            super::inside(x.into(), row.into()).is_some()
+                && firm(x, row)
+                && !firm(x, row - 1)
+                && !firm(x, row - 2)
+        })
+    }
+
+    /// Ближайшая целая клетка между краями прогулки.
+    fn footing(&self, cells: &Cells, (left, right): (f64, f64)) -> Option<f64> {
+        let here = column(self.at.x());
+        let (low, high) = (column(left), column(right));
+        let sides = (0..=(here - low).max(high - here)).flat_map(|away| {
+            let other = (away > 0).then_some(here + away);
+            [Some(here - away), other].into_iter().flatten()
+        });
+        let mut places = sides
+            .filter(|column| (low..=high).contains(column))
+            .map(|column| ((f64::from(column) + 0.5) * 16.0).clamp(left, right));
+        places.find(|&x| self.stands(cells, x))
+    }
+
+    fn settle(&mut self, x: f64) {
+        self.at.x = x as f32;
+        self.goal = x;
+        self.rest = self.rng.between(0.5, 1.5);
+        self.stride = 0.0;
+    }
+
+    fn next_move(&mut self, speed: f64) -> Move {
+        if self.rest > 0.0 {
+            self.rest -= STEP;
+            self.stride = 0.0;
+            return Move::Stand;
+        }
+        let way = self.goal - self.at.x();
+        if way.abs() < 1.0 {
+            return Move::Arrived;
+        }
+        self.facing = if way > 0.0 { 1 } else { -1 };
+        Move::Step(way.signum() * way.abs().min(speed * STEP))
+    }
+
+    fn walk(&mut self, step: f64) {
+        self.at.x = (self.at.x() + step) as f32;
+        self.stride += step.abs() * GAIT;
+    }
+}
+
+enum Move {
+    Stand,
+    /// Пришёл: пора выбрать, сколько постоять и куда идти дальше.
+    Arrived,
+    Step(f64),
+}
+
+fn column(x: f64) -> i32 {
+    let cell = x / 16.0;
+    cell as i32 - i32::from(f64::from(cell as i32) > cell)
+}
+
+/// Житель Мурграда. Как его зовут и о чём он просит — [`NPCS`] под тем же номером.
+pub struct Villager {
+    pub body: Walker,
+    pub home: Vec2,
+    /// Метка о задании над головой.
+    pub mark: Mark,
+    mark_rest: f64,
+    /// Герой говорил с ним последним, и облачко — ответ.
+    answers: bool,
+}
+
+impl Villager {
+    fn new(npc: usize, Cell { x, y }: Cell, biome: Biome) -> Self {
+        // В снегу жители в шарфиках, а в Грибном лесу — в шляпках.
+        let look = NPCS[npc].look;
+        let look = match biome {
+            Biome::Snow => look & !0x0f00,
+            Biome::Mushroom => look & !0x0f00 | 0x0400,
+            _ => look,
+        };
+        let home = Vec2::new(f64::from(x * 16 + 8), f64::from(y * 16) - FEET);
+        Self {
+            body: Walker {
+                look: Look(look),
+                at: home,
+                facing: 1,
+                stride: 0.0,
+                breath: npc as f64 * 1.7,
+                speech: None,
+                goal: home.x(),
+                rest: 0.0,
+                floor: y,
+                rng: Rng::new(7919 * (npc as i64 + 1)),
+            },
+            home,
+            mark: Mark::default(),
+            mark_rest: 0.0,
+            answers: false,
+        }
+    }
+
+    fn borders(&self) -> (f64, f64) {
+        (self.home.x() - WANDER, self.home.x() + WANDER)
+    }
+
+    fn step(&mut self, world: &GameWorld, npc: usize) {
+        let hero = world.hero.position;
+        let borders = self.borders();
+        let body = &mut self.body;
+        body.breathe();
+        if !body.stands(&world.cells, body.at.x()) {
+            // Рядом с крыльцом целой земли нет — остаётся: он даёт задания, пропадать ему нельзя.
+            if let Some(x) = body.footing(&world.cells, borders) {
+                body.settle(x);
+            }
+        }
+        if hero.distance_to(body.at) < NOTICE {
+            body.face(hero.x());
+        } else {
+            self.wander(&world.cells);
+        }
+        self.mark_rest -= STEP;
+        if self.mark_rest <= 0.0 {
+            self.mark_rest = MARK_PERIOD;
+            self.mark = world.mark(npc);
+        }
+    }
+
+    fn wander(&mut self, cells: &Cells) {
+        let home = self.home.x();
+        let body = &mut self.body;
+        let here = body.at.x();
+        match body.next_move(VILLAGER_SPEED) {
+            Move::Stand => {}
+            Move::Arrived => {
+                body.rest = body.rng.between(1.5, 4.0);
+                body.goal = home + body.rng.between(-WANDER as f32, WANDER as f32);
+            }
+            // Впереди яма или блок: постоит и пойдёт обратно.
+            Move::Step(step) if body.stands(cells, here) && !body.stands(cells, here + step) => {
+                body.stride = 0.0;
+                body.rest = body.rng.between(1.5, 4.0);
+                body.goal = here;
+            }
+            Move::Step(step) => body.walk(step),
+        }
+    }
+
+    fn answer(&mut self, words: String) {
+        self.body.speech = Some(Speech::new(words, SAY));
+        self.answers = true;
+    }
+
+    /// Он только что ответил, и герой ещё читает.
+    fn is_read(&self) -> bool {
+        let fresh = |speech: &Speech| SAY - speech.left < READING;
+        self.answers && self.body.speech.as_ref().is_some_and(fresh)
+    }
+}
+
+/// Горожанин. Заданий не даёт, ночью он дома.
+pub struct Citizen {
+    pub body: Walker,
+    /// Днём на улице, если там есть где встать.
+    pub outside: bool,
+    /// Дом и угол балкончика, на котором он стоит.
+    pub balcony: Option<(usize, (f32, f32))>,
+    walk: (f64, f64),
+    hello_rest: f64,
+    /// Улицу перекопали: сколько секунд до следующего взгляда на неё.
+    evicted: Option<f64>,
+}
+
+impl Citizen {
+    fn new(stroll: &Stroll, seed: i64) -> Self {
+        let &Stroll {
+            number,
+            walk: (from, to),
+            y,
+            balcony,
+        } = stroll;
+        let walk = (from.min(to), from.max(to));
+        let mut rng = Rng::new(seed ^ (CITIZEN_SALT + number * 7919));
+        let look = Look::random(&mut rng);
+        let x = round(rng.between(walk.0 as f32, walk.1 as f32));
+        Self {
+            body: Walker {
+                look,
+                at: Vec2::new(x.into(), y),
+                facing: if rng.chance(0.5) { 1 } else { -1 },
+                stride: 0.0,
+                breath: number as f64 * 1.3,
+                speech: None,
+                goal: x.into(),
+                rest: rng.between(0.0, 3.0),
+                floor: round((y + FEET) / 16.0),
+                rng,
+            },
+            outside: true,
+            balcony,
+            walk,
+            hello_rest: 0.0,
+            evicted: None,
+        }
+    }
+
+    fn step(&mut self, world: &GameWorld) {
+        let day = !world.clock.is_night();
+        if day {
+            self.keep_footing(&world.cells);
+        }
+        self.outside = day && self.evicted.is_none();
+        let hero = world.hero.position;
+        let body = &mut self.body;
+        if !self.outside || (hero.x() - body.at.x()).abs() > AWAKE {
+            return;
+        }
+        body.breathe();
+        self.hello_rest = (self.hello_rest - STEP).max(0.0);
+        let away = hero.distance_to(body.at);
+        if away >= CITIZEN_NOTICE {
+            self.stroll(&world.cells);
+            return;
+        }
+        body.face(hero.x());
+        if away < HELLO && self.hello_rest <= 0.0 {
+            let lines: &[&str] = if self.balcony.is_some() {
+                &BALCONY_HELLOS
+            } else {
+                &HELLOS
+            };
+            let line = lines[body.rng.int(0, lines.len() as i32 - 1) as usize];
+            body.speech = Some(Speech::new(line.to_owned(), CITIZEN_SAY));
+            self.hello_rest = HELLO_REST;
+        }
+    }
+
+    /// Мостовую под ним выкопали или застроили — перебирается на целое место, а если такого
+    /// нет, уходит домой, пока улицу не починят.
+    fn keep_footing(&mut self, cells: &Cells) {
+        let body = &mut self.body;
+        let place = match &mut self.evicted {
+            Some(wait) => {
+                *wait -= STEP;
+                if *wait > 0.0 {
+                    return;
+                }
+                let here = body.at.x();
+                let here = body.stands(cells, here).then_some(here);
+                here.or_else(|| body.footing(cells, self.walk))
+            }
+            None if self.balcony.is_some() || body.stands(cells, body.at.x()) => return,
+            None => body.footing(cells, self.walk),
+        };
+        self.evicted = place.is_none().then_some(RETRY);
+        if let Some(x) = place {
+            body.settle(x);
+        }
+    }
+
+    fn stroll(&mut self, cells: &Cells) {
+        let (left, right) = self.walk;
+        let body = &mut self.body;
+        let here = body.at.x();
+        match body.next_move(CITIZEN_SPEED) {
+            Move::Stand => {}
+            Move::Arrived => {
+                body.rest = body.rng.between(1.5, 5.0);
+                self.head_between(left, right);
+            }
+            // Впереди яма или блок: постоит и повернёт назад.
+            Move::Step(step) if self.balcony.is_none() && !body.stands(cells, here + step) => {
+                body.stride = 0.0;
+                body.rest = body.rng.between(1.0, 3.0);
+                if step > 0.0 {
+                    self.head_between(left, here);
+                } else {
+                    self.head_between(here, right);
+                }
+            }
+            Move::Step(step) => body.walk(step),
+        }
+    }
+
+    fn head_between(&mut self, from: f64, to: f64) {
+        let goal = self.body.rng.between(from as f32, to as f32);
+        self.body.goal = round(goal).into();
+    }
+}
+
+/// Кто живёт на улицах этого мира.
+pub(super) fn settle(land: &World) -> (Vec<Villager>, Vec<Citizen>) {
+    let homes = land.village.iter().flat_map(|village| village.homes);
+    let villagers = homes.enumerate();
+    let villagers = villagers.map(|(npc, home)| Villager::new(npc, home, land.biome));
+    let strolls = land.city.iter().flat_map(|city| &city.strolls);
+    let citizens = strolls.map(|stroll| Citizen::new(stroll, land.seed));
+    (villagers.collect(), citizens.collect())
+}
+
+impl GameWorld {
+    /// Шаг всех, кто на улице.
+    pub fn move_folk(&mut self) {
+        let mut villagers = core::mem::take(&mut self.villagers);
+        for (npc, villager) in villagers.iter_mut().enumerate() {
+            villager.step(self, npc);
+        }
+        self.villagers = villagers;
+        let mut citizens = core::mem::take(&mut self.citizens);
+        for citizen in &mut citizens {
+            citizen.step(self);
+        }
+        self.citizens = citizens;
+    }
+
+    /// Ближайший к герою житель не дальше `reach`.
+    fn nearest_villager(&self, reach: f64) -> Option<usize> {
+        let hero = self.hero.position;
+        let away = |villager: &Villager| villager.body.at.distance_to(hero);
+        let all = self.villagers.iter().map(away).enumerate();
+        let near = all.filter(|&(_, away)| away < reach);
+        near.min_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(npc, _)| npc)
+    }
+
+    /// Над кем сейчас написано имя.
+    pub fn named_villager(&self) -> Option<usize> {
+        self.nearest_villager(NAMED)
+    }
+
+    /// С кем заговорит клавиша E. У двери домика она — двери.
+    pub(super) fn talker(&self) -> Option<usize> {
+        let hero = self.hero.position;
+        let at_door = self.land.houses.iter().any(|lot| {
+            let door = lot.house.door + 11.0;
+            let left = f64::from(lot.cell.x * 16);
+            let door = Vec2::new(left + door, f64::from(lot.cell.y * 16 - 16));
+            door.distance_to(hero) < DOOR
+        });
+        self.nearest_villager(TALK).filter(|_| !at_door)
+    }
+
+    /// Заговорить с жителем. `None` — он только что ответил, и ответ ещё читают.
+    pub fn talk_to(&mut self, npc: usize) -> Option<Reply> {
+        let waits = self.villagers[npc].is_read() && !self.brings(npc);
+        self.hear(Sound::CatMeow, -10.0, 1.1..=1.35);
+        if waits {
+            return None;
+        }
+        let (words, talk) = self.hear_out(npc);
+        for villager in &mut self.villagers {
+            villager.answers = false;
+        }
+        self.villagers[npc].answer(words);
+        Some(Reply::Talked(talk))
+    }
+}

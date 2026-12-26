@@ -78,9 +78,9 @@ impl Scene {
         shown.then(|| words::WARNING.to_owned())
     }
 
-    /// Что говорит плашка: о тени рядом, о постройке, на которую показывают, о растении рядом,
-    /// о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это ещё
-    /// и кнопка.
+    /// Что говорит плашка: о тени рядом, о жителе, о постройке, на которую показывают, о растении
+    /// рядом, о том, как лезть дальше, или о том, что котику пора спать. `true` — на телефоне это
+    /// ещё и кнопка.
     pub(super) fn plate_words(&self) -> Option<(Vec<String>, bool)> {
         if !self.is_up() {
             return None;
@@ -103,15 +103,19 @@ impl Scene {
         if self.world.carried_grave().is_some() {
             return hint(words::CARRIED);
         }
+        if let Some(words) = self.ride_words(true) {
+            return hint(words);
+        }
         // Своя постройка и дверь под E важнее ниндзя, а растение подождёт.
         let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
         let spelled = self.parry_words().filter(|_| idle);
         if let (Some(words), None) = (spelled, self.pointed()) {
             return hint(words);
         }
-        let lines = match self.pointed() {
-            Some(building) => self.building_words(building),
-            None => {
+        let lines = match (self.talk_words(), self.pointed()) {
+            (Some(words), _) => Some(vec![words]),
+            (None, Some(building)) => self.building_words(building),
+            (None, None) => {
                 let words = self.plant_words().or_else(|| self.grave_words());
                 words.map(|words| vec![words])
             }
@@ -119,9 +123,12 @@ impl Scene {
         match lines {
             Some(lines) => Some((lines, true)),
             None => {
+                // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
+                let rides = self.world.hero.gear.is_some();
+                let climb = self.climb_words().filter(|_| !rides);
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                let words = self.climb_words().or_else(|| self.throw_words());
-                words.or(tired).and_then(hint)
+                let words = climb.or_else(|| self.throw_words()).or(tired);
+                words.or_else(|| self.ride_words(false)).and_then(hint)
             }
         }
     }
@@ -181,7 +188,7 @@ impl Scene {
         })
     }
 
-    /// Палец на плашке постройки, растения или могилки. Остальные подсказки — не кнопки.
+    /// Палец на плашке постройки, жителя, растения или могилки. Остальные подсказки — не кнопки.
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
         let button = self.plate_words().is_some_and(|(_, button)| button);
         let plate = self.plate().filter(|_| button);
@@ -253,7 +260,7 @@ impl Scene {
         }
         let (words, left) = &self.notice;
         let words = if *left > 0. {
-            text::wrap(words)
+            text::wrap(words, text::LETTERS)
         } else {
             Vec::new()
         };
@@ -309,6 +316,14 @@ impl Scene {
         let Some(Target { cell, deed }) = shown else {
             return;
         };
+        if let Some(npc) = self.companion() {
+            // Над головой у жителя имя и метка, буква встаёт под лапками.
+            let (left, top) = self.corner();
+            let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
+            let place = (x.round() as i32 - left, (cell.y + 1) * SIZE - top);
+            self.draw_key(canvas, place, "E");
+            return;
+        }
         // Клетка растения — земля под ним, а буква встаёт у ствола.
         let y = cell.y - i32::from(deed == Deed::Pick);
         let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);

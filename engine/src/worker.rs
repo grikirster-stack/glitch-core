@@ -3,7 +3,7 @@
 
 use crate::{
     canvas::{Canvas, Rect},
-    cat::{self, Look, Mood, Outfit, Pose},
+    cat::{self, Look, Mood, Outfit, Pose, Stance},
     catalog::Rgba,
     hero,
     math::{round, sin, Vec2},
@@ -101,6 +101,7 @@ pub fn draw(canvas: &mut Canvas, at: Vec2, worker: &Worker, clan: &Clan, time: f
         air: false,
         work: worker.cargo.is_some() || worker.pushes && walks,
         crouch: false,
+        stance: Stance::Free,
     };
     let middle = at.offset(0.0, hero::SIZE.y() * -0.5).rounded();
     canvas.aside(middle, |canvas| {

@@ -1,15 +1,16 @@
 extends SceneTree
-## Эталон рисунка сонного котика для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и
-## «z Z» спящего. Код — тот же, что рисует игру: куски scripts/entities/player.gd, вокруг которых
-## стоят заглушки. Сверяет engine/examples/verify_nap.rs.
+## Эталон рисунка котика целиком для ядра на Rust (ADR-037): веки и «z» уставшего, котик на боку и
+## «z Z» спящего, а ещё санки, лыжи и доска под лапами, наклон на горке и крыше, сальто. Код — тот
+## же, что рисует игру: куски scripts/entities/player.gd, вокруг которых стоят заглушки. Сверяет
+## engine/examples/verify_nap.rs.
 ##
 ##   python3 -B tools/ci_tool.py res://tools/nap_reference.gd --quit-after 2
 
 const SEED := 31337
 const OUTPUT := "res://engine/target/nap.bin"
-const COUNT := 3000
+const COUNT := 6000
 const PLAYER := "res://scripts/entities/player.gd"
-## Рисунок ложится сюда, и от всего котика остаётся только то, что нужно лежащему.
+## Рисунок ложится сюда, и от всего котика остаётся только то, что нужно лежащему и лыжнику.
 const STUB := """extends Node2D
 const Pen := preload("res://engine/tools/draw_recorder.gd")
 var cat: Callable
@@ -22,6 +23,12 @@ var look := 0
 var body := Vector2(12.0, 22.0)
 var width := 0.0
 var on_ground := true
+var gear := 0
+var ski_trick := 0.0
+## Горка под лапами, насколько она ниже ступней, и уклон снежной крыши.
+var down := 0
+var sink := 0.0
+var roof := 0.0
 var chest_light := 0
 var feather_fall := false
 var _breath := 0.0
@@ -31,25 +38,25 @@ var _hat_runs := []
 const HIT_FLASH := 1.0
 
 func tired() -> bool: return sleepy
-func ride_gear() -> int: return 0
+func ride_gear() -> int: return gear
 func body_layout(_ride: int) -> Dictionary: return layout
-func ride_xform(_ride: int) -> Transform2D: return Transform2D.IDENTITY
-func ride_lean(_ride: int) -> float: return 0.0
-func slope_angle() -> float: return 0.0
-func tricking() -> bool: return false
+func roof_snow_dy() -> float: return roof if on_ground else 0.0
 func foot_point() -> Vector2: return Vector2.ZERO
 func cast(_at: Vector2, _grounded: bool, wide: float) -> void: width = wide
 func has_elytra() -> bool: return false
 func holds_flashlight() -> bool: return false
 func _held_id() -> int: return 0
 func _draw_elytra(_lay: Dictionary) -> void: pass
-func _draw_ski_gear(_ride: int, _angle: float, _split: bool) -> void: pass
 func _draw_net_hold(_lay: Dictionary) -> void: pass
 func _draw_flashlight(_lay: Dictionary) -> void: pass
 func _draw_feather_hold() -> void: pass
 
 func paint() -> void:
 """
+## Что из player.gd берётся целиком.
+const BORROWED: Array[String] = ["shadow_in_drawing", "shadow_width", "_draw_sleepy_eyes", "_draw_zzz", "_z_glyph", "tricking",
+	"ride_stance", "ride_lean", "slope_angle", "ride_xform", "_draw_ski_gear"]
+const CONSTANTS: Array[String] = ["SKI_FLIP_TIME", "SKI_SPLIT_ANGLE", "RIDE_LEAN"]
 
 var rng := RandomNumberGenerator.new()
 
@@ -75,26 +82,43 @@ func _run() -> void:
 		sleeper.look = rng.randi_range(0, 0xFFFF)
 		sleeper.facing = [-1, 1][rng.randi_range(0, 1)]
 		sleeper.sleepy = rng.randf() < 0.6
-		sleeper.sleep_anim = float(rng.randi_range(0, 1))
+		sleeper.sleep_anim = [0.0, 0.0, 0.0, 1.0, rng.randf_range(0.05, 0.95)][rng.randi_range(0, 4)]
 		sleeper.sleeping = rng.randf() < 0.7
 		sleeper._breath = rng.randf_range(0.0, 200.0)
 		sleeper._hit_flash = rng.randf() if rng.randf() < 0.2 else 0.0
 		var walk := rng.randf_range(0.0, 200.0)
 		var speed: float = [0.0, rng.randf_range(0.0, 1.6)][rng.randi_range(0, 1)]
-		sleeper.layout = avatar.layout(sleeper.look, sleeper.facing, walk, sleeper._breath, speed, false, false)
+		_mount(sleeper)
+		var air: bool = not sleeper.on_ground and rng.randf() < 0.7
+		var stance: int = sleeper.ride_stance(sleeper.gear) if sleeper.sleep_anim == 0.0 else 0
+		sleeper.layout = avatar.layout(sleeper.look, sleeper.facing, walk, sleeper._breath, speed, air, false, stance)
 		canvas.out.put_u8(biome)
 		canvas.out.put_u16(sleeper.look)
-		for flag: bool in [sleeper.facing > 0, sleeper.sleepy, sleeper.sleep_anim > 0.0, sleeper.sleeping]:
+		for flag: bool in [sleeper.facing > 0, sleeper.sleepy, sleeper.sleeping, air, sleeper.on_ground]:
 			canvas.out.put_u8(int(flag))
-		for value: float in [walk, sleeper._breath, speed, sleeper._hit_flash]:
+		for value: float in [walk, sleeper._breath, speed, sleeper._hit_flash, sleeper.sleep_anim, sleeper.roof, sleeper.sink]:
 			canvas.out.put_double(value)
+		canvas.out.put_u16(sleeper.gear)
+		canvas.out.put_u8(sleeper.down + 1)
+		canvas.out.put_double(sleeper.ski_trick / sleeper.SKI_FLIP_TIME if sleeper.tricking() else 0.0)
+		sleeper.width = 0.0   # тень на склоне рисует сам котик
 		sleeper.paint()
 		canvas.out.put_float(sleeper.width)
 		canvas.end_list()
 	sleeper.free()
 	var ok: bool = canvas.save(OUTPUT)
-	print("Сонный котик — %d рисунков" % COUNT)
+	print("Сонный котик и лыжник — %d рисунков" % COUNT)
 	quit(0 if ok else 1)
+
+
+## Где котик стоит и на чём едет.
+func _mount(cat: Node2D) -> void:
+	cat.gear = [0, IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD][rng.randi_range(0, 3)]
+	cat.on_ground = rng.randf() < 0.6
+	cat.ski_trick = 0.0 if cat.on_ground else maxf(0.0, rng.randf_range(-0.2, 1.0))
+	cat.down = rng.randi_range(-1, 1) if cat.on_ground else 0
+	cat.sink = rng.randf_range(0.0, 8.0) if cat.on_ground and cat.down != 0 else 0.0
+	cat.roof = rng.randf_range(-2.0, 2.0) if rng.randf() < 0.3 else 0.0
 
 
 ## Середина Player._draw — от сна до пузырьков под водой — и всё, что она зовёт ради него.
@@ -104,12 +128,17 @@ func _sleeper(Recorder: GDScript) -> GDScript:
 	var to := source.find("\t# Под водой — пузырьки", from)
 	assert(from > 0 and to > from, "Player._draw теперь другой")
 	var code := STUB + source.substr(from, to - from) + "\n"
-	for name: String in ["shadow_in_drawing", "shadow_width", "_draw_sleepy_eyes", "_draw_zzz", "_z_glyph"]:
+	for name: String in CONSTANTS:
+		from = source.find("\nconst %s: " % name)
+		assert(from > 0, "В player.gd нет " + name)
+		code = code.replace("extends Node2D\n", "extends Node2D\n" + source.substr(from + 1, source.find("\n", from + 1) - from))
+	for name: String in BORROWED:
 		from = source.find("\nfunc %s(" % name)
 		assert(from > 0, "В player.gd нет " + name)
 		code += source.substr(from, source.find("\n\n\n", from) - from) + "\n"
 	code = code.replace("GroundShadow.draw(self,", "cast(").replace("Avatar.draw(self,", "cat.call(Pen.pen,")
-	var brush := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|set_transform)\\()")
+	code = code.replace("World.slope_down_dir(foot_point())", "down").replace("World.slope_sink(foot_point())", "sink")
+	var brush := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|colored_polygon|set_transform|set_transform_matrix)\\()")
 	var script := GDScript.new()
 	script.source_code = brush.sub(code, "Pen.pen.$1", true)
 	assert(script.reload() == OK, "Рисунок сна не собрался")

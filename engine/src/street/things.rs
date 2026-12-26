@@ -245,6 +245,11 @@ impl Street {
         canvas.move_to(Vec2::default());
     }
 
+    /// Перила балкончика этого дома, поверх горожанина. Начало координат — угол балкончика.
+    pub fn draw_rail(&self, canvas: &mut Canvas, house: usize) {
+        self.facades[house].draw_rail(canvas);
+    }
+
     /// Окна, которые горят ночью.
     pub fn draw_lit(&self, canvas: &mut Canvas, frame: Rect, moment: Moment) {
         for (thing, at) in self.seen(1, frame, true) {

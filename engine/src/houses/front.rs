@@ -4,6 +4,7 @@ use super::{
     c,
     ledges::porch_line,
     look::{anvil_sign, arch, Cabin, Door, Fabric, Ridge, Season, Wing},
+    rail,
     roof::whole,
     Painter, DOOR, FRAME, OUT, SNOW, STONE, WINDOW,
 };
@@ -326,15 +327,14 @@ impl Painter<'_> {
 
     /// Балкончик городского дома перед нижней половиной окна.
     fn town_balcony(&mut self, x: i32, y: i32) {
-        let (iron, wall) = (self.look.roof.darkened(0.35), self.look.wall);
+        let (iron, wall) = (self.look.iron(), self.look.wall);
         let slab = [
             (0, 7, 34, 3, wall.darkened(0.22)),
             (0, 7, 34, 1, wall.lightened(0.15)),
-            (0, 0, 34, 1, iron),
         ];
         self.bars((x, y), &slab);
-        for post in (0..34).step_by(3).chain([33]) {
-            self.bars((x, y), &[(post, 0, 1, 7, iron)]);
+        for [left, top, w, h] in rail() {
+            self.bars((x, y), &[(left, top, w, h, iron)]);
         }
     }
 

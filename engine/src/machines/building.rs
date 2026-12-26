@@ -303,7 +303,9 @@ impl Pen<'_> {
             }
             (Machine::Statue, ..) => self.statue(saved.int("level", 0).clamp(0, 4) as u8),
             (Machine::Pylon, ..) => self.pylon(lit != 0),
-            (Machine::Scoreboard, ..) => self.scoreboard(false),
+            (Machine::Scoreboard, ..) => {
+                self.scoreboard(world.records.is_fresh(world.clock.seconds));
+            }
             (Machine::SkiRental, ..) => {
                 self.rental(album.icon(RENT_ITEM[usize::from(dir % 3)].0));
             }

@@ -288,6 +288,22 @@ fn describe_city(world: &World, out: &mut Vec<String>) {
     ] {
         out.extend(cells.iter().map(|&c| format!("{kind} {}", cell(c))));
     }
+    for stroll in &city.strolls {
+        let balcony = stroll.balcony.map(|(house, (x, y))| {
+            let Cell { x: left, y: top } = world.houses[house].cell;
+            let [x, y] = [(left, x), (top, y)].map(|(cell, by)| bits((cell * 16) as f32 + by));
+            format!(", balcony {x} {y}")
+        });
+        let (from, to) = stroll.walk;
+        out.push(format!(
+            "stroll {}, {} {}, {}{}",
+            stroll.number,
+            bits(from),
+            bits(to),
+            bits(stroll.y as f32),
+            balcony.unwrap_or_default()
+        ));
+    }
     if let Some(cable) = &city.cable {
         let pylons: Vec<_> = cable.pylons.iter().map(|&c| cell(c)).collect();
         out.push(format!(

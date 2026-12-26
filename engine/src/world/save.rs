@@ -120,6 +120,7 @@ impl GameWorld {
         file.set("beacon_cell", land.camp);
         let mut cable = file.take("cable");
         self.cable.save(&mut cable);
+        self.records.save(&mut cable, self.clock.seconds);
         file.set("cable", cable);
         if land.sky_cache.is_none() {
             // Обломок в небе исчез вместе с сундуком, рассказывать о нём нечего.
@@ -157,6 +158,10 @@ impl GameWorld {
         file.set("light_blooms", self.blooms);
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
+        let favors = self.favors.iter();
+        let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
+        file.set("village", list(favors));
+        file.set("lock_quest", self.lock_quest);
         file
     }
 
