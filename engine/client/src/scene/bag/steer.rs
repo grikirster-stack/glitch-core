@@ -1,7 +1,7 @@
 //! Окно без мыши: крестовина и стрелки ведут рамку туда, куда нажали, а кнопки щёлкают по тому, на
 //! чём она стоит (`InventoryPanel._focus_step`). Рамка — это мышь, которая прыгает по серединам, и
 //! подсказка со стопкой из лапы идут за ней сами.
-use super::{Area, Scene, Slot, Spot};
+use super::{Area, Scene, Slot, Spot, Wish};
 
 impl Area {
     pub(super) fn middle(self) -> (i32, i32) {
@@ -86,6 +86,10 @@ impl Scene {
             self.steer_board(way);
             return self.pointer;
         }
+        if self.is_paused() {
+            self.steer_pause(way);
+            return self.pointer;
+        }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
         let now = spots.iter().find(|&&(spot, _)| Some(spot) == now).copied();
@@ -145,13 +149,15 @@ impl Scene {
 
     /// Щёлкнуть то, на чём рамка: `second` — как правой кнопкой, `quick` — как с Shift. Рамки ещё
     /// нет — сначала она встанет на рецепт.
-    pub fn press_steered(&mut self, second: bool, quick: bool) {
+    pub fn press_steered(&mut self, second: bool, quick: bool) -> Option<Wish> {
         if !self.window.steered {
             self.steer((0, 1));
         } else if !quick || self.world.hand.is_empty() {
-            self.press_window(self.pointer, second, quick);
+            let wish = self.press_window(self.pointer, second, quick);
             self.release_window();
+            return wish;
         }
+        None
     }
 
     /// Стоит ли рамка на ячейке: там у геймпада X и Y значат своё.

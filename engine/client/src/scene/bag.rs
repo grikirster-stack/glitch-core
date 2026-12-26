@@ -3,6 +3,7 @@
 //! в `bag/draw.rs`.
 mod board;
 mod draw;
+mod pause;
 mod sample;
 mod steer;
 
@@ -21,6 +22,8 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
+pub(super) use pause::Pause;
+pub(crate) use pause::Wish;
 pub(super) use sample::Sample;
 
 /// Сколько секунд держится ответ окна и вспышка строки.
@@ -240,7 +243,8 @@ impl Window {
 
 impl Scene {
     pub fn has_window(&self) -> bool {
-        self.window.open || self.sample.is_some() || self.board.is_some()
+        let other = self.sample.is_some() || self.board.is_some() || self.is_paused();
+        self.window.open || other
     }
 
     fn plan(&self) -> &'static Plan {
@@ -339,17 +343,23 @@ impl Scene {
         listed.get(self.window.first + row).copied()
     }
 
-    /// Нажали мышью или пальцем. `quick` — с Shift.
-    pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) {
+    /// Нажали мышью или пальцем. `quick` — с Shift. Ответ — просьба меню паузы.
+    pub fn press_window(&mut self, at: (i32, i32), second: bool, quick: bool) -> Option<Wish> {
         self.pointer = at;
+        if self.is_paused() {
+            return self.press_pause();
+        }
         if self.sample.is_some() {
             self.press_sample();
-            return;
-        }
-        if self.board.is_some() {
+        } else if self.board.is_some() {
             self.press_board();
-            return;
+        } else {
+            self.press_bag(at, second, quick);
         }
+        None
+    }
+
+    fn press_bag(&mut self, at: (i32, i32), second: bool, quick: bool) {
         self.window.shown = None;
         let touch = self.device == Device::Touch;
         match self.spot() {
@@ -486,6 +496,9 @@ impl Scene {
     pub(super) fn scroll_window(&mut self, rows: i32) {
         if self.sample.is_some() {
             self.scroll_sample(rows);
+            return;
+        }
+        if !self.window.open {
             return;
         }
         let last = self.window.listed(&self.world).len();

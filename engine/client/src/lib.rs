@@ -27,7 +27,7 @@ use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::GameWorld;
 use render::Canvas;
-use scene::{Gallery, Press, Scene};
+use scene::{Gallery, Press, Scene, Wish};
 pub use screen::{Device, Screen};
 use screen::{Frame, STAGE};
 use std::cell::RefCell;
@@ -70,7 +70,7 @@ pub enum Action {
     Take,
     /// Открыть рюкзак или закрыть его.
     Bag,
-    /// Клавиша Esc: закрыть окно, а без окна — уйти к карте.
+    /// Клавиша Esc: закрыть окно, а без окна — поставить паузу.
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
@@ -135,6 +135,8 @@ pub struct App {
     leaving: bool,
     /// Игрок просит выбрать файл мира.
     asking: bool,
+    /// Игрок просит закрыть программу.
+    quitting: bool,
     /// Почему не открылся файл, который он выбрал.
     refusal: Option<&'static str>,
     /// Рисуется один раз, при первом входе в мир.
@@ -196,6 +198,7 @@ impl App {
             file: PathBuf::new(),
             leaving: false,
             asking: false,
+            quitting: false,
             refusal: None,
             gallery: None,
             slot,
@@ -266,16 +269,21 @@ impl App {
         scene::pad(self.frame).places()
     }
 
-    /// «Назад» телефона: закрыть окно, из мира — к списку миров, из атласа — к игре. `false` —
+    /// «Назад» телефона: закрыть окно, в мире — поставить паузу, из атласа — к игре. `false` —
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
         match &mut self.scene {
-            Some(scene) if scene.has_window() => scene.close_window(),
-            Some(_) => self.leave(),
+            Some(scene) if scene.has_window() => scene.step_back(),
+            Some(scene) => scene.open_pause(),
             None if self.page.is_some() => self.toggle_atlas(),
             None => return false,
         }
         true
+    }
+
+    /// Выбрали ли с прошлого вопроса «Выход из игры».
+    pub fn asks_quit(&mut self) -> bool {
+        std::mem::take(&mut self.quitting)
     }
 
     /// Играют ли геймпадом: курсор мыши тогда не нужен.
@@ -315,6 +323,10 @@ impl App {
         self.remainder = 0;
         if let Some(scene) = &mut self.scene {
             scene.drop_fingers();
+            // На телефоне мир ждёт в меню: вернулся после звонка — и не сразу в бой.
+            if self.home == Device::Touch {
+                scene.open_pause();
+            }
         }
         let world = self.store();
         self.save().and(world)
@@ -404,7 +416,6 @@ impl App {
         world.sower = worlds::sower(&self.profile);
         world.book = Book(self.profile.book.0 | self.book.0);
         self.voice.set_level(self.profile.sound);
-        world.tires = self.profile.fatigue;
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let run = now.map_or(0, |now| now.as_micros() as i64);
         world.take_purse(worlds::purse(&self.worlds, &self.profile), run);
@@ -412,12 +423,11 @@ impl App {
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         let mut scene = Scene::new(gallery.clone(), world, look, cell);
-        scene.keys = self.profile.keys;
         let seen = worlds::colors_seen(&self.worlds, &self.profile);
         scene.discovery = Discovery::new(seen | self.pending_colors.unwrap_or(0));
-        scene.color_marks = self.profile.color_marks;
         scene.fit(self.frame, self.home);
         scene.play_with(self.device);
+        scene.obey(&self.profile);
         self.scene = Some(Box::new(scene));
         self.change_screen();
     }
@@ -426,7 +436,7 @@ impl App {
     fn leave(&mut self) {
         let failed = self.store().is_err();
         if let Some(scene) = self.scene.as_mut().filter(|_| failed && !self.leaving) {
-            scene.say("Мир не записался. Нажми ещё раз, чтобы уйти");
+            scene.warn("Мир не записался. Нажми ещё раз, чтобы уйти");
             self.leaving = true;
             return;
         }
@@ -442,6 +452,36 @@ impl App {
                 .map(|number| self.own_page(number))
                 .or(self.page.take());
         }
+    }
+
+    /// Сделать то, о чём просит меню паузы.
+    fn grant(&mut self, wish: Option<Wish>) {
+        match wish {
+            None => (),
+            Some(Wish::Leave) => self.leave(),
+            Some(Wish::Quit) => self.quitting = true,
+            Some(Wish::Set(key, value)) => {
+                let written = worlds::set(&self.worlds, "access", key, value);
+                self.profile = worlds::profile(&self.worlds, self.saves.as_deref());
+                self.voice.set_level(self.profile.sound);
+                if let Some(scene) = &mut self.scene {
+                    scene.obey(&self.profile);
+                    if written.is_err() {
+                        scene.warn("Не записалось: мало места");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Экран «Клавиши» ждёт новую клавишу и забирает нажатую. `false` — никто её не ждёт.
+    pub fn take_key(&mut self, pressed: u8) -> bool {
+        let Some(scene) = self.scene.as_mut().filter(|scene| scene.waits_key()) else {
+            return false;
+        };
+        let wish = scene.take_key(pressed);
+        self.grant(wish);
+        true
     }
 
     fn toggle_atlas(&mut self) {
@@ -531,7 +571,6 @@ impl App {
         if let Some(scene) = &mut self.scene {
             match action {
                 Action::Atlas => self.leave(),
-                Action::Close if !scene.has_window() => self.leave(),
                 _ => scene.choose(action),
             }
             return;
@@ -630,10 +669,12 @@ impl App {
             Action::Left => (-1, 0),
             Action::Right => (1, 0),
             Action::Up => (0, -1),
-            Action::Down => (0, 1),
+            // Клавиша S в окне — тоже «вниз».
+            Action::Down | Action::Save => (0, 1),
             Action::Enter => {
-                scene.press_steered(false, self.keys[Action::Shift as usize]);
+                let wish = scene.press_steered(false, self.keys[Action::Shift as usize]);
                 self.mouse = scene.pointed_at();
+                self.grant(wish);
                 return true;
             }
             _ => return false,
@@ -725,7 +766,7 @@ impl App {
         if !scene.has_window() {
             match button {
                 Button::Y => scene.choose(Action::Bag),
-                Button::Start => return self.trigger(Action::Atlas),
+                Button::Start => scene.open_pause(),
                 Button::LeftShoulder => scene.scroll(-1),
                 Button::RightShoulder => scene.scroll(1),
                 _ => return,
@@ -733,16 +774,19 @@ impl App {
         } else if let Some(way) = button.way() {
             self.mouse = scene.steer(way);
         } else {
+            let mut wish = None;
             match button {
-                Button::A => scene.press_steered(false, false),
-                Button::X if scene.is_on_cell() => scene.press_steered(true, false),
-                Button::Y if scene.is_on_cell() => scene.press_steered(false, true),
+                Button::A => wish = scene.press_steered(false, false),
+                Button::X if scene.is_on_cell() => wish = scene.press_steered(true, false),
+                Button::Y if scene.is_on_cell() => wish = scene.press_steered(false, true),
                 Button::LeftShoulder => scene.turn_section(-1),
                 Button::RightShoulder => scene.turn_section(1),
-                Button::B | Button::X | Button::Y | Button::Start => scene.close_window(),
+                Button::Start => scene.resume(),
+                Button::B | Button::X | Button::Y => scene.step_back(),
                 _ => return,
             }
             self.mouse = scene.pointed_at();
+            self.grant(wish);
         }
         // Нажатие досталось окну: до отпускания котик его не слышит.
         self.controller.mute(button);
@@ -796,8 +840,9 @@ impl App {
                 scene.slide_window(at);
             } else if in_view && touch != Some(Touch::World) {
                 let quick = self.keys[Action::Shift as usize];
-                scene.press_window(at, id == SECOND, quick);
+                let wish = scene.press_window(at, id == SECOND, quick);
                 self.touches.insert(id, Touch::Window);
+                self.grant(wish);
             }
             return;
         }
@@ -815,9 +860,7 @@ impl App {
             }
             None if self.device == Device::Touch => {
                 self.touches.insert(id, Touch::World);
-                if let Some(action) = scene.put_finger(id, at) {
-                    self.trigger(action);
-                }
+                scene.put_finger(id, at);
             }
             None if scene.click(at, id == SECOND) => {
                 // Ядро ждёт, пока кнопку держат, остальным хватит щелчка.
@@ -928,7 +971,12 @@ impl App {
             scene.settle();
             self.voice
                 .listen(scene.middle(), f64::from(self.frame.size.0));
-            self.voice.hum(scene.world().ear.hums());
+            let hums = if scene.is_paused() {
+                Vec::new()
+            } else {
+                scene.world().ear.hums()
+            };
+            self.voice.hum(hums);
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let colors = scene.discovery.seen;
             let dawned = scene.dawned();

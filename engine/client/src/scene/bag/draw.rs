@@ -46,6 +46,10 @@ impl Scene {
             self.draw_board(&mut stage, board);
             return;
         }
+        if self.is_paused() {
+            self.draw_pause(&mut stage);
+            return;
+        }
         self.draw_panel(&mut stage);
         self.draw_hand(canvas);
         if self.world.hand.is_empty() {

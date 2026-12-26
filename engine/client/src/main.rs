@@ -55,6 +55,10 @@ struct Client {
 
 impl Client {
     fn key(&mut self, vk: u8, shift: bool, down: bool) {
+        // Экран «Клавиши» ждёт саму клавишу, а не её дело.
+        if down && self.app.take_key(vk) {
+            return;
+        }
         if vk == SHIFT {
             self.app.key(Action::Shift, down);
         }

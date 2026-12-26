@@ -31,7 +31,8 @@ use crate::{
     screen::{Device, Frame, STAGE},
     text, Action, TAP,
 };
-use bag::{Board, Sample, Window};
+pub(crate) use bag::Wish;
+use bag::{Board, Pause, Sample, Window};
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
@@ -120,7 +121,9 @@ pub(crate) struct Scene {
     shape: Frame,
     device: Device,
     /// Куда игрок переставил клавиши.
-    pub keys: Keymap,
+    keys: Keymap,
+    /// Громкость, от 0 до 3.
+    sound: u8,
     /// Экран в руках: буквы и кнопки окон крупнее, чем на мониторе.
     phone: bool,
     pad: Pad,
@@ -145,13 +148,14 @@ pub(crate) struct Scene {
     /// Окно «что возить» у тележки и окно доски склада.
     sample: Option<Sample>,
     board: Option<Board>,
+    pause: Option<Pause>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
     pub(crate) discovery: Discovery,
-    pub(crate) color_marks: bool,
+    color_marks: bool,
     beads: paint::Beads,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
@@ -234,6 +238,7 @@ impl Scene {
             shape: STAGE,
             device: Device::Keys,
             keys: Keymap::default(),
+            sound: 3,
             phone: false,
             pad: pad(STAGE),
             fingers: Fingers::default(),
@@ -249,6 +254,7 @@ impl Scene {
             window: Window::default(),
             sample: None,
             board: None,
+            pause: None,
             zones: Zones::default(),
             notes: Feed::default(),
             discovery: Discovery::default(),
@@ -411,13 +417,14 @@ impl Scene {
     pub fn choose(&mut self, action: Action) {
         match action {
             Action::Use if self.has_window() => {
-                self.close_window();
+                self.step_back();
                 self.muted = true;
             }
             Action::Place if self.has_window() => self.throw_from_window(),
-            _ if self.respite.is_some() => (),
+            Action::Close if !self.has_window() => self.open_pause(),
+            _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
-            Action::Bag | Action::Close => self.close_window(),
+            Action::Bag | Action::Close => self.step_back(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
             Action::Pulse => self.pulse = !self.has_window(),
@@ -697,6 +704,9 @@ impl Scene {
         self.muted &= pressed;
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
+        if self.is_paused() {
+            return; // Мир стоит.
+        }
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак. На экране и геймпаде у него кнопка своя.
