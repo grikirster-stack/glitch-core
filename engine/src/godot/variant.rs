@@ -55,6 +55,13 @@ impl Variant {
         Reader(bytes).value(0)
     }
 
+    /// `var_to_bytes`: те же байты, что пишет Godot. Объявленных типов у массивов здесь нет.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut writer = Writer(Vec::new());
+        writer.value(self);
+        writer.0
+    }
+
     /// Поле словаря по имени.
     pub fn get(&self, key: &str) -> Option<&Self> {
         self.as_dictionary()?.get(key)
@@ -139,10 +146,72 @@ impl Variant {
         found.map(|(_, value)| value)
     }
 
+    /// Записать поле словаря. Прежнее меняется на своём месте, новое встаёт последним.
+    /// Любое другое значение сначала становится пустым словарём.
+    pub fn set(&mut self, key: &str, value: impl Into<Self>) {
+        let value = value.into();
+        if let Some(field) = self.get_mut(key) {
+            *field = value;
+            return;
+        }
+        if !matches!(self, Self::Dictionary(_)) {
+            *self = Self::Dictionary(Dictionary::default());
+        }
+        if let Self::Dictionary(fields) = self {
+            fields.0.push((key.into(), value));
+        }
+    }
+
+    /// Поле, которое пишут, только когда в нём что-то есть. `None` убирает его.
+    pub fn set_or_drop(&mut self, key: &str, value: Option<impl Into<Self>>) {
+        match value {
+            Some(value) => self.set(key, value),
+            None => {
+                if let Self::Dictionary(fields) = self {
+                    fields.0.retain(|(name, _)| name.as_str() != Some(key));
+                }
+            }
+        }
+    }
+
     /// Забрать поле, на его месте останется `Nil`. Отсутствующее — тоже `Nil`.
     pub fn take(&mut self, key: &str) -> Self {
         let field = self.get_mut(key);
         field.map_or(Self::Nil, |value| core::mem::replace(value, Self::Nil))
+    }
+}
+
+macro_rules! variant_from {
+    ($($kind:ident($from:ty)),*) => {$(
+        impl From<$from> for Variant {
+            fn from(value: $from) -> Self {
+                Self::$kind(value.into())
+            }
+        }
+    )*};
+}
+
+variant_from!(
+    Bool(bool),
+    Int(u8),
+    Int(u16),
+    Int(i32),
+    Int(u32),
+    Int(i64),
+    Float(f64),
+    String(&str),
+    Array(Vec<Self>),
+    PackedByteArray(&[u8]),
+    PackedByteArray(Vec<u8>),
+    PackedInt32Array(Vec<i32>),
+    Vector2i([i32; 2]),
+    Vector2([f32; 2])
+);
+
+/// Массив из чего угодно, что превращается в значения.
+impl<T: Into<Variant>> FromIterator<T> for Variant {
+    fn from_iter<I: IntoIterator<Item = T>>(items: I) -> Self {
+        Self::Array(items.into_iter().map(Into::into).collect())
     }
 }
 
@@ -269,6 +338,134 @@ impl<'a> Reader<'a> {
             out.push(item(self)?);
         }
         Some(out)
+    }
+}
+
+struct Writer(Vec<u8>);
+
+impl Writer {
+    fn value(&mut self, value: &Variant) {
+        match value {
+            Variant::Nil => self.word(0),
+            Variant::Bool(yes) => {
+                self.word(1);
+                self.word(u32::from(*yes));
+            }
+            Variant::Int(value) => match i32::try_from(*value) {
+                Ok(short) => {
+                    self.word(2);
+                    self.ints(&[short]);
+                }
+                Err(_) => {
+                    self.word(WIDE_INT);
+                    self.0.extend(value.to_le_bytes());
+                }
+            },
+            // Короткая запись — для чисел, которые она хранит точно.
+            Variant::Float(value) if f64::from(*value as f32) == *value => {
+                self.word(3);
+                self.floats(&[*value as f32]);
+            }
+            Variant::Float(value) => {
+                self.word(WIDE_FLOAT);
+                self.0.extend(value.to_le_bytes());
+            }
+            Variant::String(text) => {
+                self.word(4);
+                self.bytes(text.as_bytes());
+            }
+            Variant::Vector2(point) => {
+                self.word(5);
+                self.floats(point);
+            }
+            Variant::Vector2i(cell) => {
+                self.word(6);
+                self.ints(cell);
+            }
+            Variant::Rect2(rect) => {
+                self.word(7);
+                self.floats(rect);
+            }
+            Variant::Rect2i(rect) => {
+                self.word(8);
+                self.ints(rect);
+            }
+            Variant::Vector3i(cell) => {
+                self.word(10);
+                self.ints(cell);
+            }
+            Variant::Color(color) => {
+                self.word(20);
+                self.floats(color);
+            }
+            Variant::StringName(text) => {
+                self.word(21);
+                self.bytes(text.as_bytes());
+            }
+            Variant::Dictionary(fields) => {
+                self.list(27, &fields.0, |writer, (key, value)| {
+                    writer.value(key);
+                    writer.value(value);
+                });
+            }
+            Variant::Array(items) => self.list(28, items, Self::value),
+            Variant::PackedByteArray(bytes) => {
+                self.word(29);
+                self.bytes(bytes);
+            }
+            Variant::PackedInt32Array(numbers) => {
+                self.list(30, numbers, |writer, number| writer.ints(&[*number]));
+            }
+            Variant::PackedInt64Array(numbers) => {
+                self.list(31, numbers, |writer, number| {
+                    writer.0.extend(number.to_le_bytes());
+                });
+            }
+            Variant::PackedFloat32Array(numbers) => {
+                self.list(32, numbers, |writer, number| writer.floats(&[*number]));
+            }
+            Variant::PackedFloat64Array(numbers) => {
+                self.list(33, numbers, |writer, number| {
+                    writer.0.extend(number.to_le_bytes());
+                });
+            }
+            Variant::PackedStringArray(texts) => self.list(34, texts, |writer, text| {
+                let mut text = text.as_bytes().to_vec();
+                text.push(0);
+                writer.bytes(&text);
+            }),
+            Variant::PackedVector2Array(points) => {
+                self.list(35, points, |writer, point| writer.floats(point));
+            }
+            Variant::PackedColorArray(colors) => {
+                self.list(37, colors, |writer, color| writer.floats(color));
+            }
+        }
+    }
+
+    fn word(&mut self, value: u32) {
+        self.0.extend(value.to_le_bytes());
+    }
+
+    fn ints(&mut self, values: &[i32]) {
+        values.iter().for_each(|&value| self.word(value as u32));
+    }
+
+    fn floats(&mut self, values: &[f32]) {
+        values.iter().for_each(|value| self.word(value.to_bits()));
+    }
+
+    /// Длина и байты, дополненные нулями до четырёх.
+    fn bytes(&mut self, bytes: &[u8]) {
+        self.word(bytes.len() as u32);
+        self.0.extend_from_slice(bytes);
+        self.0.resize(self.0.len().next_multiple_of(4), 0);
+    }
+
+    fn list<T>(&mut self, kind: u32, items: &[T], write: impl Fn(&mut Self, &T)) {
+        self.word(kind);
+        self.word(items.len() as u32);
+        items.iter().for_each(|item| write(self, item));
     }
 }
 

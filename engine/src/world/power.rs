@@ -181,6 +181,41 @@ impl Work {
         }
     }
 
+    /// Дописать состояние в запись постройки (`save_state`).
+    pub(super) fn save(&self, file: &mut Variant) {
+        match self {
+            Self::Burner(burner) => {
+                let fuel = burner.fuel.iter().map(super::save_stack);
+                file.set("fuel", fuel.collect::<Variant>());
+                file.set("burn_left", burner.left);
+                file.set("color", burner.color);
+                file.set("enabled", burner.enabled);
+            }
+            Self::Ember(ember) => {
+                file.set("coal", ember.coal);
+                file.set("burn_left", ember.left);
+            }
+            Self::Button(left) => file.set("hold_left", *left),
+            Self::Pharos(pharos) => {
+                file.set("color", pharos.color);
+                file.set("lens", pharos.lens);
+                file.set("lamp_off", pharos.lamp_off);
+                file.set("dome_up", pharos.dome_up);
+                file.set("dome_hp", pharos.dome_hp);
+                file.set("dome_down", pharos.dome_wait);
+                file.set("heal_t", pharos.heal);
+                file.set("white_t", pharos.reveal);
+            }
+            // Остальное о них знает запись в `Beams`.
+            Self::Idle
+            | Self::Collector(_)
+            | Self::Accumulator
+            | Self::Plate(_)
+            | Self::Sensor(_)
+            | Self::Lamp(..) => {}
+        }
+    }
+
     /// Лампа, которую постройка держит в клетке. Её гасят, когда постройку снимают.
     pub(super) fn take_light(&mut self) -> Option<LightId> {
         match self {

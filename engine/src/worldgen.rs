@@ -36,6 +36,10 @@ use crate::rng::Rng;
 use crate::terrain::{tile::*, Biome, Terrain, HEIGHT, WIDTH};
 use alloc::{boxed::Box, string::String, vec::Vec};
 
+/// Версия генератора. Поднимаем, когда тот же сид начинает давать другой мир: файл мира помнит,
+/// с каким генератором его строили.
+pub const VERSION: u32 = 1;
+
 const W: i32 = WIDTH as i32;
 const H: i32 = HEIGHT as i32;
 /// Столбец лагеря, середина карты.

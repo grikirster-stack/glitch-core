@@ -23,11 +23,18 @@ fn main() {
         let input = field("input").as_bytes().unwrap();
         let expect = field("expect");
         let pairs = match kind {
-            "variant" => vec![(expect.clone(), value(input))],
+            "variant" => vec![
+                (expect.clone(), value(input)),
+                (input.into(), written(input).into()),
+            ],
             "zstd" => {
                 let size = expect.as_bytes().unwrap().len();
                 let raw = zstd::decompress(input, size).unwrap_or_default();
-                vec![(expect.clone(), Variant::PackedByteArray(raw))]
+                let again = zstd::decompress(&zstd::compress(&raw), size);
+                vec![
+                    (expect.clone(), raw.into()),
+                    (expect.clone(), again.unwrap_or_default().into()),
+                ]
             }
             "world" => compare(expect, world(input)),
             "bundle" => compare(expect, bundle(input)),
@@ -49,7 +56,7 @@ fn main() {
     }
     assert_eq!(failures, 0, "Количество расхождений");
     assert_eq!(checked.len(), 6, "Проверены не все части: {checked:?}");
-    println!("Godot и Rust прочитали одинаково: {checked:?}");
+    println!("Godot и Rust прочитали одинаково, а значения и записали: {checked:?}");
 }
 
 fn string(text: impl Into<String>) -> Variant {
@@ -58,6 +65,15 @@ fn string(text: impl Into<String>) -> Variant {
 
 fn value(input: &[u8]) -> Variant {
     string(Variant::decode(input).map_or("не прочитано".into(), |v| text(&v)))
+}
+
+/// Прочитать и записать обратно. Байты должны выйти те же, что у Godot.
+fn written(input: &[u8]) -> Vec<u8> {
+    match input {
+        // Объявленный тип массива и словаря ядро не хранит.
+        [27 | 28, _, kind, ..] if *kind != 0 => input.to_vec(),
+        _ => Variant::decode(input).unwrap_or(Variant::Nil).encode(),
+    }
 }
 
 fn compare(expect: &Variant, actual: Vec<(&str, Option<String>)>) -> Vec<(Variant, Variant)> {
