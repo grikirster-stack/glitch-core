@@ -242,7 +242,7 @@ impl Scene {
     }
 
     /// Видна ли кнопка сейчас.
-    fn has_key(&self, key: Key) -> bool {
+    pub(super) fn has_key(&self, key: Key) -> bool {
         match key {
             Key::Fly => self.world.is_workshop(),
             Key::Pulse => !self.world.is_workshop(),

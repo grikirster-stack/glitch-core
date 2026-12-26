@@ -71,6 +71,15 @@ impl Book {
         }
     }
 
+    /// Поставить рецепты этих вещей в начало, остальные — как стояли.
+    pub fn lead(&mut self, catalog: &Catalog, goals: &[Item]) {
+        self.lines.sort_by_key(|line| {
+            let (item, _) = line.output(catalog);
+            let place = goals.iter().position(|&goal| goal == item);
+            place.unwrap_or(goals.len())
+        });
+    }
+
     /// Разделы над списком и сколько строк в каждом. Первый, без названия, — «Всё». Пусто, если
     /// строк мало.
     pub fn sections(&self, catalog: &Catalog) -> Vec<(Option<Section>, usize)> {

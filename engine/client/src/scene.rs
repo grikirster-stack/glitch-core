@@ -18,6 +18,7 @@ mod hud;
 mod light;
 mod minimap;
 mod ninja;
+mod now;
 mod paint;
 mod peek;
 mod probe;
@@ -71,7 +72,7 @@ use mur_glitch_core::{
     view::View,
     world::{
         Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Reply, Tap, Target,
-        Watch, STEP,
+        STEP,
     },
     worldgen::Cell,
 };
@@ -79,6 +80,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use light::{Light, Material};
+use now::Now;
 pub(crate) use paint::Gallery;
 use paint::Stones;
 use rest::Respite;
@@ -216,9 +218,10 @@ pub(crate) struct Scene {
     /// Комната, в которой котик, и небо, в котором летит котолёт.
     indoors: Option<Indoors>,
     space: Stars,
-    /// Пар вокруг котолёта и строка о нём, пока он заправляется.
+    /// Пар вокруг котолёта.
     steam: Steam,
-    watch: Option<Watch>,
+    /// Карточка «Сейчас» и что по ней показывает камера.
+    now: Now,
     /// Запечённые камни могилок.
     stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
@@ -324,7 +327,7 @@ impl Scene {
             indoors: None,
             space: Stars::default(),
             steam: Steam::new(0),
-            watch: None,
+            now: Now::default(),
             stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
@@ -381,12 +384,12 @@ impl Scene {
         }
     }
 
-    /// Куда смотрит камера, когда догонит героя. За край мира она не выходит.
+    /// Куда встанет камера, когда догонит героя или цель. За край мира она не выходит.
     fn aim(&self) -> (f64, f64) {
         let axis = |middle: f64, frame: i32, (low, high): (i32, i32)| {
             (middle - f64::from(frame / 2)).clamp(low.into(), high.into())
         };
-        let at = self.world.hero.position;
+        let at = self.focus();
         let ((wide, tall), edge) = (self.shape.size, self.edge());
         let across = axis(at.x(), wide, (0, edge.0));
         (across, axis(at.y(), tall, (self.roof(), edge.1)))
@@ -865,6 +868,7 @@ impl Scene {
         self.hear_core();
         self.hear_store();
         self.step_rocket();
+        self.step_now();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();

@@ -215,7 +215,7 @@ const MOST: i64 = 60;
 const GARDEN: (usize, i32) = (3, 40);
 
 /// Задание этого уровня. На каждом круге просят на половину первого раза больше.
-fn quest(npc: usize, level: i64, biome: Biome) -> (Item, i64) {
+pub(super) fn quest(npc: usize, level: i64, biome: Biome) -> (Item, i64) {
     let first = level % 4 == 0;
     let custom = custom(biome, npc).filter(|_| first);
     let (item, count) = custom

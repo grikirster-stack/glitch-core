@@ -18,7 +18,7 @@ use crate::{
 use mur_glitch_core::{
     art::SIZE,
     canvas::Rect,
-    catalog::{ItemSet, Section},
+    catalog::{Item, ItemSet, Section},
     craft::{Book, Line},
     world::{Chest, GameWorld, Notice, Slot, STEP},
     worldgen::Cell,
@@ -33,6 +33,8 @@ pub(super) use telescope::{Heard, Lookout};
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;
 const FLASH: f64 = 0.7;
+/// Столько горит строка, на которую привела карточка «Сейчас».
+const FOCUS: f64 = 2.2;
 /// Палец уехал дальше — он листает список, а не выбирает строку.
 const SWIPE: i32 = 9;
 
@@ -292,20 +294,90 @@ impl Scene {
         self.window.steered = false;
     }
 
-    /// Открыть рюкзак, а с клеткой — и сундук в ней.
+    /// Открыть рюкзак, а с клеткой — и сундук в ней. Рецепты, о которых просит карточка «Сейчас»,
+    /// встают первыми.
     pub(super) fn open_window(&mut self, chest: Option<Cell>) {
         self.end_touch();
         self.world.open_bag(chest);
         let Window { section, first, .. } = std::mem::take(&mut self.window);
+        let goals = self.goals();
+        let mut book = self.world.book();
+        book.lead(&self.world.catalog, &goals);
         self.window = Window {
             open: true,
-            book: self.world.book(),
+            book,
             section,
             first,
             ..Window::default()
         };
+        self.lead_list(goals);
         self.scroll_window(0);
         self.show_orders();
+    }
+
+    /// Вещи, которые карточка просит сделать: сначала та, что на ней, потом та, ради которой всё.
+    pub(super) fn goals(&self) -> Vec<Item> {
+        let Some(card) = &self.now.card else {
+            return Vec::new();
+        };
+        let bag = &self.world.bag;
+        let aim = card.aim.filter(|&aim| bag.count_of(aim) == 0);
+        let mut goals: Vec<_> = card.make.into_iter().chain(aim).collect();
+        goals.dedup();
+        goals
+    }
+
+    /// Цель сменилась с прошлого раза — список с начала и там, где её рецепт видно. Прежняя —
+    /// раздел и прокрутка остаются, какими их выбрал игрок.
+    fn lead_list(&mut self, goals: Vec<Item>) {
+        if self.now.led == goals {
+            return;
+        }
+        if let Some(&goal) = goals.first() {
+            self.window.first = 0;
+            self.show_line(goal);
+        }
+        self.now.led = goals;
+    }
+
+    #[cfg(test)]
+    pub(super) fn listed(&self) -> Vec<Line> {
+        self.window.listed(&self.world)
+    }
+
+    /// Строка этой вещи и сколько строк над ней. Если выбран другой раздел, список покажет все.
+    fn show_line(&mut self, item: Item) -> Option<(usize, Line)> {
+        let place = |window: &Window, world: &GameWorld| {
+            let mut listed = window.listed(world).into_iter().enumerate();
+            listed.find(|(_, line)| line.output(&world.catalog).0 == item)
+        };
+        place(&self.window, &self.world).or_else(|| {
+            self.window.section = None;
+            place(&self.window, &self.world)
+        })
+    }
+
+    /// Открыть рюкзак на рецепте вещи, и строка вспыхнет. Не хватает того, что тоже делают лапками
+    /// и уже есть из чего, — сначала покажем его.
+    pub(super) fn open_recipe(&mut self, item: Item) {
+        self.open_window(None);
+        let lines = self.window.book.listed(&self.world.catalog, None);
+        let line = |item| {
+            let mut lines = lines.iter().copied();
+            lines.find(|line| line.output(&self.world.catalog).0 == item)
+        };
+        let is_ready = |&item: &Item| {
+            let needs = line(item).map(|line| self.needs(line));
+            needs.is_some_and(|needs| needs.iter().all(|&(_, need, have)| have >= need))
+        };
+        let needs = line(item).map_or(Vec::new(), |line| self.needs(line));
+        let lacking = needs.into_iter().filter(|&(_, need, have)| have < need);
+        let part = lacking.map(|(part, ..)| part).find(is_ready);
+        if let Some((place, line)) = self.show_line(part.unwrap_or(item)) {
+            self.window.first = place.saturating_sub(1);
+            self.window.flash = Some((line, true, FOCUS));
+            self.scroll_window(0);
+        }
     }
 
     /// Закрыть верхнее окно: у списка вещей для заказа внизу остаётся окно ящика, а у страницы
