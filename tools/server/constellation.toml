@@ -25,7 +25,7 @@ data = "~/.local/share/glitch-core"
 world = "res://worlds/murgrad.json"
 public = "woody-vie.tun.ply.gg:51164"
 
-# «Космосклон»: живой мир из сохранения. Файл мира дописывает соседа Снежка и порт.
+# «Космосклон»: живой мир из сохранения. Файл мира дописывает соседа Инея и порт.
 [[worlds]]
 id = "kosmosklon"
 unit = "glitch-resort.service"

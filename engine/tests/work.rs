@@ -2,7 +2,7 @@
 //! verify_phantom.rs.
 use mur_glitch_core::{
     beams::{Device, RED},
-    body::center,
+    body::{cell_of, center},
     catalog::{Item, Machine, Tile},
     inventory::Stack,
     legacy_save::LegacySave,
@@ -183,6 +183,17 @@ fn a_carter_feeds_the_burner_from_the_chest() {
     );
     let same = world.choose_sample(cart, Item::NONE);
     assert_eq!(same, "Тележка и так возит всё подряд.");
+}
+
+/// Жребий выпал на Уголька, а так зовут разведчика из деревни. Работник возьмёт имя следующее.
+#[test]
+fn a_worker_is_no_namesake_of_a_villager() {
+    let mut world = yard();
+    build(&mut world, Machine::Cart, 3);
+    let (x, y) = cell_of(world.hero.position);
+    world.crew.freed = -(i64::from(x) * 31 + i64::from(y) * 17);
+    let (_, words) = world.hire(world.hero.position);
+    assert!(words.starts_with("Тишка остался работать"), "{words}");
 }
 
 /// Корзине нужны сундук и дерево. Сборщик трясёт яблоню и несёт яблоки домой.

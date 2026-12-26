@@ -3,7 +3,8 @@ extends SceneTree
 ##  * letters_camp.png — после посадки: конверты над терминалами лагеря;
 ##  * letters_paper.png — терминал прочитан: листок с первым кусочком;
 ##  * letters_twin.png — сложено письмо котика с двойником: листок с припиской двойника;
-##  * letters_journal.png — журнал: письмо, в котором не хватает кусочка.
+##  * letters_journal.png — журнал: письмо, в котором не хватает кусочка;
+##  * letters_journal_twin.png — журнал: сложенное письмо с подписью и припиской двойника (самая полная страница).
 ##
 ## Headless не рисует. Окно за экраном; телефон — «--phone» и окно 1600x720, кадры с окончанием _phone:
 ##   godot --path . --audio-driver Dummy --disable-vsync --windowed --position -10000,-10000 \
@@ -105,6 +106,10 @@ func _run() -> void:
 	journal.call("open")
 	await _frames(10)
 	fine = _save("letters_journal") and fine
+	journal.set("selected", int(letters.get("FIRST_PAGE")) + twin)
+	journal.queue_redraw()
+	await _frames(10)
+	fine = _save("letters_journal_twin") and fine
 	for b in ["meadow", "snow"]:
 		save.call("remove", voyage.call("park_slot", b))
 	save.call("remove", SLOT)

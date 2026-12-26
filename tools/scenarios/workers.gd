@@ -83,9 +83,12 @@ func _hire() -> void:
 	ok("первая смена — даром", basket.paid_day == Game.day_number)
 	# Имена не повторяются: котик на клетку правее и следующий по счёту давал тот же номер (#593).
 	var twin: int = Workers.free_name(player, basket.worker - 1)
+	var apart: int = posmod(basket.worker + 4, Workers.NAMES.size())
+	if Workers.known_here(apart):
+		apart = posmod(apart + 1, Workers.NAMES.size())
 	ok("имя новому работнику — не то, что уже носит работник хозяина", twin != basket.worker - 1
-			and Workers.free_name(player, basket.worker + 4) == posmod(basket.worker + 4, Workers.NAMES.size()),
-			"%s и %s" % [basket.worker_name(), Workers.worker_name(twin)])
+			and Workers.free_name(player, apart) == apart, "%s и %s" % [basket.worker_name(), Workers.worker_name(twin)])
+	_known_name_goes_last()
 	# «Дымовой шаг»: в твёрдой клетке работника не рисуют — только дымок (#593).
 	var state0: int = basket.state
 	var wall: Vector2i = basket.cell + Vector2i(1, 0)
@@ -133,6 +136,24 @@ func _hire() -> void:
 			empty.status_line().contains("свободно") and empty.status_line().contains("отбей звёздочку"),
 			empty.status_line())
 	empty.free()
+
+
+## Тёзок в деревне не бывает (ADR-039, правило 10): имя разведчика Уголька достаётся работнику,
+## только когда остальные имена разобраны.
+func _known_name_goes_last() -> void:
+	var known: int = Workers.NAMES.find("Уголёк")
+	var uid: int = WormPets.uid_of(player)
+	var before: Array = Workers.waiting_of(uid).duplicate(true)
+	var early: int = Workers.free_name(player, known)
+	for i in Workers.NAMES.size():
+		if i != known:
+			Workers.push_waiting(uid, i, 0)
+	var last: int = Workers.free_name(player, known)
+	Game.workers_waiting[uid] = before
+	if before.is_empty():
+		Game.workers_waiting.erase(uid)
+	ok("имя жителя деревни работнику достаётся последним", Workers.known_here(known) and early != known
+			and last == known, "%s, потом %s" % [Workers.NAMES[early], Workers.NAMES[last]])
 
 
 # ------------------------------------------------------------------ КОРЗИНА

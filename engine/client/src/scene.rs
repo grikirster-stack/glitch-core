@@ -13,6 +13,7 @@ mod light;
 mod minimap;
 mod ninja;
 mod paint;
+mod peek;
 mod probe;
 mod rainbow;
 mod rest;
@@ -728,7 +729,10 @@ impl Scene {
         };
         let (seen, hp, book) = (self.world.bag.seen, self.world.hero.hp, self.world.book);
         // Просто поболтать с жителем — ещё не изменить мир.
-        let village = |world: &GameWorld| (world.favors, world.lock_quest, world.secret);
+        let village = |world: &GameWorld| {
+            let quests = (world.favors, world.lock_quest, world.cheered);
+            (quests, world.secret)
+        };
         let before = village(&self.world);
         self.world.play(input);
         self.cues.append(&mut self.world.ear.cues);

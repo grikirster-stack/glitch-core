@@ -176,7 +176,7 @@ impl Answer {
                 world.voyage.cargo.len()
             ),
             Self::Packed => "Котолёт загружен — садись в него!".into(),
-            Self::NoRoute => "Сначала открой маршрут в другой биом.".into(),
+            Self::NoRoute => "Сначала открой маршрут в другой край.".into(),
             Self::Short => format!("Груза не хватает: {}.", world.cargo_words()),
             Self::NoPad => {
                 "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними.".into()
@@ -187,9 +187,9 @@ impl Answer {
                     "мы здесь".into()
                 } else if super::next(voyage.frontier()) == Some(to) {
                     let done = voyage.helped.min(TASKS);
-                    format!("помоги котикам этого мира: заданий {done}/{TASKS}")
+                    format!("помоги котикам этого края: заданий {done}/{TASKS}")
                 } else {
-                    "сначала открой биомы по порядку".into()
+                    "сначала открой края по порядку".into()
                 };
                 format!("Туда пока нельзя: {why}.")
             }

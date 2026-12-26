@@ -212,6 +212,8 @@ var _bp_row: float = BP_ROW
 var _bp_cols: int = 1
 var _bp_rows: int = 0
 var _lay_key: Array = []
+## Есть ли внизу строка-подсказка: письмо на телефоне лёжа занимает и её место.
+var _foot: bool = true
 
 
 func _ready() -> void:
@@ -342,6 +344,7 @@ func _layout() -> void:
 	var o: Vector2 = _pr.position
 	var top: float = o.y + (58.0 if touch else 46.0)
 	var bottom: float = o.y + _pr.size.y - 28.0
+	_foot = true
 	if page == PAGE_FINDS:
 		_layout_finds(top, bottom)
 		return
@@ -400,6 +403,14 @@ func _layout() -> void:
 			_blk["chapters"] = Rect2(col1.position, Vector2(c1, ch_h))
 			_blk["crew"] = Rect2(col3.position, Vector2(c3, crew_h))
 			_blk["bp"] = Rect2(col3.position + Vector2(0, crew_h + 10.0), Vector2(c3, h - crew_h - 10.0))
+			if selected >= SevenLetters.FIRST_PAGE:
+				# Письмо с подписью и припиской двойника в среднюю колонку не помещалось и уходило за край
+				# окна: ему — всё место справа, до самого низа.
+				_foot = false
+				h += 16.0
+				col2.size = Vector2(col3.end.x - x2, h)
+				_blk.erase("crew")
+				_blk["bp"] = Rect2()
 		# Текст главы — целиком, сколько ему нужно; записки — всё, что осталось под ним.
 		var text_h2: float = minf(_text_need(col2.size.x), h)
 		_blk["text"] = Rect2(col2.position, Vector2(col2.size.x, text_h2))
@@ -603,7 +614,7 @@ func _bp_max_scroll() -> int:
 func blueprint_rect(i: int) -> Rect2:
 	var r: Rect2 = _block("bp")
 	var row: int = int(i / _bp_cols) - bp_scroll
-	if row < 0 or row >= _bp_rows:
+	if row < 0 or row >= _bp_rows or not r.has_area():
 		return Rect2()
 	var cw: float = floorf((r.size.x - (_bp_cols - 1) * 8.0) / float(_bp_cols))
 	return Rect2(r.position + Vector2((i % _bp_cols) * (cw + 8.0), HEAD + row * _bp_row), Vector2(cw, _bp_row - 4.0))
@@ -883,8 +894,9 @@ func _draw() -> void:
 			_draw_text(font)
 			_draw_blueprints(font)
 			_draw_fragments(font)
-	draw_string(font, o + Vector2(16, _pr.size.y - 10), footer_text(page, UI.touch_on), HORIZONTAL_ALIGNMENT_LEFT,
-			_pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+	if _foot:
+		draw_string(font, o + Vector2(16, _pr.size.y - 10), footer_text(page, UI.touch_on), HORIZONTAL_ALIGNMENT_LEFT,
+				_pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
 
 
 ## Подвал страницы p_page: что делает клик или тап, как листать и закрыть. touch — экран телефона.
@@ -2461,6 +2473,8 @@ func blueprint_caption(i: int) -> String:
 
 func _draw_blueprints(font: Font) -> void:
 	var b: Rect2 = _blk["bp"]
+	if not b.has_area():
+		return   # телефон лёжа: письмо заняло и это место
 	_head(font, b, tr("ЧЕРТЕЖИ"))
 	if Game.blueprints.is_empty():
 		draw_multiline_string(font, b.position + Vector2(0, HEAD + 14), tr("Читай терминалы (держи E) — они дают чертежи."),
@@ -2494,14 +2508,15 @@ func _draw_blueprints(font: Font) -> void:
 
 func _draw_fragments(font: Font) -> void:
 	var r: Rect2 = _blk["notes"]
-	if r.size.y < HEAD + _line_h():
-		return   # глава заняла всю колонку: записки — под следующей, покороче
+	var none: String = tr("Записок пока нет: они лежат в шкатулках теней.") if Tech.fragments.is_empty() else ""
+	if r.size.y < HEAD + _line_h() * float(_wrap_lines(none, r.size.x) if none != "" else 1):
+		return   # глава или письмо заняли всю колонку: записки — под следующей, покороче
 	var x: float = r.position.x
 	draw_line(Vector2(x, r.position.y - 6.0), Vector2(r.end.x, r.position.y - 6.0), Color(1, 1, 1, 0.1), 1.0)
 	_head(font, r, tr("ЗАПИСКИ"))
-	if Tech.fragments.is_empty():
-		draw_multiline_string(font, Vector2(x, r.position.y + HEAD + 14), tr("Записок пока нет: они лежат в шкатулках теней."),
-				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 2, Color(0.5, 0.52, 0.56))
+	if none != "":
+		draw_multiline_string(font, Vector2(x, r.position.y + HEAD + 14), none, HORIZONTAL_ALIGNMENT_LEFT, r.size.x,
+				UI.FONT["small"], -1, Color(0.5, 0.52, 0.56))
 		return
 	# Свежие — сверху; колесо и палец листают вглубь. Записка занимает столько строк,
 	# сколько ей нужно при этой ширине (не больше трёх); рисуем только те, что целиком.
