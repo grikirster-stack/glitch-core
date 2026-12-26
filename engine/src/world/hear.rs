@@ -68,6 +68,12 @@ impl Ear {
         }
     }
 
+    /// Котик улетел в другой край: здешних вентиляций там не слышно.
+    pub(super) fn forget_vents(&mut self) {
+        self.warned.clear();
+        self.dusk.clear();
+    }
+
     /// Из этой вентиляции скоро выйдет тень.
     pub(super) fn warn(&mut self, vent: Cell) {
         let hum = self.hum(vent, WARNING);
@@ -141,7 +147,7 @@ impl Ear {
         let paw = |stride: f64| (stride / PI) as i64;
         let before = paw(self.stride);
         self.stride += speed * STEP * 0.08;
-        if speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
+        if hero.flying || speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
             return;
         }
         self.pause = STEP_GAP;

@@ -6,6 +6,10 @@ use crate::{
     screen::{Frame, Screen},
     Action, App, Button as PadButton, Gamepad,
 };
+use mur_glitch_core::{
+    skills::Skills,
+    world::{GiftNews, Pace},
+};
 use std::{path::PathBuf, rc::Rc};
 
 const PHONE: Screen = Screen {
@@ -55,15 +59,34 @@ impl Player {
 
     /// Щёлкнуть кнопку с этими словами.
     fn click(&mut self, words: &str) {
+        self.tap(words, |button| button.2.starts_with(words));
+    }
+
+    /// Щёлкнуть карточку: слова на ней нарисованы поверх.
+    fn pick(&mut self, card: Button) {
+        self.tap("", |button| button.0 == card);
+    }
+
+    fn tap(&mut self, words: &str, wanted: impl Fn(&&(Button, Area, String)) -> bool) {
         let scene = self.scene();
         let buttons = scene.pause_sheet().buttons;
-        let button = buttons.iter().find(|button| button.2.starts_with(words));
-        let Some((_, area, _)) = button else {
+        let Some((_, area, _)) = buttons.iter().find(wanted) else {
             panic!("Нет кнопки «{words}»: {buttons:?}");
         };
         let ((left, top), (x, y)) = (scene.shape.stage(), area.middle());
         self.app.pointer(0, left + x, top + y, true);
         self.app.pointer(0, left + x, top + y, false);
+    }
+
+    /// Прожить столько четвертей секунды.
+    fn live(&mut self, quarters: usize) {
+        (0..quarters).for_each(|_| self.app.advance(250));
+    }
+
+    /// Последнее, что сказала лента.
+    fn news(&mut self) -> String {
+        let notes = self.scene().notes.notes();
+        notes.last().map_or(String::new(), |note| note.text.clone())
     }
 
     fn seconds(&mut self) -> f64 {
@@ -211,12 +234,164 @@ fn a_moved_key_works_at_once_and_is_remembered() {
 }
 
 #[test]
+fn fish_buy_skills_at_once_and_for_good() {
+    let mut player = Player::start("skills", Device::Keys);
+    player.scene().world.purse.fish = Some(57);
+    let open = player.scene().world.bag.open();
+    let before = player.seconds();
+    // Клавиша открывает страницу прямо из мира и она же закрывает.
+    player.press(Action::Skills);
+    assert_eq!(player.page(), Some(Page::Skills(0)));
+    player.press(Action::Skills);
+    assert_eq!(player.page(), None);
+    player.press(Action::Skills);
+    player.pick(Button::Learn(Skill::Bag));
+    assert_eq!(player.told(), "Выучено: рюкзак +6 ячеек!");
+    player.pick(Button::Learn(Skill::Dig));
+    player.pick(Button::Learn(Skill::Run));
+    assert_eq!(player.told(), "Не хватает рыбок: есть 17, нужно 20");
+    player.pick(Button::Learn(Skill::Worms));
+    assert_eq!(player.told(), "Сначала твои черви: рейсов 0 из 40");
+    assert_eq!(player.seconds(), before);
+    let world = &player.scene().world;
+    assert_eq!((world.bag.open(), world.purse.fish), (open + 6, Some(17)));
+    assert_eq!(world.traits.dig, 1.15);
+
+    // Навыки и кошелёк уже на диске, и в другом мире котик их помнит.
+    let again = App::open(&player.dir).unwrap();
+    let skills = Skills(again.profile.skills);
+    let levels = [Skill::Bag, Skill::Dig, Skill::Run].map(|skill| skills.level(skill));
+    assert_eq!(levels, [1, 1, 0]);
+    let purse = crate::worlds::purse(&again.worlds, &again.profile);
+    assert_eq!(purse.fish, Some(17));
+    player.press(Action::Close);
+    assert_eq!(player.page(), None);
+
+    // Из меню «Назад» возвращает в меню. В мастерской рыбок нет, и навыкам не учат.
+    player.press(Action::Close);
+    player.click("Навыки котика (рыбок: 17)");
+    player.click("Назад");
+    assert_eq!(player.page(), Some(Page::Menu));
+    player.press(Action::Close);
+    player.scene().world.purse.fish = None;
+    player.press(Action::Skills);
+    assert_eq!(player.page(), None);
+
+    // Заработал на новый уровень — об этом говорят, но не чаще раза в день.
+    let hint = "Рыбок хватает на навык котика! K — навыки котика";
+    player.scene().world.purse.fish = Some(20);
+    for day in [3, 3, 4] {
+        player.scene().world.clock.day = day;
+        player.scene().hint_skill();
+    }
+    let notes = player.scene().notes.notes();
+    let hints = notes.iter().filter(|note| note.text == hint);
+    assert_eq!(hints.count(), 2);
+}
+
+#[test]
+fn both_versions_of_the_game_share_fish_and_skills() {
+    let mut player = Player::start("two-games", Device::Keys);
+    let games = player.dir.join("godot");
+    let profile = games.join("Мур-Глитч").join("profile.cfg");
+    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    let catch = |fish: i64| {
+        let file = format!("[wallet]\n\nfish={fish}\n\n[skills]\n\nlevels=2\n");
+        std::fs::write(&profile, file).unwrap();
+    };
+    let known = |app: &mut App| {
+        app.saves = Some(games.clone());
+        app.find_worlds();
+        crate::worlds::purse(&app.worlds, &app.profile)
+    };
+    catch(50);
+    player.scene().world.purse = known(&mut player.app);
+    // Мир открыт, а в игре на Godot тем временем поймали ещё тридцать.
+    catch(80);
+    player.press(Action::Skills);
+    player.pick(Button::Learn(Skill::Health));
+    let mut again = App::open(&player.dir).unwrap();
+    assert_eq!(known(&mut again).fish, Some(80 - 25));
+    let skills = Skills(again.profile.skills);
+    let levels = [Skill::Dig, Skill::Health].map(|skill| skills.level(skill));
+    assert_eq!(levels, [2, 1]);
+}
+
+#[test]
+fn a_dawn_gift_waits_for_a_calm_paw_and_a_clear_choice() {
+    let mut player = Player::start("gift", Device::Keys);
+    player.live(4);
+    let came = |player: &mut Player| {
+        player.scene().world.gifts.waits = true;
+        player.scene().world.gift_news.push(GiftNews::Came);
+        player.scene().hear_gifts();
+    };
+    came(&mut player);
+    assert_eq!(
+        player.news(),
+        "Подарок рассвета ждёт! Нажми P и выбери одно из трёх"
+    );
+    // Открыт рюкзак — подарок ждёт, пока его закроют.
+    player.press(Action::Bag);
+    player.live(12);
+    assert!(player.scene().window.open);
+    player.press(Action::Close);
+    player.live(9);
+    assert_eq!(player.page(), None);
+    // Кнопку мыши держали, пока окно не открылось. Подарка она не выберет, как ни веди.
+    let card = player.scene().world.gift_cards()[1];
+    player.app.pointer(0, 300, 180, true);
+    player.live(2);
+    assert_eq!(player.page(), Some(Page::Gift));
+    player.live(4);
+    for y in [180, 210, 150] {
+        player.app.pointer(0, 320, y, true);
+    }
+    player.app.pointer(0, 320, 180, false);
+    assert!(player.scene().world.gifts.waits);
+    player.pick(Button::Take(card));
+    assert_eq!(player.page(), None);
+    let worn: Vec<_> = player.scene().world.gifts.worn.worn().collect();
+    assert_eq!(worn, [card]);
+    let words = format!("Подарок рассвета: «{}» — {}", card.name(), card.effect());
+    assert_eq!(player.news(), words);
+    assert!(player.scene().touched);
+
+    // «Потом» — значит, окно само больше не откроется. Его зовут клавишей или щелчком по полоске.
+    came(&mut player);
+    player.live(11);
+    player.click("Потом");
+    assert_eq!(player.page(), Some(Page::Gift), "щёлкнули слишком рано");
+    player.live(4);
+    player.click("Потом");
+    player.live(16);
+    assert_eq!(player.page(), None);
+    player.press(Action::Gift);
+    assert_eq!(player.page(), Some(Page::Gift));
+    player.press(Action::Close);
+    let (x, y) = (120, 12);
+    assert!(player.scene().on_gifts((x, y)));
+    player.app.pointer(0, x, y, true);
+    player.app.pointer(0, x, y, false);
+    assert_eq!(player.page(), Some(Page::Gift));
+    player.press(Action::Close);
+
+    // В мастерской подарков нет вовсе.
+    player.scene().world.clock.pace = Pace::Workshop;
+    player.press(Action::Gift);
+    assert!(player.page().is_none() && !player.scene().on_gifts((x, y)));
+}
+
+#[test]
 fn clock_key_and_help_belong_to_the_workshop() {
-    use mur_glitch_core::world::Pace;
-    for (device, key) in [(Device::Keys, "T"), (Device::Touch, "Солнце или месяц")] {
+    let rows = [
+        (Device::Keys, "T", "K, P"),
+        (Device::Touch, "Солнце или месяц", "Коробочка вверху"),
+    ];
+    for (device, clock, gifts) in rows {
         for workshop in [false, true] {
-            let shown = help::rows(device, true, workshop).any(|(label, _)| label == key);
-            assert_eq!(shown, workshop);
+            let shown = |key| help::rows(device, true, workshop).any(|(label, _)| label == key);
+            assert_eq!((shown(clock), shown(gifts)), (workshop, !workshop));
         }
     }
     let mut player = Player::start("clock", Device::Keys);
@@ -224,7 +399,8 @@ fn clock_key_and_help_belong_to_the_workshop() {
     player.click("Управление");
     player.click("Клавиши");
     let sheet = player.scene().pause_sheet();
-    assert!(!sheet.buttons.iter().any(|button| button.2 == "T"));
+    let known = |key: &str| sheet.buttons.iter().any(|button| button.2 == key);
+    assert!(!known("T") && known("K") && known("P"));
     player.scene().world.clock.pace = Pace::Workshop;
     check(&player.scene().pause_sheet(), player.scene().sizes().big);
     player.click("T");
@@ -236,9 +412,20 @@ fn clock_key_and_help_belong_to_the_workshop() {
 
 #[test]
 fn every_page_fits_the_frame_and_listens_to_the_frame() {
-    for home in [Device::Keys, Device::Touch] {
+    // Подарок ждёт, а котик носит уже три. Потом — все сразу, из старого мира.
+    let states = [(true, Perk::ALL[..3].to_vec()), (false, Perk::ALL.to_vec())];
+    let homes = [Device::Keys, Device::Touch];
+    for (home, (waits, worn)) in homes.into_iter().flat_map(|home| {
+        let states = states.clone().into_iter();
+        states.map(move |state| (home, state))
+    }) {
         for device in [home, Device::Gamepad] {
             let mut scene = terrace();
+            scene.world.purse.fish = Some(99_999);
+            scene.world.gifts.waits = waits;
+            for &perk in &worn {
+                scene.world.gifts.worn.set(perk, true);
+            }
             scene.fit(shape(home), home);
             scene.play_with(device);
             scene.open_pause();
@@ -261,6 +448,9 @@ fn every_page_fits_the_frame_and_listens_to_the_frame() {
             }
             let keys = pages.contains(&Page::Keys);
             assert_eq!(keys, device == Device::Keys, "{home:?} {device:?}");
+            assert!(pages.contains(&Page::Gift));
+            let skills = pages.iter().filter(|page| matches!(page, Page::Skills(_)));
+            assert_eq!(skills.count(), if scene.phone { 2 } else { 1 });
         }
     }
 }
@@ -282,6 +472,10 @@ fn check(sheet: &Sheet, big: i32) {
     for ((x, y), words, _) in &sheet.words {
         areas.push((Area(*x, *y, ink(words, big), 7 * big), words));
     }
+    for (area, words) in &sheet.notes {
+        assert!(ink(words, big) < area.2 - 8, "{words}");
+        areas.push((*area, words));
+    }
     for (i, (area, words)) in areas.iter().enumerate() {
         assert!(inside(*area), "{words}: {area:?}");
         for (other, others) in &areas[..i] {
@@ -300,6 +494,7 @@ fn check(sheet: &Sheet, big: i32) {
 
 /// До каждой кнопки можно дойти крестовиной.
 fn reach(scene: &mut Scene, sheet: &Sheet) {
+    let live = |button: &&(Button, Area, String)| button.0 != Button::Nothing;
     let mut seen = vec![sheet.buttons[0].1];
     let mut i = 0;
     while i < seen.len() {
@@ -307,7 +502,7 @@ fn reach(scene: &mut Scene, sheet: &Sheet) {
             scene.point_to(seen[i]);
             scene.steer(way);
             let at = scene.cursor();
-            let mut places = sheet.buttons.iter().map(|button| button.1);
+            let mut places = sheet.buttons.iter().filter(live).map(|button| button.1);
             let place = places.find(|area| area.holds(at)).unwrap();
             if !seen.contains(&place) {
                 seen.push(place);
@@ -315,7 +510,8 @@ fn reach(scene: &mut Scene, sheet: &Sheet) {
         }
         i += 1;
     }
-    assert_eq!(seen.len(), sheet.buttons.len(), "{:?}", sheet.title);
+    let count = sheet.buttons.iter().filter(live).count();
+    assert_eq!(seen.len(), count, "{:?}", sheet.title);
 }
 
 #[test]

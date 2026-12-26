@@ -115,6 +115,8 @@ pub enum Event {
 
 /// Мир под лапами. Чего не видно по клеткам, отвечают замыкания.
 pub struct Land<'a> {
+    /// В мастерской разрушают клетку в одно касание и строят без расхода запаса.
+    pub workshop: bool,
     pub catalog: &'a Catalog,
     pub cells: &'a mut Cells,
     /// Фон клеток, 0 — фона нет. Код — из Place::Sheath.
@@ -149,7 +151,7 @@ impl Land<'_> {
     }
 
     pub fn can_dig(&self, cell: Cell) -> bool {
-        breaks(&self.space(), cell) && !(self.guarded)(cell.0, cell.1)
+        breaks(&self.space(), cell) && (self.workshop || !(self.guarded)(cell.0, cell.1))
     }
 
     /// Какую клетку копнёт лапа, протянутая к точке at.
@@ -164,7 +166,7 @@ impl Land<'_> {
     }
 
     /// Роняет стебли и шляпки, оставшиеся без опоры. Возвращает клетки стеблей:
-    /// каждая даёт бревно.
+    /// в обычной игре каждая даёт бревно.
     fn fell(&mut self, (x, y): Cell) -> Vec<Cell> {
         let region = (x - 10..=x + 10).flat_map(|x| (y - 18..=y + 2).map(move |y| (x, y)));
         let trees: Vec<Cell> = region
@@ -183,7 +185,7 @@ impl Land<'_> {
         }
         let mut logs = Vec::new();
         for cell in trees.into_iter().filter(|cell| !held.contains(cell)) {
-            if self.tile(cell) == Tile::TREE {
+            if !self.workshop && self.tile(cell) == Tile::TREE {
                 logs.push(cell);
             }
             self.set(cell, Tile::AIR);
@@ -206,6 +208,8 @@ pub struct Paws {
     /// Через сколько секунд лапы снова бросят звёздочку.
     pub(crate) throw: f64,
     digging: bool,
+    /// В мастерской задержка общая для всего нажатия, даже если навести на другой блок.
+    dig_pause: f64,
     /// Клетку помним и после угасания креста, пока кнопка зажата.
     blocked: Option<Cell>,
     denied_left: f64,
@@ -223,6 +227,7 @@ impl Paws {
         self.events.clear();
         self.aim = land.dig_target(hero, at);
         self.denied_left = (self.denied_left - dt).max(0.);
+        self.dig_pause = (self.dig_pause - dt).max(0.);
     }
 
     /// Один шаг игры. Зовётся после хода героя.
@@ -240,10 +245,11 @@ impl Paws {
         let near = hands.at.distance_to(hero.position) <= REACH;
         if hands.dig {
             self.dig(land, bag, traits, cell, near, dt);
-            if self.aim.is_some() {
+            if self.aim.is_some() && !land.workshop {
                 hero.make_noise(DIG_NOISE);
             }
         } else {
+            self.dig_pause = 0.;
             self.progress = 0.;
             self.target = None;
         }
@@ -338,7 +344,7 @@ impl Paws {
             self.denied_left = DIG_DENIED_TIME;
             self.refuse(cell, Refusal::Blocked);
         }
-        if fresh && near && (land.guarded)(cell.0, cell.1) {
+        if fresh && near && !land.workshop && (land.guarded)(cell.0, cell.1) {
             self.refuse(cell, Refusal::Guarded);
         }
         let Some(aim) = self.aim else {
@@ -353,6 +359,14 @@ impl Paws {
             self.progress = 0.;
         }
         let tile = land.tile(aim);
+        if land.workshop {
+            self.progress = 0.;
+            if self.dig_pause <= 0. {
+                self.dig_pause = balance::CREATIVE_DIG_GAP;
+                self.shatter(land, aim, tile);
+            }
+            return;
+        }
         let tired = if traits.exhausted {
             balance::FATIGUE_SLOW
         } else {
@@ -378,7 +392,7 @@ impl Paws {
             }
         }
         self.events.push(Event::Broken { cell, tile });
-        if loot != Item::NONE {
+        if !land.workshop && loot != Item::NONE {
             self.drop(loot, center(cell));
         }
     }
@@ -429,7 +443,9 @@ impl Paws {
                     return Ok(());
                 }
                 land.set(cell, tile);
-                bag.spend_held();
+                if !land.workshop {
+                    bag.spend_held();
+                }
             }
             Place::Sheath(code) => {
                 land.vacant(hero, cell)?;
@@ -438,7 +454,9 @@ impl Paws {
                     return Ok(());
                 };
                 *sheath = code;
-                bag.spend_held();
+                if !land.workshop {
+                    bag.spend_held();
+                }
             }
             _ if !fresh => return Ok(()),
             Place::Shaper => shape_snow(land, hero, cell)?,

@@ -45,7 +45,7 @@ const YELLOW: Rgba = Rgba::opaque(0xFFD86E);
 const ORANGE: Rgba = Rgba::opaque(0xFFB24A);
 
 /// Цифры 3 × 5: ряд — три бита, старший слева.
-pub(super) const DIGITS: [[u8; 5]; 16] = [
+pub(crate) const DIGITS: [[u8; 5]; 16] = [
     [7, 5, 5, 5, 7],
     [2, 6, 2, 2, 7],
     [7, 1, 7, 4, 7],

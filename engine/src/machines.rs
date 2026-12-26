@@ -17,6 +17,7 @@ pub use building::Album;
 pub use home::{Cauldron, Lock, Oven, Press, SporeBed, Storage, Worm};
 pub(crate) use light::RAINBOW;
 pub use light::{screen_back, Bud, Burner, Ember, Glow, Screen};
+pub(crate) use logic::DIGITS;
 pub use logic::{Dispenser, Neuron};
 pub use plates::{stock, Ladder, Plate};
 pub use rays::{lantern, rays};

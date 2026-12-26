@@ -33,17 +33,20 @@ impl Scene {
         self.cues.append(&mut self.world.ear.cues);
         for event in std::mem::take(&mut self.world.voyage.events) {
             self.touched |= !matches!(event, VoyageEvent::Enough(..));
+            if event == VoyageEvent::Landed {
+                self.steam.land();
+            }
             self.announce(event.words(&self.world).replace("[E]", "E"));
         }
     }
 
     /// Каким котолёт стоит на площадке. `None` — его нет.
     fn rocket_look(&self) -> Option<Look> {
-        let rocket = self.world.voyage.rocket.as_ref()?;
+        let voyage = &self.world.voyage;
         Some(Look {
-            build: rocket.build,
-            countdown: None,
-            flight: None,
+            build: voyage.rocket.as_ref()?.build,
+            countdown: voyage.countdown,
+            flight: voyage.flight,
             time: self.world.clock.seconds,
         })
     }
@@ -114,7 +117,7 @@ impl Scene {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         super::{paint::Gallery, Press},
         *,
@@ -138,7 +141,7 @@ mod tests {
     const HOME: i32 = 300;
 
     /// Загруженный котолёт на ровном дворе, рядом ядро со всеми дугами, котик у корпуса.
-    fn launchpad() -> Scene {
+    pub(in crate::scene) fn launchpad() -> Scene {
         let mut world = GameWorld::new(31337, Biome::Meadow, PLAYER);
         let floor = i32::from(world.land.surface[HOME as usize]);
         for x in HOME - 30..=HOME + 30 {
@@ -169,7 +172,7 @@ mod tests {
         scene
     }
 
-    fn live(scene: &mut Scene, seconds: f64) {
+    pub(in crate::scene) fn live(scene: &mut Scene, seconds: f64) {
         for _ in 0..(seconds / STEP).round() as usize {
             scene.world.hero.hp = scene.world.traits.max_hp;
             scene.step(|_| false, Press::default());

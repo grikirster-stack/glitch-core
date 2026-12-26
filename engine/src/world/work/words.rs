@@ -42,7 +42,7 @@ const NO_CHEST: &str = "поставь сундук рядом";
 const LOCKED_CHEST: &str = "сундук рядом с замочком";
 
 /// «1 рыбка», «3 рыбки», «5 рыбок»: слово по числу.
-pub(super) fn plural(count: i64, forms: [&'static str; 3]) -> &'static str {
+pub fn plural(count: i64, forms: [&'static str; 3]) -> &'static str {
     match (count % 10, count % 100) {
         (1, rest) if rest != 11 => forms[0],
         (2..=4, rest) if !(12..=14).contains(&rest) => forms[1],

@@ -18,9 +18,11 @@ mod farm;
 pub mod fish;
 mod folk;
 mod garden;
+mod gift;
 mod grave;
 mod ground;
 mod hear;
+mod indoors;
 mod kitchen;
 mod lift;
 mod ninja;
@@ -53,6 +55,7 @@ pub use farm::{
 pub use fish::{Critter, Critters, Water, Waters};
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use gift::{GiftNews, Gifts, NoCard, Unready, LIFE as GIFT_LIFE};
 pub(crate) use grave::DUST;
 pub use grave::{Grave, Spot};
 pub use hear::Ear;
@@ -74,7 +77,7 @@ pub use ski::{Best, Records, Run};
 pub use star::Star;
 pub use threat::Omen;
 pub use touch::{Deed, Key, Reply, Tap, Target};
-pub use voyage::{Answer, Line, Rocket, Siege, Voyage, VoyageEvent, Watch};
+pub use voyage::{Answer, Hitch, Line, Rocket, Siege, Voyage, VoyageEvent, Watch, FLIGHT};
 pub use work::{Pail, Workplace};
 
 use dawn::{Ores, Regrowth};
@@ -107,6 +110,7 @@ use crate::{
     path::Paths,
     paws::{Event, Hands, Land, Paws, REACH},
     rng::Rng,
+    room::{Fixture, Room},
     skills::{Perks, Skills},
     terrain::{Biome, HEIGHT, WIDTH},
     worldgen::{Cell, Place, PlantKind, Terminal, World},
@@ -316,7 +320,16 @@ pub struct GameWorld {
     pub drops: Drops,
     pub loot: Vec<Loot>,
     pub hero: Hero,
+    /// Навыки игрока и подарки рассвета. Всё, что они меняют в котике, — в `traits`.
+    pub skills: Skills,
+    pub gifts: Gifts,
+    /// Что с подарками случилось на последнем шаге.
+    pub gift_news: Vec<GiftNews>,
     pub traits: Traits,
+    /// Комната, в которой котик в гостях.
+    room: Option<Room>,
+    /// Какую её вещь он тронул на последнем шаге.
+    pub handled: Option<Fixture>,
     /// Могилки, старые первыми.
     pub graves: Vec<Grave>,
     /// При каком номере клеток могилки смотрели, есть ли под ними земля.
@@ -359,9 +372,20 @@ pub struct GameWorld {
 impl GameWorld {
     /// Новая игра: мир только что построен, рассвет первого дня, рюкзак пуст.
     pub fn new(seed: i64, biome: Biome, player: Player) -> Self {
-        let mut land = World::generate(seed, biome);
+        let mut world = Self::start(World::generate(seed, biome), player);
+        world.settle_beams();
+        world
+    }
+
+    /// Край, куда ещё не прилетали. Игра началась в мире с сидом `home`. Лучи сложатся на
+    /// следующем шаге, как в игре.
+    fn discover(home: i64, biome: Biome, player: Player) -> Self {
+        Self::start(World::visit(home, biome.seed(home), biome), player)
+    }
+
+    fn start(mut land: World, player: Player) -> Self {
         let ores = Ores::count(&land.tiles);
-        let cells = Cells::new(&Catalog::new(biome), core::mem::take(&mut land.tiles));
+        let cells = Cells::new(&Catalog::new(land.biome), core::mem::take(&mut land.tiles));
         let machines = core::mem::take(&mut land.machines);
         let clock = Clock {
             time: START_TIME,
@@ -372,11 +396,17 @@ impl GameWorld {
         world.ores = ores;
         world.reveal_start();
         world.receive_light();
-        world.settle_beams();
         world
     }
 
     pub fn open(save: LegacySave, player: Player) -> Result<Self, Error> {
+        let mut world = Self::restore(save, player)?;
+        world.settle_beams();
+        Ok(world)
+    }
+
+    /// Мир из файла. Лучи в нём ещё не сложены.
+    fn restore(save: LegacySave, player: Player) -> Result<Self, Error> {
         save.grid()?;
         let summary = save.summary();
         let mut rest = save.data;
@@ -428,9 +458,10 @@ impl GameWorld {
             }
         }
         let hero = rest.get("player").unwrap_or(&Variant::Nil);
+        world.gifts = Gifts::read(hero);
         world.traits = Traits {
             auto_step: player.auto_step,
-            ..Traits::of(player.skills, Perks(hero.int("perks", 0)))
+            ..Traits::of(player.skills, world.gifts.worn)
         };
         world.hero = read_hero(hero, world.spawn, &world.traits);
         world.hero.safe = summary.creative;
@@ -463,7 +494,6 @@ impl GameWorld {
         world.rest = rest;
         world.restore_night();
         world.receive_light();
-        world.settle_beams();
         Ok(world)
     }
 
@@ -533,7 +563,12 @@ impl GameWorld {
             graves: Vec::new(),
             grave_watch: None,
             hero,
+            skills: player.skills,
+            gifts: Gifts::default(),
+            gift_news: Vec::new(),
             traits,
+            room: None,
+            handled: None,
             tires: false,
             doze: Doze::default(),
             plight: None,
@@ -637,10 +672,12 @@ impl GameWorld {
         self.purse.earned = 0;
         (self.denied, self.taken, self.tended) = (None, None, None);
         (self.reply, self.plight, self.lift) = (None, None, None);
+        self.handled = None;
         self.omens.clear();
         self.bests.clear();
         self.rainbow.events.clear();
         self.voyage.events.clear();
+        self.gift_news.clear();
         self.distracted = input.busy;
         // Что выпало на этом шаге, полетит со следующего.
         let (lying, sacks) = (self.drops.list.len(), self.loot.len());
@@ -652,7 +689,7 @@ impl GameWorld {
             self.paws.events.clear();
         } else if self.hero.nap.is_some() {
             self.stir(input.keys);
-        } else if !self.ride(Cell { x, y }, input.touch) {
+        } else if !self.ride(Cell { x, y }, input.touch) && !self.visit_room(input) {
             self.use_paws(input);
         }
         let fresh = self.drops.list.split_off(lying);
@@ -778,6 +815,14 @@ impl GameWorld {
         None
     }
 
+    /// Израсходовать вещь, которую поставили или посадили (`Player._spend_hand`).
+    /// Еда, ремонт и заправка тратят свой запас даже в мастерской.
+    fn spend_placed(&mut self) {
+        if !self.is_workshop() {
+            self.bag.spend_held();
+        }
+    }
+
     /// Дать котику мир под лапы. Чего не видно по клеткам, отвечают постройки и генератор.
     fn with_land<T>(
         &mut self,
@@ -785,6 +830,7 @@ impl GameWorld {
     ) -> T {
         let building = |x, y| self.buildings.iter().find(|b| b.cell == Cell { x, y });
         let mut land = Land {
+            workshop: self.is_workshop(),
             catalog: &self.catalog,
             cells: &mut self.cells,
             sheath: &mut self.backs,
@@ -806,6 +852,7 @@ impl GameWorld {
         self.omens.clear();
         self.rainbow.events.clear();
         self.voyage.events.clear();
+        self.gift_news.clear();
         self.live();
     }
 
@@ -828,7 +875,7 @@ impl GameWorld {
         self.cells.step();
         self.notice();
         if self.clock.step() {
-            self.dawn();
+            self.dawn(true);
         }
         self.wake_cat();
         self.call_ninjas();

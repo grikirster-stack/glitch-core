@@ -96,6 +96,15 @@ impl Crew {
         Variant::Dictionary(Dictionary(self.waiting.iter().map(queue).collect()))
     }
 
+    /// Котики без места остались в прежнем краю, а чему хозяина уже научили и скольких он
+    /// расколдовал, помнит вся игра.
+    pub(in crate::world) fn remember(&mut self, old: &Self) {
+        *self = Self {
+            waiting: core::mem::take(&mut self.waiting),
+            ..old.clone()
+        };
+    }
+
     fn queue(&self, owner: i64) -> &[Worker] {
         let found = self.waiting.iter().find(|(uid, _)| *uid == owner);
         found.map_or(&[], |(_, workers)| workers)

@@ -7,11 +7,22 @@ use crate::{
     hero::{self, Ground, Traits},
     houses::Ledges,
     math::Vec2,
+    room::Room,
     worldgen::{yard, Cell, Liana, Place},
 };
 use alloc::vec::Vec;
 
 impl GameWorld {
+    /// Кнопка полёта на телефоне. Вернёт true, если котик взлетел или сложил лапки.
+    pub fn set_flying(&mut self, on: bool) -> bool {
+        let allowed = self.is_workshop()
+            && !self.hero.is_dead()
+            && self.hero.nap.is_none()
+            && self.hero.ride.is_none()
+            && !self.hero.indoors;
+        self.hero.set_flying(on && allowed)
+    }
+
     /// Клетки мира для тех, кто по ним ходит.
     pub fn space(&self) -> Space<'_> {
         Space {
@@ -26,6 +37,7 @@ impl GameWorld {
         self.hero.recover(&self.traits, STEP);
         let alive = !self.hero.is_dead();
         if alive {
+            self.gifts.step();
             self.tire(input.keys.sprint);
         }
         let digs = input.hands.dig || self.paws.progress > 0.;
@@ -75,6 +87,10 @@ impl GameWorld {
 }
 
 impl Ground for GameWorld {
+    fn is_workshop(&self) -> bool {
+        GameWorld::is_workshop(self)
+    }
+
     fn is_built(&self, x: i32, y: i32) -> bool {
         self.building_at(Cell { x, y }).is_some()
     }
@@ -110,6 +126,10 @@ impl Ground for GameWorld {
 
     fn ledges(&self) -> &[Ledges] {
         &self.ledges
+    }
+
+    fn room(&self) -> Option<&Room> {
+        self.room.as_ref()
     }
 
     fn seat(&self, cabin: i64) -> Option<Vec2> {

@@ -24,9 +24,9 @@ const AROUND: [(i32, i32); 7] = [(0, 0), (0, 1), (-1, 0), (1, 0), (0, 2), (-1, 1
 
 impl GameWorld {
     /// Кого поймает E: номер рыбки или рачка в [`Critters::list`](super::Critters::list). Гондола,
-    /// окна и копилка под курсором важнее, а сундук, дверь и житель подождут.
+    /// дверца котолёта, окна и копилка под курсором важнее, а сундук, дверь и житель подождут.
     pub fn prey(&self, aim: Cell) -> Option<usize> {
-        let near = self.critter_near();
+        let near = self.critter_near().filter(|_| self.hero.is_outside());
         near.filter(|_| self.cabin_to_board(aim).is_none() && !self.has_first_word(aim))
     }
 
@@ -41,14 +41,15 @@ impl GameWorld {
         self.key.spend();
     }
 
-    /// Достанется ли E постройке раньше рыбки: такая открывает окно или берёт рыбок из кошелька.
+    /// Достанется ли E раньше рыбки дверце котолёта или постройке, которая открывает окно либо берёт
+    /// рыбок из кошелька.
     fn has_first_word(&self, aim: Cell) -> bool {
         let Some(target) = self.target(aim) else {
             return false;
         };
         let building = self.building_at(target.cell);
         let Some(i) = building.filter(|_| matches!(target.deed, Deed::Open | Deed::Visit)) else {
-            return false;
+            return target.deed == Deed::Enter;
         };
         let opens = matches!(
             self.buildings[i].kind,

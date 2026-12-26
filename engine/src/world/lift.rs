@@ -137,10 +137,13 @@ impl GameWorld {
 
     /// Гондола рядом с котиком или у опоры, которой досталась бы E.
     pub(super) fn cabin_to_board(&self, aim: Cell) -> Option<&Cabin> {
+        if self.hero.indoors {
+            return None;
+        }
         let near = self.cable.cabin_near(self.hero.position, CABIN_REACH);
         near.or_else(|| {
             // С тросом в лапе E у опоры натягивает канат.
-            let pylon = self.target(aim)?.cell;
+            let pylon = self.thing_at_hand(aim)?.cell;
             let ropes = self.bag.selected_stack().item == Item::CABLE;
             let cabin = self.cable.cabin_on_line(pylon)?;
             let is_near = cabin.seat().distance_to(self.hero.position) <= PYLON_REACH;
@@ -265,7 +268,7 @@ impl GameWorld {
             Some(pylon) if self.cable.tied(pylon).is_empty() => Lift::Bare,
             Some(pylon) if !self.cable.hang(pylon) => Lift::Taken,
             Some(pylon) => {
-                self.bag.spend_held();
+                self.spend_placed();
                 self.hear(Sound::PlaceMachine, -8.0, 1.2);
                 Lift::Hung(self.has_freight(pylon))
             }

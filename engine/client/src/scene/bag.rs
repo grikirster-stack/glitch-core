@@ -23,8 +23,8 @@ use mur_glitch_core::{
 };
 
 pub(super) use board::Board;
-pub(super) use pause::Pause;
 pub(crate) use pause::Wish;
+pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
 
 /// Сколько секунд держится ответ окна и вспышка строки.

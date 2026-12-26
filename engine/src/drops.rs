@@ -345,7 +345,7 @@ impl Drop {
         self.check_floor(space, revision);
 
         let away = self.position.distance_to(hero.position);
-        let wanted = !hero.is_dead() && !self.thrown;
+        let wanted = hero.is_outside() && !self.thrown;
         if self.pull.is_some() && !wanted {
             self.pull = None;
             self.grounded = false;

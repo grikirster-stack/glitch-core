@@ -165,8 +165,9 @@ impl GameWorld {
             *told = 2;
             self.plight = Some(Plight::Drowsy);
         }
-        // Валится он только на землю: в воде и на стене терпит.
-        let stands = self.hero.on_ground && !self.hero.climbing && !self.in_water();
+        // Валится он только на землю: в воде, на стене и в гостях терпит.
+        let hero = &self.hero;
+        let stands = hero.on_ground && !hero.climbing && !hero.indoors && !self.in_water();
         if fatigue >= FATIGUE_MAX && stands {
             self.fall_asleep(Nap::Floor);
             self.plight = Some(Plight::Collapsed);
@@ -174,7 +175,7 @@ impl GameWorld {
         }
     }
 
-    fn in_water(&self) -> bool {
+    pub fn in_water(&self) -> bool {
         self.space().tile_at(self.hero.position) == Tile::WATER
     }
 
@@ -340,7 +341,7 @@ impl GameWorld {
             // Проиграна только ночь: день у погибшего днём идёт дальше.
             self.clock.time = NIGHT_END - BEFORE_DAWN + OVER_DAWN;
             self.clock.day += 1;
-            self.dawn();
+            self.dawn(false);
         } else {
             self.clock.time = NIGHT_END;
         }

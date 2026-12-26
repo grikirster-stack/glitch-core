@@ -1,13 +1,16 @@
 //! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
 //! (_physics_process и _integrate из scripts/entities/player.gd).
 //!
-//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки и лыжи — в [`ledges`],
-//! [`liana`], [`ride`] и [`ski`]. Крылья и превращения от зелий остаются в Godot.
+//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки, лыжи и ход по комнате — в
+//! [`ledges`], [`liana`], [`ride`], [`ski`] и [`room`]. Крылья и превращения от зелий остаются в
+//! Godot.
 
+mod fly;
 mod ground;
 pub(crate) mod ledges;
 mod liana;
 mod ride;
+mod room;
 mod ski;
 
 pub use ground::Ground;
@@ -207,6 +210,8 @@ pub struct Hero {
     pub position: Vec2,
     pub velocity: Vec2,
     pub on_ground: bool,
+    /// Висит или летит в мастерской. После загрузки снова идёт пешком.
+    pub flying: bool,
     /// Лезет по стене или держится за лиану.
     pub climbing: bool,
     pub on_liana: bool,
@@ -214,6 +219,8 @@ pub struct Hero {
     pub ledge: Option<Footing>,
     /// Номер гондолы, в которой он едет.
     pub ride: Option<i64>,
+    /// В гостях: ходит по карте комнаты, а на улице его нет.
+    pub indoors: bool,
     /// Санки, лыжи или доска под лапами: котик на них едет или летит со снега.
     pub gear: Option<Item>,
     /// Куда смотрит: 1 — вправо, −1 — влево.
@@ -247,6 +254,8 @@ pub struct Hero {
     jump_buffer: f64,
     jump_held: bool,
     space_held: bool,
+    /// Сколько секунд ещё можно нажать прыжок второй раз.
+    fly_tap: f64,
     climber: Climber,
     rider: Rider,
     /// Столько секунд после выхода гондола его не ловит.
@@ -269,10 +278,12 @@ impl Hero {
             position,
             velocity: Vec2::default(),
             on_ground: false,
+            flying: false,
             climbing: false,
             on_liana: false,
             ledge: None,
             ride: None,
+            indoors: false,
             gear: None,
             facing: 1,
             hp: MAX_HP,
@@ -294,6 +305,7 @@ impl Hero {
             jump_buffer: 0.,
             jump_held: false,
             space_held: false,
+            fly_tap: 0.,
             climber: Climber::new(),
             rider: Rider::default(),
             catch_pause: 0.,
@@ -382,10 +394,12 @@ impl Hero {
         if self.is_dead() {
             return;
         }
-        match (self.nap, self.ride) {
-            (Some(nap), _) => self.lie(space, ground, traits, nap, dt),
-            (None, Some(cabin)) => self.sit(ground.seat(cabin), keys, dt),
-            (None, None) => {
+        let sprint = keys.sprint && !traits.exhausted;
+        match (self.nap, ground.room(), self.ride) {
+            (Some(nap), ..) => self.lie(space, ground, traits, nap, dt),
+            (None, Some(room), _) => self.stroll(room, keys, sprint, dt),
+            (None, None, Some(cabin)) => self.sit(ground.seat(cabin), keys, dt),
+            (None, None, None) => {
                 self.walk(space, ground, traits, keys, dt);
                 self.drop_in(ground, dt);
             }
@@ -484,6 +498,7 @@ impl Hero {
 
     /// Ляжет и уснёт. Ничего другого он до пробуждения не делает.
     pub fn sleep(&mut self, nap: Nap) {
+        self.set_flying(false);
         self.nap = Some(nap);
         self.velocity = Vec2::default();
     }
@@ -509,6 +524,10 @@ impl Hero {
         } else {
             0
         };
+        if self.fly_input(ground.is_workshop(), leap, dt) {
+            self.fly(space, keys, way, keys.sprint && !traits.exhausted, dt);
+            return;
+        }
         let swimming = self.in_tile(space, Tile::WATER);
         let in_lava = self.in_tile(space, Tile::LAVA);
 
@@ -881,7 +900,7 @@ impl Hero {
         }
         self.buried_check = BURIED_CHECK;
         let core = Vec2::new(SIZE.x() - BURIED_INSET * 2., SIZE.y() - BURIED_INSET * 2.);
-        let settled = self.nap.is_some() || self.ride.is_some();
+        let settled = self.nap.is_some() || self.ride.is_some() || self.indoors;
         if settled || !space.blocked(Walker::Hero, self.position, core) {
             self.buried = 0.;
             return;
@@ -897,7 +916,8 @@ impl Hero {
     }
 
     fn breathe(&mut self, space: &Space, traits: &Traits, dt: f64) {
-        if !self.head_in_water(space) {
+        // Комната может стоять и над прудом, и над лавой.
+        if self.indoors || !self.head_in_water(space) {
             let full = MAX_AIR * traits.air;
             self.air = (self.air + AIR_REFILL * traits.air * dt).min(full);
             self.drown = 0.;
@@ -917,7 +937,8 @@ impl Hero {
     fn fall(&mut self, space: &Space, soft: impl Fn(i32, i32) -> bool, traits: &Traits) {
         let y = self.position.y();
         let falling = self.velocity.y() > FALL_FREE_SPEED;
-        if self.climbing || self.in_tile(space, Tile::WATER) {
+        let floats = self.flying || self.climbing || self.indoors;
+        if floats || self.in_tile(space, Tile::WATER) {
             self.fall_from = None;
         } else if self.on_ground {
             if let Some(from) = self.fall_from.take() {
@@ -962,7 +983,7 @@ impl Hero {
     }
 
     fn touch_lava(&mut self, space: &Space, traits: &Traits, dt: f64) {
-        if self.is_dead() || !self.in_tile(space, Tile::LAVA) {
+        if self.is_dead() || self.indoors || !self.in_tile(space, Tile::LAVA) {
             self.burn = LAVA_BITE_GAP;
             return;
         }

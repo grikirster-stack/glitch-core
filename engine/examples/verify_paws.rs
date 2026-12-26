@@ -61,11 +61,18 @@ impl<'a> Input<'a> {
 }
 
 /// Мир, в котором кроме клеток есть только постройки.
-struct Built<'a>(&'a BTreeSet<i32>);
+struct Built<'a> {
+    machines: &'a BTreeSet<i32>,
+    workshop: bool,
+}
 
 impl Ground for Built<'_> {
+    fn is_workshop(&self) -> bool {
+        self.workshop
+    }
+
     fn is_built(&self, x: i32, y: i32) -> bool {
-        self.0.contains(&index(x, y))
+        self.machines.contains(&index(x, y))
     }
 }
 
@@ -148,19 +155,26 @@ fn main() {
     let mut input = Input(&data);
     let (maps, ticks) = (input.i32(), input.i32());
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
-    let (mut mined, mut ore) = (0, 0);
+    let (mut mined, mut ore, mut placed) = (0, 0, 0);
+    let (mut workshops, mut broken, mut blocks, mut walls) = (0, 0, 0, 0);
     let mut marked = 0;
     let mut failures = 0;
     let mut spent = Duration::ZERO;
     for map in 0..maps {
         let catalog = Catalog::new(Biome::ALL[usize::from(input.u8())]);
+        let workshop = input.u8() == 1;
+        workshops += i32::from(workshop);
         let mut cells = Cells::new(&catalog, input.bytes(AREA).into());
         let mut sheath = input.bytes(AREA).to_vec();
         let (machines, vents) = (input.cells(), input.cells());
         let areas: Vec<[i32; 4]> = (0..input.i32())
             .map(|_| [(); 4].map(|()| input.i32()))
             .collect();
-        let built = |x: i32, y: i32| machines.contains(&index(x, y));
+        let ground = Built {
+            machines: &machines,
+            workshop,
+        };
+        let built = |x: i32, y: i32| ground.is_built(x, y);
         let vent = |x: i32, y: i32| vents.contains(&index(x, y));
         let guarded = |x: i32, y: i32| {
             let mut areas = areas.iter();
@@ -175,6 +189,7 @@ fn main() {
             ..Traits::default()
         };
         let mut hero = Hero::new(input.vector());
+        hero.safe = workshop;
         let mut bag = Inventory::new(input.u16().into());
         bag.set_open(input.u16().into());
         for slot in &mut bag.slots {
@@ -201,6 +216,7 @@ fn main() {
             };
             hero.hp = input.f64();
             let mut land = Land {
+                workshop,
                 catalog: &catalog,
                 cells: &mut cells,
                 sheath: &mut sheath,
@@ -211,7 +227,7 @@ fn main() {
             };
             let dt = 1. / 60.;
             let start = Instant::now();
-            hero.step(&land.space(), &Built(&machines), &traits, keys, dt);
+            hero.step(&land.space(), &ground, &traits, keys, dt);
             paws.step(&mut land, &mut hero, &mut bag, &traits, hands, dt);
             spent += start.elapsed();
             let mut refusals: Vec<u8> = Vec::new();
@@ -220,6 +236,10 @@ fn main() {
             for &event in &paws.events {
                 let name = match event {
                     Event::Struck { .. } => "удар".into(),
+                    Event::Broken { .. } if workshop => {
+                        broken += 1;
+                        "разобрано в мастерской".into()
+                    }
                     Event::Broken { tile, .. } => {
                         mined += 1;
                         let ores = [Item::COAL, Item::COPPER_ORE, Item::IRON_ORE, Item::CRYSTAL];
@@ -232,8 +252,16 @@ fn main() {
                         if log { "бревно" } else { "выпало" }.into()
                     }
                     Event::Used { item, .. } => match catalog.item(item).place {
-                        Place::Tile(_) => "блок".into(),
-                        Place::Sheath(_) => "обшивка".into(),
+                        Place::Tile(_) => {
+                            placed += 1;
+                            blocks += i32::from(workshop);
+                            "блок".into()
+                        }
+                        Place::Sheath(_) => {
+                            placed += 1;
+                            walls += i32::from(workshop);
+                            "обшивка".into()
+                        }
                         Place::None => "еда".into(),
                         place => format!("{place:?}"),
                     },
@@ -278,15 +306,15 @@ fn main() {
                 );
             }
         }
-        let (all_mined, all_ore) = (input.i32(), input.i32());
+        let totals = (input.i32(), input.i32(), input.i32());
         if !lost {
             assert_eq!(
-                (mined, ore),
-                (all_mined, all_ore),
-                "счёт добычи, карта {map}"
+                (mined, ore, placed),
+                totals,
+                "счёт добычи и стройки, карта {map}"
             );
         }
-        (mined, ore) = (all_mined, all_ore);
+        (mined, ore, placed) = totals;
         for (name, layer) in
             LAYERS
                 .iter()
@@ -294,6 +322,10 @@ fn main() {
         {
             let expected = input.bytes(AREA);
             if let Some(i) = (0..AREA).find(|&i| layer[i] != expected[i]) {
+                if !lost {
+                    failures += 1;
+                    lost = true;
+                }
                 eprintln!(
                     "Карта {map}, {name}, клетка ({}, {}): Godot {}, Rust {}",
                     i % WIDTH,
@@ -309,6 +341,14 @@ fn main() {
     assert_eq!(failures, 0, "Карт с расхождениями из {maps}");
     let frames = maps * ticks;
     assert!(marked > 0, "В эталоне ни разу не появился крест отказа");
+    assert!(workshops > 0 && maps - workshops >= 24, "Нужны оба режима");
+    assert!(
+        broken > 0 && blocks > 0 && walls > 0,
+        "В мастерской не проверены копка и стройка"
+    );
+    println!(
+        "Мастерских {workshops}, разобрано {broken}, поставлено блоков {blocks}, обшивки {walls}"
+    );
     println!(
         "Лапы работают шаг в шаг с Godot. Карт {maps}, кадров {frames}, с крестом {marked}, {done:?}"
     );

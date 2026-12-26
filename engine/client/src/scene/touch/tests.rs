@@ -66,6 +66,38 @@ fn plate(scene: &Scene) -> String {
 }
 
 #[test]
+fn flight_button_toggles_once_and_leaves_the_stick_free() {
+    let mut scene = phone();
+    assert!(!scene.has_key(Key::Fly));
+    scene.world.clock.pace = Pace::Workshop;
+    assert!(scene.has_key(Key::Fly));
+    let at = middle(scene.pad.key(Key::Fly));
+    scene.put_finger(1, at);
+    scene.move_finger(1, at);
+    assert!(scene.look(Key::Fly).on);
+    assert!(scene
+        .notes
+        .notes()
+        .iter()
+        .any(|note| note.text.contains("джойстиком")));
+    let from = scene.world.hero.position;
+    let (x, y) = middle(scene.pad.stick);
+    scene.put_finger(2, (x, y - 50));
+    live(&mut scene, 0.4);
+    scene.lift_finger(1);
+    scene.lift_finger(2);
+    live(&mut scene, 0.2);
+    let hero = &scene.world.hero;
+    assert!(hero.flying && hero.position.y < from.y - 60.);
+    assert_eq!(hero.velocity, Vec2::default());
+    assert!(scene.look(Key::Fly).on);
+    press(&mut scene, Key::Fly);
+    assert!(!scene.look(Key::Fly).on);
+    live(&mut scene, 1.);
+    assert!(scene.world.hero.on_ground);
+}
+
+#[test]
 fn stick_walks_and_a_short_tap_on_the_button_jumps() {
     let mut scene = phone();
     let from = scene.world.hero.position;
