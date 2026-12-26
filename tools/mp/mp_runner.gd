@@ -857,6 +857,12 @@ func _client_end() -> void:
 	get_tree().quit(1 if fails > 0 else 0)
 
 
+## Отодвинуть срок сценария на ms: столько поднимались процессы клиентов (MpScenarioBase.wait_players).
+func extend(ms: int) -> void:
+	if _deadline > 0:
+		_deadline += ms
+
+
 # ------------------------------------------------------------------ БАРЬЕРЫ
 
 ## Хост: ждать, пока до барьера дойдут count клиентов (−1 — все вошедшие), затем

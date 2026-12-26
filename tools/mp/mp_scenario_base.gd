@@ -9,6 +9,11 @@ extends ScenarioBase
 ## и отпускает их. Проверки печатаются как обычно; клиентские хост собирает в
 ## общий итог с префиксом [cN].
 
+## Сроки ожидания других процессов — не короче этих, с. На ПК, занятом сборками, клиент поднимается полминуты и
+## дольше, а сосед в это время ждёт его у барьера: это не ошибка игры. Дошли раньше — никто не ждёт.
+const JOIN_LIMIT: float = 120.0
+const BARRIER_LIMIT: float = 60.0
+
 ## −1 — хост; 0.. — номер клиента.
 var role: int = -1
 ## Сколько клиентов в сценарии (MP_REGISTRY "clients" или --mp-clients).
@@ -64,9 +69,13 @@ func launch(indices: Array) -> void:
 		mp().launch(int(i))
 
 
-## Ждать, пока в сессии не станет n игроков (вместе с хостом).
+## Ждать, пока в сессии не станет n игроков (вместе с хостом). Пока поднимаются процессы клиентов, срок
+## сценария стоит.
 func wait_players(n: int, timeout: float) -> bool:
-	return await wait_until(func() -> bool: return Net.peers.size() >= n, timeout)
+	var t0: int = Time.get_ticks_msec()
+	var came: bool = await wait_until(func() -> bool: return Net.peers.size() >= n, maxf(timeout, JOIN_LIMIT))
+	mp().extend(Time.get_ticks_msec() - t0)
+	return came
 
 
 ## Ждать выхода процессов клиентов с этими номерами.
@@ -85,6 +94,6 @@ func _all_done(indices: Array) -> bool:
 
 ## Точка синхронизации. Хост: count клиентов (−1 — все вошедшие). Итог — проверка.
 func barrier(name: String, count: int = -1, timeout: float = 30.0) -> bool:
-	var ok_b: bool = await mp().barrier(name, count, timeout)
+	var ok_b: bool = await mp().barrier(name, count, maxf(timeout, BARRIER_LIMIT))
 	ok("барьер «%s»" % name, ok_b)
 	return ok_b
