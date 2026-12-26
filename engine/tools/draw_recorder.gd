@@ -53,7 +53,7 @@ static func open_node(path: String, swaps := {}) -> GDScript:
 
 ## Свои draw_* скрипта зовутся на записи. Pen видят и дети: константы наследуются.
 static func _with_pen(source: String) -> String:
-	var own := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|line|circle|colored_polygon|texture"
+	var own := RegEx.create_from_string("(?<![\\w.])(draw_(?:rect|line|arc|circle|colored_polygon|texture"
 			+ "|texture_rect|texture_rect_region|string|set_transform)\\()")
 	var head := RegEx.create_from_string("(?m)^extends .*$")
 	return head.sub(own.sub(source, "Pen.pen.$1", true), "$0\n" + PEN)
@@ -164,6 +164,17 @@ func draw_line(from: Vector2, to: Vector2, color: Color, width := -1.0, antialia
 	_commands.put_float(width)
 	_color(color)
 	_count += 1
+
+
+## Дуга отрезками, как её чертит Godot. Углы считает тот же sin, что и ядро. Сглаживания у ядра нет.
+func draw_arc(at: Vector2, radius: float, from: float, to: float, count: int, color: Color, width := -1.0,
+		_antialiased := false) -> void:
+	var points := PackedVector2Array()
+	for i in count:
+		var angle := float(i) / float(count - 1) * (to - from) + from
+		points.append(at + Vector2(sin(angle + PI * 0.5), sin(angle)) * radius)
+	for i in count - 1:
+		draw_line(points[i], points[i + 1], color, width)
 
 
 func draw_circle(at: Vector2, radius: float, color: Color, filled := true, width := -1.0, antialiased := false) -> void:

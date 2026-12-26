@@ -4,10 +4,11 @@
 use crate::{
     catalog::Rgba,
     glow,
-    math::{sqrt, Vec2},
+    math::{sin, sqrt, Vec2},
     pixels::Image,
 };
 use alloc::{rc::Rc, vec::Vec};
+use core::f64::consts::FRAC_PI_2;
 
 /// Rect2 из Godot.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -258,6 +259,25 @@ impl Canvas {
             width: width as f32,
             color,
         });
+    }
+
+    /// Дуга, как `draw_arc` из `count` точек.
+    pub fn arc(
+        &mut self,
+        middle: Vec2,
+        radius: f64,
+        (from, to): (f64, f64),
+        count: usize,
+        width: f64,
+        color: Rgba,
+    ) {
+        let point = |i: usize| {
+            let angle = i as f64 / (count - 1) as f64 * (to - from) + from;
+            middle + Vec2::new(sin(angle + FRAC_PI_2), sin(angle)) * radius
+        };
+        for i in 1..count {
+            self.stroke(point(i - 1), point(i), width, color);
+        }
     }
 
     /// Гладкий круг.

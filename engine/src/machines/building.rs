@@ -244,7 +244,7 @@ impl Pen<'_> {
             (Machine::Lumber, Work::Place(place), _) => self.feller(world, i, place),
             (Machine::Cart, Work::Place(place), _) => self.hauler(world, i, place),
             (Machine::Bench, Work::Place(place), _) => self.crafter(world, i, place),
-            (Machine::Guard, ..) => self.guard(false, false),
+            (Machine::Guard, Work::Place(place), _) => self.watchman(world, i, place),
             (Machine::Rod, Work::Place(place), _) => self.angler(world, i, place),
             (_, Work::Pail(pail), Device::Order(order)) => {
                 self.pail(pail.level, pail.fish as usize, order.last & 1 != 0, 0);
