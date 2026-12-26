@@ -394,6 +394,7 @@ impl Scene {
             canvas.fill(plate, background, (0, 0));
             canvas.fading_label(x, y, &line.text, LINE, alpha);
         }
+        self.draw_discovery(canvas);
     }
 
     /// Рамка у первой преграды на пути лапы. Крест остаётся на нажатой клетке,

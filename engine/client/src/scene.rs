@@ -6,6 +6,7 @@ mod bag;
 mod cable;
 mod climb;
 mod crew;
+mod discovery;
 mod folk;
 mod hud;
 mod light;
@@ -32,11 +33,12 @@ use bag::{Board, Sample, Window};
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
-    art::SIZE,
+    art::{pal, SIZE},
     body::{center, Space},
     canvas::{Canvas, Rect},
     cat::{Gait, Look},
     catalog::balance::LAUNCHER_HEIGHT,
+    discovery::{Discovery, Mode},
     drops,
     firework::Fireworks,
     fog::Fog,
@@ -49,13 +51,13 @@ use mur_glitch_core::{
     paws::{self, Hands, REACH},
     rocket::Steam,
     sky::Sky,
-    sound::Cue,
+    sound::{Cue, Sound},
     sparks::Sparks,
     terrain::{self, Biome},
     view::View,
     world::{
-        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Picked, Plight, Reply, Tap, Target, Watch,
-        STEP,
+        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Pace, Picked, Plight, Reply, Tap, Target,
+        Watch, STEP,
     },
     worldgen::Cell,
 };
@@ -135,6 +137,8 @@ pub(crate) struct Scene {
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
+    pub(crate) discovery: Discovery,
+    pub(crate) color_marks: bool,
     /// Вспышка ушиба на весь кадр, от 1 до 0.
     flash: f64,
     /// Сколько ещё секунд камера трясётся и мы помним об ударе тени.
@@ -230,6 +234,8 @@ impl Scene {
             board: None,
             zones: Zones::default(),
             notes: Feed::default(),
+            discovery: Discovery::default(),
+            color_marks: false,
             lines: Layout::default(),
             flash: 0.,
             shake: 0.,
@@ -623,6 +629,24 @@ impl Scene {
         }
     }
 
+    fn notice_color(&mut self) {
+        let mode = match self.world.clock.pace {
+            Pace::Game => Mode::Game,
+            Pace::Workshop | Pace::Stopped => Mode::Workshop,
+        };
+        let strong = self.world.beams.light().values().map(|light| light.strong);
+        if let Some(color) = self.discovery.step(STEP, mode, strong) {
+            self.sparks
+                .ring(self.world.hero.position, pal::BEAM[usize::from(color)]);
+            self.cues.push(Cue {
+                sound: Sound::Power,
+                at: None,
+                volume: -6.,
+                pitch: 1.0.into(),
+            });
+        }
+    }
+
     pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
         self.pointer = press.at;
         let pressed = held(Action::Use);
@@ -650,6 +674,7 @@ impl Scene {
         self.touched |= self.has_changed() || village(&self.world) != before;
         self.feel(hp);
         self.sparks.step(&self.world, self.frame());
+        self.notice_color();
         self.fog.step(&self.world, STEP);
         self.minimap.step(&self.world);
         if self.world.vista {
