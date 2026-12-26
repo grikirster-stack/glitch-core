@@ -174,7 +174,7 @@ impl GameWorld {
         }
     }
 
-    fn in_water(&self) -> bool {
+    pub fn in_water(&self) -> bool {
         self.space().tile_at(self.hero.position) == Tile::WATER
     }
 

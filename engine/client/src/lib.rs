@@ -74,6 +74,9 @@ pub enum Action {
     Close,
     /// Импульс оглушает теней вокруг. На компьютере это клавиша Q в мире.
     Pulse,
+    /// Клавиши K и P: навыки котика и подарок рассвета.
+    Skills,
+    Gift,
     /// Кнопка в атласе телефона: принять файл мира.
     File,
     Enter,
@@ -465,9 +468,14 @@ impl App {
             None => (),
             Some(Wish::Leave) => self.leave(),
             Some(Wish::Quit) => self.quitting = true,
-            Some(Wish::Set(key, value)) => {
-                let written = worlds::set(&self.worlds, "access", key, value);
-                self.profile = worlds::profile(&self.worlds, self.saves.as_deref());
+            Some(Wish::Set(section, key, value)) => {
+                let written = worlds::set(&self.worlds, section, key, value);
+                // Кошелёк открытого мира посчитан от прежних рыбок профиля.
+                let profile = worlds::profile(&self.worlds, self.saves.as_deref());
+                let before = std::mem::replace(&mut self.profile, profile);
+                (self.profile.fish, self.profile.paid) = (before.fish, before.paid);
+                // Рыбок за навык возьмём, только когда он уже записан.
+                self.keep_purse();
                 self.voice.set_level(self.profile.sound);
                 if let Some(scene) = &mut self.scene {
                     scene.obey(&self.profile);
@@ -641,6 +649,8 @@ impl App {
             | Action::Bag
             | Action::Close
             | Action::Pulse
+            | Action::Skills
+            | Action::Gift
             | Action::File
             | Action::Enter => (),
         }
@@ -865,6 +875,10 @@ impl App {
             Some(_) => (),
             None if !in_view => {
                 self.touches.insert(id, Touch::Blocked);
+            }
+            None if scene.on_gifts(at) => {
+                self.touches.insert(id, Touch::Blocked);
+                scene.choose(Action::Gift);
             }
             None if scene.on_clock(at) => {
                 let meter = self.meter.get_mut();

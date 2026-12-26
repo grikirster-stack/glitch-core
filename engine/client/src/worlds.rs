@@ -57,8 +57,12 @@ pub(crate) fn profile(own: &Path, godot: Option<&Path>) -> Profile {
         fs::read(path).ok()
     });
     let mut config = parse(&profiles.next().unwrap_or_default());
+    let learnt = Skills(Profile::read(&config).skills);
     config.cover(parse(&settings(own).unwrap_or_default()));
-    Profile::read(&config)
+    let mut profile = Profile::read(&config);
+    // Навыки могли учить в обеих версиях, и купленное не пропадает.
+    profile.skills = learnt.best(Skills(profile.skills)).0;
+    profile
 }
 
 /// Запись могла оборваться, тогда берём, что уцелело.

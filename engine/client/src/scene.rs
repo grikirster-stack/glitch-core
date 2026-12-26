@@ -34,7 +34,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Pause, Sample, Window};
+use bag::{Board, Pause, Sample, Surprise, Window};
 use climb::Climb;
 use crew::Zones;
 use mur_glitch_core::{
@@ -151,6 +151,7 @@ pub(crate) struct Scene {
     sample: Option<Sample>,
     board: Option<Board>,
     pause: Option<Pause>,
+    surprise: Surprise,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
     /// Где в мире таблички над постройками и имена работников.
@@ -260,6 +261,7 @@ impl Scene {
             sample: None,
             board: None,
             pause: None,
+            surprise: Surprise::default(),
             zones: Zones::default(),
             tags: Vec::new(),
             notes: Feed::default(),
@@ -432,6 +434,8 @@ impl Scene {
             _ if self.respite.is_some() && !self.is_paused() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.step_back(),
+            Action::Skills => self.open_skills(),
+            Action::Gift => self.open_gift(),
             Action::Dig => self.tool = Tool::Dig,
             Action::Place => self.tool = Tool::Build,
             Action::Pulse => self.pulse = !self.has_window(),
@@ -712,7 +716,7 @@ impl Scene {
         let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
         if self.is_paused() {
-            return; // Мир стоит.
+            return self.wait_pause(); // Мир стоит.
         }
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
@@ -761,6 +765,7 @@ impl Scene {
         }
         self.hear_lift();
         self.hear_crew();
+        self.hear_gifts();
         self.watch_pails();
         self.cheer();
         self.hear_core();
