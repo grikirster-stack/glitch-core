@@ -4,7 +4,7 @@ use mur_glitch_core::{
     godot::Variant,
     math::Vec2,
     skills::Skills,
-    telescope::{land_near, Falls, Lens},
+    telescope::{land_near, Choir, Falls, Lens},
     terrain::Biome,
     world::{
         save::{decode, encode},
@@ -69,6 +69,33 @@ fn letters_change_the_planet() {
     assert_eq!(news(&[0, 8, 18, 20]), [false; 3]);
     assert_eq!(news(&[20, 18, 19]), [true, false, false]);
     assert_eq!(news(&[21, 22, 23, 27, 28, 29]), [false, true, true]);
+}
+
+#[test]
+fn the_seven_answer_the_signal() {
+    let world = meadow();
+    let choir = |pages: std::ops::Range<i64>, sends: i64, names: usize| {
+        let mut file = decode(&encode(&world.save())).unwrap();
+        let mut journal = Variant::Dictionary(Default::default());
+        journal.set(
+            "read_chapters",
+            pages.map(Variant::from).collect::<Variant>(),
+        );
+        let mut song = Variant::Dictionary(Default::default());
+        song.set("color", 2);
+        song.set("words", Variant::Array(vec![Variant::Nil; names]));
+        let game = file.data.get_mut("game").unwrap();
+        game.set("signal_sends", sends);
+        game.set("star_echo", song);
+        file.data.set("tech", journal);
+        GameWorld::open(file, PLAYER).unwrap().choir()
+    };
+    assert_eq!(choir(9..30, 0, 6), Choir::default(), "сигнала ещё не было");
+    // Письма из Снега и Грибного леса: их места в кругу — последнее и второе.
+    assert_eq!(choir(9..15, 1, 6).voices, 0b100_0010);
+    let all = choir(9..30, 1, 5);
+    assert_eq!((all.voices, all.newborn), (0x7F, None));
+    assert_eq!(choir(9..30, 1, 6).newborn, Some(2));
 }
 
 #[test]

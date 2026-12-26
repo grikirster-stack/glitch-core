@@ -17,7 +17,7 @@ use mur_glitch_core::{
     globe::emblem,
     math::Vec2,
     room::Fixture,
-    telescope::{land_near, Falls, Lens, News, Telescope, View},
+    telescope::{land_near, Choir, Falls, Lens, News, Telescope, View},
     terrain::Biome,
     world::{Answer, GameWorld, Sighting, STEP},
 };
@@ -179,15 +179,48 @@ impl Lookout {
     }
 }
 
-/// Новость из писем, о которой компьютер ещё не говорил. Их несколько — важнее последняя.
-fn fresh(now: News, told: News) -> Option<&'static str> {
-    if now.is_cat && !told.is_cat {
-        Some("Бип! У планеты ушки и хвост. Я не сломан: это кошка!")
-    } else if now.knocks && !told.knocks {
-        Some("Бип! Внутри планеты огонёк: две короткие, одна длинная.")
-    } else if now.breathes && !told.breathes {
-        Some("Бип! Планета дышит. Проверил дважды: дышит.")
-    } else {
+/// О чём компьютер уже рассказал: о каждой новости раз за игру.
+#[derive(Clone, Copy, Default)]
+pub(in crate::scene) struct Heard {
+    letters: News,
+    /// Сколько огоньков семёрки горело и светился ли среди них новый мир.
+    voices: u32,
+    newborn: bool,
+}
+
+impl Heard {
+    /// Что переменилось на рисунке. Письма важнее огоньков, а сами огоньки видно только ночью.
+    fn news(&mut self, view: &View) -> Option<String> {
+        let (now, told) = (view.news, std::mem::replace(&mut self.letters, view.news));
+        let letters = [
+            (
+                now.is_cat && !told.is_cat,
+                "Бип! У планеты ушки и хвост. Я не сломан: это кошка!",
+            ),
+            (
+                now.knocks && !told.knocks,
+                "Бип! Внутри планеты огонёк: две короткие, одна длинная.",
+            ),
+            (
+                now.breathes && !told.breathes,
+                "Бип! Планета дышит. Проверил дважды: дышит.",
+            ),
+        ];
+        if let Some((_, words)) = letters.into_iter().find(|(is_fresh, _)| *is_fresh) {
+            return Some(words.into());
+        }
+        let Choir { voices, newborn } = view.choir;
+        let voices = voices.count_ones();
+        if view.is_night && voices > self.voices {
+            self.voices = voices;
+            let count = format!("Бип! Новые огоньки в небе: {voices} из 7.");
+            return Some(count + " Первая семёрка на связи.");
+        }
+        if view.is_night && newborn.is_some() && !self.newborn {
+            self.newborn = true;
+            let words = "Бип! В пустом месте кто-то светится. На моей карте его ещё нет.";
+            return Some(words.into());
+        }
         None
     }
 }
@@ -222,9 +255,8 @@ impl Scene {
             told: Default::default(),
             sketch: Default::default(),
         };
-        let news = world.letter_news();
-        if let Some(words) = fresh(news, std::mem::replace(&mut self.letters, news)) {
-            lookout.tell(words.into(), NEWS);
+        if let Some(words) = self.heard.news(&lookout.view(world)) {
+            lookout.tell(words, NEWS);
             lookout.falls.hold(HUSH);
         }
         self.lookout = Some(lookout);
@@ -510,16 +542,32 @@ mod tests {
     }
 
     #[test]
-    fn letters_are_told_about_once() {
-        let news = |bits: u8| News {
-            breathes: bits & 1 != 0,
-            knocks: bits & 2 != 0,
-            is_cat: bits & 4 != 0,
+    fn news_of_the_planet_are_told_once() {
+        let world = launchpad().world;
+        let mut view = world.view(Biome::Meadow, 0., None);
+        let mut heard = Heard::default();
+        assert_eq!(heard.news(&view), None);
+        view.news.breathes = true;
+        view.choir.voices = 0b100;
+        assert!(heard.news(&view).unwrap().contains("дышит"));
+        // Днём огонька не видно, и о нём молчат.
+        view.is_night = false;
+        assert_eq!(heard.news(&view), None);
+        view.is_night = true;
+        assert!(heard.news(&view).unwrap().contains("1 из 7"));
+        assert_eq!(heard.news(&view), None);
+        view.choir = Choir {
+            voices: 0x7F,
+            newborn: Some(2),
         };
-        assert_eq!(fresh(news(0), news(0)), None);
-        assert!(fresh(news(1), news(0)).unwrap().contains("дышит"));
-        assert_eq!(fresh(news(1), news(1)), None);
-        assert!(fresh(news(7), news(1)).unwrap().contains("кошка"));
+        view.news.is_cat = true;
+        let told: Vec<String> = std::iter::from_fn(|| heard.news(&view)).collect();
+        let parts = ["это кошка", "7 из 7", "кто-то светится"];
+        assert_eq!(told.len(), 3);
+        assert!(told
+            .iter()
+            .zip(parts)
+            .all(|(words, part)| words.contains(part)));
     }
 
     /// Имя края, рассказ, груз, кнопка и плашка не налезают друг на друга, что бы ни стояло на складе.

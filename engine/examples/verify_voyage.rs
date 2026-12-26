@@ -284,6 +284,7 @@ fn lens(world: &GameWorld, number: i64) -> Variant {
     } = world.sighting(land);
     let news = world.letter_news();
     let news = [news.breathes, news.knocks, news.is_cat].map(Variant::Bool);
+    let choir = world.choir();
     Variant::Array(vec![
         Variant::Int(number),
         text(name),
@@ -293,6 +294,8 @@ fn lens(world: &GameWorld, number: i64) -> Variant {
         Variant::Bool(calls),
         text(world.computer_words(land)),
         Variant::Array(news.to_vec()),
+        Variant::Int(choir.voices.into()),
+        Variant::Int(choir.newborn.unwrap_or(0).into()),
     ])
 }
 

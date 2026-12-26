@@ -1,7 +1,8 @@
 extends SceneTree
 ## Эталон вида в телескоп для ядра на Rust (ADR-037): Мурра с любыми открытыми краями и письмами Первой
-## семёрки, небо ночью и днём, маршрут, метки и падающая звезда (scripts/ui/telescope_view.gd,
-## scripts/ui/murra_globe.gd). Сверяет engine/examples/verify_telescope.rs.
+## семёрки, небо ночью и днём, огоньки тех, кто отозвался на сигнал, и новый мир, маршрут, метки и падающая
+## звезда (scripts/ui/telescope_view.gd, scripts/ui/murra_globe.gd). Сверяет
+## engine/examples/verify_telescope.rs.
 ##
 ##   python3 -B tools/engine_check.py telescope
 
@@ -16,6 +17,9 @@ var calm := false
 var lens_c := Vector2.ZERO
 var lens_radius := 0.0
 static var letters: Array = []
+static var spark: GDScript = null
+var voices := 0
+var newborn := 0
 
 
 func _arc(middle: Vector2, radius: float, from: float, to: float, count: int, color: Color, width: float) -> void:
@@ -64,12 +68,17 @@ func _run() -> void:
 		"return Game.is_night() or Game.daylight() < 0.35": "return dark",
 		"Tech.letter_done(SevenLetters.index_of(land))": "letters.has(land)",
 		"GlitchFx.calm": "calm",
+		"RollCall.lit()": "voices",
+		"RollCall.gathered()": "newborn > 0",
+		"Game.star_song.color": "newborn",
+		"RollCallFx.star(self, ": "spark.star(Pen.pen, ",
 		'return _lay()["c"]': "return lens_c",
 		'return float(_lay()["r"])': "return lens_radius",
 		"Pen.pen.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.04, 0.97))": "pass",
 		"\t_draw_buttons(font)\n\t_draw_info(font)\n": "",
 		"draw_arc(": "_arc(",
 	})
+	script.spark = Recorder.open("res://scripts/entities/roll_call_fx.gd")
 	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
@@ -95,6 +104,8 @@ func _run() -> void:
 		plan.open = _chosen(lands, open)
 		var news := rng.randi_range(0, 7)
 		script.letters = _chosen(["mountains", "hell", "bones"], news)
+		view.voices = [0, rng.randi_range(0, 127), 127][rng.randi_range(0, 2)]
+		view.newborn = rng.randi_range(1, 7) if rng.randf() < 0.4 else 0
 		view._shoot = {}
 		if rng.randf() < 0.5:
 			var from := Vector2(rng.randf_range(-0.7, 0.2), rng.randf_range(-0.8, -0.4))
@@ -108,7 +119,7 @@ func _run() -> void:
 		for i in lands.size():
 			known |= int(view.known(i)) << i
 		for value: int in [int(view.dark), int(view.calm), view.sel, lands.find(plan.biome), target + 1, visited, open, known,
-				news, int(not view._shoot.is_empty())]:
+				news, view.voices, view.newborn, int(not view._shoot.is_empty())]:
 			canvas.out.put_u8(value)
 		if not view._shoot.is_empty():
 			for point: Vector2 in [view._shoot["from"], view._shoot["to"]]:

@@ -1,12 +1,12 @@
 //! Сверка вида в телескоп с Godot по свежей выгрузке tools/telescope_reference.gd: Мурра точка
-//! в точку, небо, маршрут, метки и падающая звезда команда в команду.
+//! в точку, небо с огоньками семёрки, маршрут, метки и падающая звезда команда в команду.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
     canvas::Canvas,
     math::Vec2,
-    telescope::{Lens, News, Shot, Telescope, View},
+    telescope::{Choir, Lens, News, Shot, Telescope, View},
     terrain::Biome,
 };
 
@@ -26,7 +26,7 @@ fn main() {
             radius: recording.f64(),
         };
         let time = recording.f64();
-        let [night, calm, chosen, here, target, visited, open, known, news, falls] =
+        let [night, calm, chosen, here, target, visited, open, known, news, voices, newborn, falls] =
             std::array::from_fn(|_| recording.u8());
         let bits = |bits: u8| std::array::from_fn(|i| bits >> i & 1 == 1);
         let land = |number: u8| Biome::ALL[usize::from(number)];
@@ -48,6 +48,10 @@ fn main() {
                 breathes: news & 1 != 0,
                 knocks: news & 2 != 0,
                 is_cat: news & 4 != 0,
+            },
+            choir: Choir {
+                voices,
+                newborn: Some(newborn).filter(|&light| light > 0),
             },
             is_calm: calm == 1,
             shot,

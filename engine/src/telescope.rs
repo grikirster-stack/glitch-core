@@ -3,6 +3,7 @@
 //! написано, решает клиент.
 
 use crate::{
+    art::pal::BEAM,
     canvas::{Canvas, Rect},
     catalog::Rgba,
     globe::{self, land_at, Sight, LAND},
@@ -28,13 +29,19 @@ const SINK: f64 = 0.05;
 /// На вдохе верхний бок поднимается на столько радиусов планеты, вдох и выдох — столько секунд.
 const BREATH: f64 = 0.035;
 const BREATH_TIME: f64 = 5.0;
-/// Пустое место в небе и звёзды вокруг него.
+/// Пустое место в небе и круг из семи звёзд вокруг него. Места идут по гамме мяу-пианино
+/// (`Herbarium.ORDER`): каким светом горит голос того, кто там стоит.
 const GAP: Vec2 = Vec2 {
     x: -0.876,
     y: 0.123,
 };
 const GAP_RADIUS: f64 = 0.075;
-const GAP_STARS: i32 = 7;
+const VOICES: [usize; 7] = [1, 2, 4, 3, 6, 5, 7];
+/// Новый мир в пустом месте: радиус в радиусах линзы и знак вопроса из точек.
+const NEWBORN: f64 = 0.035;
+const ASK: [(f64, f64); 5] = [(0.0, 0.0), (1.0, 0.0), (2.0, 1.0), (1.0, 2.0), (1.0, 4.0)];
+/// Ободок звёздочки (`StarEchoArt.INK`).
+const INK: Rgba = Rgba::opaque(0x1E2440);
 /// Огонёк в серединке стучит: когда вспыхивает, на сколько секунд, и через сколько всё сначала.
 const KNOCKS: [(f64, f64); 3] = [(0.0, 0.18), (0.3, 0.18), (0.6, 0.5)];
 const KNOCK_EVERY: f64 = 3.0;
@@ -116,6 +123,15 @@ pub struct News {
     pub is_cat: bool,
 }
 
+/// Кто из Первой семёрки отозвался на сигнал ядра (scripts/world/roll_call.gd).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Choir {
+    /// Бит на каждого, по местам в кругу. Первое — наверху, дальше по часовой стрелке.
+    pub voices: u8,
+    /// Отозвались все, и котёнок запел сам: каким светом горит его голос.
+    pub newborn: Option<u8>,
+}
+
 /// Что видно в линзе. Списки — по порядку [`Biome::ALL`].
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -131,6 +147,7 @@ pub struct View {
     pub known: [bool; 8],
     pub open: [bool; 8],
     pub news: News,
+    pub choir: Choir,
     /// Меньше мерцания: огонёк горит ровно.
     pub is_calm: bool,
     pub shot: Option<Shot>,
@@ -152,11 +169,7 @@ impl Default for Telescope {
         });
         let mut stars: Vec<_> = scattered.collect();
         stars.retain(|(at, _)| at.distance_to(GAP) > GAP_RADIUS * 1.5);
-        let ring = (0..GAP_STARS).map(|i| {
-            let turn = TAU * f64::from(i) / f64::from(GAP_STARS);
-            let at = GAP + Vec2::from_angle(turn) * GAP_RADIUS;
-            (at, f64::from(0.95_f32))
-        });
+        let ring = (0..VOICES.len()).map(|i| (GAP + seat(i) * GAP_RADIUS, f64::from(0.95_f32)));
         stars.extend(ring);
         Self { stars, globe: None }
     }
@@ -201,6 +214,11 @@ impl Globe {
 
 fn number(land: Biome) -> usize {
     land as usize
+}
+
+/// Где в кругу стоит это место.
+fn seat(i: usize) -> Vec2 {
+    Vec2::from_angle(TAU * i as f64 / VOICES.len() as f64 - PI * 0.5)
 }
 
 /// Прямоугольник из чисел GDScript.
@@ -291,6 +309,7 @@ impl Telescope {
                 let star = Rect::new(at.x, at.y, side, side);
                 canvas.rect(star, Rgba::rgb(1.0, 0.97, 0.85).alpha(alpha));
             }
+            choir(canvas, center, radius * 0.97, view);
             return;
         }
         for i in 0..3 {
@@ -339,6 +358,58 @@ impl Telescope {
             let at = center.offset(0.0, -breath * 0.5).rounded();
             ember(canvas, at, dot, view);
         }
+    }
+}
+
+/// Кто отозвался на сигнал, горит в кругу цветом своего голоса. Собрались все — посередине светится
+/// новый мир.
+fn choir(canvas: &mut Canvas, center: Vec2, radius: f64, view: &View) {
+    for (i, light) in VOICES.into_iter().enumerate() {
+        if view.choir.voices >> i & 1 == 0 {
+            continue;
+        }
+        let at = center + (GAP + seat(i) * GAP_RADIUS) * radius;
+        let beat = if view.is_calm {
+            0.5
+        } else {
+            0.5 + 0.5 * sin(view.time * 1.8 + i as f64 * 1.3)
+        };
+        canvas.disk(at.rounded(), 5.0 + beat, BEAM[light].alpha(0.2));
+        spark(canvas, at.rounded(), BEAM[light], 2.6 + beat);
+    }
+    let Some(light) = view.choir.newborn else {
+        return;
+    };
+    let (middle, tone) = ((center + GAP * radius).rounded(), BEAM[usize::from(light)]);
+    let ball = f64::from(round(radius * NEWBORN)).max(5.0);
+    canvas.disk(middle, ball + 3.0, tone.alpha(0.22));
+    canvas.disk(middle, ball, tone.darkened(0.25));
+    let dot = f64::from(floor(ball / 4.0));
+    let corner = [1.5, 2.5].map(|side| f64::from(floor(side * dot)));
+    let corner = middle.offset(-corner[0], -corner[1]);
+    for (x, y) in ASK {
+        let at = corner.offset(x * dot, y * dot);
+        canvas.rect(Rect::new(at.x, at.y, dot as f32, dot as f32), Rgba::WHITE);
+    }
+}
+
+/// Звёздочка с четырьмя лучами такой длины (`RollCallFx.star`).
+fn spark(canvas: &mut Canvas, at: Vec2, tone: Rgba, arm: f64) {
+    let long = f64::from(round(arm)).max(1.0);
+    let core = f64::from(round(arm * 0.4)).max(0.0);
+    let edge = INK.alpha(0.55);
+    let parts = [
+        (long + 1.0, 1.0, edge),
+        (1.0, long + 1.0, edge),
+        (long, 0.0, tone),
+        (0.0, long, tone),
+        (core, core, tone.lightened(0.35)),
+        (0.0, 0.0, Rgba::WHITE),
+    ];
+    for (x, y, color) in parts {
+        let corner = at.offset(-x, -y);
+        let (wide, tall) = ((x * 2.0 + 1.0) as f32, (y * 2.0 + 1.0) as f32);
+        canvas.rect(Rect::new(corner.x, corner.y, wide, tall), color);
     }
 }
 

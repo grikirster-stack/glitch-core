@@ -27,7 +27,7 @@ pub(super) use board::Board;
 pub(crate) use pause::Wish;
 pub(super) use pause::{Pause, Surprise};
 pub(super) use sample::Sample;
-pub(super) use telescope::Lookout;
+pub(super) use telescope::{Heard, Lookout};
 
 /// Сколько секунд держится ответ окна и вспышка строки.
 const TOLD: f64 = 4.5;

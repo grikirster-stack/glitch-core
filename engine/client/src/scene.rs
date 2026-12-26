@@ -39,7 +39,7 @@ use crate::{
     text, Action, TAP,
 };
 pub(crate) use bag::Wish;
-use bag::{Board, Lookout, Pause, Sample, Surprise, Window};
+use bag::{Board, Heard, Lookout, Pause, Sample, Surprise, Window};
 use cabin::Indoors;
 use climb::Climb;
 use crew::Zones;
@@ -66,7 +66,6 @@ use mur_glitch_core::{
     sound::{Cue, Sound},
     space::Space as Stars,
     sparks::Sparks,
-    telescope::News,
     terrain::{self, Biome},
     view::View,
     world::{
@@ -185,8 +184,8 @@ pub(crate) struct Scene {
     respite: Option<Respite>,
     /// Уже говорили, что ночь не проспать.
     told_night: bool,
-    /// О каких письмах Первой семёрки телескоп уже рассказал.
-    letters: News,
+    /// О чём телескоп уже рассказал.
+    heard: Heard,
     /// Котик уже ездил в гондоле и знает, как из неё выйти.
     has_ridden: bool,
     /// И уже черпал воду ведром.
@@ -303,7 +302,7 @@ impl Scene {
             comfort,
             respite: None,
             told_night: false,
-            letters: News::default(),
+            heard: Heard::default(),
             has_ridden: false,
             has_scooped: false,
             asked: 0,

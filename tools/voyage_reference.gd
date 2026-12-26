@@ -26,6 +26,7 @@ var _panel: GDScript
 var _words: GDScript
 var _shop: GDScript
 var _scope: Control
+var _call: GDScript
 var _notes: Array[String] = []
 ## Сундуки двора: и склад, и поодаль.
 var _yard: Array[Vector2i] = []
@@ -42,6 +43,7 @@ func _run() -> void:
 	_shop = load("res://scripts/world/cargo_buy.gd")
 	_scope = load("res://scripts/ui/telescope_view.gd").new()
 	_scope.cabin = true
+	_call = load("res://scripts/world/roll_call.gd")
 	_game.connect("notification", _hear)
 	var cases: Array = []
 	for i in _biomes.ORDER.size() * 2:
@@ -92,7 +94,7 @@ func _settle_yard(seed_value: int, biome: String) -> PackedByteArray:
 	var been: Array = _biomes.ORDER.slice(0, _rng.randi_range(0, 8)).filter(func(_b: String) -> bool: return _rng.randf() < 0.7)
 	been.shuffle()
 	_voyage.visited = PackedStringArray(been if been.has(biome) else [biome] + been)
-	root.get_node("Tech").read_chapters = range(30).filter(func(_page: int) -> bool: return _rng.randf() < 0.8)
+	_call_seven()
 	var camp: Vector2i = _world.beacon_cell
 	var x: int = camp.x + _rng.randi_range(-24, 24)
 	var board := Vector2i(x, _world.surface[x] - 1)
@@ -149,6 +151,17 @@ func _parcel() -> ItemStack:
 	var full: int = root.get_node("DB").item_max_stack(id)
 	var dna: int = 0x3421 if id == IDs.I.SEED_SPRUCE and _rng.randf() < 0.5 else 0
 	return ItemStack.new(id, full if _rng.randf() < 0.3 else _rng.randi_range(1, mini(full, 30)), dna)
+
+
+## Письма Первой семёрки, ушёл ли сигнал ядра и сколько имён знает котёнок: по ним на небе загораются огоньки
+## и новый мир.
+func _call_seven() -> void:
+	var luck: float = [0.8, 1.0][_rng.randi_range(0, 1)]
+	root.get_node("Tech").read_chapters = range(30).filter(func(_page: int) -> bool: return _rng.randf() < luck)
+	_game.signal_sends = _rng.randi_range(0, 2)
+	var names: Array = range(1, _rng.randi_range(5, 7) + 1).map(func(i: int) -> Dictionary:
+		return {"shape": i, "color": i + 1, "notes": [i + 1, 1, i + 1] if i == 2 else [i + 1, 1]})
+	_game.star_song.load_state({"fallen": true, "awake": true, "color": 1, "beats": 2, "worked": 0x1FE, "words": names}, false)
 
 
 ## Сколько заданий выполнила деревня: чаще всего — около порога, за которым открывается новый край.
@@ -313,7 +326,7 @@ func _window() -> Array:
 
 ## Что написано под линзой телескопа, если из кабины навести её на любой край: как он называется, можно
 ## ли его разглядеть, рассказ о нём, груз, зовёт ли кнопка «Летим туда!» и слова бортового компьютера.
-## И о чём рассказали письма Первой семёрки.
+## И о чём рассказали письма Первой семёрки, кто из неё отозвался и светится ли новый мир.
 func _lens() -> Array:
 	var number: int = _rng.randi_range(0, 7)
 	var land: String = _biomes.ORDER[number]
@@ -321,7 +334,8 @@ func _lens() -> Array:
 	var known: bool = _scope.known(number)
 	return [number, _biomes.name_of(land) if known else "Далёкий край", known, _scope.status_line(land),
 			_scope.cargo_line(land), _scope._fly_shown(), _scope.plate_line(),
-			["mountains", "hell", "bones"].map(func(name: String) -> bool: return _scope.told(name))]
+			["mountains", "hell", "bones"].map(func(name: String) -> bool: return _scope.told(name)),
+			_call.lit(), _game.star_song.color if _call.gathered() else 0]
 
 
 ## Все ячейки рюкзака и сундуков двора подряд.

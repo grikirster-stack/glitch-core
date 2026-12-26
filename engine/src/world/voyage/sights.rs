@@ -3,7 +3,7 @@
 
 use super::{cargo, next, place, words::land, GameWorld, Hitch, TASKS};
 use crate::{
-    telescope::{News, Shot, View},
+    telescope::{Choir, News, Shot, View},
     terrain::Biome,
 };
 use alloc::{format, string::String, vec::Vec};
@@ -12,6 +12,18 @@ use alloc::{format, string::String, vec::Vec};
 /// (scripts/core/seven_letters.gd). В Мурграде письма нет.
 const FIRST_PAGE: i64 = 9;
 const PARTS: i64 = 3;
+/// Чьё письмо у каждого места в кругу семёрки (`RollCall.VOICES`).
+const SEATS: [Biome; 7] = [
+    Biome::Hell,
+    Biome::Mushroom,
+    Biome::Bones,
+    Biome::City,
+    Biome::Mountains,
+    Biome::Forest,
+    Biome::Snow,
+];
+/// Сам котёнок поёт, когда знает имя рощи и столько имён сверх него (`StarEchoSong.EXTRA`).
+const NAMES: usize = 6;
 /// При таком свете звёзды уже видно.
 const DUSK: f64 = 0.35;
 
@@ -55,6 +67,25 @@ impl GameWorld {
         }
     }
 
+    /// Кто из Первой семёрки отозвался на сигнал ядра: те, чьи письма сложены.
+    pub fn choir(&self) -> Choir {
+        if self.rainbow.sends == 0 {
+            return Choir::default();
+        }
+        let answers = SEATS.into_iter().enumerate();
+        let voices = answers.map(|(seat, from)| u8::from(self.has_letter(from)) << seat);
+        let voices = voices.sum();
+        let song = self.rest.get("game").and_then(|game| game.get("star_echo"));
+        let song = song.filter(|song| song.list("words").len() >= NAMES);
+        let light = song.map_or(0, |song| song.int("color", 0));
+        let all = voices == (1 << SEATS.len()) - 1;
+        let newborn = u8::try_from(light).ok();
+        Choir {
+            voices,
+            newborn: newborn.filter(|light| all && (1..=7).contains(light)),
+        }
+    }
+
     /// Что покажет линза, если навести её на этот край. `time` — часы рисунка.
     pub fn view(&self, chosen: Biome, time: f64, shot: Option<Shot>) -> View {
         let clock = &self.clock;
@@ -68,6 +99,7 @@ impl GameWorld {
             known: Biome::ALL.map(|land| self.is_sighted(land)),
             open: Biome::ALL.map(|land| self.can_fly(land)),
             news: self.letter_news(),
+            choir: self.choir(),
             is_calm: false,
             shot,
         }

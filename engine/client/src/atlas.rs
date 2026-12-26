@@ -7,6 +7,7 @@ use crate::render::{blend, Canvas};
 use crate::{text, worlds, HEIGHT, WIDTH};
 use mur_glitch_core::{
     catalog::{Catalog, Rgba, Tile},
+    globe::emblem,
     terrain::{self, tile, Biome, Terrain},
     world::{GameWorld, Player},
 };
@@ -136,24 +137,24 @@ pub(crate) fn row_at(y: i32) -> Option<i32> {
     (0..terrain::HEIGHT as i32).contains(&row).then_some(row)
 }
 
-/// Название, цвет и значок края с карты котолёта (Biomes.COLORS и Biomes.MARKS).
-#[rustfmt::skip]
+/// Название, цвет и значок края с карты котолёта.
 fn look(biome: Biome) -> (&'static str, u32, &'static str) {
-    match biome {
-        Biome::Meadow    => ("МУРГРАД",       0x7ed957, "..###.. .#####. ####### .#####. ..###.. ...+... ..+++.."),
-        Biome::Snow      => ("СНЕГ",          0xe8f4ff, "...#... .#.#.#. ..###.. ####### ..###.. .#.#.#. ...#..."),
-        Biome::Mushroom  => ("ГРИБНОЙ ЛЕС",   0xc78cf0, "..###.. .#*###. #*##### ####### ..+++.. ..+++.. ..+++.."),
-        Biome::City      => ("ГОРОД КОТИКОВ", 0xf2b866, "...#... ..###.. .#####. ####### .#+#+#. .#####. .##+##."),
-        Biome::Mountains => ("ГОРЫ",          0x9aa4b4, "....... ..*.... .*#*... .###.*. #####*# ####### #######"),
-        Biome::Hell      => ("АДСКИЙ КРАЙ",   0xf0603a, "...#... ..##... ..###.# .#####. ##*#### #**###. .#####."),
-        Biome::Forest    => ("ЁЛОЧНЫЙ ЛЕС",   0x3e8a5a, "...#... ..###.. .#*###. ..###.. .#*###. ####### ...+..."),
-        Biome::Bones     => ("КОСТЯНОЙ КРАЙ", 0xe2b878, "##..... #*#.... .###... ..###.. ...###. ....#*# .....##"),
-    }
+    let (color, mark) = emblem(biome);
+    (name(biome), color, mark)
 }
 
 /// Название края.
 pub(crate) fn name(biome: Biome) -> &'static str {
-    look(biome).0
+    match biome {
+        Biome::Meadow => "МУРГРАД",
+        Biome::Snow => "СНЕГ",
+        Biome::Mushroom => "ГРИБНОЙ ЛЕС",
+        Biome::City => "ГОРОД КОТИКОВ",
+        Biome::Mountains => "ГОРЫ",
+        Biome::Hell => "АДСКИЙ КРАЙ",
+        Biome::Forest => "ЁЛОЧНЫЙ ЛЕС",
+        Biome::Bones => "КОСТЯНОЙ КРАЙ",
+    }
 }
 
 /// `count` — сколько у игрока своих миров, `refusal` — почему не открылся файл, который
