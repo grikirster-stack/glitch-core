@@ -24835,6 +24835,10 @@ msgid "%s · червь"
 msgstr "%s · gusano"
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду — ответь в журнале"
+msgstr "%s te reta a un duelo: responde en el diario"
+
+#: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
 msgstr "%s te reta a un duelo."
 
@@ -24959,8 +24963,28 @@ msgid "Вражда · %s · раунд начнётся на рассвете"
 msgstr "Duelo · %s · la ronda empieza al amanecer"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s: очки %d–%d, победы %d–%d"
+msgstr "Duelo · %s: puntos %d–%d, victorias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда вничью: победы %d–%d"
+msgstr "Duelo empatado: victorias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда выиграна! Победы %d–%d"
+msgstr "¡Ganaste el duelo! Victorias %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Gana dos veces en tres turnos. Cada turno se puntúa por separado. El trueque se cierra durante el duelo. El premio es una bandera."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда началась · %s. Сегодня первый раунд"
+msgstr "El duelo empezó · %s. Hoy es la primera ronda"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда проиграна: победы %d–%d"
+msgstr "Perdiste el duelo: victorias %d–%d"
 
 #: scripts/world/farm_board.gd
 msgid "Вчера: %s"
@@ -25716,6 +25740,10 @@ msgstr "Esto es práctica: tu rival es mucho más débil y no da bandera."
 #: scripts/world/farm_board.gd
 msgid "ЯРМАРКА"
 msgstr "FERIA"
+
+#: scripts/world/farm_board.gd
+msgid "Ярмарка: место %d из %d · за смену %d очк."
+msgstr "Feria: lugar %d de %d · %d puntos este turno"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"

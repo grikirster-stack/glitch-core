@@ -24835,6 +24835,10 @@ msgid "%s · червь"
 msgstr "%s · worm"
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду — ответь в журнале"
+msgstr "%s challenges you to a feud — reply in the journal"
+
+#: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
 msgstr "%s challenges you to a feud."
 
@@ -24959,8 +24963,28 @@ msgid "Вражда · %s · раунд начнётся на рассвете"
 msgstr "Feud · %s · round starts at dawn"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s: очки %d–%d, победы %d–%d"
+msgstr "Feud · %s: points %d–%d, wins %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда вничью: победы %d–%d"
+msgstr "The feud is a draw: wins %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда выиграна! Победы %d–%d"
+msgstr "You won the feud! Wins %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "First to two wins over three shifts. Each shift has its own score. Trading at the fair closes during the feud. The winner gets a flag."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда началась · %s. Сегодня первый раунд"
+msgstr "The feud has begun · %s. Round one is today"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда проиграна: победы %d–%d"
+msgstr "You lost the feud: wins %d–%d"
 
 #: scripts/world/farm_board.gd
 msgid "Вчера: %s"
@@ -25716,6 +25740,10 @@ msgstr "This is practice: your rival is much weaker, so there is no flag for it.
 #: scripts/world/farm_board.gd
 msgid "ЯРМАРКА"
 msgstr "FAIR"
+
+#: scripts/world/farm_board.gd
+msgid "Ярмарка: место %d из %d · за смену %d очк."
+msgstr "Fair: rank %d of %d · %d points this shift"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
