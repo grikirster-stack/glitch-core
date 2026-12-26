@@ -122,14 +122,15 @@ static func draw_paw(c: Node2D, tint: Color, t: float, pulse: float, awake: bool
 
 ## Даже без звука видно, что из звёзд над клавишами выглянул тот же певец.
 static func draw_keys(c: Node2D, keys: int, beats: int, tint: Color, pulse: float) -> void:
+	# Пространство сразу над крышкой нужно подсказке E.
 	for i in beats:
-		var dot := Vector2((i - (beats - 1) * 0.5) * 10.0, -16)
+		var dot := Vector2((i - (beats - 1) * 0.5) * 12.0, -30)
 		if i < keys:
 			draw_star(c, dot, 0.32)
 		else:
 			_spark(c, dot, 2.0, INK)
 	if pulse > 0.0:
-		_singer(c, Vector2(0, -32), tint, Game.game_time, pulse)
+		_singer(c, Vector2(0, -46), tint, Game.game_time, pulse)
 
 
 static func _singer(c: Node2D, origin: Vector2, tint: Color, t: float, pulse: float) -> void:

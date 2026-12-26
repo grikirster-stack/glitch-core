@@ -105,7 +105,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 func logic_hint() -> String:
 	var song := Game.star_song
 	if song.color != 0 and is_instance_valid(Game.star_echo) and Game.star_echo.enabled():
-		return tr("%s · ПКМ — нота · [E] — сыграть · «%s» — %s × %d") % [
+		return tr("%s · ПКМ — нота · [E] «%s» — %s × %d") % [
 				tr(NOTES[dir % NOTES.size()]), StarEchoSong.name_for(song.color, song.beats),
 				tr(NOTES[Herbarium.ORDER.find(song.color)]), song.beats]
 	return tr("Нота %s · ПКМ — другая нота · [E] — сыграть") % tr(NOTES[dir % NOTES.size()])

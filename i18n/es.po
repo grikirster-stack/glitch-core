@@ -13453,8 +13453,8 @@ msgid "уже лежит в сундуке рядом"
 msgstr "ya está en el cofre de al lado"
 
 #: scripts/machines/meow_piano.gd
-msgid "%s · ПКМ — нота · [E] — сыграть · «%s» — %s × %d"
-msgstr "%s · clic derecho — nota · [E] — tocar · «%s» — %s × %d"
+msgid "%s · ПКМ — нота · [E] «%s» — %s × %d"
+msgstr "%s · clic derecho — nota · [E] «%s» — %s × %d"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd

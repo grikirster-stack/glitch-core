@@ -35,12 +35,13 @@ func _start() -> void:
 	# выбор имени и рисунок на небе — игровые, без собственной постановки.
 	game.light_blooms = 2
 	game.star_song.load_state({"fallen": true}, true)
-	hero.inv.add(IDs.I.PETAL_B, 3)
-	hero.inv.add(IDs.I.PETAL_R, 3)
-	for slot in hero.inv.slots.size():
-		if hero.inv.slots[slot].id == IDs.I.PETAL_B:
-			hero.inv.selected = slot
-			break
+	if not _piano:
+		hero.inv.add(IDs.I.PETAL_B, 3)
+		hero.inv.add(IDs.I.PETAL_R, 3)
+		for slot in hero.inv.slots.size():
+			if hero.inv.slots[slot].id == IDs.I.PETAL_B:
+				hero.inv.selected = slot
+				break
 	root.get_node("UI").hud.notes.clear()
 	for i in 120:
 		await process_frame
@@ -55,8 +56,8 @@ func _start() -> void:
 	var piano
 	if _piano:
 		game.star_song.load_state({"color": 4, "beats": 3}, true)
-		spot = echo.bank - Vector2i(11 * side, 0)
-		var key := spot + Vector2i(3 * side, 0)
+		spot = echo.bank - Vector2i(10 * side, 0)
+		var key := spot + Vector2i(2 * side, 0)
 		# Выровнять короткую площадку для показа на любом рельефе.
 		for x in range(mini(spot.x, key.x) - 1, maxi(spot.x, key.x) + 2):
 			for y in range(spot.y - 3, spot.y + 1):
@@ -83,7 +84,12 @@ func _start() -> void:
 		await process_frame
 	if _piano:
 		for note in 3:
-			piano.interact(hero)
+			var target: Dictionary = hero.interact_target()
+			if target.get("node") != piano:
+				push_error("Клавиши недоступны по E")
+				quit(1)
+				return
+			target["node"].interact(hero)
 			for i in 24:
 				await process_frame
 	else:
