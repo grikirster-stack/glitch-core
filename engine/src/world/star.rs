@@ -77,13 +77,14 @@ impl Star {
     }
 
     /// Звёздочка в числах: по ним её сверяют с игрой.
-    pub fn numbers(&self) -> [f64; 8] {
+    pub fn numbers(&self) -> [f64; 9] {
         [
             self.position.x(),
             self.position.y(),
             self.velocity.x(),
             self.velocity.y(),
             self.life,
+            self.spin,
             u8::from(self.golden).into(),
             u8::from(self.thrower == Thrower::Hero).into(),
             self.bounces.into(),

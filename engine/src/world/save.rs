@@ -4,7 +4,7 @@
 //! не перенесена, проходит через файл нетронутым, а сверка сравнивает дерево с настоящей игрой.
 //! Снаружи своя метка, версии формата и генератора и контрольная сумма.
 
-use super::{refit, GameWorld, Loot, CITY_LAYOUT};
+use super::{refit, GameWorld, Grave, Loot, CITY_LAYOUT};
 use crate::{
     drops::Drop,
     godot::{zstd, Dictionary, Variant},
@@ -129,6 +129,7 @@ impl GameWorld {
             "vents_sealed",
             Variant::Dictionary(Dictionary(grates.collect())),
         );
+        file.set("graves", list(self.graves.iter().map(Grave::save)));
         self.ores.save(&mut file);
         file
     }

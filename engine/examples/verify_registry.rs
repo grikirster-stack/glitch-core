@@ -119,7 +119,7 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
                 (true, _) => Some(Tap::Use),
                 (false, far) => far.then_some(Tap::Far),
             };
-            let actual = world.tap(place, flag("placing"));
+            let actual = world.tap(center((place.x, place.y)), flag("placing"));
             let silent = !flag("placing") && actual == Some(Tap::Far);
             assert_eq!(actual.filter(|_| !silent), expected, "{action:?}");
         }
@@ -210,7 +210,7 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             Some(Reply::Plucked(_, None)) => vec!["Plucked".into()],
             Some(Reply::Plucked(_, Some(_))) => vec!["Plucked".into(), "Herbarium".into()],
             Some(Reply::Tied(tied)) => vec![if tied { "Tied" } else { "Untied" }.into()],
-            Some(Reply::Foreign(_) | Reply::Picked(_)) => panic!("чужое дело: {action:?}"),
+            Some(reply) => panic!("чужое дело: {reply:?}, {action:?}"),
         });
         let held = Variant::Float(world.key.progress());
         assert_eq!(&held, progress, "E держат, шаг {number}, {action:?}");

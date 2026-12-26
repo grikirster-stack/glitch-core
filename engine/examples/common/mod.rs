@@ -5,6 +5,7 @@
 use mur_glitch_core::{
     canvas::{Canvas, Draw, Rect},
     catalog::Rgba,
+    godot::Variant,
     math::Vec2,
     pixels::Image,
 };
@@ -68,10 +69,18 @@ impl Recording {
 
     /// `put_utf8_string`: длина и байты.
     pub fn text(&mut self) -> String {
+        String::from_utf8(self.block().to_vec()).unwrap()
+    }
+
+    /// `put_var`: длина и байты.
+    pub fn variant(&mut self) -> Variant {
+        Variant::decode(self.block()).unwrap()
+    }
+
+    fn block(&mut self) -> &[u8] {
         let length = u32::from_le_bytes(self.bytes()) as usize;
-        let text = self.data[self.at..][..length].to_vec();
         self.at += length;
-        String::from_utf8(text).unwrap()
+        &self.data[self.at - length..self.at]
     }
 
     pub fn color(&mut self) -> Rgba {

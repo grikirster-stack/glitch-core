@@ -46,6 +46,7 @@ use std::rc::Rc;
 use light::{Light, Material};
 use ninja::Swing;
 pub(crate) use paint::Gallery;
+use paint::Stones;
 use rest::Respite;
 use street::Sights;
 
@@ -95,6 +96,8 @@ pub(crate) struct Scene {
     pointer: (i32, i32),
     /// Нажали плашку «Забрать».
     take: bool,
+    /// Куда палец просит поставить могилку, которую котик несёт.
+    laying: Option<Vec2>,
     /// Нажали импульс.
     pulse: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
@@ -139,6 +142,8 @@ pub(crate) struct Scene {
     /// Кресты на обрывах лучей, они видны и сквозь туман.
     crosses: Canvas,
     sparks: Sparks,
+    /// Запечённые камни могилок.
+    stones: Stones,
     /// Салют и его рисунок: он светит сам, но туман его закрывает.
     fireworks: Fireworks,
     flashes: Canvas,
@@ -175,6 +180,7 @@ impl Scene {
             tool: Tool::Dig,
             pointer: (0, 0),
             take: false,
+            laying: None,
             pulse: false,
             tapped: (Vec2::default(), 0),
             swing: Swing::default(),
@@ -199,6 +205,7 @@ impl Scene {
             climb: Climb::default(),
             crosses: Canvas::default(),
             sparks: Sparks::new(0),
+            stones: Stones::default(),
             fireworks: Fireworks::new(0),
             flashes: Canvas::default(),
             fog: Fog::default(),
@@ -324,8 +331,7 @@ impl Scene {
     /// Нажали на дверь, сундук или рычаг. `false` — место достанется лапам.
     fn tap(&mut self, at: (i32, i32), placing: bool) -> bool {
         let at = self.under(at);
-        let (x, y) = cell_of(at);
-        match self.world.tap(Cell { x, y }, placing) {
+        match self.world.tap(at, placing) {
             Some(Tap::Use) => self.tapped = (at, TAP),
             Some(Tap::Far) => self.say("Подойди ближе"),
             None => return false,
@@ -374,7 +380,14 @@ impl Scene {
         }
         let Some(slot) = self.slot_at(at) else {
             let star = || self.star_near(self.under(at)).is_some();
-            if PHONE && (star() || self.tool == Tool::Dig && self.prey(at).is_some()) {
+            if PHONE && star() {
+                return false;
+            }
+            if PHONE && self.world.carried_grave().is_some() {
+                self.laying = Some(self.under(at));
+                return true;
+            }
+            if PHONE && self.tool == Tool::Dig && self.prey(at).is_some() {
                 return false;
             }
             return (second || PHONE) && self.tap(at, second || self.tool == Tool::Build);
@@ -421,6 +434,8 @@ impl Scene {
                     | Reply::Tied(_)
                     | Reply::Repaired(_)
                     | Reply::Picked(Picked::Fruit(_) | Picked::Treat(_))
+                    | Reply::Flowered(_)
+                    | Reply::Settled(_)
             )
         };
         let won = |omen: &Omen| {
@@ -521,11 +536,18 @@ impl Scene {
         if PHONE {
             self.swing(press, &mut hands);
         }
-        let take = held(Action::Take) || std::mem::take(&mut self.take);
+        let mut take = held(Action::Take) || std::mem::take(&mut self.take);
         let tapped = self.tapped.1 > 0;
         if tapped {
             self.tapped.1 -= 1;
             hands.at = self.tapped.0;
+        }
+        if let Some(at) = self.laying.take() {
+            hands = Hands {
+                at,
+                ..Hands::default()
+            };
+            take = true;
         }
         Input {
             keys,
@@ -592,6 +614,10 @@ impl Scene {
         self.climb.watch(&self.world.hero);
         if let Some(words) = self.news() {
             self.say(&words);
+        }
+        if let Some(Reply::Epitaph(i)) = self.world.reply {
+            let epitaph = self.world.graves[i].epitaph();
+            self.announce(epitaph[2..].join(" "));
         }
         self.live_through();
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));

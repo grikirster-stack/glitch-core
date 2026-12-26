@@ -3,6 +3,7 @@
 use super::{hud::HUNTED, *};
 use crate::{worlds, App, BUTTONS, HEIGHT, WIDTH};
 use mur_glitch_core::{
+    canvas::Draw,
     catalog::{Item, Machine, Tile},
     godot::ConfigFile,
     hero::Nap,
@@ -178,12 +179,7 @@ fn a_dead_cat_hears_kind_words_and_wakes_up_at_home() {
     scene.world.hero.position = scene.world.loot[0].drop.position.offset(120., 0.);
     scene.camera = scene.aim();
     scene.settle();
-    let round = |draw: &mur_glitch_core::canvas::Draw| {
-        matches!(
-            draw,
-            mur_glitch_core::canvas::Draw::Circle { radius: 7., .. }
-        )
-    };
+    let round = |draw: &Draw| matches!(draw, Draw::Circle { radius: 7., .. });
     assert!(scene.sketch.list.iter().any(round));
 }
 
@@ -201,6 +197,42 @@ fn a_world_closed_while_the_cat_is_dead_opens_with_a_live_one() {
     let world = worlds::open(&app.file, player).unwrap();
     assert_eq!((world.hero.hp, world.loot.len()), (world.traits.max_hp, 1));
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
+    let mut scene = terrace();
+    live(&mut scene, 0.1);
+    scene.world.bury();
+    live(&mut scene, 0.1);
+    let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+    assert_eq!(
+        plate(&scene).as_deref(),
+        Some("Могилка Игрок. E - прочитать, X - перенести")
+    );
+    // Надпись длинная: сначала кто и почему, следом — где и сколько жизней осталось.
+    let words = scene.world.graves[0].epitaph();
+    scene.step(|action| action == Action::Use, Press::default());
+    assert_eq!(scene.notice.0, words[..2].join(". "));
+    live(&mut scene, 5.);
+    assert_eq!(scene.notice.0, words[2..].join(" "));
+
+    let stone = |scene: &mut Scene| {
+        scene.settle();
+        let mut draws = scene.sketch.list.iter();
+        draws.find_map(|draw| match draw {
+            Draw::Picture { image, to, .. } if (image.width, image.height) == (36, 38) => Some(*to),
+            _ => None,
+        })
+    };
+    let standing = stone(&mut scene).unwrap();
+    scene.step(|action| action == Action::Take, Press::default());
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene).as_deref(), Some(words::CARRIED));
+    let carried = stone(&mut scene).unwrap();
+    assert!(carried.h == standing.h / 2. && carried.y < standing.y + 10.);
+    scene.world.graves[0].at.x += 900.;
+    assert_eq!(stone(&mut scene), None, "за кадром её не рисуют");
 }
 
 #[test]

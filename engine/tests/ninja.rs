@@ -182,6 +182,14 @@ fn a_missed_star_hurts_and_a_far_one_goes_out() {
     });
     assert_eq!((world.hero.hp, world.hero.hurt), (93., Some(Hurt::Ninja)));
     assert!(world.stars.is_empty());
+    // Последний удар попадает на могилку: от чего котик прилёг.
+    world.hero.hp = 5.;
+    until(&mut world, idle, |omen| matches!(omen, Omen::Pricked { .. }));
+    assert!(world.hero.is_dead());
+    let grave = world.graves.last().unwrap();
+    assert_eq!(grave.cause, "ninja");
+    assert!(grave.epitaph()[1].to_lowercase().contains("ниндзя"));
+    let mut world = duel(8);
     // Котик ушёл с дороги: ни ранить, ни воткнуться звёздочке не во что.
     until(&mut world, idle, |omen| matches!(omen, Omen::Threw { .. }));
     world.ninjas.clear();

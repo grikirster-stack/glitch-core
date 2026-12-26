@@ -18,9 +18,13 @@ pub fn int(n: i64) -> u32 {
 }
 
 /// hash([…]) для массива целых чисел.
-pub fn ints(list: &[i64]) -> u32 {
-    let start = mix(SEED, ARRAY);
-    finish(list.iter().fold(start, |h, &n| mix(h, int(n))))
+pub fn ints(numbers: &[i64]) -> u32 {
+    list(numbers.iter().map(|&n| int(n)))
+}
+
+/// hash([…]), когда в массиве не только числа: хэши его значений по порядку.
+pub fn list(parts: impl IntoIterator<Item = u32>) -> u32 {
+    finish(parts.into_iter().fold(mix(SEED, ARRAY), mix))
 }
 
 /// hash(Vector2i(x, y)).
