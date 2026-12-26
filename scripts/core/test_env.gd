@@ -75,14 +75,14 @@ static func is_stale(file_name: String, modified: int, now: int, me: int) -> boo
 
 
 static func _detect() -> bool:
-	if is_tool(Engine.get_main_loop()):
+	if tool_loop(Engine.get_main_loop()):
 		return true
 	return is_test_run(OS.get_cmdline_user_args(), DisplayServer.get_name() == "headless",
 			OS.has_feature("editor"))
 
 
 ## Главный цикл ml — инструмента (--script res://tools/…). У самой игры он тоже со скриптом: StartTree.
-static func is_tool(ml: MainLoop) -> bool:
+static func tool_loop(ml: MainLoop) -> bool:
 	return ml != null and ml.get_script() != null and ml.get_script() != StartTree
 
 

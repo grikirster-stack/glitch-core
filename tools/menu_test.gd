@@ -610,7 +610,7 @@ class Runner extends Node:
 		# Под --script здесь цикл инструмента, в общем прогоне (--test) — сама игра: проверяются оба.
 		var loop_script: String = (get_tree().get_script() as Script).resource_path
 		_ok("главный цикл инструмента — прогон, а самой игры (StartTree) — нет: выпущенная игра пишет файлы игрока",
-				TestEnv.is_tool(get_tree()) == loop_script.begins_with("res://tools/"), loop_script)
+				TestEnv.tool_loop(get_tree()) == loop_script.begins_with("res://tools/"), loop_script)
 		var me: int = OS.get_process_id()
 		var now: int = int(Time.get_unix_time_from_system())
 		var name_other: String = "profile%s%d.cfg" % [TestEnv.MARK, 999999999]
