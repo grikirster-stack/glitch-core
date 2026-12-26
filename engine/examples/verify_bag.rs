@@ -28,6 +28,7 @@ fn main() {
     let worlds = dump.list("worlds");
     let mut done: BTreeMap<String, u32> = BTreeMap::new();
     let (mut failures, mut steps) = (0, 0);
+    let mut peeks = Peeks::default();
     let mut heard = sounds::Heard::default();
     for (number, case) in worlds.iter().enumerate() {
         let file = case.get("file").and_then(Variant::as_bytes).unwrap();
@@ -57,7 +58,9 @@ fn main() {
                 failures += 1;
                 eprintln!("Мир {number}, нажатие {count}, {noise}: {}", brief(act));
             }
-            let parts = look(&mut world, &book, step, act, notice);
+            let mut parts = look(&mut world, &book, step, act, notice);
+            let rows = step.list("peeks").iter().map(|row| peeks.row(&world, row));
+            parts.push(("peeks", Variant::Array(rows.collect())));
             for (part, rust) in parts {
                 let godot = step.get(part).expect(part);
                 if *godot != rust {
@@ -79,8 +82,61 @@ fn main() {
         }
     }
     assert_eq!(failures, 0, "Количество расхождений");
+    let Peeks {
+        hidden,
+        empty,
+        filled,
+        more,
+    } = peeks;
+    assert!(
+        hidden > 0 && empty > 0 && filled > 0 && more > 0,
+        "Не все виды плашек проверены"
+    );
+    let total = hidden + empty + filled;
+    println!(
+        "Сверок сундуков и ящиков {total}, скрыто {hidden}, пустых {empty}, с вещами {filled}, с продолжением {more}"
+    );
     println!("Godot и Rust переложили вещи одинаково, нажатий {steps}. {done:?}");
     println!("Звуков {}: {:?}", heard.total(), heard.counts());
+}
+
+#[derive(Default)]
+struct Peeks {
+    hidden: usize,
+    empty: usize,
+    filled: usize,
+    more: usize,
+}
+
+impl Peeks {
+    /// Из эталона берём лишь адрес. Как в Chest.peek_for, пустой сундук даёт пару
+    /// [NONE, 0], лишние виды — [NONE, число], скрытый сундук не даёт ни одной пары.
+    fn row(&mut self, world: &GameWorld, expected: &Variant) -> Variant {
+        let Variant::PackedInt64Array(data) = expected else {
+            panic!("Ожидалась плашка сундука")
+        };
+        let index = data[0] as i32;
+        let cell = Cell {
+            x: index % WIDTH as i32,
+            y: index / WIDTH as i32,
+        };
+        let mut row = vec![data[0]];
+        if let Some(peek) = world.chest_peek(cell) {
+            let items = peek.items();
+            self.empty += usize::from(items.is_empty());
+            self.filled += usize::from(!items.is_empty());
+            self.more += usize::from(peek.more > 0);
+            for &(item, count) in items {
+                row.extend([i64::from(item.0), count as i64]);
+            }
+            if items.is_empty() || peek.more > 0 {
+                row.extend([i64::from(Item::NONE.0), peek.more as i64]);
+            }
+        } else {
+            self.hidden += 1;
+        }
+        Variant::PackedInt64Array(row)
+    }
 }
 
 fn brief(value: &Variant) -> String {

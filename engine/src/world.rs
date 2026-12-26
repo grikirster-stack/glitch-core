@@ -41,7 +41,7 @@ mod voyage;
 pub mod work;
 
 pub use aim::{Aim, Goal};
-pub use bag::{Notice, Side, Slot};
+pub use bag::{ChestPeek, Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
 pub use clock::{Clock, Pace, STEP};

@@ -13,6 +13,7 @@ mod light;
 mod minimap;
 mod ninja;
 mod paint;
+mod peek;
 mod probe;
 mod rainbow;
 mod rest;

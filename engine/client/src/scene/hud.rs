@@ -463,7 +463,12 @@ impl Scene {
         };
         if deed != Deed::Talk {
             let y = cell.y - i32::from(deed == Deed::Pick);
-            self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
+            let at = self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
+            if deed == Deed::Open && !self.has_window() {
+                if let Some(peek) = self.world.chest_peek(cell) {
+                    self.draw_peek(canvas, &peek, at, place.1);
+                }
+            }
         }
         self.draw_key(canvas, place, "E");
     }
