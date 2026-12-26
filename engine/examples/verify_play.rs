@@ -2,7 +2,10 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{compare, compare_save, hero, player, relive, settle, sower, things, trace, tree};
+use look::{
+    beckon, compare, compare_save, floats, hero, meet, numbers, player, relive, settle, sower,
+    sweep_wrecks, things, trace, tree,
+};
 use mur_glitch_core::{
     brew::Book,
     godot::Variant,
@@ -12,38 +15,52 @@ use mur_glitch_core::{
     paws::{Event, Hands},
     world::{GameWorld, Input, Picked, Reply, Tended},
 };
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 const FRAMES: usize = 60;
 /// Чисел на кадр в записи ввода и в записи ответов.
-const ASKED: usize = 5;
-const TOLD: usize = 12;
+const ASKED: usize = 6;
+const TOLD: usize = 14;
 /// Счёт событий: сначала события лап по номерам из `kind`, последними — забранные постройки,
 /// срубленные, посаженные и собранные растения.
 const TAKEN: usize = 7;
 
 fn main() {
-    let default = concat!(env!("CARGO_MANIFEST_DIR"), "/target/play.bin");
-    let path = std::env::args().nth(1).unwrap_or(default.into());
-    let file =
-        std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/play_reference.gd");
+    check("play");
+}
+
+/// Повторить выгрузку `<system>_reference.gd`.
+pub fn check(system: &str) {
+    let default = format!("{}/target/{system}.bin", env!("CARGO_MANIFEST_DIR"));
+    let path = std::env::args().nth(1).unwrap_or(default);
+    let file = std::fs::read(&path)
+        .unwrap_or_else(|_| panic!("Выгрузки нет, сначала запустите tools/{system}_reference.gd"));
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let rooms = dump.list("rooms");
     let (mut failures, mut frames) = (0, 0);
     let (mut spent, mut slowest) = (Duration::ZERO, Duration::ZERO);
     let mut events = [0; TAKEN + 4];
     let mut replies = 0;
+    let mut plights = BTreeMap::new();
     for (number, room) in rooms.iter().enumerate() {
         let file = room.get("file").and_then(Variant::as_bytes).unwrap();
         let save = LegacySave::read(file).expect("файл читается");
         let mut world = GameWorld::open(save, player(room)).expect("мир открывается");
         world.sower = sower(room);
         world.book = Book(room.int("book", 0) as u8);
+        world.tires = dump.flag("tires", false);
+        world.roll_shadows(1);
         let title = format!("Комната {number}, {}", world.land.biome.id());
         let before = failures;
         for (second, expected) in room.list("seconds").iter().enumerate() {
+            let call = expected.list("calls");
+            if !call.is_empty() {
+                beckon(&mut world, call);
+            }
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
+            let mut shades = floats(expected, "shades");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             for frame in 0..FRAMES {
                 let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
@@ -53,8 +70,11 @@ fn main() {
                 spent += time;
                 slowest = slowest.max(time);
                 frames += 1;
-                // Раздатчик бросает вещь сам и всегда одинаково, она ждёт меньше остальных.
-                let fresh = world.drops.list.iter_mut();
+                sweep_wrecks(&mut world);
+                // Мешок ядро держит отдельно от вещей. Раздатчик бросает вещь сам и всегда
+                // одинаково, она ждёт меньше остальных.
+                let sacks = world.loot.iter_mut().map(|thing| &mut thing.drop);
+                let fresh = sacks.chain(&mut world.drops.list);
                 let fresh = fresh.filter(|drop| drop.age == 0.0 && drop.delay > 0.3);
                 fresh.for_each(|drop| settle(drop, tosses.next()));
                 for event in &world.paws.events {
@@ -72,21 +92,26 @@ fn main() {
                     }
                     reply => replies += usize::from(reply.is_some()),
                 }
+                if let Some(plight) = world.plight {
+                    *plights.entry(format!("{plight:?}")).or_insert(0) += 1;
+                }
+                let when = format!("{title}, кадр {}", second * FRAMES + frame);
                 let godot = &answers[frame * TOLD..][..TOLD];
                 let rust = look(&world);
                 if godot != rust {
-                    failures += 1;
-                    if failures < 8 {
-                        let tick = second * FRAMES + frame;
-                        eprintln!(
-                            "{title}, кадр {tick}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}"
-                        );
-                    }
+                    eprintln!("{when}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}");
+                }
+                let same = meet(&when, &world, &mut shades) & (godot == rust);
+                failures += usize::from(!same);
+                if failures > before + 2 {
+                    break;
                 }
             }
-            failures += tosses.count();
-            let when = format!("{title}, секунда {}", second + 1);
-            failures += compare(&when, expected, state(&world));
+            if failures == before {
+                failures += tosses.count();
+                let when = format!("{title}, секунда {}", second + 1);
+                failures += compare(&when, expected, state(&world));
+            }
             if failures > before {
                 break; // Дальше миры живут каждый по-своему.
             }
@@ -110,26 +135,22 @@ fn main() {
          {replies}, растений срублено {felled}, посажено {sown}, собрано {picked}",
         rooms.len()
     );
+    if !plights.is_empty() {
+        println!("Что было с котиком: {plights:?}");
+    }
     println!(
         "Кадр с игроком — в среднем {:.0?}, самый долгий {slowest:.0?}",
         spent / frames as u32
     );
 }
 
-fn numbers<'a>(case: &'a Variant, key: &str) -> &'a [f64] {
-    match case.get(key) {
-        Some(Variant::PackedFloat64Array(numbers)) => numbers,
-        other => panic!("{key} — не числа, а {other:?}"),
-    }
-}
-
-/// Клавиши и мышь, как их записал инструмент. Вещь в лапе и лечение он тоже меняет сам.
+/// Клавиши и мышь, как их записал инструмент. Вещь в лапе, силы и усталость он тоже меняет сам.
 fn read_input(world: &mut GameWorld, saved: &[f64]) -> Input {
-    let &[bits, x, y, selected, hp] = saved else {
+    let &[bits, x, y, selected, hp, fatigue] = saved else {
         unreachable!()
     };
     world.bag.selected = selected as usize;
-    world.hero.hp = hp;
+    (world.hero.hp, world.hero.fatigue) = (hp, fatigue);
     let on = |bit: u8| bits as u32 >> bit & 1 == 1;
     Input {
         keys: Keys {
@@ -164,6 +185,10 @@ fn look(world: &GameWorld) -> [f64; TOLD] {
         hero.velocity.y(),
         hero.hp,
         hero.air,
+        hero.fatigue,
+        world
+            .plight
+            .map_or(0.0, |plight| f64::from(plight as u8 + 1)),
         x.into(),
         y.into(),
         paws.progress,

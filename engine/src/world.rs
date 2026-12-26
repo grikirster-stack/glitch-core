@@ -555,14 +555,16 @@ impl GameWorld {
         self.omens.clear();
         self.distracted = input.busy;
         let slept = self.hero.nap.is_some();
+        // Что выпало на этом шаге, полетит со следующего.
+        let (lying, sacks) = (self.drops.list.len(), self.loot.len());
         self.walk(input.keys);
-        let lying = self.drops.list.len();
-        if self.hero.nap.is_some() {
+        if self.hero.is_dead() {
+            self.paws.events.clear();
+        } else if self.hero.nap.is_some() {
             self.stir(input.keys);
         } else {
             self.use_paws(input);
         }
-        // Что выпало на этом шаге, полетит со следующего.
         let fresh = self.drops.list.split_off(lying);
         let Self {
             hero, bag, traits, ..
@@ -570,7 +572,7 @@ impl GameWorld {
         self.drops
             .step(&self.catalog, &self.cells, hero, bag, traits, STEP);
         self.drops.list.extend(fresh);
-        self.step_loot();
+        self.step_loot(sacks);
         self.move_phantoms();
         if slept && self.hero.nap.is_none() {
             self.plight = self.plight.or(Some(Plight::Startled));
@@ -585,11 +587,7 @@ impl GameWorld {
             self.with_land(|land, hero, _, paws, _| paws.strike(land, hero, input.hands.at));
         } else if !self.chop_by_hand(input.hands) {
             self.with_land(|land, hero, bag, paws, traits| {
-                if hero.is_dead() {
-                    paws.release();
-                } else {
-                    paws.step(land, hero, bag, traits, input.hands, STEP);
-                }
+                paws.step(land, hero, bag, traits, input.hands, STEP);
             });
             self.scatter();
             self.denied = self.use_held().err();
@@ -602,8 +600,7 @@ impl GameWorld {
             self.take_from(input.hands.at);
         }
         let (x, y) = cell_of(input.hands.at);
-        let held = input.touch && !self.hero.is_dead();
-        self.reply = self.touch(Cell { x, y }, held);
+        self.reply = self.touch(Cell { x, y }, input.touch);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
         }
@@ -677,7 +674,7 @@ impl GameWorld {
     /// Забрать постройку в точке `at`, если лапа до неё достаёт.
     fn take_from(&mut self, at: Vec2) {
         let (x, y) = cell_of(at);
-        let near = !self.hero.is_dead() && at.distance_to(self.hero.position) <= REACH;
+        let near = at.distance_to(self.hero.position) <= REACH;
         if let Some(i) = self.building_at(Cell { x, y }).filter(|_| near) {
             match self.pick_up(i) {
                 Ok(taken) => self.taken = Some(taken),

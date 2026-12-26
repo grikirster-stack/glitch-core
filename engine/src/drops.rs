@@ -224,7 +224,7 @@ impl Drops {
         sack.retain(|stack| !stack.is_empty());
         if let Some(first) = sack.first() {
             self.events.push(Event::Full(*first));
-            drop.stack = Stack { count: 1, ..*first };
+            drop.stack = Stack::new(first.item, 1);
             drop.wait();
         }
     }

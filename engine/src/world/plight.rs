@@ -179,7 +179,6 @@ impl GameWorld {
     fn fall_asleep(&mut self, nap: Nap) {
         self.hero.sleep(nap);
         self.paws.release();
-        self.chopping = None;
         // Зажатая клавиша не будит в тот же миг.
         self.doze.stirs = true;
     }
@@ -207,8 +206,8 @@ impl GameWorld {
     /// Клавиши спящего. С лежанки его поднимает шаг или прыжок, на земле он спит, пока не отдохнёт.
     pub(super) fn stir(&mut self, keys: Keys) {
         let stirs = keys.jump || keys.up || keys.left || keys.right;
-        let fresh = stirs && !core::mem::replace(&mut self.doze.stirs, stirs);
-        if !fresh {
+        let held = core::mem::replace(&mut self.doze.stirs, stirs);
+        if !stirs || held {
             return;
         }
         if self.hero.nap == Some(Nap::Bed) {
@@ -236,8 +235,7 @@ impl GameWorld {
         }
         self.hero.hp = 0.0;
         self.hero.velocity = Vec2::default();
-        self.paws.release();
-        self.chopping = None;
+        self.paws.progress = 0.0;
         self.doze.lost = Some((RESPAWN_DELAY, day));
         self.count("stats_deaths", 1);
         self.drop_sack();
@@ -249,9 +247,8 @@ impl GameWorld {
         let hotbar = self.bag.hotbar();
         let row = self.bag.slots[..hotbar].iter_mut().map(core::mem::take);
         let bag: Vec<Stack> = row.filter(|stack| !stack.is_empty()).collect();
-        let Some(&first) = bag.first() else { return };
-        let stack = Stack { count: 1, ..first };
-        let mut drop = Drop::new(stack, self.hero.position);
+        let Some(first) = bag.first() else { return };
+        let mut drop = Drop::new(Stack::new(first.item, 1), self.hero.position);
         drop.velocity = self.drops.leap();
         (drop.keeps, drop.delay) = (true, SACK_DELAY);
         self.loot.push(Loot {
@@ -262,8 +259,8 @@ impl GameWorld {
         });
     }
 
-    /// Мешки падают и летят к котику, а опустевшие исчезают.
-    pub(super) fn step_loot(&mut self) {
+    /// Первые `count` мешков падают и летят к котику, а опустевшие исчезают.
+    pub(super) fn step_loot(&mut self, count: usize) {
         let Self {
             loot,
             drops,
@@ -274,7 +271,7 @@ impl GameWorld {
             cells,
             ..
         } = self;
-        for thing in loot.iter_mut() {
+        for thing in &mut loot[..count] {
             // Вещь, что ждала другого игрока сервера, в своей игре берёт любой.
             let lone = thing.bag.is_empty();
             let mut sack = core::mem::take(&mut thing.bag);
