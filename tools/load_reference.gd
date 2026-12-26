@@ -37,7 +37,7 @@ const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
 	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron",
-	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail"]
+	"Piano", "Basket", "Cart", "Bench", "Lumber", "OrderBox", "Pail", "Rod"]
 
 var _world: Node
 var _game: Node
@@ -46,6 +46,7 @@ var _save: GDScript
 var _machines: GDScript
 var _items: GDScript
 var _shades: GDScript
+var _fishery: GDScript
 var _hero: Node2D
 var _ears: Node   # engine/tools/sound_spy.gd
 var _rng := RandomNumberGenerator.new()
@@ -65,6 +66,7 @@ func _prepare() -> void:
 	_machines = load("res://scripts/machines/machine_base.gd")
 	_items = load("res://scripts/entities/item_entity.gd")
 	_threat = root.get_node("Threat")
+	_fishery = load("res://scripts/world/fishery.gd")
 	_world.blind = true
 	_game.bag_limit = true   # рюкзак конечен, как в игре
 	_ears = load("res://engine/tools/sound_spy.gd").install(self, null)
@@ -84,6 +86,11 @@ func _prepare() -> void:
 	var carrier: GDScript = load("res://scripts/machines/work_carrier.gd")
 	carrier.source_code = carrier.source_code.replace("PLAN_KEEP: int = 30", "PLAN_KEEP: int = 0")
 	carrier.reload()
+	# Кошелёк в сценариях не тратят, рыбки в нём даром.
+	var rod: GDScript = load("res://scripts/machines/work_rod.gd")
+	rod.source_code = rod.source_code.replace("Game.wallet() >= Balance.FISH_RESTOCK", "true") \
+			.replace('from == "wallet" and not Game.creative', "false")
+	rod.reload()
 	var scene := Node2D.new()   # тени и вещи живут в сцене
 	root.add_child(scene)
 	current_scene = scene
@@ -161,6 +168,7 @@ func _open(file: PackedByteArray) -> bool:
 	_game.squirrel_fed = {}
 	_game.voyage._cargo_t = 0.0
 	_game.voyage._fort_t = 0.0
+	_game._waters_t = 0.0
 	_threat.reset()
 	_forget_ninjas()
 	_settle_cat()
@@ -230,6 +238,8 @@ func _fresh() -> Array:
 		_game.day_number = 1
 		_game.game_time = 0.0
 		_game.flora = []
+		_game.waters = []
+		_game.waters_key = ""
 		_save.title = ""
 		_threat.reset()
 		files.append(_save.encode(_save.gather()))
@@ -293,6 +303,7 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_terrain()
 	_mine()
 	_buildings()
+	_angling()
 	_plants()
 	_loot()
 	_pose()
@@ -519,6 +530,45 @@ func _farm(c: Vector2i) -> void:
 		m.dir = _rng.randi_range(0, 3)
 
 
+## Берега в небе: чаша из стекла, удочка на её краю, рядом копилка, сундук с кормом, датчик. Воды то
+## вдоволь, то на донышке, иногда она подо льдом. Рыбы в озёрах и прудах сколько придётся.
+func _angling() -> void:
+	_game.waters = []
+	_game.waters_key = ""
+	_fishery.ensure()
+	for number in 10:
+		var c := _aloft()
+		var size := Vector2i(_rng.randi_range(1, 8), _rng.randi_range(1, 4))
+		for x in range(c.x, c.x + size.x + 2):
+			for y in range(c.y, c.y + size.y + 1):
+				var wall: bool = x == c.x or x == c.x + size.x + 1 or y == c.y + size.y
+				_world.set_tile(x, y, IDs.T.GLASS if wall else IDs.T.ICE if number % 4 == 0 and y == c.y else IDs.T.WATER)
+		var left: bool = _rng.randi_range(0, 1) == 0
+		var shore := Vector2i(c.x if left else c.x + size.x + 1, c.y - 1)
+		var away := -1 if left else 1
+		_build("Rod", shore)
+		_build("Pail", shore + Vector2i(away, _rng.randi_range(0, 1)))
+		_build(["Chest", "OrderBox"][_rng.randi_range(0, 1)], shore + Vector2i(away * _rng.randi_range(2, 7), 0))
+		_build("Sensor", shore + Vector2i.UP)
+		var sensor: Node = _world.machines.get(shore + Vector2i.UP)
+		if sensor != null and sensor.kind == "Sensor":
+			sensor.dir = [3, 5][_rng.randi_range(0, 1)]
+		var body: Dictionary = _fishery.body_at(Vector2i(c.x + 1, c.y + size.y - 1))
+		if not body.is_empty():
+			body["owner"] = [-1, 0, 77][_rng.randi_range(0, 2)]
+	for body: Dictionary in _game.waters:
+		body["fish"] = [0.0, _rng.randf_range(0.0, 3.0), _rng.randf_range(0.0, 24.0)][_rng.randi_range(0, 2)]
+		body["fed"] = [0.0, 0.0, _rng.randf_range(0.0, 9.0)][_rng.randi_range(0, 2)]
+		if _rng.randi_range(0, 4) == 0:
+			body["cap"] = 0
+	for at: Vector2i in _world.machines:
+		var chest: Node = _world.machines[at]
+		if chest.kind == "Chest" and _rng.randi_range(0, 3) == 0:
+			chest.slots[_rng.randi_range(0, 9)] = load("res://scripts/core/item_stack.gd").new(
+					[IDs.I.APPLE, IDs.I.CHERRY, IDs.I.COCONUT, IDs.I.MUSHROOM, IDs.I.SEED_SPRUCE][_rng.randi_range(0, 4)],
+					_rng.randi_range(1, 4))
+
+
 ## Куда печка кладёт готовое: сундуки и ящики то вплотную, то дальше, чем она достаёт.
 func _larder(at: Vector2i) -> void:
 	for i in 4:
@@ -683,7 +733,7 @@ func _tune(m: Node) -> void:
 			m.mode = _rng.randi_range(0, 1)
 		"Counter":
 			m.value = _rng.randi_range(0, m.base() - 1)
-		"Basket", "Cart", "Bench", "Lumber":
+		"Basket", "Cart", "Bench", "Lumber", "Rod":
 			_hire_someone(m)
 		"OrderBox":
 			_write_orders(m)
@@ -712,6 +762,8 @@ func _hire_someone(m: Node) -> void:
 	if m.kind == "Cart" and _rng.randi_range(0, 1) == 0:
 		m._carry_id = _thing()
 		m._carry_n = _rng.randi_range(1, 4)
+	elif m.kind == "Rod":
+		m._carry = _rng.randi_range(0, 1)
 
 
 ## Очередь верстака, нынешний образец из неё, а иногда и припасы, взятые на вещь в работе.
@@ -959,6 +1011,8 @@ func _relive() -> Array:
 			"explored": _world.explored.duplicate(),
 			"plants": _all_plants(),
 			"ninjas": _all_ninjas(),
+			"waters": _all_waters(),
+			"critters": _all_critters(),
 		})
 	return life
 
@@ -1002,12 +1056,13 @@ func _tend_graves() -> void:
 			grave._process(FRAME)
 
 
-## Жители Мурграда и горожане. Оглядываются они на героя экрана, а экрана здесь нет.
+## Жители Мурграда, горожане и живность озёр. Оглядываются они на героя экрана, а экрана здесь нет.
 func _move_folk() -> void:
 	var ui: Node = root.get_node("UI")
 	ui.player = _hero
 	for cat: Node2D in _world.village_npcs + _citizens():
 		cat._process(FRAME)
+	_world.water_life._process(FRAME)
 	ui.player = null
 
 
@@ -1045,6 +1100,10 @@ func _frame() -> void:
 		if _game.ninjas_tonight():
 			_game.spawn_ninja_squad()
 	_game._tick_flora(FRAME)
+	_game._waters_t += FRAME
+	if _game._waters_t >= 2.0:
+		_fishery.tick(_game._waters_t * _game.DAY_LENGTH / Balance.PLAY_CYCLE if _game.play_clock() else _game._waters_t)
+		_game._waters_t = 0.0
 	_world.tick_dawn_regrow()
 	if _game.relay_active:   # цели свободной игры, которые `_tick_objective` считает рядом, в ядре ждут
 		_game._tick_relay(FRAME * _game.relay_speed)
@@ -1085,6 +1144,27 @@ func _all_ninjas() -> PackedFloat64Array:
 	for s: Node2D in stars:
 		out.append_array([s.global_position.x, s.global_position.y, s.vel.x, s.vel.y, s.life, s._spin, int(s.reflected),
 				int(s.thrown), s.bounces])
+	return out
+
+
+## Рыба в озёрах и прудах: каждая запись целиком.
+func _all_waters() -> String:
+	return "\n".join(_game.waters.map(func(e: Dictionary) -> String:
+		return "%s, %d, %s of %d, %d, fed %s, owner %d" % [_cell(e["cell"]), e["wild"], _bits(e["fish"]), e["cap"], e["cells"],
+				_bits(e["fed"]), e["owner"]]))
+
+
+## Рыбки, рачки и таблички запаса в числах, как `Critter::numbers` и `Label::numbers` ядра. Перед
+## каждыми — сколько их.
+func _all_critters() -> PackedFloat64Array:
+	var life: Node2D = _world.water_life
+	var out := PackedFloat64Array([life.critters.size()])
+	for c: Dictionary in life.critters:
+		out.append_array([int(c["kind"] == "crab"), c["pos"].x, c["pos"].y, c["dir"], c["lake"], int(c.has("pond")), c["speed"],
+				life.FISH_COLORS.find(c["col"]), c["gone"], c["phase"], c.get("vy", 0.0)])
+	out.append(life.labels.size())
+	for lb: Array in life.labels:
+		out.append_array([lb[0].x, lb[0].y, lb[1], lb[2], lb[3]])
 	return out
 
 
@@ -1306,7 +1386,7 @@ func _work(m: Node) -> String:
 			return _bits(m.hold_left)
 		"Pharos":
 			return "%d %s %s" % [m.color, m.dome_up, _bits(m.dome_hp)]
-		"Basket", "Cart", "Bench", "Lumber":
+		"Basket", "Cart", "Bench", "Lumber", "Rod":
 			return _workplace(m)
 		"OrderBox":
 			return _workplace(m.carrier)
@@ -1320,7 +1400,7 @@ func _workplace(m: Node) -> String:
 	return "%d «%s», %d %d, %s; %s" % [m.owner_uid, m.owner_nick, m.worker, m.skill, " ".join(_shift(m).map(_bits)), _details(m)]
 
 
-## Своё у верстака, пенька и ящика заказа, как `Workplace::details` ядра.
+## Своё у верстака, пенька, ящика заказа и удочки, как `Workplace::details` ядра.
 func _details(m: Node) -> Array[int]:
 	var out: Array[int] = []
 	match m.kind:
@@ -1335,6 +1415,10 @@ func _details(m: Node) -> Array[int]:
 			for k: int in m.box.ROWS:
 				out.append_array([m.box.want_id[k], m.box.want_n[k], m.box.auto_row[k]])
 			out.append_array([_sum(m.box._promised.values()), m._promised_n])
+		"Rod":
+			for value: float in [m._cast_t, m._splash_t, m._look_t]:
+				out.append(_bits(value).to_int())
+			out.append_array([m.cast, m.water.x, m.water.y, m.fish_n, m.fish_cap, int(m.fed), m._carry])
 	return out
 
 
@@ -1347,6 +1431,8 @@ func _burden(m: Node) -> Array:
 	match m.kind:
 		"Bench":
 			return [0, 0, m.sample]
+		"Rod":
+			return [0, 0, 0]
 		"Lumber":
 			return [m._carry[0][0], m._carry[0][1], 0] if not m._carry.is_empty() else [0, 0, 0]
 	return [m._carry_id if m._carry_n > 0 else 0, m._carry_n, m.only if m.kind == "Cart" else 0]

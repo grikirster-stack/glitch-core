@@ -31,6 +31,7 @@ pub struct Crew {
     waiting: Vec<(i64, Vec<Worker>)>,
     taught_jobs: bool,
     pub(super) taught_night: bool,
+    pub(super) taught_rod: bool,
     school: Tip,
     feast: Tip,
     /// Сколько котиков расколдовано за эту игру.
@@ -309,7 +310,7 @@ impl GameWorld {
         } else {
             trip.0.abs() + trip.1.abs()
         };
-        self.buildings[to].progress = 0.;
+        self.show_progress(to, 0.);
         let place = self.place_mut(to);
         place.worker = Some(worker);
         // Рыбку за смену, если её ещё не было, берёт сразу.
@@ -323,7 +324,7 @@ impl GameWorld {
 
     /// Место осталось без работника.
     fn release(&mut self, i: usize) {
-        self.buildings[i].progress = 0.;
+        self.show_progress(i, 0.);
         let place = self.place_mut(i);
         place.worker = None;
         place.trip = (0, 0);

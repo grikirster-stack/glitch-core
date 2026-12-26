@@ -45,6 +45,7 @@ pub mod world;
 pub mod art;
 pub mod canvas;
 pub mod cat;
+pub mod critters;
 pub mod decor;
 pub mod discovery;
 pub mod firework;

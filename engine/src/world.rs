@@ -15,6 +15,7 @@ mod cow;
 mod dawn;
 pub mod explore;
 mod farm;
+pub mod fish;
 mod folk;
 mod garden;
 mod grave;
@@ -49,6 +50,7 @@ pub use farm::{
     flower::{herbarium, petal, Bud, FlowerLamp, RAINBOW},
     Barrel, Dispenser, FarmEvent, Launcher, Piano, Press, PressState, Siren, SporeBed,
 };
+pub use fish::{Critter, Critters, Water, Waters};
 pub use folk::{Citizen, Speech, Villager, Walker};
 pub use garden::{Barren, Picked, Sower, Tended};
 pub(crate) use grave::DUST;
@@ -248,6 +250,9 @@ pub struct GameWorld {
     pub crew: Crew,
     /// Рыбки того, кто играет. Они живут в профиле, их даёт тот, кто открыл мир.
     pub purse: Purse,
+    /// Рыба в озёрах и прудах и живность, которую там видно.
+    pub waters: Waters,
+    pub critters: Critters,
     /// Что игра сказала котику на последнем шаге.
     pub said: Vec<String>,
     /// Радужное ядро, его сигнал и кот.
@@ -436,6 +441,7 @@ impl GameWorld {
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
         world.crew = Crew::read(game.get("workers_waiting").unwrap_or(&Variant::Nil));
+        world.waters = Waters::read(&game, world.land.seed, biome.id());
         world.rainbow = Rainbow::read(&game);
         world.settle_core();
         world.voyage = Voyage::read(rest.get("voyage"), biome);
@@ -495,6 +501,7 @@ impl GameWorld {
         bag.set_open(player.skills.bag_slots());
         let chance = land.seed ^ clock.seconds.to_bits() as i64;
         let (villagers, citizens) = folk::settle(&land);
+        let critters = Critters::new(&land);
         Self {
             title: String::new(),
             backs,
@@ -556,6 +563,8 @@ impl GameWorld {
             events: Vec::new(),
             crew: Crew::default(),
             purse: Purse::default(),
+            waters: Waters::default(),
+            critters,
             said: Vec::new(),
             blooms: 0,
             rainbow: Rainbow::default(),
@@ -689,6 +698,7 @@ impl GameWorld {
             None
         };
         let aim = self.aim_cell(input.hands.at);
+        self.catch_critter(aim, input.touch);
         self.reply = self.touch(aim, input.touch).or(taken);
         if let Some(Reply::Taken(taken)) = self.reply {
             self.taken = Some(taken);
@@ -725,6 +735,10 @@ impl GameWorld {
                     }
                     if item == Item::GONDOLA {
                         self.hang_held(cell);
+                        return Ok(());
+                    }
+                    if item == Item::BUCKET_FISH {
+                        self.release_fish(cell);
                         return Ok(());
                     }
                     return if PlantKind::from_seed(item).is_some() {
@@ -795,8 +809,8 @@ impl GameWorld {
         self.live();
     }
 
-    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, склад,
-    /// ночь, жители, растения, постройки.
+    /// Порядок — как в кадре Godot: могилки, разведка, решётки, лучи, лава, вода, часы, ниндзя, рыба,
+    /// склад, ночь, жители, растения, живность озёр, постройки.
     fn live(&mut self) {
         self.tend_graves();
         self.explore();
@@ -818,12 +832,14 @@ impl GameWorld {
         }
         self.wake_cat();
         self.call_ninjas();
+        self.grow_fish();
         self.hold_signal();
         self.tend_voyage();
         self.watch_night();
         self.move_folk();
         self.tend_plants();
         self.regrow_ores();
+        self.move_critters();
         self.work();
         self.drop_rocket();
         self.fade_trail();

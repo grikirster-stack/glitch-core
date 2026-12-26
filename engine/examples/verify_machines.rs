@@ -244,7 +244,7 @@ fn draw(
             state.skip(1);
             pen.stall(state.byte(), state.flag(), false);
         }
-        Machine::Rod => pen.rod(state.flag()),
+        Machine::Rod => pen.rod(state.flag(), true),
         Machine::Barrel => pen.barrel((state.number() + 0.0001) as usize),
         Machine::Mail => pen.mail(state.flag()),
         Machine::Bench => pen.bench(),

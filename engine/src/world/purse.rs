@@ -46,6 +46,19 @@ impl Purse {
         fresh
     }
 
+    /// Потратить столько рыбок. `false` — столько нет.
+    pub(super) fn spend(&mut self, count: i32) -> bool {
+        let count = i64::from(count);
+        match &mut self.fish {
+            Some(fish) if *fish < count => false,
+            Some(fish) => {
+                *fish -= count;
+                true
+            }
+            None => true,
+        }
+    }
+
     /// Потратить столько рыбок или сколько есть. Возвращает, сколько потрачено.
     pub(super) fn spend_up_to(&mut self, count: i32) -> i32 {
         let Some(fish) = &mut self.fish else {
