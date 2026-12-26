@@ -1513,6 +1513,15 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(TOUCH_GRAVE_CARRY if UI.touch_on else HINT_GRAVE_CARRY)
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
+	# Лыжи, санки, доска и фонарик работают сами, без кнопки: их строка — последняя, когда сказать больше
+	# нечего. В «Космосклоне» лыжи в лапах с первой секунды, и ни у сундука, ни у терминала, ни у проката не
+	# было видно, что сделает E, а с фонариком — ни у одного тайника под землёй. Едет с горки быстрее шага —
+	# строка прежняя, как катиться: мелькать на ходу ни к чему.
+	var idle: String = ""
+	if place != "" and (place == tr(HINT_FLASHLIGHT) or place == tr(HINT_RIDE_SNOW)
+			or (place == tr(HINT_RIDE) and absf(player.vel.x) <= Player.SPEED)):
+		idle = place
+		place = ""
 	# Заколдован склянкой (ADR-029 § 24): как расколдоваться — важнее того, что в лапе.
 	if player.cursed():
 		place = _curse_line()
@@ -1579,7 +1588,11 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(HINT_LIZARD_HERO) % ceili(player.lizard_t)
 		if place == "" and player.tired():
 			return tr(HINT_TIRED)
-		return place
+		return place if place != "" else idle
+	# Ёлка у трассы, пока котик в пути: как катиться — важнее, чем потрясти.
+	if idle == tr(HINT_RIDE) and String(tg["kind"]) == player.ET_PLANT and absf(player.vel.x) > Player.MOVE_EPS:
+		_hint_target = Rect2()
+		return idle
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	# Телефон, в лапе еда, а герой стоит у своей постройки, которую можно забрать: плашка там —
 	# единственная кнопка «Забрать», и подсказка «съесть» её не занимает.

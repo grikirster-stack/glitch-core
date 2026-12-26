@@ -3,6 +3,8 @@ extends ScenarioBase
 ##  * предмет: один в ячейке, не ставится и не естся; лапками — фонарь и медный слиток, раздел
 ##    «Основа», строка появляется с фонарём; описание и шаги с числом клеток;
 ##  * в лапе — подсказка: светит вперёд, под землёй видно дальше (на ПК и телефоне одна строка);
+##  * у сундука с фонариком, лыжами или санками в лапе плашка говорит, что сделает E, а не что это в лапе
+##    («Космосклон»: лыжи в лапах с начала игры); едет — строка про горку;
 ##  * в пещере: без фонарика открыт круг обзора, с фонариком — ещё луч вперёд на FLASHLIGHT_REACH
 ##    клеток, назад — нет, дальше луча — нет; повернулся — луч повернул; туман знает про луч;
 ##  * на поверхности луча нет (обзор там и так шире); птичке фонарик держать нечем.
@@ -25,6 +27,7 @@ func run() -> void:
 	_carve_box(_x0, _x0 + TUNNEL_W - 1, _floor - TUNNEL_H, _floor)
 	_item()
 	await _hint()
+	await _hint_by_chest()
 	await _cave()
 	await _surface()
 	_take_all()
@@ -67,6 +70,48 @@ func _hint() -> void:
 	UI.touch_on = false
 	ok("фонарик в лапе — подсказка: светит вперёд (на телефоне та же)", pc == HUD.HINT_FLASHLIGHT and phone == HUD.HINT_FLASHLIGHT,
 			"«%s» / «%s»" % [pc, phone])
+
+
+## Вещь работает сама, без кнопки: у сундука важнее, что сделает E. Курсор — в стороне, как на телефоне.
+func _hint_by_chest() -> void:
+	await _stand(10)
+	var box: MachineBase = put_machine("Chest", World.world_to_cell(player.global_position) + Vector2i(1, 0), 0)
+	var wrong: PackedStringArray = []
+	var away: PackedStringArray = []
+	for id: int in [IDs.I.FLASHLIGHT, IDs.I.SKIS, IDs.I.SLED, IDs.I.SNOWBOARD]:
+		await _stand(10)
+		_hold(id)
+		aim(player.global_position + Vector2(0.0, -40.0))
+		await wait(0.3)
+		var pc: String = UI.hud.hint_text
+		UI.touch_on = true
+		await wait(0.3)
+		var phone: String = UI.hud.hint_text
+		UI.touch_on = false
+		if not pc.contains("[E] — открыть") or not phone.contains("[E] — открыть"):
+			wrong.append("%s: «%s» / «%s»" % [DB.item_name(id), pc, phone])
+		await _stand(20)
+		aim(player.global_position + Vector2(0.0, -40.0))
+		await wait(0.3)
+		if UI.hud.hint_text != (HUD.HINT_FLASHLIGHT if id == IDs.I.FLASHLIGHT else HUD.HINT_RIDE_SNOW):
+			away.append("%s: «%s»" % [DB.item_name(id), UI.hud.hint_text])
+	ok("у сундука с фонариком, лыжами, санками и доской в лапе плашка говорит, что сделает E — на ПК и на телефоне", wrong.is_empty(),
+			" | ".join(wrong))
+	ok("в стороне от сундука — строка вещи в лапе, как раньше", away.is_empty(), " | ".join(away))
+	# Снег под лапами: едет мимо сундука — плашка не мелькает.
+	await _stand(10)
+	var feet: Vector2i = World.world_to_cell(player.global_position + Vector2(0.0, Player.SIZE.y * 0.5 + 2.0))
+	World.set_tile(feet.x, feet.y, IDs.T.SNOW)
+	_hold(IDs.I.SKIS)
+	aim(player.global_position + Vector2(0.0, -40.0))
+	player.vel.x = Player.SPEED * 1.5
+	var rides: String = UI.hud._hint_for(player.global_position)
+	player.vel.x = 0.0
+	var stands: String = UI.hud._hint_for(player.global_position)
+	ok("едет на лыжах — как катиться, остановился у сундука — что сделает E", rides == HUD.HINT_RIDE and stands.contains("[E] — открыть"),
+			"«%s» / «%s»" % [rides, stands])
+	World.set_tile(feet.x, feet.y, IDs.T.STONE)
+	remove_machine(box.cell)
 
 
 ## Клетка тоннеля в k клетках от героя по ряду его тела.
