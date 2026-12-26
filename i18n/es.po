@@ -2585,7 +2585,7 @@ msgstr "Galleta"
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Пуговка"
-msgstr "Botoncito"
+msgstr "Pepita"
 
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
@@ -2717,7 +2717,7 @@ msgstr "Cremoso"
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
 msgid "Снежинка"
-msgstr "Copito"
+msgstr "Nevadita"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd

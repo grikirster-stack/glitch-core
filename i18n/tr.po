@@ -2841,7 +2841,7 @@ msgstr "Ot Odası"
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Тучка"
-msgstr "Pamuk"
+msgstr "Yağmur"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd

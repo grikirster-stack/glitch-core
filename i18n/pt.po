@@ -2697,7 +2697,7 @@ msgstr "Esta noite é a última no acampamento velho: amanhã partimos voando pa
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Сливка"
-msgstr "Natinha"
+msgstr "Chantili"
 
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
@@ -2866,7 +2866,7 @@ msgstr "Escondi o carvão debaixo da terra para não sujar nada. Cave: as pintin
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Усатик"
-msgstr "Bigodinho"
+msgstr "Bigode"
 
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
