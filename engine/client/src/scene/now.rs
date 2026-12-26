@@ -235,16 +235,23 @@ impl Scene {
         self.now.card.as_ref()?.at.filter(|_| shown)
     }
 
+    /// Где в кадре клетка с этой точкой мира. `None` — она у самого края, за ним или под вырезом.
+    fn seen_at(&self, at: Vec2) -> Option<(i32, i32)> {
+        let ((x, y), (left, top)) = (cell_of(at), self.corner());
+        let (x, y) = (x * SIZE - left, y * SIZE - top);
+        let (wide, tall) = self.shape.size;
+        let [west, north, east, south] = self.shape.insets.map(|side| side + INSIDE);
+        let across = (west..=wide - east - SIZE).contains(&x);
+        let down = (north..=tall - south - SIZE).contains(&y);
+        (across && down).then_some((x, y))
+    }
+
     /// Рамка на клетке цели или стрелка к ней.
     pub(super) fn draw_way(&self, canvas: &mut Canvas) {
         let Some(at) = self.goal() else {
             return;
         };
-        let (cell, (left, top)) = (cell_of(at), self.corner());
-        let (x, y) = (cell.0 * SIZE - left, cell.1 * SIZE - top);
-        let (wide, tall) = self.shape.size;
-        let inside = |from: i32, room: i32| (INSIDE..=room - INSIDE - SIZE).contains(&from);
-        if inside(x, wide) && inside(y, tall) {
+        if let Some((x, y)) = self.seen_at(at) {
             if (self.world.clock.seconds * 4.) as i64 % 2 == 0 {
                 canvas.frame(x - 1, y - 1, SIZE + 2, CHOSEN);
                 canvas.frame(x - 2, y - 2, SIZE + 4, CHOSEN);
@@ -461,6 +468,19 @@ mod tests {
                 assert!(x >= 0 && y >= 0 && x + wide <= shape.size.0 && y + tall <= shape.size.1);
                 let far = steps.parse::<i32>().unwrap();
                 assert!((187..=266).contains(&far), "{far}");
+            }
+        }
+    }
+
+    #[test]
+    fn goal_under_the_notch_gets_an_arrow() {
+        for scene in screens() {
+            let (corner, (wide, tall)) = (scene.corner(), scene.shape.size);
+            let point = |x: i32, y: i32| Vec2::new((corner.0 + x).into(), (corner.1 + y).into());
+            let [west, _, east, _] = scene.shape.insets;
+            assert!(scene.seen_at(point(wide / 2, tall / 2)).is_some());
+            for x in [west + 4, wide - east - 4] {
+                assert_eq!(scene.seen_at(point(x, tall / 2)), None, "{:?}", scene.shape);
             }
         }
     }
