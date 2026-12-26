@@ -16,6 +16,7 @@ use crate::{
     terrain::{HEIGHT, WIDTH},
     worldgen::{yard, Area, Cell},
 };
+use alloc::{boxed::Box, vec, vec::Vec};
 use core::f64::consts::FRAC_PI_2;
 
 const W: i32 = WIDTH as i32;
@@ -42,65 +43,67 @@ pub(super) struct Scout {
     viewed: bool,
 }
 
-impl GameWorld {
-    /// Работа есть, только когда герой перешёл в другую клетку или повернул фонарик.
-    pub(super) fn explore(&mut self) {
-        self.vista = false;
-        let (x, y) = cell_of(self.hero.position);
-        let beam = self.flashlight().map(|side| (x, y, side));
-        if beam != self.scout.beam {
-            self.scout.beam = beam;
-            if let Some((_, _, side)) = beam {
-                self.reveal_beam(x, y, side);
-            }
-        }
-        if self.scout.cell != Some((x, y)) {
-            self.scout.cell = Some((x, y));
-            self.reveal_around(x, y, self.sight());
-            self.look_from_the_top(x, y);
-        }
-    }
+fn underground(surface: &[u8; WIDTH], (x, y): (i32, i32)) -> bool {
+    y > i32::from(surface[x.clamp(0, W - 1) as usize]) + FOG_SURFACE_DEPTH
+}
 
-    /// На сколько клеток вокруг себя герой видит. На поверхности дальше, чем под землёй.
-    pub fn sight(&self) -> i32 {
-        let (x, y) = cell_of(self.hero.position);
-        if self.is_underground(x, y) {
-            FOG_RADIUS + self.traits.sight
-        } else {
-            FOG_RADIUS_SURFACE
-        }
+/// «Ночные глаза» расширяют круг только под землёй.
+pub fn radius_at(surface: &[u8; WIDTH], cell: (i32, i32), bonus: i32) -> i32 {
+    if underground(surface, cell) {
+        FOG_RADIUS + bonus
+    } else {
+        FOG_RADIUS_SURFACE
     }
+}
 
-    /// Куда светит фонарик в лапе: 1 — вправо, −1 — влево. Наверху он ничего не добавляет.
-    pub fn flashlight(&self) -> Option<i32> {
-        let (x, y) = cell_of(self.hero.position);
-        let held = self.bag.selected_stack().item == Item::FLASHLIGHT;
-        (held && self.is_underground(x, y)).then_some(self.hero.facing)
+fn direction(surface: &[u8; WIDTH], cell: (i32, i32), facing: i32) -> Option<i32> {
+    underground(surface, cell).then_some(if facing < 0 { -1 } else { 1 })
+}
+
+fn reveal(mask: &mut [u8], x: i32, y: i32) -> Option<usize> {
+    if !(0..W).contains(&x) || !(0..H).contains(&y) {
+        return None;
     }
+    let i = index(Cell { x, y });
+    (core::mem::replace(&mut mask[i], 1) == 0).then_some(i)
+}
 
-    fn is_underground(&self, x: i32, y: i32) -> bool {
-        let surface = self.land.surface[x.clamp(0, W - 1) as usize];
-        y > i32::from(surface) + FOG_SURFACE_DEPTH
-    }
-
-    /// Открывает клетку. `false` — за краем мира или её уже видели.
-    fn reveal(&mut self, x: i32, y: i32) -> bool {
-        let inside = (0..W).contains(&x) && (0..H).contains(&y);
-        inside && core::mem::replace(&mut self.explored[index(Cell { x, y })], 1) == 0
-    }
-
-    pub(super) fn reveal_around(&mut self, x: i32, y: i32, radius: i32) {
-        for dy in -radius..=radius {
-            // Радиус с половиной клетки, чтобы круг не заострялся.
-            let half = (radius * radius + radius - dy * dy).isqrt();
-            for dx in -half..=half {
-                self.reveal(x + dx, y + dy);
-            }
+fn circle((x, y): (i32, i32), radius: i32, mut open: impl FnMut(i32, i32)) {
+    let (x, y, r) = (i64::from(x), i64::from(y), i64::from(radius));
+    for row in (y - r).max(0)..=(y + r).min(i64::from(H - 1)) {
+        // Целый квадрат расстояния <= (r + 0.5)² равносилен <= r * (r + 1).
+        let dy = row - y;
+        let half = (r * (r + 1) - dy * dy).isqrt();
+        for col in (x - half).max(0)..=(x + half).min(i64::from(W - 1)) {
+            open(col as i32, row as i32);
         }
     }
+}
 
-    /// Конус фонарика светит и сквозь камень.
-    fn reveal_beam(&mut self, x: i32, y: i32, side: i32) {
+impl Scout {
+    /// Луч идёт раньше круга. При повороте на месте круг не меняется.
+    fn visit(
+        &mut self,
+        cell: (i32, i32),
+        radius: i32,
+        beam: Option<i32>,
+        mut open: impl FnMut(i32, i32),
+    ) -> bool {
+        self.shine(cell, beam, &mut open);
+        if self.cell.replace(cell) == Some(cell) {
+            return false;
+        }
+        circle(cell, radius, open);
+        true
+    }
+
+    fn shine(&mut self, (x, y): (i32, i32), beam: Option<i32>, mut open: impl FnMut(i32, i32)) {
+        let key = beam.map(|side| (x, y, side));
+        if self.beam == key {
+            return;
+        }
+        self.beam = key;
+        let Some(side) = beam else { return };
         const REACH: i32 = FLASHLIGHT_REACH;
         let edge = sin(FRAC_PI_2 - FLASHLIGHT_HALF_ANGLE.to_radians());
         for dy in -REACH..=REACH {
@@ -108,10 +111,148 @@ impl GameWorld {
                 let far = dx * dx + dy * dy;
                 let along = f64::from(dx * side) / sqrt(f64::from(far.max(1)));
                 if far <= REACH * REACH + REACH && (far == 0 || along >= edge) {
-                    self.reveal(x + dx, y + dy);
+                    open(x.saturating_add(dx), y.saturating_add(dy));
                 }
             }
         }
+    }
+}
+
+/// Отдельная разведка в атласе. Список изменений нужен миникарте и сверке с Godot.
+/// В самом мире те же круг и луч пишут прямо в карту без промежуточного списка.
+pub struct Survey {
+    scout: Scout,
+    mask: Box<[u8]>,
+    total: usize,
+    opened: Vec<usize>,
+}
+
+impl Default for Survey {
+    fn default() -> Self {
+        Self {
+            scout: Scout::default(),
+            mask: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
+            total: 0,
+            opened: Vec::new(),
+        }
+    }
+}
+
+impl Survey {
+    pub fn mask(&self) -> &[u8] {
+        &self.mask
+    }
+    pub fn total(&self) -> usize {
+        self.total
+    }
+    pub fn beam_direction(&self) -> Option<i32> {
+        self.scout.beam.map(|(_, _, side)| side)
+    }
+
+    /// Новые клетки последнего действия в порядке открытия, как в World.explore_new.
+    pub fn opened(&self) -> &[usize] {
+        &self.opened
+    }
+
+    /// Область изменений для перерисовки миникарты.
+    pub fn bounds(&self) -> Option<Area> {
+        let &first = self.opened.first()?;
+        let (mut x, mut y) = (first % WIDTH, first / WIDTH);
+        let (mut right, mut bottom) = (x, y);
+        for &i in &self.opened {
+            x = x.min(i % WIDTH);
+            y = y.min(i / WIDTH);
+            right = right.max(i % WIDTH);
+            bottom = bottom.max(i / WIDTH);
+        }
+        Some(Area {
+            x: x as i32,
+            y: y as i32,
+            w: (right - x + 1) as i32,
+            h: (bottom - y + 1) as i32,
+        })
+    }
+
+    fn record(&mut self) -> (&mut Scout, impl FnMut(i32, i32) + '_) {
+        let Self {
+            scout,
+            mask,
+            opened,
+            total,
+        } = self;
+        opened.clear();
+        (scout, move |x, y| {
+            if let Some(i) = reveal(mask, x, y) {
+                opened.push(i);
+                *total += 1;
+            }
+        })
+    }
+
+    pub fn visit(&mut self, surface: &[u8; WIDTH], cell: (i32, i32), facing: i32) {
+        let radius = radius_at(surface, cell, 0);
+        let beam = direction(surface, cell, facing);
+        let (scout, open) = self.record();
+        scout.visit(cell, radius, beam, open);
+    }
+
+    pub fn beam_tick(&mut self, surface: &[u8; WIDTH], cell: (i32, i32), facing: i32) {
+        let beam = direction(surface, cell, facing);
+        let (scout, open) = self.record();
+        scout.shine(cell, beam, open);
+    }
+
+    pub fn reveal_around(&mut self, cell: (i32, i32), radius: u16) {
+        let (_, open) = self.record();
+        circle(cell, i32::from(radius), open);
+    }
+
+    /// Белый маяк открывает только переданные клетки, а не круг вокруг себя.
+    pub fn reveal_cells(&mut self, cells: &[(i32, i32)]) {
+        let (_, mut open) = self.record();
+        for &(x, y) in cells {
+            open(x, y);
+        }
+    }
+}
+
+impl GameWorld {
+    pub(super) fn explore(&mut self) {
+        self.vista = false;
+        let cell = cell_of(self.hero.position);
+        let radius = self.sight();
+        let beam = self.flashlight();
+        let moved = self.scout.visit(cell, radius, beam, |x, y| {
+            reveal(&mut self.explored, x, y);
+        });
+        if moved {
+            self.look_from_the_top(cell.0, cell.1);
+        }
+    }
+
+    pub fn sight(&self) -> i32 {
+        radius_at(
+            &self.land.surface,
+            cell_of(self.hero.position),
+            self.traits.sight,
+        )
+    }
+
+    pub fn flashlight(&self) -> Option<i32> {
+        if self.hero.nap.is_some() || self.bag.selected_stack().item != Item::FLASHLIGHT {
+            return None;
+        }
+        direction(
+            &self.land.surface,
+            cell_of(self.hero.position),
+            self.hero.facing,
+        )
+    }
+
+    pub(super) fn reveal_around(&mut self, x: i32, y: i32, radius: i32) {
+        circle((x, y), radius, |x, y| {
+            reveal(&mut self.explored, x, y);
+        });
     }
 
     /// Макушка Большого дерева: с неё видно полосу земли в обе стороны (`World.yard_view`).
@@ -125,7 +266,7 @@ impl GameWorld {
         for x in (camp.x - VIEW).max(1)..(camp.x + VIEW + 1).min(W - 1) {
             let ground = i32::from(self.land.surface[x as usize]) + GROUND + 2;
             for y in sky..ground.min(H - 1) {
-                self.vista |= self.reveal(x, y);
+                self.vista |= reveal(&mut self.explored, x, y).is_some();
             }
         }
     }
@@ -133,11 +274,7 @@ impl GameWorld {
     /// Что видно в самом начале новой игры: круг у лагеря, двор или середина города.
     pub(super) fn reveal_start(&mut self) {
         let (x, y) = cell_of(self.spawn);
-        let radius = if self.is_underground(x, y) {
-            FOG_RADIUS
-        } else {
-            FOG_RADIUS_SURFACE
-        };
+        let radius = radius_at(&self.land.surface, (x, y), 0);
         self.reveal_around(x, y, radius);
         let middle = self.city_middle().unwrap_or(W / 2);
         let city = (middle.min(W / 2) - YARD_OPEN, middle.max(W / 2) + YARD_OPEN);
@@ -146,7 +283,7 @@ impl GameWorld {
             for x in area.x..area.x + area.w {
                 let ground = i32::from(self.land.surface[x as usize]) + GROUND + 1;
                 for y in area.y..ground.min(area.y + area.h) {
-                    self.reveal(x, y);
+                    reveal(&mut self.explored, x, y);
                 }
             }
         }

@@ -1,6 +1,7 @@
 extends RefCounted
-## Полосы препятствий для сверок ядра на Rust: пол с перепадами, горки, стенки, бассейны и лава.
-## По ним ходит герой (tools/hero_reference.gd) и на них копают и строят (tools/paws_reference.gd).
+## Полосы препятствий для сверок ядра на Rust: пол с перепадами, горки, стенки, бассейны и лава, а для
+## санок и лыж — снежная трасса. По ним ходит герой (tools/hero_reference.gd) и на них копают и строят
+## (tools/paws_reference.gd).
 
 ## Из чего сложен пол. Чаще всего — обычный камень.
 const FLOORS: Array[int] = [IDs.T.STONE, IDs.T.STONE, IDs.T.GRASS, IDs.T.ICE, IDs.T.MUSH_CAP, IDs.T.RUBBER, IDs.T.SNOW,
@@ -43,6 +44,48 @@ func build(deep: int) -> PackedByteArray:
 			top = clampi(top + rng.randi_range(-3, 3), 66 - deep / 2, 66 + deep)
 			if rng.randi_range(0, 7) == 0:
 				top = 66 + rng.randi_range(-deep / 2, deep)
+	return tiles
+
+
+## Трасса через весь мир: спуски горкой и лесенкой, выкаты, трамплины над пропастью и подъёмы.
+func piste() -> PackedByteArray:
+	var tiles: PackedByteArray = world.tiles
+	tiles.fill(IDs.T.AIR)
+	var tops: Array[Vector2i] = []   # ряд верхней клетки столбца и сама клетка
+	var top := 40
+	while tops.size() < world.W:
+		var length := rng.randi_range(3, 12)
+		match 4 if top > 100 else rng.randi_range(0, 4):
+			0, 1:
+				for k in length:
+					tops.append(Vector2i(top, IDs.T.SNOW_RAMP_L))
+					top += 1
+			2:
+				for k in length:
+					for step in rng.randi_range(1, 4):
+						tops.append(Vector2i(top, IDs.T.SNOW))
+					if rng.randi_range(0, 3) == 0:
+						tops.append(Vector2i(top, IDs.T.SNOW_HALF))
+					top += rng.randi_range(1, 2)
+			3:
+				for k in length / 2:
+					tops.append(Vector2i(top, IDs.T.SNOW if k < 2 else [IDs.T.SNOW, IDs.T.ICE, IDs.T.STONE][rng.randi_range(0, 2)]))
+				for k in rng.randi_range(1, 3):
+					top -= 1
+					tops.append(Vector2i(top, IDs.T.SNOW_RAMP_R))
+				for k in rng.randi_range(0, 6):
+					tops.append(Vector2i(top + rng.randi_range(6, 20), IDs.T.SNOW))
+				top = maxi(30, top + rng.randi_range(-4, 12))
+			4:
+				for k in length:
+					if top > 30:
+						top -= 1
+						tops.append(Vector2i(top, IDs.T.SNOW_RAMP_R))
+				tops.append(Vector2i(top, IDs.T.SNOW))
+	for x: int in world.W:
+		put(tiles, x, tops[x].x, tops[x].y)
+		for y in range(tops[x].x + 1, world.H):
+			put(tiles, x, y, IDs.T.SNOW)
 	return tiles
 
 

@@ -1698,6 +1698,11 @@ msgstr "E então o Gato Arco-Íris saiu do núcleo, e as sombras fugiram para to
 msgid "Ангар"
 msgstr "Hangar"
 
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Арбузик"
+msgstr "Melancia"
+
 #. буква в номере места «Почта 3-Б» — по алфавиту языка: А — A, Б — B, В — C…
 #: scripts/autoload/lore.gd
 #: scripts/campaign/flight_field.gd
@@ -1719,13 +1724,6 @@ msgstr "A Vovó Ronrom escreveu esta noite no livro de lendas, bem ao lado da pr
 #: scripts/core/avatar.gd
 msgid "Бантик"
 msgstr "Laço"
-
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-msgid "Барсик"
-msgstr "Barsik"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -1775,9 +1773,7 @@ msgid "Бублик"
 msgstr "Rosquinha"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Булочка"
 msgstr "Bolinho"
 
@@ -1904,10 +1900,7 @@ msgid "Г"
 msgstr "D"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
-#: scripts/world/village.gd
 msgid "Гвоздик"
 msgstr "Preguinho"
 
@@ -2102,22 +2095,7 @@ msgid "Изюм"
 msgstr "Passinha"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/entities/bird_splash.gd
-#: scripts/entities/phantom.gd
-#: scripts/world/fair_yards.gd
-#: scripts/world/farm.gd
-#: scripts/world/farm_board.gd
-#: scripts/world/neighbor_fair.gd
-#: scripts/world/worm_pets.gd
-msgid "Ириска"
-msgstr "Balinha"
-
-#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#: scripts/autoload/lore.gd
-#: scripts/world/village.gd
 msgid "Искорка"
 msgstr "Fagulha"
 
@@ -2138,17 +2116,13 @@ msgstr "De manhã descobrimos o mais importante: uma luz na entrada, e a noite p
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
-msgid "Каштан"
-msgstr "Castanha"
+msgid "Карасик"
+msgstr "Lambari"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-#: scripts/world/worm_pets.gd
-msgid "Кексик"
-msgstr "Muffin"
+msgid "Каштан"
+msgstr "Castanha"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2307,6 +2281,11 @@ msgstr "O raio pisca como lanterna: dois curtos e um longo. Quer dizer: “Estou
 msgid "Лучшее место для ядра — в {n} {#шаге|шагах|шагах} от точки {место}, там, где кристаллы звенят громче всего."
 msgstr "O melhor lugar para o núcleo fica a {n} {#passo|passos|passos} de {место}, onde os cristais soam mais forte."
 
+#. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Малинка"
+msgstr "Framboesa"
+
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Маркиз"
@@ -2368,13 +2347,6 @@ msgstr "Moedinha"
 #: scripts/autoload/lore.gd
 msgid "Мур! Твои друзья, Первая семёрка."
 msgstr "Mrr! Seus amigos, os Primeiros Sete."
-
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-msgid "Мурзик"
-msgstr "Murzik"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2577,6 +2549,12 @@ msgstr "Antes de uma sombra sair, o respiradouro solta vapor. Se você vir vapor
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
+#: scripts/core/avatar.gd
+msgid "Персик"
+msgstr "Pêssego"
+
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
 msgid "Перчик"
 msgstr "Pimenta"
 
@@ -2615,16 +2593,6 @@ msgstr "Almofadinha"
 msgid "Поляна первой лежанки"
 msgstr "Clareira da primeira caminha"
 
-#. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
-#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
-#: scripts/autoload/lore.gd
-#: scripts/world/workers.gd
-#: scripts/world/worm_pets.gd
-#: worlds/murgrad.json
-msgid "Пончик"
-msgstr "Sonho"
-
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Последнюю страницу дневника {написал|написала} {автор_роль} «{автор_позывной}»: «Свет, друзья и тёплая лежанка — вот и весь секрет»."
@@ -2646,9 +2614,7 @@ msgid "Проголосовали: {n} {#лапа|лапы|лап} «за», о�
 msgstr "Votamos: {n} {#pata|patas|patas} “a favor”, os outros coçaram atrás da orelha."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Пряник"
 msgstr "Biscoito"
 
@@ -2721,6 +2687,11 @@ msgstr "Uma grade fecha o respiradouro de vez. O sósia de {имя_р} até ajud
 #: scripts/autoload/lore.gd
 msgid "Ровно через {n} {#час|часа|часов} стемнеет. Фонарь у входа — и спим спокойно."
 msgstr "Daqui a exatamente {n} {#hora|horas|horas} vai escurecer. Uma lanterna na entrada, e vamos dormir tranquilos."
+
+#. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#: scripts/autoload/lore.gd
+msgid "Рогалик"
+msgstr "Croissant"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
@@ -2810,9 +2781,7 @@ msgid "Сонная"
 msgstr "Adormecida"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Соня"
 msgstr "Sônia"
 
@@ -2931,9 +2900,7 @@ msgid "Травяная"
 msgstr "Ervanário"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Тучка"
 msgstr "Nuvem"
 
@@ -2973,9 +2940,7 @@ msgid "Утром у входа нашлись следы лап — точь-в
 msgstr "De manhã havia pegadas de patas na entrada, igualzinhas às nossas. As sombras brincaram de ser nós enquanto dormíamos."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
-#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
-#: scripts/world/farm.gd
 msgid "Фантик"
 msgstr "Bombom"
 
@@ -5900,10 +5865,6 @@ msgid "Панорамный"
 msgstr "Panorâmico"
 
 #: scripts/core/avatar.gd
-msgid "Персик"
-msgstr "Pêssego"
-
-#: scripts/core/avatar.gd
 msgid "Плащ"
 msgstr "Capa"
 
@@ -5959,7 +5920,6 @@ msgstr "Ameixa"
 #: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 #: scripts/world/neighbor_fair.gd
-#: worlds/kosmosklon.json
 msgid "Снежок"
 msgstr "Floquinho"
 
@@ -9748,6 +9708,16 @@ msgstr "%s: “De novo as gaivotas!”"
 msgid "Вода смыла плюх!"
 msgstr "A água lavou a mancha!"
 
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/entities/bird_splash.gd
+#: scripts/entities/phantom.gd
+#: scripts/world/fair_yards.gd
+#: scripts/world/farm_board.gd
+#: scripts/world/neighbor_fair.gd
+#: scripts/world/worm_pets.gd
+msgid "Ириска"
+msgstr "Balinha"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Viu o relógio da prefeitura? Está certinho!"
@@ -11777,12 +11747,12 @@ msgid "[E] — другой мир (сейчас — «%s»)"
 msgstr "[E] — outro mundo (agora — “%s”)"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "[E] — карта миров: куда летим"
-msgstr "[E] — mapa dos mundos: para onde voamos"
+msgid "[E] — карта Мурры: куда летим"
+msgstr "[E] — mapa de Murra: para onde voamos"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "[E] — карта миров: куда летим (сейчас — «%s»)"
-msgstr "[E] — mapa dos mundos: para onde voamos (agora — “%s”)"
+msgid "[E] — карта Мурры: куда летим (сейчас — «%s»)"
+msgstr "[E] — mapa de Murra: para onde voamos (agora — “%s”)"
 
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — красная кнопка: летим в «%s»!"
@@ -23719,20 +23689,36 @@ msgid "✓ в трюме"
 msgstr "✓ no porão"
 
 #: scripts/ui/telescope_view.gd
-msgid "A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть"
-msgstr "A/D ou ◀ ▶ — ver mundos   Espaço — voar para lá   E — fechar"
+msgid "A/D или ◀ ▶ — смотреть края   Пробел — летим туда   E — закрыть"
+msgstr "A/D ou ◀ ▶ — ver terras   Espaço — voar para lá   E — fechar"
 
 #: scripts/ui/telescope_view.gd
-msgid "Бип! Выбери мир."
-msgstr "Bip! Escolha um mundo."
+msgid "Бип! Внутри планеты огонёк: две короткие, одна длинная."
+msgstr "Bip! Há uma luzinha dentro do planeta: duas curtas e uma longa."
+
+#: scripts/ui/telescope_view.gd
+msgid "Бип! Выбери край."
+msgstr "Bip! Escolha uma terra."
 
 #: scripts/ui/telescope_view.gd
 msgid "Бип! Лететь пока некуда: %s"
 msgstr "Bip! Ainda não há para onde voar: %s"
 
 #: scripts/ui/telescope_view.gd
+msgid "Бип! Планета дышит. Проверил дважды: дышит."
+msgstr "Bip! O planeta respira. Conferi duas vezes: respira."
+
+#: scripts/ui/telescope_view.gd
+msgid "Бип! У планеты ушки и хвост. Я не сломан: это кошка!"
+msgstr "Bip! O planeta tem orelhinhas e rabo. Não estou quebrado: é uma gata!"
+
+#: scripts/ui/telescope_view.gd
 msgid "Бортовой компьютер:"
 msgstr "Computador de bordo:"
+
+#: scripts/ui/telescope_view.gd
+msgid "Видишь огонёк в серединке? Две короткие, одна длинная…"
+msgstr "Está vendo a luzinha no meio? Duas curtas, uma longa…"
 
 #: scripts/ui/telescope_view.gd
 msgid "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
@@ -23751,23 +23737,23 @@ msgid "Груз собран! Беги к доске склада — строй
 msgstr "Carga reunida! Corra até o quadro do armazém — construa o gatocóptero!"
 
 #: scripts/ui/telescope_view.gd
-msgid "Далёкий мир"
-msgstr "Mundo distante"
+msgid "Далёкий край"
+msgstr "Terra distante"
 
 #: scripts/ui/telescope_view.gd
-msgid "Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!"
-msgstr "De dia só se veem os mundos. Venha à noite — talvez caia uma estrela e o pedido se realize!"
+msgid "Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!"
+msgstr "De dia só se vê Murra. Venha à noite — talvez caia uma estrela e o pedido se realize!"
 
 #: scripts/ui/telescope_view.gd
-msgid "Его ещё не разглядеть — сначала открой ближние миры"
-msgstr "Ainda não dá para enxergar — primeiro abra os mundos mais perto"
+msgid "Его ещё не разглядеть — сначала открой ближние края"
+msgstr "Ainda não dá para enxergar — primeiro abra as terras mais perto"
 
 #: scripts/ui/telescope_view.gd
 msgid "Звёздочка:"
 msgstr "Estrelinha:"
 
 #: scripts/ui/telescope_view.gd
-msgid "Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!"
+msgid "Котолёт полетит в «%s», если собрать груз. Поставь доску склада и сундуки рядом!"
 msgstr "O gatocóptero chega até “%s” se você juntar a carga. Ponha o quadro do armazém e baús ao lado!"
 
 #: scripts/ui/telescope_view.gd
@@ -23791,12 +23777,16 @@ msgid "ЛЕТИМ ТУДА!"
 msgstr "VOAR PARA LÁ!"
 
 #: scripts/ui/telescope_view.gd
+msgid "Мур! Смотри: Мурра дышит. Вверх-вниз, вверх-вниз…"
+msgstr "Mrr! Olhe: Murra respira. Sobe e desce, sobe e desce…"
+
+#: scripts/ui/telescope_view.gd
 msgid "Мы здесь — %s"
 msgstr "Estamos aqui — %s"
 
 #: scripts/ui/telescope_view.gd
-msgid "Новый мир откроется, когда поможешь котикам: заданий %d из %d."
-msgstr "Um mundo novo se abre quando você ajudar os gatinhos: tarefas %d de %d."
+msgid "Новый край откроется, когда поможешь котикам: заданий %d из %d."
+msgstr "Uma terra nova se abre quando você ajudar os gatinhos: tarefas %d de %d."
 
 #: scripts/ui/telescope_view.gd
 msgid "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
@@ -23823,8 +23813,8 @@ msgid "Там %s. Закрыт: %s"
 msgstr "Lá há %s. Fechado: %s"
 
 #: scripts/ui/telescope_view.gd
-msgid "Тап по планете или ◀ ▶ — смотреть миры   × — закрыть"
-msgstr "Toque num planeta ou ◀ ▶ — ver mundos   × — fechar"
+msgid "Тап по краю или ◀ ▶ — смотреть края   × — закрыть"
+msgstr "Toque numa terra ou ◀ ▶ — ver terras   × — fechar"
 
 #: scripts/ui/telescope_view.gd
 #: scripts/world/voyage.gd
@@ -23836,12 +23826,16 @@ msgid "Уже были: %s. Обратно — за четверть груза"
 msgstr "Já estivemos: %s. Voltar custa um quarto da carga"
 
 #: scripts/ui/telescope_view.gd
+msgid "Ушки… хвостик… Мурра — кошка! Спит клубком. Тс-с!"
+msgstr "Orelhinhas… rabinho… Murra é uma gata! Dorme enroladinha. Psiu!"
+
+#: scripts/ui/telescope_view.gd
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Este servidor vive numa só terra. O gatocóptero dá a volta no planeta se você juntar a carga: ponha o quadro do armazém e baús ao lado!"
 
 #: scripts/ui/telescope_view.gd
-msgid "◀ ▶ — смотреть миры   A — летим туда   B — закрыть"
-msgstr "◀ ▶ — ver mundos   A — voar para lá   B — fechar"
+msgid "◀ ▶ — смотреть края   A — летим туда   B — закрыть"
+msgstr "◀ ▶ — ver terras   A — voar para lá   B — fechar"
 
 #: scripts/ui/touch_controls.gd
 msgid "«{меню}» → «{навыки}»"
@@ -24805,13 +24799,43 @@ msgstr "Barão"
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
+msgid "Башмачок"
+msgstr "Botinha"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
 msgid "Васька"
 msgstr "Frajola"
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
+msgid "Ватрушка"
+msgstr "Queijinho"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Вафелька"
+msgstr "Waffle"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
 msgid "Зефирка"
 msgstr "Suspiro"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Капелька"
+msgstr "Gotinha"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Карандашик"
+msgstr "Lapisinho"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Кисточка"
+msgstr "Pincelzinho"
 
 #: scripts/world/farm.gd
 msgid "Краям не хватило: %s."
@@ -24842,9 +24866,8 @@ msgstr "Melhor anterior: +%d."
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
-#: scripts/world/village.gd
-msgid "Пушок"
-msgstr "Fofinho"
+msgid "Пузырёк"
+msgstr "Bolhinha"
 
 #: scripts/world/farm.gd
 msgid "Рекорд — +%d."
@@ -24866,6 +24889,11 @@ msgstr "Fazenda, dia %d: %s — %s."
 #: scripts/world/farm.gd
 msgid "Хозяйство за день %d: %s."
 msgstr "Fazenda, dia %d: %s."
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Чашечка"
+msgstr "Xicrinha"
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -25033,6 +25061,10 @@ msgid "%s · червь"
 msgstr "%s · minhoca"
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду — ответь в журнале"
+msgstr "%s desafia você para um duelo — responda no diário"
+
+#: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
 msgstr "%s desafia você para um duelo."
 
@@ -25157,8 +25189,28 @@ msgid "Вражда · %s · раунд начнётся на рассвете"
 msgstr "Duelo · %s · a rodada começa ao amanhecer"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s: очки %d–%d, победы %d–%d"
+msgstr "Duelo · %s: pontos %d–%d, vitórias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда вничью: победы %d–%d"
+msgstr "Duelo empatado: vitórias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда выиграна! Победы %d–%d"
+msgstr "Você venceu o duelo! Vitórias %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Vença duas vezes em três turnos. Cada turno tem sua pontuação. As trocas ficam suspensas durante o duelo. O prêmio é uma bandeira."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда началась · %s. Сегодня первый раунд"
+msgstr "O duelo começou · %s. Hoje é a primeira rodada"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда проиграна: победы %d–%d"
+msgstr "Você perdeu o duelo: vitórias %d–%d"
 
 #: scripts/world/farm_board.gd
 msgid "Вчера: %s"
@@ -25918,6 +25970,10 @@ msgstr "Isto é treino: seu rival está muito atrás e não vale bandeira."
 #: scripts/world/farm_board.gd
 msgid "ЯРМАРКА"
 msgstr "FEIRA"
+
+#: scripts/world/farm_board.gd
+msgid "Ярмарка: место %d из %d · за смену %d очк."
+msgstr "Feira: posição %d de %d · %d pontos neste turno"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
@@ -28125,8 +28181,16 @@ msgid "Брр, внучек! Печка остывает — принеси др
 msgstr "Brr, meu bem! O fogão está esfriando — traga lenha, vamos nos esquentar!"
 
 #: scripts/world/village.gd
-msgid "Вот он, Гвоздик! Спасибо. Крепкие у тебя лапы!"
-msgstr "Aí está ele, o Preguinho! Obrigado. Que patas fortes você tem!"
+msgid "Вареник"
+msgstr "Pastelzinho"
+
+#: scripts/world/village.gd
+msgid "Вареник дома! Спасибо, внучек, ты настоящий верхолаз."
+msgstr "O Pastelzinho está em casa! Obrigada, meu bem, você escala que é uma beleza."
+
+#: scripts/world/village.gd
+msgid "Вот он, Шурупчик! Спасибо. Крепкие у тебя лапы!"
+msgstr "Aí está ele, o Parafusinho! Obrigado. Que patas fortes você tem!"
 
 #: scripts/world/village.gd
 msgid "Вот это котёнок! Держи гостинец."
@@ -28145,12 +28209,8 @@ msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "As estrelas dizem: você mandou bem! Tome."
 
 #: scripts/world/village.gd
-msgid "Искорка дома! Мур-спасибо: звёзды тобой гордятся."
-msgstr "A Faisquinha está em casa! Mrr, obrigado: as estrelas têm orgulho de você."
-
-#: scripts/world/village.gd
-msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
-msgstr "Clanc! O Preguinho subiu no telhado de novo — e não vai nem para lá nem para cá. Vai buscá-lo?"
+msgid "Клац! Шурупчик опять на крыше — и ни туда ни сюда. Снимешь его?"
+msgstr "Clanc! O Parafusinho subiu no telhado de novo — e não vai nem para lá nem para cá. Vai buscá-lo?"
 
 #: scripts/world/village.gd
 msgid "Клац-клац! В кузне кончилась руда."
@@ -28173,16 +28233,16 @@ msgid "Лютик! Спасибо тебе. Больше за бабочками
 msgstr "Botãozinho! Obrigado. Nada de correr atrás de borboletas — nunca mais."
 
 #: scripts/world/village.gd
-msgid "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!"
-msgstr "Mrr! Pelo meu telescópio dá para ver os mundos para onde voa o gatocóptero. Venha ao meu observatório!"
-
-#: scripts/world/village.gd
-msgid "Мур! Искорка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
-msgstr "Mrr! A Faisquinha subiu no observatório para ver as estrelas e tem medo de descer. Tem uma escadinha perto da parede — vai buscá-la?"
+msgid "Мур! В мой телескоп видно всю Мурру и края, куда летает котолёт. Загляни ко мне в обсерваторию!"
+msgstr "Mrr! Pelo meu telescópio dá para ver Murra inteira e as terras para onde voa o gatocóptero. Venha ao meu observatório!"
 
 #: scripts/world/village.gd
 msgid "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"
 msgstr "Mrr! Nos picos mais altos crescem cristais glitch — à noite eles brilham. Vai subir para pegá-los?"
+
+#: scripts/world/village.gd
+msgid "Мур! Пылинка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
+msgstr "Mrr! A Poeirinha subiu no observatório para ver as estrelas e tem medo de descer. Tem uma escadinha perto da parede — vai buscá-la?"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."
@@ -28250,8 +28310,8 @@ msgid "Отличная руда! Вот, сковал тебе."
 msgstr "Que minério ótimo! Tome, forjei isto para você."
 
 #: scripts/world/village.gd
-msgid "Ох, внучек! Пушок залез на крышу и боится слезть. Сними его, а?"
-msgstr "Ai, meu bem! O Fofinho subiu no telhado e tem medo de descer. Vai buscá-lo?"
+msgid "Ох, внучек! Вареник залез на крышу и боится слезть. Сними его, а?"
+msgstr "Ai, meu bem! O Pastelzinho subiu no telhado e tem medo de descer. Vai buscá-lo?"
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
@@ -28286,12 +28346,16 @@ msgid "Принеси: %s × %d"
 msgstr "Traga: %s × %d"
 
 #: scripts/world/village.gd
-msgid "Пушок дома! Спасибо, внучек, ты настоящий верхолаз."
-msgstr "O Fofinho está em casa! Obrigado, meu bem, você escala que é uma beleza."
-
-#: scripts/world/village.gd
 msgid "Пушок-сосед"
 msgstr "Fofinho, o vizinho"
+
+#: scripts/world/village.gd
+msgid "Пылинка"
+msgstr "Poeirinha"
+
+#: scripts/world/village.gd
+msgid "Пылинка дома! Мур-спасибо: звёзды тобой гордятся."
+msgstr "A Poeirinha está em casa! Mrr, obrigado: as estrelas têm orgulho de você."
 
 #: scripts/world/village.gd
 msgid "Рыжик-кузнец"
@@ -28328,6 +28392,10 @@ msgstr "Oba, esporos! Vou plantá-los perto de casa — logo vai crescer aqui um
 #: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"
 msgstr "Peguei! Espera, é o guizo de um gatinho!"
+
+#: scripts/world/village.gd
+msgid "Шурупчик"
+msgstr "Parafusinho"
 
 #: scripts/world/village.gd
 msgid "Эй, на крыше! Трубу мне не погни!"
@@ -28484,10 +28552,6 @@ msgstr "Voltando para casa…"
 #: scripts/world/voyage.gd
 msgid "Войди через дверцу котолёта"
 msgstr "Entre pela portinha do gatocóptero"
-
-#: scripts/world/voyage.gd
-msgid "Глюк шлёт новый отряд — встречай у котолёта!"
-msgstr "O Glitch manda outra tropa — receba-a junto ao gatocóptero!"
 
 #: scripts/world/voyage.gd
 msgid "Груз в трюме котолёта! Впереди облёт планеты."
@@ -28801,13 +28865,13 @@ msgid "Посадка! Это мир «%s»: %s."
 msgstr "Pouso! Este é o mundo “%s”: %s."
 
 #: scripts/world/voyage.gd
-msgid "Последний отряд Глюка! Продержись до полного бака!"
-msgstr "A última tropa do Glitch! Aguente até encher o tanque!"
+msgid "Последняя волна! Продержись до полного бака!"
+msgstr "A última onda! Aguente até encher o tanque!"
 
 #. секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
 #: scripts/world/voyage.gd
-msgid "Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
-msgstr "A última noite! O gatocóptero abastece por %d s — o Glitch manda uma tropa. A fortaleza “%s” segura todos!"
+msgid "Последняя ночь! Котолёт заправляется %d с, и тени бегут к нему: «Не улетай!» Крепость «%s» держит их!"
+msgstr "A última noite! O gatocóptero abastece por %d s, e as sombras correm até ele: “Não vá embora!” A fortaleza “%s” segura todas!"
 
 #: scripts/world/voyage.gd
 msgid "Поставь доску склада"
@@ -28916,6 +28980,10 @@ msgstr "Os baús do armazém estão cheios — coloque mais um ao lado do quadro
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"
 msgstr "O seu gatinho está no mundo “%s” — voamos até ele…"
+
+#: scripts/world/voyage.gd
+msgid "Тени снова бегут к котолёту — встречай!"
+msgstr "As sombras correm de novo até o gatocóptero — vá ao encontro delas!"
 
 #: scripts/world/voyage.gd
 msgid "Трюм возит груз в другие миры — рейсов туда отсюда нет."
@@ -29061,6 +29129,11 @@ msgstr "%s foi para onde há trabalho: agora %s. Os trabalhadores mudam de lugar
 msgid "%s теперь мастер ★★★: ходка быстрее на %d %%, а ночью под белым лучом он работает даром."
 msgstr "%s agora é mestre ★★★: as viagens estão %d %% mais rápidas e, à noite, sob um raio branco, trabalha de graça."
 
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Барсик"
+msgstr "Barsik"
+
 #: scripts/world/workers.gd
 msgid "В копилках накопилось рыбок: %d. Научи работника — журнал, вкладка «Хозяйство»."
 msgstr "Peixes guardados nos cofrinhos: %d. Ensine um trabalhador — diário, aba “Fazenda”."
@@ -29068,6 +29141,13 @@ msgstr "Peixes guardados nos cofrinhos: %d. Ensine um trabalhador — diário, a
 #: scripts/world/workers.gd
 msgid "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."
 msgstr "Todos os seus lugares de trabalho estão ocupados — ponha mais uma cesta, carrinho, vara ou bancada, e o próximo gatinho fica."
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/workers.gd
+#: scripts/world/worm_pets.gd
+msgid "Кексик"
+msgstr "Muffin"
 
 #: scripts/world/workers.gd
 msgid "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."
@@ -29077,6 +29157,11 @@ msgstr "Quem faz o quê e onde há congestionamento — no diário, aba “Fazen
 #: scripts/world/workers.gd
 msgid "Лапка"
 msgstr "Patinha"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Мурзик"
+msgstr "Murzik"
 
 #: scripts/world/workers.gd
 msgid "На учёбу мало рыбок: в копилках %d, а нужно %d — вместе с зарплатой на рассвете."
@@ -29096,6 +29181,14 @@ msgstr "Amendoim"
 #: scripts/world/workers.gd
 msgid "Плюш"
 msgstr "Pelúcia"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/workers.gd
+#: scripts/world/worm_pets.gd
+#: worlds/murgrad.json
+msgid "Пончик"
+msgstr "Sonho"
 
 #: scripts/world/workers.gd
 msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
@@ -29629,6 +29722,14 @@ msgid "Золотой фонарь"
 msgstr "Lanterna dourada"
 
 #: worlds/kosmosklon.json
+msgid "Иней"
+msgstr "Geadinho"
+
+#: worlds/kosmosklon.json
+msgid "Иней живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
+msgstr "O Geadinho mora na clareira perto do porto, bem à esquerda. Lá ele constrói uma pista de gelo, uma casinha com forno, um boneco de neve e uma árvore."
+
+#: worlds/kosmosklon.json
 msgid "Ледовый каток"
 msgstr "Pista de gelo"
 
@@ -29661,8 +29762,8 @@ msgid "Положишь снега в мой сундук — заровняю."
 msgstr "Ponha neve no meu baú — e eu aliso."
 
 #: worlds/kosmosklon.json
-msgid "Привет, {nick}! Я Снежок. Старт — наверху справа, лыжи у тебя в хотбаре."
-msgstr "Oi, {nick}! Eu sou o Floquinho. A largada fica lá em cima, à direita, e os esquis estão na sua barra rápida."
+msgid "Привет, {nick}! Я Иней. Старт — наверху справа, лыжи у тебя в хотбаре."
+msgstr "Oi, {nick}! Eu sou o Geadinho. A largada fica lá em cima, à direita, e os esquis estão na sua barra rápida."
 
 #: worlds/kosmosklon.json
 msgid "Розовый мрамор"
@@ -29683,10 +29784,6 @@ msgstr "Quanta neve caiu — vou construir “{thing}”!"
 #: worlds/kosmosklon.json
 msgid "Снеговик"
 msgstr "Boneco de neve"
-
-#: worlds/kosmosklon.json
-msgid "Снежок живёт на поляне у порта, далеко слева. Там он строит каток, домик с печкой, снеговика и ёлку."
-msgstr "O Floquinho mora na clareira perto do porto, bem à esquerda. Lá ele constrói uma pista de gelo, uma casinha com forno, um boneco de neve e uma árvore."
 
 #: worlds/kosmosklon.json
 msgid "Старт на верхнем правом краю карты. Лыжи и доска в хотбаре, прокат и сундук рядом."

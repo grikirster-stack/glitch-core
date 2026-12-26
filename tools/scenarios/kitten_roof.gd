@@ -238,9 +238,9 @@ func _rescue(house: VillageHouse, cat: VillageCat) -> void:
 	await wait(0.5)
 	ok("герой рядом с хозяйкой — она просит снять малыша; сам малыш сидит на крыше", asked and k.state == Kitten.St.STUCK
 			and Game.kittens_saved == saved0, "«%s»" % cat.say_text)
-	ok("герой подошёл — ему сказано, чей малыш зовёт на помощь", note_has("Мяу-мяу! Пушок залез на крышу и боится слезть.")
+	ok("герой подошёл — ему сказано, чей малыш зовёт на помощь", note_has("Мяу-мяу! Вареник залез на крышу и боится слезть.")
 			and note_has("Бабушка Мурлыка зовёт на помощь"), _notes())
-	ok("пока малыш на крыше, в журнале строка о нём", _card_has("Пушок сидит на крыше — Бабушка Мурлыка просит его снять"), _card())
+	ok("пока малыш на крыше, в журнале строка о нём", _card_has("Вареник сидит на крыше — Бабушка Мурлыка просит его снять"), _card())
 	# Второй раз тому же герою не говорят.
 	UI.hud.clear_notes()
 	await wait(1.2)
@@ -253,14 +253,14 @@ func _rescue(house: VillageHouse, cat: VillageCat) -> void:
 		_put_at(k.global_position + Vector2(-6.0, Kitten.BODY.y * 0.5 - Player.SIZE.y * 0.5))
 	var picked: bool = await wait_until(func() -> bool: return k.state == Kitten.St.CARRIED, 2.0)
 	ok("дошёл до малыша — он прыгнул на спину, и герою сказано, куда его нести", picked and k.carrier == player
-			and note_has("Пушок прыгнул к тебе на спину") and note_has("Бабушка Мурлыка ждёт внизу"), _notes())
+			and note_has("Вареник прыгнул к тебе на спину") and note_has("Бабушка Мурлыка ждёт внизу"), _notes())
 	# Малыш едет с героем — и на земле, в стороне от хозяйки, остаётся на спине.
 	var far: Vector2 = Vector2(cat.home.x - 120.0, house.floor_left.y - Player.SIZE.y * 0.5 - 0.5)
 	_put_at(far)
 	await wait(0.4)
 	ok("малыш едет на спине героя", k.state == Kitten.St.CARRIED and k.global_position.distance_to(Kitten.ride_point(player)) < 1.0
 			and Game.kittens_saved == saved0, "малыш %s, герой %s" % [str(k.global_position), str(player.global_position)])
-	ok("малыш на спине — в журнале сказано, куда его нести", _card_has("Пушок хочет домой — Бабушка Мурлыка ждёт его у своего дома"),
+	ok("малыш на спине — в журнале сказано, куда его нести", _card_has("Вареник хочет домой — Бабушка Мурлыка ждёт его у своего дома"),
 			_card())
 	# Зашёл в гости с малышом на спине: малыш ждёт у двери.
 	player.call("_enter_house", house)
@@ -278,12 +278,12 @@ func _rescue(house: VillageHouse, cat: VillageCat) -> void:
 	var home: bool = await wait_until(func() -> bool: return k.state == Kitten.St.HOME, 3.0)
 	await wait(0.4)
 	ok("донёс до хозяйки — она благодарит, малыш дома, счёт вырос", home and Game.kittens_saved == saved0 + 1
-			and cat.say_text == String(Village.KITTEN_THANKS[owner]) and note_has("Пушок дома! Котят спасено: %d." % (saved0 + 1)),
+			and cat.say_text == String(Village.KITTEN_THANKS[owner]) and note_has("Вареник дома! Котят спасено: %d." % (saved0 + 1)),
 			"«%s» | %s" % [cat.say_text, _notes()])
 	var rec: Dictionary = Chronicle.list[Chronicle.list.size() - 1] if not Chronicle.list.is_empty() else {}
 	var told: String = Chronicle.body(rec)
-	ok("хроника мира помнит, кто снял малыша: «Котёнок Пушок снят с крыши — герой дня: …»",
-			told.contains("Котёнок Пушок снят с крыши — герой дня: %s" % _hero_nick()), told)
+	ok("хроника мира помнит, кто снял малыша: «Котёнок Вареник снят с крыши — герой дня: …»",
+			told.contains("Котёнок Вареник снят с крыши — герой дня: %s" % _hero_nick()), told)
 	ok("наград нет: рыбок и вещей столько же", Profile.read_fish() == fish0 and _bag_total() == bag0,
 			"рыбок %d → %d, вещей %d → %d" % [fish0, Profile.read_fish(), bag0, _bag_total()])
 	var gone: bool = await wait_until(func() -> bool: return Kitten.of_owner(owner) == null, Balance.KITTEN_BYE + 2.0)
@@ -291,7 +291,7 @@ func _rescue(house: VillageHouse, cat: VillageCat) -> void:
 	await wait(0.6)
 	ok("в ту же смену малыш второй раз не лезет; в журнале — счёт, строки о малыше уже нет",
 			get_tree().get_nodes_in_group(Kitten.GROUP).is_empty() and Game.kitten_key == Game.kitten_event_key()
-			and _card_has("Котят спасено: %d" % (saved0 + 1)) and not _card().contains("Пушок"), _card())
+			and _card_has("Котят спасено: %d" % (saved0 + 1)) and not _card().contains("Вареник"), _card())
 
 
 # ------------------------------------------------------------------ МАЛЫШИ РЫЖИКА, МЯТКИ, ЗВЁЗДОЧКИ И ЗЕЛЁНЧИКА

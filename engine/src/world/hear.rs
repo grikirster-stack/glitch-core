@@ -23,6 +23,9 @@ use core::f64::consts::PI;
 /// Медленнее этого котик стоит, а чаще не топает и на бегу.
 const MOVING: f64 = 12.0;
 const STEP_GAP: f64 = 0.26;
+/// Быстрее этого снег под санками шуршит, раз в столько пикселей пути.
+const SWISHES: f64 = 110.0;
+const SWISH_WAY: f64 = 44.0;
 /// За столько шагов мира вслух остывают не больше стольких клеток лавы.
 const HISS_STEPS: u32 = 9;
 const HISS_BURST: u32 = 3;
@@ -37,6 +40,8 @@ pub struct Ear {
     /// Фаза шага, как у рисунка котика, и сколько секунд лапам ещё молчать.
     stride: f64,
     pause: f64,
+    /// Сколько котик проехал с прошлого шороха снега.
+    glide: f64,
     /// Сколько клеток прошипело и через сколько шагов их счёт начнётся заново.
     hissed: u32,
     hiss_rest: u32,
@@ -92,6 +97,10 @@ impl Ear {
             off_wall,
             off_ceiling,
             fell,
+            launched,
+            eased: _,
+            leapt,
+            raced: _,
         } = hero.feats;
         if climbed {
             self.hear(Sound::Step, -16.0, 1.35);
@@ -113,12 +122,24 @@ impl Ear {
             Some(false) => self.hear(Sound::Hit, -4.0, 0.7),
             None => {}
         }
-        // Топает каждая половина фазы шага, и в прыжке тоже: так в игре.
+        if launched {
+            self.hear(Sound::SkiJump, -4.0, 0.95..=1.08);
+        }
+        if matches!(leapt, Some((_, false))) {
+            self.hear(Sound::SkiLand, -6.0, 0.9..=1.1);
+        }
+        self.pause = (self.pause - STEP).max(0.0);
         let speed = hero.velocity.x().abs();
+        if hero.gear.is_some() {
+            // На санках и лыжах лапы не топают, под ними шуршит снег.
+            self.swish(hero.on_ground, speed);
+            return;
+        }
+        self.glide = 0.0;
+        // Топает каждая половина фазы шага, и в прыжке тоже: так в игре.
         let paw = |stride: f64| (stride / PI) as i64;
         let before = paw(self.stride);
         self.stride += speed * STEP * 0.08;
-        self.pause = (self.pause - STEP).max(0.0);
         if speed <= MOVING || paw(self.stride) == before || self.pause > 0.0 {
             return;
         }
@@ -127,6 +148,19 @@ impl Ear {
             self.hear(Sound::Step, -11.0, 1.10..=1.24);
         } else {
             self.hear(Sound::Step, -19.0, 0.86..=1.00);
+        }
+    }
+
+    /// Чем быстрее едет, тем чаще и громче.
+    fn swish(&mut self, on_snow: bool, speed: f64) {
+        if !on_snow || speed < SWISHES {
+            self.glide = 0.0;
+            return;
+        }
+        self.glide += speed * STEP;
+        if self.glide >= SWISH_WAY {
+            self.glide = 0.0;
+            self.hear(Sound::SkiSwish, -15.0 + (speed / 50.0).min(9.0), 0.9..=1.15);
         }
     }
 }

@@ -5,7 +5,7 @@ use common::Recording;
 use mur_glitch_core::{
     body::Space,
     canvas::Canvas,
-    cat::{Look, Pose},
+    cat::{Look, Pose, Stance},
     catalog::Catalog,
     math::Vec2,
     night::Shadow,
@@ -55,6 +55,7 @@ fn main() {
             air,
             work: false,
             crouch: false,
+            stance: Stance::Free,
         };
         canvas.clear();
         shades::ground(&mut canvas, &space, kind, at, grounded);

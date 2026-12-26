@@ -2,15 +2,17 @@ class_name TelescopeView
 extends Control
 ## Телескоп звездочёта (хотелка детей: «у звездочёта посмотреть на звёзды — вплести в
 ## историю про котолёт»). E у телескопа в обсерватории Звёздочки — круглый вид в небо:
-##   * миры, куда летает котолёт (Biomes.ORDER), — пиксельные планеты в своих цветах:
-##     снежная белая, грибная сиреневая в красных шляпках, город в огоньках, горы,
-##     адский край в трещинах лавы, Мурра — зелёная с морями;
+##   * Мурра целиком — одна мохнатая планета (MurraGlobe): края, куда летает котолёт
+##     (Biomes.ORDER), — пятна на ней, кольцом вокруг серединки. Рисунок меняют письма Первой
+##     семёрки (ADR-039): с Гор — Мурра дышит, из Адского края — внутри мигает огонёк, из
+##     Костяного — видны ушки и хвост. Об этом скажут, когда заглянешь в первый раз;
 ##   * пунктир маршрута, флажок «мы здесь», кольцо — куда сейчас собираем груз;
-##     дальние миры — тёмные силуэты с «?», пока не открыты ближние;
-##   * ◀ ▶ — смотреть другие миры: что там, открыт ли, груз для полёта; кнопка
+##     дальние края — тёмные пятна с «?», пока не открыты ближние;
+##   * ◀ ▶ — смотреть другие края: что там, открыт ли, груз для полёта; кнопка
 ##     «Летим туда!» — Voyage.pick_target (как стрелки на доске склада);
 ##   * Звёздочка в углу подсказывает, что делать дальше (склад, задания котиков);
-##   * ночью небо в звёздах и падают звёзды: первая за ночь — желание и рыбка.
+##   * ночью небо в звёздах и падают звёзды: первая за ночь — желание и рыбка. Слева — пустое
+##     место, и семь звёзд вокруг него ждут: о нём гадает Звёздочка (Knock.THEORIES).
 ## Своей логики полёта нет: всё из Game.voyage (у клиента — кадр ROCKET), выбор — команда.
 ## Открыт — забирает ввод у мира (UI.blocking), закрывается E, ESC или ×.
 
@@ -31,11 +33,28 @@ const SKY_DAY: Array = [Color("#6FA8E0"), Color("#CFE6F7")]
 const STAR_GAP: Vector2 = Vector2(4.0, 7.0)
 const FIRST_STAR: float = 1.6
 const STAR_LIFE: float = 0.9
+## Радиус Мурры и на сколько её середина ниже середины линзы, доли линзы: сверху — место ушкам.
+const GLOBE: float = 0.76
+const SINK: float = 0.05
+## Вдох: верхний бок поднимается на столько радиусов планеты, вдох и выдох — столько секунд.
+const BREATH: float = 0.035
+const BREATH_TIME: float = 5.0
+## Пустое место в небе и сколько звёзд вокруг, доли линзы.
+const GAP_AT: Vector2 = Vector2(-0.876, 0.123)
+const GAP_R: float = 0.075
+const GAP_STARS: int = 7
+## Что письма рассказали о Мурре: край письма → слова Звёздочки и бортового компьютера.
+# i18n: таблица
+const NEWS: Dictionary = {
+	Biomes.MOUNTAINS: ["Мур! Смотри: Мурра дышит. Вверх-вниз, вверх-вниз…", "Бип! Планета дышит. Проверил дважды: дышит."],
+	Biomes.HELL: ["Видишь огонёк в серединке? Две короткие, одна длинная…", "Бип! Внутри планеты огонёк: две короткие, одна длинная."],
+	Biomes.BONES: ["Ушки… хвостик… Мурра — кошка! Спит клубком. Тс-с!", "Бип! У планеты ушки и хвост. Я не сломан: это кошка!"],
+}
 
 var player = null
 ## Открыт с карты в кабине котолёта (RocketCabin): подсказки — от бортового компьютера.
 var cabin: bool = false
-## Какой мир сейчас разглядываем (индекс в Biomes.ORDER).
+## Какой край сейчас разглядываем (индекс в Biomes.ORDER).
 var sel: int = 0
 var note: String = ""
 var _note_t: float = 0.0
@@ -49,6 +68,11 @@ var wish_run: String = ""
 ## Когда закрыли (мс): то же нажатие E не открывает телескоп снова.
 var closed_ms: int = -100000
 var _stars: Array = []
+## О чём из писем уже сказали (край письма → true) — раз за игру.
+var _told: Dictionary = {}
+## Картинка Мурры и по чему она собрана: заново — только когда что-то открылось или сменился размер.
+var _art: ImageTexture = null
+var _art_key: Array = []
 
 
 func _ready() -> void:
@@ -58,10 +82,15 @@ func _ready() -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = 4242
 	for i in 140:
-		_stars.append(Vector3(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0), r.randf_range(0.3, 1.0)))
+		var s: Vector3 = Vector3(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0), r.randf_range(0.3, 1.0))
+		if Vector2(s.x, s.y).distance_to(GAP_AT) > GAP_R * 1.5:
+			_stars.append(s)
+	for i in GAP_STARS:
+		var at: Vector2 = GAP_AT + Vector2.from_angle(TAU * float(i) / float(GAP_STARS)) * GAP_R
+		_stars.append(Vector3(at.x, at.y, 0.95))
 
 
-## Открыть: смотрим на мир, куда сейчас собираем груз (или на свой). from_cabin —
+## Открыть: смотрим на край, куда сейчас собираем груз (или на свой). from_cabin —
 ## карта в кабине котолёта: вместо Звёздочки подсказывает бортовой компьютер.
 func open(p, from_cabin: bool = false) -> bool:
 	if Time.get_ticks_msec() - closed_ms < 350:
@@ -78,6 +107,7 @@ func open(p, from_cabin: bool = false) -> bool:
 	sel = maxi(0, Biomes.ORDER.find(b))
 	_star_in = FIRST_STAR
 	_shoot = {}
+	_say_news()
 	visible = true
 	queue_redraw()
 	return true
@@ -138,16 +168,33 @@ func _on_shooting_star() -> void:
 
 
 ## Строка звездочёта или ответ котолёта (pick_target) — ключ, Tr.pack или уже на языке игрока.
-func _say(s: String) -> void:
+func _say(s: String, secs: float = 4.0) -> void:
 	if s == "":
 		return
 	note = Tr.shown(s)
-	_note_t = 4.0
+	_note_t = secs
+
+
+## Письмо из этого края сложено — и на Мурре видно то, о чём в нём написано.
+static func told(land: String) -> bool:
+	return Tech.letter_done(SevenLetters.index_of(land))
+
+
+## Рисунок переменился с прошлого раза — первым делом об этом. Звезда подождёт, пока дочитают.
+func _say_news() -> void:
+	var line: String = ""
+	for land in NEWS:
+		if told(land) and not _told.has(land):
+			_told[land] = true
+			line = String((NEWS[land] as Array)[1 if cabin else 0])
+	if line != "":
+		_say(line, 6.0)
+		_star_in = 6.5
 
 
 # ------------------------------------------------------------------ ВВОД
 
-## Клавиши (UI._input, пока открыт): A/← и D/→ — листать миры, пробел/Enter — летим туда.
+## Клавиши (UI._input, пока открыт): A/← и D/→ — листать края, пробел/Enter — летим туда.
 func key(code: int) -> bool:
 	match code:
 		KEY_A, KEY_LEFT:
@@ -169,7 +216,7 @@ func step(d: int) -> void:
 	queue_redraw()
 
 
-## «Летим туда!»: выбрать мир целью котолёта (как стрелки доски склада).
+## «Летим туда!»: выбрать край целью котолёта (как стрелки доски склада).
 func fly_here() -> void:
 	var v = Game.voyage
 	if v == null:
@@ -192,7 +239,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## Клик или тап (сценарии зовут напрямую): кнопки, стрелки, планета.
+## Клик или тап (сценарии зовут напрямую): кнопки, стрелки, край на планете.
 func click(pos: Vector2) -> void:
 	if close_rect().has_point(pos):
 		close()
@@ -206,36 +253,108 @@ func click(pos: Vector2) -> void:
 	if fly_rect().has_point(pos) and _fly_shown():
 		fly_here()
 		return
-	for i in Biomes.ORDER.size():
-		if planet_pos(i).distance_to(pos) <= planet_r(i) + 6.0:
-			sel = i
-			Sfx.play("pickup", -14.0, 1.25)
-			return
+	var i: int = land_near(pos)
+	if i >= 0:
+		sel = i
+		Sfx.play("pickup", -14.0, 1.25)
 
 
 # ------------------------------------------------------------------ РАСКЛАДКА
 
-## Раскладка сверху вниз: линза, имя мира, что там, груз, «Летим туда!», клавиши,
-## плашка Звёздочки. Линза — сколько останется по высоте (на телефоне — меньше).
+## Ниже этого — телефон лёжа: линза слева, слова справа.
+const LOW: float = 430.0
+## Строк у слов о крае, у груза и у реплики, не больше.
+const LINES: int = 3
+
+## Раскладка этого кадра: считается один раз, спрашивают её десятки раз.
+var _laid: Dictionary = {}
+var _laid_for: Array = []
+
+
 func _lay() -> Dictionary:
+	var now: Array = [Engine.get_process_frames(), size, sel, note, cabin]
+	if now != _laid_for:
+		_laid_for = now
+		_laid = _lay_out()
+	return _laid
+
+
+## Место без полей и выреза экрана (UI.window_room) — в точках слоя UI.
+func _room() -> Rect2:
+	var room: Rect2 = UI.window_room()
+	return Rect2(room.position / UI.ui_scale, room.size / UI.ui_scale)
+
+
+## Сверху вниз: линза, имя края, что там, груз, «Летим туда!», клавиши, плашка Звёздочки. Линза — сколько
+## останется по высоте. На телефоне лёжа так не встаёт: линза — слева во всю высоту, слова — справа.
+## Длинное переносится. Раньше строка на телефоне обрывалась на полуслове, а «Летим туда!» пряталась
+## под плашкой.
+func _lay_out() -> Dictionary:
 	var ft: float = float(UI.FONT["title"])
 	var fb: float = float(UI.FONT["body"])
 	var fs: float = float(UI.FONT["small"])
-	var below: float = ft + fb + fs + 44.0 + fs + 58.0 + 6.0 * 6.0 + 24.0
-	var r: float = floorf(maxf(60.0, minf(size.x * 0.36, (size.y - 20.0 - below) * 0.5)))
-	var c: Vector2 = Vector2(floorf(size.x * 0.5), 16.0 + r)
+	var b: String = Biomes.ORDER[sel]
+	var d: Dictionary = {"status": status_line(b), "cargo": cargo_line(b), "say": plate_line(), "low": size.y < LOW}
+	var room: Rect2 = _room()
+	if bool(d["low"]):
+		return _lay_low(d, room)
+	var w: float = room.size.x - 28.0
+	var lead: float = _row(UI.FONT["body"])
+	var row: float = _row(UI.FONT["small"])
+	var status_n: int = _rows(d["status"], w, UI.FONT["body"])
+	var cargo_n: int = _rows(d["cargo"], w, UI.FONT["small"])
+	var say_n: int = _rows(d["say"], room.size.x - 88.0, UI.FONT["small"])
+	var more: float = lead * float(status_n - 1) + row * float(cargo_n + say_n - 2)
+	var below: float = ft + fb + fs + 44.0 + fs + 58.0 + 6.0 * 6.0 + 24.0 + more
+	var r: float = floorf(maxf(60.0, minf(size.x * 0.36, (room.size.y - below) * 0.5)))
+	var c: Vector2 = Vector2(floorf(room.get_center().x), room.position.y + 6.0 + r)
+	d.merge({"r": r, "c": c, "prev": Rect2(c.x - r - 58.0, c.y - 26.0, 48.0, 52.0), "next": Rect2(c.x + r + 10.0, c.y - 26.0, 48.0, 52.0)})
 	var y: float = c.y + r + 12.0
-	var d: Dictionary = {"r": r, "c": c, "title": y}
+	d["title_at"] = Rect2(room.position.x, y, room.size.x, ft)
 	y += ft + 6.0
-	d["status"] = y
-	y += fb + 6.0
-	d["cargo"] = y
-	y += fs + 8.0
-	d["fly"] = Rect2(Vector2(c.x - 110.0, y), Vector2(220.0, 44.0))
-	y += 44.0 + 6.0
-	d["keys"] = y
-	d["plate"] = Rect2(Vector2(16.0, size.y - 74.0), Vector2(size.x - 32.0, 58.0))
+	d["status_at"] = Rect2(room.position.x + 14.0, y, w, lead * float(status_n))
+	y += fb + 6.0 + lead * float(status_n - 1)
+	d["cargo_at"] = Rect2(room.position.x + 14.0, y, w, row * float(cargo_n))
+	y += fs + 8.0 + row * float(cargo_n - 1)
+	d["fly"] = Rect2(c.x - 110.0, y, 220.0, 44.0)
+	d["keys_y"] = y + 50.0
+	var high: float = 58.0 + row * float(say_n - 1)
+	d["plate"] = Rect2(room.position.x + 6.0, room.end.y - 6.0 - high, room.size.x - 12.0, high)
 	return d
+
+
+## Телефон лёжа. Стрелки — по бокам имени края; плашке достаётся то, что осталось внизу.
+func _lay_low(d: Dictionary, room: Rect2) -> Dictionary:
+	var r: float = floorf(minf((room.size.y - 18.0) * 0.5, room.size.x * 0.21))
+	var c: Vector2 = Vector2(room.position.x + r + 9.0, floorf(room.get_center().y))
+	var x: float = c.x + r + 16.0
+	var w: float = room.end.x - x
+	var row: float = _row(UI.FONT["small"])
+	var shut: Rect2 = close_rect()
+	d.merge({"r": r, "c": c, "prev": Rect2(x, shut.position.y, 44.0, 44.0), "next": Rect2(shut.position.x - 50.0, shut.position.y, 44.0, 44.0)})
+	d["title_at"] = Rect2(x + 46.0, shut.position.y, shut.position.x - 52.0 - x - 46.0, 44.0)
+	var y: float = shut.end.y + 4.0
+	for part in ["status", "cargo"]:
+		var tall: float = row * float(_rows(d[part], w, UI.FONT["small"])) if d[part] != "" else 0.0
+		d[part + "_at"] = Rect2(x, y, w, tall)
+		y += tall + (4.0 if tall > 0.0 else 0.0)
+	d["fly"] = Rect2(x + floorf((w - 220.0) * 0.5), y, 220.0, 44.0)
+	if _fly_shown():
+		y += 48.0
+	var high: float = minf(room.end.y - y, 46.0 + row * float(_rows(d["say"], w - 76.0, UI.FONT["small"])))
+	d["plate"] = Rect2(x, room.end.y - high, w, high)
+	return d
+
+
+## Высота строки кегля fs и сколько строк займёт текст в ширине w (пустой — одну: место под него есть).
+func _row(fs: int) -> float:
+	return ceilf(ThemeDB.fallback_font.get_height(fs))
+
+
+func _rows(text: String, w: float, fs: int) -> int:
+	var font: Font = ThemeDB.fallback_font
+	var high: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y
+	return clampi(roundi(high / font.get_height(fs)), 1, LINES)
 
 
 func lens_center() -> Vector2:
@@ -246,39 +365,60 @@ func lens_r() -> float:
 	return float(_lay()["r"])
 
 
-func planet_pos(i: int) -> Vector2:
-	var n: int = Biomes.ORDER.size()
-	var r: float = lens_r()
-	var k: float = (float(i) / float(n - 1)) * 2.0 - 1.0
-	return lens_center() + Vector2(k * r * 0.72, r * (0.2 * sin(float(i) * 1.7 + 0.4) + 0.02)).round()
+func globe_center() -> Vector2:
+	return (lens_center() + Vector2(0.0, lens_r() * SINK)).round()
 
 
-## Миров больше шести (Ёлочный лес, #1245) — планеты чуть мельче: цепочка влезает в линзу и
-## планеты не налезают друг на друга.
-func planet_r(i: int) -> float:
-	var k: float = minf(1.0, 6.0 / float(maxi(1, Biomes.ORDER.size())))
-	return roundf(lens_r() * [0.13, 0.105, 0.115, 0.125, 0.11, 0.125, 0.12][i % 7] * k)
+func globe_r() -> float:
+	return roundf(lens_r() * GLOBE)
+
+
+## Середина края i на экране и радиус его пятна. Верхние края поднимаются вместе с боком Мурры.
+func land_pos(i: int) -> Vector2:
+	var at: Vector2 = MurraGlobe.land_at(i)
+	return (globe_center() + at * globe_r()).round() - Vector2(0.0, _breath() if at.y < 0.0 else 0.0)
+
+
+func land_r() -> float:
+	return roundf(globe_r() * MurraGlobe.LAND_R)
+
+
+## Край под пальцем: ближний, если он не дальше шести точек от пятна (−1 — мимо).
+func land_near(pos: Vector2) -> int:
+	var best: int = -1
+	var near: float = land_r() + 6.0
+	for i in Biomes.ORDER.size():
+		if land_pos(i).distance_to(pos) < near:
+			near = land_pos(i).distance_to(pos)
+			best = i
+	return best
+
+
+## На сколько px поднят бок Мурры: после письма с Гор она дышит.
+func _breath() -> float:
+	if not told(Biomes.MOUNTAINS):
+		return 0.0
+	return roundf(globe_r() * BREATH * (0.5 - 0.5 * cos(_t / BREATH_TIME * TAU)))
 
 
 func close_rect() -> Rect2:
-	return Rect2(Vector2(size.x - 56.0, 12.0), Vector2(44.0, 44.0))
+	var room: Rect2 = _room()
+	return Rect2(Vector2(room.end.x - 46.0, room.position.y + 2.0), Vector2(44.0, 44.0))
 
 
 func prev_rect() -> Rect2:
-	var c: Vector2 = lens_center()
-	return Rect2(Vector2(c.x - lens_r() - 58.0, c.y - 26.0), Vector2(48.0, 52.0))
+	return _lay()["prev"]
 
 
 func next_rect() -> Rect2:
-	var c: Vector2 = lens_center()
-	return Rect2(Vector2(c.x + lens_r() + 10.0, c.y - 26.0), Vector2(48.0, 52.0))
+	return _lay()["next"]
 
 
 func fly_rect() -> Rect2:
 	return _lay()["fly"]
 
 
-## «Летим туда!» видна: мир открыт, не здесь и ещё не цель.
+## «Летим туда!» видна: край открыт, не здесь и ещё не цель.
 func _fly_shown() -> bool:
 	var v = Game.voyage
 	if v == null:
@@ -287,7 +427,7 @@ func _fly_shown() -> bool:
 	return v.can_fly_to(b) and b != v.target_biome()
 
 
-## Мир виден в телескоп: были, здесь или следующий по цепочке — остальные силуэтом с «?».
+## Край виден в телескоп: были, здесь или следующий по цепочке — остальные тёмные, с «?».
 func known(i: int) -> bool:
 	var v = Game.voyage
 	if v == null:
@@ -309,9 +449,8 @@ func _draw() -> void:
 	var nt: bool = night()
 	_draw_sky(c, r, nt)
 	if v != null:
+		_draw_globe(v)
 		_draw_route(v)
-		for i in Biomes.ORDER.size():
-			_draw_planet(i, v)
 		_draw_markers(v)
 	if not _shoot.is_empty():
 		var k: float = float(_shoot["t"]) / STAR_LIFE
@@ -322,7 +461,7 @@ func _draw() -> void:
 		draw_rect(Rect2(head.round() - Vector2(1, 1), Vector2(3, 3)), Color(1, 1, 0.9, 1.0 - k * 0.5))
 	_draw_tube(c, r)
 	_draw_buttons(font)
-	_draw_info(font, v)
+	_draw_info(font)
 
 
 ## Небо в круге линзы: полосы по 4 px (пиксельный градиент), звёзды ночью.
@@ -345,7 +484,7 @@ func _draw_sky(c: Vector2, r: float, nt: bool) -> void:
 			var sz: float = 2.0 if s.z > 0.85 else 1.0
 			draw_rect(Rect2(p.round(), Vector2(sz, sz)), Color(1.0, 0.97, 0.85, a))
 	else:
-		# Днём — пара облачков: ближние миры видно, звёзды — нет.
+		# Днём — пара облачков: Мурру видно, звёзды — нет.
 		for i in 3:
 			var cp: Vector2 = c + Vector2(fmod(_t * 6.0 + float(i) * 170.0, r * 2.0) - r, -r * 0.55 + float(i) * r * 0.45)
 			if cp.distance_to(c) < r - 30.0:
@@ -353,119 +492,97 @@ func _draw_sky(c: Vector2, r: float, nt: bool) -> void:
 				draw_rect(Rect2((cp + Vector2(8, -4)).round(), Vector2(16, 4)), Color(1, 1, 1, 0.55))
 
 
-## Пунктир маршрута между мирами по цепочке: пройденный — ярче.
+## Мурра в линзе: картинка (MurraGlobe), а поверх — дыхание и огонёк. На вдохе верхняя половина
+## приподнимается, и щель под ней закрывает её же нижняя строка.
+func _draw_globe(v) -> void:
+	var r: float = globe_r()
+	var seen: int = 0
+	var open: int = 0
+	for i in Biomes.ORDER.size():
+		var b: String = Biomes.ORDER[i]
+		seen |= int(known(i)) << i
+		open |= int(v.visited.has(b) or b == v.biome or v.can_fly_to(b)) << i
+	var cat: bool = told(Biomes.BONES)
+	if _art_key != [r, seen, open, cat]:
+		_art_key = [r, seen, open, cat]
+		_art = ImageTexture.create_from_image(MurraGlobe.paint(r, seen, open, cat))
+	var dot: float = float(MurraGlobe.dot(r))
+	var side: float = float(_art.get_width())
+	var half: float = side * 0.5
+	var c: Vector2 = globe_center()
+	var left: float = c.x - half * dot
+	var up: float = _breath()
+	draw_texture_rect_region(_art, Rect2(left, c.y, side * dot, half * dot), Rect2(0.0, half, side, half))
+	if up > 0.0:
+		draw_texture_rect_region(_art, Rect2(left, c.y - up, side * dot, up), Rect2(0.0, half - 1.0, side, 1.0))
+	draw_texture_rect_region(_art, Rect2(left, c.y - up - half * dot, side * dot, half * dot), Rect2(0.0, 0.0, side, half))
+	if told(Biomes.HELL):
+		_draw_ember((c - Vector2(0.0, up * 0.5)).round(), dot)
+
+
+## Огонёк в серединке Мурры — там тот, кто стучит: две короткие, одна длинная, как прыгает конверт над
+## терминалом (LetterMarks.KNOCKS). При настройке «Меньше глитча и мерцания» горит ровно.
+func _draw_ember(at: Vector2, dot: float) -> void:
+	var t: float = fmod(_t, LetterMarks.KNOCK_EVERY)
+	var lit: bool = GlitchFx.calm
+	for k in LetterMarks.KNOCKS:
+		lit = lit or (t >= float(k[0]) and t < float(k[0]) + float(k[1]))
+	var glow: float = 1.0 if lit else 0.3
+	for ring in [[8.0, 0.10], [5.5, 0.16], [3.5, 0.28]]:
+		draw_circle(at, float(ring[0]) * dot, Color(1.0, 0.74, 0.36, float(ring[1]) * glow))
+	var core: Color = Color("#FFE9A8") if lit else Color("#C98A4A")
+	draw_rect(Rect2(at - Vector2(2.5, 0.5) * dot, Vector2(5.0, 1.0) * dot), core.darkened(0.12))
+	draw_rect(Rect2(at - Vector2(0.5, 2.5) * dot, Vector2(1.0, 5.0) * dot), core.darkened(0.12))
+	draw_rect(Rect2(at - Vector2(1.5, 1.5) * dot, Vector2(3.0, 3.0) * dot), core)
+
+
+## Пунктир маршрута от края к краю по цепочке: пройденный — ярче. Значки краёв не перечёркивает.
 func _draw_route(v) -> void:
+	var skip: float = land_r() * 0.62
 	for i in Biomes.ORDER.size() - 1:
-		var a: Vector2 = planet_pos(i)
-		var b: Vector2 = planet_pos(i + 1)
+		var a: Vector2 = land_pos(i)
+		var b: Vector2 = land_pos(i + 1)
 		var done: bool = v.visited.has(Biomes.ORDER[i + 1])
-		var open: bool = known(i + 1)
-		var col: Color = Color(C_ROUTE, 0.9 if done else (0.55 if open else 0.18))
+		var col: Color = Color(C_ROUTE, 0.9 if done else (0.6 if known(i + 1) else 0.25))
 		var d: float = a.distance_to(b)
-		var dir: Vector2 = (b - a) / d
-		var s: float = planet_r(i) + 4.0
-		while s < d - planet_r(i + 1) - 4.0:
-			draw_rect(Rect2((a + dir * s).round(), Vector2(2, 2)), col)
+		var s: float = skip
+		while s < d - skip:
+			draw_rect(Rect2(a.lerp(b, s / d).round(), Vector2(2, 2)), col)
 			s += 6.0
 
 
-## Планета: пиксельный круг цвета биома, тень снизу-справа, приметы мира.
-func _draw_planet(i: int, v) -> void:
-	var b: String = Biomes.ORDER[i]
-	var p: Vector2 = planet_pos(i)
-	var r: float = planet_r(i)
-	var base: Color = Biomes.COLORS.get(b, Color.WHITE)
-	var seen: bool = known(i)
-	if not seen:
-		base = Color(0.16, 0.16, 0.24)
-	elif not v.visited.has(b) and b != v.biome and not v.can_fly_to(b):
-		base = base.darkened(0.35)
-	draw_circle(p, r + 1.0, C_FRAME)
-	draw_circle(p, r, base)
-	# Приметы — только у видимых миров.
-	if seen:
-		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-		rng.seed = 101 + i * 7
-		match b:
-			Biomes.MEADOW:
-				for k in 4:
-					var o: Vector2 = Vector2(rng.randf_range(-0.6, 0.5), rng.randf_range(-0.5, 0.5)) * r
-					draw_rect(Rect2((p + o).round(), Vector2(roundf(r * 0.45), roundf(r * 0.25))), Color("#4A90E8"))
-				draw_rect(Rect2((p + Vector2(-r * 0.5, -r * 0.6)).round(), Vector2(roundf(r * 0.6), 2)), Color(1, 1, 1, 0.8))
-			Biomes.SNOW:
-				draw_rect(Rect2((p + Vector2(-r * 0.6, -r * 0.85)).round(), Vector2(roundf(r * 1.2), roundf(r * 0.35))), Color.WHITE)
-				for k in 5:
-					var o2: Vector2 = Vector2(rng.randf_range(-0.6, 0.5), rng.randf_range(-0.2, 0.6)) * r
-					draw_rect(Rect2((p + o2).round(), Vector2(3, 2)), Color("#9AC8E8"))
-			Biomes.MUSHROOM:
-				for k in 5:
-					var o3: Vector2 = Vector2(rng.randf_range(-0.6, 0.5), rng.randf_range(-0.6, 0.5)) * r
-					draw_rect(Rect2((p + o3).round(), Vector2(4, 3)), Color("#E0483E"))
-					draw_rect(Rect2((p + o3 + Vector2(1, 0)).round(), Vector2(1, 1)), Color.WHITE)
-			Biomes.CITY:
-				for k in 9:
-					var o4: Vector2 = Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6)) * r
-					draw_rect(Rect2((p + o4).round(), Vector2(2, 2)), Color("#FFF27A") if night() else Color("#B07A3A"))
-			Biomes.MOUNTAINS:
-				for k in 3:
-					var bx: float = p.x - r * 0.6 + float(k) * r * 0.45
-					var by: float = p.y + r * 0.2
-					draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + r * 0.22, by - r * 0.5),
-							Vector2(bx + r * 0.44, by)]), Color("#5E6878"))
-					draw_rect(Rect2(Vector2(bx + r * 0.2, by - r * 0.5).round(), Vector2(2, 2)), Color.WHITE)
-			Biomes.BONES:
-				# Костяной край: светлые косточки по охристой планете.
-				for k in 4:
-					var o7: Vector2 = Vector2(rng.randf_range(-0.6, 0.4), rng.randf_range(-0.5, 0.5)) * r
-					draw_line((p + o7).round(), (p + o7 + Vector2(r * 0.3, r * 0.12)).round(), Color("#FFF6E0"), 2.0)
-			Biomes.FOREST:
-				# Ёлочный лес: тёмные ёлочки по всей планете.
-				for k in 6:
-					var o6: Vector2 = Vector2(rng.randf_range(-0.6, 0.5), rng.randf_range(-0.5, 0.5)) * r
-					var tp: Vector2 = (p + o6).round()
-					draw_colored_polygon(PackedVector2Array([tp + Vector2(-3, 3), tp + Vector2(0, -4), tp + Vector2(3, 3)]),
-							Color("#1E5A3A"))
-			Biomes.HELL:
-				for k in 4:
-					var o5: Vector2 = Vector2(rng.randf_range(-0.6, 0.3), rng.randf_range(-0.6, 0.5)) * r
-					draw_line((p + o5).round(), (p + o5 + Vector2(r * 0.35, r * 0.15)).round(), Color("#FFD86E"), 1.0)
-	# Тень ночной стороны и блик.
-	draw_arc(p, r - 2.0, 0.1, PI * 0.6, 12, Color(0, 0, 0, 0.28), 4.0)
-	draw_rect(Rect2((p + Vector2(-r * 0.55, -r * 0.55)).round(), Vector2(2, 2)), Color(1, 1, 1, 0.75))
-	if not seen:
-		var font: Font = ThemeDB.fallback_font
-		draw_string(font, p + Vector2(-r, 6.0), "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(r * 1.1),
-				Color(0.85, 0.85, 1.0, 0.8))
-
-
-## Флажок «мы здесь», кольцо цели, котолёт на маршруте, рамка выбранного мира.
+## Флажок «мы здесь», кольцо цели, котолёт на маршруте, рамка выбранного края.
 func _draw_markers(v) -> void:
 	var here: int = Biomes.ORDER.find(String(v.biome))
 	var tgt: int = Biomes.ORDER.find(String(v.target_biome()))
 	if here >= 0:
-		var p: Vector2 = planet_pos(here)
-		var top: Vector2 = p + Vector2(0.0, -planet_r(here) - 2.0)
+		var top: Vector2 = land_pos(here) + Vector2(0.0, -land_r() - 2.0)
 		draw_line(top, top + Vector2(0, -14), C_TEXT, 2.0)
 		draw_colored_polygon(PackedVector2Array([top + Vector2(1, -14), top + Vector2(11, -11), top + Vector2(1, -8)]),
 				Color("#E8483A"))
 	if tgt >= 0 and tgt != here:
-		var tp: Vector2 = planet_pos(tgt)
+		var tp: Vector2 = land_pos(tgt)
 		var pulse: float = 0.5 + 0.5 * sin(_t * 4.0)
-		draw_arc(tp, planet_r(tgt) + 5.0 + pulse * 2.0, 0.0, TAU, 32, Color(C_ROUTE, 0.7 + 0.3 * pulse), 2.0)
+		draw_arc(tp, land_r() + 3.0 + pulse * 2.0, 0.0, TAU, 32, Color(C_ROUTE, 0.7 + 0.3 * pulse), 2.0)
 		if here >= 0:
-			# Котолёт летит по пунктиру от «мы здесь» к цели.
-			var hp: Vector2 = planet_pos(here)
-			var k: float = fmod(_t * 0.25, 1.0)
-			var at: Vector2 = hp.lerp(tp, 0.15 + 0.7 * k)
-			_draw_rocket(at, (tp - hp).normalized())
-	var sp: Vector2 = planet_pos(sel)
-	var sr: float = planet_r(sel) + 10.0
+			_fly_over(land_pos(here), tp)
+	var sp: Vector2 = land_pos(sel)
+	var sr: float = land_r() + 7.0
 	var col: Color = Color(1, 1, 1, 0.9)
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
 			var corner: Vector2 = sp + Vector2(sx, sy) * sr
 			draw_line(corner, corner - Vector2(sx * 6.0, 0), col, 2.0)
 			draw_line(corner, corner - Vector2(0, sy * 6.0), col, 2.0)
+
+
+## Котолёт летит над Муррой от «мы здесь» к цели: дугой наружу, а не сквозь серединку.
+func _fly_over(from: Vector2, to: Vector2) -> void:
+	var away: Vector2 = (from + to) * 0.5 - globe_center()
+	var out: Vector2 = away.normalized() if away.length() > 4.0 else (to - from).orthogonal().normalized()
+	var lift: float = globe_r() * 0.3
+	var k: float = 0.1 + 0.8 * fmod(_t * 0.25, 1.0)
+	_draw_rocket(from.lerp(to, k) + out * sin(PI * k) * lift, (to - from + out * cos(PI * k) * PI * lift).normalized())
 
 
 ## Маленький котолёт: рыжий бак, красный нос, огонёк из сопла.
@@ -509,44 +626,64 @@ func _draw_buttons(font: Font) -> void:
 				Color.WHITE)
 
 
-## Низ: имя мира, что там, открыт ли, груз; Звёздочка подсказывает.
-func _draw_info(font: Font, v) -> void:
+## Слова под линзой (на телефоне лёжа — справа от неё): имя края, что там, открыт ли, груз; Звёздочка
+## подсказывает.
+func _draw_info(font: Font) -> void:
 	var fb: int = UI.FONT["body"]
 	var fs: int = UI.FONT["small"]
 	var ft: int = UI.FONT["title"]
 	var b: String = Biomes.ORDER[sel]
 	var seen: bool = known(sel)
 	var lay: Dictionary = _lay()
-	var title: String = tr(Biomes.name_of(b)) if seen else tr("Далёкий мир")
-	draw_string(font, Vector2(0, float(lay["title"]) + ft), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, ft,
-			Biomes.COLORS.get(b, C_TEXT) if seen else C_DIM)
-	draw_string(font, Vector2(24, float(lay["status"]) + fb), status_line(b) if v != null else "",
-			HORIZONTAL_ALIGNMENT_CENTER, size.x - 48.0, fb, C_TEXT)
-	var cargo: String = cargo_line(b)
-	if cargo != "":
-		draw_string(font, Vector2(24, float(lay["cargo"]) + fs), cargo, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48.0,
-				fs, C_DIM)
-	# Звёздочка в углу и её реплика (в кабине котолёта — бортовой компьютер).
-	var say: String = plate_line()
+	var low: bool = lay["low"]
+	var title: String = tr(Biomes.name_of(b)) if seen else tr("Далёкий край")
+	var at: Rect2 = lay["title_at"]
+	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ft).x > at.size.x:
+		ft = fb
+	draw_string(font, Vector2(at.position.x, at.position.y + (30.0 if low else float(ft))), title,
+			HORIZONTAL_ALIGNMENT_CENTER, at.size.x, ft, Biomes.COLORS.get(b, C_TEXT) if seen else C_DIM)
+	_draw_rows(font, lay["status_at"], lay["status"], fs if low else fb, C_TEXT)
+	_draw_rows(font, lay["cargo_at"], lay["cargo"], fs, C_DIM)
+	_draw_plate(font, lay)
+	if low:
+		return   # что нажимать, видно и так: места под строку клавиш нет
+	var keys: String = tr("Тап по краю или ◀ ▶ — смотреть края   × — закрыть") if UI.touch_on \
+			else (tr("◀ ▶ — смотреть края   A — летим туда   B — закрыть") if GamePad.active
+			else HUD.device_words(tr("A/D или ◀ ▶ — смотреть края   Пробел — летим туда   E — закрыть")))
+	draw_string(font, Vector2(0, float(lay["keys_y"]) + fs), keys, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, C_DIM)
+
+
+## Плашка: Звёздочка и её реплика (в кабине котолёта — бортовой компьютер). Не хватает высоты — без имени.
+func _draw_plate(font: Font, lay: Dictionary) -> void:
+	var fs: int = UI.FONT["small"]
+	var say: String = lay["say"]
 	var rare: bool = note == "" and say == city_rare_line() and say != ""
 	var plate: Rect2 = lay["plate"]
 	draw_rect(plate, Color(0.1, 0.09, 0.14, 0.92))
 	draw_rect(plate, C_BRASS, false, 1.0)
+	var feet: float = minf(52.0, plate.size.y - 6.0)
 	if cabin:
-		_draw_console(plate.position + Vector2(30, 46))
+		_draw_console(plate.position + Vector2(30.0, minf(46.0, feet)))
 	else:
-		_draw_stargazer(plate.position + Vector2(30, 52))
-	draw_string(font, plate.position + Vector2(64, 24), tr("Бортовой компьютер:") if cabin else tr("Звёздочка:"),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_BRASS_HI)
-	draw_string(font, plate.position + Vector2(64, 46), say, HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 76.0, fs,
-			C_WARN if note != "" else (CityShop.RARE_COLOR if rare else C_TEXT))
-	var keys: String = tr("Тап по планете или ◀ ▶ — смотреть миры   × — закрыть") if UI.touch_on \
-			else (tr("◀ ▶ — смотреть миры   A — летим туда   B — закрыть") if GamePad.active
-			else HUD.device_words(tr("A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть")))
-	draw_string(font, Vector2(0, float(lay["keys"]) + fs), keys, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, C_DIM)
+		_draw_stargazer(plate.position + Vector2(30.0, feet))
+	var room: Rect2 = Rect2(plate.position + Vector2(64.0, 31.0), plate.size - Vector2(76.0, 35.0))
+	if plate.size.y >= 38.0 + _row(fs) * float(_rows(say, room.size.x, fs)) or not bool(lay["low"]):
+		draw_string(font, plate.position + Vector2(64.0, 24.0), tr("Бортовой компьютер:") if cabin else tr("Звёздочка:"),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_BRASS_HI)
+	else:
+		room = Rect2(plate.position + Vector2(64.0, 5.0), plate.size - Vector2(76.0, 9.0))
+	var most: int = maxi(1, int(room.size.y / _row(fs))) if bool(lay["low"]) else LINES
+	_draw_rows(font, room, say, fs, C_WARN if note != "" else (CityShop.RARE_COLOR if rare else C_TEXT),
+			HORIZONTAL_ALIGNMENT_LEFT, most)
 
 
-## Что с миром: мы здесь, были, открыт, закрыт (почему).
+func _draw_rows(font: Font, at: Rect2, text: String, fs: int, color: Color,
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, most: int = LINES) -> void:
+	if text != "":
+		draw_multiline_string(font, at.position + Vector2(0.0, font.get_ascent(fs)), text, align, at.size.x, fs, most, color)
+
+
+## Что с краем: мы здесь, были, открыт, закрыт (почему).
 func status_line(b: String) -> String:
 	var v = Game.voyage
 	if v == null:
@@ -555,7 +692,7 @@ func status_line(b: String) -> String:
 	if b == v.biome:
 		return tr("Мы здесь — %s") % blurb
 	if not known(Biomes.ORDER.find(b)):
-		return tr("Его ещё не разглядеть — сначала открой ближние миры")
+		return tr("Его ещё не разглядеть — сначала открой ближние края")
 	if v.visited.has(b):
 		return tr("Уже были: %s. Обратно — за четверть груза") % blurb
 	if v.can_fly_to(b):
@@ -563,7 +700,7 @@ func status_line(b: String) -> String:
 	return tr("Там %s. Закрыт: %s") % [blurb, Tr.shown(v.locked_reason(b))]
 
 
-## Груз для полёта в мир b (если туда можно): «брёвна 30, камень 80…».
+## Груз для полёта в край b (если туда можно): «брёвна 30, камень 80…».
 func cargo_line(b: String) -> String:
 	var v = Game.voyage
 	if v == null or not v.can_fly_to(b):
@@ -578,7 +715,7 @@ func cargo_line(b: String) -> String:
 	return tr("Груз для котолёта: ") + ", ".join(parts)
 
 
-## Строка на плашке внизу: свежая реплика (note); у планеты Города — редкость в его лавках
+## Строка на плашке внизу: свежая реплика (note); у Города котиков — редкость в его лавках
 ## (city_rare_line); иначе — Звёздочка или бортовой компьютер.
 func plate_line() -> String:
 	if note != "":
@@ -590,7 +727,7 @@ func plate_line() -> String:
 
 
 ## Редкость в лавках Города (CityShop.rare_line, ADR-020 § 6): когда, что и в какой лавке — пока
-## разглядываем планету Города и она видна (были или она следующая по цепочке). Смена у краёв
+## разглядываем Город и он виден (были или он следующий по цепочке). Смена у краёв
 ## одна, поэтому это повод прилететь в Город из другого края. В созвездии и на сервере одного
 ## края котолёт в Город не летает — строки нет; в кабине, когда курс уже на Город, компьютер
 ## говорит о старте. "" — нет строки.
@@ -610,21 +747,21 @@ func stargazer_line() -> String:
 		return tr("Смотри, какие звёзды!")
 	var b: String = Biomes.ORDER[sel]
 	if not night() and (wish_run != Game.fish_run or wish_day != Game.day_number):
-		return tr("Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!")
+		return tr("Днём видно только Мурру. Приходи ночью — может, упадёт звезда и сбудется желание!")
 	if bool(v.links_mode()):
 		# Созвездие: в телескоп видны края Мурры, а котолёт отсюда летает в миры соседей.
 		return tr("Отсюда котолёт летает в соседние миры: %s. Куда — выбирают стрелками на доске склада у котолёта.") % v.links_text()
 	if v.board_cell.x < 0 and bool(v.planet_locked()):
 		return tr("Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!")
 	if v.board_cell.x < 0:
-		return tr("Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!") % \
+		return tr("Котолёт полетит в «%s», если собрать груз. Поставь доску склада и сундуки рядом!") % \
 				tr(Biomes.name_of(v.target_biome() if v.target_biome() != "" else b))
 	if v.is_loaded():
 		return tr("Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт.")
 	if bool(v.cargo_ready):
 		return tr("Груз собран! Беги к доске склада — строй котолёт!")
 	if not bool(v.planet_locked()) and not v.can_fly_to(Biomes.next_of(v._frontier())) and Biomes.next_of(v._frontier()) != "":
-		return tr("Новый мир откроется, когда поможешь котикам: заданий %d из %d.") % [mini(int(v.village_done),
+		return tr("Новый край откроется, когда поможешь котикам: заданий %d из %d.") % [mini(int(v.village_done),
 				Biomes.TASKS_TO_OPEN), Biomes.TASKS_TO_OPEN]
 	return tr("Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!")
 
@@ -633,7 +770,7 @@ func stargazer_line() -> String:
 func cabin_line() -> String:
 	var v = Game.voyage
 	if v == null:
-		return tr("Бип! Выбери мир.")
+		return tr("Бип! Выбери край.")
 	var tb: String = String(v.target_biome())
 	if tb == "":
 		return tr("Бип! Лететь пока некуда: %s") % Tr.shown(v.locked_reason(Biomes.next_of(v.biome)))

@@ -39,6 +39,7 @@ func run() -> void:
 	Tech.add_fragment(Lore.note(rng))
 	var note: String = Lore.read(String(Tech.fragments[0]))
 	_check_texts()
+	_check_names()
 
 	for land in SevenLetters.LANDS.size():
 		var b: String = SevenLetters.LANDS[land]
@@ -108,6 +109,27 @@ func _check_texts() -> void:
 	ok("приписка двойника — ровно под одним письмом, его котика", twins == [String(Lore.impostor["full"])], str(twins))
 	ok("письмо кончается именем того, кто ищет дальше", Lore.letter_part(0, 2).contains(String(Lore.letter_author(1)["name"])),
 			Lore.letter_part(0, 2))
+
+
+## Тёзок нет (ADR-039, правило 10): письма пишут те, кого ищут, — а не дровосек с пенька и не
+## покупатель у прилавка. У соседа, соперников, хранителей и котят имена тоже свои.
+func _check_names() -> void:
+	var own: Array = ["Пушок", "Снежок", "Ириска"] + Village.KITTENS.values()
+	var others: Array = own + Workers.NAMES + Farm.NAMES
+	for npc in Village.NPCS:
+		others.append(String(npc["name"]).get_slice("-", 0))
+	var same: Array = (Lore.NAMES_M + Lore.NAMES_F).filter(func(n) -> bool: return others.has(n))
+	ok("клички семёрки — только их: ни у котёнка, ни у соседа, ни у работника, ни у покупателя таких нет", same.is_empty(), str(same))
+	for file in DirAccess.get_files_at("res://worlds"):
+		if file.ends_with(".json"):
+			var pack: Dictionary = WorldPack.parse(WorldPack.read_file("res://worlds/" + file)).get("pack", {})
+			var keeper: String = String((pack.get("keeper", {}) as Dictionary).get("name", ""))
+			if own.has(keeper) or (Farm.NAMES as Array).has(keeper):
+				same.append("%s: %s" % [file, keeper])
+	for n in own:
+		if own.count(n) > 1 or (Farm.NAMES as Array).has(n):
+			same.append(n)
+	ok("у соседа, соперников, хранителей наших миров и котят имена тоже свои", same.is_empty(), str(same))
 
 
 ## Мастерские края: роли, места и тайники — как у лора, собранного от сида края целиком (так было до

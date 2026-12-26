@@ -103,6 +103,9 @@ impl Scene {
         if self.world.carried_grave().is_some() {
             return hint(words::CARRIED);
         }
+        if let Some(words) = self.ride_words(true) {
+            return hint(words);
+        }
         // Своя постройка и дверь под E важнее ниндзя, а растение подождёт.
         let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
         let spelled = self.parry_words().filter(|_| idle);
@@ -120,9 +123,12 @@ impl Scene {
         match lines {
             Some(lines) => Some((lines, true)),
             None => {
+                // На санках «вниз» — тормоз, и как спрыгнуть с крыши, говорить незачем.
+                let rides = self.world.hero.gear.is_some();
+                let climb = self.climb_words().filter(|_| !rides);
                 let tired = (fatigue >= FATIGUE_TIRED).then_some(words::TIRED);
-                let words = self.climb_words().or_else(|| self.throw_words());
-                words.or(tired).and_then(hint)
+                let words = climb.or_else(|| self.throw_words()).or(tired);
+                words.or_else(|| self.ride_words(false)).and_then(hint)
             }
         }
     }

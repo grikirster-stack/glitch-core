@@ -89,6 +89,8 @@ enum Touch {
     Button(Action),
     /// Палец на мире или на карте.
     Field,
+    /// Один палец ведёт точку обзора в пробе тумана.
+    Explore,
     /// Палец в окне рюкзака.
     Window,
     /// Палец съехал с кнопки. Мира он не трогает, но может найти другую кнопку.
@@ -249,7 +251,7 @@ impl App {
     fn enter(&mut self, cell: Option<(i32, i32)>) {
         let player = worlds::player(&self.profile);
         let (mut world, cell, from) = match &self.page {
-            Some(Page::New(map)) => {
+            Some(Page::New(map, _)) => {
                 let mut world = GameWorld::new(map.seed, map.biome, player);
                 world.give_kit();
                 (world, cell, None)
@@ -366,7 +368,7 @@ impl App {
         Some(match (self.page.as_ref()?, step) {
             (Page::Own(_), 0) => Page::new(SEEDS[0], Biome::Meadow),
             (Page::Own(own), _) => self.own_page(turn(own.number, self.own.len())),
-            (Page::New(map), 0) => {
+            (Page::New(map, _), 0) => {
                 let next = SEEDS.iter().skip_while(|&&seed| seed != map.seed).nth(1);
                 match next {
                     Some(&seed) => Page::new(seed, map.biome),
@@ -374,7 +376,7 @@ impl App {
                     None => self.own_page(0),
                 }
             }
-            (Page::New(map), _) => {
+            (Page::New(map, _), _) => {
                 let all = Biome::ALL;
                 Page::new(map.seed, all[turn(map.biome as usize, all.len())])
             }
@@ -391,10 +393,26 @@ impl App {
             return;
         }
         if self.page.is_some() {
+            if matches!(
+                action,
+                Action::Use | Action::Left | Action::Right | Action::Place
+            ) {
+                for touch in self.touches.values_mut() {
+                    if *touch == Touch::Explore {
+                        *touch = Touch::Blocked;
+                    }
+                }
+            }
             match action {
                 Action::Atlas | Action::Jump => self.toggle_atlas(),
                 Action::Enter => self.enter(None),
                 Action::File => self.asking = true,
+                Action::Use => {
+                    if let Some(page) = &mut self.page {
+                        page.toggle_fog();
+                    }
+                    self.refusal = None;
+                }
                 _ => {
                     self.page = self.turn_page(action).or(self.page.take());
                     self.refusal = None;
@@ -494,6 +512,14 @@ impl App {
             return;
         }
         match touch {
+            Some(Touch::Explore) => {
+                if let (Some(Page::New(map, Some(view))), Some(row)) =
+                    (&mut self.page, atlas::row_at(y).filter(|_| in_view))
+                {
+                    view.drag(map, x, row);
+                }
+                return;
+            }
             // Окно закрыли этим же пальцем.
             Some(Touch::Window) => return,
             // Палец, который начал с мира, ведёт прицел и над кнопками.
@@ -548,8 +574,23 @@ impl App {
                 self.mouse = (x, y);
                 self.taps[0] = TAP;
             }
-        } else if let Some(row) = atlas::row_at(y).filter(|_| self.page.is_some() && in_view) {
-            self.enter(Some((x, row)));
+        } else if let Some(page) = self.page.as_mut().filter(|_| in_view) {
+            if page.fog_button(x, y) && previous.is_none() {
+                self.touches.insert(id, Touch::Blocked);
+                self.trigger(Action::Use);
+            } else if let Some(row) = atlas::row_at(y) {
+                if let Page::New(map, Some(view)) = page {
+                    if previous.is_some() || self.touches.values().any(|t| *t == Touch::Explore) {
+                        self.touches.insert(id, Touch::Blocked);
+                    } else {
+                        self.touches.insert(id, Touch::Explore);
+                        self.refusal = None;
+                        view.visit(map, (x, row));
+                    }
+                } else {
+                    self.enter(Some((x, row)));
+                }
+            }
         } else if self.page.is_none() && in_view && previous.is_none() {
             // Перемещение пальца не копает цепочку клеток.
             let (cx, cy) = (x / CELL, y / CELL);

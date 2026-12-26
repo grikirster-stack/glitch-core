@@ -58,9 +58,11 @@ pub mod ninja;
 pub mod pixels;
 pub mod shades;
 pub mod shadow;
+pub mod skis;
 pub mod sky;
 pub mod sparks;
 pub mod street;
+mod tilt;
 pub mod view;
 
 // Звук.

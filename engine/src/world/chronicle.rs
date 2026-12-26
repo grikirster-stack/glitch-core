@@ -1,5 +1,5 @@
 //! Хроника мира, страница «Мир» журнала (scripts/world/chronicle.gd). Живёт в файле мира. Пока
-//! ядро пишет в неё одно событие — кто нашёл секретный рецепт.
+//! ядро пишет в неё, кто нашёл секретный рецепт и кто поставил рекорд курорта.
 
 use super::GameWorld;
 use crate::godot::{Dictionary, Variant};
@@ -15,9 +15,41 @@ fn list(value: Variant) -> Vec<Variant> {
     }
 }
 
+/// Добавить событие к записанным. У такого же растёт счёт, а рекорд остаётся один — последний.
+fn add(events: &mut Vec<Variant>, kind: &str, who: &str, count: i64) {
+    let is_record = matches!(kind, "jump" | "speed");
+    let head: [Variant; 3] = [kind.into(), who.into(), "".into()];
+    let known = if is_record { &head[..1] } else { &head };
+    let same = |event: &Variant| {
+        event
+            .as_array()
+            .is_some_and(|event| event.starts_with(known))
+    };
+    if let Some(place) = events.iter().position(same) {
+        let written = match &mut events[place] {
+            Variant::Array(event) => event.get_mut(3),
+            _ => None,
+        };
+        let Some(written) = written else { return };
+        let before = written.as_int().unwrap_or(0);
+        if !is_record {
+            *written = before.saturating_add(count).into();
+            return;
+        }
+        if count < before {
+            return;
+        }
+        events.remove(place);
+    }
+    if events.len() < EVENTS_MAX {
+        let [kind, who, place] = head;
+        events.push(vec![kind, who, place, count.into()].into());
+    }
+}
+
 impl GameWorld {
-    /// Записать событие этой смены. У такого же, как уже записано, растёт счёт.
-    pub(super) fn note(&mut self, kind: &str, who: &str) {
+    /// Записать событие этой смены.
+    pub(super) fn note(&mut self, kind: &str, who: &str, count: i64) {
         let day = self.clock.day;
         let nothing = || Variant::Dictionary(Dictionary::default());
         let nobody = || Variant::Array(Vec::new());
@@ -35,17 +67,7 @@ impl GameWorld {
         }
         if let Some(page) = pages.last_mut() {
             let mut events = list(page.take("ev"));
-            let head: [Variant; 3] = [kind.into(), who.into(), "".into()];
-            let same = events.iter_mut().find_map(|event| match event {
-                Variant::Array(event) if event.starts_with(&head) => event.get_mut(3),
-                _ => None,
-            });
-            if let Some(count) = same {
-                *count = (count.as_int().unwrap_or(0) + 1).into();
-            } else if events.len() < EVENTS_MAX {
-                let [kind, who, place] = head;
-                events.push(vec![kind, who, place, 1.into()].into());
-            }
+            add(&mut events, kind, who, count);
             page.set("ev", events);
         }
         chronicle.set("v", 1);

@@ -93,7 +93,7 @@ func run() -> void:
 
 # ------------------------------------------------------------------ КОСМОСКЛОН
 
-## У Снежка нет заданных колонок. Берём сам курорт из стартового сохранения, как сервер
+## У Инея нет заданных колонок. Берём сам курорт из стартового сохранения, как сервер
 ## с --world=, включая трассу, канатку, чужие блоки и порт.
 func _snow() -> void:
 	_wipe()
@@ -109,7 +109,7 @@ func _snow() -> void:
 	await wait(0.4)
 	_post = World.keeper_post()
 	var k := WorldPack.keeper()
-	ok("Космосклон из сохранения получил устав Снежка без фиксированных колонок",
+	ok("Космосклон из сохранения получил устав Инея без фиксированных колонок",
 			loaded and _post != null and KeeperHead.on(k) and KeeperHead.site_count(k) == 2 and k["sites"].is_empty())
 	if not loaded or _post == null:
 		return
@@ -120,9 +120,9 @@ func _snow() -> void:
 	_post._head_step()
 	var place := _post.head_rect
 	var question := _ask()
-	ok("Снежок сам выбрал место и попросил у ИИ рисунок из местных блоков",
+	ok("Иней сам выбрал место и попросил у ИИ рисунок из местных блоков",
 			_post.head_wait and place.has_area() and question.get("world", {}).get("id") == "kosmosklon"
-			and int(question["site"]["w"]) == 8 and int(question["site"]["h"]) == 6 and question["keeper"]["name"] == "Снежок"
+			and int(question["site"]["w"]) == 8 and int(question["site"]["h"]) == 6 and question["keeper"]["name"] == "Иней"
 			and question.get("palette", []).size() == 4, str(place))
 	if not _post.head_wait:
 		return
@@ -141,11 +141,11 @@ func _snow() -> void:
 	_answer(snow, _ask_seq())
 	_post._head_step()
 	var moved := _post.head_rect
-	ok("Снежок перенёс тот же рисунок в другое место и не захватил камень игрока",
+	ok("Иней перенёс тот же рисунок в другое место и не захватил камень игрока",
 			_post.head_busy() and moved.has_area() and not moved.has_point(at)
 			and _post.head_seq == int(question["seq"]), str(moved))
 	var built := await _wait_built()
-	ok("Снежок получил ответ, построил башенку из снега и льда и запомнил место",
+	ok("Иней получил ответ, построил башенку из снега и льда и запомнил место",
 			built and _stands(0, snow) and KeeperHead.work_rect(_post.works[0]) == moved
 			and World.get_tile_v(at) == IDs.T.STONE, str(moved))
 	var state := _post._head_save()

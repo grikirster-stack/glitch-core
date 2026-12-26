@@ -2,7 +2,8 @@ extends ScenarioBase
 ## Логика на лучах (docs/logic.md), первый набор: огонёк, цветное стекло, заслонка,
 ## рычаг, кнопка и дверь на луче. Площадка — в небе над лагерем, всё ставится кодом.
 ##  * огонёк: тонкий луч (faint) своего цвета; не светит и маяк не кормит; E меняет
-##    цвет; днём под небом горит от солнца (уголь цел), ночью жжёт уголь;
+##    цвет; днём под небом горит от солнца (уголь цел), ночью жжёт уголь; ниточку вниз
+##    укорачивает сундук, убрали его — она снова полная;
 ##  * цветное стекло: белый коллектора сквозь красное — красный; синий сквозь красное — нет;
 ##  * рычаг: выключен — луч гаснет, включён — идёт дальше; E героя — одно переключение;
 ##    навёл на рычаг над нейроном и сразу E — щёлкнул рычаг, а не окно нейрона;
@@ -61,6 +62,7 @@ func _ember() -> void:
 	e.interact(player)
 	await _settle()
 	ok("E пустой рукой — зелёный", e.color == Beams.G and _col(at) == Beams.G)
+	await _thin_down(c + Vector2i(20, 0))
 	# Маяк в тонком луче молчит.
 	var ph: Pharos = put_machine("Pharos", c + Vector2i(8, 0), 0) as Pharos
 	await _settle()
@@ -73,6 +75,26 @@ func _ember() -> void:
 			not e.sunny and e.coal == 1 and e.burn_left > Balance.EMBER_COAL_SECONDS - 5.0,
 			"угля %d, горит ещё %.0f с" % [e.coal, e.burn_left])
 	Game.time_of_day = 0.3
+	remove_machine(c)
+	await _settle()
+
+
+## Сундук в ниточке, которая идёт вниз, её укорачивает, убрали — она снова полная. Подпись картины
+## лучей (Beams._seg_sig) путала длины вертикального луча: из этого ряда 2 и 16 клеток давали одно
+## число, и луч оставался нарисован сквозь сундук.
+func _thin_down(c: Vector2i) -> void:
+	var e: Ember = put_machine("Ember", c, 1) as Ember
+	e.add_coal(1)
+	await _settle()
+	var far: Vector2i = c + Vector2i(0, Balance.BEAM_LEN_EMBER)
+	var long: bool = _col(far) == Beams.R
+	put_machine("Chest", c + Vector2i(0, 3), 0)
+	await _settle()
+	ok("сундук в вертикальной ниточке её укорачивает", long and _col(c + Vector2i(0, 2)) == Beams.R
+			and _col(far) == 0, "ряд %d: была до конца %s, за сундуком цвет %d" % [c.y, long, _col(far)])
+	remove_machine(c + Vector2i(0, 3))
+	await _settle()
+	ok("сундук убрали — ниточка снова полная", _col(far) == Beams.R)
 	remove_machine(c)
 	await _settle()
 

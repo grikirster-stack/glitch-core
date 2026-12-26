@@ -1,21 +1,23 @@
 //! Котик-герой: как он ходит, прыгает, лезет, плывёт и ушибается
 //! (_physics_process и _integrate из scripts/entities/player.gd).
 //!
-//! Здесь тело и здоровье, а уступы домов, лианы и гондола канатки — в [`ledges`], [`liana`]
-//! и [`ride`]. Крылья, лыжи и превращения от зелий остаются в Godot.
+//! Здесь тело и здоровье, а уступы домов, лианы, гондола канатки и лыжи — в [`ledges`],
+//! [`liana`], [`ride`] и [`ski`]. Крылья и превращения от зелий остаются в Godot.
 
 mod ground;
 pub(crate) mod ledges;
 mod liana;
 mod ride;
+mod ski;
 
 pub use ground::Ground;
 pub use ledges::Footing;
 
 use ledges::{Catch, Climber};
+use ski::Rider;
 
 use crate::body::{cell_of, overlap, Space, Walker, TILE};
-use crate::catalog::{balance::*, Tile};
+use crate::catalog::{balance::*, Item, Tile};
 use crate::math::{move_toward, round, sqrt, Vec2};
 
 /// Коробка тела. Середина коробки — положение героя.
@@ -123,8 +125,11 @@ pub struct Traits {
     pub auto_step: bool,
     /// Очень устал: бега нет, шаг медленнее.
     pub exhausted: bool,
-    /// Подарок «Девять жизней»: раз в день смертельный удар оставляет котика на лапах.
+    /// Подарок «Девять жизней»: раз в день смертельный удар оставляет котика на лапах. В ходе
+    /// котика это значит, что сегодня он их ещё не тратил.
     pub lives: bool,
+    /// Санки, лыжи или доска, которые он держит в лапе.
+    pub gear: Option<Item>,
 }
 
 impl Default for Traits {
@@ -150,6 +155,7 @@ impl Default for Traits {
             auto_step: false,
             exhausted: false,
             lives: false,
+            gear: None,
         }
     }
 }
@@ -179,6 +185,14 @@ pub struct Feats {
     pub off_ceiling: bool,
     /// Ушибся, когда упал. `true` — резина смягчила.
     pub fell: Option<bool>,
+    /// Горка подбросила лыжника.
+    pub launched: bool,
+    /// Сел на склон по ходу и не ушибся, хотя упал с такой высоты, клетки.
+    pub eased: Option<i32>,
+    /// Прыжок лыжника кончился: сколько клеток он пролетел и разбился ли.
+    pub leapt: Option<(f64, bool)>,
+    /// Заезд кончился: лучшая скорость, пиксели в секунду.
+    pub raced: Option<f64>,
 }
 
 /// Где котик спит: на лежанке или там, где свалился с ног.
@@ -200,6 +214,8 @@ pub struct Hero {
     pub ledge: Option<Footing>,
     /// Номер гондолы, в которой он едет.
     pub ride: Option<i64>,
+    /// Санки, лыжи или доска под лапами: котик на них едет или летит со снега.
+    pub gear: Option<Item>,
     /// Куда смотрит: 1 — вправо, −1 — влево.
     pub facing: i32,
     pub hp: f64,
@@ -232,6 +248,7 @@ pub struct Hero {
     jump_held: bool,
     space_held: bool,
     climber: Climber,
+    rider: Rider,
     /// Столько секунд после выхода гондола его не ловит.
     catch_pause: f64,
     /// Отлетел от резиновой стены и ещё не слушается руля.
@@ -256,6 +273,7 @@ impl Hero {
             on_liana: false,
             ledge: None,
             ride: None,
+            gear: None,
             facing: 1,
             hp: MAX_HP,
             air: MAX_AIR,
@@ -277,6 +295,7 @@ impl Hero {
             jump_held: false,
             space_held: false,
             climber: Climber::new(),
+            rider: Rider::default(),
             catch_pause: 0.,
             wall_fly: 0.,
             wall_side: 0,
@@ -374,7 +393,19 @@ impl Hero {
         self.dig_out(space, ground, dt);
         self.breathe(space, traits, dt);
         self.fall(space, |x, y| ground.is_soft(x, y), traits);
+        self.track(space, traits.gear, self.is_lost(traits), dt);
         self.touch_lava(space, traits, dt);
+        self.gear = if self.is_lost(traits) {
+            // Быстрый ряд уже в мешке.
+            None
+        } else {
+            self.mount(space, traits.gear)
+        };
+    }
+
+    /// Погиб, и «Девять жизней» его не спасут.
+    fn is_lost(&self, traits: &Traits) -> bool {
+        self.is_dead() && !traits.lives
     }
 
     /// Шум шагов нарастает, пока котик идёт, и быстро стихает, когда он встал или погиб.
@@ -481,9 +512,22 @@ impl Hero {
         let swimming = self.in_tile(space, Tile::WATER);
         let in_lava = self.in_tile(space, Tile::LAVA);
 
-        self.run(space, traits, way, keys.sprint, swimming, in_lava, dt);
+        let had_ground = self.on_ground;
+        self.cool(dt);
+        let is_dry = !swimming && !in_lava;
+        let gear = traits.gear.filter(|_| free && is_dry);
+        let gear = self.slides(space, gear);
+        let climb = match gear {
+            Some(gear) => self.slide(space, gear, way, keys.down, dt),
+            None => {
+                self.run(space, traits, way, keys.sprint, swimming, in_lava, dt);
+                0.
+            }
+        };
+        let lip = gear.filter(|_| climb >= SKI_LAUNCH_MIN);
+        let lip = lip.map(|gear| climb * gear.launch);
 
-        let hop = if self.jump_buffer <= 0. && !swimming && !in_lava {
+        let hop = if self.jump_buffer <= 0. && is_dry && gear.is_none() {
             self.hop_speed(space, traits, way)
         } else {
             0.
@@ -497,6 +541,10 @@ impl Hero {
             let gift = if spring <= 1. { traits.jump } else { 1. };
             let up = JUMP * traits.world_jump * spring * gift;
             self.velocity.y = -(if hop > 0. { hop } else { up }) as f32;
+            if let Some(lip) = lip {
+                // Прыжок с горки вверх — ещё и подброс трамплина: выше, чем с места.
+                self.launch(lip + JUMP * 0.4);
+            }
             self.on_ground = false;
             self.coyote = 0.;
             self.jump_buffer = 0.;
@@ -532,8 +580,13 @@ impl Hero {
         self.feats.climbed = (hangs || on_wall) && !self.climbing;
         self.climbing = hangs || on_wall;
 
-        self.drop_from_ledge(keys.down, jumped, dt);
+        // На санках «вниз» — тормоз, с крыши съезжают со свеса.
+        self.drop_from_ledge(keys.down, jumped || gear.is_some(), dt);
         self.advance(space, ground, traits, keys, jumped, dt);
+        if let Some(lip) = lip.filter(|_| had_ground && !self.on_ground && !jumped) {
+            self.launch(lip);
+        }
+        self.soar(had_ground, traits.gear.is_some(), dt);
 
         self.coyote = if self.on_ground {
             COYOTE_TIME
@@ -897,7 +950,12 @@ impl Hero {
         };
         let hurt = (tiles - safe) * FALL_DMG_PER_TILE * softness * traits.world_fall_damage;
         let (x, y) = cell_of(self.feet(0.));
-        if hurt > 0. && (layers > 0 || !soft(x, y)) && self.invuln <= 0. {
+        if tiles <= safe || self.invuln > 0. || layers == 0 && soft(x, y) {
+            return;
+        }
+        if layers == 0 && self.lands_on_slope(space, traits.gear) {
+            self.feats.eased = Some(tiles as i32);
+        } else if hurt > 0. {
             self.feats.fell = Some(layers > 0);
             self.hit(hurt, Hurt::Fall);
         }
