@@ -18,7 +18,7 @@ const CIRCUIT: Array[String] = ["Burner", "Burner", "Ember", "Ember", "Collector
 	"Chest", "Chest", "SporeBed", "Press", "LightBud", "FlowerLamp", "Siren", "Barrel"]
 ## Постройки хозяйства, в которые светит своя горелка (_farm).
 const FARM: Array[String] = ["SporeBed", "SporeBed", "SporeBed", "Press", "Press", "Dispenser", "Dispenser", "Dispenser",
-	"LightBud", "LightBud", "Siren", "Launcher"]
+	"LightBud", "LightBud", "Siren", "Launcher", "Oven", "Oven", "Cauldron", "Cauldron"]
 const FUEL: Array[int] = [IDs.I.COAL, IDs.I.COPPER_ORE, IDs.I.CRYSTAL]
 const FLAMES := [1, 2, 4, 7]
 const SEEDLINGS: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm"]
@@ -36,7 +36,7 @@ const RELEASES: Array[String] = ["v0.60.0", "v0.93.4"]
 const SECONDS := 8
 ## Постройки, чья работа перенесена в ядро. Остальные после загрузки стоят.
 const WORKING: Array[String] = ["Burner", "Ember", "Collector", "Accumulator", "Button", "Plate", "Sensor", "Pharos",
-	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp"]
+	"SignalLamp", "SporeBed", "Press", "Barrel", "Dispenser", "Launcher", "Siren", "LightBud", "FlowerLamp", "Oven", "Cauldron"]
 
 var _world: Node
 var _game: Node
@@ -243,6 +243,8 @@ func _live(seed_value: int, biome: String, shift: int) -> PackedByteArray:
 	_game.game_time = _rng.randf_range(0.0, 40000.0)
 	_evening()
 	_game.light_blooms = _rng.randi_range(0, 1)
+	_game.brew_state = _rng.randi_range(0, 3)
+	_game.voyage.home_seed = SEEDS[_rng.randi_range(0, 2)]
 	_terrain()
 	_mine()
 	_buildings()
@@ -463,8 +465,65 @@ func _farm(c: Vector2i) -> void:
 				var thing: Node2D = _items.drop(FUEL[_rng.randi_range(0, 2)], 1, _world.cell_to_world(spot))
 				thing.grounded = true
 				thing.vel = Vector2.ZERO
+		"Oven":
+			_larder(at)
 	if m.can_turn and _rng.randi_range(0, 3) == 0:
 		m.dir = _rng.randi_range(0, 3)
+
+
+## Куда печка кладёт готовое: сундуки и ящики то вплотную, то дальше, чем она достаёт.
+func _larder(at: Vector2i) -> void:
+	for i in 4:
+		var c := at + Vector2i(_rng.randi_range(-7, 7), _rng.randi_range(-3, 3))
+		_build(["Chest", "Chest", "Chest", "OrderBox", "RequestBox"][_rng.randi_range(0, 4)], c)
+		var box: Node = _world.machines.get(c)
+		if box != null and "slots" in box and _rng.randi_range(0, 1) == 0:
+			_stock(box, [0, 2, 3][_rng.randi_range(0, 2)])
+		if box != null and box.kind == "OrderBox":
+			for k in 3:
+				var id: int = load("res://scripts/machines/oven.gd").BAKES[_rng.randi_range(0, 4)]
+				if box.row_of(id) < 0:
+					box.want_id[k] = id
+					box.want_n[k] = _rng.randi_range(1, 3)
+
+
+## Печка: припасов на несколько закладок или чего-то не хватает, внутри что-нибудь печётся.
+func _fill_oven(m: Node) -> void:
+	m.bake = _rng.randi_range(0, 4)
+	m.in_oven = _rng.randi_range(0, 4)
+	for part: Array in m.recipe(m.bake):
+		for id: int in part[0]:
+			if _rng.randi_range(0, 4) > 0:
+				m.stock[id] = _rng.randi_range(1, 4) * part[1]
+	m.baking = _rng.randi_range(0, 1) == 1
+	m.job = [_rng.randf_range(0.0, 6.0), 5.99][_rng.randi_range(0, 1)]
+	if m.baking:
+		for part: Array in m.recipe(m.in_oven):
+			m._in_work[part[0][0]] = part[1]
+	m.made = _rng.randi_range(0, 9)
+
+
+## Котёл: дары по рецепту этого мира или края из книги, а то и как попало. Чаще всего он на огне.
+func _fill_pot(m: Node) -> void:
+	var Brew: GDScript = load("res://scripts/core/brew.gd")
+	var lands: Array = load("res://scripts/world/biomes.gd").ORDER
+	var gifts: Array = Brew.all_gifts()
+	for i in 20:
+		gifts.push_back(gifts.pop_at(_rng.randi_range(0, gifts.size() - 1)))
+	m.last = gifts.slice(0, _rng.randi_range(0, 3))
+	m.last_hits = _rng.randi_range(-1, 3)
+	match _rng.randi_range(0, 3):
+		0:
+			gifts = Brew.recipe(_world.world_seed, _world.biome)
+		1:
+			gifts = Brew.land_recipe(_game.voyage.home_seed, lands[_rng.randi_range(0, 7)])
+		2:
+			gifts = Brew.larder(_world.biome)
+	m.pot = gifts.slice(0, [0, 1, 2, 3, 3, 3][_rng.randi_range(0, 5)])
+	m.brewing = _rng.randi_range(0, 4) > 0
+	m.job = [_rng.randf_range(0.0, 6.0), 5.99][_rng.randi_range(0, 1)]
+	m._cook_book = [0, 255, _rng.randi_range(0, 255)][_rng.randi_range(0, 2)]
+	m.brews = _rng.randi_range(0, 9)
 
 
 ## Сундук с волокном. Иногда его мало или рядом лежит чужое.
@@ -517,12 +576,16 @@ func _tune(m: Node) -> void:
 	match m.kind:
 		"Barrel":
 			m.water = minf(4.0, _rng.randi_range(0, 4) + [0.0, 0.97, 0.99, _rng.randf()][_rng.randi_range(0, 3)])
+		"Cauldron":
+			_fill_pot(m)
 		"Dispenser":
 			m.gift = _rng.randf() < 0.3
 		"FlowerLamp":
 			m.petal = _rng.randi_range(0, 8)
 		"LightBud":
 			_grow_bud(m)
+		"Oven":
+			_fill_oven(m)
 		"Press":
 			m.batch = [0, 2, 2][_rng.randi_range(0, 2)]
 			m.queued = _rng.randi_range(0, 1) if m.batch > 0 else 0
@@ -752,14 +815,19 @@ func _relive() -> Array:
 			actions.append(_act())
 			actions.append(_tend())
 		var trace := PackedInt32Array()
+		var tosses := PackedFloat64Array()
 		for frame in 60:
 			var start := Time.get_ticks_usec()
+			var before := current_scene.get_child_count()
 			_frame()
 			_spent += Time.get_ticks_usec() - start
 			trace.append_array(_trace())
+			for e in _fallen(before):
+				tosses.append_array([e.vel.x, e.vel.y, e.count])
 		life.append({
 			"actions": actions,
 			"trace": trace,
+			"tosses": tosses,
 			"clock": "%d %s %s" % [_game.day_number, _bits(_game.time_of_day), _bits(_game.game_time)],
 			"tiles": _world.tiles.duplicate(),
 			"buildings": "\n".join(_world.machines.values().map(_building)),
@@ -780,6 +848,13 @@ func _trace() -> PackedInt32Array:
 		if m.kind in ["Lever", "Button", "Plate", "Sensor"] and m.on:
 			gates += number * number
 	return [gates, _world.beams.segments.size() * 1000 + _world.tiles.count(IDs.T.LIGHT_DOOR_OPEN)]
+
+
+## Что постройки уронили с тех пор, как в сцене было столько узлов. Куда вещь подпрыгнет, решает
+## случай. Раздатчик бросает одинаково, его вещи ждут меньше.
+func _fallen(before: int) -> Array:
+	var nodes := range(before, current_scene.get_child_count()).map(func(i: int) -> Node: return current_scene.get_child(i))
+	return nodes.filter(func(e: Node) -> bool: return e.get_script() == _items and e.pickup_delay > 0.3)
 
 
 ## Кадр игры: World, Game, Threat, потом растения и постройки по порядку.
@@ -1007,6 +1082,8 @@ func _work(m: Node) -> String:
 	match m.kind:
 		"Barrel":
 			return "%s %s" % [_bits(m.water), m.sky]
+		"Cauldron":
+			return "%s, %s %s, %s, %d, %s" % [m.pot, m.brewing, _bits(m.job), m.last, m.last_hits, _bits(m._puff)]
 		"Dispenser":
 			return "%s %s %s %d %s" % [m.gift, m._empty, m._locked, m._wait_id, _bits(m._flash)]
 		"FlowerLamp":
@@ -1015,6 +1092,8 @@ func _work(m: Node) -> String:
 			return _bits(m._cd)
 		"LightBud":
 			return "%s %d %d %d %d %d" % [_bits(m.grow), m.bloom, m.lit, m.lead(), m.colors_grown(), m.harvests]
+		"Oven":
+			return "%s, %s, %d %d, %s %s" % [_rows(m.stock), _rows(m._in_work), m.bake, m.in_oven, m.baking, _bits(m.job)]
 		"Press":
 			return "%d %d %s %d %s %s" % [m.batch, m.queued, _bits(m.job), m.out_buf, _bits(m.flash),
 					"сломан" if m.raid_stopped else m.status_text()]
@@ -1034,6 +1113,10 @@ func _work(m: Node) -> String:
 		"Pharos":
 			return "%d %s %s" % [m.color, m.dome_up, _bits(m.dome_hp)]
 	return ""
+
+
+func _rows(counts: Dictionary) -> String:
+	return " ".join(counts.keys().map(func(id: int) -> String: return "%d×%d" % [id, counts[id]]))
 
 
 ## Память постройки на луче, как в tools/beam_reference.gd.

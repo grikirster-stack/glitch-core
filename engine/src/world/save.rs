@@ -151,6 +151,7 @@ impl GameWorld {
         file.set("plants", list(self.plants.iter().map(|plant| plant.save())));
         file.set("flora", list(self.plants.iter().map(|plant| plant.fruit)));
         file.set("light_blooms", self.blooms);
+        file.set("brew_state", self.secret.bits());
         file
     }
 

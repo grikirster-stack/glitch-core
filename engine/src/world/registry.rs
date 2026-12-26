@@ -371,11 +371,8 @@ impl Building {
 
     /// Что лежит внутри и где окажется на земле.
     fn contents(&self) -> Vec<(Stack, Shift)> {
-        let saved = &self.record;
         let some = |item: Item, count: i64| stack_of(item.0.into(), count, 0);
         let over = |stack| (stack, OVER);
-        let each = |key| saved.list(key).iter().filter_map(Variant::as_int);
-        let one = |id| over(stack_of(id, 1, 0));
         let petals = |color, count: i32| {
             let petals = (color != 0).then(|| some(petal(color), count.into()));
             petals.into_iter().map(over).collect()
@@ -400,19 +397,15 @@ impl Building {
             }
             (Work::FlowerLamp(lamp), _) => petals(lamp.petal, 1),
             (Work::Bud(bud), _) => petals(bud.bloom, LIGHT_BUD_PETALS),
-            (_, Kind::Cauldron) => each("pot").map(one).collect(),
-            (_, Kind::WormFeeder) => each("stock").map(one).collect(),
-            (_, Kind::Oven) => {
-                let parts = ["stock", "in_work"]
-                    .into_iter()
-                    .filter_map(|key| saved.get(key));
-                let parts = parts
-                    .filter_map(Variant::as_dictionary)
-                    .flat_map(|all| &all.0);
-                let parts = parts.filter_map(|(id, count)| {
-                    Some(over(stack_of(id.as_int()?, count.as_int()?, 0)))
-                });
-                parts.collect()
+            (Work::Oven(oven), _) => oven.contents().map(over).collect(),
+            (Work::Cauldron(cauldron), _) => {
+                let gifts = cauldron.pot.iter();
+                gifts.map(|&gift| over(Stack::new(gift, 1))).collect()
+            }
+            (_, Kind::WormFeeder) => {
+                let treats = self.record.list("stock").iter();
+                let treats = treats.filter_map(Variant::as_int);
+                treats.map(|id| over(stack_of(id, 1, 0))).collect()
             }
             _ => Vec::new(),
         }

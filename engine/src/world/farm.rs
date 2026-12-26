@@ -3,7 +3,7 @@
 
 pub(super) mod flower;
 
-use super::{power::tick, Building, Chest, GameWorld, Omen, Pace, Reply, Work, STEP};
+use super::{power::tick, Brewed, Building, Chest, GameWorld, Omen, Pace, Reply, Work, STEP};
 use crate::{
     beams::{Device, STEPS},
     body::{center, TILE},
@@ -37,6 +37,8 @@ pub enum FarmEvent {
     Press(Cell, PressState),
     /// Салютница выстрелила.
     Salute(Cell),
+    /// Котёл доварил.
+    Brewed(Brewed),
 }
 
 /// Грядка: под белым лучом растёт волокно, готовое ждёт в лотке.

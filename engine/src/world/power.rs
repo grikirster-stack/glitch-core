@@ -2,8 +2,8 @@
 //! их скриптов в scripts/machines.
 
 use super::{
-    clock::STEP, Barrel, Bud, Building, Dispenser, FlowerLamp, GameWorld, Launcher, Press, Siren,
-    SporeBed,
+    clock::STEP, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven,
+    Press, Siren, SporeBed,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -79,6 +79,8 @@ pub enum Work {
     Dispenser(Dispenser),
     Launcher(Launcher),
     Siren(Siren),
+    Oven(Oven),
+    Cauldron(Cauldron),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -205,6 +207,8 @@ impl Work {
             Kind::Dispenser => Self::Dispenser(Dispenser::read(saved)),
             Kind::Launcher => Self::Launcher(Launcher::read(saved)),
             Kind::Siren => Self::Siren(Siren::read(saved)),
+            Kind::Oven => Self::Oven(Oven::read(saved)),
+            Kind::Cauldron => Self::Cauldron(Cauldron::read(saved)),
             _ => Self::Idle,
         }
     }
@@ -215,6 +219,8 @@ impl Work {
             Self::SporeBed(bed) => Some(bed.progress()),
             Self::Press(press) => Some(press.progress()),
             Self::Bud(bud) => Some(bud.grow),
+            Self::Oven(oven) => oven.progress(),
+            Self::Cauldron(cauldron) => cauldron.progress(),
             _ => None,
         }
     }
@@ -256,6 +262,8 @@ impl Work {
                 file.set_or_drop("gift", dispenser.gift.then_some(true));
             }
             Self::Siren(siren) => siren.save(file),
+            Self::Oven(oven) => oven.save(file),
+            Self::Cauldron(cauldron) => cauldron.save(file),
             // Остальное о них знает запись в `Beams`.
             Self::Idle
             | Self::Collector(_)
@@ -461,6 +469,8 @@ impl GameWorld {
                     }
                 }
                 Work::Pharos(pharos) => self.run_pharos(i, pharos),
+                Work::Oven(oven) => self.run_oven(i, oven),
+                Work::Cauldron(cauldron) => self.run_cauldron(i, cauldron),
                 farm => self.run_farm(i, farm),
             }
             self.buildings[i].work = work;

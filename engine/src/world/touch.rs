@@ -38,7 +38,7 @@ pub enum Deed {
     Open,
     /// Забрать волокно с грядки, панели с пресса.
     Collect,
-    /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк.
+    /// Положить вещь из лапы: волокно в пресс, а издалека — и уголь в огонёк, припас в печку.
     Load,
     /// Потрясти дерево или собрать то, что созрело.
     Pick,
@@ -70,10 +70,18 @@ pub enum Reply {
     Plucked(Item, Option<usize>),
     /// Цветок на раздатчике повязали или сняли.
     Tied(bool),
-    /// Топка полна.
+    /// Топка или печка полна.
     Full(Cell),
-    /// Такое горелка не жжёт.
+    /// Такое горелка не жжёт, а котёл не варит.
     Unfit(Cell),
+    /// Печка взяла припасы. `true` — прежние, ненужные новой выпечке, снова в рюкзаке.
+    Stocked(Cell, bool),
+    /// Припасов в рюкзаке не хватает. Каких, скажет [`GameWorld::oven_lacks`].
+    Lacking(Cell),
+    /// Последний дар из котла снова в рюкзаке.
+    Returned(Item),
+    /// Такой дар в котле уже есть.
+    Repeated(Cell),
     Repaired(Cell),
     Taken(Taken),
     Picked(Picked),
@@ -185,6 +193,9 @@ impl GameWorld {
                 return (away <= REPAIR_REACH).then_some(Deed::Load);
             }
             (_, Work::Ember(_)) if held == Item::COAL && away >= REACH => {
+                return (away <= REPAIR_REACH).then_some(Deed::Load);
+            }
+            (_, Work::Oven(oven)) if away >= REACH && oven.room(held, self.land.biome) > 0 => {
                 return (away <= REPAIR_REACH).then_some(Deed::Load);
             }
             (_, Work::Pharos(pharos)) if held == Item::LENS && !pharos.lens => Deed::Use,
@@ -346,6 +357,7 @@ impl GameWorld {
     fn load(&mut self, i: usize) -> Option<Reply> {
         let reply = match self.buildings[i].work {
             Work::Ember(_) => Some(self.add_coal(i)),
+            Work::Oven(_) => self.load_oven(i),
             _ => self.load_press(i),
         };
         reply.filter(|reply| matches!(reply, Reply::Loaded(_)))
@@ -367,6 +379,8 @@ impl GameWorld {
             Kind::Siren => return Some(self.sound_siren(i)),
             Kind::LightBud => return Some(self.pluck(i)),
             Kind::FlowerLamp => return Some(self.light_lamp(i)),
+            Kind::Oven => return Some(self.stock_oven(i)),
+            Kind::Cauldron => return Some(self.tend_cauldron(i)),
             Kind::Launcher | Kind::Plate | Kind::SignalLamp => return None,
             _ if self.toggle(i) => {}
             _ => return Some(Reply::Foreign(cell)),
@@ -416,6 +430,7 @@ impl GameWorld {
         };
         if held.is_empty() {
             burner.enabled = !burner.enabled;
+            self.beams.mark_dirty();
             self.feed(i, Stack::EMPTY);
             return Reply::Switched(cell);
         }
@@ -423,6 +438,9 @@ impl GameWorld {
             return Reply::Unfit(cell);
         }
         let swapped = burner.make_room(held.item);
+        if swapped.is_some() {
+            self.beams.mark_dirty();
+        }
         for &stack in swapped.iter().flatten() {
             let left = self.bag.add(&self.catalog, stack);
             self.spill(left, center((cell.x, cell.y)).offset(0.0, -4.0), false);

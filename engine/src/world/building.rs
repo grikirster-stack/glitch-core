@@ -140,15 +140,27 @@ impl Building {
         file
     }
 
+    /// Сложить сюда вещи, как в рюкзак: сначала к таким же, потом в пустые ячейки. В ящик заказа
+    /// идёт только заказанное. Возвращает то, чему не хватило места.
+    pub(super) fn stow(&mut self, catalog: &Catalog, parcel: Stack) -> Stack {
+        let most = if self.kind == Kind::OrderBox {
+            self.ordered(parcel.item).min(parcel.count)
+        } else {
+            parcel.count
+        };
+        let Some(Chest { slots, .. }) = &mut self.chest else {
+            return parcel;
+        };
+        let left = stow(catalog, slots, Stack::new(parcel.item, most)).count;
+        Stack::new(parcel.item, parcel.count - most + left)
+    }
+
     /// Другая постройка кладёт сюда одну вещь (`Chest.receive_item`). `None` — это не ящик.
     pub(super) fn receive(&mut self, catalog: &Catalog, item: Item) -> Option<bool> {
-        let ordered = self.ordered(item);
-        let Chest { slots, .. } = self.chest.as_mut()?;
         if self.kind == Kind::OrderBox {
-            // Заказанное, и не больше числа.
-            let parcel = Stack::new(item, ordered.min(1));
-            return Some(!parcel.is_empty() && stow(catalog, slots, parcel).is_empty());
+            return Some(self.stow(catalog, Stack::new(item, 1)).is_empty());
         }
+        let Chest { slots, .. } = self.chest.as_mut()?;
         let limit = catalog.item(item).stack.into();
         let mut slots = slots.iter_mut();
         let slot = slots.find(|slot| slot.is_empty() || slot.item == item && slot.count < limit);

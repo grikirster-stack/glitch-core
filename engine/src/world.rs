@@ -7,12 +7,14 @@
 
 mod bag;
 mod building;
+mod chronicle;
 mod clock;
 mod cow;
 mod dawn;
 mod explore;
 mod farm;
 mod garden;
+mod kitchen;
 mod phantom;
 mod plant;
 mod power;
@@ -30,6 +32,10 @@ pub use farm::{
     Barrel, Dispenser, FarmEvent, Launcher, Press, PressState, Siren, SporeBed,
 };
 pub use garden::{Barren, Picked, Sower, Tended};
+pub use kitchen::{
+    cauldron::{Attempt, Brewed, Cauldron, Secret},
+    Bake, Oven, Part,
+};
 pub use phantom::{Mood, Phantom};
 pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
@@ -44,6 +50,7 @@ use threat::Threat;
 use crate::{
     beams::{Beams, Doors, WHITE},
     body::{cell_of, Space},
+    brew::Book,
     catalog::{
         balance::{BEAM_LIGHT, BEAM_LIGHT_RADIUS, BEAM_LIGHT_WHITE, GRATE_HP, START_TIME},
         Catalog, Item, Known, Tile,
@@ -190,6 +197,12 @@ pub struct GameWorld {
     pub events: Vec<FarmEvent>,
     /// Сколько цветков света раскрылось в этом мире: первый растёт вдвое быстрее.
     pub blooms: i64,
+    /// Сид мира, с которого началась игра: от него сиды и рецепты остальных краёв.
+    pub home: i64,
+    /// Книга рецептов этого котика. Она живёт в профиле, её даёт тот, кто открыл мир.
+    pub book: Book,
+    /// Что здесь уже знают о секретном рецепте.
+    pub secret: Secret,
     pub beams: Beams,
     doors: Doors,
     /// Через сколько секунд снова закрыть дверь, в которой кто-то стоит.
@@ -312,6 +325,7 @@ impl GameWorld {
         let headroom: Vec<_> = land.plants.iter().map(plant::headroom).collect();
         let ores = Ores::count(&land.tiles).restore(&file);
         let mut world = Self::found(land, cells, clock, records, player);
+        world.home = summary.home_seed;
         world.title = summary.title;
         world.ores = ores;
         world.restore_land(&file);
@@ -336,6 +350,7 @@ impl GameWorld {
         read_bag(hero, &mut world.bag);
         world.team = bag::team(&game, hero);
         world.blooms = game.int("light_blooms", 0).max(0);
+        world.secret = Secret::read(&game);
         // До этого счёта игра судила по бревну в рюкзаке.
         let once = world.bag.seen.contains(Item::LOG);
         world.chopped = hero.int("chopped", once.into());
@@ -427,11 +442,14 @@ impl GameWorld {
             team: Known::default(),
             spawn,
             catalog,
+            home: land.seed,
             land,
             cells,
             buildings,
             events: Vec::new(),
             blooms: 0,
+            book: Book::default(),
+            secret: Secret::default(),
             beams,
             doors: Doors::default(),
             door_wait: 0.0,
