@@ -358,17 +358,28 @@ fn moved(saved: &Variant) -> bool {
     worker.is_some_and(|worker| worker.int("moved", 0) > 0)
 }
 
-/// С какой стороны от удочки вода (`WorkRod._find_water`).
+/// Дальше стольких клеток удочка не видит и через лёд (`WorkRod.ICE_REACH`).
+const ICE_REACH: i32 = 7;
+
+/// С какой стороны от удочки вода (`WorkRod._find_water`). Лёд, промёрзший до дна, не в счёт:
+/// у берега замёрзшего озера лунка — за ним.
 fn water_is_left(world: &GameWorld, cell: crate::worldgen::Cell) -> bool {
-    for reach in 1..=ROD_REACH {
-        for side in [1, -1] {
+    let mut frozen = [0; 2];
+    for reach in 1..=ICE_REACH {
+        for (frozen, side) in frozen.iter_mut().zip([1, -1]) {
+            if reach - *frozen > ROD_REACH {
+                continue;
+            }
+            let mut ice = false;
             for down in 0..5 {
                 match world.cells.tile(cell.x + side * reach, cell.y + down) {
                     WATER => return side < 0,
-                    AIR | ICE => (),
+                    ICE => ice = true,
+                    AIR => (),
                     _ => break,
                 }
             }
+            *frozen += i32::from(ice);
         }
     }
     false
