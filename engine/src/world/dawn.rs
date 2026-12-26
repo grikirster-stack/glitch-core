@@ -97,6 +97,7 @@ pub(super) struct Regrowth {
 
 impl GameWorld {
     pub(super) fn dawn(&mut self) {
+        self.rainbow.rest();
         let day = self.clock.day;
         self.regrowth = Some(Regrowth {
             rng: Rng::new(self.land.seed.wrapping_add(day.wrapping_mul(100_003))),

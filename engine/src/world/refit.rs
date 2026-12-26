@@ -1,15 +1,15 @@
 //! Починки миров, которые записала прежняя версия игры (`World.refit_*`, `Save.apply`).
 //! Генератор уже поставил всё по-новому, а клетки пришли из файла, и новой дороги в них нет.
 
-use super::{building, place, GameWorld};
+use super::{place, rainbow, GameWorld};
 use crate::{
-    catalog::{balance::CORE_HP, Machine as Kind, Tile},
+    catalog::Tile,
     cells::Cells,
     godot::Variant,
     terrain::tile::{AIR, STONE},
     worldgen::{Cell, Resort, Well},
 };
-use alloc::{vec, vec::Vec};
+use alloc::vec::Vec;
 
 /// С этих номеров перестройка уже есть в самом файле (`World.VILLAGE_WAY`, `SKI_ARCHES`).
 pub(super) const VILLAGE_WAY: i64 = 1;
@@ -26,11 +26,7 @@ fn cores(cells: &Cells) -> Vec<Cell> {
 
 /// Записи построек вместо таких ядер. Занятую клетку постройка из файла не уступит.
 pub(super) fn core_records(cells: &Cells) -> impl Iterator<Item = Variant> {
-    cores(cells).into_iter().map(|cell| {
-        let hp = Variant::Float(CORE_HP);
-        let own = vec![("hp", hp.clone()), ("max_hp", hp)];
-        building::record(Kind::RainbowCore, cell, own)
-    })
+    cores(cells).into_iter().map(rainbow::record)
 }
 
 impl GameWorld {

@@ -1,15 +1,18 @@
 //! Сверка следов и искр с Godot по свежей выгрузке tools/sparks_reference.gd: те же события, и
-//! следы живут кадр за кадром.
+//! следы живут кадр за кадром. Поверх — Радужное ядро, его столб, кот и след за ним.
 mod common;
 
 use common::Recording;
 use mur_glitch_core::{
     canvas::{Canvas, Rect},
+    catalog::balance::{CAT_TRAIL_LIFE, CAT_TRAIL_POINTS},
     math::Vec2,
-    sparks::Sparks,
+    rainbow,
+    sparks::{Beacon, Sparks},
     world::STEP,
     worldgen::Cell,
 };
+use std::collections::VecDeque;
 
 const SEED: i64 = 31337;
 const DRAW_EVERY: u16 = 7;
@@ -45,6 +48,8 @@ fn main() {
     let domes = places(&mut recording).into_iter();
     let domes: Vec<Cell> = domes.filter(|&(_, up)| up).map(|(lamp, _)| lamp).collect();
     let (mut events, mut commands) = (0, 0);
+    let core = cell(&mut recording);
+    let mut trail: VecDeque<(Vec2, f64)> = VecDeque::new();
     let frames = recording.u16();
     for frame in 0..frames {
         let dusk = recording.u8() == 1;
@@ -64,13 +69,30 @@ fn main() {
                 kind => panic!("что за событие {kind}"),
             }
         }
+        let beacon = Beacon {
+            cell: core,
+            full: recording.u8() == 1,
+            calls: recording.u8() == 1,
+            time: recording.f64(),
+        };
+        if recording.u8() == 1 {
+            trail.push_back((point(&mut recording), 0.));
+        }
+        if trail.len() > CAT_TRAIL_POINTS as usize {
+            trail.pop_front();
+        }
+        trail.iter_mut().for_each(|(_, age)| *age += STEP);
+        trail.retain(|&(_, age)| age < CAT_TRAIL_LIFE);
         let open = vents.iter().filter(|(_, sealed)| !sealed);
         let open = open.map(|&(vent, _)| vent);
         sparks.smoke(dusk.then_some(open), view, STEP);
         sparks.advance(STEP);
         if frame % DRAW_EVERY == 0 {
             canvas.clear();
-            sparks.paint(&mut canvas, &every, &domes, view);
+            sparks.paint(&mut canvas, &every, Some(beacon), &domes, view);
+            rainbow::trail(&mut canvas, trail.iter().copied());
+            let facing = if frame % 90 < 40 { 1 } else { -1 };
+            rainbow::cat(&mut canvas, facing, f64::from(frame) / 60.);
             commands += recording.check(&canvas, format!("кадр {frame}"));
         }
     }

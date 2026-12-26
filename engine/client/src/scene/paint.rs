@@ -324,6 +324,7 @@ impl Scene {
             [(left, top), (left + FRAME.0, top + FRAME.1)].map(|(x, y)| [x / SIZE, y / SIZE]);
         machines::rays(&mut sketch, &mut crosses, &world.beams, solid, view, ZOOM);
         done(&sketch, Material::Glowing);
+        self.draw_rainbow_cat(&mut sketch);
         self.draw_speech(&mut sketch, frame);
         done(&sketch, Material::Lit);
         (self.sketch, self.seams) = (sketch, seams);

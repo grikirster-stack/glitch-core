@@ -9,7 +9,6 @@ extends "res://tools/load_reference.gd"
 ##     python3 -B tools/ci_tool.py res://tools/play_reference.gd --quit-after 2
 
 const PLAY_OUTPUT := "res://engine/target/play.bin"
-const PLAY_SECONDS := 24
 const ROOM := Vector2i(58, 21)
 ## Порядок бит — engine/examples/verify_play.rs.
 const KEYS: Array[Key] = [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SPACE, KEY_SHIFT]
@@ -20,7 +19,8 @@ const POCKETS: Array[int] = [IDs.I.BUCKET, IDs.I.BUCKET_WATER, IDs.I.APPLE, IDs.
 ## Рядом с остальными E открыла бы окно или позвала систему, которой в ядре ещё нет.
 const TOUCHABLE: Array[String] = ["Accumulator", "Barrel", "Blinker", "Burner", "Button", "Collector", "ColorGlass", "Counter",
 	"Delay", "Dispenser", "Ember", "FlowerLamp", "Latch", "Launcher", "Lever", "LightBud", "Mirror", "Mixer", "Pharos", "Piano",
-	"Plate", "Press", "Prism", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron", "CatBed"]
+	"Plate", "Press", "Prism", "RainbowCore", "Sensor", "Shutter", "SignalLamp", "Siren", "SporeBed", "Oven", "Cauldron",
+	"CatBed"]
 ## Лепестками правая кнопка вшивает нитку света в нашивку, а нашивки в ядре ещё нет.
 const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.PETAL_B, IDs.I.PETAL_M, IDs.I.PETAL_C, IDs.I.PETAL_W,
 	IDs.I.PETAL_RAINBOW]
@@ -42,6 +42,12 @@ var _told := 0
 ## могла натечь вода, а санки — вернуться из мешка.
 var _launches := 0
 var _ride: Array = []
+## Что игра в этом кадре сказала о ядре, по биту на каждое слово.
+var _sparkled := 0
+## Сколько секунд живёт каждая комната.
+var _seconds := 24
+## Следы на экране: радужный след кота и столб над ядром светят, и тени их видят. Здесь их нет.
+var _fx: Node2D = null
 
 
 func _run() -> void:
@@ -68,8 +74,8 @@ func _play_rooms(output: String, title: String) -> void:
 		room["read"] = _hero.recipe_book()
 		room.merge(_sum_up())
 		rooms.append(room)
-	print("%s — %d комнат по %d кадров, кадр %d мкс" % [title, rooms.size(), PLAY_SECONDS * 60,
-			_spent / (rooms.size() * PLAY_SECONDS * 60)])
+	print("%s — %d комнат по %d кадров, кадр %d мкс" % [title, rooms.size(), _seconds * 60,
+			_spent / (rooms.size() * _seconds * 60)])
 	_finish(output, {"rooms": rooms, "tires": _game.fatigue_on()})
 
 
@@ -232,7 +238,7 @@ func _play() -> Array:
 	_shades.dice.seed = 1
 	_game._ensure_flora()   # в игре до первого хода котика хоть один кадр да пройдёт
 	var out: Array = []
-	for second in PLAY_SECONDS:
+	for second in _seconds:
 		var calls := _call_shades()
 		var input := PackedFloat64Array()
 		var tosses := PackedFloat64Array()
@@ -252,6 +258,7 @@ func _play() -> Array:
 					| int(_held[KEY_E]) << 9
 			input.append_array([bits, _aim.x, _aim.y, _hero.inv.selected, _hero.hp, _hero.fatigue])
 			_told = 0
+			_sparkled = 0
 			var start := Time.get_ticks_usec()
 			for e: Node2D in _whole_frame():
 				tosses.append_array([e.vel.x, e.vel.y, e.count])
@@ -261,7 +268,7 @@ func _play() -> Array:
 			frames.append_array([_hero.global_position.x, _hero.global_position.y, _hero.vel.x, _hero.vel.y, _hero.hp,
 					_hero.air, _hero.fatigue, _told, _hero.mining_cell.x, _hero.mining_cell.y, _hero.mining_progress,
 					_save._item_nodes().size()])
-			frames.append_array(Array(_trace()) + _cabins() + _ride)
+			frames.append_array(Array(_trace()) + _cabins() + _ride + _rainbow())
 			shades.append_array(_all_shades())
 			ninjas.append_array(_all_ninjas())
 		out.append({
@@ -308,6 +315,17 @@ func _rides() -> Array:
 	var stands: bool = _hero.on_ground
 	return [_hero.ride_gear(), int(launched), _hero.ski_trick / _hero.SKI_FLIP_TIME if _hero.tricking() else 0.0,
 			_world.slope_down_dir(foot) if stands else 0, _hero.roof_snow_dy(), roundf(_world.slope_sink(foot)) if stands else 0.0]
+
+
+## Радужное ядро в числах: дуги, отсчёт сигнала, сколько раз он уходил, что о нём сказано, сколько
+## света выпил кот и как он летит.
+func _rainbow() -> Array:
+	var out := [_game.core_arcs, _game.relay_timer if _game.relay_active else -1.0, _game.signal_sends, _sparkled,
+			_game.cat_charge]
+	for cat: Node2D in get_nodes_in_group("rainbow_cat"):
+		return out + [cat.global_position.x, cat.global_position.y, cat.vel.x, cat.vel.y, cat.facing, int(cat.state), cat.quiet,
+				_fx.cat_pts.size() if _fx != null else 0]
+	return out + [0, 0, 0, 0, 0, 0, 0, 0]
 
 
 ## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, она открывает,
@@ -387,7 +405,8 @@ func _whole_frame() -> Array:
 			e.free()
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
-	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
+	var cats := get_nodes_in_group("rainbow_cat")
+	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars + cats:
 		if node.is_queued_for_deletion():
 			node.free()
 	var count := current_scene.get_child_count()
@@ -395,11 +414,13 @@ func _whole_frame() -> Array:
 	return fresh.filter(is_sack) + fresh.filter(is_thing) + _fallen(count)
 
 
-## Ход теней, ниндзя и звёздочек, а за ними красных маяков: у маяков приоритет физики ниже.
+## Ход теней, ниндзя, звёздочек и радужного кота, а за ними красных маяков: у маяков приоритет
+## физики ниже.
 func _haunt(stars: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
-	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
+	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars \
+			+ get_nodes_in_group("rainbow_cat"):
 		foe._physics_process(FRAME)
 	for m: Node2D in _world.machines.values():
 		if m.kind == "Pharos":

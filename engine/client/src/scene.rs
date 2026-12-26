@@ -9,6 +9,7 @@ mod hud;
 mod light;
 mod ninja;
 mod paint;
+mod rainbow;
 mod rest;
 mod ski;
 mod street;
@@ -87,6 +88,8 @@ pub(crate) struct Press {
     pub main: bool,
     /// Правая кнопка мыши.
     pub second: bool,
+    /// Палец или правая кнопка держат клавишу E у ядра.
+    pub hold: bool,
 }
 
 pub(crate) struct Scene {
@@ -365,6 +368,13 @@ impl Scene {
         true
     }
 
+    /// Нажали на ядро: его E держат, пока не отпустят палец.
+    pub fn is_holding(&self) -> bool {
+        let (x, y) = cell_of(self.tapped.0);
+        let target = self.world.target(Cell { x, y });
+        self.tapped.1 > 0 && target.is_some_and(|target| target.deed == Deed::Launch)
+    }
+
     /// Взять в лапу вещь из ячейки быстрого ряда.
     pub fn select(&mut self, slot: usize) {
         let bag = &mut self.world.bag;
@@ -567,6 +577,9 @@ impl Scene {
             self.swing(press, &mut hands);
         }
         let mut take = held(Action::Take) || std::mem::take(&mut self.take);
+        if press.hold {
+            self.tapped.1 = self.tapped.1.max(1);
+        }
         let tapped = self.tapped.1 > 0;
         if tapped {
             self.tapped.1 -= 1;
@@ -650,6 +663,7 @@ impl Scene {
         }
         self.hear_lift();
         self.cheer();
+        self.hear_core();
         match self.world.reply {
             Some(Reply::Epitaph(i)) => {
                 let epitaph = self.world.graves[i].epitaph();

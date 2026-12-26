@@ -1,6 +1,7 @@
 extends SceneTree
 ## Эталон следов и искр для ядра на Rust (ADR-037): крошка, кольца, взмахи, молнии, пар, решётки
-## вентиляций и купола маяков из scripts/ui/world_fx.gd. События случайные, следы живут кадр за
+## вентиляций, купола маяков, кольцо и столб Радужного ядра и след кота из scripts/ui/world_fx.gd,
+## а с ними и сам кот из scripts/entities/rainbow_cat.gd. События случайные, следы живут кадр за
 ## кадром. Сверяет engine/examples/verify_sparks.rs.
 ##
 ##   python3 -B tools/engine_check.py sparks
@@ -24,6 +25,11 @@ const STORM := 400
 class Lamp:
 	extends Node2D
 	var dome_up := true
+
+
+class Core:
+	extends Node2D
+	var kind := "RainbowCore"
 
 
 var rng := RandomNumberGenerator.new()
@@ -55,6 +61,13 @@ func _run() -> void:
 		"_add_fan(points, inks, _steam_fan, ": "Pen.pen.draw_circle(",
 		"RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), points, inks)": "pass",
 		"var _dusk_acc: float = 0.0": "var _dusk_acc: float = 0.0\n" + _HELPERS,
+		"float(Time.get_ticks_msec()) * 0.003": "_now * 3.0",
+		"_trail_node.draw_line(": "Pen.pen.draw_line(",
+	}).new()
+	var cat: Node2D = Recorder.open_node("res://scripts/entities/rainbow_cat.gd", {
+		"live = self": "pass",
+		"func _paint(c: CanvasItem)": "func _paint(c)",
+		"func _box(cv: CanvasItem": "func _box(cv",
 	}).new()
 	fx._dice.seed = SEED
 	var world: Node = root.get_node("World")
@@ -79,6 +92,12 @@ func _run() -> void:
 		world.pharos_dome.append(lamp)
 		_put_cell(cell)
 		canvas.out.put_u8(int(lamp.dome_up))
+	var core := Core.new()
+	root.add_child(core)
+	game.core_cell = _cell()
+	world.machines[game.core_cell] = core
+	_put_cell(game.core_cell)
+	var spot: Vector2 = world.cell_to_world(game.core_cell)
 	canvas.out.put_16(FRAMES)
 	for frame in FRAMES:
 		# То день, то сумерки: в сумерках вентиляции курятся.
@@ -88,14 +107,35 @@ func _run() -> void:
 		fx._view = Rect2(view, VIEW)
 		_put_point(view)
 		_events(rng.randi_range(0, 3) if frame % STORM else 400)
+		# Дуги то горят все, то нет, а сигнал держат в своём ритме.
+		game.core_arcs = 0x3F if frame % 300 < 170 else 0x2F
+		game.relay_active = frame % 220 < 90
+		fx._now = frame / 60.0
+		canvas.out.put_u8(int(game.core_arcs == 0x3F))
+		canvas.out.put_u8(int(game.relay_active))
+		canvas.out.put_double(fx._now)
+		# Кот летит, замирает и поворачивает. След за ним — точка раз в три кадра, а порой кота нет.
+		canvas.out.put_u8(int(frame % 3 == 0 and frame % 500 < 420))
+		if frame % 3 == 0 and frame % 500 < 420:
+			var way := Vector2.from_angle(rng.randf_range(0.0, TAU)) if frame % 4 else Vector2(rng.randi_range(-1, 1), 0.0)
+			spot += way * rng.randf_range(0.0, 20.0)
+			_put_point(spot)
+			fx.cat_trail(spot)
+		cat.facing = 1 if frame % 90 < 40 else -1
+		cat.tail_phase = frame / 60.0
 		fx._dusk_steam(1.0 / 60.0, null)
 		fx._advance_effects(1.0 / 60.0)
 		if frame % DRAW_EVERY == 0:
 			fx._draw()
+			fx._on_trail_draw()
+			cat._paint(canvas)
 			canvas.end_list()
 	for lamp: Node in world.pharos_dome:
 		lamp.free()
 	world.pharos_dome.clear()
+	world.machines.clear()
+	core.free()
+	cat.free()
 	fx.free()
 	var ok: bool = canvas.save(OUTPUT)
 	print("Следы и искры — %d кадров, рисунков %d" % [FRAMES, ceili(float(FRAMES) / DRAW_EVERY)])
@@ -106,6 +146,7 @@ func _run() -> void:
 const _HELPERS := """
 var _dice := RandomNumberGenerator.new()
 var _view := Rect2()
+var _now := 0.0
 
 
 func _border(rect: Rect2, color: Color) -> void:

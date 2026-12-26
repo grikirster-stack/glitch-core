@@ -91,6 +91,8 @@ enum Touch {
     Field,
     /// Палец в окне рюкзака.
     Window,
+    /// Палец на Радужном ядре: пока он там, клавиша E зажата.
+    Hold,
     /// Палец съехал с кнопки. Мира он не трогает, но может найти другую кнопку.
     Stray,
     // После перехода между экранами ждём отпускания этого пальца.
@@ -477,7 +479,7 @@ impl App {
             return;
         }
         let touch = self.touches.get(&id).copied();
-        if touch == Some(Touch::Blocked) {
+        if matches!(touch, Some(Touch::Blocked | Touch::Hold)) {
             return;
         }
         let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
@@ -511,7 +513,7 @@ impl App {
                 self.mouse = (x, y);
                 self.taps[1] = TAP;
             } else {
-                self.touches.insert(id, Touch::Blocked);
+                self.touches.insert(id, self.used());
             }
             return;
         }
@@ -543,7 +545,7 @@ impl App {
                 meter.shown = !meter.shown;
                 self.touches.insert(id, Touch::Blocked);
             } else if scene.touch((x, y), false) || !in_view {
-                self.touches.insert(id, Touch::Blocked);
+                self.touches.insert(id, self.used());
             } else {
                 self.mouse = (x, y);
                 self.taps[0] = TAP;
@@ -561,6 +563,14 @@ impl App {
         }
     }
 
+    /// Нажатие досталось вещи. Ядро ждёт, пока его держат, остальным хватит касания.
+    fn used(&self) -> Touch {
+        match &self.scene {
+            Some(scene) if scene.is_holding() => Touch::Hold,
+            _ => Touch::Blocked,
+        }
+    }
+
     /// Что сейчас держат на мире.
     fn press(&self) -> Press {
         let field = |first: bool| {
@@ -571,6 +581,7 @@ impl App {
             at: self.mouse,
             main: field(true) || self.taps[0] > 0,
             second: field(false) || self.taps[1] > 0,
+            hold: self.touches.values().any(|&touch| touch == Touch::Hold),
         }
     }
 

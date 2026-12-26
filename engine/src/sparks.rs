@@ -2,7 +2,8 @@
 //! маяка, крошка (scripts/ui/world_fx.gd) и дым ниндзя (`CatMob.Puff`). Здесь же решётки
 //! вентиляций и купол голубого маяка.
 //!
-//! Взрывы, шлейф котика, пар над остывшей лавой и столб реле придут со своими системами.
+//! Взрывы и пар над остывшей лавой придут со своими системами. Столб над Радужным ядром и след кота —
+//! в [`rainbow`].
 
 use crate::{
     art::{
@@ -19,9 +20,9 @@ use crate::{
     drops,
     math::{sin, Vec2},
     night::Shadow,
-    ninja, paws,
+    ninja, paws, rainbow,
     rng::Rng,
-    world::{Building, GameWorld, Mood, Omen, Reply, Work, STEP},
+    world::{Building, GameWorld, Mood, Omen, RainbowEvent, Reply, Work, ARCS, STEP},
     worldgen::Cell,
 };
 use alloc::{collections::VecDeque, vec::Vec};
@@ -84,6 +85,28 @@ struct Breath {
     at: Vec2,
     left: f64,
     wait: f64,
+}
+
+/// Радужное ядро: горят ли в нём все дуги и идёт ли отсчёт сигнала.
+#[derive(Clone, Copy, Debug)]
+pub struct Beacon {
+    pub cell: Cell,
+    pub full: bool,
+    pub calls: bool,
+    /// Часы, по которым бьётся кольцо вокруг ядра.
+    pub time: f64,
+}
+
+impl Beacon {
+    fn of(world: &GameWorld) -> Option<Self> {
+        let rainbow = &world.rainbow;
+        Some(Self {
+            cell: rainbow.cell?,
+            full: rainbow.lit() as usize == ARCS.len(),
+            calls: rainbow.hold.is_some(),
+            time: world.clock.seconds,
+        })
+    }
 }
 
 /// След на одном месте и сколько секунд он живёт.
@@ -311,6 +334,14 @@ impl Sparks {
                 self.chip(spot(at), DUST);
             }
         }
+        for event in &world.rainbow.events {
+            let color = match *event {
+                RainbowEvent::Lit(color, _) => BEAM[usize::from(color)],
+                RainbowEvent::Launched => Rgba::WHITE,
+                _ => continue,
+            };
+            self.ring(middle(world.rainbow.cell.unwrap_or(world.land.camp)), color);
+        }
         if let Some(Reply::Repaired(cell)) = world.reply {
             self.chip(cell, PATCH);
         }
@@ -377,12 +408,22 @@ impl Sparks {
         };
         let domes = world.buildings.iter().filter(|building| domed(building));
         let domes: Vec<_> = domes.map(|building| building.cell).collect();
-        self.paint(canvas, &world.land.vents, &domes, view);
+        self.paint(canvas, &world.land.vents, Beacon::of(world), &domes, view);
     }
 
-    /// То же, когда вентиляции и маяки с куполом известны.
-    pub fn paint(&self, canvas: &mut Canvas, vents: &[Cell], domes: &[Cell], view: Rect) {
+    /// То же, когда вентиляции, ядро и маяки с куполом известны.
+    pub fn paint(
+        &self,
+        canvas: &mut Canvas,
+        vents: &[Cell],
+        beacon: Option<Beacon>,
+        domes: &[Cell],
+        view: Rect,
+    ) {
         self::vents(canvas, vents, view);
+        if let Some(beacon) = beacon {
+            self::beacon(canvas, beacon, view);
+        }
         for &(at, age) in &self.clouds {
             canvas.move_to(at);
             ninja::puff(canvas, age / CLOUD);
@@ -396,7 +437,7 @@ impl Sparks {
         for ring in &self.rings {
             let share = ring.age / RING;
             let color = fade(ring.color, (1. - share) * 0.8);
-            arc(canvas, ring.shape, 10. + share * 120., (0., TAU), 40, color);
+            arc(canvas, ring.shape, 10. + share * 120., (0., TAU), 40, 3., color);
         }
         for puff in &self.puffs {
             let share = (puff.left / puff.whole).clamp(0., 1.);
@@ -416,18 +457,19 @@ impl Sparks {
             let share = slash.age / SLASH;
             let turn = (-0.9 + share * 1.8, 0.9 + share * 1.8);
             let color = fade(slash.color, 1. - share);
-            arc(canvas, slash.shape, 14. + share * 8., turn, 12, color);
+            arc(canvas, slash.shape, 14. + share * 8., turn, 12, 3., color);
         }
     }
 }
 
-/// Дуга толщиной в три точки, как `draw_arc` из `count` точек.
+/// Дуга, как `draw_arc` из `count` точек.
 fn arc(
     canvas: &mut Canvas,
     middle: Vec2,
     radius: f64,
     (from, to): (f64, f64),
     count: usize,
+    width: f64,
     color: Rgba,
 ) {
     let point = |i: usize| {
@@ -435,7 +477,7 @@ fn arc(
         middle + Vec2::new(sin(angle + FRAC_PI_2), sin(angle)) * radius
     };
     for i in 1..count {
-        canvas.stroke(point(i - 1), point(i), 3., color);
+        canvas.stroke(point(i - 1), point(i), width, color);
     }
 }
 
@@ -466,6 +508,24 @@ fn vents(canvas: &mut Canvas, vents: &[Cell], view: Rect) {
             let (top, bottom) = (bar.offset(0., -4.), bar.offset(0., 4.));
             canvas.stroke(top, bottom, 1., Rgba::rgb(0.35, 0.42, 0.5));
         }
+    }
+}
+
+/// Кольцо вокруг ядра, в котором горят все дуги, и столб, пока держат сигнал.
+fn beacon(canvas: &mut Canvas, beacon: Beacon, view: Rect) {
+    let at = middle(beacon.cell);
+    if beacon.full {
+        let pulse = 0.5 + 0.5 * sin(beacon.time * 3.);
+        let color = Rgba::WHITE.alpha(0.55);
+        arc(canvas, at, 18. + pulse * 4., (0., TAU), 28, 2., color);
+    }
+    let top = middle(Cell {
+        y: 0,
+        ..beacon.cell
+    });
+    let shaft = Rect::new(at.x, top.y, 0., at.y - top.y);
+    if beacon.calls && view.grow(32.).intersects(shaft) {
+        rainbow::column(canvas, beacon.cell);
     }
 }
 

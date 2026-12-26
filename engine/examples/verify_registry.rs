@@ -16,7 +16,9 @@ use mur_glitch_core::{
     paws::{Event, Hands, Land, Paws},
     skills::Skills,
     terrain::WIDTH,
-    world::{Denial, GameWorld, Key, Player, PressState, Reply, Taken, Tap, Work, STEP},
+    world::{
+        Denial, GameWorld, Key, Player, PressState, RainbowEvent, Reply, Taken, Tap, Work, STEP,
+    },
     worldgen::Cell,
 };
 use std::collections::BTreeMap;
@@ -49,12 +51,14 @@ fn main() {
         for (count, step) in case.list("steps").iter().enumerate() {
             let action = step.get("act").unwrap();
             world.ear.cues.clear();
-            let said = act(&mut world, action);
+            let mut said = act(&mut world, action);
             for word in &said {
                 let name = format!("{} {word}", action.text("do", ""));
                 *done.entry(name).or_insert(0) += 1;
             }
             world.settle_beams();
+            let lit = |event| matches!(event, RainbowEvent::Lit(..)).then(|| "Lit".to_owned());
+            said.extend(world.rainbow.events.drain(..).filter_map(lit));
             let wrong: Vec<_> = look(&mut world, action, said)
                 .into_iter()
                 .filter(|(part, rust)| step.get(part).unwrap() != rust)
@@ -124,6 +128,10 @@ fn act(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             assert_eq!(actual.filter(|_| !silent), expected, "{action:?}");
         }
         "halt" => world.halt(found.unwrap()),
+        "arcs" => {
+            world.rainbow.arcs = action.int("arcs", 0) as u8;
+            world.rainbow.hold = action.flag("relay", false).then_some(50.0);
+        }
         "flame" => {
             let color = action.int("color", 0) as u8;
             let place = place.y as usize * WIDTH + place.x as usize;
@@ -210,6 +218,7 @@ fn use_key(world: &mut GameWorld, action: &Variant) -> Vec<String> {
             Some(Reply::Plucked(_, None)) => vec!["Plucked".into()],
             Some(Reply::Plucked(_, Some(_))) => vec!["Plucked".into(), "Herbarium".into()],
             Some(Reply::Tied(tied)) => vec![if tied { "Tied" } else { "Untied" }.into()],
+            Some(Reply::Dim) => vec!["Dim".into()],
             Some(reply) => panic!("чужое дело: {reply:?}, {action:?}"),
         });
         let held = Variant::Float(world.key.progress());
@@ -306,9 +315,17 @@ fn look(
         ("building", Variant::String(touched)),
         ("buildings", number(hash(&buildings.join("\n")))),
         ("rays", Variant::PackedInt32Array(rays.collect())),
+        ("core", core(world)),
         ("light", Variant::Float(world.lights.at(place.x, place.y))),
         ("doors", number(doors as i64)),
     ]
+}
+
+/// Какие дуги горят и какое ядро слушается.
+fn core(world: &GameWorld) -> Variant {
+    let Cell { x, y } = world.rainbow.cell.unwrap_or(Cell { x: -1, y: -1 });
+    let arcs = Variant::Int(world.rainbow.arcs.into());
+    Variant::Array(vec![arcs, Variant::Vector2i([x, y])])
 }
 
 /// То же, что `_building` в инструменте.
