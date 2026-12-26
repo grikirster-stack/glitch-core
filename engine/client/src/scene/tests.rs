@@ -1,8 +1,14 @@
-//! Ночь в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её рисунок.
+//! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
+//! рисунок, экран передышки и сон.
 use super::{hud::HUNTED, *};
-use crate::{worlds, App, BUTTONS};
+use crate::{worlds, App, BUTTONS, HEIGHT, WIDTH};
 use mur_glitch_core::{
-    catalog::Tile, godot::ConfigFile, night::Shadow, profile::Profile, terrain::Biome,
+    catalog::{Item, Machine, Tile},
+    godot::ConfigFile,
+    hero::Nap,
+    inventory::Stack,
+    night::Shadow,
+    profile::Profile,
 };
 
 /// Котик на стальной площадке в небе, вокруг ни растений, ни построек.
@@ -134,4 +140,90 @@ fn shades_are_drawn_only_near_the_frame() {
     scene.world.phantoms.push(shade);
     scene.world.phantoms[0].position.x += 900.;
     assert_eq!(commands(&mut scene), empty);
+}
+
+/// Насколько светел кадр: сумма зелёного по всем точкам.
+fn brightness(scene: &mut Scene) -> u64 {
+    let mut pixels = vec![0; WIDTH * HEIGHT];
+    scene.settle();
+    scene.draw(&mut pixels, |_| false);
+    pixels.iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum()
+}
+
+fn kill(scene: &mut Scene) {
+    scene.world.bag.slots[0] = Stack::new(Item::STONE, 5);
+    assert!(scene.world.hero.strike(900., Vec2::default(), Hurt::Shadow));
+    live(scene, 0.1);
+    assert!(scene.respite.is_some() && scene.world.hero.is_dead());
+}
+
+#[test]
+fn a_dead_cat_hears_kind_words_and_wakes_up_at_home() {
+    let mut scene = terrace();
+    live(&mut scene, 0.1);
+    let day = brightness(&mut scene);
+    scene.open_window(None);
+    kill(&mut scene);
+    assert!(!scene.has_window(), "окно закрылось само");
+    live(&mut scene, 1.);
+    assert!(brightness(&mut scene) < day / 4, "мира почти не видно");
+    // Клавиши под экраном передышки ничего не открывают.
+    scene.choose(Action::Bag);
+    scene.step(|action| action == Action::Use, Press::default());
+    assert!(!scene.has_window());
+    live(&mut scene, 2.);
+    assert!(scene.respite.is_none() && scene.is_up());
+    assert!(scene.notice.0.starts_with("Котик проснулся в лагере"));
+    // Мешок рисуется кулём, а не значком.
+    scene.world.hero.position = scene.world.loot[0].drop.position.offset(120., 0.);
+    scene.camera = scene.aim();
+    scene.settle();
+    let round = |draw: &mur_glitch_core::canvas::Draw| {
+        matches!(
+            draw,
+            mur_glitch_core::canvas::Draw::Circle { radius: 7., .. }
+        )
+    };
+    assert!(scene.sketch.list.iter().any(round));
+}
+
+#[test]
+fn a_world_closed_while_the_cat_is_dead_opens_with_a_live_one() {
+    let dir = std::env::temp_dir().join(format!("mur-death-{}", std::process::id()));
+    let mut app = App::open(&dir).unwrap();
+    app.gallery = Some(Rc::new(Gallery::new()));
+    app.toggle_atlas();
+    app.enter(None);
+    let scene = app.scene.as_mut().unwrap();
+    kill(scene);
+    app.pause().unwrap();
+    let player = worlds::player(&Profile::read(&ConfigFile::default()));
+    let world = worlds::open(&app.file, player).unwrap();
+    assert_eq!((world.hero.hp, world.loot.len()), (world.traits.max_hp, 1));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_sleepy_cat_is_sent_to_bed_and_nothing_disturbs_its_sleep() {
+    let mut scene = terrace();
+    scene.world.tires = true;
+    let plate = |scene: &Scene| scene.plate_words().map(|(lines, _)| lines.join(" "));
+    live(&mut scene, 0.1);
+    assert_eq!(plate(&scene), None);
+    scene.world.hero.fatigue = 75.;
+    assert_eq!(plate(&scene).as_deref(), Some(words::TIRED));
+    scene.world.hero.fatigue = 95.;
+    assert_eq!(plate(&scene).as_deref(), Some(words::SLEEPY));
+    let (x, y) = cell_of(scene.world.hero.position);
+    scene.world.build(Machine::CatBed, Cell { x, y }).unwrap();
+    let day = brightness(&mut scene);
+    scene.step(|action| action == Action::Use, Press::default());
+    assert_eq!(scene.world.hero.nap, Some(Nap::Bed));
+    assert!(plate(&scene).is_none());
+    assert!(brightness(&mut scene) < day, "мир темнеет");
+    live(&mut scene, 0.1);
+    scene.step(|action| action == Action::Use, Press::default());
+    assert!(!scene.has_window(), "E во сне не открывает рюкзак");
+    scene.step(|action| action == Action::Jump, Press::default());
+    assert!(scene.is_up());
 }

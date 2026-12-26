@@ -433,7 +433,10 @@ impl Paws {
                 if !fresh {
                     return Ok(());
                 }
-                hero.eat(def.food, traits).ok_or(Refusal::Full)?;
+                let cheers = balance::FATIGUE_FOOD.iter();
+                let mut cheers = cheers.filter(|(food, _)| *food == item);
+                let cheer = cheers.next().map_or(0., |&(_, cheer)| cheer);
+                hero.eat(def.food, cheer, traits).ok_or(Refusal::Full)?;
                 bag.spend_held();
             }
             Place::Tile(tile) => {

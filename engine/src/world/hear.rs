@@ -153,12 +153,6 @@ impl GameWorld {
         });
     }
 
-    pub(super) fn hear_body(&mut self, sprint: bool) {
-        if !self.hero.is_dead() {
-            self.ear.follow(&self.hero, sprint);
-        }
-    }
-
     /// Звуки лап. Постройка и семечко звучат сами, когда встали.
     pub(super) fn hear_paws(&mut self) {
         for i in 0..self.paws.events.len() {

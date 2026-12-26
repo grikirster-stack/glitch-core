@@ -5,6 +5,7 @@ mod bag;
 mod hud;
 mod light;
 mod paint;
+mod rest;
 mod street;
 #[cfg(test)]
 mod tests;
@@ -22,14 +23,18 @@ use mur_glitch_core::{
     firework::Fireworks,
     fog::Fog,
     hero::{self, Hurt, Keys},
+    lore::Comfort,
     math::Vec2,
+    nap::Doze,
     paws::{self, Hands, REACH},
     sky::Sky,
     sound::Cue,
     sparks::Sparks,
     terrain::{self, Biome},
     view::View,
-    world::{Building, Deed, FarmEvent, GameWorld, Input, Omen, Picked, Reply, Tap, Target, STEP},
+    world::{
+        Building, Deed, FarmEvent, GameWorld, Input, Omen, Picked, Plight, Reply, Tap, Target, STEP,
+    },
     worldgen::Cell,
 };
 use std::cell::RefCell;
@@ -37,6 +42,7 @@ use std::rc::Rc;
 
 use light::{Light, Material};
 pub(crate) use paint::Gallery;
+use rest::Respite;
 use street::Sights;
 
 const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
@@ -101,6 +107,13 @@ pub(crate) struct Scene {
     /// Сколько ещё секунд камера трясётся и мы помним об ударе тени.
     shake: f64,
     bitten: f64,
+    /// Как котик лежит и слипаются ли у него глазки.
+    doze: Doze,
+    /// Что ему скажут, когда он выбьется из сил, и экран с этими словами.
+    comfort: Comfort,
+    respite: Option<Respite>,
+    /// Уже говорили, что ночь не проспать.
+    told_night: bool,
     /// Новости, которым пока нет места. Они появятся следом.
     later: Vec<String>,
     /// Сколько раз постройки уже рассказывали о себе.
@@ -143,6 +156,7 @@ impl Scene {
         }
         let sky = Sky::new(land.biome, FRAME, &world.clock);
         let sights = Sights::new(&gallery, land);
+        let comfort = Comfort::new(world.home);
         let mut scene = Self {
             gallery,
             touched: false,
@@ -164,6 +178,10 @@ impl Scene {
             flash: 0.,
             shake: 0.,
             bitten: 0.,
+            doze: Doze::default(),
+            comfort,
+            respite: None,
+            told_night: false,
             later: Vec::new(),
             asked: 0,
             cues: Vec::new(),
@@ -258,6 +276,11 @@ impl Scene {
         shades.find(|shade| shade.distance_to(at) <= GRAB && shade.distance_to(hero) <= REACH)
     }
 
+    /// Котик на ногах: не спит и не погиб.
+    fn is_up(&self) -> bool {
+        self.world.hero.nap.is_none() && !self.world.hero.is_dead()
+    }
+
     /// Кому достанется клавиша E.
     fn target(&self) -> Option<Target> {
         let (x, y) = cell_of(self.under(self.pointer));
@@ -278,6 +301,7 @@ impl Scene {
                 self.muted = true;
             }
             Action::Place if self.has_window() => self.throw_from_window(),
+            _ if self.respite.is_some() => (),
             Action::Bag if !self.has_window() => self.open_window(None),
             Action::Bag | Action::Close => self.close_window(),
             Action::Dig => self.tool = Tool::Dig,
@@ -389,7 +413,8 @@ impl Scene {
             )
         };
         let won = |omen: &Omen| matches!(omen, Omen::Dispelled { credit: true, .. });
-        world.taken.is_some()
+        matches!(world.plight, Some(Plight::Fell | Plight::Home))
+            || world.taken.is_some()
             || world.tended.is_some()
             || world.omens.iter().any(won)
             || world.reply.is_some_and(answered)
@@ -512,7 +537,7 @@ impl Scene {
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
         // Трогать рядом нечего, тогда E открывает рюкзак.
-        let idle = fresh && !busy && self.target().is_none();
+        let idle = fresh && !busy && self.is_up() && self.target().is_none();
         let input = if busy {
             Input {
                 busy,
@@ -545,6 +570,7 @@ impl Scene {
         if let Some(words) = self.news() {
             self.say(&words);
         }
+        self.live_through();
         self.asked += usize::from(matches!(self.world.reply, Some(Reply::Status(_))));
         self.salute(self.world.book != book);
         self.discover(seen);
@@ -554,11 +580,6 @@ impl Scene {
             }
             _ if idle => self.open_window(None),
             _ => self.step_window(),
-        }
-        if self.world.hero.is_dead() {
-            self.close_window();
-            self.world.respawn();
-            self.say("Котик проснулся дома");
         }
         let goal = self.aim();
         self.camera.0 += (goal.0 - self.camera.0) * FOLLOW * STEP;

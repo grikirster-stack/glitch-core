@@ -308,6 +308,13 @@ impl GameWorld {
                 self.hear_pick(plant);
                 return Some(Reply::Picked(self.pick_plant(plant)));
             }
+            (Deed::Open, Some(i)) if self.buildings[i].kind == Kind::CatBed => {
+                key.used = true;
+                if fresh {
+                    self.go_to_bed(cell);
+                }
+                return None;
+            }
             (Deed::Collect, Some(i)) => {
                 key.used = true;
                 return fresh.then(|| self.collect(i)).flatten();

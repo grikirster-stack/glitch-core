@@ -208,11 +208,13 @@ impl App {
     }
 
     /// Записать открытый мир. Край, где только погуляли, в список миров не просится. Окно перед
-    /// записью закрывается, как в игре: стопка из лапы возвращается в рюкзак.
+    /// записью закрывается, как в игре: стопка из лапы возвращается в рюкзак. А погибший котик
+    /// просыпается сразу: в игре такой мир не записался бы вовсе.
     fn store(&mut self) -> io::Result<()> {
         match &mut self.scene {
             Some(scene) if scene.touched || self.file.exists() => {
                 scene.close_window();
+                scene.wake_home();
                 worlds::write(&self.file, scene.world())
             }
             _ => Ok(()),
@@ -258,6 +260,7 @@ impl App {
         world.sower = worlds::sower(&self.profile);
         world.book = Book(self.profile.book.0 | self.book.0);
         self.voice.set_level(self.profile.sound);
+        world.tires = self.profile.fatigue;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
         self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));

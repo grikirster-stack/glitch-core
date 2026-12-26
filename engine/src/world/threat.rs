@@ -653,7 +653,7 @@ impl GameWorld {
     }
 
     /// Прибавить к счётчику из раздела игры, у которого в ядре нет своего поля.
-    fn count(&mut self, key: &str, more: i64) {
+    pub(super) fn count(&mut self, key: &str, more: i64) {
         let game = self.rest.get("game");
         let now = game.map_or(0, |game| game.int(key, 0));
         self.set_game(key, (now + more).into());

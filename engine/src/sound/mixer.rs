@@ -157,14 +157,13 @@ impl Mixer {
         }
     }
 
-    /// Приготовить заранее ещё один звук. `false` — готовы все.
-    pub fn warm(&mut self) -> bool {
+    /// Приготовить заранее ещё один звук.
+    pub fn warm(&mut self) {
         let mut left = Sound::ALL.into_iter();
         let next = left.find(|&sound| self.bank[sound as usize].is_empty());
-        next.is_some_and(|sound| {
+        if let Some(sound) = next {
             self.prepare(sound);
-            true
-        })
+        }
     }
 
     fn prepare(&mut self, sound: Sound) {

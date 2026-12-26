@@ -49,6 +49,7 @@ fn a_sound_comes_from_its_side_and_fades_with_distance() {
     assert!(mixer.play(cue(Sound::Hit, Some(600.0)), 0));
     let [_, far] = loudest(&mut mixer, 30);
     assert!(far < right && far > 0.0);
+    assert!(mixer.play(cue(Sound::Hit, Some(HEARING)), 0));
     assert!(!mixer.play(cue(Sound::Hit, Some(HEARING + 1.0)), 0));
     assert_eq!(loudest(&mut mixer, 30), [0.0; 2]);
 }
@@ -96,14 +97,14 @@ fn the_nearest_vents_hum() {
 
 #[test]
 fn the_setting_mutes_and_softens() {
-    let [muted, soft, medium, loud] = [0, 1, 2, 3].map(|level| {
+    let [muted, soft, medium, loud, odd] = [0, 1, 2, 3, 9].map(|level| {
         let mut mixer = mixer();
         mixer.set_level(level);
         mixer.play(cue(Sound::Alarm, None), 0);
         f64::from(loudest(&mut mixer, 30)[0])
     });
     let quieter = |decibels: f64| loud * 10_f64.powf(-decibels / 20.0);
-    assert_eq!(muted, 0.0);
+    assert_eq!((muted, odd), (0.0, loud));
     assert!((soft - quieter(18.0)).abs() < 1e-5, "{soft}");
     assert!((medium - quieter(8.0)).abs() < 1e-5, "{medium}");
 }
