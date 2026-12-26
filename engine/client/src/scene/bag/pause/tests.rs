@@ -211,6 +211,30 @@ fn a_moved_key_works_at_once_and_is_remembered() {
 }
 
 #[test]
+fn clock_key_and_help_belong_to_the_workshop() {
+    use mur_glitch_core::world::Pace;
+    for (device, key) in [(Device::Keys, "T"), (Device::Touch, "Солнце или месяц")] {
+        for workshop in [false, true] {
+            let shown = help::rows(device, true, workshop).any(|(label, _)| label == key);
+            assert_eq!(shown, workshop);
+        }
+    }
+    let mut player = Player::start("clock", Device::Keys);
+    player.press(Action::Close);
+    player.click("Управление");
+    player.click("Клавиши");
+    let sheet = player.scene().pause_sheet();
+    assert!(!sheet.buttons.iter().any(|button| button.2 == "T"));
+    player.scene().world.clock.pace = Pace::Workshop;
+    check(&player.scene().pause_sheet(), player.scene().sizes().big);
+    player.click("T");
+    assert!(player.app.take_key(b'R'));
+    assert_eq!(player.app.logical(b'R'), Some(b'T'));
+    assert_eq!(player.scene().labels().key("T"), "R");
+    assert_eq!(App::open(&player.dir).unwrap().logical(b'R'), Some(b'T'));
+}
+
+#[test]
 fn every_page_fits_the_frame_and_listens_to_the_frame() {
     for home in [Device::Keys, Device::Touch] {
         for device in [home, Device::Gamepad] {
