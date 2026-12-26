@@ -455,6 +455,11 @@ impl Scene {
                 canvas.label(left, y + i * row + row / 2 - 3, 1, line, CHOSEN);
             }
         }
+        self.draw_notes(canvas);
+        self.draw_discovery(canvas);
+    }
+
+    pub(super) fn draw_notes(&self, canvas: &mut Canvas) {
         let (_, top, _) = self.slot(0);
         for (up, line) in (1..).zip(&self.lines.lines) {
             let width = text::width(&line.text, 1);
@@ -467,7 +472,6 @@ impl Scene {
             canvas.fill(plate, background, (0, 0));
             canvas.fading_label(x, y, &line.text, LINE, alpha);
         }
-        self.draw_discovery(canvas);
     }
 
     /// Рамка у первой преграды на пути лапы. Крест остаётся на нажатой клетке,
