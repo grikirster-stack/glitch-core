@@ -594,7 +594,7 @@ func _talk() -> Array:
 			continue
 		var row: Array = [(building if building.kind == "Stall" else m).status_line(), m.why_short()]
 		if building.kind == "Stall":
-			row.append(building.logic_hint().trim_prefix("[E] — "))
+			row.append(_tr.cap(building.logic_hint().trim_prefix("[E] — ")))   # о клавише E говорит клиент
 		if building.kind == "OrderBox":
 			row.append(building.orders_line())
 			for id: int in building.want_id:

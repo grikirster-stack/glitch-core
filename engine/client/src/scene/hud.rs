@@ -18,6 +18,7 @@ use mur_glitch_core::{
     drops,
     hero::MAX_AIR,
     inventory::Stack,
+    machines::stall_height,
     math::Vec2,
     night::Shadow,
     paws,
@@ -224,13 +225,15 @@ impl Scene {
         (!words::has_flower(world)).then_some(at)
     }
 
-    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят: кнопка «забрать» их не
-    /// снимет.
+    /// Готовое ядро держат, чтобы запустить сигнал, за поплавком следят, у прилавка ждёт покупатель:
+    /// кнопка «забрать» их не снимет.
     fn is_takeable(&self, i: usize) -> bool {
         let rainbow = &self.world.rainbow;
         let core = self.world.buildings[i].kind == Machine::RainbowCore;
         let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
-        self.world.can_take(i) && !launches && self.cast(i).is_none()
+        let stall = self.world.stall(i);
+        let serves = stall.is_some_and(|stall| stall.waiting().is_some());
+        self.world.can_take(i) && !launches && !serves && self.cast(i).is_none()
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
@@ -478,10 +481,13 @@ impl Scene {
             let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
             (x.round() as i32 - left, (y + 1) * SIZE - top)
         } else {
-            // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек она не
-            // закрывает.
+            // Клетка растения — земля под ним, а буква встаёт у ствола. Табличек и звёзд прилавка
+            // она не закрывает.
             let up = i32::from(target.deed == Deed::Pick);
-            let (x, y) = (x * SIZE, (y - up) * SIZE - 15);
+            let stall = self.world.building_at(target.cell);
+            let stall = stall.and_then(|i| self.world.stall(i));
+            let signs = stall.map_or(0, |stall| stall_height(stall) as i32);
+            let (x, y) = (x * SIZE, (y - up) * SIZE - 15 - signs);
             let key = Rect::new((x + 3) as f32, (y + 3) as f32, 11., 11.);
             let lift = crew::lift(key, &self.tags) as i32;
             (x - left, y - top - lift)

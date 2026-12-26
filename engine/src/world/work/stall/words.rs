@@ -189,22 +189,27 @@ impl GameWorld {
         format!("Новая отметка в книге товаров: {name} ({known} из {all}).")
     }
 
-    /// Одна строка о прилавке. Кому из очереди можно отдать заказ из рюкзака, стоит первым.
-    pub fn stall_hint(&self, i: usize) -> Option<String> {
-        let (place, stall) = (self.place(i), self.stall(i)?);
+    /// Заказ, который котик отдаст из рюкзака на клавишу E.
+    pub fn handout_words(&self, i: usize) -> Option<String> {
+        let guest = &self.stall(i)?.queue[self.handout(i)?];
+        Some(self.ware_words(&guest.ware))
+    }
+
+    /// Одна строка о прилавке. Заказ, который можно отдать прямо сейчас, важнее чужих.
+    pub(in crate::world::work) fn stall_hint(&self, i: usize) -> Option<String> {
+        let stall = self.stall(i)?;
         let words = match stall.trade {
             Trade::Nobody => "Прилавок ничей: сними и поставь заново",
             Trade::Spare => "Прилавок закрыт: работает другой твой",
             trade => {
-                if let Some(n) = self.handout(i) {
-                    let order = self.ware_words(&stall.queue[n].ware);
-                    return Some(format!("отдать: {order}"));
+                if let Some(order) = self.handout_words(i) {
+                    return Some(format!("Отдать: {order}"));
                 } else if let Some(guest) = stall.waiting() {
-                    return Some(format!("просят: {}", self.ware_words(&guest.ware)));
+                    return Some(format!("Просят: {}", self.ware_words(&guest.ware)));
                 }
                 match trade {
                     Trade::Far => "Прилавок закрыт: хозяин далеко",
-                    Trade::Night | Trade::Done => "что спросят завтра",
+                    Trade::Night | Trade::Done => "Что спросят завтра",
                     Trade::Closed => "Прилавок закрыт: красный луч",
                     _ if stall.calls => "Покупатели ждут хозяина у прилавка",
                     _ if !stall.has_chest => "Поставь рядом сундук с товаром",
@@ -212,7 +217,6 @@ impl GameWorld {
                 }
             }
         };
-        debug_assert!(place.owner.is_some() || stall.trade == Trade::Nobody);
         Some(words.into())
     }
 
@@ -223,11 +227,11 @@ impl GameWorld {
         if let Some(n) = far {
             let away = gap(self.buildings[i].cell, self.buildings[n].cell);
             let cells = plural(away.into(), ["клетка", "клетки", "клеток"]);
-            return format!("урожай далеко: {away} {cells}, а надо до {WORK_CHEST_CELLS}");
+            return format!("Урожай далеко: {away} {cells}, а надо до {WORK_CHEST_CELLS}");
         }
         match place.worker.filter(|_| place.duty != Duty::Comes) {
-            Some(seller) => format!("за прилавком {}, ждём покупателя", seller.nick()),
-            None => "прилавок открыт, ждём покупателя".into(),
+            Some(seller) => format!("За прилавком {}, ждём покупателя", seller.nick()),
+            None => "Прилавок открыт, ждём покупателя".into(),
         }
     }
 
