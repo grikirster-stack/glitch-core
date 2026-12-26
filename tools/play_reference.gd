@@ -240,6 +240,7 @@ func _play() -> Array:
 		var sounds: Array = []
 		var hums: Array = []
 		var shades := PackedFloat32Array()
+		var ninjas := PackedFloat64Array()
 		for frame in 60:
 			_decide()
 			_let_go()
@@ -262,9 +263,11 @@ func _play() -> Array:
 					_save._item_nodes().size()])
 			frames.append_array(Array(_trace()) + _cabins() + _ride)
 			shades.append_array(_all_shades())
+			ninjas.append_array(_all_ninjas())
 		out.append({
 			"calls": calls,
 			"shades": shades,
+			"ninjas": ninjas,
 			"input": input,
 			"tosses": tosses,
 			"frames": frames,
@@ -308,12 +311,12 @@ func _rides() -> Array:
 
 
 ## Правая кнопка — только там, где она дело ядра. Постройку, которая не крутится, она открывает,
-## как E, — это решает клиент. Броски, нашивки и ящик червя ждут своих систем.
+## как E, — это решает клиент. Мячи, склянки, нашивки и ящик червя ждут своих систем.
 func _let_go() -> void:
 	var pointed: Node = _world.machines.get(_world.world_to_cell(_aim))
 	var held: ItemStack = _hero.inv.selected_stack()
 	var place: String = root.get_node("DB").item_place(held.id) if not held.is_empty() else ""
-	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"]
+	var own: bool = place.get_slice(":", 0) in ["", "tile", "sheath", "bucket", "machine"] or place == "throw:star"
 	var turns: bool = pointed == null or pointed.can_turn and pointed.kind != "RequestBox"
 	if not turns or not own or held.id in PETALS:
 		_buttons[MOUSE_BUTTON_RIGHT] = false
@@ -359,8 +362,8 @@ func _all_shades() -> Array:
 	return out
 
 
-## Кадр Godot целиком: сначала физика — гондолы, котик, вещи и тени, — потом мир. Возвращает вещи, которые
-## выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
+## Кадр Godot целиком: сначала физика — гондолы, котик, вещи, тени и ниндзя, — потом мир. Возвращает
+## вещи, которые выпали в этом кадре, и от лап, и от построек: двигаться они начнут со следующего.
 func _whole_frame() -> Array:
 	# Мешок ядро держит отдельно от вещей и двигает после них. В игре порядок — кто раньше выпал.
 	var is_sack := func(e: Node2D) -> bool: return not e.bag.is_empty()
@@ -368,6 +371,7 @@ func _whole_frame() -> Array:
 	var before: Array = _save._item_nodes()
 	before = before.filter(is_thing) + before.filter(is_sack)
 	var built: Array = _world.machines.values()
+	var stars := get_nodes_in_group("shuriken")
 	_world.cableway._physics_process(FRAME)
 	_hero._physics_process(FRAME)
 	_ride = _rides()
@@ -375,7 +379,7 @@ func _whole_frame() -> Array:
 		e._nap = 0   # дремота ждущих кучек берегла время GDScript, в ядре её нет
 		e._physics_process(FRAME)
 	var laid: Array = _save._item_nodes()
-	_haunt()
+	_haunt(stars)
 	# Останется ли от постройки, которую сломала тень, предмет, решает общий случай игры. Правило
 	# сверено в registry, здесь такой вещи нет ни там, ни там.
 	for e: Node2D in _save._item_nodes():
@@ -383,7 +387,7 @@ func _whole_frame() -> Array:
 			e.free()
 	var fresh: Array = _save._item_nodes().filter(func(e: Node2D) -> bool: return not before.has(e))
 	# Конец кадра физики: снятое и съеденное исчезает по-настоящему.
-	for node: Node in before + built + get_nodes_in_group("phantom"):
+	for node: Node in before + built + get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
 		if node.is_queued_for_deletion():
 			node.free()
 	var count := current_scene.get_child_count()
@@ -391,12 +395,12 @@ func _whole_frame() -> Array:
 	return fresh.filter(is_sack) + fresh.filter(is_thing) + _fallen(count)
 
 
-## Ход теней, а за ними красных маяков: у маяков приоритет физики ниже.
-func _haunt() -> void:
+## Ход теней, ниндзя и звёздочек, а за ними красных маяков: у маяков приоритет физики ниже.
+func _haunt(stars: Array) -> void:
 	_shades.now_ms = _moves * 1000 / 60
 	_moves += 1
-	for p: Node2D in get_nodes_in_group("phantom"):
-		p._physics_process(FRAME)
+	for foe: Node2D in get_nodes_in_group("phantom") + get_nodes_in_group("cat_mob") + stars:
+		foe._physics_process(FRAME)
 	for m: Node2D in _world.machines.values():
 		if m.kind == "Pharos":
 			m._physics_process(FRAME)

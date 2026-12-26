@@ -5,8 +5,8 @@ mod look;
 mod sounds;
 
 use look::{
-    beckon, compare, compare_save, floats, graves, hero, meet, numbers, player, relive, settle,
-    sower, sweep_wrecks, things, trace, tree,
+    beckon, compare, compare_save, floats, graves, hero, meet, meet_ninjas, numbers, player,
+    relive, settle, sower, sweep_wrecks, things, trace, tree,
 };
 use mur_glitch_core::{
     brew::Book,
@@ -71,6 +71,7 @@ pub fn check(system: &str) {
             let input = numbers(expected, "input");
             let answers = numbers(expected, "frames");
             let mut shades = floats(expected, "shades");
+            let mut ninjas = numbers(expected, "ninjas");
             let mut tosses = numbers(expected, "tosses").as_chunks().0.iter();
             for frame in 0..FRAMES {
                 let input = read_input(&mut world, &input[frame * ASKED..][..ASKED]);
@@ -133,7 +134,10 @@ pub fn check(system: &str) {
                 if godot != rust {
                     eprintln!("{when}, {input:?}\n  Godot {godot:?}\n  Rust  {rust:?}");
                 }
-                let same = meet(&when, &world, &mut shades) & (godot == rust) & noise.is_none();
+                let same = meet(&when, &world, &mut shades)
+                    & meet_ninjas(&when, &world, &mut ninjas)
+                    & (godot == rust)
+                    & noise.is_none();
                 failures += usize::from(!same);
                 if failures > before + 2 {
                     break;
