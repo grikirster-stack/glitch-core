@@ -289,10 +289,7 @@ mod tests {
             (0..4).for_each(|_| client.app.advance(250));
             keys.iter().for_each(|&vk| client.key(vk, false, false));
             let world = client.app.summary();
-            // Первый Esc закроет рюкзак, если он открылся, а без окна уводит к карте.
-            while client.app.summary().starts_with("world=") {
-                press(&mut client, 0x1b);
-            }
+            press(&mut client, b'M');
             let x = world.split(' ').find_map(|part| part.strip_prefix("x="));
             x.unwrap().parse::<i32>().unwrap()
         };

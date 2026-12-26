@@ -122,7 +122,8 @@ fn the_world_waits_under_the_menu() {
     let y = player.scene().world.hero.position.y;
     player.push(PadButton::A);
     player.app.advance(100);
-    assert!(player.page().is_none() && player.scene().world.hero.position.y == y);
+    assert_eq!(player.page(), None);
+    assert_eq!(player.scene().world.hero.position.y, y);
     player.push(PadButton::Start);
     player.push(PadButton::Down);
     player.push(PadButton::A);
@@ -183,10 +184,7 @@ fn a_moved_key_works_at_once_and_is_remembered() {
     assert!(player.told().contains("«Действие рядом»"));
     assert!(player.app.take_key(b'R'));
     assert_eq!(player.told(), "«Действие рядом» — R.");
-    assert_eq!(
-        [b'R', b'E'].map(|key| player.app.logical(key)),
-        [Some(b'E'), None]
-    );
+    assert_eq!(b"RE".map(|key| player.app.logical(key)), [Some(b'E'), None]);
     // Занятая меняется местами, Esc передумывает, а Tab занять нельзя.
     player.click("Q");
     assert!(player.app.take_key(b'R'));

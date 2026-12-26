@@ -50,7 +50,7 @@ pub(super) fn nearest<T>(
 impl Scene {
     /// Ведут ли сейчас окно рамкой, а не мышью.
     pub fn is_steered(&self) -> bool {
-        self.window.steered
+        self.window.steered && self.has_window()
     }
 
     /// Мышь сдвинули: рамка гаснет.
@@ -76,19 +76,16 @@ impl Scene {
         self.window.steered = true;
     }
 
-    /// Рамка на шаг в сторону `way`. Ответ — точка кадра, где она теперь.
-    pub fn steer(&mut self, way: (i32, i32)) -> (i32, i32) {
+    /// Рамка на шаг в сторону `way`.
+    pub fn steer(&mut self, way: (i32, i32)) {
+        if self.is_paused() {
+            return self.steer_pause(way);
+        }
         if self.sample.is_some() {
-            self.steer_sample(way);
-            return self.pointer;
+            return self.steer_sample(way);
         }
         if self.board.is_some() {
-            self.steer_board(way);
-            return self.pointer;
-        }
-        if self.is_paused() {
-            self.steer_pause(way);
-            return self.pointer;
+            return self.steer_board(way);
         }
         let spots = self.spots();
         let now = self.spot().filter(|_| self.window.steered);
@@ -116,7 +113,6 @@ impl Scene {
                 self.open_section(section);
             }
         }
-        self.pointer
     }
 
     /// Первое нажатие: влево — к ячейкам, иначе — к верхней строке рецептов.

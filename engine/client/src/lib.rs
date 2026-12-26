@@ -152,9 +152,8 @@ pub struct App {
     controller: Controller,
     /// Держат ли левый и правый курок.
     pulled: [bool; 2],
-    /// Где последний раз видели мышь и куда показывают сейчас: в окне её заменяет рамка.
+    /// Где последний раз видели мышь.
     cursor: (i32, i32),
-    mouse: (i32, i32),
     /// Сколько ещё шагов держать щелчок левой и правой кнопкой.
     taps: [u8; 2],
     jump: bool,
@@ -210,7 +209,6 @@ impl App {
             controller: Controller::default(),
             pulled: [false; 2],
             cursor: (0, 0),
-            mouse: (0, 0),
             taps: [0; 2],
             jump: false,
             remainder: 0,
@@ -673,13 +671,12 @@ impl App {
             Action::Down | Action::Save => (0, 1),
             Action::Enter => {
                 let wish = scene.press_steered(false, self.keys[Action::Shift as usize]);
-                self.mouse = scene.pointed_at();
                 self.grant(wish);
                 return true;
             }
             _ => return false,
         };
-        self.mouse = scene.steer(way);
+        scene.steer(way);
         true
     }
 
@@ -696,7 +693,7 @@ impl App {
 
     /// Мышь сдвинули или нажали.
     fn take_mouse(&mut self, at: (i32, i32)) {
-        (self.cursor, self.mouse) = (at, at);
+        self.cursor = at;
         self.play_with(self.home);
         if let Some(scene) = &mut self.scene {
             scene.drop_steering();
@@ -772,7 +769,7 @@ impl App {
                 _ => return,
             }
         } else if let Some(way) = button.way() {
-            self.mouse = scene.steer(way);
+            scene.steer(way);
         } else {
             let mut wish = None;
             match button {
@@ -785,7 +782,6 @@ impl App {
                 Button::B | Button::X | Button::Y => scene.step_back(),
                 _ => return,
             }
-            self.mouse = scene.pointed_at();
             self.grant(wish);
         }
         // Нажатие досталось окну: до отпускания котик его не слышит.
@@ -945,7 +941,7 @@ impl App {
             touches.any(|(&id, &touch)| touch == Touch::Field && (id != SECOND) == first)
         };
         Press {
-            at: self.mouse,
+            at: self.cursor,
             main: field(true) || self.taps[0] > 0,
             second: field(false) || self.taps[1] > 0,
             hold: self.touches.values().any(|&touch| touch == Touch::Hold),
@@ -964,7 +960,11 @@ impl App {
             let seen = scene.discovery.seen;
             while self.remainder >= 1000 {
                 self.remainder -= 1000;
-                scene.step(|action| self.pressed(action), self.press());
+                let mut press = self.press();
+                if scene.is_steered() {
+                    press.at = scene.pointed_at(); // Рамка ведёт окно вместо мыши.
+                }
+                scene.step(|action| self.pressed(action), press);
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
                 self.controller.step();
             }
