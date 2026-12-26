@@ -2,10 +2,18 @@
 #[path = "common/world.rs"]
 mod look;
 
-use look::{cell, compare, compare_save, describe, differ, player, relive, trace, tree};
+use look::{
+    cell, compare, compare_save, describe, differ, player, relive, settle, sower, trace, tree,
+};
 use mur_glitch_core::{
-    catalog::Item, godot::Variant, inventory::Stack, legacy_save::LegacySave, math::Vec2,
-    terrain::WIDTH, world::GameWorld, worldgen::Cell,
+    catalog::{Item, Tile},
+    godot::Variant,
+    inventory::Stack,
+    legacy_save::LegacySave,
+    math::Vec2,
+    terrain::WIDTH,
+    world::GameWorld,
+    worldgen::{Cell, PlantKind},
 };
 use std::time::{Duration, Instant};
 
@@ -19,7 +27,9 @@ fn main() {
         std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/load_reference.gd");
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let cases = dump.list("worlds");
-    let mut failures = fresh(dump.list("fresh"));
+    let mut failures = fresh(dump.list("fresh")) + breeds(dump.list("kinds"));
+    let grown = dawns(dump.list("dawns"));
+    failures += grown.0;
     let (mut opened, mut lived) = (Duration::ZERO, Duration::ZERO);
     let (mut buildings, mut steps) = (0, 0);
     for (number, case) in cases.iter().enumerate() {
@@ -33,7 +43,15 @@ fn main() {
         let whole = number + RELEASES < cases.len();
         let when = format!("{title}, открыт");
         failures += compare(&when, case, describe(&world));
+        failures += grove(&title, case, &mut world);
+        let Some(Variant::PackedFloat32Array(ripe)) = case.get("ripe") else {
+            panic!("в выгрузке нет плодов");
+        };
+        for (plant, &ripe) in world.plants.iter_mut().zip(ripe) {
+            plant.ripe = ripe;
+        }
         failures += compare_save(&when, tree(case, "save"), &world, whole);
+        world.sower = sower(case);
         for (second, expected) in case.list("life").iter().enumerate() {
             for action in expected.list("actions") {
                 act(&mut world, action.as_array().unwrap());
@@ -71,6 +89,117 @@ fn main() {
         "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
         lived / steps
     );
+    println!(
+        "Рассветы вернули столько же: всходов {}, руды {}",
+        grown.1, grown.2
+    );
+}
+
+/// Рассветы подряд, `_dawns` в инструменте. Расхождений, всходов и клеток руды.
+fn dawns(cases: &[Variant]) -> (usize, usize, usize) {
+    let ores = [
+        Tile::COAL_ORE,
+        Tile::COPPER_ORE,
+        Tile::IRON_ORE,
+        Tile::CRYSTAL_ORE,
+        Tile::SULFUR_ORE,
+    ];
+    let ore = |world: &GameWorld| {
+        let tiles = world.cells.tiles().iter();
+        tiles.filter(|&&tile| ores.contains(&Tile(tile))).count()
+    };
+    let (mut failures, mut sprouts, mut veins) = (0, 0, 0);
+    for case in cases {
+        let file = case.get("file").and_then(Variant::as_bytes).unwrap();
+        let save = LegacySave::read(file).expect("файл читается");
+        let mut world = GameWorld::open(save, player(case)).expect("мир открывается");
+        let (plants, rich) = (world.plants.len(), ore(&world));
+        for (day, expected) in case.list("days").iter().enumerate() {
+            let Some(&Variant::Vector2([x, y])) = expected.get("hero") else {
+                panic!("места героя нет");
+            };
+            world.hero.position = Vec2 { x, y };
+            world.clock.time = 0.0399;
+            for _ in 0..160 {
+                world.step();
+            }
+            let mut parts = relive(&world);
+            parts.retain(|(part, _)| matches!(*part, "tiles" | "plants"));
+            let when = format!("{}, рассвет {}", world.land.biome.id(), day + 1);
+            failures += compare(&when, expected, parts);
+        }
+        sprouts += world.plants.len() - plants;
+        veins += ore(&world) - rich;
+    }
+    (failures, sprouts, veins)
+}
+
+/// Числа видов растений, `_kinds` в инструменте.
+fn breeds(rows: &[Variant]) -> usize {
+    use PlantKind::*;
+    let kinds = [
+        Sakura, Apple, Bush, Palm, Spruce, Mushroom, Rubber, Wheat, Nest, Cow, Boletus,
+    ];
+    assert_eq!(rows.len(), kinds.len(), "видов растений");
+    let line = |kind: PlantKind| -> Variant {
+        let breed = kind.breed();
+        let wood = breed.wood.iter();
+        let wood = wood.map(|&(item, count)| Variant::from_iter([u32::from(item.0), count]));
+        let line: Vec<Variant> = vec![
+            breed.name.into(),
+            breed.fruit.0.into(),
+            breed.full.into(),
+            breed.ripens.into(),
+            breed.grows.into(),
+            breed.chop.into(),
+            breed.seed.0.into(),
+            breed.spare.into(),
+            wood.collect(),
+            kind.is_tree().into(),
+            kind.is_fixed().into(),
+            kind.takes_dna().into(),
+        ];
+        line.into()
+    };
+    let wrong = rows.iter().zip(kinds).filter(|(row, kind)| {
+        let same = **row == line(*kind);
+        if !same {
+            eprintln!("{kind:?}\n  Godot {row:?}\n  Rust  {:?}", line(*kind));
+        }
+        !same
+    });
+    wrong.count()
+}
+
+/// Какое растение под лапой, какое ближе к котику и прорастёт ли семечко.
+fn grove(title: &str, case: &Variant, world: &mut GameWorld) -> usize {
+    let (Some(Variant::PackedFloat64Array(aims)), Some(Variant::PackedInt32Array(beds))) =
+        (case.get("aims"), case.get("beds"))
+    else {
+        panic!("в выгрузке нет растений");
+    };
+    let number = |plant: Option<usize>| plant.map_or(-1.0, |plant| plant as f64);
+    let mut wrong = 0;
+    let hero = world.hero.position;
+    for &[x, y, aimed, near] in aims.as_chunks().0 {
+        let at = Vec2::new(x, y);
+        world.hero.position = at;
+        let rust = [world.plant_at(at), world.plant_near()].map(number);
+        if rust != [aimed, near] {
+            wrong += 1;
+            eprintln!("{title}, растения у {x} {y}: {aimed} {near} и {rust:?}");
+        }
+    }
+    world.hero.position = hero;
+    for &[item, x, y, refusal] in beds.as_chunks().0 {
+        let kind = PlantKind::from_seed(Item(item as u16)).expect("это семечко");
+        let rust = world.can_sow(kind, Cell { x, y });
+        if rust.map_or_else(|why| why as i32 + 1, |()| 0) != refusal {
+            wrong += 1;
+            eprintln!("{title}, {kind:?} в {x} {y}: отказ {refusal} и {rust:?}");
+        }
+    }
+    wrong
 }
 
 /// Новая игра в ядре — тот же мир, что игра записала сразу после генерации.
@@ -134,8 +263,52 @@ fn act(world: &mut GameWorld, action: &[Variant]) {
                 *slot = Stack::new(Item(item as u16), count as u32);
             }
         }
+        "fell" | "pick" | "sow" | "moat" => tend(world, name, action),
         _ => panic!("неизвестное действие {name}"),
     }
+}
+
+/// Котик у растений, `_tend` в инструменте.
+fn tend(world: &mut GameWorld, name: &str, action: &[Variant]) {
+    let number = |i: usize| action[i].as_int().unwrap();
+    let place = |i: usize| match action[i] {
+        Variant::Vector2i([x, y]) => Cell { x, y },
+        ref other => panic!("не клетка, а {other:?}"),
+    };
+    let lying = world.drops.list.len();
+    let held = world.bag.selected;
+    match name {
+        "fell" => {
+            let _ = world.fell(number(1) as usize);
+        }
+        "pick" => {
+            world.bag.slots[held] = Stack::new(Item(number(2) as u16), 2);
+            world.pick_plant(number(1) as usize);
+        }
+        "sow" => {
+            world.bag.slots[held] = Stack::with_dna(Item(number(1) as u16), 2, number(2));
+            let _ = world.sow_held(place(3));
+        }
+        // Яма под коровкой, а меньше нуля — вода вокруг неё.
+        _ => {
+            let (Cell { x, y }, depth) = (place(1), number(2) as i32);
+            for y in y + depth.min(0)..y + depth.max(0) {
+                for x in x - 2..=x + 2 {
+                    let water = if depth < 0 { Tile::WATER } else { Tile::AIR };
+                    if world.cells.tile(x, y) != Tile::BEDROCK.0 && x >= 0 && y >= 0 {
+                        world.set_tile(x, y, water.0);
+                    }
+                }
+            }
+        }
+    }
+    let Some(Variant::PackedFloat64Array(tosses)) = action.last() else {
+        panic!("в действии нет выпавших вещей");
+    };
+    let mut tosses = tosses.as_chunks().0.iter();
+    let fallen = world.drops.list.iter_mut().skip(lying);
+    fallen.for_each(|drop| settle(drop, tosses.next()));
+    assert_eq!(tosses.count(), 0, "в игре выпало больше вещей: {action:?}");
 }
 
 /// Клетки, в которых игра измерила свет.

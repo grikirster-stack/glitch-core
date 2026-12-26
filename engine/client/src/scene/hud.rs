@@ -1,5 +1,5 @@
-//! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки и строка, которая
-//! отвечает игроку.
+//! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки или растения и строка,
+//! которая отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
 use super::{words, Scene, FRAME};
 use crate::{
@@ -8,13 +8,14 @@ use crate::{
 };
 use mur_glitch_core::{
     art::SIZE,
+    body::cell_of,
     canvas::Rect,
     catalog::{Item, Place},
     drops,
     hero::MAX_AIR,
     inventory::Stack,
     paws,
-    world::{Deed, Target},
+    world::{Building, Deed, Target},
 };
 
 const PLATE: u32 = 0x221a20;
@@ -43,25 +44,42 @@ impl Scene {
         })
     }
 
-    /// Плашка постройки, на которую показывают: место в кадре и надпись. Её может нажать палец.
+    /// Плашка постройки, на которую показывают, а без неё — растения рядом: место в кадре и
+    /// надпись. Её может нажать палец.
     fn plate(&self) -> Option<([i32; 4], String)> {
-        let building = self.pointed()?;
-        let name = self.world.catalog.item_name(building.kind.item()?);
-        let take = !building.permanent;
-        let (words, tall) = if PHONE {
-            (take.then(|| format!("Забрать: {name}"))?, 26)
-        } else {
-            let target = self.target().filter(|target| target.cell == building.cell);
-            let deed = target.and_then(|target| words::deed(target.deed));
-            let deed = deed.map(|deed| format!("E - {deed}"));
-            let take = take.then(|| "X - забрать".to_owned());
-            let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
-            let keys = (!keys.is_empty()).then(|| keys.join(", "))?;
-            (format!("{name}. {keys}"), 13)
-        };
+        let words = match self.pointed() {
+            Some(building) => self.building_words(building),
+            None => self.plant_words(),
+        }?;
+        let tall = if PHONE { 26 } else { 13 };
         let (_, top, _) = self.slot(0);
         let wide = text::width(&words, 1) + tall;
         Some(([(FRAME.0 - wide) / 2, top - 17 - tall, wide, tall], words))
+    }
+
+    fn building_words(&self, building: &Building) -> Option<String> {
+        let name = self.world.catalog.item_name(building.kind.item()?);
+        let take = !building.permanent;
+        if PHONE {
+            return take.then(|| format!("Забрать: {name}"));
+        }
+        let target = self.target().filter(|target| target.cell == building.cell);
+        let deed = target.and_then(|target| words::deed(target.deed));
+        let deed = deed.map(|deed| format!("E - {deed}"));
+        let take = take.then(|| "X - забрать".to_owned());
+        let keys: Vec<_> = [deed, take].into_iter().flatten().collect();
+        (!keys.is_empty()).then(|| format!("{name}. {}", keys.join(", ")))
+    }
+
+    fn plant_words(&self) -> Option<String> {
+        let number = self.pickable()?;
+        let (name, deed) = words::plant(&self.world, number);
+        match (self.world.plants[number].fruit, PHONE) {
+            (0, true) => None,
+            (0, false) => Some(format!("{name}. Ещё зреет")),
+            (_, true) => Some(format!("{name}: {deed}")),
+            (_, false) => Some(format!("{name}. E - {deed}")),
+        }
     }
 
     pub(super) fn on_plate(&self, (u, v): (i32, i32)) -> bool {
@@ -74,7 +92,9 @@ impl Scene {
     pub(super) fn news(&self) -> Option<String> {
         let world = &self.world;
         let full = |event: &drops::Event| matches!(event, drops::Event::Full(_));
-        let words = if let Some(taken) = world.taken {
+        let words = if let Some(tended) = world.tended {
+            words::tended(world, tended)
+        } else if let Some(taken) = world.taken {
             words::taken(world, taken)
         } else if let Some(reply) = world.reply {
             words::reply(world, reply)
@@ -119,9 +139,15 @@ impl Scene {
         }
     }
 
-    /// Рамка на клетке, которую копнёт лапа, и сколько уже раскопано.
+    /// Рамка на клетке, которую копнёт лапа, или у ствола, который она срубит, и сколько уже
+    /// сделано.
     fn draw_aim(&self, canvas: &mut Canvas) {
         let paws = &self.world.paws;
+        if let Some(plant) = self.world.chop_target(self.under(self.pointer)) {
+            let (x, y) = cell_of(self.world.plants[plant].root);
+            self.mark(canvas, (x, y - 1), HAZARD, paws.progress);
+            return;
+        }
         let Some((x, y)) = paws.aim else { return };
         let progress = if paws.target == paws.aim {
             paws.progress
@@ -137,10 +163,12 @@ impl Scene {
         let progress = self.world.key.progress();
         let target = self.target().filter(|_| !PHONE);
         let shown = target.filter(|target| target.deed != Deed::Dismantle || progress > 0.);
-        let Some(Target { cell, .. }) = shown else {
+        let Some(Target { cell, deed }) = shown else {
             return;
         };
-        let (x, y) = self.mark(canvas, (cell.x, cell.y), LINE, progress);
+        // Клетка растения — земля под ним, а буква встаёт у ствола.
+        let y = cell.y - i32::from(deed == Deed::Pick);
+        let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);
         canvas.rect(x + 3, y - 12, 11, 11, PLATE);
         canvas.frame(x + 3, y - 12, 11, LINE);
         canvas.label(x + 6, y - 10, 1, "E", CHOSEN);

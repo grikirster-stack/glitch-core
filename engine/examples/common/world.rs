@@ -5,13 +5,14 @@
 use mur_glitch_core::{
     beams::{Break, Delay, Device, Pulse, Seen, Segment, Signal},
     catalog::{Item, Machine, Tile},
+    dna,
     drops::Drop,
     godot::Variant,
     inventory::Stack,
     math::Vec2,
     skills::Skills,
     terrain::WIDTH,
-    world::{Building, GameWorld, Loot, Plant, Player, Work},
+    world::{Building, GameWorld, Loot, Plant, Player, Sower, Work},
     worldgen::{Cell, Place, PlantKind},
 };
 
@@ -22,6 +23,28 @@ pub fn player(case: &Variant) -> Player {
         skills: Skills(case.int("skills", 0)),
         auto_step: false,
     }
+}
+
+/// Нашивка, окрас и ник котика из выгрузки (`_dress` в инструменте).
+pub fn sower(case: &Variant) -> Sower {
+    let coat = case.int("look", 0) as u8;
+    Sower {
+        dna: dna::patch(case.text("patch", "")).map_or(0, |patch| dna::of(&patch, coat)),
+        nick: case.text("nick", "").into(),
+    }
+}
+
+/// Куда подпрыгнула новая вещь и два ли вышло семечка, в игре решает случай. Берём, как вышло
+/// там.
+pub fn settle(drop: &mut Drop, toss: Option<&[f64; 3]>) {
+    let &[x, y, count] = toss.expect("в игре выпало меньше вещей");
+    drop.velocity = Vec2::new(x, y);
+    let count = count as u32;
+    let lucky = PlantKind::from_seed(drop.stack.item).is_some() && (1..=2).contains(&count);
+    if lucky && (1..=2).contains(&drop.stack.count) {
+        drop.stack.count = count;
+    }
+    assert_eq!(drop.stack.count, count, "выпало {:?}", drop.stack);
 }
 
 pub fn compare(when: &str, expected: &Variant, parts: Vec<(&str, Variant)>) -> usize {
@@ -102,14 +125,7 @@ pub fn compare_save(when: &str, mut godot: Variant, world: &GameWorld, whole: bo
     }
     let game = godot.get_mut("game").unwrap();
     // Список плодов другой длины игра не читает, а пустой значит, что все плоды на местах.
-    let counted = game.list("flora").len() == game.list("plants").len();
-    for key in ["plants", "flora"] {
-        // Всходы рассвета: их система ещё не перенесена.
-        if let Some(Variant::Array(plants)) = game.get_mut(key) {
-            plants.truncate(world.plants.len());
-        }
-    }
-    if !counted {
+    if game.list("flora").len() != game.list("plants").len() {
         for tree in [&mut godot, &mut rust] {
             tree.get_mut("game").unwrap().set("flora", Variant::Nil);
         }
@@ -217,6 +233,7 @@ pub fn relive(world: &GameWorld) -> Vec<(&'static str, Variant)> {
         ("buildings", buildings),
         ("rays", rays(world)),
         ("explored", bytes(&world.explored)),
+        ("plants", lines(&world.plants, plant)),
     ]
 }
 
@@ -561,7 +578,7 @@ fn plant(plant: &Plant) -> String {
         PlantKind::Boletus => "boletus",
     };
     format!(
-        "{kind} {}, {} {}, {}, dna {} «{}», fruit {}, {}",
+        "{kind} {}, {} {}, {}, dna {} «{}», fruit {} {}, {}, {} {}",
         cell(plant.ground),
         plant.anchor,
         plant.alive,
@@ -569,7 +586,10 @@ fn plant(plant: &Plant) -> String {
         plant.dna,
         plant.by,
         plant.fruit,
-        cell(plant.landing.unwrap_or(Cell { x: -1, y: -1 }))
+        bits(plant.ripe.into()),
+        cell(plant.landing.unwrap_or(Cell { x: -1, y: -1 })),
+        point(plant.root),
+        plant.floats()
     )
 }
 

@@ -47,6 +47,8 @@ fn main() {
             ground,
             time: recording.f64(),
             sway: recording.f64(),
+            stage: kinds[kind].stage(recording.f64()),
+            floats: recording.u8() == 1,
         };
         canvas.clear();
         flora.draw(&mut canvas, &plant);
