@@ -4,6 +4,8 @@ extends ScenarioBase
 ## Новый мир строится сразу: ядро запускается без горелки, руды и ночи.
 ## Успех пишет signal_sent и signal_sends, часы и ввод не встают, экран победы
 ## не открывается. Второй сигнал доходит до второй передачи.
+## Сигнал ушёл — каждый житель радуется по-своему, по разу за игру; Зелёнчик о сигнале больше
+## не просит.
 ## Метка базы рождается у капсулы. Открытие сундука её не двигает: перенос —
 ## кнопка «Сделать меткой базы» в окне. Чужой сундук и перенос посреди налёта
 ## точку этой волны не двигают.
@@ -17,12 +19,17 @@ extends ScenarioBase
 
 
 const SLOT: String = "free_signal"
+## Реплика жителя о сигнале не длиннее, как у версий «Кто стучит?» (knock_prologue).
+const LINE_MAX: int = 140
+## Чего жители о сигнале не говорят: кто стучит снизу и ответит ли — дело писем (ADR-039).
+const SECRETS: Array[String] = ["котён", "кошк", "луминар", "отзов", "снизу", "спас"]
 
 
 func run() -> void:
 	player.invuln = 1.0e9
 	await _free_launch()
 	await _second_signal()
+	_villagers()
 	await _base_mark()
 	await _old_save()
 	await _campaign_and_hardcore()
@@ -100,6 +107,76 @@ func _second_signal() -> void:
 		Game.set_state(Game.State.PLAYING)
 		if es != null and es.has_method("hide_end"):
 			es.hide_end()
+
+
+# ------------------------------------------------------------------ ЖИТЕЛИ О СИГНАЛЕ
+
+func _villagers() -> void:
+	var village0: Array = Game.village.duplicate(true)
+	Game.village = Village.fresh_state()
+	Game.signal_told = 0
+	var bad: Array = []
+	for line in Village.AFTER_SIGNAL:
+		if line.length() > LINE_MAX or not fits_feed(line):
+			bad.append("длинно: " + line)
+		for word in SECRETS:
+			if line.to_lower().contains(word):   # i18n: регистр — ищем по русским словам
+				bad.append("%s: %s" % [word, line])
+	ok("о сигнале говорит каждый житель, коротко и без разгадок", bad.is_empty()
+			and Village.AFTER_SIGNAL.size() == Village.count(), " | ".join(PackedStringArray(bad)))
+	for i in Village.count():
+		_drop(int(Village.quest(i, 0)["item"]))
+	Game.signal_sent = false
+	var asks: String = Tr.shown(Game.village_talk(player, Village.GREENIE))
+	Game.signal_sent = true
+	ok("до сигнала Зелёнчик о нём просит, и радоваться ещё нечему", asks.contains("Хочу послать сигнал домой")
+			and Game.signal_told == 0, asks)
+	# Рыжику принесли часть того, что он просил: сначала задание.
+	var ore: int = int(Village.quest(Village.SMITH, 0)["item"])
+	player.inv.add(ore, 1)
+	var first: String = Tr.shown(Game.village_talk(player, Village.SMITH))
+	ok("принёс, что просили, — сначала задание", first.contains("Принеси ещё") and Game.signal_told == 0
+			and player.inv.count_of(ore) == 0, first)
+	Game.village = Village.fresh_state()
+	var wrong: Array = []
+	for i in Village.count():
+		var said: String = Game.village_talk(player, i)
+		var next: String = Tr.shown(Game.village_talk(player, i))
+		if said != Village.AFTER_SIGNAL[i] or next == "" or Village.AFTER_SIGNAL.has(next) \
+				or next.contains("Хочу послать сигнал"):
+			wrong.append("%d: %s | %s" % [i, said, next])
+	ok("каждый радуется сигналу по разу, дальше — обычный разговор, и о сигнале уже не просят", wrong.is_empty(),
+			" | ".join(PackedStringArray(wrong)))
+	_villagers_kept()
+	Game.village = village0
+
+
+## Кто уже порадовался, помнит файл и помнит перелёт; в файле до этого поля не говорил никто. В своём
+## мире сервера у жителя — только его слова.
+func _villagers_kept() -> void:
+	var all: int = (1 << Village.count()) - 1
+	var d: Dictionary = Game.save_state()
+	Game.signal_told = 0
+	Game.load_state(d)
+	var kept: bool = Game.signal_told == all
+	d.erase("signal_told")
+	Game.load_state(d)
+	ok("кто порадовался, хранит сохранение; старый файл — ещё никто", kept and Game.signal_told == 0, str(Game.signal_told))
+	Game.signal_told = 5
+	var luggage: Dictionary = Game.voyage._keep_global()
+	Game.signal_told = 0
+	Game.voyage._restore_global(luggage)
+	ok("и перелёт", Game.signal_told == 5, str(Game.signal_told))
+	Game.signal_told = 0
+	Village.overrides = {Village.GREENIE: {"i": Village.GREENIE, "hello": "Бип! Тут свои слова."}}
+	var own: String = Tr.shown(Game.village_talk(player, Village.GREENIE))
+	Village.overrides = {}
+	ok("в своём мире сервера у жителя только его слова", own.begins_with("Бип! Тут свои слова.") and Game.signal_told == 0, own)
+
+
+## Убрать из рюкзака все вещи id.
+func _drop(id: int) -> void:
+	player.inv.remove_id(id, player.inv.count_of(id))
 
 
 # ------------------------------------------------------------------ МЕТКА

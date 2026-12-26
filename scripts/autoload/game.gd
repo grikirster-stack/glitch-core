@@ -260,6 +260,7 @@ func reset_run() -> void:
 	relay_unattended = false
 	signal_sent = false             # бесконечная игра (#174)
 	signal_sends = 0
+	signal_told = 0
 	# Метка базы (ADR-006 § 4, #315): другой мир — снова у капсулы.
 	base_mark = Vector2i(-1, -1)
 	base_mark_set = false
@@ -830,6 +831,9 @@ var _core_cat_hatched: bool = false
 var signal_sent: bool = false
 ## Сколько раз сигнал удержан до конца: послать его можно сколько угодно раз.
 var signal_sends: int = 0
+## Кто из жителей уже порадовался сигналу (Village.AFTER_SIGNAL): бит — номер жителя. По разу за
+## игру: летит с героями, как сам сигнал (Voyage). Считает хост.
+var signal_told: int = 0
 ## Сколько цветков света раскрылось в этом мире (LightBud): самый первый растёт быстрее.
 var light_blooms: int = 0
 ## Счёт цветков свой у каждого края, а голос рощи один на весь путь.
@@ -1588,6 +1592,9 @@ func village_talk(p, i: int) -> String:
 	var guess: String = knock.theory(p, i)   # кто стучит снизу — у каждого жителя своя версия, по разу
 	if guess != "":
 		return guess
+	var cheer: String = _cheer_talk(p, i)   # сигнал ушёл — каждый радуется по-своему, по разу
+	if cheer != "":
+		return cheer
 	if i == Village.STARGAZER:
 		var lock_say: String = _lock_quest_talk(p)
 		if lock_say != "":
@@ -1596,7 +1603,7 @@ func village_talk(p, i: int) -> String:
 		var brew_say: String = _brew_talk(p)
 		if brew_say != "":
 			return brew_say
-	var res: Dictionary = Village.talk(village, i, p.inv)
+	var res: Dictionary = Village.talk(village, i, p.inv, signal_sent)
 	var r: Array = res["reward"]
 	if not r.is_empty():
 		DailyTask.note("quest")   # задание дня «выполни задание жителя» (ADR-023, § 7)
@@ -1639,6 +1646,17 @@ func village_talk(p, i: int) -> String:
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
 	return String(res["say"])
+
+
+## Что житель i говорит о сигнале, который ушёл к звёздам, — ключ каталога, по разу за игру ("" —
+## разговор идёт как обычно). Принесли, что он просил, — сначала задание. У жителя своего мира
+## сервера слова только его.
+func _cheer_talk(p, i: int) -> String:
+	if not signal_sent or i >= Village.AFTER_SIGNAL.size() or (signal_told & (1 << i)) != 0 \
+			or Village.overrides.has(i) or Village.brings(village, i, p.inv):
+		return ""
+	signal_told |= 1 << i
+	return Village.AFTER_SIGNAL[i]
 
 
 ## Пушок-сосед (ADR-012, этап Д3б, YardNeighbour): первое задание в мире — одно на всех.
@@ -3665,7 +3683,7 @@ const SAVE_FIELDS: Array[String] = [
 	"relay_speed",                       # цель и релей (#32)
 	"relay_have",                        # вклад деталей (глава и сеть, #94)
 	"core_arcs", "core_cell",            # дуги и активное ядро (#175)
-	"signal_sent", "signal_sends",       # бесконечная игра (#174)
+	"signal_sent", "signal_sends", "signal_told",   # бесконечная игра (#174), жители о сигнале
 	"base_mark", "base_mark_set", "base_mark_pending", "base_mark_wave",  # метка базы (ADR-006, #315)
 	"raid_active", "raid_phase", "raid_number", "raid_target",  # налёт (ADR-006 § 4, #316)
 	"raid_reward_id", "raid_remain", "raid_checked", "raid_damage",
@@ -3758,6 +3776,8 @@ func load_state(d: Dictionary) -> void:
 	star_song.load_state(d.get("star_echo"), light_blooms > 0)
 	if is_instance_valid(star_echo):
 		star_echo.reset()
+	# Файл до реплик о сигнале: порадоваться ему жители ещё не успели.
+	signal_told = maxi(0, int(d.get("signal_told", 0)))
 	offline_friend_map = bool(d.get("offline_friend_map", false))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
 	if Net.is_host():
