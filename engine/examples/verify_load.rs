@@ -82,8 +82,8 @@ fn fresh(files: &[Variant]) -> usize {
         let (seed, biome) = (saved.land.seed, saved.land.biome);
         let new = GameWorld::new(seed, biome, player);
         let parts = describe(&new).into_iter().zip(describe(&saved));
-        // Туман и героя новой игре задаёт её начало, а не генератор.
-        let parts = parts.filter(|((part, _), _)| !matches!(*part, "hero" | "explored"));
+        // Героя новой игре задаёт её начало, а не генератор.
+        let parts = parts.filter(|((part, _), _)| *part != "hero");
         let wrong = parts.filter(|(new, saved)| new != saved);
         let wrong = wrong.inspect(|((part, new), (_, saved))| {
             let places = differ(saved, new);
@@ -92,10 +92,6 @@ fn fresh(files: &[Variant]) -> usize {
         let mut tree = tree;
         let rust = new.save();
         tree.set("player", rust.get("player").unwrap().clone());
-        let explored = rust.get("world").unwrap().get("explored").unwrap();
-        tree.get_mut("world")
-            .unwrap()
-            .set("explored", explored.clone());
         let when = format!("Новая игра, {seed}, {}", biome.id());
         wrong.count() + compare_save(&when, tree, &new, false)
     };

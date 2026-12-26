@@ -486,6 +486,7 @@ func _trace() -> PackedInt32Array:
 
 ## Кадр игры: World, Game, потом постройки по порядку.
 func _frame() -> void:
+	_world._explore_tick()
 	if _world._light_door_wait > 0.0:
 		_world._light_door_wait -= FRAME
 		if _world._light_door_wait <= 0.0:

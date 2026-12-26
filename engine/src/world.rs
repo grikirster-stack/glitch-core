@@ -6,6 +6,7 @@
 
 mod building;
 mod clock;
+mod explore;
 mod plant;
 mod power;
 mod refit;
@@ -153,6 +154,9 @@ pub struct GameWorld {
     pub walls: [u8; WIDTH],
     /// Единица — клетка разведана.
     pub explored: Box<[u8]>,
+    scout: explore::Scout,
+    /// На последнем шаге карта открылась с макушки Большого дерева.
+    pub vista: bool,
     /// В порядке стройки. Записи в `beams` идут под теми же номерами.
     pub buildings: Vec<Building>,
     pub beams: Beams,
@@ -201,6 +205,7 @@ impl GameWorld {
             ..Clock::default()
         };
         let mut world = Self::found(land, cells, clock, building::records(machines), player);
+        world.reveal_start();
         world.receive_light();
         world.settle_beams();
         world
@@ -312,6 +317,8 @@ impl GameWorld {
             backs,
             walls: land.surface,
             explored: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
+            scout: explore::Scout::default(),
+            vista: false,
             plants: wild.into_iter().map(Plant::wild).collect(),
             drops: Drops::new(land.seed),
             rng: Rng::new(land.seed ^ clock.seconds.to_bits() as i64),
@@ -511,9 +518,10 @@ impl GameWorld {
         done
     }
 
-    /// Один шаг мира без игрока, 1/60 секунды. Порядок — как в кадре Godot: лучи, лава, вода,
-    /// часы, постройки.
+    /// Один шаг мира без игрока, 1/60 секунды. Порядок — как в кадре Godot: разведка, лучи,
+    /// лава, вода, часы, постройки.
     pub fn step(&mut self) {
+        self.explore();
         if self.door_wait > 0.0 {
             self.door_wait -= STEP;
             if self.door_wait <= 0.0 {
