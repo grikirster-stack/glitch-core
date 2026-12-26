@@ -266,6 +266,11 @@ impl Waters {
         }
     }
 
+    /// Рыба подрастает по часам всей игры: перелёт отсчёт не сбивает.
+    pub(super) fn keep_pace(&mut self, old: &Self) {
+        self.wait = old.wait;
+    }
+
     pub(super) fn save(&self, game: &mut Variant) {
         game.set(
             "waters",
