@@ -5,7 +5,7 @@ extends Node2D
 ## Проба песни живёт до ухода с берега. В файл летит только StarEchoSong.
 ##
 ## По сети озеро и голоса общие (ADR-039, правило 8): что упало, проснулось и названо, решает хост и шлёт всем
-## (share → net_apply), а лапу, пробу голосов и Гостя каждый видит у себя. Спел имя — клиент просит хост
+## (share → take), а лапу, пробу голосов и Гостя каждый видит у себя. Спел имя — клиент просит хост
 ## (InvOp.NAME), кто первый, того и имя.
 
 const HIT := Rect2(-31, -73, 87, 77)
@@ -323,15 +323,13 @@ func share() -> void:
 		Net.send_on(0, NetCodec.Msg.COOP, NetCodec.encode_coop_song(Game.star_song.save_state()))
 
 
-## Клиент: что решил хост. Сон Гостя у каждого свой.
-func net_apply(d: Dictionary) -> void:
-	if not Net.is_client():
-		return
+## Что решили не здесь: клиенту — хост, серверу края — вселенная (Universe). Сон Гостя у каждого свой.
+func take(d: Dictionary) -> void:
 	var song := Game.star_song
 	var was := _seen()
 	d["dream"] = song.dream
 	song.load_state(d, false)
-	_show_news(was)
+	_changed(was)
 
 
 ## Что нового — каждому на экран: звёздочка летит, лапа зовёт, новое имя звучит и мигает на горизонте. Кто в
