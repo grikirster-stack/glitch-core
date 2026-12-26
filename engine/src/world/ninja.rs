@@ -500,8 +500,7 @@ impl GameWorld {
         let more = i32::from(self.clock.day >= SKILLED);
         let before = self.ninjas.len();
         for i in 0..NINJA_SQUAD_MAX.min(NINJA_SQUAD + more) {
-            let mut ninja = Ninja::new(self.squad.next, rng.word(), roofs);
-            self.squad.next = self.squad.next % 0xFFFF + 1;
+            let mut ninja = self.enlist(rng.word(), roofs);
             for _ in 0..2 {
                 let far = 300.0 + f64::from(i) * 36.0 + rng.between(0.0, 50.0);
                 let spot = self.stand_at(hero.x() + side * far, hero.y(), roofs, open);
@@ -516,6 +515,22 @@ impl GameWorld {
         }
         if self.ninjas.len() > before {
             self.omens.push(Omen::Ambush);
+        }
+    }
+
+    fn enlist(&mut self, seed: u32, roofs: bool) -> Ninja {
+        let ninja = Ninja::new(self.squad.next, seed, roofs);
+        self.squad.next = self.squad.next % 0xFFFF + 1;
+        ninja
+    }
+
+    /// Ниндзя встаёт на землю в столбце `x` возле высоты `y`, если там есть где встать.
+    pub(super) fn post_ninja(&mut self, seed: u32, x: f64, y: f64) {
+        let roofs = Clan::of(self.land.biome).roofs;
+        let mut ninja = self.enlist(seed, roofs);
+        if let Some(spot) = self.stand_at(x, y, roofs, true) {
+            ninja.position = spot;
+            self.ninjas.push(ninja);
         }
     }
 

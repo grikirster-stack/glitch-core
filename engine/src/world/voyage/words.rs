@@ -1,7 +1,10 @@
 //! Что доска склада говорит игроку, слово в слово как scripts/world/voyage.gd
 //! и scripts/ui/storage_panel.gd.
 
-use super::{Answer, GameWorld, VoyageEvent, STORE, TASKS};
+use super::{
+    siege::{FILL, RANKS},
+    Answer, GameWorld, Voyage, VoyageEvent, STORE, TASKS,
+};
 use crate::{catalog::Item, terrain::Biome};
 use alloc::{format, string::String, vec::Vec};
 
@@ -107,6 +110,14 @@ impl GameWorld {
     }
 }
 
+impl Voyage {
+    /// «крепость 45 — Каменный замок».
+    pub(super) fn fort_words(&self) -> String {
+        let rank = RANKS[self.siege.rank].name;
+        format!("крепость {} — {rank}", self.siege.fort)
+    }
+}
+
 impl VoyageEvent {
     pub fn words(self, world: &GameWorld) -> String {
         match self {
@@ -128,6 +139,19 @@ impl VoyageEvent {
                 let [name, _] = land(to);
                 format!("Груз в трюме котолёта! Летим в «{name}».")
             }
+            Self::LastNight => {
+                let rank = RANKS[world.voyage.siege.rank].name;
+                format!(
+                    "Последняя ночь! Котолёт заправляется {FILL:.0} с, и тени бегут к нему: \
+                     «Не улетай!» Крепость «{rank}» держит их!"
+                )
+            }
+            Self::Paused(true) => "Заправка на паузе: тени точат котолёт — прогони их!".into(),
+            Self::Paused(false) => "Заправка на паузе: у ядра погасли дуги!".into(),
+            Self::Resumed => "Заправка снова идёт!".into(),
+            Self::Raid { last: true } => "Последняя волна! Продержись до полного бака!".into(),
+            Self::Raid { last: false } => "Тени снова бегут к котолёту — встречай!".into(),
+            Self::Full => "Бак полон! Все на борт — и красная кнопка!".into(),
         }
     }
 }
