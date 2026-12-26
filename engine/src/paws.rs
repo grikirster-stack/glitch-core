@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 
 /// Дальше от середины героя лапы не достают.
 pub const REACH: f64 = 5.6 * 16.;
-const WATER_REACH: f64 = REACH + 8.;
+pub(crate) const WATER_REACH: f64 = REACH + 8.;
 /// Секунды между блоками, пока кнопка зажата.
 const PLACE_GAP: f64 = 0.16;
 /// Быстрее самой мягкой клетки лапы не копают.
@@ -147,36 +147,18 @@ impl Land<'_> {
     }
 
     pub fn can_dig(&self, cell: Cell) -> bool {
-        let tile = self.tile(cell);
-        let breaks = tile != Tile::AIR && !tile.is_liquid();
-        breaks && self.catalog.tile(tile).hard <= UNBREAKABLE && !(self.guarded)(cell.0, cell.1)
+        breaks(&self.space(), cell) && !(self.guarded)(cell.0, cell.1)
     }
 
-    /// Какую клетку копнёт лапа, протянутая к точке at. Сквозь стену не копают:
-    /// это первая преграда по дороге.
+    /// Какую клетку копнёт лапа, протянутая к точке at.
     pub fn dig_target(&self, hero: &Hero, at: Vec2) -> Option<Cell> {
-        if !at.x.is_finite() || !at.y.is_finite() {
-            return None;
-        }
-        // От середины клетки героя: луч от самих лап цеплял бы пол.
-        let from = center(cell_of(hero.position));
-        let to = from + (at - from).limit_length(REACH + 2. * TILE);
-        let hit = self.space().first_on_ray(Ray::Dig, from, to, self.built)?;
-        (self.can_dig(hit) && !far(hero, hit, REACH)).then_some(hit)
+        let hit = first_hit(&self.space(), hero, at, self.built)?;
+        self.can_dig(hit).then_some(hit)
     }
 
     /// Можно ли занять клетку вещью из лапы.
     fn vacant(&self, hero: &Hero, cell: Cell) -> Result<(), Refusal> {
-        let tile = self.tile(cell);
-        if !inside(cell) || far(hero, cell, REACH) {
-            Err(Refusal::Far)
-        } else if tile != Tile::AIR && !tile.is_liquid() || (self.built)(cell.0, cell.1) {
-            Err(Refusal::Busy)
-        } else if covers(cell, hero) {
-            Err(Refusal::Hero)
-        } else {
-            Ok(())
-        }
+        vacant(&self.space(), hero, cell, self.built)
     }
 
     /// Роняет стебли и шляпки, оставшиеся без опоры. Возвращает клетки стеблей:
@@ -205,25 +187,6 @@ impl Land<'_> {
             self.set(cell, Tile::AIR);
         }
         logs
-    }
-
-    /// Куда выльется ведро: в саму клетку или в свободную над ней.
-    fn pour_cell(&self, (x, mut y): Cell) -> Option<Cell> {
-        for _ in 0..LAVA_DEPTH {
-            if self.tile((x, y)) == Tile::LAVA {
-                y -= 1;
-            }
-        }
-        for cell in (0..POUR_UP).map(|k| (x, y - k)) {
-            let open = matches!(self.tile(cell), Tile::AIR | Tile::WATER);
-            if !inside(cell) || !open || (self.built)(cell.0, cell.1) {
-                return None;
-            }
-            if self.cells.water_at(cell.0, cell.1) < WATER_FULL {
-                return Some(cell);
-            }
-        }
-        None
     }
 }
 
@@ -475,7 +438,7 @@ impl Paws {
                 if far(hero, cell, WATER_REACH) {
                     return Err(Refusal::Far);
                 }
-                let (x, y) = land.pour_cell(cell).ok_or(Refusal::NoRoom)?;
+                let (x, y) = pour_cell(land.cells, cell, land.built).ok_or(Refusal::NoRoom)?;
                 land.cells.pour(x, y, WATER_FULL.into());
                 self.swap_held(land, hero, bag, Item::BUCKET);
             }
@@ -529,11 +492,78 @@ fn scoop(land: &mut Land, hero: &Hero, cell: Cell, amount: i32) -> Result<(), Re
     }
 }
 
-fn inside((x, y): Cell) -> bool {
+/// Берут ли клетку когти: она не пуста и не слишком крепка.
+pub(crate) fn breaks(space: &Space, (x, y): Cell) -> bool {
+    let tile = space.tile(x, y);
+    let solid = tile != Tile::AIR && !tile.is_liquid();
+    solid && space.catalog.tile(tile).hard <= UNBREAKABLE
+}
+
+/// До чего дотянется лапа, протянутая к точке at. Сквозь стену не копают: это первая преграда
+/// по дороге.
+pub(crate) fn first_hit(
+    space: &Space,
+    hero: &Hero,
+    at: Vec2,
+    built: impl Fn(i32, i32) -> bool,
+) -> Option<Cell> {
+    if !at.x.is_finite() || !at.y.is_finite() {
+        return None;
+    }
+    // От середины клетки героя: луч от самих лап цеплял бы пол.
+    let from = center(cell_of(hero.position));
+    let to = from + (at - from).limit_length(REACH + 2. * TILE);
+    let hit = space.first_on_ray(Ray::Dig, from, to, built)?;
+    (!far(hero, hit, REACH)).then_some(hit)
+}
+
+/// Можно ли занять клетку вещью из лапы.
+pub(crate) fn vacant(
+    space: &Space,
+    hero: &Hero,
+    cell: Cell,
+    built: impl Fn(i32, i32) -> bool,
+) -> Result<(), Refusal> {
+    let tile = space.tile(cell.0, cell.1);
+    if !inside(cell) || far(hero, cell, REACH) {
+        Err(Refusal::Far)
+    } else if tile != Tile::AIR && !tile.is_liquid() || built(cell.0, cell.1) {
+        Err(Refusal::Busy)
+    } else if covers(cell, hero) {
+        Err(Refusal::Hero)
+    } else {
+        Ok(())
+    }
+}
+
+/// Куда выльется ведро: в саму клетку или в свободную над ней.
+pub(crate) fn pour_cell(
+    cells: &Cells,
+    (x, mut y): Cell,
+    built: impl Fn(i32, i32) -> bool,
+) -> Option<Cell> {
+    for _ in 0..LAVA_DEPTH {
+        if Tile(cells.tile(x, y)) == Tile::LAVA {
+            y -= 1;
+        }
+    }
+    for cell in (0..POUR_UP).map(|k| (x, y - k)) {
+        let open = matches!(Tile(cells.tile(cell.0, cell.1)), Tile::AIR | Tile::WATER);
+        if !inside(cell) || !open || built(cell.0, cell.1) {
+            return None;
+        }
+        if cells.water_at(cell.0, cell.1) < WATER_FULL {
+            return Some(cell);
+        }
+    }
+    None
+}
+
+pub(crate) fn inside((x, y): Cell) -> bool {
     (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y)
 }
 
-fn far(hero: &Hero, cell: Cell, reach: f64) -> bool {
+pub(crate) fn far(hero: &Hero, cell: Cell, reach: f64) -> bool {
     center(cell).distance_to(hero.position) > reach
 }
 

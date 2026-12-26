@@ -7,27 +7,33 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.Log;
+import android.view.DisplayCutout;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
 
 public final class Episode extends Activity {
     private static final String TAG = "MurEpisode";
-    private static final int W = 640, H = 360;
     // Частота и размер порции звука, как в audio.rs. В порции левый и правый отсчёт по очереди.
     private static final int RATE = 44100, BLOCK = 1024;
     private static final int PICK_FILE = 1;
@@ -36,9 +42,12 @@ public final class Episode extends Activity {
     static { System.loadLibrary("mur_episode"); }
 
     private static native String open(byte[] directory);
+    private static native int resize(int w, int h, int dpi, int left, int top, int right, int bottom);
+    private static native String pad();
     private static native void frame(int elapsedMs, int[] pixels);
     private static native void sound(short[] samples);
     private static native void pointer(int id, int x, int y, boolean down);
+    private static native boolean back();
     private static native String pause();
     private static native String summary();
     private static native void receive(byte[] file, byte[] name);
@@ -55,6 +64,13 @@ public final class Episode extends Activity {
             return;
         }
         Log.i(TAG, "OPEN " + summary());
+        if (Build.VERSION.SDK_INT >= 28) {
+            // Картинка занимает и край с вырезом, а кнопки его обходят.
+            WindowManager.LayoutParams window = getWindow().getAttributes();
+            window.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(window);
+        }
         game = new GameView();
         setContentView(game);
         // Система вернула закрытую игру — файл из прежнего запуска уже принят.
@@ -64,6 +80,13 @@ public final class Episode extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         accept(intent);
+    }
+
+    // «Назад» закрывает окно, потом мир, потом атлас. Дальше игра сворачивается.
+    @Override public void onBackPressed() {
+        if (game == null) super.onBackPressed();
+        else if (back()) Log.i(TAG, "BACK " + summary());
+        else moveTaskToBack(true);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {
@@ -218,10 +241,13 @@ public final class Episode extends Activity {
     }
 
     private final class GameView extends View {
-        private final Bitmap image = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-        private final int[] pixels = new int[W * H];
         private final RectF area = new RectF();
         private final Paint paint = new Paint();
+        // Кадр под этот экран. Сколько в нём точек, решает игра.
+        private Bitmap image;
+        private int[] pixels;
+        // Сколько закрыл вырез слева, сверху, справа и снизу.
+        private int[] cutout = new int[4];
         private long last;
         private boolean running;
 
@@ -230,22 +256,57 @@ public final class Episode extends Activity {
             paint.setFilterBitmap(false);
             setKeepScreenOn(true);
             setBackgroundColor(0xff0d101c);
+            // Системные полоски появляются поверх игры и не сдвигают её.
             setSystemUiVisibility(SYSTEM_UI_FLAG_FULLSCREEN | SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                    | SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | SYSTEM_UI_FLAG_LAYOUT_STABLE | SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-            float scale = Math.min((float) w / W, (float) h / H);
-            float x = (w - W * scale) / 2, y = (h - H * scale) / 2;
+            fit(w, h);
+        }
+
+        // Телефон перевернули другой стороной: размер тот же, а вырез теперь справа.
+        @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+            if (Build.VERSION.SDK_INT >= 28) {
+                DisplayCutout hole = insets.getDisplayCutout();
+                int[] now = hole == null ? new int[4] : new int[] {
+                        hole.getSafeInsetLeft(), hole.getSafeInsetTop(),
+                        hole.getSafeInsetRight(), hole.getSafeInsetBottom()};
+                if (!Arrays.equals(now, cutout)) {
+                    cutout = now;
+                    fit(getWidth(), getHeight());
+                }
+            }
+            return super.onApplyWindowInsets(insets);
+        }
+
+        private void fit(int w, int h) {
+            if (w == 0 || h == 0) return;
+            int size = resize(w, h, getResources().getDisplayMetrics().densityDpi,
+                    cutout[0], cutout[1], cutout[2], cutout[3]);
+            int wide = size >> 16, tall = size & 0xffff;
+            if (image == null || image.getWidth() != wide || image.getHeight() != tall) {
+                image = Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888);
+                pixels = new int[wide * tall];
+            }
+            float scale = Math.min((float) w / wide, (float) h / tall);
+            float x = (w - wide * scale) / 2, y = (h - tall * scale) / 2;
             area.set(x, y, w - x, h - y);
+            if (Build.VERSION.SDK_INT >= 29) {
+                // Джойстик и прыжок стоят у самых краёв: палец на них — не жест «Назад».
+                setSystemGestureExclusionRects(
+                        Collections.singletonList(new Rect(0, h / 3, w, h)));
+            }
             int[] offset = new int[2];
             getLocationOnScreen(offset);
             Log.i(TAG, "AREA " + (x + offset[0]) + " " + (y + offset[1]) + " "
-                    + area.width() + " " + area.height());
+                    + area.width() + " " + area.height() + " " + wide + " " + tall);
+            Log.i(TAG, "PAD " + pad());
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            if (!running) return;
+            if (!running || image == null) return;
             long now = System.nanoTime();
             // При возврате не проигрываем время из фона. Остаток миллисекунды
             // переносим на следующий кадр, чтобы не замедлять симуляцию.
@@ -254,14 +315,15 @@ public final class Episode extends Activity {
             long elapsed = (now - last) / 1_000_000;
             last += elapsed * 1_000_000;
             frame((int) Math.min(elapsed, 250), pixels);
-            image.setPixels(pixels, 0, W, 0, 0, W, H);
+            int wide = image.getWidth(), tall = image.getHeight();
+            image.setPixels(pixels, 0, wide, 0, 0, wide, tall);
             canvas.drawBitmap(image, null, area, paint);
             if (first) Log.i(TAG, "FRAME " + summary());
             postInvalidateOnAnimation();
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (!running || area.isEmpty()) return false;
+            if (!running || image == null) return false;
             int action = event.getActionMasked();
             boolean down = action != MotionEvent.ACTION_UP
                     && action != MotionEvent.ACTION_POINTER_UP
@@ -271,8 +333,10 @@ public final class Episode extends Activity {
             int start = all ? 0 : event.getActionIndex();
             int end = all ? event.getPointerCount() : start + 1;
             for (int i = start; i < end; i++) {
-                int x = (int) Math.floor((event.getX(i) - area.left) * W / area.width());
-                int y = (int) Math.floor((event.getY(i) - area.top) * H / area.height());
+                float u = (event.getX(i) - area.left) / area.width();
+                float v = (event.getY(i) - area.top) / area.height();
+                int x = (int) Math.floor(u * image.getWidth());
+                int y = (int) Math.floor(v * image.getHeight());
                 pointer(event.getPointerId(i), x, y, down);
             }
             if (asksFile()) pickFile();

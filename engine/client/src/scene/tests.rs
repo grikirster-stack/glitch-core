@@ -1,7 +1,7 @@
 //! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
 //! рисунок, экран передышки и сон.
 use super::{hud::HUNTED, *};
-use crate::{worlds, App, BUTTONS, HEIGHT, WIDTH};
+use crate::{render::Canvas as Paper, worlds, App};
 use mur_glitch_core::{
     body::cell_of,
     canvas::Draw,
@@ -14,9 +14,9 @@ use mur_glitch_core::{
 };
 
 /// Котик на стальной площадке в небе, вокруг ни растений, ни построек.
-fn terrace() -> Scene {
+pub(super) fn terrace() -> Scene {
     const FLOOR: i32 = 14;
-    let player = worlds::player(&Profile::read(&ConfigFile::default()));
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
     let mut world = GameWorld::new(31337, Biome::Meadow, player);
     for x in 60..140 {
         for y in 0..FLOOR {
@@ -69,7 +69,7 @@ impl Scene {
     }
 }
 
-fn live(scene: &mut Scene, seconds: f64) {
+pub(super) fn live(scene: &mut Scene, seconds: f64) {
     for _ in 0..(seconds / STEP) as usize {
         scene.step(|_| false, Press::default());
     }
@@ -84,7 +84,7 @@ fn call(scene: &mut Scene, right: i32, kind: Shadow) {
 }
 
 #[test]
-fn pulse_comes_from_the_key_the_button_and_a_short_tap() {
+fn pulse_comes_from_the_key_unless_a_window_is_open() {
     let dir = std::env::temp_dir().join(format!("mur-pulse-{}", std::process::id()));
     let mut app = App::open(&dir).unwrap();
     app.gallery = Some(Rc::new(Gallery::new()));
@@ -102,12 +102,6 @@ fn pulse_comes_from_the_key_the_button_and_a_short_tap() {
     app.key(Action::Place, true);
     assert!(charge(&mut app) < 0.1, "клавиша Q");
     app.key(Action::Place, false);
-    recharge(&mut app);
-    let (_, x, y) = BUTTONS[9];
-    // Палец коснулся и отпустил между кадрами.
-    app.pointer(0, x, y, true);
-    app.pointer(0, x, y, false);
-    assert!(charge(&mut app) < 0.1, "кнопка на экране");
     recharge(&mut app);
 
     // Окно открыто: Q бросает вещь, а не пугает теней. Нажатую до него клавишу окно не слышит.
@@ -141,10 +135,11 @@ fn a_bite_reddens_and_shakes_the_screen_for_a_moment() {
     assert!(seen.len() == 14 && seen.iter().any(|&corner| corner != calm));
     assert_eq!(scene.corner(), calm);
     // У края мира камера трясётся внутрь, а не за край.
-    scene.camera = (0., f64::from(EDGE.1));
+    let edge = scene.edge();
+    scene.camera = (0., f64::from(edge.1));
     scene.shake = SHAKE;
     let (x, y) = scene.corner();
-    assert!(x >= 0 && y <= EDGE.1);
+    assert!(x >= 0 && y <= edge.1);
     live(&mut scene, 0.5);
     assert_eq!(scene.flash, 0.);
 }
@@ -187,9 +182,10 @@ fn shades_are_drawn_only_near_the_frame() {
 
 /// Насколько светел кадр: сумма зелёного по всем точкам.
 fn brightness(scene: &mut Scene) -> u64 {
-    let mut pixels = vec![0; WIDTH * HEIGHT];
+    let (wide, tall) = scene.shape.size;
+    let mut pixels = vec![0; (wide * tall) as usize];
     scene.settle();
-    scene.draw(&mut pixels, |_| false);
+    scene.draw(&mut Paper::new(&mut pixels, (wide, tall)));
     pixels.iter().map(|pixel| u64::from(pixel >> 8 & 255)).sum()
 }
 
@@ -237,7 +233,7 @@ fn a_world_closed_while_the_cat_is_dead_opens_with_a_live_one() {
     let scene = app.scene.as_mut().unwrap();
     kill(scene);
     app.pause().unwrap();
-    let player = worlds::player(&Profile::read(&ConfigFile::default()));
+    let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
     let world = worlds::open(&app.file, player).unwrap();
     assert_eq!((world.hero.hp, world.loot.len()), (world.traits.max_hp, 1));
     std::fs::remove_dir_all(dir).unwrap();
@@ -310,7 +306,7 @@ fn a_grave_is_read_and_carried_with_the_same_keys_as_a_building() {
     let standing = stone(&mut scene).unwrap();
     scene.step(|action| action == Action::Take, Press::default());
     live(&mut scene, 0.1);
-    assert_eq!(plate(&scene).as_deref(), Some(words::CARRIED));
+    assert_eq!(plate(&scene).as_deref(), Some(words::carried(false)));
     let carried = stone(&mut scene).unwrap();
     assert!(carried.h == standing.h / 2. && carried.y < standing.y + 10.);
     scene.world.graves[0].at.x += 900.;
@@ -343,7 +339,7 @@ fn a_sleepy_cat_is_sent_to_bed_and_nothing_disturbs_its_sleep() {
 }
 
 /// Ночь на площадке и ниндзя столькими клетками правее котика.
-fn ambush(scene: &mut Scene, right: i32) {
+pub(super) fn ambush(scene: &mut Scene, right: i32) {
     (scene.world.clock.day, scene.world.clock.time) = (2, 0.7);
     live(scene, 0.1);
     scene.world.ninjas.clear();
@@ -351,40 +347,6 @@ fn ambush(scene: &mut Scene, right: i32) {
     scene.world.ninjas.truncate(1);
     scene.world.ninjas[0].position =
         (scene.world.hero.position).offset(f64::from(right * SIZE), 0.);
-}
-
-#[test]
-fn a_fresh_tap_anywhere_parries_the_star_and_nothing_else() {
-    let mut scene = terrace();
-    ambush(&mut scene, 8);
-    let tap = Press {
-        at: (30, 200),
-        main: true,
-        ..Press::default()
-    };
-    let swing = |scene: &mut Scene, press: Press| {
-        let mut hands = Hands {
-            at: scene.under(press.at),
-            dig: press.main,
-            place: false,
-        };
-        scene.swing(press, &mut hands);
-        hands
-    };
-    // Звёздочек рядом нет: палец копает, как обычно.
-    assert!(swing(&mut scene, tap).dig);
-    swing(&mut scene, Press::default());
-    while scene.star_near(Vec2::default()).is_none() {
-        live(&mut scene, STEP);
-    }
-    let star = scene.world.stars[0].position;
-    let hands = swing(&mut scene, tap);
-    assert!(hands.at == star && hands.dig && !hands.place);
-    scene.world.stars.clear();
-    // Тот же палец землю за звёздочкой не копает, а следующий — уже да.
-    assert!(!swing(&mut scene, tap).dig);
-    swing(&mut scene, Press::default());
-    assert!(swing(&mut scene, tap).dig);
 }
 
 #[test]
@@ -449,16 +411,16 @@ fn a_tap_on_the_clock_shows_how_long_a_frame_takes() {
     app.gallery = Some(Rc::new(Gallery::new()));
     app.toggle_atlas();
     app.enter(None);
-    let mut pixels = vec![0; WIDTH * HEIGHT];
+    let mut pixels = vec![0; crate::WIDTH * crate::HEIGHT];
     let mut tap = || {
-        let (x, y) = (WIDTH as i32 / 2, 12);
+        let (x, y) = (crate::WIDTH as i32 / 2, 12);
         app.pointer(0, x, y, true);
         // Лапам это нажатие не достаётся.
         assert!(!app.press().main);
         app.advance(17);
         app.render(&mut pixels);
         app.pointer(0, x, y, false);
-        pixels[64 * WIDTH + 6] == 0xff22_1a20
+        pixels[64 * crate::WIDTH + 6] == 0xff22_1a20
     };
     assert_eq!([tap(), tap(), tap()], [true, false, true]);
     std::fs::remove_dir_all(dir).unwrap();

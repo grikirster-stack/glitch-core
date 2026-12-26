@@ -246,6 +246,11 @@ impl GameWorld {
         Ok(item)
     }
 
+    /// Дастся ли постройка в лапы, если нажать X.
+    pub fn can_take(&self, i: usize) -> bool {
+        self.check_pickup(i).is_ok()
+    }
+
     /// Забрать постройку в рюкзак. То, что было внутри, высыпается на землю.
     pub fn pick_up(&mut self, i: usize) -> Result<Taken, Denial> {
         let item = self.check_pickup(i)?;

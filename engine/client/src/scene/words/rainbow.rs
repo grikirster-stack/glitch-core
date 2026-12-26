@@ -1,5 +1,4 @@
 //! Слова о Радужном ядре: какая дуга следующая и чем её зажечь, сколько держать сигнал, где кот.
-use crate::PHONE;
 use mur_glitch_core::{
     catalog::balance::{CAT_RECHARGE, RELAY_TIME},
     world::{GameWorld, RainbowEvent, ARCS},
@@ -51,7 +50,6 @@ pub(super) fn status(world: &GameWorld) -> String {
             let (name, how, _) = NAMES[arc];
             format!("{name} дуга: {how}")
         }
-        (None, None) if PHONE => "Держи палец на ядре - запустить сигнал".into(),
         (None, None) => "Радужное ядро: горят все дуги".into(),
     }
 }

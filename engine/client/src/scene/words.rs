@@ -1,4 +1,5 @@
-//! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится.
+//! Слова, которыми мир отвечает игроку. Строка длиннее 45 букв переносится. `touch` — играют
+//! пальцами: кнопки там называются иначе.
 pub(super) mod cable;
 mod crew;
 mod farm;
@@ -6,7 +7,6 @@ mod kitchen;
 pub(super) mod rainbow;
 pub(super) mod ski;
 
-use crate::PHONE;
 use mur_glitch_core::{
     beams::{Device, BLUE, GREEN, RED},
     catalog::{
@@ -28,11 +28,13 @@ const LIGHT_BUD: &str =
 pub(super) const WELCOMED: &str = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка";
 
 /// Тень гонится за котиком: чем отбиться.
-pub(super) const WARNING: &str = if PHONE {
-    "Тапай по тени - бей её лапой"
-} else {
-    "Тень рядом! ЛКМ по ней - бить лапой"
-};
+pub(super) fn warning(touch: bool) -> &'static str {
+    if touch {
+        "Тень рядом! Тап по ней - бить лапой"
+    } else {
+        "Тень рядом! ЛКМ по ней - бить лапой"
+    }
+}
 
 /// Котик засыпает на ходу, а потом — просто устал.
 pub(super) const SLEEPY: &str = "Котик засыпает на ходу! Скорее на лежанку";
@@ -42,12 +44,12 @@ pub(super) const NIGHT_SLEEP: &str =
     "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит";
 
 /// Что случилось с самим котиком. О гибели говорит экран передышки.
-pub(super) fn plight(plight: Plight) -> Option<&'static str> {
+pub(super) fn plight(plight: Plight, touch: bool) -> Option<&'static str> {
     Some(match plight {
         Plight::Tired => "Котик устал и зевает. Пора на лежанку, а вишня чуть-чуть бодрит",
         Plight::Drowsy => "Котик засыпает на ходу! Ещё чуть-чуть — и уснёт прямо тут",
         Plight::Collapsed => "Котик свалился с ног и уснул. На лежанке спать быстрее и безопаснее",
-        Plight::Slept if PHONE => "Мур-р… Котик уснул на лежанке. Проснуться — прыжок",
+        Plight::Slept if touch => "Мур-р… Котик уснул на лежанке. Проснуться — прыжок",
         Plight::Slept => "Мур-р… Котик уснул на лежанке. Проснуться — пробел",
         Plight::Fresh => "Котик ещё бодрый, спать не хочется. Приходи, когда устанет!",
         Plight::Rested => "Котик выспался — бодрый и весёлый!",
@@ -127,11 +129,7 @@ fn barren(why: Barren) -> &'static str {
 
 /// Плашка жителя.
 pub(super) fn talk(name: &str) -> String {
-    if PHONE {
-        format!("Поговорить: {name}")
-    } else {
-        format!("{name}. E - поговорить")
-    }
+    format!("{name}. E - поговорить")
 }
 
 /// Название растения и что с ним делает клавиша E.
@@ -213,11 +211,13 @@ pub(super) fn has_flower(world: &GameWorld) -> bool {
 }
 
 /// Могилка в лапах: как её поставить.
-pub(super) const CARRIED: &str = if PHONE {
-    "Коснись земли — поставить могилку"
-} else {
-    "Могилка в лапах: X по земле — поставить"
-};
+pub(super) fn carried(touch: bool) -> &'static str {
+    if touch {
+        "Могилка в лапах: тап по земле — поставить"
+    } else {
+        "Могилка в лапах: X по земле — поставить"
+    }
+}
 
 /// Как у постройки дела. `None` — рассказать ей нечего.
 pub(super) fn status(world: &GameWorld, cell: Cell) -> Option<String> {
@@ -250,7 +250,7 @@ pub(super) fn event(world: &GameWorld, event: FarmEvent) -> Option<String> {
 
 /// Что вышло от клавиши E. Пусто — видно и без слов. `turn` — какой по счёту это рассказ:
 /// котёл каждый раз говорит следующую строку.
-pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
+pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize, touch: bool) -> String {
     let building = |cell| world.building_at(cell).map(|i| &world.buildings[i]);
     let nick = |grave: usize| &world.graves[grave].nick;
     match reply {
@@ -258,8 +258,8 @@ pub(super) fn reply(world: &GameWorld, reply: Reply, turn: usize) -> String {
         Reply::Epitaph(i) => world.graves[i].epitaph()[..2].join(". "),
         Reply::Flowered(i) => format!("Цветок лёг на могилку {}. Мур!", nick(i)),
         Reply::Overgrown(i) => format!("На могилке {} уже полно цветов", nick(i)),
-        Reply::Lifted(i) if PHONE => {
-            format!("Могилка {} в лапах: коснись земли — поставить", nick(i))
+        Reply::Lifted(i) if touch => {
+            format!("Могилка {} в лапах: тап по земле — поставить", nick(i))
         }
         Reply::Lifted(i) => format!("Могилка {} в лапах: X у земли — поставить", nick(i)),
         Reply::Settled(i) => format!("Могилка {} встала на новое место", nick(i)),

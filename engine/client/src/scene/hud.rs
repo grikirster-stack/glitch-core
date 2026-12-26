@@ -1,14 +1,15 @@
 //! Поверх мира: быстрый ряд, здоровье, воздух, прицел, плашка постройки или растения и строка,
 //! которая отвечает игроку.
 //! Цвета — из scripts/ui/hud.gd.
-use super::{words, Scene, FRAME};
+use super::{words, Scene};
 use crate::{
     render::{blend, Canvas},
-    text, PHONE,
+    screen::Device,
+    text,
 };
 use mur_glitch_core::{
     art::SIZE,
-    body::cell_of,
+    body::{cell_of, center},
     canvas::Rect,
     catalog::{
         balance::{FATIGUE_EXHAUSTED, FATIGUE_TIRED},
@@ -17,9 +18,11 @@ use mur_glitch_core::{
     drops,
     hero::MAX_AIR,
     inventory::Stack,
+    math::Vec2,
     night::Shadow,
     paws,
-    world::{Building, Deed, Omen, Pace, Phantom, Target},
+    world::{Deed, Omen, Pace, Phantom, Target},
+    worldgen::Cell,
 };
 
 pub(super) const PLATE: u32 = 0x221a20;
@@ -41,18 +44,37 @@ const STRIP: i32 = 72;
 /// Ближе стольких точек тень, которая гонится за котиком, уже опасна.
 pub(super) const HUNTED: f64 = 160.;
 
-/// Точка на часах вверху.
-pub(crate) fn on_clock((x, y): (i32, i32)) -> bool {
-    (4..23).contains(&y) && (x - FRAME.0 / 2).abs() <= STRIP / 2 + 5
-}
+/// Сторона буквы над целью вместе с полями.
+const KEY: i32 = 17;
 
 impl Scene {
-    /// Ячейка быстрого ряда: левый верхний угол и сторона. Шесть ячеек телефона — под палец.
+    /// Точка на часах вверху.
+    pub fn on_clock(&self, (x, y): (i32, i32)) -> bool {
+        let top = self.shape.insets[1];
+        let middle = self.shape.size.0 / 2;
+        (top + 4..top + 23).contains(&y) && (x - middle).abs() <= STRIP / 2 + 5
+    }
+
+    /// Ячейка быстрого ряда: левый верхний угол и сторона. На телефоне ряд стоит между
+    /// джойстиком и кнопками, и ячейки в нём под палец.
     fn slot(&self, number: usize) -> (i32, i32, i32) {
         let count = self.world.bag.hotbar() as i32;
-        let side = if count > 6 { 27 } else { 42 };
-        let left = (FRAME.0 - count * side) / 2;
-        (left + number as i32 * side, FRAME.1 - side - 4, side)
+        let side = match self.device {
+            Device::Touch => (self.pad.belt.len() as i32 / count).clamp(20, 42),
+            Device::Keys if count > 6 => 27,
+            Device::Keys => 42,
+        };
+        let left = self.belt_middle() - count * side / 2;
+        let low = self.shape.size.1 - self.shape.insets[3];
+        (left + number as i32 * side, low - side - 4, side)
+    }
+
+    /// Середина быстрого ряда. Под ней стоят и плашки над ним.
+    fn belt_middle(&self) -> i32 {
+        match self.device {
+            Device::Touch => (self.pad.belt.start + self.pad.belt.end) / 2,
+            Device::Keys => self.shape.size.0 / 2,
+        }
     }
 
     pub(super) fn slot_at(&self, (x, y): (i32, i32)) -> Option<usize> {
@@ -75,7 +97,7 @@ impl Scene {
             let idle = self.target().is_none_or(|target| target.deed == Deed::Pick);
             idle && hunters.any(|shade| shade.kind != Shadow::Doppel)
         };
-        shown.then(|| words::WARNING.to_owned())
+        shown.then(|| words::warning(self.by_touch()).to_owned())
     }
 
     /// Что говорит плашка: о тени рядом, о жителе, о постройке, на которую показывают, о растении
@@ -101,7 +123,7 @@ impl Scene {
             return Some((vec![words.to_owned()], is_button));
         }
         if self.world.carried_grave().is_some() {
-            return hint(words::CARRIED);
+            return hint(words::carried(self.by_touch()));
         }
         if let Some(words) = self.ride_words(true) {
             return hint(words);
@@ -112,9 +134,9 @@ impl Scene {
         if let (Some(words), None) = (spelled, self.pointed()) {
             return hint(words);
         }
-        let lines = match (self.talk_words(), self.pointed()) {
+        let lines = match (self.talk_words(), self.subject()) {
             (Some(words), _) => Some(vec![words]),
-            (None, Some(building)) => self.building_words(building),
+            (None, Some(i)) => self.building_words(i),
             (None, None) => {
                 let words = self.plant_words().or_else(|| self.grave_words());
                 words.map(|words| vec![words])
@@ -134,39 +156,86 @@ impl Scene {
     }
 
     /// Плашка над быстрым рядом: место в кадре и строки.
-    fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
+    pub(super) fn plate(&self) -> Option<([i32; 4], Vec<String>)> {
         let (lines, _) = self.plate_words()?;
-        let row = if PHONE { 26 } else { 13 };
+        let (row, letters) = match self.device {
+            // Строка под палец. Длинная ложится в две: по бокам джойстик и кнопки.
+            Device::Touch => (22, text::fit(self.pad.belt.len() as i32 - 22)),
+            Device::Keys => (13, usize::MAX),
+        };
+        let lines = lines.iter().flat_map(|line| text::wrap(line, letters));
+        let lines: Vec<_> = lines.collect();
         let (_, top, _) = self.slot(0);
         let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
         let tall = row * lines.len() as i32;
+        let left = self.belt_middle() - wide / 2;
         // Рисунок и нажатие сдвигаются вместе, когда лента занимает несколько строк.
         let shift = LINE_TALL * self.lines.lines.len().saturating_sub(1) as i32;
-        Some((
-            [(FRAME.0 - wide) / 2, top - 17 - tall - shift, wide, tall],
-            lines,
-        ))
+        Some(([left, top - 17 - tall - shift, wide, tall], lines))
+    }
+
+    /// Постройка, о которой говорит плашка: под прицелом, а на телефоне ещё и та, что под E.
+    fn subject(&self) -> Option<usize> {
+        let near = || self.world.building_at(self.target()?.cell);
+        let near = || near().filter(|_| self.by_touch());
+        self.pointed().or_else(near)
+    }
+
+    /// Что заберёт кнопка «забрать»: постройка с плашки или могилка рядом. Ответ — куда тянется
+    /// лапа.
+    pub(super) fn takeable(&self) -> Option<Vec2> {
+        let world = &self.world;
+        if !self.is_up() || world.hero.ride.is_some() || world.carried_grave().is_some() {
+            return None;
+        }
+        if let Some(i) = self.subject() {
+            let Cell { x, y } = world.buildings[i].cell;
+            return self.is_takeable(i).then(|| center((x, y)));
+        }
+        let target = self.target().filter(|target| target.deed == Deed::Grave)?;
+        let at = center((target.cell.x, target.cell.y));
+        (!words::has_flower(world)).then_some(at)
+    }
+
+    /// Готовое ядро держат, чтобы запустить сигнал, и кнопка «забрать» его не снимет.
+    fn is_takeable(&self, i: usize) -> bool {
+        let rainbow = &self.world.rainbow;
+        let core = self.world.buildings[i].kind == Machine::RainbowCore;
+        let launches = core && (rainbow.hold.is_some() || rainbow.next_arc().is_none());
+        self.world.can_take(i) && !launches
     }
 
     /// Название постройки и клавиши. Хозяйству есть что рассказать, у него для клавиш своя строка.
-    fn building_words(&self, building: &Building) -> Option<Vec<String>> {
+    /// На телефоне плашка сама — кнопка «забрать», и слово это стоит первым.
+    fn building_words(&self, i: usize) -> Option<Vec<String>> {
+        let building = &self.world.buildings[i];
         let name = self.world.catalog.item_name(building.kind.item()?);
-        let take = !building.permanent;
-        if PHONE {
-            let core = building.kind == Machine::RainbowCore;
-            let status = words::status(&self.world, building.cell).filter(|_| core);
-            let take = take.then(|| format!("Забрать: {name}"));
-            let lines: Vec<_> = status.into_iter().chain(take).collect();
-            return (!lines.is_empty()).then_some(lines);
-        }
+        let status = words::status(&self.world, building.cell);
         let target = self.target().filter(|target| target.cell == building.cell);
         let deed = target.and_then(|target| words::deed(&self.world, target));
         let deed = deed.map(|deed| format!("E - {deed}"));
-        let turn = words::turn(&self.world, building.cell).map(str::to_owned);
-        let take = take.then(|| "X - забрать".to_owned());
-        let keys: Vec<_> = [deed, turn, take].into_iter().flatten().collect();
-        let keys = (!keys.is_empty()).then(|| keys.join(", "));
-        match words::status(&self.world, building.cell) {
+        let keys = |words: Vec<Option<String>>, comma: &str| {
+            let words: Vec<_> = words.into_iter().flatten().collect();
+            (!words.is_empty()).then(|| words.join(comma))
+        };
+        let keys = match self.device {
+            Device::Touch if self.is_takeable(i) => {
+                let take = format!("Забрать: {name}");
+                let line = keys(vec![Some(take), deed], ". ");
+                return Some(status.into_iter().chain(line).collect());
+            }
+            Device::Touch => {
+                let chest = building.chest.as_ref().filter(|_| !building.permanent);
+                let full = chest.map(|_| "Пустой можно забрать".to_owned());
+                keys(vec![deed, full], ". ")
+            }
+            Device::Keys => {
+                let turn = words::turn(&self.world, building.cell).map(str::to_owned);
+                let take = (!building.permanent).then(|| "X - забрать".to_owned());
+                keys(vec![deed, turn, take], ", ")
+            }
+        };
+        match status {
             Some(status) => Some([status].into_iter().chain(keys).collect()),
             None => Some(vec![format!("{name}. {}", keys?)]),
         }
@@ -175,26 +244,21 @@ impl Scene {
     fn plant_words(&self) -> Option<String> {
         let number = self.pickable()?;
         let (name, deed) = words::plant(&self.world, number);
-        match (self.world.plants[number].fruit, PHONE) {
-            (0, true) => None,
-            (0, false) => Some(format!("{name}. Ещё зреет")),
-            (_, true) => Some(format!("{name}: {deed}")),
-            (_, false) => Some(format!("{name}. E - {deed}")),
-        }
+        Some(match self.world.plants[number].fruit {
+            0 => format!("{name}. Ещё зреет"),
+            _ => format!("{name}. E - {deed}"),
+        })
     }
 
     fn grave_words(&self) -> Option<String> {
         let target = self.target().filter(|target| target.deed == Deed::Grave)?;
         let grave = self.world.grave_near(self.world.hero.position)?;
         let nick = &self.world.graves[grave].nick;
-        if PHONE {
-            return Some(format!("Забрать: могилка {nick}"));
-        }
         let deed = words::deed(&self.world, target)?;
-        Some(if words::has_flower(&self.world) {
-            format!("Могилка {nick}. E - {deed}")
-        } else {
-            format!("Могилка {nick}. E - {deed}, X - перенести")
+        Some(match self.device {
+            _ if words::has_flower(&self.world) => format!("Могилка {nick}. E - {deed}"),
+            Device::Keys => format!("Могилка {nick}. E - {deed}, X - перенести"),
+            Device::Touch => format!("Забрать: могилка {nick}. E - {deed}"),
         })
     }
 
@@ -205,6 +269,19 @@ impl Scene {
         plate.is_some_and(|([x, y, wide, tall], _)| {
             (x..x + wide).contains(&u) && (y..y + tall).contains(&v)
         })
+    }
+
+    /// Палец на панелях вверху: на полосках котика или на миникарте.
+    pub(super) fn covers(&self, (u, v): (i32, i32)) -> bool {
+        let [left, top, ..] = self.shape.insets;
+        let bars = [left + 6, top + 6, 96, 58];
+        [bars, self.map_area()]
+            .iter()
+            .any(|&[x, y, wide, tall]| (x..x + wide).contains(&u) && (y..y + tall).contains(&v))
+    }
+
+    fn map_area(&self) -> [i32; 4] {
+        super::minimap::area(self.shape, self.by_touch())
     }
 
     /// За один шаг могут прийти сразу несколько новостей, например победа и полный рюкзак.
@@ -233,7 +310,7 @@ impl Scene {
             add(words::taken(world, taken));
         }
         if let Some(reply) = world.reply {
-            add(words::reply(world, reply, self.asked));
+            add(words::reply(world, reply, self.asked, self.by_touch()));
         }
         if let Some(why) = world.denied {
             add(words::denial(why).into());
@@ -275,21 +352,23 @@ impl Scene {
     pub(super) fn draw_hud(&self, canvas: &mut Canvas) {
         if self.flash > 0. {
             // Ушиб: весь кадр краснеет и отходит.
-            let all = Rect::new(0., 0., FRAME.0 as f32, FRAME.1 as f32);
             let [_, r, g, b] = DANGER.to_be_bytes();
-            canvas.fill(all, [r, g, b, (self.flash * 64.) as u8], (0, 0));
+            canvas.veil([r, g, b, (self.flash * 64.) as u8]);
         }
         self.draw_dream(canvas);
         // В гондоле лапы заняты.
         if self.is_up() && self.world.hero.ride.is_none() {
-            self.draw_aim(canvas);
+            match self.device {
+                Device::Keys => self.draw_aim(canvas),
+                Device::Touch => self.draw_reach(canvas),
+            }
             self.draw_target(canvas);
             self.draw_liana_key(canvas);
         }
         self.draw_life(canvas);
         self.draw_day(canvas);
         self.draw_countdown(canvas);
-        super::minimap::draw(canvas, &self.world, &self.minimap, PHONE);
+        super::minimap::draw(canvas, &self.world, &self.minimap, self.map_area());
         for number in 0..self.world.bag.hotbar() {
             self.draw_slot(canvas, number);
         }
@@ -305,7 +384,7 @@ impl Scene {
         let (_, top, _) = self.slot(0);
         for (up, line) in (1..).zip(&self.lines.lines) {
             let width = text::width(&line.text, 1);
-            let (x, y) = ((FRAME.0 - width) / 2, top - 1 - LINE_TALL * up);
+            let (x, y) = (self.belt_middle() - width / 2, top - 1 - LINE_TALL * up);
             let plate = Rect::new((x - 4) as f32, (y - 3) as f32, (width + 7) as f32, 13.);
             let step = self.notes.notes()[line.source].fade();
             let alpha = step * (255 / mur_glitch_core::notes::FADE_STEPS);
@@ -320,7 +399,7 @@ impl Scene {
     /// сделано.
     fn draw_aim(&self, canvas: &mut Canvas) {
         let paws = &self.world.paws;
-        if let Some(plant) = self.world.chop_target(self.under(self.pointer)) {
+        if let Some(plant) = self.world.chop_target(self.aimed()) {
             let (x, y) = cell_of(self.world.plants[plant].root);
             self.mark(canvas, (x, y - 1), HAZARD, paws.progress);
             return;
@@ -334,31 +413,46 @@ impl Scene {
         self.mark(canvas, (x, y), HAZARD, progress);
     }
 
+    /// Над чем стоит буква E: цель и место буквы в кадре.
+    fn marked(&self) -> Option<(Target, (i32, i32))> {
+        let target = self.target().filter(|target| match target.deed {
+            Deed::Dismantle => self.world.key.progress() > 0.,
+            // О гондоле говорит плашка.
+            deed => deed != Deed::Ride,
+        })?;
+        let (left, top) = self.corner();
+        let Cell { x, y } = target.cell;
+        let place = if let Some(npc) = self.companion() {
+            // Над головой у жителя имя и метка, буква встаёт под лапками.
+            let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
+            (x.round() as i32 - left, (y + 1) * SIZE - top)
+        } else {
+            // Клетка растения — земля под ним, а буква встаёт у ствола.
+            let up = i32::from(target.deed == Deed::Pick);
+            (x * SIZE - left, (y - up) * SIZE - top - 15)
+        };
+        Some((target, place))
+    }
+
     /// Буква E над тем, что она откроет или переключит. У клавиши, которую держат, чтобы
     /// разобрать постройку, — ещё и сколько осталось.
     fn draw_target(&self, canvas: &mut Canvas) {
-        let progress = self.world.key.progress();
-        let target = self.target().filter(|_| !PHONE);
-        let shown = target.filter(|target| match target.deed {
-            Deed::Dismantle => progress > 0.,
-            // О гондоле говорит плашка.
-            deed => deed != Deed::Ride,
-        });
-        let Some(Target { cell, deed }) = shown else {
+        let Some((Target { cell, deed }, place)) = self.marked() else {
             return;
         };
-        if let Some(npc) = self.companion() {
-            // Над головой у жителя имя и метка, буква встаёт под лапками.
-            let (left, top) = self.corner();
-            let x = self.world.villagers[npc].body.at.x() - f64::from(SIZE / 2);
-            let place = (x.round() as i32 - left, (cell.y + 1) * SIZE - top);
-            self.draw_key(canvas, place, "E");
-            return;
+        if deed != Deed::Talk {
+            let y = cell.y - i32::from(deed == Deed::Pick);
+            self.mark(canvas, (cell.x, y), LINE, self.world.key.progress());
         }
-        // Клетка растения — земля под ним, а буква встаёт у ствола.
-        let y = cell.y - i32::from(deed == Deed::Pick);
-        let (x, y) = self.mark(canvas, (cell.x, y), LINE, progress);
-        self.draw_key(canvas, (x, y - 15), "E");
+        self.draw_key(canvas, place, "E");
+    }
+
+    /// Палец на букве E или чуть мимо неё.
+    pub(super) fn on_key(&self, (u, v): (i32, i32)) -> bool {
+        const SLOP: i32 = 6;
+        self.marked().is_some_and(|(_, (x, y))| {
+            (x - SLOP..x + KEY + SLOP).contains(&u) && (y - SLOP..y + KEY + SLOP).contains(&v)
+        })
     }
 
     /// Клавиша посередине клетки кадра.
@@ -369,7 +463,13 @@ impl Scene {
     }
 
     /// Рамка на клетке мира и доля сделанного в ней. Возвращает, где клетка в кадре.
-    fn mark(&self, canvas: &mut Canvas, cell: paws::Cell, color: u32, done: f64) -> (i32, i32) {
+    pub(super) fn mark(
+        &self,
+        canvas: &mut Canvas,
+        cell: paws::Cell,
+        color: u32,
+        done: f64,
+    ) -> (i32, i32) {
         let (left, top) = self.corner();
         let (x, y) = (cell.0 * SIZE - left, cell.1 * SIZE - top);
         canvas.frame(x, y, SIZE, color);
@@ -383,34 +483,39 @@ impl Scene {
 
     fn draw_life(&self, canvas: &mut Canvas) {
         let (hero, traits) = (&self.world.hero, &self.world.traits);
+        let [left, top, ..] = self.shape.insets;
+        let (x, y) = (left + 8, top + 8);
         let (wide, tall) = (92, 11);
         let part = |now: f64, most: f64| ((now / most).clamp(0., 1.) * f64::from(wide)) as i32;
-        canvas.fill(Rect::new(6., 6., 96., 15.), VEIL, (0, 0));
-        canvas.rect(8, 8, wide, tall, PLATE_HI);
-        canvas.rect(8, 8, part(hero.hp, traits.max_hp), tall, HEALTH);
-        let life = format!("{:.0} из {:.0}", hero.hp.max(0.).ceil(), traits.max_hp);
-        let x = 8 + (wide - text::width(&life, 1)) / 2;
-        canvas.outlined(x, 10, &life, LINE);
-        // Заряд импульса, как полоска под здоровьем в игре.
-        canvas.fill(Rect::new(6., 22., 96., 13.), VEIL, (0, 0));
-        let charged = part(self.world.charge(), 1.) as f32;
-        canvas.fill(Rect::new(8., 24., charged, 9.), CHARGE, (0, 0));
-        let pulse = if PHONE {
-            "Импульс"
-        } else {
-            "Q - импульс"
+        let veil = |canvas: &mut Canvas, y: i32, tall: f32| {
+            canvas.fill(Rect::new((x - 2) as f32, y as f32, 96., tall), VEIL, (0, 0));
         };
-        canvas.outlined(8 + (wide - text::width(pulse, 1)) / 2, 25, pulse, LINE);
-        let mut low = 36;
+        veil(canvas, y - 2, 15.);
+        canvas.rect(x, y, wide, tall, PLATE_HI);
+        canvas.rect(x, y, part(hero.hp, traits.max_hp), tall, HEALTH);
+        let life = format!("{:.0} из {:.0}", hero.hp.max(0.).ceil(), traits.max_hp);
+        let middle = |words: &str| x + (wide - text::width(words, 1)) / 2;
+        canvas.outlined(middle(&life), y + 2, &life, LINE);
+        // Заряд импульса, как полоска под здоровьем в игре.
+        veil(canvas, y + 14, 13.);
+        let charged = part(self.world.charge(), 1.) as f32;
+        let bar = Rect::new(x as f32, (y + 16) as f32, charged, 9.);
+        canvas.fill(bar, CHARGE, (0, 0));
+        let pulse = match self.device {
+            Device::Touch => "Импульс",
+            Device::Keys => "Q - импульс",
+        };
+        canvas.outlined(middle(pulse), y + 17, pulse, LINE);
+        let mut low = y + 28;
         if self.world.tires {
-            canvas.fill(Rect::new(6., low as f32, 96., 13.), VEIL, (0, 0));
-            self.draw_fatigue(canvas, (8, low + 2), wide);
+            veil(canvas, low, 13.);
+            self.draw_fatigue(canvas, (x, low + 2), wide);
             low += 14;
         }
         let air = MAX_AIR * traits.air;
         if hero.air < air - 0.01 {
-            canvas.fill(Rect::new(6., low as f32, 96., 8.), VEIL, (0, 0));
-            canvas.rect(8, low + 2, part(hero.air, air), 4, AIR);
+            veil(canvas, low, 8.);
+            canvas.rect(x, low + 2, part(hero.air, air), 4, AIR);
         }
     }
 
@@ -425,28 +530,30 @@ impl Scene {
             "" => day,
             hour => format!("{day} - {hour}"),
         };
-        let middle = FRAME.0 / 2;
+        let (all, tall) = self.shape.size;
+        let (middle, top) = (all / 2, self.shape.insets[1]);
         let wide = text::width(&words, 1);
-        let plate = Rect::new((middle - wide.max(STRIP) / 2 - 5) as f32, 4., 0., 19.);
-        let w = (wide.max(STRIP) + 10) as f32;
-        canvas.fill(Rect { w, ..plate }, VEIL, (0, 0));
+        let room = wide.max(STRIP);
+        let plate = Rect::new(
+            (middle - room / 2 - 5) as f32,
+            (top + 4) as f32,
+            (room + 10) as f32,
+            19.,
+        );
+        canvas.fill(plate, VEIL, (0, 0));
         let ink = if night { blend(DANGER, LINE, 90) } else { LINE };
-        canvas.label(middle - wide / 2, 7, 1, &words, ink);
+        canvas.label(middle - wide / 2, top + 7, 1, &words, ink);
         let left = middle - STRIP / 2;
         let mark = left + (clock.time * f64::from(STRIP)) as i32;
         let sun = blend(PLATE_HI, HAZARD, 90 + (clock.daylight() * 166.) as i32);
-        canvas.rect(left, 18, STRIP, 2, PLATE_HI);
-        canvas.rect(mark - 2, 16, 5, 6, PLATE);
-        canvas.rect(mark - 1, 17, 3, 4, if night { DANGER } else { sun });
+        canvas.rect(left, top + 18, STRIP, 2, PLATE_HI);
+        canvas.rect(mark - 2, top + 16, 5, 6, PLATE);
+        canvas.rect(mark - 1, top + 17, 3, 4, if night { DANGER } else { sun });
         if dusk {
             let left = clock.until_night().ceil() as i32;
-            let words = if PHONE {
-                format!("Ночь {left} с")
-            } else {
-                format!("Ночь через {left} с")
-            };
+            let words = format!("Ночь через {left} с");
             let wide = text::width(&words, 1);
-            let (x, y) = (middle - wide / 2, 29);
+            let (x, y) = (middle - wide / 2, top + 29);
             let plate = Rect::new((x - 6) as f32, (y - 4) as f32, (wide + 11) as f32, 15.);
             canvas.fill(plate, VEIL, (0, 0));
             canvas.border(x - 6, y - 4, wide + 11, 15, blend(PLATE, DANGER, 180));
@@ -457,12 +564,7 @@ impl Scene {
         }
         if night {
             const LONG: i32 = 11;
-            for (x, y) in [
-                (2, 2),
-                (FRAME.0 - 4, 2),
-                (2, FRAME.1 - 4),
-                (FRAME.0 - 4, FRAME.1 - 4),
-            ] {
+            for (x, y) in [(2, 2), (all - 4, 2), (2, tall - 4), (all - 4, tall - 4)] {
                 let (right, low) = (x > middle, y > middle);
                 canvas.rect(if right { x - LONG + 2 } else { x }, y, LONG, 2, DANGER);
                 canvas.rect(x, if low { y - LONG + 2 } else { y }, 2, LONG, DANGER);
@@ -486,14 +588,14 @@ impl Scene {
             canvas.frame(x + 1, y + 1, side - 2, edge);
         }
         let stack = bag.slots[number];
-        if side < 40 {
-            let digit = ((number + 1) % 10).to_string();
-            canvas.label(x + 3, y + 3, 1, &digit, blend(PLATE, edge, 150));
-        }
         if !stack.is_empty() {
             let size = side / 20 * SIZE;
             let at = (x + (side - size) / 2, y + (side - size) / 2);
             self.draw_item(canvas, stack, at, size);
+        }
+        if self.device == Device::Keys {
+            let digit = ((number + 1) % 10).to_string();
+            canvas.outlined(x + 3, y + 3, &digit, blend(PLATE, LINE, 170));
         }
     }
 
@@ -522,7 +624,7 @@ impl Scene {
 }
 
 impl Canvas<'_> {
-    fn frame(&mut self, x: i32, y: i32, side: i32, color: u32) {
+    pub(super) fn frame(&mut self, x: i32, y: i32, side: i32, color: u32) {
         self.border(x, y, side, side, color);
     }
 

@@ -2,7 +2,7 @@
 mod preview;
 
 use crate::render::{blend, Canvas};
-use crate::{text, worlds, HEIGHT, PHONE, WIDTH};
+use crate::{text, worlds, HEIGHT, WIDTH};
 use mur_glitch_core::{
     catalog::{Catalog, Rgba, Tile},
     terrain::{self, tile, Biome, Terrain},
@@ -153,9 +153,8 @@ pub(crate) fn name(biome: Biome) -> &'static str {
 }
 
 /// `count` — сколько у игрока своих миров, `refusal` — почему не открылся файл, который
-/// он принёс.
-pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Option<&str>) {
-    let mut c = Canvas(pixels);
+/// он принёс, `touch` — играют пальцами.
+pub(crate) fn draw(c: &mut Canvas, page: &Page, count: usize, refusal: Option<&str>, touch: bool) {
     for y in 0..TOP {
         let sky = blend(INK, 0x694e8d, (y * 256 / TOP) as i32);
         c.rect(0, y as i32, WIDTH as i32, 1, sky);
@@ -186,9 +185,9 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Optio
         }
     }
     if let Page::New(map, Some(view)) = page {
-        view.draw(&mut c, map);
+        view.draw(c, map);
     } else {
-        legend(&mut c);
+        legend(c);
     }
     if let Some(why) = refusal {
         let middle = |words: &str| (WIDTH as i32 - text::width(words, 2)) / 2;
@@ -197,7 +196,7 @@ pub(crate) fn draw(pixels: &mut [u32], page: &Page, count: usize, refusal: Optio
         c.label(middle("ФАЙЛ НЕ ОТКРЫЛСЯ"), 162, 2, "ФАЙЛ НЕ ОТКРЫЛСЯ", GOLD);
         c.label(middle(why), 184, 2, why, IVORY);
     }
-    if PHONE {
+    if touch {
         // Стрелка в лоток: принять файл мира.
         c.keycap(606, 240, GOLD);
         c.symbol(596, 230, 3, &[28, 28, 127, 62, 28, 73, 127], 7, GOLD);
@@ -344,7 +343,7 @@ impl Canvas<'_> {
         let (rows, rest) = map.tiles.as_chunks::<WIDTH>();
         debug_assert!(rest.is_empty() && rows.len() == terrain::HEIGHT);
         for (y, row) in rows.iter().enumerate() {
-            let start = (TOP + y) * WIDTH;
+            let line = self.row((TOP + y) as i32);
             let sky = blend(0x694e8d, horizon, y as i32 * 5);
             let stone = blend(0x73658a, 0x44385f, y as i32 * 3 / 2);
             for (x, &id) in row.iter().enumerate() {
@@ -355,7 +354,7 @@ impl Canvas<'_> {
                     tile::GRASS => accent,
                     _ => inks[usize::from(id)],
                 };
-                self.0[start + x] = 0xff000000 | color;
+                line[x] = 0xff000000 | color;
             }
         }
         // Только метки будущих деревьев в свободном воздухе. Породу и воду не закрываем.

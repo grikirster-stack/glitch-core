@@ -17,13 +17,18 @@ mod ski;
 mod street;
 #[cfg(test)]
 mod tests;
+mod touch;
 mod words;
 
-use crate::{atlas, text, Action, HEIGHT, PHONE, TAP, WIDTH};
+use crate::{
+    atlas,
+    pad::Pad,
+    screen::{Device, Frame, STAGE},
+    text, Action, TAP,
+};
 use bag::{Sample, Window};
 use climb::Climb;
 use crew::Zones;
-pub(crate) use hud::on_clock;
 use mur_glitch_core::{
     art::SIZE,
     body::{center, Space},
@@ -46,8 +51,7 @@ use mur_glitch_core::{
     terrain::{self, Biome},
     view::View,
     world::{
-        Building, Deed, FarmEvent, GameWorld, Input, Lift, Omen, Picked, Plight, Reply, Tap,
-        Target, STEP,
+        Deed, FarmEvent, GameWorld, Input, Lift, Omen, Picked, Plight, Reply, Tap, Target, STEP,
     },
     worldgen::Cell,
 };
@@ -55,47 +59,40 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use light::{Light, Material};
-use ninja::Swing;
 pub(crate) use paint::Gallery;
 use paint::Stones;
 use rest::Respite;
 use ski::Skis;
 use street::Sights;
+use touch::Fingers;
 
-const FRAME: (i32, i32) = (WIDTH as i32, HEIGHT as i32);
 /// Строк для развёрнутого сообщения в горизонтальном кадре.
 const FULL_ROWS: usize = 3;
-const EDGE: (i32, i32) = (
-    terrain::WIDTH as i32 * SIZE - FRAME.0,
-    terrain::HEIGHT as i32 * SIZE - FRAME.1,
-);
 /// Скорость, с которой камера догоняет героя (`position_smoothing_speed`).
 const FOLLOW: f64 = 9.;
-/// Палец не дальше стольких точек от тени бьёт её, а не копает за ней (`PHANTOM_GRAB`).
-const GRAB: f64 = 26.;
 /// После ушиба камера трясётся столько секунд и не дальше стольких точек.
 const SHAKE: f64 = 0.22;
 const SHAKE_FAR: f64 = 4.;
 /// Столько секунд помним, что котика ударила тень.
 const BITTEN: f64 = 4.;
 
-/// Что делают палец и левая кнопка мыши. Правая кнопка всегда ставит.
+/// Что делает палец на мире. У мыши на это две кнопки.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tool {
     Dig,
     Build,
 }
 
-/// Мышь или палец на мире.
+/// Мышь на мире.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Press {
     /// Точка кадра.
     pub at: (i32, i32),
-    /// Палец или левая кнопка мыши.
+    /// Левая кнопка: копать и бить.
     pub main: bool,
-    /// Правая кнопка мыши.
+    /// Правая: ставить.
     pub second: bool,
-    /// Палец или правая кнопка держат клавишу E у ядра.
+    /// Правая держит клавишу E у ядра.
     pub hold: bool,
 }
 
@@ -107,18 +104,20 @@ pub(crate) struct Scene {
     gait: Gait,
     /// Левый верхний угол кадра в пикселях мира.
     camera: (f64, f64),
+    /// Размер кадра и поля, которые закрыл вырез.
+    shape: Frame,
+    device: Device,
+    pad: Pad,
+    fingers: Fingers,
     tool: Tool,
-    /// Где последний раз видели мышь или палец, точка кадра.
+    /// Где последний раз видели мышь, а в окне — и палец. Точка кадра.
     pointer: (i32, i32),
-    /// Нажали плашку «Забрать».
-    take: bool,
-    /// Куда палец просит поставить могилку, которую котик несёт.
-    laying: Option<Vec2>,
+    /// Где палец просит нажать X: забрать постройку, взять могилку или поставить её.
+    taking: Option<Vec2>,
     /// Нажали импульс.
     pulse: bool,
     /// Вещь, на которую нажали пальцем или правой кнопкой, и сколько ещё шагов держать на ней E.
     tapped: (Vec2, u8),
-    swing: Swing,
     /// Клавишу E держали на прошлом шаге.
     using: bool,
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
@@ -175,6 +174,12 @@ pub(crate) struct Scene {
     light: RefCell<Light>,
 }
 
+/// Пульт телефона под этот кадр: кнопки меню стоят под миникартой.
+pub(crate) fn pad(shape: Frame) -> Pad {
+    let [_, top, _, tall] = minimap::area(shape, true);
+    Pad::new(shape, top + tall)
+}
+
 impl Scene {
     /// Показывает мир. С клеткой котик переходит к ней, без неё стоит, где стоял.
     pub fn new(
@@ -188,7 +193,7 @@ impl Scene {
         if let Some(city) = &land.city {
             view.pave(city.span);
         }
-        let sky = Sky::new(land.biome, FRAME, &world.clock);
+        let sky = Sky::new(land.biome, STAGE.size, &world.clock);
         let sights = Sights::new(&gallery, land);
         let comfort = Comfort::new(world.home);
         let mut scene = Self {
@@ -201,13 +206,15 @@ impl Scene {
             view,
             gait: Gait::default(),
             camera: (0., 0.),
+            shape: STAGE,
+            device: Device::Keys,
+            pad: pad(STAGE),
+            fingers: Fingers::default(),
             tool: Tool::Dig,
             pointer: (0, 0),
-            take: false,
-            laying: None,
+            taking: None,
             pulse: false,
             tapped: (Vec2::default(), 0),
-            swing: Swing::default(),
             using: false,
             muted: false,
             window: Window::default(),
@@ -254,6 +261,22 @@ impl Scene {
         scene
     }
 
+    /// Подогнать мир под кадр и устройство: повернули телефон, растянули окно, взяли мышь.
+    pub fn fit(&mut self, shape: Frame, device: Device) {
+        if self.shape.size != shape.size {
+            self.sky = Sky::new(self.world.land.biome, shape.size, &self.world.clock);
+        }
+        (self.shape, self.device) = (shape, device);
+        self.pad = pad(shape);
+        self.fingers.drop_all();
+        self.camera = self.aim();
+        self.arrange_notes();
+    }
+
+    fn by_touch(&self) -> bool {
+        self.device == Device::Touch
+    }
+
     fn space(&self) -> Space<'_> {
         Space {
             catalog: &self.world.catalog,
@@ -267,13 +290,21 @@ impl Scene {
             (middle - f64::from(frame / 2)).clamp(0., f64::from(edge))
         };
         let at = self.world.hero.position;
-        (axis(at.x(), FRAME.0, EDGE.0), axis(at.y(), FRAME.1, EDGE.1))
+        let ((wide, tall), edge) = (self.shape.size, self.edge());
+        (axis(at.x(), wide, edge.0), axis(at.y(), tall, edge.1))
+    }
+
+    /// Дальше этого угла кадр вышел бы за край мира.
+    fn edge(&self) -> (i32, i32) {
+        let (wide, tall) = self.shape.size;
+        let side = |cells: usize, frame: i32| cells as i32 * SIZE - frame;
+        (side(terrain::WIDTH, wide), side(terrain::HEIGHT, tall))
     }
 
     /// Середина кадра, отсюда игрок и слушает.
     pub fn middle(&self) -> Vec2 {
-        let (left, top) = self.camera;
-        Vec2::new(left + f64::from(FRAME.0 / 2), top + f64::from(FRAME.1 / 2))
+        let ((left, top), (wide, tall)) = (self.camera, self.shape.size);
+        Vec2::new(left + f64::from(wide / 2), top + f64::from(tall / 2))
     }
 
     /// Угол кадра целыми точками. После ушиба кадр дрожит (`Player._update_shake`).
@@ -285,16 +316,17 @@ impl Scene {
             let shift = (wave[i] + 0.5 * ripple[i]) * SHAKE_FAR * left * left / 1.5;
             ((place + shift).round() as i32).clamp(0, edge)
         };
+        let edge = self.edge();
         (
-            axis(0, self.camera.0, EDGE.0),
-            axis(1, self.camera.1, EDGE.1),
+            axis(0, self.camera.0, edge.0),
+            axis(1, self.camera.1, edge.1),
         )
     }
 
     /// Кадр в точках мира.
     fn frame(&self) -> Rect {
-        let (left, top) = self.corner();
-        Rect::new(left as f32, top as f32, FRAME.0 as f32, FRAME.1 as f32)
+        let ((left, top), (wide, tall)) = (self.corner(), self.shape.size);
+        Rect::new(left as f32, top as f32, wide as f32, tall as f32)
     }
 
     /// Точка мира под точкой кадра.
@@ -303,21 +335,11 @@ impl Scene {
         Vec2::new((left + x).into(), (top + y).into())
     }
 
-    /// Постройка под указателем, если лапа до неё достаёт. Работник — это его место.
-    fn pointed(&self) -> Option<&Building> {
-        let at = self.under(self.pointer);
+    /// Постройка под прицелом, если лапа до неё достаёт. Работник — это его место.
+    fn pointed(&self) -> Option<usize> {
+        let at = self.aimed();
         let i = self.world.building_at(self.world.aim_cell(at))?;
-        let near = at.distance_to(self.world.hero.position) <= REACH;
-        near.then(|| &self.world.buildings[i])
-    }
-
-    /// Тень под пальцем, которую котик достаёт лапой, а нет тени — ниндзя.
-    fn prey(&self, at: (i32, i32)) -> Option<Vec2> {
-        let (at, hero) = (self.under(at), self.world.hero.position);
-        let mut shades = self.world.phantoms.iter().map(|shade| shade.position);
-        let shade =
-            shades.find(|shade| shade.distance_to(at) <= GRAB && shade.distance_to(hero) <= REACH);
-        shade.or_else(|| self.ninja_at(at))
+        (at.distance_to(self.world.hero.position) <= REACH).then_some(i)
     }
 
     /// Котик на ногах: не спит и не погиб.
@@ -327,8 +349,7 @@ impl Scene {
 
     /// Кому достанется клавиша E.
     fn target(&self) -> Option<Target> {
-        let at = self.under(self.pointer);
-        self.world.target(self.world.aim_cell(at))
+        self.world.target(self.world.aim_cell(self.aimed()))
     }
 
     /// Растение рядом с котиком, которому достанется клавиша E.
@@ -341,15 +362,6 @@ impl Scene {
     fn companion(&self) -> Option<usize> {
         let talks = self.target()?.deed == Deed::Talk;
         self.world.named_villager().filter(|_| talks)
-    }
-
-    /// Куда нажать клавишей E, если игрок тронул плашку. `None` — она не про E.
-    fn plate_deed(&self) -> Option<Vec2> {
-        if let Some(npc) = self.companion() {
-            return Some(self.world.villagers[npc].body.at);
-        }
-        let plant = self.pickable().filter(|_| self.pointed().is_none())?;
-        Some(self.world.plants[plant].root.offset(0., -8.))
     }
 
     /// Кнопка, которую нажали один раз.
@@ -370,18 +382,7 @@ impl Scene {
         }
     }
 
-    /// Нажали на дверь, сундук или рычаг. `false` — место достанется лапам.
-    fn tap(&mut self, at: (i32, i32), placing: bool) -> bool {
-        let at = self.under(at);
-        match self.world.tap(at, placing) {
-            Some(Tap::Use) => self.tapped = (at, TAP),
-            Some(Tap::Far) => self.say("Подойди ближе"),
-            None => return false,
-        }
-        true
-    }
-
-    /// Нажали на ядро: его E держат, пока не отпустят палец.
+    /// Нажали на ядро: его E держат, пока не отпустят палец или кнопку мыши.
     pub fn is_holding(&self) -> bool {
         let target = self.world.target(self.world.aim_cell(self.tapped.0));
         self.tapped.1 > 0 && target.is_some_and(|target| target.deed == Deed::Launch)
@@ -412,39 +413,18 @@ impl Scene {
         self.select(next.rem_euclid(count) as usize);
     }
 
-    /// Нажали на быстрый ряд, плашку или вещь, у которой есть дело для E. `false` — мимо них,
-    /// место достанется лапам. Вещь нажимают палец и правая кнопка (`second`), левая её копает.
-    pub fn touch(&mut self, at: (i32, i32), second: bool) -> bool {
-        if PHONE && self.on_plate(at) {
-            if self.tap_cabin() {
-                return true;
-            }
-            // Плашка жителя и растения — та же клавиша E, остальные забирают вещь.
-            match self.plate_deed() {
-                Some(at) => self.tapped = (at, TAP),
-                None => self.take = true,
-            }
+    /// Щёлкнули мышью по быстрому ряду, а правой кнопкой (`second`) — и по вещи, у которой есть
+    /// дело для E. `false` — мимо них, место достанется лапам.
+    pub fn click(&mut self, at: (i32, i32), second: bool) -> bool {
+        if let Some(slot) = self.slot_at(at) {
+            self.select(slot);
             return true;
         }
-        let Some(slot) = self.slot_at(at) else {
-            let star = || self.star_near(self.under(at)).is_some();
-            if PHONE && star() {
-                return false;
-            }
-            if PHONE && self.world.carried_grave().is_some() {
-                self.laying = Some(self.under(at));
-                return true;
-            }
-            if PHONE && self.tool == Tool::Dig && self.prey(at).is_some() {
-                return false;
-            }
-            return (second || PHONE) && self.tap(at, second || self.tool == Tool::Build);
-        };
-        self.select(slot);
-        if PHONE {
-            // Палец ставит вещь, которую взял, а с пустой лапой копает.
-            let empty = self.world.bag.selected_stack().is_empty();
-            self.tool = if empty { Tool::Dig } else { Tool::Build };
+        let at = self.under(at);
+        match self.world.tap(at, true).filter(|_| second) {
+            Some(Tap::Use) => self.tapped = (at, TAP),
+            Some(Tap::Far) => self.say("Подойди ближе"),
+            None => return false,
         }
         true
     }
@@ -552,20 +532,27 @@ impl Scene {
     }
 
     pub fn say(&mut self, text: &str) {
-        self.notes.notify(text, text::LETTERS, FULL_ROWS);
+        self.notes.notify(text, self.letters(), FULL_ROWS);
         self.arrange_notes();
     }
 
     fn arrange_notes(&mut self) {
-        // На кадре 640 × 360 оставляем место между котиком и быстрым рядом для подсказки.
-        self.lines = self
-            .notes
-            .layout(text::LETTERS, if PHONE { 4 } else { 6 }, FULL_ROWS);
+        // Между котиком и быстрым рядом остаётся место для подсказки, на телефоне она выше.
+        let rows = if self.by_touch() { 4 } else { 6 };
+        self.lines = self.notes.layout(self.letters(), rows, FULL_ROWS);
+    }
+
+    /// Букв в строке ленты. На телефоне она стоит между джойстиком и кнопками, как быстрый ряд.
+    fn letters(&self) -> usize {
+        match self.device {
+            Device::Touch => text::fit(self.pad.belt.len() as i32).min(text::LETTERS),
+            Device::Keys => text::LETTERS,
+        }
     }
 
     /// Что клавиши, мышь и пальцы значат для котика.
     fn read_input(&mut self, held: impl Fn(Action) -> bool, press: Press) -> Input {
-        let mut keys = Keys {
+        let keys = Keys {
             left: held(Action::Left),
             right: held(Action::Right),
             up: held(Action::Up),
@@ -574,24 +561,18 @@ impl Scene {
             jump: held(Action::Jump),
             sprint: held(Action::Sprint),
         };
-        if PHONE {
-            keys = self.climb.thumb(&self.world.hero, keys);
-        }
-        // Палец поворачивает постройку и с киркой в лапе, а рядом с тенью и ниндзя бьёт их.
-        let digs = PHONE && self.tool == Tool::Dig;
-        let prey = self.prey(press.at).filter(|_| digs);
-        let turns = digs && prey.is_none() && self.pointed().is_some_and(Building::turns);
-        let build = self.tool == Tool::Build || turns;
-        let mut hands = Hands {
-            at: prey.unwrap_or(self.under(press.at)),
-            dig: press.main && !build,
-            place: press.second || press.main && build,
+        let touch = self.by_touch();
+        let keys = if touch { self.read_pad(keys) } else { keys };
+        let mut hands = if touch {
+            self.step_fingers()
+        } else {
+            Hands {
+                at: self.under(press.at),
+                dig: press.main,
+                place: press.second,
+            }
         };
-        if PHONE {
-            self.swing(press, &mut hands);
-        }
-        let mut take = held(Action::Take) || std::mem::take(&mut self.take);
-        if press.hold {
+        if press.hold || self.fingers.holds_thing() {
             self.tapped.1 = self.tapped.1.max(1);
         }
         let tapped = self.tapped.1 > 0;
@@ -599,19 +580,20 @@ impl Scene {
             self.tapped.1 -= 1;
             hands.at = self.tapped.0;
         }
-        if let Some(at) = self.laying.take() {
+        let taking = self.taking.take();
+        if let Some(at) = taking {
             hands = Hands {
                 at,
                 ..Hands::default()
             };
-            take = true;
         }
+        let pulse = std::mem::take(&mut self.pulse) || touch && self.holds_pulse();
         Input {
             keys,
             hands,
-            take,
+            take: held(Action::Take) || taking.is_some(),
             touch: tapped || self.using,
-            pulse: std::mem::take(&mut self.pulse) || held(Action::Pulse),
+            pulse: pulse || held(Action::Pulse),
             busy: false,
         }
     }
@@ -632,13 +614,14 @@ impl Scene {
 
     pub fn step(&mut self, held: impl Fn(Action) -> bool, press: Press) {
         self.pointer = press.at;
-        self.muted &= held(Action::Use);
-        let using = held(Action::Use) && !self.muted;
+        let pressed = held(Action::Use);
+        self.muted &= pressed;
+        let using = pressed && !self.muted || self.by_touch() && self.holds_use();
         let fresh = !std::mem::replace(&mut self.using, using) && using;
         // Открытое окно забирает мышь и клавиши, а мир за ним живёт дальше.
         let busy = self.has_window();
-        // Трогать рядом нечего, тогда E открывает рюкзак.
-        let idle = fresh && !busy && self.is_up() && self.target().is_none();
+        // Трогать рядом нечего, тогда E открывает рюкзак. На экране у рюкзака кнопка своя.
+        let idle = fresh && pressed && !busy && self.is_up() && self.target().is_none();
         let input = if busy {
             Input {
                 busy,

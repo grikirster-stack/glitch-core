@@ -26,6 +26,13 @@ impl Hero {
         self.on_ground && self.liana_at(ground, SIZE.y() * 0.45)
     }
 
+    /// Тело задевает лиану, за неё можно взяться (`liana_here`).
+    pub fn is_by_liana(&self, ground: &impl Ground) -> bool {
+        let parts = [0., -0.4, 0.45].iter();
+        let mut parts = parts.map(|part| part * SIZE.y());
+        parts.any(|dy| self.liana_at(ground, dy))
+    }
+
     fn liana_at(&self, ground: &impl Ground, dy: f64) -> bool {
         let (x, y) = cell_of(self.position.offset(0., dy));
         ground.has_liana(x, y)
@@ -39,9 +46,7 @@ impl Hero {
         keys: Keys,
         leap: bool,
     ) -> bool {
-        let is_near = [0., -0.4, 0.45].iter();
-        let is_near = is_near.map(|part| part * SIZE.y());
-        if self.stun > 0. || !is_near.into_iter().any(|dy| self.liana_at(ground, dy)) {
+        if self.stun > 0. || !self.is_by_liana(ground) {
             self.on_liana = false;
             return false;
         }

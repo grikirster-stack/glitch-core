@@ -1,5 +1,22 @@
-use mur_episode::{Action, App, HEIGHT, SECOND, WIDTH};
+use mur_episode::{Action, App, Device, Screen, HEIGHT, SECOND, WIDTH};
 use std::fs;
+
+/// Число из строки состояния.
+fn number(app: &App, name: &str) -> i32 {
+    let summary = app.summary();
+    let value = summary.split(' ').find_map(|p| p.strip_prefix(name));
+    value.expect(&summary).parse().unwrap()
+}
+
+fn tap(app: &mut App, (x, y): (i32, i32)) {
+    app.pointer(0, x, y, true);
+    app.pointer(0, x, y, false);
+}
+
+fn press(app: &mut App, action: Action) {
+    app.key(action, true);
+    app.key(action, false);
+}
 
 #[test]
 fn atlas_pauses_game_and_isolates_touches_until_release() {
@@ -113,16 +130,7 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
     fs::create_dir(&dir).unwrap();
     let mut app = App::open(&dir).unwrap();
     let game = app.world().clone();
-    let number = |app: &App, name: &str| -> i32 {
-        let summary = app.summary();
-        let value = summary.split(' ').find_map(|p| p.strip_prefix(name));
-        value.expect(&summary).parse().unwrap()
-    };
-    let tap = |app: &mut App, x: i32, y: i32| {
-        app.pointer(0, x, y, true);
-        app.pointer(0, x, y, false);
-    };
-    tap(&mut app, 545, 29);
+    tap(&mut app, (545, 29));
     // Палец, открывший мир, в нём не копает. Котик встаёт рядом с клеткой карты (400, 60).
     app.pointer(0, 400, 90 + 60, true);
     let (x, y) = (number(&app, "x="), number(&app, "y="));
@@ -168,43 +176,111 @@ fn cat_walks_digs_and_builds_in_a_world_opened_from_the_map() {
 
     // Мир записался: теперь это карта мира игрока, и всё в нём на своих местах.
     let left = app.summary();
-    tap(&mut app, 545, 29);
+    press(&mut app, Action::Atlas);
     assert_eq!(app.summary(), "own=0 day=1 seed=31337 biome=0");
-    let enter = |app: &mut App| {
-        app.key(Action::Enter, true);
-        app.key(Action::Enter, false);
-    };
-    enter(&mut app);
+    press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);
 
-    // Свернули игру и закрыли её. Открыли снова — мир ждёт в атласе первым.
+    // Свернули игру и закрыли её. Открыли снова — она начинается с этого мира.
     app.pause().unwrap();
-    let mut again = App::open(&dir).unwrap();
-    tap(&mut again, 545, 29);
-    enter(&mut again);
+    let mut again = App::open(&dir).unwrap().at_last_world();
+    assert!(again.summary().starts_with("own=0 "));
+    press(&mut again, Action::Enter);
     assert_eq!(again.summary(), left);
 
     // Край, где только гуляют, в список не попадает. Идём в лагерь: вправо, потом прыгаем.
-    tap(&mut app, 545, 29);
-    tap(&mut app, 542, 325);
+    press(&mut app, Action::Atlas);
+    tap(&mut app, (542, 325));
     assert_eq!(app.summary(), "seed=31337 biome=0");
-    enter(&mut app);
+    press(&mut app, Action::Enter);
     app.advance(250);
     let (x, y) = (number(&app, "x="), number(&app, "y="));
-    app.pointer(1, 98, 325, true);
-    app.pointer(2, 602, 325, true);
+    app.key(Action::Right, true);
+    app.key(Action::Jump, true);
     app.advance(250);
     assert!(number(&app, "x=") > x + 10 && number(&app, "y=") < y - 10);
-    app.pointer(1, 0, 0, false);
-    app.pointer(2, 0, 0, false);
+    app.key(Action::Right, false);
+    app.key(Action::Jump, false);
 
     // Эпизод всё это время стоял на паузе.
-    tap(&mut app, 545, 29);
+    press(&mut app, Action::Atlas);
     assert_eq!(app.summary(), "seed=31337 biome=0");
-    tap(&mut app, 602, 325);
+    tap(&mut app, (602, 325));
     assert_eq!(app.world(), &game);
     let files = fs::read_dir(dir.join("worlds")).unwrap().count();
     assert_eq!(files, 2, "мир и кошелёк");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fingers_play_on_the_whole_screen_of_a_phone() {
+    let dir = std::env::temp_dir().join(format!("mur-phone-{}", std::process::id()));
+    let app = App::open(&dir).unwrap().with_device(Device::Touch);
+    // Своих миров ещё нет: игра начинается со шлюза.
+    let mut app = app.at_last_world();
+    let phone = Screen {
+        size: (2400, 1080),
+        dpi: 420,
+        insets: [96, 0, 0, 0],
+    };
+    let (wide, tall) = app.fit(phone);
+    assert_eq!((wide, tall), (800, 360));
+    let mut frame = vec![0; wide * tall];
+    // Шлюз и атлас стоят посередине широкого кадра, по бокам пусто.
+    let side = |frame: &[u32]| frame.chunks(wide).map(|row| row[79]).collect::<Vec<_>>();
+    app.render(&mut frame);
+    let empty = side(&frame);
+    assert!(empty.iter().all(|&dot| dot == empty[0]));
+    tap(&mut app, (80 + 545, 29));
+    assert_eq!(app.summary(), "seed=31337 biome=0");
+    tap(&mut app, (80 + 400, 90 + 60));
+    assert!(app.summary().starts_with("world="), "{}", app.summary());
+    app.advance(500);
+    app.render(&mut frame);
+    assert!(side(&frame) != empty, "мир — на весь экран");
+
+    // Место круга на пульте.
+    let pad = |app: &App, name: &str| -> (i32, i32) {
+        let pad = app.pad();
+        let mut places = pad.split(' ').filter_map(|place| place.split_once('='));
+        let (_, place) = places.find(|(key, _)| *key == name).expect(&pad);
+        let mut numbers = place.split(',').map(|n| n.parse().unwrap());
+        (numbers.next().unwrap(), numbers.next().unwrap())
+    };
+    let (x, y) = (number(&app, "x="), number(&app, "y="));
+    let (stick, jump) = (pad(&app, "stick"), pad(&app, "jump"));
+    app.pointer(1, stick.0, stick.1, true);
+    app.pointer(1, stick.0 - 50, stick.1, true);
+    app.pointer(2, jump.0, jump.1, true);
+    app.advance(250);
+    let (left, up) = (x - number(&app, "x="), y - number(&app, "y="));
+    assert!(left > 10 && up > 10, "{left} и {up}");
+    app.pointer(1, 0, 0, false);
+    app.pointer(2, 0, 0, false);
+    app.advance(250);
+
+    // Планшет или телефон, сложенный пополам: кадр другой, а мир тот же.
+    let tablet = Screen {
+        size: (2048, 1536),
+        dpi: 264,
+        insets: [0; 4],
+    };
+    assert_eq!(app.fit(tablet), (640, 480));
+    app.render(&mut vec![0; 640 * 480]);
+    app.fit(phone);
+
+    // «Назад» закрывает рюкзак, потом мир, потом атлас. Дальше некуда.
+    let bag = pad(&app, "bag");
+    tap(&mut app, bag);
+    let world = app.summary();
+    assert!(app.back());
+    assert_eq!(app.summary(), world);
+    let worlds = pad(&app, "worlds");
+    tap(&mut app, worlds);
+    assert_eq!(app.summary(), "seed=31337 biome=0");
+    assert!(app.back());
+    assert!(app.summary().starts_with("seed=31337 tick="));
+    assert!(!app.back());
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -217,22 +293,18 @@ fn atlas_fog_reveals_visits_and_turns_without_changing_the_episode() {
     app.key(Action::Atlas, true);
     app.render(&mut frame);
     let clear = frame.clone();
-    let tap = |app: &mut App, x, y| {
-        app.pointer(0, x, y, true);
-        app.pointer(0, x, y, false);
-    };
-    tap(&mut app, 470, 44);
+    tap(&mut app, (470, 44));
     let center = 230 * WIDTH + 400;
     let black = 0xff000000;
     app.render(&mut frame);
     assert_eq!(frame[center], black);
-    tap(&mut app, 400, 230);
+    tap(&mut app, (400, 230));
     app.render(&mut frame);
     assert_eq!(frame[center + 12], clear[center + 12]);
     assert_eq!(frame[center - 12], black);
     assert_eq!(frame[center + 15], black);
     // Второе касание в той же клетке поворачивает фонарь, старый луч темнеет.
-    tap(&mut app, 400, 230);
+    tap(&mut app, (400, 230));
     app.render(&mut frame);
     assert_eq!(frame[center - 12], clear[center - 12]);
     assert_ne!(frame[center + 12], black);
@@ -240,7 +312,7 @@ fn atlas_fog_reveals_visits_and_turns_without_changing_the_episode() {
     app.key(Action::Use, true);
     app.render(&mut frame);
     assert_eq!(frame, clear);
-    tap(&mut app, 470, 44);
+    tap(&mut app, (470, 44));
     app.render(&mut frame);
     assert_eq!(frame[center], black);
     app.pointer(2, 300, 230, true);
@@ -255,8 +327,8 @@ fn atlas_fog_reveals_visits_and_turns_without_changing_the_episode() {
     app.render(&mut frame);
     assert_ne!(frame[center], black);
     assert_eq!(app.summary(), "seed=31337 biome=0");
-    tap(&mut app, 470, 44);
-    tap(&mut app, 470, 44);
+    tap(&mut app, (470, 44));
+    tap(&mut app, (470, 44));
     app.pointer(2, 400, 230, true);
     app.pointer(2, 400, 230, false);
     app.render(&mut frame);

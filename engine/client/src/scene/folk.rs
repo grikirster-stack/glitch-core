@@ -214,7 +214,7 @@ mod tests {
         super::{Gallery, Press},
         *,
     };
-    use crate::{worlds, Action};
+    use crate::{screen::Device, worlds, Action};
     use mur_glitch_core::{
         canvas::Draw, cat::Look, catalog::Item, godot::ConfigFile, inventory::Stack,
         profile::Profile, terrain::Biome, world::GameWorld,
@@ -226,7 +226,7 @@ mod tests {
 
     /// Котик рядом с жителем Мурграда.
     fn visit(npc: usize) -> Scene {
-        let player = worlds::player(&Profile::read(&ConfigFile::default()));
+        let player = worlds::player(&Profile::read(&ConfigFile::default()), Device::Keys);
         let mut world = GameWorld::new(31337, Biome::Meadow, player);
         world.hero.position = world.villagers[npc].home.offset(-26., 0.);
         let mut scene = Scene::new(Rc::new(Gallery::new()), world, Look(0), None);
@@ -258,7 +258,6 @@ mod tests {
         let plate = scene.plate_words().map(|(lines, _)| lines.join(" "));
         assert_eq!(plate.as_deref(), Some("Бабушка Мурлыка. E - поговорить"));
         let place = scene.world.villagers[ELDER].body.at;
-        assert_eq!(scene.plate_deed(), Some(place));
         let bubble = |scene: &mut Scene| {
             scene.settle();
             paper(&scene.sketch.list)
