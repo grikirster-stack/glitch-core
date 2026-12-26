@@ -5,8 +5,10 @@ mod android;
 mod atlas;
 pub mod audio;
 mod meter;
+mod pad;
 mod render;
 mod scene;
+mod screen;
 mod text;
 mod worlds;
 
@@ -20,7 +22,10 @@ use mur_glitch_core::godot::ConfigFile;
 use mur_glitch_core::profile::Profile;
 use mur_glitch_core::terrain::Biome;
 use mur_glitch_core::world::GameWorld;
-use scene::{on_clock, Gallery, Press, Scene};
+use render::Canvas;
+use scene::{Gallery, Press, Scene};
+pub use screen::{Device, Screen};
+use screen::{Frame, STAGE};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
@@ -29,9 +34,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Instant;
 
+/// Обычный кадр. Под экран другой формы он шире или выше.
 pub const WIDTH: usize = 640;
 pub const HEIGHT: usize = 360;
-const PHONE: bool = cfg!(target_os = "android");
+/// Вокруг шлюза и атласа, если кадр шире их.
+const MARGIN: u32 = 0x120e1f;
 const SEEDS: [i64; 3] = [SEED as i64, 4242, 12345];
 /// Короткий щелчок держит кнопку столько шагов, иначе он потерялся бы между кадрами.
 const TAP: u8 = 3;
@@ -68,7 +75,8 @@ pub enum Action {
 
 const ACTIONS: usize = Action::Enter as usize + 1;
 
-pub const BUTTONS: [(Action, i32, i32); 11] = [
+/// Кнопки шлюза и атласа. В мире у телефона свой пульт — `pad.rs`.
+pub const BUTTONS: [(Action, i32, i32); 8] = [
     (Action::Left, 38, 325),
     (Action::Right, 98, 325),
     (Action::Jump, 602, 325),
@@ -76,25 +84,20 @@ pub const BUTTONS: [(Action, i32, i32); 11] = [
     (Action::Place, 542, 325),
     (Action::Save, 605, 29),
     (Action::Atlas, 545, 29),
-    // В мире на месте записи — рюкзак.
-    (Action::Bag, 605, 29),
-    (Action::Pulse, 602, 265),
     (Action::File, 606, 240),
-    // Видна, когда котику есть куда спуститься.
-    (Action::Down, 542, 265),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Touch {
     Button(Action),
-    /// Палец на мире или на карте.
+    /// Мышь на мире, палец на карте.
     Field,
+    /// Палец в мире. Что он там держит, знает [`Scene`].
+    World,
     /// Один палец ведёт точку обзора в пробе тумана.
     Explore,
     /// Палец в окне рюкзака.
     Window,
-    /// Палец съехал с кнопки. Мира он не трогает, но может найти другую кнопку.
-    Stray,
     // После перехода между экранами ждём отпускания этого пальца.
     Blocked,
 }
@@ -125,9 +128,12 @@ pub struct App {
     /// Рисуется один раз, при первом входе в мир.
     gallery: Option<Rc<Gallery>>,
     slot: PathBuf,
+    /// Размер кадра под этот экран и чем играют.
+    frame: Frame,
+    device: Device,
     keys: [bool; ACTIONS],
     touches: BTreeMap<i32, Touch>,
-    /// Где последний раз видели мышь или палец.
+    /// Где последний раз видели мышь.
     mouse: (i32, i32),
     /// Сколько ещё шагов держать щелчок левой и правой кнопкой.
     taps: [u8; 2],
@@ -167,6 +173,12 @@ impl App {
             refusal: None,
             gallery: None,
             slot,
+            frame: STAGE,
+            device: if cfg!(target_os = "android") {
+                Device::Touch
+            } else {
+                Device::Keys
+            },
             keys: [false; ACTIONS],
             touches: BTreeMap::new(),
             mouse: (0, 0),
@@ -184,6 +196,39 @@ impl App {
             saves: Some(folder),
             ..self
         }
+    }
+
+    /// Играть на этом устройстве, а не на том, что обычно для этой системы.
+    pub fn with_device(self, device: Device) -> Self {
+        Self { device, ..self }
+    }
+
+    /// Подогнать кадр под экран или окно. Ответ — ширина и высота кадра.
+    pub fn fit(&mut self, screen: Screen) -> (usize, usize) {
+        let frame = screen.frame();
+        if std::mem::replace(&mut self.frame, frame) != frame {
+            if let Some(scene) = &mut self.scene {
+                scene.fit(frame, self.device);
+            }
+        }
+        (frame.size.0 as usize, frame.size.1 as usize)
+    }
+
+    /// Где в кадре кнопки пульта: середина и радиус каждого круга.
+    pub fn pad(&self) -> String {
+        scene::pad(self.frame).places()
+    }
+
+    /// «Назад» телефона: закрыть окно, из мира — к списку миров, из атласа — к игре. `false` —
+    /// дальше некуда.
+    pub fn back(&mut self) -> bool {
+        match &mut self.scene {
+            Some(scene) if scene.has_window() => scene.close_window(),
+            Some(_) => self.leave(),
+            None if self.page.is_some() => self.toggle_atlas(),
+            None => return false,
+        }
+        true
     }
 
     /// Динамики для этой игры. Без них она молчит.
@@ -213,6 +258,9 @@ impl App {
         self.taps = [0; 2];
         self.jump = false;
         self.remainder = 0;
+        if let Some(scene) = &mut self.scene {
+            scene.drop_fingers();
+        }
         let world = self.store();
         self.save().and(world)
     }
@@ -249,7 +297,7 @@ impl App {
     /// Открывает мир со страницы атласа. В новом крае герой встаёт у этой клетки карты, а без
     /// неё — в лагере. В своём мире он там, где его оставили.
     fn enter(&mut self, cell: Option<(i32, i32)>) {
-        let player = worlds::player(&self.profile);
+        let player = worlds::player(&self.profile, self.device);
         let (mut world, cell, from) = match &self.page {
             Some(Page::New(map, _)) => {
                 let mut world = GameWorld::new(map.seed, map.biome, player);
@@ -273,7 +321,9 @@ impl App {
         world.tires = self.profile.fatigue;
         let gallery = self.gallery.get_or_insert_with(|| Rc::new(Gallery::new()));
         let look = Look(self.profile.look);
-        self.scene = Some(Box::new(Scene::new(gallery.clone(), world, look, cell)));
+        let mut scene = Scene::new(gallery.clone(), world, look, cell);
+        scene.fit(self.frame, self.device);
+        self.scene = Some(Box::new(scene));
         self.change_screen();
     }
 
@@ -323,7 +373,7 @@ impl App {
         }
         self.change_screen();
         self.find_worlds();
-        let player = worlds::player(&self.profile);
+        let player = worlds::player(&self.profile, self.device);
         let received = worlds::receive(&self.worlds, file, name, player);
         self.refusal = received.as_ref().err().copied();
         if let Ok(path) = received {
@@ -353,7 +403,11 @@ impl App {
     }
 
     fn own_page(&self, number: usize) -> Page {
-        Page::own(&self.own, number, worlds::player(&self.profile))
+        Page::own(
+            &self.own,
+            number,
+            worlds::player(&self.profile, self.device),
+        )
     }
 
     /// Стрелки листают края этого сида или миры игрока, «Сид» — сиды, а за последним свои миры.
@@ -486,11 +540,17 @@ impl App {
         }
     }
 
+    /// Мышь или палец `id` в точке кадра. `down` — ещё держат.
     pub fn pointer(&mut self, id: i32, x: i32, y: i32, down: bool) {
+        let at = (x, y);
         if !down {
             let touch = self.touches.remove(&id);
-            if let Some(scene) = self.scene.as_mut().filter(|_| touch == Some(Touch::Window)) {
-                scene.release_window();
+            if let Some(scene) = &mut self.scene {
+                match touch {
+                    Some(Touch::Window) => scene.release_window(),
+                    Some(Touch::World) => scene.lift_finger(id),
+                    _ => (),
+                }
             }
             return;
         }
@@ -498,60 +558,77 @@ impl App {
         if touch == Some(Touch::Blocked) {
             return;
         }
-        let in_view = (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y);
-        // Окно забирает все нажатия, миру они не достаются.
-        if let Some(scene) = self.scene.as_mut().filter(|scene| scene.has_window()) {
-            self.mouse = (x, y);
-            if touch.is_some() {
-                scene.slide_window((x, y));
-            } else if in_view {
+        let in_view = self.frame.holds(at);
+        let Some(scene) = &mut self.scene else {
+            self.point_at_stage(id, at, touch);
+            return;
+        };
+        // Окно забирает все нажатия, миру они не достаются. Палец, который до него держал
+        // кнопку, в окне ничего не нажмёт.
+        if scene.has_window() {
+            self.mouse = at;
+            if touch == Some(Touch::Window) {
+                scene.slide_window(at);
+            } else if in_view && touch != Some(Touch::World) {
                 let quick = self.keys[Action::Sprint as usize];
-                scene.press_window((x, y), id == SECOND, quick);
+                scene.press_window(at, id == SECOND, quick);
+                self.touches.insert(id, Touch::Window);
             }
-            self.touches.insert(id, Touch::Window);
             return;
         }
         match touch {
-            Some(Touch::Explore) => {
-                if let (Some(Page::New(map, Some(view))), Some(row)) =
-                    (&mut self.page, atlas::row_at(y).filter(|_| in_view))
-                {
-                    view.drag(map, x, row);
-                }
-                return;
-            }
-            // Окно закрыли этим же пальцем.
-            Some(Touch::Window) => return,
-            // Палец, который начал с мира, ведёт прицел и над кнопками.
-            Some(Touch::Field) if self.scene.is_some() => {
-                self.mouse = (x, y);
-                return;
-            }
-            _ => (),
-        }
-        if id == SECOND {
-            // Вне мира правая кнопка ничего не значит и ждёт, пока её отпустят.
-            let scene = self.scene.as_mut().filter(|_| in_view);
-            if scene.is_some_and(|scene| !scene.touch((x, y), true)) {
-                self.touches.insert(id, Touch::Field);
-                self.mouse = (x, y);
-                self.taps[1] = TAP;
-            } else {
+            Some(Touch::World) => scene.move_finger(id, at),
+            // Мышь, которая начала с мира, ведёт прицел и над быстрым рядом.
+            Some(Touch::Field) => self.mouse = at,
+            Some(_) => (),
+            None if !in_view => {
                 self.touches.insert(id, Touch::Blocked);
             }
+            None if scene.on_clock(at) => {
+                let meter = self.meter.get_mut();
+                meter.shown = !meter.shown;
+                self.touches.insert(id, Touch::Blocked);
+            }
+            None if self.device == Device::Touch => {
+                self.touches.insert(id, Touch::World);
+                if let Some(action) = scene.put_finger(id, at) {
+                    self.trigger(action);
+                }
+            }
+            None if scene.click(at, id == SECOND) => {
+                self.touches.insert(id, Touch::Blocked);
+            }
+            None => {
+                self.touches.insert(id, Touch::Field);
+                self.mouse = at;
+                self.taps[usize::from(id == SECOND)] = TAP;
+            }
+        }
+    }
+
+    /// Палец или мышь на шлюзе и в атласе: они занимают середину широкого кадра.
+    fn point_at_stage(&mut self, id: i32, at: (i32, i32), touch: Option<Touch>) {
+        let (left, top) = self.frame.stage();
+        let (x, y) = (at.0 - left, at.1 - top);
+        let in_view = STAGE.holds((x, y));
+        if touch == Some(Touch::Explore) {
+            if let (Some(Page::New(map, Some(view))), Some(row)) =
+                (&mut self.page, atlas::row_at(y).filter(|_| in_view))
+            {
+                view.drag(map, x, row);
+            }
+            return;
+        }
+        if id == SECOND {
+            // Правая кнопка здесь ничего не значит и ждёт, пока её отпустят.
+            self.touches.insert(id, Touch::Blocked);
             return;
         }
         let button = BUTTONS
             .iter()
             .filter(|(action, _, _)| match action {
                 Action::Left | Action::Right | Action::Place | Action::Jump => true,
-                Action::Dig | Action::Atlas => self.page.is_none() || self.scene.is_some(),
-                Action::Bag | Action::Pulse => self.scene.is_some(),
-                Action::Down => self
-                    .scene
-                    .as_ref()
-                    .is_some_and(|scene| scene.has_way_down()),
-                Action::File => PHONE && self.page.is_some() && self.scene.is_none(),
+                Action::File => self.device == Device::Touch && self.page.is_some(),
                 _ => self.page.is_none(),
             })
             .find(|(_, bx, by)| in_view && (x - bx).pow(2) + (y - by).pow(2) <= 26 * 26)
@@ -560,19 +637,6 @@ impl App {
         if let Touch::Button(action) = button {
             if previous != Some(button) && (action != Action::Atlas || previous.is_none()) {
                 self.trigger(action);
-            }
-        } else if let Some(scene) = &mut self.scene {
-            if previous.is_some() {
-                self.touches.insert(id, Touch::Stray);
-            } else if on_clock((x, y)) {
-                let meter = self.meter.get_mut();
-                meter.shown = !meter.shown;
-                self.touches.insert(id, Touch::Blocked);
-            } else if scene.touch((x, y), false) || !in_view {
-                self.touches.insert(id, Touch::Blocked);
-            } else {
-                self.mouse = (x, y);
-                self.taps[0] = TAP;
             }
         } else if let Some(page) = self.page.as_mut().filter(|_| in_view) {
             if page.fog_button(x, y) && previous.is_none() {
@@ -602,7 +666,7 @@ impl App {
         }
     }
 
-    /// Что сейчас держат на мире.
+    /// Что мышь сейчас держит на мире.
     fn press(&self) -> Press {
         let field = |first: bool| {
             let mut touches = self.touches.iter();
@@ -628,7 +692,8 @@ impl App {
                 self.taps = self.taps.map(|left| left.saturating_sub(1));
             }
             scene.settle();
-            self.voice.listen(scene.middle(), WIDTH as f64);
+            self.voice
+                .listen(scene.middle(), f64::from(self.frame.size.0));
             self.voice.hum(scene.world().ear.hums());
             scene.cues.drain(..).for_each(|cue| self.voice.play(cue));
             let dawned = scene.dawned();
@@ -647,26 +712,34 @@ impl App {
         }
     }
 
+    /// Рисует кадр. Точек в нём столько, сколько ответил [`App::fit`].
     pub fn render(&self, pixels: &mut [u32]) {
+        let mut canvas = Canvas::new(pixels, self.frame.size);
         if let Some(scene) = &self.scene {
             let start = Instant::now();
-            scene.draw(pixels, |action| self.pressed(action));
+            scene.draw(&mut canvas);
             let mut meter = self.meter.borrow_mut();
             meter.drawn(start.elapsed());
             if meter.shown {
-                meter.draw(&mut render::Canvas(pixels));
+                meter.draw(&mut canvas);
             }
             return;
         }
+        if self.frame.size != STAGE.size {
+            let (wide, tall) = self.frame.size;
+            canvas.rect(0, 0, wide, tall, MARGIN);
+        }
+        let mut stage = canvas.part(self.frame.stage(), STAGE.size);
         if let Some(page) = &self.page {
-            atlas::draw(pixels, page, self.own.len(), self.refusal);
+            let touch = self.device == Device::Touch;
+            atlas::draw(&mut stage, page, self.own.len(), self.refusal, touch);
             return;
         }
         let message = self
             .notice
             .filter(|&(_, end)| self.world.tick < end)
             .map(|(s, _)| s);
-        render::draw(pixels, &self.world, |a| self.pressed(a), message);
+        render::draw(&mut stage, &self.world, |a| self.pressed(a), message);
     }
 
     pub fn summary(&self) -> String {

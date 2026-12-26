@@ -85,16 +85,16 @@ impl Preview {
         let (cx, cy) = self.cell;
         let radius = radius_at(&map.surface, self.cell, 0);
         let beam = self.survey.beam_direction();
-        let field = &mut c.0[TOP * WIDTH..(TOP + HEIGHT) * WIDTH];
-        for (i, (pixel, &seen)) in field.iter_mut().zip(self.survey.mask()).enumerate() {
-            *pixel = if seen == 0 {
-                0xff000000
-            } else {
-                let dx = (i % WIDTH) as i32 - cx;
-                let dy = (i / WIDTH) as i32 - cy;
-                let dim = Fog::atlas_shade(dx, dy, radius, beam);
-                0xff000000 | blend(*pixel, 0, (dim * 256.).round() as i32)
-            };
+        for (y, seen) in (0..).zip(self.survey.mask().chunks(WIDTH)) {
+            let row = c.row(TOP as i32 + y).iter_mut();
+            for (x, (pixel, &seen)) in (0..).zip(row.zip(seen)) {
+                *pixel = if seen == 0 {
+                    0xff000000
+                } else {
+                    let dim = Fog::atlas_shade(x - cx, y - cy, radius, beam);
+                    0xff000000 | blend(*pixel, 0, (dim * 256.).round() as i32)
+                };
+            }
         }
         c.rect(cx, TOP as i32 + cy, 1, 1, GOLD);
         // Вместо легенды показываем участок вокруг указателя с увеличением в четыре раза.
@@ -104,7 +104,7 @@ impl Preview {
             for dx in -20..=20 {
                 let (x, y) = ((cx + dx) as usize, (cy + dy) as usize);
                 if x < WIDTH && y < HEIGHT {
-                    let color = c.0[(y + TOP) * WIDTH + x];
+                    let color = c.row((y + TOP) as i32)[x];
                     c.rect(223 + dx * 4, 314 + dy * 4, 4, 4, color);
                 }
             }

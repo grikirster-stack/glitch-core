@@ -1,23 +1,26 @@
 //! Слова для лыжника и табло курорта.
-use crate::PHONE;
 use mur_glitch_core::{
     catalog::Item,
     math::round,
     world::{Best, GameWorld, Run},
 };
 
-pub(in crate::scene) const SLIDE: &str = if PHONE {
-    "Катись с горки! Стрелка вниз - тормоз"
-} else {
-    "Катись с горки! A и D - толкаться, S - тормоз"
-};
+pub(in crate::scene) fn slide(touch: bool) -> &'static str {
+    if touch {
+        "Катись с горки! Джойстик вниз - тормоз"
+    } else {
+        "Катись с горки! A и D - толкаться, S - тормоз"
+    }
+}
 
 /// Первый раз съехал по снежной крыше: «вниз» здесь — тормоз, а не прыжок с уступа.
-pub(in crate::scene) const ROOF: &str = if PHONE {
-    "Санки едут и по снежной крыше! Стрелка вниз - тормоз, а со свеса - полёт"
-} else {
-    "Санки едут и по снежной крыше! S - тормоз, а со свеса - полёт"
-};
+pub(in crate::scene) fn roof(touch: bool) -> &'static str {
+    if touch {
+        "Санки едут и по снежной крыше! Джойстик вниз - тормоз, а со свеса - полёт"
+    } else {
+        "Санки едут и по снежной крыше! S - тормоз, а со свеса - полёт"
+    }
+}
 
 /// Снаряжение в лапе, а снега под ней нет.
 pub(in crate::scene) fn find_snow(gear: Item) -> &'static str {

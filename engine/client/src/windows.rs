@@ -1,8 +1,8 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
 mod speakers;
 
-use super::{App, Client, View, HEIGHT, WIDTH};
-use mur_episode::SECOND;
+use super::{App, Client, Size, View};
+use mur_episode::{Device, Screen, HEIGHT, SECOND, WIDTH};
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
 type Handle = *mut c_void;
@@ -148,7 +148,27 @@ const CAPTURE_LOST: u32 = 0x8002;
 // Процедура окна может вызываться также при перемещении и растягивании окна.
 // Ей доступен лишь готовый кадр. Игра остаётся у одного владельца в цикле сообщений.
 thread_local! {
-    static FRAME: RefCell<Vec<u32>> = RefCell::new(vec![0; WIDTH * HEIGHT]);
+    static FRAME: RefCell<Frame> = const { RefCell::new(Frame { pixels: Vec::new(), size: (0, 0) }) };
+}
+
+struct Frame {
+    pixels: Vec<u32>,
+    size: Size,
+}
+
+/// Нарисовать кадр под окно этого размера.
+fn draw(client: &mut Client, size: (i32, i32)) {
+    let screen = Screen {
+        size,
+        ..Screen::default()
+    };
+    // У свёрнутого окна размера нет, кадр остаётся прежним.
+    let frame = (size.0 > 0 && size.1 > 0).then(|| client.app.fit(screen));
+    FRAME.with_borrow_mut(|shown| {
+        shown.size = frame.unwrap_or(shown.size);
+        shown.pixels.resize(shown.size.0 * shown.size.1, 0);
+        client.app.render(&mut shown.pixels);
+    });
 }
 
 unsafe fn client_size(window: Handle) -> Rect {
@@ -157,11 +177,17 @@ unsafe fn client_size(window: Handle) -> Rect {
     r
 }
 
+/// Где в окне нарисован кадр.
+fn view(client: &Rect) -> View {
+    let size = FRAME.with_borrow(|frame| frame.size);
+    View::fit(client.right, client.bottom, size)
+}
+
 unsafe fn paint(window: Handle) {
     let mut ps: Paint = std::mem::zeroed();
     let dc = BeginPaint(window, &mut ps);
     let r = client_size(window);
-    let v = View::fit(r.right, r.bottom);
+    let v = view(&r);
     const BLACKNESS: u32 = 0x42;
     const SRCCOPY: u32 = 0xcc0020;
     if v.w < r.right {
@@ -174,13 +200,13 @@ unsafe fn paint(window: Handle) {
     }
     let info = BitmapHeader {
         size: std::mem::size_of::<BitmapHeader>() as u32,
-        width: WIDTH as i32,
-        height: -(HEIGHT as i32), // Первая строка в памяти — верхняя.
+        width: v.frame.0,
+        height: -v.frame.1, // Первая строка в памяти — верхняя.
         planes: 1,
         bits: 32,
         rest: [0; 6],
     };
-    FRAME.with_borrow(|pixels| {
+    FRAME.with_borrow(|frame| {
         StretchDIBits(
             dc,
             v.x,
@@ -191,7 +217,7 @@ unsafe fn paint(window: Handle) {
             0,
             info.width,
             -info.height,
-            pixels.as_ptr(),
+            frame.pixels.as_ptr(),
             &info,
             0,
             SRCCOPY,
@@ -238,7 +264,8 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
             FOCUS_CHANGED => client.last = Some(Instant::now()),
             WM_TIMER if msg.key == 1 && client.last.is_some() => {
                 client.tick(Instant::now());
-                FRAME.with_borrow_mut(|pixels| client.app.render(pixels));
+                let r = client_size(msg.window);
+                draw(client, (r.right, r.bottom));
                 InvalidateRect(msg.window, null_mut(), 0);
             }
             WM_KEYDOWN | WM_KEYUP => {
@@ -252,7 +279,7 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
                 let r = client_size(msg.window);
                 let x = msg.param as i16 as i32;
                 let y = (msg.param >> 16) as i16 as i32;
-                let Some((x, y)) = View::fit(r.right, r.bottom).point(x, y) else {
+                let Some((x, y)) = view(&r).point(x, y) else {
                     continue;
                 };
                 if msg.id != WM_MOUSEMOVE {
@@ -308,10 +335,10 @@ pub fn show_error(error: &io::Error) {
 }
 
 /// `file` — файл мира, который перетащили на значок игры или открыли с её помощью.
-pub fn run(file: Option<PathBuf>) -> io::Result<()> {
+pub fn run(file: Option<PathBuf>, device: Device) -> io::Result<()> {
     let root = std::env::var_os("LOCALAPPDATA")
         .ok_or_else(|| io::Error::other("Не найден каталог LOCALAPPDATA"))?;
-    let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?;
+    let mut app = App::open(&PathBuf::from(root).join("MurGlitchEpisode"))?.with_device(device);
     if let Some(roaming) = std::env::var_os("APPDATA") {
         app = app.with_saves(PathBuf::from(roaming).join("Godot").join("app_userdata"));
     }
@@ -325,7 +352,7 @@ pub fn run(file: Option<PathBuf>) -> io::Result<()> {
 }
 
 pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
-    FRAME.with_borrow_mut(|pixels| client.app.render(pixels));
+    draw(client, (WIDTH as i32, HEIGHT as i32));
     // Строки живут до возврата из Win32, все дескрипторы обслуживает этот поток.
     unsafe {
         SetProcessDPIAware();
@@ -347,6 +374,7 @@ pub fn window(client: &mut Client, hidden: bool) -> io::Result<()> {
         let size = View::fit(
             (GetSystemMetrics(0) - 32).clamp(WIDTH as i32, 2 * WIDTH as i32),
             (GetSystemMetrics(1) - 100).clamp(HEIGHT as i32, 2 * HEIGHT as i32),
+            (WIDTH, HEIGHT),
         );
         let mut r = Rect {
             right: size.w,

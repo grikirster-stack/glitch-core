@@ -39,7 +39,8 @@ pub enum Goal {
 }
 
 impl Aim {
-    fn at(cell: Cell) -> Self {
+    /// Лапа тянется к середине клетки.
+    pub fn at(cell: Cell) -> Self {
         let at = center((cell.x, cell.y));
         let goal = Goal::Cell;
         Self { cell, at, goal }

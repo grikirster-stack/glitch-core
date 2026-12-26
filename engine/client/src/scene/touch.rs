@@ -1,0 +1,553 @@
+//! Пальцы в мире: что каждый держит и что из этого выходит для котика. Правила —
+//! scripts/ui/touch_controls.gd. Где стоят кнопки и как они выглядят — в `pad.rs`.
+use super::{Scene, Tool, STEP};
+use crate::{
+    pad::{self, Key, Look, Spot},
+    render::Canvas,
+    screen::Device,
+    Action, TAP,
+};
+use mur_glitch_core::{
+    art::SIZE,
+    body::cell_of,
+    catalog::Place,
+    hero::Keys,
+    math::Vec2,
+    paws::{Hands, REACH},
+    world::{Aim, Goal, Tap},
+    worldgen::{Cell, PlantKind},
+};
+use std::collections::BTreeMap;
+
+/// Джойстик ведёт дальше этой доли, а прыгает, лезет и ныряет — дальше этой.
+const DEAD: f64 = 0.28;
+const STEEP: f64 = 0.6;
+/// Столько шагов палец на мире ждёт второго: щипок ничего не должен копнуть.
+const PINCH: u8 = 4;
+/// Столько шагов после касания тап ещё отбивает звёздочку.
+const FRESH: u8 = 20;
+/// Без касаний столько секунд — и пульт гаснет. Гаснет он не разом.
+const QUIET: f64 = 15.;
+const FADE: f64 = 0.25;
+
+/// Что держит палец.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Hold {
+    Stick,
+    Key(Key),
+    World,
+    /// Вещь, у которой есть дело для E.
+    Thing,
+    /// Один из двух пальцев щипка.
+    Pinch,
+    /// Плашка или ячейка: дело сделано, осталось отпустить.
+    Nothing,
+}
+
+/// Палец на мире. Копает он, пока держит клетку, а ставит, когда его отпустят.
+#[derive(Default)]
+struct Paw {
+    is_down: bool,
+    /// Столько шагов отпущенный тап ещё работает.
+    left: u8,
+    /// Точка кадра под пальцем и клетка мира.
+    at: (i32, i32),
+    cell: (i32, i32),
+    aim: Option<Aim>,
+    /// Постройка под пальцем повернётся в это положение.
+    turn: Option<u8>,
+    /// Промах мимо клетки ещё прощается: после первой выкопанной копаем строго за пальцем.
+    is_loose: bool,
+    /// Вещь уже поставлена, ждём другой клетки.
+    is_spent: bool,
+    /// Сколько ещё шагов ждать второй палец.
+    wait: u8,
+    /// Столько шагов тап ещё свежий, и отбил ли он уже звёздочку.
+    fresh: u8,
+    has_parried: bool,
+}
+
+impl Paw {
+    fn works(&self) -> bool {
+        self.is_down || self.left > 0
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Fingers {
+    holds: BTreeMap<i32, Hold>,
+    /// Куда отклонён джойстик, до единицы.
+    tilt: Vec2,
+    /// Сколько ещё шагов кнопка нажата после короткого касания.
+    pulses: [u8; Key::ALL.len()],
+    /// Бег включают и выключают: держать его вместе с джойстиком неудобно.
+    runs: bool,
+    paw: Paw,
+    /// Где палец последний раз трогал мир. Прицел ждёт там, а не едет вместе с экраном.
+    rest: Option<Vec2>,
+    /// Секунд без касаний.
+    quiet: f64,
+}
+
+impl Fingers {
+    /// Отпустить всё: открылось окно, котик погиб или игру свернули.
+    pub fn drop_all(&mut self) {
+        *self = Self {
+            runs: self.runs,
+            quiet: self.quiet,
+            ..Self::default()
+        };
+    }
+
+    fn has(&self, hold: Hold) -> bool {
+        self.holds.values().any(|&other| other == hold)
+    }
+
+    fn presses(&self, key: Key) -> bool {
+        self.pulses[key as usize] > 0 || self.has(Hold::Key(key))
+    }
+
+    /// Насколько пульт виден, от нуля до единицы.
+    fn shown(&self) -> f64 {
+        (1. - (self.quiet - QUIET) / FADE).clamp(0., 1.)
+    }
+
+    /// Прошёл шаг. Пока палец держит джойстик или кнопку, пульт не гаснет.
+    fn step(&mut self) {
+        let busy = |hold: &Hold| matches!(hold, Hold::Stick | Hold::Key(_));
+        self.quiet = if self.holds.values().any(busy) {
+            0.
+        } else {
+            self.quiet + STEP
+        };
+        self.pulses = self.pulses.map(|left| left.saturating_sub(1));
+    }
+}
+
+impl Scene {
+    /// Палец лёг на экран. Ответ — просьба, с которой мир сам не справится: уйти к списку миров.
+    /// Погасший пульт возвращается, и то же касание уже работает.
+    pub fn put_finger(&mut self, id: i32, at: (i32, i32)) -> Option<Action> {
+        self.fingers.quiet = 0.;
+        let hold = self.grasp(at);
+        if !self.has_window() {
+            self.fingers.holds.insert(id, hold);
+        }
+        (hold == Hold::Key(Key::Worlds)).then_some(Action::Atlas)
+    }
+
+    fn grasp(&mut self, at: (i32, i32)) -> Hold {
+        if self.world.hero.is_dead() {
+            return Hold::Nothing;
+        }
+        match self.pad.spot(at, |key| self.has_key(key)) {
+            Some(Spot::Key(key)) => {
+                self.press_key(key);
+                return Hold::Key(key);
+            }
+            Some(Spot::Stick) if !self.fingers.has(Hold::Stick) => {
+                self.fingers.tilt = self.pad.tilt(at);
+                return Hold::Stick;
+            }
+            _ => (),
+        }
+        if self.press_plate(at) || self.pick_slot(at) || self.covers(at) {
+            return Hold::Nothing;
+        }
+        if self.fingers.paw.is_down {
+            // Второй палец на мире: это щипок, а не копка. Начатое отменяется.
+            self.fingers.paw = Paw::default();
+            for hold in self.fingers.holds.values_mut() {
+                if *hold == Hold::World {
+                    *hold = Hold::Pinch;
+                }
+            }
+            return Hold::Pinch;
+        }
+        if self.fingers.has(Hold::Pinch) {
+            return Hold::Nothing;
+        }
+        if let Some(hold) = self.use_thing(at) {
+            return hold;
+        }
+        let point = self.under(at);
+        self.fingers.rest = Some(point);
+        if self.world.carried_grave().is_some() {
+            self.taking = Some(point);
+            return Hold::Nothing;
+        }
+        self.fingers.paw = Paw {
+            is_down: true,
+            at,
+            cell: cell_of(point),
+            is_loose: true,
+            wait: PINCH,
+            fresh: FRESH,
+            ..Paw::default()
+        };
+        Hold::World
+    }
+
+    pub fn move_finger(&mut self, id: i32, at: (i32, i32)) {
+        self.fingers.quiet = 0.;
+        match self.fingers.holds.get(&id) {
+            Some(Hold::Stick) => self.fingers.tilt = self.pad.tilt(at),
+            Some(Hold::World) => {
+                let cell = cell_of(self.under(at));
+                let paw = &mut self.fingers.paw;
+                paw.at = at;
+                if cell != paw.cell {
+                    // Палец ушёл на другую клетку — прицел заново.
+                    (paw.cell, paw.is_loose, paw.is_spent) = (cell, true, false);
+                }
+            }
+            _ => (),
+        }
+    }
+
+    pub fn lift_finger(&mut self, id: i32) {
+        match self.fingers.holds.remove(&id) {
+            Some(Hold::Stick) => self.fingers.tilt = Vec2::default(),
+            Some(Hold::World) => {
+                let builds = self.tool == Tool::Build;
+                let paw = &mut self.fingers.paw;
+                // Копают, пока держат. Короткое касание и поворот дорабатывают уже без пальца.
+                let works = if builds {
+                    !paw.is_spent
+                } else {
+                    paw.wait > 0 || paw.turn.is_some()
+                };
+                (paw.is_down, paw.wait) = (false, 0);
+                paw.left = if works { TAP } else { 0 };
+                if !works {
+                    paw.aim = None;
+                }
+            }
+            Some(Hold::Pinch) => {
+                // Оставшийся палец щипка ничего не копает.
+                for hold in self.fingers.holds.values_mut() {
+                    if *hold == Hold::Pinch {
+                        *hold = Hold::Nothing;
+                    }
+                }
+            }
+            _ => (),
+        }
+    }
+
+    /// Видна ли кнопка сейчас.
+    fn has_key(&self, key: Key) -> bool {
+        key != Key::Take || self.takeable().is_some()
+    }
+
+    fn press_key(&mut self, key: Key) {
+        match key {
+            Key::Run => self.fingers.runs = !self.fingers.runs,
+            Key::Build => {
+                self.tool = match self.tool {
+                    Tool::Dig => Tool::Build,
+                    Tool::Build => Tool::Dig,
+                }
+            }
+            Key::Take => self.taking = self.takeable(),
+            Key::Bag => self.choose(Action::Bag),
+            Key::Worlds => (),
+            Key::Jump | Key::Use | Key::Pulse => self.fingers.pulses[key as usize] = TAP,
+        }
+    }
+
+    /// Палец на плашке: забрать то, о чём она говорит, а нечего — нажать E.
+    fn press_plate(&mut self, at: (i32, i32)) -> bool {
+        if !self.on_plate(at) {
+            return false;
+        }
+        self.taking = self.takeable();
+        if self.taking.is_none() {
+            self.tapped = (self.aimed(), TAP);
+        }
+        true
+    }
+
+    /// Взять вещь из быстрого ряда. Лапа сразу готова ставить её, а с тем, что не ставят, — копать.
+    fn pick_slot(&mut self, at: (i32, i32)) -> bool {
+        let Some(slot) = self.slot_at(at) else {
+            return false;
+        };
+        self.select(slot);
+        self.tool = if self.can_apply() {
+            Tool::Build
+        } else {
+            Tool::Dig
+        };
+        true
+    }
+
+    /// Ставят ли, едят, сажают или бросают то, что в лапе.
+    fn can_apply(&self) -> bool {
+        let held = self.world.bag.selected_stack();
+        let item = self.world.catalog.item(held.item);
+        let works = item.place != Place::None || item.food > 0.;
+        !held.is_empty() && (works || PlantKind::from_seed(held.item).is_some())
+    }
+
+    /// Тап по вещи, у которой есть дело для E, или по букве над ней.
+    fn use_thing(&mut self, at: (i32, i32)) -> Option<Hold> {
+        let point = self.under(at);
+        let builds = self.tool == Tool::Build;
+        let point = match self.world.tap(point, builds) {
+            Some(Tap::Use) => point,
+            Some(Tap::Far) => {
+                self.fingers.rest = Some(point);
+                self.say("Подойди ближе");
+                return Some(Hold::Nothing);
+            }
+            // С вещью в лапе клетка над целью нужна стройке, а не букве.
+            None if self.on_key(at) && !(builds && self.can_apply()) => self.aimed(),
+            None => return None,
+        };
+        self.fingers.rest = Some(point);
+        self.tapped = (point, TAP);
+        Some(Hold::Thing)
+    }
+
+    /// Точка мира, на которую показывают. У пальца она остаётся там, где он трогал мир.
+    pub(super) fn aimed(&self) -> Vec2 {
+        match self.device {
+            Device::Keys => self.under(self.pointer),
+            Device::Touch => self.fingers.rest.unwrap_or(self.under((0, 0))),
+        }
+    }
+
+    /// Игру свернули или закрыли окном: пальцы больше ничего не держат.
+    pub fn drop_fingers(&mut self) {
+        self.fingers.drop_all();
+    }
+
+    /// Клавиши котика на этом шаге: джойстик и кнопки поверх настоящих клавиш.
+    pub(super) fn read_pad(&self, keys: Keys) -> Keys {
+        let Vec2 { x, y } = self.fingers.tilt;
+        let (x, y) = (f64::from(x), f64::from(y));
+        let hero = &self.world.hero;
+        // На лиане палец редко держит джойстик ровно: пока он больше вверх, чем вбок, котик лезет.
+        let climbs = hero.on_liana || hero.is_by_liana(&self.world);
+        let steady = climbs && y.abs() > x.abs();
+        let presses = |key| self.fingers.presses(key);
+        Keys {
+            left: keys.left || x < -DEAD && !steady,
+            right: keys.right || x > DEAD && !steady,
+            up: keys.up || y < -STEEP,
+            down: keys.down || y > STEEP,
+            jump: keys.jump || presses(Key::Jump),
+            sprint: keys.sprint || self.fingers.runs,
+        }
+    }
+
+    /// Кнопка E или палец, который держит ядро.
+    pub(super) fn holds_use(&self) -> bool {
+        self.fingers.presses(Key::Use)
+    }
+
+    pub(super) fn holds_pulse(&self) -> bool {
+        self.fingers.presses(Key::Pulse)
+    }
+
+    /// Что делает палец на мире. Прошёл шаг и для самого пульта.
+    pub(super) fn step_fingers(&mut self) -> Hands {
+        self.fingers.step();
+        if self.fingers.paw.works() {
+            self.aim_paw();
+        }
+        let builds = self.tool == Tool::Build;
+        let at = self.fingers.paw.at;
+        let point = self.under(at);
+        let Fingers { paw, rest, .. } = &mut self.fingers;
+        if paw.is_down {
+            *rest = Some(point);
+        }
+        let waits = paw.is_down && paw.wait > 0;
+        paw.wait = paw.wait.saturating_sub(1);
+        let hands = match paw.aim.filter(|_| paw.works() && !waits) {
+            Some(aim) => {
+                let places = !paw.has_parried && (builds || paw.turn.is_some());
+                Hands {
+                    at: aim.at,
+                    dig: !places,
+                    place: places && paw.left > 0,
+                }
+            }
+            None if paw.works() => Hands {
+                at: point,
+                ..Hands::default()
+            },
+            None => Hands {
+                at: self.aimed(),
+                ..Hands::default()
+            },
+        };
+        let paw = &mut self.fingers.paw;
+        if paw.left > 0 {
+            paw.left -= 1;
+            if paw.left == 0 {
+                (paw.aim, paw.turn) = (None, None);
+            }
+        }
+        hands
+    }
+
+    /// Умный прицел: куда попадёт лапа за этим пальцем.
+    fn aim_paw(&mut self) {
+        let builds = self.tool == Tool::Build;
+        let paw = &self.fingers.paw;
+        let tap = self.under(paw.at);
+        let (mut is_loose, mut is_spent) = (paw.is_loose, paw.is_spent);
+        if let Some(Aim { cell, .. }) = paw.aim.filter(|aim| aim.goal != Goal::Foe) {
+            if builds && paw.left > 0 {
+                is_spent = match paw.turn {
+                    Some(dir) => self.direction(cell).is_none_or(|now| now == dir),
+                    None => !self.world.can_place(cell),
+                };
+            } else if !builds && !self.world.is_diggable(cell) {
+                is_loose = false;
+            }
+        }
+        let fresh = paw.fresh.saturating_sub(1);
+        // Пальцем в летящую звёздочку не попасть: её отбивает свежий тап куда угодно. Землю и
+        // стройку этот тап уже не трогает.
+        let star = (fresh > 0).then(|| self.star_near(tap)).flatten();
+        let has_parried = paw.has_parried || star.is_some();
+        let waits = builds && is_spent && paw.left == 0;
+        let mut turn = None;
+        let aim = if let Some(at) = star {
+            let (x, y) = cell_of(at);
+            let (cell, goal) = (Cell { x, y }, Goal::Foe);
+            Some(Aim { cell, at, goal })
+        } else if has_parried || waits {
+            None
+        } else if builds {
+            self.world.aim_to_place(tap)
+        } else {
+            let turns = |i: usize| self.world.buildings[i].turns();
+            let turns = self.pointed().is_some_and(turns);
+            let aim = self.world.aim_to_dig(tap, is_loose);
+            // Зеркало поворачивает и лапа с киркой.
+            let (x, y) = cell_of(tap);
+            aim.or_else(|| turns.then(|| Aim::at(Cell { x, y })))
+        };
+        if let Some(Aim { cell, .. }) = aim.filter(|aim| builds || aim.goal == Goal::Cell) {
+            turn = self.next_direction(cell);
+        }
+        let paw = &mut self.fingers.paw;
+        (paw.aim, paw.turn, paw.fresh) = (aim, turn, fresh);
+        (paw.is_loose, paw.is_spent) = (is_loose, is_spent);
+        paw.has_parried = has_parried;
+    }
+
+    /// Как стоит постройка, которая крутится.
+    fn direction(&self, cell: Cell) -> Option<u8> {
+        let i = self.world.building_at(cell)?;
+        let turns = self.world.buildings[i].turns();
+        turns.then(|| self.world.beams.placed()[i].dir)
+    }
+
+    fn next_direction(&self, cell: Cell) -> Option<u8> {
+        let now = self.direction(cell)?;
+        let i = self.world.building_at(cell)?;
+        Some((now + 1) % self.world.buildings[i].positions())
+    }
+
+    pub(super) fn draw_pad(&self, canvas: &mut Canvas) {
+        let alpha = self.fingers.shown() as f32;
+        if alpha <= 0. || self.world.hero.is_dead() {
+            return;
+        }
+        let held = self.fingers.has(Hold::Stick);
+        self.pad.draw_stick(canvas, self.fingers.tilt, held, alpha);
+        for key in Key::ALL {
+            if self.has_key(key) {
+                self.pad.draw_key(canvas, key, &self.look(key), alpha);
+            }
+        }
+    }
+
+    fn look(&self, key: Key) -> Look {
+        let builds = self.tool == Tool::Build;
+        let charge = self.world.charge();
+        let held = self.world.key.progress();
+        let words = match key {
+            Key::Jump => "прыжок",
+            Key::Run => "бег",
+            Key::Use if held > 0. => "держи",
+            Key::Use => "действие",
+            Key::Build if !builds => "копать",
+            Key::Build => match self
+                .world
+                .catalog
+                .item(self.world.bag.selected_stack().item)
+                .place
+            {
+                Place::Throw(_) => "бросить",
+                Place::Wave(_) => "выпить",
+                _ => "строить",
+            },
+            Key::Take => "забрать",
+            Key::Pulse => "импульс",
+            Key::Bag => "рюкзак",
+            Key::Worlds => "миры",
+        };
+        Look {
+            on: match key {
+                Key::Run => self.fingers.runs,
+                Key::Build => builds,
+                _ => self.fingers.presses(key),
+            },
+            words,
+            done: match key {
+                Key::Pulse => Some(charge).filter(|&charge| charge < 1.),
+                Key::Use => Some(held).filter(|&held| held > 0.),
+                _ => None,
+            },
+        }
+    }
+
+    /// Пока палец на мире: докуда достаёт лапа, что она возьмёт и куда повернётся постройка.
+    pub(super) fn draw_reach(&self, canvas: &mut Canvas) {
+        let paw = &self.fingers.paw;
+        if !paw.works() {
+            return;
+        }
+        let builds = self.tool == Tool::Build || paw.turn.is_some();
+        let color = match paw.aim {
+            Some(aim) if aim.goal == Goal::Foe => pad::FOE,
+            _ if builds => pad::BUILD,
+            _ => pad::DIG,
+        };
+        let (left, top) = self.corner();
+        let hero = self.world.hero.position;
+        let middle = (hero.x as i32 - left, hero.y as i32 - top);
+        let share = if paw.aim.is_some() { 0.3 } else { 0.55 };
+        canvas.ring(middle, REACH as i32, color, share);
+        let Some(Aim { cell, goal, .. }) = paw.aim else {
+            return;
+        };
+        let cell = match goal {
+            Goal::Plant(number) => {
+                let (x, y) = cell_of(self.world.plants[number].root);
+                (x, y - 1)
+            }
+            _ => (cell.x, cell.y),
+        };
+        let paws = &self.world.paws;
+        let digs = !builds && (paws.target == Some(cell) || matches!(goal, Goal::Plant(_)));
+        let (x, y) = self.mark(canvas, cell, color, if digs { paws.progress } else { 0. });
+        canvas.border(x - 1, y - 1, SIZE + 2, SIZE + 2, color);
+        if let Some(dir) = paw.turn {
+            let building = self.world.building_at(Cell {
+                x: cell.0,
+                y: cell.1,
+            });
+            let steps = building.map_or(4, |i| self.world.buildings[i].positions());
+            let turn = f32::from(dir) / f32::from(steps);
+            canvas.pointer((x + SIZE / 2, y + SIZE / 2), turn, color);
+        }
+    }
+}
