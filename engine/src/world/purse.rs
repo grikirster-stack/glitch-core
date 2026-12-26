@@ -68,12 +68,17 @@ impl GameWorld {
     /// расписок другого мира с тем же сидом. Мир из файла свой номер уже знает. Рыбок, которые
     /// кошелёк уже получил, старая запись мира лишается (`Game.restore_cash`).
     pub fn take_purse(&mut self, purse: Purse, run: i64) {
+        if self.rest.get("world").is_none() {
+            self.set_game("fish_run", format!("{run}").as_str().into());
+        }
+        self.open_purse(purse);
+    }
+
+    /// Кошелёк лёг рядом с кассами мира, который уже знает свой номер.
+    pub(super) fn open_purse(&mut self, purse: Purse) {
         self.purse = purse;
         if self.is_workshop() {
             self.purse.fish = None;
-        }
-        if self.rest.get("world").is_none() {
-            self.set_game("fish_run", format!("{run}").as_str().into());
         }
         let game = self.rest.get("game").unwrap_or(&Variant::Nil);
         let before = game.get("fish_draws").cloned().unwrap_or(Variant::Nil);

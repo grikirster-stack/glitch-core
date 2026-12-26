@@ -158,7 +158,7 @@ impl Canvas<'_> {
     }
 
     /// Строка с тёмной каймой посередине кадра.
-    fn headline(&mut self, y: i32, size: i32, words: &str, color: u32) {
+    pub(super) fn headline(&mut self, y: i32, size: i32, words: &str, color: u32) {
         let x = (self.size.0 - text::width(words, size)) / 2;
         for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
             self.label(x + dx, y + dy, size, words, NIGHT);

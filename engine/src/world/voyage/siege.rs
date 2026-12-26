@@ -112,7 +112,8 @@ pub struct Siege {
     pub fort: i32,
     pub rank: usize,
     waves: Vec<Wave>,
-    wait: f64,
+    /// Через сколько секунд снова мерить крепость.
+    pub(super) wait: f64,
     /// За кем котика послали в прошлый раз.
     chased: Option<Foe>,
 }

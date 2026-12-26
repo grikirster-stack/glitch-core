@@ -147,6 +147,7 @@ fn world_of_the_godot_version_goes_on_in_a_copy() {
     let folder = saves.join("Мур-Глитч");
     fs::create_dir_all(&folder).unwrap();
     write(&folder, "save_s_Замок.sav", RELEASE, 5);
+    write(&folder, "save_s_Замок@snow.sav", OLD, 7);
     let mut app = App::open(&dir).unwrap().with_saves(saves);
     press(&mut app, Action::Atlas);
     let castle = app.summary();
@@ -160,6 +161,10 @@ fn world_of_the_godot_version_goes_on_in_a_copy() {
     let copy = dir.join("worlds").join("s_Замок.mgw");
     let first = fs::read(&copy).unwrap();
     assert!(fs::read(folder.join("save_s_Замок.sav")).unwrap() == RELEASE);
+    // Край, из которого улетел котолёт, ждёт и в копии.
+    let parks = decode(&first).unwrap().data;
+    let snow = parks.get("parks").and_then(|parks| parks.get("snow"));
+    assert_eq!(snow.and_then(Variant::as_bytes), Some(OLD));
     press(&mut app, Action::Enter);
     assert_eq!(app.summary(), left);
     dig(&mut app);
@@ -303,7 +308,7 @@ fn world_from_a_friend_becomes_own() {
     let saved = dir.join("worlds").join("s_Замок_Барсика.mgw");
     let tree = decode(&fs::read(&saved).unwrap()).unwrap().data;
     assert_eq!(tree.text("title", ""), "Замок Барсика");
-    // Край, куда летал котолёт, едет вместе с миром, пока его некому открыть.
+    // Край, куда летал котолёт, едет вместе с миром.
     let snow = tree.get("parks").unwrap().get("snow");
     assert_eq!(snow.and_then(Variant::as_bytes), Some(OLD));
 

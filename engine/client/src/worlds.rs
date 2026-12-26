@@ -12,6 +12,7 @@ use mur_glitch_core::{
     legacy_save::{Bundle, Error, LegacySave},
     profile::{Profile, DEFAULT_NICK},
     skills::Skills,
+    terrain::Biome,
     world::{save, GameWorld, Player, Purse, Sower},
 };
 use std::{
@@ -229,10 +230,32 @@ pub(crate) fn open(path: &Path, player: Player) -> Result<GameWorld, &'static st
     let save = if is_own(path) {
         save::decode(&file)
     } else {
-        LegacySave::read(&file)
+        LegacySave::read(&file).map(|save| with_parks(save, neighbours(path)))
     };
     let world = save.and_then(|save| GameWorld::open(save, player));
     world.map_err(refusal)
+}
+
+/// Края, из которых улетел котолёт. Игра на Godot держит их рядом, в слотах `<слот>@<край>`.
+fn neighbours(path: &Path) -> Vec<(Biome, Vec<u8>)> {
+    let files = slot(path).into_iter().flat_map(|slot| {
+        Biome::ALL.into_iter().filter_map(move |land| {
+            let name = format!("save_{slot}@{}.sav", land.id());
+            Some((land, fs::read(path.with_file_name(name)).ok()?))
+        })
+    });
+    files.collect()
+}
+
+/// Мир и края, которые ждут котолёт обратно.
+fn with_parks(mut save: LegacySave, parks: Vec<(Biome, Vec<u8>)>) -> LegacySave {
+    if !parks.is_empty() {
+        let parks = parks.into_iter();
+        let parks = parks.map(|(land, file)| (land.id().into(), file.into()));
+        let parks = Variant::Dictionary(Dictionary(parks.collect()));
+        save.data.set("parks", parks);
+    }
+    save
 }
 
 fn refusal(error: Error) -> &'static str {
@@ -254,19 +277,14 @@ pub(crate) fn receive(
 ) -> Result<PathBuf, &'static str> {
     let (save, title, parks) = match Bundle::read(file) {
         Ok(bundle) => (LegacySave::read(&bundle.main), bundle.title, bundle.parks),
-        Err(Error::Foreign) => {
-            let save = match save::decode(file) {
-                Err(Error::Foreign) => LegacySave::read(file),
-                save => save,
-            };
-            (save, String::new(), Vec::new())
-        }
+        Err(Error::Foreign) => (save::read(file), String::new(), Vec::new()),
         Err(error) => return Err(refusal(error)),
     };
-    let mut save = save.map_err(|error| match error {
+    let save = save.map_err(|error| match error {
         Error::Foreign => "Это не файл мира",
         error => refusal(error),
     })?;
+    let mut save = with_parks(save, parks);
     let named = save.summary().title;
     let stem = Path::new(name).file_stem().unwrap_or_default();
     for title in [&title, &named, &*stem.to_string_lossy(), "Мир друга"] {
@@ -274,13 +292,6 @@ pub(crate) fn receive(
         if save.summary().title.contains(char::is_alphanumeric) {
             break;
         }
-    }
-    if !parks.is_empty() {
-        // Края, куда летал котолёт. Он ещё не перенесён, но его миры не теряем.
-        let parks = parks.into_iter();
-        let parks = parks.map(|(biome, file)| (biome.id().into(), file.into()));
-        save.data
-            .set("parks", Variant::Dictionary(Dictionary(parks.collect())));
     }
     let world = GameWorld::open(save, player).map_err(refusal)?;
     let letters = world.title.chars();

@@ -371,7 +371,9 @@ impl Phantom {
         if self.stun <= 0.0 {
             self.breathe(world, others);
         }
-        self.choose(world, gap, light);
+        // Кто в гостях, того на улице нет: тень его не видит, не слышит и не бьёт.
+        let hidden = world.hero.indoors;
+        self.choose(world, if hidden { f64::INFINITY } else { gap }, light);
         let travels = self.aim(world);
         if self.kind == Shadow::Doppel {
             let frozen = self.stun <= 0.0 && !self.fear.wave && self.is_watched(world, gap);
@@ -399,7 +401,7 @@ impl Phantom {
             return;
         }
         self.toil(world);
-        if self.hunts() && !self.frozen && gap < BITE {
+        if self.hunts() && !self.frozen && !hidden && gap < BITE {
             let knock = (world.hero.position - self.position).normalized() * 190.0;
             let damage = self.kind.spec().dmg;
             // Слышно и пока котик ещё неуязвим после прошлого удара: так в игре.
