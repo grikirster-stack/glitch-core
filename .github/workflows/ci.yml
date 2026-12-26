@@ -177,7 +177,7 @@ jobs:
 
       - name: Автотесты (сид 31337)
         timeout-minutes: 5
-        run: godot --headless --path . -- --test --seed=777
+        run: godot --headless --path . -- --test --seed=7
 
       - name: Автотесты (сид 4242)
         timeout-minutes: 5
@@ -299,7 +299,7 @@ jobs:
 
       - name: Сетевые сценарии (часть ${{ matrix.shard }}/7)
         timeout-minutes: 9
-        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7 --seed=777
+        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7 --seed=2026
 
   # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
   # --fixed-fps 60: кадр — ровно 1/60 с игрового времени, часы стены не ждём. Весь реестр
@@ -321,7 +321,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [777, 2026, 90210]
+        seed: [2026, 90210, 7]
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
