@@ -187,3 +187,54 @@ impl Scene {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        scene::tests::terrace,
+        screen::{Device, Screen},
+    };
+    use mur_glitch_core::{body::cell_of, catalog::Machine, worldgen::Cell};
+
+    #[test]
+    fn the_frame_reaches_every_place_of_every_window() {
+        let phone = Screen {
+            size: (2400, 1080),
+            dpi: 420,
+            ..Screen::default()
+        };
+        for (screen, device) in [(Screen::default(), Device::Keys), (phone, Device::Touch)] {
+            for kind in [None, Some(Machine::Chest), Some(Machine::OrderBox)] {
+                let mut scene = terrace();
+                scene.fit(screen.frame(), device);
+                let (x, y) = cell_of(scene.world.hero.position);
+                let cell = Cell { x: x + 1, y };
+                let chest = kind.map(|kind| {
+                    scene.world.build(kind, cell).unwrap();
+                    cell
+                });
+                scene.open_window(chest);
+                scene.steer((0, 1));
+                let places = scene.spots();
+                let mut seen = vec![scene.spot().unwrap()];
+                let mut i = 0;
+                while i < seen.len() {
+                    let from = places.iter().find(|(spot, _)| *spot == seen[i]);
+                    let from = from.unwrap().1;
+                    for way in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+                        scene.point_to(from);
+                        scene.steer(way);
+                        let to = scene.spot().unwrap();
+                        if !seen.contains(&to) {
+                            seen.push(to);
+                        }
+                    }
+                    i += 1;
+                }
+                let lost = places.iter().filter(|(spot, _)| !seen.contains(spot));
+                let lost: Vec<_> = lost.collect();
+                assert!(lost.is_empty(), "{kind:?} {device:?}: {lost:?}");
+            }
+        }
+    }
+}

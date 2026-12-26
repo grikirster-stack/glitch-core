@@ -68,6 +68,7 @@ enum Button {
     Quit,
     Sound,
     Fatigue,
+    Marks,
     Steps,
     /// Клавиша действия из [`ACTIONS`].
     Key(usize),
@@ -164,10 +165,9 @@ impl Scene {
         }
     }
 
-    /// «Назад»: со страницы — в меню, из меню — играть дальше, а другое окно просто закрыть.
-    pub fn step_back(&mut self) {
+    /// «Назад»: со страницы — в меню, из меню — играть дальше.
+    pub(super) fn turn_back(&mut self) {
         let Some(pause) = &mut self.pause else {
-            self.close_window();
             return;
         };
         if pause.waits.take().is_some() {
@@ -256,6 +256,10 @@ impl Scene {
             Button::Fatigue => {
                 let tires = !self.world.tires;
                 return Some(Wish::Set("fatigue", Variant::Bool(tires)));
+            }
+            Button::Marks => {
+                let marks = !self.color_marks;
+                return Some(Wish::Set("color_marks", Variant::Bool(marks)));
             }
             Button::Steps => {
                 let steps = !self.world.traits.auto_step;
@@ -394,6 +398,10 @@ impl Scene {
             (
                 Button::Fatigue,
                 format!("Усталость и сон: {}", yes(self.world.tires)),
+            ),
+            (
+                Button::Marks,
+                format!("Знаки цвета на лучах: {}", yes(self.color_marks)),
             ),
         ];
         if self.phone {

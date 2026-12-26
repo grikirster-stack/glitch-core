@@ -152,6 +152,8 @@ fn settings_are_obeyed_at_once_and_remembered() {
     }
     assert!(player.scene().world.tires && player.scene().world.traits.auto_step);
     player.click("Усталость и сон: да");
+    player.click("Знаки цвета на лучах: нет");
+    assert!(player.scene().color_marks);
     player.click("Ступеньки: сам");
     assert!(!player.scene().world.tires && !player.scene().world.traits.auto_step);
     assert!(player.app.back());

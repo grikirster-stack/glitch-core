@@ -482,7 +482,8 @@ impl GameWorld {
                 }
                 Work::Sensor(wait) => {
                     if tick(wait, SENSOR_PERIOD) {
-                        self.open_gate(i, self.is_triggered(i));
+                        let is_on = self.is_triggered(i);
+                        self.open_gate(i, is_on);
                     }
                 }
                 Work::Pharos(pharos) => self.run_pharos(i, pharos),
@@ -804,11 +805,11 @@ impl GameWorld {
     }
 
     /// Условие датчика. Чужака и гонку ярмарки увидит, когда они появятся в ядре.
-    fn is_triggered(&self, i: usize) -> bool {
+    fn is_triggered(&mut self, i: usize) -> bool {
         let Cell { x, y } = self.buildings[i].cell;
-        let beside =
-            |building: &&Building| (building.cell.x - x).abs() + (building.cell.y - y).abs() == 1;
-        let mut neighbours = self.buildings.iter().enumerate().filter(|(_, b)| beside(b));
+        let beside = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)];
+        let beside = beside.map(|(x, y)| self.building_at(Cell { x, y }));
+        let mut beside = beside.into_iter().flatten();
         match self.beams.placed()[i].dir {
             0 => !self.clock.is_night(),
             1 => self.clock.is_night(),
@@ -818,8 +819,8 @@ impl GameWorld {
                 self.phantoms.iter().any(|shade| near(shade.position))
                     || spelled.any(|ninja| near(ninja.position))
             }
-            3 => neighbours.any(|(n, _)| self.is_full(n)),
-            5 => neighbours.any(|(n, _)| self.is_low(n)),
+            3 => beside.any(|n| self.is_full(n)),
+            5 => beside.any(|n| self.is_low(n)),
             _ => false,
         }
     }
@@ -831,6 +832,7 @@ impl GameWorld {
             (Work::Ember(ember), _) => ember.coal >= EMBER_FUEL_MAX,
             (Work::Barrel(barrel), _) => barrel.buckets() >= BARREL_CAP,
             (Work::Pail(pail), _) => pail.room() == 0,
+            (Work::Place(_), _) => self.buildings[i].is_filled(),
             (_, Device::Accumulator(store)) => store.stored >= ACCUMULATOR_CAP * 0.98,
             _ => {
                 let chest = self.plain_chest(i);
@@ -840,12 +842,16 @@ impl GameWorld {
     }
 
     /// Почти кончилось (`sense_low`).
-    fn is_low(&self, i: usize) -> bool {
+    fn is_low(&mut self, i: usize) -> bool {
+        if self.bench(i).is_some_and(|bench| !bench.queue.is_empty()) {
+            return self.is_bench_idle(i);
+        }
         match (&self.buildings[i].work, &self.beams.placed()[i].device) {
             (Work::Burner(burner), _) => burner.fuel.is_empty(),
             (Work::Ember(ember), _) => ember.coal == 0,
             (Work::Barrel(barrel), _) => barrel.buckets() <= 0,
             (Work::Pail(_), _) => self.is_pail_low(i),
+            (Work::Place(_), _) => self.buildings[i].is_short(),
             (_, Device::Accumulator(store)) => store.stored <= ACCUMULATOR_CAP * 0.1,
             _ => {
                 let chest = self.plain_chest(i);
@@ -854,7 +860,7 @@ impl GameWorld {
         }
     }
 
-    /// Ящик заказа и ящик червя считают по-своему, им нужна их система.
+    /// Ящик червя считает по-своему, ему нужна его система.
     fn plain_chest(&self, i: usize) -> Option<&[Stack]> {
         let building = &self.buildings[i];
         let chest = building.chest.as_ref();

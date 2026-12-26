@@ -8,11 +8,11 @@ use mur_glitch_core::{
     body::{cell_of, center},
     canvas::{Canvas, Rect},
     catalog::{balance::PAIL_REACH, Item, Rgba},
-    machines::{self, SAMPLE},
+    machines::{self, Ladder},
     math::Vec2,
     paws,
     world::{
-        work::{words, Duty, Job},
+        work::{words, Duty},
         Work, STEP,
     },
     worldgen::Cell,
@@ -100,7 +100,7 @@ fn label(sketch: &mut Canvas, low: i32, words: &str, color: Rgba) {
 }
 
 /// На сколько точек поднять табличку, чтобы она не легла на чужие.
-fn lift(tag: Rect, placed: &[Rect]) -> f32 {
+pub(super) fn lift(tag: Rect, placed: &[Rect]) -> f32 {
     let mut up = 0.;
     for _ in 0..TRIES {
         let now = tag.moved(Vec2::new(0., f64::from(-up)));
@@ -246,11 +246,12 @@ impl Scene {
         }
     }
 
-    /// Имена работников, приказы света и образцы груза. Они выше котиков: сосед, который идёт
-    /// мимо, чужую табличку не закроет.
-    pub(super) fn draw_tags(&self, sketch: &mut Canvas, frame: Rect) {
+    /// Имена работников, приказы света и таблички мест: образцы и заказы. Они выше котиков: сосед,
+    /// который идёт мимо, чужую табличку не закроет. Возвращает, где они в мире.
+    pub(super) fn draw_tags(&self, sketch: &mut Canvas, frame: Rect) -> Vec<Rect> {
         let world = &self.world;
         let near = frame.grow(REACH);
+        let mut ladder = Ladder::new(world);
         let mut placed = Vec::new();
         let mut tags = Vec::new();
         for (i, building) in world.buildings.iter().enumerate() {
@@ -262,12 +263,10 @@ impl Scene {
                 continue;
             }
             sketch.move_to(middle);
-            machines::order(sketch, world.order(i));
-            if let Job::Cart(cart) = &place.job {
-                if cart.only != Item::NONE {
-                    machines::sample(sketch, self.gallery.album.icon(cart.only));
-                    placed.push(SAMPLE.moved(middle));
-                }
+            machines::order(sketch, building.kind, world.order(i));
+            if let Some((plate, lift)) = ladder.plate(i) {
+                plate.draw(sketch, self.gallery.album.icon(plate.item), lift);
+                placed.push(plate.area().moved(middle.offset(0., f64::from(-lift))));
             }
             let Some(cat) = place.worker.filter(|_| !world.is_worker_inside(i)) else {
                 continue;
@@ -275,7 +274,7 @@ impl Scene {
             let asleep = place.duty == Duty::Sleeps;
             let up = if asleep { ASLEEP } else { NAME };
             let tag = Tag {
-                base: (middle + place.stand.at).offset(0., f64::from(-up)),
+                base: (middle + place.feet()).offset(0., f64::from(-up)),
                 name: cat.tag(),
                 note: world.note_over(i).filter(|_| !asleep),
             };
@@ -291,6 +290,7 @@ impl Scene {
             tag.draw(sketch);
         }
         sketch.move_to(Vec2::default());
+        placed
     }
 }
 
@@ -303,8 +303,14 @@ mod tests {
         worlds, Action, App,
     };
     use mur_glitch_core::{
-        canvas::Draw, cat::Look, catalog::Machine, godot::ConfigFile, inventory::Stack,
-        profile::Profile, terrain::Biome, world::GameWorld,
+        canvas::Draw,
+        cat::Look,
+        catalog::Machine,
+        godot::ConfigFile,
+        inventory::Stack,
+        profile::Profile,
+        terrain::Biome,
+        world::{work::Job, GameWorld},
     };
     use std::rc::Rc;
 
@@ -434,6 +440,96 @@ mod tests {
         scene.world.hero.position = center((YARD.x - 9, YARD.y)).offset(0., -3.);
         look(&mut scene, 2, 0.05, &[]);
         assert!(!scene.has_window());
+    }
+
+    /// Клетка списка под мышью: столбец и ряд.
+    fn choice(column: i32, row: i32) -> (i32, i32) {
+        (150 + column * 122, 115 + row * 23)
+    }
+
+    #[test]
+    fn a_bench_keeps_a_queue_of_samples() {
+        let mut scene = yard(&[(Machine::Bench, 2)]);
+        let bench = scene.world.building_at(at(2)).unwrap();
+        for item in [Item::SAND, Item::COAL, Item::COPPER_ORE] {
+            scene.world.bag.seen.insert(item); // по находкам открываются рецепты
+        }
+        look(&mut scene, 2, 0.05, &[Action::Use]);
+        assert!(scene.has_window());
+        let choices = scene.world.sample_choices(bench);
+        assert_eq!(choices[0], Item::NONE);
+        let queue = |scene: &Scene| scene.world.bench(bench).unwrap().queue.clone();
+        scene.press_window(choice(1, 0), false, false);
+        scene.press_window(choice(2, 0), false, false);
+        assert_eq!(
+            queue(&scene),
+            choices[1..3],
+            "окно не закрылось, и образцы встали в очередь"
+        );
+        scene.press_window(choice(1, 0), false, false);
+        assert_eq!(
+            queue(&scene),
+            [choices[2]],
+            "ещё раз — и образец ушёл из очереди"
+        );
+        scene.press_window(choice(0, 0), false, false);
+        assert_eq!(queue(&scene), []);
+    }
+
+    #[test]
+    fn an_order_box_asks_what_to_keep() {
+        let mut scene = yard(&[(Machine::OrderBox, 2)]);
+        let i = scene.world.building_at(at(2)).unwrap();
+        scene.world.bag.seen.insert(Item::COAL);
+        look(&mut scene, 2, 0.05, &[Action::Use]);
+        assert!(scene.has_window());
+        look(&mut scene, 2, 0.05, &[]);
+        let order = |scene: &Scene, row: usize| {
+            let order = scene.world.buildings[i].orders().unwrap().rows[row];
+            order.map(|order| (order.item, order.count))
+        };
+        let press = |scene: &mut Scene, at| scene.press_window(at, false, false);
+        let (first, second) = ((70, 143), (93, 143));
+
+        // Пустая строка открывает список. Его закрывает клавиша, а окно ящика остаётся.
+        press(&mut scene, first);
+        assert!(scene.sample.is_some());
+        scene.choose(Action::Use);
+        assert!(scene.sample.is_none() && scene.has_window());
+        press(&mut scene, first);
+        press(&mut scene, choice(0, 0));
+        assert_eq!(order(&scene, 0), Some((Item::COAL, 10)));
+        assert!(scene.sample.is_none(), "выбрали — список закрылся");
+
+        // Число выбранной строки меняют «+» и «−», а вещь из лапы — образец соседней.
+        press(&mut scene, (272, 143));
+        assert_eq!(order(&scene, 0), Some((Item::COAL, 12)));
+        press(&mut scene, (256, 143));
+        press(&mut scene, (256, 143));
+        assert_eq!(order(&scene, 0), Some((Item::COAL, 8)));
+        scene.world.hand = Stack::new(Item::STONE, 3);
+        press(&mut scene, second);
+        assert_eq!(order(&scene, 1), Some((Item::STONE, 10)));
+        assert_eq!(scene.world.hand.count, 3, "вещь осталась в лапе");
+
+        // Без мыши: рамка спускается по ячейкам ящика, мимо кнопок, к первой строке.
+        scene.world.hand = Stack::EMPTY;
+        scene.steer((-1, 0));
+        for _ in 0..4 {
+            scene.steer((0, 1));
+        }
+        scene.press_steered(false, false);
+        scene.press_steered(false, false);
+        assert!(scene.sample.is_some());
+        scene.step_back();
+        assert!(scene.sample.is_none() && scene.has_window());
+
+        // Ящик сломали, и окну больше не о чем спрашивать.
+        press(&mut scene, second);
+        assert!(scene.sample.is_some());
+        scene.world.damage(i, 1e6, 1.);
+        look(&mut scene, 2, 0.05, &[]);
+        assert!(scene.sample.is_none());
     }
 
     #[test]

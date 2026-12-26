@@ -266,9 +266,15 @@ impl GameWorld {
         }
         let deed = match (building.kind, &building.work) {
             (Kind::CatBed, _) if away >= BED_REACH => return None,
-            (Kind::CatBed | Kind::Chest | Kind::Neuron | Kind::Screen | Kind::Storage, _) => {
-                Deed::Open
-            }
+            (
+                Kind::CatBed
+                | Kind::Chest
+                | Kind::Neuron
+                | Kind::OrderBox
+                | Kind::Screen
+                | Kind::Storage,
+                _,
+            ) => Deed::Open,
             (kind, _) if is_waiting(kind) => Deed::Open,
             (_, Work::Place(_) | Work::Pail(_)) => Deed::Visit,
             (Kind::RainbowCore, _) => return (away < rainbow::REACH).then_some(Deed::Launch),

@@ -27,6 +27,32 @@ const PETALS: Array[int] = [IDs.I.PETAL_R, IDs.I.PETAL_G, IDs.I.PETAL_Y, IDs.I.P
 const GROVE: Array[String] = ["sakura", "apple", "bush", "rubber", "wheat", "palm", "spruce", "mushroom", "nest", "cow", "boletus"]
 ## Порядок видов — `Shadow::ALL` ядра.
 const SHADES: Array[String] = ["echo", "swarm", "shade", "burrower", "doppel"]
+## Начало того, что игра говорит о канатке, и номер `Lift` ядра.
+const LIFT_WORDS: Dictionary[String, int] = {
+	"Ты в гондоле": 1,
+	"Гондола едет — ": 2,
+	"Гондола едет к этой опоре": 3,
+	"К опоре не идёт канат": 4,
+	"Гондолу вешают у опоры с канатом: две опоры и трос": 4,
+	"На этом канате нет гондолы": 5,
+	"Канат натянут": 6,
+	"Рядом нет второй опоры": 7,
+	"Опора стоит. Поставь вторую": 7,
+	"Эти опоры уже связаны": 8,
+	"К опоре уже идут два каната": 9,
+	"Опоры уже на одном канате": 10,
+	"Далеко: канат": 11,
+	"Гондоле не пройти": 12,
+	"Опора рядом есть": 13,
+	"Гондола на канате! E": 14,
+	"Гондола на канате! Она возит": 18,
+	"Ящик заказа у опоры": 19,
+	"Гондолу вешают у опоры с канатом: наведи": 15,
+	"Далеко": 16,
+	"На этом канате уже есть гондола": 17,
+}
+const LIFT := 100
+const ROPED := 6
 
 var _held := {}
 var _buttons := {}
@@ -303,6 +329,18 @@ func _play() -> Array:
 			"graves": _all_graves(),
 		}.merged(_noted()))
 	return out
+
+
+## Игра сказала о канатке: какой это `Lift` ядра.
+func _hear_lift(text: String) -> void:
+	for start: String in LIFT_WORDS:
+		if not text.begins_with(start):
+			continue
+		# «Далеко» говорят и лапы, когда до клетки не достать, и постройка, которую крутят.
+		var hangs: bool = _hero.inv.selected_stack().id == IDs.I.GONDOLA and _aim.distance_to(_hero.global_position) <= _hero.REACH
+		if text != "Далеко" or hangs:
+			_told = LIFT + LIFT_WORDS[start] + (LIFT * text.to_int() if LIFT_WORDS[start] == ROPED else 0)
+		return
 
 
 ## Канатка в числах: в какой гондоле котик, сколько их едет и где они все.

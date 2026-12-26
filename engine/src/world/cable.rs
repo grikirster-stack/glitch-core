@@ -1,8 +1,7 @@
 //! Канатка (scripts/world/cableway.gd): опоры, связанные канатами, и гондолы на них.
 //!
 //! К опоре идут не больше двух канатов, поэтому линия — цепочка без колец, и гондола на ней одна.
-//! Заказанное с других станций гондола пока не возит: ящики заказа и работники в ядро ещё не
-//! перенесены. Груз, который уже лежит в ней, едет дальше.
+//! Что она берёт и отдаёт у опор, решает `work/freight.rs`.
 
 use super::{item, STEP};
 use crate::{
@@ -73,7 +72,17 @@ pub struct Cabin {
     /// Встала по пути. Постоит и поедет дальше, к той же цели. В файл это не попадает.
     halts: bool,
     /// Что везёт и чей это заказ.
-    cargo: Vec<(Stack, i64)>,
+    pub(super) cargo: Vec<(Stack, i64)>,
+}
+
+/// Гондола встала у опоры или тронулась.
+pub(super) struct Halt {
+    pub cabin: i64,
+    pub cue: Cue,
+    /// Опора, у которой она берёт и оставляет груз. `None` — она между опорами.
+    pub pylon: Option<Cell>,
+    /// Трогается: сперва погрузка, потом звук.
+    pub leaves: bool,
 }
 
 impl Cabin {
@@ -101,12 +110,18 @@ impl Cabin {
         self.cargo.iter().map(|(stack, _)| stack.count).sum()
     }
 
-    pub(super) fn cargo(&self) -> impl Iterator<Item = Stack> + '_ {
+    /// Груз по порядку: вещи и сколько их.
+    pub fn cargo(&self) -> impl Iterator<Item = Stack> + '_ {
         self.cargo.iter().map(|&(stack, _)| stack)
     }
 
+    /// Висит ли она на линии с такими опорами.
+    pub(super) fn hangs_on(&self, line: &[Cell]) -> bool {
+        line.contains(&self.span.0)
+    }
+
     /// Опора, у которой она висит. `None` — между опорами.
-    fn stop(&self) -> Option<Cell> {
+    pub(super) fn stop(&self) -> Option<Cell> {
         match self.share {
             ..=0.001 => Some(self.span.0),
             0.999.. => Some(self.span.1),
@@ -223,7 +238,7 @@ impl Line {
     }
 
     /// Ближайшая остановка по пути: опора, у которой есть куда выйти.
-    fn halt(&self, here: f64, goal: f64, space: &Space) -> Option<f64> {
+    fn halt(&self, here: f64, goal: f64, space: &Space) -> Option<usize> {
         let has_floor = |Cell { x, y }: Cell| (-1..=1).any(|dx| space.def(x + dx, y + 1).solid);
         let between = 1..self.pylons.len() - 1;
         let stops = between.filter(|&i| {
@@ -232,12 +247,12 @@ impl Line {
             let is_apart = gap.abs() >= 0.5 && (self.way[i] - goal).abs() >= 0.5;
             passes && is_apart && has_floor(self.pylons[i])
         });
-        let stops = stops.map(|i| self.way[i]);
-        stops.min_by(|a, b| (a - here).abs().total_cmp(&(b - here).abs()))
+        let away = |i: &usize| (self.way[*i] - here).abs();
+        stops.min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 
     /// Шаг гондолы, которая едет. На остановке звенит колокольчик.
-    fn drive(&self, cabin: &mut Cabin, space: &Space) -> Option<Cue> {
+    fn drive(&self, cabin: &mut Cabin, space: &Space) -> Option<Halt> {
         let goal = self.find(cabin.goal).filter(|_| self.pylons.len() > 1);
         let Some(goal) = goal else {
             // Опору, к которой она ехала, сняли.
@@ -246,7 +261,8 @@ impl Line {
         };
         let (here, end) = (self.place(cabin), self.way[goal]);
         let halt = self.halt(here, end, space);
-        let to = halt.unwrap_or(end);
+        let stop = halt.unwrap_or(goal);
+        let to = self.way[stop];
         let now = move_toward(here, to, CABIN_SPEED * STEP);
         self.put(cabin, now);
         if (now - to).abs() >= 0.01 {
@@ -254,9 +270,17 @@ impl Line {
         }
         cabin.is_moving = false;
         cabin.halts = halt.is_some();
+        let rings = |cabin: &Cabin, cue| {
+            Some(Halt {
+                cabin: cabin.id,
+                cue,
+                pylon: Some(self.pylons[stop]),
+                leaves: false,
+            })
+        };
         if cabin.halts {
             cabin.wait = 0.;
-            return Some(cabin.cue(Sound::GondolaBell, -9., 1.15));
+            return rings(cabin, cabin.cue(Sound::GondolaBell, -9., 1.15));
         }
         if goal == 0 {
             // Последний шаг мог не дойти на волосок. На другом конце игра его так и оставляет.
@@ -264,7 +288,7 @@ impl Line {
         }
         // На конце стоянка дольше: седок успевает выйти.
         cabin.wait = CABIN_RIDE_WAIT - CABIN_ARRIVE_WAIT;
-        Some(cabin.cue(Sound::GondolaBell, -6., 1.))
+        rings(cabin, cabin.cue(Sound::GondolaBell, -6., 1.))
     }
 }
 
@@ -346,6 +370,16 @@ impl Cableway {
     pub fn tied(&self, pylon: Cell) -> &[Cell] {
         let link = self.links.iter().find(|(cell, _)| *cell == pylon);
         link.map_or(&[], |(_, ends)| ends)
+    }
+
+    /// Опоры, к которым идёт хоть один канат.
+    pub(super) fn stations(&self) -> impl Iterator<Item = Cell> + '_ {
+        self.links.iter().map(|&(pylon, _)| pylon)
+    }
+
+    /// Опоры линии от конца до конца.
+    pub(super) fn pylons(&self, pylon: Cell) -> Vec<Cell> {
+        self.line(pylon).pylons
     }
 
     fn line(&self, pylon: Cell) -> Line {
@@ -496,14 +530,14 @@ impl Cableway {
         Some(cabin.go(pylon))
     }
 
-    /// Шаг всех гондол и то, что слышно. `lit` — опоры, в которые светит луч.
-    pub(super) fn step(&mut self, space: &Space, lit: &[Cell], rider: Option<i64>) -> Vec<Cue> {
+    /// Шаг всех гондол: какие встали и какие тронулись. `lit` — опоры, в которые светит луч.
+    pub(super) fn step(&mut self, space: &Space, lit: &[Cell], rider: Option<i64>) -> Vec<Halt> {
         let mut cabins = core::mem::take(&mut self.cabins);
-        let heard = cabins.iter_mut();
-        let heard = heard.filter_map(|cabin| self.run(cabin, space, lit, rider));
-        let heard = heard.collect();
+        let halts = cabins.iter_mut();
+        let halts = halts.filter_map(|cabin| self.run(cabin, space, lit, rider));
+        let halts = halts.collect();
         self.cabins = cabins;
-        heard
+        halts
     }
 
     /// Гондола под лучом ходит сама, без него — только с седоком.
@@ -513,14 +547,22 @@ impl Cableway {
         space: &Space,
         lit: &[Cell],
         rider: Option<i64>,
-    ) -> Option<Cue> {
+    ) -> Option<Halt> {
         let line = self.line(cabin.span.0);
         if cabin.is_moving {
             return line.drive(cabin, space);
         }
         cabin.wait += STEP;
+        let leave = |cabin: &mut Cabin, goal, pylon| Halt {
+            cabin: cabin.id,
+            cue: cabin.go(goal),
+            pylon,
+            leaves: true,
+        };
         if cabin.halts {
-            return (cabin.wait >= CABIN_HALT_WAIT).then(|| cabin.go(cabin.goal));
+            // У остановки по пути она уже взяла всё, что взяла.
+            let goal = cabin.goal;
+            return (cabin.wait >= CABIN_HALT_WAIT).then(|| leave(cabin, goal, None));
         }
         let is_auto = line.pylons.iter().any(|pylon| lit.contains(pylon));
         if !is_auto && rider != Some(cabin.id) {
@@ -538,7 +580,10 @@ impl Cableway {
         // К дальнему концу.
         let last = line.pylons.len() - 1;
         let is_far = line.place(cabin) > line.way[last] * 0.5;
-        Some(cabin.go(line.pylons[if is_far { 0 } else { last }]))
+        // Заказ могли поставить, пока она стояла: перед рейсом она ещё раз смотрит в сундуки.
+        let here = cabin.stop();
+        let goal = line.pylons[if is_far { 0 } else { last }];
+        Some(leave(cabin, goal, here))
     }
 
     /// Светит ли луч хоть в одну опору её линии.

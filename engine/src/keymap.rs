@@ -2,6 +2,7 @@
 //! Правила — scripts/core/key_map.gd: занять можно букву, пробел или Shift, у действия одна клавиша.
 
 use crate::godot::{Dictionary, Variant};
+use alloc::vec::Vec;
 
 /// Shift рядом с буквами и пробелом. Его код в Godot больше байта.
 pub const SHIFT: u8 = 0x10;
@@ -74,16 +75,19 @@ impl Keymap {
         }
     }
 
-    /// Раскладка для настроек, в том же виде: только переставленные действия.
+    /// Раскладка для настроек, в том же виде: только переставленные действия, по алфавиту, как
+    /// их пишет Godot.
     pub fn save(&self) -> Variant {
         let moved = USUAL.iter().zip(self.0);
         let moved = moved.filter(|((_, usual), key)| usual != key);
-        let fields = moved.map(|((action, _), key)| {
+        let mut moved: Vec<_> = moved.map(|((action, _), key)| (*action, key)).collect();
+        moved.sort();
+        let fields = moved.into_iter().map(|(action, key)| {
             let code = match key {
                 SHIFT => GODOT_SHIFT,
                 key => key.into(),
             };
-            (Variant::from(*action), Variant::Int(code))
+            (Variant::from(action), Variant::Int(code))
         });
         Variant::Dictionary(Dictionary(fields.collect()))
     }

@@ -114,6 +114,7 @@ pub struct App {
     world: World,
     /// Открытая страница атласа.
     page: Option<Page>,
+    marks: atlas::marks::Card,
     /// Где лежат миры этой версии и где Godot держит данные игры.
     worlds: PathBuf,
     saves: Option<PathBuf>,
@@ -185,6 +186,7 @@ impl App {
         Ok(Self {
             world,
             page: None,
+            marks: atlas::marks::Card::Hidden,
             profile: worlds::profile(&worlds, None),
             worlds,
             saves: None,
@@ -270,6 +272,10 @@ impl App {
     /// «Назад» телефона: закрыть окно, в мире — поставить паузу, из атласа — к игре. `false` —
     /// дальше некуда.
     pub fn back(&mut self) -> bool {
+        if self.marks.open() {
+            self.marks = atlas::marks::Card::Hidden;
+            return true;
+        }
         match &mut self.scene {
             Some(scene) if scene.has_window() => scene.step_back(),
             Some(scene) => scene.open_pause(),
@@ -380,6 +386,7 @@ impl App {
 
     /// Новый экран ждёт, пока отпустят всё, что держали на прежнем.
     fn change_screen(&mut self) {
+        self.marks = atlas::marks::Card::Hidden;
         self.keys.fill(false);
         self.controller.mute_all();
         for touch in self.touches.values_mut() {
@@ -574,6 +581,10 @@ impl App {
             return;
         }
         if self.page.is_some() {
+            if self.marks.open() || action == Action::Bag {
+                self.choose_marks(action);
+                return;
+            }
             if matches!(
                 action,
                 Action::Use | Action::Left | Action::Right | Action::Place
@@ -716,8 +727,13 @@ impl App {
         let leaned = self.controller.leaned();
         let menu = self.scene.as_ref().is_none_or(|scene| scene.has_window());
         let leaned = leaned.filter(|_| menu);
+        let marks = self.marks.open();
         for button in pressed.into_iter().chain(leaned) {
             self.push(button);
+            // Вместе с B могли нажать стрелку. Она ещё принадлежит карточке.
+            if self.marks.open() != marks {
+                break;
+            }
         }
     }
 
@@ -748,6 +764,7 @@ impl App {
         let Some(scene) = &mut self.scene else {
             let action = match button {
                 Button::A if self.page.is_some() => Action::Enter,
+                Button::RightStick if self.page.is_some() => Action::Bag,
                 Button::A => Action::Jump,
                 Button::X => Action::Use,
                 Button::Y => Action::Place,
@@ -879,6 +896,21 @@ impl App {
         let (left, top) = self.frame.stage();
         let (x, y) = (at.0 - left, at.1 - top);
         let in_view = STAGE.holds((x, y));
+        if self.page.is_some() {
+            if let Some(action) = self
+                .marks
+                .button(x, y)
+                .filter(|_| touch.is_none() && id != SECOND)
+            {
+                self.touches.insert(id, Touch::Blocked);
+                self.choose_marks(action);
+                return;
+            }
+            if self.marks.open() {
+                self.touches.insert(id, Touch::Blocked);
+                return;
+            }
+        }
         if touch == Some(Touch::Explore) {
             if let (Some(Page::New(map, Some(view))), Some(row)) =
                 (&mut self.page, atlas::row_at(y).filter(|_| in_view))
@@ -1021,6 +1053,7 @@ impl App {
         if let Some(page) = &self.page {
             let hands = (self.home == Device::Touch, self.hides_mouse());
             atlas::draw(&mut stage, page, self.own.len(), self.refusal, hands);
+            self.draw_marks(&mut stage);
             return;
         }
         let message = self

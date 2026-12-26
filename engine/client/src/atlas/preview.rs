@@ -7,7 +7,7 @@ use mur_glitch_core::{
 };
 
 const X: i32 = 414;
-const Y: i32 = 21;
+const Y: i32 = 36;
 const W: i32 = 84;
 const H: i32 = 46;
 

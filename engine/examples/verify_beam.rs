@@ -60,7 +60,7 @@ fn main() {
 
 fn check_glyphs(godot: &[u8]) {
     assert_eq!(godot.len(), 7 * 8 * 8);
-    for (mask, pixels) in (1..=7).zip(godot.chunks_exact(64)) {
+    for (mask, pixels) in (1..=7).zip(godot.as_chunks::<64>().0) {
         let blocks = marks::glyph(mask);
         for (i, &pixel) in pixels.iter().enumerate() {
             let (x, y) = (i % 8, i / 8);

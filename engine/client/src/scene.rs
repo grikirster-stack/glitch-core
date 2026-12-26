@@ -23,6 +23,7 @@ mod street;
 mod tests;
 mod touch;
 mod words;
+pub(crate) use words::color;
 
 use crate::{
     atlas,
@@ -145,12 +146,14 @@ pub(crate) struct Scene {
     /// Клавишей E закрыли окно. Пока её не отпустят, она больше ничего не значит.
     muted: bool,
     window: Window,
-    /// Окно «что возить» у тележки и окно доски склада.
+    /// Список вещей: образцы тележки и верстака или заказ ящика. И окно доски склада.
     sample: Option<Sample>,
     board: Option<Board>,
     pause: Option<Pause>,
     /// Какие зоны копилок сейчас видны.
     zones: Zones,
+    /// Где в мире таблички над постройками и имена работников.
+    tags: Vec<Rect>,
     /// Очередь и её строки над быстрым рядом. Переносы меняются только при смене сообщений.
     notes: Feed,
     lines: Layout,
@@ -257,6 +260,7 @@ impl Scene {
             board: None,
             pause: None,
             zones: Zones::default(),
+            tags: Vec::new(),
             notes: Feed::default(),
             discovery: Discovery::default(),
             color_marks: false,
@@ -535,7 +539,7 @@ impl Scene {
         matches!(world.plight, Some(Plight::Fell | Plight::Home))
             || matches!(
                 world.lift,
-                Some(Lift::Called | Lift::Hung | Lift::Roped(..))
+                Some(Lift::Called | Lift::Hung(_) | Lift::Roped(..))
             )
             || world.taken.is_some()
             || world.tended.is_some()
@@ -776,7 +780,7 @@ impl Scene {
             Some(Reply::Foreign(cell)) if words::chest_at(&self.world, cell) => {
                 self.open_window(Some(cell));
             }
-            Some(Reply::Foreign(cell)) if words::cart_at(&self.world, cell) => {
+            Some(Reply::Foreign(cell)) if words::takes_sample(&self.world, cell) => {
                 self.open_sample(cell);
             }
             Some(Reply::Foreign(cell)) if words::board_at(&self.world, cell) => self.open_board(),
