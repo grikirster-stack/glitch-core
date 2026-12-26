@@ -13,6 +13,11 @@ pub(crate) fn width(text: &str, size: i32) -> i32 {
     text.chars().flat_map(char::to_uppercase).count() as i32 * PITCH * size
 }
 
+/// Сколько букв влезет в столько точек.
+pub(crate) fn fit(dots: i32) -> usize {
+    (dots.max(0) / PITCH) as usize
+}
+
 /// Надпись в мире: она темнеет ночью вместе с тем, кто под ней. `(left, y)` — угол первой буквы.
 pub(crate) fn write(sketch: &mut canvas::Canvas, (left, y): (i32, i32), text: &str, color: Rgba) {
     for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
@@ -67,13 +72,13 @@ impl Canvas<'_> {
             self.label(x, y, 1, text, color);
             return;
         }
+        let (wide, tall) = self.size;
         for (i, ch) in text.chars().flat_map(char::to_uppercase).enumerate() {
             for (j, bits) in glyph(ch).into_iter().enumerate() {
                 for column in (0..5).filter(|column| bits >> (4 - column) & 1 == 1) {
-                    let u = (x + i as i32 * PITCH + column) as usize;
-                    let v = (y + j as i32) as usize;
-                    if u < crate::WIDTH && v < crate::HEIGHT {
-                        let dot = &mut self.0[v * crate::WIDTH + u];
+                    let (u, v) = (x + i as i32 * PITCH + column, y + j as i32);
+                    if (0..wide).contains(&u) && (0..tall).contains(&v) {
+                        let dot = &mut self.row(v)[u as usize];
                         *dot = 0xff000000 | crate::render::blend(*dot, color, i32::from(alpha));
                     }
                 }

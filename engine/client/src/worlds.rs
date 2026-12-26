@@ -1,7 +1,7 @@
 //! Миры игрока на диске и его профиль. Файлы версии на Godot только читаем, играют в них
 //! уже в копии: она лежит рядом с остальными мирами этой версии.
 
-use crate::PHONE;
+use crate::screen::Device;
 use mur_glitch_core::{
     dna,
     godot::{ConfigFile, Dictionary, Variant},
@@ -101,16 +101,17 @@ pub(crate) fn write_purse(own: &Path, profile: &Profile, purse: &Purse) -> io::R
 }
 
 /// Что мир узнаёт из профиля. На телефоне шесть ячеек в быстром ряду, на ПК десять.
-pub(crate) fn player(profile: &Profile) -> Player {
+pub(crate) fn player(profile: &Profile, device: Device) -> Player {
     let [phone, desktop] = Inventory::HOTBARS;
+    let touch = device == Device::Touch;
     Player {
         hotbar: match profile.hotbar {
-            0 if PHONE => phone,
+            0 if touch => phone,
             0 => desktop,
             chosen => chosen.into(),
         },
         skills: Skills(profile.skills),
-        auto_step: PHONE && profile.auto_step,
+        auto_step: touch && profile.auto_step,
     }
 }
 

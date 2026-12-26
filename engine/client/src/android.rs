@@ -2,7 +2,7 @@
 //! из потока звука.
 use super::{
     audio::{Speaker, BLOCK},
-    App, HEIGHT, WIDTH,
+    App, Screen, HEIGHT, WIDTH,
 };
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -54,7 +54,7 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
     let Ok(dir) = std::str::from_utf8(&buf[..len as usize]) else {
         return text(env, "Некорректная кодировка пути");
     };
-    match App::open(Path::new(dir)) {
+    match App::open(Path::new(dir)).map(App::at_last_world) {
         Ok(mut app) => {
             // Паника в потоке звука не должна запирать игру.
             *SPEAKER.lock().unwrap_or_else(|lost| lost.into_inner()) = Some(app.speaker());
@@ -66,6 +66,50 @@ extern "system" fn Java_com_glitchcore_episode_Episode_open(
         }
         Err(e) => text(env, &format!("Не удалось открыть эпизод. {e}")),
     }
+}
+
+/// Экран стал другим: повернули телефон или нашёлся вырез. Ответ — кадр под него: ширина
+/// в старших битах, высота в младших.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_resize(
+    _: Java,
+    _: Java,
+    wide: i32,
+    tall: i32,
+    dpi: i32,
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+) -> i32 {
+    SESSION.with_borrow_mut(|current| {
+        let Some(session) = current else { return 0 };
+        let (wide, tall) = session.app.fit(Screen {
+            size: (wide, tall),
+            dpi,
+            insets: [left, top, right, bottom],
+        });
+        session.pixels.resize(wide * tall, 0);
+        (wide << 16 | tall) as i32
+    })
+}
+
+/// Где на экране кнопки пульта, для проверки на эмуляторе.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_pad(env: Java, _: Java) -> Java {
+    SESSION.with_borrow(|current| match current {
+        Some(session) => text(env, &session.app.pad()),
+        None => null_mut(),
+    })
+}
+
+/// Кнопка «Назад». Ноль — дальше некуда, игру пора свернуть.
+#[no_mangle]
+extern "system" fn Java_com_glitchcore_episode_Episode_back(_: Java, _: Java) -> u8 {
+    SESSION.with_borrow_mut(|current| {
+        let went = current.as_mut().is_some_and(|session| session.app.back());
+        went.into()
+    })
 }
 
 #[no_mangle]

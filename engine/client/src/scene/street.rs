@@ -1,6 +1,6 @@
 //! Улица, двор и дикие места в кадре: каждая вещь в своём слое, как в сцене игры. Рядом с
 //! табличкой видно её название, а новая ещё и подсказывает, что здесь.
-use super::{paint::Gallery, Scene, FRAME};
+use super::{paint::Gallery, Scene};
 use crate::{render::Canvas, text};
 use mur_glitch_core::{
     canvas::{self, Rect},
@@ -115,9 +115,10 @@ impl Scene {
     pub(super) fn draw_titles(&self, canvas: &mut Canvas) {
         let hero = self.world.hero.position;
         let (left, top) = self.corner();
+        let wide = canvas.size.0;
         let mut title = |at: Vec2, up: i32, words: &str| {
             let x = at.x as i32 - left - text::width(words, 1) / 2;
-            let x = x.clamp(2, FRAME.0 - text::width(words, 1) - 2);
+            let x = x.clamp(2, wide - text::width(words, 1) - 2);
             canvas.outlined(x, at.y as i32 - top - up, words, WORDS);
         };
         let Sights { street, wreck, .. } = &self.sights;

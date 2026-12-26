@@ -279,7 +279,7 @@ impl Building {
     }
 
     /// Сколько положений у постройки: сторон, наклонов или настроек. Одно — её не крутят.
-    pub(super) fn positions(&self) -> u8 {
+    pub fn positions(&self) -> u8 {
         match self.kind {
             Kind::Burner | Kind::Mirror | Kind::Piano | Kind::RequestBox => 8,
             Kind::Sensor => 7,

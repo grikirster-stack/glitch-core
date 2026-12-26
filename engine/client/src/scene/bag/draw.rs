@@ -1,13 +1,11 @@
 //! Как выглядит окно рюкзака. Цвета и слова — scripts/ui/inventory_panel.gd.
-use super::{Area, Finger, Scene, Spot, FLASH, FRAME, PLAN};
+use super::{Area, Finger, Scene, Spot, FLASH};
 use crate::{
     render::{blend, Canvas},
+    screen::{Device, STAGE},
     text::{self, wrap},
-    PHONE,
 };
 use mur_glitch_core::{
-    art::SIZE,
-    canvas::Rect,
     catalog::{balance::BLUEPRINT_ORDER, Item, Machine, Section},
     craft::Line,
     inventory::Moved,
@@ -31,27 +29,39 @@ pub(super) const EDGE: u32 = 0x5a86b5;
 /// Мир за окном гаснет.
 const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 
-/// Под палец буквы и значки вдвое крупнее.
-pub(super) const BIG: i32 = if PHONE { 2 } else { 1 };
-pub(super) const ICON: i32 = SIZE * BIG;
-/// Высота букв.
-pub(super) const TALL: i32 = 7 * BIG;
-
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas) {
-        let whole = Rect::new(0., 0., FRAME.0 as f32, FRAME.1 as f32);
-        canvas.fill(whole, DUSK, (0, 0));
+        if self.device == Device::Touch {
+            let (wide, tall) = canvas.size;
+            canvas.rect(0, 0, wide, tall, PAPER);
+        } else {
+            canvas.veil(DUSK);
+        }
+        let mut stage = canvas.part(self.shape.stage(), STAGE.size);
         if let Some(sample) = &self.sample {
-            self.draw_sample(canvas, sample);
+            self.draw_sample(&mut stage, sample);
             return;
         }
-        let Area(x, y, wide, tall) = PLAN.frame;
+        self.draw_panel(&mut stage);
+        self.draw_hand(canvas);
+        if self.world.hand.is_empty() {
+            let hovered = || self.spot().filter(|_| self.device == Device::Keys);
+            if let Some(spot) = self.window.shown.or_else(hovered) {
+                self.draw_tip(canvas, &self.tip(spot));
+            }
+        }
+    }
+
+    fn draw_panel(&self, canvas: &mut Canvas) {
+        let plan = self.plan();
+        let Area(x, y, wide, tall) = plan.frame;
         canvas.rect(x, y, wide, tall, PAPER);
         canvas.border(x, y, wide, tall, EDGE);
-        canvas.label(x + 8, y + 10, BIG, "Рюкзак и крафт", TITLE);
+        canvas.label(x + 8, y + 10, plan.big, "Рюкзак и крафт", TITLE);
         self.draw_captions(canvas);
+        let mouse = self.cursor();
         for (spot, area) in self.spots() {
-            let hot = !PHONE && area.holds(self.pointer);
+            let hot = self.device == Device::Keys && area.holds(mouse);
             match spot {
                 Spot::Cell(slot) => self.draw_cell(canvas, slot, area, hot),
                 Spot::Line(row) => {
@@ -64,28 +74,21 @@ impl Scene {
             }
         }
         self.draw_foot(canvas);
-        self.draw_hand(canvas);
-        if self.world.hand.is_empty() {
-            let spot = self.window.shown;
-            let spot = spot.or_else(|| self.spot(self.pointer).filter(|_| !PHONE));
-            if let Some(spot) = spot {
-                self.draw_tip(canvas, &self.tip(spot));
-            }
-        }
     }
 
     /// Подписи над сетками и списком.
     fn draw_captions(&self, canvas: &mut Canvas) {
-        let (world, window) = (&self.world, &self.window);
+        let (world, window, plan) = (&self.world, &self.window, self.plan());
+        let touch = self.device == Device::Touch;
         let over = |canvas: &mut Canvas, Area(x, y, ..): Area, words: &str, color| {
-            canvas.label(x, y - TALL - 2, BIG, words, color);
+            canvas.label(x, y - plan.tall() - 2, plan.big, words, color);
         };
-        let row = if PHONE {
+        let row = if touch {
             "Быстрый ряд"
         } else {
             "Верхний ряд - быстрый, клавиши 1-0"
         };
-        over(canvas, PLAN.bag(world.bag.hotbar(), 0), row, DIM);
+        over(canvas, plan.bag(world.bag.hotbar(), 0), row, DIM);
         let opened = world.opened().map(|i| &world.buildings[i]);
         if let Some(building) = opened {
             let mut words = match building.kind {
@@ -101,23 +104,19 @@ impl Scene {
             if building.chest.as_ref().is_some_and(|chest| chest.locked) {
                 words += " с замочком";
             }
-            over(canvas, PLAN.chest(0), &words, CHEST);
-        } else if !PHONE {
-            let Area(x, y, ..) = PLAN.chest(0);
-            over(
-                canvas,
-                PLAN.chest(0),
-                "Сундук не открыт",
-                blend(PAPER, CHEST, 180),
-            );
+            over(canvas, plan.chest(0), &words, CHEST);
+        } else if !touch {
+            let area @ Area(x, y, ..) = plan.chest(0);
+            let color = blend(PAPER, CHEST, 180);
+            over(canvas, area, "Сундук не открыт", color);
             let hint = "Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся \
                         здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
-            canvas.rows(x, y + 6, &wrap(hint, 36), DIM);
+            canvas.rows((x, y + 6), plan.big, &wrap(hint, 36), DIM);
         }
-        let Area(x, y, ..) = PLAN.line;
-        if PHONE && opened.is_some() {
+        let Area(x, y, ..) = plan.line;
+        if touch && opened.is_some() {
             let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
-            canvas.rows(x, 214, &wrap(words, 32), DIM);
+            canvas.rows((x, 214), plan.big, &wrap(words, 32), DIM);
             return;
         }
         let listed = window.listed(world).len();
@@ -128,29 +127,25 @@ impl Scene {
         };
         let sections = window.book.sections(&world.catalog);
         let hot = sections.iter().enumerate();
-        let hot = hot.filter(|&(i, _)| !PHONE && PLAN.section(i).holds(self.pointer));
+        let hot = hot.filter(|&(i, _)| !touch && plan.section(i).holds(self.cursor()));
         let named = hot.map(|(_, &(section, count))| (section, count)).next();
         let (section, count) = named.unwrap_or((window.section, listed));
         let name = section.map_or("всё", |section| section.def().name);
-        if PHONE {
+        let head = format!("{head}: {name}, {count}");
+        if touch {
             // Наверху места нет: раздел назовёт строка под списком.
-            canvas.label(
-                x,
-                y + 6 * PLAN.step + 2,
-                1,
-                &format!("{head}: {name}, {count}"),
-                HEAD,
-            );
+            canvas.label(x, y + 6 * plan.step + 2, 1, &head, HEAD);
         } else {
-            canvas.label(x, 24, 1, &format!("{head}: {name}, {count}"), HEAD);
+            canvas.label(x, 24, 1, &head, HEAD);
             let way = "Наведи - что нужно. Клик - сделать.";
             canvas.label(x, 34, 1, way, DIM);
         }
         if listed == 0 {
             let words = "Пока пусто. Накопай камень и глину - тут появится рецепт горелки. Каждая \
                          новая находка открывает новый рецепт.";
-            let columns = PLAN.line.2 / text::width("О", BIG);
-            canvas.rows(x, y + 4, &wrap(words, columns as usize), DIM);
+            let columns = plan.line.2 / text::width("О", plan.big);
+            let rows = wrap(words, columns as usize);
+            canvas.rows((x, y + 4), plan.big, &rows, DIM);
         }
         if !world.is_workshop() {
             let known = world.known();
@@ -158,18 +153,18 @@ impl Scene {
                 .iter()
                 .filter(|&&item| known.has_blueprint(item));
             let plans = format!("Чертежи: {} из {}", have.count(), BLUEPRINT_ORDER.len());
-            let right = x + PLAN.line.2 - text::width(&plans, 1);
-            let under = y + PLAN.lines as i32 * PLAN.step + 2;
+            let right = x + plan.line.2 - text::width(&plans, 1);
+            let under = y + plan.lines as i32 * plan.step + 2;
             canvas.label(right, under, 1, &plans, HEAD);
         }
-        if listed > PLAN.lines {
+        if listed > plan.lines {
             // Полоска прокрутки справа от строк.
-            let tall = PLAN.lines as i32 * PLAN.step - 2;
+            let tall = plan.lines as i32 * plan.step - 2;
             let part = |n: usize| tall * n as i32 / listed as i32;
-            let first = window.first.min(listed - PLAN.lines);
-            let left = x + PLAN.line.2 + 2;
+            let first = window.first.min(listed - plan.lines);
+            let left = x + plan.line.2 + 2;
             canvas.rect(left, y, 2, tall, CELL);
-            canvas.rect(left, y + part(first), 2, part(PLAN.lines).max(4), DIM);
+            canvas.rect(left, y + part(first), 2, part(plan.lines).max(4), DIM);
         }
     }
 
@@ -190,7 +185,7 @@ impl Scene {
         if let Slot::Bag(i) = slot {
             if i < world.bag.hotbar() {
                 canvas.rect(x, y, wide, 1, HEAD);
-                if !PHONE && stack.is_empty() {
+                if self.device == Device::Keys && stack.is_empty() {
                     let digit = ((i + 1) % 10).to_string();
                     canvas.label(x + 2, y + 3, 1, &digit, blend(CELL, HEAD, 120));
                 }
@@ -204,8 +199,9 @@ impl Scene {
             }
         }
         if !stack.is_empty() {
-            let at = (x + (wide - ICON) / 2, y + (tall - ICON) / 2);
-            self.draw_icon(canvas, stack.item, at, ICON);
+            let icon = self.plan().icon();
+            let at = (x + (wide - icon) / 2, y + (tall - icon) / 2);
+            self.draw_icon(canvas, stack.item, at, icon);
             canvas.count(stack.count, area);
             if stack.dna != 0 {
                 // Семечко помнит своё дерево.
@@ -215,7 +211,8 @@ impl Scene {
     }
 
     fn draw_line(&self, canvas: &mut Canvas, line: Line, area: Area, hot: bool) {
-        let catalog = &self.world.catalog;
+        let (catalog, plan) = (&self.world.catalog, self.plan());
+        let icon = plan.icon();
         let Area(x, y, wide, tall) = area;
         let (item, count) = line.output(catalog);
         let needs = self.needs(line);
@@ -235,8 +232,8 @@ impl Scene {
             let share = (90. * left / FLASH) as u8;
             canvas.fill(area.rect(), [r, g, b, share], (0, 0));
         }
-        let middle = y + (tall - ICON) / 2;
-        self.draw_icon(canvas, item, (x + 3, middle), ICON);
+        let middle = y + (tall - icon) / 2;
+        self.draw_icon(canvas, item, (x + 3, middle), icon);
         // Чего нужно — справа: значок и сколько есть из скольких.
         let mut right = x + wide - 3;
         for &(input, need, have) in needs.iter().rev() {
@@ -248,16 +245,16 @@ impl Scene {
             };
             let color = if enough { GOOD } else { BAD };
             let room = text::width(&words, 1);
-            if PHONE {
+            if self.device == Device::Touch {
                 // Значок крупный, числа ложатся прямо на него.
-                right -= ICON;
-                self.draw_icon(canvas, input, (right, middle), ICON);
-                canvas.outlined(right + ICON - room, y + tall - 9, &words, color);
+                right -= icon;
+                self.draw_icon(canvas, input, (right, middle), icon);
+                canvas.outlined(right + icon - room, y + tall - 9, &words, color);
             } else {
                 right -= room;
                 canvas.label(right, y + tall / 2 - 3, 1, &words, color);
-                right -= ICON + 1;
-                self.draw_icon(canvas, input, (right, middle), ICON);
+                right -= icon + 1;
+                self.draw_icon(canvas, input, (right, middle), icon);
             }
             right -= 4;
         }
@@ -267,9 +264,9 @@ impl Scene {
         } else {
             name.to_owned()
         };
-        let left = x + ICON + 6;
+        let left = x + icon + 6;
         let color = if ready { TEXT } else { DIM };
-        canvas.label(left, y + (tall - TALL) / 2, BIG, &name, color);
+        canvas.label(left, y + (tall - plan.tall()) / 2, plan.big, &name, color);
     }
 
     /// Что нужно на строку списка, сколько и сколько есть.
@@ -302,10 +299,14 @@ impl Scene {
         canvas.border(x, y, wide, tall, edge);
         match section {
             Some(section) => {
-                let at = (x + (wide - ICON) / 2, y + (tall - ICON) / 2);
-                self.draw_icon(canvas, section.def().icon, at, ICON);
+                let icon = self.plan().icon();
+                let at = (x + (wide - icon) / 2, y + (tall - icon) / 2);
+                self.draw_icon(canvas, section.def().icon, at, icon);
             }
-            None => canvas.centred(area, "всё", if on { TEXT } else { DIM }),
+            None => {
+                let color = if on { TEXT } else { DIM };
+                canvas.centred(area, self.plan().big, "всё", color);
+            }
         }
     }
 
@@ -320,18 +321,19 @@ impl Scene {
         let stored = chest.is_some_and(|chest| chest.slots.iter().any(|s| !s.is_empty()));
         let locked = chest.is_some_and(|chest| chest.locked);
         let finger = self.window.finger;
+        let touch = self.device == Device::Touch;
         let (words, live) = match spot {
             Spot::Take => ("Забрать всё", stored),
             Spot::Put => ("Сложить всё", packed),
-            Spot::Sort if PHONE => ("Разложить", packed),
+            Spot::Sort if touch => ("Разложить", packed),
             Spot::Sort => ("Разложить по сундукам", packed),
             Spot::Lock if locked => ("Снять замочек", true),
-            Spot::Lock if PHONE => ("Замочек", true),
+            Spot::Lock if touch => ("Замочек", true),
             Spot::Lock => ("Повесить замочек", true),
             Spot::Shift => ("Переложить", finger == Finger::Move),
             Spot::Look if !world.hand.is_empty() => ("Бросить", true),
             Spot::Look => ("Осмотр", finger == Finger::Look),
-            _ if PHONE => ("Закрыть", true),
+            _ if touch => ("Закрыть", true),
             _ => ("×", true),
         };
         let Area(x, y, wide, tall) = area;
@@ -348,28 +350,31 @@ impl Scene {
             tall,
             blend(paper, if live { 0x73ccff } else { 0xffffff }, 100),
         );
-        canvas.centred(area, words, if live { TEXT } else { DIM });
+        let color = if live { TEXT } else { DIM };
+        canvas.centred(area, self.plan().big, words, color);
     }
 
     /// Ответ окна и подсказка, что сейчас можно сделать.
     fn draw_foot(&self, canvas: &mut Canvas) {
-        let Area(x, y, wide, tall) = PLAN.frame;
+        let plan = self.plan();
+        let touch = self.device == Device::Touch;
+        let Area(x, y, wide, tall) = plan.frame;
         let (told, tone, left) = &self.window.told;
         let told = (*left > 0.).then_some(told);
-        if let Some(told) = told.filter(|_| !PHONE) {
+        if let Some(told) = told.filter(|_| !touch) {
             canvas.label(x + 8, y + tall - 26, 1, told, *tone);
         }
         let world = &self.world;
         let hand = world.hand;
         let (words, color) = if !hand.is_empty() {
             let name = world.catalog.item_name(hand.item);
-            let way = if PHONE {
+            let way = if touch {
                 "Тап по ячейке - положить"
             } else {
                 "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить"
             };
             (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
-        } else if PHONE {
+        } else if touch {
             let way = match self.window.finger {
                 Finger::Take => "Тап - взять в лапу. Осмотр - что это",
                 Finger::Move => "Тап по ячейке переложит всю стопку",
@@ -381,11 +386,12 @@ impl Scene {
                 "ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить. Q - бросить. E - закрыть";
             (way.into(), DIM)
         };
-        if PHONE {
+        if touch {
             // Крупной строке нужно всё место внизу, и ответ важнее подсказки.
             let (words, color) = told.map_or((&words, color), |told| (told, *tone));
-            let columns = (wide - 16) / text::width("О", BIG);
-            canvas.rows(x + 8, y + tall - 38, &wrap(words, columns as usize), color);
+            let columns = (wide - 16) / text::width("О", plan.big);
+            let rows = wrap(words, columns as usize);
+            canvas.rows((x + 8, y + tall - 38), plan.big, &rows, color);
         } else {
             canvas.label(x + 8, y + tall - 13, 1, &words, color);
         }
@@ -398,10 +404,11 @@ impl Scene {
             return;
         }
         let (x, y) = (self.pointer.0 - 4, self.pointer.1 - 4);
-        let side = ICON + 6;
+        let icon = self.plan().icon();
+        let side = icon + 6;
         canvas.rect(x, y, side, side, CELL);
         canvas.border(x, y, side, side, HELD);
-        self.draw_icon(canvas, hand.item, (x + 3, y + 3), ICON);
+        self.draw_icon(canvas, hand.item, (x + 3, y + 3), icon);
         canvas.count(hand.count, Area(x, y, side, side));
     }
 
@@ -451,7 +458,7 @@ impl Scene {
                     say(&format!("Где взять: {}", note.source), DIM);
                 }
                 say(&world.goal_words(&self.window.book, stack.item), HEAD);
-                if !PHONE {
+                if self.device == Device::Keys {
                     say(way, DIM);
                 }
             }
@@ -474,7 +481,7 @@ impl Scene {
                         say(&catalog.how_to_get(input, &known), DIM);
                     }
                 }
-                let click = if PHONE {
+                let click = if self.device == Device::Touch {
                     "Тап без осмотра"
                 } else {
                     "Клик"
@@ -513,40 +520,48 @@ impl Scene {
     }
 
     fn draw_tip(&self, canvas: &mut Canvas, lines: &[(String, u32)]) {
-        const COLUMNS: usize = if PHONE { 32 } else { 40 };
-        const ROW: i32 = TALL + 3;
+        let plan = self.plan();
+        let columns = if plan.big > 1 { 32 } else { 40 };
+        let step = plan.tall() + 3;
         let rows: Vec<_> = lines
             .iter()
-            .flat_map(|(words, color)| wrap(words, COLUMNS).into_iter().map(|row| (row, *color)))
+            .flat_map(|(words, color)| wrap(words, columns).into_iter().map(|row| (row, *color)))
             .collect();
         if rows.is_empty() {
             return;
         }
-        let wide = rows.iter().map(|(row, _)| text::width(row, BIG)).max();
-        let (wide, tall) = (wide.unwrap_or(0) + 9, rows.len() as i32 * ROW + 6);
+        let wide = rows.iter().map(|(row, _)| text::width(row, plan.big));
+        let wide = wide.max().unwrap_or(0) + 9;
+        let tall = rows.len() as i32 * step + 6;
         let (u, v) = self.pointer;
-        let x = (u + 10).min(FRAME.0 - wide - 3).max(3);
-        let under = v + 12 + tall < FRAME.1;
+        let x = (u + 10).min(canvas.size.0 - wide - 3).max(3);
+        let under = v + 12 + tall < canvas.size.1;
         let y = if under { v + 12 } else { v - tall - 6 }.max(3);
         canvas.rect(x, y, wide, tall, 0x0a0d14);
         canvas.border(x, y, wide, tall, 0x5ba3c9);
         for (i, (row, color)) in rows.iter().enumerate() {
-            canvas.label(x + 5, y + 4 + i as i32 * ROW, BIG, row, *color);
+            canvas.label(x + 5, y + 4 + i as i32 * step, plan.big, row, *color);
         }
     }
 }
 
 impl Canvas<'_> {
     /// Строки одна под другой.
-    fn rows(&mut self, x: i32, y: i32, rows: &[String], color: u32) {
+    fn rows(&mut self, (x, y): (i32, i32), big: i32, rows: &[String], color: u32) {
         for (i, row) in rows.iter().enumerate() {
-            self.label(x, y + i as i32 * (TALL + 4), BIG, row, color);
+            self.label(x, y + i as i32 * (7 * big + 4), big, row, color);
         }
     }
 
-    pub(super) fn centred(&mut self, Area(x, y, wide, tall): Area, words: &str, color: u32) {
-        let left = x + (wide - text::width(words, BIG) + BIG) / 2;
-        self.label(left, y + (tall - TALL) / 2, BIG, words, color);
+    pub(super) fn centred(
+        &mut self,
+        Area(x, y, wide, tall): Area,
+        big: i32,
+        words: &str,
+        color: u32,
+    ) {
+        let left = x + (wide - text::width(words, big) + big) / 2;
+        self.label(left, y + (tall - 7 * big) / 2, big, words, color);
     }
 
     /// Сколько вещей в ячейке — в её правом нижнем углу. Об одной молчим.

@@ -1,11 +1,14 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use mur_episode::{Action, App, HEIGHT, WIDTH};
+use mur_episode::{Action, App, Device, Screen};
 use std::io;
 use std::time::{Duration, Instant};
 
 #[cfg(windows)]
 mod windows;
+
+/// Размер кадра, который ответила игра.
+type Size = (usize, usize);
 
 // Один и тот же прямоугольник для вывода кадра и перевода клика в координаты мира.
 struct View {
@@ -13,17 +16,25 @@ struct View {
     y: i32,
     w: i32,
     h: i32,
+    frame: (i32, i32),
 }
 
 impl View {
-    fn fit(w: i32, h: i32) -> Self {
-        let fw = w.min(h * WIDTH as i32 / HEIGHT as i32);
-        let fh = h.min(w * HEIGHT as i32 / WIDTH as i32);
+    /// Кадр посередине окна. Поля по краям остаются, только если окно уж очень вытянуто.
+    fn fit(w: i32, h: i32, frame: Size) -> Self {
+        let frame = (frame.0 as i32, frame.1 as i32);
+        // Точек по ширине столько же, сколько по высоте, с точностью до округления кадра.
+        let part =
+            |side: i32, by: i32, of: i32| (i64::from(side) * i64::from(by) / i64::from(of)) as i32;
+        let near = |fit: i32, all: i32| if all - fit < 4 { all } else { fit };
+        let fw = near(w.min(part(h, frame.0, frame.1)), w);
+        let fh = near(h.min(part(w, frame.1, frame.0)), h);
         Self {
             x: (w - fw) / 2,
             y: (h - fh) / 2,
             w: fw,
             h: fh,
+            frame,
         }
     }
 
@@ -32,7 +43,7 @@ impl View {
         if x < 0 || y < 0 || x >= self.w || y >= self.h {
             return None;
         }
-        Some((x * WIDTH as i32 / self.w, y * HEIGHT as i32 / self.h))
+        Some((x * self.frame.0 / self.w, y * self.frame.1 / self.h))
     }
 }
 
@@ -115,12 +126,16 @@ fn smoke() -> io::Result<()> {
         client.tick(start + Duration::from_millis(100));
         client.key(' ' as u32, false, false);
         client.key('D' as u32, false, false);
-        // Клик по той же клетке (11, 11) в растянутом окне с полями.
-        let (x, y) = View::fit(1280, 800).point(460, 500).unwrap();
+        // Клик по той же клетке (11, 11) в окне повыше обычного.
+        let size = client.app.fit(Screen {
+            size: (1280, 800),
+            ..Screen::default()
+        });
+        let (x, y) = View::fit(1280, 800, size).point(460, 500).unwrap();
         client.app.pointer(0, x, y, true);
         client.tick(start + Duration::from_millis(200));
         client.app.pointer(0, x, y, false);
-        let mut pixels = vec![0; WIDTH * HEIGHT];
+        let mut pixels = vec![0; size.0 * size.1];
         client.app.render(&mut pixels);
         let world = client.app.world();
         if world.x <= start_x || world.y >= start_y || world.blocks != 1 {
@@ -191,16 +206,29 @@ fn smoke() -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    let argument = std::env::args_os().nth(1);
-    if argument.as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
+    let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    let mut flag = |name: &str| {
+        let count = arguments.len();
+        arguments.retain(|argument| argument != name);
+        arguments.len() < count
+    };
+    if flag("--smoke") {
         return smoke();
     }
+    // Пульт телефона на компьютере: вместо пальца — мышь.
+    let device = if flag("--touch") {
+        Device::Touch
+    } else {
+        Device::Keys
+    };
     #[cfg(windows)]
     {
-        windows::run(argument.map(Into::into)).inspect_err(windows::show_error)
+        let file = arguments.into_iter().next().map(Into::into);
+        windows::run(file, device).inspect_err(windows::show_error)
     }
     #[cfg(not(windows))]
     {
+        let _ = device;
         eprintln!("Для запуска с окном нужна Windows. Проверка без окна доступна с --smoke.");
         Ok(())
     }
@@ -212,16 +240,20 @@ mod tests {
 
     #[test]
     fn clicks_skip_bars_and_preserve_edges() {
-        let wide = View::fit(1000, 360);
+        let wide = View::fit(1000, 360, (640, 360));
         assert_eq!(wide.point(179, 0), None);
         assert_eq!(wide.point(180, 0), Some((0, 0)));
         assert_eq!(wide.point(819, 359), Some((639, 359)));
         assert_eq!(wide.point(820, 359), None);
-        let tall = View::fit(1280, 800);
+        let tall = View::fit(1280, 800, (640, 360));
         assert_eq!(tall.point(0, 39), None);
         assert_eq!(tall.point(1279, 759), Some((639, 359)));
         assert_eq!(tall.point(0, 760), None);
-        assert_eq!(View::fit(0, 0).point(0, 0), None);
+        assert_eq!(View::fit(0, 0, (640, 360)).point(0, 0), None);
+        // Кадр под окно занимает его целиком, хотя его стороны и округлились.
+        let full = View::fit(1366, 705, (698, 360));
+        assert_eq!((full.x, full.y, full.w, full.h), (0, 0, 1366, 705));
+        assert_eq!(full.point(1365, 704), Some((697, 359)));
     }
 
     #[test]

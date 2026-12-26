@@ -5,6 +5,7 @@
 //! `Save.apply` и `World.load_state`. Генератор по сиду строит то, чего в файле нет: дома,
 //! таблички, озёра, лианы. Поверх ложится всё записанное.
 
+mod aim;
 mod bag;
 mod building;
 mod cable;
@@ -38,6 +39,7 @@ mod threat;
 mod touch;
 pub mod work;
 
+pub use aim::{Aim, Goal};
 pub use bag::{Notice, Side, Slot};
 pub use building::{Building, Chest};
 pub use cable::{station, Cabin, Cableway, Snag};
