@@ -1,0 +1,182 @@
+//! Окно без мыши: крестовина и стрелки ведут рамку туда, куда нажали, а кнопки щёлкают по тому, на
+//! чём она стоит (`InventoryPanel._focus_step`). Рамка — это мышь, которая прыгает по серединам, и
+//! подсказка со стопкой из лапы идут за ней сами.
+use super::{Area, Scene, Slot, Spot};
+
+impl Area {
+    pub(super) fn middle(self) -> (i32, i32) {
+        (self.0 + self.2 / 2, self.1 + self.3 / 2)
+    }
+
+    /// Насколько это место далеко от `from`, если идти в сторону `way`. `None` — оно не там. Мимо
+    /// оси — вдвое дороже, и по сетке рамка идёт ряд за рядом.
+    fn away(self, from: Self, (dx, dy): (i32, i32)) -> Option<i32> {
+        // Начало и длина по оси шага и поперёк неё.
+        let split = |Area(x, y, wide, tall): Area| match dx {
+            0 => [(y, tall), (x, wide)],
+            _ => [(x, wide), (y, tall)],
+        };
+        let [(from, long), (across, broad)] = split(from);
+        let [(to, size), (side, width)] = split(self);
+        let ahead = dx + dy > 0;
+        let middle = 2 * to + size;
+        let beyond = if ahead {
+            middle > 2 * (from + long)
+        } else {
+            middle < 2 * from
+        };
+        let gap = if ahead {
+            to - from - long
+        } else {
+            from - to - size
+        };
+        let past = across.max(side) - (across + broad).min(side + width);
+        let off = (2 * side + width - 2 * across - broad).abs();
+        beyond.then(|| 200 * gap.max(0) + 400 * past.max(0) + off)
+    }
+}
+
+/// Ближайшее в сторону `way`.
+pub(super) fn nearest<T>(
+    from: Area,
+    way: (i32, i32),
+    places: impl IntoIterator<Item = (T, Area)>,
+) -> Option<(T, Area)> {
+    let ahead = places.into_iter();
+    let ahead = ahead.filter_map(|(place, area)| Some((area.away(from, way)?, (place, area))));
+    ahead.min_by_key(|(away, _)| *away).map(|(_, place)| place)
+}
+
+impl Scene {
+    /// Ведут ли сейчас окно рамкой, а не мышью.
+    pub fn is_steered(&self) -> bool {
+        self.window.steered
+    }
+
+    /// Мышь сдвинули: рамка гаснет.
+    pub fn drop_steering(&mut self) {
+        self.window.steered = false;
+    }
+
+    /// Точка кадра, на которую показывают.
+    pub fn pointed_at(&self) -> (i32, i32) {
+        self.pointer
+    }
+
+    /// Первая видимая строка рецептов.
+    #[cfg(test)]
+    pub(in crate::scene) fn first_line(&self) -> usize {
+        self.window.first
+    }
+
+    /// Рамка встала на это место окна.
+    pub(super) fn point_to(&mut self, area: Area) {
+        let ((left, top), (x, y)) = (self.shape.stage(), area.middle());
+        self.pointer = (left + x, top + y);
+        self.window.steered = true;
+    }
+
+    /// Рамка на шаг в сторону `way`. Ответ — точка кадра, где она теперь.
+    pub fn steer(&mut self, way: (i32, i32)) -> (i32, i32) {
+        if self.sample.is_some() {
+            self.steer_sample(way);
+            return self.pointer;
+        }
+        let spots = self.spots();
+        let now = self.spot().filter(|_| self.window.steered);
+        let now = spots.iter().find(|&&(spot, _)| Some(spot) == now).copied();
+        let next = match now {
+            None => self.first_spot(way, &spots),
+            Some((Spot::Line(row), _)) if self.step_line(row, way.1) => None,
+            Some((from, area)) => {
+                let list = |spot: &Spot| matches!(spot, Spot::Line(_) | Spot::Section(_));
+                let ahead = spots.into_iter().filter(|(spot, to)| match (from, spot) {
+                    // Над списком — только разделы, а не сундук через всё окно.
+                    (Spot::Line(_), spot) if way.1 < 0 => matches!(spot, Spot::Section(_)),
+                    // Список стоит сбоку: вниз из рюкзака — это ниже по рюкзаку, а не в него.
+                    (from, Spot::Line(_)) if way.1 != 0 && !list(&from) => {
+                        (to.0..to.0 + to.2).contains(&area.middle().0)
+                    }
+                    _ => true,
+                });
+                nearest(area, way, ahead)
+            }
+        };
+        if let Some((spot, area)) = next {
+            self.point_to(area);
+            if let Spot::Section(section) = spot {
+                self.open_section(section);
+            }
+        }
+        self.pointer
+    }
+
+    /// Первое нажатие: влево — к ячейкам, иначе — к верхней строке рецептов.
+    fn first_spot(&self, way: (i32, i32), spots: &[(Spot, Area)]) -> Option<(Spot, Area)> {
+        let find = |spot: Spot| spots.iter().find(|(known, _)| *known == spot).copied();
+        let recipe = find(Spot::Line(0)).filter(|_| way.0 >= 0);
+        let chest = || find(Spot::Cell(Slot::Chest(0)));
+        let held = || find(Spot::Cell(Slot::Bag(self.world.bag.selected)));
+        recipe.or_else(chest).or_else(held)
+    }
+
+    /// Рецепты идут строка за строкой, за краем видимого список листается. `false` — шаг вбок или
+    /// вверх с самой первой строки: дальше уже не список.
+    fn step_line(&mut self, row: usize, down: i32) -> bool {
+        let at = (self.window.first + row) as i32;
+        if down == 0 || at + down < 0 {
+            return false;
+        }
+        let listed = self.window.listed(&self.world).len();
+        let next = ((at + down) as usize).min(listed.saturating_sub(1));
+        let shown = self.plan().lines;
+        let first = self
+            .window
+            .first
+            .clamp((next + 1).saturating_sub(shown), next);
+        self.window.first = first;
+        self.point_to(self.plan().line(next - first));
+        true
+    }
+
+    /// Щёлкнуть то, на чём рамка: `second` — как правой кнопкой, `quick` — как с Shift. Рамки ещё
+    /// нет — сначала она встанет на рецепт.
+    pub fn press_steered(&mut self, second: bool, quick: bool) {
+        if !self.window.steered {
+            self.steer((0, 1));
+        } else if !quick || self.world.hand.is_empty() {
+            self.press_window(self.pointer, second, quick);
+            self.release_window();
+        }
+    }
+
+    /// Стоит ли рамка на ячейке: там у геймпада X и Y значат своё.
+    pub fn is_on_cell(&self) -> bool {
+        self.window.steered && matches!(self.spot(), Some(Spot::Cell(_)))
+    }
+
+    /// Соседний раздел рецептов, по кругу.
+    pub fn turn_section(&mut self, step: i32) {
+        let spots = self.spots();
+        let sections = spots.iter().filter_map(|&(spot, area)| match spot {
+            Spot::Section(section) => Some((section, area)),
+            _ => None,
+        });
+        let sections: Vec<_> = sections.collect();
+        if self.sample.is_some() || sections.len() < 2 {
+            return;
+        }
+        let now = self.window.section;
+        let now = sections.iter().position(|&(section, _)| section == now);
+        let next = now.unwrap_or(0) as i32 + step;
+        let (section, area) = sections[next.rem_euclid(sections.len() as i32) as usize];
+        let was = self.spot().filter(|_| self.window.steered);
+        self.open_section(section);
+        match was {
+            // Рамка стояла на значке — едет с ним, а не было её — встаёт на первый рецепт.
+            Some(Spot::Section(_)) => self.point_to(area),
+            None => self.point_to(self.plan().line(0)),
+            Some(_) => (),
+        }
+    }
+}

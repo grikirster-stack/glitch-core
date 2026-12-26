@@ -1,6 +1,7 @@
 //! Как выглядит окно рюкзака. Цвета и слова — scripts/ui/inventory_panel.gd.
 use super::{Area, Finger, Scene, Spot, FLASH};
 use crate::{
+    keys,
     render::{blend, Canvas},
     screen::{Device, STAGE},
     text::{self, wrap},
@@ -31,7 +32,7 @@ const DUSK: [u8; 4] = [0x05, 0x08, 0x0d, 0x99];
 
 impl Scene {
     pub(in crate::scene) fn draw_window(&self, canvas: &mut Canvas) {
-        if self.device == Device::Touch {
+        if self.phone {
             let (wide, tall) = canvas.size;
             canvas.rect(0, 0, wide, tall, PAPER);
         } else {
@@ -45,11 +46,16 @@ impl Scene {
         self.draw_panel(&mut stage);
         self.draw_hand(canvas);
         if self.world.hand.is_empty() {
-            let hovered = || self.spot().filter(|_| self.device == Device::Keys);
+            let hovered = || self.spot().filter(|_| self.is_hot());
             if let Some(spot) = self.window.shown.or_else(hovered) {
                 self.draw_tip(canvas, &self.tip(spot));
             }
         }
+    }
+
+    /// Видно ли, на что показывают: пальцем не наводят, а рамка геймпада появится с первым шагом.
+    pub(super) fn is_hot(&self) -> bool {
+        self.window.steered || self.device == Device::Keys
     }
 
     fn draw_panel(&self, canvas: &mut Canvas) {
@@ -61,7 +67,7 @@ impl Scene {
         self.draw_captions(canvas);
         let mouse = self.cursor();
         for (spot, area) in self.spots() {
-            let hot = self.device == Device::Keys && area.holds(mouse);
+            let hot = self.is_hot() && area.holds(mouse);
             match spot {
                 Spot::Cell(slot) => self.draw_cell(canvas, slot, area, hot),
                 Spot::Line(row) => {
@@ -72,6 +78,9 @@ impl Scene {
                 Spot::Section(section) => self.draw_section(canvas, section, area, hot),
                 _ => self.draw_button(canvas, spot, area, hot),
             }
+            if hot && self.window.steered {
+                canvas.steered(area);
+            }
         }
         self.draw_foot(canvas);
     }
@@ -79,14 +88,14 @@ impl Scene {
     /// Подписи над сетками и списком.
     fn draw_captions(&self, canvas: &mut Canvas) {
         let (world, window, plan) = (&self.world, &self.window, self.plan());
-        let touch = self.device == Device::Touch;
+        let phone = self.phone;
         let over = |canvas: &mut Canvas, Area(x, y, ..): Area, words: &str, color| {
             canvas.label(x, y - plan.tall() - 2, plan.big, words, color);
         };
-        let row = if touch {
-            "Быстрый ряд"
-        } else {
-            "Верхний ряд - быстрый, клавиши 1-0"
+        let row = match self.device {
+            _ if phone => "Быстрый ряд",
+            Device::Gamepad => "Верхний ряд - быстрый, LB и RB",
+            _ => "Верхний ряд - быстрый, клавиши 1-0",
         };
         over(canvas, plan.bag(world.bag.hotbar(), 0), row, DIM);
         let opened = world.opened().map(|i| &world.buildings[i]);
@@ -105,16 +114,17 @@ impl Scene {
                 words += " с замочком";
             }
             over(canvas, plan.chest(0), &words, CHEST);
-        } else if !touch {
+        } else if !phone {
             let area @ Area(x, y, ..) = plan.chest(0);
             let color = blend(PAPER, CHEST, 180);
             over(canvas, area, "Сундук не открыт", color);
             let hint = "Подойди к сундуку или тайнику руины и нажми E - его ячейки появятся \
                         здесь. Shift+ЛКМ перекладывает стопку между сундуком и рюкзаком.";
-            canvas.rows((x, y + 6), plan.big, &wrap(hint, 36), DIM);
+            let hint = keys::relabel(hint, self.device);
+            canvas.rows((x, y + 6), plan.big, &wrap(&hint, 36), DIM);
         }
         let Area(x, y, ..) = plan.line;
-        if touch && opened.is_some() {
+        if phone && opened.is_some() {
             let words = "Чтобы мастерить, закрой сундук и открой рюкзак.";
             canvas.rows((x, 214), plan.big, &wrap(words, 32), DIM);
             return;
@@ -127,17 +137,21 @@ impl Scene {
         };
         let sections = window.book.sections(&world.catalog);
         let hot = sections.iter().enumerate();
-        let hot = hot.filter(|&(i, _)| !touch && plan.section(i).holds(self.cursor()));
+        let hot = hot.filter(|&(i, _)| self.is_hot() && plan.section(i).holds(self.cursor()));
         let named = hot.map(|(_, &(section, count))| (section, count)).next();
         let (section, count) = named.unwrap_or((window.section, listed));
         let name = section.map_or("всё", |section| section.def().name);
         let head = format!("{head}: {name}, {count}");
-        if touch {
+        if phone {
             // Наверху места нет: раздел назовёт строка под списком.
             canvas.label(x, y + 6 * plan.step + 2, 1, &head, HEAD);
         } else {
             canvas.label(x, 24, 1, &head, HEAD);
-            let way = "Наведи - что нужно. Клик - сделать.";
+            let way = if self.device == Device::Gamepad {
+                "Крестовина - выбрать. A - сделать."
+            } else {
+                "Наведи - что нужно. Клик - сделать."
+            };
             canvas.label(x, 34, 1, way, DIM);
         }
         if listed == 0 {
@@ -185,7 +199,7 @@ impl Scene {
         if let Slot::Bag(i) = slot {
             if i < world.bag.hotbar() {
                 canvas.rect(x, y, wide, 1, HEAD);
-                if self.device == Device::Keys && stack.is_empty() {
+                if !self.phone && self.device == Device::Keys && stack.is_empty() {
                     let digit = ((i + 1) % 10).to_string();
                     canvas.label(x + 2, y + 3, 1, &digit, blend(CELL, HEAD, 120));
                 }
@@ -245,7 +259,7 @@ impl Scene {
             };
             let color = if enough { GOOD } else { BAD };
             let room = text::width(&words, 1);
-            if self.device == Device::Touch {
+            if self.phone {
                 // Значок крупный, числа ложатся прямо на него.
                 right -= icon;
                 self.draw_icon(canvas, input, (right, middle), icon);
@@ -321,19 +335,19 @@ impl Scene {
         let stored = chest.is_some_and(|chest| chest.slots.iter().any(|s| !s.is_empty()));
         let locked = chest.is_some_and(|chest| chest.locked);
         let finger = self.window.finger;
-        let touch = self.device == Device::Touch;
+        let phone = self.phone;
         let (words, live) = match spot {
             Spot::Take => ("Забрать всё", stored),
             Spot::Put => ("Сложить всё", packed),
-            Spot::Sort if touch => ("Разложить", packed),
+            Spot::Sort if phone => ("Разложить", packed),
             Spot::Sort => ("Разложить по сундукам", packed),
             Spot::Lock if locked => ("Снять замочек", true),
-            Spot::Lock if touch => ("Замочек", true),
+            Spot::Lock if phone => ("Замочек", true),
             Spot::Lock => ("Повесить замочек", true),
             Spot::Shift => ("Переложить", finger == Finger::Move),
             Spot::Look if !world.hand.is_empty() => ("Бросить", true),
             Spot::Look => ("Осмотр", finger == Finger::Look),
-            _ if touch => ("Закрыть", true),
+            _ if phone => ("Закрыть", true),
             _ => ("×", true),
         };
         let Area(x, y, wide, tall) = area;
@@ -356,37 +370,36 @@ impl Scene {
 
     /// Ответ окна и подсказка, что сейчас можно сделать.
     fn draw_foot(&self, canvas: &mut Canvas) {
-        let plan = self.plan();
-        let touch = self.device == Device::Touch;
+        let (plan, phone) = (self.plan(), self.phone);
         let Area(x, y, wide, tall) = plan.frame;
         let (told, tone, left) = &self.window.told;
         let told = (*left > 0.).then_some(told);
-        if let Some(told) = told.filter(|_| !touch) {
+        if let Some(told) = told.filter(|_| !phone) {
             canvas.label(x + 8, y + tall - 26, 1, told, *tone);
         }
         let world = &self.world;
         let hand = world.hand;
         let (words, color) = if !hand.is_empty() {
             let name = world.catalog.item_name(hand.item);
-            let way = if touch {
-                "Тап по ячейке - положить"
-            } else {
-                "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить"
+            let way = match self.device {
+                Device::Touch => "Тап по ячейке - положить",
+                Device::Gamepad => "A - положить. X - одну",
+                Device::Keys => "ЛКМ - положить. ПКМ - одну. Q или клик мимо окна - бросить",
             };
             (format!("В лапе: {name} ×{}. {way}", hand.count), HELD)
-        } else if touch {
-            let way = match self.window.finger {
-                Finger::Take => "Тап - взять в лапу. Осмотр - что это",
-                Finger::Move => "Тап по ячейке переложит всю стопку",
-                Finger::Look => "Тап по ячейке или рецепту покажет, что это",
+        } else {
+            let way = match (self.device, self.window.finger) {
+                (Device::Touch, Finger::Take) => "Тап - взять в лапу. Осмотр - что это",
+                (Device::Touch, Finger::Move) => "Тап по ячейке переложит всю стопку",
+                (Device::Touch, Finger::Look) => "Тап по ячейке или рецепту покажет, что это",
+                (Device::Gamepad, _) => self.steered_words(),
+                (Device::Keys, _) => {
+                    "ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить. Q - бросить. E - закрыть"
+                }
             };
             (way.into(), DIM)
-        } else {
-            let way =
-                "ЛКМ - взять. ПКМ - половину. Shift+ЛКМ - переложить. Q - бросить. E - закрыть";
-            (way.into(), DIM)
         };
-        if touch {
+        if phone {
             // Крупной строке нужно всё место внизу, и ответ важнее подсказки.
             let (words, color) = told.map_or((&words, color), |told| (told, *tone));
             let columns = (wide - 16) / text::width("О", plan.big);
@@ -397,13 +410,24 @@ impl Scene {
         }
     }
 
-    /// Стопка под курсором.
+    /// Что делают кнопки геймпада там, где стоит рамка.
+    fn steered_words(&self) -> &'static str {
+        match self.spot().filter(|_| self.window.steered) {
+            Some(Spot::Cell(_)) => "A - взять. X - половину. Y - переложить. B - закрыть",
+            Some(Spot::Line(_)) => "A - сделать. LB и RB - раздел. B - закрыть",
+            Some(_) => "A - нажать. Крестовина - дальше. B - закрыть",
+            None => "Крестовина - ячейка или рецепт. LB и RB - раздел. B - закрыть",
+        }
+    }
+
+    /// Стопка под курсором, а у рамки — сбоку: ячейку под ней видно.
     fn draw_hand(&self, canvas: &mut Canvas) {
         let hand = self.world.hand;
         if hand.is_empty() {
             return;
         }
-        let (x, y) = (self.pointer.0 - 4, self.pointer.1 - 4);
+        let shift = if self.window.steered { 6 } else { -4 };
+        let (x, y) = (self.pointer.0 + shift, self.pointer.1 + shift);
         let icon = self.plan().icon();
         let side = icon + 6;
         canvas.rect(x, y, side, side, CELL);
@@ -417,7 +441,7 @@ impl Scene {
         let world = &self.world;
         let catalog = &world.catalog;
         let mut lines = Vec::new();
-        let mut say = |words: &str, color| lines.push((words.to_owned(), color));
+        let mut say = |words: &str, color| lines.push((keys::relabel(words, self.device), color));
         match spot {
             Spot::Cell(slot) => {
                 let opened = world.opened().map(|i| &world.buildings[i]);
@@ -458,7 +482,7 @@ impl Scene {
                     say(&format!("Где взять: {}", note.source), DIM);
                 }
                 say(&world.goal_words(&self.window.book, stack.item), HEAD);
-                if self.device == Device::Keys {
+                if self.device != Device::Touch {
                     say(way, DIM);
                 }
             }
@@ -481,10 +505,11 @@ impl Scene {
                         say(&catalog.how_to_get(input, &known), DIM);
                     }
                 }
-                let click = if self.device == Device::Touch {
-                    "Тап без осмотра"
-                } else {
-                    "Клик"
+                let click = match self.device {
+                    Device::Touch => "Тап без осмотра",
+                    Device::Keys if self.window.steered => "Enter",
+                    Device::Keys => "Клик",
+                    Device::Gamepad => "A",
                 };
                 if matches!(line, Line::Free(_)) {
                     say(&format!("{click} - стопка сразу в рюкзаке"), GOOD);
@@ -546,6 +571,13 @@ impl Scene {
 }
 
 impl Canvas<'_> {
+    /// Рамка, которую ведут стрелками и крестовиной.
+    pub(super) fn steered(&mut self, Area(x, y, wide, tall): Area) {
+        for grow in [1, 2] {
+            self.border(x - grow, y - grow, wide + 2 * grow, tall + 2 * grow, HELD);
+        }
+    }
+
     /// Строки одна под другой.
     fn rows(&mut self, (x, y): (i32, i32), big: i32, rows: &[String], color: u32) {
         for (i, row) in rows.iter().enumerate() {

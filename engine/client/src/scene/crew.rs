@@ -401,20 +401,28 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_cart_asks_what_to_carry_until_the_cat_leaves() {
+    /// Тележка с сундуком угля, и окно «что возить» уже открыто.
+    fn cart() -> Scene {
         let mut scene = yard(&[(Machine::Chest, 1), (Machine::Cart, 2)]);
         let chest = scene.world.building_at(at(1)).unwrap();
         let slots = &mut scene.world.buildings[chest].chest.as_mut().unwrap().slots;
         slots[0] = Stack::new(Item::COAL, 5);
-        let only = |scene: &Scene| {
-            let cart = scene.world.building_at(at(2)).unwrap();
-            match scene.world.workplace(cart).unwrap().job {
-                Job::Cart(cart) => cart.only,
-                _ => panic!("это тележка"),
-            }
-        };
         look(&mut scene, 2, 0.05, &[Action::Use]);
+        scene
+    }
+
+    /// Что она возит.
+    fn only(scene: &Scene) -> Item {
+        let cart = scene.world.building_at(at(2)).unwrap();
+        match scene.world.workplace(cart).unwrap().job {
+            Job::Cart(cart) => cart.only,
+            _ => panic!("это тележка"),
+        }
+    }
+
+    #[test]
+    fn a_cart_asks_what_to_carry_until_the_cat_leaves() {
+        let mut scene = cart();
         let silent = scene.notes.notes().is_empty();
         assert!(scene.has_window() && silent, "слова ему не нужны");
         look(&mut scene, 2, 0.05, &[]);
@@ -425,6 +433,20 @@ mod tests {
         assert_eq!(only(&scene), Item::NONE);
         scene.world.hero.position = center((YARD.x - 9, YARD.y)).offset(0., -3.);
         look(&mut scene, 2, 0.05, &[]);
+        assert!(!scene.has_window());
+    }
+
+    #[test]
+    fn a_frame_walks_over_the_list_of_the_cart() {
+        let mut scene = cart();
+        for way in [(0, 1), (1, 0)] {
+            scene.steer(way);
+        }
+        scene.press_steered(false, false);
+        assert_eq!(only(&scene), Item::COAL);
+        // Выше списка — только крестик.
+        scene.steer((0, -1));
+        scene.press_steered(false, false);
         assert!(!scene.has_window());
     }
 

@@ -1,5 +1,7 @@
 //! Ночь, сон и гибель в клиенте: импульс с клавиши и с кнопки, ушиб, подсказка о тени и её
 //! рисунок, экран передышки и сон.
+mod gamepad;
+
 use super::{hud::HUNTED, *};
 use crate::{render::Canvas as Paper, worlds, App};
 use mur_glitch_core::{

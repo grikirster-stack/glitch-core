@@ -1,6 +1,6 @@
-//! Умный прицел пальца. Клетка на экране телефона — около трёх миллиметров, палец её закрывает,
+//! Умный прицел. Клетка на экране телефона — около трёх миллиметров, палец её закрывает,
 //! поэтому попадать точно в неё не нужно. Правила — `dig_target` и `place_target` из
-//! scripts/ui/touch_controls.gd.
+//! scripts/ui/touch_controls.gd, а для стика геймпада — `aim` из scripts/core/game_pad.gd.
 
 use super::{Building, GameWorld};
 use crate::{
@@ -18,6 +18,14 @@ const SLOP: f64 = 12.0;
 const GRAB: f64 = 26.0;
 /// Шаг луча, которым ищут место для вещи из лапы (`RAY_STEP`).
 const RAY_STEP: f64 = 3.0;
+/// Мёртвая зона стика и где стоит прицел: чуть наклонил — соседняя клетка, до упора — край
+/// досягаемости (`DEAD`, `AIM_NEAR`, `AIM_FAR`).
+const STICK_DEAD: f64 = 0.28;
+const STICK_NEAR: f64 = 16.0;
+const STICK_FAR: f64 = REACH - 4.0;
+/// Тень не дальше тридцати пяти градусов от прицела удар берёт в него целиком (`ASSIST_DEG`).
+/// Здесь косинус этого угла.
+const ASSIST: f64 = 0.819_152_044_288_991_8;
 
 /// Что достанет лапа вслед за пальцем.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,6 +117,37 @@ impl GameWorld {
             }
         };
         fits.then(|| Aim::at(here))
+    }
+
+    /// Куда целится правый стик геймпада: `look` — его наклон, до единицы, `strikes` — нажат ли
+    /// курок удара. Отпущенный стик смотрит на клетку перед котиком.
+    pub fn aim_with_stick(&self, look: Vec2, strikes: bool) -> Vec2 {
+        let tilt = look.length();
+        let (way, far) = if tilt > STICK_DEAD {
+            let share = ((tilt - STICK_DEAD) / (1.0 - STICK_DEAD)).clamp(0.0, 1.0);
+            let far = STICK_NEAR + (STICK_FAR - STICK_NEAR) * share;
+            (look.normalized(), far)
+        } else {
+            (Vec2::new(self.hero.facing.into(), 0.0), STICK_NEAR)
+        };
+        let shade = strikes.then(|| self.shade_ahead(way)).flatten();
+        shade.unwrap_or(self.hero.position + way * far)
+    }
+
+    /// Тень, до которой котик достанет, ближе всего к направлению `way`.
+    fn shade_ahead(&self, way: Vec2) -> Option<Vec2> {
+        let near = self.phantoms.iter().filter_map(|shade| {
+            let away = shade.position - self.hero.position;
+            let far = away.length();
+            let along = way.x() * away.x() + way.y() * away.y();
+            (0.01..=REACH)
+                .contains(&far)
+                .then_some((along / far, shade.position))
+        });
+        let near = near.filter(|&(cos, _)| cos >= ASSIST);
+        // Из равных — последняя: так их обходит игра.
+        let best = near.reduce(|best, next| if next.0 >= best.0 { next } else { best });
+        best.map(|(_, at)| at)
     }
 
     /// Берут ли эту клетку когти, если до неё дотянуться (`diggable`).

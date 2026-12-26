@@ -3,6 +3,7 @@
 //! Цвета — из scripts/ui/hud.gd.
 use super::{words, Scene};
 use crate::{
+    keys,
     render::{blend, Canvas},
     screen::Device,
     text,
@@ -61,8 +62,8 @@ impl Scene {
         let count = self.world.bag.hotbar() as i32;
         let side = match self.device {
             Device::Touch => (self.pad.belt.len() as i32 / count).clamp(20, 42),
-            Device::Keys if count > 6 => 27,
-            Device::Keys => 42,
+            _ if count > 6 => 27,
+            _ => 42,
         };
         let left = self.belt_middle() - count * side / 2;
         let low = self.shape.size.1 - self.shape.insets[3];
@@ -73,7 +74,7 @@ impl Scene {
     fn belt_middle(&self) -> i32 {
         match self.device {
             Device::Touch => (self.pad.belt.start + self.pad.belt.end) / 2,
-            Device::Keys => self.shape.size.0 / 2,
+            Device::Keys | Device::Gamepad => self.shape.size.0 / 2,
         }
     }
 
@@ -161,9 +162,12 @@ impl Scene {
         let (row, letters) = match self.device {
             // Строка под палец. Длинная ложится в две: по бокам джойстик и кнопки.
             Device::Touch => (22, text::fit(self.pad.belt.len() as i32 - 22)),
-            Device::Keys => (13, usize::MAX),
+            Device::Keys | Device::Gamepad => (13, usize::MAX),
         };
-        let lines = lines.iter().flat_map(|line| text::wrap(line, letters));
+        let lines = lines.iter().flat_map(|line| {
+            let line = keys::relabel(line, self.device);
+            text::wrap(&line, letters)
+        });
         let lines: Vec<_> = lines.collect();
         let (_, top, _) = self.slot(0);
         let wide = lines.iter().map(|line| text::width(line, 1)).max()? + row;
@@ -229,7 +233,7 @@ impl Scene {
                 let full = chest.map(|_| "Пустой можно забрать".to_owned());
                 keys(vec![deed, full], ". ")
             }
-            Device::Keys => {
+            Device::Keys | Device::Gamepad => {
                 let turn = words::turn(&self.world, building.cell).map(str::to_owned);
                 let take = (!building.permanent).then(|| "X - забрать".to_owned());
                 keys(vec![deed, turn, take], ", ")
@@ -257,8 +261,8 @@ impl Scene {
         let deed = words::deed(&self.world, target)?;
         Some(match self.device {
             _ if words::has_flower(&self.world) => format!("Могилка {nick}. E - {deed}"),
-            Device::Keys => format!("Могилка {nick}. E - {deed}, X - перенести"),
             Device::Touch => format!("Забрать: могилка {nick}. E - {deed}"),
+            _ => format!("Могилка {nick}. E - {deed}, X - перенести"),
         })
     }
 
@@ -359,8 +363,12 @@ impl Scene {
         // В гондоле лапы заняты.
         if self.is_up() && self.world.hero.ride.is_none() {
             match self.device {
-                Device::Keys => self.draw_aim(canvas),
                 Device::Touch => self.draw_reach(canvas),
+                Device::Keys => self.draw_aim(canvas),
+                Device::Gamepad => {
+                    self.draw_aim(canvas);
+                    self.draw_cross(canvas);
+                }
             }
             self.draw_target(canvas);
             self.draw_liana_key(canvas);
@@ -413,6 +421,30 @@ impl Scene {
         self.mark(canvas, (x, y), HAZARD, progress);
     }
 
+    /// Крестик там, куда целится правый стик: курсора у геймпада нет.
+    fn draw_cross(&self, canvas: &mut Canvas) {
+        let ((left, top), at) = (self.corner(), self.aimed());
+        let (x, y) = (at.x.round() as i32 - left, at.y.round() as i32 - top);
+        for (grow, color) in [(1, PLATE), (0, LINE)] {
+            for (dx, dy) in [(-5, 0), (3, 0)] {
+                canvas.rect(
+                    x + dx - grow,
+                    y + dy - grow,
+                    3 + 2 * grow,
+                    1 + 2 * grow,
+                    color,
+                );
+                canvas.rect(
+                    x + dy - grow,
+                    y + dx - grow,
+                    1 + 2 * grow,
+                    3 + 2 * grow,
+                    color,
+                );
+            }
+        }
+    }
+
     /// Над чем стоит буква E: цель и место буквы в кадре.
     fn marked(&self) -> Option<(Target, (i32, i32))> {
         let target = self.target().filter(|target| match target.deed {
@@ -456,10 +488,10 @@ impl Scene {
     }
 
     /// Клавиша посередине клетки кадра.
-    pub(super) fn draw_key(&self, canvas: &mut Canvas, (x, y): (i32, i32), key: &str) {
+    pub(super) fn draw_key(&self, canvas: &mut Canvas, (x, y): (i32, i32), key: &'static str) {
         canvas.rect(x + 3, y + 3, 11, 11, PLATE);
         canvas.frame(x + 3, y + 3, 11, LINE);
-        canvas.label(x + 6, y + 5, 1, key, CHOSEN);
+        canvas.label(x + 6, y + 5, 1, keys::label(key, self.device), CHOSEN);
     }
 
     /// Рамка на клетке мира и доля сделанного в ней. Возвращает, где клетка в кадре.
@@ -502,10 +534,10 @@ impl Scene {
         let bar = Rect::new(x as f32, (y + 16) as f32, charged, 9.);
         canvas.fill(bar, CHARGE, (0, 0));
         let pulse = match self.device {
-            Device::Touch => "Импульс",
-            Device::Keys => "Q - импульс",
+            Device::Touch => "Импульс".to_owned(),
+            _ => keys::relabel("Q - импульс", self.device),
         };
-        canvas.outlined(middle(pulse), y + 17, pulse, LINE);
+        canvas.outlined(middle(&pulse), y + 17, &pulse, LINE);
         let mut low = y + 28;
         if self.world.tires {
             veil(canvas, low, 13.);

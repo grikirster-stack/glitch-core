@@ -1,8 +1,10 @@
 //! Win32/GDI: окно, ввод и кадр настольного клиента. Динамики — в `speakers.rs`.
+mod pads;
 mod speakers;
 
 use super::{App, Client, Size, View};
 use mur_episode::{Device, Screen, HEIGHT, SECOND, WIDTH};
+use pads::Pads;
 use std::{cell::RefCell, ffi::c_void, io, path::PathBuf, ptr::null_mut, time::Instant};
 
 type Handle = *mut c_void;
@@ -104,6 +106,7 @@ extern "system" {
     fn SetCapture(window: Handle) -> Handle;
     fn GetCapture() -> Handle;
     fn ReleaseCapture() -> i32;
+    fn ShowCursor(show: i32) -> i32;
     fn MessageBoxW(owner: Handle, text: *const u16, title: *const u16, flags: u32) -> i32;
 }
 
@@ -243,6 +246,8 @@ unsafe extern "system" fn window_proc(window: Handle, msg: u32, wp: usize, lp: i
 
 unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
     let mut msg: Message = std::mem::zeroed();
+    let mut pads = Pads::new();
+    let mut hidden = false;
     loop {
         match GetMessageW(&mut msg, null_mut(), 0, 0) {
             -1 => return Err(io::Error::last_os_error()),
@@ -256,6 +261,9 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
         match msg.id {
             FOCUS_CHANGED if msg.key == 0 => {
                 ReleaseCapture();
+                if std::mem::take(&mut hidden) {
+                    ShowCursor(1);
+                }
                 // Не записалось — игра всё равно цела в памяти, запишем при следующем случае.
                 if let Err(error) = client.pause() {
                     show_error(&error);
@@ -263,7 +271,13 @@ unsafe fn play(window: Handle, client: &mut Client) -> io::Result<()> {
             }
             FOCUS_CHANGED => client.last = Some(Instant::now()),
             WM_TIMER if msg.key == 1 && client.last.is_some() => {
+                client.app.gamepad(pads.read());
                 client.tick(Instant::now());
+                // С геймпадом курсор только мешает: целится крестик у котика.
+                if client.app.hides_mouse() != hidden {
+                    hidden = !hidden;
+                    ShowCursor(i32::from(!hidden));
+                }
                 let r = client_size(msg.window);
                 draw(client, (r.right, r.bottom));
                 InvalidateRect(msg.window, null_mut(), 0);

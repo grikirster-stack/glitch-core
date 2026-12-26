@@ -2,6 +2,7 @@
 //! котик слышит добрые слова и просыпается дома (scripts/ui/hud.gd, scripts/ui/end_screen.gd).
 use super::{words, Scene};
 use crate::{
+    keys,
     render::{blend, Canvas},
     screen::Device,
     text,
@@ -110,7 +111,7 @@ impl Scene {
             Nap::Bed => {
                 let how = match self.device {
                     Device::Touch => "прыжок",
-                    Device::Keys => "пробел",
+                    _ => keys::label("пробел", self.device),
                 };
                 let rest = (rest / FATIGUE_MAX * 100.) as i32;
                 format!("Отдых {rest} %, {how} — проснуться")
