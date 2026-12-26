@@ -94,6 +94,7 @@ func _run() -> void:
 		case.merge(_dress(cases.size()))
 		case["aims"] = _aims()
 		case["beds"] = _beds()
+		case["ripe"] = _ripen()
 		case["save"] = var_to_bytes(_save.gather())
 		case["life"] = _relive()
 		case["lit"] = _lit()
@@ -101,7 +102,7 @@ func _run() -> void:
 		cases.append(case)
 	print("Миры из файлов — %d в %s, в среднем %d мкс на кадр жизни" % [cases.size(), OUTPUT,
 			_spent / (cases.size() * SECONDS * 60)])
-	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh()})
+	_finish(OUTPUT, {"worlds": cases, "fresh": _fresh(), "kinds": _kinds()})
 
 
 ## Открыть файл, как это делает игра: навыки котик получает из профиля до загрузки.
@@ -400,7 +401,7 @@ func _plants() -> void:
 			p.set_cow_landing(_aloft(), false)
 	for i in 12:
 		var kind := SEEDLINGS[_rng.randi_range(0, SEEDLINGS.size() - 1)]
-		var born: float = _rng.randf_range(0.0, _game.game_time) if i % 4 > 0 else -2.0
+		var born: float = maxf(0.0, _game.game_time - _rng.randf_range(0.0, 300.0)) if i % 4 > 0 else -2.0
 		var x: int = _rng.randi_range(4, _world.W - 5)
 		_world.add_planted(kind, x, _world.surface[x], born, _dna() if i % 3 > 0 else 0, NICKS[i % 3])
 	_game._ensure_flora()
@@ -497,6 +498,23 @@ func _beds() -> PackedInt32Array:
 		var item: int = SEEDS_OF[_rng.randi_range(0, SEEDS_OF.size() - 1)]
 		out.append_array([item, c.x, c.y, BARREN.find(_world.seed_denial(_world.seed_kind(item), c))])
 	return out
+
+
+## Следующий плод вот-вот созреет. В файле этого нет, поэтому отдаём отдельно.
+func _ripen() -> PackedFloat32Array:
+	for i in _world.plants.size():
+		_game._flora_t[i] = _world.plants[i].info(_world.plants[i].kind)["regrow"] - _rng.randf_range(0.0, 12.0)
+	return _game._flora_t
+
+
+## Виды растений по порядку `Plant.KINDS`: что дают, сколько растут и как себя ведут.
+func _kinds() -> Array:
+	var plant: GDScript = load("res://scripts/entities/plant.gd")
+	return plant.KINDS.keys().map(func(kind: String) -> Array:
+		var info: Dictionary = plant.KINDS[kind]
+		var wood: Array = [[info.get("log_item", IDs.I.LOG), info["logs"]]] if info["logs"] > 0 else []
+		return [kind, info["item"], info["max"], info["regrow"], info["grow"], info["chop"], info["seed"], info["seed2"],
+				wood + info.get("extra", []), plant.has_young(kind), plant.is_fixed(kind), plant.takes_dna(kind)])
 
 
 ## Клетка у земли: где придётся, рядом с растением или у фонтана.

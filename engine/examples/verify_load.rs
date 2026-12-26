@@ -27,7 +27,7 @@ fn main() {
         std::fs::read(&path).expect("Выгрузки нет, сначала запустите tools/load_reference.gd");
     let dump = Variant::decode(&file).expect("Выгрузка не читается");
     let cases = dump.list("worlds");
-    let mut failures = fresh(dump.list("fresh"));
+    let mut failures = fresh(dump.list("fresh")) + breeds(dump.list("kinds"));
     let (mut opened, mut lived) = (Duration::ZERO, Duration::ZERO);
     let (mut buildings, mut steps) = (0, 0);
     for (number, case) in cases.iter().enumerate() {
@@ -42,6 +42,12 @@ fn main() {
         let when = format!("{title}, открыт");
         failures += compare(&when, case, describe(&world));
         failures += grove(&title, case, &mut world);
+        let Some(Variant::PackedFloat32Array(ripe)) = case.get("ripe") else {
+            panic!("в выгрузке нет плодов");
+        };
+        for (plant, &ripe) in world.plants.iter_mut().zip(ripe) {
+            plant.ripe = ripe;
+        }
         failures += compare_save(&when, tree(case, "save"), &world, whole);
         world.sower = sower(case);
         for (second, expected) in case.list("life").iter().enumerate() {
@@ -81,6 +87,43 @@ fn main() {
         "и прожили в них одинаково {steps} шагов, в среднем {:.0?} на шаг",
         lived / steps
     );
+}
+
+/// Числа видов растений, `_kinds` в инструменте.
+fn breeds(rows: &[Variant]) -> usize {
+    use PlantKind::*;
+    let kinds = [
+        Sakura, Apple, Bush, Palm, Spruce, Mushroom, Rubber, Wheat, Nest, Cow, Boletus,
+    ];
+    assert_eq!(rows.len(), kinds.len(), "видов растений");
+    let line = |kind: PlantKind| -> Variant {
+        let breed = kind.breed();
+        let wood = breed.wood.iter();
+        let wood = wood.map(|&(item, count)| Variant::from_iter([u32::from(item.0), count]));
+        let line: Vec<Variant> = vec![
+            breed.name.into(),
+            breed.fruit.0.into(),
+            breed.full.into(),
+            breed.ripens.into(),
+            breed.grows.into(),
+            breed.chop.into(),
+            breed.seed.0.into(),
+            breed.spare.into(),
+            wood.collect(),
+            kind.is_tree().into(),
+            kind.is_fixed().into(),
+            kind.takes_dna().into(),
+        ];
+        line.into()
+    };
+    let wrong = rows.iter().zip(kinds).filter(|(row, kind)| {
+        let same = **row == line(*kind);
+        if !same {
+            eprintln!("{kind:?}\n  Godot {row:?}\n  Rust  {:?}", line(*kind));
+        }
+        !same
+    });
+    wrong.count()
 }
 
 /// Какое растение под лапой, какое ближе к котику и прорастёт ли семечко.

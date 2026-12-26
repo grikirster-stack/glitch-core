@@ -19,7 +19,7 @@ mod touch;
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use garden::{Barren, Picked, Sower, Tended};
-pub use plant::{Plant, Stage, GROWN, WILD};
+pub use plant::{Breed, Plant, Stage, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
 pub use registry::{Denial, Taken};
 pub use touch::{Deed, Key, Reply, Tap, Target};

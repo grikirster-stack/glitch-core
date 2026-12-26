@@ -67,16 +67,17 @@ pub enum Stage {
 }
 
 /// Что даёт вид и сколько растёт (`Plant.KINDS`).
-pub(super) struct Breed {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Breed {
     kind: PlantKind,
     /// Имя в файле.
-    name: &'static str,
+    pub name: &'static str,
     /// Что на нём зреет, сколько помещается и за сколько секунд вырастает одно.
     pub fruit: Item,
     pub full: u8,
     pub ripens: f64,
     /// За сколько секунд росток становится взрослым.
-    grows: f64,
+    pub grows: f64,
     /// Сколько секунд рубить.
     pub chop: f64,
     /// Что остаётся от ствола. Юное дерево даёт только первое и одну штуку.
@@ -128,7 +129,7 @@ const BREEDS: [Breed; 11] = [
 ];
 
 impl PlantKind {
-    pub(super) fn breed(self) -> &'static Breed {
+    pub fn breed(self) -> &'static Breed {
         &BREEDS[self as usize]
     }
 
