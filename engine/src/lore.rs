@@ -1,6 +1,11 @@
-//! «Первая семёрка», названия мест и добрые слова погибшему из scripts/autoload/lore.gd.
-//! Главы и записки пока остаются в Godot. Они берут числа из той же случайной
-//! последовательности, поэтому порядок выборки менять нельзя.
+//! «Первая семёрка», названия мест и добрые слова погибшему из scripts/autoload/lore.gd. Дневник,
+//! письма и записки — в [`tales`]. Все берут числа из одной последовательности, поэтому порядок
+//! выборки менять нельзя.
+
+mod pages;
+mod tales;
+
+pub use tales::{letter_title, note_words, Chapter, Page, Tales, CAMP, LETTERS as LETTER_COUNT, PARTS};
 
 use crate::rng::Rng;
 use alloc::{format, string::String, vec::Vec};
@@ -70,10 +75,8 @@ const COMFORTS: [&str; 7] = [
     "Даже самые смелые котики иногда прячутся под лежанку. Набирайся сил!",
     "На этот раз дорога перехитрила котика. Завтра — наоборот!",
 ];
-/// Столько чисел между местами и порядком утешений берут главы и бывший эпилог победы: его уже
-/// нет, но порядок утешений у каждого сида остался прежним. Главе нужны четыре: вид текста,
-/// руда, тоннель и сколько чего, но у одной из девяти это «сколько» одно.
-const CHAPTER_ROLLS: usize = 9 * 4 - 1;
+/// Столько чисел между дневником и порядком утешений брал эпилог победы. Его уже нет, но порядок
+/// утешений у каждого сида остался прежним.
 const EPILOGUE_ROLLS: usize = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -102,6 +105,26 @@ impl Cat {
         // После г, к, х, ж, ч, ш, щ пишется «и».
         let soft = last == Some('я') || stem.ends_with(['г', 'к', 'х', 'ж', 'ч', 'ш', 'щ']);
         format!("{stem}{}", if soft { "и" } else { "ы" })
+    }
+
+    /// Винительный: «спросим Барсика», «спросим Дуню».
+    fn accusative(&self) -> String {
+        self.decline(["а", "ю", "у"])
+    }
+
+    /// Творительный: «с Барсиком», «с Дуней».
+    fn instrumental(&self) -> String {
+        self.decline(["ом", "ей", "ой"])
+    }
+
+    /// Окончания кота, кошки на «я» и кошки на «а».
+    fn decline(&self, [his, soft, hard]: [&str; 3]) -> String {
+        if !self.female {
+            return format!("{}{his}", self.name);
+        }
+        let mut letters = self.name.chars();
+        let end = if letters.next_back() == Some('я') { soft } else { hard };
+        format!("{}{end}", letters.as_str())
     }
 }
 
@@ -197,10 +220,8 @@ pub struct Comfort {
 
 impl Comfort {
     pub fn new(home_seed: i64) -> Self {
-        let mut rng = Rng::new(home_seed ^ SALT);
-        let seven = pick_seven(&mut rng);
-        Lore::name_places(seven, &mut rng);
-        for _ in 0..CHAPTER_ROLLS + EPILOGUE_ROLLS {
+        let (_, mut rng) = Tales::write(home_seed);
+        for _ in 0..EPILOGUE_ROLLS {
             rng.pick(1);
         }
         let mut order = core::array::from_fn(|i| i);
