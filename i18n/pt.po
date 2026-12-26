@@ -1957,6 +1957,11 @@ msgstr "O sósia de {имя_р} agora mora perto do núcleo: se esquenta com a l
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
+msgid "Двойник {имя_р} уже машет нам лапой — точь-в-точь как {имя}, только чуть позже."
+msgstr "O sósia de {имя_р} já acena com a pata — igualzinho a {имя}, só que um pouco depois."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
 msgid "Двойник {имя_р} ходит за нами хвостиком и замирает, стоит на него посмотреть."
 msgstr "O sósia de {имя_р} nos segue como uma sombra e fica parado assim que você olha para ele."
 
@@ -1972,13 +1977,13 @@ msgstr "O sósia não é mau. Ele só não sabe quem ser, por isso nos espia."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "До встречи! Или здравствуй — смотря с какой стороны читать."
-msgstr "Até logo! Ou olá — depende de onde você começa a ler."
+msgid "Дневник оставляем тебе, а письма ищи в чужих краях — там, где терминалы."
+msgstr "O diário é seu. Nossas cartas esperam em outras terras, nos terminais."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "До точки {место} — {n} {#ступенька|ступеньки|ступенек}: мы считали все вместе и два раза сбились."
-msgstr "Até {место} são {n} {#passo|passos|passos}: contamos todos juntos e perdemos a conta duas vezes."
+msgid "Дневник я {положил|положила} на видное место. {имя} и {~его|её} двойник передают привет."
+msgstr "Deixei o diário num lugar bem visível. {имя} e o sósia mandam lembranças."
 
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
@@ -2012,8 +2017,13 @@ msgstr "Em {n} {#hora|horas|horas} tecemos sete caminhas. Cada uma levou três t
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Зажигай его, когда стемнеет: так радугу видно дальше."
-msgstr "Acenda quando escurecer: assim o arco-íris se vê de mais longe."
+msgid "Заблудишься — стой на месте и звони: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»"
+msgstr "Se você se perder, fique onde está e toque: dois curtos e um longo. Quer dizer: “Estou aqui, responda!”"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "Завтра разлетаемся искать, кто стучит: по котику на край. Письма — в терминалах. До встречи!"
+msgstr "Amanhã voamos atrás de quem bate: um gatinho em cada terra. Cartas, nos terminais. Até logo!"
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 #: scripts/autoload/lore.gd
@@ -2288,8 +2298,8 @@ msgstr "Raiozinho"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Лучом можно мигать, как фонариком: {n} {#вспышка|вспышки|вспышек} за вечер — и все знают, что ужин готов."
-msgstr "O raio pisca como lanterna: {n} {#piscada|piscadas|piscadas} ao anoitecer — e todos sabem: o jantar está pronto."
+msgid "Лучом можно мигать, как фонариком: две короткие, одна длинная. Это значит: «Я здесь, отзовись!»"
+msgstr "O raio pisca como lanterna: dois curtos e um longo. Quer dizer: “Estou aqui, responda!”"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2477,6 +2487,11 @@ msgstr "Na chamada tocam {n} {#sininho|sininhos|sininhos}, mas somos sete."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
+msgid "На рассвете летим искать, кто стучит из-под земли: по котику на край. Письма оставим в терминалах."
+msgstr "Ao amanhecer voamos atrás de quem bate debaixo da terra: um gatinho em cada terra. As cartas ficam nos terminais."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
 msgid "Нас восемь?"
 msgstr "Somos oito?"
 
@@ -2623,11 +2638,6 @@ msgstr "Correio"
 #: scripts/autoload/lore.gd
 msgid "Поющая"
 msgstr "Cantante"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Правило простое: заблудишься — стой на месте и звони. Тебя найдут."
-msgstr "A regra é simples: se você se perder, fique onde está e toque o sininho. Vamos encontrar você."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -2941,11 +2951,6 @@ msgstr "Quentinho"
 msgid "Уголь в горелке даёт красный луч, медная руда — зелёный, кристалл — синий. Проверено на собственных усах."
 msgstr "Carvão no queimador dá raio vermelho; minério de cobre, verde; cristal, azul. Testado nos nossos bigodes."
 
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Улетели мы на рассвете. Двойник {имя_р} махал нам лапой — точь-в-точь как {имя}, только чуть позже."
-msgstr "Partimos voando ao amanhecer. O sósia de {имя_р} acenou com a pata — igualzinho a {имя}, só que um pouco depois."
-
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
 msgid "Усатик"
@@ -3090,13 +3095,8 @@ msgstr "Farfalhão"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Это последняя страница. Мы улетаем открывать новые края, а дневник оставляем тебе."
-msgstr "Esta é a última página. Partimos voando para descobrir terras novas e deixamos o diário para você."
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Этот дневник я {положил|положила} на видное место. {имя} и {~его|её} двойник передают тебе привет."
-msgstr "Deixei este diário num lugar bem visível. {имя} e o sósia mandam lembranças."
+msgid "Это последняя страница. Из-под земли кто-то стучит, и мы летим искать, кто: по котику на край."
+msgstr "Última página. Alguém bate debaixo da terra, e voamos para ver quem é: um gatinho em cada terra."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -3374,6 +3374,14 @@ msgstr "médio"
 #: scripts/autoload/sfx.gd
 msgid "тихо"
 msgstr "baixo"
+
+#: scripts/autoload/tech.gd
+msgid "{title} — сложено! Прочитай в журнале (J)"
+msgstr "{title} — completa! Leia no diário (J)"
+
+#: scripts/autoload/tech.gd
+msgid "{title}: кусочек {n} из {all} (J)"
+msgstr "{title}: pedaço {n} de {all} (J)"
 
 #: scripts/autoload/tech.gd
 msgid "Журнал: глава «{title}» (J)"
@@ -9354,6 +9362,161 @@ msgstr "isto não é um arquivo de jogo salvo"
 msgid "записи нет"
 msgstr "não há registro"
 
+#. приписка двойника — тени, которая повторяет котика; {тот_р} — кличка этого котика. О себе двойник говорит без рода
+#: scripts/core/seven_letters.gd
+msgid "P.S. Это уже я, двойник. Карандаш {тот_р} у меня! А имени у меня нет. Придумаешь?"
+msgstr "P.S. Agora sou eu, o sósia. Estou com o lápis de {тот_р}! Mas não tenho nome. Você inventa um?"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "А потом {вспомнил|вспомнила}: так учатся котята! Там, внутри, спит котёнок. Во сне он играет с нами. Тени — это его сны."
+msgstr "Aí me lembrei: é assim que filhotes aprendem! Lá dentro dorme um. Sonhando, ele brinca com a gente. As sombras são seus sonhos."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Ветра нет, а гора подо мной — вверх-вниз, вверх-вниз. Тихонько, как бок у спящего котика. Мурра дышит!"
+msgstr "Não há vento, mas a montanha sobe e desce, sobe e desce. De mansinho, como a barriga de um gato dormindo. Murra respira!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Вчера на чай зашла тень. Взяла чашку точь-в-точь как я и даже подула. Чай — мимо, а ей всё равно понравилось."
+msgstr "Ontem uma sombra veio tomar chá. Pegou a xícara igualzinho a mim e até soprou. Derramou tudo, mas adorou."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Жарко, как под одеялом! Все говорят: Ядро сломалось. Я {спустился|спустилась} и {проверил|проверила}. Целое, ни одной трещинки."
+msgstr "Está quente como debaixo do cobertor! Todos dizem que o Núcleo quebrou. Desci e olhei: inteiro, nem uma rachadura."
+
+#. после посадки в новом краю: {роль} {имя} — котик Первой семёрки, род — {~he|she}. Одна строка ленты: не длиннее 56 знаков вместе с кличкой
+#: scripts/core/seven_letters.gd
+msgid "Здесь побывал{~|а} {роль} {имя} и оставил{~|а} тебе письмо!"
+msgstr "Aqui passou {~o|a} {роль} {имя} e deixou uma carta para você!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Котёнок приходит, когда его зовут по имени. А имени ему никто не дал. Чей он? Ответ откопал{~|а} {имя} в Костяном краю."
+msgstr "Um filhote vem quando chamam pelo nome. Mas ninguém lhe deu um. De quem ele é? {имя} achou a resposta na Terra dos Ossos."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Кричу: «Ты кто?» Молчит. Наверное, сам не знает. Спросим {имя_в}: {~он вырастил|она вырастила} шестерых котят. Лети в Ёлочный лес!"
+msgstr "Grito: “Quem é você?” Silêncio. Talvez nem ele saiba. Pergunte a {имя_в}: criou seis filhotes. Voe até a Floresta de Pinheiros!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Кто там — пока не знаю. Но он нас слышит! Дальше ищет {роль} {имя}: {~он|она} в Грибном лесу, лечит всех чаем."
+msgstr "Ainda não sei quem é. Mas ele nos ouve! Agora quem procura é {~o|a} {роль} {имя}, na Floresta de Cogumelos: cura todos com chá."
+
+#. подпись под письмом: {автор_позывной} — позывной котика, звоночек на ошейнике; кавычки — как в языке
+#: scripts/core/seven_letters.gd
+msgid "Мой звоночек — «{автор_позывной}». Позовёшь — отзовусь!"
+msgstr "Meu sininho é “{автор_позывной}”. Chame que eu respondo!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Мур из Снега! Слышишь стук из-под земли: две короткие, одна длинная? Мы разлетелись искать, кто это, — по котику на край."
+msgstr "Mrr de Neve! Ouviu as batidas debaixo da terra: duas curtas e uma longa? Voamos para descobrir quem é: um gatinho em cada terra."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Мы звали его по-всякому, он молчит. Новому миру имя даёт тот, кто сам его строит. Это ты! Ждём тебя на краю карты."
+msgstr "Tentamos todos os nomes, e nada. Quem dá nome a um mundo novo é quem o constrói. É você! Esperamos você na beira do mapa."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Наконец я {понял|поняла}: гость ищет дверь со своим именем. Табличку я {сделал|сделала}, а написать на ней нечего. Имени-то я не знаю!"
+msgstr "Enfim entendi: um convidado procura a porta com o seu nome. Fiz a placa, mas o que escrevo? Não sei o nome dele!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Она такая большая, что мы живём у неё на спине. Спит клубком, а в серединке спит её котёнок — новый мир. Он и стучит."
+msgstr "Ela é tão grande que moramos nas costas dela. Dorme enroladinha, e no meio dorme seu filhote — um mundo novo. É ele quem bate."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "От этого у меня травы нет. {Роль} {имя} думает, что тому, кто стучит, нужен дом. И строит его в Городе котиков."
+msgstr "Para isso não tenho erva. {Роль} {имя} acha que quem bate precisa de uma casa. E está construindo uma na Cidade dos Gatos."
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Ёлочного леса"
+msgstr "Carta da Floresta de Pinheiros"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Адского края"
+msgstr "Carta da Terra da Lava"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Города котиков"
+msgstr "Carta da Cidade dos Gatos"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Грибного леса"
+msgstr "Carta da Floresta de Cogumelos"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Костяного края"
+msgstr "Carta da Terra dos Ossos"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо из Снега"
+msgstr "Carta de Neve"
+
+#. название письма Первой семёрки — откуда оно; стоит в журнале и в уведомлении «Письмо из Снега: кусочек 1 из 3»
+#: scripts/core/seven_letters.gd
+msgid "Письмо с Гор"
+msgstr "Carta das Montanhas"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Послушать бы её снизу, у самого Ядра. Лучше всех слышит {имя}, наш {роль}. Ищи {~его|её} в Адском краю."
+msgstr "Seria bom escutar de baixo, pertinho do Núcleo. Quem ouve melhor é {имя}, {~nosso|nossa} {роль}. Procure na Terra da Lava."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Снизу не разглядеть — посмотрим сверху. {Роль} {имя} уже в Горах, на самой высокой вершине. Лети к {~нему|ней}!"
+msgstr "Daqui de baixo não dá para ver: vamos olhar de cima. {Роль} {имя} já está nas Montanhas, no pico mais alto. Voe até {~ele|ela}!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Спрашиваю: «Как тебя зовут?» А она: «Как тебя зовут?» Повторяет! Выходит, своего имени у теней нет. Обидно за них."
+msgstr "Pergunto: “Qual é o seu nome?” E ela: “Qual é o seu nome?” Só repete! As sombras não têm nome próprio. Coitadinhas."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Тогда я {приложил|приложила} к нему ухо. Это не поломка! Там внутри кто-то живой. Стучит и ждёт: «Я здесь, отзовись!»"
+msgstr "Então encostei a orelha nele. Não está quebrado! Tem alguém vivo lá dentro. Bate e espera: “Estou aqui, responda!”"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Тут тень ходит за мной хвостиком. Я зеваю — она зевает, я чешу ухо — она чешет. Сначала я {думал|думала}, что дразнится."
+msgstr "Aqui uma sombra me segue por toda parte. Bocejo — ela boceja, coço a orelha — ela coça. Achei que estava zombando de mim."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я {думал|думала}, больше мурозавра никого нет. Копаю глубже — а там тёплое, мягкое и мурлычет. Это бок! Мурра — кошка!"
+msgstr "Eu achava que ninguém era maior que o murossauro. Cavo mais fundo: quente, macio e ronrona. É uma barriga! Murra é uma gata!"
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я {поставил|поставила} маяк и мигаю в ответ. Сегодня мне ответили! Только не с неба, а из-под снега: тук, тук, ту-у-ук."
+msgstr "Montei um farol e pisco de volta. Hoje me responderam! Só que não do céu, e sim debaixo da neve: toc, toc, to-o-oc."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я {построил|построила} домик тому, кто стучит. Не пришёл! {Построил|Построила} второй, третий… Так и вышел целый Город котиков."
+msgstr "Fiz uma casinha para quem bate. Não veio! Fiz outra, e mais outra… E assim nasceu a Cidade dos Gatos inteira."
+
+#. шаблон лора (правила — в шапке lore.gd): {имя} — кто ищет дальше, автора зовут {автор}; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка в падежах; род автора — {he|she}, род {имя} — {~he|she}. Не длиннее 140 знаков вместе с кличками. Кто стучит, до пятого письма не говорим: он «кто-то»
+#: scripts/core/seven_letters.gd
+msgid "Я выше облаков! Отсюда видно всю Мурру. Она круглая и мохнатая от лесов, будто кто-то огромный свернулся клубком."
+msgstr "Estou acima das nuvens! Dá para ver Murra inteira. É redonda e peluda de florestas, como se alguém enorme dormisse enrolado."
+
 #: scripts/core/shine_threads.gd
 msgid "{name} нитка твоя! {colors} блестят."
 msgstr "{name}: é sua! {colors} cintilam."
@@ -10461,6 +10624,10 @@ msgid "%s и линза"
 msgstr "%s e a lente"
 
 #: scripts/entities/player.gd
+msgid "%s и подарок"
+msgstr "%s e um presente"
+
+#: scripts/entities/player.gd
 msgid "%s не пуст: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»"
 msgstr "%s não está vazio: abra com [E] e tire tudo — acima da barra rápida aparece o botão “Pegar”"
 
@@ -10477,16 +10644,12 @@ msgid "%s — подойди к призраку ближе"
 msgstr "%s — chegue mais perto do fantasma"
 
 #: scripts/entities/player.gd
+msgid "%s, чертёж и подарок"
+msgstr "%s, um projeto e um presente"
+
+#: scripts/entities/player.gd
 msgid "%s: %s прочитан — %s."
 msgstr "%s: %s lido — %s."
-
-#: scripts/entities/player.gd
-msgid "%s: глава журнала и подарок."
-msgstr "%s: um capítulo do diário e um presente."
-
-#: scripts/entities/player.gd
-msgid "%s: глава журнала, чертёж и подарок."
-msgstr "%s: um capítulo do diário, um projeto e um presente."
 
 #: scripts/entities/player.gd
 msgid "+%d здоровья"
@@ -10628,6 +10791,10 @@ msgstr "Carregado: %s"
 #: scripts/entities/player.gd
 msgid "Занято"
 msgstr "Ocupado"
+
+#: scripts/entities/player.gd
+msgid "Записка: «%s»"
+msgstr "Bilhete: “%s”"
 
 #: scripts/entities/player.gd
 msgid "Запуск считает хост"
@@ -11335,12 +11502,8 @@ msgid "бесплатно: это мастерская"
 msgstr "de graça: é a oficina"
 
 #: scripts/entities/player.gd
-msgid "глава журнала и подарок"
-msgstr "um capítulo do diário e um presente"
-
-#: scripts/entities/player.gd
-msgid "глава журнала, чертёж и подарок"
-msgstr "um capítulo do diário, um projeto e um presente"
+msgid "глава журнала"
+msgstr "um capítulo do diário"
 
 #: scripts/entities/player.gd
 #: scripts/machines/cat_statue.gd
@@ -11356,6 +11519,10 @@ msgstr "de outro jogador"
 #: scripts/machines/ski_rental.gd
 msgid "за %s"
 msgstr "por %s"
+
+#: scripts/entities/player.gd
+msgid "записка"
+msgstr "um bilhete"
 
 #: scripts/entities/player.gd
 #: scripts/machines/pylon.gd
@@ -11384,6 +11551,10 @@ msgid "крот"
 msgstr "uma toupeira"
 
 #: scripts/entities/player.gd
+msgid "кусочек письма"
+msgstr "um pedaço de carta"
+
+#: scripts/entities/player.gd
 msgid "мышка"
 msgstr "um ratinho"
 
@@ -11394,6 +11565,10 @@ msgstr "uma bola"
 #: scripts/entities/player.gd
 msgid "пингвин"
 msgstr "um pinguim"
+
+#: scripts/entities/player.gd
+msgid "подарок"
+msgstr "um presente"
 
 #: scripts/entities/player.gd
 #: scripts/ui/hud.gd
@@ -11425,6 +11600,10 @@ msgstr "o terminal “%s”"
 #: scripts/entities/player.gd
 msgid "улитка"
 msgstr "um caracol"
+
+#: scripts/entities/player.gd
+msgid "чертёж и подарок"
+msgstr "um projeto e um presente"
 
 #: scripts/entities/player.gd
 msgid "ящерица"
@@ -20096,6 +20275,10 @@ msgid "Отложить яблоко"
 msgstr "Reservar uma maçã"
 
 #: scripts/ui/journal_panel.gd
+msgid "ПИСЬМА"
+msgstr "CARTAS"
+
+#: scripts/ui/journal_panel.gd
 msgid "Перевернуть вывеску"
 msgstr "Virar o letreiro"
 
@@ -20236,6 +20419,10 @@ msgid "Это отправляют почтовой ракетой: заказ �
 msgstr "Isto se envia com o foguete do correio: o pedido do mundo aparece no quadro dele."
 
 #: scripts/ui/journal_panel.gd
+msgid "Этот кусочек — в терминале края «%s»."
+msgstr "Este pedaço está num terminal de “%s”."
+
+#: scripts/ui/journal_panel.gd
 msgid "Яблоко отложено. Забери за %d колоска без ремонта."
 msgstr "Sua maçã está guardada. Pegue por %d espigas sem consertar a placa."
 
@@ -20246,6 +20433,10 @@ msgstr "Maçã reservada. Traga %d espigas quando quiser."
 #: scripts/ui/journal_panel.gd
 msgid "глав %d/%d · записок %d"
 msgstr "capítulos %d/%d · bilhetes %d"
+
+#: scripts/ui/journal_panel.gd
+msgid "глав {chapters}/{all} · писем {letters}/{lands}"
+msgstr "capítulos {chapters}/{all} · cartas {letters}/{lands}"
 
 #: scripts/ui/journal_panel.gd
 #: scripts/ui/server_browser.gd

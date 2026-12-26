@@ -1990,6 +1990,18 @@ func _place_ruin_cache(i: int, cx: int, base: int, half: int) -> void:
 	ruin_cache_ms += float(Time.get_ticks_usec() - t0) / 1000.0
 
 
+## Сид дома узнали уже после постройки мира (Voyage.home_seed: загрузка, кадр хоста). Котики Первой
+## семёрки — от него: таблички мастерских и названия тайников пишутся заново. Хозяева и содержимое — от
+## сида края, их это не трогает.
+func rename_ruins() -> void:
+	for rc in ruin_caches:
+		rc["name"] = Lore.place_name("ruin", int(rc["index"]))
+		rc["owner"] = String(Lore.ruin_owner(int(rc["index"])).get("full", ""))
+		if is_instance_valid(rc["sign"]):
+			rc["sign"].title = rc["name"]
+			rc["sign"].queue_redraw()
+
+
 ## Клетки у сундука, где герой встаёт: воздух на две клетки вверх, не терминал.
 ## В узкой руине (half 3) одна клетка попадает в радиус E терминала, и сундук
 ## не открыть. Чистим обе стороны, чтобы встать можно было не у терминала.

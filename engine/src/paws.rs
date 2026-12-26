@@ -92,6 +92,10 @@ pub enum Event {
         cell: Cell,
         item: Item,
     },
+    /// Под курсором постройка, которая крутится. Вещь в лапе тогда ни при чём.
+    Turned {
+        cell: Cell,
+    },
     Refused {
         cell: Cell,
         why: Refusal,
@@ -106,6 +110,8 @@ pub struct Land<'a> {
     pub sheath: &'a mut [u8],
     /// Стоит ли в клетке постройка.
     pub built: &'a dyn Fn(i32, i32) -> bool,
+    /// Крутится ли она.
+    pub turns: &'a dyn Fn(i32, i32) -> bool,
     /// Нельзя ли здесь копать.
     pub guarded: &'a dyn Fn(i32, i32) -> bool,
     pub vent: &'a dyn Fn(i32, i32) -> bool,
@@ -297,6 +303,13 @@ impl Paws {
             }
         } else if self.pause <= 0. && near {
             self.pause = PLACE_GAP;
+            if (land.turns)(cell.0, cell.1) {
+                // Одно нажатие — один поворот.
+                if fresh {
+                    self.events.push(Event::Turned { cell });
+                }
+                return;
+            }
             match self.apply(land, hero, bag, traits, cell, fresh) {
                 // Пока кнопка зажата, отказ не повторяют.
                 Err(why) if fresh => self.refuse(cell, why),

@@ -201,6 +201,7 @@ func _start() -> void:
 	var mark := BaseMark.new()
 	mark.name = "BaseMark"
 	add_child(mark)
+	add_child(LetterMarks.new())   # письма Первой семёрки в чужих краях: конверты и листок (ADR-039)
 	Game.player = player
 	UI.bind(player)
 	if mission_id != "" and not Net.is_client():

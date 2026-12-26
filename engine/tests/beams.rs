@@ -359,7 +359,7 @@ fn neuron_turns_together_with_its_weights() {
         .put(105, 50, RIGHT, Device::neuron([0, 0, 1, 0], 1))
         .run(2);
     assert_eq!(field.color(107, 50), GREEN);
-    field.beams.at_mut(at(105, 50)).unwrap().turn();
+    field.beams.at_mut(at(105, 50)).unwrap().turn(4);
     field.run(2);
     // Теперь выход вниз, а прежний вход смотрит вверх: слева светить бесполезно.
     assert_eq!([field.color(107, 50), field.color(105, 52)], [0, 0]);

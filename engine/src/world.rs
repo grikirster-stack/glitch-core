@@ -9,11 +9,13 @@ mod clock;
 mod plant;
 mod power;
 mod refit;
+mod registry;
 
 pub use building::{Building, Chest};
 pub use clock::{Clock, Pace, STEP};
 pub use plant::{Plant, GROWN, WILD};
 pub use power::{Burner, Ember, Pharos, Sky, Work};
+pub use registry::{Denial, Taken};
 
 use crate::{
     beams::{Beams, Doors, WHITE},
@@ -22,6 +24,7 @@ use crate::{
         Catalog, Item,
     },
     cells::{Cells, WATER_FULL},
+    drops::Drop,
     flora,
     godot::Variant,
     hero::Hero,
@@ -132,6 +135,8 @@ pub struct GameWorld {
     beam_lights: Vec<LightId>,
     pub plants: Vec<Plant>,
     pub loot: Vec<Loot>,
+    /// Что высыпалось из построек и ещё не лежит на земле.
+    pub spilled: Vec<Drop>,
     pub hero: Hero,
     pub bag: Inventory,
     pub clock: Clock,
@@ -171,7 +176,7 @@ impl GameWorld {
         // Края, которого здесь нет, добавила игра новее.
         let biome = biome.ok_or(Error::Newer)?;
         let mut file = rest.take("world");
-        let land = World::generate_at(summary.seed, biome, refuge(&file)?);
+        let land = World::visit_at(summary.home_seed, summary.seed, biome, refuge(&file)?);
         if land.city.is_some() && file.int("city", 1) < CITY_LAYOUT {
             return Err(Error::Old);
         }
@@ -246,6 +251,7 @@ impl GameWorld {
             explored: vec![0; WIDTH * HEIGHT].into_boxed_slice(),
             plants: wild.into_iter().map(Plant::wild).collect(),
             loot: Vec::new(),
+            spilled: Vec::new(),
             hero: Hero::new(spawn),
             bag: Inventory::new(hotbar),
             spawn,
