@@ -25,6 +25,7 @@ func run() -> void:
 	player.global_position = _clearing()
 	player.vel = Vector2.ZERO
 	await wait(0.3)
+	await wait_until(func() -> bool: return player.on_ground, 3.0)   # поляна бывает ниже (сид 31415)
 	var v = Game.voyage
 	ok("у мира есть котолёт и игрок на поляне", v != null and player.on_ground)
 	if v == null:
