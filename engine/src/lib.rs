@@ -36,6 +36,7 @@ pub mod drops;
 pub mod hero;
 pub mod inventory;
 pub mod paws;
+pub mod room;
 pub mod skills;
 
 // Мир, в котором играют: всё это вместе.
@@ -43,8 +44,10 @@ pub mod world;
 
 // Картинка.
 pub mod art;
+pub mod cabin;
 pub mod canvas;
 pub mod cat;
+pub mod critters;
 pub mod decor;
 pub mod discovery;
 pub mod firework;
@@ -65,6 +68,7 @@ pub mod shades;
 pub mod shadow;
 pub mod skis;
 pub mod sky;
+pub mod space;
 pub mod sparks;
 pub mod street;
 mod tilt;

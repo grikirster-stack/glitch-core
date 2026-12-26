@@ -238,10 +238,10 @@ fn profile(file: &[u8]) -> Vec<(&'static str, Option<String>)> {
 /// Переставить клавиши подряд: по два байта, действие и новая клавиша.
 fn assign(moves: &[u8]) -> Vec<(&'static str, Option<String>)> {
     let mut keys = Keymap::default();
-    let steps = moves.chunks_exact(2).map(|step| {
-        let swapped = keys.assign(step[0], step[1]).unwrap_or(0);
+    let steps = moves.as_chunks().0.iter().map(|&[action, key]| {
+        let swapped = keys.assign(action, key).unwrap_or(0);
         let now = USUAL.map(|usual| keys.physical(usual));
-        format!("{} {swapped} {now:?}", is_free(step[1]))
+        format!("{} {swapped} {now:?}", is_free(key))
     });
     let steps: Vec<_> = steps.collect();
     let mut config = ConfigFile::default();

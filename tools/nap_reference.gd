@@ -127,7 +127,7 @@ func _sleeper(Recorder: GDScript) -> GDScript:
 	var from := source.find("\tvar lie: float = sleep_anim\n")
 	var to := source.find("\t# Под водой — пузырьки", from)
 	assert(from > 0 and to > from, "Player._draw теперь другой")
-	var code := STUB + source.substr(from, to - from) + "\n"
+	var code := STUB.replace("\r\n", "\n") + source.substr(from, to - from) + "\n"
 	for name: String in CONSTANTS:
 		from = source.find("\nconst %s: " % name)
 		assert(from > 0, "В player.gd нет " + name)
