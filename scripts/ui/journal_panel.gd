@@ -2361,6 +2361,7 @@ func _draw_chapters(font: Font) -> void:
 		_draw_list_tab(font, true, tr("ПИСЬМА"), mp)
 	else:
 		_head(font, _blk["chapters"], tr("ГЛАВЫ"))
+	var lit: int = RollCall.lit() if show_letters else 0
 	for i in _list_size():
 		var r: Rect2 = _chapter_rect(i)
 		var read: bool = _row_open(i)
@@ -2377,8 +2378,14 @@ func _draw_chapters(font: Font) -> void:
 			# Значок края — тот же, что на карте полётов и на доске почты.
 			Biomes.draw_mark(self, Vector2(r.position.x + 5.0, floorf(r.get_center().y - 4.0)), SevenLetters.LANDS[i])
 			pad = 20.0
+		var room: float = r.size.x - pad - 2.0
+		var seat: int = RollCall.seat_of(i)
+		if show_letters and seat >= 0 and ((lit >> seat) & 1) != 0:
+			# Отозвался на сигнал: тот же огонёк, что над ядром и в телескопе.
+			RollCallFx.star(self, Vector2(r.end.x - 9.0, floorf(r.get_center().y)), RollCall.tone(seat), 4.0)
+			room -= 18.0
 		draw_string(font, r.position + Vector2(pad, floorf(r.size.y * 0.5) + 5.0),
-				fit_line(font, letter_label(i) if show_letters else chapter_label(i), fs, r.size.x - pad - 2.0),
+				fit_line(font, letter_label(i) if show_letters else chapter_label(i), fs, room),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 

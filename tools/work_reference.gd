@@ -1,8 +1,8 @@
 extends "res://tools/play_reference.gd"
 ## Эталон ADR-037: хозяйство с работниками. В каждом крае — запертый двор: сад с корзинами и пеньками,
-## тележки с сундуками и приёмниками, верстаки с очередью образцов, ящики заказа с носильщиками, копилки,
-## огоньки и горелки, которые светят на места приказами. Над двором канатка: гондола возит заказанное
-## от станции к станции. Котики собирают, рубят, возят, мастерят, носят,
+## тележки с сундуками и приёмниками, верстаки с очередью образцов, ящики заказа с носильщиками, удочки у
+## пруда, копилки, огоньки и горелки, которые светят на места приказами. Над двором канатка: гондола возит
+## заказанное от станции к станции. Котики собирают, рубят, возят, мастерят, носят, рыбачат,
 ## просят рыбку, спят, переходят с места на место. Двор вокруг меняется: рассветает и темнеет, котиков
 ## нанимают, сундуки набивают и опустошают, заказы и образцы меняют, проходы закладывают, места ломают.
 ## Сам котик гладит работников, кормит и растит копилки, ставит, крутит и забирает места.
@@ -26,13 +26,14 @@ const SUPPLIES: Array[int] = [IDs.I.SAND, IDs.I.SAND, IDs.I.COPPER_ORE, IDs.I.CO
 const ENDS: Array[String] = ["Chest", "Chest", "Chest", "OrderBox", "OrderBox", "Burner", "Ember", "Press", "Oven", "WormFeeder",
 	"RequestBox", "Barrel"]
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
-const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber"]
+const PLACES: Array[String] = ["Basket", "Cart", "Bench", "Lumber", "Rod"]
 const HELD: Array[int] = [IDs.I.WORK_BASKET, IDs.I.WORK_CART, IDs.I.FISH_PAIL, IDs.I.WORKBENCH, IDs.I.WORK_LUMBER, IDs.I.ORDER_BOX,
 	IDs.I.GLASS, IDs.I.COAL, IDs.I.CHERRY, IDs.I.NONE]
 ## О работниках и копилках ядро говорит само, остальные слова за него подбирает клиент. Кто сказал, видно
 ## по вызовам: эти файлы, эти функции котика и итог смены на рассвете.
-const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "workers.gd", "fish_pail.gd"]
-const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell"]
+const SPEAKERS: Array[String] = ["workplace.gd", "work_basket.gd", "work_cart.gd", "work_bench.gd", "work_rod.gd", "workers.gd",
+	"fish_pail.gd"]
+const SPEAKING: Array[String] = ["_pail_put", "_pail_grow", "_farm_tell", "_critter_input"]
 
 var _workers: GDScript
 var _farm_book: GDScript
@@ -56,6 +57,11 @@ var _heard: Array = []
 func _run() -> void:
 	_seconds = WORK_SECONDS
 	_prepare()
+	_open_farm()
+	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
+
+
+func _open_farm() -> void:
 	_workers = load("res://scripts/world/workers.gd")
 	_farm_book = load("res://scripts/world/farm.gd")
 	_pails = load("res://scripts/machines/fish_pail.gd")
@@ -66,11 +72,13 @@ func _run() -> void:
 	_ladder = load("res://scripts/machines/machine_plates.gd")
 	_game.connect("notification", _hear)
 	_game.shift_in_scenario = true
-	_play_rooms(WORK_OUTPUT, "Хозяйство с работниками")
 
 
 func _hear(text: String, _color: Color) -> void:
 	_hear_lift(text)
+	# О новой вещи рассказывает клиент.
+	if get_stack().any(func(call: Dictionary) -> bool: return call["function"] == "_say_find"):
+		return
 	for call: Dictionary in get_stack():
 		if String(call["source"]).get_file() in SPEAKERS or call["function"] in SPEAKING:
 			_heard.append(text)
@@ -94,6 +102,8 @@ func _build_room(seed_value: int, biome: String, _garden: bool) -> PackedByteArr
 	for i in HELD.size():
 		if HELD[i] != IDs.I.NONE:
 			_hero.inv.slots[i] = ItemStack.new(HELD[i], _rng.randi_range(4, 20))
+	if _rng.randi_range(0, 1) == 0:
+		_hero.inv.slots[0] = ItemStack.new(IDs.I.WORK_ROD, 4)
 	for id: int in [IDs.I.COPPER_INGOT, IDs.I.COPPER_ORE]:
 		_hero.inv.slots[_hero.inv.hotbar_size + id % 9] = ItemStack.new(id, _rng.randi_range(1, 9))
 	return _save.encode(_save.gather())
@@ -124,16 +134,20 @@ func _furnish(room: Rect2i, _circuit: int) -> void:
 		if _rng.randi_range(0, 2) > 0:
 			_world.set_tile(x, to - 1, [IDs.T.DOOR, IDs.T.LIGHT_DOOR, IDs.T.AIR][_rng.randi_range(0, 2)])
 			_world.set_tile(x, to - 2, IDs.T.AIR)
-	var pond := _rng.randi_range(room.position.x + 2, room.end.x - 8)
-	for x in range(pond, pond + 4):
-		for y in range(room.end.y - 5, room.end.y - 3):
+	var pond := _rng.randi_range(room.position.x + 4, room.end.x - 12)
+	for x in range(pond, pond + 7):
+		for y in range(room.end.y - 5, room.end.y - 2):
 			_world.set_tile(x, y, IDs.T.WATER)
+	_fishery.ensure()
+	_fishery.add(_fishery.body_at(Vector2i(pond + 3, room.end.y - 3)), _rng.randi_range(0, 9))
 	for i in 4:
 		_orchard("Basket" if i < 2 else "Lumber")
 	for i in 5:
 		_haul()
 	for i in 3:
 		_shop()
+	for x: int in [pond - 1, pond + 7, pond - 2]:
+		_place("Rod", Vector2i(x, room.end.y - 5))
 	for i in 4:
 		_place("Pail", _free())
 	for i in 4:
@@ -373,6 +387,8 @@ func _staff() -> void:
 		if m.kind == "Cart" and _rng.randi_range(0, 2) == 0:
 			m._carry_id = FREIGHT[_rng.randi_range(0, FREIGHT.size() - 1)]
 			m._carry_n = _rng.randi_range(1, 4)
+		elif m.kind == "Rod" and _rng.randi_range(0, 3) == 0:
+			m._carry = 1
 
 
 func _plant_room(_room: Rect2i, _gap: int) -> void:
@@ -513,9 +529,14 @@ func _note_frame() -> void:
 		elif m != null:
 			var spot: Dictionary = m.worker_spot() if m.worker > 0 else {"at": Vector2.ZERO, "face": 0, "walk": false, "smoke": false,
 					"climb": false}
+			# Рыбак от удочки не отходит: дорогу к поплавку игра считает, но не показывает.
+			if m.kind == "Rod" and m.state == m.St.WORK:
+				spot = {"at": m.HOME, "face": 1, "walk": false, "smoke": false, "climb": false}
 			var code: int = m.state | m.why << 3 | int(spot["face"] > 0) << 7 | int(spot["walk"]) << 8 | int(spot["smoke"]) << 9 \
 					| int(spot["climb"]) << 10 | int(m._pet_t > 0.0) << 11 | m.light_cmd << 12 | m.worker << 15 | m.skill << 20
 			_spots.append_array([code, m._timer, spot["at"].x * 4096.0 + spot["at"].y])
+			if m.kind == "Rod":
+				_spots.append_array([m.cast, m._cast_t, m._splash_t])
 	_words.append("\n".join(_heard))
 	_heard = []
 

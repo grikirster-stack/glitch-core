@@ -190,6 +190,13 @@ impl Threat {
             gone: Vec::new(),
         }
     }
+
+    /// Котик улетел, и тени остались там. Их часы, случай и то, что они помнят о свете у него, у
+    /// игры одни на все края.
+    pub(super) fn follow(&mut self, old: &mut Self) {
+        (self.steps, self.hero_light) = (old.steps, old.hero_light);
+        core::mem::swap(&mut self.dice, &mut old.dice);
+    }
 }
 
 /// Тень под этим номером и все остальные.

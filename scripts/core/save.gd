@@ -835,8 +835,10 @@ static func apply_join(d: Dictionary) -> bool:
 	var j: Dictionary = d.duplicate()
 	j.erase("player")
 	j.erase("players")
+	var dream: int = Game.star_song.dream
 	if not apply(j):
 		return false
+	Game.star_song.dream = dream   # к этому котику Гость уже приходил: снимок после перелёта сна не повторит
 	if Net.is_client() and d.get("fair_view") is Dictionary:
 		Game.fair.apply_view(d["fair_view"])
 	return true

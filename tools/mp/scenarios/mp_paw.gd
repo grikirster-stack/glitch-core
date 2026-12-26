@@ -243,6 +243,11 @@ func run_client(i: int) -> void:
 	UI.hud.clear_notes()
 	ok("c%d: ночью Гость во сне пришёл и к клиенту" % i, await wait_until(func() -> bool: return song.dream == 3, 25.0)
 			and note_has("Гость во сне"), "сон %d, имён %d | %s" % [song.dream, song.words.size(), _notes()])
+	var again: Array = []
+	nw.snapshot_applied.connect(func() -> void: again.append(true), CONNECT_ONE_SHOT)
+	nw.request_snapshot()
+	ok("c%d: новый снимок мира, как после перелёта, — имена те же, а сон не повторится" % i, await wait_until(func() -> bool:
+		return not again.is_empty(), WAIT) and song.dream == 3 and song.words.size() == 2, "сон %d, имён %d" % [song.dream, song.words.size()])
 	await barrier("night")
 	await wait_until(func() -> bool: return share_get("state") != null, WAIT)
 	ok("c%d: за озером у клиента то же, что у хоста" % i, share_get("state") == _state(), str(_state()))

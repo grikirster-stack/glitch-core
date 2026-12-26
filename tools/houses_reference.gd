@@ -26,11 +26,7 @@ func _run() -> void:
 	var canvas = Recorder.new()
 	Recorder.pen = canvas
 	rng.seed = SEED
-	var pixels: GDScript = Recorder.open("res://scripts/core/pixel_canvas.gd", {
-		"var target: CanvasItem": "var target",
-		"static func live(canvas: CanvasItem) -> PixelCanvas:\n\tvar pc: PixelCanvas = PixelCanvas.new()":
-				"static func live(canvas):\n\tvar pc = new()",
-	})
+	var pixels: GDScript = Recorder.pixels()
 	var script: GDScript = Recorder.open_node("res://scripts/entities/village_house.gd", {
 		"PixelCanvas.can_draw()": "true",
 		"PixelCanvas.live(self)": "live.call(Pen.pen)",

@@ -52,6 +52,14 @@ pub fn decode(file: &[u8]) -> Result<LegacySave, Error> {
     }
 }
 
+/// Файл мира из любой версии: из этой или из игры на Godot.
+pub fn read(file: &[u8]) -> Result<LegacySave, Error> {
+    match decode(file) {
+        Err(Error::Foreign) => LegacySave::read(file),
+        save => save,
+    }
+}
+
 /// FNV-1a: меняется от любого испорченного байта.
 fn checksum(data: &[u8]) -> u32 {
     data.iter().fold(0x811C_9DC5, |sum, &byte| {
@@ -164,6 +172,7 @@ impl GameWorld {
         self.rainbow.save(&mut file);
         file.set("brew_state", self.secret.bits());
         file.set("workers_waiting", self.crew.save());
+        self.waters.save(&mut file);
         let favors = self.favors.iter();
         let favors = favors.map(|favor| Variant::from_iter([favor.level, favor.brought]));
         file.set("village", list(favors));

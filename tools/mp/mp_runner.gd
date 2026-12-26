@@ -37,7 +37,8 @@ const HOME_ONLY: Array = [
 	"mp_forest", "mp_house_neighbors", "mp_keeper", "mp_keeper_plaques", "mp_links", "mp_lizard",
 	"mp_milk", "mp_mountain_goats", "mp_murosaur", "mp_mushroom_garden", "mp_obsidian", "mp_passport",
 	"mp_rocket", "mp_snow_shop", "mp_squirrel", "mp_star_pie", "mp_universe", "mp_volcano", "mp_world_pack",
-	"mp_yard_neighbour", "mp_yard_play", "mp_knock", "mp_knock_server", "mp_paw", "mp_paw_server"]
+	"mp_yard_neighbour", "mp_yard_play", "mp_knock", "mp_knock_server", "mp_roll_call", "mp_roll_call_server",
+	"mp_paw", "mp_paw_server"]
 ## Сценарии про теней и ниндзя: в мире со спокойными ночами (WorldPack.calm_nights) ждать некого.
 const NIGHT_ONLY: Array = ["mp_raid_team", "mp_threat_scale"]
 
@@ -140,6 +141,11 @@ const MP_REGISTRY: Dictionary = {
 	"mp_knock_server": {"file": "mp_knock.gd", "title": "сеть: «Кто стучит?» на выделенном сервере", "clients": 1,
 		"dedicated": true, "timeout_ms": 180000,
 		"desc": "тот же пролог без героя у хоста: пока никто не вошёл, снизу не стучат; вошёл — первый вечер, ответ, версии и подарок у клиента; «серверу» росток не достаётся"},
+	"mp_roll_call": {"file": "mp_roll_call.gd", "title": "сеть: перекличка — на сигнал отвечают у каждого", "clients": 1, "timeout_ms": 180000,
+		"desc": "два письма хозяина — и у гостя отзываются те же двое, строки в ленте у обоих по одному разу, огоньки в телескопе горят и у гостя; семь писем и семь имён — котёнок поёт имя рощи и у гостя, вещи на его горизонте мигают в ответ, «А кто восьмой?» — имена всех, кто в игре"},
+	"mp_roll_call_server": {"file": "mp_roll_call.gd", "title": "сеть: перекличка на выделенном сервере", "clients": 1,
+		"dedicated": true, "timeout_ms": 180000,
+		"desc": "то же без героя у хоста: строки приходят с сервера, восьмой — гость"},
 	"mp_paw": {"file": "mp_paw.gd", "title": "сеть: лапа у озера — имена за озером одни на всех", "clients": 1, "timeout_ms": 180000,
 		"desc": "считает хост: имена приходят в снимке входа; звёздочка летит и лапа зовёт у обоих; клиент спел — роща у обоих, у хоста строка, кто дал имя; печь клиента открыла форму всем; занятый голос и имя издалека хост не принимает; пианино клиента зовёт рощу; Гость во сне — к каждому"},
 	"mp_paw_server": {"file": "mp_paw.gd", "title": "сеть: лапа у озера на выделенном сервере", "clients": 1,
@@ -449,6 +455,8 @@ const MP_SECONDS: Dictionary = {
 	"mp_fair_server": 35,
 	"mp_knock": 35,
 	"mp_knock_server": 30,
+	"mp_roll_call": 35,
+	"mp_roll_call_server": 35,
 	"mp_paw": 40,
 	"mp_paw_server": 35,
 	"mp_cauldron": 30,

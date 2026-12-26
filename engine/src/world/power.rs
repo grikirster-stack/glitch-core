@@ -2,8 +2,8 @@
 //! их скриптов в scripts/machines.
 
 use super::{
-    clock::STEP, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld, Launcher, Oven,
-    Pail, Piano, Press, Siren, SporeBed, Workplace,
+    clock::STEP, work::Rod, Barrel, Bud, Building, Cauldron, Dispenser, FlowerLamp, GameWorld,
+    Launcher, Oven, Pail, Piano, Press, Siren, SporeBed, Workplace,
 };
 use crate::{
     beams::{Device, BLUE, GREEN, RED, WHITE},
@@ -230,6 +230,7 @@ impl Work {
             Self::Bud(bud) => Some(bud.grow),
             Self::Oven(oven) => oven.progress(),
             Self::Cauldron(cauldron) => cauldron.progress(),
+            Self::Place(place) => place.has_catch().then_some(0.0),
             _ => None,
         }
     }
@@ -832,6 +833,7 @@ impl GameWorld {
             (Work::Ember(ember), _) => ember.coal >= EMBER_FUEL_MAX,
             (Work::Barrel(barrel), _) => barrel.buckets() >= BARREL_CAP,
             (Work::Pail(pail), _) => pail.room() == 0,
+            (Work::Place(_), _) if self.rod(i).is_some_and(Rod::is_full) => true,
             (Work::Place(_), _) => self.buildings[i].is_filled(),
             (_, Device::Accumulator(store)) => store.stored >= ACCUMULATOR_CAP * 0.98,
             _ => {
@@ -851,6 +853,7 @@ impl GameWorld {
             (Work::Ember(ember), _) => ember.coal == 0,
             (Work::Barrel(barrel), _) => barrel.buckets() <= 0,
             (Work::Pail(_), _) => self.is_pail_low(i),
+            (Work::Place(_), _) if self.rod(i).is_some_and(Rod::is_low) => true,
             (Work::Place(_), _) => self.buildings[i].is_short(),
             (_, Device::Accumulator(store)) => store.stored <= ACCUMULATOR_CAP * 0.1,
             _ => {

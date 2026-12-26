@@ -147,11 +147,14 @@ impl World {
         self.plant(kind, x, self.top(x))
     }
 
-    pub(super) fn place_plants(&mut self) {
+    pub(super) fn place_plants(&mut self, flat: bool) {
         let mut rng = Rng::new(self.seed ^ SALT);
         let mut taken = Taken(Vec::new());
         self.plant_village(&mut taken);
-        self.plant_wild(&mut rng, &mut taken);
+        // На ровной площадке плотность диких растений нулевая. Четыре места
+        // деревни входят в общий счёт даже там, где сама деревня не встала.
+        let wild = if flat { 0 } else { 24 };
+        self.plant_wild(&mut rng, &mut taken, wild + 4);
         let native = own_tree(self.biome).is_none();
         if native {
             self.plant_palms(&mut rng, &mut taken);
@@ -175,7 +178,10 @@ impl World {
             self.plant_small(BOLETUS, &mut taken);
             self.plant_forest(&mut taken);
         }
-        self.fill_trees(&mut taken);
+        // У ровного холста минимум деревьев равен нулю. У ельника своя посадка выше.
+        if !flat {
+            self.fill_trees(&mut taken);
+        }
         if self.has_yard {
             let Cell { x, y } = self.camp;
             self.plant(Apple, x - 14, y + 1).late = true;
@@ -210,10 +216,10 @@ impl World {
         }
     }
 
-    fn plant_wild(&mut self, rng: &mut Rng, taken: &mut Taken) {
+    fn plant_wild(&mut self, rng: &mut Rng, taken: &mut Taken, limit: usize) {
         let kinds = wild_kinds(self.biome);
         for _ in 0..400 {
-            if self.plants.len() >= 28 {
+            if self.plants.len() >= limit {
                 break;
             }
             let x = rng.int(6, W - 7);

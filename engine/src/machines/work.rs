@@ -1,6 +1,6 @@
 //! Места работников, прилавок, почта и копилка. Котика рисует его место, как и в игре.
 
-use super::{Pen, LAMP_OFF};
+use super::{plates, Pen, LAMP_OFF};
 use crate::{
     art::pal::{BEAM, BIO, FRAME, HAZARD, METAL, METAL_D, METAL_HI, SCREEN, WOOD, WOOD_D, WOOD_HI},
     beams::{self, STEPS},
@@ -8,9 +8,11 @@ use crate::{
     catalog::{Item, Machine, Rgba},
     math::{round, sin, Vec2},
     ninja::Clan,
+    pixels::Grid,
+    terrain::tile::ICE,
     worker::{self, Act, Worker},
     world::{
-        work::{Duty, Job, Why, Workplace},
+        work::{Cast, Duty, Job, Rod, Why, Workplace, SPLASH},
         GameWorld,
     },
 };
@@ -56,6 +58,11 @@ const RED: Rgba = Rgba::opaque(0xE0483E);
 const GOLD: Rgba = Rgba::opaque(0xFFD24A);
 const FISH: Rgba = Rgba::opaque(0x6FB8E8);
 const FISH_D: Rgba = Rgba::opaque(0x4E8FC0);
+/// Леска.
+const LINE: Rgba = Rgba {
+    a: 0.9,
+    ..Rgba::rgb(0.92, 0.92, 0.96)
+};
 /// Груз тележки, о котором ничего не известно.
 const LOAD: Rgba = Rgba::opaque(0x8E9AA8);
 /// Белая эмаль ракеты и копилки.
@@ -164,6 +171,87 @@ impl Pen<'_> {
                 (STEEL, [-3, y, 4, 1]),
                 (OAK_D, [-5, y + 1, 2, 1]),
             ]);
+        }
+    }
+
+    /// Удочка и рыбак: он стоит за ней лицом к воде. Леска тянется к поплавку, над водой — табличка
+    /// запаса.
+    pub(super) fn angler(&mut self, world: &GameWorld, i: usize, place: &Workplace) {
+        let Job::Rod(rod) = &place.job else { return };
+        let left = rod.water.0 < 0;
+        let share = world.buildings[i].progress;
+        let fishes = place.worker.is_some() && place.duty == Duty::Works;
+        let is_cast = fishes || rod.cast != Cast::Idle;
+        let is_dry = rod.water == (0, 0);
+        self.rod(left, is_dry || !is_cast);
+        if !is_dry {
+            let bites = fishes && (0.45..0.55).contains(&share);
+            self.float(world, i, rod, is_cast, bites);
+        }
+        let cat = figure(place).filter(|_| place.duty == Duty::Comes);
+        let cat = cat.or_else(|| {
+            Some(Worker {
+                facing: if left { -1 } else { 1 },
+                act: if fishes { Act::Stands } else { act(place) },
+                cargo: (fishes && share >= 0.55).then_some(FISH),
+                ..figure(place)?
+            })
+        });
+        self.worker(world, i, place.feet(), cat);
+    }
+
+    /// Всё, что удочка рисует над водой. `bites` — клюёт у рыбака.
+    fn float(&mut self, world: &GameWorld, i: usize, rod: &Rod, is_cast: bool, bites: bool) {
+        const LIGHT: Rgba = Rgba::opaque(0xFFF4EA);
+        const DARK: Rgba = Rgba::opaque(0x1E4A6E);
+        const CHIP: Rgba = Rgba::opaque(0xF2FBFF);
+        const CRUMB: Rgba = Rgba::opaque(0xF2C84A);
+        let side = if rod.water.0 < 0 { -1. } else { 1. };
+        let cell = world.buildings[i].cell;
+        let (across, down) = rod.water;
+        // Подо льдом поплавок стоит в лунке.
+        let is_ice = |up: &i32| world.cells.tile(cell.x + across, cell.y + down - up) == ICE;
+        let ice = (1..=down).take_while(is_ice).count() as i32;
+        let (x, y) = (f64::from(across * 16), f64::from((down - ice) * 16 - 8));
+        let hero_bites = matches!(rod.cast, Cast::Bites(_));
+        if ice > 0 {
+            self.rect(x - 5., y, 11., 2., DARK);
+            self.rect(x - 3., y + 2., 7., 1., DARK);
+            self.rect(x - 7., y - 2., 3., 2., CHIP);
+            self.rect(x + 5., y - 1., 3., 1., CHIP);
+        }
+        if is_cast {
+            let bob = if bites || hero_bites {
+                3
+            } else {
+                round(sin(self.time * 3.))
+            };
+            let float = y - 2. + f64::from(bob);
+            let (tip, end) = (Vec2::new(7. * side, -7.), Vec2::new(x, float));
+            Grid::line(self.canvas, tip, end, LINE, 1);
+            self.rect(x - 1., float - 2., 3., 2., RED);
+            self.rect(x - 1., float, 3., 2., LIGHT);
+            // У героя клюёт: «!» над поплавком мигает.
+            if hero_bites && self.time % 0.3 < 0.2 {
+                plates::alarm(self.canvas, (x as f32 - 5., y as f32 - 22.));
+            }
+        }
+        if rod.splash > 0. {
+            let up = (SPLASH - rod.splash) * 20.;
+            self.rect(x - 5., y - 2., 2., 2., LIGHT);
+            self.rect(x + 4., y - 3., 2., 2., LIGHT);
+            self.rect(x - 2., y - 6. - up, 5., 3., FISH);
+            self.rect(x + 3., y - 7. - up, 2., 5., FISH_D);
+        } else if rod.cap > 0 && !hero_bites {
+            // Табличка сдвинута от берега: рыбака она не закроет.
+            let at = Vec2::new(x + side * 12., y - 30.);
+            plates::stock(self.canvas, at, rod.fish, rod.cap);
+        }
+        if rod.is_fed {
+            for k in 0..3 {
+                let ahead = side * (5. + f64::from(k) * 4.);
+                self.rect(x + ahead, y + 1. + f64::from(k % 2), 2., 1., CRUMB);
+            }
         }
     }
 
@@ -334,8 +422,8 @@ impl Pen<'_> {
         }
     }
 
-    /// Удочка с намотанной леской. `left` — вода слева.
-    pub fn rod(&mut self, left: bool) {
+    /// Удочка. `left` — вода слева, `is_wound` — леска смотана, и поплавок висит у кончика.
+    pub fn rod(&mut self, left: bool, is_wound: bool) {
         let side = if left { -1 } else { 1 };
         let hook = -3 * side;
         self.parts(&[
@@ -349,9 +437,12 @@ impl Pen<'_> {
             self.part([x, 6 - i, 1, if i < 6 { 2 } else { 1 }], color);
         }
         self.part([-5 * side - 1, 3, 2, 2], STEEL);
+        if !is_wound {
+            return;
+        }
         let tip = 7 * side;
         self.parts(&[
-            (Rgba::rgb(0.92, 0.92, 0.96).alpha(0.9), [tip, -7, 1, 5]),
+            (LINE, [tip, -7, 1, 5]),
             (RED, [tip - 1, -2, 2, 2]),
             (Rgba::opaque(0xFFF4EA), [tip - 1, 0, 2, 1]),
         ]);

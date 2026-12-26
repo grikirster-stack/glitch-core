@@ -106,7 +106,7 @@ impl GameWorld {
         // Хозяина помнят не все (`Player._stamp_placed`), а его ник — только хозяйство.
         let farm = matches!(
             kind,
-            Kind::Basket | Kind::Bench | Kind::Cart | Kind::Lumber | Kind::Pail
+            Kind::Basket | Kind::Bench | Kind::Cart | Kind::Lumber | Kind::Pail | Kind::Rod
         );
         let owned = farm
             || matches!(
@@ -413,7 +413,6 @@ pub(super) fn is_waiting(kind: Kind) -> bool {
             | Kind::KeeperPost
             | Kind::Mail
             | Kind::RequestBox
-            | Kind::Rod
             | Kind::SkiRental
             | Kind::Stall
             | Kind::Statue
